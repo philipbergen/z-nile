@@ -23,6 +23,7 @@ z-nile/engine/modelguard.luau
 z-nile/engine/models.luau
 z-nile/engine/openlist.luau
 z-nile/engine/projects.luau
+z-nile/engine/provenance.luau
 z-nile/engine/publish.luau
 z-nile/engine/raftplan.luau
 z-nile/engine/readycheck.luau
