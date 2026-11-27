@@ -1,0 +1,4 @@
+# Guesses — c0200
+
+- **G1** (`design`): Narrow all 15 promoted acceptance specs in place onto `@arcade/Logic/Travel` / `ReplicatedStorage.Arcade.Logic.Travel` (updating `c0128/golden.spec.luau` `D26` and `c0380/narrowed.spec.luau` `PINS`/`NEW_D26` to the reviewed prototype digests, and pinning all 15 whole in `c0200/acceptance/narrowed.spec.luau`) rather than deleting any promoted spec or editing finished `done/*/check.sh` files.
+- **G2** (`design`): Deterministic landing order for shared promoted specs (`f0026/adapters`, `d0124/adapters`, `c0128/golden`, `f0126/views`, `c0380/narrowed`): `c0200` lands on `origin/main` first (after `f0197` and `f0199`, which are already in `done/`), and `c0198` (`prep-switch-to-arcade-hiscores`) depends on `c0200` (`depends_on: [f0197, f0145, f0186, c0200]`) and computes its prototype and pins on top of `c0200`.
