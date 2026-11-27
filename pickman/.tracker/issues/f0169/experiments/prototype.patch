@@ -60,93 +60,45 @@ index 000000000..205d27de3
 +          ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
 diff --git a/pickman/scripts/deploy-live.luau b/pickman/scripts/deploy-live.luau
 new file mode 100644
-index 000000000..97055244c
+index 000000000..2f734a0bd
 --- /dev/null
 +++ b/pickman/scripts/deploy-live.luau
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,29 @@
 +--!strict
 +-- Builds the places with Rojo and publishes them to the production experience with PaidPlay = "live" (f0169).
-+-- Configured by ROBLOX_LIVE_* environment variables; skips cleanly when unconfigured.
 +local Live = require("@scripts/lib/live")
 +local OpenCloud = require("@scripts/lib/opencloud")
 +local fs = require("@lune/fs")
 +local process = require("@lune/process")
 +local sh = require("@znile/lib/sh")
 +
-+local okPlan, planned = pcall(Live.plan, process.env)
-+if not okPlan then
-+	print(tostring(planned))
-+	process.exit(1)
-+end
-+if planned == nil then
-+	print(
-+		"::warning::live publish is not configured (ROBLOX_LIVE_API_KEY, ROBLOX_LIVE_UNIVERSE_ID, ROBLOX_LIVE_PLACE_ID); skipped"
-+	)
-+	process.exit(0)
-+end
-+local plan = planned :: Live.Plan
-+if plan.notice then
-+	print(`::warning::{plan.notice}`)
-+end
-+
-+local tmp = sh.must("mktemp", { "-d" })
-+local root = process.cwd
-+if #root > 1 and string.sub(root, -1) == "/" then
-+	root = string.sub(root, 1, -2)
-+end
-+local files: { string } = {}
-+for _, target in plan.targets do
-+	local source = `{root}/{target.project}`
-+	if not fs.isFile(source) then
-+		print(`rojo build failed ({target.project}): the project file is missing`)
-+		process.exit(1)
-+	end
-+	local dir = string.match(source, "^(.*)/[^/]+$") or root
-+	local okCopy, copy = pcall(Live.project, fs.readFile(source), dir, target.attributes)
-+	if not okCopy then
-+		print(`rojo build failed ({target.project}): {copy}`)
-+		process.exit(1)
-+	end
-+	local projectCopy = `{tmp}/{target.place}.project.json`
-+	fs.writeFile(projectCopy, copy)
-+	local out = `{tmp}/{target.place}.rbxl`
-+	local built = process.exec("rojo", { "build", projectCopy, "-o", out })
-+	if not built.ok then
-+		print(`rojo build failed ({target.project}):\n{built.stderr}{built.stdout}`)
-+		process.exit(1)
-+	end
-+	table.insert(files, out)
-+end
-+
-+local lines: { string } = {}
-+for i, target in plan.targets do
-+	local placeCfg = table.clone(plan.config)
-+	placeCfg.placeId = target.placeId
-+	local ok, result = pcall(OpenCloud.publish, placeCfg, fs.readFile(files[i]))
-+	if not ok then
-+		print(tostring(result))
-+		if #lines > 0 then
-+			print(`published before the failure: {table.concat(lines, ", ")}`)
++local code = Live.deploy(process.env, {
++	root = process.cwd,
++	mktemp = function(): string
++		return sh.must("mktemp", { "-d" })
++	end,
++	removeDir = function(dir: string)
++		if fs.isDir(dir) then
++			fs.removeDir(dir)
 +		end
-+		process.exit(1)
-+	end
-+	print(`published the live {target.place} place ({target.placeId}): version {result}`)
-+	table.insert(lines, `{target.output}={result}`)
-+end
-+for _, line in lines do
-+	print(line)
-+end
-+local github = process.env.GITHUB_OUTPUT
-+if github and github ~= "" then
-+	local existing = if fs.isFile(github) then fs.readFile(github) else ""
-+	fs.writeFile(github, `{existing}{table.concat(lines, "\n")}\n`)
-+end
++	end,
++	isFile = fs.isFile,
++	readFile = fs.readFile,
++	writeFile = fs.writeFile,
++	rojoBuild = function(projectCopy: string, out: string): (boolean, string)
++		local built = process.exec("rojo", { "build", projectCopy, "-o", out })
++		return built.ok, `{built.stderr}{built.stdout}`
++	end,
++	publish = OpenCloud.publish,
++	log = print,
++})
++process.exit(code)
 diff --git a/pickman/scripts/lib/live.luau b/pickman/scripts/lib/live.luau
 new file mode 100644
-index 000000000..900611e0a
+index 000000000..d35484b32
 --- /dev/null
 +++ b/pickman/scripts/lib/live.luau
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,351 @@
 +--!strict
 +-- What the live production publish does, as pure data (f0169): sets PaidPlay = "live", PlayProductId and
 +-- ContinueProductId on ServerScriptService of every published production place, while Beta stays in test mode.
@@ -343,95 +295,182 @@ index 000000000..900611e0a
 +	return serde.encode("json" :: "json", project, true)
 +end
 +
++export type DeployDeps = {
++	root: string,
++	mktemp: () -> string,
++	removeDir: (string) -> (),
++	isFile: (string) -> boolean,
++	readFile: (string) -> string,
++	writeFile: (string, string) -> (),
++	rojoBuild: (string, string) -> (boolean, string),
++	publish: (OpenCloud.Config, string) -> string,
++	log: (string) -> (),
++}
++
++export type RuntimeDeps = {
++	isDir: (string) -> boolean,
++	readDir: (string) -> { string },
++	readFile: (string) -> string,
++	runSuite: (
++		OpenCloud.Config,
++		string,
++		{ { name: string, source: string } }
++	) -> {
++		passed: number,
++		failed: number,
++		lines: { string },
++	},
++	log: (string) -> (),
++}
++
++function Live.deploy(env: { [string]: string? }, deps: DeployDeps): number
++	local okPlan, planned = pcall(Live.plan, env)
++	if not okPlan then
++		deps.log(tostring(planned))
++		return 1
++	end
++	if planned == nil then
++		deps.log(
++			"::warning::live publish is not configured (ROBLOX_LIVE_API_KEY, ROBLOX_LIVE_UNIVERSE_ID, ROBLOX_LIVE_PLACE_ID); skipped"
++		)
++		return 0
++	end
++	local plan = planned :: Plan
++	if plan.notice then
++		deps.log(`::warning::{plan.notice}`)
++	end
++	local tmp = deps.mktemp()
++	local okRun, codeOrErr = pcall(function(): number
++		local root = directory(deps.root)
++		local files: { string } = {}
++		for _, target in plan.targets do
++			local source = `{root}/{target.project}`
++			if not deps.isFile(source) then
++				deps.log(`rojo build failed ({target.project}): the project file is missing`)
++				return 1
++			end
++			local dir = string.match(source, "^(.*)/[^/]+$") or root
++			local okCopy, copy = pcall(Live.project, deps.readFile(source), dir, target.attributes)
++			if not okCopy then
++				deps.log(`rojo build failed ({target.project}): {copy}`)
++				return 1
++			end
++			local projectCopy = `{tmp}/{target.place}.project.json`
++			deps.writeFile(projectCopy, copy)
++			local out = `{tmp}/{target.place}.rbxl`
++			local okBuild, detail = deps.rojoBuild(projectCopy, out)
++			if not okBuild then
++				deps.log(`rojo build failed ({target.project}):\n{detail}`)
++				return 1
++			end
++			table.insert(files, out)
++		end
++
++		local lines: { string } = {}
++		for i, target in plan.targets do
++			local placeCfg = table.clone(plan.config)
++			placeCfg.placeId = target.placeId
++			local okPub, result = pcall(deps.publish, placeCfg, deps.readFile(files[i]))
++			if not okPub then
++				deps.log(tostring(result))
++				if #lines > 0 then
++					deps.log(`published before the failure: {table.concat(lines, ", ")}`)
++				end
++				return 1
++			end
++			deps.log(`published the live {target.place} place ({target.placeId}): version {result}`)
++			table.insert(lines, `{target.output}={result}`)
++		end
++		for _, line in lines do
++			deps.log(line)
++		end
++		local github = env.GITHUB_OUTPUT
++		if github and github ~= "" then
++			local existing = if deps.isFile(github) then deps.readFile(github) else ""
++			deps.writeFile(github, `{existing}{table.concat(lines, "\n")}\n`)
++		end
++		return 0
++	end)
++	deps.removeDir(tmp)
++	if not okRun then
++		deps.log(tostring(codeOrErr))
++		return 1
++	end
++	return codeOrErr :: number
++end
++
++function Live.runtime(env: { [string]: string? }, args: { string }, deps: RuntimeDeps): number
++	local place: Place = "game"
++	local idx = 1
++	if args[1] == "--lobby" then
++		place = "lobby"
++		idx = 2
++	end
++	local version = args[idx]
++	if version == nil or not string.match(version, "^[1-9]%d*$") then
++		deps.log("usage: lune run scripts/runtime-test-live -- [--lobby] <version>")
++		return 2
++	end
++	local okPlan, planned = pcall(Live.plan, env)
++	if not okPlan then
++		deps.log(tostring(planned))
++		return 1
++	end
++	if planned == nil then
++		deps.log("::warning::live runtime tests not configured; skipped")
++		return 0
++	end
++	local plan = planned :: Plan
++	local target = Live.target(plan, place)
++	if target == nil then
++		deps.log(`::warning::live {place} place is not configured; skipped`)
++		return 0
++	end
++	local scripts: { { name: string, source: string } } = {}
++	for _, folder in target.runtime do
++		if deps.isDir(folder) then
++			local names = deps.readDir(folder)
++			table.sort(names)
++			for _, file in names do
++				if string.sub(file, -5) == ".luau" then
++					local full = `{folder}/{file}`
++					table.insert(scripts, { name = full, source = deps.readFile(full) })
++				end
++			end
++		end
++	end
++	local placeCfg = table.clone(plan.config)
++	placeCfg.placeId = target.placeId
++	local suite = deps.runSuite(placeCfg, version, scripts)
++	for _, line in suite.lines do
++		deps.log(line)
++	end
++	deps.log(`{suite.passed} passed, {suite.failed} failed, {#scripts} live runtime scripts`)
++	return if suite.failed == 0 then 0 else 1
++end
++
 +return Live
 diff --git a/pickman/scripts/runtime-test-live.luau b/pickman/scripts/runtime-test-live.luau
 new file mode 100644
-index 000000000..33282632b
+index 000000000..ac3755db4
 --- /dev/null
 +++ b/pickman/scripts/runtime-test-live.luau
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,15 @@
 +--!strict
-+-- Runs runtime checks (including tests/runtime/live/paid-play.luau) in a real Roblox server of a published live
-+-- version through Open Cloud's Luau Execution API (f0169).
-+-- Usage: lune run scripts/runtime-test-live -- [--lobby] <version> [script files...]
++-- Runs live runtime tests against a published production place version via Open Cloud Luau Execution (f0169).
 +local Live = require("@scripts/lib/live")
 +local OpenCloud = require("@scripts/lib/opencloud")
 +local fs = require("@lune/fs")
 +local process = require("@lune/process")
 +
-+local args: { string } = {}
-+for i, a in process.args do
-+	if not (i == 1 and a == "--") then
-+		table.insert(args, a)
-+	end
-+end
-+
-+local place: Live.Place = "game"
-+if args[1] == "--lobby" then
-+	place = "lobby"
-+	table.remove(args, 1)
-+end
-+local version = tonumber(args[1])
-+if version == nil or version ~= math.floor(version) or version < 1 then
-+	print("usage: lune run scripts/runtime-test-live -- [--lobby] <version> [script files...]")
-+	process.exit(2)
-+end
-+
-+local okPlan, planned = pcall(Live.plan, process.env)
-+if not okPlan then
-+	print(tostring(planned))
-+	process.exit(1)
-+end
-+if planned == nil then
-+	print(
-+		"::warning::live runtime tests are not configured (ROBLOX_LIVE_API_KEY, ROBLOX_LIVE_UNIVERSE_ID, ROBLOX_LIVE_PLACE_ID); skipped"
-+	)
-+	process.exit(0)
-+end
-+local plan = planned :: Live.Plan
-+local target = Live.target(plan, place)
-+if target == nil then
-+	print(
-+		`::warning::live runtime tests of the {place} place are not configured ({Live.GAME_PLACE_VAR}); skipped`
-+	)
-+	process.exit(0)
-+end
-+
-+assert(version and target, "unreachable: the checks above exit")
-+local cfg = table.clone(plan.config)
-+cfg.placeId = target.placeId
-+
-+local files: { string } = {}
-+for i = 2, #args do
-+	table.insert(files, args[i])
-+end
-+if #files == 0 then
-+	for _, dir in target.runtime do
-+		if fs.isDir(dir) then
-+			local dirFiles: { string } = {}
-+			for _, name in fs.readDir(dir) do
-+				if string.match(name, "%.luau$") and fs.isFile(`{dir}/{name}`) then
-+					table.insert(dirFiles, `{dir}/{name}`)
-+				end
-+			end
-+			table.sort(dirFiles)
-+			for _, f in dirFiles do
-+				table.insert(files, f)
-+			end
-+		end
-+	end
-+end
-+
-+local scripts: { OpenCloud.Script } = {}
-+for _, file in files do
-+	table.insert(scripts, { name = file, source = fs.readFile(file) })
-+end
-+local suite = OpenCloud.runSuite(cfg, version, scripts)
-+for _, line in suite.lines do
-+	print(line)
-+end
-+print(`{suite.passed} passed, {suite.failed} failed, {#scripts} live runtime scripts`)
-+process.exit(if suite.failed == 0 then 0 else 1)
++local code = Live.runtime(process.env, process.args, {
++	isDir = fs.isDir,
++	readDir = fs.readDir,
++	readFile = fs.readFile,
++	runSuite = OpenCloud.runSuite,
++	log = print,
++})
++process.exit(code)
 diff --git a/pickman/tests/runtime/live/paid-play.luau b/pickman/tests/runtime/live/paid-play.luau
 new file mode 100644
 index 000000000..427a8d0e6
