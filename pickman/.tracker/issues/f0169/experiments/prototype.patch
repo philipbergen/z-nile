@@ -1,0 +1,493 @@
+diff --git a/.github/workflows/deploy-live.yml b/.github/workflows/deploy-live.yml
+new file mode 100644
+index 000000000..205d27de3
+--- /dev/null
++++ b/.github/workflows/deploy-live.yml
+@@ -0,0 +1,54 @@
++name: deploy-live
++# Manual production publish (f0169): sets PaidPlay = "live", PlayProductId and ContinueProductId on the
++# production experience's servers and runs the live runtime check. Beta stays in test mode (deploy.yml).
++on:
++  workflow_dispatch: {}
++
++permissions:
++  contents: read
++
++jobs:
++  deploy-live:
++    runs-on: ubuntu-latest
++    timeout-minutes: 20
++    concurrency:
++      group: live-deploy
++      cancel-in-progress: false
++    steps:
++      - uses: actions/checkout@v4
++      - run: z-nile/setup.sh --tools
++        env:
++          GH_TOKEN: ${{ github.token }}
++      - id: deploy
++        working-directory: pickman
++        run: lune run scripts/deploy-live
++        env:
++          ROBLOX_LIVE_API_KEY: ${{ secrets.ROBLOX_LIVE_API_KEY }}
++          ROBLOX_LIVE_UNIVERSE_ID: ${{ vars.ROBLOX_LIVE_UNIVERSE_ID }}
++          ROBLOX_LIVE_PLACE_ID: ${{ vars.ROBLOX_LIVE_PLACE_ID }}
++          ROBLOX_LIVE_GAME_PLACE_ID: ${{ vars.ROBLOX_LIVE_GAME_PLACE_ID }}
++          ROBLOX_LIVE_PLAY_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_PLAY_PRODUCT_ID }}
++          ROBLOX_LIVE_CONTINUE_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_CONTINUE_PRODUCT_ID }}
++          ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
++      - if: steps.deploy.outputs.version != ''
++        working-directory: pickman
++        run: lune run scripts/runtime-test-live -- "${{ steps.deploy.outputs.version }}"
++        env:
++          ROBLOX_LIVE_API_KEY: ${{ secrets.ROBLOX_LIVE_API_KEY }}
++          ROBLOX_LIVE_UNIVERSE_ID: ${{ vars.ROBLOX_LIVE_UNIVERSE_ID }}
++          ROBLOX_LIVE_PLACE_ID: ${{ vars.ROBLOX_LIVE_PLACE_ID }}
++          ROBLOX_LIVE_GAME_PLACE_ID: ${{ vars.ROBLOX_LIVE_GAME_PLACE_ID }}
++          ROBLOX_LIVE_PLAY_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_PLAY_PRODUCT_ID }}
++          ROBLOX_LIVE_CONTINUE_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_CONTINUE_PRODUCT_ID }}
++          ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
++      - if: steps.deploy.outputs.lobby_version != ''
++        working-directory: pickman
++        run: lune run scripts/runtime-test-live -- --lobby "${{ steps.deploy.outputs.lobby_version }}"
++        env:
++          ROBLOX_LIVE_API_KEY: ${{ secrets.ROBLOX_LIVE_API_KEY }}
++          ROBLOX_LIVE_UNIVERSE_ID: ${{ vars.ROBLOX_LIVE_UNIVERSE_ID }}
++          ROBLOX_LIVE_PLACE_ID: ${{ vars.ROBLOX_LIVE_PLACE_ID }}
++          ROBLOX_LIVE_GAME_PLACE_ID: ${{ vars.ROBLOX_LIVE_GAME_PLACE_ID }}
++          ROBLOX_LIVE_PLAY_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_PLAY_PRODUCT_ID }}
++          ROBLOX_LIVE_CONTINUE_PRODUCT_ID: ${{ vars.ROBLOX_LIVE_CONTINUE_PRODUCT_ID }}
++          ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
+diff --git a/pickman/scripts/deploy-live.luau b/pickman/scripts/deploy-live.luau
+new file mode 100644
+index 000000000..97055244c
+--- /dev/null
++++ b/pickman/scripts/deploy-live.luau
+@@ -0,0 +1,77 @@
++--!strict
++-- Builds the places with Rojo and publishes them to the production experience with PaidPlay = "live" (f0169).
++-- Configured by ROBLOX_LIVE_* environment variables; skips cleanly when unconfigured.
++local Live = require("@scripts/lib/live")
++local OpenCloud = require("@scripts/lib/opencloud")
++local fs = require("@lune/fs")
++local process = require("@lune/process")
++local sh = require("@znile/lib/sh")
++
++local okPlan, planned = pcall(Live.plan, process.env)
++if not okPlan then
++	print(tostring(planned))
++	process.exit(1)
++end
++if planned == nil then
++	print(
++		"::warning::live publish is not configured (ROBLOX_LIVE_API_KEY, ROBLOX_LIVE_UNIVERSE_ID, ROBLOX_LIVE_PLACE_ID); skipped"
++	)
++	process.exit(0)
++end
++local plan = planned :: Live.Plan
++if plan.notice then
++	print(`::warning::{plan.notice}`)
++end
++
++local tmp = sh.must("mktemp", { "-d" })
++local root = process.cwd
++if #root > 1 and string.sub(root, -1) == "/" then
++	root = string.sub(root, 1, -2)
++end
++local files: { string } = {}
++for _, target in plan.targets do
++	local source = `{root}/{target.project}`
++	if not fs.isFile(source) then
++		print(`rojo build failed ({target.project}): the project file is missing`)
++		process.exit(1)
++	end
++	local dir = string.match(source, "^(.*)/[^/]+$") or root
++	local okCopy, copy = pcall(Live.project, fs.readFile(source), dir, target.attributes)
++	if not okCopy then
++		print(`rojo build failed ({target.project}): {copy}`)
++		process.exit(1)
++	end
++	local projectCopy = `{tmp}/{target.place}.project.json`
++	fs.writeFile(projectCopy, copy)
++	local out = `{tmp}/{target.place}.rbxl`
++	local built = process.exec("rojo", { "build", projectCopy, "-o", out })
++	if not built.ok then
++		print(`rojo build failed ({target.project}):\n{built.stderr}{built.stdout}`)
++		process.exit(1)
++	end
++	table.insert(files, out)
++end
++
++local lines: { string } = {}
++for i, target in plan.targets do
++	local placeCfg = table.clone(plan.config)
++	placeCfg.placeId = target.placeId
++	local ok, result = pcall(OpenCloud.publish, placeCfg, fs.readFile(files[i]))
++	if not ok then
++		print(tostring(result))
++		if #lines > 0 then
++			print(`published before the failure: {table.concat(lines, ", ")}`)
++		end
++		process.exit(1)
++	end
++	print(`published the live {target.place} place ({target.placeId}): version {result}`)
++	table.insert(lines, `{target.output}={result}`)
++end
++for _, line in lines do
++	print(line)
++end
++local github = process.env.GITHUB_OUTPUT
++if github and github ~= "" then
++	local existing = if fs.isFile(github) then fs.readFile(github) else ""
++	fs.writeFile(github, `{existing}{table.concat(lines, "\n")}\n`)
++end
+diff --git a/pickman/scripts/lib/live.luau b/pickman/scripts/lib/live.luau
+new file mode 100644
+index 000000000..900611e0a
+--- /dev/null
++++ b/pickman/scripts/lib/live.luau
+@@ -0,0 +1,197 @@
++--!strict
++-- What the live production publish does, as pure data (f0169): sets PaidPlay = "live", PlayProductId and
++-- ContinueProductId on ServerScriptService of every published production place, while Beta stays in test mode.
++-- Never logs or includes the API key in any error message.
++local OpenCloud = require("@scripts/lib/opencloud")
++local serde = require("@lune/serde")
++
++export type Place = "game" | "lobby"
++export type AttrValue = number | string
++export type Target = {
++	place: Place,
++	project: string,
++	placeId: string,
++	attributes: { [string]: AttrValue },
++	output: string,
++	runtime: { string },
++}
++export type Plan = {
++	config: OpenCloud.Config,
++	split: boolean,
++	targets: { Target },
++	notice: string?,
++}
++
++local Live = {}
++Live.API_KEY_VAR = "ROBLOX_LIVE_API_KEY"
++Live.UNIVERSE_VAR = "ROBLOX_LIVE_UNIVERSE_ID"
++Live.PLACE_VAR = "ROBLOX_LIVE_PLACE_ID"
++Live.GAME_PLACE_VAR = "ROBLOX_LIVE_GAME_PLACE_ID"
++Live.PLAY_PRODUCT_VAR = "ROBLOX_LIVE_PLAY_PRODUCT_ID"
++Live.CONTINUE_PRODUCT_VAR = "ROBLOX_LIVE_CONTINUE_PRODUCT_ID"
++Live.MAX_ID = 2 ^ 53 - 1
++
++local function positiveId(value: string?, name: string): number
++	if value == nil or value == "" then
++		error(`live: {name} must be set`, 0)
++	end
++	local n = tonumber(value)
++	if not string.match(value, "^[1-9]%d*$") or n == nil or n > Live.MAX_ID then
++		error(`live: {name} must be a positive id: digits, 1 to 2^53-1`, 0)
++	end
++	return n
++end
++
++-- Returns the live publish plan from `env`, or nil when live publishing is not configured (no key, universe or place).
++-- Refuses invalid ids, duplicate product ids, duplicate place ids, or a live universe matching ROBLOX_BETA_UNIVERSE_ID.
++function Live.plan(env: { [string]: string? }): Plan?
++	local key = env[Live.API_KEY_VAR]
++	local universe = env[Live.UNIVERSE_VAR]
++	local start = env[Live.PLACE_VAR]
++	if key == nil or key == "" or universe == nil or universe == "" or start == nil or start == "" then
++		return nil
++	end
++	local uNum = positiveId(universe, Live.UNIVERSE_VAR)
++	local betaUniverse = env.ROBLOX_BETA_UNIVERSE_ID
++	if betaUniverse ~= nil and betaUniverse ~= "" and tostring(uNum) == betaUniverse then
++		error(
++			`live: {Live.UNIVERSE_VAR} must differ from ROBLOX_BETA_UNIVERSE_ID (Beta stays in test mode)`,
++			0
++		)
++	end
++	local startNum = positiveId(start, Live.PLACE_VAR)
++	local playProduct = positiveId(env[Live.PLAY_PRODUCT_VAR], Live.PLAY_PRODUCT_VAR)
++	local continueProduct = positiveId(env[Live.CONTINUE_PRODUCT_VAR], Live.CONTINUE_PRODUCT_VAR)
++	if playProduct == continueProduct then
++		error(
++			`live: {Live.PLAY_PRODUCT_VAR} and {Live.CONTINUE_PRODUCT_VAR} must be distinct Developer Products`,
++			0
++		)
++	end
++
++	local cfg: OpenCloud.Config = {
++		apiKey = key,
++		universeId = universe,
++		placeId = start,
++	}
++	local baseAttrs: { [string]: AttrValue } = {
++		PaidPlay = "live",
++		PlayProductId = playProduct,
++		ContinueProductId = continueProduct,
++	}
++
++	local gamePlace = env[Live.GAME_PLACE_VAR]
++	if gamePlace == nil or gamePlace == "" then
++		return {
++			config = cfg,
++			split = false,
++			targets = {
++				{
++					place = "game",
++					project = "default.project.json",
++					placeId = start,
++					attributes = table.clone(baseAttrs),
++					output = "version",
++					runtime = { "tests/runtime", "tests/runtime/live" },
++				},
++			},
++			notice = `the lobby is not published: set {Live.GAME_PLACE_VAR} to the game place's id`,
++		}
++	end
++
++	local gameNum = positiveId(gamePlace, Live.GAME_PLACE_VAR)
++	if gameNum == startNum then
++		error(`live: {Live.GAME_PLACE_VAR} must differ from {Live.PLACE_VAR} (the start place)`, 0)
++	end
++
++	local gameAttrs = table.clone(baseAttrs)
++	gameAttrs.LobbyPlaceId = startNum
++	local lobbyAttrs = table.clone(baseAttrs)
++	lobbyAttrs.GamePlaceId = gameNum
++
++	return {
++		config = cfg,
++		split = true,
++		targets = {
++			{
++				place = "game",
++				project = "default.project.json",
++				placeId = gamePlace,
++				attributes = gameAttrs,
++				output = "version",
++				runtime = { "tests/runtime", "tests/runtime/live" },
++			},
++			{
++				place = "lobby",
++				project = "lobby.project.json",
++				placeId = start,
++				attributes = lobbyAttrs,
++				output = "lobby_version",
++				runtime = { "tests/runtime/lobby", "tests/runtime/live" },
++			},
++		},
++		notice = nil,
++	}
++end
++
++function Live.target(plan: Plan, place: Place): Target?
++	for _, target in plan.targets do
++		if target.place == place then
++			return target
++		end
++	end
++	return nil
++end
++
++local function directory(dir: string): string
++	if #dir > 1 and string.sub(dir, -1) == "/" then
++		return string.sub(dir, 1, -2)
++	end
++	return dir
++end
++
++local function absolute(dir: string, path: string): string
++	if string.sub(path, 1, 1) == "/" then
++		return path
++	end
++	return `{directory(dir)}/{path}`
++end
++
++local function rewrite(node: any, dir: string)
++	for key, value in node do
++		if key == "$path" and type(value) == "string" then
++			node[key] = absolute(dir, value)
++		elseif key == "$path" and type(value) == "table" and type(value.optional) == "string" then
++			value.optional = absolute(dir, value.optional)
++		elseif type(value) == "table" and string.sub(tostring(key), 1, 1) ~= "$" then
++			rewrite(value, dir)
++		end
++	end
++end
++
++-- Copies a Rojo project JSON with absolute `$path`s against `dir` and writes `attributes` onto ServerScriptService.
++function Live.project(text: string, dir: string, attributes: { [string]: AttrValue }): string
++	local project: any = serde.decode("json" :: "json", text)
++	if type(project) ~= "table" or type(project.tree) ~= "table" then
++		error("live: not a Rojo project (no tree)", 0)
++	end
++	rewrite(project.tree, dir)
++	if next(attributes) ~= nil then
++		local sss = project.tree.ServerScriptService
++		if sss == nil then
++			sss = {}
++			project.tree.ServerScriptService = sss
++		end
++		local attrs = sss["$attributes"]
++		if attrs == nil then
++			attrs = {}
++			sss["$attributes"] = attrs
++		end
++		for name, value in attributes do
++			attrs[name] = value
++		end
++	end
++	return serde.encode("json" :: "json", project, true)
++end
++
++return Live
+diff --git a/pickman/scripts/runtime-test-live.luau b/pickman/scripts/runtime-test-live.luau
+new file mode 100644
+index 000000000..33282632b
+--- /dev/null
++++ b/pickman/scripts/runtime-test-live.luau
+@@ -0,0 +1,82 @@
++--!strict
++-- Runs runtime checks (including tests/runtime/live/paid-play.luau) in a real Roblox server of a published live
++-- version through Open Cloud's Luau Execution API (f0169).
++-- Usage: lune run scripts/runtime-test-live -- [--lobby] <version> [script files...]
++local Live = require("@scripts/lib/live")
++local OpenCloud = require("@scripts/lib/opencloud")
++local fs = require("@lune/fs")
++local process = require("@lune/process")
++
++local args: { string } = {}
++for i, a in process.args do
++	if not (i == 1 and a == "--") then
++		table.insert(args, a)
++	end
++end
++
++local place: Live.Place = "game"
++if args[1] == "--lobby" then
++	place = "lobby"
++	table.remove(args, 1)
++end
++local version = tonumber(args[1])
++if version == nil or version ~= math.floor(version) or version < 1 then
++	print("usage: lune run scripts/runtime-test-live -- [--lobby] <version> [script files...]")
++	process.exit(2)
++end
++
++local okPlan, planned = pcall(Live.plan, process.env)
++if not okPlan then
++	print(tostring(planned))
++	process.exit(1)
++end
++if planned == nil then
++	print(
++		"::warning::live runtime tests are not configured (ROBLOX_LIVE_API_KEY, ROBLOX_LIVE_UNIVERSE_ID, ROBLOX_LIVE_PLACE_ID); skipped"
++	)
++	process.exit(0)
++end
++local plan = planned :: Live.Plan
++local target = Live.target(plan, place)
++if target == nil then
++	print(
++		`::warning::live runtime tests of the {place} place are not configured ({Live.GAME_PLACE_VAR}); skipped`
++	)
++	process.exit(0)
++end
++
++assert(version and target, "unreachable: the checks above exit")
++local cfg = table.clone(plan.config)
++cfg.placeId = target.placeId
++
++local files: { string } = {}
++for i = 2, #args do
++	table.insert(files, args[i])
++end
++if #files == 0 then
++	for _, dir in target.runtime do
++		if fs.isDir(dir) then
++			local dirFiles: { string } = {}
++			for _, name in fs.readDir(dir) do
++				if string.match(name, "%.luau$") and fs.isFile(`{dir}/{name}`) then
++					table.insert(dirFiles, `{dir}/{name}`)
++				end
++			end
++			table.sort(dirFiles)
++			for _, f in dirFiles do
++				table.insert(files, f)
++			end
++		end
++	end
++end
++
++local scripts: { OpenCloud.Script } = {}
++for _, file in files do
++	table.insert(scripts, { name = file, source = fs.readFile(file) })
++end
++local suite = OpenCloud.runSuite(cfg, version, scripts)
++for _, line in suite.lines do
++	print(line)
++end
++print(`{suite.passed} passed, {suite.failed} failed, {#scripts} live runtime scripts`)
++process.exit(if suite.failed == 0 then 0 else 1)
+diff --git a/pickman/tests/runtime/live/paid-play.luau b/pickman/tests/runtime/live/paid-play.luau
+new file mode 100644
+index 000000000..427a8d0e6
+--- /dev/null
++++ b/pickman/tests/runtime/live/paid-play.luau
+@@ -0,0 +1,53 @@
++--!strict
++-- Live runtime check (f0169): runs inside a real Roblox server of the live production place via Open Cloud Luau
++-- Execution. Confirms PaidPlay = "live", PlayProductId and ContinueProductId are valid distinct positive ids,
++-- the purchase remotes exist, and Receipts (ProcessReceipt) is already installed in live mode.
++-- Returns "PASS"; anything else, or an error, fails.
++local game: any = (getfenv() :: any).game
++local req: any = (getfenv() :: any).require
++
++local sss = game:GetService("ServerScriptService")
++local mode = sss:GetAttribute("PaidPlay")
++assert(mode == "live", "ServerScriptService.PaidPlay must be 'live', got " .. tostring(mode))
++
++local playId = sss:GetAttribute("PlayProductId")
++local contId = sss:GetAttribute("ContinueProductId")
++assert(
++	type(playId) == "number" and playId >= 1 and playId == math.floor(playId),
++	"PlayProductId must be a positive whole number"
++)
++assert(
++	type(contId) == "number" and contId >= 1 and contId == math.floor(contId),
++	"ContinueProductId must be a positive whole number"
++)
++assert(playId ~= contId, "PlayProductId and ContinueProductId must be distinct")
++
++local rs = game:GetService("ReplicatedStorage")
++local arcadePaid = rs:FindFirstChild("ArcadePaidPlay")
++assert(arcadePaid, "ReplicatedStorage.ArcadePaidPlay is missing")
++local testRemote = arcadePaid:FindFirstChild("TestPurchase")
++assert(
++	testRemote and testRemote.ClassName == "RemoteEvent",
++	"ArcadePaidPlay.TestPurchase RemoteEvent is missing"
++)
++
++local remotes = rs:FindFirstChild("Remotes")
++assert(remotes, "ReplicatedStorage.Remotes is missing")
++
++local ss = game:GetService("ServerStorage")
++local arcade = ss:FindFirstChild("Arcade")
++assert(arcade, "ServerStorage.Arcade is missing")
++local receiptsMod = arcade:FindFirstChild("Receipts")
++local walletMod = arcade:FindFirstChild("Wallet")
++assert(receiptsMod and walletMod, "ServerStorage.Arcade.Receipts or Wallet is missing")
++
++local Receipts = req(receiptsMod)
++local Wallet = req(walletMod)
++assert(Wallet.mode("pickman") == "live", "Wallet.mode('pickman') must be 'live'")
++-- MarketplaceService.ProcessReceipt is write-only on Roblox; Receipts.start() returns false iff already installed.
++assert(
++	Receipts.start() == false,
++	"Receipts.start() returned true: ProcessReceipt was not installed at server boot"
++)
++
++return "PASS"
