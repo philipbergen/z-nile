@@ -151,11 +151,11 @@ function autospend.parseTotals(text: string): { [string]: number }
 end
 
 -- Filed review names with no row, minus those the dispatcher filed; only the highest remaining one gets the span.
-function autospend.unrowed(files: { string }, rows: { Row }, trail: string): { string }
+function autospend.unrowed(files: { string }, rows: { Row }, trail: string, raftId: string?): { string }
 	local names = {}
 	for _, f in files do
 		local name = string.match(f, "^(design%-review%-%d+)%.md$")
-		if name and not autospend.covered(rows, "design-review", name) and not autospend.dispatchFiled(trail, name) then
+		if name and not autospend.covered(rows, "design-review", autospend.key(name, raftId)) and not autospend.dispatchFiled(trail, name) then
 			table.insert(names, name)
 		end
 	end
@@ -168,6 +168,18 @@ end
 
 function autospend.dispatchedPrep(added: number, removed: number): Row
 	return { phase = "prep", subject = "prep lines; measure in dispatch row", added = added, removed = removed, tokens = nil }
+end
+
+-- Writing a mark drops the item's older marks (lines are { kind, id, ms }).
+function autospend.replaceMark(lines: { any }, id: string, mark: any): { any }
+	local out = {}
+	for _, l in lines do
+		if not (l.kind == "mark" and l.id == id) then
+			table.insert(out, l)
+		end
+	end
+	table.insert(out, mark)
+	return out
 end
 
 return autospend

@@ -22,3 +22,7 @@
 - design-review-003 F3 (erred z-design): z-design/prove-specs-pass-on-a-prototype
 - design-review-003 F4 (erred z-design): z-design/spec-design-correspondence
 - design-review-003 F5 (erred z-design): z-design/results-land-on-every-path
+- design-review-004 F1 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-004 F2 (erred z-design, upstream zz-review): z-design/results-land-on-every-path
+- design-review-004 F3 (erred z-design): z-design/spec-design-correspondence
+- design-review-004 F4 (erred z-design): z-design/spec-design-correspondence

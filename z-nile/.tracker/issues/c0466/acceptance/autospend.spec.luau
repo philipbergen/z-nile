@@ -186,4 +186,30 @@ return t.spec("autospend", function(it)
 		local counts = autospend.prepCount({ "acceptance/a.spec.luau" }, { { path = "acceptance/a.spec.luau", added = 6, removed = 0 }, { path = "c0466.md", added = 99, removed = 0 } })
 		t.expect(counts.added).toBe(6)
 	end)
+	it("AC1: on a raft a member's prefixed review row covers the round; a member's own bare row does not", function()
+		local files = { "design-review-001.md" }
+		local prefixed = { { phase = "design-review", subject = "R0158 design-review-001 x" } }
+		t.expect(#autospend.unrowed(files, prefixed, "", "R0158")).toBe(0)
+		local bare = { { phase = "design-review", subject = "design-review-001 x" } }
+		t.expect(#autospend.unrowed(files, bare, "", "R0158")).toBe(1)
+		t.expect(#autospend.unrowed(files, prefixed, "", nil)).toBe(1)
+	end)
+
+	it("AC3: writing a mark drops the item's older marks and no other item's", function()
+		local lines: { any } = {
+			{ kind = "mark", id = "c0466", ms = 1 },
+			{ kind = "mark", id = "c0999", ms = 2 },
+			{ kind = "piece", id = "c0466", ms = 3 },
+		}
+		local out = autospend.replaceMark(lines, "c0466", { kind = "mark", id = "c0466", ms = 9 })
+		local marks = 0
+		for _, l in out do
+			if l.kind == "mark" and l.id == "c0466" then
+				marks += 1
+				t.expect(l.ms).toBe(9)
+			end
+		end
+		t.expect(marks).toBe(1)
+		t.expect(#out).toBe(3)
+	end)
 end)
