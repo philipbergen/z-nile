@@ -30,8 +30,8 @@ end
 
 -- `frozen` is the 170 ids of experiments/legacy-ids.txt: the list is exactly that, whatever the day's tree holds.
 -- A lesson is pruned when it has no `from:` key, is not frozen, is not already retired and is cited by exactly one item
--- (two citations from that item count as one). A newcomer with a `from:` key, or a frozen id with no file, stops the
--- write: the owner rules on it.
+-- (two citations from that item count as one). A newcomer with a `from:` key, a frozen id with no file, or a
+-- pruned file that came back with a `from:` key stops the write: the owner rules on it.
 function prune.plan(tree: lessons.Tree, frozen: { string }): Plan
 	local plan: Plan = { prune = {}, legacy = frozen, revive = {}, redelete = {}, stop = {} }
 	local sources = lessons.sources(tree.items)
