@@ -1,0 +1,16 @@
+# Idea review 002
+
+## Findings
+
+- F1: Problem bullet 2 gives rules (a) and (c) as f0461's, but neither matches f0461's text, and Solution bullet 2 says the copy follows "f0461's Problem" wording, so the copy has two definitions. f0461's (c) (`z-nile/.tracker/issues/f0461/f0461.md:21`) passes a non-`none` line that names an existing path and a chore; the idea's (c) fails it. f0461's (a) (`f0461.md:57`) reads ACs straight under `## Acceptance criteria` when there is no `### Checked`. `z-nile/tests/acceptance/f0399/land.spec.luau:36-37` has `AC1` there with `check "AC1: ok"` at `:26`, and c0070 is moved to `prepared` at `:673`. That ticket passes f0461's (a) and breaks the idea's.
+- F2: Solution bullet 3 ("the diff changes only the lines that build fixture tickets") is false at `z-nile/tests/acceptance/c0116/claims.spec.luau:640`. That line appends `check "AC2: NEW CRITERION"` mid-case, and `:647` expects `prepared` to succeed with no `AC2` in the document. The line is the redesign the case is about (`:632`, "changes only its contract: its check.sh"), not a fixture-building line. Meeting Solution bullet 1 there means changing it or also editing the document.
+- F3: Solution bullet 2's "every fixture ticket document the nine specs send" cannot be tested as worded. Those documents exist only inside each spec's run, built by spec-local functions (`claims.spec.luau:16`, `recombine.spec.luau:18`, `compact-record.spec.luau:17`, `land.spec.luau:41`) and edited mid-case (F2's site). Non-goal 2 and Solution bullet 3 close the shared helper and the non-fixture lines, so the idea names no place where `check.sh` can see what is sent.
+- F4: The folder's "own copy" of rule (c) is not the smallest solution. `light.overridesNone` (`z-nile/engine/light.luau:164`) already decides exactly "one plain `Overrides: none`" at `328eb27f7`, and promoted specs already require engine modules (`compact-record.spec.luau:9`). Only rule (a) has no reader.
+- F5: "A ticket with neither has no `check.sh` and no Checked ACs" is either a tautology or false. Every `new issue` ticket gets `z-nile/templates/issue/check.sh`, whose only `check` line is a comment (`commands-claim.spec.luau:49`, prepared at `:115`; `issue-design.spec.luau:56`, prepared at `:107`). Such a ticket has neither check lines nor Checked ACs, yet has a `check.sh`.
+- F6: "This chore lands before f0461" cannot be found true or false at `328eb27f7`. f0461's `depends_on` is `[c0455, c0460]`, c0470's is `[]`, and `f0461.md:136` says the order "is the user's decision (questions.md Q2)". No `questions.md` exists in f0461's folder and no ruling is recorded.
+- F7: "Nobody has yet checked" in Problem bullet 2 is not checkable, and for (c) the record contradicts it. f0461's `design-review-001.md` F1 says none of the nine mentions `Overrides` or `Regression guard`. A grep confirms zero hits in the nine and in `z-nile/tests/lib`, apart from a comment at `land.spec.luau:502`. So every ticket expected to reach `prepared` breaks (c). `c0278/readers.spec.luau` has no such ticket at all: its only `prepared` move is the refusal at `:166`.
+- F8: Non-goal 5 fences nothing. By F7's grep, no fixture ticket among the nine carries a plain `Overrides: none`, so none "already passes" the stand-in copy.
+
+## Verdict
+
+revise
