@@ -1,0 +1,25 @@
+diff --git a/z-nile/engine/lessons.luau b/z-nile/engine/lessons.luau
+index 55b0a3e89..b8da8160e 100644
+--- a/z-nile/engine/lessons.luau
++++ b/z-nile/engine/lessons.luau
+@@ -717,6 +717,20 @@ function lessons.check(tree: Tree): { string }
+ 		if not sources[id] and not l.from then
+ 			add(`{id}: no source: no harvest entry names it and it has no from`)
+ 		end
++		do -- c0455 prototype: staging rule
++			local seenItems: { [string]: boolean } = {}
++			local n = 0
++			for _, src in sources[id] or {} do
++				local item = string.match(src, "^(%S+)") :: string
++				if not seenItems[item] then
++					seenItems[item] = true
++					n += 1
++				end
++			end
++			if n < 2 then
++				add(`{id}: staging: cited by {n} items`)
++			end
++		end
+ 	end
+ 	for _, item in tree.items do
+ 		-- c0136: the problems of each review's step lines, per finding
