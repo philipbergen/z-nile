@@ -96,17 +96,28 @@ function autospend.closesAs(round: number): string
 	return string.format("design-refute-%03d", round)
 end
 
-function autospend.shareRaft(raftId: string, file: string, members: { string }, tokens: number): { { id: string, subject: string, tokens: number? } }
+function autospend.shareRaft(
+	raftId: string,
+	file: string,
+	members: { string },
+	tokens: number
+): { { id: string, subject: string, tokens: number? } }
 	local ids = table.clone(members)
 	table.sort(ids)
 	local out = {}
 	for i, id in ids do
-		table.insert(out, { id = id, subject = autospend.raftSubject(raftId, file), tokens = if i == 1 then tokens else nil })
+		table.insert(
+			out,
+			{ id = id, subject = autospend.raftSubject(raftId, file), tokens = if i == 1 then tokens else nil }
+		)
 	end
 	return out
 end
 
-function autospend.prepCount(owned: { string }, stats: { { path: string, added: number, removed: number } }): { added: number, removed: number }
+function autospend.prepCount(
+	owned: { string },
+	stats: { { path: string, added: number, removed: number } }
+): { added: number, removed: number }
 	local added, removed = 0, 0
 	for _, s in stats do
 		for _, p in owned do
@@ -155,7 +166,11 @@ function autospend.unrowed(files: { string }, rows: { Row }, trail: string, raft
 	local names = {}
 	for _, f in files do
 		local name = string.match(f, "^(design%-review%-%d+)%.md$")
-		if name and not autospend.covered(rows, "design-review", autospend.key(name, raftId)) and not autospend.dispatchFiled(trail, name) then
+		if
+			name
+			and not autospend.covered(rows, "design-review", autospend.key(name, raftId))
+			and not autospend.dispatchFiled(trail, name)
+		then
 			table.insert(names, name)
 		end
 	end
@@ -167,7 +182,13 @@ function autospend.unrowed(files: { string }, rows: { Row }, trail: string, raft
 end
 
 function autospend.dispatchedPrep(added: number, removed: number): Row
-	return { phase = "prep", subject = "prep lines; measure in dispatch row", added = added, removed = removed, tokens = nil }
+	return {
+		phase = "prep",
+		subject = "prep lines; measure in dispatch row",
+		added = added,
+		removed = removed,
+		tokens = nil,
+	}
 end
 
 -- Writing a mark drops the item's older marks (lines are { kind, id, ms }).

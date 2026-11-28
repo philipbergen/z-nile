@@ -29,15 +29,33 @@ return t.spec("c0466 docs", function(it)
 		t.expect(has(skill("z-design"), "Right after the prep PR is opened")).toBe(false)
 		local rules = skill("zz-rules")
 		t.expect(has(rules, "`./zn spend <issue> --phase capture` on the capture branch")).toBe(false)
-		t.expect(has(rules, "`./zn spend <issue> --phase prep` once, when the issue's design PR is opened")).toBe(false)
-		t.expect(has(rules, "`./zn spend <issue> --phase design-review` for the reviewer's run and again for the answering time")).toBe(false)
-		t.expect(has(rules, "so record it before the merge if it should reach main with that pull request")).toBe(false)
+		t.expect(has(rules, "`./zn spend <issue> --phase prep` once, when the issue's design PR is opened"))
+			.toBe(false)
+		t.expect(
+			has(
+				rules,
+				"`./zn spend <issue> --phase design-review` for the reviewer's run and again for the answering time"
+			)
+		).toBe(false)
+		t.expect(has(rules, "so record it before the merge if it should reach main with that pull request"))
+			.toBe(false)
 	end)
 
-	it("AC4: z-raft names the answer model call, and zz-rules keeps the explicit command for callers", function()
-		t.expect(has(skill("z-raft"), "answer on the model `./zn model design-answer --for <R-id>` prints")).toBe(true)
-		t.expect(has(skill("zz-rules"), "`./zn spend <id> --phase capture, prep, design-review or deliver`, for callers")).toBe(true)
-	end)
+	it(
+		"AC4: z-raft names the answer model call, and zz-rules keeps the explicit command for callers",
+		function()
+			t.expect(
+				has(skill("z-raft"), "answer on the model `./zn model design-answer --for <R-id>` prints")
+			)
+				.toBe(true)
+			t.expect(
+				has(
+					skill("zz-rules"),
+					"`./zn spend <id> --phase capture, prep, design-review or deliver`, for callers"
+				)
+			).toBe(true)
+		end
+	)
 
 	it("AC4: the skills say the commands write the row", function()
 		t.expect(has(skill("zz-rules"), "written by the commands (c0466)")).toBe(true)
@@ -45,6 +63,11 @@ return t.spec("c0466 docs", function(it)
 	end)
 
 	it("AC4: zz-execute says finish runs the static gate and the guard specs", function()
-		t.expect(has(skill("zz-execute"), "`./zn finish` runs `z-nile/check.sh --static` and the guard specs (c0466)")).toBe(true)
+		t.expect(
+			has(
+				skill("zz-execute"),
+				"`./zn finish` runs `z-nile/check.sh --static` and the guard specs (c0466)"
+			)
+		).toBe(true)
 	end)
 end)

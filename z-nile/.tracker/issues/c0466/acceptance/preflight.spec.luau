@@ -10,9 +10,8 @@ return t.spec("preflight", function(it)
 		for _, s in preflight.steps() do
 			table.insert(names, s.name)
 		end
-		t.expect(table.concat(names, ",")).toBe(
-			"static,watch-check,zn-help,scanning-loops,c0193-tree,c0077-cache-paths,repo-fence,gatequeue"
-		)
+		t.expect(table.concat(names, ","))
+			.toBe("static,watch-check,zn-help,scanning-loops,c0193-tree,c0077-cache-paths,repo-fence,gatequeue")
 	end)
 
 	it("AC5: the first failure stops the run and is named", function()
@@ -34,14 +33,21 @@ return t.spec("preflight", function(it)
 		t.expect(n).toBe(8)
 	end)
 	it("AC5: the affected run leaves out the guard specs preflight already ran green", function()
-		local left = preflight.leftOver({ "z-nile/tests/tooling/repo-fence.spec.luau", "z-nile/tests/tooling/other.spec.luau" }, { "repo-fence" })
+		local left = preflight.leftOver(
+			{ "z-nile/tests/tooling/repo-fence.spec.luau", "z-nile/tests/tooling/other.spec.luau" },
+			{ "repo-fence" }
+		)
 		t.expect(#left).toBe(1)
 		t.expect(left[1]).toBe("z-nile/tests/tooling/other.spec.luau")
 	end)
 
-	it("AC5: a refusal or a queue wait is printed under the step name, and a spec run skips the preflight", function()
-		t.expect(preflight.label("static", "waiting for the gate queue")).toBe("preflight static: waiting for the gate queue")
-		t.expect(preflight.skip("promoted")).toBe(true)
-		t.expect(preflight.skip("full")).toBe(false)
-	end)
+	it(
+		"AC5: a refusal or a queue wait is printed under the step name, and a spec run skips the preflight",
+		function()
+			t.expect(preflight.label("static", "waiting for the gate queue"))
+				.toBe("preflight static: waiting for the gate queue")
+			t.expect(preflight.skip("promoted")).toBe(true)
+			t.expect(preflight.skip("full")).toBe(false)
+		end
+	)
 end)
