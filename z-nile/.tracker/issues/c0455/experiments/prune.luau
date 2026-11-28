@@ -4,7 +4,8 @@
 --   ./zn run --time 120 -- lune run z-nile/.tracker/issues/c0455/experiments/prune.luau --write
 -- (the issue's folder is under `issues/active/` once readied: use the path `./zn find c0455` prints). `--dry` prints the
 -- counts and the lessons it would prune, newcomers since the ledger's last row only, and writes nothing. `--write` appends
--- those rows to z-nile/skills/graduated.tsv, writes legacy-lessons.txt (the frozen ids of legacy-ids.txt, nothing else)
+-- those rows to z-nile/skills/graduated.tsv (a pruned row whose lesson gained a second citing item is revived: its file
+-- comes back from the merge base and its row goes), writes legacy-lessons.txt (the frozen ids of legacy-ids.txt, nothing else)
 -- and deletes the pruned lesson files; it may be run again after a rebase brought new lessons, and it keeps every row the
 -- first run wrote. A newcomer it cannot decide, or a frozen id that lost its file, stops it with the reason.
 local fs = require("@lune/fs")
@@ -23,7 +24,10 @@ for line in string.gmatch(fs.readFile(`{here}/legacy-ids.txt`), "[^\n]+") do
 end
 local tree = lessons.load(".")
 local plan = prune.plan(tree, frozen)
-print(`prune {#plan.prune}, legacy {#plan.legacy}, stop {#plan.stop}`)
+print(`prune {#plan.prune}, revive {#plan.revive}, legacy {#plan.legacy}, stop {#plan.stop}`)
+for _, id in plan.revive do
+	print(`revive {id}`)
+end
 for _, why in plan.stop do
 	print(`stop: {why}`)
 end
@@ -33,5 +37,14 @@ if mode == "--dry" then
 	end
 	return
 end
-prune.apply(".", tree, plan)
+local base = string.gsub(process.exec("git", { "merge-base", "origin/main", "HEAD" }).stdout, "%s+$", "")
+local folders = tree.folders :: { [string]: string }
+prune.apply(".", tree, plan, function(id: string): string
+	local skill, slug = string.match(id, "^([^/]+)/(.+)$")
+	local shown = process.exec("git", { "show", `{base}:{folders[skill :: string]}/lessons/{slug}.md` })
+	if not shown.ok then
+		error(`prune: cannot restore {id} from {base}: {shown.stderr}`, 0)
+	end
+	return shown.stdout
+end)
 print("written")

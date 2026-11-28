@@ -43,6 +43,10 @@ local function ids(plan: prune.Plan): { string }
 	return out
 end
 
+local function noRestore(id: string): string
+	error(`unexpected restore of {id}`)
+end
+
 local LES = "z-nile/skills/z-design/lessons"
 local HARVEST = "z-nile/.tracker/rafts/R0010/harvest.md"
 
@@ -71,7 +75,7 @@ return t.spec("c0455 the prune", function(it)
 		build({ [`{LES}/old.md`] = lessonText("a user"), [HARVEST] = note("z-design/old") })
 		local plan = prune.plan(load(), { "z-design/gone" })
 		t.expect(#plan.stop).toBe(2)
-		local ok = pcall(prune.apply, ROOT, load(), plan)
+		local ok = pcall(prune.apply, ROOT, load(), plan, noRestore)
 		t.expect(ok).toBe(false)
 		t.expect(fs.isFile(`{ROOT}/{LES}/old.md`)).toBe(true)
 	end)
@@ -84,7 +88,7 @@ return t.spec("c0455 the prune", function(it)
 		})
 		local before = fs.readFile(`{ROOT}/{HARVEST}`)
 		local tree = load()
-		prune.apply(ROOT, tree, prune.plan(tree, { "z-design/frozen" }))
+		prune.apply(ROOT, tree, prune.plan(tree, { "z-design/frozen" }), noRestore)
 		t.expect(fs.readFile(`{ROOT}/{HARVEST}`)).toBe(before)
 		t.expect(fs.isFile(`{ROOT}/{LES}/once.md`)).toBe(false)
 		t.expect(fs.isFile(`{ROOT}/{LES}/frozen.md`)).toBe(true)
@@ -100,13 +104,13 @@ return t.spec("c0455 the prune", function(it)
 			[HARVEST] = note("z-design/once") .. note("z-design/frozen"),
 		})
 		local tree = load()
-		prune.apply(ROOT, tree, prune.plan(tree, { "z-design/frozen" }))
+		prune.apply(ROOT, tree, prune.plan(tree, { "z-design/frozen" }), noRestore)
 		put(`{LES}/late.md`, lessonText())
 		put("z-nile/.tracker/rafts/R0030/harvest.md", note("z-design/late"))
 		local again = load()
 		local plan = prune.plan(again, { "z-design/frozen" })
 		t.expect(ids(plan)).toEqual({ "z-design/late" })
-		prune.apply(ROOT, again, plan)
+		prune.apply(ROOT, again, plan, noRestore)
 		t.expect(fs.readFile(`{ROOT}/{lessons.LEDGER_PATH}`)).toBe(
 			"z-design/once\tT\tpruned\tR0010\nz-design/late\tT\tpruned\tR0030\n"
 		)
@@ -120,12 +124,60 @@ return t.spec("c0455 the prune", function(it)
 			[lessons.LEGACY_PATH] = "z-design/other\n",
 		})
 		local tree = load()
-		t.expect(pcall(prune.apply, ROOT, tree, prune.plan(tree, {}))).toBe(false)
+		t.expect(pcall(prune.apply, ROOT, tree, prune.plan(tree, {}), noRestore)).toBe(false)
 		build({
 			[`{LES}/once.md`] = lessonText(),
 			[HARVEST] = note("z-design/once"),
 			[lessons.LEDGER_PATH] = "z-design/once\tT\tpruned\tR0010\n",
 		})
 		t.expect(#prune.plan(load(), {}).stop > 0).toBe(true)
+	end)
+
+	it("a pruned lesson that gains a second citing item is revived: its file comes back and its row goes", function()
+		build({
+			[`{LES}/once.md`] = lessonText(),
+			[`{LES}/frozen.md`] = lessonText("a user"),
+			[HARVEST] = note("z-design/once") .. note("z-design/frozen"),
+		})
+		local tree = load()
+		prune.apply(ROOT, tree, prune.plan(tree, { "z-design/frozen" }), noRestore)
+		t.expect(fs.isFile(`{ROOT}/{LES}/once.md`)).toBe(false)
+		put("z-nile/.tracker/rafts/R0040/harvest.md", note("z-design/once"))
+		local again = load()
+		local plan = prune.plan(again, { "z-design/frozen" })
+		t.expect(plan.revive).toEqual({ "z-design/once" })
+		prune.apply(ROOT, again, plan, function(): string
+			return lessonText()
+		end)
+		t.expect(fs.isFile(`{ROOT}/{LES}/once.md`)).toBe(true)
+		t.expect(fs.readFile(`{ROOT}/{lessons.LEDGER_PATH}`)).toBe("")
+		t.expect(lessons.check(load())).toEqual({})
+	end)
+
+	it("the audit fails a deleted from: lesson, a two-item lesson and a rewritten retired or legacy lesson, and passes the protocol's own lesson files", function()
+		build({
+			[`{LES}/once.md`] = lessonText(),
+			[`{LES}/old.md`] = lessonText("a user"),
+			[`{LES}/two.md`] = lessonText(),
+			[HARVEST] = note("z-design/once") .. note("z-design/old") .. note("z-design/two"),
+			["z-nile/.tracker/rafts/R0020/harvest.md"] = note("z-design/two"),
+		})
+		local base = load()
+		local function now(ledger: string, legacy: string): lessons.Tree
+			local tree = load()
+			tree.ledger = ledger
+			tree.legacy = legacy
+			return tree
+		end
+		local row = "z-design/once\tT\tpruned\tR0010\n"
+		t.expect(prune.audit(base, now(row, "z-design/old\n"), { "z-design/once" }, { "z-design/new-lesson", "z-design/two" })).toEqual({})
+		local function has(problems: { string }, needle: string): boolean
+			return string.find(table.concat(problems, "\n"), needle, 1, true) ~= nil
+		end
+		t.expect(has(prune.audit(base, now(row, ""), { "z-design/old" }, {}), "z-design/old: deleted with no ledger row")).toBe(true)
+		t.expect(has(prune.audit(base, now(row .. "z-design/old\tT\tpruned\tR0010\n", ""), { "z-design/old" }, {}), "from: key")).toBe(true)
+		t.expect(has(prune.audit(base, now(row .. "z-design/two\tT\tpruned\tR0010\n", ""), { "z-design/two" }, {}), "2 items")).toBe(true)
+		t.expect(has(prune.audit(base, now(row, "z-design/old\n"), {}, { "z-design/once" }), "added or edited")).toBe(true)
+		t.expect(has(prune.audit(base, now(row, "z-design/old\n"), {}, { "z-design/old" }), "added or edited")).toBe(true)
 	end)
 end)

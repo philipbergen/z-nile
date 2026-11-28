@@ -43,63 +43,24 @@ if not archive.ok then
 	error(`git archive failed: {archive.stderr}`, 0)
 end
 
-local tree = lessons.load(dest)
-local sources = lessons.sources(tree.items)
+local prune = require("./prune-lib")
+local base_ = lessons.load(dest)
 local now = lessons.load(top)
-local rows = lessons.parseLedger(now.ledger or "")
-local ledger: { [string]: lessons.LedgerRow } = {}
-for _, row in rows do
-	ledger[row.id] = row
-end
-local legacy: { [string]: boolean } = {}
-for _, id in (lessons.parseLegacy(now.legacy or "")) do
-	legacy[id] = true
-end
-
-local bad: { string } = {}
-local deleted = run("git", { "diff", "--name-only", "--no-renames", "--diff-filter=D", `{base}...HEAD` }, top)
-local count = 0
-for path in string.gmatch(deleted, "[^\n]+") do
-	local skillDir, slug = string.match(path, "^(.-)/lessons/([^/]+)%.md$")
-	if not skillDir or not slug then
-		continue
-	end
-	local skill = string.match(skillDir, "([^/]+)$") :: string
-	local id = `{skill}/{slug}`
-	count += 1
-	local text = tree.lessons[id]
-	local parsed = if text then lessons.parse(id, text) else nil
-	local items: { string } = {}
-	for _, s in sources[id] or {} do
-		local item = string.match(s, "^(%S+)") :: string
-		if not table.find(items, item) then
-			table.insert(items, item)
+local function ids(paths: string): { string }
+	local out: { string } = {}
+	for path in string.gmatch(paths, "[^\n]+") do
+		local skillDir, slug = string.match(path, "^(.-)/lessons/([^/]+)%.md$")
+		if skillDir and slug and not string.match(path, "%.tracker/") then
+			table.insert(out, `{string.match(skillDir, "([^/]+)$")}/{slug}`)
 		end
 	end
-	if not ledger[id] then
-		table.insert(bad, `{id}: deleted with no ledger row`)
-	end
-	if not parsed then
-		table.insert(bad, `{id}: no lesson at the base`)
-	elseif parsed.from then
-		table.insert(bad, `{id}: has a from: key at the base and is not pruned`)
-	end
-	if #items ~= 1 then
-		table.insert(bad, `{id}: cited by {#items} items at the base, not exactly one`)
-	end
-	if legacy[id] then
-		table.insert(bad, `{id}: deleted and on the legacy list`)
-	end
+	return out
 end
--- a lesson file edited in place, or one moved: the prune only deletes
-local modified = run("git", { "diff", "--name-only", "--no-renames", "--diff-filter=MA", `{base}...HEAD` }, top)
-for path in string.gmatch(modified, "[^\n]+") do
-	if string.match(path, "/lessons/[^/]+%.md$") and not string.match(path, "%.tracker/") then
-		table.insert(bad, `{path}: a lesson file is added or edited`)
-	end
-end
+local deleted = ids(run("git", { "diff", "--name-only", "--no-renames", "--diff-filter=D", `{base}...HEAD` }, top))
+local touched = ids(run("git", { "diff", "--name-only", "--no-renames", "--diff-filter=MA", `{base}...HEAD` }, top))
+local bad = prune.audit(base_, now, deleted, touched)
 if #bad > 0 then
 	print(table.concat(bad, "\n"))
 	process.exit(1)
 end
-print(`prune audit: {count} deletions, each a ledger row, no from:, one item at the base`)
+print(`prune audit: {#deleted} deletions, each a ledger row, no from:, one item at the base`)

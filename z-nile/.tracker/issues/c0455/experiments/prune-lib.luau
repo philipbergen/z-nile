@@ -11,6 +11,7 @@ export type Pruned = { id: string, title: string, items: { string } }
 export type Plan = {
 	prune: { Pruned },
 	legacy: { string }, -- the frozen list, exactly
+	revive: { string }, -- pruned rows whose lesson now has two or more citing items: the file comes back, the row goes
 	stop: { string }, -- why `--write` refuses; empty when it may write
 }
 
@@ -31,11 +32,14 @@ end
 -- (two citations from that item count as one). A newcomer with a `from:` key, or a frozen id with no file, stops the
 -- write: the owner rules on it.
 function prune.plan(tree: lessons.Tree, frozen: { string }): Plan
-	local plan: Plan = { prune = {}, legacy = frozen, stop = {} }
+	local plan: Plan = { prune = {}, legacy = frozen, revive = {}, stop = {} }
 	local sources = lessons.sources(tree.items)
 	local retired: { [string]: boolean } = {}
 	for _, row in (lessons.parseLedger(tree.ledger or "")) do
 		retired[row.id] = true
+		if row.reason == "pruned" and #itemsOf(sources[row.id]) >= 2 then
+			table.insert(plan.revive, row.id)
+		end
 	end
 	for _, id in frozen do
 		if not tree.lessons[id] then
@@ -69,10 +73,10 @@ function prune.plan(tree: lessons.Tree, frozen: { string }): Plan
 	return plan
 end
 
--- Appends the plan's rows to the ledger (keeping every row already there), writes the legacy list when it is absent,
--- and deletes each pruned lesson's file. Refuses a plan with a stop, a repeated ledger id or a legacy file that is not
--- the frozen list.
-function prune.apply(root: string, tree: lessons.Tree, plan: Plan)
+-- Appends the plan's rows to the ledger (keeping every row already there except a revived one), restores each revived
+-- lesson's file through `restore(id)` (its text at the base), writes the legacy list when it is absent, and deletes each
+-- pruned lesson's file. Refuses a plan with a stop, a repeated ledger id or a legacy file that is not the frozen list.
+function prune.apply(root: string, tree: lessons.Tree, plan: Plan, restore: (string) -> string)
 	if #plan.stop > 0 then
 		error(`prune: refused: {table.concat(plan.stop, "; ")}`, 0)
 	end
@@ -91,21 +95,74 @@ function prune.apply(root: string, tree: lessons.Tree, plan: Plan)
 	if fs.isFile(legacyPath) and fs.readFile(legacyPath) ~= legacyText then
 		error("prune: refused: legacy-lessons.txt exists and is not the frozen list", 0)
 	end
-	local add: { string } = {}
+	local lines: { string } = {}
+	for _, row in rows do
+		if not table.find(plan.revive, row.id) then
+			table.insert(lines, `{row.id}\t{row.title}\t{row.reason}\t{table.concat(row.items, ",")}`)
+		end
+	end
 	for _, p in plan.prune do
 		if have[p.id] then
 			error(`prune: refused: {p.id} is already in the ledger`, 0)
 		end
-		table.insert(add, `{p.id}\t{p.title}\tpruned\t{table.concat(p.items, ",")}`)
+		table.insert(lines, `{p.id}\t{p.title}\tpruned\t{table.concat(p.items, ",")}`)
 	end
-	local text = existing .. (if #add > 0 then table.concat(add, "\n") .. "\n" else "")
-	fs.writeFile(ledgerPath, text)
+	local folders = tree.folders :: { [string]: string }
+	local function path(id: string): string
+		local skill, slug = string.match(id, "^([^/]+)/(.+)$")
+		return `{root}/{folders[skill :: string]}/lessons/{slug}.md`
+	end
+	for _, id in plan.revive do
+		fs.writeFile(path(id), restore(id))
+	end
+	fs.writeFile(ledgerPath, if #lines > 0 then table.concat(lines, "\n") .. "\n" else "")
 	fs.writeFile(legacyPath, legacyText)
 	for _, p in plan.prune do
-		local skill, slug = string.match(p.id, "^([^/]+)/(.+)$")
-		local folders = tree.folders :: { [string]: string }
-		fs.removeFile(`{root}/{folders[skill :: string]}/lessons/{slug}.md`)
+		fs.removeFile(path(p.id))
 	end
+end
+
+-- The audit of a finished prune, pure over two loaded trees: `base` is the merge base's, `now` the branch's. `deleted`
+-- is the ids of the lesson files the branch deletes, `touched` the ids of the lesson files it adds or edits. Every
+-- deletion needs a ledger row, no `from:` key and exactly one citing item at the base, and is not on the legacy list;
+-- an added or edited lesson file fails only when its id is retired in the ledger or is on the legacy list (the
+-- protocol's own lesson notes and new lessons are fine). Returns the problems.
+function prune.audit(base: lessons.Tree, now: lessons.Tree, deleted: { string }, touched: { string }): { string }
+	local bad: { string } = {}
+	local sources = lessons.sources(base.items)
+	local ledger: { [string]: boolean } = {}
+	for _, row in (lessons.parseLedger(now.ledger or "")) do
+		ledger[row.id] = true
+	end
+	local legacy: { [string]: boolean } = {}
+	for _, id in (lessons.parseLegacy(now.legacy or "")) do
+		legacy[id] = true
+	end
+	for _, id in deleted do
+		local text = base.lessons[id]
+		local parsed = if text then lessons.parse(id, text) else nil
+		local items = itemsOf(sources[id])
+		if not ledger[id] then
+			table.insert(bad, `{id}: deleted with no ledger row`)
+		end
+		if not parsed then
+			table.insert(bad, `{id}: no lesson at the base`)
+		elseif parsed.from then
+			table.insert(bad, `{id}: has a from: key at the base and is not pruned`)
+		end
+		if #items ~= 1 then
+			table.insert(bad, `{id}: cited by {#items} items at the base, not exactly one`)
+		end
+		if legacy[id] then
+			table.insert(bad, `{id}: deleted and on the legacy list`)
+		end
+	end
+	for _, id in touched do
+		if ledger[id] or legacy[id] then
+			table.insert(bad, `{id}: a retired or legacy lesson file is added or edited`)
+		end
+	end
+	return bad
 end
 
 return prune

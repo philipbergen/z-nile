@@ -12,3 +12,6 @@
 - design-review-001 F10 (erred z-design): z-design/prove-specs-pass-on-a-prototype
 - design-review-001 F11 (erred z-design): z-design/instructions-runnable-where-they-run
 - design-review-001 F12 (erred z-design): one-off: AGENTS.md and the README restated the old rule and were not touched modules
+- design-review-002 F1 (erred z-design): one-off: the audit judged the whole branch, protocol lesson writes included; it now fails only retired or legacy lesson files
+- design-review-002 F2 (erred z-design): z-design/design-the-execution-window
+- design-review-002 F3 (erred z-design): z-design/quote-other-preps-before-promising
