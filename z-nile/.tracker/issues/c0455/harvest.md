@@ -15,3 +15,8 @@
 - design-review-002 F1 (erred z-design): one-off: the audit judged the whole branch, protocol lesson writes included; it now fails only retired or legacy lesson files
 - design-review-002 F2 (erred z-design): z-design/design-the-execution-window
 - design-review-002 F3 (erred z-design): z-design/quote-other-preps-before-promising
+
+- design-review-003 F1 (erred zz-review): one-off: the reviewer's own round-2 recommendation (fail legacy edits) was wrong, and round 3 corrected it
+- design-review-003 F2 (erred z-design): z-design/design-the-execution-window
+- design-review-003 F3 (erred z-design, upstream zz-review): z-design/quote-other-preps-before-promising
+- design-review-003 F4 (erred z-design): one-off: a header and a comma left from the earlier audit

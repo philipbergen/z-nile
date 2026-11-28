@@ -117,7 +117,7 @@ return t.spec("c0455 the prune", function(it)
 		t.expect(lessons.check(load())).toEqual({})
 	end)
 
-	it("a legacy file that is not the frozen list, or a ledger id that is still a file, refuses the write", function()
+	it("a legacy file that is not the frozen list, or a graduated ledger id that is still a file, refuses the write", function()
 		build({
 			[`{LES}/once.md`] = lessonText(),
 			[HARVEST] = note("z-design/once"),
@@ -128,7 +128,7 @@ return t.spec("c0455 the prune", function(it)
 		build({
 			[`{LES}/once.md`] = lessonText(),
 			[HARVEST] = note("z-design/once"),
-			[lessons.LEDGER_PATH] = "z-design/once\tT\tpruned\tR0010\n",
+			[lessons.LEDGER_PATH] = "z-design/once\tT\tgraduated: z-design checklist\tR0010\n",
 		})
 		t.expect(#prune.plan(load(), {}).stop > 0).toBe(true)
 	end)
@@ -154,7 +154,7 @@ return t.spec("c0455 the prune", function(it)
 		t.expect(lessons.check(load())).toEqual({})
 	end)
 
-	it("the audit fails a deleted from: lesson, a two-item lesson and a rewritten retired or legacy lesson, and passes the protocol's own lesson files", function()
+	it("the audit fails a deleted from: lesson, a two-item lesson and an added or edited retired lesson, and passes the protocol's own lesson files", function()
 		build({
 			[`{LES}/once.md`] = lessonText(),
 			[`{LES}/old.md`] = lessonText("a user"),
@@ -178,6 +178,33 @@ return t.spec("c0455 the prune", function(it)
 		t.expect(has(prune.audit(base, now(row .. "z-design/old\tT\tpruned\tR0010\n", ""), { "z-design/old" }, {}), "from: key")).toBe(true)
 		t.expect(has(prune.audit(base, now(row .. "z-design/two\tT\tpruned\tR0010\n", ""), { "z-design/two" }, {}), "2 items")).toBe(true)
 		t.expect(has(prune.audit(base, now(row, "z-design/old\n"), {}, { "z-design/once" }), "added or edited")).toBe(true)
-		t.expect(has(prune.audit(base, now(row, "z-design/old\n"), {}, { "z-design/old" }), "added or edited")).toBe(true)
+		-- a note on a legacy lesson is the protocol's own write
+		t.expect(prune.audit(base, now(row, "z-design/old\n"), {}, { "z-design/old" })).toEqual({})
+	end)
+
+	it("a pruned file that main brought back: with a second item the rerun keeps it and drops the row, with one item it deletes it again", function()
+		build({
+			[`{LES}/once.md`] = lessonText(),
+			[`{LES}/twice.md`] = lessonText(),
+			[`{LES}/frozen.md`] = lessonText("a user"),
+			[HARVEST] = note("z-design/once") .. note("z-design/twice") .. note("z-design/frozen"),
+		})
+		local tree = load()
+		prune.apply(ROOT, tree, prune.plan(tree, { "z-design/frozen" }), noRestore)
+		-- main edits both pruned files back; only twice gets a second citing item
+		put(`{LES}/once.md`, lessonText() .. "edited\n")
+		put(`{LES}/twice.md`, lessonText() .. "edited\n")
+		put("z-nile/.tracker/rafts/R0040/harvest.md", note("z-design/twice"))
+		local again = load()
+		local plan = prune.plan(again, { "z-design/frozen" })
+		t.expect(plan.stop).toEqual({})
+		t.expect(plan.revive).toEqual({ "z-design/twice" })
+		t.expect(plan.redelete).toEqual({ "z-design/once" })
+		prune.apply(ROOT, again, plan, noRestore)
+		t.expect(fs.isFile(`{ROOT}/{LES}/twice.md`)).toBe(true)
+		t.expect(string.find(fs.readFile(`{ROOT}/{LES}/twice.md`), "edited", 1, true) ~= nil).toBe(true)
+		t.expect(fs.isFile(`{ROOT}/{LES}/once.md`)).toBe(false)
+		t.expect(fs.readFile(`{ROOT}/{lessons.LEDGER_PATH}`)).toBe("z-design/once\tT\tpruned\tR0010\n")
+		t.expect(lessons.check(load())).toEqual({})
 	end)
 end)

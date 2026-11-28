@@ -1,6 +1,6 @@
 --!strict
--- c0455 AC11 (check.sh only, read-only on the repository): every lesson file this branch deletes had a ledger row, no
--- `from:` key and exactly one citing item at the base, and no lesson file is modified.
+-- c0455 AC12 (check.sh only, read-only on the repository): every lesson file this branch deletes had a ledger row, no
+-- `from:` key and exactly one citing item at the base, and no retired lesson file is added or edited.
 --   lune run prune-audit.luau <base>        (run from the checkout's top or a project home; <base> is a commit)
 -- It writes only .cache/c0455-base (a `git archive` of the base's tracker and skills folders). Exit 1 and the reasons
 -- on stderr when a deletion breaks a rule.
