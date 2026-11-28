@@ -13,3 +13,7 @@
 - design-review-002 F3 (erred z-design): z-design/new-rules-migrate-existing-work
 - design-review-002 F4 (erred z-design): z-design/new-rules-migrate-existing-work
 - design-review-002 F5 (erred z-design): one-off: an Overrides line listed a spec the chore does not edit and the guard does not turn red
+- design-review-003 F1 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-003 F2 (erred z-design): z-design/restated-rules-move-together
+- design-review-003 F3 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-003 F4 (erred z-design): z-design/new-rules-migrate-existing-work
