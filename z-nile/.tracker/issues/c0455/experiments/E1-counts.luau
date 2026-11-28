@@ -32,10 +32,18 @@ for id, text in tree.lessons do
 		noFromMulti1 += 1
 	end
 	if not (not l.from and #src == 1) then
-		if #src >= 3 then cit3 += 1 end
-		if #src >= 5 then cit5 += 1 end
-		if nItems >= 3 then items3 += 1 end
-		if nItems >= 5 then items5 += 1 end
+		if #src >= 3 then
+			cit3 += 1
+		end
+		if #src >= 5 then
+			cit5 += 1
+		end
+		if nItems >= 3 then
+			items3 += 1
+		end
+		if nItems >= 5 then
+			items5 += 1
+		end
 	end
 end
 print(`total {total} from {from} (one cite {fromOne}) noFromOne {noFromOne} noFromSameItem2+ {noFromMulti1}`)

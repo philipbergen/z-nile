@@ -64,7 +64,10 @@ function prune.plan(tree: lessons.Tree, frozen: { string }): Plan
 			if table.find(plan.revive, id) then
 				continue -- the file is back and the lesson has a second item: the row goes, the file stays
 			elseif prunedRow[id] and l.from then
-				table.insert(plan.stop, `{id} is pruned and came back with a from: key: the owner rules on it`)
+				table.insert(
+					plan.stop,
+					`{id} is pruned and came back with a from: key: the owner rules on it`
+				)
 			elseif prunedRow[id] then
 				table.insert(plan.redelete, id) -- an edit to a pruned file is dropped: the file goes again, the row stays
 			else
@@ -73,7 +76,10 @@ function prune.plan(tree: lessons.Tree, frozen: { string }): Plan
 		elseif table.find(frozen, id) then
 			continue
 		elseif l.from then
-			table.insert(plan.stop, `{id} has a from: key and is not on the frozen list: the owner rules on it`)
+			table.insert(
+				plan.stop,
+				`{id} has a from: key and is not on the frozen list: the owner rules on it`
+			)
 		else
 			local items = itemsOf(sources[id])
 			if #items == 1 then
@@ -143,7 +149,12 @@ end
 -- deletion needs a ledger row, no `from:` key and exactly one citing item at the base, and is not on the legacy list;
 -- an added or edited lesson file fails only when its id is retired in the ledger (the protocol's own lesson notes
 -- and new lessons, on legacy lessons too, are fine; the prune never writes a legacy lesson's file). Returns the problems.
-function prune.audit(base: lessons.Tree, now: lessons.Tree, deleted: { string }, touched: { string }): { string }
+function prune.audit(
+	base: lessons.Tree,
+	now: lessons.Tree,
+	deleted: { string },
+	touched: { string }
+): { string }
 	local bad: { string } = {}
 	local sources = lessons.sources(base.items)
 	local ledger: { [string]: boolean } = {}

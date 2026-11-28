@@ -12,7 +12,12 @@ end
 local REVIEW = "# Review 001\n\n### F1 [low] claim\nEvidence: x\n\nVerdict: changes\n"
 
 -- R0010 holds the earlier entry (`early`), R0020 the later item's citation of z-design/x
-local function tree(recurs: string, early: string, extraLessons: { [string]: string }?, ledger: string?): lessons.Tree
+local function tree(
+	recurs: string,
+	early: string,
+	extraLessons: { [string]: string }?,
+	ledger: string?
+): lessons.Tree
 	local map: { [string]: string } = { ["z-design/x"] = lessonText(`recurs: {recurs}\n`) }
 	local extra: { [string]: string } = extraLessons or {}
 	for id, text in extra do
@@ -57,7 +62,14 @@ return t.spec("c0455 recurs: the later item names the earlier entry", function(i
 	end)
 
 	it("a recurs naming no entry fails: an unknown item, review, finding or note", function()
-		for _, key in { "R0030 design-review-001 F1", "R0010 design-review-002 F1", "R0010 design-review-001 F2", "R0010 note nope" } do
+		for _, key in
+			{
+				"R0030 design-review-001 F1",
+				"R0010 design-review-002 F1",
+				"R0010 design-review-001 F2",
+				"R0010 note nope",
+			}
+		do
 			t.expect(has(lessons.check(tree(key, ONE_OFF)), "z-design/x: recurs")).toBe(true)
 		end
 	end)
@@ -69,19 +81,25 @@ return t.spec("c0455 recurs: the later item names the earlier entry", function(i
 	end)
 
 	it("a recurs naming an entry in an item whose harvest.md also cites the lesson fails", function()
-		local early = "- design-review-001 F1 (erred z-design): one-off: a typo\n- note again (erred z-design): z-design/x\n"
-		t.expect(has(lessons.check(tree("R0010 design-review-001 F1", early)), "z-design/x: recurs")).toBe(true)
+		local early =
+			"- design-review-001 F1 (erred z-design): one-off: a typo\n- note again (erred z-design): z-design/x\n"
+		t.expect(has(lessons.check(tree("R0010 design-review-001 F1", early)), "z-design/x: recurs"))
+			.toBe(true)
 	end)
 
 	it("a malformed recurs on a lesson that two items cite still fails", function()
 		local bad = tree("R0010", ONE_OFF)
-		table.insert(bad.items, { id = "R0030", reviews = {}, harvest = "- note third (erred z-design): z-design/x\n" })
+		table.insert(
+			bad.items,
+			{ id = "R0030", reviews = {}, harvest = "- note third (erred z-design): z-design/x\n" }
+		)
 		t.expect(has(lessons.check(bad), "z-design/x: recurs")).toBe(true)
 	end)
 
 	it("a recurs naming an entry that cites a live lesson, not a one-off or a ledger id, fails", function()
 		local early = "- design-review-001 F1 (erred z-design): z-design/y\n"
 		local other = { ["z-design/y"] = lessonText("from: a user\n") }
-		t.expect(has(lessons.check(tree("R0010 design-review-001 F1", early, other)), "z-design/x: recurs")).toBe(true)
+		t.expect(has(lessons.check(tree("R0010 design-review-001 F1", early, other)), "z-design/x: recurs"))
+			.toBe(true)
 	end)
 end)

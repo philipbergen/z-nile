@@ -24,7 +24,9 @@ for line in string.gmatch(fs.readFile(`{here}/legacy-ids.txt`), "[^\n]+") do
 end
 local tree = lessons.load(".")
 local plan = prune.plan(tree, frozen)
-print(`prune {#plan.prune}, revive {#plan.revive}, redelete {#plan.redelete}, legacy {#plan.legacy}, stop {#plan.stop}`)
+print(
+	`prune {#plan.prune}, revive {#plan.revive}, redelete {#plan.redelete}, legacy {#plan.legacy}, stop {#plan.stop}`
+)
 for _, id in plan.revive do
 	print(`revive {id}`)
 end

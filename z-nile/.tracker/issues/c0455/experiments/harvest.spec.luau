@@ -18,7 +18,10 @@ local function put(path: string, text: string)
 end
 local function commit(message: string)
 	fixture.git(DIR, { "add", "-A" })
-	fixture.git(DIR, { "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", message })
+	fixture.git(
+		DIR,
+		{ "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", message }
+	)
 end
 local function run(...: string): { string }
 	local args = { `{here}/harvest-diff.sh` }
@@ -55,8 +58,14 @@ return t.spec("c0455 AC10: no existing harvest.md is edited", function(it)
 	end)
 
 	it("an edit of c0455's own and its raft's harvest.md passes", function()
-		put("z-nile/.tracker/issues/c0455/harvest.md", "- note a (erred z-design): one-off: x\n- note b (erred z-design): one-off: y\n")
-		put("z-nile/.tracker/rafts/active/R0150/harvest.md", "- note a (erred z-design): one-off: x\n- note b (erred z-design): one-off: y\n")
+		put(
+			"z-nile/.tracker/issues/c0455/harvest.md",
+			"- note a (erred z-design): one-off: x\n- note b (erred z-design): one-off: y\n"
+		)
+		put(
+			"z-nile/.tracker/rafts/active/R0150/harvest.md",
+			"- note a (erred z-design): one-off: x\n- note b (erred z-design): one-off: y\n"
+		)
 		commit("own edits")
 		t.expect(run("c0455", "R0150")).toEqual({})
 	end)
@@ -71,13 +80,19 @@ return t.spec("c0455 AC10: no existing harvest.md is edited", function(it)
 		})
 	end)
 
-	it("without the raft's id its harvest.md is listed too, which is why the caller fails closed on an empty raft:", function()
-		t.expect(#run("c0455") >= 3).toBe(true)
-	end)
+	it(
+		"without the raft's id its harvest.md is listed too, which is why the caller fails closed on an empty raft:",
+		function()
+			t.expect(#run("c0455") >= 3).toBe(true)
+		end
+	)
 
 	it("a deleted harvest.md is listed, and a moved one is listed as the deleted old path", function()
 		fixture.git(DIR, { "rm", "-q", "z-nile/.tracker/issues/c0200/harvest.md" })
-		fixture.git(DIR, { "mv", "z-nile/.tracker/rafts/R0160/harvest.md", "z-nile/.tracker/rafts/R0160/old-harvest.md" })
+		fixture.git(
+			DIR,
+			{ "mv", "z-nile/.tracker/rafts/R0160/harvest.md", "z-nile/.tracker/rafts/R0160/old-harvest.md" }
+		)
 		commit("delete and rename")
 		local out = run("c0455", "R0150")
 		t.expect(table.find(out, "z-nile/.tracker/issues/c0200/harvest.md") ~= nil).toBe(true)

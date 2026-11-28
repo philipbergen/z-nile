@@ -46,9 +46,9 @@ end
 local prune = require("./prune-lib")
 local base_ = lessons.load(dest)
 local now = lessons.load(top)
-local function ids(paths: string): { string }
+local function ids(rawPaths: string): { string }
 	local out: { string } = {}
-	for path in string.gmatch(paths, "[^\n]+") do
+	for path in string.gmatch(rawPaths, "[^\n]+") do
 		local skillDir, slug = string.match(path, "^(.-)/lessons/([^/]+)%.md$")
 		if skillDir and slug and not string.match(path, "%.tracker/") then
 			table.insert(out, `{string.match(skillDir, "([^/]+)$")}/{slug}`)
@@ -56,8 +56,10 @@ local function ids(paths: string): { string }
 	end
 	return out
 end
-local deleted = ids(run("git", { "diff", "--name-only", "--no-renames", "--diff-filter=D", `{base}...HEAD` }, top))
-local touched = ids(run("git", { "diff", "--name-only", "--no-renames", "--diff-filter=MA", `{base}...HEAD` }, top))
+local deleted =
+	ids(run("git", { "diff", "--name-only", "--no-renames", "--diff-filter=D", `{base}...HEAD` }, top))
+local touched =
+	ids(run("git", { "diff", "--name-only", "--no-renames", "--diff-filter=MA", `{base}...HEAD` }, top))
 local bad = prune.audit(base_, now, deleted, touched)
 if #bad > 0 then
 	print(table.concat(bad, "\n"))

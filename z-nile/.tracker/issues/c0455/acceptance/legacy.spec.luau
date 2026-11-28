@@ -44,7 +44,15 @@ return t.spec("c0455 legacy-lessons.txt", function(it)
 	end)
 
 	it("a blank, repeated, spaced or malformed line fails", function()
-		for _, text in { "z-design/x\n\nz-design/y\n", "z-design/x\nz-design/x\n", " z-design/x\n", "x\n", "z-design/x # why\n" } do
+		for _, text in
+			{
+				"z-design/x\n\nz-design/y\n",
+				"z-design/x\nz-design/x\n",
+				" z-design/x\n",
+				"x\n",
+				"z-design/x # why\n",
+			}
+		do
 			local _, problems = lessons.parseLegacy(text)
 			if #problems == 0 then
 				error(`no problem for {text}`)

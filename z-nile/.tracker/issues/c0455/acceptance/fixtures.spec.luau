@@ -15,7 +15,12 @@ return t.spec("c0455 fixtures never inherit the real ledger or legacy list", fun
 		local f = trackerfix.new("c0455-fixture-empty", nil, { noLessons = true })
 		t.expect(fs.isFile(`{f.main}/z-nile/skills/graduated.tsv`)).toBe(false)
 		t.expect(fs.isFile(`{f.main}/z-nile/skills/legacy-lessons.txt`)).toBe(false)
-		t.expect(has(trackerfix.trOk(f, f.main, { "lessons", "--check" }), "lessons: 0 lessons, 0 harvest entries, ok")).toBe(true)
+		t.expect(
+			has(
+				trackerfix.trOk(f, f.main, { "lessons", "--check" }),
+				"lessons: 0 lessons, 0 harvest entries, ok"
+			)
+		).toBe(true)
 	end)
 
 	it("a fixture that keeps the copied lessons has neither file either", function()

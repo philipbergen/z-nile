@@ -86,7 +86,10 @@ return t.spec("c0455 lessons --graduate", function(it)
 			return lessons.parse(id, lessonText()) :: lessons.Lesson
 		end
 		local src = { "R1 n", "R2 n", "R3 n", "R4 n", "R5 n" }
-		local out = lessons.graduate({ l("z-design/b"), l("z-design/a") }, { ["z-design/a"] = src, ["z-design/b"] = src })
+		local out = lessons.graduate(
+			{ l("z-design/b"), l("z-design/a") },
+			{ ["z-design/a"] = src, ["z-design/b"] = src }
+		)
 		t.expect(out[1].lesson.id).toBe("z-design/a")
 	end)
 
@@ -94,22 +97,32 @@ return t.spec("c0455 lessons --graduate", function(it)
 		f = trackerfix.new("c0455-graduate", SEED, { noLessons = true })
 	end)
 
-	it("the flag lists the lessons of 5 or more items with their item count, most first, and exits 0", function()
-		local code, out = run({ "--graduate" })
-		t.expect(code).toBe(0)
-		t.expect(has(out, "z-design/five")).toBe(true)
-		t.expect(has(out, "5 items")).toBe(true)
-		t.expect(has(out, "z-design/four")).toBe(false)
-		t.expect(has(out, "z-design/six")).toBe(true)
-		-- six has a from and 6 items: from does not count, the 6 items do
-		t.expect(has(out, "6 items")).toBe(true)
-		local six = string.find(out, "z-design/six", 1, true) or 0
-		local five = string.find(out, "z-design/five", 1, true) or 0
-		t.expect(six > 0 and six < five).toBe(true)
-	end)
+	it(
+		"the flag lists the lessons of 5 or more items with their item count, most first, and exits 0",
+		function()
+			local code, out = run({ "--graduate" })
+			t.expect(code).toBe(0)
+			t.expect(has(out, "z-design/five")).toBe(true)
+			t.expect(has(out, "5 items")).toBe(true)
+			t.expect(has(out, "z-design/four")).toBe(false)
+			t.expect(has(out, "z-design/six")).toBe(true)
+			-- six has a from and 6 items: from does not count, the 6 items do
+			t.expect(has(out, "6 items")).toBe(true)
+			local six = string.find(out, "z-design/six", 1, true) or 0
+			local five = string.find(out, "z-design/five", 1, true) or 0
+			t.expect(six > 0 and six < five).toBe(true)
+		end
+	)
 
 	it("the flag takes no other option or word, with exit 2 and the usage line", function()
-		for _, args in { { "--graduate", "--full" }, { "--graduate", "--check" }, { "--graduate", "five" }, { "--graduate", "--tag", "x" } } do
+		for _, args in
+			{
+				{ "--graduate", "--full" },
+				{ "--graduate", "--check" },
+				{ "--graduate", "five" },
+				{ "--graduate", "--tag", "x" },
+			}
+		do
 			local code, _, err = run(args)
 			if code ~= 2 then
 				error(`lessons {table.concat(args, " ")} exited {code}`)
