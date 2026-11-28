@@ -3,6 +3,7 @@
 -- over every writer's rows, the raft-round subject prefix and the span a row holds (from the item's last mark, never
 -- the whole session).
 local autospend = require("@znile/engine/autospend")
+local buffer = require("@znile/engine/buffer")
 local t = require("@tests/lib/t")
 
 local function row(phase: string, subject: string): any
@@ -49,18 +50,18 @@ return t.spec("autospend", function(it)
 		t.expect(autospend.lastMark(marks, "c0123")).toBe(nil)
 	end)
 	it("AC1: a design-review the dispatcher filed (named in its trail) is not written again", function()
-		local trail = "dispatch: the review is z-nile/.tracker/issues/c0466/design-review-001.md\n"
+		local trail = autospend.filedLine("z-nile/.tracker/issues/c0466", "design-review-001.md") .. "\n"
 		t.expect(autospend.dispatchFiled(trail, "design-review-001")).toBe(true)
 		t.expect(autospend.dispatchFiled(trail, "design-review-002")).toBe(false)
 		t.expect(autospend.dispatchFiled("", "design-review-001")).toBe(false)
 	end)
 
 	it("AC1: under ZN_DISPATCH=1 the author's own stages are the dispatcher's step row, a review row is not", function()
-		t.expect(autospend.writes("prep", { ZN_DISPATCH = "1" })).toBe(false)
-		t.expect(autospend.writes("capture", { ZN_DISPATCH = "1" })).toBe(false)
-		t.expect(autospend.writes("design-refute", { ZN_DISPATCH = "1" })).toBe(false)
-		t.expect(autospend.writes("prep", {})).toBe(true)
-		t.expect(autospend.writes("design-refute", {})).toBe(true)
+		t.expect(autospend.writes("prep", { ZN_DISPATCH = "1" })).toBe("lines")
+		t.expect(autospend.writes("capture", { ZN_DISPATCH = "1" })).toBe("none")
+		t.expect(autospend.writes("design-refute", { ZN_DISPATCH = "1" })).toBe("none")
+		t.expect(autospend.writes("prep", {})).toBe("all")
+		t.expect(autospend.writes("design-refute", {})).toBe("all")
 	end)
 
 	it("AC3: a per-file total at the mark makes the row the delta, new files count from 0, a shrunk file is unmeasured", function()
@@ -88,13 +89,64 @@ return t.spec("autospend", function(it)
 		t.expect(autospend.closesAs(3)).toBe("design-refute-003")
 	end)
 
-	it("AC3: a typed spend folds the buffer and the mark survives it, and a run after a mark keeps its stage", function()
+	it("AC3: buffer.fold keeps a mark and a prep piece even when it takes begins, and a run after a mark keeps its stage", function()
+		local function line(kind: string, phase: string, ms: number, subject: string): any
+			return { ms = ms, kind = kind, phase = phase, subject = subject, id = "c0466", branch = "b", head = "h" }
+		end
 		local lines = {
-			{ kind = "mark", id = "c0466", ms = 5000 },
-			{ kind = "begin", phase = "design-review", id = "c0466", ms = 6000 },
+			line("begin", "design-review", 1000, "design-review"),
+			line("mark", "mark", 2000, "totals "),
+			line("piece", "prep", 3000, "30"),
+			line("run", "", 4000, "a run"),
 		}
-		t.expect(autospend.keepsMarkOnFold(lines, "c0466")).toBe(true)
-		t.expect(autospend.stageOfIgnoresMark(lines, "c0466")).toBe("design-review")
+		local folded = buffer.fold(lines, { "c0466" }, "b", "h", 5000, true)
+		local kinds = {}
+		for _, l in folded.kept do
+			kinds[l.kind] = true
+		end
+		t.expect(kinds["mark"]).toBe(true)
+		t.expect(kinds["piece"]).toBe(true)
+		local found = false
+		for _, rows in folded.rows do
+			for _, r in rows do
+				if string.find(r.subject, "design-review", 1, true) then
+					found = true
+				end
+			end
+		end
+		t.expect(found).toBe(true)
+	end)
+
+	it("AC3: a mark's totals round-trip through render and parse, a path with a space and a % included", function()
+		local totals = { ["a b/wire.jsonl"] = 100, ["c%d/wire.jsonl"] = 7 }
+		local text = autospend.renderTotals(totals)
+		local back = autospend.parseTotals(text)
+		t.expect(back["a b/wire.jsonl"]).toBe(100)
+		t.expect(back["c%d/wire.jsonl"]).toBe(7)
+		t.expect(next(autospend.parseTotals(""))).toBe(nil)
+	end)
+
+	it("AC3: a session file missing from the current read contributes 0, it is not shrunk", function()
+		local delta, flag = autospend.delta({ a = 100 }, {})
+		t.expect(delta).toBe(0)
+		t.expect(flag).toBe(nil)
+		local d2, f2 = autospend.delta(nil, { a = 5 })
+		t.expect(d2).toBe(nil) -- a mark with no totals: the kimi cells are unmeasured
+		t.expect(f2).toBe("tokens")
+	end)
+
+	it("AC1: a settling review with no answer is written at prepared, before the pieces fold into prep", function()
+		local missing = autospend.unrowed({ "design-review-001.md", "design-review-002.md" }, { { phase = "design-review", subject = "design-review-001 x" } })
+		t.expect(#missing).toBe(1)
+		t.expect(missing[1]).toBe("design-review-002")
+	end)
+
+	it("AC3: under dispatch the prep row keeps its lines and carries no measure, with a note", function()
+		local r = autospend.dispatchedPrep(6, 0)
+		t.expect(r.added).toBe(6)
+		t.expect(r.tokens).toBe(nil)
+		t.expect(string.find(r.subject, "measure in dispatch row", 1, true) ~= nil).toBe(true)
+		t.expect(autospend.covered({ r }, "prep", "")).toBe(true)
 	end)
 
 	it("AC2: a raft round's row is shared over the members, the measure on the lowest id, each prefixed", function()
