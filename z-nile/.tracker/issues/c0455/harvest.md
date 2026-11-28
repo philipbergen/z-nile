@@ -20,3 +20,4 @@
 - design-review-003 F2 (erred z-design): z-design/design-the-execution-window
 - design-review-003 F3 (erred z-design, upstream zz-review): z-design/quote-other-preps-before-promising
 - design-review-003 F4 (erred z-design): one-off: a header and a comma left from the earlier audit
+- design-review-004 F1 (erred z-design): z-design/design-the-execution-window

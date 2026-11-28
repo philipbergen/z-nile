@@ -63,6 +63,8 @@ function prune.plan(tree: lessons.Tree, frozen: { string }): Plan
 		if retired[id] then
 			if table.find(plan.revive, id) then
 				continue -- the file is back and the lesson has a second item: the row goes, the file stays
+			elseif prunedRow[id] and l.from then
+				table.insert(plan.stop, `{id} is pruned and came back with a from: key: the owner rules on it`)
 			elseif prunedRow[id] then
 				table.insert(plan.redelete, id) -- an edit to a pruned file is dropped: the file goes again, the row stays
 			else
