@@ -23,7 +23,11 @@ local function nonAlias(): { string }
 		local names = fs.readDir(`{TOP}/{folder.path}`)
 		table.sort(names)
 		for _, name in names do
-			if string.sub(name, 1, 1) ~= "." and fs.isDir(`{TOP}/{folder.path}/{name}`) and skills.MOVED[name] == nil then
+			if
+				string.sub(name, 1, 1) ~= "."
+				and fs.isDir(`{TOP}/{folder.path}/{name}`)
+				and skills.MOVED[name] == nil
+			then
 				table.insert(out, `{folder.path}/{name}`)
 			end
 		end
@@ -41,7 +45,7 @@ local function body(text: string, heading: string): string
 	if not a then
 		error(`no "{heading}" section`, 2)
 	end
-	local nxt = string.find(text, "\n## ", (b :: number), true)
+	local nxt = string.find(text, "\n## ", b :: number, true)
 	return string.sub(text, (b :: number) + 1, if nxt then nxt - 1 else #text)
 end
 
@@ -58,14 +62,16 @@ return t.spec("c0457 skill boilerplate has one source", function(it)
 		local s = body(read(RULES), "## Lessons")
 		-- only the text every landing order keeps: c0291 rewrites the lead bullet's note sentence and c0394 rewrites the
 		-- role bullets, so the bullets' own wording is not pinned here
-		for _, phrase in {
-			"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
-			"A lesson goes to the step that erred",
-			"(erred <skill>[, upstream <skill>])",
-			"- **A subagent** (",
-			"/lessons/<slug>.md",
-			"never through a `.claude/skills/` link, which git can't add through",
-		} do
+		for _, phrase in
+			{
+				"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
+				"A lesson goes to the step that erred",
+				"(erred <skill>[, upstream <skill>])",
+				"- **A subagent** (",
+				"/lessons/<slug>.md",
+				"never through a `.claude/skills/` link, which git can't add through",
+			}
+		do
 			t.expect(has(s, phrase)).toBe(true)
 		end
 		t.expect(#s > 1500).toBe(true) -- the full text, not a pointer
@@ -86,21 +92,23 @@ return t.spec("c0457 skill boilerplate has one source", function(it)
 		local text = read(RULES)
 		local h = body(text, HEADLESS)
 		-- the shared core: what binds every dispatched step, however c0250 and c0252 split the step paragraphs
-		for _, phrase in {
-			"Never decide what you would ask the user, and never guess a ruling.",
-			"Never `git push` to `main` and never merge a pull request",
-			"the dispatcher pushes that tracker state to `main` for you",
-			"with the agent's own GitHub credential",
-			"Do not pass `--time` or `--tokens`",
-			"`./zn dispatch zz-review <id> --mode <design|raft|code|stream>`",
-			"give that one command a two-hour timeout",
-			"Record your spend as the skill of your step says",
-			-- c0250's and c0252's own sentences, which they pin in the item steps' skills and which move here word for word:
-			-- both "here"s mean "under the dispatcher" and the "below" means the stacked layers
-			"the dispatcher lands the layers below (c0252)",
-			"`./zn done` here runs every check",
-			"`./zn block` here only leaves a request",
-		} do
+		for _, phrase in
+			{
+				"Never decide what you would ask the user, and never guess a ruling.",
+				"Never `git push` to `main` and never merge a pull request",
+				"the dispatcher pushes that tracker state to `main` for you",
+				"with the agent's own GitHub credential",
+				"Do not pass `--time` or `--tokens`",
+				"`./zn dispatch zz-review <id> --mode <design|raft|code|stream>`",
+				"give that one command a two-hour timeout",
+				"Record your spend as the skill of your step says",
+				-- c0250's and c0252's own sentences, which they pin in the item steps' skills and which move here word for word:
+				-- both "here"s mean "under the dispatcher" and the "below" means the stacked layers
+				"the dispatcher lands the layers below (c0252)",
+				"`./zn done` here runs every check",
+				"`./zn block` here only leaves a request",
+			}
+		do
 			t.expect(has(h, phrase)).toBe(true)
 		end
 		-- the text lives in zz-rules now, so a self-reference to "this skill" or the Dispatch section of "zz-rules skill" is wrong
@@ -125,37 +133,48 @@ return t.spec("c0457 skill boilerplate has one source", function(it)
 		end
 		t.expect(
 			(string.find(text, "\n" .. HEADLESS .. "\n", 1, true) :: number)
-				< (string.find(text, "\n## Lessons\n", 1, true) :: number)
+				< string.find(text, "\n## Lessons\n", 1, true) :: number
 		).toBe(true)
 	end)
 
-	it("AC4: the four dispatch-step skills hold the Headless heading, one pointer line, before Lessons", function()
-		for _, name in DISPATCH_STEPS do
-			local text = read(`z-nile/skills/{name}`)
-			t.expect(trim(body(text, HEADLESS))).toBe(HEADLESS_POINTER)
-			t.expect((string.find(text, "\n" .. HEADLESS .. "\n", 1, true) :: number) < (string.find(text, "\n## Lessons\n", 1, true) :: number)).toBe(true)
+	it(
+		"AC4: the four dispatch-step skills hold the Headless heading, one pointer line, before Lessons",
+		function()
+			for _, name in DISPATCH_STEPS do
+				local text = read(`z-nile/skills/{name}`)
+				t.expect(trim(body(text, HEADLESS))).toBe(HEADLESS_POINTER)
+				t.expect(
+					(string.find(text, "\n" .. HEADLESS .. "\n", 1, true) :: number)
+						< string.find(text, "\n## Lessons\n", 1, true) :: number
+				).toBe(true)
+			end
 		end
-	end)
+	)
 
-	it("AC5: no skill outside the four steps and zz-rules has a Headless heading, and none keeps the rules anywhere", function()
-		for _, dir in nonAlias() do
-			local name = string.match(dir, "([^/]+)$") :: string
-			if dir ~= RULES then
-				local text = read(dir)
-				if not table.find(DISPATCH_STEPS, name) then
-					t.expect(has(text, "\n" .. HEADLESS .. "\n")).toBe(false)
-				end
-				-- the rules' own sentences are in zz-rules only, under any heading (a copy under another heading is a copy)
-				for _, phrase in {
-					"Never decide what you would ask the user, and never guess a ruling.",
-					"give that one command a two-hour timeout",
-					"A lesson goes to the step that erred",
-				} do
-					t.expect(has(text, phrase)).toBe(false)
+	it(
+		"AC5: no skill outside the four steps and zz-rules has a Headless heading, and none keeps the rules anywhere",
+		function()
+			for _, dir in nonAlias() do
+				local name = string.match(dir, "([^/]+)$") :: string
+				if dir ~= RULES then
+					local text = read(dir)
+					if not table.find(DISPATCH_STEPS, name) then
+						t.expect(has(text, "\n" .. HEADLESS .. "\n")).toBe(false)
+					end
+					-- the rules' own sentences are in zz-rules only, under any heading (a copy under another heading is a copy)
+					for _, phrase in
+						{
+							"Never decide what you would ask the user, and never guess a ruling.",
+							"give that one command a two-hour timeout",
+							"A lesson goes to the step that erred",
+						}
+					do
+						t.expect(has(text, phrase)).toBe(false)
+					end
 				end
 			end
 		end
-	end)
+	)
 
 	it("AC5: an alias skill stays one thin line with no section", function()
 		for name in skills.MOVED do
