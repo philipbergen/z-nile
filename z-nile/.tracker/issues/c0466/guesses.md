@@ -4,3 +4,4 @@
 - G3 (design, 2026-11-28): an author step under ZN_DISPATCH=1 writing its own capture, prep and refute rows Chose: not written automatically; the dispatcher's step row holds the whole session Why: avoids counting the session twice, keeps the sum equal to the session
 - G4 (design, 2026-11-28): prep row under dispatch: who holds the line counts Chose: status prepared writes the prep row with lines only, the dispatcher's step row holds the measure Why: keeps the lines F7 named without counting tokens twice
 - G5 (design, 2026-11-28): CLI fixture cases and mutant runs Chose: left to the executor red first; prep built no prototype, so mutant rows stay reasoned Why: a fixture specs cannot be proven to fail on an assertion without the code
+- G6 (design, 2026-11-28): an earlier undispatched unrowed review when a later one takes the span Chose: no row for the earlier one Why: one span can be one row only; a row with no measure would be noise

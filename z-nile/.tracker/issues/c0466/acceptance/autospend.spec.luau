@@ -135,10 +135,34 @@ return t.spec("autospend", function(it)
 		t.expect(f2).toBe("tokens")
 	end)
 
-	it("AC1: a settling review with no answer is written at prepared, before the pieces fold into prep", function()
-		local missing = autospend.unrowed({ "design-review-001.md", "design-review-002.md" }, { { phase = "design-review", subject = "design-review-001 x" } })
-		t.expect(#missing).toBe(1)
-		t.expect(missing[1]).toBe("design-review-002")
+	it("AC1: a settling review with no answer is written at prepared, only the highest undispatched one", function()
+		local rows = { { phase = "design-review", subject = "design-review-001 x" } }
+		local files = { "design-review-001.md", "design-review-002.md", "design-review-003.md" }
+		local one = autospend.unrowed(files, rows, "")
+		t.expect(#one).toBe(1)
+		t.expect(one[1]).toBe("design-review-003")
+	end)
+
+	it("AC1: reviews the dispatcher filed are never written again, however many", function()
+		local trail = autospend.filedLine("d", "design-review-001.md") .. "\n" .. autospend.filedLine("d", "design-review-002.md") .. "\n"
+		t.expect(#autospend.unrowed({ "design-review-001.md", "design-review-002.md" }, {}, trail)).toBe(0)
+		local left = autospend.unrowed({ "design-review-001.md", "design-review-002.md", "design-review-003.md" }, {}, trail)
+		t.expect(left[1]).toBe("design-review-003")
+	end)
+
+	it("AC3: a mark and a piece older than the age limit survive a fold while their item is not prepared", function()
+		local old = 1000
+		local lines: { any } = {
+			{ ms = old, kind = "mark", phase = "mark", subject = "totals ", id = "c0466", branch = "b", head = "h" },
+			{ ms = old, kind = "piece", phase = "prep", subject = "30", id = "c0466", branch = "b", head = "h" },
+		}
+		local folded = buffer.fold(lines, { "c0466" }, "b", "h", old + buffer.AGE_MS * 3, true)
+		local kinds = {}
+		for _, l in folded.kept do
+			kinds[l.kind] = true
+		end
+		t.expect(kinds["mark"]).toBe(true)
+		t.expect(kinds["piece"]).toBe(true)
 	end)
 
 	it("AC3: under dispatch the prep row keeps its lines and carries no measure, with a note", function()
