@@ -68,11 +68,17 @@ return t.spec("f0421 slice 3: every answer for today's root table is pinned", fu
 			do
 				t.expect(string.find(now, `  session {m}\n`, 1, true) ~= nil).toBe(true)
 			end
-			for _, act in { "design-answer", "code-answer", "final-answer", "trace", "fix" } do
+			for _, act in { "design-answer", "final-answer", "trace", "fix" } do
 				t.expect(string.find(now, `    {act}/risky `, 1, true) ~= nil).toBe(true)
 			end
-			t.expect(string.find(now, "  normal waiting=final-review/normal (ultra: claude)", 1, true) ~= nil)
-				.toBe(true)
+			t.expect(
+				string.find(
+					now,
+					"  normal waiting=final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)",
+					1,
+					true
+				) ~= nil
+			).toBe(true)
 		end
 	)
 

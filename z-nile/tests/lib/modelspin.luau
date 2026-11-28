@@ -9,8 +9,8 @@ local rounds = require("@znile/engine/rounds")
 local modelspin = {}
 
 -- the activities whose setting is another's (design-answer is design's, ...), after the configured ones
-local ANSWERS = { "design-answer", "code-answer", "final-answer", "trace", "fix" }
-local REVIEWS = { "idea-challenge", "design-review", "raft-review", "code-review", "final-review" }
+local ANSWERS = { "design-answer", "final-answer", "trace", "fix" }
+local REVIEWS = { "idea-challenge", "design-review", "raft-review", "final-review" }
 -- a writer recorded on claude at high effort, and one of agy's writers: the cross-CLI same-model cases
 local CROSS = { "claude-opus-5-5-high", "gemini-4-neon-medium" }
 

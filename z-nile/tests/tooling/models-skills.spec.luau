@@ -49,7 +49,7 @@ return t.spec("f0421 step 7: the model of an activity is the one ./zn model name
 			)
 			has(
 				text,
-				"(`design-answer`, `code-answer`, `final-answer`), `trace` and `fix` use the writer's model",
+				"(`design-answer`, `final-answer`), `trace` and `fix` use the writer's model",
 				"AGENTS.md"
 			)
 			has(text, "a raft's design is the activity `raft`", "AGENTS.md")
@@ -103,7 +103,7 @@ return t.spec("f0421 step 7: the model of an activity is the one ./zn model name
 		local review = skill("zz-review")
 		has(
 			review,
-			"A review runs on the model `./zn model <activity> --for <id>` prints: design-review for design, raft-review for a raft, code-review for code and stream, final-review for the final review.",
+			"A review runs on the model `./zn model <activity> --for <id>` prints: design-review for design, raft-review for a raft, final-review for the final review",
 			"zz-review"
 		)
 		has(
@@ -114,9 +114,8 @@ return t.spec("f0421 step 7: the model of an activity is the one ./zn model name
 		has(review, "on the model `./zn model final-review --for <R-id>` prints", "zz-review")
 		local execute = skill("zz-execute")
 		has(execute, "run `./zn model code --for <issue>`", "zz-execute")
-		has(execute, "`./zn model code-answer --for <R-id>`", "zz-execute")
 		has(execute, "`./zn model final-answer --for <R-id>`", "zz-execute")
-		has(execute, "on the model `./zn model code-review --for <R-id>` prints", "zz-execute")
+		has(execute, "on the model `./zn model final-review --for <R-id>` prints", "zz-execute") -- c0458: the one review
 		has(execute, "starts it on that model", "zz-execute")
 		has(execute, "start the reviewer subagent with that line", "zz-execute")
 		has(
@@ -124,6 +123,14 @@ return t.spec("f0421 step 7: the model of an activity is the one ./zn model name
 			"or a fresh subagent on the model `./zn model final-review --for <R-id>` prints, in final mode",
 			"zz-execute"
 		)
+	end)
+
+	it("c0458: zz-rules' Steps bullet names the review modes that remain and neither removed one", function()
+		local rules = skill("zz-rules")
+		has(rules, "(modes `design`, `raft`, `final`; c0458: no `code` or `stream` mode)", "zz-rules")
+		absent(rules, "(modes `design`, `raft`, `code`, `stream`)", "zz-rules")
+		absent(rules, "design-review, raft-review, code-review, final-review", "zz-rules")
+		absent(rules, "a code or stream review's as the", "zz-rules")
 	end)
 
 	it(

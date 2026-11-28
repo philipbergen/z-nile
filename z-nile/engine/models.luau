@@ -91,17 +91,14 @@ models.ACTIVITIES = {
 	"raft",
 	"raft-review",
 	"code",
-	"code-review",
 	"final-review",
 	"approve",
 } :: { string }
-local ONE_SETTING: { [string]: boolean } =
-	{ idea = true, ["idea-challenge"] = true, ["final-review"] = true, approve = true }
+local ONE_SETTING: { [string]: boolean } = { idea = true, ["idea-challenge"] = true, approve = true }
 models.PAIRS = {
 	{ "idea", "idea-challenge" },
 	{ "design", "design-review" },
 	{ "raft", "raft-review" },
-	{ "code", "code-review" },
 	{ "code", "final-review" },
 } :: { { string } }
 -- The review activities, from the pairs above (the one definition): a CLI's `[clis.<cli>.review]` aliases serve these.
@@ -112,7 +109,6 @@ end
 -- these use the writer's setting (f0420's table)
 local WRITER_OF: { [string]: string } = {
 	["design-answer"] = "design",
-	["code-answer"] = "code",
 	["final-answer"] = "code",
 	trace = "code",
 	fix = "code",
@@ -126,7 +122,6 @@ local ROLE_OF: { [string]: string } = {
 	raft = "raft",
 	["raft-review"] = "raft",
 	code = "implementation",
-	["code-review"] = "code-review",
 	["final-review"] = "final-review",
 	approve = "approve",
 }
@@ -570,6 +565,9 @@ local function parseCli(path: string, name: string, fields: any): { [string]: an
 	return out
 end
 
+-- c0458: activities that were removed; a file that still sets one is read with that table ignored.
+local RETIRED: { [string]: boolean } = { ["code-review"] = true }
+
 -- `[activities.<a>]`: `max_tokens` and a setting for easy, normal, risky or all.
 local function parseActivity(path: string, name: string, fields: any): { [string]: any }
 	if type(name) ~= "string" or not table.find(models.ACTIVITIES, name) then
@@ -753,6 +751,11 @@ function models.parse(text: string, path: string): Layer
 			end
 			layer.hasActivities = true
 			for name, fields in value do
+				-- c0458: the retired code-review activity is skipped, not refused, so this engine still reads a main or a
+				-- worktree whose file predates its removal (the dispatcher and `work next` read origin/main's)
+				if RETIRED[name] then
+					continue
+				end
 				layer.activities[name] = parseActivity(path, name, fields)
 			end
 		elseif key == "roles" or key == "fallback" then
@@ -979,7 +982,8 @@ end
 -- Which role runs a step. A review's mode picks its challenge; every other model step has one role.
 function models.roleFor(skill: string, mode: string?): string?
 	if skill == "zz-review" then
-		if mode == "design" then
+		-- c0458: no mode is design mode, as dispatch.lessonsOf reads it; code and stream are no modes (nil)
+		if mode == nil or mode == "design" then
 			return "design-challenge"
 		elseif mode == "final" then
 			return "final-review"
@@ -989,7 +993,7 @@ function models.roleFor(skill: string, mode: string?): string?
 			-- the review would run a fallback, so the same-model stop is pointless here.
 			return "raft"
 		end
-		return "code-review"
+		return nil
 	end
 	local named = {
 		["z-ticket"] = "idea",
@@ -1144,7 +1148,7 @@ end
 -- The role a step runs. A closer layer replaces only the keys it sets. Errors: no file on the walk, no role
 -- for the step, a spec missing a field.
 -- f0420 step 3: the final review of a raft that took the light path is the only review the code gets, so it is never
--- run on the model that wrote the code (`light`): the author exclusion code-review has.
+-- run on the model that wrote the code (`light`): the author exclusion.
 function models.resolve(layers: { Layer }, skill: string, mode: string?, light: boolean?): Resolved
 	local role = models.roleFor(skill, mode)
 	if not role then
@@ -1273,14 +1277,15 @@ end
 -- The activity a skill (and review mode) runs; nil for a skill that runs no model.
 function models.activityFor(skill: string, mode: string?): string?
 	if skill == "zz-review" then
-		if mode == "design" then
+		-- c0458: no mode is design mode, as dispatch.lessonsOf reads it; code and stream are no modes (nil)
+		if mode == nil or mode == "design" then
 			return "design-review"
 		elseif mode == "raft" then
 			return "raft-review"
 		elseif mode == "final" then
 			return "final-review"
 		end
-		return "code-review"
+		return nil
 	end
 	local named = {
 		["z-ticket"] = "idea",
@@ -1874,7 +1879,7 @@ function models.need(layers: { Layer }, activity: string, level: rounds.Level?):
 	return needOf(settingAt(cfg, act, lvl) :: Setting)
 end
 
--- The need of an activity at a level, as the waiting line words it: `code-review/normal (heavy: claude, agent, kimi)`. One
+-- The need of an activity at a level, as the waiting line words it: `final-review/normal (heavy: claude, agent, kimi)`. One
 -- wording for ./zn model's exit 1 and for `work next`'s wait.
 function models.waiting(layers: { Layer }, activity: string, level: rounds.Level?): string
 	local lvl: rounds.Level = level or "normal"

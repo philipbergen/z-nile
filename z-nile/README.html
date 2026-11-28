@@ -316,10 +316,10 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
 
       <div class="rowlabel">What happens</div>
       <div>You say what you want. A worker writes it as outcomes someone could check, and a second model challenges it once.</div>
-      <div>A worker plans the change, writes the tests that must pass and the check script, and a fresh reviewer reads the design.</div>
+      <div>A worker plans the change, writes the tests that must pass and the check script, and, for a risky ticket, a fresh reviewer reads the design.</div>
       <div>Designed tickets that belong together are bundled into one raft and ordered into layers. A short coherence review runs when several are bundled. A ticket delivered alone skips this stage.</div>
       <div>A worker builds the ticket, tests first, one layer per ticket, each on its own branch and draft pull request.</div>
-      <div>A fresh reviewer reads each layer. A last review of the whole stack checks that the idea, the design, the tests and the code all agree.</div>
+      <div>One review of the whole stack, by a fresh reviewer, reads the code and checks that the idea, the design, the tests and the code all agree.</div>
       <div>You read the guesses the workers made and approve the design. An agent never records an approval.</div>
       <div>The stack of layers merges to main in one merge. The tests are promoted into the permanent suite.</div>
 
@@ -380,7 +380,7 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
       <div class="stage-top">
         <span class="stage-num">5</span>
         <div class="stage-title"><h3>Review</h3><span class="scmd">zz-review</span></div>
-        <p class="stage-job">A reviewer with a clean context reads the work and numbers its findings. The author answers each one: fixed, refuted with evidence, or deferred. How many rounds are allowed depends on the risk level. The maximums, by default 2, 5 and 9 rounds for easy, normal and risky design reviews.</p>
+        <p class="stage-job">A reviewer with a clean context reads the work and numbers its findings. The author answers each one: fixed, refuted with evidence, or deferred. How many rounds are allowed depends on the risk level. The maximums, by default 1, 2 and 3 rounds for easy, normal and risky reviews (c0458).</p>
       </div>
     </article>
     <article class="stage" id="st-approval">

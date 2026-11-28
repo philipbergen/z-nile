@@ -36,7 +36,7 @@ max_tokens = 5000
 effort = "xhigh"
 fallbacks = []
 
-[roles.code-review]
+[roles.final-review]
 model = "claude-opus-5-5"
 cli = "claude"
 runtime = "claude-cli"
@@ -132,13 +132,13 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 	-- Pinned a saved origin-url file refusing a dry run when origin moved. A dry run reads git's current origin.
 	it("a dry run reads .models.toml from git's current origin URL", function()
 		fakecli.clear(h)
-		local ok = zn({ "dispatch", "zz-review", "c0010", "--mode", "code", "--dry-run" })
+		local ok = zn({ "dispatch", "zz-review", "c0010", "--mode", "final", "--dry-run" }) -- c0458: no code mode
 		t.expect(has(ok.stdout, "claude-opus-5-5")).toBe(true)
 		local url = fixture.git(h.f.main, { "remote", "get-url", "origin" })
 		local evil = `{h.f.base}/evil.git`
 		process.exec("git", { "clone", "-q", "--bare", h.f.origin, evil }) -- raw: clone to a named path
 		fixture.git(h.f.main, { "remote", "set-url", "origin", evil })
-		local r = zn({ "dispatch", "zz-review", "c0010", "--mode", "code", "--dry-run" })
+		local r = zn({ "dispatch", "zz-review", "c0010", "--mode", "final", "--dry-run" })
 		fixture.git(h.f.main, { "remote", "set-url", "origin", url })
 		t.expect(r.ok).toBe(true)
 		t.expect(has(r.stdout, "claude-opus-5-5")).toBe(true)

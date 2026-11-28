@@ -1,6 +1,6 @@
 --!strict
 -- f0421, agy: a CLI may name other models for its review activities, in a `[clis.<cli>.review]` sub-table. An alias resolves
--- from it for design-review, raft-review, code-review, final-review and idea-challenge, and from the plain alias for every other
+-- from it for design-review, raft-review, final-review and idea-challenge, and from the plain alias for every other
 -- activity. A review on the writer's own model is allowed, not preferred (owner, 2026-11-24), so a table may give a writer
 -- and its reviewer one model; a CLI delivers a review when its review alias resolves. The other four CLIs resolve exactly what
 -- they did before the sub-table existed.
@@ -60,8 +60,7 @@ local BEFORE = {
 	"claude raft claude-haiku-5-5@low claude-sonnet-5-5@medium claude-opus-5-5@high",
 	"claude raft-review claude-sonnet-5-5@medium claude-opus-5-5@high claude-fable-5-2@xhigh",
 	"claude code claude-haiku-5-5@low claude-sonnet-5-5@medium claude-opus-5-5@high",
-	"claude code-review claude-sonnet-5-5@medium claude-opus-5-5@high claude-fable-5-2@xhigh",
-	"claude final-review claude-fable-5-2@xhigh claude-fable-5-2@xhigh claude-fable-5-2@xhigh",
+	"claude final-review claude-sonnet-5-5@medium claude-opus-5-5@high claude-fable-5-2@xhigh",
 	"claude approve claude-opus-5-5@high claude-opus-5-5@high claude-opus-5-5@high",
 	"grok idea - - -",
 	"grok idea-challenge - - -",
@@ -70,8 +69,7 @@ local BEFORE = {
 	"grok raft - grok-4.7@high -",
 	"grok raft-review grok-4.7@high - -",
 	"grok code - grok-4.7@high -",
-	"grok code-review grok-4.7@high - -",
-	"grok final-review - - -",
+	"grok final-review grok-4.7@high - -",
 	"grok approve - - -",
 	"agent idea claude-opus-5-5@high claude-opus-5-5@high claude-opus-5-5@high",
 	"agent idea-challenge - - -",
@@ -80,8 +78,7 @@ local BEFORE = {
 	"agent raft - - claude-opus-5-5@high",
 	"agent raft-review - claude-opus-5-5@high -",
 	"agent code - - claude-opus-5-5@high",
-	"agent code-review - claude-opus-5-5@high -",
-	"agent final-review - - -",
+	"agent final-review - claude-opus-5-5@high -",
 	"agent approve claude-opus-5-5@high claude-opus-5-5@high claude-opus-5-5@high",
 	"kimi idea kimi-code-k3.1-pro kimi-code-k3.1-pro kimi-code-k3.1-pro",
 	"kimi idea-challenge - - -",
@@ -90,8 +87,7 @@ local BEFORE = {
 	"kimi raft - - kimi-code-k3.1-pro",
 	"kimi raft-review - kimi-code-k3.1-pro -",
 	"kimi code - - kimi-code-k3.1-pro",
-	"kimi code-review - kimi-code-k3.1-pro -",
-	"kimi final-review - - -",
+	"kimi final-review - kimi-code-k3.1-pro -",
 	"kimi approve kimi-code-k3.1-pro kimi-code-k3.1-pro kimi-code-k3.1-pro",
 }
 
@@ -104,10 +100,9 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			t.expect(model(l, "agy", "code", "normal")).toBe("gemini-4-neon-medium")
 			t.expect(model(l, "agy", "design", "easy")).toBe("gemini-4-neon-medium")
 			t.expect(model(l, "agy", "code", "risky")).toBe("gemini-4-neon-medium")
-			t.expect(model(l, "agy", "code-review", "normal")).toBe("gemini-4-argon-medium")
+			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-medium")
 			t.expect(model(l, "agy", "design-review", "easy")).toBe("gemini-4-argon-medium")
-			t.expect(model(l, "agy", "code-review", "risky")).toBe("gemini-4-carbon-medium")
-			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-carbon-medium")
+			t.expect(model(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-medium")
 			t.expect(model(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-carbon-medium")
 			local ultraAlias = models.resolveAlias(l, "agy", "ultra")
 			t.expect(ultraAlias ~= nil and ultraAlias.model).toBe("gemini-4-carbon-medium")
@@ -119,7 +114,7 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 		function()
 			local l = layers(AGY)
 			t.expect(model(l, "agy", "design-answer", "normal")).toBe("gemini-4-neon-medium")
-			t.expect(model(l, "agy", "code-answer", "risky")).toBe("gemini-4-neon-high")
+			t.expect(model(l, "agy", "final-answer", "risky")).toBe("gemini-4-neon-high")
 			t.expect(model(l, "agy", "approve", "normal")).toBe("gemini-4-neon-high")
 			t.expect(model(l, "agy", "raft-review", "normal")).toBe("gemini-4-argon-high")
 			t.expect(model(l, "agy", "raft", "normal")).toBe("gemini-4-neon-medium")
@@ -132,7 +127,7 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			local l = layers(
 				'[clis.agy]\nlight = { model = "gemini-4-neon-medium" }\n[clis.agy.review]\nheavy = { model = "gemini-4-argon-high" }\n'
 			)
-			t.expect(model(l, "agy", "code-review", "normal")).toBe("gemini-4-argon-high")
+			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-high")
 			t.expect(model(l, "agy", "code", "risky")).toBe("-")
 			t.expect(models.can(l, "agy", "code", "normal")).toBe(true)
 		end
@@ -177,7 +172,7 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 				'[clis.agy]\nlight = { model = "gemini-4-neon-medium" }\nheavy = { model = "gemini-4-neon-high" }\n'
 			)
 			models.config(same)
-			t.expect(model(same, "agy", "code-review", "normal")).toBe("gemini-4-neon-high")
+			t.expect(model(same, "agy", "final-review", "normal")).toBe("gemini-4-neon-high")
 			-- a review table naming the writer's own model loads too
 			models.config(
 				layers(
@@ -193,11 +188,11 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 		"a review on the author's model resolves with sameAsAuthor, and one on another model without it",
 		function()
 			local l = layers(AGY)
-			local other = models.resolveActivity(l, "agy", "code-review", "normal", "gemini-4-neon-medium")
+			local other = models.resolveActivity(l, "agy", "final-review", "normal", "gemini-4-neon-medium")
 			t.expect(other ~= nil and other.model).toBe("gemini-4-argon-high")
 			t.expect(other ~= nil and other.sameAsAuthor).toBe(nil)
 			-- effort and case are ignored by sameModel: argon at any effort wrote the text
-			local mine = models.resolveActivity(l, "agy", "code-review", "normal", "Gemini-4-Argon-low")
+			local mine = models.resolveActivity(l, "agy", "final-review", "normal", "Gemini-4-Argon-low")
 			t.expect(mine ~= nil and mine.model).toBe("gemini-4-argon-high")
 			t.expect(mine ~= nil and mine.sameAsAuthor).toBe(true)
 			-- several writers: any of them marks it, and none refuses it
@@ -215,7 +210,7 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			local only = layers(
 				'[clis.agy]\nlight = { model = "gemini-4-neon-medium" }\nheavy = { model = "gemini-4-neon-high" }\n'
 			)
-			local spec = models.resolveActivity(only, "agy", "code-review", "normal", "gemini-4-neon-low")
+			local spec = models.resolveActivity(only, "agy", "final-review", "normal", "gemini-4-neon-low")
 			t.expect(spec ~= nil and spec.sameAsAuthor).toBe(true)
 		end
 	)
@@ -227,7 +222,7 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			local near = '[clis.agy.review]\nheavy = { model = "gemini-4-argon-xhigh" }\n'
 			local l = { models.parse(far, "far/.models.toml"), models.parse(near, "near/.models.toml") }
 			models.config(l)
-			t.expect(model(l, "agy", "code-review", "normal")).toBe("gemini-4-argon-xhigh") -- the near file's heavy
+			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-xhigh") -- the near file's heavy
 			t.expect(model(l, "agy", "design-review", "easy")).toBe("gemini-4-argon-medium") -- far's light, kept
 			t.expect(model(l, "agy", "code", "normal")).toBe("gemini-4-neon-medium") -- writers untouched
 		end
@@ -250,13 +245,13 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 		local spec = models.resolveReview(
 			l,
 			"agy",
-			"code-review",
+			"final-review",
 			"normal",
 			{ "gemini-4-neon-high", "gemini-4-argon-low" }
 		)
 		t.expect(spec ~= nil and spec.sameAsAuthor).toBe(true)
 		t.expect(spec ~= nil and spec.writer).toBe("gemini-4-argon-low")
-		local plain = models.resolveReview(l, "agy", "code-review", "normal", { "gemini-4-neon-high" })
+		local plain = models.resolveReview(l, "agy", "final-review", "normal", { "gemini-4-neon-high" })
 		t.expect(plain ~= nil and plain.writer).toBe(nil)
 	end)
 
@@ -282,18 +277,18 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			t.expect(table.concat(neon, ",")).toBe("design/normal,raft/normal,code/normal")
 			local argon = models.canList(l, "agy", "gemini-4-argon-high")
 			t.expect(table.concat(argon, ","))
-				.toBe("design-review/normal,raft-review/normal,code-review/normal")
+				.toBe("design-review/normal,raft-review/normal,final-review/normal")
 			local spec, why =
-				models.resolveActivity(l, "agy", "code-review", "normal", nil, "gemini-4-neon-medium")
+				models.resolveActivity(l, "agy", "final-review", "normal", nil, "gemini-4-neon-medium")
 			t.expect(spec).toBe(nil)
 			t.expect(has(why or "", "gemini-4-argon-high")).toBe(true)
 			t.expect(models.can(l, "agy", "code", "normal", "gemini-4-neon-medium")).toBe(true)
 			-- the waiting line names what is needed as a worker running that model
-			t.expect(models.waiting(l, "code-review", "normal"))
-				.toBe("code-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)")
+			t.expect(models.waiting(l, "final-review", "normal"))
+				.toBe("final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)")
 			-- a CLI with one model ignores a session model
-			t.expect(models.can(l, "kimi", "code-review", "normal", "something-else"))
-				.toBe(models.can(l, "kimi", "code-review", "normal"))
+			t.expect(models.can(l, "kimi", "final-review", "normal", "something-else"))
+				.toBe(models.can(l, "kimi", "final-review", "normal"))
 			t.expect(models.canList(l, "grok", "anything")).toEqual(models.canList(l, "grok"))
 			t.expect(models.canList(l, "claude", "anything")).toEqual(models.canList(l, "claude"))
 		end
@@ -303,12 +298,10 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 		"a CLI delivers a review when its review alias resolves, and a writer activity when its plain alias does",
 		function()
 			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
-			t.expect(models.waiting(l, "code-review", "normal"))
-				.toBe("code-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-medium)")
-			t.expect(models.waiting(l, "code-review", "risky"))
-				.toBe("code-review/risky (ultra: claude, agy running gemini-4-carbon-medium)")
 			t.expect(models.waiting(l, "final-review", "normal"))
-				.toBe("final-review/normal (ultra: claude, agy running gemini-4-carbon-medium)")
+				.toBe("final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-medium)")
+			t.expect(models.waiting(l, "final-review", "risky"))
+				.toBe("final-review/risky (ultra: claude, agy running gemini-4-carbon-medium)")
 			t.expect(models.waiting(l, "design", "easy"))
 				.toBe("design/easy (xlight: claude, agy running gemini-4-neon-medium)")
 			t.expect(table.concat(models.canList(l, "agy"), ","))
@@ -317,10 +310,10 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 				"idea/easy,idea/normal,idea/risky,design/easy,design/normal,design/risky,raft/easy,raft/normal,raft/risky,code/easy,code/normal,code/risky,approve/easy,approve/normal,approve/risky"
 			)
 			t.expect(table.concat(models.canList(l, "agy", "gemini-4-argon-medium"), ",")).toBe(
-				"design-review/easy,design-review/normal,raft-review/easy,raft-review/normal,code-review/easy,code-review/normal"
+				"design-review/easy,design-review/normal,raft-review/easy,raft-review/normal,final-review/easy,final-review/normal"
 			)
 			t.expect(table.concat(models.canList(l, "agy", "gemini-4-carbon-medium"), ",")).toBe(
-				"idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design-review/risky,raft-review/risky,code-review/risky,final-review/easy,final-review/normal,final-review/risky"
+				"idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design-review/risky,raft-review/risky,final-review/risky"
 			)
 			t.expect(models.modelsOf(l, "agy")).toEqual({
 				"gemini-4-argon-medium",
@@ -331,7 +324,7 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			local review = layers(
 				'[clis.agy]\nlight = { model = "gemini-4-neon-medium" }\n[clis.agy.review]\nheavy = { model = "gemini-4-argon-high" }\n'
 			)
-			t.expect(models.can(review, "agy", "code-review", "normal")).toBe(true)
+			t.expect(models.can(review, "agy", "final-review", "normal")).toBe(true)
 			t.expect(models.can(review, "agy", "code", "risky")).toBe(false)
 		end
 	)

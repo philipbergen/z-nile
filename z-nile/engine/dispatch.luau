@@ -48,9 +48,6 @@ dispatch.READ_INSIDE = {
 dispatch.REVIEW_MODES = {
 	design = { lessons = "design", phase = "design-review" },
 	raft = { lessons = "design", phase = "design-review" },
-	code = { lessons = "build", phase = "code-review" },
-	-- a stream's review (z-run Phase 2B) under the dispatcher: the review model of the CLI, like a code review
-	stream = { lessons = "build", phase = "code-review" },
 	final = { lessons = "build", phase = "code-review" },
 } :: { [string]: { lessons: string, phase: string } }
 
@@ -110,7 +107,7 @@ function dispatch.lessonsOf(name: string, mode: string?): string
 	if name == "zz-review" then
 		local m = dispatch.REVIEW_MODES[mode or "design"]
 		if not m then
-			error(`zz-review has no mode {tostring(mode)} (design, raft, code, stream, final)`, 0)
+			error(`zz-review has no mode {tostring(mode)} (design, raft, final)`, 0)
 		end
 		return m.lessons
 	end
@@ -132,18 +129,18 @@ end
 export type FilingInput = {
 	mode: string?, -- zz-review's mode
 	dir: string, -- the folder the review lands in (repository-relative, for the messages)
-	prefix: string, -- `design-review-`, `review-`, `final-review-` or `stream-review-<id>-`
+	prefix: string, -- `design-review-` or `final-review-` (`review-` and `stream-review-<id>-` only in old folders)
 	raftId: string, -- the item the review is for (a raft's, in raft mode)
 	reviews: { [string]: string }, -- file name -> text of the folder's files that start with `prefix`
 	grouped: string?, -- raft mode: the raft document's `grouped:` value
-	step: rounds.Step?, -- f0421: what rounds.next says for a design, code or final review; nil keeps one round
+	step: rounds.Step?, -- f0421: what rounds.next says for a design or final review; nil keeps one round
 }
 export type Filing = { number: number?, refusal: string? } -- the round to file, or why not
 
 -- Where a dispatched review is filed, or why it is refused (d0415), from the folder's state alone, so the dispatcher
--- asks it before it starts a reviewer and again when the review is ready. With a `step` (rounds.next, for a design,
--- code or final review) it files the step's round, or refuses with the step's reason; with none, and in stream mode, it
--- files one round and refuses a second. Raft mode files one review per `grouped:` record: the next number when no
+-- asks it before it starts a reviewer and again when the review is ready. With a `step` (rounds.next, for a design
+-- or final review) it files the step's round, or refuses with the step's reason; with none it files one round and
+-- refuses a second. Raft mode files one review per `grouped:` record: the next number when no
 -- review in the folder quotes the current record, a refusal when one does. A raft with no record is one round.
 function dispatch.filing(p: FilingInput): Filing
 	local last = 0
@@ -154,7 +151,7 @@ function dispatch.filing(p: FilingInput): Filing
 		end
 	end
 	local step = p.step
-	if step ~= nil and p.mode ~= "raft" and p.mode ~= "stream" then
+	if step ~= nil and p.mode ~= "raft" then
 		local file = `{p.dir}/{p.prefix}{string.format("%03d", step.number)}.md`
 		if step.kind == "file" then
 			return { number = step.number }
@@ -232,11 +229,11 @@ export type PromptInput = {
 	worktree: string,
 	stateDir: string, -- where questions.md goes
 	promptPath: string?, -- z-run: the raft's readied prompt.md
-	streamWorktree: string?, -- zz-review in stream mode: the stream's worktree (ws-<issue>), read only
 	description: string?, -- z-ticket: the user's words
 	project: string?, -- z-ticket: the project to capture into
-	round: number?, -- zz-review in design, code or final mode: the round it files (above 1: a check of the answers)
-	light: boolean?, -- f0420: zz-review in final mode of a raft that took the light path: its only review, code included
+	round: number?, -- zz-review in design or final mode: the round it files (above 1: a check of the answers)
+	light: boolean?, -- c0458: ignored (the final brief is in every final review's prompt); kept so an old caller's literal still checks
+	lapsed: string?, -- c0458: zz-review in final mode of a raft readied as light that is not light at its tip: why (lightgit)
 }
 
 -- The prompt of a model step. It names the skill's file, which every CLI reads itself; no skill text,
@@ -255,35 +252,23 @@ function dispatch.prompt(p: PromptInput): string
 	elseif p.step == "z-run" then
 		what =
 			`Read \`{p.skillPath}\` and follow it for {p.id}: its input is the raft's prompt, \`{p.promptPath or `./zn prompt {p.id} --path`}\`; read the whole file first.`
-	elseif p.step == "zz-review" and p.mode == "stream" then
-		-- a dispatched run has no caller to return text to: the reviewer writes review.md in its own state folder and
-		-- the dispatcher numbers it into the raft's folder (design review 008 F1). One round: there is no later one.
-		what =
-			`Read \`{p.skillPath}\` and act as the clean adversarial reviewer of {p.id} in stream mode. This is the one round. Read the stream's diff and run its checks in \`{p.streamWorktree or `.worktree/ws-{p.id}`}\` (read only there). Write your review to \`{p.stateDir}/review.md\` and nothing else: the dispatcher numbers it and moves it into the raft's folder as \`stream-review-{p.id}-001.md\`. {checkReview(
-				p.stateDir
-			)}`
 	elseif p.step == "zz-review" and p.mode == "final" then
 		what =
-			`Read \`{p.skillPath}\` and act as the clean adversarial reviewer of {p.id} in final mode. The skeleton is already committed as \`trace.md\`. Fill it, then verify with \`./zn trace {p.id} --check\`: a stale line names a commit that came after the table. Write your review to \`{p.stateDir}/review.md\` and nothing else: the dispatcher numbers it and moves it into place as \`final-review-NNN.md\`.{if p.light
-				then require("./work").lightNote(p.id)
-				else ""} {checkReview(p.stateDir)}`
+			`Read \`{p.skillPath}\` and act as the clean adversarial reviewer of {p.id} in final mode. The skeleton is already committed as \`trace.md\`. Fill it, then verify with \`./zn trace {p.id} --check\`: a stale line names a commit that came after the table. Write your review to \`{p.stateDir}/review.md\` and nothing else: the dispatcher numbers it and moves it into place as \`final-review-NNN.md\`.{require(
+				"./work"
+			).finalBrief(p.id)}{if p.lapsed then require("./work").lapsedNote(p.lapsed) else ""} {checkReview(
+				p.stateDir
+			)}`
 	elseif p.step == "zz-review" then
 		what =
-			`Read \`{p.skillPath}\` and act as the clean adversarial reviewer of {p.id} in {p.mode or "design"} mode. Write your review to \`{p.stateDir}/review.md\` and nothing else: the dispatcher numbers it and moves it into place as that mode's file ({if p.mode
-					== "code"
-				then "`review-NNN.md`"
-				else "`design-review-NNN.md`"}). {checkReview(p.stateDir)}`
+			`Read \`{p.skillPath}\` and act as the clean adversarial reviewer of {p.id} in {p.mode or "design"} mode. Write your review to \`{p.stateDir}/review.md\` and nothing else: the dispatcher numbers it and moves it into place as that mode's file (\`design-review-NNN.md\`). {checkReview(
+				p.stateDir
+			)}`
 	else
 		what = `Read \`{p.skillPath}\` and follow it for {p.id}.`
 	end
-	if
-		p.step == "zz-review"
-		and p.round ~= nil
-		and p.round > 1
-		and p.mode ~= "stream"
-		and p.mode ~= "raft"
-	then
-		local kind = if p.mode == "code" then "code" elseif p.mode == "final" then "final" else "design"
+	if p.step == "zz-review" and p.round ~= nil and p.round > 1 and p.mode ~= "raft" then
+		local kind = if p.mode == "final" then "final" else "design"
 		local num = string.format("%03d", p.round - 1)
 		what ..= ` This is round {p.round}, not round 1. {rounds.laterRule(
 			`{rounds.KINDS[kind][1]}{num}.md`,
@@ -295,7 +280,7 @@ function dispatch.prompt(p: PromptInput): string
 		what,
 		"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
 		`Work only in \`{p.worktree}\`: it is your working directory. Never edit the main checkout.`,
-		`Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write \`{p.stateDir}/questions.md\`, one \`## Q<n>\` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write \`## Open to the human\` in the item's document, one bullet per finding (\`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>\`; for a review after round 1 of its kind, name its file: \`- review-002 F2: ...\`), do not rule on it yourself, and stop.`,
+		`Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write \`{p.stateDir}/questions.md\`, one \`## Q<n>\` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write \`## Open to the human\` in the item's document, one bullet per finding (\`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>\`; for a review after round 1 of its kind, name its file: \`- final-review-002 F2: ...\`), do not rule on it yourself, and stop.`,
 		"Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.",
 		"Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.",
 	}

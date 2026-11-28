@@ -1,7 +1,7 @@
 cli claude subagents=true
   models claude-fable-5-2,claude-haiku-5-5,claude-opus-5-5,claude-sonnet-5-5 needsSession=false
   session -
-    can idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,code-review/easy,code-review/normal,code-review/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky
     idea/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
@@ -23,11 +23,8 @@ cli claude subagents=true
     code/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/easy claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/normal claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
     approve/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
@@ -35,9 +32,6 @@ cli claude subagents=true
     design-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    code-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
@@ -48,7 +42,7 @@ cli claude subagents=true
     fix/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     fix/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session claude-fable-5-2
-    can idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,code-review/easy,code-review/normal,code-review/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky
     idea/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
@@ -70,11 +64,8 @@ cli claude subagents=true
     code/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/easy claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/normal claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
     approve/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
@@ -82,9 +73,6 @@ cli claude subagents=true
     design-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    code-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
@@ -95,7 +83,7 @@ cli claude subagents=true
     fix/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     fix/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session claude-haiku-5-5
-    can idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,code-review/easy,code-review/normal,code-review/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky
     idea/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
@@ -117,11 +105,8 @@ cli claude subagents=true
     code/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/easy claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/normal claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
     approve/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
@@ -129,9 +114,6 @@ cli claude subagents=true
     design-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    code-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
@@ -142,7 +124,7 @@ cli claude subagents=true
     fix/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     fix/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session claude-opus-5-5
-    can idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,code-review/easy,code-review/normal,code-review/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky
     idea/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
@@ -164,11 +146,8 @@ cli claude subagents=true
     code/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/easy claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/normal claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
     approve/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
@@ -176,9 +155,6 @@ cli claude subagents=true
     design-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    code-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
@@ -189,7 +165,7 @@ cli claude subagents=true
     fix/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     fix/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session claude-sonnet-5-5
-    can idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,code-review/easy,code-review/normal,code-review/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky
     idea/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=300000 calls=- minutes=- same=- writer=-
@@ -211,11 +187,8 @@ cli claude subagents=true
     code/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/easy claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/normal claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
     approve/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
@@ -223,9 +196,6 @@ cli claude subagents=true
     design-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    code-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/easy claude-haiku-5-5@low alias=xlight ctx=- rank=1 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/normal claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=12000000 calls=- minutes=- same=- writer=-
@@ -262,21 +232,12 @@ cli claude subagents=true
   author claude-opus-5-5-high raft-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
   author gemini-4-neon-medium raft-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
   writers raft-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=3000000 calls=- minutes=- same=- writer=-
-  author claude-opus-5-5-high code-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author gemini-4-neon-medium code-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  writers code-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author claude-opus-5-5-high code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=true writer=claude-opus-5-5-high
-  author gemini-4-neon-medium code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  writers code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=true writer=claude-opus-5-5-high
-  author claude-opus-5-5-high code-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author gemini-4-neon-medium code-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  writers code-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author claude-opus-5-5-high final-review/easy claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author gemini-4-neon-medium final-review/easy claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  writers final-review/easy claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author claude-opus-5-5-high final-review/normal claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author gemini-4-neon-medium final-review/normal claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  writers final-review/normal claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  author claude-opus-5-5-high final-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  author gemini-4-neon-medium final-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  writers final-review/easy claude-sonnet-5-5@medium alias=light ctx=- rank=2 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  author claude-opus-5-5-high final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=true writer=claude-opus-5-5-high
+  author gemini-4-neon-medium final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  writers final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=claude-cli tokens=2000000 calls=- minutes=- same=true writer=claude-opus-5-5-high
   author claude-opus-5-5-high final-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
   author gemini-4-neon-medium final-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
   writers final-review/risky claude-fable-5-2@xhigh alias=ultra ctx=1000000 rank=4 runtime=claude-cli tokens=2000000 calls=- minutes=- same=- writer=-
@@ -292,11 +253,9 @@ cli claude subagents=true
   refusal raft/easy claude cannot deliver raft/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal raft-review/easy claude cannot deliver raft-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal code/easy claude cannot deliver code/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
-  refusal code-review/easy claude cannot deliver code-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal final-review/easy claude cannot deliver final-review/easy (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
+  refusal final-review/easy claude cannot deliver final-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal approve/easy claude cannot deliver approve/easy (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/easy claude cannot deliver design-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
-  refusal code-answer/easy claude cannot deliver code-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal final-answer/easy claude cannot deliver final-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal trace/easy claude cannot deliver trace/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal fix/easy claude cannot deliver fix/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
@@ -308,11 +267,9 @@ cli claude subagents=true
   refusal raft/normal claude cannot deliver raft/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal raft-review/normal claude cannot deliver raft-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal code/normal claude cannot deliver code/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal code-review/normal claude cannot deliver code-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal final-review/normal claude cannot deliver final-review/normal (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
+  refusal final-review/normal claude cannot deliver final-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal approve/normal claude cannot deliver approve/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/normal claude cannot deliver design-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal code-answer/normal claude cannot deliver code-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal final-answer/normal claude cannot deliver final-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal trace/normal claude cannot deliver trace/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal fix/normal claude cannot deliver fix/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
@@ -324,18 +281,16 @@ cli claude subagents=true
   refusal raft/risky claude cannot deliver raft/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal raft-review/risky claude cannot deliver raft-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal code/risky claude cannot deliver code/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal code-review/risky claude cannot deliver code-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal final-review/risky claude cannot deliver final-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal approve/risky claude cannot deliver approve/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/risky claude cannot deliver design-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal code-answer/risky claude cannot deliver code-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal final-answer/risky claude cannot deliver final-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal trace/risky claude cannot deliver trace/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal fix/risky claude cannot deliver fix/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
 cli grok subagents=false
   models grok-4.7 needsSession=false
   session -
-    can design/normal,design-review/easy,raft/normal,raft-review/easy,code/normal,code-review/easy
+    can design/normal,design-review/easy,raft/normal,raft-review/easy,code/normal,final-review/easy
     idea/easy - grok does not define heavy
     idea/normal - grok does not define heavy
     idea/risky - grok does not define heavy
@@ -357,11 +312,8 @@ cli grok subagents=false
     code/easy - grok does not define xlight
     code/normal grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/risky - grok does not define heavy
-    code-review/easy grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/normal - grok does not define heavy
-    code-review/risky - grok does not define ultra
-    final-review/easy - grok does not define ultra
-    final-review/normal - grok does not define ultra
+    final-review/easy grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal - grok does not define heavy
     final-review/risky - grok does not define ultra
     approve/easy - grok does not define heavy
     approve/normal - grok does not define heavy
@@ -369,9 +321,6 @@ cli grok subagents=false
     design-answer/easy - grok does not define xlight
     design-answer/normal grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/risky - grok does not define heavy
-    code-answer/easy - grok does not define xlight
-    code-answer/normal grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/risky - grok does not define heavy
     final-answer/easy - grok does not define xlight
     final-answer/normal grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/risky - grok does not define heavy
@@ -382,7 +331,7 @@ cli grok subagents=false
     fix/normal grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=12000000 calls=- minutes=- same=- writer=-
     fix/risky - grok does not define heavy
   session grok-4.7
-    can design/normal,design-review/easy,raft/normal,raft-review/easy,code/normal,code-review/easy
+    can design/normal,design-review/easy,raft/normal,raft-review/easy,code/normal,final-review/easy
     idea/easy - grok does not define heavy
     idea/normal - grok does not define heavy
     idea/risky - grok does not define heavy
@@ -404,11 +353,8 @@ cli grok subagents=false
     code/easy - grok does not define xlight
     code/normal grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/risky - grok does not define heavy
-    code-review/easy grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/normal - grok does not define heavy
-    code-review/risky - grok does not define ultra
-    final-review/easy - grok does not define ultra
-    final-review/normal - grok does not define ultra
+    final-review/easy grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal - grok does not define heavy
     final-review/risky - grok does not define ultra
     approve/easy - grok does not define heavy
     approve/normal - grok does not define heavy
@@ -416,9 +362,6 @@ cli grok subagents=false
     design-answer/easy - grok does not define xlight
     design-answer/normal grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/risky - grok does not define heavy
-    code-answer/easy - grok does not define xlight
-    code-answer/normal grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/risky - grok does not define heavy
     final-answer/easy - grok does not define xlight
     final-answer/normal grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/risky - grok does not define heavy
@@ -455,21 +398,12 @@ cli grok subagents=false
   author claude-opus-5-5-high raft-review/risky - grok does not define ultra
   author gemini-4-neon-medium raft-review/risky - grok does not define ultra
   writers raft-review/risky - grok does not define ultra
-  author claude-opus-5-5-high code-review/easy grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author gemini-4-neon-medium code-review/easy grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  writers code-review/easy grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author claude-opus-5-5-high code-review/normal - grok does not define heavy
-  author gemini-4-neon-medium code-review/normal - grok does not define heavy
-  writers code-review/normal - grok does not define heavy
-  author claude-opus-5-5-high code-review/risky - grok does not define ultra
-  author gemini-4-neon-medium code-review/risky - grok does not define ultra
-  writers code-review/risky - grok does not define ultra
-  author claude-opus-5-5-high final-review/easy - grok does not define ultra
-  author gemini-4-neon-medium final-review/easy - grok does not define ultra
-  writers final-review/easy - grok does not define ultra
-  author claude-opus-5-5-high final-review/normal - grok does not define ultra
-  author gemini-4-neon-medium final-review/normal - grok does not define ultra
-  writers final-review/normal - grok does not define ultra
+  author claude-opus-5-5-high final-review/easy grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  author gemini-4-neon-medium final-review/easy grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  writers final-review/easy grok-4.7@high alias=light ctx=- rank=2 runtime=grok-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  author claude-opus-5-5-high final-review/normal - grok does not define heavy
+  author gemini-4-neon-medium final-review/normal - grok does not define heavy
+  writers final-review/normal - grok does not define heavy
   author claude-opus-5-5-high final-review/risky - grok does not define ultra
   author gemini-4-neon-medium final-review/risky - grok does not define ultra
   writers final-review/risky - grok does not define ultra
@@ -485,11 +419,9 @@ cli grok subagents=false
   refusal raft/easy grok cannot deliver raft/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal raft-review/easy grok cannot deliver raft-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal code/easy grok cannot deliver code/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
-  refusal code-review/easy grok cannot deliver code-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal final-review/easy grok cannot deliver final-review/easy (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
+  refusal final-review/easy grok cannot deliver final-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal approve/easy grok cannot deliver approve/easy (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/easy grok cannot deliver design-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
-  refusal code-answer/easy grok cannot deliver code-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal final-answer/easy grok cannot deliver final-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal trace/easy grok cannot deliver trace/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal fix/easy grok cannot deliver fix/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
@@ -501,11 +433,9 @@ cli grok subagents=false
   refusal raft/normal grok cannot deliver raft/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal raft-review/normal grok cannot deliver raft-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal code/normal grok cannot deliver code/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal code-review/normal grok cannot deliver code-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal final-review/normal grok cannot deliver final-review/normal (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
+  refusal final-review/normal grok cannot deliver final-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal approve/normal grok cannot deliver approve/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/normal grok cannot deliver design-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal code-answer/normal grok cannot deliver code-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal final-answer/normal grok cannot deliver final-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal trace/normal grok cannot deliver trace/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal fix/normal grok cannot deliver fix/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
@@ -517,18 +447,16 @@ cli grok subagents=false
   refusal raft/risky grok cannot deliver raft/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal raft-review/risky grok cannot deliver raft-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal code/risky grok cannot deliver code/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal code-review/risky grok cannot deliver code-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal final-review/risky grok cannot deliver final-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal approve/risky grok cannot deliver approve/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/risky grok cannot deliver design-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal code-answer/risky grok cannot deliver code-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal final-answer/risky grok cannot deliver final-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal trace/risky grok cannot deliver trace/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal fix/risky grok cannot deliver fix/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
 cli agent subagents=false
   models claude-opus-5-5 needsSession=false
   session -
-    can idea/easy,idea/normal,idea/risky,design/risky,design-review/normal,raft/risky,raft-review/normal,code/risky,code-review/normal,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,design/risky,design-review/normal,raft/risky,raft-review/normal,code/risky,final-review/normal,approve/easy,approve/normal,approve/risky
     idea/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=300000 calls=200 minutes=240 same=- writer=-
     idea/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=300000 calls=200 minutes=240 same=- writer=-
     idea/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=300000 calls=200 minutes=240 same=- writer=-
@@ -550,11 +478,8 @@ cli agent subagents=false
     code/easy - agent does not define xlight
     code/normal - agent does not define light
     code/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=12000000 calls=200 minutes=240 same=- writer=-
-    code-review/easy - agent does not define light
-    code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=2000000 calls=200 minutes=240 same=- writer=-
-    code-review/risky - agent does not define ultra
-    final-review/easy - agent does not define ultra
-    final-review/normal - agent does not define ultra
+    final-review/easy - agent does not define light
+    final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=2000000 calls=200 minutes=240 same=- writer=-
     final-review/risky - agent does not define ultra
     approve/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=3000000 calls=200 minutes=240 same=- writer=-
     approve/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=3000000 calls=200 minutes=240 same=- writer=-
@@ -562,9 +487,6 @@ cli agent subagents=false
     design-answer/easy - agent does not define xlight
     design-answer/normal - agent does not define light
     design-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=3000000 calls=200 minutes=240 same=- writer=-
-    code-answer/easy - agent does not define xlight
-    code-answer/normal - agent does not define light
-    code-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=12000000 calls=200 minutes=240 same=- writer=-
     final-answer/easy - agent does not define xlight
     final-answer/normal - agent does not define light
     final-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=12000000 calls=200 minutes=240 same=- writer=-
@@ -575,7 +497,7 @@ cli agent subagents=false
     fix/normal - agent does not define light
     fix/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=12000000 calls=200 minutes=240 same=- writer=-
   session claude-opus-5-5
-    can idea/easy,idea/normal,idea/risky,design/risky,design-review/normal,raft/risky,raft-review/normal,code/risky,code-review/normal,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,design/risky,design-review/normal,raft/risky,raft-review/normal,code/risky,final-review/normal,approve/easy,approve/normal,approve/risky
     idea/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=300000 calls=200 minutes=240 same=- writer=-
     idea/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=300000 calls=200 minutes=240 same=- writer=-
     idea/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=300000 calls=200 minutes=240 same=- writer=-
@@ -597,11 +519,8 @@ cli agent subagents=false
     code/easy - agent does not define xlight
     code/normal - agent does not define light
     code/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=12000000 calls=200 minutes=240 same=- writer=-
-    code-review/easy - agent does not define light
-    code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=2000000 calls=200 minutes=240 same=- writer=-
-    code-review/risky - agent does not define ultra
-    final-review/easy - agent does not define ultra
-    final-review/normal - agent does not define ultra
+    final-review/easy - agent does not define light
+    final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=2000000 calls=200 minutes=240 same=- writer=-
     final-review/risky - agent does not define ultra
     approve/easy claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=3000000 calls=200 minutes=240 same=- writer=-
     approve/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=3000000 calls=200 minutes=240 same=- writer=-
@@ -609,9 +528,6 @@ cli agent subagents=false
     design-answer/easy - agent does not define xlight
     design-answer/normal - agent does not define light
     design-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=3000000 calls=200 minutes=240 same=- writer=-
-    code-answer/easy - agent does not define xlight
-    code-answer/normal - agent does not define light
-    code-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=12000000 calls=200 minutes=240 same=- writer=-
     final-answer/easy - agent does not define xlight
     final-answer/normal - agent does not define light
     final-answer/risky claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=12000000 calls=200 minutes=240 same=- writer=-
@@ -648,21 +564,12 @@ cli agent subagents=false
   author claude-opus-5-5-high raft-review/risky - agent does not define ultra
   author gemini-4-neon-medium raft-review/risky - agent does not define ultra
   writers raft-review/risky - agent does not define ultra
-  author claude-opus-5-5-high code-review/easy - agent does not define light
-  author gemini-4-neon-medium code-review/easy - agent does not define light
-  writers code-review/easy - agent does not define light
-  author claude-opus-5-5-high code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=2000000 calls=200 minutes=240 same=true writer=claude-opus-5-5-high
-  author gemini-4-neon-medium code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=2000000 calls=200 minutes=240 same=- writer=-
-  writers code-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=2000000 calls=200 minutes=240 same=true writer=claude-opus-5-5-high
-  author claude-opus-5-5-high code-review/risky - agent does not define ultra
-  author gemini-4-neon-medium code-review/risky - agent does not define ultra
-  writers code-review/risky - agent does not define ultra
-  author claude-opus-5-5-high final-review/easy - agent does not define ultra
-  author gemini-4-neon-medium final-review/easy - agent does not define ultra
-  writers final-review/easy - agent does not define ultra
-  author claude-opus-5-5-high final-review/normal - agent does not define ultra
-  author gemini-4-neon-medium final-review/normal - agent does not define ultra
-  writers final-review/normal - agent does not define ultra
+  author claude-opus-5-5-high final-review/easy - agent does not define light
+  author gemini-4-neon-medium final-review/easy - agent does not define light
+  writers final-review/easy - agent does not define light
+  author claude-opus-5-5-high final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=2000000 calls=200 minutes=240 same=true writer=claude-opus-5-5-high
+  author gemini-4-neon-medium final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=2000000 calls=200 minutes=240 same=- writer=-
+  writers final-review/normal claude-opus-5-5@high alias=heavy ctx=- rank=3 runtime=cursor-cli tokens=2000000 calls=200 minutes=240 same=true writer=claude-opus-5-5-high
   author claude-opus-5-5-high final-review/risky - agent does not define ultra
   author gemini-4-neon-medium final-review/risky - agent does not define ultra
   writers final-review/risky - agent does not define ultra
@@ -678,11 +585,9 @@ cli agent subagents=false
   refusal raft/easy agent cannot deliver raft/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal raft-review/easy agent cannot deliver raft-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal code/easy agent cannot deliver code/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
-  refusal code-review/easy agent cannot deliver code-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal final-review/easy agent cannot deliver final-review/easy (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
+  refusal final-review/easy agent cannot deliver final-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal approve/easy agent cannot deliver approve/easy (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/easy agent cannot deliver design-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
-  refusal code-answer/easy agent cannot deliver code-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal final-answer/easy agent cannot deliver final-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal trace/easy agent cannot deliver trace/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal fix/easy agent cannot deliver fix/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
@@ -694,11 +599,9 @@ cli agent subagents=false
   refusal raft/normal agent cannot deliver raft/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal raft-review/normal agent cannot deliver raft-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal code/normal agent cannot deliver code/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal code-review/normal agent cannot deliver code-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal final-review/normal agent cannot deliver final-review/normal (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
+  refusal final-review/normal agent cannot deliver final-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal approve/normal agent cannot deliver approve/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/normal agent cannot deliver design-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal code-answer/normal agent cannot deliver code-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal final-answer/normal agent cannot deliver final-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal trace/normal agent cannot deliver trace/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal fix/normal agent cannot deliver fix/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
@@ -710,18 +613,16 @@ cli agent subagents=false
   refusal raft/risky agent cannot deliver raft/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal raft-review/risky agent cannot deliver raft-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal code/risky agent cannot deliver code/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal code-review/risky agent cannot deliver code-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal final-review/risky agent cannot deliver final-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal approve/risky agent cannot deliver approve/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/risky agent cannot deliver design-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal code-answer/risky agent cannot deliver code-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal final-answer/risky agent cannot deliver final-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal trace/risky agent cannot deliver trace/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal fix/risky agent cannot deliver fix/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
 cli kimi subagents=false
   models kimi-code-k3.1-pro needsSession=false
   session -
-    can idea/easy,idea/normal,idea/risky,design/risky,design-review/normal,raft/risky,raft-review/normal,code/risky,code-review/normal,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,design/risky,design-review/normal,raft/risky,raft-review/normal,code/risky,final-review/normal,approve/easy,approve/normal,approve/risky
     idea/easy kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=300000 calls=- minutes=- same=- writer=-
@@ -743,11 +644,8 @@ cli kimi subagents=false
     code/easy - kimi does not define xlight
     code/normal - kimi does not define light
     code/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-review/easy - kimi does not define light
-    code-review/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/risky - kimi does not define ultra
-    final-review/easy - kimi does not define ultra
-    final-review/normal - kimi does not define ultra
+    final-review/easy - kimi does not define light
+    final-review/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky - kimi does not define ultra
     approve/easy kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=3000000 calls=- minutes=- same=- writer=-
@@ -755,9 +653,6 @@ cli kimi subagents=false
     design-answer/easy - kimi does not define xlight
     design-answer/normal - kimi does not define light
     design-answer/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    code-answer/easy - kimi does not define xlight
-    code-answer/normal - kimi does not define light
-    code-answer/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/easy - kimi does not define xlight
     final-answer/normal - kimi does not define light
     final-answer/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=12000000 calls=- minutes=- same=- writer=-
@@ -768,7 +663,7 @@ cli kimi subagents=false
     fix/normal - kimi does not define light
     fix/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session kimi-code-k3.1-pro
-    can idea/easy,idea/normal,idea/risky,design/risky,design-review/normal,raft/risky,raft-review/normal,code/risky,code-review/normal,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,design/risky,design-review/normal,raft/risky,raft-review/normal,code/risky,final-review/normal,approve/easy,approve/normal,approve/risky
     idea/easy kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=300000 calls=- minutes=- same=- writer=-
@@ -790,11 +685,8 @@ cli kimi subagents=false
     code/easy - kimi does not define xlight
     code/normal - kimi does not define light
     code/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-review/easy - kimi does not define light
-    code-review/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/risky - kimi does not define ultra
-    final-review/easy - kimi does not define ultra
-    final-review/normal - kimi does not define ultra
+    final-review/easy - kimi does not define light
+    final-review/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky - kimi does not define ultra
     approve/easy kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=3000000 calls=- minutes=- same=- writer=-
@@ -802,9 +694,6 @@ cli kimi subagents=false
     design-answer/easy - kimi does not define xlight
     design-answer/normal - kimi does not define light
     design-answer/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    code-answer/easy - kimi does not define xlight
-    code-answer/normal - kimi does not define light
-    code-answer/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/easy - kimi does not define xlight
     final-answer/normal - kimi does not define light
     final-answer/risky kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=12000000 calls=- minutes=- same=- writer=-
@@ -841,21 +730,12 @@ cli kimi subagents=false
   author claude-opus-5-5-high raft-review/risky - kimi does not define ultra
   author gemini-4-neon-medium raft-review/risky - kimi does not define ultra
   writers raft-review/risky - kimi does not define ultra
-  author claude-opus-5-5-high code-review/easy - kimi does not define light
-  author gemini-4-neon-medium code-review/easy - kimi does not define light
-  writers code-review/easy - kimi does not define light
-  author claude-opus-5-5-high code-review/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author gemini-4-neon-medium code-review/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  writers code-review/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author claude-opus-5-5-high code-review/risky - kimi does not define ultra
-  author gemini-4-neon-medium code-review/risky - kimi does not define ultra
-  writers code-review/risky - kimi does not define ultra
-  author claude-opus-5-5-high final-review/easy - kimi does not define ultra
-  author gemini-4-neon-medium final-review/easy - kimi does not define ultra
-  writers final-review/easy - kimi does not define ultra
-  author claude-opus-5-5-high final-review/normal - kimi does not define ultra
-  author gemini-4-neon-medium final-review/normal - kimi does not define ultra
-  writers final-review/normal - kimi does not define ultra
+  author claude-opus-5-5-high final-review/easy - kimi does not define light
+  author gemini-4-neon-medium final-review/easy - kimi does not define light
+  writers final-review/easy - kimi does not define light
+  author claude-opus-5-5-high final-review/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  author gemini-4-neon-medium final-review/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  writers final-review/normal kimi-code-k3.1-pro@- alias=heavy ctx=- rank=3 runtime=kimi-cli tokens=2000000 calls=- minutes=- same=- writer=-
   author claude-opus-5-5-high final-review/risky - kimi does not define ultra
   author gemini-4-neon-medium final-review/risky - kimi does not define ultra
   writers final-review/risky - kimi does not define ultra
@@ -871,11 +751,9 @@ cli kimi subagents=false
   refusal raft/easy kimi cannot deliver raft/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal raft-review/easy kimi cannot deliver raft-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal code/easy kimi cannot deliver code/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
-  refusal code-review/easy kimi cannot deliver code-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal final-review/easy kimi cannot deliver final-review/easy (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
+  refusal final-review/easy kimi cannot deliver final-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal approve/easy kimi cannot deliver approve/easy (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/easy kimi cannot deliver design-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
-  refusal code-answer/easy kimi cannot deliver code-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal final-answer/easy kimi cannot deliver final-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal trace/easy kimi cannot deliver trace/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal fix/easy kimi cannot deliver fix/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
@@ -887,11 +765,9 @@ cli kimi subagents=false
   refusal raft/normal kimi cannot deliver raft/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal raft-review/normal kimi cannot deliver raft-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal code/normal kimi cannot deliver code/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal code-review/normal kimi cannot deliver code-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal final-review/normal kimi cannot deliver final-review/normal (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
+  refusal final-review/normal kimi cannot deliver final-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal approve/normal kimi cannot deliver approve/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/normal kimi cannot deliver design-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal code-answer/normal kimi cannot deliver code-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal final-answer/normal kimi cannot deliver final-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal trace/normal kimi cannot deliver trace/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal fix/normal kimi cannot deliver fix/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
@@ -903,18 +779,16 @@ cli kimi subagents=false
   refusal raft/risky kimi cannot deliver raft/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal raft-review/risky kimi cannot deliver raft-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal code/risky kimi cannot deliver code/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal code-review/risky kimi cannot deliver code-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal final-review/risky kimi cannot deliver final-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal approve/risky kimi cannot deliver approve/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/risky kimi cannot deliver design-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal code-answer/risky kimi cannot deliver code-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal final-answer/risky kimi cannot deliver final-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal trace/risky kimi cannot deliver trace/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal fix/risky kimi cannot deliver fix/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
 cli agy subagents=false
   models gemini-4-argon-high,gemini-4-argon-medium,gemini-4-neon-high,gemini-4-neon-low,gemini-4-neon-medium needsSession=true
   session -
-    can idea/easy,idea/normal,idea/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,code/easy,code/normal,code/risky,code-review/easy,code-review/normal,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,approve/easy,approve/normal,approve/risky
     idea/easy gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/normal gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=300000 calls=- minutes=- same=- writer=-
@@ -936,11 +810,8 @@ cli agy subagents=false
     code/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/risky - agy does not define ultra
-    final-review/easy - agy does not define ultra
-    final-review/normal - agy does not define ultra
+    final-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky - agy does not define ultra
     approve/easy gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/normal gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
@@ -948,9 +819,6 @@ cli agy subagents=false
     design-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    code-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
@@ -961,7 +829,7 @@ cli agy subagents=false
     fix/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     fix/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session gemini-4-argon-high
-    can design-review/normal,raft-review/normal,code-review/normal
+    can design-review/normal,raft-review/normal,final-review/normal
     idea/easy - this session runs gemini-4-argon-high, and idea on agy needs gemini-4-neon-high
     idea/normal - this session runs gemini-4-argon-high, and idea on agy needs gemini-4-neon-high
     idea/risky - this session runs gemini-4-argon-high, and idea on agy needs gemini-4-neon-high
@@ -983,11 +851,8 @@ cli agy subagents=false
     code/easy - this session runs gemini-4-argon-high, and code on agy needs gemini-4-neon-low
     code/normal - this session runs gemini-4-argon-high, and code on agy needs gemini-4-neon-medium
     code/risky - this session runs gemini-4-argon-high, and code on agy needs gemini-4-neon-high
-    code-review/easy - this session runs gemini-4-argon-high, and code-review on agy needs gemini-4-argon-medium
-    code-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/risky - agy does not define ultra
-    final-review/easy - agy does not define ultra
-    final-review/normal - agy does not define ultra
+    final-review/easy - this session runs gemini-4-argon-high, and final-review on agy needs gemini-4-argon-medium
+    final-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky - agy does not define ultra
     approve/easy - this session runs gemini-4-argon-high, and approve on agy needs gemini-4-neon-high
     approve/normal - this session runs gemini-4-argon-high, and approve on agy needs gemini-4-neon-high
@@ -995,9 +860,6 @@ cli agy subagents=false
     design-answer/easy - this session runs gemini-4-argon-high, and design-answer on agy needs gemini-4-neon-low
     design-answer/normal - this session runs gemini-4-argon-high, and design-answer on agy needs gemini-4-neon-medium
     design-answer/risky - this session runs gemini-4-argon-high, and design-answer on agy needs gemini-4-neon-high
-    code-answer/easy - this session runs gemini-4-argon-high, and code-answer on agy needs gemini-4-neon-low
-    code-answer/normal - this session runs gemini-4-argon-high, and code-answer on agy needs gemini-4-neon-medium
-    code-answer/risky - this session runs gemini-4-argon-high, and code-answer on agy needs gemini-4-neon-high
     final-answer/easy - this session runs gemini-4-argon-high, and final-answer on agy needs gemini-4-neon-low
     final-answer/normal - this session runs gemini-4-argon-high, and final-answer on agy needs gemini-4-neon-medium
     final-answer/risky - this session runs gemini-4-argon-high, and final-answer on agy needs gemini-4-neon-high
@@ -1008,7 +870,7 @@ cli agy subagents=false
     fix/normal - this session runs gemini-4-argon-high, and fix on agy needs gemini-4-neon-medium
     fix/risky - this session runs gemini-4-argon-high, and fix on agy needs gemini-4-neon-high
   session gemini-4-argon-medium
-    can design-review/easy,raft-review/easy,code-review/easy
+    can design-review/easy,raft-review/easy,final-review/easy
     idea/easy - this session runs gemini-4-argon-medium, and idea on agy needs gemini-4-neon-high
     idea/normal - this session runs gemini-4-argon-medium, and idea on agy needs gemini-4-neon-high
     idea/risky - this session runs gemini-4-argon-medium, and idea on agy needs gemini-4-neon-high
@@ -1030,11 +892,8 @@ cli agy subagents=false
     code/easy - this session runs gemini-4-argon-medium, and code on agy needs gemini-4-neon-low
     code/normal - this session runs gemini-4-argon-medium, and code on agy needs gemini-4-neon-medium
     code/risky - this session runs gemini-4-argon-medium, and code on agy needs gemini-4-neon-high
-    code-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    code-review/normal - this session runs gemini-4-argon-medium, and code-review on agy needs gemini-4-argon-high
-    code-review/risky - agy does not define ultra
-    final-review/easy - agy does not define ultra
-    final-review/normal - agy does not define ultra
+    final-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal - this session runs gemini-4-argon-medium, and final-review on agy needs gemini-4-argon-high
     final-review/risky - agy does not define ultra
     approve/easy - this session runs gemini-4-argon-medium, and approve on agy needs gemini-4-neon-high
     approve/normal - this session runs gemini-4-argon-medium, and approve on agy needs gemini-4-neon-high
@@ -1042,9 +901,6 @@ cli agy subagents=false
     design-answer/easy - this session runs gemini-4-argon-medium, and design-answer on agy needs gemini-4-neon-low
     design-answer/normal - this session runs gemini-4-argon-medium, and design-answer on agy needs gemini-4-neon-medium
     design-answer/risky - this session runs gemini-4-argon-medium, and design-answer on agy needs gemini-4-neon-high
-    code-answer/easy - this session runs gemini-4-argon-medium, and code-answer on agy needs gemini-4-neon-low
-    code-answer/normal - this session runs gemini-4-argon-medium, and code-answer on agy needs gemini-4-neon-medium
-    code-answer/risky - this session runs gemini-4-argon-medium, and code-answer on agy needs gemini-4-neon-high
     final-answer/easy - this session runs gemini-4-argon-medium, and final-answer on agy needs gemini-4-neon-low
     final-answer/normal - this session runs gemini-4-argon-medium, and final-answer on agy needs gemini-4-neon-medium
     final-answer/risky - this session runs gemini-4-argon-medium, and final-answer on agy needs gemini-4-neon-high
@@ -1077,11 +933,8 @@ cli agy subagents=false
     code/easy - this session runs gemini-4-neon-high, and code on agy needs gemini-4-neon-low
     code/normal - this session runs gemini-4-neon-high, and code on agy needs gemini-4-neon-medium
     code/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-review/easy - this session runs gemini-4-neon-high, and code-review on agy needs gemini-4-argon-medium
-    code-review/normal - this session runs gemini-4-neon-high, and code-review on agy needs gemini-4-argon-high
-    code-review/risky - agy does not define ultra
-    final-review/easy - agy does not define ultra
-    final-review/normal - agy does not define ultra
+    final-review/easy - this session runs gemini-4-neon-high, and final-review on agy needs gemini-4-argon-medium
+    final-review/normal - this session runs gemini-4-neon-high, and final-review on agy needs gemini-4-argon-high
     final-review/risky - agy does not define ultra
     approve/easy gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/normal gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
@@ -1089,9 +942,6 @@ cli agy subagents=false
     design-answer/easy - this session runs gemini-4-neon-high, and design-answer on agy needs gemini-4-neon-low
     design-answer/normal - this session runs gemini-4-neon-high, and design-answer on agy needs gemini-4-neon-medium
     design-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    code-answer/easy - this session runs gemini-4-neon-high, and code-answer on agy needs gemini-4-neon-low
-    code-answer/normal - this session runs gemini-4-neon-high, and code-answer on agy needs gemini-4-neon-medium
-    code-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/easy - this session runs gemini-4-neon-high, and final-answer on agy needs gemini-4-neon-low
     final-answer/normal - this session runs gemini-4-neon-high, and final-answer on agy needs gemini-4-neon-medium
     final-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
@@ -1124,11 +974,8 @@ cli agy subagents=false
     code/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/normal - this session runs gemini-4-neon-low, and code on agy needs gemini-4-neon-medium
     code/risky - this session runs gemini-4-neon-low, and code on agy needs gemini-4-neon-high
-    code-review/easy - this session runs gemini-4-neon-low, and code-review on agy needs gemini-4-argon-medium
-    code-review/normal - this session runs gemini-4-neon-low, and code-review on agy needs gemini-4-argon-high
-    code-review/risky - agy does not define ultra
-    final-review/easy - agy does not define ultra
-    final-review/normal - agy does not define ultra
+    final-review/easy - this session runs gemini-4-neon-low, and final-review on agy needs gemini-4-argon-medium
+    final-review/normal - this session runs gemini-4-neon-low, and final-review on agy needs gemini-4-argon-high
     final-review/risky - agy does not define ultra
     approve/easy - this session runs gemini-4-neon-low, and approve on agy needs gemini-4-neon-high
     approve/normal - this session runs gemini-4-neon-low, and approve on agy needs gemini-4-neon-high
@@ -1136,9 +983,6 @@ cli agy subagents=false
     design-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/normal - this session runs gemini-4-neon-low, and design-answer on agy needs gemini-4-neon-medium
     design-answer/risky - this session runs gemini-4-neon-low, and design-answer on agy needs gemini-4-neon-high
-    code-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/normal - this session runs gemini-4-neon-low, and code-answer on agy needs gemini-4-neon-medium
-    code-answer/risky - this session runs gemini-4-neon-low, and code-answer on agy needs gemini-4-neon-high
     final-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/normal - this session runs gemini-4-neon-low, and final-answer on agy needs gemini-4-neon-medium
     final-answer/risky - this session runs gemini-4-neon-low, and final-answer on agy needs gemini-4-neon-high
@@ -1171,11 +1015,8 @@ cli agy subagents=false
     code/easy - this session runs gemini-4-neon-medium, and code on agy needs gemini-4-neon-low
     code/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/risky - this session runs gemini-4-neon-medium, and code on agy needs gemini-4-neon-high
-    code-review/easy - this session runs gemini-4-neon-medium, and code-review on agy needs gemini-4-argon-medium
-    code-review/normal - this session runs gemini-4-neon-medium, and code-review on agy needs gemini-4-argon-high
-    code-review/risky - agy does not define ultra
-    final-review/easy - agy does not define ultra
-    final-review/normal - agy does not define ultra
+    final-review/easy - this session runs gemini-4-neon-medium, and final-review on agy needs gemini-4-argon-medium
+    final-review/normal - this session runs gemini-4-neon-medium, and final-review on agy needs gemini-4-argon-high
     final-review/risky - agy does not define ultra
     approve/easy - this session runs gemini-4-neon-medium, and approve on agy needs gemini-4-neon-high
     approve/normal - this session runs gemini-4-neon-medium, and approve on agy needs gemini-4-neon-high
@@ -1183,9 +1024,6 @@ cli agy subagents=false
     design-answer/easy - this session runs gemini-4-neon-medium, and design-answer on agy needs gemini-4-neon-low
     design-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/risky - this session runs gemini-4-neon-medium, and design-answer on agy needs gemini-4-neon-high
-    code-answer/easy - this session runs gemini-4-neon-medium, and code-answer on agy needs gemini-4-neon-low
-    code-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code-answer/risky - this session runs gemini-4-neon-medium, and code-answer on agy needs gemini-4-neon-high
     final-answer/easy - this session runs gemini-4-neon-medium, and final-answer on agy needs gemini-4-neon-low
     final-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/risky - this session runs gemini-4-neon-medium, and final-answer on agy needs gemini-4-neon-high
@@ -1222,21 +1060,12 @@ cli agy subagents=false
   author claude-opus-5-5-high raft-review/risky - agy does not define ultra
   author gemini-4-neon-medium raft-review/risky - agy does not define ultra
   writers raft-review/risky - agy does not define ultra
-  author claude-opus-5-5-high code-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author gemini-4-neon-medium code-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  writers code-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author claude-opus-5-5-high code-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author gemini-4-neon-medium code-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  writers code-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-  author claude-opus-5-5-high code-review/risky - agy does not define ultra
-  author gemini-4-neon-medium code-review/risky - agy does not define ultra
-  writers code-review/risky - agy does not define ultra
-  author claude-opus-5-5-high final-review/easy - agy does not define ultra
-  author gemini-4-neon-medium final-review/easy - agy does not define ultra
-  writers final-review/easy - agy does not define ultra
-  author claude-opus-5-5-high final-review/normal - agy does not define ultra
-  author gemini-4-neon-medium final-review/normal - agy does not define ultra
-  writers final-review/normal - agy does not define ultra
+  author claude-opus-5-5-high final-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  author gemini-4-neon-medium final-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  writers final-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  author claude-opus-5-5-high final-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  author gemini-4-neon-medium final-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
+  writers final-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
   author claude-opus-5-5-high final-review/risky - agy does not define ultra
   author gemini-4-neon-medium final-review/risky - agy does not define ultra
   writers final-review/risky - agy does not define ultra
@@ -1252,11 +1081,9 @@ cli agy subagents=false
   refusal raft/easy agy cannot deliver raft/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal raft-review/easy agy cannot deliver raft-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal code/easy agy cannot deliver code/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
-  refusal code-review/easy agy cannot deliver code-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal final-review/easy agy cannot deliver final-review/easy (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
+  refusal final-review/easy agy cannot deliver final-review/easy (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal approve/easy agy cannot deliver approve/easy (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/easy agy cannot deliver design-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
-  refusal code-answer/easy agy cannot deliver code-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal final-answer/easy agy cannot deliver final-answer/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal trace/easy agy cannot deliver trace/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
   refusal fix/easy agy cannot deliver fix/easy (xlight): why; start a worker whose CLI has xlight (claude, agy), or set --cli
@@ -1268,11 +1095,9 @@ cli agy subagents=false
   refusal raft/normal agy cannot deliver raft/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal raft-review/normal agy cannot deliver raft-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal code/normal agy cannot deliver code/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal code-review/normal agy cannot deliver code-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal final-review/normal agy cannot deliver final-review/normal (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
+  refusal final-review/normal agy cannot deliver final-review/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal approve/normal agy cannot deliver approve/normal (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/normal agy cannot deliver design-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
-  refusal code-answer/normal agy cannot deliver code-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal final-answer/normal agy cannot deliver final-answer/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal trace/normal agy cannot deliver trace/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
   refusal fix/normal agy cannot deliver fix/normal (light): why; start a worker whose CLI has light (claude, grok, agy), or set --cli
@@ -1284,11 +1109,9 @@ cli agy subagents=false
   refusal raft/risky agy cannot deliver raft/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal raft-review/risky agy cannot deliver raft-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal code/risky agy cannot deliver code/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal code-review/risky agy cannot deliver code-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal final-review/risky agy cannot deliver final-review/risky (ultra): why; start a worker whose CLI has ultra (claude), or set --cli
   refusal approve/risky agy cannot deliver approve/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal design-answer/risky agy cannot deliver design-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
-  refusal code-answer/risky agy cannot deliver code-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal final-answer/risky agy cannot deliver final-answer/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal trace/risky agy cannot deliver trace/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
   refusal fix/risky agy cannot deliver fix/risky (heavy): why; start a worker whose CLI has heavy (claude, agent, kimi, agy), or set --cli
@@ -1341,18 +1164,11 @@ activity code cliFor=- pin: which CLI runs code? pass --cli <name> or set ZN_CLI
   normal waiting=code/normal (light: claude, grok, agy running gemini-4-neon-medium)
   risky need=heavy deliverers=claude,agent,kimi,agy
   risky waiting=code/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
-activity code-review cliFor=- pin: which CLI runs code-review? pass --cli <name> or set ZN_CLI
-  easy need=light deliverers=claude,grok,agy
-  easy waiting=code-review/easy (light: claude, grok, agy running gemini-4-argon-medium)
-  normal need=heavy deliverers=claude,agent,kimi,agy
-  normal waiting=code-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)
-  risky need=ultra deliverers=claude
-  risky waiting=code-review/risky (ultra: claude)
 activity final-review cliFor=- pin: which CLI runs final-review? pass --cli <name> or set ZN_CLI
-  easy need=ultra deliverers=claude
-  easy waiting=final-review/easy (ultra: claude)
-  normal need=ultra deliverers=claude
-  normal waiting=final-review/normal (ultra: claude)
+  easy need=light deliverers=claude,grok,agy
+  easy waiting=final-review/easy (light: claude, grok, agy running gemini-4-argon-medium)
+  normal need=heavy deliverers=claude,agent,kimi,agy
+  normal waiting=final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)
   risky need=ultra deliverers=claude
   risky waiting=final-review/risky (ultra: claude)
 activity approve cliFor=- pin: which CLI runs approve? pass --cli <name> or set ZN_CLI
@@ -1369,13 +1185,6 @@ activity design-answer cliFor=- pin: which CLI runs design-answer? pass --cli <n
   normal waiting=design-answer/normal (light: claude, grok, agy running gemini-4-neon-medium)
   risky need=heavy deliverers=claude,agent,kimi,agy
   risky waiting=design-answer/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
-activity code-answer cliFor=- pin: which CLI runs code-answer? pass --cli <name> or set ZN_CLI
-  easy need=xlight deliverers=claude,agy
-  easy waiting=code-answer/easy (xlight: claude, agy running gemini-4-neon-low)
-  normal need=light deliverers=claude,grok,agy
-  normal waiting=code-answer/normal (light: claude, grok, agy running gemini-4-neon-medium)
-  risky need=heavy deliverers=claude,agent,kimi,agy
-  risky waiting=code-answer/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
 activity final-answer cliFor=- pin: which CLI runs final-answer? pass --cli <name> or set ZN_CLI
   easy need=xlight deliverers=claude,agy
   easy waiting=final-answer/easy (xlight: claude, agy running gemini-4-neon-low)

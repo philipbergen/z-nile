@@ -24,7 +24,7 @@ description: How z-nile tests and gates every project - the gate and its modes, 
 | step | gate |
 |---|---|
 | zz-execute Phase 0 | none (a red `main` first shows at the merge) |
-| Phase 2 iterations, stream checks, the raft's RC0, Phase 3, Phase 4 step 1, zz-review code mode, Phase 5 step 2, the pre-PR gate | `--affected` (RC0 scoped `--project <project>`) |
+| Phase 2 iterations, stream checks, the raft's RC0, Phase 3, Phase 4 step 1, zz-review final mode (its Code mode checks), Phase 5 step 2, the pre-PR gate | `--affected` (RC0 scoped `--project <project>`) |
 | `./zn done` | `--affected` on the done tree |
 | `./zn land` | `--static`, the projects the capture changed |
 | `setup.sh`, zz-rules Merging for a game pull request (the clean clone) | `--full`, every fast-tier spec |
@@ -89,12 +89,12 @@ finish
 - **Sequestered**:
   - `check.sh` files and the acceptance specs they name are written in z-design, *before* execution.
   - During execution they must not change. The one exception is a move of the repository's layout that the user decides on, for **finished** items' `check.sh` files only: the move's raft rewrites the paths it breaks in them, so they still resolve from their home (c0114 for its moves, c0120 for the homes), in an edits commit, never a renames-only one, and its sequestration check compares each finished file with its text before the move, rewritten.
-  - The code reviewer checks them with `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**'`, which must list only `R100` renames (zz-review skill, Code mode item 2).
+  - The final reviewer checks them (zz-review Code mode, Sequestration) with `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**'`, which must list only `R100` renames (zz-review skill, Code mode item 2).
   - If one is actually wrong, the executor stops and escalates; it doesn't patch it.
 
 ## Criteria tiers (in each issue document)
 - **Checked**: deterministic and in `check.sh`. Nearly everything belongs here.
-- **Judged**: genuinely subjective, with a written rubric. The adversarial code reviewer gives a pass/fail ruling in `review-NNN.md`.
+- **Judged**: genuinely subjective, with a written rubric. The adversarial final reviewer gives a pass/fail ruling in `final-review-NNN.md`.
 - **Observed**: the minimum set of Studio playtest steps for the human.
 
 If something could be expressed as a measurable proxy, it's not Judged or Observed. For example, "ghost pursuit feels fair" can become "an idle player is caught within 6–12 s across 20 seeds".
