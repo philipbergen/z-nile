@@ -1,0 +1,668 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 255dcfdbe..0cdfae2c1 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -35,4 +35,4 @@ The skills are z-nile's (`z-nile/skills/`) and each project's (`<project>/skills
+ 
+ The `z-` skills are the pipeline, in order; the `zz-` skills are called from inside a step. The `zz-` and `z-` prefixes are z-nile's: a project's skills are named `<project>-…`.
+ 
+-Each skill keeps what reviews and mistakes taught it in its `lessons/` folder, and `./zn lessons` searches them. Search with `./zn lessons <terms>` when you are about to do something a lesson might cover. z-design, z-raft and zz-execute harvest every review finding into them (the lead of a prep or raft also each stream and focused review), each under the step that erred (`(erred <skill>)` on its harvest line; zz-rules skill, Items). Any other new lesson depends on your role: the lead of a prep or raft writes it under the step that erred, any other lead must capture a new lesson as an issue, and a subagent reports it to the agent that launched it.
++Each skill keeps what reviews and mistakes taught it in its `lessons/` folder, and `./zn lessons` searches them. Search with `./zn lessons <terms>` when you are about to do something a lesson might cover. z-design, z-raft and zz-execute harvest every review finding into the item's `harvest.md` (the lead of a prep or raft also each stream and focused review), each under the step that erred (`(erred <skill>)` on its harvest line; zz-rules skill, Items), and `one-off: <reason>` is the default entry: a lesson file is written only for a mistake that shipped as a defect, that recurs in a later item, or that two items cite. Any other new lesson depends on your role: the lead of a prep or raft writes it under the step that erred, any other lead must capture a new lesson as an issue, and a subagent reports it to the agent that launched it.
+diff --git a/z-nile/README.md b/z-nile/README.md
+index 4b794783d..05b4dfaeb 100644
+--- a/z-nile/README.md
++++ b/z-nile/README.md
+@@ -116,7 +116,7 @@ Unless something blocks, once a person has approved its design, an item is rafte
+ ### Reviews by different models
+ - A reviewer should run on a different model family than the author, and successive rounds rotate. `.models.toml` names a review pool; the dispatcher takes the first member whose family differs from the author's and the previous reviewer's. *captured* (c0251); today `idea-challenge` and `code-review` name an `author`, which puts that model last in their lists (owner, 2026-11-24). *exists*
+ - Same-family review (Opus reviewing Opus) is fine, but it is the fallback and never the only choice: it runs only when no different-family CLI can (out of tokens or quota, CLI missing). It never blocks the chain.
+-- Every review records its model and whether it was a fallback. The board flags fallback reviews so you can ask for a cross-model re-review when tokens return. Every finding is still harvested into a skill's lessons.
++- Every review records its model and whether it was a fallback. The board flags fallback reviews so you can ask for a cross-model re-review when tokens return. Every finding is still harvested into its item's `harvest.md`; `one-off: <reason>` is the default entry, and a lesson file is written only for a mistake that shipped as a defect, that recurs in a later item, or that two items cite.
+ 
+ ### The full-force review
+ Once per raft, on the finished stack, a final review checks that each ticket's design covers its idea and that the implementation delivers the design. `./zn trace <R-id>` prints a table with one row per claim of the Problem, Solution and acceptance criteria; the reviewer on the `final-review` role cites the design section, the test and the code for each, `./zn trace <R-id> --check` verifies it, `final-review-NNN.md` ends in a verdict, `approve` or `changes`, and `./zn done` refuses a stack without it. *exists*
+diff --git a/z-nile/engine/lessons.luau b/z-nile/engine/lessons.luau
+index 55b0a3e89..a0840513a 100644
+--- a/z-nile/engine/lessons.luau
++++ b/z-nile/engine/lessons.luau
+@@ -21,6 +21,10 @@ export type Lesson = {
+ 	tags: { string },
+ 	check: string,
+ 	from: string?,
++	-- c0455: `cause: defect d<NNNN>` and `recurs: <item> <stem> F<n>` / `recurs: <item> note <text>`, the ways past the
++	-- staging rule besides two citing items and a legacy line
++	cause: string?,
++	recurs: string?,
+ 	body: string,
+ }
+ -- a review entry names a finding (review, finding); a note entry (`- note <text>: <ids>`) is a source that is not a
+@@ -48,7 +52,11 @@ export type Tree = {
+ 	owners: { [string]: string }?,
+ 	items: { Item },
+ 	problems: { string },
++	-- c0455: the texts of z-nile/skills/graduated.tsv and z-nile/skills/legacy-lessons.txt; nil reads as empty
++	ledger: string?,
++	legacy: string?,
+ }
++export type LedgerRow = { id: string, title: string, reason: string, items: { string } }
+ export type Query =
+ 	{ skills: { string }?, when: ("design" | "build")?, tags: { string }?, words: { string }? }
+ 
+@@ -56,8 +64,16 @@ export type Query =
+ -- reads: a harvest line naming one refuses a lesson that is `when: build`.
+ lessons.DESIGN_STEPS = { "z-idea", "z-design", "z-raft" }
+ 
++-- c0455: the ledger of retired lessons, the list of lessons the staging rule leaves alone (never longer than
++-- LEGACY_MAX lines: nothing is added past what the prune wrote), and the item count at which `--graduate` lists a lesson
++lessons.LEDGER_PATH = "z-nile/skills/graduated.tsv"
++lessons.LEGACY_PATH = "z-nile/skills/legacy-lessons.txt"
++lessons.LEGACY_MAX = 170
++lessons.GRADUATE_ITEMS = 5
++
+ local KEBAB = "^[a-z0-9]+%-?[a-z0-9%-]*$"
+-local KEYS = { title = true, when = true, tags = true, check = true, from = true }
++local ITEM = "^[fdcR]%d%d%d%d$"
++local KEYS = { title = true, when = true, tags = true, check = true, from = true, cause = true, recurs = true }
+ local WHEN = { design = true, build = true, both = true }
+ 
+ local function trim(s: string): string
+@@ -152,6 +168,8 @@ function lessons.parse(id: string, text: string): (Lesson?, string?)
+ 		tags = tags,
+ 		check = f.check,
+ 		from = from,
++		cause = if f.cause and f.cause ~= "" then f.cause else nil,
++		recurs = if f.recurs and f.recurs ~= "" then f.recurs else nil,
+ 		body = body,
+ 	},
+ 		nil
+@@ -398,6 +416,33 @@ function lessons.parseHarvest(item: string, text: string): ({ Entry }, { string
+ 		if string.sub(line, 1, 2) ~= "- " then
+ 			continue
+ 		end
++		-- c0455: `- note <text> (erred <skill>): one-off: <reason>`, tried first: the note pattern below would split at the
++		-- reason's last colon
++		local oneBase, oneReason = string.match(line, "^%- note (.-%(erred [^()]*%)):%s*one%-off:%s*(.*)$")
++		if oneBase and oneReason then
++			local base, inner = string.match(oneBase, "^(.-)%s*%((erred [^()]*)%)$")
++			local noteOnly = trim(base or "")
++			local erred, upstream, stepProblem = parseSteps(inner or "")
++			if stepProblem then
++				table.insert(problems, `{item}/harvest.md: note {noteOnly}: {stepProblem}`)
++			elseif noteOnly == "" then
++				table.insert(problems, `{item}/harvest.md: note: a note needs its text`)
++			elseif trim(oneReason) == "" then
++				table.insert(problems, `{item}/harvest.md: note {noteOnly}: a one-off needs a reason`)
++			else
++				table.insert(entries, {
++					item = item,
++					review = "note",
++					finding = "",
++					lessons = {},
++					note = noteOnly,
++					oneOff = trim(oneReason),
++					erred = erred,
++					upstream = upstream,
++				})
++			end
++			continue
++		end
+ 		local noteText, ids = string.match(line, "^%- note (.*): ([^:]*)$")
+ 		if noteText then
+ 			local note = trim(noteText)
+@@ -684,6 +729,120 @@ function lessons.roundsSplit(rafts: { RaftRounds }, cutoff: number?): { before:
+ 	return { before = before, after = after }
+ end
+ 
++-- c0455: graduated.tsv, one row per retired lesson: id, title, reason (`pruned` or `graduated: <where>`) and the ids of
++-- the items whose harvest.md cited it when it was retired, tab-separated, no header. Returns the rows and one problem per
++-- bad line, each naming its line.
++function lessons.parseLedger(text: string): ({ LedgerRow }, { string })
++	local rows: { LedgerRow } = {}
++	local problems: { string } = {}
++	local seen: { [string]: boolean } = {}
++	local lines = string.split(text, "\n")
++	if lines[#lines] == "" then
++		table.remove(lines)
++	end
++	for n, line in lines do
++		if line == "" then
++			table.insert(problems, `graduated.tsv line {n}: a blank line`)
++			continue
++		end
++		local cols = string.split(line, "\t")
++		local who = `graduated.tsv line {n}`
++		if #cols ~= 4 then
++			table.insert(problems, `{who}: a row is id, title, reason and items, tab-separated`)
++			continue
++		end
++		local id, title, reason, itemText = cols[1], cols[2], cols[3], cols[4]
++		local ok = true
++		if not string.match(id, "^[%w%-]+/[a-z0-9%-]+$") then
++			table.insert(problems, `{who}: {id} is not a lesson id`)
++			ok = false
++		elseif seen[id] then
++			table.insert(problems, `{who}: {id} is a second row`)
++			ok = false
++		end
++		if trim(title) == "" then
++			table.insert(problems, `{who}: the title is empty`)
++			ok = false
++		end
++		if reason ~= "pruned" and not (string.match(reason, "^graduated: %S") ~= nil) then
++			table.insert(problems, `{who}: the reason is pruned or graduated: <where>`)
++			ok = false
++		end
++		local items: { string } = {}
++		for item in string.gmatch(itemText, "[^,]+") do
++			if not string.match(item, ITEM) then
++				table.insert(problems, `{who}: {item} is not an item id`)
++				ok = false
++			end
++			table.insert(items, item)
++		end
++		if #items == 0 then
++			table.insert(problems, `{who}: a row names at least one item`)
++			ok = false
++		end
++		if ok then
++			seen[id] = true
++			table.insert(rows, { id = id, title = title, reason = reason, items = items })
++		end
++	end
++	return rows, problems
++end
++
++-- c0455: legacy-lessons.txt, one lesson id a line and nothing else. Returns the ids in file order and the problems.
++function lessons.parseLegacy(text: string): ({ string }, { string })
++	local ids: { string } = {}
++	local problems: { string } = {}
++	local seen: { [string]: boolean } = {}
++	local lines = string.split(text, "\n")
++	if lines[#lines] == "" then
++		table.remove(lines)
++	end
++	for n, line in lines do
++		local who = `legacy-lessons.txt line {n}`
++		if not string.match(line, "^[%w%-]+/[a-z0-9%-]+$") then
++			table.insert(problems, `{who}: a line is one lesson id: "{line}"`)
++		elseif seen[line] then
++			table.insert(problems, `{who}: {line} is repeated`)
++		else
++			seen[line] = true
++			table.insert(ids, line)
++		end
++	end
++	return ids, problems
++end
++
++-- c0455: how many different items cite a lesson (`sources` entries start with their item id)
++local function itemsOf(sourceList: { string }?): { string }
++	local out: { string } = {}
++	for _, source in sourceList or {} do
++		local item = string.match(source, "^(%S+)") :: string
++		if not table.find(out, item) then
++			table.insert(out, item)
++		end
++	end
++	return out
++end
++
++export type Graduate = { lesson: Lesson, items: number }
++-- c0455: the lessons cited by at least `minItems` different items (a `from:` key adds nothing), most items first, then id
++function lessons.graduate(all: { Lesson }, sources: { [string]: { string } }, minItems: number?): { Graduate }
++	local floor = minItems or lessons.GRADUATE_ITEMS
++	local out: { Graduate } = {}
++	for _, l in all do
++		local n = #itemsOf(sources[l.id])
++		if n >= floor then
++			table.insert(out, { lesson = l, items = n })
++		end
++	end
++	table.sort(out, function(a, b)
++		if a.items ~= b.items then
++			return a.items > b.items
++		end
++		return a.lesson.id < b.lesson.id
++	end)
++	return out
++end
++
+ function lessons.check(tree: Tree): { string }
+ 	local problems: { string } = table.clone(tree.problems)
+ 	local seen: { [string]: boolean } = {}
+@@ -697,6 +856,90 @@ function lessons.check(tree: Tree): { string }
+ 		seen[p] = true
+ 	end
+ 	local sources = lessons.sources(tree.items)
++	-- c0455: the ledger of retired lessons and the legacy list, read once; a bad one is reported, never read as empty
++	local ledgerRows, ledgerProblems = lessons.parseLedger(tree.ledger or "")
++	for _, p in ledgerProblems do
++		add(p)
++	end
++	local ledger: { [string]: LedgerRow } = {}
++	for _, row in ledgerRows do
++		ledger[row.id] = row
++	end
++	local legacyIds, legacyProblems = lessons.parseLegacy(tree.legacy or "")
++	for _, p in legacyProblems do
++		add(p)
++	end
++	local legacy: { [string]: boolean } = {}
++	for _, id in legacyIds do
++		legacy[id] = true
++	end
++	do
++		local lines = string.split(tree.legacy or "", "\n")
++		if lines[#lines] == "" then
++			table.remove(lines)
++		end
++		for n, line in lines do
++			if string.match(line, "^[%w%-]+/[a-z0-9%-]+$") and not tree.lessons[line] then
++				add(`legacy-lessons.txt line {n}: {line} names no lesson file`)
++			end
++		end
++		if #lines > lessons.LEGACY_MAX then
++			add(`legacy-lessons.txt has {#lines} lines: at most {lessons.LEGACY_MAX} (no line is added)`)
++		end
++	end
++	-- a retired lesson's citation is accepted only from an item its ledger row lists
++	local function retired(who: string, itemId: string, lid: string): boolean
++		local row = ledger[skillsLib.movedId(lid)]
++		if not row then
++			return false
++		end
++		if not table.find(row.items, itemId) then
++			add(`{who}: lesson {lid} is retired (graduated.tsv) and {itemId} is not among its row's items`)
++		end
++		return true
++	end
++	-- a `recurs:` key's problem, or nil when it names an earlier one-off or ledger-citing entry in another item
++	local function recursProblem(id: string, key: string): string?
++		local itemId, noteText = string.match(key, "^(%S+) note (.+)$")
++		local stem, finding
++		if not itemId then
++			itemId, stem, finding = string.match(key, "^(%S+) (%S+) (F%d+)$")
++		end
++		if not itemId or not string.match(itemId, ITEM) then
++			return "must be <item> <review stem> F<n> or <item> note <text>"
++		end
++		local entry: Entry? = nil
++		for _, it in tree.items do
++			if it.id == itemId and it.harvest then
++				for _, e in (lessons.parseHarvest(itemId, it.harvest)) do
++					local same = if noteText then e.note == noteText else (e.review == stem and e.finding == finding)
++					if same then
++						entry = e
++					end
++				end
++			end
++		end
++		if not entry then
++			return `no such entry in {itemId}`
++		end
++		for _, it in tree.items do
++			if it.id == itemId and it.harvest then
++				for _, e in (lessons.parseHarvest(itemId, it.harvest)) do
++					if table.find(e.lessons, id) then
++						return `{itemId}'s harvest.md also cites this lesson`
++					end
++				end
++			end
++		end
++		local ok = entry.oneOff ~= nil
++		for _, lid in entry.lessons do
++			ok = ok or ledger[skillsLib.movedId(lid)] ~= nil
++		end
++		if not ok then
++			return "the entry is neither a one-off nor a citation of a retired lesson"
++		end
++		return nil
++	end
+ 	for id, text in tree.lessons do
+ 		local l, err = lessons.parse(id, text)
+ 		if not l then
+@@ -717,6 +960,35 @@ function lessons.check(tree: Tree): { string }
+ 		if not sources[id] and not l.from then
+ 			add(`{id}: no source: no harvest entry names it and it has no from`)
+ 		end
++		-- c0455: the staging rule. `from:` is not read here: it exempts no lesson
++		if ledger[id] then
++			add(`{id}: is in graduated.tsv: delete the lesson file`)
++		end
++		local count = #itemsOf(sources[id])
++		local way = count >= 2 or legacy[id] == true
++		if l.cause then
++			local defect = string.match(l.cause, "^defect (d%d%d%d%d)$")
++			if not defect then
++				add(`{id}: cause: must be "defect d<NNNN>": {l.cause}`)
++			elseif not tree.found[defect] then
++				add(`{id}: cause: no item folder {defect}`)
++			else
++				way = true
++			end
++		end
++		if l.recurs then
++			local why = recursProblem(id, l.recurs)
++			if why then
++				add(`{id}: recurs: {why}`)
++			else
++				way = true
++			end
++		end
++		if not way then
++			add(
++				`{id}: staging: cited by {count} item(s); it needs two items, cause: defect d<NNNN>, recurs: or a line in legacy-lessons.txt`
++			)
++		end
+ 	end
+ 	for _, item in tree.items do
+ 		-- c0136: the problems of each review's step lines, per finding
+@@ -911,7 +1183,7 @@ function lessons.check(tree: Tree): { string }
+ 			end
+ 			if e.note then
+ 				for _, lid in e.lessons do
+-					if not tree.lessons[skillsLib.movedId(lid)] then
++					if not tree.lessons[skillsLib.movedId(lid)] and not retired(who, item.id, lid) then
+ 						add(`{who}: no lesson {lid}`)
+ 					end
+ 				end
+@@ -943,7 +1215,7 @@ function lessons.check(tree: Tree): { string }
+ 				end
+ 			end
+ 			for _, lid in e.lessons do
+-				if not tree.lessons[skillsLib.movedId(lid)] then
++				if not tree.lessons[skillsLib.movedId(lid)] and not retired(key, item.id, lid) then
+ 					add(`{key}: no lesson {lid}`)
+ 				end
+ 			end
+@@ -1011,7 +1283,6 @@ function lessons.index(chosen: { Lesson }, sources: { [string]: { string } }): s
+ 	return table.concat(out)
+ end
+ 
+-local ITEM = "^[fdcR]%d%d%d%d$"
+ 
+ local function dirs(path: string): { string }
+ 	if not fs.isDir(path) then
+@@ -1129,6 +1400,13 @@ function lessons.load(root: string): Tree
+ 	table.sort(tree.items, function(a, b)
+ 		return a.id < b.id
+ 	end)
++	-- c0455: the ledger and the legacy list are read when they are there; a tree with neither reads as empty
++	if fs.isFile(`{root}/{lessons.LEDGER_PATH}`) then
++		tree.ledger = fs.readFile(`{root}/{lessons.LEDGER_PATH}`)
++	end
++	if fs.isFile(`{root}/{lessons.LEGACY_PATH}`) then
++		tree.legacy = fs.readFile(`{root}/{lessons.LEGACY_PATH}`)
++	end
+ 	return tree
+ end
+ 
+@@ -1173,7 +1451,7 @@ local function ledgerLine(
+ 	end
+ 	local entry = lessons.parseHarvest("x", line)[1]
+ 	local head, ids
+-	if entry and entry.note then
++	if entry and entry.note and not entry.oneOff then
+ 		head, ids = string.match(line, "^(%- note .*: )([^:]*)$")
+ 	elseif entry and not entry.oneOff then
+ 		head, ids = string.match(line, "^(%- %S+ F%d+[^:]*:%s*)(.*)$")
+diff --git a/z-nile/engine/main.luau b/z-nile/engine/main.luau
+index a0120ec10..f56a1feea 100644
+--- a/z-nile/engine/main.luau
++++ b/z-nile/engine/main.luau
+@@ -154,7 +154,7 @@ usage: ./zn <command> ...
+   board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)
+                                                 and open it in the browser; -O only writes it
+   lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]
+-                                                list skill lessons; also --tags, --check, --check-review <path>, --uncovered <id>... and --unattributed <id>...
++                                                list skill lessons; also --tags, --check, --graduate, --check-review <path>, --uncovered <id>... and --unattributed <id>...
+   skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
+                                                 <project>/skills); --check writes nothing and exits 1 on a problem]]
+ 
+@@ -907,6 +907,7 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
+ 				or a == "--full"
+ 				or a == "--check"
+ 				or a == "--tags"
++				or a == "--graduate"
+ 				or a == "--uncovered"
+ 				or a == "--unattributed"
+ 				or a == "--apply"
+@@ -5802,7 +5803,7 @@ local function parsedLessons(tree: lessonsLib.Tree): { lessonsLib.Lesson }
+ end
+ 
+ local LESSONS_USAGE = "usage: ./zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]\n"
+-	.. "       ./zn lessons --tags | --check | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
++	.. "       ./zn lessons --tags | --check | --graduate | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
+ 
+ -- `skills [--check]` (c0115): one relative link in .claude/skills per skill folder. --check only reads (the gate
+ -- runs it); without it the links are written, so it refuses in the main checkout like every other writer.
+@@ -5865,6 +5866,7 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
+ 		["--full"] = true,
+ 		["--tags"] = true,
+ 		["--check"] = true,
++		["--graduate"] = true,
+ 		["--uncovered"] = true,
+ 		["--unattributed"] = true,
+ 		["--check-review"] = true,
+@@ -5882,13 +5884,13 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
+ 		n += 1
+ 	end
+ 	local modes = 0
+-	for _, k in { "--tags", "--check", "--uncovered", "--unattributed", "--check-review" } do
++	for _, k in { "--tags", "--check", "--graduate", "--uncovered", "--unattributed", "--check-review" } do
+ 		if opts[k] then
+ 			modes += 1
+ 		end
+ 	end
+ 	if modes > 0 and (n > 1 or (not opts["--uncovered"] and not opts["--unattributed"] and #pos > 0)) then
+-		usage("--tags, --check, --check-review, --uncovered and --unattributed take no other option")
++		usage("--tags, --check, --graduate, --check-review, --uncovered and --unattributed take no other option")
+ 	end
+ 	local when = opts["--when"] and opts["--when"][1]
+ 	if opts["--when"] and (#opts["--when"] > 1 or (when ~= "design" and when ~= "build")) then
+@@ -5969,6 +5971,18 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
+ 		return
+ 	end
+ 	local all = parsedLessons(tree)
++	if opts["--graduate"] then
++		-- c0455: the lessons cited by 5 or more different items, most first (a `from:` key adds nothing)
++		local rows = lessonsLib.graduate(all, sources)
++		if #rows == 0 then
++			print("(none)")
++			return
++		end
++		for _, row in rows do
++			print(`- {row.lesson.id} ({row.lesson.when}, {row.items} items): {row.lesson.check}`)
++		end
++		return
++	end
+ 	if opts["--tags"] then
+ 		local counts: { [string]: number } = {}
+ 		for _, l in all do
+diff --git a/z-nile/skills/z-design/SKILL.md b/z-nile/skills/z-design/SKILL.md
+index 9dc13c7af..d414e1c81 100644
+--- a/z-nile/skills/z-design/SKILL.md
++++ b/z-nile/skills/z-design/SKILL.md
+@@ -69,7 +69,7 @@ One clean reviewer per round; the designer answers every finding of a round, fix
+    - Fix it in the documents, specs or `check.sh`, and still give the finding a line in `design-refute-NNN.md`: every finding gets a line, fixed or refuted, also when the fix is in the document.
+    - Or rebut it in `design-refute-NNN.md` (`- F2: refuted: <evidence>` or `- F2: fixed: <what>; consequences: <handled how, or none>`). Once the round is answered, `./zn spend <id> --phase design-review --note design-refute-NNN` (the tool measures the span; do not pass `--time` or `--tokens`).
+    - **Never answer a finding by cutting scope.** If the only fix you see removes, defers or shrinks an outcome the Problem asks for, ask the user before you answer it (under the dispatcher: write the question to `$ZN_DISPATCH_DIR/questions.md` and stop), and write their answer into the Problem as a `Scope decision` line (**Scope is what was captured**, above). Without that line, the answer is a redesign that keeps the outcome.
+-   - **Harvest the round** as you answer it: add one entry per finding of `design-review-NNN.md` to `harvest.md` in the issue's folder. Each entry carries the step group copied from the finding's `Erred:` and `Upstream:` lines (`(erred z-design, upstream z-idea)`), and names a lesson filed under one of those skills, `when: design` or `both` (a finding of a design round is a mistake design made or should have caught; only a lesson filed under `zz-review` for the reviewer's own mistake is exempt) (a new source for an existing one is preferred to a new lesson), or `one-off: <reason>` (`(erred none)` when the finding points out no mistake) (format: zz-rules skill, Items). A round written before these lines existed has none, and you name the step, the skill whose instructions you were following or the earlier step that should have prevented it; a new round without them goes back to its reviewer before you commit or harvest it: run `./zn lessons --check-review <the round's file>` on every round you receive, and a failure sends it back. A finding that repeats a lesson sharpens that lesson's `check`. Then run `./zn lessons --check`, and rerun `./zn promote-check <id>` after the round's spec edits (the test runner does not type-check). The lessons and the ledger ride in the prep commit.
++   - **Harvest the round** as you answer it: add one entry per finding of `design-review-NNN.md` to `harvest.md` in the issue's folder. `one-off: <reason>` is the default entry (c0455); a lesson is named only when the Lessons rules below allow a lesson file (shipped as a defect, or recurring in a later item). Each entry carries the step group copied from the finding's `Erred:` and `Upstream:` lines (`(erred z-design, upstream z-idea)`), and names a lesson filed under one of those skills, `when: design` or `both` (a finding of a design round is a mistake design made or should have caught; only a lesson filed under `zz-review` for the reviewer's own mistake is exempt) (a new source for an existing one is preferred to a new lesson), or `one-off: <reason>` (`(erred none)` when the finding points out no mistake) (format: zz-rules skill, Items). A round written before these lines existed has none, and you name the step, the skill whose instructions you were following or the earlier step that should have prevented it; a new round without them goes back to its reviewer before you commit or harvest it: run `./zn lessons --check-review <the round's file>` on every round you receive, and a failure sends it back. A finding that repeats a lesson sharpens that lesson's `check`. Then run `./zn lessons --check`, and rerun `./zn promote-check <id>` after the round's spec edits (the test runner does not type-check). The lessons and the ledger ride in the prep commit.
+ 4. **Then the human, at the settling round only.** Between rounds the author answers every finding in the refute file and nothing goes to the human: the next round's reviewer accepts or re-raises each refutation. Only at the settling round (approve, only low findings, or the maximum) does anything you refuted, or any high finding you could not close (not answered `fixed`), go in the issue document under `## Open to the human`, one bullet each: `- F2: <the finding>. Answer: <your answer>. Decision: <what the human must decide>`; a bullet for a round after the first of its kind names its review file: `- design-review-002 F2: ...`, because finding ids restart at F1 in every review. When the review settled at the maximum with serious findings answered, record that as a guess (`./zn guess <id> --step design`) so the owner sees it at approval. The design is ready when that list is empty or every bullet carries `Ruled (user, YYYY-MM-DD): <their decision>`. Do not start a reviewer past the maximum, and do not guess a ruling. Moving the issue to prepared, and `ready`, both refuse while a bullet that needs a ruling has none.
+ 5. **Confirm the harvest**: first harvest anything `./zn lessons --uncovered <id>` still lists (reviews written before lessons existed, or a review that slipped), as step 3 says, and give a step to every entry `./zn lessons --unattributed <id>` lists. Then `./zn lessons --uncovered <id>`, `./zn lessons --unattributed <id>` and `./zn lessons --check` must all pass. Then **check the scope**: compare the issue's document with `./zn capture <id>` (**Scope is what was captured**, above). Its title, Problem and Solution ideas may only have gained detail and decision lines, and every captured outcome has a Design and an acceptance criterion. Anything else goes to the user before `design: ready`.
+    When the open list is empty or ruled, set `design: ready` on the issue, **then run `./zn status <id> prepared`** (carried: it edits the local document, and refuses unless the issue is `design: ready` and `preparing` on `origin/main`, and unless the open list still has an unruled bullet), and only then make the prep commit (`status` needs an origin: with `PICKMAN_PUBLISH=0` or no origin, edit the `status:` line by hand to `prepared-<three words>` instead). Without it the issue keeps its `preparing` stamp and z-raft can't group it. Leave `raft:` empty: z-raft writes it. Stop and ask the human to run `./zn approve <id>` in a terminal of their own, from anywhere in the checkout: it finds this worktree, records the approval and pushes the branch. Do not run it yourself.
+@@ -104,5 +104,5 @@ A lesson goes to the step that erred: the skill whose instructions the author wa
+ 
+ A new lesson (from a review finding, a correction by the user, or a step that failed in a way a rule would have prevented) is handled by your role, not by the skill you are reading:
+ - **A subagent** (a stream, a reviewer, any agent working from a brief) never writes a lesson file or runs `./zn new`. It puts the candidate (the rule, why, and the question that catches it) in its review or final report.
+-- **The lead of a prep or raft** writes it in `<skills folder>/<the skill the lesson improves>/lessons/<slug>.md` (the real folder: `z-nile/skills/` for z-nile's skills, `<project>/skills/` for a project's, never through a `.claude/skills/` link, which git can't add through; format: zz-rules skill, Items), and records where it came from in its own `harvest.md`: review findings through the harvest (z-design step 5.3, zz-execute Phase 4 step 5), and anything else (a subagent's candidate, a correction by the user, a failed step) as `- note <what happened> (erred <skill>): <lesson ids>`. It adds a note to an existing lesson when one fits, writes a new file only when none does, and commits both with its work.
++- **The lead of a prep or raft**: `one-off: <reason>` is the default entry for a review finding and for a note (`- note <text> (erred <skill>): one-off: <reason>`). A lesson file is written only for a mistake that shipped as a defect (the lesson carries `cause: defect d<NNNN>`, naming that item folder) or that recurs in a later item: the lead of the later item writes the lesson under a new id, cites it in that later item's own `harvest.md` and gives it `recurs: <item> <review stem> F<n>` (or `recurs: <item> note <text>`), naming the earlier one-off entry; no other item's `harvest.md` is edited (zz-rules skill, Items). The lead who writes a lesson writes it in `<skills folder>/<the skill the lesson improves>/lessons/<slug>.md` (the real folder: `z-nile/skills/` for z-nile's skills, `<project>/skills/` for a project's, never through a `.claude/skills/` link, which git can't add through; format: zz-rules skill, Items), and records where it came from in its own `harvest.md`: review findings through the harvest (z-design step 5.3, zz-execute Phase 4 step 5), and anything else (a subagent's candidate, a correction by the user, a failed step) as `- note <what happened> (erred <skill>): <lesson ids>`. It adds a note to an existing lesson when one fits, writes a new file only when none does, and commits both with its work.
+ - **Any other lead** (in the main checkout, a capture, or a metrics report) captures it: `./zn new issue c lesson-<slug> --project z-nile --desc "<skill>: <the rule>, because <what happened>; check: <the question>"` (z-idea skill). The prep that takes the issue writes the file.
+diff --git a/z-nile/skills/z-raft/SKILL.md b/z-nile/skills/z-raft/SKILL.md
+index be32b0ed3..f31de901c 100644
+--- a/z-nile/skills/z-raft/SKILL.md
++++ b/z-nile/skills/z-raft/SKILL.md
+@@ -71,5 +71,5 @@ A lesson goes to the step that erred: the skill whose instructions the author wa
+ 
+ A new lesson (from a review finding, a correction by the user, or a step that failed in a way a rule would have prevented) is handled by your role, not by the skill you are reading:
+ - **A subagent** (a stream, a reviewer, any agent working from a brief) never writes a lesson file or runs `./zn new`. It puts the candidate (the rule, why, and the question that catches it) in its review or final report.
+-- **The lead of a prep or raft** writes it in `<skills folder>/<the skill the lesson improves>/lessons/<slug>.md` (the real folder: `z-nile/skills/` for z-nile's skills, `<project>/skills/` for a project's, never through a `.claude/skills/` link, which git can't add through; format: zz-rules skill, Items), and records where it came from in its own `harvest.md`: review findings through the harvest (z-design step 5.3, zz-execute Phase 4 step 5), and anything else (a subagent's candidate, a correction by the user, a failed step) as `- note <what happened> (erred <skill>): <lesson ids>`. It adds a note to an existing lesson when one fits, writes a new file only when none does, and commits both with its work.
++- **The lead of a prep or raft**: `one-off: <reason>` is the default entry for a review finding and for a note (`- note <text> (erred <skill>): one-off: <reason>`). A lesson file is written only for a mistake that shipped as a defect (the lesson carries `cause: defect d<NNNN>`, naming that item folder) or that recurs in a later item: the lead of the later item writes the lesson under a new id, cites it in that later item's own `harvest.md` and gives it `recurs: <item> <review stem> F<n>` (or `recurs: <item> note <text>`), naming the earlier one-off entry; no other item's `harvest.md` is edited (zz-rules skill, Items). The lead who writes a lesson writes it in `<skills folder>/<the skill the lesson improves>/lessons/<slug>.md` (the real folder: `z-nile/skills/` for z-nile's skills, `<project>/skills/` for a project's, never through a `.claude/skills/` link, which git can't add through; format: zz-rules skill, Items), and records where it came from in its own `harvest.md`: review findings through the harvest (z-design step 5.3, zz-execute Phase 4 step 5), and anything else (a subagent's candidate, a correction by the user, a failed step) as `- note <what happened> (erred <skill>): <lesson ids>`. It adds a note to an existing lesson when one fits, writes a new file only when none does, and commits both with its work.
+ - **Any other lead** (in the main checkout, a capture, or a metrics report) captures it: `./zn new issue c lesson-<slug> --project z-nile --desc "<skill>: <the rule>, because <what happened>; check: <the question>"` (z-idea skill). The prep that takes the issue writes the file.
+diff --git a/z-nile/skills/zz-execute/SKILL.md b/z-nile/skills/zz-execute/SKILL.md
+index 1cacf01fe..ea0dbab96 100644
+--- a/z-nile/skills/zz-execute/SKILL.md
++++ b/z-nile/skills/zz-execute/SKILL.md
+@@ -136,5 +136,5 @@ A lesson goes to the step that erred: the skill whose instructions the author wa
+ 
+ A new lesson (from a review finding, a correction by the user, or a step that failed in a way a rule would have prevented) is handled by your role, not by the skill you are reading:
+ - **A subagent** (a stream, a reviewer, any agent working from a brief) never writes a lesson file or runs `./zn new`. It puts the candidate (the rule, why, and the question that catches it) in its review or final report.
+-- **The lead of a prep or raft** writes it in `<skills folder>/<the skill the lesson improves>/lessons/<slug>.md` (the real folder: `z-nile/skills/` for z-nile's skills, `<project>/skills/` for a project's, never through a `.claude/skills/` link, which git can't add through; format: zz-rules skill, Items), and records where it came from in its own `harvest.md`: review findings through the harvest (z-design step 5.3, zz-execute Phase 4 step 5), and anything else (a subagent's candidate, a correction by the user, a failed step) as `- note <what happened> (erred <skill>): <lesson ids>`. It adds a note to an existing lesson when one fits, writes a new file only when none does, and commits both with its work.
++- **The lead of a prep or raft**: `one-off: <reason>` is the default entry for a review finding and for a note (`- note <text> (erred <skill>): one-off: <reason>`). A lesson file is written only for a mistake that shipped as a defect (the lesson carries `cause: defect d<NNNN>`, naming that item folder) or that recurs in a later item: the lead of the later item writes the lesson under a new id, cites it in that later item's own `harvest.md` and gives it `recurs: <item> <review stem> F<n>` (or `recurs: <item> note <text>`), naming the earlier one-off entry; no other item's `harvest.md` is edited (zz-rules skill, Items). The lead who writes a lesson writes it in `<skills folder>/<the skill the lesson improves>/lessons/<slug>.md` (the real folder: `z-nile/skills/` for z-nile's skills, `<project>/skills/` for a project's, never through a `.claude/skills/` link, which git can't add through; format: zz-rules skill, Items), and records where it came from in its own `harvest.md`: review findings through the harvest (z-design step 5.3, zz-execute Phase 4 step 5), and anything else (a subagent's candidate, a correction by the user, a failed step) as `- note <what happened> (erred <skill>): <lesson ids>`. It adds a note to an existing lesson when one fits, writes a new file only when none does, and commits both with its work.
+ - **Any other lead** (in the main checkout, a capture, or a metrics report) captures it: `./zn new issue c lesson-<slug> --project z-nile --desc "<skill>: <the rule>, because <what happened>; check: <the question>"` (z-idea skill). The prep that takes the issue writes the file.
+diff --git a/z-nile/skills/zz-rules/SKILL.md b/z-nile/skills/zz-rules/SKILL.md
+index 52b90c900..9f30179f1 100644
+--- a/z-nile/skills/zz-rules/SKILL.md
++++ b/z-nile/skills/zz-rules/SKILL.md
+@@ -40,7 +40,7 @@ Each item is a directory named by its ID:
+ ```
+ 
+ - **Skills**: z-nile's skills live in `z-nile/skills/<name>/SKILL.md`, a project's own in `<project>/skills/<name>/SKILL.md` (its name in `z-nile/projects.toml`: `pickman/skills/`). The harnesses find them through `.claude/skills/<name>`, a committed relative link to the real folder (`../../z-nile/skills/<name>`), which `./zn skills` writes and `./zn skills --check` (in the gate) checks: one link per skill, nothing else in `.claude/skills/`. Names are unique across the repository and equal the `name:` in the skill's frontmatter. A project's skill may name one other skill in `extends:`, the skill whose rules it defers to (`snake-arch` extends `pickman-arch`): a raft's prompt inlines it after the project's own skills, and `./zn skills` refuses a name that is no other skill. The `z-` (pipeline) and `zz-` (called from inside a step) prefixes are z-nile's alone: a project's skill is named `<project>-…`, and `./zn skills` refuses any other. Git can't add a path through a link, so every tool, spec, Touched path and edit uses the real folder, never `.claude/skills/<name>/…`.
+-- **Lessons**: `<skills folder>/<skill>/lessons/<slug>.md` (the skill's real folder, `z-nile/skills/<skill>/` or `<project>/skills/<skill>/`), id `<skill>/<slug>`. Frontmatter `title`, `when` (`design`, `build` or `both`), `tags: [a, b]`, `check` (one question ending in `?`) and optional `from` (only for a source with no item folder to hold a note; each key once); the body says the rule, why, and how to apply it. **`harvest.md`**, in each reviewed item's folder, has one entry per review finding: `- design-review-001 F2 (erred z-design): <lesson id>, <lesson id>` or `- review-001 F3 (erred zz-execute): one-off: <reason>`, plus `- note <text>: <lesson ids>` (with its group before the colon too: `- note <text> (erred z-idea): <lesson ids>`) for a source that is not a review finding (a programme review, a subagent's candidate, a correction by the user, a failed step). A note covers no finding. A review's stem is `design-review-NNN` or `review-NNN` (a design or code round), `final-review-NNN` (the final review), `stream-review-<issue>-NNN` (a stream review, in its raft's folder) or `focused-review-NNN` (a focused review, in the folder of the `harvest.md` its lead writes in: the issue's during prep, the raft's during a raft's execution, whatever item it concerns). **The step group** (c0136) is `(erred <skill>)` or `(erred <skill>, upstream <skill>)` between the finding and the colon, and every entry names it: `erred` is the skill whose instructions the author was following when the mistake was made (`z-idea` for a vague capture, `z-design` for a design hole, `zz-execute` for a build mistake, or a skill the author read: `zz-test`, `zz-arch`, `pickman-arch`), `upstream` an earlier step that should have prevented or caught it, and `erred none` (a one-off only) a finding that points out no mistake. Each lesson an entry names is filed under its `erred` or its `upstream` skill, is `when: design` or `both` when either is a design step (`z-idea`, `z-design`, `z-raft`: a mistake design made, or should have caught, reaches design, even when a code review found it) or the entry answers a finding of a design-phase review (a design round, or a focused review whose heading says `design`; except a lesson filed under `zz-review` for the reviewer's own mistake, which a reviewer reads whatever its `when:`), and `lessons --check` refuses one that is not either, a step that is no skill, and a line that differs from the `Erred:` and `Upstream:` lines of the finding it answers (zz-review skill). Lines that cannot be read (a skill that does not exist, the same skill on both lines, a line missing; a line inside a code fence is not read at all, and a fence never closed is read as no fence) bind nothing and `--check` reports them; the review is never edited, so a note `- note <stem> F<n> step lines invalid (erred zz-review): <lesson ids>` waives that finding's problems (it must be `erred zz-review` and name a finding that has one). A focused review whose heading names no readable phase (exactly `(focused mode, design)` or `(focused mode, build)`; an unreadable phase counts as design) is cleared, as it was never editable, by a note `- note focused-review-NNN phase <design|build> (erred zz-review): <lesson ids>`. A note about a finding, whether an author's disagreement or a further lesson in a third skill (an entry names at most two), is `- note <stem> F<n> <text> (erred <skill>): <lesson ids>` and is judged by the same phase rule as the finding's entry, and must name a review of its item and a finding that review has; `./zn lessons --check-review <path>` checks one new review's step lines (a file with findings and none is refused) and its focused heading, wherever it is. `--unattributed` judges review entries and notes only; any other kind of entry a later change adds is not judged by it. An entry with no group is read as before (it was written before c0136) unless the review it answers gives step lines, when `--check` refuses it (it copies them), and `./zn lessons --unattributed [<id>...]` lists those. A grouped note that starts like a head and is not one (`design-review-01 F1`, `f1`, a comma after the stem) is refused with the form. A lesson's sources are the entries naming it, each once. See `./zn lessons`.
++- **Lessons**: `<skills folder>/<skill>/lessons/<slug>.md` (the skill's real folder, `z-nile/skills/<skill>/` or `<project>/skills/<skill>/`), id `<skill>/<slug>`. Frontmatter `title`, `when` (`design`, `build` or `both`), `tags: [a, b]`, `check` (one question ending in `?`) and optional `from` (only for a source with no item folder to hold a note; a `from:` key exempts no lesson from the staging rule below), optional `cause: defect d<NNNN>` and optional `recurs: <item> <review stem> F<n>` or `recurs: <item> note <text>` (each key once); the body says the rule, why, and how to apply it. **`harvest.md`**, in each reviewed item's folder, has one entry per review finding: `- design-review-001 F2 (erred z-design): <lesson id>, <lesson id>` or `- review-001 F3 (erred zz-execute): one-off: <reason>`, plus `- note <text>: <lesson ids>` (with its group before the colon too: `- note <text> (erred z-idea): <lesson ids>`) for a source that is not a review finding (a programme review, a subagent's candidate, a correction by the user, a failed step). A note covers no finding. A review's stem is `design-review-NNN` or `review-NNN` (a design or code round), `final-review-NNN` (the final review), `stream-review-<issue>-NNN` (a stream review, in its raft's folder) or `focused-review-NNN` (a focused review, in the folder of the `harvest.md` its lead writes in: the issue's during prep, the raft's during a raft's execution, whatever item it concerns). **The step group** (c0136) is `(erred <skill>)` or `(erred <skill>, upstream <skill>)` between the finding and the colon, and every entry names it: `erred` is the skill whose instructions the author was following when the mistake was made (`z-idea` for a vague capture, `z-design` for a design hole, `zz-execute` for a build mistake, or a skill the author read: `zz-test`, `zz-arch`, `pickman-arch`), `upstream` an earlier step that should have prevented or caught it, and `erred none` (a one-off only) a finding that points out no mistake. Each lesson an entry names is filed under its `erred` or its `upstream` skill, is `when: design` or `both` when either is a design step (`z-idea`, `z-design`, `z-raft`: a mistake design made, or should have caught, reaches design, even when a code review found it) or the entry answers a finding of a design-phase review (a design round, or a focused review whose heading says `design`; except a lesson filed under `zz-review` for the reviewer's own mistake, which a reviewer reads whatever its `when:`), and `lessons --check` refuses one that is not either, a step that is no skill, and a line that differs from the `Erred:` and `Upstream:` lines of the finding it answers (zz-review skill). Lines that cannot be read (a skill that does not exist, the same skill on both lines, a line missing; a line inside a code fence is not read at all, and a fence never closed is read as no fence) bind nothing and `--check` reports them; the review is never edited, so a note `- note <stem> F<n> step lines invalid (erred zz-review): <lesson ids>` waives that finding's problems (it must be `erred zz-review` and name a finding that has one). A focused review whose heading names no readable phase (exactly `(focused mode, design)` or `(focused mode, build)`; an unreadable phase counts as design) is cleared, as it was never editable, by a note `- note focused-review-NNN phase <design|build> (erred zz-review): <lesson ids>`. A note about a finding, whether an author's disagreement or a further lesson in a third skill (an entry names at most two), is `- note <stem> F<n> <text> (erred <skill>): <lesson ids>` and is judged by the same phase rule as the finding's entry, and must name a review of its item and a finding that review has; `./zn lessons --check-review <path>` checks one new review's step lines (a file with findings and none is refused) and its focused heading, wherever it is. `--unattributed` judges review entries and notes only; any other kind of entry a later change adds is not judged by it. An entry with no group is read as before (it was written before c0136) unless the review it answers gives step lines, when `--check` refuses it (it copies them), and `./zn lessons --unattributed [<id>...]` lists those. A grouped note that starts like a head and is not one (`design-review-01 F1`, `f1`, a comma after the stem) is refused with the form. A lesson's sources are the entries naming it, each once. See `./zn lessons`. **Staging (c0455).** `one-off: <reason>` is the default entry for a review finding and for a note: `- note <text> (erred <skill>): one-off: <reason>` records a correction, a failed step or a candidate seen once, and names no lesson. `lessons --check` fails every lesson, whether it has a `from:` key or not (a `from:` key exempts no lesson), unless one of these holds: entries in at least two different items cite it (review entries and notes count alike); it carries `cause: defect d<NNNN>` and that item folder exists; it carries a valid `recurs:` (the named entry exists, in an item whose `harvest.md` does not also cite the lesson, and is a one-off or a citation of a retired lesson); or its id is a line of `z-nile/skills/legacy-lessons.txt`, a list the prune wrote once (its lines are never added: never add a line, and `--check` refuses a file of more than 170). When a mistake recurs, the later item's lead writes the lesson under a new id, cites it in that item's own `harvest.md` and gives it `recurs:` naming the earlier entry; no other item's `harvest.md` is edited. **The ledger.** `z-nile/skills/graduated.tsv` has one tab-separated row per retired lesson: id, title, reason (`pruned`, or `graduated: <where>`) and the ids of every item whose `harvest.md` cited it when it was retired. A citation of a ledger id is accepted only in the `harvest.md` of an item its row lists, and a lesson file whose id is in the ledger fails `--check`; retiring a lesson (deleting its file) adds its row in the same change. `./zn lessons --graduate` lists the lessons cited by 5 or more different items (a `from:` key adds nothing), most first: the candidates for folding into a skill's checklist or a mechanical check.
+ 
+ ## Worktrees
+ Every change is made in its own git worktree under `<repo>/.worktree/` and lands by pull request (except tracker state, see Sync and claim). The main checkout stays on `main` and is never edited. Every job runs in a worktree under `<repo>/.worktree/`, never outside the repo directory: no sibling directory next to the repo, and not the harness's own `.claude/worktrees/`. The one exception is Merging's final check and `lune run scripts/cicd` in that clone, a clone outside the repo that is not a worktree.
+diff --git a/z-nile/tests/inputs.tsv b/z-nile/tests/inputs.tsv
+index 6f4239006..595e0c1d0 100644
+--- a/z-nile/tests/inputs.tsv
++++ b/z-nile/tests/inputs.tsv
+@@ -300,7 +300,7 @@ tests/acceptance/c0269/titles.spec.luau	z-nile/tests/
+ tests/acceptance/c0371/check-paths-homes.spec.luau	*
+ # The selector does not read these lines (c0310). They do not select the meta case.
+ tests/meta/bound-every-probe.spec.luau	AGENTS.md
+-tests/meta/bound-every-probe.spec.luau	z-nile/skills/zz-review/lessons/bound-every-probe.md
++tests/meta/bound-every-probe.spec.luau	z-nile/skills/graduated.tsv
+ tests/meta/bound-every-probe.spec.luau	z-nile/tests/acceptance/c0191/docs.spec.luau
+ tests/meta/bound-every-probe.spec.luau	z-nile/lib/bounded.pl
+ tests/meta/bound-every-probe.spec.luau	scripts/hooks/pre-bash.sh
+diff --git a/z-nile/tests/lib/engine.luau b/z-nile/tests/lib/engine.luau
+index 7764c936f..102b6c856 100644
+--- a/z-nile/tests/lib/engine.luau
++++ b/z-nile/tests/lib/engine.luau
+@@ -21,7 +21,12 @@ engine.PATHSPECS = {
+ 	":(exclude)z-nile/.tracker",
+ 	":(exclude)z-nile/next",
+ 	":(exclude)z-nile/compaction.txt",
++	-- c0455: the real ledger and legacy list name the real lessons; a fixture seeds its own
++	":(exclude)z-nile/skills/graduated.tsv",
++	":(exclude)z-nile/skills/legacy-lessons.txt",
+ }
++-- c0455: the files of z-nile/skills that name the real lessons, which a fixture never copies unless its seed has them
++engine.LESSON_STATE = { "z-nile/skills/graduated.tsv", "z-nile/skills/legacy-lessons.txt" }
+ -- The layout tracker fixtures run under: the repository's own since c0120 (decided with the user, 2026-10-21: "Move
+ -- fixtures to new layout"): pickman's items in pickman/.tracker (its home pickman/), z-nile's in z-nile/.tracker (its home
+ -- z-nile/), and tracker/ retired.
+@@ -80,6 +85,11 @@ function engine.copy(given: string, dest: string)
+ 			cp(`{root}/{folder}`, `{dest}/{folder}`)
+ 		end
+ 	end
++	for _, path in engine.LESSON_STATE do
++		if fs.isFile(`{dest}/{path}`) then
++			fs.removeFile(`{dest}/{path}`)
++		end
++	end
+ 	fs.writeFile(`{dest}/z-nile/projects.toml`, engine.REGISTRY)
+ end
+ 
+diff --git a/z-nile/tests/lib/loops.luau b/z-nile/tests/lib/loops.luau
+index 7f1085475..65f2a217f 100644
+--- a/z-nile/tests/lib/loops.luau
++++ b/z-nile/tests/lib/loops.luau
+@@ -17,7 +17,8 @@ export type Loop = { line: number, header: string, advances: boolean, scansText:
+ export type Allowed = { loop: string, why: string, sweep: (string | boolean)? }
+ 
+ -- the lesson every problem names, and the fix
+-local LESSON = "zz-arch/scanning-loops-advance"
++local LESSON =
++	"zz-arch/scanning-loops-advance, a retired lesson (z-nile/skills/graduated.tsv): git log -p -- z-nile/skills/zz-arch/lessons/scanning-loops-advance.md"
+ local FIX =
+ 	"step its position by a literal at the loop's top level, or through scan.advance(i, next), or list the loop in z-nile/tests/lib/loops.luau with why it ends"
+ 
+diff --git a/z-nile/tests/meta/bound-every-probe.spec.luau b/z-nile/tests/meta/bound-every-probe.spec.luau
+index 5a4769c92..07dedc92c 100644
+--- a/z-nile/tests/meta/bound-every-probe.spec.luau
++++ b/z-nile/tests/meta/bound-every-probe.spec.luau
+@@ -1,15 +1,27 @@
+ --!strict
+--- c0192: the enforcing ref of the lesson zz-review/bound-every-probe (c0181: a lesson points at the check that holds
+--- its rule). It holds in the gate what the lesson says: the hook's logic refuses a bare probe and names the wrapper,
+--- lets the wrapped one through, AGENTS.md still carries the rule sentence, the lesson repeats it word for word, and
+--- every path the lesson's Enforced by line names exists. Run from z-nile/, as every spec in tests/ is.
++-- c0192, c0455: the check that holds the rule of the retired lesson zz-review/bound-every-probe (c0455 pruned it: its
++-- row in z-nile/skills/graduated.tsv says where it went). It holds in the gate what the lesson said: the hook's logic
++-- refuses a bare probe and names the wrapper, lets the wrapped one through, AGENTS.md still carries the rule sentence,
++-- every file that enforces it exists, and the lesson is retired through the ledger, not deleted without a trace.
++-- Run from z-nile/, as every spec in tests/ is.
+ local boundcmd = require("@znile/engine/boundcmd")
+ local fs = require("@lune/fs")
+ local process = require("@lune/process")
+ local t = require("@tests/lib/t")
+ 
+ local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
+-local LESSON = "z-nile/skills/zz-review/lessons/bound-every-probe.md"
++local lessons = require("@znile/engine/lessons")
++-- the files that enforce the rule (the retired lesson's Enforced by line named them)
++local ENFORCING = {
++	"AGENTS.md",
++	"z-nile/lib/bounded.pl",
++	"scripts/hooks/pre-bash.sh",
++	"z-nile/engine/reap.luau",
++	"z-nile/engine/boundcmd.luau",
++	"z-nile/tests/acceptance/c0191/docs.spec.luau",
++}
++
++local AGENTS_PATH = "AGENTS.md"
+ 
+ local function read(rel: string): string
+ 	return fs.readFile(`{TOP}/{rel}`)
+@@ -31,7 +43,7 @@ end
+ 
+ return t.spec("zz-review/bound-every-probe", function(it)
+ 	it(
+-		"[zz-review/bound-every-probe] a bare probe is refused and the wrapped one passes, and the lesson carries the AGENTS.md rule and names files that exist",
++		"[zz-review/bound-every-probe] a bare probe is refused and the wrapped one passes, AGENTS.md carries the rule, the enforcing files exist, and the lesson is retired through the ledger",
+ 		function()
+ 			local bare = boundcmd.check("lune run probe.luau")
+ 			t.expect(bare.ok).toBe(false)
+@@ -40,18 +52,18 @@ return t.spec("zz-review/bound-every-probe", function(it)
+ 
+ 			local rule = sentence(read("AGENTS.md"))
+ 			t.expect(rule ~= nil).toBe(true) -- AGENTS.md without the rule is a failure, never a pass
+-			local lesson = read(LESSON)
+-			t.expect(has(lesson, rule :: string)).toBe(true)
+-
+-			local line = string.match(lesson, "\n(%*%*Enforced by%*%*[^\n]*)") or ""
+-			local named = 0
+-			for path in string.gmatch(line, "`([^`]+)`") do
+-				if has(path, "/") or string.match(path, "%.md$") then
+-					named += 1
+-					t.expect(`{path} {fs.isFile(`{TOP}/{path}`)}`).toBe(`{path} true`)
+-				end
++			t.expect(has(read(AGENTS_PATH), "Run every probe")).toBe(true)
++			for _, path in ENFORCING do
++				t.expect(`{path} {fs.isFile(`{TOP}/{path}`)}`).toBe(`{path} true`)
++			end
++			-- the lesson is retired through the ledger and its file is gone
++			local rows = lessons.parseLedger(read(lessons.LEDGER_PATH))
++			local retired = false
++			for _, row in rows do
++				retired = retired or row.id == "zz-review/bound-every-probe"
+ 			end
+-			t.expect(named >= 5).toBe(true)
++			t.expect(retired).toBe(true)
++			t.expect(fs.isFile(`{TOP}/z-nile/skills/zz-review/lessons/bound-every-probe.md`)).toBe(false)
+ 		end
+ 	)
+ end)

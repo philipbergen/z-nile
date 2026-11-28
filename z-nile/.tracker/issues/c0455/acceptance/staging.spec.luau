@@ -85,6 +85,25 @@ return t.spec("c0455 staging: a lesson needs two items, a defect, a recurrence o
 		t.expect(staged(run("d0001"), "z-design/x")).toBe(true)
 	end)
 
+	it("a wrong cause: or recurs: is reported on its own line whatever the citations, and the staging line follows when no way past holds", function()
+		local function run(extra: string, items: { lessons.Item }): string
+			return joined(lessons.check(tree({ ["z-design/x"] = lessonText(nil, extra) }, items)))
+		end
+		local one = { item("R0010", note("a", "z-design/x")) }
+		local two = { item("R0010", note("a", "z-design/x")), item("R0020", note("b", "z-design/x")) }
+		-- one citing item: both the key's line and the staging line
+		local text = run("cause: defect c0001\n", one)
+		t.expect(string.find(text, "z-design/x: cause:", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(text, "z-design/x: staging", 1, true) ~= nil).toBe(true)
+		-- two citing items: the key's line only, the lesson is staged
+		local twice = run("cause: defect c0001\n", two)
+		t.expect(string.find(twice, "z-design/x: cause:", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(twice, "z-design/x: staging", 1, true)).toBe(nil)
+		local recurs = run("recurs: nonsense\n", two)
+		t.expect(string.find(recurs, "z-design/x: recurs:", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(recurs, "z-design/x: staging", 1, true)).toBe(nil)
+	end)
+
 	it("a legacy line passes a lesson with one citation, and a lesson not listed still fails", function()
 		local items = { item("R0010", note("a", "z-design/x") .. note("b", "z-design/y")) }
 		local map = { ["z-design/x"] = lessonText(), ["z-design/y"] = lessonText() }

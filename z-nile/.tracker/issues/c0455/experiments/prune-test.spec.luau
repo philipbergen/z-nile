@@ -1,0 +1,131 @@
+--!strict
+-- c0455 (one-time, run by check.sh only, never promoted): the prune's plan and writer in a tree built under
+-- .cache/c0455-prune (tests/lib/engine's registry): the fixture's own files are the only ones written.
+local engine = require("@tests/lib/engine")
+local fs = require("@lune/fs")
+local lessons = require("@znile/engine/lessons")
+local prune = require("./prune-lib")
+local t = require("@tests/lib/t")
+
+local ROOT = ".cache/c0455-prune"
+
+local function lessonText(from: string?): string
+	local fromLine = if from then `from: {from}\n` else ""
+	return `---\ntitle: T\nwhen: both\ntags: [wiring]\ncheck: Is it pinned?\n{fromLine}---\nBody.\n`
+end
+local function put(path: string, text: string)
+	local full = `{ROOT}/{path}`
+	fs.writeDir(string.match(full, "^(.*)/[^/]+$") :: string)
+	fs.writeFile(full, text)
+end
+local function build(files: { [string]: string })
+	if fs.isDir(ROOT) then
+		fs.removeDir(ROOT)
+	end
+	fs.writeDir(ROOT)
+	engine.registry(ROOT)
+	put("z-nile/skills/z-design/SKILL.md", "---\nname: z-design\ndescription: x\n---\n")
+	for path, text in files do
+		put(path, text)
+	end
+end
+local function load(): lessons.Tree
+	return lessons.load(ROOT)
+end
+local function note(id: string): string
+	return `- note n{id} (erred z-design): {id}\n`
+end
+local function ids(plan: prune.Plan): { string }
+	local out = {}
+	for _, p in plan.prune do
+		table.insert(out, p.id)
+	end
+	return out
+end
+
+local LES = "z-nile/skills/z-design/lessons"
+local HARVEST = "z-nile/.tracker/rafts/R0010/harvest.md"
+
+return t.spec("c0455 the prune", function(it)
+	it("prunes a lesson with no from and one citing item (twice by one item counts once) and nothing else", function()
+		build({
+			[`{LES}/once.md`] = lessonText(),
+			[`{LES}/twice-one-item.md`] = lessonText(),
+			[`{LES}/two-items.md`] = lessonText(),
+			[`{LES}/old.md`] = lessonText("a user"),
+			[`{LES}/frozen.md`] = lessonText(),
+			[HARVEST] = note("z-design/once")
+				.. note("z-design/twice-one-item")
+				.. "- note again (erred z-design): z-design/twice-one-item\n"
+				.. note("z-design/two-items")
+				.. note("z-design/frozen"),
+			["z-nile/.tracker/rafts/R0020/harvest.md"] = "- note b (erred z-design): z-design/two-items\n",
+		})
+		local plan = prune.plan(load(), { "z-design/frozen", "z-design/old" })
+		t.expect(plan.stop).toEqual({})
+		t.expect(ids(plan)).toEqual({ "z-design/once", "z-design/twice-one-item" })
+		t.expect(plan.prune[1].items).toEqual({ "R0010" })
+	end)
+
+	it("a lesson with a from: key that is not frozen, and a frozen id with no file, stop the write", function()
+		build({ [`{LES}/old.md`] = lessonText("a user"), [HARVEST] = note("z-design/old") })
+		local plan = prune.plan(load(), { "z-design/gone" })
+		t.expect(#plan.stop).toBe(2)
+		local ok = pcall(prune.apply, ROOT, load(), plan)
+		t.expect(ok).toBe(false)
+		t.expect(fs.isFile(`{ROOT}/{LES}/old.md`)).toBe(true)
+	end)
+
+	it("apply writes the ledger and the legacy list, deletes the pruned files and leaves every harvest.md byte for byte", function()
+		build({
+			[`{LES}/once.md`] = lessonText(),
+			[`{LES}/frozen.md`] = lessonText("a user"),
+			[HARVEST] = note("z-design/once") .. note("z-design/frozen"),
+		})
+		local before = fs.readFile(`{ROOT}/{HARVEST}`)
+		local tree = load()
+		prune.apply(ROOT, tree, prune.plan(tree, { "z-design/frozen" }))
+		t.expect(fs.readFile(`{ROOT}/{HARVEST}`)).toBe(before)
+		t.expect(fs.isFile(`{ROOT}/{LES}/once.md`)).toBe(false)
+		t.expect(fs.isFile(`{ROOT}/{LES}/frozen.md`)).toBe(true)
+		t.expect(fs.readFile(`{ROOT}/{lessons.LEDGER_PATH}`)).toBe("z-design/once\tT\tpruned\tR0010\n")
+		t.expect(fs.readFile(`{ROOT}/{lessons.LEGACY_PATH}`)).toBe("z-design/frozen\n")
+		t.expect(lessons.check(load())).toEqual({})
+	end)
+
+	it("a second run keeps the first run's rows and adds the newcomer's", function()
+		build({
+			[`{LES}/once.md`] = lessonText(),
+			[`{LES}/frozen.md`] = lessonText("a user"),
+			[HARVEST] = note("z-design/once") .. note("z-design/frozen"),
+		})
+		local tree = load()
+		prune.apply(ROOT, tree, prune.plan(tree, { "z-design/frozen" }))
+		put(`{LES}/late.md`, lessonText())
+		put("z-nile/.tracker/rafts/R0030/harvest.md", note("z-design/late"))
+		local again = load()
+		local plan = prune.plan(again, { "z-design/frozen" })
+		t.expect(ids(plan)).toEqual({ "z-design/late" })
+		prune.apply(ROOT, again, plan)
+		t.expect(fs.readFile(`{ROOT}/{lessons.LEDGER_PATH}`)).toBe(
+			"z-design/once\tT\tpruned\tR0010\nz-design/late\tT\tpruned\tR0030\n"
+		)
+		t.expect(lessons.check(load())).toEqual({})
+	end)
+
+	it("a legacy file that is not the frozen list, or a ledger id that is still a file, refuses the write", function()
+		build({
+			[`{LES}/once.md`] = lessonText(),
+			[HARVEST] = note("z-design/once"),
+			[lessons.LEGACY_PATH] = "z-design/other\n",
+		})
+		local tree = load()
+		t.expect(pcall(prune.apply, ROOT, tree, prune.plan(tree, {}))).toBe(false)
+		build({
+			[`{LES}/once.md`] = lessonText(),
+			[HARVEST] = note("z-design/once"),
+			[lessons.LEDGER_PATH] = "z-design/once\tT\tpruned\tR0010\n",
+		})
+		t.expect(#prune.plan(load(), {}).stop > 0).toBe(true)
+	end)
+end)

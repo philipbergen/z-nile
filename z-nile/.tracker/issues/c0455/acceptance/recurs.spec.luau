@@ -73,6 +73,12 @@ return t.spec("c0455 recurs: the later item names the earlier entry", function(i
 		t.expect(has(lessons.check(tree("R0010 design-review-001 F1", early)), "z-design/x: recurs")).toBe(true)
 	end)
 
+	it("a malformed recurs on a lesson that two items cite still fails", function()
+		local bad = tree("R0010", ONE_OFF)
+		table.insert(bad.items, { id = "R0030", reviews = {}, harvest = "- note third (erred z-design): z-design/x\n" })
+		t.expect(has(lessons.check(bad), "z-design/x: recurs")).toBe(true)
+	end)
+
 	it("a recurs naming an entry that cites a live lesson, not a one-off or a ledger id, fails", function()
 		local early = "- design-review-001 F1 (erred z-design): z-design/y\n"
 		local other = { ["z-design/y"] = lessonText("from: a user\n") }

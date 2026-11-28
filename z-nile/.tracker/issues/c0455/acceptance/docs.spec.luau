@@ -62,6 +62,17 @@ return t.spec("c0455 the harvest rules in the skills", function(it)
 		end
 	end)
 
+	it("AGENTS.md and the README no longer say every finding becomes a lesson", function()
+		local agents = read("AGENTS.md")
+		t.expect(has(agents, "harvest every review finding into them")).toBe(false)
+		t.expect(has(agents, "`one-off: <reason>` is the default entry")).toBe(true)
+		local readme = read("z-nile/README.md")
+		t.expect(has(readme, "harvested into a skill's lessons")).toBe(false)
+		t.expect(has(readme, "`one-off: <reason>` is the default entry")).toBe(true)
+		-- the bounded-probe sentence that tests/meta/bound-every-probe.spec.luau reads is still there, byte for byte
+		t.expect(has(agents, "Run every probe, experiment, loop and background command you start yourself")).toBe(true)
+	end)
+
 	it("the usage of ./zn lessons names --graduate, in the engine and in the help text", function()
 		local main = read("z-nile/engine/main.luau")
 		local first = string.find(main, "--graduate", 1, true)
