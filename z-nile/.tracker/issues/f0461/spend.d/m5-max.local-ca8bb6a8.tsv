@@ -64,3 +64,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-28 21:01	design-review-004	0	0	design-review							tokens,ai
 2026-11-28 21:01	design-refute-004	0	0	design-review							tokens,ai
 2026-11-28 21:03	design-review-005	0	0	design-review							tokens,ai
+2026-11-28 21:05	1 spec	0	0	test			1.441	0.870		1.441	tokens,ai
+2026-11-28 21:05	design-refute-005	0	0	design-review							tokens,ai
