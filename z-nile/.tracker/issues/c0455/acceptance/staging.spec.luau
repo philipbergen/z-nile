@@ -98,10 +98,10 @@ return t.spec("c0455 staging: a lesson needs two items, a defect, a recurrence o
 		-- two citing items: the key's line only, the lesson is staged
 		local twice = run("cause: defect c0001\n", two)
 		t.expect(string.find(twice, "z-design/x: cause:", 1, true) ~= nil).toBe(true)
-		t.expect(string.find(twice, "z-design/x: staging", 1, true)).toBe(nil)
+		t.expect((string.find(twice, "z-design/x: staging", 1, true))).toBe(nil)
 		local recurs = run("recurs: nonsense\n", two)
 		t.expect(string.find(recurs, "z-design/x: recurs:", 1, true) ~= nil).toBe(true)
-		t.expect(string.find(recurs, "z-design/x: staging", 1, true)).toBe(nil)
+		t.expect((string.find(recurs, "z-design/x: staging", 1, true))).toBe(nil)
 	end)
 
 	it("a legacy line passes a lesson with one citation, and a lesson not listed still fails", function()
