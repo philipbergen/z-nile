@@ -17,3 +17,5 @@
 - design-review-003 F2 (erred z-design): z-design/restated-rules-move-together
 - design-review-003 F3 (erred z-design): z-design/new-rules-migrate-existing-work
 - design-review-003 F4 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-004 F1 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-004 F2 (erred z-design): z-design/restated-rules-move-together
