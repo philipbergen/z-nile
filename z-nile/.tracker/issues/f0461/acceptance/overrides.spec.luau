@@ -52,6 +52,15 @@ return t.spec("f0461 check (c)", function(it)
 		t.expect(#over("Overrides: `z-nile/tests/acceptance/c0777/` (c0140)")).toBe(1)
 	end)
 
+	it("an id inside a command or path span is not the chore id, a bare backticked id is", function()
+		-- design review 002 F3: `rest` drops every backticked span that holds / or whitespace
+		local cmd = over("Overrides: `lune run z-nile/affected -- tests/acceptance/c0131`")
+		t.expect(#cmd).toBe(1)
+		t.expect(string.find(cmd[1], "names no chore id", 1, true) ~= nil).toBe(true)
+		t.expect(over("Overrides: `z-nile/tests/acceptance/c0131/accept.spec.luau` narrowed by `c0140`"))
+			.toEqual({})
+	end)
+
 	it("an empty Overrides line is read with the list lines under it", function()
 		local ok =
 			"Overrides:\n- `z-nile/tests/acceptance/c0131/accept.spec.luau` (c0140)\n- `tests/acceptance/c0140/a.spec.luau` (c0140)"

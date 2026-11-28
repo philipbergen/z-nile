@@ -120,8 +120,9 @@ return t.spec("f0461 check-design command and status", function(it)
 		for line in string.gmatch(got.stdout, "[^\n]+") do
 			table.insert(prefixes, string.sub(line, 1, 7))
 		end
-		-- c0001: (a) AC2 and (c) template; c0002: (a) AC7 and (a) AC1 has a check line but no AC1 under Checked
-		t.expect(prefixes).toEqual({ "c0001: ", "c0001: ", "c0002: ", "c0002: ", "c0002: " })
+		-- c0001: (a) AC2 and (c) template; c0002: (a) AC7 has no check line and (a) AC1 has a check line but no AC1 under Checked
+		-- two lines each, as the single-ticket case pins for c0001 (design review 002 F1)
+		t.expect(prefixes).toEqual({ "c0001: ", "c0001: ", "c0002: ", "c0002: " })
 		local clean = trackerfix.tr(f, f.main, { "check-design", "R0002" })
 		t.expect(clean.code).toBe(0)
 		t.expect(clean.stdout).toBe("")

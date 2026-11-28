@@ -8,3 +8,8 @@
 - design-review-001 F8 (erred z-design): z-design/experiments-record-their-bounded-command
 - design-review-001 F9 (erred zz-test, upstream z-design): z-design/rerun-skipped-checks-after-edits
 - design-review-001 F10 (erred z-design): one-off: a wording slip about which Luau limit is meant, no repeatable mistake
+- design-review-002 F1 (erred zz-test, upstream z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-002 F2 (erred z-design, upstream zz-review): z-design/quote-other-preps-before-promising
+- design-review-002 F3 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-002 F4 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-002 F5 (erred z-design): one-off: an Overrides line listed a spec the chore does not edit and the guard does not turn red
