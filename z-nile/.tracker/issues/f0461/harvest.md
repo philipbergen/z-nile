@@ -19,3 +19,7 @@
 - design-review-003 F4 (erred z-design): z-design/new-rules-migrate-existing-work
 - design-review-004 F1 (erred z-design): z-design/prove-specs-pass-on-a-prototype
 - design-review-004 F2 (erred z-design): z-design/restated-rules-move-together
+- design-review-005 F1 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-005 F2 (erred z-design, upstream zz-review): z-design/restated-rules-move-together
+- design-review-005 F3 (erred zz-review): one-off: round 4's recommendation to escalate a known hit during execution was followed without asking whether the owner could rule on it in prep
+- design-review-005 F4 (erred z-design, upstream zz-review): z-design/restated-rules-move-together
