@@ -1,0 +1,10 @@
+- design-review-001 F1 (erred z-design): z-design/quote-other-preps-before-promising
+- design-review-001 F2 (erred zz-test, upstream z-design): z-design/new-calls-follow-the-stated-fixture
+- design-review-001 F3 (erred z-design): z-design/spec-design-correspondence
+- design-review-001 F4 (erred zz-test, upstream z-design): zz-test/seed-every-enumerated-case
+- design-review-001 F5 (erred z-design, upstream z-idea): one-off: the capture itself recorded a narrowing as needing the user's ruling, and the idea stage let it pass unruled
+- design-review-001 F6 (erred z-design, upstream z-idea): z-design/new-rules-migrate-existing-work
+- design-review-001 F7 (erred z-design): z-design/spec-design-correspondence
+- design-review-001 F8 (erred z-design): z-design/experiments-record-their-bounded-command
+- design-review-001 F9 (erred zz-test, upstream z-design): z-design/rerun-skipped-checks-after-edits
+- design-review-001 F10 (erred z-design): one-off: a wording slip about which Luau limit is meant, no repeatable mistake
