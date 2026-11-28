@@ -259,13 +259,10 @@ return t.spec("autospend", function(it)
 	it(
 		"AC3: the prep row counts the paths prepStats counts, from the merge base, working tree and untracked",
 		function()
-			local counts = autospend.prepCount(
-				{ "acceptance/a.spec.luau" },
-				{
-					{ path = "acceptance/a.spec.luau", added = 6, removed = 0 },
-					{ path = "c0466.md", added = 99, removed = 0 },
-				}
-			)
+			local counts = autospend.prepCount({ "acceptance/a.spec.luau" }, {
+				{ path = "acceptance/a.spec.luau", added = 6, removed = 0 },
+				{ path = "c0466.md", added = 99, removed = 0 },
+			})
 			t.expect(counts.added).toBe(6)
 		end
 	)

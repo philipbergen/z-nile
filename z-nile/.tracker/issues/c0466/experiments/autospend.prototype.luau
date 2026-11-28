@@ -108,7 +108,11 @@ function autospend.shareRaft(
 	for i, id in ids do
 		table.insert(
 			out,
-			{ id = id, subject = autospend.raftSubject(raftId, file), tokens = if i == 1 then tokens else nil }
+			{
+				id = id,
+				subject = autospend.raftSubject(raftId, file),
+				tokens = if i == 1 then tokens else nil,
+			}
 		)
 	end
 	return out
