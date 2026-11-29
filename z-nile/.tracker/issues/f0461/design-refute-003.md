@@ -1,0 +1,6 @@
+# Design refute 003
+
+- F1: fixed in part, refuted in part. Fixed: E7's clause that let the executor edit a spec is deleted; any disagreeing case stops the raft with a report and nothing under `acceptance/` is edited; consequences: a wrong count found late costs a stopped raft, which E7 now says. Refuted: the prototype stays unbuilt. z-design step 4 says a row not run is `reasoned` with the reason in Unknowns & experiments, and E7 gives it; the module is about 550 lines, the work the raft pays for, and a prep copy of it would be written twice. Round 2 found its one wrong count by reading, and the executor's step 3 runs every pure-module case first. Left to the reviewer to re-raise or accept.
+- F2: fixed: the Option C paragraph now says "sequestered" and that the ruling covers only items whose specs are still sequestered when f0461 starts; step 0 treats any hit under a `tests/acceptance/` that is not in `Overrides:` as an unnamed override and escalates; the quoted ruling is unchanged; consequences: none.
+- F3: fixed: the Design bullet states the c0060 `check.sh` (`check "AC1: ok"`, added to the seeding loop) and Implementation step 5b does the edit; consequences: none.
+- F4: fixed: Implementation step 5b changes the stub, `issue()` and c0060's check.sh and runs every stub reader and live-events by path; consequences: none.
