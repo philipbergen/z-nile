@@ -1,0 +1,17 @@
+- design-review-001 F1 (erred z-design, upstream z-idea): z-design/trace-each-outcome-through-its-consumers
+- design-review-001 F2 (erred z-design, upstream z-idea): z-design/a-guard-matches-each-caller-of-its-command
+- design-review-001 F3 (erred z-design): z-design/a-guard-matches-each-caller-of-its-command
+- design-review-001 F4 (erred zz-test, upstream z-design): zz-test/pin-call-site-arguments
+- design-review-001 F5 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-001 F6 (erred z-design): z-design/live-defaults-checked-in-their-session
+- design-review-001 F7 (erred z-design): z-design/refusals-name-a-way-out-that-works
+- design-review-001 F8 (erred z-design): z-design/refusals-name-a-way-out-that-works
+- design-review-001 F9 (erred z-design, upstream z-idea): z-design/quote-other-preps-before-promising
+- design-review-001 F10 (erred z-design): z-design/confirm-overrides-with-a-suite-run
+- design-review-001 F11 (erred zz-test, upstream z-design): zz-test/criterion-fails-on-todays-file
+- design-review-001 F12 (erred z-design): z-design/reasoned-rows-claim-testable-reasons
+- design-review-001 F13 (erred z-design): z-design/probe-free-cli-lines-in-prep
+- design-review-001 F14 (erred z-design): z-design/restated-rules-move-together
+- design-review-001 F15 (erred zz-test, upstream z-design): zz-test/absence-scans-cover-every-form
+- design-review-001 F16 (erred z-design): z-design/compare-stamps-as-times
+- note a sequestered case passed for the wrong reason: a nil in a Luau table literal left the facts helper's default in place (found by running the specs on the prototype) (erred zz-test): zz-test/nil-in-a-table-literal-sets-nothing
