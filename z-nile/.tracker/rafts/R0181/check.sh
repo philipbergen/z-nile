@@ -13,6 +13,6 @@ done
 
 check "RC0: acceptance specs will survive promotion into tests/" "$ZN_ROOT/zn" promote-check R0181
 
-# check "RC1: <end-to-end statement>" <command>
+check "RC1: lessons check passes across all edited skill lessons" "$ZN_ROOT/zn" lessons --check
 
 finish
