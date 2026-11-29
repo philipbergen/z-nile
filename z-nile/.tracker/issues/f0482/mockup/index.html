@@ -1,0 +1,1423 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>(3) Approvals · z-nile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+/* philip-bergen.com "gold-e" palette from z-nile/app/index.html — strict zero-purple */
+:root {
+  --bg:#f8f7f4; --surface:#ffffff; --surface-2:#f4f1e8; --surface-3:#ece8dc;
+  --line:#e3e0d6; --line-soft:#ece9e0; --line-ui:#8a7f70;
+  --text:#2c2723; --text-2:#6e655a;
+  --accent:#7a5a18; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#f8efd6; --tint-line:#a97f26; --gold-2:#d4a550;
+  --focus:#7a5a18; --shadow:0 12px 32px rgba(44,39,35,.14); --scrim:rgba(44,39,35,.46);
+  --easy:#0b6b62; --easy-bg:#d5f5ef;
+  --normal:#7a4a00; --normal-bg:#fbefc6;
+  --risky:#b4123a; --risky-bg:#fde0e6;
+  --wait:#4d6b00; --wait-bg:#eef5c8;
+  --ok:#146c34; --ok-bg:#d9f6e2;
+  --back:#9a3705; --back-bg:#ffe6d3;
+  --land:#075985; --land-bg:#d9efff;
+  --term-bg:#221e1a; --term-ink:#f8f7f4; --term-dim:#bfb5a8; --term-ok:#86efac; --term-gold:#f4d98e; --term-warn:#fdba74;
+  --display:"Instrument Serif",Georgia,serif;
+  --sans:"Geist",system-ui,-apple-system,sans-serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  color-scheme:light;
+}
+[data-theme="dark"] {
+  --bg:#241f1b; --surface:#2c2723; --surface-2:#3a332e; --surface-3:#4a4038;
+  --line:#55493f; --line-soft:#3a332e; --line-ui:#8a7c6c;
+  --text:#fdfcfa; --text-2:#cfc6ba;
+  --accent:#f4d98e; --accent-strong:#f4d98e; --on-accent:#2c2723;
+  --tint:#3a332e; --tint-line:#d4a550;
+  --focus:#f4d98e; --shadow:0 14px 36px rgba(0,0,0,.46); --scrim:rgba(20,16,13,.68);
+  --easy:#5eead4; --easy-bg:#0f3438;
+  --normal:#fcd34d; --normal-bg:#372d10;
+  --risky:#fda4af; --risky-bg:#41202b;
+  --wait:#bef264; --wait-bg:#2f3a0e;
+  --ok:#86efac; --ok-bg:#123824;
+  --back:#fdba74; --back-bg:#412912;
+  --land:#7dd3fc; --land-bg:#11314a;
+  color-scheme:dark;
+}
+*,*::before,*::after { box-sizing:border-box; }
+html,body { height:100%; margin:0; }
+body { background:var(--bg); color:var(--text); font:14.5px/1.55 var(--sans); overflow:hidden; -webkit-font-smoothing:antialiased; }
+h1,h2,h3,h4,p { margin:0; }
+button,input,textarea,select { font:inherit; color:inherit; }
+button { cursor:pointer; }
+:focus-visible { outline:2.5px solid var(--focus); outline-offset:2px; border-radius:8px; }
+.mono { font-family:var(--mono); font-size:.92em; letter-spacing:-.01em; }
+.serif { font-family:var(--display); font-weight:400; letter-spacing:-.01em; }
+.muted { color:var(--text-2); }
+kbd { font-family:var(--mono); font-size:11.5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:1px 5px; background:var(--surface-2); color:var(--text); }
+
+/* Frame */
+.app { display:grid; grid-template-columns:76px minmax(0,1fr); grid-template-rows:62px minmax(0,1fr); height:100vh; }
+.rail { grid-row:1/3; background:var(--surface); border-right:1px solid var(--line-soft); display:flex; flex-direction:column; align-items:center; padding:12px 0; gap:6px; z-index:10; }
+.logo { width:42px; height:42px; border-radius:12px; display:grid; place-items:center; background:linear-gradient(135deg,var(--accent-strong),var(--gold-2)); color:var(--on-accent); font-family:var(--display); font-size:24px; font-style:italic; font-weight:700; margin-bottom:8px; box-shadow:0 3px 10px rgba(122,90,24,.18); }
+.navb { position:relative; width:62px; padding:8px 2px 7px; border:0; border-radius:12px; background:transparent; color:var(--text-2); display:flex; flex-direction:column; align-items:center; gap:4px; font-size:11px; font-weight:600; transition:background .15s,color .15s; }
+.navb:hover { background:var(--surface-2); color:var(--text); }
+.navb[aria-current="page"] { background:var(--tint); color:var(--text); box-shadow:inset 0 0 0 1px var(--tint-line); }
+.navb svg { width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.navb[aria-current="page"] svg { color:var(--accent); }
+.badge { position:absolute; top:3px; right:6px; min-width:19px; height:19px; padding:0 5px; border-radius:10px; background:var(--accent-strong); color:var(--on-accent); font-size:11px; font-weight:700; display:grid; place-items:center; border:1px solid var(--tint-line); }
+.rail-spacer { flex:1; }
+
+/* Top bar */
+.top { display:flex; align-items:center; gap:12px; padding:0 18px; border-bottom:1px solid var(--line-soft); background:var(--surface); min-width:0; }
+.brand { display:flex; align-items:center; gap:8px; white-space:nowrap; }
+.brand .repo { font-family:var(--mono); font-weight:700; font-size:14.5px; }
+.sec-pill { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; padding:3px 9px; border-radius:999px; background:var(--ok-bg); color:var(--ok); }
+.tribs { flex:1; min-width:0; display:flex; gap:6px; overflow-x:auto; padding:4px 2px; }
+.tchip { border:1px solid var(--line); background:transparent; color:var(--text-2); border-radius:999px; padding:4px 11px; font-size:12.5px; font-weight:600; white-space:nowrap; }
+.tchip:hover { color:var(--text); border-color:var(--accent); }
+.tchip[aria-pressed="true"] { background:var(--accent-strong); border-color:var(--tint-line); color:var(--on-accent); }
+.live-pill { display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line); background:var(--surface-2); border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:600; white-space:nowrap; }
+.live-dot { width:8px; height:8px; border-radius:50%; background:var(--ok); animation:pulse 2.2s infinite; }
+@keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(20,108,52,.55); } 70% { box-shadow:0 0 0 7px rgba(20,108,52,0); } 100% { box-shadow:0 0 0 0 rgba(20,108,52,0); } }
+
+/* Buttons & Chips */
+.btn { display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line); background:var(--surface-2); color:var(--text); border-radius:10px; padding:7px 13px; font-weight:600; font-size:13.5px; transition:transform .08s,border-color .15s,background .15s; white-space:nowrap; }
+.btn:hover:not(:disabled) { border-color:var(--accent); }
+.btn:active:not(:disabled) { transform:translateY(1px); }
+.btn.primary { background:var(--accent-strong); border-color:var(--tint-line); color:var(--on-accent); font-weight:700; }
+.btn.ok { background:var(--ok-bg); border-color:var(--ok); color:var(--ok); font-weight:700; }
+.btn.warn { background:var(--back-bg); border-color:var(--back); color:var(--back); font-weight:700; }
+.btn.ghost { background:transparent; }
+.btn.sm { padding:5px 10px; font-size:12.5px; border-radius:8px; }
+.chip { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:2px 9px; font-size:12px; font-weight:700; white-space:nowrap; }
+.c-easy { color:var(--easy); background:var(--easy-bg); }
+.c-normal { color:var(--normal); background:var(--normal-bg); }
+.c-risky { color:var(--risky); background:var(--risky-bg); }
+.c-wait { color:var(--wait); background:var(--wait-bg); }
+.c-ok { color:var(--ok); background:var(--ok-bg); }
+.c-back { color:var(--back); background:var(--back-bg); }
+.c-land { color:var(--land); background:var(--land-bg); }
+.c-neutral { color:var(--text-2); background:var(--surface-2); border:1px solid var(--line); font-weight:600; }
+
+/* Views */
+.workspace { min-height:0; height:100%; overflow:hidden; }
+.approvals-grid { display:grid; grid-template-columns:336px minmax(0,1fr) 356px; height:100%; min-height:0; }
+.approvals-grid.right-closed { grid-template-columns:336px minmax(0,1fr) 0px; }
+.approvals-grid.right-closed .side-pane { display:none; }
+
+/* Queue Pane */
+.queue-pane { min-height:0; overflow-y:auto; border-right:1px solid var(--line-soft); background:var(--bg); padding:18px 14px 48px; }
+.q-title { display:flex; align-items:baseline; justify-content:space-between; }
+.q-title h2 { font-family:var(--display); font-size:26px; font-weight:400; }
+.q-sub { font-size:13px; color:var(--text-2); margin-top:4px; }
+.stack-box { margin-top:14px; background:var(--surface); border:1px solid var(--line-soft); border-radius:14px; padding:11px; }
+.stack-hdr { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--text-2); margin-bottom:8px; padding:0 3px; }
+.tcard { display:block; width:100%; text-align:left; border:1px solid transparent; background:var(--surface-2); border-radius:11px; padding:10px 11px; margin-bottom:7px; transition:all .18s; }
+.tcard:last-child { margin-bottom:0; }
+.tcard:hover { border-color:var(--line-ui); }
+.tcard.active { background:var(--tint); border-color:var(--tint-line); box-shadow:inset 3px 0 0 var(--accent); }
+.tcard.approved-done { opacity:.58; background:var(--surface); border:1px dashed var(--line); }
+.tcard-top { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.tcard-title { font-weight:650; font-size:14px; margin-top:4px; line-height:1.32; }
+.tcard-meta { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin-top:6px; font-size:12px; color:var(--text-2); }
+.unblock-tag { color:var(--accent); font-weight:700; }
+
+.worker-mini { margin-top:18px; }
+.worker-mini h3 { font-size:11.5px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-2); margin-bottom:8px; }
+.w-row { background:var(--surface); border:1px solid var(--line-soft); border-radius:11px; padding:9px 11px; margin-bottom:6px; font-size:12.5px; }
+.w-row-top { display:flex; justify-content:space-between; font-weight:600; }
+.pbar { height:4px; border-radius:2px; background:var(--surface-3); overflow:hidden; margin-top:6px; }
+.pbar > i { display:block; height:100%; width:42%; background:var(--accent); border-radius:2px; animation:indet 2s ease-in-out infinite; }
+@keyframes indet { 0% { transform:translateX(-90%); } 100% { transform:translateX(260%); } }
+
+/* Main Walkthrough Pane */
+.main-pane { min-height:0; display:flex; flex-direction:column; background:var(--bg); overflow:hidden; }
+.main-scroll { flex:1; overflow-y:auto; padding:22px 32px 36px; max-width:920px; width:100%; margin:0 auto; }
+.crumb-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+.doc-title { font-family:var(--display); font-size:36px; line-height:1.12; font-weight:400; margin-top:4px; }
+.doc-title .id-prefix { font-family:var(--mono); font-size:20px; color:var(--accent); font-weight:600; margin-right:8px; }
+
+.subtabs { display:inline-flex; gap:4px; background:var(--surface-2); border:1px solid var(--line); padding:3px; border-radius:11px; margin-top:14px; }
+.subtab { border:0; background:transparent; padding:6px 13px; border-radius:8px; font-size:13px; font-weight:600; color:var(--text-2); }
+.subtab[aria-selected="true"] { background:var(--surface); color:var(--text); box-shadow:0 1px 4px rgba(0,0,0,.08); }
+
+.banner-sidecar { margin-top:14px; display:flex; align-items:center; justify-content:space-between; gap:12px; background:var(--land-bg); border:1px solid var(--land); border-radius:12px; padding:10px 14px; font-size:13.5px; }
+.summary-card { margin-top:16px; background:var(--surface); border:1px solid var(--line-soft); border-radius:16px; padding:18px 20px; }
+.sec-label { font-size:11.5px; text-transform:uppercase; letter-spacing:.09em; color:var(--accent); font-weight:700; margin-bottom:8px; }
+.summary-lead { font-size:16px; line-height:1.6; }
+.origin-quote { margin-top:12px; background:var(--surface-2); border-left:3px solid var(--accent); border-radius:4px 10px 10px 4px; padding:10px 14px; font-size:13.5px; }
+
+/* Guess & Question Cards */
+.decision-card { margin-top:18px; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:18px 20px; box-shadow:0 4px 16px rgba(44,39,35,.05); }
+.decision-card.blocking { border-color:var(--back); box-shadow:0 0 0 2px var(--back-bg); }
+.dc-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.dc-head h3 { font-size:17.5px; font-weight:700; }
+.opt-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; margin-top:14px; }
+.opt-box { text-align:left; border:1.5px solid var(--line); background:var(--surface-2); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:6px; transition:border-color .15s,background .15s; }
+.opt-box:hover { border-color:var(--accent); }
+.opt-box.picked { border-color:var(--ok); background:var(--ok-bg); }
+.opt-box.rework-pick { border-color:var(--back); background:var(--back-bg); }
+.opt-tag { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:var(--text-2); display:flex; justify-content:space-between; }
+.opt-box.picked .opt-tag { color:var(--ok); }
+.opt-box h4 { font-size:14.5px; font-weight:700; }
+.opt-box p { font-size:13px; color:var(--text-2); line-height:1.45; }
+.opt-box.picked p { color:var(--text); }
+
+.rework-drawer { margin-top:14px; border:1px solid var(--back); background:var(--back-bg); border-radius:12px; padding:14px; display:grid; gap:10px; }
+.rework-drawer textarea, .modal textarea, .modal input, .settings-input { width:100%; background:var(--surface); border:1px solid var(--line-ui); border-radius:9px; padding:8px 11px; }
+
+/* Contract Diff & Mockup Preview */
+.diff-box { margin-top:16px; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-family:var(--mono); font-size:13px; }
+.diff-hdr { padding:10px 14px; background:var(--surface-2); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; font-family:var(--sans); font-weight:600; }
+.diff-line { padding:4px 14px; white-space:pre-wrap; }
+.diff-del { background:var(--risky-bg); color:var(--risky); }
+.diff-add { background:var(--ok-bg); color:var(--ok); }
+.mock-preview { margin-top:16px; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:18px; }
+
+/* Sticky Ruling Bar */
+.ruling-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 28px; background:var(--surface); border-top:1px solid var(--line); box-shadow:0 -6px 20px rgba(0,0,0,.06); flex-wrap:wrap; }
+.hash-note { font-size:12px; color:var(--text-2); display:flex; align-items:center; gap:8px; }
+
+/* Right Side Pane: Chat + Notification Preview */
+.side-pane { min-height:0; display:flex; flex-direction:column; border-left:1px solid var(--line-soft); background:var(--surface); overflow:hidden; }
+.side-tabs { display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--line-soft); background:var(--surface-2); padding:6px; gap:4px; }
+.side-tab { border:0; border-radius:8px; padding:7px 8px; font-size:12.5px; font-weight:700; background:transparent; color:var(--text-2); }
+.side-tab[aria-selected="true"] { background:var(--surface); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+.chat-log { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:10px; }
+.bubble { max-width:92%; padding:9px 12px; border-radius:13px; font-size:13.5px; line-height:1.48; }
+.bubble.agent { align-self:flex-start; background:var(--surface-2); border:1px solid var(--line-soft); border-bottom-left-radius:4px; }
+.bubble.you { align-self:flex-end; background:var(--accent-strong); color:var(--on-accent); border-bottom-right-radius:4px; }
+.bubble .who { display:block; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; margin-bottom:3px; opacity:.75; }
+.chat-input-row { display:grid; grid-template-columns:1fr auto; gap:7px; padding:11px; border-top:1px solid var(--line-soft); }
+
+/* Slack & OS Notification Cards inside Right Pane */
+.notif-pane { flex:1; overflow-y:auto; padding:14px; display:grid; gap:14px; align-content:start; }
+.os-banner-card { background:var(--surface-2); border:1px solid var(--line); border-radius:14px; padding:11px 13px; display:flex; gap:10px; align-items:flex-start; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+.slack-card { background:var(--surface); border:1px solid var(--line); border-left:4px solid var(--gold-2); border-radius:8px 12px 12px 8px; padding:12px 14px; font-size:13px; display:grid; gap:8px; }
+.slack-app-hdr { display:flex; align-items:center; gap:7px; font-weight:700; font-size:12.5px; }
+.slack-badge { background:var(--accent-strong); color:var(--on-accent); font-size:10px; padding:1px 5px; border-radius:4px; font-weight:800; }
+
+/* Settings / zn init Page */
+.full-page { height:100%; overflow-y:auto; padding:26px 36px 80px; }
+.page-inner { max-width:1080px; margin:0 auto; }
+.page-hdr { display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:14px; margin-bottom:22px; }
+.page-hdr h1 { font-family:var(--display); font-size:38px; font-weight:400; line-height:1.1; }
+.s-grid { display:grid; gap:18px; }
+.s-card { background:var(--surface); border:1px solid var(--line-soft); border-radius:16px; padding:20px 22px; }
+.s-card h2 { font-size:17px; font-weight:700; display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+.mode-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; margin-top:14px; }
+.mode-card { text-align:left; border:1.5px solid var(--line); background:var(--surface-2); border-radius:13px; padding:14px; display:grid; gap:6px; }
+.mode-card.sel { border-color:var(--accent); background:var(--tint); }
+.model-table { width:100%; border-collapse:collapse; margin-top:14px; font-size:13.5px; }
+.model-table th { text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.07em; color:var(--text-2); padding:8px 10px; border-bottom:1px solid var(--line); }
+.model-table td { padding:10px; border-bottom:1px solid var(--line-soft); vertical-align:middle; }
+.model-table select { background:var(--surface-2); border:1px solid var(--line-ui); border-radius:8px; padding:5px 9px; font-family:var(--mono); font-size:12.5px; }
+.bridge-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:10px; margin-top:14px; }
+.bridge-row { display:flex; justify-content:space-between; align-items:center; gap:12px; border:1px solid var(--line); background:var(--surface-2); border-radius:12px; padding:12px 14px; }
+.switch { width:42px; height:24px; border-radius:999px; border:1px solid var(--line-ui); background:var(--surface-3); position:relative; padding:0; flex:none; transition:background .15s; }
+.switch::after { content:""; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:var(--surface); transition:transform .15s; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+.switch[aria-checked="true"] { background:var(--ok); border-color:var(--ok); }
+.switch[aria-checked="true"]::after { transform:translateX(18px); }
+
+/* Terminal Simulator inside Settings */
+.term-window { background:var(--term-bg); color:var(--term-ink); border-radius:16px; padding:18px 22px; font-family:var(--mono); font-size:13px; line-height:1.65; margin-top:14px; box-shadow:var(--shadow); }
+.term-dots { display:flex; gap:6px; margin-bottom:12px; }
+.term-dots i { width:11px; height:11px; border-radius:50%; background:#55493f; display:inline-block; }
+.t-gold { color:var(--term-gold); font-weight:600; }
+.t-ok { color:var(--term-ok); }
+.t-dim { color:var(--term-dim); }
+.t-warn { color:var(--term-warn); }
+
+/* Modal & Floating OS Notification Toast */
+.modal-backdrop { position:fixed; inset:0; background:var(--scrim); display:grid; place-items:center; z-index:90; padding:16px; }
+.modal-backdrop[hidden] { display:none; }
+.modal { background:var(--surface); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); width:min(650px,100%); max-height:calc(100vh - 36px); overflow-y:auto; padding:24px 26px; }
+.paste-pills { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.import-preview { margin-top:12px; background:var(--tint); border:1px solid var(--tint-line); border-radius:12px; padding:12px 14px; font-size:13.5px; }
+
+.os-push-toast { position:fixed; top:74px; right:18px; z-index:95; width:360px; background:var(--surface); border:1.5px solid var(--accent); border-radius:16px; box-shadow:var(--shadow); padding:13px 15px; display:flex; gap:11px; align-items:flex-start; animation:slideIn .28s ease-out; }
+.os-push-toast[hidden] { display:none; }
+@keyframes slideIn { from { opacity:0; transform:translateY(-12px); } to { opacity:1; transform:none; } }
+
+.bottom-toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:95; background:var(--text); color:var(--bg); border-radius:999px; padding:9px 18px; font-size:13.5px; font-weight:600; box-shadow:var(--shadow); }
+.bottom-toast[hidden] { display:none; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Left Navigation Rail -->
+  <nav class="rail" aria-label="Primary">
+    <div class="logo" title="z-nile">z</div>
+
+    <button class="navb" data-nav="approvals" aria-current="page" onclick="switchView('approvals')">
+      <span class="badge" id="nav-badge">3</span>
+      <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span>Approvals</span>
+    </button>
+
+    <button class="navb" data-nav="workers" onclick="switchView('workers')">
+      <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      <span>Workers</span>
+    </button>
+
+    <button class="navb" data-nav="settings" onclick="switchView('settings')">
+      <span class="badge" style="background:var(--easy-bg);color:var(--easy);border-color:var(--easy)">2</span>
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Setup</span>
+    </button>
+
+    <div class="rail-spacer"></div>
+
+    <button class="navb" onclick="toggleTheme()" title="Switch light / warm dark theme (T)">
+      <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      <span>Theme</span>
+    </button>
+  </nav>
+
+  <!-- Top Header Bar -->
+  <header class="top">
+    <div class="brand">
+      <span class="repo">acme/checkout</span>
+      <span class="sec-pill" title="Human-TTY capability token active in memory; Git SHA-256 contract check enforced">✓ Owner TTY Verified</span>
+    </div>
+
+    <div class="tribs" role="toolbar" aria-label="Filter by stream">
+      <button class="tchip" aria-pressed="true" onclick="filterStream('all', this)">All waiting <span class="mono" id="chip-all-count">3</span></button>
+      <button class="tchip" aria-pressed="false" onclick="filterStream('Checkout', this)">Checkout</button>
+      <button class="tchip" aria-pressed="false" onclick="filterStream('Auth', this)">Passkeys &amp; Auth</button>
+    </div>
+
+    <button class="btn primary" onclick="openIdeaModal()">
+      <span>+ New Idea</span>
+      <kbd style="background:rgba(255,255,255,.45);border-color:rgba(0,0,0,.18)">N</kbd>
+    </button>
+
+    <button class="btn sm" onclick="simulateIncomingPush()" title="Simulate a worker finishing a design and firing SSE push + OS banner + Slack Block Kit webhook">
+      ⚡ Simulate Push + Slack Ping
+    </button>
+
+    <div class="live-pill" title="Connected to znlive SSE stream (/api/events); zn binary at /usr/local/bin/zn">
+      <span class="live-dot"></span>
+      <span>Live SSE · <span class="mono">zn work</span> active</span>
+    </div>
+  </header>
+
+  <!-- Workspace Body -->
+  <main class="workspace">
+
+    <!-- ==================== VIEW 1: APPROVALS & CHOICES INBOX ==================== -->
+    <section id="view-approvals" class="approvals-grid">
+      <!-- Left Queue -->
+      <aside class="queue-pane">
+        <div class="q-title">
+          <h2>Inbox</h2>
+          <span class="muted" style="font-size:12.5px"><kbd>J</kbd>/<kbd>K</kbd> move · <kbd>A</kbd> approve</span>
+        </div>
+        <p class="q-sub" id="queue-summary">3 items need your ruling · ordered bottom-of-stack first</p>
+
+        <div id="queue-list"></div>
+
+        <div class="worker-mini">
+          <h3>Running in 1 Terminal (<span class="mono">zn work</span>)</h3>
+          <div class="w-row">
+            <div class="w-row-top">
+              <span>Worker #1 · <span class="mono">R0084</span></span>
+              <span class="chip c-land">Coding</span>
+            </div>
+            <div class="muted" style="margin-top:3px">Hydrogen-High · <span class="mono">f0498</span> Stripe webhook idempotency</div>
+            <div class="pbar"><i></i></div>
+          </div>
+          <div class="w-row" id="landed-mini">
+            <div class="w-row-top">
+              <span><span class="mono">R0083</span> merged 8m ago</span>
+              <span class="chip c-ok">Landed</span>
+            </div>
+            <div class="muted" style="margin-top:2px"><span class="mono">/usr/local/bin/zn</span> auto-updated to <span class="mono">v0.19.4</span> for all users</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Ticket Walkthrough + 1-Click Ruling -->
+      <div class="main-pane">
+        <div class="main-scroll" id="ticket-detail"></div>
+        <div class="ruling-bar" id="ruling-bar"></div>
+      </div>
+
+      <!-- Right Context Pane: Walkthrough Chat + Slack/Desktop Notification Preview -->
+      <aside class="side-pane">
+        <div class="side-tabs" role="tablist">
+          <button class="side-tab" id="stab-chat" aria-selected="true" onclick="switchSideTab('chat')">Walkthrough Q&amp;A</button>
+          <button class="side-tab" id="stab-notif" aria-selected="false" onclick="switchSideTab('notif')">Slack &amp; Push Preview</button>
+        </div>
+
+        <!-- Tab A: Chat -->
+        <div id="spane-chat" style="display:flex;flex-direction:column;flex:1;min-height:0">
+          <div style="padding:10px 14px;background:var(--surface-2);border-bottom:1px solid var(--line-soft);font-size:12.5px;display:flex;justify-content:space-between;align-items:center">
+            <span>Scoped to <strong class="mono" id="chat-scope-id">f0501</strong> · <span class="muted">Flash-3.8</span></span>
+            <button class="btn sm ghost" onclick="showBottomToast('Opened terminal command: zn approve f0501')">Open in CLI ↗</button>
+          </div>
+          <div class="chat-log" id="chat-log"></div>
+          <form class="chat-input-row" onsubmit="sendChat(event)">
+            <input id="chat-input" type="text" class="settings-input" placeholder="Ask about edge cases or blast radius…">
+            <button class="btn primary sm" type="submit">Ask</button>
+          </form>
+        </div>
+
+        <!-- Tab B: Outbound Slack & OS Notification Preview -->
+        <div id="spane-notif" class="notif-pane" hidden>
+          <div>
+            <div class="sec-label">1. At Your Computer (Zero Config)</div>
+            <p class="muted" style="font-size:12.5px;margin-bottom:8px">Browser tab badge updates to <span class="mono">(3) Approvals</span> and fires a native OS banner only when a choice or approval waits:</p>
+            <div class="os-banner-card">
+              <div class="logo" style="width:34px;height:34px;font-size:19px;margin:0;flex:none">z</div>
+              <div>
+                <div style="font-weight:700;font-size:13px">Action Needed · acme/checkout</div>
+                <div style="font-size:12.5px;margin-top:2px"><strong class="mono" id="notif-os-id">f0501</strong> ready for 1-click approval (unblocks 2 tickets in R0085).</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="sec-label">2. Away From Desk (Slack / Webhook)</div>
+            <p class="muted" style="font-size:12.5px;margin-bottom:8px">Simple outbound HTTPS webhook in <span class="mono">settings.toml</span> (Slack Block Kit, Discord, Teams, or <span class="mono">ntfy.sh</span>—no VAPID/PWA setup):</p>
+            <div class="slack-card" id="slack-preview-card"></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ==================== VIEW 2: WORKERS & FLOW ==================== -->
+    <section id="view-workers" class="full-page" hidden>
+      <div class="page-inner">
+        <div class="page-hdr">
+          <div>
+            <h1>One Terminal. One Browser Tab.</h1>
+            <p class="muted" style="margin-top:4px">Run <span class="mono">zn work</span> once; drop ideas with <kbd>N</kbd>; rule on plain-English cards when pinged.</p>
+          </div>
+          <span class="chip c-ok">Shared binary: /usr/local/bin/zn v0.19.4 (PATH)</span>
+        </div>
+
+        <div class="s-grid">
+          <div class="s-card">
+            <h2>Live Pipeline Flow</h2>
+            <p class="muted" style="font-size:13.5px">Every worktree automatically runs the latest merged <span class="mono">zn</span> from <span class="mono">PATH</span> (while <span class="mono">./zn</span> inside a <span class="mono">z-nile</span> worktree tests local unmerged edits).</p>
+            <div class="mode-cards" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
+              <div class="mode-card">
+                <span class="chip c-neutral" style="justify-self:start">1 · Idea</span>
+                <strong>+ New Idea or Sidecar</strong>
+                <span class="muted" style="font-size:12.5px">Type 1 sentence in browser, or paste GitHub / Linear / Obsidian / GDoc URL.</span>
+              </div>
+              <div class="mode-card">
+                <span class="chip c-normal" style="justify-self:start">2 · Design</span>
+                <strong>Neon-High Prep</strong>
+                <span class="muted" style="font-size:12.5px">Writes spec, check.sh, plain 6-line summary, and UI HTML mockup if visual.</span>
+              </div>
+              <div class="mode-card sel">
+                <span class="chip c-wait" style="justify-self:start">3 · Your Ruling</span>
+                <strong>1-Click Approval Inbox</strong>
+                <span class="muted" style="font-size:12.5px">Desktop + Slack ping. Approve (<kbd>A</kbd>) or answer blocking choice (<kbd>1</kbd>–<kbd>3</kbd>).</span>
+              </div>
+              <div class="mode-card">
+                <span class="chip c-land" style="justify-self:start">4 · Build &amp; Review</span>
+                <strong>Hydrogen + Argon/Carbon</strong>
+                <span class="muted" style="font-size:12.5px">Cross-family adversarial review (<span class="mono">same-model=no</span>), PR merge, &amp; auto-update <span class="mono">zn</span>.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="s-card">
+            <h2>Active Autonomous Workers</h2>
+            <div class="mode-cards">
+              <div class="mode-card">
+                <div style="display:flex;justify-content:space-between">
+                  <strong class="mono">zn work #1 (tty002)</strong>
+                  <span class="chip c-land">Coding Layer 2/3</span>
+                </div>
+                <div>Raft <strong class="mono">R0084</strong> · Stripe webhook idempotency (<span class="mono">f0498</span>)</div>
+                <div class="muted" style="font-size:12.5px">Model: <span class="mono">gemini-4-hydrogen-high</span> · Prompt cache hit: <strong>91%</strong></div>
+                <div class="pbar"><i></i></div>
+              </div>
+              <div class="mode-card">
+                <div style="display:flex;justify-content:space-between">
+                  <strong class="mono">zn work #2 (dispatch)</strong>
+                  <span class="chip c-wait">Paused on Q1</span>
+                </div>
+                <div>Ticket <strong class="mono">c0504</strong> · Apple Pay domain verification retry</div>
+                <div class="muted" style="font-size:12.5px">Waiting on your 1-click answer in <strong>Approvals → c0504</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: SETUP, MODELS & BRIDGES (zn init) ==================== -->
+    <section id="view-settings" class="full-page" hidden>
+      <div class="page-inner">
+        <div class="page-hdr">
+          <div>
+            <h1>Setup, Live Models &amp; Bridges</h1>
+            <p class="muted" style="margin-top:4px">Everything <span class="mono">zn init</span> and <span class="mono">zn init --models</span> configure—editable in the browser or terminal anytime.</p>
+          </div>
+          <div class="subtabs" style="margin-top:0">
+            <button class="subtab" id="init-tab-ui" aria-selected="true" onclick="toggleInitPreview('ui')">Web Settings UI</button>
+            <button class="subtab" id="init-tab-cli" aria-selected="false" onclick="toggleInitPreview('cli')">CLI Interview (<span class="mono">$ zn init</span>)</button>
+          </div>
+        </div>
+
+        <!-- CLI Interactive Preview -->
+        <div id="init-cli-pane" hidden>
+          <div class="term-window">
+            <div class="term-dots"><i></i><i></i><i></i></div>
+            <div><span class="t-ok">$</span> which zn &amp;&amp; zn version</div>
+            <div class="t-dim">/usr/local/bin/zn · z-nile 0.19.4 (auto-updated on merge for all users; ./zn in a z-nile worktree tests local edits)</div>
+            <br>
+            <div><span class="t-ok">$</span> zn init</div>
+            <div class="t-gold">╭─ z-nile setup · acme/checkout ──────────────────────────────────────────────╮</div>
+            <div>│ <span class="t-gold">1. Where should .tracker/ and workflow rules live?</span>                          │</div>
+            <div>│   <span class="t-ok">❯ [1] In-repo .tracker/ (Recommended — you own github.com/acme/checkout)</span> │</div>
+            <div>│     [2] Separate GitHub Tracker Repo &amp; Rules (keeps code history/rules pure)│</div>
+            <div>│     [3] Local-only .tracker/ (offline sandbox, upgradeable anytime)         │</div>
+            <div>│                                                                             │</div>
+            <div>│ <span class="t-gold">2. Scanning installed AI CLIs (re-run `zn init --models` anytime)...</span>        │</div>
+            <div>│   <span class="t-ok">✓ agy</span> (7 models · <span class="t-gold">✨ NEW: gemini-4-neon-high, gemini-4-hydrogen-high</span>)    │</div>
+            <div>│   <span class="t-ok">✓ claude</span> (opus-4-7, sonnet-4-6)   <span class="t-ok">✓ grok</span> (grok-4.20)                     │</div>
+            <div>│   Preset: <span class="t-ok">❯ [1] Cost-Optimal Gemini 4 + Cross-Family Reviews (same-model=no)</span>│</div>
+            <div>│   <span class="t-warn">Note: xhigh thinking disabled by default (8.6x cost for marginal gain)</span>    │</div>
+            <div>│                                                                             │</div>
+            <div>│ <span class="t-gold">3. Optional "Introduction Mode" Bridges &amp; Notifications</span>                     │</div>
+            <div>│   Existing tools: <span class="t-dim">[x] GitHub label:zn  [x] Obsidian ~/Vault/Specs  [ ] None</span> │</div>
+            <div>│   Slack / Webhook URL: <span class="t-ok">https://hooks.slack.com/services/T00/B00/•••</span>         │</div>
+            <div class="t-gold">╰─────────────────────────────────────────────────────────────────────────────╯</div>
+            <div class="t-ok">✓ Wrote .models.toml, .agents/hooks.json, .claude/settings.json</div>
+            <div class="t-ok">✓ Ready! Run `zn work --ui` to start working and open the Approval App.</div>
+          </div>
+        </div>
+
+        <!-- Web Settings Mirror -->
+        <div id="init-ui-pane" class="s-grid">
+          <!-- 1. Tracker Location & Binary -->
+          <div class="s-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <h2>1. Tracker Location &amp; Shared <span class="mono">PATH</span> Binary</h2>
+              <span class="chip c-ok">/usr/local/bin/zn · Updated on Merge</span>
+            </div>
+            <p class="muted" style="font-size:13.5px">Worktrees always invoke bare <span class="mono">zn</span> from <span class="mono">PATH</span> so old branches never run stale tooling. Choose where <span class="mono">.tracker/</span> lives:</p>
+            <div class="mode-cards" id="tracker-modes">
+              <button class="mode-card sel" onclick="selectTrackerMode(this, 'In-repo .tracker/')">
+                <span class="chip c-ok" style="justify-self:start">Recommended Default</span>
+                <strong>In-Repo <span class="mono">.tracker/</span></strong>
+                <span class="muted" style="font-size:12.5px">Specs, checks, and code versioned together in <span class="mono">acme/checkout</span>.</span>
+              </button>
+              <button class="mode-card" onclick="selectTrackerMode(this, 'Separate Tracker & Rules Repo')">
+                <span class="chip c-land" style="justify-self:start">Separate Repo &amp; Rules</span>
+                <strong>Dedicated Tracker Repo (<span class="mono">f0428</span>)</strong>
+                <span class="muted" style="font-size:12.5px">Clones <span class="mono">acme/checkout-tracker</span> into <span class="mono">.tracker/</span> via <span class="mono">.git/info/exclude</span>. Zero tracker commits in code repo.</span>
+              </button>
+              <button class="mode-card" onclick="selectTrackerMode(this, 'Local-only .tracker/')">
+                <span class="chip c-neutral" style="justify-self:start">Zero Remote Touch</span>
+                <strong>Local-Only <span class="mono">.tracker/</span></strong>
+                <span class="muted" style="font-size:12.5px">Try <span class="mono">z-nile</span> privately on your laptop in 10 seconds; push later anytime.</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Live Model Discovery -->
+          <div class="s-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <h2>2. Live CLI &amp; Model Configurator (<span class="mono">zn init --models</span>)</h2>
+              <div style="display:flex;gap:8px;align-items:center">
+                <span class="chip c-easy">✨ 2 new models in agy</span>
+                <span class="chip c-ok">same-model=no ✓</span>
+              </div>
+            </div>
+            <p class="muted" style="font-size:13.5px">Re-run anytime a new model drops. Cross-family review pairing prevents self-preference bias; <span class="mono">xhigh</span> is flagged when cost outweighs quality.</p>
+
+            <table class="model-table">
+              <thead>
+                <tr>
+                  <th>Activity &amp; Risk Tier</th>
+                  <th>Assigned CLI &amp; Model</th>
+                  <th>Why This Tier</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Triage, Rafting &amp; Q&amp;A</strong> <span class="chip c-easy">xlight</span></td>
+                  <td>
+                    <select onchange="checkModelWarn(this)">
+                      <option selected>agy · gemini-3.8-flash-high</option>
+                      <option>claude · haiku-4-5</option>
+                    </select>
+                  </td>
+                  <td class="muted">Sub-second routing &amp; plain summaries at ~0.08x cost</td>
+                </tr>
+                <tr>
+                  <td><strong>Normal Design</strong> <span class="chip c-normal">normal</span></td>
+                  <td>
+                    <select onchange="checkModelWarn(this)">
+                      <option selected>agy · gemini-4-neon-high ✨ NEW</option>
+                      <option>claude · opus-4-7 (high)</option>
+                      <option value="xhigh">openai · gpt-5.4-xhigh (8.6x cost)</option>
+                    </select>
+                  </td>
+                  <td class="muted">Deep architecture &amp; edge-case reasoning before code</td>
+                </tr>
+                <tr>
+                  <td><strong>Normal Code &amp; Fixes</strong> <span class="chip c-normal">normal</span></td>
+                  <td>
+                    <select onchange="checkModelWarn(this)">
+                      <option selected>agy · gemini-4-hydrogen-high ✨ NEW</option>
+                      <option>claude · sonnet-4-6 (high)</option>
+                    </select>
+                  </td>
+                  <td class="muted">Fast, strict implementation against <span class="mono">check.sh</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Adversarial Final Review</strong> <span class="chip c-risky">normal / risky</span></td>
+                  <td>
+                    <select onchange="checkModelWarn(this)">
+                      <option selected>normal: argon-high · risky: carbon-high</option>
+                      <option>3D: claude opus-4-7 + grok-4.20</option>
+                      <option value="xhigh">openai · gpt-5.4-xhigh (8.6x cost)</option>
+                    </select>
+                  </td>
+                  <td class="muted">Distinct model family from writer (<span class="mono">same-model=no</span>)</td>
+                </tr>
+              </tbody>
+            </table>
+            <div id="xhigh-warning" class="rework-drawer" style="margin-top:12px" hidden>
+              <strong>⚠ Cost Warning (<span class="mono">xhigh</span> selected):</strong> Benchmark telemetry shows <span class="mono">xhigh</span> burns ~8.6x tokens &amp; latency vs <span class="mono">high</span> for &lt;1.5% pass-rate delta. Recommended: keep <span class="mono">high</span>.
+            </div>
+          </div>
+
+          <!-- 3. Optional Zero-Yarn Introduction Mode Bridges -->
+          <div class="s-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <h2>3. Optional "Introduction Mode" Sidecar Bridges</h2>
+              <span class="chip c-neutral">100% Optional · Zero Workflow Disruption</span>
+            </div>
+            <p class="muted" style="font-size:13.5px">Keep your team's existing tools untouched while adopting <span class="mono">z-nile</span>. Paste any URL into <strong>+ New Idea</strong> with zero setup, or toggle gentle watch/comment sync below:</p>
+
+            <div class="bridge-grid">
+              <div class="bridge-row">
+                <div>
+                  <strong>GitHub Issues</strong>
+                  <div class="muted" style="font-size:12.5px">Watch label <span class="mono">zn</span> · post milestone comments (<span class="mono">f0430</span>)</div>
+                </div>
+                <button class="switch" role="switch" aria-checked="true" onclick="toggleSwitch(this, 'GitHub Issues bridge')"></button>
+              </div>
+              <div class="bridge-row">
+                <div>
+                  <strong>Linear</strong>
+                  <div class="muted" style="font-size:12.5px">Import <span class="mono">ENG-*</span> or watch label <span class="mono">zn</span> · never alters columns</div>
+                </div>
+                <button class="switch" role="switch" aria-checked="false" onclick="toggleSwitch(this, 'Linear sidecar')"></button>
+              </div>
+              <div class="bridge-row">
+                <div>
+                  <strong>Obsidian / Local Markdown</strong>
+                  <div class="muted" style="font-size:12.5px">Watch <span class="mono">~/Vault/Specs/</span> · alerts on upstream doc edits</div>
+                </div>
+                <button class="switch" role="switch" aria-checked="true" onclick="toggleSwitch(this, 'Obsidian folder bridge')"></button>
+              </div>
+              <div class="bridge-row">
+                <div>
+                  <strong>Google Docs &amp; Notion</strong>
+                  <div class="muted" style="font-size:12.5px"> Import PRDs by link; surface diff banner if doc changes</div>
+                </div>
+                <button class="switch" role="switch" aria-checked="false" onclick="toggleSwitch(this, 'Google Docs / Notion bridge')"></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Notifications -->
+          <div class="s-card">
+            <h2>4. Action-Only Notifications (Desktop + Outbound Slack Webhook)</h2>
+            <p class="muted" style="font-size:13.5px">Fires <strong>only</strong> when an approval or blocking <span class="mono">questions.md</span> choice needs you—zero noisy commit spam, zero PWA/VAPID complexity.</p>
+            <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px;align-items:center">
+              <input class="settings-input mono" type="text" value="https://hooks.slack.com/services/T04ACME/B08ZNILE/9xK2mP..." aria-label="Slack or Discord Webhook URL">
+              <button class="btn primary" onclick="simulateIncomingPush()">Send Test Slack + OS Ping</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ==================== + NEW IDEA MODAL (NATIVE + ZERO-YARN PASTE) ==================== -->
+<div class="modal-backdrop" id="idea-modal" hidden onclick="if(event.target===this)closeIdeaModal()">
+  <div class="modal" role="dialog" aria-labelledby="idea-modal-title">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 id="idea-modal-title" class="serif" style="font-size:30px">Capture a New Idea</h2>
+      <button class="btn sm ghost" onclick="closeIdeaModal()">Esc</button>
+    </div>
+    <p class="muted" style="font-size:13.5px;margin-top:4px">Write a 1-sentence idea <em>or</em> paste a link/path from whatever tool you already use (<span class="mono">zn work</span> picks it up immediately):</p>
+
+    <div style="margin-top:14px">
+      <div class="sec-label">Try Zero-Yarn "Introduction Mode" Quick-Fill:</div>
+      <div class="paste-pills">
+        <button class="btn sm" onclick="prefillImport('gh')">GitHub Issue #142</button>
+        <button class="btn sm" onclick="prefillImport('linear')">Linear ENG-204</button>
+        <button class="btn sm" onclick="prefillImport('obsidian')">Obsidian ~/Vault/Specs/passkeys.md</button>
+        <button class="btn sm" onclick="prefillImport('gdoc')">Google Doc Spec Link</button>
+      </div>
+    </div>
+
+    <div style="margin-top:14px;display:grid;gap:10px">
+      <input id="idea-input" type="text" placeholder="e.g. Add Apple Pay express button on cart drawer, or paste a URL/path…" oninput="detectPasteSource(this.value)">
+      <textarea id="idea-notes" rows="3" placeholder="Optional details, constraints, or drop a screenshot…"></textarea>
+    </div>
+
+    <div id="import-preview-box" class="import-preview" hidden></div>
+
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px">
+      <button class="btn ghost" onclick="closeIdeaModal()">Cancel</button>
+      <button class="btn primary" onclick="submitNewIdea()">Queue Idea for zn work →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Simulated Native Desktop Notification Banner -->
+<div class="os-push-toast" id="os-push-toast" hidden>
+  <div class="logo" style="width:36px;height:36px;font-size:20px;margin:0;flex:none">z</div>
+  <div style="flex:1">
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-2)">
+      <strong>z-nile · Desktop &amp; Slack Ping</strong>
+      <span>now</span>
+    </div>
+    <div style="font-weight:700;font-size:13.5px;margin-top:2px" id="os-toast-title">New approval ready: f0505</div>
+    <div style="font-size:12.5px;color:var(--text-2);margin-top:2px" id="os-toast-body">SSE pushed card to Inbox &amp; posted Block Kit card to #eng-approvals.</div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="btn sm primary" onclick="openPushedTicket()">Review Card</button>
+      <button class="btn sm ghost" onclick="document.getElementById('os-push-toast').hidden=true">Dismiss</button>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-toast" id="bottom-toast" hidden></div>
+
+<script>
+const TICKETS = [
+  {
+    id: 'f0501',
+    stream: 'Checkout',
+    raft: 'R0085 · Express Checkout',
+    kind: 'approval',
+    risk: 'normal',
+    size: '~140 lines · ~$0.42',
+    unblocks: 'Bottom of R0085 · unblocks 2 tickets',
+    title: 'Idempotent guest-to-member cart merge on sign-in',
+    origin: 'GitHub Issue #118 (label: zn)',
+    sidecarChanged: false,
+    summary: 'When a shopper adds items while signed out and then signs in at checkout, their guest cart merges into their saved account cart without duplicating line items. Quantities for matching SKUs sum up to the per-SKU stock cap, and any active promo code from the guest session wins over an older saved code. The merge runs inside one Postgres serializable transaction keyed by guest_cart_id so double-clicks never double-add.',
+    quote: '“Signing in during checkout currently wipes whatever I just put in my guest bag if I had an old item saved from last month.” — github.com/acme/checkout/issues/118',
+    contractHash: 'sha256:9f84c2e1…b710',
+    hasDiff: true,
+    hasMockup: false,
+    diffLines: [
+      { cls: '', text: '  ## Invariants (f0501.md)' },
+      { cls: 'diff-del', text: '- Duplicate SKUs keep whichever cart was updated most recently.' },
+      { cls: 'diff-add', text: '+ Duplicate SKUs sum quantities capped at inventory.max_per_order (default 10).' },
+      { cls: 'diff-add', text: '+ Guest promo code takes precedence over stale saved-cart promo code.' }
+    ],
+    decisions: [
+      {
+        id: 'G1',
+        badge: 'Guess 1 of 2',
+        question: 'When the same SKU is in both carts, sum quantities or keep latest?',
+        chosenIdx: 0,
+        pickedIdx: 0,
+        reworkStage: 'design',
+        blastRadius: 'Changing this re-runs design on f0501 (~$0.14) and re-checks f0502.',
+        options: [
+          { tag: 'Agent Pick (Recommended)', title: 'Sum quantities up to stock cap', desc: 'Matches Shopify/Stripe norms; never silently drops items.' },
+          { tag: 'Alternative B', title: 'Keep guest cart quantity only', desc: 'Simpler SQL, but overwrites saved quantity for that SKU.' }
+        ]
+      },
+      {
+        id: 'G2',
+        badge: 'Guess 2 of 2',
+        question: 'Which promo code wins if both carts have one?',
+        chosenIdx: 0,
+        pickedIdx: 0,
+        reworkStage: 'design',
+        blastRadius: 'Local to promo resolver (~20 lines); zero impact on downstream tickets.',
+        options: [
+          { tag: 'Agent Pick (Recommended)', title: 'Active guest session code wins', desc: 'Honors the code the shopper just typed minutes ago.' },
+          { tag: 'Alternative B', title: 'Auto-pick larger discount %', desc: 'Nice surprise, but requires pricing evaluation inside cart merge.' }
+        ]
+      }
+    ],
+    chat: [
+      { who: 'z-nile · Flash-3.8', role: 'agent', text: 'f0501 is at the bottom of raft R0085. Approving it immediately lets Worker #1 start coding the 3-ticket Express Checkout stack.' }
+    ]
+  },
+  {
+    id: 'c0504',
+    stream: 'Checkout',
+    raft: 'Unrafted · Preparing',
+    kind: 'question',
+    risk: 'easy',
+    size: 'Blocking Choice · 0 lines yet',
+    unblocks: 'Worker #2 paused waiting on Q1',
+    title: 'Apple Pay domain verification auto-renewal',
+    origin: 'Linear ENG-199',
+    sidecarChanged: false,
+    summary: 'Worker #2 started preparing c0504 and hit one product choice that code inspection cannot answer: whether custom merchant subdomains should register their Apple Pay domain association file lazily on first checkout visit or eagerly when the merchant connects Stripe.',
+    quote: '“Stop Apple Pay merchant validation from silently expiring on custom storefronts.” — Linear ENG-199',
+    contractHash: 'questions.md · sha256:41a0d8…99c2',
+    hasDiff: false,
+    hasMockup: false,
+    decisions: [
+      {
+        id: 'Q1',
+        badge: 'Blocking Question (questions.md)',
+        question: 'When should we register the merchant subdomain with Apple Pay?',
+        chosenIdx: 0,
+        pickedIdx: 0,
+        reworkStage: 'design',
+        blastRadius: 'Answering resumes Worker #2 immediately — zero rework cost.',
+        options: [
+          { tag: 'Option 1 (Recommended)', title: 'Eagerly when DNS + Stripe connect', desc: 'Catches misconfigured DNS right in onboarding instead of first buyer.' },
+          { tag: 'Option 2', title: 'Lazily on first cart session', desc: 'Avoids registering inactive test stores, adds ~400ms once.' },
+          { tag: 'Option 3', title: 'Nightly batch sync only', desc: 'Simplest rate-limit profile, up to 24h delay for new stores.' }
+        ]
+      }
+    ],
+    chat: [
+      { who: 'Worker #2 · Neon-High', role: 'agent', text: 'I paused before writing check.sh so I don’t guess wrong on merchant onboarding UX. Pick Option 1, 2, or 3 and I will finish the design automatically.' }
+    ]
+  },
+  {
+    id: 'f0503',
+    stream: 'Auth',
+    raft: 'R0086 · Passkey Sign-In',
+    kind: 'approval',
+    risk: 'risky',
+    size: '~210 lines · ~$0.68 · Carbon Review',
+    unblocks: 'Bottom of R0086 · UI Mockup Attached',
+    title: 'One-tap Passkey prompt with email magic-link fallback',
+    origin: 'Obsidian ~/Vault/Specs/passkeys.md',
+    sidecarChanged: true,
+    summary: 'Adds WebAuthn Conditional UI autofill on the sign-in input and a single “Continue with Passkey” button, falling back cleanly to a 6-digit email code when the browser or device has no passkey available. Because this touches auth session issuance, it carries risky tier (Carbon-High final review).',
+    quote: 'Imported via Obsidian Sidecar: ~/Vault/Specs/passkeys.md (synced 14m ago)',
+    contractHash: 'sha256:77e10b…32fa',
+    hasDiff: false,
+    hasMockup: true,
+    decisions: [
+      {
+        id: 'G1',
+        badge: 'Guess 1 of 1',
+        question: 'Offer “Create a passkey for next time” inline after email-code login?',
+        chosenIdx: 0,
+        pickedIdx: 0,
+        reworkStage: 'design',
+        blastRadius: 'UI-only nudge banner in mockup; re-prep takes ~30s.',
+        options: [
+          { tag: 'Agent Pick (Recommended)', title: 'Non-blocking post-login card with “Not now”', desc: 'Drives passkey adoption without blocking receipt/checkout redirect.' },
+          { tag: 'Alternative B', title: 'Account Settings page only', desc: 'Zero post-login friction, much lower passkey enrollment.' }
+        ]
+      }
+    ],
+    chat: [
+      { who: 'z-nile · Neon-High', role: 'agent', text: 'Per your f0423 UI rule, I attached an interactive wireframe preview in the “UI Mockup Preview” tab above.' }
+    ]
+  }
+];
+
+let currentStream = 'all';
+let selectedId = 'f0501';
+let activeSubtab = 'walkthrough';
+let reworkOpenFor = null;
+let pushCounter = 0;
+
+function visibleTickets() {
+  return TICKETS.filter(t => !t.done && (currentStream === 'all' || t.stream === currentStream));
+}
+
+function updateCounts() {
+  const waiting = TICKETS.filter(t => !t.done).length;
+  document.getElementById('nav-badge').textContent = waiting;
+  document.getElementById('chip-all-count').textContent = waiting;
+  document.title = waiting > 0 ? `(${waiting}) Approvals · z-nile` : `Inbox Zero · z-nile`;
+  document.getElementById('queue-summary').textContent =
+    waiting > 0
+      ? `${waiting} item${waiting === 1 ? '' : 's'} need your ruling · ordered bottom-of-stack first`
+      : `Inbox Zero — zn work is humming along autonomously`;
+}
+
+function renderQueue() {
+  updateCounts();
+  const box = document.getElementById('queue-list');
+  const list = visibleTickets();
+  if (list.length === 0) {
+    box.innerHTML = `<div class="stack-box" style="text-align:center;padding:24px 14px">
+      <div class="chip c-ok" style="margin-bottom:8px">✓ All Clear</div>
+      <div style="font-weight:700">Nothing waiting on you</div>
+      <p class="muted" style="font-size:12.5px;margin-top:4px">Press <kbd>N</kbd> to drop a new idea or click “⚡ Simulate Push” above.</p>
+    </div>`;
+    return;
+  }
+  box.innerHTML = `<div class="stack-box">
+    <div class="stack-hdr"><span>Action Queue</span><span>1-Click Ready</span></div>
+    ${list.map(t => `
+      <button class="tcard ${t.id === selectedId ? 'active' : ''}" onclick="selectTicket('${t.id}')">
+        <div class="tcard-top">
+          <span class="mono" style="font-weight:700">${t.id}</span>
+          <span class="chip ${t.kind === 'question' ? 'c-back' : 'c-' + t.risk}">
+            ${t.kind === 'question' ? 'Choice Needed (Q1)' : t.risk}
+          </span>
+        </div>
+        <div class="tcard-title">${t.title}</div>
+        <div class="tcard-meta">
+          <span class="unblock-tag">${t.unblocks}</span>
+          <span>${t.origin.split(' ')[0]}</span>
+        </div>
+      </button>
+    `).join('')}
+  </div>`;
+}
+
+function renderDetail() {
+  const detail = document.getElementById('ticket-detail');
+  const bar = document.getElementById('ruling-bar');
+  const list = visibleTickets();
+  const t = list.find(x => x.id === selectedId) || list[0];
+
+  if (!t) {
+    detail.innerHTML = `<div style="text-align:center;padding:90px 20px">
+      <div class="chip c-ok" style="margin-bottom:12px">Inbox Zero</div>
+      <h2 class="serif" style="font-size:38px;font-weight:400">Every stack is unblocked and moving.</h2>
+      <p class="muted" style="max-width:460px;margin:10px auto 22px">Your workers in <span class="mono">zn work</span> have everything they need. You’ll get a desktop banner and Slack ping the moment a choice or approval waits.</p>
+      <div style="display:flex;gap:10px;justify-content:center">
+        <button class="btn primary" onclick="openIdeaModal()">+ Capture New Idea (N)</button>
+        <button class="btn" onclick="simulateIncomingPush()">⚡ Simulate Incoming Card</button>
+      </div>
+    </div>`;
+    bar.innerHTML = `<span class="muted">0 waiting rulings</span><span class="chip c-ok">znlive connected</span>`;
+    return;
+  }
+
+  selectedId = t.id;
+  document.getElementById('chat-scope-id').textContent = t.id;
+  document.getElementById('notif-os-id').textContent = t.id;
+  renderChat(t);
+  renderSlackCard(t);
+
+  const hasChangesPicked = t.decisions.some(d => d.pickedIdx !== d.chosenIdx);
+
+  let bodyHtml = '';
+  if (activeSubtab === 'diff' && t.hasDiff) {
+    bodyHtml = `<div class="diff-box">
+      <div class="diff-hdr">
+        <span>Word-level Contract Diff since previous approval</span>
+        <span class="mono muted">${t.contractHash}</span>
+      </div>
+      ${t.diffLines.map(l => `<div class="diff-line ${l.cls}">${l.text}</div>`).join('')}
+    </div>`;
+  } else if (activeSubtab === 'mockup' && t.hasMockup) {
+    bodyHtml = `<div class="mock-preview">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <strong>Sandboxed <span class="mono">f0503/mockup/index.html</span> Preview</strong>
+        <span class="chip c-easy">Interactive Wireframe</span>
+      </div>
+      <div style="background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:420px;margin:0 auto">
+        <div class="serif" style="font-size:26px;margin-bottom:6px">Sign in to Acme</div>
+        <div class="muted" style="font-size:13px;margin-bottom:14px">Use your device passkey or get a 6-digit code</div>
+        <button class="btn primary" style="width:100%;justify-content:center;padding:10px">🔑 Continue with Passkey</button>
+        <div style="text-align:center;margin:10px 0;font-size:12px" class="muted">or email magic code</div>
+        <input class="settings-input" value="alex@acme.dev" readonly>
+      </div>
+    </div>`;
+  } else {
+    bodyHtml = `
+      ${t.sidecarChanged ? `
+        <div class="banner-sidecar">
+          <div><strong>Gentle Sidecar Notice:</strong> Upstream note <span class="mono">~/Vault/Specs/passkeys.md</span> was edited 4m ago (locked contract hash preserved).</div>
+          <button class="btn sm" onclick="showBottomToast('Upstream Obsidian diff: +1 bullet on Safari iOS 18 autofill — click Rework if you want to fold it in.')">View Source Diff</button>
+        </div>` : ''}
+
+      <div class="summary-card">
+        <div class="sec-label">6-Sentence Plain Summary (0ms Precomputed)</div>
+        <p class="summary-lead">${t.summary}</p>
+        <div class="origin-quote">
+          <div style="font-weight:700;font-size:12px;color:var(--accent);margin-bottom:2px">ORIGIN · ${t.origin}</div>
+          ${t.quote}
+        </div>
+      </div>
+
+      ${t.decisions.map((d, dIdx) => `
+        <div class="decision-card ${t.kind === 'question' ? 'blocking' : ''}">
+          <div class="dc-head">
+            <div>
+              <span class="chip ${t.kind === 'question' ? 'c-back' : 'c-wait'}" style="margin-bottom:6px">${d.badge}</span>
+              <h3>${d.question}</h3>
+            </div>
+            <span class="muted" style="font-size:12px">Press <kbd>1</kbd>–<kbd>${d.options.length}</kbd></span>
+          </div>
+
+          <div class="opt-grid">
+            ${d.options.map((o, oIdx) => {
+              const isSelected = d.pickedIdx === oIdx;
+              const isReworkChoice = isSelected && t.kind === 'approval' && oIdx !== d.chosenIdx;
+              return `
+                <button class="opt-box ${isSelected ? (isReworkChoice ? 'rework-pick' : 'picked') : ''}"
+                        onclick="pickDecisionOption('${t.id}', ${dIdx}, ${oIdx})">
+                  <div class="opt-tag">
+                    <span>${o.tag}</span>
+                    <span>[${oIdx + 1}]</span>
+                  </div>
+                  <h4>${o.title}</h4>
+                  <p>${o.desc}</p>
+                </button>`;
+            }).join('')}
+          </div>
+
+          <div class="muted" style="font-size:12.5px;margin-top:10px">
+            <strong>Impact:</strong> ${d.blastRadius}
+          </div>
+
+          ${(reworkOpenFor === t.id || (t.kind === 'approval' && d.pickedIdx !== d.chosenIdx)) ? `
+            <div class="rework-drawer">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                <strong>Send Back (<span class="mono">POST /api/rework</span>) → Stage: <span class="mono">${d.reworkStage}</span></strong>
+                <span class="chip c-back">No terminal copy-paste needed</span>
+              </div>
+              <textarea id="rework-note-${t.id}" rows="2" placeholder="Optional steering note for the worker…">${d.pickedIdx !== d.chosenIdx ? 'Switch ' + d.id + ' to: ' + d.options[d.pickedIdx].title : ''}</textarea>
+              <div style="display:flex;gap:8px;justify-content:flex-end">
+                <button class="btn sm ghost" onclick="cancelRework('${t.id}')">Cancel</button>
+                <button class="btn sm warn" onclick="submitRework('${t.id}')">Send Back to Worker ↵</button>
+              </div>
+            </div>` : ''}
+        </div>
+      `).join('')}
+    `;
+  }
+
+  detail.innerHTML = `
+    <div class="crumb-bar">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="chip c-neutral">${t.stream}</span>
+        <span class="muted">·</span>
+        <span class="mono muted" style="font-size:13px">${t.raft}</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <span class="chip ${t.kind === 'question' ? 'c-back' : 'c-' + t.risk}">${t.kind === 'question' ? 'Blocking Question' : 'Risk: ' + t.risk}</span>
+        <span class="chip c-neutral">${t.size}</span>
+      </div>
+    </div>
+
+    <h1 class="doc-title"><span class="id-prefix">${t.id}</span>${t.title}</h1>
+
+    <div class="subtabs" role="tablist">
+      <button class="subtab" aria-selected="${activeSubtab === 'walkthrough'}" onclick="setSubtab('walkthrough')">Walkthrough &amp; Choices</button>
+      ${t.hasDiff ? `<button class="subtab" aria-selected="${activeSubtab === 'diff'}" onclick="setSubtab('diff')">Contract Diff (Re-approval)</button>` : ''}
+      ${t.hasMockup ? `<button class="subtab" aria-selected="${activeSubtab === 'mockup'}" onclick="setSubtab('mockup')">UI Mockup Preview</button>` : ''}
+    </div>
+
+    ${bodyHtml}
+  `;
+
+  if (t.kind === 'question') {
+    const chosenTitle = t.decisions[0].options[t.decisions[0].pickedIdx].title;
+    bar.innerHTML = `
+      <div class="hash-note">
+        <span class="chip c-ok">1-Click Answer</span>
+        <span>Writes <span class="mono">answers.md</span> &amp; resumes Worker #2 immediately</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="btn warn sm" onclick="toggleReworkDrawer('${t.id}')">Redirect Idea (R)</button>
+        <button class="btn primary" onclick="approveCurrent()">Answer “${chosenTitle}” &amp; Resume Worker <kbd>A</kbd></button>
+      </div>`;
+  } else {
+    bar.innerHTML = `
+      <div class="hash-note">
+        <span class="mono">${t.contractHash}</span>
+        <span>· Verified against <span class="mono">.tracker</span> git blob</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="btn warn" onclick="toggleReworkDrawer('${t.id}')">Send Back <kbd>R</kbd></button>
+        ${hasChangesPicked
+          ? `<button class="btn warn" onclick="submitRework('${t.id}')">Send Back with Selected Change <kbd>↵</kbd></button>`
+          : `<button class="btn ok" onclick="approveCurrent()">✓ Approve &amp; Next <kbd>A</kbd></button>`}
+      </div>`;
+  }
+}
+
+function renderChat(t) {
+  const log = document.getElementById('chat-log');
+  log.innerHTML = t.chat.map(m => `
+    <div class="bubble ${m.role}">
+      <span class="who">${m.who}</span>
+      ${m.text}
+    </div>
+  `).join('');
+  log.scrollTop = log.scrollHeight;
+}
+
+function renderSlackCard(t) {
+  const el = document.getElementById('slack-preview-card');
+  const d = t.decisions[0];
+  el.innerHTML = `
+    <div class="slack-app-hdr">
+      <span>z-nile</span>
+      <span class="slack-badge">APP</span>
+      <span class="muted" style="font-weight:400;font-size:11.5px">Today at 2:14 PM · #eng-approvals</span>
+    </div>
+    <div style="font-weight:700;font-size:14px">${t.kind === 'question' ? '🟠 Question Blocking Worker' : '🟡 Ready for Approval'}: <span class="mono">${t.id}</span> — ${t.title}</div>
+    <div class="muted" style="font-size:12.5px;line-height:1.45">${t.summary.slice(0, 175)}…</div>
+    <div style="background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:12px">
+      <strong>${d.id}:</strong> ${d.question}<br>
+      <span style="color:var(--ok);font-weight:600">▸ Default: ${d.options[0].title}</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;padding-top:2px">
+      <button class="btn sm primary" onclick="showBottomToast('Deep-linked to http://127.0.0.1:7742/#/approvals/${t.id}')">Open Card in Browser ↗</button>
+      <span class="muted" style="font-size:11.5px">${t.size}</span>
+    </div>
+  `;
+}
+
+function selectTicket(id) {
+  selectedId = id;
+  activeSubtab = 'walkthrough';
+  reworkOpenFor = null;
+  renderQueue();
+  renderDetail();
+}
+
+function setSubtab(tab) {
+  activeSubtab = tab;
+  renderDetail();
+}
+
+function pickDecisionOption(ticketId, dIdx, oIdx) {
+  const t = TICKETS.find(x => x.id === ticketId);
+  if (!t) return;
+  t.decisions[dIdx].pickedIdx = oIdx;
+  renderDetail();
+}
+
+function toggleReworkDrawer(ticketId) {
+  reworkOpenFor = reworkOpenFor === ticketId ? null : ticketId;
+  renderDetail();
+}
+
+function cancelRework(ticketId) {
+  const t = TICKETS.find(x => x.id === ticketId);
+  if (t) t.decisions.forEach(d => { d.pickedIdx = d.chosenIdx; });
+  reworkOpenFor = null;
+  renderDetail();
+}
+
+function approveCurrent() {
+  const list = visibleTickets();
+  const idx = list.findIndex(x => x.id === selectedId);
+  if (idx === -1) return;
+  const t = list[idx];
+  t.done = true;
+  const next = visibleTickets()[0];
+  selectedId = next ? next.id : null;
+  activeSubtab = 'walkthrough';
+  reworkOpenFor = null;
+  renderQueue();
+  renderDetail();
+  showBottomToast(
+    t.kind === 'question'
+      ? `✓ Answered ${t.id} (POST /api/answer) — Worker #2 resumed automatically!`
+      : `✓ Approved ${t.id} (POST /api/approve · SHA-256 verified) — queued for zn work!`
+  );
+}
+
+function submitRework(ticketId) {
+  const t = TICKETS.find(x => x.id === ticketId);
+  if (!t) return;
+  t.done = true;
+  reworkOpenFor = null;
+  const next = visibleTickets()[0];
+  selectedId = next ? next.id : null;
+  renderQueue();
+  renderDetail();
+  showBottomToast(`↩ Sent ${t.id} back to design (POST /api/rework) — worker picking up steering note.`);
+}
+
+function sendChat(e) {
+  e.preventDefault();
+  const inp = document.getElementById('chat-input');
+  const q = inp.value.trim();
+  if (!q) return;
+  const t = TICKETS.find(x => x.id === selectedId);
+  if (!t) return;
+  t.chat.push({ who: 'You', role: 'you', text: q });
+  inp.value = '';
+  renderChat(t);
+  setTimeout(() => {
+    t.chat.push({
+      who: 'z-nile · Flash-3.8',
+      role: 'agent',
+      text: `Checked ${t.id}/check.sh: that path is covered by an acceptance test in .cache/ fixture isolation, and approving keeps the contract hash locked.`
+    });
+    renderChat(t);
+  }, 260);
+}
+
+function switchSideTab(which) {
+  document.getElementById('stab-chat').setAttribute('aria-selected', which === 'chat');
+  document.getElementById('stab-notif').setAttribute('aria-selected', which === 'notif');
+  document.getElementById('spane-chat').hidden = which !== 'chat';
+  document.getElementById('spane-chat').style.display = which === 'chat' ? 'flex' : 'none';
+  document.getElementById('spane-notif').hidden = which !== 'notif';
+}
+
+function switchView(view) {
+  ['approvals', 'workers', 'settings'].forEach(v => {
+    const el = document.getElementById('view-' + v);
+    el.hidden = v !== view;
+    if (v === 'approvals') el.style.display = v === view ? 'grid' : 'none';
+  });
+  document.querySelectorAll('.navb[data-nav]').forEach(btn => {
+    if (btn.dataset.nav === view) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+}
+
+function filterStream(stream, btn) {
+  currentStream = stream;
+  document.querySelectorAll('.tchip').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  btn.setAttribute('aria-pressed', 'true');
+  const first = visibleTickets()[0];
+  if (first) selectedId = first.id;
+  renderQueue();
+  renderDetail();
+}
+
+/* + New Idea & Zero-Yarn Import */
+function openIdeaModal() {
+  document.getElementById('idea-modal').hidden = false;
+  document.getElementById('idea-input').focus();
+}
+function closeIdeaModal() {
+  document.getElementById('idea-modal').hidden = true;
+}
+
+function prefillImport(kind) {
+  const map = {
+    gh: 'https://github.com/acme/checkout/issues/142',
+    linear: 'ENG-204',
+    obsidian: '~/Vault/Specs/passkeys-recovery.md',
+    gdoc: 'https://docs.google.com/document/d/19xCheckoutSpec/edit'
+  };
+  const inp = document.getElementById('idea-input');
+  inp.value = map[kind];
+  detectPasteSource(inp.value);
+}
+
+function detectPasteSource(val) {
+  const box = document.getElementById('import-preview-box');
+  const v = val.trim();
+  if (v.includes('github.com/') || /^#\d+$/.test(v)) {
+    box.hidden = false;
+    box.innerHTML = `<strong>✓ Zero-Yarn GitHub Import Detected:</strong> Will fetch title, body &amp; comments via <span class="mono">gh issue view</span>, set <span class="mono">origin: ${v}</span>, and post polite milestone replies only if enabled.`;
+  } else if (/^[A-Z]{2,8}-\d+$/.test(v)) {
+    box.hidden = false;
+    box.innerHTML = `<strong>✓ Zero-Yarn Linear Import Detected (<span class="mono">${v}</span>):</strong> Imports issue context into <span class="mono">.tracker/</span> without changing your team’s Linear columns.`;
+  } else if (v.endsWith('.md') || v.startsWith('~/')) {
+    box.hidden = false;
+    box.innerHTML = `<strong>✓ Local Markdown / Obsidian Note Detected:</strong> Snapshots <span class="mono">${v}</span> and watches for upstream edits gracefully.`;
+  } else if (v.includes('docs.google.com') || v.includes('notion.so')) {
+    box.hidden = false;
+    box.innerHTML = `<strong>✓ Doc Link Detected:</strong> Imports clean Markdown snapshot with <span class="mono">origin:</span> link; surfaces a gentle diff banner if edited later.`;
+  } else {
+    box.hidden = true;
+  }
+}
+
+function submitNewIdea() {
+  const raw = document.getElementById('idea-input').value.trim();
+  if (!raw) return;
+  pushCounter++;
+  const newId = 'f050' + (5 + pushCounter);
+  const title = raw.startsWith('http') || raw.startsWith('~/') || /^[A-Z]+-\d+$/.test(raw)
+    ? `Imported: ${raw.split('/').pop()} — Express Retry Polish`
+    : raw;
+
+  TICKETS.push({
+    id: newId,
+    stream: 'Checkout',
+    raft: 'Preparing via zn work → Ready',
+    kind: 'approval',
+    risk: 'easy',
+    size: '~65 lines · ~$0.18',
+    unblocks: 'Just captured · Neon-High prepped',
+    title,
+    origin: raw.includes('/') || /^[A-Z]+-\d+$/.test(raw) ? raw : 'Native + New Idea (Browser)',
+    sidecarChanged: false,
+    summary: `Captured directly from the browser (+ New Idea) and prepared automatically by zn work. Adds clean acceptance assertions in ${newId}/check.sh with zero manual CLI ceremony.`,
+    quote: `“${raw}”`,
+    contractHash: 'sha256:62d1aa…08ef',
+    hasDiff: false,
+    hasMockup: false,
+    decisions: [
+      {
+        id: 'G1',
+        badge: 'Guess 1 of 1',
+        question: 'Keep default 3-second toast confirmation on retry?',
+        chosenIdx: 0,
+        pickedIdx: 0,
+        reworkStage: 'design',
+        blastRadius: 'Single UI constant (~4 lines).',
+        options: [
+          { tag: 'Agent Pick (Recommended)', title: 'Yes, reuse standard 3s gold-e toast', desc: 'Consistent with existing checkout feedback.' },
+          { tag: 'Alternative B', title: 'Inline status text only', desc: 'Quieter, no floating toast.' }
+        ]
+      }
+    ],
+    chat: [{ who: 'z-nile · Flash-3.8', role: 'agent', text: `Created ${newId} via POST /api/ideas and prepared its spec!` }]
+  });
+
+  document.getElementById('idea-input').value = '';
+  document.getElementById('idea-notes').value = '';
+  document.getElementById('import-preview-box').hidden = true;
+  closeIdeaModal();
+  switchView('approvals');
+  selectTicket(newId);
+  showBottomToast(`+ Created ${newId} — zn work picked it up!`);
+}
+
+/* Live SSE Push + Slack Ping Simulation */
+let lastPushedId = null;
+function simulateIncomingPush() {
+  pushCounter++;
+  const id = 'f050' + (5 + pushCounter);
+  lastPushedId = id;
+  TICKETS.unshift({
+    id,
+    stream: 'Checkout',
+    raft: 'R0087 · Live SSE Push',
+    kind: 'approval',
+    risk: 'normal',
+    size: '~95 lines · ~$0.29',
+    unblocks: 'Just arrived via SSE (<50ms)',
+    title: 'Saved card expiry pre-flight warning badge',
+    origin: 'Slack / GitHub #149',
+    sidecarChanged: false,
+    summary: 'Flags saved cards expiring within the current calendar month with an inline amber badge before the shopper clicks Pay, and focuses the expiry field in 1 tap so renewals take 3 seconds.',
+    quote: 'Pushed live by Worker #1 over GET /api/events (queue.updated)',
+    contractHash: 'sha256:c319ef…44a1',
+    hasDiff: false,
+    hasMockup: false,
+    decisions: [
+      {
+        id: 'G1',
+        badge: 'Guess 1 of 1',
+        question: 'Warn when card expires this month, or within 30 days?',
+        chosenIdx: 0,
+        pickedIdx: 0,
+        reworkStage: 'design',
+        blastRadius: '1 helper predicate in card-expiry.ts.',
+        options: [
+          { tag: 'Agent Pick (Recommended)', title: 'Current calendar month (card network rule)', desc: 'Matches Visa/Mastercard month-end validity.' },
+          { tag: 'Alternative B', title: 'Rolling 30 days', desc: 'Warns slightly earlier for next-month cards.' }
+        ]
+      }
+    ],
+    chat: [{ who: 'znlive · SSE Push', role: 'agent', text: `${id} just transitioned to prepared — desktop banner & Slack Block Kit webhook fired.` }]
+  });
+
+  renderQueue();
+  if (!selectedId) selectTicket(id);
+  document.getElementById('os-toast-title').textContent = `Ready for Approval: ${id}`;
+  document.getElementById('os-toast-body').textContent = `Saved card expiry warning · SSE pushed to Inbox + Slack #eng-approvals pinged.`;
+  document.getElementById('os-push-toast').hidden = false;
+  switchSideTab('notif');
+}
+
+function openPushedTicket() {
+  document.getElementById('os-push-toast').hidden = true;
+  switchView('approvals');
+  if (lastPushedId) selectTicket(lastPushedId);
+}
+
+/* Settings helpers */
+function toggleInitPreview(mode) {
+  document.getElementById('init-tab-ui').setAttribute('aria-selected', mode === 'ui');
+  document.getElementById('init-tab-cli').setAttribute('aria-selected', mode === 'cli');
+  document.getElementById('init-ui-pane').hidden = mode !== 'ui';
+  document.getElementById('init-cli-pane').hidden = mode !== 'cli';
+}
+
+function selectTrackerMode(btn, label) {
+  document.querySelectorAll('#tracker-modes .mode-card').forEach(b => b.classList.remove('sel'));
+  btn.classList.add('sel');
+  showBottomToast(`Tracker mode set to: ${label}`);
+}
+
+function checkModelWarn(sel) {
+  const anyXhigh = Array.from(document.querySelectorAll('.model-table select')).some(s => s.value === 'xhigh');
+  document.getElementById('xhigh-warning').hidden = !anyXhigh;
+  showBottomToast('Updated .models.toml routing');
+}
+
+function toggleSwitch(btn, name) {
+  const on = btn.getAttribute('aria-checked') !== 'true';
+  btn.setAttribute('aria-checked', String(on));
+  showBottomToast(`${name}: ${on ? 'Enabled (gentle sidecar)' : 'Off'}`);
+}
+
+function toggleTheme() {
+  const html = document.documentElement;
+  html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+}
+
+let toastTimer = null;
+function showBottomToast(msg) {
+  const el = document.getElementById('bottom-toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+}
+
+/* Keyboard shortcuts: J/K, A, R, N, 1-3, T */
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+    if (e.key === 'Escape') closeIdeaModal();
+    return;
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    openIdeaModal();
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if (k === 'n') { e.preventDefault(); openIdeaModal(); }
+  else if (k === 't') { e.preventDefault(); toggleTheme(); }
+  else if (k === 'a') { e.preventDefault(); approveCurrent(); }
+  else if (k === 'r' && selectedId) { e.preventDefault(); toggleReworkDrawer(selectedId); }
+  else if (k === 'j' || k === 'k') {
+    const list = visibleTickets();
+    if (!list.length) return;
+    const i = list.findIndex(x => x.id === selectedId);
+    const nextIdx = k === 'j' ? Math.min(list.length - 1, i + 1) : Math.max(0, i - 1);
+    selectTicket(list[nextIdx].id);
+  } else if (['1', '2', '3'].includes(k) && selectedId) {
+    const t = TICKETS.find(x => x.id === selectedId);
+    const idx = Number(k) - 1;
+    if (t && t.decisions[0] && t.decisions[0].options[idx]) {
+      pickDecisionOption(selectedId, 0, idx);
+    }
+  } else if (e.key === 'Escape') {
+    closeIdeaModal();
+  }
+});
+
+renderQueue();
+renderDetail();
+</script>
+</body>
+</html>
