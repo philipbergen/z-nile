@@ -51,3 +51,14 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-29 22:14	1 spec	0	0	test			1.433	0.890		1.433	tokens,ai
 2026-11-29 22:14	1 spec	0	0	test			1.457	0.890		1.457	tokens,ai
 2026-11-29 22:14	3 specs	0	0	test			1.445	1.200		1.445	tokens,ai
+2026-11-29 22:27	affected	0	0	test			152.489	692.570		152.489	tokens,ai
+2026-11-29 22:34	1 spec	0	0	test			1.237	0.780		1.237	tokens,ai
+2026-11-29 22:34	1 spec	0	0	test			1.230	0.790		1.230	tokens,ai
+2026-11-29 22:34	1 spec	0	0	test			1.240	0.780		1.240	tokens,ai
+2026-11-29 22:35	1 spec	0	0	test			1.443	0.870		1.443	tokens,ai
+2026-11-29 22:35	3 specs	0	0	test			2.070	1.370		2.070	tokens,ai
+2026-11-29 22:35	1 spec	0	0	test			1.420	0.870		1.420	tokens,ai
+2026-11-29 22:35	1 spec	0	0	test			1.239	0.840		1.239	tokens,ai
+2026-11-29 22:36	1 spec	0	0	test			1.232	0.830		1.232	tokens,ai
+2026-11-29 22:36	1 spec	0	0	test			1.443	0.920		1.443	tokens,ai
+2026-11-29 22:40	3 specs	0	0	test			1.650	1.190		1.650	tokens,ai
