@@ -146,3 +146,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-29 06:08	2 specs	0	0	test			24.689	20.110		24.689	tokens,ai
 2026-11-29 06:11	251 specs	0	0	test			165.952	1107.920		165.952	tokens,ai
 2026-11-29 06:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-29 06:21	R0161: final-refute-001, harvest and lessons	11	0	code-review							tokens,wall,cpu,ai
+2026-11-29 06:56	R0161: final-review-002	0	0	code-review		claude-fable-5-2-xhigh					tokens,wall,cpu,ai

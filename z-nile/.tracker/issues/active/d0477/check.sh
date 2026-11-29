@@ -9,6 +9,7 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+# AC1 runs under ac.sh's fence on purpose: the fence's inherited git hook setting is what the test must survive.
+check "AC1: TestInitRunsNoGlobalHooks passes inside a check.sh, under ac.sh's fence" bash -c 'cd go && GOCACHE="$ZN_ROOT/.cache/go-build" go test -count=1 -run "^TestInitRunsNoGlobalHooks\$" ./internal/host/'
 
 finish

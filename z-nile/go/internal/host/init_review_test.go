@@ -334,7 +334,9 @@ func TestInitRunsNoGlobalHooks(t *testing.T) {
 	script(t, hooks, "post-commit", marker, "")
 	c.globalConfig(t, "[core]\n\thooksPath = "+hooks+"\n")
 	cmd := exec.Command("git", "-C", c.host, "commit", "-q", "--allow-empty", "-m", "x")
-	cmd.Env = append(os.Environ(), "HOME="+c.home, "GIT_CONFIG_NOSYSTEM=1")
+	// d0477: no configuration entry of the environment (a check.sh's fence sets core.hooksPath through GIT_CONFIG_KEY_n)
+	// may stand in for the global config the control proves
+	cmd.Env = append(os.Environ(), "HOME="+c.home, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_COUNT=0", "GIT_CONFIG_PARAMETERS=")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
