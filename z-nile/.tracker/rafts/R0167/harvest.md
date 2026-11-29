@@ -1,0 +1,4 @@
+- design-review-001 F1 (erred z-raft): z-raft/order-names-members-once
+- design-review-001 F2 (erred z-raft, upstream z-design): z-raft/main-changed-a-skill-walk-its-loops
+- design-review-001 F3 (erred z-raft): z-raft/members-check-files-are-an-interface
+- design-review-001 F4 (erred z-raft): z-raft/theme-quotes-are-copied

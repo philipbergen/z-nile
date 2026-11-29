@@ -1,0 +1,4 @@
+- design-review-001 F1 (erred z-raft, upstream z-design): z-raft/run-sequestered-specs-on-all-prototypes-together
+- design-review-001 F2 (erred z-raft, upstream z-design): z-raft/fold-reads-what-other-rafts-say-of-the-member
+- design-review-001 F3 (erred z-raft): z-raft/fold-reads-what-other-rafts-say-of-the-member
+- design-review-001 F4 (erred z-raft): z-raft/plan-the-switch-over
