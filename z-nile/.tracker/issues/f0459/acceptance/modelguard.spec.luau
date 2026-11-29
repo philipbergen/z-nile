@@ -134,7 +134,15 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 	it("AC6: main.luau asks the guard before each of the five commands acts", function()
 		local text = fs.readFile("engine/main.luau")
 		for _, key in
-			{ "status-preparing", "status-prepared", "commit-build", "commit-code-review", "finish", "done" }
+			{
+				"status-preparing",
+				"status-prepared",
+				"commit-build",
+				"commit-deliver",
+				"commit-code-review",
+				"finish",
+				"done",
+			}
 		do
 			t.expect(has(text, `guardModel("{key}"`)).toBe(true)
 		end
