@@ -164,9 +164,13 @@ function store.formatId(prefix: string, n: number): string
 	return string.format("%s%04d", prefix, n)
 end
 
--- Frontmatter: simple `key: value` lines between leading `---` fences.
+-- Frontmatter: simple `key: value` lines between leading `---` fences. `frontOf` is the one reader, over a document's
+-- text (pure); `readFront` reads the file first.
 function store.readFront(path: string): { [string]: string }
-	local text = fs.readFile(path)
+	return store.frontOf(fs.readFile(path))
+end
+
+function store.frontOf(text: string): { [string]: string }
 	local block = string.match(text, "^%-%-%-\n(.-)\n%-%-%-")
 	local out: { [string]: string } = {}
 	if block then

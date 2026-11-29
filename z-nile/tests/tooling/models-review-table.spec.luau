@@ -93,19 +93,19 @@ local BEFORE = {
 
 return t.spec("f0421 agy: a CLI's review activities may run other models than its writers", function(it)
 	it(
-		"the repository's root file gives agy Neon, Argon and Carbon at medium effort for writing, reviewing and ultra, and loads",
+		"the repository's root file gives agy Flash, Hydrogen, Neon, Argon and Carbon at high effort (Hydrogen heavy at extra high) for writing, reviewing and ultra, and loads",
 		function()
 			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
 			models.config(l)
-			t.expect(model(l, "agy", "code", "normal")).toBe("gemini-4-neon-medium")
-			t.expect(model(l, "agy", "design", "easy")).toBe("gemini-4-neon-medium")
-			t.expect(model(l, "agy", "code", "risky")).toBe("gemini-4-neon-medium")
-			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-medium")
-			t.expect(model(l, "agy", "design-review", "easy")).toBe("gemini-4-argon-medium")
-			t.expect(model(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-medium")
-			t.expect(model(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-carbon-medium")
+			t.expect(model(l, "agy", "code", "normal")).toBe("gemini-4-hydrogen-high")
+			t.expect(model(l, "agy", "design", "easy")).toBe("gemini-3.8-flash-high")
+			t.expect(model(l, "agy", "code", "risky")).toBe("gemini-4-hydrogen-xhigh")
+			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-high")
+			t.expect(model(l, "agy", "design-review", "easy")).toBe("gemini-4-neon-high")
+			t.expect(model(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-high")
+			t.expect(model(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-carbon-high")
 			local ultraAlias = models.resolveAlias(l, "agy", "ultra")
-			t.expect(ultraAlias ~= nil and ultraAlias.model).toBe("gemini-4-carbon-medium")
+			t.expect(ultraAlias ~= nil and ultraAlias.model).toBe("gemini-4-carbon-high")
 		end
 	)
 
@@ -272,20 +272,27 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			for _, cli in { "claude", "grok", "agent", "kimi" } do
 				t.expect(models.needsSession(l, cli)).toBe(false)
 			end
-			-- only the activities whose model is the session's own are delivered
-			local neon = models.canList(l, "agy", "gemini-4-neon-medium")
-			t.expect(table.concat(neon, ",")).toBe("design/normal,raft/normal,code/normal")
-			local argon = models.canList(l, "agy", "gemini-4-argon-high")
-			t.expect(table.concat(argon, ","))
-				.toBe("design-review/normal,raft-review/normal,final-review/normal")
-			local spec, why =
+			-- f0459: agy hands an activity with a dispatch step on another of its models to ./zn dispatch, so a session is
+			-- offered every one it delivers on any model; one with no step (idea, approve: heavy, Neon high) only on its own
+			local delegated =
+				"design/easy,design/normal,design/risky,design-review/easy,design-review/normal,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,code/easy,code/normal,code/risky,final-review/easy,final-review/normal"
+			t.expect(table.concat(models.canList(l, "agy", "gemini-4-neon-medium"), ",")).toBe(delegated)
+			t.expect(table.concat(models.canList(l, "agy", "gemini-4-argon-high"), ",")).toBe(delegated)
+			t.expect(table.concat(models.canList(l, "agy", "gemini-4-neon-high"), ",")).toBe(
+				"idea/easy,idea/normal,idea/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,approve/easy,approve/normal,approve/risky"
+			)
+			local spec =
 				models.resolveActivity(l, "agy", "final-review", "normal", nil, "gemini-4-neon-medium")
-			t.expect(spec).toBe(nil)
-			t.expect(has(why or "", "gemini-4-argon-high")).toBe(true)
+			t.expect(spec ~= nil and spec.model).toBe("gemini-4-argon-high")
+			local idea, why = models.resolveActivity(l, "agy", "idea", "normal", nil, "gemini-4-neon-medium")
+			t.expect(idea).toBe(nil)
+			t.expect(has(why or "", "gemini-4-neon-high")).toBe(true)
 			t.expect(models.can(l, "agy", "code", "normal", "gemini-4-neon-medium")).toBe(true)
-			-- the waiting line names what is needed as a worker running that model
+			-- the waiting line names agy plain for what it hands on, and a worker running the model for the rest
 			t.expect(models.waiting(l, "final-review", "normal"))
-				.toBe("final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)")
+				.toBe("final-review/normal (heavy: claude, agent, kimi, agy)")
+			t.expect(models.waiting(l, "idea", "normal"))
+				.toBe("idea/normal (heavy: claude, agent, kimi, agy running gemini-4-neon-high)")
 			-- a CLI with one model ignores a session model
 			t.expect(models.can(l, "kimi", "final-review", "normal", "something-else"))
 				.toBe(models.can(l, "kimi", "final-review", "normal"))
@@ -299,26 +306,32 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 		function()
 			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
 			t.expect(models.waiting(l, "final-review", "normal"))
-				.toBe("final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-medium)")
+				.toBe("final-review/normal (heavy: claude, agent, kimi, agy)")
 			t.expect(models.waiting(l, "final-review", "risky"))
-				.toBe("final-review/risky (ultra: claude, agy running gemini-4-carbon-medium)")
-			t.expect(models.waiting(l, "design", "easy"))
-				.toBe("design/easy (xlight: claude, agy running gemini-4-neon-medium)")
+				.toBe("final-review/risky (ultra: claude, agy)")
+			t.expect(models.waiting(l, "design", "easy")).toBe("design/easy (xlight: claude, agy)")
+			-- f0459: what has no dispatch step waits for agy on its own model
+			t.expect(models.waiting(l, "approve", "risky"))
+				.toBe("approve/risky (heavy: claude, agent, kimi, agy running gemini-4-hydrogen-xhigh)")
+			t.expect(models.waiting(l, "idea-challenge", "normal"))
+				.toBe("idea-challenge/normal (ultra: claude, agy running gemini-4-carbon-high)")
 			t.expect(table.concat(models.canList(l, "agy"), ","))
 				.toBe(table.concat(models.canList(l, "claude"), ","))
-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-neon-medium"), ",")).toBe(
-				"idea/easy,idea/normal,idea/risky,design/easy,design/normal,design/risky,raft/easy,raft/normal,raft/risky,code/easy,code/normal,code/risky,approve/easy,approve/normal,approve/risky"
-			)
-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-argon-medium"), ",")).toBe(
-				"design-review/easy,design-review/normal,raft-review/easy,raft-review/normal,final-review/easy,final-review/normal"
-			)
-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-carbon-medium"), ",")).toBe(
-				"idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design-review/risky,raft-review/risky,final-review/risky"
-			)
+			local handed =
+				"design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky"
+			t.expect(table.concat(models.canList(l, "agy", "gemini-4-hydrogen-high"), ",")).toBe(handed)
+			t.expect(table.concat(models.canList(l, "agy", "gemini-4-argon-high"), ",")).toBe(handed)
+			t.expect(table.concat(models.canList(l, "agy", "gemini-4-hydrogen-xhigh"), ","))
+				.toBe(`idea/easy,idea/normal,idea/risky,{handed},approve/easy,approve/normal,approve/risky`)
+			t.expect(table.concat(models.canList(l, "agy", "gemini-4-carbon-high"), ","))
+				.toBe(`idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,{handed}`)
 			t.expect(models.modelsOf(l, "agy")).toEqual({
-				"gemini-4-argon-medium",
-				"gemini-4-carbon-medium",
-				"gemini-4-neon-medium",
+				"gemini-3.8-flash-high",
+				"gemini-4-argon-high",
+				"gemini-4-carbon-high",
+				"gemini-4-hydrogen-high",
+				"gemini-4-hydrogen-xhigh",
+				"gemini-4-neon-high",
 			})
 			-- a review-only alias is a review capability only
 			local review = layers(

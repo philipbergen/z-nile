@@ -20,6 +20,10 @@ echo '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"m":{"
 	grok = [[echo '{"type":"usage","usage":{"input_tokens":200,"cache_creation_input_tokens":0,"cache_read_input_tokens":900,"output_tokens":7}}'
 echo '{"type":"end","usage":{"input_tokens":200,"cache_creation_input_tokens":0,"cache_read_input_tokens":900,"output_tokens":7}}']],
 	agent = [[echo '{"type":"result","subtype":"success","is_error":false,"usage":{"inputTokens":300,"outputTokens":9,"cacheReadTokens":0,"cacheWriteTokens":0}}']],
+	-- f0459: agy's DONE agent_response step carries usage; the result repeats the total (input + output, cache reads out)
+	agy = [[echo '{"event":"init","conversation_id":"fake-conversation","init":{"model":"fake"}}'
+echo '{"event":"step_update","step_update":{"conversation_id":"fake-conversation","step_index":1,"state":"DONE","step_type":"agent_response","usage":{"input_tokens":400,"output_tokens":11,"thinking_tokens":0,"cache_read_tokens":900,"total_tokens":411}}}'
+echo '{"event":"result","result":{"conversation_id":"fake-conversation","status":"SUCCESS","response":"ok","usage":{"input_tokens":400,"output_tokens":11,"thinking_tokens":0,"cache_read_tokens":900,"total_tokens":411}}}']],
 }
 
 -- The script of the fake `cli`.
@@ -34,6 +38,9 @@ function fakecli.script(cli: string): string
 		else [[echo "Error: rate limit exceeded (too many requests)" >&2; exit 1]]
 	local heavy = if cli == "claude"
 		then [[echo "{\"type\":\"assistant\",\"message\":{\"id\":\"m$i\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}}"]]
+		elseif
+			cli == "agy"
+		then [[echo "{\"event\":\"step_update\",\"step_update\":{\"step_index\":$i,\"state\":\"DONE\",\"step_type\":\"agent_response\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}}"]]
 		else [[echo "{\"type\":\"usage\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}"]]
 	local commit = "git -c user.name=c0117-fake -c user.email=c0117-fake@example.invalid commit -q -m"
 	return table.concat({
@@ -47,7 +54,7 @@ function fakecli.script(cli: string): string
 		'{ echo "'
 			.. cli
 			.. ' step=$step mode=$mode cwd=$(pwd -P)"; echo "args=$*"; echo "dir=$ZN_DISPATCH_DIR"; '
-			.. 'echo "path0=${PATH%%:*}"; echo "token=${GH_TOKEN:-} ${GITHUB_TOKEN:-}"; echo "ghdir=${GH_CONFIG_DIR:-}"; echo "broker=${ZN_PUBLISH_BROKER:-}"; echo "bashmax=${BASH_MAX_TIMEOUT_MS:-}"; echo "zncli=${ZN_CLI:-} zndcli=${ZN_DISPATCH_CLI:-}"; } >> "$FAKE_DIR/log"',
+			.. 'echo "path0=${PATH%%:*}"; echo "token=${GH_TOKEN:-} ${GITHUB_TOKEN:-}"; echo "ghdir=${GH_CONFIG_DIR:-}"; echo "broker=${ZN_PUBLISH_BROKER:-}"; echo "bashmax=${BASH_MAX_TIMEOUT_MS:-}"; echo "zncli=${ZN_CLI:-} zndcli=${ZN_DISPATCH_CLI:-}"; echo "sessions=${ANTIGRAVITY_CONVERSATION_ID:-}/${CLAUDE_CODE_SESSION_ID:-}/${KIMI_SESSION_ID:-}/${GROK_SESSION_ID:-}"; } >> "$FAKE_DIR/log"',
 		'case "$mode" in',
 		"ok) " .. ok .. " ;;",
 		"quota) " .. quota .. " ;;",
@@ -152,7 +159,7 @@ function fakecli.new(name: string, seed: { [string]: string }): Harness
 	local bin, fakes = `{f.base}/bin`, `{f.base}/fakes`
 	fs.writeDir(bin)
 	fs.writeDir(fakes)
-	for _, cli in { "claude", "grok", "agent" } do
+	for _, cli in { "claude", "grok", "agent", "agy" } do
 		fs.writeFile(`{bin}/{cli}`, fakecli.script(cli))
 		process.exec("chmod", { "+x", `{bin}/{cli}` })
 	end

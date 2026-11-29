@@ -315,14 +315,14 @@ func (c *Core) register(r Request, start string) Reply {
 	// before a session change can replace that worker. The model arrives as `<id>` or `<id> (declared)`; the mark is kept
 	// apart, so both spellings of one id are one model, and once a process's model is marked declared it stays marked. The
 	// same process naming no model (an engine from before f0421 S1a, or one that could not read the table) keeps the
-	// recorded model; only another model is refused, whatever the session id. A check of the variable, not a lock.
+	// recorded model; only another model is refused, whatever the session id. A check of what the session reports, not a lock.
 	model, declared := splitModel(r.Model)
 	if prev := c.workers[id]; prev != nil && prev.CLI == r.CLI && prev.PID == r.PID && sameStart(prev.Start, start) &&
 		prev.Model != "" {
 		if model != "" && model != prev.Model {
 			return c.refuse("model", "worker "+id+" registered running "+prev.Model+" and is asked to run "+model+
-				": a session's model is fixed when it registers; ask the person to start a new terminal with ZN_MODEL set to "+
-				model, nil)
+				": a session's model is fixed when it registers; switch the session back to "+prev.Model+
+				", or start a new terminal on "+model, nil)
 		}
 		model, declared = prev.Model, declared || prev.Declared
 	}

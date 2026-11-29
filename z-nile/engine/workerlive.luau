@@ -159,7 +159,8 @@ local function currentEnv(): { [string]: string? }
 		KIMI_SESSION_ID = process.env.KIMI_SESSION_ID,
 		GROK_SESSION_ID = process.env.GROK_SESSION_ID,
 		ZN_ACCOUNT = process.env.ZN_ACCOUNT,
-		ZN_MODEL = process.env.ZN_MODEL,
+		ANTIGRAVITY_CONVERSATION_ID = process.env.ANTIGRAVITY_CONVERSATION_ID,
+		ANTIGRAVITY_APP_DATA_DIR = process.env.ANTIGRAVITY_APP_DATA_DIR,
 		ZN_WORKER_PID = process.env.ZN_WORKER_PID,
 		ZN_DISPATCH = process.env.ZN_DISPATCH,
 	}
@@ -223,9 +224,10 @@ function workerlive.layersAtMain(): { any }?
 end
 
 -- The activity/level pairs this CLI can deliver (what `./zn model --can` prints), or none when the models file cannot be read.
--- `env` and `layersOf` are given by a spec. A CLI that runs several models (agy) is registered with what its session's model
--- delivers (ZN_MODEL); with none named, or one it does not hold, the list is empty and the second value is the plain line. The
--- third value is the model the session names, when the CLI needs one (f0421 slice 3: the registration records it).
+-- `env` and `layersOf` are given by a spec. A CLI that runs several models (agy) is registered with what it delivers on its
+-- session's model and, f0459, every activity it hands to `./zn dispatch` on its others (models.delegated); with no model read
+-- from its transcript, or one it does not hold, the list is empty and the second value is the plain line. The third value is
+-- the model the session runs, when the CLI needs one (f0421 slice 3: the registration records it).
 function workerlive.canFor(
 	cli: string,
 	env: { [string]: any }?,
@@ -249,8 +251,8 @@ function workerlive.canFor(
 	return list :: { string }, problem :: string?, model :: string?
 end
 
--- f0421 slice 3: the registration's arguments. A session's model (ZN_MODEL) is sent with it, marked `(declared)` when no
--- session file the engine reads names it (models.SESSION_READ), and the daemon fixes it for the worker's life.
+-- f0421 slice 3: the registration's arguments. A session's model is sent with it, marked `(declared)` when no session file
+-- the engine reads names it (models.SESSION_READ), and the daemon fixes it for the worker's life.
 function workerlive.registerArgs(
 	me: { cli: string, pid: number },
 	can: { string },

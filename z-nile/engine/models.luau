@@ -270,9 +270,23 @@ function models.unsplit(family: string): string?
 	end
 	return nil
 end
--- The CLIs whose session files name the model the session runs (sessions.luau reads claude's and grok's): a model a session
--- of any other CLI names in ZN_MODEL is only declared.
-models.SESSION_READ = { claude = true, grok = true } :: { [string]: boolean }
+-- The CLIs whose session files name the model the session runs (sessions.luau reads claude's, grok's and, f0459, agy's
+-- transcript.jsonl): a model a row of any other CLI names is only declared.
+models.SESSION_READ = { claude = true, grok = true, agy = true } :: { [string]: boolean }
+-- f0459: the step `./zn dispatch` runs for each activity it can deliver headless, the one definition (the guard's refusal
+-- and `./zn model`'s delegation both print it). An answer uses its writer's step; idea, idea-challenge and approve have none.
+models.DISPATCH_STEP = {
+	design = { step = "z-design", raft = false },
+	["design-review"] = { step = "zz-review", mode = "design", raft = false },
+	raft = { step = "z-raft", raft = true },
+	["raft-review"] = { step = "zz-review", mode = "raft", raft = true },
+	code = { step = "z-code", raft = true },
+	["final-review"] = { step = "zz-review", mode = "final", raft = true },
+} :: { [string]: { step: string, mode: string?, raft: boolean } }
+-- f0459: the CLIs with no subagents whose session hands an activity on another of their models to
+-- `./zn dispatch <step> <id> --cli <cli>` (models.DISPATCH_STEP), so `./zn model`, `--can` and `work next` give it every
+-- activity it delivers on any of its models. Only a CLI whose session's model the engine reads (SESSION_READ) may be one.
+models.DELEGATES = { agy = true } :: { [string]: boolean }
 -- an entry's id: its model, and its effort when the entry states one apart (the ledger's id, `models.id`)
 local function entryId(s: Setting): string
 	local model = s.model :: string
@@ -1716,12 +1730,26 @@ local function resolveIn(
 		session ~= nil
 		and not cfg.legacy
 		and not models.hasSubagents(cli)
+		and not models.delegated(cli, activity)
 		and spec.model ~= session
 		and #modelsIn(cfg, layers, cli) > 1
 	then
 		return nil, `this session runs {session}, and {activity} on {cli} needs {spec.model}`
 	end
 	return spec, nil
+end
+
+-- f0459: the activity whose setting and dispatch step an answer, trace or fix takes (its writer's), else the activity.
+function models.writerOf(activity: string): string
+	return WRITER_OF[activity] or activity
+end
+
+-- f0459: whether a session of `cli` on another of its models hands `activity` to `./zn dispatch` (an answer by its writer's).
+function models.delegated(cli: string, activity: string): boolean
+	local named = models.writerOf(activity)
+	return models.DELEGATES[cli] == true
+		and models.SESSION_READ[cli] == true
+		and models.DISPATCH_STEP[named] ~= nil
 end
 
 -- A level, or nil and the problem naming it (nil is normal).
@@ -1888,7 +1916,12 @@ function models.waiting(layers: { Layer }, activity: string, level: rounds.Level
 	for _, cli in models.deliverers(layers, activity, lvl) do
 		-- a CLI that runs several models, one per session, is a worker running the model this activity needs
 		local spec = if cfg.legacy then nil else resolveIn(cfg, layers, cli, activity, lvl, nil, nil)
-		if spec ~= nil and not models.hasSubagents(cli) and #modelsIn(cfg, layers, cli) > 1 then
+		if
+			spec ~= nil
+			and not models.hasSubagents(cli)
+			and not models.delegated(cli, activity)
+			and #modelsIn(cfg, layers, cli) > 1
+		then
 			table.insert(who, `{cli} running {spec.model}`)
 		else
 			table.insert(who, cli)

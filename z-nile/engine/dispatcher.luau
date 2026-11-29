@@ -1218,6 +1218,11 @@ function dispatcher.modelStep(
 		-- the CLI that runs this step: a `./zn model` or a nested dispatch in it reads it (f0421 step 6)
 		ZN_CLI = picked.cli,
 	}
+	-- f0459: no session's variable reaches a step from the shell that started it (an agy session's conversation would
+	-- otherwise be read as the step's): the CLI that runs the step sets its own for what it starts
+	for _, pair in require("./modelcmd").SESSION_VARS do
+		env[pair[1]] = ""
+	end
 	-- the choice the person made for this run (--cli, or ZN_CLI) goes down to a review the step starts
 	local chosen = dispatcher.explicitCli()
 	if chosen then
