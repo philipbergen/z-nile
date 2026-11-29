@@ -24,10 +24,15 @@ end
 return t.spec("f0459 no session-model variable", function(it)
 	it("AC2: no tracked file of z-nile, AGENTS.md or .models.toml mentions the variable", function()
 		local root = top()
-		local listed = process.exec("git", { "-C", root, "ls-files", "z-nile", "AGENTS.md", ".models.toml" }).stdout
+		local listed =
+			process.exec("git", { "-C", root, "ls-files", "z-nile", "AGENTS.md", ".models.toml" }).stdout
 		local hits: { string } = {}
 		for path in string.gmatch(listed, "[^\n]+") do
-			if not skipped(path) and not string.find(path, "%.png$") and not string.find(path, "^z%-nile/vendor/") then
+			if
+				not skipped(path)
+				and not string.find(path, "%.png$")
+				and not string.find(path, "^z%-nile/vendor/")
+			then
 				local grep = process.exec("grep", { "-lF", "--", NEEDLE, `{root}/{path}` })
 				if grep.ok then
 					table.insert(hits, path)
@@ -37,19 +42,22 @@ return t.spec("f0459 no session-model variable", function(it)
 		t.expect(hits).toEqual({})
 	end)
 
-	it("AC2: modelcmd has no session-model variable, and the runner clears the two agy session variables instead", function()
-		local M: any = modelcmd
-		t.expect(M.MODEL_VAR).toBe(nil)
-		local cleared: { [string]: boolean } = {}
-		for _, name in fence.CLI_VARS do
-			cleared[name] = true
+	it(
+		"AC2: modelcmd has no session-model variable, and the runner clears the two agy session variables instead",
+		function()
+			local M: any = modelcmd
+			t.expect(M.MODEL_VAR).toBe(nil)
+			local cleared: { [string]: boolean } = {}
+			for _, name in fence.CLI_VARS do
+				cleared[name] = true
+			end
+			t.expect(cleared[NEEDLE]).toBe(nil)
+			t.expect(cleared.ANTIGRAVITY_CONVERSATION_ID).toBe(true)
+			t.expect(cleared.ANTIGRAVITY_APP_DATA_DIR).toBe(true)
+			-- every variable that names a CLI is cleared (the existing tie, now with agy's)
+			for _, pair in modelcmd.SESSION_VARS do
+				t.expect(cleared[pair[1]]).toBe(true)
+			end
 		end
-		t.expect(cleared[NEEDLE]).toBe(nil)
-		t.expect(cleared.ANTIGRAVITY_CONVERSATION_ID).toBe(true)
-		t.expect(cleared.ANTIGRAVITY_APP_DATA_DIR).toBe(true)
-		-- every variable that names a CLI is cleared (the existing tie, now with agy's)
-		for _, pair in modelcmd.SESSION_VARS do
-			t.expect(cleared[pair[1]]).toBe(true)
-		end
-	end)
+	)
 end)

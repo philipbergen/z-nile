@@ -33,37 +33,46 @@ return t.spec("f0459 the agy lineup", function(it)
 		t.expect(alias("ultra")).toBe("gemini-4-carbon-high")
 	end)
 
-	it("AC5: the reviews take neon-high (light) and argon-high (heavy), and a risky review takes carbon-high", function()
-		local l = root()
-		t.expect(pick(l, "agy", "final-review", "easy")).toBe("gemini-4-neon-high")
-		t.expect(pick(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-high")
-		t.expect(pick(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-high")
-		t.expect(pick(l, "agy", "design-review", "normal")).toBe("gemini-4-argon-high")
-		t.expect(pick(l, "agy", "raft-review", "easy")).toBe("gemini-4-neon-high")
-		t.expect(pick(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-carbon-high")
-	end)
-
-	it("AC5: the writers take flash, hydrogen-high and hydrogen-xhigh by risk, and idea stays heavy", function()
-		local l = root()
-		t.expect(pick(l, "agy", "design", "easy")).toBe("gemini-3.8-flash-high")
-		t.expect(pick(l, "agy", "code", "normal")).toBe("gemini-4-hydrogen-high")
-		t.expect(pick(l, "agy", "raft", "risky")).toBe("gemini-4-hydrogen-xhigh")
-		for _, level in { "easy", "normal", "risky" } do
-			t.expect(pick(l, "agy", "idea", level)).toBe("gemini-4-hydrogen-xhigh")
+	it(
+		"AC5: the reviews take neon-high (light) and argon-high (heavy), and a risky review takes carbon-high",
+		function()
+			local l = root()
+			t.expect(pick(l, "agy", "final-review", "easy")).toBe("gemini-4-neon-high")
+			t.expect(pick(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-high")
+			t.expect(pick(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-high")
+			t.expect(pick(l, "agy", "design-review", "normal")).toBe("gemini-4-argon-high")
+			t.expect(pick(l, "agy", "raft-review", "easy")).toBe("gemini-4-neon-high")
+			t.expect(pick(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-carbon-high")
 		end
-	end)
+	)
 
-	it("AC5: the table holds exactly the six ids, none at medium effort, so a session on any of them is a model of agy", function()
-		local held = models.modelsOf(root(), "agy")
-		t.expect(held).toEqual({
-			"gemini-3.8-flash-high",
-			"gemini-4-argon-high",
-			"gemini-4-carbon-high",
-			"gemini-4-hydrogen-high",
-			"gemini-4-hydrogen-xhigh",
-			"gemini-4-neon-high",
-		})
-	end)
+	it(
+		"AC5: the writers take flash, hydrogen-high and hydrogen-xhigh by risk, and idea stays heavy",
+		function()
+			local l = root()
+			t.expect(pick(l, "agy", "design", "easy")).toBe("gemini-3.8-flash-high")
+			t.expect(pick(l, "agy", "code", "normal")).toBe("gemini-4-hydrogen-high")
+			t.expect(pick(l, "agy", "raft", "risky")).toBe("gemini-4-hydrogen-xhigh")
+			for _, level in { "easy", "normal", "risky" } do
+				t.expect(pick(l, "agy", "idea", level)).toBe("gemini-4-hydrogen-xhigh")
+			end
+		end
+	)
+
+	it(
+		"AC5: the table holds exactly the six ids, none at medium effort, so a session on any of them is a model of agy",
+		function()
+			local held = models.modelsOf(root(), "agy")
+			t.expect(held).toEqual({
+				"gemini-3.8-flash-high",
+				"gemini-4-argon-high",
+				"gemini-4-carbon-high",
+				"gemini-4-hydrogen-high",
+				"gemini-4-hydrogen-xhigh",
+				"gemini-4-neon-high",
+			})
+		end
+	)
 
 	it("AC5: another CLI's aliases are unchanged", function()
 		local l = root()

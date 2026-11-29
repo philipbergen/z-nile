@@ -39,13 +39,16 @@ local function run(mode: string?): (any, boolean, string)
 end
 
 return t.spec("f0459 the fake agy", function(it)
-	it("AC4: the fake agy prints a stream its adapter counts (input + output of the step, cache reads out) and names its conversation", function()
-		local acc, ok = run(nil)
-		t.expect(ok).toBe(true)
-		t.expect(adapters.tokens(acc)).toBe(411)
-		t.expect(acc.session).toBe("fake-conversation")
-		t.expect((adapters.finish(acc, ok, "", "agy-cli"))).toBe("ok")
-	end)
+	it(
+		"AC4: the fake agy prints a stream its adapter counts (input + output of the step, cache reads out) and names its conversation",
+		function()
+			local acc, ok = run(nil)
+			t.expect(ok).toBe(true)
+			t.expect(adapters.tokens(acc)).toBe(411)
+			t.expect(acc.session).toBe("fake-conversation")
+			t.expect((adapters.finish(acc, ok, "", "agy-cli"))).toBe("ok")
+		end
+	)
 
 	it("AC4: its quota mode ends as quota and its fail mode ends as failed", function()
 		local qa, qok, qerr = run("quota")

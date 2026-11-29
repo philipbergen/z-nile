@@ -5,8 +5,8 @@
 -- reader over a fixture folder under .cache. Nothing here sets or reads the session-model variable that f0421 had.
 local agentenv = require("@znile/engine/agentenv")
 local fs = require("@lune/fs")
-local models = require("@znile/engine/models")
 local modelcmd = require("@znile/engine/modelcmd")
+local models = require("@znile/engine/models")
 local process = require("@lune/process")
 local sessionread = require("@znile/engine/sessionread")
 local sessions = require("@znile/engine/sessions")
@@ -82,31 +82,40 @@ return t.spec("f0459 the agy session reader", function(it)
 		t.expect(S.agy(USER .. "\n", "1970-01-01T00:00:00.000Z", "9999-12-31T23:59:59.999Z")).toBe(nil)
 	end)
 
-	it("AC1: the transcript path is built from the two session variables, and refuses an id that is a path", function()
-		t.expect(R.agyPath({ ANTIGRAVITY_APP_DATA_DIR = "/d", ANTIGRAVITY_CONVERSATION_ID = CONV })).toBe(
-			`/d/brain/{CONV}/.system_generated/logs/transcript.jsonl`
-		)
-		t.expect(R.agyPath({ ANTIGRAVITY_CONVERSATION_ID = CONV })).toBe(nil)
-		t.expect(R.agyPath({ ANTIGRAVITY_APP_DATA_DIR = "/d" })).toBe(nil)
-		t.expect(R.agyPath({ ANTIGRAVITY_APP_DATA_DIR = "/d", ANTIGRAVITY_CONVERSATION_ID = "../../etc" })).toBe(nil)
-		t.expect(R.agyPath({ ANTIGRAVITY_APP_DATA_DIR = "d", ANTIGRAVITY_CONVERSATION_ID = CONV })).toBe(nil)
-	end)
+	it(
+		"AC1: the transcript path is built from the two session variables, and refuses an id that is a path",
+		function()
+			t.expect(R.agyPath({ ANTIGRAVITY_APP_DATA_DIR = "/d", ANTIGRAVITY_CONVERSATION_ID = CONV }))
+				.toBe(`/d/brain/{CONV}/.system_generated/logs/transcript.jsonl`)
+			t.expect(R.agyPath({ ANTIGRAVITY_CONVERSATION_ID = CONV })).toBe(nil)
+			t.expect(R.agyPath({ ANTIGRAVITY_APP_DATA_DIR = "/d" })).toBe(nil)
+			t.expect(
+				R.agyPath({ ANTIGRAVITY_APP_DATA_DIR = "/d", ANTIGRAVITY_CONVERSATION_ID = "../../etc" })
+			)
+				.toBe(nil)
+			t.expect(R.agyPath({ ANTIGRAVITY_APP_DATA_DIR = "d", ANTIGRAVITY_CONVERSATION_ID = CONV }))
+				.toBe(nil)
+		end
+	)
 
-	it("AC1: the edge reader gives the live model, and says why it cannot when the file is missing or names none", function()
-		local env = fixture("live", TEXT)
-		local model, why = R.agyModel(env)
-		t.expect(model).toBe("gemini-4-hydrogen-high")
-		t.expect(why).toBe(nil)
-		local none, why2 = R.agyModel(fixture("missing", nil))
-		t.expect(none).toBe(nil)
-		t.expect(string.find(why2 :: string, "transcript.jsonl", 1, true) ~= nil).toBe(true)
-		local empty, why3 = R.agyModel(fixture("nomodel", USER .. "\n"))
-		t.expect(empty).toBe(nil)
-		t.expect(string.find(why3 :: string, "names no model", 1, true) ~= nil).toBe(true)
-		local unset, why4 = R.agyModel({})
-		t.expect(unset).toBe(nil)
-		t.expect(string.find(why4 :: string, "ANTIGRAVITY_CONVERSATION_ID", 1, true) ~= nil).toBe(true)
-	end)
+	it(
+		"AC1: the edge reader gives the live model, and says why it cannot when the file is missing or names none",
+		function()
+			local env = fixture("live", TEXT)
+			local model, why = R.agyModel(env)
+			t.expect(model).toBe("gemini-4-hydrogen-high")
+			t.expect(why).toBe(nil)
+			local none, why2 = R.agyModel(fixture("missing", nil))
+			t.expect(none).toBe(nil)
+			t.expect(string.find(why2 :: string, "transcript.jsonl", 1, true) ~= nil).toBe(true)
+			local empty, why3 = R.agyModel(fixture("nomodel", USER .. "\n"))
+			t.expect(empty).toBe(nil)
+			t.expect(string.find(why3 :: string, "names no model", 1, true) ~= nil).toBe(true)
+			local unset, why4 = R.agyModel({})
+			t.expect(unset).toBe(nil)
+			t.expect(string.find(why4 :: string, "ANTIGRAVITY_CONVERSATION_ID", 1, true) ~= nil).toBe(true)
+		end
+	)
 
 	it("AC1: a /model change in the middle of the session is seen at the next read", function()
 		local env = fixture("switch", table.concat({ USER, A }, "\n") .. "\n")
@@ -118,32 +127,43 @@ return t.spec("f0459 the agy session reader", function(it)
 		t.expect((R.agyModel(env))).toBe("gemini-4-hydrogen-high")
 	end)
 
-	it("AC1: ANTIGRAVITY_CONVERSATION_ID names agy, the markers stay, and agy is a CLI whose session file is read", function()
-		t.expect(M.cliOf(nil, { ANTIGRAVITY_CONVERSATION_ID = CONV })).toBe("agy")
-		-- a claude session started from an agy shell inherits both: a problem naming them, never a guess
-		local cli, problem = M.cliOf(nil, { ANTIGRAVITY_CONVERSATION_ID = CONV, CLAUDE_CODE_SESSION_ID = "x" })
-		t.expect(cli).toBe(nil)
-		t.expect(string.find(problem :: string, "ANTIGRAVITY_CONVERSATION_ID", 1, true) ~= nil).toBe(true)
-		t.expect(M.cliOf(nil, { ANTIGRAVITY_CONVERSATION_ID = CONV, ZN_CLI = "claude" })).toBe("claude")
-		t.expect(models.SESSION_READ.agy).toBe(true)
-		t.expect(agentenv.firstSet({ ANTIGRAVITY_AGENT = "1" }, agentenv.MARKERS)).toBe("ANTIGRAVITY_AGENT")
-	end)
+	it(
+		"AC1: ANTIGRAVITY_CONVERSATION_ID names agy, the markers stay, and agy is a CLI whose session file is read",
+		function()
+			t.expect(M.cliOf(nil, { ANTIGRAVITY_CONVERSATION_ID = CONV })).toBe("agy")
+			-- a claude session started from an agy shell inherits both: a problem naming them, never a guess
+			local cli, problem =
+				M.cliOf(nil, { ANTIGRAVITY_CONVERSATION_ID = CONV, CLAUDE_CODE_SESSION_ID = "x" })
+			t.expect(cli).toBe(nil)
+			t.expect(string.find(problem :: string, "ANTIGRAVITY_CONVERSATION_ID", 1, true) ~= nil).toBe(true)
+			t.expect(M.cliOf(nil, { ANTIGRAVITY_CONVERSATION_ID = CONV, ZN_CLI = "claude" })).toBe("claude")
+			t.expect(models.SESSION_READ.agy).toBe(true)
+			t.expect(agentenv.firstSet({ ANTIGRAVITY_AGENT = "1" }, agentenv.MARKERS))
+				.toBe("ANTIGRAVITY_AGENT")
+		end
+	)
 
-	it("AC1: sessionModel reads the transcript for agy, and a model outside the table is refused with the table's own ids", function()
-		local env = fixture("table", TEXT)
-		local model, why = M.sessionModel(env, layers(), "agy")
-		t.expect(model).toBe("gemini-4-hydrogen-high")
-		t.expect(why).toBe(nil)
-		local carbon = fixture("carbon", table.concat({ USER, A }, "\n") .. "\n")
-		t.expect((M.sessionModel(carbon, layers(), "agy"))).toBe("gemini-4-carbon-high")
-		local off = fixture("off", step("2026-11-27T19:30:50Z", "gemini-4-neon-medium", 1, 1, 0) .. "\n")
-		local named, problem = M.sessionModel(off, layers(), "agy")
-		t.expect(named).toBe(nil)
-		t.expect(string.find(problem :: string, "gemini-4-neon-medium is not a model of agy", 1, true) ~= nil).toBe(true)
-		t.expect(string.find(problem :: string, "gemini-4-hydrogen-xhigh", 1, true) ~= nil).toBe(true)
-		-- a CLI whose table holds one model needs no reading
-		t.expect(M.sessionModel(env, layers(), "claude")).toBe(nil)
-	end)
+	it(
+		"AC1: sessionModel reads the transcript for agy, and a model outside the table is refused with the table's own ids",
+		function()
+			local env = fixture("table", TEXT)
+			local model, why = M.sessionModel(env, layers(), "agy")
+			t.expect(model).toBe("gemini-4-hydrogen-high")
+			t.expect(why).toBe(nil)
+			local carbon = fixture("carbon", table.concat({ USER, A }, "\n") .. "\n")
+			t.expect((M.sessionModel(carbon, layers(), "agy"))).toBe("gemini-4-carbon-high")
+			local off = fixture("off", step("2026-11-27T19:30:50Z", "gemini-4-neon-medium", 1, 1, 0) .. "\n")
+			local named, problem = M.sessionModel(off, layers(), "agy")
+			t.expect(named).toBe(nil)
+			t.expect(
+				string.find(problem :: string, "gemini-4-neon-medium is not a model of agy", 1, true) ~= nil
+			)
+				.toBe(true)
+			t.expect(string.find(problem :: string, "gemini-4-hydrogen-xhigh", 1, true) ~= nil).toBe(true)
+			-- a CLI whose table holds one model needs no reading
+			t.expect(M.sessionModel(env, layers(), "claude")).toBe(nil)
+		end
+	)
 
 	it("AC1: the worker's registration carries the transcript's model bare, never marked declared", function()
 		local env = fixture("worker", TEXT)
