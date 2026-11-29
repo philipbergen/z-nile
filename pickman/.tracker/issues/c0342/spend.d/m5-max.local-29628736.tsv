@@ -1,2 +1,4 @@
 when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-27 17:08	design-review-001	0	0	design-review		gemini-4-argon-high					tokens,ai
+2026-11-27 22:14	4 runs	0	0	other			937.990	23.630			tokens,ai
+2026-11-29 21:50	design-review-002	0	0	design-review		gemini-4-argon-high					tokens,ai
