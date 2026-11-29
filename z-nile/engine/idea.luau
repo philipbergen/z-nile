@@ -340,8 +340,8 @@ function idea.frontKey(doc: string): string?
 	return string.match(doc, "\nidea:%s*([%w%-]+)")
 end
 
--- The model's words out of a CLI stream: plain lines, a claude `result` string, and assistant text blocks.
--- Usage lines stay out. This is what `parseDraft` and `parseReview` read.
+-- The model's words out of a CLI stream: plain lines, a claude `result` string, assistant text blocks,
+-- and an agy `result` response. Usage lines stay out. This is what `parseDraft` and `parseReview` read.
 function idea.prose(stdout: string): string
 	local parts: { string } = {}
 	local function keep(text: string)
@@ -375,6 +375,14 @@ function idea.prose(stdout: string): string
 								keep(block.text)
 							end
 						end
+					end
+				elseif j.event == "result" then
+					if
+						type(j.result) == "table"
+						and j.result.status == "SUCCESS"
+						and type(j.result.response) == "string"
+					then
+						keep(j.result.response)
 					end
 				end
 			end

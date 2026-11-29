@@ -388,4 +388,25 @@ fallbacks = []
 		t.expect(has(open, "disputed: The solution already says the card stays visible.")).toBe(true)
 		t.expect(has(open, "- idea-review-001 F1:")).toBe(false)
 	end)
+
+	it("prose extracts agy result response on SUCCESS and yields empty on other status", function()
+		local multiLineAgyStream = table.concat({
+			[[{"event":"init","session_id":"s-1"}]],
+			[[{"event":"step_update","step_update":{"step_type":"agent_response","text_delta":"chunk"}}]],
+			[[{"event":"result","result":{"conversation_id":"c-1","status":"SUCCESS","response":"The board hides a finished card.\n\nMore details.","duration_seconds":1.5}}]],
+		}, "\n")
+		t.expect(idea.prose(multiLineAgyStream)).toBe("The board hides a finished card.\n\nMore details.")
+
+		local errorWithResponse =
+			[[{"event":"result","result":{"conversation_id":"c-1","status":"ERROR","response":"should not leak","error":"something went wrong"}}]]
+		t.expect(idea.prose(errorWithResponse)).toBe("")
+
+		local cancelledWithResponse =
+			[[{"event":"result","result":{"conversation_id":"c-1","status":"CANCELLED","response":"should not leak"}}]]
+		t.expect(idea.prose(cancelledWithResponse)).toBe("")
+
+		local nonResultEventWithSuccess =
+			[[{"event":"step_update","result":{"status":"SUCCESS","response":"should not leak"}}]]
+		t.expect(idea.prose(nonResultEventWithSuccess)).toBe("")
+	end)
 end)

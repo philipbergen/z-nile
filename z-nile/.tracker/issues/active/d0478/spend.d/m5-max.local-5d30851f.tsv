@@ -1,0 +1,30 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-29 17:02	1 spec	0	0	test			22.386	30.680		22.386	tokens,ai
+2026-11-29 17:02	1 spec	0	0	test			20.161	14.400		20.161	tokens,ai
+2026-11-29 17:02	d0478: test agy result prose extraction	9	0	build							tokens,wall,cpu,ai
+2026-11-29 17:04	affected	0	0	test			68.661	259.160		68.661	tokens,ai
+2026-11-29 17:04	1 spec	0	0	test			20.416	14.760		20.416	tokens,ai
+2026-11-29 17:05	d0478: read agy result in idea.prose	10	2	build							tokens,wall,cpu,ai
+2026-11-29 17:05	1 spec	0	0	test			20.371	14.550		20.371	tokens,ai
+2026-11-29 17:06	1 spec	0	0	test			20.012	14.550		20.012	tokens,ai
+2026-11-29 17:07	11 specs	0	0	test			62.880	207.130		62.880	tokens,ai
+2026-11-29 17:07	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-29 17:08	affected	0	0	test			71.128	280.650		71.128	tokens,ai
+2026-11-29 17:09	1 spec	0	0	test			20.658	14.950		20.658	tokens,ai
+2026-11-29 17:09	1 spec	0	0	test			1.442	0.900		1.442	tokens,ai
+2026-11-29 17:09	1 spec	0	0	test			1.457	0.900		1.457	tokens,ai
+2026-11-29 17:09	R0162: addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-11-29 17:12	1 spec	0	0	test			20.201	14.500		20.201	tokens,ai
+2026-11-29 17:13	affected	0	0	test			71.124	277.210		71.124	tokens,ai
+2026-11-29 17:14	1 spec	0	0	test			1.437	0.890		1.437	tokens,ai
+2026-11-29 17:18	R0162: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-11-29 17:19	1 spec	0	0	test			20.467	14.470		20.467	tokens,ai
+2026-11-29 17:20	affected	0	0	test			71.139	274.340		71.139	tokens,ai
+2026-11-29 17:21	d0478: test agy result non-SUCCESS with response and stream lines	18	6	code-review							tokens,wall,cpu,ai
+2026-11-29 17:23	1 spec	0	0	test			20.344	14.490		20.344	tokens,ai
+2026-11-29 17:24	11 specs	0	0	test			62.088	204.590		62.088	tokens,ai
+2026-11-29 17:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-29 17:25	R0162: trace, final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-11-29 17:26	1 spec	0	0	test			20.394	14.500		20.394	tokens,ai
+2026-11-29 17:27	11 specs	0	0	test			62.909	205.170		62.909	tokens,ai
+2026-11-29 17:27	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
