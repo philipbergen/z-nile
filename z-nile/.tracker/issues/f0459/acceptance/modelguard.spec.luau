@@ -118,25 +118,92 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 	)
 
 	it(
-		"AC6: a final review's file passes on the dispatcher's record of its model and the commit's --model, else names the review's dispatch",
+		"AC6: a final review's file passes, with --phase code-review, on the model the dispatcher recorded for it on any CLI, and each refusal names its own way out",
 		function()
-			local base = { command = "commit-final-review", id = "R0001", expected = "gemini-4-argon-high" }
-			local recorded = facts(base)
-			recorded.recorded = "gemini-4-argon-high"
-			recorded.flag = "gemini-4-argon-high"
-			t.expect(G.check(recorded)).toBe(nil)
+			local base = {
+				command = "commit-final-review",
+				id = "R0001",
+				expected = "gemini-4-argon-high",
+				phase = "code-review",
+				review = "final-review-001",
+			}
+			-- design-review-002 F3: a reviewer the dispatcher ran on another CLI is the record's, not agy's table's
+			local claude = facts(base)
+			claude.recorded = "claude-opus-5-5"
+			claude.flag = "claude-opus-5-5"
+			t.expect(G.check(claude)).toBe(nil)
+			local agyReview = facts(base)
+			agyReview.recorded = "gemini-4-argon-high"
+			agyReview.flag = "gemini-4-argon-high"
+			t.expect(G.check(agyReview)).toBe(nil)
+			-- no record: remove the file (a further review is refused while it is there), then the dispatch
 			local noRecord = facts(base)
 			noRecord.flag = "gemini-4-argon-high"
-			t.expect(has(G.check(noRecord), "./zn dispatch zz-review R0001 --mode final --cli agy"))
-				.toBe(true)
+			local why = G.check(noRecord)
+			t.expect(
+				has(
+					why,
+					"no dispatched review recorded final-review-001: remove the file, then run ./zn dispatch zz-review R0001 --mode final --cli agy"
+				)
+			).toBe(true)
+			-- a record and another --model: the record's model is the way out
 			local wrongFlag = facts(base)
-			wrongFlag.recorded = "gemini-4-argon-high"
+			wrongFlag.recorded = "claude-opus-5-5"
 			wrongFlag.flag = "gemini-4-neon-high"
-			t.expect(G.check(wrongFlag) ~= nil).toBe(true)
+			t.expect(has(G.check(wrongFlag), "commit it with --model claude-opus-5-5")).toBe(true)
+			-- another phase: the review's file is refused, whatever the record says
+			local build = facts(base)
+			build.phase = "build"
+			build.recorded = "claude-opus-5-5"
+			build.flag = "claude-opus-5-5"
+			t.expect(has(G.check(build), "is committed with --phase code-review")).toBe(true)
 			-- a session on the review's own model files it itself
 			local own = facts(base)
 			own.session = "gemini-4-argon-high"
 			t.expect(G.check(own)).toBe(nil)
+		end
+	)
+
+	it(
+		"AC6: on a layer branch the layer issue's model and the raft's both pass, and a refusal names both",
+		function()
+			local layer = facts({
+				command = "commit-build",
+				id = "f0001",
+				raft = "R0001",
+				expected = "gemini-3.8-flash-high",
+				also = "gemini-4-hydrogen-high",
+			})
+			layer.session = "gemini-3.8-flash-high"
+			t.expect(G.check(layer)).toBe(nil)
+			layer.session = "gemini-4-hydrogen-high"
+			t.expect(G.check(layer)).toBe(nil)
+			layer.session = OTHER
+			t.expect(
+				has(
+					G.check(layer),
+					"code for f0001 runs on gemini-3.8-flash-high (the layer's) or gemini-4-hydrogen-high (the raft's)"
+				)
+			).toBe(true)
+		end
+	)
+
+	it(
+		"AC6: an answer, trace or fix is dispatched as its writer's step, and a z-design or z-raft step's claim is given back first",
+		function()
+			t.expect(G.dispatchLine("trace", "R0001", "R0001")).toBe("./zn dispatch z-code R0001 --cli agy")
+			t.expect(G.dispatchLine("fix", "c0010", "R0001")).toBe("./zn dispatch z-code R0001 --cli agy")
+			t.expect(G.dispatchLine("design-answer", "f0459", nil))
+				.toBe("./zn dispatch z-design f0459 --cli agy")
+			t.expect(G.giveBack("design", "f0459", nil)).toBe("./zn status f0459 new")
+			t.expect(G.giveBack("design-answer", "f0459", nil)).toBe("./zn status f0459 new")
+			t.expect(G.giveBack("raft", "R0001", "R0001")).toBe("./zn release R0001")
+			t.expect(G.giveBack("code", "c0010", "R0001")).toBe(nil)
+			t.expect(G.giveBack("final-review", "R0001", "R0001")).toBe(nil)
+			local rafting =
+				G.check(facts({ session = OTHER, command = "status-raft-prepared", id = "R0001" }))
+			t.expect(has(rafting, "give the claim back with ./zn release R0001")).toBe(true)
+			t.expect(has(rafting, ".worktree/raft-r0001 from origin/main's raft documents")).toBe(true)
 		end
 	)
 

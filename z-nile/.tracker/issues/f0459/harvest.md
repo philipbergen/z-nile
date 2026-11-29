@@ -15,3 +15,9 @@
 - design-review-001 F15 (erred zz-test, upstream z-design): zz-test/absence-scans-cover-every-form
 - design-review-001 F16 (erred z-design): z-design/compare-stamps-as-times
 - note a sequestered case passed for the wrong reason: a nil in a Luau table literal left the facts helper's default in place (found by running the specs on the prototype) (erred zz-test): zz-test/nil-in-a-table-literal-sets-nothing
+- design-review-002 F1 (erred z-design): z-design/spec-design-correspondence
+- note design-review-002 F1 the reviewer named a testing lesson too: every entry of the step table was not run through ./zn model (erred zz-test): zz-test/seed-every-enumerated-case
+- design-review-002 F2 (erred zz-test, upstream z-design): zz-test/pin-call-site-arguments
+- design-review-002 F3 (erred z-design, upstream zz-review): z-design/refusals-name-a-way-out-that-works
+- design-review-002 F4 (erred z-design): z-design/refusals-name-a-way-out-that-works
+- design-review-002 F5 (erred z-design, upstream zz-review): z-design/a-guard-matches-each-caller-of-its-command
