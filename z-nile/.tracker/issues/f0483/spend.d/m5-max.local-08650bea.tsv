@@ -1,0 +1,32 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-29 22:33	1 spec	0	0	test			4.318	17.990		4.318	tokens,ai
+2026-11-29 22:34	1 spec	0	0	test			3.270	10.070		3.270	tokens,ai
+2026-11-29 22:34	1 spec	0	0	test			1.031	0.630		1.031	tokens,ai
+2026-11-29 22:35	1 spec	0	0	test			2.454	1.710		2.454	tokens,ai
+2026-11-29 22:35	1 spec	0	0	test			1.027	0.650		1.027	tokens,ai
+2026-11-29 22:35	1 spec	0	0	test			1.643	0.830		1.643	tokens,ai
+2026-11-29 22:35	1 spec	0	0	test			1.231	0.710		1.231	tokens,ai
+2026-11-29 22:36	1 spec	0	0	test			2.486	6.360		2.486	tokens,ai
+2026-11-29 22:39	1 spec	0	0	test			197.992	341.060		197.992	tokens,ai
+2026-11-29 22:41	1 spec	0	0	test			1.449	0.890		1.449	tokens,ai
+2026-11-29 22:41	1 spec	0	0	test			1.848	1.280		1.848	tokens,ai
+2026-11-29 22:44	1 spec	0	0	test			1.242	0.670		1.242	tokens,ai
+2026-11-29 22:45	1 spec	0	0	test			2.481	1.580		2.481	tokens,ai
+2026-11-29 22:45	1 spec	0	0	test			1.239	0.700		1.239	tokens,ai
+2026-11-29 22:46	1 spec	0	0	test			1.448	0.880		1.448	tokens,ai
+2026-11-29 22:46	1 spec	0	0	test			1.240	0.760		1.240	tokens,ai
+2026-11-29 22:46	1 spec	0	0	test			2.647	1.830		2.647	tokens,ai
+2026-11-29 22:47	1 spec	0	0	test			71.984	102.760		71.984	tokens,ai
+2026-11-29 22:52	1 spec	0	0	test			71.980	102.310		71.980	tokens,ai
+2026-11-29 22:53	1 spec	0	0	test			1.436	0.900		1.436	tokens,ai
+2026-11-29 22:53	1 spec	0	0	test			2.065	1.300		2.065	tokens,ai
+2026-11-29 22:53	1 spec	0	0	test			1.225	0.680		1.225	tokens,ai
+2026-11-29 22:56	1 spec	0	0	test			2.061	1.430		2.061	tokens,ai
+2026-11-29 22:59	1 spec	0	0	test			1.225	0.750		1.225	tokens,ai
+2026-11-29 23:01	1 spec	0	0	test			1.446	0.820		1.446	tokens,ai
+2026-11-29 23:04	1 spec	0	0	test			1.228	0.720		1.228	tokens,ai
+2026-11-29 23:04	1 spec	0	0	test			2.253	1.600		2.253	tokens,ai
+2026-11-29 23:08	1 spec	0	0	test			5.371	3.650		5.371	tokens,ai
+2026-11-29 23:09	affected	0	0	test			8.453	71.450		8.453	tokens,ai
+2026-11-29 22:52	8 runs	0	0	other			9.898	5.250			tokens,ai
+2026-11-29 23:09	prep	773	3	prep							tokens,ai
