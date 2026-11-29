@@ -7,8 +7,10 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0481"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: Go tests pass for notifier, web collector, and daemon" bash -c 'source lib/goenv.sh && cd go && go test -count=1 ./internal/notify ./internal/web ./cmd/znlive && go test -count=1 ./...'
+check "AC2: board refresh writes approvals.json first and skips unchanged" lune run tests/run -- "$A/refresh-approvals.spec.luau"
+check "AC3: znlive notifier guards, non-blocking pokes, and single log messages" lune run tests/run -- "$A/live-notify.spec.luau"
+check "AC4: live.js refresh sentences, title count, and desktop banners" lune run tests/run -- "$A/live-page-notify.spec.luau"
+check "AC5: existing app, approve-walk, and theme-write suites stay green" lune run tests/run -- tests/tooling/app-cli.spec.luau tests/tooling/app-copy.spec.luau tests/tooling/app-links.spec.luau tests/tooling/app-md.spec.luau tests/tooling/approval-facts.spec.luau tests/tooling/approve-walk.spec.luau tests/tooling/theme-write.spec.luau tests/tooling/units-write.spec.luau
 
 finish
