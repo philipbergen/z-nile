@@ -71,3 +71,32 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-29 01:28	1 spec	0	0	test			1.642	1.040		1.642	tokens,ai
 2026-11-29 01:31	248 specs	0	0	test			171.488	1082.370		171.488	tokens,ai
 2026-11-29 01:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=4815918 in=4542529 out=273389	0	0	build	4815918	gemini-4-neon-medium					wall,cpu,ai
+2026-11-29 01:34	1 spec	0	0	test			1.853	1.060		1.853	tokens,ai
+2026-11-29 01:34	1 spec	0	0	test			3.267	2.560		3.267	tokens,ai
+2026-11-29 01:34	1 spec	0	0	test			1.656	0.990		1.656	tokens,ai
+2026-11-29 01:34	1 spec	0	0	test			4.732	3.940		4.732	tokens,ai
+2026-11-29 01:34	1 spec	0	0	test			1.631	1.040		1.631	tokens,ai
+2026-11-29 01:34	1 spec	0	0	test			1.647	1.020		1.647	tokens,ai
+2026-11-29 01:34	1 spec	0	0	test			1.437	0.980		1.437	tokens,ai
+2026-11-29 01:35	affected	0	0	test			48.197	322.030		48.197	tokens,ai
+2026-11-29 01:35	1 spec	0	0	test			1.643	1.090		1.643	tokens,ai
+2026-11-29 01:35	1 spec	0	0	test			3.475	2.650		3.475	tokens,ai
+2026-11-29 01:35	1 spec	0	0	test			1.419	1.010		1.419	tokens,ai
+2026-11-29 01:35	1 spec	0	0	test			4.922	3.960		4.922	tokens,ai
+2026-11-29 01:35	1 spec	0	0	test			1.632	1.070		1.632	tokens,ai
+2026-11-29 01:35	1 spec	0	0	test			1.628	1.020		1.628	tokens,ai
+2026-11-29 01:35	1 spec	0	0	test			1.444	0.990		1.444	tokens,ai
+2026-11-29 01:35	1 spec	0	0	test			1.851	1.230		1.851	tokens,ai
+2026-11-29 01:36	affected	0	0	test			48.318	330.220		48.318	tokens,ai
+2026-11-29 01:36	1 spec	0	0	test			1.858	1.150		1.858	tokens,ai
+2026-11-29 01:36	1 spec	0	0	test			3.679	2.850		3.679	tokens,ai
+2026-11-29 01:36	1 spec	0	0	test			1.652	1.060		1.652	tokens,ai
+2026-11-29 01:37	1 spec	0	0	test			5.498	4.630		5.498	tokens,ai
+2026-11-29 01:37	1 spec	0	0	test			1.828	1.160		1.828	tokens,ai
+2026-11-29 01:37	1 spec	0	0	test			1.629	1.110		1.629	tokens,ai
+2026-11-29 01:37	1 spec	0	0	test			1.627	1.060		1.627	tokens,ai
+2026-11-29 01:37	1 spec	0	0	test			1.834	1.290		1.834	tokens,ai
+2026-11-29 01:38	affected	0	0	test			50.246	332.530		50.246	tokens,ai
+2026-11-29 01:38	1 spec	0	0	test			1.621	1.040		1.621	tokens,ai
+2026-11-29 01:41	341 specs	0	0	test			164.504	1048.690		164.504	tokens,ai
+2026-11-29 01:41	4 runs	0	0	other			35.692	248.480			tokens,ai
