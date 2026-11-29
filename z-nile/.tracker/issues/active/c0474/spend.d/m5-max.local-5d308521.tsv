@@ -62,3 +62,16 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-29 22:36	1 spec	0	0	test			1.232	0.830		1.232	tokens,ai
 2026-11-29 22:36	1 spec	0	0	test			1.443	0.920		1.443	tokens,ai
 2026-11-29 22:40	3 specs	0	0	test			1.650	1.190		1.650	tokens,ai
+2026-11-29 22:44	1 spec	0	0	test			1.234	0.810		1.234	tokens,ai
+2026-11-29 22:45	1 spec	0	0	test			1.455	0.890		1.455	tokens,ai
+2026-11-29 22:45	1 spec	0	0	test			1.239	0.830		1.239	tokens,ai
+2026-11-29 22:46	1 spec	0	0	test			1.449	0.920		1.449	tokens,ai
+2026-11-29 22:46	3 specs	0	0	test			1.642	1.280		1.642	tokens,ai
+2026-11-29 22:50	affected	0	0	test			147.974	669.830		147.974	tokens,ai
+2026-11-29 22:50	1 spec	0	0	test			1.230	0.820		1.230	tokens,ai
+2026-11-29 22:53	1 spec	0	0	test			1.444	0.850		1.444	tokens,ai
+2026-11-29 22:53	1 spec	0	0	test			1.234	0.830		1.234	tokens,ai
+2026-11-29 22:53	1 spec	0	0	test			1.442	0.880		1.442	tokens,ai
+2026-11-29 22:56	3 specs	0	0	test			1.429	1.150		1.429	tokens,ai
+2026-11-29 22:56	1 spec	0	0	test			1.438	1.050		1.438	tokens,ai
+2026-11-29 22:58	R0164: final-review-001	0	0	code-review		gemini-4-argon-high					tokens,wall,cpu,ai
