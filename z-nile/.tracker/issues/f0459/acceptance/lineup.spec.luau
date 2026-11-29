@@ -1,7 +1,7 @@
 --!strict
 -- f0459 AC5: the root .models.toml's agy block is the 5-family Gemini lineup, each at the effort that its id carries, and
 -- every activity of an agy worker resolves inside it (E1 of f0459 ran the same resolution on a patched copy). The idea
--- activity keeps `heavy`, and no other CLI's alias moves.
+-- activity keeps `heavy`, and no other CLI's alias moves: every answer for the other four is compared with a frozen copy.
 local fs = require("@lune/fs")
 local models = require("@znile/engine/models")
 local process = require("@lune/process")
@@ -19,6 +19,63 @@ local function pick(l: { models.Layer }, cli: string, activity: string, level: s
 	local spec = models.resolveReview(l, cli, activity, level :: any, {}, nil)
 	return if spec then spec.model else nil
 end
+
+-- design-review-001 F12: today's root tables of every CLI but agy, and its activities, frozen here when f0459 was designed:
+-- every answer the root file gives those CLIs after the change must be the answer this gives
+local BEFORE = [[
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+heavy = { model = "claude-opus-5-5", effort = "high" }
+ultra = { model = "claude-fable-5-2", effort = "xhigh", context = 1000000 }
+[clis.grok]
+light = { model = "grok-4.7", effort = "high" }
+[clis.agent]
+heavy = { model = "claude-opus-5-5", effort = "high" }
+max_calls = 200
+max_minutes = 240
+[clis.kimi]
+heavy = { model = "kimi-code-k3.1-pro" }
+[activities.idea]
+max_tokens = 300000
+all = "heavy"
+[activities.idea-challenge]
+max_tokens = 300000
+all = "ultra"
+[activities.design]
+max_tokens = 3000000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.design-review]
+max_tokens = 3000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.raft]
+max_tokens = 3000000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.raft-review]
+max_tokens = 3000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.code]
+max_tokens = 12000000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.final-review]
+max_tokens = 2000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.approve]
+max_tokens = 3000000
+all = "heavy"
+]]
 
 return t.spec("f0459 the agy lineup", function(it)
 	it("AC5: agy's four aliases are flash-high, hydrogen-high, hydrogen-xhigh and carbon-high", function()
@@ -74,12 +131,38 @@ return t.spec("f0459 the agy lineup", function(it)
 		end
 	)
 
-	it("AC5: another CLI's aliases are unchanged", function()
-		local l = root()
-		t.expect(pick(l, "claude", "code", "normal")).toBe("claude-sonnet-5-5")
-		t.expect(pick(l, "claude", "final-review", "risky")).toBe("claude-fable-5-2")
-		t.expect(pick(l, "grok", "design", "normal")).toBe("grok-4.7")
-		t.expect(pick(l, "kimi", "code", "risky")).toBe("kimi-code-k3.1-pro")
-		t.expect(pick(l, "agent", "code", "risky")).toBe("claude-opus-5-5")
-	end)
+	it(
+		"AC5: no other CLI's alias, review alias or activity moves: every answer for claude, grok, agent and kimi is today's",
+		function()
+			local now = root()
+			local before = { models.parse(BEFORE, ".models.toml") }
+			local function shown(s: models.Spec?, why: string?): string
+				return if s
+					then `{s.model}@{tostring(s.effort)} ctx={tostring(s.context)} tokens={tostring(
+						s.maxTokens
+					)} calls={tostring(s.maxCalls)} minutes={tostring(s.maxMinutes)}`
+					else `- {tostring(why)}`
+			end
+			local acts = table.clone(models.ACTIVITIES)
+			for _, a in { "design-answer", "final-answer", "trace", "fix" } do
+				table.insert(acts, a)
+			end
+			local compared = 0
+			for _, cli in { "claude", "grok", "agent", "kimi" } do
+				for _, alias in models.ALIASES do
+					t.expect(shown(models.resolveAlias(now, cli, alias)))
+						.toBe(shown(models.resolveAlias(before, cli, alias)))
+					compared += 1
+				end
+				for _, activity in acts do
+					for _, level in { "easy", "normal", "risky" } do
+						t.expect(shown(models.resolveReview(now, cli, activity, level :: any, {}, nil)))
+							.toBe(shown(models.resolveReview(before, cli, activity, level :: any, {}, nil)))
+						compared += 1
+					end
+				end
+			end
+			t.expect(compared).toBe(4 * (4 + 13 * 3))
+		end
+	)
 end)

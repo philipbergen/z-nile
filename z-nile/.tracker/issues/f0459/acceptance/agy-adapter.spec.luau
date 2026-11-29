@@ -1,6 +1,6 @@
 --!strict
 -- f0459 AC3 (c0175's acceptance/agy-adapter.spec.luau, taken over by f0459): the `agy-cli` adapter. Its command line, and its reader of the stream, from lines recorded from agy 1.5.7 on
--- 2026-11-15 (E1, E2, E3 in the issue): the token count, the tool steps that are running, the session, a failed step and a quota
+-- 2026-11-15 (E1, E2, E3 in the issue) and from agy 1.5.19 on 2026-11-28 (f0459 E5): the token count, the tool steps that are running, the session, a failed step and a quota
 -- failure. Pure: lines in, a count and an outcome out. New exports are read through `any`.
 local adapters = require("@znile/engine/adapters")
 local t = require("@tests/lib/t")
@@ -216,6 +216,36 @@ return t.spec("f0459 the agy-cli adapter", function(it)
 			-- neither, which is the known undercount of an agy step that starts subagents
 			t.expect(acc.live).toBe(8781 + 82 + 2493 + 23)
 			t.expect(adapters.tokens(acc)).toBe(11379)
+		end
+	)
+
+	it(
+		"AC3: agy 1.5.19's stream (f0459 E5, recorded 2026-11-28; init's tool list cut) reads as 1.5.7's: two DONE steps, one tool step between, the result's total",
+		function()
+			local conv = "173572be-83ad-404c-899a-b598d8b91e7f"
+			local lines = {
+				`\{"event":"init","conversation_id":"{conv}","init":\{"model":"gemini-3.8-flash-high","cwd":"/x","tools":["run_command","view_file"]}}`,
+				`\{"event":"step_update","step_update":\{"conversation_id":"{conv}","step_index":0,"state":"DONE","step_type":"user_input"}}`,
+				`\{"event":"step_update","step_update":\{"conversation_id":"{conv}","step_index":1,"state":"DONE","step_type":"agent_response","duration_seconds":3.836818,"usage":\{"input_tokens":11977,"output_tokens":233,"thinking_tokens":166,"cache_read_tokens":0,"total_tokens":12210}}}`,
+				`\{"event":"step_update","step_update":\{"conversation_id":"{conv}","step_index":2,"state":"ACTIVE","step_type":"tool","tool_name":"run_command","tool_info":\{"name":"run_command","parameters":\{"CommandLine":"env"}}}}`,
+				`\{"event":"step_update","step_update":\{"conversation_id":"{conv}","step_index":2,"state":"DONE","step_type":"tool","tool_name":"run_command","duration_seconds":0.070988,"tool_info":\{"name":"run_command","parameters":\{"CommandLine":"env"},"output":"x"}}}`,
+				`\{"event":"step_update","step_update":\{"conversation_id":"{conv}","step_index":3,"state":"ACTIVE","step_type":"agent_response","text_delta":"ANTIGRAVITY_"}}`,
+				`\{"event":"step_update","step_update":\{"conversation_id":"{conv}","step_index":3,"state":"DONE","step_type":"agent_response","text_delta":"x","duration_seconds":4.205739,"usage":\{"input_tokens":2494,"output_tokens":331,"thinking_tokens":200,"cache_read_tokens":9933,"total_tokens":2825}}}`,
+				`\{"event":"result","result":\{"conversation_id":"{conv}","status":"SUCCESS","response":"x","duration_seconds":8.093276,"num_turns":1,"usage":\{"input_tokens":14471,"output_tokens":564,"thinking_tokens":366,"cache_read_tokens":9933,"total_tokens":15035}}}`,
+			}
+			local adapter = adapters.get("agy-cli")
+			local acc = adapters.newAcc()
+			for i, line in lines do
+				adapter.feed(acc, line)
+				if i == 4 then
+					t.expect(adapters.toolRunning(acc)).toBe(true)
+				end
+			end
+			t.expect(adapters.toolRunning(acc)).toBe(false)
+			t.expect(acc.live).toBe(11977 + 233 + 2494 + 331)
+			t.expect(adapters.tokens(acc)).toBe(15035)
+			t.expect(acc.session).toBe(conv)
+			t.expect((adapters.finish(acc, true, "", "agy-cli"))).toBe("ok")
 		end
 	)
 end)
