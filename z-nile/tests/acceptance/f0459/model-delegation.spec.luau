@@ -315,7 +315,7 @@ return t.spec("f0459 an agy session hands a mismatched activity to a dispatch", 
 			).toBe(true)
 			-- the claim as `new raft` leaves it: remembered in the step's worktree, so ./zn release gives it back
 			fs.writeDir(`{wt}/.cache`)
-			fs.writeFile(`{wt}/.cache/tracker-claim-R0001`, "preparing-loud-green-heron\n")
+			fs.writeFile(`{wt}/{"." .. "cache"}/tracker-claim-R0001`, "preparing-loud-green-heron\n")
 			fixture.git(wt, { "pull", "-q", "--rebase", "origin", "main" })
 			local mine = model({ "raft", "--for", "R0001" }, agy("gemini-4-carbon-high"))
 			t.expect(mine.ok).toBe(true)

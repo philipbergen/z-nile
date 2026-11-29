@@ -123,24 +123,27 @@ max_calls = 200
 max_minutes = 240
 [clis.kimi]
 heavy = { model = "kimi-code-k3.1-pro" }
-# agy (Antigravity) writes with Gemini 4 Neon, reviews with Gemini 4 Argon (owner, 2026-11-24), runs ultra on Gemini 4 Carbon
-# (owner, 2026-11-26), and runs every Gemini model at medium effort (owner, 2026-11-27): its ids carry the effort, so none is set.
+# agy (Antigravity) runs xlight on Gemini 3.8 Flash, light on Gemini 4 Hydrogen, heavy on Gemini 4 Hydrogen at extra high
+# effort and ultra on Gemini 4 Carbon, and reviews with Gemini 4 Neon (light) and Gemini 4 Argon (heavy), every other one at
+# high effort (f0459): its ids carry the effort, so none is set.
 # A CLI may add a `review` sub-table of the same aliases: design-review, raft-review, final-review and idea-challenge
 # take an alias from it when it defines that alias (else the plain one), and every other activity ignores it. A closer file's
 # `review` table merges per alias, as the plain aliases do. `[clis.agy.review]` sets light and heavy, so ultra reviews (idea-challenge
-# and the reviews of risky tickets, the final review of a risky raft included) resolve `[clis.agy]`'s ultra (`gemini-4-carbon-medium`). agy runs several models and a
-# session runs one: it names its own in ZN_MODEL.
+# and the reviews of risky tickets, the final review of a risky raft included) resolve `[clis.agy]`'s ultra (`gemini-4-carbon-high`).
+# agy runs several models and a session runs one: z-nile reads the session's model from the transcript.jsonl that
+# ANTIGRAVITY_CONVERSATION_ID names, and an interactive agy session hands an activity on another of agy's models to
+# `./zn dispatch <step> <id> --cli agy`.
 # A review on another
 # model than the one that wrote the text is preferred, but its own model is allowed (owner, 2026-11-24): `./zn model <review> --for
 # <id>` says `same-model=yes` when it happens, and the review's record carries it.
 [clis.agy]
-xlight = { model = "gemini-4-neon-medium" }
-light = { model = "gemini-4-neon-medium" }
-heavy = { model = "gemini-4-neon-medium" }
-ultra = { model = "gemini-4-carbon-medium" }
+xlight = { model = "gemini-3.8-flash-high" }
+light = { model = "gemini-4-hydrogen-high" }
+heavy = { model = "gemini-4-hydrogen-xhigh" }
+ultra = { model = "gemini-4-carbon-high" }
 [clis.agy.review]
-light = { model = "gemini-4-argon-medium" }
-heavy = { model = "gemini-4-argon-medium" }
+light = { model = "gemini-4-neon-high" }
+heavy = { model = "gemini-4-argon-high" }
 
 [activities.idea]
 max_tokens = 300000

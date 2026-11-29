@@ -19,3 +19,5 @@ Two parsers of one format drift apart, and then each tool sees a different set o
 **Note (c0282 prep E2):** a helper that trims its output is not a reader of a file whose last byte matters. The dispatcher's `git` helper trims stdout, so the rafting gate read a `provenance.md` without its final newline and `parse` refused every PR. The gate's refusal cases passed anyway (exit 4, a loose substring); only the merging case failed. Read such a file's bytes untrimmed, and make each refusal case assert its own reason.
 
 **Note (c0306's prep, 2026-11-14, design review 001 F7):** the `reviews: judged` mark had two readers. `publish.luau` matched the exact text `\nreviews: judged\n`, while the commands read `store`'s trimmed front matter, so `reviews: judged ` with a trailing space was judged by one and not seen by the other. Both now read it through `reviewmodel.judged`.
+
+**Note** (R0161 final-review-001 F7, 2026-11-28): f0459's `modelcmd.claimOf` matched `\nstatus: preparing-…` over a whole document, so a body line quoting a stamp read as a claim. It now reads the status through `store.frontOf`, the front-matter reader `store.readFront` uses.

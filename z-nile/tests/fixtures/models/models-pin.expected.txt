@@ -829,130 +829,130 @@ cli agy subagents=false
     fix/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     fix/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session gemini-4-argon-high
-    can design-review/normal,raft-review/normal,final-review/normal
+    can design/easy,design/normal,design/risky,design-review/easy,design-review/normal,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,code/easy,code/normal,code/risky,final-review/easy,final-review/normal
     idea/easy - this session runs gemini-4-argon-high, and idea on agy needs gemini-4-neon-high
     idea/normal - this session runs gemini-4-argon-high, and idea on agy needs gemini-4-neon-high
     idea/risky - this session runs gemini-4-argon-high, and idea on agy needs gemini-4-neon-high
     idea-challenge/easy - agy does not define ultra
     idea-challenge/normal - agy does not define ultra
     idea-challenge/risky - agy does not define ultra
-    design/easy - this session runs gemini-4-argon-high, and design on agy needs gemini-4-neon-low
-    design/normal - this session runs gemini-4-argon-high, and design on agy needs gemini-4-neon-medium
-    design/risky - this session runs gemini-4-argon-high, and design on agy needs gemini-4-neon-high
-    design-review/easy - this session runs gemini-4-argon-high, and design-review on agy needs gemini-4-argon-medium
+    design/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-review/risky - agy does not define ultra
-    raft/easy - this session runs gemini-4-argon-high, and raft on agy needs gemini-4-neon-low
-    raft/normal - this session runs gemini-4-argon-high, and raft on agy needs gemini-4-neon-medium
-    raft/risky - this session runs gemini-4-argon-high, and raft on agy needs gemini-4-neon-high
-    raft-review/easy - this session runs gemini-4-argon-high, and raft-review on agy needs gemini-4-argon-medium
+    raft/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     raft-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     raft-review/risky - agy does not define ultra
-    code/easy - this session runs gemini-4-argon-high, and code on agy needs gemini-4-neon-low
-    code/normal - this session runs gemini-4-argon-high, and code on agy needs gemini-4-neon-medium
-    code/risky - this session runs gemini-4-argon-high, and code on agy needs gemini-4-neon-high
-    final-review/easy - this session runs gemini-4-argon-high, and final-review on agy needs gemini-4-argon-medium
+    code/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    code/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    code/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    final-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky - agy does not define ultra
     approve/easy - this session runs gemini-4-argon-high, and approve on agy needs gemini-4-neon-high
     approve/normal - this session runs gemini-4-argon-high, and approve on agy needs gemini-4-neon-high
     approve/risky - this session runs gemini-4-argon-high, and approve on agy needs gemini-4-neon-high
-    design-answer/easy - this session runs gemini-4-argon-high, and design-answer on agy needs gemini-4-neon-low
-    design-answer/normal - this session runs gemini-4-argon-high, and design-answer on agy needs gemini-4-neon-medium
-    design-answer/risky - this session runs gemini-4-argon-high, and design-answer on agy needs gemini-4-neon-high
-    final-answer/easy - this session runs gemini-4-argon-high, and final-answer on agy needs gemini-4-neon-low
-    final-answer/normal - this session runs gemini-4-argon-high, and final-answer on agy needs gemini-4-neon-medium
-    final-answer/risky - this session runs gemini-4-argon-high, and final-answer on agy needs gemini-4-neon-high
-    trace/easy - this session runs gemini-4-argon-high, and trace on agy needs gemini-4-neon-low
-    trace/normal - this session runs gemini-4-argon-high, and trace on agy needs gemini-4-neon-medium
-    trace/risky - this session runs gemini-4-argon-high, and trace on agy needs gemini-4-neon-high
-    fix/easy - this session runs gemini-4-argon-high, and fix on agy needs gemini-4-neon-low
-    fix/normal - this session runs gemini-4-argon-high, and fix on agy needs gemini-4-neon-medium
-    fix/risky - this session runs gemini-4-argon-high, and fix on agy needs gemini-4-neon-high
+    design-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    final-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    final-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    final-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    trace/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    trace/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    trace/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    fix/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    fix/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    fix/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session gemini-4-argon-medium
-    can design-review/easy,raft-review/easy,final-review/easy
+    can design/easy,design/normal,design/risky,design-review/easy,design-review/normal,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,code/easy,code/normal,code/risky,final-review/easy,final-review/normal
     idea/easy - this session runs gemini-4-argon-medium, and idea on agy needs gemini-4-neon-high
     idea/normal - this session runs gemini-4-argon-medium, and idea on agy needs gemini-4-neon-high
     idea/risky - this session runs gemini-4-argon-medium, and idea on agy needs gemini-4-neon-high
     idea-challenge/easy - agy does not define ultra
     idea-challenge/normal - agy does not define ultra
     idea-challenge/risky - agy does not define ultra
-    design/easy - this session runs gemini-4-argon-medium, and design on agy needs gemini-4-neon-low
-    design/normal - this session runs gemini-4-argon-medium, and design on agy needs gemini-4-neon-medium
-    design/risky - this session runs gemini-4-argon-medium, and design on agy needs gemini-4-neon-high
+    design/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    design-review/normal - this session runs gemini-4-argon-medium, and design-review on agy needs gemini-4-argon-high
+    design-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-review/risky - agy does not define ultra
-    raft/easy - this session runs gemini-4-argon-medium, and raft on agy needs gemini-4-neon-low
-    raft/normal - this session runs gemini-4-argon-medium, and raft on agy needs gemini-4-neon-medium
-    raft/risky - this session runs gemini-4-argon-medium, and raft on agy needs gemini-4-neon-high
+    raft/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     raft-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    raft-review/normal - this session runs gemini-4-argon-medium, and raft-review on agy needs gemini-4-argon-high
+    raft-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     raft-review/risky - agy does not define ultra
-    code/easy - this session runs gemini-4-argon-medium, and code on agy needs gemini-4-neon-low
-    code/normal - this session runs gemini-4-argon-medium, and code on agy needs gemini-4-neon-medium
-    code/risky - this session runs gemini-4-argon-medium, and code on agy needs gemini-4-neon-high
+    code/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    code/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    code/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
-    final-review/normal - this session runs gemini-4-argon-medium, and final-review on agy needs gemini-4-argon-high
+    final-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky - agy does not define ultra
     approve/easy - this session runs gemini-4-argon-medium, and approve on agy needs gemini-4-neon-high
     approve/normal - this session runs gemini-4-argon-medium, and approve on agy needs gemini-4-neon-high
     approve/risky - this session runs gemini-4-argon-medium, and approve on agy needs gemini-4-neon-high
-    design-answer/easy - this session runs gemini-4-argon-medium, and design-answer on agy needs gemini-4-neon-low
-    design-answer/normal - this session runs gemini-4-argon-medium, and design-answer on agy needs gemini-4-neon-medium
-    design-answer/risky - this session runs gemini-4-argon-medium, and design-answer on agy needs gemini-4-neon-high
-    final-answer/easy - this session runs gemini-4-argon-medium, and final-answer on agy needs gemini-4-neon-low
-    final-answer/normal - this session runs gemini-4-argon-medium, and final-answer on agy needs gemini-4-neon-medium
-    final-answer/risky - this session runs gemini-4-argon-medium, and final-answer on agy needs gemini-4-neon-high
-    trace/easy - this session runs gemini-4-argon-medium, and trace on agy needs gemini-4-neon-low
-    trace/normal - this session runs gemini-4-argon-medium, and trace on agy needs gemini-4-neon-medium
-    trace/risky - this session runs gemini-4-argon-medium, and trace on agy needs gemini-4-neon-high
-    fix/easy - this session runs gemini-4-argon-medium, and fix on agy needs gemini-4-neon-low
-    fix/normal - this session runs gemini-4-argon-medium, and fix on agy needs gemini-4-neon-medium
-    fix/risky - this session runs gemini-4-argon-medium, and fix on agy needs gemini-4-neon-high
+    design-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    final-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    final-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    final-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    trace/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    trace/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    trace/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    fix/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    fix/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    fix/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session gemini-4-neon-high
-    can idea/easy,idea/normal,idea/risky,design/risky,raft/risky,code/risky,approve/easy,approve/normal,approve/risky
+    can idea/easy,idea/normal,idea/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,approve/easy,approve/normal,approve/risky
     idea/easy gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/normal gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=300000 calls=- minutes=- same=- writer=-
     idea-challenge/easy - agy does not define ultra
     idea-challenge/normal - agy does not define ultra
     idea-challenge/risky - agy does not define ultra
-    design/easy - this session runs gemini-4-neon-high, and design on agy needs gemini-4-neon-low
-    design/normal - this session runs gemini-4-neon-high, and design on agy needs gemini-4-neon-medium
+    design/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    design-review/easy - this session runs gemini-4-neon-high, and design-review on agy needs gemini-4-argon-medium
-    design-review/normal - this session runs gemini-4-neon-high, and design-review on agy needs gemini-4-argon-high
+    design-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-review/risky - agy does not define ultra
-    raft/easy - this session runs gemini-4-neon-high, and raft on agy needs gemini-4-neon-low
-    raft/normal - this session runs gemini-4-neon-high, and raft on agy needs gemini-4-neon-medium
+    raft/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     raft/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    raft-review/easy - this session runs gemini-4-neon-high, and raft-review on agy needs gemini-4-argon-medium
-    raft-review/normal - this session runs gemini-4-neon-high, and raft-review on agy needs gemini-4-argon-high
+    raft-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     raft-review/risky - agy does not define ultra
-    code/easy - this session runs gemini-4-neon-high, and code on agy needs gemini-4-neon-low
-    code/normal - this session runs gemini-4-neon-high, and code on agy needs gemini-4-neon-medium
+    code/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    code/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    final-review/easy - this session runs gemini-4-neon-high, and final-review on agy needs gemini-4-argon-medium
-    final-review/normal - this session runs gemini-4-neon-high, and final-review on agy needs gemini-4-argon-high
+    final-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky - agy does not define ultra
     approve/easy gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/normal gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     approve/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    design-answer/easy - this session runs gemini-4-neon-high, and design-answer on agy needs gemini-4-neon-low
-    design-answer/normal - this session runs gemini-4-neon-high, and design-answer on agy needs gemini-4-neon-medium
+    design-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    final-answer/easy - this session runs gemini-4-neon-high, and final-answer on agy needs gemini-4-neon-low
-    final-answer/normal - this session runs gemini-4-neon-high, and final-answer on agy needs gemini-4-neon-medium
+    final-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    final-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    trace/easy - this session runs gemini-4-neon-high, and trace on agy needs gemini-4-neon-low
-    trace/normal - this session runs gemini-4-neon-high, and trace on agy needs gemini-4-neon-medium
+    trace/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    trace/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     trace/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    fix/easy - this session runs gemini-4-neon-high, and fix on agy needs gemini-4-neon-low
-    fix/normal - this session runs gemini-4-neon-high, and fix on agy needs gemini-4-neon-medium
+    fix/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    fix/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     fix/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session gemini-4-neon-low
-    can design/easy,raft/easy,code/easy
+    can design/easy,design/normal,design/risky,design-review/easy,design-review/normal,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,code/easy,code/normal,code/risky,final-review/easy,final-review/normal
     idea/easy - this session runs gemini-4-neon-low, and idea on agy needs gemini-4-neon-high
     idea/normal - this session runs gemini-4-neon-low, and idea on agy needs gemini-4-neon-high
     idea/risky - this session runs gemini-4-neon-low, and idea on agy needs gemini-4-neon-high
@@ -960,79 +960,79 @@ cli agy subagents=false
     idea-challenge/normal - agy does not define ultra
     idea-challenge/risky - agy does not define ultra
     design/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    design/normal - this session runs gemini-4-neon-low, and design on agy needs gemini-4-neon-medium
-    design/risky - this session runs gemini-4-neon-low, and design on agy needs gemini-4-neon-high
-    design-review/easy - this session runs gemini-4-neon-low, and design-review on agy needs gemini-4-argon-medium
-    design-review/normal - this session runs gemini-4-neon-low, and design-review on agy needs gemini-4-argon-high
+    design/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-review/risky - agy does not define ultra
     raft/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    raft/normal - this session runs gemini-4-neon-low, and raft on agy needs gemini-4-neon-medium
-    raft/risky - this session runs gemini-4-neon-low, and raft on agy needs gemini-4-neon-high
-    raft-review/easy - this session runs gemini-4-neon-low, and raft-review on agy needs gemini-4-argon-medium
-    raft-review/normal - this session runs gemini-4-neon-low, and raft-review on agy needs gemini-4-argon-high
+    raft/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     raft-review/risky - agy does not define ultra
     code/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code/normal - this session runs gemini-4-neon-low, and code on agy needs gemini-4-neon-medium
-    code/risky - this session runs gemini-4-neon-low, and code on agy needs gemini-4-neon-high
-    final-review/easy - this session runs gemini-4-neon-low, and final-review on agy needs gemini-4-argon-medium
-    final-review/normal - this session runs gemini-4-neon-low, and final-review on agy needs gemini-4-argon-high
+    code/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    code/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    final-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky - agy does not define ultra
     approve/easy - this session runs gemini-4-neon-low, and approve on agy needs gemini-4-neon-high
     approve/normal - this session runs gemini-4-neon-low, and approve on agy needs gemini-4-neon-high
     approve/risky - this session runs gemini-4-neon-low, and approve on agy needs gemini-4-neon-high
     design-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    design-answer/normal - this session runs gemini-4-neon-low, and design-answer on agy needs gemini-4-neon-medium
-    design-answer/risky - this session runs gemini-4-neon-low, and design-answer on agy needs gemini-4-neon-high
+    design-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     final-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    final-answer/normal - this session runs gemini-4-neon-low, and final-answer on agy needs gemini-4-neon-medium
-    final-answer/risky - this session runs gemini-4-neon-low, and final-answer on agy needs gemini-4-neon-high
+    final-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    final-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     trace/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    trace/normal - this session runs gemini-4-neon-low, and trace on agy needs gemini-4-neon-medium
-    trace/risky - this session runs gemini-4-neon-low, and trace on agy needs gemini-4-neon-high
+    trace/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    trace/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     fix/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    fix/normal - this session runs gemini-4-neon-low, and fix on agy needs gemini-4-neon-medium
-    fix/risky - this session runs gemini-4-neon-low, and fix on agy needs gemini-4-neon-high
+    fix/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    fix/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
   session gemini-4-neon-medium
-    can design/normal,raft/normal,code/normal
+    can design/easy,design/normal,design/risky,design-review/easy,design-review/normal,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,code/easy,code/normal,code/risky,final-review/easy,final-review/normal
     idea/easy - this session runs gemini-4-neon-medium, and idea on agy needs gemini-4-neon-high
     idea/normal - this session runs gemini-4-neon-medium, and idea on agy needs gemini-4-neon-high
     idea/risky - this session runs gemini-4-neon-medium, and idea on agy needs gemini-4-neon-high
     idea-challenge/easy - agy does not define ultra
     idea-challenge/normal - agy does not define ultra
     idea-challenge/risky - agy does not define ultra
-    design/easy - this session runs gemini-4-neon-medium, and design on agy needs gemini-4-neon-low
+    design/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    design/risky - this session runs gemini-4-neon-medium, and design on agy needs gemini-4-neon-high
-    design-review/easy - this session runs gemini-4-neon-medium, and design-review on agy needs gemini-4-argon-medium
-    design-review/normal - this session runs gemini-4-neon-medium, and design-review on agy needs gemini-4-argon-high
+    design/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    design-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-review/risky - agy does not define ultra
-    raft/easy - this session runs gemini-4-neon-medium, and raft on agy needs gemini-4-neon-low
+    raft/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     raft/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    raft/risky - this session runs gemini-4-neon-medium, and raft on agy needs gemini-4-neon-high
-    raft-review/easy - this session runs gemini-4-neon-medium, and raft-review on agy needs gemini-4-argon-medium
-    raft-review/normal - this session runs gemini-4-neon-medium, and raft-review on agy needs gemini-4-argon-high
+    raft/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    raft-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     raft-review/risky - agy does not define ultra
-    code/easy - this session runs gemini-4-neon-medium, and code on agy needs gemini-4-neon-low
+    code/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     code/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    code/risky - this session runs gemini-4-neon-medium, and code on agy needs gemini-4-neon-high
-    final-review/easy - this session runs gemini-4-neon-medium, and final-review on agy needs gemini-4-argon-medium
-    final-review/normal - this session runs gemini-4-neon-medium, and final-review on agy needs gemini-4-argon-high
+    code/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    final-review/easy gemini-4-argon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
+    final-review/normal gemini-4-argon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=2000000 calls=- minutes=- same=- writer=-
     final-review/risky - agy does not define ultra
     approve/easy - this session runs gemini-4-neon-medium, and approve on agy needs gemini-4-neon-high
     approve/normal - this session runs gemini-4-neon-medium, and approve on agy needs gemini-4-neon-high
     approve/risky - this session runs gemini-4-neon-medium, and approve on agy needs gemini-4-neon-high
-    design-answer/easy - this session runs gemini-4-neon-medium, and design-answer on agy needs gemini-4-neon-low
+    design-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
     design-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
-    design-answer/risky - this session runs gemini-4-neon-medium, and design-answer on agy needs gemini-4-neon-high
-    final-answer/easy - this session runs gemini-4-neon-medium, and final-answer on agy needs gemini-4-neon-low
+    design-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=3000000 calls=- minutes=- same=- writer=-
+    final-answer/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     final-answer/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    final-answer/risky - this session runs gemini-4-neon-medium, and final-answer on agy needs gemini-4-neon-high
-    trace/easy - this session runs gemini-4-neon-medium, and trace on agy needs gemini-4-neon-low
+    final-answer/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    trace/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     trace/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    trace/risky - this session runs gemini-4-neon-medium, and trace on agy needs gemini-4-neon-high
-    fix/easy - this session runs gemini-4-neon-medium, and fix on agy needs gemini-4-neon-low
+    trace/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
+    fix/easy gemini-4-neon-low@- alias=xlight ctx=- rank=1 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
     fix/normal gemini-4-neon-medium@- alias=light ctx=- rank=2 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
-    fix/risky - this session runs gemini-4-neon-medium, and fix on agy needs gemini-4-neon-high
+    fix/risky gemini-4-neon-high@- alias=heavy ctx=- rank=3 runtime=agy-cli tokens=12000000 calls=- minutes=- same=- writer=-
   author claude-opus-5-5-high idea-challenge/easy - agy does not define ultra
   author gemini-4-neon-medium idea-challenge/easy - agy does not define ultra
   writers idea-challenge/easy - agy does not define ultra
@@ -1131,44 +1131,44 @@ activity idea-challenge cliFor=- pin: which CLI runs idea-challenge? pass --cli 
   risky waiting=idea-challenge/risky (ultra: claude)
 activity design cliFor=- pin: which CLI runs design? pass --cli <name> or set ZN_CLI
   easy need=xlight deliverers=claude,agy
-  easy waiting=design/easy (xlight: claude, agy running gemini-4-neon-low)
+  easy waiting=design/easy (xlight: claude, agy)
   normal need=light deliverers=claude,grok,agy
-  normal waiting=design/normal (light: claude, grok, agy running gemini-4-neon-medium)
+  normal waiting=design/normal (light: claude, grok, agy)
   risky need=heavy deliverers=claude,agent,kimi,agy
-  risky waiting=design/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
+  risky waiting=design/risky (heavy: claude, agent, kimi, agy)
 activity design-review cliFor=- pin: which CLI runs design-review? pass --cli <name> or set ZN_CLI
   easy need=light deliverers=claude,grok,agy
-  easy waiting=design-review/easy (light: claude, grok, agy running gemini-4-argon-medium)
+  easy waiting=design-review/easy (light: claude, grok, agy)
   normal need=heavy deliverers=claude,agent,kimi,agy
-  normal waiting=design-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)
+  normal waiting=design-review/normal (heavy: claude, agent, kimi, agy)
   risky need=ultra deliverers=claude
   risky waiting=design-review/risky (ultra: claude)
 activity raft cliFor=- pin: which CLI runs raft? pass --cli <name> or set ZN_CLI
   easy need=xlight deliverers=claude,agy
-  easy waiting=raft/easy (xlight: claude, agy running gemini-4-neon-low)
+  easy waiting=raft/easy (xlight: claude, agy)
   normal need=light deliverers=claude,grok,agy
-  normal waiting=raft/normal (light: claude, grok, agy running gemini-4-neon-medium)
+  normal waiting=raft/normal (light: claude, grok, agy)
   risky need=heavy deliverers=claude,agent,kimi,agy
-  risky waiting=raft/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
+  risky waiting=raft/risky (heavy: claude, agent, kimi, agy)
 activity raft-review cliFor=- pin: which CLI runs raft-review? pass --cli <name> or set ZN_CLI
   easy need=light deliverers=claude,grok,agy
-  easy waiting=raft-review/easy (light: claude, grok, agy running gemini-4-argon-medium)
+  easy waiting=raft-review/easy (light: claude, grok, agy)
   normal need=heavy deliverers=claude,agent,kimi,agy
-  normal waiting=raft-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)
+  normal waiting=raft-review/normal (heavy: claude, agent, kimi, agy)
   risky need=ultra deliverers=claude
   risky waiting=raft-review/risky (ultra: claude)
 activity code cliFor=- pin: which CLI runs code? pass --cli <name> or set ZN_CLI
   easy need=xlight deliverers=claude,agy
-  easy waiting=code/easy (xlight: claude, agy running gemini-4-neon-low)
+  easy waiting=code/easy (xlight: claude, agy)
   normal need=light deliverers=claude,grok,agy
-  normal waiting=code/normal (light: claude, grok, agy running gemini-4-neon-medium)
+  normal waiting=code/normal (light: claude, grok, agy)
   risky need=heavy deliverers=claude,agent,kimi,agy
-  risky waiting=code/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
+  risky waiting=code/risky (heavy: claude, agent, kimi, agy)
 activity final-review cliFor=- pin: which CLI runs final-review? pass --cli <name> or set ZN_CLI
   easy need=light deliverers=claude,grok,agy
-  easy waiting=final-review/easy (light: claude, grok, agy running gemini-4-argon-medium)
+  easy waiting=final-review/easy (light: claude, grok, agy)
   normal need=heavy deliverers=claude,agent,kimi,agy
-  normal waiting=final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)
+  normal waiting=final-review/normal (heavy: claude, agent, kimi, agy)
   risky need=ultra deliverers=claude
   risky waiting=final-review/risky (ultra: claude)
 activity approve cliFor=- pin: which CLI runs approve? pass --cli <name> or set ZN_CLI
@@ -1180,29 +1180,29 @@ activity approve cliFor=- pin: which CLI runs approve? pass --cli <name> or set 
   risky waiting=approve/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
 activity design-answer cliFor=- pin: which CLI runs design-answer? pass --cli <name> or set ZN_CLI
   easy need=xlight deliverers=claude,agy
-  easy waiting=design-answer/easy (xlight: claude, agy running gemini-4-neon-low)
+  easy waiting=design-answer/easy (xlight: claude, agy)
   normal need=light deliverers=claude,grok,agy
-  normal waiting=design-answer/normal (light: claude, grok, agy running gemini-4-neon-medium)
+  normal waiting=design-answer/normal (light: claude, grok, agy)
   risky need=heavy deliverers=claude,agent,kimi,agy
-  risky waiting=design-answer/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
+  risky waiting=design-answer/risky (heavy: claude, agent, kimi, agy)
 activity final-answer cliFor=- pin: which CLI runs final-answer? pass --cli <name> or set ZN_CLI
   easy need=xlight deliverers=claude,agy
-  easy waiting=final-answer/easy (xlight: claude, agy running gemini-4-neon-low)
+  easy waiting=final-answer/easy (xlight: claude, agy)
   normal need=light deliverers=claude,grok,agy
-  normal waiting=final-answer/normal (light: claude, grok, agy running gemini-4-neon-medium)
+  normal waiting=final-answer/normal (light: claude, grok, agy)
   risky need=heavy deliverers=claude,agent,kimi,agy
-  risky waiting=final-answer/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
+  risky waiting=final-answer/risky (heavy: claude, agent, kimi, agy)
 activity trace cliFor=- pin: which CLI runs trace? pass --cli <name> or set ZN_CLI
   easy need=xlight deliverers=claude,agy
-  easy waiting=trace/easy (xlight: claude, agy running gemini-4-neon-low)
+  easy waiting=trace/easy (xlight: claude, agy)
   normal need=light deliverers=claude,grok,agy
-  normal waiting=trace/normal (light: claude, grok, agy running gemini-4-neon-medium)
+  normal waiting=trace/normal (light: claude, grok, agy)
   risky need=heavy deliverers=claude,agent,kimi,agy
-  risky waiting=trace/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
+  risky waiting=trace/risky (heavy: claude, agent, kimi, agy)
 activity fix cliFor=- pin: which CLI runs fix? pass --cli <name> or set ZN_CLI
   easy need=xlight deliverers=claude,agy
-  easy waiting=fix/easy (xlight: claude, agy running gemini-4-neon-low)
+  easy waiting=fix/easy (xlight: claude, agy)
   normal need=light deliverers=claude,grok,agy
-  normal waiting=fix/normal (light: claude, grok, agy running gemini-4-neon-medium)
+  normal waiting=fix/normal (light: claude, grok, agy)
   risky need=heavy deliverers=claude,agent,kimi,agy
-  risky waiting=fix/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)
+  risky waiting=fix/risky (heavy: claude, agent, kimi, agy)

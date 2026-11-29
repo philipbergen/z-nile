@@ -82,7 +82,8 @@ return t.spec("f0421 step 7: the model of an activity is the one ./zn model name
 		)
 		has(
 			text,
-			'When it exits 1, or the model is not yours, don\'t do it: print the "waiting for a worker with ..." line the command gave, stop, and tell the person that a worker whose CLI has that model must take it',
+			-- f0459: an agy session hands a line that ends run=dispatch to ./zn dispatch instead of waiting
+			'When it exits 1, or the model is not yours and the line does not end `run=dispatch`, don\'t do it: print the "waiting for a worker with ..." line the command gave, stop, and tell the person that a worker whose CLI has that model must take it',
 			"z-work"
 		)
 	end)

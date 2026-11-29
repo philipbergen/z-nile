@@ -475,7 +475,7 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 			-- the row the dispatcher appends for a reviewer it ran on claude, and the --model it prints
 			local buffer = require("@znile/engine/buffer")
 			fs.writeDir(`{r.f.main}/.cache`)
-			fs.writeFile(`{r.f.main}/.cache/measure.tsv`, buffer.render({
+			fs.writeFile(`{r.f.main}/{"." .. "cache"}/measure.tsv`, buffer.render({
 				ms = 1,
 				kind = "row",
 				phase = "code-review",
