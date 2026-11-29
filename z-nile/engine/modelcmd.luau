@@ -4,11 +4,13 @@
 -- writes nothing. It reads `.models.toml` as pinned on origin/main (models.walkAt), as `./zn rounds`, the dispatcher and
 -- `work next` do, to the item's folder with `--for`. Exit 0 prints the line, exit 1 means the CLI cannot deliver (stderr
 -- says why and what is waiting), exit 2 is a usage or configuration error.
+local modelguard = require("./modelguard")
 local models = require("./models")
 local process = require("@lune/process")
 local reviewrec = require("./reviewrec")
 local rounds = require("./rounds")
 local roundscmd = require("./roundscmd")
+local sessionread = require("./sessionread")
 local sh = require("../lib/sh")
 local stdio = require("@lune/stdio")
 local store = require("./store")
@@ -50,15 +52,12 @@ function modelcmd.line(activity: string?, level: string?, spec: models.Spec, sam
 	return table.concat(fields, " ")
 end
 
--- The variable that names the model a session runs. Only a CLI with no subagents whose table holds several models reads it
--- (agy runs Gemini 4 Neon to write and Gemini 4 Argon to review, but one session runs one model); the runner clears it
--- (tests/lib/fence.luau CLI_VARS).
-modelcmd.MODEL_VAR = "ZN_MODEL"
--- the CLIs that print the ids they run (`<cli> models`): a refusal names that command
-local LISTS: { [string]: boolean } = { agent = true, agy = true, grok = true }
+-- f0459: a session's model is read, never declared. agy is the one CLI with no subagents whose table holds several models
+-- (agy runs Gemini 4 Neon to write and Gemini 4 Argon to review, but one session runs one model): its model is the last
+-- finished model step of its transcript.jsonl (sessionread.agyModel), read at each call so a /model change is seen.
 
--- The model this session runs, or nil, and the one plain line when it must be named and is not (or is not the CLI's).
--- A CLI with one model, or with subagents, needs nothing: the variable is ignored.
+-- The model this session runs, or nil, and the one plain line when it must be named and cannot be. A CLI with one model, or
+-- with subagents, needs nothing.
 function modelcmd.sessionModel(
 	env: { [string]: string? },
 	layers: { models.Layer },
@@ -68,29 +67,19 @@ function modelcmd.sessionModel(
 		return nil, nil
 	end
 	local held = models.modelsOf(layers, cli)
-	local named = env[modelcmd.MODEL_VAR]
-	-- f0421 slice 3: the person names the model when they start the CLI; an agent never sets or changes the variable
-	local which = if LISTS[cli]
-		then `the id \`{cli} models\` prints for the model it runs`
-		else "the id of the model it runs"
-	local ask =
-		`ask the person to start {cli} with {modelcmd.MODEL_VAR} set to {which} (an agent never sets or changes {modelcmd.MODEL_VAR})`
-	if named == nil or named == "" then
-		return nil, `{cli} runs more than one model ({table.concat(held, ", ")}): {ask}`
-	end
-	if named == "auto" then
+	if not models.SESSION_READ[cli] or cli ~= "agy" then
 		return nil,
-			`{modelcmd.MODEL_VAR} auto lets {cli} pick its own model, which nobody can name: ask the person to start {cli} on a named model, with {modelcmd.MODEL_VAR} set to {if LISTS[cli]
-				then `the id \`{cli} models\` prints for it`
-				else "its id"}`
+			`{cli} runs more than one model ({table.concat(held, ", ")}) and z-nile reads no session file of {cli} that names the one this session runs`
+	end
+	local named, why = sessionread.agyModel(env)
+	if named == nil then
+		return nil,
+			`{cli} runs more than one model ({table.concat(held, ", ")}): {why or "its session names none"}`
 	end
 	if not table.find(held, named) then
-		-- review-005 F11: the way out names the table's own models, until S1b's four causes replace this line
+		-- the way out names the table's own models
 		return nil,
-			`{modelcmd.MODEL_VAR} {named} is not a model of {cli} ({table.concat(held, ", ")}): ask the person to start {cli} on one of {table.concat(
-				held,
-				", "
-			)}, or place the model in .models.toml (an agent never sets or changes {modelcmd.MODEL_VAR})`
+			`{named} is not a model of {cli} ({table.concat(held, ", ")}): switch the session to one of them (/model), or place the model in .models.toml`
 	end
 	return named, nil
 end
@@ -100,6 +89,7 @@ modelcmd.SESSION_VARS = {
 	{ "CLAUDE_CODE_SESSION_ID", "claude" },
 	{ "KIMI_SESSION_ID", "kimi" },
 	{ "GROK_SESSION_ID", "grok" },
+	{ "ANTIGRAVITY_CONVERSATION_ID", "agy" },
 }
 
 -- The CLI: `--cli`, then ZN_CLI, then the session's own variable (CLAUDE_CODE_SESSION_ID is claude, KIMI_SESSION_ID is
@@ -133,9 +123,8 @@ function modelcmd.cliOf(flag: string?, env: { [string]: string? }): (string?, st
 end
 
 -- f0421 slice 3 (review-005 F4): the mark a row carries when the engine neither started nor read its model: the row's CLI is
--- not one whose session file the engine reads (models.SESSION_READ) and no ./zn dispatch step started it. `(declared)`, or,
--- when the row names another model than the one the session declared in ZN_MODEL, `(declared; the session declared
--- ZN_MODEL=<id>)` (recorded, not refused: question 3 of the slice is the owner's). nil for a row whose CLI nothing names.
+-- not one whose session file the engine reads (models.SESSION_READ) and no ./zn dispatch step started it. `(declared)`.
+-- nil for a row whose CLI nothing names.
 -- `env` is the command's environment; `model` the row's, when it was not read from a session file.
 function modelcmd.declaredNote(model: string?, env: { [string]: string? }): string?
 	if model == nil or model == "" or (env.ZN_DISPATCH or "") ~= "" then
@@ -144,10 +133,6 @@ function modelcmd.declaredNote(model: string?, env: { [string]: string? }): stri
 	local cli = modelcmd.cliOf(nil, env)
 	if cli == nil or table.find(models.CLIS, cli) == nil or models.SESSION_READ[cli] then
 		return nil
-	end
-	local named = env[modelcmd.MODEL_VAR]
-	if named ~= nil and named ~= "" and string.lower(named) ~= string.lower(model) then
-		return `(declared; the session declared {modelcmd.MODEL_VAR}={named})`
 	end
 	return "(declared)"
 end
@@ -163,8 +148,89 @@ local function envNow(): { [string]: string? }
 		CLAUDE_CODE_SESSION_ID = process.env.CLAUDE_CODE_SESSION_ID,
 		KIMI_SESSION_ID = process.env.KIMI_SESSION_ID,
 		GROK_SESSION_ID = process.env.GROK_SESSION_ID,
-		ZN_MODEL = process.env.ZN_MODEL,
+		ANTIGRAVITY_CONVERSATION_ID = process.env.ANTIGRAVITY_CONVERSATION_ID,
+		ANTIGRAVITY_APP_DATA_DIR = process.env.ANTIGRAVITY_APP_DATA_DIR,
 	}
+end
+
+-- The model an activity needs on `cli` at `level`, resolved as `./zn model` resolves it (one definition: the guard asks
+-- here too). `session` is the model the session runs, when it matters. Or nil and the line saying why the CLI cannot
+-- deliver it and what waits.
+function modelcmd.expected(
+	layers: { models.Layer },
+	cli: string,
+	activity: string,
+	level: rounds.Level,
+	authors: { string },
+	session: string?
+): (models.Spec?, string?)
+	local spec, why = models.resolveReview(layers, cli, activity, level, authors, session)
+	if spec == nil then
+		local need = models.need(layers, activity, level)
+		local what = `{activity}/{level} ({need})`
+		local waiting = models.waiting(layers, activity, level)
+		return nil, `{cli} cannot deliver {what}: {why}; waiting for a worker with {waiting}`
+	end
+	return spec, nil
+end
+
+-- `.models.toml` as pinned on origin/main (as `./zn rounds`, the dispatcher and `work next` read it), to the folder `dir`;
+-- nil when origin/main cannot be read.
+function modelcmd.layersAt(dir: string): { models.Layer }?
+	if not sh.run("git", { "rev-parse", "--verify", "-q", "origin/main" }).ok then
+		return nil
+	end
+	return models.walkAt(dir, function(rel: string): string?
+		local shown = sh.run("git", { "show", `origin/main:{rel}` })
+		return if shown.ok then shown.stdout else nil
+	end, function(): boolean
+		return false
+	end)
+end
+
+-- The environment the guard and `./zn model` read to tell the CLI and its session.
+function modelcmd.envNow(): { [string]: string? }
+	return envNow()
+end
+
+-- f0459: the lifecycle guard's edge. Asked first thing by `status <id> preparing|prepared`, `commit`, `finish` and `done`: from
+-- an agy session (not a dispatched step) it gathers the facts (the session's model from its transcript, the model the
+-- command's activity needs, resolved as `./zn model` resolves it) and dies with modelguard's refusal; every other session
+-- and a terminal return at once, before anything is read. `key` is a modelguard.ACTIVITY key; `itemId` the item the activity is
+-- for (its level picks the model).
+function modelcmd.guardModel(key: string, itemId: string)
+	local env = envNow()
+	local cli = modelcmd.cliOf(nil, env)
+	local dispatched = (process.env.ZN_DISPATCH or "") ~= ""
+	if cli ~= "agy" or dispatched then
+		return
+	end
+	local activity = modelguard.ACTIVITY[key]
+	local session, sessionWhy = sessionread.agyModel(env)
+	local expected: string? = nil
+	local expectedWhy: string? = nil
+	local layers = modelcmd.layersAt(".")
+	if layers == nil then
+		expectedWhy = "cannot read .models.toml from origin/main: fetch, or check the remote"
+	else
+		local item = store.get(itemId)
+		local spec, why = modelcmd.expected(layers, cli, activity, roundscmd.levelOf(item, "."), {}, nil)
+		expected = if spec then spec.model else nil
+		expectedWhy = why
+	end
+	local refusal = modelguard.check({
+		command = key,
+		id = itemId,
+		cli = cli,
+		dispatched = dispatched,
+		session = session,
+		sessionWhy = sessionWhy,
+		expected = expected,
+		expectedWhy = expectedWhy,
+	})
+	if refusal ~= nil then
+		die(1, refusal)
+	end
 end
 
 function modelcmd.run(pos: { string }, opts: { [string]: { string } })
@@ -224,15 +290,8 @@ function modelcmd.run(pos: { string }, opts: { [string]: { string } })
 			end
 			level = lvl :: rounds.Level
 		end
-		if not sh.run("git", { "rev-parse", "--verify", "-q", "origin/main" }).ok then
-			die(2, "model: cannot read .models.toml from origin/main: fetch, or check the remote")
-		end
-		local layers = models.walkAt(dir, function(rel: string): string?
-			local shown = sh.run("git", { "show", `origin/main:{rel}` })
-			return if shown.ok then shown.stdout else nil
-		end, function(): boolean
-			return false
-		end)
+		local layers = modelcmd.layersAt(dir)
+			or die(2, "model: cannot read .models.toml from origin/main: fetch, or check the remote")
 		local session, sessionProblem = modelcmd.sessionModel(envNow(), layers, cli)
 		if sessionProblem ~= nil then
 			die(2, `model: {sessionProblem}`)
@@ -286,12 +345,9 @@ function modelcmd.run(pos: { string }, opts: { [string]: { string } })
 				then `model: the builder's model is a guess ({guess}: what code resolves to on {cli}; no spend row names it): same-model is not reported`
 				else `model: the builder's model could not be read: same-model is not reported`
 		end
-		local spec, why = models.resolveReview(layers, cli, activity, level, authors, session)
+		local spec, why = modelcmd.expected(layers, cli, activity, level, authors, session)
 		if spec == nil then
-			local need = models.need(layers, activity, level)
-			local what = `{activity}/{level} ({need})`
-			local waiting = models.waiting(layers, activity, level)
-			die(1, `model: {cli} cannot deliver {what}: {why}; waiting for a worker with {waiting}`)
+			die(1, `model: {why}`)
 		end
 		local spec2 = spec :: models.Spec
 		print(modelcmd.line(activity, level, spec2, if #authors > 0 then spec2.sameAsAuthor == true else nil))

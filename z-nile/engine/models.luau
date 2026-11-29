@@ -270,9 +270,9 @@ function models.unsplit(family: string): string?
 	end
 	return nil
 end
--- The CLIs whose session files name the model the session runs (sessions.luau reads claude's and grok's): a model a session
--- of any other CLI names in ZN_MODEL is only declared.
-models.SESSION_READ = { claude = true, grok = true } :: { [string]: boolean }
+-- The CLIs whose session files name the model the session runs (sessions.luau reads claude's, grok's and agy's): a model a
+-- session of any other CLI names is only declared.
+models.SESSION_READ = { claude = true, grok = true, agy = true } :: { [string]: boolean }
 -- an entry's id: its model, and its effort when the entry states one apart (the ledger's id, `models.id`)
 local function entryId(s: Setting): string
 	local model = s.model :: string

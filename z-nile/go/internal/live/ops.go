@@ -321,7 +321,7 @@ func (c *Core) register(r Request, start string) Reply {
 		prev.Model != "" {
 		if model != "" && model != prev.Model {
 			return c.refuse("model", "worker "+id+" registered running "+prev.Model+" and is asked to run "+model+
-				": a session's model is fixed when it registers; ask the person to start a new terminal with ZN_MODEL set to "+
+				": a session's model is fixed when it registers; start a new terminal on "+
 				model, nil)
 		}
 		model, declared = prev.Model, declared || prev.Declared

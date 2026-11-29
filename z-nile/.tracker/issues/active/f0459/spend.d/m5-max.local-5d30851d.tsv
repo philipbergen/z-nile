@@ -1,0 +1,73 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-29 01:04	2 specs	0	0	test			6.955	20.240		6.955	tokens,ai
+2026-11-29 01:04	1 spec	0	0	test			4.140	3.400		4.140	tokens,ai
+2026-11-29 01:06	7 specs	0	0	test			4.870	7.060		4.870	tokens,ai
+2026-11-29 01:07	1 spec	0	0	test			1.019	0.650		1.019	tokens,ai
+2026-11-29 01:08	1 spec	0	0	test			1.019	0.590		1.019	tokens,ai
+2026-11-29 01:08	1 spec	0	0	test			22.364	20.220		22.364	tokens,ai
+2026-11-29 01:09	1 spec	0	0	test			23.398	21.290		23.398	tokens,ai
+2026-11-29 01:09	1 spec	0	0	test			24.030	21.900		24.030	tokens,ai
+2026-11-29 01:10	2 specs	0	0	test			16.260	12.870		16.260	tokens,ai
+2026-11-29 01:10	1 spec	0	0	test			1.838	0.900		1.838	tokens,ai
+2026-11-29 01:10	1 spec	0	0	test			1.426	0.900		1.426	tokens,ai
+2026-11-29 01:11	2 specs	0	0	test			1.226	0.860		1.226	tokens,ai
+2026-11-29 01:11	1 spec	0	0	test			1.216	0.670		1.216	tokens,ai
+2026-11-29 01:11	1 spec	0	0	test			1.219	0.660		1.219	tokens,ai
+2026-11-29 01:11	2 specs	0	0	test			1.418	0.950		1.418	tokens,ai
+2026-11-29 01:11	4 runs	0	0	other			5.312	1.310			tokens,ai
+2026-11-29 01:11	f0459: agy session reader, lineup, guard, variable removed, docs	994	474	build							tokens,wall,cpu,ai
+2026-11-29 01:12	affected	0	0	test			46.231	332.370		46.231	tokens,ai
+2026-11-29 01:13	static	0	0	test			46.491	320.480		46.491	tokens,ai
+2026-11-29 01:14	static	0	0	test			45.410	330.330		45.410	tokens,ai
+2026-11-29 01:15	static	0	0	test			48.232	323.550		48.232	tokens,ai
+2026-11-29 01:15	2 specs	0	0	test			25.996	24.080		25.996	tokens,ai
+2026-11-29 01:15	f0459: verification log, format fixes	127	95	build							tokens,wall,cpu,ai
+2026-11-29 01:17	1 spec	0	0	test			1.431	0.690		1.431	tokens,ai
+2026-11-29 01:17	1 spec	0	0	test			2.848	2.180		2.848	tokens,ai
+2026-11-29 01:17	1 spec	0	0	test			1.017	0.630		1.017	tokens,ai
+2026-11-29 01:17	1 spec	0	0	test			4.279	3.490		4.279	tokens,ai
+2026-11-29 01:17	1 spec	0	0	test			1.226	0.690		1.226	tokens,ai
+2026-11-29 01:17	1 spec	0	0	test			1.216	0.680		1.216	tokens,ai
+2026-11-29 01:17	1 spec	0	0	test			1.220	0.650		1.220	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			1.222	0.690		1.222	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			2.859	2.180		2.859	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			1.012	0.630		1.012	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			4.283	3.480		4.283	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			1.219	0.690		1.219	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			1.221	0.660		1.221	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			1.221	0.630		1.221	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			1.241	0.690		1.241	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			2.852	2.180		2.852	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			1.036	0.630		1.036	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			4.111	3.430		4.111	tokens,ai
+2026-11-29 01:19	1 spec	0	0	test			1.226	0.690		1.226	tokens,ai
+2026-11-29 01:20	1 spec	0	0	test			1.219	0.660		1.219	tokens,ai
+2026-11-29 01:20	1 spec	0	0	test			1.230	0.630		1.230	tokens,ai
+2026-11-29 01:20	1 spec	0	0	test			1.239	0.690		1.239	tokens,ai
+2026-11-29 01:20	1 spec	0	0	test			2.869	2.190		2.869	tokens,ai
+2026-11-29 01:20	1 spec	0	0	test			1.036	0.640		1.036	tokens,ai
+2026-11-29 01:20	1 spec	0	0	test			4.311	3.460		4.311	tokens,ai
+2026-11-29 01:20	1 spec	0	0	test			1.228	0.690		1.228	tokens,ai
+2026-11-29 01:20	1 spec	0	0	test			1.225	0.680		1.225	tokens,ai
+2026-11-29 01:20	1 spec	0	0	test			1.220	0.650		1.220	tokens,ai
+2026-11-29 01:23	248 specs	0	0	test			176.125	908.520		176.125	tokens,ai
+2026-11-29 01:23	f0459: watch maps	46	0	build							tokens,wall,cpu,ai
+2026-11-29 01:23	1 spec	0	0	test			1.646	1.020		1.646	tokens,ai
+2026-11-29 01:23	1 spec	0	0	test			3.310	2.520		3.310	tokens,ai
+2026-11-29 01:23	1 spec	0	0	test			1.422	0.970		1.422	tokens,ai
+2026-11-29 01:23	1 spec	0	0	test			4.717	3.920		4.717	tokens,ai
+2026-11-29 01:23	1 spec	0	0	test			1.638	1.060		1.638	tokens,ai
+2026-11-29 01:23	1 spec	0	0	test			1.628	1.010		1.628	tokens,ai
+2026-11-29 01:23	1 spec	0	0	test			1.441	0.980		1.441	tokens,ai
+2026-11-29 01:26	248 specs	0	0	test			165.957	1044.950		165.957	tokens,ai
+2026-11-29 01:27	affected	0	0	test			44.384	321.640		44.384	tokens,ai
+2026-11-29 01:27	f0459: models-activities spec follows the agy lineup and adapter	6	8	build							tokens,wall,cpu,ai
+2026-11-29 01:27	1 spec	0	0	test			1.656	1.110		1.656	tokens,ai
+2026-11-29 01:27	1 spec	0	0	test			3.484	2.730		3.484	tokens,ai
+2026-11-29 01:27	1 spec	0	0	test			1.640	1.050		1.640	tokens,ai
+2026-11-29 01:28	1 spec	0	0	test			5.148	4.190		5.148	tokens,ai
+2026-11-29 01:28	1 spec	0	0	test			1.641	1.080		1.641	tokens,ai
+2026-11-29 01:28	1 spec	0	0	test			1.668	1.070		1.668	tokens,ai
+2026-11-29 01:28	1 spec	0	0	test			1.642	1.040		1.642	tokens,ai
+2026-11-29 01:31	248 specs	0	0	test			171.488	1082.370		171.488	tokens,ai
+2026-11-29 01:31	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=4815918 in=4542529 out=273389	0	0	build	4815918	gemini-4-neon-medium					wall,cpu,ai

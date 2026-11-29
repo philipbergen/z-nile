@@ -31,7 +31,8 @@ local function facts(over: { [string]: any }?): any
 	}
 	local extra: any = over or {}
 	for k, v in extra do
-		f[k] = v
+		-- false stands for nil: a table constructor cannot carry a nil value, so `cli = false` unsets the default
+		f[k] = if v == false then nil else v
 	end
 	return f
 end
@@ -108,7 +109,7 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 			for _, cli in { "claude", "grok", "kimi", "agent" } do
 				t.expect(G.check(facts({ cli = cli, session = "other", sessionWhy = "x" }))).toBe(nil)
 			end
-			t.expect(G.check(facts({ cli = nil, session = nil, sessionWhy = "x" }))).toBe(nil)
+			t.expect(G.check(facts({ cli = false, session = nil, sessionWhy = "x" }))).toBe(nil)
 			t.expect(G.check(facts({ dispatched = true, session = "gemini-4-carbon-high" }))).toBe(nil)
 		end
 	)

@@ -93,19 +93,19 @@ local BEFORE = {
 
 return t.spec("f0421 agy: a CLI's review activities may run other models than its writers", function(it)
 	it(
-		"the repository's root file gives agy Neon, Argon and Carbon at medium effort for writing, reviewing and ultra, and loads",
+		"the repository's root file gives agy the Gemini lineup (flash, Hydrogen, Neon, Argon, Carbon at high and xhigh effort) for writing, reviewing and ultra, and loads",
 		function()
 			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
 			models.config(l)
-			t.expect(model(l, "agy", "code", "normal")).toBe("gemini-4-neon-medium")
-			t.expect(model(l, "agy", "design", "easy")).toBe("gemini-4-neon-medium")
-			t.expect(model(l, "agy", "code", "risky")).toBe("gemini-4-neon-medium")
-			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-medium")
-			t.expect(model(l, "agy", "design-review", "easy")).toBe("gemini-4-argon-medium")
-			t.expect(model(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-medium")
-			t.expect(model(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-carbon-medium")
+			t.expect(model(l, "agy", "code", "normal")).toBe("gemini-4-hydrogen-high")
+			t.expect(model(l, "agy", "design", "easy")).toBe("gemini-3.8-flash-high")
+			t.expect(model(l, "agy", "code", "risky")).toBe("gemini-4-hydrogen-xhigh")
+			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-high")
+			t.expect(model(l, "agy", "design-review", "easy")).toBe("gemini-4-neon-high")
+			t.expect(model(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-high")
+			t.expect(model(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-carbon-high")
 			local ultraAlias = models.resolveAlias(l, "agy", "ultra")
-			t.expect(ultraAlias ~= nil and ultraAlias.model).toBe("gemini-4-carbon-medium")
+			t.expect(ultraAlias ~= nil and ultraAlias.model).toBe("gemini-4-carbon-high")
 		end
 	)
 
@@ -299,26 +299,38 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 		function()
 			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
 			t.expect(models.waiting(l, "final-review", "normal"))
-				.toBe("final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-medium)")
+				.toBe("final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)")
 			t.expect(models.waiting(l, "final-review", "risky"))
-				.toBe("final-review/risky (ultra: claude, agy running gemini-4-carbon-medium)")
+				.toBe("final-review/risky (ultra: claude, agy running gemini-4-carbon-high)")
 			t.expect(models.waiting(l, "design", "easy"))
-				.toBe("design/easy (xlight: claude, agy running gemini-4-neon-medium)")
+				.toBe("design/easy (xlight: claude, agy running gemini-3.8-flash-high)")
 			t.expect(table.concat(models.canList(l, "agy"), ","))
 				.toBe(table.concat(models.canList(l, "claude"), ","))
-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-neon-medium"), ",")).toBe(
-				"idea/easy,idea/normal,idea/risky,design/easy,design/normal,design/risky,raft/easy,raft/normal,raft/risky,code/easy,code/normal,code/risky,approve/easy,approve/normal,approve/risky"
-			)
-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-argon-medium"), ",")).toBe(
-				"design-review/easy,design-review/normal,raft-review/easy,raft-review/normal,final-review/easy,final-review/normal"
-			)
-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-carbon-medium"), ",")).toBe(
-				"idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design-review/risky,raft-review/risky,final-review/risky"
-			)
+			for _, c in
+				{
+					{ "gemini-4-hydrogen-high", "design/normal,raft/normal,code/normal" },
+					{ "gemini-4-neon-high", "design-review/easy,raft-review/easy,final-review/easy" },
+					{ "gemini-4-argon-high", "design-review/normal,raft-review/normal,final-review/normal" },
+					{
+						"gemini-4-carbon-high",
+						"idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design-review/risky,raft-review/risky,final-review/risky",
+					},
+					{
+						"gemini-4-hydrogen-xhigh",
+						"idea/easy,idea/normal,idea/risky,design/risky,raft/risky,code/risky,approve/easy,approve/normal,approve/risky",
+					},
+					{ "gemini-3.8-flash-high", "design/easy,raft/easy,code/easy" },
+				} :: { { string } }
+			do
+				t.expect(table.concat(models.canList(l, "agy", c[1]), ",")).toBe(c[2])
+			end
 			t.expect(models.modelsOf(l, "agy")).toEqual({
-				"gemini-4-argon-medium",
-				"gemini-4-carbon-medium",
-				"gemini-4-neon-medium",
+				"gemini-3.8-flash-high",
+				"gemini-4-argon-high",
+				"gemini-4-carbon-high",
+				"gemini-4-hydrogen-high",
+				"gemini-4-hydrogen-xhigh",
+				"gemini-4-neon-high",
 			})
 			-- a review-only alias is a review capability only
 			local review = layers(

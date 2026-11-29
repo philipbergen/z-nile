@@ -137,18 +137,18 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 				t.expect(models.can({ l }, "grok", "code", "normal")).toBe(true)
 				t.expect(models.can({ l }, "grok", "final-review", "normal")).toBe(false)
 				t.expect(models.can({ l }, "kimi", "final-review", "normal")).toBe(true)
-				-- f0421: agy writes with Neon, reviews with Argon, and runs ultra on Carbon, all at medium effort
+				-- f0459: agy writes with Hydrogen (xhigh for risky), reviews with Argon, and runs ultra on Carbon, at high effort
 				t.expect(models.can({ l }, "agy", "code", "normal")).toBe(true)
 				t.expect(models.can({ l }, "agy", "design", "easy")).toBe(true)
 				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
 				t.expect(models.can({ l }, "agy", "final-review", "risky")).toBe(true)
 				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
 				local spec = models.resolveActivity({ l }, "agy", "code", "risky")
-				t.expect(spec ~= nil and spec.model).toBe("gemini-4-neon-medium")
+				t.expect(spec ~= nil and spec.model).toBe("gemini-4-hydrogen-xhigh")
 				local review = models.resolveActivity({ l }, "agy", "final-review", "normal")
-				t.expect(review ~= nil and review.model).toBe("gemini-4-argon-medium")
+				t.expect(review ~= nil and review.model).toBe("gemini-4-argon-high")
 				local ultra = models.resolveActivity({ l }, "agy", "final-review", "risky")
-				t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-medium")
+				t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-high")
 			else
 				t.expect(cfg.legacy).toBe(true)
 			end
@@ -833,11 +833,9 @@ max_minutes = 5
 		end
 	)
 
-	it("f0421 agy: its runtime has no adapter yet, so a dispatch names that instead of crashing", function()
+	it("f0459 agy: its runtime agy-cli has an adapter", function()
 		t.expect(models.RUNTIMES.agy).toEqual({ "agy-cli" })
-		t.expect(function()
-			adapters.get("agy-cli")
-		end).toThrow("no adapter for runtime agy%-cli")
+		t.expect(adapters.get("agy-cli") ~= nil).toBe(true)
 	end)
 
 	it("F8: deliverers names the CLIs that can run an activity at a level", function()

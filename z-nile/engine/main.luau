@@ -1986,6 +1986,11 @@ function cmd.status(pos: { string })
 	if not statusLib.parse(to) then
 		fail(`unknown status {to} (new, preparing, prepared, active, done)`)
 	end
+	if to == "preparing" then
+		require("./modelcmd").guardModel("status-preparing", id)
+	elseif to == "prepared" then
+		require("./modelcmd").guardModel("status-prepared", id)
+	end
 	if to == "closed" then
 		fail(`only ./zn close closes an issue: ./zn close {id} --reason "<why>"`)
 	end
@@ -4276,6 +4281,7 @@ function cmd.finish(pos: { string })
 	if not parsed or parsed.issue ~= id then
 		fail(`finish {id} on its layer branch (this is {branch})`)
 	end
+	require("./modelcmd").guardModel("finish", id)
 	local layer = parsed :: stack.Layer
 	if hasOrigin() then
 		sh.git({ "fetch", "--quiet", "origin" })
@@ -5017,6 +5023,13 @@ function cmd.commit(_pos: { string }, opts: { [string]: { string } })
 	end
 	local model = modelOption("commit", opts)
 	local raft = activeRaft()
+	if phase == "code-review" then
+		require("./modelcmd").guardModel("commit-code-review", raft.id)
+	elseif phase == "deliver" then
+		require("./modelcmd").guardModel("commit-deliver", raft.id)
+	else
+		require("./modelcmd").guardModel("commit-build", raft.id)
+	end
 	if phase == "code-review" and model ~= nil then
 		-- a review on the model that wrote the code is allowed, and the record says so (reviewrec, the one note)
 		local same = require("./reviewrec").noteFor(raft, "build", model, ".")
@@ -5024,7 +5037,7 @@ function cmd.commit(_pos: { string }, opts: { [string]: { string } })
 			message = `{message} {same}`
 		end
 	end
-	-- f0421 slice 3: a model the session only declared (ZN_MODEL) is marked on its row
+	-- f0421 slice 3: a model the session only declared is marked on its row
 	local declared = require("./modelcmd").declaredNote(model, process.env :: any)
 	if declared ~= nil then
 		message = `{message} {declared}`
@@ -5434,6 +5447,7 @@ function cmd.done(pos: { string })
 	if raft.kind ~= "raft" or raft.state ~= "active" then
 		fail(`{raft.id} must be an active raft`)
 	end
+	require("./modelcmd").guardModel("done", raft.id)
 	if sh.git({ "status", "--porcelain" }) ~= "" then
 		fail("commit everything first (./zn commit); done needs a clean tree")
 	end
@@ -7752,7 +7766,7 @@ function cmd.spend(pos: { string }, opts: { [string]: { string } })
 			openCells = if type(got.unmeasured) == "string" then got.unmeasured else ""
 		end
 	end
-	-- f0421 slice 3: a model the session only declared (ZN_MODEL), and no session file read for this span, is marked on its row
+	-- f0421 slice 3: a model the session only declared, and no session file read for this span, is marked on its row
 	if not modelRead then
 		local declared = require("./modelcmd").declaredNote(modelId, process.env :: any)
 		if declared ~= nil then

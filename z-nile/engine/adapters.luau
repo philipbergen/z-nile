@@ -16,6 +16,9 @@
 -- reads that session's wire and feeds its `usage.record` lines here. Claude, grok and agent still report a
 -- count on a successful stream (the probes above). An exit 0 with no count from any of them is ok and
 -- unmeasured (`finish` says "no token count"): missing measurement is not a failed stage.
+-- agy 1.5.19 (f0459 E5, same shapes as 1.5.7): `agy -p <prompt> --output-format stream-json --model <id> --dangerously-skip-permissions`
+-- prints `step_update` events (a tool or subagent step is ACTIVE, then DONE; an agent_response step carries `usage` when DONE)
+-- and a final `result` with `usage` (input + output, thinking inside output, cache reads out). An error is `result.status ~= SUCCESS`.
 local serde = require("@lune/serde")
 
 local adapters = {}
@@ -69,6 +72,10 @@ adapters.QUOTA = {
 	"status 429",
 	"error 429",
 	"http 429",
+	-- the words agy's own binary matches (RESOURCE_EXHAUSTED, "exhausted your capacity"); no recording of a real
+	-- exhausted quota exists for agy (c0175 E3)
+	"resource_exhausted",
+	"exhausted your capacity",
 }
 -- What a CLI prints while it waits for quota instead of failing: a stall after one of these is a quota failure.
 adapters.WAITING = { "retrying in", "retry in", "waiting for", "try again", "resets at", "reset at" }
@@ -414,6 +421,86 @@ local function agentFeed(acc: Acc, line: string)
 	end
 end
 
+-- agy's usage object: input + output (output holds the thinking tokens), cache reads left out.
+local function agyUsage(u: any): number
+	if type(u) ~= "table" then
+		return 0
+	end
+	return num(u.input_tokens) + num(u.output_tokens)
+end
+
+local function agyFeed(acc: Acc, line: string)
+	acc.note = ""
+	local j = decode(line)
+	if not j then
+		acc.cliText = line
+		return
+	end
+	if j.event == "init" and type(j.init) == "table" then
+		if type(j.conversation_id) == "string" then
+			acc.session = j.conversation_id
+		end
+	elseif j.event == "step_update" and type(j.step_update) == "table" then
+		local u = j.step_update
+		if type(u.conversation_id) == "string" and u.conversation_id ~= "" then
+			acc.session = u.conversation_id
+		end
+		local key = `step{tostring(u.step_index)}`
+		if u.step_type == "tool" or u.step_type == "subagent" then
+			if u.state == "ACTIVE" then
+				acc.open[key] = true
+				local name = if type(u.tool_name) == "string" and u.tool_name ~= ""
+					then u.tool_name
+					else "tool"
+				local params = if type(u.tool_info) == "table" then u.tool_info.parameters else nil
+				local target = targetOf(params)
+				if target == "" and type(params) == "table" then
+					for _, k in { "CommandLine", "AbsolutePath", "TargetFile", "Query", "Url" } do
+						if type(params[k]) == "string" and params[k] ~= "" then
+							target = words(params[k], 72)
+							break
+						end
+					end
+				end
+				acc.note = if target ~= "" then `{name} {target}` else name
+			else
+				acc.open[key] = nil
+			end
+		elseif u.state == "DONE" and type(u.usage) == "table" then
+			-- one count per step, however often its event repeats
+			acc.byMessage[key] = agyUsage(u.usage)
+			sumLive(acc)
+		end
+	elseif j.event == "result" and type(j.result) == "table" then
+		local r = j.result
+		if type(r.conversation_id) == "string" and r.conversation_id ~= "" then
+			acc.session = r.conversation_id
+		end
+		if type(r.usage) == "table" then
+			local n = agyUsage(r.usage)
+			if n > 0 then
+				acc.final = n
+			end
+		end
+		if r.status ~= "SUCCESS" then
+			local text = if type(r.error) == "string" and r.error ~= ""
+				then r.error
+				else tostring(r.finished_reason or r.status or "error")
+			acc.errorText = text
+			acc.cliText = text
+			if mentions(text, adapters.QUOTA) then
+				acc.quota = text
+			end
+		end
+	elseif type(j.error) == "string" then
+		acc.errorText = j.error
+		acc.cliText = j.error
+		if mentions(j.error, adapters.QUOTA) then
+			acc.quota = j.error
+		end
+	end
+end
+
 -- claude's own sandbox off, whatever the user's settings say, so the gate's jail can engage inside the step
 -- (programme review E6; macOS can't nest sandboxes)
 adapters.CLAUDE_SETTINGS = '{"sandbox":{"enabled":false}}'
@@ -524,6 +611,24 @@ local ADAPTERS: { [string]: Adapter } = {
 			}
 		end,
 		feed = agentFeed,
+	},
+	["agy-cli"] = {
+		cli = "agy",
+		runtime = "agy-cli",
+		callCapped = false,
+		argv = function(r: Request): { string }
+			return withEffort({
+				"agy",
+				"-p",
+				r.prompt,
+				"--output-format",
+				"stream-json",
+				"--model",
+				r.model,
+				"--dangerously-skip-permissions",
+			}, "--effort", r.effort)
+		end,
+		feed = agyFeed,
 	},
 }
 

@@ -96,16 +96,18 @@ fence.STEP_VARS = {
 
 -- A spec must not depend on which AI CLI runs the gate: no variable that names the caller's CLI (the session variables
 -- `modelcmd.cliOf` reads, engine/modelcmd.luau SESSION_VARS; a spec asserts the two lists agree) nor the account label
--- (ZN_ACCOUNT, workerlive) nor the model the session runs (ZN_MODEL, modelcmd.MODEL_VAR) reaches a spec. ZN_CLI is on STEP_VARS. A spec names the CLI it means (`--cli claude`).
+-- (ZN_ACCOUNT, workerlive) nor the agy session's two variables (its model is read from that transcript) reaches a spec. ZN_CLI is on STEP_VARS. A spec names the CLI it means (`--cli claude`).
 fence.CLI_VARS = {
 	"CLAUDE_CODE_SESSION_ID",
 	"KIMI_SESSION_ID",
 	"GROK_SESSION_ID",
 	"ZN_ACCOUNT",
-	"ZN_MODEL",
-	-- agy's agent marker (engine/agentenv.luau OWNERS; modelcmd reads none for agy): the promoted terminal fixtures
-	-- (c0369's approve specs) clear the markers by hand without it, so a gate run from an agy session would refuse them
+	-- agy's agent marker (engine/agentenv.luau OWNERS): the promoted terminal fixtures (c0369's approve specs) clear the
+	-- markers by hand without it, so a gate run from an agy session would refuse them
 	"ANTIGRAVITY_AGENT",
+	-- agy's session variables (modelcmd.SESSION_VARS and sessionread.agyModel read them)
+	"ANTIGRAVITY_CONVERSATION_ID",
+	"ANTIGRAVITY_APP_DATA_DIR",
 }
 
 -- d0298: the rest of a step's environment, which no spec inherits either but which the runner leaves to others:

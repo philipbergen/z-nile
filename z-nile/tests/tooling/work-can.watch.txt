@@ -19,6 +19,7 @@ z-nile/engine/liveemit.luau
 z-nile/engine/liveview.luau
 z-nile/engine/main.luau
 z-nile/engine/modelcmd.luau
+z-nile/engine/modelguard.luau
 z-nile/engine/models.luau
 z-nile/engine/openlist.luau
 z-nile/engine/projects.luau
@@ -51,6 +52,8 @@ z-nile/tests/fixtures/models/root-5e8f5eaa4.models.toml
 z-nile/tests/fixtures/models/seed-s1b.models.toml
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/engine.luau
+z-nile/tests/lib/fakecli.luau
+z-nile/tests/lib/fence.luau
 z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/fxclone.luau
 z-nile/tests/lib/live.luau

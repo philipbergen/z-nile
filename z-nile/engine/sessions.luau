@@ -3,6 +3,8 @@
 -- cache reads left out) and the seconds the model was working. Pure over the transcript text. A file this does not
 -- understand returns nil; a file it understands with no numbers returns an empty part, which the caller records as
 -- unmeasured. Nothing here is a guess.
+local serde = require("@lune/serde")
+
 local sessions = {}
 
 export type Part = {
@@ -220,6 +222,67 @@ function sessions.cursor(text: string): Part?
 		return nil
 	end
 	return { tokens = nil, ai = nil }
+end
+
+-- Antigravity's transcript.jsonl (f0459, E2): each finished model call is one line with type PLANNER_RESPONSE, status DONE,
+-- created_at, model, input_tokens, output_tokens and cache_read_tokens. A line that does not decode (a half-written last
+-- line) is skipped. Calls: (created_at, model, input + output) of each finished model line, in file order.
+local function agyCalls(
+	text: string
+): { { at: string, model: string, tokens: number, inn: number, out: number } }
+	local calls = {}
+	for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+		if string.find(line, '"PLANNER_RESPONSE"', 1, true) then
+			local ok, j = pcall(function()
+				return serde.decode("json", line)
+			end)
+			if
+				ok
+				and type(j) == "table"
+				and j.type == "PLANNER_RESPONSE"
+				and j.status == "DONE"
+				and type(j.model) == "string"
+				and j.model ~= ""
+			then
+				local inn = if type(j.input_tokens) == "number" then j.input_tokens else 0
+				local out = if type(j.output_tokens) == "number" then j.output_tokens else 0
+				table.insert(calls, {
+					at = if type(j.created_at) == "string" then j.created_at else "",
+					model = j.model,
+					tokens = inn + out,
+					inn = inn,
+					out = out,
+				})
+			end
+		end
+	end
+	return calls
+end
+
+-- The model an agy session runs now: the model of the last finished model call. Nil when none is.
+function sessions.agyModel(text: string): string?
+	local calls = agyCalls(text)
+	local last = calls[#calls]
+	return if last then last.model else nil
+end
+
+-- Tokens (input + output, cache reads left out) of the model calls inside the span, and the model of the last of them.
+function sessions.agy(text: string, sinceIso: string, untilIso: string): Part?
+	local saw = false
+	local inn, out = 0, 0
+	local model: string? = nil
+	for _, c in agyCalls(text) do
+		if inside(c.at, sinceIso, untilIso) then
+			saw = true
+			inn += c.inn
+			out += c.out
+			model = c.model
+		end
+	end
+	if not saw then
+		return nil
+	end
+	return { tokens = inn + out, ai = nil, inn = inn, out = out, model = model }
 end
 
 export type Found = { cli: string, part: Part? }

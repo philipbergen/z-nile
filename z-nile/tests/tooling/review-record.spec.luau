@@ -144,7 +144,7 @@ return t.spec("f0421: a review on the writer's own model is recorded as such", f
 	)
 
 	it(
-		"f0421 slice 3: ./zn commit on the session's declared model (ZN_MODEL) marks the row (declared)",
+		"f0421 slice 3: ./zn commit on a session whose model the engine does not read marks the row (declared)",
 		function()
 			local seed: { [string]: string } = {
 				[`{ROOT}/rafts/active/{RAFT}/{RAFT}.md`] = `---\nid: {RAFT}\ntype: chore\ntitle: Rec\nslug: rec\nsingle: false\nissues: [{A}]\ndesign: ready\ncreated: 2026-11-10\nstatus: prepared-quiet-copper-falcon\n---\n\n# {RAFT}\n`,
@@ -173,13 +173,9 @@ return t.spec("f0421: a review on the writer's own model is recorded as such", f
 				end
 				return ""
 			end
-			local declared =
-				commit(1, "gemini-4-neon-high", { ZN_CLI = "agy", ZN_MODEL = "gemini-4-neon-high" })
+			local declared = commit(1, "kimi-code-k3.1-pro", { ZN_CLI = "kimi" })
 			t.expect(has(declared, "(declared)")).toBe(true)
-			-- review-005 F4: a row on another model than the declared one is recorded and says so
-			local other =
-				commit(2, "gemini-4-neon-high", { ZN_CLI = "agy", ZN_MODEL = "gemini-4-argon-high" })
-			t.expect(has(other, "(declared; the session declared ZN_MODEL=gemini-4-argon-high)")).toBe(true)
+			-- f0459: agy's model is read from its transcript, never declared (the guard has its own spec): the mark is for kimi and agent
 			-- an agent session names no model, and the engine reads none: its row is declared
 			local agent = commit(3, "claude-opus-5-5-high", { ZN_CLI = "agent" })
 			t.expect(has(agent, "(declared)")).toBe(true)
@@ -189,7 +185,7 @@ return t.spec("f0421: a review on the writer's own model is recorded as such", f
 		end
 	)
 
-	it("review-005 F4: ./zn spend on an agy session marks its row (declared)", function()
+	it("review-005 F4: ./zn spend on a kimi session marks its row (declared)", function()
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 			[`{ROOT}/issues/c0030/c0030.md`] = trackerfix.stub(
@@ -222,7 +218,7 @@ return t.spec("f0421: a review on the writer's own model is recorded as such", f
 			end
 			return ""
 		end
-		t.expect(has(spent(1, { ZN_CLI = "agy", ZN_MODEL = "gemini-4-neon-high" }), "(declared)")).toBe(true)
+		t.expect(has(spent(1, { ZN_CLI = "kimi" }), "(declared)")).toBe(true)
 		t.expect(has(spent(2, { ZN_CLI = "claude" }), "declared")).toBe(false)
 	end)
 

@@ -83,7 +83,7 @@ return t.spec("f0421 slice 3: every answer for today's root table is pinned", fu
 	)
 
 	it(
-		"the real root file is the pinned copy with agy at medium effort while it has no [catalog] (S1b's seed retires this case)",
+		"the real root file is the pinned copy with agy's Gemini lineup (f0459) while it has no [catalog] (S1b's seed retires this case)",
 		function()
 			local top = (
 				string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", "")
@@ -94,11 +94,14 @@ return t.spec("f0421 slice 3: every answer for today's root table is pinned", fu
 				return -- S1b seeded the root file: its answers are AC32's to pin
 			end
 			local ultra = models.resolveAlias(layers, "agy", "ultra")
-			t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-medium")
+			t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-high")
 			t.expect(models.modelsOf(layers, "agy")).toEqual({
-				"gemini-4-argon-medium",
-				"gemini-4-carbon-medium",
-				"gemini-4-neon-medium",
+				"gemini-3.8-flash-high",
+				"gemini-4-argon-high",
+				"gemini-4-carbon-high",
+				"gemini-4-hydrogen-high",
+				"gemini-4-hydrogen-xhigh",
+				"gemini-4-neon-high",
 			})
 			-- replacing only agy's block with the frozen 5e8f5eaa4 copy proves nothing outside agy moved
 			local frozenRaw = fs.readFile(`{FIXTURES}/root-5e8f5eaa4.models.toml`)

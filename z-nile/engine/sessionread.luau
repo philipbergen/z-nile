@@ -129,6 +129,55 @@ local function samePath(a: string, b: string): boolean
 	return (string.gsub(a, "/+$", "")) == (string.gsub(b, "/+$", ""))
 end
 
+-- f0459: an Antigravity session's transcript, from the two variables its shell sets. Pure: nil when either is missing,
+-- the directory is not absolute, or the id is not letters, digits and dashes (a hostile variable cannot walk out).
+function sessionread.agyPath(env: { [string]: string? }): string?
+	local dir, id = env.ANTIGRAVITY_APP_DATA_DIR, env.ANTIGRAVITY_CONVERSATION_ID
+	if dir == nil or id == nil or dir == "" or id == "" then
+		return nil
+	end
+	if
+		string.sub(dir, 1, 1) ~= "/"
+		or string.find(dir, "..", 1, true)
+		or not string.match(id, "^[%w%-]+$")
+	then
+		return nil
+	end
+	return `{(string.gsub(dir, "/+$", ""))}/brain/{id}/.system_generated/logs/transcript.jsonl`
+end
+
+-- The model an agy session runs now, read from its transcript at each call; or nil and why it cannot be told.
+function sessionread.agyModel(env: { [string]: string? }): (string?, string?)
+	if env.ANTIGRAVITY_CONVERSATION_ID == nil or env.ANTIGRAVITY_CONVERSATION_ID == "" then
+		return nil, "ANTIGRAVITY_CONVERSATION_ID is not set: no agy session names its model"
+	end
+	local path = sessionread.agyPath(env)
+	if not path then
+		return nil,
+			"ANTIGRAVITY_APP_DATA_DIR or ANTIGRAVITY_CONVERSATION_ID is not a usable agy session location"
+	end
+	local body = text(path)
+	if not body then
+		return nil, `agy's transcript.jsonl cannot be read at {path}`
+	end
+	local model = sessions.agyModel(body)
+	if not model then
+		return nil, "agy's transcript.jsonl names no model yet (no finished model step)"
+	end
+	return model, nil
+end
+
+-- The agy session running this command as a Found entry, or nil when no agy session is named.
+local function agyFound(sinceIso: string, untilIso: string): sessions.Found?
+	local path = sessionread.agyPath(process.env :: any)
+	if not path then
+		return nil
+	end
+	local body = text(path)
+	local part = if body then sessions.agy(body, sinceIso, untilIso) else nil
+	return { cli = "agy", part = part }
+end
+
 function sessionread.span(
 	cwd: string,
 	sinceIso: string,
@@ -199,6 +248,10 @@ function sessionread.span(
 		end
 	end
 	table.insert(found, { cli = "kimi", part = if kimiSaw then kimi else nil })
+	local agy = agyFound(sinceIso, untilIso)
+	if agy then
+		table.insert(found, agy)
+	end
 	return sessions.combine(found)
 end
 
@@ -253,6 +306,10 @@ function sessionread.running(): sessions.Read
 		end
 	end
 	table.insert(found, { cli = "kimi", part = if kimiSaw then kimi else nil })
+	local agy = agyFound(wideSince, wideUntil)
+	if agy then
+		table.insert(found, agy)
+	end
 	return sessions.combine(found)
 end
 

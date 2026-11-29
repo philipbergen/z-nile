@@ -54,6 +54,33 @@ heavy = { model = "gemini-4-hydrogen-xhigh" }
 ultra = { model = "gemini-4-carbon-high" }
 [clis.agy.review]
 light = { model = "gemini-4-neon-high" }
+[activities.idea]
+max_tokens = 300000
+all = "heavy"
+[activities.idea-challenge]
+max_tokens = 300000
+all = "ultra"
+[activities.design]
+max_tokens = 3000000
+all = "light"
+[activities.design-review]
+max_tokens = 3000000
+all = "heavy"
+[activities.raft]
+max_tokens = 3000000
+all = "light"
+[activities.raft-review]
+max_tokens = 3000000
+all = "heavy"
+[activities.code]
+max_tokens = 12000000
+all = "light"
+[activities.final-review]
+max_tokens = 2000000
+all = "heavy"
+[activities.approve]
+max_tokens = 3000000
+all = "heavy"
 ]],
 			".models.toml"
 		),

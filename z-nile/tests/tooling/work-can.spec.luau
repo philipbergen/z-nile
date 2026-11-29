@@ -16,6 +16,22 @@ local workerlive = require("@znile/engine/workerlive")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 
+-- f0459: an agy session is named by its two variables, and its model is the last finished model step of its transcript.jsonl.
+-- `model` nil writes no transcript (a session that has said nothing yet).
+local CONV = "723a6605-9c75-4b2d-8708-8dff38d66882"
+local function agyEnv(model: string?): { [string]: string? }
+	local dir = `{(string.gsub(process.cwd, "/+$", ""))}/.cache/f0459-work-can/{model or "none"}`
+	process.exec("rm", { "-rf", dir })
+	process.exec("mkdir", { "-p", `{dir}/brain/{CONV}/.system_generated/logs` })
+	if model ~= nil then
+		fs.writeFile(
+			`{dir}/brain/{CONV}/.system_generated/logs/transcript.jsonl`,
+			`\{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-27T19:30:50Z","model":"{model}","input_tokens":10,"output_tokens":1,"cache_read_tokens":0}\n`
+		)
+	end
+	return { ZN_CLI = "agy", ANTIGRAVITY_APP_DATA_DIR = dir, ANTIGRAVITY_CONVERSATION_ID = CONV }
+end
+
 local function has(text: string?, needle: string): boolean
 	return string.find(text or "", needle, 1, true) ~= nil
 end
@@ -180,10 +196,10 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 	)
 
 	it(
-		"f0421 agy (the repository's own table): Argon medium reviews easy and normal; Carbon medium delivers risky reviews (c0458: final reviews by level)",
+		"f0421 agy (the repository's own table): Argon high reviews normal, Neon high easy; Carbon high delivers risky reviews (c0458: final reviews by level)",
 		function()
 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
-			local argon = workcan.of(root, "agy", "gemini-4-argon-medium")
+			local argon = workcan.of(root, "agy", "gemini-4-argon-high")
 			local normal = work.decide({
 				asked = "R0100",
 				rafts = { reviewable("R0100", "c0100") },
@@ -199,9 +215,9 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			})
 			t.expect(risky.action).toBe("wait")
 			t.expect(string.sub(risky.why, 1, #work.WAITING)).toBe(work.WAITING)
-			t.expect(has(risky.why, "final-review/risky (ultra: claude, agy running gemini-4-carbon-medium)"))
+			t.expect(has(risky.why, "final-review/risky (ultra: claude, agy running gemini-4-carbon-high)"))
 				.toBe(true)
-			local carbon = workcan.of(root, "agy", "gemini-4-carbon-medium")
+			local carbon = workcan.of(root, "agy", "gemini-4-carbon-high")
 			local carbonRisky = work.decide({
 				asked = "R0300",
 				rafts = { reviewable("R0300", "c0300", { level = "risky" }) },
@@ -216,12 +232,12 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				capable = carbon,
 			})
 			t.expect(carbonNormal.action).toBe("wait")
-			-- an easy raft's final review is light: Argon delivers it
+			-- an easy raft's final review is light: Neon delivers it
 			local argonEasy = work.decide({
 				asked = "R0400",
 				rafts = { reviewable("R0400", "c0400", { level = "easy" }) },
 				issues = { issue("c0400", { status = "active", raft = "R0400", level = "easy" }) },
-				capable = argon,
+				capable = workcan.of(root, "agy", "gemini-4-neon-high"),
 			})
 			t.expect(argonEasy.action).toBe("final-review")
 		end
@@ -588,125 +604,125 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 	end)
 
 	it(
-		"f0421: a worker whose CLI runs several models is filtered by the model its session runs (ZN_MODEL)",
+		"f0421: a worker whose CLI runs several models is filtered by the model its session runs (read from its transcript)",
 		function()
 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
 			local function layersOf(): { any }?
 				return root
 			end
-			-- no model named: nothing is handed over, and the one plain line says what to set
-			local bare = workerlive.capability({ ZN_CLI = "agy" }, layersOf)
+			-- no transcript yet: nothing is handed over, and the one plain line says why
+			local bare = workerlive.capability(agyEnv(nil), layersOf)
 			t.expect(bare ~= nil).toBe(true)
 			t.expect(has(bare.lacks("code", "normal"), "agy runs more than one model")).toBe(true)
-			t.expect(has(bare.lacks("code", "normal"), "ask the person to start agy with ZN_MODEL"))
+			t.expect(has(bare.lacks("code", "normal"), "transcript.jsonl")).toBe(true)
+			-- a Hydrogen high session writes at normal, and is handed no review
+			local writer = workerlive.capability(agyEnv("gemini-4-hydrogen-high"), layersOf)
+			t.expect(writer.lacks("code", "normal")).toBe(nil)
+			t.expect(writer.lacks("code", "easy") ~= nil).toBe(true)
+			t.expect(writer.lacks("code", "risky") ~= nil).toBe(true)
+			t.expect(has(writer.lacks("final-review", "normal"), "agy running gemini-4-argon-high"))
 				.toBe(true)
-			local neon =
-				workerlive.capability({ ZN_CLI = "agy", ZN_MODEL = "gemini-4-neon-medium" }, layersOf)
-			t.expect(neon.lacks("code", "easy")).toBe(nil)
-			t.expect(neon.lacks("code", "normal")).toBe(nil)
-			t.expect(neon.lacks("code", "risky")).toBe(nil)
-			t.expect(has(neon.lacks("final-review", "normal"), "agy running gemini-4-argon-medium"))
-				.toBe(true)
-			local argon =
-				workerlive.capability({ ZN_CLI = "agy", ZN_MODEL = "gemini-4-argon-medium" }, layersOf)
-			t.expect(argon.lacks("final-review", "easy")).toBe(nil)
+			local argon = workerlive.capability(agyEnv("gemini-4-argon-high"), layersOf)
 			t.expect(argon.lacks("final-review", "normal")).toBe(nil)
+			t.expect(argon.lacks("final-review", "easy") ~= nil).toBe(true)
 			t.expect(argon.lacks("code", "normal") ~= nil).toBe(true)
-			-- `work next` hands the neon session no review, and the argon session one
+			-- `work next` hands the writer session no review, and the argon session one
 			local facts = {
 				asked = "R0100",
 				rafts = { reviewable("R0100", "c0100") },
 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
 			}
-			facts.capable = neon
+			facts.capable = writer
 			t.expect(work.decide(facts).action).toBe("wait")
 			facts.capable = argon
 			t.expect(work.decide(facts).action).toBe("final-review")
-			-- a CLI with one model, and claude, ignore the variable
-			local grok = workerlive.capability({ ZN_CLI = "grok", ZN_MODEL = "anything" }, layersOf)
+			-- a CLI with one model, and claude, ignore the session variables
+			local grok =
+				workerlive.capability({ ZN_CLI = "grok", ANTIGRAVITY_CONVERSATION_ID = "x" }, layersOf)
 			t.expect(grok.lacks("code", "normal")).toBe(nil)
-			local claude = workerlive.capability({ ZN_CLI = "claude", ZN_MODEL = "anything" }, layersOf)
+			local claude =
+				workerlive.capability({ ZN_CLI = "claude", ANTIGRAVITY_CONVERSATION_ID = "x" }, layersOf)
 			t.expect(claude.lacks("final-review", "normal")).toBe(nil)
 			-- the registration's list: the same filter, or the problem and no list
-			local can, problem = workerlive.canFor("agy", { ZN_MODEL = "gemini-4-neon-medium" }, layersOf)
-			t.expect(table.concat(can, ",")).toBe(
-				"idea/easy,idea/normal,idea/risky,design/easy,design/normal,design/risky,raft/easy,raft/normal,raft/risky,code/easy,code/normal,code/risky,approve/easy,approve/normal,approve/risky"
-			)
+			local can, problem = workerlive.canFor("agy", agyEnv("gemini-4-hydrogen-high"), layersOf)
+			t.expect(table.concat(can, ",")).toBe("design/normal,raft/normal,code/normal")
 			t.expect(problem).toBe(nil)
 			local none, why = workerlive.canFor("agy", {}, layersOf)
 			t.expect(#none).toBe(0)
-			t.expect(has(why, "ask the person to start agy with ZN_MODEL")).toBe(true)
-			local kimi = workerlive.canFor("kimi", { ZN_MODEL = "x" }, layersOf)
+			t.expect(has(why, "ANTIGRAVITY_CONVERSATION_ID")).toBe(true)
+			local kimi = workerlive.canFor("kimi", { ANTIGRAVITY_CONVERSATION_ID = "x" }, layersOf)
 			t.expect(#kimi > 0).toBe(true)
 		end
 	)
 
 	it(
-		"f0421 slice 3: a session's model is declared by the person, sent at registration and marked (declared)",
+		"f0459: a session's model is read from its transcript, sent at registration and never marked (declared) for agy",
 		function()
 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
 			local function layersOf(): { any }?
 				return root
 			end
 			-- the registration's list comes with the session's model
-			local can, problem, session =
-				workerlive.canFor("agy", { ZN_MODEL = "gemini-4-neon-medium" }, layersOf)
+			local can, problem, session = workerlive.canFor("agy", agyEnv("gemini-4-hydrogen-high"), layersOf)
 			t.expect(#can > 0).toBe(true)
 			t.expect(problem).toBe(nil)
-			t.expect(session).toBe("gemini-4-neon-medium")
-			local _, _, none = workerlive.canFor("kimi", { ZN_MODEL = "x" }, layersOf)
-			t.expect(none).toBe(nil) -- one model: nothing is declared
-			-- auto names no model
-			local auto, why = workerlive.canFor("agy", { ZN_MODEL = "auto" }, layersOf)
-			t.expect(#auto).toBe(0)
-			t.expect(has(why, "ZN_MODEL auto lets agy pick its own model")).toBe(true)
-			-- the registration's arguments: a declared model is sent, marked, and a CLI that declares none sends no model
+			t.expect(session).toBe("gemini-4-hydrogen-high")
+			local _, _, none = workerlive.canFor("kimi", { ANTIGRAVITY_CONVERSATION_ID = "x" }, layersOf)
+			t.expect(none).toBe(nil) -- one model: nothing is read
+			-- a model outside the table names no model of agy
+			local off, why = workerlive.canFor("agy", agyEnv("gemini-4-neon-medium"), layersOf)
+			t.expect(#off).toBe(0)
+			t.expect(has(why, "gemini-4-neon-medium is not a model of agy")).toBe(true)
+			-- the registration's arguments: a read model is sent bare, and a CLI that names none sends no model
 			t.expect(
 				workerlive.registerArgs(
 					{ cli = "agy", pid = 4242 },
 					{ "code/normal" },
-					"gemini-4-neon-medium"
+					"gemini-4-hydrogen-high"
 				)
-			)
-				.toEqual({
-					"--cli",
-					"agy",
-					"--pid",
-					"4242",
-					"--mode",
-					"session",
-					"--can",
-					"code/normal",
-					"--model",
-					"gemini-4-neon-medium (declared)",
-				})
+			).toEqual({
+				"--cli",
+				"agy",
+				"--pid",
+				"4242",
+				"--mode",
+				"session",
+				"--can",
+				"code/normal",
+				"--model",
+				"gemini-4-hydrogen-high",
+			})
 			t.expect(workerlive.registerArgs({ cli = "claude", pid = 7 }, {}, nil))
 				.toEqual({ "--cli", "claude", "--pid", "7", "--mode", "session" })
 			-- review-005 F4: a row is marked by what the engine knows. A CLI outside SESSION_READ whose model no session file
-			-- named is declared, whatever the variable says; a row on another model than the one the session declared says so
+			-- named is declared; agy's is read from its transcript
 			local modelcmd = require("@znile/engine/modelcmd")
-			local env: { [string]: string? } = { ZN_CLI = "agy", ZN_MODEL = "gemini-4-neon-medium" }
-			t.expect(modelcmd.declaredNote("gemini-4-neon-medium", env)).toBe("(declared)")
-			t.expect(modelcmd.declaredNote("Gemini-4-Neon-Medium", env)).toBe("(declared)")
-			t.expect(modelcmd.declaredNote("gemini-4-neon-high", env))
-				.toBe("(declared; the session declared ZN_MODEL=gemini-4-neon-medium)")
-			t.expect(modelcmd.declaredNote("gemini-4-neon-medium", { ZN_CLI = "agy" })).toBe("(declared)")
+			t.expect(modelcmd.declaredNote("gemini-4-hydrogen-high", agyEnv("gemini-4-hydrogen-high")))
+				.toBe(nil)
 			t.expect(modelcmd.declaredNote("claude-opus-5-5-high", { ZN_CLI = "agent" })).toBe("(declared)")
 			t.expect(modelcmd.declaredNote("kimi-code-k3.1-pro", { ZN_CLI = "kimi" })).toBe("(declared)")
-			t.expect(modelcmd.declaredNote(nil, env)).toBe(nil)
+			t.expect(modelcmd.declaredNote(nil, { ZN_CLI = "kimi" })).toBe(nil)
 			-- claude and grok sessions name their model in a session file the engine reads: never declared
-			t.expect(
-				modelcmd.declaredNote("claude-opus-5-5", { ZN_CLI = "claude", ZN_MODEL = "claude-opus-5-5" })
-			)
-				.toBe(nil)
+			t.expect(modelcmd.declaredNote("claude-opus-5-5", { ZN_CLI = "claude" })).toBe(nil)
 			t.expect(modelcmd.declaredNote("grok-4.7", { ZN_CLI = "grok" })).toBe(nil)
 			-- a step ./zn dispatch started runs the model the engine started, and a row whose CLI nothing names is not marked
-			t.expect(modelcmd.declaredNote("gemini-4-neon-medium", { ZN_CLI = "agy", ZN_DISPATCH = "1" }))
+			t.expect(modelcmd.declaredNote("kimi-code-k3.1-pro", { ZN_CLI = "kimi", ZN_DISPATCH = "1" }))
 				.toBe(nil)
-			t.expect(modelcmd.declaredNote("gemini-4-neon-medium", {})).toBe(nil)
+			t.expect(modelcmd.declaredNote("kimi-code-k3.1-pro", {})).toBe(nil)
 			-- a CLI in SESSION_READ registers its model unmarked
 			t.expect(workerlive.registerArgs({ cli = "grok", pid = 9 }, {}, "grok-4.7"))
 				.toEqual({ "--cli", "grok", "--pid", "9", "--mode", "session", "--model", "grok-4.7" })
+			-- a CLI that is not read marks it
+			t.expect(workerlive.registerArgs({ cli = "kimi", pid = 1 }, {}, "kimi-code-k3.1-pro")).toEqual({
+				"--cli",
+				"kimi",
+				"--pid",
+				"1",
+				"--mode",
+				"session",
+				"--model",
+				"kimi-code-k3.1-pro (declared)",
+			})
 		end
 	)
 
@@ -718,7 +734,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				return root
 			end
 			local line =
-				"worker agy-1@h registered running gemini-4-neon-high, and a session's model is fixed when it registers: ask the person to start a new terminal on the other model"
+				"worker agy-1@h registered running gemini-4-neon-high, and a session's model is fixed when it registers: start a new terminal on the other model"
 			local facts = {
 				asked = "R0100",
 				rafts = { reviewable("R0100", "c0100") },
@@ -727,7 +743,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			local d = workerlive.decide(
 				work,
 				facts,
-				{ ZN_CLI = "agy", ZN_MODEL = "gemini-4-argon-medium" },
+				agyEnv("gemini-4-argon-high"),
 				layersOf,
 				function(): (any, string?)
 					return nil, line
@@ -744,7 +760,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 					rafts = { reviewable("R0100", "c0100") },
 					issues = { issue("c0100", { status = "active", raft = "R0100" }) },
 				},
-				{ ZN_CLI = "agy", ZN_MODEL = "gemini-4-argon-medium" },
+				agyEnv("gemini-4-argon-high"),
 				layersOf,
 				function(): (any, string?)
 					return nil, nil
@@ -787,7 +803,9 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				vars.ZN_ACCOUNT = ""
 				vars.ZN_CLI = "agy"
 				vars.ZN_WORKER_PID = pid
-				vars.ZN_MODEL = "gemini-4-neon-medium"
+				local writerEnv = agyEnv("gemini-4-hydrogen-high")
+				vars.ANTIGRAVITY_CONVERSATION_ID = writerEnv.ANTIGRAVITY_CONVERSATION_ID :: string
+				vars.ANTIGRAVITY_APP_DATA_DIR = writerEnv.ANTIGRAVITY_APP_DATA_DIR :: string
 				local saved: { [string]: string? } = {}
 				for k, v in vars do
 					saved[k] = process.env[k]
@@ -801,10 +819,11 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				local ok, err = pcall(function()
 					local first = workerlive.decide(work, facts(), nil, layersOf)
 					t.expect(has(first.why or "", "is fixed when it registers")).toBe(false)
-					process.env.ZN_MODEL = "gemini-4-argon-medium"
+					process.env.ANTIGRAVITY_APP_DATA_DIR =
+						agyEnv("gemini-4-argon-high").ANTIGRAVITY_APP_DATA_DIR :: string
 					local second = workerlive.decide(work, facts(), nil, layersOf)
 					t.expect(second.action).toBe("none")
-					t.expect(has(second.why, "registered running gemini-4-neon-medium")).toBe(true)
+					t.expect(has(second.why, "registered running gemini-4-hydrogen-high")).toBe(true)
 					t.expect(has(second.why, "handed nothing")).toBe(true)
 				end)
 				liveemit.now = now

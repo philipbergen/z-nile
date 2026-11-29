@@ -99,8 +99,34 @@ local function has(s: string, part: string): boolean
 end
 
 local f: trackerfix.Fixture = nil :: any
-local NONE: { [string]: string } =
-	{ ZN_CLI = "", ZN_MODEL = "", CLAUDE_CODE_SESSION_ID = "", KIMI_SESSION_ID = "", GROK_SESSION_ID = "" }
+local NONE: { [string]: string } = {
+	ZN_CLI = "",
+	CLAUDE_CODE_SESSION_ID = "",
+	KIMI_SESSION_ID = "",
+	GROK_SESSION_ID = "",
+	ANTIGRAVITY_CONVERSATION_ID = "",
+	ANTIGRAVITY_APP_DATA_DIR = "",
+}
+
+-- f0459: an agy session is named by its two variables and its model is the last finished model step of its transcript.jsonl.
+-- `model` nil writes no transcript (a session that has said nothing yet); `cli` false leaves ZN_CLI unset (the session variable alone names agy).
+local CONV = "723a6605-9c75-4b2d-8708-8dff38d66882"
+local function agyEnv(model: string?, cli: boolean?): { [string]: string }
+	local dir = `{(string.gsub(process.cwd, "/+$", ""))}/.cache/f0459-model-cmd/{model or "none"}`
+	process.exec("rm", { "-rf", dir })
+	process.exec("mkdir", { "-p", `{dir}/brain/{CONV}/.system_generated/logs` })
+	if model ~= nil then
+		fs.writeFile(
+			`{dir}/brain/{CONV}/.system_generated/logs/transcript.jsonl`,
+			`\{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-11-27T19:30:50Z","model":"{model}","input_tokens":10,"output_tokens":1,"cache_read_tokens":0}\n`
+		)
+	end
+	local env: { [string]: string } = { ANTIGRAVITY_APP_DATA_DIR = dir, ANTIGRAVITY_CONVERSATION_ID = CONV }
+	if cli ~= false then
+		env.ZN_CLI = "agy"
+	end
+	return env
+end
 
 local function setup()
 	if f ~= nil then
@@ -221,7 +247,7 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 		"f0421 agy: a fifth CLI that writes with Neon and reviews with Argon, named by --cli or ZN_CLI only",
 		function()
 			local function modelOf(args: { string }, session: string): string
-				local r = zn(args, { ZN_CLI = "agy", ZN_MODEL = session })
+				local r = zn(args, agyEnv(session))
 				t.expect(r.code).toBe(0)
 				return string.match(out(r), "model=(%S+)") :: string
 			end
@@ -233,17 +259,10 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 				.toBe("gemini-4-argon-high")
 			t.expect(modelOf({ "model", "design-review", "--risk", "easy" }, "gemini-4-argon-medium"))
 				.toBe("gemini-4-argon-medium")
-			t.expect(
-				out(
-					zn(
-						{ "model", "code", "--risk", "normal" },
-						{ ZN_CLI = "agy", ZN_MODEL = "gemini-4-neon-medium" }
-					)
-				)
-			).toBe(
+			t.expect(out(zn({ "model", "code", "--risk", "normal" }, agyEnv("gemini-4-neon-medium")))).toBe(
 				"activity=code level=normal cli=agy alias=light model=gemini-4-neon-medium effort=- context=- subagent=-"
 			)
-			t.expect(out(zn({ "model", "light", "--cli", "agy" }, { ZN_MODEL = "gemini-4-neon-medium" })))
+			t.expect(out(zn({ "model", "light", "--cli", "agy" }, agyEnv("gemini-4-neon-medium", false))))
 				.toBe(
 					"activity=- level=- cli=agy alias=light model=gemini-4-neon-medium effort=- context=- subagent=-"
 				)
@@ -254,7 +273,7 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 					{ { "model", "final-review", "--risk", "risky" }, "final-review/risky (ultra: claude)" },
 				} :: { { any } }
 			do
-				local r = zn(c[1] :: { string }, { ZN_CLI = "agy", ZN_MODEL = "gemini-4-neon-medium" })
+				local r = zn(c[1] :: { string }, agyEnv("gemini-4-neon-medium"))
 				t.expect(r.code).toBe(1)
 				t.expect(out(r)).toBe("")
 				t.expect(has(err(r), `waiting for a worker with {c[2]}`)).toBe(true)
@@ -296,35 +315,32 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 	)
 
 	it(
-		"f0421: a CLI without subagents that runs several models needs ZN_MODEL, and is handed only that model's activities",
+		"f0421: a CLI without subagents that runs several models is read from its transcript, and is handed only that model's activities",
 		function()
 			local function agy(args: { string }, model: string?): fixture.Result
-				return zn(args, { ZN_CLI = "agy", ZN_MODEL = model or "" })
+				return zn(args, agyEnv(if model == "" then nil else model))
 			end
-			-- no ZN_MODEL: one plain line naming the models, exit 2
+			-- no transcript yet: one plain line naming the models and why, exit 2
 			local bare = agy({ "model", "code", "--risk", "normal" })
 			t.expect(bare.code).toBe(2)
-			t.expect(err(bare)).toBe(
-				"model: agy runs more than one model (gemini-4-argon-high, gemini-4-argon-medium, gemini-4-neon-high, gemini-4-neon-low, gemini-4-neon-medium): ask the person to start agy with ZN_MODEL set to the id `agy models` prints for the model it runs (an agent never sets or changes ZN_MODEL)"
-			)
+			t.expect(
+				has(
+					err(bare),
+					"model: agy runs more than one model (gemini-4-argon-high, gemini-4-argon-medium, gemini-4-neon-high, gemini-4-neon-low, gemini-4-neon-medium): agy's transcript.jsonl cannot be read at "
+				)
+			).toBe(true)
 			-- a model the table does not hold is refused
 			local wrong = agy({ "model", "code", "--risk", "normal" }, "gemini-4-nope")
 			t.expect(wrong.code).toBe(2)
-			t.expect(has(err(wrong), "ZN_MODEL gemini-4-nope is not a model of agy")).toBe(true)
+			t.expect(has(err(wrong), "gemini-4-nope is not a model of agy")).toBe(true)
 			-- the way out names the table's own models: agy lists 27 ids, the table holds 5 (review-005 F11)
+			t.expect(has(err(wrong), "(gemini-4-argon-high, gemini-4-argon-medium")).toBe(true)
 			t.expect(
 				has(
 					err(wrong),
-					"ask the person to start agy on one of gemini-4-argon-high, gemini-4-argon-medium"
+					"switch the session to one of them (/model), or place the model in .models.toml"
 				)
 			).toBe(true)
-			t.expect(has(err(wrong), "or place the model in .models.toml")).toBe(true)
-			-- auto names no model: its own line
-			local auto = agy({ "model", "code", "--risk", "normal" }, "auto")
-			t.expect(auto.code).toBe(2)
-			t.expect(err(auto)).toBe(
-				"model: ZN_MODEL auto lets agy pick its own model, which nobody can name: ask the person to start agy on a named model, with ZN_MODEL set to the id `agy models` prints for it"
-			)
 			-- a neon-medium session writes at normal
 			local neon = agy({ "model", "code", "--risk", "normal" }, "gemini-4-neon-medium")
 			t.expect(neon.code).toBe(0)
@@ -348,11 +364,11 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 			-- the four other CLIs are as they were, with the variable and without it
 			for _, cli in { "claude", "grok", "agent", "kimi" } do
 				local without = zn({ "model", "--can", "--cli", cli })
-				local with = zn({ "model", "--can", "--cli", cli }, { ZN_MODEL = "gemini-4-neon-medium" })
+				local with = zn({ "model", "--can", "--cli", cli }, agyEnv("gemini-4-neon-medium", false))
 				t.expect(with.code).toBe(without.code)
 				t.expect(out(with)).toBe(out(without))
 			end
-			t.expect(out(zn({ "model", "code", "--risk", "normal", "--cli", "claude" }, { ZN_MODEL = "x" })))
+			t.expect(out(zn({ "model", "code", "--risk", "normal", "--cli", "claude" }, agyEnv("x", false))))
 				.toBe(
 					"activity=code level=normal cli=claude alias=light model=claude-sonnet-5-5 effort=medium context=- subagent=sonnet"
 				)
@@ -560,7 +576,11 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 			for _, name in fence.CLI_VARS do
 				-- ANTIGRAVITY_AGENT is agy's agent marker, cleared for the terminal fixtures (agentenv.spec), not a session
 				-- variable modelcmd reads
-				if name ~= "ZN_ACCOUNT" and name ~= "ZN_MODEL" and name ~= "ANTIGRAVITY_AGENT" then
+				if
+					name ~= "ZN_ACCOUNT"
+					and name ~= "ANTIGRAVITY_AGENT"
+					and name ~= "ANTIGRAVITY_APP_DATA_DIR"
+				then
 					table.insert(ours, name)
 				end
 			end
@@ -569,9 +589,8 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 			t.expect(table.concat(ours, " ")).toBe(table.concat(theirs, " "))
 			t.expect(table.find(fence.STEP_VARS, "ZN_CLI") ~= nil).toBe(true)
 			t.expect(table.find(fence.CLI_VARS, "ZN_ACCOUNT") ~= nil).toBe(true)
-			-- the session's model is a caller-identifying variable too: the runner clears it
-			t.expect(modelcmd.MODEL_VAR).toBe("ZN_MODEL")
-			t.expect(table.find(fence.CLI_VARS, modelcmd.MODEL_VAR) ~= nil).toBe(true)
+			-- agy's transcript directory is read with its conversation id: the runner clears both (f0459)
+			t.expect(table.find(fence.CLI_VARS, "ANTIGRAVITY_APP_DATA_DIR") ~= nil).toBe(true)
 		end
 	)
 
@@ -585,41 +604,45 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 		t.expect(zn({ "model", "design", "--cli", "claude" }).code).toBe(0)
 	end)
 
-	it("f0421 agy medium: the live root .models.toml runs Neon, Argon and Carbon at medium effort", function()
-		setup()
-		trackerfix.elsewhere(f, { [".models.toml"] = fs.readFile(`{TOP}/.models.toml`) }, "live root")
-		fixture.git(f.main, { "pull", "-q", "origin", "main" })
-		local ok, failErr = pcall(function()
-			local carbon = { ZN_CLI = "agy", ZN_MODEL = "gemini-4-carbon-medium" }
-			t.expect(out(zn({ "model", "--can" }, carbon))).toBe(
-				"idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design-review/risky,raft-review/risky,final-review/risky"
-			)
-			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, carbon))).toBe(
-				"activity=final-review level=risky cli=agy alias=ultra model=gemini-4-carbon-medium effort=- context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "ultra" }, carbon))).toBe(
-				"activity=- level=- cli=agy alias=ultra model=gemini-4-carbon-medium effort=- context=- subagent=-"
-			)
-			local heavy = zn({ "model", "code", "--risk", "risky" }, carbon)
-			t.expect(heavy.code).toBe(1)
-			t.expect(has(err(heavy), "agy running gemini-4-neon-medium")).toBe(true)
-			local neon = { ZN_CLI = "agy", ZN_MODEL = "gemini-4-neon-medium" }
-			t.expect(out(zn({ "model", "--can" }, neon))).toBe(
-				"idea/easy,idea/normal,idea/risky,design/easy,design/normal,design/risky,raft/easy,raft/normal,raft/risky,code/easy,code/normal,code/risky,approve/easy,approve/normal,approve/risky"
-			)
-			local argon = { ZN_CLI = "agy", ZN_MODEL = "gemini-4-argon-medium" }
-			t.expect(out(zn({ "model", "--can" }, argon))).toBe(
-				"design-review/easy,design-review/normal,raft-review/easy,raft-review/normal,final-review/easy,final-review/normal"
-			)
-			local bare = zn({ "model", "final-review" }, { ZN_CLI = "agy", ZN_MODEL = "" })
-			t.expect(bare.code).toBe(2)
-			t.expect(has(err(bare), "gemini-4-argon-medium, gemini-4-carbon-medium, gemini-4-neon-medium"))
-				.toBe(true)
-		end)
-		trackerfix.elsewhere(f, { [".models.toml"] = SEED }, "seed again")
-		fixture.git(f.main, { "pull", "-q", "origin", "main" })
-		if not ok then
-			error(failErr, 0)
+	it(
+		"f0459 agy lineup: the live root .models.toml runs the Gemini lineup at high and xhigh effort",
+		function()
+			setup()
+			trackerfix.elsewhere(f, { [".models.toml"] = fs.readFile(`{TOP}/.models.toml`) }, "live root")
+			fixture.git(f.main, { "pull", "-q", "origin", "main" })
+			local ok, failErr = pcall(function()
+				local carbon = agyEnv("gemini-4-carbon-high")
+				t.expect(out(zn({ "model", "--can" }, carbon))).toBe(
+					"idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design-review/risky,raft-review/risky,final-review/risky"
+				)
+				t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, carbon))).toBe(
+					"activity=final-review level=risky cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
+				)
+				t.expect(out(zn({ "model", "ultra" }, carbon))).toBe(
+					"activity=- level=- cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
+				)
+				local heavy = zn({ "model", "code", "--risk", "risky" }, carbon)
+				t.expect(heavy.code).toBe(1)
+				t.expect(has(err(heavy), "agy running gemini-4-hydrogen-xhigh")).toBe(true)
+				local neon = agyEnv("gemini-4-hydrogen-high")
+				t.expect(out(zn({ "model", "--can" }, neon))).toBe("design/normal,raft/normal,code/normal")
+				local argon = agyEnv("gemini-4-neon-high")
+				t.expect(out(zn({ "model", "--can" }, argon)))
+					.toBe("design-review/easy,raft-review/easy,final-review/easy")
+				local bare = zn({ "model", "final-review" }, agyEnv(nil))
+				t.expect(bare.code).toBe(2)
+				t.expect(
+					has(
+						err(bare),
+						"gemini-3.8-flash-high, gemini-4-argon-high, gemini-4-carbon-high, gemini-4-hydrogen-high, gemini-4-hydrogen-xhigh, gemini-4-neon-high"
+					)
+				).toBe(true)
+			end)
+			trackerfix.elsewhere(f, { [".models.toml"] = SEED }, "seed again")
+			fixture.git(f.main, { "pull", "-q", "origin", "main" })
+			if not ok then
+				error(failErr, 0)
+			end
 		end
-	end)
+	)
 end)
