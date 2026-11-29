@@ -16,3 +16,5 @@ check: Was every sequestered spec formatted with `stylua <root>/.tracker/issues/
 
 **Also:** c0202's prep: an assemble script ran `stylua acceptance/*.spec.luau` from inside the issue folder. Stylua found no `stylua.toml` there and formatted at its default width, so `stylua --check` from the same folder passed while the gate (from the root, 110 columns) failed six specs. Run it from the root: `(cd "$(git rev-parse --show-toplevel)" && stylua <path>)`.
 **Note** (c0249 prep, 2026-11-16): run `stylua` from a folder that holds `stylua.toml` (the repository root or `z-nile/`), passing the spec path. Started from inside the issue folder, it does not search the parent folders, formats with its defaults, and rewrites the specs differently on every run.
+
+**Note (c0460):** For tickets carrying `Mutants: mutants.md`, this question applies to `mutants.md`, written against the built code in `zz-execute` Phase 2 and audited in `zz-review` Code mode.
