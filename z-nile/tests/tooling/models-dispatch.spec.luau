@@ -593,7 +593,7 @@ fallbacks = ["grok"]
 		local models = require("@znile/engine/models")
 		local layers = { models.parse(legacyroot.text(TOP), ".models.toml") }
 		local spec =
-			models.resolveActivity(layers, "claude", "design-review", "normal", "claude-opus-5-5-xhigh")
+			models.resolveActivity(layers, "claude", "design-review", "normal", "claude-opus-5-5-high")
 		t.expect(spec ~= nil and spec.sameAsAuthor).toBe(true)
 	end)
 
@@ -617,7 +617,7 @@ fallbacks = ["grok"]
 			t.expect(dry({ "z-run", "c0010" })[2])
 				.toBe("cli=claude runtime=claude-cli model=claude-sonnet-5-5-high max_tokens=12000000")
 			t.expect(dry({ "zz-review", "c0010", "--mode", "final" })[2])
-				.toBe("cli=claude runtime=claude-cli model=claude-fable-5-2-xhigh max_tokens=2000000")
+				.toBe("cli=claude runtime=claude-cli model=claude-fable-5-2-high max_tokens=2000000")
 			-- a fallback of the role names a CLI that can deliver it
 			t.expect(dry({ "z-design", "c0010", "--cli", "grok" })[2])
 				.toBe("cli=grok runtime=grok-cli model=grok-4.7-high max_tokens=3000000")

@@ -137,15 +137,14 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 				t.expect(models.can({ l }, "grok", "code", "normal")).toBe(true)
 				t.expect(models.can({ l }, "grok", "final-review", "normal")).toBe(false)
 				t.expect(models.can({ l }, "kimi", "final-review", "normal")).toBe(true)
-				-- f0459: agy writes with Flash and Hydrogen, reviews with Neon and Argon, and runs ultra on Carbon, at high
-				-- effort (heavy at extra high)
+				-- c0474: agy writes with Flash, Hydrogen and Neon, reviews with Neon (medium) and Argon, and runs ultra on Carbon, with zero xhigh
 				t.expect(models.can({ l }, "agy", "code", "normal")).toBe(true)
 				t.expect(models.can({ l }, "agy", "design", "easy")).toBe(true)
 				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
 				t.expect(models.can({ l }, "agy", "final-review", "risky")).toBe(true)
 				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
 				local spec = models.resolveActivity({ l }, "agy", "code", "risky")
-				t.expect(spec ~= nil and spec.model).toBe("gemini-4-hydrogen-xhigh")
+				t.expect(spec ~= nil and spec.model).toBe("gemini-4-neon-high")
 				local review = models.resolveActivity({ l }, "agy", "final-review", "normal")
 				t.expect(review ~= nil and review.model).toBe("gemini-4-argon-high")
 				local ultra = models.resolveActivity({ l }, "agy", "final-review", "risky")
@@ -560,7 +559,7 @@ max_tokens = 5
 			end
 			-- today's role cap and fallbacks, spelled out
 			local review = models.resolveActivity({ l }, "claude", "design-review", "normal") :: models.Spec
-			t.expect(models.id(review)).toBe("claude-opus-5-5-xhigh")
+			t.expect(models.id(review)).toBe("claude-opus-5-5-high")
 			t.expect(review.maxTokens).toBe(3000000)
 			t.expect((models.resolveActivity({ l }, "grok", "code", "easy") :: models.Spec).model)
 				.toBe("grok-4.7")
@@ -620,7 +619,7 @@ runtime = "kimi-cli"
 					~= nil
 			)
 				.toBe(true)
-			-- the real root file: a design review after an opus-high design still resolves (xhigh differs from high by exact id)
+			-- the real root file: design-challenge runs at high effort, matching opus-high design and marking sameAsAuthor
 			local real = models.resolveActivity(
 				{ layer(root()) },
 				"claude",
@@ -628,7 +627,8 @@ runtime = "kimi-cli"
 				"normal",
 				"claude-opus-5-5-high"
 			)
-			t.expect((real :: models.Spec).effort).toBe("xhigh")
+			t.expect((real :: models.Spec).effort).toBe("high")
+			t.expect((real :: models.Spec).sameAsAuthor).toBe(true)
 			-- a new-shape walk ignores the effort
 			t.expect(
 				(
@@ -726,8 +726,8 @@ max_minutes = 5
 			return `{spec.model} {spec.effort or "-"}`
 		end
 		t.expect(got("claude", "code")).toBe("claude-sonnet-5-5 high")
-		t.expect(got("kimi", "design-review")).toBe("kimi-code-k3.1-pro xhigh")
-		t.expect(got("agent", "final-review")).toBe("claude-opus-5-5 xhigh")
+		t.expect(got("kimi", "design-review")).toBe("kimi-code-k3.1-pro high")
+		t.expect(got("agent", "final-review")).toBe("claude-opus-5-5 high")
 		t.expect(got("claude", "idea")).toBe("claude-fable-5-2 medium")
 	end)
 

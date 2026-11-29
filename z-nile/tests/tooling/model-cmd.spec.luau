@@ -693,61 +693,58 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 		t.expect(zn({ "model", "design", "--cli", "claude" }).code).toBe(0)
 	end)
 
-	it(
-		"f0459 agy: the live root .models.toml runs the Gemini lineup at high and extra high effort",
-		function()
-			setup()
-			trackerfix.elsewhere(f, { [".models.toml"] = fs.readFile(`{TOP}/.models.toml`) }, "live root")
-			fixture.git(f.main, { "pull", "-q", "origin", "main" })
-			local ok, failErr = pcall(function()
-				local carbon = agyOn("gemini-4-carbon-high")
-				t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, carbon))).toBe(
-					"activity=final-review level=risky cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
+	it("f0459 agy: the live root .models.toml runs the cost-optimal Gemini lineup with zero xhigh", function()
+		setup()
+		trackerfix.elsewhere(f, { [".models.toml"] = fs.readFile(`{TOP}/.models.toml`) }, "live root")
+		fixture.git(f.main, { "pull", "-q", "origin", "main" })
+		local ok, failErr = pcall(function()
+			local carbon = agyOn("gemini-4-carbon-high")
+			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, carbon))).toBe(
+				"activity=final-review level=risky cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
+			)
+			t.expect(out(zn({ "model", "ultra" }, carbon))).toBe(
+				"activity=- level=- cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
+			)
+			-- a risky build is heavy (Neon high): a carbon session hands it on
+			local heavy = zn({ "model", "code", "--risk", "risky" }, carbon)
+			t.expect(heavy.code).toBe(0)
+			t.expect(out(heavy)).toBe(
+				"activity=code level=risky cli=agy alias=heavy model=gemini-4-neon-high effort=- context=- subagent=- session=gemini-4-carbon-high run=dispatch"
+			)
+			-- approve has no dispatch step: a carbon session waits for agy on Neon high
+			local approve = zn({ "model", "approve" }, carbon)
+			t.expect(approve.code).toBe(1)
+			t.expect(has(err(approve), "agy running gemini-4-neon-high")).toBe(true)
+			local hydrogen = agyOn("gemini-4-hydrogen-high")
+			t.expect(out(zn({ "model", "code", "--risk", "normal" }, hydrogen))).toBe(
+				"activity=code level=normal cli=agy alias=light model=gemini-4-hydrogen-high effort=- context=- subagent=-"
+			)
+			local flash = agyOn("gemini-3.8-flash-high")
+			t.expect(out(zn({ "model", "design", "--risk", "easy" }, flash))).toBe(
+				"activity=design level=easy cli=agy alias=xlight model=gemini-3.8-flash-high effort=- context=- subagent=-"
+			)
+			local neonMed = agyOn("gemini-4-neon-medium")
+			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, neonMed))).toBe(
+				"activity=final-review level=easy cli=agy alias=light model=gemini-4-neon-medium effort=- context=- subagent=-"
+			)
+			local argon = agyOn("gemini-4-argon-high")
+			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, argon))).toBe(
+				"activity=final-review level=normal cli=agy alias=heavy model=gemini-4-argon-high effort=- context=- subagent=-"
+			)
+			-- retired xhigh id is not agy's any more
+			local old = zn({ "model", "final-review" }, agyOn("gemini-4-hydrogen-xhigh"))
+			t.expect(old.code).toBe(2)
+			t.expect(
+				has(
+					err(old),
+					"gemini-4-hydrogen-xhigh is not a model of agy (gemini-3.8-flash-high, gemini-4-argon-high, gemini-4-carbon-high, gemini-4-hydrogen-high, gemini-4-neon-high, gemini-4-neon-medium)"
 				)
-				t.expect(out(zn({ "model", "ultra" }, carbon))).toBe(
-					"activity=- level=- cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
-				)
-				-- a risky build is heavy (Hydrogen at extra high): a carbon session hands it on
-				local heavy = zn({ "model", "code", "--risk", "risky" }, carbon)
-				t.expect(heavy.code).toBe(0)
-				t.expect(out(heavy)).toBe(
-					"activity=code level=risky cli=agy alias=heavy model=gemini-4-hydrogen-xhigh effort=- context=- subagent=- session=gemini-4-carbon-high run=dispatch"
-				)
-				-- approve has no dispatch step: a carbon session waits for agy on Hydrogen at extra high
-				local approve = zn({ "model", "approve" }, carbon)
-				t.expect(approve.code).toBe(1)
-				t.expect(has(err(approve), "agy running gemini-4-hydrogen-xhigh")).toBe(true)
-				local hydrogen = agyOn("gemini-4-hydrogen-high")
-				t.expect(out(zn({ "model", "code", "--risk", "normal" }, hydrogen))).toBe(
-					"activity=code level=normal cli=agy alias=light model=gemini-4-hydrogen-high effort=- context=- subagent=-"
-				)
-				local flash = agyOn("gemini-3.8-flash-high")
-				t.expect(out(zn({ "model", "design", "--risk", "easy" }, flash))).toBe(
-					"activity=design level=easy cli=agy alias=xlight model=gemini-3.8-flash-high effort=- context=- subagent=-"
-				)
-				local neon = agyOn("gemini-4-neon-high")
-				t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, neon))).toBe(
-					"activity=final-review level=easy cli=agy alias=light model=gemini-4-neon-high effort=- context=- subagent=-"
-				)
-				local argon = agyOn("gemini-4-argon-high")
-				t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, argon))).toBe(
-					"activity=final-review level=normal cli=agy alias=heavy model=gemini-4-argon-high effort=- context=- subagent=-"
-				)
-				-- the old medium ids are not agy's any more
-				local old = zn({ "model", "final-review" }, agyOn("gemini-4-neon-medium"))
-				t.expect(old.code).toBe(2)
-				t.expect(
-					has(
-						err(old),
-						"gemini-4-neon-medium is not a model of agy (gemini-3.8-flash-high, gemini-4-argon-high, gemini-4-carbon-high, gemini-4-hydrogen-high, gemini-4-hydrogen-xhigh, gemini-4-neon-high)"
-					)
-				).toBe(true)
-			end)
-			trackerfix.elsewhere(f, { [".models.toml"] = SEED }, "seed again")
-			fixture.git(f.main, { "pull", "-q", "origin", "main" })
-			if not ok then
-				error(failErr, 0)
-			end
+			).toBe(true)
+		end)
+		trackerfix.elsewhere(f, { [".models.toml"] = SEED }, "seed again")
+		fixture.git(f.main, { "pull", "-q", "origin", "main" })
+		if not ok then
+			error(failErr, 0)
 		end
-	)
+	end)
 end)

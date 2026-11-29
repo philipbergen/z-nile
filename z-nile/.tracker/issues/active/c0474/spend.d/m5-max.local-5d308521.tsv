@@ -1,0 +1,35 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-29 21:41	1 spec	0	0	test			3.845	17.250		3.845	tokens,ai
+2026-11-29 21:41	1 spec	0	0	test			1.020	0.650		1.020	tokens,ai
+2026-11-29 21:41	1 spec	0	0	test			1.012	0.610		1.012	tokens,ai
+2026-11-29 21:41	1 spec	0	0	test			1.212	0.690		1.212	tokens,ai
+2026-11-29 21:41	3 specs	0	0	test			1.421	0.960		1.421	tokens,ai
+2026-11-29 21:44	1 spec	0	0	test			1.221	0.660		1.221	tokens,ai
+2026-11-29 21:48	1 spec	0	0	test			1.214	0.670		1.214	tokens,ai
+2026-11-29 21:48	1 spec	0	0	test			1.217	0.660		1.217	tokens,ai
+2026-11-29 21:48	1 spec	0	0	test			1.018	0.640		1.018	tokens,ai
+2026-11-29 21:48	1 spec	0	0	test			1.217	0.700		1.217	tokens,ai
+2026-11-29 21:48	3 specs	0	0	test			1.212	0.990		1.212	tokens,ai
+2026-11-29 21:51	1 spec	0	0	test			1.218	0.660		1.218	tokens,ai
+2026-11-29 21:51	1 spec	0	0	test			1.219	0.670		1.219	tokens,ai
+2026-11-29 21:51	1 spec	0	0	test			1.021	0.640		1.021	tokens,ai
+2026-11-29 21:51	1 spec	0	0	test			1.214	0.710		1.214	tokens,ai
+2026-11-29 21:51	3 specs	0	0	test			1.221	0.990		1.221	tokens,ai
+2026-11-29 21:51	affected	0	0	test			5.289	65.500		5.289	tokens,ai
+2026-11-29 21:54	affected	0	0	test			139.520	591.770		139.520	tokens,ai
+2026-11-29 21:57	2 specs	0	0	test			120.949	147.320		120.949	tokens,ai
+2026-11-29 22:02	affected	0	0	test			148.728	653.620		148.728	tokens,ai
+2026-11-29 21:44	2 runs	0	0	other			0.409	0.050			tokens,ai
+2026-11-29 22:03	c0474: cost optimal gemini lineup and zero xhigh	719	601	build							tokens,wall,cpu,ai
+2026-11-29 22:04	1 spec	0	0	test			1.412	0.830		1.412	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.219	0.810		1.219	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.214	0.790		1.214	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.221	0.850		1.221	tokens,ai
+2026-11-29 22:04	3 specs	0	0	test			1.423	1.140		1.423	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.221	0.770		1.221	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.424	0.810		1.424	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.217	0.800		1.217	tokens,ai
+2026-11-29 22:05	1 spec	0	0	test			1.411	0.870		1.411	tokens,ai
+2026-11-29 22:05	3 specs	0	0	test			1.425	1.150		1.425	tokens,ai
+2026-11-29 22:07	64 specs	0	0	test			146.302	622.600		146.302	tokens,ai
+2026-11-29 22:07	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
