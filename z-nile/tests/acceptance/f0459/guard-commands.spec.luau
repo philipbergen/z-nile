@@ -541,7 +541,7 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 	)
 
 	it(
-		"AC6: finish on another model is refused naming both models; done is the raft's model alone",
+		"AC6: finish on another model is refused naming both models; done is exempt from modelguard",
 		function()
 			local r = raftFixture()
 			local finish = trackerfix.tr(r.f, r.f.main, { "finish", r.id }, agy(r.f, OTHER))
@@ -556,18 +556,16 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 			-- the layer's model passes the guard (whatever finish then says of the layer, it is not the guard's refusal)
 			local right = trackerfix.tr(r.f, r.f.main, { "finish", r.id }, agy(r.f, EASY))
 			t.expect(has(right.stderr, "this agy session runs")).toBe(false)
-			-- done delivers the raft: the easy layer's model is not the raft's
-			local done = trackerfix.tr(r.f, r.f.main, { "done", r.raft }, agy(r.f, EASY))
-			t.expect(done.ok).toBe(false)
-			t.expect(
-				has(
-					done.stderr,
-					`done: this agy session runs {EASY}, and code for {r.raft} runs on {WRITER}:`
-				)
-			)
-				.toBe(true)
-			local raftModel = trackerfix.tr(r.f, r.f.main, { "done", r.raft }, agy(r.f, WRITER))
-			t.expect(has(raftModel.stderr, "this agy session runs")).toBe(false)
+			-- done is exempt from modelguard: an agy session on another model, the raft's model, or without a readable transcript matches a plain terminal
+			local plain = trackerfix.tr(r.f, r.f.main, { "done", r.raft })
+			t.expect(plain.ok).toBe(false)
+			t.expect(has(plain.stderr, `has 1 layer(s) for 2 issue(s)`)).toBe(true)
+			local doneEasy = trackerfix.tr(r.f, r.f.main, { "done", r.raft }, agy(r.f, EASY))
+			t.expect(doneEasy.stderr).toBe(plain.stderr)
+			local doneWriter = trackerfix.tr(r.f, r.f.main, { "done", r.raft }, agy(r.f, WRITER))
+			t.expect(doneWriter.stderr).toBe(plain.stderr)
+			local doneNil = trackerfix.tr(r.f, r.f.main, { "done", r.raft }, agy(r.f, nil))
+			t.expect(doneNil.stderr).toBe(plain.stderr)
 		end
 	)
 end)

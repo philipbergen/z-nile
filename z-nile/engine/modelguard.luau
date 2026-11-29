@@ -1,6 +1,6 @@
 --!strict
--- f0459: the lifecycle model guard. From an interactive agy session, the five commands that record an activity (`status
--- <id> preparing`, `status <id> prepared`, `commit`, `finish` and `done`) refuse when the model the session's transcript
+-- f0459: the lifecycle model guard. From an interactive agy session, the four commands that record an activity (`status
+-- <id> preparing`, `status <id> prepared`, `commit` and `finish`) refuse when the model the session's transcript
 -- names is not the model `./zn model <activity> --for <id>` prints for that activity, or when the transcript cannot be
 -- read. Every other CLI's session, a dispatched step and a terminal with no AI session run them as before. Pure: the
 -- facts are gathered at the edge (modelcmd.guard) and this answers nil or the refusal. A check of the environment, not a
@@ -22,7 +22,6 @@ modelguard.ACTIVITY = {
 	["commit-final-review"] = "final-review",
 	["commit-code-review"] = "final-answer",
 	finish = "code",
-	done = "code",
 } :: { [string]: string }
 
 -- How a refusal names the command.
@@ -36,7 +35,6 @@ local LABEL: { [string]: string } = {
 	["commit-final-review"] = "commit",
 	["commit-code-review"] = "commit",
 	finish = "finish",
-	done = "done",
 }
 
 -- The id `./zn dispatch` takes for `activity`: the raft for a raft's step (z-raft, z-code, a raft or final review),

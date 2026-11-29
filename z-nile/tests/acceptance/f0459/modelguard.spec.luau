@@ -52,12 +52,11 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 			t.expect(G.ACTIVITY["commit-final-review"]).toBe("final-review")
 			t.expect(G.ACTIVITY["commit-code-review"]).toBe("final-answer")
 			t.expect(G.ACTIVITY.finish).toBe("code")
-			t.expect(G.ACTIVITY.done).toBe("code")
 			local n = 0
 			for _ in G.ACTIVITY do
 				n += 1
 			end
-			t.expect(n).toBe(10)
+			t.expect(n).toBe(9)
 		end
 	)
 
@@ -82,7 +81,6 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 
 	it("AC6: an agy session on the model the activity needs runs the command", function()
 		t.expect(G.check(facts())).toBe(nil)
-		t.expect(G.check(facts({ command = "done", id = "R0001" }))).toBe(nil)
 		t.expect(G.check(facts({ command = "status-preparing", id = "f0459", raft = NONE }))).toBe(nil)
 	end)
 

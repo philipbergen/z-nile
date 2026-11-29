@@ -1,0 +1,53 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-29 21:37	1 spec	0	0	test			3.904	17.310		3.904	tokens,ai
+2026-11-29 21:38	1 spec	0	0	test			1.030	0.590		1.030	tokens,ai
+2026-11-29 21:38	R0163: failing modelguard spec	30	0	build							tokens,wall,cpu,ai
+2026-11-29 21:40	1 spec	0	0	test			1.018	0.580		1.018	tokens,ai
+2026-11-29 21:40	1 spec	0	0	test			1.025	0.610		1.025	tokens,ai
+2026-11-29 21:41	1 spec	0	0	test			22.390	20.130		22.390	tokens,ai
+2026-11-29 21:41	1 spec	0	0	test			1.017	0.620		1.017	tokens,ai
+2026-11-29 21:44	affected	0	0	test			192.050	1010.800		192.050	tokens,ai
+2026-11-29 21:44	R0163: exempt done from modelguard	10	22	build							tokens,wall,cpu,ai
+2026-11-29 21:44	1 spec	0	0	test			1.432	0.880		1.432	tokens,ai
+2026-11-29 21:45	1 spec	0	0	test			1.417	0.880		1.417	tokens,ai
+2026-11-29 21:45	1 spec	0	0	test			1.422	0.880		1.422	tokens,ai
+2026-11-29 21:48	235 specs	0	0	test			164.343	1063.450		164.343	tokens,ai
+2026-11-29 21:48	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-29 21:51	affected	0	0	test			174.515	1135.590		174.515	tokens,ai
+2026-11-29 21:51	1 spec	0	0	test			1.428	0.940		1.428	tokens,ai
+2026-11-29 21:51	1 spec	0	0	test			1.632	1.170		1.632	tokens,ai
+2026-11-29 21:54	1 spec	0	0	test			1.430	0.940		1.430	tokens,ai
+2026-11-29 22:00	affected	0	0	test			191.469	1218.380		191.469	tokens,ai
+2026-11-29 22:02	1 spec	0	0	test			1.423	0.940		1.423	tokens,ai
+2026-11-29 22:04	R0163: final-review-001	0	0	code-review		gemini-4-neon-high					tokens,wall,cpu,ai
+2026-11-29 22:11	1 spec	0	0	test			6.361	5.300		6.361	tokens,ai
+2026-11-29 22:11	1 spec	0	0	test			6.396	5.400		6.396	tokens,ai
+2026-11-29 22:12	1 spec	0	0	test			8.216	6.920		8.216	tokens,ai
+2026-11-29 22:12	1 spec	0	0	test			25.477	22.610		25.477	tokens,ai
+2026-11-29 22:13	1 spec	0	0	test			25.100	22.210		25.100	tokens,ai
+2026-11-29 22:14	1 spec	0	0	test			27.591	24.590		27.591	tokens,ai
+2026-11-29 22:14	1 spec	0	0	test			8.459	7.320		8.459	tokens,ai
+2026-11-29 22:14	R0163: fix review findings F1 and F2	148	5	build							tokens,wall,cpu,ai
+2026-11-29 22:14	1 spec	0	0	test			8.014	6.910		8.014	tokens,ai
+2026-11-29 22:15	1 spec	0	0	test			8.457	7.370		8.457	tokens,ai
+2026-11-29 22:18	235 specs	0	0	test			199.539	1293.500		199.539	tokens,ai
+2026-11-29 22:23	1 spec	0	0	test			5.371	4.640		5.371	tokens,ai
+2026-11-29 22:23	R0163: fix type errors in modelguard.spec.luau	14	10	build							tokens,wall,cpu,ai
+2026-11-29 22:24	1 spec	0	0	test			9.072	7.690		9.072	tokens,ai
+2026-11-29 22:27	1 spec	0	0	test			7.835	6.710		7.835	tokens,ai
+2026-11-29 22:30	235 specs	0	0	test			164.387	1065.850		164.387	tokens,ai
+2026-11-29 22:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-29 22:33	1 spec	0	0	test			7.832	6.730		7.832	tokens,ai
+2026-11-29 22:34	1 spec	0	0	test			7.825	6.670		7.825	tokens,ai
+2026-11-29 22:37	R0163: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-11-29 22:41	1 spec	0	0	test			7.645	6.700		7.645	tokens,ai
+2026-11-29 22:44	235 specs	0	0	test			168.658	1093.120		168.658	tokens,ai
+2026-11-29 22:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-29 22:46	R0163: update trace	0	0	code-review							tokens,wall,cpu,ai
+2026-11-29 22:47	affected	0	0	test			8.649	71.050		8.649	tokens,ai
+2026-11-29 22:48	1 spec	0	0	test			7.863	6.760		7.863	tokens,ai
+2026-11-29 22:53	1 spec	0	0	test			1.855	1.180		1.855	tokens,ai
+2026-11-29 22:54	format modelguard spec and update trace	12	13	build							tokens,wall,cpu,ai
+2026-11-29 22:56	1 spec	0	0	test			7.845	6.710		7.845	tokens,ai
+2026-11-29 22:59	235 specs	0	0	test			163.969	1061.660		163.969	tokens,ai
+2026-11-29 22:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
