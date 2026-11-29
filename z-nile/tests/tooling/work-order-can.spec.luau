@@ -75,7 +75,8 @@ local function cap(cli: string): work.Capability
 	return workcan.of(LAYERS, cli)
 end
 
--- An active raft whose one layer is finished and stacked: its next action is the code review, round 1.
+-- (CONFIG's [activities.code-review] table is a leftover the parse skips, models.RETIRED: c0458; models-activities.spec
+-- pins the skip on its own.)
 local function issue(id: string, over: { [string]: any }?): work.IssueFact
 	local i: work.IssueFact = {
 		id = id,

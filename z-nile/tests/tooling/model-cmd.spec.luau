@@ -71,14 +71,11 @@ max_tokens = 12000000
 easy = "xlight"
 normal = "light"
 risky = "heavy"
-[activities.code-review]
+[activities.final-review]
 max_tokens = 2000000
 easy = "light"
 normal = "heavy"
 risky = "ultra"
-[activities.final-review]
-max_tokens = 2000000
-all = "ultra"
 [activities.approve]
 max_tokens = 3000000
 all = "heavy"
@@ -139,14 +136,14 @@ end
 
 return t.spec("f0421 slice 2: ./zn model", function(it)
 	it("AC23: prints the design's one line and exits 0", function()
-		local r = zn({ "model", "code-review", "--risk", "normal", "--cli", "claude" })
+		local r = zn({ "model", "final-review", "--risk", "normal", "--cli", "claude" })
 		t.expect(r.code).toBe(0)
 		t.expect(out(r)).toBe(
-			"activity=code-review level=normal cli=claude alias=heavy model=claude-opus-5-5 effort=high context=- subagent=opus"
+			"activity=final-review level=normal cli=claude alias=heavy model=claude-opus-5-5 effort=high context=- subagent=opus"
 		)
-		local ultra = zn({ "model", "final-review", "--risk", "easy", "--cli", "claude" })
+		local ultra = zn({ "model", "final-review", "--risk", "risky", "--cli", "claude" })
 		t.expect(out(ultra)).toBe(
-			"activity=final-review level=easy cli=claude alias=ultra model=claude-fable-5-2 effort=xhigh context=1000000 subagent=fable"
+			"activity=final-review level=risky cli=claude alias=ultra model=claude-fable-5-2 effort=xhigh context=1000000 subagent=fable"
 		)
 		-- another CLI's model has no Agent-tool word, and an unset effort is a dash
 		local kimi = zn({ "model", "approve", "--cli", "kimi" })
@@ -157,11 +154,11 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 	end)
 
 	it("AC23: a CLI that cannot deliver exits 1, naming the need and the waiting line, on stderr", function()
-		local r = zn({ "model", "code-review", "--risk", "normal", "--cli", "grok" })
+		local r = zn({ "model", "final-review", "--risk", "normal", "--cli", "grok" })
 		t.expect(r.code).toBe(1)
 		t.expect(out(r)).toBe("")
 		t.expect(err(r)).toBe(
-			"model: grok cannot deliver code-review/normal (heavy): grok does not define heavy; waiting for a worker with code-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)"
+			"model: grok cannot deliver final-review/normal (heavy): grok does not define heavy; waiting for a worker with final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)"
 		)
 	end)
 
@@ -207,12 +204,12 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 		).toBe(true)
 		-- R0010 is normal and easy: normal. R0020 is easy and risky: risky.
 		t.expect(
-			has(out(zn({ "model", "code-review", "--for", "R0010", "--cli", "claude" })), "level=normal")
+			has(out(zn({ "model", "final-review", "--for", "R0010", "--cli", "claude" })), "level=normal")
 		)
 			.toBe(true)
 		t.expect(
 			has(
-				out(zn({ "model", "code-review", "--for", "R0020", "--cli", "claude" })),
+				out(zn({ "model", "final-review", "--for", "R0020", "--cli", "claude" })),
 				"level=risky cli=claude alias=ultra"
 			)
 		).toBe(true)
@@ -232,7 +229,7 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 				.toBe("gemini-4-neon-medium")
 			t.expect(modelOf({ "model", "design", "--risk", "easy" }, "gemini-4-neon-low"))
 				.toBe("gemini-4-neon-low")
-			t.expect(modelOf({ "model", "code-review", "--risk", "normal" }, "gemini-4-argon-high"))
+			t.expect(modelOf({ "model", "final-review", "--risk", "normal" }, "gemini-4-argon-high"))
 				.toBe("gemini-4-argon-high")
 			t.expect(modelOf({ "model", "design-review", "--risk", "easy" }, "gemini-4-argon-medium"))
 				.toBe("gemini-4-argon-medium")
@@ -253,11 +250,8 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 			-- no ultra anywhere: these wait for another worker
 			for _, c in
 				{
-					{
-						{ "model", "final-review", "--risk", "normal" },
-						"final-review/normal (ultra: claude)",
-					},
-					{ { "model", "code-review", "--risk", "risky" }, "code-review/risky (ultra: claude)" },
+					{ { "model", "idea-challenge" }, "idea-challenge/normal (ultra: claude)" },
+					{ { "model", "final-review", "--risk", "risky" }, "final-review/risky (ultra: claude)" },
 				} :: { { any } }
 			do
 				local r = zn(c[1] :: { string }, { ZN_CLI = "agy", ZN_MODEL = "gemini-4-neon-medium" })
@@ -272,12 +266,12 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 	it(
 		"f0421: a review whose writer is unknown has no same-model field, and one that is known says yes or no",
 		function()
-			local plain = zn({ "model", "code-review", "--for", "c0011", "--cli", "claude" })
+			local plain = zn({ "model", "final-review", "--for", "c0011", "--cli", "claude" })
 			t.expect(plain.code).toBe(0)
 			t.expect(has(out(plain), "same-model")).toBe(false)
 			local spec = require("@znile/engine/models").resolveReview
 			t.expect(spec ~= nil).toBe(true)
-			local line = modelcmd.line("code-review", "normal", {
+			local line = modelcmd.line("final-review", "normal", {
 				cli = "claude",
 				model = "claude-opus-5-5",
 				effort = "high",
@@ -286,7 +280,7 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 				maxTokens = 1,
 			}, true)
 			t.expect(line).toBe(
-				"activity=code-review level=normal cli=claude alias=- model=claude-opus-5-5 effort=high context=- subagent=opus same-model=yes"
+				"activity=final-review level=normal cli=claude alias=- model=claude-opus-5-5 effort=high context=- subagent=opus same-model=yes"
 			)
 			t.expect(has(
 				modelcmd.line(nil, nil, {
@@ -338,18 +332,18 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 			t.expect(out(agy({ "model", "--can" }, "gemini-4-neon-medium")))
 				.toBe("design/normal,raft/normal,code/normal")
 			-- and is handed no review: exit 1, and the line names the worker that is needed
-			local review = agy({ "model", "code-review", "--risk", "normal" }, "gemini-4-neon-medium")
+			local review = agy({ "model", "final-review", "--risk", "normal" }, "gemini-4-neon-medium")
 			t.expect(review.code).toBe(1)
 			t.expect(
 				has(
 					err(review),
-					"waiting for a worker with code-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)"
+					"waiting for a worker with final-review/normal (heavy: claude, agent, kimi, agy running gemini-4-argon-high)"
 				)
 			).toBe(true)
 			-- an argon-high session reviews at normal and writes nothing
 			t.expect(out(agy({ "model", "--can" }, "gemini-4-argon-high")))
-				.toBe("design-review/normal,raft-review/normal,code-review/normal")
-			t.expect(agy({ "model", "code-review", "--risk", "normal" }, "gemini-4-argon-high").code).toBe(0)
+				.toBe("design-review/normal,raft-review/normal,final-review/normal")
+			t.expect(agy({ "model", "final-review", "--risk", "normal" }, "gemini-4-argon-high").code).toBe(0)
 			t.expect(agy({ "model", "code", "--risk", "normal" }, "gemini-4-argon-high").code).toBe(1)
 			-- the four other CLIs are as they were, with the variable and without it
 			for _, cli in { "claude", "grok", "agent", "kimi" } do
@@ -381,19 +375,19 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 				model = model,
 			})
 		end
-		-- code-review at normal is heavy: claude-opus-5-5 at high
+		-- final-review at normal is heavy: claude-opus-5-5 at high
 		fs.writeFile(`{dir}/spend.md`, row("claude-opus-5-5-high"))
-		local same = zn({ "model", "code-review", "--for", "c0011", "--cli", "claude" })
+		local same = zn({ "model", "final-review", "--for", "c0011", "--cli", "claude" })
 		fs.removeFile(`{dir}/spend.md`)
 		t.expect(same.code).toBe(0)
 		t.expect(has(out(same), " same-model=yes")).toBe(true)
 		fs.writeFile(`{dir}/spend.md`, row("claude-sonnet-5-5-medium"))
-		local other = zn({ "model", "code-review", "--for", "c0011", "--cli", "claude" })
+		local other = zn({ "model", "final-review", "--for", "c0011", "--cli", "claude" })
 		fs.removeFile(`{dir}/spend.md`)
 		t.expect(other.code).toBe(0)
 		t.expect(has(out(other), " same-model=no")).toBe(true)
 		-- no row: the writer is unknown, and the line has no such field
-		local none = zn({ "model", "code-review", "--for", "c0011", "--cli", "claude" })
+		local none = zn({ "model", "final-review", "--for", "c0011", "--cli", "claude" })
 		t.expect(has(out(none), "same-model")).toBe(false)
 	end)
 
@@ -401,9 +395,9 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 		local r = zn({ "model", "--can", "--cli", "grok" })
 		t.expect(r.code).toBe(0)
 		t.expect(out(r))
-			.toBe("design/normal,design-review/easy,raft/normal,raft-review/easy,code/normal,code-review/easy")
+			.toBe("design/normal,design-review/easy,raft/normal,raft-review/easy,code/normal,final-review/easy")
 		local all = out(zn({ "model", "--can", "--cli", "claude" }))
-		t.expect(#string.split(all, ",")).toBe(30)
+		t.expect(#string.split(all, ",")).toBe(27)
 		t.expect((string.find(all, "\n", 1, true))).toBe(nil)
 		t.expect(zn({ "model", "--can", "--cli", "kimi" }).code).toBe(0)
 	end)
@@ -598,13 +592,10 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 		local ok, failErr = pcall(function()
 			local carbon = { ZN_CLI = "agy", ZN_MODEL = "gemini-4-carbon-medium" }
 			t.expect(out(zn({ "model", "--can" }, carbon))).toBe(
-				"idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design-review/risky,raft-review/risky,code-review/risky,final-review/easy,final-review/normal,final-review/risky"
+				"idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,design-review/risky,raft-review/risky,final-review/risky"
 			)
-			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, carbon))).toBe(
-				"activity=final-review level=normal cli=agy alias=ultra model=gemini-4-carbon-medium effort=- context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "code-review", "--risk", "risky" }, carbon))).toBe(
-				"activity=code-review level=risky cli=agy alias=ultra model=gemini-4-carbon-medium effort=- context=- subagent=-"
+			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, carbon))).toBe(
+				"activity=final-review level=risky cli=agy alias=ultra model=gemini-4-carbon-medium effort=- context=- subagent=-"
 			)
 			t.expect(out(zn({ "model", "ultra" }, carbon))).toBe(
 				"activity=- level=- cli=agy alias=ultra model=gemini-4-carbon-medium effort=- context=- subagent=-"
@@ -618,7 +609,7 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 			)
 			local argon = { ZN_CLI = "agy", ZN_MODEL = "gemini-4-argon-medium" }
 			t.expect(out(zn({ "model", "--can" }, argon))).toBe(
-				"design-review/easy,design-review/normal,raft-review/easy,raft-review/normal,code-review/easy,code-review/normal"
+				"design-review/easy,design-review/normal,raft-review/easy,raft-review/normal,final-review/easy,final-review/normal"
 			)
 			local bare = zn({ "model", "final-review" }, { ZN_CLI = "agy", ZN_MODEL = "" })
 			t.expect(bare.code).toBe(2)

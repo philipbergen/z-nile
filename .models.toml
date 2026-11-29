@@ -87,16 +87,6 @@ max_tokens = 12000000
 effort = "high"
 fallbacks = ["kimi", "grok", "agent"]
 
-[roles.code-review]
-model = "claude-opus-5-5"
-cli = "claude"
-runtime = "claude-cli"
-rank = 4
-max_tokens = 2000000
-effort = "xhigh"
-author = "implementation"
-fallbacks = ["kimi", "grok", "agent"]
-
 [roles.final-review]
 model = "claude-fable-5-2"
 cli = "claude"
@@ -135,10 +125,10 @@ max_minutes = 240
 heavy = { model = "kimi-code-k3.1-pro" }
 # agy (Antigravity) writes with Gemini 4 Neon, reviews with Gemini 4 Argon (owner, 2026-11-24), runs ultra on Gemini 4 Carbon
 # (owner, 2026-11-26), and runs every Gemini model at medium effort (owner, 2026-11-27): its ids carry the effort, so none is set.
-# A CLI may add a `review` sub-table of the same aliases: design-review, raft-review, code-review, final-review and idea-challenge
+# A CLI may add a `review` sub-table of the same aliases: design-review, raft-review, final-review and idea-challenge
 # take an alias from it when it defines that alias (else the plain one), and every other activity ignores it. A closer file's
-# `review` table merges per alias, as the plain aliases do. `[clis.agy.review]` sets light and heavy, so ultra reviews (idea-challenge,
-# final-review and the reviews of risky tickets) resolve `[clis.agy]`'s ultra (`gemini-4-carbon-medium`). agy runs several models and a
+# `review` table merges per alias, as the plain aliases do. `[clis.agy.review]` sets light and heavy, so ultra reviews (idea-challenge
+# and the reviews of risky tickets, the final review of a risky raft included) resolve `[clis.agy]`'s ultra (`gemini-4-carbon-medium`). agy runs several models and a
 # session runs one: it names its own in ZN_MODEL.
 # A review on another
 # model than the one that wrote the text is preferred, but its own model is allowed (owner, 2026-11-24): `./zn model <review> --for
@@ -183,14 +173,11 @@ max_tokens = 12000000
 easy = "xlight"
 normal = "light"
 risky = "heavy"
-[activities.code-review]
+[activities.final-review]
 max_tokens = 2000000
 easy = "light"
 normal = "heavy"
 risky = "ultra"
-[activities.final-review]
-max_tokens = 2000000
-all = "ultra"
 [activities.approve]
 max_tokens = 3000000
 all = "heavy"

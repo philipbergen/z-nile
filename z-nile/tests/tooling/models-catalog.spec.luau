@@ -102,9 +102,9 @@ return t.spec(
 				-- read, not acted on: a list is its first entry, and the catalog gives agent nothing yet
 				t.expect((models.resolveActivity(seed, "agy", "code", "risky") :: models.Spec).model)
 					.toBe("gemini-4-neon-medium")
-				t.expect((models.resolveActivity(seed, "agy", "code-review", "normal") :: models.Spec).model)
-					.toBe("gemini-4-argon-medium")
 				t.expect((models.resolveActivity(seed, "agy", "final-review", "normal") :: models.Spec).model)
+					.toBe("gemini-4-argon-medium")
+				t.expect((models.resolveActivity(seed, "agy", "final-review", "risky") :: models.Spec).model)
 					.toBe("gemini-4-carbon-medium")
 				t.expect(#models.canList(seed, "agent")).toBe(0)
 				t.expect(models.modelsOf(seed, "agy")).toEqual({
