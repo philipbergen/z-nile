@@ -47,7 +47,7 @@ max_tokens = 5000
 effort = "xhigh"
 fallbacks = ["grok"]
 
-[roles.code-review]
+[roles.final-review]
 model = "claude-opus-5-5"
 cli = "claude"
 runtime = "claude-cli"
@@ -278,32 +278,31 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 	-- the user's G13 reading, 2026-10-25: "Yes, reviewers keep minutes": no skill records a reviewer's minutes, so a
 	-- review's rows carry its wall minutes (an author's rows record 0)
 	it(
-		"a code review prints one record: line for its author's commit, with the review's wall minutes, tokens and model, and writes no row",
+		"a final review prints one record: line for its author's commit, with the review's wall minutes, tokens and model, and writes no row (c0458: the code-review phase is the final review's)",
 		function()
 			fakecli.clear(h)
 			mode("claude.zz-review", "script")
 			reviewer()
 			local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
 			local before = #(fakecli.rows(h, "c0010") or {})
-			local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "code" })
+			local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "final" })
 			if not r.ok then
 				error(r.stdout .. r.stderr)
 			end
 			local lines = recordLines(r.stdout)
 			t.expect(#lines).toBe(1)
-			t.expect(lines[1])
-				.toBe(
-					'record: ./zn commit -m "c0010: review-001" --phase code-review --model claude-opus-5-5-xhigh'
-				)
+			t.expect(lines[1]).toBe(
+				'record: ./zn commit -m "c0010: final-review-001" --phase code-review --model claude-opus-5-5-xhigh'
+			)
 			t.expect(#(fakecli.rows(h, "c0010") or {})).toBe(before) -- the row is in the author's tree, not the dispatch branch
 			t.expect(string.find(fs.readFile(`{wt}/.cache/measure.tsv`), "code-review", 1, true) ~= nil)
 				.toBe(true)
-			fs.removeFile(`{wt}/pickman/.tracker/issues/c0010/review-001.md`)
+			fs.removeFile(`{wt}/pickman/.tracker/issues/c0010/final-review-001.md`)
 			-- the review run on grok (--cli): still one line, the model that wrote the review
 			fakecli.clear(h)
 			mode("grok.zz-review", "script")
 			reviewer()
-			local q = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "code", "--cli", "grok" })
+			local q = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "final", "--cli", "grok" })
 			if not q.ok then
 				error(q.stdout .. q.stderr)
 			end
@@ -313,16 +312,16 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 			t.expect(has(two[1], "--tokens")).toBe(false)
 			local hist = state("c0010").history
 			t.expect(hist[#hist].tokens).toBe(207)
-			t.expect(has(two[1], '-m "c0010: review-001"')).toBe(true)
-			t.expect(reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "review-"))
-				.toEqual({ "review-001.md" })
-			fs.removeFile(`{wt}/pickman/.tracker/issues/c0010/review-001.md`)
+			t.expect(has(two[1], '-m "c0010: final-review-001"')).toBe(true)
+			t.expect(reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "final-review-"))
+				.toEqual({ "final-review-001.md" })
+			fs.removeFile(`{wt}/pickman/.tracker/issues/c0010/final-review-001.md`)
 			-- a review that ends on quota after spending 42 tokens still prints its record line (the line exists only
 			-- when the attempt spent tokens), and the attempt's tokens are in the state; no review lands
 			fakecli.clear(h)
 			mode("claude.zz-review", "scriptquota")
 			reviewer()
-			local spent = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "code" })
+			local spent = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "final" })
 			t.expect(spent.ok).toBe(false)
 			local spentLines = recordLines(spent.stdout)
 			t.expect(#spentLines).toBe(1)
@@ -330,7 +329,7 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 			local after = state("c0010").history
 			t.expect(after[#after].tokens).toBe(42)
 			t.expect(after[#after].outcome).toBe("quota")
-			t.expect(reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "review-")).toEqual({})
+			t.expect(reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "final-review-")).toEqual({})
 		end
 	)
 
@@ -369,7 +368,7 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 	end)
 
 	it(
-		"a design or code reviewer that writes nothing fails the step; the row is written, or the line printed",
+		"a design or final reviewer that writes nothing fails the step; the row is written, or the line printed",
 		function()
 			local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
 			local dir = `{wt}/pickman/.tracker/issues/c0010`
@@ -382,17 +381,25 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 			t.expect(has(state("c0010").detail, "the reviewer wrote no review")).toBe(true)
 			t.expect(reviewNames(dir, "design-review-")).toEqual({})
 			t.expect(lastRow("c0010").subject).toBe("dispatch zz-review")
-			local c = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "code" })
+			local c = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "final" })
 			t.expect(c.ok).toBe(false)
-			t.expect(reviewNames(dir, "review-")).toEqual({})
+			t.expect(reviewNames(dir, "final-review-")).toEqual({})
 			local lines = recordLines(c.stdout)
 			t.expect(#lines).toBe(1)
 			t.expect(has(lines[1], '-m "c0010: dispatch zz-review"')).toBe(true)
+			-- R0159 final-review-002 F4: the removed stream case's failure-path pins, for the final review
+			local s = state("c0010")
+			t.expect(s.outcome).toBe("failed")
+			t.expect(has(s.detail, "the reviewer wrote no review")).toBe(true)
+			t.expect(has(lines[1], "--model")).toBe(true)
+			t.expect(has(lines[1], "--tokens")).toBe(false)
+			local hist = s.history
+			t.expect(hist[#hist].tokens).toBe(0)
+			t.expect(hist[#hist - 1].tokens).toBe(123)
 		end
 	)
 
-	-- design review 008 F1: under the dispatcher a stream reviewer writes `$ZN_DISPATCH_DIR/review.md`, its own state
-	-- folder; the dispatcher numbers it (the next free NNN of that issue in the raft's folder) and moves it into place
+	-- a raft's own folder for the raft review below (c0458: stream reviews, which also landed there, are gone)
 	local function inRaft(): (string, string, () -> ())
 		local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
 		-- c0010 in raft R0090 (as in a raft worktree), uncommitted in this worktree only
@@ -416,106 +423,6 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 			`sleep 3; printf '# Stream review\\n\\nVerdict: approve\\n' > "$ZN_DISPATCH_DIR/review.md"; {extra or ""}\n`
 		)
 	end
-	local function streamFiles(dir: string): { string }
-		local out = {}
-		for _, name in fs.readDir(dir) do
-			if string.match(name, "^stream%-review") then
-				table.insert(out, name)
-			end
-		end
-		table.sort(out)
-		return out
-	end
-
-	it(
-		"a stream review: the dispatcher numbers its review.md into the raft's folder, and a second one is refused",
-		function()
-			fakecli.clear(h)
-			mode("claude.zz-review", "script")
-			writesReview()
-			local wt, raftDir, restore = inRaft()
-			local before = #(fakecli.rows(h, "c0010") or {})
-			local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "stream" })
-			local one = streamFiles(raftDir)
-			local l1 = log()
-			-- round 2: the lead committed round 1's review and its refute
-			fs.writeFile(`{raftDir}/stream-refute-c0010-001.md`, "- F1: fixed\n")
-			fakecli.clear(h) -- clears the modes and the script too
-			mode("claude.zz-review", "script")
-			writesReview()
-			local r2 = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "stream" })
-			local two = streamFiles(raftDir)
-			local l2 = log()
-			restore()
-			if not r.ok then
-				error(r.stdout .. r.stderr)
-			end
-			t.expect(one).toEqual({ "stream-review-c0010-001.md" })
-			local lines = recordLines(r.stdout)
-			t.expect(#lines).toBe(1)
-			t.expect(lines[1]).toBe(
-				'record: ./zn commit -m "c0010: stream-review-001" --phase code-review --model claude-opus-5-5-xhigh --issue c0010'
-			)
-			t.expect(#(fakecli.rows(h, "c0010") or {})).toBe(before)
-			-- the prompt names the stream's own worktree (the call site's argument, design review 008 F3)
-			local main = fixture.physical(h.f.main) :: string
-			t.expect(has(l1, `{main}/.worktree/ws-c0010`)).toBe(true)
-			t.expect(has(l1, "previous round")).toBe(false)
-			t.expect(r2.ok).toBe(false)
-			t.expect(has(r2.stdout .. r2.stderr, "there is no second round")).toBe(true)
-			t.expect(two).toEqual({ "stream-review-c0010-001.md" })
-			t.expect(has(l2, "previous round")).toBe(false)
-		end
-	)
-
-	it(
-		"a stream reviewer that writes no review fails the step, and its spend line is still printed",
-		function()
-			fakecli.clear(h)
-			mode("claude.zz-review", "script")
-			fs.writeFile(`{h.fakes}/script.sh`, "sleep 3\n")
-			local wt, raftDir, restore = inRaft()
-			local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "stream" })
-			local files = streamFiles(raftDir)
-			restore()
-			t.expect(r.ok).toBe(false)
-			t.expect(files).toEqual({})
-			local s = state("c0010")
-			t.expect(s.outcome).toBe("failed")
-			t.expect(has(s.detail, "the reviewer wrote no review")).toBe(true)
-			local lines = recordLines(r.stdout)
-			t.expect(#lines).toBe(1)
-			t.expect(has(lines[1], '-m "c0010: dispatch zz-review"')).toBe(true)
-			t.expect(has(lines[1], "--model")).toBe(true)
-			t.expect(has(lines[1], "--tokens")).toBe(false)
-			local hist = state("c0010").history
-			t.expect(hist[#hist].tokens).toBe(0)
-			t.expect(hist[#hist - 1].tokens).toBe(123)
-		end
-	)
-
-	it(
-		"a review run on another CLI lands one review, numbered once; another issue's file is never this one's",
-		function()
-			fakecli.clear(h)
-			-- grok writes the review that counts, and also a stray file of another issue in the raft's folder
-			mode("grok.zz-review", "script")
-			writesReview('d=$(./zn find R0090); echo x > "$d/stream-review-c0011-001.md"')
-			local wt, raftDir, restore = inRaft()
-			local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "stream", "--cli", "grok" })
-			local files = streamFiles(raftDir)
-			restore()
-			if not r.ok then
-				error(r.stdout .. r.stderr)
-			end
-			t.expect(files).toEqual({ "stream-review-c0010-001.md", "stream-review-c0011-001.md" })
-			local lines = recordLines(r.stdout)
-			t.expect(#lines).toBe(1)
-			t.expect(has(lines[1], '-m "c0010: stream-review-001"')).toBe(true)
-			t.expect(has(lines[1], "--model grok-4.7-xhigh")).toBe(true)
-			t.expect(has(lines[1], "--tokens")).toBe(false)
-		end
-	)
 
 	it("a raft review lands as design-review-NNN.md in the raft's own folder", function()
 		fakecli.clear(h)
@@ -531,17 +438,37 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 		t.expect(names).toEqual({ "design-review-001.md" })
 	end)
 
+	-- c0458: code and stream are no review modes: refused at the mode, before any state folder, review file or spend row
+	it("--mode code and --mode stream are refused before anything starts", function()
+		fakecli.clear(h)
+		mode("claude.zz-review", "script")
+		reviewer()
+		local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
+		local dir = `{wt}/pickman/.tracker/issues/c0060`
+		local rowsBefore = #(fakecli.rows(h, "c0060") or {})
+		for _, gone in { "code", "stream" } do
+			local r = znIn(wt, { "dispatch", "zz-review", "c0060", "--mode", gone })
+			t.expect(r.ok).toBe(false)
+			t.expect(has(r.stdout .. r.stderr, `zz-review has no mode {gone}`)).toBe(true)
+			t.expect(#recordLines(r.stdout)).toBe(0)
+		end
+		t.expect(fs.isDir(`{h.f.main}/.cache/dispatch/c0060`)).toBe(false)
+		t.expect(reviewNames(dir, "review-")).toEqual({})
+		t.expect(reviewNames(dir, "final-review-")).toEqual({})
+		t.expect(#(fakecli.rows(h, "c0060") or {})).toBe(rowsBefore)
+		t.expect(log()).toBe("")
+	end)
+
 	-- design review 009 F3: the cleanup rules, each with a next writer that writes nothing
 	it("a stale review.md from an earlier run never lands: a reviewer that writes nothing fails", function()
 		fakecli.clear(h)
 		mode("claude.zz-review", "script")
 		fs.writeFile(`{h.fakes}/script.sh`, "sleep 3\n")
-		local wt, raftDir, restore = inRaft()
+		local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
 		fs.writeDir(`{h.f.main}/.cache/dispatch/c0010`)
 		fs.writeFile(`{h.f.main}/.cache/dispatch/c0010/review.md`, "# stale\n")
-		local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "stream" })
-		local files = streamFiles(raftDir)
-		restore()
+		local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "final" })
+		local files = reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "final-review-")
 		t.expect(r.ok).toBe(false)
 		t.expect(state("c0010").outcome).toBe("failed")
 		t.expect(files).toEqual({})
@@ -552,10 +479,9 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 		mode("claude.zz-review", "scriptquota")
 		mode("grok.zz-review", "script")
 		writesReview()
-		local wt, raftDir, restore = inRaft()
-		local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "stream" })
-		local files = streamFiles(raftDir)
-		restore()
+		local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
+		local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "final" })
+		local files = reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "final-review-")
 		t.expect(r.ok).toBe(false)
 		t.expect(state("c0010").outcome).toBe("quota")
 		t.expect(count(log(), "grok step=")).toBe(0)

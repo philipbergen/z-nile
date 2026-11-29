@@ -14,7 +14,6 @@ local CONFIG: { [string]: string } = {
 	fix = "code",
 	implement = "code",
 	finish = "code",
-	review = "code-review",
 	trace = "code",
 	["final-review"] = "final",
 }

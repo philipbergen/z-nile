@@ -62,14 +62,11 @@ max_tokens = 12000000
 easy = "xlight"
 normal = "light"
 risky = "heavy"
-[activities.code-review]
+[activities.final-review]
 max_tokens = 2000000
 easy = "light"
 normal = "heavy"
 risky = "ultra"
-[activities.final-review]
-max_tokens = 2000000
-all = "ultra"
 [activities.approve]
 max_tokens = 3000000
 all = "heavy"
@@ -95,7 +92,6 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 		holder = "",
 		since = "",
 		stacked = false,
-		codeReview = "none",
 		finalReview = "none",
 		trace = false,
 		traceOk = false,
@@ -107,7 +103,8 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 	return r
 end
 
--- An active raft whose one layer is finished and stacked: its next action is the code review, round 1.
+-- An active raft whose one layer is finished and stacked, with its trace: its next action is the final review, round 1
+-- (c0458: there is no per-layer code review).
 local function reviewable(id: string, ticket: string, over: { [string]: any }?): work.RaftFact
 	local r = raft(id, {
 		where = "active",
@@ -123,6 +120,7 @@ local function reviewable(id: string, ticket: string, over: { [string]: any }?):
 			},
 		},
 		stacked = true,
+		trace = true,
 	})
 	for k, v in (over or {}) :: { [string]: any } do
 		(r :: any)[k] = v
@@ -149,9 +147,9 @@ end
 
 return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 	it("models.waiting is the one wording: the need and the CLIs that deliver it", function()
-		t.expect(models.waiting(LAYERS, "code-review", "normal"))
-			.toBe("code-review/normal (heavy: claude, kimi)")
-		t.expect(models.waiting(LAYERS, "code-review", "risky")).toBe("code-review/risky (ultra: claude)")
+		t.expect(models.waiting(LAYERS, "final-review", "normal"))
+			.toBe("final-review/normal (heavy: claude, kimi)")
+		t.expect(models.waiting(LAYERS, "final-review", "risky")).toBe("final-review/risky (ultra: claude)")
 	end)
 
 	it(
@@ -166,7 +164,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			t.expect(d.action).toBe("wait")
 			t.expect(d.owed).toBe(nil)
 			t.expect(string.sub(d.why, 1, #work.WAITING)).toBe(work.WAITING)
-			t.expect(has(d.why, "code-review/normal (heavy: claude, kimi)")).toBe(true)
+			t.expect(has(d.why, "final-review/normal (heavy: claude, kimi)")).toBe(true)
 			t.expect(has(d.why, "R0100")).toBe(true)
 			t.expect(has(d.why, "grok")).toBe(true)
 			t.expect(has(d.why, "is not landed yet:")).toBe(false) -- never the Stops text: the person owes nothing
@@ -177,12 +175,12 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
 				capable = cap("claude"),
 			})
-			t.expect(ok.action).toBe("review")
+			t.expect(ok.action).toBe("final-review")
 		end
 	)
 
 	it(
-		"f0421 agy (the repository's own table): Argon medium reviews easy and normal; Carbon medium delivers risky and final reviews",
+		"f0421 agy (the repository's own table): Argon medium reviews easy and normal; Carbon medium delivers risky reviews (c0458: final reviews by level)",
 		function()
 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
 			local argon = workcan.of(root, "agy", "gemini-4-argon-medium")
@@ -192,7 +190,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
 				capable = argon,
 			})
-			t.expect(normal.action).toBe("review")
+			t.expect(normal.action).toBe("final-review")
 			local risky = work.decide({
 				asked = "R0300",
 				rafts = { reviewable("R0300", "c0300", { level = "risky" }) },
@@ -201,7 +199,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			})
 			t.expect(risky.action).toBe("wait")
 			t.expect(string.sub(risky.why, 1, #work.WAITING)).toBe(work.WAITING)
-			t.expect(has(risky.why, "code-review/risky (ultra: claude, agy running gemini-4-carbon-medium)"))
+			t.expect(has(risky.why, "final-review/risky (ultra: claude, agy running gemini-4-carbon-medium)"))
 				.toBe(true)
 			local carbon = workcan.of(root, "agy", "gemini-4-carbon-medium")
 			local carbonRisky = work.decide({
@@ -210,7 +208,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				issues = { issue("c0300", { status = "active", raft = "R0300", level = "risky" }) },
 				capable = carbon,
 			})
-			t.expect(carbonRisky.action).toBe("review")
+			t.expect(carbonRisky.action).toBe("final-review")
 			local carbonNormal = work.decide({
 				asked = "R0100",
 				rafts = { reviewable("R0100", "c0100") },
@@ -218,19 +216,14 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				capable = carbon,
 			})
 			t.expect(carbonNormal.action).toBe("wait")
-			local carbonFinal = work.decide({
+			-- an easy raft's final review is light: Argon delivers it
+			local argonEasy = work.decide({
 				asked = "R0400",
-				rafts = {
-					reviewable(
-						"R0400",
-						"c0400",
-						{ codeReview = "resolved", trace = true, finalReview = "none" }
-					),
-				},
-				issues = { issue("c0400", { status = "active", raft = "R0400" }) },
-				capable = carbon,
+				rafts = { reviewable("R0400", "c0400", { level = "easy" }) },
+				issues = { issue("c0400", { status = "active", raft = "R0400", level = "easy" }) },
+				capable = argon,
 			})
-			t.expect(carbonFinal.action).toBe("final-review")
+			t.expect(argonEasy.action).toBe("final-review")
 		end
 	)
 
@@ -239,11 +232,11 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 		function()
 			local d = work.decide({
 				asked = "R0100",
-				rafts = { reviewable("R0100", "c0100", { codeReview = "open", codeRound = 1 }) },
+				rafts = { reviewable("R0100", "c0100", { finalReview = "open", finalRound = 1 }) },
 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
 				capable = cap("grok"), -- grok has light: code/normal
 			})
-			t.expect(d.action).toBe("review")
+			t.expect(d.action).toBe("final-review")
 		end
 	)
 
@@ -312,7 +305,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 	it("a skipped unit of a named raft's closure goes to the unit that can be worked", function()
 		local dep = reviewable("R0090", "c0090") -- its next action is a review: heavy
 		local top = raft("R0100", { issues = { "c0100" }, outside = { "c0090", "c0080" }, depsMet = false })
-		local other = reviewable("R0080", "c0080", { codeReview = "open", codeRound = 1 }) -- an answer: code
+		local other = reviewable("R0080", "c0080", { finalReview = "open", finalRound = 1 }) -- an answer: code
 		local issues = {
 			issue("c0080", { status = "active", raft = "R0080" }),
 			issue("c0090", { status = "active", raft = "R0090" }),
@@ -337,7 +330,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 		t.expect(string.sub(d2.why, 1, #work.WAITING)).toBe(work.WAITING)
 		t.expect(has(d2.why, "R0080")).toBe(true)
 		t.expect(has(d2.why, "R0090")).toBe(true)
-		t.expect(has(d2.why, "code-review/normal (heavy: claude, kimi)")).toBe(true)
+		t.expect(has(d2.why, "final-review/normal (heavy: claude, kimi)")).toBe(true)
 		t.expect(has(d2.why, "grok cannot deliver it")).toBe(true)
 		t.expect(d2.raft).toBe("R0100")
 	end)
@@ -358,7 +351,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				author = "Claude Worker <c@h>",
 				capable = cap("claude"),
 			})
-			t.expect(named.action).toBe("review")
+			t.expect(named.action).toBe("final-review")
 			local unnamed = work.decide({
 				rafts = { r },
 				issues = issues,
@@ -366,7 +359,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				session = "s",
 				capable = cap("claude"),
 			})
-			t.expect(unnamed.action ~= "review").toBe(true)
+			t.expect(unnamed.action ~= "final-review").toBe(true)
 			-- and the same raft is offered to the author who holds it
 			local holder = work.decide({
 				rafts = { r },
@@ -375,7 +368,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				session = "s",
 				capable = cap("claude"),
 			})
-			t.expect(holder.action).toBe("review")
+			t.expect(holder.action).toBe("final-review")
 			-- the filter is what keeps grok, the holder, from being handed the review it cannot run
 			local grok = work.decide({
 				rafts = { r },
@@ -385,7 +378,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				capable = cap("grok"),
 			})
 			t.expect(grok.action).toBe("wait")
-			t.expect(has(grok.why, "code-review/normal")).toBe(true)
+			t.expect(has(grok.why, "final-review/normal")).toBe(true)
 		end
 	)
 
@@ -429,7 +422,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			)
 			t.expect(#lines).toBe(1)
 			t.expect(lines[1])
-				.toBe("R0100: waiting for a worker with code-review/normal (heavy: claude, kimi)")
+				.toBe("R0100: waiting for a worker with final-review/normal (heavy: claude, kimi)")
 			local both =
 				{ workers[1], { id = "claude-2@h", cli = "claude", can = models.canList(LAYERS, "claude") } }
 			t.expect(
@@ -448,6 +441,42 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 		t.expect(work.WAITING).toBe("waiting for a worker with ")
 	end)
 
+	it(
+		"c0458 E3: a raft of one easy and two normal tickets has its final review at normal (heavy)",
+		function()
+			-- the raft's level is its highest member's (rounds.highest), as workread sets it: normal
+			local layers = {}
+			for n, id in { "c0500", "c0501", "c0502" } do
+				table.insert(layers, {
+					position = n,
+					issue = id,
+					name = `R0500/{n}/{id}`,
+					commits = 2,
+					onlyStart = false,
+					finished = true,
+				})
+			end
+			local r = reviewable(
+				"R0500",
+				"c0500",
+				{ level = "normal", issues = { "c0500", "c0501", "c0502" }, layers = layers }
+			)
+			local members = {
+				issue("c0500", { status = "active", raft = "R0500", level = "easy" }),
+				issue("c0501", { status = "active", raft = "R0500", level = "normal" }),
+				issue("c0502", { status = "active", raft = "R0500", level = "normal" }),
+			}
+			local d = work.decide({ asked = "R0500", rafts = { r }, issues = members, capable = cap("kimi") })
+			t.expect(d.action).toBe("final-review") -- kimi has heavy only: final-review/normal is heavy
+			local _, _, level = work.activityOf({ rafts = { r }, issues = members }, d)
+			t.expect(level).toBe("normal")
+			local grok =
+				work.decide({ asked = "R0500", rafts = { r }, issues = members, capable = cap("grok") })
+			t.expect(grok.action).toBe("wait") -- grok has light only: not the easy member's level
+			t.expect(has(grok.why, "final-review/normal (heavy: claude, kimi)")).toBe(true)
+		end
+	)
+
 	it("a raft's own level is the level it is judged at: risky review needs ultra", function()
 		local risky = reviewable("R0300", "c0300", { level = "risky" })
 		local issues = { issue("c0300", { status = "active", raft = "R0300", level = "risky" }) }
@@ -458,10 +487,10 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			issues = issues,
 			capable = cap("kimi"),
 		})
-		t.expect(normal.action).toBe("review")
+		t.expect(normal.action).toBe("final-review")
 		local d = work.decide({ asked = "R0300", rafts = { risky }, issues = issues, capable = cap("kimi") })
 		t.expect(d.action).toBe("wait")
-		t.expect(has(d.why, "code-review/risky (ultra: claude)")).toBe(true)
+		t.expect(has(d.why, "final-review/risky (ultra: claude)")).toBe(true)
 	end)
 
 	it("more lacking units than any counter: the last decision is checked too (finding 1)", function()
@@ -475,7 +504,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 	end)
 
 	it("a named raft: a unit held by another worker leads, the lacking unit follows (finding 4)", function()
-		local held = reviewable("R0090", "c0090", { codeReview = "open", codeRound = 1 })
+		local held = reviewable("R0090", "c0090", { finalReview = "open", finalRound = 1 })
 		local lacks = reviewable("R0080", "c0080")
 		local top = raft("R0100", { issues = { "c0100" }, outside = { "c0090", "c0080" }, depsMet = false })
 		local d = work.decide({
@@ -491,7 +520,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 		})
 		t.expect(d.action).toBe("wait")
 		t.expect(has(d.why, "R0090 is held by claude-7@h")).toBe(true)
-		t.expect(has(d.why, work.WAITING .. "code-review/normal")).toBe(true)
+		t.expect(has(d.why, work.WAITING .. "final-review/normal")).toBe(true)
 		t.expect(string.sub(d.why, 1, #work.WAITING) ~= work.WAITING).toBe(true) -- it clears by itself: not the stop
 	end)
 
@@ -523,7 +552,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 		t.expect(of("implement", "R0001", "c1", { R })).toBe("code")
 		t.expect(of("finish", "R0001", "c1", { R })).toBe("code")
 		t.expect(of("trace", "R0001", "", { R })).toBe("code")
-		t.expect(of("review", "R0001", "", { R })).toBe("code-review")
+		t.expect(of("review", "R0001", "", { R })).toBe(nil) -- c0458: no code review action is left
 		t.expect(of("final-review", "R0001", "", { R })).toBe("final-review")
 		t.expect(of("ready", "R0001", "", { R })).toBe("code")
 		t.expect(of("ready", "", "c1")).toBe("code")
@@ -534,10 +563,8 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			t.expect(of(mechanical, "R0001", "", { R })).toBe(nil)
 		end
 		for _, state in { "open", "malformed", "rule" } do
-			t.expect(states("codeReview", state, "review")).toBe("code")
 			t.expect(states("finalReview", state, "final-review")).toBe("code")
 		end
-		t.expect(states("codeReview", "due", "review")).toBe("code-review")
 		t.expect(states("finalReview", "due", "final-review")).toBe("final-review")
 	end)
 
@@ -578,11 +605,12 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			t.expect(neon.lacks("code", "easy")).toBe(nil)
 			t.expect(neon.lacks("code", "normal")).toBe(nil)
 			t.expect(neon.lacks("code", "risky")).toBe(nil)
-			t.expect(has(neon.lacks("code-review", "normal"), "agy running gemini-4-argon-medium")).toBe(true)
+			t.expect(has(neon.lacks("final-review", "normal"), "agy running gemini-4-argon-medium"))
+				.toBe(true)
 			local argon =
 				workerlive.capability({ ZN_CLI = "agy", ZN_MODEL = "gemini-4-argon-medium" }, layersOf)
-			t.expect(argon.lacks("code-review", "easy")).toBe(nil)
-			t.expect(argon.lacks("code-review", "normal")).toBe(nil)
+			t.expect(argon.lacks("final-review", "easy")).toBe(nil)
+			t.expect(argon.lacks("final-review", "normal")).toBe(nil)
 			t.expect(argon.lacks("code", "normal") ~= nil).toBe(true)
 			-- `work next` hands the neon session no review, and the argon session one
 			local facts = {
@@ -593,12 +621,12 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			facts.capable = neon
 			t.expect(work.decide(facts).action).toBe("wait")
 			facts.capable = argon
-			t.expect(work.decide(facts).action).toBe("review")
+			t.expect(work.decide(facts).action).toBe("final-review")
 			-- a CLI with one model, and claude, ignore the variable
 			local grok = workerlive.capability({ ZN_CLI = "grok", ZN_MODEL = "anything" }, layersOf)
 			t.expect(grok.lacks("code", "normal")).toBe(nil)
 			local claude = workerlive.capability({ ZN_CLI = "claude", ZN_MODEL = "anything" }, layersOf)
-			t.expect(claude.lacks("code-review", "normal")).toBe(nil)
+			t.expect(claude.lacks("final-review", "normal")).toBe(nil)
 			-- the registration's list: the same filter, or the problem and no list
 			local can, problem = workerlive.canFor("agy", { ZN_MODEL = "gemini-4-neon-medium" }, layersOf)
 			t.expect(table.concat(can, ",")).toBe(
@@ -722,7 +750,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 					return nil, nil
 				end
 			)
-			t.expect(plain.action).toBe("review")
+			t.expect(plain.action).toBe("final-review")
 		end
 	)
 
@@ -858,7 +886,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			rafts = { reviewable("R0100", "c0100") },
 			issues = { issue("c0100", { status = "active", raft = "R0100" }) },
 		}, { ZN_CLI = "claude" }, layersOf)
-		t.expect(ok.action).toBe("review")
+		t.expect(ok.action).toBe("final-review")
 		process.env.ZN_LIVE = before
 	end)
 
@@ -879,7 +907,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			local risky = reviewable("R0300", "c0300", { level = "risky" })
 			t.expect(#workcan.waitingFor({ normal }, { kimi }, need)).toBe(0)
 			local lines = workcan.waitingFor({ risky }, { kimi }, need)
-			t.expect(lines[1]).toBe("R0300: waiting for a worker with code-review/risky (ultra: claude)")
+			t.expect(lines[1]).toBe("R0300: waiting for a worker with final-review/risky (ultra: claude)")
 			local backlog = raft("R0200", { issues = { "c0200" } })
 			t.expect(#workcan.waitingFor({ backlog }, { kimi }, need)).toBe(0)
 			local unknown = { id = "grok-2@h", cli = "grok", can = {} }

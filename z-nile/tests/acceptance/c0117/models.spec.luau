@@ -354,8 +354,9 @@ return t.spec("c0117 .models.toml", function(it)
 
 	it("the root .models.toml resolves every model step, and a fallback carries the role's cap", function()
 		local layers = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
-		for _, skill in { "z-ticket", "z-design", "z-raft", "z-run", "zz-review" } do
-			local r = models.resolve(layers, skill)
+		-- c0458: the code-review step left the list; zz-review resolves in final mode (its role has the same cap)
+		for _, step in { { "z-ticket" }, { "z-design" }, { "z-raft" }, { "z-run" }, { "zz-review", "final" } } do
+			local r = models.resolve(layers, step[1], step[2])
 			t.expect(r.fromRoles).toBe(true)
 			for _, cli in { "claude", "kimi", "grok", "agent" } do
 				t.expect(r.specs[cli] ~= nil).toBe(true)
@@ -372,7 +373,7 @@ return t.spec("c0117 .models.toml", function(it)
 		t.expect(run.specs.kimi.rank).toBe(3)
 		t.expect(run.specs.grok.maxTokens).toBe(12000000)
 		t.expect(run.specs.agent.maxCalls).toBe(200)
-		local review = models.resolve(layers, "zz-review")
+		local review = models.resolve(layers, "zz-review", "final")
 		t.expect(review.specs.grok.effort).toBe("xhigh")
 		t.expect(review.specs.grok.maxTokens).toBe(2000000)
 		t.expect(review.specs.grok.rank).toBe(4)

@@ -4,7 +4,6 @@
 -- writes nothing. It reads `.models.toml` as pinned on origin/main (models.walkAt), as `./zn rounds`, the dispatcher and
 -- `work next` do, to the item's folder with `--for`. Exit 0 prints the line, exit 1 means the CLI cannot deliver (stderr
 -- says why and what is waiting), exit 2 is a usage or configuration error.
-local lightgit = require("./lightgit")
 local models = require("./models")
 local process = require("@lune/process")
 local reviewrec = require("./reviewrec")
@@ -212,14 +211,12 @@ function modelcmd.run(pos: { string }, opts: { [string]: { string } })
 		local dir = "."
 		local level: rounds.Level = "normal"
 		local forItem: store.Item? = nil
-		local lightRaft = false -- f0420: --for names a raft marked light: its final review is the only review
 		if opts["--for"] ~= nil then
 			local id = opts["--for"][1]
 			local item = store.get(id)
 			dir = item.dir
 			forItem = item
 			level = roundscmd.levelOf(item, ".")
-			lightRaft = item.kind == "raft" and lightgit.markedAt(item.doc)
 		elseif opts["--risk"] ~= nil then
 			local lvl, problem = rounds.level(opts["--risk"][1])
 			if lvl == nil or opts["--risk"][1] == "" then
@@ -267,8 +264,8 @@ function modelcmd.run(pos: { string }, opts: { [string]: { string } })
 			return
 		end
 		local activity = name
-		-- the models that wrote the text a review reads: the spend rows of the item `--for` names. A marked light raft's final
-		-- review is the only review of the code; when no row names its builder, the builder is only guessed and nothing is
+		-- the models that wrote the text a review reads: the spend rows of the item `--for` names. Every raft's final review is
+		-- its one review of the code (c0458); when no row names its builder, the builder is only guessed and nothing is
 		-- reported against the guess
 		local authors: { string } = {}
 		local authorNote: string? = nil
@@ -281,11 +278,13 @@ function modelcmd.run(pos: { string }, opts: { [string]: { string } })
 					`model: the writer's model could not be read ({unread}): same-model is not reported`
 			end
 		end
-		if lightRaft and activity == "final-review" and #authors == 0 then
+		-- c0458 (R0159 final-review-001 F10): every raft's final review is its one review, so the builder's model is
+		-- guessed for every raft with no build row, as the dispatcher does (dispatcher.resolve)
+		if forItem ~= nil and forItem.kind == "raft" and activity == "final-review" and #authors == 0 then
 			local guess = models.builderGuess(layers, cli, level)
 			authorNote = if guess ~= nil
-				then `model: this raft took the light path, so its final review is the only review of the code, and the builder's model is a guess ({guess}: what code resolves to on {cli}; no spend row names it): same-model is not reported`
-				else `model: this raft took the light path, but the builder's model could not be read: same-model is not reported`
+				then `model: the builder's model is a guess ({guess}: what code resolves to on {cli}; no spend row names it): same-model is not reported`
+				else `model: the builder's model could not be read: same-model is not reported`
 		end
 		local spec, why = models.resolveReview(layers, cli, activity, level, authors, session)
 		if spec == nil then

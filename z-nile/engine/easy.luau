@@ -149,12 +149,22 @@ local function levelValue(line: string): string?
 	return string.match(plain, "^level%s*:%s*(.-)%s*$")
 end
 
--- The level the reviews raised the ticket to, and a problem when a Level line holds no level. A line is a candidate only
--- when it is `Level:` after its markers are stripped (so `Level 2 ghosts...` prose is not); lines in fenced code blocks
--- are skipped; the first word after the colon is the value and the rest of the line is ignored. The highest of normal
--- and risky wins; `Level: easy` and no line raise nothing. Callers refuse on a problem, never fall through.
-function easy.raised(reviews: { string }): (string?, string?)
-	local best: string? = nil
+-- c0458: the levels a raft's reviews raised, per ticket. `levels` maps each ticket of the raft to its current `risk:`.
+-- `Level: <ticket> <level>` names a ticket; a bare `Level: <level>` is for a raft of one ticket and a problem in a raft
+-- of several. A raise counts above the ticket's current level, and at it when the ticket still has only a short note
+-- (`noted`: the author's level moved after the design, so the design never saw it); below it nothing is raised,
+-- and the highest of normal and risky wins per ticket. A line naming a ticket not in the raft, or a word that is no
+-- level, is a problem (callers refuse).
+function easy.raisedBy(
+	reviews: { string },
+	levels: { [string]: string },
+	noted: { [string]: boolean }
+): ({ [string]: string }, string?)
+	local ids: { string } = {}
+	for id in levels do
+		table.insert(ids, id)
+	end
+	local out: { [string]: string } = {}
 	for _, text in reviews do
 		local fenced = false
 		for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
@@ -163,19 +173,52 @@ function easy.raised(reviews: { string }): (string?, string?)
 			elseif not fenced then
 				local rest = levelValue(line)
 				if rest then
-					local word = string.match(rest, "^([%w]+)") or ""
-					if word ~= "easy" and RANK[word] == nil then
-						return nil,
-							`a review has the line "{trim(line)}": a Level line holds easy, normal or risky`
+					local first, second = string.match(rest, "^([%w]+)%s*([%w]*)")
+					local ticket: string
+					local word: string
+					if first ~= nil and (first == "easy" or RANK[first] ~= nil) then
+						if #ids ~= 1 then
+							return {},
+								`a review has the line "{trim(line)}": name the ticket (Level: <ticket> <level>) in a raft of several`
+						end
+						ticket, word = ids[1], first
+					else
+						if first == nil or levels[first] == nil then
+							return {},
+								`a review has the line "{trim(line)}": no ticket {first or "?"} in the raft's issues: list (an issue the raft does not list, an emergent one included, is judged with its raft, never raised by name)`
+						end
+						ticket, word = first, second or ""
+						if word ~= "easy" and RANK[word] == nil then
+							return {},
+								`a review has the line "{trim(line)}": a Level line holds easy, normal or risky`
+						end
 					end
-					if word ~= "easy" and (best == nil or RANK[word] > RANK[best :: string]) then
-						best = word
+					local current = RANK[levels[ticket]] or 0
+					if
+						word ~= "easy"
+						and (RANK[word] > current or (RANK[word] == current and noted[ticket] == true))
+						and (out[ticket] == nil or RANK[word] > RANK[out[ticket]])
+					then
+						out[ticket] = word
 					end
 				end
 			end
 		end
 	end
-	return best, nil
+	return out, nil
+end
+
+-- The level the reviews raised the light path's one ticket to, and a problem when a Level line holds no level. A line
+-- is a candidate only when it is `Level:` after its markers are stripped (so `Level 2 ghosts...` prose is not); lines in
+-- fenced code blocks are skipped; the first word after the colon is the value and the rest of the line is ignored. The
+-- highest of normal and risky wins; `Level: easy` and no line raise nothing. Callers refuse on a problem, never fall
+-- through. c0458: it is `easy.raisedBy` for a raft of one easy ticket on a short note, so the grammar has one definition.
+function easy.raised(reviews: { string }): (string?, string?)
+	local by, problem = easy.raisedBy(reviews, { ["?"] = "easy" }, { ["?"] = true })
+	if problem then
+		return nil, problem
+	end
+	return by["?"], nil
 end
 
 local function isReview(name: string): boolean

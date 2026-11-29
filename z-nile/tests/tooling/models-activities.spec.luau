@@ -65,14 +65,11 @@ max_tokens = 12000000
 easy = "xlight"
 normal = "light"
 risky = "heavy"
-[activities.code-review]
+[activities.final-review]
 max_tokens = 2000000
 easy = "light"
 normal = "heavy"
 risky = "ultra"
-[activities.final-review]
-max_tokens = 2000000
-all = "ultra"
 [activities.approve]
 max_tokens = 3000000
 all = "heavy"
@@ -138,19 +135,19 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 				t.expect(cfg.legacy).toBe(false)
 				t.expect(#models.canList({ l }, "claude") > 0).toBe(true)
 				t.expect(models.can({ l }, "grok", "code", "normal")).toBe(true)
-				t.expect(models.can({ l }, "grok", "code-review", "normal")).toBe(false)
-				t.expect(models.can({ l }, "kimi", "code-review", "normal")).toBe(true)
+				t.expect(models.can({ l }, "grok", "final-review", "normal")).toBe(false)
+				t.expect(models.can({ l }, "kimi", "final-review", "normal")).toBe(true)
 				-- f0421: agy writes with Neon, reviews with Argon, and runs ultra on Carbon, all at medium effort
 				t.expect(models.can({ l }, "agy", "code", "normal")).toBe(true)
 				t.expect(models.can({ l }, "agy", "design", "easy")).toBe(true)
-				t.expect(models.can({ l }, "agy", "code-review", "normal")).toBe(true)
-				t.expect(models.can({ l }, "agy", "code-review", "risky")).toBe(true)
+				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
+				t.expect(models.can({ l }, "agy", "final-review", "risky")).toBe(true)
 				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
 				local spec = models.resolveActivity({ l }, "agy", "code", "risky")
 				t.expect(spec ~= nil and spec.model).toBe("gemini-4-neon-medium")
-				local review = models.resolveActivity({ l }, "agy", "code-review", "normal")
+				local review = models.resolveActivity({ l }, "agy", "final-review", "normal")
 				t.expect(review ~= nil and review.model).toBe("gemini-4-argon-medium")
-				local ultra = models.resolveActivity({ l }, "agy", "final-review", "normal")
+				local ultra = models.resolveActivity({ l }, "agy", "final-review", "risky")
 				t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-medium")
 			else
 				t.expect(cfg.legacy).toBe(true)
@@ -189,7 +186,7 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 
 	it("AC18: resolve gives an alias's model, effort and context, and nil with why otherwise", function()
 		local l = layer(SEED)
-		local spec = models.resolveActivity({ l }, "claude", "code-review", "normal") :: models.Spec
+		local spec = models.resolveActivity({ l }, "claude", "final-review", "normal") :: models.Spec
 		t.expect(spec.model).toBe("claude-opus-5-5")
 		t.expect(spec.effort).toBe("high")
 		t.expect(spec.alias).toBe("heavy")
@@ -198,10 +195,10 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 		local ultra = models.resolveActivity({ l }, "claude", "final-review", "risky") :: models.Spec
 		t.expect(ultra.context).toBe(1000000)
 		-- a nil level is normal
-		local nilLevel = models.resolveActivity({ l }, "claude", "code-review", nil) :: models.Spec
+		local nilLevel = models.resolveActivity({ l }, "claude", "final-review", nil) :: models.Spec
 		t.expect(nilLevel.alias).toBe("heavy")
 		-- a CLI without the alias
-		local none, why = models.resolveActivity({ l }, "grok", "code-review", "normal")
+		local none, why = models.resolveActivity({ l }, "grok", "final-review", "normal")
 		t.expect(none).toBe(nil)
 		t.expect(why).toBe("grok does not define heavy")
 		local light = models.resolveActivity({ l }, "grok", "code", "normal") :: models.Spec
@@ -248,8 +245,8 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 				end
 			end
 		end
-		t.expect(models.can({ l }, "claude", "code-review", nil)).toBe(true)
-		t.expect(models.can({ l }, "grok", "code-review", nil)).toBe(false)
+		t.expect(models.can({ l }, "claude", "final-review", nil)).toBe(true)
+		t.expect(models.can({ l }, "grok", "final-review", nil)).toBe(false)
 	end)
 
 	it("AC19: every load error, word for word, naming the file", function()
@@ -275,7 +272,7 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 		)
 		parseFails(
 			"[activities.nap]\nmax_tokens = 1\n",
-			"activities.nap is not an activity (idea, idea-challenge, design, design-review, raft, raft-review, code, code-review, final-review, approve)"
+			"activities.nap is not an activity (idea, idea-challenge, design, design-review, raft, raft-review, code, final-review, approve)"
 		)
 		parseFails(
 			'[activities.code]\nsometimes = "light"\n',
@@ -378,27 +375,27 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 			t.expect((pcall(models.config, { layer(SEED) }))).toBe(true)
 			local l = layer(SEED)
 			local spec, why =
-				models.resolveActivity({ l }, "claude", "code-review", "normal", "claude-opus-5-5-high")
+				models.resolveActivity({ l }, "claude", "final-review", "normal", "claude-opus-5-5-high")
 			-- the author's own model is allowed, not preferred: the spec comes back marked
 			t.expect(why).toBe(nil)
 			t.expect(spec ~= nil and spec.model).toBe("claude-opus-5-5")
 			t.expect(spec ~= nil and spec.sameAsAuthor).toBe(true)
 			t.expect(
-				(models.resolveActivity({ l }, "claude", "code-review", "normal", "claude-opus-5-5")) ~= nil
+				(models.resolveActivity({ l }, "claude", "final-review", "normal", "claude-opus-5-5")) ~= nil
 			)
 				.toBe(true)
 			t.expect(
-				models.resolveActivity({ l }, "claude", "code-review", "normal", "claude-sonnet-5-5-medium")
+				models.resolveActivity({ l }, "claude", "final-review", "normal", "claude-sonnet-5-5-medium")
 					~= nil
 			).toBe(true)
 		end
 	)
 
 	it(
-		"AC22: canList for the seed: 30 pairs for claude, 6 light for grok, 12 heavy for agent and kimi",
+		"AC22: canList for the seed: 27 pairs for claude, 6 light for grok, 12 heavy for agent and kimi",
 		function()
 			local l = layer(SEED)
-			t.expect(#models.canList({ l }, "claude")).toBe(30)
+			t.expect(#models.canList({ l }, "claude")).toBe(27)
 			local grok = models.canList({ l }, "grok")
 			t.expect(grok).toEqual({
 				"design/normal",
@@ -406,7 +403,7 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 				"raft/normal",
 				"raft-review/easy",
 				"code/normal",
-				"code-review/easy",
+				"final-review/easy",
 			})
 			local agent = models.canList({ l }, "agent")
 			t.expect(#agent).toBe(12)
@@ -422,8 +419,8 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 		"AC22: need names the alias, or a specific setting's id; sameModel ignores a trailing effort",
 		function()
 			local l = layer(SEED)
-			t.expect(models.need({ l }, "code-review", "normal")).toBe("heavy")
-			t.expect(models.need({ l }, "final-review", "easy")).toBe("ultra")
+			t.expect(models.need({ l }, "final-review", "normal")).toBe("heavy")
+			t.expect(models.need({ l }, "final-review", "easy")).toBe("light")
 			local specific = layer(
 				seedWith(
 					'risky = "heavy"\n[activities.design-review]',
@@ -450,7 +447,7 @@ max_tokens = 5
 			"near/.models.toml"
 		)
 		local walk = { layer(SEED), near }
-		local heavy = models.resolveActivity(walk, "claude", "code-review", "normal") :: models.Spec
+		local heavy = models.resolveActivity(walk, "claude", "final-review", "normal") :: models.Spec
 		t.expect(heavy.model).toBe("claude-opus-5-6")
 		t.expect(heavy.effort).toBe(nil) -- replaced whole: the far file's effort is gone
 		t.expect((models.resolveActivity(walk, "claude", "code", "normal") :: models.Spec).maxTokens).toBe(5)
@@ -494,12 +491,29 @@ max_tokens = 5
 		end
 	)
 
+	it(
+		"c0458: a leftover [activities.code-review] table is skipped; the activity stays gone; another unknown one fails",
+		function()
+			local l = layer(SEED .. '[activities.code-review]\nmax_tokens = 1\nall = "heavy"\n')
+			t.expect(l.activities["code-review"]).toBe(nil)
+			t.expect(models.isActivity("code-review")).toBe(false)
+			t.expect(function()
+				models.resolveActivity({ l }, "claude", "code-review", "normal")
+			end).toThrow("code%-review is not an activity")
+			local ok, err = pcall(function()
+				layer(SEED .. '[activities.nap]\nmax_tokens = 1\nall = "heavy"\n')
+			end)
+			t.expect(ok).toBe(false)
+			t.expect(has(tostring(err), "activities.nap is not an activity")).toBe(true)
+		end
+	)
+
 	it("activityFor maps a skill and a review mode to its activity, raft mode to raft-review", function()
 		t.expect(models.activityFor("zz-review", "design")).toBe("design-review")
 		t.expect(models.activityFor("zz-review", "raft")).toBe("raft-review")
 		t.expect(models.activityFor("zz-review", "final")).toBe("final-review")
-		t.expect(models.activityFor("zz-review", "code")).toBe("code-review")
-		t.expect(models.activityFor("zz-review", "stream")).toBe("code-review")
+		t.expect(models.activityFor("zz-review", "code")).toBe(nil) -- c0458: no code review mode
+		t.expect(models.activityFor("zz-review", "stream")).toBe(nil)
 		t.expect(models.activityFor("z-run", nil)).toBe("code")
 		t.expect(models.activityFor("z-design", nil)).toBe("design")
 		t.expect(models.activityFor("z-raft", nil)).toBe("raft")
@@ -520,7 +534,6 @@ max_tokens = 5
 				raft = "raft",
 				["raft-review"] = "raft",
 				code = "implementation",
-				["code-review"] = "code-review",
 				["final-review"] = "final-review",
 				approve = "approve",
 			}
@@ -570,7 +583,7 @@ max_tokens = 5
 		local challenge = models.resolve({ l }, "idea-challenge")
 		t.expect(challenge.authorModel).toBe("claude-fable-5-2-medium")
 		t.expect(models.roleFor("zz-review", "design")).toBe("design-challenge")
-		t.expect(models.rounds({ l }).design.normal).toBe(5)
+		t.expect(models.rounds({ l }).design.normal).toBe(2)
 	end)
 
 	it("an empty walk and an unknown activity are errors, not a nil", function()
@@ -621,7 +634,7 @@ runtime = "kimi-cli"
 					models.resolveActivity(
 						{ layer(SEED) },
 						"claude",
-						"code-review",
+						"final-review",
 						"normal",
 						"claude-opus-5-5-high"
 					)
@@ -711,8 +724,6 @@ max_minutes = 5
 			local spec = models.resolveActivity({ l }, cli, act, "normal") :: models.Spec
 			return `{spec.model} {spec.effort or "-"}`
 		end
-		t.expect(got("claude", "code-review")).toBe("claude-opus-5-5 xhigh")
-		t.expect(got("grok", "code-review")).toBe("grok-4.7 xhigh")
 		t.expect(got("claude", "code")).toBe("claude-sonnet-5-5 high")
 		t.expect(got("kimi", "design-review")).toBe("kimi-code-k3.1-pro xhigh")
 		t.expect(got("agent", "final-review")).toBe("claude-opus-5-5 xhigh")
@@ -831,9 +842,9 @@ max_minutes = 5
 
 	it("F8: deliverers names the CLIs that can run an activity at a level", function()
 		local l = layer(SEED)
-		t.expect(models.deliverers({ l }, "code-review", "normal")).toEqual({ "claude", "agent", "kimi" })
+		t.expect(models.deliverers({ l }, "final-review", "normal")).toEqual({ "claude", "agent", "kimi" })
 		t.expect(models.deliverers({ l }, "code", "normal")).toEqual({ "claude", "grok" })
-		t.expect(models.deliverers({ layer(root()) }, "code-review", "normal"))
+		t.expect(models.deliverers({ layer(root()) }, "final-review", "normal"))
 			.toEqual({ "claude", "grok", "agent", "kimi" })
 	end)
 
