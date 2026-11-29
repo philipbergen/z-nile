@@ -103,10 +103,32 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 				G.check(facts({ session = OTHER, command = "status-preparing", id = "f0459", raft = NONE }))
 			t.expect(has(claim, "./zn dispatch z-design f0459 --cli agy")).toBe(true)
 			t.expect(has(claim, "nothing is claimed")).toBe(true)
-			local prepared =
-				G.check(facts({ session = OTHER, command = "status-prepared", id = "f0459", raft = NONE }))
-			t.expect(has(prepared, "./zn status f0459 new")).toBe(true)
-			t.expect(has(prepared, "starts from the draft")).toBe(true)
+			-- status prepared passes on the edge's words (modelcmd.handOffFirst): what to do first, or why it cannot be done
+			local prepared = G.check(facts({
+				session = OTHER,
+				command = "status-prepared",
+				id = "f0459",
+				raft = NONE,
+				handOff = 'commit what prep-x holds (git -C /w add -A && git -C /w commit -m "f0459: draft before the hand-off"), give the claim back with ./zn status f0459 new, then ',
+				worktree = "prep-x",
+			}))
+			t.expect(
+				has(
+					prepared,
+					"give the claim back with ./zn status f0459 new, then run ./zn dispatch z-design f0459 --cli agy: the step works in prep-x and starts from what it holds"
+				)
+			).toBe(true)
+			t.expect(has(prepared, "if another worker claims f0459 in between, the step stops at its claim"))
+				.toBe(true)
+			local held = G.check(facts({
+				session = OTHER,
+				command = "status-prepared",
+				id = "f0459",
+				raft = NONE,
+				blocked = "f0459 is claimed on origin/main (preparing-a-b-c) and prep-x, where a dispatched z-design works, does not hold that claim",
+			}))
+			t.expect(has(held, "does not hold that claim")).toBe(true)
+			t.expect(has(held, "run ./zn dispatch")).toBe(false)
 			local rafting =
 				G.check(facts({ session = OTHER, command = "status-raft-prepared", id = "R0001" }))
 			t.expect(has(rafting, "raft for R0001")).toBe(true)
@@ -156,7 +178,17 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 			build.phase = "build"
 			build.recorded = "claude-opus-5-5"
 			build.flag = "claude-opus-5-5"
-			t.expect(has(G.check(build), "is committed with --phase code-review")).toBe(true)
+			t.expect(has(G.check(build), "is committed with --phase code-review --model claude-opus-5-5"))
+				.toBe(true)
+			-- another phase and no record: the removal is named at once (design-review-003 F5)
+			local bareBuild = facts(base)
+			bareBuild.phase = "build"
+			t.expect(
+				has(
+					G.check(bareBuild),
+					"no dispatched review recorded it: remove the file, then run ./zn dispatch zz-review R0001 --mode final --cli agy"
+				)
+			).toBe(true)
 			-- a session on the review's own model files it itself
 			local own = facts(base)
 			own.session = "gemini-4-argon-high"
@@ -200,10 +232,20 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 			t.expect(G.giveBack("raft", "R0001", "R0001")).toBe("./zn release R0001")
 			t.expect(G.giveBack("code", "c0010", "R0001")).toBe(nil)
 			t.expect(G.giveBack("final-review", "R0001", "R0001")).toBe(nil)
-			local rafting =
-				G.check(facts({ session = OTHER, command = "status-raft-prepared", id = "R0001" }))
-			t.expect(has(rafting, "give the claim back with ./zn release R0001")).toBe(true)
-			t.expect(has(rafting, ".worktree/raft-r0001 from origin/main's raft documents")).toBe(true)
+			local rafting = G.check(facts({
+				session = OTHER,
+				command = "status-raft-prepared",
+				id = "R0001",
+				handOff = "give the claim back with ./zn release R0001, then ",
+				worktree = "raft-r0001",
+			}))
+			t.expect(
+				has(
+					rafting,
+					"give the claim back with ./zn release R0001, then run ./zn dispatch z-raft R0001 --cli agy"
+				)
+			).toBe(true)
+			t.expect(has(rafting, "the step works in raft-r0001")).toBe(true)
 		end
 	)
 

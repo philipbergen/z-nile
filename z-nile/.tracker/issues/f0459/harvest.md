@@ -21,3 +21,8 @@
 - design-review-002 F3 (erred z-design, upstream zz-review): z-design/refusals-name-a-way-out-that-works
 - design-review-002 F4 (erred z-design): z-design/refusals-name-a-way-out-that-works
 - design-review-002 F5 (erred z-design, upstream zz-review): z-design/a-guard-matches-each-caller-of-its-command
+- design-review-003 F1 (erred z-design, upstream zz-review): z-design/refusals-name-a-way-out-that-works
+- design-review-003 F2 (erred z-design, upstream zz-review): z-design/refusals-name-a-way-out-that-works
+- design-review-003 F3 (erred zz-test, upstream z-design): zz-test/pin-call-site-arguments
+- design-review-003 F4 (erred z-design): z-design/restated-rules-move-together
+- design-review-003 F5 (erred z-design): z-design/refusals-name-a-way-out-that-works

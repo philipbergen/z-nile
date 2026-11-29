@@ -314,7 +314,13 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 		function()
 			local c = claimFixture()
 			ok(c.f, c.wt, { "status", c.id, "preparing" }, agy(c.f, WRITER))
+			-- z-design's order: design: ready and the Design are written before status prepared, and committed after it
 			local doc = `{c.wt}/pickman/.tracker/issues/{c.id}/{c.id}.md`
+			fs.writeFile(
+				doc,
+				(string.gsub(fs.readFile(doc), "design: draft", "design: ready"))
+					.. "\n## Design\nthe draft\n"
+			)
 			local before = fs.readFile(doc)
 			local r = trackerfix.tr(c.f, c.wt, { "status", c.id, "prepared" }, agy(c.f, OTHER))
 			t.expect(r.ok).toBe(false)
@@ -327,13 +333,24 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 			t.expect(
 				has(
 					r.stderr,
-					`give the claim back with ./zn status {c.id} new, then run ./zn dispatch z-design {c.id} --cli agy`
+					`give the claim back with ./zn status {c.id} new, then run ./zn dispatch z-design {c.id} --cli agy: the step works in prep-guarded and starts from what it holds`
 				)
 			).toBe(true)
+			t.expect(has(r.stderr, `commit what prep-guarded holds (git -C `)).toBe(true)
+			t.expect(has(r.stderr, `commit -m "{c.id}: draft before the hand-off")`)).toBe(true)
 			t.expect(fs.readFile(doc)).toBe(before)
 			fixture.git(c.f.main, { "fetch", "-q", "origin" })
 			t.expect(originStatus(c.f, c.id)).toBe("preparing")
-			ok(c.f, c.wt, { "status", c.id, "new" })
+			-- do only what it printed: the commit, then the give-back, each exits 0 and the draft is kept
+			fixture.git(c.wt, { "add", "-A" })
+			fixture.git(c.wt, { "commit", "-qm", `{c.id}: draft before the hand-off` })
+			local back = trackerfix.tr(c.f, c.wt, { "status", c.id, "new" })
+			if not back.ok then
+				error(`status new: {back.stderr}{back.stdout}`, 0)
+			end
+			t.expect(has(fs.readFile(doc), "## Design\nthe draft")).toBe(true)
+			fixture.git(c.f.main, { "fetch", "-q", "origin" })
+			t.expect(originStatus(c.f, c.id)).toBe("new")
 		end
 	)
 
@@ -444,10 +461,16 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 				)
 			).toBe(true)
 			t.expect(head(r.f.main)).toBe(before)
+			-- the file is judged for the raft at the raft's level (argon), not the easy layer's (neon)
+			local neon = trackerfix.tr(r.f, r.f.main, args, agy(r.f, "gemini-4-neon-high"))
+			t.expect(neon.ok).toBe(false)
+			t.expect(has(neon.stderr, `final-review for {r.raft} runs on {REVIEWER}`)).toBe(true)
 			-- that way out holds: with the file removed, round 1 of the final review is due (the dispatcher files it)
+			local settled = ok(r.f, r.f.main, { "rounds", r.raft, "--kind", "final" })
+			t.expect(has(settled, "no review yet")).toBe(false)
 			fs.removeFile(`{r.f.main}/{review}`)
 			local rounds = ok(r.f, r.f.main, { "rounds", r.raft, "--kind", "final" })
-			t.expect(has(rounds, "round 1")).toBe(true)
+			t.expect(has(rounds, `{r.raft} final: no review yet; run final review round 1`)).toBe(true)
 			write(r.f.main, review, "# Review 001\n\nVerdict: approve\n")
 			-- the row the dispatcher appends for a reviewer it ran on claude, and the --model it prints
 			local buffer = require("@znile/engine/buffer")
@@ -482,7 +505,8 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 				agy(r.f, WRITER)
 			)
 			t.expect(noPhase.ok).toBe(false)
-			t.expect(has(noPhase.stderr, "is committed with --phase code-review")).toBe(true)
+			t.expect(has(noPhase.stderr, "is committed with --phase code-review --model claude-opus-5-5"))
+				.toBe(true)
 			t.expect(head(r.f.main)).toBe(before)
 			ok(r.f, r.f.main, args, agy(r.f, WRITER))
 			t.expect(head(r.f.main) ~= before).toBe(true)

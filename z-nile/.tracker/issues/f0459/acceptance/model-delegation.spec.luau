@@ -3,8 +3,10 @@
 -- activity's hands the activity to `./zn dispatch <step> <id> --cli agy` instead of waiting. For every activity a dispatch
 -- step delivers, the answers, trace and fix included, `./zn model <activity> --for <id>` exits 0 with the activity's own
 -- line and `session=<its model> run=dispatch`, and names the exact dispatch line on stderr (the raft for a raft's step);
--- when the step claims first (z-design, z-raft) and the item is claimed, it names the claim to give back first, and
--- following those words lets the dispatched step claim. On the session's own model the line is as before; an activity no
+-- when the step claims first (z-design, z-raft) and the worktree it works in remembers the item's claim, it names what to
+-- commit and the claim to give back first, and following those words lets the dispatched step claim with the draft kept;
+-- a claim no such worktree remembers (another terminal's; a raft's that status preparing made) stops the hand-off
+-- (design-review-003 F1, F2). On the session's own model the line is as before; an activity no
 -- dispatch step delivers and an alias still exit 1. `work` hands agy every activity it delivers on any of its models.
 -- Through the real command and a dispatch with the fake agy, in a fixture under .cache.
 local fakecli = require("@tests/lib/fakecli")
@@ -90,6 +92,16 @@ local function fx(): any
 				"thing",
 				"new-quiet-copper-falcon"
 			),
+			["pickman/.tracker/issues/c0030/c0030.md"] = trackerfix.stub(
+				"c0030",
+				"done-thing",
+				"prepared-quiet-copper-falcon"
+			),
+			["pickman/.tracker/issues/c0040/c0040.md"] = trackerfix.stub(
+				"c0040",
+				"other-thing",
+				"new-quiet-copper-falcon"
+			),
 			["pickman/.tracker/rafts/R0001/R0001.md"] = RAFT,
 		})
 	end
@@ -121,16 +133,16 @@ local function model(args: { string }, env: { [string]: string })
 	return F.zn(fx(), argv, env)
 end
 
--- R0001 claimed on origin/main by another terminal's push, and the main checkout fetched.
-local function claimRaft(x: any)
+-- `doc` claimed on origin/main by another terminal's push (a stamp no worktree here remembers), and the main checkout fetched.
+local function claimElsewhere(x: any, doc: string)
 	local other = x.f.other
 	fixture.git(other, { "pull", "-q", "origin", "main" })
-	local doc = `{other}/pickman/.tracker/rafts/R0001/R0001.md`
+	local path = `{other}/{doc}`
 	fs.writeFile(
-		doc,
-		(string.gsub(fs.readFile(doc), "\nstatus: [%w%-]+", "\nstatus: preparing-quiet-copper-falcon"))
+		path,
+		(string.gsub(fs.readFile(path), "\nstatus: [%w%-]+", "\nstatus: preparing-loud-green-heron"))
 	)
-	fixture.git(other, { "commit", "-qam", "claim R0001" })
+	fixture.git(other, { "commit", "-qam", "claimed elsewhere" })
 	fixture.git(other, { "push", "-q", "origin", "HEAD:main" })
 	fixture.git(x.f.main, { "fetch", "-q", "origin" })
 end
@@ -208,26 +220,44 @@ return t.spec("f0459 an agy session hands a mismatched activity to a dispatch", 
 	)
 
 	it(
-		"AC7: a claimed issue's hand-off names the claim to give back first, and the dispatched designer then claims it",
+		"AC7: a claimed issue with an uncommitted draft: following the printed words (commit, give back, dispatch) every command exits 0 and the draft is kept",
 		function()
 			local x = fx()
 			local wt = string.gsub(trackerfix.trOk(x.f, x.f.main, { "worktree", "prep-thing" }), "%s+$", "")
 			trackerfix.trOk(x.f, wt, { "status", "c0020", "preparing" })
+			-- z-design's order: design: ready and the Design are written before status prepared, uncommitted
+			local doc = `{wt}/pickman/.tracker/issues/c0020/c0020.md`
+			fs.writeFile(
+				doc,
+				(string.gsub(fs.readFile(doc), "design: draft", "design: ready"))
+					.. "\n## Design\nthe draft\n"
+			)
+			fs.writeDir(`{wt}/pickman/.tracker/issues/c0020/acceptance`)
+			fs.writeFile(
+				`{wt}/pickman/.tracker/issues/c0020/acceptance/x.spec.luau`,
+				"--!strict\nreturn {}\n"
+			)
 			local claimed = model({ "design", "--for", "c0020" }, agy("gemini-4-carbon-high"))
 			t.expect(claimed.ok).toBe(true)
+			local phys = fixture.physical(wt) :: string
 			t.expect(
 				has(
 					claimed.stderr,
-					"give the claim back with ./zn status c0020 new, then run ./zn dispatch z-design c0020 --cli agy in the background"
+					`commit what prep-thing holds (git -C {phys} add -A && git -C {phys} commit -m "c0020: draft before the hand-off"), give the claim back with ./zn status c0020 new, then run ./zn dispatch z-design c0020 --cli agy in the background`
 				)
+					or has(
+						claimed.stderr,
+						`commit what prep-thing holds (git -C {wt} add -A && git -C {wt} commit -m "c0020: draft before the hand-off"), give the claim back with ./zn status c0020 new, then run ./zn dispatch z-design c0020 --cli agy in the background`
+					)
 			).toBe(true)
 			-- a review's step claims nothing: no give-back for it
 			local review = model({ "design-review", "--for", "c0020" }, agy("gemini-4-carbon-high"))
 			t.expect(has(review.stderr, "give the claim back")).toBe(false)
-			-- follow the words: give the claim back, then the dispatch, whose step claims (the fake's claim mode)
-			trackerfix.trOk(x.f, wt, { "status", "c0020", "new" })
-			local free = model({ "design", "--for", "c0020" }, agy("gemini-4-carbon-high"))
-			t.expect(has(free.stderr, "give the claim back")).toBe(false)
+			-- do only what it printed
+			fixture.git(wt, { "add", "-A" })
+			fixture.git(wt, { "commit", "-qm", "c0020: draft before the hand-off" })
+			local back = trackerfix.tr(x.f, wt, { "status", "c0020", "new" })
+			t.expect(back.ok).toBe(true)
 			F.mode(x, "agy.z-design", "claim")
 			local run = F.zn(x, { "dispatch", "z-design", "c0020", "--cli", "agy" })
 			local log = F.log(x)
@@ -235,21 +265,87 @@ return t.spec("f0459 an agy session hands a mismatched activity to a dispatch", 
 			t.expect(has(log, "agy step=z-design")).toBe(true)
 			t.expect(has(log, "claim=0")).toBe(true)
 			t.expect(has(run.stdout, "gemini-4-hydrogen-high")).toBe(true)
+			fixture.git(x.f.main, { "fetch", "-q", "origin" })
+			local onMain =
+				fixture.git(x.f.main, { "show", "origin/main:pickman/.tracker/issues/c0020/c0020.md" })
+			t.expect(string.match(onMain, "\nstatus: (%a+)")).toBe("preparing")
+			t.expect(has(fs.readFile(doc), "## Design\nthe draft")).toBe(true)
 		end
 	)
 
-	it("AC7: a claimed raft's hand-off names ./zn release first", function()
-		local x = fx()
-		claimRaft(x)
-		local r = model({ "raft", "--for", "R0001" }, agy("gemini-4-carbon-high"))
-		t.expect(r.ok).toBe(true)
-		t.expect(
-			has(
-				r.stderr,
-				"give the claim back with ./zn release R0001, then run ./zn dispatch z-raft R0001 --cli agy"
-			)
-		).toBe(true)
-	end)
+	it(
+		"AC7: an issue another terminal claimed is not handed off (exit 1, no give-back, no run=dispatch), and a prepared one names no give-back",
+		function()
+			local x = fx()
+			claimElsewhere(x, "pickman/.tracker/issues/c0040/c0040.md")
+			local held = model({ "design", "--for", "c0040" }, agy("gemini-4-carbon-high"))
+			t.expect(held.code).toBe(1)
+			t.expect(has(held.stdout, "run=dispatch")).toBe(false)
+			t.expect(
+				has(
+					held.stderr,
+					"c0040 is claimed on origin/main (preparing-loud-green-heron) and prep-other-thing, where a dispatched z-design works, does not hold that claim"
+				)
+			).toBe(true)
+			t.expect(has(held.stderr, "give the claim back")).toBe(false)
+			local onMain =
+				fixture.git(x.f.main, { "show", "origin/main:pickman/.tracker/issues/c0040/c0040.md" })
+			t.expect(has(onMain, "status: preparing-loud-green-heron")).toBe(true)
+			local prepared = model({ "design", "--for", "c0030" }, agy("gemini-4-carbon-high"))
+			t.expect(prepared.ok).toBe(true)
+			t.expect(has(prepared.stdout, "run=dispatch")).toBe(true)
+			t.expect(has(prepared.stderr, "give the claim back")).toBe(false)
+		end
+	)
+
+	it(
+		"AC7: a raft: claimed elsewhere it is not handed off; a claim its worktree remembers is given back with ./zn release; one status preparing made names ./zn status new, which works",
+		function()
+			local x = fx()
+			local wt = string.gsub(trackerfix.trOk(x.f, x.f.main, { "worktree", "raft-r0001" }), "%s+$", "")
+			claimElsewhere(x, "pickman/.tracker/rafts/R0001/R0001.md")
+			local held = model({ "raft", "--for", "R0001" }, agy("gemini-4-carbon-high"))
+			t.expect(held.code).toBe(1)
+			t.expect(has(held.stdout, "run=dispatch")).toBe(false)
+			t.expect(
+				has(
+					held.stderr,
+					"if this worktree claimed it with ./zn status R0001 preparing (which no worktree remembers), give it back with ./zn status R0001 new and ask again"
+				)
+			).toBe(true)
+			-- the claim as `new raft` leaves it: remembered in the step's worktree, so ./zn release gives it back
+			fs.writeDir(`{wt}/.cache`)
+			fs.writeFile(`{wt}/.cache/tracker-claim-R0001`, "preparing-loud-green-heron\n")
+			fixture.git(wt, { "pull", "-q", "--rebase", "origin", "main" })
+			local mine = model({ "raft", "--for", "R0001" }, agy("gemini-4-carbon-high"))
+			t.expect(mine.ok).toBe(true)
+			t.expect(
+				has(
+					mine.stderr,
+					"give the claim back with ./zn release R0001, then run ./zn dispatch z-raft R0001 --cli agy in the background"
+				)
+			).toBe(true)
+			local released = trackerfix.tr(x.f, wt, { "release", "R0001" })
+			if not released.ok then
+				error(`release: {released.stderr}{released.stdout}`, 0)
+			end
+			-- a claim `status R0001 preparing` made here is remembered nowhere: the printed way out is status new
+			trackerfix.trOk(x.f, wt, { "status", "R0001", "preparing" })
+			local own = model({ "raft", "--for", "R0001" }, agy("gemini-4-carbon-high"))
+			t.expect(own.code).toBe(1)
+			t.expect(has(own.stderr, "give it back with ./zn status R0001 new and ask again")).toBe(true)
+			local back = trackerfix.tr(x.f, wt, { "status", "R0001", "new" })
+			t.expect(back.ok).toBe(true)
+			local again = model({ "raft", "--for", "R0001" }, agy("gemini-4-carbon-high"))
+			t.expect(again.ok).toBe(true)
+			F.mode(x, "agy.z-raft", "claim")
+			F.zn(x, { "dispatch", "z-raft", "R0001", "--cli", "agy" })
+			local log = F.log(x)
+			F.clear(x)
+			t.expect(has(log, "agy step=z-raft")).toBe(true)
+			t.expect(has(log, "claim=0")).toBe(true)
+		end
+	)
 
 	it(
 		"AC7: an activity no dispatch step delivers, and an alias, still wait for a worker on that model",
