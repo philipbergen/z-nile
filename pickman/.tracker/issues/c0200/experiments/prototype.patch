@@ -1,0 +1,730 @@
+diff --git a/pickman/.tracker/architecture.md b/pickman/.tracker/architecture.md
+index ba1ad6c9b..ab86bd194 100644
+--- a/pickman/.tracker/architecture.md
++++ b/pickman/.tracker/architecture.md
+@@ -21,7 +21,6 @@ This file changes only through a `ticket-prep` design, never during execution un
+ | Pad | The gamepad: its buttons mapped to the keys' actions, the left stick folded into turn intents one a push, the right stick's look rate in View.look's units, and which input types are gamepads (f0146) |
+ | Best | A player's best level reached and the start level chosen in the lobby: the stored record's shape and its reading, the levels a run may start on, the claim, the lobby's level picker and its keys; the store is the adapters' (f0148) |
+ | Picks | Risky wall picks: which walls can be marked, the three marked walls and their seeded roll, the wall a player beside one would pick, how long a pick takes, the six boons and their even roll; the pick intent (f0126) |
+-| Travel | Whether a player may be sent to another place now: one request at a time, a timeout, a cool-down after a failure, and validation of the configured destination place id (R0024, f0061) |
+ | Lobby | What the lobby screen shows, engine-free: the hiscore panel model (empty until the boards exist) and the start button for a travel status (R0024, f0061); every row's and the best line's revive count ("REVIVES n") and the price of a play on sale, struck through as rich text (f0186) |
+ | Hiscores | Period keys, the qualify rule, ranking and the top-N read of the all-time, daily and weekly boards. The store is a parameter; no other feature is required (R0011, f0024); the revives a run used, read, stored and carried with its rows, list entries and best, never ranking them (f0186) |
+ | Session | One maze instance: players, validated and rate-limited intents, fixed-tick stepping, versioned snapshots, the server's fixed-step clock (R0004, f0013); fire intents, shots and drops (R0035, f0100); the hop intent and the airborne player (R0035, f0101); the pick intent, a pick stood and wasted, the picked holes in each member's maze, the boons granted, and the walls, pick and boon in the frame (f0126) |
+@@ -32,6 +31,8 @@ This file changes only through a `ticket-prep` design, never during execution un
+ 
+ Paid play is the arcade library's (`arcade/.tracker/architecture.md`, PaidPlay and Receipts, f0201), since c0202: Pickman's adapters (the game place's `Continues`, the lobby's `Paid`) wire its `Wallet` and `Receipts` in as the title `pickman`, and pickman's Logic takes what it needs as parameters (`Lobby.payLine`'s status and price words); no feature here requires it.
+ 
++Travel is the arcade library's (`arcade/.tracker/architecture.md`, Travel and Places, f0199), since c0200: Pickman's adapters (`Starts`, `LobbyView`, `Continues`, `Returns`) require `@game/ReplicatedStorage/Arcade/Logic/Travel`, and pickman's Logic (`Lobby`, `Flow`) takes `TravelPhase` (`"idle" | "going" | "cooling"`) as a parameter; no feature here requires it.
++
+ Hiscores has no row in the deps block. It takes the store as a parameter. Session, Lobby and Flow do not require it; the server and lobby adapters call it (R0011).
+ 
+ ## Allowed dependencies
+@@ -44,14 +45,12 @@ Blaster -> Maze
+ Flow -> Game
+ Flow -> Lobby
+ Flow -> Session
+-Flow -> Travel
+ Game -> Levels
+ Ghosts -> Levels
+ Ghosts -> Maze
+ Ghosts -> Movement
+ Hud -> Levels
+ Hud -> Session
+-Lobby -> Travel
+ Movement -> Maze
+ Pad -> Movement
+ Pad -> View
+diff --git a/pickman/src/lobby/client/LobbyView.luau b/pickman/src/lobby/client/LobbyView.luau
+index 35ff99857..f9e2e7495 100644
+--- a/pickman/src/lobby/client/LobbyView.luau
++++ b/pickman/src/lobby/client/LobbyView.luau
+@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+ local Lobby = require("@game/ReplicatedStorage/Shared/Logic/Lobby")
+-local Travel = require("@game/ReplicatedStorage/Shared/Logic/Travel")
++local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
+ 
+ local LobbyView = {}
+ 
+diff --git a/pickman/src/lobby/server/Starts.luau b/pickman/src/lobby/server/Starts.luau
+index a2c6216e1..80c63234d 100644
+--- a/pickman/src/lobby/server/Starts.luau
++++ b/pickman/src/lobby/server/Starts.luau
+@@ -8,7 +8,7 @@ local RunService = game:GetService("RunService")
+ local ServerScriptService = game:GetService("ServerScriptService")
+ local TeleportService = game:GetService("TeleportService")
+ 
+-local Travel = require("@game/ReplicatedStorage/Shared/Logic/Travel")
++local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
+ 
+ local Starts = {}
+ 
+diff --git a/pickman/src/server/Continues.luau b/pickman/src/server/Continues.luau
+index 43496d3e1..2810ddbfd 100644
+--- a/pickman/src/server/Continues.luau
++++ b/pickman/src/server/Continues.luau
+@@ -23,7 +23,7 @@ local TeleportService = game:GetService("TeleportService")
+ local PaidPlay = require("@game/ReplicatedStorage/Arcade/Logic/PaidPlay")
+ local Receipts = require("@game/ServerStorage/Arcade/Receipts")
+ local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
+-local Travel = require("@game/ReplicatedStorage/Shared/Logic/Travel")
++local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
+ local Wallet = require("@game/ServerStorage/Arcade/Wallet")
+ 
+ local Continues = {}
+diff --git a/pickman/src/server/Returns.luau b/pickman/src/server/Returns.luau
+index a2a233a79..36bdf5aee 100644
+--- a/pickman/src/server/Returns.luau
++++ b/pickman/src/server/Returns.luau
+@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
+ local ServerScriptService = game:GetService("ServerScriptService")
+ local TeleportService = game:GetService("TeleportService")
+ 
+-local Travel = require("@game/ReplicatedStorage/Shared/Logic/Travel")
++local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
+ 
+ local Returns = {}
+ 
+diff --git a/pickman/src/shared/Logic/Flow/init.luau b/pickman/src/shared/Logic/Flow/init.luau
+index d9917e799..7975ca7bc 100644
+--- a/pickman/src/shared/Logic/Flow/init.luau
++++ b/pickman/src/shared/Logic/Flow/init.luau
+@@ -4,10 +4,9 @@
+ local Game = require("./Game")
+ local Lobby = require("./Lobby")
+ local Session = require("./Session")
+-local Travel = require("./Travel")
+ 
+ -- How the way back to the lobby stands, as the server last reported it.
+-export type Trip = { phase: Travel.Phase, configured: boolean }
++export type Trip = { phase: Lobby.TravelPhase, configured: boolean }
+ 
+ export type Overlay = {
+ 	banner: string?, -- "READY!" or "GAME OVER"
+diff --git a/pickman/src/shared/Logic/Lobby/init.luau b/pickman/src/shared/Logic/Lobby/init.luau
+index b18ce296a..0923abeb6 100644
+--- a/pickman/src/shared/Logic/Lobby/init.luau
++++ b/pickman/src/shared/Logic/Lobby/init.luau
+@@ -1,13 +1,13 @@
+ --!strict
+ -- Lobby: what the lobby screen shows. Pure view models: the hiscore panel (empty until the boards exist) and
+ -- the start button for a travel status.
+-local Travel = require("./Travel")
+ 
+ -- `revives`: the paid revives the run used (f0186), nil is none; `lives`: f0145's lives spent, which the rows the
+ -- server sends still carry but no board shows since f0186
+ export type Row =
+ 	{ rank: number, name: string, score: number, level: number, lives: number?, revives: number? }
+ export type Panel = { title: string, rows: { Row }, empty: string? }
++export type TravelPhase = "idle" | "going" | "cooling"
+ export type Button = { text: string, enabled: boolean, message: string? }
+ -- c0202: what the server says of a player's paid play (the arcade library's PaidPlay.Status, read by its fields)
+ export type PayStatus = { free: boolean, nextFree: number?, plays: number }
+@@ -164,7 +164,7 @@ end
+ 
+ -- The start button: live only when a destination is set and nothing is under way.
+ -- `level` (f0148): the picker's level when it is shown; the idle button then says which level it starts.
+-function Lobby.button(status: Travel.Phase, configured: boolean, level: number?): Button
++function Lobby.button(status: TravelPhase, configured: boolean, level: number?): Button
+ 	if not configured then
+ 		return { text = "UNAVAILABLE", enabled = false, message = "Starting is not set up yet." }
+ 	elseif status == "going" then
+diff --git a/pickman/src/shared/Logic/Travel/init.luau b/pickman/src/shared/Logic/Travel/init.luau
+deleted file mode 100644
+index 01299cd40..000000000
+--- a/pickman/src/shared/Logic/Travel/init.luau
++++ /dev/null
+@@ -1,107 +0,0 @@
+---!strict
+--- Travel: whether a player may be sent to another place right now. Pure state per player: one request at a
+--- time, a timeout when nothing happens after the engine call has returned, a cap for a call that never
+--- returns, and a short cool-down after a failure. Time comes in as `now` (seconds); the adapter owns the
+--- engine call and reports how it went.
+-export type Phase = "idle" | "going" | "cooling"
+-export type Config = { goingSeconds: number, coolSeconds: number, capSeconds: number }
+-export type Entry = { phase: Phase, deadline: number, cap: number, ticket: number }
+-export type Travel = { config: Config, entries: { [string]: Entry }, serial: number }
+-
+-export type Answer = "go" | "busy" | "cooling"
+-
+-local Travel = {}
+-Travel.DEFAULT = table.freeze({ goingSeconds = 15, coolSeconds = 3, capSeconds = 60 } :: Config)
+-Travel.MAX_PLACE_ID = 2 ^ 53 - 1
+-
+-function Travel.new(config: Config?): Travel
+-	return { config = config or Travel.DEFAULT, entries = {}, serial = 0 }
+-end
+-
+--- A place id from configuration (an attribute, a number or text): a whole number from 1 to MAX_PLACE_ID,
+--- else nil. 0 and anything else mean "not configured".
+-function Travel.destination(raw: any): number?
+-	local n: any = raw
+-	if type(raw) == "string" then
+-		if not string.match(raw, "^%d+$") then
+-			return nil
+-		end
+-		n = tonumber(raw)
+-	end
+-	if type(n) ~= "number" or n ~= n or n < 1 or n > Travel.MAX_PLACE_ID or n ~= math.floor(n) then
+-		return nil
+-	end
+-	return n
+-end
+-
+--- idle, going (a request is in flight and not timed out) or cooling (a failure is being waited out)
+-function Travel.status(t: Travel, id: string, now: number): Phase
+-	local e = t.entries[id]
+-	if e == nil then
+-		return "idle"
+-	end
+-	if now >= e.deadline then
+-		if e.phase == "going" then
+-			-- the engine never answered: that is a failure
+-			e.phase, e.deadline = "cooling", now + t.config.coolSeconds
+-			return "cooling"
+-		end
+-		t.entries[id] = nil
+-		return "idle"
+-	end
+-	return e.phase
+-end
+-
+--- A player asks to go. "go" means start the engine call now (it is recorded, with a ticket that names this
+--- request); the other answers say why not.
+-function Travel.request(t: Travel, id: string, now: number): (Answer, number?)
+-	local phase = Travel.status(t, id, now)
+-	if phase == "idle" then
+-		-- until the engine call returns the player stays going, up to the cap
+-		local cap = now + t.config.capSeconds
+-		t.serial += 1
+-		t.entries[id] = { phase = "going", deadline = cap, cap = cap, ticket = t.serial }
+-		return "go", t.serial
+-	end
+-	local answer: Answer = if phase == "going" then "busy" else "cooling"
+-	return answer, nil
+-end
+-
+--- A report belongs to the player's current request when it names its ticket (or names none: some engine
+--- reports carry no request id).
+-local function current(t: Travel, id: string, now: number, ticket: number?): Entry?
+-	if Travel.status(t, id, now) ~= "going" then
+-		return nil
+-	end
+-	local e = t.entries[id]
+-	if ticket ~= nil and ticket ~= e.ticket then
+-		return nil
+-	end
+-	return e
+-end
+-
+--- The engine call returned without an error: the player is still going, but nothing may be waiting any more,
+--- so the timeout now counts from here (never past the cap). Nothing for a player who is not going, or for a
+--- request that is not the current one.
+-function Travel.answered(t: Travel, id: string, now: number, ticket: number?)
+-	local e = current(t, id, now, ticket)
+-	if e then
+-		e.deadline = math.min(e.cap, now + t.config.goingSeconds)
+-	end
+-end
+-
+--- The engine said the call failed. Only the current request of a player who is going can fail: a late report
+--- for a request that already timed out, an older one, or nobody, changes nothing.
+-function Travel.failed(t: Travel, id: string, now: number, ticket: number?)
+-	if current(t, id, now, ticket) then
+-		local coolEnd = now + t.config.coolSeconds
+-		t.entries[id] = { phase = "cooling", deadline = coolEnd, cap = coolEnd, ticket = 0 }
+-	end
+-end
+-
+--- The player is gone (left, or the teleport took them).
+-function Travel.left(t: Travel, id: string)
+-	t.entries[id] = nil
+-end
+-
+-return Travel
+diff --git a/pickman/tests/acceptance/c0128/golden.spec.luau b/pickman/tests/acceptance/c0128/golden.spec.luau
+index 743da01d3..8437f36a1 100644
+--- a/pickman/tests/acceptance/c0128/golden.spec.luau
++++ b/pickman/tests/acceptance/c0128/golden.spec.luau
+@@ -27,7 +27,7 @@ local F26 = ROOT .. renamed.id("f0026") .. "/adapters.spec.luau"
+ local D24 = "7f791c55bab7441df495cc59a1ed1989ff6daa6494e0719e748ef38bd66b992b"
+ -- c0380: f0026 adapters pins its three board texts up to the level (f0186 adds the revives after it); D26 is the
+ -- digest of that narrowing (c0380 experiments/prototype.patch)
+-local D26 = "edfd74c3cd76d3eccd827af745ee6e671262c6f607232fef5a02713b4ef63074"
++local D26 = "74cf2df8cb0b8ff0c468090186df3ea97447a1be72c1074756d8cfbe5a23651f"
+ 
+ local function exactly24(text: string): boolean
+ 	return pin.digest(text) == D24
+diff --git a/pickman/tests/acceptance/c0202/arrival.spec.luau b/pickman/tests/acceptance/c0202/arrival.spec.luau
+index 6d483fa99..7f66c3745 100644
+--- a/pickman/tests/acceptance/c0202/arrival.spec.luau
++++ b/pickman/tests/acceptance/c0202/arrival.spec.luau
+@@ -9,6 +9,7 @@ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
++local Travel = require("@arcade/Logic/Travel")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -299,6 +300,8 @@ local function world(mode: any?, shared: any?): any
+ 			return PaidPlay
+ 		elseif spec == "@game/ReplicatedStorage/Arcade/Prices" then
+ 			return Prices
++		elseif spec == "@game/ReplicatedStorage/Arcade/Logic/Travel" then
++			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+ 		if name then
+diff --git a/pickman/tests/acceptance/c0202/lobby.spec.luau b/pickman/tests/acceptance/c0202/lobby.spec.luau
+index 9a1fef942..6a7f79a15 100644
+--- a/pickman/tests/acceptance/c0202/lobby.spec.luau
++++ b/pickman/tests/acceptance/c0202/lobby.spec.luau
+@@ -8,6 +8,7 @@ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
++local Travel = require("@arcade/Logic/Travel")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -298,6 +299,8 @@ local function world(mode: any?, shared: any?): any
+ 			return PaidPlay
+ 		elseif spec == "@game/ReplicatedStorage/Arcade/Prices" then
+ 			return Prices
++		elseif spec == "@game/ReplicatedStorage/Arcade/Logic/Travel" then
++			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+ 		if name then
+diff --git a/pickman/tests/acceptance/c0202/offer.spec.luau b/pickman/tests/acceptance/c0202/offer.spec.luau
+index b648ccd7c..85dc0b814 100644
+--- a/pickman/tests/acceptance/c0202/offer.spec.luau
++++ b/pickman/tests/acceptance/c0202/offer.spec.luau
+@@ -9,6 +9,7 @@ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
++local Travel = require("@arcade/Logic/Travel")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -299,6 +300,8 @@ local function world(mode: any?, shared: any?): any
+ 			return PaidPlay
+ 		elseif spec == "@game/ReplicatedStorage/Arcade/Prices" then
+ 			return Prices
++		elseif spec == "@game/ReplicatedStorage/Arcade/Logic/Travel" then
++			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+ 		if name then
+diff --git a/pickman/tests/acceptance/c0202/records.spec.luau b/pickman/tests/acceptance/c0202/records.spec.luau
+index 865cba52e..51397ca7d 100644
+--- a/pickman/tests/acceptance/c0202/records.spec.luau
++++ b/pickman/tests/acceptance/c0202/records.spec.luau
+@@ -8,6 +8,7 @@ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
++local Travel = require("@arcade/Logic/Travel")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -298,6 +299,8 @@ local function world(mode: any?, shared: any?): any
+ 			return PaidPlay
+ 		elseif spec == "@game/ReplicatedStorage/Arcade/Prices" then
+ 			return Prices
++		elseif spec == "@game/ReplicatedStorage/Arcade/Logic/Travel" then
++			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+ 		if name then
+diff --git a/pickman/tests/acceptance/c0202/status.spec.luau b/pickman/tests/acceptance/c0202/status.spec.luau
+index 6463c2421..3d8f4d20d 100644
+--- a/pickman/tests/acceptance/c0202/status.spec.luau
++++ b/pickman/tests/acceptance/c0202/status.spec.luau
+@@ -10,6 +10,7 @@ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
++local Travel = require("@arcade/Logic/Travel")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -300,6 +301,8 @@ local function world(mode: any?, shared: any?): any
+ 			return PaidPlay
+ 		elseif spec == "@game/ReplicatedStorage/Arcade/Prices" then
+ 			return Prices
++		elseif spec == "@game/ReplicatedStorage/Arcade/Logic/Travel" then
++			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+ 		if name then
+diff --git a/pickman/tests/acceptance/c0380/narrowed.spec.luau b/pickman/tests/acceptance/c0380/narrowed.spec.luau
+index fb305eaab..a539bdb01 100644
+--- a/pickman/tests/acceptance/c0380/narrowed.spec.luau
++++ b/pickman/tests/acceptance/c0380/narrowed.spec.luau
+@@ -25,12 +25,12 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
+ 	},
+ 	{
+ 		path = "tests/acceptance/d0124/adapters.spec.luau",
+-		sha = "c8deae007a520d56020936e98f769cb124e9823fedc81209b13f4825721c46c4",
++		sha = "c179533050f5a50ed1e288b752c390ab8967d44d87f0fc04a2969bd2f3defc39",
+ 		cuts = 2,
+ 	},
+ 	{
+ 		path = "tests/acceptance/f0026/adapters.spec.luau",
+-		sha = "34555206b46322c51223d3ecf8f7e22193b1eb1975c018fb08fa7ca11e516f1a",
++		sha = "e5bb6eee3888408d70e2ae19d38075cc2b41961652a37647e275b39c892d969e",
+ 		cuts = 3,
+ 	},
+ 	{
+@@ -68,14 +68,14 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
+ 	-- c0128's whole-file pin of f0026's adapters.spec, whose digest moved with the narrowing
+ 	{
+ 		path = "tests/acceptance/c0128/golden.spec.luau",
+-		sha = "9ba74b18c59a619bf956f3bae5e5ac5a9fc4679df6f6c1b5f245eb153f57d178",
++		sha = "3cb2662911a280aecf7dbb2ed4938f33d90c97d2ae7adfb99f9972a453eeac39",
+ 		cuts = 0,
+ 	},
+ }
+ 
+ -- c0128's digest of f0026's adapters.spec before the narrowing, and after it (c0128's own normalisation)
+ local OLD_D26 = "744eeb0f1d525ee47f52c01dd8cab3c4bcd511fd2edf28919f894712f64cbfc6"
+-local NEW_D26 = "edfd74c3cd76d3eccd827af745ee6e671262c6f607232fef5a02713b4ef63074"
++local NEW_D26 = "74cf2df8cb0b8ff0c468090186df3ea97447a1be72c1074756d8cfbe5a23651f"
+ 
+ -- the one cut every narrowed file defines, word for word
+ local HELPER = [[
+diff --git a/pickman/tests/acceptance/d0124/adapters.spec.luau b/pickman/tests/acceptance/d0124/adapters.spec.luau
+index 4acb0ea33..fa17a3006 100644
+--- a/pickman/tests/acceptance/d0124/adapters.spec.luau
++++ b/pickman/tests/acceptance/d0124/adapters.spec.luau
+@@ -7,7 +7,7 @@ local Flow = require("@logic/Flow")
+ local Hiscores = require("@logic/Hiscores")
+ local Lobby = require("@logic/Lobby")
+ local Pad = require("@logic/Pad")
+-local Travel = require("@logic/Travel")
++local Travel = require("@arcade/Logic/Travel")
+ local fs = require("@lune/fs")
+ local luau = require("@lune/luau")
+ local t = require("@tests/lib/t")
+@@ -878,7 +878,7 @@ return t.spec("d0124 adapters", function(it)
+ 			"src/lobby/client/LobbyView.luau",
+ 			env(
+ 				{ Players = { LocalPlayer = localPlayer }, ReplicatedStorage = storage },
+-				{ [LOGIC .. "Lobby"] = Lobby, [LOGIC .. "Travel"] = Travel },
++				{ [LOGIC .. "Lobby"] = Lobby, ["@game/ReplicatedStorage/Arcade/Logic/Travel"] = Travel },
+ 				{ task = { delay = function() end } }
+ 			)
+ 		).start()
+diff --git a/pickman/tests/acceptance/f0026/adapters.spec.luau b/pickman/tests/acceptance/f0026/adapters.spec.luau
+index 02031f5a4..4abcadff3 100644
+--- a/pickman/tests/acceptance/f0026/adapters.spec.luau
++++ b/pickman/tests/acceptance/f0026/adapters.spec.luau
+@@ -7,7 +7,7 @@
+ -- specs pin them.
+ local Hiscores = require("@logic/Hiscores")
+ local LobbyModule = require("@logic/Lobby")
+-local Travel = require("@logic/Travel")
++local Travel = require("@arcade/Logic/Travel")
+ local fs = require("@lune/fs")
+ local luau = require("@lune/luau")
+ local serde = require("@lune/serde")
+@@ -405,7 +405,7 @@ local function lobbyView(withBoard: boolean): View
+ 	local timers: { { due: number, fn: (...any) -> (), args: { any } } } = {}
+ 	local env = plainEnv(
+ 		{ Players = { LocalPlayer = localPlayer }, ReplicatedStorage = storage },
+-		{ [LOGIC .. "Lobby"] = LobbyModule, [LOGIC .. "Travel"] = Travel }
++		{ [LOGIC .. "Lobby"] = LobbyModule, ["@game/ReplicatedStorage/Arcade/Logic/Travel"] = Travel }
+ 	)
+ 	env.task = {
+ 		delay = function(seconds: number, fn: (...any) -> (), ...: any)
+diff --git a/pickman/tests/acceptance/f0061/lobby-place.spec.luau b/pickman/tests/acceptance/f0061/lobby-place.spec.luau
+index c39d08def..19286f36e 100644
+--- a/pickman/tests/acceptance/f0061/lobby-place.spec.luau
++++ b/pickman/tests/acceptance/f0061/lobby-place.spec.luau
+@@ -80,7 +80,7 @@ return t.spec("f0670 lobby place", function(it)
+ 	end)
+ 
+ 	it("the shared Logic is in the lobby, and holds only ModuleScripts", function()
+-		t.expect(find(lobby, { "ReplicatedStorage", "Shared", "Logic", "Travel" }).ClassName)
++		t.expect(find(lobby, { "ReplicatedStorage", "Arcade", "Logic", "Travel" }).ClassName)
+ 			.toBe("ModuleScript")
+ 		t.expect(find(lobby, { "ReplicatedStorage", "Shared", "Logic", "Lobby" }).ClassName)
+ 			.toBe("ModuleScript")
+@@ -95,11 +95,12 @@ return t.spec("f0670 lobby place", function(it)
+ 			local server = find(lobby, { "ServerScriptService", "Lobby" })
+ 			local client = find(lobby, { "StarterPlayer", "StarterPlayerScripts", "Lobby" })
+ 			local logic = find(lobby, { "ReplicatedStorage", "Shared", "Logic" })
++			local arcadeTravel = find(lobby, { "ReplicatedStorage", "Arcade", "Logic", "Travel" })
+ 			t.expect(includes(requires(server.Main), server.Starts)).toBe(true)
+-			t.expect(includes(requires(server.Starts), logic.Travel)).toBe(true)
++			t.expect(includes(requires(server.Starts), arcadeTravel)).toBe(true)
+ 			t.expect(includes(requires(client.Main), client.LobbyView)).toBe(true)
+ 			t.expect(includes(requires(client.LobbyView), logic.Lobby)).toBe(true)
+-			t.expect(includes(requires(client.LobbyView), logic.Travel)).toBe(true)
++			t.expect(includes(requires(client.LobbyView), arcadeTravel)).toBe(true)
+ 			for _, d in lobby:GetDescendants() do
+ 				if d:IsA("LuaSourceContainer") and d.Source ~= "" then
+ 					requires(d)
+diff --git a/pickman/tests/acceptance/f0061/lobby-run.spec.luau b/pickman/tests/acceptance/f0061/lobby-run.spec.luau
+index 86f57898a..12ca04b62 100644
+--- a/pickman/tests/acceptance/f0061/lobby-run.spec.luau
++++ b/pickman/tests/acceptance/f0061/lobby-run.spec.luau
+@@ -2,7 +2,7 @@
+ -- f0670: the lobby as a player lives it, driven the way the server adapter drives it: a press, the engine's
+ -- answer, the cool-down, a second try, the teleport that takes the player away.
+ local Lobby = require("@logic/Lobby")
+-local Travel = require("@logic/Travel")
++local Travel = require("@arcade/Logic/Travel")
+ local t = require("@tests/lib/t")
+ 
+ -- what the server adapter does with a press: ask Travel, and show the player what Lobby says for the status
+diff --git a/pickman/tests/acceptance/f0061/travel.spec.luau b/pickman/tests/acceptance/f0061/travel.spec.luau
+index 8817c8c31..d6abf9c03 100644
+--- a/pickman/tests/acceptance/f0061/travel.spec.luau
++++ b/pickman/tests/acceptance/f0061/travel.spec.luau
+@@ -1,7 +1,7 @@
+ --!strict
+ -- f0670: Travel, whether a player may be sent to another place now: the configured destination, one request
+ -- at a time, a timeout when the engine never answers, a cool-down after a failure.
+-local Travel = require("@logic/Travel")
++local Travel = require("@arcade/Logic/Travel")
+ local t = require("@tests/lib/t")
+ 
+ -- the answer alone (request also returns a ticket)
+diff --git a/pickman/tests/acceptance/f0065/place.spec.luau b/pickman/tests/acceptance/f0065/place.spec.luau
+index 4209ea6ca..6dbae52ac 100644
+--- a/pickman/tests/acceptance/f0065/place.spec.luau
++++ b/pickman/tests/acceptance/f0065/place.spec.luau
+@@ -48,7 +48,7 @@ local function includes(list: { any }, target: any): boolean
+ end
+ 
+ local function logic(name: string): any
+-	return find({ "ReplicatedStorage", "Shared", "Logic", name })
++	return find({ "ReplicatedStorage", "Arcade", "Logic", name })
+ end
+ 
+ return t.spec("f0065 the game place's way back", function(it)
+diff --git a/pickman/tests/acceptance/f0126/views.spec.luau b/pickman/tests/acceptance/f0126/views.spec.luau
+index a8aeea3b1..b5381c867 100644
+--- a/pickman/tests/acceptance/f0126/views.spec.luau
++++ b/pickman/tests/acceptance/f0126/views.spec.luau
+@@ -24,7 +24,6 @@ local Pellets = require("@logic/Pellets")
+ local Picks = require("@logic/Picks")
+ local Session = require("@logic/Session")
+ local Touch = require("@logic/Touch")
+-local Travel = require("@logic/Travel")
+ local View = require("@logic/View")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+@@ -57,7 +56,6 @@ local LOGIC: { [string]: any } = {
+ 	Picks = Picks,
+ 	Session = Session,
+ 	Touch = Touch,
+-	Travel = Travel,
+ 	View = View,
+ }
+ 
+diff --git a/pickman/tests/acceptance/f0148/lobby.spec.luau b/pickman/tests/acceptance/f0148/lobby.spec.luau
+index 3a7d1ec12..918ab8537 100644
+--- a/pickman/tests/acceptance/f0148/lobby.spec.luau
++++ b/pickman/tests/acceptance/f0148/lobby.spec.luau
+@@ -7,7 +7,7 @@
+ -- touch-sized.
+ local Best = require("@logic/Best")
+ local Lobby = require("@logic/Lobby")
+-local Travel = require("@logic/Travel")
++local Travel = require("@arcade/Logic/Travel")
+ local fake = require("@tests/lib/fakeengine")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+diff --git a/pickman/tests/lib/fakeengine.luau b/pickman/tests/lib/fakeengine.luau
+index 8aa2d0fd6..3f77cb4af 100644
+--- a/pickman/tests/lib/fakeengine.luau
++++ b/pickman/tests/lib/fakeengine.luau
+@@ -37,7 +37,7 @@ local Lobby = require("@logic/Lobby")
+ local Maze = require("@logic/Maze")
+ local Pad = require("@logic/Pad")
+ local Session = require("@logic/Session")
+-local Travel = require("@logic/Travel")
++local Travel = require("@arcade/Logic/Travel")
+ local View = require("@logic/View")
+ local luau = require("@lune/luau")
+ 
+@@ -69,8 +69,11 @@ function fake.signal(): Signal
+ 	return s
+ end
+ 
+-local LOGIC: { [string]: any } = {
++local ARCADE: { [string]: any } = {
+ 	Travel = Travel,
++}
++
++local LOGIC: { [string]: any } = {
+ 	Lobby = Lobby,
+ 	Flow = Flow,
+ 	Maze = Maze,
+@@ -86,7 +89,7 @@ local LOGIC: { [string]: any } = {
+ local function requirer(overrides: { [string]: any }?): (string) -> any
+ 	if overrides then
+ 		for name in overrides do
+-			if LOGIC[name] == nil then
++			if LOGIC[name] == nil and ARCADE[name] == nil then
+ 				error(`fake engine: no Logic module "{name}" to override`, 0)
+ 			end
+ 		end
+@@ -94,6 +97,10 @@ local function requirer(overrides: { [string]: any }?): (string) -> any
+ 	return function(spec: string): any
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/(%w+)$")
+ 		local found = name and ((overrides and overrides[name]) or LOGIC[name])
++		if found == nil then
++			local arcade = string.match(spec, "^@game/ReplicatedStorage/Arcade/Logic/(%w+)$")
++			found = arcade and ((overrides and overrides[arcade]) or ARCADE[arcade])
++		end
+ 		if found == nil then
+ 			error(`fake engine: no module for require("{spec}")`, 0)
+ 		end
+diff --git a/pickman/tests/place/decline-during-revive.spec.luau b/pickman/tests/place/decline-during-revive.spec.luau
+index 74fabf91e..ebea60e10 100644
+--- a/pickman/tests/place/decline-during-revive.spec.luau
++++ b/pickman/tests/place/decline-during-revive.spec.luau
+@@ -7,6 +7,7 @@ local Maze = require("@logic/Maze")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Prices = require("@arcade/Prices")
+ local Session = require("@logic/Session")
++local Travel = require("@arcade/Logic/Travel")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -297,6 +298,8 @@ local function world(mode: any?, shared: any?): any
+ 			return PaidPlay
+ 		elseif spec == "@game/ReplicatedStorage/Arcade/Prices" then
+ 			return Prices
++		elseif spec == "@game/ReplicatedStorage/Arcade/Logic/Travel" then
++			return Travel
+ 		end
+ 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+ 		if name then
+diff --git a/pickman/tests/unit/Lobby/layout.spec.luau b/pickman/tests/unit/Lobby/layout.spec.luau
+index 045230924..b22ba9725 100644
+--- a/pickman/tests/unit/Lobby/layout.spec.luau
++++ b/pickman/tests/unit/Lobby/layout.spec.luau
+@@ -2,7 +2,6 @@
+ -- The lobby screen's layout with a Board remote: the board buttons never cover START GAME, the title or the
+ -- list, and everything stays on screen, from a phone held sideways to a desktop window.
+ local Lobby = require("@logic/Lobby")
+-local Travel = require("@logic/Travel")
+ local fs = require("@lune/fs")
+ local luau = require("@lune/luau")
+ local t = require("@tests/lib/t")
+@@ -46,7 +45,7 @@ local function boot(): Node
+ 			end,
+ 		},
+ 		require = function(spec: string): any
+-			return if string.find(spec, "Travel", 1, true) then Travel else Lobby
++			return if string.find(spec, "Travel", 1, true) then {} else Lobby
+ 		end,
+ 		Instance = { new = node },
+ 		Enum = setmetatable({}, {
+diff --git a/pickman/tests/unit/Travel/travel.spec.luau b/pickman/tests/unit/Travel/travel.spec.luau
+deleted file mode 100644
+index f19a01e99..000000000
+--- a/pickman/tests/unit/Travel/travel.spec.luau
++++ /dev/null
+@@ -1,22 +0,0 @@
+---!strict
+--- Travel: rules the acceptance spec does not pin.
+-local Travel = require("@logic/Travel")
+-local t = require("@tests/lib/t")
+-
+-return t.spec("Travel extras", function(it)
+-	it("digits beyond the largest place id are not a destination, even where tonumber rounds them", function()
+-		-- 2^53 + 1 reads back as 2^53, one past MAX_PLACE_ID
+-		t.expect(Travel.destination("9007199254740993")).toBe(nil)
+-		t.expect(Travel.destination("9007199254740992")).toBe(nil)
+-		t.expect(Travel.destination("9007199254740991")).toBe(Travel.MAX_PLACE_ID)
+-	end)
+-
+-	it("a timed-out request cools down from the moment the timeout is seen", function()
+-		-- the server looks once a second, so this is at most a second later than the deadline
+-		local tr = Travel.new()
+-		Travel.request(tr, "a", 0) -- the cap is at 60
+-		t.expect(Travel.status(tr, "a", 100)).toBe("cooling")
+-		t.expect(Travel.status(tr, "a", 102.9)).toBe("cooling")
+-		t.expect(Travel.status(tr, "a", 103)).toBe("idle")
+-	end)
+-end)
+diff --git a/pickman/tests/unit/Travel/travel.watch.txt b/pickman/tests/unit/Travel/travel.watch.txt
+deleted file mode 100644
+index cb8e211cf..000000000
+--- a/pickman/tests/unit/Travel/travel.watch.txt
++++ /dev/null
+@@ -1,65 +0,0 @@
+-pickman/.luaurc
+-pickman/check.sh
+-pickman/default.project.json
+-pickman/lobby.project.json
+-pickman/scripts/check.sh
+-pickman/scripts/deploy-beta.luau
+-pickman/scripts/lib/beta.luau
+-pickman/scripts/lib/opencloud.luau
+-pickman/scripts/runtime-test.luau
+-pickman/scripts/tracker.sh
+-pickman/selene.toml
+-pickman/src/client/BlastView.luau
+-pickman/src/client/Camera.luau
+-pickman/src/client/Controls.luau
+-pickman/src/client/DangerHud.luau
+-pickman/src/client/FlowView.luau
+-pickman/src/client/GhostView.luau
+-pickman/src/client/HudView.luau
+-pickman/src/client/Main.client.luau
+-pickman/src/client/MazeView.luau
+-pickman/src/client/PelletView.luau
+-pickman/src/lobby/client/LobbyView.luau
+-pickman/src/lobby/client/Main.client.luau
+-pickman/src/lobby/server/Boards.luau
+-pickman/src/lobby/server/Main.server.luau
+-pickman/src/lobby/server/Starts.luau
+-pickman/src/server/HiscoreStore.luau
+-pickman/src/server/Main.server.luau
+-pickman/src/server/Ranks.luau
+-pickman/src/server/Returns.luau
+-pickman/src/server/Sessions.luau
+-pickman/src/server/Submits.luau
+-pickman/src/shared/Logic/.gitkeep
+-pickman/src/shared/Logic/Awareness/init.luau
+-pickman/src/shared/Logic/Blaster/init.luau
+-pickman/src/shared/Logic/Flow/init.luau
+-pickman/src/shared/Logic/Game/init.luau
+-pickman/src/shared/Logic/Ghosts/Classic.luau
+-pickman/src/shared/Logic/Ghosts/Rng.luau
+-pickman/src/shared/Logic/Ghosts/init.luau
+-pickman/src/shared/Logic/Hiscores/init.luau
+-pickman/src/shared/Logic/Hop/init.luau
+-pickman/src/shared/Logic/Hud/init.luau
+-pickman/src/shared/Logic/Levels/init.luau
+-pickman/src/shared/Logic/Lobby/init.luau
+-pickman/src/shared/Logic/Maze/Layouts.luau
+-pickman/src/shared/Logic/Maze/init.luau
+-pickman/src/shared/Logic/Movement/init.luau
+-pickman/src/shared/Logic/Pellets/init.luau
+-pickman/src/shared/Logic/Session/init.luau
+-pickman/src/shared/Logic/Touch/init.luau
+-pickman/src/shared/Logic/Travel/init.luau
+-pickman/src/shared/Logic/View/init.luau
+-pickman/stylua.toml
+-pickman/tests/contract/.gitkeep
+-pickman/tests/fixtures/sim/walker.luau
+-pickman/tests/integration/.gitkeep
+-pickman/tests/lib/fakeengine.luau
+-pickman/tests/lib/place.luau
+-pickman/tests/lib/renamed.luau
+-pickman/tests/lib/sim.luau
+-pickman/tests/lib/t.luau
+-pickman/tests/run.luau
+-pickman/tests/runtime/lobby/structure.luau
+-pickman/tests/runtime/structure.luau

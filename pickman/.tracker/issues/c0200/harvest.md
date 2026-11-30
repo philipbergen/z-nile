@@ -1,0 +1,3 @@
+- design-review-001 F1 (erred zz-test): zz-test/narrowing-pins-the-whole-file
+- design-review-001 F2 (erred z-design): z-design/design-the-execution-window
+- design-review-001 F3 (erred z-design): z-design/spec-design-correspondence
