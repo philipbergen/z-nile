@@ -10,3 +10,25 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-30 08:23	1 spec	0	0	test			1.030	0.650		1.030	tokens,ai
 2026-11-30 08:23	2 specs	0	0	test			1.239	0.760		1.239	tokens,ai
 2026-11-30 08:23	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-30 08:24	affected	0	0	test			19.599	71.530		19.599	tokens,ai
+2026-11-30 08:29	1 spec	0	0	test			1.232	0.680		1.232	tokens,ai
+2026-11-30 08:30	1 spec	0	0	test			1.027	0.620		1.027	tokens,ai
+2026-11-30 08:32	1 spec	0	0	test			1.228	0.680		1.228	tokens,ai
+2026-11-30 08:34	20 specs	0	0	test			1.450	2.720		1.450	tokens,ai
+2026-11-30 08:34	1 spec	0	0	test			1.231	0.780		1.231	tokens,ai
+2026-11-30 08:37	1 spec	0	0	test			1.027	0.630		1.027	tokens,ai
+2026-11-30 08:41	1 spec	0	0	test			1.028	0.620		1.028	tokens,ai
+2026-11-30 08:41	1 spec	0	0	test			1.028	0.600		1.028	tokens,ai
+2026-11-30 08:44	1 spec	0	0	test			1.229	0.770		1.229	tokens,ai
+2026-11-30 08:45	affected	0	0	test			18.891	70.240		18.891	tokens,ai
+2026-11-30 08:45	1 spec	0	0	test			1.022	0.630		1.022	tokens,ai
+2026-11-30 08:45	1 spec	0	0	test			1.018	0.630		1.018	tokens,ai
+2026-11-30 08:45	1 spec	0	0	test			1.029	0.660		1.029	tokens,ai
+2026-11-30 08:45	20 specs	0	0	test			1.450	2.680		1.450	tokens,ai
+2026-11-30 08:48	1 spec	0	0	test			1.424	0.820		1.424	tokens,ai
+2026-11-30 08:50	1 spec	0	0	test			1.030	0.630		1.030	tokens,ai
+2026-11-30 08:50	1 spec	0	0	test			1.234	0.650		1.234	tokens,ai
+2026-11-30 08:50	1 spec	0	0	test			1.037	0.610		1.037	tokens,ai
+2026-11-30 08:51	1 spec	0	0	test			1.436	0.930		1.436	tokens,ai
+2026-11-30 08:52	affected	0	0	test			19.921	71.520		19.921	tokens,ai
+2026-11-30 08:53	R0205: final verification logs	0	0	deliver							tokens,wall,cpu,ai
