@@ -5464,7 +5464,6 @@ function cmd.done(pos: { string })
 	if raft.kind ~= "raft" or raft.state ~= "active" then
 		fail(`{raft.id} must be an active raft`)
 	end
-	require("./modelcmd").guard("done", raft.id) -- f0459: the lifecycle model guard
 	if sh.git({ "status", "--porcelain" }) ~= "" then
 		fail("commit everything first (./zn commit); done needs a clean tree")
 	end

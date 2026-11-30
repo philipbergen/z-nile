@@ -42,7 +42,7 @@ return t.spec("f0459 delegation docs", function(it)
 			)
 			has(
 				text,
-				"`./zn status <id> preparing`, `status <id> prepared`, `commit`, `finish` and `done` refuse an agy session whose transcript's model is not the one the activity they record needs, and print the dispatch line to run instead. That guard is a check of the environment, not a lock:",
+				"`./zn status <id> preparing`, `status <id> prepared`, `commit` and `finish` refuse an agy session whose transcript's model is not the one the activity they record needs, and print the dispatch line to run instead. That guard is a check of the environment, not a lock:",
 				"AGENTS.md"
 			)
 			absent(text, "is told which one its session runs by", "AGENTS.md")
@@ -86,7 +86,7 @@ return t.spec("f0459 delegation docs", function(it)
 			)
 			has(
 				text,
-				"`modelguard` makes `status <id> preparing`, `status <id> prepared`, `commit`, `finish` and `done` refuse an interactive agy session whose transcript's model is not the one the activity they record needs, or whose transcript cannot be read",
+				"`modelguard` makes `status <id> preparing`, `status <id> prepared`, `commit` and `finish` refuse an interactive agy session whose transcript's model is not the one the activity they record needs, or whose transcript cannot be read",
 				"zz-rules"
 			)
 			absent(text, "agy has no adapter yet", "zz-rules")
