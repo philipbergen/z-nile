@@ -17,9 +17,32 @@ local function has(text: string, needle: string): boolean
 end
 
 local function realBin(name: string): string
-	local r = process.exec("sh", { "-c", `command -v {name}` })
+	local r = process.exec("/usr/bin/which", { name })
 	local p = (string.gsub(r.stdout, "%s+$", ""))
+	if not (r.ok and string.sub(p, 1, 1) == "/") then
+		r = process.exec("sh", { "-c", `command -v {name}` })
+		p = (string.gsub(r.stdout, "%s+$", ""))
+	end
 	assert(r.ok and string.sub(p, 1, 1) == "/", `missing system tool {name}`)
+	return p
+end
+
+local function realLune(): string
+	local p = realBin("lune")
+	local home = process.env.HOME or ""
+	if home ~= "" and has(p, "/.rokit/bin/") then
+		local root = `{home}/.rokit/tool-storage/lune-org/lune`
+		if fs.isDir(root) then
+			local dirs = fs.readDir(root)
+			table.sort(dirs)
+			for i = #dirs, 1, -1 do
+				local cand = `{root}/{dirs[i]}/lune`
+				if fs.isFile(cand) then
+					return cand
+				end
+			end
+		end
+	end
 	return p
 end
 
@@ -79,7 +102,7 @@ local function buildBin(base: string, trapLog: string, clis: { string }, include
 		link(trap, `{bin}/{tool}`)
 	end
 	if includeLune then
-		link(realBin("lune"), `{bin}/lune`)
+		link(realLune(), `{bin}/lune`)
 	end
 	local fakeGo = `{base}/fake-go`
 	fs.writeFile(
