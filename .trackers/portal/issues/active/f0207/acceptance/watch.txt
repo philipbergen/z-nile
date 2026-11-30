@@ -1,0 +1,3 @@
+portal/src/client/CarouselView.luau
+portal/src/server/Cards.luau
+portal/src/shared/Logic/Card/init.luau

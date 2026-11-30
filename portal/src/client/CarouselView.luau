@@ -28,6 +28,10 @@ local listeners: { (name: string) -> () } = {}
 local row = Carousel.new(#Games.LIST)
 local states: { [string]: Card.State } = {}
 local frames: { [string]: Frame } = {}
+local receivedAt = 0
+local lastShown: { [string]: number? } = {}
+local refreshed: { [string]: boolean } = {}
+local cardsRemote: RemoteEvent? = nil
 local started = false
 
 -- Play listeners hear the front card's name when the player plays it (Enter, KeypadEnter, ButtonA).
@@ -128,6 +132,10 @@ local function build(gui: ScreenGui): { [string]: Model }
 		local offer = label(badge, "Offer", { top = 0, height = 1 }, "")
 		offer.Position = UDim2.fromScale(Card.BADGE.struck + Card.BADGE.gap, 0)
 		offer.Size = UDim2.fromScale(Card.BADGE.offer, 1)
+		local timer = label(badge, "Timer", { top = Card.BADGE_SPLIT, height = 1 - Card.BADGE_SPLIT }, "")
+		timer.Position = UDim2.fromScale(0, Card.BADGE_SPLIT)
+		timer.Size = UDim2.fromScale(1, 1 - Card.BADGE_SPLIT)
+		timer.Visible = false
 		slot(card, "Buttons", Card.REGIONS.Buttons)
 		slot(card, "Boards", Card.REGIONS.Boards)
 		local dim = Instance.new("Frame")
@@ -141,8 +149,27 @@ local function build(gui: ScreenGui): { [string]: Model }
 	return scenes
 end
 
+local function drawBadge(name: string, now: number)
+	local card = frames[name]
+	local effective = Card.at(states[name], receivedAt, now)
+	local badge = Card.badge(effective, Prices, Card.WORDS)
+	local hasTimer = badge.timer ~= ""
+	local rowH = if hasTimer then Card.BADGE_SPLIT else 1
+	local holder = card:FindFirstChild("Badge") :: Frame
+	local struck = holder:FindFirstChild("Struck") :: TextLabel
+	local offer = holder:FindFirstChild("Offer") :: TextLabel
+	local timer = holder:FindFirstChild("Timer") :: TextLabel
+	struck.Size = UDim2.fromScale(Card.BADGE.struck, rowH)
+	offer.Size = UDim2.fromScale(Card.BADGE.offer, rowH)
+	struck.Text = badge.struck
+	offer.Text = badge.text
+	timer.Text = badge.timer
+	timer.Visible = hasTimer
+end
+
 local function draw(gui: ScreenGui)
 	local size = gui.AbsoluteSize
+	local now = os.clock()
 	for i, entry in Games.LIST do
 		local card = frames[entry.name]
 		local box = Carousel.box(Carousel.offset(row, i), size.X, size.Y)
@@ -151,12 +178,7 @@ local function draw(gui: ScreenGui)
 		card.Visible = box.shown
 		local dim = card:FindFirstChild("Dim") :: Frame
 		dim.BackgroundTransparency = 1 - box.dim
-		local badge = Card.badge(states[entry.name], Prices, Card.WORDS)
-		local holder = card:FindFirstChild("Badge") :: Frame
-		local struck = holder:FindFirstChild("Struck") :: TextLabel
-		local offer = holder:FindFirstChild("Offer") :: TextLabel
-		struck.Text = badge.struck
-		offer.Text = badge.text
+		drawBadge(entry.name, now)
 	end
 end
 
@@ -227,18 +249,45 @@ function CarouselView.start()
 	end)
 
 	RunService.RenderStepped:Connect(function()
-		local angle = Card.angle(os.clock())
+		local now = os.clock()
+		local angle = Card.angle(now)
 		for name, scene in scenes do
 			if frames[name].Visible then
 				scene:PivotTo(CFrame.Angles(0, angle, 0))
 			end
 		end
+		local needAsk = false
+		for _, entry in Games.LIST do
+			local st = states[entry.name]
+			if st ~= nil and st.wait ~= nil then
+				local left = Card.remaining(st, receivedAt, now)
+				if left ~= lastShown[entry.name] then
+					lastShown[entry.name] = left
+					drawBadge(entry.name, now)
+					if left == 0 and not refreshed[entry.name] then
+						refreshed[entry.name] = true
+						needAsk = true
+					end
+				end
+			end
+		end
+		if needAsk and cardsRemote ~= nil then
+			cardsRemote:FireServer()
+		end
 	end)
 
 	task.spawn(function()
 		local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Cards") :: RemoteEvent
+		cardsRemote = remote
 		remote.OnClientEvent:Connect(function(raw: any)
+			local now = os.clock()
+			receivedAt = now
 			states = Card.parse(raw, Games.LIST)
+			refreshed = {}
+			lastShown = {}
+			for _, entry in Games.LIST do
+				lastShown[entry.name] = Card.remaining(states[entry.name], receivedAt, now)
+			end
 			draw(gui)
 		end)
 		remote:FireServer()
