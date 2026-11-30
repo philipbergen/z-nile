@@ -1,0 +1,2 @@
+- design-review-001 F1 (erred z-design): z-design/an-ac-that-runs-the-edited-spec-pins-its-text
+- design-review-001 F2 (erred z-design): z-design/never-narrow-captured-scope

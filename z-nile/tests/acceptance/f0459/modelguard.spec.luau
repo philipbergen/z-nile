@@ -52,12 +52,11 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 			t.expect(G.ACTIVITY["commit-final-review"]).toBe("final-review")
 			t.expect(G.ACTIVITY["commit-code-review"]).toBe("final-answer")
 			t.expect(G.ACTIVITY.finish).toBe("code")
-			t.expect(G.ACTIVITY.done).toBe("code")
 			local n = 0
 			for _ in G.ACTIVITY do
 				n += 1
 			end
-			t.expect(n).toBe(10)
+			t.expect(n).toBe(9)
 		end
 	)
 
@@ -82,7 +81,6 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 
 	it("AC6: an agy session on the model the activity needs runs the command", function()
 		t.expect(G.check(facts())).toBe(nil)
-		t.expect(G.check(facts({ command = "done", id = "R0001" }))).toBe(nil)
 		t.expect(G.check(facts({ command = "status-preparing", id = "f0459", raft = NONE }))).toBe(nil)
 	end)
 
@@ -351,7 +349,7 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 		local spec, why = M.expected(l, "agy", "code", "normal", {}, nil)
 		t.expect(why).toBe(nil)
 		t.expect(spec ~= nil and spec.model).toBe("gemini-4-hydrogen-high")
-		t.expect((M.expected(l, "agy", "code", "risky", {}, nil)).model).toBe("gemini-4-hydrogen-xhigh")
+		t.expect((M.expected(l, "agy", "code", "risky", {}, nil)).model).toBe("gemini-4-neon-high")
 		t.expect((M.expected(l, "agy", "code", "easy", {}, nil)).model).toBe("gemini-3.8-flash-high")
 		t.expect((M.expected(l, "agy", "final-answer", "normal", {}, nil)).model)
 			.toBe("gemini-4-hydrogen-high")
@@ -359,7 +357,7 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 		t.expect((M.expected(l, "agy", "raft", "easy", {}, nil)).model).toBe("gemini-3.8-flash-high")
 		-- a session on another model never filters what agy hands on: the activity's own model is the answer
 		t.expect((M.expected(l, "agy", "design", "risky", {}, "gemini-4-hydrogen-high")).model)
-			.toBe("gemini-4-hydrogen-xhigh")
+			.toBe("gemini-4-neon-high")
 		-- an activity no dispatch step delivers is filtered by the session, and its refusal is the waiting line
 		local none, waiting = M.expected(l, "agy", "idea-challenge", "normal", {}, "gemini-4-hydrogen-high")
 		t.expect(none).toBe(nil)
