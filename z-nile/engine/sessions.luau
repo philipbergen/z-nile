@@ -3,6 +3,8 @@
 -- cache reads left out) and the seconds the model was working. Pure over the transcript text. A file this does not
 -- understand returns nil; a file it understands with no numbers returns an empty part, which the caller records as
 -- unmeasured. Nothing here is a guess.
+local serde = require("@lune/serde")
+
 local sessions = {}
 
 export type Part = {
@@ -220,6 +222,72 @@ function sessions.cursor(text: string): Part?
 		return nil
 	end
 	return { tokens = nil, ai = nil }
+end
+
+-- f0459: agy's transcript.jsonl (`<ANTIGRAVITY_APP_DATA_DIR>/brain/<conversation>/.system_generated/logs/`, E2): each
+-- finished model call is one line with type PLANNER_RESPONSE, status DONE, created_at (whole seconds), model,
+-- input_tokens, output_tokens and cache_read_tokens. A line is written once; the last one may be cut mid-write, and a line
+-- that does not decode is skipped. Every other line (the user's input, a tool's result) names no model.
+local function agyStep(line: string): { [string]: any }?
+	if string.find(line, '"PLANNER_RESPONSE"', 1, true) == nil then
+		return nil
+	end
+	local ok, j = pcall(serde.decode, "json" :: any, line)
+	if not ok or type(j) ~= "table" then
+		return nil
+	end
+	local step = j :: { [string]: any }
+	if
+		step.type ~= "PLANNER_RESPONSE"
+		or step.status ~= "DONE"
+		or type(step.model) ~= "string"
+		or step.model == ""
+	then
+		return nil
+	end
+	return step
+end
+
+-- The model an agy session runs now: the model of the last finished model step of its transcript, or nil when it has none.
+function sessions.agyModel(text: string): string?
+	local lines: { string } = {}
+	for line in string.gmatch(text, "[^\n]+") do
+		table.insert(lines, line)
+	end
+	for i = #lines, 1, -1 do
+		local step = agyStep(lines[i])
+		if step then
+			return step.model :: string
+		end
+	end
+	return nil
+end
+
+-- The model steps of an agy transcript inside the span: tokens are input + output (cache reads left out, as every adapter
+-- counts them), the model is the last step's. A step's stamp is the start of its second, compared as a time (f0459
+-- design-review-001 F16): a step stamped in the span's first or last second is inside it. Nil when no step is inside.
+function sessions.agy(text: string, sinceIso: string, untilIso: string): Part?
+	local since, upto = sessions.unix(sinceIso), sessions.unix(untilIso)
+	if since == nil or upto == nil then
+		return nil
+	end
+	local inn, out = 0, 0
+	local model: string? = nil
+	local saw = false
+	for line in string.gmatch(text, "[^\n]+") do
+		local step = agyStep(line)
+		local at = if step and type(step.created_at) == "string" then sessions.unix(step.created_at) else nil
+		if step and at ~= nil and at >= math.floor(since) and at <= upto then
+			saw = true
+			inn += if type(step.input_tokens) == "number" then step.input_tokens else 0
+			out += if type(step.output_tokens) == "number" then step.output_tokens else 0
+			model = step.model
+		end
+	end
+	if not saw then
+		return nil
+	end
+	return { tokens = inn + out, inn = inn, out = out, model = model }
 end
 
 export type Found = { cli: string, part: Part? }

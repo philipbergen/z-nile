@@ -142,15 +142,21 @@ return t.spec("c0117 dispatch rules", function(it)
 		t.expect(dispatch.lessonsOf("z-run")).toBe("build")
 		t.expect(dispatch.lessonsOf("zz-review", "design")).toBe("design")
 		t.expect(dispatch.lessonsOf("zz-review", "raft")).toBe("design")
-		t.expect(dispatch.lessonsOf("zz-review", "code")).toBe("build")
+		t.expect(dispatch.lessonsOf("zz-review", "final")).toBe("build")
 		t.expect(dispatch.phaseOf("z-ticket")).toBe("capture")
 		t.expect(dispatch.phaseOf("z-design")).toBe("prep")
 		t.expect(dispatch.phaseOf("z-run")).toBe("deliver")
 		t.expect(dispatch.phaseOf("zz-review", "design")).toBe("design-review")
-		t.expect(dispatch.phaseOf("zz-review", "code")).toBe("code-review")
-		-- a stream's review under the dispatcher: the review model of the CLI, its row printed for the author
-		t.expect(dispatch.lessonsOf("zz-review", "stream")).toBe("build")
-		t.expect(dispatch.phaseOf("zz-review", "stream")).toBe("code-review")
+		-- c0458: the final review's files are committed under the code-review spend phase; code and stream are no modes
+		t.expect(dispatch.phaseOf("zz-review", "final")).toBe("code-review")
+		for _, gone in { "code", "stream" } do
+			t.expect(has(
+				errorOf(function()
+					dispatch.lessonsOf("zz-review", gone)
+				end),
+				`no mode {gone}`
+			)).toBe(true)
+		end
 		t.expect(has(
 			errorOf(function()
 				dispatch.lessonsOf("zz-review", "bogus")
@@ -182,14 +188,14 @@ return t.spec("c0117 dispatch rules", function(it)
 		local review = dispatch.prompt({
 			step = "zz-review",
 			id = "R0040",
-			mode = "code",
+			mode = "final",
 			skillPath = "z-nile/skills/zz-review/SKILL.md",
 			worktree = "/w/.worktree/R0040",
 			stateDir = "/w/.cache/dispatch/R0040",
 		})
 		t.expect(has(review, "Search with `./zn lessons <terms>`")).toBe(true)
 		t.expect(has(review, "lessons --when build --full")).toBe(false)
-		t.expect(has(review, "in code mode")).toBe(true)
+		t.expect(has(review, "in final mode")).toBe(true)
 		local run = dispatch.prompt({
 			step = "z-run",
 			id = "R0040",
@@ -200,39 +206,6 @@ return t.spec("c0117 dispatch rules", function(it)
 		})
 		t.expect(has(run, "`/w/z-nile/.tracker/rafts/active/R0040/prompt.md`")).toBe(true)
 		t.expect(has(run, "Search with `./zn lessons <terms>`")).toBe(true)
-	end)
-
-	-- a dispatched stream reviewer writes its review to its own state folder's review.md and reads the stream
-	-- in its worktree. One round: a previous file is not named.
-	it("a stream review's prompt names the stream's worktree and the one review file", function()
-		local base = {
-			step = "zz-review",
-			id = "c0010",
-			mode = "stream",
-			skillPath = "z-nile/skills/zz-review/SKILL.md",
-			worktree = "/w/.worktree/R0040",
-			stateDir = "/w/.cache/dispatch/c0010",
-			streamWorktree = "/w/.worktree/ws-c0010",
-		}
-		local one = dispatch.prompt(base)
-		t.expect(has(one, "in stream mode")).toBe(true)
-		t.expect(has(one, "`/w/.worktree/ws-c0010`")).toBe(true)
-		t.expect(has(one, "read only there")).toBe(true)
-		t.expect(has(one, "`/w/.cache/dispatch/c0010/review.md`")).toBe(true)
-		t.expect(has(one, "the dispatcher numbers it and moves it into the raft's folder")).toBe(true)
-		t.expect(has(one, "Write only the review file that mode names")).toBe(false)
-		t.expect(has(one, "This is the one round")).toBe(true)
-		t.expect(has(one, "`stream-review-c0010-001.md`")).toBe(true)
-		t.expect(has(one, "previous round")).toBe(false)
-		local two = table.clone(base) :: any
-		two.previous = {
-			"pickman/.tracker/rafts/R0040/stream-review-c0010-001.md",
-			"pickman/.tracker/rafts/R0040/stream-refute-c0010-001.md",
-		}
-		local p2 = dispatch.prompt(two)
-		t.expect(has(p2, "previous round")).toBe(false)
-		t.expect(has(p2, "stream-refute-c0010-001.md")).toBe(false)
-		t.expect(has(p2, "This is the one round")).toBe(true)
 	end)
 
 	it("an unruled open list stops for the user and does not pick a step", function()

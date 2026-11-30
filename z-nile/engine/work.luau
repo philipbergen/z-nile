@@ -55,8 +55,7 @@ export type RaftFact = {
 	since: string,
 	stacked: boolean,
 	restackStopped: { layer: string, files: { string }, red: boolean? }?, -- d0434: a restack is stopped on a conflict in the raft's worktree
-	codeReview: string, -- none (file round 1), open (answer), due (file the next round), resolved (settled)
-	finalReview: string, -- as codeReview, with approved for settled
+	finalReview: string, -- none (file round 1), open (answer), due (file the next round), malformed, rule, approved (settled)
 	trace: boolean,
 	traceOk: boolean,
 	block: string?, -- "" when ready would accept. A reason when the reader has judged and ready would refuse.
@@ -67,20 +66,17 @@ export type RaftFact = {
 	onLanded: boolean?, -- that raft is done
 	unapproved: { string }?, -- "<id> (<why>)" per member whose approval does not hold; read once the final review is approved
 	outside: { string }?, -- depends_on ids of its members that are not members
-	codeRound: number?, -- f0421: the latest code review round (nil: none yet), and the most rounds its level allows
-	codeMax: number?,
-	finalRound: number?,
+	codeMax: number?, -- f0421: the most rounds the raft's level allows (the code stage's cap, which the final review uses)
+	finalRound: number?, -- the latest final review round (nil: none yet)
 	finalMax: number?,
-	codeNote: string?, -- f0421: why the code review is malformed or still needs its ruling, or what settling it at the maximum asks
-	finalNote: string?, -- as codeNote, for the final review
+	finalNote: string?, -- f0421: why the final review is malformed or still needs its ruling, or what settling it at the maximum asks
 	roundsProblem: string?, -- a bad risk: or a bad [rounds]: the review stage stops until it is fixed
 	blockOn: string?, -- as `block`, judged with the members of the one raft it could be built on taken as done
 	level: string?, -- f0420: the raft's risk level (easy, normal, risky): its members' highest. Nil: normal.
 	light: boolean?, -- f0420 step 3: the one rule (light.luau): a single raft of one easy ticket, within the size bound. Nil: not light.
-	lightWhy: string?, -- why it is not light (nil when it is)
+	lightWhy: string?, -- c0458: why a raft whose document says light: true is not light at its tip (nil: light, or not marked)
 	levelProblem: string?, -- c0435: a final review's Level line holds no level: the walk stops there
-	raised: string?, -- c0435: a final review's Level: line says the ticket is not easy (the level it raised it to)
-	claimedLight: boolean?, -- its ready commit says `Light: true`: `ready <issue>` made it for the light path
+	raised: { [string]: string }?, -- c0458: a final review's Level: lines raised these tickets (ticket -> level); read for every raft
 	mine: boolean?, -- f0420: preparing, and a worktree of this checkout remembers that very claim (a spec's fact; the edge gives `Input.claimOf`)
 	worktree: string?, -- where, relative to the main checkout
 	prState: string?, -- open, merged, closed or none: that worktree's branch's pull request
@@ -119,7 +115,7 @@ export type Carrier = { session: string, age: number }
 export type ClaimFact = { worktree: string, pr: string, number: number? }
 
 -- f0421 step 8b: what the worker's CLI can deliver. `lacks(activity, level)` is nil when it can, else the need as the
--- waiting line words it (`code-review/normal (heavy: claude, kimi)`). Nil capability: the CLI is not known, it can do all.
+-- waiting line words it (`final-review/normal (heavy: claude, kimi)`). Nil capability: the CLI is not known, it can do all.
 export type Capability = { cli: string, lacks: (activity: string, level: string) -> string? }
 
 export type Input = {
@@ -170,7 +166,6 @@ local ACTIVITY_OF: { [string]: string } = {
 	implement = "code",
 	finish = "code",
 	trace = "code",
-	review = "code-review",
 	["final-review"] = "final-review",
 	ready = "code", -- a readied raft is built next: a CLI that cannot code it is not handed it
 }
@@ -341,17 +336,43 @@ local function lastRound(n: number?, max: number?, prefix: string): string
 		else ""
 end
 
--- f0420 step 3: the light path's final review is the only review. Every final-review answer of a raft that skipped
--- the code review says so, and the dispatcher's final-mode prompt says the same (work.lightNote).
-local function lightText(id: string): string
-	return ` This raft took the light path (one easy ticket, readied by ./zn ready <issue>): no code review was run, so this final review is the ONLY review. It covers the code as well as the fit to the idea: apply zz-review code mode's checks too (correctness, regressions and the Overrides check, repository safety, bounded commands) and its Judged criteria, read the diff (git diff origin/main...HEAD) and the tests, not only trace.md, and record them in final-review-NNN.md. An easy ticket may have no separate design review, only a short note (Problem, Change, Files, Test, Risk) in its Design: judge the short note and the design here too (zz-review design mode's checks), and if the ticket is not easy, say so with a line Level: normal or Level: risky in the review: it then takes the full path. Run it on a model other than the one that built it (./zn model final-review --for {id} names it). Rounds follow the code maximum for an easy ticket.`
+-- c0458: the final review is every raft's one adversarial review. Its brief names the thirteen checks of zz-review's Code
+-- mode (one list, here, the skill's headings and the specs read it) and the design judgement for a ticket with no passing
+-- design review. The dispatcher's final-mode prompt calls the same function (work.finalBrief).
+work.CODE_CHECKS = {
+	"Correctness",
+	"Sequestration",
+	"Weak tests",
+	"Design adherence",
+	"Architecture rules",
+	"Performance",
+	"Judged criteria",
+	"Repository safety",
+	"Everything in the first round",
+	"Lessons",
+	"ruling line",
+	"Bounded commands",
+	"Overrides",
+} :: { string }
+
+local function finalBrief(id: string): string
+	return ` This final review is the raft's one adversarial review: no per-layer code review is run. It covers the code as well as the fit to the idea. Read the diff (git diff origin/main...HEAD) and the tests, not only trace.md, apply every check of zz-review's Code checks to it ({table.concat(
+		work.CODE_CHECKS,
+		", "
+	)}) and record them in final-review-NNN.md. For each ticket with no passing design-review-NNN.md (an easy ticket's short note, or a normal ticket whose designer skipped the review), judge its design with zz-review design mode's checks; and if the ticket needs more than it has, say so with a line in the review: an easy ticket that is not easy, Level: normal or Level: risky; a ticket that needs a design review, Level: risky (in a raft of several tickets name the ticket: Level: <ticket> <level>). A line below the ticket's own level raises nothing, and one at it raises only a ticket that has just a short note. Run it on a model other than the one that built it (./zn model final-review --for {id} names it). Rounds follow the code maximum of the raft's highest level.`
 end
 
-local function lightNote(r: RaftFact): string
-	return if r.light == true and r.codeReview == "none" then lightText(r.id) else ""
+work.finalBrief = finalBrief
+
+-- c0458 (R0159 final-review-001 F8): a raft readied as light whose built stack no longer is light gets no other review,
+-- so its final review is told what the light rule measured (the dispatcher's prompt says the same).
+function work.lapsedNote(why: string): string
+	return ` This raft was readied as light (./zn ready <issue> on an easy ticket) and is not light at its tip: {why}. Judge whether its ticket is still easy, and raise it with a Level line if it is not.`
 end
 
-work.lightNote = lightText
+local function lapsed(r: RaftFact): string
+	return if r.light == false and r.lightWhy then work.lapsedNote(r.lightWhy :: string) else ""
+end
 
 -- The one next action for a raft this session already holds, or was named.
 function work.forRaft(r: RaftFact): Decision
@@ -417,13 +438,21 @@ function work.forRaft(r: RaftFact): Decision
 			nil
 		)
 	end
-	if r.raised ~= nil then
-		-- c0435: a review said the ticket is not easy: no code review round is run; stop publishes the raise and the
-		-- ticket goes back to the design step
+	if r.raised ~= nil and next(r.raised) ~= nil then
+		-- c0458: a review raised tickets: stop gives the whole raft back to the backlog and publishes each raise
+		local ids: { string } = {}
+		for ticket in r.raised do
+			table.insert(ids, ticket)
+		end
+		table.sort(ids)
+		local named: { string } = {}
+		for _, ticket in ids do
+			table.insert(named, `{ticket} to {(r.raised :: { [string]: string })[ticket]}`)
+		end
 		return of(
 			r,
 			"release",
-			`A review of {r.id} says its ticket is not easy (Level: {r.raised}). From the main checkout run ./zn stop {r.id}: it publishes the raised risk: {r.raised}, sets the ticket back to design: draft and takes it out of the raft. Then ask again (the walk answers draft for it).`,
+			`A review of {r.id} raised {table.concat(named, ", ")}. From the main checkout run ./zn stop {r.id}: it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft and are rafted again (z-raft). Then ask again (a ticket raised to risky needs a design review).`,
 			"",
 			nil
 		)
@@ -469,61 +498,11 @@ function work.forRaft(r: RaftFact): Decision
 	if not r.stacked then
 		return of(r, "restack", `Run ./zn restack {r.id}, then ask again.`, "", nil)
 	end
-	if r.codeReview == "none" and r.light ~= true then
-		-- f0420: a raft readied for the light path that no longer is light (the diff grew past the bound, or its risk,
-		-- its Regression guard or its dependencies changed) asks for the code review as any raft, and says why
-		local lapsed = if r.claimedLight == true and r.lightWhy
-			then `{r.id} took the light path but is not light now: {r.lightWhy}. `
-			else ""
-		return of(
-			r,
-			"review",
-			`{lapsed}Run code review round 1{ofAtMost(r.codeMax)} (zz-review code mode; zz-execute Phase 4). Commit review-001.md, then ask again.`,
-			"",
-			nil
-		)
-	end
-	if r.codeReview == "open" then
-		return of(
-			r,
-			"review",
-			`Answer {roundFile("review", r.codeRound)} in {roundFile("refute", r.codeRound)} (zz-execute Phase 4): every finding gets a line, fixed or refuted, and nothing goes to the human between rounds. Commit, then ask again.{lastRound(
-				r.codeRound,
-				r.codeMax,
-				"review"
-			)} Do not guess a ruling under ./zn dispatch; otherwise answer an open ruling with a recorded guess (./zn guess).`,
-			"",
-			nil
-		)
-	end
-	if r.codeReview == "malformed" or r.codeReview == "rule" then
-		return of(
-			r,
-			"review",
-			`{r.codeNote or "the code review is not in order"} Do not guess a ruling under ./zn dispatch; otherwise answer an open ruling with a recorded guess (./zn guess).`,
-			"",
-			nil
-		)
-	end
-	if r.codeReview == "due" then
-		return of(
-			r,
-			"review",
-			`{roundFile("review", r.codeRound)} is answered and its verdict is not approve: run code review round {(r.codeRound or 0) + 1}{ofAtMost(
-				r.codeMax
-			)}, commit it, then ask again. {roundsLib.laterRule(
-				roundFile("review", r.codeRound),
-				roundFile("refute", r.codeRound)
-			)}`,
-			"",
-			nil
-		)
-	end
 	if not r.trace then
 		return of(
 			r,
 			"trace",
-			`{if r.codeNote then r.codeNote .. " " else ""}Append and commit the final Verification log entries (zz-execute Phase 5 step 1), then run ./zn trace {r.id} and commit that skeleton as trace.md in {r.id}'s folder, then ask again.`,
+			`Append and commit the final Verification log entries (zz-execute Phase 5 step 1), then run ./zn trace {r.id} and commit that skeleton as trace.md in {r.id}'s folder, then ask again.`,
 			"",
 			nil
 		)
@@ -536,7 +515,7 @@ function work.forRaft(r: RaftFact): Decision
 				r.finalRound,
 				r.finalMax,
 				"final-review"
-			)}{lightNote(r)}`,
+			)}{finalBrief(r.id)}{lapsed(r)}`,
 			"",
 			nil
 		)
@@ -557,7 +536,7 @@ function work.forRaft(r: RaftFact): Decision
 			`Run final review round {(r.finalRound or 0) + 1}{ofAtMost(r.finalMax)} (zz-execute Phase 5); it refills trace.md. {roundsLib.laterRule(
 				roundFile("final-review", r.finalRound),
 				roundFile("final-refute", r.finalRound)
-			)}{lightNote(r)}`,
+			)}{finalBrief(r.id)}{lapsed(r)}`,
 			"",
 			nil
 		)
@@ -566,9 +545,9 @@ function work.forRaft(r: RaftFact): Decision
 		return of(
 			r,
 			"final-review",
-			`Run the final review (zz-execute Phase 5). It fills trace.md and writes final-review-NNN.md. Then ask again.{lightNote(
-				r
-			)}`,
+			`Run the final review (zz-execute Phase 5). It fills trace.md and writes final-review-NNN.md. Then ask again.{finalBrief(
+				r.id
+			)}{lapsed(r)}`,
 			"",
 			nil
 		)
@@ -732,14 +711,7 @@ local function issuePick(
 	elseif i.status == "prepared" and i.designReady and i.groupedBy ~= nil then
 		return nil, `is being grouped by {i.groupedBy :: string} (z-raft)`
 	elseif i.status == "prepared" and i.designReady then
-		-- f0420 step 3: an easy ticket in no raft takes the light path (light.luau): ready makes its single raft
-		if i.light ~= true and i.level == "easy" and i.designReviewed == false then
-			-- c0435: an easy ticket that does not take the light path has no design review to stand in for the final
-			-- review: it takes the full design path
-			action = "draft"
-		else
-			action = if i.light == true then "ready" elseif i.sized then "rafting" else "fix"
-		end
+		action = if i.light == true then "ready" elseif i.sized then "rafting" else "fix"
 	elseif i.status == "new" then
 		if i.draftBlock ~= "" then
 			return nil, `its idea needs the person ({i.draftBlock})`
@@ -789,7 +761,7 @@ local function issueDecision(i: IssueFact, action: string, issues: { IssueFact }
 			layer = "",
 			ticket = i.id,
 			action = "ready",
-			why = `{i.id} is prepared, easy and in no raft, so it takes the light path (one pull request, no rafting step, no separate code review: the final review covers the code). From the main checkout run ./zn ready {i.id}: it makes the single raft for it in its claim commit. Then ask again.`,
+			why = `{i.id} is prepared, easy and in no raft, so it takes the light path (one pull request, no rafting step: the final review is its one review, as for every raft). From the main checkout run ./zn ready {i.id}: it makes the single raft for it in its claim commit. Then ask again.`,
 		}
 	end
 	if action == "fix" then
@@ -802,9 +774,7 @@ local function issueDecision(i: IssueFact, action: string, issues: { IssueFact }
 		}
 	end
 	local why = if action == "draft"
-		then `{if i.status == "prepared"
-			then `{i.id} is prepared and easy but not light ({i.lightWhy or "see ./zn work"}) and has no design review, so it takes the full design path. `
-			else ""}Design {i.id} in guess mode (z-design): ./zn status {i.id} preparing in a prep worktree, record every open choice with ./zn guess, merge the prep pull request when it is green, then ask again.{tail}`
+		then `Design {i.id} in guess mode (z-design): ./zn status {i.id} preparing in a prep worktree, record every open choice with ./zn guess, merge the prep pull request when it is green, then ask again.{tail}`
 		else `{i.id} is prepared and in no raft. Run z-raft with no argument in guess mode (./zn raft-plan --apply), merge the rafting pull request when it is green, then ask again.`
 	return { raft = "", layer = "", ticket = i.id, action = action, why = why }
 end
@@ -1939,10 +1909,7 @@ function work.activityOf(input: Input, d: Decision): (string?, string, string)
 	-- answering a review, or its ruling, is the writer's activity (it uses the writer's setting, which is code)
 	if r ~= nil then
 		local answered = { open = true, malformed = true, rule = true }
-		if
-			(activity == "code-review" and answered[r.codeReview] == true)
-			or (activity == "final-review" and answered[r.finalReview] == true)
-		then
+		if activity == "final-review" and answered[r.finalReview] == true then
 			activity = "code"
 		end
 	end

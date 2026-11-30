@@ -238,7 +238,7 @@ return t.spec("idea: challenged before design, and a fallback is the model the r
 	end)
 
 	it(
-		"a failed draft model fails the idea and starts no other, and the author is refused as its own challenger",
+		"a failed draft model fails the idea and starts no other, and the author is its own challenger only with a note",
 		function()
 			local f = trackerfix.new("idea-stage", { [".models.toml"] = ROLES })
 			local bin = `{f.base}/bin`
@@ -277,13 +277,23 @@ return t.spec("idea: challenged before design, and a fallback is the model the r
 				{ "idea", other, "--text", "Same model." },
 				{ PATH = `{bin}:{path}` }
 			)
-			t.expect(refused.ok).toBe(false)
+			-- the challenge on the draft's own model is allowed, not preferred (owner, 2026-11-24): it says so and goes on
+			t.expect(has(refused.stderr, "the only model left is the author's")).toBe(false)
 			t.expect(
 				has(
 					refused.stderr,
-					"idea-challenge: the only model left is the author's (claude-fable-5-2); a challenge is never run by the model that wrote the text"
+					"idea: idea-challenge runs on the model that wrote the text (same-model=yes): another model is preferred and none is free"
 				)
 			).toBe(true)
+			-- the challenge's spend row carries it (the row's subject), and the warning is printed once, not every round
+			t.expect(
+				has(
+					fs.readFile(buffer),
+					"(same-model: reviewed on claude-fable-5-2's model, which wrote the text)"
+				)
+			).toBe(true)
+			local _, announced = string.gsub(refused.stderr, "same%-model=yes", "")
+			t.expect(announced).toBe(1)
 			t.expect(has(out, "cpu unmeasured")).toBe(false)
 		end
 	)
@@ -377,5 +387,26 @@ fallbacks = []
 		t.expect(has(open, "- idea-review-001 F3:")).toBe(true)
 		t.expect(has(open, "disputed: The solution already says the card stays visible.")).toBe(true)
 		t.expect(has(open, "- idea-review-001 F1:")).toBe(false)
+	end)
+
+	it("prose extracts agy result response on SUCCESS and yields empty on other status", function()
+		local multiLineAgyStream = table.concat({
+			[[{"event":"init","session_id":"s-1"}]],
+			[[{"event":"step_update","step_update":{"step_type":"agent_response","text_delta":"chunk"}}]],
+			[[{"event":"result","result":{"conversation_id":"c-1","status":"SUCCESS","response":"The board hides a finished card.\n\nMore details.","duration_seconds":1.5}}]],
+		}, "\n")
+		t.expect(idea.prose(multiLineAgyStream)).toBe("The board hides a finished card.\n\nMore details.")
+
+		local errorWithResponse =
+			[[{"event":"result","result":{"conversation_id":"c-1","status":"ERROR","response":"should not leak","error":"something went wrong"}}]]
+		t.expect(idea.prose(errorWithResponse)).toBe("")
+
+		local cancelledWithResponse =
+			[[{"event":"result","result":{"conversation_id":"c-1","status":"CANCELLED","response":"should not leak"}}]]
+		t.expect(idea.prose(cancelledWithResponse)).toBe("")
+
+		local nonResultEventWithSuccess =
+			[[{"event":"step_update","result":{"status":"SUCCESS","response":"should not leak"}}]]
+		t.expect(idea.prose(nonResultEventWithSuccess)).toBe("")
 	end)
 end)

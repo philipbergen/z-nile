@@ -1,0 +1,3 @@
+# Refutations 005: c0457
+- F1: fixed: the two refusals are `raise Refused(...)`, the `git rev-parse` lookup moved inside `guarded()`, so each is `SETUP ERROR` with exit 2; prep mode's no-op mutant exits 1 and only `--moved` exits 3 for missing anchors; the docstring, step 4 and E4 agree; consequences: run in prep: `--moved` on the dirty tree gave `SETUP ERROR: Refused: ...`, exit 2, and the prep-mode run still passes with M1 to M10 killed
+- F2: fixed: the harvest lines of review-004 F1 and review-005 F1 name `z-design/experiments-run-where-the-executor-runs`; the lesson's exit-code rule is added as a note to it; consequences: none

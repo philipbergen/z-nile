@@ -1,0 +1,39 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-28 18:08	1 spec	0	0	test			4.059	17.880		4.059	tokens,ai
+2026-11-28 18:08	1 spec	0	0	test			1.217	0.620		1.217	tokens,ai
+2026-11-28 18:08	1 spec	0	0	test			1.009	0.600		1.009	tokens,ai
+2026-11-28 18:08	1 spec	0	0	test			1.019	0.610		1.019	tokens,ai
+2026-11-28 18:08	1 spec	0	0	test			1.018	0.620		1.018	tokens,ai
+2026-11-28 18:17	1 spec	0	0	test			1.017	0.600		1.017	tokens,ai
+2026-11-28 18:17	1 spec	0	0	test			1.022	0.610		1.022	tokens,ai
+2026-11-28 18:17	1 spec	0	0	test			1.016	0.590		1.016	tokens,ai
+2026-11-28 18:17	1 spec	0	0	test			1.220	0.640		1.220	tokens,ai
+2026-11-28 18:17	1 spec	0	0	test			1.210	0.660		1.210	tokens,ai
+2026-11-28 18:17	1 spec	0	0	test			1.018	0.630		1.018	tokens,ai
+2026-11-28 18:17	design-refute-001	0	0	design-review							tokens,ai
+2026-11-28 18:23	design-refute-002	0	0	design-review							tokens,ai
+2026-11-28 18:28	1 spec	0	0	test			8.074	2.020		8.074	tokens,ai
+2026-11-28 18:29	1 spec	0	0	test			8.045	1.880		8.045	tokens,ai
+2026-11-28 18:30	1 spec	0	0	test			8.051	1.950		8.051	tokens,ai
+2026-11-28 18:31	1 spec	0	0	test			8.274	2.040		8.274	tokens,ai
+2026-11-28 18:31	1 spec	0	0	test			8.039	1.830		8.039	tokens,ai
+2026-11-28 18:32	1 spec	0	0	test			8.034	1.900		8.034	tokens,ai
+2026-11-28 18:32	1 spec	0	0	test			8.042	2.000		8.042	tokens,ai
+2026-11-28 18:33	1 spec	0	0	test			1.243	0.680		1.243	tokens,ai
+2026-11-28 18:33	1 spec	0	0	test			1.231	0.640		1.231	tokens,ai
+2026-11-28 18:33	11 runs	0	0	other			328.116	16.320			tokens,ai
+2026-11-28 18:34	design-refute-003	0	0	design-review							tokens,ai
+2026-11-28 18:43	1 spec	0	0	test			1.027	0.600		1.027	tokens,ai
+2026-11-28 18:43	1 spec	0	0	test			1.036	0.620		1.036	tokens,ai
+2026-11-28 18:43	1 spec	0	0	test			1.247	0.620		1.247	tokens,ai
+2026-11-28 18:44	1 spec	0	0	test			1.023	0.600		1.023	tokens,ai
+2026-11-28 18:44	1 spec	0	0	test			1.027	0.600		1.027	tokens,ai
+2026-11-28 18:44	1 spec	0	0	test			1.031	0.600		1.031	tokens,ai
+2026-11-28 18:44	1 spec	0	0	test			1.015	0.590		1.015	tokens,ai
+2026-11-28 18:44	1 spec	0	0	test			1.017	0.580		1.017	tokens,ai
+2026-11-28 18:44	1 spec	0	0	test			1.027	0.600		1.027	tokens,ai
+2026-11-28 18:44	20 runs	0	0	other			480.562	43.080			tokens,ai
+2026-11-28 18:44	design-refute-004	0	0	design-review							tokens,ai
+2026-11-28 18:46	7 runs	0	0	other			1.448	0.070			tokens,ai
+2026-11-28 18:48	design-refute-005	0	0	design-review							tokens,ai
+2026-11-28 18:48	prep	555	1	prep							tokens,ai

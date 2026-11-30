@@ -1,0 +1,71 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-29 06:02	affected	0	0	test			57.451	630.610		57.451	tokens,ai
+2026-11-29 06:02	1 spec	0	0	test			1.648	1.180		1.648	tokens,ai
+2026-11-29 06:02	1 spec	0	0	test			1.654	3.770		1.654	tokens,ai
+2026-11-29 06:02	1 spec	0	0	test			1.432	1.110		1.432	tokens,ai
+2026-11-29 06:02	1 spec	0	0	test			8.018	6.500		8.018	tokens,ai
+2026-11-29 06:02	1 spec	0	0	test			1.661	1.170		1.661	tokens,ai
+2026-11-29 06:02	2 specs	0	0	test			24.327	22.050		24.327	tokens,ai
+2026-11-29 06:03	2 specs	0	0	test			24.733	20.210		24.733	tokens,ai
+2026-11-29 06:03	1 spec	0	0	test			1.648	1.240		1.648	tokens,ai
+2026-11-29 06:04	1 run	0	0	other			2.481	1.510			tokens,ai
+2026-11-29 06:05	R0161: d0477 emergent (the host hook control under the fence), nostep.sh, trace for 44d106a4b	0	0	code-review							tokens,wall,cpu,ai
+2026-11-29 06:13	1 run	0	0	other			35.835	239.740			tokens,ai
+2026-11-29 06:13	d0477: the control's git ignores the environment's configuration entries	3	1	build							tokens,wall,cpu,ai
+2026-11-29 06:17	affected	0	0	test			234.623	1735.790		234.623	tokens,ai
+2026-11-29 06:18	1 spec	0	0	test			1.423	1.090		1.423	tokens,ai
+2026-11-29 06:18	1 spec	0	0	test			1.618	4.200		1.618	tokens,ai
+2026-11-29 06:18	1 spec	0	0	test			1.421	1.030		1.421	tokens,ai
+2026-11-29 06:18	1 spec	0	0	test			7.945	6.020		7.945	tokens,ai
+2026-11-29 06:18	1 spec	0	0	test			1.418	1.080		1.418	tokens,ai
+2026-11-29 06:18	2 specs	0	0	test			23.795	21.420		23.795	tokens,ai
+2026-11-29 06:19	2 specs	0	0	test			24.637	20.110		24.637	tokens,ai
+2026-11-29 06:19	1 spec	0	0	test			1.634	1.240		1.634	tokens,ai
+2026-11-29 06:21	R0161: final-refute-001, harvest and lessons	12	0	code-review							tokens,wall,cpu,ai
+2026-11-29 06:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=5533733 in=5245776 out=287957	0	0	build	5533733	gemini-4-neon-medium					wall,cpu,ai
+2026-11-29 06:26	affected	0	0	test			228.619	1706.030		228.619	tokens,ai
+2026-11-29 06:26	1 spec	0	0	test			1.441	1.090		1.441	tokens,ai
+2026-11-29 06:26	1 spec	0	0	test			1.853	4.210		1.853	tokens,ai
+2026-11-29 06:26	1 spec	0	0	test			1.459	1.030		1.459	tokens,ai
+2026-11-29 06:26	1 spec	0	0	test			7.656	5.910		7.656	tokens,ai
+2026-11-29 06:26	1 spec	0	0	test			1.438	1.100		1.438	tokens,ai
+2026-11-29 06:27	2 specs	0	0	test			23.470	21.180		23.470	tokens,ai
+2026-11-29 06:27	2 specs	0	0	test			24.482	19.970		24.482	tokens,ai
+2026-11-29 06:27	1 spec	0	0	test			1.636	1.260		1.636	tokens,ai
+2026-11-29 06:31	affected	0	0	test			225.117	1685.440		225.117	tokens,ai
+2026-11-29 06:32	1 spec	0	0	test			2.688	2.280		2.688	tokens,ai
+2026-11-29 06:32	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=5556934 in=5266377 out=290557	0	0	build	5556934	gemini-4-neon-medium					wall,cpu,ai
+2026-11-29 06:40	3 specs	0	0	test			30.053	50.060		30.053	tokens,ai
+2026-11-29 06:40	1 spec	0	0	test			1.649	1.140		1.649	tokens,ai
+2026-11-29 06:40	1 spec	0	0	test			1.856	4.230		1.856	tokens,ai
+2026-11-29 06:40	1 spec	0	0	test			1.637	1.080		1.637	tokens,ai
+2026-11-29 06:40	1 spec	0	0	test			7.814	5.880		7.814	tokens,ai
+2026-11-29 06:40	1 spec	0	0	test			1.639	1.120		1.639	tokens,ai
+2026-11-29 06:41	2 specs	0	0	test			23.326	21.100		23.326	tokens,ai
+2026-11-29 06:41	2 specs	0	0	test			24.748	19.900		24.748	tokens,ai
+2026-11-29 06:48	1 spec	0	0	test			6.176	4.860		6.176	tokens,ai
+2026-11-29 06:49	8 runs	0	0	other			8.015	5.390			tokens,ai
+2026-11-29 06:56	R0161: final-review-002	0	0	code-review		claude-fable-5-2-xhigh					tokens,wall,cpu,ai
+2026-11-29 08:00	affected	0	0	test			224.979	1664.570		224.979	tokens,ai
+2026-11-29 08:00	1 spec	0	0	test			1.430	1.100		1.430	tokens,ai
+2026-11-29 08:00	1 spec	0	0	test			1.626	4.070		1.626	tokens,ai
+2026-11-29 08:00	1 spec	0	0	test			1.430	1.030		1.430	tokens,ai
+2026-11-29 08:00	1 spec	0	0	test			7.716	5.850		7.716	tokens,ai
+2026-11-29 08:00	1 spec	0	0	test			1.429	1.080		1.429	tokens,ai
+2026-11-29 08:00	2 specs	0	0	test			23.428	21.080		23.428	tokens,ai
+2026-11-29 08:01	2 specs	0	0	test			24.448	19.890		24.448	tokens,ai
+2026-11-29 08:01	1 spec	0	0	test			1.641	1.240		1.641	tokens,ai
+2026-11-29 08:01	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=5617265 in=5319159 out=298106	0	0	build	5617265	gemini-4-neon-medium					wall,cpu,ai
+2026-11-29 08:05	affected	0	0	test			228.374	1686.180		228.374	tokens,ai
+2026-11-29 08:06	1 spec	0	0	test			1.421	1.090		1.421	tokens,ai
+2026-11-29 08:06	1 spec	0	0	test			1.634	3.980		1.634	tokens,ai
+2026-11-29 08:06	1 spec	0	0	test			1.440	1.020		1.440	tokens,ai
+2026-11-29 08:06	1 spec	0	0	test			7.984	5.950		7.984	tokens,ai
+2026-11-29 08:06	1 spec	0	0	test			1.441	1.080		1.441	tokens,ai
+2026-11-29 08:06	2 specs	0	0	test			23.659	21.220		23.659	tokens,ai
+2026-11-29 08:07	2 specs	0	0	test			24.359	19.830		24.359	tokens,ai
+2026-11-29 08:07	1 spec	0	0	test			1.637	1.250		1.637	tokens,ai
+2026-11-29 08:12	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=5641268 in=5340122 out=301146	0	0	build	5641268	gemini-4-neon-medium					wall,cpu,ai
+2026-11-29 08:10	affected	0	0	test			230.263	1756.620		230.263	tokens,ai
+2026-11-29 16:39	affected	0	0	test			232.779	1774.980		232.779	tokens,ai
+2026-11-29 16:39	R0161: bind f0459, d0477	69	8	deliver	6012171	gemini-4-neon-medium					wall,cpu,ai

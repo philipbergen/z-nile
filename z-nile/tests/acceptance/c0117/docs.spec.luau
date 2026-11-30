@@ -51,7 +51,7 @@ return t.spec("c0117 docs", function(it)
 			at(h, "the dispatcher pushes that tracker state to `main` for you", name)
 			at(h, "with the agent's own GitHub credential", name)
 			at(h, "Do not pass `--time` or `--tokens`", name)
-			at(h, "`./zn dispatch zz-review <id> --mode <design|raft|code|stream>`", name)
+			at(h, "`./zn dispatch zz-review <id> --mode <design|raft|final>`", name) -- c0458: no code or stream mode
 			at(h, "give that one command a two-hour timeout", name)
 			if first then
 				t.expect(h).toBe(first)
@@ -69,24 +69,25 @@ return t.spec("c0117 docs", function(it)
 		-- z-code's reviews are its protocol's, zz-execute's, since c0115
 		at(skill("z-design"), "./zn model design-review --for <id>", "z-design")
 		at(skill("z-raft"), "./zn model raft-review --for <R-id>", "z-raft")
-		at(skill("zz-execute"), "./zn model code-review --for <R-id>", "zz-execute")
+		at(skill("zz-execute"), "./zn model final-review --for <R-id>", "zz-execute") -- c0458: the one review
 		at(skill("zz-review"), "design-review", "zz-review")
-		at(skill("zz-review"), "code-review", "zz-review")
 		at(skill("zz-review"), "final-review", "zz-review")
 		at(skill("z-design"), "`./zn dispatch zz-review <id> --mode design`", "z-design")
 		at(skill("z-raft"), "`./zn dispatch zz-review <R-id> --mode raft`", "z-raft")
 		-- c0436 override: the skills read are z-idea and z-code (renamed from z-ticket and z-run)
 		-- the run's protocol is zz-execute's since c0115 (z-code hands off to it)
-		at(skill("zz-execute"), "`./zn dispatch zz-review <R-id> --mode code`", "zz-execute")
+		at(skill("zz-execute"), "`./zn dispatch zz-review <R-id> --mode final`", "zz-execute")
 		at(skill("zz-execute"), "--model <reviewer model>", "zz-execute")
-		-- stream reviews under the dispatcher (G15, design review 007 F1): the review model of the CLI, and the reviewer
-		-- writes its own file, since a dispatched run has no caller to return text to
+		-- c0458: the modes are design, raft and final; Stream mode is gone, and Final mode applies the Code mode checks
 		local zr = skill("zz-review")
-		at(zr, "`./zn dispatch zz-review <id> --mode design|raft|code|stream`", "zz-review Who reviews")
+		at(zr, "`./zn dispatch zz-review <id> --mode design|raft|final`", "zz-review Who reviews")
 		absent(zr, "stream reviews stay on Sonnet subagents", "zz-review Who reviews")
-		-- design review 008 F1, F2: the dispatcher lands a dispatched review; round 2's inputs are the files in the raft
-		at(zr, "Layers replaced stream branches", "zz-review Stream mode")
-		at(zr, "reviewed in Code mode, one layer at a time", "zz-review Stream mode")
+		absent(zr, "## Stream mode", "zz-review")
+		at(
+			zr,
+			"applies the Code mode checks to `git diff origin/main...HEAD` for every raft",
+			"zz-review Final mode"
+		)
 		-- a dispatched raft review records its own row (design review 007 F2): the author records only a subagent's
 		at(skill("z-raft"), "As soon as a subagent reviewer returns", "z-raft")
 		at(
@@ -113,12 +114,12 @@ return t.spec("c0117 docs", function(it)
 		at(zr, "The names above and in Visible record are the interactive path's", "zz-review Output file")
 		at(
 			zr,
-			"Write `review-NNN.md` in full (under `./zn dispatch`, `$ZN_DISPATCH_DIR/review.md`, as Output file says)",
+			"Write `final-review-NNN.md` in full (under `./zn dispatch`, `$ZN_DISPATCH_DIR/review.md`, as Output file says)",
 			"zz-review Visible record"
 		)
 		local step3 = string.match(
 			ze,
-			"\n3%. The reviewer writes `review%-NNN%.md` in the raft directory[^\n]*"
+			"\n3%. The reviewer fills `trace%.md` and writes `final%-review%-NNN%.md` in the raft directory[^\n]*"
 		) or ""
 		at(
 			step3,
@@ -136,9 +137,9 @@ return t.spec("c0117 docs", function(it)
 	end)
 
 	-- c0436 override: the skills read are z-idea and z-code (renamed from z-ticket and z-run)
-	it("z-idea lands without asking, and a layer is reviewed in code mode", function()
+	it("z-idea lands without asking, and a layer is not reviewed on its own (c0458)", function()
 		at(skill("z-idea"), "Under the dispatcher, land without asking (the user started it)", "z-idea")
-		at(skill("zz-execute"), "Review that layer in Code mode", "zz-execute")
+		at(skill("zz-execute"), "A layer is not reviewed on its own (c0458)", "zz-execute")
 	end)
 
 	-- c0436 override: the skills read are z-idea and z-code (renamed from z-ticket and z-run)
@@ -240,7 +241,7 @@ return t.spec("c0117 docs", function(it)
 			{
 				"  dispatch <id> [--dry-run]",
 				'  dispatch new "<description>" [--project <name>] [--dry-run]',
-				"  dispatch <step> <id> [--mode design|code|raft] [--dry-run]",
+				"  dispatch <step> <id> [--mode design|raft|final] [--dry-run]",
 				"  dispatch stop|retry|status <id>",
 				"[--model <id>]",
 			}

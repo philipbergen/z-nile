@@ -225,7 +225,7 @@ return t.spec("approve: the walkthrough forms", function(it)
 		function()
 			local facts = fs.readFile(`{stateDir()}/approvals.json`)
 			local decoded = serde.decode("json" :: "json", facts)
-			t.expect(decoded.version).toBe(1)
+			t.expect(decoded.version).toBe(2) -- f0437 override: the approval facts are version 2 (whole sections; was 1, f0423)
 			t.expect(decoded.run).toBe(run)
 			local order: { string } = {}
 			for _, th in decoded.themes do
@@ -596,6 +596,36 @@ return t.spec("approve: the walkthrough forms", function(it)
 				{ ZN_APPROVE_SESSION = run, PATH = process.env.PATH or "", HOME = process.env.HOME or "" }
 			)
 			t.expect(reads.ok).toBe(true)
+		end
+	)
+
+	-- f0421 escape (2026-11-24): an agy session marks itself with ANTIGRAVITY_AGENT alone. The run holds a ruling to
+	-- approve c0004, the terminal answers y and every other marker is cleared, so that one variable is what refuses.
+	it(
+		"an agy session (ANTIGRAVITY_AGENT alone) on a terminal: --apply is refused and records nothing",
+		function()
+			local before = tracked()
+			fixture.git(f.main, { "fetch", "-q", "origin" })
+			local mainTip = fixture.git(f.main, { "rev-parse", "origin/main" })
+			local r = onTerminal(f.main, `approve --apply {run}`, "y", { ANTIGRAVITY_AGENT = "1" })
+			t.expect(r.ok).toBe(false)
+			t.expect(
+				has(
+					r.stdout .. r.stderr,
+					`approve is refused inside an agent session (ANTIGRAVITY_AGENT is set): only the person records an approval, in their own terminal. If this is your own terminal, open a new one that no agent CLI started.`
+				)
+			).toBe(true)
+			t.expect(has(r.stdout .. r.stderr, "approved")).toBe(false)
+			t.expect(tracked()).toEqual(before)
+			fixture.git(f.main, { "fetch", "-q", "origin" })
+			t.expect(fixture.git(f.main, { "rev-parse", "origin/main" })).toBe(mainTip)
+			t.expect(
+				fixture.exec(
+					f.main,
+					"git",
+					{ "cat-file", "-e", `origin/main:{ROOT}/issues/c0004/approval.md` }
+				).ok
+			).toBe(false)
 		end
 	)
 

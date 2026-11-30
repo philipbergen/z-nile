@@ -14,6 +14,12 @@ z-nile/go/cmd/znlive/opts.go
 z-nile/go/cmd/znlive/serve.go
 z-nile/go/cmd/znpack/main.go
 z-nile/go/go.mod
+z-nile/go/internal/fxtree/clone_darwin.go
+z-nile/go/internal/fxtree/clone_other.go
+z-nile/go/internal/fxtree/flags_darwin.go
+z-nile/go/internal/fxtree/flags_other.go
+z-nile/go/internal/fxtree/sweep.go
+z-nile/go/internal/fxtree/tree.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/host.go
 z-nile/go/internal/host/init.go
@@ -33,9 +39,11 @@ z-nile/go/internal/payload/safe.go
 z-nile/go/internal/payload/sum.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/web/approvals.go
+z-nile/go/internal/web/etag.go
 z-nile/go/internal/web/limit.go
 z-nile/go/internal/web/page.go
 z-nile/go/internal/web/themes.go
+z-nile/go/internal/web/units.go
 z-nile/go/internal/web/web.go
 z-nile/go/internal/where/procs_darwin.go
 z-nile/go/internal/where/procs_other.go
