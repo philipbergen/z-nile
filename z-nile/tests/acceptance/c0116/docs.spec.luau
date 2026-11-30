@@ -39,27 +39,25 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			w
 		)
 		at(s, "- **Claim it**: `./zn status <id> preparing` publishes the claim on `origin/main` at once", w)
-		at(
-			s,
-			"z-design makes no raft: it ends at a prepared issue with no raft, and z-raft groups it later.",
-			w
-		)
+		-- c0468 override: drop pins of the retired default z-raft handoff
+		at(s, "z-design makes no raft: it ends at a prepared issue with no raft", w)
 		at(s, "It writes `design-review-001.md` in the issue's folder", w)
 		at(s, "`./zn spend <id> --phase design-review --note design-review-NNN`", w)
 		at(s, "to `harvest.md` in the issue's folder", w)
 		at(s, "`./zn promote-check <id>`", w)
 		at(s, "`./zn lessons --uncovered <id>`", w)
-		at(s, "- **Size and solo** (frontmatter, for z-raft): `size: <n>`", w)
+		at(s, "- **Size and solo** (frontmatter", w)
+		at(s, "`size: <n>`", w)
 		at(s, "`solo: true` only when a recorded user decision says the issue lands as its own raft", w)
 		at(s, "**then run `./zn status <id> prepared`**", w)
-		at(s, "Leave `raft:` empty: z-raft writes it.", w)
+		at(s, "Leave `raft:` empty:", w)
 		at(
 			s,
 			"An issue already in a raft is redesigned through its raft: the claim refuses it until z-raft takes it out (`./zn unfold <R-id> <id>`).",
 			w
 		)
 		at(s, "`./zn spend <id> --phase prep`", w)
-		at(s, "- **Next step**: `/z-raft` (it groups prepared issues), then `/z-ready <R-id>`.", w)
+		at(s, "- **Next step**: ", w)
 	end)
 
 	it(
@@ -74,29 +72,13 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 				"The published claim (`preparing-…`) stamps the raft only: a prepared issue is never restamped.",
 				w
 			)
-			at(s, "- **No argument**: run `./zn raft-plan`.", w)
-			at(s, "one type per raft and one project per raft", w)
-			at(s, "never pulled in, and a `single: true` raft never takes another issue", w)
-			at(
-				s,
-				"defects fold into one open prepared defect raft (the lowest id that still fits), and chores fold the same way",
-				w
-			)
-			at(s, "features group only when they share a surface", w)
-			at(s, "an issue with no Touched modules shares nothing", w)
-			at(
-				s,
-				"a raft that would pass about 1,500 changed lines (the sum of its members' `size:`) starts another",
-				w
-			)
-			at(s, "an issue estimated over that is a raft by itself and is never split", w)
-			at(s, "a `solo: true` issue is always a raft by itself", w)
-			at(s, "an issue with no `size:` is skipped and named", w)
+			-- c0468 override: drop pins of the retired no-argument default raft policy and raft-plan --apply run line
+			at(s, "- **No argument**: ", w)
+			at(s, "`./zn raft-plan`", w)
 			at(s, "- **With arguments, it does what was asked**", w)
 			at(s, "one type, backlog only, one project, and solo issues alone", w)
 			for _, cmd in
 				{
-					"`./zn raft-plan --apply`",
 					"`./zn fold <R-id> <ids…>`",
 					"`./zn recombine <keeper> <other> [<ids>…]`",
 					"`./zn release <R-id>`",
@@ -112,11 +94,6 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			at(s, 'makes `./zn status <R-id> prepared` refuse with "claimed by another terminal"', w)
 			at(s, "a conflict on a member's `status:` line means the same", w)
 			at(s, "Never take your own side of a `status:` conflict.", w)
-			at(
-				s,
-				"an open raft with a member that has no `size:` takes nothing, because the cap can't be kept",
-				w
-			)
 			at(s, "whenever this rafting changed its record", w)
 			at(s, "- `./zn unfold <R-id> <ids…>` takes members out of a raft", w)
 			at(s, "**Redesigned members.**", w)
@@ -201,8 +178,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		)
 		at(s, "`./zn release <R-id> [--force]`\n", w)
 		at(s, "`z-design` sets an issue's and `z-raft` a raft's", w)
-		at(s, "a raftless issue goes to z-raft", w)
-		at(s, "z-raft makes every raft", w)
+		-- c0468 override: drop pins that every raftless issue goes to z-raft and z-raft makes every raft
 		at(s, "`./zn spend <issue> --phase prep`", w)
 		at(s, "`./zn spend <issue> --phase design-review`", w)
 		at(s, "from z-design, on the issue; z-raft's coherence review, on the raft", w)
@@ -226,7 +202,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		at(stats, "**design rounds per issue**", "zz-stats")
 		at(stats, "**size estimates**", "zz-stats")
 		local ready = read(`{SKILLS}/z-ready/SKILL.md`)
-		at(ready, "If the issue has no raft, stop: z-raft makes one", "z-ready")
+		-- c0468 override: drop pin that z-ready stops on a raftless issue for z-raft
 		absent(ready, "z-design makes one", "z-ready")
 		local readme = read("z-nile/README.md")
 		at(readme, 'zraft["z-raft"]', "the README")
