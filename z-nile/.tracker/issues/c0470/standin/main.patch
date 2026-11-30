@@ -1,0 +1,17 @@
+diff --git a/z-nile/engine/main.luau b/z-nile/engine/main.luau
+--- a/z-nile/engine/main.luau
++++ b/z-nile/engine/main.luau
+@@ -1834,6 +1834,13 @@
+ 				local unnamed = f0399.guessedGap(localItem)
+ 				if unnamed then
+ 					return unnamed
++				end
++				if not store.isRaftId(t) then
++					local standin = require("./standin_c0470")
++					local bad = standin.refusal(localItem.doc, `{localItem.dir}/check.sh`)
++					if bad then
++						return `{t}: {bad}`
++					end
+ 				end
+ 			end
+ 			if
