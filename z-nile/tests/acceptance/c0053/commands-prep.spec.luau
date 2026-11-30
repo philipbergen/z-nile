@@ -91,7 +91,9 @@ return t.spec("tracker commands publish state to origin/main (prep)", function(i
 			local doc = `{cap}/pickman/.tracker/rafts/{rz}/{rz}.md`
 			-- the designs are ready (the move to prepared refuses otherwise)
 			local function ready(path: string)
-				fs.writeFile(path, (string.gsub(fs.readFile(path), "design: draft", "design: ready")))
+				-- c0470 override: f0461 refuses the template's Overrides placeholder at status prepared
+				local text = (string.gsub(fs.readFile(path), "design: draft", "design: ready"))
+				fs.writeFile(path, (string.gsub(text, "\nOverrides: [^\n]*", "\nOverrides: none", 1)))
 			end
 			-- the raft's own design counts too: a draft raft cannot be prepared, whatever its members say
 			local rawRaft = tr(cap, { "status", rz, "prepared" })

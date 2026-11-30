@@ -100,6 +100,8 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 		-- design ready, then the carried move: nothing published, the local document prepared, raft: still empty
 		local path = `{dir}/{id}.md`
 		local text = fs.readFile(path)
+		-- c0470 override: f0461 refuses the template's Overrides placeholder at status prepared
+		text = (string.gsub(text, "\nOverrides: [^\n]*", "\nOverrides: none", 1))
 		local s, e = string.find(text, "\ndesign: draft\n", 1, true)
 		assert(s and e, "design: line")
 		fs.writeFile(path, string.sub(text, 1, s) .. "design: ready\n" .. string.sub(text, e + 1))
