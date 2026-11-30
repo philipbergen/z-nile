@@ -4,10 +4,9 @@
 local Game = require("./Game")
 local Lobby = require("./Lobby")
 local Session = require("./Session")
-local Travel = require("./Travel")
 
 -- How the way back to the lobby stands, as the server last reported it.
-export type Trip = { phase: Travel.Phase, configured: boolean }
+export type Trip = { phase: Lobby.TravelPhase, configured: boolean }
 
 export type Overlay = {
 	banner: string?, -- "READY!" or "GAME OVER"

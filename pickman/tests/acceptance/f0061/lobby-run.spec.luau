@@ -2,7 +2,7 @@
 -- f0670: the lobby as a player lives it, driven the way the server adapter drives it: a press, the engine's
 -- answer, the cool-down, a second try, the teleport that takes the player away.
 local Lobby = require("@logic/Lobby")
-local Travel = require("@logic/Travel")
+local Travel = require("@arcade/Logic/Travel")
 local t = require("@tests/lib/t")
 
 -- what the server adapter does with a press: ask Travel, and show the player what Lobby says for the status

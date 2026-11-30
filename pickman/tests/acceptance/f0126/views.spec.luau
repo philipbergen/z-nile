@@ -24,7 +24,6 @@ local Pellets = require("@logic/Pellets")
 local Picks = require("@logic/Picks")
 local Session = require("@logic/Session")
 local Touch = require("@logic/Touch")
-local Travel = require("@logic/Travel")
 local View = require("@logic/View")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
@@ -57,7 +56,6 @@ local LOGIC: { [string]: any } = {
 	Picks = Picks,
 	Session = Session,
 	Touch = Touch,
-	Travel = Travel,
 	View = View,
 }
 

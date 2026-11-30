@@ -2,7 +2,6 @@
 -- The lobby screen's layout with a Board remote: the board buttons never cover START GAME, the title or the
 -- list, and everything stays on screen, from a phone held sideways to a desktop window.
 local Lobby = require("@logic/Lobby")
-local Travel = require("@logic/Travel")
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local t = require("@tests/lib/t")
@@ -46,7 +45,7 @@ local function boot(): Node
 			end,
 		},
 		require = function(spec: string): any
-			return if string.find(spec, "Travel", 1, true) then Travel else Lobby
+			return if string.find(spec, "Travel", 1, true) then {} else Lobby
 		end,
 		Instance = { new = node },
 		Enum = setmetatable({}, {

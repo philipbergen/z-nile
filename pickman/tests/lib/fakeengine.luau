@@ -37,7 +37,7 @@ local Lobby = require("@logic/Lobby")
 local Maze = require("@logic/Maze")
 local Pad = require("@logic/Pad")
 local Session = require("@logic/Session")
-local Travel = require("@logic/Travel")
+local Travel = require("@arcade/Logic/Travel")
 local View = require("@logic/View")
 local luau = require("@lune/luau")
 
@@ -69,8 +69,11 @@ function fake.signal(): Signal
 	return s
 end
 
-local LOGIC: { [string]: any } = {
+local ARCADE: { [string]: any } = {
 	Travel = Travel,
+}
+
+local LOGIC: { [string]: any } = {
 	Lobby = Lobby,
 	Flow = Flow,
 	Maze = Maze,
@@ -86,7 +89,7 @@ local LOGIC: { [string]: any } = {
 local function requirer(overrides: { [string]: any }?): (string) -> any
 	if overrides then
 		for name in overrides do
-			if LOGIC[name] == nil then
+			if LOGIC[name] == nil and ARCADE[name] == nil then
 				error(`fake engine: no Logic module "{name}" to override`, 0)
 			end
 		end
@@ -94,6 +97,10 @@ local function requirer(overrides: { [string]: any }?): (string) -> any
 	return function(spec: string): any
 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/(%w+)$")
 		local found = name and ((overrides and overrides[name]) or LOGIC[name])
+		if found == nil then
+			local arcade = string.match(spec, "^@game/ReplicatedStorage/Arcade/Logic/(%w+)$")
+			found = arcade and ((overrides and overrides[arcade]) or ARCADE[arcade])
+		end
 		if found == nil then
 			error(`fake engine: no module for require("{spec}")`, 0)
 		end

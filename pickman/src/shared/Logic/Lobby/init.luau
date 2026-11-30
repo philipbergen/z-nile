@@ -1,13 +1,13 @@
 --!strict
 -- Lobby: what the lobby screen shows. Pure view models: the hiscore panel (empty until the boards exist) and
 -- the start button for a travel status.
-local Travel = require("./Travel")
 
 -- `revives`: the paid revives the run used (f0186), nil is none; `lives`: f0145's lives spent, which the rows the
 -- server sends still carry but no board shows since f0186
 export type Row =
 	{ rank: number, name: string, score: number, level: number, lives: number?, revives: number? }
 export type Panel = { title: string, rows: { Row }, empty: string? }
+export type TravelPhase = "idle" | "going" | "cooling"
 export type Button = { text: string, enabled: boolean, message: string? }
 -- c0202: what the server says of a player's paid play (the arcade library's PaidPlay.Status, read by its fields)
 export type PayStatus = { free: boolean, nextFree: number?, plays: number }
@@ -164,7 +164,7 @@ end
 
 -- The start button: live only when a destination is set and nothing is under way.
 -- `level` (f0148): the picker's level when it is shown; the idle button then says which level it starts.
-function Lobby.button(status: Travel.Phase, configured: boolean, level: number?): Button
+function Lobby.button(status: TravelPhase, configured: boolean, level: number?): Button
 	if not configured then
 		return { text = "UNAVAILABLE", enabled = false, message = "Starting is not set up yet." }
 	elseif status == "going" then
