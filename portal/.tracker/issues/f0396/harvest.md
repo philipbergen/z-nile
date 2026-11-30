@@ -1,0 +1,2 @@
+- design-review-001 F1 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-001 F2 (erred zz-test): zz-test/no-vacuous-pass
