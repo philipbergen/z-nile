@@ -1,0 +1,102 @@
+z-nile/tests/acceptance/d0383/watch-net-kick.spec.luau
+	a kick from a raft's worktree runs the net in the main checkout's standing worktree
+	a second kick, from the main checkout, adds no second worktree on the branch and shares no file
+	nothing of the kick's state is in the environment its net's suite runs in
+	the log outlives the raft worktree that kicked the net
+	a kick with no watch-net worktree yet has created it in the main checkout when it returns
+	a kick returns once the net has its worktree, while the net's suite still runs
+	a net that fails before it has its worktree: its line on stderr, a non-zero exit, from each kick's own files
+	a net whose start passes its own limit exits with one line, and the kick reports it
+	a kick whose own backstop passes first fails with a line, and leaves the net to its limit
+	a net killed before it has its worktree is detected, not waited for
+z-nile/tests/acceptance/d0383/watch-net-lock.spec.luau
+	the lock is held by the process that wrote it, and by no other that has its pid
+	the net's start id is the spec runner's: one script, and it reads a live process
+	a rerun runs again only while rounds remain
+	the kick's files are named by kick, and old kicks' files are pruned by id
+	what the kick knows of its net: the marker wins, then the exit, then whether the shell lives
+	two kicks close together never run two suites at once, and the request is honoured exactly once
+	a lock whose holder is gone, or whose pid another process has, is taken over
+z-nile/tests/acceptance/d0383/watch-net-reaper.spec.luau
+	the net's group shell is recognised by the exact script the kick runs
+	a net two minutes after its kick, with its whole tree, is not a leak
+	the same tree one second short of the net's own limit is kept, one second past it is stopped
+	the same tree under any other command is still an orphan, and is listed once, at its root
+	an ordinary orphan of the same age beside the net is listed, the net's tree is not
+	a process that merely sits below a net's group shell is exempt only through it
+z-nile/tests/acceptance/d0383/watch-net-stale.spec.luau
+	the rule: stale only when the newest source commit is more than the limit past the pass
+	the limit is 24 hours
+	the pass is the newest commit whose subject is exactly the pass subject, by committer time and sha
+	newer means a commit that changes something outside the tracker folders
+	main's history decides: no pass commit, tracker-only days, a source commit at the limit minus and plus a minute
+	a source commit 24 h plus a minute after the pass is stale: the line, on the kick's stdout and in the board
+	the limit is one constant: the board calls watchcmd.noPassLine and never the pure rule with a limit of its own
+z-nile/tests/tooling/live-events.spec.luau
+	sets up a stack of two layers and a backlog issue, with a recording fake znlive
+	ready tells readied with the raft and project, and its publish poked
+	a publish pokes once, with the commit subject
+	status preparing tells design-started, with the unit
+	status prepared tells design-filed, after the carried writes
+	spend tells spent with the phase and the model
+	the commands of a layer tell spent, review-filed, layer-finished and restacked
+	done tells landed and its spent row
+	a publish that fails tells nothing: no design event, no poke
+	a capture that lands tells merged, with the commit
+	a command that tells two events asks the layer twice, never more, and an unavailable layer once
+	with ZN_LIVE=off a command makes no call at all
+z-nile/tests/tooling/models-dispatch.spec.luau
+	sets up a tracker with a new-shape .models.toml, issues and the fake CLIs
+	AC25: a new-shape walk with no --cli and no ZN_CLI names no CLI: an error, and nothing starts
+	AC25: --cli names the CLI that runs the step, and so does ZN_CLI; --cli wins
+	AC25: a CLI that fails ends the step, and no other CLI starts
+	AC25: a CLI on quota ends the step with the reason, and no other CLI starts
+	AC25: a CLI that is not installed ends the step naming the activity, the CLI and the model
+	AC25: a CLI that cannot deliver the step starts nothing, spends zero tokens and names the need
+	AC25: --dry-run prints the one line the step would start, or the refusal, and starts nothing
+	AC25: a reviewer on the model the item's latest writer row names is allowed and marked, and a missing row is said
+	F11: the step's environment carries ZN_CLI, the CLI that runs it
+	F8: a step that cannot be delivered is refused before its worktree is made
+	F4: a final review on the model of the item's z-run, read from the dispatcher's own state, is allowed and marked
+	F4: a final review on a build row's model, or on any distinct writer's, is allowed and says same-model=yes
+	F2: a review the author starts takes the top run's --cli, and ZN_CLI of the step is never its CLI
+	F2: with --cli grok at the top, the nested review resolves on grok: the refusal is the CLI's
+	D2: another item's pending rows in an item's state folder are not that item's writers
+	D3: every distinct model of the item's spend rows is a writer, not only the latest
+	D1: a nested run never reads ZN_CLI: the review runs on the review role's CLI
+	F9: a review on the author's model is not refused: the spec comes back marked
+	AC24: today's legacy file starts what it starts today on the role's own CLI, and --cli names another
+	AC25: ./zn idea runs on one CLI: a new-shape walk needs --cli, and a CLI that cannot deliver starts nothing
+	F7: ./zn idea refuses the challenge on the draft's own model before the draft spends a token
+z-nile/tests/tooling/rounds-idea.spec.luau
+	a challenger that always says revise gets rounds 1 to M and the loop stops
+	every round's disputes are carried to the open list, qualified by their round, in round order (F8)
+	round 2 challenges the revision, not the original prose (F14)
+	a challenger that fails in round 2 leaves the folder as it was (F11)
+	a rerun removes the files an earlier run wrote above or beside its own rounds (F11)
+	a first challenge that approves with no findings writes only idea-review-001.md
+	a reviser that fails ends the idea in round 1: no other model revises, and round 2's challenger never starts
+z-nile/tests/tooling/tributary-source.spec.luau
+	new raft writes it when every member agrees and leaves it empty when they differ
+z-nile/tests/tooling/work-graph.spec.luau
+	AC12: the graph prints the Design's lines for its fixture
+	AC12: a landed raft and an unknown one have no graph
+	AC13: the board's Flow order and the walk's order of the same units are equal
+	the Stops message: where it stopped, what each is owed, how to resume
+	a landed raft is not a stop, and a raft with questions.md ends with the file to answer
+	./zn work graph R prints the graph, and ./zn work R prints it after the skill
+	./zn work next on a raft that waits only for the person prints the stop
+	the z-work skill: delivers the raft and its dependencies, and a person-only wait is a stop
+z-nile/tests/tooling/work-theme-cli.spec.luau
+	a theme takes what its tickets depend on, from the bottom, wherever it lives
+	a theme leaves another theme's unrelated tickets alone
+	an unknown tributary is refused, naming the valid ones
+	work <tributary> prints the skill and names the theme to pass on
+	a theme and --one do not go together
+	without a theme the pick is as before: what unblocks the most
+z-nile/tests/tooling/work-walk-cli.spec.luau
+	a named raft is answered with its dependency's design, for the raft
+	--one answers the raft's own next action
+	under ZN_DISPATCH=1 a named raft is always the one answer
+	an unnamed call and a named issue are unchanged
+	N3: only a named walk looks up a remembered claim (and its pull request); unnamed and --one do not

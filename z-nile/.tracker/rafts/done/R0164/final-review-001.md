@@ -1,0 +1,53 @@
+# Review 001: R0164 (final mode)
+Inputs: 8b398c964 (top layer finish commit 28b59ed7af2b47b8401b4584fe47997cae659979, origin/main 0a71b9b18); z-nile/.tracker/rafts/active/R0164/R0164.md; z-nile/.tracker/rafts/active/R0164/check.sh; z-nile/.tracker/rafts/active/R0164/trace.md; z-nile/.tracker/issues/active/c0474/c0474.md; z-nile/.tracker/issues/active/c0474/check.sh; z-nile/.tracker/issues/active/c0474/guesses.md; z-nile/.tracker/issues/active/c0474/acceptance/{zero-xhigh,agy-lineup,activities-caps,pin-scope,review-table-checks}.spec.luau; ./zn capture c0474 (37f2d73ae7369328d5e044758a1e0490f15950de); git diff origin/main...HEAD
+
+## Traceability (`trace.md`)
+- Filled `z-nile/.tracker/rafts/active/R0164/trace.md` from the committed skeleton at finish commit `28b59ed7af2b47b8401b4584fe47997cae659979` for `c0474:P1`–`c0474:P5`, `c0474:S1`–`c0474:S6`, `c0474:AC1`–`c0474:AC7`, and both changed source files (`.models.toml` and `z-nile/tests/fixtures/models/models-pin-agy-ultra.expected.txt`).
+- `./zn trace R0164 --check` passes (`ok: R0164`).
+- `c0474:AC6: None.` and `c0474:AC7: None.` (derived from the empty `### Judged` and `### Observed` sections) are explicitly marked vacuous in every cell (`zz-review/trace-cells-say-when-vacuous`, `zz-review/trace-cells-cite-their-own-proof`).
+- Proofs not directly citable via `:: <case>` in `trace.md` due to `trace.luau`'s comma-splitting (`zz-review/trace-cells-cite-their-own-proof`): `z-nile/.tracker/issues/active/c0474/acceptance/zero-xhigh.spec.luau:77` (`"AC1: [clis.claude].ultra and roles idea-challenge, design-challenge, final-review set effort high and no resolved activity uses xhigh"`), which runs via `z-nile/.tracker/issues/active/c0474/check.sh:12` and is recorded green in `results.txt:14`; and `z-nile/tests/tooling/models-pin.spec.luau:116` (`"the real root file is the pinned copy with c0474's agy lineup, zero-xhigh roles/claude, and activity updates while it has no [catalog] (S1b's seed retires this case)"`), which runs via `z-nile/.tracker/issues/active/c0474/check.sh:16` and is recorded green in `results.txt:470`.
+
+## Design checks for `c0474` (unreviewed `normal` design)
+- **Guesses**: `c0474/guesses.md` records `G1 (design, 2026-11-29): risk of c0474 Chose: normal Why: updates .models.toml tiers/caps and pin fixtures with zero-xhigh and cross-family assertions`. No unrecorded judgement calls or scope reductions.
+- **Rules and mutants**: all 9 behavioural rules in the Design have rows in `c0474.md:158-168` with concrete mutants and explanations in `Unknowns & experiments` (`c0474.md:133`).
+- **Unknowns**: `E1` (`experiments/E1-verify-lineup.luau`, run via `./zn run --time 60`) and `E2` ran in prep and verified `.models.toml` parsing, `same-model=no`, deliverer lists, key-level pin restoration, and disjointness with `R0163`/`c0479`.
+- **Acceptance criteria**: AC1–AC5 map 1:1 to `check "AC1: ..."`–`check "AC5: ..."` in `c0474/check.sh` and fail against pre-`c0474` `.models.toml`.
+- **Completeness & Regressions**: all touched paths and all four overridden promoted specs (`c0117/models.spec.luau`, `f0459/{lineup,modelguard,delegation-docs}.spec.luau`) are listed under `Overrides:` in `c0474.md:139-143`.
+- **Architecture, Scalability, Maintainability, Usability, Raft coherence, Executability**: pure config and spec changes; single-member chore raft `R0164` agrees with `c0474.md`.
+- **Scope fidelity**: compared against `./zn capture c0474` (`37f2d73ae7369328d5e044758a1e0490f15950de`); title, `## Problem`, `## Non-goals`, and `## Solution` match the capture with no dropped or narrowed outcomes.
+- **Level check**: `c0474` is appropriately `risk: normal` with a complete full design; no `Level:` raise is warranted.
+
+## Code checks (`git diff origin/main...HEAD`)
+1. **Correctness**:
+   - `.models.toml` sets `effort = "high"` on `[roles.idea-challenge]`, `[roles.design-challenge]`, `[roles.final-review]` (preserving `max_tokens = 2000000` on `[roles.final-review]`), and `[clis.claude].ultra`; sets `[clis.agy].heavy = { model = "gemini-4-neon-high" }` and `[clis.agy.review].light = { model = "gemini-4-neon-medium" }`; sets `[activities.idea]` (`max_tokens = 500000`, `all = "xlight"`), `[activities.idea-challenge]` (`max_tokens = 500000`, `all = "light"`), `[activities.design].normal = "heavy"`, and `[activities.final-review].max_tokens = 3000000`; and updates the comment above `[clis.agy]` while preserving the `transcript.jsonl` and `same-model=yes` lines.
+   - `./zn check c0474` passed (`5/5 criteria passed`).
+   - `./zn check R0164` (including `z-nile/check.sh --project z-nile --affected`, `c0474/check.sh`, and `./zn promote-check R0164`) passed (`3/3 criteria passed`).
+2. **Sequestration**:
+   - `git diff --find-renames=100% --name-status origin/main...HEAD -- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**'` lists only `A z-nile/.tracker/issues/active/c0474/acceptance/watch.txt`, the watch file generated by `./zn finish` (`zz-review/finish-watch-is-generated`). No sequestered `check.sh` or `.spec.luau` was modified.
+3. **Weak tests**:
+   - Acceptance and tooling specs assert on public engine outputs (`models.parse`, `models.config`, `models.resolveActivity`, `models.resolveReview`, `models.deliverers`, `models.modelsOf`, `modelcmd.line`, `modelspin.lines`) and SHA-256 digests of frozen pin files, with both positive and negative assertions and no wall-clock or random dependencies.
+4. **Design adherence**:
+   - Implementation matches `c0474`'s Design and `R0164`'s Whole-raft design. The two test-only deviations during execution (`models-dispatch.spec.luau:596` and `light-path.spec.luau:1070-1089`, where changing `[roles.final-review].effort` from `xhigh` to `high` exposed an old exclusion assertion from before `f0421` changed `models.tries` to put `authorModel` last with `sameAsAuthor = true`) are recorded with their reason in `c0474.md:200`.
+5. **Architecture rules**:
+   - `--!strict` is line 1 of every touched Luau file; acceptance specs require only via `@lune`, `@znile`, and `@tests` aliases; no unbounded scanning loops were introduced.
+6. **Performance**:
+   - Static TOML config, golden text, and test expectations only; zero runtime overhead added.
+7. **Judged criteria**:
+   - None (`c0474.md` has `### Judged: None.`).
+8. **Repository safety**:
+   - No spec, `check.sh`, or script writes outside `.cache` fixtures, touches the real repository, starts an unguarded model CLI, or weakens any fence or hook guard.
+9. **Everything in the first round**:
+   - Reviewed all 20 changed files in `git diff origin/main...HEAD`; zero defects found.
+10. **Lessons**:
+    - Checked `zz-review` and `trace` lessons; `./zn lessons --check` passed (`656 lessons, 4660 harvest entries, ok`).
+11a. **A ruling line in the diff**:
+    - No `shipped:` or `Ruled (user, ...)` line was added.
+11. **Bounded commands**:
+    - Prep experiment `E1` ran under `./zn run --time 60`, and no script, spec, or `check.sh` starts an unbounded process.
+12. **Regressions and the Overrides check**:
+    - Confirmed via `lune run z-nile/affected` and `grep -rlF -e .models.toml z-nile/tests/acceptance`: the four promoted specs modified in the diff (`z-nile/tests/acceptance/c0117/models.spec.luau`, `z-nile/tests/acceptance/f0459/{lineup,modelguard,delegation-docs}.spec.luau`) match `c0474.md`'s `Overrides:` list (`c0474.md:139-143`) exactly.
+
+## Judged criteria (final mode)
+none
+
+Verdict: approve

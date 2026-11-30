@@ -1,0 +1,10 @@
+- final-review-001 F1 (erred z-design, upstream zz-review): z-design/trace-each-outcome-through-its-consumers
+- final-review-001 F2 (erred z-design, upstream zz-review): z-design/refusals-name-a-way-out-that-works
+- final-review-001 F3 (erred z-design): z-design/checks-pass-in-a-dispatched-step
+- final-review-001 F4 (erred zz-execute): zz-execute/read-the-gate-log-before-logging-it
+- final-review-001 F5 (erred z-design, upstream zz-review): z-design/confirm-overrides-with-a-suite-run
+- final-review-001 F6 (erred zz-test, upstream z-design): zz-test/promoted-specs-pin-rules-not-sets
+- final-review-001 F7 (erred zz-arch, upstream z-design): zz-arch/one-reader-per-format
+- final-review-002 F1 (erred zz-execute): zz-execute/read-the-gate-log-before-logging-it
+- final-review-002 F2 (erred zz-execute): zz-execute/a-builder-runs-every-static-step-and-guard-before-reporting
+- final-review-002 F3 (erred zz-review): zz-review/run-the-evidence-you-cite

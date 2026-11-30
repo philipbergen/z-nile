@@ -91,17 +91,14 @@ models.ACTIVITIES = {
 	"raft",
 	"raft-review",
 	"code",
-	"code-review",
 	"final-review",
 	"approve",
 } :: { string }
-local ONE_SETTING: { [string]: boolean } =
-	{ idea = true, ["idea-challenge"] = true, ["final-review"] = true, approve = true }
+local ONE_SETTING: { [string]: boolean } = { idea = true, ["idea-challenge"] = true, approve = true }
 models.PAIRS = {
 	{ "idea", "idea-challenge" },
 	{ "design", "design-review" },
 	{ "raft", "raft-review" },
-	{ "code", "code-review" },
 	{ "code", "final-review" },
 } :: { { string } }
 -- The review activities, from the pairs above (the one definition): a CLI's `[clis.<cli>.review]` aliases serve these.
@@ -112,7 +109,6 @@ end
 -- these use the writer's setting (f0420's table)
 local WRITER_OF: { [string]: string } = {
 	["design-answer"] = "design",
-	["code-answer"] = "code",
 	["final-answer"] = "code",
 	trace = "code",
 	fix = "code",
@@ -126,7 +122,6 @@ local ROLE_OF: { [string]: string } = {
 	raft = "raft",
 	["raft-review"] = "raft",
 	code = "implementation",
-	["code-review"] = "code-review",
 	["final-review"] = "final-review",
 	approve = "approve",
 }
@@ -275,9 +270,23 @@ function models.unsplit(family: string): string?
 	end
 	return nil
 end
--- The CLIs whose session files name the model the session runs (sessions.luau reads claude's and grok's): a model a session
--- of any other CLI names in ZN_MODEL is only declared.
-models.SESSION_READ = { claude = true, grok = true } :: { [string]: boolean }
+-- The CLIs whose session files name the model the session runs (sessions.luau reads claude's, grok's and, f0459, agy's
+-- transcript.jsonl): a model a row of any other CLI names is only declared.
+models.SESSION_READ = { claude = true, grok = true, agy = true } :: { [string]: boolean }
+-- f0459: the step `./zn dispatch` runs for each activity it can deliver headless, the one definition (the guard's refusal
+-- and `./zn model`'s delegation both print it). An answer uses its writer's step; idea, idea-challenge and approve have none.
+models.DISPATCH_STEP = {
+	design = { step = "z-design", raft = false },
+	["design-review"] = { step = "zz-review", mode = "design", raft = false },
+	raft = { step = "z-raft", raft = true },
+	["raft-review"] = { step = "zz-review", mode = "raft", raft = true },
+	code = { step = "z-code", raft = true },
+	["final-review"] = { step = "zz-review", mode = "final", raft = true },
+} :: { [string]: { step: string, mode: string?, raft: boolean } }
+-- f0459: the CLIs with no subagents whose session hands an activity on another of their models to
+-- `./zn dispatch <step> <id> --cli <cli>` (models.DISPATCH_STEP), so `./zn model`, `--can` and `work next` give it every
+-- activity it delivers on any of its models. Only a CLI whose session's model the engine reads (SESSION_READ) may be one.
+models.DELEGATES = { agy = true } :: { [string]: boolean }
 -- an entry's id: its model, and its effort when the entry states one apart (the ledger's id, `models.id`)
 local function entryId(s: Setting): string
 	local model = s.model :: string
@@ -570,6 +579,9 @@ local function parseCli(path: string, name: string, fields: any): { [string]: an
 	return out
 end
 
+-- c0458: activities that were removed; a file that still sets one is read with that table ignored.
+local RETIRED: { [string]: boolean } = { ["code-review"] = true }
+
 -- `[activities.<a>]`: `max_tokens` and a setting for easy, normal, risky or all.
 local function parseActivity(path: string, name: string, fields: any): { [string]: any }
 	if type(name) ~= "string" or not table.find(models.ACTIVITIES, name) then
@@ -753,6 +765,11 @@ function models.parse(text: string, path: string): Layer
 			end
 			layer.hasActivities = true
 			for name, fields in value do
+				-- c0458: the retired code-review activity is skipped, not refused, so this engine still reads a main or a
+				-- worktree whose file predates its removal (the dispatcher and `work next` read origin/main's)
+				if RETIRED[name] then
+					continue
+				end
 				layer.activities[name] = parseActivity(path, name, fields)
 			end
 		elseif key == "roles" or key == "fallback" then
@@ -979,7 +996,8 @@ end
 -- Which role runs a step. A review's mode picks its challenge; every other model step has one role.
 function models.roleFor(skill: string, mode: string?): string?
 	if skill == "zz-review" then
-		if mode == "design" then
+		-- c0458: no mode is design mode, as dispatch.lessonsOf reads it; code and stream are no modes (nil)
+		if mode == nil or mode == "design" then
 			return "design-challenge"
 		elseif mode == "final" then
 			return "final-review"
@@ -989,7 +1007,7 @@ function models.roleFor(skill: string, mode: string?): string?
 			-- the review would run a fallback, so the same-model stop is pointless here.
 			return "raft"
 		end
-		return "code-review"
+		return nil
 	end
 	local named = {
 		["z-ticket"] = "idea",
@@ -1144,7 +1162,7 @@ end
 -- The role a step runs. A closer layer replaces only the keys it sets. Errors: no file on the walk, no role
 -- for the step, a spec missing a field.
 -- f0420 step 3: the final review of a raft that took the light path is the only review the code gets, so it is never
--- run on the model that wrote the code (`light`): the author exclusion code-review has.
+-- run on the model that wrote the code (`light`): the author exclusion.
 function models.resolve(layers: { Layer }, skill: string, mode: string?, light: boolean?): Resolved
 	local role = models.roleFor(skill, mode)
 	if not role then
@@ -1273,14 +1291,15 @@ end
 -- The activity a skill (and review mode) runs; nil for a skill that runs no model.
 function models.activityFor(skill: string, mode: string?): string?
 	if skill == "zz-review" then
-		if mode == "design" then
+		-- c0458: no mode is design mode, as dispatch.lessonsOf reads it; code and stream are no modes (nil)
+		if mode == nil or mode == "design" then
 			return "design-review"
 		elseif mode == "raft" then
 			return "raft-review"
 		elseif mode == "final" then
 			return "final-review"
 		end
-		return "code-review"
+		return nil
 	end
 	local named = {
 		["z-ticket"] = "idea",
@@ -1711,12 +1730,26 @@ local function resolveIn(
 		session ~= nil
 		and not cfg.legacy
 		and not models.hasSubagents(cli)
+		and not models.delegated(cli, activity)
 		and spec.model ~= session
 		and #modelsIn(cfg, layers, cli) > 1
 	then
 		return nil, `this session runs {session}, and {activity} on {cli} needs {spec.model}`
 	end
 	return spec, nil
+end
+
+-- f0459: the activity whose setting and dispatch step an answer, trace or fix takes (its writer's), else the activity.
+function models.writerOf(activity: string): string
+	return WRITER_OF[activity] or activity
+end
+
+-- f0459: whether a session of `cli` on another of its models hands `activity` to `./zn dispatch` (an answer by its writer's).
+function models.delegated(cli: string, activity: string): boolean
+	local named = models.writerOf(activity)
+	return models.DELEGATES[cli] == true
+		and models.SESSION_READ[cli] == true
+		and models.DISPATCH_STEP[named] ~= nil
 end
 
 -- A level, or nil and the problem naming it (nil is normal).
@@ -1874,7 +1907,7 @@ function models.need(layers: { Layer }, activity: string, level: rounds.Level?):
 	return needOf(settingAt(cfg, act, lvl) :: Setting)
 end
 
--- The need of an activity at a level, as the waiting line words it: `code-review/normal (heavy: claude, agent, kimi)`. One
+-- The need of an activity at a level, as the waiting line words it: `final-review/normal (heavy: claude, agent, kimi)`. One
 -- wording for ./zn model's exit 1 and for `work next`'s wait.
 function models.waiting(layers: { Layer }, activity: string, level: rounds.Level?): string
 	local lvl: rounds.Level = level or "normal"
@@ -1883,7 +1916,12 @@ function models.waiting(layers: { Layer }, activity: string, level: rounds.Level
 	for _, cli in models.deliverers(layers, activity, lvl) do
 		-- a CLI that runs several models, one per session, is a worker running the model this activity needs
 		local spec = if cfg.legacy then nil else resolveIn(cfg, layers, cli, activity, lvl, nil, nil)
-		if spec ~= nil and not models.hasSubagents(cli) and #modelsIn(cfg, layers, cli) > 1 then
+		if
+			spec ~= nil
+			and not models.hasSubagents(cli)
+			and not models.delegated(cli, activity)
+			and #modelsIn(cfg, layers, cli) > 1
+		then
 			table.insert(who, `{cli} running {spec.model}`)
 		else
 			table.insert(who, cli)

@@ -89,7 +89,13 @@ function roundscmd.line(id: string, kind: string, step: rounds.Step, latest: rou
 	local reviewPrefix, refutePrefix = rounds.KINDS[kind][1], rounds.KINDS[kind][2]
 	local num = string.format("%03d", step.number)
 	local ofMax = ` of at most {step.max}`
-	if step.kind == "file" then
+	if step.kind == "file" and kind == "code" then
+		-- c0458: no per-layer code review is filed any more; the code kind reads an older raft's review-NNN.md only
+		if latest == nil then
+			return `{id} code: no per-layer code review was filed (none is since c0458: the final review is the one review, ./zn rounds {id} --kind final)`
+		end
+		return `{id} code: round {latest.number} answered, history only (no further per-layer round is filed since c0458: ./zn rounds {id} --kind final)`
+	elseif step.kind == "file" then
 		if latest == nil then
 			return `{id} {kind}: no review yet; run {kind} review round 1{ofMax}`
 		end
@@ -113,7 +119,8 @@ function roundscmd.run(pos: { string }, opts: { [string]: { string } })
 		error("usage: rounds <issue-or-raft-id> [--kind design|code|final]", 0)
 	end
 	local item = store.get(id)
-	local kind = (opts["--kind"] and opts["--kind"][1]) or (if item.kind == "raft" then "code" else "design")
+	-- c0458: a raft's one review is its final review, so that is its default kind
+	local kind = (opts["--kind"] and opts["--kind"][1]) or (if item.kind == "raft" then "final" else "design")
 	if rounds.KINDS[kind] == nil then
 		error(`rounds: --kind is design, code or final, not {kind}`, 0)
 	end

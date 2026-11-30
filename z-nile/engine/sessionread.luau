@@ -129,13 +129,55 @@ local function samePath(a: string, b: string): boolean
 	return (string.gsub(a, "/+$", "")) == (string.gsub(b, "/+$", ""))
 end
 
+-- f0459: the transcript of the agy conversation `env` names, or nil when it names none it may read. Pure. The id must be
+-- a plain id (letters, digits and dashes) and the folder absolute, so a hostile variable cannot walk out of the folder.
+function sessionread.agyPath(env: { [string]: string? }): string?
+	local dir, id = env.ANTIGRAVITY_APP_DATA_DIR, env.ANTIGRAVITY_CONVERSATION_ID
+	if dir == nil or id == nil or string.sub(dir, 1, 1) ~= "/" or string.match(id, "^[%w%-]+$") == nil then
+		return nil
+	end
+	return `{(string.gsub(dir, "/+$", ""))}/brain/{id}/.system_generated/logs/transcript.jsonl`
+end
+
+-- The model the agy session `env` names runs now (read at each call, so a /model change is seen), or nil and why not.
+function sessionread.agyModel(env: { [string]: string? }): (string?, string?)
+	local id, dir = env.ANTIGRAVITY_CONVERSATION_ID or "", env.ANTIGRAVITY_APP_DATA_DIR or ""
+	if id == "" then
+		return nil, "ANTIGRAVITY_CONVERSATION_ID is not set, so no agy transcript names this session's model"
+	end
+	if dir == "" then
+		return nil, "ANTIGRAVITY_APP_DATA_DIR is not set, so agy's transcript.jsonl cannot be found"
+	end
+	local path = sessionread.agyPath(env)
+	if path == nil then
+		return nil,
+			`ANTIGRAVITY_CONVERSATION_ID {id} or ANTIGRAVITY_APP_DATA_DIR {dir} is not a conversation id and an absolute folder`
+	end
+	local body = text(path :: string)
+	if body == nil then
+		return nil, `agy's transcript.jsonl cannot be read ({path})`
+	end
+	local model = sessions.agyModel(body :: string)
+	if model == nil then
+		return nil, `agy's transcript.jsonl names no model yet ({path})`
+	end
+	return model, nil
+end
+
+-- The sessions of every CLI in this checkout within the span (`./zn spend`'s reading). `env` is the command's environment
+-- (process.env when nil) and `agy` says the command runs in an interactive agy session (modelcmd.agySession): only then is
+-- its transcript read, for the span's finished model steps (f0459 final-review-001 F1), so a step started from an agy shell
+-- never counts its parent's conversation.
 function sessionread.span(
 	cwd: string,
 	sinceIso: string,
 	sinceUnix: number,
 	untilIso: string,
-	untilUnix: number
+	untilUnix: number,
+	env: { [string]: string? }?,
+	agy: boolean?
 ): sessions.Read
+	local e: { [string]: string? } = env or (process.env :: any)
 	local h = home()
 	local found: { sessions.Found } = {}
 	local claudeDir = `{h}/.claude/projects/{string.gsub(cwd, "/", "-")}`
@@ -199,11 +241,23 @@ function sessionread.span(
 		end
 	end
 	table.insert(found, { cli = "kimi", part = if kimiSaw then kimi else nil })
+	if agy then
+		local path = sessionread.agyPath(e)
+		local body = if path then text(path) else nil
+		table.insert(found, {
+			cli = "agy",
+			part = if body then sessions.agy(body, sinceIso, untilIso) else nil,
+		})
+	end
 	return sessions.combine(found)
 end
 
 -- The session that is running this command, in this checkout. Not a time span, and not every file in the folder.
-function sessionread.running(): sessions.Read
+-- `env` is the command's environment (process.env when nil). `agy` says the command runs in an interactive agy session
+-- (modelcmd.agySession): only then is its transcript read, so a step started from an agy shell never counts its parent's
+-- conversation (f0459 design-review-001 F6).
+function sessionread.running(env: { [string]: string? }?, agy: boolean?): sessions.Read
+	local e: { [string]: string? } = env or (process.env :: any)
 	local cwd = (string.gsub(process.cwd, "/+$", ""))
 	local h = home()
 	local found: { sessions.Found } = {}
@@ -211,7 +265,7 @@ function sessionread.running(): sessions.Read
 	local wideUntil = "9999-12-31T23:59:59.999Z"
 	local claude = blank()
 	local claudeSaw = false
-	local sid = process.env.CLAUDE_CODE_SESSION_ID
+	local sid = e.CLAUDE_CODE_SESSION_ID
 	if sid ~= nil and sid ~= "" then
 		local dir = `{h}/.claude/projects/{string.gsub(cwd, "/", "-")}`
 		local path = `{dir}/{sid}.jsonl`
@@ -230,12 +284,12 @@ function sessionread.running(): sessions.Read
 	table.insert(found, { cli = "agent", part = nil })
 	local kimi = blank()
 	local kimiSaw = false
-	local kid = process.env.KIMI_SESSION_ID
+	local kid = e.KIMI_SESSION_ID
 	if kid == nil or kid == "" then
-		kid = process.env.KIMI_CODE_SESSION_ID
+		kid = e.KIMI_CODE_SESSION_ID
 	end
 	if kid ~= nil and kid ~= "" then
-		local fromEnv = process.env.PICKMAN_KIMI_SESSIONS
+		local fromEnv = e.PICKMAN_KIMI_SESSIONS
 		local kimiRoot = if fromEnv ~= nil and fromEnv ~= "" then fromEnv else `{h}/.kimi-code/sessions`
 		local needle = if string.sub(kid, 1, 8) == "session_" then kid else "session_" .. kid
 		for _, path in filesUnder(kimiRoot, "wire.jsonl", 0) do
@@ -253,6 +307,14 @@ function sessionread.running(): sessions.Read
 		end
 	end
 	table.insert(found, { cli = "kimi", part = if kimiSaw then kimi else nil })
+	if agy then
+		local path = sessionread.agyPath(e)
+		local body = if path then text(path) else nil
+		table.insert(found, {
+			cli = "agy",
+			part = if body then sessions.agy(body, wideSince, wideUntil) else nil,
+		})
+	end
 	return sessions.combine(found)
 end
 

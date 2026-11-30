@@ -120,7 +120,7 @@ usage: ./zn <command> ...
                                                 ready, code), stopping at a merge gate, questions.md or a failure
   dispatch new "<description>" [--project <name>] [--dry-run]
                                                 capture a new issue (z-idea) and run its chain
-  dispatch <step> <id> [--mode design|code|raft] [--dry-run] [--cli <name>]
+  dispatch <step> <id> [--mode design|raft|final] [--dry-run] [--cli <name>]
                                                 run one step: a model step on the one CLI that runs it (--cli, ZN_CLI or the role's), a script step itself
   dispatch stop|retry|status <id> [--cli <name>]
                                                 stop a running step (its process group), rerun the failed step, show it
@@ -1998,6 +1998,9 @@ function cmd.status(pos: { string })
 		fail(
 			`status {id} prepared: not yet available in a host repository (it edits tracked files in zn's worktree, and the tracker merge that would carry them is not built yet)`
 		)
+	end
+	if to == "preparing" or to == "prepared" then -- f0459: the lifecycle model guard (engine/modelguard.luau)
+		require("./modelcmd").guard(if store.isRaftId(id) then `status-raft-{to}` else `status-{to}`, id)
 	end
 	setStatus(id, to)
 end
@@ -4277,6 +4280,7 @@ function cmd.finish(pos: { string })
 		fail(`finish {id} on its layer branch (this is {branch})`)
 	end
 	local layer = parsed :: stack.Layer
+	require("./modelcmd").guard("finish", id) -- f0459: the lifecycle model guard
 	if hasOrigin() then
 		sh.git({ "fetch", "--quiet", "origin" })
 	end
@@ -4380,7 +4384,7 @@ function cmd.finish(pos: { string })
 	sh.git({ "reset", "--soft", base })
 	-- The session running this command. The layer's base commit is not the span: it can predate the
 	-- session, and the project folder holds other sessions. A missing record stays unmeasured.
-	local reading = sessionread.running()
+	local reading = sessionread.running(nil, require("./modelcmd").agySession(require("./modelcmd").envNow()))
 	print(`session: {reading.note}`)
 	local rowWritten = false
 	pcall(function()
@@ -5017,6 +5021,24 @@ function cmd.commit(_pos: { string }, opts: { [string]: { string } })
 	end
 	local model = modelOption("commit", opts)
 	local raft = activeRaft()
+	-- f0459: the lifecycle model guard, before anything is staged: a layer's commit records its issue's code, a review's
+	-- file the final review, any other code-review commit the answer to it
+	local addsReview = false
+	do
+		local parsedLayer = stack.parse(sh.git({ "branch", "--show-current" }))
+		local onLayer = parsedLayer ~= nil and parsedLayer.raft == raft.id
+		local porcelain = sh.git({ "status", "--porcelain", "--untracked-files=all" })
+		-- a commit that adds a final review's file records that review, whatever its phase (design-review-002 F3)
+		local reviewFile = require("./modelguard").addedReview(porcelain)
+		addsReview = reviewFile ~= nil
+		local key = if reviewFile then "commit-final-review" else `commit-{phase}`
+		local layerIssue = if onLayer and reviewFile == nil then (parsedLayer :: stack.Layer).issue else nil
+		require("./modelcmd").guard(
+			key,
+			layerIssue or raft.id,
+			{ review = reviewFile, flag = model, raft = raft.id, phase = phase }
+		)
+	end
 	if phase == "code-review" and model ~= nil then
 		-- a review on the model that wrote the code is allowed, and the record says so (reviewrec, the one note)
 		local same = require("./reviewrec").noteFor(raft, "build", model, ".")
@@ -5024,10 +5046,18 @@ function cmd.commit(_pos: { string }, opts: { [string]: { string } })
 			message = `{message} {same}`
 		end
 	end
-	-- f0421 slice 3: a model the session only declared (ZN_MODEL) is marked on its row
+	-- f0421 slice 3: a model the engine neither read nor started is marked on its row
 	local declared = require("./modelcmd").declaredNote(model, process.env :: any)
 	if declared ~= nil then
 		message = `{message} {declared}`
+	end
+	-- f0459 final-review-001 F1: from an interactive agy session a --model that is not the transcript's is said on the row; a
+	-- review's file names the dispatcher's record of the reviewer's model, which the guard has just checked
+	local said = if addsReview
+		then nil
+		else require("./modelcmd").sessionNote(model, require("./modelcmd").envNow())
+	if said ~= nil then
+		message = `{message} {said}`
 	end
 	recordAndCommit(raft, message, opts["--issue"] or {}, nil, nil, phase, nil, model)
 end
@@ -5469,7 +5499,7 @@ function cmd.done(pos: { string })
 	if here ~= land then
 		fail(`{hereName} is {here} and {topLayer.name} is {land}: done checks the commit it lands`)
 	end
-	-- c0435: a review that raised the ticket is named first: its other findings are the full path's business
+	-- c0435, c0458: a review that raised tickets is named first: their other findings are the full path's business
 	local lightVerdict = require("./lightgit").of(raft)
 	if lightVerdict.levelProblem then
 		fail(
@@ -5477,8 +5507,13 @@ function cmd.done(pos: { string })
 		)
 	end
 	if lightVerdict.raised then
+		local named: { string } = {}
+		for ticket, level in lightVerdict.raised :: { [string]: string } do
+			table.insert(named, `{ticket} to {level}`)
+		end
+		table.sort(named)
 		fail(
-			`{raft.id}: a review says this ticket is not easy (Level: {lightVerdict.raised}): it takes the full path. Run ./zn stop {raft.id} (it publishes the raised risk: and sets the ticket back to design: draft), then z-design in full (every section, acceptance specs, experiments, size, a design review), z-raft and ready; nothing lands as an easy ticket.`
+			`{raft.id}: a final review raised {table.concat(named, ", ")}: nothing lands. Run ./zn stop {raft.id} (it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft), then z-design in full for each raised ticket (every section, acceptance specs, experiments and size; a design review only for a risky ticket), z-raft and ready.`
 		)
 	end
 	local problem = reviewProblem(raft)
@@ -5551,13 +5586,6 @@ function cmd.done(pos: { string })
 			fail(`{layer.issue} is not finished: ./zn finish {layer.issue}`)
 		end
 		onto = tip
-	end
-	-- f0420 step 3: a raft whose document says light: true skips the separate code review only while it is light.
-	-- Judged after the stack check, from the merge base, by the one reader the walk uses (lightgit.reason).
-	if lightVerdict.claimed and not lightVerdict.light and not lightVerdict.reviewed then
-		fail(
-			`{raft.id} took the light path (./zn ready on an easy ticket in no raft) but is not light: {lightVerdict.why}. It has no review-NNN.md, so the code was never reviewed apart from the final review: run the code review (zz-review code mode, zz-execute Phase 4: round 1, commit review-001.md, answer it), then run ./zn done {raft.id} again.`
-		)
 	end
 	local traceFindings = traceProblems(raft)
 	if #traceFindings > 0 then
@@ -5668,7 +5696,7 @@ function cmd.done(pos: { string })
 		fs.removeFile(FOCUS_FILE)
 	end
 	local doneTracePath = `{store.dirFor("raft", "done", raft.id, raft.root)}/trace.md`
-	local reading = sessionread.running()
+	local reading = sessionread.running(nil, require("./modelcmd").agySession(require("./modelcmd").envNow()))
 	local committed, commitErr = pcall(function()
 		recordAndCommit(
 			raft,
@@ -7008,7 +7036,7 @@ function cmd.ready(pos: { string }, opts: { [string]: { string } })
 			end
 			fill(
 				"Theme",
-				`The light path: {issue.id} is one easy ticket in no raft, so ready made this single raft for it in its claim commit (f0420). There is no rafting step and no separate code review: the final review covers the code.`
+				`The light path: {issue.id} is one easy ticket in no raft, so ready made this single raft for it in its claim commit (f0420). There is no rafting step: the final review is its one review, as for every raft.`
 			)
 			fill("Order & dependencies", issue.id)
 			table.insert(changes, { path = `{dirs[chosen]}/{chosen}.md`, content = rdoc })
@@ -7262,30 +7290,55 @@ function cmd.stop(pos: { string })
 	if levelProblem then
 		fail(`stop: {raft.id}: {levelProblem}: fix the review's Level line before stopping the raft`)
 	end
-	if raft.state == "active" and raised ~= nil and #ids == 1 then
-		-- c0435: a review said the ticket is not easy. One published move gives the raft back (emptied: it holds no
-		-- ticket now) and sets the ticket's risk: to the raised level, design: draft and an empty raft:, so the raise
-		-- lives on origin/main and the ticket goes through the full path from the design step.
-		local ticket = ids[1]
+	if raft.state == "active" and raised ~= nil and next(raised) ~= nil then
+		-- c0435, c0458: a final review raised tickets. One published move gives the raft back emptied (it holds no ticket
+		-- now): each raised ticket gets its risk: raised, design: draft and an empty raft:, and every other member stays
+		-- prepared with an empty raft:, so z-raft groups it into a new raft. The raise lives on origin/main, and a failed
+		-- publish leaves origin as it was (stop is simply run again).
+		local raisedMap = raised :: { [string]: string }
 		local ticketStamp = stamp("new")
-		local edits: { [string]: { [string]: string } } = {
-			[ticket] = { status = ticketStamp, risk = raised, design = "draft", raft = "" },
-			[raft.id] = { issues = "[]" },
-		}
+		local edits: { [string]: { [string]: string } } = { [raft.id] = { issues = "[]" } }
+		local released: { string } = {}
+		local named: { string } = {}
+		for _, id in ids do
+			local level = raisedMap[id]
+			if level then
+				edits[id] = { status = ticketStamp, risk = level, design = "draft", raft = "" }
+				table.insert(named, `{id} raised to {level}`)
+			else
+				edits[id] = { raft = "" }
+				table.insert(released, id)
+			end
+		end
+		for ticket in raisedMap do
+			if not table.find(ids, ticket) then
+				fail(`stop: {raft.id}: a final review raised {ticket}, which was not claimed with the raft`)
+			end
+		end
 		r = moveOnOrigin(
 			all,
 			"backlog",
 			value,
-			`tracker: stop {raft.id} {rtitle} (not easy: {ticket} raised to {raised})`,
+			`tracker: stop {raft.id} {rtitle} ({table.concat(named, ", ")})`,
 			stillActive,
 			nil,
 			edits,
-			{ raise = { ticket = ticket, raft = raft.id, level = raised } }
+			{ raise = { raft = raft.id, raised = raisedMap, released = released } }
 		)
 		if r.ok then
-			print(
-				`{ticket} is not easy ({raised}): risk: {raised}, design: draft, no raft; z-design takes it from the start`
-			)
+			for _, id in ids do
+				local level = raisedMap[id]
+				if level then
+					print(
+						`{id} raised to {level}: risk: {level}, design: draft, no raft; z-design takes it from the start{if level
+								== "risky"
+							then " (a risky ticket needs a design review)"
+							else ""}`
+					)
+				else
+					print(`{id} is prepared with no raft: z-raft groups it into a new raft`)
+				end
+			end
 		end
 	elseif raft.state == "active" then
 		r = moveOnOrigin(all, "backlog", value, `tracker: stop {raft.id} {rtitle}`, stillActive)
@@ -7696,6 +7749,9 @@ function cmd.spend(pos: { string }, opts: { [string]: { string } })
 		buf = fs.readFile(bufPath)
 	end
 	local since: buffer.Line? = nil
+	-- f0459 final-review-001 F1: an interactive agy session's span is read from its transcript too
+	local spendEnv = require("./modelcmd").envNow()
+	local agySpan = require("./modelcmd").agySession(spendEnv)
 	for _, line in buffer.parse(buf) do
 		if line.kind == "begin" and line.phase == phase then
 			local match = line.id == id
@@ -7714,7 +7770,8 @@ function cmd.spend(pos: { string }, opts: { [string]: { string } })
 		local untilIso = (os.date("!%Y-%m-%dT%H:%M:%S") :: string) .. ".999Z"
 		local sinceUnix = sessions.unix(stamped) or 0
 		local untilUnix = sessions.unix(untilIso) or sinceUnix
-		local readOk, reading = pcall(sessionread.span, process.cwd, stamped, sinceUnix, untilIso, untilUnix)
+		local readOk, reading =
+			pcall(sessionread.span, process.cwd, stamped, sinceUnix, untilIso, untilUnix, spendEnv, agySpan)
 		if readOk and reading then
 			local got = reading :: any
 			ai = got.ai
@@ -7729,7 +7786,18 @@ function cmd.spend(pos: { string }, opts: { [string]: { string } })
 			openCells = if type(got.unmeasured) == "string" then got.unmeasured else ""
 		end
 	end
-	-- f0421 slice 3: a model the session only declared (ZN_MODEL), and no session file read for this span, is marked on its row
+	-- f0459 final-review-001 F1: with no finished agy step in the span the row takes the transcript's live model; a transcript
+	-- that cannot be read leaves the typed model, marked (declared): declaredNote answers nil for agy, whose model is read
+	if not modelRead and agySpan then
+		local live = sessionread.agyModel(spendEnv)
+		if live ~= nil then
+			modelId = live
+			modelRead = true
+		elseif modelId ~= nil and modelId ~= "" then
+			noteText = `{noteText} (declared)`
+		end
+	end
+	-- f0421 slice 3: a model the engine neither read nor started, and no session file read for this span, is marked on its row
 	if not modelRead then
 		local declared = require("./modelcmd").declaredNote(modelId, process.env :: any)
 		if declared ~= nil then

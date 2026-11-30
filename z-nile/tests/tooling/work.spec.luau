@@ -43,7 +43,6 @@ local function raft(over: { [string]: any }): work.RaftFact
 		holder = "Ada <ada@example>",
 		since = "2026-11-12T00:00:00-08:00",
 		stacked = false,
-		codeReview = "none",
 		finalReview = "none",
 		trace = false,
 		traceOk = false,
@@ -90,12 +89,7 @@ return t.spec("z-work's next action", function(it)
 		open.layers = { layer(1, "c0010", 1, false, true) }
 		t.expect(decide({ open }, "R0010", nil).action).toBe("restack")
 		open.stacked = true
-		t.expect(decide({ open }, "R0010", nil).action).toBe("review")
-		open.codeReview = "open"
-		local answering = decide({ open }, "R0010", nil)
-		t.expect(answering.action).toBe("review")
-		t.expect(string.find(answering.why, "Do not guess", 1, true) ~= nil).toBe(true)
-		open.codeReview = "resolved"
+		-- c0458: no per-layer code review: a stacked raft goes straight to the trace
 		local tracing = decide({ open }, "R0010", nil)
 		t.expect(tracing.action).toBe("trace")
 		local step1 = string.find(tracing.why, "Phase 5 step 1", 1, true)
@@ -376,7 +370,6 @@ return t.spec("z-work's next action", function(it)
 		t.expect(string.sub(alone.why, 1, #prefix)).toBe(prefix)
 		t.expect(string.find(alone.why, "you hold", #prefix, true) == nil).toBe(true)
 		local ready = held("R0073", { layer(1, "c0010", 3, false, true) })
-		ready.codeReview = "resolved"
 		ready.finalReview = "approved"
 		ready.stacked = true
 		ready.trace = true

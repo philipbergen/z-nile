@@ -430,17 +430,20 @@ local function build(
 			finals = easy.reviewTexts(sides),
 		})
 	end
-	local raisedTo: string? = nil
-	local levelProblem: string? = nil
-	if marked then
-		raisedTo, levelProblem = easy.raised(easy.reviewTexts(sides))
+	-- c0458: every raft's final reviews may raise its tickets (Level: <ticket> <level>, a bare line for a raft of one),
+	-- judged by the one reader (easy.raisedBy) on the maps `stop` and `done` build too (light.levelsOf)
+	local docsOf: { { id: string, doc: string } } = {}
+	for _, mid in issues do
+		table.insert(docsOf, { id = mid, doc = memberDoc[mid] or "" })
 	end
+	local memberLevels, noted = lightgit.levelsOf(docsOf)
+	local raisedBy, levelProblem = easy.raisedBy(easy.reviewTexts(sides), memberLevels, noted)
+	local raisedTo: { [string]: string }? = if next(raisedBy) ~= nil then raisedBy else nil
 	local isBacklog = function(issueId: string): boolean
 		local m = byId[issueId]
 		return m ~= nil and m.state == "backlog" and store.isIssueId(issueId)
 	end
 	local raftDoc = sides[`{id}.md`] or text
-	local code, codeRound, codeNote = reviewState(sides, "code", raftDoc, isBacklog, codeMax, "resolved")
 	local final, finalRound, finalNote = reviewState(sides, "final", raftDoc, isBacklog, codeMax, "approved")
 	local trace = sides["trace.md"] ~= nil
 	return {
@@ -457,7 +460,6 @@ local function build(
 		since = if holder then holder.when else "",
 		stacked = if at.state == "active" then stacked(issues, layers, tips, mainSha) else false,
 		restackStopped = if at.state == "active" then restackStopped(id) else nil,
-		codeReview = code,
 		finalReview = final,
 		trace = trace,
 		traceOk = trace and final == "approved",
@@ -468,17 +470,14 @@ local function build(
 			then byId[holder.on] ~= nil and byId[holder.on].state == "done"
 			else nil,
 		outside = outside,
-		codeRound = codeRound,
-		codeNote = codeNote,
 		finalNote = finalNote,
 		codeMax = codeMax,
 		finalRound = finalRound,
 		finalMax = codeMax,
 		roundsProblem = roundsProblem,
 		level = level,
-		light = lightWhy == nil,
-		lightWhy = lightWhy,
-		claimedLight = marked,
+		light = marked and lightWhy == nil,
+		lightWhy = if marked then lightWhy else nil, -- c0458: why a raft readied as light is not light now
 		raised = raisedTo,
 		levelProblem = levelProblem,
 	}

@@ -1,0 +1,3 @@
+- final-review-001 F1 (erred zz-test, upstream z-design): zz-test/pin-fail-safes-where-they-act
+- final-review-001 F2 (erred z-design): z-design/spec-design-correspondence
+- final-review-001 F3 (erred none): one-off: origin/main advanced during review execution requiring restack

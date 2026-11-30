@@ -125,7 +125,8 @@ return t.spec("c0136 the skills send a lesson to the step that erred", function(
 			t.expect(at(template, "\nErred:") > at(template, "\nRecommendation:")).toBe(true)
 			t.expect(at(template, "\nUpstream:") > at(template, "\nErred:")).toBe(true)
 			at(text, "which step made this mistake, and which earlier step should have caught it")
-			at(section(text, "Stream mode"), "`Erred:` and `Upstream:`")
+			-- c0458 override: Stream mode is gone (no stream review is written); its rule lives on for every round
+			t.expect((string.find(text, "## Stream mode", 1, true))).toBe(nil)
 			local focused = section(text, "Focused mode")
 			at(focused, "focused-review-NNN.md")
 			at(focused, "`./zn done` and `metrics` ignore")
@@ -173,10 +174,7 @@ return t.spec("c0136 the skills send a lesson to the step that erred", function(
 			before(p5, "must pass", "lessons --unattributed R0010")
 			local p2b = section(execute, "Phase 2B")
 			at(p2b, "`- note ws-<issue> (erred <skill>): <lesson ids>`") -- a report's candidate names its step too
-			at(p2b, "stream-review-<issue>-NNN F<n>") -- a stream review's findings are entries, as they arrive
-			at(p2b, "goes back to its reviewer")
-			at(p2b, "`./zn lessons --check-review")
-			t.expect(at(p2b, "stream-review-<issue>-NNN F<n>") < at(p2b, "\n1. ")).toBe(true)
+			-- c0458 override: no stream review is written, so Phase 2B harvests only the reports' candidates
 			t.expect((string.find(p2b, "- note stream-review-<issue>-NNN:", 1, true))).toBe(nil)
 		end
 	)

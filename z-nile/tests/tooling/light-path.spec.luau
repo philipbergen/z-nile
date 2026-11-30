@@ -82,7 +82,6 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 		holder = "",
 		since = "",
 		stacked = true,
-		codeReview = "none",
 		finalReview = "none",
 		trace = true,
 		traceOk = false,
@@ -524,47 +523,49 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 	)
 
 	it(
-		"AC2: a light raft goes from restack to trace with no review action; a non-light single raft still reviews",
+		"AC2 (c0458): every raft, light or not, goes from restack to trace to the final review with no review action",
 		function()
 			local lightRaft = raft("R0200", { light = true })
 			local d = work.forRaft(lightRaft)
 			t.expect(d.action).toBe("final-review")
-			t.expect(has(d.why, "ONLY review")).toBe(true)
+			t.expect(has(d.why, "the raft's one adversarial review")).toBe(true)
 			local untraced = work.forRaft(raft("R0200", { light = true, trace = false }))
 			t.expect(untraced.action).toBe("trace")
 			local notStacked = work.forRaft(raft("R0200", { light = true, stacked = false }))
 			t.expect(notStacked.action).toBe("restack")
 			local normal =
 				work.forRaft(raft("R0201", { light = false, lightWhy = "its risk is normal, not easy" }))
-			t.expect(normal.action).toBe("review")
-			t.expect(has(normal.why, "Run code review round 1")).toBe(true)
-			-- readied for the light path, no longer light: the walk asks for the code review and says why
+			t.expect(normal.action).toBe("final-review")
+			t.expect(has(normal.why, "Run code review round 1")).toBe(false)
+			-- readied for the light path, no longer light: nothing lapses to a review, the final review covers it
 			local lapsed = work.forRaft(raft("R0202", {
 				light = false,
-				claimedLight = true,
 				lightWhy = "its diff changes 200 lines outside specs, over the bound of 150",
 			}))
-			t.expect(lapsed.action).toBe("review")
+			t.expect(lapsed.action).toBe("final-review")
+			t.expect(has(lapsed.why, "took the light path but is not light now")).toBe(false)
+			-- F8 (R0159 final-review-001): its final review is told what the light rule measured
 			t.expect(
-				has(lapsed.why, "R0202 took the light path but is not light now: its diff changes 200 lines")
-			)
-				.toBe(true)
-			-- a light raft whose code review was run anyway follows the review's own state
-			local reviewed = work.forRaft(raft("R0203", { light = true, codeReview = "open", codeRound = 1 }))
-			t.expect(reviewed.action).toBe("review")
+				has(
+					lapsed.why,
+					"was readied as light (./zn ready <issue> on an easy ticket) and is not light at its tip: its diff changes 200 lines"
+				)
+			).toBe(true)
+			-- a raft that was never marked light (no lightWhy) gets no such sentence
+			t.expect(has(work.forRaft(raft("R0203", { light = false })).why, "readied as light")).toBe(false)
 		end
 	)
 
 	it(
-		"the final review of a light raft is told it is the only review, and its rounds are the code maximum",
+		"the final review of every raft is told it is the one review, and its rounds are the code maximum",
 		function()
 			local first = work.forRaft(raft("R0200", { light = true }))
 			t.expect(first.action).toBe("final-review")
-			t.expect(has(first.why, "took the light path")).toBe(true)
-			t.expect(has(first.why, "no code review was run")).toBe(true)
-			t.expect(has(first.why, "ONLY review")).toBe(true)
+			t.expect(has(first.why, "took the light path")).toBe(false)
+			t.expect(has(first.why, "no per-layer code review is run")).toBe(true)
+			t.expect(has(first.why, "ONLY review")).toBe(false)
 			t.expect(has(first.why, "covers the code as well as the fit to the idea")).toBe(true)
-			t.expect(has(first.why, "apply zz-review code mode's checks too")).toBe(true)
+			t.expect(has(first.why, "apply every check of zz-review's Code checks")).toBe(true)
 			t.expect(
 				has(
 					first.why,
@@ -573,13 +574,13 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			).toBe(true)
 			local due = work.forRaft(raft("R0200", { light = true, finalReview = "due", finalRound = 1 }))
 			t.expect(has(due.why, "Run final review round 2 of at most 2")).toBe(true)
-			t.expect(has(due.why, "ONLY review")).toBe(true)
+			t.expect(has(due.why, "the raft's one adversarial review")).toBe(true)
 			local open = work.forRaft(raft("R0200", { light = true, finalReview = "open", finalRound = 1 }))
-			t.expect(has(open.why, "ONLY review")).toBe(true)
-			local plain = work.forRaft(raft("R0201", { light = false, codeReview = "resolved" }))
+			t.expect(has(open.why, "the raft's one adversarial review")).toBe(true)
+			local plain = work.forRaft(raft("R0201", { light = false }))
 			t.expect(plain.action).toBe("final-review")
-			t.expect(has(plain.why, "ONLY review")).toBe(false)
-			-- the dispatcher's final-mode prompt says the same
+			t.expect(has(plain.why, "the raft's one adversarial review")).toBe(true)
+			-- the dispatcher's final-mode prompt says the same, light or not
 			local base = {
 				step = "zz-review",
 				id = "R0200",
@@ -588,10 +589,10 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 				worktree = "w",
 				stateDir = "d",
 			}
-			t.expect(has(dispatch.prompt(table.clone(base)), "ONLY review")).toBe(false)
+			t.expect(has(dispatch.prompt(table.clone(base)), "the raft's one adversarial review")).toBe(true)
 			local lightPrompt = table.clone(base) :: any
 			lightPrompt.light = true
-			t.expect(has(dispatch.prompt(lightPrompt), "no code review was run")).toBe(true)
+			t.expect(has(dispatch.prompt(lightPrompt), "the raft's one adversarial review")).toBe(true)
 		end
 	)
 
@@ -613,7 +614,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(d.action).toBe("ready")
 			t.expect(d.ticket).toBe("c0090")
 			t.expect(has(d.why, "./zn ready c0090")).toBe(true)
-			t.expect(has(d.why, "no separate code review")).toBe(true)
+			t.expect(has(d.why, "the final review is its one review")).toBe(true)
 			t.expect(string.sub(d.why, 1, 12)).toBe("For R0100: c")
 			-- unsized and easy: still ready (the light path needs no size)
 			local unsized = work.decide({
@@ -707,17 +708,15 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(has(asked.stdout, "trace")).toBe(true)
 			t.expect(has(asked.stdout, "review-001")).toBe(false)
 
-			-- F3: a layer that edits the ticket's risk to normal: the walk answers review, with the reason
+			-- F3 (c0458): a layer that edits the ticket's risk to normal lapses to nothing: the walk still answers trace
 			local docFile = `{wt}/pickman/.tracker/issues/active/c0010/c0010.md`
 			local original = fs.readFile(docFile)
 			fs.writeFile(docFile, (string.gsub(original, "risk: easy", "risk: normal")))
 			git(wt, { "commit", "-qam", "edit risk" })
 			local edited = zn({ "work", "next", rid, "--one" })
-			t.expect(has(edited.stdout, "review")).toBe(true)
-			t.expect(
-				has(edited.stdout, "took the light path but is not light now: its risk is normal, not easy")
-			)
-				.toBe(true)
+			t.expect(has(edited.stdout, "trace")).toBe(true)
+			t.expect(has(edited.stdout, "Run code review round 1")).toBe(false)
+			t.expect(has(edited.stdout, "took the light path but is not light now")).toBe(false)
 			git(wt, { "reset", "-q", "--hard", topSha })
 
 			local skeleton = ok({ "trace", rid })
@@ -763,7 +762,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(
 				has(
 					plan.stdout,
-					`light path: this final review is the only review of {rid}; another model than claude-sonnet-5-5-high, the model that wrote the code, is preferred`
+					`final review: the one review of {rid}; another model than claude-sonnet-5-5-high, the model that wrote the code, is preferred`
 				)
 			).toBe(true)
 			-- done refuses before the final review, and no review-NNN.md stands in for it
@@ -822,7 +821,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 	end)
 
 	it(
-		"done refuses a raft that took the light path and is not light, until the code review is filed",
+		"c0458: a raft that took the light path and is not light needs no code review: done does not ask for one",
 		function()
 			local f, env = build("f0420-light-grow-github.com", {
 				c0010 = ticket("c0010", "risk: easy", "Overrides: none"),
@@ -845,8 +844,21 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(plan.ok).toBe(true)
 			t.expect(has(plan.stdout, "light path:")).toBe(false)
 			local walked = zn({ "work", "next", rid, "--one" })
-			t.expect(has(walked.stdout, "took the light path but is not light now")).toBe(true)
-			t.expect(has(walked.stdout, "over the bound of 150")).toBe(true)
+			t.expect(has(walked.stdout, "took the light path but is not light now")).toBe(false)
+			t.expect(has(walked.stdout, "Run code review round 1")).toBe(false)
+			-- F8 (R0159 final-review-001): the dispatched final review is told the measured fact
+			local told = zn({ "dispatch", "zz-review", rid, "--mode", "final", "--dry-run" })
+			t.expect(has(told.stdout, `{rid} was readied as light and is not light at its tip`)).toBe(true)
+			t.expect(has(told.stdout, "over the bound of 150")).toBe(true)
+			-- R0159 final-review-002 F2: with its trace skeleton committed the walk is at the final review, and says the same
+			write(wt, `pickman/.tracker/rafts/active/{rid}/trace.md`, "# trace\n")
+			git(wt, { "add", "-A" })
+			git(wt, { "commit", "-qm", "trace skeleton" })
+			git(wt, { "push", "-q" })
+			local atFinal = zn({ "work", "next", rid, "--one" })
+			t.expect(has(atFinal.stdout, `{rid}: final-review`)).toBe(true)
+			t.expect(has(atFinal.stdout, "was readied as light")).toBe(true)
+			t.expect(has(atFinal.stdout, "over the bound of 150")).toBe(true)
 			local docPath = wt .. "/pickman/.tracker/issues/active/c0010/c0010.md"
 			local finalPath = `pickman/.tracker/rafts/active/{rid}/final-review-001.md`
 			write(wt, finalPath, `# Review 001: {rid} (final mode)\n\nVerdict: approve\n`)
@@ -857,48 +869,8 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			end
 			commit("final review")
 			local over = zn({ "done", rid })
-			t.expect(over.ok).toBe(false)
-			t.expect(
-				has(
-					over.stderr,
-					`{rid} took the light path (./zn ready on an easy ticket in no raft) but is not light: its diff changes`
-				)
-			).toBe(true)
-			t.expect(has(over.stderr, "over the bound of 150")).toBe(true)
-			t.expect(
-				has(
-					over.stderr,
-					`It has no review-NNN.md, so the code was never reviewed apart from the final review: run the code review (zz-review code mode, zz-execute Phase 4: round 1, commit review-001.md, answer it), then run ./zn done {rid} again.`
-				)
-			).toBe(true)
-			-- F4: a branch cannot unmark its raft: deleting the light: line from the layer's raft document changes nothing
-			local raftDocPath = wt .. `/pickman/.tracker/rafts/active/{rid}/{rid}.md`
-			fs.writeFile(raftDocPath, (string.gsub(fs.readFile(raftDocPath), "light: true\n", "")))
-			commit("unmark")
-			local unmarkedWalk = zn({ "work", "next", rid, "--one" })
-			t.expect(has(unmarkedWalk.stdout, "took the light path but is not light now")).toBe(true)
-			local unmarkedDone = zn({ "done", rid })
-			t.expect(unmarkedDone.ok).toBe(false)
-			t.expect(has(unmarkedDone.stderr, `{rid} took the light path`)).toBe(true)
-			-- an Overrides entry, then a risk that is not easy: each is named in turn
-			local text = fs.readFile(docPath)
-			fs.writeFile(
-				docPath,
-				(
-					string.gsub(
-						text,
-						"Overrides: none",
-						'Overrides: `z-nile/tests/acceptance/c0001/a.spec.luau` "case"'
-					)
-				)
-			)
-			commit("overrides")
-			local overrides = zn({ "done", rid })
-			t.expect(overrides.ok).toBe(false)
-			t.expect(
-				has(overrides.stderr, "but is not light: its Regression guard does not say Overrides: none")
-			)
-				.toBe(true)
+			t.expect(has(over.stderr, "took the light path")).toBe(false)
+			t.expect(has(over.stderr, "run the code review")).toBe(false)
 			fs.writeFile(docPath, (string.gsub(fs.readFile(docPath), "risk: easy", "risk: normal")))
 			commit("risk")
 			local risk = zn({ "done", rid })
@@ -906,19 +878,10 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			-- c0435: risk: is part of the approval contract, so the edit is refused as a changed approval before the light
 			-- rule names it; either way the refusal names the risk
 			t.expect(has(risk.stderr, "waits for approval: c0010 (changed: risk)")).toBe(true)
-			-- F3: the walk reads the same copy of the ticket (the layer's), so it says the same, and asks for the review
+			-- F3: the walk reads the same copy of the ticket (the layer's), and asks for no code review
 			local sameWalk = zn({ "work", "next", rid, "--one" })
-			t.expect(has(sameWalk.stdout, "review")).toBe(true)
-			t.expect(has(sameWalk.stdout, "is not light now: its risk is normal, not easy")).toBe(true)
-			-- with the code review filed, the refusal is gone (done goes on to its other checks)
-			write(
-				wt,
-				`pickman/.tracker/rafts/active/{rid}/review-001.md`,
-				"# Review 001\n\nVerdict: approve\n"
-			)
-			commit("code review")
-			local reviewed = zn({ "done", rid })
-			t.expect(has(reviewed.stderr, "took the light path")).toBe(false)
+			t.expect(has(sameWalk.stdout, "Run code review round 1")).toBe(false)
+			t.expect(has(sameWalk.stdout, "is not light now")).toBe(false)
 			-- N4: `./zn model final-review --for <R>` knows the implementation author of a light raft: its own model is allowed,
 			-- not preferred, and the line says so (owner, 2026-11-24)
 			local modeled = zn({ "model", "final-review", "--for", rid, "--cli", "claude" })
@@ -926,6 +889,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			-- the builder is only guessed here (no spend row names it): no same-model field, and a line saying so
 			t.expect(has(modeled.stdout, "same-model")).toBe(false)
 			t.expect(has(modeled.stderr, "the builder's model is a guess")).toBe(true)
+			t.expect(has(modeled.stderr, "took the light path")).toBe(false) -- c0458: the note is every raft's, in one wording
 			-- the builder's model unknown (no implementation role): the line, and a second line saying why
 			local noImpl = string.gsub(sameModelToml(), "%[roles%.implementation%].-\n\n", "", 1)
 			trackerfix.elsewhere(f, { [".models.toml"] = noImpl }, "no implementation role")
@@ -937,46 +901,48 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 		end
 	)
 
-	it("F4a: a single raft made the normal way for an easy ticket keeps its code review", function()
-		local plainRaft = table.concat({
-			"---",
-			"id: R0040",
-			"type: chore",
-			"title: plain single",
-			"slug: plain-single",
-			"single: true",
-			"issues: [c0040]",
-			"design: ready",
-			"created: 2026-11-11",
-			`status: {PREPARED}`,
-			"---",
-			"",
-			"# R0040: plain single",
-			"",
-			"## Order & dependencies",
-			"c0040",
-			"",
-		}, "\n")
-		local f, env = build("f0420-light-plain-github.com", {
-			c0040 = ticket("c0040", "risk: easy", "Overrides: none", { raft = "R0040" }),
-		}, {
-			[".models.toml"] = sameModelToml(),
-			["pickman/.tracker/rafts/R0040/R0040.md"] = plainRaft,
-			["pickman/.tracker/rafts/R0040/check.sh"] = CHECK,
-			-- c0435: an easy ticket that is not on the light path has the design review the full path asks for
-			["pickman/.tracker/issues/c0040/design-review-001.md"] = "# Review 001\n\nVerdict: approve\n",
-		})
-		local rid, _, zn = start(f, env, "c0040", 3, { raft = "R0040" })
-		local walked = zn({ "work", "next", rid, "--one" })
-		t.expect(has(walked.stdout, "review")).toBe(true)
-		t.expect(has(walked.stdout, "Run code review round 1")).toBe(true)
-		t.expect(has(walked.stdout, "ONLY review")).toBe(false)
-		t.expect(has(walked.stdout, "took the light path")).toBe(false)
-		-- N4: a raft that is not marked light keeps today's `model` answer, even on the writer's model
-		local modeled = zn({ "model", "final-review", "--for", rid, "--cli", "claude" })
-		t.expect(modeled.ok).toBe(true)
-		t.expect(has(modeled.stdout, "claude-sonnet-5-5")).toBe(true)
-	end)
+	it(
+		"F4a (c0458): a single raft made the normal way for an easy ticket has no code review either",
+		function()
+			local plainRaft = table.concat({
+				"---",
+				"id: R0040",
+				"type: chore",
+				"title: plain single",
+				"slug: plain-single",
+				"single: true",
+				"issues: [c0040]",
+				"design: ready",
+				"created: 2026-11-11",
+				`status: {PREPARED}`,
+				"---",
+				"",
+				"# R0040: plain single",
+				"",
+				"## Order & dependencies",
+				"c0040",
+				"",
+			}, "\n")
+			local f, env = build("f0420-light-plain-github.com", {
+				c0040 = ticket("c0040", "risk: easy", "Overrides: none", { raft = "R0040" }),
+			}, {
+				[".models.toml"] = sameModelToml(),
+				["pickman/.tracker/rafts/R0040/R0040.md"] = plainRaft,
+				["pickman/.tracker/rafts/R0040/check.sh"] = CHECK,
+				-- c0458: an easy ticket off the light path needs no design review: ready accepts it without one
+			})
+			local rid, _, zn = start(f, env, "c0040", 3, { raft = "R0040" })
+			local walked = zn({ "work", "next", rid, "--one" })
+			t.expect(has(walked.stdout, "trace")).toBe(true)
+			t.expect(has(walked.stdout, "Run code review round 1")).toBe(false)
+			t.expect(has(walked.stdout, "ONLY review")).toBe(false)
+			t.expect(has(walked.stdout, "took the light path")).toBe(false)
+			-- N4: a raft that is not marked light keeps today's `model` answer, even on the writer's model
+			local modeled = zn({ "model", "final-review", "--for", rid, "--cli", "claude" })
+			t.expect(modeled.ok).toBe(true)
+			t.expect(has(modeled.stdout, "claude-sonnet-5-5")).toBe(true)
+		end
+	)
 
 	it(
 		"ready <issue> refuses what is not light, is listed by a raft, or has no raft: line, and publishes nothing",
@@ -1101,39 +1067,42 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 		end
 	)
 
-	it("F7: the light final review never runs on the model that wrote the code", function()
+	it("F7: the light final review puts the code writer's model last, marked sameAsAuthor", function()
 		local text = legacyroot.text(TOP)
 		local layer = models.parse(text, ".models.toml")
 		local plain = models.resolve({ layer }, "zz-review", "final")
 		t.expect(plain.authorModel).toBe(nil)
 		local lightFinal = models.resolve({ layer }, "zz-review", "final", true)
 		local implementation = models.resolveRole({ layer }, "implementation")
-		t.expect(lightFinal.authorModel).toBe(models.id(implementation.specs[implementation.order[1]]))
-		-- the code-review role keeps its own exclusion, and a light flag changes no other role
-		t.expect(models.resolve({ layer }, "zz-review", "code", true).authorModel)
-			.toBe(models.resolve({ layer }, "zz-review", "code").authorModel)
-		-- when the final role's only model is the writer's, it has no one to run on
+		local authorId = models.id(implementation.specs[implementation.order[1]])
+		t.expect(lightFinal.authorModel).toBe(authorId)
+		-- when the final role's primary CLI uses the writer's model, other CLIs are tried first and it is last, marked sameAsAuthor
 		local same = string.gsub(
 			text,
 			'%[roles.final%-review%]\nmodel = "[^"]+"',
 			`[roles.final-review]\nmodel = "{implementation.specs[implementation.order[1]].model}"`
 		)
 		local sameLayer = models.parse(same, ".models.toml")
-		local excluded = models.tries(models.resolve({ sameLayer }, "zz-review", "final", true))
-		for _, spec in excluded do
-			t.expect(models.id(spec) == models.id(implementation.specs[implementation.order[1]])).toBe(false)
+		local tries = models.tries(models.resolve({ sameLayer }, "zz-review", "final", true))
+		for i = 1, #tries - 1 do
+			t.expect(models.id(tries[i]) == authorId).toBe(false)
+			t.expect(tries[i].sameAsAuthor).toBe(nil)
 		end
+		local last = tries[#tries]
+		t.expect(models.id(last)).toBe(authorId)
+		t.expect(last.sameAsAuthor).toBe(true)
 	end)
 
 	it(
-		"the dispatcher's model step asks the same reader for the light flag, for its prompt and its model",
+		"c0458: the dispatcher's model step reads no light flag: every final review gets the one brief and the builder guess",
 		function()
 			local text = fs.readFile(`{TOP}/z-nile/engine/dispatcher.luau`)
 			local at = string.find(text, "function dispatcher.modelStep", 1, true) :: number
 			local body = string.sub(text, at, at + 3000)
-			t.expect(has(body, "local lightFinal = dispatcher.lightFinal(step, mode, id)")).toBe(true)
-			t.expect(has(body, "dispatcher.resolve(step, id, project, mode, lightFinal)")).toBe(true)
-			t.expect(has(text, "light = lightFinal,")).toBe(true)
+			t.expect(has(body, "lightFinal")).toBe(false)
+			t.expect(has(body, "dispatcher.resolve(step, id, project, mode)")).toBe(true)
+			t.expect(has(text, "light = lightFinal,")).toBe(false)
+			t.expect(has(text, "function dispatcher.lightFinal")).toBe(false)
 		end
 	)
 
@@ -1306,11 +1275,11 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			local walked = zn({ "work", "next", rid, "--one" })
 			t.expect(has(walked.stdout, "Run code review round 1")).toBe(false)
 			t.expect(has(walked.stdout, `./zn stop {rid}`)).toBe(true)
-			t.expect(has(walked.stdout, "not easy")).toBe(true)
+			t.expect(has(walked.stdout, "raised c0010 to normal")).toBe(true)
 			-- done refuses it
 			local refused = zn({ "done", rid })
 			t.expect(refused.ok).toBe(false)
-			t.expect(has(refused.stderr, "not easy")).toBe(true)
+			t.expect(has(refused.stderr, "a final review raised c0010 to normal")).toBe(true)
 			-- stop publishes the raise in one move and takes the ticket out of the raft, back at the design step
 			local _, mainOk = runner(f, f.main, env)
 			mainOk({ "stop", rid })
@@ -1391,6 +1360,9 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			git(f.main, { "commit", "-qm", "tracker: raise c0010" })
 			git(f.main, { "push", "-q", "origin", "HEAD:main" })
 			local zmain, mainOk = runner(f, f.main, env)
+			-- c0458: the walk answers release there (an own-level line raises a ticket on a short note)
+			local released = zmain({ "work", "next", rid, "--one" })
+			t.expect(has(released.stdout, `{rid}: release`)).toBe(true)
 			mainOk({ "stop", rid })
 			git(f.main, { "fetch", "-q", "origin" })
 			local doc = git(f.main, { "show", "origin/main:pickman/.tracker/issues/c0010/c0010.md" })
@@ -1417,6 +1389,201 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			local said = zn({ "model", "design", "--for", "c0010", "--cli", "claude" })
 			t.expect(said.ok).toBe(true)
 			t.expect(has(said.stdout, "level=easy")).toBe(true)
+		end
+	)
+	-- c0458: a raft of three tickets that is not light, built layer by layer, with a final review on its tip
+	local function several(name: string): (trackerfix.Fixture, { [string]: string }, string, string)
+		local rid = "R0050"
+		local full = function(id: string, risk: string): string
+			local text = ticket(id, `risk: {risk}\nsize: 100`, "Overrides: none", { raft = rid })
+			-- a full design: no short note
+			return (string.gsub(text, "### Short note\n.-\n\n## Regression guard", "## Regression guard"))
+		end
+		local raftDoc = table.concat({
+			"---",
+			`id: {rid}`,
+			"type: chore",
+			"title: three tickets",
+			"slug: three-tickets",
+			"single: false",
+			"issues: [c0010, c0011, c0012]",
+			"design: ready",
+			"created: 2026-11-28",
+			`status: {PREPARED}`,
+			"---",
+			"",
+			`# {rid}: three tickets`,
+			"",
+			"## Order & dependencies",
+			"c0010",
+			"c0011",
+			"c0012",
+			"",
+		}, "\n")
+		local f, env = build(name, {
+			c0010 = ticket("c0010", "risk: easy", "Overrides: none", { raft = rid }),
+			c0011 = full("c0011", "normal"),
+			c0012 = full("c0012", "normal"),
+		}, {
+			[`pickman/.tracker/rafts/{rid}/{rid}.md`] = raftDoc,
+			[`pickman/.tracker/rafts/{rid}/check.sh`] = CHECK,
+			[".models.toml"] = sameModelToml(),
+		})
+		local _, mainOk = runner(f, f.main, env)
+		mainOk({ "ready", rid })
+		local wt = mainOk({ "worktree", rid })
+		local _, ok = runner(f, wt, env)
+		for n, id in { "c0010", "c0011", "c0012" } do
+			ok({ "start", rid })
+			if n == 1 then
+				write(
+					wt,
+					`pickman/.tracker/rafts/active/{rid}/check.sh`,
+					'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
+						.. `check "RC0: the module exists" test -f "$ZN_ROOT/pickman/src/alpha.luau"\nfinish\n`
+				)
+				write(wt, "pickman/src/alpha.luau", "--!strict\nreturn { alpha = 1 }\n")
+				write(wt, "pickman/tests/unit/alpha.spec.luau", ALPHA_SPEC)
+			end
+			write(wt, `pickman/src/{id}.luau`, `--!strict\nreturn "{id}"\n`)
+			git(wt, { "add", "-A" })
+			git(wt, { "commit", "-qm", `{id} implementation` })
+			ok({ "finish", id })
+		end
+		write(wt, `pickman/.tracker/rafts/active/{rid}/trace.md`, "# trace\n")
+		git(wt, { "add", "-A" })
+		git(wt, { "commit", "-qm", "trace" })
+		git(wt, { "push", "-q" })
+		return f, env, rid, wt
+	end
+
+	local function finalReview(wt: string, rid: string, n: number, body: string)
+		write(
+			wt,
+			`pickman/.tracker/rafts/active/{rid}/final-review-{string.format("%03d", n)}.md`,
+			`# Review {n}: {rid} (final mode)\n\n{body}`
+		)
+		git(wt, { "add", "-A" })
+		git(wt, { "commit", "-qm", `final review {n}` })
+		git(wt, { "push", "-q" })
+	end
+
+	it(
+		"c0458: a raft of three tickets with no raise is walked to its final review and stops the plain way",
+		function()
+			local f, env, rid, wt = several("c0458-noraise-github.com")
+			local zmain, mainOk = runner(f, f.main, env)
+			local zn = runner(f, wt, env)
+			-- no code review: built and traced, the walk asks for the final review
+			local first = zn({ "work", "next", rid, "--one" })
+			t.expect(has(first.stdout, `{rid}: final-review`)).toBe(true)
+			t.expect(has(first.stdout, "Run code review round 1")).toBe(false)
+			-- R0159 final-review-002 F2: a raft never marked light is told nothing about the light rule, at either command
+			t.expect(has(first.stdout, "readied as light")).toBe(false)
+			-- the dispatcher resolves the final review of a raft that is not light and prints the one-review line
+			local plan =
+				zn({ "dispatch", "zz-review", rid, "--mode", "final", "--dry-run", "--cli", "claude" })
+			t.expect(plan.ok).toBe(true)
+			t.expect(has(plan.stdout, `final review: the one review of {rid}`)).toBe(true)
+			t.expect(has(plan.stdout, "readied as light")).toBe(false)
+			-- R0159 final-review-002 F3: `./zn model final-review --for <R>` guesses the builder of a raft never marked light
+			local modeled = zn({ "model", "final-review", "--for", rid, "--cli", "claude" })
+			t.expect(modeled.ok).toBe(true)
+			t.expect(has(modeled.stdout, "same-model")).toBe(false)
+			t.expect(has(modeled.stderr, "the builder's model is a guess")).toBe(true)
+			-- a final review with no Level line, then one whose only line names c0011 at its own level (a full design)
+			finalReview(wt, rid, 1, "Verdict: changes\n\n### F1 [medium] a finding\n")
+			t.expect(has(zn({ "work", "next", rid, "--one" }).stdout, `{rid}: release`)).toBe(false)
+			finalReview(wt, rid, 1, "Verdict: changes\nLevel: c0011 normal\n\n### F1 [medium] a finding\n")
+			local walked = zn({ "work", "next", rid, "--one" })
+			t.expect(has(walked.stdout, `{rid}: release`)).toBe(false)
+			t.expect(has(walked.stdout, "fix the review's Level line")).toBe(false)
+			-- stop is the plain stop: the raft keeps its three issues and each member still names it
+			mainOk({ "stop", rid })
+			git(f.main, { "fetch", "-q", "origin" })
+			local doc = git(f.main, { "show", `origin/main:pickman/.tracker/rafts/{rid}/{rid}.md` })
+			t.expect(has(doc, "issues: [c0010, c0011, c0012]")).toBe(true)
+			for _, id in { "c0010", "c0011", "c0012" } do
+				local memberDoc = git(f.main, { "show", `origin/main:pickman/.tracker/issues/{id}/{id}.md` })
+				t.expect(has(memberDoc, `\nraft: {rid}\n`)).toBe(true)
+			end
+			-- and it is readied again
+			local again = zmain({ "ready", rid })
+			t.expect(again.ok).toBe(true)
+		end
+	)
+
+	it(
+		"c0458: a final review that raises one ticket of three stops the walk and done, and stop empties the raft",
+		function()
+			local f, env, rid, wt = several("c0458-raise-github.com")
+			local zmain, mainOk = runner(f, f.main, env)
+			local zn = runner(f, wt, env)
+			-- a bare Level line in a raft of several, and a word that is no level: the walk stops on the line
+			finalReview(wt, rid, 1, "Verdict: changes\nLevel: risky\n")
+			local bare = zn({ "work", "next", rid, "--one" })
+			t.expect(has(bare.stdout, "fix the review's Level line")).toBe(true)
+			finalReview(wt, rid, 1, "Verdict: changes\nLevel: nonsense\n")
+			local bad = zn({ "work", "next", rid, "--one" })
+			t.expect(has(bad.stdout, `{rid}: none`)).toBe(true)
+			t.expect(has(bad.stdout, "fix the review's Level line")).toBe(true)
+			-- the raise: c0011 to risky
+			finalReview(wt, rid, 1, "Verdict: changes\nLevel: c0011 risky\n\n### F1 [high] a guard changes\n")
+			local walked = zn({ "work", "next", rid, "--one" })
+			t.expect(has(walked.stdout, `{rid}: release`)).toBe(true)
+			t.expect(has(walked.stdout, "raised c0011 to risky")).toBe(true)
+			t.expect(has(walked.stdout, "c0010")).toBe(false)
+			local refused = zn({ "done", rid })
+			t.expect(refused.ok).toBe(false)
+			t.expect(has(refused.stderr, "a final review raised c0011 to risky")).toBe(true)
+			local before = branches(f)
+			mainOk({ "stop", rid })
+			git(f.main, { "fetch", "-q", "origin" })
+			-- the raft is back in the backlog and lists no issue
+			local doc = git(f.main, { "show", `origin/main:pickman/.tracker/rafts/{rid}/{rid}.md` })
+			t.expect(has(doc, "\nissues: []\n")).toBe(true)
+			-- the raised ticket: risky, back at design, no raft; the others prepared with no raft
+			local raised = git(f.main, { "show", "origin/main:pickman/.tracker/issues/c0011/c0011.md" })
+			t.expect(has(raised, "\nrisk: risky\n")).toBe(true)
+			t.expect(has(raised, "\ndesign: draft\n")).toBe(true)
+			t.expect(has(raised, "\nraft: \n") or has(raised, "\nraft:\n")).toBe(true)
+			for _, id in { "c0010", "c0012" } do
+				local memberDoc = git(f.main, { "show", `origin/main:pickman/.tracker/issues/{id}/{id}.md` })
+				t.expect(has(memberDoc, "\nstatus: prepared-")).toBe(true)
+				t.expect(has(memberDoc, "\nraft: \n") or has(memberDoc, "\nraft:\n")).toBe(true)
+				t.expect(has(memberDoc, "\ndesign: ready\n")).toBe(true)
+			end
+			-- no layer branch is deleted
+			t.expect(branches(f)).toEqual(before)
+			-- the walk rafts the released members again, and sends the raised one to design
+			t.expect(has(zmain({ "work", "next", "c0012", "--one" }).stdout, "c0012: rafting")).toBe(true)
+			t.expect(has(zmain({ "work", "next", "c0011", "--one" }).stdout, "c0011: draft")).toBe(true)
+		end
+	)
+
+	it(
+		"c0458 F4: the walk, done and stop judge a Level line against one member list, the raft's issues: line",
+		function()
+			local f, env, rid, wt = several("c0458-emergent-github.com")
+			local zmain = runner(f, f.main, env)
+			local zn, ok = runner(f, wt, env)
+			-- an emergent issue names the raft on the layer and is not on its issues: line
+			local made = ok({ "new", "issue", "d", "stray-fix", "--raft", rid, "--project", "pickman" })
+			local emergent = string.match(made, "(d%d%d%d%d)") :: string
+			t.expect(emergent ~= nil).toBe(true)
+			git(wt, { "add", "-A" })
+			git(wt, { "commit", "-qm", "emergent issue" })
+			git(wt, { "push", "-q" })
+			finalReview(wt, rid, 1, `Verdict: changes\nLevel: {emergent} risky\n`)
+			local walked = zmain({ "work", "next", rid, "--one" })
+			t.expect(has(walked.stdout, "fix the review's Level line")).toBe(true)
+			t.expect(has(walked.stdout, `no ticket {emergent} in the raft's issues: list`)).toBe(true)
+			local done = zn({ "done", rid })
+			t.expect(done.ok).toBe(false)
+			t.expect(has(done.stderr, `no ticket {emergent} in the raft's issues: list`)).toBe(true)
+			local stopped = zmain({ "stop", rid })
+			t.expect(stopped.ok).toBe(false)
+			t.expect(has(stopped.stderr, `no ticket {emergent} in the raft's issues: list`)).toBe(true)
 		end
 	)
 end)

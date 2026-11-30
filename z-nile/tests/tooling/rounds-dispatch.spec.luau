@@ -244,9 +244,10 @@ return t.spec("f0421: a dispatched design review files the next round once the l
 					"c0020 design: design-review-001.md settled at the maximum (round 1 of 1) with 1 serious findings answered"
 				)
 			).toBe(true)
+			-- c0458: the code kind reads old files only; with none it says so and asks for no review
 			local none = rounds("c0010", "code")
-			t.expect(has(none.stdout, "c0010 code: no review yet; run code review round 1 of at most 5"))
-				.toBe(true)
+			t.expect(has(none.stdout, "c0010 code: no per-layer code review was filed")).toBe(true)
+			t.expect(has(none.stdout, "run code review")).toBe(false)
 			t.expect(rounds("c0010", "nonsense").ok).toBe(false)
 		end
 	)
