@@ -34,3 +34,23 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-30 10:30	1 spec	0	0	test			1.237	0.660		1.237	tokens,ai
 2026-11-30 10:29	31 runs	0	0	other			403.053	53.120			tokens,ai
 2026-11-30 10:30	design-refute-001	0	0	design-review							tokens,ai
+2026-11-30 10:30	1 spec	0	0	test			1.450	0.860		1.450	tokens,ai
+2026-11-30 10:30	1 spec	0	0	test			1.235	0.850		1.235	tokens,ai
+2026-11-30 10:34	1 spec	0	0	test			4.962	4.090		4.962	tokens,ai
+2026-11-30 10:34	1 spec	0	0	test			1.233	0.760		1.233	tokens,ai
+2026-11-30 10:34	1 spec	0	0	test			1.034	0.630		1.034	tokens,ai
+2026-11-30 10:34	1 spec	0	0	test			1.032	0.630		1.032	tokens,ai
+2026-11-30 10:34	1 spec	0	0	test			1.238	0.670		1.238	tokens,ai
+2026-11-30 10:34	1 spec	0	0	test			1.222	0.660		1.222	tokens,ai
+2026-11-30 10:34	1 spec	0	0	test			1.234	0.670		1.234	tokens,ai
+2026-11-30 10:34	1 spec	0	0	test			1.234	0.840		1.234	tokens,ai
+2026-11-30 11:00	1 spec	0	0	test			1.650	0.840		1.650	tokens,ai
+2026-11-30 11:00	1 spec	0	0	test			4.736	3.960		4.736	tokens,ai
+2026-11-30 11:00	1 spec	0	0	test			1.227	0.720		1.227	tokens,ai
+2026-11-30 11:00	1 spec	0	0	test			1.031	0.590		1.031	tokens,ai
+2026-11-30 11:00	1 spec	0	0	test			1.024	0.590		1.024	tokens,ai
+2026-11-30 11:00	1 spec	0	0	test			1.026	0.610		1.026	tokens,ai
+2026-11-30 11:00	1 spec	0	0	test			1.022	0.620		1.022	tokens,ai
+2026-11-30 11:00	1 spec	0	0	test			1.026	0.630		1.026	tokens,ai
+2026-11-30 11:00	20 runs	0	0	other			16.509	1.890			tokens,ai
+2026-11-30 11:01	design-refute-002	0	0	design-review							tokens,ai
