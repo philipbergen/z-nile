@@ -1,0 +1,131 @@
+diff --git a/z-nile/tests/acceptance/c0053/commands-claim.spec.luau b/z-nile/tests/acceptance/c0053/commands-claim.spec.luau
+index 72f9bcbd0..8ba42185f 100644
+--- a/z-nile/tests/acceptance/c0053/commands-claim.spec.luau
++++ b/z-nile/tests/acceptance/c0053/commands-claim.spec.luau
+@@ -111,6 +111,8 @@ return t.spec("tracker commands publish state to origin/main (claim)", function(
+ 		t.expect(has(fs.readFile(`{cap}/pickman/.tracker/issues/c0240/c0240.md`), "status: prepared"))
+ 			.toBe(false)
+ 		local c0240 = `{cap}/pickman/.tracker/issues/c0240/c0240.md`
++		-- c0470 override: f0461 refuses the template's Overrides placeholder at status prepared
++		fs.writeFile(c0240, (string.gsub(fs.readFile(c0240), "\nOverrides: [^\n]*", "\nOverrides: none", 1)))
+ 		fs.writeFile(c0240, (string.gsub(fs.readFile(c0240), "design: draft", "design: ready")))
+ 		trOk(cap, { "status", "c0240", "prepared" })
+ 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
+diff --git a/z-nile/tests/acceptance/c0053/commands-prep.spec.luau b/z-nile/tests/acceptance/c0053/commands-prep.spec.luau
+index d9773eff8..68290c2fb 100644
+--- a/z-nile/tests/acceptance/c0053/commands-prep.spec.luau
++++ b/z-nile/tests/acceptance/c0053/commands-prep.spec.luau
+@@ -91,7 +91,9 @@ return t.spec("tracker commands publish state to origin/main (prep)", function(i
+ 			local doc = `{cap}/pickman/.tracker/rafts/{rz}/{rz}.md`
+ 			-- the designs are ready (the move to prepared refuses otherwise)
+ 			local function ready(path: string)
+-				fs.writeFile(path, (string.gsub(fs.readFile(path), "design: draft", "design: ready")))
++				-- c0470 override: f0461 refuses the template's Overrides placeholder at status prepared
++				local text = (string.gsub(fs.readFile(path), "design: draft", "design: ready"))
++				fs.writeFile(path, (string.gsub(text, "\nOverrides: [^\n]*", "\nOverrides: none", 1)))
+ 			end
+ 			-- the raft's own design counts too: a draft raft cannot be prepared, whatever its members say
+ 			local rawRaft = tr(cap, { "status", rz, "prepared" })
+diff --git a/z-nile/tests/acceptance/c0053/commands-start.spec.luau b/z-nile/tests/acceptance/c0053/commands-start.spec.luau
+index 5a6b2a3f7..180ab6050 100644
+--- a/z-nile/tests/acceptance/c0053/commands-start.spec.luau
++++ b/z-nile/tests/acceptance/c0053/commands-start.spec.luau
+@@ -46,6 +46,10 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
+ 			.. "\n---\n\n# R0001: Demo\n"
+ 		-- the member names its raft, as the local commit that "new raft claims" leaves in the capture worktree does
+ 		local member = string.gsub(trackerfix.stub("c0240", "member", claim), "\nraft: \n", "\nraft: R0001\n")
++		-- c0470 override: f0461 refuses a ticket with no Regression guard at status prepared (guard against f0461's stub)
++		if not has(member, "## Regression guard") then
++			member ..= "\n## Regression guard\nOverrides: none\n"
++		end
+ 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
+ 		local seed = {
+ 			["pickman/.tracker/rafts/R0001/R0001.md"] = raft,
+diff --git a/z-nile/tests/acceptance/c0116/claims.spec.luau b/z-nile/tests/acceptance/c0116/claims.spec.luau
+index 6cdb36a83..b35f9b66d 100644
+--- a/z-nile/tests/acceptance/c0116/claims.spec.luau
++++ b/z-nile/tests/acceptance/c0116/claims.spec.luau
+@@ -14,10 +14,12 @@ local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --sho
+ 	.. 'check "AC1: ok" true\nfinish\n'
+ 
+ local function issue(id: string, raft: string, extra: string?): string
+-	return `---\nid: {id}\ntype: chore\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 300\n{extra or ""}status: {PREPARED}\n---\n\n# {id}\n`
++	-- c0470 override: f0461 checks Regression guard and Checked ACs against check.sh at status prepared
++	return `---\nid: {id}\ntype: chore\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 300\n{extra or ""}status: {PREPARED}\n---\n\n# {id}\n\n## Regression guard\nOverrides: none\n\n## Acceptance criteria\n\n### Checked\n- AC1: ok\n`
+ end
+ local function draft(id: string): string
+-	return `---\nid: {id}\ntype: chore\ntitle: {id}\nslug: {id}\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-10-20\nstatus: new-amber-otter-lynx\n---\n\n# {id}\n`
++	-- c0470 override: c0025 is stamped before c0026's cleared claim check at status RV prepared
++	return `---\nid: {id}\ntype: chore\ntitle: {id}\nslug: {id}\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-10-20\nstatus: new-amber-otter-lynx\n---\n\n# {id}\n\n## Regression guard\nOverrides: none\n\n## Acceptance criteria\n\n### Checked\n- AC1: ok\n`
+ end
+ local function raftDoc(id: string, issues: string): string
+ 	return `---\nid: {id}\ntype: chore\ntitle: Landed\nslug: landed\nsingle: false\nissues: [{issues}]\ndesign: ready\ncreated: 2026-10-20\nstatus: {PREPARED}\n---\n\n# {id}\n\n## Theme\nLanded.\n\n## Order & dependencies\nBy id.\n\n## Risks & rollback\n`
+@@ -635,10 +637,8 @@ return t.spec(
+ 			trOk(wt, { "status", id, "preparing" })
+ 			local dir = `{wt}/pickman/.tracker/issues/{id}`
+ 			if check then
+-				fs.writeFile(
+-					`{dir}/check.sh`,
+-					fs.readFile(`{dir}/check.sh`) .. 'check "AC2: NEW CRITERION" true\n'
+-				)
++				-- c0470 override: change only check.sh without adding an unmatched AC2 check line
++				fs.writeFile(`{dir}/check.sh`, fs.readFile(`{dir}/check.sh`) .. "# contract changed\n")
+ 			end
+ 			if not check then
+ 				fs.writeDir(`{dir}/acceptance`)
+diff --git a/z-nile/tests/acceptance/c0116/compact-record.spec.luau b/z-nile/tests/acceptance/c0116/compact-record.spec.luau
+index 0c7fcf836..3b791e7e1 100644
+--- a/z-nile/tests/acceptance/c0116/compact-record.spec.luau
++++ b/z-nile/tests/acceptance/c0116/compact-record.spec.luau
+@@ -15,7 +15,8 @@ local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --sho
+ 	.. 'check "AC1: ok" true\nfinish\n'
+ 
+ local function issue(id: string, raft: string, mention: string?): string
+-	return `---\nid: {id}\ntype: chore\ntitle: {id}\nslug: s-{id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 100\nstatus: {PREPARED}\n---\n\n# {id}\n\n## Design\nSee {mention or id}.\n`
++	-- c0470 override: f0461 checks Regression guard and Checked ACs against check.sh at status prepared
++	return `---\nid: {id}\ntype: chore\ntitle: {id}\nslug: s-{id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 100\nstatus: {PREPARED}\n---\n\n# {id}\n\n## Design\nSee {mention or id}.\n\n## Regression guard\nOverrides: none\n\n## Acceptance criteria\n\n### Checked\n- AC1: ok\n`
+ end
+ local function raftDoc(id: string, slug: string, issues: string, grouped: string): string
+ 	return `---\nid: {id}\ntype: chore\ntitle: {slug}\nslug: {slug}\nsingle: false\nissues: [{issues}]\ndesign: ready\ncreated: 2026-10-20\ngrouped: {grouped}\nstatus: {PREPARED}\n---\n\n# {id}\n\n## Theme\nSeeded.\n\n## Order & dependencies\nBy id.\n`
+diff --git a/z-nile/tests/acceptance/c0116/issue-design.spec.luau b/z-nile/tests/acceptance/c0116/issue-design.spec.luau
+index 385118337..0b0ff8568 100644
+--- a/z-nile/tests/acceptance/c0116/issue-design.spec.luau
++++ b/z-nile/tests/acceptance/c0116/issue-design.spec.luau
+@@ -100,6 +100,8 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
+ 		-- design ready, then the carried move: nothing published, the local document prepared, raft: still empty
+ 		local path = `{dir}/{id}.md`
+ 		local text = fs.readFile(path)
++		-- c0470 override: f0461 refuses the template's Overrides placeholder at status prepared
++		text = (string.gsub(text, "\nOverrides: [^\n]*", "\nOverrides: none", 1))
+ 		local s, e = string.find(text, "\ndesign: draft\n", 1, true)
+ 		assert(s and e, "design: line")
+ 		fs.writeFile(path, string.sub(text, 1, s) .. "design: ready\n" .. string.sub(text, e + 1))
+diff --git a/z-nile/tests/acceptance/c0116/recombine.spec.luau b/z-nile/tests/acceptance/c0116/recombine.spec.luau
+index 6c8ebaf89..eee3d0e0b 100644
+--- a/z-nile/tests/acceptance/c0116/recombine.spec.luau
++++ b/z-nile/tests/acceptance/c0116/recombine.spec.luau
+@@ -16,7 +16,8 @@ local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --sho
+ 	.. 'check "AC1: ok" true\nfinish\n'
+ 
+ local function issue(id: string, kind: string, raft: string, extra: string?): string
+-	return `---\nid: {id}\ntype: {kind}\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 200\n{extra or ""}status: {PREPARED}\n---\n\n# {id}\n`
++	-- c0470 override: f0461 checks Regression guard and Checked ACs against check.sh at status prepared
++	return `---\nid: {id}\ntype: {kind}\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 200\n{extra or ""}status: {PREPARED}\n---\n\n# {id}\n\n## Regression guard\nOverrides: none\n\n## Acceptance criteria\n\n### Checked\n- AC1: ok\n`
+ end
+ local function raftDoc(id: string, kind: string, issues: string, status: string?): string
+ 	return `---\nid: {id}\ntype: {kind}\ntitle: {id}\nslug: {string.lower(id)}\nsingle: false\nissues: [{issues}]\ndesign: ready\ncreated: 2026-10-20\nstatus: {status or PREPARED}\n---\n\n# {id}\n\n## Theme\nSeeded.\n\n## Order & dependencies\nBy id.\n\n## Risks & rollback\n`
+diff --git a/z-nile/tests/acceptance/f0399/land.spec.luau b/z-nile/tests/acceptance/f0399/land.spec.luau
+index 71dd20f78..f1b5fd738 100644
+--- a/z-nile/tests/acceptance/f0399/land.spec.luau
++++ b/z-nile/tests/acceptance/f0399/land.spec.luau
+@@ -33,6 +33,10 @@ local CAPTURED = table.concat({
+ 	"## Solution",
+ 	"Store the marker.",
+ 	"",
++	-- c0470 override: f0461 refuses a ticket with no Regression guard at status prepared
++	"## Regression guard",
++	"Overrides: none",
++	"",
+ 	"## Acceptance criteria",
+ 	"- AC1: the marker is stored",
+ 	"",
