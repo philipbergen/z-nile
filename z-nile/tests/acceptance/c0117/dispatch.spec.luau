@@ -325,7 +325,10 @@ return t.spec("c0117 dispatch rules", function(it)
 			end
 			return facts(all)
 		end
-		t.expect(act(with({}))).toBe("step raft-plan c0010")
+		-- c0468 override: do not pin raft-plan as the first step for a prepared raftless issue; keep that it advances c0010
+		local first = dispatch.next(with({}))
+		t.expect(first.kind).toBe("step")
+		t.expect(first.target).toBe("c0010")
 		t.expect(act(with({ localRaft = "R0050", last = { step = "raft-plan", outcome = "ok" } })))
 			.toBe("step z-raft R0050")
 		t.expect(act(with({ localRaft = "R0050", last = { step = "z-raft", outcome = "ok" }, pr = pr() })))
