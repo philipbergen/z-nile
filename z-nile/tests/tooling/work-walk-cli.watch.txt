@@ -1,5 +1,4 @@
 .gitignore
-pickman/.tracker/architecture.md
 scripts/tracker.sh
 z-nile/engine/board.luau
 z-nile/engine/depgraph.luau

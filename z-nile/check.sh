@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 # The repo gate (c0114: z-nile's), one per project (c0120). See z-nile/skills/zz-test/SKILL.md.
 #   z-nile/check.sh [--project <name>]... [--affected [--base REF] | --full | --slow | --static]
+#   z-nile/check.sh --suite harness|game|all|changed [--affected [--base REF] | --full | --static]   # c0083
 #   z-nile/check.sh [--project <name>]... --plan   # print what each stage reads, run nothing, write nothing
+# --suite runs one suite's projects: harness is the tooling's (z-nile), game is every game project's, all is no
+# narrowing at all (the bare gate, in every mode), and changed is the suite or suites whose files the change touches by
+# location (a game home's files the game's, every other path the harness's, a tracker document none). `harness` and
+# `game` narrow the static stages and the specs; `changed` narrows the specs of a --full run (the static stages keep
+# today's narrowing, so a root config still reruns every project's), and an --affected or --static run is the bare gate,
+# which already selects specs by the watch map. `--full --suite changed` is every spec of each suite the change touches.
+# --suite is refused beside --project and --slow, and with any other value, before any tool runs.
 # --affected selects specs from the change and runs every one (the slow tier excluded).
 # --full runs every fast-tier spec. --slow runs only z-nile's measured slow tier
 # (z-nile alone unless --project names another set). --static runs no specs.
@@ -56,6 +64,9 @@ mode=affected
 plan=
 base_args=()
 wanted=()
+suite=
+spec_wanted=()
+spec_narrow=
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --full) mode=full ;;
@@ -65,10 +76,25 @@ while [[ $# -gt 0 ]]; do
     --affected) mode=affected ;;
     --base) base_args=(--base "$2"); shift ;;
     --project) wanted+=("$2"); shift ;;
+    --suite)
+      case "${2:-}" in
+        harness | game | changed) suite=$2 ;;
+        all) suite= ;; # no narrowing: the bare gate in every mode
+        *) echo "check.sh: --suite takes harness, game, all or changed" >&2; exit 2 ;;
+      esac
+      shift ;;
     *) echo "unknown arg: $1" >&2; exit 2 ;;
   esac
   shift
 done
+if [[ -n $suite && ${#wanted[@]} -gt 0 ]]; then
+  echo "check.sh: --suite and --project cannot be combined" >&2
+  exit 2
+fi
+if [[ -n $suite && $mode == slow ]]; then
+  echo "check.sh: --suite and --slow cannot be combined" >&2
+  exit 2
+fi
 if [[ $mode == slow && ${#wanted[@]} -eq 0 ]]; then wanted=(z-nile); fi
 
 # The projects: name, home and root, one per line, from the registry's reader for the shell (z-nile/roots, c0114). A
@@ -92,9 +118,25 @@ if [[ ${#wanted[@]} -gt 0 ]]; then
   done
 fi
 narrow= # set: an empty wanted list means no project, not every project
+# --suite names the projects itself (z-nile/affected --suite, c0083). harness and game are the suite's projects for the
+# static stages and the specs; changed is the touched suites' projects for the specs of a --full run only.
+if [[ -n $suite ]]; then
+  suite_out=$(lune run z-nile/affected -- --suite "$suite" ${base_args[@]+"${base_args[@]}"}) || {
+    echo "check.sh: could not read the suite's projects" >&2
+    exit 1
+  }
+  while IFS= read -r line; do
+    [[ -n $line ]] && spec_wanted+=("$line")
+  done < <(printf '%s\n' "$suite_out")
+  if [[ $suite != changed || $mode == full ]]; then spec_narrow=1; fi
+  if [[ $suite != changed ]]; then
+    narrow=1
+    wanted=(${spec_wanted[@]+"${spec_wanted[@]}"})
+  fi
+fi
 # An affected or static run with no --project keeps the projects whose files changed. A path that forces every
 # project (zn, scripts/, the root configs) keeps them all. --full and an explicit --project are not narrowed.
-if [[ $mode == affected || $mode == static ]] && [[ ${#wanted[@]} -eq 0 ]]; then
+if [[ $mode == affected || $mode == static || ( $mode == full && $suite == changed ) ]] && [[ ${#wanted[@]} -eq 0 ]] && { [[ -z $suite ]] || [[ $suite == changed ]]; }; then
   static_out=$(lune run z-nile/affected -- --static ${base_args[@]+"${base_args[@]}"}) || {
     echo "check.sh: could not read which projects changed" >&2
     exit 1
@@ -105,6 +147,14 @@ if [[ $mode == affected || $mode == static ]] && [[ ${#wanted[@]} -eq 0 ]]; then
     while IFS= read -r line; do
       [[ -n $line ]] && wanted+=("$line")
     done < <(printf '%s\n' "$static_out")
+    # a --full --suite changed run also checks the static stages of the projects whose specs it runs
+    if [[ $suite == changed && $mode == full ]]; then
+      for s in ${spec_wanted[@]+"${spec_wanted[@]}"}; do
+        found=
+        for w in ${wanted[@]+"${wanted[@]}"}; do [[ $w == "$s" ]] && found=1; done
+        [[ -n $found ]] || wanted+=("$s")
+      done
+    fi
   fi
 fi
 picked() { # picked <name>: is the project in this run?
@@ -112,6 +162,13 @@ picked() { # picked <name>: is the project in this run?
   [[ ${#wanted[@]} -eq 0 ]] && return 0
   local w
   for w in "${wanted[@]}"; do [[ $w == "$1" ]] && return 0; done
+  return 1
+}
+
+spec_picked() { # spec_picked <name>: does the spec stage run this project's specs? (--suite narrows it, c0083)
+  [[ -z $spec_narrow ]] && return 0
+  local w
+  for w in ${spec_wanted[@]+"${spec_wanted[@]}"}; do [[ $w == "$1" ]] && return 0; done
   return 1
 }
 
@@ -216,6 +273,7 @@ if [[ -n $plan ]]; then
   [[ -n $go_build ]] && printf 'go build: znlive\n'
   for i in "${!names[@]}"; do
     picked "${names[$i]}" || continue
+    spec_picked "${names[$i]}" || continue
     [[ -d $(prefix "${homes[$i]}")tests ]] && printf 'specs: %s, from %s\n' "${names[$i]}" "${homes[$i]}"
   done
   [[ -z $go_fail ]] || exit 1 # the gate itself would fail here
@@ -355,7 +413,9 @@ run_specs() { # run_specs <home> [spec paths relative to the home]
   fi
 }
 for i in "${!names[@]}"; do
-  if [[ $mode != affected ]]; then
+  if [[ -n $spec_narrow ]]; then
+    spec_picked "${names[$i]}" || continue
+  elif [[ $mode != affected ]]; then
     picked "${names[$i]}" || continue
   fi
   n=${names[$i]} h=${homes[$i]}

@@ -1,6 +1,5 @@
 .gitignore
 .luaurc
-pickman/.tracker/architecture.md
 scripts/tracker.sh
 z-nile/engine/adapters.luau
 z-nile/engine/agentenv.luau
