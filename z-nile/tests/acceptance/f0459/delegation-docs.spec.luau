@@ -95,12 +95,12 @@ return t.spec("f0459 delegation docs", function(it)
 	)
 
 	it(
-		"AC7: the root .models.toml's comment states the lineup and the transcript, and no medium-effort id is left",
+		"AC7: the root .models.toml's comment states the lineup and the transcript, and no xhigh id is left",
 		function()
 			local text = read(".models.toml")
 			has(
 				text,
-				"# agy (Antigravity) runs xlight on Gemini 3.8 Flash, light on Gemini 4 Hydrogen, heavy on Gemini 4 Hydrogen at extra high",
+				"# agy (Antigravity) runs xlight on Gemini 3.8 Flash, light on Gemini 4 Hydrogen, heavy on Gemini 4 Neon (high), and",
 				".models.toml"
 			)
 			has(
@@ -110,7 +110,7 @@ return t.spec("f0459 delegation docs", function(it)
 			)
 			absent(text, "runs every Gemini model at medium effort", ".models.toml")
 			absent(text, "gemini-4-carbon-medium", ".models.toml")
-			absent(text, "gemini-4-neon-medium", ".models.toml")
+			absent(text, "gemini-4-hydrogen-xhigh", ".models.toml")
 		end
 	)
 

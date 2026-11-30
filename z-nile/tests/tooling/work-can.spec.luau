@@ -225,10 +225,10 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				capable = carbon,
 			})
 			t.expect(carbonNormal.action).toBe("final-review")
-			-- an activity with no dispatch step stays on the session's own model: approve is heavy (Hydrogen at extra high)
-			t.expect(has(carbon.lacks("approve", "normal"), "agy running gemini-4-hydrogen-xhigh")).toBe(true)
-			t.expect(workcan.of(root, "agy", "gemini-4-hydrogen-xhigh").lacks("approve", "normal")).toBe(nil)
-			-- an easy raft's final review is light (Neon high): Argon hands it on
+			-- an activity with no dispatch step stays on the session's own model: approve is heavy (Neon high)
+			t.expect(has(carbon.lacks("approve", "normal"), "agy running gemini-4-neon-high")).toBe(true)
+			t.expect(workcan.of(root, "agy", "gemini-4-neon-high").lacks("approve", "normal")).toBe(nil)
+			-- an easy raft's final review is light (Neon medium): Argon hands it on
 			local argonEasy = work.decide({
 				asked = "R0400",
 				rafts = { reviewable("R0400", "c0400", { level = "easy" }) },
@@ -618,7 +618,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			-- a review runs on Argon, which this session hands to ./zn dispatch: it is offered
 			t.expect(hydrogen.lacks("final-review", "normal")).toBe(nil)
 			-- idea has no dispatch step: it waits for agy on its own model
-			t.expect(has(hydrogen.lacks("idea", "normal"), "agy running gemini-4-hydrogen-xhigh")).toBe(true)
+			t.expect(has(hydrogen.lacks("idea", "normal"), "agy running gemini-3.8-flash-high")).toBe(true)
 			local argon = workerlive.capability(agyOn("gemini-4-argon-high"), layersOf)
 			t.expect(argon.lacks("final-review", "easy")).toBe(nil)
 			t.expect(argon.lacks("final-review", "normal")).toBe(nil)
@@ -644,9 +644,9 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			local claude = workerlive.capability(claudeEnv, layersOf)
 			t.expect(claude.lacks("final-review", "normal")).toBe(nil)
 			-- the registration's list: the same filter, or the problem and no list
-			local can, problem = workerlive.canFor("agy", agyOn("gemini-4-hydrogen-xhigh"), layersOf)
+			local can, problem = workerlive.canFor("agy", agyOn("gemini-4-neon-high"), layersOf)
 			t.expect(table.concat(can, ",")).toBe(
-				"idea/easy,idea/normal,idea/risky,design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky"
+				"design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky"
 			)
 			t.expect(problem).toBe(nil)
 			local none, why = workerlive.canFor("agy", agyOn(nil), layersOf)
@@ -672,9 +672,9 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			local _, _, none = workerlive.canFor("kimi", {}, layersOf)
 			t.expect(none).toBe(nil) -- one model: nothing is named
 			-- a model outside agy's table names none
-			local outside, why = workerlive.canFor("agy", agyOn("gemini-4-neon-medium"), layersOf)
+			local outside, why = workerlive.canFor("agy", agyOn("gemini-4-hydrogen-xhigh"), layersOf)
 			t.expect(#outside).toBe(0)
-			t.expect(has(why, "gemini-4-neon-medium is not a model of agy")).toBe(true)
+			t.expect(has(why, "gemini-4-hydrogen-xhigh is not a model of agy")).toBe(true)
 			-- the registration's arguments: agy's model is read (models.SESSION_READ), so it is sent bare (f0459); kimi's is
 			-- declared, and a CLI that names none sends no model
 			t.expect(
