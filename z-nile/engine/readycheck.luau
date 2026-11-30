@@ -15,7 +15,6 @@ local easy = require("./easy")
 local guesses = require("./guesses")
 local openlist = require("./openlist")
 local raftplan = require("./raftplan")
-local rounds = require("./rounds")
 local store = require("./store")
 
 local readycheck = {}
@@ -228,13 +227,6 @@ function readycheck.reason(r: Raft): (string?, boolean)
 		local _, levelBad = easy.raised(easy.reviewTexts(m.files))
 		if levelBad then
 			return `{m.id}: {levelBad}: fix the review's Level line before it is readied`, true
-		end
-		-- c0435: an easy ticket skips its design review only on the light path (where the final review stands in)
-		local front = (string.match(m.doc, "^%-%-%-\n(.-)\n%-%-%-") or "") .. "\n"
-		local risk = string.match("\n" .. front, "\nrisk:[ ]*([^\n]-)[ ]*\n")
-		if r.light ~= true and rounds.level(risk) == "easy" and not easy.hasDesignReview(m.files) then
-			return `{m.id} is easy with no design review, and it does not take the light path: it takes the full design path (z-design, a design review) before it is readied`,
-				true
 		end
 		local guessText = m.files[guesses.FILE]
 		if guessText then

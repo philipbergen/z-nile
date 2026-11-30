@@ -222,7 +222,7 @@ return t.spec("c0435: the easy path", function(it)
 	end)
 
 	it("the final review's text says it also judges the short note and may raise the level", function()
-		local text = work.lightNote("R0001")
+		local text = work.finalBrief("R0001")
 		t.expect(has(text, "short note")).toBe(true)
 		t.expect(has(text, "Level:")).toBe(true)
 	end)
@@ -278,7 +278,7 @@ return t.spec("c0435: the easy path", function(it)
 	)
 
 	it(
-		"c0435 review 2 F4: ready refuses an easy member with no design review unless it is the light path",
+		"c0458 (inverts c0435 review 2 F4): ready accepts an easy member with no design review, on the light path or not",
 		function()
 			local easyDoc = "---\nid: c0001\ndesign: ready\nrisk: easy\n---\n\n# c0001\n\n## Design\nD\n"
 			local function raftOf(isLight: boolean?, reviewed: boolean): readycheck.Raft
@@ -311,14 +311,14 @@ return t.spec("c0435: the easy path", function(it)
 					light = isLight,
 				}
 			end
-			t.expect(has((readycheck.reason(raftOf(nil, false))), "design review")).toBe(true)
+			t.expect((readycheck.reason(raftOf(nil, false)))).toBe(nil)
 			t.expect((readycheck.reason(raftOf(true, false)))).toBe(nil)
 			t.expect((readycheck.reason(raftOf(nil, true)))).toBe(nil)
 		end
 	)
 
 	it(
-		"c0435 review 2 F4: the walk sends an easy ticket that is not light and has no design review to draft",
+		"c0458 (inverts c0435 review 2 F4): the walk rafts an easy ticket that is not light and has no design review",
 		function()
 			local base: work.IssueFact = {
 				id = "c0001",
@@ -335,12 +335,11 @@ return t.spec("c0435: the easy path", function(it)
 				designReviewed = false,
 			}
 			local d = work.decide({ rafts = {}, issues = { base }, session = "s" })
-			t.expect(d.action).toBe("draft")
-			t.expect(has(d.why, "a dependency has not landed")).toBe(true)
+			t.expect(d.action).toBe("rafting")
 			local reviewed = table.clone(base)
 			reviewed.designReviewed = true
 			local r = work.decide({ rafts = {}, issues = { reviewed }, session = "s" })
-			t.expect(r.action ~= "draft").toBe(true)
+			t.expect(r.action).toBe("rafting")
 		end
 	)
 

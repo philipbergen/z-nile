@@ -26,6 +26,7 @@ local openlist = require("./openlist")
 local process = require("@lune/process")
 local projects = require("./projects")
 local raftcheck = require("./raftcheck")
+local reviewrec = require("./reviewrec")
 local rounds = require("./rounds")
 local roundscmd = require("./roundscmd")
 local runner = require("./runner")
@@ -333,14 +334,14 @@ local function walk(dir: string): { models.Layer }
 	end)
 end
 
--- f0420 step 3: whether this step is the final review of a raft that took the light path and has had no code review:
--- the only review its code gets (so the prompt says so, and it never runs on the model that wrote the code).
-function dispatcher.lightFinal(step: string, mode: string?, id: string): boolean
+-- c0458 (R0159 final-review-001 F8): why a raft readied as light is not light at its tip, for its final review's prompt;
+-- nil for any other step, a raft not marked light, or one that still is light. The one reader is lightgit.of.
+function dispatcher.lapsedFinal(step: string, mode: string?, id: string): string?
 	if step ~= "zz-review" or mode ~= "final" or not store.isRaftId(id) then
-		return false
+		return nil
 	end
 	local verdict = require("./lightgit").of(store.get(id))
-	return verdict.light and not verdict.reviewed
+	return if verdict.claimed and not verdict.light then verdict.why else nil
 end
 
 -- The dispatcher's settings for an item, from its own walk; any error means no auto-merge (fail closed).
@@ -363,7 +364,7 @@ end
 -- Records the rows the step's attempts spent: on the item now when its spend may be written (backlog), else kept in
 -- pending for the next legal point (a run's rows after its merge). Minutes (the user's G13, 2026-10-25, "Dispatcher row
 -- 0 min", read with "Yes, reviewers keep minutes"): an author step's rows record 0, since its skill records its own;
--- a review's rows record the attempt's wall minutes, since no skill records a reviewer's. A code or stream review's
+-- a review's rows record the attempt's wall minutes, since no skill records a reviewer's. A final review's
 -- spend is one printed `record:` line for the author's `./zn commit`, and one line in the author's measure
 -- buffer (the author's commit folds it). Tokens are the attempts summed, under the model of the attempt that
 -- did the review (the last that spent tokens). The dispatch branch is not given this row.
@@ -518,7 +519,6 @@ local function record(
 	attempts: { Attempt },
 	note: string,
 	reviewer: boolean,
-	stream: boolean,
 	cwd: string
 )
 	if phase == "code-review" then
@@ -541,11 +541,7 @@ local function record(
 			end
 		end
 		if model then
-			print(
-				`record: ./zn commit -m "{id}: {note}" --phase code-review --model {model}{if stream
-					then ` --issue {id}`
-					else ""}`
-			)
+			print(`record: ./zn commit -m "{id}: {note}" --phase code-review --model {model}`)
 			local flags: { string } = {}
 			if not sawWall then
 				table.insert(flags, "wall")
@@ -930,6 +926,7 @@ export type Pick = {
 	refusal: string?,
 	settings: models.Settings,
 	author: string?,
+	sameModel: boolean?, -- the review runs on a model that wrote the text (allowed, not preferred); nil when no writer is known
 	note: string?,
 }
 
@@ -960,52 +957,19 @@ function dispatcher.explicitCli(): string?
 	return if named ~= nil and named ~= "" then named else nil
 end
 
--- The spend phase of the activity that wrote what `activity` reviews (design-review reads the prep rows, a code or final
--- review the build rows); nil for an activity that reviews nothing.
-local WRITER_PHASE: { [string]: string } = {
-	["design-review"] = "prep",
-	["raft-review"] = "prep",
-	["code-review"] = "build",
-	["final-review"] = "build",
-}
-
 -- The models that wrote the text `activity` reviews, each once: the `model` of every spend row of the item in the writer's
--- phase (spend.rowsIn; a raft's build rows are its members'), and for a code or final review every model of the item's
--- z-run in the dispatcher's own state (its deliver rows stay pending there until the item is done). Returns the models
+-- phase (reviewrec.spendWriters: a raft's build rows are its members'), and for a code or final review every model of the
+-- item's z-run in the dispatcher's own state (its deliver rows stay pending there until the item is done). Returns the models
 -- and, when none is known, why.
 function dispatcher.writerModels(item: store.Item, activity: string, cwd: string): ({ string }, string?)
-	local phase = WRITER_PHASE[activity]
+	local phase = reviewrec.WRITER_PHASE[activity]
 	if phase == nil then
 		return {}, nil
 	end
-	local spend = require("./spend")
-	local found: { string } = {}
+	local found, unread = reviewrec.spendWriters(item, phase, cwd)
 	local function add(model: string?)
 		if model ~= nil and model ~= "" and not table.find(found, model) then
 			table.insert(found, model)
-		end
-	end
-	local problems: { string } = {}
-	local ok, got = pcall(function(): { string }
-		local owners: { store.Item } = { item }
-		if item.kind == "raft" and phase == "build" then
-			owners = store.members(item.id)
-		end
-		local seen: { string } = {}
-		for _, owner in owners do
-			for _, row in spend.rowsIn(`{cwd}/{owner.dir}`) do
-				if row.phase == phase and row.model ~= nil and row.model ~= "" then
-					table.insert(seen, row.model)
-				end
-			end
-		end
-		return seen
-	end)
-	if not ok then
-		table.insert(problems, `the spend rows of {item.id} could not be read ({tostring(got)})`)
-	else
-		for _, model in got :: { string } do
-			add(model)
 		end
 	end
 	if phase == "build" and selectedCtx ~= nil then
@@ -1024,23 +988,23 @@ function dispatcher.writerModels(item: store.Item, activity: string, cwd: string
 		end
 	end
 	if #found == 0 then
-		if #problems == 0 then
-			local where = if phase == "build"
+		if unread ~= nil and string.find(unread, "could not be read", 1, true) then
+			return found, unread
+		end
+		return found,
+			if phase == "build"
 				then `{item.id} has no build spend row with a model and no z-run row in the dispatcher's state`
 				else `{item.id} has no {phase} spend row with a model`
-			table.insert(problems, where)
-		end
-		return found, problems[1]
 	end
 	return found, nil
 end
 
 -- The step's pick: the activity the skill (and review mode) runs, the risk level of its item (the item's own `risk:`, a
 -- raft's its members' highest, normal for a ticket's idea), the one CLI that runs it (`--cli`, then ZN_CLI, or nested the
--- top run's choice, then on a legacy walk the role's own CLI), and that CLI's spec for it. A reviewer is refused on every
--- model that wrote the text. The final review of a raft that took the light path is its only review, so it never runs on
--- the model that wrote the code.
-function dispatcher.resolve(skill: string, id: string, project: string?, mode: string?, light: boolean?): Pick
+-- top run's choice, then on a legacy walk the role's own CLI), and that CLI's spec for it. A reviewer on a model that wrote
+-- the text is allowed, not preferred: the pick says so (`sameModel`) and the record carries it. c0458: the final review is
+-- every raft's one review.
+function dispatcher.resolve(skill: string, id: string, project: string?, mode: string?): Pick
 	local activity = models.activityFor(skill, mode)
 	if not activity then
 		error(`{skill} is not a model step`, 0)
@@ -1073,28 +1037,20 @@ function dispatcher.resolve(skill: string, id: string, project: string?, mode: s
 	end
 	local authors: { string } = {}
 	local note: string? = nil
+	local guessed: string? = nil
 	if item ~= nil then
 		local found, why = dispatcher.writerModels(item, activity, cwd)
 		authors = found
-		if why ~= nil and WRITER_PHASE[activity] ~= nil then
-			note = `the writer's model could not be read ({why}): the reviewer is not checked against it`
+		if why ~= nil and reviewrec.WRITER_PHASE[activity] ~= nil then
+			note = `the writer's model could not be read ({why}): same-model is not reported`
 		end
-		-- a light raft's final review: the model that wrote the code is the one the build rows name, else what the
-		-- configuration gives `code` on this CLI
-		if light == true and activity == "final-review" and #authors == 0 then
-			local code = models.resolveActivity(layers, cli :: string, "code", level, nil)
-			if code ~= nil then
-				table.insert(authors, if models.config(layers).legacy then models.id(code) else code.model)
-			end
+		-- a final review: the model that wrote the code is the one the build rows name; with no row, the configuration's
+		-- `code` on this CLI is only a guess, and no same-model fact rests on it
+		if activity == "final-review" and #authors == 0 then
+			guessed = models.builderGuess(layers, cli :: string, level)
 		end
 	end
-	local spec, why = models.resolveActivity(layers, cli :: string, activity, level, authors[1])
-	for i = 2, #authors do
-		if spec == nil then
-			break
-		end
-		spec, why = models.resolveActivity(layers, cli :: string, activity, level, authors[i])
-	end
+	local spec, why = models.resolveReview(layers, cli :: string, activity, level, authors, nil)
 	return {
 		activity = activity,
 		level = level,
@@ -1102,7 +1058,8 @@ function dispatcher.resolve(skill: string, id: string, project: string?, mode: s
 		spec = spec,
 		refusal = if spec == nil then models.refusal(layers, cli :: string, activity, level, why) else nil,
 		settings = models.settings(layers),
-		author = authors[1],
+		author = authors[1] or guessed,
+		sameModel = if #authors > 0 and spec ~= nil then spec.sameAsAuthor == true else nil,
 		note = note,
 	}
 end
@@ -1145,9 +1102,7 @@ function dispatcher.modelStep(
 ): string
 	local mode = opts["--mode"] and opts["--mode"][1]
 	local project = opts["--project"] and opts["--project"][1]
-	-- f0420 step 3: the final review of a raft that took the light path is its only review, never on the code's model
-	local lightFinal = dispatcher.lightFinal(step, mode, id)
-	local picked = dispatcher.resolve(step, id, project, mode, lightFinal)
+	local picked = dispatcher.resolve(step, id, project, mode)
 	local tries: { models.Spec } = if picked.spec then { picked.spec :: models.Spec } else {}
 	if picked.note then
 		print(`dispatch: {picked.note}`)
@@ -1182,20 +1137,11 @@ function dispatcher.modelStep(
 		end
 		promptPath = out
 	end
-	-- a stream review's raft folder (repository-relative). One round: a second file is refused where the review lands.
-	local streamDir: string? = nil
-	if step == "zz-review" and mode == "stream" and id ~= "" then
-		local raftId = store.readFront(store.get(id).doc).raft
-		if not raftId or raftId == "" then
-			error(`{id} has no raft: a stream review lands in its raft's folder`, 0)
-		end
-		streamDir = store.get(raftId).dir
-	end
-	-- f0421: where the item's review stands (roundscmd.stepFor reads it). A design, code or final review has rounds up to
-	-- the maximum its level and the pinned main's [rounds] allow; raft and stream mode keep one review per record (nil). A
-	-- bad risk: or a bad [rounds] raises before any CLI starts.
+	-- f0421: where the item's review stands (roundscmd.stepFor reads it). A design or final review has rounds up to the
+	-- maximum its level and the pinned main's [rounds] allow; raft mode keeps one review per record (nil). A bad risk: or a
+	-- bad [rounds] raises before any CLI starts.
 	local function roundStep(): rounds.Step?
-		if mode == "raft" or streamDir then
+		if mode == "raft" then
 			return nil
 		end
 		local item = store.get(id)
@@ -1214,11 +1160,10 @@ function dispatcher.modelStep(
 		worktree = cwd,
 		stateDir = stateDir,
 		promptPath = promptPath,
-		streamWorktree = if streamDir then `{ctx.mainRoot()}/.worktree/ws-{id}` else nil,
 		description = opts["--description"] and opts["--description"][1],
 		project = project,
 		round = if roundNow and roundNow.kind == "file" then roundNow.number else nil,
-		light = lightFinal,
+		lapsed = dispatcher.lapsedFinal(step, mode, id),
 	})
 	local attempts: { Attempt } = {}
 	local function refused(spec: models.Spec, why: string)
@@ -1273,6 +1218,11 @@ function dispatcher.modelStep(
 		-- the CLI that runs this step: a `./zn model` or a nested dispatch in it reads it (f0421 step 6)
 		ZN_CLI = picked.cli,
 	}
+	-- f0459: no session's variable reaches a step from the shell that started it (an agy session's conversation would
+	-- otherwise be read as the step's): the CLI that runs the step sets its own for what it starts
+	for _, pair in require("./modelcmd").SESSION_VARS do
+		env[pair[1]] = ""
+	end
 	-- the choice the person made for this run (--cli, or ZN_CLI) goes down to a review the step starts
 	local chosen = dispatcher.explicitCli()
 	if chosen then
@@ -1283,19 +1233,12 @@ function dispatcher.modelStep(
 			env[k] = v
 		end
 	end
-	-- where a dispatched review lands: the mode's folder (the item's; a stream review's raft's) and file name
+	-- where a dispatched review lands: the item's folder and the mode's file name
 	type Landing = { dir: string, prefix: string, note: string }
 	local land: Landing? = nil
 	if step == "zz-review" and id ~= "" then
-		if streamDir then
-			land = { dir = streamDir, prefix = `stream-review-{id}-`, note = "stream-review-" }
-		else
-			local prefix = if mode == "code"
-				then "review-"
-				elseif mode == "final" then "final-review-"
-				else "design-review-"
-			land = { dir = store.get(id).dir, prefix = prefix, note = prefix }
-		end
+		local prefix = if mode == "final" then "final-review-" else "design-review-"
+		land = { dir = store.get(id).dir, prefix = prefix, note = prefix }
 	end
 	local outcome = "failed"
 	fs.writeDir(stateDir)
@@ -1616,18 +1559,11 @@ function dispatcher.modelStep(
 		end
 	end
 	local note = reviewNote or `dispatch {step}`
+	if picked.sameModel == true and picked.spec ~= nil and picked.spec.writer ~= nil then
+		note = `{note} {reviewrec.note(picked.spec.writer :: string)}`
+	end
 	if target ~= "" then
-		record(
-			ctx,
-			st,
-			target,
-			dispatch.phaseOf(step, mode),
-			attempts,
-			note,
-			step == "zz-review",
-			mode == "stream",
-			cwd
-		)
+		record(ctx, st, target, dispatch.phaseOf(step, mode), attempts, note, step == "zz-review", cwd)
 	end
 	-- a step that refuses before any CLI is tried (no credential) still has to name itself, or the chain
 	-- reads no last step and runs it again
@@ -2443,7 +2379,7 @@ function mainInner(ctx: Ctx, pos: { string }, opts: { [string]: { string } }): n
 	local first = pos[1] and dispatch.stepKey(pos[1]) -- c0436: z-code and z-idea mean the stored keys z-run and z-ticket
 	if not first then
 		ctx.fail(
-			'usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|code|raft|stream] | stop|retry|status <id>'
+			'usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final] | stop|retry|status <id>'
 		)
 	end
 	if first == "vet" then
@@ -2603,18 +2539,27 @@ function dispatcher.oneStep(
 		if s.kind == "script" then
 			print(`run={table.concat(dispatch.scriptArgv(step, id), " ")}`)
 		else
-			local lightFinal = dispatcher.lightFinal(step, mode, id)
-			local resolved = dispatcher.resolve(step, id, nil, mode, lightFinal)
+			local resolved = dispatcher.resolve(step, id, nil, mode)
 			for _, line in dispatch.describe(resolved.spec, resolved.refusal) do
 				print(line)
 			end
 			if resolved.note then
 				print(`note: {resolved.note}`)
 			end
-			if lightFinal then
+			if resolved.sameModel ~= nil then
+				local writer = if resolved.spec ~= nil and resolved.spec.writer ~= nil
+					then ` writer={resolved.spec.writer}`
+					else ""
+				print(`same-model={if resolved.sameModel then "yes" else "no"}{writer}`)
+			end
+			if step == "zz-review" and mode == "final" then
 				print(
-					`light path: this final review is the only review of {id}; it never runs on {resolved.author or "?"}, the model that wrote the code`
+					`final review: the one review of {id}; another model than {resolved.author or "?"}, the model that wrote the code, is preferred`
 				)
+				local lapsed = dispatcher.lapsedFinal(step, mode, id)
+				if lapsed then
+					print(`final review: {id} was readied as light and is not light at its tip: {lapsed}`)
+				end
 			end
 		end
 		return 0

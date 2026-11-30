@@ -29,7 +29,6 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 		holder = "",
 		since = "",
 		stacked = false,
-		codeReview = "none",
 		finalReview = "none",
 		trace = false,
 		traceOk = false,

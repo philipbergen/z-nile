@@ -34,7 +34,7 @@ max_tokens = 5000
 effort = "xhigh"
 fallbacks = []
 
-[roles.code-review]
+[roles.final-review]
 model = "claude-opus-5-5"
 cli = "claude"
 runtime = "claude-cli"
@@ -223,8 +223,8 @@ return t.spec("d0415 dispatched reviews: filing, refusing, keeping and recording
 		function()
 			local dir = `{wt}/pickman/.tracker/issues/c0010`
 			fs.writeFile(`{dir}/design-review-001.md`, "# Review\n\nVerdict: approve\n")
-			fs.writeFile(`{dir}/review-001.md`, "# Review\n\nVerdict: approve\n")
-			for _, mode in { "design", "code" } do
+			fs.writeFile(`{dir}/final-review-001.md`, "# Review\n\nVerdict: approve\n")
+			for _, mode in { "design", "final" } do -- c0458: code mode is gone; the final review keeps the rule
 				reviewer(FOLD, "never")
 				local r = znIn({ "dispatch", "zz-review", "c0010", "--mode", mode })
 				t.expect(r.ok).toBe(false)

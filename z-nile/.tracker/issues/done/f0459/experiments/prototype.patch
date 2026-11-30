@@ -1,0 +1,1317 @@
+diff --git a/.models.toml b/.models.toml
+index 04f5f677e..1f317e6a7 100644
+--- a/.models.toml
++++ b/.models.toml
+@@ -123,24 +123,27 @@ max_calls = 200
+ max_minutes = 240
+ [clis.kimi]
+ heavy = { model = "kimi-code-k3.1-pro" }
+-# agy (Antigravity) writes with Gemini 4 Neon, reviews with Gemini 4 Argon (owner, 2026-11-24), runs ultra on Gemini 4 Carbon
+-# (owner, 2026-11-26), and runs every Gemini model at medium effort (owner, 2026-11-27): its ids carry the effort, so none is set.
++# agy (Antigravity) runs xlight on Gemini 3.8 Flash, light on Gemini 4 Hydrogen, heavy on Gemini 4 Hydrogen at extra high
++# effort and ultra on Gemini 4 Carbon, and reviews with Gemini 4 Neon (light) and Gemini 4 Argon (heavy), every other one at
++# high effort (f0459): its ids carry the effort, so none is set.
+ # A CLI may add a `review` sub-table of the same aliases: design-review, raft-review, final-review and idea-challenge
+ # take an alias from it when it defines that alias (else the plain one), and every other activity ignores it. A closer file's
+ # `review` table merges per alias, as the plain aliases do. `[clis.agy.review]` sets light and heavy, so ultra reviews (idea-challenge
+-# and the reviews of risky tickets, the final review of a risky raft included) resolve `[clis.agy]`'s ultra (`gemini-4-carbon-medium`). agy runs several models and a
+-# session runs one: it names its own in ZN_MODEL.
++# and the reviews of risky tickets, the final review of a risky raft included) resolve `[clis.agy]`'s ultra (`gemini-4-carbon-high`).
++# agy runs several models and a session runs one: z-nile reads the session's model from the transcript.jsonl that
++# ANTIGRAVITY_CONVERSATION_ID names, and an interactive agy session hands an activity on another of agy's models to
++# `./zn dispatch <step> <id> --cli agy`.
+ # A review on another
+ # model than the one that wrote the text is preferred, but its own model is allowed (owner, 2026-11-24): `./zn model <review> --for
+ # <id>` says `same-model=yes` when it happens, and the review's record carries it.
+ [clis.agy]
+-xlight = { model = "gemini-4-neon-medium" }
+-light = { model = "gemini-4-neon-medium" }
+-heavy = { model = "gemini-4-neon-medium" }
+-ultra = { model = "gemini-4-carbon-medium" }
++xlight = { model = "gemini-3.8-flash-high" }
++light = { model = "gemini-4-hydrogen-high" }
++heavy = { model = "gemini-4-hydrogen-xhigh" }
++ultra = { model = "gemini-4-carbon-high" }
+ [clis.agy.review]
+-light = { model = "gemini-4-argon-medium" }
+-heavy = { model = "gemini-4-argon-medium" }
++light = { model = "gemini-4-neon-high" }
++heavy = { model = "gemini-4-argon-high" }
+ 
+ [activities.idea]
+ max_tokens = 300000
+diff --git a/AGENTS.md b/AGENTS.md
+index 28fb09c86..f7cee8aa9 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -4,7 +4,7 @@ A first-person Pac-Man clone for Roblox, built with Rojo, strict Luau, and Lune
+ 
+ **Non-negotiable:** no code without a tracker issue, and work is done only when its `check.sh` passes. **Every change is made in a git worktree under `.worktree/` and lands by pull request** (a capture lands with `./zn land`, after a local full gate); the main checkout is never edited, except by `./zn` itself (`ready`, `stop`, `sync`, and the board refresh after every publish or `land`), which only fast-forwards it, clears ignored files from item folders that left it, and writes ignored files (`prompt.md`, `.cache/board.html`, the dispatcher's run state in `.cache/dispatch/`, who carries what in `.cache/work/`, the approval runs in `.cache/approve/`, the built live daemon in `.cache/bin/`, its Go build cache in `.cache/go-build/`, its state in `.cache/live/`, the watch net's lock, rerun request and each kick's log, ready, exit and pid files in `.cache/watch-net/`, written by `./zn watch-kick` and `./zn watch-net` from any worktree) (zz-rules skill, Worktrees and Landing a change). Start execution with `/z-code <R-id>` in a session in the main checkout: that is z-work with that raft named (`./zn work <R-id>`), which delivers it and every raft it depends on. With no raft named, run `./zn work`: the worker also designs and rafts, on recorded guesses (`./zn guesses`), and nothing unapproved lands. The unattended launcher stays `./zn dispatch <id>` (zz-rules skill, Dispatch; `.models.toml` names the models). Before doing anything, read the skill that applies. The skills hold all the rules.
+ 
+-**Subagents:** don't use `fork` subagents. In an interactive session, an activity (a design, a review, a layer) runs on the model `./zn model <activity> --for <id>` prints, never on whatever model this session is: on exit 0 start one plain subagent (general-purpose) for that activity, in Claude Code with its `subagent=` word as `model`, its `effort=` value and a full brief, and don't do the activity yourself (a CLI with no subagent mechanism runs it in the session, and only when the line's model is the session's own; `./zn model` is then a check; a line with `subagent=-` cannot be started as a subagent, so treat it as exit 1). The answer to a review (`design-answer`, `final-answer`), `trace` and `fix` use the writer's model, and a raft's design is the activity `raft`: ask `./zn model` for each by that name. Any other subagent uses `./zn model light`. A dispatched run is already on its model and starts subagents only as its skill says. A CLI whose table holds several models (agy) is told which one its session runs by `ZN_MODEL`, which the person sets when starting the CLI: an agent never sets or changes `ZN_MODEL`, and the registration records it, marked `(declared)`. That record is a check of the variable, not a lock: it does not cover `ZN_WORKER`, `ZN_WORKER_PID`, `ZN_CLI`, `ZN_DISPATCH` or the CLIs' session variables, which are the person's and the dispatcher's to set, never an agent's. On exit 1 don't do the activity: print the "waiting for a worker with ..." line the command gave, stop, and tell the person that a worker whose CLI has that model must take it; on exit 2 stop and show the error.
++**Subagents:** don't use `fork` subagents. In an interactive session, an activity (a design, a review, a layer) runs on the model `./zn model <activity> --for <id>` prints, never on whatever model this session is: on exit 0 start one plain subagent (general-purpose) for that activity, in Claude Code with its `subagent=` word as `model`, its `effort=` value and a full brief, and don't do the activity yourself (a CLI with no subagent mechanism runs it in the session, and only when the line's model is the session's own; `./zn model` is then a check; a line with `subagent=-` cannot be started as a subagent, so treat it as exit 1). The answer to a review (`design-answer`, `final-answer`), `trace` and `fix` use the writer's model, and a raft's design is the activity `raft`: ask `./zn model` for each by that name. Any other subagent uses `./zn model light`. A dispatched run is already on its model and starts subagents only as its skill says. A CLI whose table holds several models (agy) runs one per session, and z-nile reads which one from the session's own transcript (the `transcript.jsonl` that `ANTIGRAVITY_CONVERSATION_ID` names): nobody declares it. When an interactive agy session's line ends `run=dispatch`, the activity runs on another of agy's models: hand it to `./zn dispatch <step> <id> --cli agy` (the line the command printed on stderr, after doing what it names first, the commit of the worktree's draft and the claim to give back, when it names them), run it in the background, follow it with `./zn dispatch status <id>` and report how it ended; a step that stops at `questions.md`, or a dispatch refused for want of the agent's credential, goes to the person as it stands. `./zn status <id> preparing`, `status <id> prepared`, `commit`, `finish` and `done` refuse an agy session whose transcript's model is not the one the activity they record needs, and print the dispatch line to run instead. That guard is a check of the environment, not a lock: it does not cover `ZN_WORKER`, `ZN_WORKER_PID`, `ZN_CLI`, `ZN_DISPATCH` or the CLIs' session variables, which are the person's and the dispatcher's to set, never an agent's. On exit 1 don't do the activity: print the "waiting for a worker with ..." line the command gave, stop, and tell the person that a worker whose CLI has that model must take it; on exit 2 stop and show the error.
+ 
+ **Processes:** Run every probe, experiment, loop and background command you start yourself (anything that is not the gate, a check, a `./zn` command or the spec runner) through `./zn run --time <seconds> -- <command>`: it stops at its limit, when it ends and when you do. A PreToolUse hook refuses a bare `lune run` of a probe, a loop that never ends and a background job nothing bounds, and `./zn reap` stops what still leaks. A `/clear` ends the background commands of the conversation it clears (the SessionEnd hook stops its tool shells). A subagent stays open while its background commands run, and a command it started stops at its own `./zn run` limit (at most an hour) or at the session's end; the session-end reaper catches anything left. The zz-test skill's "Bounded commands" has the rest.
+ 
+diff --git a/z-nile/engine/adapters.luau b/z-nile/engine/adapters.luau
+index 2983433d1..2251ffacc 100644
+--- a/z-nile/engine/adapters.luau
++++ b/z-nile/engine/adapters.luau
+@@ -69,6 +69,9 @@ adapters.QUOTA = {
+ 	"status 429",
+ 	"error 429",
+ 	"http 429",
++	-- agy's own words (the 1.5.7 binary's QUOTA_RE; f0459 takes c0175's agy part): no real exhausted quota was recorded
++	"resource_exhausted",
++	"exhausted your capacity",
+ }
+ -- What a CLI prints while it waits for quota instead of failing: a stall after one of these is a quota failure.
+ adapters.WAITING = { "retrying in", "retry in", "waiting for", "try again", "resets at", "reset at" }
+@@ -414,6 +417,83 @@ local function agentFeed(acc: Acc, line: string)
+ 	end
+ end
+ 
++-- agy's usage object: input + output (output holds the thinking tokens), cache reads left out.
++local function agyUsage(u: any): number
++	if type(u) ~= "table" then
++		return 0
++	end
++	return num(u.input_tokens) + num(u.output_tokens)
++end
++
++-- agy 1.5.7 and 1.5.19 (c0175 E1, f0459 E5): `step_update` events (a tool or subagent step is ACTIVE, then DONE; an
++-- agent_response step carries `usage` when DONE) and a final `result` with the total. An error is a `result` whose status
++-- is not SUCCESS, with `error`.
++local function agyFeed(acc: Acc, line: string)
++	acc.note = ""
++	local j = decode(line)
++	if not j then
++		acc.cliText = line
++		return
++	end
++	if j.event == "init" then
++		if type(j.conversation_id) == "string" and j.conversation_id ~= "" then
++			acc.session = j.conversation_id
++		end
++	elseif j.event == "step_update" and type(j.step_update) == "table" then
++		local u = j.step_update
++		if type(u.conversation_id) == "string" and u.conversation_id ~= "" and acc.session == nil then
++			acc.session = u.conversation_id
++		end
++		local key = `step{tostring(u.step_index)}`
++		if u.step_type == "tool" or u.step_type == "subagent" then
++			if u.state == "ACTIVE" then
++				acc.open[key] = true
++				local name = if type(u.tool_name) == "string" and u.tool_name ~= ""
++					then u.tool_name
++					else "tool"
++				local params = if type(u.tool_info) == "table" then u.tool_info.parameters else nil
++				local target = targetOf(params)
++				if target == "" and type(params) == "table" then
++					for _, k in { "CommandLine", "AbsolutePath", "TargetFile", "Query", "Url" } do
++						if type(params[k]) == "string" and params[k] ~= "" then
++							target = words(params[k], 72)
++							break
++						end
++					end
++				end
++				acc.note = if target ~= "" then `{name} {target}` else name
++			else
++				acc.open[key] = nil
++			end
++		elseif u.state == "DONE" and type(u.usage) == "table" then
++			-- one count per step, however often its event repeats
++			acc.byMessage[key] = agyUsage(u.usage)
++			sumLive(acc)
++		end
++	elseif j.event == "result" and type(j.result) == "table" then
++		local r = j.result
++		if type(r.conversation_id) == "string" and r.conversation_id ~= "" and acc.session == nil then
++			acc.session = r.conversation_id
++		end
++		if type(r.usage) == "table" then
++			local n = agyUsage(r.usage)
++			if n > 0 then
++				acc.final = n
++			end
++		end
++		if r.status ~= "SUCCESS" then
++			local text = if type(r.error) == "string" and r.error ~= ""
++				then r.error
++				else tostring(r.finished_reason or r.status or "error")
++			acc.errorText = text
++			acc.cliText = text
++			if mentions(text, adapters.QUOTA) then
++				acc.quota = text
++			end
++		end
++	end
++end
++
+ -- claude's own sandbox off, whatever the user's settings say, so the gate's jail can engage inside the step
+ -- (programme review E6; macOS can't nest sandboxes)
+ adapters.CLAUDE_SETTINGS = '{"sandbox":{"enabled":false}}'
+@@ -502,6 +582,24 @@ local ADAPTERS: { [string]: Adapter } = {
+ 		end,
+ 		feed = kimiFeed,
+ 	},
++	["agy-cli"] = {
++		cli = "agy",
++		runtime = "agy-cli",
++		callCapped = false,
++		argv = function(r: Request): { string }
++			return withEffort({
++				"agy",
++				"-p",
++				r.prompt,
++				"--output-format",
++				"stream-json",
++				"--model",
++				r.model,
++				"--dangerously-skip-permissions",
++			}, "--effort", r.effort)
++		end,
++		feed = agyFeed,
++	},
+ 	["cursor-cli"] = {
+ 		cli = "agent",
+ 		runtime = "cursor-cli",
+diff --git a/z-nile/engine/dispatcher.luau b/z-nile/engine/dispatcher.luau
+index 1771fe439..112cc8e11 100644
+--- a/z-nile/engine/dispatcher.luau
++++ b/z-nile/engine/dispatcher.luau
+@@ -1218,6 +1218,11 @@ function dispatcher.modelStep(
+ 		-- the CLI that runs this step: a `./zn model` or a nested dispatch in it reads it (f0421 step 6)
+ 		ZN_CLI = picked.cli,
+ 	}
++	-- f0459: no session's variable reaches a step from the shell that started it (an agy session's conversation would
++	-- otherwise be read as the step's): the CLI that runs the step sets its own for what it starts
++	for _, pair in require("./modelcmd").SESSION_VARS do
++		env[pair[1]] = ""
++	end
+ 	-- the choice the person made for this run (--cli, or ZN_CLI) goes down to a review the step starts
+ 	local chosen = dispatcher.explicitCli()
+ 	if chosen then
+diff --git a/z-nile/engine/main.luau b/z-nile/engine/main.luau
+index a2d8eb6a6..a0769ff65 100644
+--- a/z-nile/engine/main.luau
++++ b/z-nile/engine/main.luau
+@@ -1999,6 +1999,9 @@ function cmd.status(pos: { string })
+ 			`status {id} prepared: not yet available in a host repository (it edits tracked files in zn's worktree, and the tracker merge that would carry them is not built yet)`
+ 		)
+ 	end
++	if to == "preparing" or to == "prepared" then -- f0459: the lifecycle model guard (engine/modelguard.luau)
++		require("./modelcmd").guard(if store.isRaftId(id) then `status-raft-{to}` else `status-{to}`, id)
++	end
+ 	setStatus(id, to)
+ end
+ 
+@@ -4277,6 +4280,7 @@ function cmd.finish(pos: { string })
+ 		fail(`finish {id} on its layer branch (this is {branch})`)
+ 	end
+ 	local layer = parsed :: stack.Layer
++	require("./modelcmd").guard("finish", id) -- f0459: the lifecycle model guard
+ 	if hasOrigin() then
+ 		sh.git({ "fetch", "--quiet", "origin" })
+ 	end
+@@ -4380,7 +4384,7 @@ function cmd.finish(pos: { string })
+ 	sh.git({ "reset", "--soft", base })
+ 	-- The session running this command. The layer's base commit is not the span: it can predate the
+ 	-- session, and the project folder holds other sessions. A missing record stays unmeasured.
+-	local reading = sessionread.running()
++	local reading = sessionread.running(nil, require("./modelcmd").agySession(require("./modelcmd").envNow()))
+ 	print(`session: {reading.note}`)
+ 	local rowWritten = false
+ 	pcall(function()
+@@ -5017,6 +5021,22 @@ function cmd.commit(_pos: { string }, opts: { [string]: { string } })
+ 	end
+ 	local model = modelOption("commit", opts)
+ 	local raft = activeRaft()
++	-- f0459: the lifecycle model guard, before anything is staged: a layer's commit records its issue's code, a review's
++	-- file the final review, any other code-review commit the answer to it
++	do
++		local parsedLayer = stack.parse(sh.git({ "branch", "--show-current" }))
++		local onLayer = parsedLayer ~= nil and parsedLayer.raft == raft.id
++		local porcelain = sh.git({ "status", "--porcelain", "--untracked-files=all" })
++		-- a commit that adds a final review's file records that review, whatever its phase (design-review-002 F3)
++		local reviewFile = require("./modelguard").addedReview(porcelain)
++		local key = if reviewFile then "commit-final-review" else `commit-{phase}`
++		local layerIssue = if onLayer and reviewFile == nil then (parsedLayer :: stack.Layer).issue else nil
++		require("./modelcmd").guard(
++			key,
++			layerIssue or raft.id,
++			{ review = reviewFile, flag = model, raft = raft.id, phase = phase }
++		)
++	end
+ 	if phase == "code-review" and model ~= nil then
+ 		-- a review on the model that wrote the code is allowed, and the record says so (reviewrec, the one note)
+ 		local same = require("./reviewrec").noteFor(raft, "build", model, ".")
+@@ -5024,7 +5044,7 @@ function cmd.commit(_pos: { string }, opts: { [string]: { string } })
+ 			message = `{message} {same}`
+ 		end
+ 	end
+-	-- f0421 slice 3: a model the session only declared (ZN_MODEL) is marked on its row
++	-- f0421 slice 3: a model the engine neither read nor started is marked on its row
+ 	local declared = require("./modelcmd").declaredNote(model, process.env :: any)
+ 	if declared ~= nil then
+ 		message = `{message} {declared}`
+@@ -5434,6 +5454,7 @@ function cmd.done(pos: { string })
+ 	if raft.kind ~= "raft" or raft.state ~= "active" then
+ 		fail(`{raft.id} must be an active raft`)
+ 	end
++	require("./modelcmd").guard("done", raft.id) -- f0459: the lifecycle model guard
+ 	if sh.git({ "status", "--porcelain" }) ~= "" then
+ 		fail("commit everything first (./zn commit); done needs a clean tree")
+ 	end
+@@ -5666,7 +5687,7 @@ function cmd.done(pos: { string })
+ 		fs.removeFile(FOCUS_FILE)
+ 	end
+ 	local doneTracePath = `{store.dirFor("raft", "done", raft.id, raft.root)}/trace.md`
+-	local reading = sessionread.running()
++	local reading = sessionread.running(nil, require("./modelcmd").agySession(require("./modelcmd").envNow()))
+ 	local committed, commitErr = pcall(function()
+ 		recordAndCommit(
+ 			raft,
+@@ -7752,7 +7773,7 @@ function cmd.spend(pos: { string }, opts: { [string]: { string } })
+ 			openCells = if type(got.unmeasured) == "string" then got.unmeasured else ""
+ 		end
+ 	end
+-	-- f0421 slice 3: a model the session only declared (ZN_MODEL), and no session file read for this span, is marked on its row
++	-- f0421 slice 3: a model the engine neither read nor started, and no session file read for this span, is marked on its row
+ 	if not modelRead then
+ 		local declared = require("./modelcmd").declaredNote(modelId, process.env :: any)
+ 		if declared ~= nil then
+diff --git a/z-nile/engine/modelcmd.luau b/z-nile/engine/modelcmd.luau
+index 01d75d4c5..1bc1eff85 100644
+--- a/z-nile/engine/modelcmd.luau
++++ b/z-nile/engine/modelcmd.luau
+@@ -4,11 +4,14 @@
+ -- writes nothing. It reads `.models.toml` as pinned on origin/main (models.walkAt), as `./zn rounds`, the dispatcher and
+ -- `work next` do, to the item's folder with `--for`. Exit 0 prints the line, exit 1 means the CLI cannot deliver (stderr
+ -- says why and what is waiting), exit 2 is a usage or configuration error.
++local fs = require("@lune/fs")
++local modelguard = require("./modelguard")
+ local models = require("./models")
+ local process = require("@lune/process")
+ local reviewrec = require("./reviewrec")
+ local rounds = require("./rounds")
+ local roundscmd = require("./roundscmd")
++local sessionread = require("./sessionread")
+ local sh = require("../lib/sh")
+ local stdio = require("@lune/stdio")
+ local store = require("./store")
+@@ -50,15 +53,12 @@ function modelcmd.line(activity: string?, level: string?, spec: models.Spec, sam
+ 	return table.concat(fields, " ")
+ end
+ 
+--- The variable that names the model a session runs. Only a CLI with no subagents whose table holds several models reads it
+--- (agy runs Gemini 4 Neon to write and Gemini 4 Argon to review, but one session runs one model); the runner clears it
+--- (tests/lib/fence.luau CLI_VARS).
+-modelcmd.MODEL_VAR = "ZN_MODEL"
+ -- the CLIs that print the ids they run (`<cli> models`): a refusal names that command
+ local LISTS: { [string]: boolean } = { agent = true, agy = true, grok = true }
+ 
+--- The model this session runs, or nil, and the one plain line when it must be named and is not (or is not the CLI's).
+--- A CLI with one model, or with subagents, needs nothing: the variable is ignored.
++-- The model this session runs, or nil, and the one plain line when it must be known and cannot be (or is not the CLI's).
++-- A CLI with one model, or with subagents, needs nothing. agy's is read from its live transcript (f0459), so a /model
++-- change is seen at the next command; no variable names it.
+ function modelcmd.sessionModel(
+ 	env: { [string]: string? },
+ 	layers: { models.Layer },
+@@ -68,29 +68,19 @@ function modelcmd.sessionModel(
+ 		return nil, nil
+ 	end
+ 	local held = models.modelsOf(layers, cli)
+-	local named = env[modelcmd.MODEL_VAR]
+-	-- f0421 slice 3: the person names the model when they start the CLI; an agent never sets or changes the variable
+-	local which = if LISTS[cli]
+-		then `the id \`{cli} models\` prints for the model it runs`
+-		else "the id of the model it runs"
+-	local ask =
+-		`ask the person to start {cli} with {modelcmd.MODEL_VAR} set to {which} (an agent never sets or changes {modelcmd.MODEL_VAR})`
+-	if named == nil or named == "" then
+-		return nil, `{cli} runs more than one model ({table.concat(held, ", ")}): {ask}`
+-	end
+-	if named == "auto" then
++	if cli ~= "agy" then
+ 		return nil,
+-			`{modelcmd.MODEL_VAR} auto lets {cli} pick its own model, which nobody can name: ask the person to start {cli} on a named model, with {modelcmd.MODEL_VAR} set to {if LISTS[cli]
+-				then `the id \`{cli} models\` prints for it`
+-				else "its id"}`
++			`{cli} runs more than one model ({table.concat(held, ", ")}) and z-nile cannot read which one this session runs`
++	end
++	local named, why = sessionread.agyModel(env)
++	if named == nil then
++		return nil, `{cli} runs more than one model ({table.concat(held, ", ")}): {why}`
+ 	end
+ 	if not table.find(held, named) then
+-		-- review-005 F11: the way out names the table's own models, until S1b's four causes replace this line
+ 		return nil,
+-			`{modelcmd.MODEL_VAR} {named} is not a model of {cli} ({table.concat(held, ", ")}): ask the person to start {cli} on one of {table.concat(
+-				held,
+-				", "
+-			)}, or place the model in .models.toml (an agent never sets or changes {modelcmd.MODEL_VAR})`
++			`{named} is not a model of {cli} ({table.concat(held, ", ")}): switch this session with /model to one of them{if LISTS[cli]
++				then ` (\`{cli} models\` prints the ids)`
++				else ""}, or place the model in .models.toml`
+ 	end
+ 	return named, nil
+ end
+@@ -100,10 +90,11 @@ modelcmd.SESSION_VARS = {
+ 	{ "CLAUDE_CODE_SESSION_ID", "claude" },
+ 	{ "KIMI_SESSION_ID", "kimi" },
+ 	{ "GROK_SESSION_ID", "grok" },
++	{ "ANTIGRAVITY_CONVERSATION_ID", "agy" },
+ }
+ 
+ -- The CLI: `--cli`, then ZN_CLI, then the session's own variable (CLAUDE_CODE_SESSION_ID is claude, KIMI_SESSION_ID is
+--- kimi, GROK_SESSION_ID is grok). A CLI started from another's shell inherits that one's variable too, so with more than
++-- kimi, GROK_SESSION_ID is grok, ANTIGRAVITY_CONVERSATION_ID is agy). A CLI started from another's shell inherits that one's variable too, so with more than
+ -- one set the answer is a problem naming them, never a guess. Returns the CLI, or nil and why not.
+ function modelcmd.cliOf(flag: string?, env: { [string]: string? }): (string?, string?)
+ 	if flag ~= nil and flag ~= "" then
+@@ -133,10 +124,8 @@ function modelcmd.cliOf(flag: string?, env: { [string]: string? }): (string?, st
+ end
+ 
+ -- f0421 slice 3 (review-005 F4): the mark a row carries when the engine neither started nor read its model: the row's CLI is
+--- not one whose session file the engine reads (models.SESSION_READ) and no ./zn dispatch step started it. `(declared)`, or,
+--- when the row names another model than the one the session declared in ZN_MODEL, `(declared; the session declared
+--- ZN_MODEL=<id>)` (recorded, not refused: question 3 of the slice is the owner's). nil for a row whose CLI nothing names.
+--- `env` is the command's environment; `model` the row's, when it was not read from a session file.
++-- not one whose session file the engine reads (models.SESSION_READ) and no ./zn dispatch step started it. `(declared)`; nil
++-- for a row whose CLI nothing names. `env` is the command's environment; `model` the row's.
+ function modelcmd.declaredNote(model: string?, env: { [string]: string? }): string?
+ 	if model == nil or model == "" or (env.ZN_DISPATCH or "") ~= "" then
+ 		return nil
+@@ -145,27 +134,220 @@ function modelcmd.declaredNote(model: string?, env: { [string]: string? }): stri
+ 	if cli == nil or table.find(models.CLIS, cli) == nil or models.SESSION_READ[cli] then
+ 		return nil
+ 	end
+-	local named = env[modelcmd.MODEL_VAR]
+-	if named ~= nil and named ~= "" and string.lower(named) ~= string.lower(model) then
+-		return `(declared; the session declared {modelcmd.MODEL_VAR}={named})`
+-	end
+ 	return "(declared)"
+ end
+ 
++-- f0459: whether this command runs in an interactive agy session: the environment names agy (modelcmd.cliOf) and no
++-- ./zn dispatch step started it. Only then is agy's transcript read for a row or judged by the guard.
++function modelcmd.agySession(env: { [string]: string? }): boolean
++	return modelcmd.cliOf(nil, env) == "agy" and (env.ZN_DISPATCH or "") == ""
++end
++
+ local function die(code: number, message: string): never
+ 	stdio.ewrite(`{message}\n`)
+ 	return process.exit(code)
+ end
+ 
+-local function envNow(): { [string]: string? }
++-- The variables the command reads: the CLI's, the session's and whether a dispatched step runs it.
++function modelcmd.envNow(): { [string]: string? }
+ 	return {
+ 		ZN_CLI = process.env.ZN_CLI,
++		ZN_DISPATCH = process.env.ZN_DISPATCH,
+ 		CLAUDE_CODE_SESSION_ID = process.env.CLAUDE_CODE_SESSION_ID,
+ 		KIMI_SESSION_ID = process.env.KIMI_SESSION_ID,
+ 		GROK_SESSION_ID = process.env.GROK_SESSION_ID,
+-		ZN_MODEL = process.env.ZN_MODEL,
++		ANTIGRAVITY_CONVERSATION_ID = process.env.ANTIGRAVITY_CONVERSATION_ID,
++		ANTIGRAVITY_APP_DATA_DIR = process.env.ANTIGRAVITY_APP_DATA_DIR,
+ 	}
+ end
++local envNow = modelcmd.envNow
++
++-- `.models.toml` as pinned on origin/main, walked to `dir` (an item's folder, or "." for the root alone).
++function modelcmd.layersAt(dir: string): { models.Layer }
++	return models.walkAt(dir, function(rel: string): string?
++		local shown = sh.run("git", { "show", `origin/main:{rel}` })
++		return if shown.ok then shown.stdout else nil
++	end, function(): boolean
++		return false
++	end)
++end
++
++-- The spec `cli` runs `activity` on at `level` for a text `authors` wrote, or nil and the refusal's words (what it
++-- needs and who it waits for). The one resolution: `./zn model` prints it and the lifecycle guard (modelguard) judges a
++-- session against it, so the two never differ. `session` filters only a CLI that cannot hand the activity on.
++function modelcmd.expected(
++	layers: { models.Layer },
++	cli: string,
++	activity: string,
++	level: rounds.Level,
++	authors: { string },
++	session: string?
++): (models.Spec?, string?)
++	local spec, why = models.resolveReview(layers, cli, activity, level, authors, session)
++	if spec == nil then
++		local need = models.need(layers, activity, level)
++		local waiting = models.waiting(layers, activity, level)
++		return nil,
++			`{cli} cannot deliver {activity}/{level} ({need}): {why}; waiting for a worker with {waiting}`
++	end
++	return spec, nil
++end
++
++-- f0459: whether `item` is claimed (`preparing`) on origin/main, so a dispatched step that claims must be given it.
++function modelcmd.claimOf(item: store.Item): string?
++	local shown = sh.run("git", { "show", `origin/main:{item.doc}` })
++	if not shown.ok then
++		return nil
++	end
++	return string.match(shown.stdout, "\nstatus:%s*(preparing%-[%w%-]+)")
++end
++
++-- f0459 (design-review-003 F1, F2): what a hand-off to a step that claims first (z-design, z-raft) must say. The step
++-- works in the worktree the dispatcher gives it (`.worktree/prep-<slug>`, `.worktree/raft-<r>`); its own claim succeeds only
++-- when the item is unclaimed, so a claim that worktree remembers (`.cache/tracker-claim-<id>` holding origin/main's stamp)
++-- is given back first, after what that worktree holds is committed; a claim it does not remember (another terminal's, or a
++-- raft's that `status <R> preparing` made, which nothing remembers) blocks the hand-off. Returns the words to put before
++-- the dispatch line (nil: none), or the reason the hand-off cannot be made, and the worktree's name.
++function modelcmd.handOffFirst(activity: string, item: store.Item, raft: string?): (string?, string?, string?)
++	local step = models.DISPATCH_STEP[models.writerOf(activity)]
++	local giveBack = modelguard.giveBack(activity, item.id, raft)
++	if step == nil or giveBack == nil then
++		return nil, nil, nil
++	end
++	local targetId = modelguard.target(activity, item.id, raft)
++	local target = store.get(targetId)
++	local name = if step.step == "z-design" then `prep-{target.slug}` else `raft-{string.lower(targetId)}`
++	local stamp = modelcmd.claimOf(target)
++	if stamp == nil then
++		return nil, nil, name
++	end
++	local common = sh.run("git", { "rev-parse", "--path-format=absolute", "--git-common-dir" })
++	local top = if common.ok then (string.gsub(sh.trim(common.stdout), "/%.git$", "")) else "."
++	local dir = `{top}/.worktree/{name}`
++	local memo = `{dir}/.cache/tracker-claim-{targetId}`
++	local held = if fs.isFile(memo) then sh.trim(fs.readFile(memo)) else ""
++	if held ~= stamp then
++		local why =
++			`{targetId} is claimed on origin/main ({stamp}) and {name}, where a dispatched {step.step} works, does not hold that claim, so the step could not claim it`
++		if step.step == "z-raft" then
++			return nil,
++				`{why}: if this worktree claimed it with ./zn status {targetId} preparing (which no worktree remembers), give it back with ./zn status {targetId} new and ask again; else it waits for the claim's holder`,
++				name
++		end
++		return nil, `{why}: it waits for the claim's holder`, name
++	end
++	local dirty = fs.isDir(dir) and sh.run("git", { "-C", dir, "status", "--porcelain" }).stdout ~= ""
++	local commit = if dirty
++		then `commit what {name} holds (git -C {dir} add -A && git -C {dir} commit -m "{targetId}: draft before the hand-off"), `
++		else ""
++	local back = if step.step == "z-raft" then `./zn release {targetId}` else giveBack
++	return `{commit}give the claim back with {back}, then `, nil, name
++end
++
++-- The raft an item belongs to: itself, or the raft its document names (nil when it has none).
++function modelcmd.raftOf(item: store.Item): string?
++	if item.kind == "raft" then
++		return item.id
++	end
++	local raft = store.readFront(item.doc).raft
++	return if type(raft) == "string" and raft ~= "" then raft else nil
++end
++
++-- The models that wrote the text a review of `item` reads (its spend rows), and the note when they cannot be read.
++function modelcmd.authorsOf(item: store.Item?, activity: string): ({ string }, string?)
++	local phase = reviewrec.WRITER_PHASE[activity]
++	if item == nil or phase == nil then
++		return {}, nil
++	end
++	local wrote, unread = reviewrec.spendWriters(item, phase, ".")
++	if unread ~= nil then
++		return wrote, `model: the writer's model could not be read ({unread}): same-model is not reported`
++	end
++	return wrote, nil
++end
++
++-- f0459: the lifecycle model guard at the edge. `command` is a key of modelguard.ACTIVITY and `id` the item `./zn model
++-- --for` takes for it. Gathers the facts (the environment, the transcript's model, the model the activity needs as
++-- `./zn model` resolves it from origin/main's .models.toml at the item's level, and for a review's file the model the
++-- dispatcher recorded for it) and exits 1 with the refusal when modelguard.check gives one. Nothing else is read for a
++-- session that is not agy's.
++function modelcmd.guard(
++	command: string,
++	id: string,
++	extra: { review: string?, flag: string?, raft: string?, phase: string? }?
++)
++	local env = envNow()
++	local dispatched = (env.ZN_DISPATCH or "") ~= ""
++	local cli, clash = modelcmd.cliOf(nil, env)
++	local agyClash = if cli == nil
++			and clash ~= nil
++			and (env.ANTIGRAVITY_CONVERSATION_ID or "") ~= ""
++		then clash
++		else nil
++	if dispatched or (cli ~= "agy" and agyClash == nil) then
++		return
++	end
++	local facts: modelguard.Facts =
++		{ command = command, id = id, cli = cli, clash = agyClash, dispatched = false }
++	if cli == "agy" then
++		local activity = modelguard.ACTIVITY[command]
++		local ok, err = pcall(function()
++			if not sh.run("git", { "rev-parse", "--verify", "-q", "origin/main" }).ok then
++				error("cannot read .models.toml from origin/main: fetch, or check the remote", 0)
++			end
++			local item = store.get(id)
++			local layers = modelcmd.layersAt(item.dir)
++			facts.raft = (extra and extra.raft) or modelcmd.raftOf(item)
++			facts.session, facts.sessionWhy = modelcmd.sessionModel(env, layers, "agy")
++			local authors = modelcmd.authorsOf(item, activity)
++			local spec, why =
++				modelcmd.expected(layers, "agy", activity, roundscmd.levelOf(item, "."), authors, nil)
++			facts.expected = if spec then spec.model else nil
++			facts.expectedWhy = why
++			facts.phase = extra and extra.phase
++			facts.review = extra and extra.review
++			if command == "status-prepared" or command == "status-raft-prepared" then
++				facts.handOff, facts.blocked, facts.worktree =
++					modelcmd.handOffFirst(activity, item, facts.raft)
++			end
++			-- design-review-002 F5: work committed on a layer branch is the layer issue's (zz-execute's --for <issue>) or
++			-- the raft's (what a dispatched z-code runs on): the same activity at the raft's level is accepted too
++			if
++				facts.raft ~= nil
++				and facts.raft ~= id
++				and item.kind == "issue"
++				and command ~= "commit-final-review"
++			then
++				local raftItem = store.get(facts.raft :: string)
++				local raftSpec = modelcmd.expected(
++					layers,
++					"agy",
++					activity,
++					roundscmd.levelOf(raftItem, "."),
++					modelcmd.authorsOf(raftItem, activity),
++					nil
++				)
++				facts.also = if raftSpec then raftSpec.model else nil
++			end
++			if extra and extra.review and facts.raft then
++				local buffer = require("./buffer")
++				local costrow = require("./costrow")
++				local path = costrow.bufferFile(".")
++				local body = if fs.isFile(path) then fs.readFile(path) else ""
++				facts.recorded =
++					modelguard.recordedModel(buffer.parse(body) :: any, facts.raft :: string, extra.review)
++				facts.flag = extra.flag
++			end
++		end)
++		if not ok then
++			die(1, `{command}: the model guard cannot judge this agy session: {err}`)
++		end
++	end
++	local why = modelguard.check(facts)
++	if why ~= nil then
++		die(1, why)
++	end
++end
+ 
+ function modelcmd.run(pos: { string }, opts: { [string]: { string } })
+ 	for k in opts do
+@@ -227,12 +409,7 @@ function modelcmd.run(pos: { string }, opts: { [string]: { string } })
+ 		if not sh.run("git", { "rev-parse", "--verify", "-q", "origin/main" }).ok then
+ 			die(2, "model: cannot read .models.toml from origin/main: fetch, or check the remote")
+ 		end
+-		local layers = models.walkAt(dir, function(rel: string): string?
+-			local shown = sh.run("git", { "show", `origin/main:{rel}` })
+-			return if shown.ok then shown.stdout else nil
+-		end, function(): boolean
+-			return false
+-		end)
++		local layers = modelcmd.layersAt(dir)
+ 		local session, sessionProblem = modelcmd.sessionModel(envNow(), layers, cli)
+ 		if sessionProblem ~= nil then
+ 			die(2, `model: {sessionProblem}`)
+@@ -267,17 +444,7 @@ function modelcmd.run(pos: { string }, opts: { [string]: { string } })
+ 		-- the models that wrote the text a review reads: the spend rows of the item `--for` names. Every raft's final review is
+ 		-- its one review of the code (c0458); when no row names its builder, the builder is only guessed and nothing is
+ 		-- reported against the guess
+-		local authors: { string } = {}
+-		local authorNote: string? = nil
+-		local phase = reviewrec.WRITER_PHASE[activity]
+-		if forItem ~= nil and phase ~= nil then
+-			local wrote, unread = reviewrec.spendWriters(forItem, phase, ".")
+-			authors = wrote
+-			if unread ~= nil then
+-				authorNote =
+-					`model: the writer's model could not be read ({unread}): same-model is not reported`
+-			end
+-		end
++		local authors, authorNote = modelcmd.authorsOf(forItem, activity)
+ 		-- c0458 (R0159 final-review-001 F10): every raft's final review is its one review, so the builder's model is
+ 		-- guessed for every raft with no build row, as the dispatcher does (dispatcher.resolve)
+ 		if forItem ~= nil and forItem.kind == "raft" and activity == "final-review" and #authors == 0 then
+@@ -286,15 +453,41 @@ function modelcmd.run(pos: { string }, opts: { [string]: { string } })
+ 				then `model: the builder's model is a guess ({guess}: what code resolves to on {cli}; no spend row names it): same-model is not reported`
+ 				else `model: the builder's model could not be read: same-model is not reported`
+ 		end
+-		local spec, why = models.resolveReview(layers, cli, activity, level, authors, session)
++		local spec, why = modelcmd.expected(layers, cli, activity, level, authors, session)
+ 		if spec == nil then
+-			local need = models.need(layers, activity, level)
+-			local what = `{activity}/{level} ({need})`
+-			local waiting = models.waiting(layers, activity, level)
+-			die(1, `model: {cli} cannot deliver {what}: {why}; waiting for a worker with {waiting}`)
++			die(1, `model: {why}`)
+ 		end
+ 		local spec2 = spec :: models.Spec
+-		print(modelcmd.line(activity, level, spec2, if #authors > 0 then spec2.sameAsAuthor == true else nil))
++		local line =
++			modelcmd.line(activity, level, spec2, if #authors > 0 then spec2.sameAsAuthor == true else nil)
++		-- f0459: an interactive agy session on another of agy's models hands the activity to a dispatched step
++		local handOff = session ~= nil
++			and spec2.model ~= session
++			and models.delegated(cli, activity)
++			and modelcmd.agySession(envNow())
++		local note: string? = nil
++		if handOff then
++			-- built before anything is printed: a line that cannot be built prints no run=dispatch (design-review-002 F1)
++			local id = if forItem ~= nil then forItem.id else "<id>"
++			local raft = if forItem then modelcmd.raftOf(forItem) else nil
++			local command = modelguard.dispatchLine(activity, id, raft)
++			local stepFor = modelguard.target(activity, id, raft)
++			-- design-review-002 F4, design-review-003 F1, F2: a step that claims first is handed only a claim it can take
++			local first, blocked = nil, nil
++			if forItem ~= nil then
++				first, blocked = modelcmd.handOffFirst(activity, forItem, raft)
++			end
++			if blocked then
++				die(1, `model: {blocked}`)
++			end
++			line = `{line} session={session} run=dispatch`
++			note =
++				`model: this session runs {session}: {first or ""}run {command} in the background and follow it with ./zn dispatch status {stepFor}`
++		end
++		print(line)
++		if note then
++			stdio.ewrite(note .. "\n")
++		end
+ 		if authorNote then
+ 			stdio.ewrite(authorNote .. "\n")
+ 		end
+diff --git a/z-nile/engine/modelguard.luau b/z-nile/engine/modelguard.luau
+new file mode 100644
+index 000000000..9edd0188d
+--- /dev/null
++++ b/z-nile/engine/modelguard.luau
+@@ -0,0 +1,193 @@
++--!strict
++-- f0459: the lifecycle model guard. From an interactive agy session, the five commands that record an activity (`status
++-- <id> preparing`, `status <id> prepared`, `commit`, `finish` and `done`) refuse when the model the session's transcript
++-- names is not the model `./zn model <activity> --for <id>` prints for that activity, or when the transcript cannot be
++-- read. Every other CLI's session, a dispatched step and a terminal with no AI session run them as before. Pure: the
++-- facts are gathered at the edge (modelcmd.guard) and this answers nil or the refusal. A check of the environment, not a
++-- lock: the person's ZN_CLI and ZN_DISPATCH are outside it (AGENTS.md).
++local models = require("./models")
++
++local modelguard = {}
++
++-- The activity each guarded command records, by command key. The key is the command, the kind of item it names and,
++-- for a commit, what it records: a commit that adds a final review's file records that review; any other code-review
++-- commit is the answer to it (its refute file, a fix, the trace), which is the writer's.
++modelguard.ACTIVITY = {
++	["status-preparing"] = "design",
++	["status-prepared"] = "design",
++	["status-raft-preparing"] = "raft",
++	["status-raft-prepared"] = "raft",
++	["commit-build"] = "code",
++	["commit-deliver"] = "code",
++	["commit-final-review"] = "final-review",
++	["commit-code-review"] = "final-answer",
++	finish = "code",
++	done = "code",
++} :: { [string]: string }
++
++-- How a refusal names the command.
++local LABEL: { [string]: string } = {
++	["status-preparing"] = "status preparing",
++	["status-prepared"] = "status prepared",
++	["status-raft-preparing"] = "status preparing",
++	["status-raft-prepared"] = "status prepared",
++	["commit-build"] = "commit",
++	["commit-deliver"] = "commit",
++	["commit-final-review"] = "commit",
++	["commit-code-review"] = "commit",
++	finish = "finish",
++	done = "done",
++}
++
++-- The id `./zn dispatch` takes for `activity`: the raft for a raft's step (z-raft, z-code, a raft or final review),
++-- else the item itself. An answer, trace or fix takes its writer's step (models.writerOf, the one map).
++function modelguard.target(activity: string, id: string, raft: string?): string
++	local step = models.DISPATCH_STEP[models.writerOf(activity)]
++	if step ~= nil and step.raft and raft ~= nil and raft ~= "" then
++		return raft
++	end
++	return id
++end
++
++-- The command that runs `activity` for `id` headless on agy, on the model the activity needs (models.DISPATCH_STEP).
++function modelguard.dispatchLine(activity: string, id: string, raft: string?): string
++	local step = models.DISPATCH_STEP[models.writerOf(activity)]
++	if step == nil then
++		error(`{activity} has no dispatch step`, 0)
++	end
++	local mode = if step.mode then ` --mode {step.mode}` else ""
++	return `./zn dispatch {step.step} {modelguard.target(activity, id, raft)}{mode} --cli agy`
++end
++
++-- The command that gives back the claim a dispatched step must take itself (z-design and z-raft claim first), or nil
++-- when the activity's step claims nothing.
++function modelguard.giveBack(activity: string, id: string, raft: string?): string?
++	local step = models.DISPATCH_STEP[models.writerOf(activity)]
++	if step == nil then
++		return nil
++	end
++	local target = modelguard.target(activity, id, raft)
++	if step.step == "z-design" then
++		return `./zn status {target} new`
++	elseif step.step == "z-raft" then
++		return `./zn release {target}`
++	end
++	return nil
++end
++
++-- The stem of the final review a commit adds (`final-review-NNN`), from `git status --porcelain --untracked-files=all`
++-- before the commit stages: a new file (`??`) or one already added (`A`). nil when it adds none.
++function modelguard.addedReview(porcelain: string): string?
++	for line in string.gmatch(porcelain, "[^\n]+") do
++		local state, path = string.match(line, "^(..) (.+)$")
++		if (state == "??" or state == "A " or state == "AM") and path ~= nil then
++			local stem = string.match(path, "(final%-review%-%d%d%d)%.md$")
++			if stem then
++				return stem
++			end
++		end
++	end
++	return nil
++end
++
++-- The model the dispatcher recorded for the final review `stem` of `raft` (the row it appended to the author's measure
++-- buffer, dispatcher.luau, phase code-review), or nil when no such row is pending.
++function modelguard.recordedModel(lines: { { [string]: any } }, raft: string, stem: string): string?
++	local found: string? = nil
++	for _, l in lines do
++		-- the subject is the stem, and a same-model note after it when the reviewer ran on the writer's model
++		local subject = if type(l.subject) == "string" then l.subject else ""
++		local named = subject == stem or string.sub(subject, 1, #stem + 1) == `{stem} `
++		if l.kind == "row" and l.phase == "code-review" and l.id == raft and named then
++			found = l.model
++		end
++	end
++	return found
++end
++
++export type Facts = {
++	command: string, -- a key of modelguard.ACTIVITY
++	id: string, -- the item `./zn model --for` takes: the issue for status and a layer's commits and finish, else the raft
++	raft: string?, -- the raft the item is in
++	cli: string?, -- modelcmd.cliOf's answer
++	clash: string?, -- cliOf's problem when agy's variable is one of several set (nil otherwise)
++	dispatched: boolean, -- ZN_DISPATCH is set
++	session: string?, -- the transcript's model (modelcmd.sessionModel)
++	sessionWhy: string?, -- why it cannot be read
++	expected: string?, -- the model modelcmd.expected resolves for the activity at the item's level
++	expectedWhy: string?, -- why agy cannot deliver it at all (the waiting line)
++	also: string?, -- on a layer branch: the same activity's model at the raft's level, which the dispatched z-code runs on
++	phase: string?, -- a commit's --phase
++	review: string?, -- commit-final-review: the stem of the review file the commit adds
++	recorded: string?, -- commit-final-review: the model the dispatcher recorded for that review
++	flag: string?, -- commit-final-review: the commit's --model
++	handOff: string?, -- status prepared: what to do before the dispatch (modelcmd.handOffFirst)
++	blocked: string?, -- status prepared: why a dispatched step could not take the claim
++	worktree: string?, -- status prepared: the worktree the dispatched step works in
++}
++
++-- nil when the command may run, else its one-line refusal.
++function modelguard.check(f: Facts): string?
++	if f.dispatched then
++		return nil
++	end
++	local label = LABEL[f.command] or f.command
++	if f.cli == nil then
++		-- agy's variable beside another CLI's: which session this is cannot be told, so it fails closed
++		return if f.clash then `{label}: {f.clash}` else nil
++	end
++	if f.cli ~= "agy" then
++		return nil
++	end
++	local activity = modelguard.ACTIVITY[f.command]
++	if activity == nil then
++		error(`{f.command} is not a guarded command`, 0)
++	end
++	local review = f.command == "commit-final-review"
++	if review and f.phase ~= "code-review" then
++		if f.recorded == nil then
++			-- design-review-003 F5: with no record the way out is the removal, named here at once
++			return `{label}: a final review's file ({f.review or "final-review-NNN"}.md) is committed with --phase code-review, and no dispatched review recorded it: remove the file, then run {modelguard.dispatchLine(
++				"final-review",
++				f.id,
++				f.raft
++			)}, and commit the review with the line it prints`
++		end
++		return `{label}: a final review's file ({f.review or "final-review-NNN"}.md) is committed with --phase code-review --model {f.recorded}, the model the dispatcher recorded for it`
++	end
++	if f.expected == nil then
++		return `{label}: {f.expectedWhy or `agy cannot deliver {activity}`}`
++	end
++	if f.session == nil then
++		return `{label}: {f.sessionWhy or "this agy session's model cannot be read"}; the command records {activity} for {f.id}, which runs on {f.expected}`
++	end
++	if f.session == f.expected or (f.also ~= nil and f.session == f.also) then
++		return nil
++	end
++	if review and f.recorded ~= nil and f.flag == f.recorded then
++		-- the review file is the dispatched reviewer's: the dispatcher recorded its model (any CLI's), and the commit names it
++		return nil
++	end
++	local line = modelguard.dispatchLine(activity, f.id, f.raft)
++	local needs = if f.also ~= nil and f.also ~= f.expected
++		then `{f.expected} (the layer's) or {f.also} (the raft's)`
++		else f.expected
++	local head = `{label}: this agy session runs {f.session}, and {activity} for {f.id} runs on {needs}`
++	if f.command == "status-preparing" or f.command == "status-raft-preparing" then
++		return `{head}: nothing is claimed; run {line}, which claims it and does the {activity} on {f.expected}`
++	elseif f.command == "status-prepared" or f.command == "status-raft-prepared" then
++		if f.blocked then
++			return `{head}: {f.blocked}`
++		end
++		local target = modelguard.target(activity, f.id, f.raft)
++		return `{head}: {f.handOff or ""}run {line}: the step works in {f.worktree or "its worktree"} and starts from what it holds; if another worker claims {target} in between, the step stops at its claim and the work stays on that branch`
++	elseif review then
++		if f.recorded ~= nil then
++			return `{head}: the dispatcher recorded {f.review} on {f.recorded}: commit it with --model {f.recorded}`
++		end
++		return `{head}: no dispatched review recorded {f.review}: remove the file, then run {line}, and commit the review with the line it prints`
++	end
++	return `{head}: nothing is committed; run {line}: the step works in this same worktree and starts from the changes there`
++end
++
++return modelguard
+diff --git a/z-nile/engine/models.luau b/z-nile/engine/models.luau
+index acaf3dc1c..805aa5d81 100644
+--- a/z-nile/engine/models.luau
++++ b/z-nile/engine/models.luau
+@@ -270,9 +270,23 @@ function models.unsplit(family: string): string?
+ 	end
+ 	return nil
+ end
+--- The CLIs whose session files name the model the session runs (sessions.luau reads claude's and grok's): a model a session
+--- of any other CLI names in ZN_MODEL is only declared.
+-models.SESSION_READ = { claude = true, grok = true } :: { [string]: boolean }
++-- The CLIs whose session files name the model the session runs (sessions.luau reads claude's, grok's and, f0459, agy's
++-- transcript.jsonl): a model a row of any other CLI names is only declared.
++models.SESSION_READ = { claude = true, grok = true, agy = true } :: { [string]: boolean }
++-- f0459: the step `./zn dispatch` runs for each activity it can deliver headless, the one definition (the guard's refusal
++-- and `./zn model`'s delegation both print it). An answer uses its writer's step; idea, idea-challenge and approve have none.
++models.DISPATCH_STEP = {
++	design = { step = "z-design", raft = false },
++	["design-review"] = { step = "zz-review", mode = "design", raft = false },
++	raft = { step = "z-raft", raft = true },
++	["raft-review"] = { step = "zz-review", mode = "raft", raft = true },
++	code = { step = "z-code", raft = true },
++	["final-review"] = { step = "zz-review", mode = "final", raft = true },
++} :: { [string]: { step: string, mode: string?, raft: boolean } }
++-- f0459: the CLIs with no subagents whose session hands an activity on another of their models to
++-- `./zn dispatch <step> <id> --cli <cli>` (models.DISPATCH_STEP), so `./zn model`, `--can` and `work next` give it every
++-- activity it delivers on any of its models. Only a CLI whose session's model the engine reads (SESSION_READ) may be one.
++models.DELEGATES = { agy = true } :: { [string]: boolean }
+ -- an entry's id: its model, and its effort when the entry states one apart (the ledger's id, `models.id`)
+ local function entryId(s: Setting): string
+ 	local model = s.model :: string
+@@ -1716,6 +1730,7 @@ local function resolveIn(
+ 		session ~= nil
+ 		and not cfg.legacy
+ 		and not models.hasSubagents(cli)
++		and not models.delegated(cli, activity)
+ 		and spec.model ~= session
+ 		and #modelsIn(cfg, layers, cli) > 1
+ 	then
+@@ -1724,6 +1739,19 @@ local function resolveIn(
+ 	return spec, nil
+ end
+ 
++-- f0459: the activity whose setting and dispatch step an answer, trace or fix takes (its writer's), else the activity.
++function models.writerOf(activity: string): string
++	return WRITER_OF[activity] or activity
++end
++
++-- f0459: whether a session of `cli` on another of its models hands `activity` to `./zn dispatch` (an answer by its writer's).
++function models.delegated(cli: string, activity: string): boolean
++	local named = models.writerOf(activity)
++	return models.DELEGATES[cli] == true
++		and models.SESSION_READ[cli] == true
++		and models.DISPATCH_STEP[named] ~= nil
++end
++
+ -- A level, or nil and the problem naming it (nil is normal).
+ local function checkedLevel(level: string?): (string?, string?)
+ 	local l = level or "normal"
+@@ -1888,7 +1916,12 @@ function models.waiting(layers: { Layer }, activity: string, level: rounds.Level
+ 	for _, cli in models.deliverers(layers, activity, lvl) do
+ 		-- a CLI that runs several models, one per session, is a worker running the model this activity needs
+ 		local spec = if cfg.legacy then nil else resolveIn(cfg, layers, cli, activity, lvl, nil, nil)
+-		if spec ~= nil and not models.hasSubagents(cli) and #modelsIn(cfg, layers, cli) > 1 then
++		if
++			spec ~= nil
++			and not models.hasSubagents(cli)
++			and not models.delegated(cli, activity)
++			and #modelsIn(cfg, layers, cli) > 1
++		then
+ 			table.insert(who, `{cli} running {spec.model}`)
+ 		else
+ 			table.insert(who, cli)
+diff --git a/z-nile/engine/sessionread.luau b/z-nile/engine/sessionread.luau
+index 1492ac1d4..2a5fd9217 100644
+--- a/z-nile/engine/sessionread.luau
++++ b/z-nile/engine/sessionread.luau
+@@ -129,6 +129,41 @@ local function samePath(a: string, b: string): boolean
+ 	return (string.gsub(a, "/+$", "")) == (string.gsub(b, "/+$", ""))
+ end
+ 
++-- f0459: the transcript of the agy conversation `env` names, or nil when it names none it may read. Pure. The id must be
++-- a plain id (letters, digits and dashes) and the folder absolute, so a hostile variable cannot walk out of the folder.
++function sessionread.agyPath(env: { [string]: string? }): string?
++	local dir, id = env.ANTIGRAVITY_APP_DATA_DIR, env.ANTIGRAVITY_CONVERSATION_ID
++	if dir == nil or id == nil or string.sub(dir, 1, 1) ~= "/" or string.match(id, "^[%w%-]+$") == nil then
++		return nil
++	end
++	return `{(string.gsub(dir, "/+$", ""))}/brain/{id}/.system_generated/logs/transcript.jsonl`
++end
++
++-- The model the agy session `env` names runs now (read at each call, so a /model change is seen), or nil and why not.
++function sessionread.agyModel(env: { [string]: string? }): (string?, string?)
++	local id, dir = env.ANTIGRAVITY_CONVERSATION_ID or "", env.ANTIGRAVITY_APP_DATA_DIR or ""
++	if id == "" then
++		return nil, "ANTIGRAVITY_CONVERSATION_ID is not set, so no agy transcript names this session's model"
++	end
++	if dir == "" then
++		return nil, "ANTIGRAVITY_APP_DATA_DIR is not set, so agy's transcript.jsonl cannot be found"
++	end
++	local path = sessionread.agyPath(env)
++	if path == nil then
++		return nil,
++			`ANTIGRAVITY_CONVERSATION_ID {id} or ANTIGRAVITY_APP_DATA_DIR {dir} is not a conversation id and an absolute folder`
++	end
++	local body = text(path :: string)
++	if body == nil then
++		return nil, `agy's transcript.jsonl cannot be read ({path})`
++	end
++	local model = sessions.agyModel(body :: string)
++	if model == nil then
++		return nil, `agy's transcript.jsonl names no model yet ({path})`
++	end
++	return model, nil
++end
++
+ function sessionread.span(
+ 	cwd: string,
+ 	sinceIso: string,
+@@ -203,7 +238,11 @@ function sessionread.span(
+ end
+ 
+ -- The session that is running this command, in this checkout. Not a time span, and not every file in the folder.
+-function sessionread.running(): sessions.Read
++-- `env` is the command's environment (process.env when nil). `agy` says the command runs in an interactive agy session
++-- (modelcmd.agySession): only then is its transcript read, so a step started from an agy shell never counts its parent's
++-- conversation (f0459 design-review-001 F6).
++function sessionread.running(env: { [string]: string? }?, agy: boolean?): sessions.Read
++	local e: { [string]: string? } = env or (process.env :: any)
+ 	local cwd = (string.gsub(process.cwd, "/+$", ""))
+ 	local h = home()
+ 	local found: { sessions.Found } = {}
+@@ -211,7 +250,7 @@ function sessionread.running(): sessions.Read
+ 	local wideUntil = "9999-12-31T23:59:59.999Z"
+ 	local claude = blank()
+ 	local claudeSaw = false
+-	local sid = process.env.CLAUDE_CODE_SESSION_ID
++	local sid = e.CLAUDE_CODE_SESSION_ID
+ 	if sid ~= nil and sid ~= "" then
+ 		local dir = `{h}/.claude/projects/{string.gsub(cwd, "/", "-")}`
+ 		local path = `{dir}/{sid}.jsonl`
+@@ -230,12 +269,12 @@ function sessionread.running(): sessions.Read
+ 	table.insert(found, { cli = "agent", part = nil })
+ 	local kimi = blank()
+ 	local kimiSaw = false
+-	local kid = process.env.KIMI_SESSION_ID
++	local kid = e.KIMI_SESSION_ID
+ 	if kid == nil or kid == "" then
+-		kid = process.env.KIMI_CODE_SESSION_ID
++		kid = e.KIMI_CODE_SESSION_ID
+ 	end
+ 	if kid ~= nil and kid ~= "" then
+-		local fromEnv = process.env.PICKMAN_KIMI_SESSIONS
++		local fromEnv = e.PICKMAN_KIMI_SESSIONS
+ 		local kimiRoot = if fromEnv ~= nil and fromEnv ~= "" then fromEnv else `{h}/.kimi-code/sessions`
+ 		local needle = if string.sub(kid, 1, 8) == "session_" then kid else "session_" .. kid
+ 		for _, path in filesUnder(kimiRoot, "wire.jsonl", 0) do
+@@ -253,6 +292,14 @@ function sessionread.running(): sessions.Read
+ 		end
+ 	end
+ 	table.insert(found, { cli = "kimi", part = if kimiSaw then kimi else nil })
++	if agy then
++		local path = sessionread.agyPath(e)
++		local body = if path then text(path) else nil
++		table.insert(found, {
++			cli = "agy",
++			part = if body then sessions.agy(body, wideSince, wideUntil) else nil,
++		})
++	end
+ 	return sessions.combine(found)
+ end
+ 
+diff --git a/z-nile/engine/sessions.luau b/z-nile/engine/sessions.luau
+index 5a594708e..6fb949809 100644
+--- a/z-nile/engine/sessions.luau
++++ b/z-nile/engine/sessions.luau
+@@ -3,6 +3,8 @@
+ -- cache reads left out) and the seconds the model was working. Pure over the transcript text. A file this does not
+ -- understand returns nil; a file it understands with no numbers returns an empty part, which the caller records as
+ -- unmeasured. Nothing here is a guess.
++local serde = require("@lune/serde")
++
+ local sessions = {}
+ 
+ export type Part = {
+@@ -222,6 +224,72 @@ function sessions.cursor(text: string): Part?
+ 	return { tokens = nil, ai = nil }
+ end
+ 
++-- f0459: agy's transcript.jsonl (`<ANTIGRAVITY_APP_DATA_DIR>/brain/<conversation>/.system_generated/logs/`, E2): each
++-- finished model call is one line with type PLANNER_RESPONSE, status DONE, created_at (whole seconds), model,
++-- input_tokens, output_tokens and cache_read_tokens. A line is written once; the last one may be cut mid-write, and a line
++-- that does not decode is skipped. Every other line (the user's input, a tool's result) names no model.
++local function agyStep(line: string): { [string]: any }?
++	if string.find(line, '"PLANNER_RESPONSE"', 1, true) == nil then
++		return nil
++	end
++	local ok, j = pcall(serde.decode, "json" :: any, line)
++	if not ok or type(j) ~= "table" then
++		return nil
++	end
++	local step = j :: { [string]: any }
++	if
++		step.type ~= "PLANNER_RESPONSE"
++		or step.status ~= "DONE"
++		or type(step.model) ~= "string"
++		or step.model == ""
++	then
++		return nil
++	end
++	return step
++end
++
++-- The model an agy session runs now: the model of the last finished model step of its transcript, or nil when it has none.
++function sessions.agyModel(text: string): string?
++	local lines: { string } = {}
++	for line in string.gmatch(text, "[^\n]+") do
++		table.insert(lines, line)
++	end
++	for i = #lines, 1, -1 do
++		local step = agyStep(lines[i])
++		if step then
++			return step.model :: string
++		end
++	end
++	return nil
++end
++
++-- The model steps of an agy transcript inside the span: tokens are input + output (cache reads left out, as every adapter
++-- counts them), the model is the last step's. A step's stamp is the start of its second, compared as a time (f0459
++-- design-review-001 F16): a step stamped in the span's first or last second is inside it. Nil when no step is inside.
++function sessions.agy(text: string, sinceIso: string, untilIso: string): Part?
++	local since, upto = sessions.unix(sinceIso), sessions.unix(untilIso)
++	if since == nil or upto == nil then
++		return nil
++	end
++	local inn, out = 0, 0
++	local model: string? = nil
++	local saw = false
++	for line in string.gmatch(text, "[^\n]+") do
++		local step = agyStep(line)
++		local at = if step and type(step.created_at) == "string" then sessions.unix(step.created_at) else nil
++		if step and at ~= nil and at >= math.floor(since) and at <= upto then
++			saw = true
++			inn += if type(step.input_tokens) == "number" then step.input_tokens else 0
++			out += if type(step.output_tokens) == "number" then step.output_tokens else 0
++			model = step.model
++		end
++	end
++	if not saw then
++		return nil
++	end
++	return { tokens = inn + out, inn = inn, out = out, model = model }
++end
++
+ export type Found = { cli: string, part: Part? }
+ 
+ -- One reading for the span. A CLI with no part is named unmeasured. Tokens and AI are the sums of the parts that
+diff --git a/z-nile/engine/workerlive.luau b/z-nile/engine/workerlive.luau
+index a18f835ca..d156b6c1c 100644
+--- a/z-nile/engine/workerlive.luau
++++ b/z-nile/engine/workerlive.luau
+@@ -159,7 +159,8 @@ local function currentEnv(): { [string]: string? }
+ 		KIMI_SESSION_ID = process.env.KIMI_SESSION_ID,
+ 		GROK_SESSION_ID = process.env.GROK_SESSION_ID,
+ 		ZN_ACCOUNT = process.env.ZN_ACCOUNT,
+-		ZN_MODEL = process.env.ZN_MODEL,
++		ANTIGRAVITY_CONVERSATION_ID = process.env.ANTIGRAVITY_CONVERSATION_ID,
++		ANTIGRAVITY_APP_DATA_DIR = process.env.ANTIGRAVITY_APP_DATA_DIR,
+ 		ZN_WORKER_PID = process.env.ZN_WORKER_PID,
+ 		ZN_DISPATCH = process.env.ZN_DISPATCH,
+ 	}
+@@ -223,9 +224,10 @@ function workerlive.layersAtMain(): { any }?
+ end
+ 
+ -- The activity/level pairs this CLI can deliver (what `./zn model --can` prints), or none when the models file cannot be read.
+--- `env` and `layersOf` are given by a spec. A CLI that runs several models (agy) is registered with what its session's model
+--- delivers (ZN_MODEL); with none named, or one it does not hold, the list is empty and the second value is the plain line. The
+--- third value is the model the session names, when the CLI needs one (f0421 slice 3: the registration records it).
++-- `env` and `layersOf` are given by a spec. A CLI that runs several models (agy) is registered with what it delivers on its
++-- session's model and, f0459, every activity it hands to `./zn dispatch` on its others (models.delegated); with no model read
++-- from its transcript, or one it does not hold, the list is empty and the second value is the plain line. The third value is
++-- the model the session runs, when the CLI needs one (f0421 slice 3: the registration records it).
+ function workerlive.canFor(
+ 	cli: string,
+ 	env: { [string]: any }?,
+@@ -249,8 +251,8 @@ function workerlive.canFor(
+ 	return list :: { string }, problem :: string?, model :: string?
+ end
+ 
+--- f0421 slice 3: the registration's arguments. A session's model (ZN_MODEL) is sent with it, marked `(declared)` when no
+--- session file the engine reads names it (models.SESSION_READ), and the daemon fixes it for the worker's life.
++-- f0421 slice 3: the registration's arguments. A session's model is sent with it, marked `(declared)` when no session file
++-- the engine reads names it (models.SESSION_READ), and the daemon fixes it for the worker's life.
+ function workerlive.registerArgs(
+ 	me: { cli: string, pid: number },
+ 	can: { string },
+diff --git a/z-nile/go/internal/live/live_test.go b/z-nile/go/internal/live/live_test.go
+index fb6782f0d..1b6f88d3c 100644
+--- a/z-nile/go/internal/live/live_test.go
++++ b/z-nile/go/internal/live/live_test.go
+@@ -920,7 +920,8 @@ func TestRegisterFixesModel(t *testing.T) {
+ 	}
+ 	// another model is refused, and changes nothing
+ 	rep := reg("gemini-4-argon-high (declared)")
+-	if rep.Refused() != "model" || !strings.Contains(rep["why"].(string), "gemini-4-neon-high") {
++	if rep.Refused() != "model" || !strings.Contains(rep["why"].(string),
++		"switch the session back to gemini-4-neon-high, or start a new terminal on gemini-4-argon-high") {
+ 		t.Fatalf("another model: %v", rep)
+ 	}
+ 	if n := len(r.m.kinds()); n != before {
+diff --git a/z-nile/go/internal/live/ops.go b/z-nile/go/internal/live/ops.go
+index b9f293c0e..db90dab82 100644
+--- a/z-nile/go/internal/live/ops.go
++++ b/z-nile/go/internal/live/ops.go
+@@ -315,14 +315,14 @@ func (c *Core) register(r Request, start string) Reply {
+ 	// before a session change can replace that worker. The model arrives as `<id>` or `<id> (declared)`; the mark is kept
+ 	// apart, so both spellings of one id are one model, and once a process's model is marked declared it stays marked. The
+ 	// same process naming no model (an engine from before f0421 S1a, or one that could not read the table) keeps the
+-	// recorded model; only another model is refused, whatever the session id. A check of the variable, not a lock.
++	// recorded model; only another model is refused, whatever the session id. A check of what the session reports, not a lock.
+ 	model, declared := splitModel(r.Model)
+ 	if prev := c.workers[id]; prev != nil && prev.CLI == r.CLI && prev.PID == r.PID && sameStart(prev.Start, start) &&
+ 		prev.Model != "" {
+ 		if model != "" && model != prev.Model {
+ 			return c.refuse("model", "worker "+id+" registered running "+prev.Model+" and is asked to run "+model+
+-				": a session's model is fixed when it registers; ask the person to start a new terminal with ZN_MODEL set to "+
+-				model, nil)
++				": a session's model is fixed when it registers; switch the session back to "+prev.Model+
++				", or start a new terminal on "+model, nil)
+ 		}
+ 		model, declared = prev.Model, declared || prev.Declared
+ 	}
+diff --git a/z-nile/skills/z-work/SKILL.md b/z-nile/skills/z-work/SKILL.md
+index 697587fdf..1eaa09d2e 100644
+--- a/z-nile/skills/z-work/SKILL.md
++++ b/z-nile/skills/z-work/SKILL.md
+@@ -9,7 +9,7 @@ You are the worker. A person opened this session and ran z-work. Ask for one act
+ 
+ 1. Run `./zn work next` when no raft was named, or `./zn work next <R>` when one was. A named raft is delivered, with the rafts it depends on: you keep asking until it has landed or only the person can move it, and you never stop at a line that you can act on. While you are carrying a raft, pass its id on every later call. `./zn work <R>` prints the graph of what it waits on, and `./zn work graph <R>` prints it again. A line that starts `For <R>:` is the next action of a raft it waits on, or of an issue it waits on: do it as any other. `./zn work next <R> --one` answers the raft's own next action alone. The line it prints is the one next action: a build, a review, a `draft` (design one issue), `rafting` (group prepared issues), a `ready <issue>` (an easy ticket in no raft takes the light path: `./zn ready <issue>` makes its single raft in one claim commit, no rafting pull request; its final review is its one review, as every raft's is (c0458), so it reads the code too and, for a ticket with no passing design review, the design as well; it may raise a ticket with a `Level:` line, and `./zn stop <R>` then sends the raised ticket back to design and the raft's other members back to rafting), a `fix` (repair a raft that needs it) or a `wait` (nothing is ready to take). A held raft or design may be resumed. An issue (a ticket) may be named: `./zn work next <issue-id>` takes that issue and every unfinished issue it depends on, matures each in dependency order (idea, design, rafting by `./zn raft-plan`, readying), delivers from the bottom, and keeps going as a named raft does (`./zn work next <issue-id> --one` answers the issue's own next action alone); an issue that is already in a raft is that raft's walk, and one whose design this checkout is resuming is resumed first. Pass it on every call. A tributary may be named instead (`./zn work <tributary>`, then `./zn work next <tributary>` on every call): the same loop, limited to the open units of that tributary and the open units outside it that they depend on, taken from the bottom, in the same order as an unnamed call (most unblocking first, then the lowest id). An unknown tributary is refused with the valid names, and a tributary with nothing open answers `none`; pass it on every call as you would a raft. Run from `./zn` with no name at all, the pick ranges over every open unit of the folder's project (every project from the checkout root): the tributaries' configured order is not a key yet. The folder `./zn` is run from chooses the project: from `pickman/` the next raft is a pickman raft, from `z-nile/` a z-nile raft, and the same for each other project. From the checkout root, or from a folder no project holds, it is any project. `./zn work queue` and `./zn work status` use that same folder. Naming a raft still takes that raft, whichever project it is in.
+ 2. Say that line to the person before you do it, and why it is the next action.
+-3. Do that one action and nothing past it. An action that needs a model (a design, a review, a layer) runs on the one `./zn model <activity> --for <id>` prints: in Claude Code a subagent with its `subagent=` word and `effort=`; on a CLI with no subagents, this session, and only when that model is this session's own (a CLI whose table holds several models, agy, is told which one this session runs by `ZN_MODEL`, and is handed only that model's work; the person sets `ZN_MODEL` when starting the CLI, and you never set or change it: when a command says it is missing or wrong, say its line to the person and stop). When it exits 1, or the model is not yours, don't do it: print the "waiting for a worker with ..." line the command gave, stop, and tell the person that a worker whose CLI has that model must take it; on exit 2 stop and show the error (AGENTS.md, Subagents). A build follows `z-nile/skills/zz-execute/SKILL.md`. A review follows `z-nile/skills/zz-review/SKILL.md`. Tracker commands follow `z-nile/skills/zz-rules/SKILL.md`. Claiming is `z-nile/skills/z-ready/SKILL.md`. Giving the claim back is `z-nile/skills/z-stop/SKILL.md`. Read the skill the action names. A `restack` line that names conflicted files is yours to resolve (zz-execute, Phase 5 step 2): resolve, run the specs the files select, `./zn restack <R> --continue`; ask the person only when you cannot tell which side the owner wants. A `restack` line that names a red check.sh is yours too (same step): the restacked tip is on the layer, not pushed; fix the layer on it, `./zn finish` its issue, then `./zn restack <R>`.
++3. Do that one action and nothing past it. An action that needs a model (a design, a review, a layer) runs on the one `./zn model <activity> --for <id>` prints: in Claude Code a subagent with its `subagent=` word and `effort=`; on a CLI with no subagents, this session, and only when that model is this session's own (a CLI whose table holds several models, agy, has this session's model read from its transcript; when the line ends `run=dispatch` the activity runs on another of agy's models, so hand it to `./zn dispatch <step> <id> --cli agy`, the line the command printed (after doing what it names first, the commit of the worktree's draft and the claim to give back, when it names them), in the background, follow it with `./zn dispatch status <id>`, and report how it ended; when a command says the transcript cannot be read, or its model is not agy's, say its line to the person and stop). When it exits 1, or the model is not yours and the line does not end `run=dispatch`, don't do it: print the "waiting for a worker with ..." line the command gave, stop, and tell the person that a worker whose CLI has that model must take it; on exit 2 stop and show the error (AGENTS.md, Subagents). A build follows `z-nile/skills/zz-execute/SKILL.md`. A review follows `z-nile/skills/zz-review/SKILL.md`. Tracker commands follow `z-nile/skills/zz-rules/SKILL.md`. Claiming is `z-nile/skills/z-ready/SKILL.md`. Giving the claim back is `z-nile/skills/z-stop/SKILL.md`. Read the skill the action names. A `restack` line that names conflicted files is yours to resolve (zz-execute, Phase 5 step 2): resolve, run the specs the files select, `./zn restack <R> --continue`; ask the person only when you cannot tell which side the owner wants. A `restack` line that names a red check.sh is yours too (same step): the restacked tip is on the layer, not pushed; fix the layer on it, `./zn finish` its issue, then `./zn restack <R>`.
+ 4. At each layer boundary, one line: the ticket, whether its specs are green, and the next `./zn work next` line.
+ 5. A human decision is answered with a recorded guess (Guess mode, below) and the work goes on. Blocked means only: the same check failed after a real second attempt, a missing credential, or a choice that would drop or shrink a captured outcome (only the user changes scope). Then write `questions.md` in the raft folder, one plain question per heading. `./zn commit` it on the layer. From the main checkout run `./zn stop <the raft the line names>` (a `For <R>:` line names a dependency raft). Tell the person, then run `./zn work next <R>` again. Never narrow scope to get green.
+ 6. When a raft was named and the line says `wait` (or `end` for a raft that has not landed), read its text. If it starts `<R> is not landed yet:` (`<R>` is the raft or the ticket you named), it is the Stops message: nothing can be worked now, and the lines under it are what the person owes, each alone on its own line, a command to paste or a file to answer, with a note after ` # `. Run `./zn guesses <raft>` for the raft each owed approval names, show the Stops message as your last message, and stop. Do not ask again with no raft and do not run `./zn approve` yourself. A `wait` whose text starts `waiting for a worker with ` is neither, and it ends the session whether or not a raft was named (an unnamed `work next` returns it too, and asking again with no raft only repeats it): this session's CLI cannot deliver the model the next activity of any unit open to it needs (`work next` already takes a unit it can deliver first), so it does not clear by itself. Say the line (it names the activity, the unit and the CLIs that have the model), tell the person that a worker on one of those CLIs must take it, and stop; to go on with other work, name a unit you can deliver. A wait that names a unit another worker holds first, and the line after it, clears by itself: ask again. A `wait` whose text does not start that way is a gate, a review or a merge still running: it clears by itself, so ask again after it can have changed, at most once a minute. A unit given back twice in a row is also a stop: pass the unit you gave back last as `--gave <unit>` beside `--released`, and the message names it. When no raft was named and the line says `wait`, tell the person which issues wait and print `./zn guesses <R>`, then ask again with no raft. A `wait` is not a release: it adds nothing to the count you pass as `--released`. A `draft` you give back (`./zn status <id> new`) and a `fix` that changed nothing each add one to that count, so two in a row stop the session. When the line says end and a raft was named at the start, say so and stop: a landed raft needs no more than that line, and a raft that is not landed (a `questions.md` to answer) ends with the Stops message. When the line says end and no raft was named, this raft is finished: say one line (what landed or was released, and what you take next), then run `./zn work next` with no raft. A release adds one to the count you pass as `--released`. A landing sets that count back to 0. The command stops the session when the count says to; you do not know the number.
+diff --git a/z-nile/skills/zz-rules/SKILL.md b/z-nile/skills/zz-rules/SKILL.md
+index 752ec5f56..d0c57e122 100644
+--- a/z-nile/skills/zz-rules/SKILL.md
++++ b/z-nile/skills/zz-rules/SKILL.md
+@@ -183,7 +183,7 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
+ - **What the guards are** (the user's "Keep same user, accept detection", 2026-10-21). Unattended agents run as the user's own OS user. Every guard below (the wrapper, the broker, the tripwire and the merge gates) detects honest mistakes and casual misbehaviour; none is a security boundary against a determined agent, which can read the user's credentials, rewrite the repository's configuration between runs, or merge with the user's token. Known limits are said where each guard is.
+ - **Steps.** Model steps: `z-ticket` (the skill z-idea), `z-design`, `z-raft`, `z-run` (the skill z-code) and `zz-review` (the two step keys keep their stored names, c0436) (modes `design`, `raft`, `final`; c0458: no `code` or `stream` mode). Script steps, which the dispatcher runs itself and never starts a model for: `z-ready` (`./zn ready`), `z-stop` (`./zn stop`), `raft-plan --apply`, `recombine`, `fold`, `release`, `spend` and `zz-stats` (`./zn metrics`). `zz-rules`, `zz-arch`, `zz-test`, `zz-execute` (the protocol z-work follows) and a project's skills are read inside a step and are never one. `z-work` is a person's session and is never a dispatch step. Any other name is an error.
+ - **The easy path (c0435).** A ticket whose `risk:` is `easy` is designed as a short note (`### Short note` in its Design: `Problem:`, `Change:`, `Files:`, `Test:`, `Risk:`) with its test written with the code (red first), no acceptance folder, experiments or `size:`, and no separate design review: its one review is the final review on the activity `final-review`, which judges the note, the design and the code together (the light path, `light.reason`: an easy ticket with no `design-review-NNN.md` and no complete short note is not light). c0458: the final review is every raft's one review, and a design review is required only for a `risk: risky` ticket. A review line raises a ticket: `Level: normal` or `Level: risky` in a raft of one ticket, `Level: <ticket> <level>` in a raft of several (a bare line there stops the walk until it is fixed). The walk answers `release` and `done` refuses; `./zn stop <R-id>` empties the raft and gives it back to the backlog in one move, each raised ticket at its raised level and back at `design: draft`, the other members prepared with no raft for z-raft to group again; only a ticket raised to `risky` needs a design review. A level is only raised, never lowered by a later edit. Unchanged: the ticket, tests first, the full gate before merge, the final review on its model, the owner's approval of every guess, every `[rounds]` cap.
+-- **`.models.toml`.** At the repository root, and optionally closer to the work (a project's home, an issue's folder). It stacks like `.gitignore`: a closer file replaces only the keys it sets (each `[dispatch]` setting, each field of each `[roles.<name>]`, each field of each `[fallback.<cli>]`). `[rounds]` sets the maximum review rounds: `idea`, and `design` and `code` per level (`easy`, `normal`, `risky`); each leaf stacks. The table is optional: with none, the defaults are 1 for `idea` and 1, 2 and 3 for easy, normal and risky (c0458; `code` is the final review's cap, by the raft's highest level). the supported CLIs are `claude`, `grok` and `agent` (Cursor), `kimi` and `agy`, and a table naming any other is an error. A role has `model`, `cli`, `runtime`, `rank` and `max_tokens` (and optionally `effort` and `fallbacks`), and an `agent` role or fallback also `max_calls` and `max_minutes`: Cursor's `agent` reports no running token count, so its step stops after `max_calls` model calls (distinct `model_call_id`s, and each turn that carries none) and the spend row takes the result's real total; a stream with three turns in a row and no `model_call_id`, or a line it doesn't know, stops as `cap-unknown` (fail closed); calls are not tokens, so the user tunes it, and an `agent` role or fallback without it is an error, never unlimited (the user's "Cap model calls, record real total"); a call count can miss calls, so the step also stops (`cap`) after `max_minutes` of wall time; the runtime belongs to its CLI: `claude-cli`, `grok-cli` and `cursor-cli`, `kimi-cli` and `agy-cli` (agy has no adapter yet, so `./zn dispatch` stops with `no adapter for runtime agy-cli`) (the remote runtimes are c0142's); in the new shape a `[clis.<cli>]` table may carry a `[clis.<cli>.review]` sub-table of the same aliases (agy writes with Gemini 4 Neon and reviews with Gemini 4 Argon): design-review, raft-review, final-review and idea-challenge take an alias from it when it defines that alias and from the plain alias otherwise, every other activity ignores it, a CLI delivers a review when its review alias resolves, and a review on the model that wrote the text is allowed, not preferred (the record says so); a CLI with no subagents whose table holds several models (agy) names the one its session runs in `ZN_MODEL`, and is handed only the activities on that model; the person sets `ZN_MODEL` when starting the CLI, an agent never sets or changes it, the worker's registration fixes it for the session's life, the daemon refuses another model for that session (and `work next` then hands out nothing), and every row of a CLI whose session file the engine does not read (any but claude and grok) is marked `(declared)`, or `(declared; the session declared ZN_MODEL=<id>)` when it names another model. f0421 slice 3 (S1a) also reads, checks and does not yet act on: `[catalog]` (every known model per level, most preferred first, read from the root file only), a level given as an ordered list of models (S1a resolves its first entry, which is today's single form), `[clis.<cli>] offers` (the ids and prefixes ending in `-` that a CLI runs; when stated, every model the CLI's table names must be one of them, and the CLI's id rule still holds: offers narrow it and never widen it), and the consent record `z-nile/.tracker/model-consent.md` (`modelconsent.luau`, its one reader). Nothing defaults: a role no file names, a missing field, or no file at all is an error naming it. A step about one issue walks to that issue's folder; a step about a raft walks to each member's and takes, per CLI, the stronger spec whole (higher `rank`, then larger `max_tokens`), in the raft's own walk's try list; z-idea walks to the project's home. The `[dispatch]` settings (`auto_merge`, `stall_seconds`, `tool_seconds`) come from the item's own walk; an unset or unreadable `auto_merge` is none. Every file is read as committed on `main` (fetched once per run), never from the working tree: an uncommitted `.models.toml` on the walk is an error, so a new one takes effect once its PR has merged. A `.models.toml` is never tracker state: it changes only by a reviewed PR that a human merges (the broker and the gates refuse it; a step that wants an item-level spec asks in `questions.md`).
++- **`.models.toml`.** At the repository root, and optionally closer to the work (a project's home, an issue's folder). It stacks like `.gitignore`: a closer file replaces only the keys it sets (each `[dispatch]` setting, each field of each `[roles.<name>]`, each field of each `[fallback.<cli>]`). `[rounds]` sets the maximum review rounds: `idea`, and `design` and `code` per level (`easy`, `normal`, `risky`); each leaf stacks. The table is optional: with none, the defaults are 1 for `idea` and 1, 2 and 3 for easy, normal and risky (c0458; `code` is the final review's cap, by the raft's highest level). the supported CLIs are `claude`, `grok` and `agent` (Cursor), `kimi` and `agy`, and a table naming any other is an error. A role has `model`, `cli`, `runtime`, `rank` and `max_tokens` (and optionally `effort` and `fallbacks`), and an `agent` role or fallback also `max_calls` and `max_minutes`: Cursor's `agent` reports no running token count, so its step stops after `max_calls` model calls (distinct `model_call_id`s, and each turn that carries none) and the spend row takes the result's real total; a stream with three turns in a row and no `model_call_id`, or a line it doesn't know, stops as `cap-unknown` (fail closed); calls are not tokens, so the user tunes it, and an `agent` role or fallback without it is an error, never unlimited (the user's "Cap model calls, record real total"); a call count can miss calls, so the step also stops (`cap`) after `max_minutes` of wall time; the runtime belongs to its CLI: `claude-cli`, `grok-cli` and `cursor-cli`, `kimi-cli` and `agy-cli` (agy runs headless as `agy -p <prompt> --output-format stream-json --model <id> --dangerously-skip-permissions`, its ids carrying their effort) (the remote runtimes are c0142's); in the new shape a `[clis.<cli>]` table may carry a `[clis.<cli>.review]` sub-table of the same aliases (agy reviews with Gemini 4 Neon and Gemini 4 Argon): design-review, raft-review, final-review and idea-challenge take an alias from it when it defines that alias and from the plain alias otherwise, every other activity ignores it, a CLI delivers a review when its review alias resolves, and a review on the model that wrote the text is allowed, not preferred (the record says so); a CLI with no subagents whose table holds several models (agy) runs one per session, and the engine reads it from the session's transcript (`$ANTIGRAVITY_APP_DATA_DIR/brain/$ANTIGRAVITY_CONVERSATION_ID/.system_generated/logs/transcript.jsonl`, the model of its last finished model step, read at each command so a `/model` change is seen); agy is handed every activity it delivers on any of its models, and an interactive agy session hands one on another of its models to `./zn dispatch <step> <id> --cli agy` (`./zn model` ends its line `session=<model> run=dispatch` and names on stderr the line and, for a z-design or z-raft step whose worktree remembers the item's claim, the draft to commit and the claim to give back first, and exits 1 when no such worktree holds the claim); a commit or `finish` on a layer branch passes on the layer issue's model or the raft's, and a commit that adds a `final-review-NNN.md` passes, with `--phase code-review`, on the model the dispatcher recorded for that review; the worker's registration fixes the model for the session's life, so after a `/model` the daemon refuses the session's registration until it switches back or a new terminal starts on the new model; `modelguard` makes `status <id> preparing`, `status <id> prepared`, `commit`, `finish` and `done` refuse an interactive agy session whose transcript's model is not the one the activity they record needs, or whose transcript cannot be read; and every row of a CLI whose session file the engine does not read (any but claude, grok and agy) is marked `(declared)`. f0421 slice 3 (S1a) also reads, checks and does not yet act on: `[catalog]` (every known model per level, most preferred first, read from the root file only), a level given as an ordered list of models (S1a resolves its first entry, which is today's single form), `[clis.<cli>] offers` (the ids and prefixes ending in `-` that a CLI runs; when stated, every model the CLI's table names must be one of them, and the CLI's id rule still holds: offers narrow it and never widen it), and the consent record `z-nile/.tracker/model-consent.md` (`modelconsent.luau`, its one reader). Nothing defaults: a role no file names, a missing field, or no file at all is an error naming it. A step about one issue walks to that issue's folder; a step about a raft walks to each member's and takes, per CLI, the stronger spec whole (higher `rank`, then larger `max_tokens`), in the raft's own walk's try list; z-idea walks to the project's home. The `[dispatch]` settings (`auto_merge`, `stall_seconds`, `tool_seconds`) come from the item's own walk; an unset or unreadable `auto_merge` is none. Every file is read as committed on `main` (fetched once per run), never from the working tree: an uncommitted `.models.toml` on the walk is an error, so a new one takes effect once its PR has merged. A `.models.toml` is never tracker state: it changes only by a reviewed PR that a human merges (the broker and the gates refuse it; a step that wants an item-level spec asks in `questions.md`).
+ - **Roles.** Each role names the stage: `model`, `cli`, `runtime`, `rank`, `max_tokens`, `effort` and `fallbacks` (the other CLIs that can deliver the role; the dispatcher never moves to one by itself, `--cli <name>` picks it). A fallback names the model: `[fallback.<cli>]` has `model`, `runtime`, and for `agent` `max_calls` and `max_minutes`. A fallback CLI runs the role's rank, cap and effort on its model. `rank`, `max_tokens` and `effort` on a fallback are refused when the file is loaded, and so are `order` and a `[<skill>.<cli>]` table. A challenge role may set `author` to the role that wrote the text; a try on that author's model comes after the others and is allowed when it is the only one (owner, 2026-11-24: no strict rule against a model reviewing its own text, only a preference), and the record says so. `design-challenge` names no author, and raft-mode review uses the `raft` role: the owner's table gives both sides Opus, and naming the author would drop it. A role or fallback that names an unknown model or CLI fails when the file is loaded. The roles are `idea`, `idea-challenge`, `design`, `design-challenge`, `raft`, `implementation` and `final-review` (c0458: no `code-review` role or activity; `code-review` stays a spend phase, the final review's files are committed under it). `./zn idea` is the idea stage: its calls go through the same supervised model step as `./zn dispatch`.
+ - **The agent credential** (the user's "Bot token, no bypass"). A model step runs with the agent's own GitHub token (a fine-grained token or a GitHub App's, read from `$ZN_AGENT_TOKEN_FILE`, else `~/.config/zn/agent-token`, else the keychain item `zn-dispatch-agent`); without one no CLI starts. It can push branches and open pull requests and can't merge, bypass `main`'s protection or write protection or rulesets. The step's `GH_TOKEN` and `GITHUB_TOKEN` are that token, gh reads an empty configuration folder of the step's own, and git's credential helpers answer with that token only. Not enforceable: the agent runs as the user, so a process that goes looking can still read the user's own credentials (the keychain, `~/.config/gh`); only a separate OS user would stop that, and the tripwire during a run and the server's protection of `main` are what catch its use.
+ - **Tracker state** has one definition (`z-nile/engine/trackerstate.luau`), which the wrapper, the broker, the tripwire and the merge gates all use: git's raw diff with renames off (`diff-tree -r --raw --no-renames`), every path under a project root's folder (with the slash) or exactly `z-nile/next`, plain (ASCII, no empty, `.`, `..` or `.git` component), only regular files (no symlink, no submodule), no `.gitattributes`, `.gitmodules` or `.models.toml` in any case, no added path that differs only in case from another; and each item's sequestered files (its `check.sh` and `acceptance/`, in that exact case) judged per item: the same set, each unchanged or, when the item's folder moved, as `paths.rewrite` writes it for that move; only a new item adds them.
+diff --git a/z-nile/tests/lib/fakecli.luau b/z-nile/tests/lib/fakecli.luau
+index 9dd7c546e..dae1aa283 100644
+--- a/z-nile/tests/lib/fakecli.luau
++++ b/z-nile/tests/lib/fakecli.luau
+@@ -20,6 +20,10 @@ echo '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"m":{"
+ 	grok = [[echo '{"type":"usage","usage":{"input_tokens":200,"cache_creation_input_tokens":0,"cache_read_input_tokens":900,"output_tokens":7}}'
+ echo '{"type":"end","usage":{"input_tokens":200,"cache_creation_input_tokens":0,"cache_read_input_tokens":900,"output_tokens":7}}']],
+ 	agent = [[echo '{"type":"result","subtype":"success","is_error":false,"usage":{"inputTokens":300,"outputTokens":9,"cacheReadTokens":0,"cacheWriteTokens":0}}']],
++	-- f0459: agy's DONE agent_response step carries usage; the result repeats the total (input + output, cache reads out)
++	agy = [[echo '{"event":"init","conversation_id":"fake-conversation","init":{"model":"fake"}}'
++echo '{"event":"step_update","step_update":{"conversation_id":"fake-conversation","step_index":1,"state":"DONE","step_type":"agent_response","usage":{"input_tokens":400,"output_tokens":11,"thinking_tokens":0,"cache_read_tokens":900,"total_tokens":411}}}'
++echo '{"event":"result","result":{"conversation_id":"fake-conversation","status":"SUCCESS","response":"ok","usage":{"input_tokens":400,"output_tokens":11,"thinking_tokens":0,"cache_read_tokens":900,"total_tokens":411}}}']],
+ }
+ 
+ -- The script of the fake `cli`.
+@@ -34,6 +38,9 @@ function fakecli.script(cli: string): string
+ 		else [[echo "Error: rate limit exceeded (too many requests)" >&2; exit 1]]
+ 	local heavy = if cli == "claude"
+ 		then [[echo "{\"type\":\"assistant\",\"message\":{\"id\":\"m$i\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}}"]]
++		elseif
++			cli == "agy"
++		then [[echo "{\"event\":\"step_update\",\"step_update\":{\"step_index\":$i,\"state\":\"DONE\",\"step_type\":\"agent_response\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}}"]]
+ 		else [[echo "{\"type\":\"usage\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}"]]
+ 	local commit = "git -c user.name=c0117-fake -c user.email=c0117-fake@example.invalid commit -q -m"
+ 	return table.concat({
+@@ -47,7 +54,7 @@ function fakecli.script(cli: string): string
+ 		'{ echo "'
+ 			.. cli
+ 			.. ' step=$step mode=$mode cwd=$(pwd -P)"; echo "args=$*"; echo "dir=$ZN_DISPATCH_DIR"; '
+-			.. 'echo "path0=${PATH%%:*}"; echo "token=${GH_TOKEN:-} ${GITHUB_TOKEN:-}"; echo "ghdir=${GH_CONFIG_DIR:-}"; echo "broker=${ZN_PUBLISH_BROKER:-}"; echo "bashmax=${BASH_MAX_TIMEOUT_MS:-}"; echo "zncli=${ZN_CLI:-} zndcli=${ZN_DISPATCH_CLI:-}"; } >> "$FAKE_DIR/log"',
++			.. 'echo "path0=${PATH%%:*}"; echo "token=${GH_TOKEN:-} ${GITHUB_TOKEN:-}"; echo "ghdir=${GH_CONFIG_DIR:-}"; echo "broker=${ZN_PUBLISH_BROKER:-}"; echo "bashmax=${BASH_MAX_TIMEOUT_MS:-}"; echo "zncli=${ZN_CLI:-} zndcli=${ZN_DISPATCH_CLI:-}"; echo "sessions=${ANTIGRAVITY_CONVERSATION_ID:-}/${CLAUDE_CODE_SESSION_ID:-}/${KIMI_SESSION_ID:-}/${GROK_SESSION_ID:-}"; } >> "$FAKE_DIR/log"',
+ 		'case "$mode" in',
+ 		"ok) " .. ok .. " ;;",
+ 		"quota) " .. quota .. " ;;",
+@@ -152,7 +159,7 @@ function fakecli.new(name: string, seed: { [string]: string }): Harness
+ 	local bin, fakes = `{f.base}/bin`, `{f.base}/fakes`
+ 	fs.writeDir(bin)
+ 	fs.writeDir(fakes)
+-	for _, cli in { "claude", "grok", "agent" } do
++	for _, cli in { "claude", "grok", "agent", "agy" } do
+ 		fs.writeFile(`{bin}/{cli}`, fakecli.script(cli))
+ 		process.exec("chmod", { "+x", `{bin}/{cli}` })
+ 	end
+diff --git a/z-nile/tests/lib/fence.luau b/z-nile/tests/lib/fence.luau
+index a04615b99..2f8360590 100644
+--- a/z-nile/tests/lib/fence.luau
++++ b/z-nile/tests/lib/fence.luau
+@@ -96,13 +96,15 @@ fence.STEP_VARS = {
+ 
+ -- A spec must not depend on which AI CLI runs the gate: no variable that names the caller's CLI (the session variables
+ -- `modelcmd.cliOf` reads, engine/modelcmd.luau SESSION_VARS; a spec asserts the two lists agree) nor the account label
+--- (ZN_ACCOUNT, workerlive) nor the model the session runs (ZN_MODEL, modelcmd.MODEL_VAR) reaches a spec. ZN_CLI is on STEP_VARS. A spec names the CLI it means (`--cli claude`).
++-- (ZN_ACCOUNT, workerlive) nor the folder agy's transcript is read from (ANTIGRAVITY_APP_DATA_DIR, sessionread.agyPath)
++-- reaches a spec. ZN_CLI is on STEP_VARS. A spec names the CLI it means (`--cli claude`).
+ fence.CLI_VARS = {
+ 	"CLAUDE_CODE_SESSION_ID",
+ 	"KIMI_SESSION_ID",
+ 	"GROK_SESSION_ID",
+ 	"ZN_ACCOUNT",
+-	"ZN_MODEL",
++	"ANTIGRAVITY_CONVERSATION_ID",
++	"ANTIGRAVITY_APP_DATA_DIR",
+ 	-- agy's agent marker (engine/agentenv.luau OWNERS; modelcmd reads none for agy): the promoted terminal fixtures
+ 	-- (c0369's approve specs) clear the markers by hand without it, so a gate run from an agy session would refuse them
+ 	"ANTIGRAVITY_AGENT",
