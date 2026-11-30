@@ -1,0 +1,104 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-30 11:30	1 spec	0	0	test			7.196	20.450		7.196	tokens,ai
+2026-11-30 11:30	1 spec	0	0	test			1.252	0.710		1.252	tokens,ai
+2026-11-30 11:30	1 spec	0	0	test			1.018	0.580		1.018	tokens,ai
+2026-11-30 11:30	1 spec	0	0	test			1.037	0.580		1.037	tokens,ai
+2026-11-30 11:30	1 spec	0	0	test			1.029	0.610		1.029	tokens,ai
+2026-11-30 11:30	1 spec	0	0	test			1.038	0.610		1.038	tokens,ai
+2026-11-30 11:30	1 spec	0	0	test			1.030	0.610		1.030	tokens,ai
+2026-11-30 11:32	2 specs	0	0	test			9.694	14.620		9.694	tokens,ai
+2026-11-30 11:36	4 specs	0	0	test			2.670	2.220		2.670	tokens,ai
+2026-11-30 11:40	1 spec	0	0	test			7.177	6.270		7.177	tokens,ai
+2026-11-30 11:40	1 spec	0	0	test			2.254	1.390		2.254	tokens,ai
+2026-11-30 11:40	1 spec	0	0	test			1.021	0.620		1.021	tokens,ai
+2026-11-30 11:40	1 spec	0	0	test			1.032	0.630		1.032	tokens,ai
+2026-11-30 11:41	1 spec	0	0	test			8.657	6.530		8.657	tokens,ai
+2026-11-30 11:41	1 spec	0	0	test			6.789	4.800		6.789	tokens,ai
+2026-11-30 11:41	1 spec	0	0	test			4.516	3.670		4.516	tokens,ai
+2026-11-30 11:43	affected	0	0	test			7.015	95.570		7.015	tokens,ai
+2026-11-30 11:46	affected	0	0	test			184.457	1009.970		184.457	tokens,ai
+2026-11-30 11:47	5 specs	0	0	test			9.314	7.710		9.314	tokens,ai
+2026-11-30 11:50	4 specs	0	0	test			194.966	430.800		194.966	tokens,ai
+2026-11-30 11:43	3 runs	0	0	other			4.099	1.190			tokens,ai
+2026-11-30 11:51	f0475: implement multi-harness .agents parity, hooks, doctor, and gate	1791	87	build							tokens,wall,cpu,ai
+2026-11-30 11:56	1 spec	0	0	test			7.736	6.640		7.736	tokens,ai
+2026-11-30 11:56	1 spec	0	0	test			2.681	1.750		2.681	tokens,ai
+2026-11-30 11:56	1 spec	0	0	test			1.437	0.970		1.437	tokens,ai
+2026-11-30 11:56	1 spec	0	0	test			1.435	0.990		1.435	tokens,ai
+2026-11-30 11:56	1 spec	0	0	test			9.289	7.040		9.289	tokens,ai
+2026-11-30 11:56	1 spec	0	0	test			7.412	5.240		7.412	tokens,ai
+2026-11-30 11:56	1 spec	0	0	test			10.111	7.150		10.111	tokens,ai
+2026-11-30 11:57	1 spec	0	0	test			7.424	6.620		7.424	tokens,ai
+2026-11-30 11:57	1 spec	0	0	test			2.697	1.750		2.697	tokens,ai
+2026-11-30 11:57	1 spec	0	0	test			1.436	0.980		1.436	tokens,ai
+2026-11-30 11:57	1 spec	0	0	test			1.445	0.990		1.445	tokens,ai
+2026-11-30 11:57	1 spec	0	0	test			9.043	7.070		9.043	tokens,ai
+2026-11-30 11:57	1 spec	0	0	test			6.961	5.190		6.961	tokens,ai
+2026-11-30 11:58	1 spec	0	0	test			9.888	6.890		9.888	tokens,ai
+2026-11-30 12:00	262 specs	0	0	test			163.411	1081.290		163.411	tokens,ai
+2026-11-30 12:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-30 12:04	affected	0	0	test			172.346	1129.070		172.346	tokens,ai
+2026-11-30 12:04	1 spec	0	0	test			7.826	6.800		7.826	tokens,ai
+2026-11-30 12:04	1 spec	0	0	test			2.874	1.790		2.874	tokens,ai
+2026-11-30 12:04	1 spec	0	0	test			1.425	0.980		1.425	tokens,ai
+2026-11-30 12:04	1 spec	0	0	test			1.439	0.990		1.439	tokens,ai
+2026-11-30 12:04	1 spec	0	0	test			9.220	7.130		9.220	tokens,ai
+2026-11-30 12:05	1 spec	0	0	test			7.399	5.310		7.399	tokens,ai
+2026-11-30 12:05	1 spec	0	0	test			10.135	6.970		10.135	tokens,ai
+2026-11-30 12:05	1 spec	0	0	test			1.652	1.180		1.652	tokens,ai
+2026-11-30 12:06	1 spec	0	0	test			1.659	1.170		1.659	tokens,ai
+2026-11-30 12:06	1 spec	0	0	test			1.657	1.170		1.657	tokens,ai
+2026-11-30 12:07	R0208: fix doctor.Input.bins type for promote-check	22	11	build							tokens,wall,cpu,ai
+2026-11-30 12:07	1 spec	0	0	test			7.602	6.640		7.602	tokens,ai
+2026-11-30 12:07	1 spec	0	0	test			2.874	1.790		2.874	tokens,ai
+2026-11-30 12:07	1 spec	0	0	test			1.438	0.980		1.438	tokens,ai
+2026-11-30 12:07	1 spec	0	0	test			1.433	0.990		1.433	tokens,ai
+2026-11-30 12:07	1 spec	0	0	test			8.924	7.050		8.924	tokens,ai
+2026-11-30 12:07	1 spec	0	0	test			7.017	5.230		7.017	tokens,ai
+2026-11-30 12:08	1 spec	0	0	test			10.101	7.090		10.101	tokens,ai
+2026-11-30 12:10	262 specs	0	0	test			163.835	1085.550		163.835	tokens,ai
+2026-11-30 12:10	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-30 12:13	affected	0	0	test			170.030	1116.330		170.030	tokens,ai
+2026-11-30 12:14	1 spec	0	0	test			7.845	6.820		7.845	tokens,ai
+2026-11-30 12:14	1 spec	0	0	test			2.701	1.770		2.701	tokens,ai
+2026-11-30 12:14	1 spec	0	0	test			1.440	0.970		1.440	tokens,ai
+2026-11-30 12:14	1 spec	0	0	test			1.451	0.990		1.451	tokens,ai
+2026-11-30 12:14	1 spec	0	0	test			9.282	7.220		9.282	tokens,ai
+2026-11-30 12:14	1 spec	0	0	test			7.252	5.220		7.252	tokens,ai
+2026-11-30 12:14	1 spec	0	0	test			10.116	7.150		10.116	tokens,ai
+2026-11-30 12:14	1 spec	0	0	test			1.652	1.180		1.652	tokens,ai
+2026-11-30 12:14	plan	0	0	test			0.615	0.660		0.615	tokens,ai
+2026-11-30 12:18	affected	0	0	test			179.456	1185.490		179.456	tokens,ai
+2026-11-30 12:26	affected	0	0	test			173.355	1163.850		173.355	tokens,ai
+2026-11-30 12:26	1 spec	0	0	test			7.827	6.720		7.827	tokens,ai
+2026-11-30 12:26	1 spec	0	0	test			2.651	1.760		2.651	tokens,ai
+2026-11-30 12:26	1 spec	0	0	test			1.445	0.990		1.445	tokens,ai
+2026-11-30 12:26	1 spec	0	0	test			1.429	0.980		1.429	tokens,ai
+2026-11-30 12:26	1 spec	0	0	test			9.479	7.220		9.479	tokens,ai
+2026-11-30 12:26	1 spec	0	0	test			7.421	5.350		7.421	tokens,ai
+2026-11-30 12:27	1 spec	0	0	test			10.077	7.010		10.077	tokens,ai
+2026-11-30 12:27	1 spec	0	0	test			1.627	1.190		1.627	tokens,ai
+2026-11-30 12:31	5 runs	0	0	other			2.045	1.400			tokens,ai
+2026-11-30 12:41	R0208: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-11-30 12:42	1 spec	0	0	test			1.860	0.960		1.860	tokens,ai
+2026-11-30 12:43	6 specs	0	0	test			10.688	20.610		10.688	tokens,ai
+2026-11-30 12:43	1 run	0	0	other			0.408	0.540			tokens,ai
+2026-11-30 12:44	R0208: fix F1 SKILL.md YAML frontmatter validation and harvest lesson	274	4	code-review							tokens,wall,cpu,ai
+2026-11-30 12:45	1 spec	0	0	test			7.445	6.600		7.445	tokens,ai
+2026-11-30 12:45	1 spec	0	0	test			2.673	1.720		2.673	tokens,ai
+2026-11-30 12:45	1 spec	0	0	test			1.437	0.970		1.437	tokens,ai
+2026-11-30 12:45	1 spec	0	0	test			1.440	0.980		1.440	tokens,ai
+2026-11-30 12:45	1 spec	0	0	test			9.271	7.050		9.271	tokens,ai
+2026-11-30 12:45	1 spec	0	0	test			7.392	5.250		7.392	tokens,ai
+2026-11-30 12:45	1 spec	0	0	test			9.944	6.950		9.944	tokens,ai
+2026-11-30 12:48	263 specs	0	0	test			160.808	1063.200		160.808	tokens,ai
+2026-11-30 12:49	R0208: narrow rawVal in skills.parseFrontmatter	18	1	code-review							tokens,wall,cpu,ai
+2026-11-30 12:49	1 spec	0	0	test			7.630	6.680		7.630	tokens,ai
+2026-11-30 12:49	1 spec	0	0	test			2.674	1.740		2.674	tokens,ai
+2026-11-30 12:49	1 spec	0	0	test			1.459	0.970		1.459	tokens,ai
+2026-11-30 12:49	1 spec	0	0	test			1.443	0.990		1.443	tokens,ai
+2026-11-30 12:49	1 spec	0	0	test			9.033	7.090		9.033	tokens,ai
+2026-11-30 12:49	1 spec	0	0	test			7.199	5.310		7.199	tokens,ai
+2026-11-30 12:50	1 spec	0	0	test			9.883	6.930		9.883	tokens,ai
+2026-11-30 12:52	263 specs	0	0	test			162.754	1082.500		162.754	tokens,ai
+2026-11-30 12:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

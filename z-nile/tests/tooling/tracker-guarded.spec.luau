@@ -26,6 +26,7 @@ return t.spec("tracker commands that change a repository are guarded", function(
 		t.expect(readOnly()).toEqual({
 			"audit",
 			"board",
+			"doctor",
 			"find",
 			"guesses",
 			"list",

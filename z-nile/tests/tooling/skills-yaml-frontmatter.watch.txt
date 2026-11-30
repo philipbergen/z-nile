@@ -1,0 +1,17 @@
+.agents/agents/verifier.md
+.agents/hooks.json
+.agents/skills.json
+scripts/hooks/post-edit.sh
+scripts/hooks/session-end.sh
+z-nile/check.sh
+z-nile/engine/boundcmd.luau
+z-nile/engine/doctor.luau
+z-nile/engine/light.luau
+z-nile/engine/main.luau
+z-nile/engine/models.luau
+z-nile/engine/reap.luau
+z-nile/engine/skills.luau
+z-nile/guard-bash.luau
+z-nile/lib/select.luau
+z-nile/lib/watch.luau
+z-nile/setup.sh

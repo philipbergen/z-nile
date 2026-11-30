@@ -7,8 +7,19 @@
 -- Anything it cannot read passes; `./zn reap` is the backstop for what slips through.
 
 local agentenv = require("./agentenv")
+local serde = require("@lune/serde")
 
 local boundcmd = {}
+
+export type Harness = "claude" | "agy"
+export type HookCall = {
+	harness: Harness,
+	command: string?,
+	monitor: boolean,
+	background: boolean,
+	cwd: string?,
+}
+boundcmd.AGY_BACKGROUND_WAIT_MS = 500
 
 export type Context = {
 	monitor: boolean?,
@@ -1159,6 +1170,76 @@ end
 -- The refusal as the hook prints it.
 function boundcmd.explain(v: Verdict): string
 	return `refused by z-nile ({v.rule}): {v.say}`
+end
+
+local function firstString(...: any): string?
+	for i = 1, select("#", ...) do
+		local v = select(i, ...)
+		if type(v) == "string" then
+			return v
+		end
+	end
+	return nil
+end
+
+local function firstNonEmptyString(...: any): string?
+	for i = 1, select("#", ...) do
+		local v = select(i, ...)
+		if type(v) == "string" and v ~= "" then
+			return v
+		end
+	end
+	return nil
+end
+
+-- Parses a Claude Code (`tool_input`) or Antigravity (`toolCall` / `hookEventName`) PreToolUse JSON payload. Pure.
+function boundcmd.parseHookCall(payload: { [string]: any }): HookCall
+	local isAgy = type(payload.toolCall) == "table" or type(payload.hookEventName) == "string"
+	if isAgy then
+		local tc = if type(payload.toolCall) == "table" then payload.toolCall :: { [string]: any } else nil
+		local args: { [string]: any } = if tc ~= nil and type(tc.args) == "table" then tc.args else {}
+		local command = firstString(args.CommandLine, args.commandLine, args.command)
+		local waitMs: number? = if type(args.WaitMsBeforeAsync) == "number"
+			then args.WaitMsBeforeAsync
+			elseif type(args.waitMsBeforeAsync) == "number" then args.waitMsBeforeAsync
+			else nil
+		local background = args.IsDaemon == true
+			or args.isDaemon == true
+			or args.RunPersistent == true
+			or args.runPersistent == true
+			or args.runInBackground == true
+			or (waitMs ~= nil and waitMs <= boundcmd.AGY_BACKGROUND_WAIT_MS)
+		local cwd = firstNonEmptyString(args.Cwd, args.cwd, payload.cwd)
+		return {
+			harness = "agy",
+			command = command,
+			monitor = false,
+			background = background,
+			cwd = cwd,
+		}
+	end
+	local input = payload.tool_input
+	local inp: { [string]: any } = if type(input) == "table" then input else {}
+	return {
+		harness = "claude",
+		command = if type(inp.command) == "string" then inp.command else nil,
+		monitor = payload.tool_name == "Monitor",
+		background = inp.run_in_background == true,
+		cwd = if type(payload.cwd) == "string" then payload.cwd else nil,
+	}
+end
+
+-- Formats `(exitCode, stdout, stderr)` for the harness: silent exit 0 on pass/fail-open for both; JSON deny on agy;
+-- exit 2 + stderr on Claude (preserving c0191). Pure.
+function boundcmd.formatHookResponse(harness: Harness, verdict: Verdict): (number, string, string)
+	if verdict.ok then
+		return 0, "", ""
+	end
+	local reason = boundcmd.explain(verdict)
+	if harness == "agy" then
+		return 0, serde.encode("json", { decision = "deny", reason = reason }) .. "\n", ""
+	end
+	return 2, "", reason .. "\n"
 end
 
 return boundcmd

@@ -19,11 +19,16 @@ end)
 if not ok or type(payload) ~= "table" then
 	process.exit(0)
 end
-local call = payload :: { [string]: any }
-local input = call.tool_input
-local command = if type(input) == "table" then (input :: { [string]: any }).command else nil
-if type(command) ~= "string" then
-	process.exit(0)
+local parsed = boundcmd.parseHookCall(payload :: { [string]: any })
+if parsed.command == nil then
+	local code, out, err = boundcmd.formatHookResponse(parsed.harness, { ok = true })
+	if out ~= "" then
+		stdio.write(out)
+	end
+	if err ~= "" then
+		stdio.ewrite(err)
+	end
+	process.exit(code)
 end
 local checkout = process.env.ZN_CHECKOUT
 -- the registry's homes, from the checkout the hook was told (c0244); any problem reading it leaves `homes` nil and
@@ -41,16 +46,19 @@ if checkout ~= nil and checkout ~= "" then
 		homes = list
 	end
 end
-local verdict = boundcmd.check(command :: string, {
-	monitor = call.tool_name == "Monitor",
-	background = (input :: { [string]: any }).run_in_background == true,
+local verdict = boundcmd.check(parsed.command :: string, {
+	monitor = parsed.monitor,
+	background = parsed.background,
 	zn = if checkout ~= nil and checkout ~= "" then `{checkout}/zn` else nil,
 	checkout = if checkout ~= nil and checkout ~= "" then checkout else nil,
-	cwd = if type(call.cwd) == "string" then call.cwd :: string else nil,
+	cwd = parsed.cwd,
 	homes = homes,
 })
-if verdict.ok then
-	process.exit(0)
+local code, out, err = boundcmd.formatHookResponse(parsed.harness, verdict)
+if out ~= "" then
+	stdio.write(out)
 end
-stdio.ewrite(boundcmd.explain(verdict) .. "\n")
-process.exit(2)
+if err ~= "" then
+	stdio.ewrite(err)
+end
+process.exit(code)

@@ -47,7 +47,7 @@ function watch.isSource(path: string): boolean
 	if string.find(path, "/.tracker/", 1, true) or string.sub(path, 1, 9) == ".tracker/" then
 		return false
 	end
-	if string.sub(path, -3) == ".md" then
+	if string.sub(path, -3) == ".md" and string.match(path, "^%.agents/agents/[^/]+%.md$") == nil then
 		return false
 	end
 	if string.find(path, "/skills/", 1, true) or string.sub(path, 1, 7) == "skills/" then
@@ -95,7 +95,12 @@ function watch.forSuite(spec: string, paths: { string }): { string }
 	for _, p in paths do
 		local home = string.match(p, "^([^/]+)/") or ""
 		local keep = if tooling
-			then home == "" or home == "z-nile" or home == "scripts" or string.sub(p, 1, 8) == ".github/"
+			then home == ""
+				or home == "z-nile"
+				or home == "scripts"
+				or home == ".agents"
+				or home == ".claude"
+				or string.sub(p, 1, 8) == ".github/"
 			else GAME_HOME[home] == true
 		if keep then
 			table.insert(out, p)
