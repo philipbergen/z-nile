@@ -1,0 +1,181 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-28 18:16	1 spec	0	0	test			4.062	17.940		4.062	tokens,ai
+2026-11-28 18:16	1 spec	0	0	test			1.215	0.710		1.215	tokens,ai
+2026-11-28 18:16	1 spec	0	0	test			1.223	0.650		1.223	tokens,ai
+2026-11-28 18:16	1 spec	0	0	test			1.221	0.650		1.221	tokens,ai
+2026-11-28 18:17	c0458: apply the prep prototype (rounds, models, dispatch modes, work brief, easy.raisedBy, publish raise)	156	123	build							tokens,wall,cpu,ai
+2026-11-28 18:18	1 spec	0	0	test			7.729	1.940		7.729	tokens,ai
+2026-11-28 18:21	affected	0	0	test			5.288	64.370		5.288	tokens,ai
+2026-11-28 18:21	affected	0	0	test			5.104	64.170		5.104	tokens,ai
+2026-11-28 18:22	c0458: engine: no per-layer code review, raise in any raft, dispatch modes design/raft/final	205	232	build							tokens,wall,cpu,ai
+2026-11-28 18:22	2 specs	0	0	test			2.026	1.100		2.026	tokens,ai
+2026-11-28 18:23	1 spec	0	0	test			1.660	0.900		1.660	tokens,ai
+2026-11-28 18:23	1 spec	0	0	test			1.441	0.880		1.441	tokens,ai
+2026-11-28 18:23	affected	0	0	test			5.364	61.180		5.364	tokens,ai
+2026-11-28 18:24	2 specs	0	0	test			13.375	6.580		13.375	tokens,ai
+2026-11-28 18:24	c0458: specs follow the walk with no code review and the raise in any raft	131	165	build							tokens,wall,cpu,ai
+2026-11-28 18:27	affected	0	0	test			143.727	918.000		143.727	tokens,ai
+2026-11-28 18:28	1 spec	0	0	test			8.441	2.220		8.441	tokens,ai
+2026-11-28 18:29	1 spec	0	0	test			8.433	2.310		8.433	tokens,ai
+2026-11-28 18:29	1 spec	0	0	test			8.459	2.260		8.459	tokens,ai
+2026-11-28 18:30	1 spec	0	0	test			8.464	2.310		8.464	tokens,ai
+2026-11-28 18:30	1 spec	0	0	test			8.265	2.090		8.265	tokens,ai
+2026-11-28 18:32	1 spec	0	0	test			24.070	16.880		24.070	tokens,ai
+2026-11-28 18:32	1 spec	0	0	test			8.412	2.180		8.412	tokens,ai
+2026-11-28 18:33	1 spec	0	0	test			48.965	36.760		48.965	tokens,ai
+2026-11-28 18:33	1 spec	0	0	test			1.661	1.060		1.661	tokens,ai
+2026-11-28 18:34	1 spec	0	0	test			1.637	1.070		1.637	tokens,ai
+2026-11-28 18:34	1 spec	0	0	test			1.629	1.050		1.629	tokens,ai
+2026-11-28 18:33	1 run	0	0	other			0.202	0.100			tokens,ai
+2026-11-28 18:34	c0458: models specs and pinned fixtures without code-review	243	652	build							tokens,wall,cpu,ai
+2026-11-28 18:34	1 spec	0	0	test			24.326	17.050		24.326	tokens,ai
+2026-11-28 18:35	1 spec	0	0	test			30.455	22.710		30.455	tokens,ai
+2026-11-28 18:36	1 spec	0	0	test			32.299	24.390		32.299	tokens,ai
+2026-11-28 18:37	2 specs	0	0	test			58.855	41.340		58.855	tokens,ai
+2026-11-28 18:38	3 specs	0	0	test			20.345	11.660		20.345	tokens,ai
+2026-11-28 18:39	3 specs	0	0	test			32.939	34.080		32.939	tokens,ai
+2026-11-28 18:41	1 spec	0	0	test			37.031	27.670		37.031	tokens,ai
+2026-11-28 18:42	1 spec	0	0	test			37.613	28.180		37.613	tokens,ai
+2026-11-28 18:42	c0458: rounds and model specs follow the collapsed reviews and the new caps	120	110	build							tokens,wall,cpu,ai
+2026-11-28 18:43	1 spec	0	0	test			54.939	47.470		54.939	tokens,ai
+2026-11-28 18:48	1 spec	0	0	test			84.317	74.200		84.317	tokens,ai
+2026-11-28 18:55	1 spec	0	0	test			88.217	77.510		88.217	tokens,ai
+2026-11-28 18:56	1 spec	0	0	test			92.194	81.540		92.194	tokens,ai
+2026-11-28 18:56	c0458: light-path IO cases: a raft of three tickets, no raise and a raise, stop and done	246	140	build							tokens,wall,cpu,ai
+2026-11-28 18:57	1 spec	0	0	test			1.431	0.910		1.431	tokens,ai
+2026-11-28 18:57	1 spec	0	0	test			1.448	0.910		1.448	tokens,ai
+2026-11-28 18:57	1 spec	0	0	test			1.621	1.020		1.621	tokens,ai
+2026-11-28 18:57	1 spec	0	0	test			17.722	12.450		17.722	tokens,ai
+2026-11-28 18:57	1 spec	0	0	test			32.159	21.280		32.159	tokens,ai
+2026-11-28 18:59	2 specs	0	0	test			33.908	37.080		33.908	tokens,ai
+2026-11-28 18:59	3 specs	0	0	test			1.637	1.220		1.637	tokens,ai
+2026-11-28 18:59	4 specs	0	0	test			1.438	1.210		1.438	tokens,ai
+2026-11-28 18:59	c0458: overridden acceptance specs follow the removed modes and caps; a zz-review with no mode is design mode	27	51	build							tokens,wall,cpu,ai
+2026-11-28 19:01	4 specs	0	0	test			1.632	1.170		1.632	tokens,ai
+2026-11-28 19:03	c0458: skills: zz-review Code mode is the final review's checks, no Stream mode; zz-execute one review; z-design risky-only review	51	48	build							tokens,wall,cpu,ai
+2026-11-28 19:05	8 specs	0	0	test			1.632	1.660		1.632	tokens,ai
+2026-11-28 19:05	4 specs	0	0	test			1.419	1.160		1.419	tokens,ai
+2026-11-28 19:07	4 specs	0	0	test			3.683	5.130		3.683	tokens,ai
+2026-11-28 19:07	c0458: restated rules: zz-rules, zz-test, z-work, zz-stats, README, AGENTS.md and their pins	55	58	build							tokens,wall,cpu,ai
+2026-11-28 19:08	1 spec	0	0	test			1.628	1.110		1.628	tokens,ai
+2026-11-28 19:08	1 spec	0	0	test			1.669	1.120		1.669	tokens,ai
+2026-11-28 19:08	R0159: experiments E1-E4 recorded; E3 mixed-raft case	39	0	build							tokens,wall,cpu,ai
+2026-11-28 19:09	affected	0	0	test			46.256	324.150		46.256	tokens,ai
+2026-11-28 19:09	c0458: format and lint	14	17	build							tokens,wall,cpu,ai
+2026-11-28 19:11	1 run	0	0	other			67.473	273.000			tokens,ai
+2026-11-28 19:11	c0458: live_test.go keeps its sample activity string (E2: a name only)	1	1	build							tokens,wall,cpu,ai
+2026-11-28 19:14	affected	0	0	test			164.565	1109.920		164.565	tokens,ai
+2026-11-28 19:14	1 spec	0	0	test			1.432	0.930		1.432	tokens,ai
+2026-11-28 19:14	1 spec	0	0	test			1.445	0.920		1.445	tokens,ai
+2026-11-28 19:14	1 spec	0	0	test			1.427	0.900		1.427	tokens,ai
+2026-11-28 19:14	1 spec	0	0	test			1.439	0.900		1.439	tokens,ai
+2026-11-28 19:14	1 spec	0	0	test			1.459	0.940		1.459	tokens,ai
+2026-11-28 19:15	c0458: history regression case; verification log	27	0	build							tokens,wall,cpu,ai
+2026-11-28 19:16	R0159: harvest note: restack and an unfinished layer's issue-named tip	3	1	build							tokens,wall,cpu,ai
+2026-11-28 19:17	1 spec	0	0	test			1.439	0.920		1.439	tokens,ai
+2026-11-28 19:17	1 spec	0	0	test			1.430	0.930		1.430	tokens,ai
+2026-11-28 19:17	1 spec	0	0	test			1.427	0.900		1.427	tokens,ai
+2026-11-28 19:17	1 spec	0	0	test			1.434	0.890		1.434	tokens,ai
+2026-11-28 19:17	1 spec	0	0	test			1.446	0.920		1.446	tokens,ai
+2026-11-28 19:17	1 spec	0	0	test			1.432	0.930		1.432	tokens,ai
+2026-11-28 19:17	1 spec	0	0	test			1.432	0.900		1.432	tokens,ai
+2026-11-28 19:17	1 spec	0	0	test			1.459	0.900		1.459	tokens,ai
+2026-11-28 19:19	236 specs	0	0	test			152.800	1024.520		152.800	tokens,ai
+2026-11-28 19:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-28 19:20	1 spec	0	0	test			1.644	1.140		1.644	tokens,ai
+2026-11-28 19:26	affected	0	0	test			161.653	1086.550		161.653	tokens,ai
+2026-11-28 19:26	1 spec	0	0	test			1.434	0.970		1.434	tokens,ai
+2026-11-28 19:26	1 spec	0	0	test			1.446	0.950		1.446	tokens,ai
+2026-11-28 19:26	1 spec	0	0	test			1.447	0.930		1.447	tokens,ai
+2026-11-28 19:26	1 spec	0	0	test			1.441	0.930		1.441	tokens,ai
+2026-11-28 19:38	100 specs	0	0	test			468.352	3034.750		468.352	tokens,ai
+2026-11-28 19:40	1 spec	0	0	test			108.743	85.820		108.743	tokens,ai
+2026-11-28 19:45	4 runs	0	0	other			0.842	0.070			tokens,ai
+2026-11-28 19:46	R0159: final-review-001	0	0	code-review		claude-fable-5-2-xhigh					tokens,wall,cpu,ai
+2026-11-28 19:49	2 specs	0	0	test			129.687	133.090		129.687	tokens,ai
+2026-11-28 19:50	4 specs	0	0	test			1.659	1.350		1.659	tokens,ai
+2026-11-28 19:50	c0458: final-review-001 F1, F2, F5: slow-tier dispatch specs on final mode, d0416 on the Overrides line, zz-rules Dispatch	62	137	build							tokens,wall,cpu,ai
+2026-11-28 19:51	2 specs	0	0	test			31.896	37.850		31.896	tokens,ai
+2026-11-28 19:52	1 spec	0	0	test			30.014	26.460		30.014	tokens,ai
+2026-11-28 19:52	1 spec	0	0	test			30.934	27.070		30.934	tokens,ai
+2026-11-28 19:52	c0458: final-review-001 F6: ./zn rounds <R> defaults to the final review; the code kind reads history only	19	4	build							tokens,wall,cpu,ai
+2026-11-28 19:53	2 specs	0	0	test			1.846	1.250		1.846	tokens,ai
+2026-11-28 19:55	1 spec	0	0	test			102.248	89.680		102.248	tokens,ai
+2026-11-28 19:55	c0458: final-review-001 F4: done and stop read the raft's issues: line, as the walk does; an emergent ticket in a Level line is a problem in all three	43	8	build							tokens,wall,cpu,ai
+2026-11-28 19:56	1 spec	0	0	test			7.608	6.460		7.608	tokens,ai
+2026-11-28 19:56	1 spec	0	0	test			6.969	5.840		6.969	tokens,ai
+2026-11-28 19:56	c0458: final-review-001 F7: a publish-level case for the whole-raise rule	69	0	build							tokens,wall,cpu,ai
+2026-11-28 19:57	1 spec	0	0	test			1.635	1.130		1.635	tokens,ai
+2026-11-28 19:59	1 spec	0	0	test			98.713	87.010		98.713	tokens,ai
+2026-11-28 20:00	1 spec	0	0	test			102.547	90.650		102.547	tokens,ai
+2026-11-28 20:00	c0458: final-review-001 F8: a raft readied as light that is not light at its tip tells its final review why	49	7	build							tokens,wall,cpu,ai
+2026-11-28 20:01	3 specs	0	0	test			24.746	22.760		24.746	tokens,ai
+2026-11-28 20:02	c0458: final-review-001 F9, F10, F11: the retired-table skip pinned, the builder guess for every raft's final review, the separate cut's rollback	24	7	build							tokens,wall,cpu,ai
+2026-11-28 20:04	25 specs	0	0	test			108.565	465.990		108.565	tokens,ai
+2026-11-28 20:05	25 specs	0	0	test			102.188	569.530		102.188	tokens,ai
+2026-11-28 20:10	25 specs	0	0	test			276.038	1389.610		276.038	tokens,ai
+2026-11-28 20:12	25 specs	0	0	test			132.349	706.110		132.349	tokens,ai
+2026-11-28 20:14	R0159: final-refute-001 and the round's harvest	11	0	code-review							tokens,wall,cpu,ai
+2026-11-28 20:14	1 spec	0	0	test			1.863	1.150		1.863	tokens,ai
+2026-11-28 20:14	1 spec	0	0	test			1.636	1.140		1.636	tokens,ai
+2026-11-28 20:14	1 spec	0	0	test			1.628	1.120		1.628	tokens,ai
+2026-11-28 20:14	1 spec	0	0	test			1.658	1.120		1.658	tokens,ai
+2026-11-28 20:15	1 spec	0	0	test			1.642	1.120		1.642	tokens,ai
+2026-11-28 20:15	1 spec	0	0	test			1.636	1.120		1.636	tokens,ai
+2026-11-28 20:15	1 spec	0	0	test			1.637	1.110		1.637	tokens,ai
+2026-11-28 20:15	1 spec	0	0	test			1.642	1.130		1.642	tokens,ai
+2026-11-28 20:17	236 specs	0	0	test			161.025	1018.050		161.025	tokens,ai
+2026-11-28 20:17	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-28 20:18	R0159: trace repointed at the re-finished layer	0	0	code-review							tokens,wall,cpu,ai
+2026-11-28 20:23	affected	0	0	test			189.192	1100.490		189.192	tokens,ai
+2026-11-28 20:23	1 spec	0	0	test			1.628	1.190		1.628	tokens,ai
+2026-11-28 20:23	1 spec	0	0	test			1.653	1.160		1.653	tokens,ai
+2026-11-28 20:23	1 spec	0	0	test			1.633	1.150		1.633	tokens,ai
+2026-11-28 20:23	1 spec	0	0	test			1.650	1.140		1.650	tokens,ai
+2026-11-28 20:25	2 specs	0	0	test			129.959	133.690		129.959	tokens,ai
+2026-11-28 20:45	3 specs	0	0	test			209.437	592.990		209.437	tokens,ai
+2026-11-28 20:46	6 specs	0	0	test			28.389	87.000		28.389	tokens,ai
+2026-11-28 20:50	8 specs	0	0	test			211.009	314.350		211.009	tokens,ai
+2026-11-28 20:53	12 runs	0	0	other			835.874	896.080			tokens,ai
+2026-11-28 20:59	R0159: final-review-002	0	0	code-review		claude-fable-5-2-xhigh					tokens,wall,cpu,ai
+2026-11-28 21:01	1 spec	0	0	test			130.021	45.940		130.021	tokens,ai
+2026-11-28 21:03	1 spec	0	0	test			113.222	97.590		113.222	tokens,ai
+2026-11-28 21:05	1 spec	0	0	test			106.541	92.750		106.541	tokens,ai
+2026-11-28 21:08	1 spec	0	0	test			115.344	99.950		115.344	tokens,ai
+2026-11-28 21:09	1 spec	0	0	test			107.560	93.200		107.560	tokens,ai
+2026-11-28 21:11	1 spec	0	0	test			107.643	93.440		107.643	tokens,ai
+2026-11-28 21:11	4 runs	0	0	other			438.943	379.840			tokens,ai
+2026-11-28 21:12	c0458: final-review-002 F2, F3, F4: the lapsed sentence and the builder guess pinned at the commands, the failure-path pins kept	51	4	build							tokens,wall,cpu,ai
+2026-11-28 21:12	R0159: final-refute-002	0	0	code-review							tokens,wall,cpu,ai
+2026-11-28 21:12	1 spec	0	0	test			1.848	1.150		1.848	tokens,ai
+2026-11-28 21:12	1 spec	0	0	test			1.658	1.150		1.658	tokens,ai
+2026-11-28 21:12	1 spec	0	0	test			1.640	1.140		1.640	tokens,ai
+2026-11-28 21:12	1 spec	0	0	test			1.636	1.140		1.636	tokens,ai
+2026-11-28 21:13	1 spec	0	0	test			1.647	1.160		1.647	tokens,ai
+2026-11-28 21:13	1 spec	0	0	test			1.834	1.180		1.834	tokens,ai
+2026-11-28 21:13	1 spec	0	0	test			1.642	1.140		1.642	tokens,ai
+2026-11-28 21:13	1 spec	0	0	test			1.623	1.130		1.623	tokens,ai
+2026-11-28 21:16	236 specs	0	0	test			168.372	1032.890		168.372	tokens,ai
+2026-11-28 21:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-28 21:16	R0159: trace repointed at the re-finished layer (round 2)	0	0	code-review							tokens,wall,cpu,ai
+2026-11-28 21:22	affected	0	0	test			200.588	1139.630		200.588	tokens,ai
+2026-11-28 21:23	1 spec	0	0	test			1.843	1.190		1.843	tokens,ai
+2026-11-28 21:23	1 spec	0	0	test			1.644	1.180		1.644	tokens,ai
+2026-11-28 21:23	1 spec	0	0	test			1.640	1.160		1.640	tokens,ai
+2026-11-28 21:23	1 spec	0	0	test			1.635	1.160		1.635	tokens,ai
+2026-11-28 21:34	7 runs	0	0	other			554.197	446.640			tokens,ai
+2026-11-28 21:37	R0159: final-review-003	0	0	code-review		claude-fable-5-2-xhigh					tokens,wall,cpu,ai
+2026-11-28 21:39	1 spec	0	0	test			103.156	90.470		103.156	tokens,ai
+2026-11-28 21:41	1 spec	0	0	test			100.938	89.170		100.938	tokens,ai
+2026-11-28 21:41	1 run	0	0	other			101.348	89.290			tokens,ai
+2026-11-28 21:41	c0458: final-review-003 F1: the walk's lapsed assertions in the grown-raft case, no fixture of their own	32	20	build							tokens,wall,cpu,ai
+2026-11-28 21:42	R0159: final-refute-003	0	0	code-review							tokens,wall,cpu,ai
+2026-11-28 21:42	1 spec	0	0	test			1.849	1.150		1.849	tokens,ai
+2026-11-28 21:42	1 spec	0	0	test			1.655	1.140		1.655	tokens,ai
+2026-11-28 21:42	1 spec	0	0	test			1.621	1.120		1.621	tokens,ai
+2026-11-28 21:42	1 spec	0	0	test			1.636	1.110		1.636	tokens,ai
+2026-11-28 21:45	236 specs	0	0	test			161.784	1019.500		161.784	tokens,ai
+2026-11-28 21:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-28 21:45	R0159: trace repointed at the re-finished layer (round 3)	0	0	code-review							tokens,wall,cpu,ai
+2026-11-29 00:45	affected	0	0	test			190.039	1093.610		190.039	tokens,ai
+2026-11-29 00:45	R0159: bind c0458	1940	1490	deliver							tokens,wall,cpu,ai

@@ -386,90 +386,150 @@ return t.spec("f0420 step 3: the publish guard's one exception, the light path's
 		end
 	end)
 
+	it("c0435 review 3 B: the raise exception accepts only a raise of this ticket and this raft", function()
+		local raise: publish.Raise = { raft = "R0001", raised = { c0010 = "normal" }, released = {} }
+		local function ticketDoc(over: { [string]: string }?, body: string?): string
+			local f: { [string]: string } = {
+				id = "c0010",
+				title = "c0010 title",
+				risk = "easy",
+				design = "ready",
+				raft = "R0001",
+				status = "active-a-b-c",
+			}
+			for k, v in (over or {}) :: { [string]: string } do
+				f[k] = v
+			end
+			local lines = { "---" }
+			for _, k in { "id", "title", "risk", "design", "raft", "status" } do
+				if f[k] ~= "" or k == "raft" then
+					table.insert(lines, `{k}: {f[k]}`)
+				end
+			end
+			table.insert(lines, "---")
+			return table.concat(lines, "\n") .. `\n\n# c0010\n\n{body or "Body.\n"}`
+		end
+		local good = ticketDoc({ risk = "normal", design = "draft", raft = "", status = "new-a-b-c" })
+		t.expect(publish.raiseEdit("c0010", ticketDoc(), good, raise)).toBe(true)
+		local function notRaise(why: string, new: string, id: string?, old: string?, r: publish.Raise?)
+			t.expect(publish.raiseEdit(id or "c0010", old or ticketDoc(), new, r or raise)).toBe(false)
+			t.expect(why ~= "").toBe(true)
+		end
+		notRaise(
+			"risk lowered",
+			ticketDoc({ risk = "easy", design = "draft", raft = "" }),
+			nil,
+			ticketDoc({ risk = "normal" })
+		)
+		notRaise(
+			"risk equal to easy",
+			ticketDoc({ risk = "easy", design = "draft", raft = "" }),
+			nil,
+			nil,
+			{ raft = "R0001", raised = { c0010 = "easy" }, released = {} }
+		)
+		notRaise(
+			"risk unknown",
+			ticketDoc({ risk = "hard", design = "draft", raft = "" }),
+			nil,
+			nil,
+			{ raft = "R0001", raised = { c0010 = "hard" }, released = {} }
+		)
+		notRaise("risk not the raised level", ticketDoc({ risk = "risky", design = "draft", raft = "" }))
+		notRaise("another ticket's document", good, "c9999")
+		notRaise("body edit", ticketDoc({ risk = "normal", design = "draft", raft = "" }, "Other body.\n"))
+		notRaise("design not draft", ticketDoc({ risk = "normal", design = "ready", raft = "" }))
+		notRaise("raft set to another raft", ticketDoc({ risk = "normal", design = "draft", raft = "R9999" }))
+		notRaise(
+			"a second key changed",
+			ticketDoc({ risk = "normal", design = "draft", raft = "", title = "other" })
+		)
+		notRaise("the ticket was not in this raft", good, nil, ticketDoc({ raft = "R7777" }))
+		-- the raft's document: its one ticket leaves (c0458: a raft that is not light too)
+		local function raftOf(issues: string, light: string?): string
+			return `---\nid: R0001\nsingle: true\n{if light then `light: {light}\n` else ""}issues: {issues}\nstatus: active-a-b-c\n---\n\n# R0001\n`
+		end
+		t.expect(publish.raiseEdit("R0001", raftOf("[c0010]", "true"), raftOf("[]", "true"), raise))
+			.toBe(true)
+		t.expect(publish.raiseEdit("R0001", raftOf("[c0010]"), raftOf("[]"), raise)).toBe(true) -- c0458: any raft, light or not
+		t.expect(publish.raiseEdit("R0001", raftOf("[c0011]", "true"), raftOf("[]", "true"), raise))
+			.toBe(false)
+		t.expect(publish.raiseEdit("R0001", raftOf("[c0010]", "true"), raftOf("[c0010]", "true"), raise))
+			.toBe(false)
+		t.expect(publish.raiseEdit("R0002", raftOf("[c0010]", "true"), raftOf("[]", "true"), raise))
+			.toBe(false)
+		-- a risk already raised on main (the author edited it first) is still allowed to stop, a lower one is not
+		local already = ticketDoc({ risk = "normal" })
+		t.expect(publish.raiseEdit("c0010", already, good, raise)).toBe(true)
+		t.expect(publish.raiseEdit("c0010", ticketDoc({ risk = "risky" }), good, raise)).toBe(false)
+	end)
+
 	it(
-		"c0435 review 3 B: the raise exception accepts only a raise of this ticket and this light raft",
+		"c0458 F7: a raise publish is refused unless the raft and every raised and released member move together",
 		function()
-			local raise: publish.Raise = { ticket = "c0010", raft = "R0001", level = "normal" }
-			local function ticketDoc(over: { [string]: string }?, body: string?): string
-				local f: { [string]: string } = {
-					id = "c0010",
-					title = "c0010 title",
-					risk = "easy",
-					design = "ready",
-					raft = "R0001",
-					status = "active-a-b-c",
-				}
-				for k, v in (over or {}) :: { [string]: string } do
-					f[k] = v
-				end
-				local lines = { "---" }
-				for _, k in { "id", "title", "risk", "design", "raft", "status" } do
-					if f[k] ~= "" or k == "raft" then
-						table.insert(lines, `{k}: {f[k]}`)
+			-- seed on origin: R0120, not light, active and listing c0030 and c0031, both active in it
+			git(work, { "pull", "-q", "origin", "main" })
+			local function put(path: string, text: string)
+				local full = `{work}/{path}`
+				fs.writeDir(string.match(full, "^(.*)/[^/]+$") :: string)
+				fs.writeFile(full, text)
+			end
+			put(
+				`{ROOT}/rafts/active/R0120/R0120.md`,
+				raftDoc("R0120", { single = "false", light = "", issues = "[c0030, c0031]" })
+			)
+			put(`{ROOT}/rafts/active/R0120/check.sh`, "#!/bin/sh\n")
+			for _, id in { "c0030", "c0031" } do
+				put(`{ROOT}/issues/active/{id}/{id}.md`, doc(id, "R0120", CLAIM))
+				put(`{ROOT}/issues/active/{id}/check.sh`, "#!/bin/sh\n")
+			end
+			git(work, { "add", "-A" })
+			git(work, { "commit", "-qm", "seed R0120" })
+			git(work, { "push", "-q", "origin", "HEAD:main" })
+			local raise: publish.Raise =
+				{ raft = "R0120", raised = { c0030 = "risky" }, released = { "c0031" } }
+			-- the stop's change set, with the moves of `skip` left out
+			local function stop(skip: { [string]: boolean }): publish.Result
+				return publish.commit(work, function(list, read)
+					local out: { publish.Change } = {}
+					for _, p in list do
+						local id, rel = string.match(p, "/active/([cR]%d%d%d%d)/(.+)$")
+						if id and not skip[id] and (id == "R0120" or id == "c0030" or id == "c0031") then
+							local text = read(p) :: string
+							local dest = if id == "R0120"
+								then `{ROOT}/rafts/{id}/{rel}`
+								else `{ROOT}/issues/{id}/{rel}`
+							if rel == `{id}.md` then
+								if id == "R0120" then
+									text = string.gsub(text, "issues: [^\n]*", "issues: []")
+									text = string.gsub(text, "status: [^\n]*", "status: prepared-a-b-c")
+								elseif id == "c0030" then
+									text = string.gsub(text, "status: [^\n]*", "status: new-a-b-c")
+									text = string.gsub(text, "\nraft: R0120\n", "\nraft: \n")
+									text = string.gsub(
+										text,
+										"\ndesign: ready\n",
+										"\ndesign: draft\nrisk: risky\n"
+									)
+								else
+									text = string.gsub(text, "status: [^\n]*", "status: prepared-a-b-c")
+									text = string.gsub(text, "\nraft: R0120\n", "\nraft: \n")
+								end
+							end
+							table.insert(out, { path = dest, from = p, content = text })
+						end
 					end
-				end
-				table.insert(lines, "---")
-				return table.concat(lines, "\n") .. `\n\n# c0010\n\n{body or "Body.\n"}`
+					return out
+				end, "tracker: stop R0120", nil, { raise = raise })
 			end
-			local good = ticketDoc({ risk = "normal", design = "draft", raft = "", status = "new-a-b-c" })
-			t.expect(publish.raiseEdit("c0010", ticketDoc(), good, raise)).toBe(true)
-			local function notRaise(why: string, new: string, id: string?, old: string?, r: publish.Raise?)
-				t.expect(publish.raiseEdit(id or "c0010", old or ticketDoc(), new, r or raise)).toBe(false)
-				t.expect(why ~= "").toBe(true)
-			end
-			notRaise(
-				"risk lowered",
-				ticketDoc({ risk = "easy", design = "draft", raft = "" }),
-				nil,
-				ticketDoc({ risk = "normal" })
-			)
-			notRaise(
-				"risk equal to easy",
-				ticketDoc({ risk = "easy", design = "draft", raft = "" }),
-				nil,
-				nil,
-				{ ticket = "c0010", raft = "R0001", level = "easy" }
-			)
-			notRaise(
-				"risk unknown",
-				ticketDoc({ risk = "hard", design = "draft", raft = "" }),
-				nil,
-				nil,
-				{ ticket = "c0010", raft = "R0001", level = "hard" }
-			)
-			notRaise("risk not the raised level", ticketDoc({ risk = "risky", design = "draft", raft = "" }))
-			notRaise("another ticket's document", good, "c9999")
-			notRaise(
-				"body edit",
-				ticketDoc({ risk = "normal", design = "draft", raft = "" }, "Other body.\n")
-			)
-			notRaise("design not draft", ticketDoc({ risk = "normal", design = "ready", raft = "" }))
-			notRaise(
-				"raft set to another raft",
-				ticketDoc({ risk = "normal", design = "draft", raft = "R9999" })
-			)
-			notRaise(
-				"a second key changed",
-				ticketDoc({ risk = "normal", design = "draft", raft = "", title = "other" })
-			)
-			notRaise("the ticket was not in this raft", good, nil, ticketDoc({ raft = "R7777" }))
-			-- the raft's document: its one ticket leaves, and only if it is a light raft
-			local function raftOf(issues: string, light: string?): string
-				return `---\nid: R0001\nsingle: true\n{if light then `light: {light}\n` else ""}issues: {issues}\nstatus: active-a-b-c\n---\n\n# R0001\n`
-			end
-			t.expect(publish.raiseEdit("R0001", raftOf("[c0010]", "true"), raftOf("[]", "true"), raise))
-				.toBe(true)
-			t.expect(publish.raiseEdit("R0001", raftOf("[c0010]"), raftOf("[]"), raise)).toBe(false) -- not light
-			t.expect(publish.raiseEdit("R0001", raftOf("[c0011]", "true"), raftOf("[]", "true"), raise))
-				.toBe(false)
-			t.expect(publish.raiseEdit("R0001", raftOf("[c0010]", "true"), raftOf("[c0010]", "true"), raise))
-				.toBe(false)
-			t.expect(publish.raiseEdit("R0002", raftOf("[c0010]", "true"), raftOf("[]", "true"), raise))
-				.toBe(false)
-			-- a risk already raised on main (the author edited it first) is still allowed to stop, a lower one is not
-			local already = ticketDoc({ risk = "normal" })
-			t.expect(publish.raiseEdit("c0010", already, good, raise)).toBe(true)
-			t.expect(publish.raiseEdit("c0010", ticketDoc({ risk = "risky" }), good, raise)).toBe(false)
+			local before = tip()
+			refused(stop({ c0031 = true }), before, "move together") -- a released member left out
+			refused(stop({ R0120 = true }), before, "move together") -- the raft left out
+			refused(stop({ c0030 = true }), before, "move together") -- the raised ticket left out
+			-- control: the whole raise is accepted, so each refusal above is the rule's
+			local whole = stop({})
+			t.expect(whole.ok).toBe(true)
+			t.expect(tip() ~= before).toBe(true)
 		end
 	)
 end)

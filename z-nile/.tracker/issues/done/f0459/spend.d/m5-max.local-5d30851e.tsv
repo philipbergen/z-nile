@@ -1,0 +1,151 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-29 04:42	1 spec	0	0	test			4.474	18.940		4.474	tokens,ai
+2026-11-29 04:42	1 spec	0	0	test			1.622	3.790		1.622	tokens,ai
+2026-11-29 04:42	1 spec	0	0	test			1.218	0.710		1.218	tokens,ai
+2026-11-29 04:43	1 spec	0	0	test			8.128	6.010		8.128	tokens,ai
+2026-11-29 04:43	1 spec	0	0	test			1.416	0.780		1.416	tokens,ai
+2026-11-29 04:43	2 specs	0	0	test			27.245	24.360		27.245	tokens,ai
+2026-11-29 04:44	2 specs	0	0	test			28.616	22.780		28.616	tokens,ai
+2026-11-29 04:44	1 spec	0	0	test			19.733	17.670		19.733	tokens,ai
+2026-11-29 04:44	1 spec	0	0	test			1.826	1.000		1.826	tokens,ai
+2026-11-29 04:45	1 spec	0	0	test			16.653	13.220		16.653	tokens,ai
+2026-11-29 04:45	1 spec	0	0	test			1.215	0.720		1.215	tokens,ai
+2026-11-29 04:45	1 spec	0	0	test			1.417	0.810		1.417	tokens,ai
+2026-11-29 04:45	1 spec	0	0	test			1.214	0.750		1.214	tokens,ai
+2026-11-29 04:45	1 spec	0	0	test			1.211	0.760		1.211	tokens,ai
+2026-11-29 04:45	1 spec	0	0	test			1.217	0.790		1.217	tokens,ai
+2026-11-29 04:45	1 spec	0	0	test			1.218	0.730		1.218	tokens,ai
+2026-11-29 04:45	f0459: apply the prototype (engine, documents, test library)	772	99	build							tokens,wall,cpu,ai
+2026-11-29 04:47	1 spec	0	0	test			28.837	25.990		28.837	tokens,ai
+2026-11-29 04:48	1 spec	0	0	test			29.252	26.460		29.252	tokens,ai
+2026-11-29 04:49	1 spec	0	0	test			1.833	1.040		1.833	tokens,ai
+2026-11-29 04:49	1 spec	0	0	test			1.623	1.090		1.623	tokens,ai
+2026-11-29 04:50	1 spec	0	0	test			1.618	1.080		1.618	tokens,ai
+2026-11-29 04:50	1 spec	0	0	test			1.627	1.070		1.627	tokens,ai
+2026-11-29 04:51	1 spec	0	0	test			18.683	14.990		18.683	tokens,ai
+2026-11-29 04:51	1 spec	0	0	test			20.132	16.460		20.132	tokens,ai
+2026-11-29 04:51	1 spec	0	0	test			1.417	0.750		1.417	tokens,ai
+2026-11-29 04:52	1 spec	0	0	test			1.419	0.920		1.419	tokens,ai
+2026-11-29 04:52	1 spec	0	0	test			1.220	0.780		1.220	tokens,ai
+2026-11-29 04:53	1 spec	0	0	test			1.426	0.800		1.426	tokens,ai
+2026-11-29 04:53	1 spec	0	0	test			1.424	0.790		1.424	tokens,ai
+2026-11-29 04:53	1 spec	0	0	test			1.418	0.820		1.418	tokens,ai
+2026-11-29 04:53	1 spec	0	0	test			1.223	0.760		1.223	tokens,ai
+2026-11-29 04:53	1 spec	0	0	test			1.222	0.790		1.222	tokens,ai
+2026-11-29 04:53	1 spec	0	0	test			1.221	0.760		1.221	tokens,ai
+2026-11-29 04:53	1 spec	0	0	test			1.423	0.820		1.423	tokens,ai
+2026-11-29 04:54	1 spec	0	0	test			1.428	0.840		1.428	tokens,ai
+2026-11-29 04:54	1 spec	0	0	test			1.621	3.770		1.621	tokens,ai
+2026-11-29 04:54	1 spec	0	0	test			1.217	0.760		1.217	tokens,ai
+2026-11-29 04:54	1 spec	0	0	test			8.322	6.300		8.322	tokens,ai
+2026-11-29 04:54	1 spec	0	0	test			1.423	0.850		1.423	tokens,ai
+2026-11-29 04:54	2 specs	0	0	test			27.995	24.810		27.995	tokens,ai
+2026-11-29 04:55	2 specs	0	0	test			28.438	22.930		28.438	tokens,ai
+2026-11-29 04:52	3 runs	0	0	other			0.612	0.210			tokens,ai
+2026-11-29 04:55	f0459: tooling specs read agy's model from its transcript; regenerate the models pin	1010	674	build							tokens,wall,cpu,ai
+2026-11-29 04:56	affected	0	0	test			51.287	335.830		51.287	tokens,ai
+2026-11-29 04:57	2 runs	0	0	other			71.069	264.810			tokens,ai
+2026-11-29 04:59	1 spec	0	0	test			1.619	0.850		1.619	tokens,ai
+2026-11-29 04:59	1 spec	0	0	test			1.632	3.840		1.632	tokens,ai
+2026-11-29 04:59	1 spec	0	0	test			1.221	0.750		1.221	tokens,ai
+2026-11-29 04:59	1 spec	0	0	test			8.545	6.270		8.545	tokens,ai
+2026-11-29 04:59	1 spec	0	0	test			1.420	0.810		1.420	tokens,ai
+2026-11-29 04:59	2 specs	0	0	test			27.636	24.690		27.636	tokens,ai
+2026-11-29 05:00	2 specs	0	0	test			28.648	23.080		28.648	tokens,ai
+2026-11-29 05:04	250 specs	0	0	test			219.303	1148.610		219.303	tokens,ai
+2026-11-29 05:04	f0459: watch maps	73	0	build							tokens,wall,cpu,ai
+2026-11-29 05:04	1 spec	0	0	test			1.825	1.260		1.825	tokens,ai
+2026-11-29 05:04	1 spec	0	0	test			2.031	3.990		2.031	tokens,ai
+2026-11-29 05:04	1 spec	0	0	test			2.031	1.210		2.031	tokens,ai
+2026-11-29 05:04	1 spec	0	0	test			8.923	6.780		8.923	tokens,ai
+2026-11-29 05:04	1 spec	0	0	test			1.821	1.230		1.821	tokens,ai
+2026-11-29 05:05	2 specs	0	0	test			28.406	25.370		28.406	tokens,ai
+2026-11-29 05:05	2 specs	0	0	test			29.014	23.570		29.014	tokens,ai
+2026-11-29 05:08	250 specs	0	0	test			192.899	1242.680		192.899	tokens,ai
+2026-11-29 05:09	1 spec	0	0	test			1.828	1.210		1.828	tokens,ai
+2026-11-29 05:09	f0459: list the hand-off's read of the claim file among the reviewed .cache lines	3	0	build							tokens,wall,cpu,ai
+2026-11-29 05:09	1 spec	0	0	test			1.825	1.270		1.825	tokens,ai
+2026-11-29 05:09	1 spec	0	0	test			2.038	4.050		2.038	tokens,ai
+2026-11-29 05:09	1 spec	0	0	test			1.830	1.180		1.830	tokens,ai
+2026-11-29 05:09	1 spec	0	0	test			8.927	6.800		8.927	tokens,ai
+2026-11-29 05:09	1 spec	0	0	test			1.828	1.260		1.828	tokens,ai
+2026-11-29 05:10	2 specs	0	0	test			28.615	25.480		28.615	tokens,ai
+2026-11-29 05:10	2 specs	0	0	test			29.426	23.870		29.426	tokens,ai
+2026-11-29 05:14	250 specs	0	0	test			204.466	1327.770		204.466	tokens,ai
+2026-11-29 05:14	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-29 05:14	1 spec	0	0	test			2.035	1.410		2.035	tokens,ai
+2026-11-29 05:16	affected	0	0	test			65.269	576.730		65.269	tokens,ai
+2026-11-29 05:16	1 spec	0	0	test			1.819	1.310		1.819	tokens,ai
+2026-11-29 05:16	1 spec	0	0	test			1.824	3.610		1.824	tokens,ai
+2026-11-29 05:16	1 spec	0	0	test			1.615	1.180		1.615	tokens,ai
+2026-11-29 05:16	1 spec	0	0	test			9.359	7.080		9.359	tokens,ai
+2026-11-29 05:16	1 spec	0	0	test			1.624	1.270		1.624	tokens,ai
+2026-11-29 05:16	2 specs	0	0	test			28.447	25.400		28.447	tokens,ai
+2026-11-29 05:17	2 specs	0	0	test			29.027	23.590		29.027	tokens,ai
+2026-11-29 05:17	1 spec	0	0	test			1.625	1.340		1.625	tokens,ai
+2026-11-29 05:17	3 runs	0	0	other			8.736	5.440			tokens,ai
+2026-11-29 05:17	f0459: Phase 3 verification	0	0	deliver							tokens,wall,cpu,ai
+2026-11-29 05:23	affected	0	0	test			54.315	333.010		54.315	tokens,ai
+2026-11-29 05:23	1 spec	0	0	test			2.034	1.340		2.034	tokens,ai
+2026-11-29 05:23	1 spec	0	0	test			2.024	3.840		2.024	tokens,ai
+2026-11-29 05:23	1 spec	0	0	test			1.831	1.160		1.831	tokens,ai
+2026-11-29 05:23	1 spec	0	0	test			9.329	7.000		9.329	tokens,ai
+2026-11-29 05:23	1 spec	0	0	test			1.826	1.210		1.826	tokens,ai
+2026-11-29 05:24	2 specs	0	0	test			26.600	23.760		26.600	tokens,ai
+2026-11-29 05:24	2 specs	0	0	test			27.258	22.270		27.258	tokens,ai
+2026-11-29 05:24	1 spec	0	0	test			1.835	1.320		1.835	tokens,ai
+2026-11-29 05:26	1 spec	0	0	test			1.620	1.030		1.620	tokens,ai
+2026-11-29 05:29	341 specs	0	0	test			170.365	1075.370		170.365	tokens,ai
+2026-11-29 05:29	1 spec	0	0	test			9.542	8.180		9.542	tokens,ai
+2026-11-29 05:34	1 spec	0	0	test			6.587	5.320		6.587	tokens,ai
+2026-11-29 05:42	15 specs	0	0	test			216.469	706.000		216.469	tokens,ai
+2026-11-29 05:42	7 runs	0	0	other			389.001	1782.210			tokens,ai
+2026-11-29 05:43	R0161: final-review-001	0	0	code-review		claude-fable-5-2-xhigh					tokens,wall,cpu,ai
+2026-11-29 05:47	1 spec	0	0	test			18.722	14.690		18.722	tokens,ai
+2026-11-29 05:48	1 spec	0	0	test			23.926	20.290		23.926	tokens,ai
+2026-11-29 05:48	1 spec	0	0	test			19.910	16.500		19.910	tokens,ai
+2026-11-29 05:49	1 spec	0	0	test			26.644	24.240		26.644	tokens,ai
+2026-11-29 05:50	1 spec	0	0	test			28.093	25.670		28.093	tokens,ai
+2026-11-29 05:50	1 spec	0	0	test			27.562	25.170		27.562	tokens,ai
+2026-11-29 05:51	1 spec	0	0	test			24.309	20.500		24.309	tokens,ai
+2026-11-29 05:51	f0459: final-review-001 F1 F2 F4 F7: agy spend and commit rows read the transcript, a one-model table is judged, the claim is the front matter's	286	6	code-review							tokens,wall,cpu,ai
+2026-11-29 05:52	1 spec	0	0	test			1.653	1.110		1.653	tokens,ai
+2026-11-29 05:52	1 spec	0	0	test			1.860	4.410		1.860	tokens,ai
+2026-11-29 05:52	1 spec	0	0	test			1.425	1.030		1.425	tokens,ai
+2026-11-29 05:52	1 spec	0	0	test			8.015	5.920		8.015	tokens,ai
+2026-11-29 05:52	1 spec	0	0	test			1.625	1.090		1.625	tokens,ai
+2026-11-29 05:52	2 specs	0	0	test			23.705	21.250		23.705	tokens,ai
+2026-11-29 05:53	2 specs	0	0	test			24.963	20.070		24.963	tokens,ai
+2026-11-29 05:55	251 specs	0	0	test			163.746	1094.120		163.746	tokens,ai
+2026-11-29 05:56	1 spec	0	0	test			1.661	1.130		1.661	tokens,ai
+2026-11-29 05:56	1 spec	0	0	test			24.279	20.670		24.279	tokens,ai
+2026-11-29 05:56	f0459: review-record names the measure buffer through costrow; watch maps	9	2	code-review							tokens,wall,cpu,ai
+2026-11-29 05:56	1 spec	0	0	test			1.650	1.120		1.650	tokens,ai
+2026-11-29 05:56	1 spec	0	0	test			1.853	4.240		1.853	tokens,ai
+2026-11-29 05:56	1 spec	0	0	test			1.638	1.050		1.638	tokens,ai
+2026-11-29 05:56	1 spec	0	0	test			7.410	5.850		7.410	tokens,ai
+2026-11-29 05:57	1 spec	0	0	test			1.642	1.110		1.642	tokens,ai
+2026-11-29 05:57	2 specs	0	0	test			23.304	21.110		23.304	tokens,ai
+2026-11-29 05:57	2 specs	0	0	test			24.761	19.990		24.761	tokens,ai
+2026-11-29 06:00	251 specs	0	0	test			165.880	1111.520		165.880	tokens,ai
+2026-11-29 06:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-29 06:05	R0161: d0477 emergent (the host hook control under the fence), nostep.sh, trace for 44d106a4b	0	0	code-review							tokens,wall,cpu,ai
+2026-11-29 06:06	1 spec	0	0	test			1.852	1.130		1.852	tokens,ai
+2026-11-29 06:06	1 spec	0	0	test			1.849	4.400		1.849	tokens,ai
+2026-11-29 06:06	1 spec	0	0	test			1.654	1.050		1.654	tokens,ai
+2026-11-29 06:06	1 spec	0	0	test			7.597	5.880		7.597	tokens,ai
+2026-11-29 06:06	1 spec	0	0	test			1.663	1.110		1.663	tokens,ai
+2026-11-29 06:06	2 specs	0	0	test			23.463	21.180		23.463	tokens,ai
+2026-11-29 06:07	2 specs	0	0	test			24.681	20.130		24.681	tokens,ai
+2026-11-29 06:07	1 spec	0	0	test			1.642	1.090		1.642	tokens,ai
+2026-11-29 06:07	1 spec	0	0	test			1.867	4.220		1.867	tokens,ai
+2026-11-29 06:07	1 spec	0	0	test			1.656	1.050		1.656	tokens,ai
+2026-11-29 06:07	1 spec	0	0	test			7.414	5.920		7.414	tokens,ai
+2026-11-29 06:07	1 spec	0	0	test			1.647	1.130		1.647	tokens,ai
+2026-11-29 06:08	2 specs	0	0	test			23.647	21.300		23.647	tokens,ai
+2026-11-29 06:08	2 specs	0	0	test			24.689	20.110		24.689	tokens,ai
+2026-11-29 06:11	251 specs	0	0	test			165.952	1107.920		165.952	tokens,ai
+2026-11-29 06:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-29 06:21	R0161: final-refute-001, harvest and lessons	11	0	code-review							tokens,wall,cpu,ai
+2026-11-29 06:56	R0161: final-review-002	0	0	code-review		claude-fable-5-2-xhigh					tokens,wall,cpu,ai
+2026-11-29 16:39	R0161: bind f0459, d0477	2112	769	deliver							tokens,wall,cpu,ai

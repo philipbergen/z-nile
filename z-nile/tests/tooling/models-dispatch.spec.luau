@@ -66,14 +66,11 @@ max_tokens = 5000
 easy = "xlight"
 normal = "light"
 risky = "heavy"
-[activities.code-review]
+[activities.final-review]
 max_tokens = 5000
 easy = "light"
 normal = "heavy"
 risky = "ultra"
-[activities.final-review]
-max_tokens = 5000
-all = "ultra"
 [activities.approve]
 max_tokens = 5000
 all = "heavy"
@@ -403,16 +400,17 @@ return t.spec("f0421 step 6: one CLI per activity, and no fallback to another", 
 		fs.writeFile(`{dir}/spend.md`, ledger.append(nil, id, id, row))
 		return `{dir}/spend.md`
 	end
+	-- c0458: the final review is the one review that reads the build rows (there is no code review mode)
 	local function codeReview(id: string): string
-		local r = zn({ "dispatch", "zz-review", id, "--mode", "code", "--dry-run", "--cli", "claude" })
+		local r = zn({ "dispatch", "zz-review", id, "--mode", "final", "--dry-run", "--cli", "claude" })
 		return r.stdout
 	end
 
 	it(
-		"F4: a code review on the model of the item's z-run, read from the dispatcher's own state, is allowed and marked",
+		"F4: a final review on the model of the item's z-run, read from the dispatcher's own state, is allowed and marked",
 		function()
 			fakecli.clear(h)
-			-- code-review normal is heavy: claude-opus-5-5. Only a deliver row names it (no build row): refused
+			-- final-review normal is heavy: claude-opus-5-5. Only a deliver row names it (no build row): refused
 			local dir = deliverState("c0080", "claude-opus-5-5-high")
 			local out = codeReview("c0080")
 			fs.removeDir(dir)
@@ -429,7 +427,7 @@ return t.spec("f0421 step 6: one CLI per activity, and no fallback to another", 
 	)
 
 	it(
-		"F4: a code review on a build row's model, or on any distinct writer's, is allowed and says same-model=yes",
+		"F4: a final review on a build row's model, or on any distinct writer's, is allowed and says same-model=yes",
 		function()
 			fakecli.clear(h)
 			local spendPath = buildRow("c0090", "claude-opus-5-5-high")
@@ -595,7 +593,7 @@ fallbacks = ["grok"]
 		local models = require("@znile/engine/models")
 		local layers = { models.parse(legacyroot.text(TOP), ".models.toml") }
 		local spec =
-			models.resolveActivity(layers, "claude", "design-review", "normal", "claude-opus-5-5-xhigh")
+			models.resolveActivity(layers, "claude", "design-review", "normal", "claude-opus-5-5-high")
 		t.expect(spec ~= nil and spec.sameAsAuthor).toBe(true)
 	end)
 
@@ -618,10 +616,8 @@ fallbacks = ["grok"]
 				.toBe("cli=claude runtime=claude-cli model=claude-opus-5-5-high max_tokens=3000000")
 			t.expect(dry({ "z-run", "c0010" })[2])
 				.toBe("cli=claude runtime=claude-cli model=claude-sonnet-5-5-high max_tokens=12000000")
-			t.expect(dry({ "zz-review", "c0010", "--mode", "code" })[2])
-				.toBe("cli=claude runtime=claude-cli model=claude-opus-5-5-xhigh max_tokens=2000000")
 			t.expect(dry({ "zz-review", "c0010", "--mode", "final" })[2])
-				.toBe("cli=claude runtime=claude-cli model=claude-fable-5-2-xhigh max_tokens=2000000")
+				.toBe("cli=claude runtime=claude-cli model=claude-fable-5-2-high max_tokens=2000000")
 			-- a fallback of the role names a CLI that can deliver it
 			t.expect(dry({ "z-design", "c0010", "--cli", "grok" })[2])
 				.toBe("cli=grok runtime=grok-cli model=grok-4.7-high max_tokens=3000000")

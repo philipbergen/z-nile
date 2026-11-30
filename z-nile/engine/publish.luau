@@ -29,7 +29,9 @@ export type Build = (
 
 -- f0420 step 3: the one publish that may fill an empty `raft:` of a moved ticket is `ready <issue>` (the light path),
 -- which passes `lightClaim`; validateMoves then judges the exception on the whole change set. Nothing else passes it.
-export type Raise = { ticket: string, raft: string, level: string }
+-- c0458: the stop of a raft whose final review raised tickets: `raised` maps each raised ticket to its raised level, `released`
+-- lists the other members, and `raft` is the raft that is emptied.
+export type Raise = { raft: string, raised: { [string]: string }, released: { string } }
 export type Options = { lightClaim: boolean?, raise: Raise? }
 
 local function isIssue(id: string): boolean
@@ -420,10 +422,11 @@ end
 
 local LEVEL_RANK = { easy = 0, normal = 1, risky = 2 } :: { [string]: number }
 
--- c0435: the stop of a light raft whose review raised its ticket. The moved ticket document may also change `risk:` (to
--- the raised level, higher than before), `design:` (to draft) and `raft:` (this raft to empty), and the moved raft
--- document `issues:` (the one ticket to []); everything else, the body included, is byte for byte. False when the
--- document is not one of the two or differs in anything else.
+-- c0435, c0458: the stop of a raft whose final review raised tickets. Each moved raised ticket document may also change
+-- `risk:` (to its raised level, never lower than before), `design:` (to draft) and `raft:` (this raft to empty); each
+-- released member only `status:` and `raft:` (this raft to empty); the moved raft document `status:` and `issues:`
+-- (exactly the raised and released ids to []). Everything else, the body included, is byte for byte. False when the
+-- document is none of them, differs in anything else, or the raise raises no ticket.
 function publish.raiseEdit(id: string, old: string, new: string, raise: Raise): boolean
 	local before, after = frontParts(old), frontParts(new)
 	if not before or not after or before.body ~= after.body then
@@ -432,9 +435,16 @@ function publish.raiseEdit(id: string, old: string, new: string, raise: Raise): 
 	if closing.closedDoc(old) or closing.closedDoc(new) then
 		return false
 	end
+	if next(raise.raised) == nil then
+		return false -- a raise raises a ticket: with none, stop is the plain stop
+	end
+	local level = raise.raised[id]
+	local isReleased = table.find(raise.released, id) ~= nil
 	local keys: { [string]: boolean }
-	if id == raise.ticket then
+	if level ~= nil then
 		keys = { status = true, risk = true, design = true, raft = true }
+	elseif isReleased then
+		keys = { status = true, raft = true }
 	elseif id == raise.raft then
 		keys = { status = true, issues = true }
 	else
@@ -459,22 +469,57 @@ function publish.raiseEdit(id: string, old: string, new: string, raise: Raise): 
 			return false
 		end
 	end
-	if id == raise.ticket then
+	if level ~= nil then
 		local was = LEVEL_RANK[before.keys.risk or "normal"]
 		local now = LEVEL_RANK[after.keys.risk or ""]
-		-- the raised level is normal or risky; a risk the author already raised on main equals it, a lower one is refused
 		return before.keys.raft == raise.raft
 			and after.keys.raft == ""
 			and after.keys.design == "draft"
-			and after.keys.risk == raise.level
-			and raise.level ~= "easy"
+			and after.keys.risk == level
+			and level ~= "easy"
 			and was ~= nil
 			and now ~= nil
 			and now >= was
 	end
-	return before.keys.light == "true"
-		and before.keys.issues == `[{raise.ticket}]`
-		and after.keys.issues == "[]"
+	if isReleased then
+		return before.keys.raft == raise.raft and after.keys.raft == ""
+	end
+	-- the raft: its `issues:` list is exactly the raised and the released ids before, and empty after
+	local want: { string } = {}
+	for ticket in raise.raised do
+		table.insert(want, ticket)
+	end
+	for _, member in raise.released do
+		table.insert(want, member)
+	end
+	table.sort(want)
+	local listed: { string } = {}
+	for member in string.gmatch(before.keys.issues or "", "[fdc]%d%d%d%d") do
+		table.insert(listed, member)
+	end
+	table.sort(listed)
+	return table.concat(listed, ",") == table.concat(want, ",") and after.keys.issues == "[]"
+end
+
+-- c0458: a raise moves the raft and every raised and released member together, each judged a raise, or none of them is.
+-- `judged` maps a document id to true when it was judged a raise. Nil when whole, otherwise the refusal.
+function publish.raiseWhole(raise: Raise, judged: { [string]: boolean }): string?
+	local listed: { string } = { raise.raft }
+	for ticket in raise.raised do
+		table.insert(listed, ticket)
+	end
+	for _, member in raise.released do
+		table.insert(listed, member)
+	end
+	local any, all = false, true
+	for _, id in listed do
+		any = any or judged[id] == true
+		all = all and judged[id] == true
+	end
+	if any and not all then
+		return `raise: the raft {raise.raft} and every raised and released member move together, each as a raise`
+	end
+	return nil
 end
 
 -- Checks every move (a change with `from`) in `out` against origin: whole item directories between the backlog and
@@ -596,14 +641,11 @@ local function validateMoves(
 		end
 		c.mode = mode
 	end
-	-- c0435: a raise moves the ticket and its light raft together or not at all
-	if
-		raise
-		and (raised[raise.ticket] or raised[raise.raft])
-		and not (raised[raise.ticket] and raised[raise.raft])
-	then
-		return sources,
-			`raise: the ticket {raise.ticket} and its light raft {raise.raft} move together, each as a raise`
+	if raise then
+		local why = publish.raiseWhole(raise, raised)
+		if why then
+			return sources, why
+		end
 	end
 	-- whole directories: every file on origin under a source directory moves in this publish
 	for _, src in sources do

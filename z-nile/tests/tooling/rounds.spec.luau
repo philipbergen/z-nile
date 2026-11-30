@@ -48,19 +48,19 @@ return t.spec("f0421: rounds, answered and [rounds] limits", function(it)
 		t.expect(got.idea).toBe(4)
 		t.expect(got.design.easy).toBe(3)
 		t.expect(got.design.normal).toBe(8)
-		t.expect(got.design.risky).toBe(9)
+		t.expect(got.design.risky).toBe(3)
 		t.expect(got.code.risky).toBe(7)
-		t.expect(got.code.normal).toBe(5)
+		t.expect(got.code.normal).toBe(2)
 	end)
 
 	it("AC2: no [rounds] gives the defaults, and the root .models.toml names no [rounds]", function()
 		local got = models.rounds({})
-		t.expect(got.idea).toBe(3)
+		t.expect(got.idea).toBe(1) -- c0458: 1, and 1/2/3 by level
 		for _, stage in { "design", "code" } do
 			local tbl = (got :: any)[stage] :: { [string]: number }
-			t.expect(tbl.easy).toBe(2)
-			t.expect(tbl.normal).toBe(5)
-			t.expect(tbl.risky).toBe(9)
+			t.expect(tbl.easy).toBe(1)
+			t.expect(tbl.normal).toBe(2)
+			t.expect(tbl.risky).toBe(3)
 		end
 		t.expect(got).toEqual(rounds.DEFAULT)
 		local fs = require("@lune/fs")
@@ -106,9 +106,9 @@ return t.spec("f0421: rounds, answered and [rounds] limits", function(it)
 		t.expect(rounds.highest({ "easy", "risky", "normal" })).toBe("risky")
 		t.expect(rounds.highest({ "easy", "normal" })).toBe("normal")
 		t.expect(rounds.highest({ "easy" })).toBe("easy")
-		t.expect(rounds.max(rounds.DEFAULT, "idea", "risky")).toBe(3)
-		t.expect(rounds.max(rounds.DEFAULT, "code", "easy")).toBe(2)
-		t.expect(rounds.max(rounds.DEFAULT, "design", "risky")).toBe(9)
+		t.expect(rounds.max(rounds.DEFAULT, "idea", "risky")).toBe(1)
+		t.expect(rounds.max(rounds.DEFAULT, "code", "easy")).toBe(1)
+		t.expect(rounds.max(rounds.DEFAULT, "design", "risky")).toBe(3)
 	end)
 
 	it("AC5: next follows every row of the table", function()
@@ -374,7 +374,7 @@ return t.spec("f0421: rounds, answered and [rounds] limits", function(it)
 		t.expect(run("Verdict: changes\n", "")).toBe("review-001.md Verdict is changes, not approve")
 	end)
 	it(
-		"AC9: filing with a step files, refuses answer and settled; with no step, or in raft or stream mode, as before",
+		"AC9: filing with a step files, refuses answer and settled; with no step, or in raft mode, as before",
 		function()
 			local function input(mode: string?, step: rounds.Step?): dispatch.FilingInput
 				return {
@@ -407,9 +407,6 @@ return t.spec("f0421: rounds, answered and [rounds] limits", function(it)
 			t.expect(old.refusal).toBe(
 				"pickman/.tracker/issues/c0010 already has design-review-001.md: one round, then the author answers it; there is no second round"
 			)
-			-- stream mode ignores a step
-			local stream = dispatch.filing(input("stream", { kind = "file", number = 7, max = 9 }))
-			t.expect(stream.refusal ~= nil).toBe(true)
 			-- raft mode with no record is one round, whatever step it is given
 			local raft = dispatch.filing(input("raft", { kind = "file", number = 7, max = 9 }))
 			t.expect(raft.refusal == old.refusal).toBe(true)
@@ -438,11 +435,10 @@ return t.spec("f0421: rounds, answered and [rounds] limits", function(it)
 			t.expect(has(second, "Read design-review-001.md and design-refute-001.md")).toBe(true)
 			t.expect(has(second, "accept or re-raise each refutation")).toBe(true)
 			t.expect(has(second, "this round only checks the answers")).toBe(true)
-			t.expect(has(prompt("code", 3), "Read review-002.md and refute-002.md")).toBe(true)
 			t.expect(has(prompt("final", 2), "Read final-review-001.md and final-refute-001.md")).toBe(true)
 			t.expect(has(prompt("design", 1), "only checks the answers")).toBe(false)
 			t.expect(has(prompt("design", nil), "only checks the answers")).toBe(false)
-			t.expect(has(second, "- review-002 F2")).toBe(true)
+			t.expect(has(second, "- final-review-002 F2")).toBe(true)
 		end
 	)
 
@@ -487,4 +483,31 @@ return t.spec("f0421: rounds, answered and [rounds] limits", function(it)
 			)
 		).toBe(true)
 	end)
+
+	it(
+		"c0458 regression: a done raft's old review-001.md and stream review are still history the readers count",
+		function()
+			local boardview = require("@znile/engine/boardview")
+			local lessons = require("@znile/engine/lessons")
+			local dir = "z-nile/.tracker/rafts/done/R0001"
+			local design, code = boardview.rounds({
+				`{dir}/design-review-001.md`,
+				`{dir}/review-001.md`,
+				`{dir}/stream-review-c0010-001.md`,
+				`{dir}/final-review-001.md`,
+			})
+			t.expect(design).toBe(1)
+			t.expect(code).toBe(1) -- the old per-layer round still counts on the board and in ./zn metrics
+			local review =
+				"# Review 1\n\n### F1 [low] a finding\nErred: none\nUpstream: none\n\nVerdict: approve\n"
+			local missed = lessons.uncovered({
+				{
+					id = "R0001",
+					reviews = { ["review-001"] = review, ["stream-review-c0010-001"] = review },
+					harvest = nil,
+				},
+			})
+			t.expect(missed).toEqual({ "R0001 review-001 F1", "R0001 stream-review-c0010-001 F1" })
+		end
+	)
 end)

@@ -920,7 +920,8 @@ func TestRegisterFixesModel(t *testing.T) {
 	}
 	// another model is refused, and changes nothing
 	rep := reg("gemini-4-argon-high (declared)")
-	if rep.Refused() != "model" || !strings.Contains(rep["why"].(string), "gemini-4-neon-high") {
+	if rep.Refused() != "model" || !strings.Contains(rep["why"].(string),
+		"switch the session back to gemini-4-neon-high, or start a new terminal on gemini-4-argon-high") {
 		t.Fatalf("another model: %v", rep)
 	}
 	if n := len(r.m.kinds()); n != before {

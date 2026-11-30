@@ -9,11 +9,10 @@
 --   - its design is ready and it has no dependency that has not landed;
 --   - (c0435) no review says it is not easy (`Level:`), and a ticket with no design review has a short note (easy.luau);
 --   - its Regression guard says `Overrides: none` and nothing else about overrides (`light.overridesNone`: fail
---     closed, a change to a finished ticket's promoted spec needs the separate code review whatever the risk says);
+--     closed, a change to a finished ticket's promoted spec needs the full design path whatever the risk says);
 --   - once built, its own diff (from the merge base, renames counted as add plus delete) touches none of the files
 --     that protect the repository and the pipeline (`light.PROTECTED`), no promoted acceptance spec, and changes at
---     most `light.BOUND` lines outside specs, watch files and the tracker (the walk then asks for the code review as
---     for any raft, and says why).
+--     most `light.BOUND` lines outside specs, watch files and the tracker.
 -- Risk is set by the author's branch, so the last two are what keep "easy" honest.
 
 local easy = require("./easy")
@@ -23,12 +22,12 @@ local light = {}
 
 -- Changed lines (added plus removed) outside specs, watch files and the tracker above which an easy ticket is no
 -- longer light. A guess made in the build (f0420 Design, G12): 150 is about a page of engine code, the size of the
--- easy tickets seen so far. Too low sends honest easy tickets to the code review they would have had anyway; too high
--- lets an easy label cover a large change with one review instead of two.
+-- easy tickets seen so far. c0458: since every raft has one review (the final review), a built raft readied as light that
+-- is no longer light is not stopped: the reason reaches its final review (work.lapsedNote, in the walk and the prompt).
 light.BOUND = 150
 
 -- The files that protect the repository and the pipeline: a change to any of them is never light, whatever its size,
--- so it always gets the separate code review. `files` are whole paths, `folders` are path prefixes.
+-- `files` are whole paths, `folders` are path prefixes.
 light.PROTECTED = {
 	files = {
 		"zn",
@@ -265,15 +264,15 @@ function light.judgeDiff(numstat: string, homes: { string }?): (number, string?)
 			-- caps, so it is protected wherever it sits, the tracker's folders included
 			if why == nil and (path == ".models.toml" or string.match(path, "/%.models%.toml$")) then
 				why =
-					`its diff changes {path}, a file that protects the repository and the pipeline (the separate code review covers that)`
+					`its diff changes {path}, a file that protects the repository and the pipeline (the final review judges it as for any raft)`
 			end
 			if why == nil and not string.find(path, "/.tracker/", 1, true) then
 				if string.find(path, "tests/acceptance/", 1, true) then
 					why =
-						`its diff changes {path}, a promoted acceptance spec (the separate code review covers that)`
+						`its diff changes {path}, a promoted acceptance spec (the final review judges it as for any raft)`
 				elseif protectedFile(path, homes) then
 					why =
-						`its diff changes {path}, a file that protects the repository and the pipeline (the separate code review covers that)`
+						`its diff changes {path}, a file that protects the repository and the pipeline (the final review judges it as for any raft)`
 				end
 			end
 			if not exempt(path) then
@@ -311,7 +310,7 @@ function light.reason(f: Facts): string?
 			return bad
 		end
 		if raised then
-			return `a review says this is not easy (Level: {raised}): it takes the full path: run ./zn stop on its raft (it publishes the raised risk:, sets design: draft and takes the ticket out of the raft), then z-design in full (every section, acceptance specs, experiments, size and a design review), z-raft and ready`
+			return `a review says this is not easy (Level: {raised}): it takes the full path: run ./zn stop on its raft (it publishes the raised risk:, sets design: draft and takes the ticket out of the raft), then z-design in full (every section, acceptance specs, experiments and size; a design review only for a risky ticket), z-raft and ready`
 		end
 	end
 	if f.designReviewed == false then
@@ -336,6 +335,31 @@ function light.reason(f: Facts): string?
 		return `its diff changes {f.changed} lines outside specs, over the bound of {light.BOUND}`
 	end
 	return nil
+end
+
+-- c0458: the two maps `easy.raisedBy` judges a raft's Level lines with, built in one place so the walk (workread),
+-- `stop` and `done` (lightgit) agree: each member's current level (`risk:`; absent is normal) and whether it still has
+-- only a short note (easy.note finds the `### Short note` heading). A member whose `risk:` is no level is left out of
+-- `levels` and named in the third result.
+function light.levelsOf(
+	members: { { id: string, doc: string } }
+): ({ [string]: string }, { [string]: boolean }, string?)
+	local levels: { [string]: string } = {}
+	local noted: { [string]: boolean } = {}
+	local problem: string? = nil
+	for _, m in members do
+		local front = string.match(m.doc, "^%-%-%-\n(.-)\n%-%-%-") or ""
+		local risk = string.match("\n" .. front .. "\n", "\nrisk:[ ]*([^\n]-)[ ]*\n")
+		local lvl, bad = rounds.level(risk)
+		if lvl then
+			levels[m.id] = lvl
+		elseif problem == nil then
+			problem = `{m.id}: {bad}`
+		end
+		local found = easy.note(m.doc)
+		noted[m.id] = found
+	end
+	return levels, noted, problem
 end
 
 return light
