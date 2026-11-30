@@ -1,0 +1,2 @@
+# guesses
+- G1 (build, 2026-11-30): The design names the text-based front-matter reader store.parseFront, but main (f0459) landed the same function first as store.frontOf, 'the one reader'. Which name does c0280 use after the restack? Chose: who.luau calls main's store.frontOf; c0280 no longer adds store.parseFront Why: The two functions were identical, and one reader per format is the tooling rule; keeping both names would leave two readers of one format. Nothing else in c0280 or its specs uses the name.
