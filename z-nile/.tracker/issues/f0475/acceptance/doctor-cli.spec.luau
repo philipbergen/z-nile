@@ -1,7 +1,10 @@
 --!strict
--- f0475 AC5: `./zn doctor` is in READ_ONLY, runs offline and read-only in under one second (including in a
--- `.git`-less sandbox), warns without failing when optional `go` is absent, never invokes AI CLIs or `gh`,
--- and is listed in usage, zz-rules, zz-arch, and SETUP.md. Fixture lives under `.cache/f0475-doctor` (trackerfix).
+-- f0475 AC5: `./zn doctor [--parity]` is in READ_ONLY, registers boolean `--parity`, skips `workerlive.beat()`,
+-- refuses extra args, runs offline and read-only in under one second (best of 3, including in a `.git`-less
+-- sandbox), warns without failing when optional `go` is absent, matches `./zn skills --check` on symlinked
+-- `.agents`, refuses symlinked `.agents/hooks.json` and `.agents/agents/verifier.md`, never invokes AI CLIs
+-- or `gh`, and is listed in usage, zz-rules, zz-arch, zz-test, and SETUP.md. Fixture lives under
+-- `.cache/f0475-doctor` (trackerfix).
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -63,6 +66,25 @@ local function timed(
 	return { ok = r.ok, code = r.code, stdout = r.stdout, stderr = r.stderr }, after - before
 end
 
+-- Best of 3 samples avoids single-sample scheduler spikes under parallel gate load (F9)
+local function bestOf3(
+	cwd: string,
+	prog: string,
+	args: { string },
+	env: { [string]: string }?
+): (fixture.Result, number)
+	local best = math.huge
+	local last: fixture.Result = { ok = false, code = 1, stdout = "", stderr = "" }
+	for _ = 1, 3 do
+		local r, dt = timed(cwd, prog, args, env)
+		last = r
+		if dt < best then
+			best = dt
+		end
+	end
+	return last, best
+end
+
 local function buildCleanBin(base: string, trapLog: string, clis: { string }, includeGo: boolean): string
 	local bin = `{base}/bin`
 	if fs.isDir(bin) then
@@ -113,74 +135,170 @@ local function buildCleanBin(base: string, trapLog: string, clis: { string }, in
 end
 
 return t.spec("f0475 zn doctor CLI", function(it)
-	it("zn doctor is READ_ONLY, offline, read-only, and finishes under one second", function()
-		local main = fs.readFile(`{TOP}/z-nile/engine/main.luau`)
-		local roBlock = string.match(main, "\nlocal READ_ONLY: { %[string%]: boolean } = {\n(.-)\n}\n") or ""
-		t.expect(has(roBlock, "doctor = true")).toBe(true)
-		t.expect(has(main, "  doctor")).toBe(true)
-		local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
-		t.expect(has(rules, "`doctor`")).toBe(true)
-		t.expect(has(rules, "./zn doctor")).toBe(true)
-		local arch = fs.readFile(`{TOP}/z-nile/skills/zz-arch/SKILL.md`)
-		t.expect(has(arch, "doctor")).toBe(true)
-		local setupDoc = fs.readFile(`{TOP}/SETUP.md`)
-		t.expect(has(setupDoc, "./zn doctor")).toBe(true)
-		t.expect(has(setupDoc, "z-nile/setup.sh --doctor")).toBe(true)
+	it(
+		"zn doctor is READ_ONLY, offline, read-only, matches skills --check, and finishes under one second",
+		function()
+			local main = fs.readFile(`{TOP}/z-nile/engine/main.luau`)
+			local roBlock = string.match(main, "\nlocal READ_ONLY: { %[string%]: boolean } = {\n(.-)\n}\n")
+				or ""
+			t.expect(has(roBlock, "doctor = true")).toBe(true)
+			t.expect(has(main, "  doctor")).toBe(true)
+			-- --parity is registered as a boolean flag in flags() (F6; workerlive.beat() skip is proven behaviorally below)
+			t.expect(has(main, 'or a == "--parity"')).toBe(true)
 
-		t.expect(fs.isFile(`{TOP}/.agents/hooks.json`)).toBe(true)
-		t.expect(fs.isFile(`{TOP}/.agents/agents/verifier.md`)).toBe(true)
+			local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
+			t.expect(has(rules, "`doctor`")).toBe(true)
+			t.expect(has(rules, "./zn doctor")).toBe(true)
+			local arch = fs.readFile(`{TOP}/z-nile/skills/zz-arch/SKILL.md`)
+			t.expect(has(arch, "doctor")).toBe(true)
+			local testSkill = fs.readFile(`{TOP}/z-nile/skills/zz-test/SKILL.md`)
+			local hooksSec = string.match(testSkill, "## Hooks %(Claude Code only%).-\n## ") or ""
+			t.expect(has(hooksSec, ".agents/hooks.json")).toBe(true)
+			local setupDoc = fs.readFile(`{TOP}/SETUP.md`)
+			t.expect(has(setupDoc, "./zn doctor")).toBe(true)
+			t.expect(has(setupDoc, "z-nile/setup.sh --doctor")).toBe(true)
 
-		local f = trackerfix.new("f0475-doctor", {
-			["rokit.toml"] = fs.readFile(`{TOP}/rokit.toml`),
-			[".models.toml"] = fs.readFile(`{TOP}/.models.toml`),
-			[".claude/settings.json"] = fs.readFile(`{TOP}/.claude/settings.json`),
-			[".agents/hooks.json"] = fs.readFile(`{TOP}/.agents/hooks.json`),
-			[".agents/agents/verifier.md"] = fs.readFile(`{TOP}/.agents/agents/verifier.md`),
-		})
-		local wt = `{f.base}/wt`
-		fixture.git(f.main, { "worktree", "add", "-q", "-b", "doctor-work", wt, "main" })
-		t.expect(trackerfix.tr(f, wt, { "skills" }).ok).toBe(true)
-		fixture.git(wt, { "add", "-A" })
-		fixture.git(wt, { "commit", "-q", "-m", "parity" })
+			t.expect(fs.isFile(`{TOP}/.agents/hooks.json`)).toBe(true)
+			t.expect(fs.isFile(`{TOP}/.agents/agents/verifier.md`)).toBe(true)
 
-		local trapLog = `{f.base}/trapped.log`
-		local fakeHome = `{f.base}/home`
-		fs.writeDir(fakeHome)
-		local bin = buildCleanBin(f.base, trapLog, { "agy", "claude" }, true)
+			local f = trackerfix.new("f0475-doctor", {
+				["rokit.toml"] = fs.readFile(`{TOP}/rokit.toml`),
+				[".models.toml"] = fs.readFile(`{TOP}/.models.toml`),
+				[".claude/settings.json"] = fs.readFile(`{TOP}/.claude/settings.json`),
+				[".agents/hooks.json"] = fs.readFile(`{TOP}/.agents/hooks.json`),
+				[".agents/agents/verifier.md"] = fs.readFile(`{TOP}/.agents/agents/verifier.md`),
+			})
+			local wt = `{f.base}/wt`
+			fixture.git(f.main, { "worktree", "add", "-q", "-b", "doctor-work", wt, "main" })
+			t.expect(trackerfix.tr(f, wt, { "skills" }).ok).toBe(true)
+			fixture.git(wt, { "add", "-A" })
+			fixture.git(wt, { "commit", "-q", "-m", "parity" })
 
-		-- exit 0, < 1.0s, zero trap executions, clean git status (read-only)
-		local r, elapsed = timed(wt, "bash", { `{wt}/zn`, "doctor" }, {
-			PATH = bin,
-			HOME = fakeHome,
-		})
-		if not r.ok then
-			error(`zn doctor failed ({r.code}): {r.stdout}\n{r.stderr}`)
+			local trapLog = `{f.base}/trapped.log`
+			local fakeHome = `{f.base}/home`
+			fs.writeDir(fakeHome)
+			local bin = buildCleanBin(f.base, trapLog, { "agy", "claude" }, true)
+
+			-- exit 0, best of 3 < 1.0s, zero trap executions, clean git status (read-only)
+			local r, elapsed = bestOf3(wt, "bash", { `{wt}/zn`, "doctor" }, {
+				PATH = bin,
+				HOME = fakeHome,
+			})
+			if not r.ok then
+				error(`zn doctor failed ({r.code}): {r.stdout}\n{r.stderr}`)
+			end
+			t.expect(has(r.stdout, "doctor: ok")).toBe(true)
+			t.expect(fs.isFile(trapLog)).toBe(false)
+			t.expect(elapsed < 1.0).toBe(true)
+			t.expect(fixture.git(wt, { "status", "--porcelain" })).toBe("")
+
+			-- behavioral check: doctor and doctor --parity skip workerlive.beat(), while a control command (`list`) runs it (R2 F1)
+			local liveEnv = {
+				PATH = bin,
+				HOME = fakeHome,
+				ZN_LIVE = "",
+				ZN_WORKER = "w-f0475",
+				ZN_LIVE_BIN = `{f.base}/trap`,
+				ZN_LIVE_DIR = `{f.base}/live`,
+			}
+			t.expect(process.exec("bash", { `{wt}/zn`, "doctor" }, { cwd = wt, env = liveEnv }).code).toBe(0)
+			t.expect(fs.isFile(trapLog)).toBe(false)
+			t.expect(
+				process.exec("bash", { `{wt}/zn`, "doctor", "--parity" }, { cwd = wt, env = liveEnv }).code
+			)
+				.toBe(0)
+			t.expect(fs.isFile(trapLog)).toBe(false)
+			process.exec("bash", { `{wt}/zn`, "list" }, { cwd = wt, env = liveEnv })
+			t.expect(fs.isFile(trapLog)).toBe(true)
+			t.expect(has(fs.readFile(trapLog), "beat --worker w-f0475")).toBe(true)
+			fs.removeFile(trapLog)
+
+			-- CLI usage refusals: extra positional arg, unknown flag, and extra arg after --parity (F6)
+			for _, badArgs in
+				{ { "doctor", "extra" }, { "doctor", "--bogus" }, { "doctor", "--parity", "extra" } }
+			do
+				local argv = { `{wt}/zn` }
+				for _, a in badArgs do
+					table.insert(argv, a)
+				end
+				local rBad = process.exec("bash", argv, {
+					cwd = wt,
+					env = { PATH = bin, HOME = fakeHome },
+				})
+				t.expect(rBad.code).toBe(1)
+				t.expect(has(rBad.stderr, "usage: ./zn doctor [--parity]")).toBe(true)
+			end
+
+			-- optional go absent warns but exits 0
+			local noGoBin = buildCleanBin(`{f.base}/nogo`, trapLog, { "agy" }, false)
+			local rNoGo = process.exec("bash", { `{wt}/zn`, "doctor" }, {
+				cwd = wt,
+				env = { PATH = noGoBin, HOME = fakeHome },
+			})
+			t.expect(rNoGo.code).toBe(0)
+			t.expect(has(rNoGo.stdout, "WARN optional:go")).toBe(true)
+			t.expect(fs.isFile(trapLog)).toBe(false)
+
+			-- works in a .git-less directory (READ_ONLY exemption)
+			local nogit = `{f.base}/nogit`
+			local cp = process.exec("cp", { "-R", wt, nogit })
+			assert(cp.ok, cp.stderr)
+			process.exec("rm", { "-rf", `{nogit}/.git` })
+			local rNoGit = process.exec("bash", { `{nogit}/zn`, "doctor" }, {
+				cwd = nogit,
+				env = { PATH = bin, HOME = fakeHome },
+			})
+			t.expect(rNoGit.code).toBe(0)
+			t.expect(has(rNoGit.stdout, "doctor: ok")).toBe(true)
+
+			-- symlinked .agents/hooks.json and .agents/agents/verifier.md are refused without following outside (F8)
+			local outside = `{f.base}/outside-agents`
+			fs.writeDir(outside)
+			fs.writeFile(`{outside}/hooks.json`, fs.readFile(`{TOP}/.agents/hooks.json`))
+			fs.writeFile(`{outside}/verifier.md`, fs.readFile(`{TOP}/.agents/agents/verifier.md`))
+			local origAgyHooks = fs.readFile(`{wt}/.agents/hooks.json`)
+			fs.removeFile(`{wt}/.agents/hooks.json`)
+			link(`{outside}/hooks.json`, `{wt}/.agents/hooks.json`)
+			local rLinkHooks = process.exec("bash", { `{wt}/zn`, "doctor", "--parity" }, {
+				cwd = wt,
+				env = { PATH = bin, HOME = fakeHome },
+			})
+			t.expect(rLinkHooks.code).toBe(1)
+			t.expect(has(rLinkHooks.stdout, "FAIL parity:hooks")).toBe(true)
+			t.expect(has(rLinkHooks.stdout, "link")).toBe(true)
+			process.exec("rm", { "-f", `{wt}/.agents/hooks.json` })
+			fs.writeFile(`{wt}/.agents/hooks.json`, origAgyHooks)
+
+			local origVer = fs.readFile(`{wt}/.agents/agents/verifier.md`)
+			fs.removeFile(`{wt}/.agents/agents/verifier.md`)
+			link(`{outside}/verifier.md`, `{wt}/.agents/agents/verifier.md`)
+			local rLinkVer = process.exec("bash", { `{wt}/zn`, "doctor", "--parity" }, {
+				cwd = wt,
+				env = { PATH = bin, HOME = fakeHome },
+			})
+			t.expect(rLinkVer.code).toBe(1)
+			t.expect(has(rLinkVer.stdout, "FAIL parity:verifier")).toBe(true)
+			t.expect(has(rLinkVer.stdout, "link")).toBe(true)
+			process.exec("rm", { "-f", `{wt}/.agents/agents/verifier.md` })
+			fs.writeFile(`{wt}/.agents/agents/verifier.md`, origVer)
+
+			-- linked .agents gives identical skills problem lines from both `skills --check` and `doctor` (F8)
+			fs.writeFile(`{outside}/skills.json`, "{bad json\n")
+			fs.removeDir(`{wt}/.agents`)
+			link(outside, `{wt}/.agents`)
+			local skCheck = process.exec("bash", { `{wt}/zn`, "skills", "--check" }, {
+				cwd = wt,
+				env = { PATH = bin, HOME = fakeHome },
+			})
+			local docCheck = process.exec("bash", { `{wt}/zn`, "doctor" }, {
+				cwd = wt,
+				env = { PATH = bin, HOME = fakeHome },
+			})
+			t.expect(skCheck.code).toBe(1)
+			t.expect(docCheck.code).toBe(1)
+			t.expect(has(skCheck.stderr, ".agents: a link")).toBe(true)
+			t.expect(has(docCheck.stdout, ".agents: a link")).toBe(true)
+			t.expect(has(docCheck.stdout, "invalid JSON")).toBe(false)
 		end
-		t.expect(has(r.stdout, "doctor: ok")).toBe(true)
-		t.expect(fs.isFile(trapLog)).toBe(false)
-		t.expect(elapsed < 1.0).toBe(true)
-		t.expect(fixture.git(wt, { "status", "--porcelain" })).toBe("")
-
-		-- optional go absent warns but exits 0
-		local noGoBin = buildCleanBin(`{f.base}/nogo`, trapLog, { "agy" }, false)
-		local rNoGo = process.exec("bash", { `{wt}/zn`, "doctor" }, {
-			cwd = wt,
-			env = { PATH = noGoBin, HOME = fakeHome },
-		})
-		t.expect(rNoGo.code).toBe(0)
-		t.expect(has(rNoGo.stdout, "WARN optional:go")).toBe(true)
-		t.expect(fs.isFile(trapLog)).toBe(false)
-
-		-- works in a .git-less directory (READ_ONLY exemption)
-		local nogit = `{f.base}/nogit`
-		local cp = process.exec("cp", { "-R", wt, nogit })
-		assert(cp.ok, cp.stderr)
-		process.exec("rm", { "-rf", `{nogit}/.git` })
-		local rNoGit = process.exec("bash", { `{nogit}/zn`, "doctor" }, {
-			cwd = nogit,
-			env = { PATH = bin, HOME = fakeHome },
-		})
-		t.expect(rNoGit.code).toBe(0)
-		t.expect(has(rNoGit.stdout, "doctor: ok")).toBe(true)
-	end)
+	)
 end)
