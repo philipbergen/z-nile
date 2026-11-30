@@ -292,3 +292,12 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-30 09:50	f0217: fix final review 002 F1 (large seeds stay distinct)	50	5	code-review							tokens,wall,cpu,ai
 2026-11-30 09:50	R0144: final refute 002	0	0	code-review							tokens,wall,cpu,ai
 2026-11-30 09:50	R0144: harvest final review 002, lesson	11	0	code-review							tokens,wall,cpu,ai
+2026-11-30 09:51	1 spec	0	0	test			0.838	0.530		0.838	tokens,ai
+2026-11-30 09:52	1 spec	0	0	test			0.827	0.580		0.827	tokens,ai
+2026-11-30 09:53	1 spec	0	0	test			0.823	0.560		0.823	tokens,ai
+2026-11-30 09:54	1 spec	0	0	test			1.021	0.560		1.021	tokens,ai
+2026-11-30 09:57	1 spec	0	0	test			1.027	0.570		1.027	tokens,ai
+2026-11-30 09:57	1 spec	0	0	test			1.013	0.740		1.013	tokens,ai
+2026-11-30 09:57	1 spec	0	0	test			0.825	0.550		0.825	tokens,ai
+2026-11-30 09:57	11 specs	0	0	test			1.239	1.540		1.239	tokens,ai
+2026-11-30 09:58	R0144: trace for 978550532	0	0	code-review							tokens,wall,cpu,ai

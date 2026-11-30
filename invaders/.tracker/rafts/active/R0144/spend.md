@@ -5,8 +5,8 @@
 | f0216 | feature |  | 4670 | 110 | 0.6 | 0 |
 | f0217 | feature |  | 2800 | 1 | 0.6 | 0 |
 
-**Total:** +7470 / -111 lines, 1.2 agent-minutes, 0 tokens over 424 records
-<!-- totals: added=7470 removed=111 minutes=1.2 records=424 tokens=0 -->
+**Total:** +7470 / -111 lines, 1.2 agent-minutes, 0 tokens over 434 records
+<!-- totals: added=7470 removed=111 minutes=1.2 records=434 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
