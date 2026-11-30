@@ -1,0 +1,163 @@
+--!strict
+-- f0475 AC5: `./zn doctor` is in READ_ONLY, runs offline and read-only in under one second (including in a
+-- `.git`-less sandbox), warns without failing when optional `go` is absent, never invokes AI CLIs or `gh`,
+-- and is listed in usage, zz-rules, zz-arch, and SETUP.md. Fixture lives under `.cache/f0475-doctor` (trackerfix).
+local fixture = require("@tests/lib/fixture")
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local t = require("@tests/lib/t")
+local trackerfix = require("@tests/lib/trackerfix")
+
+local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
+
+local function has(text: string, needle: string): boolean
+	return string.find(text, needle, 1, true) ~= nil
+end
+
+local function realBin(name: string): string
+	local r = process.exec("sh", { "-c", `command -v {name}` })
+	local p = (string.gsub(r.stdout, "%s+$", ""))
+	assert(r.ok and string.sub(p, 1, 1) == "/", `missing system tool {name}`)
+	return p
+end
+
+local function link(target: string, dest: string)
+	local r = process.exec("ln", { "-s", target, dest })
+	assert(r.ok, r.stderr)
+end
+
+local function timed(
+	cwd: string,
+	prog: string,
+	args: { string },
+	env: { [string]: string }?
+): (fixture.Result, number)
+	local before = tonumber(process.exec("perl", { "-MTime::HiRes=time", "-e", "print time()" }).stdout)
+		or os.clock()
+	local r = process.exec(prog, args, { cwd = cwd, env = env })
+	local after = tonumber(process.exec("perl", { "-MTime::HiRes=time", "-e", "print time()" }).stdout)
+		or os.clock()
+	return { ok = r.ok, code = r.code, stdout = r.stdout, stderr = r.stderr }, after - before
+end
+
+local function buildCleanBin(base: string, trapLog: string, clis: { string }, includeGo: boolean): string
+	local bin = `{base}/bin`
+	if fs.isDir(bin) then
+		fs.removeDir(bin)
+	end
+	fs.writeDir(bin)
+	for _, name in
+		{
+			"bash",
+			"sh",
+			"env",
+			"perl",
+			"git",
+			"dirname",
+			"pwd",
+			"cat",
+			"rm",
+			"ln",
+			"sed",
+			"grep",
+			"head",
+			"test",
+		}
+	do
+		link(realBin(name), `{bin}/{name}`)
+	end
+	link(realBin("lune"), `{bin}/lune`)
+	local trap = `{base}/trap`
+	fs.writeFile(trap, `#!/bin/sh\necho "$0 $*" >> "{trapLog}"\nexit 99\n`)
+	process.exec("chmod", { "+x", trap })
+	link(trap, `{bin}/gh`)
+	for _, cli in clis do
+		link(trap, `{bin}/{cli}`)
+	end
+	for _, tool in { "rokit", "rojo", "selene", "stylua", "luau-lsp" } do
+		link(trap, `{bin}/{tool}`)
+	end
+	if includeGo then
+		local fakeGo = `{base}/fake-go`
+		fs.writeFile(
+			fakeGo,
+			'#!/bin/sh\nif [ "$1" = env ] && [ "$2" = GOVERSION ]; then echo go1.25.0; exit 0; fi\nexit 1\n'
+		)
+		process.exec("chmod", { "+x", fakeGo })
+		link(fakeGo, `{bin}/go`)
+	end
+	return bin
+end
+
+return t.spec("f0475 zn doctor CLI", function(it)
+	it("zn doctor is READ_ONLY, offline, read-only, and finishes under one second", function()
+		local main = fs.readFile(`{TOP}/z-nile/engine/main.luau`)
+		local roBlock = string.match(main, "\nlocal READ_ONLY: { %[string%]: boolean } = {\n(.-)\n}\n") or ""
+		t.expect(has(roBlock, "doctor = true")).toBe(true)
+		t.expect(has(main, "  doctor")).toBe(true)
+		local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
+		t.expect(has(rules, "`doctor`")).toBe(true)
+		t.expect(has(rules, "./zn doctor")).toBe(true)
+		local arch = fs.readFile(`{TOP}/z-nile/skills/zz-arch/SKILL.md`)
+		t.expect(has(arch, "doctor")).toBe(true)
+		local setupDoc = fs.readFile(`{TOP}/SETUP.md`)
+		t.expect(has(setupDoc, "./zn doctor")).toBe(true)
+		t.expect(has(setupDoc, "z-nile/setup.sh --doctor")).toBe(true)
+
+		t.expect(fs.isFile(`{TOP}/.agents/hooks.json`)).toBe(true)
+		t.expect(fs.isFile(`{TOP}/.agents/agents/verifier.md`)).toBe(true)
+
+		local f = trackerfix.new("f0475-doctor", {
+			["rokit.toml"] = fs.readFile(`{TOP}/rokit.toml`),
+			[".models.toml"] = fs.readFile(`{TOP}/.models.toml`),
+			[".claude/settings.json"] = fs.readFile(`{TOP}/.claude/settings.json`),
+			[".agents/hooks.json"] = fs.readFile(`{TOP}/.agents/hooks.json`),
+			[".agents/agents/verifier.md"] = fs.readFile(`{TOP}/.agents/agents/verifier.md`),
+		})
+		local wt = `{f.base}/wt`
+		fixture.git(f.main, { "worktree", "add", "-q", "-b", "doctor-work", wt, "main" })
+		t.expect(trackerfix.tr(f, wt, { "skills" }).ok).toBe(true)
+		fixture.git(wt, { "add", "-A" })
+		fixture.git(wt, { "commit", "-q", "-m", "parity" })
+
+		local trapLog = `{f.base}/trapped.log`
+		local fakeHome = `{f.base}/home`
+		fs.writeDir(fakeHome)
+		local bin = buildCleanBin(f.base, trapLog, { "agy", "claude" }, true)
+
+		-- exit 0, < 1.0s, zero trap executions, clean git status (read-only)
+		local r, elapsed = timed(wt, "bash", { `{wt}/zn`, "doctor" }, {
+			PATH = bin,
+			HOME = fakeHome,
+		})
+		if not r.ok then
+			error(`zn doctor failed ({r.code}): {r.stdout}\n{r.stderr}`)
+		end
+		t.expect(has(r.stdout, "doctor: ok")).toBe(true)
+		t.expect(fs.isFile(trapLog)).toBe(false)
+		t.expect(elapsed < 1.0).toBe(true)
+		t.expect(fixture.git(wt, { "status", "--porcelain" })).toBe("")
+
+		-- optional go absent warns but exits 0
+		local noGoBin = buildCleanBin(`{f.base}/nogo`, trapLog, { "agy" }, false)
+		local rNoGo = process.exec("bash", { `{wt}/zn`, "doctor" }, {
+			cwd = wt,
+			env = { PATH = noGoBin, HOME = fakeHome },
+		})
+		t.expect(rNoGo.code).toBe(0)
+		t.expect(has(rNoGo.stdout, "WARN optional:go")).toBe(true)
+		t.expect(fs.isFile(trapLog)).toBe(false)
+
+		-- works in a .git-less directory (READ_ONLY exemption)
+		local nogit = `{f.base}/nogit`
+		local cp = process.exec("cp", { "-R", wt, nogit })
+		assert(cp.ok, cp.stderr)
+		process.exec("rm", { "-rf", `{nogit}/.git` })
+		local rNoGit = process.exec("bash", { `{nogit}/zn`, "doctor" }, {
+			cwd = nogit,
+			env = { PATH = bin, HOME = fakeHome },
+		})
+		t.expect(rNoGit.code).toBe(0)
+		t.expect(has(rNoGit.stdout, "doctor: ok")).toBe(true)
+	end)
+end)
