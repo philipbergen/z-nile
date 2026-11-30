@@ -1,0 +1,36 @@
+# Review 001: c0342 (design mode)
+Inputs: commit `cdeb04a88` (`prep-speeds-spec-ramp-cleanup` off `origin/main` `e3d17b162`); `./zn capture c0342` (`c3b111ee31b20fb886a43b980845d1412b333aeb`); `pickman/.tracker/issues/c0342/{c0342.md,check.sh,acceptance/cleaned.spec.luau,idea-review-001.md,idea-refute-001.md}`; `pickman/tests/acceptance/f0125/speeds.spec.luau`; `pickman/tests/acceptance/c0177/narrowed.spec.luau`.
+
+### F1 [high] `c0342/acceptance/cleaned.spec.luau` checks only nine substring counts and pins neither edited promoted spec (`f0125/speeds.spec.luau`, `c0177/narrowed.spec.luau`) whole by digest
+Where: `pickman/.tracker/issues/c0342/acceptance/cleaned.spec.luau:23-55`; `pickman/.tracker/issues/c0342/c0342.md:40-49,95-103,117-120`
+Evidence:
+- `c0342` edits two promoted specs: `pickman/tests/acceptance/f0125/speeds.spec.luau` and `pickman/tests/acceptance/c0177/narrowed.spec.luau`.
+- `c0342.md` Non-goals (`:26-27`) and captured Solution require that in `c0177/narrowed.spec.luau`, "only the digest and the counts whose needles the cleanup alters change; every other case and count stays as it is", and that in `speeds.spec.luau`, "every other case keeps its assertions unchanged or stricter" and "No case is removed from `speeds.spec.luau` and no bound in it is loosened."
+- However, `c0342/acceptance/cleaned.spec.luau` checks only 7 substring counts in `speeds.spec.luau` and 2 substring counts in `c0177/narrowed.spec.luau`, and pins neither file's reviewed text by SHA-256. Because Implementation step 2 (`c0342.md:119`) tells the executor to "recompute `PIN.sha` in `pickman/tests/acceptance/c0177/narrowed.spec.luau`", `c0177/narrowed.spec.luau` only checks that `speeds.spec.luau` matches whatever `PIN.sha` the executor wrote.
+- Concrete failing scenario: if an implementation deletes assertions or cases from `speeds.spec.luau` (or deletes cases 1, 3, or 4 from `c0177/narrowed.spec.luau`, or joins an assertion onto a `--` comment line) and writes the resulting SHA-256 into `c0177/narrowed.spec.luau`'s `PIN.sha`, all three checks (`AC1` `cleaned.spec.luau`, `AC2` `f0125/speeds.spec.luau`, and `AC3` `c0177/narrowed.spec.luau`) pass. Moreover, all five rows in `Rules and mutants` (`c0342.md:96-102`) are marked `reasoned` with no prototype, no mutation check, and no explanation in `Unknowns & experiments` (`z-design` step 4).
+Critique: As `zz-test/narrowing-pins-the-whole-file` states, "an override of a promoted spec that another item pins by digest ... changes that digest; the new value is the digest of the reviewed text, never 'what the spec prints now' (a digest re-taken from a run pins whatever the executor left, a deleted assertion included)", and `z-design/an-ac-that-runs-the-edited-spec-pins-its-text` requires pinning any promoted spec that an AC runs and the implementation edits. The tempting fix is to pin only `f0125/speeds.spec.luau`'s digest in `cleaned.spec.luau` and leave `c0177/narrowed.spec.luau` pinned only by the `.toBe(0)` substring count, which still allows weakening `c0177/narrowed.spec.luau`'s other cases and counts.
+Consequences: Pinning both `tests/acceptance/f0125/speeds.spec.luau` and `tests/acceptance/c0177/narrowed.spec.luau` whole by `serde.hash("sha256", exact(fs.readFile(path)))` in `c0342/acceptance/cleaned.spec.luau` (using `c0177/narrowed.spec.luau`'s `exact` normaliser: CRLF -> LF and item ids masked to `"ID"`, no whitespace collapsed) ties the executor to the base blobs on `origin/main`. Implementation step 1 must therefore check that both files match their base blobs before applying `experiments/prototype.patch` and stop/escalate if `main` changed either file. Having `experiments/prototype.patch` also enables a bounded mutation script (`experiments/mutants.py`) in a `$TMPDIR` clone so every `Rules and mutants` row is `run`.
+Recommendation:
+1. Create `pickman/.tracker/issues/c0342/experiments/prototype.patch` with the exact `stylua`-formatted edits to `pickman/tests/acceptance/f0125/speeds.spec.luau` and `pickman/tests/acceptance/c0177/narrowed.spec.luau`, and quote the exact reviewed `PIN.sha` in `c0342.md`.
+2. In `pickman/.tracker/issues/c0342/acceptance/cleaned.spec.luau`, pin the whole text of both `tests/acceptance/f0125/speeds.spec.luau` and `tests/acceptance/c0177/narrowed.spec.luau` by `serde.hash("sha256", exact(fs.readFile(path)))` (alongside the substring count checks), and add an Implementation step 1 check that stops and escalates if either file differs from its base commit on `main`.
+3. Add and run `pickman/.tracker/issues/c0342/experiments/mutants.py` (via `./zn run --time 120` in a `--no-hardlinks` `$TMPDIR` clone) testing all 5 existing rows plus deleting an untouched assertion in `speeds.spec.luau`, joining a line onto a `--` comment in `speeds.spec.luau`, and deleting a count assertion in `c0177/narrowed.spec.luau`; record the results in `Unknowns & experiments` and mark the `Rules and mutants` rows `run`.
+Lesson: zz-test/narrowing-pins-the-whole-file
+Erred: z-design
+Upstream: none
+
+### F2 [high] `c0342.md` rewrites the four captured `## Solution` bullets into a new paragraph instead of keeping them verbatim
+Where: `pickman/.tracker/issues/c0342/c0342.md:30-31` (against `./zn capture c0342` `c3b111ee31b20fb886a43b980845d1412b333aeb`)
+Evidence: `./zn capture c0342` has four bullets under `## Solution`:
+- ``- `speeds.spec.luau` contains no `:: any` read of the ramp or of `Levels.ghostRate`, no `levels.ghostRate or levels.ghostSpeed`, and no `if (Session.GAME_CONFIG :: any).ramp then`; the ramp-top bound case runs unconditionally.``
+- ``- The player case loops to `levelsOf(Session.GAME_CONFIG) + 1`, and every other case keeps its assertions unchanged or stricter.``
+- ``- In the same change, c0177's `pickman/tests/acceptance/c0177/narrowed.spec.luau` moves its whole-file digest to the new text, and each of its text counts that the cleanup changes is updated to the new text's true count: the guard count at line 76 goes from 1 to 0, and the `set.tuning, ramp)` count at line 71 is restated against whatever spelling the cleaned file uses.``
+- ``- The issue's Regression guard lists both `pickman/tests/acceptance/f0125/speeds.spec.luau` and `pickman/tests/acceptance/c0177/narrowed.spec.luau` as Overrides, and both specs pass after the change.``
+In `c0342.md:30-31`, all four bullets were deleted and replaced by a single summary paragraph.
+Critique: By `z-design` ("Scope is what was captured": "it keeps the captured Solution bullets as they are and adds after them. It never rewrites, narrows, defers or drops a captured outcome") and `zz-review` Design mode item 11 ("Scope fidelity"), captured `## Solution` bullets must be kept verbatim; rewriting them violates scope fidelity and alters the claims `./zn trace` derives from the capture.
+Consequences: Restoring the four captured bullets verbatim under `## Solution` (and adding any extra detail after them) requires no other change.
+Recommendation: Restore the four captured `## Solution` bullets from `./zn capture c0342` verbatim under `## Solution` in `c0342.md`, and place any additional prep text after them.
+Lesson: z-design/capture-sections-are-append-only
+Erred: z-design
+Upstream: none
+
+Verdict: changes
