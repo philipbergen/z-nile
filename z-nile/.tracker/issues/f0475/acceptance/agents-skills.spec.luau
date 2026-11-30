@@ -1,6 +1,7 @@
 --!strict
 -- f0475 AC1: `./zn skills` writes and `./zn skills --check` verifies `.agents/skills.json` alongside
--- `.claude/skills/*` from `skills.folders(registry)`, refusing drift and symlinks, and the repository commits
+-- `.claude/skills/*` from `skills.folders(registry)` via shared `skills.checkRoot`, refusing drift,
+-- directories, symlinks, and committed `120000` `.agents/` links, and the repository commits
 -- `.agents/skills.json`. Fixtures run under `.cache/f0475-skills` via @tests/lib/trackerfix.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -12,7 +13,6 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local skillsAny: any = skills
 
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
@@ -40,7 +40,7 @@ return t.spec("f0475 .agents/skills.json parity", function(it)
 				.. '[[project]]\nname = "snake"\nroot = "snake/.tracker"\n'
 		) :: projects.Registry
 		local folders = skills.folders(reg)
-		local text: string = skillsAny.agentsManifest(folders)
+		local text: string = skills.agentsManifest(folders)
 		t.expect(string.sub(text, -1)).toBe("\n")
 		local decoded = serde.decode("json", text) :: any
 		t.expect(type(decoded)).toBe("table")
@@ -55,29 +55,27 @@ return t.spec("f0475 .agents/skills.json parity", function(it)
 			{ project = "z-nile", path = "z-nile/skills" },
 			{ project = "pickman", path = "pickman/skills" },
 		}
-		local exact: string = skillsAny.agentsManifest(folders)
-		t.expect(skillsAny.diffAgentsManifest(folders, exact)).toEqual({})
-		t.expect(has(joined(skillsAny.diffAgentsManifest(folders, nil)), ".agents/skills.json: missing"))
+		local exact: string = skills.agentsManifest(folders)
+		t.expect(skills.diffAgentsManifest(folders, exact)).toEqual({})
+		t.expect(has(joined(skills.diffAgentsManifest(folders, nil)), ".agents/skills.json: missing"))
 			.toBe(true)
-		t.expect(has(joined(skillsAny.diffAgentsManifest(folders, "{not json")), "invalid JSON")).toBe(true)
+		t.expect(has(joined(skills.diffAgentsManifest(folders, "{not json")), "invalid JSON")).toBe(true)
 		t.expect(
 			has(
-				joined(
-					skillsAny.diffAgentsManifest(folders, '{"entries":[{"path":"z-nile/skills"}],"extra":1}')
-				),
+				joined(skills.diffAgentsManifest(folders, '{"entries":[{"path":"z-nile/skills"}],"extra":1}')),
 				"unexpected key"
 			)
 		).toBe(true)
 		t.expect(
 			has(
-				joined(skillsAny.diffAgentsManifest(folders, '{"entries":[{"path":"z-nile/skills"}]}')),
+				joined(skills.diffAgentsManifest(folders, '{"entries":[{"path":"z-nile/skills"}]}')),
 				"missing entry pickman/skills"
 			)
 		).toBe(true)
 		t.expect(
 			has(
 				joined(
-					skillsAny.diffAgentsManifest(
+					skills.diffAgentsManifest(
 						folders,
 						'{"entries":[{"path":"z-nile/skills"},{"path":"pickman/skills"},{"path":"other/skills"}]}'
 					)
@@ -88,7 +86,7 @@ return t.spec("f0475 .agents/skills.json parity", function(it)
 		t.expect(
 			has(
 				joined(
-					skillsAny.diffAgentsManifest(
+					skills.diffAgentsManifest(
 						folders,
 						'{"entries":[{"path":"z-nile/skills"},{"path":"z-nile/skills"},{"path":"pickman/skills"}]}'
 					)
@@ -99,7 +97,7 @@ return t.spec("f0475 .agents/skills.json parity", function(it)
 		t.expect(
 			has(
 				joined(
-					skillsAny.diffAgentsManifest(
+					skills.diffAgentsManifest(
 						folders,
 						'{"entries":[{"path":"pickman/skills"},{"path":"z-nile/skills"}]}'
 					)
@@ -134,51 +132,84 @@ return t.spec("f0475 .agents/skills.json parity", function(it)
 		t.expect(parsed.entries[2].path).toBe("pickman/skills")
 		t.expect(zn({ "skills", "--check" }).code).toBe(0)
 
+		-- shared checkRoot agrees on healthy tree
+		local count, planProbs, parityProbs = skills.checkRoot(wt)
+		t.expect(count > 0).toBe(true)
+		t.expect(planProbs).toEqual({})
+		t.expect(parityProbs).toEqual({})
+
 		-- second run is idempotent
 		local second = zn({ "skills" })
 		t.expect(second.ok).toBe(true)
 		t.expect(has(second.stdout, "wrote .agents/skills.json")).toBe(false)
 
-		-- drift in .agents/skills.json fails --check, and zn skills repairs it
+		-- drift in .agents/skills.json fails --check and checkRoot, and zn skills repairs it
 		fs.writeFile(`{wt}/.agents/skills.json`, '{"entries":[{"path":"z-nile/skills"}]}\n')
 		local drifted = zn({ "skills", "--check" })
 		t.expect(drifted.code).toBe(1)
 		t.expect(has(drifted.stderr, "pickman/skills")).toBe(true)
+		local _, _, driftProbs = skills.checkRoot(wt)
+		t.expect(has(joined(driftProbs), "pickman/skills")).toBe(true)
 		t.expect(zn({ "skills" }).ok).toBe(true)
 		t.expect(zn({ "skills", "--check" }).code).toBe(0)
 	end)
 
-	it("symlinked .agents or .agents/skills.json is refused without writing outside", function()
-		local outside = `{f.base}/outside-agents`
-		fs.writeDir(outside)
-		fs.writeFile(`{outside}/skills.json`, "keep-me\n")
-		if fs.isDir(`{wt}/.agents`) then
-			fs.removeDir(`{wt}/.agents`)
-		end
-		process.exec("ln", { "-s", outside, `{wt}/.agents` })
-		local w = zn({ "skills" })
-		t.expect(w.code).toBe(1)
-		t.expect(has(w.stderr, ".agents: a link")).toBe(true)
-		t.expect(fs.readFile(`{outside}/skills.json`)).toBe("keep-me\n")
-		local c = zn({ "skills", "--check" })
-		t.expect(c.code).toBe(1)
-		t.expect(has(c.stderr, ".agents: a link")).toBe(true)
+	it(
+		"symlinked, directory, or committed-symlink .agents paths are refused without writing outside",
+		function()
+			local outside = `{f.base}/outside-agents`
+			fs.writeDir(outside)
+			fs.writeFile(`{outside}/skills.json`, "keep-me\n")
+			if fs.isDir(`{wt}/.agents`) then
+				fs.removeDir(`{wt}/.agents`)
+			end
+			process.exec("ln", { "-s", outside, `{wt}/.agents` })
+			local w = zn({ "skills" })
+			t.expect(w.code).toBe(1)
+			t.expect(has(w.stderr, ".agents: a link")).toBe(true)
+			t.expect(fs.readFile(`{outside}/skills.json`)).toBe("keep-me\n")
+			local c = zn({ "skills", "--check" })
+			t.expect(c.code).toBe(1)
+			t.expect(has(c.stderr, ".agents: a link")).toBe(true)
+			-- checkRoot must not read through the linked .agents parent
+			local _, _, linkProbs = skills.checkRoot(wt)
+			t.expect(has(joined(linkProbs), ".agents: a link")).toBe(true)
+			t.expect(has(joined(linkProbs), "invalid JSON")).toBe(false)
 
-		-- symlinked .agents/skills.json inside a real .agents dir is refused too
-		process.exec("rm", { "-f", `{wt}/.agents` })
-		fs.writeDir(`{wt}/.agents`)
-		process.exec("ln", { "-s", `{outside}/skills.json`, `{wt}/.agents/skills.json` })
-		local w2 = zn({ "skills" })
-		t.expect(w2.code).toBe(1)
-		t.expect(has(w2.stderr, ".agents/skills.json: a link")).toBe(true)
-		t.expect(fs.readFile(`{outside}/skills.json`)).toBe("keep-me\n")
-	end)
+			-- directory at .agents/skills.json is refused by both skills and skills --check (F8)
+			process.exec("rm", { "-f", `{wt}/.agents` })
+			fs.writeDir(`{wt}/.agents/skills.json`)
+			local wDir = zn({ "skills" })
+			t.expect(wDir.code).toBe(1)
+			t.expect(has(wDir.stderr, "directory")).toBe(true)
+			local cDir = zn({ "skills", "--check" })
+			t.expect(cDir.code).toBe(1)
+			t.expect(has(cDir.stderr, "directory")).toBe(true)
+			fs.removeDir(`{wt}/.agents/skills.json`)
+
+			-- symlinked .agents/skills.json inside a real .agents dir is refused too
+			process.exec("ln", { "-s", `{outside}/skills.json`, `{wt}/.agents/skills.json` })
+			local w2 = zn({ "skills" })
+			t.expect(w2.code).toBe(1)
+			t.expect(has(w2.stderr, ".agents/skills.json: a link")).toBe(true)
+			t.expect(fs.readFile(`{outside}/skills.json`)).toBe("keep-me\n")
+
+			-- committed 120000 symlink at .agents/skills.json fails trackedNonLinks / --check even if working tree is replaced (F8)
+			fixture.git(wt, { "add", ".agents/skills.json" })
+			fixture.git(wt, { "commit", "-q", "-m", "committed symlink manifest" })
+			process.exec("rm", { "-f", `{wt}/.agents/skills.json` })
+			fs.writeFile(`{wt}/.agents/skills.json`, skills.agentsManifest(skills.folders(projects.load(wt))))
+			local cTracked = zn({ "skills", "--check" })
+			t.expect(cTracked.code).toBe(1)
+			t.expect(has(cTracked.stderr, ".agents/skills.json")).toBe(true)
+		end
+	)
 
 	it("real checkout .agents/skills.json matches registered skill folders", function()
 		local manifestPath = `{TOP}/.agents/skills.json`
 		t.expect(fs.isFile(manifestPath)).toBe(true)
 		local folders = skills.folders(projects.load(TOP))
 		local actual = fs.readFile(manifestPath)
-		t.expect(skillsAny.diffAgentsManifest(folders, actual)).toEqual({})
+		t.expect(skills.diffAgentsManifest(folders, actual)).toEqual({})
 	end)
 end)

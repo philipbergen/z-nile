@@ -1,0 +1,13 @@
+- design-review-001 F1 (erred z-design): z-design/trace-every-way-code-runs
+- design-review-001 F2 (erred z-design): z-design/interfaces-name-where-they-hold
+- design-review-001 F3 (erred z-design): z-design/checks-run-as-done-runs-them
+- design-review-001 F4 (erred z-design): z-design/specify-every-named-artifact
+- design-review-001 F5 (erred z-design): z-design/every-state-a-placed-command-meets
+- design-review-001 F6 (erred z-design): z-design/place-a-new-state-in-every-ordered-list
+- design-review-001 F7 (erred z-design): z-design/a-new-partition-is-checked-against-the-one-it-mirrors
+- design-review-001 F8 (erred z-design): z-design/spec-design-correspondence
+- design-review-001 F9 (erred z-design): z-design/restated-rules-move-together
+- design-review-002 F1 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-002 F2 (erred z-design, upstream zz-review): z-design/experiments-assert-on-the-assertions-subject
+- design-review-002 F3 (erred z-design): z-design/leave-lines-other-items-replace
+- design-review-002 F4 (erred z-design): z-design/measure-paths-fixtures-take
