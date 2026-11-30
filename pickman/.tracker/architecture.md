@@ -21,7 +21,6 @@ This file changes only through a `ticket-prep` design, never during execution un
 | Pad | The gamepad: its buttons mapped to the keys' actions, the left stick folded into turn intents one a push, the right stick's look rate in View.look's units, and which input types are gamepads (f0146) |
 | Best | A player's best level reached and the start level chosen in the lobby: the stored record's shape and its reading, the levels a run may start on, the claim, the lobby's level picker and its keys; the store is the adapters' (f0148) |
 | Picks | Risky wall picks: which walls can be marked, the three marked walls and their seeded roll, the wall a player beside one would pick, how long a pick takes, the six boons and their even roll; the pick intent (f0126) |
-| Travel | Whether a player may be sent to another place now: one request at a time, a timeout, a cool-down after a failure, and validation of the configured destination place id (R0024, f0061) |
 | Lobby | What the lobby screen shows, engine-free: the hiscore panel model (empty until the boards exist) and the start button for a travel status (R0024, f0061); every row's and the best line's revive count ("REVIVES n") and the price of a play on sale, struck through as rich text (f0186) |
 | Hiscores | Period keys, the qualify rule, ranking and the top-N read of the all-time, daily and weekly boards. The store is a parameter; no other feature is required (R0011, f0024); the revives a run used, read, stored and carried with its rows, list entries and best, never ranking them (f0186) |
 | Session | One maze instance: players, validated and rate-limited intents, fixed-tick stepping, versioned snapshots, the server's fixed-step clock (R0004, f0013); fire intents, shots and drops (R0035, f0100); the hop intent and the airborne player (R0035, f0101); the pick intent, a pick stood and wasted, the picked holes in each member's maze, the boons granted, and the walls, pick and boon in the frame (f0126) |
@@ -31,6 +30,8 @@ This file changes only through a `ticket-prep` design, never during execution un
 | View | First-person presentation math, engine-free: world scale, wall geometry, heading yaw, snapshot interpolation, turn smoothing, free look, key map (R0004, f0014); pellet placement and pulse (R0015, f0030); the lowered walls and the ghost body (R0035, f0101), the ghost colours and the beam's end (f0100, f0102), the new keys, the arrow look and the shot's aim (f0104); the pick key and its wire string, the marked walls' runs, the frame's maze with its holes and the walls key (f0126) |
 
 Paid play is the arcade library's (`arcade/.tracker/architecture.md`, PaidPlay and Receipts, f0201), since c0202: Pickman's adapters (the game place's `Continues`, the lobby's `Paid`) wire its `Wallet` and `Receipts` in as the title `pickman`, and pickman's Logic takes what it needs as parameters (`Lobby.payLine`'s status and price words); no feature here requires it.
+
+Travel is the arcade library's (`arcade/.tracker/architecture.md`, Travel and Places, f0199), since c0200: Pickman's adapters (`Starts`, `LobbyView`, `Continues`, `Returns`) require `@game/ReplicatedStorage/Arcade/Logic/Travel`, and pickman's Logic (`Lobby`, `Flow`) takes `TravelPhase` (`"idle" | "going" | "cooling"`) as a parameter; no feature here requires it.
 
 Hiscores has no row in the deps block. It takes the store as a parameter. Session, Lobby and Flow do not require it; the server and lobby adapters call it (R0011).
 
@@ -44,14 +45,12 @@ Blaster -> Maze
 Flow -> Game
 Flow -> Lobby
 Flow -> Session
-Flow -> Travel
 Game -> Levels
 Ghosts -> Levels
 Ghosts -> Maze
 Ghosts -> Movement
 Hud -> Levels
 Hud -> Session
-Lobby -> Travel
 Movement -> Maze
 Pad -> Movement
 Pad -> View

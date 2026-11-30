@@ -1,7 +1,7 @@
 --!strict
 -- f0670: Travel, whether a player may be sent to another place now: the configured destination, one request
 -- at a time, a timeout when the engine never answers, a cool-down after a failure.
-local Travel = require("@logic/Travel")
+local Travel = require("@arcade/Logic/Travel")
 local t = require("@tests/lib/t")
 
 -- the answer alone (request also returns a ticket)

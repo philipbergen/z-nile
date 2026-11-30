@@ -24,6 +24,7 @@ pickman/src/lobby/client/Main.client.luau
 pickman/src/lobby/server/Boards.luau
 pickman/src/lobby/server/Main.server.luau
 pickman/src/lobby/server/Starts.luau
+pickman/src/server/Continues.luau
 pickman/src/server/HiscoreStore.luau
 pickman/src/server/Main.server.luau
 pickman/src/server/Ranks.luau
@@ -49,7 +50,6 @@ pickman/src/shared/Logic/Movement/init.luau
 pickman/src/shared/Logic/Pellets/init.luau
 pickman/src/shared/Logic/Session/init.luau
 pickman/src/shared/Logic/Touch/init.luau
-pickman/src/shared/Logic/Travel/init.luau
 pickman/src/shared/Logic/View/init.luau
 pickman/stylua.toml
 pickman/tests/contract/.gitkeep

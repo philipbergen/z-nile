@@ -6,7 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Lobby = require("@game/ReplicatedStorage/Shared/Logic/Lobby")
-local Travel = require("@game/ReplicatedStorage/Shared/Logic/Travel")
+local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
 
 local LobbyView = {}
 

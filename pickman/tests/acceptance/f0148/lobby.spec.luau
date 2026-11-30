@@ -7,7 +7,7 @@
 -- touch-sized.
 local Best = require("@logic/Best")
 local Lobby = require("@logic/Lobby")
-local Travel = require("@logic/Travel")
+local Travel = require("@arcade/Logic/Travel")
 local fake = require("@tests/lib/fakeengine")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")

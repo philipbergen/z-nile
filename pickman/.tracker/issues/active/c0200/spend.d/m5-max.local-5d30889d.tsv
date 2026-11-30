@@ -1,0 +1,44 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-30 05:53	1 spec	0	0	test			1.224	0.650		1.224	tokens,ai
+2026-11-30 06:04	1 spec	0	0	test			1.015	0.600		1.015	tokens,ai
+2026-11-30 06:22	4 specs	0	0	test			1.217	0.930		1.217	tokens,ai
+2026-11-30 06:22	c0200: switch pickman to arcade Travel	53	225	build							tokens,wall,cpu,ai
+2026-11-30 06:26	1 spec	0	0	test			1.018	0.610		1.018	tokens,ai
+2026-11-30 06:28	1 spec	0	0	test			1.022	0.590		1.022	tokens,ai
+2026-11-30 06:31	1 spec	0	0	test			1.018	0.650		1.018	tokens,ai
+2026-11-30 06:34	20 specs	0	0	test			1.424	2.670		1.424	tokens,ai
+2026-11-30 06:42	1 spec	0	0	test			1.217	0.600		1.217	tokens,ai
+2026-11-30 06:42	1 spec	0	0	test			1.022	0.590		1.022	tokens,ai
+2026-11-30 06:50	1 spec	0	0	test			1.016	0.640		1.016	tokens,ai
+2026-11-30 06:53	20 specs	0	0	test			1.420	2.910		1.420	tokens,ai
+2026-11-30 06:55	1 spec	0	0	test			1.216	0.780		1.216	tokens,ai
+2026-11-30 06:58	affected	0	0	test			23.985	89.910		23.985	tokens,ai
+2026-11-30 07:00	1 spec	0	0	test			1.018	0.630		1.018	tokens,ai
+2026-11-30 07:00	1 spec	0	0	test			1.218	0.650		1.218	tokens,ai
+2026-11-30 07:00	1 spec	0	0	test			1.016	0.650		1.016	tokens,ai
+2026-11-30 07:01	20 specs	0	0	test			1.622	2.800		1.622	tokens,ai
+2026-11-30 07:05	1 spec	0	0	test			1.217	0.760		1.217	tokens,ai
+2026-11-30 07:21	1 spec	0	0	test			1.247	0.650		1.247	tokens,ai
+2026-11-30 07:22	1 spec	0	0	test			1.238	0.610		1.238	tokens,ai
+2026-11-30 07:22	1 spec	0	0	test			1.232	0.650		1.232	tokens,ai
+2026-11-30 07:23	20 specs	0	0	test			1.442	2.690		1.442	tokens,ai
+2026-11-30 07:23	1 spec	0	0	test			1.238	0.660		1.238	tokens,ai
+2026-11-30 07:23	1 spec	0	0	test			1.033	0.630		1.033	tokens,ai
+2026-11-30 07:29	1 spec	0	0	test			1.226	0.680		1.226	tokens,ai
+2026-11-30 07:29	20 specs	0	0	test			1.446	2.780		1.446	tokens,ai
+2026-11-30 07:30	1 spec	0	0	test			1.419	0.840		1.419	tokens,ai
+2026-11-30 07:31	1 spec	0	0	test			1.034	0.650		1.034	tokens,ai
+2026-11-30 07:33	1 spec	0	0	test			1.434	0.650		1.434	tokens,ai
+2026-11-30 07:33	1 spec	0	0	test			1.037	0.680		1.037	tokens,ai
+2026-11-30 07:38	20 specs	0	0	test			1.446	2.700		1.446	tokens,ai
+2026-11-30 07:38	1 spec	0	0	test			1.448	0.850		1.448	tokens,ai
+2026-11-30 07:43	270 specs	0	0	test			5.545	34.720		5.545	tokens,ai
+2026-11-30 07:45	2 specs	0	0	test			0.213	0.000		0.213	tokens,ai
+2026-11-30 07:55	1 spec	0	0	test			1.244	0.680		1.244	tokens,ai
+2026-11-30 07:55	1 spec	0	0	test			1.027	0.640		1.027	tokens,ai
+2026-11-30 07:55	1 spec	0	0	test			1.238	0.690		1.238	tokens,ai
+2026-11-30 07:57	20 specs	0	0	test			1.429	2.770		1.429	tokens,ai
+2026-11-30 07:58	1 spec	0	0	test			1.238	0.800		1.238	tokens,ai
+2026-11-30 07:59	270 specs	0	0	test			5.764	35.920		5.764	tokens,ai
+2026-11-30 08:03	2 specs	0	0	test			9.241	13.940		9.241	tokens,ai
+2026-11-30 08:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

@@ -7,7 +7,7 @@ local Flow = require("@logic/Flow")
 local Hiscores = require("@logic/Hiscores")
 local Lobby = require("@logic/Lobby")
 local Pad = require("@logic/Pad")
-local Travel = require("@logic/Travel")
+local Travel = require("@arcade/Logic/Travel")
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local t = require("@tests/lib/t")
@@ -878,7 +878,7 @@ return t.spec("d0124 adapters", function(it)
 			"src/lobby/client/LobbyView.luau",
 			env(
 				{ Players = { LocalPlayer = localPlayer }, ReplicatedStorage = storage },
-				{ [LOGIC .. "Lobby"] = Lobby, [LOGIC .. "Travel"] = Travel },
+				{ [LOGIC .. "Lobby"] = Lobby, ["@game/ReplicatedStorage/Arcade/Logic/Travel"] = Travel },
 				{ task = { delay = function() end } }
 			)
 		).start()
