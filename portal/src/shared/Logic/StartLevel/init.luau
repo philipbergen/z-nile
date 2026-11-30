@@ -66,7 +66,10 @@ end
 function StartLevel.step(best: any, chosen: any, delta: number): number
 	local p = StartLevel.picker(best, chosen)
 	local b: number = if whole(best) then best else 1
-	local change = if type(delta) == "number" and delta == delta and delta > -math.huge and delta < math.huge
+	local change = if type(delta) == "number"
+			and delta == delta
+			and delta > -math.huge
+			and delta < math.huge
 		then (if delta < 0 then -1 elseif delta > 0 then 1 else 0)
 		else 0
 	return math.clamp(p.level + change, 1, b)

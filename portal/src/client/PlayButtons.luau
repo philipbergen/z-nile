@@ -15,9 +15,11 @@ local UserInputService = game:GetService("UserInputService")
 local Card = require("@game/ReplicatedStorage/Shared/Logic/Card")
 local CarouselView = require("./CarouselView")
 local Games = require("@game/ReplicatedStorage/Shared/Games")
+local LevelPicker = require("./LevelPicker")
 local Modes = require("@game/ReplicatedStorage/Shared/Modes")
 local Play = require("@game/ReplicatedStorage/Shared/Logic/Play")
 local Prices = require("@game/ReplicatedStorage/Arcade/Prices")
+local StartLevel = require("@game/ReplicatedStorage/Shared/Logic/StartLevel")
 local TestPurchase = require("@game/ReplicatedStorage/Arcade/TestPurchase")
 
 local PlayButtons = {}
@@ -38,7 +40,12 @@ local function send(kind: string, name: string)
 	if kind == "cancel" or kind == "invite" then
 		remote:FireServer(kind)
 	else
-		remote:FireServer("play", name, kind)
+		local level = LevelPicker.level(name)
+		if level ~= nil then
+			remote:FireServer("play", name, kind, level)
+		else
+			remote:FireServer("play", name, kind)
+		end
 	end
 end
 
@@ -91,13 +98,23 @@ local function draw()
 			local box = Play.noteBox(#view.buttons)
 			note.Position = UDim2.fromScale(box.x, box.y)
 			note.Size = UDim2.fromScale(box.width, box.height)
-			local places = Play.slots(#view.buttons, view.note ~= "")
+			local noted = view.note ~= ""
+			local places = Play.slots(#view.buttons, noted)
 			local shown: { [string]: boolean } = {}
 			for i, button in view.buttons do
 				local b = slot:FindFirstChild(button.kind) :: TextButton
-				b.Text = if button.price ~= "" then `{button.text}\n{button.price}` else button.text
-				b.Position = UDim2.fromScale(places[i].x, places[i].y)
-				b.Size = UDim2.fromScale(places[i].width, places[i].height)
+				local text = button.text
+				local place = places[i]
+				if entry.name == StartLevel.TITLE and button.kind == "solo" then
+					local level = LevelPicker.level(entry.name)
+					if level ~= nil then
+						text = StartLevel.buttonText(level)
+						place = StartLevel.slots(noted).play
+					end
+				end
+				b.Text = if button.price ~= "" then `{text}\n{button.price}` else text
+				b.Position = UDim2.fromScale(place.x, place.y)
+				b.Size = UDim2.fromScale(place.width, place.height)
 				b.AutoButtonColor = button.enabled
 				b.Active = button.enabled
 				b.Visible = true
@@ -107,6 +124,9 @@ local function draw()
 				if not shown[kind] then
 					(slot:FindFirstChild(kind) :: TextButton).Visible = false
 				end
+			end
+			if entry.name == StartLevel.TITLE then
+				LevelPicker.sync(shown.solo == true, noted)
 			end
 		end
 	end
@@ -174,6 +194,7 @@ function PlayButtons.start()
 			build(entry.name, slot)
 		end
 	end
+	LevelPicker.changed(draw)
 	draw()
 	CarouselView.onPlay(function(name: string)
 		if pressable(name, "solo") then
