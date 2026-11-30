@@ -155,8 +155,9 @@ usage: ./zn <command> ...
                                                 and open it in the browser; -O only writes it
   lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]
                                                 list skill lessons; also --tags, --check, --check-review <path>, --uncovered <id>... and --unattributed <id>...
-  skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
-                                                <project>/skills); --check writes nothing and exits 1 on a problem]]
+  skills [--check]                              link .claude/skills/<name> and write .agents/skills.json for every skill
+                                                folder (z-nile/skills, <project>/skills); --check writes nothing and exits 1 on a problem
+  doctor                                        check prerequisites, .claude/.agents parity and .models.toml CLIs (read-only)]]
 
 local FOCUS_FILE = ".cache/tracker-focus"
 local RETIRED = "retired" -- <root>/rafts/retired/<R-id>: rafts recombine retired (c0116)
@@ -5832,8 +5833,8 @@ end
 local LESSONS_USAGE = "usage: ./zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]\n"
 	.. "       ./zn lessons --tags | --check | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
 
--- `skills [--check]` (c0115): one relative link in .claude/skills per skill folder. --check only reads (the gate
--- runs it); without it the links are written, so it refuses in the main checkout like every other writer.
+-- `skills [--check]` (c0115, f0475): one relative link in .claude/skills and .agents/skills.json per skill folder.
+-- --check only reads (the gate runs it); without it both are written, so it refuses in the main checkout.
 function cmd.skills(pos: { string }, opts: { [string]: { string } })
 	for k in opts do
 		if k ~= "--check" then
@@ -5848,13 +5849,25 @@ function cmd.skills(pos: { string }, opts: { [string]: { string } })
 	if #problems > 0 then
 		fail(table.concat(problems, "\n"))
 	end
-	-- a linked .claude or .claude/skills points both modes outside the repository: report it, write nothing
+	local folders: { skillsLib.Folder } = {}
+	for _, item in found do
+		table.insert(folders, item.folder)
+	end
+	-- a linked .claude, .claude/skills, .agents or .agents/skills.json points outside the repository: report it, write nothing
 	local parents = skillsLib.linkedParents(".")
 	if opts["--check"] then
 		local wrong = table.clone(parents)
 		if #parents == 0 then
 			for _, p in skillsLib.diff(list, present) do
 				table.insert(wrong, p)
+			end
+			local manifestText, manifestErr = skillsLib.readAgentsManifest(".")
+			if manifestErr then
+				table.insert(wrong, manifestErr)
+			else
+				for _, p in skillsLib.diffAgentsManifest(folders, manifestText) do
+					table.insert(wrong, p)
+				end
 			end
 		end
 		for _, p in skillsLib.trackedNonLinks(".") do
@@ -5863,21 +5876,51 @@ function cmd.skills(pos: { string }, opts: { [string]: { string } })
 		if #wrong > 0 then
 			fail(table.concat(wrong, "\n") .. "\nrun ./zn skills in a worktree to fix the links")
 		end
-		print(`skills: {#list} skills, one link each, ok`)
+		print(`skills: {#list} skills, one link each, .agents/skills.json ok`)
 		return
 	end
 	refuseInMainCheckout("skills")
 	if #parents > 0 then
 		fail(table.concat(parents, "\n"))
 	end
+	local _, manifestErr = skillsLib.readAgentsManifest(".")
+	if manifestErr then
+		fail(manifestErr)
+	end
+	if fs.isFile(skillsLib.AGENTS_DIR) then
+		fail(`{skillsLib.AGENTS_DIR}: is a file, not a directory`)
+	end
 	local done, refused = skillsLib.apply(".", list, present)
 	if #refused > 0 then
 		fail(table.concat(refused, "\n"))
 	end
+	local doneAgents, refusedAgents = skillsLib.applyAgents(".", folders)
+	if #refusedAgents > 0 then
+		fail(table.concat(refusedAgents, "\n"))
+	end
 	for _, line in done do
 		print(line)
 	end
+	for _, line in doneAgents do
+		print(line)
+	end
 	print(`skills: {#list} skills linked`)
+end
+
+-- `doctor` (f0475): fast (< 1s), offline, read-only diagnostic of tools, parity and .models.toml CLI coverage.
+function cmd.doctor(pos: { string }, opts: { [string]: { string } })
+	for k in opts do
+		fail(`usage: ./zn doctor (unknown option {k})`)
+	end
+	if #pos > 0 then
+		fail("usage: ./zn doctor")
+	end
+	local doctorLib = require("./doctor")
+	local report = doctorLib.evaluate(doctorLib.collect("."))
+	stdio.write(doctorLib.format(report))
+	if not report.ok then
+		process.exit(1)
+	end
 end
 
 -- `lessons`: list, show, search, validate and report harvest coverage (c0111). Read-only. Usage errors exit 2.
@@ -9460,6 +9503,7 @@ local READ_ONLY: { [string]: boolean } = {
 	stamp = true,
 	trace = true,
 	guesses = true,
+	doctor = true,
 }
 if not READ_ONLY[name :: string] then
 	guardRepoRoot()

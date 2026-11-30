@@ -7,10 +7,13 @@
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local projects = require("./projects")
+local serde = require("@lune/serde")
 
 local skills = {}
 
 skills.LINKS = ".claude/skills"
+skills.AGENTS_DIR = ".agents"
+skills.AGENTS_MANIFEST = ".agents/skills.json"
 skills.ZNILE = "z-nile"
 -- The skills a raft's prompt names from z-nile, in this order; the raft's project's own skills follow (c0115).
 -- The prompt gives each path and when to read it. It does not paste the file.
@@ -240,6 +243,128 @@ function skills.diff(list: { Skill }, present: Present): { string }
 	return problems
 end
 
+-- Canonical `.agents/skills.json` manifest for `folders` (Antigravity json_configs.md schema). Pure.
+function skills.agentsManifest(folders: { Folder }): string
+	if #folders == 0 then
+		return '{\n  "entries": []\n}\n'
+	end
+	local lines: { string } = {}
+	for _, f in folders do
+		table.insert(lines, `    \{ "path": {serde.encode("json", f.path)} \}`)
+	end
+	return `\{\n  "entries": [\n{table.concat(lines, ",\n")}\n  ]\n\}\n`
+end
+
+-- What is wrong with `.agents/skills.json` for these folders. Pure; an empty list means valid and in order.
+function skills.diffAgentsManifest(folders: { Folder }, actual: string?): { string }
+	if actual == nil then
+		return { `{skills.AGENTS_MANIFEST}: missing` }
+	end
+	local ok, decoded = pcall(function(): any
+		return serde.decode("json", actual :: string)
+	end)
+	if not ok or type(decoded) ~= "table" or string.match(actual :: string, "^%s*%[") ~= nil then
+		return { `{skills.AGENTS_MANIFEST}: invalid JSON` }
+	end
+	local obj = decoded :: { [any]: any }
+	if obj[1] ~= nil then
+		return { `{skills.AGENTS_MANIFEST}: invalid JSON` }
+	end
+	local problems: { string } = {}
+	local extraKeys: { string } = {}
+	for k in obj do
+		if k ~= "entries" then
+			table.insert(extraKeys, tostring(k))
+		end
+	end
+	table.sort(extraKeys)
+	for _, k in extraKeys do
+		table.insert(problems, `{skills.AGENTS_MANIFEST}: unexpected key {k}`)
+	end
+	local rawEntries = obj.entries
+	local isArray = type(rawEntries) == "table"
+	if isArray then
+		local n = 0
+		for k in rawEntries :: { [any]: any } do
+			if type(k) ~= "number" or k < 1 or k ~= math.floor(k) then
+				isArray = false
+				break
+			end
+			n += 1
+		end
+		if n ~= #(rawEntries :: { any }) then
+			isArray = false
+		end
+	end
+	if not isArray then
+		table.insert(problems, `{skills.AGENTS_MANIFEST}: missing or invalid entries array`)
+		return problems
+	end
+	local seen: { [string]: boolean } = {}
+	local actualPaths: { string } = {}
+	local validEntries = true
+	local hasDup = false
+	for i, entry in rawEntries :: { any } do
+		if type(entry) ~= "table" or type(entry.path) ~= "string" or entry.path == "" then
+			table.insert(
+				problems,
+				`{skills.AGENTS_MANIFEST}: entries[{i}] must be an object with a string path`
+			)
+			validEntries = false
+		else
+			for k in entry :: { [any]: any } do
+				if k ~= "path" then
+					table.insert(
+						problems,
+						`{skills.AGENTS_MANIFEST}: entries[{i}] has unexpected key {tostring(k)}`
+					)
+					validEntries = false
+				end
+			end
+			local p = entry.path :: string
+			if seen[p] then
+				table.insert(problems, `{skills.AGENTS_MANIFEST}: duplicate entry {p}`)
+				hasDup = true
+			else
+				seen[p] = true
+				table.insert(actualPaths, p)
+			end
+		end
+	end
+	local expectedSet: { [string]: boolean } = {}
+	local expectedPaths: { string } = {}
+	local missingOrExtra = false
+	for _, f in folders do
+		expectedSet[f.path] = true
+		table.insert(expectedPaths, f.path)
+		if not seen[f.path] then
+			table.insert(problems, `{skills.AGENTS_MANIFEST}: missing entry {f.path}`)
+			missingOrExtra = true
+		end
+	end
+	for _, p in actualPaths do
+		if not expectedSet[p] then
+			table.insert(problems, `{skills.AGENTS_MANIFEST}: unexpected entry {p}`)
+			missingOrExtra = true
+		end
+	end
+	if validEntries and not hasDup and not missingOrExtra and #actualPaths == #expectedPaths then
+		for i, p in expectedPaths do
+			if actualPaths[i] ~= p then
+				table.insert(
+					problems,
+					`{skills.AGENTS_MANIFEST}: entries out of order (expected {table.concat(
+						expectedPaths,
+						", "
+					)})`
+				)
+				break
+			end
+		end
+	end
+	return problems
+end
+
 local function readlink(path: string): string | false
 	local r = process.exec("readlink", { path })
 	if not r.ok then
@@ -248,16 +373,58 @@ local function readlink(path: string): string | false
 	return (string.gsub(r.stdout, "\n$", ""))
 end
 
--- `.claude` and `.claude/skills` must be real folders of the repository: a link there (to ~/.claude, say) would make
--- `skills` remove and write links outside it. fs.isDir follows links, so this asks readlink. Only reads.
+-- Batched readlink over `paths` in one perl call, falling back to `readlink` when perl is absent.
+local function readlinkMany(paths: { string }): { [string]: string | false }
+	local out: { [string]: string | false } = {}
+	if #paths == 0 then
+		return out
+	end
+	local args = {
+		"-e",
+		'for my $p (@ARGV) { my $t = readlink($p); print defined($t) ? "L$t\\0" : "N\\0"; }',
+		"--",
+	}
+	for _, p in paths do
+		table.insert(args, p)
+	end
+	local r = process.exec("perl", args)
+	if r.ok then
+		local items = string.split(r.stdout, "\0")
+		if #items >= #paths then
+			for i, p in paths do
+				local rec = items[i]
+				if string.sub(rec, 1, 1) == "L" then
+					out[p] = string.sub(rec, 2)
+				else
+					out[p] = false
+				end
+			end
+			return out
+		end
+	end
+	for _, p in paths do
+		out[p] = readlink(p)
+	end
+	return out
+end
+
+-- `.claude`, `.claude/skills`, `.agents`, and `.agents/skills.json` must not be symlinks outside the repository.
+-- fs.isDir follows links, so this asks readlinkMany. Only reads.
 function skills.linkedParents(root: string): { string }
+	local rels = { ".claude", skills.LINKS, skills.AGENTS_DIR, skills.AGENTS_MANIFEST }
+	local fulls: { string } = {}
+	for _, rel in rels do
+		table.insert(fulls, `{root}/{rel}`)
+	end
+	local resolved = readlinkMany(fulls)
 	local out: { string } = {}
-	for _, rel in { ".claude", skills.LINKS } do
-		local target = readlink(`{root}/{rel}`)
+	for i, rel in rels do
+		local target = resolved[fulls[i]]
 		if target then
+			local kind = if rel == skills.AGENTS_MANIFEST then "file" else "folder"
 			table.insert(
 				out,
-				`{rel}: a link (to {target}), not a folder of this repository; make it a real folder`
+				`{rel}: a link (to {target}), not a {kind} of this repository; make it a real {kind}`
 			)
 		end
 	end
@@ -293,17 +460,32 @@ function skills.load(root: string): ({ Found }, Present)
 	local present: Present = {}
 	local links = `{root}/{skills.LINKS}`
 	if fs.isDir(links) then
-		for _, name in fs.readDir(links) do
-			present[name] = readlink(`{links}/{name}`)
+		local names = fs.readDir(links)
+		local paths: { string } = {}
+		for _, name in names do
+			table.insert(paths, `{links}/{name}`)
+		end
+		local resolved = readlinkMany(paths)
+		for i, name in names do
+			present[name] = resolved[paths[i]]
 		end
 	end
 	return found, present
 end
 
--- Every tracked path under .claude/skills that is not a plain link one level deep: a real folder committed there, a
--- link deeper than .claude/skills/<name>, or `.claude` or `.claude/skills` itself tracked (as a link, say).
+-- Every tracked path under .claude/skills that is not a plain link one level deep, plus tracked .agents/symlinks.
 function skills.trackedNonLinks(root: string): { string }
-	local r = process.exec("git", { "-C", root, "ls-files", "-s", "--", ".claude", skills.LINKS })
+	local r = process.exec("git", {
+		"-C",
+		root,
+		"ls-files",
+		"-s",
+		"--",
+		".claude",
+		skills.LINKS,
+		skills.AGENTS_DIR,
+		skills.AGENTS_MANIFEST,
+	})
 	local out: { string } = {}
 	if not r.ok then
 		return out
@@ -313,8 +495,12 @@ function skills.trackedNonLinks(root: string): { string }
 		if not mode or not path then
 			continue
 		end
-		if path == ".claude" or path == skills.LINKS then
+		if path == ".claude" or path == skills.LINKS or path == skills.AGENTS_DIR then
 			table.insert(out, `{path}: tracked itself (mode {mode}); it must be a real folder`)
+		elseif path == skills.AGENTS_MANIFEST then
+			if mode == "120000" then
+				table.insert(out, `{path}: tracked as a link (mode {mode}), not a file`)
+			end
 		elseif string.sub(path, 1, #skills.LINKS + 1) == skills.LINKS .. "/" then
 			local rest = string.sub(path, #skills.LINKS + 2)
 			if mode ~= "120000" then
@@ -328,6 +514,40 @@ function skills.trackedNonLinks(root: string): { string }
 		end
 	end
 	return out
+end
+
+-- Reads `.agents/skills.json` under `root`, refusing if it is a directory. Returns (text?, err?).
+function skills.readAgentsManifest(root: string): (string?, string?)
+	local path = `{root}/{skills.AGENTS_MANIFEST}`
+	if fs.isDir(path) then
+		return nil, `{skills.AGENTS_MANIFEST}: is a directory, not a file`
+	end
+	if fs.isFile(path) then
+		return fs.readFile(path), nil
+	end
+	return nil, nil
+end
+
+-- Writes `.agents/skills.json` under `root` when missing or different from the canonical manifest.
+function skills.applyAgents(root: string, folders: { Folder }): ({ string }, { string })
+	local refused = skills.linkedParents(root)
+	if fs.isFile(`{root}/{skills.AGENTS_DIR}`) then
+		table.insert(refused, `{skills.AGENTS_DIR}: is a file, not a directory`)
+	end
+	local actual, readErr = skills.readAgentsManifest(root)
+	if readErr then
+		table.insert(refused, readErr)
+	end
+	if #refused > 0 then
+		return {}, refused
+	end
+	local want = skills.agentsManifest(folders)
+	if actual == want then
+		return {}, {}
+	end
+	fs.writeDir(`{root}/{skills.AGENTS_DIR}`)
+	fs.writeFile(`{root}/{skills.AGENTS_MANIFEST}`, want)
+	return { `wrote {skills.AGENTS_MANIFEST}` }, {}
 end
 
 -- Writes .claude/skills under `root` as one link per skill: removes every link that is wrong or extra and makes

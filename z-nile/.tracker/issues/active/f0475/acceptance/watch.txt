@@ -1,0 +1,8 @@
+scripts/hooks/post-edit.sh
+scripts/hooks/session-end.sh
+z-nile/engine/boundcmd.luau
+z-nile/engine/doctor.luau
+z-nile/engine/main.luau
+z-nile/engine/skills.luau
+z-nile/guard-bash.luau
+z-nile/setup.sh

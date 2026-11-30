@@ -7,9 +7,18 @@
 -- Anything it cannot read passes; `./zn reap` is the backstop for what slips through.
 
 local agentenv = require("./agentenv")
+local serde = require("@lune/serde")
 
 local boundcmd = {}
 
+export type Harness = "claude" | "agy"
+export type HookCall = {
+	harness: Harness,
+	command: string?,
+	monitor: boolean,
+	background: boolean,
+	cwd: string?,
+}
 export type Context = {
 	monitor: boolean?,
 	background: boolean?,
@@ -1159,6 +1168,82 @@ end
 -- The refusal as the hook prints it.
 function boundcmd.explain(v: Verdict): string
 	return `refused by z-nile ({v.rule}): {v.say}`
+end
+
+local function firstString(...: any): string?
+	for i = 1, select("#", ...) do
+		local v = select(i, ...)
+		if type(v) == "string" then
+			return v
+		end
+	end
+	return nil
+end
+
+local function firstNonEmptyString(...: any): string?
+	for i = 1, select("#", ...) do
+		local v = select(i, ...)
+		if type(v) == "string" and v ~= "" then
+			return v
+		end
+	end
+	return nil
+end
+
+-- Normalizes Claude Code (`tool_input`) and Antigravity (`toolCall` / `hookEventName`) PreToolUse payloads. Pure.
+function boundcmd.parseHookCall(payload: { [string]: any }): HookCall
+	local isAgy = type(payload.toolCall) == "table" or type(payload.hookEventName) == "string"
+	if isAgy then
+		local toolCall = if type(payload.toolCall) == "table"
+			then payload.toolCall :: { [string]: any }
+			else nil
+		local args = if toolCall ~= nil and type(toolCall.args) == "table"
+			then toolCall.args :: { [string]: any }
+			else nil
+		local command = if args ~= nil
+			then firstString(args.CommandLine, args.commandLine, args.command)
+			else nil
+		local background = args ~= nil
+			and (
+				args.IsDaemon == true
+				or args.isDaemon == true
+				or args.RunPersistent == true
+				or args.runPersistent == true
+				or args.runInBackground == true
+			)
+		local cwd = if args ~= nil
+			then firstNonEmptyString(args.Cwd, args.cwd, payload.cwd)
+			else firstNonEmptyString(payload.cwd)
+		return {
+			harness = "agy",
+			command = command,
+			monitor = false,
+			background = background,
+			cwd = cwd,
+		}
+	end
+	local input = if type(payload.tool_input) == "table" then payload.tool_input :: { [string]: any } else nil
+	return {
+		harness = "claude",
+		command = if input ~= nil and type(input.command) == "string" then input.command :: string else nil,
+		monitor = payload.tool_name == "Monitor",
+		background = input ~= nil and input.run_in_background == true,
+		cwd = if type(payload.cwd) == "string" then payload.cwd :: string else nil,
+	}
+end
+
+-- Formats `(exitCode, stdout, stderr)` for Claude Code (exit 2 stderr) or Antigravity (exit 0 JSON stdout). Pure.
+function boundcmd.formatHookResponse(harness: Harness, verdict: Verdict): (number, string, string)
+	if harness == "claude" then
+		if verdict.ok then
+			return 0, "", ""
+		end
+		return 2, "", boundcmd.explain(verdict) .. "\n"
+	end
+	if verdict.ok then
+		return 0, '{"decision":"allow"}\n', ""
+	end
+	return 0, serde.encode("json", { decision = "deny", reason = boundcmd.explain(verdict) }) .. "\n", ""
 end
 
 return boundcmd

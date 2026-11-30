@@ -1,0 +1,11 @@
+{
+  "entries": [
+    { "path": "z-nile/skills" },
+    { "path": "pickman/skills" },
+    { "path": "arcade/skills" },
+    { "path": "portal/skills" },
+    { "path": "snake/skills" },
+    { "path": "invaders/skills" },
+    { "path": "asteroids/skills" }
+  ]
+}
