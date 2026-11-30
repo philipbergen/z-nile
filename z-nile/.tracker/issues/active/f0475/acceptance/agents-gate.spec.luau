@@ -20,6 +20,31 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 
+local function realLune(): string
+	local r = process.exec("/usr/bin/which", { "lune" })
+	local p = (string.gsub(r.stdout, "%s+$", ""))
+	if not (r.ok and string.sub(p, 1, 1) == "/") then
+		r = process.exec("sh", { "-c", "command -v lune" })
+		p = (string.gsub(r.stdout, "%s+$", ""))
+	end
+	assert(r.ok and string.sub(p, 1, 1) == "/", "missing system tool lune")
+	local home = process.env.HOME or ""
+	if home ~= "" and has(p, "/.rokit/bin/") then
+		local root = `{home}/.rokit/tool-storage/lune-org/lune`
+		if fs.isDir(root) then
+			local dirs = fs.readDir(root)
+			table.sort(dirs)
+			for i = #dirs, 1, -1 do
+				local cand = `{root}/{dirs[i]}/lune`
+				if fs.isFile(cand) then
+					return cand
+				end
+			end
+		end
+	end
+	return p
+end
+
 local function buildFastGateBin(base: string): (string, string)
 	local bin = `{base}/gate-bin`
 	local fakeHome = `{base}/gate-home`
@@ -27,6 +52,8 @@ local function buildFastGateBin(base: string): (string, string)
 		fs.removeDir(bin)
 	end
 	fs.writeDir(bin)
+	local ln = process.exec("ln", { "-s", realLune(), `{bin}/lune` })
+	assert(ln.ok, ln.stderr)
 	-- Provide fake Lune typedefs so check.sh does not run `lune setup` inside the fixture
 	local lv = string.match(process.exec("lune", { "--version" }).stdout, "%S+%s+(%S+)") or "0.10.5"
 	fs.writeDir(`{fakeHome}/.lune/.typedefs/{lv}`)
