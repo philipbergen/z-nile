@@ -50,3 +50,10 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-30 04:38	1 spec	0	0	test			1.827	1.330		1.827	tokens,ai
 2026-11-30 04:44	affected	0	0	test			218.063	1398.800		218.063	tokens,ai
 2026-11-30 04:45	R0181: final-review-001	0	0	code-review		gemini-4-argon-high					tokens,wall,cpu,ai
+2026-11-30 04:51	1 spec	0	0	test			50.379	44.150		50.379	tokens,ai
+2026-11-30 04:55	1 spec	0	0	test			1.646	1.200		1.646	tokens,ai
+2026-11-30 04:55	1 spec	0	0	test			2.067	1.470		2.067	tokens,ai
+2026-11-30 04:57	1 spec	0	0	test			53.311	46.690		53.311	tokens,ai
+2026-11-30 04:57	1 spec	0	0	test			1.642	1.120		1.642	tokens,ai
+2026-11-30 05:05	1 spec	0	0	test			2.234	1.340		2.234	tokens,ai
+2026-11-30 05:05	R0181: repoint trace after restack	0	0	deliver							tokens,wall,cpu,ai
