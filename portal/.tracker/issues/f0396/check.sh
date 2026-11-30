@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Acceptance checks for f0396. SEQUESTERED: never edit during execution.
-# One `check "ACn: ..."` per Checked acceptance criterion, in the same order as the issue doc.
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # physical: tests/run strips the physical cwd
-source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home
-# sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/f0396 after it
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh"
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0396"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
-
+check "AC1: Logic/StartLevel rules, keys, layout and text sizing" lune run tests/run -- "$A/start-level.spec.luau"
+check "AC2: PickmanBests and Plays server authority and DataStore hand-off" lune run tests/run -- "$A/server.spec.luau"
+check "AC3: LevelPicker and PlayButtons client UI, inputs and other cards unchanged" lune run tests/run -- "$A/client.spec.luau"
+check "AC4: built portal place wiring and architecture map" lune run tests/run -- "$A/place.spec.luau"
+check "AC5: portal architecture rules stay green" lune run tests/run -- tests/meta/architecture.spec.luau
 finish

@@ -28,11 +28,17 @@ Each card's hiscores, read within the DataStore budget (the arcade's E3).
 - `src/server/BoardRelay.luau`: serves each title's arcade `Boards` on a server-only relay and answers the clients' asks over `ReplicatedStorage.Remotes.Boards` with (title, board id, rows, rank, status, best).
 - `src/client/BoardsView.luau`: the tabs, rows and best line in every card's `Boards` slot (CarouselView's `card`), one tab for every card, asking for every card's board on it.
 
+### Start level picker (f0396)
+Pickman's start-level picker on its portal card (f0148's rule: shown only when stored best is 2 or more, starting on the best, stepping within 1..best; server validates and writes the choice to Pickman's DataStore before teleport).
+- `src/shared/Logic/StartLevel` (a leaf): the `PickmanBest` DataStore record decode/validation/choice rules matching Pickman's `Best`, the picker view state and stepping, the picker's keyboard/gamepad keys, button label and `Buttons` slot layout (`◀ | PLAY LEVEL n | ▶`).
+- `src/server/PickmanBests.luau`: reads each joining player's `PickmanBest` record into the `PickmanBest` player attribute, and writes the validated start level via `UpdateAsync` before a Pickman teleport (`Plays.luau` calls it).
+- `src/client/LevelPicker.luau`: the `◀` and `▶` buttons in Pickman's `Buttons` slot, keyboard/gamepad stepping (`PortalStartLevel`), and the chosen level seam that `PlayButtons.luau` reads and sends.
+
 ## Allowed dependencies
 
 One `Consumer -> Provider` per line.
 
 ```deps
-# Carousel and Card are leaves; so are Pairing and Arena
+# Carousel, Card, Pairing, Arena, Board and StartLevel are leaves
 Play -> Card
 ```
