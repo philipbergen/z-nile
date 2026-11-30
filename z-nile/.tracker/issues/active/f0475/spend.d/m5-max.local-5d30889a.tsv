@@ -60,3 +60,10 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-30 08:23	1 spec	0	0	test			6.982	5.400		6.982	tokens,ai
 2026-11-30 08:23	1 spec	0	0	test			1.852	1.220		1.852	tokens,ai
 2026-11-30 08:23	R0202: verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-11-30 08:27	affected	0	0	test			190.314	1261.690		190.314	tokens,ai
+2026-11-30 08:37	1 spec	0	0	test			7.773	6.620		7.773	tokens,ai
+2026-11-30 08:41	affected	0	0	test			230.796	1405.210		230.796	tokens,ai
+2026-11-30 08:45	1 spec	0	0	test			2.258	1.480		2.258	tokens,ai
+2026-11-30 08:45	1 spec	0	0	test			1.436	1.030		1.436	tokens,ai
+2026-11-30 08:48	1 spec	0	0	test			1.446	1.010		1.446	tokens,ai
+2026-11-30 08:49	R0202: dispatch zz-review	0	0	code-review		gemini-4-argon-high					tokens,wall,cpu,ai
