@@ -104,3 +104,15 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-30 12:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-11-30 12:54	R0208: final-refute-001 and updated trace	0	0	code-review							tokens,wall,cpu,ai
 2026-11-30 12:55	R0208: fix trace.md line number for skills-yaml-frontmatter spec	0	0	code-review							tokens,wall,cpu,ai
+2026-11-30 12:58	affected	0	0	test			181.150	1197.590		181.150	tokens,ai
+2026-11-30 13:08	1 spec	0	0	test			8.262	7.040		8.262	tokens,ai
+2026-11-30 13:08	1 spec	0	0	test			2.895	1.840		2.895	tokens,ai
+2026-11-30 13:08	1 spec	0	0	test			1.445	1.010		1.445	tokens,ai
+2026-11-30 13:08	1 spec	0	0	test			1.648	1.020		1.648	tokens,ai
+2026-11-30 13:08	1 spec	0	0	test			9.862	7.370		9.862	tokens,ai
+2026-11-30 13:08	1 spec	0	0	test			7.856	5.500		7.856	tokens,ai
+2026-11-30 13:08	1 spec	0	0	test			10.720	7.370		10.720	tokens,ai
+2026-11-30 13:09	1 spec	0	0	test			1.642	1.200		1.642	tokens,ai
+2026-11-30 13:12	affected	0	0	test			194.827	1292.550		194.827	tokens,ai
+2026-11-30 13:04	2 runs	0	0	other			0.812	0.640			tokens,ai
+2026-11-30 13:14	R0208: final-review-002	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
