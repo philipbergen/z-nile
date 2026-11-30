@@ -39,9 +39,9 @@ rounds.LEVELS = { "easy", "normal", "risky" } :: { string }
 rounds.STAGES = { "idea", "design", "code" } :: { string }
 
 rounds.DEFAULT = {
-	idea = 3,
-	design = { easy = 2, normal = 5, risky = 9 },
-	code = { easy = 2, normal = 5, risky = 9 },
+	idea = 1,
+	design = { easy = 1, normal = 2, risky = 3 },
+	code = { easy = 1, normal = 2, risky = 3 },
 } :: Limits
 
 -- Each kind of review: its review prefix and its refute prefix (matched as plain prefixes).

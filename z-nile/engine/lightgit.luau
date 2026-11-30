@@ -27,9 +27,11 @@ export type Verdict = {
 	why: string?, -- why not (nil when light)
 	claimed: boolean, -- the raft document says light: true
 	levelProblem: string?, -- c0435: a final review's Level line holds no level: done refuses outright
-	raised: string?, -- c0435: a review's `Level:` raised the ticket (the full path), whatever light says
-	reviewed: boolean, -- the raft's folder holds a review-NNN.md (a code review was run)
+	raised: { [string]: string }?, -- c0458: the tickets a final review's `Level:` lines raised (ticket -> level), any raft
 }
+
+-- c0458: the maps a raft's Level lines are judged with (light.levelsOf): the walk, `stop` and `done` call this one.
+lightgit.levelsOf = light.levelsOf
 
 local function frontOf(text: string): { [string]: string }
 	local out: { [string]: string } = {}
@@ -171,12 +173,29 @@ function lightgit.reason(input: Input): string?
 	return nil
 end
 
--- c0435: the level a light raft's final reviews raised its ticket to, read from the top layer's tip (the Level line lives
--- on the layer branch, which the main checkout does not hold). Nil: not marked light, no layer, or nothing raised.
-function lightgit.raisedOf(raft: store.Item): (string?, string?)
-	if not lightgit.markedAt(raft.doc) then
-		return nil, nil
+-- c0458: the maps of a raft's members (light.levelsOf), read from the documents in this checkout. The members are the
+-- raft document's `issues:` list, as the walk reads them (workread), so the walk, `stop` and `done` judge one set: an
+-- issue that names the raft but is not listed (an emergent one) is never a member a Level line may name.
+function lightgit.members(raft: store.Item): { { id: string, doc: string } }
+	local docs: { { id: string, doc: string } } = {}
+	local text = if fs.isFile(raft.doc) then fs.readFile(raft.doc) else ""
+	for _, id in store.idList(frontOf(text).issues) do
+		local found = store.find(id)
+		local doc = if found and fs.isFile(found.doc) then fs.readFile(found.doc) else ""
+		table.insert(docs, { id = id, doc = doc })
 	end
+	return docs
+end
+
+local function memberMaps(raft: store.Item): ({ [string]: string }, { [string]: boolean })
+	local levels, noted = light.levelsOf(lightgit.members(raft))
+	return levels, noted
+end
+
+-- The tickets a raft's final reviews raised (ticket -> level), read from the top layer's tip (the Level lines live on
+-- the layer branch, which the main checkout does not hold). c0435 read it for a light raft only; c0458 reads it for
+-- every raft. Nil: no layer, or nothing raised.
+function lightgit.raisedOf(raft: store.Item): ({ [string]: string }?, string?)
 	local layers = layergit.layersOf(raft.id)
 	if #layers == 0 then
 		return nil, nil
@@ -194,7 +213,12 @@ function lightgit.raisedOf(raft: store.Item): (string?, string?)
 			end
 		end
 	end
-	return easy.raised(texts)
+	local levels, noted = memberMaps(raft)
+	local by, problem = easy.raisedBy(texts, levels, noted)
+	if problem then
+		return nil, problem
+	end
+	return if next(by) ~= nil then by else nil, nil
 end
 
 -- What `./zn done` and the dispatcher ask of a raft in this checkout (the top layer's tip is the layer's branch).
@@ -212,13 +236,9 @@ function lightgit.of(raft: store.Item): Verdict
 		tip = layergit.layerTip(layers[#layers])
 		base = (layergit.raftBase(raft.id))
 	end
-	local reviewed = false
 	local finals: { string } = {}
 	if fs.isDir(raft.dir) then
 		for _, name in fs.readDir(raft.dir) do
-			if string.match(name, "^review%-%d+%.md$") then
-				reviewed = true
-			end
 			if string.match(name, "^final%-review%-%d+%.md$") then
 				table.insert(finals, fs.readFile(`{raft.dir}/{name}`))
 			end
@@ -233,17 +253,15 @@ function lightgit.of(raft: store.Item): Verdict
 			tip = tip,
 			finals = finals,
 		})
-	local raised, levelProblem = nil, nil
-	if claimed then
-		raised, levelProblem = easy.raised(finals)
-	end
+	local levels, noted = memberMaps(raft)
+	local by, levelProblem = easy.raisedBy(finals, levels, noted)
+	local raised: { [string]: string }? = if levelProblem == nil and next(by) ~= nil then by else nil
 	return {
 		levelProblem = levelProblem,
 		light = claimed and why == nil,
 		why = why,
 		claimed = claimed,
 		raised = raised,
-		reviewed = reviewed,
 	}
 end
 

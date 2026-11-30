@@ -1,0 +1,25 @@
+- design-review-001 F1 (erred z-design): z-design/quote-other-preps-before-promising
+- design-review-001 F2 (erred zz-test, upstream z-design): z-design/new-calls-follow-the-stated-fixture
+- design-review-001 F3 (erred z-design): z-design/spec-design-correspondence
+- design-review-001 F4 (erred zz-test, upstream z-design): zz-test/seed-every-enumerated-case
+- design-review-001 F5 (erred z-design, upstream z-idea): one-off: the capture itself recorded a narrowing as needing the user's ruling, and the idea stage let it pass unruled
+- design-review-001 F6 (erred z-design, upstream z-idea): z-design/new-rules-migrate-existing-work
+- design-review-001 F7 (erred z-design): z-design/spec-design-correspondence
+- design-review-001 F8 (erred z-design): z-design/experiments-record-their-bounded-command
+- design-review-001 F9 (erred zz-test, upstream z-design): z-design/rerun-skipped-checks-after-edits
+- design-review-001 F10 (erred z-design): one-off: a wording slip about which Luau limit is meant, no repeatable mistake
+- design-review-002 F1 (erred zz-test, upstream z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-002 F2 (erred z-design, upstream zz-review): z-design/quote-other-preps-before-promising
+- design-review-002 F3 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-002 F4 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-002 F5 (erred z-design): one-off: an Overrides line listed a spec the chore does not edit and the guard does not turn red
+- design-review-003 F1 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-003 F2 (erred z-design): z-design/restated-rules-move-together
+- design-review-003 F3 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-003 F4 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-004 F1 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-004 F2 (erred z-design): z-design/restated-rules-move-together
+- design-review-005 F1 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-005 F2 (erred z-design, upstream zz-review): z-design/restated-rules-move-together
+- design-review-005 F3 (erred zz-review): one-off: round 4's recommendation to escalate a known hit during execution was followed without asking whether the owner could rule on it in prep
+- design-review-005 F4 (erred z-design, upstream zz-review): z-design/restated-rules-move-together

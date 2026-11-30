@@ -1,0 +1,5 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-29 19:40	c0485 ok	0	0	idea	19086	claude-opus-5-5-high	8.451	1.520			
+2026-11-29 19:41	c0485 ok	0	0	idea-challenge	41218	claude-fable-5-2-xhigh	60.538	3.960			
+2026-11-29 19:41	c0485 ok	0	0	idea	22978	claude-opus-5-5-high	14.004	2.010			
+2026-11-29 21:14	capture	0	0	capture		gemini-4-neon-medium					tokens,ai

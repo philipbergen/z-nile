@@ -1,0 +1,22 @@
+# Harvest: c0457
+- design-review-001 F1 (erred z-design): z-design/quote-other-preps-before-promising
+- design-review-001 F2 (erred z-design): z-design/quote-other-preps-before-promising
+- design-review-001 F3 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-001 F4 (erred z-design): z-design/restated-rules-move-together
+- design-review-001 F5 (erred zz-test, upstream z-design): one-off: an exact count in a spec was a drafting choice; the sibling specs c0291 and c0394 already use floors, so no rule was missing
+- design-review-001 F6 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-001 F7 (erred zz-test, upstream z-design): z-design/spec-design-correspondence
+- design-review-002 F1 (erred z-design): z-design/prep-experiments-run-in-standalone-clones
+- design-review-002 F2 (erred z-design): z-design/quote-other-preps-before-promising
+- design-review-002 F3 (erred z-design): z-design/restated-rules-move-together
+- design-review-002 F4 (erred z-design, upstream zz-review): z-design/prove-specs-pass-on-a-prototype
+- design-review-002 F5 (erred z-design): z-design/spec-design-correspondence
+- design-review-002 F6 (erred z-design): one-off: a ruled-out ordering cost was written as recorded without running ./zn guess; the skill already says so
+- design-review-002 F7 (erred z-design): one-off: count and wording slips in revised lines
+- design-review-003 F1 (erred z-design, upstream zz-review): z-design/restated-rules-move-together
+- design-review-003 F2 (erred z-design): z-design/prep-experiments-run-in-standalone-clones
+- design-review-003 F3 (erred z-design, upstream zz-review): z-design/design-the-execution-window
+- design-review-004 F1 (erred z-design): z-design/experiments-run-where-the-executor-runs
+- design-review-004 F2 (erred z-design, upstream zz-review): z-design/restated-rules-move-together
+- design-review-005 F1 (erred z-design): z-design/experiments-run-where-the-executor-runs
+- design-review-005 F2 (erred z-design): one-off: a harvest line named a neighbouring lesson; corrected to the one the reviewer named

@@ -59,6 +59,14 @@ return t.spec("f0421: a model may review its own text, and the texts say so", fu
 			string.find(text, "`kimi` and `agy`, and a table naming any other is an error", 1, true) ~= nil
 		)
 			.toBe(true)
-		t.expect(string.find(text, "ZN_MODEL", 1, true) ~= nil).toBe(true)
+		-- f0459: agy's session model is read from its transcript, never declared
+		t.expect(
+			string.find(
+				text,
+				"and the engine reads it from the session's transcript (`$ANTIGRAVITY_APP_DATA_DIR/brain/$ANTIGRAVITY_CONVERSATION_ID/.system_generated/logs/transcript.jsonl`",
+				1,
+				true
+			) ~= nil
+		).toBe(true)
 	end)
 end)
