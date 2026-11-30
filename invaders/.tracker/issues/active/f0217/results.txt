@@ -1,0 +1,83 @@
+invaders/.tracker/issues/active/f0217/acceptance/crossing.spec.luau
+	carries a shot across the whole field and stops it at the other player's base line
+	lets the shot hit the other player's group, for the shooter's score
+	erodes the other player's bunkers from their far side, and stops there
+	hits the shooter's own bunkers from the near side, as in solo
+	lets either player hit the ship at the midline, scored by the shooter's own shot count
+	brings the ship once the two groups together have 8 aliens alive
+	moves player 1's shot first when both reach the same alien on one tick
+	with shots that hit players, costs the other player a life at their cannon, and misses beside it
+invaders/.tracker/issues/active/f0217/acceptance/field.spec.luau
+	is one field twice the solo depth, with player 2 at the far end, turned to face player 1
+	gives each player their own run: a cannon at the centre, 3 lives, no score and no revives
+	puts four full bunkers in front of each player, at the solo depth from their own base line
+	gives each player a group of 5 rows of 8, centred, its front row at the solo wave depth from them
+	keeps every solo number for each player but the field's depth and the formation
+	reads player 2's moves from their own seat: their left is the field's right
+invaders/.tracker/issues/active/f0217/acceptance/flyin.spec.luau
+	starts each wave with every alien flying in, 2 ticks apart, to player 1's group and player 2's in turn
+	fills each group column by column from the field's west, front row first
+	brings them in from the east side along the midline, then turns each toward its own player
+	keeps them in single file along the midline, and apart once they turn
+	forms both groups in about 3 s, every alien in its place, in every wave
+	lets either player shoot the aliens as they fly in, for the shooter's score
+	lets either player's shot through a place of either group whose alien is still on its way
+	holds every march, alien shot and ship until both groups are formed, then lets them go
+	lets the cannons move and fire during the fly-in
+invaders/.tracker/issues/active/f0217/acceptance/match.spec.luau
+	replays the same seed and inputs to the same match, tick for tick
+	plays a different match from a different seed
+	keeps its state and its events JSON-safe as it plays
+	reads each player's input alone, and only an exact move and fire
+	plays a whole match to its end with no input
+invaders/.tracker/issues/active/f0217/acceptance/sides.spec.luau
+	marches each group toward its own player by the solo rules
+	aims each group's shots at its own player, and only that player's hit costs them
+	keeps each player's score, lives and extra life their own
+	pauses only the player who was hit
+	ends one player's run alone, on lives or by invasion, and the other plays on
+	holds a waiting player's group still and lets the other player shoot it
+	ends the wave only when both groups are gone, then the next one flies in one row closer
+	holds the wave's end while a player waits on a revive
+	revives one player alone: 3 lives, and their group back at the wave's start, already in place
+	revives a player during a fly-in with their group in place, and the other's still flying in
+	ends a dying pause the wave's clear froze with the next wave's start, and says so
+	revives a player whose partner left mid-wave with the wave's own group of 5 x 8
+invaders/.tracker/issues/active/f0217/acceptance/survivor.spec.luau
+	takes a player's group off the field when their run ends with no revive, and the other plays on
+	lets a player leave while playing, the same way
+	drops the leaving player's aliens that are still flying in
+	sends every later wave to the survivor as one solo formation of 5 x 11, flying in
+	ends the wave once the waiting player leaves and every group is gone
+	ends the match once both players are out, and then nothing changes
+	keeps the leaver's score, lives, revives and reason for the boards
+	leaves the leaver's bunkers on the field as they were, through later waves, still a target
+invaders/tests/unit/Barriers/barriers.spec.luau
+	finds present blocks on all four corners of every bunker
+invaders/tests/unit/Classic/classic.spec.luau
+	ignores extra keys in input and steps deterministically
+	computes waveDepth and reloadTicks monotonically
+	breaks aimed-column ties toward the lower column
+	accepts a custom config in Classic.new
+	sanitizes nil, non-table, and junk inputs
+	moves and clamps cannon and fires at most one shot
+	awards an extra life once when crossing extraLifeScore
+	moves bombs and detects cannon hits and misses
+	reads every number from the run's own config, not Classic.CONFIG
+	fires the first alien shot on the config's reload tick
+	handles Classic.hit on non-last and last life
+	returns true from Classic.march on invasion and resets state in Classic.startWave
+	reduces a seed into the generator's range with seedOf
+invaders/tests/unit/Formation/formation.spec.luau
+	computes extent when only one column remains
+	returns exact boxes for all four corner aliens
+invaders/tests/unit/Mystery/mystery.spec.luau
+	crosses from right to left in the same number of ticks as left to right
+invaders/tests/unit/TwoPlayer/twoplayer.spec.luau
+	maps player 1 and player 2 coordinates and boxes at all four corners
+	tracks flyerBox before, at, and after its midline turn and on arrival
+	reports phaseOf for each phase and rejects unknown players
+	starts wave 1 in flyin with two 5x8 groups and transitions to playing deterministically
+	gives the two players different generators for any seed
+	keeps large seeds apart as solo does and seeds player 1 as solo
+	pauses a cleared wave for the run's own waveClearTicks
