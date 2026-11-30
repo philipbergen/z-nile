@@ -78,3 +78,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-30 09:00	affected	0	0	test			188.949	1254.300		188.949	tokens,ai
 2026-11-30 09:00	9 runs	0	0	other			144.816	23.230			tokens,ai
 2026-11-30 09:03	R0202: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-11-30 09:05	R0202: harvest final-review-001	0	0	code-review							tokens,wall,cpu,ai
