@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"znile/internal/live"
+	"znile/internal/notify"
 	"znile/internal/store"
 	"znile/internal/where"
 	"znile/internal/wire"
@@ -138,11 +139,19 @@ func serve(o *opts, stderr io.Writer) int {
 		defer close(done)
 		watch(ctx, stop, core, srv, tickEvery, checkEvery, idleExit, stderr, sock, real)
 	}()
+	notifySince := core.Seq()
+	notifier := notify.New(real, stderr, nil)
+	notifyDone := make(chan struct{})
+	go func() { // owner: serve; ends when ctx ends
+		defer close(notifyDone)
+		runNotifier(ctx, core, notifier, notifySince)
+	}()
 	fmt.Fprintf(stderr, "znlive serve: build %s pid %d serving %s on %s\n", build, os.Getpid(), real, sock)
 	fmt.Fprintf(stderr, "znlive serve: environment names (%d): %s\n", len(os.Environ()), envNames())
 	serr := srv.Serve(ctx, ln)
 	stop()
 	<-done
+	<-notifyDone
 	app.close()
 	code := exitOK
 	if err := errors.Join(serr, st.WriteSnapshot(core.Snapshot()), st.Close()); err != nil {
@@ -265,4 +274,26 @@ func envNames() string {
 	}
 	sort.Strings(names)
 	return strings.Join(names, ",")
+}
+
+// runNotifier listens for approvals/themes pokes and syncs webhook notifications off the request path.
+func runNotifier(ctx context.Context, core *live.Core, n *notify.Notifier, since int64) {
+	for {
+		evs, err := core.Next(ctx, since, "poke")
+		if err != nil {
+			return
+		}
+		trigger := false
+		for _, ev := range evs {
+			if ev.Seq > since {
+				since = ev.Seq
+			}
+			if ev.Reason == "approvals" || ev.Reason == "themes" {
+				trigger = true
+			}
+		}
+		if trigger {
+			n.Sync(ctx)
+		}
+	}
 }

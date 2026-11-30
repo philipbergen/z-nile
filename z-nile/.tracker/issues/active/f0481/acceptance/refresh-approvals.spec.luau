@@ -10,7 +10,7 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local ROOT = "z-nile/.tracker"
-local GUESS = "G1 (design, 2026-11-29): which way. Chose: the first. Why: simpler."
+local GUESS = "# guesses\n- G1 (design, 2026-11-29): which way. Chose: the first. Why: simpler."
 local CHECK =
 	'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\ncheck "AC1: holds" true\nfinish\n'
 
@@ -56,13 +56,33 @@ return t.spec("f0481 board refresh writes approvals.json first and skips unchang
 				["z-nile/.tracker/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "Alpha."\n',
 				["pickman/.tracker/tributaries.toml"] = '[[tributary]]\nname = "beta"\npurpose = "Beta."\n',
 				[`{ROOT}/rafts/R0002/R0002.md`] = raftDoc("R0002", "c0001", "alpha"),
-				[`{ROOT}/issues/c0001/c0001.md`] = readyDoc("c0001", "First waiting", "R0002", "alpha"),
-				[`{ROOT}/issues/c0001/check.sh`] = CHECK,
-				[`{ROOT}/issues/c0001/guesses.md`] = GUESS .. "\n",
-				["pickman/.tracker/issues/c0009/c0009.md"] = readyDoc("c0009", "Second waiting", "", "beta"),
-				["pickman/.tracker/issues/c0009/check.sh"] = CHECK,
-				["pickman/.tracker/issues/c0009/guesses.md"] = GUESS .. "\n",
 			})
+			-- Add unapproved ready issues after trackerfix.new (which calls seal.stamp on seed ready issues)
+			fixlib.git(f.other, { "pull", "-q", "--ff-only", "origin", "main" })
+			for rel, body in
+				{
+					[`{ROOT}/issues/c0001/c0001.md`] = readyDoc("c0001", "First waiting", "R0002", "alpha"),
+					[`{ROOT}/issues/c0001/check.sh`] = CHECK,
+					[`{ROOT}/issues/c0001/guesses.md`] = GUESS .. "\n",
+					["pickman/.tracker/issues/c0009/c0009.md"] = readyDoc(
+						"c0009",
+						"Second waiting",
+						"",
+						"beta"
+					),
+					["pickman/.tracker/issues/c0009/check.sh"] = CHECK,
+					["pickman/.tracker/issues/c0009/guesses.md"] = GUESS .. "\n",
+				}
+			do
+				local full = `{f.other}/{rel}`
+				local parent = string.match(full, "^(.*)/[^/]+$") :: string
+				fs.writeDir(parent)
+				fs.writeFile(full, body :: string)
+			end
+			fixlib.git(f.other, { "add", "-A" })
+			fixlib.git(f.other, { "commit", "-q", "-m", "add unapproved waiting tickets" })
+			fixlib.git(f.other, { "push", "-q", "origin", "HEAD:main" })
+			fixlib.exec(f.main, "git", { "pull", "-q", "--ff-only", "origin", "main" }, {})
 			local live = `{f.base}/livestate`
 			local stub, log = stubLive(f.base)
 			local env = { ZN_LIVE = "", ZN_LIVE_BIN = stub, ZN_LIVE_DIR = live }
@@ -103,10 +123,7 @@ return t.spec("f0481 board refresh writes approvals.json first and skips unchang
 			t.expect(countMatches(readLog(log), "poke --reason themes")).toBe(1)
 
 			-- 3. Contract hash changes on origin/main -> ./zn sync rewrites approvals.json and pokes approvals
-			local clone = `{f.base}/remote-work`
-			fixlib.exec(f.base, "git", { "clone", "-q", f.origin, clone }, {})
-			fixlib.git(clone, { "config", "user.name", "refresh-test" })
-			fixlib.git(clone, { "config", "user.email", "refresh-test@example.invalid" })
+			local clone = f.other
 			local docPath = `{clone}/{ROOT}/issues/c0001/c0001.md`
 			fs.writeFile(docPath, fs.readFile(docPath) .. "\nAdded detail.\n")
 			fixlib.git(clone, { "add", "-A" })

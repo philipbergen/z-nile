@@ -702,13 +702,16 @@
     /* the badge: live (real data) or simulated, per view */
     function badge(a) {
       const name = a.name + (a.kind === "queue" ? " queue entry" : "");
-      if (a.on && a.isDetail) return a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
-      if (a.on && a.isThemes && !a.kind) return a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
-      if (a.on && a.isApprovals && !a.kind) return a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
-      if (!a.on || !a.isWorkers || a.kind === "queue") return { cls: "", dot: false, text: name + ": simulated" };
-      if (a.err) return { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" };
-      if (!a.stream) return { cls: "warn", dot: false, text: name + ": live, " + (a.why || "reconnecting") };
-      return { cls: "live", dot: true, text: name + ": live" };
+      let res;
+      if (a.on && a.isDetail) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
+      else if (a.on && a.isThemes && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
+      else if (a.on && a.isApprovals && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
+      else if (!a.on || !a.isWorkers || a.kind === "queue") res = { cls: "", dot: false, text: name + ": simulated" };
+      else if (a.err) res = { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" };
+      else if (!a.stream) res = { cls: "warn", dot: false, text: name + ": live, " + (a.why || "reconnecting") };
+      else res = { cls: "live", dot: true, text: name + ": live" };
+      if (a.on && a.banners === "off") res.text += ", banners off";
+      return res;
     }
 
     /* ---------------- f0437 step 5: the themes overview (the home view) and the "what is coming" strip. Both only show facts
@@ -769,7 +772,7 @@
       const f = r.facts, themes = f.themes || [];
       if (!themes.length) return head + err + '<div class="lv-empty"><h2>No themes are defined.</h2><p class="muted">A project lists its themes in tributaries.toml. ' + tx(WHEN) + "</p></div>";
       const approvals = f.approvalsAt != null
-        ? "Approval counts come from the last ./zn approve --queue, read " + pt(num(f.approvalsAt)) + (f.approvalsScope ? " for " + f.approvalsScope + " only, so the counts of every other unit include units whose approval state is unknown" : "") + ": run it again to refresh them (it makes these facts again)."
+        ? "Approval counts come from the approval facts, read " + pt(num(f.approvalsAt)) + (f.approvalsScope ? " for " + f.approvalsScope + " only, so the counts of every other unit include units whose approval state is unknown" : "") + ". Every board refresh (./zn sync, every landing, ./zn board) or ./zn approve --queue remakes them."
         : "Approval counts are not known: no approval queue has been read yet. Run ./zn approve --queue. Until then, units that wait for your approval are counted as in flight or not started.";
       return head + err + droppedLine(Z(f.dropped)) + themeAge(f, a) + '<p class="muted th-age">' + tx(approvals) + '</p><ul class="th-list">' + themes.map(th => themeRow(th, f, themes.some(o => o.project !== themes[0].project), a)).join("") + "</ul>";
     }
@@ -980,9 +983,9 @@
       const list = flat(scoped(r.facts, a.theme, a.project));
       const scope = r.facts.scope ? String(r.facts.scope) : "";
       const themeLine = a.theme ? '<p class="lv-err" role="status"><strong>showing theme: ' + tx(a.theme) + '</strong>. <button class="btn sm" data-theme-go="" data-k="th-all">Show every theme</button></p>' : "";
-      const sub = "facts read " + pt(num(r.facts.at)) + (r.facts.run ? ", run " + r.facts.run : "") + ". They were read when that command last ran; run it again to refresh.";
+      const sub = "facts read " + pt(num(r.facts.at)) + (r.facts.run ? ", run " + r.facts.run : "") + ". Every board refresh (./zn sync, every landing, ./zn board) or ./zn approve --queue remakes them.";
       if (!list.length && a.theme && scope) return head + err + themeLine + coming + '<div class="lv-empty"><h2>These approval facts do not cover theme ' + tx(a.theme) + '.</h2><p class="muted">They were made for ' + tx(scope) + ' only, so they say nothing about this theme. Refresh them for everything: <code>./zn approve --queue</code>. ' + tx(sub) + "</p></div>";
-      if (!list.length) return head + err + themeLine + coming + '<div class="lv-empty"><h2>' + (a.theme ? "Nothing waits in theme " + tx(a.theme) + "." : scope ? "Nothing waits in " + tx(scope) + "." : "Nothing waits for your approval.") + '</h2><p class="muted">' + (scope ? "This was a scoped queue; run ./zn approve --queue for everything. " : "") + 'When a worker finishes a ticket that needs you, run <code>./zn approve --queue</code> and it appears here. ' + tx(sub) + "</p></div>";
+      if (!list.length) return head + err + themeLine + coming + '<div class="lv-empty"><h2>' + (a.theme ? "Nothing waits in theme " + tx(a.theme) + "." : scope ? "Nothing waits in " + tx(scope) + "." : "Nothing waits for your approval.") + '</h2><p class="muted">' + (scope ? "This was a scoped queue; run ./zn approve --queue for everything. " : "") + 'When a ticket newly waits, every board refresh (<code>./zn sync</code>, every landing, <code>./zn board</code>) or <code>./zn approve --queue</code> remakes them and it appears here. ' + tx(sub) + "</p></div>";
       const idx = Math.max(0, Math.min(list.length - 1, a.idx | 0)), x = list[idx];
       let outline = "", cur = null, curRaft = null;
       list.forEach((y, i) => {
@@ -1095,14 +1098,45 @@
         return '<div class="pg-t"><h1>' + tx(kind === "tributary" ? "Tributary" : kind === "raft" ? "Raft" : "Ticket") + '</h1></div>' + idsLine(ctx) + body + sourcesLine(ctx, a);
       });
     }
+    /* f0481: unique items waiting for the owner across approval facts and theme questions */
+    function waitingItems(apResp, thResp) {
+      const out = [], seen = new Set();
+      if (apResp && apResp.state === "ok" && isObj(apResp.facts) && Array.isArray(apResp.facts.themes)) {
+        for (const th of apResp.facts.themes) {
+          for (const rf of (isObj(th) && Array.isArray(th.rafts)) ? th.rafts : []) {
+            for (const tk of (isObj(rf) && Array.isArray(rf.tickets)) ? rf.tickets : []) {
+              if (!isObj(tk) || typeof tk.id !== "string" || !tk.id) continue;
+              const hash = typeof tk.hash === "string" && tk.hash ? tk.hash : "-";
+              const key = tk.id + ":" + hash;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              out.push({ key, kind: "approval", id: tk.id, title: S(tk.title), why: S(tk.why) || "waiting for approval" });
+            }
+          }
+        }
+      }
+      if (thResp && thResp.state === "ok" && isObj(thResp.facts) && Array.isArray(thResp.facts.themes)) {
+        for (const th of thResp.facts.themes) {
+          for (const u of (isObj(th) && Array.isArray(th.units)) ? th.units : []) {
+            if (!isObj(u) || u.phase !== "owner" || typeof u.id !== "string" || !u.id) continue;
+            const key = u.id + ":question";
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push({ key, kind: "question", id: u.id, title: S(u.title), why: "waiting on you (questions.md)" });
+          }
+        }
+      }
+      return out;
+    }
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };
     const approvals = { view: approvalsView, flat, scoped, position, keyAction, approveCmd, sendBackCmd, sendBackBlock, strip, STAGES };
-    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail };
+    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems };
   }
 
   /* ------------------------------------------------------------------ wiring into the page */
   const CSS = "#srcbadge{position:fixed;right:14px;bottom:14px;z-index:60;display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--text-2);box-shadow:var(--shadow);pointer-events:none}" +
+    "#srcbadge button{pointer-events:auto}" +
     "#srcbadge.live{color:var(--ok);background:var(--ok-bg);border-color:var(--ok)}#srcbadge.warn{color:var(--back);background:var(--back-bg);border-color:var(--back)}" +
     ".srcbadge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;border:1px solid var(--line);color:var(--text-2);vertical-align:middle}.srcbadge.sim{background:var(--surface-2)}" +
     ".lv-empty{border:1px dashed var(--line-ui);border-radius:16px;padding:18px 20px;background:var(--surface)}.lv-empty code{font-family:var(--mono);background:var(--surface-2);border-radius:6px;padding:2px 6px}" +
@@ -1159,11 +1193,23 @@
     }
     const R = make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => Date.now() });
     const label = v => { const n = NAV.find(x => x[0] === v); return n ? n[2] : v; };
+    const baseTitle = String(doc.title || "z-nile app");
+    let dismissed = false, granted = false, apInit = false, thInit = false;
+    const seenKeys = new Set();
+    function bannerState() {
+      if (!LIVE.on || typeof g.Notification !== "function") return "off";
+      const p = g.Notification.permission;
+      if (p === "granted" || granted) return "on";
+      if (p === "denied" || dismissed) return "off";
+      return "ask";
+    }
+    LIVE.banners = bannerState();
 
     function updateBadge() {
       const route = st.route || {};
-      const b = R.badge({ on: LIVE.on, isWorkers: st.view === "workers", isApprovals: st.view === "approvals", isThemes: st.view === "themes", isDetail: isDetail(), kind: route.kind, name: isDetail() ? route.kind.charAt(0).toUpperCase() + route.kind.slice(1) : label(st.view), err: isDetail() ? (LIVE.ap.err || LIVE.th.err || LIVE.un.err) : st.view === "approvals" ? LIVE.ap.err : st.view === "themes" ? LIVE.th.err : LIVE.err, stream: LIVE.stream, why: LIVE.why });
-      paint(badgeEl(), b.cls, (b.dot ? '<span class="live-dot" aria-hidden="true"></span>' : "") + esc(R.md.visible(String(b.text))));
+      const b = R.badge({ on: LIVE.on, isWorkers: st.view === "workers", isApprovals: st.view === "approvals", isThemes: st.view === "themes", isDetail: isDetail(), kind: route.kind, name: isDetail() ? route.kind.charAt(0).toUpperCase() + route.kind.slice(1) : label(st.view), err: isDetail() ? (LIVE.ap.err || LIVE.th.err || LIVE.un.err) : st.view === "approvals" ? LIVE.ap.err : st.view === "themes" ? LIVE.th.err : LIVE.err, stream: LIVE.stream, why: LIVE.why, banners: LIVE.banners });
+      const btn = LIVE.on && LIVE.banners === "ask" ? ' <button type="button" class="btn sm" data-banners="ask">Show banners</button>' : "";
+      paint(badgeEl(), b.cls, (b.dot ? '<span class="live-dot" aria-hidden="true"></span>' : "") + esc(R.md.visible(String(b.text))) + btn);
     }
     const origRenderWorkers = g.renderWorkers, origLiveText = g.liveText;
     function renderLiveWorkers() {
@@ -1270,12 +1316,43 @@
         return true;
       }).catch(e => { const msg = e && e.message ? e.message : String(e); const changed = S.err !== msg; S.err = msg; return changed; });
     }
+    function updateNotifications() {
+      if (!LIVE.on) return;
+      LIVE.banners = bannerState();
+      const items = R.waitingItems(AP.resp, TH.resp);
+      doc.title = items.length > 0 ? "(" + items.length + ") " + baseTitle : baseTitle;
+      if (!apInit && AP.resp && !AP.err) {
+        apInit = true;
+        for (const it of R.waitingItems(AP.resp, null)) seenKeys.add(it.key);
+      }
+      if (!thInit && TH.resp && !TH.err) {
+        thInit = true;
+        for (const it of R.waitingItems(null, TH.resp)) seenKeys.add(it.key);
+      }
+      if (LIVE.banners !== "on") return;
+      for (const it of items) {
+        if (seenKeys.has(it.key)) continue;
+        if ((it.kind === "approval" && !apInit) || (it.kind === "question" && !thInit)) continue;
+        seenKeys.add(it.key);
+        try {
+          const n = new g.Notification(it.id + (it.title ? " " + it.title : ""), { body: it.why, tag: it.key });
+          n.onclick = () => {
+            if (typeof g.focus === "function") g.focus();
+            if (typeof n.close === "function") n.close();
+            g.location.hash = it.kind === "approval"
+              ? "#/approvals/" + encodeURIComponent(it.id)
+              : "#/" + (it.id[0] === "R" ? "raft" : "ticket") + "/" + encodeURIComponent(it.id);
+          };
+        } catch (err) {}
+      }
+    }
     function refreshThemes() {
       if (TH.busy) { TH.again = true; return; }
       TH.busy = true;
       getFacts("/api/themes", TH).then(changed => {
         TH.busy = false;
         if (changed) repaint();
+        updateNotifications();
         updateBadge();
         if (TH.again) { TH.again = false; refreshThemes(); }
       });
@@ -1312,9 +1389,7 @@
         if (UN.again) { UN.again = false; refreshUnits(); }
       });
     }
-    function refreshApprovals() {
-      refreshThemes(); // the strip above the ticket
-      refreshUnits(); // ids become links once it is here
+    function refreshApprovalsFacts() {
       if (AP.busy) { AP.again = true; return; }
       AP.busy = true;
       const was = apCurrent();
@@ -1322,15 +1397,31 @@
         AP.busy = false;
         if (was) { const at = apList().findIndex(y => y.ticket.id === was.ticket.id); if (at >= 0) AP.idx = at; }
         if (changed) repaint();
+        updateNotifications();
         updateBadge();
-        if (AP.again) { AP.again = false; refreshApprovals(); }
+        if (AP.again) { AP.again = false; refreshApprovalsFacts(); }
       });
     }
+    function refreshApprovals() {
+      refreshThemes(); // the strip above the ticket
+      refreshUnits(); // ids become links once it is here
+      refreshApprovalsFacts();
+    }
     g.renderView = function () {
-      if (LIVE.on && st.view === "approvals") { paintApprovals(); refreshApprovals(); }
-      else if (LIVE.on && st.view === "themes") { paintThemes(); refreshThemes(); }
-      else if (LIVE.on && isDetail()) { paintDetail(); refreshApprovals(); }
-      else origRenderView();
+      if (LIVE.on && st.view === "approvals") {
+        paintApprovals();
+        if (!TH.resp && !TH.err) refreshThemes();
+        refreshUnits();
+        if (!AP.resp && !AP.err) refreshApprovalsFacts();
+      } else if (LIVE.on && st.view === "themes") {
+        paintThemes();
+        if (!TH.resp && !TH.err) refreshThemes();
+      } else if (LIVE.on && isDetail()) {
+        paintDetail();
+        if (!TH.resp && !TH.err) refreshThemes();
+        refreshUnits();
+        if (!AP.resp && !AP.err) refreshApprovalsFacts();
+      } else origRenderView();
       updateBadge();
     };
     /* the home view: an empty hash, or #/themes, is Themes; every other hash is the page's own route. Nothing changes from file:. */
@@ -1345,7 +1436,28 @@
     function move(to) { const n = apList().length; if (!n) return; AP.idx = Math.max(0, Math.min(n - 1, to)); AP.note = null; paintApprovals(); const v = $("#view"); if (v) v.scrollTop = 0; }
     const sbBox = x => { const box = doc.getElementById("ap-sbcmd"); if (box) box.innerHTML = A.sendBackBlock({ stage: AP.stage, msg: AP.msg }, x.ticket, AP.resp.facts.run); };
     doc.addEventListener("click", e => {
-      if (!LIVE.on || (st.view !== "approvals" && st.view !== "themes") || !e.target || !e.target.closest) return;
+      if (!LIVE.on || !e.target || !e.target.closest) return;
+      const ban = e.target.closest("[data-banners]");
+      if (ban) {
+        if (typeof g.Notification === "function" && typeof g.Notification.requestPermission === "function") {
+          Promise.resolve(g.Notification.requestPermission()).then(res => {
+            if (res === "granted") granted = true;
+            else dismissed = true;
+            updateNotifications();
+            updateBadge();
+          }, () => {
+            dismissed = true;
+            updateNotifications();
+            updateBadge();
+          });
+        } else {
+          dismissed = true;
+          LIVE.banners = bannerState();
+          updateBadge();
+        }
+        return;
+      }
+      if (st.view !== "approvals" && st.view !== "themes") return;
       const tgo = e.target.closest("[data-theme-go]");
       if (tgo) { AP.theme = tgo.dataset.themeGo || null; AP.project = AP.theme ? (tgo.dataset.themeProject || null) : null; AP.idx = 0; AP.note = null; if (st.view === "approvals") paintApprovals(); else g.location.hash = "#/approvals"; return; }
       const go = e.target.closest("[data-ap-go]"), nav = e.target.closest("[data-ap]"), cp = e.target.closest("[data-copy]");
@@ -1390,7 +1502,7 @@
         LIVE.busy = false;
         if (st.view === "workers") g.renderWorkers();
         if (st.view === "approvals" || isDetail()) refreshApprovals();
-        if (st.view === "themes") refreshThemes();
+        else { refreshThemes(); refreshApprovalsFacts(); }
         updateLive(); updateBadge();
         if (LIVE.again) { LIVE.again = false; refresh(); }
       });
