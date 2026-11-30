@@ -107,6 +107,7 @@ usage: ./zn <command> ...
                                                 and write that ticket's watch files from the layer's own diff
   restack <R-id> [--continue | --abort]         rebase each layer onto the one below; a conflict leaves the rebase in progress (exit 3)
                                                 for you to resolve, then --continue; --abort puts every branch back; a red check stops
+  salvage <R-id> --from <stopped-R-id>          cherry-pick eligible unraised layers from a raise-stopped raft into <R-id>
   stack <R-id>                                  print the layers, from git (read-only)
   trace <R-id> [--check]                        print the final review's traceability table skeleton, or verify trace.md
   focus <issue-id>                              attribute following commits to this issue
@@ -7410,6 +7411,64 @@ function cmd.stop(pos: { string })
 		print(`{branch} and {pr} are left as they are: close or keep them yourself`)
 	end
 	print(`stopped {raft.id} ({table.concat(ids, ", ")})`)
+end
+
+function cmd.salvage(pos: { string }, opts: { [string]: { string } })
+	for k in opts do
+		if k ~= "--from" then
+			fail(`salvage: unknown option {k}`)
+		end
+	end
+	if #pos ~= 1 then
+		fail("usage: salvage <R-id> --from <stopped-R-id>")
+	end
+	local toId = pos[1]
+	local fromList = opts["--from"]
+	if not fromList or #fromList ~= 1 or fromList[1] == "" then
+		fail("usage: salvage <R-id> --from <stopped-R-id>")
+	end
+	local fromId = fromList[1]
+	refuseInMainCheckout("salvage", toId, `./zn salvage {toId} --from {fromId}`)
+	local toRaft = store.get(toId)
+	require("./salvagecmd").run(toRaft, fromId, {
+		fail = fail,
+		hasOrigin = hasOrigin,
+		runCheck = runCheck,
+		openDraftPr = function(
+			raft: store.Item,
+			members: { store.Item },
+			branch: string,
+			prBase: string,
+			prTitle: string
+		)
+			pushAndOpenPr(
+				raft,
+				members,
+				branch,
+				store.readFront(raft.doc).title or raft.slug,
+				true,
+				prBase,
+				prTitle
+			)
+		end,
+		checkApproval = function(raft: store.Item, issue: store.Item): string?
+			if layergit.readyRecord(raft.id).lands then
+				local gap = f0399.approvalGap(issue)
+				if gap then
+					print(
+						`note: {issue.id} is not approved ({gap}): {raft.id} will wait for ./zn approve {issue.id} before it lands`
+					)
+				end
+				return nil
+			end
+			local onMain =
+				sh.run("git", { "cat-file", "-e", `refs/remotes/origin/main:{approval.file(issue)}` }).ok
+			return approval.refusal(".", issue, onMain)
+		end,
+		checkGuesses = function(issue: store.Item, branch: string): string?
+			return f0399.guessesKept(issue, { "origin/main", `origin/{branch}` })
+		end,
+	})
 end
 
 local SPEND_PHASES = { "capture", "prep", "design-review", "deliver" }

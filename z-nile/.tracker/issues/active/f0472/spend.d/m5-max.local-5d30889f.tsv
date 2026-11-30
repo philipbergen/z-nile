@@ -1,0 +1,39 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-30 09:16	1 spec	0	0	test			4.098	18.470		4.098	tokens,ai
+2026-11-30 09:17	1 spec	0	0	test			16.423	14.260		16.423	tokens,ai
+2026-11-30 09:17	1 spec	0	0	test			27.384	24.240		27.384	tokens,ai
+2026-11-30 09:18	1 spec	0	0	test			37.482	33.110		37.482	tokens,ai
+2026-11-30 09:18	1 spec	0	0	test			1.228	0.660		1.228	tokens,ai
+2026-11-30 09:23	2 specs	0	0	test			19.758	16.970		19.758	tokens,ai
+2026-11-30 09:25	7 specs	0	0	test			1.852	1.440		1.852	tokens,ai
+2026-11-30 09:26	4 specs	0	0	test			56.863	135.810		56.863	tokens,ai
+2026-11-30 09:27	1 spec	0	0	test			26.103	22.990		26.103	tokens,ai
+2026-11-30 09:28	1 spec	0	0	test			1.035	0.660		1.035	tokens,ai
+2026-11-30 09:29	1 spec	0	0	test			19.994	17.380		19.994	tokens,ai
+2026-11-30 09:29	1 spec	0	0	test			35.118	31.000		35.118	tokens,ai
+2026-11-30 09:31	1 spec	0	0	test			47.938	42.490		47.938	tokens,ai
+2026-11-30 09:32	1 spec	0	0	test			1.222	0.660		1.222	tokens,ai
+2026-11-30 09:32	f0472: implement salvage command, pure planner, skill docs, and specs	1480	1	build							tokens,wall,cpu,ai
+2026-11-30 09:32	1 spec	0	0	test			1.220	0.670		1.220	tokens,ai
+2026-11-30 09:32	1 spec	0	0	test			19.962	17.230		19.962	tokens,ai
+2026-11-30 09:37	1 spec	0	0	test			34.561	30.280		34.561	tokens,ai
+2026-11-30 09:37	1 spec	0	0	test			46.690	40.790		46.690	tokens,ai
+2026-11-30 09:37	1 spec	0	0	test			1.040	0.640		1.040	tokens,ai
+2026-11-30 09:42	243 specs	0	0	test			208.368	1140.130		208.368	tokens,ai
+2026-11-30 09:42	2 specs	0	0	test			1.643	1.170		1.643	tokens,ai
+2026-11-30 09:43	f0472: preserve c0115 refusal wording in zz-rules	7	1	build							tokens,wall,cpu,ai
+2026-11-30 09:43	1 spec	0	0	test			1.439	0.950		1.439	tokens,ai
+2026-11-30 09:44	1 spec	0	0	test			20.161	17.480		20.161	tokens,ai
+2026-11-30 09:45	1 spec	0	0	test			34.625	31.050		34.625	tokens,ai
+2026-11-30 09:46	1 spec	0	0	test			48.055	42.480		48.055	tokens,ai
+2026-11-30 09:46	1 spec	0	0	test			1.436	0.920		1.436	tokens,ai
+2026-11-30 09:49	243 specs	0	0	test			186.798	1283.960		186.798	tokens,ai
+2026-11-30 09:50	3 specs	0	0	test			1.641	1.240		1.641	tokens,ai
+2026-11-30 09:50	f0472: preserve c0116 command list substring in zz-rules	1	1	build							tokens,wall,cpu,ai
+2026-11-30 09:50	1 spec	0	0	test			1.430	0.930		1.430	tokens,ai
+2026-11-30 09:51	1 spec	0	0	test			19.714	17.070		19.714	tokens,ai
+2026-11-30 09:52	1 spec	0	0	test			34.189	29.900		34.189	tokens,ai
+2026-11-30 09:53	1 spec	0	0	test			47.131	41.230		47.131	tokens,ai
+2026-11-30 09:54	1 spec	0	0	test			1.443	0.970		1.443	tokens,ai
+2026-11-30 09:57	243 specs	0	0	test			190.758	1307.230		190.758	tokens,ai
+2026-11-30 09:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
