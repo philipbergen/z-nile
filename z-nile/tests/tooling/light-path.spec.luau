@@ -1067,25 +1067,30 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 		end
 	)
 
-	it("F7: the light final review never runs on the model that wrote the code", function()
+	it("F7: the light final review puts the code writer's model last, marked sameAsAuthor", function()
 		local text = legacyroot.text(TOP)
 		local layer = models.parse(text, ".models.toml")
 		local plain = models.resolve({ layer }, "zz-review", "final")
 		t.expect(plain.authorModel).toBe(nil)
 		local lightFinal = models.resolve({ layer }, "zz-review", "final", true)
 		local implementation = models.resolveRole({ layer }, "implementation")
-		t.expect(lightFinal.authorModel).toBe(models.id(implementation.specs[implementation.order[1]]))
-		-- when the final role's only model is the writer's, it has no one to run on
+		local authorId = models.id(implementation.specs[implementation.order[1]])
+		t.expect(lightFinal.authorModel).toBe(authorId)
+		-- when the final role's primary CLI uses the writer's model, other CLIs are tried first and it is last, marked sameAsAuthor
 		local same = string.gsub(
 			text,
 			'%[roles.final%-review%]\nmodel = "[^"]+"',
 			`[roles.final-review]\nmodel = "{implementation.specs[implementation.order[1]].model}"`
 		)
 		local sameLayer = models.parse(same, ".models.toml")
-		local excluded = models.tries(models.resolve({ sameLayer }, "zz-review", "final", true))
-		for _, spec in excluded do
-			t.expect(models.id(spec) == models.id(implementation.specs[implementation.order[1]])).toBe(false)
+		local tries = models.tries(models.resolve({ sameLayer }, "zz-review", "final", true))
+		for i = 1, #tries - 1 do
+			t.expect(models.id(tries[i]) == authorId).toBe(false)
+			t.expect(tries[i].sameAsAuthor).toBe(nil)
 		end
+		local last = tries[#tries]
+		t.expect(models.id(last)).toBe(authorId)
+		t.expect(last.sameAsAuthor).toBe(true)
 	end)
 
 	it(

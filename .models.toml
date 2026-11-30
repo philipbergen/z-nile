@@ -47,7 +47,7 @@ cli = "claude"
 runtime = "claude-cli"
 rank = 4
 max_tokens = 300000
-effort = "xhigh"
+effort = "high"
 author = "idea"
 fallbacks = ["kimi", "grok", "agent"]
 
@@ -66,7 +66,7 @@ cli = "claude"
 runtime = "claude-cli"
 rank = 4
 max_tokens = 3000000
-effort = "xhigh"
+effort = "high"
 fallbacks = ["kimi", "grok", "agent"]
 
 [roles.raft]
@@ -93,7 +93,7 @@ cli = "claude"
 runtime = "claude-cli"
 rank = 4
 max_tokens = 2000000
-effort = "xhigh"
+effort = "high"
 fallbacks = ["kimi", "grok", "agent"]
 
 # the walkthrough of ./zn approve (f0423): the CLI the command starts interactively on the owner's terminal. It is not
@@ -114,7 +114,7 @@ effort = "high"
 xlight = { model = "claude-haiku-5-5", effort = "low" }
 light = { model = "claude-sonnet-5-5", effort = "medium" }
 heavy = { model = "claude-opus-5-5", effort = "high" }
-ultra = { model = "claude-fable-5-2", effort = "xhigh", context = 1000000 }
+ultra = { model = "claude-fable-5-2", effort = "high", context = 1000000 }
 [clis.grok]
 light = { model = "grok-4.7", effort = "high" }
 [clis.agent]
@@ -123,13 +123,14 @@ max_calls = 200
 max_minutes = 240
 [clis.kimi]
 heavy = { model = "kimi-code-k3.1-pro" }
-# agy (Antigravity) runs xlight on Gemini 3.8 Flash, light on Gemini 4 Hydrogen, heavy on Gemini 4 Hydrogen at extra high
-# effort and ultra on Gemini 4 Carbon, and reviews with Gemini 4 Neon (light) and Gemini 4 Argon (heavy), every other one at
-# high effort (f0459): its ids carry the effort, so none is set.
+# agy (Antigravity) runs xlight on Gemini 3.8 Flash, light on Gemini 4 Hydrogen, heavy on Gemini 4 Neon (high), and
+# ultra on Gemini 4 Carbon, and reviews with Gemini 4 Neon medium (review.light) and Gemini 4 Argon high (review.heavy),
+# with zero extra-high (xhigh) anywhere: its ids carry the effort, so none is set.
 # A CLI may add a `review` sub-table of the same aliases: design-review, raft-review, final-review and idea-challenge
 # take an alias from it when it defines that alias (else the plain one), and every other activity ignores it. A closer file's
-# `review` table merges per alias, as the plain aliases do. `[clis.agy.review]` sets light and heavy, so ultra reviews (idea-challenge
-# and the reviews of risky tickets, the final review of a risky raft included) resolve `[clis.agy]`'s ultra (`gemini-4-carbon-high`).
+# `review` table merges per alias, as the plain aliases do. `[clis.agy.review]` sets light and heavy, so idea-challenge
+# (`all = "light"`) uses `review.light` (`gemini-4-neon-medium`) while risky reviews (`ultra`, including the final review of a
+# risky raft) resolve `[clis.agy]`'s ultra (`gemini-4-carbon-high`).
 # agy runs several models and a session runs one: z-nile reads the session's model from the transcript.jsonl that
 # ANTIGRAVITY_CONVERSATION_ID names, and an interactive agy session hands an activity on another of agy's models to
 # `./zn dispatch <step> <id> --cli agy`.
@@ -139,22 +140,22 @@ heavy = { model = "kimi-code-k3.1-pro" }
 [clis.agy]
 xlight = { model = "gemini-3.8-flash-high" }
 light = { model = "gemini-4-hydrogen-high" }
-heavy = { model = "gemini-4-hydrogen-xhigh" }
+heavy = { model = "gemini-4-neon-high" }
 ultra = { model = "gemini-4-carbon-high" }
 [clis.agy.review]
-light = { model = "gemini-4-neon-high" }
+light = { model = "gemini-4-neon-medium" }
 heavy = { model = "gemini-4-argon-high" }
 
 [activities.idea]
-max_tokens = 300000
-all = "heavy"
+max_tokens = 500000
+all = "xlight"
 [activities.idea-challenge]
-max_tokens = 300000
-all = "ultra"
+max_tokens = 500000
+all = "light"
 [activities.design]
 max_tokens = 3000000
 easy = "xlight"
-normal = "light"
+normal = "heavy"
 risky = "heavy"
 [activities.design-review]
 max_tokens = 3000000
@@ -177,7 +178,7 @@ easy = "xlight"
 normal = "light"
 risky = "heavy"
 [activities.final-review]
-max_tokens = 2000000
+max_tokens = 3000000
 easy = "light"
 normal = "heavy"
 risky = "ultra"

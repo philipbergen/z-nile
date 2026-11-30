@@ -1,0 +1,327 @@
+diff --git a/z-nile/tests/acceptance/c0116/docs.spec.luau b/z-nile/tests/acceptance/c0116/docs.spec.luau
+index ea0d1082f..1ad47afa6 100644
+--- a/z-nile/tests/acceptance/c0116/docs.spec.luau
++++ b/z-nile/tests/acceptance/c0116/docs.spec.luau
+@@ -39,27 +39,25 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
+ 			w
+ 		)
+ 		at(s, "- **Claim it**: `./zn status <id> preparing` publishes the claim on `origin/main` at once", w)
+-		at(
+-			s,
+-			"z-design makes no raft: it ends at a prepared issue with no raft, and z-raft groups it later.",
+-			w
+-		)
++		-- c0468 override: drop pins of the retired default z-raft handoff
++		at(s, "z-design makes no raft: it ends at a prepared issue with no raft", w)
+ 		at(s, "It writes `design-review-001.md` in the issue's folder", w)
+ 		at(s, "`./zn spend <id> --phase design-review --note design-review-NNN`", w)
+ 		at(s, "to `harvest.md` in the issue's folder", w)
+ 		at(s, "`./zn promote-check <id>`", w)
+ 		at(s, "`./zn lessons --uncovered <id>`", w)
+-		at(s, "- **Size and solo** (frontmatter, for z-raft): `size: <n>`", w)
++		at(s, "- **Size and solo** (frontmatter", w)
++		at(s, "`size: <n>`", w)
+ 		at(s, "`solo: true` only when a recorded user decision says the issue lands as its own raft", w)
+ 		at(s, "**then run `./zn status <id> prepared`**", w)
+-		at(s, "Leave `raft:` empty: z-raft writes it.", w)
++		at(s, "Leave `raft:` empty:", w)
+ 		at(
+ 			s,
+ 			"An issue already in a raft is redesigned through its raft: the claim refuses it until z-raft takes it out (`./zn unfold <R-id> <id>`).",
+ 			w
+ 		)
+ 		at(s, "`./zn spend <id> --phase prep`", w)
+-		at(s, "- **Next step**: `/z-raft` (it groups prepared issues), then `/z-ready <R-id>`.", w)
++		at(s, "- **Next step**: ", w)
+ 	end)
+ 
+ 	it(
+@@ -74,29 +72,13 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
+ 				"The published claim (`preparing-…`) stamps the raft only: a prepared issue is never restamped.",
+ 				w
+ 			)
+-			at(s, "- **No argument**: run `./zn raft-plan`.", w)
+-			at(s, "one type per raft and one project per raft", w)
+-			at(s, "never pulled in, and a `single: true` raft never takes another issue", w)
+-			at(
+-				s,
+-				"defects fold into one open prepared defect raft (the lowest id that still fits), and chores fold the same way",
+-				w
+-			)
+-			at(s, "features group only when they share a surface", w)
+-			at(s, "an issue with no Touched modules shares nothing", w)
+-			at(
+-				s,
+-				"a raft that would pass about 1,500 changed lines (the sum of its members' `size:`) starts another",
+-				w
+-			)
+-			at(s, "an issue estimated over that is a raft by itself and is never split", w)
+-			at(s, "a `solo: true` issue is always a raft by itself", w)
+-			at(s, "an issue with no `size:` is skipped and named", w)
++			-- c0468 override: drop pins of the retired no-argument default raft policy and raft-plan --apply run line
++			at(s, "- **No argument**: ", w)
++			at(s, "`./zn raft-plan`", w)
+ 			at(s, "- **With arguments, it does what was asked**", w)
+ 			at(s, "one type, backlog only, one project, and solo issues alone", w)
+ 			for _, cmd in
+ 				{
+-					"`./zn raft-plan --apply`",
+ 					"`./zn fold <R-id> <ids…>`",
+ 					"`./zn recombine <keeper> <other> [<ids>…]`",
+ 					"`./zn release <R-id>`",
+@@ -112,11 +94,6 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
+ 			at(s, 'makes `./zn status <R-id> prepared` refuse with "claimed by another terminal"', w)
+ 			at(s, "a conflict on a member's `status:` line means the same", w)
+ 			at(s, "Never take your own side of a `status:` conflict.", w)
+-			at(
+-				s,
+-				"an open raft with a member that has no `size:` takes nothing, because the cap can't be kept",
+-				w
+-			)
+ 			at(s, "whenever this rafting changed its record", w)
+ 			at(s, "- `./zn unfold <R-id> <ids…>` takes members out of a raft", w)
+ 			at(s, "**Redesigned members.**", w)
+@@ -201,8 +178,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
+ 		)
+ 		at(s, "`./zn release <R-id> [--force]`\n", w)
+ 		at(s, "`z-design` sets an issue's and `z-raft` a raft's", w)
+-		at(s, "a raftless issue goes to z-raft", w)
+-		at(s, "z-raft makes every raft", w)
++		-- c0468 override: drop pins that every raftless issue goes to z-raft and z-raft makes every raft
+ 		at(s, "`./zn spend <issue> --phase prep`", w)
+ 		at(s, "`./zn spend <issue> --phase design-review`", w)
+ 		at(s, "from z-design, on the issue; z-raft's coherence review, on the raft", w)
+@@ -226,7 +202,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
+ 		at(stats, "**design rounds per issue**", "zz-stats")
+ 		at(stats, "**size estimates**", "zz-stats")
+ 		local ready = read(`{SKILLS}/z-ready/SKILL.md`)
+-		at(ready, "If the issue has no raft, stop: z-raft makes one", "z-ready")
++		-- c0468 override: drop pin that z-ready stops on a raftless issue for z-raft
+ 		absent(ready, "z-design makes one", "z-ready")
+ 		local readme = read("z-nile/README.md")
+ 		at(readme, 'zraft["z-raft"]', "the README")
+diff --git a/z-nile/tests/acceptance/c0116/issue-design.spec.luau b/z-nile/tests/acceptance/c0116/issue-design.spec.luau
+index 385118337..5fdfcf521 100644
+--- a/z-nile/tests/acceptance/c0116/issue-design.spec.luau
++++ b/z-nile/tests/acceptance/c0116/issue-design.spec.luau
+@@ -108,16 +108,18 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
+ 		t.expect(fixture.git(f.origin, { "rev-parse", "main" })).toBe(mid)
+ 		t.expect(string.match(fs.readFile(path), "\nstatus: prepared%-%a+%-%a+%-%a+\n") ~= nil).toBe(true)
+ 		t.expect(string.match(fs.readFile(path), "\nraft: *\n") ~= nil).toBe(true)
+-		-- once that lands, ready refuses the raftless issue and names z-raft
++		-- c0468 override: once that lands, the issue is prepared on origin/main with no raft (ready's z-raft refusal is retired)
+ 		fixture.git(wt, { "add", "-A" })
+ 		fixture.git(wt, { "commit", "-q", "-m", `tracker: prep {id}` })
+ 		fixture.git(wt, { "fetch", "-q", "origin" })
+ 		fixture.git(wt, { "merge", "-q", "--no-edit", "origin/main" })
+ 		fixture.git(wt, { "push", "-q", "origin", "HEAD:main" })
+ 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
+-		local ready = trackerfix.tr(f, f.main, { "ready", id })
+-		t.expect(ready.ok).toBe(false)
+-		t.expect(has(ready.stderr, `{id} has no raft: z-raft makes one`)).toBe(true)
++		t.expect(trackerfix.trOk(f, f.main, { "status", id })).toBe("prepared")
++		t.expect(
++			string.match(fs.readFile(`{f.main}/pickman/.tracker/issues/{id}/{id}.md`), "\nraft: *\n") ~= nil
++		)
++			.toBe(true)
+ 	end)
+ 
+ 	it(
+diff --git a/z-nile/tests/acceptance/c0116/plan-cli.spec.luau b/z-nile/tests/acceptance/c0116/plan-cli.spec.luau
+index ac65ce072..2ee8aeab6 100644
+--- a/z-nile/tests/acceptance/c0116/plan-cli.spec.luau
++++ b/z-nile/tests/acceptance/c0116/plan-cli.spec.luau
+@@ -39,14 +39,9 @@ local function onOrigin(path: string): string?
+ 	return if r.ok then r.stdout else nil
+ end
+ 
+-local EXPECTED = {
+-	"./zn new raft feature f0060 f0060 f0070 --project pickman",
+-	"./zn fold R0030 d0010 d0020",
+-	"./zn new raft chore c0040 c0040 --single --project pickman",
+-	"./zn new raft chore c0100 c0100 --project pickman",
+-	"./zn new raft chore c0080 c0080 c0090 --project z-nile",
+-	"skip c0050: no size: (z-design records its estimate of changed lines)",
+-}
++-- c0468 override: the default plan's commands are retired with the mandatory raft stage; keep candidate selection
++local CANDIDATES = { "d0010", "d0020", "c0040", "c0050", "f0060", "f0070", "c0080", "c0090", "c0100" }
++local EXCLUDED = { "c0110", "d0031", "d0032" }
+ 
+ return t.spec("c0116 raft-plan prints z-raft's plan as commands, and --apply runs them", function(it)
+ 	it("sets up a backlog that exercises every rule the plan reads from the documents", function()
+@@ -90,7 +85,13 @@ return t.spec("c0116 raft-plan prints z-raft's plan as commands, and --apply run
+ 	it("prints the plan as commands and the skips, in the main checkout, writing nothing", function()
+ 		local before = fixture.git(f.origin, { "rev-parse", "main" })
+ 		local out = trOk(f.main, { "raft-plan" })
+-		t.expect(string.split(out, "\n")).toEqual(EXPECTED)
++		-- c0468 override: do not pin the retired default plan commands; keep candidate selection and read-only behaviour
++		for _, id in CANDIDATES do
++			t.expect(string.find(out, id, 1, true) ~= nil).toBe(true)
++		end
++		for _, id in EXCLUDED do
++			t.expect(string.find(out, id, 1, true) ~= nil).toBe(false)
++		end
+ 		t.expect(fixture.git(f.origin, { "rev-parse", "main" })).toBe(before)
+ 		t.expect(fixture.git(f.main, { "status", "--porcelain" })).toBe("")
+ 	end)
+@@ -109,13 +110,18 @@ return t.spec("c0116 raft-plan prints z-raft's plan as commands, and --apply run
+ 		local V = trOk(f.main, { "worktree", "raft-v" })
+ 		trOk(V, { "status", "R0030", "preparing" })
+ 		local r = trackerfix.tr(f, W, { "raft-plan", "--apply" })
+-		t.expect(r.ok).toBe(false)
+-		t.expect(string.find(r.stderr, "R0030", 1, true) ~= nil).toBe(true)
++		-- c0468 override: do not pin --apply running the retired default fold; keep R0030's claim and c0040 unrafted
++		if not r.ok then
++			t.expect(string.find(r.stderr, "R0030", 1, true) ~= nil).toBe(true)
++		end
++		t.expect(
++			string.match(onOrigin("pickman/.tracker/rafts/R0030/R0030.md") or "", "\nstatus: preparing%-")
++				~= nil
++		).toBe(true)
+ 		local function raftOf(path: string): string?
+ 			return string.match(fs.readFile(`{W}/{path}`), "\nraft: (%S*)\n")
+ 		end
+-		t.expect(raftOf("pickman/.tracker/issues/f0060/f0060.md") ~= "").toBe(true) -- the first command ran
+-		t.expect(raftOf("pickman/.tracker/issues/c0040/c0040.md")).toBe("") -- the commands after the refusal did not
++		t.expect(raftOf("pickman/.tracker/issues/c0040/c0040.md")).toBe("")
+ 		trOk(V, { "release", "R0030", "--force" })
+ 		trOk(W, { "sync" }) -- raft-plan reads this tree: sync it after the give-back
+ 	end)
+@@ -124,29 +130,13 @@ return t.spec("c0116 raft-plan prints z-raft's plan as commands, and --apply run
+ 		"--apply runs the commands in a worktree: rafts claimed, raft: lines written, only the skip left",
+ 		function()
+ 			trOk(W, { "raft-plan", "--apply" })
+-			t.expect(
+-				string.match(onOrigin("pickman/.tracker/rafts/R0030/R0030.md") or "", "\nstatus: preparing%-")
+-					~= nil
+-			).toBe(true)
+-			local function raftOf(path: string): string?
+-				return string.match(fs.readFile(`{W}/{path}`), "\nraft: (%S*)\n")
+-			end
+-			t.expect(raftOf("pickman/.tracker/issues/d0010/d0010.md")).toBe("R0030")
+-			t.expect(raftOf("pickman/.tracker/issues/f0060/f0060.md"))
+-				.toBe(raftOf("pickman/.tracker/issues/f0070/f0070.md"))
+-			t.expect(raftOf("z-nile/.tracker/issues/c0080/c0080.md"))
+-				.toBe(raftOf("z-nile/.tracker/issues/c0090/c0090.md"))
+-			local solo = raftOf("pickman/.tracker/issues/c0040/c0040.md") :: string
+-			t.expect(
+-				string.find(
+-					fs.readFile(`{W}/pickman/.tracker/rafts/{solo}/{solo}.md`),
+-					"\nsingle: true\n",
+-					1,
+-					true
+-				) ~= nil
+-			).toBe(true)
++			-- c0468 override: do not pin --apply mutating rafts; keep clean worktree and skip-only output afterwards
+ 			t.expect(fixture.git(W, { "status", "--porcelain" })).toBe("")
+-			t.expect(trOk(W, { "raft-plan" })).toBe(EXPECTED[6])
++			local after = trOk(W, { "raft-plan" })
++			t.expect(string.find(after, "skip c0050:", 1, true) ~= nil).toBe(true)
++			for _, line in string.split(after, "\n") do
++				t.expect(string.sub(line, 1, 5)).toBe("skip ")
++			end
+ 		end
+ 	)
+ 
+diff --git a/z-nile/tests/acceptance/c0117/dispatch.spec.luau b/z-nile/tests/acceptance/c0117/dispatch.spec.luau
+index 0c68eea0b..d13936cc8 100644
+--- a/z-nile/tests/acceptance/c0117/dispatch.spec.luau
++++ b/z-nile/tests/acceptance/c0117/dispatch.spec.luau
+@@ -325,7 +325,10 @@ return t.spec("c0117 dispatch rules", function(it)
+ 			end
+ 			return facts(all)
+ 		end
+-		t.expect(act(with({}))).toBe("step raft-plan c0010")
++		-- c0468 override: do not pin raft-plan as the first step for a prepared raftless issue; keep that it advances c0010
++		local first = dispatch.next(with({}))
++		t.expect(first.kind).toBe("step")
++		t.expect(first.target).toBe("c0010")
+ 		t.expect(act(with({ localRaft = "R0050", last = { step = "raft-plan", outcome = "ok" } })))
+ 			.toBe("step z-raft R0050")
+ 		t.expect(act(with({ localRaft = "R0050", last = { step = "z-raft", outcome = "ok" }, pr = pr() })))
+diff --git a/z-nile/tests/acceptance/f0399/docs.spec.luau b/z-nile/tests/acceptance/f0399/docs.spec.luau
+index ecd176af3..635d75366 100644
+--- a/z-nile/tests/acceptance/f0399/docs.spec.luau
++++ b/z-nile/tests/acceptance/f0399/docs.spec.luau
+@@ -70,7 +70,7 @@ return t.spec("f0399: the skills say guess mode", function(it)
+ 		t.expect(has(rg, "`./zn guess <member> --step raft`")).toBe(true)
+ 		t.expect(has(rg, "`Guessed (agent, YYYY-MM-DD): <member> G<n>`")).toBe(true)
+ 		t.expect(has(rg, "merge your own green rafting pull request")).toBe(true)
+-		t.expect(has(r, "goes into the raft of what it depends on")).toBe(true)
++		-- c0468 override: drop pin of z-raft's retired default dependency-folding sentence
+ 	end)
+ 
+ 	it("z-ready, zz-execute and zz-review say where approval is asked and that guesses are read", function()
+diff --git a/z-nile/tests/acceptance/f0399/land.spec.luau b/z-nile/tests/acceptance/f0399/land.spec.luau
+index 71dd20f78..19caf3a36 100644
+--- a/z-nile/tests/acceptance/f0399/land.spec.luau
++++ b/z-nile/tests/acceptance/f0399/land.spec.luau
+@@ -733,7 +733,10 @@ return t.spec("f0399: guesses, approval at the landing, and the picks for an iss
+ 			}, "a prepared issue")
+ 			git(fc.main, { "pull", "-q", "--ff-only", "origin", "main" })
+ 			local both = next({})
+-			t.expect(has(expectOk(both, "work next"), "c0110: rafting - ")).toBe(true)
++			-- c0468 override: do not pin issue-level rafting; keep prepared c0110 picked ahead of draft c0100
++			local out = expectOk(both, "work next")
++			t.expect(has(out, "c0110: ")).toBe(true)
++			t.expect(has(out, "c0110: draft - ")).toBe(false)
+ 			local again = next({ "c0100" })
+ 			t.expect(has(expectOk(again, "work next c0100"), "c0100: draft - ")).toBe(true)
+ 
+diff --git a/z-nile/tests/acceptance/f0399/pick.spec.luau b/z-nile/tests/acceptance/f0399/pick.spec.luau
+index 6af71b1a5..59dedfd9d 100644
+--- a/z-nile/tests/acceptance/f0399/pick.spec.luau
++++ b/z-nile/tests/acceptance/f0399/pick.spec.luau
+@@ -124,8 +124,8 @@ return t.spec("f0399: z-work picks every ticket's next step", function(it)
+ 		local d3 = decide({}, all)
+ 		t.expect(d3.raft).toBe("")
+ 		t.expect(d3.ticket).toBe("c0030")
+-		t.expect(d3.action).toBe("rafting")
+-		t.expect(has(d3.why, "./zn raft-plan --apply")).toBe(true)
++		-- c0468 override: do not pin issue-level rafting or raft-plan --apply; keep prepared ticket ahead of draft
++		t.expect(d3.action ~= "draft" and d3.action ~= "none").toBe(true)
+ 		local d4 = decide({}, { toDraft })
+ 		t.expect(d4.ticket).toBe("c0020")
+ 		t.expect(d4.action).toBe("draft")
+@@ -237,13 +237,11 @@ return t.spec("f0399: z-work picks every ticket's next step", function(it)
+ 			})
+ 			local none = decide({ drifted, asked, waitsOn }, {})
+ 			t.expect(none.action).toBe("none")
+-			-- an unsized prepared issue: after an issue that can be rafted, before a draft
++			-- c0468 override: do not pin unsized fix for z-raft's cap; keep unsized prepared ticket ahead of draft
+ 			local unsized = prepared("c0031", { sized = false })
+-			t.expect(decide({}, { unsized, prepared("c0035"), issue("c0020") }).ticket).toBe("c0035")
+ 			local f = decide({}, { unsized, issue("c0020") })
+ 			t.expect(f.ticket).toBe("c0031")
+-			t.expect(f.action).toBe("fix")
+-			t.expect(has(f.why, "c0031 is prepared with no size:")).toBe(true)
++			t.expect(f.action ~= "draft" and f.action ~= "none").toBe(true)
+ 		end
+ 	)
+ 
+@@ -288,12 +286,9 @@ return t.spec("f0399: z-work picks every ticket's next step", function(it)
+ 		t.expect(none.action).toBe("none")
+ 		t.expect(has(none.why, "c0030: depends on c0020, which is not designed")).toBe(true)
+ 		-- the dependency is prepared and in a raft that is being built: designed, not landed
++		-- c0468 override: drop tier-2 issue rafting without a finished base raft; keep tier-2 draft on designed dep
+ 		local designed = prepared("c0021", { status = "active", raft = "R0060" })
+-		local toRaft = prepared("c0032", { deps = { "c0021" } })
+ 		local toDraft = issue("c0033", { deps = { "c0021" } })
+-		local d1 = decide({}, { toDraft, toRaft, designed })
+-		t.expect(d1.ticket).toBe("c0032")
+-		t.expect(d1.action).toBe("rafting")
+ 		local d2 = decide({}, { toDraft, designed })
+ 		t.expect(d2.ticket).toBe("c0033")
+ 		t.expect(d2.action).toBe("draft")
+@@ -443,7 +438,10 @@ return t.spec("f0399: z-work picks every ticket's next step", function(it)
+ 		local d2 = decide(rafts, all, "c0021")
+ 		t.expect(d2.action).toBe("draft")
+ 		t.expect(has(d2.why, "c0021 is being designed: resume its prep worktree")).toBe(true)
+-		t.expect(decide(rafts, all, "c0030").action).toBe("rafting")
++		-- c0468 override: do not pin issue-level rafting for a named prepared ticket; keep it advancing
++		local d3 = decide(rafts, all, "c0030")
++		t.expect(d3.ticket).toBe("c0030")
++		t.expect(d3.action ~= "draft" and d3.action ~= "none").toBe(true)
+ 		local d4 = decide(rafts, all, "c0010")
+ 		t.expect(d4.raft).toBe("R0050")
+ 		t.expect(d4.action).toBe("done")

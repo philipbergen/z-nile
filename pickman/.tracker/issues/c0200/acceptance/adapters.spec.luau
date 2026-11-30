@@ -1,0 +1,72 @@
+--!strict
+-- c0200 AC3: fakeengine serves @game/ReplicatedStorage/Arcade/Logic/Travel as @arcade/Logic/Travel,
+-- rejects the deleted @game/ReplicatedStorage/Shared/Logic/Travel path, and runs the real Starts, LobbyView,
+-- and Returns sources from the built places on arcade's Travel.
+local Travel = require("@arcade/Logic/Travel")
+local fake = require("@tests/lib/fakeengine")
+local place = require("@tests/lib/place")
+local t = require("@tests/lib/t")
+
+local lobbyPlace = place.load("lobby.project.json")
+local gamePlace = place.load()
+
+local function sourceOf(root: any, path: { string }): string
+	local node: any = root
+	for _, name in path do
+		node = node and node:FindFirstChild(name)
+	end
+	assert(node, `no {table.concat(path, ".")}`)
+	return node.Source
+end
+
+local REQ = "req" .. "uire"
+
+return t.spec("c0200 adapters on arcade Travel", function(it)
+	it("fakeengine resolves arcade Travel and rejects the deleted shared path", function()
+		local s = fake.server(lobbyPlace, { GamePlaceId = 1234 })
+		local loaded = s.boot(
+			`local T = {REQ}("@game/ReplicatedStorage/Arcade/Logic/Travel")\nreturn \{ start = function() end, T = T \}`
+		)
+		t.expect(loaded.T).toBe(Travel)
+
+		local ok, err = pcall(function()
+			s.boot(
+				`local T = {REQ}("@game/ReplicatedStorage/Shared/Logic/Travel")\nreturn \{ start = function() end, T = T \}`
+			)
+		end)
+		t.expect(ok).toBe(false)
+		t.expect(string.find(tostring(err), "Shared/Logic/Travel", 1, true) ~= nil).toBe(true)
+	end)
+
+	it("Starts, LobbyView and Returns run on arcade Travel", function()
+		local p = fake.player(42)
+		local s = fake.server(lobbyPlace, { GamePlaceId = 777 })
+		s.here(p)
+		s.boot(sourceOf(lobbyPlace, { "ServerScriptService", "Lobby", "Starts" }))
+		s.engine.mode = "error"
+		s.press(p)
+		t.expect(#s.engine.calls).toBe(1)
+		t.expect(s.engine.calls[1].destination).toBe(777)
+		s.tick(Travel.DEFAULT.coolSeconds)
+		s.engine.mode = "ok"
+		s.press(p)
+		t.expect(#s.engine.calls).toBe(2)
+
+		local c = fake.client(lobbyPlace)
+		c.boot(sourceOf(lobbyPlace, { "StarterPlayer", "StarterPlayerScripts", "Lobby", "LobbyView" }))
+		c.status("going", true)
+		t.expect(c.find("Start").Text).toBe("STARTING...")
+		c.status("idle", true)
+		t.expect(c.find("Start").Text).toBe("START GAME")
+
+		local g = fake.server(gamePlace, { LobbyPlaceId = 4242 })
+		local p2 = fake.player(43)
+		g.here(p2)
+		g.boot(sourceOf(gamePlace, { "ServerScriptService", "Server", "Returns" }), function(): boolean
+			return true
+		end)
+		g.fire("ToLobby", p2)
+		t.expect(#g.engine.calls).toBe(1)
+		t.expect(g.engine.calls[1].destination).toBe(4242)
+	end)
+end)

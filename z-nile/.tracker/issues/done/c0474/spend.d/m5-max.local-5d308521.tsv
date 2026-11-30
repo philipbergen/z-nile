@@ -1,0 +1,91 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-29 21:41	1 spec	0	0	test			3.845	17.250		3.845	tokens,ai
+2026-11-29 21:41	1 spec	0	0	test			1.020	0.650		1.020	tokens,ai
+2026-11-29 21:41	1 spec	0	0	test			1.012	0.610		1.012	tokens,ai
+2026-11-29 21:41	1 spec	0	0	test			1.212	0.690		1.212	tokens,ai
+2026-11-29 21:41	3 specs	0	0	test			1.421	0.960		1.421	tokens,ai
+2026-11-29 21:44	1 spec	0	0	test			1.221	0.660		1.221	tokens,ai
+2026-11-29 21:48	1 spec	0	0	test			1.214	0.670		1.214	tokens,ai
+2026-11-29 21:48	1 spec	0	0	test			1.217	0.660		1.217	tokens,ai
+2026-11-29 21:48	1 spec	0	0	test			1.018	0.640		1.018	tokens,ai
+2026-11-29 21:48	1 spec	0	0	test			1.217	0.700		1.217	tokens,ai
+2026-11-29 21:48	3 specs	0	0	test			1.212	0.990		1.212	tokens,ai
+2026-11-29 21:51	1 spec	0	0	test			1.218	0.660		1.218	tokens,ai
+2026-11-29 21:51	1 spec	0	0	test			1.219	0.670		1.219	tokens,ai
+2026-11-29 21:51	1 spec	0	0	test			1.021	0.640		1.021	tokens,ai
+2026-11-29 21:51	1 spec	0	0	test			1.214	0.710		1.214	tokens,ai
+2026-11-29 21:51	3 specs	0	0	test			1.221	0.990		1.221	tokens,ai
+2026-11-29 21:51	affected	0	0	test			5.289	65.500		5.289	tokens,ai
+2026-11-29 21:54	affected	0	0	test			139.520	591.770		139.520	tokens,ai
+2026-11-29 21:57	2 specs	0	0	test			120.949	147.320		120.949	tokens,ai
+2026-11-29 22:02	affected	0	0	test			148.728	653.620		148.728	tokens,ai
+2026-11-29 21:44	2 runs	0	0	other			0.409	0.050			tokens,ai
+2026-11-29 22:03	c0474: cost optimal gemini lineup and zero xhigh	719	601	build							tokens,wall,cpu,ai
+2026-11-29 22:04	1 spec	0	0	test			1.412	0.830		1.412	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.219	0.810		1.219	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.214	0.790		1.214	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.221	0.850		1.221	tokens,ai
+2026-11-29 22:04	3 specs	0	0	test			1.423	1.140		1.423	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.221	0.770		1.221	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.424	0.810		1.424	tokens,ai
+2026-11-29 22:04	1 spec	0	0	test			1.217	0.800		1.217	tokens,ai
+2026-11-29 22:05	1 spec	0	0	test			1.411	0.870		1.411	tokens,ai
+2026-11-29 22:05	3 specs	0	0	test			1.425	1.150		1.425	tokens,ai
+2026-11-29 22:07	64 specs	0	0	test			146.302	622.600		146.302	tokens,ai
+2026-11-29 22:07	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-29 22:11	affected	0	0	test			158.523	704.390		158.523	tokens,ai
+2026-11-29 22:11	1 spec	0	0	test			1.247	0.800		1.247	tokens,ai
+2026-11-29 22:11	1 spec	0	0	test			1.445	0.840		1.445	tokens,ai
+2026-11-29 22:11	1 spec	0	0	test			1.442	0.860		1.442	tokens,ai
+2026-11-29 22:12	1 spec	0	0	test			1.441	0.870		1.441	tokens,ai
+2026-11-29 22:12	3 specs	0	0	test			1.646	1.230		1.646	tokens,ai
+2026-11-29 22:12	1 spec	0	0	test			1.648	1.080		1.648	tokens,ai
+2026-11-29 22:13	R0164: record final verification and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-11-29 22:14	1 spec	0	0	test			1.430	0.880		1.430	tokens,ai
+2026-11-29 22:14	1 spec	0	0	test			1.233	0.830		1.233	tokens,ai
+2026-11-29 22:14	1 spec	0	0	test			1.444	0.830		1.444	tokens,ai
+2026-11-29 22:14	1 spec	0	0	test			1.430	0.920		1.430	tokens,ai
+2026-11-29 22:14	3 specs	0	0	test			1.666	1.200		1.666	tokens,ai
+2026-11-29 22:14	1 spec	0	0	test			1.244	0.800		1.244	tokens,ai
+2026-11-29 22:14	1 spec	0	0	test			1.240	0.840		1.240	tokens,ai
+2026-11-29 22:14	1 spec	0	0	test			1.433	0.890		1.433	tokens,ai
+2026-11-29 22:14	1 spec	0	0	test			1.457	0.890		1.457	tokens,ai
+2026-11-29 22:14	3 specs	0	0	test			1.445	1.200		1.445	tokens,ai
+2026-11-29 22:27	affected	0	0	test			152.489	692.570		152.489	tokens,ai
+2026-11-29 22:34	1 spec	0	0	test			1.237	0.780		1.237	tokens,ai
+2026-11-29 22:34	1 spec	0	0	test			1.230	0.790		1.230	tokens,ai
+2026-11-29 22:34	1 spec	0	0	test			1.240	0.780		1.240	tokens,ai
+2026-11-29 22:35	1 spec	0	0	test			1.443	0.870		1.443	tokens,ai
+2026-11-29 22:35	3 specs	0	0	test			2.070	1.370		2.070	tokens,ai
+2026-11-29 22:35	1 spec	0	0	test			1.420	0.870		1.420	tokens,ai
+2026-11-29 22:35	1 spec	0	0	test			1.239	0.840		1.239	tokens,ai
+2026-11-29 22:36	1 spec	0	0	test			1.232	0.830		1.232	tokens,ai
+2026-11-29 22:36	1 spec	0	0	test			1.443	0.920		1.443	tokens,ai
+2026-11-29 22:40	3 specs	0	0	test			1.650	1.190		1.650	tokens,ai
+2026-11-29 22:44	1 spec	0	0	test			1.234	0.810		1.234	tokens,ai
+2026-11-29 22:45	1 spec	0	0	test			1.455	0.890		1.455	tokens,ai
+2026-11-29 22:45	1 spec	0	0	test			1.239	0.830		1.239	tokens,ai
+2026-11-29 22:46	1 spec	0	0	test			1.449	0.920		1.449	tokens,ai
+2026-11-29 22:46	3 specs	0	0	test			1.642	1.280		1.642	tokens,ai
+2026-11-29 22:50	affected	0	0	test			147.974	669.830		147.974	tokens,ai
+2026-11-29 22:50	1 spec	0	0	test			1.230	0.820		1.230	tokens,ai
+2026-11-29 22:53	1 spec	0	0	test			1.444	0.850		1.444	tokens,ai
+2026-11-29 22:53	1 spec	0	0	test			1.234	0.830		1.234	tokens,ai
+2026-11-29 22:53	1 spec	0	0	test			1.442	0.880		1.442	tokens,ai
+2026-11-29 22:56	3 specs	0	0	test			1.429	1.150		1.429	tokens,ai
+2026-11-29 22:56	1 spec	0	0	test			1.438	1.050		1.438	tokens,ai
+2026-11-29 22:58	R0164: final-review-001	0	0	code-review		gemini-4-argon-high					tokens,wall,cpu,ai
+2026-11-30 04:09	1 spec	0	0	test			1.218	0.770		1.218	tokens,ai
+2026-11-30 04:09	1 spec	0	0	test			1.020	0.760		1.020	tokens,ai
+2026-11-30 04:09	1 spec	0	0	test			1.019	0.720		1.019	tokens,ai
+2026-11-30 04:09	1 spec	0	0	test			1.220	0.800		1.220	tokens,ai
+2026-11-30 04:09	3 specs	0	0	test			1.218	1.080		1.218	tokens,ai
+2026-11-30 04:22	affected	0	0	test			151.953	680.530		151.953	tokens,ai
+2026-11-30 04:22	1 spec	0	0	test			1.211	0.760		1.211	tokens,ai
+2026-11-30 04:23	1 spec	0	0	test			1.220	0.790		1.220	tokens,ai
+2026-11-30 04:23	1 spec	0	0	test			1.010	0.750		1.010	tokens,ai
+2026-11-30 04:23	1 spec	0	0	test			1.220	0.870		1.220	tokens,ai
+2026-11-30 04:23	3 specs	0	0	test			1.417	1.160		1.417	tokens,ai
+2026-11-30 04:23	1 spec	0	0	test			1.420	0.980		1.420	tokens,ai
+2026-11-30 04:26	affected	0	0	test			153.868	689.460		153.868	tokens,ai
+2026-11-30 04:26	R0164: bind c0474	690	569	deliver	15064470	gemini-4-neon-medium					wall,cpu,ai
