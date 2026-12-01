@@ -86,7 +86,10 @@ return t.spec("c0117 dispatch rules", function(it)
 				t.expect(dispatch.step(name).kind).toBe("model")
 			end
 			for _, name in fs.readDir(`{TOP}/z-nile/skills`) do
-				if fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`) then
+				if
+					fs.isDir(`{TOP}/z-nile/skills/{name}`)
+					and fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`)
+				then
 					local ok, e = pcall(dispatch.step, name)
 					-- f0423 override: z-approve is run by the person (like z-work) and is never a dispatch step
 					t.expect(

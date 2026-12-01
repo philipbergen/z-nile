@@ -122,7 +122,7 @@ return t.spec("c0117 git and gh wrapper", function(it)
 			for _, root in { "z-nile/skills", "pickman/skills" } do
 				for _, name in fs.readDir(`{TOP}/{root}`) do
 					local path = `{TOP}/{root}/{name}/SKILL.md`
-					if fs.isFile(path) then
+					if fs.isDir(`{TOP}/{root}/{name}`) and fs.isFile(path) then
 						for cmd, sub in string.gmatch(fs.readFile(path), "`gh ([a-z]+) ([a-z%-]+)") do
 							seen += 1
 							if not (cmd == "pr" and sub == "merge") then

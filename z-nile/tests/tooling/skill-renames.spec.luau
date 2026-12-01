@@ -69,7 +69,9 @@ return t.spec("c0436: z-idea and z-code, with aliases for the old names", functi
 				},
 			},
 			problems = {},
-		}
+			-- c0455 override: z-idea/b is cited only by R0010 in this fixture
+			legacy = "z-idea/b\n",
+		} :: any
 		t.expect(lessons.check(tree)).toEqual({})
 		t.expect(lessons.sources(tree.items)["z-idea/b"] ~= nil).toBe(true)
 	end)

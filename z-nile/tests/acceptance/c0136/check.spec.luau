@@ -57,7 +57,9 @@ local function tree(items: { lessons.Item }): lessons.Tree
 		},
 		items = items,
 		problems = {},
-	}
+		-- c0455 override: fixture lessons carry a legacy line so single-item step-attribution cases test step rules
+		legacy = "z-design/a\nz-idea/b\nzz-test/c\nz-design/design-only\nzz-execute/build-only\nz-raft/build-only\nzz-test/build-only\nzz-review/build-only\n",
+	} :: any
 end
 
 local FULL = review({
@@ -475,7 +477,9 @@ return t.spec("c0136 a lesson is filed under the step that erred", function(it)
 				},
 			},
 			problems = {},
-		})
+			-- c0455 override: fixture lesson carries a legacy line
+			legacy = "testing/x\n",
+		} :: any)
 		t.expect(problems).toEqual({})
 	end)
 	it(

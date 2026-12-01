@@ -41,6 +41,8 @@ local SEED: { [string]: string } = {
 		"Read it twice; see zz-test/pin-inputs.",
 		"user 2026-10-20: read it twice"
 	),
+	-- c0455 override: single-item and from: fixture lessons carry legacy lines so --check tests harvest rules
+	["z-nile/skills/legacy-lessons.txt"] = "zz-test/pin-inputs\nz-design/lifetimes\nzz-review/both-kinds\n",
 	-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout), every item path in this seed
 	["pickman/.tracker/rafts/R0010/design-review-001.md"] = review("F1", "F2", "F3"),
 	["pickman/.tracker/rafts/R0010/review-001.md"] = review("F1", "F2"),

@@ -129,6 +129,8 @@ return t.spec("c0115 lessons live in the skills' real folders", function(it)
 			["z-nile/skills/zz-test/lessons/pin.md"] = lesson("Are the inputs pinned?"),
 			["pickman/skills/pickman-play/SKILL.md"] = doc("pickman-play"),
 			["pickman/skills/pickman-play/lessons/feel.md"] = lesson("Does it feel fair?"),
+			-- c0455 override: both lessons are cited only by R0010 in this fixture
+			["z-nile/skills/legacy-lessons.txt"] = "zz-test/pin\npickman-play/feel\n",
 			["pickman/.tracker/rafts/R0010/design-review-001.md"] = "# Review 001\n\n### F1 [low] a\n\n### F2 [low] b\n\nVerdict: changes\n",
 			["pickman/.tracker/rafts/R0010/harvest.md"] = "- design-review-001 F1: zz-test/pin\n- design-review-001 F2: pickman-play/feel\n",
 		}, { noLessons = true }) -- fixtures copy the real lessons (G7); this one counts its own

@@ -128,6 +128,9 @@ return t.spec("c0116 recombine moves members between backlog rafts and retires a
 		seed["pickman/.tracker/rafts/R0150/design-review-001.md"] = REVIEW
 		seed["pickman/.tracker/rafts/R0150/harvest.md"] =
 			"# Harvest: R0150\n- design-review-001 F1: zz-test/demo\n"
+		-- c0455 override: demo needs a second citing item so R0150 losing its harvest still fails staging
+		seed["pickman/.tracker/issues/c0011/review-001.md"] = REVIEW
+		seed["pickman/.tracker/issues/c0011/harvest.md"] = "# Harvest: c0011\n- review-001 F1: zz-test/demo\n"
 		seed["z-nile/skills/zz-test/lessons/demo.md"] = LESSON
 		-- a folder in retired/ that recombine did not make (no retired: line)
 		seed["pickman/.tracker/rafts/retired/R0160/R0160.md"] =

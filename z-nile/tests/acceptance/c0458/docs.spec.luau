@@ -65,7 +65,10 @@ return t.spec("c0458: the skills carry the collapsed reviews", function(it)
 			-- every skill, the README and AGENTS.md: no `--mode <list>` names code or stream, in any order or spelling
 			local paths: { string } = { "z-nile/README.md", "AGENTS.md" }
 			for _, name in fs.readDir(`{TOP}/z-nile/skills`) do
-				if fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`) then
+				if
+					fs.isDir(`{TOP}/z-nile/skills/{name}`)
+					and fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`)
+				then
 					table.insert(paths, `z-nile/skills/{name}/SKILL.md`)
 				end
 			end
