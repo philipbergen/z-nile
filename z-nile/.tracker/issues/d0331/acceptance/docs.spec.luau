@@ -38,7 +38,7 @@ return t.spec("d0331 the skills on a main that moved", function(it)
 		t.expect(
 			has(
 				text,
-				"`./zn restack <R-id>` rebases the layers above a change. Layer 1 only has to sit on a commit of `main`: `main` moving past it is no reason to restack, and `./zn done` merges the stack onto the newest `main` itself."
+				"`--abort` restores the layers not yet pushed and leaves the pushed ones). Layer 1 only has to sit on a commit of `main`: `main` moving past it is no reason to restack, and `./zn done` merges the stack onto the newest `main` itself."
 			)
 		).toBe(true)
 	end)

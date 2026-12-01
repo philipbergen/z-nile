@@ -35,15 +35,11 @@ MUTANTS = {
     "done-retry-any-failure": (S, "\tif not mainMoved then\n\t\treturn \"failed\"\n\tend", "", "retry"),
     "done-conflict-no-restack": (S, "does not merge onto main: ./zn restack {raftId}, resolve", "does not merge onto main: resolve", "done-moved"),
     "done-red-no-restack": (S, "return `. If main moved under the stack: ./zn restack {raftId}`", 'return ""', "done-moved"),
-    "restack-stays-on-layer": (M, "\t\t\t\tsh.git({ \"reset\", \"--hard\", before })\n\t\t\t\tif back ~= \"\" then\n\t\t\t\t\tsh.git({ \"switch\", \"--quiet\", back })\n\t\t\t\tend\n\t\t\t\tfail(stack.restackUnpushed", "\t\t\t\tsh.git({ \"reset\", \"--hard\", before })\n\t\t\t\tfail(stack.restackUnpushed", "restack-push"),
-    "restack-leaves-local": (M, "\t\t\t\tsh.git({ \"reset\", \"--hard\", before })\n\t\t\t\tif back ~= \"\" then\n\t\t\t\t\tsh.git({ \"switch\", \"--quiet\", back })\n\t\t\t\tend\n\t\t\t\tfail(stack.restackUnpushed", "\t\t\t\tif back ~= \"\" then\n\t\t\t\t\tsh.git({ \"switch\", \"--quiet\", back })\n\t\t\t\tend\n\t\t\t\tfail(stack.restackUnpushed", "restack-push"),
-    "restack-names-only-rejected": (M, "if other.position >= layer.position then", "if other.position == layer.position then", "restack-push"),
     "done-moved-always": (M, "stack.doneRetry(now ~= mergedOnto, attempt, #unrestored == 0)", "stack.doneRetry(true, attempt, #unrestored == 0)", "done-moved"),
     "done-merged-onto-once": (M, 'local mergedOnto = layergit.shaOf(baseRef) or ""', 'local mergedOnto = sh.git({ "merge-base", land, layergit.shaOf(baseRef) or "" })', "done-moved"),
     "done-rows-dropped": (M, "lostRows = attemptRows", "lostRows = {}", "done-moved"),
     "done-landed-unchecked": (M, 'if now == sh.git({ "rev-parse", "HEAD" }) then', "if false then", "done-push"),
     "done-lost-as-moved": (S, 'if not basesRestored then\n\t\treturn "lost"', 'if not basesRestored then\n\t\treturn "moved"', "done-push retry"),
-    "restack-unnamed": (S, "the push of {layers[1] or \"?\"} was rejected; not pushed:", "a push was rejected:", "restack-push"),
 }
 
 def main():

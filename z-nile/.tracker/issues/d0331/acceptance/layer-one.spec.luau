@@ -202,7 +202,7 @@ return t.spec("d0331 layer 1 is judged against where it left main", function(it)
 		function()
 			mainMoves(3)
 			local moved = zn(wt, { "work", "next", "R0010" })
-			if has(moved, "restack") or has(moved, "./zn finish") or not has(moved, "code review") then
+			if has(moved, "restack") or has(moved, "./zn finish") or not has(moved, "./zn trace R0010") then
 				error(`work next after main moved: {moved}`)
 			end
 			git(f.other, { "fetch", "-q", "origin" })

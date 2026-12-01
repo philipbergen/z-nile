@@ -54,8 +54,8 @@ check "AC7: done stops after nine attempts lost to a moving main, rolled back an
   'AC7: main moves once and origin then rejects the push for another reason: two gates, then the push refusal, not nine'
 check "AC8: a red gate on the merged tree and a merge conflict with main each refuse naming ./zn restack and leave the layer as it was" \
   cases done-moved 'AC8: a red gate on the merged tree and a merge conflict both refuse naming ./zn restack, and leave the layer as it was'
-check "AC9: a restack whose push of one layer is rejected names that layer and every layer above it as not pushed, leaves the local layer as origin has it, returns to its branch, and the next restack repairs the remote stack" \
-  cases restack-push --run 'AC9: the rejected layer is named as not pushed, the command fails, and the worktree is back on its branch' \
+check "AC9: a restack whose push of one layer is refused follows d0434 (names the layer and above as not pushed, leaves lower pushed layers pushed, --abort restores unpushed local layers, and the next restack repairs the remote stack)" \
+  cases restack-push --run 'AC9: the rejected layer is named as not pushed, the command fails, and --abort restores the unpushed local layer while keeping pushed layers' \
   'AC9: the next restack puts layer 3 on layer 2 on layer 1 on origin, each still one finish commit'
 check "AC10: zz-execute's Phase 5, zz-rules' Items and zz-review's final mode say a moved main needs no restack and when a restack is needed" \
   lune run tests/run -- "$A/docs.spec.luau"

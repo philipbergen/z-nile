@@ -206,7 +206,10 @@ return t.spec("d0331: layer 1 of a raft built on a raft that landed", function(i
 			local stopped = tr(wtR, { "restack", "R0020" })
 			fs.removeFile(`{f.base}/reject`)
 			t.expect(stopped.ok).toBe(false)
-			t.expect(has(say(stopped), "not pushed: R0020/1/f0030")).toBe(true)
+			t.expect(has(say(stopped), "the push of R0020/1/f0030 was refused")).toBe(true)
+			t.expect(has(say(stopped), "R0020/1/f0030 and the layers above it were not pushed")).toBe(true)
+			-- d0434: --abort puts the unpushed local layer back onto the older base while origin/R0020/base stays at newBase
+			zn(wtR, { "restack", "R0020", "--abort" })
 			git(wtR, { "fetch", "-q", "origin" })
 			local newBase = git(wtR, { "rev-parse", "origin/R0020/base" })
 			t.expect(newBase ~= oldBase).toBe(true)
