@@ -10,3 +10,8 @@
 - design-review-001 F8 (erred z-design): z-design/spec-design-correspondence
 - design-review-001 F9 (erred z-design): z-design/touched-paths-exist
 - design-review-001 F10 (erred zz-test, upstream z-design): zz-test/dry-run-promoted-specs-under-the-guard-scan
+- design-review-002 F1 (erred z-design, upstream zz-review): one-off: fixed `.trackers/<project>/.luaurc` `@arcade` target to `../../arcade/src/shared` and switched AC8 alias probe to `lune run` inside `f.main`
+- design-review-002 F2 (erred zz-test, upstream z-design): z-design/spec-design-correspondence
+- design-review-002 F3 (erred zz-review): zz-review/sequestration-reference-not-a-ref
+- design-review-002 F4 (erred z-design): z-design/confirm-overrides-with-a-suite-run
+- design-review-002 F5 (erred z-design): z-design/touched-paths-exist

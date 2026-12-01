@@ -15,6 +15,12 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 
+local function issueDoc(problem: string): string
+	return "---\nid: c0010\ntype: chore\ntitle: era one\nslug: era-one\nraft:\ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-10-01\nstatus: new-a-b-c\n---\n\n# c0010\n\n## Problem\n"
+		.. problem
+		.. "\n\n## Non-goals\nnone\n\n## Solution\nEra 1 captured solution.\n"
+end
+
 return t.spec("Go host unification, meta-architecture, history compatibility, and docs", function(it)
 	it(
 		"AC4: Go host uses .trackers folder, reserves next/watch-passed, and supports .trackers/<project> ZN_CWD",
@@ -55,14 +61,17 @@ return t.spec("Go host unification, meta-architecture, history compatibility, an
 			local f = trackerfix.new("c0489-history-three-eras", {
 				["z-nile/projects.toml"] = 'retired = []\n\n[[project]]\nname = "pickman"\nroot = "tracker"\n',
 				["tracker/next"] = "issue 11 seed\nraft 1 seed\n",
-				["tracker/issues/c0010/c0010.md"] = "---\nid: c0010\ntype: chore\ntitle: era one\nslug: era-one\nraft:\ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-10-01\nstatus: new-a-b-c\n---\n\n# c0010\n\n## Problem\nEra 1 captured problem.\n\n## Non-goals\nnone\n\n## Solution\nEra 1 captured solution.\n",
+				["tracker/compaction.txt"] = "# compaction\nc0099 c0097\n",
+				["tracker/issues/c0010/c0010.md"] = issueDoc("Era 1 captured problem."),
 			})
-			-- Era 2: move tracker/ -> pickman/.tracker/
+			-- Era 2: move tracker/ -> pickman/.tracker/, rename compaction.txt via git mv, and edit c0010.md
 			fs.writeDir(`{f.main}/pickman/.tracker/issues/c0010`)
 			fixture.git(
 				f.main,
 				{ "mv", "tracker/issues/c0010/c0010.md", "pickman/.tracker/issues/c0010/c0010.md" }
 			)
+			fixture.git(f.main, { "mv", "tracker/compaction.txt", "z-nile/compaction.txt" })
+			fs.writeFile(`{f.main}/pickman/.tracker/issues/c0010/c0010.md`, issueDoc("Era 2 edited problem."))
 			fs.writeFile(
 				`{f.main}/z-nile/projects.toml`,
 				'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
@@ -71,11 +80,16 @@ return t.spec("Go host unification, meta-architecture, history compatibility, an
 			fs.writeFile(`{f.main}/tracker/next`, "moved to z-nile/next\n")
 			fixture.git(f.main, { "add", "-A" })
 			fixture.git(f.main, { "commit", "-q", "-m", "era 2 move" })
-			-- Era 3: move pickman/.tracker/ -> .trackers/pickman/ and add .trackers/compaction.txt
+			-- Era 3: move pickman/.tracker/ -> .trackers/pickman/, rename compaction.txt via git mv, and edit c0010.md
 			fs.writeDir(`{f.main}/.trackers/pickman/issues/c0010`)
 			fixture.git(
 				f.main,
 				{ "mv", "pickman/.tracker/issues/c0010/c0010.md", ".trackers/pickman/issues/c0010/c0010.md" }
+			)
+			fixture.git(f.main, { "mv", "z-nile/compaction.txt", ".trackers/compaction.txt" })
+			fs.writeFile(
+				`{f.main}/.trackers/pickman/issues/c0010/c0010.md`,
+				issueDoc("Era 3 edited problem.")
 			)
 			fs.writeFile(
 				`{f.main}/z-nile/projects.toml`,
@@ -83,18 +97,29 @@ return t.spec("Go host unification, meta-architecture, history compatibility, an
 			)
 			fs.writeFile(`{f.main}/.trackers/next`, "issue 11 era3\nraft 1 era3\n")
 			fs.writeFile(`{f.main}/z-nile/next`, "moved to .trackers/next\n")
-			fs.writeFile(`{f.main}/.trackers/compaction.txt`, "# compaction\nc0099 -> c0010\n")
 			fixture.git(f.main, { "add", "-A" })
 			fixture.git(f.main, { "commit", "-q", "-m", "era 3 move" })
 			fixture.git(f.main, { "push", "-q", "origin", "main" })
-			-- Trail/capture follows c0010 back across all three eras to its Era 1 capture
+			-- Trail/capture walks across all 3 eras (through Era 2 and Era 3 edits) back to Era 1 with zero cut warnings
 			local cap = trackerfix.tr(f, f.main, { "capture", "c0010" })
 			t.expect(cap.ok).toBe(true)
 			t.expect(has(cap.stdout, "Era 1 captured problem.")).toBe(true)
-			-- .trackers/compaction.txt is read by ids.MAP_FILES (old id c0099 -> c0010)
-			local found = trackerfix.tr(f, f.main, { "find", "c0099" })
-			t.expect(found.ok).toBe(true)
-			t.expect(has(found.stdout, ".trackers/pickman/issues/c0010")).toBe(true)
+			t.expect(has(cap.stdout, "Era 3 edited problem.")).toBe(false)
+			t.expect(has(cap.stdout .. cap.stderr, "not followed")).toBe(false)
+			-- Content edit to .trackers/compaction.txt renaming c0098 -> c0010 cuts trail via ids.MAP_FILES
+			fs.writeFile(`{f.main}/.trackers/compaction.txt`, "# compaction\nc0099 c0097\nc0098 c0010\n")
+			fs.writeFile(
+				`{f.main}/.trackers/pickman/issues/c0010/c0010.md`,
+				issueDoc("Era 4 post-compaction problem.")
+			)
+			fixture.git(f.main, { "add", "-A" })
+			fixture.git(f.main, { "commit", "-q", "-m", "compact c0098 -> c0010" })
+			fixture.git(f.main, { "push", "-q", "origin", "main" })
+			local capCut = trackerfix.tr(f, f.main, { "capture", "c0010" })
+			t.expect(capCut.ok).toBe(true)
+			t.expect(has(capCut.stdout, "Era 4 post-compaction problem.")).toBe(true)
+			t.expect(has(capCut.stdout, "Era 1 captured problem.")).toBe(false)
+			t.expect(has(capCut.stdout .. capCut.stderr, ".trackers/compaction.txt")).toBe(true)
 			-- Audit refuses resurrected file under retired pickman/.tracker/
 			fs.writeDir(`{f.main}/pickman/.tracker/issues/c0098`)
 			fs.writeFile(

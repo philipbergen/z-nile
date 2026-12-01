@@ -7,49 +7,50 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh"
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0489"
 
-RAN=0
-OUT_A=""
-RC_A=0
-OUT_B=""
-RC_B=0
+# Persist per-spec outputs across ac.sh subshells; allocate nothing in AC_LIST mode (F5).
+CACHE_DIR=
+if [[ -z ${AC_LIST:-} ]]; then
+  CACHE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/c0489-check.XXXXXX")"
+  trap '[[ -n ${CACHE_DIR:-} ]] && rm -rf "$CACHE_DIR"' EXIT
+fi
 
-run_once() {
-  if [[ "$RAN" -eq 1 ]]; then return; fi
-  RAN=1
-  set +e
-  OUT_A="$(cd "$ZN_ROOT/z-nile" && lune run tests/run -- "$A/layout-and-treehash.spec.luau" 2>&1)"
-  RC_A=$?
-  OUT_B="$(cd "$ZN_ROOT/z-nile" && lune run tests/run -- "$A/host-and-docs.spec.luau" 2>&1)"
-  RC_B=$?
-  set -e
-  if [[ "$RC_A" -eq 75 || "$RC_B" -eq 75 ]]; then
-    printf '%s\n%s\n' "$OUT_A" "$OUT_B" >&2
+run_spec() {
+  local which="$1" spec="$2"
+  local outFile="$CACHE_DIR/${which}.out"
+  local rcFile="$CACHE_DIR/${which}.rc"
+  if [[ -f $rcFile ]]; then
+    return 0
+  fi
+  local rc=0
+  (cd "$ZN_ROOT/z-nile" && lune run tests/run -- "$A/$spec") >"$outFile" 2>&1 || rc=$?
+  printf '%s\n' "$rc" >"$rcFile"
+  if [[ "$rc" -eq 75 ]]; then
+    cat "$outFile" >&2
     exit 75
   fi
 }
 
 check_case() {
   local which="$1" tag="$2"
-  run_once
-  local rc out
-  if [[ "$which" == "A" ]]; then
-    rc="$RC_A"; out="$OUT_A"
-  else
-    rc="$RC_B"; out="$OUT_B"
-  fi
-  if printf '%s\n' "$out" | grep -qE "could not load spec|worker exited|REPOSITORY CHANGED|FAIL .*${tag}"; then
-    printf '%s\n' "$out" >&2
+  local spec="layout-and-treehash.spec.luau"
+  [[ "$which" == "B" ]] && spec="host-and-docs.spec.luau"
+  run_spec "$which" "$spec"
+  local outFile="$CACHE_DIR/${which}.out"
+  local rc
+  rc="$(cat "$CACHE_DIR/${which}.rc")"
+  if grep -qE "could not load spec|worker exited|REPOSITORY CHANGED|FAIL .*${tag}" "$outFile"; then
+    cat "$outFile" >&2
     return 1
   fi
   if [[ "$rc" -eq 0 ]]; then
-    if ! printf '%s\n' "$out" | grep -qE "passed, 0 failed"; then
-      printf '%s\n' "$out" >&2
+    if ! grep -qE "passed, 0 failed" "$outFile"; then
+      cat "$outFile" >&2
       return 1
     fi
     return 0
   fi
-  if ! printf '%s\n' "$out" | grep -qE "passed, [1-9][0-9]* failed"; then
-    printf '%s\n' "$out" >&2
+  if ! grep -qE "passed, [1-9][0-9]* failed" "$outFile"; then
+    cat "$outFile" >&2
     return 1
   fi
   return 0

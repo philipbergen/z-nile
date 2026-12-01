@@ -4,6 +4,7 @@
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local seal = require("@tests/lib/seal")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
@@ -12,6 +13,9 @@ local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" })
 local EXPECTED_PROJECTS = { "pickman", "z-nile", "arcade", "portal", "snake", "invaders", "asteroids" }
 local EXPECTED_CODE_HOMES = { "pickman", "arcade", "portal", "snake", "invaders", "asteroids" }
 local EXPECTED_DESIGN_HOMES = { "pickman", "portal", "snake", "invaders", "asteroids" }
+local PREPARED = "prepared-quiet-copper-falcon"
+local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
+	.. 'check "AC1: ok" true\nfinish\n'
 
 local function trim(s: string): string
 	return (string.gsub(s, "^%s*(.-)%s*$", "%1"))
@@ -32,6 +36,46 @@ local function zn(cwd: string, args: { string }): process.ExecResult
 		table.insert(full, a)
 	end
 	return process.exec("bash", full, { cwd = cwd })
+end
+
+local function rewriteDoneCheck(text: string, home: string): string
+	local out = text
+	for _, proj in EXPECTED_PROJECTS do
+		out = (string.gsub(out, `{proj}/%.tracker/architecture%.md`, `{proj}/architecture.md`))
+		out = (string.gsub(out, `{proj}/%.tracker/game%-design%.md`, `{proj}/game-design.md`))
+		out = (string.gsub(out, `{proj}/%.tracker/`, `.trackers/{proj}/`))
+	end
+	out = (string.gsub(out, "z%-nile/compaction%.txt", ".trackers/compaction.txt"))
+	out = (string.gsub(out, "%.%./([a-z0-9%-]+)/%.tracker/(architecture%.md)", "../%1/%2"))
+	out = (string.gsub(out, "%.%./([a-z0-9%-]+)/%.tracker/(game%-design%.md)", "../%1/%2"))
+	out = (string.gsub(out, "%.tracker/(architecture%.md)", "%1"))
+	out = (string.gsub(out, "%.tracker/(game%-design%.md)", "%1"))
+	out = (string.gsub(out, "%.tracker/issues/", `../.trackers/{home}/issues/`))
+	out = (string.gsub(out, "%.tracker/rafts/", `../.trackers/{home}/rafts/`))
+	out = (string.gsub(out, "(%s)%.tracker/issues(%s)", `%1../.trackers/{home}/issues%2`))
+	out = (string.gsub(out, "(%s)%.tracker/rafts(%s)", `%1../.trackers/{home}/rafts%2`))
+	return out
+end
+
+local function lsTreeMap(
+	cwd: string,
+	rev: string,
+	pathspecs: { string }
+): { [string]: { mode: string, sha: string } }
+	local args = { "ls-tree", "-r", "--full-tree", rev, "--" }
+	for _, p in pathspecs do
+		table.insert(args, p)
+	end
+	local ok, out = gitOut(cwd, args)
+	t.expect(ok).toBe(true)
+	local map: { [string]: { mode: string, sha: string } } = {}
+	for line in string.gmatch(out, "[^\n]+") do
+		local mode, sha, path = string.match(line, "^(%d+) %a+ (%x+)\t(.+)$")
+		if mode and sha and path then
+			map[path] = { mode = mode, sha = sha }
+		end
+	end
+	return map
 end
 
 return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover", function(it)
@@ -60,11 +104,16 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			-- Compaction map moved to .trackers/compaction.txt
 			t.expect(fs.isFile(`{TOP}/.trackers/compaction.txt`)).toBe(true)
 			t.expect(fs.isFile(`{TOP}/z-nile/compaction.txt`)).toBe(false)
-			-- Docs live in project homes and .trackers/<project>/.luaurc exists for every code home (F1)
+			-- Docs live in project homes and .trackers/<project>/.luaurc exists with exact target parity
 			for _, home in EXPECTED_CODE_HOMES do
 				t.expect(fs.isFile(`{TOP}/{home}/architecture.md`)).toBe(true)
 				t.expect(fs.isFile(`{TOP}/{home}/.tracker/architecture.md`)).toBe(false)
 				t.expect(fs.isFile(`{TOP}/.trackers/{home}/.luaurc`)).toBe(true)
+				local cfg =
+					serde.decode("json", fs.readFile(`{TOP}/.trackers/{home}/.luaurc`)) :: { [string]: any }
+				local aliases = cfg.aliases :: { [string]: string }
+				t.expect(aliases.arcade).toBe("../../arcade/src/shared")
+				t.expect(aliases.znile).toBe("../../z-nile")
 			end
 			for _, home in EXPECTED_DESIGN_HOMES do
 				t.expect(fs.isFile(`{TOP}/{home}/game-design.md`)).toBe(true)
@@ -81,33 +130,81 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			t.expect(aud.ok).toBe(true)
 			t.expect(has(aud.stdout, "old-root")).toBe(false)
 			t.expect(has(aud.stdout, "misplaced-spec")).toBe(false)
+			-- Pre-merge M-based sequestration check (active while merge-base M still holds z-nile/.tracker, no-op after landing on main)
+			local okMb, mb = gitOut(TOP, { "merge-base", "HEAD", "origin/main" })
+			if okMb and mb ~= "" then
+				local okOldTree = gitOut(TOP, { "cat-file", "-e", `{mb}:z-nile/.tracker` })
+				if okOldTree then
+					local oldSpecs: { string } = {}
+					for _, proj in EXPECTED_PROJECTS do
+						table.insert(oldSpecs, `{proj}/.tracker`)
+					end
+					local atM = lsTreeMap(TOP, mb, oldSpecs)
+					local atHead = lsTreeMap(TOP, "HEAD", { ".trackers" })
+					for newPath, meta in atHead do
+						local proj, inner = string.match(newPath, "^%.trackers/([^/]+)/(.+)$")
+						if not proj or not inner then
+							continue
+						end
+						local isCheck = string.match(inner, "^(issues|rafts)/.*check%.sh$") ~= nil
+						local isAcc = string.match(inner, "^issues/.*/acceptance/.+$") ~= nil
+						if not (isCheck or isAcc) then
+							continue
+						end
+						-- Exempt c0489's own folder
+						if string.match(inner, "^issues/(active/)?c0489/") ~= nil then
+							continue
+						end
+						local oldPath = `{proj}/.tracker/{inner}`
+						local prev = atM[oldPath]
+						t.expect(prev ~= nil).toBe(true)
+						t.expect(meta.mode).toBe((prev :: { mode: string, sha: string }).mode)
+						local isDoneCheck = isCheck and string.match(inner, "^(issues|rafts)/done/") ~= nil
+						if isDoneCheck then
+							local oldRes = process.exec("git", { "show", `{mb}:{oldPath}` }, { cwd = TOP })
+							local curRes = process.exec("git", { "show", `HEAD:{newPath}` }, { cwd = TOP })
+							t.expect(oldRes.ok and curRes.ok).toBe(true)
+							t.expect(curRes.stdout).toBe(rewriteDoneCheck(oldRes.stdout, proj))
+						else
+							t.expect(meta.sha).toBe((prev :: { mode: string, sha: string }).sha)
+						end
+					end
+				end
+			end
 		end
 	)
 
 	it(
 		"AC2: git rev-parse REV:<project> is invariant to tracker writes and scoped done skips sibling tracker moves",
 		function()
-			local gateCount = `{TOP}/z-nile/.cache/c0489-treehash-rev/gate-count`
-			local gateMode = `{TOP}/z-nile/.cache/c0489-treehash-rev/gate-mode`
+			local gateLog = `{TOP}/z-nile/.cache/c0489-treehash-github.com/gate.log`
+			local gateMoves = `{TOP}/z-nile/.cache/c0489-treehash-github.com/moves`
+			local gateMode = `{TOP}/z-nile/.cache/c0489-treehash-github.com/gate-mode`
 			local stubGate = table.concat({
 				"#!/usr/bin/env bash",
-				"set -euo pipefail",
-				`echo 1 >> '{gateCount}'`,
-				`mode="$(cat '{gateMode}' 2>/dev/null || echo none)"`,
-				'if [[ "$mode" == "sibling-tracker" && "$(wc -l < \'' .. gateCount .. "')\" -eq 1 ]]; then",
-				'  other="${GATE_OTHER:?}"',
-				'  mkdir -p "$other/.trackers/pickman/issues/c9901"',
-				'  printf "%s\\n" "---" "id: c9901" "type: chore" "title: sibling note" "slug: sibling-note" "raft:" "depends_on: []" "emergent: false" "design: draft" "created: 2026-12-01" "status: open" "---" "" "# c9901" > "$other/.trackers/pickman/issues/c9901/c9901.md"',
-				'  git -C "$other" add -A && git -C "$other" commit -q -m "tracker: sibling pickman note" && git -C "$other" push -q origin main',
-				"fi",
-				'if [[ "$mode" == "compaction" && "$(wc -l < \'' .. gateCount .. "')\" -eq 1 ]]; then",
-				'  other="${GATE_OTHER:?}"',
-				'  echo "c9001 -> c0001" >> "$other/.trackers/compaction.txt"',
-				'  git -C "$other" add -A && git -C "$other" commit -q -m "tracker: compaction map" && git -C "$other" push -q origin main',
+				'echo "gate: $*" >> "$GATE_LOG"',
+				'bash scripts/tracker.sh record --phase test --wall 1 --subject "stub gate"',
+				'left=0; [[ -s "$GATE_MOVES" ]] && left="$(cat "$GATE_MOVES")"',
+				"if (( left > 0 )); then",
+				'  echo $((left - 1)) > "$GATE_MOVES"',
+				'  git -C "$GATE_OTHER" pull -q origin main',
+				'  case "${GATE_KIND:-sibling-tracker}" in',
+				"    sibling-tracker)",
+				'      mkdir -p "$GATE_OTHER/.trackers/pickman/issues/c9901"',
+				'      printf "%s\\n" "---" "id: c9901" "type: chore" "title: sibling note" "slug: sibling-note" "raft:" "depends_on: []" "emergent: false" "design: draft" "created: 2026-12-01" "status: open" "---" "" "# c9901 $left-$RANDOM" > "$GATE_OTHER/.trackers/pickman/issues/c9901/c9901.md"',
+				"      ;;",
+				"    compaction)",
+				'      echo "c9001 c0001" >> "$GATE_OTHER/.trackers/compaction.txt"',
+				"      ;;",
+				"  esac",
+				'  git -C "$GATE_OTHER" add -A',
+				'  git -C "$GATE_OTHER" commit -q -m "elsewhere: ${GATE_KIND:-sibling-tracker} move"',
+				'  git -C "$GATE_OTHER" push -q origin HEAD:main',
 				"fi",
 				"exit 0",
-			}, "\n") .. "\n"
-			local f = trackerfix.new("c0489-treehash-rev", {
+				"",
+			}, "\n")
+			local f = trackerfix.new("c0489-treehash-github.com", {
 				["z-nile/projects.toml"] = 'retired = ["tracker", "pickman/.tracker", "z-nile/.tracker", "snake/.tracker"]\n\n'
 					.. '[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
 					.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n\n'
@@ -127,6 +224,25 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 				["snake/src/S.luau"] = "--!strict\nreturn 1\n",
 				["z-nile/check.sh"] = stubGate,
 			})
+			local bin = `{f.base}/bin`
+			fs.writeDir(bin)
+			fs.writeFile(
+				`{bin}/gh`,
+				table.concat({
+					"#!/bin/sh",
+					'case "$1 $2" in',
+					'  "pr list") case "$*" in *number*) echo 1 ;; esac; exit 0 ;;',
+					'  "pr create") echo https://github.com/x/y/pull/1; exit 0 ;;',
+					'  "pr view") echo layerbase; exit 0 ;;',
+					'  "pr edit") exit 0 ;;',
+					"esac",
+					"exit 0",
+					"",
+				}, "\n")
+			)
+			process.exec("chmod", { "+x", `{bin}/gh` })
+			local env = { PATH = `{bin}:{process.env.PATH or ""}` }
+
 			local ok1, pickBefore = gitOut(f.main, { "rev-parse", "origin/main:pickman" })
 			local ok2, znBefore = gitOut(f.main, { "rev-parse", "origin/main:z-nile" })
 			t.expect(ok1 and ok2).toBe(true)
@@ -134,7 +250,8 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			local cap = trackerfix.tr(
 				f,
 				f.main,
-				{ "new", "issue", "c", "pure-tracker-write", "--project", "pickman" }
+				{ "new", "issue", "c", "pure-tracker-write", "--project", "pickman" },
+				env
 			)
 			t.expect(cap.ok).toBe(true)
 			local ok3, pickAfter = gitOut(f.main, { "rev-parse", "origin/main:pickman" })
@@ -155,62 +272,49 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			local ok6, pickDesign = gitOut(f.main, { "rev-parse", "origin/main:pickman" })
 			t.expect(ok6).toBe(true)
 			t.expect(pickDesign ~= pickArch).toBe(true)
-			-- F3: verify snake's scoped done skips re-gating on sibling pickman tracker advance and re-gates on .trackers/compaction.txt
-			local other = `{f.base}/other`
-			fixture.git(f.base, { "clone", "-q", f.origin, other })
-			local checkPass = "#!/usr/bin/env bash\nexit 0\n"
-			local function landSnake(raftId: string, issueId: string, mode: string): number
-				if fs.isFile(gateCount) then
-					fs.removeFile(gateCount)
-				end
-				fs.writeFile(gateMode, mode)
+
+			-- Scoped done on snake: sibling pickman tracker advance -> 1 gate run (skip); .trackers/compaction.txt -> 2 gate runs (re-gate)
+			local function landSnake(raftId: string, issueId: string, kind: string): number
+				fs.writeFile(gateLog, "")
+				fs.writeFile(gateMoves, "1")
+				fs.writeFile(gateMode, kind)
 				trackerfix.elsewhere(f, {
-					[`.trackers/snake/rafts/{raftId}/{raftId}.md`] = `---\nid: {raftId}\ntype: chore\ntitle: t\nslug: t\nsingle: true\nissues: [{issueId}]\ndesign: ready\ncreated: 2026-12-01\nstatus: prepared-one-two-three\n---\n\n## Order & dependencies\n1. {issueId}\n`,
-					[`.trackers/snake/rafts/{raftId}/check.sh`] = checkPass,
-					[`.trackers/snake/issues/{issueId}/{issueId}.md`] = `---\nid: {issueId}\ntype: chore\ntitle: t\nslug: t\nraft: {raftId}\ndepends_on: []\nemergent: false\ndesign: ready\nrisk: easy\ncreated: 2026-12-01\nstatus: prepared-one-two-three\n---\n\n## Problem\np\n## Non-goals\nn\n## Solution\ns\n## Design\n### Short note\n- Problem: p\n- Change: c\n- Files: snake/src/{issueId}.luau\n- Test: t\n- Risk: easy\n## Acceptance criteria\n### Checked\n- AC1: ok\n### Judged\nnone\n### Observed\nnone\n`,
-					[`.trackers/snake/issues/{issueId}/check.sh`] = checkPass,
+					[`.trackers/snake/rafts/{raftId}/{raftId}.md`] = `---\nid: {raftId}\ntype: chore\ntitle: {issueId}\nslug: {issueId}\nsingle: true\nissues: [{issueId}]\ndesign: ready\ncreated: 2026-12-01\nstatus: {PREPARED}\n---\n\n# {raftId}\n\n## Order & dependencies\n{issueId}\n`,
+					[`.trackers/snake/rafts/{raftId}/check.sh`] = CHECK,
+					[`.trackers/snake/issues/{issueId}/{issueId}.md`] = `---\nid: {issueId}\ntype: chore\ntitle: {issueId}\nslug: {issueId}\nraft: {raftId}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-12-01\nstatus: {PREPARED}\n---\n\n# {issueId}\n\n## Problem\nMissing marker.\n\n## Solution\nAdd marker.\n\n## Acceptance criteria\n- AC1: ok\n`,
+					[`.trackers/snake/issues/{issueId}/check.sh`] = CHECK,
 					[`.trackers/snake/issues/{issueId}/acceptance/.gitkeep`] = "",
 				}, `seed {raftId}`)
 				fixture.git(f.main, { "pull", "-q", "--ff-only" })
-				t.expect(trackerfix.tr(f, f.main, { "ready", raftId }).ok).toBe(true)
-				local wtRes = trackerfix.tr(f, f.main, { "worktree", raftId })
-				t.expect(wtRes.ok).toBe(true)
-				local wt = trim(wtRes.stdout)
-				t.expect(trackerfix.tr(f, wt, { "start", raftId }).ok).toBe(true)
+				local function trOkEnv(dir: string, args: { string }): string
+					local r = trackerfix.tr(f, dir, args, env)
+					t.expect(r.ok).toBe(true)
+					return trim(r.stdout)
+				end
+				trOkEnv(f.main, { "ready", raftId })
+				local wt = trOkEnv(f.main, { "worktree", raftId })
+				trOkEnv(wt, { "start", raftId })
 				fs.writeFile(`{wt}/snake/src/{issueId}.luau`, "--!strict\nreturn 2\n")
-				t.expect(trackerfix.tr(f, wt, { "commit", "-m", `{issueId}: change` }).ok).toBe(true)
-				t.expect(trackerfix.tr(f, wt, { "finish", issueId }).ok).toBe(true)
-				local trSkel = trackerfix.tr(f, wt, { "trace", raftId })
-				t.expect(trSkel.ok).toBe(true)
-				fs.writeFile(`{wt}/.trackers/snake/rafts/active/{raftId}/trace.md`, trSkel.stdout)
 				fs.writeFile(
 					`{wt}/.trackers/snake/rafts/active/{raftId}/final-review-001.md`,
-					`# Review 001: {raftId} (final mode)\n\nZero findings.\n\nVerdict: approve\n`
+					`# Final Review 001\n\nVerdict: approve\n`
 				)
-				t.expect(
-					trackerfix.tr(
-						f,
-						wt,
-						{ "commit", "-m", `{raftId}: final review`, "--phase", "code-review" }
-					).ok
-				).toBe(true)
-				fixture.git(other, { "pull", "-q", "--ff-only" })
-				local doneRes = trackerfix.tr(f, wt, { "done", raftId }, {
-					PICKMAN_DONE_GATE = "real",
-					GATE_OTHER = other,
-				})
+				fixture.git(wt, { "add", "-A" })
+				fixture.git(wt, { "commit", "-qm", `{issueId} work` })
+				trOkEnv(wt, { "finish", issueId })
+				seal.trace(wt, raftId)
+				local doneEnv = table.clone(env)
+				doneEnv.PICKMAN_DONE_GATE = "1"
+				doneEnv.GATE_LOG = gateLog
+				doneEnv.GATE_MOVES = gateMoves
+				doneEnv.GATE_KIND = kind
+				doneEnv.GATE_OTHER = f.other
+				local doneRes = trackerfix.tr(f, wt, { "done", raftId }, doneEnv)
 				t.expect(doneRes.ok).toBe(true)
-				local count = 0
-				if fs.isFile(gateCount) then
-					for _ in string.gmatch(fs.readFile(gateCount), "[^\n]+") do
-						count += 1
-					end
-				end
+				local _, count = string.gsub(fs.readFile(gateLog), "gate: %-%-affected", "")
 				return count
 			end
-			-- Sibling pickman tracker write during snake done -> 1 gate run (skipped on retry)
 			t.expect(landSnake("R0010", "c0010", "sibling-tracker")).toBe(1)
-			-- .trackers/compaction.txt change during snake done -> 2 gate runs (fail-closed re-gate)
 			t.expect(landSnake("R0020", "c0020", "compaction")).toBe(2)
 		end
 	)
@@ -225,22 +329,27 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 				["z-nile/next"] = "issue 42 legacy\nraft 12 legacy\n",
 				["z-nile/watch-passed"] = "",
 				["z-nile/check.sh"] = "#!/usr/bin/env bash\nexit 0\n",
+				[".trackers/pickman/.luaurc"] = fs.readFile(`{TOP}/.trackers/pickman/.luaurc`),
 				[".trackers/pickman/issues/done/.gitkeep"] = "",
 				[".trackers/pickman/rafts/done/.gitkeep"] = "",
 				[".trackers/z-nile/issues/done/.gitkeep"] = "",
 				[".trackers/z-nile/rafts/done/.gitkeep"] = "",
 				["pickman/architecture.md"] = "# Pickman Architecture\n",
 			})
-			-- Remove .trackers/next if seeded by helper so we start in the exact post-merge pre-cutover state
 			if fs.isFile(`{f.main}/.trackers/next`) then
 				fixture.git(f.main, { "rm", "-q", ".trackers/next" })
 				fixture.git(f.main, { "commit", "-q", "-m", "drop new counter before cutover" })
 				fixture.git(f.main, { "push", "-q", "origin", "main" })
 			end
-			-- Seed z-nile/watch-passed with current HEAD SHA
+			-- Seed z-nile/watch-passed with current HEAD SHA, then commit a source change so watch-net has real work
 			local okHead, headSha = gitOut(f.main, { "rev-parse", "origin/main" })
 			t.expect(okHead).toBe(true)
 			trackerfix.elsewhere(f, { ["z-nile/watch-passed"] = headSha .. "\n" }, "seed old watch-passed")
+			trackerfix.elsewhere(
+				f,
+				{ ["pickman/src/x.luau"] = "--!strict\nreturn 1\n" },
+				"source change for watch-net"
+			)
 			fixture.git(f.main, { "pull", "-q", "--ff-only" })
 			-- First publish migrates z-nile/next -> .trackers/next and writes tombstone to z-nile/next
 			local cap = trackerfix.tr(
@@ -259,13 +368,36 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			t.expect(aud.ok).toBe(true)
 			t.expect(has(aud.stdout, "old-counter")).toBe(false)
 			-- Behavioral watch-passed cutover: watch-net writes .trackers/watch-passed and removes z-nile/watch-passed
-			local wn = trackerfix.tr(f, f.main, { "watch-net", "--quick" }, { PICKMAN_WATCH_NET = "on" })
+			local wn = trackerfix.tr(f, f.main, { "watch-net" }, { PICKMAN_WATCH_NET = "on" })
 			t.expect(wn.ok).toBe(true)
-			local okWp, newWp = gitOut(f.main, { "show", "origin/main:.trackers/watch-passed" })
+			local okWp, newWp = gitOut(f.origin, { "show", "main:.trackers/watch-passed" })
 			t.expect(okWp).toBe(true)
 			t.expect(string.match(newWp, "^%x+$") ~= nil).toBe(true)
-			local okOldWp = gitOut(f.main, { "cat-file", "-e", "origin/main:z-nile/watch-passed" })
+			local okOldWp = gitOut(f.origin, { "cat-file", "-e", "main:z-nile/watch-passed" })
 			t.expect(okOldWp).toBe(false)
+			-- Broker / z-nile/bin/git rejects tracker-only pushes modifying .trackers/watch-passed, .trackers/pickman/.luaurc, or post-cutover z-nile/next
+			local realGit = trim(process.exec("sh", { "-c", "command -v git" }).stdout)
+			local shim = `{f.main}/z-nile/bin/git`
+			local shimEnv = { ZN_REAL_GIT = realGit }
+			local function expectPushRejected(relPath: string, content: string)
+				fixture.git(f.other, { "fetch", "-q", "origin", "main" })
+				fixture.git(f.other, { "reset", "-q", "--hard", "origin/main" })
+				local tipBefore = fixture.git(f.origin, { "rev-parse", "main" })
+				fs.writeFile(`{f.other}/{relPath}`, content)
+				fixture.git(f.other, { "add", relPath })
+				fixture.git(f.other, { "commit", "-q", "-m", `forged {relPath}` })
+				local pushed = fixture.exec(
+					f.other,
+					shim,
+					{ "push", "origin", "HEAD:main" },
+					{ env = shimEnv }
+				)
+				t.expect(pushed.ok).toBe(false)
+				t.expect(fixture.git(f.origin, { "rev-parse", "main" })).toBe(tipBefore)
+			end
+			expectPushRejected(".trackers/watch-passed", "deadbeef\n")
+			expectPushRejected(".trackers/pickman/.luaurc", '{ "aliases": { "tests": "../../evil" } }\n')
+			expectPushRejected("z-nile/next", "issue 99 forged\nraft 99 forged\n")
 			-- Audit refuses if both .trackers/next and z-nile/next parse as counters
 			trackerfix.elsewhere(
 				f,
@@ -288,7 +420,7 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			-- affected maps .trackers/pickman/... to static project pickman without selecting specs
 			local rAff = process.exec(
 				"lune",
-				{ "run", "z-nile/affected", "--", "--projects", ".trackers/pickman/issues/c0001/c0001.md" },
+				{ "run", "z-nile/affected", "--", "--static", ".trackers/pickman/issues/c0001/c0001.md" },
 				{ cwd = TOP }
 			)
 			t.expect(rAff.ok).toBe(true)
@@ -300,15 +432,14 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			)
 			t.expect(rSpecs.ok).toBe(true)
 			t.expect(trim(rSpecs.stdout)).toBe("")
-			-- F8: projects.inDir works from both <home>/ and .trackers/<name>/ with no --project flag
+			-- projects.inDir works from both <home>/ and .trackers/<name>/ with no --project flag
 			local req = "req" .. "uire"
-			local aliasSpec = "--!strict\n"
-				.. `local t = {req}("@tests/lib/t")\n`
+			local aliasProbe = "--!strict\n"
+				.. `local logic = {req}("@logic/Probe")\n`
+				.. `local coins = {req}("@arcade/Coins")\n`
 				.. `local sim = {req}("@tests/lib/sim")\n`
-				.. 'return t.spec("alias check", function(it)\n'
-				.. '\tit("resolves pickman aliases from .trackers/pickman", function()\n'
-				.. "\t\tt.expect(sim ~= nil).toBe(true)\n"
-				.. "\tend)\nend)\n"
+				.. "assert(logic.ok and coins.ok and sim.ok)\n"
+				.. 'print("ALIASES_OK")\n'
 			local f = trackerfix.new("c0489-indir-aliases", {
 				["z-nile/projects.toml"] = 'retired = ["tracker", "pickman/.tracker", "z-nile/.tracker"]\n\n'
 					.. '[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
@@ -316,10 +447,11 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 				[".trackers/next"] = "issue 10 seed\nraft 10 seed\n",
 				[".trackers/pickman/.luaurc"] = fs.readFile(`{TOP}/.trackers/pickman/.luaurc`),
 				[".trackers/pickman/issues/c0010/c0010.md"] = "---\nid: c0010\ntype: chore\ntitle: pick\nslug: pick\nraft:\ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-12-01\nstatus: new-a-b-c\n---\n",
-				[".trackers/pickman/issues/c0010/acceptance/alias.spec.luau"] = aliasSpec,
+				[".trackers/pickman/issues/c0010/acceptance/probe.luau"] = aliasProbe,
 				[".trackers/z-nile/issues/c0011/c0011.md"] = "---\nid: c0011\ntype: chore\ntitle: zn\nslug: zn\nraft:\ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-12-01\nstatus: new-a-b-c\n---\n",
 				["pickman/architecture.md"] = "# Pickman\n",
-				["pickman/tests/lib/t.luau"] = fs.readFile(`{TOP}/z-nile/tests/lib/t.luau`),
+				["pickman/src/shared/Logic/Probe.luau"] = "--!strict\nreturn { ok = true }\n",
+				["arcade/src/shared/Coins.luau"] = "--!strict\nreturn { ok = true }\n",
 				["pickman/tests/lib/sim.luau"] = "--!strict\nreturn { ok = true }\n",
 			})
 			local listHome = trackerfix.tr(f, `{f.main}/pickman`, { "list" })
@@ -330,14 +462,14 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			t.expect(listRoot.ok).toBe(true)
 			t.expect(has(listRoot.stdout, "c0010")).toBe(true)
 			t.expect(has(listRoot.stdout, "c0011")).toBe(false)
-			-- F1: sequestered spec under .trackers/pickman/issues/c0010/acceptance/ resolves @tests/lib/sim via .trackers/pickman/.luaurc
-			local aliasRun = process.exec("lune", {
-				"run",
-				`{TOP}/z-nile/tests/run`,
-				"--",
-				`../.trackers/pickman/issues/c0010/acceptance/alias.spec.luau`,
-			}, { cwd = `{f.main}/pickman` })
+			-- Sequestered probe under .trackers/pickman/issues/c0010/acceptance/ resolves @logic, @arcade, and @tests via .trackers/pickman/.luaurc
+			local aliasRun = process.exec(
+				"lune",
+				{ "run", ".trackers/pickman/issues/c0010/acceptance/probe.luau" },
+				{ cwd = f.main }
+			)
 			t.expect(aliasRun.ok).toBe(true)
+			t.expect(has(aliasRun.stdout, "ALIASES_OK")).toBe(true)
 		end
 	)
 end)
