@@ -1,15 +1,27 @@
 --!strict
--- c0192: the enforcing ref of the lesson zz-review/bound-every-probe (c0181: a lesson points at the check that holds
--- its rule). It holds in the gate what the lesson says: the hook's logic refuses a bare probe and names the wrapper,
--- lets the wrapped one through, AGENTS.md still carries the rule sentence, the lesson repeats it word for word, and
--- every path the lesson's Enforced by line names exists. Run from z-nile/, as every spec in tests/ is.
+-- c0192, c0455: the check that holds the rule of the retired lesson zz-review/bound-every-probe (c0455 pruned it: its
+-- row in z-nile/skills/graduated.tsv says where it went). It holds in the gate what the lesson said: the hook's logic
+-- refuses a bare probe and names the wrapper, lets the wrapped one through, AGENTS.md still carries the rule sentence,
+-- every file that enforces it exists, and the lesson is retired through the ledger, not deleted without a trace.
+-- Run from z-nile/, as every spec in tests/ is.
 local boundcmd = require("@znile/engine/boundcmd")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local LESSON = "z-nile/skills/zz-review/lessons/bound-every-probe.md"
+local lessons = require("@znile/engine/lessons")
+-- the files that enforce the rule (the retired lesson's Enforced by line named them)
+local ENFORCING = {
+	"AGENTS.md",
+	"z-nile/lib/bounded.pl",
+	"scripts/hooks/pre-bash.sh",
+	"z-nile/engine/reap.luau",
+	"z-nile/engine/boundcmd.luau",
+	"z-nile/tests/acceptance/c0191/docs.spec.luau",
+}
+
+local AGENTS_PATH = "AGENTS.md"
 
 local function read(rel: string): string
 	return fs.readFile(`{TOP}/{rel}`)
@@ -31,7 +43,7 @@ end
 
 return t.spec("zz-review/bound-every-probe", function(it)
 	it(
-		"[zz-review/bound-every-probe] a bare probe is refused and the wrapped one passes, and the lesson carries the AGENTS.md rule and names files that exist",
+		"[zz-review/bound-every-probe] a bare probe is refused and the wrapped one passes, AGENTS.md carries the rule, the enforcing files exist, and the lesson is retired through the ledger",
 		function()
 			local bare = boundcmd.check("lune run probe.luau")
 			t.expect(bare.ok).toBe(false)
@@ -40,18 +52,18 @@ return t.spec("zz-review/bound-every-probe", function(it)
 
 			local rule = sentence(read("AGENTS.md"))
 			t.expect(rule ~= nil).toBe(true) -- AGENTS.md without the rule is a failure, never a pass
-			local lesson = read(LESSON)
-			t.expect(has(lesson, rule :: string)).toBe(true)
-
-			local line = string.match(lesson, "\n(%*%*Enforced by%*%*[^\n]*)") or ""
-			local named = 0
-			for path in string.gmatch(line, "`([^`]+)`") do
-				if has(path, "/") or string.match(path, "%.md$") then
-					named += 1
-					t.expect(`{path} {fs.isFile(`{TOP}/{path}`)}`).toBe(`{path} true`)
-				end
+			t.expect(has(read(AGENTS_PATH), "Run every probe")).toBe(true)
+			for _, path in ENFORCING do
+				t.expect(`{path} {fs.isFile(`{TOP}/{path}`)}`).toBe(`{path} true`)
 			end
-			t.expect(named >= 5).toBe(true)
+			-- the lesson is retired through the ledger and its file is gone
+			local rows = lessons.parseLedger(read(lessons.LEDGER_PATH))
+			local retired = false
+			for _, row in rows do
+				retired = retired or row.id == "zz-review/bound-every-probe"
+			end
+			t.expect(retired).toBe(true)
+			t.expect(fs.isFile(`{TOP}/z-nile/skills/zz-review/lessons/bound-every-probe.md`)).toBe(false)
 		end
 	)
 end)

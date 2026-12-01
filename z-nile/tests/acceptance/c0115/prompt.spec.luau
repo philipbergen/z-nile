@@ -89,7 +89,7 @@ return t.spec("c0115 a prompt names z-nile's skills and its own project's", func
 				if fs.isDir(`{TOP}/{base}`) then
 					for _, skill in fs.readDir(`{TOP}/{base}`) do
 						local dir = `{base}/{skill}/lessons`
-						if fs.isDir(`{TOP}/{dir}`) then
+						if fs.isDir(`{TOP}/{base}/{skill}`) and fs.isDir(`{TOP}/{dir}`) then
 							for _, name in fs.readDir(`{TOP}/{dir}`) do
 								count += 1
 								if not fs.isFile(`{f.main}/{dir}/{name}`) then

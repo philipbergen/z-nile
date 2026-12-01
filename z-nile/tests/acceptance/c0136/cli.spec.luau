@@ -36,6 +36,8 @@ local SEED: { [string]: string } = {
 	["z-nile/skills/zz-execute/SKILL.md"] = skill("zz-execute"),
 	["z-nile/skills/zz-test/lessons/pin-inputs.md"] = lesson("Are the call site's inputs pinned?"),
 	["z-nile/skills/z-design/lessons/lifetimes.md"] = lesson("Which process outlives which?"),
+	-- c0455 override: pin-inputs is cited only by R0010 in this fixture
+	["z-nile/skills/legacy-lessons.txt"] = "zz-test/pin-inputs\n",
 	[`{R10}/design-review-001.md`] = review("F1", "F2"),
 	[`{R10}/review-001.md`] = plain("F1"),
 	[`{R10}/stream-review-c0010-001.md`] = plain("F1"),

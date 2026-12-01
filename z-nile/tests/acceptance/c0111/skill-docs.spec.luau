@@ -28,7 +28,9 @@ local function skillDirs(): { string }
 		local names = fs.readDir(`{TOP}/{base}`)
 		table.sort(names)
 		for _, name in names do
-			table.insert(out, `{base}/{name}`)
+			if fs.isDir(`{TOP}/{base}/{name}`) then
+				table.insert(out, `{base}/{name}`)
+			end
 		end
 	end
 	return out

@@ -155,7 +155,7 @@ usage: ./zn <command> ...
   board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)
                                                 and open it in the browser; -O only writes it
   lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]
-                                                list skill lessons; also --tags, --check, --check-review <path>, --uncovered <id>... and --unattributed <id>...
+                                                list skill lessons; also --tags, --check, --graduate, --check-review <path>, --uncovered <id>... and --unattributed <id>...
   skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
                                                 <project>/skills) and write .agents/skills.json; --check writes nothing and exits 1 on a problem
   doctor [--parity]                             fast read-only host and repository parity check (--parity: repo parity only)]]
@@ -909,6 +909,7 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
 				or a == "--full"
 				or a == "--check"
 				or a == "--tags"
+				or a == "--graduate"
 				or a == "--uncovered"
 				or a == "--unattributed"
 				or a == "--apply"
@@ -5846,7 +5847,7 @@ local function parsedLessons(tree: lessonsLib.Tree): { lessonsLib.Lesson }
 end
 
 local LESSONS_USAGE = "usage: ./zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]\n"
-	.. "       ./zn lessons --tags | --check | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
+	.. "       ./zn lessons --tags | --check | --graduate | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
 
 -- `skills [--check]` (c0115): one relative link in .claude/skills per skill folder. --check only reads (the gate
 -- runs it); without it the links are written, so it refuses in the main checkout like every other writer.
@@ -5919,6 +5920,7 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
 		["--full"] = true,
 		["--tags"] = true,
 		["--check"] = true,
+		["--graduate"] = true,
 		["--uncovered"] = true,
 		["--unattributed"] = true,
 		["--check-review"] = true,
@@ -5936,13 +5938,15 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
 		n += 1
 	end
 	local modes = 0
-	for _, k in { "--tags", "--check", "--uncovered", "--unattributed", "--check-review" } do
+	for _, k in { "--tags", "--check", "--graduate", "--uncovered", "--unattributed", "--check-review" } do
 		if opts[k] then
 			modes += 1
 		end
 	end
 	if modes > 0 and (n > 1 or (not opts["--uncovered"] and not opts["--unattributed"] and #pos > 0)) then
-		usage("--tags, --check, --check-review, --uncovered and --unattributed take no other option")
+		usage(
+			"--tags, --check, --graduate, --check-review, --uncovered and --unattributed take no other option"
+		)
 	end
 	local when = opts["--when"] and opts["--when"][1]
 	if opts["--when"] and (#opts["--when"] > 1 or (when ~= "design" and when ~= "build")) then
@@ -6023,6 +6027,18 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
 		return
 	end
 	local all = parsedLessons(tree)
+	if opts["--graduate"] then
+		-- c0455: the lessons cited by 5 or more different items, most first (a `from:` key adds nothing)
+		local rows = lessonsLib.graduate(all, sources)
+		if #rows == 0 then
+			print("(none)")
+			return
+		end
+		for _, row in rows do
+			print(`- {row.lesson.id} ({row.lesson.when}, {row.items} items): {row.lesson.check}`)
+		end
+		return
+	end
 	if opts["--tags"] then
 		local counts: { [string]: number } = {}
 		for _, l in all do

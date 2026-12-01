@@ -75,14 +75,15 @@ local function skillDocs(): { string }
 		for _, name in names do
 			-- c0436 override: an alias skill (a folder named by a key of skills.MOVED) is one thin line that hands over,
 			-- with no Lessons section of its own
-			local doc = `{TOP}/{base}/{name}/SKILL.md`
+			local dir = `{TOP}/{base}/{name}`
+			local doc = `{dir}/SKILL.md`
 			local alias = skills.MOVED[name] ~= nil
-			if alias and fs.isFile(doc) then
+			if fs.isDir(dir) and alias and fs.isFile(doc) then
 				local text = fs.readFile(doc)
 				t.expect(select(2, string.gsub(text, "\n", "\n")) < 12).toBe(true)
 				t.expect((string.find(text, "\n## ", 1, true))).toBe(nil)
 			end
-			if fs.isFile(doc) and not alias then
+			if fs.isDir(dir) and fs.isFile(doc) and not alias then
 				table.insert(out, `{base}/{name}/SKILL.md`)
 			end
 		end

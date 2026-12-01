@@ -26,13 +26,23 @@ local function has(list: { string }, needle: string): boolean
 end
 
 local function tree(items: { lessons.Item }, files: { [string]: string }?): lessons.Tree
+	local map: { [string]: string } = files or { ["testing/pin"] = LESSON }
+	-- c0455 override: single-item fixture lessons carry a legacy line so the staging rule lets them test harvest rules
+	local legacyIds = {}
+	for id in map do
+		if id ~= "testing/lonely" and id ~= "testing/bad" and id ~= "nowhere/x" then
+			table.insert(legacyIds, id)
+		end
+	end
+	table.sort(legacyIds)
 	return {
-		lessons = files or { ["testing/pin"] = LESSON },
+		lessons = map,
 		found = {},
 		skills = { testing = true, review = true },
 		items = items,
 		problems = {},
-	}
+		legacy = if #legacyIds > 0 then table.concat(legacyIds, "\n") .. "\n" else nil,
+	} :: any
 end
 
 return t.spec("c0111 harvest ledgers", function(it)

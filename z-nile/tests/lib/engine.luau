@@ -21,7 +21,12 @@ engine.PATHSPECS = {
 	":(exclude)z-nile/.tracker",
 	":(exclude)z-nile/next",
 	":(exclude)z-nile/compaction.txt",
+	-- c0455: the real ledger and legacy list name the real lessons; a fixture seeds its own
+	":(exclude)z-nile/skills/graduated.tsv",
+	":(exclude)z-nile/skills/legacy-lessons.txt",
 }
+-- c0455: the files of z-nile/skills that name the real lessons, which a fixture never copies unless its seed has them
+engine.LESSON_STATE = { "z-nile/skills/graduated.tsv", "z-nile/skills/legacy-lessons.txt" }
 -- The layout tracker fixtures run under: the repository's own since c0120 (decided with the user, 2026-10-21: "Move
 -- fixtures to new layout"): pickman's items in pickman/.tracker (its home pickman/), z-nile's in z-nile/.tracker (its home
 -- z-nile/), and tracker/ retired.
@@ -87,6 +92,11 @@ function engine.copy(given: string, dest: string)
 	for _, folder in engine.COPIED_SKILLS do
 		if fs.isDir(`{root}/{folder}`) then
 			cp(`{root}/{folder}`, `{dest}/{folder}`)
+		end
+	end
+	for _, path in engine.LESSON_STATE do
+		if fs.isFile(`{dest}/{path}`) then
+			fs.removeFile(`{dest}/{path}`)
 		end
 	end
 	fs.writeFile(`{dest}/z-nile/projects.toml`, engine.REGISTRY)

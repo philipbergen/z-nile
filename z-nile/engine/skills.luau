@@ -830,7 +830,7 @@ function skills.lessonIndex(root: string): { [string]: boolean }
 		if fs.isDir(base) then
 			for _, skill in fs.readDir(base) do
 				local dir = `{base}/{skill}/lessons`
-				if fs.isDir(dir) then
+				if fs.isDir(`{base}/{skill}`) and fs.isDir(dir) then
 					for _, name in fs.readDir(dir) do
 						local slug = string.match(name, "^(.+)%.md$")
 						if slug and string.sub(name, 1, 1) ~= "." then
