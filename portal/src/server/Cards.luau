@@ -1,10 +1,10 @@
 --!strict
--- Portal server adapter (f0205): tells each player what their cards show. Which places are published is read once
+-- Portal server adapter (f0205, f0207): tells each player what their cards show. Which places are published is read once
 -- from the place-id attributes (the arcade's Places); whether a game's free start is due is the arcade's Wallet read
--- of that player's record and PaidPlay's status. Each ask (asks closer than Card.ASK_GAP answered together) is
--- answered at once and reads every published game again; a busy or failed read is read again later (Card.answer),
--- one retry at a time per game. A client only asks; what it sends with the ask is ignored, and no place id ever
--- leaves the server.
+-- of that player's record and PaidPlay's status, with relative remaining `wait` seconds recomputed at `os.time()` on
+-- each send. Each ask (asks closer than Card.ASK_GAP answered together) is answered at once and reads every published
+-- game again; a busy or failed read is read again later (Card.answer), one retry at a time per game. A client only
+-- asks; what it sends with the ask is ignored, and no place id ever leaves the server.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -49,13 +49,19 @@ function Cards.start()
 
 	local function send(player: Player, slot: Slot)
 		if live(player, slot) then
+			local now = os.time()
 			local free: { [string]: boolean } = {}
+			local wait: { [string]: number } = {}
 			for name, r in slot.reads do
-				if r.free ~= nil then
-					free[name] = r.free
+				local isFree, left = Card.due(r, now)
+				if isFree ~= nil then
+					free[name] = isFree
+				end
+				if left ~= nil then
+					wait[name] = left
 				end
 			end
-			remote:FireClient(player, Card.states(Games.LIST, published, free))
+			remote:FireClient(player, Card.states(Games.LIST, published, free, wait))
 		end
 	end
 
@@ -70,8 +76,14 @@ function Cards.start()
 			if not live(player, slot) then
 				return
 			end
-			local due = if record ~= nil then PaidPlay.status(record, os.time()).free == true else nil
-			local after, delay = Card.answer(slot.reads[name], due, reason, waits)
+			local due: boolean? = nil
+			local nextFree: number? = nil
+			if record ~= nil then
+				local status = PaidPlay.status(record, os.time())
+				due = status.free == true
+				nextFree = status.nextFree
+			end
+			local after, delay = Card.answer(slot.reads[name], due, reason, waits, nextFree)
 			slot.reads[name] = after
 			local token = (slot.retry[name] or 0) + 1
 			slot.retry[name] = token

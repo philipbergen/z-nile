@@ -1,0 +1,163 @@
+portal/.tracker/issues/active/f0207/acceptance/client.spec.luau
+	splits Badge vertically for sale plus timer and restores full height when timer hides
+	counts down each second on RenderStepped and flips to FREE GAME READY at zero
+	re-asks the server once per expiry and resets anchor on a fresh server answer
+	preserves the ticking countdown and local expiry badge across carousel scroll and resize
+portal/.tracker/issues/active/f0207/acceptance/server.spec.luau
+	sends remaining wait from PaidPlay.status and recomputes as server time advances
+	flips to free when server time reaches nextFree and clears wait on failure
+	preserves nextFree on a first busy read and clears it on a second busy or down read
+	isolates per-player countdowns
+portal/.tracker/issues/active/f0207/acceptance/timer.spec.luau
+	countdown formats mm:ss, rounding fractional seconds up
+	countdown clamps zero, negative and non-finite seconds to 00:00
+	remaining counts down on monotonic elapsed time and handles clock anomalies
+	at flips a waiting state to free when remaining hits zero without mutating it
+	due computes wait from nextFree and flips to free once now reaches nextFree
+	badge shows sale and timer together when waiting, and empty timer otherwise
+	badge falls back to default prefix when words.nextFree is nil
+	states attaches positive whole wait only to published non-free titles
+	parse validates wait, strips it when free or unpublished, and drops malformed entries
+	answer stores nextFree on non-free record, keeps it on first busy, clears it on free or failure
+	stacked sale and countdown texts stay at least MIN_TEXT px on every screen
+portal/tests/acceptance/f0205/card.spec.luau
+	the badge's sale text is the arcade's Prices: 5 R$ struck through, then 1 R$ SALE
+	the sale's words come from the table it is given, never from the card
+	a title whose free start is due shows FREE GAME READY, with nothing struck
+	a title whose place is not published shows COMING SOON, whatever its free state says
+	a title whose state is not known yet shows nothing: no price and no promise
+	the badge's own words come from the table it is given, never from the card
+	the struck price is rich text, its own markup characters escaped
+	a title is published when its place has an id in Places.read's answer
+	the server's states: each title by name, published or not, and its free state where it is published
+	a published title not read yet has no free state, and a title missing from published is not published
+	the server's states carry every title given, and only those
+	the client reads back what the server sent
+	the client drops a state that makes no sense, title by title, and any title it does not know
+	the client keeps no free state for a place that is not published
+	the card's regions run top to bottom inside it, without overlapping
+	the preview and the boards have the most room: the preview at least a fifth, the boards at least a quarter
+	the preview turns at SPIN radians a second, from 0 up to a full turn
+	a time that is not a finite number turns the preview to 0
+	the preview camera frames a whole FRAME cube turning about its centre
+	its constants are frozen
+	a read that gave a record sets the free state and reads no more, forgetting earlier failures
+	a first busy answer keeps what was known and reads again after the busy wait
+	a second busy answer in a row is a failure: the sale, and the down wait
+	a failed read is the sale, read again after the down wait, doubling to the most
+	an answer never changes the record it is given
+	asks closer than ASK_GAP are answered at the gap's end; the first, and one after the gap, at once
+	every text on the front card is at least MIN_TEXT pixels on every screen the carousel fits
+	the text model: one line fills the height or the width; wrapping finds the best of up to four lines
+	the badge's two labels share its width without overlapping
+portal/tests/acceptance/f0205/carousel.spec.luau
+	a new row has the first card in front
+	a row needs a whole number of cards, at least one
+	steps forward and back one card at a time
+	wraps round at both ends
+	a step by anything but a whole number leaves the row as it was
+	a step makes a new row and leaves the one it was given alone
+	A, Left and the left shoulder go back; D, Right and the right shoulder go forward
+	Enter, KeypadEnter and the gamepad's A play
+	no other key does anything, and the key table holds exactly those nine
+	its bindings sit above the default controls (2000) and below the test purchase screen (3000, f0201), under one action name
+	the wheel rolled down goes forward, rolled up goes back
+	one roll moves one card: the wheel must rest WHEEL_GAP before it moves the row again
+	a wheel event of no movement moves nothing, but still counts as rolling
+	the wheel never moves the row itself, and keeps the index it was given
+	a wheel event at a time that is not a finite number is dropped and changes nothing
+	a clock that went back counts as rested
+	a swipe to the left brings the next card, to the right the previous one; up and down do nothing
+	each card's place is its offset from the front card, the short way round
+	the front card is centred, fills HEIGHT of the area, and fits inside it on every screen
+	the front card is as wide as ASPECT allows, or MAX_WIDTH of a narrow screen
+	its neighbours sit either side, smaller, dimmed and clear of it, partly on screen
+	a neighbour is dimmed, and the front card is not
+	every card further than one from the front is hidden
+portal/tests/acceptance/f0205/client.spec.luau
+	draws one Portal screen in the player's gui, inside the safe insets, kept across respawns
+	one card per game, each with its title and tagline
+	each card's preview is a viewport with its own camera showing the game's parts
+	each card keeps empty Buttons and Boards slots, and a Badge, at Card's regions
+	until the server answers, every badge is empty
+	asks the server once, after it listens for the answer
+	start returns at once while the server's remote is not there yet, and asks once it is
+	the server's answer draws each badge: coming soon, free game ready, or the sale in the Prices words
+	a later answer replaces the badges, and a malformed one empties only the cards it spoils
+	the cards sit in Carousel's boxes for the screen's size, Pickman in front, the far one hidden
+	when the screen's size changes, the cards are placed again for the new size
+	one binding below the test purchase screen's priority takes the nine keys and the wheel
+	D moves the row forward on the press; the release adds nothing; the binding sinks the key
+	A goes back, round from the first card to the last
+	the arrows and the shoulders move the row too
+	the wheel moves one card per roll: down forward, up back, after a rest of WHEEL_GAP
+	a swipe to the left brings the next card, to the right the previous one, wherever it starts
+	Enter plays the front card: the play listeners hear its name once, on the press
+	a card coming soon, or one whose state is not known yet, plays nothing
+	a free card plays, and so does one on sale
+	every listener hears a play, however many there are
+	card() gives each game's card frame, the one its slots are in
+	the shown previews turn by Card.angle of the clock each frame; a hidden one does not
+	started twice it draws one screen, binds once and asks once
+	the title and tagline sit at their regions, the tagline wrapped; the preview spans its region's width
+	the badge's struck price and offer share its width as Card.BADGE says
+	each preview's camera sits CAMERA.height up and CAMERA.distance back, looking at the scene's centre
+	the platform's touch controls are off: no thumbstick or jump button over the cards
+	while the player types in a text box (the chat), the keys and the wheel move nothing and pass on
+	the wheel's input is sunk too, so nothing below the binding zooms on it
+portal/tests/acceptance/f0205/games.spec.luau
+	four games in the carousel's order: Pickman, Snake, Invaders, Asteroids
+	each game's place is a place of the arcade's Places, and none is the portal
+	each game's place is published exactly when Places.read finds its id
+	each game's name and title are its paid-play title in the arcade's Catalog, in the same order
+	each tagline is one short line
+	the taglines and titles are each the game's own
+	each preview is a scene of 1 to 24 parts, each a known shape with a positive size and an RGB colour
+	every part of every preview lies within FRAME of the centre on each axis, so the camera frames it
+	the list, every entry and every preview are frozen
+portal/tests/acceptance/f0205/place.spec.luau
+	ReplicatedStorage.Remotes.Cards is a RemoteEvent
+	Carousel and Card are Logic features whose every require stays inside ReplicatedStorage.Shared.Logic
+	Games is a shared config module that requires Card and nothing outside ReplicatedStorage.Shared
+	the server adapter Cards is in ServerScriptService.Server and reaches the arcade's Wallet
+	the server's Main starts Cards once
+	the client adapter CarouselView is in the player's scripts, and the client's Main starts it once
+	nothing a client can read requires a server module
+	portal's architecture map names Carousel and Card
+	portal's tests/inputs.tsv declares that this spec reads the architecture map
+portal/tests/acceptance/f0205/server.spec.luau
+	an ask is answered at once, to that player, before any read comes back
+	which games are published comes from the place-id attributes, read through Places
+	with no place-id attribute at all, every card is coming soon and nothing is read
+	the attributes are read once, at start: a later change does not count
+	an ask reads each published game's record through the Wallet, by player and name, and no other
+	a record whose free start is due shows FREE GAME READY when its read comes back
+	each read is answered as it comes back: one more answer per read
+	the free state is PaidPlay's status at os.time(): due a full hour after the last free start
+	a read that failed shows the sale, never a free game
+	a busy read (another read of the record under way) keeps what was known
+	a busy read is read again once, after the Wallet's WAIT_SECONDS, and not before
+	a second busy read in a row is a failure: the sale, then the down back-off
+	a failed read is read again after RETRY_SECONDS, doubling up to READ_SECONDS, while it fails
+	one retry at a time per game: an ask's read that comes back replaces the retry waiting
+	a player who leaves stops the retries, and a retry's answer goes to the asker only
+	asks closer than ASK_GAP are answered together: a burst gets one answer at once and one at its end
+	an ask while a game's read is under way starts no second read of it, and is answered at once
+	an ask after the reads came back reads again, and the new answer replaces the old
+	answers go to the player who asked, and each player has their own reads and free states
+	a player who leaves while a read is under way hears nothing more, and a rejoin starts afresh
+	an ask from a player who already left reads nothing and answers nothing
+	what the client sends with its ask is ignored
+	no place id leaves the server: nothing in any answer is an id
+	start is once per server: a second start adds no second answer
+portal/tests/unit/Card/card.spec.luau
+	shows coming soon for a place that is not published
+	countdown formats mm:ss rounding up and clamps non-positive or non-finite inputs
+	remaining projects monotonic elapsed seconds and guards clock anomalies
+	at updates remaining wait and flips to free at zero without mutating input
+	due computes remaining wait against server now and flips to free at nextFree
+	badge includes timer text on waiting sale cards and falls back when words.nextFree is nil
+	states and parse validate positive whole wait values
+	answer tracks nextFree across ok, first busy, second busy, down, and free
+portal/tests/unit/Carousel/carousel.spec.luau
+	wraps round
