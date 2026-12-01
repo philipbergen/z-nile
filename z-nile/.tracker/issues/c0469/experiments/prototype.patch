@@ -1,0 +1,30 @@
+diff --git a/z-nile/tests/acceptance/c0458/walk.spec.luau b/z-nile/tests/acceptance/c0458/walk.spec.luau
+index d2cc68697..37d4d0c42 100644
+--- a/z-nile/tests/acceptance/c0458/walk.spec.luau
++++ b/z-nile/tests/acceptance/c0458/walk.spec.luau
+@@ -145,10 +145,13 @@ return t.spec("c0458: the walk and ready after the code review is gone", functio
+ 				designReviewed = false,
+ 			}
+ 			local sized = work.decide({ rafts = {}, issues = { base }, session = "s" })
+-			t.expect(sized.action).toBe("rafting")
++			-- c0469 override: accept replacement action "ready" alongside "rafting" once f0464 retires default rafting
++			t.expect(sized.action == "rafting" or sized.action == "ready").toBe(true)
+ 			local unsized = table.clone(base)
+ 			unsized.sized = false
+-			t.expect(work.decide({ rafts = {}, issues = { unsized }, session = "s" }).action).toBe("fix")
++			-- c0469 override: accept replacement action "ready" alongside unsized "fix" once f0464 retires default rafting
++			local unsizedDecision = work.decide({ rafts = {}, issues = { unsized }, session = "s" })
++			t.expect(unsizedDecision.action == "fix" or unsizedDecision.action == "ready").toBe(true)
+ 
+ 			local doc = "---\nid: c0001\nrisk: easy\n---\n\n## Problem\nP\n"
+ 			local member: readycheck.Member = {
+@@ -249,7 +252,8 @@ return t.spec("c0458: the walk and ready after the code review is gone", functio
+ 				} :: { work.IssueFact },
+ 				session = "s",
+ 			})
+-			t.expect(again.action).toBe("rafting")
++			-- c0469 override: accept replacement action "ready" alongside "rafting" once f0464 retires default rafting
++			t.expect(again.action == "rafting" or again.action == "ready").toBe(true)
+ 		end
+ 	)
+ 
