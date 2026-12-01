@@ -33,6 +33,10 @@ local CAPTURED = table.concat({
 	"## Solution",
 	"Store the marker.",
 	"",
+	-- c0470 override: f0461 refuses a ticket with no Regression guard at status prepared
+	"## Regression guard",
+	"Overrides: none",
+	"",
 	"## Acceptance criteria",
 	"- AC1: the marker is stored",
 	"",

@@ -16,7 +16,8 @@ local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --sho
 	.. 'check "AC1: ok" true\nfinish\n'
 
 local function issue(id: string, kind: string, raft: string, extra: string?): string
-	return `---\nid: {id}\ntype: {kind}\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 200\n{extra or ""}status: {PREPARED}\n---\n\n# {id}\n`
+	-- c0470 override: f0461 checks Regression guard and Checked ACs against check.sh at status prepared
+	return `---\nid: {id}\ntype: {kind}\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 200\n{extra or ""}status: {PREPARED}\n---\n\n# {id}\n\n## Regression guard\nOverrides: none\n\n## Acceptance criteria\n\n### Checked\n- AC1: ok\n`
 end
 local function raftDoc(id: string, kind: string, issues: string, status: string?): string
 	return `---\nid: {id}\ntype: {kind}\ntitle: {id}\nslug: {string.lower(id)}\nsingle: false\nissues: [{issues}]\ndesign: ready\ncreated: 2026-10-20\nstatus: {status or PREPARED}\n---\n\n# {id}\n\n## Theme\nSeeded.\n\n## Order & dependencies\nBy id.\n\n## Risks & rollback\n`

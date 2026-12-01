@@ -111,6 +111,8 @@ return t.spec("tracker commands publish state to origin/main (claim)", function(
 		t.expect(has(fs.readFile(`{cap}/pickman/.tracker/issues/c0240/c0240.md`), "status: prepared"))
 			.toBe(false)
 		local c0240 = `{cap}/pickman/.tracker/issues/c0240/c0240.md`
+		-- c0470 override: f0461 refuses the template's Overrides placeholder at status prepared
+		fs.writeFile(c0240, (string.gsub(fs.readFile(c0240), "\nOverrides: [^\n]*", "\nOverrides: none", 1)))
 		fs.writeFile(c0240, (string.gsub(fs.readFile(c0240), "design: draft", "design: ready")))
 		trOk(cap, { "status", "c0240", "prepared" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)

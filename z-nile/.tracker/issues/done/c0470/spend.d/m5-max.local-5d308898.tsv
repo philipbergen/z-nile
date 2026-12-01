@@ -1,0 +1,33 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-30 05:26	affected	0	0	test			76.431	137.260		76.431	tokens,ai
+2026-11-30 05:30	9 specs	0	0	test			107.572	384.970		107.572	tokens,ai
+2026-11-30 05:35	c0470: narrow prepared fixture specs	25	9	build							tokens,wall,cpu,ai
+2026-11-30 05:42	9 specs	0	0	test			112.085	390.900		112.085	tokens,ai
+2026-11-30 05:57	9 specs	0	0	test			108.822	383.840		108.822	tokens,ai
+2026-11-30 06:03	9 specs	0	0	test			105.069	373.590		105.069	tokens,ai
+2026-11-30 06:10	1 spec	0	0	test			80.415	62.470		80.415	tokens,ai
+2026-11-30 06:10	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-30 06:16	affected	0	0	test			100.005	142.160		100.005	tokens,ai
+2026-11-30 06:19	9 specs	0	0	test			99.506	347.430		99.506	tokens,ai
+2026-11-30 06:26	1 spec	0	0	test			1.415	0.940		1.415	tokens,ai
+2026-11-30 06:27	affected	0	0	test			70.165	75.820		70.165	tokens,ai
+2026-11-30 06:30	9 specs	0	0	test			100.730	358.050		100.730	tokens,ai
+2026-11-30 06:44	9 specs	0	0	test			101.453	358.840		101.453	tokens,ai
+2026-11-30 06:53	affected	0	0	test			89.561	138.170		89.561	tokens,ai
+2026-11-30 06:55	9 specs	0	0	test			102.139	363.050		102.139	tokens,ai
+2026-11-30 07:12	9 specs	0	0	test			98.883	343.300		98.883	tokens,ai
+2026-11-30 07:22	affected	0	0	test			93.269	139.600		93.269	tokens,ai
+2026-11-30 07:26	9 specs	0	0	test			103.311	367.620		103.311	tokens,ai
+2026-11-30 07:31	1 spec	0	0	test			1.441	0.930		1.441	tokens,ai
+2026-11-30 07:31	R0200: verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-11-30 07:42	affected	0	0	test			96.036	140.450		96.036	tokens,ai
+2026-11-30 07:45	affected	0	0	test			98.131	142.810		98.131	tokens,ai
+2026-11-30 07:48	9 specs	0	0	test			102.697	367.550		102.697	tokens,ai
+2026-11-30 07:56	1 spec	0	0	test			1.431	0.950		1.431	tokens,ai
+2026-11-30 07:56	R0200: final-review-001	0	0	code-review		gemini-4-argon-high					tokens,wall,cpu,ai
+2026-11-30 23:55	9 specs	0	0	test			99.304	347.300		99.304	tokens,ai
+2026-12-01 00:00	affected	0	0	test			97.571	143.010		97.571	tokens,ai
+2026-12-01 00:04	9 specs	0	0	test			100.701	348.660		100.701	tokens,ai
+2026-12-01 00:06	1 spec	0	0	test			1.232	0.890		1.232	tokens,ai
+2026-12-01 00:08	affected	0	0	test			98.728	143.930		98.728	tokens,ai
+2026-12-01 00:09	R0200: bind c0470	0	0	deliver	17549648	gemini-4-neon-medium					wall,cpu,ai

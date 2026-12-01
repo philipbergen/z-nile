@@ -46,6 +46,10 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 			.. "\n---\n\n# R0001: Demo\n"
 		-- the member names its raft, as the local commit that "new raft claims" leaves in the capture worktree does
 		local member = string.gsub(trackerfix.stub("c0240", "member", claim), "\nraft: \n", "\nraft: R0001\n")
+		-- c0470 override: f0461 refuses a ticket with no Regression guard at status prepared (guard against f0461's stub)
+		if not has(member, "## Regression guard") then
+			member ..= "\n## Regression guard\nOverrides: none\n"
+		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local seed = {
 			["pickman/.tracker/rafts/R0001/R0001.md"] = raft,
