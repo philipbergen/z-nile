@@ -7,6 +7,7 @@ local fs = require("@lune/fs")
 local graph = require("./graph")
 local projects = require("../engine/projects")
 local select = require("./select")
+local suites = require("./suites")
 local watch = require("./watch")
 
 local context = {}
@@ -43,7 +44,15 @@ function context.build(reg: projects.Registry, _graphOnly: boolean?): (select.Co
 			end
 		end
 	end
+	-- A spec keeps to its own suite's paths (c0083): a watch file that names the other suite's would run one suite for the
+	-- other's change, so the gate refuses it, as it refuses a watch file that names a missing path.
+	for spec, paths in watches do
+		for _, p in suites.crossings(spec, paths) do
+			table.insert(problems, `{spec}: its watch file names {p}, which is not in its suite`)
+		end
+	end
 	if #problems > 0 then
+		table.sort(problems)
 		return nil, table.concat(problems, "\n")
 	end
 	return {

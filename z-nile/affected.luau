@@ -6,6 +6,10 @@
 --   ... --project <name>                         -- that project's specs only, relative to its home
 --   ... --static                                 -- print the projects whose static stages the change affects
 --                                                -- ("ALL", or one name per line), not the specs
+--   ... --suite <harness|game|all|changed>      -- print the project names of that suite choice (c0083), one per
+--                                                -- line in registry order: the tooling's (z-nile), the games', every
+--                                                -- project, or the suites the change touches by location (none:
+--                                                -- nothing)
 --   ... --touches <folder>                       -- print "yes" when the change touches a path under the folder, else
 --                                                -- "no" (the gate's test for z-nile/go, f0424)
 --   ... --own-acceptance                         -- also the layer's own sequestered acceptance specs (./zn finish
@@ -28,11 +32,13 @@ local sel = require("./lib/select")
 local stack = require("./engine/stack")
 local stdio = require("@lune/stdio")
 local store = require("./engine/store")
+local suites = require("./lib/suites")
 local watch = require("./lib/watch")
 
 local base: string? = nil
 local only: string? = nil
 local staticOnly = false
+local suiteArg: string? = nil
 local ownAcceptance = false
 local touches: string? = nil
 local explicit: { string } = {}
@@ -44,6 +50,9 @@ while i <= #process.args do
 		i += 1
 	elseif a == "--static" then
 		staticOnly = true
+	elseif a == "--suite" then
+		suiteArg = process.args[i + 1] or ""
+		i += 1
 	elseif a == "--touches" then
 		touches = process.args[i + 1]
 		i += 1
@@ -83,6 +92,29 @@ if staticOnly then
 		print("ALL")
 	else
 		for _, name in answer :: { string } do
+			print(name)
+		end
+	end
+	process.exit(0)
+end
+
+if suiteArg ~= nil then
+	local which = suiteArg :: string
+	if which ~= "harness" and which ~= "game" and which ~= "all" and which ~= "changed" then
+		stdio.ewrite(`affected: --suite takes harness, game, all or changed, not {which}\n`)
+		process.exit(2)
+	end
+	local names: { string } = {}
+	for _, p in reg.projects do
+		table.insert(names, p.name)
+	end
+	local want = which
+	if which == "changed" then
+		local touched = suites.changed(rules, files)
+		want = if #touched == 2 then "all" elseif #touched == 1 then touched[1] else "none"
+	end
+	if want ~= "none" then
+		for _, name in suites.projects(names, want) do
 			print(name)
 		end
 	end
