@@ -1,13 +1,40 @@
 #!/usr/bin/env bash
 # Bootstrap a new host for pickman. Idempotent; safe to re-run. See SETUP.md.
-# Usage: z-nile/setup.sh [--tools]   (--tools: install the toolchain only, skip the gate)
+# Usage: z-nile/setup.sh [--tools | --doctor]
+#   --tools:  install the toolchain only, skip doctor and the gate
+#   --doctor: run fast read-only host and repository parity diagnostics without installing anything
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if (( $# > 1 )); then
+  printf 'SETUP FAILED: unknown argument %s (only --tools or --doctor)\n' "$2" >&2
+  exit 2
+fi
 case "${1:-}" in
-  "" | --tools) ;;
-  *) printf 'SETUP FAILED: unknown argument %s (only --tools)\n' "$1" >&2; exit 2 ;;
+  "" | --tools | --doctor) ;;
+  *) printf 'SETUP FAILED: unknown argument %s (only --tools or --doctor)\n' "$1" >&2; exit 2 ;;
 esac
+
+if [[ ${1:-} == --doctor ]]; then
+  export PATH="$HOME/.rokit/bin:$PATH"
+  if [[ -x ./zn ]] && command -v lune >/dev/null 2>&1; then
+    exec ./zn doctor
+  fi
+  for tool in git gh rokit lune; do
+    if p=$(command -v "$tool" 2>/dev/null); then
+      printf 'OK   prereq:%s: %s\n' "$tool" "$p"
+    else
+      printf 'FAIL prereq:%s: not found on PATH\n' "$tool"
+    fi
+  done
+  if [[ -x ./zn ]]; then
+    printf 'OK   repo:zn: ./zn executable\n'
+  else
+    printf 'FAIL repo:zn: ./zn missing or not executable\n'
+  fi
+  printf 'doctor: failed (fallback: install lune and ./zn for full diagnostics)\n'
+  exit 1
+fi
 
 ROKIT_VERSION=v1.2.0
 say() { printf '\n== %s\n' "$1"; }
@@ -69,8 +96,18 @@ if [[ ${1:-} == --tools ]]; then
   exit 0
 fi
 
+doctor_rc=0
+if [[ -x ./zn ]]; then
+  say "doctor"
+  ./zn doctor || doctor_rc=$?
+fi
+
 say "gate"
 z-nile/check.sh --full
+
+if (( doctor_rc != 0 )); then
+  die "doctor failed (see checks above)"
+fi
 
 cat <<'EOF'
 

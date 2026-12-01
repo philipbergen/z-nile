@@ -7,10 +7,13 @@
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local projects = require("./projects")
+local serde = require("@lune/serde")
 
 local skills = {}
 
 skills.LINKS = ".claude/skills"
+skills.AGENTS_DIR = ".agents"
+skills.AGENTS_MANIFEST = ".agents/skills.json"
 skills.ZNILE = "z-nile"
 -- The skills a raft's prompt names from z-nile, in this order; the raft's project's own skills follow (c0115).
 -- The prompt gives each path and when to read it. It does not paste the file.
@@ -41,15 +44,136 @@ function skills.folders(reg: projects.Registry): { Folder }
 	return out
 end
 
+local PLAIN_BAD_START: { [string]: boolean } = {
+	["`"] = true,
+	["@"] = true,
+	["["] = true,
+	["{"] = true,
+	["*"] = true,
+	["&"] = true,
+	["!"] = true,
+	["|"] = true,
+	[">"] = true,
+	["%"] = true,
+	["#"] = true,
+	[","] = true,
+	["]"] = true,
+	["}"] = true,
+}
+
+local function trim(s: string): string
+	return (string.gsub(string.gsub(s, "^[ \t]+", ""), "[ \t]+$", ""))
+end
+
+-- Validates and unquotes a single YAML scalar value from SKILL.md frontmatter. Pure, bounded loops only.
+local function parseYamlScalar(key: string, rawVal: string): (string?, string?)
+	local first = string.sub(rawVal, 1, 1)
+	if first == "'" then
+		if #rawVal < 2 or string.sub(rawVal, #rawVal, #rawVal) ~= "'" then
+			return nil, `unclosed single-quoted YAML value for {key}`
+		end
+		local inner = string.sub(rawVal, 2, #rawVal - 1)
+		local stripped = string.gsub(inner, "''", "")
+		if string.find(stripped, "'", 1, true) ~= nil then
+			return nil, `unescaped single quote in YAML value for {key}`
+		end
+		return (string.gsub(inner, "''", "'")), nil
+	elseif first == '"' then
+		if #rawVal < 2 or string.sub(rawVal, #rawVal, #rawVal) ~= '"' then
+			return nil, `unclosed double-quoted YAML value for {key}`
+		end
+		local inner = string.sub(rawVal, 2, #rawVal - 1)
+		local trailing = string.match(inner, "(\\*)$") or ""
+		if #trailing % 2 == 1 then
+			return nil, `unclosed double-quoted YAML value for {key}`
+		end
+		local escaped = false
+		for i = 1, #inner do
+			local ch = string.sub(inner, i, i)
+			if ch == "\\" then
+				escaped = not escaped
+			elseif ch == '"' then
+				if not escaped then
+					return nil, `unescaped double quote in YAML value for {key}`
+				end
+				escaped = false
+			else
+				escaped = false
+			end
+		end
+		local unescaped = string.gsub(inner, '\\(["\\])', "%1")
+		return unescaped, nil
+	elseif PLAIN_BAD_START[first] then
+		return nil, `unquoted YAML value for {key} starts with reserved indicator '{first}' (quote the value)`
+	elseif
+		(first == "-" or first == "?" or first == ":")
+		and (#rawVal == 1 or string.sub(rawVal, 2, 2) == " " or string.sub(rawVal, 2, 2) == "\t")
+	then
+		return nil, `unquoted YAML value for {key} starts with indicator '{first}' (quote the value)`
+	end
+	return rawVal, nil
+end
+
+-- Validates a SKILL.md YAML frontmatter block and returns its key->scalar map or a problem message. Pure.
+local function parseFrontmatter(text: string): ({ [string]: string }?, string?)
+	local norm = (string.gsub(text, "\r\n", "\n"))
+	local front = string.match(norm, "^%-%-%-\n(.-)\n%-%-%-\n")
+		or string.match(norm, "^%-%-%-\n(.-)\n%-%-%-$")
+	if front == nil then
+		return nil, "missing or unclosed YAML frontmatter"
+	end
+	local values: { [string]: string } = {}
+	local seen: { [string]: boolean } = {}
+	local allowIndented = false
+	for line in string.gmatch(front .. "\n", "([^\n]*)\n") do
+		local stripped = trim(line)
+		if stripped == "" or string.sub(stripped, 1, 1) == "#" then
+			continue
+		end
+		if string.match(line, "^[ \t]+") then
+			if not allowIndented then
+				return nil, `unexpected indented YAML frontmatter line: {stripped}`
+			end
+			continue
+		end
+		local key, rawVal = string.match(line, "^([A-Za-z0-9_%-]+):%s*(.-)%s*$")
+		if key == nil or rawVal == nil then
+			return nil, `invalid YAML frontmatter line: {stripped}`
+		end
+		if seen[key] then
+			return nil, `duplicate YAML frontmatter key {key}`
+		end
+		seen[key] = true
+		if rawVal == "" or string.match(rawVal, "^[|>][%+%-]?$") ~= nil then
+			allowIndented = true
+		else
+			allowIndented = false
+			local parsed, err = parseYamlScalar(key, rawVal)
+			if err ~= nil then
+				return nil, err
+			end
+			values[key] = parsed :: string
+		end
+	end
+	return values, nil
+end
+
 -- The value of `key:` in a SKILL.md's frontmatter, or nil.
 local function frontValue(text: string, key: string): string?
-	local front = string.match(text, "^%-%-%-\n(.-)\n%-%-%-")
+	local norm = (string.gsub(text, "\r\n", "\n"))
+	local front = string.match(norm, "^%-%-%-\n(.-)\n%-%-%-\n")
+		or string.match(norm, "^%-%-%-\n(.-)\n%-%-%-$")
+		or string.match(norm, "^%-%-%-\n(.-)\n%-%-%-")
 	if not front then
 		return nil
 	end
 	for line in string.gmatch(front, "[^\n]+") do
 		local v = string.match(line, `^{key}:%s*(.-)%s*$`)
 		if v then
+			local parsed, err = parseYamlScalar(key, v)
+			if err == nil and parsed ~= nil then
+				return parsed
+			end
 			return v
 		end
 	end
@@ -77,7 +201,12 @@ function skills.plan(found: { Found }): ({ Skill }, { string })
 				table.insert(problems, `{dir}: no SKILL.md`)
 				continue
 			end
-			local front = skills.frontName(e.text :: string)
+			local fields, fmErr = parseFrontmatter(e.text :: string)
+			if fmErr ~= nil then
+				table.insert(problems, `{dir}/SKILL.md: {fmErr}`)
+				continue
+			end
+			local front = (fields :: { [string]: string }).name
 			if front ~= e.name then
 				table.insert(
 					problems,
@@ -111,7 +240,7 @@ function skills.plan(found: { Found }): ({ Skill }, { string })
 				name = e.name,
 				project = f.folder.project,
 				dir = dir,
-				extends = frontValue(e.text :: string, "extends"),
+				extends = (fields :: { [string]: string }).extends,
 			})
 		end
 	end
@@ -248,17 +377,190 @@ local function readlink(path: string): string | false
 	return (string.gsub(r.stdout, "\n$", ""))
 end
 
--- `.claude` and `.claude/skills` must be real folders of the repository: a link there (to ~/.claude, say) would make
--- `skills` remove and write links outside it. fs.isDir follows links, so this asks readlink. Only reads.
-function skills.linkedParents(root: string): { string }
-	local out: { string } = {}
-	for _, rel in { ".claude", skills.LINKS } do
-		local target = readlink(`{root}/{rel}`)
-		if target then
+-- Batched readlink across many paths in one perl process (O(1) subprocesses); falls back to per-path readlink if perl
+-- is unavailable. Returns target string for symlinks, false otherwise.
+function skills.readlinkMany(paths: { string }): { [string]: string | false }
+	local out: { [string]: string | false } = {}
+	if #paths == 0 then
+		return out
+	end
+	local args: { string } = {
+		"-e",
+		'for my $p (@ARGV) { my $t = readlink($p); print defined($t) ? "L$t\\0" : "N\\0"; }',
+		"--",
+	}
+	for _, p in paths do
+		table.insert(args, p)
+	end
+	local r = process.exec("perl", args)
+	if r.ok then
+		local parts = string.split(r.stdout, "\0")
+		if #parts >= #paths then
+			for i, p in paths do
+				local part = parts[i]
+				if string.sub(part, 1, 1) == "L" then
+					out[p] = string.sub(part, 2)
+				else
+					out[p] = false
+				end
+			end
+			return out
+		end
+	end
+	for _, p in paths do
+		out[p] = readlink(p)
+	end
+	return out
+end
+
+-- Canonical `.agents/skills.json` manifest (Antigravity schema) in `skills.folders(registry)` order. Pure.
+function skills.agentsManifest(folders: { Folder }): string
+	if #folders == 0 then
+		return '{\n  "entries": []\n}\n'
+	end
+	local lines: { string } = { "{", '  "entries": [' }
+	for i, folder in folders do
+		local comma = if i < #folders then "," else ""
+		table.insert(lines, '    { "path": ' .. serde.encode("json", folder.path) .. " }" .. comma)
+	end
+	table.insert(lines, "  ]")
+	table.insert(lines, "}")
+	return table.concat(lines, "\n") .. "\n"
+end
+
+local function isArrayTable(v: any): boolean
+	if type(v) ~= "table" then
+		return false
+	end
+	local count = 0
+	for k in v do
+		if type(k) ~= "number" or k < 1 or k ~= math.floor(k) then
+			return false
+		end
+		count += 1
+	end
+	for i = 1, count do
+		if v[i] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- What is wrong with `.agents/skills.json` for these folders. Pure; empty when valid.
+function skills.diffAgentsManifest(folders: { Folder }, actual: string?): { string }
+	if actual == nil then
+		return { `{skills.AGENTS_MANIFEST}: missing` }
+	end
+	local ok, decoded = pcall(function(): any
+		return serde.decode("json", actual)
+	end)
+	if not ok or type(decoded) ~= "table" then
+		return { `{skills.AGENTS_MANIFEST}: invalid JSON` }
+	end
+	local tbl = decoded :: { [any]: any }
+	if tbl[1] ~= nil then
+		return { `{skills.AGENTS_MANIFEST}: invalid JSON` }
+	end
+	local problems: { string } = {}
+	local extraKeys: { string } = {}
+	for k in tbl do
+		if k ~= "entries" then
+			table.insert(extraKeys, tostring(k))
+		end
+	end
+	table.sort(extraKeys)
+	for _, k in extraKeys do
+		table.insert(problems, `{skills.AGENTS_MANIFEST}: unexpected key {k}`)
+	end
+	local entries = tbl.entries
+	if not isArrayTable(entries) then
+		table.insert(problems, `{skills.AGENTS_MANIFEST}: missing or invalid entries array`)
+		return problems
+	end
+	local seen: { [string]: boolean } = {}
+	local gotPaths: { string } = {}
+	local hadEntryError = false
+	for i, entry in entries :: { any } do
+		if
+			type(entry) ~= "table"
+			or (entry :: { [any]: any })[1] ~= nil
+			or type((entry :: { [string]: any }).path) ~= "string"
+			or (entry :: { [string]: any }).path == ""
+		then
 			table.insert(
-				out,
-				`{rel}: a link (to {target}), not a folder of this repository; make it a real folder`
+				problems,
+				`{skills.AGENTS_MANIFEST}: entries[{i}] must be an object with a string path`
 			)
+			hadEntryError = true
+			continue
+		end
+		local p = (entry :: { [string]: any }).path :: string
+		if seen[p] then
+			table.insert(problems, `{skills.AGENTS_MANIFEST}: duplicate entry {p}`)
+			hadEntryError = true
+		else
+			seen[p] = true
+			table.insert(gotPaths, p)
+		end
+	end
+	local wantSet: { [string]: boolean } = {}
+	local wantPaths: { string } = {}
+	for _, f in folders do
+		wantSet[f.path] = true
+		table.insert(wantPaths, f.path)
+	end
+	local hadSetMismatch = false
+	for _, p in wantPaths do
+		if not seen[p] then
+			table.insert(problems, `{skills.AGENTS_MANIFEST}: missing entry {p}`)
+			hadSetMismatch = true
+		end
+	end
+	for _, p in gotPaths do
+		if not wantSet[p] then
+			table.insert(problems, `{skills.AGENTS_MANIFEST}: unexpected entry {p}`)
+			hadSetMismatch = true
+		end
+	end
+	if not hadEntryError and not hadSetMismatch and #gotPaths == #wantPaths then
+		for i = 1, #wantPaths do
+			if gotPaths[i] ~= wantPaths[i] then
+				table.insert(
+					problems,
+					`{skills.AGENTS_MANIFEST}: entries out of order (expected {table.concat(wantPaths, ", ")})`
+				)
+				break
+			end
+		end
+	end
+	return problems
+end
+
+-- `.claude`, `.claude/skills`, `.agents` and `.agents/skills.json` must be real entries of the repository: a link
+-- there would make `skills` read or write outside it. fs.isDir follows links, so this asks readlinkMany. Only reads.
+function skills.linkedParents(root: string): { string }
+	local rels = { ".claude", skills.LINKS, skills.AGENTS_DIR, skills.AGENTS_MANIFEST }
+	local fulls: { string } = {}
+	for _, rel in rels do
+		table.insert(fulls, `{root}/{rel}`)
+	end
+	local linked = skills.readlinkMany(fulls)
+	local out: { string } = {}
+	for i, rel in rels do
+		local target = linked[fulls[i]]
+		if target then
+			if rel == skills.AGENTS_MANIFEST then
+				table.insert(
+					out,
+					`{rel}: a link (to {target}), not a file of this repository; make it a real file`
+				)
+			else
+				table.insert(
+					out,
+					`{rel}: a link (to {target}), not a folder of this repository; make it a real folder`
+				)
+			end
 		end
 	end
 	return out
@@ -293,17 +595,45 @@ function skills.load(root: string): ({ Found }, Present)
 	local present: Present = {}
 	local links = `{root}/{skills.LINKS}`
 	if fs.isDir(links) then
-		for _, name in fs.readDir(links) do
-			present[name] = readlink(`{links}/{name}`)
+		local names = fs.readDir(links)
+		local fulls: { string } = {}
+		for _, name in names do
+			table.insert(fulls, `{links}/{name}`)
+		end
+		local targets = skills.readlinkMany(fulls)
+		for i, name in names do
+			present[name] = targets[fulls[i]]
 		end
 	end
 	return found, present
 end
 
--- Every tracked path under .claude/skills that is not a plain link one level deep: a real folder committed there, a
--- link deeper than .claude/skills/<name>, or `.claude` or `.claude/skills` itself tracked (as a link, say).
+-- Reads `.agents/skills.json` under `root`. Refuses when it is a directory instead of a file.
+function skills.readAgentsManifest(root: string): (string?, string?)
+	local path = `{root}/{skills.AGENTS_MANIFEST}`
+	if fs.isDir(path) then
+		return nil, `{skills.AGENTS_MANIFEST}: is a directory, not a file`
+	end
+	if fs.isFile(path) then
+		return fs.readFile(path), nil
+	end
+	return nil, nil
+end
+
+-- Every tracked path under .claude/skills that is not a plain link one level deep, or tracked `.agents` / symlinked
+-- `.agents/skills.json`.
 function skills.trackedNonLinks(root: string): { string }
-	local r = process.exec("git", { "-C", root, "ls-files", "-s", "--", ".claude", skills.LINKS })
+	local r = process.exec("git", {
+		"-C",
+		root,
+		"ls-files",
+		"-s",
+		"--",
+		".claude",
+		skills.LINKS,
+		skills.AGENTS_DIR,
+		skills.AGENTS_MANIFEST,
+	})
 	local out: { string } = {}
 	if not r.ok then
 		return out
@@ -313,8 +643,14 @@ function skills.trackedNonLinks(root: string): { string }
 		if not mode or not path then
 			continue
 		end
-		if path == ".claude" or path == skills.LINKS then
+		if path == ".claude" or path == skills.LINKS or path == skills.AGENTS_DIR then
 			table.insert(out, `{path}: tracked itself (mode {mode}); it must be a real folder`)
+		elseif path == skills.AGENTS_MANIFEST then
+			if mode == "120000" then
+				table.insert(out, `{path}: tracked as a link (mode {mode}), not a regular file`)
+			elseif mode ~= "100644" and mode ~= "100755" then
+				table.insert(out, `{path}: tracked with mode {mode}, not a regular file`)
+			end
 		elseif string.sub(path, 1, #skills.LINKS + 1) == skills.LINKS .. "/" then
 			local rest = string.sub(path, #skills.LINKS + 2)
 			if mode ~= "120000" then
@@ -328,6 +664,55 @@ function skills.trackedNonLinks(root: string): { string }
 		end
 	end
 	return out
+end
+
+-- Writes `.agents/skills.json` under `root` for `folders`. Idempotent; refuses linked parents or a directory at the
+-- manifest path.
+function skills.applyAgents(root: string, folders: { Folder }): ({ string }, { string })
+	local refused = skills.linkedParents(root)
+	if #refused > 0 then
+		return {}, refused
+	end
+	local path = `{root}/{skills.AGENTS_MANIFEST}`
+	if fs.isDir(path) then
+		return {}, { `{skills.AGENTS_MANIFEST}: is a directory, not a file` }
+	end
+	local want = skills.agentsManifest(folders)
+	if fs.isFile(path) and fs.readFile(path) == want then
+		return {}, {}
+	end
+	fs.writeDir(`{root}/{skills.AGENTS_DIR}`)
+	fs.writeFile(path, want)
+	return { `wrote {skills.AGENTS_MANIFEST}` }, {}
+end
+
+-- Unified parity checker for `cmd.skills --check` and `doctor` (zz-arch rule 5). Never follows a linked parent.
+function skills.checkRoot(root: string): (number, { string }, { string })
+	local found, present = skills.load(root)
+	local list, planProblems = skills.plan(found)
+	local folders: { Folder } = {}
+	for _, f in found do
+		table.insert(folders, f.folder)
+	end
+	local parents = skills.linkedParents(root)
+	local parityProblems = table.clone(parents)
+	if #parents == 0 then
+		for _, p in skills.diff(list, present) do
+			table.insert(parityProblems, p)
+		end
+		local actual, readErr = skills.readAgentsManifest(root)
+		if readErr ~= nil then
+			table.insert(parityProblems, readErr)
+		else
+			for _, p in skills.diffAgentsManifest(folders, actual) do
+				table.insert(parityProblems, p)
+			end
+		end
+	end
+	for _, p in skills.trackedNonLinks(root) do
+		table.insert(parityProblems, p)
+	end
+	return #list, planProblems, parityProblems
 end
 
 -- Writes .claude/skills under `root` as one link per skill: removes every link that is wrong or extra and makes

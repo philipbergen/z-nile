@@ -72,7 +72,7 @@ usage: ./zn <command> ...
                                                 (the bounded runner, z-nile/lib/bounded.pl; started before this engine)
   gate-queue                                    print who runs the gate on this machine and who waits, or "no gate is running"
                                                 (the machine-wide queue, z-nile/lib/gatequeue.pl; d0426)
-  reap [--dry-run] [--min-age S] [--root DIR]... [--under PID | --session-end] [--log FILE] [--quiet] [--auto]
+  reap [--dry-run] [--min-age S] [--root DIR]... [--under PID | --session-end] [--conversation ID] [--log FILE] [--quiet] [--auto]
                                                 stop this user's leaked tool processes: orphans, commands past their
                                                 ./zn run deadline, and (at a session end) the session's own
   find <id>                                     print the item's current directory (from where ./zn was run)
@@ -157,7 +157,8 @@ usage: ./zn <command> ...
   lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]
                                                 list skill lessons; also --tags, --check, --check-review <path>, --uncovered <id>... and --unattributed <id>...
   skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
-                                                <project>/skills); --check writes nothing and exits 1 on a problem]]
+                                                <project>/skills) and write .agents/skills.json; --check writes nothing and exits 1 on a problem
+  doctor [--parity]                             fast read-only host and repository parity check (--parity: repo parity only)]]
 
 local FOCUS_FILE = ".cache/tracker-focus"
 local RETIRED = "retired" -- <root>/rafts/retired/<R-id>: rafts recombine retired (c0116)
@@ -922,6 +923,7 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
 				or a == "--queue"
 				or a == "--continue"
 				or a == "--abort"
+				or a == "--parity"
 			)
 		then
 			opts[a] = { "true" }
@@ -5857,38 +5859,48 @@ function cmd.skills(pos: { string }, opts: { [string]: { string } })
 	if #pos > 0 then
 		fail("usage: ./zn skills [--check]")
 	end
+	if opts["--check"] then
+		local count, planProblems, parityProblems = skillsLib.checkRoot(".")
+		if #planProblems > 0 then
+			fail(table.concat(planProblems, "\n"))
+		end
+		if #parityProblems > 0 then
+			fail(table.concat(parityProblems, "\n") .. "\nrun ./zn skills in a worktree to fix the links")
+		end
+		print(`skills: {count} skills, one link each, .agents/skills.json ok`)
+		return
+	end
 	local found, present = skillsLib.load(".")
 	local list, problems = skillsLib.plan(found)
 	if #problems > 0 then
 		fail(table.concat(problems, "\n"))
 	end
-	-- a linked .claude or .claude/skills points both modes outside the repository: report it, write nothing
-	local parents = skillsLib.linkedParents(".")
-	if opts["--check"] then
-		local wrong = table.clone(parents)
-		if #parents == 0 then
-			for _, p in skillsLib.diff(list, present) do
-				table.insert(wrong, p)
-			end
-		end
-		for _, p in skillsLib.trackedNonLinks(".") do
-			table.insert(wrong, p)
-		end
-		if #wrong > 0 then
-			fail(table.concat(wrong, "\n") .. "\nrun ./zn skills in a worktree to fix the links")
-		end
-		print(`skills: {#list} skills, one link each, ok`)
-		return
-	end
 	refuseInMainCheckout("skills")
+	-- a linked .claude/.agents or directory at .agents/skills.json refuses before modifying anything
+	local parents = skillsLib.linkedParents(".")
 	if #parents > 0 then
 		fail(table.concat(parents, "\n"))
+	end
+	local _, manifestErr = skillsLib.readAgentsManifest(".")
+	if manifestErr ~= nil then
+		fail(manifestErr)
 	end
 	local done, refused = skillsLib.apply(".", list, present)
 	if #refused > 0 then
 		fail(table.concat(refused, "\n"))
 	end
+	local folders: { skillsLib.Folder } = {}
+	for _, f in found do
+		table.insert(folders, f.folder)
+	end
+	local agentsDone, agentsRefused = skillsLib.applyAgents(".", folders)
+	if #agentsRefused > 0 then
+		fail(table.concat(agentsRefused, "\n"))
+	end
 	for _, line in done do
+		print(line)
+	end
+	for _, line in agentsDone do
 		print(line)
 	end
 	print(`skills: {#list} skills linked`)
@@ -9062,10 +9074,23 @@ local function reapRun(opts: { [string]: { string } }): boolean
 	for _, pr in procs do
 		byPid[pr.pid] = pr
 	end
-	for pid, deadline in
-		reapLib.markers(sh.must("env", { "LC_ALL=C", "ps", "-axww", "-E", "-o", "pid=,command=" }), procs)
-	do
+	local psEnv = sh.must("env", { "LC_ALL=C", "ps", "-axww", "-E", "-o", "pid=,command=" })
+	for pid, deadline in reapLib.markers(psEnv, procs) do
 		byPid[pid].deadline = deadline
+	end
+	for pid, conv in reapLib.conversations(psEnv, procs) do
+		byPid[pid].conversation = conv
+	end
+	local conversation: string? = opts["--conversation"] and opts["--conversation"][1]
+	if conversation ~= nil then
+		if
+			conversation == ""
+			or not string.match(conversation, "^[%w_%-%.]+$")
+			or string.find(conversation, "..", 1, true) ~= nil
+		then
+			stdio.ewrite(`reap: --conversation {conversation} is not a valid conversation id\n`)
+			process.exit(2)
+		end
 	end
 	-- the reaper and its ancestors: this process's parent shell is the first
 	local me = tonumber(sh.trim(sh.must("sh", { "-c", "echo $PPID" }))) or 0
@@ -9085,9 +9110,9 @@ local function reapRun(opts: { [string]: { string } }): boolean
 	local bad = reapLib.checkOptions({
 		roots = roots,
 		under = if opts["--under"] then under else nil,
-		underIsClaude = under ~= nil
-			and byPid[under] ~= nil
-			and reapLib.name(byPid[under].command) == "claude",
+		underIsClaude = under ~= nil and byPid[under] ~= nil and reapLib.SESSION_CLIS[reapLib.name(
+			byPid[under].command
+		)] == true,
 		minAge = minAge,
 		home = home,
 	})
@@ -9116,6 +9141,7 @@ local function reapRun(opts: { [string]: { string } }): boolean
 		scratch = scope.scratch,
 		self = self,
 		under = under,
+		conversation = conversation,
 		sessionAnywhere = scope.sessionAnywhere,
 	}
 	local want = reapLib.wantCwd(procs, options)
@@ -9308,6 +9334,11 @@ end
 -- f0421: the model an activity runs on, in one line (engine/modelcmd.luau; no local here either)
 cmd.model = function(pos: { string }, opts: { [string]: { string } })
 	require("./modelcmd").run(pos, opts)
+end
+
+-- f0475: fast read-only host and repository parity diagnostics (engine/doctor.luau; no local here either)
+cmd.doctor = function(pos: { string }, opts: { [string]: { string } })
+	require("./doctor").run(pos, opts)
 end
 
 function cmd.work(pos: { string }, opts: { [string]: { string } })
@@ -9532,6 +9563,7 @@ local READ_ONLY: { [string]: boolean } = {
 	stamp = true,
 	trace = true,
 	guesses = true,
+	doctor = true,
 }
 if not READ_ONLY[name :: string] then
 	guardRepoRoot()
@@ -9541,8 +9573,8 @@ local pos, opts = flags(
 	rest,
 	if name == "guess" then { ["--open"] = true } elseif name == "model" then { ["--can"] = false } else nil
 )
--- f0420: every command of a worker session beats its heartbeat (`work` does its own): a long build is not quiet
-if name ~= "work" and name ~= "live" then
+-- f0420: every command of a worker session beats its heartbeat (`work` does its own; `doctor` stays purely read-only)
+if name ~= "work" and name ~= "live" and name ~= "doctor" then
 	require("./workerlive").beat()
 end
 local ok, err = pcall(handler, pos, opts)

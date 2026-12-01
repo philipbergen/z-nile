@@ -155,6 +155,7 @@ On 2026-09-30 two suites in one worktree deleted each other's fixtures. Fixture 
 - After every `.luau` edit: stylua formats the file and selene lints it.
 - Before every Bash or Monitor call (PreToolUse, `scripts/hooks/pre-bash.sh`): an interpreter with no time limit, inline Python that loops or starts an untimed process, a `while`/`until` loop, a follow (`tail -f`, `watch`), a job started with `&` and not waited for, and a background call with anything unbounded in it, are refused, naming the wrapper.
 - At the end of a session (SessionEnd, `scripts/hooks/session-end.sh`): `./zn reap --session-end` stops what the session left running.
+- Antigravity (`.agents/hooks.json`) wires the same three hook scripts (`PreToolUse`, `PostToolUse` + `PreInvocation` `injectSteps` lint feedback, and conversation-scoped `Stop` reaping).
 
 ## Lessons
 Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
