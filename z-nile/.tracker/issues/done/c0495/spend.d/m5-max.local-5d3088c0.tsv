@@ -1,0 +1,62 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-01 04:42	1 spec	0	0	test			31.655	42.490		31.655	tokens,ai
+2026-12-01 04:42	affected	0	0	test			35.847	97.520		35.847	tokens,ai
+2026-12-01 04:43	c0495: Accept d0331 base walk in f0399/on.spec.luau	6	1	build							tokens,wall,cpu,ai
+2026-12-01 04:43	1 spec	0	0	test			27.344	24.460		27.344	tokens,ai
+2026-12-01 04:44	1 spec	0	0	test			27.603	24.600		27.603	tokens,ai
+2026-12-01 04:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-01 04:45	affected	0	0	test			35.523	95.060		35.523	tokens,ai
+2026-12-01 04:46	1 spec	0	0	test			28.586	25.400		28.586	tokens,ai
+2026-12-01 04:46	1 spec	0	0	test			1.443	0.940		1.443	tokens,ai
+2026-12-01 04:53	1 spec	0	0	test			1.433	0.880		1.433	tokens,ai
+2026-12-01 04:53	R0217: deliver notes	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 04:53	1 spec	0	0	test			28.545	24.930		28.545	tokens,ai
+2026-12-01 04:53	R0217: trace skeleton	0	0	code-review							tokens,wall,cpu,ai
+2026-12-01 04:55	1 spec	0	0	test			29.581	26.280		29.581	tokens,ai
+2026-12-01 04:55	R0217: final-review-001	0	0	code-review		claude-sonnet-5-5-medium					tokens,wall,cpu,ai
+2026-12-01 04:55	R0217: harvest	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 05:00	affected	0	0	test			36.253	96.810		36.253	tokens,ai
+2026-12-01 05:00	1 spec	0	0	test			27.607	24.550		27.607	tokens,ai
+2026-12-01 05:00	1 spec	0	0	test			1.435	0.890		1.435	tokens,ai
+2026-12-01 05:06	affected	0	0	test			34.657	95.810		34.657	tokens,ai
+2026-12-01 05:07	1 spec	0	0	test			28.056	25.010		28.056	tokens,ai
+2026-12-01 05:07	1 spec	0	0	test			1.228	0.840		1.228	tokens,ai
+2026-12-01 05:11	1 spec	0	0	test			28.853	25.380		28.853	tokens,ai
+2026-12-01 05:16	1 spec	0	0	test			28.005	24.870		28.005	tokens,ai
+2026-12-01 05:17	1 spec	0	0	test			27.331	24.290		27.331	tokens,ai
+2026-12-01 05:17	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-01 05:18	affected	0	0	test			35.215	97.070		35.215	tokens,ai
+2026-12-01 05:18	1 spec	0	0	test			28.056	24.930		28.056	tokens,ai
+2026-12-01 05:18	1 spec	0	0	test			1.418	0.910		1.418	tokens,ai
+2026-12-01 05:18	R0217: refresh trace commit after finish	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 05:23	affected	0	0	test			36.964	98.710		36.964	tokens,ai
+2026-12-01 05:23	1 spec	0	0	test			29.050	25.940		29.050	tokens,ai
+2026-12-01 05:23	1 spec	0	0	test			1.430	0.890		1.430	tokens,ai
+2026-12-01 05:24	1 spec	0	0	test			30.336	26.850		30.336	tokens,ai
+2026-12-01 05:24	R0217: refresh trace commit after restack	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 05:25	affected	0	0	test			37.183	96.910		37.183	tokens,ai
+2026-12-01 05:26	1 spec	0	0	test			29.963	26.500		29.963	tokens,ai
+2026-12-01 05:26	1 spec	0	0	test			1.435	0.940		1.435	tokens,ai
+2026-12-01 05:26	1 spec	0	0	test			28.165	25.080		28.165	tokens,ai
+2026-12-01 05:27	1 spec	0	0	test			27.857	24.890		27.857	tokens,ai
+2026-12-01 05:28	1 spec	0	0	test			29.761	26.370		29.761	tokens,ai
+2026-12-01 05:28	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-01 05:28	R0217: refresh trace commit after finish	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 05:28	R0217: refresh trace commit after finish	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 05:30	affected	0	0	test			35.857	97.800		35.857	tokens,ai
+2026-12-01 05:31	1 spec	0	0	test			28.371	25.200		28.371	tokens,ai
+2026-12-01 05:31	1 spec	0	0	test			1.432	0.880		1.432	tokens,ai
+2026-12-01 05:33	affected	0	0	test			38.474	98.950		38.474	tokens,ai
+2026-12-01 05:34	1 spec	0	0	test			29.525	26.360		29.525	tokens,ai
+2026-12-01 05:34	1 spec	0	0	test			1.435	0.880		1.435	tokens,ai
+2026-12-01 05:34	1 spec	0	0	test			28.927	25.810		28.927	tokens,ai
+2026-12-01 05:34	R0217: refresh trace commit after restack	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 05:35	affected	0	0	test			36.556	96.990		36.556	tokens,ai
+2026-12-01 05:36	1 spec	0	0	test			28.430	25.300		28.430	tokens,ai
+2026-12-01 05:36	1 spec	0	0	test			1.415	0.870		1.415	tokens,ai
+2026-12-01 05:37	1 spec	0	0	test			28.800	25.550		28.800	tokens,ai
+2026-12-01 05:38	1 spec	0	0	test			28.435	25.390		28.435	tokens,ai
+2026-12-01 05:38	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-01 05:38	R0217: refresh trace commit after finish	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 05:50	affected	0	0	test			35.388	97.850		35.388	tokens,ai
+2026-12-01 05:50	R0217: bind c0495	0	0	deliver	5718865	gemini-4-neon-high					wall,cpu,ai

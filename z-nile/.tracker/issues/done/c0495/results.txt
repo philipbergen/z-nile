@@ -1,0 +1,6 @@
+z-nile/tests/acceptance/f0399/on.spec.luau
+	ready --on refuses a base that is not active, has an unfinished layer, does not hold every unmet dependency, or holds none
+	ready --on readies the raft and records On: and Lands: approved in its ready commit
+	start builds the base commit on the base's top layer with the raft's own folders as on main, cuts the first layer from it as an active raft, and stack says built on
+	done refuses while the base has not landed
+	after the base lands restack puts the raft on main with only its own commits and no backlog copy, and done lands it
