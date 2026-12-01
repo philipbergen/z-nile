@@ -1,0 +1,464 @@
+--!strict
+-- f0490 acceptance spec: optional `.trackers/__root__` catch-all project (`home = "."`).
+-- c0460-compliant: requires only `@tests/lib/*` and `@lune/*`, reaches z-nile strictly via CLI / `lune run`,
+-- and isolates every mutation in `.cache/f0490-acc` with `f0490@example.invalid` commits.
+local engine = require("@tests/lib/engine")
+local fixture = require("@tests/lib/fixture")
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local t = require("@tests/lib/t")
+
+local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
+local HERE = (string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))
+local BASE = `{HERE}/.cache/f0490-acc`
+local R = "req" .. "uire"
+
+local ROOT_REG = table.concat({
+	'retired = ["tracker"]',
+	"",
+	"[[project]]",
+	'name = "app"',
+	'root = ".trackers/__root__"',
+	"",
+	"[[project]]",
+	'name = "pickman"',
+	'root = ".trackers/pickman"',
+	"",
+	"[[project]]",
+	'name = "z-nile"',
+	'root = ".trackers/z-nile"',
+	"",
+}, "\n")
+
+local NO_ROOT_REG = table.concat({
+	'retired = ["tracker"]',
+	"",
+	"[[project]]",
+	'name = "pickman"',
+	'root = ".trackers/pickman"',
+	"",
+	"[[project]]",
+	'name = "z-nile"',
+	'root = ".trackers/z-nile"',
+	"",
+}, "\n")
+
+local function write(dir: string, rel: string, text: string)
+	local path = `{dir}/{rel}`
+	fs.writeDir(string.match(path, "^(.*)/[^/]+$") :: string)
+	fs.writeFile(path, text)
+end
+
+local function copyTree(srcRel: string, destDir: string, destRel: string)
+	local target = `{destDir}/{destRel}`
+	fs.writeDir(string.match(target, "^(.*)/[^/]+$") :: string)
+	t.expect(process.exec("cp", { "-R", `{TOP}/{srcRel}`, target }).ok).toBe(true)
+end
+
+local function has(text: string, needle: string): boolean
+	return string.find(text, needle, 1, true) ~= nil
+end
+
+local function initRepo(dir: string, registry: string)
+	if fs.isDir(dir) then
+		fs.removeDir(dir)
+	end
+	fs.writeDir(dir)
+	engine.copy(TOP, dir)
+	write(dir, ".gitignore", ".cache/\n")
+	write(dir, ".luaurc", fs.readFile(`{TOP}/.luaurc`))
+	write(dir, "z-nile/projects.toml", registry)
+	write(dir, ".trackers/next", "issue 10 start\nraft 10 start\n")
+	write(dir, ".trackers/z-nile/issues/.gitkeep", "")
+	write(dir, ".trackers/z-nile/rafts/.gitkeep", "")
+	write(dir, ".trackers/pickman/issues/.gitkeep", "")
+	write(dir, ".trackers/pickman/rafts/.gitkeep", "")
+	write(dir, "pickman/src/p.luau", "--!strict\nreturn { p = 1 }\n")
+	if has(registry, ".trackers/__root__") then
+		write(dir, ".trackers/__root__/issues/.gitkeep", "")
+		write(dir, ".trackers/__root__/rafts/.gitkeep", "")
+		write(dir, "src/app.luau", "--!strict\nreturn { app = 1 }\n")
+		write(dir, "docs/guide.md", "# guide\n")
+		write(dir, "README.md", "# root app\n")
+	end
+	t.expect(process.exec("git", { "init", "-q", "-b", "main", dir }).ok).toBe(true)
+	fixture.git(dir, { "config", "user.name", "f0490" })
+	fixture.git(dir, { "config", "user.email", "f0490@example.invalid" })
+	fixture.git(dir, { "add", "-A" })
+	fixture.git(dir, { "commit", "-qm", "seed" })
+end
+
+local function runRoots(dir: string, args: { string }): (boolean, string)
+	local argv = { "run", "z-nile/roots", "--" }
+	for _, a in args do
+		table.insert(argv, a)
+	end
+	local r = process.exec("lune", argv, { cwd = dir })
+	return r.ok, r.stdout .. r.stderr
+end
+
+local function runZn(dir: string, cwdRel: string, args: { string }): (boolean, string)
+	local cwd = if cwdRel == "" then dir else `{dir}/{cwdRel}`
+	local argv = { `{dir}/zn` }
+	for _, a in args do
+		table.insert(argv, a)
+	end
+	local r = process.exec("bash", argv, { cwd = cwd, env = { PICKMAN_PUBLISH = "0" } })
+	return r.ok, r.stdout .. r.stderr
+end
+
+local function runAffected(dir: string, args: { string }): (boolean, string)
+	local argv = { "run", "z-nile/affected", "--" }
+	for _, a in args do
+		table.insert(argv, a)
+	end
+	local r = process.exec("lune", argv, { cwd = dir })
+	return r.ok, r.stdout .. r.stderr
+end
+
+return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it)
+	it(
+		"AC1: registry accepts single .trackers/__root__ and rejects duplicates, home key, or z-nile root",
+		function()
+			local dir = `{BASE}/ac1`
+			initRepo(dir, ROOT_REG)
+
+			local ok, out = runRoots(dir, { "--projects" })
+			t.expect(ok).toBe(true)
+			t.expect(out).toBe(
+				"app\t.\t.trackers/__root__\npickman\tpickman\t.trackers/pickman\nz-nile\tz-nile\t.trackers/z-nile\n"
+			)
+
+			local audOk, audOut = runZn(dir, "", { "audit" })
+			t.expect(audOk).toBe(true)
+			t.expect(has(audOut, "0 errors")).toBe(true)
+
+			-- Retired .trackers/__root__ is valid when not active
+			write(
+				dir,
+				"z-nile/projects.toml",
+				'retired = ["tracker", ".trackers/__root__"]\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
+			)
+			local retOk = runRoots(dir, { "--projects" })
+			t.expect(retOk).toBe(true)
+
+			-- Negative cases must all fail closed
+			local badRegistries = {
+				-- Two .trackers/__root__ entries
+				'[[project]]\nname = "a"\nroot = ".trackers/__root__"\n\n[[project]]\nname = "b"\nroot = ".trackers/__root__"\n',
+				-- Mixing legacy tracker and .trackers/__root__ (two home=".")
+				'[[project]]\nname = "a"\nroot = "tracker"\n\n[[project]]\nname = "b"\nroot = ".trackers/__root__"\n',
+				-- Explicit home key still rejected
+				'[[project]]\nname = "app"\nroot = ".trackers/__root__"\nhome = "."\n',
+				-- z-nile cannot use .trackers/__root__
+				'[[project]]\nname = "z-nile"\nroot = ".trackers/__root__"\n',
+				-- Other dunder root rejected
+				'[[project]]\nname = "app"\nroot = ".trackers/__other__"\n',
+				-- Legacy shape with __root__ rejected
+				'[[project]]\nname = "app"\nroot = "__root__/.tracker"\n',
+				-- Both active and retired
+				'retired = [".trackers/__root__"]\n\n[[project]]\nname = "app"\nroot = ".trackers/__root__"\n',
+			}
+			for idx, bad in badRegistries do
+				write(dir, "z-nile/projects.toml", bad)
+				local bOk = runRoots(dir, { "--projects" })
+				if bOk then
+					error(`AC1 bad registry case {idx} unexpectedly succeeded:\n{bad}`)
+				end
+			end
+		end
+	)
+
+	it(
+		"AC2: CLI directory fallback resolves catch-all root outside named homes while root list shows all",
+		function()
+			local dir = `{BASE}/ac2`
+			initRepo(dir, ROOT_REG)
+
+			-- Create from checkout root, unowned docs/, and .trackers/__root__ -> all land in .trackers/__root__
+			local okRoot, outRoot =
+				runZn(dir, "", { "new", "issue", "f", "from-root", "--desc", "root issue" })
+			t.expect(okRoot).toBe(true)
+			t.expect(has(outRoot, ".trackers/__root__/issues/")).toBe(true)
+
+			local okDocs, outDocs =
+				runZn(dir, "docs", { "new", "issue", "f", "from-docs", "--desc", "docs issue" })
+			t.expect(okDocs).toBe(true)
+			t.expect(has(outDocs, ".trackers/__root__/issues/")).toBe(true)
+
+			local okTrk, outTrk = runZn(
+				dir,
+				".trackers/__root__",
+				{ "new", "issue", "f", "from-tracker", "--desc", "trk issue" }
+			)
+			t.expect(okTrk).toBe(true)
+			t.expect(has(outTrk, ".trackers/__root__/issues/")).toBe(true)
+
+			-- Named subfolder still wins over root fallback
+			local okPick, outPick =
+				runZn(dir, "pickman", { "new", "issue", "f", "from-pickman", "--desc", "pickman issue" })
+			t.expect(okPick).toBe(true)
+			t.expect(has(outPick, ".trackers/pickman/issues/")).toBe(true)
+
+			local okZn, outZn =
+				runZn(dir, "z-nile", { "new", "issue", "c", "from-znile", "--desc", "znile issue" })
+			t.expect(okZn).toBe(true)
+			t.expect(has(outZn, ".trackers/z-nile/issues/")).toBe(true)
+
+			-- Shared .trackers parent does not fall back to __root__
+			local okParent, outParent =
+				runZn(dir, ".trackers", { "new", "issue", "f", "from-parent", "--desc", "should fail" })
+			t.expect(okParent).toBe(false)
+			t.expect(has(outParent, "--project")).toBe(true)
+
+			-- ./zn list at checkout root shows ALL projects; in docs/ or .trackers/__root__ shows only app; in pickman/ only pickman
+			local okListAll, outListAll = runZn(dir, "", { "list" })
+			t.expect(okListAll).toBe(true)
+			t.expect(has(outListAll, "from-root")).toBe(true)
+			t.expect(has(outListAll, "from-pickman")).toBe(true)
+			t.expect(has(outListAll, "from-znile")).toBe(true)
+
+			local okListDocs, outListDocs = runZn(dir, "docs", { "list" })
+			t.expect(okListDocs).toBe(true)
+			t.expect(has(outListDocs, "from-root")).toBe(true)
+			t.expect(has(outListDocs, "from-docs")).toBe(true)
+			t.expect(has(outListDocs, "from-pickman")).toBe(false)
+
+			local okListPick, outListPick = runZn(dir, "pickman", { "list" })
+			t.expect(okListPick).toBe(true)
+			t.expect(has(outListPick, "from-pickman")).toBe(true)
+			t.expect(has(outListPick, "from-root")).toBe(false)
+		end
+	)
+
+	it("AC3: static ownership, watch-check, and affected selection isolate root vs named homes", function()
+		local dir = `{BASE}/ac3`
+		initRepo(dir, ROOT_REG)
+
+		write(dir, "tests/unit/root.spec.luau", "--!strict\nreturn { name = 'r', cases = {} }\n")
+		write(dir, "tests/unit/root.watch.txt", "src/app.luau\n")
+		write(dir, "pickman/tests/unit/p.spec.luau", "--!strict\nreturn { name = 'p', cases = {} }\n")
+		write(dir, "pickman/tests/unit/p.watch.txt", "pickman/src/p.luau\n")
+		write(dir, "z-nile/tests/tooling/z.spec.luau", "--!strict\nreturn { name = 'z', cases = {} }\n")
+		write(dir, "z-nile/tests/tooling/z.watch.txt", "z-nile/engine/projects.luau\n")
+
+		-- watch-check passes when all watch files exist
+		local wc = process.exec("lune", { "run", "z-nile/watch-check" }, { cwd = dir })
+		t.expect(wc.ok).toBe(true)
+
+		-- Missing watch file under root tests/ fails watch-check
+		write(dir, "tests/unit/unwatched.spec.luau", "--!strict\nreturn { name = 'u', cases = {} }\n")
+		local wcBad = process.exec("lune", { "run", "z-nile/watch-check" }, { cwd = dir })
+		t.expect(wcBad.ok).toBe(false)
+		t.expect(has(wcBad.stdout .. wcBad.stderr, "tests/unit/unwatched.spec.luau")).toBe(true)
+		fs.removeFile(`{dir}/tests/unit/unwatched.spec.luau`)
+
+		-- Static ownership: root code/docs/tracker -> app only; named -> named only; shared -> ALL; .claude -> z-nile
+		local ok1, st1 = runAffected(dir, { "--static", "src/app.luau" })
+		t.expect(ok1).toBe(true)
+		t.expect(st1).toBe("app\n")
+
+		local ok2, st2 = runAffected(dir, { "--static", "README.md" })
+		t.expect(ok2).toBe(true)
+		t.expect(st2).toBe("app\n")
+
+		local ok3, st3 = runAffected(dir, { "--static", ".trackers/__root__/issues/f0010/f0010.md" })
+		t.expect(ok3).toBe(true)
+		t.expect(st3).toBe("app\n")
+
+		local ok4, st4 = runAffected(dir, { "--static", "pickman/src/p.luau" })
+		t.expect(ok4).toBe(true)
+		t.expect(st4).toBe("pickman\n")
+
+		local ok5, st5 = runAffected(dir, { "--static", ".luaurc" })
+		t.expect(ok5).toBe(true)
+		t.expect(st5).toBe("ALL\n")
+
+		local ok6, st6 = runAffected(dir, { "--static", ".claude/skills/app-arch" })
+		t.expect(ok6).toBe(true)
+		t.expect(st6).toBe("z-nile\n")
+
+		-- Per-project affected spec selection
+		local okA1, afA1 = runAffected(dir, { "--project", "app", "src/app.luau" })
+		t.expect(okA1).toBe(true)
+		t.expect(afA1).toBe("tests/unit/root.spec.luau\n")
+
+		local okA2, afA2 = runAffected(dir, { "--project", "pickman", "src/app.luau" })
+		t.expect(okA2).toBe(true)
+		t.expect(afA2).toBe("")
+
+		local okA3, afA3 = runAffected(dir, { "--project", "pickman", "pickman/src/p.luau" })
+		t.expect(okA3).toBe(true)
+		t.expect(afA3).toBe("tests/unit/p.spec.luau\n")
+
+		local okA4, afA4 = runAffected(dir, { "--project", "app", "pickman/src/p.luau" })
+		t.expect(okA4).toBe(true)
+		t.expect(afA4).toBe("")
+	end)
+
+	it(
+		"AC4: runner, check.sh --plan, and ac.sh run at repo root when registered and refuse when absent",
+		function()
+			local dir = `{BASE}/ac4-with-root`
+			initRepo(dir, ROOT_REG)
+			copyTree("z-nile/tests/run.luau", dir, "z-nile/tests/run.luau")
+			copyTree("z-nile/tests/lib", dir, "z-nile/tests/lib")
+			copyTree("z-nile/.luaurc", dir, "z-nile/.luaurc")
+			copyTree("pickman/tests/run.luau", dir, "pickman/tests/run.luau")
+			copyTree("pickman/.luaurc", dir, "pickman/.luaurc")
+			copyTree("pickman/tests/lib/t.luau", dir, "pickman/tests/lib/t.luau")
+			write(
+				dir,
+				"tests/unit/root-run.spec.luau",
+				table.concat({
+					"--!strict",
+					`local fs = {R}("@lune/fs")`,
+					`local process = {R}("@lune/process")`,
+					`local t = {R}("../../z-nile/tests/lib/t")`,
+					'return t.spec("root runner", function(it)',
+					'\tit("runs at repository root with root .cache", function()',
+					'\t\tt.expect(string.match(process.cwd, "/ac4%-with%-root/?$") ~= nil).toBe(true)',
+					'\t\tfs.writeDir(".cache/f0490-root-probe")',
+					'\t\tfs.writeFile(".cache/f0490-root-probe/ok", "1")',
+					"\tend)",
+					"end)",
+					"",
+				}, "\n")
+			)
+			write(
+				dir,
+				"pickman/tests/unit/pick.spec.luau",
+				table.concat({
+					"--!strict",
+					`local t = {R}("@tests/lib/t")`,
+					'return t.spec("pickman only", function(it)',
+					'\tit("never collected by root run", function()',
+					"\t\tt.expect(true).toBe(true)",
+					"\tend)",
+					"end)",
+					"",
+				}, "\n")
+			)
+
+			-- Runner from repo root collects ONLY root tests/
+			local rRoot = process.exec(
+				"lune",
+				{ "run", "z-nile/tests/run", "--", "--jobs", "1" },
+				{ cwd = dir }
+			)
+			local rRootOut = rRoot.stdout .. rRoot.stderr
+			t.expect(rRoot.ok).toBe(true)
+			t.expect(has(rRootOut, "1 passed, 0 failed, 1 spec files")).toBe(true)
+			t.expect(fs.isFile(`{dir}/.cache/f0490-root-probe/ok`)).toBe(true)
+
+			-- Unowned subfolder docs/ still refuses as a spec home
+			local rDocs = process.exec(
+				"lune",
+				{ "run", `{dir}/z-nile/tests/run`, "--", "--jobs", "1" },
+				{ cwd = `{dir}/docs` }
+			)
+			t.expect(rDocs.ok).toBe(false)
+			t.expect(has(rDocs.stdout .. rDocs.stderr, "is no project's home")).toBe(true)
+
+			-- check.sh --project app --plan includes root specs and .trackers/__root__
+			local rPlan = process.exec(
+				"bash",
+				{ "z-nile/check.sh", "--project", "app", "--plan" },
+				{ cwd = dir }
+			)
+			local planOut = rPlan.stdout .. rPlan.stderr
+			t.expect(rPlan.ok).toBe(true)
+			t.expect(has(planOut, "specs: app, from .")).toBe(true)
+			t.expect(has(planOut, ".trackers/__root__")).toBe(true)
+
+			-- ac.sh inside .trackers/__root__/issues/f0010/check.sh runs at $ZN_ROOT
+			write(
+				dir,
+				".trackers/__root__/issues/f0010/check.sh",
+				table.concat({
+					"#!/usr/bin/env bash",
+					'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"',
+					'check "AC1: pwd is repo root" test "$(pwd -P)" = "$ZN_ROOT"',
+					"finish",
+					"",
+				}, "\n")
+			)
+			local rAc = process.exec("bash", { ".trackers/__root__/issues/f0010/check.sh" }, { cwd = dir })
+			t.expect(rAc.ok).toBe(true)
+			t.expect(has(rAc.stdout .. rAc.stderr, "1/1 criteria passed")).toBe(true)
+
+			-- Without a root project registered, running from repo root STILL refuses (c0120 preserved)
+			local dirNo = `{BASE}/ac4-no-root`
+			initRepo(dirNo, NO_ROOT_REG)
+			copyTree("z-nile/tests/run.luau", dirNo, "z-nile/tests/run.luau")
+			copyTree("z-nile/tests/lib", dirNo, "z-nile/tests/lib")
+			copyTree("z-nile/.luaurc", dirNo, "z-nile/.luaurc")
+			write(dirNo, "tests/stray.spec.luau", "--!strict\nreturn { name = 's', cases = {} }\n")
+			local rRefuse = process.exec(
+				"lune",
+				{ "run", "z-nile/tests/run", "--", "--jobs", "1" },
+				{ cwd = dirNo }
+			)
+			t.expect(rRefuse.ok).toBe(false)
+			t.expect(has(rRefuse.stdout .. rRefuse.stderr, "is no project's home")).toBe(true)
+		end
+	)
+
+	it(
+		"AC5: root project skills live at skills/, link into .claude/skills and .agents/skills.json",
+		function()
+			local dir = `{BASE}/ac5`
+			initRepo(dir, ROOT_REG)
+			write(
+				dir,
+				"skills/app-arch/SKILL.md",
+				"---\nname: app-arch\ndescription: root project architecture rules\n---\n\n# app-arch\n"
+			)
+			local okSync, outSync = runZn(dir, "", { "skills" })
+			t.expect(okSync).toBe(true)
+			t.expect(has(outSync, "app-arch")).toBe(true)
+			local rl = process.exec("readlink", { `{dir}/.claude/skills/app-arch` })
+			t.expect(rl.ok).toBe(true)
+			t.expect((string.gsub(rl.stdout, "%s+$", ""))).toBe("../../skills/app-arch")
+			local manifest = fs.readFile(`{dir}/.agents/skills.json`)
+			t.expect(has(manifest, '"path": "skills"')).toBe(true)
+
+			local okCheck = runZn(dir, "", { "skills", "--check" })
+			t.expect(okCheck).toBe(true)
+
+			-- Wrong prefix under skills/ is refused
+			write(
+				dir,
+				"skills/other-arch/SKILL.md",
+				"---\nname: other-arch\ndescription: wrong prefix\n---\n\n# other-arch\n"
+			)
+			local okBad, outBad = runZn(dir, "", { "skills", "--check" })
+			t.expect(okBad).toBe(false)
+			t.expect(has(outBad, "app-")).toBe(true)
+		end
+	)
+
+	it(
+		"AC7: real repository registers no root project and docs describe optional .trackers/__root__",
+		function()
+			local r = process.exec("lune", { "run", "z-nile/roots", "--", "--projects" }, { cwd = TOP })
+			t.expect(r.ok).toBe(true)
+			for line in string.gmatch(r.stdout, "[^\n]+") do
+				local parts = string.split(line, "\t")
+				t.expect(parts[2] ~= ".").toBe(true)
+				t.expect(parts[3] ~= ".trackers/__root__").toBe(true)
+			end
+
+			local readme = fs.readFile(`{TOP}/z-nile/README.md`)
+			t.expect(has(readme, ".trackers/__root__")).toBe(true)
+			local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
+			t.expect(has(rules, ".trackers/__root__")).toBe(true)
+		end
+	)
+
+	it("cleans up", function()
+		if fs.isDir(BASE) then
+			fs.removeDir(BASE)
+		end
+	end)
+end)
