@@ -1,0 +1,12 @@
+# Harvest: c0489
+
+- design-review-001 F1 (erred z-design): one-off: project `.luaurc` alias resolution for `.trackers/<project>/issues/<id>/acceptance/` and `trackerstate.CONFIG` protection of `.luaurc`/`.config.luau` added to c0489 design
+- design-review-001 F2 (erred zz-arch, upstream z-design): one-off: kept `watch-passed` out of `trackerstate.under`, specified exact `trackerstate.judge` tombstone transition, and added `publish.splitRoot` and `dispatcher.backstop` updates
+- design-review-001 F3 (erred zz-arch, upstream z-design): one-off: specified pure `treehash.blastPaths` expanding all `.trackers/<project>/` roots so sibling tracker writes never invalidate scoped `c0488` gate skips
+- design-review-001 F4 (erred z-design): one-off: tightened Go `host.Locate` against symlink/untrusted `.trackers`, reserved `next`/`watch-passed` project names, and added `cmd/zn/front.go` `projectFor` update
+- design-review-001 F5 (erred z-design): z-design/finished-overrides-land-before-ready
+- design-review-001 F6 (erred z-design): one-off: replaced wildcard prose in `Overrides:` with the complete `git grep` file-by-file inventory of promoted specs and helpers
+- design-review-001 F7 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-001 F8 (erred z-design): z-design/spec-design-correspondence
+- design-review-001 F9 (erred z-design): z-design/touched-paths-exist
+- design-review-001 F10 (erred zz-test, upstream z-design): zz-test/dry-run-promoted-specs-under-the-guard-scan
