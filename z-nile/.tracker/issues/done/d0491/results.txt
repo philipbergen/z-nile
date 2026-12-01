@@ -1,0 +1,14 @@
+z-nile/tests/tooling/theme-write.spec.luau
+	counts each unit once per theme it belongs to, by the one rule
+	writes themes.json beside the approval facts, atomically, and reads the units that wait from them
+	with the live layer off and no folder named, the refresh writes nothing under the checkout's own .cache
+	the board refresh writes the facts to a named folder, and writes nothing when the live layer is off and none is named
+	a write replaces the file and never writes through a link left at its path
+	the board counts a raft's and a ticket's questions.md as waiting on the owner
+	a written file wakes the daemon with the reason themes
+	./zn sync in the main checkout writes the facts to a named folder, like the board command
+	a write that fails leaves the earlier facts alone and the refresh still returns
+	the board's per-theme counts equal the themes facts' counts, phase by phase (f0437 round 2: one fact per unit)
+	./zn board in a worktree writes no themes file: only the main checkout's tracker is the app's
+	a claimed unit's day is the commit that wrote the status line, and a raft claimed through members takes the oldest
+	board and sync refresh unscoped approvals.json first, skip unchanged, preserve on error, and respect themesAfter
