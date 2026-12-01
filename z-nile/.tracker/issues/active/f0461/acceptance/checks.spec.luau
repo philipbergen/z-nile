@@ -6,7 +6,10 @@ local t = require("@tests/lib/t")
 
 return t.spec("f0461 check (a)", function(it)
 	it("matching ACs and check lines report nothing", function()
-		local i = d.input({ checked = { "- AC1: one", "- AC2: two" } }, { "AC1", "AC2" })
+		local i = d.input(
+			{ checked = { "- AC1: one", "- AC2: two" }, overrides = "Overrides: none" },
+			{ "AC1", "AC2" }
+		)
 		t.expect(checkdesign.problems(i)).toEqual({})
 	end)
 
@@ -31,13 +34,13 @@ return t.spec("f0461 check (a)", function(it)
 	end)
 
 	it("a comment in the template and ACs under Judged are not Checked ACs", function()
-		local i = d.input({ checked = { "- AC1: one" } }, { "AC1" })
+		local i = d.input({ checked = { "- AC1: one" }, overrides = "Overrides: none" }, { "AC1" })
 		i.doc = i.doc .. "- JC1: a rubric\n- AC9: not checked, it sits under Observed\n"
 		t.expect(checkdesign.problems(i)).toEqual({})
 	end)
 
 	it("a comment or a fenced block holding a well-formed AC is not a Checked AC", function()
-		local i = d.input({ checked = { "- AC1: one" } }, { "AC1" })
+		local i = d.input({ checked = { "- AC1: one" }, overrides = "Overrides: none" }, { "AC1" })
 		i.doc = d.after(
 			i.doc,
 			"### Checked",
@@ -47,7 +50,7 @@ return t.spec("f0461 check (a)", function(it)
 	end)
 
 	it("the bold form counts, and a second Checked section is not read", function()
-		local i = d.input({ checked = { "- **AC1**: one" } }, { "AC1" })
+		local i = d.input({ checked = { "- **AC1**: one" }, overrides = "Overrides: none" }, { "AC1" })
 		i.doc = i.doc .. "\n### Checked\n- AC5: a second section\n"
 		t.expect(checkdesign.problems(i)).toEqual({})
 	end)
