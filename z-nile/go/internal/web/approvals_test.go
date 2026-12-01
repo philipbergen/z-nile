@@ -466,3 +466,83 @@ func TestApprovalsServesFencedSections(t *testing.T) {
 		t.Fatalf("fenced: %v", tk["fenced"])
 	}
 }
+
+func TestCollectWaitingApprovalsAndQuestions(t *testing.T) {
+	dir := t.TempDir()
+	ap := filepath.Join(dir, "approvals.json")
+	th := filepath.Join(dir, "themes.json")
+	os.WriteFile(ap, []byte(`{"version":2,"at":10,"run":"20261129T010203Z-a1b2","scope":"","themes":[
+		{"id":"alpha","project":"z-nile/.tracker","title":"alpha","purpose":"","rafts":[
+			{"id":"R0001","title":"Raft","single":false,"themes":["alpha","beta"],"tickets":[
+				{"id":"c0001","title":"First","hash":"h1","why":"no approval (1 guesses)","place":"origin/main","idea":{"problem":"P","solution":"S"},"design":[],"guesses":[],"reviews":[],"links":{}},
+				{"id":"c0002","title":"Empty hash and why","hash":"","why":"","place":"origin/main","idea":{"problem":"P","solution":"S"},"design":[],"guesses":[],"reviews":[],"links":{}}
+			]}
+		]},
+		{"id":"beta","project":"z-nile/.tracker","title":"beta","purpose":"","rafts":[
+			{"id":"R0001","title":"Raft","single":false,"themes":["alpha","beta"],"tickets":[
+				{"id":"c0001","title":"First","hash":"h1","why":"no approval (1 guesses)","place":"origin/main","idea":{"problem":"P","solution":"S"},"design":[],"guesses":[],"reviews":[],"links":{}}
+			]}
+		]}
+	]}`), 0o600)
+	os.WriteFile(th, []byte(`{"version":1,"at":10,"live":true,"approvalsScope":"","commit":"abc","themes":[
+		{"id":"alpha","project":"z-nile/.tracker","title":"alpha","purpose":"","counts":{},"workers":[],"units":[
+			{"id":"R0002","title":"Needs owner","stage":"design","phase":"owner","holder":""},
+			{"id":"c0003","title":"In flight","stage":"code","phase":"flight","holder":"w1"}
+		]},
+		{"id":"beta","project":"z-nile/.tracker","title":"beta","purpose":"","counts":{},"workers":[],"units":[
+			{"id":"R0002","title":"Needs owner","stage":"design","phase":"owner","holder":""}
+		]}
+	]}`), 0o600)
+	got := web.CollectWaiting(ap, th)
+	want := []web.WaitingItem{
+		{Key: "c0001:h1", ID: "c0001", Title: "First", What: "no approval (1 guesses)"},
+		{Key: "c0002:-", ID: "c0002", Title: "Empty hash and why", What: "waiting for approval"},
+		{Key: "R0002:question", ID: "R0002", Title: "Needs owner", What: "waiting on you (questions.md)"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d items %#v, want %d %#v", len(got), got, len(want), want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("[%d] got %#v, want %#v", i, got[i], want[i])
+		}
+	}
+}
+
+func TestCollectWaitingRejectsEmptyAndControlChars(t *testing.T) {
+	dir := t.TempDir()
+	ap := filepath.Join(dir, "approvals.json")
+	th := filepath.Join(dir, "themes.json")
+	os.WriteFile(ap, []byte(`{"version":2,"at":10,"run":"","scope":"","themes":[{"id":"alpha","title":"alpha","purpose":"","rafts":[{"id":"R1","title":"R","tickets":[
+		{"id":"","title":"No ID","hash":"h1","why":"w"},
+		{"id":"c0001\tbad","title":"Tab ID","hash":"h1","why":"w"},
+		{"id":"c0002","title":"Bad hash","hash":"h2\nbad","why":"w"},
+		{"id":"c0003","title":"DEL hash","hash":"h3\u007f","why":"w"},
+		{"id":"c0004","title":"Valid","hash":"h4","why":"w"}
+	]}]}]}`), 0o600)
+	os.WriteFile(th, []byte(`{"version":1,"at":10,"live":true,"approvalsScope":"","themes":[{"id":"alpha","project":"p","title":"alpha","purpose":"","counts":{},"workers":[],"units":[
+		{"id":"","title":"Empty","phase":"owner"},
+		{"id":"R0002\n","title":"Newline","phase":"owner"},
+		{"id":"R0003","title":"Valid Q","phase":"owner"}
+	]}]}`), 0o600)
+	got := web.CollectWaiting(ap, th)
+	if len(got) != 2 || got[0].Key != "c0004:h4" || got[1].Key != "R0003:question" {
+		t.Fatalf("got %#v, want only c0004:h4 and R0003:question", got)
+	}
+}
+
+func TestCollectWaitingAbsentOrUnreadable(t *testing.T) {
+	dir := t.TempDir()
+	got := web.CollectWaiting(filepath.Join(dir, "missing-ap.json"), filepath.Join(dir, "missing-th.json"))
+	if len(got) != 0 {
+		t.Fatalf("expected empty for missing files, got %#v", got)
+	}
+	badAp := filepath.Join(dir, "bad.json")
+	os.WriteFile(badAp, []byte("{"), 0o600)
+	th := filepath.Join(dir, "themes.json")
+	os.WriteFile(th, []byte(`{"version":1,"at":10,"live":true,"approvalsScope":"","themes":[{"id":"alpha","project":"p","title":"alpha","purpose":"","counts":{},"workers":[],"units":[{"id":"R0005","title":"Q","phase":"owner"}]}]}`), 0o600)
+	got = web.CollectWaiting(badAp, th)
+	if len(got) != 1 || got[0].Key != "R0005:question" {
+		t.Fatalf("expected R0005:question even when approvals.json is unreadable, got %#v", got)
+	}
+}

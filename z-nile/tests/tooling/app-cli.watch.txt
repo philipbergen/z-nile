@@ -14,6 +14,7 @@ z-nile/go/internal/live/liveness.go
 z-nile/go/internal/live/ops.go
 z-nile/go/internal/live/start.go
 z-nile/go/internal/live/types.go
+z-nile/go/internal/notify/notify.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/web/approvals.go
 z-nile/go/internal/web/etag.go

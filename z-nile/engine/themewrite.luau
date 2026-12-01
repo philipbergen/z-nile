@@ -56,10 +56,29 @@ end
 -- The board refresh's step: write the facts where the live layer reads them and wake its listeners. It never fails the
 -- refresh. When it cannot write, it leaves the file that is there alone and says so: that file is an older, complete write (its
 -- own time and commit say how old), and removing it could remove what a newer successful refresh just wrote.
+local function inMainCheckout(root: string): boolean
+	local top = sh.run("git", { "-C", root, "rev-parse", "--show-toplevel" })
+	local list = sh.run("git", { "-C", root, "worktree", "list", "--porcelain" })
+	if not top.ok or not list.ok then
+		return false
+	end
+	local first = string.match(list.stdout, "^worktree ([^\n]+)")
+	return first ~= nil and first == sh.trim(top.stdout)
+end
+
 function themewrite.refresh(root: string, model: board.Model, commit: string?)
 	local dir = approvewalk.liveDir(root)
 	if not dir then
 		return
+	end
+	if not approvewalk.inThemesAfter() and inMainCheckout(root) then
+		local apOk, apErr = pcall(approvewalk.refreshAll, root)
+		if not apOk then
+			local first = string.match(tostring(apErr), "[^\n]+") or "unknown"
+			stdio.ewrite(
+				`warning: approval facts not refreshed ({first}): the app's Approvals view keeps showing the earlier facts\n`
+			)
+		end
 	end
 	local ok, err = pcall(themewrite.write, dir, model, commit)
 	if ok then

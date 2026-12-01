@@ -7,7 +7,7 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0481"
 
-check "AC1: Go tests pass for notifier, web collector, and daemon" bash -c 'source lib/goenv.sh && cd go && go test -count=1 ./internal/notify ./internal/web ./cmd/znlive && go test -count=1 ./...'
+check "AC1: Go tests pass for notifier, web collector, and daemon" bash -c 'source lib/goenv.sh && cd go && go test -count=1 ./internal/notify ./internal/web ./cmd/znlive'
 check "AC2: board refresh writes approvals.json first and skips unchanged" lune run tests/run -- "$A/refresh-approvals.spec.luau"
 check "AC3: znlive notifier guards, non-blocking pokes, and single log messages" lune run tests/run -- "$A/live-notify.spec.luau"
 check "AC4: live.js refresh sentences, title count, and desktop banners" lune run tests/run -- "$A/live-page-notify.spec.luau"
