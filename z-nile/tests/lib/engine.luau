@@ -56,6 +56,15 @@ function engine.registry(dest: string)
 	fs.writeFile(`{dest}/z-nile/projects.toml`, engine.REGISTRY)
 end
 
+-- c0460: fixtures keep the ticket shape older finish-driving specs expect without Mutants: mutants.md;
+-- specs testing the shipped template's arming rule restore the checkout's own doc.md explicitly.
+local function stripMutants(dest: string)
+	local tpl = `{dest}/z-nile/templates/issue/doc.md`
+	if fs.isFile(tpl) then
+		fs.writeFile(tpl, (string.gsub(fs.readFile(tpl), "\nMutants: mutants%.md\n", "\n")))
+	end
+end
+
 -- Copies the tooling from the checkout `root` into `dest` (an existing folder under .cache). Raises when a copy fails.
 -- A `root` with no ./zn (a project's home, where specs run since c0120) means the checkout that holds this harness.
 function engine.copy(given: string, dest: string)
@@ -81,6 +90,7 @@ function engine.copy(given: string, dest: string)
 		end
 	end
 	fs.writeFile(`{dest}/z-nile/projects.toml`, engine.REGISTRY)
+	stripMutants(dest)
 end
 
 -- c0115: fixtures copy the skills with their lessons (the user's decision, 2026-10-21). A spec that needs an exact set
@@ -137,6 +147,7 @@ function engine.empty(dir: string)
 	-- the fixtures' roots, laid out (a clone's tracker/ holds only the old counter's tombstone since c0120)
 	if fs.isDir(`{dir}/z-nile`) then
 		engine.roots(dir)
+		stripMutants(dir)
 	end
 end
 

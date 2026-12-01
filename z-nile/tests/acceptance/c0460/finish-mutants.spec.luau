@@ -70,7 +70,9 @@ local function finish(name: string, c: Case): (fixture.Result, number)
 		text = string.gsub(text, "(## Test plan\n)", "%1" .. c.typed .. "\n", 1)
 	end
 	if c.risk then
-		text = string.gsub(text, "risk: %a+", `risk: {c.risk}`, 1)
+		text = if string.find(text, "\nrisk: ", 1, true)
+			then (string.gsub(text, "\nrisk: %a+", `\nrisk: {c.risk}`, 1))
+			else (string.gsub(text, "\ndesign: ready\n", `\ndesign: ready\nrisk: {c.risk}\n`, 1))
 	end
 	fs.writeFile(`{f.main}/{doc}`, text)
 	write(f.main, `{root}/issues/{id}/acceptance/mut.spec.luau`, SPEC)

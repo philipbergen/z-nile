@@ -9,3 +9,5 @@ A rule stated as "if any entry is X, then…" is usually a loop with a flag. Cas
 **Why:** c0141 design review 003 F1: every mixed Touched case put the `<home>/` entry last, so `fromTop = <this entry is a home>`, overwriting, passed all specs; c0117's own order (root files after `z-nile/…`) would then be misread.
 
 **How to apply:** for each any/all rule, write a case with the decider first, one with it last, and one with it in the middle, and list the overwrite and first-decides mutants in Rules and mutants.
+
+**Note (c0460):** For tickets carrying `Mutants: mutants.md`, this question applies to `mutants.md`, written against the built code in `zz-execute` Phase 2 and audited in `zz-review` Code mode.

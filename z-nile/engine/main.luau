@@ -4324,6 +4324,19 @@ function cmd.finish(pos: { string })
 			fail(drift)
 		end
 	end
+	local layerPaths = layergit.diffPaths(base)
+	local issueDocText = fs.readFile(issue.doc)
+	local mutantsFile = `{issue.dir}/mutants.md`
+	local mutantsWhy = require("./mutants").refusal({
+		testPlan = contract.section(issueDocText, "Test plan"),
+		risk = store.frontOf(issueDocText).risk,
+		paths = layerPaths,
+		file = if fs.isFile(mutantsFile) then fs.readFile(mutantsFile) else nil,
+		name = id,
+	})
+	if mutantsWhy then
+		fail(mutantsWhy)
+	end
 	if not runCheck(issue) then
 		sh.exitIfNotStarted()
 		fail(`{id} check.sh failed; not finished`)

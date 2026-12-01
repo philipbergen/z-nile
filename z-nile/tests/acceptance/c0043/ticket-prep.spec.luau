@@ -25,10 +25,9 @@ end
 local PREP = `{TOP}/z-nile/skills/z-design/SKILL.md`
 
 return t.spec("c0410 ticket-prep sections", function(it)
-	it("ticket-prep: step 3 asks for the Rules and mutants table", function()
+	it("ticket-prep: step 3 asks for Mutants: mutants.md", function()
 		local s3 = section(PREP, "3.")
-		t.expect(has(s3, "Rules and mutants")).toBe(true)
-		t.expect(has(s3, "| rule | spec :: case | mutant it kills | checked |")).toBe(true)
+		t.expect(has(s3, "Mutants: mutants.md")).toBe(true)
 	end)
 
 	it("ticket-prep: step 5 runs the consequence step and records consequences in refutes", function()

@@ -336,7 +336,7 @@ local function lastRound(n: number?, max: number?, prefix: string): string
 		else ""
 end
 
--- c0458: the final review is every raft's one adversarial review. Its brief names the thirteen checks of zz-review's Code
+-- c0458: the final review is every raft's one adversarial review. Its brief names the checks of zz-review's Code
 -- mode (one list, here, the skill's headings and the specs read it) and the design judgement for a ticket with no passing
 -- design review. The dispatcher's final-mode prompt calls the same function (work.finalBrief).
 work.CODE_CHECKS = {
@@ -353,6 +353,7 @@ work.CODE_CHECKS = {
 	"ruling line",
 	"Bounded commands",
 	"Overrides",
+	"Mutants",
 } :: { string }
 
 local function finalBrief(id: string): string

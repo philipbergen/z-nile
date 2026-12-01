@@ -27,7 +27,7 @@
 --     stores one today (tests/place/fakeengine-attributes.spec).
 -- The fake must stay exact in both directions: it must not accept less than it does now (a correct idiom
 -- that works today must keep working), and it must not accept more (a wrong adapter that fails today must
--- keep failing: the mutants in f0061's Rules and mutants table that depend on it are re-run, as exact
+-- keep failing: the mutants recorded for f0061 that depend on it are re-run, as exact
 -- substitutions, whenever it changes).
 -- It models nothing about what the real engine does with TeleportAsync (E7 in f0061).
 local Awareness = require("@logic/Awareness")

@@ -10,3 +10,5 @@ The full gate's format and lint stages read every `.luau` in each project's `.tr
 **Why:** c0261's prep PR #259 reached its merge gate on 2026-11-09 with all 12 acceptance specs unformatted, invalid `'\{'` escapes in plain strings and an unused require; the gate failed at format and lint.
 
 **How to apply:** from the repository root, after writing the specs (before the mutation check and the review), right before the prep commit, and again after any later change to a `.luau` in the folder: `d=$(./zn find <id>); stylua "$d"; stylua --check "$d" && selene --quiet "$d"`, until both exit 0 (selene exits 1 on a warning alone). Name the folder: `stylua .` skips `.tracker/` (zz-test/format-tracker-specs-by-path).
+
+**Note (c0460):** For tickets carrying `Mutants: mutants.md`, this question applies to `mutants.md`, written against the built code in `zz-execute` Phase 2 and audited in `zz-review` Code mode.
