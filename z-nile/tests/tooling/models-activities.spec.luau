@@ -137,7 +137,7 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 				t.expect(models.can({ l }, "grok", "code", "normal")).toBe(true)
 				t.expect(models.can({ l }, "grok", "final-review", "normal")).toBe(false)
 				t.expect(models.can({ l }, "kimi", "final-review", "normal")).toBe(true)
-				-- c0474: agy writes with Flash, Hydrogen and Neon, reviews with Neon (medium) and Argon, and runs ultra on Carbon, with zero xhigh
+				-- c0492: agy writes with Hydrogen (medium/high) and Neon, reviews with Neon (medium) and Carbon (medium), and runs ultra on Carbon (high), with zero xhigh
 				t.expect(models.can({ l }, "agy", "code", "normal")).toBe(true)
 				t.expect(models.can({ l }, "agy", "design", "easy")).toBe(true)
 				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
@@ -146,7 +146,7 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 				local spec = models.resolveActivity({ l }, "agy", "code", "risky")
 				t.expect(spec ~= nil and spec.model).toBe("gemini-4-neon-high")
 				local review = models.resolveActivity({ l }, "agy", "final-review", "normal")
-				t.expect(review ~= nil and review.model).toBe("gemini-4-argon-high")
+				t.expect(review ~= nil and review.model).toBe("gemini-4-carbon-medium")
 				local ultra = models.resolveActivity({ l }, "agy", "final-review", "risky")
 				t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-high")
 			else

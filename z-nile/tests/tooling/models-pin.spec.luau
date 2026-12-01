@@ -126,10 +126,10 @@ return t.spec("f0421 slice 3: every answer for today's root table is pinned", fu
 			local ultra = models.resolveAlias(layers, "agy", "ultra")
 			t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-high")
 			t.expect(models.modelsOf(layers, "agy")).toEqual({
-				"gemini-3.8-flash-high",
-				"gemini-4-argon-high",
 				"gemini-4-carbon-high",
+				"gemini-4-carbon-medium",
 				"gemini-4-hydrogen-high",
+				"gemini-4-hydrogen-medium",
 				"gemini-4-neon-high",
 				"gemini-4-neon-medium",
 			})
