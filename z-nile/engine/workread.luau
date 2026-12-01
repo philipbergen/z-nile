@@ -239,7 +239,8 @@ local function stacked(
 	issues: { string },
 	layers: { work.LayerFact },
 	tips: { [number]: Tip },
-	mainSha: string
+	mainSha: string,
+	onMain: boolean
 ): boolean
 	if #layers < #issues or mainSha == "" then
 		return false
@@ -255,7 +256,19 @@ local function stacked(
 		end
 		onto = tip.sha
 	end
-	return true
+	if not onMain then
+		return true
+	end
+	for _, layer in layers do
+		if not layer.finished then
+			return true
+		end
+	end
+	local top = tips[#issues]
+	if not top then
+		return false
+	end
+	return (layergit.canMergeCleanly(mainSha, top.sha))
 end
 
 -- d0434: a restack stopped on a conflict in the raft's worktree (`.worktree/<R>` of the main checkout), read from the
@@ -458,7 +471,17 @@ local function build(
 		layers = layers,
 		holder = if holder then holder.who else "",
 		since = if holder then holder.when else "",
-		stacked = if at.state == "active" then stacked(issues, layers, tips, mainSha) else false,
+		stacked = if at.state == "active"
+			then stacked(
+				issues,
+				layers,
+				tips,
+				mainSha,
+				holder == nil
+					or holder.on == nil
+					or (byId[holder.on] ~= nil and byId[holder.on].state == "done")
+			)
+			else false,
 		restackStopped = if at.state == "active" then restackStopped(id) else nil,
 		finalReview = final,
 		trace = trace,
