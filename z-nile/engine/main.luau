@@ -5566,6 +5566,14 @@ function cmd.done(pos: { string })
 	if problem then
 		fail(problem)
 	end
+	-- c0488: fail fast on an origin/main merge conflict before running slow raft check.sh
+	local preOnto, preOntoPr = layergit.raftBase(raft.id)
+	if preOntoPr == "main" then
+		local clean, conflictDetail = layergit.canMergeCleanly(preOnto, land)
+		if not clean then
+			fail(stack.doneConflict(topLayer.name, raft.id, conflictDetail))
+		end
+	end
 	if not runCheck(raft) then
 		sh.exitIfNotStarted()
 		fail(`{raft.id} check.sh failed; not done`)
@@ -5623,6 +5631,7 @@ function cmd.done(pos: { string })
 	onto = (
 		layergit.layerOneBase(raft.id, layergit.layerTip(layers[1]) or fail(`{layers[1].name} has no tip`))
 	)
+	local forkBase = onto
 	for i, layer in layers do
 		if layer.position ~= i or layer.issue ~= issues[i].id then
 			fail(`{raft.id} layer {i} is {layer.name}, expected {issues[i].id}`)
@@ -5645,6 +5654,23 @@ function cmd.done(pos: { string })
 		table.insert(bindIds, issue.id)
 	end
 	local landing = raft
+	local treehash = require("./treehash")
+	local selLib = require("../lib/select")
+	local raftDiff = layergit.diffPaths(forkBase)
+	local function surfaceAt(rev: string): string?
+		local revReg = projects.at(rev)
+		if not revReg then
+			return nil
+		end
+		local rProj = projects.projectOf(revReg, landing.root)
+		local rName = if rProj then rProj.name else ""
+		local extra: { string } | string = if treehash.touchesUnowned(raftDiff, revReg)
+			then "ALL"
+			else selLib.staticProjects(selLib.rules(revReg), raftDiff)
+		return treehash.blastRadius(rev, rName, revReg, extra)
+	end
+	local forkSurface = surfaceAt(forkBase)
+	local testedSurface: string? = nil
 	local lostRows: { [string]: { ledger.Row } } = {}
 	for attempt = 1, stack.DONE_ATTEMPTS do
 		local attemptRows: { [string]: { ledger.Row } } = {}
@@ -5731,7 +5757,11 @@ function cmd.done(pos: { string })
 		end
 		-- finish already wrote each layer's watch from that layer's own files. Capturing again, from the
 		-- merge, would give every ticket the whole stack: a finish commit's subject is not an Issue: trailer.
-		if gateLib.doneGate(process.env) == "promoted" then
+		local curSurface = surfaceAt(mergedOnto)
+		local skipGate = testedSurface ~= nil and curSurface ~= nil and curSurface == testedSurface
+		if skipGate then
+			print(stack.doneSkipGate(landing.id, attempt))
+		elseif gateLib.doneGate(process.env) == "promoted" then
 			print("done: inside a spec run, so the gate is skipped; checking the promoted specs")
 			if #promoted > 0 then
 				print("\n=== promoted acceptance specs: type check + meta + run")
@@ -5745,7 +5775,13 @@ function cmd.done(pos: { string })
 			end
 		else
 			print("\n=== affected gate on the done tree")
-			if not sh.stream("bash", { "z-nile/check.sh", "--affected" }) then
+			local gateOk: boolean
+			if stack.doneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface) then
+				gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected", "--base", forkBase })
+			else
+				gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected" })
+			end
+			if not gateOk then
 				rollback()
 				sh.exitIfNotStarted()
 				fail(
@@ -5753,6 +5789,9 @@ function cmd.done(pos: { string })
 						.. stack.restackHint(landing.id)
 				)
 			end
+		end
+		if not skipGate and curSurface ~= nil then
+			testedSurface = curSurface
 		end
 		if fs.isFile(FOCUS_FILE) then
 			fs.removeFile(FOCUS_FILE)
@@ -5859,7 +5898,12 @@ function cmd.done(pos: { string })
 					local next = stack.doneRetry(now ~= mergedOnto, attempt, #unrestored == 0)
 					if next == "again" then
 						lostRows = attemptRows
-						print(stack.doneAgain(landing.id, attempt + 1))
+						local nextSurface = surfaceAt(now)
+						if testedSurface ~= nil and nextSurface ~= nil and nextSurface == testedSurface then
+							print(stack.doneAgainSkip(landing.id, attempt + 1))
+						else
+							print(stack.doneAgain(landing.id, attempt + 1))
+						end
 						continue
 					elseif next == "lost" then
 						fail(stack.doneLost(landing.id, lostBases))

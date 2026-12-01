@@ -262,6 +262,19 @@ function layergit.layerOneBase(raftId: string, firstTip: string?, main: string?)
 	return fork, pr
 end
 
+-- Read-only three-way merge cleanliness check (c0488): never writes the working tree or index.
+-- Fails closed on empty SHA, conflict (exit 1), or git error.
+function layergit.canMergeCleanly(ontoSha: string, tipSha: string): (boolean, string)
+	if ontoSha == "" or tipSha == "" then
+		return false, "missing commit for merge check"
+	end
+	local r = sh.run("git", { "merge-tree", "--write-tree", ontoSha, tipSha })
+	if r.ok then
+		return true, ""
+	end
+	return false, sh.trim(r.stderr .. "\n" .. r.stdout)
+end
+
 function layergit.layersOf(raftId: string): { stack.Layer }
 	local listed =
 		sh.run("git", { "for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin" })

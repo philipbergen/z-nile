@@ -138,6 +138,26 @@ function stack.doneAgain(raftId: string, attempt: number): string
 	return `main gained commits during the gate: merging {raftId} onto the new main and running the gate again (attempt {attempt} of {stack.DONE_ATTEMPTS})`
 end
 
+function stack.doneAgainSkip(raftId: string, attempt: number): string
+	return `main gained commits outside blast radius: merging {raftId} onto the new main and skipping the gate (attempt {attempt} of {stack.DONE_ATTEMPTS})`
+end
+
+function stack.doneSkipGate(raftId: string, attempt: number): string
+	return `done: {raftId} blast-radius tree hash unchanged; skipping gate on attempt {attempt}`
+end
+
+-- Whether `./zn done`'s affected gate must pass `--base <forkBase>` to cover concurrent blast-radius changes on main (c0488).
+-- Fails closed: when `forkBase ~= mergedOnto` and either surface digest is nil, passes `--base <forkBase>`.
+function stack.doneNeedsBase(
+	forkBase: string,
+	mergedOnto: string,
+	forkSurface: string?,
+	curSurface: string?
+): boolean
+	return forkBase ~= mergedOnto
+		and not (forkSurface ~= nil and curSurface ~= nil and curSurface == forkSurface)
+end
+
 function stack.doneMoved(raftId: string): string
 	return `main gained commits during each of {stack.DONE_ATTEMPTS} attempts (rolled back): run ./zn done {raftId} again`
 end
