@@ -30,3 +30,11 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-01 20:07	1 spec	0	0	test			1.641	1.220		1.641	tokens,ai
 2026-12-01 20:08	R0218: final verification log	0	0	deliver							tokens,wall,cpu,ai
 2026-12-01 20:08	R0218: trace skeleton	0	0	code-review							tokens,wall,cpu,ai
+2026-12-01 20:17	affected	0	0	test			241.028	1639.860		241.028	tokens,ai
+2026-12-01 20:19	1 spec	0	0	test			77.671	70.230		77.671	tokens,ai
+2026-12-01 20:20	1 spec	0	0	test			74.637	67.120		74.637	tokens,ai
+2026-12-01 20:24	affected	0	0	test			244.003	1667.830		244.003	tokens,ai
+2026-12-01 20:25	1 spec	0	0	test			76.661	69.360		76.661	tokens,ai
+2026-12-01 20:26	1 spec	0	0	test			73.982	66.640		73.982	tokens,ai
+2026-12-01 20:26	1 spec	0	0	test			1.850	1.300		1.850	tokens,ai
+2026-12-01 20:31	R0218: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
