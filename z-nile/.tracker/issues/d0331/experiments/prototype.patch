@@ -124,34 +124,6 @@ index 198b79712..9aefcd6da 100644
  	if layer.position > 1 then
  		local below = issues[layer.position - 1]
  		if not below then
-@@ -4272,13 +4272,26 @@ function cmd.restack(pos: { string })
- 				fail(`{layer.name} is not a layer of {raft.id}`)
- 			end
- 			local remote = layergit.shaOf(`origin/{layer.name}`) or before
--			sh.git({
-+			local pushed = sh.run("git", {
- 				"push",
- 				"--quiet",
- 				`--force-with-lease=refs/heads/{layer.name}:{remote}`,
- 				"origin",
- 				layer.name,
- 			})
-+			if not pushed.ok then
-+				local left: { string } = {}
-+				for _, other in layers do
-+					if other.position >= layer.position then
-+						table.insert(left, other.name)
-+					end
-+				end
-+				sh.git({ "reset", "--hard", before })
-+				if back ~= "" then
-+					sh.git({ "switch", "--quiet", back })
-+				end
-+				fail(stack.restackUnpushed(raft.id, left, sh.trim(pushed.stderr)))
-+			end
- 		end
- 		below = sh.git({ "rev-parse", "HEAD" })
- 		moved = true
 @@ -4341,6 +4354,8 @@ function cmd.stack(pos: { string })
  		local on = layergit.readyRecord(raftId).on :: string
  		local onLayers = layergit.layersOf(on)
@@ -209,9 +181,9 @@ index 198b79712..9aefcd6da 100644
  	local folded = costrow.writeFiles(planned)
  	if keptAny and #folded == 0 then
  		fail("could not write the measured row")
-@@ -4845,6 +4886,7 @@ local function recordAndCommit(
- 	costrow.writeBuffer(top, planned)
- 	print(`committed: {message}\n  {table.concat(trailers, "\n  ")}`)
+@@ -5012,6 +5012,7 @@ local function recordAndCommit(
+ 		)
+ 	end
  	push()
 +	return took
  end
@@ -245,7 +217,7 @@ index 198b79712..9aefcd6da 100644
  	for i, layer in layers do
  		if layer.position ~= i or layer.issue ~= issues[i].id then
  			fail(`{raft.id} layer {i} is {layer.name}, expected {issues[i].id}`)
-@@ -5443,196 +5488,235 @@ function cmd.done(pos: { string })
+@@ -5443,197 +5488,236 @@ function cmd.done(pos: { string })
  	for _, issue in issues do
  		table.insert(bindIds, issue.id)
  	end
@@ -429,6 +401,7 @@ index 198b79712..9aefcd6da 100644
 +			if not sh.stream("bash", { "z-nile/check.sh", "--affected" }) then
  				rollback()
 -				fail("promoted acceptance specs fail in tests/acceptance (rolled back); fix and retry done")
++				sh.exitIfNotStarted()
 +				fail(
 +					"the affected gate fails on the done tree (rolled back); fix and retry done"
 +						.. stack.restackHint(landing.id)
@@ -442,7 +415,7 @@ index 198b79712..9aefcd6da 100644
 +			fs.removeFile(FOCUS_FILE)
 +		end
 +		local doneTracePath = `{store.dirFor("raft", "done", raft.id, raft.root)}/trace.md`
-+		local reading = sessionread.running()
++		local reading = sessionread.running(nil, require("./modelcmd").agySession(require("./modelcmd").envNow()))
 +		local committed, commitErr = pcall(function()
 +			attemptRows = recordAndCommit(
 +				raft,
@@ -459,6 +432,7 @@ index 198b79712..9aefcd6da 100644
 +		end)
 +		if not committed then
  			rollback()
+-			sh.exitIfNotStarted()
 -			fail("the affected gate fails on the done tree (rolled back); fix and retry done")
 -		end
 -	end
@@ -466,7 +440,7 @@ index 198b79712..9aefcd6da 100644
 -		fs.removeFile(FOCUS_FILE)
 -	end
 -	local doneTracePath = `{store.dirFor("raft", "done", raft.id, raft.root)}/trace.md`
--	local reading = sessionread.running()
+-	local reading = sessionread.running(nil, require("./modelcmd").agySession(require("./modelcmd").envNow()))
 -	local committed, commitErr = pcall(function()
 -		recordAndCommit(
 -			raft,
@@ -686,7 +660,7 @@ index 976545efb..9b219cb4f 100644
  export type Member = { id: string, dependsOn: { string } }
  export type Layer = { raft: string, position: number, issue: string, name: string }
  export type Row = { position: number, name: string, issue: string, state: string, sha: string }
-@@ -84,6 +96,59 @@ function stack.oldShapeMessage(raftId: string, branch: string): string
+@@ -84,6 +96,52 @@ function stack.oldShapeMessage(raftId: string, branch: string): string
  end
  
  -- Once git has said whether the lower tip is an ancestor of this layer, the layer needs no rebase.
@@ -734,13 +708,6 @@ index 976545efb..9b219cb4f 100644
 +
 +function stack.doneMoved(raftId: string): string
 +	return `main gained commits during each of {stack.DONE_ATTEMPTS} attempts (rolled back): run ./zn done {raftId} again`
-+end
-+
-+function stack.restackUnpushed(raftId: string, layers: { string }, detail: string): string
-+	return `restack stopped: the push of {layers[1] or "?"} was rejected; not pushed: {table.concat(
-+		layers,
-+		", "
-+	)}. Run ./zn restack {raftId} again\n{detail}`
 +end
 +
  function stack.alreadyStacked(lowerIsAncestor: boolean): boolean

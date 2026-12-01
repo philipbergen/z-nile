@@ -24,11 +24,11 @@ sub(
 )
 sub(
     "z-nile/skills/zz-rules/SKILL.md",
-    "`./zn restack <R-id>` rebases the layers above a change.",
-    "`./zn restack <R-id>` rebases the layers above a change. Layer 1 only has to sit on a commit of `main`: `main` moving past it is no reason to restack, and `./zn done` merges the stack onto the newest `main` itself.",
+    "`--abort` restores the layers not yet pushed and leaves the pushed ones).",
+    "`--abort` restores the layers not yet pushed and leaves the pushed ones). Layer 1 only has to sit on a commit of `main`: `main` moving past it is no reason to restack, and `./zn done` merges the stack onto the newest `main` itself.",
 )
 sub(
     "z-nile/skills/zz-review/SKILL.md",
-    "Run once per raft on the finished, restacked stack, on the review model",
-    "Run once per raft on the finished stack, with the layers above any fixed layer restacked, on the review model",
+    "Run once per raft on the finished, restacked stack, on the model `./zn model final-review --for <R-id>` prints.",
+    "Run once per raft on the finished stack, with the layers above any fixed layer restacked, on the model `./zn model final-review --for <R-id>` prints.",
 )

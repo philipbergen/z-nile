@@ -124,7 +124,7 @@ return t.spec("d0331 a restack survives a rejected push", function(it)
 	end)
 
 	it(
-		"AC9: the rejected layer is named as not pushed, the command fails, and the worktree is back on its branch",
+		"AC9: the rejected layer is named as not pushed, the command fails, and --abort restores the unpushed local layer while keeping pushed layers",
 		function()
 			trackerfix.elsewhere(f, { ["pickman/src/moved.luau"] = "moved\n" }, "elsewhere: moved")
 			git(wt, { "fetch", "-q", "origin" })
@@ -135,13 +135,11 @@ return t.spec("d0331 a restack survives a rejected push", function(it)
 			fs.writeFile(`{f.base}/reject`, "")
 			local r = trackerfix.tr(f, wt, { "restack", "R0010" }, env)
 			t.expect(r.ok).toBe(false)
-			t.expect(
-				has(
-					r.stderr,
-					"the push of R0010/2/c0020 was rejected; not pushed: R0010/2/c0020, R0010/3/c0030. Run ./zn restack R0010 again"
-				)
-			).toBe(true)
-			t.expect(has(r.stderr, "rejected on purpose")).toBe(true)
+			t.expect(has(r.stderr, "the push of R0010/2/c0020 was refused")).toBe(true)
+			t.expect(has(r.stderr, "R0010/2/c0020 and the layers above it were not pushed")).toBe(true)
+			t.expect(has(r.stderr, "Already pushed, and left as pushed: R0010/1/c0010.")).toBe(true)
+			t.expect(has(r.stderr, "./zn restack R0010 --abort")).toBe(true)
+			t.expect(has(r.stderr, "! [remote rejected]")).toBe(true)
 			t.expect(has(r.stdout, "restacked R0010")).toBe(false)
 			t.expect(git(wt, { "branch", "--show-current" })).toBe("R0010/1/c0010")
 			git(f.main, { "fetch", "-q", "origin" })
@@ -150,8 +148,11 @@ return t.spec("d0331 a restack survives a rejected push", function(it)
 			t.expect(git(f.main, { "rev-parse", "origin/R0010/2/c0020" })).toBe(oldTwo)
 			t.expect(isAncestor(f.main, "origin/R0010/1/c0010", "origin/R0010/2/c0020")).toBe(false)
 			t.expect(git(f.main, { "rev-parse", "origin/R0010/3/c0030" })).toBe(oldThree)
-			-- the local layer is what origin has, so nothing reads the stack as moved
+			-- d0434: --abort restores unpushed local layers back to origin's tip while keeping layer 1 pushed
+			zn(wt, { "restack", "R0010", "--abort" })
 			t.expect(git(wt, { "rev-parse", "R0010/2/c0020" })).toBe(oldTwo)
+			t.expect(git(wt, { "rev-parse", "R0010/3/c0030" })).toBe(oldThree)
+			t.expect(isAncestor(wt, tip, "R0010/1/c0010")).toBe(true)
 		end
 	)
 
