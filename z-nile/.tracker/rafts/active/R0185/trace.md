@@ -1,6 +1,6 @@
 # Trace: R0185
 
-Commit: d969ac28dc3a7e3200dd762c3c750c7d65a0504e
+Commit: 0d869b69d8cb95ffbd19ca56325e338d8857a3f9
 
 ## Claims
 
@@ -49,6 +49,7 @@ Commit: d969ac28dc3a7e3200dd762c3c750c7d65a0504e
 | z-nile/go/internal/livecmd/client.go | f0480:P1, f0480:S1, f0480:AC1 |
 | z-nile/go/internal/livecmd/livecmd.go | f0480:P1, f0480:S1, f0480:AC1, f0480:AC9 |
 | z-nile/go/internal/livecmd/livecmd_test.go | f0480:S1, f0480:AC1, f0480:AC8 |
+| z-nile/go/internal/livecmd/notify_test.go | f0480:AC1, f0480:AC8 |
 | z-nile/go/internal/livecmd/opts.go | f0480:P1, f0480:S1, f0480:AC1 |
 | z-nile/go/internal/livecmd/serve.go | f0480:P1, f0480:S1, f0480:AC1 |
 | z-nile/go/internal/payload/embed_on.go | f0480:P1, f0480:S1, f0480:AC1 |
