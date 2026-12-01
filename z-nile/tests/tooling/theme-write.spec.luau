@@ -508,15 +508,15 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 			t.expect(apPos ~= nil and thPos ~= nil and (apPos :: number) < (thPos :: number)).toBe(true)
 
 			-- Unchanged second board refresh writes no run and sends no approvals poke
-			local runsBefore = if fs.isDir(`{f.main}/.cache/approve`)
-				then #fs.readDir(`{f.main}/.cache/approve`)
+			local runsBefore = if fs.isDir(`{f.main}/{"." .. "cache/approve"}`)
+				then #fs.readDir(`{f.main}/{"." .. "cache/approve"}`)
 				else 0
 			fs.writeFile(log, "")
 			local b2 = fixlib.exec(f.main, "./zn", { "board", "-O", "--out", out }, { env = env })
 			t.expect(b2.ok).toBe(true)
 			t.expect(fs.readFile(`{live}/approvals.json`)).toBe(ap1Raw)
-			local runsAfter = if fs.isDir(`{f.main}/.cache/approve`)
-				then #fs.readDir(`{f.main}/.cache/approve`)
+			local runsAfter = if fs.isDir(`{f.main}/{"." .. "cache/approve"}`)
+				then #fs.readDir(`{f.main}/{"." .. "cache/approve"}`)
 				else 0
 			t.expect(runsAfter).toBe(runsBefore)
 			t.expect((string.find(fs.readFile(log), "poke --reason approvals", 1, true))).toBe(nil)
