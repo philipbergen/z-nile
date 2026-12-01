@@ -1,0 +1,6 @@
+z-nile/tests/acceptance/c0458/walk.spec.luau
+	AC5: every built raft goes from restack to trace to the final review, light or not, with the code states ignored
+	AC6: the final brief of a raft of three tickets, light or not, names every Code check and the design judgement
+	AC7: an easy ticket off the light path with no design review is not drafted and ready does not refuse it
+	AC9: a raise in a raft of several tickets that is not light stops the walk at release, naming each raised ticket; a bad Level line stops it
+	AC8: a final review raises tickets by name in a raft of several; above the ticket's level, or at it only for a ticket on a short note; a bare Level line needs one ticket
