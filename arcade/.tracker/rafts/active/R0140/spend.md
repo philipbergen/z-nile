@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | f0203 | feature |  | 4765 | 1466 | 0.6 | 0 |
 
-**Total:** +4765 / -1466 lines, 0.6 agent-minutes, 0 tokens over 323 records
-<!-- totals: added=4765 removed=1466 minutes=0.6 records=323 tokens=0 -->
+**Total:** +4765 / -1466 lines, 0.6 agent-minutes, 0 tokens over 345 records
+<!-- totals: added=4765 removed=1466 minutes=0.6 records=345 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|

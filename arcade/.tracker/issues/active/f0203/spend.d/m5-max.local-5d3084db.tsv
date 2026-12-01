@@ -155,3 +155,25 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-01 21:02	11 specs	0	0	test			1.222	1.270		1.222	tokens,ai
 2026-12-01 21:02	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-01 21:02	R0140: update trace and final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-01 21:02	affected	0	0	test			5.294	10.360		5.294	tokens,ai
+2026-12-01 21:05	affected	0	0	test			5.685	10.270		5.685	tokens,ai
+2026-12-01 21:05	1 spec	0	0	test			1.016	0.560		1.016	tokens,ai
+2026-12-01 21:05	1 spec	0	0	test			1.010	0.550		1.010	tokens,ai
+2026-12-01 21:05	1 spec	0	0	test			1.021	0.540		1.021	tokens,ai
+2026-12-01 21:05	1 spec	0	0	test			1.016	0.540		1.016	tokens,ai
+2026-12-01 21:05	1 spec	0	0	test			1.014	0.550		1.014	tokens,ai
+2026-12-01 21:05	1 spec	0	0	test			1.016	0.590		1.016	tokens,ai
+2026-12-01 21:05	2 specs	0	0	test			1.218	0.710		1.218	tokens,ai
+2026-12-01 21:05	1 spec	0	0	test			1.010	0.540		1.010	tokens,ai
+2026-12-01 21:05	1 spec	0	0	test			1.015	0.580		1.015	tokens,ai
+2026-12-01 21:06	suite	0	0	test			1.229	0.650		1.229	tokens,ai
+2026-12-01 21:07	5 specs	0	0	test			2.847	2.470		2.847	tokens,ai
+2026-12-01 21:07	1 spec	0	0	test			1.019	0.560		1.019	tokens,ai
+2026-12-01 21:07	1 spec	0	0	test			1.017	0.590		1.017	tokens,ai
+2026-12-01 21:07	1 spec	0	0	test			1.017	0.550		1.017	tokens,ai
+2026-12-01 21:07	1 spec	0	0	test			1.014	0.550		1.014	tokens,ai
+2026-12-01 21:07	1 spec	0	0	test			1.016	0.550		1.016	tokens,ai
+2026-12-01 21:07	1 spec	0	0	test			2.423	2.500		2.423	tokens,ai
+2026-12-01 21:08	2 specs	0	0	test			1.013	0.650		1.013	tokens,ai
+2026-12-01 21:08	1 spec	0	0	test			1.016	0.550		1.016	tokens,ai
+2026-12-01 21:10	R0140: final-review-002	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
