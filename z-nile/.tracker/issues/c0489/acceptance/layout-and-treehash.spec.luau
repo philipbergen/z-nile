@@ -38,23 +38,95 @@ local function zn(cwd: string, args: { string }): process.ExecResult
 	return process.exec("bash", full, { cwd = cwd })
 end
 
-local function rewriteDoneCheck(text: string, home: string): string
-	local out = text
-	for _, proj in EXPECTED_PROJECTS do
-		out = (string.gsub(out, `{proj}/%.tracker/architecture%.md`, `{proj}/architecture.md`))
-		out = (string.gsub(out, `{proj}/%.tracker/game%-design%.md`, `{proj}/game-design.md`))
-		out = (string.gsub(out, `{proj}/%.tracker/`, `.trackers/{proj}/`))
+local function escPat(s: string): string
+	return (string.gsub(s, "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"))
+end
+
+local function rewriteDoneCheck(text: string, home: string, id: string): string
+	if id == "c0183" then
+		return text
 	end
-	out = (string.gsub(out, "z%-nile/compaction%.txt", ".trackers/compaction.txt"))
-	out = (string.gsub(out, "%.%./([a-z0-9%-]+)/%.tracker/(architecture%.md)", "../%1/%2"))
-	out = (string.gsub(out, "%.%./([a-z0-9%-]+)/%.tracker/(game%-design%.md)", "../%1/%2"))
-	out = (string.gsub(out, "%.tracker/(architecture%.md)", "%1"))
-	out = (string.gsub(out, "%.tracker/(game%-design%.md)", "%1"))
-	out = (string.gsub(out, "%.tracker/issues/", `../.trackers/{home}/issues/`))
-	out = (string.gsub(out, "%.tracker/rafts/", `../.trackers/{home}/rafts/`))
-	out = (string.gsub(out, "(%s)%.tracker/issues(%s)", `%1../.trackers/{home}/issues%2`))
-	out = (string.gsub(out, "(%s)%.tracker/rafts(%s)", `%1../.trackers/{home}/rafts%2`))
-	return out
+	local outLines: { string } = {}
+	for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+		local trimmed = (string.gsub(line, "^%s+", ""))
+		if string.sub(trimmed, 1, 1) == "#" then
+			table.insert(outLines, line)
+		else
+			local prefix, body = "", line
+			local p, b = string.match(line, '^(%s*check%s+"[^"]*"%s+)(.*)$')
+			if p and b then
+				prefix, body = p, b
+			end
+			body = (
+				string.gsub(body, '("%$ZN_ROOT/%$1")/%.tracker/issues/', '"$ZN_ROOT/.trackers/$1"/issues/')
+			)
+			body = (string.gsub(body, "{tracker,z%-nile/%.tracker}/", "{../tracker,../.trackers/z-nile}/"))
+			for _, proj in EXPECTED_PROJECTS do
+				local ep = escPat(proj)
+				body = (
+					string.gsub(body, `%.%./{ep}/%.tracker/architecture%.md`, `../{proj}/architecture.md`)
+				)
+				body = (string.gsub(body, `%.%./{ep}/%.tracker/game%-design%.md`, `../{proj}/game-design.md`))
+				body = (string.gsub(body, `%.%./{ep}/%.tracker`, `../.trackers/{proj}`))
+				body = (string.gsub(body, `{ep}/%.tracker/architecture%.md`, `{proj}/architecture.md`))
+				body = (string.gsub(body, `{ep}/%.tracker/game%-design%.md`, `{proj}/game-design.md`))
+				body = (string.gsub(body, `{ep}/%.tracker/`, `.trackers/{proj}/`))
+			end
+			body = (string.gsub(body, "z%-nile/compaction%.txt", ".trackers/compaction.txt"))
+			body = (
+				string.gsub(body, "%.%./([a-z0-9%-]+)/%.tracker/architecture%.md", "../%1/architecture.md")
+			)
+			body = (
+				string.gsub(body, "%.%./([a-z0-9%-]+)/%.tracker/game%-design%.md", "../%1/game-design.md")
+			)
+			local padded = " " .. body
+			padded = (string.gsub(padded, "([%s\"'=])%./%.tracker", `%1../.trackers/{home}`))
+			padded = (string.gsub(padded, "([%s\"'=])%.tracker/architecture%.md", "%1architecture.md"))
+			padded = (string.gsub(padded, "([%s\"'=])%.tracker/game%-design%.md", "%1game-design.md"))
+			padded = (string.gsub(padded, "([%s\"'=])%.tracker/issues/", `%1../.trackers/{home}/issues/`))
+			padded = (string.gsub(padded, "([%s\"'=])%.tracker/rafts/", `%1../.trackers/{home}/rafts/`))
+			padded = (
+				string.gsub(padded, "([%s\"'=])%.tracker/issues([%s\"'])", `%1../.trackers/{home}/issues%2`)
+			)
+			padded = (
+				string.gsub(padded, "([%s\"'=])%.tracker/rafts([%s\"'])", `%1../.trackers/{home}/rafts%2`)
+			)
+			body = string.sub(padded, 2)
+			table.insert(outLines, prefix .. body)
+		end
+	end
+	if #outLines > 0 and outLines[#outLines] == "" then
+		table.remove(outLines)
+	end
+	return table.concat(outLines, "\n") .. (if string.sub(text, -1) == "\n" then "\n" else "")
+end
+
+local function isSequestered(inner: string): (boolean, boolean, string?)
+	local isIssues = string.sub(inner, 1, 7) == "issues/"
+	local isRafts = string.sub(inner, 1, 6) == "rafts/"
+	if not (isIssues or isRafts) then
+		return false, false, nil
+	end
+	local isCheck = string.sub(inner, -9) == "/check.sh"
+	local isAcc = isIssues and string.find(inner, "/acceptance/", 1, true) ~= nil
+	if not (isCheck or isAcc) then
+		return false, false, nil
+	end
+	local id = string.match(inner, "^issues/done/([fdc]%d+)/")
+		or string.match(inner, "^issues/active/([fdc]%d+)/")
+		or string.match(inner, "^issues/([fdc]%d+)/")
+		or string.match(inner, "^rafts/done/(R%d+)/")
+		or string.match(inner, "^rafts/active/(R%d+)/")
+		or string.match(inner, "^rafts/(R%d+)/")
+	local isDoneCheck = isCheck
+		and (string.sub(inner, 1, 12) == "issues/done/" or string.sub(inner, 1, 11) == "rafts/done/")
+	return true, isDoneCheck, id
+end
+
+local function isOwnC0489(inner: string): boolean
+	return string.sub(inner, 1, 13) == "issues/c0489/"
+		or string.sub(inner, 1, 20) == "issues/active/c0489/"
+		or string.sub(inner, 1, 18) == "issues/done/c0489/"
 end
 
 local function lsTreeMap(
@@ -130,7 +202,7 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			t.expect(aud.ok).toBe(true)
 			t.expect(has(aud.stdout, "old-root")).toBe(false)
 			t.expect(has(aud.stdout, "misplaced-spec")).toBe(false)
-			-- Pre-merge M-based sequestration check (active while merge-base M still holds z-nile/.tracker, no-op after landing on main)
+			-- Pre-merge bidirectional M-based sequestration check (active while merge-base M still holds z-nile/.tracker, no-op after landing on main)
 			local okMb, mb = gitOut(TOP, { "merge-base", "HEAD", "origin/main" })
 			if okMb and mb ~= "" then
 				local okOldTree = gitOut(TOP, { "cat-file", "-e", `{mb}:z-nile/.tracker` })
@@ -141,33 +213,60 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 					end
 					local atM = lsTreeMap(TOP, mb, oldSpecs)
 					local atHead = lsTreeMap(TOP, "HEAD", { ".trackers" })
+					-- Detect c0489's own raft id (if c0489's raft check.sh moves active/ -> done/ during done)
+					local ownRaft: string? = nil
+					for p in atHead do
+						if
+							string.match(p, "^%.trackers/z%-nile/issues/[^/]+/c0489/c0489%.md$")
+							or p == ".trackers/z-nile/issues/c0489/c0489.md"
+						then
+							local docRes = process.exec("git", { "show", `HEAD:{p}` }, { cwd = TOP })
+							if docRes.ok then
+								ownRaft = string.match(docRes.stdout, "\nraft:%s*(R%d+)")
+							end
+						end
+					end
+					-- Walk HEAD -> M
 					for newPath, meta in atHead do
 						local proj, inner = string.match(newPath, "^%.trackers/([^/]+)/(.+)$")
 						if not proj or not inner then
 							continue
 						end
-						local isCheck = string.match(inner, "^(issues|rafts)/.*check%.sh$") ~= nil
-						local isAcc = string.match(inner, "^issues/.*/acceptance/.+$") ~= nil
-						if not (isCheck or isAcc) then
+						local seq, isDoneCheck, itemId = isSequestered(inner)
+						if not seq or isOwnC0489(inner) then
 							continue
 						end
-						-- Exempt c0489's own folder
-						if string.match(inner, "^issues/(active/)?c0489/") ~= nil then
+						if ownRaft and itemId == ownRaft then
 							continue
 						end
 						local oldPath = `{proj}/.tracker/{inner}`
 						local prev = atM[oldPath]
 						t.expect(prev ~= nil).toBe(true)
 						t.expect(meta.mode).toBe((prev :: { mode: string, sha: string }).mode)
-						local isDoneCheck = isCheck and string.match(inner, "^(issues|rafts)/done/") ~= nil
 						if isDoneCheck then
 							local oldRes = process.exec("git", { "show", `{mb}:{oldPath}` }, { cwd = TOP })
 							local curRes = process.exec("git", { "show", `HEAD:{newPath}` }, { cwd = TOP })
 							t.expect(oldRes.ok and curRes.ok).toBe(true)
-							t.expect(curRes.stdout).toBe(rewriteDoneCheck(oldRes.stdout, proj))
+							t.expect(curRes.stdout).toBe(rewriteDoneCheck(oldRes.stdout, proj, itemId or ""))
 						else
 							t.expect(meta.sha).toBe((prev :: { mode: string, sha: string }).sha)
 						end
+					end
+					-- Reverse walk M -> HEAD (catches any deleted sequestered check.sh or acceptance/** file)
+					for oldPath in atM do
+						local proj, inner = string.match(oldPath, "^([^/]+)/%.tracker/(.+)$")
+						if not proj or not inner then
+							continue
+						end
+						local seq, _, itemId = isSequestered(inner)
+						if not seq or isOwnC0489(inner) then
+							continue
+						end
+						if ownRaft and itemId == ownRaft then
+							continue
+						end
+						local newPath = `.trackers/{proj}/{inner}`
+						t.expect(atHead[newPath] ~= nil).toBe(true)
 					end
 				end
 			end
@@ -243,19 +342,20 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			process.exec("chmod", { "+x", `{bin}/gh` })
 			local env = { PATH = `{bin}:{process.env.PATH or ""}` }
 
-			local ok1, pickBefore = gitOut(f.main, { "rev-parse", "origin/main:pickman" })
-			local ok2, znBefore = gitOut(f.main, { "rev-parse", "origin/main:z-nile" })
+			local ok1, pickBefore = gitOut(f.origin, { "rev-parse", "main:pickman" })
+			local ok2, znBefore = gitOut(f.origin, { "rev-parse", "main:z-nile" })
 			t.expect(ok1 and ok2).toBe(true)
-			-- Tracker writes under .trackers/ must leave REV:pickman and REV:z-nile unchanged
+			-- Tracker writes under .trackers/ (inside a worktree, as cmd.new requires) must leave REV:pickman and REV:z-nile unchanged
+			local capWt = trackerfix.trOk(f, f.main, { "worktree", "cap-pure" })
 			local cap = trackerfix.tr(
 				f,
-				f.main,
+				capWt,
 				{ "new", "issue", "c", "pure-tracker-write", "--project", "pickman" },
 				env
 			)
 			t.expect(cap.ok).toBe(true)
-			local ok3, pickAfter = gitOut(f.main, { "rev-parse", "origin/main:pickman" })
-			local ok4, znAfter = gitOut(f.main, { "rev-parse", "origin/main:z-nile" })
+			local ok3, pickAfter = gitOut(f.origin, { "rev-parse", "main:pickman" })
+			local ok4, znAfter = gitOut(f.origin, { "rev-parse", "main:z-nile" })
 			t.expect(ok3 and ok4).toBe(true)
 			t.expect(pickAfter).toBe(pickBefore)
 			t.expect(znAfter).toBe(znBefore)
@@ -265,11 +365,11 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 				{ ["pickman/architecture.md"] = "# Pickman Architecture v2\n" },
 				"arch change"
 			)
-			local ok5, pickArch = gitOut(f.main, { "rev-parse", "origin/main:pickman" })
+			local ok5, pickArch = gitOut(f.origin, { "rev-parse", "main:pickman" })
 			t.expect(ok5).toBe(true)
 			t.expect(pickArch ~= pickBefore).toBe(true)
 			trackerfix.elsewhere(f, { ["pickman/game-design.md"] = "# Pickman Design v2\n" }, "design change")
-			local ok6, pickDesign = gitOut(f.main, { "rev-parse", "origin/main:pickman" })
+			local ok6, pickDesign = gitOut(f.origin, { "rev-parse", "main:pickman" })
 			t.expect(ok6).toBe(true)
 			t.expect(pickDesign ~= pickArch).toBe(true)
 
@@ -342,7 +442,7 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 				fixture.git(f.main, { "push", "-q", "origin", "main" })
 			end
 			-- Seed z-nile/watch-passed with current HEAD SHA, then commit a source change so watch-net has real work
-			local okHead, headSha = gitOut(f.main, { "rev-parse", "origin/main" })
+			local okHead, headSha = gitOut(f.origin, { "rev-parse", "main" })
 			t.expect(okHead).toBe(true)
 			trackerfix.elsewhere(f, { ["z-nile/watch-passed"] = headSha .. "\n" }, "seed old watch-passed")
 			trackerfix.elsewhere(
@@ -351,18 +451,20 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 				"source change for watch-net"
 			)
 			fixture.git(f.main, { "pull", "-q", "--ff-only" })
-			-- First publish migrates z-nile/next -> .trackers/next and writes tombstone to z-nile/next
+			-- First publish (from a worktree, as cmd.new requires) migrates z-nile/next -> .trackers/next and writes tombstone to z-nile/next
+			local capWt = trackerfix.trOk(f, f.main, { "worktree", "cap-cutover" })
 			local cap = trackerfix.tr(
 				f,
-				f.main,
+				capWt,
 				{ "new", "issue", "c", "first-after-cutover", "--project", "pickman" }
 			)
 			t.expect(cap.ok).toBe(true)
-			local okNew, newNext = gitOut(f.main, { "show", "origin/main:.trackers/next" })
-			local okOld, oldNext = gitOut(f.main, { "show", "origin/main:z-nile/next" })
+			local okNew, newNext = gitOut(f.origin, { "show", "main:.trackers/next" })
+			local okOld, oldNext = gitOut(f.origin, { "show", "main:z-nile/next" })
 			t.expect(okNew and okOld).toBe(true)
 			t.expect(has(newNext, "issue 43 ")).toBe(true)
 			t.expect(has(oldNext, "moved to .trackers/next")).toBe(true)
+			fixture.git(f.main, { "pull", "-q", "--ff-only" })
 			-- Audit accepts migrated tree cleanly
 			local aud = trackerfix.tr(f, f.main, { "audit" })
 			t.expect(aud.ok).toBe(true)
@@ -404,6 +506,7 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 				{ ["z-nile/next"] = "issue 99 bad\nraft 99 bad\n" },
 				"both counters parse"
 			)
+			fixture.git(f.main, { "pull", "-q", "--ff-only" })
 			local badAud = trackerfix.tr(f, f.main, { "audit" })
 			t.expect(badAud.ok).toBe(false)
 			t.expect(has(badAud.stdout .. badAud.stderr, "old-counter")).toBe(true)
@@ -446,8 +549,9 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 					.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n',
 				[".trackers/next"] = "issue 10 seed\nraft 10 seed\n",
 				[".trackers/pickman/.luaurc"] = fs.readFile(`{TOP}/.trackers/pickman/.luaurc`),
-				[".trackers/pickman/issues/c0010/c0010.md"] = "---\nid: c0010\ntype: chore\ntitle: pick\nslug: pick\nraft:\ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-12-01\nstatus: new-a-b-c\n---\n",
+				[".trackers/pickman/issues/c0010/c0010.md"] = "---\nid: c0010\ntype: chore\ntitle: pick\nslug: pick\nraft: R0010\ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-12-01\nstatus: new-a-b-c\n---\n",
 				[".trackers/pickman/issues/c0010/acceptance/probe.luau"] = aliasProbe,
+				[".trackers/pickman/issues/c0010/acceptance/probe.spec.luau"] = "--!strict\nreturn { name = 'p', cases = {} }\n",
 				[".trackers/z-nile/issues/c0011/c0011.md"] = "---\nid: c0011\ntype: chore\ntitle: zn\nslug: zn\nraft:\ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-12-01\nstatus: new-a-b-c\n---\n",
 				["pickman/architecture.md"] = "# Pickman\n",
 				["pickman/src/shared/Logic/Probe.luau"] = "--!strict\nreturn { ok = true }\n",
@@ -470,6 +574,19 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			)
 			t.expect(aliasRun.ok).toBe(true)
 			t.expect(has(aliasRun.stdout, "ALIASES_OK")).toBe(true)
+			-- --own-acceptance selects sequestered .trackers/pickman spec home-relatively on a layer branch
+			fixture.git(f.main, { "checkout", "-q", "-b", "R0010/1/c0010" })
+			local ownAff = process.exec("lune", {
+				"run",
+				"z-nile/affected",
+				"--",
+				"--project",
+				"pickman",
+				"--own-acceptance",
+				"pickman/src/shared/Logic/Probe.luau",
+			}, { cwd = f.main })
+			t.expect(ownAff.ok).toBe(true)
+			t.expect(trim(ownAff.stdout)).toBe("../.trackers/pickman/issues/c0010/acceptance/probe.spec.luau")
 		end
 	)
 end)

@@ -15,3 +15,6 @@
 - design-review-002 F3 (erred zz-review): zz-review/sequestration-reference-not-a-ref
 - design-review-002 F4 (erred z-design): z-design/confirm-overrides-with-a-suite-run
 - design-review-002 F5 (erred z-design): z-design/touched-paths-exist
+- design-review-003 F1 (erred z-design, upstream zz-review): one-off: added `tests/run.luau` `ROOT`-relative path rewriting, `sel.affected` `--own-acceptance`, `specs.luau` path normalization, and `.trackers/z-nile/` handling in `watch.forSuite` and `watchcmd.luau`
+- design-review-003 F2 (erred zz-test, upstream z-design): one-off: replaced invalid Luau alternation patterns with valid string checks, added bidirectional `M -> HEAD` sequestration walk, and verified escaped boundary-anchored line-aware `rewriteDoneCheck` across all 326 `done/**/check.sh` files (17 live files)
+- design-review-003 F3 (erred zz-test, upstream z-design): z-design/spec-design-correspondence

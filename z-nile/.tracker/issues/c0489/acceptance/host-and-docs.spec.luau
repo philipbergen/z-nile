@@ -62,8 +62,14 @@ return t.spec("Go host unification, meta-architecture, history compatibility, an
 				["z-nile/projects.toml"] = 'retired = []\n\n[[project]]\nname = "pickman"\nroot = "tracker"\n',
 				["tracker/next"] = "issue 11 seed\nraft 1 seed\n",
 				["tracker/compaction.txt"] = "# compaction\nc0099 c0097\n",
-				["tracker/issues/c0010/c0010.md"] = issueDoc("Era 1 captured problem."),
 			})
+			-- Era 1: add c0010.md in its own capture commit separate from tracker/compaction.txt seed so trail.read emits no cut warning
+			trackerfix.elsewhere(
+				f,
+				{ ["tracker/issues/c0010/c0010.md"] = issueDoc("Era 1 captured problem.") },
+				"tracker: new c0010 era-one"
+			)
+			fixture.git(f.main, { "pull", "-q", "--ff-only" })
 			-- Era 2: move tracker/ -> pickman/.tracker/, rename compaction.txt via git mv, and edit c0010.md
 			fs.writeDir(`{f.main}/pickman/.tracker/issues/c0010`)
 			fixture.git(
