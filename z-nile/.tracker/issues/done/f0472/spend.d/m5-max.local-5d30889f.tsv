@@ -1,0 +1,86 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-30 09:16	1 spec	0	0	test			4.098	18.470		4.098	tokens,ai
+2026-11-30 09:17	1 spec	0	0	test			16.423	14.260		16.423	tokens,ai
+2026-11-30 09:17	1 spec	0	0	test			27.384	24.240		27.384	tokens,ai
+2026-11-30 09:18	1 spec	0	0	test			37.482	33.110		37.482	tokens,ai
+2026-11-30 09:18	1 spec	0	0	test			1.228	0.660		1.228	tokens,ai
+2026-11-30 09:23	2 specs	0	0	test			19.758	16.970		19.758	tokens,ai
+2026-11-30 09:25	7 specs	0	0	test			1.852	1.440		1.852	tokens,ai
+2026-11-30 09:26	4 specs	0	0	test			56.863	135.810		56.863	tokens,ai
+2026-11-30 09:27	1 spec	0	0	test			26.103	22.990		26.103	tokens,ai
+2026-11-30 09:28	1 spec	0	0	test			1.035	0.660		1.035	tokens,ai
+2026-11-30 09:29	1 spec	0	0	test			19.994	17.380		19.994	tokens,ai
+2026-11-30 09:29	1 spec	0	0	test			35.118	31.000		35.118	tokens,ai
+2026-11-30 09:31	1 spec	0	0	test			47.938	42.490		47.938	tokens,ai
+2026-11-30 09:32	1 spec	0	0	test			1.222	0.660		1.222	tokens,ai
+2026-11-30 09:32	f0472: implement salvage command, pure planner, skill docs, and specs	1480	1	build							tokens,wall,cpu,ai
+2026-11-30 09:32	1 spec	0	0	test			1.220	0.670		1.220	tokens,ai
+2026-11-30 09:32	1 spec	0	0	test			19.962	17.230		19.962	tokens,ai
+2026-11-30 09:37	1 spec	0	0	test			34.561	30.280		34.561	tokens,ai
+2026-11-30 09:37	1 spec	0	0	test			46.690	40.790		46.690	tokens,ai
+2026-11-30 09:37	1 spec	0	0	test			1.040	0.640		1.040	tokens,ai
+2026-11-30 09:42	243 specs	0	0	test			208.368	1140.130		208.368	tokens,ai
+2026-11-30 09:42	2 specs	0	0	test			1.643	1.170		1.643	tokens,ai
+2026-11-30 09:43	f0472: preserve c0115 refusal wording in zz-rules	7	1	build							tokens,wall,cpu,ai
+2026-11-30 09:43	1 spec	0	0	test			1.439	0.950		1.439	tokens,ai
+2026-11-30 09:44	1 spec	0	0	test			20.161	17.480		20.161	tokens,ai
+2026-11-30 09:45	1 spec	0	0	test			34.625	31.050		34.625	tokens,ai
+2026-11-30 09:46	1 spec	0	0	test			48.055	42.480		48.055	tokens,ai
+2026-11-30 09:46	1 spec	0	0	test			1.436	0.920		1.436	tokens,ai
+2026-11-30 09:49	243 specs	0	0	test			186.798	1283.960		186.798	tokens,ai
+2026-11-30 09:50	3 specs	0	0	test			1.641	1.240		1.641	tokens,ai
+2026-11-30 09:50	f0472: preserve c0116 command list substring in zz-rules	1	1	build							tokens,wall,cpu,ai
+2026-11-30 09:50	1 spec	0	0	test			1.430	0.930		1.430	tokens,ai
+2026-11-30 09:51	1 spec	0	0	test			19.714	17.070		19.714	tokens,ai
+2026-11-30 09:52	1 spec	0	0	test			34.189	29.900		34.189	tokens,ai
+2026-11-30 09:53	1 spec	0	0	test			47.131	41.230		47.131	tokens,ai
+2026-11-30 09:54	1 spec	0	0	test			1.443	0.970		1.443	tokens,ai
+2026-11-30 09:57	243 specs	0	0	test			190.758	1307.230		190.758	tokens,ai
+2026-11-30 09:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-30 10:00	affected	0	0	test			190.025	1223.130		190.025	tokens,ai
+2026-11-30 10:00	1 spec	0	0	test			1.443	0.990		1.443	tokens,ai
+2026-11-30 10:01	1 spec	0	0	test			20.614	17.980		20.614	tokens,ai
+2026-11-30 10:02	1 spec	0	0	test			37.089	32.760		37.089	tokens,ai
+2026-11-30 10:03	1 spec	0	0	test			54.712	48.280		54.712	tokens,ai
+2026-11-30 10:03	1 spec	0	0	test			1.439	1.000		1.439	tokens,ai
+2026-11-30 10:04	1 spec	0	0	test			1.644	1.210		1.644	tokens,ai
+2026-11-30 10:04	R0207: verification log and execution summary	0	0	deliver							tokens,wall,cpu,ai
+2026-11-30 10:10	1 spec	0	0	test			1.648	0.960		1.648	tokens,ai
+2026-11-30 10:11	1 spec	0	0	test			20.983	18.240		20.983	tokens,ai
+2026-11-30 10:11	1 spec	0	0	test			36.802	32.850		36.802	tokens,ai
+2026-11-30 10:12	1 spec	0	0	test			51.245	45.560		51.245	tokens,ai
+2026-11-30 10:12	1 spec	0	0	test			1.453	1.000		1.453	tokens,ai
+2026-11-30 10:15	affected	0	0	test			202.332	1305.630		202.332	tokens,ai
+2026-11-30 10:18	R0207: final-review-001	0	0	code-review		gemini-4-argon-high					tokens,wall,cpu,ai
+2026-11-30 10:19	1 spec	0	0	test			1.641	0.970		1.641	tokens,ai
+2026-11-30 10:19	1 spec	0	0	test			20.526	18.060		20.526	tokens,ai
+2026-11-30 10:20	1 spec	0	0	test			35.870	31.980		35.870	tokens,ai
+2026-11-30 10:21	1 spec	0	0	test			49.156	43.740		49.156	tokens,ai
+2026-11-30 10:21	1 spec	0	0	test			1.420	0.970		1.420	tokens,ai
+2026-11-30 10:21	R0207: update trace Commit after restack	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 00:25	1 spec	0	0	test			1.431	0.930		1.431	tokens,ai
+2026-12-01 00:26	1 spec	0	0	test			19.485	17.240		19.485	tokens,ai
+2026-12-01 00:27	1 spec	0	0	test			35.125	31.310		35.125	tokens,ai
+2026-12-01 00:27	1 spec	0	0	test			47.703	42.240		47.703	tokens,ai
+2026-12-01 00:28	1 spec	0	0	test			1.239	0.900		1.239	tokens,ai
+2026-12-01 00:32	affected	0	0	test			186.969	1261.860		186.969	tokens,ai
+2026-12-01 00:34	1 spec	0	0	test			1.446	1.030		1.446	tokens,ai
+2026-12-01 00:35	1 spec	0	0	test			21.570	18.370		21.570	tokens,ai
+2026-12-01 00:35	1 spec	0	0	test			34.027	30.600		34.027	tokens,ai
+2026-12-01 00:36	1 spec	0	0	test			47.304	42.500		47.304	tokens,ai
+2026-12-01 00:36	1 spec	0	0	test			1.243	0.950		1.243	tokens,ai
+2026-12-01 00:37	1 spec	0	0	test			1.635	1.210		1.635	tokens,ai
+2026-12-01 00:51	1 spec	0	0	test			1.417	0.930		1.417	tokens,ai
+2026-12-01 00:51	1 spec	0	0	test			19.924	17.650		19.924	tokens,ai
+2026-12-01 00:52	1 spec	0	0	test			35.380	31.710		35.380	tokens,ai
+2026-12-01 00:53	1 spec	0	0	test			47.782	42.890		47.782	tokens,ai
+2026-12-01 00:53	1 spec	0	0	test			1.219	0.940		1.219	tokens,ai
+2026-12-01 00:57	affected	0	0	test			188.046	1258.970		188.046	tokens,ai
+2026-12-01 00:58	1 spec	0	0	test			1.446	1.040		1.446	tokens,ai
+2026-12-01 00:59	1 spec	0	0	test			20.152	17.690		20.152	tokens,ai
+2026-12-01 00:59	1 spec	0	0	test			33.918	30.590		33.918	tokens,ai
+2026-12-01 01:01	1 spec	0	0	test			47.943	43.000		47.943	tokens,ai
+2026-12-01 01:02	1 spec	0	0	test			1.435	0.980		1.435	tokens,ai
+2026-12-01 01:05	1 spec	0	0	test			1.642	1.210		1.642	tokens,ai
+2026-12-01 01:09	affected	0	0	test			196.868	1317.360		196.868	tokens,ai
+2026-12-01 01:09	R0207: bind f0472	1486	1	deliver	17667725	gemini-4-neon-medium					wall,cpu,ai
