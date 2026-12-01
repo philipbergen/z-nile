@@ -1,0 +1,1911 @@
+diff --git a/SETUP.md b/SETUP.md
+index f297c6183..291c3ba65 100644
+--- a/SETUP.md
++++ b/SETUP.md
+@@ -25,7 +25,7 @@ z-nile/setup.sh
+    - To upgrade a tool: `rokit add --force <owner/tool>`, then commit `rokit.toml` as a chore issue.
+ 3. **Lune type definitions**: `lune setup` writes them to `~/.lune/.typedefs/<version>/`.
+    - `.luaurc` refers to them through the `lune` alias (`~/.lune/.typedefs/<version>/`). The version in that alias must match `rokit.toml`.
+-4. **Diagnostics**: runs `./zn doctor` (fast, read-only, offline check of `git`, `gh`, Rokit tools, optional `go`, `.claude/`/`.agents/` parity, and `.models.toml` CLI coverage). Run `z-nile/setup.sh --doctor` or `./zn doctor` anytime to verify a host without installing tools or running the gate.
++4. **Diagnostics**: runs `./zn doctor` (fast, read-only, offline check of `git`, `gh`, Rokit tools, optional `go`, `.claude/`/`.agents/` parity, and `.models.toml` CLI coverage). Run `z-nile/setup.sh --doctor` or `./zn doctor` anytime to verify a host without installing tools or running the gate. Run `./zn doctor --models` to query installed CLIs' live model catalogs (`agy models`, `grok models`, `agent models`, `kimi provider list --json`) and verify every configured `.models.toml` model ID exists upstream.
+ 5. **Gate**: runs `z-nile/check.sh --full`.
+    - The first run downloads the Roblox type definitions for luau-lsp to `.cache/globalTypes.d.luau`. This is gitignored and fetched again if missing.
+ 
+diff --git a/z-nile/engine/dispatcher.luau b/z-nile/engine/dispatcher.luau
+index 112cc8e11..d85da3bad 100644
+--- a/z-nile/engine/dispatcher.luau
++++ b/z-nile/engine/dispatcher.luau
+@@ -20,6 +20,7 @@ local costrow = require("./costrow")
+ local cred = require("./credential")
+ local dispatch = require("./dispatch")
+ local fs = require("@lune/fs")
++local modelpreflight = require("./modelpreflight")
+ local models = require("./models")
+ local modelstep = require("./modelstep")
+ local openlist = require("./openlist")
+@@ -928,6 +929,7 @@ export type Pick = {
+ 	author: string?,
+ 	sameModel: boolean?, -- the review runs on a model that wrote the text (allowed, not preferred); nil when no writer is known
+ 	note: string?,
++	layers: { models.Layer },
+ }
+ 
+ -- `--cli` of this run and the context it runs in, set from the command's options before any step resolves
+@@ -1061,6 +1063,7 @@ function dispatcher.resolve(skill: string, id: string, project: string?, mode: s
+ 		author = authors[1] or guessed,
+ 		sameModel = if #authors > 0 and spec ~= nil then spec.sameAsAuthor == true else nil,
+ 		note = note,
++		layers = layers,
+ 	}
+ end
+ 
+@@ -1339,6 +1342,13 @@ function dispatcher.modelStep(
+ 			)
+ 			break
+ 		end
++		local preflight = modelpreflight.preflightCli(spec.cli, bin :: string, picked.layers, basePath)
++		local preflightWhy = modelpreflight.formatRefusal("dispatch", preflight)
++		if preflightWhy ~= nil then
++			outcome = "failed"
++			refused(spec, preflightWhy)
++			break
++		end
+ 		-- main is judged since the commit this process started from, before every step
+ 		local unvetted = if serving then dispatcher.vetMain(ctx) else nil
+ 		if unvetted then
+diff --git a/z-nile/engine/doctor.luau b/z-nile/engine/doctor.luau
+index dca47da69..3801cda2e 100644
+--- a/z-nile/engine/doctor.luau
++++ b/z-nile/engine/doctor.luau
+@@ -4,6 +4,7 @@
+ -- `evaluate`, `format`); thin edge collectors (`collectParity`, `collect`, `run`) probe binaries, files, symlinks,
+ -- and executable hook scripts without mutating anything or executing network/AI CLI binaries.
+ local fs = require("@lune/fs")
++local modelpreflight = require("./modelpreflight")
+ local models = require("./models")
+ local process = require("@lune/process")
+ local rounds = require("./rounds")
+@@ -918,20 +919,118 @@ function doctor.collect(root: string): Input
+ 	}
+ end
+ 
++-- Pure evaluation for `./zn doctor --models`: validates every configured CLI's `.models.toml`
++-- entries against its live catalog probe result without throwing on malformed configs.
++function doctor.evaluateModels(
++	layers: { models.Layer }?,
++	modelsErr: string?,
++	bins: { [string]: string },
++	probes: { [string]: modelpreflight.ProbeResult }
++): Report
++	if modelsErr ~= nil then
++		return makeReport({ { name = "models:live", status = "fail", detail = modelsErr } })
++	end
++	if layers == nil or #(layers :: { models.Layer }) == 0 then
++		return makeReport({
++			{ name = "models:live", status = "fail", detail = "no .models.toml layer found" },
++		})
++	end
++	local okEntries, entriesOrErr = pcall(modelpreflight.configuredEntries, layers :: { models.Layer }, nil)
++	if not okEntries then
++		return makeReport({ { name = "models:live", status = "fail", detail = tostring(entriesOrErr) } })
++	end
++	local allEntries = entriesOrErr :: { modelpreflight.ConfiguredEntry }
++	local byCli: { [string]: { modelpreflight.ConfiguredEntry } } = {}
++	for _, e in allEntries do
++		byCli[e.cli] = byCli[e.cli] or {}
++		table.insert(byCli[e.cli], e)
++	end
++	local configuredClis: { string } = {}
++	local anyInstalled = false
++	for _, cli in models.CLIS do
++		if byCli[cli] ~= nil and #byCli[cli] > 0 then
++			table.insert(configuredClis, cli)
++			if bins[cli] ~= nil and bins[cli] ~= "" then
++				anyInstalled = true
++			end
++		end
++	end
++	if #configuredClis == 0 then
++		return makeReport({
++			{ name = "models:live", status = "fail", detail = "no CLI models configured in .models.toml" },
++		})
++	end
++	if not anyInstalled then
++		return makeReport({
++			{ name = "models:live", status = "fail", detail = "no configured CLI installed on PATH" },
++		})
++	end
++	local checks: { CheckResult } = {}
++	for _, cli in configuredClis do
++		local installed = bins[cli] ~= nil and bins[cli] ~= ""
++		local res = modelpreflight.evaluateCli(cli, byCli[cli], installed, probes[cli])
++		table.insert(checks, {
++			name = `models:live:{cli}`,
++			status = res.status,
++			detail = res.detail,
++		})
++	end
++	return makeReport(checks)
++end
++
++-- Thin read-only collector for `./zn doctor --models`: walks `.models.toml`, resolves configured
++-- CLIs on PATH, and queries each installed catalog-capable CLI live with zero caching.
++function doctor.collectModels(root: string, guard: ((string) -> string?)?): Report
++	local layers: { models.Layer }? = nil
++	local modelsErr: string? = nil
++	local okMod, modRes = pcall(models.walk, root, ".")
++	if okMod then
++		layers = modRes :: { models.Layer }
++	else
++		modelsErr = tostring(modRes)
++	end
++	local path = process.env.PATH or "/usr/bin:/bin"
++	local bins: { [string]: string } = {}
++	local probes: { [string]: modelpreflight.ProbeResult } = {}
++	if modelsErr == nil and layers ~= nil and #(layers :: { models.Layer }) > 0 then
++		local okEntries, entriesOrErr =
++			pcall(modelpreflight.configuredEntries, layers :: { models.Layer }, nil)
++		if okEntries then
++			local seen: { [string]: boolean } = {}
++			for _, e in entriesOrErr :: { modelpreflight.ConfiguredEntry } do
++				seen[e.cli] = true
++			end
++			for _, cli in models.CLIS do
++				if seen[cli] then
++					local bin = modelpreflight.resolveBin(cli, path)
++					if bin ~= nil then
++						bins[cli] = bin
++						if modelpreflight.CATALOG_COMMANDS[cli] ~= nil then
++							probes[cli] = modelpreflight.probeCli(cli, bin, path, guard)
++						end
++					end
++				end
++			end
++		end
++	end
++	return doctor.evaluateModels(layers, modelsErr, bins, probes)
++end
++
+ -- CLI entry called by `cmd.doctor` in `main.luau`.
+-function doctor.run(pos: { string }, opts: { [string]: { string } })
++function doctor.run(pos: { string }, opts: { [string]: { string } }, guard: ((string) -> string?)?)
+ 	for k in opts do
+-		if k ~= "--parity" then
+-			stdio.ewrite("usage: ./zn doctor [--parity]\n")
++		if k ~= "--parity" and k ~= "--models" then
++			stdio.ewrite("usage: ./zn doctor [--parity] [--models]\n")
+ 			process.exit(1)
+ 		end
+ 	end
+-	if #pos > 0 then
+-		stdio.ewrite("usage: ./zn doctor [--parity]\n")
++	if #pos > 0 or (opts["--parity"] ~= nil and opts["--models"] ~= nil) then
++		stdio.ewrite("usage: ./zn doctor [--parity] [--models]\n")
+ 		process.exit(1)
+ 	end
+ 	local report = if opts["--parity"] ~= nil
+ 		then doctor.evaluateParity(doctor.collectParity("."))
++		elseif opts["--models"] ~= nil then doctor.collectModels(".", guard)
+ 		else doctor.evaluate(doctor.collect("."))
+ 	stdio.write(doctor.format(report))
+ 	if not report.ok then
+diff --git a/z-nile/engine/main.luau b/z-nile/engine/main.luau
+index a603be962..ebd190317 100644
+--- a/z-nile/engine/main.luau
++++ b/z-nile/engine/main.luau
+@@ -158,7 +158,7 @@ usage: ./zn <command> ...
+                                                 list skill lessons; also --tags, --check, --graduate, --check-review <path>, --uncovered <id>... and --unattributed <id>...
+   skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
+                                                 <project>/skills) and write .agents/skills.json; --check writes nothing and exits 1 on a problem
+-  doctor [--parity]                             fast read-only host and repository parity check (--parity: repo parity only)]]
++  doctor [--parity] [--models]                  fast read-only host and repository parity check (--parity: repo parity only; --models: live CLI model catalog preflight)]]
+ 
+ local FOCUS_FILE = ".cache/tracker-focus"
+ local RETIRED = "retired" -- <root>/rafts/retired/<R-id>: rafts recombine retired (c0116)
+@@ -925,6 +925,7 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
+ 				or a == "--continue"
+ 				or a == "--abort"
+ 				or a == "--parity"
++				or a == "--models"
+ 			)
+ 		then
+ 			opts[a] = { "true" }
+@@ -8314,6 +8315,16 @@ function cmd.idea(pos: { string }, opts: { [string]: { string } })
+ 		if models.config(layers).legacy then models.id(ideaSpec) else ideaSpec.model,
+ 		true
+ 	)
++	local preflightLib = require("./modelpreflight")
++	local ideaPath = process.env.PATH or "/usr/bin:/bin"
++	local ideaBin = preflightLib.resolveBin(ideaCli, ideaPath)
++	if ideaBin ~= nil then
++		local preflightCheck = preflightLib.preflightCli(ideaCli, ideaBin, layers, ideaPath, guard)
++		local preflightWhy = preflightLib.formatRefusal("idea", preflightCheck)
++		if preflightWhy ~= nil then
++			fail(preflightWhy)
++		end
++	end
+ 	local prose, wrote = run(ideaSpec, idea.authorPrompt(rough), "idea", function(text)
+ 		drafted = idea.parseDraft(text)
+ 		return drafted ~= nil
+@@ -9352,9 +9363,24 @@ cmd.model = function(pos: { string }, opts: { [string]: { string } })
+ 	require("./modelcmd").run(pos, opts)
+ end
+ 
+--- f0475: fast read-only host and repository parity diagnostics (engine/doctor.luau; no local here either)
++-- f0475, c0494: fast read-only host/parity diagnostics and live CLI model preflight (engine/doctor.luau; no local here either)
+ cmd.doctor = function(pos: { string }, opts: { [string]: { string } })
+-	require("./doctor").run(pos, opts)
++	local function physicalCache(): string
++		local cwd = sh.trim(process.exec("pwd", { "-P" }).stdout) .. "/"
++		local at = string.find(cwd, "/.cache/", 1, true)
++		return if at then string.sub(cwd, 1, at + 7) else cwd .. ".cache/"
++	end
++	local function guard(bin: string): string?
++		if not checking() then
++			return nil
++		end
++		if string.sub(bin, 1, #physicalCache()) ~= physicalCache() then
++			local argv = { bin }
++			return `refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`
++		end
++		return nil
++	end
++	require("./doctor").run(pos, opts, guard)
+ end
+ 
+ function cmd.work(pos: { string }, opts: { [string]: { string } })
+diff --git a/z-nile/engine/modelpreflight.luau b/z-nile/engine/modelpreflight.luau
+new file mode 100644
+index 000000000..0c9588f45
+--- /dev/null
++++ b/z-nile/engine/modelpreflight.luau
+@@ -0,0 +1,588 @@
++--!strict
++-- Live CLI model catalog preflight (`./zn doctor --models`, `./zn dispatch`, `./zn idea`, c0494).
++-- Pure parser, configured-model extractor, matcher, replacement ranker, and evaluator over texts
++-- and `.models.toml` layers; thin edge probing runs live CLI catalog commands directly with zero
++-- caching and bounded process-group timeouts, failing closed on any error.
++local ledger = require("./ledger")
++local models = require("./models")
++local process = require("@lune/process")
++local serde = require("@lune/serde")
++
++local modelpreflight = {}
++
++export type ConfiguredEntry = {
++	cli: string,
++	key: string,
++	model: string,
++	effort: string?,
++}
++
++export type CatalogCommand = {
++	cli: string,
++	args: { string },
++	label: string,
++}
++
++export type MissingEntry = {
++	key: string,
++	model: string,
++	expectedId: string,
++	replacements: { string },
++}
++
++export type CliCheck = {
++	cli: string,
++	status: "ok" | "warn" | "fail",
++	detail: string,
++	missing: { MissingEntry },
++	available: { string },
++	configuredCount: number,
++}
++
++export type ProbeResult = {
++	ok: boolean,
++	stdout: string,
++	stderr: string,
++	code: number,
++	timedOut: boolean?,
++	guardError: string?,
++}
++
++modelpreflight.TIMEOUT_SECONDS = 15
++
++-- The live model catalog command for each CLI that provides one non-interactively (`claude` has
++-- none: `claude models` opens an interactive session).
++modelpreflight.CATALOG_COMMANDS = {
++	agy = { cli = "agy", args = { "models" }, label = "agy models" },
++	grok = { cli = "grok", args = { "models" }, label = "grok models" },
++	agent = { cli = "agent", args = { "models" }, label = "agent models" },
++	kimi = { cli = "kimi", args = { "provider", "list", "--json" }, label = "kimi provider list --json" },
++} :: { [string]: CatalogCommand }
++
++local function trim(s: string): string
++	return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
++end
++
++local function firstLine(s: string): string
++	local t = trim(s)
++	return string.match(t, "^([^\n]+)") or t
++end
++
++local function hasXhigh(id: string): boolean
++	local lower = string.lower(id)
++	return models.identity(id).effort == "xhigh" or string.find(lower, "xhigh", 1, true) ~= nil
++end
++
++-- Parses the stdout of `<cli>`'s catalog command into sorted, deduplicated model IDs, or returns
++-- `({}, err)` when the output cannot be parsed or yields zero models. Pure.
++function modelpreflight.parseCatalog(cli: string, stdout: string): ({ string }, string?)
++	local seen: { [string]: boolean } = {}
++	local out: { string } = {}
++	local function add(id: string?)
++		if id ~= nil and id ~= "" and ledger.isModel(id) and not seen[id] then
++			seen[id] = true
++			table.insert(out, id)
++		end
++	end
++
++	if cli == "kimi" then
++		local ok, decoded = pcall(function(): any
++			return serde.decode("json", stdout)
++		end)
++		if not ok or type(decoded) ~= "table" or type((decoded :: { [string]: any }).models) ~= "table" then
++			return {}, "invalid JSON or missing models map"
++		end
++		for rawKey in (decoded :: { [string]: any }).models :: { [string]: any } do
++			if type(rawKey) == "string" then
++				local norm = if string.sub(rawKey, 1, 10) == "kimi-code/"
++					then "kimi-code-" .. string.sub(rawKey, 11)
++					else rawKey
++				add(norm)
++			end
++		end
++	elseif cli == "agy" or cli == "grok" or cli == "agent" then
++		for rawLine in string.gmatch(stdout .. "\n", "(.-)\n") do
++			local line = string.match(rawLine, "([^\r]*)$") or rawLine
++			line = (string.gsub(line, "%s+$", ""))
++			if line == "" then
++				continue
++			end
++			if cli == "agy" then
++				local id = string.match(line, "^(%S+)\t") or string.match(line, "^(%S+)  +")
++				add(id)
++			elseif cli == "grok" then
++				local id = string.match(line, "^%s+[%-%*] (%S+)")
++				add(id)
++			elseif cli == "agent" then
++				local id = string.match(line, "^(%S+) %- ")
++				add(id)
++			end
++		end
++	else
++		return {}, `unsupported catalog CLI {cli}`
++	end
++
++	table.sort(out)
++	if #out == 0 then
++		return {}, "returned no models"
++	end
++	return out, nil
++end
++
++-- Collects every configured model entry from merged `.models.toml` layers (optionally filtered to
++-- one CLI), sorted deterministically by `(cli, key)`. Pure.
++function modelpreflight.configuredEntries(layers: { models.Layer }, cliFilter: string?): { ConfiguredEntry }
++	local cfg: any = models.config(layers)
++	local entries: { ConfiguredEntry } = {}
++
++	local function pushSetting(cli: string, key: string, s: models.Setting)
++		if s.model ~= nil then
++			table.insert(entries, {
++				cli = cli,
++				key = key,
++				model = s.model :: string,
++				effort = s.effort,
++			})
++		end
++		if s.rest ~= nil then
++			for i, extra in s.rest :: { models.Setting } do
++				if extra.model ~= nil then
++					table.insert(entries, {
++						cli = cli,
++						key = `{key}[{i + 1}]`,
++						model = extra.model :: string,
++						effort = extra.effort,
++					})
++				end
++			end
++		end
++	end
++
++	if not cfg.legacy then
++		for _, cli in models.CLIS do
++			if cliFilter ~= nil and cli ~= cliFilter then
++				continue
++			end
++			local def = cfg.clis[cli]
++			if def ~= nil then
++				if def.aliases ~= nil then
++					for _, alias in models.ALIASES do
++						local s = def.aliases[alias]
++						if s ~= nil then
++							pushSetting(cli, `[clis.{cli}].{alias}`, s)
++						end
++					end
++				end
++				if def.review ~= nil then
++					for _, alias in models.ALIASES do
++						local rs = def.review[alias]
++						if rs ~= nil then
++							pushSetting(cli, `[clis.{cli}.review].{alias}`, rs)
++						end
++					end
++				end
++				if def.models ~= nil then
++					for i, m in def.models :: { string } do
++						table.insert(entries, {
++							cli = cli,
++							key = `[clis.{cli}].models[{i}]`,
++							model = m,
++							effort = nil,
++						})
++					end
++				end
++			end
++		end
++		-- Direct-model settings in [activities.<act>].<lvl>
++		for _, act in models.ACTIVITIES do
++			local aDef = cfg.activities[act]
++			if aDef ~= nil and aDef.settings ~= nil then
++				for _, lvl in models.levelsOf(act) do
++					local s = aDef.settings[lvl]
++					if s ~= nil and s.model ~= nil then
++						for _, cli in models.CLIS do
++							if cliFilter ~= nil and cli ~= cliFilter then
++								continue
++							end
++							if cfg.clis[cli] ~= nil then
++								local okSpec = models.resolveActivity(
++									layers,
++									cli,
++									act,
++									(if lvl == "all" then "normal" else lvl) :: any
++								)
++								if okSpec ~= nil and okSpec.model == s.model then
++									pushSetting(cli, `[activities.{act}].{lvl}`, s)
++								end
++							end
++						end
++					end
++				end
++			end
++		end
++	else
++		local roles: { [string]: { [string]: any } } = {}
++		local fallbacks: { [string]: { [string]: any } } = {}
++		for _, layer in layers do
++			for rName, fields in layer.roles do
++				roles[rName] = roles[rName] or {}
++				for k, v in fields do
++					roles[rName][k] = v
++				end
++			end
++			for fbCli, fields in layer.fallbacks do
++				fallbacks[fbCli] = fallbacks[fbCli] or {}
++				for k, v in fields do
++					fallbacks[fbCli][k] = v
++				end
++			end
++		end
++		local roleNames: { string } = {}
++		for rName in roles do
++			table.insert(roleNames, rName)
++		end
++		table.sort(roleNames)
++		for _, rName in roleNames do
++			local r = roles[rName]
++			if
++				type(r.cli) == "string"
++				and type(r.model) == "string"
++				and (cliFilter == nil or r.cli == cliFilter)
++			then
++				table.insert(entries, {
++					cli = r.cli,
++					key = `[roles.{rName}].model`,
++					model = r.model,
++					effort = if type(r.effort) == "string" then r.effort else nil,
++				})
++			end
++		end
++		local fbClis: { string } = {}
++		for fbCli in fallbacks do
++			table.insert(fbClis, fbCli)
++		end
++		table.sort(fbClis)
++		for _, fbCli in fbClis do
++			local fb = fallbacks[fbCli]
++			if type(fb.model) == "string" and (cliFilter == nil or fbCli == cliFilter) then
++				table.insert(entries, {
++					cli = fbCli,
++					key = `[fallback.{fbCli}].model`,
++					model = fb.model,
++					effort = nil,
++				})
++			end
++		end
++	end
++
++	table.sort(entries, function(a, b)
++		if a.cli ~= b.cli then
++			return a.cli < b.cli
++		end
++		return a.key < b.key
++	end)
++	return entries
++end
++
++-- Whether `entry` is present in `catalogSet`, returning `(found, lookedUpId)`. Pure.
++function modelpreflight.matchesCatalog(
++	cli: string,
++	entry: ConfiguredEntry,
++	catalogSet: { [string]: boolean }
++): (boolean, string)
++	if cli == "agent" then
++		if entry.effort ~= nil and entry.effort ~= "" then
++			local combined = `{entry.model}-{entry.effort}`
++			if catalogSet[combined] or catalogSet[entry.model] then
++				return true, combined
++			end
++			return false, combined
++		end
++		if catalogSet[entry.model] then
++			return true, entry.model
++		end
++		local wantFamily = string.lower(entry.model)
++		for cid in catalogSet do
++			if models.identity(cid).family == wantFamily then
++				return true, entry.model
++			end
++		end
++		return false, entry.model
++	end
++	return catalogSet[entry.model] == true, entry.model
++end
++
++-- Ranks available replacement IDs from `catalogIds` deterministically: same family first, then same
++-- provider prefix + same effort, then same prefix, then remaining IDs; non-`xhigh` before `xhigh`.
++function modelpreflight.suggestReplacements(
++	missingId: string,
++	catalogIds: { string },
++	limit: number?
++): { string }
++	local cap = limit or 8
++	local wantIdent = models.identity(missingId)
++	local wantPrefix = string.match(string.lower(missingId), "^([a-z0-9]+)%-")
++
++	type Candidate = { id: string, tier: number, xhigh: number }
++	local cands: { Candidate } = {}
++	for _, cid in catalogIds do
++		if cid == "auto" then
++			continue
++		end
++		local ident = models.identity(cid)
++		local prefix = string.match(string.lower(cid), "^([a-z0-9]+)%-")
++		local tier = 4
++		if ident.family == wantIdent.family then
++			tier = 1
++		elseif
++			wantPrefix ~= nil
++			and prefix == wantPrefix
++			and wantIdent.effort ~= nil
++			and ident.effort == wantIdent.effort
++		then
++			tier = 2
++		elseif wantPrefix ~= nil and prefix == wantPrefix then
++			tier = 3
++		end
++		table.insert(cands, { id = cid, tier = tier, xhigh = if hasXhigh(cid) then 1 else 0 })
++	end
++	table.sort(cands, function(a, b)
++		if a.tier ~= b.tier then
++			return a.tier < b.tier
++		end
++		if a.xhigh ~= b.xhigh then
++			return a.xhigh < b.xhigh
++		end
++		return a.id < b.id
++	end)
++	local out: { string } = {}
++	for i = 1, math.min(cap, #cands) do
++		table.insert(out, cands[i].id)
++	end
++	return out
++end
++
++-- Evaluates one CLI against its configured entries and live catalog probe result. Pure.
++function modelpreflight.evaluateCli(
++	cli: string,
++	entries: { ConfiguredEntry },
++	installed: boolean,
++	probe: ProbeResult?
++): CliCheck
++	if not installed then
++		return {
++			cli = cli,
++			status = "warn",
++			detail = `{cli} not installed on PATH (skipped)`,
++			missing = {},
++			available = {},
++			configuredCount = #entries,
++		}
++	end
++	local cmd = modelpreflight.CATALOG_COMMANDS[cli]
++	if cmd == nil then
++		return {
++			cli = cli,
++			status = "warn",
++			detail = `{cli} has no live model catalog command (skipped)`,
++			missing = {},
++			available = {},
++			configuredCount = #entries,
++		}
++	end
++	if probe == nil then
++		return {
++			cli = cli,
++			status = "fail",
++			detail = `live model catalog for {cli} was not probed`,
++			missing = {},
++			available = {},
++			configuredCount = #entries,
++		}
++	end
++	local p = probe :: ProbeResult
++	if p.guardError ~= nil then
++		return {
++			cli = cli,
++			status = "fail",
++			detail = p.guardError,
++			missing = {},
++			available = {},
++			configuredCount = #entries,
++		}
++	end
++	if p.timedOut then
++		return {
++			cli = cli,
++			status = "fail",
++			detail = `{cmd.label} timed out after {modelpreflight.TIMEOUT_SECONDS}s`,
++			missing = {},
++			available = {},
++			configuredCount = #entries,
++		}
++	end
++	if not p.ok then
++		local reason = firstLine(p.stderr)
++		if reason == "" then
++			reason = `exit {p.code}`
++		end
++		return {
++			cli = cli,
++			status = "fail",
++			detail = `{cmd.label} failed ({reason})`,
++			missing = {},
++			available = {},
++			configuredCount = #entries,
++		}
++	end
++	local catalogIds, parseErr = modelpreflight.parseCatalog(cli, p.stdout)
++	if parseErr ~= nil then
++		return {
++			cli = cli,
++			status = "fail",
++			detail = `{cmd.label} could not be parsed ({parseErr})`,
++			missing = {},
++			available = {},
++			configuredCount = #entries,
++		}
++	end
++	local catalogSet: { [string]: boolean } = {}
++	for _, cid in catalogIds do
++		catalogSet[cid] = true
++	end
++	local missing: { MissingEntry } = {}
++	for _, entry in entries do
++		local found, expectedId = modelpreflight.matchesCatalog(cli, entry, catalogSet)
++		if not found then
++			table.insert(missing, {
++				key = entry.key,
++				model = entry.model,
++				expectedId = expectedId,
++				replacements = modelpreflight.suggestReplacements(expectedId, catalogIds, 8),
++			})
++		end
++	end
++	if #missing == 0 then
++		return {
++			cli = cli,
++			status = "ok",
++			detail = `all {#entries} configured models present in live {cmd.label} catalog ({#catalogIds} available)`,
++			missing = {},
++			available = catalogIds,
++			configuredCount = #entries,
++		}
++	end
++	local parts: { string } = {}
++	for _, m in missing do
++		local avail = if #m.replacements > 0 then table.concat(m.replacements, ", ") else "none"
++		table.insert(parts, `{m.key}={m.model} (available: {avail})`)
++	end
++	return {
++		cli = cli,
++		status = "fail",
++		detail = `stale .models.toml keys not in live {cmd.label}: {table.concat(parts, "; ")}`,
++		missing = missing,
++		available = catalogIds,
++		configuredCount = #entries,
++	}
++end
++
++-- Formats a preflight refusal for `./zn dispatch` or `./zn idea`, or returns nil if not failed.
++function modelpreflight.formatRefusal(command: string, check: CliCheck): string?
++	if check.status ~= "fail" then
++		return nil
++	end
++	return `{command}: live model preflight failed for {check.cli}: {check.detail}`
++end
++
++-- Thin edge: resolves the physical path of `name` on `path`, or nil.
++function modelpreflight.resolveBin(name: string, path: string): string?
++	local r = process.exec("sh", { "-c", 'command -v "$1"', "_", name }, { env = { PATH = path } })
++	if not r.ok or trim(r.stdout) == "" then
++		return nil
++	end
++	local found = trim(r.stdout)
++	local real = process.exec("perl", { "-MCwd", "-e", "print Cwd::realpath($ARGV[0])", found })
++	return if real.ok and real.stdout ~= "" then real.stdout else found
++end
++
++local TIMEOUT_PERL = [[
++use strict;
++use warnings;
++use POSIX qw(setpgid);
++my $t = shift @ARGV;
++my $pid = fork();
++die "fork: $!" unless defined $pid;
++if ($pid == 0) {
++  setpgid(0, 0);
++  exec @ARGV;
++  print STDERR "exec failed: $!\n";
++  exit 127;
++}
++setpgid($pid, $pid);
++local $SIG{ALRM} = sub {
++  kill 'TERM', -$pid;
++  select(undef, undef, undef, 0.2);
++  kill 'KILL', -$pid;
++  waitpid($pid, 0);
++  exit 124;
++};
++alarm($t);
++waitpid($pid, 0);
++alarm(0);
++exit(($? & 127) ? 128 + ($? & 127) : ($? >> 8));
++]]
++
++-- Thin edge: queries the live CLI catalog command with zero caching, bounded by a process-group
++-- timeout. Never writes any file or caches results.
++function modelpreflight.probeCli(
++	cli: string,
++	bin: string,
++	path: string,
++	guard: ((string) -> string?)?,
++	timeoutSeconds: number?
++): ProbeResult
++	if guard ~= nil then
++		local why = guard(bin)
++		if why ~= nil then
++			return { ok = false, stdout = "", stderr = "", code = 1, guardError = why }
++		end
++	end
++	local cmd = modelpreflight.CATALOG_COMMANDS[cli]
++	if cmd == nil then
++		return { ok = false, stdout = "", stderr = `no catalog command for {cli}`, code = 1 }
++	end
++	local secs = timeoutSeconds or modelpreflight.TIMEOUT_SECONDS
++	local argv: { string } = { "-e", TIMEOUT_PERL, tostring(secs), bin }
++	for _, a in cmd.args do
++		table.insert(argv, a)
++	end
++	local env: { [string]: string } = table.clone(process.env) :: any
++	env.PATH = path
++	local r = process.exec("perl", argv, { env = env })
++	return {
++		ok = r.ok,
++		stdout = r.stdout,
++		stderr = r.stderr,
++		code = r.code,
++		timedOut = r.code == 124,
++	}
++end
++
++-- Thin edge: runs live model preflight for one installed CLI against merged `.models.toml` layers.
++function modelpreflight.preflightCli(
++	cli: string,
++	bin: string,
++	layers: { models.Layer },
++	path: string,
++	guard: ((string) -> string?)?
++): CliCheck
++	local entries = modelpreflight.configuredEntries(layers, cli)
++	if modelpreflight.CATALOG_COMMANDS[cli] == nil then
++		return modelpreflight.evaluateCli(cli, entries, true, nil)
++	end
++	local probe = modelpreflight.probeCli(cli, bin, path, guard)
++	return modelpreflight.evaluateCli(cli, entries, true, probe)
++end
++
++return modelpreflight
+diff --git a/z-nile/skills/zz-arch/SKILL.md b/z-nile/skills/zz-arch/SKILL.md
+index df8f66861..04c9033dd 100644
+--- a/z-nile/skills/zz-arch/SKILL.md
++++ b/z-nile/skills/zz-arch/SKILL.md
+@@ -11,7 +11,7 @@ These rules are for the tooling: z-nile's files, which belong to no game. A proj
+ | path | contains |
+ |---|---|
+ | `zn` | the command, at the repository root: it runs `z-nile/engine/main` |
+-| `z-nile/engine/` | the tracker engine. `main.luau` is the CLI: it parses arguments and does the git, file and process work. Every other module is one concern (`store`, `publish`, `projects`, `lessons`, `skills`, `doctor`, `trail`, …) |
++| `z-nile/engine/` | the tracker engine. `main.luau` is the CLI: it parses arguments and does the git, file and process work. Every other module is one concern (`store`, `publish`, `projects`, `lessons`, `skills`, `doctor`, `modelpreflight`, `trail`, …) |
+ | `z-nile/lib/bounded.pl`, `z-nile/lib/cpu.sh`, `z-nile/engine/reap.luau`, `z-nile/engine/boundcmd.luau`, `z-nile/guard-bash.luau` | the bounded runner, the reaper's rules, the hook's rules and its entry |
+ | `z-nile/go/` | the tooling's Go module (`module znile`, standard library only): `cmd/znlive` is the live layer's one binary (flags and exit codes), `internal/live` its state and ops (pure over requests and events), `internal/store` the log and snapshot, `internal/wire` the Unix-socket server and client, `internal/where` the state directory, socket and processes. `z-nile/lib/gobuild.sh` builds the binary, and `./zn live build` runs it |
+ | `z-nile/lib/` | what the gate, the runner and the engine share: `ac.sh` (every `check.sh`), `fence.sh` and `git-hooks/` (the repository guards), `par.sh`, `sh.luau`, `graph.luau`, `changed.luau` |
+diff --git a/z-nile/skills/zz-rules/SKILL.md b/z-nile/skills/zz-rules/SKILL.md
+index 154130268..f6f4592b2 100644
+--- a/z-nile/skills/zz-rules/SKILL.md
++++ b/z-nile/skills/zz-rules/SKILL.md
+@@ -172,7 +172,7 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
+ - `./zn spend <id> --phase <phase> [--begin]`
+ - `./zn audit`
+ - `./zn skills [--check]`
+-- `./zn doctor [--parity]`
++- `./zn doctor [--parity] [--models]`
+ - `./zn raft-plan [--apply]`, `./zn fold <R-id> <issue>...`, `./zn unfold <R-id> <issue>...`, `./zn recombine <keeper> <other> [<issue>...]`, `./zn release <R-id> [--force]`
+ - `./zn compact [--force]`
+ - `./zn remap`
+@@ -197,6 +197,7 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
+ - **Run state.** `.cache/dispatch/<id>/state.json` (the step, CLI, runtime, model, the running group and its lock, worktree, start, tokens, outcome, every attempt, the merges and broker pushes, pending rows), `questions.md`, and a folder `<step>-<mode>-<id>-<n>/` of its own for each step a step dispatched (a review from its author): ignored files in the main checkout. One dispatcher per item at a time (an flock that dies with its holder); a step whose dispatcher died is `lost`, never resumed, until `retry`. `./zn dispatch status <id>` prints every run, `stop <id>` kills each running group only while it is still that run (its supervisor still holds the run's lock; never a group id of 1 or less) and marks any other `lost`, `retry <id>` reruns the failed, stopped or lost step on the same order. The board (c0118) reads it.
+ - **The wrapper.** A model step's PATH starts with `z-nile/bin`, a convenience layer over the credential and the tripwire: its `git` decides a push from git's own dry run (aliases, `-c` and refspecs resolved by git) against a private, freshly fetched copy of `main`, refuses anything but tracker state there, and refuses plumbing pushes; its `gh` allows only the skills' commands (no merge, however spelled or aliased) and `gh api` reads and comments. Both are bypassable by an absolute path; the tripwire catches what they miss during the run.
+ - **Inside a check.** A spec or `check.sh` that runs `./zn dispatch` may start only a CLI whose real path is under the checkout's `.cache` (a fake); any other is refused before it starts.
++- **Live CLI model preflight** (`z-nile/engine/modelpreflight.luau`, c0494). `./zn doctor --models`, `./zn dispatch` (before launching a model step, skipped on `--dry-run`) and `./zn idea` (before the first draft call) query each installed CLI's live model catalog (`agy models`, `grok models`, `agent models`, `kimi provider list --json`; `claude` has no non-interactive catalog command) with zero caching and fail closed naming stale `.models.toml` keys and available replacements when any configured model ID is missing or the catalog probe fails; `.models.toml` is never rewritten.
+ 
+ ## Sync and claim
+ Tracker state is shared the moment it changes, not when a PR merges, so parallel terminals see each other's work.
+diff --git a/z-nile/tests/acceptance/c0474/agy-lineup.spec.luau b/z-nile/tests/acceptance/c0474/agy-lineup.spec.luau
+index 8ccb166ef..1c3729056 100644
+--- a/z-nile/tests/acceptance/c0474/agy-lineup.spec.luau
++++ b/z-nile/tests/acceptance/c0474/agy-lineup.spec.luau
+@@ -1,5 +1,7 @@
+ --!strict
+--- c0474 AC2: agy's cost-optimal Gemini lineup and same-model=no for every writer/review pair at the same risk level.
++-- c0474 AC2 (c0494 override): structural invariants on root .models.toml for agy's lineup (valid
++-- TOML, zero xhigh, all aliases and activities resolve, and same-model=no for every writer/review
++-- pair at the same risk level), with exact-string resolution pins kept on a synthetic fixture TOML.
+ local fs = require("@lune/fs")
+ local modelcmd = require("@znile/engine/modelcmd")
+ local models = require("@znile/engine/models")
+@@ -19,46 +21,107 @@ local function has(text: string, needle: string): boolean
+ 	return string.find(text, needle, 1, true) ~= nil
+ end
+ 
++local function hasXhigh(text: string): boolean
++	return string.find(string.lower(text), "xhigh", 1, true) ~= nil
++end
++
++local SYNTHETIC = [[
++[dispatch]
++stall_seconds = 300
++tool_seconds = 900
++
++[clis.agy]
++xlight = { model = "gemini-4-hydrogen-medium" }
++light = { model = "gemini-4-hydrogen-high" }
++heavy = { model = "gemini-4-neon-high" }
++ultra = { model = "gemini-4-carbon-high" }
++[clis.agy.review]
++light = { model = "gemini-4-neon-medium" }
++heavy = { model = "gemini-4-carbon-medium" }
++
++[activities.idea]
++max_tokens = 500000
++all = "xlight"
++[activities.idea-challenge]
++max_tokens = 500000
++all = "light"
++[activities.design]
++max_tokens = 3000000
++easy = "xlight"
++normal = "heavy"
++risky = "heavy"
++[activities.design-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.raft]
++max_tokens = 3000000
++easy = "xlight"
++normal = "light"
++risky = "heavy"
++[activities.raft-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.code]
++max_tokens = 12000000
++easy = "xlight"
++normal = "light"
++risky = "heavy"
++[activities.final-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.approve]
++max_tokens = 3000000
++all = "heavy"
++]]
++
+ return t.spec("c0474 agy lineup and same-model=no", function(it)
+-	it("AC2: [clis.agy] and [clis.agy.review] set the cost-optimal Gemini lineup", function()
+-		local l = root()
+-		local function alias(a: string): string?
+-			local s = models.resolveAlias(l, "agy", a)
+-			return if s then s.model else nil
+-		end
+-		t.expect(alias("xlight")).toBe("gemini-4-hydrogen-medium")
+-		t.expect(alias("light")).toBe("gemini-4-hydrogen-high")
+-		t.expect(alias("heavy")).toBe("gemini-4-neon-high")
+-		t.expect(alias("ultra")).toBe("gemini-4-carbon-high")
++	it(
++		"AC2: root .models.toml [clis.agy] satisfies structural lineup invariants (valid, zero xhigh, all activities resolve)",
++		function()
++			local l = root()
++			for _, a in models.ALIASES do
++				local s = models.resolveAlias(l, "agy", a)
++				t.expect(s ~= nil and s.model ~= "").toBe(true)
++				local spec = s :: models.Spec
++				t.expect(spec.effort == "xhigh").toBe(false)
++				t.expect(hasXhigh(spec.model)).toBe(false)
++			end
+ 
+-		local agy = l[1].clis.agy
+-		t.expect(agy.review.light.model).toBe("gemini-4-neon-medium")
+-		t.expect(agy.review.heavy.model).toBe("gemini-4-carbon-medium")
++			local agy = l[1].clis.agy
++			t.expect(agy ~= nil and agy.review ~= nil).toBe(true)
++			for _, a in { "light", "heavy" } do
++				local r = agy.review[a]
++				t.expect(r ~= nil and r.model ~= "").toBe(true)
++				t.expect(r.effort == "xhigh").toBe(false)
++				t.expect(hasXhigh(r.model)).toBe(false)
++			end
+ 
+-		t.expect(models.modelsOf(l, "agy")).toEqual({
+-			"gemini-4-carbon-high",
+-			"gemini-4-carbon-medium",
+-			"gemini-4-hydrogen-high",
+-			"gemini-4-hydrogen-medium",
+-			"gemini-4-neon-high",
+-			"gemini-4-neon-medium",
+-		})
+-		t.expect(table.find(models.modelsOf(l, "agy"), "gemini-4-hydrogen-xhigh")).toBe(nil)
++			local held = models.modelsOf(l, "agy")
++			t.expect(#held >= 4).toBe(true)
++			for i, m in held do
++				t.expect(hasXhigh(m)).toBe(false)
++				if i > 1 then
++					t.expect(held[i - 1] < m).toBe(true)
++				end
++			end
+ 
+-		local function pick(act: string, lvl: rounds.Level): string?
+-			local s = models.resolveActivity(l, "agy", act, lvl)
+-			return if s then s.model else nil
++			for _, act in models.ACTIVITIES do
++				for _, lvl in rounds.LEVELS do
++					local s = models.resolveActivity(l, "agy", act, lvl :: any)
++					t.expect(s ~= nil and s.model ~= "").toBe(true)
++					local spec = s :: models.Spec
++					t.expect(spec.effort == "xhigh").toBe(false)
++					t.expect(hasXhigh(spec.model)).toBe(false)
++				end
++			end
+ 		end
+-		t.expect(pick("idea", "normal")).toBe("gemini-4-hydrogen-medium")
+-		t.expect(pick("idea-challenge", "normal")).toBe("gemini-4-neon-medium")
+-		t.expect(pick("design", "easy")).toBe("gemini-4-hydrogen-medium")
+-		t.expect(pick("design", "normal")).toBe("gemini-4-neon-high")
+-		t.expect(pick("design", "risky")).toBe("gemini-4-neon-high")
+-		t.expect(pick("design-review", "easy")).toBe("gemini-4-neon-medium")
+-		t.expect(pick("design-review", "normal")).toBe("gemini-4-carbon-medium")
+-		t.expect(pick("design-review", "risky")).toBe("gemini-4-carbon-high")
+-		t.expect(pick("approve", "normal")).toBe("gemini-4-neon-high")
+-	end)
++	)
+ 
+ 	it("AC2: every writer and its review at the same risk level on agy resolves same-model=no", function()
+ 		local l = root()
+@@ -87,4 +150,35 @@ return t.spec("c0474 agy lineup and same-model=no", function(it)
+ 			end
+ 		end
+ 	end)
++
++	it("AC2: synthetic fixture TOML pins exact alias, review-table, and activity resolution", function()
++		local l = { models.parse(SYNTHETIC, ".models.toml") }
++		models.config(l)
++		local function alias(a: string): string?
++			local s = models.resolveAlias(l, "agy", a)
++			return if s then s.model else nil
++		end
++		t.expect(alias("xlight")).toBe("gemini-4-hydrogen-medium")
++		t.expect(alias("light")).toBe("gemini-4-hydrogen-high")
++		t.expect(alias("heavy")).toBe("gemini-4-neon-high")
++		t.expect(alias("ultra")).toBe("gemini-4-carbon-high")
++		t.expect(models.modelsOf(l, "agy")).toEqual({
++			"gemini-4-carbon-high",
++			"gemini-4-carbon-medium",
++			"gemini-4-hydrogen-high",
++			"gemini-4-hydrogen-medium",
++			"gemini-4-neon-high",
++			"gemini-4-neon-medium",
++		})
++		local function pick(act: string, lvl: rounds.Level): string?
++			local s = models.resolveActivity(l, "agy", act, lvl)
++			return if s then s.model else nil
++		end
++		t.expect(pick("idea", "normal")).toBe("gemini-4-hydrogen-medium")
++		t.expect(pick("idea-challenge", "normal")).toBe("gemini-4-neon-medium")
++		t.expect(pick("design", "easy")).toBe("gemini-4-hydrogen-medium")
++		t.expect(pick("design", "normal")).toBe("gemini-4-neon-high")
++		t.expect(pick("design-review", "normal")).toBe("gemini-4-carbon-medium")
++		t.expect(pick("design-review", "risky")).toBe("gemini-4-carbon-high")
++	end)
+ end)
+diff --git a/z-nile/tests/acceptance/c0492/agy-config.spec.luau b/z-nile/tests/acceptance/c0492/agy-config.spec.luau
+index 2c036821a..ba76c9825 100644
+--- a/z-nile/tests/acceptance/c0492/agy-config.spec.luau
++++ b/z-nile/tests/acceptance/c0492/agy-config.spec.luau
+@@ -1,9 +1,13 @@
+ --!strict
+--- c0492 AC1: root .models.toml replaces [clis.agy].xlight with gemini-4-hydrogen-medium and
+--- [clis.agy.review].heavy with gemini-4-carbon-medium, leaves every other agy entry, non-agy CLI,
+--- activity, role, fallback and dispatch setting unchanged, and stays xhigh-free.
++-- c0492 AC1 (c0494 override): root .models.toml satisfies structural invariants (valid TOML,
++-- all five CLIs and nine activities configured, [clis.agy] defines xlight/light/heavy/ultra and
++-- review.{light,heavy} without effort, zero xhigh anywhere in [clis.*] and [roles.*], all
++-- activities resolve on agy, and reviewer family differs from writer family), while exact-string
++-- pins run only on a synthetic fixture TOML.
+ local fs = require("@lune/fs")
++local models = require("@znile/engine/models")
+ local process = require("@lune/process")
++local rounds = require("@znile/engine/rounds")
+ local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+ 
+@@ -22,81 +26,126 @@ local function keysOf(tbl: { [string]: any }): { string }
+ 	return out
+ end
+ 
++local SYNTHETIC = [[
++[dispatch]
++auto_merge = ["prep", "raft"]
++stall_seconds = 300
++tool_seconds = 900
++
++[clis.agy]
++xlight = { model = "gemini-4-hydrogen-medium" }
++light = { model = "gemini-4-hydrogen-high" }
++heavy = { model = "gemini-4-neon-high" }
++ultra = { model = "gemini-4-carbon-high" }
++[clis.agy.review]
++light = { model = "gemini-4-neon-medium" }
++heavy = { model = "gemini-4-carbon-medium" }
++
++[activities.idea]
++max_tokens = 500000
++all = "xlight"
++[activities.idea-challenge]
++max_tokens = 500000
++all = "light"
++[activities.design]
++max_tokens = 3000000
++easy = "xlight"
++normal = "heavy"
++risky = "heavy"
++[activities.design-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.raft]
++max_tokens = 3000000
++easy = "xlight"
++normal = "light"
++risky = "heavy"
++[activities.raft-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.code]
++max_tokens = 12000000
++easy = "xlight"
++normal = "light"
++risky = "heavy"
++[activities.final-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.approve]
++max_tokens = 3000000
++all = "heavy"
++]]
++
+ return t.spec("c0492 agy config and scope", function(it)
+ 	it(
+-		"AC1: [clis.agy].xlight is gemini-4-hydrogen-medium and [clis.agy.review].heavy is gemini-4-carbon-medium while other agy entries stay unchanged",
++		"AC1: root .models.toml is valid TOML with all five CLIs, nine activities, agy tiers/review, distinct writer/review families, and zero xhigh",
+ 		function()
+ 			local raw = fs.readFile(`{TOP}/.models.toml`)
+ 			local cfg: any = serde.decode("toml", raw)
++			local layers = { models.parse(raw, ".models.toml") }
++			models.config(layers)
++
++			t.expect(keysOf(cfg.clis)).toEqual({ "agent", "agy", "claude", "grok", "kimi" })
+ 			local agy = cfg.clis.agy
+ 			t.expect(keysOf(agy)).toEqual({ "heavy", "light", "review", "ultra", "xlight" })
+-			t.expect(agy.xlight).toEqual({ model = "gemini-4-hydrogen-medium" })
+-			t.expect(agy.light).toEqual({ model = "gemini-4-hydrogen-high" })
+-			t.expect(agy.heavy).toEqual({ model = "gemini-4-neon-high" })
+-			t.expect(agy.ultra).toEqual({ model = "gemini-4-carbon-high" })
++			for _, alias in models.ALIASES do
++				t.expect(
++					type(agy[alias]) == "table"
++						and type(agy[alias].model) == "string"
++						and agy[alias].model ~= ""
++				).toBe(true)
++				t.expect(agy[alias].effort).toBe(nil)
++			end
+ 			t.expect(keysOf(agy.review)).toEqual({ "heavy", "light" })
+-			t.expect(agy.review.light).toEqual({ model = "gemini-4-neon-medium" })
+-			t.expect(agy.review.heavy).toEqual({ model = "gemini-4-carbon-medium" })
+-		end
+-	)
+-
+-	it(
+-		"AC1: no non-agy CLI, activity, role, fallback or dispatch entry changes and root .models.toml stays xhigh-free",
+-		function()
+-			local raw = fs.readFile(`{TOP}/.models.toml`)
+-			local cfg: any = serde.decode("toml", raw)
++			for _, alias in { "light", "heavy" } do
++				t.expect(
++					type(agy.review[alias]) == "table"
++						and type(agy.review[alias].model) == "string"
++						and agy.review[alias].model ~= ""
++				).toBe(true)
++				t.expect(agy.review[alias].effort).toBe(nil)
++			end
+ 
+-			t.expect(keysOf(cfg.clis)).toEqual({ "agent", "agy", "claude", "grok", "kimi" })
+-			t.expect(cfg.clis.claude).toEqual({
+-				xlight = { model = "claude-haiku-5-5", effort = "low" },
+-				light = { model = "claude-sonnet-5-5", effort = "medium" },
+-				heavy = { model = "claude-opus-5-5", effort = "high" },
+-				ultra = { model = "claude-fable-5-2", effort = "high", context = 1000000 },
+-			})
+-			t.expect(cfg.clis.grok).toEqual({
+-				light = { model = "grok-4.7", effort = "high" },
+-			})
+-			t.expect(cfg.clis.agent).toEqual({
+-				heavy = { model = "claude-opus-5-5", effort = "high" },
+-				max_calls = 200,
+-				max_minutes = 240,
+-			})
+-			t.expect(cfg.clis.kimi).toEqual({
+-				heavy = { model = "kimi-code-k3.1-pro" },
++			t.expect(keysOf(cfg.activities)).toEqual({
++				"approve",
++				"code",
++				"design",
++				"design-review",
++				"final-review",
++				"idea",
++				"idea-challenge",
++				"raft",
++				"raft-review",
+ 			})
++			for _, act in models.ACTIVITIES do
++				t.expect(
++					type(cfg.activities[act].max_tokens) == "number" and cfg.activities[act].max_tokens > 0
++				)
++					.toBe(true)
++				for _, lvl in rounds.LEVELS do
++					local resolved = models.resolveActivity(layers, "agy", act, lvl :: any)
++					t.expect(resolved ~= nil and resolved.model ~= "").toBe(true)
++				end
++			end
+ 
+-			t.expect(cfg.activities).toEqual({
+-				idea = { max_tokens = 500000, all = "xlight" },
+-				["idea-challenge"] = { max_tokens = 500000, all = "light" },
+-				design = { max_tokens = 3000000, easy = "xlight", normal = "heavy", risky = "heavy" },
+-				["design-review"] = {
+-					max_tokens = 3000000,
+-					easy = "light",
+-					normal = "heavy",
+-					risky = "ultra",
+-				},
+-				raft = { max_tokens = 3000000, easy = "xlight", normal = "light", risky = "heavy" },
+-				["raft-review"] = {
+-					max_tokens = 3000000,
+-					easy = "light",
+-					normal = "heavy",
+-					risky = "ultra",
+-				},
+-				code = { max_tokens = 12000000, easy = "xlight", normal = "light", risky = "heavy" },
+-				["final-review"] = {
+-					max_tokens = 3000000,
+-					easy = "light",
+-					normal = "heavy",
+-					risky = "ultra",
+-				},
+-				approve = { max_tokens = 3000000, all = "heavy" },
+-			})
++			for _, pair in models.PAIRS do
++				for _, lvl in rounds.LEVELS do
++					local w = models.resolveActivity(layers, "agy", pair[1], lvl :: any) :: models.Spec
++					local r = models.resolveActivity(layers, "agy", pair[2], lvl :: any) :: models.Spec
++					t.expect(models.sameModel(w.model, r.model)).toBe(false)
++				end
++			end
+ 
+-			t.expect(cfg.dispatch).toEqual({
+-				auto_merge = { "prep", "raft" },
+-				stall_seconds = 300,
+-				tool_seconds = 900,
+-			})
++			t.expect(type(cfg.dispatch) == "table").toBe(true)
++			t.expect(type(cfg.dispatch.stall_seconds) == "number" and cfg.dispatch.stall_seconds > 0)
++				.toBe(true)
++			t.expect(type(cfg.dispatch.tool_seconds) == "number" and cfg.dispatch.tool_seconds > 0).toBe(true)
+ 
+ 			-- zero xhigh anywhere in [clis.*] and [roles.*], both parsed and raw non-comment TOML
+ 			for cli, def in cfg.clis do
+@@ -132,4 +181,17 @@ return t.spec("c0492 agy config and scope", function(it)
+ 			end
+ 		end
+ 	)
++
++	it("AC1: synthetic fixture TOML pins exact [clis.agy] parsing and xhigh detection", function()
++		local cfg: any = serde.decode("toml", SYNTHETIC)
++		local agy = cfg.clis.agy
++		t.expect(agy.xlight).toEqual({ model = "gemini-4-hydrogen-medium" })
++		t.expect(agy.light).toEqual({ model = "gemini-4-hydrogen-high" })
++		t.expect(agy.heavy).toEqual({ model = "gemini-4-neon-high" })
++		t.expect(agy.ultra).toEqual({ model = "gemini-4-carbon-high" })
++		t.expect(agy.review.light).toEqual({ model = "gemini-4-neon-medium" })
++		t.expect(agy.review.heavy).toEqual({ model = "gemini-4-carbon-medium" })
++		t.expect(hasXhigh("gemini-4-hydrogen-xhigh")).toBe(true)
++		t.expect(hasXhigh("gemini-4-hydrogen-high")).toBe(false)
++	end)
+ end)
+diff --git a/z-nile/tests/acceptance/f0459/lineup.spec.luau b/z-nile/tests/acceptance/f0459/lineup.spec.luau
+index 3b1aa1ee3..f417e488a 100644
+--- a/z-nile/tests/acceptance/f0459/lineup.spec.luau
++++ b/z-nile/tests/acceptance/f0459/lineup.spec.luau
+@@ -1,10 +1,12 @@
+ --!strict
+--- f0459 AC5: the root .models.toml's agy block is the 5-family Gemini lineup, each at the effort that its id carries, and
+--- every activity of an agy worker resolves inside it (E1 of f0459 ran the same resolution on a patched copy). The idea
+--- activity keeps `heavy`, and no other CLI's alias moves: every answer for the other four is compared with a frozen copy.
++-- f0459 AC5 (c0494 override): structural invariants on root .models.toml (valid TOML, zero xhigh,
++-- agy aliases and review sub-table resolve every activity with distinct writer/reviewer families,
++-- all five CLIs configured and every activity/level delivered), while exact-string resolution and
++-- multi-CLI isolation pins run on synthetic fixture TOMLs.
+ local fs = require("@lune/fs")
+ local models = require("@znile/engine/models")
+ local process = require("@lune/process")
++local rounds = require("@znile/engine/rounds")
+ local t = require("@tests/lib/t")
+ 
+ local function top(): string
+@@ -12,7 +14,9 @@ local function top(): string
+ end
+ 
+ local function root(): { models.Layer }
+-	return { models.parse(fs.readFile(`{top()}/.models.toml`), ".models.toml") }
++	local layers = { models.parse(fs.readFile(`{top()}/.models.toml`), ".models.toml") }
++	models.config(layers)
++	return layers
+ end
+ 
+ local function pick(l: { models.Layer }, cli: string, activity: string, level: string): string?
+@@ -20,9 +24,11 @@ local function pick(l: { models.Layer }, cli: string, activity: string, level: s
+ 	return if spec then spec.model else nil
+ end
+ 
+--- design-review-001 F12: today's root tables of every CLI but agy, and its activities, frozen here when f0459 was designed:
+--- every answer the root file gives those CLIs after the change must be the answer this gives
+-local BEFORE = [[
++local function hasXhigh(text: string): boolean
++	return string.find(string.lower(text), "xhigh", 1, true) ~= nil
++end
++
++local SYNTHETIC = [[
+ [clis.claude]
+ xlight = { model = "claude-haiku-5-5", effort = "low" }
+ light = { model = "claude-sonnet-5-5", effort = "medium" }
+@@ -36,6 +42,14 @@ max_calls = 200
+ max_minutes = 240
+ [clis.kimi]
+ heavy = { model = "kimi-code-k3.1-pro" }
++[clis.agy]
++xlight = { model = "gemini-4-hydrogen-medium" }
++light = { model = "gemini-4-hydrogen-high" }
++heavy = { model = "gemini-4-neon-high" }
++ultra = { model = "gemini-4-carbon-high" }
++[clis.agy.review]
++light = { model = "gemini-4-neon-medium" }
++heavy = { model = "gemini-4-carbon-medium" }
+ [activities.idea]
+ max_tokens = 500000
+ all = "xlight"
+@@ -78,49 +92,81 @@ all = "heavy"
+ ]]
+ 
+ return t.spec("f0459 the agy lineup", function(it)
+-	it("AC5: agy's four aliases are hydrogen-medium, hydrogen-high, neon-high and carbon-high", function()
++	it("AC5: root .models.toml defines all four agy aliases and review sub-table with zero xhigh", function()
+ 		local l = root()
+-		local function alias(a: string): string?
+-			local spec = models.resolveAlias(l, "agy", a)
+-			return if spec then spec.model else nil
++		for _, alias in models.ALIASES do
++			local spec = models.resolveAlias(l, "agy", alias)
++			t.expect(spec ~= nil and spec.model ~= "").toBe(true)
++			t.expect((spec :: models.Spec).effort == "xhigh").toBe(false)
++			t.expect(hasXhigh((spec :: models.Spec).model)).toBe(false)
++		end
++		local agy = l[1].clis.agy
++		t.expect(agy ~= nil and agy.review ~= nil).toBe(true)
++		local held = models.modelsOf(l, "agy")
++		t.expect(#held >= 4).toBe(true)
++		for _, m in held do
++			t.expect(hasXhigh(m)).toBe(false)
+ 		end
+-		t.expect(alias("xlight")).toBe("gemini-4-hydrogen-medium")
+-		t.expect(alias("light")).toBe("gemini-4-hydrogen-high")
+-		t.expect(alias("heavy")).toBe("gemini-4-neon-high")
+-		t.expect(alias("ultra")).toBe("gemini-4-carbon-high")
+ 	end)
+ 
+ 	it(
+-		"AC5: the reviews take neon-medium (light) and carbon-medium (heavy), and a risky review takes carbon-high",
++		"AC5: every activity resolves on agy and every writer/review pair uses distinct model families",
+ 		function()
+ 			local l = root()
+-			t.expect(pick(l, "agy", "final-review", "easy")).toBe("gemini-4-neon-medium")
+-			t.expect(pick(l, "agy", "final-review", "normal")).toBe("gemini-4-carbon-medium")
+-			t.expect(pick(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-high")
+-			t.expect(pick(l, "agy", "design-review", "normal")).toBe("gemini-4-carbon-medium")
+-			t.expect(pick(l, "agy", "raft-review", "easy")).toBe("gemini-4-neon-medium")
+-			t.expect(pick(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-neon-medium")
++			for _, act in models.ACTIVITIES do
++				for _, lvl in rounds.LEVELS do
++					local m = pick(l, "agy", act, lvl)
++					t.expect(m ~= nil and m ~= "").toBe(true)
++					t.expect(hasXhigh(m :: string)).toBe(false)
++				end
++			end
++			for _, pair in models.PAIRS do
++				for _, lvl in rounds.LEVELS do
++					local w = pick(l, "agy", pair[1], lvl) :: string
++					local r = pick(l, "agy", pair[2], lvl) :: string
++					t.expect(models.sameModel(w, r)).toBe(false)
++				end
++			end
+ 		end
+ 	)
+ 
+ 	it(
+-		"AC5: the writers take hydrogen-medium, hydrogen-high and neon-high by risk, and idea uses xlight",
++		"AC5: root .models.toml configures all five CLIs, delivers every activity/level, and stays xhigh-free",
+ 		function()
+ 			local l = root()
+-			t.expect(pick(l, "agy", "design", "easy")).toBe("gemini-4-hydrogen-medium")
+-			t.expect(pick(l, "agy", "code", "normal")).toBe("gemini-4-hydrogen-high")
+-			t.expect(pick(l, "agy", "raft", "risky")).toBe("gemini-4-neon-high")
+-			for _, level in { "easy", "normal", "risky" } do
+-				t.expect(pick(l, "agy", "idea", level)).toBe("gemini-4-hydrogen-medium")
++			for _, cli in models.CLIS do
++				t.expect(l[1].clis[cli] ~= nil).toBe(true)
++				for _, m in models.modelsOf(l, cli) do
++					t.expect(hasXhigh(m)).toBe(false)
++				end
++			end
++			for _, act in models.ACTIVITIES do
++				for _, lvl in models.levelsOf(act) do
++					local deliverLevel: rounds.Level? = if lvl == "all" then nil else lvl :: any
++					t.expect(#models.deliverers(l, act, deliverLevel) > 0).toBe(true)
++				end
+ 			end
+ 		end
+ 	)
+ 
+ 	it(
+-		"AC5: the table holds exactly the six ids, none with xhigh, so a session on any of them is a model of agy",
++		"AC5: synthetic fixture TOML pins exact agy review-table resolution and non-agy CLI isolation",
+ 		function()
+-			local held = models.modelsOf(root(), "agy")
+-			t.expect(held).toEqual({
++			local base = { models.parse(SYNTHETIC, ".models.toml") }
++			local function alias(a: string): string?
++				local spec = models.resolveAlias(base, "agy", a)
++				return if spec then spec.model else nil
++			end
++			t.expect(alias("xlight")).toBe("gemini-4-hydrogen-medium")
++			t.expect(alias("light")).toBe("gemini-4-hydrogen-high")
++			t.expect(alias("heavy")).toBe("gemini-4-neon-high")
++			t.expect(alias("ultra")).toBe("gemini-4-carbon-high")
++			t.expect(pick(base, "agy", "final-review", "easy")).toBe("gemini-4-neon-medium")
++			t.expect(pick(base, "agy", "final-review", "normal")).toBe("gemini-4-carbon-medium")
++			t.expect(pick(base, "agy", "final-review", "risky")).toBe("gemini-4-carbon-high")
++			t.expect(pick(base, "agy", "idea", "normal")).toBe("gemini-4-hydrogen-medium")
++			t.expect(pick(base, "agy", "idea-challenge", "normal")).toBe("gemini-4-neon-medium")
++			t.expect(models.modelsOf(base, "agy")).toEqual({
+ 				"gemini-4-carbon-high",
+ 				"gemini-4-carbon-medium",
+ 				"gemini-4-hydrogen-high",
+@@ -128,14 +174,17 @@ return t.spec("f0459 the agy lineup", function(it)
+ 				"gemini-4-neon-high",
+ 				"gemini-4-neon-medium",
+ 			})
+-		end
+-	)
+ 
+-	it(
+-		"AC5: no other CLI's alias, review alias or activity moves: every answer for claude, grok, agent and kimi is today's",
+-		function()
+-			local now = root()
+-			local before = { models.parse(BEFORE, ".models.toml") }
++			-- Changing [clis.agy] leaves claude, grok, agent, and kimi resolution identical
++			local swappedAgy = (
++				string.gsub(
++					SYNTHETIC,
++					'xlight = { model = "gemini%-4%-hydrogen%-medium" }',
++					'xlight = { model = "gemini-4-hydrogen-low" }',
++					1
++				)
++			)
++			local alt = { models.parse(swappedAgy, ".models.toml") }
+ 			local function shown(s: models.Spec?, why: string?): string
+ 				return if s
+ 					then `{s.model}@{tostring(s.effort)} ctx={tostring(s.context)} tokens={tostring(
+@@ -149,15 +198,15 @@ return t.spec("f0459 the agy lineup", function(it)
+ 			end
+ 			local compared = 0
+ 			for _, cli in { "claude", "grok", "agent", "kimi" } do
+-				for _, alias in models.ALIASES do
+-					t.expect(shown(models.resolveAlias(now, cli, alias)))
+-						.toBe(shown(models.resolveAlias(before, cli, alias)))
++				for _, a in models.ALIASES do
++					t.expect(shown(models.resolveAlias(alt, cli, a)))
++						.toBe(shown(models.resolveAlias(base, cli, a)))
+ 					compared += 1
+ 				end
+ 				for _, activity in acts do
+ 					for _, level in { "easy", "normal", "risky" } do
+-						t.expect(shown(models.resolveReview(now, cli, activity, level :: any, {}, nil)))
+-							.toBe(shown(models.resolveReview(before, cli, activity, level :: any, {}, nil)))
++						t.expect(shown(models.resolveReview(alt, cli, activity, level :: any, {}, nil)))
++							.toBe(shown(models.resolveReview(base, cli, activity, level :: any, {}, nil)))
+ 						compared += 1
+ 					end
+ 				end
+diff --git a/z-nile/tests/acceptance/f0459/modelguard.spec.luau b/z-nile/tests/acceptance/f0459/modelguard.spec.luau
+index 67f4f0b76..f3273edf5 100644
+--- a/z-nile/tests/acceptance/f0459/modelguard.spec.luau
++++ b/z-nile/tests/acceptance/f0459/modelguard.spec.luau
+@@ -338,6 +338,7 @@ return t.spec("f0459 the lifecycle model guard", function(it)
+ 	)
+ 
+ 	it("AC6: the expected model is what ./zn model resolves for the activity at the item's level", function()
++		-- Structural invariants on root .models.toml (c0494 override: no exact root model-string pins)
+ 		local l = {
+ 			models.parse(
+ 				fs.readFile(
+@@ -346,23 +347,114 @@ return t.spec("f0459 the lifecycle model guard", function(it)
+ 				".models.toml"
+ 			),
+ 		}
+-		local spec, why = M.expected(l, "agy", "code", "normal", {}, nil)
+-		t.expect(why).toBe(nil)
+-		t.expect(spec ~= nil and spec.model).toBe("gemini-4-hydrogen-high")
+-		t.expect((M.expected(l, "agy", "code", "risky", {}, nil)).model).toBe("gemini-4-neon-high")
+-		t.expect((M.expected(l, "agy", "code", "easy", {}, nil)).model).toBe("gemini-4-hydrogen-medium")
+-		t.expect((M.expected(l, "agy", "final-answer", "normal", {}, nil)).model)
+-			.toBe("gemini-4-hydrogen-high")
+-		t.expect((M.expected(l, "agy", "final-review", "normal", {}, nil)).model)
+-			.toBe("gemini-4-carbon-medium")
+-		t.expect((M.expected(l, "agy", "raft", "easy", {}, nil)).model).toBe("gemini-4-hydrogen-medium")
+-		-- a session on another model never filters what agy hands on: the activity's own model is the answer
+-		t.expect((M.expected(l, "agy", "design", "risky", {}, "gemini-4-hydrogen-high")).model)
+-			.toBe("gemini-4-neon-high")
++		models.config(l)
++		local acts = table.clone(models.ACTIVITIES)
++		for _, a in { "design-answer", "final-answer", "trace", "fix" } do
++			table.insert(acts, a)
++		end
++		for _, act in acts do
++			for _, lvl in { "easy", "normal", "risky" } do
++				local spec, why = M.expected(l, "agy", act, lvl, {}, nil)
++				local want = models.resolveReview(l, "agy", act, lvl :: any, {}, nil)
++				t.expect(why).toBe(nil)
++				t.expect(spec ~= nil and want ~= nil and spec.model == want.model).toBe(true)
++			end
++		end
++		-- a session on another configured agy model never filters a delegated activity
++		local designRisky = M.expected(l, "agy", "design", "risky", {}, nil)
++		local otherSession: string? = nil
++		for _, m in models.modelsOf(l, "agy") do
++			if m ~= designRisky.model then
++				otherSession = m
++				break
++			end
++		end
++		t.expect(otherSession ~= nil).toBe(true)
++		t.expect((M.expected(l, "agy", "design", "risky", {}, otherSession)).model).toBe(designRisky.model)
+ 		-- an activity no dispatch step delivers is filtered by the session, and its refusal is the waiting line
+-		local none, waiting = M.expected(l, "agy", "idea-challenge", "normal", {}, "gemini-4-hydrogen-high")
++		local ideaChallenge =
++			models.resolveReview(l, "agy", "idea-challenge", "normal", {}, nil) :: models.Spec
++		local wrongForIdea: string? = nil
++		for _, m in models.modelsOf(l, "agy") do
++			if m ~= ideaChallenge.model then
++				wrongForIdea = m
++				break
++			end
++		end
++		t.expect(wrongForIdea ~= nil).toBe(true)
++		local none, waiting = M.expected(l, "agy", "idea-challenge", "normal", {}, wrongForIdea)
+ 		t.expect(none).toBe(nil)
+ 		t.expect(has(waiting, "waiting for a worker with idea-challenge/normal")).toBe(true)
++
++		-- Exact-string pins kept on a synthetic fixture TOML
++		local synth = {
++			models.parse(
++				[[
++[clis.agy]
++xlight = { model = "gemini-4-hydrogen-medium" }
++light = { model = "gemini-4-hydrogen-high" }
++heavy = { model = "gemini-4-neon-high" }
++ultra = { model = "gemini-4-carbon-high" }
++[clis.agy.review]
++light = { model = "gemini-4-neon-medium" }
++heavy = { model = "gemini-4-carbon-medium" }
++[activities.idea]
++max_tokens = 500000
++all = "xlight"
++[activities.idea-challenge]
++max_tokens = 500000
++all = "light"
++[activities.design]
++max_tokens = 3000000
++easy = "xlight"
++normal = "heavy"
++risky = "heavy"
++[activities.design-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.raft]
++max_tokens = 3000000
++easy = "xlight"
++normal = "light"
++risky = "heavy"
++[activities.raft-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.code]
++max_tokens = 12000000
++easy = "xlight"
++normal = "light"
++risky = "heavy"
++[activities.final-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.approve]
++max_tokens = 3000000
++all = "heavy"
++]],
++				".models.toml"
++			),
++		}
++		t.expect((M.expected(synth, "agy", "code", "normal", {}, nil)).model).toBe("gemini-4-hydrogen-high")
++		t.expect((M.expected(synth, "agy", "code", "risky", {}, nil)).model).toBe("gemini-4-neon-high")
++		t.expect((M.expected(synth, "agy", "code", "easy", {}, nil)).model).toBe("gemini-4-hydrogen-medium")
++		t.expect((M.expected(synth, "agy", "final-answer", "normal", {}, nil)).model)
++			.toBe("gemini-4-hydrogen-high")
++		t.expect((M.expected(synth, "agy", "final-review", "normal", {}, nil)).model)
++			.toBe("gemini-4-carbon-medium")
++		t.expect((M.expected(synth, "agy", "raft", "easy", {}, nil)).model).toBe("gemini-4-hydrogen-medium")
++		t.expect((M.expected(synth, "agy", "design", "risky", {}, "gemini-4-hydrogen-high")).model)
++			.toBe("gemini-4-neon-high")
++		local sNone, sWaiting =
++			M.expected(synth, "agy", "idea-challenge", "normal", {}, "gemini-4-hydrogen-high")
++		t.expect(sNone).toBe(nil)
++		t.expect(has(sWaiting, "waiting for a worker with idea-challenge/normal")).toBe(true)
+ 	end)
+ 
+ 	it(
+diff --git a/z-nile/tests/lib/fakecli.luau b/z-nile/tests/lib/fakecli.luau
+index dae1aa283..29e0b2d84 100644
+--- a/z-nile/tests/lib/fakecli.luau
++++ b/z-nile/tests/lib/fakecli.luau
+@@ -42,9 +42,40 @@ function fakecli.script(cli: string): string
+ 			cli == "agy"
+ 		then [[echo "{\"event\":\"step_update\",\"step_update\":{\"step_index\":$i,\"state\":\"DONE\",\"step_type\":\"agent_response\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}}"]]
+ 		else [[echo "{\"type\":\"usage\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}"]]
++	local defaultCatalog = if cli == "agy"
++		then table.concat({
++			'printf "%s\\t%s\\n" "gemini-4-neon-high" "Gemini 4 Neon (High)"',
++			'printf "%s\\t%s\\n" "gemini-4-neon-medium" "Gemini 4 Neon (Medium)"',
++			'printf "%s\\t%s\\n" "gemini-4-carbon-high" "Gemini 4 Carbon (High)"',
++			'printf "%s\\t%s\\n" "gemini-4-carbon-medium" "Gemini 4 Carbon (Medium)"',
++			'printf "%s\\t%s\\n" "gemini-4-hydrogen-high" "Gemini 4 Hydrogen (High)"',
++			'printf "%s\\t%s\\n" "gemini-4-hydrogen-medium" "Gemini 4 Hydrogen (Medium)"',
++			'printf "%s\\t%s\\n" "gemini-4-hydrogen-xhigh" "Gemini 4 Hydrogen (XHigh)"',
++			'printf "%s\\t%s\\n" "gemini-4-argon-high" "Gemini 4 Argon (High)"',
++			'printf "%s\\t%s\\n" "gemini-3.8-flash-high" "Gemini 3.8 Flash (High)"',
++		}, "; ")
++		elseif
++			cli == "grok"
++		then 'printf "Available models:\\n  - grok-4.7\\n  * grok-4.7-build-fast (default)\\n  - grok-4.6\\n  - grok-4.5\\n"'
++		elseif
++			cli == "agent"
++		then 'printf "Available models\\n\\nclaude-opus-5-5-low - Claude Opus 5.5 1M Low\\nclaude-opus-5-5-medium - Claude Opus 5.5 1M\\nclaude-opus-5-5-high - Claude Opus 5.5 1M High\\nclaude-opus-5-5-xhigh - Claude Opus 5.5 1M Extra High\\nclaude-opus-5-5-max - Claude Opus 5.5 1M Max\\n"'
++		else "true"
+ 	local commit = "git -c user.name=c0117-fake -c user.email=c0117-fake@example.invalid commit -q -m"
+ 	return table.concat({
+ 		"#!/bin/sh",
++		-- c0494: live CLI model preflight queries `<cli> models` before starting a prompt; answer without logging or delay
++		'if [ "$1" = "models" ]; then if [ -f "$FAKE_DIR/'
++			.. cli
++			.. '.models" ]; then cat "$FAKE_DIR/'
++			.. cli
++			.. '.models"; rc=0; [ -f "$FAKE_DIR/'
++			.. cli
++			.. '.models.rc" ] && rc=$(cat "$FAKE_DIR/'
++			.. cli
++			.. '.models.rc"); exit "$rc"; fi; '
++			.. defaultCatalog
++			.. "; exit 0; fi",
+ 		-- before the first output: a check.sh run simulates a starved machine with FAKE_DELAY (seconds, default 0)
+ 		[[[ -z "${FAKE_DELAY:-}" ] || sleep "$FAKE_DELAY"]],
+ 		'step=$(printf "%s" "$*" | sed -n "s/.*z-nile step \\([a-z-]*\\).*/\\1/p" | head -n 1)',
+diff --git a/z-nile/tests/lib/scanners.luau b/z-nile/tests/lib/scanners.luau
+index 6a5bf58dd..ad78fd831 100644
+--- a/z-nile/tests/lib/scanners.luau
++++ b/z-nile/tests/lib/scanners.luau
+@@ -83,6 +83,12 @@ scanners.CASES = {
+ 		call = 'table.concat(m.splitLines(text), "|")',
+ 		witness = { text = "a\nb", result = "a|b" },
+ 	},
++	{
++		name = "modelpreflight.parseCatalog",
++		module = "@znile/engine/modelpreflight",
++		call = 'table.concat((m.parseCatalog("agy", text)), "|")',
++		witness = { text = "gemini-4-neon-high\tGemini 4 Neon (High)\n", result = "gemini-4-neon-high" },
++	},
+ } :: { hostile.Case }
+ 
+ -- the repository file each case's module names, by alias: `@znile/` is z-nile/, `@tests/` z-nile/tests/, `@scripts/`
+diff --git a/z-nile/tests/tooling/modelpreflight.spec.luau b/z-nile/tests/tooling/modelpreflight.spec.luau
+new file mode 100644
+index 000000000..841b9bf8b
+--- /dev/null
++++ b/z-nile/tests/tooling/modelpreflight.spec.luau
+@@ -0,0 +1,184 @@
++--!strict
++-- Pure unit tests for z-nile/engine/modelpreflight.luau (c0494).
++local fs = require("@lune/fs")
++local modelpreflight = require("@znile/engine/modelpreflight")
++local models = require("@znile/engine/models")
++local t = require("@tests/lib/t")
++
++local FIXTURES = "tests/fixtures/models"
++
++local function has(text: string?, needle: string): boolean
++	return text ~= nil and string.find(text, needle, 1, true) ~= nil
++end
++
++return t.spec("c0494 modelpreflight pure logic", function(it)
++	it("parseCatalog parses agy (tab, spaces, CR spinner), grok, agent, and kimi JSON catalogs", function()
++		local agyIds, agyErr = modelpreflight.parseCatalog(
++			"agy",
++			"\r⠋ Fetching available models...\rgemini-4-neon-high             Gemini 4 Neon (High)\ngemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\nFetching available models...\n"
++		)
++		t.expect(agyErr).toBe(nil)
++		t.expect(agyIds).toEqual({ "gemini-4-hydrogen-medium", "gemini-4-neon-high" })
++
++		local agyFix, agyFixErr = modelpreflight.parseCatalog("agy", fs.readFile(`{FIXTURES}/agy-models.txt`))
++		t.expect(agyFixErr).toBe(nil)
++		t.expect(#agyFix).toBe(27)
++
++		local grokFix, grokErr =
++			modelpreflight.parseCatalog("grok", fs.readFile(`{FIXTURES}/grok-models.txt`))
++		t.expect(grokErr).toBe(nil)
++		t.expect(grokFix).toEqual({ "grok-4.5", "grok-4.6", "grok-4.7", "grok-4.7-build-fast" })
++
++		local agentFix, agentErr =
++			modelpreflight.parseCatalog("agent", fs.readFile(`{FIXTURES}/agent-models.txt`))
++		t.expect(agentErr).toBe(nil)
++		t.expect(#agentFix).toBe(284)
++
++		local kimiIds, kimiErr = modelpreflight.parseCatalog(
++			"kimi",
++			'{"models":{"kimi-code/k3.1-pro":{"displayName":"K3.1"},"kimi-code/k3":{"displayName":"K3"}}}'
++		)
++		t.expect(kimiErr).toBe(nil)
++		t.expect(kimiIds).toEqual({ "kimi-code-k3", "kimi-code-k3.1-pro" })
++
++		local emptyIds, emptyErr = modelpreflight.parseCatalog("agy", "Fetching available models...\n")
++		t.expect(#emptyIds).toBe(0)
++		t.expect(emptyErr).toBe("returned no models")
++
++		local badKimi, badKimiErr = modelpreflight.parseCatalog("kimi", "{not json")
++		t.expect(#badKimi).toBe(0)
++		t.expect(has(badKimiErr, "invalid JSON")).toBe(true)
++	end)
++
++	it(
++		"configuredEntries extracts new-shape [clis.*], [clis.*.review], and legacy [roles.*]/[fallback.*]",
++		function()
++			local newLayers = {
++				models.parse(
++					[[
++[clis.agy]
++xlight = { model = "gemini-4-hydrogen-medium" }
++light = { model = "gemini-4-hydrogen-high" }
++heavy = { model = "gemini-4-neon-high" }
++ultra = { model = "gemini-4-carbon-high" }
++[clis.agy.review]
++light = { model = "gemini-4-neon-medium" }
++heavy = { model = "gemini-4-carbon-medium" }
++[clis.agent]
++heavy = { model = "claude-opus-5-5", effort = "high" }
++max_calls = 200
++max_minutes = 240
++[activities.idea]
++max_tokens = 500000
++all = "xlight"
++[activities.idea-challenge]
++max_tokens = 500000
++all = "light"
++[activities.design]
++max_tokens = 3000000
++easy = "xlight"
++normal = "heavy"
++risky = "heavy"
++[activities.design-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.raft]
++max_tokens = 3000000
++easy = "xlight"
++normal = "light"
++risky = "heavy"
++[activities.raft-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.code]
++max_tokens = 12000000
++easy = "xlight"
++normal = "light"
++risky = "heavy"
++[activities.final-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.approve]
++max_tokens = 3000000
++all = "heavy"
++]],
++					".models.toml"
++				),
++			}
++			local agyEntries = modelpreflight.configuredEntries(newLayers, "agy")
++			t.expect(#agyEntries).toBe(6)
++			t.expect(agyEntries[1].key).toBe("[clis.agy.review].heavy")
++			t.expect(agyEntries[6].key).toBe("[clis.agy].xlight")
++
++			local agentEntries = modelpreflight.configuredEntries(newLayers, "agent")
++			t.expect(#agentEntries).toBe(1)
++			t.expect(agentEntries[1].key).toBe("[clis.agent].heavy")
++			t.expect(agentEntries[1].effort).toBe("high")
++			local okAgent, looked =
++				modelpreflight.matchesCatalog("agent", agentEntries[1], { ["claude-opus-5-5-high"] = true })
++			t.expect(okAgent).toBe(true)
++			t.expect(looked).toBe("claude-opus-5-5-high")
++		end
++	)
++
++	it(
++		"suggestReplacements ranks same family, then same prefix+effort, non-xhigh first, skipping auto",
++		function()
++			local catalog = {
++				"auto",
++				"claude-opus-5-5-high",
++				"gemini-4-carbon-high",
++				"gemini-4-hydrogen-high",
++				"gemini-4-hydrogen-low",
++				"gemini-4-hydrogen-xhigh",
++				"gemini-4-neon-high",
++			}
++			local sameFam = modelpreflight.suggestReplacements("gemini-4-hydrogen-medium", catalog, 4)
++			t.expect(sameFam).toEqual({
++				"gemini-4-hydrogen-high",
++				"gemini-4-hydrogen-low",
++				"gemini-4-hydrogen-xhigh",
++				"gemini-4-carbon-high",
++			})
++			local retiredFam = modelpreflight.suggestReplacements("gemini-4-argon-high", catalog, 4)
++			t.expect(retiredFam[1]).toBe("gemini-4-carbon-high")
++			t.expect(retiredFam[2]).toBe("gemini-4-hydrogen-high")
++			t.expect(retiredFam[3]).toBe("gemini-4-neon-high")
++		end
++	)
++
++	it(
++		"evaluateCli fails closed on errors/timeout/empty/missing and warns on uninstalled or claude",
++		function()
++			local entries = {
++				{ cli = "agy", key = "[clis.agy].xlight", model = "gemini-3.8-flash-high" },
++			}
++			t.expect(modelpreflight.evaluateCli("agy", entries, false, nil).status).toBe("warn")
++			t.expect(modelpreflight.evaluateCli("claude", {}, true, nil).status).toBe("warn")
++			t.expect(modelpreflight.evaluateCli("agy", entries, true, {
++				ok = false,
++				stdout = "",
++				stderr = "",
++				code = 124,
++				timedOut = true,
++			}).status).toBe("fail")
++			local stale = modelpreflight.evaluateCli("agy", entries, true, {
++				ok = true,
++				stdout = "gemini-4-hydrogen-medium\tGemini 4 Hydrogen (Medium)\n",
++				stderr = "",
++				code = 0,
++			})
++			t.expect(stale.status).toBe("fail")
++			t.expect(has(stale.detail, "[clis.agy].xlight=gemini-3.8-flash-high")).toBe(true)
++			t.expect(has(stale.detail, "gemini-4-hydrogen-medium")).toBe(true)
++			local ref = modelpreflight.formatRefusal("dispatch", stale)
++			t.expect(has(ref, "dispatch: live model preflight failed for agy:")).toBe(true)
++		end
++	)
++end)
