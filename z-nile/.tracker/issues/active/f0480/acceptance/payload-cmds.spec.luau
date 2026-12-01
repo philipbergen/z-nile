@@ -145,11 +145,24 @@ return t.spec("f0480 AC1 zn embeds znlive, app assets and bounded.pl", function(
 			t.expect(#(decoded.workers :: { any })).toBe(1)
 			t.expect(decoded.workers[1].id).toBe("W1")
 
-			local app = zn.run(built.bin, "/", home, { "app", "--dir", state, "--open" }, env)
+			local fakeBin = `{base}/fakebin`
+			fs.writeDir(fakeBin)
+			for _, name in { "open", "xdg-open" } do
+				fs.writeFile(`{fakeBin}/{name}`, `#!/bin/sh\necho "$1" > "{base}/opened.txt"\n`)
+				process.exec("chmod", { "+x", `{fakeBin}/{name}` })
+			end
+			local openEnv = { ZN_LIVE_SOCKDIR = sockDir, PATH = `{fakeBin}:{zn.path()}` }
+
+			local plainApp = zn.run(built.bin, "/", home, { "app", "--dir", state }, openEnv)
+			t.expect(plainApp.code).toBe(0)
+			t.expect(fs.isFile(`{base}/opened.txt`)).toBe(false)
+
+			local app = zn.run(built.bin, "/", home, { "app", "--dir", state, "--open" }, openEnv)
 			t.expect(app.code).toBe(0)
 			local url = string.match(app.stdout, "^(http://127%.0%.0%.1:%d+/)\n$")
 			t.expect(url ~= nil).toBe(true)
-			t.expect(has(zn.opened(), url :: string)).toBe(true)
+			t.expect(fs.isFile(`{base}/opened.txt`)).toBe(true)
+			t.expect(has(fs.readFile(`{base}/opened.txt`), url :: string)).toBe(true)
 
 			local hc, hb = curlGet(url :: string)
 			t.expect(hc).toBe(200)

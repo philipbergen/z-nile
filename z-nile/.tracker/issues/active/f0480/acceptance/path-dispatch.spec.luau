@@ -4,6 +4,7 @@
 -- checkout's engine), while `./zn` in a z-nile feature worktree still runs that worktree's engine.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
+local process = require("@lune/process")
 local t = require("@tests/lib/t")
 local zn = require("./znlib")
 
@@ -46,7 +47,10 @@ return t.spec("f0480 AC4 bare zn PATH dispatch vs ./zn in worktree", function(it
 		-- Bare `zn` from sub/dir must ignore both decoys and run its installed engine.
 		local decoyRepo = `{base}/decoy-repo`
 		fs.writeDir(decoyRepo)
-		fixture.git(decoyRepo, { "init", "-q" })
+		local initDecoy = process.exec("git", { "init", "-q", decoyRepo })
+		if not initDecoy.ok then
+			error(`git init decoyRepo failed: {initDecoy.stderr}`, 2)
+		end
 		fs.writeFile(`{decoyRepo}/zn`, "#!/usr/bin/env bash\necho ERR_WORKTREE_WRAPPER\nexit 99\n")
 		fixture.exec(decoyRepo, "chmod", { "+x", `{decoyRepo}/zn` })
 		fs.writeDir(`{decoyRepo}/z-nile/engine`)
@@ -57,7 +61,7 @@ return t.spec("f0480 AC4 bare zn PATH dispatch vs ./zn in worktree", function(it
 		fs.writeDir(`{decoyRepo}/sub/dir`)
 		zn.commit(decoyRepo, "decoy setup")
 
-		local res = zn.run("zn", `{decoyRepo}/sub/dir`, home, { "help" }, {
+		local res = zn.run("zn", `{decoyRepo}/sub/dir`, home, {}, {
 			PATH = `{installedDir}:{zn.path()}`,
 		})
 		t.expect(res.code).toBe(0)
@@ -67,7 +71,10 @@ return t.spec("f0480 AC4 bare zn PATH dispatch vs ./zn in worktree", function(it
 		-- Fixture 2: feature worktree copy where `./zn` must still run that worktree's own unmerged engine.
 		local wtRepo = `{base}/feature-wt`
 		fs.writeDir(wtRepo)
-		fixture.git(wtRepo, { "init", "-q" })
+		local initWt = process.exec("git", { "init", "-q", wtRepo })
+		if not initWt.ok then
+			error(`git init wtRepo failed: {initWt.stderr}`, 2)
+		end
 		zn.copyTooling(wtRepo, false)
 		fs.writeFile(
 			`{wtRepo}/z-nile/engine/main.luau`,

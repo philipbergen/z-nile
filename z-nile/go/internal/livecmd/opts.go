@@ -1,4 +1,4 @@
-package main
+package livecmd
 
 import (
 	"flag"
@@ -8,8 +8,8 @@ import (
 	"znile/internal/live"
 )
 
-// opts holds every flag of every op; an op reads the ones it uses.
-type opts struct {
+// optsState holds every flag of every op; an op reads the ones it uses.
+type optsState struct {
 	dir, worker, cli, as, session, mode, can   string
 	account                                    string
 	unit, activity, action, step, needs        string
@@ -27,7 +27,7 @@ type opts struct {
 	visited                                    map[string]bool
 }
 
-func (o *opts) bind(fs *flag.FlagSet) {
+func (o *optsState) bind(fs *flag.FlagSet) {
 	for name, p := range map[string]*string{"dir": &o.dir, "worker": &o.worker, "cli": &o.cli, "as": &o.as,
 		"session": &o.session, "mode": &o.mode, "account": &o.account, "can": &o.can, "unit": &o.unit, "activity": &o.activity,
 		"action": &o.action, "step": &o.step, "needs": &o.needs, "outcome": &o.outcome, "ref": &o.ref,
@@ -55,7 +55,7 @@ var sessionEnv = []string{"CLAUDE_CODE_SESSION_ID", "KIMI_SESSION_ID", "GROK_SES
 // request builds the wire request. Every op but register takes its worker from ZN_WORKER when --worker is absent;
 // register never reads it (a subagent's register would otherwise take its parent's id), and takes its session from
 // the CLI's own variable when --session is absent.
-func (o *opts) request(op, kind, dir string) live.Request {
+func (o *optsState) request(op, kind, dir string) live.Request {
 	w := o.worker
 	if w == "" && op != "register" {
 		w = os.Getenv("ZN_WORKER")

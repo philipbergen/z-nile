@@ -136,7 +136,7 @@ return t.spec("f0480 AC6 auto-rebuild ~/.local/bin/zn after done and sync", func
 			t.expect(versionCommit(installed, mainRepo, home)).toBe(c1Short)
 
 			-- Warm cache so extracted lune is available, and build PATH with lune + go + fixture HOME/.local/bin.
-			t.expect(zn.run(installed, mainRepo, home, { "help" }).code).toBe(0)
+			t.expect(zn.run(installed, mainRepo, home, {}).code).toBe(0)
 			local stubs = `{base}/stubs`
 			writeGhMergeStub(stubs)
 			local extraPath = `{userBin}:{stubs}:{toolDirs(home)}:{zn.path()}`
@@ -187,34 +187,99 @@ return t.spec("f0480 AC6 auto-rebuild ~/.local/bin/zn after done and sync", func
 			t.expect(versionCommit(installed, mainRepo, home)).toBe(c4Short)
 
 			-- 4. A tracked item delivered through `done` onto origin/main touching z-nile/ triggers rebuild too.
+			fixture.git(other, { "pull", "-q", "origin", "main" })
+			local issueDir = `{other}/z-nile/.tracker/issues/active/f0001`
+			local raftDir = `{other}/z-nile/.tracker/rafts/active/R0001`
+			fs.writeDir(issueDir)
+			fs.writeDir(raftDir)
+			fs.writeFile(
+				`{issueDir}/f0001.md`,
+				table.concat({
+					"---",
+					"id: f0001",
+					"type: feature",
+					"title: Fixture refresh via done",
+					"slug: fixture-refresh-via-done",
+					"raft: R0001",
+					"depends_on: []",
+					"design: ready",
+					"status: active-fixture-copper-lynx",
+					"---",
+					"",
+					"# f0001: Fixture refresh via done",
+					"",
+					"## Problem",
+					"- Refresh after done needs a z-nile change.",
+					"",
+					"## Solution",
+					"- Deliver a z-nile change through done.",
+					"",
+					"### Touched modules",
+					"- z-nile/roots.luau",
+					"",
+					"## Acceptance criteria",
+					"- AC1: fixture check passes",
+					"",
+				}, "\n")
+			)
+			fs.writeFile(
+				`{issueDir}/check.sh`,
+				'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\ncheck "AC1: fixture check passes" true\nfinish\n'
+			)
+			process.exec("chmod", { "+x", `{issueDir}/check.sh` })
+			fs.writeFile(
+				`{raftDir}/R0001.md`,
+				table.concat({
+					"---",
+					"id: R0001",
+					"type: feature",
+					"title: Fixture refresh raft",
+					"slug: fixture-refresh-raft",
+					"issues: [f0001]",
+					"design: ready",
+					"status: active-fixture-copper-lynx",
+					"---",
+					"",
+					"# R0001: Fixture refresh raft",
+					"",
+				}, "\n")
+			)
+			fs.writeFile(
+				`{raftDir}/check.sh`,
+				'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\ncheck "RC1: fixture raft passes" true\nfinish\n'
+			)
+			process.exec("chmod", { "+x", `{raftDir}/check.sh` })
+			zn.commit(other, "tracker: ready R0001 fixture")
+			fixture.git(other, { "push", "-q", "origin", "main" })
+			t.expect(zn.run("zn", mainRepo, home, { "sync" }, runEnv).code).toBe(0)
+
 			local wt = `{base}/wt-done`
-			fixture.git(mainRepo, { "worktree", "add", "-q", "-b", "fixture-raft", wt, "origin/main" })
+			fixture.git(mainRepo, { "worktree", "add", "-q", "--detach", wt, "origin/main" })
 			fixture.git(wt, { "config", "user.name", "f0480-wt" })
 			fixture.git(wt, { "config", "user.email", "f0480-wt@example.invalid" })
+			local startRes = zn.run("zn", wt, home, { "start", "R0001" }, runEnv)
+			if startRes.code ~= 0 then
+				error(`zn start R0001 failed ({startRes.code}): {startRes.stdout}\n{startRes.stderr}`, 2)
+			end
 			fs.writeFile(
 				`{wt}/z-nile/roots.luau`,
 				fs.readFile(`{wt}/z-nile/roots.luau`) .. "\n-- refresh-done\n"
 			)
-			local doneSha = zn.commit(wt, "z-nile via done")
-			fixture.git(wt, { "push", "-qu", "origin", "fixture-raft" })
-			-- Simulate PR already merged into origin/main via gh pr view/merge flow or fast-forward.
-			fixture.git(other, { "pull", "-q", "origin", "main" })
-			fixture.git(other, { "merge", "-q", "--no-ff", "-m", "Merge PR #1", doneSha })
-			fixture.git(other, { "push", "-q", "origin", "main" })
-			local c5 = trim(fixture.git(other, { "log", "-1", "--format=%H", "origin/main", "--", "z-nile" }))
-			local c5Short = string.sub(c5, 1, 12)
+			zn.commit(wt, "z-nile via done")
+			local finRes = zn.run("zn", wt, home, { "finish", "f0001" }, runEnv)
+			if finRes.code ~= 0 then
+				error(`zn finish f0001 failed ({finRes.code}): {finRes.stdout}\n{finRes.stderr}`, 2)
+			end
+			seal.prep(wt)
+			seal.trace(wt, "R0001")
 
-			seal.prep(mainRepo)
-			local rId = "R0001"
-			seal.trace(mainRepo, rId)
-			-- Check `zn done` does not fail if non-z-nile/ tracker state isn't blocking, and rebuilds installed zn.
-			local doneRes = zn.run("zn", mainRepo, home, { "done", rId }, runEnv)
-			if doneRes.code == 0 then
-				t.expect(versionCommit(installed, mainRepo, home)).toBe(c5Short)
-			else
-				-- Ensure a non-zero exit does not fail silently if PR/seal setup mismatched engine expectations.
+			local doneRes = zn.run("zn", wt, home, { "done", "R0001" }, runEnv)
+			if doneRes.code ~= 0 then
 				error(`zn done failed ({doneRes.code}): {doneRes.stdout}\n{doneRes.stderr}`, 2)
 			end
+			local c5 = trim(fixture.git(wt, { "log", "-1", "--format=%H", "origin/main", "--", "z-nile" }))
+			local c5Short = string.sub(c5, 1, 12)
+			t.expect(versionCommit(installed, wt, home)).toBe(c5Short)
 			t.expect(has(doneRes.stdout .. doneRes.stderr, "sudo zn install")).toBe(false)
 		end
 	)

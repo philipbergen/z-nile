@@ -1,4 +1,4 @@
-package main
+package livecmd
 
 import (
 	"context"
@@ -32,7 +32,7 @@ const (
 )
 
 // durationOpt reads a duration flag, else the environment variable (when one is named), else the default.
-func durationOpt(o *opts, flagVal, env string, def time.Duration) (time.Duration, error) {
+func durationOpt(o *optsState, flagVal, env string, def time.Duration) (time.Duration, error) {
 	v := flagVal
 	if v == "" && env != "" {
 		v = os.Getenv(env)
@@ -48,7 +48,9 @@ func durationOpt(o *opts, flagVal, env string, def time.Duration) (time.Duration
 }
 
 // serve runs the daemon until SIGTERM, shutdown, idle exit or a replaced binary, and writes the snapshot on the way out.
-func serve(o *opts, stderr io.Writer) int {
+func serve(o *optsState, opts Options) int {
+	stderr := opts.err()
+	build := opts.version()
 	fail := func(code int, f string, a ...any) int {
 		fmt.Fprintf(stderr, "znlive serve: "+f+"\n", a...)
 		return code
@@ -58,46 +60,46 @@ func serve(o *opts, stderr io.Writer) int {
 	tickEvery, e3 := durationOpt(o, o.tickEvery, "", defaultTick)
 	checkEvery, e4 := durationOpt(o, o.checkEvery, "", defaultCheck)
 	if err := errors.Join(e1, e2, e3, e4); err != nil {
-		return fail(exitUsage, "%v", err)
+		return fail(ExitUsage, "%v", err)
 	}
 	checkEvery = min(checkEvery, maxCheck)
 	dir, named, err := resolveDir(o)
 	if err != nil {
-		return fail(exitUnavailable, "cannot find the state directory (%v). Run it inside the repository, or pass --dir", err)
+		return fail(ExitUnavailable, "cannot find the state directory (%v). Run it inside the repository, or pass --dir", err)
 	}
 	if !named {
 		for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every"} {
 			if o.visited[f] {
-				return fail(exitUsage, "--%s configures the shared daemon and is for tests: use it only with a throwaway --dir", f)
+				return fail(ExitUsage, "--%s configures the shared daemon and is for tests: use it only with a throwaway --dir", f)
 			}
 		}
 	}
 	// the daemon belongs to nobody who started it: it works from "/" (a deleted folder cannot hurt it), and its socket
 	// folder is the one the starter named, else the default rule's
 	if err := os.Chdir("/"); err != nil {
-		return fail(exitUnavailable, "cannot change to /: %v", err)
+		return fail(ExitUnavailable, "cannot change to /: %v", err)
 	}
 	sockDir := o.sockDir
 	if sockDir == "" {
 		if sockDir, err = where.SocketDir(named, os.Getenv("ZN_LIVE_SOCKDIR")); err != nil {
-			return fail(exitUnavailable, "no folder for the socket: %v", err)
+			return fail(ExitUnavailable, "no folder for the socket: %v", err)
 		}
 	}
 	real, err := where.Prepare(dir)
 	if err != nil {
-		return fail(exitUnavailable, "cannot prepare %s: %v", dir, err)
+		return fail(ExitUnavailable, "cannot prepare %s: %v", dir, err)
 	}
 	lk, err := os.OpenFile(filepath.Join(real, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		return fail(exitUnavailable, "%v", err)
+		return fail(ExitUnavailable, "%v", err)
 	}
 	defer lk.Close()
 	if err := syscall.Flock(int(lk.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return fail(exitUnavailable, "another daemon already serves %s", real)
+		return fail(ExitUnavailable, "another daemon already serves %s", real)
 	}
 	st, snap, events, err := store.Open(real)
 	if err != nil {
-		return fail(exitUnavailable, "cannot read the event log: %v", err)
+		return fail(ExitUnavailable, "cannot read the event log: %v", err)
 	}
 	core := live.New(live.Config{Sink: st, Probe: where.OSProbe{}, LostAfter: lostAfter, TickEvery: tickEvery})
 	core.Restore(snap, events)
@@ -107,12 +109,12 @@ func serve(o *opts, stderr io.Writer) int {
 	ln, err := listenPrivate(sock)
 	if err != nil {
 		st.Close()
-		return fail(exitUnavailable, "cannot listen on %s: %v", sock, err)
+		return fail(ExitUnavailable, "cannot listen on %s: %v", sock, err)
 	}
 	if err := writePointer(real, sock); err != nil {
 		ln.Close()
 		st.Close()
-		return fail(exitUnavailable, "cannot write the socket pointer: %v", err)
+		return fail(ExitUnavailable, "cannot write the socket pointer: %v", err)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
@@ -120,7 +122,7 @@ func serve(o *opts, stderr io.Writer) int {
 	if !named {
 		root = filepath.Dir(filepath.Dir(real)) // the default state folder is <root>/.cache/live
 	}
-	app := &appd{ctx: ctx, core: core, dir: real, root: root, stderr: stderr}
+	app := &appd{ctx: ctx, core: core, dir: real, root: root, appRoot: opts.AppRoot, stderr: stderr}
 	srv := &wire.Server{Core: core, Dir: real, Build: build, SockPath: sock, PID: os.Getpid(), Started: time.Now(),
 		Repaired: st.Repaired, Skipped: st.Skipped, Shutdown: stop, App: app.ensure, ExtraOpen: app.open}
 	if o.http {
@@ -128,7 +130,7 @@ func serve(o *opts, stderr io.Writer) int {
 			ln.Close()
 			st.Close()
 			os.Remove(sock)
-			return fail(exitUnavailable, "%v", err)
+			return fail(ExitUnavailable, "%v", err)
 		}
 	}
 	if err := core.Tick(true); err != nil {
@@ -153,10 +155,10 @@ func serve(o *opts, stderr io.Writer) int {
 	<-done
 	<-notifyDone
 	app.close()
-	code := exitOK
+	code := ExitOK
 	if err := errors.Join(serr, st.WriteSnapshot(core.Snapshot()), st.Close()); err != nil {
 		fmt.Fprintf(stderr, "znlive serve: %v\n", err)
-		code = exitUnavailable
+		code = ExitUnavailable
 	}
 	os.Remove(sock)
 	return code

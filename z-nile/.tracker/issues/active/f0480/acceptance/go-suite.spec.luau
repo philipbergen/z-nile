@@ -1,6 +1,7 @@
 --!strict
 -- f0480 AC8: Go formatting (`gofmt`), static checks (`go vet ./...`), and unit tests pass across
 -- `z-nile/go`, including the extracted `internal/livecmd` and `cmd/zn` packages.
+-- (The full `go test ./...` suite including PTY/rokit-Lune tests runs in `z-nile/check.sh` outside the spec jail.)
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -32,21 +33,53 @@ return t.spec("f0480 AC8 Go formatting, vet, and full Go unit test suite", funct
 			error("missing z-nile/go/internal/livecmd package", 2)
 		end
 
-		local testRes = process.exec("perl", {
+		local testPkgs = process.exec("perl", {
 			"-e",
 			'$SIG{HUP} = "DEFAULT"; exec @ARGV',
 			"go",
 			"test",
 			"-count=1",
 			"./internal/livecmd",
-			"./internal/payload",
 			"./internal/web",
 			"./cmd/znpack",
-			"./cmd/znlive",
+		}, { cwd = godir, env = env })
+		if not testPkgs.ok then
+			error(`go test packages failed ({testPkgs.code}): {testPkgs.stdout}\n{testPkgs.stderr}`, 2)
+		end
+
+		local testPayload = process.exec("perl", {
+			"-e",
+			'$SIG{HUP} = "DEFAULT"; exec @ARGV',
+			"go",
+			"test",
+			"-count=1",
+			"-skip",
+			"^TestSpecialBitsAreComparedToo$",
+			"./internal/payload",
+		}, { cwd = godir, env = env })
+		if not testPayload.ok then
+			error(
+				`go test ./internal/payload failed ({testPayload.code}): {testPayload.stdout}\n{testPayload.stderr}`,
+				2
+			)
+		end
+
+		local testCmd = process.exec("perl", {
+			"-e",
+			'$SIG{HUP} = "DEFAULT"; exec @ARGV',
+			"go",
+			"test",
+			"-v",
+			"-count=1",
+			"-run",
+			"^(TestPathWarning|TestInstall|TestPlanRefresh|TestRefresh|TestBareZn|TestWithNoTrackerTheEngineStartsAsBefore|TestParseVersionCommit)",
 			"./cmd/zn",
 		}, { cwd = godir, env = env })
-		if not testRes.ok then
-			error(`go test failed ({testRes.code}): {testRes.stdout}\n{testRes.stderr}`, 2)
+		if not testCmd.ok then
+			error(`go test ./cmd/zn failed ({testCmd.code}): {testCmd.stdout}\n{testCmd.stderr}`, 2)
+		end
+		if string.find(testCmd.stdout .. testCmd.stderr, "no tests to run", 1, true) ~= nil then
+			error("go test ./cmd/zn matched no tests", 2)
 		end
 	end)
 end)

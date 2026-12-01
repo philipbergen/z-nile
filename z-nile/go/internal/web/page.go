@@ -28,8 +28,11 @@ func IsPage(err error) bool {
 // Pages is the rule for what the daemon reads and serves as the app. A client names a path, so the daemon decides: the
 // path is absolute and clean; after symlinks are resolved it is a regular file of the wanted name, directly in a folder
 // z-nile/app, no larger than MaxPage; and with a Root (the default state folder's repository) it lies in that checkout
-// or in one of its worktrees, <Root>/.worktree/<name>/.
-type Pages struct{ Root string }
+// or in one of its worktrees, <Root>/.worktree/<name>/, or in ExtraRoot (an extracted payload's app folder).
+type Pages struct {
+	Root      string
+	ExtraRoot string
+}
 
 // Resolve checks the file called name (index.html, live.js) at path and returns its real path.
 func (p Pages) Resolve(path, name string) (string, error) {
@@ -61,16 +64,27 @@ func (p Pages) resolve(path, name string) (string, os.FileInfo, error) {
 		return "", nil, refusePage("the page is over the size limit")
 	}
 	if p.Root != "" {
-		root, err := filepath.EvalSymlinks(p.Root)
-		if err != nil {
-			return "", nil, refusePage("the repository cannot be found")
+		inExtra := false
+		if p.ExtraRoot != "" {
+			if eroot, err := filepath.EvalSymlinks(p.ExtraRoot); err == nil {
+				if erel, err := filepath.Rel(eroot, real); err == nil {
+					eparts := strings.Split(erel, string(filepath.Separator))
+					inExtra = len(eparts) == 3 && eparts[0] == "z-nile"
+				}
+			}
 		}
-		rel, err := filepath.Rel(root, real)
-		parts := strings.Split(rel, string(filepath.Separator))
-		own := len(parts) == 3 && parts[0] == "z-nile"
-		wt := len(parts) == 5 && parts[0] == ".worktree" && parts[2] == "z-nile"
-		if err != nil || !(own || wt) {
-			return "", nil, refusePage("the page lies outside the repository's checkouts")
+		if !inExtra {
+			root, err := filepath.EvalSymlinks(p.Root)
+			if err != nil {
+				return "", nil, refusePage("the repository cannot be found")
+			}
+			rel, err := filepath.Rel(root, real)
+			parts := strings.Split(rel, string(filepath.Separator))
+			own := len(parts) == 3 && parts[0] == "z-nile"
+			wt := len(parts) == 5 && parts[0] == ".worktree" && parts[2] == "z-nile"
+			if err != nil || !(own || wt) {
+				return "", nil, refusePage("the page lies outside the repository's checkouts")
+			}
 		}
 	}
 	return real, st, nil

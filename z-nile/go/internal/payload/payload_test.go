@@ -493,3 +493,46 @@ func TestNewComputesTheIDFromTheBytes(t *testing.T) {
 		t.Fatal("a missing kind is not reported as unknown")
 	}
 }
+
+func TestPackFilesAndAppTarExtraction(t *testing.T) {
+	root := engineTree(t)
+	write(t, root, "z-nile/app/index.html", "<h1>live</h1>\n", 0o644)
+	write(t, root, "z-nile/app/live.js", "console.log(1);\n", 0o644)
+	git(t, root, "add", "-A")
+	git(t, root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "add app")
+
+	engTar, err := PackFiles(root, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	appTar, err := PackFiles(root, []string{"z-nile/app/index.html", "z-nile/app/live.js"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lune := []byte("#!/bin/sh\necho lune\n")
+	pNoApp := New(lune, engTar, "kind bin\n")
+	pWithApp := NewWithApp(lune, engTar, appTar, "kind bin\n")
+	if pWithApp.ID == pNoApp.ID {
+		t.Fatal("adding app.tar did not change payload ID")
+	}
+	cache := filepath.Join(tmp(t), "zn")
+	dir, fresh, err := Extract(cache, pWithApp)
+	if err != nil || !fresh {
+		t.Fatalf("Extract: %v fresh=%v", err, fresh)
+	}
+	if got := pWithApp.AppRoot(dir); got != filepath.Join(dir, "app") {
+		t.Fatalf("AppRoot = %q", got)
+	}
+	for _, f := range []string{"app/z-nile/app/index.html", "app/z-nile/app/live.js"} {
+		st, err := os.Stat(filepath.Join(dir, f))
+		if err != nil {
+			t.Fatalf("missing %s: %v", f, err)
+		}
+		if st.Mode().Perm() != 0o600 {
+			t.Fatalf("%s mode %v, want 0600", f, st.Mode().Perm())
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "z-nile", "app")); err == nil {
+		t.Fatal("app files leaked into z-nile/ instead of app/z-nile/")
+	}
+}

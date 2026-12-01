@@ -19,6 +19,11 @@ var enginePaths = []string{
 	"z-nile/engine", "z-nile/lib", "z-nile/vendor", "z-nile/templates", "z-nile/roots.luau", "z-nile/affected.luau",
 }
 
+// appPaths are the live web UI assets packed into app.tar alongside engine.tar.
+var appPaths = []string{
+	"z-nile/app/index.html", "z-nile/app/live.js",
+}
+
 type options struct {
 	root   string // the checkout the engine is read from
 	sum    string // lune.sum
@@ -92,6 +97,16 @@ func build(o options, log io.Writer) error {
 	if err != nil {
 		return err
 	}
+	var appBuf bytes.Buffer
+	if _, err := os.Stat(filepath.Join(o.root, "z-nile", "app")); err == nil {
+		appDirty, err := payload.Pack(o.root, appPaths, &appBuf)
+		if err != nil {
+			return err
+		}
+		if appDirty {
+			dirty = true
+		}
+	}
 	meta := "kind " + entry.Kind + "\n"
 	if dirty {
 		meta += "dirty 1\n"
@@ -100,7 +115,12 @@ func build(o options, log io.Writer) error {
 	if err := os.MkdirAll(o.out, 0o755); err != nil {
 		return err
 	}
-	for name, body := range map[string][]byte{"lune": lune, "engine.tar": tarBuf.Bytes(), "meta": []byte(meta)} {
+	for name, body := range map[string][]byte{
+		"lune":       lune,
+		"engine.tar": tarBuf.Bytes(),
+		"app.tar":    appBuf.Bytes(),
+		"meta":       []byte(meta),
+	} {
 		if err := os.WriteFile(filepath.Join(o.out, name), body, 0o644); err != nil {
 			return err
 		}

@@ -1,4 +1,4 @@
-package main
+package livecmd
 
 import (
 	"errors"
@@ -65,11 +65,11 @@ const drainWait = 10 * time.Second
 
 // autostart returns a connection to this state directory's daemon, starting one when none answers. There is no start lock:
 // the daemon's own instance lock (<state>/lock) lets exactly one `serve` live, and every loser exits at once. A client runs
-// `znlive serve` in a new session with stdin and stdout closed, stderr in daemon.log and the allowlisted environment, then
+// `serve` in a new session with stdin and stdout closed, stderr in daemon.log and the allowlisted environment, then
 // dials every 10 ms for two seconds. When its serve exits while <state>/lock is still held (the winner of a race, still
 // starting, or the old daemon draining), it keeps dialling for up to drainWait, and the moment the lock is free and nobody
 // answers it starts one more. The daemon's flags come from the client's own only for a named state directory (tests).
-func autostart(real string, o *opts, named bool) (net.Conn, error) {
+func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, error) {
 	lock := filepath.Join(real, "lock")
 	self, err := os.Executable()
 	if err != nil {
@@ -79,7 +79,8 @@ func autostart(real string, o *opts, named bool) (net.Conn, error) {
 	if err != nil {
 		return nil, fmt.Errorf("no folder for the socket: %w", err)
 	}
-	args := []string{"serve", "--dir", real, "--sock-dir", sockDir}
+	args := append([]string{}, opts.ServePrefix...)
+	args = append(args, "serve", "--dir", real, "--sock-dir", sockDir)
 	if named {
 		for _, f := range [][2]string{{"lost-after", o.lostAfter}, {"idle-exit", o.idleExit}, {"tick-every", o.tickEvery},
 			{"check-every", o.checkEvery}} {
