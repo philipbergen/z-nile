@@ -343,3 +343,34 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-01 03:47	283 specs	0	0	test			194.615	1328.390		194.615	tokens,ai
 2026-12-01 03:39	4 runs	0	0	other			1.423	0.880			tokens,ai
 2026-12-01 03:47	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-01 03:49	1 spec	0	0	test			1.856	1.250		1.856	tokens,ai
+2026-12-01 03:49	1 spec	0	0	test			1.871	1.250		1.871	tokens,ai
+2026-12-01 03:49	1 spec	0	0	test			1.840	1.290		1.840	tokens,ai
+2026-12-01 03:50	1 spec	0	0	test			1.851	1.240		1.851	tokens,ai
+2026-12-01 03:50	1 spec	0	0	test			1.844	1.240		1.844	tokens,ai
+2026-12-01 03:50	1 spec	0	0	test			4.935	4.230		4.935	tokens,ai
+2026-12-01 03:52	1 spec	0	0	test			1.827	1.260		1.827	tokens,ai
+2026-12-01 03:52	1 spec	0	0	test			2.844	2.140		2.844	tokens,ai
+2026-12-01 03:53	1 spec	0	0	test			7.503	6.530		7.503	tokens,ai
+2026-12-01 03:53	2 specs	0	0	test			2.631	2.120		2.631	tokens,ai
+2026-12-01 03:54	1 spec	0	0	test			1.831	1.320		1.831	tokens,ai
+2026-12-01 03:55	1 spec	0	0	test			1.825	1.320		1.825	tokens,ai
+2026-12-01 03:58	1 spec	0	0	test			2.019	1.380		2.019	tokens,ai
+2026-12-01 03:58	1 spec	0	0	test			1.832	1.260		1.832	tokens,ai
+2026-12-01 03:58	1 spec	0	0	test			1.823	1.270		1.823	tokens,ai
+2026-12-01 03:59	1 spec	0	0	test			5.261	4.360		5.261	tokens,ai
+2026-12-01 03:59	1 spec	0	0	test			1.824	1.360		1.824	tokens,ai
+2026-12-01 03:59	1 spec	0	0	test			2.642	2.120		2.642	tokens,ai
+2026-12-01 03:59	1 spec	0	0	test			7.528	6.480		7.528	tokens,ai
+2026-12-01 04:00	2 specs	0	0	test			2.632	2.090		2.632	tokens,ai
+2026-12-01 04:00	1 spec	0	0	test			1.827	1.400		1.827	tokens,ai
+2026-12-01 04:00	1 spec	0	0	test			1.831	1.290		1.831	tokens,ai
+2026-12-01 04:00	1 spec	0	0	test			1.822	1.290		1.822	tokens,ai
+2026-12-01 04:00	1 spec	0	0	test			1.821	1.270		1.821	tokens,ai
+2026-12-01 04:00	1 spec	0	0	test			1.833	1.320		1.833	tokens,ai
+2026-12-01 04:00	1 spec	0	0	test			5.283	4.560		5.283	tokens,ai
+2026-12-01 04:00	1 spec	0	0	test			1.818	1.380		1.818	tokens,ai
+2026-12-01 04:01	1 spec	0	0	test			2.634	2.210		2.634	tokens,ai
+2026-12-01 04:01	1 spec	0	0	test			7.898	6.710		7.898	tokens,ai
+2026-12-01 04:01	2 specs	0	0	test			2.635	2.180		2.635	tokens,ai
+2026-12-01 04:01	R0165: trace repointed after restack	0	0	deliver							tokens,wall,cpu,ai
