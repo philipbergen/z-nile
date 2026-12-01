@@ -100,7 +100,7 @@ return t.spec("f0459 delegation docs", function(it)
 			local text = read(".models.toml")
 			has(
 				text,
-				"# agy (Antigravity) runs xlight on Gemini 3.8 Flash, light on Gemini 4 Hydrogen, heavy on Gemini 4 Neon (high), and",
+				"# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), light on Gemini 4 Hydrogen (high), heavy on Gemini 4 Neon (high), and",
 				".models.toml"
 			)
 			has(
@@ -109,7 +109,8 @@ return t.spec("f0459 delegation docs", function(it)
 				".models.toml"
 			)
 			absent(text, "runs every Gemini model at medium effort", ".models.toml")
-			absent(text, "gemini-4-carbon-medium", ".models.toml")
+			absent(text, "gemini-3.8-flash-high", ".models.toml")
+			absent(text, "gemini-4-argon-high", ".models.toml")
 			absent(text, "gemini-4-hydrogen-xhigh", ".models.toml")
 		end
 	)

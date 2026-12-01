@@ -26,20 +26,20 @@ return t.spec("c0474 agy lineup and same-model=no", function(it)
 			local s = models.resolveAlias(l, "agy", a)
 			return if s then s.model else nil
 		end
-		t.expect(alias("xlight")).toBe("gemini-3.8-flash-high")
+		t.expect(alias("xlight")).toBe("gemini-4-hydrogen-medium")
 		t.expect(alias("light")).toBe("gemini-4-hydrogen-high")
 		t.expect(alias("heavy")).toBe("gemini-4-neon-high")
 		t.expect(alias("ultra")).toBe("gemini-4-carbon-high")
 
 		local agy = l[1].clis.agy
 		t.expect(agy.review.light.model).toBe("gemini-4-neon-medium")
-		t.expect(agy.review.heavy.model).toBe("gemini-4-argon-high")
+		t.expect(agy.review.heavy.model).toBe("gemini-4-carbon-medium")
 
 		t.expect(models.modelsOf(l, "agy")).toEqual({
-			"gemini-3.8-flash-high",
-			"gemini-4-argon-high",
 			"gemini-4-carbon-high",
+			"gemini-4-carbon-medium",
 			"gemini-4-hydrogen-high",
+			"gemini-4-hydrogen-medium",
 			"gemini-4-neon-high",
 			"gemini-4-neon-medium",
 		})
@@ -49,13 +49,13 @@ return t.spec("c0474 agy lineup and same-model=no", function(it)
 			local s = models.resolveActivity(l, "agy", act, lvl)
 			return if s then s.model else nil
 		end
-		t.expect(pick("idea", "normal")).toBe("gemini-3.8-flash-high")
+		t.expect(pick("idea", "normal")).toBe("gemini-4-hydrogen-medium")
 		t.expect(pick("idea-challenge", "normal")).toBe("gemini-4-neon-medium")
-		t.expect(pick("design", "easy")).toBe("gemini-3.8-flash-high")
+		t.expect(pick("design", "easy")).toBe("gemini-4-hydrogen-medium")
 		t.expect(pick("design", "normal")).toBe("gemini-4-neon-high")
 		t.expect(pick("design", "risky")).toBe("gemini-4-neon-high")
 		t.expect(pick("design-review", "easy")).toBe("gemini-4-neon-medium")
-		t.expect(pick("design-review", "normal")).toBe("gemini-4-argon-high")
+		t.expect(pick("design-review", "normal")).toBe("gemini-4-carbon-medium")
 		t.expect(pick("design-review", "risky")).toBe("gemini-4-carbon-high")
 		t.expect(pick("approve", "normal")).toBe("gemini-4-neon-high")
 	end)

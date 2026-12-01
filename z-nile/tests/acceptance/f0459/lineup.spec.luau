@@ -78,50 +78,53 @@ all = "heavy"
 ]]
 
 return t.spec("f0459 the agy lineup", function(it)
-	it("AC5: agy's four aliases are flash-high, hydrogen-high, neon-high and carbon-high", function()
+	it("AC5: agy's four aliases are hydrogen-medium, hydrogen-high, neon-high and carbon-high", function()
 		local l = root()
 		local function alias(a: string): string?
 			local spec = models.resolveAlias(l, "agy", a)
 			return if spec then spec.model else nil
 		end
-		t.expect(alias("xlight")).toBe("gemini-3.8-flash-high")
+		t.expect(alias("xlight")).toBe("gemini-4-hydrogen-medium")
 		t.expect(alias("light")).toBe("gemini-4-hydrogen-high")
 		t.expect(alias("heavy")).toBe("gemini-4-neon-high")
 		t.expect(alias("ultra")).toBe("gemini-4-carbon-high")
 	end)
 
 	it(
-		"AC5: the reviews take neon-medium (light) and argon-high (heavy), and a risky review takes carbon-high",
+		"AC5: the reviews take neon-medium (light) and carbon-medium (heavy), and a risky review takes carbon-high",
 		function()
 			local l = root()
 			t.expect(pick(l, "agy", "final-review", "easy")).toBe("gemini-4-neon-medium")
-			t.expect(pick(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-high")
+			t.expect(pick(l, "agy", "final-review", "normal")).toBe("gemini-4-carbon-medium")
 			t.expect(pick(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-high")
-			t.expect(pick(l, "agy", "design-review", "normal")).toBe("gemini-4-argon-high")
+			t.expect(pick(l, "agy", "design-review", "normal")).toBe("gemini-4-carbon-medium")
 			t.expect(pick(l, "agy", "raft-review", "easy")).toBe("gemini-4-neon-medium")
 			t.expect(pick(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-neon-medium")
 		end
 	)
 
-	it("AC5: the writers take flash, hydrogen-high and neon-high by risk, and idea uses xlight", function()
-		local l = root()
-		t.expect(pick(l, "agy", "design", "easy")).toBe("gemini-3.8-flash-high")
-		t.expect(pick(l, "agy", "code", "normal")).toBe("gemini-4-hydrogen-high")
-		t.expect(pick(l, "agy", "raft", "risky")).toBe("gemini-4-neon-high")
-		for _, level in { "easy", "normal", "risky" } do
-			t.expect(pick(l, "agy", "idea", level)).toBe("gemini-3.8-flash-high")
+	it(
+		"AC5: the writers take hydrogen-medium, hydrogen-high and neon-high by risk, and idea uses xlight",
+		function()
+			local l = root()
+			t.expect(pick(l, "agy", "design", "easy")).toBe("gemini-4-hydrogen-medium")
+			t.expect(pick(l, "agy", "code", "normal")).toBe("gemini-4-hydrogen-high")
+			t.expect(pick(l, "agy", "raft", "risky")).toBe("gemini-4-neon-high")
+			for _, level in { "easy", "normal", "risky" } do
+				t.expect(pick(l, "agy", "idea", level)).toBe("gemini-4-hydrogen-medium")
+			end
 		end
-	end)
+	)
 
 	it(
 		"AC5: the table holds exactly the six ids, none with xhigh, so a session on any of them is a model of agy",
 		function()
 			local held = models.modelsOf(root(), "agy")
 			t.expect(held).toEqual({
-				"gemini-3.8-flash-high",
-				"gemini-4-argon-high",
 				"gemini-4-carbon-high",
+				"gemini-4-carbon-medium",
 				"gemini-4-hydrogen-high",
+				"gemini-4-hydrogen-medium",
 				"gemini-4-neon-high",
 				"gemini-4-neon-medium",
 			})

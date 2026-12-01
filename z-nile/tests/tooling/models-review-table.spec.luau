@@ -100,13 +100,13 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
 			models.config(l)
 			t.expect(model(l, "agy", "code", "normal")).toBe("gemini-4-hydrogen-high")
-			t.expect(model(l, "agy", "design", "easy")).toBe("gemini-3.8-flash-high")
+			t.expect(model(l, "agy", "design", "easy")).toBe("gemini-4-hydrogen-medium")
 			t.expect(model(l, "agy", "design", "normal")).toBe("gemini-4-neon-high")
 			t.expect(model(l, "agy", "code", "risky")).toBe("gemini-4-neon-high")
-			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-argon-high")
+			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-carbon-medium")
 			t.expect(model(l, "agy", "design-review", "easy")).toBe("gemini-4-neon-medium")
 			t.expect(model(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-high")
-			t.expect(model(l, "agy", "idea", "normal")).toBe("gemini-3.8-flash-high")
+			t.expect(model(l, "agy", "idea", "normal")).toBe("gemini-4-hydrogen-medium")
 			t.expect(model(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-neon-medium")
 			local ultraAlias = models.resolveAlias(l, "agy", "ultra")
 			t.expect(ultraAlias ~= nil and ultraAlias.model).toBe("gemini-4-carbon-high")
@@ -323,19 +323,19 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			local handed =
 				"design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky"
 			t.expect(table.concat(models.canList(l, "agy", "gemini-4-hydrogen-high"), ",")).toBe(handed)
-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-argon-high"), ",")).toBe(handed)
+			t.expect(table.concat(models.canList(l, "agy", "gemini-4-carbon-medium"), ",")).toBe(handed)
 			t.expect(table.concat(models.canList(l, "agy", "gemini-4-carbon-high"), ",")).toBe(handed)
-			t.expect(table.concat(models.canList(l, "agy", "gemini-3.8-flash-high"), ","))
+			t.expect(table.concat(models.canList(l, "agy", "gemini-4-hydrogen-medium"), ","))
 				.toBe(`idea/easy,idea/normal,idea/risky,{handed}`)
 			t.expect(table.concat(models.canList(l, "agy", "gemini-4-neon-medium"), ","))
 				.toBe(`idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,{handed}`)
 			t.expect(table.concat(models.canList(l, "agy", "gemini-4-neon-high"), ","))
 				.toBe(`{handed},approve/easy,approve/normal,approve/risky`)
 			t.expect(models.modelsOf(l, "agy")).toEqual({
-				"gemini-3.8-flash-high",
-				"gemini-4-argon-high",
 				"gemini-4-carbon-high",
+				"gemini-4-carbon-medium",
 				"gemini-4-hydrogen-high",
+				"gemini-4-hydrogen-medium",
 				"gemini-4-neon-high",
 				"gemini-4-neon-medium",
 			})
