@@ -59,6 +59,18 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 
+local function commit(dir: string, msg: string)
+	fixture.git(dir, {
+		"-c",
+		"user.name=f0490",
+		"-c",
+		"user.email=f0490@example.invalid",
+		"commit",
+		"-qm",
+		msg,
+	})
+end
+
 local function initRepo(dir: string, registry: string)
 	if fs.isDir(dir) then
 		fs.removeDir(dir)
@@ -82,10 +94,8 @@ local function initRepo(dir: string, registry: string)
 		write(dir, "README.md", "# root app\n")
 	end
 	t.expect(process.exec("git", { "init", "-q", "-b", "main", dir }).ok).toBe(true)
-	fixture.git(dir, { "config", "user.name", "f0490" })
-	fixture.git(dir, { "config", "user.email", "f0490@example.invalid" })
 	fixture.git(dir, { "add", "-A" })
-	fixture.git(dir, { "commit", "-qm", "seed" })
+	commit(dir, "seed")
 end
 
 local function runRoots(dir: string, args: { string }): (boolean, string)
@@ -243,7 +253,7 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 			write(dir, "z-nile/tests/tooling/z.spec.luau", "--!strict\nreturn { name = 'z', cases = {} }\n")
 			write(dir, "z-nile/tests/tooling/z.watch.txt", "z-nile/engine/projects.luau\n")
 			fixture.git(dir, { "add", "-A" })
-			fixture.git(dir, { "commit", "-qm", "add root spec and helper" })
+			commit(dir, "add root spec and helper")
 
 			-- Missing watch file under root tests/ fails watch-check before bootstrap
 			local wcBad = process.exec("lune", { "run", "z-nile/watch-check" }, { cwd = dir })
@@ -354,13 +364,13 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 			)
 			write(dir, "pickman/tests/unit/pick.watch.txt", "pickman/src/p.luau\n")
 			fixture.git(dir, { "add", "-A" })
-			fixture.git(dir, { "commit", "-qm", "add ac4 specs" })
+			commit(dir, "add ac4 specs")
 
-			-- Top-level root runner invocation (PICKMAN_TEST_FENCE cleared so fence.enter() runs full lock/fence/re-exec without tests/run.luau)
+			-- Top-level root runner invocation (PICKMAN_TEST_FENCE and PICKMAN_OPEN_GUARD cleared so fence.enter() and browser guard run full re-exec without tests/run.luau)
 			local rRoot = process.exec(
 				"lune",
 				{ "run", "z-nile/tests/run", "--", "--jobs", "1" },
-				{ cwd = dir, env = { PICKMAN_TEST_FENCE = "" } }
+				{ cwd = dir, env = { PICKMAN_TEST_FENCE = "", PICKMAN_OPEN_GUARD = "" } }
 			)
 			local rRootOut = rRoot.stdout .. rRoot.stderr
 			t.expect(rRoot.ok).toBe(true)
@@ -402,8 +412,12 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 			local bin = `{dir}/.cache/stub-bin`
 			local stubHome = `{dir}/.cache/stub-home`
 			local stubLog = `{dir}/.cache/stub-calls.log`
+			local realHome = process.env.HOME or ""
+			local realLune = (string.gsub(process.exec("sh", { "-c", "command -v lune" }).stdout, "%s+$", ""))
+			local luneVer = string.match(process.exec("lune", { "--version" }).stdout, "lune%s+(%S+)")
+				or "0.10.5"
 			fs.writeDir(bin)
-			fs.writeDir(`{stubHome}/.lune/.typedefs/0.10.5`)
+			fs.writeDir(`{stubHome}/.lune/.typedefs/{luneVer}`)
 			local logLine = 'printf "%s|%s\\n" "$(basename "$0")" "$*" >> "$STUB_LOG"\n'
 			for _, tool in { "stylua", "selene", "luau-lsp" } do
 				write(dir, `.cache/stub-bin/{tool}`, "#!/bin/sh\n" .. logLine .. "exit 0\n")
@@ -414,8 +428,16 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 				".cache/stub-bin/curl",
 				'#!/bin/sh\no=; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done; echo "-- defs" > "$o"\n'
 			)
-			for _, tool in { "stylua", "selene", "luau-lsp", "rojo", "curl" } do
+			write(
+				dir,
+				".cache/stub-bin/lune",
+				`#!/bin/sh\n[ "$1" = setup ] && exit 0\nHOME="{realHome}" exec "{realLune}" "$@"\n`
+			)
+			for _, tool in { "stylua", "selene", "luau-lsp", "rojo", "curl", "lune" } do
 				process.exec("chmod", { "+x", `{bin}/{tool}` })
+			end
+			if fs.isDir(`{dir}/z-nile/skills`) then
+				fs.removeDir(`{dir}/z-nile/skills`)
 			end
 			local rGate = process.exec("bash", { "z-nile/check.sh", "--project", "app", "--full" }, {
 				cwd = dir,

@@ -41,12 +41,16 @@ check_ac5() {
   check_case "AC5:" && lune run tests/run -- --jobs 1 tests/tooling/root-project.spec.luau
 }
 
+run_go() {
+  perl -e '$SIG{HUP} = "DEFAULT"; $ENV{PATH} = join ":", grep { !m{/z-nile/bin/?$} } split /:/, ($ENV{PATH} // ""); exec @ARGV' -- env GOCACHE="$ZN_ROOT/.cache/go-build" go "$@"
+}
+
 check_go() {
   (
-    cd "$ZN_ROOT/z-nile/go"
-    GOCACHE="$ZN_ROOT/.cache/go-build" go test -v -count=1 -timeout 60s -run '^TestProjectForRootCatchAll$' ./cmd/zn/... | grep -q -- '--- PASS: TestProjectForRootCatchAll'
-    GOCACHE="$ZN_ROOT/.cache/go-build" go test -v -count=1 -timeout 60s -run '^TestCheckDataAllowsRootCatchAll$' ./internal/host/... | grep -q -- '--- PASS: TestCheckDataAllowsRootCatchAll'
-    GOCACHE="$ZN_ROOT/.cache/go-build" go test -count=1 -timeout 240s ./cmd/zn/... ./internal/host/...
+    cd "$ZN_ROOT/z-nile/go" \
+      && { run_go test -v -count=1 -timeout 60s -run '^TestProjectForRootCatchAll$' ./cmd/zn/... | grep -q -- '--- PASS: TestProjectForRootCatchAll'; } \
+      && { run_go test -v -count=1 -timeout 60s -run '^TestCheckDataAllowsRootCatchAll$' ./internal/host/... | grep -q -- '--- PASS: TestCheckDataAllowsRootCatchAll'; } \
+      && run_go test -count=1 -timeout 240s ./cmd/zn/... ./internal/host/...
   )
 }
 
