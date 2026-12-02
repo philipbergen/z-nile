@@ -1,2 +1,3 @@
 # guesses
 - G1 (design, 2026-11-30): risk of f0490 Chose: risky Why: Relaxes c0120 no-root-home rule and adds root-level sandbox jailing in z-nile/tests/run.luau
+- G2 (design, 2026-12-02): Accept design-review-003 settling-round fix (F1) without a 4th review round Chose: Fix F1 (replace check_go grep -q pipelines with run_go_case capture + POSIX case match) and settle at round 3 of 3 Why: Round 3 accepted every design and spec change end-to-end and raised only F1 (SIGPIPE exit 141 under pipefail in check_go); verified both red-first failure and green pass on existing passing Go tests under ac.sh

@@ -45,11 +45,28 @@ run_go() {
   perl -e '$SIG{HUP} = "DEFAULT"; $ENV{PATH} = join ":", grep { !m{/z-nile/bin/?$} } split /:/, ($ENV{PATH} // ""); exec @ARGV' -- env GOCACHE="$ZN_ROOT/.cache/go-build" go "$@"
 }
 
+run_go_case() {
+  local pkg=$1
+  local name=$2
+  local out
+  out=$(run_go test -v -count=1 -timeout 60s -run "^${name}\$" "$pkg" 2>&1) || {
+    printf '%s\n' "$out"
+    return 1
+  }
+  case $out in
+    *"--- PASS: ${name} "*) return 0 ;;
+    *)
+      printf '%s\n' "$out"
+      return 1
+      ;;
+  esac
+}
+
 check_go() {
   (
     cd "$ZN_ROOT/z-nile/go" \
-      && { run_go test -v -count=1 -timeout 60s -run '^TestProjectForRootCatchAll$' ./cmd/zn/... | grep -q -- '--- PASS: TestProjectForRootCatchAll'; } \
-      && { run_go test -v -count=1 -timeout 60s -run '^TestCheckDataAllowsRootCatchAll$' ./internal/host/... | grep -q -- '--- PASS: TestCheckDataAllowsRootCatchAll'; } \
+      && run_go_case ./cmd/zn/... TestProjectForRootCatchAll \
+      && run_go_case ./internal/host/... TestCheckDataAllowsRootCatchAll \
       && run_go test -count=1 -timeout 240s ./cmd/zn/... ./internal/host/...
   )
 }

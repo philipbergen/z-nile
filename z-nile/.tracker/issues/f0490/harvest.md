@@ -7,3 +7,4 @@
 - design-review-001 F5 (erred z-design): z-design/touched-paths-exist
 - design-review-002 F1 (erred zz-test, upstream z-design): zz-test/gate-fixtures-own-their-home
 - design-review-002 F2 (erred z-design): z-design/checks-pass-in-a-dispatched-step
+- design-review-003 F1 (erred zz-test, upstream zz-review): zz-test/pipe-filter-keeps-the-failure
