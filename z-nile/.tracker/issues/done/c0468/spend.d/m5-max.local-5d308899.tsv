@@ -1,0 +1,55 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-30 05:23	7 specs	0	0	test			80.036	108.020		80.036	tokens,ai
+2026-11-30 05:25	affected	0	0	test			75.818	124.120		75.818	tokens,ai
+2026-11-30 05:21	1 run	0	0	other			0.605	0.090			tokens,ai
+2026-11-30 05:25	c0468: narrow seven raft stage acceptance specs	60	88	build							tokens,wall,cpu,ai
+2026-11-30 05:27	7 specs	0	0	test			69.194	77.920		69.194	tokens,ai
+2026-11-30 05:32	7 specs	0	0	test			71.095	80.270		71.095	tokens,ai
+2026-11-30 05:38	7 specs	0	0	test			72.523	82.130		72.523	tokens,ai
+2026-11-30 05:40	7 specs	0	0	test			74.330	84.680		74.330	tokens,ai
+2026-11-30 05:43	7 specs	0	0	test			72.399	81.240		72.399	tokens,ai
+2026-11-30 05:46	5 specs	0	0	test			69.554	55.740		69.554	tokens,ai
+2026-11-30 05:46	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-30 05:55	affected	0	0	test			77.778	127.900		77.778	tokens,ai
+2026-11-30 05:58	7 specs	0	0	test			67.321	76.070		67.321	tokens,ai
+2026-11-30 05:58	1 spec	0	0	test			1.426	0.890		1.426	tokens,ai
+2026-11-30 06:04	7 specs	0	0	test			68.221	76.990		68.221	tokens,ai
+2026-11-30 06:09	affected	0	0	test			81.633	129.040		81.633	tokens,ai
+2026-11-30 06:12	7 specs	0	0	test			69.611	78.020		69.611	tokens,ai
+2026-11-30 06:17	1 spec	0	0	test			1.417	0.890		1.417	tokens,ai
+2026-11-30 06:23	7 specs	0	0	test			69.878	78.400		69.878	tokens,ai
+2026-11-30 06:26	7 specs	0	0	test			68.036	76.100		68.036	tokens,ai
+2026-11-30 06:31	affected	0	0	test			75.001	125.320		75.001	tokens,ai
+2026-11-30 06:37	7 specs	0	0	test			68.247	76.920		68.247	tokens,ai
+2026-11-30 06:38	1 spec	0	0	test			1.428	0.880		1.428	tokens,ai
+2026-11-30 06:43	affected	0	0	test			5.494	69.940		5.494	tokens,ai
+2026-11-30 06:45	affected	0	0	test			72.558	124.090		72.558	tokens,ai
+2026-11-30 06:47	7 specs	0	0	test			66.474	75.220		66.474	tokens,ai
+2026-11-30 06:50	1 spec	0	0	test			1.423	0.890		1.423	tokens,ai
+2026-11-30 06:51	affected	0	0	test			77.580	129.740		77.580	tokens,ai
+2026-11-30 06:52	R0201: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-11-30 06:57	7 specs	0	0	test			67.233	75.290		67.233	tokens,ai
+2026-11-30 07:00	affected	0	0	test			74.035	125.530		74.035	tokens,ai
+2026-11-30 07:18	affected	0	0	test			90.190	133.000		90.190	tokens,ai
+2026-11-30 07:24	7 specs	0	0	test			69.068	77.550		69.068	tokens,ai
+2026-11-30 07:26	1 spec	0	0	test			1.438	0.920		1.438	tokens,ai
+2026-11-30 07:07	1 run	0	0	other			6.631	1.700			tokens,ai
+2026-11-30 07:28	R0201: final-review-001	0	0	code-review		gemini-4-argon-high					tokens,wall,cpu,ai
+2026-11-30 07:31	7 specs	0	0	test			70.788	81.050		70.788	tokens,ai
+2026-11-30 07:31	R0201: update trace Commit after restack	0	0	deliver							tokens,wall,cpu,ai
+2026-11-30 23:32	affected	0	0	test			69.654	121.100		69.654	tokens,ai
+2026-11-30 23:33	7 specs	0	0	test			65.040	74.070		65.040	tokens,ai
+2026-11-30 23:33	1 spec	0	0	test			1.220	0.810		1.220	tokens,ai
+2026-11-30 23:35	7 specs	0	0	test			66.022	74.920		66.022	tokens,ai
+2026-11-30 23:36	affected	0	0	test			70.971	122.260		70.971	tokens,ai
+2026-11-30 23:40	7 specs	0	0	test			65.663	74.360		65.663	tokens,ai
+2026-11-30 23:41	1 spec	0	0	test			1.235	0.830		1.235	tokens,ai
+2026-11-30 23:42	7 specs	0	0	test			65.858	74.400		65.858	tokens,ai
+2026-11-30 23:43	affected	0	0	test			70.377	122.160		70.377	tokens,ai
+2026-11-30 23:45	7 specs	0	0	test			64.885	73.930		64.885	tokens,ai
+2026-11-30 23:46	1 spec	0	0	test			1.225	0.820		1.225	tokens,ai
+2026-11-30 23:48	affected	0	0	test			70.191	121.020		70.191	tokens,ai
+2026-11-30 23:49	7 specs	0	0	test			66.328	75.410		66.328	tokens,ai
+2026-11-30 23:51	1 spec	0	0	test			1.234	0.880		1.234	tokens,ai
+2026-11-30 23:53	affected	0	0	test			72.065	123.560		72.065	tokens,ai
+2026-11-30 23:53	R0201: bind c0468	0	0	deliver	17511246	gemini-4-neon-medium					wall,cpu,ai

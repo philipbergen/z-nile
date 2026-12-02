@@ -208,6 +208,7 @@ if [[ -n $plan ]]; then
   printf 'types (Lune): %s\n' "${LUNE_DIRS[*]-}"
   for e in ${places[@]+"${places[@]}"}; do printf 'build: %s\n' "${e#*|}"; done
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
+  { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
   [[ -n $go_note ]] && printf '%s\n' "$go_note"
   [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
   if [[ -n $go_checks ]]; then
@@ -305,6 +306,9 @@ done
 # an affected or static run checks them when z-nile's files changed (a game-only change does not).
 if [[ -d z-nile/skills ]] && { [[ $mode == full ]] || picked z-nile; }; then
   par_start "skills (./zn skills --check)" ./zn skills --check
+fi
+if [[ -d .agents ]] && { [[ $mode == full ]] || picked z-nile; }; then
+  par_start "agents parity (./zn doctor --parity)" ./zn doctor --parity
 fi
 # the live layer's Go stages, concurrent with the rest; Go's build cache is this checkout's .cache/go-build
 [[ -z $go_note ]] || echo "$go_note"

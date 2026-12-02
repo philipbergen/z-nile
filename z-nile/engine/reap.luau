@@ -34,6 +34,7 @@ export type Proc = {
 	command: string, -- the arguments (never the environment: it can hold secrets)
 	cwd: string?,
 	deadline: string?, -- ZN_BOUNDED_DEADLINE, from `markers`
+	conversation: string?, -- ANTIGRAVITY_CONVERSATION_ID, from `conversations`
 }
 
 export type Options = {
@@ -45,10 +46,13 @@ export type Options = {
 	scratch: { string }, -- prefixes of this repository's Claude session folders and the spec runner's temp folders
 	self: { number }, -- the reaper's pid and its ancestors
 	under: number?, -- an ending session's process: its tool shells, and what runs below them, are leaks too
+	conversation: string?, -- agy conversation id passed via --conversation on Stop
 	sessionAnywhere: boolean, -- the session rule needs no folder in scope: the shells are the session's by ancestry (the default scope; an explicit --root keeps the folder test)
 }
 
 export type Target = { proc: Proc, why: string, tree: { Proc } }
+
+reap.SESSION_CLIS = { claude = true, agy = true } :: { [string]: boolean }
 
 reap.TARGETS = { lune = true, git = true, sh = true, bash = true, perl = true } :: { [string]: boolean }
 reap.INTERPRETERS = {
@@ -268,8 +272,32 @@ function reap.markers(text: string, procs: { Proc }): { [number]: string }
 	return out
 end
 
--- The ending session's process: the nearest ancestor of the reaper (`self`, nearest first) that is `claude`; nil when
--- there is none, and then a session end stops nothing it owned (the orphan rule finds it later)
+-- ANTIGRAVITY_CONVERSATION_ID per pid, from the same `ps -axww -E -o pid=,command=` text as `markers` (zero extra `ps`
+-- calls), with the same command-prefix guard so arguments spelling the variable name are ignored.
+function reap.conversations(text: string, procs: { Proc }): { [number]: string }
+	local byPid: { [number]: Proc } = {}
+	for _, p in procs do
+		byPid[p.pid] = p
+	end
+	local out: { [number]: string } = {}
+	for line in string.gmatch(text, "[^\n]+") do
+		local pid, rest = string.match(line, "^%s*(%d+)%s+(.*)$")
+		local proc = if pid then byPid[tonumber(pid) :: number] else nil
+		if proc and rest and string.sub(rest, 1, #proc.command) == proc.command then
+			local conv = string.match(
+				string.sub(rest, #proc.command + 1),
+				"[ \t]ANTIGRAVITY_CONVERSATION_ID=([%w_%-%.]+)"
+			)
+			if conv then
+				out[proc.pid] = conv
+			end
+		end
+	end
+	return out
+end
+
+-- The ending session's process: the nearest ancestor of the reaper (`self`, nearest first) in `SESSION_CLIS` (`claude`
+-- or `agy`); nil when there is none. Stopping at the nearest session CLI prevents nested sessions from cross-killing.
 function reap.sessionRoot(procs: { Proc }, self: { number }): number?
 	local byPid: { [number]: Proc } = {}
 	for _, p in procs do
@@ -277,7 +305,7 @@ function reap.sessionRoot(procs: { Proc }, self: { number }): number?
 	end
 	for _, pid in self do
 		local p = byPid[pid]
-		if p ~= nil and reap.name(p.command) == "claude" then
+		if p ~= nil and reap.SESSION_CLIS[reap.name(p.command)] then
 			return pid
 		end
 	end
@@ -288,6 +316,16 @@ end
 -- the config folder is `~/.claude` unless CLAUDE_CONFIG_DIR says otherwise, so only the last folder is matched)
 function reap.isToolShell(command: string): boolean
 	return string.find(command, "/shell-snapshots/", 1, true) ~= nil
+end
+
+-- Antigravity tool shell shape (`zsh`/`bash`/`sh` invoked with `-c`), used for manual `--under <agy-pid>` without
+-- `--conversation`.
+function reap.isAgyToolShell(command: string): boolean
+	local nm = reap.name(command)
+	if nm ~= "zsh" and nm ~= "bash" and nm ~= "sh" then
+		return false
+	end
+	return string.match(command, "^%s*%S+%s+%-c%s+") ~= nil or string.match(command, "^%s*%S+%s+%-c$") ~= nil
 end
 
 -- The watch net the kick detaches (d0383 F2). The kick starts it as `bash -c <NET_SCRIPT> zn-watch-net-kick <root> ...`: a
@@ -364,17 +402,50 @@ local function ownerless(p: Proc, byPid: { [number]: Proc }): boolean
 	return true
 end
 
--- Pids whose working folder `decide` needs: the user's processes that could be a leak by name, as a tool shell, or by a deadline
+-- Pids whose working folder `decide` needs: the user's processes that could be a leak by name, as a tool shell, by a
+-- deadline, or as direct children / conversation-matched descendants of an ending session
 function reap.wantCwd(procs: { Proc }, opts: Options): { number }
 	local want: { number } = {}
 	for _, p in procs do
 		if p.uid == opts.uid and not table.find(opts.self, p.pid) then
-			if p.deadline ~= nil or reap.ORPHANABLE[reap.name(p.command)] or reap.isToolShell(p.command) then
+			if
+				p.deadline ~= nil
+				or reap.ORPHANABLE[reap.name(p.command)]
+				or reap.isToolShell(p.command)
+				or (opts.under ~= nil and p.ppid == opts.under)
+				or (opts.conversation ~= nil and p.conversation == opts.conversation)
+			then
 				table.insert(want, p.pid)
 			end
 		end
 	end
 	return want
+end
+
+-- Descendants of `p` belonging to the same session: stops before any nested `SESSION_CLIS` boundary so an inner
+-- `agy`/`claude` session's descendants are never attributed to an outer wrapper. Bounded `for` iteration (zz-arch #9).
+local function ownSubtree(p: Proc, procs: { Proc }): { Proc }
+	local out: { Proc } = {}
+	local inTree: { [number]: boolean } = { [p.pid] = true }
+	for _ = 1, #procs do
+		local grew = false
+		for _, q in procs do
+			if
+				not inTree[q.pid]
+				and inTree[q.ppid]
+				and q.pid > 1
+				and not reap.SESSION_CLIS[reap.name(q.command)]
+			then
+				inTree[q.pid] = true
+				table.insert(out, q)
+				grew = true
+			end
+		end
+		if not grew then
+			break
+		end
+	end
+	return out
 end
 
 local function treeOf(p: Proc, procs: { Proc }): { Proc }
@@ -400,6 +471,8 @@ function reap.decide(procs: { Proc }, opts: Options): { Target }
 	for _, p in procs do
 		byPid[p.pid] = p
 	end
+	local underProc: Proc? = if opts.under ~= nil then byPid[opts.under] else nil
+	local underIsAgy = underProc ~= nil and reap.name(underProc.command) == "agy"
 	local targets: { Target } = {}
 	local taken: { [number]: boolean } = {}
 	for _, p in procs do
@@ -419,10 +492,35 @@ function reap.decide(procs: { Proc }, opts: Options): { Target }
 		local scoped = inScope(p.cwd, opts.roots, opts.scratch)
 		-- the session's own tool shell is the session's wherever it has been (a `mktemp -d` clone, `/tmp`): ownership is
 		-- known by ancestry, and the folder scope is only a proxy for ownership when the owner is gone
-		local sessionShell = opts.under ~= nil
-			and p.ppid == opts.under
-			and reap.isToolShell(p.command)
-			and (scoped or opts.sessionAnywhere)
+		local sessionShell = false
+		if opts.under ~= nil and p.ppid == opts.under then
+			if underIsAgy then
+				if opts.conversation ~= nil and opts.conversation ~= "" then
+					if not reap.SESSION_CLIS[reap.name(p.command)] then
+						local hasTarget, hasOther, anyScoped = false, false, scoped
+						local function inspect(q: Proc)
+							if q.conversation == opts.conversation then
+								hasTarget = true
+								if inScope(q.cwd, opts.roots, opts.scratch) then
+									anyScoped = true
+								end
+							elseif q.conversation ~= nil and q.conversation ~= "" then
+								hasOther = true
+							end
+						end
+						inspect(p)
+						for _, q in ownSubtree(p, procs) do
+							inspect(q)
+						end
+						sessionShell = hasTarget and not hasOther and anyScoped
+					end
+				else
+					sessionShell = reap.isAgyToolShell(p.command) and scoped
+				end
+			else
+				sessionShell = reap.isToolShell(p.command) and (scoped or opts.sessionAnywhere)
+			end
+		end
 		if not scoped and not sessionShell then
 			continue
 		end

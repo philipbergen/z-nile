@@ -11,3 +11,5 @@ A reviewer checks a `run` row by rerunning its mutant. When the table numbers ro
 **How to apply:** give each runner entry the row's id as its prefix, keep one row per id (a row with two mutants lists both ids), and count the rows from the runner's output when writing the mutation experiment.
 
 c0273 design review 001 F3: row M16 said "the `.jsonc` loop first", but the runner's M16 dropped the `.json` loop; the case would kill both, yet the record said `run` for a mutant nobody ran.
+
+**Note (c0460):** For tickets carrying `Mutants: mutants.md`, this question applies to `mutants.md`, written against the built code in `zz-execute` Phase 2 and audited in `zz-review` Code mode.

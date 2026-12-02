@@ -201,7 +201,7 @@ function layergit.buildBase(raft: store.Item): string?
 		end
 		sh.git({ "checkout", mainRef, "--", item.dir })
 	end
-	sh.git({ "commit", "--quiet", "--allow-empty", "-m", `tracker: base {raft.id} on {on}` })
+	sh.git({ "commit", "--quiet", "--allow-empty", "-m", stack.baseSubject(raft.id, on :: string) })
 	local sha = sh.trim(sh.git({ "rev-parse", "HEAD" }))
 	if branch ~= "" then
 		sh.git({ "switch", "--quiet", back })
@@ -221,6 +221,58 @@ function layergit.buildBase(raft: store.Item): string?
 		sh.run("git", { "fetch", "--quiet", "origin", name })
 	end
 	return sha
+end
+
+-- The commit layer 1 is judged against (d0331): where `tip` left main, not main's newest commit. Main gaining
+-- commits after that is no reason to refuse or to restack; only `restack` moves a layer onto main's tip.
+-- With no shared commit it is main's tip, so every caller's own check still refuses.
+function layergit.mainFork(tip: string, main: string?): string
+	local onto = main or layergit.mainTip()
+	local r = sh.run("git", { "merge-base", onto, tip })
+	local sha = if r.ok then sh.trim(r.stdout) else ""
+	return if sha == "" then onto else sha
+end
+
+-- The commit layer 1 of a raft is judged against, and its pull request's base (d0331 with f0399). A raft built on
+-- a raft that has not landed sits on its base commit. Any other layer 1 is judged against its fork with main
+-- (`main` defaults to main's tip), except one that still holds a base commit of the raft (any one, an old one
+-- included) above that fork: it is not the layer's own, so it is judged against main's tip and refused until
+-- ./zn restack. The commit is known by its subject, never by where `<R>/base` points now.
+function layergit.layerOneBase(raftId: string, firstTip: string?, main: string?): (string, string)
+	local tip, pr = layergit.raftBase(raftId)
+	if pr ~= "main" then
+		return tip, pr
+	end
+	local onto = main or tip
+	if not firstTip then
+		return onto, pr
+	end
+	local fork = layergit.mainFork(firstTip, onto)
+	local held = sh.run("git", {
+		"log",
+		"-1",
+		"--format=%H",
+		"--fixed-strings",
+		`--grep={stack.baseSubject(raftId, "")}`,
+		`{fork}..{firstTip}`,
+	})
+	if not held.ok or sh.trim(held.stdout) ~= "" then
+		return onto, pr
+	end
+	return fork, pr
+end
+
+-- Read-only three-way merge cleanliness check (c0488): never writes the working tree or index.
+-- Fails closed on empty SHA, conflict (exit 1), or git error.
+function layergit.canMergeCleanly(ontoSha: string, tipSha: string): (boolean, string)
+	if ontoSha == "" or tipSha == "" then
+		return false, "missing commit for merge check"
+	end
+	local r = sh.run("git", { "merge-tree", "--write-tree", ontoSha, tipSha })
+	if r.ok then
+		return true, ""
+	end
+	return false, sh.trim(r.stderr .. "\n" .. r.stdout)
 end
 
 function layergit.layersOf(raftId: string): { stack.Layer }
@@ -402,7 +454,8 @@ function layergit.startLayer(raft: store.Item): (store.Item, number, string, str
 	for _, layer in layergit.layersOf(raft.id) do
 		have[layer.position] = layer
 	end
-	local baseTip, basePr = layergit.raftBase(raft.id)
+	local baseTip, basePr =
+		layergit.layerOneBase(raft.id, if have[1] then layergit.layerTip(have[1] :: stack.Layer) else nil)
 	local current = stack.parse(sh.git({ "branch", "--show-current" }))
 	if current and current.raft == raft.id and have[current.position] then
 		local below = if current.position == 1

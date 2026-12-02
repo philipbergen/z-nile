@@ -1,0 +1,321 @@
+diff --git a/z-nile/affected.luau b/z-nile/affected.luau
+index f3bc26af5..99b76b0a8 100644
+--- a/z-nile/affected.luau
++++ b/z-nile/affected.luau
+@@ -10,8 +10,9 @@
+ --                                                -- "no" (the gate's test for z-nile/go, f0424)
+ --   ... --own-acceptance                         -- also the layer's own sequestered acceptance specs (./zn finish
+ --                                                -- only: it records them in results.txt; the gate never passes it)
+--- Prints one spec path per line (repo-relative; home-relative with --project). Prints nothing when no watch
+--- file names a changed path. Never prints "ALL": a full run is --full, not a fallback.
++-- Prints one spec path per line (repo-relative; home-relative with --project). Always includes
++-- z-nile/tests/acceptance/c0049/spec-isolation.spec.luau when any non-sequestered *.spec.luau changes. Prints
++-- nothing when no watch file names a changed path. Never prints "ALL": a full run is --full, not a fallback.
+ -- On a layer branch (R0010/1/c0010), a change that includes a source file selects that ticket's
+ -- promoted acceptance specs (tests/acceptance/<id>/) when the ticket has no watch file yet, and only when one of its
+ -- watch files names the path once the watches exist. On an old raft branch (R####-…), a source change selects that
+diff --git a/z-nile/engine/main.luau b/z-nile/engine/main.luau
+index a603be962..5b349c6a4 100644
+--- a/z-nile/engine/main.luau
++++ b/z-nile/engine/main.luau
+@@ -134,7 +134,7 @@ usage: ./zn <command> ...
+   worktree <R-id|name>                          create or reuse .worktree/<R-id|name>: a raft's is detached until a layer exists, then on that layer
+   worktree-prune                                remove worktrees of rafts that are done on main
+   workstreams <R-id>                            plan parallel workstreams (waves) for a raft
+-  promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta?
++  promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
+   prompt <R-id> [--path]                        print a readied raft's prompt.md (--path: its path)
+   work [<R-id>|<issue-id>|<tributary>]          print the z-work skill (the worker a person starts). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.
+   work next [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>]
+@@ -5134,8 +5134,10 @@ local function withPromotedCopies(raft: store.Item, check: ({ string }) -> boole
+ end
+ 
+ -- Structural checks promoted acceptance specs must pass in their project's tests/ (c0120: `home`): type check +
+--- meta spec (+ the specs themselves when `runSpecs`), run from that home. `specs` are repo-relative.
++-- meta spec + spec-isolation (+ the specs themselves when `runSpecs`), run from that home (`spec-isolation` always
++-- runs from `z-nile/`). `specs` are repo-relative.
+ local function promotedChecks(home: string, specs: { string }, runSpecs: boolean): boolean
++	local specIsolation = "tests/acceptance/c0049/spec-isolation.spec.luau"
+ 	local ok = sh.stream("luau-lsp", {
+ 		"analyze",
+ 		"--base-luaurc=.luaurc",
+@@ -5144,15 +5146,28 @@ local function promotedChecks(home: string, specs: { string }, runSpecs: boolean
+ 		inHome(home, "tests"),
+ 	})
+ 	local args = { "run", "tests/run", "--", "tests/meta/architecture.spec.luau" }
++	local seen: { [string]: boolean } = { ["tests/meta/architecture.spec.luau"] = true }
++	if home == "z-nile" then
++		table.insert(args, specIsolation)
++		seen[specIsolation] = true
++	end
+ 	if runSpecs then
+ 		local prefix = if home == "." then "" else home .. "/"
+ 		for _, p in specs do
+ 			if string.sub(p, 1, #prefix) == prefix then
+-				table.insert(args, string.sub(p, #prefix + 1))
++				local rel = string.sub(p, #prefix + 1)
++				if not seen[rel] then
++					seen[rel] = true
++					table.insert(args, rel)
++				end
+ 			end
+ 		end
+ 	end
+-	return sh.streamIn(home, "lune", args) and ok
++	local ran = sh.streamIn(home, "lune", args)
++	local iso = if home == "z-nile"
++		then true
++		else sh.streamIn("z-nile", "lune", { "run", "tests/run", "--", specIsolation })
++	return ran and iso and ok
+ end
+ 
+ -- promotedChecks for every home the specs land in (a raft's members share one project, c0114).
+@@ -5174,7 +5189,7 @@ end
+ 
+ cmd["promote-check"] = function(pos: { string })
+ 	local raft = store.get(pos[1] or fail("usage: promote-check <R-id|issue-id>"))
+-	print(`=== {raft.id}: dry-run promotion of acceptance specs (type check + meta)`)
++	print(`=== {raft.id}: dry-run promotion of acceptance specs (type check + meta + spec-isolation)`)
+ 	if
+ 		not withPromotedCopies(raft, function(specs)
+ 			-- c0116: say how many were copied, so a promotion that found nothing to copy is not mistaken for a clean one
+@@ -5695,7 +5710,7 @@ function cmd.done(pos: { string })
+ 	if gateLib.doneGate(process.env) == "promoted" then
+ 		print("done: inside a spec run, so the gate is skipped; checking the promoted specs")
+ 		if #promoted > 0 then
+-			print("\n=== promoted acceptance specs: type check + meta + run")
++			print("\n=== promoted acceptance specs: type check + meta + spec-isolation + run")
+ 			if not promotedChecksAll(raft, promoted, true) then
+ 				rollback()
+ 				fail("promoted acceptance specs fail in tests/acceptance (rolled back); fix and retry done")
+diff --git a/z-nile/lib/select.luau b/z-nile/lib/select.luau
+index 61bece512..b8dd41cde 100644
+--- a/z-nile/lib/select.luau
++++ b/z-nile/lib/select.luau
+@@ -1,7 +1,8 @@
+ --!strict
+ -- Which paths force a static stage, and which specs a set of changed paths reaches.
+ -- Spec selection is the watch map (z-nile/lib/watch.luau): a change runs a spec only when it touches that spec,
+--- its watch file, or a path the watch file names. Nothing falls back to every spec. `forces` and `staticProjects`
++-- its watch file, or a path the watch file names (plus z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
++-- whenever any non-sequestered *.spec.luau is added or modified). Nothing falls back to every spec. `forces` and `staticProjects`
+ -- are unchanged: they decide static stages, not which specs run.
+ -- Pure: the caller builds the context (the watch files) and reads the changed paths.
+ 
+@@ -11,6 +12,8 @@ local watch = require("./watch")
+ 
+ local sel = {}
+ 
++sel.SPEC_ISOLATION = "z-nile/tests/acceptance/c0049/spec-isolation.spec.luau"
++
+ export type Home = { name: string, prefix: string } -- prefix "pickman/", "z-nile/"
+ export type Rules = { homes: { Home }, roots: { string } } -- roots: every project root ("pickman/.tracker", ...)
+ export type Inputs = { [string]: { string } } -- repo-relative spec -> extra inputs
+@@ -181,10 +184,17 @@ local function isRefEntry(e: string): boolean
+ end
+ 
+ -- Whether a change to `path` can change spec S's result: the spec itself, its watch file, or a path that file names.
++local function isNonSequesteredSpec(roots: { string }, path: string): boolean
++	return string.sub(path, -10) == ".spec.luau" and projects.rootOf(path, roots) == nil
++end
++
+ function sel.isInput(ctx: Context, spec: string, path: string): boolean
+ 	if path == spec or path == watch.fileFor(spec) then
+ 		return true
+ 	end
++	if spec == sel.SPEC_ISOLATION and isNonSequesteredSpec(ctx.rules.roots, path) then
++		return true
++	end
+ 	local list = if ctx.watches then ctx.watches[spec] else nil
+ 	if list then
+ 		for _, w in list do
+@@ -214,6 +224,15 @@ function sel.affected(ctx: Context, changed: { string }, only: string?): { strin
+ 			table.insert(picked, spec)
+ 		end
+ 	end
++	for _, path in changed do
++		if isNonSequesteredSpec(ctx.rules.roots, path) then
++			if not kept[sel.SPEC_ISOLATION] then
++				kept[sel.SPEC_ISOLATION] = true
++				table.insert(picked, sel.SPEC_ISOLATION)
++			end
++			break
++		end
++	end
+ 	local own: { string } = ctx.own or {}
+ 	for _, spec in own do
+ 		if not kept[spec] then
+diff --git a/z-nile/skills/zz-test/SKILL.md b/z-nile/skills/zz-test/SKILL.md
+index 8ce32dbca..dbbf0148a 100644
+--- a/z-nile/skills/zz-test/SKILL.md
++++ b/z-nile/skills/zz-test/SKILL.md
+@@ -51,7 +51,7 @@ The assertions are `toBe`, `toEqual` (deep), `toBeNear`, `toBeTruthy` and `toThr
+ - **No browsers.** `tests/run` puts recording `open` and `xdg-open` stubs first on `PATH` for the whole run (workers and nested runners included, through `PICKMAN_OPEN_GUARD`) and fails the run if any is called. Run `./zn board` with `-O`; a spec that tests opening puts its own stubs first on `PATH`. A spec that sets `PATH` for a child prepends to it, never replaces it, or the guard's stubs are lost.
+ 
+ ## Affected selection
+-`z-nile/affected.luau` reads the watch map. A ticket's map is `tests/acceptance/<id>/watch.txt`, one repository-relative source path per line, written by `./zn finish` from the source files that layer's own diff changed (tracker files, documentation, skills, lessons, specs and watch files left out; a helper under `tests/` stays). Every other spec has `<name>.watch.txt` beside `<name>.spec.luau`. A change selects the specs whose watch file names one of the changed paths, the specs the change adds or edits, and, on a layer branch, that ticket's promoted acceptance specs (`tests/acceptance/<id>/`) when the change includes a source file its watch names. It never selects a sequestered spec (a spec under a project root: an item's `acceptance/` or `proofs/`), so a prep branch's own specs never run in the gate (d0297). `./zn finish` alone passes `--own-acceptance`, which adds its layer's own ticket's sequestered specs, so that it records them in the layer's `results.txt`. A tracker file, a skill, a lesson or a document selects nothing. Nothing falls back to every spec. `lune run z-nile/affected -- --project <name>` prints one project's selection, relative to its home.
++`z-nile/affected.luau` reads the watch map. A ticket's map is `tests/acceptance/<id>/watch.txt`, one repository-relative source path per line, written by `./zn finish` from the source files that layer's own diff changed (tracker files, documentation, skills, lessons, specs and watch files left out; a helper under `tests/` stays). Every other spec has `<name>.watch.txt` beside `<name>.spec.luau`. A change selects the specs whose watch file names one of the changed paths, the specs the change adds or edits (plus `z-nile/tests/acceptance/c0049/spec-isolation.spec.luau` whenever any non-sequestered `*.spec.luau` is added or modified), and, on a layer branch, that ticket's promoted acceptance specs (`tests/acceptance/<id>/`) when the change includes a source file its watch names. It never selects a sequestered spec (a spec under a project root: an item's `acceptance/` or `proofs/`), so a prep branch's own specs never run in the gate (d0297). `./zn finish` alone passes `--own-acceptance`, which adds its layer's own ticket's sequestered specs, so that it records them in the layer's `results.txt`. A tracker file, a skill, a lesson or a document selects nothing. Nothing falls back to every spec. `lune run z-nile/affected -- --project <name>` prints one project's selection, relative to its home.
+ - **Full run** (`--full`) and `--slow` are unchanged, and the static stages are unchanged. Documentation, skills and lessons under `z-nile/` force no suite by themselves. `./zn`, the root's `scripts/` and root config files still force every project's static stages; a project's own harness still forces that project's. Those rules do not select specs.
+ - **Places**: a `.luaurc` or any `*.project.json` (under its home) selects a spec only when that spec's watch file names it. A spec that loads a home's place (it requires the home's `tests/lib/place.luau`) is selected when its watch file names what the place is built from: the home's project files and every `$path` they map. Verify an arcade change against its dependents with `z-nile/check.sh --affected` (every project), not `arcade/check.sh --affected` (the library's own specs).
+ - **Upkeep**: `./zn commit` rewrites a watch file when the commit renames or deletes a path it names, in that same commit. A watch file that names a missing path fails the gate (`lune run z-nile/watch-check`).
+@@ -85,7 +85,7 @@ finish
+   - They're formatted and linted, but not type-checked or run by the repo gate. Only `check.sh` runs them, by explicit path, and `./zn finish`, which records its own ticket's in `results.txt`.
+   - They must require only through aliases (`@logic/…`, `@tests/…`, `@scripts/…`), never relative paths, because they get moved.
+   - Never write literal `require("…")` text inside strings or comments. The graph scanner would treat it as a real require. Build such text by concatenation.
+-  - `./zn done` **moves** them to `tests/acceptance/<id>/` in the item's project's home (`pickman/tests/acceptance/<id>/` for pickman's, `z-nile/tests/acceptance/<id>/` for z-nile's), where they become permanent regression specs. It then type-checks that project's `tests/`, runs its `tests/meta` and the promoted specs from its home, and **rolls back** if any of that fails.
++  - `./zn done` **moves** them to `tests/acceptance/<id>/` in the item's project's home (`pickman/tests/acceptance/<id>/` for pickman's, `z-nile/tests/acceptance/<id>/` for z-nile's), where they become permanent regression specs. It then type-checks that project's `tests/`, runs its `tests/meta`, `z-nile/tests/acceptance/c0049/spec-isolation.spec.luau` (also run by `./zn promote-check`), and the promoted specs from its home, and **rolls back** if any of that fails.
+ - **Sequestered**:
+   - `check.sh` files and the acceptance specs they name are written in z-design, *before* execution.
+   - During execution they must not change. The one exception is a move of the repository's layout that the user decides on, for **finished** items' `check.sh` files only: the move's raft rewrites the paths it breaks in them, so they still resolve from their home (c0114 for its moves, c0120 for the homes), in an edits commit, never a renames-only one, and its sequestration check compares each finished file with its text before the move, rewritten.
+@@ -106,7 +106,7 @@ A standing rule, not a one-off. Tests and checks run very often, so they must ru
+ - **What exists**: `z-nile/lib/par.sh` runs the independent static stages together (`par_start` / `par_wait`: buffered, timed, reported in start order); `tests/run` runs spec files in concurrent workers (`--jobs N`, `PICKMAN_JOBS`), slowest first by the durations it records in the home's `.cache/spec-durations.tsv` (files with no recorded time first, ties by path; c0154), so a long spec no longer starts late and holds the gate open at the end. Each result prints as its file finishes, and all runners for this user share eight machine-wide worker lanes (`--jobs` remains a per-run cap). A run in-process (`--jobs 1`, one file) neither reads nor writes the record. `PICKMAN_JOBS=1` restores serial runs when you suspect an ordering bug.
+ - **Monitor continuously**: every gate run prints per-stage times, a `slowest:` line and `gate wall time:`, and whoever runs it looks at them. A stage or spec that dominates, or a time that creeps up between runs, is slow-gate upkeep, a chore while the gate's results are right (c0266): **optimise** it now if it is in your Touched modules, otherwise file one (`./zn new issue c gate-slow-<what> --project z-nile`). Never add a serial dependency between stages without a reason.
+ - **Fixture templates** (c0178): `trackerfix.new` does not build its fixture. It clones this run's template (one per run, lessons choice and state of the tooling, built once and packed, in `<home>/.cache/fixture-templates`) with one whole-tree clone (`tests/lib/fxclone.luau`: `clonefileat` on macOS, `cp -a --reflink=auto` on Linux), rewrites and checks the nine files that name the template's path before any git runs in the fixture, and gives it its own identity and seeded files with one amended seed commit. A spec never writes into a template it did not build: one that must damage a template builds a private one through `trackerfix.TOOLING`. A run in which a fixture was copied, not cloned, on macOS says so in one `fixtures:` line.
+-- **Writing specs for speed**: no wall-clock assertions and no fixed sleeps to let something finish (a bounded poll or rendezvous with a timeout is fine). Shell-heavy fixtures own a unique `.cache/<name>` (a literal `.cache/<dir>` in two spec files under `tests/` fails the gate, a mere mention counts, and `sim` is exempt). No shared mutable state across spec files. Prefer in-process Logic specs, and split or stub a spec that takes more than about a second. Two suites in one checkout queue on the runner's lock; separate worktrees run in parallel (see "Specs never touch the real repository").
++- **Writing specs for speed**: no wall-clock assertions and no fixed sleeps to let something finish (a bounded poll or rendezvous with a timeout is fine). Shell-heavy fixtures own a unique `.cache/<name>` (a literal `.cache/<dir>` in two spec files under `tests/` fails the gate, a mere mention counts; runtime folders derived from `cachepaths.ALLOWED` plus `cachepaths.EXTERNAL_DIRS` (`sim`, `tests-run`, `zn`) are exempt). No shared mutable state across spec files. Prefer in-process Logic specs, and split or stub a spec that takes more than about a second. Two suites in one checkout queue on the runner's lock; separate worktrees run in parallel (see "Specs never touch the real repository").
+ 
+ ## Specs never touch the real repository
+ 
+diff --git a/z-nile/tests/acceptance/c0049/spec-isolation.spec.luau b/z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+index 7f0c95b8e..79320c755 100644
+--- a/z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
++++ b/z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+@@ -7,6 +7,7 @@
+ -- spec files, so a collision is possible in principle; it would only rewrite a replay file, never
+ -- change a result. That is why it is exempt. `.cache/tests-run.lock` is the runner's own lock, not a fixture: specs only
+ -- read it, to find the run's top process (c0097).)
++local cachepaths = require("@tests/lib/cachepaths")
+ local fs = require("@lune/fs")
+ local process = require("@lune/process")
+ -- c0120 override: the spec runs from its project's home after the move
+@@ -23,8 +24,8 @@ local PATTERN = "%." .. "cache/([%w_%-]+)" -- built by concatenation so this fil
+ -- f0424 (an override): `.cache/bin` is not a fixture but where a checkout keeps its built live daemon; live-autostart and
+ -- live-runner-build name it only inside their own fixtures' checkouts (`<fixture>/.cache/bin/znlive`), so two of them never
+ -- share a directory
+-local SHARED_BY_DESIGN: { [string]: boolean } =
+-	{ sim = true, ["tests-run"] = true, dispatch = true, ["watch-net"] = true, bin = true }
++-- c0493 override: derived from @tests/lib/cachepaths (ALLOWED runtime folders plus EXTERNAL_DIRS)
++local SHARED_BY_DESIGN: { [string]: boolean } = cachepaths.SHARED_BY_DESIGN
+ 
+ -- returns "<dir> used by <fileA>, <fileB>" lines, sorted, for every non-exempt dir used by 2+ files
+ local function sharedDirs(texts: { [string]: string }): { string }
+diff --git a/z-nile/tests/acceptance/c0239/stop.spec.luau b/z-nile/tests/acceptance/c0239/stop.spec.luau
+index 4e439c3b9..72fae1168 100644
+--- a/z-nile/tests/acceptance/c0239/stop.spec.luau
++++ b/z-nile/tests/acceptance/c0239/stop.spec.luau
+@@ -93,7 +93,7 @@ return t.spec("c0239 the scope command", function(it)
+ 			t.expect(out).toBe(want)
+ 		end
+ 		expectScope({ "pickman/src/A.luau" }, "pickman")
+-		expectScope({ "pickman/src/A.luau", "pickman/tests/unit/a.spec.luau" }, "pickman")
++		expectScope({ "pickman/src/A.luau", "pickman/tests/unit/a.spec.luau" }, "ALL")
+ 		expectScope({ "z-nile/lib/changed.luau" }, "ALL") -- a forcing path
+ 		expectScope({ "scripts/other.sh" }, "ALL") -- outside every home: the change set the hook never passed on
+ 		expectScope({ "zn" }, "ALL")
+diff --git a/z-nile/tests/acceptance/d0297/select.spec.luau b/z-nile/tests/acceptance/d0297/select.spec.luau
+index d79c23dfb..d024396f0 100644
+--- a/z-nile/tests/acceptance/d0297/select.spec.luau
++++ b/z-nile/tests/acceptance/d0297/select.spec.luau
+@@ -58,12 +58,13 @@ return t.spec("d0297 the selector never names a sequestered spec", function(it)
+ 		local added = "pickman/tests/unit/new.spec.luau"
+ 		local mixed = table.clone(SEQUESTERED)
+ 		table.insert(mixed, added)
+-		t.expect(sel.affected(c, mixed)).toEqual({ added })
++		t.expect(sel.affected(c, mixed)).toEqual({ added, sel.SPEC_ISOLATION })
+ 		t.expect(sel.affected(c, mixed, "pickman")).toEqual({ "tests/unit/new.spec.luau" })
+-		t.expect(sel.affected(c, { PROMOTED })).toEqual({ PROMOTED })
+-		t.expect(sel.affected(c, { "z-nile/tests/" .. "acceptance/c0120/docs.spec.luau" })).toEqual({
+-			"z-nile/tests/" .. "acceptance/c0120/docs.spec.luau",
+-		})
++		t.expect(sel.affected(c, { PROMOTED })).toEqual({ PROMOTED, sel.SPEC_ISOLATION })
++		local zSpec = "z-nile/tests/" .. "acceptance/c0120/docs.spec.luau"
++		local wantZ = { sel.SPEC_ISOLATION, zSpec }
++		table.sort(wantZ)
++		t.expect(sel.affected(c, { zSpec })).toEqual(wantZ)
+ 		t.expect(sel.affected(c, { SRC })).toEqual({ PROMOTED, SPEC })
+ 	end)
+ 
+diff --git a/z-nile/tests/lib/cachepaths.luau b/z-nile/tests/lib/cachepaths.luau
+index efe5d79ef..78ab94bb4 100644
+--- a/z-nile/tests/lib/cachepaths.luau
++++ b/z-nile/tests/lib/cachepaths.luau
+@@ -199,4 +199,57 @@ local ALLOWED: { [string]: { [string]: string } } = {
+ 
+ cachepaths.ALLOWED = ALLOWED
+ 
++export type ExternalDir = { file: string, why: string }
++
++-- File-anchored .cache/<dir> runtime/harness folders outside cachepaths.ALLOWED (tests/ is in cachepaths.SKIP,
++-- and cachepaths.files() scans only .luau and .sh, not .go). Acceptance specs verify each backing file exists and
++-- still contains its folder token.
++cachepaths.EXTERNAL_DIRS = {
++	sim = {
++		file = "pickman/tests/lib/sim.luau",
++		why = "pickman's simulation replay folder (outside cachepaths.ALLOWED, which skips tests/)",
++	},
++	["tests-run"] = {
++		file = "z-nile/tests/lib/fence.luau",
++		why = "the spec runner's per-home lock (.cache/tests-run.lock, outside cachepaths.ALLOWED because z-nile/tests is skipped)",
++	},
++	zn = {
++		file = "z-nile/go/internal/payload/safe.go",
++		why = "the Go zn payload cache ($HOME/.cache/zn, outside cachepaths.ALLOWED because cachepaths.files() scans only .luau and .sh)",
++	},
++} :: { [string]: ExternalDir }
++
++-- Extensionless top-level files listed in cachepaths.ALLOWED that are mutable files, never shared runtime folders.
++cachepaths.TOP_FILES = { ["tracker-focus"] = true } :: { [string]: boolean }
++
++local CACHE_DIR_PAT = "%." .. "cache/([%w_%-]+)()"
++local DIR_DELIM: { [string]: boolean } =
++	{ [""] = true, ["/"] = true, ['"'] = true, ["'"] = true, ["`"] = true, [" "] = true, [")"] = true }
++
++-- Derives the set of exempt .cache/<dir> runtime folders from an `allowed` table (pure over `allowed`) plus
++-- cachepaths.EXTERNAL_DIRS. Scans only the reviewed source lines (keys of allowed[path], never reason strings) and
++-- accepts a token only when followed by `/` or a closing delimiter (rejecting `.`, `{`, `$`, `%`, etc.), not ending
++-- with `-` or `_`, and not listed in cachepaths.TOP_FILES.
++function cachepaths.sharedDirs(allowed: { [string]: { [string]: string } }): { [string]: boolean }
++	local out: { [string]: boolean } = {}
++	for dir in cachepaths.EXTERNAL_DIRS do
++		out[dir] = true
++	end
++	for _, lines in allowed do
++		for line in lines do
++			for dir, stop in string.gmatch(line, CACHE_DIR_PAT) do
++				local idx = tonumber(stop) :: number
++				local after = string.sub(line, idx, idx)
++				local tail = string.sub(dir, -1)
++				if DIR_DELIM[after] and tail ~= "-" and tail ~= "_" and not cachepaths.TOP_FILES[dir] then
++					out[dir] = true
++				end
++			end
++		end
++	end
++	return out
++end
++
++cachepaths.SHARED_BY_DESIGN = cachepaths.sharedDirs(ALLOWED)
++
+ return cachepaths
+diff --git a/z-nile/tests/tooling/select-scope.spec.luau b/z-nile/tests/tooling/select-scope.spec.luau
+index 132b3751e..8c5d7126e 100644
+--- a/z-nile/tests/tooling/select-scope.spec.luau
++++ b/z-nile/tests/tooling/select-scope.spec.luau
+@@ -29,7 +29,8 @@ end
+ return t.spec("c0239 select.scope", function(it)
+ 	it("a watched source file inside one project names it", function()
+ 		t.expect(sel.scope(ctx(), { "pickman/src/A.luau" })).toBe("pickman")
+-		t.expect(sel.scope(ctx(), { "snake/src/S.luau", "snake/tests/unit/s.spec.luau" })).toBe("snake")
++		t.expect(sel.scope(ctx(), { "snake/src/S.luau" })).toBe("snake")
++		t.expect(sel.scope(ctx(), { "snake/src/S.luau", "snake/tests/unit/s.spec.luau" })).toBe("ALL")
+ 	end)
+ 
+ 	it("an empty change set and an unwatched path are ALL", function()
+@@ -67,6 +68,7 @@ return t.spec("c0239 select.scope", function(it)
+ 	it("a changed spec is selected even when no watch file names it yet", function()
+ 		t.expect(sel.affected(ctx(), { "pickman/tests/unit/new.spec.luau" })).toEqual({
+ 			"pickman/tests/unit/new.spec.luau",
++			sel.SPEC_ISOLATION,
+ 		})
+ 	end)
+ end)

@@ -70,7 +70,7 @@ return t.spec("f0399: the skills say guess mode", function(it)
 		t.expect(has(rg, "`./zn guess <member> --step raft`")).toBe(true)
 		t.expect(has(rg, "`Guessed (agent, YYYY-MM-DD): <member> G<n>`")).toBe(true)
 		t.expect(has(rg, "merge your own green rafting pull request")).toBe(true)
-		t.expect(has(r, "goes into the raft of what it depends on")).toBe(true)
+		-- c0468 override: drop pin of z-raft's retired default dependency-folding sentence
 	end)
 
 	it("z-ready, zz-execute and zz-review say where approval is asked and that guesses are read", function()

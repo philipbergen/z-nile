@@ -1,0 +1,61 @@
+z-nile/tests/acceptance/c0116/docs.spec.luau
+	z-design designs one issue, claims it alone, keeps its reviews on it, and makes no raft
+	z-raft holds the policy, the lock, the commands, the raft's design and the coherence review
+	zz-rules states the lock, the commands in every list, and who sets design:
+	zz-review, zz-stats, z-ready, the README, AGENTS.md and the usage move with it
+z-nile/tests/acceptance/c0117/dispatch.spec.luau
+	ready, stop, recombine and spend are script steps; every z-nile skill is a step or read inside one
+	a script step is a ./zn command, and takes no model
+	a model step reads the design or build lessons, and its row has its phase
+	the prompt names the skill's file and the lessons search, and pastes no skill text
+	an unruled open list stops for the user and does not pick a step
+	stops first for questions.md, a failed step, and an unharvested finding after a review step
+	a commit is a pull request's merge only when GitHub says it merged into main (review 003 F6)
+	captures, designs, and waits at or passes the prep gate
+	a step that ended ok but moved nothing stops the chain
+	rafts a prepared issue: raft-plan, then z-raft, then the raft gate, then follows the raft
+	readies and runs a raft; the run's PR is always a human's to merge
+z-nile/tests/acceptance/f0399/docs.spec.luau
+	z-work has Guess mode, the new actions, and no rule against guessing a human decision
+	z-design and z-raft have Guess mode before Headless
+	z-ready, zz-execute and zz-review say where approval is asked and that guesses are read
+	zz-rules lists guess and guesses, the ready commit's trailers and where approval is checked
+	AGENTS.md and the README say the worker designs and rafts on recorded guesses
+	the four Headless sections are identical and still forbid guessing a ruling
+z-nile/tests/acceptance/f0399/land.spec.luau
+	guess writes guesses.md, numbers the next one, commits nothing, and refuses the main checkout, a bad step and an empty field
+	guesses prints each member's guesses with its approval state, and --check fails on a malformed file
+	approve --publish publishes an approval of a backlog issue that has guesses
+	ready accepts a raft with an unapproved member and records Lands: approved in its ready commit, leaving the raft document as it was
+	ready under ZN_DISPATCH refuses a member with no approval and records nothing
+	ready refuses an approved member whose design changed and accepts one whose guesses alone changed
+	finish on a lands raft goes on and names the unapproved member
+	done on a lands raft lands nothing and names every member whose approval does not hold
+	a design edited on the layer after its approval makes done wait, naming design
+	a pushed guess that is removed is refused by finish and done
+	approve for an active issue runs only on the top layer and pushes it, the layer is still finished, and a later guess makes done wait again, naming guesses
+	done lands the raft once every approval holds, with approval.md and guesses.md in done/
+	a raft whose ready commit has no Lands: trailer finishes and lands by today's approval rule
+	a Guessed bullet passes status prepared, ready and approve, and still stops status preparing
+	a Guessed line naming no guess, or one that does not exist, is refused by status prepared and by ready
+	work next reads the issue facts: draft for a challenged issue, rafting for a prepared one, and wait for a built raft that is not approved
+	work next records the session that carries an item, and an unnamed call from another session does not resume it
+	the usage text lists guess, guesses, ready --on and the issue id for work
+z-nile/tests/acceptance/f0399/pick.spec.luau
+	with nothing unmet it lands a held approved raft, then readies, then rafts, then drafts
+	the lowest id wins inside one kind of pick
+	it resumes this author's held raft that no live session carries, after one that only has to land and before a raft to ready
+	a held raft is not resumed when another session carries it, the session cannot be named, or another person holds it, and a stale carrier frees it
+	it never picks a held design of another checkout, an unchallenged idea, a closed issue, an added issue or a member
+	fix is offered for a raft ready refuses for a repairable reason and for a prepared issue with no size, and never for a dependency, questions or a changed approval
+	a design whose prep worktree is in this checkout is resumed before a new draft
+	a ticket with an unmet dependency is picked only when no ticket without one has a pick
+	tier 2 rafts or drafts a ticket only when every unmet dependency is designed
+	tier 2 readies a raft on the one active raft that holds its dependencies, once every layer there is finished
+	wait names each unapproved member once the gates have passed, and is not offered as a pick
+	an approved raft built on an unlanded raft waits for it, and lands once it has landed
+	a raft without lands goes to done as before, whatever its approvals
+	an issue can be named: draft, a held design to resume, rafting, or its raft's action
+	a project's folder sees only its own issues
+	with no issue facts every pick is today's
+	the report lists the issues that were not picked under the head line

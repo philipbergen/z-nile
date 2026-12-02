@@ -19,6 +19,9 @@ import (
 // builtInAHost is every engine command the front door lets through: the ones proven in a host.
 var builtInAHost = map[string]bool{"new": true, "list": true, "audit": true, "status": true, "guesses": true, "find": true}
 
+// handledInGo are commands handled directly by cmd/zn without invoking the Luau engine on a host's tracker.
+var handledInGo = map[string]bool{"run": true, "app": true}
+
 // engineCommands are the command names the engine's own usage text lists, so a command added to the engine is in the
 // table of the next test without anyone remembering it.
 func engineCommands(t *testing.T) []string {
@@ -83,7 +86,7 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 	before := gitOut(t, tr, "for-each-ref")
 	var refused [][]string
 	for _, n := range engineCommands(t) {
-		if !builtInAHost[n] {
+		if !builtInAHost[n] && !handledInGo[n] {
 			refused = append(refused, []string{n})
 		}
 	}

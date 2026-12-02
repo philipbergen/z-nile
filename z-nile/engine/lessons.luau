@@ -21,6 +21,10 @@ export type Lesson = {
 	tags: { string },
 	check: string,
 	from: string?,
+	-- c0455: `cause: defect d<NNNN>` and `recurs: <item> <stem> F<n>` / `recurs: <item> note <text>`, the ways past the
+	-- staging rule besides two citing items and a legacy line
+	cause: string?,
+	recurs: string?,
 	body: string,
 }
 -- a review entry names a finding (review, finding); a note entry (`- note <text>: <ids>`) is a source that is not a
@@ -48,7 +52,11 @@ export type Tree = {
 	owners: { [string]: string }?,
 	items: { Item },
 	problems: { string },
+	-- c0455: the texts of z-nile/skills/graduated.tsv and z-nile/skills/legacy-lessons.txt; nil reads as empty
+	ledger: string?,
+	legacy: string?,
 }
+export type LedgerRow = { id: string, title: string, reason: string, items: { string } }
 export type Query =
 	{ skills: { string }?, when: ("design" | "build")?, tags: { string }?, words: { string }? }
 
@@ -56,8 +64,17 @@ export type Query =
 -- reads: a harvest line naming one refuses a lesson that is `when: build`.
 lessons.DESIGN_STEPS = { "z-idea", "z-design", "z-raft" }
 
+-- c0455: the ledger of retired lessons, the list of lessons the staging rule leaves alone (never longer than
+-- LEGACY_MAX lines: nothing is added past what the prune wrote), and the item count at which `--graduate` lists a lesson
+lessons.LEDGER_PATH = "z-nile/skills/graduated.tsv"
+lessons.LEGACY_PATH = "z-nile/skills/legacy-lessons.txt"
+lessons.LEGACY_MAX = 170
+lessons.GRADUATE_ITEMS = 5
+
 local KEBAB = "^[a-z0-9]+%-?[a-z0-9%-]*$"
-local KEYS = { title = true, when = true, tags = true, check = true, from = true }
+local ITEM = "^[fdcR]%d%d%d%d$"
+local KEYS =
+	{ title = true, when = true, tags = true, check = true, from = true, cause = true, recurs = true }
 local WHEN = { design = true, build = true, both = true }
 
 local function trim(s: string): string
@@ -152,6 +169,8 @@ function lessons.parse(id: string, text: string): (Lesson?, string?)
 		tags = tags,
 		check = f.check,
 		from = from,
+		cause = if f.cause and f.cause ~= "" then f.cause else nil,
+		recurs = if f.recurs and f.recurs ~= "" then f.recurs else nil,
 		body = body,
 	},
 		nil
@@ -396,6 +415,33 @@ function lessons.parseHarvest(item: string, text: string): ({ Entry }, { string 
 	local seen: { [string]: boolean } = {}
 	for line in string.gmatch(text, "[^\n]+") do
 		if string.sub(line, 1, 2) ~= "- " then
+			continue
+		end
+		-- c0455: `- note <text> (erred <skill>): one-off: <reason>`, tried first: the note pattern below would split at the
+		-- reason's last colon
+		local oneBase, oneReason = string.match(line, "^%- note (.-%(erred [^()]*%)):%s*one%-off:%s*(.*)$")
+		if oneBase and oneReason then
+			local base, inner = string.match(oneBase, "^(.-)%s*%((erred [^()]*)%)$")
+			local noteOnly = trim(base or "")
+			local erred, upstream, stepProblem = parseSteps(inner or "")
+			if stepProblem then
+				table.insert(problems, `{item}/harvest.md: note {noteOnly}: {stepProblem}`)
+			elseif noteOnly == "" then
+				table.insert(problems, `{item}/harvest.md: note: a note needs its text`)
+			elseif trim(oneReason) == "" then
+				table.insert(problems, `{item}/harvest.md: note {noteOnly}: a one-off needs a reason`)
+			else
+				table.insert(entries, {
+					item = item,
+					review = "note",
+					finding = "",
+					lessons = {},
+					note = noteOnly,
+					oneOff = trim(oneReason),
+					erred = erred,
+					upstream = upstream,
+				})
+			end
 			continue
 		end
 		local noteText, ids = string.match(line, "^%- note (.*): ([^:]*)$")
@@ -684,6 +730,123 @@ function lessons.roundsSplit(rafts: { RaftRounds }, cutoff: number?): { before: 
 	return { before = before, after = after }
 end
 
+-- c0455: graduated.tsv, one row per retired lesson: id, title, reason (`pruned` or `graduated: <where>`) and the ids of
+-- the items whose harvest.md cited it when it was retired, tab-separated, no header. Returns the rows and one problem per
+-- bad line, each naming its line.
+function lessons.parseLedger(text: string): ({ LedgerRow }, { string })
+	local rows: { LedgerRow } = {}
+	local problems: { string } = {}
+	local seen: { [string]: boolean } = {}
+	local lines = string.split(text, "\n")
+	if lines[#lines] == "" then
+		table.remove(lines)
+	end
+	for n, line in lines do
+		if line == "" then
+			table.insert(problems, `graduated.tsv line {n}: a blank line`)
+			continue
+		end
+		local cols = string.split(line, "\t")
+		local who = `graduated.tsv line {n}`
+		if #cols ~= 4 then
+			table.insert(problems, `{who}: a row is id, title, reason and items, tab-separated`)
+			continue
+		end
+		local id, title, reason, itemText = cols[1], cols[2], cols[3], cols[4]
+		local ok = true
+		if not string.match(id, "^[%w%-]+/[a-z0-9%-]+$") then
+			table.insert(problems, `{who}: {id} is not a lesson id`)
+			ok = false
+		elseif seen[id] then
+			table.insert(problems, `{who}: {id} is a second row`)
+			ok = false
+		end
+		if trim(title) == "" then
+			table.insert(problems, `{who}: the title is empty`)
+			ok = false
+		end
+		if reason ~= "pruned" and not (string.match(reason, "^graduated: %S") ~= nil) then
+			table.insert(problems, `{who}: the reason is pruned or graduated: <where>`)
+			ok = false
+		end
+		local items: { string } = {}
+		for item in string.gmatch(itemText, "[^,]+") do
+			if not string.match(item, ITEM) then
+				table.insert(problems, `{who}: {item} is not an item id`)
+				ok = false
+			end
+			table.insert(items, item)
+		end
+		if #items == 0 then
+			table.insert(problems, `{who}: a row names at least one item`)
+			ok = false
+		end
+		if ok then
+			seen[id] = true
+			table.insert(rows, { id = id, title = title, reason = reason, items = items })
+		end
+	end
+	return rows, problems
+end
+
+-- c0455: legacy-lessons.txt, one lesson id a line and nothing else. Returns the ids in file order and the problems.
+function lessons.parseLegacy(text: string): ({ string }, { string })
+	local ids: { string } = {}
+	local problems: { string } = {}
+	local seen: { [string]: boolean } = {}
+	local lines = string.split(text, "\n")
+	if lines[#lines] == "" then
+		table.remove(lines)
+	end
+	for n, line in lines do
+		local who = `legacy-lessons.txt line {n}`
+		if not string.match(line, "^[%w%-]+/[a-z0-9%-]+$") then
+			table.insert(problems, `{who}: a line is one lesson id: "{line}"`)
+		elseif seen[line] then
+			table.insert(problems, `{who}: {line} is repeated`)
+		else
+			seen[line] = true
+			table.insert(ids, line)
+		end
+	end
+	return ids, problems
+end
+
+-- c0455: how many different items cite a lesson (`sources` entries start with their item id)
+local function itemsOf(sourceList: { string }?): { string }
+	local out: { string } = {}
+	if not sourceList then
+		return out
+	end
+	for _, source in sourceList do
+		local item = string.match(source, "^(%S+)") :: string
+		if not table.find(out, item) then
+			table.insert(out, item)
+		end
+	end
+	return out
+end
+
+export type Graduate = { lesson: Lesson, items: number }
+-- c0455: the lessons cited by at least `minItems` different items (a `from:` key adds nothing), most items first, then id
+function lessons.graduate(all: { Lesson }, sources: { [string]: { string } }, minItems: number?): { Graduate }
+	local floor = minItems or lessons.GRADUATE_ITEMS
+	local out: { Graduate } = {}
+	for _, l in all do
+		local n = #itemsOf(sources[l.id])
+		if n >= floor then
+			table.insert(out, { lesson = l, items = n })
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.items ~= b.items then
+			return a.items > b.items
+		end
+		return a.lesson.id < b.lesson.id
+	end)
+	return out
+end
+
 function lessons.check(tree: Tree): { string }
 	local problems: { string } = table.clone(tree.problems)
 	local seen: { [string]: boolean } = {}
@@ -697,6 +860,92 @@ function lessons.check(tree: Tree): { string }
 		seen[p] = true
 	end
 	local sources = lessons.sources(tree.items)
+	-- c0455: the ledger of retired lessons and the legacy list, read once; a bad one is reported, never read as empty
+	local ledgerRows, ledgerProblems = lessons.parseLedger(tree.ledger or "")
+	for _, p in ledgerProblems do
+		add(p)
+	end
+	local ledger: { [string]: LedgerRow } = {}
+	for _, row in ledgerRows do
+		ledger[row.id] = row
+	end
+	local legacyIds, legacyProblems = lessons.parseLegacy(tree.legacy or "")
+	for _, p in legacyProblems do
+		add(p)
+	end
+	local legacy: { [string]: boolean } = {}
+	for _, id in legacyIds do
+		legacy[id] = true
+	end
+	do
+		local lines = string.split(tree.legacy or "", "\n")
+		if lines[#lines] == "" then
+			table.remove(lines)
+		end
+		for n, line in lines do
+			if string.match(line, "^[%w%-]+/[a-z0-9%-]+$") and not tree.lessons[line] then
+				add(`legacy-lessons.txt line {n}: {line} names no lesson file`)
+			end
+		end
+		if #lines > lessons.LEGACY_MAX then
+			add(`legacy-lessons.txt has {#lines} lines: at most {lessons.LEGACY_MAX} (no line is added)`)
+		end
+	end
+	-- a retired lesson's citation is accepted only from an item its ledger row lists
+	local function retired(who: string, itemId: string, lid: string): boolean
+		local row = ledger[skillsLib.movedId(lid)]
+		if not row then
+			return false
+		end
+		if not table.find(row.items, itemId) then
+			add(`{who}: lesson {lid} is retired (graduated.tsv) and {itemId} is not among its row's items`)
+		end
+		return true
+	end
+	-- a `recurs:` key's problem, or nil when it names an earlier one-off or ledger-citing entry in another item
+	local function recursProblem(id: string, key: string): string?
+		local itemId, noteText = string.match(key, "^(%S+) note (.+)$")
+		local stem, finding
+		if not itemId then
+			itemId, stem, finding = string.match(key, "^(%S+) (%S+) (F%d+)$")
+		end
+		if not itemId or not string.match(itemId, ITEM) then
+			return "must be <item> <review stem> F<n> or <item> note <text>"
+		end
+		local entry: Entry? = nil
+		for _, it in tree.items do
+			if it.id == itemId and it.harvest then
+				for _, e in (lessons.parseHarvest(itemId, it.harvest)) do
+					local same = if noteText
+						then e.note == noteText
+						else (e.review == stem and e.finding == finding)
+					if same then
+						entry = e
+					end
+				end
+			end
+		end
+		if not entry then
+			return `no such entry in {itemId}`
+		end
+		for _, it in tree.items do
+			if it.id == itemId and it.harvest then
+				for _, e in (lessons.parseHarvest(itemId, it.harvest)) do
+					if table.find(e.lessons, id) then
+						return `{itemId}'s harvest.md also cites this lesson`
+					end
+				end
+			end
+		end
+		local ok = entry.oneOff ~= nil
+		for _, lid in entry.lessons do
+			ok = ok or ledger[skillsLib.movedId(lid)] ~= nil
+		end
+		if not ok then
+			return "the entry is neither a one-off nor a citation of a retired lesson"
+		end
+		return nil
+	end
 	for id, text in tree.lessons do
 		local l, err = lessons.parse(id, text)
 		if not l then
@@ -716,6 +965,35 @@ function lessons.check(tree: Tree): { string }
 		end
 		if not sources[id] and not l.from then
 			add(`{id}: no source: no harvest entry names it and it has no from`)
+		end
+		-- c0455: the staging rule. `from:` is not read here: it exempts no lesson
+		if ledger[id] then
+			add(`{id}: is in graduated.tsv: delete the lesson file`)
+		end
+		local count = #itemsOf(sources[id])
+		local way = count >= 2 or legacy[id] == true
+		if l.cause then
+			local defect = string.match(l.cause, "^defect (d%d%d%d%d)$")
+			if not defect then
+				add(`{id}: cause: must be "defect d<NNNN>": {l.cause}`)
+			elseif not tree.found[defect] then
+				add(`{id}: cause: no item folder {defect}`)
+			else
+				way = true
+			end
+		end
+		if l.recurs then
+			local why = recursProblem(id, l.recurs)
+			if why then
+				add(`{id}: recurs: {why}`)
+			else
+				way = true
+			end
+		end
+		if not way then
+			add(
+				`{id}: staging: cited by {count} item(s); it needs two items, cause: defect d<NNNN>, recurs: or a line in legacy-lessons.txt`
+			)
 		end
 	end
 	for _, item in tree.items do
@@ -911,7 +1189,7 @@ function lessons.check(tree: Tree): { string }
 			end
 			if e.note then
 				for _, lid in e.lessons do
-					if not tree.lessons[skillsLib.movedId(lid)] then
+					if not tree.lessons[skillsLib.movedId(lid)] and not retired(who, item.id, lid) then
 						add(`{who}: no lesson {lid}`)
 					end
 				end
@@ -943,7 +1221,7 @@ function lessons.check(tree: Tree): { string }
 				end
 			end
 			for _, lid in e.lessons do
-				if not tree.lessons[skillsLib.movedId(lid)] then
+				if not tree.lessons[skillsLib.movedId(lid)] and not retired(key, item.id, lid) then
 					add(`{key}: no lesson {lid}`)
 				end
 			end
@@ -1010,8 +1288,6 @@ function lessons.index(chosen: { Lesson }, sources: { [string]: { string } }): s
 	end
 	return table.concat(out)
 end
-
-local ITEM = "^[fdcR]%d%d%d%d$"
 
 local function dirs(path: string): { string }
 	if not fs.isDir(path) then
@@ -1129,6 +1405,13 @@ function lessons.load(root: string): Tree
 	table.sort(tree.items, function(a, b)
 		return a.id < b.id
 	end)
+	-- c0455: the ledger and the legacy list are read when they are there; a tree with neither reads as empty
+	if fs.isFile(`{root}/{lessons.LEDGER_PATH}`) then
+		tree.ledger = fs.readFile(`{root}/{lessons.LEDGER_PATH}`)
+	end
+	if fs.isFile(`{root}/{lessons.LEGACY_PATH}`) then
+		tree.legacy = fs.readFile(`{root}/{lessons.LEGACY_PATH}`)
+	end
 	return tree
 end
 
@@ -1173,7 +1456,7 @@ local function ledgerLine(
 	end
 	local entry = lessons.parseHarvest("x", line)[1]
 	local head, ids
-	if entry and entry.note then
+	if entry and entry.note and not entry.oneOff then
 		head, ids = string.match(line, "^(%- note .*: )([^:]*)$")
 	elseif entry and not entry.oneOff then
 		head, ids = string.match(line, "^(%- %S+ F%d+[^:]*:%s*)(.*)$")

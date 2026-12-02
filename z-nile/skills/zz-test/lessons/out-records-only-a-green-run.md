@@ -11,3 +11,5 @@ check: Does a check.sh that runs a spec once and looks up each criterion's cases
 **How to apply:** in a check.sh that reads the record, make the miss message say that the run had a red case, and to read its FAIL lines above. In a mutation check, read the runner's FAIL lines for the killing case, not the check.sh summary. c0329 is the fix.
 
 **Note (c0251's prep, 2026-11-15):** a check.sh that chains its `fixtureSpec … --run` calls with `&&` stops at the first red spec. Every criterion of each later spec then reads "did not run", hiding which specs pass. Run every spec, combine the results afterwards, and let each criterion read its own record.
+
+**Note (c0460):** For tickets carrying `Mutants: mutants.md`, this question applies to `mutants.md`, written against the built code in `zz-execute` Phase 2 and audited in `zz-review` Code mode.

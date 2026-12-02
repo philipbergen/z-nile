@@ -17,7 +17,8 @@ export type Loop = { line: number, header: string, advances: boolean, scansText:
 export type Allowed = { loop: string, why: string, sweep: (string | boolean)? }
 
 -- the lesson every problem names, and the fix
-local LESSON = "zz-arch/scanning-loops-advance"
+local LESSON =
+	"zz-arch/scanning-loops-advance, a retired lesson (z-nile/skills/graduated.tsv): git log -p -- z-nile/skills/zz-arch/lessons/scanning-loops-advance.md"
 local FIX =
 	"step its position by a literal at the loop's top level, or through scan.advance(i, next), or list the loop in z-nile/tests/lib/loops.luau with why it ends"
 

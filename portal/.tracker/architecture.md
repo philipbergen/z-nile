@@ -7,10 +7,10 @@ No code yet: c0184 scaffolds this home and c0185 gates code shared across homes.
 ### Carousel and Card (f0205)
 The game carousel, the portal's one screen: one card per game, scrolled by key, wheel, swipe and shoulder.
 - `src/shared/Logic/Carousel` (a leaf): which card is in front, how the inputs move the row, and where each card sits.
-- `src/shared/Logic/Card` (a leaf): what a card shows: the price badge for a game's state (the arcade's Prices words), the states the server sends and the client's read of them, the card's regions and the preview's turn.
+- `src/shared/Logic/Card` (a leaf): what a card shows: the price badge for a game's state (the arcade's Prices words) and its per-player free-game countdown (`f0207`), the states the server sends and the client's read of them, the card's regions and the preview's turn.
 - `src/shared/Games.luau`: one entry per game (its paid-play name and title, its place, its tagline, its preview's parts). A new game is one entry.
-- `src/server/Cards.luau`: which places are published (Places) and each player's free starts (Wallet), sent to that player on each ask over `ReplicatedStorage.Remotes.Cards`.
-- `src/client/CarouselView.luau`: the screen, its inputs, and the seams the rest of the portal plugs into: `onPlay`, `focused`, `card` (its `Buttons` and `Boards` slots).
+- `src/server/Cards.luau`: which places are published (Places) and each player's free starts and countdowns (Wallet, PaidPlay; `f0207`), sent to that player on each ask over `ReplicatedStorage.Remotes.Cards`.
+- `src/client/CarouselView.luau`: the screen, its inputs, local free-game countdown ticking (`f0207`), and the seams the rest of the portal plugs into: `onPlay`, `focused`, `card` (its `Buttons` and `Boards` slots).
 
 ### Play buttons (f0208)
 The card's play buttons: PLAY, ARENA on Snake, 2 PLAYERS on Invaders and Asteroids; the purchase, the entitlement and the teleport.
@@ -28,11 +28,17 @@ Each card's hiscores, read within the DataStore budget (the arcade's E3).
 - `src/server/BoardRelay.luau`: serves each title's arcade `Boards` on a server-only relay and answers the clients' asks over `ReplicatedStorage.Remotes.Boards` with (title, board id, rows, rank, status, best).
 - `src/client/BoardsView.luau`: the tabs, rows and best line in every card's `Boards` slot (CarouselView's `card`), one tab for every card, asking for every card's board on it.
 
+### Start level picker (f0396)
+Pickman's start-level picker on its portal card (f0148's rule: shown only when stored best is 2 or more, starting on the best, stepping within 1..best; server validates and writes the choice to Pickman's DataStore before teleport).
+- `src/shared/Logic/StartLevel` (a leaf): the `PickmanBest` DataStore record decode/validation/choice rules matching Pickman's `Best`, the picker view state and stepping, the picker's keyboard/gamepad keys, button label and `Buttons` slot layout (`◀ | PLAY LEVEL n | ▶`).
+- `src/server/PickmanBests.luau`: reads each joining player's `PickmanBest` record into the `PickmanBest` player attribute, and writes the validated start level via `UpdateAsync` before a Pickman teleport (`Plays.luau` calls it).
+- `src/client/LevelPicker.luau`: the `◀` and `▶` buttons in Pickman's `Buttons` slot, keyboard/gamepad stepping (`PortalStartLevel`), and the chosen level seam that `PlayButtons.luau` reads and sends.
+
 ## Allowed dependencies
 
 One `Consumer -> Provider` per line.
 
 ```deps
-# Carousel and Card are leaves; so are Pairing and Arena
+# Carousel, Card, Pairing, Arena, Board and StartLevel are leaves
 Play -> Card
 ```

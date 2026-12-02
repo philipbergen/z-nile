@@ -129,7 +129,9 @@ return t.spec("c0117 docs", function(it)
 		at(ze, "After a fix on a lower layer, `./zn finish`", "zz-execute Phase 2B")
 		at(ze, "`./zn done` already landed the stack", "zz-execute Phase 6")
 		for _, name in fs.readDir(`{TOP}/z-nile/skills`) do
-			if fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`) then
+			if
+				fs.isDir(`{TOP}/z-nile/skills/{name}`) and fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`)
+			then
 				absent(skill(name), "on **Opus 5.5**", name)
 				absent(skill(name), "on Opus 5.5", name)
 			end

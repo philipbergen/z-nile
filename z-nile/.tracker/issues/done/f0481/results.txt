@@ -1,0 +1,172 @@
+z-nile/.tracker/issues/active/f0481/acceptance/live-notify.spec.luau
+	logs missing notify.toml once, logs non-https once, and never rebuilds facts
+	ignores units pokes and non-poke events without touching notify config
+z-nile/.tracker/issues/active/f0481/acceptance/live-page-notify.spec.luau
+	passes all page notification and refresh-sentence assertions in node
+z-nile/.tracker/issues/active/f0481/acceptance/refresh-approvals.spec.luau
+	writes approvals.json across projects on board and sync, pokes approvals then themes, and skips unchanged
+z-nile/tests/acceptance/d0383/watch-net-kick.spec.luau
+	a kick from a raft's worktree runs the net in the main checkout's standing worktree
+	a second kick, from the main checkout, adds no second worktree on the branch and shares no file
+	nothing of the kick's state is in the environment its net's suite runs in
+	the log outlives the raft worktree that kicked the net
+	a kick with no watch-net worktree yet has created it in the main checkout when it returns
+	a kick returns once the net has its worktree, while the net's suite still runs
+	a net that fails before it has its worktree: its line on stderr, a non-zero exit, from each kick's own files
+	a net whose start passes its own limit exits with one line, and the kick reports it
+	a kick whose own backstop passes first fails with a line, and leaves the net to its limit
+	a net killed before it has its worktree is detected, not waited for
+z-nile/tests/acceptance/d0383/watch-net-lock.spec.luau
+	the lock is held by the process that wrote it, and by no other that has its pid
+	the net's start id is the spec runner's: one script, and it reads a live process
+	a rerun runs again only while rounds remain
+	the kick's files are named by kick, and old kicks' files are pruned by id
+	what the kick knows of its net: the marker wins, then the exit, then whether the shell lives
+	two kicks close together never run two suites at once, and the request is honoured exactly once
+	a lock whose holder is gone, or whose pid another process has, is taken over
+z-nile/tests/acceptance/d0383/watch-net-reaper.spec.luau
+	the net's group shell is recognised by the exact script the kick runs
+	a net two minutes after its kick, with its whole tree, is not a leak
+	the same tree one second short of the net's own limit is kept, one second past it is stopped
+	the same tree under any other command is still an orphan, and is listed once, at its root
+	an ordinary orphan of the same age beside the net is listed, the net's tree is not
+	a process that merely sits below a net's group shell is exempt only through it
+z-nile/tests/acceptance/d0383/watch-net-stale.spec.luau
+	the rule: stale only when the newest source commit is more than the limit past the pass
+	the limit is 24 hours
+	the pass is the newest commit whose subject is exactly the pass subject, by committer time and sha
+	newer means a commit that changes something outside the tracker folders
+	main's history decides: no pass commit, tracker-only days, a source commit at the limit minus and plus a minute
+	a source commit 24 h plus a minute after the pass is stale: the line, on the kick's stdout and in the board
+	the limit is one constant: the board calls watchcmd.noPassLine and never the pure rule with a limit of its own
+z-nile/tests/tooling/app-cli.spec.luau
+	prints one loopback URL, serves the page and the registered worker, and prints the same URL again
+	serves /api/approvals from the facts file in its state folder, and says so when there is none
+	serves /api/themes from the facts file in its state folder, and says so when there is none
+	opens no port for a daemon that a write op starts
+	refuses with the path when the page is missing
+	takes the user's --page=FILE as it is, and never appends a second page
+	--open hands the URL to the system opener (open on macOS, xdg-open elsewhere) and plain app opens nothing
+	runs the data layer against a stub page (node): rendering, escaping, file:, missing names
+z-nile/tests/tooling/app-links.spec.luau
+	links ids, shows the detail view, keeps the reader's place and fetches only what changed (node)
+z-nile/tests/tooling/app-md.spec.luau
+	renders every construct, refuses every hostile one and meets contrast (node)
+	renders the frozen copy of three real tickets word for word, code blocks exact (node)
+	links the ids of the frozen real tickets against the frozen real index: the counts equal the oracle's and the frozen ones (node)
+z-nile/tests/tooling/approval-facts.spec.luau
+	orders themes as tributaries.toml does, rafts bottom first and tickets as queued
+	leaves out what is still being worked, and says no theme when nothing waits
+	pins what the encoder writes for an empty list: the Go reader accepts that form (f0437 empty lists)
+	carries each ticket's idea, design, guesses, reviews, cost and links
+	carries the contract hash and the scope of the queue (f0437 review 1, 3)
+	carries every section whole and cuts only past the hard cap, on a character boundary, saying so (f0437 step 6, G40)
+	reads one ticket's five sections whole, the design cut at its ### parts (f0437 step 6, G40)
+	drops only a comment that is exactly a template comment with no placeholder, counts it, and shows every other (f0437 step 6, G41, review F3)
+	never touches a comment inside fenced code (review F3)
+	does not split the Design section at ### lines inside a fence (review F12)
+	says when a section ends at a heading inside a code block, and how many lines are outside (review F6)
+	what is inside code is one description: the engine and the page agree on a shared table of cases (review N5)
+	a guess's texts are capped like every other text (verification round)
+	the facts are version 2 and an older file's units are still read (review F4)
+	one cap, counted in characters the same way, the notice inside it (review minor)
+	keeps two projects' same-named themes apart, and a raft's own tributary wins (f0437 review 6)
+	cuts the Design section into its headed parts, short
+	a raft names every theme it belongs to (its own and its members'), and a theme its project (f0437 round 2)
+	reads the units that wait from the approval facts text, and nothing from a bad one
+z-nile/tests/tooling/approve-walk.spec.luau
+	sets up two stacked rafts, a raftless ticket and a draft
+	--queue writes the run for a raft and the stack under it, bottom first, and nothing outside the run folder
+	--queue also writes the facts the app's Approvals view reads, bottom of the stack first (f0437)
+	a fenced run (the live layer off) without ZN_LIVE_DIR writes no facts, and a scoped queue says its scope (f0437 review 3, 4)
+	a checkout behind origin/main is refused, and after a sync the brief carries the new guess
+	a local contract that cannot be built is named; a prep worktree's place gets only 'walk from'
+	a raft alone lists its own tickets; --walk lists one; no scope lists the project, with the draft still being worked
+	--ruling writes one row with no terminal, only into the run's rulings.tsv
+	every recording form is refused without a terminal, under ZN_DISPATCH and inside a session, with the way out
+	an agy session (ANTIGRAVITY_AGENT alone) on a terminal: --apply is refused and records nothing
+	--apply records only for a y at the terminal, with the owner's walkthrough in the row
+	any answer but y records nothing, and the ruling waits for a later --apply
+	the prompt is one line, at most 5 guesses cut to 80 characters, and a pointer to the rest
+	a change ruling is shown, plainly not applied, and shown again by the next --apply
+	a hand-made run is refused: no queue.tsv, or a ticket that does not wait now
+	an approval that is already there is counted as already approved, not as approved
+	an approval is refused when the design changed since it was walked, naming the part
+	refuses a CLI it cannot start interactively and names the --queue path
+	the walk form refuses a missing [roles.approve] and a CLI it cannot start interactively, naming the role
+	a CLI that exits with an error still offers --apply for the rulings it wrote, asking first
+	the walk form starts the CLI that [roles.approve] names, with the session variable, then applies
+	the repository's .models.toml names [roles.approve] as claude on claude-opus-5-5
+	--queue makes the themes facts again, with the approval time of the queue just made (f0437 round 2)
+	a facts file that cannot be written removes the old one and says so (f0437 review 2)
+z-nile/tests/tooling/live-autostart.spec.luau
+	a daemon started inside ./zn run --time 5 outlives it, is no leak, and exits by itself when idle
+	ten clients writing at once with no daemon end with one daemon and ten replies
+	with no binary and no Go every op exits 3 naming SETUP.md, in well under a second
+	an older Go exits 3 naming the version, and a missing ZN_LIVE_BIN exits 3
+	a built binary keeps working when Go is gone and a source is newer
+	a missing binary is built on the first op, and rebuilt only when a Go source is newer
+	a failed rebuild is tried once per source change, says one line, and keeps the existing binary
+	out=$(./zn live register ...) returns at once: the daemon holds none of the caller's pipes
+z-nile/tests/tooling/live-cli.spec.luau
+	AC14: two claims of one unit started together, 20 times, give one exit 0 and one exit 1 naming the winner
+	AC15: a wait started before another worker's release exits 0 printing that release's seq; with nothing it exits 75
+	AC16: a killed worker's claim is released (lost) and removed, and another worker takes the unit
+	AC17: the first write op starts a daemon, a read op with none exits 3 and starts none, status names the daemon
+	AC18: an op from a second worktree of the fixture repository answers from the same daemon
+	F8: run from another repository or from /, ./zn live serves its own checkout's state, never the caller's
+	F5: a worktree whose .git file holds a relative gitdir leads to its main checkout, from / and from inside
+z-nile/tests/tooling/live-runner-build.spec.luau
+	wanted: only an unguarded z-nile run with Go sources
+	guardedRun: a spec process is inside a guarded run
+	builds when the binary is missing, leaves a current one alone, rebuilds after a source changes
+	with no Go, or no sources, nothing is built and nothing fails
+z-nile/tests/tooling/livecall.spec.luau
+	with no binary every function answers unavailable at once
+	a binary that exits 3, prints junk, prints JSON, or dies mid-call gives a result and no error
+	the real binary with a stopped daemon: the call ends unavailable within its budget
+	under the check fence a tracker command reaches no default state directory: no daemon, no directory
+	a poke reason is cleaned and cut to 500 bytes at a character boundary
+	an exit 1 with no JSON line is not a refusal: it is unavailable
+	an agent's markers do not stop the start of a daemon; ZN_LIVE_NO_START=1, set by a person or a wrapper, does
+	emit and poke pass sorted flags and leave empty fields out
+	with the real daemon: run, snapshot and poke answer, and the binary is found by ZN_LIVE_BIN
+	an exit code nobody defined is answered as unavailable, and a descendant holding stdout cannot block
+	a binary that cannot be started, or is a folder, still gives a result
+	emit rounds numbers to integers and ignores a field that is not an event field, saying so
+z-nile/tests/tooling/theme-write.spec.luau
+	counts each unit once per theme it belongs to, by the one rule
+	writes themes.json beside the approval facts, atomically, and reads the units that wait from them
+	with the live layer off and no folder named, the refresh writes nothing under the checkout's own .cache
+	the board refresh writes the facts to a named folder, and writes nothing when the live layer is off and none is named
+	a write replaces the file and never writes through a link left at its path
+	the board counts a raft's and a ticket's questions.md as waiting on the owner
+	a written file wakes the daemon with the reason themes
+	./zn sync in the main checkout writes the facts to a named folder, like the board command
+	a write that fails leaves the earlier facts alone and the refresh still returns
+	the board's per-theme counts equal the themes facts' counts, phase by phase (f0437 round 2: one fact per unit)
+	./zn board in a worktree writes no themes file: only the main checkout's tracker is the app's
+	a claimed unit's day is the commit that wrote the status line, and a raft claimed through members takes the oldest
+	board and sync refresh unscoped approvals.json first, skip unchanged, preserve on error, and respect themesAfter
+z-nile/tests/tooling/tributary-source.spec.luau
+	new raft writes it when every member agrees and leaves it empty when they differ
+z-nile/tests/tooling/units-write.spec.luau
+	writes units.json, and writes nothing when the body is the same (the time and the commit do not count)
+	a write replaces the file and never writes through a link left at its path
+	a link left at the path is replaced even when the file it points to says the same
+	a file that is not a regular file or not valid is replaced, never trusted for the skip
+	the board refresh writes the index in the main checkout, wakes the daemon once, and not again when nothing changed
+	a withdrawn ticket is found in the history: its stub carries the date and the subject of the commit that removed it
+	the preview leaves out the template's own comments: the refresh reads the checkout's templates
+	a branch's tracker is not the app's: a refresh from a worktree writes nothing, even with ZN_LIVE_DIR set
+	a write that fails leaves the earlier index alone and the refresh still returns
+	with the live layer off and no folder named, the refresh writes nothing under the checkout's own .cache
+	an unchanged refresh builds nothing: the cheap signature of the inputs is checked first
+	a deleted path outside a .tracker folder mints no stub, and a renumbered id says where it went
+z-nile/tests/tooling/work-theme-cli.spec.luau
+	a theme takes what its tickets depend on, from the bottom, wherever it lives
+	a theme leaves another theme's unrelated tickets alone
+	an unknown tributary is refused, naming the valid ones
+	work <tributary> prints the skill and names the theme to pass on
+	a theme and --one do not go together
+	without a theme the pick is as before: what unblocks the most

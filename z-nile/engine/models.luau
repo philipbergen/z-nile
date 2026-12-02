@@ -1315,7 +1315,7 @@ function models.activityFor(skill: string, mode: string?): string?
 end
 
 -- The levels an activity sets: each of the three, or `all` for a one-setting activity.
-local function levelsOf(activity: string): { string }
+function models.levelsOf(activity: string): { string }
 	return if ONE_SETTING[activity] then { "all" } else rounds.LEVELS
 end
 
@@ -1599,7 +1599,7 @@ local function mergeNew(layers: { Layer }): Config
 			end
 		end
 		cfg.activities[act] = { maxTokens = raw.max_tokens, settings = settings }
-		for _, lvl in levelsOf(act) do
+		for _, lvl in models.levelsOf(act) do
 			if settings[lvl] == nil and settings.all == nil then
 				error(`{at(actAt[act])}: activities.{act} has no setting for {lvl}`, 0)
 			end
@@ -1614,7 +1614,7 @@ local function mergeNew(layers: { Layer }): Config
 		return src[if ONE_SETTING[act] then "all" else lvl] or src.all or last
 	end
 	for _, act in models.ACTIVITIES do
-		for _, lvl in levelsOf(act) do
+		for _, lvl in models.levelsOf(act) do
 			local setting = settingAt(cfg, act, if lvl == "all" then "normal" else lvl) :: Setting
 			local delivered = false
 			for _, cli in models.CLIS do

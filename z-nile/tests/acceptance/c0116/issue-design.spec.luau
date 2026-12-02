@@ -100,6 +100,8 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 		-- design ready, then the carried move: nothing published, the local document prepared, raft: still empty
 		local path = `{dir}/{id}.md`
 		local text = fs.readFile(path)
+		-- c0470 override: f0461 refuses the template's Overrides placeholder at status prepared
+		text = (string.gsub(text, "\nOverrides: [^\n]*", "\nOverrides: none", 1))
 		local s, e = string.find(text, "\ndesign: draft\n", 1, true)
 		assert(s and e, "design: line")
 		fs.writeFile(path, string.sub(text, 1, s) .. "design: ready\n" .. string.sub(text, e + 1))
@@ -108,16 +110,18 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 		t.expect(fixture.git(f.origin, { "rev-parse", "main" })).toBe(mid)
 		t.expect(string.match(fs.readFile(path), "\nstatus: prepared%-%a+%-%a+%-%a+\n") ~= nil).toBe(true)
 		t.expect(string.match(fs.readFile(path), "\nraft: *\n") ~= nil).toBe(true)
-		-- once that lands, ready refuses the raftless issue and names z-raft
+		-- c0468 override: once that lands, the issue is prepared on origin/main with no raft (ready's z-raft refusal is retired)
 		fixture.git(wt, { "add", "-A" })
 		fixture.git(wt, { "commit", "-q", "-m", `tracker: prep {id}` })
 		fixture.git(wt, { "fetch", "-q", "origin" })
 		fixture.git(wt, { "merge", "-q", "--no-edit", "origin/main" })
 		fixture.git(wt, { "push", "-q", "origin", "HEAD:main" })
 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
-		local ready = trackerfix.tr(f, f.main, { "ready", id })
-		t.expect(ready.ok).toBe(false)
-		t.expect(has(ready.stderr, `{id} has no raft: z-raft makes one`)).toBe(true)
+		t.expect(trackerfix.trOk(f, f.main, { "status", id })).toBe("prepared")
+		t.expect(
+			string.match(fs.readFile(`{f.main}/pickman/.tracker/issues/{id}/{id}.md`), "\nraft: *\n") ~= nil
+		)
+			.toBe(true)
 	end)
 
 	it(

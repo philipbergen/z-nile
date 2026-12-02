@@ -242,11 +242,3 @@ func TestDefaultDirectoryIsDecidedByItsRealPath(t *testing.T) {
 		t.Fatalf("a named directory's socket %s is not in the starter's TMPDIR %s", ptr, r.tmp)
 	}
 }
-
-// C: the daemon keeps TZ (a start time written in the caller's zone is read in it) and nothing outside the allowlist.
-func TestDaemonEnvKeepsTZ(t *testing.T) {
-	got := daemonEnv([]string{"TZ=Asia/Kolkata", "CLAUDECODE=1", "PATH=/bin", "LC_ALL=C", "TMPDIR=/x", "ZN_WORKER=w"})
-	if strings.Join(got, " ") != "TZ=Asia/Kolkata PATH=/bin LC_ALL=C" {
-		t.Fatalf("%v", got)
-	}
-}

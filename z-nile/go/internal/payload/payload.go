@@ -20,22 +20,34 @@ import (
 // Marker is the file whose presence says an extracted folder is complete.
 const Marker = ".ok"
 
-// Payload is the embedded runtime: the platform's Lune binary, the engine tar and the content id naming them.
+// Payload is the embedded runtime: the platform's Lune binary, the engine tar, the optional app tar, and the content id naming them.
 type Payload struct {
-	Lune  []byte
-	Tar   []byte
-	ID    string // the content id of Lune and Tar, computed from the bytes
-	Kind  string // the pin kind of the Lune ("zip" or "bin"), as the build recorded it
-	Dirty bool   // the build packed uncommitted edits
+	Lune   []byte
+	Tar    []byte
+	AppTar []byte
+	ID     string // the content id of Lune, Tar and AppTar, computed from the bytes
+	Kind   string // the pin kind of the Lune ("zip" or "bin"), as the build recorded it
+	Dirty  bool   // the build packed uncommitted edits
 
 	luneSum [32]byte // the sha256 of Lune when New computed it for the id; zero otherwise
+}
+
+// AppRoot returns the root directory holding the extracted z-nile/app web assets for an extracted payload directory.
+func (p Payload) AppRoot(extractedDir string) string {
+	return filepath.Join(extractedDir, "app")
 }
 
 // New builds the Payload of the embedded bytes. The id is computed here from the bytes; meta is the build's small text
 // file ("kind zip|bin" and, for a build from a tree with uncommitted edits, "dirty 1").
 func New(lune, tarBytes []byte, meta string) Payload {
+	return NewWithApp(lune, tarBytes, nil, meta)
+}
+
+// NewWithApp builds a Payload carrying both engine.tar and app.tar bytes.
+func NewWithApp(lune, tarBytes, appTarBytes []byte, meta string) Payload {
 	l, t := sha256.Sum256(lune), sha256.Sum256(tarBytes)
-	p := Payload{Lune: lune, Tar: tarBytes, ID: idOf(l, t), Kind: "unknown", luneSum: l}
+	id := idOf(l, t, appTarBytes)
+	p := Payload{Lune: lune, Tar: tarBytes, AppTar: appTarBytes, ID: id, Kind: "unknown", luneSum: l}
 	for _, line := range strings.Split(meta, "\n") {
 		k, v, _ := strings.Cut(strings.TrimSpace(line), " ")
 		switch k {
@@ -65,12 +77,26 @@ func (p Payload) luneDigest() [32]byte {
 // ID is the content id of a Lune and an engine tar: the first 16 hex digits of the sha256 of both digests, so a changed
 // byte in either gives another id (and another cache folder).
 func ID(lune, tarBytes []byte) string {
-	return idOf(sha256.Sum256(lune), sha256.Sum256(tarBytes))
+	return idOf(sha256.Sum256(lune), sha256.Sum256(tarBytes), nil)
 }
 
-func idOf(l, t [32]byte) string {
-	h := sha256.Sum256(append(l[:], t[:]...))
+func idOf(l, t [32]byte, appTar []byte) string {
+	buf := append(l[:], t[:]...)
+	if len(appTar) > 0 {
+		a := sha256.Sum256(appTar)
+		buf = append(buf, a[:]...)
+	}
+	h := sha256.Sum256(buf)
 	return hex.EncodeToString(h[:])[:16]
+}
+
+// PackFiles packs the tracked files under relPaths from root into a deterministic tar byte slice.
+func PackFiles(root string, relPaths []string) ([]byte, error) {
+	var buf bytes.Buffer
+	if _, err := Pack(root, relPaths, &buf); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 // Pack writes a deterministic tar of the files git tracks under the given paths (relative to root, which is a git
@@ -286,30 +312,41 @@ func lay(tmp string, p Payload) error {
 	if err := writeFile(filepath.Join(tmp, "bin", "lune"), p.Lune, 0o700); err != nil {
 		return err
 	}
-	err := eachEntry(p, func(name string, h *tar.Header, r io.Reader) error {
-		target := filepath.Join(tmp, filepath.FromSlash(name))
-		if h.Typeflag == tar.TypeDir {
-			return mkdir700AllQ(target)
-		}
-		if err := mkdir700AllQ(filepath.Dir(target)); err != nil {
-			return err
-		}
-		f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, permOf(h))
-		if err != nil {
-			return err
-		}
-		if _, err := io.Copy(f, r); err != nil {
-			f.Close()
-			return err
-		}
-		if err := f.Chmod(permOf(h)); err != nil { // a umask must not change the mode the comparison expects
-			f.Close()
-			return err
-		}
-		return f.Close()
-	})
-	if err != nil {
+	layTar := func(tarBytes []byte, prefix, label string) error {
+		return eachTarEntry(tarBytes, label, func(name string, h *tar.Header, r io.Reader) error {
+			rel := name
+			if prefix != "" {
+				rel = path.Join(prefix, name)
+			}
+			target := filepath.Join(tmp, filepath.FromSlash(rel))
+			if h.Typeflag == tar.TypeDir {
+				return mkdir700AllQ(target)
+			}
+			if err := mkdir700AllQ(filepath.Dir(target)); err != nil {
+				return err
+			}
+			f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, permOf(h))
+			if err != nil {
+				return err
+			}
+			if _, err := io.Copy(f, r); err != nil {
+				f.Close()
+				return err
+			}
+			if err := f.Chmod(permOf(h)); err != nil { // a umask must not change the mode the comparison expects
+				f.Close()
+				return err
+			}
+			return f.Close()
+		})
+	}
+	if err := layTar(p.Tar, "", "engine tar"); err != nil {
 		return err
+	}
+	if len(p.AppTar) > 0 {
+		if err := layTar(p.AppTar, "app", "app tar"); err != nil {
+			return err
+		}
 	}
 	return writeFile(filepath.Join(tmp, Marker), []byte(p.ID+"\n"), 0o600)
 }

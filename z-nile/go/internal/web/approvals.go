@@ -201,3 +201,71 @@ func (h *Handler) approvals(w http.ResponseWriter, r *http.Request) {
 	view, tag := h.readFacts()
 	serveFacts(w, r, view, tag)
 }
+
+// WaitingItem is one item waiting for the owner (an approval or a blocking question).
+type WaitingItem struct {
+	Key   string
+	ID    string
+	Title string
+	What  string
+}
+
+func hasControlChar(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+// CollectWaiting reads approvalsPath and themesPath and returns unique waiting items in order.
+func CollectWaiting(approvalsPath, themesPath string) []WaitingItem {
+	var out []WaitingItem
+	seen := map[string]bool{}
+	apView, _ := (&Handler{FactsPath: approvalsPath}).readFacts()
+	if apView.State == "ok" && apView.Facts != nil {
+		for _, th := range apView.Facts.Themes {
+			for _, rf := range th.Rafts {
+				for _, tk := range rf.Tickets {
+					if tk.ID == "" || hasControlChar(tk.ID) {
+						continue
+					}
+					hash := tk.Hash
+					if hash == "" {
+						hash = "-"
+					} else if hasControlChar(hash) {
+						continue
+					}
+					key := tk.ID + ":" + hash
+					if seen[key] {
+						continue
+					}
+					seen[key] = true
+					what := tk.Why
+					if what == "" {
+						what = "waiting for approval"
+					}
+					out = append(out, WaitingItem{Key: key, ID: tk.ID, Title: tk.Title, What: what})
+				}
+			}
+		}
+	}
+	thView, _ := (&Handler{ThemesPath: themesPath}).readThemes()
+	if thView.State == "ok" && thView.Facts != nil {
+		for _, th := range thView.Facts.Themes {
+			for _, u := range th.Units {
+				if u.Phase != "owner" || u.ID == "" || hasControlChar(u.ID) {
+					continue
+				}
+				key := u.ID + ":question"
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				out = append(out, WaitingItem{Key: key, ID: u.ID, Title: u.Title, What: "waiting on you (questions.md)"})
+			}
+		}
+	}
+	return out
+}

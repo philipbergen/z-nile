@@ -1,0 +1,19 @@
+z-nile/tests/acceptance/f0399/land.spec.luau
+	guess writes guesses.md, numbers the next one, commits nothing, and refuses the main checkout, a bad step and an empty field
+	guesses prints each member's guesses with its approval state, and --check fails on a malformed file
+	approve --publish publishes an approval of a backlog issue that has guesses
+	ready accepts a raft with an unapproved member and records Lands: approved in its ready commit, leaving the raft document as it was
+	ready under ZN_DISPATCH refuses a member with no approval and records nothing
+	ready refuses an approved member whose design changed and accepts one whose guesses alone changed
+	finish on a lands raft goes on and names the unapproved member
+	done on a lands raft lands nothing and names every member whose approval does not hold
+	a design edited on the layer after its approval makes done wait, naming design
+	a pushed guess that is removed is refused by finish and done
+	approve for an active issue runs only on the top layer and pushes it, the layer is still finished, and a later guess makes done wait again, naming guesses
+	done lands the raft once every approval holds, with approval.md and guesses.md in done/
+	a raft whose ready commit has no Lands: trailer finishes and lands by today's approval rule
+	a Guessed bullet passes status prepared, ready and approve, and still stops status preparing
+	a Guessed line naming no guess, or one that does not exist, is refused by status prepared and by ready
+	work next reads the issue facts: draft for a challenged issue, rafting for a prepared one, and wait for a built raft that is not approved
+	work next records the session that carries an item, and an unnamed call from another session does not resume it
+	the usage text lists guess, guesses, ready --on and the issue id for work

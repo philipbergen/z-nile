@@ -94,6 +94,9 @@ function sel.forces(rules: Rules, path: string): ("all" | string)?
 			return "all"
 		end
 	end
+	if string.sub(path, 1, 8) == ".agents/" or string.sub(path, 1, 8) == ".claude/" then
+		return TOOLING
+	end
 	local h = homeOf(rules.homes, path)
 	if h and h.prefix ~= "" then
 		for _, pat in HOME_FULL do

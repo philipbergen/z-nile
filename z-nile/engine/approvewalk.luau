@@ -19,6 +19,7 @@ local livecall = require("./livecall")
 local models = require("./models")
 local process = require("@lune/process")
 local rounds = require("./rounds")
+local serde = require("@lune/serde")
 local sh = require("../lib/sh")
 local spend = require("./spend")
 local stdio = require("@lune/stdio")
@@ -370,7 +371,7 @@ end
 -- What waits in the scope, the bottom of a stack first. `scope` is a raft id, a ticket id (`--walk`) or "" (the
 -- folder's project). Refuses (exits) when this checkout's copy of a waiting ticket is not the copy the approval will
 -- record, so the owner is never shown one design and the approval recorded on another.
-local function gather(scope: string, ctx: Ctx): Gathered
+local function gather(scope: string, ctx: Ctx, opts: { allowPlaceDiff: boolean? }?): Gathered
 	if ctx.hasOrigin() then
 		sh.run("git", { "fetch", "-q", "origin", "main" })
 	end
@@ -448,18 +449,20 @@ local function gather(scope: string, ctx: Ctx): Gathered
 		if f then
 			byId[i.item.id] = f
 			if f.verdict.state == "waits" then
-				local mine = approveplace.inTree(top, i.item.id)
-				if mine and mine.hash == nil then
-					local _, _, why = approvalLib.collect(top, i.item)
-					ctx.fail(
-						`{i.item.id}: this checkout's copy of the contract cannot be built: {why or "unknown"}`
-					)
-				end
-				if mine and mine.hash ~= f.copy.hash then
-					local way = if f.where
-						then `walk from {f.place}`
-						else `run ./zn sync, or walk from {f.place}`
-					ctx.fail(`{i.item.id}: this checkout's copy differs from {f.place}: {way}`)
+				if not (opts and opts.allowPlaceDiff) then
+					local mine = approveplace.inTree(top, i.item.id)
+					if mine and mine.hash == nil then
+						local _, _, why = approvalLib.collect(top, i.item)
+						ctx.fail(
+							`{i.item.id}: this checkout's copy of the contract cannot be built: {why or "unknown"}`
+						)
+					end
+					if mine and mine.hash ~= f.copy.hash then
+						local way = if f.where
+							then `walk from {f.place}`
+							else `run ./zn sync, or walk from {f.place}`
+						ctx.fail(`{i.item.id}: this checkout's copy differs from {f.place}: {way}`)
+					end
 				end
 				table.insert(placed, { id = i.item.id, unit = i.unit, layer = layerOf[i.item.id] or 1 })
 			elseif f.verdict.state == "working" then
@@ -691,20 +694,179 @@ local function writeFacts(root: string, run: string, scope: string, g: Gathered)
 	)
 end
 
+local inThemesAfterFlag = false
+
+-- True while `themesAfter` is refreshing themes from a walkthrough `--queue` call.
+function approvewalk.inThemesAfter(): boolean
+	return inThemesAfterFlag
+end
+
 -- The themes facts hold the approval counts, so they are made again after the approval facts. Never fails the command.
 local function themesAfter(root: string, ctx: Ctx)
 	local refresh = ctx.refreshThemes
 	if refresh == nil then
 		return
 	end
+	local was = inThemesAfterFlag
+	inThemesAfterFlag = true
 	local ok, err = pcall(function(): boolean
 		refresh(root)
 		return true
 	end)
+	inThemesAfterFlag = was
 	if not ok then
 		local first = string.match(tostring(err), "[^\n]+") or "unknown"
 		stdio.ewrite(`warning: theme facts not refreshed ({first})\n`)
 	end
+end
+
+type Pair = { id: string, hash: string }
+
+local MAX_PRIOR = 8 * 1024 * 1024
+
+local function pairsOfThemes(themes: any): { Pair }?
+	if type(themes) ~= "table" then
+		return nil
+	end
+	local out: { Pair } = {}
+	for _, th in themes :: { any } do
+		if type(th) ~= "table" or type(th.rafts) ~= "table" then
+			return nil
+		end
+		for _, rf in th.rafts :: { any } do
+			if type(rf) ~= "table" or type(rf.tickets) ~= "table" then
+				return nil
+			end
+			for _, tk in rf.tickets :: { any } do
+				if type(tk) ~= "table" or type(tk.id) ~= "string" or type(tk.hash) ~= "string" then
+					return nil
+				end
+				table.insert(out, { id = tk.id, hash = tk.hash })
+			end
+		end
+	end
+	return out
+end
+
+local function priorPairs(path: string): { Pair }?
+	if sh.run("test", { "-L", path }).ok or not fs.isFile(path) then
+		return nil
+	end
+	local okRead, text = pcall(fs.readFile, path)
+	if not okRead or #text > MAX_PRIOR then
+		return nil
+	end
+	local okDec, got = pcall(serde.decode, "json" :: "json", text)
+	if not okDec or type(got) ~= "table" then
+		return nil
+	end
+	local doc = got :: { [string]: any }
+	if doc.version ~= approvalfacts.VERSION or doc.scope ~= "" then
+		return nil
+	end
+	return pairsOfThemes(doc.themes)
+end
+
+local function samePairs(a: { Pair }, b: { Pair }): boolean
+	if #a ~= #b then
+		return false
+	end
+	for i = 1, #a do
+		if a[i].id ~= b[i].id or a[i].hash ~= b[i].hash then
+			return false
+		end
+	end
+	return true
+end
+
+local function worktreesOf(root: string): { approveplace.Tree }
+	local out: { approveplace.Tree } = {}
+	local cur: approveplace.Tree? = nil
+	local r = sh.run("git", { "-C", root, "worktree", "list", "--porcelain" })
+	if not r.ok then
+		return { { path = root, branch = nil } }
+	end
+	for line in string.gmatch(r.stdout, "[^\n]+") do
+		local p = string.match(line, "^worktree (.+)$")
+		if p then
+			cur = { path = p, branch = nil }
+			table.insert(out, cur :: approveplace.Tree)
+		elseif cur then
+			local b = string.match(line, "^branch refs/heads/(.+)$")
+			if b then
+				(cur :: approveplace.Tree).branch = b
+			end
+		end
+	end
+	if #out == 0 then
+		table.insert(out, { path = root, branch = nil })
+	end
+	return out
+end
+
+-- Refreshes unscoped `approvals.json` for every project without fetching. Returns true when rewritten, false when skipped.
+function approvewalk.refreshAll(root: string): boolean
+	local dir = factsDir(root)
+	if not dir then
+		return false
+	end
+	local ctx: Ctx = {
+		fail = function(msg: string): never
+			return error(msg, 0)
+		end,
+		terminal = function(): boolean
+			return false
+		end,
+		hasOrigin = function(): boolean
+			return false
+		end,
+		worktrees = function(): { approveplace.Tree }
+			return worktreesOf(root)
+		end,
+		projectRoot = function(): string?
+			return nil
+		end,
+	}
+	local g = gather("", ctx, { allowPlaceDiff = true })
+	local facts = approvalfacts.build({
+		at = os.time(),
+		run = "",
+		scope = "",
+		themes = g.themes,
+		entries = g.facts,
+	})
+	local nextPairs = pairsOfThemes(facts.themes) :: { Pair }
+	local path = `{dir}/{approvalfacts.FILE}`
+	local existing = priorPairs(path)
+	if existing and samePairs(existing, nextPairs) then
+		return false
+	end
+	-- Encode before creating a run folder or touching the existing file, so an encode error preserves prior facts.
+	local encoded = approvalfacts.encode(facts)
+	if g.waits > 0 then
+		approverun.prune(root, os.time(), 14)
+		local run = approverun.newRun(root, os.date("!%Y%m%dT%H%M%SZ") :: string, function()
+			return math.random(0, 65535)
+		end)
+		if not run then
+			ctx.fail("approve: could not draw a free run id")
+		end
+		local failed = approverun.write(
+			root,
+			run :: string,
+			g.rows,
+			approverun.brief(run :: string, scopeText(""), g.entries, g.notes, g.drafts)
+		)
+		if failed then
+			ctx.fail(`approve: {failed}`)
+		end
+		facts.run = run :: string
+		encoded = approvalfacts.encode(facts)
+	end
+	fs.writeDir(dir)
+	sh.writeReplacing(path, encoded)
+	livecall.poke("approvals", "")
+	return true
 end
 
 local function writeRun(root: string, scope: string, ctx: Ctx): (string?, Gathered)

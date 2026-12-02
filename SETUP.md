@@ -25,7 +25,8 @@ z-nile/setup.sh
    - To upgrade a tool: `rokit add --force <owner/tool>`, then commit `rokit.toml` as a chore issue.
 3. **Lune type definitions**: `lune setup` writes them to `~/.lune/.typedefs/<version>/`.
    - `.luaurc` refers to them through the `lune` alias (`~/.lune/.typedefs/<version>/`). The version in that alias must match `rokit.toml`.
-4. **Gate**: runs `z-nile/check.sh --full`.
+4. **Diagnostics**: runs `./zn doctor` (fast, read-only, offline check of `git`, `gh`, Rokit tools, optional `go`, `.claude/`/`.agents/` parity, and `.models.toml` CLI coverage). Run `z-nile/setup.sh --doctor` or `./zn doctor` anytime to verify a host without installing tools or running the gate.
+5. **Gate**: runs `z-nile/check.sh --full`.
    - The first run downloads the Roblox type definitions for luau-lsp to `.cache/globalTypes.d.luau`. This is gitignored and fetched again if missing.
 
 ## Optional: Roblox Studio (needed for Observed criteria and playtesting)
@@ -35,7 +36,8 @@ z-nile/setup.sh
 4. The lobby place: in `pickman/`, `rojo serve lobby.project.json`, then Connect and Play: a black screen titled HISCORES with an UNAVAILABLE button, and `[pickman] lobby server started` and `[pickman] lobby client started`. To turn the button on, set the attribute `GamePlaceId` on `ServerScriptService` to the id of the game place (Studio refuses the teleport itself; it works in a published session).
 
 ## Agents on this host
-- **Claude Code**: `CLAUDE.md` imports `AGENTS.md`. The hooks in `.claude/settings.json` format and lint each `.luau` edit, and gate the Stop event.
+- **Claude Code**: `CLAUDE.md` imports `AGENTS.md`. The hooks in `.claude/settings.json` format and lint each `.luau` edit, guard Bash/Monitor calls, and reap on SessionEnd; `.claude/skills/*` links are managed by `./zn skills`.
+- **Antigravity (`agy`)**: `.agents/skills.json` (managed by `./zn skills`), `.agents/hooks.json` (the same `scripts/hooks/` guards, `PreInvocation` lint injection, and conversation-scoped `Stop` reaping), and `.agents/agents/verifier.md` (read-only sandboxed verification subagent). Verify parity with `./zn doctor --parity` or `./zn doctor`.
 - **Other agents** (Grok, Codex, …): read `AGENTS.md`. For execution, give them the prompt of a readied raft, `./zn prompt <R-id>` (`/z-ready` writes it), which is self-contained.
 - **Worktrees**: every change is made in a worktree under `.worktree/` (gitignored), never in the main checkout, which stays on `main`. Start Claude in the main checkout and run `/z-code R0010`, which enters the raft's worktree; every job starts in a worktree directory inside the repo, never outside it. The one exception is Merging's final check and `lune run scripts/cicd` in that clone, a clone outside the repo that is not a worktree. After a PR merges, the agent removes its worktree; `./zn worktree-prune`, run from the main checkout, removes the worktrees of rafts that are done on `main`.
 

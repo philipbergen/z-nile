@@ -279,7 +279,7 @@ const esc2 = eval(escLine[1]);
   check("themes: review what waits is a copyable command", T.reviewCmd() === "./zn approve --queue" && view.includes('data-copy="./zn approve --queue"') && view.includes("<code>./zn approve --queue</code>"));
   check("themes: clicking a theme goes to its approvals", view.includes('data-theme-go="alpha"') && view.includes('data-theme-go="beta"'));
   check("themes: facts age and the refreshing command are plain", /facts made/.test(view) && view.includes("./zn board") && view.includes("./zn sync"), view.slice(-900));
-  check("themes: the approval counts say where they come from", view.includes("last ./zn approve --queue"));
+  check("themes: the approval counts say where they come from", view.includes("Every board refresh") && view.includes("./zn approve --queue remakes them"));
   const noApprovals = T.view({ resp: { state: "ok", facts: Object.assign({}, facts, { approvalsAt: undefined }) }, err: null, now: 200000 });
   check("themes: unknown approval counts are not shown as zero", noApprovals.includes("no approval queue has been read yet") && noApprovals.includes("./zn approve --queue"));
   check("themes: unknown approval counts say not known, never a number", noApprovals.includes("waiting for your approval: not known yet") && !/>\d+ waiting for your approval</.test(noApprovals) && /<li><span class="sw bar-approval" aria-hidden="true"><\/span>1 waiting for your approval<\/li>/.test(view), noApprovals.slice(0, 700));

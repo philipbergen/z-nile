@@ -1,0 +1,69 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-29 22:33	2 specs	0	0	test			4.096	17.860		4.096	tokens,ai
+2026-11-29 22:33	c0460: narrow c0043 overrides for Mutants: mutants.md	6	9	build							tokens,wall,cpu,ai
+2026-11-29 22:34	1 spec	0	0	test			1.027	0.620		1.027	tokens,ai
+2026-11-29 22:36	2 specs	0	0	test			18.341	14.920		18.341	tokens,ai
+2026-11-29 22:40	2 specs	0	0	test			47.442	41.920		47.442	tokens,ai
+2026-11-29 22:36	1 run	0	0	other			0.207	0.020			tokens,ai
+2026-11-29 22:40	c0460: add mutants.luau and wire cmd.finish	414	0	build							tokens,wall,cpu,ai
+2026-11-29 22:45	20 specs	0	0	test			49.885	58.890		49.885	tokens,ai
+2026-11-29 22:42	1 run	0	0	other			0.205	0.200			tokens,ai
+2026-11-29 22:46	c0460: update template, skills, lessons, work.CODE_CHECKS, and engine.copy	100	17	build							tokens,wall,cpu,ai
+2026-11-29 22:48	1 spec	0	0	test			1.447	0.940		1.447	tokens,ai
+2026-11-29 22:48	c0460: fix strict types in mutants specs	2	2	build							tokens,wall,cpu,ai
+2026-11-29 22:53	1 spec	0	0	test			1.440	0.920		1.440	tokens,ai
+2026-11-29 22:56	20 specs	0	0	test			164.501	674.340		164.501	tokens,ai
+2026-11-29 22:57	c0460: strip Mutants line in engine.empty for clone-based fixtures	11	6	build							tokens,wall,cpu,ai
+2026-11-29 23:01	6 specs	0	0	test			117.002	124.960		117.002	tokens,ai
+2026-11-29 23:08	affected	0	0	test			231.859	1013.520		231.859	tokens,ai
+2026-11-29 23:13	1 spec	0	0	test			46.639	41.040		46.639	tokens,ai
+2026-11-29 23:21	1 spec	0	0	test			1.650	1.050		1.650	tokens,ai
+2026-11-29 23:21	1 spec	0	0	test			1.855	1.320		1.855	tokens,ai
+2026-11-29 23:22	2 specs	0	0	test			2.871	1.820		2.871	tokens,ai
+2026-11-29 23:22	static	0	0	test			15.255	86.750		15.255	tokens,ai
+2026-11-29 23:24	1 spec	0	0	test			47.331	41.710		47.331	tokens,ai
+2026-11-29 23:24	1 spec	0	0	test			1.444	1.030		1.444	tokens,ai
+2026-11-29 23:24	1 spec	0	0	test			1.654	1.190		1.654	tokens,ai
+2026-11-29 23:25	11 specs	0	0	test			9.481	8.670		9.481	tokens,ai
+2026-11-29 23:25	1 spec	0	0	test			1.835	1.300		1.835	tokens,ai
+2026-11-29 23:26	7 specs	0	0	test			56.914	137.510		56.914	tokens,ai
+2026-11-29 23:31	1 spec	0	0	test			45.865	40.300		45.865	tokens,ai
+2026-11-29 23:31	1 spec	0	0	test			1.437	0.990		1.437	tokens,ai
+2026-11-29 23:31	1 spec	0	0	test			1.663	1.170		1.663	tokens,ai
+2026-11-29 23:31	218 specs	0	0	test			4.130	23.550		4.130	tokens,ai
+2026-11-29 23:34	244 specs	0	0	test			165.150	1122.950		165.150	tokens,ai
+2026-11-29 23:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-30 04:11	1 spec	0	0	test			45.992	39.770		45.992	tokens,ai
+2026-11-30 04:11	1 spec	0	0	test			1.425	1.000		1.425	tokens,ai
+2026-11-30 04:11	1 spec	0	0	test			1.622	1.160		1.622	tokens,ai
+2026-11-30 04:14	affected	0	0	test			185.372	1182.620		185.372	tokens,ai
+2026-11-30 04:15	1 spec	0	0	test			48.935	43.020		48.935	tokens,ai
+2026-11-30 04:16	1 spec	0	0	test			1.825	1.100		1.825	tokens,ai
+2026-11-30 04:16	1 spec	0	0	test			1.827	1.210		1.827	tokens,ai
+2026-11-30 04:16	1 spec	0	0	test			1.828	1.260		1.828	tokens,ai
+2026-11-30 04:20	affected	0	0	test			208.271	1336.930		208.271	tokens,ai
+2026-11-30 04:23	6 specs	0	0	test			52.243	125.610		52.243	tokens,ai
+2026-11-30 04:23	R0181: verification log and addressed	0	0	deliver							tokens,wall,cpu,ai
+2026-11-30 04:33	1 spec	0	0	test			50.197	43.930		50.197	tokens,ai
+2026-11-30 04:35	1 spec	0	0	test			1.823	1.200		1.823	tokens,ai
+2026-11-30 04:35	1 spec	0	0	test			2.035	1.440		2.035	tokens,ai
+2026-11-30 04:38	1 spec	0	0	test			1.827	1.330		1.827	tokens,ai
+2026-11-30 04:44	affected	0	0	test			218.063	1398.800		218.063	tokens,ai
+2026-11-30 04:45	R0181: final-review-001	0	0	code-review		gemini-4-argon-high					tokens,wall,cpu,ai
+2026-11-30 04:51	1 spec	0	0	test			50.379	44.150		50.379	tokens,ai
+2026-11-30 04:55	1 spec	0	0	test			1.646	1.200		1.646	tokens,ai
+2026-11-30 04:55	1 spec	0	0	test			2.067	1.470		2.067	tokens,ai
+2026-11-30 04:57	1 spec	0	0	test			53.311	46.690		53.311	tokens,ai
+2026-11-30 04:57	1 spec	0	0	test			1.642	1.120		1.642	tokens,ai
+2026-11-30 05:05	1 spec	0	0	test			2.234	1.340		2.234	tokens,ai
+2026-11-30 05:05	R0181: repoint trace after restack	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 00:12	1 spec	0	0	test			45.928	40.120		45.928	tokens,ai
+2026-12-01 00:12	1 spec	0	0	test			1.441	0.980		1.441	tokens,ai
+2026-12-01 00:13	1 spec	0	0	test			1.424	1.130		1.424	tokens,ai
+2026-12-01 00:17	affected	0	0	test			192.560	1243.990		192.560	tokens,ai
+2026-12-01 00:18	1 spec	0	0	test			45.486	39.950		45.486	tokens,ai
+2026-12-01 00:18	1 spec	0	0	test			1.432	1.040		1.432	tokens,ai
+2026-12-01 00:18	1 spec	0	0	test			1.448	1.120		1.448	tokens,ai
+2026-12-01 00:19	1 spec	0	0	test			1.643	1.240		1.643	tokens,ai
+2026-12-01 00:24	affected	0	0	test			190.999	1276.090		190.999	tokens,ai
+2026-12-01 00:24	R0181: bind c0460	525	17	deliver	17582927	gemini-4-neon-medium					wall,cpu,ai

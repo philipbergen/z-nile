@@ -436,4 +436,122 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 			fs.removeDir(f.base)
 		end
 	)
+
+	it(
+		"board and sync refresh unscoped approvals.json first, skip unchanged, preserve on error, and respect themesAfter",
+		function()
+			local function readyDoc(id: string, title: string, raft: string, trib: string): string
+				return `---\nid: {id}\ntype: chore\ntitle: {title}\nslug: slug-{id}\nraft: {raft}\ndepends_on: []\ntributary: {trib}\nemergent: false\ndesign: ready\ncreated: 2026-11-29\nstatus: prepared-quiet-copper-falcon\n---\n\n# {id}\n\n## Problem\n{id} waits.\n\n## Solution\nApprove {id}.\n\n## Design\nDesign of {id}.\n\n## Acceptance criteria\n- AC1: holds\n\n## Test plan\nSpecs cover it.\n`
+			end
+			local check =
+				'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\ncheck "AC1: holds" true\nfinish\n'
+			local guess = "# guesses\n- G1 (design, 2026-11-29): which way. Chose: the first. Why: simpler.\n"
+			local f = trackerfix.new("theme-write-refresh-approvals", {
+				["z-nile/.tracker/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "Alpha."\n',
+				["pickman/.tracker/tributaries.toml"] = '[[tributary]]\nname = "beta"\npurpose = "Beta."\n',
+				["z-nile/.tracker/rafts/R0002/R0002.md"] = "---\nid: R0002\ntype: chore\ntitle: Raft R0002\nslug: raft-r0002\nsingle: false\nissues: [c0001]\ndesign: ready\ntributary: alpha\ncreated: 2026-11-29\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0002\n\n## Theme\nR0002 theme.\n\n## Order & dependencies\n1. c0001\n",
+			})
+			-- Add unapproved ready issues after trackerfix.new (which calls seal.stamp on seed ready issues)
+			local clone = f.other
+			fixlib.git(clone, { "pull", "-q", "--ff-only", "origin", "main" })
+			for rel, body in
+				{
+					["z-nile/.tracker/issues/c0001/c0001.md"] = readyDoc(
+						"c0001",
+						"First waiting",
+						"R0002",
+						"alpha"
+					),
+					["z-nile/.tracker/issues/c0001/check.sh"] = check,
+					["z-nile/.tracker/issues/c0001/guesses.md"] = guess,
+					["pickman/.tracker/issues/c0009/c0009.md"] = readyDoc(
+						"c0009",
+						"Second waiting",
+						"",
+						"beta"
+					),
+					["pickman/.tracker/issues/c0009/check.sh"] = check,
+					["pickman/.tracker/issues/c0009/guesses.md"] = guess,
+				}
+			do
+				local full = `{clone}/{rel}`
+				local parent = string.match(full, "^(.*)/[^/]+$") :: string
+				fs.writeDir(parent)
+				fs.writeFile(full, body :: string)
+			end
+			fixlib.git(clone, { "add", "-A" })
+			fixlib.git(clone, { "commit", "-q", "-m", "add waiting tickets" })
+			fixlib.git(clone, { "push", "-q", "origin", "HEAD:main" })
+			fixlib.exec(f.main, "git", { "pull", "-q", "--ff-only", "origin", "main" }, {})
+
+			local live = `{f.base}/livestate`
+			local log = `{f.base}/calls.log`
+			local stub = `{f.base}/znlive-stub`
+			fs.writeFile(stub, `#!/bin/sh\necho "$@" >> "{log}"\nexit 3\n`)
+			t.expect(process.exec("chmod", { "+x", stub }).ok).toBe(true)
+			local env = { ZN_LIVE = "", ZN_LIVE_BIN = stub, ZN_LIVE_DIR = live }
+			local out = `{f.base}/board.html`
+
+			local b1 = fixlib.exec(f.main, "./zn", { "board", "-O", "--out", out }, { env = env })
+			t.expect(b1.ok).toBe(true)
+			local ap1Raw = fs.readFile(`{live}/approvals.json`)
+			local ap1 = serde.decode("json" :: "json", ap1Raw)
+			local th1 = serde.decode("json" :: "json", fs.readFile(`{live}/themes.json`))
+			t.expect(ap1.scope).toBe("")
+			t.expect(th1.approvalsScope).toBe("")
+			t.expect(th1.approvalsAt).toBe(ap1.at)
+			t.expect(string.find(ap1Raw, '"c0001"', 1, true) ~= nil).toBe(true)
+			t.expect(string.find(ap1Raw, '"c0009"', 1, true) ~= nil).toBe(true)
+			local log1 = fs.readFile(log)
+			local apPos = string.find(log1, "poke --reason approvals", 1, true)
+			local thPos = string.find(log1, "poke --reason themes", 1, true)
+			t.expect(apPos ~= nil and thPos ~= nil and (apPos :: number) < (thPos :: number)).toBe(true)
+
+			-- Unchanged second board refresh writes no run and sends no approvals poke
+			local runsBefore = if fs.isDir(`{f.main}/{"." .. "cache/approve"}`)
+				then #fs.readDir(`{f.main}/{"." .. "cache/approve"}`)
+				else 0
+			fs.writeFile(log, "")
+			local b2 = fixlib.exec(f.main, "./zn", { "board", "-O", "--out", out }, { env = env })
+			t.expect(b2.ok).toBe(true)
+			t.expect(fs.readFile(`{live}/approvals.json`)).toBe(ap1Raw)
+			local runsAfter = if fs.isDir(`{f.main}/{"." .. "cache/approve"}`)
+				then #fs.readDir(`{f.main}/{"." .. "cache/approve"}`)
+				else 0
+			t.expect(runsAfter).toBe(runsBefore)
+			t.expect((string.find(fs.readFile(log), "poke --reason approvals", 1, true))).toBe(nil)
+			t.expect(string.find(fs.readFile(log), "poke --reason themes", 1, true) ~= nil).toBe(true)
+
+			-- Contract change on origin/main -> sync rewrites approvals.json and pokes approvals
+			local c1 = `{clone}/z-nile/.tracker/issues/c0001/c0001.md`
+			fs.writeFile(c1, fs.readFile(c1) .. "\nAdded detail.\n")
+			fixlib.git(clone, { "add", "-A" })
+			fixlib.git(clone, { "commit", "-q", "-m", "update c0001" })
+			fixlib.git(clone, { "push", "-q", "origin", "HEAD:main" })
+			fs.writeFile(log, "")
+			local s1 = fixlib.exec(f.main, "./zn", { "sync" }, { env = env })
+			t.expect(s1.ok).toBe(true)
+			t.expect(fs.readFile(`{live}/approvals.json`) ~= ap1Raw).toBe(true)
+			t.expect(string.find(fs.readFile(log), "poke --reason approvals", 1, true) ~= nil).toBe(true)
+
+			-- Scoped approve R0002 --queue keeps its scoped approvals.json across themesAfter
+			local q = fixlib.exec(f.main, "./zn", { "approve", "R0002", "--queue" }, { env = env })
+			t.expect(q.ok).toBe(true)
+			local thScoped = serde.decode("json" :: "json", fs.readFile(`{live}/themes.json`))
+			t.expect(thScoped.approvalsScope).toBe("R0002")
+
+			-- Failure keeps earlier approvals.json
+			local beforeFail = fs.readFile(`{live}/approvals.json`)
+			local c9 = `{clone}/pickman/.tracker/issues/c0009/c0009.md`
+			fs.writeFile(c9, (string.gsub(fs.readFile(c9), "Second waiting", "Second waiting \255", 1)))
+			fixlib.git(clone, { "add", "-A" })
+			fixlib.git(clone, { "commit", "-q", "-m", "bad utf8 in c0009" })
+			fixlib.git(clone, { "push", "-q", "origin", "HEAD:main" })
+			fixlib.exec(f.main, "git", { "pull", "-q", "--ff-only", "origin", "main" }, {})
+			local bFail = fixlib.exec(f.main, "./zn", { "board", "-O", "--out", out }, { env = env })
+			t.expect(bFail.ok).toBe(true)
+			t.expect(fs.readFile(`{live}/approvals.json`)).toBe(beforeFail)
+			fs.removeDir(f.base)
+		end
+	)
 end)

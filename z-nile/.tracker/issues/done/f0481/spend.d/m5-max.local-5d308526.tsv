@@ -1,0 +1,45 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-30 05:46	1 spec	0	0	test			8.106	22.050		8.106	tokens,ai
+2026-11-30 05:46	1 spec	0	0	test			6.495	1.200		6.495	tokens,ai
+2026-11-30 05:49	1 spec	0	0	test			1.419	0.750		1.419	tokens,ai
+2026-11-30 06:10	1 spec	0	0	test			6.086	5.350		6.086	tokens,ai
+2026-11-30 06:12	1 spec	0	0	test			2.439	1.150		2.439	tokens,ai
+2026-11-30 06:14	1 spec	0	0	test			1.223	0.730		1.223	tokens,ai
+2026-11-30 06:17	8 specs	0	0	test			58.445	113.970		58.445	tokens,ai
+2026-11-30 06:20	3 specs	0	0	test			3.245	2.440		3.245	tokens,ai
+2026-11-30 06:22	15 specs	0	0	test			58.878	125.310		58.878	tokens,ai
+2026-11-30 06:26	1 spec	0	0	test			1.429	1.000		1.429	tokens,ai
+2026-11-30 06:28	1 spec	0	0	test			13.007	10.220		13.007	tokens,ai
+2026-11-30 06:30	1 spec	0	0	test			14.615	11.190		14.615	tokens,ai
+2026-11-30 06:35	1 spec	0	0	test			20.093	15.690		20.093	tokens,ai
+2026-11-30 06:35	f0481: implement live approvals refresh, webhook notifier, and desktop alerts	1438	37	build							tokens,wall,cpu,ai
+2026-11-30 07:17	1 spec	0	0	test			4.720	0.400		4.720	tokens,ai
+2026-11-30 07:21	1 spec	0	0	test			5.550	4.100		5.550	tokens,ai
+2026-11-30 07:21	1 spec	0	0	test			2.268	1.200		2.268	tokens,ai
+2026-11-30 07:22	1 spec	0	0	test			1.239	0.770		1.239	tokens,ai
+2026-11-30 07:23	8 specs	0	0	test			58.331	118.040		58.331	tokens,ai
+2026-11-30 07:30	affected	0	0	test			47.346	340.810		47.346	tokens,ai
+2026-11-30 07:33	1 spec	0	0	test			6.566	5.280		6.566	tokens,ai
+2026-11-30 07:35	1 spec	0	0	test			2.495	1.230		2.495	tokens,ai
+2026-11-30 07:37	1 spec	0	0	test			1.233	0.770		1.233	tokens,ai
+2026-11-30 07:38	8 specs	0	0	test			57.371	113.480		57.371	tokens,ai
+2026-11-30 07:39	1 spec	0	0	test			9.890	8.110		9.890	tokens,ai
+2026-11-30 07:40	1 spec	0	0	test			2.273	1.260		2.273	tokens,ai
+2026-11-30 07:40	1 spec	0	0	test			1.241	0.760		1.241	tokens,ai
+2026-11-30 07:44	8 specs	0	0	test			57.519	115.780		57.519	tokens,ai
+2026-11-30 07:48	1 spec	0	0	test			9.678	8.000		9.678	tokens,ai
+2026-11-30 07:50	1 spec	0	0	test			2.461	1.310		2.461	tokens,ai
+2026-11-30 07:50	1 spec	0	0	test			1.437	0.810		1.437	tokens,ai
+2026-11-30 07:53	8 specs	0	0	test			57.624	115.950		57.624	tokens,ai
+2026-11-30 07:55	20 specs	0	0	test			67.283	245.060		67.283	tokens,ai
+2026-11-30 07:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-30 07:56	1 spec	0	0	test			1.426	0.970		1.426	tokens,ai
+2026-11-30 07:56	R0169: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-11-30 08:05	1 spec	0	0	test			9.665	8.080		9.665	tokens,ai
+2026-11-30 08:05	1 spec	0	0	test			2.262	1.260		2.262	tokens,ai
+2026-11-30 08:05	1 spec	0	0	test			1.249	0.790		1.249	tokens,ai
+2026-11-30 08:08	8 specs	0	0	test			60.006	121.860		60.006	tokens,ai
+2026-11-30 08:08	1 spec	0	0	test			1.647	1.040		1.647	tokens,ai
+2026-11-30 08:10	R0169: final-review-001	0	0	code-review		gemini-4-argon-high					tokens,wall,cpu,ai
+2026-12-01 01:29	affected	0	0	test			131.124	887.680		131.124	tokens,ai
+2026-12-01 01:29	R0169: bind f0481	1446	37	deliver	4133452	gemini-4-neon-medium					wall,cpu,ai

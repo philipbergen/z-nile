@@ -33,6 +33,10 @@ local CAPTURED = table.concat({
 	"## Solution",
 	"Store the marker.",
 	"",
+	-- c0470 override: f0461 refuses a ticket with no Regression guard at status prepared
+	"## Regression guard",
+	"Overrides: none",
+	"",
 	"## Acceptance criteria",
 	"- AC1: the marker is stored",
 	"",
@@ -733,7 +737,10 @@ return t.spec("f0399: guesses, approval at the landing, and the picks for an iss
 			}, "a prepared issue")
 			git(fc.main, { "pull", "-q", "--ff-only", "origin", "main" })
 			local both = next({})
-			t.expect(has(expectOk(both, "work next"), "c0110: rafting - ")).toBe(true)
+			-- c0468 override: do not pin issue-level rafting; keep prepared c0110 picked ahead of draft c0100
+			local out = expectOk(both, "work next")
+			t.expect(has(out, "c0110: ")).toBe(true)
+			t.expect(has(out, "c0110: draft - ")).toBe(false)
 			local again = next({ "c0100" })
 			t.expect(has(expectOk(again, "work next c0100"), "c0100: draft - ")).toBe(true)
 

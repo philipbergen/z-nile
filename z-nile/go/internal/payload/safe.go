@@ -265,23 +265,23 @@ type wantFile struct {
 	perm os.FileMode
 }
 
-// eachEntry walks the engine tar, refusing what a payload never carries: an escaping name, a link, a special file.
-func eachEntry(p Payload, fn func(name string, h *tar.Header, r io.Reader) error) error {
-	tr := tar.NewReader(bytes.NewReader(p.Tar))
+// eachTarEntry walks a tar archive, refusing what a payload never carries: an escaping name, a link, a special file.
+func eachTarEntry(tarBytes []byte, label string, fn func(name string, h *tar.Header, r io.Reader) error) error {
+	tr := tar.NewReader(bytes.NewReader(tarBytes))
 	for {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("payload: the engine tar: %w", err)
+			return fmt.Errorf("payload: the %s: %w", label, err)
 		}
 		name := path.Clean(h.Name)
 		if path.IsAbs(name) || name == ".." || strings.HasPrefix(name, "../") {
 			return fmt.Errorf("payload: the entry %q would escape the cache folder", h.Name)
 		}
 		if h.Typeflag != tar.TypeDir && h.Typeflag != tar.TypeReg {
-			return fmt.Errorf("payload: the entry %q is a link or special file, which the engine tar never carries", h.Name)
+			return fmt.Errorf("payload: the entry %q is a link or special file, which the %s never carries", h.Name, label)
 		}
 		if err := fn(name, h, tr); err != nil {
 			return err
@@ -309,23 +309,37 @@ func wantOf(p Payload) (want, error) {
 	w.files["bin/lune"] = wantFile{int64(len(p.Lune)), lune, 0o700}
 	marker := []byte(p.ID + "\n")
 	w.files[Marker] = wantFile{int64(len(marker)), sha256.Sum256(marker), 0o600}
-	err := eachEntry(p, func(name string, h *tar.Header, r io.Reader) error {
-		dirsOf(name, w.dirs)
-		if h.Typeflag == tar.TypeDir {
-			w.dirs[name] = true
+	addTar := func(tarBytes []byte, prefix, label string) error {
+		return eachTarEntry(tarBytes, label, func(name string, h *tar.Header, r io.Reader) error {
+			rel := name
+			if prefix != "" {
+				rel = path.Join(prefix, name)
+			}
+			dirsOf(rel, w.dirs)
+			if h.Typeflag == tar.TypeDir {
+				w.dirs[rel] = true
+				return nil
+			}
+			hash := sha256.New()
+			n, err := io.Copy(hash, r)
+			if err != nil {
+				return fmt.Errorf("payload: the %s: %w", label, err)
+			}
+			var sum [32]byte
+			copy(sum[:], hash.Sum(nil))
+			w.files[rel] = wantFile{n, sum, permOf(h)}
 			return nil
+		})
+	}
+	if err := addTar(p.Tar, "", "engine tar"); err != nil {
+		return w, err
+	}
+	if len(p.AppTar) > 0 {
+		if err := addTar(p.AppTar, "app", "app tar"); err != nil {
+			return w, err
 		}
-		hash := sha256.New()
-		n, err := io.Copy(hash, r)
-		if err != nil {
-			return fmt.Errorf("payload: the engine tar: %w", err)
-		}
-		var sum [32]byte
-		copy(sum[:], hash.Sum(nil))
-		w.files[name] = wantFile{n, sum, permOf(h)}
-		return nil
-	})
-	return w, err
+	}
+	return w, nil
 }
 
 // check vets the extracted folder dir and compares it with w. A refusal (a link, a foreign owner, a writable bit, a file

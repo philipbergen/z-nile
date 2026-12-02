@@ -139,7 +139,10 @@ return t.spec("f0421 step 7: the model of an activity is the one ./zn model name
 		function()
 			local files = { "AGENTS.md" }
 			for _, name in fs.readDir(`{TOP}/z-nile/skills`) do
-				if fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`) then
+				if
+					fs.isDir(`{TOP}/z-nile/skills/{name}`)
+					and fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`)
+				then
 					table.insert(files, `z-nile/skills/{name}/SKILL.md`)
 				end
 			end

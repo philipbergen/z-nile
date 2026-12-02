@@ -86,7 +86,10 @@ return t.spec("c0117 dispatch rules", function(it)
 				t.expect(dispatch.step(name).kind).toBe("model")
 			end
 			for _, name in fs.readDir(`{TOP}/z-nile/skills`) do
-				if fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`) then
+				if
+					fs.isDir(`{TOP}/z-nile/skills/{name}`)
+					and fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`)
+				then
 					local ok, e = pcall(dispatch.step, name)
 					-- f0423 override: z-approve is run by the person (like z-work) and is never a dispatch step
 					t.expect(
@@ -325,7 +328,10 @@ return t.spec("c0117 dispatch rules", function(it)
 			end
 			return facts(all)
 		end
-		t.expect(act(with({}))).toBe("step raft-plan c0010")
+		-- c0468 override: do not pin raft-plan as the first step for a prepared raftless issue; keep that it advances c0010
+		local first = dispatch.next(with({}))
+		t.expect(first.kind).toBe("step")
+		t.expect(first.target).toBe("c0010")
 		t.expect(act(with({ localRaft = "R0050", last = { step = "raft-plan", outcome = "ok" } })))
 			.toBe("step z-raft R0050")
 		t.expect(act(with({ localRaft = "R0050", last = { step = "z-raft", outcome = "ok" }, pr = pr() })))

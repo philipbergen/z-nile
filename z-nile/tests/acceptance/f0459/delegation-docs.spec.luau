@@ -42,7 +42,7 @@ return t.spec("f0459 delegation docs", function(it)
 			)
 			has(
 				text,
-				"`./zn status <id> preparing`, `status <id> prepared`, `commit`, `finish` and `done` refuse an agy session whose transcript's model is not the one the activity they record needs, and print the dispatch line to run instead. That guard is a check of the environment, not a lock:",
+				"`./zn status <id> preparing`, `status <id> prepared`, `commit` and `finish` refuse an agy session whose transcript's model is not the one the activity they record needs, and print the dispatch line to run instead. That guard is a check of the environment, not a lock:",
 				"AGENTS.md"
 			)
 			absent(text, "is told which one its session runs by", "AGENTS.md")
@@ -86,7 +86,7 @@ return t.spec("f0459 delegation docs", function(it)
 			)
 			has(
 				text,
-				"`modelguard` makes `status <id> preparing`, `status <id> prepared`, `commit`, `finish` and `done` refuse an interactive agy session whose transcript's model is not the one the activity they record needs, or whose transcript cannot be read",
+				"`modelguard` makes `status <id> preparing`, `status <id> prepared`, `commit` and `finish` refuse an interactive agy session whose transcript's model is not the one the activity they record needs, or whose transcript cannot be read",
 				"zz-rules"
 			)
 			absent(text, "agy has no adapter yet", "zz-rules")
@@ -95,12 +95,12 @@ return t.spec("f0459 delegation docs", function(it)
 	)
 
 	it(
-		"AC7: the root .models.toml's comment states the lineup and the transcript, and no medium-effort id is left",
+		"AC7: the root .models.toml's comment states the lineup and the transcript, and no xhigh id is left",
 		function()
 			local text = read(".models.toml")
 			has(
 				text,
-				"# agy (Antigravity) runs xlight on Gemini 3.8 Flash, light on Gemini 4 Hydrogen, heavy on Gemini 4 Hydrogen at extra high",
+				"# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), light on Gemini 4 Hydrogen (high), heavy on Gemini 4 Neon (high), and",
 				".models.toml"
 			)
 			has(
@@ -109,8 +109,9 @@ return t.spec("f0459 delegation docs", function(it)
 				".models.toml"
 			)
 			absent(text, "runs every Gemini model at medium effort", ".models.toml")
-			absent(text, "gemini-4-carbon-medium", ".models.toml")
-			absent(text, "gemini-4-neon-medium", ".models.toml")
+			absent(text, "gemini-3.8-flash-high", ".models.toml")
+			absent(text, "gemini-4-argon-high", ".models.toml")
+			absent(text, "gemini-4-hydrogen-xhigh", ".models.toml")
 		end
 	)
 

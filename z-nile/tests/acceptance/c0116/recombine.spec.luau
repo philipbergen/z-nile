@@ -16,7 +16,8 @@ local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --sho
 	.. 'check "AC1: ok" true\nfinish\n'
 
 local function issue(id: string, kind: string, raft: string, extra: string?): string
-	return `---\nid: {id}\ntype: {kind}\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 200\n{extra or ""}status: {PREPARED}\n---\n\n# {id}\n`
+	-- c0470 override: f0461 checks Regression guard and Checked ACs against check.sh at status prepared
+	return `---\nid: {id}\ntype: {kind}\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 200\n{extra or ""}status: {PREPARED}\n---\n\n# {id}\n\n## Regression guard\nOverrides: none\n\n## Acceptance criteria\n\n### Checked\n- AC1: ok\n`
 end
 local function raftDoc(id: string, kind: string, issues: string, status: string?): string
 	return `---\nid: {id}\ntype: {kind}\ntitle: {id}\nslug: {string.lower(id)}\nsingle: false\nissues: [{issues}]\ndesign: ready\ncreated: 2026-10-20\nstatus: {status or PREPARED}\n---\n\n# {id}\n\n## Theme\nSeeded.\n\n## Order & dependencies\nBy id.\n\n## Risks & rollback\n`
@@ -127,6 +128,9 @@ return t.spec("c0116 recombine moves members between backlog rafts and retires a
 		seed["pickman/.tracker/rafts/R0150/design-review-001.md"] = REVIEW
 		seed["pickman/.tracker/rafts/R0150/harvest.md"] =
 			"# Harvest: R0150\n- design-review-001 F1: zz-test/demo\n"
+		-- c0455 override: demo needs a second citing item so R0150 losing its harvest still fails staging
+		seed["pickman/.tracker/issues/c0011/review-001.md"] = REVIEW
+		seed["pickman/.tracker/issues/c0011/harvest.md"] = "# Harvest: c0011\n- review-001 F1: zz-test/demo\n"
 		seed["z-nile/skills/zz-test/lessons/demo.md"] = LESSON
 		-- a folder in retired/ that recombine did not make (no retired: line)
 		seed["pickman/.tracker/rafts/retired/R0160/R0160.md"] =

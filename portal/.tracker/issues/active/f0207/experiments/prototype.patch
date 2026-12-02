@@ -1,0 +1,413 @@
+diff --git a/portal/src/client/CarouselView.luau b/portal/src/client/CarouselView.luau
+index c8de8a6a8..a84630eea 100644
+--- a/portal/src/client/CarouselView.luau
++++ b/portal/src/client/CarouselView.luau
+@@ -28,6 +28,10 @@ local listeners: { (name: string) -> () } = {}
+ local row = Carousel.new(#Games.LIST)
+ local states: { [string]: Card.State } = {}
+ local frames: { [string]: Frame } = {}
++local receivedAt = 0
++local lastShown: { [string]: number? } = {}
++local refreshed: { [string]: boolean } = {}
++local cardsRemote: RemoteEvent? = nil
+ local started = false
+ 
+ -- Play listeners hear the front card's name when the player plays it (Enter, KeypadEnter, ButtonA).
+@@ -128,6 +132,10 @@ local function build(gui: ScreenGui): { [string]: Model }
+ 		local offer = label(badge, "Offer", { top = 0, height = 1 }, "")
+ 		offer.Position = UDim2.fromScale(Card.BADGE.struck + Card.BADGE.gap, 0)
+ 		offer.Size = UDim2.fromScale(Card.BADGE.offer, 1)
++		local timer = label(badge, "Timer", { top = Card.BADGE_SPLIT, height = 1 - Card.BADGE_SPLIT }, "")
++		timer.Position = UDim2.fromScale(0, Card.BADGE_SPLIT)
++		timer.Size = UDim2.fromScale(1, 1 - Card.BADGE_SPLIT)
++		timer.Visible = false
+ 		slot(card, "Buttons", Card.REGIONS.Buttons)
+ 		slot(card, "Boards", Card.REGIONS.Boards)
+ 		local dim = Instance.new("Frame")
+@@ -141,8 +149,30 @@ local function build(gui: ScreenGui): { [string]: Model }
+ 	return scenes
+ end
+ 
++local function drawBadge(name: string, now: number)
++	local card = frames[name]
++	if card == nil then
++		return
++	end
++	local effective = Card.at(states[name], receivedAt, now)
++	local badge = Card.badge(effective, Prices, Card.WORDS)
++	local holder = card:FindFirstChild("Badge") :: Frame
++	local struck = holder:FindFirstChild("Struck") :: TextLabel
++	local offer = holder:FindFirstChild("Offer") :: TextLabel
++	local timer = holder:FindFirstChild("Timer") :: TextLabel
++	local hasTimer = badge.timer ~= ""
++	local rowH = if hasTimer then Card.BADGE_SPLIT else 1
++	struck.Size = UDim2.fromScale(Card.BADGE.struck, rowH)
++	offer.Size = UDim2.fromScale(Card.BADGE.offer, rowH)
++	struck.Text = badge.struck
++	offer.Text = badge.text
++	timer.Text = badge.timer
++	timer.Visible = hasTimer
++end
++
+ local function draw(gui: ScreenGui)
+ 	local size = gui.AbsoluteSize
++	local now = os.clock()
+ 	for i, entry in Games.LIST do
+ 		local card = frames[entry.name]
+ 		local box = Carousel.box(Carousel.offset(row, i), size.X, size.Y)
+@@ -151,12 +181,7 @@ local function draw(gui: ScreenGui)
+ 		card.Visible = box.shown
+ 		local dim = card:FindFirstChild("Dim") :: Frame
+ 		dim.BackgroundTransparency = 1 - box.dim
+-		local badge = Card.badge(states[entry.name], Prices, Card.WORDS)
+-		local holder = card:FindFirstChild("Badge") :: Frame
+-		local struck = holder:FindFirstChild("Struck") :: TextLabel
+-		local offer = holder:FindFirstChild("Offer") :: TextLabel
+-		struck.Text = badge.struck
+-		offer.Text = badge.text
++		drawBadge(entry.name, now)
+ 	end
+ end
+ 
+@@ -227,18 +252,44 @@ function CarouselView.start()
+ 	end)
+ 
+ 	RunService.RenderStepped:Connect(function()
+-		local angle = Card.angle(os.clock())
++		local now = os.clock()
++		local angle = Card.angle(now)
+ 		for name, scene in scenes do
+ 			if frames[name].Visible then
+ 				scene:PivotTo(CFrame.Angles(0, angle, 0))
+ 			end
+ 		end
++		local needAsk = false
++		for _, entry in Games.LIST do
++			local st = states[entry.name]
++			if st ~= nil and st.wait ~= nil then
++				local left = Card.remaining(st, receivedAt, now)
++				if left ~= lastShown[entry.name] then
++					lastShown[entry.name] = left
++					drawBadge(entry.name, now)
++					if left == 0 and not refreshed[entry.name] then
++						refreshed[entry.name] = true
++						needAsk = true
++					end
++				end
++			end
++		end
++		if needAsk and cardsRemote ~= nil then
++			cardsRemote:FireServer()
++		end
+ 	end)
+ 
+ 	task.spawn(function()
+ 		local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Cards") :: RemoteEvent
++		cardsRemote = remote
+ 		remote.OnClientEvent:Connect(function(raw: any)
++			receivedAt = os.clock()
+ 			states = Card.parse(raw, Games.LIST)
++			refreshed = {}
++			lastShown = {}
++			for _, entry in Games.LIST do
++				lastShown[entry.name] = Card.remaining(states[entry.name], receivedAt, receivedAt)
++			end
+ 			draw(gui)
+ 		end)
+ 		remote:FireServer()
+diff --git a/portal/src/server/Cards.luau b/portal/src/server/Cards.luau
+index 722c5f295..b930bd894 100644
+--- a/portal/src/server/Cards.luau
++++ b/portal/src/server/Cards.luau
+@@ -49,13 +49,19 @@ function Cards.start()
+ 
+ 	local function send(player: Player, slot: Slot)
+ 		if live(player, slot) then
++			local now = os.time()
+ 			local free: { [string]: boolean } = {}
++			local wait: { [string]: number } = {}
+ 			for name, r in slot.reads do
+-				if r.free ~= nil then
+-					free[name] = r.free
++				local isFree, left = Card.due(r, now)
++				if isFree ~= nil then
++					free[name] = isFree
++				end
++				if left ~= nil then
++					wait[name] = left
+ 				end
+ 			end
+-			remote:FireClient(player, Card.states(Games.LIST, published, free))
++			remote:FireClient(player, Card.states(Games.LIST, published, free, wait))
+ 		end
+ 	end
+ 
+@@ -70,8 +76,14 @@ function Cards.start()
+ 			if not live(player, slot) then
+ 				return
+ 			end
+-			local due = if record ~= nil then PaidPlay.status(record, os.time()).free == true else nil
+-			local after, delay = Card.answer(slot.reads[name], due, reason, waits)
++			local due: boolean? = nil
++			local nextFree: number? = nil
++			if record ~= nil then
++				local status = PaidPlay.status(record, os.time())
++				due = status.free == true
++				nextFree = status.nextFree
++			end
++			local after, delay = Card.answer(slot.reads[name], due, reason, waits, nextFree)
+ 			slot.reads[name] = after
+ 			local token = (slot.retry[name] or 0) + 1
+ 			slot.retry[name] = token
+diff --git a/portal/src/shared/Logic/Card/init.luau b/portal/src/shared/Logic/Card/init.luau
+index 70328f727..e825e21c1 100644
+--- a/portal/src/shared/Logic/Card/init.luau
++++ b/portal/src/shared/Logic/Card/init.luau
+@@ -1,28 +1,31 @@
+ --!strict
+--- Card (f0205): what one card of the portal's carousel shows. Pure view models: the price badge for a title's state,
+--- the states the server sends and the client's defensive read of them, the card's regions, and its preview's spin.
++-- Card (f0205, f0207): what one card of the portal's carousel shows. Pure view models: the price badge for a title's state,
++-- the states the server sends and the client's defensive read of them, the free-hour countdown rules, the card's regions,
++-- and its preview's spin.
+ -- A title is an `Entry` (src/shared/Games.luau holds them); the badge's sale words are the arcade's Prices table,
+ -- passed in.
+ export type Shape = "Ball" | "Block" | "Cylinder"
+ -- one part of a preview scene, in studs around the scene's centre; colour in 0..255
+ export type Part = { shape: Shape, size: { number }, at: { number }, color: { number } }
+ export type Entry = { name: string, place: string, title: string, tagline: string, preview: { Part } }
+--- a title's state for one player: is its place published, and is its free start due (nil: not known yet)
+-export type State = { published: boolean, free: boolean? }
++-- a title's state for one player: is its place published, is its free start due (nil: not known yet), and seconds until next free
++export type State = { published: boolean, free: boolean?, wait: number? }
+ export type Kind = "none" | "sale" | "free" | "soon"
+--- `struck` is rich text (the struck-through price), "" when there is none
+-export type Badge = { kind: Kind, struck: string, text: string }
++-- `struck` is rich text (the struck-through price), "" when there is none; `timer` is "" when no countdown shows
++export type Badge = { kind: Kind, struck: string, text: string, timer: string }
+ export type Prices = { struck: string, price: string, sale: string }
+ -- the badge's own words, besides the sale's (Prices): passed in, so they can live in any config table
+-export type Words = { free: string, soon: string }
++export type Words = { free: string, soon: string, nextFree: string? }
+ export type Region = { top: number, height: number } -- of the card's height
+--- the server's record of one title's free state for one player: what it knows, and the reads that failed in a row
+-export type Read = { free: boolean?, busy: number, down: number }
++-- the server's record of one title's free state for one player: what it knows, nextFree instant, and failed reads in a row
++export type Read = { free: boolean?, nextFree: number?, busy: number, down: number }
+ -- how long to wait before reading again: after a busy read, after the first failed one, and at most
+ export type Waits = { busy: number, down: number, most: number }
+ 
++local DEFAULT_NEXT_FREE = "Next free " .. string.lower("GAME") .. " in"
++
+ local Card = {}
+-Card.WORDS = table.freeze({ free = "FREE GAME READY", soon = "COMING SOON" }) -- the words the portal shows
++Card.WORDS = table.freeze({ free = "FREE GAME READY", soon = "COMING SOON", nextFree = DEFAULT_NEXT_FREE }) -- the words the portal shows
+ Card.ORDER = table.freeze({ "Title", "Tagline", "Preview", "Badge", "Buttons", "Boards" })
+ Card.REGIONS = table.freeze({
+ 	Title = table.freeze({ top = 0.02, height = 0.08 }),
+@@ -38,10 +41,19 @@ Card.CAMERA = table.freeze({ fov = 40, distance = 22, height = 3 }) -- the previ
+ Card.SHAPES = table.freeze({ "Ball", "Block", "Cylinder" })
+ Card.INSET = 0.05 -- each label's margin either side, of the card's width (a label is 1 - 2 INSET wide)
+ Card.BADGE = table.freeze({ struck = 0.4, gap = 0.02, offer = 0.58 }) -- the badge's two labels, of its width
++Card.BADGE_SPLIT = 0.5 -- height share of Badge used by Struck and Offer when a countdown timer shows
+ Card.GLYPH = 0.65 -- a bold glyph's width, of its text size (the text-size model)
+ Card.MIN_TEXT = 12 -- pixels: the smallest text a card may show
+ Card.ASK_GAP = 1 -- seconds: asks closer than this are answered together, at its end
+ 
++local function finite(n: any): boolean
++	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
++end
++
++local function positiveWhole(n: any): boolean
++	return finite(n) and n > 0 and n == math.floor(n)
++end
++
+ local function escape(text: string): string
+ 	return (string.gsub(string.gsub(string.gsub(text, "&", "&amp;"), "<", "&lt;"), ">", "&gt;"))
+ end
+@@ -51,19 +63,93 @@ function Card.strike(text: string): string
+ 	return `<s>{escape(text)}</s>`
+ end
+ 
++-- Formats positive finite seconds as mm:ss, rounding fractional seconds up; 00:00 for <= 0 or non-finite.
++function Card.countdown(seconds: number): string
++	if not finite(seconds) or seconds <= 0 then
++		return "00:00"
++	end
++	local total = math.ceil(seconds)
++	local mins = math.floor(total / 60)
++	local secs = total % 60
++	return string.format("%02d:%02d", mins, secs)
++end
++
++-- Remaining whole seconds for a ticking state anchored at `receivedAt`, evaluated at monotonic `now`.
++function Card.remaining(state: State?, receivedAt: number, now: number): number?
++	if
++		state == nil
++		or not state.published
++		or state.free ~= false
++		or not finite(state.wait)
++		or (state.wait :: number) <= 0
++	then
++		return nil
++	end
++	local wait = state.wait :: number
++	if not finite(receivedAt) or not finite(now) or now < receivedAt then
++		return math.ceil(wait)
++	end
++	local left = wait - (now - receivedAt)
++	if left <= 0 then
++		return 0
++	end
++	return math.ceil(left)
++end
++
++-- Projects a state at monotonic `now` without mutating `state`; flips to free when remaining reaches 0.
++function Card.at(state: State?, receivedAt: number, now: number): State?
++	local left = Card.remaining(state, receivedAt, now)
++	if left == nil then
++		return state
++	end
++	if left == 0 then
++		return { published = true, free = true, wait = nil }
++	end
++	return { published = true, free = false, wait = left }
++end
++
++-- Evaluates a server Read at server `now` (os.time()): returns (free, wait).
++function Card.due(read: Read?, now: number): (boolean?, number?)
++	if read == nil or read.free == nil then
++		return nil, nil
++	end
++	if read.free == true then
++		return true, nil
++	end
++	if read.nextFree ~= nil and finite(now) and finite(read.nextFree) then
++		local left = math.ceil(read.nextFree - now)
++		if left <= 0 then
++			return true, nil
++		end
++		return false, left
++	end
++	return false, nil
++end
++
+ -- The badge for a title's state: nothing until the state is known; the `soon` word when its place is not published;
+--- the `free` word when its free start is due; else the sale: the struck price, then the price and the sale word.
++-- the `free` word when its free start is due; else the sale: the struck price, then the price and the sale word,
++-- plus the countdown timer when `state.wait` is positive finite.
+ function Card.badge(state: State?, prices: Prices, words: Words): Badge
+ 	if state == nil then
+-		return { kind = "none", struck = "", text = "" }
++		return { kind = "none", struck = "", text = "", timer = "" }
+ 	elseif not state.published then
+-		return { kind = "soon", struck = "", text = words.soon }
++		return { kind = "soon", struck = "", text = words.soon, timer = "" }
+ 	elseif state.free == true then
+-		return { kind = "free", struck = "", text = words.free }
++		return { kind = "free", struck = "", text = words.free, timer = "" }
+ 	elseif state.free == false then
+-		return { kind = "sale", struck = Card.strike(prices.struck), text = `{prices.price} {prices.sale}` }
++		local timer = ""
++		if finite(state.wait) and (state.wait :: number) > 0 then
++			local prefix = words.nextFree or DEFAULT_NEXT_FREE
++			timer = `{prefix} {Card.countdown(state.wait :: number)}`
++		end
++		return {
++			kind = "sale",
++			struck = Card.strike(prices.struck),
++			text = `{prices.price} {prices.sale}`,
++			timer = timer,
++		}
+ 	end
+-	return { kind = "none", struck = "", text = "" }
++	return { kind = "none", struck = "", text = "", timer = "" }
+ end
+ 
+ -- Whether the entry's place is published: its place has an id in `ids` (Places.read's answer).
+@@ -75,13 +161,17 @@ end
+ function Card.states(
+ 	entries: { Entry },
+ 	published: { [string]: boolean },
+-	free: { [string]: boolean }?
++	free: { [string]: boolean }?,
++	wait: { [string]: number }?
+ ): { [string]: State }
+ 	local known: { [string]: boolean } = free or {}
++	local waits: { [string]: number } = wait or {}
+ 	local out: { [string]: State } = {}
+ 	for _, e in entries do
+ 		local p = published[e.name] == true
+-		out[e.name] = { published = p, free = if p then known[e.name] else nil }
++		local f = if p then known[e.name] else nil
++		local w = if p and f == false and positiveWhole(waits[e.name]) then waits[e.name] else nil
++		out[e.name] = { published = p, free = f, wait = w }
+ 	end
+ 	return out
+ end
+@@ -98,31 +188,41 @@ function Card.parse(raw: any, entries: { Entry }): { [string]: State }
+ 			type(s) == "table"
+ 			and type(s.published) == "boolean"
+ 			and (s.free == nil or type(s.free) == "boolean")
++			and (s.wait == nil or positiveWhole(s.wait))
+ 		then
+-			out[e.name] = { published = s.published, free = if s.published then s.free else nil }
++			local f = if s.published then s.free else nil
++			local w = if s.published and f == false then s.wait else nil
++			out[e.name] = { published = s.published, free = f, wait = w }
+ 		end
+ 	end
+ 	return out
+ end
+ 
+--- A read's answer folded into what the server knows of one title (`read` nil: nothing yet). `due` is PaidPlay's
+--- free state when the read gave a record, nil when it did not. A record: that state, and no read again. A first busy
+--- answer (another read of the same record under way) keeps what was known and reads again after `waits.busy`. Any
+--- other answer without a record (down, or busy twice in a row) is the sale, read again after `waits.down`, doubling
+--- with each failure in a row up to `waits.most`.
+-function Card.answer(read: Read?, due: boolean?, reason: string?, waits: Waits): (Read, number?)
+-	local was: Read = read or { free = nil, busy = 0, down = 0 }
+-	if due ~= nil then
+-		return { free = due, busy = 0, down = 0 }, nil
++-- A read's answer folded into what the server knows of one title (`read` nil: nothing yet).
++function Card.answer(
++	read: Read?,
++	due: boolean?,
++	reason: string?,
++	waits: Waits,
++	nextFree: number?
++): (Read, number?)
++	local was: Read = read or { free = nil, nextFree = nil, busy = 0, down = 0 }
++	if due == true then
++		return { free = true, nextFree = nil, busy = 0, down = 0 }, nil
++	elseif due == false then
++		local nf = if finite(nextFree) and (nextFree :: number) == math.floor(nextFree :: number)
++			then nextFree
++			else nil
++		return { free = false, nextFree = nf, busy = 0, down = 0 }, nil
+ 	elseif reason == "busy" and was.busy == 0 then
+-		return { free = was.free, busy = 1, down = was.down }, waits.busy
++		return { free = was.free, nextFree = was.nextFree, busy = 1, down = was.down }, waits.busy
+ 	end
+ 	local down = was.down + 1
+-	return { free = false, busy = 0, down = down }, math.min(waits.down * 2 ^ (down - 1), waits.most)
++	return { free = false, nextFree = nil, busy = 0, down = down },
++		math.min(waits.down * 2 ^ (down - 1), waits.most)
+ end
+ 
+--- How long an ask at `now` waits, nil to be answered at once: at once when the last answered ask is ASK_GAP old (or
+--- none, or a clock that went back), else at the end of that gap.
++-- How long an ask at `now` waits, nil to be answered at once.
+ function Card.asked(last: number?, now: number): number?
+ 	if last == nil or now < last or now - last >= Card.ASK_GAP then
+ 		return nil
+@@ -130,8 +230,7 @@ function Card.asked(last: number?, now: number): number?
+ 	return Card.ASK_GAP - (now - last)
+ end
+ 
+--- The text size a label of `width` x `height` pixels gives `text` (TextScaled), by the GLYPH model: one line, or,
+--- `wrap`ped, the best of one to four lines.
++-- The text size a label of `width` x `height` pixels gives `text` (TextScaled), by the GLYPH model.
+ function Card.textSize(text: string, width: number, height: number, wrap: boolean): number
+ 	local n = math.max(#text, 1)
+ 	local best = math.min(height, width / (Card.GLYPH * n))

@@ -19,7 +19,7 @@ func digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(
 
 func fixture(t *testing.T, luneBody string) (opts options, sumText string) {
 	root := t.TempDir()
-	for _, f := range []string{"z-nile/engine/main.luau", "z-nile/lib/x.sh", "z-nile/vendor/v.js", "z-nile/templates/t.md", "z-nile/roots.luau", "z-nile/affected.luau"} {
+	for _, f := range []string{"z-nile/engine/main.luau", "z-nile/lib/x.sh", "z-nile/vendor/v.js", "z-nile/templates/t.md", "z-nile/roots.luau", "z-nile/affected.luau", "z-nile/app/index.html", "z-nile/app/live.js"} {
 		p := filepath.Join(root, f)
 		os.MkdirAll(filepath.Dir(p), 0o755)
 		os.WriteFile(p, []byte("x "+f), 0o644)
@@ -51,17 +51,23 @@ func TestPackWritesTheThreeEmbeddedFiles(t *testing.T) {
 	}
 	lune, _ := os.ReadFile(filepath.Join(o.out, "lune"))
 	tarBytes, _ := os.ReadFile(filepath.Join(o.out, "engine.tar"))
+	appBytes, _ := os.ReadFile(filepath.Join(o.out, "app.tar"))
 	meta, _ := os.ReadFile(filepath.Join(o.out, "meta"))
 	if string(lune) != "linux lune" {
 		t.Fatalf("lune %q", lune)
 	}
-	p := payload.New(lune, tarBytes, string(meta))
+	p := payload.NewWithApp(lune, tarBytes, appBytes, string(meta))
 	if p.Kind != "zip" || p.Dirty {
 		t.Fatalf("meta %q", meta)
 	}
 	for _, name := range []string{"z-nile/engine/main.luau", "z-nile/lib/x.sh", "z-nile/vendor/v.js", "z-nile/templates/t.md", "z-nile/roots.luau", "z-nile/affected.luau"} {
 		if !bytes.Contains(tarBytes, []byte(name)) {
 			t.Errorf("the tar lacks %s", name)
+		}
+	}
+	for _, name := range []string{"z-nile/app/index.html", "z-nile/app/live.js"} {
+		if !bytes.Contains(appBytes, []byte(name)) {
+			t.Errorf("app.tar lacks %s", name)
 		}
 	}
 }
