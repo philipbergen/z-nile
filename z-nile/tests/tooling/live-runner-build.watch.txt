@@ -1,10 +1,6 @@
 .luaurc
 z-nile/.luaurc
-z-nile/go/cmd/znlive/autostart.go
-z-nile/go/cmd/znlive/client.go
 z-nile/go/cmd/znlive/main.go
-z-nile/go/cmd/znlive/opts.go
-z-nile/go/cmd/znlive/serve.go
 z-nile/go/go.mod
 z-nile/go/internal/host/host.go
 z-nile/go/internal/host/init.go
@@ -16,6 +12,12 @@ z-nile/go/internal/live/liveness.go
 z-nile/go/internal/live/ops.go
 z-nile/go/internal/live/start.go
 z-nile/go/internal/live/types.go
+z-nile/go/internal/livecmd/appd.go
+z-nile/go/internal/livecmd/autostart.go
+z-nile/go/internal/livecmd/client.go
+z-nile/go/internal/livecmd/livecmd.go
+z-nile/go/internal/livecmd/opts.go
+z-nile/go/internal/livecmd/serve.go
 z-nile/go/internal/notify/notify.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/where/procs_darwin.go

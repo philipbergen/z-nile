@@ -54,8 +54,8 @@ return t.spec("f0480 AC5 shared zn unpacks per-user private 0700 cache", functio
 		t.expect(resB.code).toBe(0)
 
 		-- Also trigger full engine extraction in both HOMEs.
-		t.expect(zn.run(built.bin, base, homeA, { "help" }).code).toBe(0)
-		t.expect(zn.run(built.bin, base, homeB, { "help" }).code).toBe(0)
+		t.expect(zn.run(built.bin, base, homeA, {}).code).toBe(0)
+		t.expect(zn.run(built.bin, base, homeB, {}).code).toBe(0)
 
 		local cacheA = `{homeA}/.cache/zn/{id}`
 		local cacheB = `{homeB}/.cache/zn/{id}`

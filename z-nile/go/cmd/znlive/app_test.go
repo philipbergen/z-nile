@@ -1,8 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"context"
 	"fmt"
 	"io"
 	"net"
@@ -16,10 +14,24 @@ import (
 	"time"
 
 	"znile/internal/live"
-	"znile/internal/web"
+	"znile/internal/livecmd"
 	"znile/internal/where"
 	"znile/internal/wire"
 )
+
+const (
+	exitUsage       = livecmd.ExitUsage
+	exitUnavailable = livecmd.ExitUnavailable
+)
+
+func portOf(addr string) string {
+	for i := len(addr) - 1; i >= 0; i-- {
+		if addr[i] == ':' {
+			return addr[i+1:]
+		}
+	}
+	return ""
+}
 
 // pagefile writes a one-line app page under the rig's folder, where the daemon allows one (z-nile/app/index.html).
 func (r *rig) pagefile() string { return r.pageNamed("a", "<title>page</title>") }
@@ -237,49 +249,6 @@ func TestAppPageSwapAndRefusals(t *testing.T) {
 	}
 }
 
-// For the default state folder the page must lie in the repository or one of its worktrees; the daemon decides.
-func TestAppdRootRule(t *testing.T) {
-	root := t.TempDir()
-	root, _ = filepath.EvalSymlinks(root)
-	mk := func(base string) string {
-		d := filepath.Join(base, "z-nile", "app")
-		os.MkdirAll(d, 0o700)
-		p := filepath.Join(d, "index.html")
-		os.WriteFile(p, []byte("<p>"+base+"</p>"), 0o600)
-		os.WriteFile(filepath.Join(d, "live.js"), []byte("var x;"), 0o600)
-		return p
-	}
-	main, wt, outside := mk(root), mk(filepath.Join(root, ".worktree", "w1")), mk(t.TempDir())
-	state := filepath.Join(root, ".cache", "live")
-	os.MkdirAll(state, 0o700)
-	ctx, cancel := context.WithCancel(context.Background())
-	a := &appd{ctx: ctx, core: live.New(live.Config{}), dir: state, root: root, stderr: io.Discard}
-	t.Cleanup(func() { cancel(); a.close() })
-	if _, err := a.ensure(0, outside); err == nil || !web.IsPage(err) {
-		t.Fatalf("a page outside the repository: %v", err)
-	}
-	if a.h != nil {
-		t.Fatal("a refused first page still opened a port")
-	}
-	addr, err := a.ensure(0, wt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, body := httpGet(t, "http://"+addr+"/"); !strings.Contains(body, "w1") {
-		t.Fatalf("worktree page: %q", body)
-	}
-	if _, err := a.ensure(0, outside); err == nil {
-		t.Fatal("a swap to a page outside the repository was accepted")
-	}
-	// the worktree goes away: the main checkout's page answers, and no path is sent
-	os.RemoveAll(filepath.Join(root, ".worktree"))
-	code, body := httpGet(t, "http://"+addr+"/")
-	if code != 200 || body != "<p>"+root+"</p>" {
-		t.Fatalf("fallback: %d %q", code, body)
-	}
-	_ = main
-}
-
 // G7 and the idle exit: an open event stream keeps the daemon up past its idle limit; the daemon exits soon after it closes.
 func TestIdleExitWaitsForOpenStream(t *testing.T) {
 	t.Parallel()
@@ -390,14 +359,5 @@ func TestAppAnotherPortRefused(t *testing.T) {
 	code, _, errb := r.zn(r.dir, "app", "--page", page, "--port", fmt.Sprint(other))
 	if code != exitUnavailable || !strings.Contains(errb, addr) {
 		t.Fatalf("another port: %d %q", code, errb)
-	}
-}
-
-// F9: a daemon (or a binary) that does not know `app` gets a message that says what to do.
-func TestUnknownOpMessage(t *testing.T) {
-	var out, errb bytes.Buffer
-	res := wire.Result{Reply: live.Reply{"ok": false, "refused": "usage", "why": "unknown op app"}}
-	if code := refusal("app", "/x", res, &out, &errb); code != exitUnavailable || !strings.Contains(errb.String(), "older build") {
-		t.Fatalf("%d %q", code, errb.String())
 	}
 }

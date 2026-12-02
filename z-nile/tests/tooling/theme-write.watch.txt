@@ -11,8 +11,8 @@ z-nile/engine/themewrite.luau
 z-nile/engine/tributaries.luau
 z-nile/engine/unitsfacts.luau
 z-nile/engine/unitswrite.luau
-z-nile/go/cmd/znlive/notify_test.go
-z-nile/go/cmd/znlive/serve.go
+z-nile/go/internal/livecmd/notify_test.go
+z-nile/go/internal/livecmd/serve.go
 z-nile/go/internal/notify/notify.go
 z-nile/go/internal/notify/notify_test.go
 z-nile/go/internal/web/approvals.go

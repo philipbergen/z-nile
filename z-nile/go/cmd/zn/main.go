@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -11,16 +12,21 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
 	"znile/internal/host"
+	"znile/internal/livecmd"
 	"znile/internal/payload"
 )
 
 // build is stamped by the build with -ldflags -X main.build=<id>.
 var build = "dev"
+
+// znileCommit is stamped by znbuild.sh with -ldflags -X main.znileCommit=<sha>.
+var znileCommit = ""
 
 // Exit codes: 0 is the engine's own (it replaces this process), the others are zn's.
 const (
@@ -30,41 +36,81 @@ const (
 
 // deps are the things run touches outside itself, so a test can stand in for each.
 type deps struct {
-	embedded func() (payload.Payload, bool)
-	exec     func(path string, argv, env []string) error
-	env      []string
-	stdout   io.Writer
-	stderr   io.Writer
-	cwd      func() (string, error)                                                       // the folder zn init is run in
-	chdir    func(string) error                                                           // changes zn's own folder before the engine starts (a host's tracker worktree)
-	lookup   host.Lookup                                                                  // what GitHub says about the host's remotes (zn init)
-	child    func(path string, argv, env []string, stdout, stderr io.Writer) (int, error) // runs the engine as zn's child (a host): its exit code
+	embedded          func() (payload.Payload, bool)
+	exec              func(path string, argv, env []string) error
+	env               []string
+	stdout            io.Writer
+	stderr            io.Writer
+	cwd               func() (string, error)                                                       // the folder zn init is run in
+	chdir             func(string) error                                                           // changes zn's own folder before the engine starts (a host's tracker worktree)
+	lookup            host.Lookup                                                                  // what GitHub says about the host's remotes (zn init)
+	child             func(path string, argv, env []string, stdout, stderr io.Writer) (int, error) // runs the engine as zn's child (a host): its exit code
+	getuid            func() int
+	executable        func() (string, error)
+	sysBinPath        string
+	stdinIsTTY        func() bool
+	lowerCPU          func(uint64)
+	originZnileCommit func(top string) string
+	statOwner         func(path string) (bool, int)
+	binVersionCommit  func(path string) string
+	rebuildZn         func(top, commit, out string) error
 }
 
 func main() {
 	host.Prompts = terminalOf(os.Stdin) >= 0 // zn's own git may ask for a login only where the engine may
 	os.Exit(run(os.Args[1:], deps{
-		embedded: payload.Embedded,
-		exec:     syscall.Exec,
-		env:      os.Environ(),
-		stdout:   os.Stdout,
-		stderr:   os.Stderr,
-		cwd:      osCwd,
-		chdir:    os.Chdir,
-		lookup:   ghLookup(runGH),
-		child:    runChild,
+		embedded:   payload.Embedded,
+		exec:       syscall.Exec,
+		env:        os.Environ(),
+		stdout:     os.Stdout,
+		stderr:     os.Stderr,
+		cwd:        osCwd,
+		chdir:      os.Chdir,
+		lookup:     ghLookup(runGH),
+		child:      runChild,
+		getuid:     os.Getuid,
+		executable: os.Executable,
+		stdinIsTTY: func() bool { return terminalOf(os.Stdin) >= 0 },
+		lowerCPU:   lowerCPULimit,
 	}))
 }
 
-// run is zn: `version` is answered here, every other command goes to the engine under the extracted Lune. It returns
-// only when something failed or the (fake) exec returned; a real exec replaces the process.
+func versionLabel() string {
+	if len(znileCommit) >= 12 {
+		return znileCommit[:12]
+	}
+	return build
+}
+
+// run is zn: `version`, `init` and `install` run in Go, `run`, `live` and `app` use the embedded runtime, and every
+// other command goes to the engine under the extracted Lune. It returns only when something failed or the (fake) exec returned.
 func run(args []string, d deps) int {
 	if len(args) > 0 && args[0] == "init" { // answered in Go: the engine is not needed and not started
 		return runInit(args[1:], d)
 	}
+	if len(args) > 0 && args[0] == "install" {
+		return runInstall(d, args[1:])
+	}
 	p, ok := d.embedded()
+	if len(args) == 1 && args[0] == "version" {
+		ver := versionLabel()
+		if !ok {
+			fmt.Fprintf(d.stdout, "zn %s %s/%s payload none\n", ver, runtime.GOOS, runtime.GOARCH)
+			return 0
+		}
+		id := p.ID
+		if p.Dirty {
+			id += "-dirty"
+		}
+		if znileCommit != "" {
+			fmt.Fprintf(d.stdout, "zn %s %s/%s payload %s lune %s (%s pin) z-nile %s\n", ver, runtime.GOOS, runtime.GOARCH, id, p.LuneSum(), p.Kind, znileCommit)
+		} else {
+			fmt.Fprintf(d.stdout, "zn %s %s/%s payload %s lune %s (%s pin)\n", ver, runtime.GOOS, runtime.GOARCH, id, p.LuneSum(), p.Kind)
+		}
+		return 0
+	}
 	var tracker *host.Tracker
-	if ok && wantsFrontDoor(args) && !(len(args) == 1 && args[0] == "version") {
+	if ok && wantsFrontDoor(args) {
 		var err error
 		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
@@ -82,18 +128,6 @@ func run(args []string, d deps) int {
 			return exitRefused
 		}
 	}
-	if len(args) == 1 && args[0] == "version" {
-		if !ok {
-			fmt.Fprintf(d.stdout, "zn %s %s/%s payload none\n", build, runtime.GOOS, runtime.GOARCH)
-			return 0
-		}
-		id := p.ID
-		if p.Dirty {
-			id += "-dirty"
-		}
-		fmt.Fprintf(d.stdout, "zn %s %s/%s payload %s lune %s (%s pin)\n", build, runtime.GOOS, runtime.GOARCH, id, p.LuneSum(), p.Kind)
-		return 0
-	}
 	if !ok {
 		fmt.Fprintln(d.stderr, "zn: this binary has no embedded Lune and engine (it was built with a plain go build). Build it with z-nile/lib/znbuild.sh.")
 		return exitUnavailable
@@ -108,16 +142,248 @@ func run(args []string, d deps) int {
 		fmt.Fprintf(d.stderr, "zn: %v\n", err)
 		return exitRefused
 	}
+	if len(args) > 0 && args[0] == "run" {
+		return runBoundedCmd(args[1:], d, dir)
+	}
+	if len(args) > 0 && args[0] == "live" {
+		return livecmd.RunLive(args[1:], livecmd.Options{
+			Version:     versionLabel(),
+			AppRoot:     p.AppRoot(dir),
+			ServePrefix: []string{"live"},
+			Stdout:      d.stdout,
+			Stderr:      d.stderr,
+		})
+	}
+	if len(args) > 0 && args[0] == "app" {
+		return livecmd.RunApp(args[1:], livecmd.Options{
+			Version:     versionLabel(),
+			AppRoot:     p.AppRoot(dir),
+			ServePrefix: []string{"live"},
+			Stdout:      d.stdout,
+			Stderr:      d.stderr,
+		})
+	}
 	lune := filepath.Join(dir, "bin", "lune")
 	argv := append([]string{lune, "run", filepath.Join(dir, "z-nile", "engine", "main"), "--"}, args...)
 	if tracker != nil {
 		return runInTracker(d, tracker, dir, lune, argv)
 	}
-	if err := d.exec(lune, argv, withLuneFirst(d.env, filepath.Join(dir, "bin"))); err != nil {
+	return runLocalEngine(args, d, dir, lune, argv)
+}
+
+func runBoundedCmd(args []string, d deps, dir string) int {
+	perlPath, err := exec.LookPath("perl")
+	if err != nil {
+		perlPath = "/usr/bin/perl"
+	}
+	env := appendRokitBin(withLuneFirst(d.env, filepath.Join(dir, "bin")), d.env)
+	if envLookup(env, "ZN_MEASURED") == "" {
+		if d.cwd != nil {
+			if cwd, err := d.cwd(); err == nil {
+				if top, _, ok := gitRepoTop(cwd, env); ok {
+					env = withEnv(env, map[string]string{
+						"ZN_TOP":             top,
+						"ZN_MEASURE_BUFFER":  "1",
+						"ZN_MEASURE_KIND":    "run",
+						"ZN_MEASURE_PHASE":   "other",
+						"ZN_MEASURE_SUBJECT": "run",
+					})
+				}
+			}
+		}
+	} else {
+		env = withoutEnv(env, "ZN_MEASURE_BUFFER")
+	}
+	argv := append([]string{perlPath, filepath.Join(dir, "z-nile", "lib", "bounded.pl")}, args...)
+	if err := d.exec(perlPath, argv, env); err != nil {
+		fmt.Fprintf(d.stderr, "zn: cannot run %s: %v\n", perlPath, err)
+		return exitRefused
+	}
+	return 0
+}
+
+func runLocalEngine(args []string, d deps, dir, lune string, argv []string) int {
+	if len(args) > 0 && args[0] == "approve" && approveNeedsTerminal(args[1:]) {
+		if code := checkApproveEnv(args[1:], d); code != 0 {
+			return code
+		}
+	}
+	if d.lowerCPU != nil {
+		lim := uint64(1800)
+		if v := envLookup(d.env, "ZN_ENGINE_CPU"); v != "" {
+			if n, err := strconv.ParseUint(v, 10, 64); err == nil {
+				lim = n
+			}
+		}
+		d.lowerCPU(lim)
+	}
+	env := appendRokitBin(withLuneFirst(d.env, filepath.Join(dir, "bin")), d.env)
+	var top string
+	needsRepo := len(args) > 0 && args[0] != "--help" && args[0] != "-h" && args[0] != "help"
+	if needsRepo && d.cwd != nil {
+		if cwd, err := d.cwd(); err == nil {
+			if t, rel, ok := gitRepoTop(cwd, d.env); ok {
+				top = t
+				if d.chdir != nil {
+					if err := d.chdir(top); err != nil {
+						fmt.Fprintf(d.stderr, "zn: %v\n", err)
+						return exitRefused
+					}
+				}
+				env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
+			}
+		}
+	}
+	if top != "" && len(args) > 0 && (args[0] == "done" || args[0] == "sync") && d.child != nil {
+		code, err := d.child(lune, argv, env, d.stdout, d.stderr)
+		if errors.Is(err, errNotStarted) {
+			fmt.Fprintf(d.stderr, "zn: cannot run %s from the cache folder %s: %v (a noexec mount does this: set ZN_CACHE to a folder that allows running programs)\n", lune, dir, err)
+			return exitRefused
+		}
+		if err != nil {
+			fmt.Fprintf(d.stderr, "zn: the engine ended with an error: %s\n", host.TerminalSafe(err.Error()))
+			if code == 0 {
+				code = 1
+			}
+		}
+		if code == 0 {
+			if rc := refreshAfterExit0(d, top, args[0]); rc != 0 {
+				return rc
+			}
+		}
+		return code
+	}
+	if err := d.exec(lune, argv, env); err != nil {
 		fmt.Fprintf(d.stderr, "zn: cannot run %s from the cache folder %s: %v (a noexec mount does this: set ZN_CACHE to a folder that allows running programs)\n", lune, dir, err)
 		return exitRefused
 	}
 	return 0
+}
+
+func approveNeedsTerminal(args []string) bool {
+	for _, a := range args {
+		switch a {
+		case "--check", "--queue", "--ruling", "--help":
+			return false
+		}
+	}
+	return true
+}
+
+func checkApproveEnv(args []string, d deps) int {
+	lead := ""
+	if len(args) > 0 && !strings.HasPrefix(args[0], "--") {
+		lead = args[0] + ": "
+	}
+	hint := strings.TrimSpace("./zn approve " + strings.Join(args, " "))
+	if envLookup(d.env, "ZN_DISPATCH") != "" {
+		fmt.Fprintf(d.stderr, "%sapprove is refused while ZN_DISPATCH is set. Run %s yourself, in a terminal.\n", lead, hint)
+		return 1
+	}
+	if sess := envLookup(d.env, "ZN_APPROVE_SESSION"); sess != "" {
+		fmt.Fprintf(d.stderr, "%sapprove is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply %s in a terminal.\n", lead, sess)
+		return 1
+	}
+	if d.stdinIsTTY != nil && !d.stdinIsTTY() {
+		fmt.Fprintf(d.stderr, "%sapprove is refused without a terminal on stdin. Run %s yourself, in a terminal.\n", lead, hint)
+		return 1
+	}
+	return 0
+}
+
+func lowerCPULimit(limit uint64) {
+	var rl syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_CPU, &rl); err != nil {
+		return
+	}
+	if limit < rl.Cur {
+		rl.Cur = limit
+		_ = syscall.Setrlimit(syscall.RLIMIT_CPU, &rl)
+	}
+}
+
+func withoutEnv(env []string, key string) []string {
+	out := make([]string, 0, len(env))
+	for _, e := range env {
+		k, _, _ := strings.Cut(e, "=")
+		if k != key {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func cleanGitEnv(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, e := range env {
+		k, _, _ := strings.Cut(e, "=")
+		switch k {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES":
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+func gitRepoTop(cwd string, env []string) (top string, rel string, ok bool) {
+	if cwd == "" {
+		return "", "", false
+	}
+	realCwd := cwd
+	if r, err := filepath.EvalSymlinks(cwd); err == nil {
+		realCwd = r
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "-C", realCwd, "rev-parse", "--path-format=absolute", "--show-toplevel")
+	cmd.Env = cleanGitEnv(env)
+	out, err := cmd.Output()
+	if err != nil {
+		return "", "", false
+	}
+	rawTop := strings.TrimSpace(string(out))
+	if rawTop == "" {
+		return "", "", false
+	}
+	realTop := rawTop
+	if r, err := filepath.EvalSymlinks(rawTop); err == nil {
+		realTop = r
+	}
+	r, err := filepath.Rel(realTop, realCwd)
+	if err != nil || strings.HasPrefix(r, "..") {
+		return "", "", false
+	}
+	if r == "." {
+		r = ""
+	}
+	return realTop, filepath.ToSlash(r), true
+}
+
+func appendRokitBin(env, srcEnv []string) []string {
+	home := envLookup(srcEnv, "HOME")
+	if home == "" || !filepath.IsAbs(home) {
+		return env
+	}
+	rokit := filepath.Join(home, ".rokit", "bin")
+	fi, err := os.Stat(rokit)
+	if err != nil || !fi.IsDir() {
+		return env
+	}
+	out := make([]string, len(env))
+	copy(out, env)
+	for i, e := range out {
+		if v, ok := strings.CutPrefix(e, "PATH="); ok {
+			for _, part := range strings.Split(v, ":") {
+				if part == rokit {
+					return out
+				}
+			}
+			out[i] = "PATH=" + v + ":" + rokit
+			return out
+		}
+	}
+	return out
 }
 
 // runInTracker runs the engine in a host's tracker: zn takes the tracker's lock, prepares the worktree, then runs the

@@ -1,4 +1,4 @@
-package main
+package livecmd
 
 import (
 	"context"
@@ -18,11 +18,12 @@ import (
 // appd is the daemon's optional HTTP face (f0437): nothing listens until `serve --http` or the app op asks, and the
 // listener serves 127.0.0.1 only. Its address is written to <state>/http for as long as it serves.
 type appd struct {
-	ctx    context.Context
-	core   *live.Core
-	dir    string // the state directory's real path
-	root   string // the repository of the default state folder; empty for a named (test) folder, where any z-nile/app page may be named
-	stderr io.Writer
+	ctx     context.Context
+	core    *live.Core
+	dir     string // the state directory's real path
+	root    string // the repository of the default state folder; empty for a named (test) folder, where any z-nile/app page may be named
+	appRoot string // optional extracted app root carrying z-nile/app/{index.html,live.js}
+	stderr  io.Writer
 
 	mu   sync.Mutex
 	h    *web.Handler
@@ -46,7 +47,7 @@ func (a *appd) open() int {
 func (a *appd) ensure(port int, page string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	pages := web.Pages{Root: a.root}
+	pages := web.Pages{Root: a.root, ExtraRoot: a.appRoot}
 	if page != "" {
 		// the daemon decides what it serves, whoever asks and however the request was made; a refusal changes nothing
 		if _, err := pages.Resolve(page, "index.html"); err != nil {
@@ -84,7 +85,13 @@ func (a *appd) ensure(port int, page string) (string, error) {
 	writeAtomic(a.dir, "http.last", portOf(addr)) // best effort: only the next request for the app uses it
 	h := &web.Handler{Core: a.core, PagePath: page, Addr: addr, Pages: pages, FactsPath: filepath.Join(a.dir, "approvals.json"), ThemesPath: filepath.Join(a.dir, "themes.json"), UnitsPath: filepath.Join(a.dir, "units.json")}
 	if a.root != "" {
-		h.Fallback = filepath.Join(a.root, "z-nile", "app", "index.html")
+		fb := filepath.Join(a.root, "z-nile", "app", "index.html")
+		if _, statErr := os.Stat(fb); statErr != nil && a.appRoot != "" {
+			fb = filepath.Join(a.appRoot, "z-nile", "app", "index.html")
+		}
+		h.Fallback = fb
+	} else if a.appRoot != "" {
+		h.Fallback = filepath.Join(a.appRoot, "z-nile", "app", "index.html")
 	}
 	a.h, a.addr = h, addr
 	a.wg.Add(1)

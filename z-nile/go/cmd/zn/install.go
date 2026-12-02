@@ -1,0 +1,426 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+)
+
+const defaultSystemBinPath = "/usr/local/bin/zn"
+
+// RefreshPlan captures the pure refresh decision after `done` or `sync` exits 0.
+type RefreshPlan struct {
+	RebuildUser      bool
+	WarnUserForeign  bool
+	PrintSudoInstall bool
+}
+
+type refreshInput struct {
+	CurrentUID        int
+	OriginZnileCommit string
+	UserBinExists     bool
+	UserBinOwner      int
+	UserBinCommit     string
+	SystemBinExists   bool
+	SystemBinOwner    int
+	SystemBinCommit   string
+}
+
+func commitMatches(have, want string) bool {
+	if have == "" || want == "" {
+		return false
+	}
+	if len(have) >= 12 && len(want) >= len(have) {
+		return strings.HasPrefix(want, have)
+	}
+	return have == want
+}
+
+func planRefresh(in refreshInput) RefreshPlan {
+	var plan RefreshPlan
+	if in.OriginZnileCommit == "" {
+		return plan
+	}
+	if in.UserBinExists {
+		if in.UserBinOwner != in.CurrentUID {
+			plan.WarnUserForeign = true
+		} else if !commitMatches(in.UserBinCommit, in.OriginZnileCommit) {
+			plan.RebuildUser = true
+		}
+	}
+	if in.SystemBinExists && !commitMatches(in.SystemBinCommit, in.OriginZnileCommit) {
+		plan.PrintSudoInstall = true
+	}
+	return plan
+}
+
+// parsePathOrder reports whether userBinDir is on PATH and whether it precedes sysBinDir.
+func parsePathOrder(pathEnv, userBinDir, sysBinDir string) (present bool, beforeSystem bool) {
+	if pathEnv == "" {
+		return false, false
+	}
+	norm := func(p string) string {
+		if p == "" {
+			return ""
+		}
+		c := filepath.Clean(p)
+		if r, err := filepath.EvalSymlinks(c); err == nil {
+			return r
+		}
+		return c
+	}
+	wantUser := norm(userBinDir)
+	wantSys := norm(sysBinDir)
+	userIdx, sysIdx := -1, -1
+	for i, entry := range strings.Split(pathEnv, string(os.PathListSeparator)) {
+		if entry == "" {
+			continue
+		}
+		n := norm(entry)
+		if userIdx < 0 && n == wantUser {
+			userIdx = i
+		}
+		if sysIdx < 0 && n == wantSys {
+			sysIdx = i
+		}
+	}
+	present = userIdx >= 0
+	beforeSystem = present && (sysIdx < 0 || userIdx < sysIdx)
+	return present, beforeSystem
+}
+
+// parseVersionCommit extracts the recorded z-nile/ commit SHA from `zn version` stdout.
+func parseVersionCommit(stdout string) string {
+	fields := strings.Fields(stdout)
+	for i := 0; i+1 < len(fields); i++ {
+		if fields[i] == "z-nile" && isHexCommit(fields[i+1]) {
+			return fields[i+1]
+		}
+	}
+	if len(fields) >= 2 && fields[0] == "zn" && isHexCommit(fields[1]) {
+		return fields[1]
+	}
+	return ""
+}
+
+func isHexCommit(s string) bool {
+	if len(s) < 12 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+func envLookup(env []string, key string) string {
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, key+"="); ok {
+			return v
+		}
+	}
+	return ""
+}
+
+func systemBinOf(d deps) string {
+	if d.sysBinPath != "" {
+		return d.sysBinPath
+	}
+	return defaultSystemBinPath
+}
+
+func userBinOf(d deps) (string, error) {
+	home := envLookup(d.env, "HOME")
+	if home == "" || !filepath.IsAbs(home) {
+		return "", errors.New("HOME is unset or not absolute; cannot place ~/.local/bin/zn")
+	}
+	return filepath.Join(home, ".local", "bin", "zn"), nil
+}
+
+func uidOf(d deps) int {
+	if d.getuid != nil {
+		return d.getuid()
+	}
+	return os.Getuid()
+}
+
+func realExeOf(d deps) (string, error) {
+	if d.executable != nil {
+		return d.executable()
+	}
+	p, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r, nil
+	}
+	return p, nil
+}
+
+func sameBinaryPath(a, b string) bool {
+	na, nb := filepath.Clean(a), filepath.Clean(b)
+	if ra, err := filepath.EvalSymlinks(na); err == nil {
+		na = ra
+	}
+	if rb, err := filepath.EvalSymlinks(nb); err == nil {
+		nb = rb
+	}
+	return na == nb
+}
+
+func copyAtomic(src, dst string, mode os.FileMode) error {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(dst)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".zn-install-*")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		os.Remove(tmpPath)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpPath)
+		return err
+	}
+	if err := os.Chmod(tmpPath, mode); err != nil {
+		os.Remove(tmpPath)
+		return err
+	}
+	if err := os.Rename(tmpPath, dst); err != nil {
+		os.Remove(tmpPath)
+		return err
+	}
+	return nil
+}
+
+func runInstall(d deps, args []string) int {
+	if len(args) > 0 {
+		fmt.Fprintln(d.stderr, "usage: zn install")
+		return 2
+	}
+	uid := uidOf(d)
+	sysBin := systemBinOf(d)
+	userBin, userErr := userBinOf(d)
+	var target string
+	if uid == 0 {
+		target = sysBin
+	} else {
+		if userErr != nil {
+			fmt.Fprintf(d.stderr, "zn install: %v\n", userErr)
+			return exitRefused
+		}
+		target = userBin
+	}
+	self, err := realExeOf(d)
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn install: cannot find own executable: %v\n", err)
+		return exitRefused
+	}
+	rebuilt := false
+	isInstalled := sameBinaryPath(self, target) || sameBinaryPath(self, sysBin) || (userErr == nil && sameBinaryPath(self, userBin))
+	if isInstalled && d.cwd != nil {
+		if cwd, err := d.cwd(); err == nil {
+			if top, _, ok := gitRepoTop(cwd, d.env); ok {
+				if commit := originCommitFor(d, top); commit != "" && hasOriginZnbuild(top, d.env) {
+					if err := rebuildFor(d, top, commit, target); err != nil {
+						fmt.Fprintf(d.stderr, "zn install: %v\n", err)
+						return 1
+					}
+					rebuilt = true
+				}
+			}
+		}
+	}
+	if !rebuilt {
+		if err := copyAtomic(self, target, 0o755); err != nil {
+			fmt.Fprintf(d.stderr, "zn install: %v\n", err)
+			return exitRefused
+		}
+	}
+	fmt.Fprintf(d.stdout, "installed %s\n", target)
+	if uid != 0 {
+		userDir := filepath.Dir(target)
+		sysDir := filepath.Dir(sysBin)
+		present, before := parsePathOrder(envLookup(d.env, "PATH"), userDir, sysDir)
+		if !present {
+			fmt.Fprintf(d.stderr, "zn install: warning: %s is not on PATH (add it before %s)\n", userDir, sysDir)
+		} else if !before {
+			fmt.Fprintf(d.stderr, "zn install: warning: %s appears after %s on PATH; put %s first\n", userDir, sysDir, userDir)
+		}
+	}
+	return 0
+}
+
+func hasOriginZnbuild(top string, env []string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "-C", top, "cat-file", "-e", "origin/main:z-nile/lib/znbuild.sh")
+	cmd.Env = cleanGitEnv(env)
+	return cmd.Run() == nil
+}
+
+func osOriginZnileCommit(top string, env []string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", "-C", top, "log", "-1", "--format=%H", "origin/main", "--", "z-nile")
+	cmd.Env = cleanGitEnv(env)
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func originCommitFor(d deps, top string) string {
+	if d.originZnileCommit != nil {
+		return d.originZnileCommit(top)
+	}
+	return osOriginZnileCommit(top, d.env)
+}
+
+func osStatOwner(path string) (bool, int) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return false, 0
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return true, -1
+	}
+	return true, int(st.Uid)
+}
+
+func osBinVersionCommit(path string, env []string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, "version")
+	cmd.Env = env
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return parseVersionCommit(string(out))
+}
+
+func osRebuildZn(top, commit, out string, env []string) error {
+	script := filepath.Join(top, "z-nile", "lib", "znbuild.sh")
+	if _, err := os.Stat(script); err != nil {
+		return fmt.Errorf("missing %s: %w", script, err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "bash", script, "--checkout", top, "--ref", "origin/main", "--znile-commit", commit, "--out", out)
+	cmd.Env = cleanGitEnv(env)
+	var errOut bytes.Buffer
+	cmd.Stderr = &errOut
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(errOut.String())
+		if msg != "" {
+			return fmt.Errorf("rebuild zn failed: %s", msg)
+		}
+		return fmt.Errorf("rebuild zn failed: %w", err)
+	}
+	return nil
+}
+
+func rebuildFor(d deps, top, commit, out string) error {
+	if d.rebuildZn != nil {
+		return d.rebuildZn(top, commit, out)
+	}
+	return osRebuildZn(top, commit, out, d.env)
+}
+
+func withinFenceCache(fence, target string) bool {
+	if fence == "" {
+		return true
+	}
+	rFence := fence
+	if rf, err := filepath.EvalSymlinks(fence); err == nil {
+		rFence = rf
+	}
+	rTarget := target
+	if rt, err := filepath.EvalSymlinks(filepath.Dir(target)); err == nil {
+		rTarget = filepath.Join(rt, filepath.Base(target))
+	}
+	cachePrefix := filepath.Join(rFence, ".cache") + string(filepath.Separator)
+	return strings.HasPrefix(rTarget, cachePrefix)
+}
+
+func refreshAfterExit0(d deps, top string, cmd string) int {
+	if cmd != "done" && cmd != "sync" {
+		return 0
+	}
+	originCommit := originCommitFor(d, top)
+	if originCommit == "" {
+		return 0
+	}
+	uid := uidOf(d)
+	sysBin := systemBinOf(d)
+	userBin, userErr := userBinOf(d)
+
+	statFn := d.statOwner
+	if statFn == nil {
+		statFn = osStatOwner
+	}
+	verFn := d.binVersionCommit
+	if verFn == nil {
+		verFn = func(p string) string { return osBinVersionCommit(p, d.env) }
+	}
+
+	var in refreshInput
+	in.CurrentUID = uid
+	in.OriginZnileCommit = originCommit
+	if userErr == nil {
+		if exists, owner := statFn(userBin); exists {
+			in.UserBinExists = true
+			in.UserBinOwner = owner
+			in.UserBinCommit = verFn(userBin)
+		}
+	}
+	if exists, owner := statFn(sysBin); exists {
+		in.SystemBinExists = true
+		in.SystemBinOwner = owner
+		in.SystemBinCommit = verFn(sysBin)
+	}
+
+	plan := planRefresh(in)
+	fence := envLookup(d.env, "PICKMAN_TEST_FENCE")
+	exitCode := 0
+	if plan.WarnUserForeign && userBin != "" {
+		fmt.Fprintf(d.stderr, "zn: refusing to update %s: owned by user %d, not by you (user %d)\n", userBin, in.UserBinOwner, uid)
+	}
+	if plan.RebuildUser && userBin != "" && withinFenceCache(fence, userBin) {
+		if err := rebuildFor(d, top, originCommit, userBin); err != nil {
+			fmt.Fprintf(d.stderr, "zn: could not refresh %s: %v\n", userBin, err)
+			exitCode = 1
+		}
+	}
+	if plan.PrintSudoInstall {
+		short := originCommit
+		if len(short) > 12 {
+			short = short[:12]
+		}
+		fmt.Fprintf(d.stderr, "zn: %s is older than origin/main's z-nile/ (%s): run `sudo zn install` to update it\n", sysBin, short)
+	}
+	return exitCode
+}

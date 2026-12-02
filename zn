@@ -3,6 +3,20 @@
 # The directory it is run from gives the project (a command's --project overrides it): ZN_CWD is that directory
 # relative to the checkout, and ZN_TOP the checkout, so the engine trusts ZN_CWD only when it runs in ZN_TOP.
 set -euo pipefail
+# `./zn install` builds zn from origin/main and installs it onto PATH (~/.local/bin/zn or /usr/local/bin/zn as root).
+if [[ ${1:-} == install ]]; then
+  shift
+  top="$(cd "$(dirname "$0")" && pwd -P)"
+  tmp_bin=$(mktemp "${TMPDIR:-/tmp}/zn-install.XXXXXX")
+  trap 'rm -f "$tmp_bin"' EXIT
+  if git -C "$top" rev-parse --verify origin/main >/dev/null 2>&1; then
+    bash "$top/z-nile/lib/znbuild.sh" --checkout "$top" --ref origin/main --out "$tmp_bin" >/dev/null
+  else
+    bash "$top/z-nile/lib/znbuild.sh" --checkout "$top" --out "$tmp_bin" >/dev/null
+  fi
+  "$tmp_bin" install "$@"
+  exit $?
+fi
 # `./zn run` is the bounded runner (c0191): it starts before anything else, in the caller's folder, with no Lune of its
 # own between the caller and the command it bounds.
 if [[ ${1:-} == run ]]; then
@@ -189,4 +203,58 @@ lim=${ZN_ENGINE_CPU:-1800}
 [[ $lim =~ ^[0-9]+$ ]] || lim=1800
 source "$top/z-nile/lib/cpu.sh"
 zn_lower_cpu "$lim" 2>/dev/null || true
+
+zn_post_refresh() {
+  local checkout=$1
+  local want
+  want=$(git -C "$checkout" log -1 --format=%H origin/main -- z-nile 2>/dev/null || true)
+  [[ -n $want ]] || return 0
+  local short=${want:0:12}
+  local rc=0
+  if [[ -n ${HOME:-} && -f $HOME/.local/bin/zn ]]; then
+    local allow_user_refresh=1
+    if [[ -f $checkout/z-nile/lib/fence.sh ]]; then
+      local checking
+      checking=$(source "$checkout/z-nile/lib/fence.sh" 2>/dev/null && pickman_checking 2>/dev/null) || checking=checking
+      if [[ $checking != free ]]; then
+        local real_home
+        real_home=$(cd "$HOME" 2>/dev/null && pwd -P || echo "$HOME")
+        case "$real_home" in
+        */.cache/*) ;;
+        *) allow_user_refresh=0 ;;
+        esac
+      fi
+    fi
+    if [[ $allow_user_refresh == 1 ]]; then
+      if [[ -O $HOME/.local/bin/zn ]]; then
+        local have_ver
+        have_ver=$("$HOME/.local/bin/zn" version 2>/dev/null || true)
+        if [[ $have_ver != *"z-nile $want"* && $have_ver != "zn $short "* ]]; then
+          if ! bash "$checkout/z-nile/lib/znbuild.sh" --checkout "$checkout" --ref origin/main --znile-commit "$want" --out "$HOME/.local/bin/zn" >/dev/null; then
+            rc=1
+          fi
+        fi
+      else
+        echo "zn: refusing to update $HOME/.local/bin/zn: owned by another user" >&2
+      fi
+    fi
+  fi
+  if [[ -x /usr/local/bin/zn ]]; then
+    local sys_ver
+    sys_ver=$(/usr/local/bin/zn version 2>/dev/null || true)
+    if [[ $sys_ver != *"z-nile $want"* && $sys_ver != "zn $short "* ]]; then
+      echo "zn: /usr/local/bin/zn is older than origin/main's z-nile/ ($short): run \`sudo zn install\` to update it" >&2
+    fi
+  fi
+  return "$rc"
+}
+
+if [[ ${1:-} == done || ${1:-} == sync ]]; then
+  rc=0
+  lune run z-nile/engine/main -- "$@" || rc=$?
+  if [[ $rc == 0 ]]; then
+    zn_post_refresh "$top" || rc=$?
+  fi
+  exit "$rc"
+fi
 exec lune run z-nile/engine/main -- "$@"

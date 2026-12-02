@@ -18,13 +18,13 @@ import (
 // The front door's wiring for a host with a tracker (f0428 step 4): the resolver and the preparation are in
 // internal/host; this file decides when they apply and what the engine is started with.
 
-// wantsFrontDoor is false for the commands that read nothing of a tracker: no command, and the engine's help.
+// wantsFrontDoor is false for the commands that read nothing of a tracker: no command, help, version, init, install, run, live, and app.
 func wantsFrontDoor(args []string) bool {
 	if len(args) == 0 {
 		return false
 	}
 	switch args[0] {
-	case "--help", "-h", "help":
+	case "--help", "-h", "help", "version", "init", "install", "run", "live", "app":
 		return false
 	}
 	return true

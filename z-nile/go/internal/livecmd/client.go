@@ -1,4 +1,4 @@
-package main
+package livecmd
 
 import (
 	"errors"
@@ -17,7 +17,7 @@ import (
 // resolveDir finds the state directory, and says whether it is a named one (a test's) or the default: the main checkout's
 // <root>/.cache/live, whichever way it was spelled (found from the folder, ZN_LIVE_DIR, --dir or through a symlink: where.IsDefaultDir
 // compares the real paths). Only a named directory may be shortened with the timing flags or keep its socket in TMPDIR.
-func resolveDir(o *opts) (dir string, named bool, err error) {
+func resolveDir(o *optsState) (dir string, named bool, err error) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return "", false, err
@@ -56,7 +56,7 @@ func callBudget() time.Duration {
 
 // timingFlags are the daemon's own limits. They configure the one daemon everyone shares, so only a named state directory
 // (a test's) may use them.
-func timingFlags(o *opts) []string {
+func timingFlags(o *optsState) []string {
 	var named []string
 	for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "sock-dir"} {
 		if o.visited[f] {
@@ -67,22 +67,24 @@ func timingFlags(o *opts) []string {
 }
 
 // client runs one op against the daemon and maps the answer to stdout and an exit code.
-func client(op, kind string, o *opts, stdout, stderr io.Writer) int {
+func client(op, kind string, o *optsState, opts Options) int {
+	stdout, stderr := opts.out(), opts.err()
 	if op != "wait" && !o.follow {
 		budget := callBudget()
-		time.AfterFunc(budget, func() {
+		timer := time.AfterFunc(budget, func() {
 			fmt.Fprintf(stderr, "znlive %s: no answer in %v: the live layer is unavailable (a stopped or stuck daemon)\n", op, budget)
-			os.Exit(exitUnavailable)
+			os.Exit(ExitUnavailable)
 		})
+		defer timer.Stop()
 	}
 	dir, named, err := resolveDir(o)
 	if err != nil {
 		fmt.Fprintf(stderr, "znlive %s: cannot find the state directory (%v). Run it inside the repository, or pass --dir\n", op, err)
-		return exitUnavailable
+		return ExitUnavailable
 	}
 	if flagged := timingFlags(o); len(flagged) > 0 && !named {
 		fmt.Fprintf(stderr, "znlive %s: %s configure the shared daemon and are for tests: use them only with --dir or ZN_LIVE_DIR naming a throwaway state directory\n", op, strings.Join(flagged, ", "))
-		return exitUsage
+		return ExitUsage
 	}
 	var real string
 	// ZN_LIVE_NO_START=1 (set by the Luau caller inside an agent's sandbox): a write op is told to a daemon that runs and
@@ -95,24 +97,24 @@ func client(op, kind string, o *opts, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "znlive %s: live daemon not running (no %s). The first write (register, claim, emit, ...) starts it\n", op, dir)
-		return exitUnavailable
+		return ExitUnavailable
 	}
 	r := o.request(op, kind, real)
 	if msg := checkUsage(r); msg != "" {
 		fmt.Fprintf(stderr, "znlive %s: %s\n", op, msg)
-		return exitUsage
+		return ExitUsage
 	}
 	if op == "app" {
-		page, err := appPage(o.page)
+		page, err := appPage(o.page, opts.AppRoot)
 		if err != nil {
 			fmt.Fprintf(stderr, "znlive app: %v\n", err)
-			return exitUnavailable
+			return ExitUnavailable
 		}
 		r.Page = page
 	}
 	conn, err := wire.Dial(where.ClientSocket(real), filepath.Join(real, "lock"))
 	if err != nil && mayStart && !errors.Is(err, wire.ErrForeign) {
-		conn, err = autostart(real, o, named)
+		conn, err = autostart(real, o, named, opts)
 	}
 	if err != nil {
 		if errors.Is(err, wire.ErrForeign) {
@@ -122,7 +124,7 @@ func client(op, kind string, o *opts, stdout, stderr io.Writer) int {
 		} else {
 			fmt.Fprintf(stderr, "znlive %s: live daemon not running for %s. The first write (register, claim, emit, ...) starts it\n", op, real)
 		}
-		return exitUnavailable
+		return ExitUnavailable
 	}
 	// event lines are written as they arrive, so a follow prints while it runs
 	res, err := wire.Call(conn, r, wire.Patience(r), func(line []byte) error {
@@ -131,10 +133,10 @@ func client(op, kind string, o *opts, stdout, stderr io.Writer) int {
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "znlive %s: %v. Repeat the op; every op can be repeated\n", op, err)
-		return exitUnavailable
+		return ExitUnavailable
 	}
 	if res.End == "timeout" {
-		return exitTimeout
+		return ExitTimeout
 	}
 	if res.Reply != nil && !res.Reply.OK() {
 		return refusal(op, real, res, stdout, stderr)
@@ -142,18 +144,24 @@ func client(op, kind string, o *opts, stdout, stderr io.Writer) int {
 	if op == "app" {
 		url, _ := res.Reply["url"].(string)
 		fmt.Fprintln(stdout, url)
-		return exitOK
+		return ExitOK
 	}
 	for _, l := range res.Lines {
 		stdout.Write(l)
 	}
-	return exitOK
+	return ExitOK
 }
 
-// appPage is the absolute path of the app page: the flag, else z-nile/app/index.html of the main checkout (ZN_LIVE_ROOT, else
-// the repository the command runs in). The file must exist, because the daemon reads it for every request.
-func appPage(flagVal string) (string, error) {
+// appPage is the absolute path of the app page: the flag, else appRoot/z-nile/app/index.html (for embedded zn),
+// else z-nile/app/index.html of the main checkout (ZN_LIVE_ROOT, else the repository the command runs in).
+func appPage(flagVal, appRoot string) (string, error) {
 	p := flagVal
+	if p == "" && appRoot != "" {
+		cand := filepath.Join(appRoot, "z-nile", "app", "index.html")
+		if st, err := os.Stat(cand); err == nil && st.Mode().IsRegular() {
+			p = cand
+		}
+	}
 	if p == "" {
 		root := os.Getenv("ZN_LIVE_ROOT")
 		if root == "" {
@@ -182,38 +190,38 @@ func refusal(op, dir string, res wire.Result, stdout, stderr io.Writer) int {
 	why, _ := res.Reply["why"].(string)
 	switch word {
 	case "timeout":
-		return exitTimeout
+		return ExitTimeout
 	case "usage":
 		if strings.HasPrefix(why, "unknown op ") {
 			fmt.Fprintf(stderr, "znlive %s: the running daemon is an older build that does not know %s. It exits within 10 s of a rebuild: repeat the command (./zn live build rebuilds)\n", op, op)
-			return exitUnavailable
+			return ExitUnavailable
 		}
 		fmt.Fprintf(stderr, "znlive %s: %s\n", op, why)
-		return exitUsage
+		return ExitUsage
 	case "page":
 		fmt.Fprintf(stderr, "znlive %s: refused the page: %s\n", op, why)
-		return exitUsage
+		return ExitUsage
 	case "dir":
 		fmt.Fprintf(stderr, "znlive %s: %s. The pointer %s/socket leads to another repository's daemon: delete that file and start this repository's daemon\n", op, why, dir)
-		return exitUnavailable
+		return ExitUnavailable
 	case "proto":
 		fmt.Fprintf(stderr, "znlive %s: %s. The daemon is from another build: it exits within 10 s of its binary being replaced, or send it SIGTERM\n", op, why)
-		return exitUnavailable
+		return ExitUnavailable
 	case "storage", "probe":
 		fmt.Fprintf(stderr, "znlive %s: the live daemon cannot do that: %s. Fix the disk or permissions it names and repeat the op\n", op, why)
-		return exitUnavailable
+		return ExitUnavailable
 	case "http":
 		fmt.Fprintf(stderr, "znlive %s: %s\n", op, why)
-		return exitUnavailable
+		return ExitUnavailable
 	case "closed":
 		fmt.Fprintf(stderr, "znlive %s: the live daemon is stopping. Repeat the op\n", op)
-		return exitUnavailable
+		return ExitUnavailable
 	}
 	for _, l := range res.Lines {
 		stdout.Write(l)
 	}
 	fmt.Fprintf(stderr, "znlive %s: refused %s: %s\n", op, word, why)
-	return exitRefused
+	return ExitRefused
 }
 
 // checkUsage catches a request that cannot work, before any connection is made.

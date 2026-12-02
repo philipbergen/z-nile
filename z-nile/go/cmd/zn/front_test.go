@@ -334,9 +334,8 @@ func TestTrackerCommandsWorkFromAHostAndLeaveItUntouched(t *testing.T) {
 	}
 }
 
-// A: where there is no tracker at the top (a plain repository, a repository like this one with tickets inside it, a
-// folder outside every repository) the engine starts exactly as before: same program, same arguments, no folder
-// change, no ZN_TOP or ZN_CWD of zn's own.
+// A: in a repository without a host .tracker/, bare zn sets physical ZN_TOP, relative ZN_CWD, chdirs to ZN_TOP, and runs
+// its own bundled engine; outside every repository, it starts as before without chdir or ZN_TOP/ZN_CWD.
 func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
 	t.Parallel()
 	plain := resolved(t)
@@ -345,27 +344,109 @@ func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
 	gitOut(t, like, "init", "-q", "-b", "main")
 	os.MkdirAll(filepath.Join(like, "z-nile", ".tracker", "issues"), 0o755)
 	os.WriteFile(filepath.Join(like, "z-nile", "projects.toml"), []byte("x"), 0o644)
-	for name, dir := range map[string]string{"plain": plain, "like pickman": like, "like pickman, inside": filepath.Join(like, "z-nile"), "outside": resolved(t)} {
+	outside := resolved(t)
+	cases := []struct {
+		name    string
+		dir     string
+		wantTop string
+		wantCwd string
+	}{
+		{"plain", plain, plain, ""},
+		{"like pickman", like, like, ""},
+		{"like pickman, inside", filepath.Join(like, "z-nile"), like, "z-nile"},
+		{"outside", outside, "", ""},
+	}
+	for _, c := range cases {
 		f := newFake(t, true)
 		f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-		f.d.cwd = func() (string, error) { return dir, nil }
+		f.d.cwd = func() (string, error) { return c.dir, nil }
 		changed := ""
 		f.d.chdir = func(d string) error { changed = d; return nil }
 		if code := run([]string{"list", "--all"}, f.d); code != 0 || len(f.execs) != 1 {
-			t.Fatalf("%s: exit %d, %d execs: %s", name, code, len(f.execs), f.errOut.String())
+			t.Fatalf("%s: exit %d, %d execs: %s", c.name, code, len(f.execs), f.errOut.String())
 		}
 		argv := f.execs[0].argv
 		if len(argv) != 6 || argv[1] != "run" || argv[3] != "--" || argv[4] != "list" || argv[5] != "--all" {
-			t.Errorf("%s: argv %q", name, argv)
+			t.Errorf("%s: argv %q", c.name, argv)
 		}
-		if changed != "" {
-			t.Errorf("%s: zn changed folder to %s", name, changed)
+		if changed != c.wantTop {
+			t.Errorf("%s: zn changed folder to %q, want %q", c.name, changed, c.wantTop)
 		}
+		var gotTop, gotCwd string
+		var hasTop, hasCwd bool
 		for _, e := range f.execs[0].env {
-			if strings.HasPrefix(e, "ZN_TOP=") || strings.HasPrefix(e, "ZN_CWD=") {
-				t.Errorf("%s: zn set %s", name, e)
+			if v, ok := strings.CutPrefix(e, "ZN_TOP="); ok {
+				gotTop, hasTop = v, true
+			}
+			if v, ok := strings.CutPrefix(e, "ZN_CWD="); ok {
+				gotCwd, hasCwd = v, true
 			}
 		}
+		if c.wantTop == "" {
+			if hasTop || hasCwd {
+				t.Errorf("%s: zn unexpectedly set ZN_TOP=%q ZN_CWD=%q", c.name, gotTop, gotCwd)
+			}
+		} else {
+			if !hasTop || gotTop != c.wantTop || !hasCwd || gotCwd != c.wantCwd {
+				t.Errorf("%s: got ZN_TOP=%q (%v) ZN_CWD=%q (%v), want (%q, %q)", c.name, gotTop, hasTop, gotCwd, hasCwd, c.wantTop, c.wantCwd)
+			}
+		}
+	}
+}
+
+func TestBareZnSetsTopCwdChdirsAndRunsBundledEngine(t *testing.T) {
+	t.Parallel()
+	repo := resolved(t)
+	gitOut(t, repo, "init", "-q", "-b", "main")
+	sub := filepath.Join(repo, "pickman", "src")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Plant decoy ./zn and decoy z-nile/engine/main.luau in the checkout; bare zn must ignore both.
+	os.WriteFile(filepath.Join(repo, "zn"), []byte("#!/bin/sh\nexit 99\n"), 0o755)
+	os.MkdirAll(filepath.Join(repo, "z-nile", "engine"), 0o755)
+	os.WriteFile(filepath.Join(repo, "z-nile", "engine", "main.luau"), []byte("error('decoy')\n"), 0o644)
+
+	f := newFake(t, true)
+	cache := filepath.Join(homeOf(f), "c")
+	rokitBin := filepath.Join(homeOf(f), ".rokit", "bin")
+	os.MkdirAll(rokitBin, 0o755)
+	f.d.env = append(f.d.env, "ZN_CACHE="+cache)
+	f.d.cwd = func() (string, error) { return sub, nil }
+	changed := ""
+	f.d.chdir = func(d string) error { changed = d; return nil }
+	if code := run([]string{"list"}, f.d); code != 0 || len(f.execs) != 1 {
+		t.Fatalf("exit %d, %d execs: %s", code, len(f.execs), f.errOut.String())
+	}
+	if changed != repo {
+		t.Fatalf("chdir = %q, want %q", changed, repo)
+	}
+	call := f.execs[0]
+	extractedDir := filepath.Join(cache, "zn", mustID(f))
+	wantMain := filepath.Join(extractedDir, "z-nile", "engine", "main")
+	if call.path != filepath.Join(extractedDir, "bin", "lune") {
+		t.Fatalf("exec path = %q, want bundled lune", call.path)
+	}
+	if len(call.argv) < 3 || call.argv[2] != wantMain {
+		t.Fatalf("argv = %q, want bundled engine %q", call.argv, wantMain)
+	}
+	var gotTop, gotCwd, gotPath string
+	for _, e := range call.env {
+		if v, ok := strings.CutPrefix(e, "ZN_TOP="); ok {
+			gotTop = v
+		}
+		if v, ok := strings.CutPrefix(e, "ZN_CWD="); ok {
+			gotCwd = v
+		}
+		if v, ok := strings.CutPrefix(e, "PATH="); ok {
+			gotPath = v
+		}
+	}
+	if gotTop != repo || gotCwd != "pickman/src" {
+		t.Fatalf("ZN_TOP=%q ZN_CWD=%q, want (%q, %q)", gotTop, gotCwd, repo, "pickman/src")
+	}
+	if !strings.HasPrefix(gotPath, filepath.Join(extractedDir, "bin")+":") || !strings.Contains(gotPath, rokitBin) {
+		t.Fatalf("PATH = %q, want bundled bin first and rokit bin fallback", gotPath)
 	}
 }
 
