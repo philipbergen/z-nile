@@ -1,0 +1,231 @@
+arcade-arch/copied-constants-are-parameters	A constant copied from one game is a per-game parameter	pruned	f0197
+arcade-arch/copies-change-together	A copied feature changes in both homes until the switch	pruned	f0199
+arcade-arch/library-features-name-no-game	Library features name no game	pruned	f0199
+arcade-arch/per-title-state-has-two-title-cases	Per-player state the library keys by title is pinned with two titles for one player	pruned	f0201
+arcade-arch/shared-handles-wire-once	A shared library handle's wiring methods are safe to call twice	pruned	R0121
+asteroids-test/wrap-cases-disagree-with-raw	On the wrapping field, a distance rule needs a case where the short way and the raw difference disagree	pruned	f0221
+invaders-arch/per-player-states-meet-match-changes	Two solo runs in one match meet match-level changes solo never allowed	pruned	f0217
+pickman-arch/bind-above-the-default-controls	A screen's ContextActionService binding sits strictly above the default controls, with its lower bound stated	pruned	f0205
+pickman-arch/give-backs-undo-every-effect	A give-back undoes every effect the use had	pruned	f0201
+pickman-arch/missing-request-means-what-the-screen-showed	A missing request means what the screen showed	pruned	f0148
+pickman-arch/new-names-defined-once	A new function's name is defined once in its module	pruned	f0145
+pickman-arch/new-parts-meet-the-eyes-path	A new part in the maze is checked against every path the eye takes	pruned	f0235
+pickman-arch/new-phases-meet-the-leave-rules	A new phase before the game over meets every rule that assumes the run ends in the dying pause	pruned	f0145
+pickman-arch/one-step-into-the-fold	Every path into an input fold goes through the event handler's one step	pruned	d0149
+pickman-arch/per-step-listeners-read-events-first	An adapter that listens to every step reads the events before it touches the engine	pruned	R0094
+pickman-arch/send-away-stops-the-run	Sending a player away also stops what they can do here	pruned	f0145
+pickman-arch/tell-the-mode-on-every-path	A server that tells the client its mode tells it on every path that lets the player through	pruned	R0118
+pickman-arch/tuning-edges-stay-finite	Every tuning a check accepts keeps the outputs finite	pruned	f0203
+pickman-arch/yielding-handlers-announce-what-they-made	A handler that starts to yield announces what it made	pruned	f0148
+pickman-test/frame-rate-cases-cut-at-real-frame-times	A frame-rate case cuts time at real frame times and compares the game, not float timers	pruned	f0211
+pickman-test/load-modules-before-a-boot-thread	A spec that runs a real boot in a coroutine loads its modules first, on the spec's own thread	pruned	R0117
+pickman-test/same-tick-order-needs-both-due	A tick's order is pinned by a case where both events are due on the same tick	pruned	f0216
+z-design/a-cutover-follows-a-published-commit	A cutover is judged from a commit ./zn publishes, not from a file's add date	pruned	c0316
+z-design/a-detached-process-does-not-live-in-its-starters-folder	A detached process does not live in its starter's folder	pruned	R0138
+z-design/a-gate-on-a-review-runs-when-it-is-filed	A gate on what a reviewer wrote runs when the review is filed, never at landing	pruned	c0316
+z-design/a-guard-matches-each-caller-of-its-command	A guard on a command judges each use of it as the skill that runs it does	pruned	f0459
+z-design/a-refusal-prints-no-route-around-itself	A new refusal prints no hint that leads around it	pruned	c0135
+z-design/a-removed-gate-hands-on-its-refusals	A gate that stops standing in front of a check hands on every refusal it made	pruned	f0464
+z-design/affected-lists-from-changed-files	Affected specs come from the files the change touches, not their folders	pruned	f0234
+z-design/affected-takes-file-paths	The affected selector is run with file paths, not directories	pruned	f0235
+z-design/carried-changes-check-they-were-carried	A check for a change that must be carried fails when it was published instead	pruned	c0278
+z-design/check-open-defects-on-the-path	A design that rides a path an open defect reports broken tests that path first	pruned	R0051
+z-design/compare-stamps-as-times	Compare timestamps of different forms as times, not as text	pruned	f0459
+z-design/count-rules-check-every-mode	A count-by-folder rule is checked against every mode that shares the folder	pruned	d0415
+z-design/decisions-that-idle-other-rewards	A decision that makes a state always on can idle what grants it	pruned	f0147
+z-design/defaults-never-fill-a-judged-value	A default never fills in a value the rule judges	pruned	c0306
+z-design/deny-rules-list-every-channel	A "nothing gets through" rule lists every channel	pruned	f0339
+z-design/derive-from-the-live-value	A number defined by another feature's behaviour reads that feature's live state	pruned	f0126
+z-design/every-claim-kind-on-the-default-view	A design that marks items names every claim kind and where each is drawn on the opening view	pruned	c0276
+z-design/fallbacks-classify-red-specs-by-home	A fallback for a red spec says where the spec lives	pruned	d0297
+z-design/fixtures-render-the-template	A fixture that stands in for a template file renders the template	pruned	c0248
+z-design/gates-call-the-checker	A gate that judges a document calls the checker that judges it	pruned	c0260
+z-design/give-backs-that-are-not-blocks-reoffer	A give-back that is not a block puts the item back on offer	pruned	c0253
+z-design/handoff-readings-meet-the-confirmed-idea	A hand-off's readings are checked against the idea the user confirmed	pruned	c0277
+z-design/judged-criteria-pass-per-stratum	A Judged criterion that samples passes per stratum, not in aggregate	pruned	c0112
+z-design/loops-write-each-pass	A loop that writes only at the end loses the paid passes when a limit kills it	pruned	c0260
+z-design/measure-where-the-time-went	Measure where the time went before fixing a timing failure	pruned	c0279
+z-design/name-commands-as-their-owner-spells-them	Name another item's command as its owner spells it	pruned	c0250
+z-design/narrowing-substitutions-found-by-search	A rename's substitution list comes from a search, with its count pinned	pruned	c0239
+z-design/narrowing-uses-the-actions-inputs	A decision to run less is made over exactly the inputs of the action it narrows	pruned	c0239
+z-design/new-files-in-item-folders-run-merge-specs	A command that starts writing a file directly into item folders changes how git merges the folders beside it	pruned	c0282
+z-design/next-run-reads-a-killed-rewrite	The next run of a command reads the state a kill left, with no hand repair	pruned	c0300
+z-design/order-of-effects-in-one-stream	An order of effects is pinned in one stream	pruned	f0339
+z-design/ordered-causes-pin-each-neighbouring-pair	A rule that names the first of several causes pins their order	pruned	c0286
+z-design/orders-the-design-needs-are-depends-on	An order the design relies on is a depends_on edge, not prose	pruned	c0392
+z-design/own-change-reads-own-commits	What a branch changed is read from its own commits, not a diff from its merge base	pruned	c0258
+z-design/pinned-subjects-name-their-selector	A subject the Problem says must not go unseen names the spec that selects it	pruned	R0068
+z-design/port-the-copied-modules-cases	A copied or merged module brings its promoted cases with it	pruned	f0197
+z-design/prototype-ci-green-before-the-round	A round that changes a check.sh or a spec waits for the prototype's CI on both gates	pruned	c0132
+z-design/prototype-includes-the-prepared-dependency	Prove claims about a prepared dependency on a prototype that holds its edits	pruned	c0260
+z-design/prototype-reference-is-the-layers-own-diff	An implementation step points at the layer's own commits, not a diff against a lower branch	pruned	c0284
+z-design/quote-evidence-not-temp-paths	A Problem's evidence quotes its logs; a session's temporary paths don't last	pruned	c0132
+z-design/rate-limits-state-first-answer-latency	A rate limit in a read policy states how long the smallest audience waits for each first answer, and a spec bounds it	pruned	f0206
+z-design/re-rules-edit-the-idea	A re-ruling edits the Idea it changes	pruned	c0250
+z-design/read-the-binary-before-not-determined	Read the installed CLI's own strings, and try a loopback provider, before marking its behaviour "not determined"	pruned	c0175
+z-design/read-why-before-moving-a-guard	Read why a guard sits where it does before you move it	pruned	c0194
+z-design/readers-of-user-decisions-cover-every-place-they-are-written	A reader of the user's decisions covers every place the repository records them	pruned	c0262
+z-design/rederive-tolerances-from-the-decided-route	When a route is decided, every tolerance in the sequestered check is re-derived from it	pruned	c0174
+z-design/reprep-reruns-on-a-reported-prototype	A re-prep re-runs the design's specs on its prototype re-ported to today's main	pruned	c0161
+z-design/resplit-folded-specs-remeasure-lanes	Folding cases from several spec files into one is re-measured as one lane	pruned	c0165
+z-design/rule-moves-check-the-writers-sentence	When a rule moves where something is written, reread the sentence each writer reads as it writes	pruned	c0291
+z-design/rules-on-a-step-live-in-its-skill	A rule the tooling enforces on a step's behaviour is written in the skill that step reads, with the way on for what it forbids	pruned	c0256
+z-design/rulings-reach-every-acting-item	Rulings reach every acting item	pruned	d0298
+z-design/scenario-specs-follow-the-decided-order	Scenario specs run events in the order the user decided	pruned	c0248
+z-design/scope-added-in-a-refute-gets-the-same-check	Scope added while answering a round gets the check that round demanded	pruned	f0109
+z-design/shared-file-older-engines-write	A change to a file every checkout's engine rewrites says what older engines write there until each has merged it	pruned	c0276
+z-design/sibling-views-refuse-the-same-inputs	Two views of one reader answer, refuse and truncate the same inputs	pruned	c0284
+z-design/siblings-state-files-reach-fixtures	A sibling layer's state file reaches this layer's fixtures through the copy of the tooling	pruned	c0282
+z-design/side-effect-writes-leave-derived-orders-alone	Values a command writes to make room are nobody's choice, so nothing derived may follow them	pruned	c0249
+z-design/skips-move-the-checks-they-bypass	A change that skips a path moves the checks that path had	pruned	c0228
+z-design/specs-promoted-by-done-do-not-exist-before-it	A check.sh that names another member's promoted spec path fails until done promotes it	pruned	R0099
+z-design/stub-markers-match-the-rendered-template	A marker that tells stubs from real designs must be checked against the template the tool renders	pruned	c0181
+z-design/subset-modes-scope-every-gate	A command that gains a subset mode scopes every gate it runs, or says why one stays whole	pruned	c0248
+z-design/templates-mark-their-placeholders	A template the check accepts lets an unfilled copy pass	pruned	f0339
+z-design/user-steps-before-the-experiments-that-need-them	A user's step comes before the experiment that needs it	pruned	c0190
+z-idea/duplicate-check-reads-active-work	The duplicate check reads active and prepared work	pruned	c0407
+z-idea/idea-runs-keep-decided-lines	An idea run keeps the Decided lines	pruned	c0306
+z-idea/search-the-backlog-before-capturing	Search the backlog for the same failure before capturing it	pruned	d0333
+z-raft/a-promised-failure-names-what-the-assertion-prints	A promised failure names only what the assertion prints	pruned	R0135
+z-raft/a-scan-coupling-covers-what-the-raft-writes	A member's whole-folder scan reads everything the raft writes there, its lessons included	pruned	R0061
+z-raft/list-every-override-with-layer-and-ref	A raft that departs from a member's Implementation step lists each override with its layer and a pushed ref	pruned	R0099
+z-raft/merge-the-other-rafts-finished-stack	Once the other raft of a cross-raft interface has finished its stack, merge its tip into this raft's prototype	pruned	R0099
+z-raft/order-names-only-members	A raft's Order & dependencies section names only its members	pruned	R0113
+z-raft/raft-checks-live-where-the-engine-guards-them	A raft check's spec lives where the engine sequesters and promotes it, or it is not written	pruned	R0117
+z-raft/raft-fix-keeps-member-criteria-true	A raft-level fix for a prototype failure keeps every member's criterion true at real scale	pruned	R0099
+z-raft/rc-lines-pass-the-raft-check-judge	A raft's RCn lines pass raftcheck.judge	pruned	R0117
+z-raft/recombine-before-fold	Recombine before fold, and one recombine per keeper per rafting	pruned	R0093
+z-ready/human-steps-before-ready-have-a-result	A step the raft says a person runs before ready has a dated result or a waiver before the raft is readied	pruned	R0094
+z-ready/ready-rechecks-sequestered-lessons	Re-ready sequestered files against newer lessons	pruned	R0072
+z-work/answered-review-is-not-reviewed-again	An answered review is settled or due another round, never stuck on review	pruned	R0110
+zz-arch/a-command-on-a-part-acts-on-the-whole	A command on part of a claimed whole refuses or acts on the whole	pruned	c0250
+zz-arch/a-digest-holds-every-input-of-its-decision	A digest that stands for a decision's result holds every input of the decision, or the decision's own output	pruned	R0081
+zz-arch/a-failed-push-may-have-landed	A push that reported failure may have landed	pruned	d0331
+zz-arch/a-new-state-has-one-door	A new state has one door	pruned	R0115
+zz-arch/a-tripwire-stops-every-publish	After a tripwire, nothing an agent runs publishes	pruned	c0250
+zz-arch/allow-list-entries-are-not-caller-chosen	An allow-list is closed only if nothing it keeps or builds is chosen by the caller, or believed on a name the caller can set	pruned	c0165
+zz-arch/allow-lists-accept-what-the-prescribed-command-writes	A path allow-list over commits accepts every file the prescribed command writes	pruned	R0102
+zz-arch/an-end-condition-names-the-nesting-level-it-applies-at	A reader's "the command ends here" rule names the nesting level it applies at	pruned	R0112
+zz-arch/audited-shapes-are-checked-on-every-direct-push	A shape the real-tree audit judges is checked on every path that pushes it to main	pruned	c0260
+zz-arch/authority-config-is-not-tracker-state	Configuration that grants authority is never tracker state	pruned	c0117
+zz-arch/batch-git-reads-per-event	A reader that runs one git process per event grows with the history	pruned	c0284
+zz-arch/captured-paths-still-exist	A writer fed by a diff's file list keeps only the paths that still exist	pruned	R0125
+zz-arch/change-keys-survive-clean-rebases	A "same change" key survives everything a clean rebase does to a diff	pruned	c0300
+zz-arch/checks-inside-the-publish-build	A refusal that reads origin belongs inside the publish build	pruned	c0250
+zz-arch/cli-token-counts-cover-subagents	A new CLI's token count covers its subagents and side calls	pruned	c0175
+zz-arch/commits-for-the-real-origin-are-never-fixture-looking	A commit made for the real origin is never authored as a fixture	pruned	c0265
+zz-arch/compare-canonical-spellings	A path check compares the filesystem's own spelling or identity, never the caller's text	pruned	c0306
+zz-arch/engine-main-local-limit	engine/main.luau is at Luau's limit of 200 locals	pruned	c0282
+zz-arch/exit-status-follows-the-step-that-cannot-be-undone	A command's exit status follows the step that cannot be undone	pruned	c0249
+zz-arch/guard-decisions-do-not-hang-on-optional-features	A guard's decision is made from what it guards, not inside the branch of an optional feature	pruned	R0081
+zz-arch/guards-keyed-on-a-lists-meaning	A guard keyed on an existing command list inherits that list's meaning, not the guard's	pruned	c0139
+zz-arch/json-readers-do-not-depend-on-a-build	A reader of a tool's JSON must not depend on the build that wrote it	pruned	R0081
+zz-arch/judges-of-one-state-change-together	When one function that judges a state is widened, every other judge of that state is asked	pruned	d0333
+zz-arch/ledgers-are-history	A check must not require an old ledger line to agree with the thing's current state	pruned	c0181
+zz-arch/merge-helpers-write-only-what-changed	A merge helper writes only what changed and never over uncommitted work	pruned	c0263
+zz-arch/model-step-starters-share-the-dispatchers-duties	Anything that starts a model session takes on every duty of the dispatcher's model step	pruned	c0253
+zz-arch/names-come-from-their-producer	A string another module writes is read from its producer, not copied by hand	pruned	R0081
+zz-arch/new-boolean-flags-join-the-parsers-list	A new boolean flag joins the flag parser's list, or it takes the next word as its value	pruned	c0253
+zz-arch/new-refusals-keep-the-old-order	A new refusal goes after the old ones	pruned	c0248
+zz-arch/one-fact-per-checkout-memory-file	A per-checkout memory file means one fact	pruned	c0265
+zz-arch/path-helpers-take-every-shape	A helper that splits a path handles a path with no folder part	pruned	c0306
+zz-arch/process-exec-stdin-over-128k-deadlocks	process.exec with a stdin over about 128 KB deadlocks against a filtering child	pruned	R0099
+zz-arch/project-gates-use-selector-forcing	A project-selecting hook or wrapper asks the selector's forcing rules	pruned	c0165
+zz-arch/quota-reads-only-the-clis-own-lines	A quota or wait is read only from the CLI's own error lines, never from its logs	pruned	c0175
+zz-arch/records-say-which-step-wrote-them	A record a later reader must attribute says which step wrote it	pruned	c0325
+zz-arch/refuse-before-the-first-write	Every refusal a later step can raise is decided before the first step publishes or moves anything	pruned	c0282
+zz-arch/reorder-by-position	A scheduler that reorders work keys its bookkeeping by position, never by name	pruned	c0154
+zz-arch/restoring-files-after-a-failed-commit-also-unstages-them	A command that restores files after a failed git commit also unstages them	pruned	c0348
+zz-arch/retired-signals-fail-loud	A retired signal fails loud	pruned	c0250
+zz-arch/round-numbers-compare-within-a-folder	A review's round number is comparable only within its own folder	pruned	c0251
+zz-arch/scanning-loops-advance	Every scanning loop advances on every pass, or fails closed	pruned	c0193
+zz-arch/sequestered-files-judged-per-item	A sequestered file is judged per item, never per blob	pruned	c0117
+zz-arch/shared-helper-takes-the-option	When a caller needs a variant of a shared writer, the writer gets an option, not a copy of its steps	pruned	c0189
+zz-execute/a-fixed-answer-states-the-number-it-measured	A fixed answer states the number it measured	pruned	R0135
+zz-execute/a-spec-comment-names-what-its-mutants-kill	Each thing a spec's comment says it pins has a mutant that spec kills	pruned	R0068
+zz-execute/an-early-return-still-owes-the-always-lines	An early return a fix adds still owes what the command prints on every path	pruned	R0138
+zz-execute/answer-whichever-lands-second	The item that lands second does the wiring its design hands to "whichever lands second"	pruned	R0068
+zz-execute/buffer-nothing-until-every-target-is-located	A write to several targets buffers nothing until every target is located, and each failure path takes back what it buffered	pruned	R0136
+zz-execute/check-a-stand-in-before-logging-it	Check a stand-in before logging it	pruned	R0059
+zz-execute/close-a-vanished-selection	A selection the design relied on that is gone is closed before finish	pruned	R0068
+zz-execute/deviations-none-covers-every-reword-the-design-names	"Deviations: none" is checked against every change the Design names, comments included	pruned	R0088
+zz-execute/emergent-fix-commits-name-their-issue	An emergent fix committed on another ticket's layer names its own issue	pruned	c0256
+zz-execute/grep-preps-for-removed-names	A removed name is searched in other items' sequestered specs	pruned	R0034
+zz-execute/log-each-cross-prep-run-and-how-it-was-applied	The Verification log names each cross-prep run the Design asks for, and how it was applied	pruned	R0086
+zz-execute/mutants-never-edit-the-layer-unguarded	A mutant run never leaves its edit in the layer's worktree	pruned	R0159
+zz-execute/read-the-gate-log-before-logging-it	Read a gate's own log before logging what it showed	pruned	R0161
+zz-execute/recheck-library-claims-on-the-landed-code	Re-derive a design's claims about a library from the code that landed	pruned	R0117
+zz-execute/rerun-a-branch-only-red-after-finish	Rerun a branch-only red after finish	pruned	R0132
+zz-execute/resolve-before-rerunning-scripts	Resolve a merge's conflicts before rerunning the scripts that rewrite those files	pruned	c0115
+zz-execute/resolve-items-in-the-steps-own-checkout	An item named in a step's worktree is found through that worktree's own registry, never the process's checkout	pruned	R0136
+zz-execute/reviews-of-a-session-only-raft-run-in-the-session	Reviews of a session-only raft run in the lead's session	pruned	R0103
+zz-execute/run-every-check-before-refute	Every `./zn check <id>` runs after a gate change, before the answer to a review is committed	pruned	R0052
+zz-execute/run-the-loop-scan-after-adding-a-loop	Run the loop scan after adding a loop	pruned	d0413
+zz-execute/run-the-selected-slow-tier-before-the-review	The slow tier the change selects is run by path before the final review	pruned	R0159
+zz-execute/same-answer-same-function	When the design says two paths use one answer, the build calls one function	pruned	R0130
+zz-execute/search-after-a-prose-rewrite	After a script rewrites prose, search for what it gets wrong instead of trusting the read	pruned	R0049
+zz-execute/unfinished-layer-tip-is-not-the-finish	Before restacking an unfinished layer, its tip commit is not named like the finish commit	pruned	R0131
+zz-execute/worker-commits-do-not-look-finished	A layer's worker commits do not start with "<issue>: " while it is unfinished	pruned	R0125
+zz-review/a-new-case-names-the-fixture-that-can-take-it	A Recommendation that asks for a case names the existing fixture that can take it	pruned	R0159
+zz-review/a-removed-case-hands-on-its-other-pins	A Recommendation that removes a case says which case takes its other assertions	pruned	R0159
+zz-review/accept-until-names-what-is-past	A recommendation that lets a check accept a state "until X" says what happens to items already past X	pruned	f0417
+zz-review/bound-every-probe	Every probe you start is time-bounded and dies with you	pruned	c0192
+zz-review/claims-cite-a-prototype-holding-the-files	A claim that one member's files pass another member's rule cites a run that held both	pruned	R0062
+zz-review/delegated-commands-on-an-unseen-id	A page action that delegates to a command is judged on an id the command has never seen	pruned	c0121
+zz-review/judge-legibility-at-rendered-size	Judge a drawing's legibility at the size the page renders it	pruned	R0083
+zz-rules/a-tracked-fix-lands-through-its-raft	A fix for a tracked issue lands through its raft, however small or urgent	pruned	c0237
+zz-rules/asked-means-wait	An agent that asked the human waits for the answer before it shortens a required check	pruned	c0316
+zz-test/a-refused-call-skips-every-step	A refused shell call runs none of its steps	pruned	c0248
+zz-test/a-reset-before-every-case-hides-what-a-command-leaves	A spec that resets its fixture before every case cannot see what one command leaves for the next	pruned	c0348
+zz-test/a-stand-in-reproduces-the-callers-environment	A stand-in for a nested run reproduces what the real caller sets	pruned	d0416
+zz-test/absence-searches-skip-record-folders	A check that a name appears nowhere skips every folder records are written to	pruned	c0392
+zz-test/age-uses-the-last-played-tick	An age check uses the last tick that was in play	pruned	R0035
+zz-test/and-or-is-not-if	A condition joined to an action by && ... || exit is not an if	pruned	c0258
+zz-test/background-pid-is-the-owner	A pid a spec compares is the pid the process records, never a shell's `$!` guess	pruned	c0165
+zz-test/case-change-set-in-the-base-commit	What a case's change set must not see goes in the fixture's base commit	pruned	c0239
+zz-test/check-sh-git-paths-from-the-top	Git pathspecs in a check.sh are read from the project home it runs in	pruned	c0278
+zz-test/checkers-fail-one-change-at-a-time	A checker with many checks gets a case per check, one change at a time	pruned	f0209
+zz-test/document-only-layers-run-no-spec	A layer of documents only selects no spec	pruned	R0092
+zz-test/fake-keepalive-must-not-end-the-step-itself	A fake's keepalive must not let the step end by itself	pruned	c0279
+zz-test/feed-the-real-producers-extremes	Feed a user-decided range from the real producer's extremes	pruned	f0158
+zz-test/fixed-lines-run-their-whole-criterion	A fix to one line of a check runs the whole criterion it sits in	pruned	c0137
+zz-test/fixture-files-have-their-own-text	A fixture that deletes or renames files gives each file its own text	pruned	R0125
+zz-test/fixture-values-embed-no-rewritten-ids	A fixture value never embeds an identifier the command under test rewrites	pruned	c0135
+zz-test/fixtures-ignore-what-the-repo-ignores	A fixture ignores what the repository ignores	pruned	c0250
+zz-test/fixtures-review-again-after-refinish	A fixture that re-finishes or restacks a layer reviews it again	pruned	c0248
+zz-test/forwarding-stand-ins-never-find-themselves	A stand-in that forwards to the real command can never find itself again	pruned	c0258
+zz-test/helpers-under-run-carry-zn-measured	A long-lived helper started under `./zn run` carries `ZN_MEASURED=1`	pruned	c0275
+zz-test/history-tolerant-checks-need-a-done-check	A history-tolerant promoted check needs an exact done-time check	pruned	c0183
+zz-test/jail-allows-name-folders	A jail's allow rule names the folders it opens, never a pattern over names the command can create	pruned	c0194
+zz-test/landings-move-every-rafts-base	A landing moves every raft's base in a shared fixture	pruned	c0248
+zz-test/live-jail-case-returns-off-host	A case that needs the live jail returns off-host, and check.sh proves it ran	pruned	c0194
+zz-test/liveness-probes-skip-zombies	A spec's stand-in for a session or owner process is reaped, so `kill -0` can say it ended	pruned	c0275
+zz-test/merge-base-goldens-sit-below-their-file-changers	A golden diff read from the merge base with origin/main puts its item below every raft member that changes the file	pruned	c0287
+zz-test/negative-pins-scope-to-the-sentence	A negative pin is scoped to the sentence it guards	pruned	c0250
+zz-test/new-fields-break-hand-built-literals	A new required field on an exported type breaks hand-built literals in promoted specs	pruned	c0181
+zz-test/nil-in-a-table-literal-sets-nothing	A nil in a table literal sets no key, so a defaults helper keeps the default	pruned	f0459
+zz-test/one-mutant-per-wiring-point	A rule wired in several places gets one mutant per place	pruned	c0284
+zz-test/order-pins-anchor-unique-text	An order pin anchors on text that occurs once	pruned	R0012
+zz-test/pin-each-branch-of-a-diff	Pin each branch of a diff function	pruned	c0250
+zz-test/pin-rolled-state-before-counting	Pin rolled state before counting on it	pruned	f0147
+zz-test/probe-agent-clis-in-a-git-repo	Probe a new agent CLI inside a throwaway git repository with the dispatcher's PATH	pruned	c0175
+zz-test/process-table-unreadable-in-the-jail	Code that reads the process table degrades where `ps` cannot run, and its proof passes the fact in	pruned	c0275
+zz-test/program-names-read-from-real-ps	A rule that names a program is checked against what ps prints for it	pruned	R0079
+zz-test/promoted-commands-read-no-local-state	A command promoted specs run at the real checkout reads no machine-local state unless asked	pruned	c0165
+zz-test/prove-state-folders-on-the-real-tree	A new state folder is proved by the full gate on a copy of the real tree that holds one	pruned	c0116
+zz-test/retries-are-pinned-by-counting-attempts	A retry or a lease is pinned by counting attempts, not by the end state	pruned	c0274
+zz-test/runner-copies-must-still-load	A module the test runner newly requires must load in every copy of the runner	pruned	c0181
+zz-test/seed-guard-inputs-in-the-producers-spelling	A spec that seeds a guard's input spells it the way the guard's producer writes it, and appends to the inherited value	pruned	c0265
+zz-test/seed-landed-items-as-main-has-them	Seed landed items as main has them	pruned	c0250
+zz-test/sequestered-allowlists-match-fragments	A sequestered allow-list matches fragments, not whole lines of code that does not exist yet	pruned	c0194
+zz-test/sequestered-edits-parse-and-list	After any edit to a sequestered check.sh, it parses and lists before the prep commit	pruned	c0139
+zz-test/sequestered-specs-use-mains-test-lib	Sequestered specs use the test library as it is on main	pruned	c0248
+zz-test/session-end-includes-clear	A session-scoped helper is stopped by the SessionEnd hook too, because `/clear` ends a session and keeps its process	pruned	c0275
+zz-test/shared-clone-changes-are-unique	Each case's commit in a shared fixture clone makes a change no earlier case made	pruned	c0258
+zz-test/shared-fake-knobs-spawn-nothing-when-unset	A test knob added to a shared fake spawns nothing when unset	pruned	c0279
+zz-test/slow-tier-names-unpromoted-spec	A slow-tier row may name a spec that done has not promoted yet	pruned	R0072
+zz-test/sort-cases-defeat-pre-order	A sort case must fail when the sort is deleted	pruned	c0246
+zz-test/store-stubs-race-the-transform	A store stub must catch a blind read-then-write	pruned	f0145
+zz-test/stub-gh-with-state	A gh stub keeps state	pruned	c0250
+zz-test/walk-the-returned-table	Walk the table another module returns	pruned	f0147
+z-design/validate-existing-artifacts-for-new-loader	Validate existing repository artifacts when exposing them to a stricter tool loader	pruned	R0208

@@ -64,7 +64,7 @@ local function folders(base: string): { string }
 	local out = {}
 	if fs.isDir(base) then
 		for _, name in fs.readDir(base) do
-			if fs.isFile(`{base}/{name}/SKILL.md`) then
+			if fs.isDir(`{base}/{name}`) and fs.isFile(`{base}/{name}/SKILL.md`) then
 				table.insert(out, name)
 			end
 		end

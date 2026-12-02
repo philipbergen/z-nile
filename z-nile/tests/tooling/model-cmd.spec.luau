@@ -719,17 +719,17 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 			t.expect(out(zn({ "model", "code", "--risk", "normal" }, hydrogen))).toBe(
 				"activity=code level=normal cli=agy alias=light model=gemini-4-hydrogen-high effort=- context=- subagent=-"
 			)
-			local flash = agyOn("gemini-3.8-flash-high")
-			t.expect(out(zn({ "model", "design", "--risk", "easy" }, flash))).toBe(
-				"activity=design level=easy cli=agy alias=xlight model=gemini-3.8-flash-high effort=- context=- subagent=-"
+			local hMed = agyOn("gemini-4-hydrogen-medium")
+			t.expect(out(zn({ "model", "design", "--risk", "easy" }, hMed))).toBe(
+				"activity=design level=easy cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
 			)
 			local neonMed = agyOn("gemini-4-neon-medium")
 			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, neonMed))).toBe(
 				"activity=final-review level=easy cli=agy alias=light model=gemini-4-neon-medium effort=- context=- subagent=-"
 			)
-			local argon = agyOn("gemini-4-argon-high")
-			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, argon))).toBe(
-				"activity=final-review level=normal cli=agy alias=heavy model=gemini-4-argon-high effort=- context=- subagent=-"
+			local cMed = agyOn("gemini-4-carbon-medium")
+			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, cMed))).toBe(
+				"activity=final-review level=normal cli=agy alias=heavy model=gemini-4-carbon-medium effort=- context=- subagent=-"
 			)
 			-- retired xhigh id is not agy's any more
 			local old = zn({ "model", "final-review" }, agyOn("gemini-4-hydrogen-xhigh"))
@@ -737,7 +737,7 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 			t.expect(
 				has(
 					err(old),
-					"gemini-4-hydrogen-xhigh is not a model of agy (gemini-3.8-flash-high, gemini-4-argon-high, gemini-4-carbon-high, gemini-4-hydrogen-high, gemini-4-neon-high, gemini-4-neon-medium)"
+					"gemini-4-hydrogen-xhigh is not a model of agy (gemini-4-carbon-high, gemini-4-carbon-medium, gemini-4-hydrogen-high, gemini-4-hydrogen-medium, gemini-4-neon-high, gemini-4-neon-medium)"
 				)
 			).toBe(true)
 		end)

@@ -54,6 +54,8 @@ local SEED: { [string]: string } = {
 	["z-nile/swap/stream-review-c0620-001.md"] = "B\n",
 	["z-nile/skills/zz-execute/SKILL.md"] = skill("zz-execute"),
 	["z-nile/skills/zz-execute/lessons/pin.md"] = "---\ntitle: Pin\nwhen: build\ntags: [wiring]\ncheck: Is it pinned?\nfrom: a user\n---\nPin it.\n",
+	-- c0455 override: pin is cited only by R0500 in this fixture
+	["z-nile/skills/legacy-lessons.txt"] = "zz-execute/pin\n",
 }
 
 local f: trackerfix.Fixture

@@ -319,7 +319,12 @@ return t.spec("f0399: a raft built on a raft that has not landed", function(it)
 		t.expect(has(say(next), "R0020: wait - ")).toBe(true)
 		t.expect(has(say(next), "is built on R0010, which has not landed")).toBe(true)
 		local walked = tr(f.main, { "work", "next", "R0020" })
-		t.expect(has(say(walked), "R0010 layer ")).toBe(true)
+		-- pre-d0331 the walk names "R0010 layer "; with d0331 R0010 stays finished and it names "R0010: trace"
+		local walkedOut = string.gsub(walked.stdout, "\r", "")
+		t.expect(
+			string.sub(walkedOut, 1, 12) == "R0010 layer " or string.sub(walkedOut, 1, 12) == "R0010: trace"
+		)
+			.toBe(true)
 		t.expect(has(say(walked), "For R0020: ")).toBe(true)
 		t.expect(has(say(walked), "is built on R0010, which has not landed")).toBe(false)
 	end)

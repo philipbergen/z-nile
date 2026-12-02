@@ -1,1 +1,6 @@
+z-nile/engine/lessons.luau
+z-nile/engine/main.luau
+z-nile/engine/skills.luau
 z-nile/tests/inputs.tsv
+z-nile/tests/lib/engine.luau
+z-nile/tests/lib/loops.luau

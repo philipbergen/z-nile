@@ -155,7 +155,7 @@ usage: ./zn <command> ...
   board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)
                                                 and open it in the browser; -O only writes it
   lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]
-                                                list skill lessons; also --tags, --check, --check-review <path>, --uncovered <id>... and --unattributed <id>...
+                                                list skill lessons; also --tags, --check, --graduate, --check-review <path>, --uncovered <id>... and --unattributed <id>...
   skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
                                                 <project>/skills) and write .agents/skills.json; --check writes nothing and exits 1 on a problem
   doctor [--parity]                             fast read-only host and repository parity check (--parity: repo parity only)]]
@@ -909,6 +909,7 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
 				or a == "--full"
 				or a == "--check"
 				or a == "--tags"
+				or a == "--graduate"
 				or a == "--uncovered"
 				or a == "--unattributed"
 				or a == "--apply"
@@ -4293,7 +4294,7 @@ function cmd.finish(pos: { string })
 		fail(dropped)
 	end
 	local issues = layergit.orderedMembers(raft)
-	local base = (layergit.raftBase(raft.id))
+	local base = (layergit.layerOneBase(raft.id, "HEAD"))
 	if layer.position > 1 then
 		local below = issues[layer.position - 1]
 		if not below then
@@ -4499,6 +4500,8 @@ function cmd.stack(pos: { string })
 		local on = layergit.readyRecord(raftId).on :: string
 		local onLayers = layergit.layersOf(on)
 		builtOn = `built on {on} ({if #onLayers > 0 then onLayers[#onLayers].name else "no layer"})\n`
+	elseif have[1] and below ~= "" then
+		below = (layergit.layerOneBase(raftId, layergit.layerTip(have[1] :: stack.Layer), below))
 	end
 	local rows: { stack.Row } = {}
 	for i, issue in issues do
@@ -4912,8 +4915,9 @@ local function recordAndCommit(
 	phase: string?,
 	tokens: number?,
 	model: string?,
-	reading: sessions.Read?
-)
+	reading: sessions.Read?,
+	carry: { [string]: { ledger.Row } }?
+): { [string]: { ledger.Row } }
 	phase = if phase and phase ~= "" then phase else "build"
 	-- a conflicted `git merge --squash` leaves unmerged paths; `git add -A` would commit their markers
 	if sh.git({ "ls-files", "-u" }) ~= "" then
@@ -4979,10 +4983,35 @@ local function recordAndCommit(
 		end
 		table.insert(list, rows[i])
 	end
+	-- rows a discarded attempt of this commit took from the buffer (done's retry, d0331) ride in this one
+	local carried: { [string]: { ledger.Row } } = carry or {}
+	for id, carriedRows in carried do
+		local list = extraRows[id]
+		if not list then
+			list = {}
+			extraRows[id] = list
+		end
+		for _, row in carriedRows do
+			table.insert(list, row)
+		end
+	end
 	-- the session's note is kept with the commit it measured, as its last trailer: its one stored copy
 	local trailers = ledger.commitTrailers(phase :: string, kept, rows, if reading then reading.note else nil)
 	local top = sh.git({ "rev-parse", "--show-toplevel" })
 	local planned = costrow.plan(top, foldHomes, extraRows, false)
+	local took: { [string]: { ledger.Row } } = {}
+	for _, source in { carried, planned.rows } do
+		for id, sourceRows in source do
+			local list = took[id]
+			if not list then
+				list = {}
+				took[id] = list
+			end
+			for _, row in sourceRows do
+				table.insert(list, row)
+			end
+		end
+	end
 	local folded = costrow.writeFiles(planned)
 	if keptAny and #folded == 0 then
 		fail("could not write the measured row")
@@ -5015,6 +5044,7 @@ local function recordAndCommit(
 		)
 	end
 	push()
+	return took
 end
 
 function cmd.commit(_pos: { string }, opts: { [string]: { string } })
@@ -5334,7 +5364,7 @@ local function traceProblems(raft: store.Item, printSkeletonOnly: boolean?): { s
 		if #layers ~= #issues then
 			fail(`{raft.id} has {#layers} layer(s) for {#issues} issue(s)`)
 		end
-		local baseTip = (layergit.raftBase(raft.id))
+		local baseTip = (layergit.layerOneBase(raft.id, localOrOriginTip(layers[1])))
 		local onto = baseTip
 		local topFinishSha = ""
 		local topTip = ""
@@ -5381,7 +5411,7 @@ local function traceProblems(raft: store.Item, printSkeletonOnly: boolean?): { s
 		return { `no {tracePath}: run ./zn trace {raft.id} and fill the table` }
 	end
 
-	local baseTip = (layergit.raftBase(raft.id))
+	local baseTip = (layergit.layerOneBase(raft.id, localOrOriginTip(layers[1])))
 	local onto = baseTip
 	local layerHistories: { trace.LayerHistory } = {}
 	for _, layer in layers do
@@ -5536,6 +5566,14 @@ function cmd.done(pos: { string })
 	if problem then
 		fail(problem)
 	end
+	-- c0488: fail fast on an origin/main merge conflict before running slow raft check.sh
+	local preOnto, preOntoPr = layergit.raftBase(raft.id)
+	if preOntoPr == "main" then
+		local clean, conflictDetail = layergit.canMergeCleanly(preOnto, land)
+		if not clean then
+			fail(stack.doneConflict(topLayer.name, raft.id, conflictDetail))
+		end
+	end
 	if not runCheck(raft) then
 		sh.exitIfNotStarted()
 		fail(`{raft.id} check.sh failed; not done`)
@@ -5590,6 +5628,10 @@ function cmd.done(pos: { string })
 			`{raft.id} is built on {on}, which has not landed: ./zn done {on} first, then ./zn restack {raft.id}`
 		)
 	end
+	onto = (
+		layergit.layerOneBase(raft.id, layergit.layerTip(layers[1]) or fail(`{layers[1].name} has no tip`))
+	)
+	local forkBase = onto
 	for i, layer in layers do
 		if layer.position ~= i or layer.issue ~= issues[i].id then
 			fail(`{raft.id} layer {i} is {layer.name}, expected {issues[i].id}`)
@@ -5611,197 +5653,272 @@ function cmd.done(pos: { string })
 	for _, issue in issues do
 		table.insert(bindIds, issue.id)
 	end
-	local layerBranch = sh.git({ "branch", "--show-current" })
-	local baseRef = if layergit.shaOf("origin/main")
-		then "origin/main"
-		elseif layergit.shaOf("main") then "main"
-		else layergit.mainTip()
-	sh.git({ "switch", "--detach", baseRef })
-	local top = topLayer.name
-	local merged = sh.run("git", { "merge", "--no-ff", "--no-commit", land })
-	if not merged.ok then
-		sh.run("git", { "merge", "--abort" })
-		if layerBranch ~= "" then
-			sh.git({ "switch", "--quiet", layerBranch })
+	local landing = raft
+	local treehash = require("./treehash")
+	local selLib = require("../lib/select")
+	local raftDiff = layergit.diffPaths(forkBase)
+	local function surfaceAt(rev: string): string?
+		local revReg = projects.at(rev)
+		if not revReg then
+			return nil
 		end
-		fail(`{top} does not merge onto main: {sh.trim(merged.stderr)}`)
+		local rProj = projects.projectOf(revReg, landing.root)
+		local rName = if rProj then rProj.name else ""
+		local extra: { string } | string = if treehash.touchesUnowned(raftDiff, revReg)
+			then "ALL"
+			else selLib.staticProjects(selLib.rules(revReg), raftDiff)
+		return treehash.blastRadius(rev, rName, revReg, extra)
 	end
-	local bound = false
-	-- Promote sequestered acceptance specs into the permanent suite, then prove they still pass
-	-- there (type check + structural meta spec + the specs themselves). Roll back on failure.
-	local promoted: { string } = {}
-	for _, m in store.members(raft.id) do
-		local acc = `{m.dir}/acceptance`
-		if fs.isDir(acc) and #fs.readDir(acc) > 0 then
-			local dest = promotedDir(m)
-			fs.writeDir(string.match(dest, "^(.*)/[^/]+$") :: string)
-			sh.git({ "mv", acc, dest })
-			for _, name in fs.readDir(dest) do
-				if string.match(name, "%.spec%.luau$") then
-					table.insert(promoted, `{dest}/{name}`)
-				end
-			end
-		end
-	end
-	-- Move everything to done/ now, so the gate sees the final tree. A rollback (git reset --hard HEAD) undoes
-	-- both the promotion and the moves, since nothing is committed yet.
-	local members = store.members(raft.id)
-	local movedDirs: { string } = {}
-	for _, m in members do
-		table.insert(movedDirs, store.dirFor(m.kind, "done", m.id, m.root))
-	end
-	table.insert(movedDirs, store.dirFor(raft.kind, "done", raft.id, raft.root))
-	local function rollback()
-		if bound then
-			sh.git({ "reset", "--hard", layerBranch })
-		else
+	local forkSurface = surfaceAt(forkBase)
+	local testedSurface: string? = nil
+	local lostRows: { [string]: { ledger.Row } } = {}
+	for attempt = 1, stack.DONE_ATTEMPTS do
+		local attemptRows: { [string]: { ledger.Row } } = {}
+		raft = landing
+		local layerBranch = sh.git({ "branch", "--show-current" })
+		local baseRef = if layergit.shaOf("origin/main")
+			then "origin/main"
+			elseif layergit.shaOf("main") then "main"
+			else layergit.mainTip()
+		local mergedOnto = layergit.shaOf(baseRef) or ""
+		sh.git({ "switch", "--detach", baseRef })
+		local top = topLayer.name
+		local merged = sh.run("git", { "merge", "--no-ff", "--no-commit", land })
+		if not merged.ok then
 			sh.run("git", { "merge", "--abort" })
-		end
-		if layerBranch ~= "" then
-			sh.run("git", { "switch", "--quiet", layerBranch })
-		end
-		-- git removes the folders it empties; if one is left, store.find would see a duplicate id
-		for _, dir in movedDirs do
-			if fs.isDir(dir) and #fs.readDir(dir) == 0 then
-				fs.removeDir(dir)
+			if layerBranch ~= "" then
+				sh.git({ "switch", "--quiet", layerBranch })
 			end
+			fail(stack.doneConflict(top, raft.id, sh.trim(merged.stderr .. merged.stdout)))
 		end
-	end
-	-- every moved item's check.sh follows the move: its own item paths name done/ from now on (c0067)
-	local doneDirs: { [string]: string } = { [raft.id] = store.dirFor("raft", "done", raft.id, raft.root) }
-	for _, m in members do
-		doneDirs[m.id] = store.dirFor("issue", "done", m.id, m.root)
-	end
-	local movedItems: { store.Item } = {}
-	for _, m in members do
-		table.insert(movedItems, move(m, "done"))
-	end
-	raft = move(raft, "done")
-	table.insert(movedItems, raft)
-	for _, item in movedItems do
-		local check = `{item.dir}/check.sh`
-		if fs.isFile(check) then
-			local text = fs.readFile(check)
-			local rewritten = pathsLib.rewrite(text, doneDirs)
-			if rewritten ~= text then
-				fs.writeFile(check, rewritten)
-				sh.git({ "add", check })
-			end
-		end
-	end
-	-- finish already wrote each layer's watch from that layer's own files. Capturing again, from the
-	-- merge, would give every ticket the whole stack: a finish commit's subject is not an Issue: trailer.
-	if gateLib.doneGate(process.env) == "promoted" then
-		print("done: inside a spec run, so the gate is skipped; checking the promoted specs")
-		if #promoted > 0 then
-			print("\n=== promoted acceptance specs: type check + meta + run")
-			if not promotedChecksAll(raft, promoted, true) then
-				rollback()
-				fail("promoted acceptance specs fail in tests/acceptance (rolled back); fix and retry done")
-			end
-		end
-	else
-		print("\n=== affected gate on the done tree")
-		if not sh.stream("bash", { "z-nile/check.sh", "--affected" }) then
-			rollback()
-			sh.exitIfNotStarted()
-			fail("the affected gate fails on the done tree (rolled back); fix and retry done")
-		end
-	end
-	if fs.isFile(FOCUS_FILE) then
-		fs.removeFile(FOCUS_FILE)
-	end
-	local doneTracePath = `{store.dirFor("raft", "done", raft.id, raft.root)}/trace.md`
-	local reading = sessionread.running(nil, require("./modelcmd").agySession(require("./modelcmd").envNow()))
-	local committed, commitErr = pcall(function()
-		recordAndCommit(
-			raft,
-			stack.bindMessage(raft.id, bindIds, verdict :: string, doneTracePath),
-			{},
-			nil,
-			true,
-			"deliver",
-			nil,
-			nil,
-			reading
-		)
-	end)
-	if not committed then
-		rollback()
-		fail(`binding commit failed (rolled back): {commitErr}`)
-	end
-	bound = true
-	-- Remember each pull request's base, retarget it to main, and put that base back if the push fails.
-	-- GitHub marks a pull request merged when its head is reachable from its base; base main does that
-	-- once the binding commit is on main. Retargeting first and then failing the push would leave the
-	-- pull request pointing at main while main does not have the commit.
-	local retargeted: { { number: string, base: string, layer: string } } = {}
-	local function restoreBases()
-		local unrestored: { string } = {}
-		for _, row in retargeted do
-			if row.base ~= "main" then
-				local back = sh.run("gh", { "pr", "edit", row.number, "--base", row.base })
-				if not back.ok then
-					table.insert(unrestored, row.layer)
+		local bound = false
+		-- Promote sequestered acceptance specs into the permanent suite, then prove they still pass
+		-- there (type check + structural meta spec + the specs themselves). Roll back on failure.
+		local promoted: { string } = {}
+		for _, m in store.members(raft.id) do
+			local acc = `{m.dir}/acceptance`
+			if fs.isDir(acc) and #fs.readDir(acc) > 0 then
+				local dest = promotedDir(m)
+				fs.writeDir(string.match(dest, "^(.*)/[^/]+$") :: string)
+				sh.git({ "mv", acc, dest })
+				for _, name in fs.readDir(dest) do
+					if string.match(name, "%.spec%.luau$") then
+						table.insert(promoted, `{dest}/{name}`)
+					end
 				end
 			end
 		end
-		return unrestored
-	end
-	if onGitHub() then
-		for _, layer in layers do
-			local listed = sh.run("gh", {
-				"pr",
-				"list",
-				"--head",
-				layer.name,
-				"--state",
-				"open",
-				"--json",
-				"number",
-				"-q",
-				".[0].number",
-			})
-			local number = if listed.ok then sh.trim(listed.stdout) else ""
-			if number ~= "" and number ~= "null" then
-				local viewed = sh.run("gh", {
-					"pr",
-					"view",
-					number,
-					"--json",
-					"baseRefName",
-					"-q",
-					".baseRefName",
-				})
-				local oldBase = if viewed.ok then sh.trim(viewed.stdout) else ""
-				if oldBase == "" then
+		-- Move everything to done/ now, so the gate sees the final tree. A rollback (git reset --hard HEAD) undoes
+		-- both the promotion and the moves, since nothing is committed yet.
+		local members = store.members(raft.id)
+		local movedDirs: { string } = {}
+		for _, m in members do
+			table.insert(movedDirs, store.dirFor(m.kind, "done", m.id, m.root))
+		end
+		table.insert(movedDirs, store.dirFor(raft.kind, "done", raft.id, raft.root))
+		local function rollback()
+			if bound then
+				sh.git({ "reset", "--hard", layerBranch })
+			else
+				sh.run("git", { "merge", "--abort" })
+			end
+			if layerBranch ~= "" then
+				sh.run("git", { "switch", "--quiet", layerBranch })
+			end
+			-- git removes the folders it empties; if one is left, store.find would see a duplicate id
+			for _, dir in movedDirs do
+				if fs.isDir(dir) and #fs.readDir(dir) == 0 then
+					fs.removeDir(dir)
+				end
+			end
+		end
+		-- every moved item's check.sh follows the move: its own item paths name done/ from now on (c0067)
+		local doneDirs: { [string]: string } =
+			{ [raft.id] = store.dirFor("raft", "done", raft.id, raft.root) }
+		for _, m in members do
+			doneDirs[m.id] = store.dirFor("issue", "done", m.id, m.root)
+		end
+		local movedItems: { store.Item } = {}
+		for _, m in members do
+			table.insert(movedItems, move(m, "done"))
+		end
+		raft = move(raft, "done")
+		table.insert(movedItems, raft)
+		for _, item in movedItems do
+			local check = `{item.dir}/check.sh`
+			if fs.isFile(check) then
+				local text = fs.readFile(check)
+				local rewritten = pathsLib.rewrite(text, doneDirs)
+				if rewritten ~= text then
+					fs.writeFile(check, rewritten)
+					sh.git({ "add", check })
+				end
+			end
+		end
+		-- finish already wrote each layer's watch from that layer's own files. Capturing again, from the
+		-- merge, would give every ticket the whole stack: a finish commit's subject is not an Issue: trailer.
+		local curSurface = surfaceAt(mergedOnto)
+		local skipGate = testedSurface ~= nil and curSurface ~= nil and curSurface == testedSurface
+		if skipGate then
+			print(stack.doneSkipGate(landing.id, attempt))
+		elseif gateLib.doneGate(process.env) == "promoted" then
+			print("done: inside a spec run, so the gate is skipped; checking the promoted specs")
+			if #promoted > 0 then
+				print("\n=== promoted acceptance specs: type check + meta + run")
+				if not promotedChecksAll(raft, promoted, true) then
 					rollback()
-					fail(`could not read the pull request base for {layer.name} (rolled back)`)
+					fail(
+						"promoted acceptance specs fail in tests/acceptance (rolled back); fix and retry done"
+							.. stack.restackHint(landing.id)
+					)
 				end
-				local edited = sh.run("gh", { "pr", "edit", number, "--base", "main" })
-				if not edited.ok then
+			end
+		else
+			print("\n=== affected gate on the done tree")
+			local gateOk: boolean
+			if stack.doneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface) then
+				gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected", "--base", forkBase })
+			else
+				gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected" })
+			end
+			if not gateOk then
+				rollback()
+				sh.exitIfNotStarted()
+				fail(
+					"the affected gate fails on the done tree (rolled back); fix and retry done"
+						.. stack.restackHint(landing.id)
+				)
+			end
+		end
+		if not skipGate and curSurface ~= nil then
+			testedSurface = curSurface
+		end
+		if fs.isFile(FOCUS_FILE) then
+			fs.removeFile(FOCUS_FILE)
+		end
+		local doneTracePath = `{store.dirFor("raft", "done", raft.id, raft.root)}/trace.md`
+		local reading =
+			sessionread.running(nil, require("./modelcmd").agySession(require("./modelcmd").envNow()))
+		local committed, commitErr = pcall(function()
+			attemptRows = recordAndCommit(
+				raft,
+				stack.bindMessage(raft.id, bindIds, verdict :: string, doneTracePath),
+				{},
+				nil,
+				true,
+				"deliver",
+				nil,
+				nil,
+				reading,
+				lostRows
+			)
+		end)
+		if not committed then
+			rollback()
+			fail(`binding commit failed (rolled back): {commitErr}`)
+		end
+		bound = true
+		-- Remember each pull request's base, retarget it to main, and put that base back if the push fails.
+		-- GitHub marks a pull request merged when its head is reachable from its base; base main does that
+		-- once the binding commit is on main. Retargeting first and then failing the push would leave the
+		-- pull request pointing at main while main does not have the commit.
+		local retargeted: { { number: string, base: string, layer: string } } = {}
+		local lostBases: { string } = {}
+		local function restoreBases()
+			local unrestored: { string } = {}
+			for _, row in retargeted do
+				if row.base ~= "main" then
+					local back = sh.run("gh", { "pr", "edit", row.number, "--base", row.base })
+					if not back.ok then
+						table.insert(unrestored, row.layer)
+						table.insert(lostBases, `gh pr edit {row.number} --base {row.base}`)
+					end
+				end
+			end
+			return unrestored
+		end
+		if onGitHub() then
+			for _, layer in layers do
+				local listed = sh.run("gh", {
+					"pr",
+					"list",
+					"--head",
+					layer.name,
+					"--state",
+					"open",
+					"--json",
+					"number",
+					"-q",
+					".[0].number",
+				})
+				local number = if listed.ok then sh.trim(listed.stdout) else ""
+				if number ~= "" and number ~= "null" then
+					local viewed = sh.run("gh", {
+						"pr",
+						"view",
+						number,
+						"--json",
+						"baseRefName",
+						"-q",
+						".baseRefName",
+					})
+					local oldBase = if viewed.ok then sh.trim(viewed.stdout) else ""
+					if oldBase == "" then
+						rollback()
+						fail(`could not read the pull request base for {layer.name} (rolled back)`)
+					end
+					local edited = sh.run("gh", { "pr", "edit", number, "--base", "main" })
+					if not edited.ok then
+						local unrestored = restoreBases()
+						rollback()
+						local extra = if #unrestored > 0
+							then `; could not put back {table.concat(unrestored, ", ")}`
+							else ""
+						fail(`could not retarget the pull request for {layer.name} (rolled back){extra}`)
+					end
+					table.insert(retargeted, { number = number, base = oldBase, layer = layer.name })
+				end
+			end
+		end
+		if hasOrigin() then
+			-- HEAD is detached, so the destination has to be a full ref. This is the binding commit on main.
+			local pushed = sh.run("git", { "push", "--quiet", "origin", "HEAD:refs/heads/main" })
+			if not pushed.ok then
+				sh.run("git", { "fetch", "--quiet", "origin" })
+				local now = layergit.shaOf("origin/main") or mergedOnto
+				if now == sh.git({ "rev-parse", "HEAD" }) then
+					-- the push reached origin and reported failure (the connection dropped after it): it landed
+					print(stack.donePushLanded(landing.id))
+				else
 					local unrestored = restoreBases()
 					rollback()
 					local extra = if #unrestored > 0
 						then `; could not put back {table.concat(unrestored, ", ")}`
 						else ""
-					fail(`could not retarget the pull request for {layer.name} (rolled back){extra}`)
+					local next = stack.doneRetry(now ~= mergedOnto, attempt, #unrestored == 0)
+					if next == "again" then
+						lostRows = attemptRows
+						local nextSurface = surfaceAt(now)
+						if testedSurface ~= nil and nextSurface ~= nil and nextSurface == testedSurface then
+							print(stack.doneAgainSkip(landing.id, attempt + 1))
+						else
+							print(stack.doneAgain(landing.id, attempt + 1))
+						end
+						continue
+					elseif next == "lost" then
+						fail(stack.doneLost(landing.id, lostBases))
+					elseif next == "moved" then
+						fail(stack.doneMoved(landing.id))
+					end
+					fail(
+						`could not push the binding commit to main (rolled back){extra}: {sh.trim(
+							pushed.stderr
+						)}`
+					)
 				end
-				table.insert(retargeted, { number = number, base = oldBase, layer = layer.name })
 			end
 		end
-	end
-	if hasOrigin() then
-		-- HEAD is detached, so the destination has to be a full ref. This is the binding commit on main.
-		local pushed = sh.run("git", { "push", "--quiet", "origin", "HEAD:refs/heads/main" })
-		if not pushed.ok then
-			local unrestored = restoreBases()
-			rollback()
-			local extra = if #unrestored > 0
-				then `; could not put back {table.concat(unrestored, ", ")}`
-				else ""
-			fail(`could not push the binding commit to main (rolled back){extra}: {sh.trim(pushed.stderr)}`)
-		end
+		break
 	end
 	if sh.run("git", { "branch", "-f", "main", "HEAD" }).ok then
 		sh.git({ "switch", "--quiet", "main" })
@@ -5846,7 +5963,7 @@ local function parsedLessons(tree: lessonsLib.Tree): { lessonsLib.Lesson }
 end
 
 local LESSONS_USAGE = "usage: ./zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]\n"
-	.. "       ./zn lessons --tags | --check | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
+	.. "       ./zn lessons --tags | --check | --graduate | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
 
 -- `skills [--check]` (c0115): one relative link in .claude/skills per skill folder. --check only reads (the gate
 -- runs it); without it the links are written, so it refuses in the main checkout like every other writer.
@@ -5919,6 +6036,7 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
 		["--full"] = true,
 		["--tags"] = true,
 		["--check"] = true,
+		["--graduate"] = true,
 		["--uncovered"] = true,
 		["--unattributed"] = true,
 		["--check-review"] = true,
@@ -5936,13 +6054,15 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
 		n += 1
 	end
 	local modes = 0
-	for _, k in { "--tags", "--check", "--uncovered", "--unattributed", "--check-review" } do
+	for _, k in { "--tags", "--check", "--graduate", "--uncovered", "--unattributed", "--check-review" } do
 		if opts[k] then
 			modes += 1
 		end
 	end
 	if modes > 0 and (n > 1 or (not opts["--uncovered"] and not opts["--unattributed"] and #pos > 0)) then
-		usage("--tags, --check, --check-review, --uncovered and --unattributed take no other option")
+		usage(
+			"--tags, --check, --graduate, --check-review, --uncovered and --unattributed take no other option"
+		)
 	end
 	local when = opts["--when"] and opts["--when"][1]
 	if opts["--when"] and (#opts["--when"] > 1 or (when ~= "design" and when ~= "build")) then
@@ -6023,6 +6143,18 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
 		return
 	end
 	local all = parsedLessons(tree)
+	if opts["--graduate"] then
+		-- c0455: the lessons cited by 5 or more different items, most first (a `from:` key adds nothing)
+		local rows = lessonsLib.graduate(all, sources)
+		if #rows == 0 then
+			print("(none)")
+			return
+		end
+		for _, row in rows do
+			print(`- {row.lesson.id} ({row.lesson.when}, {row.items} items): {row.lesson.check}`)
+		end
+		return
+	end
 	if opts["--tags"] then
 		local counts: { [string]: number } = {}
 		for _, l in all do
@@ -6908,7 +7040,7 @@ function f0399.readyOnMembers(raft: store.Item, members: { store.Item }, onId: s
 	for _, layer in layergit.layersOf(onId) do
 		have[layer.position] = layer
 	end
-	local below = layergit.raftBase(onId)
+	local below = (layergit.layerOneBase(onId, if have[1] then layergit.layerTip(have[1]) else nil))
 	local ids: { string } = {}
 	for i, b in baseIssues do
 		local layer = have[i]

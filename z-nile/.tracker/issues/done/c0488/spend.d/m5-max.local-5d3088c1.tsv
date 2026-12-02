@@ -1,0 +1,42 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-01 19:32	1 spec	0	0	test			3.924	18.280		3.924	tokens,ai
+2026-12-01 19:33	1 spec	0	0	test			1.013	0.600		1.013	tokens,ai
+2026-12-01 19:35	1 spec	0	0	test			81.134	71.840		81.134	tokens,ai
+2026-12-01 19:36	1 spec	0	0	test			78.641	69.500		78.641	tokens,ai
+2026-12-01 19:37	c0488: implement blast-radius treehash CAS gate-skip and conflict checks	535	7	build							tokens,wall,cpu,ai
+2026-12-01 19:38	1 spec	0	0	test			1.223	0.660		1.223	tokens,ai
+2026-12-01 19:38	1 spec	0	0	test			1.023	0.600		1.023	tokens,ai
+2026-12-01 19:38	1 spec	0	0	test			1.015	0.600		1.015	tokens,ai
+2026-12-01 19:39	1 spec	0	0	test			67.300	60.090		67.300	tokens,ai
+2026-12-01 19:39	1 spec	0	0	test			1.017	0.600		1.017	tokens,ai
+2026-12-01 19:40	1 spec	0	0	test			59.708	52.910		59.708	tokens,ai
+2026-12-01 19:40	1 spec	0	0	test			1.019	0.610		1.019	tokens,ai
+2026-12-01 19:42	1 spec	0	0	test			78.957	70.350		78.957	tokens,ai
+2026-12-01 19:43	1 spec	0	0	test			78.318	69.060		78.318	tokens,ai
+2026-12-01 19:44	1 spec	0	0	test			63.401	55.970		63.401	tokens,ai
+2026-12-01 19:45	1 spec	0	0	test			64.972	57.850		64.972	tokens,ai
+2026-12-01 19:46	1 spec	0	0	test			81.056	72.190		81.056	tokens,ai
+2026-12-01 19:47	1 spec	0	0	test			67.263	59.730		67.263	tokens,ai
+2026-12-01 19:48	1 spec	0	0	test			29.701	0.330		29.701	tokens,ai
+2026-12-01 19:50	1 spec	0	0	test			74.229	66.440		74.229	tokens,ai
+2026-12-01 19:51	1 spec	0	0	test			74.011	66.410		74.011	tokens,ai
+2026-12-01 19:54	1 spec	0	0	test			76.140	68.480		76.140	tokens,ai
+2026-12-01 19:55	1 spec	0	0	test			74.051	66.280		74.051	tokens,ai
+2026-12-01 20:00	284 specs	0	0	test			272.866	1712.140		272.866	tokens,ai
+2026-12-01 20:00	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=6182046 in=5783976 out=398070	0	0	build	6182046	gemini-4-neon-high					wall,cpu,ai
+2026-12-01 20:04	affected	0	0	test			238.319	1621.980		238.319	tokens,ai
+2026-12-01 20:05	1 spec	0	0	test			75.585	68.680		75.585	tokens,ai
+2026-12-01 20:07	1 spec	0	0	test			72.853	65.720		72.853	tokens,ai
+2026-12-01 20:07	1 spec	0	0	test			1.641	1.220		1.641	tokens,ai
+2026-12-01 20:08	R0218: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 20:08	R0218: trace skeleton	0	0	code-review							tokens,wall,cpu,ai
+2026-12-01 20:17	affected	0	0	test			241.028	1639.860		241.028	tokens,ai
+2026-12-01 20:19	1 spec	0	0	test			77.671	70.230		77.671	tokens,ai
+2026-12-01 20:20	1 spec	0	0	test			74.637	67.120		74.637	tokens,ai
+2026-12-01 20:24	affected	0	0	test			244.003	1667.830		244.003	tokens,ai
+2026-12-01 20:25	1 spec	0	0	test			76.661	69.360		76.661	tokens,ai
+2026-12-01 20:26	1 spec	0	0	test			73.982	66.640		73.982	tokens,ai
+2026-12-01 20:26	1 spec	0	0	test			1.850	1.300		1.850	tokens,ai
+2026-12-01 20:31	R0218: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-01 20:43	affected	0	0	test			272.119	1869.700		272.119	tokens,ai
+2026-12-01 20:43	R0218: bind c0488	538	7	deliver	6261139	gemini-4-neon-high					wall,cpu,ai

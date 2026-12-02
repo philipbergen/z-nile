@@ -26,7 +26,7 @@ local function files(): { string }
 	local out = { `{TOP}/AGENTS.md`, `{TOP}/.models.toml`, `{TOP}/z-nile/README.md` }
 	for _, name in fs.readDir(`{TOP}/z-nile/skills`) do
 		local path = `{TOP}/z-nile/skills/{name}/SKILL.md`
-		if fs.isFile(path) then
+		if fs.isDir(`{TOP}/z-nile/skills/{name}`) and fs.isFile(path) then
 			table.insert(out, path)
 		end
 	end
