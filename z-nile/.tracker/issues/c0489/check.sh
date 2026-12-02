@@ -56,9 +56,13 @@ check_case() {
   return 0
 }
 
+run_go() {
+  perl -e '$SIG{HUP} = "DEFAULT"; $ENV{PATH} = join ":", grep { !m{/z-nile/bin/?$} } split /:/, ($ENV{PATH} // ""); exec @ARGV' -- env GOCACHE="$ZN_ROOT/.cache/go-build" go "$@"
+}
+
 check_go_host() {
-  check_case "B" "AC4:" || return 1
-  (cd "$ZN_ROOT/z-nile/go" && GOCACHE="$ZN_ROOT/.cache/go-build" go test -count=1 -timeout 240s ./internal/host/... ./cmd/zn/...)
+  check_case "B" "AC4:" \
+    && (cd "$ZN_ROOT/z-nile/go" && run_go test -count=1 -timeout 240s ./internal/host/... ./cmd/zn/...)
 }
 
 check "AC1: real repository uses .trackers/<project>/ roots, retired <project>/.tracker, and home docs" \

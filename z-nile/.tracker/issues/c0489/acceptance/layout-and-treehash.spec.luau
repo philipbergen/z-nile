@@ -308,6 +308,7 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 				"",
 			}, "\n")
 			local f = trackerfix.new("c0489-treehash-github.com", {
+				[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 				["z-nile/projects.toml"] = 'retired = ["tracker", "pickman/.tracker", "z-nile/.tracker", "snake/.tracker"]\n\n'
 					.. '[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
 					.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n\n'
@@ -389,6 +390,10 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 					[`.trackers/snake/issues/{issueId}/check.sh`] = CHECK,
 					[`.trackers/snake/issues/{issueId}/acceptance/.gitkeep`] = "",
 				}, `seed {raftId}`)
+				seal.stamp(f.other, "c0489-treehash-github.com")
+				fixture.git(f.other, { "add", "-A" })
+				fixture.git(f.other, { "commit", "-qm", `approve {issueId}` })
+				fixture.git(f.other, { "push", "-q", "origin", "HEAD:main" })
 				fixture.git(f.main, { "pull", "-q", "--ff-only" })
 				local function trOkEnv(dir: string, args: { string }): string
 					local r = trackerfix.tr(f, dir, args, env)
@@ -418,8 +423,8 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 				local _, count = string.gsub(fs.readFile(gateLog), "gate: %-%-affected", "")
 				return count
 			end
-			t.expect(landSnake("R0010", "c0010", "sibling-tracker")).toBe(1)
-			t.expect(landSnake("R0020", "c0020", "compaction")).toBe(2)
+			t.expect(landSnake("R0020", "c0020", "sibling-tracker")).toBe(1)
+			t.expect(landSnake("R0030", "c0030", "compaction")).toBe(2)
 		end
 	)
 
@@ -562,11 +567,15 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 				["arcade/src/shared/Coins.luau"] = "--!strict\nreturn { ok = true }\n",
 				["pickman/tests/lib/sim.luau"] = "--!strict\nreturn { ok = true }\n",
 			})
-			local listHome = trackerfix.tr(f, `{f.main}/pickman`, { "list" })
+			local listHome = process.exec("bash", { `{f.main}/zn`, "list" }, { cwd = `{f.main}/pickman` })
 			t.expect(listHome.ok).toBe(true)
 			t.expect(has(listHome.stdout, "c0010")).toBe(true)
 			t.expect(has(listHome.stdout, "c0011")).toBe(false)
-			local listRoot = trackerfix.tr(f, `{f.main}/.trackers/pickman`, { "list" })
+			local listRoot = process.exec(
+				"bash",
+				{ `{f.main}/zn`, "list" },
+				{ cwd = `{f.main}/.trackers/pickman` }
+			)
 			t.expect(listRoot.ok).toBe(true)
 			t.expect(has(listRoot.stdout, "c0010")).toBe(true)
 			t.expect(has(listRoot.stdout, "c0011")).toBe(false)
