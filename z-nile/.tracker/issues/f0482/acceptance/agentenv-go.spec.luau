@@ -7,7 +7,7 @@ local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
 
 local function sliceStrings(src: string, varName: string): { string }
-	local block = string.match(src, `var%s+{varName}%s*=%s*%[%s*%]string%s*%\{\(.-)\}`)
+	local block = string.match(src, "var%s+" .. varName .. "%s*=%s*%[%s*%]string%s*{(.-)}")
 	if not block then
 		error(`go/internal/agentenv/agentenv.go does not define var {varName} = []string\{...}`, 0)
 	end
