@@ -42,7 +42,7 @@ local function escPat(s: string): string
 	return (string.gsub(s, "([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1"))
 end
 
-local function rewriteDoneCheck(text: string, home: string, id: string): string
+local function rewriteCheck(text: string, home: string, id: string): string
 	if id == "c0183" then
 		return text
 	end
@@ -61,6 +61,7 @@ local function rewriteDoneCheck(text: string, home: string, id: string): string
 				string.gsub(body, '("%$ZN_ROOT/%$1")/%.tracker/issues/', '"$ZN_ROOT/.trackers/$1"/issues/')
 			)
 			body = (string.gsub(body, "{tracker,z%-nile/%.tracker}/", "{../tracker,../.trackers/z-nile}/"))
+			body = (string.gsub(body, "%*%*/%.tracker/%*%*", "**/.trackers/**"))
 			for _, proj in EXPECTED_PROJECTS do
 				local ep = escPat(proj)
 				body = (
@@ -68,9 +69,9 @@ local function rewriteDoneCheck(text: string, home: string, id: string): string
 				)
 				body = (string.gsub(body, `%.%./{ep}/%.tracker/game%-design%.md`, `../{proj}/game-design.md`))
 				body = (string.gsub(body, `%.%./{ep}/%.tracker`, `../.trackers/{proj}`))
+				body = (string.gsub(body, `("%$ZN_ROOT")/{ep}/%.tracker`, `"$ZN_ROOT"/.trackers/{proj}`))
 				body = (string.gsub(body, `{ep}/%.tracker/architecture%.md`, `{proj}/architecture.md`))
 				body = (string.gsub(body, `{ep}/%.tracker/game%-design%.md`, `{proj}/game-design.md`))
-				body = (string.gsub(body, `{ep}/%.tracker/`, `.trackers/{proj}/`))
 			end
 			body = (string.gsub(body, "z%-nile/compaction%.txt", ".trackers/compaction.txt"))
 			body = (
@@ -80,6 +81,10 @@ local function rewriteDoneCheck(text: string, home: string, id: string): string
 				string.gsub(body, "%.%./([a-z0-9%-]+)/%.tracker/game%-design%.md", "../%1/game-design.md")
 			)
 			local padded = " " .. body
+			for _, proj in EXPECTED_PROJECTS do
+				local ep = escPat(proj)
+				padded = (string.gsub(padded, `([%s"'=]){ep}/%.tracker/`, `%1.trackers/{proj}/`))
+			end
 			padded = (string.gsub(padded, "([%s\"'=])%./%.tracker", `%1../.trackers/{home}`))
 			padded = (string.gsub(padded, "([%s\"'=])%.tracker/architecture%.md", "%1architecture.md"))
 			padded = (string.gsub(padded, "([%s\"'=])%.tracker/game%-design%.md", "%1game-design.md"))
@@ -91,6 +96,7 @@ local function rewriteDoneCheck(text: string, home: string, id: string): string
 			padded = (
 				string.gsub(padded, "([%s\"'=])%.tracker/rafts([%s\"'])", `%1../.trackers/{home}/rafts%2`)
 			)
+			padded = (string.gsub(padded, "([%s\"'=])%.tracker/(%${?)", `%1../.trackers/{home}/%2`))
 			body = string.sub(padded, 2)
 			table.insert(outLines, prefix .. body)
 		end
@@ -118,9 +124,7 @@ local function isSequestered(inner: string): (boolean, boolean, string?)
 		or string.match(inner, "^rafts/done/(R%d+)/")
 		or string.match(inner, "^rafts/active/(R%d+)/")
 		or string.match(inner, "^rafts/(R%d+)/")
-	local isDoneCheck = isCheck
-		and (string.sub(inner, 1, 12) == "issues/done/" or string.sub(inner, 1, 11) == "rafts/done/")
-	return true, isDoneCheck, id
+	return true, isCheck, id
 end
 
 local function isOwnC0489(inner: string): boolean
@@ -232,7 +236,7 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 						if not proj or not inner then
 							continue
 						end
-						local seq, isDoneCheck, itemId = isSequestered(inner)
+						local seq, isCheck, itemId = isSequestered(inner)
 						if not seq or isOwnC0489(inner) then
 							continue
 						end
@@ -243,11 +247,11 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 						local prev = atM[oldPath]
 						t.expect(prev ~= nil).toBe(true)
 						t.expect(meta.mode).toBe((prev :: { mode: string, sha: string }).mode)
-						if isDoneCheck then
+						if isCheck then
 							local oldRes = process.exec("git", { "show", `{mb}:{oldPath}` }, { cwd = TOP })
 							local curRes = process.exec("git", { "show", `HEAD:{newPath}` }, { cwd = TOP })
 							t.expect(oldRes.ok and curRes.ok).toBe(true)
-							t.expect(curRes.stdout).toBe(rewriteDoneCheck(oldRes.stdout, proj, itemId or ""))
+							t.expect(curRes.stdout).toBe(rewriteCheck(oldRes.stdout, proj, itemId or ""))
 						else
 							t.expect(meta.sha).toBe((prev :: { mode: string, sha: string }).sha)
 						end
