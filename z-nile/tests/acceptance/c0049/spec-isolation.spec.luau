@@ -23,8 +23,10 @@ local PATTERN = "%." .. "cache/([%w_%-]+)" -- built by concatenation so this fil
 -- f0424 (an override): `.cache/bin` is not a fixture but where a checkout keeps its built live daemon; live-autostart and
 -- live-runner-build name it only inside their own fixtures' checkouts (`<fixture>/.cache/bin/znlive`), so two of them never
 -- share a directory
+-- d0499 (an override for f0480): `.cache/zn` is `zn`'s own `$HOME/.cache/zn` payload cache, not a checkout fixture;
+-- the f0480 specs reference `.cache/zn` only inside their own isolated fake `HOME` directories, so they never share a directory
 local SHARED_BY_DESIGN: { [string]: boolean } =
-	{ sim = true, ["tests-run"] = true, dispatch = true, ["watch-net"] = true, bin = true }
+	{ sim = true, ["tests-run"] = true, dispatch = true, ["watch-net"] = true, bin = true, zn = true }
 
 -- returns "<dir> used by <fileA>, <fileB>" lines, sorted, for every non-exempt dir used by 2+ files
 local function sharedDirs(texts: { [string]: string }): { string }
@@ -95,6 +97,17 @@ return t.spec("spec fixture directories are not shared", function(it)
 		})
 		t.expect(found).toEqual({})
 	end)
+
+	it(
+		"ignores the zn payload cache, which f0480 specs reference only inside isolated fake HOME fixtures",
+		function()
+			local found = sharedDirs({
+				["tests/a.spec.luau"] = '".' .. 'cache/zn/payload"',
+				["tests/b.spec.luau"] = '".' .. 'cache/zn/payload"',
+			})
+			t.expect(found).toEqual({})
+		end
+	)
 
 	it("treats board and board-unit as different directories", function()
 		local found = sharedDirs({

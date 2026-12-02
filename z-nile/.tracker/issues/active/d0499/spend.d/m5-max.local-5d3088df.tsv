@@ -1,0 +1,24 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-02 07:28	1 spec	0	0	test			6.990	18.470		6.990	tokens,ai
+2026-12-02 07:28	1 spec	0	0	test			1.237	0.730		1.237	tokens,ai
+2026-12-02 07:28	d0499: add failing unit test for .cache/zn exemption	11	0	build							tokens,wall,cpu,ai
+2026-12-02 07:29	1 spec	0	0	test			1.245	0.720		1.245	tokens,ai
+2026-12-02 07:29	affected	0	0	test			9.459	75.960		9.459	tokens,ai
+2026-12-02 07:29	d0499: exempt zn in SHARED_BY_DESIGN and log verification	3	1	build							tokens,wall,cpu,ai
+2026-12-02 07:29	1 spec	0	0	test			1.233	0.730		1.233	tokens,ai
+2026-12-02 07:29	1 spec	0	0	test			1.230	0.740		1.230	tokens,ai
+2026-12-02 07:29	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-02 07:30	affected	0	0	test			9.038	76.390		9.038	tokens,ai
+2026-12-02 07:30	1 spec	0	0	test			1.228	0.760		1.228	tokens,ai
+2026-12-02 07:30	1 spec	0	0	test			1.448	0.900		1.448	tokens,ai
+2026-12-02 07:31	affected	0	0	test			9.269	75.170		9.269	tokens,ai
+2026-12-02 07:35	affected	0	0	test			9.473	75.100		9.473	tokens,ai
+2026-12-02 07:35	1 spec	0	0	test			1.224	0.770		1.224	tokens,ai
+2026-12-02 07:37	R0225: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-02 07:37	d0499: align guesses.md G1 rationale with implemented SHARED_BY_DESIGN override	0	0	code-review							tokens,wall,cpu,ai
+2026-12-02 07:38	R0225: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-02 07:39	d0499: restore G1 and add G2 build guess for F1	0	0	code-review							tokens,wall,cpu,ai
+2026-12-02 07:39	R0225: update final-refute-001 for G2 guess	0	0	code-review							tokens,wall,cpu,ai
+2026-12-02 07:41	1 spec	0	0	test			1.654	0.780		1.654	tokens,ai
+2026-12-02 07:41	1 spec	0	0	test			1.226	0.730		1.226	tokens,ai
+2026-12-02 07:41	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

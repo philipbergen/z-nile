@@ -1,0 +1,7 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	ignores the zn payload cache, which f0480 specs reference only inside isolated fake HOME fixtures
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
