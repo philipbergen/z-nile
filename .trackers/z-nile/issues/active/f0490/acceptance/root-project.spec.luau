@@ -213,20 +213,20 @@ return t.spec("f0490 optional .trackers/__root__ catch-all project", function(it
 
 			local okListAll, outListAll = runZn(dir, "", { "list" })
 			t.expect(okListAll).toBe(true)
-			t.expect(has(outListAll, "from-root")).toBe(true)
-			t.expect(has(outListAll, "from-pickman")).toBe(true)
-			t.expect(has(outListAll, "from-znile")).toBe(true)
+			t.expect(has(outListAll, "From root")).toBe(true)
+			t.expect(has(outListAll, "From pickman")).toBe(true)
+			t.expect(has(outListAll, "From znile")).toBe(true)
 
 			local okListDocs, outListDocs = runZn(dir, "docs", { "list" })
 			t.expect(okListDocs).toBe(true)
-			t.expect(has(outListDocs, "from-root")).toBe(true)
-			t.expect(has(outListDocs, "from-docs")).toBe(true)
-			t.expect(has(outListDocs, "from-pickman")).toBe(false)
+			t.expect(has(outListDocs, "From root")).toBe(true)
+			t.expect(has(outListDocs, "From docs")).toBe(true)
+			t.expect(has(outListDocs, "From pickman")).toBe(false)
 
 			local okListPick, outListPick = runZn(dir, "pickman", { "list" })
 			t.expect(okListPick).toBe(true)
-			t.expect(has(outListPick, "from-pickman")).toBe(true)
-			t.expect(has(outListPick, "from-root")).toBe(false)
+			t.expect(has(outListPick, "From pickman")).toBe(true)
+			t.expect(has(outListPick, "From root")).toBe(false)
 		end
 	)
 
