@@ -17,11 +17,11 @@ local FAST_PROJECTS = table.concat({
 	"",
 	"[[project]]",
 	'name = "pickman"',
-	'root = "pickman/.tracker"',
+	'root = ".trackers/pickman"',
 	"",
 	"[[project]]",
 	'name = "z-nile"',
-	'root = "z-nile/.tracker"',
+	'root = ".trackers/z-nile"',
 	"",
 }, "\n")
 
@@ -116,17 +116,17 @@ local function buildFixture(name: string): (trackerfix.Fixture, { [string]: stri
 	local seed: { [string]: string } = {
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 		["z-nile/projects.toml"] = FAST_PROJECTS,
-		["z-nile/next"] = "issue 100 quiet-otter-silver\nraft 100 quiet-otter-silver\n",
-		["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+		[".trackers/next"] = "issue 100 quiet-otter-silver\nraft 100 quiet-otter-silver\n",
+		["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
 	}
 	local f = trackerfix.new(name, seed)
 	for _, id in { "c0010", "c0011", "c0012" } do
-		write(f.main, `pickman/.tracker/issues/{id}/{id}.md`, ticketDoc(id, "normal", "R0050", ""))
-		write(f.main, `pickman/.tracker/issues/{id}/check.sh`, issueCheck(id))
-		write(f.main, `pickman/.tracker/issues/{id}/acceptance/.gitkeep`, "")
+		write(f.main, `.trackers/pickman/issues/{id}/{id}.md`, ticketDoc(id, "normal", "R0050", ""))
+		write(f.main, `.trackers/pickman/issues/{id}/check.sh`, issueCheck(id))
+		write(f.main, `.trackers/pickman/issues/{id}/acceptance/.gitkeep`, "")
 	end
-	write(f.main, "pickman/.tracker/rafts/R0050/R0050.md", raftDoc("R0050", { "c0010", "c0011", "c0012" }))
-	write(f.main, "pickman/.tracker/rafts/R0050/check.sh", RAFT_CHECK)
+	write(f.main, ".trackers/pickman/rafts/R0050/R0050.md", raftDoc("R0050", { "c0010", "c0011", "c0012" }))
+	write(f.main, ".trackers/pickman/rafts/R0050/check.sh", RAFT_CHECK)
 	seal.stamp(f.main, name)
 	git(f.main, { "add", "-A" })
 	git(f.main, { "commit", "-qm", "seed R0050" })
@@ -223,23 +223,23 @@ return t.spec("f0472 salvage end-to-end", function(it)
 					-- edit R0050's own check.sh and add R0050/spend.md: salvage must strip both
 					write(
 						wt50,
-						"pickman/.tracker/rafts/active/R0050/check.sh",
+						".trackers/pickman/rafts/active/R0050/check.sh",
 						RAFT_CHECK .. "# edited on layer 1\n"
 					)
-					write(wt50, "pickman/.tracker/rafts/active/R0050/spend.md", "# R0050 spend\n")
+					write(wt50, ".trackers/pickman/rafts/active/R0050/spend.md", "# R0050 spend\n")
 				end
 				-- append verification log to the issue's own doc: salvage must preserve it without clobbering frontmatter
-				local docPath = `{wt50}/pickman/.tracker/issues/active/{id}/{id}.md`
+				local docPath = `{wt50}/.trackers/pickman/issues/active/{id}/{id}.md`
 				fs.writeFile(docPath, fs.readFile(docPath) .. `- verified {id} in R0050\n`)
 				git(wt50, { "add", "-A" })
 				git(wt50, { "commit", "-qm", `{id} impl` })
 				ok50({ "finish", id })
 			end
 			-- post-finish trace and final review raising c0011 on R0050's top layer
-			write(wt50, "pickman/.tracker/rafts/active/R0050/trace.md", "# trace R0050\n")
+			write(wt50, ".trackers/pickman/rafts/active/R0050/trace.md", "# trace R0050\n")
 			write(
 				wt50,
-				"pickman/.tracker/rafts/active/R0050/final-review-001.md",
+				".trackers/pickman/rafts/active/R0050/final-review-001.md",
 				"# Review 1: R0050 (final mode)\n\nVerdict: changes\nLevel: c0011 risky\n\n### F1 [high] risky\n"
 			)
 			git(wt50, { "add", "-A" })
@@ -251,10 +251,10 @@ return t.spec("f0472 salvage end-to-end", function(it)
 
 			-- group the unraised siblings c0010 and c0012 into new raft R0051 and ready it
 			local wtRaft = mainOk({ "worktree", "raft-r0051" })
-			write(wtRaft, "pickman/.tracker/rafts/R0051/R0051.md", raftDoc("R0051", { "c0010", "c0012" }))
-			write(wtRaft, "pickman/.tracker/rafts/R0051/check.sh", RAFT_CHECK)
+			write(wtRaft, ".trackers/pickman/rafts/R0051/R0051.md", raftDoc("R0051", { "c0010", "c0012" }))
+			write(wtRaft, ".trackers/pickman/rafts/R0051/check.sh", RAFT_CHECK)
 			for _, id in { "c0010", "c0012" } do
-				local p = `{wtRaft}/pickman/.tracker/issues/{id}/{id}.md`
+				local p = `{wtRaft}/.trackers/pickman/issues/{id}/{id}.md`
 				local updated = (string.gsub(fs.readFile(p), "\nraft:%s*\n", "\nraft: R0051\n", 1))
 				fs.writeFile(p, updated)
 			end
@@ -281,15 +281,15 @@ return t.spec("f0472 salvage end-to-end", function(it)
 			t.expect(fs.isFile(`{wt51}/pickman/src/c0010.luau`)).toBe(true)
 			t.expect(fs.isFile(`{wt51}/pickman/src/c0012.luau`)).toBe(true)
 			t.expect(fs.isFile(`{wt51}/pickman/src/c0011.luau`)).toBe(false)
-			t.expect(fs.isDir(`{wt51}/pickman/.tracker/rafts/active/R0050`)).toBe(false)
-			t.expect(fs.isFile(`{wt51}/pickman/.tracker/rafts/R0050/spend.md`)).toBe(false)
-			t.expect(has(fs.readFile(`{wt51}/pickman/.tracker/rafts/R0050/check.sh`), "edited on layer 1"))
+			t.expect(fs.isDir(`{wt51}/.trackers/pickman/rafts/active/R0050`)).toBe(false)
+			t.expect(fs.isFile(`{wt51}/.trackers/pickman/rafts/R0050/spend.md`)).toBe(false)
+			t.expect(has(fs.readFile(`{wt51}/.trackers/pickman/rafts/R0050/check.sh`), "edited on layer 1"))
 				.toBe(false)
-			t.expect(fs.isFile(`{wt51}/pickman/.tracker/rafts/active/R0051/trace.md`)).toBe(false)
-			t.expect(fs.isFile(`{wt51}/pickman/.tracker/rafts/active/R0051/final-review-001.md`)).toBe(false)
+			t.expect(fs.isFile(`{wt51}/.trackers/pickman/rafts/active/R0051/trace.md`)).toBe(false)
+			t.expect(fs.isFile(`{wt51}/.trackers/pickman/rafts/active/R0051/final-review-001.md`)).toBe(false)
 
 			-- own issue doc keeps R0051 frontmatter AND salvaged verification log
-			local c10Doc = fs.readFile(`{wt51}/pickman/.tracker/issues/active/c0010/c0010.md`)
+			local c10Doc = fs.readFile(`{wt51}/.trackers/pickman/issues/active/c0010/c0010.md`)
 			t.expect(has(c10Doc, "\nraft: R0051\n")).toBe(true)
 			t.expect(has(c10Doc, "- verified c0010 in R0050")).toBe(true)
 
@@ -302,7 +302,7 @@ return t.spec("f0472 salvage end-to-end", function(it)
 			t.expect(has(prs, "R0051/2/c0012|R0051/1/c0010|c0012: c0012 module|")).toBe(true)
 
 			-- raised ticket c0011 remains untouched in backlog and R0050's old branches remain untouched
-			local c11 = git(f.main, { "show", "origin/main:pickman/.tracker/issues/c0011/c0011.md" })
+			local c11 = git(f.main, { "show", "origin/main:.trackers/pickman/issues/c0011/c0011.md" })
 			t.expect(has(c11, "\ndesign: draft\n")).toBe(true)
 			t.expect(has(c11, "\nrisk: risky\n")).toBe(true)
 			local afterBranches = remoteBranches(f)

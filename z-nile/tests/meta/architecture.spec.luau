@@ -22,7 +22,7 @@ return t.spec("architecture (tooling)", function(it)
 		-- its .cache/ the fixtures' copies
 		local all: { string } = graph.listLuau("../scripts")
 		for _, name in fs.readDir(".") do
-			if name ~= ".tracker" and name ~= ".cache" then
+			if name ~= ".tracker" and name ~= ".trackers" and name ~= ".cache" then
 				if fs.isDir(name) then
 					graph.listLuau(name, all)
 				elseif string.match(name, "%.luau$") then

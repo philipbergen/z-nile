@@ -131,12 +131,12 @@ function audit.leftovers(root: string, found: { Found }, reg: projects.Registry)
 	local out: { Problem } = {}
 	for _, r in reg.retired do
 		for _, f in filesUnder(root, r) do
-			if f ~= ids.OLD_FILE then
+			if table.find(ids.LEGACY_COUNTERS, f) == nil then
 				table.insert(out, {
 					level = "error",
 					code = "old-root",
 					path = f,
-					message = `{r} is a retired root: it holds nothing but {ids.OLD_FILE} (see {projects.FILE})`,
+					message = `{r} is a retired root: it holds nothing but legacy counter tombstones (see {projects.FILE})`,
 				})
 			end
 		end
@@ -582,29 +582,48 @@ function audit.run(root: string): { Problem }
 			table.insert(problems, p)
 		end
 	end
-	-- The live counter (c0114): z-nile/next once origin has moved it there, and tracker/next before. Both parsing at once
-	-- is an error, because an engine from before the move would number from the old one.
-	local newPath, oldPath = `{root}/{ids.FILE}`, `{root}/{ids.OLD_FILE}`
-	local oldParses = fs.isFile(oldPath) and ids.parse(fs.readFile(oldPath)) ~= nil
+	-- The live counter (c0489): .trackers/next once origin has moved it there, else the first parseable legacy counter
+	-- (z-nile/next, then tracker/next). Any other legacy counter parsing alongside the live counter is an error, because
+	-- an older engine would number from it.
+	local newPath = `{root}/{ids.FILE}`
 	local livePath, liveFile = newPath, ids.FILE
 	if fs.isFile(newPath) then
-		if oldParses then
-			add(
-				"error",
-				"old-counter",
-				ids.OLD_FILE,
-				`parses as a counter; it must stay a tombstone (the counter is {ids.FILE})`
-			)
+		for _, legacy in ids.LEGACY_COUNTERS do
+			local lp = `{root}/{legacy}`
+			if fs.isFile(lp) and ids.parse(fs.readFile(lp)) ~= nil then
+				add(
+					"error",
+					"old-counter",
+					legacy,
+					`parses as a counter; it must stay a tombstone (the counter is {ids.FILE})`
+				)
+			end
 		end
-	elseif oldParses then
-		livePath, liveFile = oldPath, ids.OLD_FILE
-		if fs.isFile(`{root}/{projects.FILE}`) then
-			add(
-				"warning",
-				"counter-unmigrated",
-				ids.OLD_FILE,
-				`is still the counter: the first publish on an origin/main with {projects.FILE} moves it to {ids.FILE}`
-			)
+	else
+		local foundLegacy: string? = nil
+		for _, legacy in ids.LEGACY_COUNTERS do
+			local lp = `{root}/{legacy}`
+			if fs.isFile(lp) and ids.parse(fs.readFile(lp)) ~= nil then
+				if not foundLegacy then
+					foundLegacy = legacy
+					livePath, liveFile = lp, legacy
+					if fs.isFile(`{root}/{projects.FILE}`) then
+						add(
+							"warning",
+							"counter-unmigrated",
+							legacy,
+							`is still the counter: the first publish on an origin/main with {projects.FILE} moves it to {ids.FILE}`
+						)
+					end
+				else
+					add(
+						"error",
+						"old-counter",
+						legacy,
+						`parses as a counter; it must stay a tombstone (the counter is {foundLegacy})`
+					)
+				end
+			end
 		end
 	end
 	if not fs.isFile(livePath) then

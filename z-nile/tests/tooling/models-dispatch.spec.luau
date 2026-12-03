@@ -144,15 +144,15 @@ return t.spec("f0421 step 6: one CLI per activity, and no fallback to another", 
 	it("sets up a tracker with a new-shape .models.toml, issues and the fake CLIs", function()
 		h = fakecli.new("f0421-models-dispatch", {
 			[".models.toml"] = SEED,
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "first-thing"),
-			["pickman/.tracker/issues/c0020/c0020.md"] = issue("c0020", "second-thing", "risky"),
-			["pickman/.tracker/issues/c0030/c0030.md"] = issue("c0030", "third-thing"),
-			["pickman/.tracker/issues/c0040/c0040.md"] = issue("c0040", "fourth-thing"),
-			["pickman/.tracker/issues/c0050/c0050.md"] = issue("c0050", "fifth-thing"),
-			["pickman/.tracker/issues/c0060/c0060.md"] = issue("c0060", "sixth-thing"),
-			["pickman/.tracker/issues/c0070/c0070.md"] = issue("c0070", "seventh-thing"),
-			["pickman/.tracker/issues/c0080/c0080.md"] = issue("c0080", "eighth-thing"),
-			["pickman/.tracker/issues/c0090/c0090.md"] = issue("c0090", "ninth-thing"),
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "first-thing"),
+			[".trackers/pickman/issues/c0020/c0020.md"] = issue("c0020", "second-thing", "risky"),
+			[".trackers/pickman/issues/c0030/c0030.md"] = issue("c0030", "third-thing"),
+			[".trackers/pickman/issues/c0040/c0040.md"] = issue("c0040", "fourth-thing"),
+			[".trackers/pickman/issues/c0050/c0050.md"] = issue("c0050", "fifth-thing"),
+			[".trackers/pickman/issues/c0060/c0060.md"] = issue("c0060", "sixth-thing"),
+			[".trackers/pickman/issues/c0070/c0070.md"] = issue("c0070", "seventh-thing"),
+			[".trackers/pickman/issues/c0080/c0080.md"] = issue("c0080", "eighth-thing"),
+			[".trackers/pickman/issues/c0090/c0090.md"] = issue("c0090", "ninth-thing"),
 		})
 	end)
 
@@ -304,7 +304,7 @@ return t.spec("f0421 step 6: one CLI per activity, and no fallback to another", 
 		function()
 			fakecli.clear(h)
 			-- c0010's prep rows say the design was written by claude-opus-5-5-high; design-review normal is heavy: the same model
-			local dir = `{h.f.main}/pickman/.tracker/issues/c0010`
+			local dir = `{h.f.main}/.trackers/pickman/issues/c0010`
 			local row: ledger.Row = {
 				when = "2026-11-21 10:00",
 				subject = "design",
@@ -385,7 +385,7 @@ return t.spec("f0421 step 6: one CLI per activity, and no fallback to another", 
 		return dir
 	end
 	local function buildRow(id: string, model: string): string
-		local dir = `{h.f.main}/pickman/.tracker/issues/{id}`
+		local dir = `{h.f.main}/.trackers/pickman/issues/{id}`
 		local row: ledger.Row = {
 			when = "2026-11-21 10:00",
 			subject = "build",
@@ -518,7 +518,7 @@ return t.spec("f0421 step 6: one CLI per activity, and no fallback to another", 
 
 	it("D3: every distinct model of the item's spend rows is a writer, not only the latest", function()
 		fakecli.clear(h)
-		local path = `{h.f.main}/pickman/.tracker/issues/c0070/spend.md`
+		local path = `{h.f.main}/.trackers/pickman/issues/c0070/spend.md`
 		local function row(when: string, model: string): ledger.Row
 			return {
 				when = when,
@@ -576,7 +576,7 @@ max_tokens = 5000
 effort = "xhigh"
 fallbacks = ["grok"]
 ]],
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "first-thing"),
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "first-thing"),
 		})
 		fakecli.mode(legacy, "grok.z-design", "author")
 		fakecli.mode(legacy, "claude.zz-review", "reviewer")
@@ -602,7 +602,7 @@ fallbacks = ["grok"]
 		function()
 			local legacy = fakecli.new("f0421-models-dispatch-legacy", {
 				[".models.toml"] = legacyroot.text(TOP),
-				["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "first-thing"),
+				[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "first-thing"),
 			})
 			local function dry(args: { string }): { string }
 				local argv = { "dispatch" }

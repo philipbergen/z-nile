@@ -14,7 +14,7 @@ local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local ROOT = "z-nile/.tracker"
+local ROOT = ".trackers/z-nile"
 local CACHE = ".cache" -- joined to a folder name below, so this file names no fixture directory of its own
 local HEAD =
 	'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'

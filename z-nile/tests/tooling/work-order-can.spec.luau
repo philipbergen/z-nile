@@ -80,7 +80,7 @@ end
 local function issue(id: string, over: { [string]: any }?): work.IssueFact
 	local i: work.IssueFact = {
 		id = id,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		status = "new",
 		raft = "",
 		designReady = false,

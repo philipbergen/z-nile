@@ -8,7 +8,7 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local ROOT = "pickman/.tracker"
+local ROOT = ".trackers/pickman"
 local NEW = "new-amber-otter-marble"
 
 local function has(s: string, part: string): boolean
@@ -32,7 +32,7 @@ local function setup()
 	end
 	f = trackerfix.new("f0420-theme-cli", {
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-		[`{ROOT}/architecture.md`] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+		[`{ROOT}/architecture.md`] = fs.readFile(`{TOP}/pickman/architecture.md`),
 		[`{ROOT}/tributaries.toml`] = '[[tributary]]\nname = "alpha"\npurpose = "the first theme"\n\n[[tributary]]\nname = "beta"\npurpose = "the second theme"\n',
 		[`{ROOT}/issues/c0010/c0010.md`] = item("c0010", "beta", ""),
 		[`{ROOT}/issues/c0020/c0020.md`] = item("c0020", "alpha", ""),

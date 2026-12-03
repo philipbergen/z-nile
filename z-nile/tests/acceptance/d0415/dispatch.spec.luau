@@ -57,7 +57,7 @@ fallbacks = []
 local FIRST = "[c0030@111111111111]"
 local FOLD = "[c0030@111111111111, c0040@222222222222]"
 local FOLD2 = "[c0030@111111111111, c0040@333333333333]"
-local RAFT = "pickman/.tracker/rafts/R0095"
+local RAFT = ".trackers/pickman/rafts/R0095"
 
 local h: fakecli.Harness
 local wt: string
@@ -129,22 +129,22 @@ return t.spec("d0415 dispatched reviews: filing, refusing, keeping and recording
 		function()
 			h = fakecli.new("d0415-dispatch", {
 				[".models.toml"] = MODELS,
-				["pickman/.tracker/issues/c0010/c0010.md"] = trackerfix.stub(
+				[".trackers/pickman/issues/c0010/c0010.md"] = trackerfix.stub(
 					"c0010",
 					"one",
 					"new-quiet-copper-falcon"
 				),
-				["pickman/.tracker/issues/c0020/c0020.md"] = trackerfix.stub(
+				[".trackers/pickman/issues/c0020/c0020.md"] = trackerfix.stub(
 					"c0020",
 					"two",
 					"prepared-quiet-copper-falcon"
 				),
-				["pickman/.tracker/issues/c0030/c0030.md"] = trackerfix.stub(
+				[".trackers/pickman/issues/c0030/c0030.md"] = trackerfix.stub(
 					"c0030",
 					"three",
 					"prepared-quiet-copper-falcon"
 				),
-				["pickman/.tracker/issues/c0040/c0040.md"] = trackerfix.stub(
+				[".trackers/pickman/issues/c0040/c0040.md"] = trackerfix.stub(
 					"c0040",
 					"four",
 					"prepared-quiet-copper-falcon"
@@ -221,7 +221,7 @@ return t.spec("d0415 dispatched reviews: filing, refusing, keeping and recording
 	it(
 		"AC3: a design-mode second review is refused before any CLI starts, as is every refusal the folder decides",
 		function()
-			local dir = `{wt}/pickman/.tracker/issues/c0010`
+			local dir = `{wt}/.trackers/pickman/issues/c0010`
 			fs.writeFile(`{dir}/design-review-001.md`, "# Review\n\nVerdict: approve\n")
 			fs.writeFile(`{dir}/final-review-001.md`, "# Review\n\nVerdict: approve\n")
 			for _, mode in { "design", "final" } do -- c0458: code mode is gone; the final review keeps the rule
@@ -295,7 +295,7 @@ return t.spec("d0415 dispatched reviews: filing, refusing, keeping and recording
 		"AC5: a row that cannot be recorded stays pending, is printed as unrecorded spend, and is listed by dispatch status",
 		function()
 			-- R0090 is only in this worktree: origin has no folder for it, so its row cannot be written anywhere
-			local dir = `{wt}/pickman/.tracker/rafts/R0090`
+			local dir = `{wt}/.trackers/pickman/rafts/R0090`
 			fs.writeDir(dir)
 			fs.writeFile(`{dir}/R0090.md`, raftDoc("R0090", "c0030, c0040", "[]"))
 			reviewer(FOLD, "run five")
@@ -328,7 +328,7 @@ return t.spec("d0415 dispatched reviews: filing, refusing, keeping and recording
 		function()
 			local parent = `{h.f.main}/.cache/dispatch/c0099`
 			fs.writeDir(parent)
-			local dir = `{wt}/pickman/.tracker/rafts/R0091`
+			local dir = `{wt}/.trackers/pickman/rafts/R0091`
 			fs.writeDir(dir)
 			fs.writeFile(
 				`{dir}/R0091.md`,
@@ -366,7 +366,7 @@ return t.spec("d0415 dispatched reviews: filing, refusing, keeping and recording
 			-- the raft reaches origin/main: its next run writes the row on its member, once, and the nested file lets go of it
 			fakecli.advanceMain(
 				h,
-				{ ["pickman/.tracker/rafts/R0091/R0091.md"] = raftDoc("R0091", "c0030", "[]") }
+				{ [".trackers/pickman/rafts/R0091/R0091.md"] = raftDoc("R0091", "c0030", "[]") }
 			)
 			local before = #(fakecli.rows(h, "c0030") :: any)
 			local again = fakecli.zn(h, { "dispatch", "status", "R0091" })

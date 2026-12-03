@@ -109,26 +109,26 @@ return t.spec("f0424 the tracker commands tell the live layer", function(it)
 	it("sets up a stack of two layers and a backlog issue, with a recording fake znlive", function()
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
-			["pickman/.tracker/rafts/R0010/R0010.md"] = raftDoc(
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+			[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc(
 				"R0010",
 				"stack",
 				"c0010, c0020",
 				"c0010\nc0020"
 			),
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010", ""),
-			["pickman/.tracker/issues/c0020/c0020.md"] = issue("c0020", "beta", "R0010", ""),
-			["pickman/.tracker/issues/c0060/c0060.md"] = (string.gsub(
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010", ""),
+			[".trackers/pickman/issues/c0020/c0020.md"] = issue("c0020", "beta", "R0010", ""),
+			[".trackers/pickman/issues/c0060/c0060.md"] = (string.gsub(
 				issue("c0060", "delta", "", ""),
 				"status: " .. PREPARED,
 				"status: new-quiet-copper-falcon"
 			)),
-			["pickman/.tracker/issues/c0070/c0070.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0070/c0070.md"] = trackerfix.stub(
 				"c0070",
 				"epsilon",
 				"new-quiet-copper-falcon"
 			),
-			["pickman/.tracker/issues/c0050/c0050.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0050/c0050.md"] = trackerfix.stub(
 				"c0050",
 				"gamma",
 				"new-quiet-copper-falcon"
@@ -136,15 +136,15 @@ return t.spec("f0424 the tracker commands tell the live layer", function(it)
 		}
 		for _, dir in
 			{
-				"pickman/.tracker/rafts/R0010",
-				"pickman/.tracker/issues/c0010",
-				"pickman/.tracker/issues/c0020",
+				".trackers/pickman/rafts/R0010",
+				".trackers/pickman/issues/c0010",
+				".trackers/pickman/issues/c0020",
 			}
 		do
 			seed[`{dir}/check.sh`] = CHECK
 		end
-		seed["pickman/.tracker/issues/c0010/acceptance/.gitkeep"] = ""
-		seed["pickman/.tracker/issues/c0020/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0010/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0020/acceptance/.gitkeep"] = ""
 		f = trackerfix.new("live-events", seed)
 		bin, log = `{f.base}/bin`, `{f.base}/gh.log`
 		fs.writeDir(bin)
@@ -220,14 +220,14 @@ return t.spec("f0424 the tracker commands tell the live layer", function(it)
 		write(wt, "pickman/src/alpha.luau", "alpha\n")
 		write(
 			wt,
-			"pickman/.tracker/rafts/active/R0010/final-review-001.md",
+			".trackers/pickman/rafts/active/R0010/final-review-001.md",
 			"# Final Review 001\n\nVerdict: approve\n"
 		)
-		write(wt, "pickman/.tracker/issues/active/c0010/review-001.md", "# Review 001\n\nVerdict: approve\n")
-		write(wt, "pickman/.tracker/issues/active/c0010/refute-001.md", "# Refute 001\n\nAnswered.\n")
+		write(wt, ".trackers/pickman/issues/active/c0010/review-001.md", "# Review 001\n\nVerdict: approve\n")
+		write(wt, ".trackers/pickman/issues/active/c0010/refute-001.md", "# Refute 001\n\nAnswered.\n")
 		write(
 			wt,
-			"pickman/.tracker/issues/active/c0010/stream-review-c0010-002.md",
+			".trackers/pickman/issues/active/c0010/stream-review-c0010-002.md",
 			"# Stream\n\nVerdict: approve\n"
 		)
 		zn(wt, { "commit", "-m", "c0010: work", "--issue", "c0010" })
@@ -309,9 +309,9 @@ return t.spec("f0424 the tracker commands tell the live layer", function(it)
 		)
 		t.expect(made.ok).toBe(true)
 		local id = string.match(made.stdout, "(c%d%d%d%d)") :: string
-		local doc = `{wtC}/pickman/.tracker/issues/{id}/{id}.md`
+		local doc = `{wtC}/.trackers/pickman/issues/{id}/{id}.md`
 		fs.writeFile(doc, fs.readFile(doc) .. "\nMore about landed.\n")
-		fixture.git(wtC, { "add", "pickman/.tracker" })
+		fixture.git(wtC, { "add", ".trackers/pickman" })
 		fixture.git(wtC, { "commit", "-qm", "capture the issue" })
 		clearCalls()
 		local e = table.clone(env)

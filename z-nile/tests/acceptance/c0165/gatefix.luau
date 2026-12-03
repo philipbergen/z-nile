@@ -16,8 +16,8 @@ local root = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }
 local R = "req" .. "uire" -- keeps literal require text out of this file (the graph scanner)
 local REAL_HOME = process.env.HOME or ""
 local REAL_LUNE = (string.gsub(process.exec("sh", { "-c", "command -v lune" }).stdout, "%s+$", ""))
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 -- a hold lasts at most this many 0.1 s polls, so a wrong implementation fails a case instead of hanging the suite
 local HOLD_POLLS = 600
 
@@ -150,8 +150,8 @@ function gatefix.make(base: string, name: string, opts: MakeOpts?): string
 		`{dir}/.gitignore`,
 		".cache/\nsourcemap.json\n/.claude/.znile_tests.sqlite*\nran.log\nhold.marker\nbin/\nbin-*/\nhome/\n*.out\n*.rc\n"
 	)
-	gatefix.write(`{dir}/pickman/.tracker/.gitkeep`, "")
-	gatefix.write(`{dir}/z-nile/.tracker/.gitkeep`, "")
+	gatefix.write(`{dir}/.trackers/pickman/.gitkeep`, "")
+	gatefix.write(`{dir}/.trackers/z-nile/.gitkeep`, "")
 	gatefix.write(`{dir}/pickman/tests/run.luau`, `return {R}("../../z-nile/tests/run")\n`)
 	gatefix.write(`{dir}/pickman/tests/inputs.tsv`, "# extra inputs per spec\n")
 	gatefix.write(`{dir}/pickman/src/A.luau`, "return { value = 1 }\n")

@@ -43,7 +43,7 @@ end
 -- the number of approvals sealed (the fixture is approved, so finish checks the hash).
 local function finish(name: string, c: Case): (fixture.Result, number)
 	local stamped = 0
-	local f = trackerfix.new(name, { ["z-nile/next"] = NEXT })
+	local f = trackerfix.new(name, { [".trackers/next"] = NEXT })
 	fixture.git(f.main, { "remote", "remove", "origin" })
 	-- fixtures render a template without the line (so the finish-driving specs of other tickets stay as they were):
 	-- an armed case puts the checkout's real template back
@@ -57,7 +57,7 @@ local function finish(name: string, c: Case): (fixture.Result, number)
 	local id = string.match(made.stdout, "(c%d%d%d%d)") :: string
 	local rmade = zn(f, { "new", "raft", "chore", "mut", id, "--single", "--project", "pickman" })
 	local raft = string.match(rmade.stdout, "(R%d%d%d%d)") :: string
-	local root = "pickman/.tracker"
+	local root = ".trackers/pickman"
 	local doc = `{root}/issues/{id}/{id}.md`
 	for _, p in { doc, `{root}/rafts/{raft}/{raft}.md` } do
 		fs.writeFile(
@@ -114,7 +114,7 @@ local function refused(r: fixture.Result): boolean
 	return said(r, "mutants.md")
 end
 
-local NOTES = "pickman/.tracker/issues/active/%ID%/notes.txt"
+local NOTES = ".trackers/pickman/issues/active/%ID%/notes.txt"
 
 return t.spec("finish and mutants.md (c0460)", function(it)
 	it(

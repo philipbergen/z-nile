@@ -34,7 +34,7 @@ func TestCheckHostAcceptsAnOrdinaryClone(t *testing.T) { // sequential: it sets 
 		t.Errorf("the check wrote: %v", d)
 	}
 	// ignored and untracked folders of zn are fine: only a tracked path is refused
-	for _, d := range []string{".tracker", ".worktree", ".cache"} {
+	for _, d := range []string{".trackers", ".worktree", ".cache"} {
 		if err := os.MkdirAll(filepath.Join(f.host, d, "x"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -211,16 +211,16 @@ func TestCheckHostRefusesLocalConfigTheWritesWouldRefuse(t *testing.T) {
 	}
 }
 
-// F12: a tracked .Tracker collides with the clone on a case-insensitive file system.
+// F12: a tracked .Trackers collides with the clone on a case-insensitive file system.
 func TestCheckHostTrackedNamesDifferingInCase(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	run(t, f.host, "config", "core.ignorecase", "true")
-	if err := os.MkdirAll(filepath.Join(f.host, ".Tracker"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(f.host, ".Trackers"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	commit(t, f.host, filepath.Join(".Tracker", "x"))
-	refusedAs(t, f.host, ReasonTracked, ".Tracker")
+	commit(t, f.host, filepath.Join(".Trackers", "x"))
+	refusedAs(t, f.host, ReasonTracked, ".Trackers")
 	run(t, f.host, "config", "core.ignorecase", "false")
 	if err := CheckHost(f.host); err != nil {
 		t.Errorf("on a case-sensitive file system a different name is a different name: %v", err)
@@ -230,7 +230,7 @@ func TestCheckHostTrackedNamesDifferingInCase(t *testing.T) {
 // F12: the base commit a worktree starts from must not track those paths either.
 func TestCheckBase(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{".tracker", ".worktree", ".cache", ".Tracker"} {
+	for _, name := range []string{".trackers", ".worktree", ".cache", ".Trackers"} {
 		f := newFixture(t)
 		if err := os.MkdirAll(filepath.Join(f.seed, name), 0o755); err != nil {
 			t.Fatal(err)
@@ -275,7 +275,7 @@ func TestCheckBase(t *testing.T) {
 }
 func TestCheckHostTrackedZnFolders(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{".tracker", ".worktree", ".cache"} {
+	for _, name := range []string{".trackers", ".worktree", ".cache"} {
 		f := newFixture(t)
 		if err := os.MkdirAll(filepath.Join(f.host, name, "deep"), 0o755); err != nil {
 			t.Fatal(err)
@@ -292,7 +292,7 @@ func TestCheckHostTrackedZnFolders(t *testing.T) {
 func TestCheckHostSimilarNamesAreNotTheZnFolders(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	for _, n := range []string{".tracker2", "x/.tracker", ".cachefile", ".worktrees"} {
+	for _, n := range []string{".trackers2", "x/.trackers", ".cachefile", ".worktrees"} {
 		if err := os.MkdirAll(filepath.Join(f.host, filepath.Dir(n)), 0o755); err != nil {
 			t.Fatal(err)
 		}

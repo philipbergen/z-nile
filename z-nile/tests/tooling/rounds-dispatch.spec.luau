@@ -54,7 +54,7 @@ effort = "xhigh"
 fallbacks = []
 ]]
 
-local DIR = "pickman/.tracker/issues/c0010"
+local DIR = ".trackers/pickman/issues/c0010"
 local h: fakecli.Harness
 local wt: string
 
@@ -95,16 +95,16 @@ return t.spec("f0421: a dispatched design review files the next round once the l
 	it("sets up an issue c0010 on origin and an author's worktree with an unanswered round 1", function()
 		h = fakecli.new("f0421-dispatch", {
 			[".models.toml"] = MODELS,
-			["pickman/.tracker/issues/c0010/c0010.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0010/c0010.md"] = trackerfix.stub(
 				"c0010",
 				"one",
 				"preparing-quiet-copper-falcon"
 			),
-			["pickman/.tracker/issues/c0020/c0020.md"] = withRisk(
+			[".trackers/pickman/issues/c0020/c0020.md"] = withRisk(
 				trackerfix.stub("c0020", "two", "preparing-quiet-copper-falcon"),
 				"easy"
 			),
-			["pickman/.tracker/issues/c0030/c0030.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0030/c0030.md"] = trackerfix.stub(
 				"c0030",
 				"three",
 				"preparing-quiet-copper-falcon"
@@ -154,7 +154,7 @@ return t.spec("f0421: a dispatched design review files the next round once the l
 		"the limits are main's [rounds] and the level is the issue's risk: an easy issue settles at round 1",
 		function()
 			reviewer()
-			local dir = `{wt}/pickman/.tracker/issues/c0020`
+			local dir = `{wt}/.trackers/pickman/issues/c0020`
 			fs.writeFile(
 				`{dir}/design-review-001.md`,
 				"# Review\n\n### F1 [medium] a finding\nEvidence: x\n\nVerdict: changes\n"
@@ -177,7 +177,7 @@ return t.spec("f0421: a dispatched design review files the next round once the l
 		"a ruling in the item's document settles a refuted low-only round; without it the rule is asked",
 		function()
 			reviewer()
-			local dir = `{wt}/pickman/.tracker/issues/c0030`
+			local dir = `{wt}/.trackers/pickman/issues/c0030`
 			fs.writeFile(
 				`{dir}/design-review-001.md`,
 				"# Review\n\n### F1 [low] a finding\nEvidence: x\n\nVerdict: changes\n"
@@ -207,7 +207,7 @@ return t.spec("f0421: a dispatched design review files the next round once the l
 
 	it("a review with no verdict and no findings is refused as malformed", function()
 		reviewer()
-		local dir = `{wt}/pickman/.tracker/issues/c0030`
+		local dir = `{wt}/.trackers/pickman/issues/c0030`
 		fs.writeFile(`{dir}/design-review-001.md`, "# Review\n\nnothing\n")
 		fs.writeFile(
 			`{dir}/c0030.md`,

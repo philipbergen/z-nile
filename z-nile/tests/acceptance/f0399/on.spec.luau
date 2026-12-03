@@ -14,7 +14,7 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local ROOT = "pickman/.tracker"
+local ROOT = ".trackers/pickman"
 local PREPARED = "prepared-quiet-copper-falcon"
 local HEAD =
 	'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
@@ -135,7 +135,7 @@ local function setup()
 	setUpA = true
 	local seed: { [string]: string } = {
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-		[`{ROOT}/architecture.md`] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+		[`{ROOT}/architecture.md`] = fs.readFile(`{TOP}/pickman/architecture.md`),
 	}
 	local function item(id: string, doc: string, check: string)
 		seed[`{ROOT}/issues/{id}/{id}.md`] = doc

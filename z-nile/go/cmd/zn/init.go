@@ -27,8 +27,8 @@ project you work on (the host) never carries them. Set it up once:
    kept to yourself.
 2. In the base directory of the host project (its main checkout), run
        zn init <the address of that repository>
-   zn clones it to .tracker there, writes a README and the minimal skeleton into it when it is empty, and pushes that
-   to the address you typed (the one thing it sends anywhere). It keeps .tracker, .worktree and .cache out of the host
+   zn clones it to .trackers there, writes a README and the minimal skeleton into it when it is empty, and pushes that
+   to the address you typed (the one thing it sends anywhere). It keeps .trackers, .worktree and .cache out of the host
    through the clone's own .git/info/exclude, so nothing tracked changes and nothing reaches the host's upstream. Add
    --gitignore to put those lines in the host's tracked .gitignore instead, for a host you own (zn never commits it).
 

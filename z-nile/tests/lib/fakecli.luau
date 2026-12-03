@@ -335,7 +335,7 @@ function fakecli.rows(h: Harness, id: string): { ledger.Row }?
 	if not wt then
 		return nil
 	end
-	local dir = `pickman/.tracker/issues/{id}`
+	local dir = `.trackers/pickman/issues/{id}`
 	local rows: { ledger.Row } = {}
 	local function take(path: string)
 		local r = fixture.exec(wt, "git", { "show", `HEAD:{path}` })

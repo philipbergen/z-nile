@@ -28,7 +28,7 @@ return t.spec("f0186 the documents and pickman's own free game", function(it)
 	it(
 		"game-design.md's paid play says revives, a free game per game and the sale price; lives spent is gone",
 		function()
-			local design = fs.readFile(".tracker/game-design.md")
+			local design = fs.readFile("game-design.md")
 			local paid = section(design, "## Paid play (f0145")
 			for _, phrase in
 				{
@@ -53,7 +53,7 @@ return t.spec("f0186 the documents and pickman's own free game", function(it)
 	)
 
 	it("architecture.md declares Flow -> Lobby", function()
-		local arch = fs.readFile(".tracker/architecture.md")
+		local arch = fs.readFile("architecture.md")
 		local deps = "\n" .. (string.match(arch, "```deps\n(.-)```") or "")
 		t.expect(has(deps, "\nFlow -> Lobby\n")).toBe(true)
 	end)

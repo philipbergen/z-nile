@@ -37,7 +37,7 @@ return t.spec("tracker commands publish state to origin/main (claim)", function(
 	it("sets up the claim fixture", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		-- issues up to c0230 exist, so `new issue` returns c0240 and c0250
-		local seed = { ["pickman/.tracker/issues/c0230/c0230.md"] = stub("c0230", "seed", "new") }
+		local seed = { [".trackers/pickman/issues/c0230/c0230.md"] = stub("c0230", "seed", "new") }
 		f = trackerfix.new("c0053-commands-claim", seed)
 		origin, main = f.origin, f.main
 		cap = trOk(main, { "worktree", "cap-a" })
@@ -51,9 +51,9 @@ return t.spec("tracker commands publish state to origin/main (claim)", function(
 		-- another terminal claims c0250 first
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		elsewhere({
-			["pickman/.tracker/issues/c0250/c0250.md"] = (
-				onOrigin("pickman/.tracker/issues/c0250/c0250.md") :: string
-			):gsub("status: new", "status: preparing"),
+			[".trackers/pickman/issues/c0250/c0250.md"] = (onOrigin(
+				".trackers/pickman/issues/c0250/c0250.md"
+			) :: string):gsub("status: new", "status: preparing"),
 		}, "other claims c0250")
 		local before = git(origin, { "rev-parse", "main" })
 		local r = tr(cap, { "new", "raft", "chore", "demo", "c0240", "c0250", "--project", "pickman" })
@@ -62,19 +62,19 @@ return t.spec("tracker commands publish state to origin/main (claim)", function(
 		t.expect(has(r.stderr, "preparing")).toBe(true)
 		t.expect(git(origin, { "rev-parse", "main" })).toBe(before)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(onOrigin("pickman/.tracker/issues/c0240/c0240.md"), "status: new")).toBe(true)
-		t.expect(onOrigin("pickman/.tracker/rafts/R0010/R0010.md")).toBe(nil)
+		t.expect(has(onOrigin(".trackers/pickman/issues/c0240/c0240.md"), "status: new")).toBe(true)
+		t.expect(onOrigin(".trackers/pickman/rafts/R0010/R0010.md")).toBe(nil)
 		trOk(cap, { "new", "raft", "chore", "demo", "c0240", "--single", "--project", "pickman" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local raft = onOrigin("pickman/.tracker/rafts/R0010/R0010.md")
+		local raft = onOrigin(".trackers/pickman/rafts/R0010/R0010.md")
 		t.expect(has(raft, "status: preparing")).toBe(true)
 		t.expect(has(raft, "issues: [c0240]")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local member = onOrigin("pickman/.tracker/issues/c0240/c0240.md")
+		local member = onOrigin(".trackers/pickman/issues/c0240/c0240.md")
 		t.expect(has(member, "status: preparing")).toBe(true)
 		t.expect(has(member, "raft: R0010")).toBe(false) -- origin never carries `raft:`: it sits beside depends_on
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(fs.readFile(`{cap}/pickman/.tracker/issues/c0240/c0240.md`), "raft: R0010")).toBe(true)
+		t.expect(has(fs.readFile(`{cap}/.trackers/pickman/issues/c0240/c0240.md`), "raft: R0010")).toBe(true)
 		t.expect(git(cap, { "log", "-1", "--format=%s" })).toBe("tracker: R0010 members")
 		t.expect(git(cap, { "status", "--porcelain" })).toBe("")
 	end)
@@ -82,10 +82,10 @@ return t.spec("tracker commands publish state to origin/main (claim)", function(
 	it("status lists what origin says, even when this checkout is stale", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		elsewhere(
-			{ ["pickman/.tracker/issues/f0300/f0300.md"] = stub("f0300", "remote-only", "new") },
+			{ [".trackers/pickman/issues/f0300/f0300.md"] = stub("f0300", "remote-only", "new") },
 			"other f0300"
 		)
-		t.expect(fs.isFile(`{cap}/pickman/.tracker/issues/f0300/f0300.md`)).toBe(false)
+		t.expect(fs.isFile(`{cap}/.trackers/pickman/issues/f0300/f0300.md`)).toBe(false)
 		local list = trOk(cap, { "status" })
 		t.expect(has(list, "f0300 new remote-only")).toBe(true)
 		t.expect(has(list, "c0240 preparing")).toBe(true)
@@ -108,19 +108,19 @@ return t.spec("tracker commands publish state to origin/main (claim)", function(
 		t.expect(early.ok).toBe(false)
 		t.expect(has(early.stderr, "design: ready")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(fs.readFile(`{cap}/pickman/.tracker/issues/c0240/c0240.md`), "status: prepared"))
+		t.expect(has(fs.readFile(`{cap}/.trackers/pickman/issues/c0240/c0240.md`), "status: prepared"))
 			.toBe(false)
-		local c0240 = `{cap}/pickman/.tracker/issues/c0240/c0240.md`
+		local c0240 = `{cap}/.trackers/pickman/issues/c0240/c0240.md`
 		-- c0470 override: f0461 refuses the template's Overrides placeholder at status prepared
 		fs.writeFile(c0240, (string.gsub(fs.readFile(c0240), "\nOverrides: [^\n]*", "\nOverrides: none", 1)))
 		fs.writeFile(c0240, (string.gsub(fs.readFile(c0240), "design: draft", "design: ready")))
 		trOk(cap, { "status", "c0240", "prepared" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(fs.readFile(`{cap}/pickman/.tracker/issues/c0240/c0240.md`), "status: prepared"))
+		t.expect(has(fs.readFile(`{cap}/.trackers/pickman/issues/c0240/c0240.md`), "status: prepared"))
 			.toBe(true)
 		t.expect(git(origin, { "rev-parse", "main" })).toBe(before)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(onOrigin("pickman/.tracker/issues/c0240/c0240.md"), "status: preparing")).toBe(true)
+		t.expect(has(onOrigin(".trackers/pickman/issues/c0240/c0240.md"), "status: preparing")).toBe(true)
 	end)
 
 	it("a move is checked against origin, not the local file; invalid moves change nothing", function()

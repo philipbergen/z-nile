@@ -52,7 +52,7 @@ func homeOfEnv(env []string) string {
 
 // N1: a commit pushed while the engine runs (after the front door judged the tracker) is never checked out: not by the
 // engine's merge after it publishes, and not by the front door's refresh after the engine, which refuses it. Nothing is
-// written outside .tracker.
+// written outside .trackers.
 func TestACommitPushedDuringTheRunIsNeverCheckedOut(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -67,7 +67,7 @@ func TestACommitPushedDuringTheRunIsNeverCheckedOut(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f, hostDir, bare, _ := hostWithEngine(t)
 			f.step(t, "list") // the standing worktree, judged
-			work := filepath.Join(hostDir, ".tracker", ".worktree", "zn")
+			work := filepath.Join(hostDir, ".trackers", ".worktree", "zn")
 			hostSnap, _ := openHost(t, hostDir).Snapshot()
 			hostFiles := gitOut(t, hostDir, "status", "--porcelain", "--ignored", "--untracked-files=all")
 			engine := f.d.child
@@ -128,7 +128,7 @@ func TestARelativePathEntryRunsNothing(t *testing.T) {
 	stub := text("#!/bin/sh\n: > '" + marker + "'\nexit 1\n")
 	// round 4 (P1): the programs git looks up by name, for the engine's git and for zn's own fetch in Prepare
 	pushToTracker(t, bare, map[string]*string{"bin/git": fake, "bin/git-upload-pack": stub, "bin/ssh": stub, "bin/git-credential-x": stub}, nil)
-	gitOut(t, filepath.Join(hostDir, ".tracker"), "pull", "-q", "--ff-only") // the owner's pull brings them into .tracker
+	gitOut(t, filepath.Join(hostDir, ".trackers"), "pull", "-q", "--ff-only") // the owner's pull brings them into .trackers
 	for i, e := range f.d.env {
 		if v, ok := strings.CutPrefix(e, "PATH="); ok {
 			f.d.env[i] = "PATH=./bin:bin::" + v
@@ -137,7 +137,7 @@ func TestARelativePathEntryRunsNothing(t *testing.T) {
 	t.Setenv("PATH", "./bin:bin::"+os.Getenv("PATH")) // zn's own process too, which internal/host's git reads
 	for i, e := range f.d.env {                       // round 4 (P1): an absolute entry inside the host's tracker is dropped too
 		if v, ok := strings.CutPrefix(e, "PATH="); ok {
-			f.d.env[i] = "PATH=" + filepath.Join(hostDir, ".tracker", ".worktree", "zn", "bin") + ":" + v
+			f.d.env[i] = "PATH=" + filepath.Join(hostDir, ".trackers", ".worktree", "zn", "bin") + ":" + v
 		}
 	}
 	f.step(t, "list")
@@ -147,7 +147,7 @@ func TestARelativePathEntryRunsNothing(t *testing.T) {
 	}
 	// round 4 (P1): zn's own fetch in Prepare runs ssh for an ssh address, found by PATH from the tracker's folder;
 	// git finds git-upload-pack in its own folder first, so ssh is the program that shows the PATH zn's git has
-	gitOut(t, filepath.Join(hostDir, ".tracker"), "remote", "set-url", "origin", "ssh://git@example.invalid/o/tracker.git")
+	gitOut(t, filepath.Join(hostDir, ".trackers"), "remote", "set-url", "origin", "ssh://git@example.invalid/o/tracker.git")
 	// round 5 (Q7): a stub ssh in an absolute folder outside the host answers, so no real ssh looks the name up
 	stubs := resolved(t)
 	stubbed := filepath.Join(stubs, "stub-ran")
@@ -224,7 +224,7 @@ func TestTheEnginesChildrenDoNotHoldTheLock(t *testing.T) {
 	if code := run([]string{"list"}, f.d); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
-	l, err := host.LockTracker(filepath.Join(hostDir, ".tracker"), 300*time.Millisecond)
+	l, err := host.LockTracker(filepath.Join(hostDir, ".trackers"), 300*time.Millisecond)
 	if err != nil {
 		t.Errorf("a program the engine left running holds the lock: %v", err)
 	} else {
@@ -251,10 +251,10 @@ func TestTheWayOutWorksThroughZn(t *testing.T) {
 func TestListPrintsAbsolutePaths(t *testing.T) {
 	t.Parallel()
 	f, hostDir, bare, _ := hostWithEngine(t)
-	pushToTracker(t, bare, map[string]*string{"up/.tracker/issues/f0009/f0009.md": text("no front matter\n")}, nil)
+	pushToTracker(t, bare, map[string]*string{".trackers/up/issues/f0009/f0009.md": text("no front matter\n")}, nil)
 	f.errOut.Reset()
 	run([]string{"list"}, f.d)
-	work := filepath.Join(hostDir, ".tracker", ".worktree", "zn")
+	work := filepath.Join(hostDir, ".trackers", ".worktree", "zn")
 	named := false
 	for _, line := range strings.Split(strings.TrimSpace(f.errOut.String()), "\n") {
 		if fields := strings.Fields(line); len(fields) >= 3 && (fields[0] == "error" || fields[0] == "warning") {
@@ -277,7 +277,7 @@ func TestTrackerTextIsEscapedForTheTerminal(t *testing.T) {
 	f.step(t, "new", "issue", "f", "plain", "--desc", "x")
 	other := filepath.Join(resolved(t), "edit")
 	gitOut(t, filepath.Dir(other), "clone", "-q", bare, other)
-	doc := filepath.Join(other, "up", ".tracker", "issues", "f0001", "f0001.md")
+	doc := filepath.Join(other, ".trackers", "up", "issues", "f0001", "f0001.md")
 	b, _ := os.ReadFile(doc)
 	os.WriteFile(doc, []byte(strings.Replace(string(b), "title: Plain", "title: Plain \x1b]0;owned\x07\x1b[2J\u009b31m", 1)), 0o644)
 	gitOut(t, other, "commit", "-q", "-am", "a title with control bytes")

@@ -64,7 +64,7 @@ func TestTheTrackerTreeIsDataOnly(t *testing.T) {
 		links map[string]string
 		want  string
 	}{
-		{"a link to the host", nil, map[string]string{"upstream/.tracker/issues/f0001": "../../../.."}, "upstream/.tracker/issues/f0001"},
+		{"a link to the host", nil, map[string]string{".trackers/upstream/issues/f0001": "../../../.."}, ".trackers/upstream/issues/f0001"},
 		{"a folder that wins over roots.luau", map[string]*string{"z-nile/roots/init.luau": str("x")}, nil, "z-nile/roots/init.luau"},
 		{"a Lune script folder", map[string]*string{".lune/x.luau": str("x")}, nil, ".lune/x.luau"},
 		{"another case of AGENTS.md", map[string]*string{"Agents.md": str("x")}, nil, "Agents.md"},
@@ -104,7 +104,7 @@ func TestTheTrackerTreeIsDataOnly(t *testing.T) {
 	t.Run("the data files are data", func(t *testing.T) {
 		f := newFrontFixture(t)
 		tr := f.located(t)
-		f.pushFrom(t, map[string]*string{"z-nile/compaction.txt": str(""), "upstream/.tracker/issues/f0001/f0001.md": str("# x\n")}, nil)
+		f.pushFrom(t, map[string]*string{"z-nile/compaction.txt": str(""), ".trackers/upstream/issues/f0001/f0001.md": str("# x\n")}, nil)
 		if _, err := tr.Prepare(f.payload); err != nil {
 			t.Error(err)
 		}
@@ -124,7 +124,7 @@ func TestEachTreeEntryIsDataOrRefused(t *testing.T) {
 			t.Errorf("%s is taken for data", p)
 		}
 	}
-	for _, p := range []string{"notes.md", "upstream/.tracker/issues/f0001"} {
+	for _, p := range []string{"notes.md", ".trackers/upstream/issues/f0001"} {
 		if codeAt("120000", p) == "" {
 			t.Errorf("a link at %s is taken for data", p)
 		}
@@ -133,7 +133,7 @@ func TestEachTreeEntryIsDataOrRefused(t *testing.T) {
 		t.Error("a submodule is taken for data")
 	}
 	for _, p := range []string{"z-nile/projects.toml", "z-nile/next", "z-nile/compaction.txt", "README.md", ".gitignore",
-		"upstream/.tracker/issues/f0001/f0001.md", "upstream/.tracker/rafts/.gitkeep", "znotes.md", "lunetunes/x.md", "z-niles/x"} {
+		".trackers/upstream/issues/f0001/f0001.md", ".trackers/upstream/rafts/.gitkeep", "znotes.md", "lunetunes/x.md", "z-niles/x"} {
 		if why := codeAt("100644", p); why != "" {
 			t.Errorf("%s is refused: %s", p, why)
 		}
@@ -175,7 +175,7 @@ func TestEachFileOnDiskIsDataOrRefused(t *testing.T) {
 		os.WriteFile(filepath.Join(root, "z-nile", "next"), nil, 0o644)
 		os.MkdirAll(filepath.Join(root, ".cache", "nohooks"), 0o755)
 		os.MkdirAll(filepath.Join(root, ".worktree", "zn"), 0o755)
-		os.MkdirAll(filepath.Join(root, "upstream", ".tracker"), 0o755)
+		os.MkdirAll(filepath.Join(root, ".trackers", "upstream"), 0o755)
 		if err := checkFiles(root, c.work); err != nil {
 			t.Fatalf("a clean checkout: %v", err)
 		}
@@ -256,7 +256,7 @@ func TestNoComponentZnWritesThroughIsALink(t *testing.T) {
 	t.Run(".worktree", func(t *testing.T) {
 		f := newFrontFixture(t)
 		tr := f.located(t)
-		inside := filepath.Join(f.tracker_(), "upstream")
+		inside := filepath.Join(f.tracker_(), ".trackers", "upstream")
 		f.exclude(t, "/.worktree")
 		os.Symlink(inside, filepath.Join(f.tracker_(), ".worktree"))
 		before := tree(t, inside)
@@ -339,22 +339,22 @@ func TestLocateRefusesEachMalformedLayout(t *testing.T) {
 		break_ func(t *testing.T, f *frontFixture) string // returns the folder to run from
 		reason TrackerReason
 	}{
-		{".tracker is a file", func(t *testing.T, f *frontFixture) string {
+		{".trackers is a file", func(t *testing.T, f *frontFixture) string {
 			os.RemoveAll(f.tracker_())
 			os.WriteFile(f.tracker_(), []byte("x"), 0o644)
 			return f.host
 		}, ReasonTrackerLink},
-		{".tracker has a separate git directory", func(t *testing.T, f *frontFixture) string {
+		{".trackers has a separate git directory", func(t *testing.T, f *frontFixture) string {
 			os.RemoveAll(f.tracker_())
 			run(t, f.base, "clone", "-q", "--separate-git-dir="+filepath.Join(f.base, "sep.git"), f.tracker, f.tracker_())
 			return f.host
 		}, ReasonNotClone},
-		{".tracker is a worktree of the host", func(t *testing.T, f *frontFixture) string {
+		{".trackers is a worktree of the host", func(t *testing.T, f *frontFixture) string {
 			os.RemoveAll(f.tracker_())
 			run(t, f.host, "worktree", "add", "-q", "--detach", f.tracker_())
 			return f.host
 		}, ReasonNotClone},
-		{".tracker/.git is a link", func(t *testing.T, f *frontFixture) string {
+		{".trackers/.git is a link", func(t *testing.T, f *frontFixture) string {
 			g := filepath.Join(f.tracker_(), ".git")
 			os.Rename(g, filepath.Join(f.base, "moved.git"))
 			os.Symlink(filepath.Join(f.base, "moved.git"), g)
@@ -367,7 +367,7 @@ func TestLocateRefusesEachMalformedLayout(t *testing.T) {
 		{"inside the tracker's git directory", func(t *testing.T, f *frontFixture) string {
 			return filepath.Join(f.tracker_(), ".git", "refs")
 		}, ReasonNotClone},
-		{"a tracker worktree outside .tracker", func(t *testing.T, f *frontFixture) string {
+		{"a tracker worktree outside .trackers", func(t *testing.T, f *frontFixture) string {
 			out := filepath.Join(f.base, "outside")
 			run(t, f.tracker_(), "worktree", "add", "-q", "--detach", out, "refs/remotes/origin/main")
 			return out
@@ -386,9 +386,9 @@ func TestLocateRefusesEachMalformedLayout(t *testing.T) {
 			sameTree(t, "the host", hb, hostTree(t, f.host))
 		})
 	}
-	t.Run("a clone named .tracker in no host", func(t *testing.T) {
+	t.Run("a clone named .trackers in no host", func(t *testing.T) {
 		f := newFrontFixture(t)
-		lone := filepath.Join(realTemp(t), "x", ".tracker")
+		lone := filepath.Join(realTemp(t), "x", ".trackers")
 		run(t, f.base, "clone", "-q", f.tracker, lone)
 		if tr, err := Locate(lone); tr != nil || err == nil {
 			t.Errorf("want a refusal, got %v, %v", tr, err)
@@ -450,7 +450,7 @@ func TestEveryRefusalInTheSourceHasANextStep(t *testing.T) {
 }
 
 // relativeFolder is a folder of the tracker named from the host's top, which is wrong from any other folder.
-var relativeFolder = regexp.MustCompile(`(^|[\s("'])((\.tracker|\.worktree|\.git)/[^\s(),;:"']*)`)
+var relativeFolder = regexp.MustCompile(`(^|[\s("'])((\.trackers|\.worktree|\.git)/[^\s(),;:"']*)`)
 
 // quoted is a span in backticks or double quotes: a path inside a commit or an index, which is repository-relative.
 var quoted = regexp.MustCompile("`[^`]*`|\"[^\"]*\"")

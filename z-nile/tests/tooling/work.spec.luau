@@ -196,19 +196,19 @@ return t.spec("z-work's next action", function(it)
 	end)
 
 	it("offers this project's raft from its folder, and any project from the root", function()
-		local nile = raft({ id = "R0030", root = "z-nile/.tracker", block = "" })
-		local pick = raft({ id = "R0094", root = "pickman/.tracker", block = "" })
+		local nile = raft({ id = "R0030", root = ".trackers/z-nile", block = "" })
+		local pick = raft({ id = "R0094", root = ".trackers/pickman", block = "" })
 		local root = work.decide({ rafts = { pick, nile } })
 		t.expect(root.raft).toBe("R0030")
 		t.expect(work.decide({ scope = "", rafts = { pick, nile } }).raft).toBe("R0030")
-		t.expect(work.decide({ scope = "pickman/.tracker", rafts = { pick, nile } }).raft).toBe("R0094")
-		t.expect(work.decide({ scope = "z-nile/.tracker", rafts = { pick, nile } }).raft).toBe("R0030")
-		local named = work.decide({ asked = "R0030", scope = "pickman/.tracker", rafts = { pick, nile } })
+		t.expect(work.decide({ scope = ".trackers/pickman", rafts = { pick, nile } }).raft).toBe("R0094")
+		t.expect(work.decide({ scope = ".trackers/z-nile", rafts = { pick, nile } }).raft).toBe("R0030")
+		local named = work.decide({ asked = "R0030", scope = ".trackers/pickman", rafts = { pick, nile } })
 		t.expect(named.raft).toBe("R0030")
 		t.expect(named.action).toBe("ready")
 		local held = raft({
 			id = "R0061",
-			root = "z-nile/.tracker",
+			root = ".trackers/z-nile",
 			where = "active",
 			status = "active",
 			holder = "Ada <ada@example>",
@@ -216,12 +216,12 @@ return t.spec("z-work's next action", function(it)
 		})
 		local blocked = raft({
 			id = "R0095",
-			root = "pickman/.tracker",
+			root = ".trackers/pickman",
 			block = "f0148 depends on f0147, which is backlog on origin/main",
 		})
 		local input: work.Input = {
 			author = "Ada <ada@example>",
-			scope = "pickman/.tracker",
+			scope = ".trackers/pickman",
 			rafts = { nile, held, blocked },
 		}
 		local quiet = work.report(input, work.decide(input))
@@ -285,8 +285,8 @@ return t.spec("z-work's next action", function(it)
 		local function facts(over: { [string]: any }): dispatch.Facts
 			local f: { [string]: any } = {
 				id = "R0010",
-				folder = "z-nile/.tracker/rafts/R0010",
-				root = "z-nile/.tracker",
+				folder = ".trackers/z-nile/rafts/R0010",
+				root = ".trackers/z-nile",
 				kind = "raft",
 				where = "backlog",
 				status = "prepared",

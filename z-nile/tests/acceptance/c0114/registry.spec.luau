@@ -2,7 +2,7 @@
 -- c0114 AC1: z-nile/projects.toml lists the projects and their tracker roots, and its one parser refuses anything
 -- ambiguous or out of shape (lesson architecture/parsers-refuse-ambiguity). A tree or commit without the file refuses,
 -- like one with a bad file (decided with the user, 2026-10-21: "Missing also refuses"). A project's folder holds the
--- directories it is chosen from: `z-nile` for `z-nile/.tracker`; the legacy `tracker` has none.
+-- directories it is chosen from: `z-nile` for `.trackers/z-nile`; the legacy `tracker` has none.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -33,28 +33,32 @@ return t.spec("c0114 the project registry", function(it)
 			t.expect(err).toBe(nil)
 			local r = reg :: projects.Registry
 			-- c0183 override: the rule, not today's list (more projects follow the first two)
-			t.expect(r.projects[1]).toEqual({ name = "pickman", root = "pickman/.tracker", home = "pickman" })
-			t.expect(r.projects[2]).toEqual({ name = "z-nile", root = "z-nile/.tracker", home = "z-nile" })
+			t.expect(r.projects[1])
+				.toEqual({ name = "pickman", root = ".trackers/pickman", home = "pickman" })
+			t.expect(r.projects[2]).toEqual({ name = "z-nile", root = ".trackers/z-nile", home = "z-nile" })
 			local rootsInOrder: { string } = {}
 			for _, p in r.projects do
-				t.expect(p).toEqual({ name = p.name, root = `{p.name}/.tracker`, home = p.name })
+				t.expect(p).toEqual({ name = p.name, root = `.trackers/{p.name}`, home = p.name })
 				table.insert(rootsInOrder, p.root)
 			end
-			t.expect(r.retired).toEqual({ "tracker" })
+			t.expect(r.retired[1]).toBe("tracker")
+			for _, p in r.projects do
+				t.expect(table.find(r.retired, `{p.name}/.tracker`) ~= nil).toBe(true)
+			end
 			t.expect(projects.roots(r)).toEqual(rootsInOrder)
 		end
 	)
 
 	it("parses the roots in file order, and the retired ones after them for history", function()
 		local text = 'retired = ["old/.tracker"]\n'
-			.. project("z-nile", "z-nile/.tracker")
+			.. project("z-nile", ".trackers/z-nile")
 			.. project("pickman", "tracker")
 		local reg = projects.parse(text) :: projects.Registry
-		t.expect(projects.roots(reg)).toEqual({ "z-nile/.tracker", "tracker" })
-		t.expect(projects.allRoots(reg)).toEqual({ "z-nile/.tracker", "tracker", "old/.tracker" })
+		t.expect(projects.roots(reg)).toEqual({ ".trackers/z-nile", "tracker" })
+		t.expect(projects.allRoots(reg)).toEqual({ ".trackers/z-nile", "tracker", "old/.tracker" })
 		t.expect((projects.named(reg, "pickman") :: projects.Project).root).toBe("tracker")
 		t.expect(projects.named(reg, "nope")).toBe(nil)
-		t.expect((projects.projectOf(reg, "z-nile/.tracker") :: projects.Project).name).toBe("z-nile")
+		t.expect((projects.projectOf(reg, ".trackers/z-nile") :: projects.Project).name).toBe("z-nile")
 	end)
 
 	it("a root is the legacy tracker or <name>/.tracker, nothing else", function()
@@ -67,7 +71,7 @@ return t.spec("c0114 the project registry", function(it)
 				"/abs/.tracker",
 				"z-nile/tracker",
 				"other/.tracker",
-				"z-nile/.tracker/x",
+				".trackers/z-nile/x",
 			}
 		do
 			refused(project("z-nile", bad), "root must be")
@@ -77,7 +81,7 @@ return t.spec("c0114 the project registry", function(it)
 	end)
 
 	it("refuses a repeated name, a repeated root, an unknown key, an empty list and bad TOML", function()
-		refused(project("z-nile", "z-nile/.tracker") .. project("z-nile", "tracker"), "listed twice")
+		refused(project("z-nile", ".trackers/z-nile") .. project("z-nile", "tracker"), "listed twice")
 		refused(project("a", "tracker") .. project("b", "tracker"), "listed twice")
 		refused('[[project]]\nname = "a"\nroot = "a/.tracker"\nextra = 1\n', "unknown key")
 		refused("extra = 1\n" .. project("a", "a/.tracker"), "unknown key")
@@ -89,8 +93,8 @@ return t.spec("c0114 the project registry", function(it)
 
 	it("a project's folder holds the directories it is chosen from; the legacy root has none", function()
 		local reg =
-			projects.parse(project("pickman", "tracker") .. project("z-nile", "z-nile/.tracker")) :: projects.Registry
-		t.expect(projects.folderOf("z-nile/.tracker")).toBe("z-nile")
+			projects.parse(project("pickman", "tracker") .. project("z-nile", ".trackers/z-nile")) :: projects.Registry
+		t.expect(projects.folderOf(".trackers/z-nile")).toBe("z-nile")
 		t.expect(projects.folderOf("tracker")).toBe(nil)
 		local function at(dir: string): string?
 			local p = projects.inDir(reg, dir)
@@ -98,7 +102,7 @@ return t.spec("c0114 the project registry", function(it)
 		end
 		t.expect(at("z-nile")).toBe("z-nile")
 		t.expect(at("z-nile/engine")).toBe("z-nile")
-		t.expect(at("z-nile/.tracker/issues")).toBe("z-nile")
+		t.expect(at(".trackers/z-nile/issues")).toBe("z-nile")
 		t.expect(at("")).toBe(nil) -- the checkout's root
 		t.expect(at("tracker")).toBe(nil) -- pickman has no folder until c0120
 		t.expect(at("src")).toBe(nil)
@@ -106,9 +110,9 @@ return t.spec("c0114 the project registry", function(it)
 	end)
 
 	it("rootOf names the root a path lies under, by whole segments", function()
-		local roots = { "tracker", "z-nile/.tracker" }
-		t.expect({ projects.rootOf("z-nile/.tracker/issues/c0001/c0001.md", roots) })
-			.toEqual({ "z-nile/.tracker", "issues/c0001/c0001.md" })
+		local roots = { "tracker", ".trackers/z-nile" }
+		t.expect({ projects.rootOf(".trackers/z-nile/issues/c0001/c0001.md", roots) })
+			.toEqual({ ".trackers/z-nile", "issues/c0001/c0001.md" })
 		t.expect({ projects.rootOf("tracker/rafts/R0001/R0001.md", roots) })
 			.toEqual({ "tracker", "rafts/R0001/R0001.md" })
 		t.expect((projects.rootOf("trackers/issues/c0001/c0001.md", roots))).toBe(nil)

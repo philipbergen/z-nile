@@ -43,7 +43,7 @@ effort = "xhigh"
 fallbacks = []
 ]]
 local GROUPED = "[c0030@111111111111]"
-local RAFT = "pickman/.tracker/rafts/R0095"
+local RAFT = ".trackers/pickman/rafts/R0095"
 
 local function raftDoc(members: string): string
 	return `---\nid: R0095\ntype: chore\ntitle: demo\nslug: demo\nissues: [{members}]\ngrouped: {GROUPED}\ncreated: 2026-01-01\nstatus: backlog-a-b-c\n---\n\n# R0095\n`
@@ -74,7 +74,7 @@ return t.spec("d0415 review 001: no partial buffer, a safe walk of the dispatche
 		function()
 			h = fakecli.new("d0415-fixes", {
 				[".models.toml"] = MODELS,
-				["pickman/.tracker/issues/c0030/c0030.md"] = trackerfix.stub(
+				[".trackers/pickman/issues/c0030/c0030.md"] = trackerfix.stub(
 					"c0030",
 					"three",
 					"prepared-quiet-copper-falcon"
@@ -108,7 +108,7 @@ return t.spec("d0415 review 001: no partial buffer, a safe walk of the dispatche
 		t.expect(#((fakecli.rows(h, "c0030") or {}) :: any)).toBe(0)
 		t.expect(#fakecli.state(h, "c0098", "zz-review-raft-R0095-1").pending).toBe(1)
 		fakecli.advanceMain(h, {
-			["pickman/.tracker/issues/c0060/c0060.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0060/c0060.md"] = trackerfix.stub(
 				"c0060",
 				"five",
 				"prepared-quiet-copper-falcon"
@@ -142,7 +142,7 @@ return t.spec("d0415 review 001: no partial buffer, a safe walk of the dispatche
 					"design: ready"
 				)
 			)
-			fakecli.advanceMain(h, { ["pickman/.tracker/issues/active/c0070/c0070.md"] = doc })
+			fakecli.advanceMain(h, { [".trackers/pickman/issues/active/c0070/c0070.md"] = doc })
 			fixture.git(wt, { "fetch", "-q", "origin", "main" })
 			fixture.git(wt, { "merge", "-q", "--no-edit", "FETCH_HEAD" })
 			fakecli.clear(h)
@@ -183,7 +183,9 @@ return t.spec("d0415 review 001: no partial buffer, a safe walk of the dispatche
 			)
 		)
 		fakecli.advanceMain(h, {
-			["pickman/.tracker/issues/c0030/c0030.md"] = (string.gsub(doc, "design: draft", "design: ready")),
+			[".trackers/pickman/issues/c0030/c0030.md"] = (
+				string.gsub(doc, "design: draft", "design: ready")
+			),
 		})
 		local nested = `{h.f.main}/.cache/dispatch/c0030/zz-review-raft-R0095-1`
 		fs.writeDir(nested)

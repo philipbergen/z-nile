@@ -73,9 +73,9 @@ local reviewed = ""
 local function answer(lines: { string }, ruling: string?): Result
 	git({ "reset", "-q", "--hard", reviewed })
 	-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-	write("pickman/.tracker/rafts/active/R0010/refute-001.md", table.concat(lines, "\n") .. "\n")
+	write(".trackers/pickman/rafts/active/R0010/refute-001.md", table.concat(lines, "\n") .. "\n")
 	if ruling then
-		local doc = "pickman/.tracker/rafts/active/R0010/R0010.md"
+		local doc = ".trackers/pickman/rafts/active/R0010/R0010.md"
 		write(doc, fs.readFile(`{work}/{doc}`) .. "\n" .. ruling)
 	end
 	must(tr({ "commit", "-m", "refute 001", "--time", "1" }), "commit refute")
@@ -102,8 +102,8 @@ return t.spec("c0860 fixed answers carry their consequences", function(it)
 			"scripts",
 			"z-nile",
 			":(exclude)z-nile/.tracker",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
 			if fs.isFile(`{root}/{path}`) then
@@ -111,7 +111,7 @@ return t.spec("c0860 fixed answers carry their consequences", function(it)
 			end
 		end
 		git({ "config", "gc.auto", "0" })
-		-- c0114 override: every project root is emptied, and the counter moved to z-nile/next
+		-- c0114 override: every project root is emptied, and the counter moved to .trackers/next
 		engine.empty(work)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "empty tracker", "--allow-empty" })
@@ -121,25 +121,25 @@ return t.spec("c0860 fixed answers carry their consequences", function(it)
 			"new raft"
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		for _, doc in { "pickman/.tracker/issues/f0010/f0010.md", "pickman/.tracker/rafts/R0010/R0010.md" } do
+		for _, doc in { ".trackers/pickman/issues/f0010/f0010.md", ".trackers/pickman/rafts/R0010/R0010.md" } do
 			edit(doc, "design: draft", "design: ready")
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		edit(
-			"pickman/.tracker/issues/f0010/f0010.md",
+			".trackers/pickman/issues/f0010/f0010.md",
 			"### Touched modules\n",
 			"### Touched modules\n- `notes/alpha`\n"
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/f0010/check.sh", TRIVIAL_CHECK)
-		write("pickman/.tracker/rafts/R0010/check.sh", TRIVIAL_CHECK)
+		write(".trackers/pickman/issues/f0010/check.sh", TRIVIAL_CHECK)
+		write(".trackers/pickman/rafts/R0010/check.sh", TRIVIAL_CHECK)
 		seal.prep(work)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "prep ready" })
 		must(tr({ "start", "R0010" }), "start")
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
 		write(
-			"pickman/.tracker/rafts/active/R0010/review-001.md",
+			".trackers/pickman/rafts/active/R0010/review-001.md",
 			"# Review 001\n\n### F1 [low] a small thing\nEvidence: x\n\n### F2 [high] a big thing\nEvidence: y\n\nVerdict: changes\n"
 		)
 		must(tr({ "commit", "-m", "review 001", "--time", "1" }), "commit")
@@ -154,7 +154,7 @@ return t.spec("c0860 fixed answers carry their consequences", function(it)
 		t.expect(has(r.stderr, "consequences")).toBe(true)
 		t.expect(has(r.stderr, "F1:")).toBe(false) -- F1 is answered properly
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		t.expect(fs.isDir(`{work}/pickman/.tracker/rafts/active/R0010`)).toBe(true)
+		t.expect(fs.isDir(`{work}/.trackers/pickman/rafts/active/R0010`)).toBe(true)
 	end)
 
 	it("a fixed answer with empty consequences is refused", function()

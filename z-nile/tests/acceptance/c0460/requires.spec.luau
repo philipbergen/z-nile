@@ -7,7 +7,7 @@ local process = require("@lune/process")
 local t = require("@tests/lib/t")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local ITEMS = `{TOP}/z-nile/.tracker/issues`
+local ITEMS = `{TOP}/.trackers/z-nile/issues`
 -- This spec's own folder, from its own path: the ticket's folder in the backlog, in active/ or, once promoted,
 -- tests/acceptance/c0460. It always holds this spec, so the walk below is never empty.
 local OWN = string.match(debug.info(1, "s"), "^(.*)/[^/]+$") :: string

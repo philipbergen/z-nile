@@ -12,13 +12,13 @@ local trackerfix = require("@tests/lib/trackerfix")
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 local SPEC = "--!strict\nreturn nil\n"
 local NEXT = "issue 1 fixture\nraft 1 fixture\n"
-local OWN = "pickman/.tracker/issues/active/c0010/acceptance/own.spec.luau"
+local OWN = ".trackers/pickman/issues/active/c0010/acceptance/own.spec.luau"
 local SEQUESTERED = {
-	"z-nile/.tracker/issues/c0261/acceptance/docs.spec.luau",
-	"pickman/.tracker/issues/f0001/acceptance/a.spec.luau",
-	"pickman/.tracker/issues/f0001/proofs/race.spec.luau",
+	".trackers/z-nile/issues/c0261/acceptance/docs.spec.luau",
+	".trackers/pickman/issues/f0001/acceptance/a.spec.luau",
+	".trackers/pickman/issues/f0001/proofs/race.spec.luau",
 }
-local UNTRACKED = "pickman/.tracker/issues/f0001/acceptance/late.spec.luau"
+local UNTRACKED = ".trackers/pickman/issues/f0001/acceptance/late.spec.luau"
 local ADDED = "pickman/tests/unit/added.spec.luau"
 
 local f: trackerfix.Fixture
@@ -52,9 +52,9 @@ return t.spec("d0297 the program the gate runs never prints a sequestered spec",
 	it("sets up a fixture with a layer ticket and a prep branch", function()
 		local stub = trackerfix.stub
 		f = trackerfix.new("d0297-cli", {
-			["z-nile/next"] = NEXT,
+			[".trackers/next"] = NEXT,
 			["pickman/src/alpha.luau"] = "return {}\n",
-			["pickman/.tracker/issues/active/c0010/c0010.md"] = stub(
+			[".trackers/pickman/issues/active/c0010/c0010.md"] = stub(
 				"c0010",
 				"own",
 				"active-quiet-copper-falcon"
@@ -67,10 +67,10 @@ return t.spec("d0297 the program the gate runs never prints a sequestered spec",
 		end
 		write(
 			f.main,
-			"z-nile/.tracker/issues/c0261/c0261.md",
+			".trackers/z-nile/issues/c0261/c0261.md",
 			stub("c0261", "docs", "preparing-quiet-copper-falcon")
 		)
-		write(f.main, "z-nile/.tracker/issues/c0261/check.sh", "#!/usr/bin/env bash\n")
+		write(f.main, ".trackers/z-nile/issues/c0261/check.sh", "#!/usr/bin/env bash\n")
 		fixture.git(f.main, { "add", "-A" })
 		fixture.git(f.main, { "commit", "-q", "-m", "prep" })
 		write(f.main, UNTRACKED, SPEC)
@@ -110,7 +110,7 @@ return t.spec("d0297 the program the gate runs never prints a sequestered spec",
 			t.expect(affected({ "--project", "pickman", "--base", "main" })).toEqual({})
 			t.expect(affected({ "--own-acceptance", src })).toEqual({ OWN })
 			t.expect(affected({ "--project", "pickman", "--own-acceptance", src })).toEqual({
-				".tracker/issues/active/c0010/acceptance/own.spec.luau",
+				"../.trackers/pickman/issues/active/c0010/acceptance/own.spec.luau",
 			})
 		end
 	)

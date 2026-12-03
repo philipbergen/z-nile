@@ -280,7 +280,7 @@ func TestTheEnginesStderrIsFiltered(t *testing.T) {
 	f.step(t, "list")
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
 		io.WriteString(out, "out \x1b[2J\n")
-		io.WriteString(errw, "error no-slug up/.tracker/issues/f0009\x1b]0;owned\x07: x\n")
+		io.WriteString(errw, "error no-slug .trackers/up/issues/f0009\x1b]0;owned\x07: x\n")
 		return 0, nil
 	}
 	f.errOut.Reset()
@@ -301,7 +301,7 @@ func TestStatusRemembersThePublishedClaim(t *testing.T) {
 	f.step(t, "new", "issue", "f", "claimed", "--desc", "x")
 	other := filepath.Join(resolved(t), "edit")
 	gitOut(t, filepath.Dir(other), "clone", "-q", bare, other)
-	doc := filepath.Join(other, "up", ".tracker", "issues", "f0001", "f0001.md")
+	doc := filepath.Join(other, ".trackers", "up", "issues", "f0001", "f0001.md")
 	b, _ := os.ReadFile(doc)
 	os.WriteFile(doc, []byte(strings.Replace(string(b), "idea: unchallenged", "idea: challenged", 1)), 0o644)
 	os.WriteFile(filepath.Join(filepath.Dir(doc), "idea-review-001.md"), []byte("# Idea review 001\n\nVerdict: approve\n"), 0o644)
@@ -309,7 +309,7 @@ func TestStatusRemembersThePublishedClaim(t *testing.T) {
 	gitOut(t, other, "commit", "-q", "-m", "the idea was challenged")
 	gitOut(t, other, "push", "-q", "origin", "main")
 	f.step(t, "status", "f0001", "preparing")
-	claim := filepath.Join(hostDir, ".tracker", ".worktree", "zn", ".cache", "tracker-claim-f0001")
+	claim := filepath.Join(hostDir, ".trackers", ".worktree", "zn", ".cache", "tracker-claim-f0001")
 	got, err := os.ReadFile(claim)
 	if err != nil || !strings.HasPrefix(string(got), "preparing") {
 		t.Errorf("the remembered claim is %q (%v), want the published preparing stamp", got, err)
@@ -376,7 +376,7 @@ func TestAnEngineErrorStillRefreshes(t *testing.T) {
 	f.step(t, "list")
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
 		pushToTracker(t, bare, map[string]*string{"later.txt": text("x")}, nil)
-		gitOut(t, filepath.Join(hostDir, ".tracker"), "fetch", "-q", "origin", "main") // as the engine's publish fetches
+		gitOut(t, filepath.Join(hostDir, ".trackers"), "fetch", "-q", "origin", "main") // as the engine's publish fetches
 		return 0, errors.New("wait: input/output error")
 	}
 	f.errOut.Reset()

@@ -252,13 +252,13 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 		function()
 			local porcelain = table.concat({
 				" M pickman/src/x.luau",
-				"?? z-nile/.tracker/rafts/active/R0001/final-review-002.md",
+				"?? .trackers/z-nile/rafts/active/R0001/final-review-002.md",
 			}, "\n")
 			t.expect(G.addedReview(porcelain)).toBe("final-review-002")
-			t.expect(G.addedReview("A  z-nile/.tracker/rafts/active/R0001/final-review-003.md"))
+			t.expect(G.addedReview("A  .trackers/z-nile/rafts/active/R0001/final-review-003.md"))
 				.toBe("final-review-003")
-			t.expect(G.addedReview(" M z-nile/.tracker/rafts/active/R0001/final-review-002.md")).toBe(nil)
-			t.expect(G.addedReview("?? z-nile/.tracker/rafts/active/R0001/final-refute-002.md")).toBe(nil)
+			t.expect(G.addedReview(" M .trackers/z-nile/rafts/active/R0001/final-review-002.md")).toBe(nil)
+			t.expect(G.addedReview("?? .trackers/z-nile/rafts/active/R0001/final-refute-002.md")).toBe(nil)
 			local lines = {
 				{
 					kind = "row",

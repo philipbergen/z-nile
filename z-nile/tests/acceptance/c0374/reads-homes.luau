@@ -23,7 +23,7 @@ local FX = `{here}/.cache/c0374-reads-homes`
 local HOME = `{FX}/repo/z-nile`
 local PROMOTED = "tests/acceptance/c0120/finished.spec.luau"
 local CUT = "tests/acceptance/c0120/c0374-cut.spec.luau"
-local ITEM = `{HOME}/.tracker/issues/done/c9999/check.sh`
+local ITEM = `{FX}/repo/.trackers/z-nile/issues/done/c9999/check.sh`
 local TITLE =
 	"every finished check.sh in the repository names paths that resolve from its home, or were stale before"
 local PREFIX = "c9999/check.sh: "
@@ -66,11 +66,11 @@ end
 -- whether it passed and what it printed.
 local function run(script: string?): (boolean, string)
 	prepare()
-	if fs.isDir(`{HOME}/.tracker/issues/done/c9999`) then
-		fs.removeDir(`{HOME}/.tracker/issues/done/c9999`)
+	if fs.isDir(`{FX}/repo/.trackers/z-nile/issues/done/c9999`) then
+		fs.removeDir(`{FX}/repo/.trackers/z-nile/issues/done/c9999`)
 	end
 	if script then
-		fs.writeDir(`{HOME}/.tracker/issues/done/c9999`)
+		fs.writeDir(`{FX}/repo/.trackers/z-nile/issues/done/c9999`)
 		fs.writeFile(ITEM, script)
 	end
 	local r = process.exec("lune", { "run", "tests/run", "--", CUT }, { cwd = HOME })

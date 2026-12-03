@@ -136,7 +136,8 @@ return t.spec("c0330 check.sh locates the repo after promotion", function(it)
 			"z-nile",
 			":(exclude)z-nile/.tracker",
 			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 			"rokit.toml",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
@@ -215,10 +216,10 @@ return t.spec("c0330 check.sh locates the repo after promotion", function(it)
 		for _, kind in
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			{
-				"pickman/.tracker/issues",
-				"pickman/.tracker/rafts",
-				"z-nile/.tracker/issues",
-				"z-nile/.tracker/rafts",
+				".trackers/pickman/issues",
+				".trackers/pickman/rafts",
+				".trackers/z-nile/issues",
+				".trackers/z-nile/rafts",
 			}
 		do
 			local dir = `{root}/{kind}/done`
@@ -255,7 +256,7 @@ return t.spec("c0330 check.sh locates the repo after promotion", function(it)
 		local paths: { string } = { `{root}/z-nile/templates/issue/check.sh` }
 		local dirs: { string } = {}
 		-- c0120 override: the tooling's files live in z-nile/ (its home)
-		for _, top in { "pickman/.tracker", "z-nile/.tracker" } do
+		for _, top in { ".trackers/pickman", ".trackers/z-nile" } do
 			for _, d in { "issues/active", "issues/done", "rafts/active", "rafts/done" } do
 				table.insert(dirs, `{top}/{d}`)
 			end

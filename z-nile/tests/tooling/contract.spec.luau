@@ -38,7 +38,7 @@ Specs cover the gates.
 Not hashed.
 ]]
 
-local CHECK = 'check "AC1: holds" true\n# z-nile/.tracker/issues/c0001/check.sh\n'
+local CHECK = 'check "AC1: holds" true\n# .trackers/z-nile/issues/c0001/check.sh\n'
 local SPEC = '--!strict\nlocal t = require("@tests/lib/t")\nreturn t.spec("holds", function() end)\n'
 
 local function parts(doc: string, check: string, spec: string): contract.Parts

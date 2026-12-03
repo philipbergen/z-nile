@@ -102,7 +102,7 @@ local function built(raft: string, id: string, file: string, text: string): stri
 	write(wt, file, text)
 	write(
 		wt,
-		`pickman/.tracker/rafts/active/{raft}/final-review-001.md`,
+		`.trackers/pickman/rafts/active/{raft}/final-review-001.md`,
 		"# Final Review 001\n\nVerdict: approve\n"
 	)
 	git(wt, { "add", "-A" })
@@ -116,16 +116,16 @@ return t.spec("d0331 done lands on a main that moves", function(it)
 	it("sets up four one-ticket rafts behind a local github-shaped origin, with a stub gate", function()
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
 			["z-nile/check.sh"] = STUB_GATE,
 		}
 		for n, id in { "c0010", "c0020", "c0030", "c0040" } do
 			local raft = `R00{n}0`
-			seed[`pickman/.tracker/rafts/{raft}/{raft}.md`] = raftDoc(raft, `one{n}`, id, id)
-			seed[`pickman/.tracker/issues/{id}/{id}.md`] = issue(id, `title{n}`, raft)
-			seed[`pickman/.tracker/rafts/{raft}/check.sh`] = CHECK
-			seed[`pickman/.tracker/issues/{id}/check.sh`] = CHECK
-			seed[`pickman/.tracker/issues/{id}/acceptance/.gitkeep`] = ""
+			seed[`.trackers/pickman/rafts/{raft}/{raft}.md`] = raftDoc(raft, `one{n}`, id, id)
+			seed[`.trackers/pickman/issues/{id}/{id}.md`] = issue(id, `title{n}`, raft)
+			seed[`.trackers/pickman/rafts/{raft}/check.sh`] = CHECK
+			seed[`.trackers/pickman/issues/{id}/check.sh`] = CHECK
+			seed[`.trackers/pickman/issues/{id}/acceptance/.gitkeep`] = ""
 		end
 		f = trackerfix.new("d0331-done-moved-github.com", seed)
 		local bin = `{f.base}/bin`
@@ -175,7 +175,7 @@ return t.spec("d0331 done lands on a main that moves", function(it)
 				string.gsub(git(f.main, { "log", "--format=%s", "origin/main" }), "R0010: bind", "")
 			t.expect(binds).toBe(1)
 			-- the gate ran twice and both runs are in the landed ticket's cost rows: the discarded attempt's is not lost
-			local dir = "pickman/.tracker/issues/done/c0010/spend.d"
+			local dir = ".trackers/pickman/issues/done/c0010/spend.d"
 			local rows = ""
 			for name in
 				string.gmatch(git(f.main, { "ls-tree", "--name-only", "origin/main", dir .. "/" }), "[^\n]+")
@@ -187,9 +187,9 @@ return t.spec("d0331 done lands on a main that moves", function(it)
 			t.expect(
 				git(
 					f.main,
-					{ "ls-tree", "-d", "--name-only", "origin/main", "pickman/.tracker/rafts/done/R0010" }
+					{ "ls-tree", "-d", "--name-only", "origin/main", ".trackers/pickman/rafts/done/R0010" }
 				)
-			).toBe("pickman/.tracker/rafts/done/R0010")
+			).toBe(".trackers/pickman/rafts/done/R0010")
 		end
 	)
 
@@ -217,9 +217,9 @@ return t.spec("d0331 done lands on a main that moves", function(it)
 			t.expect(
 				git(
 					f.main,
-					{ "ls-tree", "-d", "--name-only", "origin/main", "pickman/.tracker/rafts/active/R0020" }
+					{ "ls-tree", "-d", "--name-only", "origin/main", ".trackers/pickman/rafts/active/R0020" }
 				)
-			).toBe("pickman/.tracker/rafts/active/R0020")
+			).toBe(".trackers/pickman/rafts/active/R0020")
 			local calls = fs.readFile(ghLog)
 			local _, toMain = string.gsub(calls, "pr edit 1 %-%-base main", "")
 			local _, back = string.gsub(calls, "pr edit 1 %-%-base layerbase", "")

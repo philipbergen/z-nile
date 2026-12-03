@@ -176,7 +176,10 @@ local function isExemptPath(path: string): boolean
 	if string.sub(path, -10) == ".spec.luau" then
 		return true
 	end
-	if string.find("/" .. path, "/.tracker/", 1, true) ~= nil then
+	if
+		string.find("/" .. path, "/.tracker/", 1, true) ~= nil
+		or string.find("/" .. path, "/.trackers/", 1, true) ~= nil
+	then
 		return true
 	end
 	return false

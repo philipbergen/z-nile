@@ -25,7 +25,7 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 		finalReview = "none",
 		trace = false,
 		traceOk = false,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 	}
 	for k, v in (over or {}) :: { [string]: any } do
 		(r :: any)[k] = v
@@ -36,7 +36,7 @@ end
 local function issue(id: string, over: { [string]: any }?): work.IssueFact
 	local i: work.IssueFact = {
 		id = id,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		status = "prepared",
 		raft = "",
 		designReady = true,
@@ -232,7 +232,7 @@ return t.spec("f0420 review F1: nothing is stuck", function(it)
 			raft("R0050", { issues = { "c0050" }, kind = "chore" }),
 			raft("R0030", { issues = { "c0030" }, kind = "chore" }),
 			raft("R0010", { issues = { "c0010" }, kind = "defect" }), -- another type
-			raft("R0020", { issues = { "c0020" }, kind = "chore", root = "pickman/.tracker" }), -- another project
+			raft("R0020", { issues = { "c0020" }, kind = "chore", root = ".trackers/pickman" }), -- another project
 			raft("R0021", { issues = { "c0021" }, kind = "chore", status = "preparing" }), -- being rafted
 			raft("R0022", { issues = { "c0022" }, kind = "chore", where = "active", status = "active" }),
 			raft("R0005", { issues = {}, kind = "chore" }), -- itself empty: not a place to retire into
@@ -260,7 +260,7 @@ return t.spec("f0420 review F1: nothing is stuck", function(it)
 		-- no keeper: owed, by the raft document
 		local alone = decide({ empty, keepers[3], keepers[4] }, {})
 		t.expect(alone.action).toBe("wait")
-		t.expect(owedCommands(alone)).toEqual({ "z-nile/.tracker/rafts/R0100/R0100.md" })
+		t.expect(owedCommands(alone)).toEqual({ ".trackers/z-nile/rafts/R0100/R0100.md" })
 		t.expect(
 			has(
 				alone.why,
@@ -294,7 +294,7 @@ return t.spec("f0420 review F1: nothing is stuck", function(it)
 			-- only keepers that status prepared would refuse: owed, naming the nearest and why
 			local none = ask({ empty, bad })
 			t.expect(none.action).toBe("wait")
-			t.expect(owedCommands(none)).toEqual({ "z-nile/.tracker/rafts/R0100/R0100.md" })
+			t.expect(owedCommands(none)).toEqual({ ".trackers/z-nile/rafts/R0100/R0100.md" })
 			t.expect(
 				has(
 					none.why,
@@ -350,13 +350,13 @@ return t.spec("f0420 review F1: nothing is stuck", function(it)
 		local closed = issue("c0090", { status = "closed" })
 		local d = decide({ top() }, { member(), closed })
 		t.expect(d.action).toBe("wait")
-		t.expect(owedCommands(d)).toEqual({ "z-nile/.tracker/issues/c0101/c0101.md" })
+		t.expect(owedCommands(d)).toEqual({ ".trackers/z-nile/issues/c0101/c0101.md" })
 		t.expect(has(d.why, "# depends on c0090, which was closed: remove the dependency or reopen it"))
 			.toBe(true)
 		-- a raftless dependency that itself depends on a closed ticket
 		local loose = issue("c0095", { deps = { "c0090" } })
 		local d2 = decide({ top({ outside = { "c0095" } }) }, { member({ "c0095" }), loose, closed })
-		t.expect(owedCommands(d2)).toEqual({ "z-nile/.tracker/issues/c0095/c0095.md" })
+		t.expect(owedCommands(d2)).toEqual({ ".trackers/z-nile/issues/c0095/c0095.md" })
 	end)
 
 	it(
@@ -401,7 +401,7 @@ return t.spec("f0420 review F1: nothing is stuck", function(it)
 		local added = issue("c0090", { status = "new", designReady = false, added = true })
 		local d = decide({ top() }, { member(), added })
 		t.expect(d.action).toBe("wait")
-		t.expect(owedCommands(d)).toEqual({ "z-nile/.tracker/issues/c0090/c0090.md" })
+		t.expect(owedCommands(d)).toEqual({ ".trackers/z-nile/issues/c0090/c0090.md" })
 	end)
 
 	it("h: a bad risk or rounds setting on an active raft is owed by file and sentence", function()
@@ -410,7 +410,7 @@ return t.spec("f0420 review F1: nothing is stuck", function(it)
 		r.roundsProblem = "c0101: risk is high: easy, normal or risky"
 		local d = decide({ r }, { member({}, { status = "active" }) })
 		t.expect(d.action).toBe("wait")
-		t.expect(owedCommands(d)).toEqual({ "z-nile/.tracker/issues/c0101/c0101.md" })
+		t.expect(owedCommands(d)).toEqual({ ".trackers/z-nile/issues/c0101/c0101.md" })
 		t.expect(has(d.why, "# c0101: risk is high: easy, normal or risky")).toBe(true)
 		r.roundsProblem = "[rounds] code: not a number"
 		local d2 = decide({ r }, { member({}, { status = "active" }) })

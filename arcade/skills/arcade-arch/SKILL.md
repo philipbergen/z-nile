@@ -6,7 +6,7 @@ description: Code structure rules for the arcade library (the code every place s
 
 # Architecture (arcade)
 
-The arcade library is a project of its own, in its home `arcade/`: every path in this skill is relative to `arcade/`, where its specs and `check.sh` files run (`arcade/src/shared/Logic/...` in the repository). Its design is `arcade/.tracker/architecture.md` and binding; its features and their dependencies are listed there too (a ```` ```deps ```` block, when it has one). It has no game of its own: its `default.project.json` builds the library alone as a place (a game maps it into its own place: `ReplicatedStorage.Arcade` = `../arcade/src/shared` and `ServerStorage.Arcade` = `../arcade/src/server`, c0185).
+The arcade library is a project of its own, in its home `arcade/`: every path in this skill is relative to `arcade/`, where its specs and `check.sh` files run (`arcade/src/shared/Logic/...` in the repository). Its design is `arcade/architecture.md` and binding; its features and their dependencies are listed there too (a ```` ```deps ```` block, when it has one). It has no game of its own: its `default.project.json` builds the library alone as a place (a game maps it into its own place: `ReplicatedStorage.Arcade` = `../arcade/src/shared` and `ServerStorage.Arcade` = `../arcade/src/server`, c0185).
 
 ## The rules are pickman's, with these changes
 Read `pickman/skills/pickman-arch/SKILL.md` first. Its Rules 1 to 8 and Design checklist are the library's too, as written (`--!strict`, pure Logic, thin adapters, a feature is a directory with an `init.luau`, string-literal requires, declared dependencies, types), with the changes below.
@@ -21,7 +21,7 @@ Read `pickman/skills/pickman-arch/SKILL.md` first. Its Rules 1 to 8 and Design c
 There is no `src/client/`: a client adapter is the game's, because it wires a library feature into the game's own screen. The one exception is `src/shared/TestPurchase.luau` (f0201), the test purchase screen every place's client boots: it wires nothing into a game's screen, it stands in for Roblox's own purchase dialog in test mode.
 
 ## Changes to pickman's rules
-1. **A library feature is a leaf.** It knows no game and requires no game's Logic. A game's Logic never requires library Logic either: the feature reaches the game as a parameter (an RNG, a store, a travel status) and the game's adapters wire it in (`arcade/.tracker/architecture.md`, Technical skeleton).
+1. **A library feature is a leaf.** It knows no game and requires no game's Logic. A game's Logic never requires library Logic either: the feature reaches the game as a parameter (an RNG, a store, a travel status) and the game's adapters wire it in (`arcade/architecture.md`, Technical skeleton).
 2. **Per-game differences are parameters**, never a branch on a game's name: the store names, the destination place ids and the prices are passed in by the game's adapter.
 3. **Server-only code is under `src/server/`** (stores, receipts, anything with a secret or a budget), and `src/shared/` holds only what a client may read.
 4. **A feature moves in as a copy, then the game switches** (the plan's rule): an arcade issue adds the feature and its specs, and a pickman (or other game) issue switches the adapters to it and deletes the old copy. A raft never spans two projects.

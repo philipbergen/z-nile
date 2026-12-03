@@ -85,10 +85,10 @@ return t.spec("c0116 promote-check takes an issue's own acceptance specs", funct
 			end
 		end
 		engine.empty(work)
-		write("z-nile/.tracker/issues/c0010/c0010.md", issue("c0010"))
-		write("z-nile/.tracker/issues/c0010/acceptance/good.spec.luau", GOOD)
-		write("z-nile/.tracker/issues/c0020/c0020.md", issue("c0020"))
-		write("z-nile/.tracker/issues/c0020/acceptance/bad.spec.luau", BAD)
+		write(".trackers/z-nile/issues/c0010/c0010.md", issue("c0010"))
+		write(".trackers/z-nile/issues/c0010/acceptance/good.spec.luau", GOOD)
+		write(".trackers/z-nile/issues/c0020/c0020.md", issue("c0020"))
+		write(".trackers/z-nile/issues/c0020/acceptance/bad.spec.luau", BAD)
 		must(fixture.exec(work, "git", { "add", "-A" }, { env = ID }), "add")
 		must(
 			fixture.exec(work, "git", { "commit", "-qm", "two issues", "--allow-empty" }, { env = ID }),

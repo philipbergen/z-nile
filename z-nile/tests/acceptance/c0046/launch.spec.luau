@@ -84,8 +84,8 @@ return t.spec("launch", function(it)
 			"scripts",
 			"z-nile",
 			":(exclude)z-nile/.tracker",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 			".gitignore",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
@@ -97,7 +97,7 @@ return t.spec("launch", function(it)
 				fs.writeFile(`{seed}/{path}`, fs.readFile(`{root}/{path}`))
 			end
 		end
-		-- c0114 override: every project root is emptied, and the counter moved to z-nile/next
+		-- c0114 override: every project root is emptied, and the counter moved to .trackers/next
 		engine.empty(seed)
 		must(tr(seed, { "new", "issue", "f", "alpha", "--project", "pickman" }), "new f0010")
 		must(tr(seed, { "new", "issue", "f", "beta", "--project", "pickman" }), "new f0020")
@@ -107,10 +107,10 @@ return t.spec("launch", function(it)
 		git(seed, { "add", "-A" })
 		git(seed, { "commit", "-qm", "fixture" })
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		fs.writeDir(`{seed}/pickman/.tracker/rafts/done`)
-		fs.writeDir(`{seed}/pickman/.tracker/issues/done`)
-		git(seed, { "mv", "pickman/.tracker/rafts/R0020", "pickman/.tracker/rafts/done/R0020" })
-		git(seed, { "mv", "pickman/.tracker/issues/f0020", "pickman/.tracker/issues/done/f0020" })
+		fs.writeDir(`{seed}/.trackers/pickman/rafts/done`)
+		fs.writeDir(`{seed}/.trackers/pickman/issues/done`)
+		git(seed, { "mv", ".trackers/pickman/rafts/R0020", ".trackers/pickman/rafts/done/R0020" })
+		git(seed, { "mv", ".trackers/pickman/issues/f0020", ".trackers/pickman/issues/done/f0020" })
 		git(seed, { "commit", "-qm", "R0020 is done" })
 		must(process.exec("git", { "clone", "-q", "--bare", seed, origin }), "bare origin")
 		must(process.exec("git", { "clone", "-q", origin, main }), "clone main")

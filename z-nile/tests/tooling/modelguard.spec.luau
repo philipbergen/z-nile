@@ -106,7 +106,7 @@ return t.spec("modelguard exempts done", function(it)
 	end)
 
 	it("cmd.done runs without model verification under any interactive agy session", function()
-		local f = trackerfix.new("c0479-done-exempt", { ["z-nile/next"] = NEXT, [".models.toml"] = AGY })
+		local f = trackerfix.new("c0479-done-exempt", { [".trackers/next"] = NEXT, [".models.toml"] = AGY })
 		fixture.git(f.main, { "remote", "remove", "origin" })
 		local issue = string.match(
 			ok(f, f.main, { "new", "issue", "f", "done-exempt", "--project", "pickman" }),
@@ -116,7 +116,7 @@ return t.spec("modelguard exempts done", function(it)
 			ok(f, f.main, { "new", "raft", "feature", "done-exempt", issue, "--project", "pickman" }),
 			"(R%d%d%d%d)"
 		) :: string
-		local root = "pickman/.tracker"
+		local root = ".trackers/pickman"
 		local function ready(d: string, risk: string?)
 			local text = string.gsub(fs.readFile(`{f.main}/{d}`), "design: draft", "design: ready")
 			if risk then

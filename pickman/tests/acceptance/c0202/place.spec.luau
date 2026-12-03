@@ -126,7 +126,7 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
 	it(
 		"architecture.md no longer declares Pay; game-design.md states the arcade's paid play, the arrival and the Studio play",
 		function()
-			local arch = fs.readFile(".tracker/architecture.md")
+			local arch = fs.readFile("architecture.md")
 			local deps = "\n" .. (string.match(arch, "```deps\n(.-)```") or "")
 			t.expect(has(deps, "-> Pay\n")).toBe(false)
 			t.expect(has(arch, "\n| Pay |")).toBe(false)
@@ -142,7 +142,7 @@ return t.spec("c0202 Pickman's paid play is the arcade library's", function(it)
 					error(`architecture.md lacks: {phrase}`)
 				end
 			end
-			local design = fs.readFile(".tracker/game-design.md")
+			local design = fs.readFile("game-design.md")
 			-- the bullet this issue adds, alone: f0145's bullets already name a Studio play
 			local bullet = string.match(design, "\n%- %*%*On the arcade's paid play %(c0202%)%*%*[^\n]*")
 			if bullet == nil then

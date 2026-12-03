@@ -340,7 +340,9 @@ return t.spec("c0159 the edge-glow pins, narrowed", function(it)
 			assert(id, "no id in " .. f.dir)
 			-- a check line (one starting `check "`, not a comment) runs the file
 			local runs = false
-			for line in string.gmatch(fs.readFile(".tracker/issues/done/" .. id .. "/check.sh"), "[^\n]+") do
+			for line in
+				string.gmatch(fs.readFile("../.trackers/pickman/issues/done/" .. id .. "/check.sh"), "[^\n]+")
+			do
 				if string.sub(line, 1, 7) == 'check "' and string.find(line, `"$A/{f.file}"`, 1, true) then
 					runs = true
 				end

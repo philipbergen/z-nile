@@ -25,7 +25,7 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 		finalReview = "none",
 		trace = false,
 		traceOk = false,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 	}
 	for k, v in (over or {}) :: { [string]: any } do
 		(r :: any)[k] = v
@@ -36,7 +36,7 @@ end
 local function issue(id: string, over: { [string]: any }?): work.IssueFact
 	local i: work.IssueFact = {
 		id = id,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		status = "new",
 		raft = "",
 		designReady = false,

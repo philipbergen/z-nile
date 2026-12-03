@@ -98,13 +98,13 @@ return t.spec("c0458: collapsed reviews and tightened caps", function(it)
 			finalReview = "none",
 			trace = true,
 			traceOk = false,
-			root = "z-nile/.tracker",
+			root = ".trackers/z-nile",
 			level = "risky",
 		}
 		local function member(id: string, risk: string): work.IssueFact
 			return {
 				id = id,
-				root = "z-nile/.tracker",
+				root = ".trackers/z-nile",
 				status = "active",
 				raft = "R0305",
 				designReady = true,

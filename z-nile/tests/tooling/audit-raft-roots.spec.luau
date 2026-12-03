@@ -27,7 +27,7 @@ local function tree(name: string, items: { [string]: string }): string
 		fs.removeDir(dir)
 	end
 	write(`{dir}/z-nile/projects.toml`, fs.readFile(`{TOP}/z-nile/projects.toml`))
-	write(`{dir}/z-nile/next`, "issue 100 a-b-c\nraft 100 a-b-c\n")
+	write(`{dir}/.trackers/next`, "issue 100 a-b-c\nraft 100 a-b-c\n")
 	for path, text in items do
 		local id = string.match(path, "([^/]+)$") :: string
 		write(`{dir}/{path}/{id}.md`, text)
@@ -48,15 +48,15 @@ end
 return t.spec("audit: a raft lives in its members' project", function(it)
 	it("an unfinished pickman raft listing a z-nile issue is an error", function()
 		local dir = tree("listed", {
-			["pickman/.tracker/rafts/R0047"] = doc("R0047", "issues: [c0127]\n"),
-			["z-nile/.tracker/issues/c0127"] = doc("c0127", "raft: \n"),
+			[".trackers/pickman/rafts/R0047"] = doc("R0047", "issues: [c0127]\n"),
+			[".trackers/z-nile/issues/c0127"] = doc("c0127", "raft: \n"),
 		})
 		local found = spans(dir)
 		t.expect(#found).toBe(1)
 		t.expect(
 			string.find(
 				found[1],
-				"pickman/.tracker/rafts/R0047: c0127 is in z-nile/.tracker, not pickman/.tracker",
+				".trackers/pickman/rafts/R0047: c0127 is in .trackers/z-nile, not .trackers/pickman",
 				1,
 				true
 			) ~= nil
@@ -65,25 +65,25 @@ return t.spec("audit: a raft lives in its members' project", function(it)
 
 	it("the same with the link only in the issue's raft: field is an error", function()
 		local dir = tree("linked", {
-			["pickman/.tracker/rafts/active/R0047"] = doc("R0047", "issues: []\n"),
-			["z-nile/.tracker/issues/active/c0127"] = doc("c0127", "raft: R0047\n"),
+			[".trackers/pickman/rafts/active/R0047"] = doc("R0047", "issues: []\n"),
+			[".trackers/z-nile/issues/active/c0127"] = doc("c0127", "raft: R0047\n"),
 		})
 		t.expect(#spans(dir)).toBe(1)
 	end)
 
 	it("a raft in its members' root is clean", function()
 		local dir = tree("same", {
-			["z-nile/.tracker/rafts/R0047"] = doc("R0047", "issues: [c0127]\n"),
-			["z-nile/.tracker/issues/c0127"] = doc("c0127", "raft: R0047\n"),
+			[".trackers/z-nile/rafts/R0047"] = doc("R0047", "issues: [c0127]\n"),
+			[".trackers/z-nile/issues/c0127"] = doc("c0127", "raft: R0047\n"),
 		})
 		t.expect(#spans(dir)).toBe(0)
 	end)
 
 	it("a finished raft spanning two roots is clean (R0001's shape)", function()
 		local dir = tree("done", {
-			["pickman/.tracker/rafts/done/R0001"] = doc("R0001", "issues: [c0001, c0002]\n"),
-			["z-nile/.tracker/issues/done/c0001"] = doc("c0001", "raft: R0001\n"),
-			["pickman/.tracker/issues/done/c0002"] = doc("c0002", "raft: R0001\n"),
+			[".trackers/pickman/rafts/done/R0001"] = doc("R0001", "issues: [c0001, c0002]\n"),
+			[".trackers/z-nile/issues/done/c0001"] = doc("c0001", "raft: R0001\n"),
+			[".trackers/pickman/issues/done/c0002"] = doc("c0002", "raft: R0001\n"),
 		})
 		t.expect(#spans(dir)).toBe(0)
 		fs.removeDir(base)

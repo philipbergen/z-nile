@@ -79,12 +79,12 @@ func CheckHost(dir string) error {
 	if ic, err := r.git("config", "--bool", "--get", "core.ignorecase"); err == nil && strings.TrimSpace(ic) == "true" {
 		spec = ":(icase,literal)" // a file system that ignores case: .Tracker collides with .tracker
 	}
-	out, err = r.git("ls-files", "-z", "--", spec+".tracker", spec+".worktree", spec+".cache")
+	out, err = r.git("ls-files", "-z", "--", spec+".trackers", spec+".worktree", spec+".cache")
 	if err != nil {
 		return err
 	}
 	if p, _, _ := strings.Cut(out, "\x00"); p != "" {
-		return unusual(ReasonTracked, "the host already tracks %q: zn keeps .tracker, .worktree and .cache out of the host, so it cannot work here", p)
+		return unusual(ReasonTracked, "the host already tracks %q: zn keeps .trackers, .worktree and .cache out of the host, so it cannot work here", p)
 	}
 	return nil
 }
@@ -123,9 +123,9 @@ func (r *Repo) CheckBase(rev string) error {
 		return err
 	}
 	for _, name := range strings.Split(out, "\x00") {
-		for _, zn := range []string{".tracker", ".worktree", ".cache"} {
+		for _, zn := range []string{".trackers", ".worktree", ".cache"} {
 			if strings.EqualFold(name, zn) {
-				return unusual(ReasonTracked, "the base %q tracks %q: zn keeps .tracker, .worktree and .cache out of the host, so no branch can start from it", rev, name)
+				return unusual(ReasonTracked, "the base %q tracks %q: zn keeps .trackers, .worktree and .cache out of the host, so no branch can start from it", rev, name)
 			}
 		}
 	}

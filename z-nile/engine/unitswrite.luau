@@ -81,6 +81,8 @@ end
 -- fixture's `issues/` folder is no tracker). Renames are not detected: a move is a delete and an add, and an id that exists now is
 -- never a stub.
 local PATHSPECS = {
+	":(glob).trackers/*/issues/**",
+	":(glob).trackers/*/rafts/**",
 	":(glob)**/.tracker/issues/**",
 	":(glob)**/.tracker/rafts/**",
 	":(glob)tracker/issues/**",

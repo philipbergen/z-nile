@@ -31,8 +31,10 @@ return t.spec("c0150 the key-map and hop-camera pins, narrowed", function(it)
 	it("both specs are still there, and their items' check.sh files still run them", function()
 		t.expect(fs.isFile(KEYS)).toBe(true)
 		t.expect(fs.isFile(PLACE)).toBe(true)
-		local keysCheck = fs.readFile(".tracker/issues/done/" .. renamed.id("f0104") .. "/check.sh")
-		local placeCheck = fs.readFile(".tracker/issues/done/" .. renamed.id("f0101") .. "/check.sh")
+		local keysCheck =
+			fs.readFile("../.trackers/pickman/issues/done/" .. renamed.id("f0104") .. "/check.sh")
+		local placeCheck =
+			fs.readFile("../.trackers/pickman/issues/done/" .. renamed.id("f0101") .. "/check.sh")
 		t.expect(string.find(keysCheck, '"$A/keys.spec.luau"', 1, true) ~= nil).toBe(true)
 		t.expect(string.find(placeCheck, '"$A/place.spec.luau"', 1, true) ~= nil).toBe(true)
 	end)

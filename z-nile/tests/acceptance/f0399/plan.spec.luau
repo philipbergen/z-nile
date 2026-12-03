@@ -3,7 +3,7 @@
 local raftplan = require("@znile/engine/raftplan")
 local t = require("@tests/lib/t")
 
-local ROOT = "z-nile/.tracker"
+local ROOT = ".trackers/z-nile"
 
 local function cand(id: string, over: { [string]: any }?): raftplan.Issue
 	local kind = if string.sub(id, 1, 1) == "f"
@@ -95,7 +95,7 @@ return t.spec("f0399: a ticket is rafted with what it depends on", function(it)
 		local feature = cand("f0011", { deps = { "c0010" } })
 		local ops = raftplan.plan({ chore, feature }, {})
 		t.expect(#ops).toBe(2)
-		local other = cand("c0012", { root = "pickman/.tracker", deps = { "c0010" } })
+		local other = cand("c0012", { root = ".trackers/pickman", deps = { "c0010" } })
 		t.expect(#raftplan.plan({ chore, other }, {})).toBe(2)
 		local solo = cand("c0013", { solo = true })
 		local onSolo = cand("c0014", { deps = { "c0013" } })

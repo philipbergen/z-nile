@@ -39,7 +39,7 @@ local PINS: { { path: string, sha: string, calls: number } } = {
 	-- c0153's pin of drops.spec, whose digest moved with the narrowing; it builds no session
 	{
 		path = "tests/acceptance/c0153/golden.spec.luau",
-		sha = "d3ce9a21db546347ad00fdb48c151b22752085e38bf996c516315e0fa34df1ec",
+		sha = "03c493649e592e3ae91c067e76795aebb9458558a26ac0639170301a9579c115",
 		calls = 0,
 	},
 }
@@ -76,7 +76,7 @@ return t.spec("c0176 the shipped-config level pins, narrowed and pinned whole", 
 		for _, pin in PINS do
 			t.expect(fs.isFile(pin.path)).toBe(true)
 			local ran = false
-			local check = exact(fs.readFile(".tracker/issues/done/" .. item(pin) .. "/check.sh"))
+			local check = exact(fs.readFile("../.trackers/pickman/issues/done/" .. item(pin) .. "/check.sh"))
 			for line in string.gmatch(check, "[^\n]+") do
 				if
 					string.sub(line, 1, 7) == 'check "'

@@ -91,7 +91,7 @@ func newFrontFixture(t *testing.T) *frontFixture {
 		}
 	}
 	// the git config files name the remotes by absolute path: point them at the copy
-	rebase(t, base, tp.base, []string{"host/.tracker/.git/config", "host/.git/config"}) // not seed/.git/config: no seed in the template
+	rebase(t, base, tp.base, []string{"host/.trackers/.git/config", "host/.git/config"}) // not seed/.git/config: no seed in the template
 	return &frontFixture{initFixture: &initFixture{
 		fixture: &fixture{t: t, base: base, upstream: filepath.Join(base, "upstream.git"), fork: filepath.Join(base, "fork.git"),
 			host: filepath.Join(base, "host"), seed: filepath.Join(base, "seed")},
@@ -118,6 +118,17 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
+	// Strip dispatched z-nile/bin wrapper entries from PATH (as fence.stepPath does for Lune specs),
+	// because host tests scrub ZN_REAL_GIT in readEnv and must invoke the real git binary.
+	var keptPath []string
+	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
+		clean := filepath.ToSlash(strings.TrimRight(entry, "/"))
+		if strings.HasSuffix(clean, "/z-nile/bin") || clean == "z-nile/bin" {
+			continue
+		}
+		keptPath = append(keptPath, entry)
+	}
+	os.Setenv("PATH", strings.Join(keptPath, string(os.PathListSeparator)))
 	os.Setenv("HOME", home)
 	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	code := m.Run()
@@ -130,15 +141,17 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-func (f *frontFixture) tracker_() string { return filepath.Join(f.host, ".tracker") }
-func (f *frontFixture) standing() string { return filepath.Join(f.host, ".tracker", ".worktree", "zn") }
+func (f *frontFixture) tracker_() string { return filepath.Join(f.host, ".trackers") }
+func (f *frontFixture) standing() string {
+	return filepath.Join(f.host, ".trackers", ".worktree", "zn")
+}
 
-// hostTree is every file of the host outside .tracker, its .git folder included.
+// hostTree is every file of the host outside .trackers, its .git folder included.
 func hostTree(t *testing.T, host string) map[string]string {
 	t.Helper()
 	all := tree(t, host)
 	for k := range all {
-		if k == ".tracker/" || strings.HasPrefix(k, ".tracker/") {
+		if k == ".trackers/" || strings.HasPrefix(k, ".trackers/") {
 			delete(all, k)
 		}
 	}
@@ -168,18 +181,20 @@ func refusal(t *testing.T, err error, want TrackerReason, mention string) {
 	}
 }
 
-// A: a repository with no .tracker clone at its top has no tracker, whatever else it holds: the engine runs as before.
+// A: a repository with no .trackers clone at its top has no tracker, whatever else it holds: the engine runs as before.
 func TestLocateFindsNoTrackerWhereThereIsNone(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	if tr, err := Locate(f.host); tr != nil || err != nil {
 		t.Fatalf("a plain host: %v, %v", tr, err)
 	}
-	// a repository like pickman: its tickets live inside it, under <project>/.tracker, never at its top
-	os.MkdirAll(filepath.Join(f.host, "z-nile", ".tracker", "issues"), 0o755)
+	// a repository like pickman: its tickets live inside it under .trackers/<project>, beside z-nile/engine/main.luau and tracked z-nile/projects.toml
+	os.MkdirAll(filepath.Join(f.host, ".trackers", "z-nile", "issues"), 0o755)
 	os.MkdirAll(filepath.Join(f.host, "z-nile", "engine"), 0o755)
+	os.WriteFile(filepath.Join(f.host, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
 	os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
-	for _, dir := range []string{f.host, filepath.Join(f.host, "z-nile"), filepath.Join(f.host, "z-nile", ".tracker", "issues")} {
+	run(t, f.host, "add", "z-nile/projects.toml")
+	for _, dir := range []string{f.host, filepath.Join(f.host, "z-nile"), filepath.Join(f.host, ".trackers", "z-nile", "issues")} {
 		if tr, err := Locate(dir); tr != nil || err != nil {
 			t.Errorf("%s: %v, %v", dir, tr, err)
 		}
@@ -210,7 +225,7 @@ func TestLocateResolvesTheOneTrackerFromEveryFolder(t *testing.T) {
 	stand := f.standing()
 	cases := []struct{ from, work string }{
 		{f.host, stand}, {filepath.Join(f.host, "src", "deep"), stand}, {hostWt, stand}, {filepath.Join(hostWt, "sub"), stand},
-		{f.tracker_(), stand}, {filepath.Join(f.tracker_(), "upstream"), stand},
+		{f.tracker_(), stand}, {filepath.Join(f.tracker_(), ".trackers", "upstream"), stand},
 		{own, own}, {filepath.Join(own, "upstream"), own},
 	}
 	for _, c := range cases {
@@ -251,7 +266,7 @@ func TestLocateRefusesAndChangesNothing(t *testing.T) {
 			os.RemoveAll(f.tracker_())
 			os.MkdirAll(f.tracker_(), 0o755)
 			os.WriteFile(filepath.Join(f.tracker_(), "a"), []byte("a"), 0o644)
-		}, ReasonNotClone, ".tracker"},
+		}, ReasonNotClone, ".trackers"},
 		{"a link", func(t *testing.T, f *frontFixture) {
 			other := filepath.Join(f.base, "elsewhere")
 			os.Rename(f.tracker_(), other)
@@ -263,12 +278,12 @@ func TestLocateRefusesAndChangesNothing(t *testing.T) {
 		{"a changed tracked file", func(t *testing.T, f *frontFixture) {
 			os.WriteFile(filepath.Join(f.tracker_(), "README.md"), []byte("mine\n"), 0o644)
 		}, ReasonDirty, "README.md"},
-		{"a host that tracks .tracker", func(t *testing.T, f *frontFixture) {
+		{"a host that tracks .trackers", func(t *testing.T, f *frontFixture) {
 			p := filepath.Join(f.base, "blob")
 			os.WriteFile(p, []byte("x"), 0o644)
 			h := run(t, f.host, "hash-object", "-w", p)
-			run(t, f.host, "update-index", "--add", "--cacheinfo", "100644,"+h+",.tracker/x")
-		}, "", ".tracker/x"},
+			run(t, f.host, "update-index", "--add", "--cacheinfo", "100644,"+h+",.trackers/x")
+		}, "", ".trackers/x"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -397,7 +412,7 @@ func TestPrepareRefusesWhatItCannotOverwrite(t *testing.T) {
 	if _, err := tr.Prepare(f.payload); err != nil {
 		t.Fatal(err)
 	}
-	os.MkdirAll(filepath.Join(f.standing(), "upstream", ".tracker", "issues", "f0001"), 0o755)
+	os.MkdirAll(filepath.Join(f.standing(), ".trackers", "upstream", "issues", "f0001"), 0o755)
 	os.MkdirAll(filepath.Join(f.standing(), ".cache", "x"), 0o755)
 	other := filepath.Join(f.base, "other")
 	run(t, f.base, "clone", "-q", f.tracker, other)
@@ -427,4 +442,70 @@ func TestPrepareRefusesWhatItCannotOverwrite(t *testing.T) {
 	if got := readText(t, link); got != "mine" {
 		t.Errorf("the file was replaced: %q", got)
 	}
+}
+
+func TestLocateInRepoFailClosedRefusals(t *testing.T) {
+	t.Parallel()
+	t.Run("symlinked .trackers refused even beside z-nile engine", func(t *testing.T) {
+		f := newFixture(t)
+		os.MkdirAll(filepath.Join(f.host, "z-nile", "engine"), 0o755)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
+		run(t, f.host, "add", "z-nile/projects.toml")
+		target := filepath.Join(f.base, "outside")
+		os.MkdirAll(target, 0o755)
+		if err := os.Symlink(target, filepath.Join(f.host, ".trackers")); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Locate(f.host)
+		refusal(t, err, ReasonTrackerLink, ".trackers")
+	})
+	t.Run("untrusted host without engine and tracked registry is refused", func(t *testing.T) {
+		f := newFixture(t)
+		os.MkdirAll(filepath.Join(f.host, ".trackers", "pickman"), 0o755)
+		os.WriteFile(filepath.Join(f.host, ".trackers", "pickman", "x.md"), []byte("x"), 0o644)
+		run(t, f.host, "add", ".trackers/pickman/x.md")
+		_, err := Locate(f.host)
+		refusal(t, err, ReasonHost, ".trackers")
+	})
+	t.Run("host with engine but untracked projects.toml is refused", func(t *testing.T) {
+		f := newFixture(t)
+		os.MkdirAll(filepath.Join(f.host, ".trackers", "pickman"), 0o755)
+		os.MkdirAll(filepath.Join(f.host, "z-nile", "engine"), 0o755)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
+		_, err := Locate(f.host)
+		refusal(t, err, ReasonNotClone, ".trackers")
+	})
+	t.Run("host with tracked projects.toml but no engine is refused", func(t *testing.T) {
+		f := newFixture(t)
+		os.MkdirAll(filepath.Join(f.host, ".trackers", "pickman"), 0o755)
+		os.MkdirAll(filepath.Join(f.host, "z-nile"), 0o755)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
+		run(t, f.host, "add", "z-nile/projects.toml")
+		_, err := Locate(f.host)
+		refusal(t, err, ReasonNotClone, ".trackers")
+	})
+	t.Run("valid in-repo z-nile repo with .trackers returns nil", func(t *testing.T) {
+		f := newFixture(t)
+		os.MkdirAll(filepath.Join(f.host, ".trackers", "pickman"), 0o755)
+		os.MkdirAll(filepath.Join(f.host, "z-nile", "engine"), 0o755)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
+		run(t, f.host, "add", "z-nile/projects.toml")
+		tr, err := Locate(f.host)
+		if err != nil || tr != nil {
+			t.Fatalf("Locate(in-repo) = (%v, %v), want (nil, nil)", tr, err)
+		}
+	})
+	t.Run("external .trackers/.git beside z-nile engine is not treated as in-repo", func(t *testing.T) {
+		f := newFixture(t)
+		os.MkdirAll(filepath.Join(f.host, ".trackers", ".git"), 0o755)
+		os.MkdirAll(filepath.Join(f.host, "z-nile", "engine"), 0o755)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("x"), 0o644)
+		run(t, f.host, "add", "z-nile/projects.toml")
+		_, err := Locate(f.host)
+		refusal(t, err, ReasonNotClone, ".trackers")
+	})
 }

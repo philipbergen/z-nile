@@ -27,7 +27,7 @@ local function featureOf(file: string): string?
 end
 
 local function declaredDeps(): { [string]: { [string]: boolean } }
-	local md = fs.readFile(".tracker/architecture.md")
+	local md = fs.readFile("architecture.md")
 	local block = string.match(md, "```deps\n(.-)```") or ""
 	local deps: { [string]: { [string]: boolean } } = {}
 	for line in string.gmatch(block, "[^\n]+") do

@@ -1,7 +1,7 @@
 --!strict
 -- c0114 AC5: a move between project roots keeps the id, so every reader of an item's past follows it like a
 -- move between folders: `capture` still finds the original `tracker: new` commit with no marker, the move of the
--- compaction map is no compaction, a later compaction of z-nile/compaction.txt still marks the history before it,
+-- compaction map is no compaction, a later compaction of .trackers/compaction.txt still marks the history before it,
 -- history keeps the item's state and close day across the move, and the lessons reader finds a z-nile raft's reviews
 -- and harvest. The metrics cutoff keeps the first add of the lessons module across its move. Fixtures under
 -- .cache/c0114-trail (tests/lib/trackerfix) and .cache/c0114-cutoff (a repository of its own).
@@ -13,7 +13,7 @@ local process = require("@lune/process")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local Z = "z-nile/.tracker"
+local Z = ".trackers/z-nile"
 local f: trackerfix.Fixture
 local SHA: { [string]: string } = {}
 
@@ -58,7 +58,7 @@ end
 
 return t.spec("c0114 an item's past follows it across roots", function(it)
 	it(
-		"sets up items captured under tracker/, moved into z-nile/.tracker/ with the map, then compacted",
+		"sets up items captured under tracker/, moved into .trackers/z-nile/ with the map, then compacted",
 		function()
 			f = trackerfix.new("c0114-trail", {})
 			-- the fixture's seed has no map: an old compaction writes tracker/compaction.txt, as main's history does
@@ -94,7 +94,7 @@ return t.spec("c0114 an item's past follows it across roots", function(it)
 			push("move", "2026-10-21", {
 				[`{Z}/issues/done/c0010/c0010.md`] = { from = "tracker/issues/done/c0010/c0010.md" },
 				[`{Z}/issues/c0300/c0300.md`] = { from = "tracker/issues/c0300/c0300.md" },
-				["z-nile/compaction.txt"] = { from = "tracker/compaction.txt" },
+				[".trackers/compaction.txt"] = { from = "tracker/compaction.txt" },
 			}, "c0114: move the tracker into z-nile")
 			push(
 				"after",
@@ -102,11 +102,11 @@ return t.spec("c0114 an item's past follows it across roots", function(it)
 				{ [`{Z}/issues/c0400/c0400.md`] = doc("c0400", "born in z-nile", "new-a-b-c") },
 				"tracker: new c0400 four"
 			)
-			-- a compaction after the move writes z-nile/compaction.txt and renames c0300 to c0030 in z-nile's root
+			-- a compaction after the move writes .trackers/compaction.txt and renames c0300 to c0030 in z-nile's root
 			push("compact", "2026-10-23", {
 				[`{Z}/issues/c0300`] = false,
 				[`{Z}/issues/c0030/c0030.md`] = doc("c0030", "before compaction", "new-a-b-c"),
-				["z-nile/compaction.txt"] = "# compact, new\nc0300 c0030\n",
+				[".trackers/compaction.txt"] = "# compact, new\nc0300 c0030\n",
 			}, "tracker: compact ids")
 		end
 	)
@@ -135,7 +135,7 @@ return t.spec("c0114 an item's past follows it across roots", function(it)
 			t.expect(
 				has(
 					head,
-					`(history before {string.sub(SHA.compact, 1, 7)} not followed: it changed z-nile/compaction.txt)`
+					`(history before {string.sub(SHA.compact, 1, 7)} not followed: it changed .trackers/compaction.txt)`
 				)
 			).toBe(true)
 			t.expect(has(head, string.sub(SHA.move, 1, 7))).toBe(false)
@@ -192,7 +192,7 @@ return t.spec("c0114 an item's past follows it across roots", function(it)
 		end
 		local function raft(id: string, day: string)
 			-- c0120 override: engine.copy's registry retires tracker/; pickman's rafts live in pickman/.tracker
-			local dir = `{base}/pickman/.tracker/rafts/done/{id}`
+			local dir = `{base}/.trackers/pickman/rafts/done/{id}`
 			fs.writeDir(dir)
 			-- metrics dates a raft by its created: day
 			local stubbed =

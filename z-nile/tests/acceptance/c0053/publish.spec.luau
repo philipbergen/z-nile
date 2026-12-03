@@ -43,7 +43,7 @@ local function hook(body: string?)
 end
 
 -- c0120 override: pickman's items live in pickman/.tracker (origin's registry has no root tracker/)
-local DOC = "pickman/.tracker/issues/c0010/c0010.md"
+local DOC = ".trackers/pickman/issues/c0010/c0010.md"
 local function change(path: string, content: string): publish.Change
 	return { path = path, content = content }
 end
@@ -143,7 +143,7 @@ return t.spec("tracker publish (git plumbing)", function(it)
 
 	it("a new check.sh is created executable, but an existing one is never rewritten", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (origin's registry has no root tracker/)
-		local path = "pickman/.tracker/issues/c0010/check.sh"
+		local path = ".trackers/pickman/issues/c0010/check.sh"
 		local made = publish.commit(work, function()
 			return { { path = path, content = "#!/bin/bash\nexit 0\n", mode = "100755" } }
 		end, "tracker: stub check")
@@ -178,7 +178,7 @@ return t.spec("tracker publish (git plumbing)", function(it)
 		"only the status: line may change: other frontmatter, deleted fences and carriage returns are refused",
 		function()
 			-- c0120 override: pickman's items live in pickman/.tracker (origin's registry has no root tracker/)
-			local path = "pickman/.tracker/issues/c0700/c0700.md"
+			local path = ".trackers/pickman/issues/c0700/c0700.md"
 			local doc =
 				"---\nid: c0700\ntitle: Show claim status: on the board\nstatus: new-aa-bb-cc\n---\nbody\n"
 			t.expect(publish.commit(work, function()
@@ -202,7 +202,7 @@ return t.spec("tracker publish (git plumbing)", function(it)
 			-- carriage returns are refused for a new document too, not only as a side effect of the status rule
 			local created = publish.commit(work, function()
 				-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-				return { change("pickman/.tracker/issues/c0702/c0702.md", "---\r\nid: c0702\r\n---\r\n") }
+				return { change(".trackers/pickman/issues/c0702/c0702.md", "---\r\nid: c0702\r\n---\r\n") }
 			end, "tracker: crlf stub")
 			t.expect(created.ok).toBe(false)
 			t.expect(string.find(created.reason or "", "carriage", 1, true) ~= nil).toBe(true)
@@ -235,13 +235,13 @@ return t.spec("tracker publish (git plumbing)", function(it)
 
 	it("files with spaces, tabs or other odd names beside a change are kept exactly", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (origin's registry has no root tracker/)
-		-- odd names at every level the publisher rebuilds: the root, pickman/.tracker/, pickman/.tracker/issues/
+		-- odd names at every level the publisher rebuilds: the root, .trackers/pickman/, .trackers/pickman/issues/
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local odd = {
 			"read me.txt",
-			"pickman/.tracker/odd\tname.md",
-			"pickman/.tracker/issues/na\u{ef}ve notes.md",
-			"pickman/.tracker/issues/x  y",
+			".trackers/pickman/odd\tname.md",
+			".trackers/pickman/issues/na\u{ef}ve notes.md",
+			".trackers/pickman/issues/x  y",
 		}
 		for _, p in odd do
 			local dir = string.match(p, "^(.*)/[^/]+$")
@@ -251,16 +251,16 @@ return t.spec("tracker publish (git plumbing)", function(it)
 			fs.writeFile(`{other}/{p}`, `kept: {p}\n`)
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		fs.writeDir(`{other}/pickman/.tracker/issues`)
-		fs.writeFile(`{other}/pickman/.tracker/issues/run me.sh`, "#!/bin/sh\n")
-		process.exec("chmod", { "+x", `{other}/pickman/.tracker/issues/run me.sh` })
+		fs.writeDir(`{other}/.trackers/pickman/issues`)
+		fs.writeFile(`{other}/.trackers/pickman/issues/run me.sh`, "#!/bin/sh\n")
+		process.exec("chmod", { "+x", `{other}/.trackers/pickman/issues/run me.sh` })
 		git(other, { "pull", "-q", "--ff-only", "origin", "main" })
 		git(other, { "add", "-A" })
 		git(other, { "commit", "-q", "-m", "odd names" })
 		git(other, { "push", "-q", "origin", "HEAD:main" })
 		local before = git(origin, { "rev-parse", "main" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local made = "pickman/.tracker/issues/c0401/c0401.md"
+		local made = ".trackers/pickman/issues/c0401/c0401.md"
 		local r = publish.commit(work, function()
 			return { change(made, "---\nid: c0401\n---\n") }
 		end, "tracker: beside odd names")
@@ -285,18 +285,18 @@ return t.spec("tracker publish (git plumbing)", function(it)
 	it("a path whose folder is a file on origin is refused, naming the whole path", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (origin's registry has no root tracker/)
 		git(other, { "pull", "-q", "--ff-only", "origin", "main" })
-		fs.writeFile(`{other}/pickman/.tracker/issues/c0402`, "a file, not a folder\n")
+		fs.writeFile(`{other}/.trackers/pickman/issues/c0402`, "a file, not a folder\n")
 		git(other, { "add", "-A" })
 		git(other, { "commit", "-q", "-m", "a file where a folder goes" })
 		git(other, { "push", "-q", "origin", "HEAD:main" })
 		local before = git(origin, { "rev-parse", "main" })
 		local r = publish.commit(work, function()
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			return { change("pickman/.tracker/issues/c0402/c0402.md", "x\n") }
+			return { change(".trackers/pickman/issues/c0402/c0402.md", "x\n") }
 		end, "tracker: into a file")
 		t.expect(r.ok).toBe(false)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(string.find(r.reason or "", "pickman/.tracker/issues/c0402 is a file", 1, true) ~= nil)
+		t.expect(string.find(r.reason or "", ".trackers/pickman/issues/c0402 is a file", 1, true) ~= nil)
 			.toBe(true)
 		t.expect(git(origin, { "rev-parse", "main" })).toBe(before)
 	end)
@@ -307,7 +307,7 @@ return t.spec("tracker publish (git plumbing)", function(it)
 		git(work, { "config", "user.name", "" })
 		local r = publish.commit(work, function()
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			return { change("pickman/.tracker/issues/c0300/c0300.md", "x\n") }
+			return { change(".trackers/pickman/issues/c0300/c0300.md", "x\n") }
 		end, "tracker: no identity")
 		git(work, { "config", "user.name", "t" })
 		t.expect(r.ok).toBe(false)
@@ -327,15 +327,15 @@ return t.spec("tracker publish (git plumbing)", function(it)
 			if calls == 1 then
 				local theirs = publish.commit(sibling, function()
 					-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-					return { change("pickman/.tracker/issues/c0020/c0020.md", "THEIRS\n") }
+					return { change(".trackers/pickman/issues/c0020/c0020.md", "THEIRS\n") }
 				end, "tracker: theirs")
 				t.expect(theirs.ok).toBe(true)
 			else
 				-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-				secondSaw = table.find(paths, "pickman/.tracker/issues/c0020/c0020.md") ~= nil
+				secondSaw = table.find(paths, ".trackers/pickman/issues/c0020/c0020.md") ~= nil
 			end
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			return { change("pickman/.tracker/issues/c0020/c0020.md", "MINE\n") }
+			return { change(".trackers/pickman/issues/c0020/c0020.md", "MINE\n") }
 		end, "tracker: mine")
 		git(work, { "worktree", "remove", "--force", sibling })
 		-- the second try sees their file; since it is not frontmatter-only, writing over it is refused
@@ -343,7 +343,7 @@ return t.spec("tracker publish (git plumbing)", function(it)
 		t.expect(secondSaw).toBe(true)
 		t.expect(r.ok).toBe(false)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(git(origin, { "show", "main:pickman/.tracker/issues/c0020/c0020.md" })).toBe("THEIRS")
+		t.expect(git(origin, { "show", "main:.trackers/pickman/issues/c0020/c0020.md" })).toBe("THEIRS")
 	end)
 
 	it("the build function sees origin's current files and paths", function()
@@ -375,28 +375,28 @@ return t.spec("tracker publish (git plumbing)", function(it)
 		-- c0120 override: pickman's items live in pickman/.tracker (origin's registry has no root tracker/)
 		-- the first push is overtaken by a commit from another clone, which the hook makes
 		hook(
-			`marker={base}/raced\n[ -e "$marker" ] && exit 0\ntouch "$marker"\ncd {other} && git pull -q origin main && mkdir -p pickman/.tracker/issues/c0040 && printf 'theirs\\n' > pickman/.tracker/issues/c0040/c0040.md && git add -A && git commit -qm theirs && git push -q origin HEAD:main\n`
+			`marker={base}/raced\n[ -e "$marker" ] && exit 0\ntouch "$marker"\ncd {other} && git pull -q origin main && mkdir -p .trackers/pickman/issues/c0040 && printf 'theirs\\n' > .trackers/pickman/issues/c0040/c0040.md && git add -A && git commit -qm theirs && git push -q origin HEAD:main\n`
 		)
 		local calls, firstSaw = 0, false
 		local r = publish.commit(work, function(paths)
 			calls += 1
 			if calls == 1 then
 				-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-				firstSaw = table.find(paths, "pickman/.tracker/issues/c0040/c0040.md") ~= nil
+				firstSaw = table.find(paths, ".trackers/pickman/issues/c0040/c0040.md") ~= nil
 			end
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			local id = if table.find(paths, "pickman/.tracker/issues/c0040/c0040.md")
+			local id = if table.find(paths, ".trackers/pickman/issues/c0040/c0040.md")
 				then "c0050"
 				else "c0040"
-			return { change(`pickman/.tracker/issues/{id}/{id}.md`, `mine {id}\n`) }
+			return { change(`.trackers/pickman/issues/{id}/{id}.md`, `mine {id}\n`) }
 		end, "tracker: new")
 		hook(nil)
 		t.expect(r.ok).toBe(true)
 		t.expect(calls).toBe(2)
 		t.expect(firstSaw).toBe(false)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(git(origin, { "show", "main:pickman/.tracker/issues/c0040/c0040.md" })).toBe("theirs")
-		t.expect(git(origin, { "show", "main:pickman/.tracker/issues/c0050/c0050.md" })).toBe("mine c0050")
+		t.expect(git(origin, { "show", "main:.trackers/pickman/issues/c0040/c0040.md" })).toBe("theirs")
+		t.expect(git(origin, { "show", "main:.trackers/pickman/issues/c0050/c0050.md" })).toBe("mine c0050")
 	end)
 
 	it(
@@ -405,13 +405,13 @@ return t.spec("tracker publish (git plumbing)", function(it)
 			-- c0120 override: pickman's items live in pickman/.tracker (origin's registry has no root tracker/)
 			-- every push is overtaken: the hook adds a fresh competing commit each time
 			hook(
-				`n=$(ls {base}/lost-* 2>/dev/null | wc -l | tr -d ' ')\ntouch {base}/lost-$n\ncd {other} && git pull -q origin main && mkdir -p pickman/.tracker/issues/c010$n && printf 'x\\n' > pickman/.tracker/issues/c010$n/c010$n.md && git add -A && git commit -qm race$n && git push -q origin HEAD:main\n`
+				`n=$(ls {base}/lost-* 2>/dev/null | wc -l | tr -d ' ')\ntouch {base}/lost-$n\ncd {other} && git pull -q origin main && mkdir -p .trackers/pickman/issues/c010$n && printf 'x\\n' > .trackers/pickman/issues/c010$n/c010$n.md && git add -A && git commit -qm race$n && git push -q origin HEAD:main\n`
 			)
 			local calls = 0
 			local r = publish.commit(work, function()
 				calls += 1
 				-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-				return { change("pickman/.tracker/issues/c0900/c0900.md", "mine\n") }
+				return { change(".trackers/pickman/issues/c0900/c0900.md", "mine\n") }
 			end, "tracker: new", 3)
 			hook(nil)
 			t.expect(r.ok).toBe(false)
@@ -422,7 +422,7 @@ return t.spec("tracker publish (git plumbing)", function(it)
 			t.expect(
 				process.exec(
 					"git",
-					{ "cat-file", "-e", "origin/main:pickman/.tracker/issues/c0900/c0900.md" },
+					{ "cat-file", "-e", "origin/main:.trackers/pickman/issues/c0900/c0900.md" },
 					{ cwd = work }
 				).ok
 			).toBe(false)

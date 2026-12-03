@@ -214,7 +214,7 @@ return t.spec("c0650 R0200 lives by the guards", function(it)
 		t.expect(
 			string.find(status, "probe-one", 1, true) ~= nil
 				-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-				or string.find(status, "pickman/.tracker/issues/c", 1, true) ~= nil
+				or string.find(status, ".trackers/pickman/issues/c", 1, true) ~= nil
 		).toBe(true)
 	end)
 
@@ -238,8 +238,8 @@ return t.spec("c0650 R0200 lives by the guards", function(it)
 		-- the issue the previous case published
 		local id: string? = nil
 		-- c0120 override: the copied registry puts pickman's items in pickman/.tracker
-		for _, dir in fs.readDir(`{wt}/pickman/.tracker/issues`) do
-			local doc = `{wt}/pickman/.tracker/issues/{dir}/{dir}.md`
+		for _, dir in fs.readDir(`{wt}/.trackers/pickman/issues`) do
+			local doc = `{wt}/.trackers/pickman/issues/{dir}/{dir}.md`
 			if fs.isFile(doc) and string.find(fs.readFile(doc), "probe-two", 1, true) then
 				id = dir
 			end

@@ -22,7 +22,7 @@ local gateLog = `{base}/gate.log`
 
 -- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout), and done promotes its specs
 -- into its home's tests/, pickman/tests/acceptance
-local TR = "pickman/.tracker"
+local TR = ".trackers/pickman"
 local PROMOTED = "pickman/tests/acceptance/f0010/alpha.spec.luau"
 
 local REQ = "req" .. "uire" -- keeps literal require text out of this file (graph scanner)
@@ -136,8 +136,8 @@ return t.spec("c0800 done runs the affected gate after promotion", function(it)
 			"scripts",
 			"z-nile",
 			":(exclude)z-nile/.tracker",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
 			if fs.isFile(`{root}/{path}`) then
@@ -147,7 +147,7 @@ return t.spec("c0800 done runs the affected gate after promotion", function(it)
 		write("z-nile/check.sh", STUB_GATE)
 		must(process.exec("chmod", { "+x", `{work}/z-nile/check.sh` }), "chmod")
 		git({ "config", "gc.auto", "0" })
-		-- c0114 override: every project root is emptied, and the counter moved to z-nile/next
+		-- c0114 override: every project root is emptied, and the counter moved to .trackers/next
 		engine.empty(work)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "empty tracker, stub gate", "--allow-empty" })

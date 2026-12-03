@@ -16,7 +16,7 @@ local function present(path: string): boolean
 	if id == nil or name == nil then
 		return false
 	end
-	local issues = `{root}/z-nile/.tracker/issues`
+	local issues = `{root}/.trackers/z-nile/issues`
 	local places = {
 		`{issues}/active/{id}/acceptance/{name}`,
 		`{issues}/{id}/acceptance/{name}`,

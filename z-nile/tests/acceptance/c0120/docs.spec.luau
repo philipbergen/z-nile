@@ -65,7 +65,7 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
 	it("the tracker skill states the roots, the homes, the retired root and the new commands", function()
 		local s = read(`z-nile/skills/zz-rules/SKILL.md`)
 		local w = "tracker skill"
-		at(s, "pickman's is `pickman/.tracker/` and z-nile's, the tooling's, is `z-nile/.tracker/`", w)
+		at(s, "pickman's is `.trackers/pickman/` and z-nile's, the tooling's, is `.trackers/z-nile/`", w)
 		at(
 			s,
 			"Each project also has a home, the folder that holds its root and in which its `check.sh` files and specs run: `pickman/` for pickman",
@@ -86,7 +86,7 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
 		at(
 			s,
 			-- c0183 override: every root, in registry order
-			"`deploy.yml` ignores every project root (`<root>/**`: `pickman/.tracker/**`, `z-nile/.tracker/**` and the rest, in registry order) and `z-nile/next` on `push`.",
+			"`deploy.yml` ignores every project root (`<root>/**`: `.trackers/pickman/**`, `.trackers/z-nile/**` and the rest, in registry order) and `.trackers/next` on `push`.",
 			w
 		)
 		at(s, "a branch from before c0120 that added a file in a pickman item's folder", w)
@@ -116,7 +116,7 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
 			at(s, "for **finished** items' `check.sh` files only", w)
 			at(s, "`pickman/tests/run.luau` runs it from `pickman/`", w)
 			at(s, "**Runs from its project's home** (c0120)", w)
-			at(s, "A `check.sh` under a `.tracker/` folder that no project's root holds refuses to run.", w)
+			at(s, "A `check.sh` under a `.trackers/` folder that no project's root holds refuses to run.", w)
 			at(s, "`$ZN_ROOT` is the repository root", w)
 			at(
 				s,
@@ -150,12 +150,8 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
 			"every path in this skill is relative to `pickman/`",
 			"architecture skill"
 		)
-		at(
-			read(`pickman/skills/pickman-arch/SKILL.md`),
-			"`pickman/.tracker/architecture.md`",
-			"architecture skill"
-		)
-		at(read(`z-nile/skills/z-design/SKILL.md`), "`pickman/.tracker/game-design.md`", "ticket-prep skill")
+		at(read(`pickman/skills/pickman-arch/SKILL.md`), "`pickman/architecture.md`", "architecture skill")
+		at(read(`z-nile/skills/z-design/SKILL.md`), "`pickman/game-design.md`", "ticket-prep skill")
 		at(read("AGENTS.md"), "The game is the `pickman` project, in `pickman/`", "AGENTS.md")
 		at(read("AGENTS.md"), "designing or writing anything in `pickman/src/`", "AGENTS.md")
 		at(read("AGENTS.md"), "runs one suite per checkout and project home at a time", "AGENTS.md")

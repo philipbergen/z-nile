@@ -60,7 +60,7 @@ return t.spec("f0201 paid play in the library place", function(it)
 	it(
 		"the library's architecture declares PaidPlay and Receipts in every place, and PaidPlay as a leaf",
 		function()
-			local doc = fs.readFile(".tracker/architecture.md")
+			local doc = fs.readFile("architecture.md")
 			t.expect(string.find(doc, "### PaidPlay and Receipts (f0201)", 1, true) ~= nil).toBe(true)
 			t.expect(string.find(doc, "installed by **every place**", 1, true) ~= nil).toBe(true)
 			local deps = string.match(doc, "```deps\n(.-)```") or ""

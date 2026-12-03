@@ -1,0 +1,11 @@
+{
+  "languageMode": "strict",
+  "aliases": {
+    "logic": "../../pickman/src/shared/Logic",
+    "shared": "../../pickman/src/shared",
+    "arcade": "../../arcade/src/shared",
+    "tests": "../../pickman/tests",
+    "scripts": "../../pickman/scripts",
+    "znile": "../../z-nile"
+  }
+}

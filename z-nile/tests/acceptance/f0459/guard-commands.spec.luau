@@ -134,7 +134,7 @@ end
 
 -- The issue's status line on origin/main.
 local function originStatus(f: trackerfix.Fixture, id: string): string
-	local doc = fixture.git(f.main, { "show", `origin/main:pickman/.tracker/issues/{id}/{id}.md` })
+	local doc = fixture.git(f.main, { "show", `origin/main:.trackers/pickman/issues/{id}/{id}.md` })
 	return string.match(doc, "\nstatus: (%a+)") or "?"
 end
 
@@ -145,7 +145,8 @@ local function claimFixture(): Claims
 	if claims then
 		return claims :: Claims
 	end
-	local f = trackerfix.new("f0459-guard-status", { ["z-nile/next"] = NEXT, [".models.toml"] = AGY_STATUS })
+	local f =
+		trackerfix.new("f0459-guard-status", { [".trackers/next"] = NEXT, [".models.toml"] = AGY_STATUS })
 	local wt = string.gsub(ok(f, f.main, { "worktree", "prep-guarded" }), "%s+$", "")
 	local id = string.match(
 		ok(f, wt, { "new", "issue", "f", "guarded", "--project", "pickman" }),
@@ -153,12 +154,12 @@ local function claimFixture(): Claims
 	) :: string
 	-- the capture is on origin/main: take away its idea gate there (a ticket with no idea: key is claimable)
 	fixture.git(f.other, { "pull", "-q", "origin", "main" })
-	local doc = `{f.other}/pickman/.tracker/issues/{id}/{id}.md`
+	local doc = `{f.other}/.trackers/pickman/issues/{id}/{id}.md`
 	fs.writeFile(doc, (string.gsub(fs.readFile(doc), "\nidea: [%w]+", "")))
 	-- a draft raft to claim (z-raft's `status <R-id> preparing`)
 	write(
 		f.other,
-		"pickman/.tracker/rafts/R0009/R0009.md",
+		".trackers/pickman/rafts/R0009/R0009.md",
 		"---\nid: R0009\ntype: feature\ntitle: Drafted\nslug: drafted\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-11-28\nstatus: new-quiet-copper-falcon\n---\n\n# R0009: Drafted\n"
 	)
 	fixture.git(f.other, { "add", "-A" })
@@ -178,7 +179,7 @@ local function raftFixture(): Raft
 	if rafted then
 		return rafted :: Raft
 	end
-	local f = trackerfix.new("f0459-guard-raft", { ["z-nile/next"] = NEXT, [".models.toml"] = AGY })
+	local f = trackerfix.new("f0459-guard-raft", { [".trackers/next"] = NEXT, [".models.toml"] = AGY })
 	fixture.git(f.main, { "remote", "remove", "origin" })
 	local function issue(slug: string): string
 		return string.match(
@@ -191,7 +192,7 @@ local function raftFixture(): Raft
 		ok(f, f.main, { "new", "raft", "feature", "layered", easy, normal, "--project", "pickman" }),
 		"(R%d%d%d%d)"
 	) :: string
-	local root = "pickman/.tracker"
+	local root = ".trackers/pickman"
 	local function ready(d: string, risk: string?)
 		local text = string.gsub(fs.readFile(`{f.main}/{d}`), "design: draft", "design: ready")
 		if risk then
@@ -315,7 +316,7 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 			local c = claimFixture()
 			ok(c.f, c.wt, { "status", c.id, "preparing" }, agy(c.f, WRITER))
 			-- z-design's order: design: ready and the Design are written before status prepared, and committed after it
-			local doc = `{c.wt}/pickman/.tracker/issues/{c.id}/{c.id}.md`
+			local doc = `{c.wt}/.trackers/pickman/issues/{c.id}/{c.id}.md`
 			fs.writeFile(
 				doc,
 				(string.gsub(fs.readFile(doc), "design: draft", "design: ready"))
@@ -366,7 +367,7 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 			t.expect(has(r.stderr, `./zn dispatch z-raft {c.raft} --cli agy`)).toBe(true)
 			fixture.git(c.f.main, { "fetch", "-q", "origin" })
 			local raftDoc =
-				fixture.git(c.f.main, { "show", `origin/main:pickman/.tracker/rafts/{c.raft}/{c.raft}.md` })
+				fixture.git(c.f.main, { "show", `origin/main:.trackers/pickman/rafts/{c.raft}/{c.raft}.md` })
 			t.expect(string.match(raftDoc, "\nstatus: (%a+)")).toBe("new")
 		end
 	)
@@ -439,7 +440,7 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 		"AC6: a commit that adds a final review's file passes, with --phase code-review, on the model the dispatcher recorded for it on any CLI",
 		function()
 			local r = raftFixture()
-			local review = `pickman/.tracker/rafts/active/{r.raft}/final-review-001.md`
+			local review = `.trackers/pickman/rafts/active/{r.raft}/final-review-001.md`
 			write(r.f.main, review, "# Review 001\n\nVerdict: approve\n")
 			local before = head(r.f.main)
 			local args = {
@@ -519,7 +520,7 @@ return t.spec("f0459 the lifecycle guard through its commands", function(it)
 			local r = raftFixture()
 			write(
 				r.f.main,
-				`pickman/.tracker/rafts/active/{r.raft}/final-refute-001.md`,
+				`.trackers/pickman/rafts/active/{r.raft}/final-refute-001.md`,
 				"- F1: fixed: x; consequences: none\n"
 			)
 			local refused = trackerfix.tr(

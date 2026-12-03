@@ -1,38 +1,47 @@
-# The projects in this repository (c0114). Each one keeps its issues and rafts in its own tracker root and gets a
-# board tab. A directory that is not listed here is not a project. Read by z-nile/engine/projects.luau; the publish
-# guard reads this file from origin/main only.
+# The projects in this repository (c0114, c0489). Each one keeps its issues and rafts in its own tracker root under
+# .trackers/<name>/ and gets a board tab. A directory that is not listed here is not a project. Read by
+# z-nile/engine/projects.luau; the publish guard reads this file from origin/main only.
 #   name: lowercase words joined by hyphens, unique
-#   root: "<name>/.tracker", or "tracker" (pickman's before c0120, now retired)
-# A project's home is the folder that holds its root (`<name>/`, c0120): its check.sh files and specs run there, and it
-# holds the project's tests/. The repository root belongs to no project. A command works in --project's project, else
-# in the one whose folder holds the directory ./zn runs in (c0114).
+#   root: ".trackers/<name>" (or retired "<name>/.tracker" / "tracker")
+# A project's home is `<name>/` (c0120): its check.sh files and specs run there, and it holds the project's tests/,
+# skills/, architecture.md and game-design.md. The repository root belongs to no project. A command works in
+# --project's project, else in the one whose home or tracker root holds the directory ./zn runs in (c0114, c0489).
 # `retired` lists roots that once held items and hold none now; history and the trail still read them.
-retired = ["tracker"]
+retired = [
+  "tracker",
+  "pickman/.tracker",
+  "z-nile/.tracker",
+  "arcade/.tracker",
+  "portal/.tracker",
+  "snake/.tracker",
+  "invaders/.tracker",
+  "asteroids/.tracker",
+]
 
 [[project]]
 name = "pickman"
-root = "pickman/.tracker"
+root = ".trackers/pickman"
 
 [[project]]
 name = "z-nile"
-root = "z-nile/.tracker"
+root = ".trackers/z-nile"
 
 [[project]]
 name = "arcade"
-root = "arcade/.tracker"
+root = ".trackers/arcade"
 
 [[project]]
 name = "portal"
-root = "portal/.tracker"
+root = ".trackers/portal"
 
 [[project]]
 name = "snake"
-root = "snake/.tracker"
+root = ".trackers/snake"
 
 [[project]]
 name = "invaders"
-root = "invaders/.tracker"
+root = ".trackers/invaders"
 
 [[project]]
 name = "asteroids"
-root = "asteroids/.tracker"
+root = ".trackers/asteroids"

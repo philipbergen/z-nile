@@ -232,16 +232,16 @@ end
 function restackfix.setup(name: string)
 	local seed: { [string]: string } = {
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-		["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
-		["pickman/.tracker/rafts/R0010/R0010.md"] = `---\nid: R0010\ntype: chore\ntitle: stack\nslug: stack\nsingle: false\nissues: [c0010, c0020, c0030]\ndesign: ready\ncreated: 2026-10-06\nstatus: {PREPARED}\n---\n\n# R0010\n\n## Order & dependencies\nc0010\nc0020\nc0030\n`,
-		["pickman/.tracker/rafts/R0010/check.sh"] = HEAD .. 'check "AC1: ok" true\nfinish\n',
+		["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+		[".trackers/pickman/rafts/R0010/R0010.md"] = `---\nid: R0010\ntype: chore\ntitle: stack\nslug: stack\nsingle: false\nissues: [c0010, c0020, c0030]\ndesign: ready\ncreated: 2026-10-06\nstatus: {PREPARED}\n---\n\n# R0010\n\n## Order & dependencies\nc0010\nc0020\nc0030\n`,
+		[".trackers/pickman/rafts/R0010/check.sh"] = HEAD .. 'check "AC1: ok" true\nfinish\n',
 	}
 	for n, id in { "c0010", "c0020", "c0030" } do
 		local title = ({ c0010 = "alpha", c0020 = "beta", c0030 = "gamma" } :: { [string]: string })[id]
-		seed[`pickman/.tracker/issues/{id}/{id}.md`] =
+		seed[`.trackers/pickman/issues/{id}/{id}.md`] =
 			`---\nid: {id}\ntype: chore\ntitle: {title}\nslug: {id}\nraft: R0010\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-06\nstatus: {PREPARED}\n---\n\n# {id}\n\n{CAPTURED}`
-		seed[`pickman/.tracker/issues/{id}/check.sh`] = poisonCheck(n)
-		seed[`pickman/.tracker/issues/{id}/acceptance/.gitkeep`] = ""
+		seed[`.trackers/pickman/issues/{id}/check.sh`] = poisonCheck(n)
+		seed[`.trackers/pickman/issues/{id}/acceptance/.gitkeep`] = ""
 	end
 	local f = trackerfix.new(name, seed)
 	local bin = `{f.base}/bin`

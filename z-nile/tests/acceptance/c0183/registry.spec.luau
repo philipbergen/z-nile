@@ -33,13 +33,13 @@ return t.spec("c0183 the arcade's projects are registered", function(it)
 			if not i then
 				error(`{n} is not registered`)
 			end
-			t.expect(r.projects[i]).toEqual({ name = n, root = `{n}/.tracker`, home = n })
+			t.expect(r.projects[i]).toEqual({ name = n, root = `.trackers/{n}`, home = n })
 			if i <= last then
 				error(`{n} is registered out of order`)
 			end
 			last = i
 		end
-		t.expect(r.retired).toEqual({ "tracker" })
+		t.expect(r.retired[1]).toBe("tracker")
 	end)
 
 	it(
@@ -58,7 +58,7 @@ return t.spec("c0183 the arcade's projects are registered", function(it)
 	it("AC1: every new root is tracked with issues/active and rafts/active kept by a .gitkeep", function()
 		for _, n in NEW do
 			for _, keep in { "issues/active/.gitkeep", "rafts/active/.gitkeep" } do
-				local path = `{n}/.tracker/{keep}`
+				local path = `.trackers/{n}/{keep}`
 				local r = process.exec("git", { "ls-files", "--error-unmatch", "--", path }, { cwd = TOP })
 				if not r.ok then
 					error(`{path} is not tracked`)

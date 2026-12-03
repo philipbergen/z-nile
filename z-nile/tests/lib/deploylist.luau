@@ -12,7 +12,7 @@ function deploylist.ignored(top: string): { string }
 	for _, r in projects.roots(projects.load(top)) do
 		table.insert(out, `{r}/**`)
 	end
-	table.insert(out, "z-nile/next")
+	table.insert(out, ".trackers/next")
 	return out
 end
 

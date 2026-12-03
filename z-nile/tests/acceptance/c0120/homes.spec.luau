@@ -15,8 +15,8 @@ local trackerfix = require("@tests/lib/trackerfix")
 local TOP = (
 	string.gsub(require("@lune/process").exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", "")
 )
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 local SOURCE = 'HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"\n'
 	.. 'source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 -- records where it ran, then checks a pathspec of its project and that a promoted-spec path resolves
@@ -72,35 +72,35 @@ return t.spec("c0120 checks run from their project's home", function(it)
 			["z-nile/scripts/tracker.sh"] = fs.readFile(`{TOP}/z-nile/scripts/tracker.sh`),
 			["pickman/from-home.sh"] = 'cd "$(dirname "$0")" || exit 1\nexec bash "$@"\n',
 			["pickman/src/server/Main.server.luau"] = "--!strict\nreturn nil\n",
-			["pickman/.tracker/issues/f0010/f0010.md"] = doc("f0010", "feature", "raft: R0010\n"),
-			["pickman/.tracker/issues/f0010/check.sh"] = PICKMAN_CHECK,
-			["pickman/.tracker/issues/f0010/acceptance/.gitkeep"] = "",
-			["pickman/.tracker/rafts/R0010/R0010.md"] = doc(
+			[".trackers/pickman/issues/f0010/f0010.md"] = doc("f0010", "feature", "raft: R0010\n"),
+			[".trackers/pickman/issues/f0010/check.sh"] = PICKMAN_CHECK,
+			[".trackers/pickman/issues/f0010/acceptance/.gitkeep"] = "",
+			[".trackers/pickman/rafts/R0010/R0010.md"] = doc(
 				"R0010",
 				"feature",
 				"issues: [f0010]\nsingle: true\n"
 			),
-			["pickman/.tracker/rafts/R0010/check.sh"] = RAFT_CHECK,
-			["z-nile/.tracker/issues/c0020/c0020.md"] = doc("c0020", "chore", "raft: \n"),
-			["z-nile/.tracker/issues/c0020/check.sh"] = ZNILE_CHECK,
+			[".trackers/pickman/rafts/R0010/check.sh"] = RAFT_CHECK,
+			[".trackers/z-nile/issues/c0020/c0020.md"] = doc("c0020", "chore", "raft: \n"),
+			[".trackers/z-nile/issues/c0020/check.sh"] = ZNILE_CHECK,
 			["other/.tracker/issues/c0030/check.sh"] = ZNILE_CHECK,
 			-- for `ready`: the ignore rules, pickman's architecture map, a z-nile raft, and the inlined skills
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`) .. "where.txt\nceiling.txt\n",
 			-- sources a pickman check.sh instead of running it (F6): ac.sh must refuse
 			["pickman/source-it.sh"] = '. "$(bash scripts/tracker.sh find f0010)/check.sh"\necho "sourced and went on"\n',
-			["pickman/.tracker/architecture.md"] = "# Architecture\n\nARCH-MARKER pickman's map\n",
-			["z-nile/.tracker/issues/c0021/c0021.md"] = doc("c0021", "chore", "raft: R0020\n"),
-			["z-nile/.tracker/issues/c0021/check.sh"] = ZNILE_CHECK,
-			["z-nile/.tracker/rafts/R0020/R0020.md"] = doc(
+			["pickman/architecture.md"] = "# Architecture\n\nARCH-MARKER pickman's map\n",
+			[".trackers/z-nile/issues/c0021/c0021.md"] = doc("c0021", "chore", "raft: R0020\n"),
+			[".trackers/z-nile/issues/c0021/check.sh"] = ZNILE_CHECK,
+			[".trackers/z-nile/rafts/R0020/R0020.md"] = doc(
 				"R0020",
 				"chore",
 				"issues: [c0021]\nsingle: true\n"
 			),
-			["z-nile/.tracker/rafts/R0020/check.sh"] = ZNILE_CHECK,
+			[".trackers/z-nile/rafts/R0020/check.sh"] = ZNILE_CHECK,
 		}
 		-- the prompt's skills come with the copied tooling (z-nile/skills, c0115)
 		for _, state in { "issues/active", "issues/done", "rafts/active", "rafts/done" } do
-			seed[`pickman/.tracker/{state}/.gitkeep`] = ""
+			seed[`.trackers/pickman/{state}/.gitkeep`] = ""
 		end
 		f = trackerfix.new("c0120-homes", seed)
 		-- seeds are written as plain files: the forwarder is executable in the repository (mode 100755)
@@ -114,7 +114,7 @@ return t.spec("c0120 checks run from their project's home", function(it)
 		t.expect(r.ok).toBe(true)
 		t.expect(has(r.stdout, "PASS  AC1: the server adapters are untouched")).toBe(true)
 		t.expect(has(r.stdout, "PASS  AC2: its own spec folder is found from here")).toBe(true)
-		local where = fs.readFile(at("pickman/.tracker/issues/f0010/where.txt"))
+		local where = fs.readFile(at(".trackers/pickman/issues/f0010/where.txt"))
 		local root = fixture.physical(f.main) :: string
 		t.expect(where).toBe(`{root}/pickman\n{root}\n`)
 	end)
@@ -127,7 +127,7 @@ return t.spec("c0120 checks run from their project's home", function(it)
 			t.expect(has(r.stdout, "PASS  AC4: no repository in its .cache itself")).toBe(true)
 			local root = fixture.physical(f.main) :: string
 			local ceiling = ":"
-				.. (string.gsub(fs.readFile(at("pickman/.tracker/issues/f0010/ceiling.txt")), "%s+$", ""))
+				.. (string.gsub(fs.readFile(at(".trackers/pickman/issues/f0010/ceiling.txt")), "%s+$", ""))
 				.. ":"
 			t.expect(has(ceiling, `:{root}/.cache:`)).toBe(true)
 			t.expect(has(ceiling, `:{root}/pickman/.cache:`)).toBe(true)
@@ -174,13 +174,13 @@ return t.spec("c0120 checks run from their project's home", function(it)
 			local r = fixture.exec(
 				f.main,
 				"bash",
-				{ "pickman/.tracker/issues/f0010/check.sh" },
+				{ ".trackers/pickman/issues/f0010/check.sh" },
 				{ env = NO_JAIL }
 			)
 			local inJail = fixture.exec(
 				f.main,
 				"bash",
-				{ "pickman/.tracker/issues/f0010/check.sh" },
+				{ ".trackers/pickman/issues/f0010/check.sh" },
 				{ env = markers() }
 			)
 			local written = fs.readDir(away)
@@ -208,7 +208,7 @@ return t.spec("c0120 checks run from their project's home", function(it)
 			local linked = fixture.exec(
 				f.main,
 				"bash",
-				{ "pickman/.tracker/issues/f0010/check.sh" },
+				{ ".trackers/pickman/issues/f0010/check.sh" },
 				{ env = NO_JAIL }
 			)
 			local written = fs.readDir(away)
@@ -217,7 +217,7 @@ return t.spec("c0120 checks run from their project's home", function(it)
 			local folder = fixture.exec(
 				f.main,
 				"bash",
-				{ "pickman/.tracker/issues/f0010/check.sh" },
+				{ ".trackers/pickman/issues/f0010/check.sh" },
 				{ env = markers() }
 			)
 			fs.removeDir(at(".cache/.git"))
@@ -234,20 +234,20 @@ return t.spec("c0120 checks run from their project's home", function(it)
 	it(
 		"in the jail, a home sentinel the write is refused for leaves the ceiling and every guard as the root's",
 		function()
-			local probe = "pickman/.tracker/issues/f0010/probe/check.sh"
-			fs.writeDir(at("pickman/.tracker/issues/f0010/probe"))
+			local probe = ".trackers/pickman/issues/f0010/probe/check.sh"
+			fs.writeDir(at(".trackers/pickman/issues/f0010/probe"))
 			fs.writeFile(at(probe), PROBE_CHECK)
-			fs.writeDir(at("z-nile/.tracker/issues/c0020/probe"))
-			fs.writeFile(at("z-nile/.tracker/issues/c0020/probe/check.sh"), PROBE_CHECK)
+			fs.writeDir(at(".trackers/z-nile/issues/c0020/probe"))
+			fs.writeFile(at(".trackers/z-nile/issues/c0020/probe/check.sh"), PROBE_CHECK)
 			-- the root's guards, as a z-nile check.sh sees them
 			local rootRun = fixture.exec(
 				f.main,
 				"bash",
-				{ "z-nile/.tracker/issues/c0020/probe/check.sh" },
+				{ ".trackers/z-nile/issues/c0020/probe/check.sh" },
 				{ env = markers() }
 			)
 			local rootSeen =
-				string.split(fs.readFile(at("z-nile/.tracker/issues/c0020/probe/guards.txt")), "\n")
+				string.split(fs.readFile(at(".trackers/z-nile/issues/c0020/probe/guards.txt")), "\n")
 			-- a home .cache with no sentinel that refuses writes
 			lockHomeCache()
 			local r = fixture.exec(f.main, "bash", { probe }, { env = markers() })
@@ -262,9 +262,10 @@ return t.spec("c0120 checks run from their project's home", function(it)
 				{ env = markers(`{fixture.physical(f.main)}/pickman`) }
 			)
 			fixture.exec(f.main, "chmod", { "755", "pickman/.cache" })
-			local seen = string.split(fs.readFile(at("pickman/.tracker/issues/f0010/probe/guards.txt")), "\n")
-			fs.removeDir(at("pickman/.tracker/issues/f0010/probe"))
-			fs.removeDir(at("z-nile/.tracker/issues/c0020/probe"))
+			local seen =
+				string.split(fs.readFile(at(".trackers/pickman/issues/f0010/probe/guards.txt")), "\n")
+			fs.removeDir(at(".trackers/pickman/issues/f0010/probe"))
+			fs.removeDir(at(".trackers/z-nile/issues/c0020/probe"))
 			t.expect(rootRun.ok).toBe(true)
 			t.expect(r.ok).toBe(true)
 			t.expect(has(r.stderr, "the jail refused")).toBe(true)
@@ -354,7 +355,7 @@ return t.spec("c0120 checks run from their project's home", function(it)
 	it("a z-nile item's check.sh runs from z-nile/, its project's home, which is fenced too", function()
 		t.expect(trackerfix.tr(f, f.main, { "check", "c0020" }).ok).toBe(true)
 		local root = fixture.physical(f.main) :: string
-		local seen = string.split(fs.readFile(at("z-nile/.tracker/issues/c0020/where.txt")), "\n")
+		local seen = string.split(fs.readFile(at(".trackers/z-nile/issues/c0020/where.txt")), "\n")
 		t.expect(seen[1]).toBe(`{root}/z-nile`)
 		t.expect(has(":" .. seen[2] .. ":", `:{root}/z-nile/.cache:`)).toBe(true)
 		t.expect(fs.isFile(at("z-nile/.cache/.git"))).toBe(true)
@@ -386,15 +387,15 @@ return t.spec("c0120 checks run from their project's home", function(it)
 	end)
 
 	it("find and members print paths from the folder ./zn was run in", function()
-		t.expect(trackerfix.trOk(f, f.main, { "find", "f0010" })).toBe("pickman/.tracker/issues/f0010")
-		t.expect(trackerfix.trOk(f, f.main, { "members", "R0010" })).toBe("pickman/.tracker/issues/f0010")
+		t.expect(trackerfix.trOk(f, f.main, { "find", "f0010" })).toBe(".trackers/pickman/issues/f0010")
+		t.expect(trackerfix.trOk(f, f.main, { "members", "R0010" })).toBe(".trackers/pickman/issues/f0010")
 		local found = fromHome({ "scripts/tracker.sh", "find", "f0010" })
 		t.expect(found.ok).toBe(true)
-		t.expect(found.stdout).toBe(".tracker/issues/f0010\n")
+		t.expect(found.stdout).toBe("../.trackers/pickman/issues/f0010\n")
 		t.expect(fromHome({ "scripts/tracker.sh", "members", "R0010" }).stdout)
-			.toBe(".tracker/issues/f0010\n")
+			.toBe("../.trackers/pickman/issues/f0010\n")
 		t.expect(fromHome({ "scripts/tracker.sh", "find", "c0020" }).stdout)
-			.toBe("../z-nile/.tracker/issues/c0020\n")
+			.toBe("../.trackers/z-nile/issues/c0020\n")
 	end)
 
 	it("a check.sh under a .tracker/ folder that no project's root holds refuses to run", function()
@@ -411,17 +412,16 @@ return t.spec("c0120 checks run from their project's home", function(it)
 			if not r.ok then
 				error(r.stderr .. r.stdout)
 			end
-			local prompt = fs.readFile(at("pickman/.tracker/rafts/active/R0010/prompt.md"))
-			t.expect(has(prompt, "Read `pickman/.tracker/architecture.md` before you change a dependency."))
-				.toBe(true)
+			local prompt = fs.readFile(at(".trackers/pickman/rafts/active/R0010/prompt.md"))
+			t.expect(has(prompt, "Read `pickman/architecture.md` before you change a dependency.")).toBe(true)
 			t.expect(has(prompt, "ARCH-MARKER pickman's map")).toBe(false)
-			t.expect(has(prompt, "pickman/.tracker/issues/active/f0010/f0010.md")).toBe(true)
+			t.expect(has(prompt, ".trackers/pickman/issues/active/f0010/f0010.md")).toBe(true)
 			local z = trackerfix.tr(f, f.main, { "ready", "R0020" })
 			if not z.ok then
 				error(z.stderr .. z.stdout)
 			end
-			local zp = fs.readFile(at("z-nile/.tracker/rafts/active/R0020/prompt.md"))
-			t.expect(has(zp, "(z-nile/.tracker has no architecture.md: this project has none)")).toBe(true)
+			local zp = fs.readFile(at(".trackers/z-nile/rafts/active/R0020/prompt.md"))
+			t.expect(has(zp, "(z-nile has no architecture.md: this project has none)")).toBe(true)
 			t.expect(has(zp, "ARCH-MARKER")).toBe(false)
 			-- the prompts are ignored files: the main checkout stays clean
 			t.expect(fixture.git(f.main, { "status", "--porcelain" })).toBe("")
@@ -433,7 +433,7 @@ return t.spec("c0120 checks run from their project's home", function(it)
 		function()
 			local good = fs.readFile(at("z-nile/projects.toml"))
 			fs.writeFile(at("z-nile/projects.toml"), "this is = not [ toml\n")
-			local r = fixture.exec(f.main, "bash", { "pickman/.tracker/issues/active/f0010/check.sh" }) -- readied above
+			local r = fixture.exec(f.main, "bash", { ".trackers/pickman/issues/active/f0010/check.sh" }) -- readied above
 			fs.writeFile(at("z-nile/projects.toml"), good)
 			t.expect(r.ok).toBe(false)
 			-- refused by the fence for the registry (it reads the homes from it first, code review 005 F2) or by ac.sh's

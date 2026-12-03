@@ -140,7 +140,7 @@ local PAD_DIR = "tests/acceptance/f0146"
 local function checkRuns(dir: string, file: string): boolean
 	local id = string.match(dir, "[^/]+$")
 	assert(id, "no id in " .. dir)
-	local text = fs.readFile(".tracker/issues/done/" .. id .. "/check.sh")
+	local text = fs.readFile("../.trackers/pickman/issues/done/" .. id .. "/check.sh")
 	for line in string.gmatch(text, "[^\n]+") do
 		if string.sub(line, 1, 7) == 'check "' and string.find(line, `"$A/{file}"`, 1, true) then
 			return true

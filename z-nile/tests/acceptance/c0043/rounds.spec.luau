@@ -54,23 +54,23 @@ local function sandbox(): string
 	local second =
 		"# Review 001\n\n### F1 [low] x\nWhere: a\nEvidence: b\nCritique: c\nConsequences: none\nRecommendation: d\n\nVerdict: approve\n"
 	-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-	write(`{SB}/pickman/.tracker/rafts/R0010/R0010.md`, string.format(front, "R0010", "R0010"))
-	write(`{SB}/pickman/.tracker/rafts/R0010/design-review-001.md`, classic)
-	write(`{SB}/pickman/.tracker/rafts/R0020/R0020.md`, string.format(front, "R0020", "R0020")) -- no reviews yet
-	write(`{SB}/pickman/.tracker/rafts/R0030/R0030.md`, string.format(front, "R0030", "R0030"))
-	write(`{SB}/pickman/.tracker/rafts/R0030/design-review-001.md`, second)
-	write(`{SB}/pickman/.tracker/rafts/R0030/design-review-002.md`, second)
-	write(`{SB}/pickman/.tracker/rafts/R0030/design-refute-001.md`, "- F1: fixed: x; consequences: none\n")
-	write(`{SB}/pickman/.tracker/rafts/R0030/review-001.md`, second)
+	write(`{SB}/.trackers/pickman/rafts/R0010/R0010.md`, string.format(front, "R0010", "R0010"))
+	write(`{SB}/.trackers/pickman/rafts/R0010/design-review-001.md`, classic)
+	write(`{SB}/.trackers/pickman/rafts/R0020/R0020.md`, string.format(front, "R0020", "R0020")) -- no reviews yet
+	write(`{SB}/.trackers/pickman/rafts/R0030/R0030.md`, string.format(front, "R0030", "R0030"))
+	write(`{SB}/.trackers/pickman/rafts/R0030/design-review-001.md`, second)
+	write(`{SB}/.trackers/pickman/rafts/R0030/design-review-002.md`, second)
+	write(`{SB}/.trackers/pickman/rafts/R0030/design-refute-001.md`, "- F1: fixed: x; consequences: none\n")
+	write(`{SB}/.trackers/pickman/rafts/R0030/review-001.md`, second)
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 	-- c0116 override: a member issue's design reviews roll up to its raft; its code reviews are not counted
 	write(
-		`{SB}/pickman/.tracker/issues/c0010/c0010.md`,
+		`{SB}/.trackers/pickman/issues/c0010/c0010.md`,
 		"---\nid: c0010\ntype: chore\ntitle: X\nslug: x\nraft: R0030\n---\n\n# c0010\n"
 	)
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-	write(`{SB}/pickman/.tracker/issues/c0010/design-review-001.md`, second)
-	write(`{SB}/pickman/.tracker/issues/c0010/review-001.md`, second)
+	write(`{SB}/.trackers/pickman/issues/c0010/design-review-001.md`, second)
+	write(`{SB}/.trackers/pickman/issues/c0010/review-001.md`, second)
 	return SB
 end
 

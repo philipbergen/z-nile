@@ -24,11 +24,11 @@ local FAST_PROJECTS = table.concat({
 	"",
 	"[[project]]",
 	'name = "pickman"',
-	'root = "pickman/.tracker"',
+	'root = ".trackers/pickman"',
 	"",
 	"[[project]]",
 	'name = "z-nile"',
-	'root = "z-nile/.tracker"',
+	'root = ".trackers/z-nile"',
 	"",
 }, "\n")
 
@@ -85,7 +85,7 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 		finalReview = "none",
 		trace = true,
 		traceOk = false,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		codeMax = 2,
 		finalMax = 2,
 	}
@@ -98,7 +98,7 @@ end
 local function issue(id: string, over: { [string]: any }?): work.IssueFact
 	local i: work.IssueFact = {
 		id = id,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		status = "prepared",
 		raft = "",
 		designReady = true,
@@ -187,7 +187,7 @@ local function build(
 	local seed: { [string]: string } = {
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 		["z-nile/projects.toml"] = FAST_PROJECTS,
-		["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+		["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
 		["pickman/src/untouched.luau"] = "--!strict\nreturn { untouched = true }\n",
 		["pickman/tests/unit/unrun.spec.luau"] = ALPHA_SPEC,
 		["pickman/tests/unit/unrun.watch.txt"] = "pickman/src/untouched.luau\n",
@@ -210,9 +210,9 @@ local function build(
 		process.exec("cp", { "-R", `{TOP}/{rel}`, `{f.main}/{rel}` })
 	end
 	for id, text in tickets do
-		write(f.main, `pickman/.tracker/issues/{id}/{id}.md`, text)
-		write(f.main, `pickman/.tracker/issues/{id}/check.sh`, CHECK)
-		write(f.main, `pickman/.tracker/issues/{id}/acceptance/.gitkeep`, "")
+		write(f.main, `.trackers/pickman/issues/{id}/{id}.md`, text)
+		write(f.main, `.trackers/pickman/issues/{id}/check.sh`, CHECK)
+		write(f.main, `.trackers/pickman/issues/{id}/acceptance/.gitkeep`, "")
 	end
 	for path, text in (extra or {}) :: { [string]: string } do
 		write(f.main, path, text)
@@ -303,7 +303,7 @@ local function start(
 	-- the raft's own check.sh runs the project's whole gate (needs the network); the fixture's stands in for it
 	write(
 		wt,
-		`pickman/.tracker/rafts/active/{rid}/check.sh`,
+		`.trackers/pickman/rafts/active/{rid}/check.sh`,
 		'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 			.. `check "RC0: the module exists" test -f "$ZN_ROOT/pickman/src/alpha.luau"\nfinish\n`
 	)
@@ -434,7 +434,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 				"10\t5\tz-nile/engine/a.luau",
 				"100\t0\tz-nile/tests/tooling/a.spec.luau",
 				"40\t0\tz-nile/tests/tooling/a.watch.txt",
-				"30\t30\tz-nile/.tracker/issues/c0001/c0001.md",
+				"30\t30\t.trackers/z-nile/issues/c0001/c0001.md",
 				"7\t3\tpickman/src/b.luau",
 				"20\t0\tz-nile/tests/lib/helper.luau",
 				"4\t1\tz-nile/tests/lib/runner2.luau",
@@ -465,7 +465,10 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			end
 			-- the ticket's own sequestered specs sit in the tracker: never an acceptance path
 			t.expect(
-				select(2, light.judgeDiff("9\t0\tz-nile/.tracker/issues/active/c0001/acceptance/a.spec.luau"))
+				select(
+					2,
+					light.judgeDiff("9\t0\t.trackers/z-nile/issues/active/c0001/acceptance/a.spec.luau")
+				)
 			)
 				.toBe(nil)
 		end
@@ -687,20 +690,20 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			local sha = string.match(readied, `(%x+) tracker: ready {rid} c0010`) :: string
 			t.expect(sha ~= nil).toBe(true)
 			local files = git(f.main, { "show", "--name-status", "--format=", sha })
-			t.expect(has(files, `A\tpickman/.tracker/rafts/active/{rid}/{rid}.md`)).toBe(true)
-			t.expect(has(files, `A\tpickman/.tracker/rafts/active/{rid}/check.sh`)).toBe(true)
-			t.expect(has(files, "pickman/.tracker/issues/active/c0010/c0010.md")).toBe(true)
+			t.expect(has(files, `A\t.trackers/pickman/rafts/active/{rid}/{rid}.md`)).toBe(true)
+			t.expect(has(files, `A\t.trackers/pickman/rafts/active/{rid}/check.sh`)).toBe(true)
+			t.expect(has(files, ".trackers/pickman/issues/active/c0010/c0010.md")).toBe(true)
 			for line in string.gmatch(files, "[^\n]+") do
-				t.expect(has(line, ".tracker/") or has(line, "z-nile/next")).toBe(true)
+				t.expect(has(line, ".trackers/") or has(line, ".tracker/")).toBe(true)
 			end
 			local body = git(f.main, { "log", "-1", "--format=%B", sha })
 			t.expect(has(body, "Lands: approved")).toBe(true)
 			t.expect(has(body, "Light: true")).toBe(true)
-			local raftDoc = git(f.main, { "show", `{sha}:pickman/.tracker/rafts/active/{rid}/{rid}.md` })
+			local raftDoc = git(f.main, { "show", `{sha}:.trackers/pickman/rafts/active/{rid}/{rid}.md` })
 			t.expect(has(raftDoc, "single: true")).toBe(true)
 			t.expect(has(raftDoc, "issues: [c0010]")).toBe(true)
 			t.expect(has(raftDoc, "design: ready")).toBe(true)
-			local issueDoc = git(f.main, { "show", `{sha}:pickman/.tracker/issues/active/c0010/c0010.md` })
+			local issueDoc = git(f.main, { "show", `{sha}:.trackers/pickman/issues/active/c0010/c0010.md` })
 			t.expect(has(issueDoc, `raft: {rid}`)).toBe(true)
 			-- the walk, on the readied raft: no code review before trace
 			local topSha = git(wt, { "rev-parse", "HEAD" })
@@ -709,7 +712,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(has(asked.stdout, "review-001")).toBe(false)
 
 			-- F3 (c0458): a layer that edits the ticket's risk to normal lapses to nothing: the walk still answers trace
-			local docFile = `{wt}/pickman/.tracker/issues/active/c0010/c0010.md`
+			local docFile = `{wt}/.trackers/pickman/issues/active/c0010/c0010.md`
 			local original = fs.readFile(docFile)
 			fs.writeFile(docFile, (string.gsub(original, "risk: easy", "risk: normal")))
 			git(wt, { "commit", "-qam", "edit risk" })
@@ -721,9 +724,9 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 
 			local skeleton = ok({ "trace", rid })
 			t.expect(has(skeleton, `Commit: {topSha}`)).toBe(true)
-			local doc = "pickman/.tracker/issues/active/c0010/c0010.md"
-			local check = "pickman/.tracker/issues/active/c0010/check.sh"
-			local tracePath = `pickman/.tracker/rafts/active/{rid}/trace.md`
+			local doc = ".trackers/pickman/issues/active/c0010/c0010.md"
+			local check = ".trackers/pickman/issues/active/c0010/check.sh"
+			local tracePath = `.trackers/pickman/rafts/active/{rid}/trace.md`
 			local lineOf = 0
 			local n = 0
 			for line in string.gmatch(issueDoc, "([^\n]*)\n") do
@@ -771,7 +774,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(has(early.stderr, "no final-review-NNN.md")).toBe(true)
 			write(
 				wt,
-				`pickman/.tracker/rafts/active/{rid}/final-review-001.md`,
+				`.trackers/pickman/rafts/active/{rid}/final-review-001.md`,
 				`# Review 001: {rid} (final mode)\n\nVerdict: approve\n`
 			)
 			git(wt, { "add", "-A" })
@@ -783,15 +786,15 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			-- the end state: done/, one pull-request-shaped branch, no rafting commit, no review-NNN.md, the raft single
 			git(f.main, { "fetch", "-q", "origin" })
 			local tree = git(f.main, { "ls-tree", "-r", "--name-only", "origin/main" })
-			t.expect(has(tree, `pickman/.tracker/rafts/done/{rid}/{rid}.md`)).toBe(true)
-			t.expect(has(tree, "pickman/.tracker/issues/done/c0010/c0010.md")).toBe(true)
+			t.expect(has(tree, `.trackers/pickman/rafts/done/{rid}/{rid}.md`)).toBe(true)
+			t.expect(has(tree, ".trackers/pickman/issues/done/c0010/c0010.md")).toBe(true)
 			t.expect(has(tree, `rafts/done/{rid}/final-review-001.md`)).toBe(true)
 			for line in string.gmatch(tree, "[^\n]+") do
 				t.expect(string.match(line, "/review%-%d+%.md$")).toBe(nil)
 			end
 			t.expect(
 				has(
-					git(f.main, { "show", `origin/main:pickman/.tracker/rafts/done/{rid}/{rid}.md` }),
+					git(f.main, { "show", `origin/main:.trackers/pickman/rafts/done/{rid}/{rid}.md` }),
 					"single: true"
 				)
 			).toBe(true)
@@ -801,8 +804,8 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(#branches(f)).toBe(1)
 			t.expect(string.match(branches(f)[1], `^{rid}/1/c0010$`) ~= nil).toBe(true)
 			-- the other two tickets were never touched
-			t.expect(has(tree, "pickman/.tracker/issues/c0020/c0020.md")).toBe(true)
-			t.expect(has(tree, "pickman/.tracker/issues/c0030/c0030.md")).toBe(true)
+			t.expect(has(tree, ".trackers/pickman/issues/c0020/c0020.md")).toBe(true)
+			t.expect(has(tree, ".trackers/pickman/issues/c0030/c0030.md")).toBe(true)
 			local audited = mainOk({ "work", "next", "c0020" })
 			t.expect(has(audited, "c0020")).toBe(true)
 		end
@@ -816,7 +819,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 		local said = mainOk({ "ready", "c0010" })
 		local rid = string.match(said, "readied (R%d+)") :: string
 		git(f.main, { "fetch", "-q", "origin" })
-		local doc = git(f.main, { "show", `origin/main:pickman/.tracker/rafts/active/{rid}/{rid}.md` })
+		local doc = git(f.main, { "show", `origin/main:.trackers/pickman/rafts/active/{rid}/{rid}.md` })
 		t.expect(has(doc, "\ntributary: worker\n")).toBe(true)
 	end)
 
@@ -836,7 +839,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(has(reready, "Lands: approved")).toBe(true)
 			t.expect(
 				has(
-					git(f.main, { "show", `origin/main:pickman/.tracker/rafts/active/{rid}/{rid}.md` }),
+					git(f.main, { "show", `origin/main:.trackers/pickman/rafts/active/{rid}/{rid}.md` }),
 					"light: true"
 				)
 			).toBe(true)
@@ -851,7 +854,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(has(told.stdout, `{rid} was readied as light and is not light at its tip`)).toBe(true)
 			t.expect(has(told.stdout, "over the bound of 150")).toBe(true)
 			-- R0159 final-review-002 F2: with its trace skeleton committed the walk is at the final review, and says the same
-			write(wt, `pickman/.tracker/rafts/active/{rid}/trace.md`, "# trace\n")
+			write(wt, `.trackers/pickman/rafts/active/{rid}/trace.md`, "# trace\n")
 			git(wt, { "add", "-A" })
 			git(wt, { "commit", "-qm", "trace skeleton" })
 			git(wt, { "push", "-q" })
@@ -859,8 +862,8 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(has(atFinal.stdout, `{rid}: final-review`)).toBe(true)
 			t.expect(has(atFinal.stdout, "was readied as light")).toBe(true)
 			t.expect(has(atFinal.stdout, "over the bound of 150")).toBe(true)
-			local docPath = wt .. "/pickman/.tracker/issues/active/c0010/c0010.md"
-			local finalPath = `pickman/.tracker/rafts/active/{rid}/final-review-001.md`
+			local docPath = wt .. "/.trackers/pickman/issues/active/c0010/c0010.md"
+			local finalPath = `.trackers/pickman/rafts/active/{rid}/final-review-001.md`
 			write(wt, finalPath, `# Review 001: {rid} (final mode)\n\nVerdict: approve\n`)
 			local function commit(msg: string)
 				git(wt, { "add", "-A" })
@@ -927,8 +930,8 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 				c0040 = ticket("c0040", "risk: easy", "Overrides: none", { raft = "R0040" }),
 			}, {
 				[".models.toml"] = sameModelToml(),
-				["pickman/.tracker/rafts/R0040/R0040.md"] = plainRaft,
-				["pickman/.tracker/rafts/R0040/check.sh"] = CHECK,
+				[".trackers/pickman/rafts/R0040/R0040.md"] = plainRaft,
+				[".trackers/pickman/rafts/R0040/check.sh"] = CHECK,
 				-- c0458: an easy ticket off the light path needs no design review: ready accepts it without one
 			})
 			local rid, _, zn = start(f, env, "c0040", 3, { raft = "R0040" })
@@ -980,9 +983,9 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 				c0019 = ticket("c0019", "risk: easy", guard),
 				c0099 = ticket("c0099", "", guard),
 			}, {
-				["pickman/.tracker/rafts/R0007/R0007.md"] = listing,
-				["pickman/.tracker/rafts/R0007/check.sh"] = CHECK,
-				["pickman/.tracker/issues/c0018/check.sh"] = "#!/usr/bin/env bash\nfinish\n",
+				[".trackers/pickman/rafts/R0007/R0007.md"] = listing,
+				[".trackers/pickman/rafts/R0007/check.sh"] = CHECK,
+				[".trackers/pickman/issues/c0018/check.sh"] = "#!/usr/bin/env bash\nfinish\n",
 			})
 			local zn = runner(f, f.main, env)
 			local before = git(f.main, { "rev-parse", "origin/main" })
@@ -1188,7 +1191,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 		t.expect((light.judgeDiff("900\t0\tpickman/src/evil.spec.luau"))).toBe(900)
 		t.expect((light.judgeDiff("900\t0\tz-nile/tests/tooling/ok.spec.luau"))).toBe(0)
 		t.expect((light.judgeDiff("900\t0\tpickman/tests/unit/ok.spec.luau"))).toBe(0)
-		t.expect((light.judgeDiff("900\t0\tz-nile/.tracker/issues/active/c0001/acceptance/a.spec.luau")))
+		t.expect((light.judgeDiff("900\t0\t.trackers/z-nile/issues/active/c0001/acceptance/a.spec.luau")))
 			.toBe(0)
 	end)
 
@@ -1265,7 +1268,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			local rid, wt, zn, ok = start(f, env, "c0010", 3)
 			write(
 				wt,
-				`pickman/.tracker/rafts/active/{rid}/final-review-001.md`,
+				`.trackers/pickman/rafts/active/{rid}/final-review-001.md`,
 				`# Review 001: {rid} (final mode)\n\nVerdict: changes\nLevel: normal\n\n## Findings\n- F1 (high): this changes a gate\n`
 			)
 			git(wt, { "add", "-A" })
@@ -1284,7 +1287,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			local _, mainOk = runner(f, f.main, env)
 			mainOk({ "stop", rid })
 			git(f.main, { "fetch", "-q", "origin" })
-			local doc = git(f.main, { "show", "origin/main:pickman/.tracker/issues/c0010/c0010.md" })
+			local doc = git(f.main, { "show", "origin/main:.trackers/pickman/issues/c0010/c0010.md" })
 			t.expect(has(doc, "\nrisk: normal\n")).toBe(true)
 			t.expect(has(doc, "\ndesign: draft\n")).toBe(true)
 			t.expect(has(doc, "\nraft: \n") or has(doc, "\nraft:\n")).toBe(true)
@@ -1294,7 +1297,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			-- the old branch cannot land it, whatever its final review says now
 			write(
 				wt,
-				`pickman/.tracker/rafts/active/{rid}/final-review-002.md`,
+				`.trackers/pickman/rafts/active/{rid}/final-review-002.md`,
 				`# Review 002\n\nVerdict: approve\n`
 			)
 			git(wt, { "add", "-A" })
@@ -1315,7 +1318,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			local rid, wt, zn = start(f, env, "c0010", 3)
 			write(
 				wt,
-				`pickman/.tracker/rafts/active/{rid}/final-review-001.md`,
+				`.trackers/pickman/rafts/active/{rid}/final-review-001.md`,
 				`# Review 001: {rid} (final mode)\n\nVerdict: approve\nLevel: hard\n`
 			)
 			git(wt, { "add", "-A" })
@@ -1346,14 +1349,14 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			local rid, wt = start(f, env, "c0010", 3)
 			write(
 				wt,
-				`pickman/.tracker/rafts/active/{rid}/final-review-001.md`,
+				`.trackers/pickman/rafts/active/{rid}/final-review-001.md`,
 				`# Review 001: {rid} (final mode)\n\nVerdict: changes\nLevel: normal\n\n## Findings\n- F1 (high): a gate\n`
 			)
 			git(wt, { "add", "-A" })
 			git(wt, { "commit", "-qm", "not easy" })
 			git(wt, { "push", "-q" })
 			-- the author followed the old advice first: risk: raised by a tracker change on main
-			local docPath = `{f.main}/pickman/.tracker/issues/active/c0010/c0010.md`
+			local docPath = `{f.main}/.trackers/pickman/issues/active/c0010/c0010.md`
 			git(f.main, { "pull", "-q", "origin", "main" })
 			fs.writeFile(docPath, (string.gsub(fs.readFile(docPath), "risk: easy", "risk: normal")))
 			git(f.main, { "add", "-A" })
@@ -1365,7 +1368,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(has(released.stdout, `{rid}: release`)).toBe(true)
 			mainOk({ "stop", rid })
 			git(f.main, { "fetch", "-q", "origin" })
-			local doc = git(f.main, { "show", "origin/main:pickman/.tracker/issues/c0010/c0010.md" })
+			local doc = git(f.main, { "show", "origin/main:.trackers/pickman/issues/c0010/c0010.md" })
 			t.expect(has(doc, "\nrisk: normal\n")).toBe(true)
 			t.expect(has(doc, "\ndesign: draft\n")).toBe(true)
 			local nextOne = zmain({ "work", "next" })
@@ -1425,8 +1428,8 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			c0011 = full("c0011", "normal"),
 			c0012 = full("c0012", "normal"),
 		}, {
-			[`pickman/.tracker/rafts/{rid}/{rid}.md`] = raftDoc,
-			[`pickman/.tracker/rafts/{rid}/check.sh`] = CHECK,
+			[`.trackers/pickman/rafts/{rid}/{rid}.md`] = raftDoc,
+			[`.trackers/pickman/rafts/{rid}/check.sh`] = CHECK,
 			[".models.toml"] = sameModelToml(),
 		})
 		local _, mainOk = runner(f, f.main, env)
@@ -1438,7 +1441,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			if n == 1 then
 				write(
 					wt,
-					`pickman/.tracker/rafts/active/{rid}/check.sh`,
+					`.trackers/pickman/rafts/active/{rid}/check.sh`,
 					'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 						.. `check "RC0: the module exists" test -f "$ZN_ROOT/pickman/src/alpha.luau"\nfinish\n`
 				)
@@ -1450,7 +1453,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			git(wt, { "commit", "-qm", `{id} implementation` })
 			ok({ "finish", id })
 		end
-		write(wt, `pickman/.tracker/rafts/active/{rid}/trace.md`, "# trace\n")
+		write(wt, `.trackers/pickman/rafts/active/{rid}/trace.md`, "# trace\n")
 		git(wt, { "add", "-A" })
 		git(wt, { "commit", "-qm", "trace" })
 		git(wt, { "push", "-q" })
@@ -1460,7 +1463,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 	local function finalReview(wt: string, rid: string, n: number, body: string)
 		write(
 			wt,
-			`pickman/.tracker/rafts/active/{rid}/final-review-{string.format("%03d", n)}.md`,
+			`.trackers/pickman/rafts/active/{rid}/final-review-{string.format("%03d", n)}.md`,
 			`# Review {n}: {rid} (final mode)\n\n{body}`
 		)
 		git(wt, { "add", "-A" })
@@ -1501,10 +1504,10 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			-- stop is the plain stop: the raft keeps its three issues and each member still names it
 			mainOk({ "stop", rid })
 			git(f.main, { "fetch", "-q", "origin" })
-			local doc = git(f.main, { "show", `origin/main:pickman/.tracker/rafts/{rid}/{rid}.md` })
+			local doc = git(f.main, { "show", `origin/main:.trackers/pickman/rafts/{rid}/{rid}.md` })
 			t.expect(has(doc, "issues: [c0010, c0011, c0012]")).toBe(true)
 			for _, id in { "c0010", "c0011", "c0012" } do
-				local memberDoc = git(f.main, { "show", `origin/main:pickman/.tracker/issues/{id}/{id}.md` })
+				local memberDoc = git(f.main, { "show", `origin/main:.trackers/pickman/issues/{id}/{id}.md` })
 				t.expect(has(memberDoc, `\nraft: {rid}\n`)).toBe(true)
 			end
 			-- and it is readied again
@@ -1540,15 +1543,15 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			mainOk({ "stop", rid })
 			git(f.main, { "fetch", "-q", "origin" })
 			-- the raft is back in the backlog and lists no issue
-			local doc = git(f.main, { "show", `origin/main:pickman/.tracker/rafts/{rid}/{rid}.md` })
+			local doc = git(f.main, { "show", `origin/main:.trackers/pickman/rafts/{rid}/{rid}.md` })
 			t.expect(has(doc, "\nissues: []\n")).toBe(true)
 			-- the raised ticket: risky, back at design, no raft; the others prepared with no raft
-			local raised = git(f.main, { "show", "origin/main:pickman/.tracker/issues/c0011/c0011.md" })
+			local raised = git(f.main, { "show", "origin/main:.trackers/pickman/issues/c0011/c0011.md" })
 			t.expect(has(raised, "\nrisk: risky\n")).toBe(true)
 			t.expect(has(raised, "\ndesign: draft\n")).toBe(true)
 			t.expect(has(raised, "\nraft: \n") or has(raised, "\nraft:\n")).toBe(true)
 			for _, id in { "c0010", "c0012" } do
-				local memberDoc = git(f.main, { "show", `origin/main:pickman/.tracker/issues/{id}/{id}.md` })
+				local memberDoc = git(f.main, { "show", `origin/main:.trackers/pickman/issues/{id}/{id}.md` })
 				t.expect(has(memberDoc, "\nstatus: prepared-")).toBe(true)
 				t.expect(has(memberDoc, "\nraft: \n") or has(memberDoc, "\nraft:\n")).toBe(true)
 				t.expect(has(memberDoc, "\ndesign: ready\n")).toBe(true)

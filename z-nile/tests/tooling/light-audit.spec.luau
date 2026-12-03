@@ -22,7 +22,7 @@ local function tree(name: string, items: { [string]: string }): string
 		fs.removeDir(dir)
 	end
 	write(`{dir}/z-nile/projects.toml`, fs.readFile(`{TOP}/z-nile/projects.toml`))
-	write(`{dir}/z-nile/next`, "issue 100 a-b-c\nraft 100 a-b-c\n")
+	write(`{dir}/.trackers/next`, "issue 100 a-b-c\nraft 100 a-b-c\n")
 	for path, text in items do
 		local id = string.match(path, "([^/]+)$") :: string
 		write(`{dir}/{path}/{id}.md`, text)
@@ -43,46 +43,46 @@ end
 return t.spec("f0420: audit checks light:", function(it)
 	it("light: true on a single raft, and no light: at all, are clean", function()
 		local found = lights(tree("clean", {
-			["z-nile/.tracker/rafts/R0047"] = doc("R0047", "single: true\nlight: true\nissues: []\n"),
-			["z-nile/.tracker/rafts/R0048"] = doc("R0048", "single: false\nissues: []\n"),
+			[".trackers/z-nile/rafts/R0047"] = doc("R0047", "single: true\nlight: true\nissues: []\n"),
+			[".trackers/z-nile/rafts/R0048"] = doc("R0048", "single: false\nissues: []\n"),
 		}))
 		t.expect(#found).toBe(0)
 	end)
 
 	it("light: true on a raft that is not single: true is an error naming the document", function()
 		local found = lights(tree("multi", {
-			["z-nile/.tracker/rafts/R0047"] = doc("R0047", "single: false\nlight: true\nissues: []\n"),
-			["z-nile/.tracker/rafts/R0049"] = doc("R0049", "light: true\nissues: []\n"),
+			[".trackers/z-nile/rafts/R0047"] = doc("R0047", "single: false\nlight: true\nissues: []\n"),
+			[".trackers/z-nile/rafts/R0049"] = doc("R0049", "light: true\nissues: []\n"),
 		}))
 		t.expect(#found).toBe(2)
 		t.expect(found[1])
-			.toBe("z-nile/.tracker/rafts/R0047: R0047.md says light: true but is not single: true")
+			.toBe(".trackers/z-nile/rafts/R0047: R0047.md says light: true but is not single: true")
 		t.expect(found[2])
-			.toBe("z-nile/.tracker/rafts/R0049: R0049.md says light: true but is not single: true")
+			.toBe(".trackers/z-nile/rafts/R0049: R0049.md says light: true but is not single: true")
 	end)
 
 	it("a light: that is not true is an error", function()
 		local found = lights(tree("value", {
-			["z-nile/.tracker/rafts/R0047"] = doc("R0047", "single: true\nlight: yes\nissues: []\n"),
+			[".trackers/z-nile/rafts/R0047"] = doc("R0047", "single: true\nlight: yes\nissues: []\n"),
 		}))
 		t.expect(#found).toBe(1)
-		t.expect(found[1]).toBe("z-nile/.tracker/rafts/R0047: R0047.md: light: is true or absent, not yes")
+		t.expect(found[1]).toBe(".trackers/z-nile/rafts/R0047: R0047.md: light: is true or absent, not yes")
 	end)
 
 	it(
 		"N3: light: true on a single raft whose one ticket is not risk: easy is a warning naming both",
 		function()
 			local dir = tree("risk", {
-				["z-nile/.tracker/rafts/R0047"] = doc(
+				[".trackers/z-nile/rafts/R0047"] = doc(
 					"R0047",
 					"single: true\nlight: true\nissues: [c0127]\n"
 				),
-				["z-nile/.tracker/issues/active/c0127"] = doc("c0127", "raft: R0047\nrisk: normal\n"),
-				["z-nile/.tracker/rafts/R0048"] = doc(
+				[".trackers/z-nile/issues/active/c0127"] = doc("c0127", "raft: R0047\nrisk: normal\n"),
+				[".trackers/z-nile/rafts/R0048"] = doc(
 					"R0048",
 					"single: true\nlight: true\nissues: [c0128]\n"
 				),
-				["z-nile/.tracker/issues/active/c0128"] = doc("c0128", "raft: R0048\nrisk: easy\n"),
+				[".trackers/z-nile/issues/active/c0128"] = doc("c0128", "raft: R0048\nrisk: easy\n"),
 			})
 			local found: { string } = {}
 			for _, p in audit.run(dir) do
@@ -93,7 +93,7 @@ return t.spec("f0420: audit checks light:", function(it)
 			end
 			t.expect(#found).toBe(1)
 			t.expect(found[1]).toBe(
-				"z-nile/.tracker/rafts/R0047: R0047.md says light: true but its ticket c0127 has risk: normal, not easy"
+				".trackers/z-nile/rafts/R0047: R0047.md says light: true but its ticket c0127 has risk: normal, not easy"
 			)
 		end
 	)

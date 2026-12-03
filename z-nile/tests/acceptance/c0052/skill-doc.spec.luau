@@ -51,6 +51,6 @@ return t.spec("tracker skill: Conflicts bullet", function(it)
 	it("the Numbering bullet says new takes its number from tracker/next (c0870)", function()
 		-- c0120 override: the spec runs from its home: the checkout's files are read from the top
 		local text = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
-		t.expect(says(text, "`z-nile/next` holds the next number")).toBe(true)
+		t.expect(says(text, "`.trackers/next` holds the next number")).toBe(true)
 	end)
 end)

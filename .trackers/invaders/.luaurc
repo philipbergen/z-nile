@@ -1,0 +1,10 @@
+{
+  "languageMode": "strict",
+  "aliases": {
+    "logic": "../../invaders/src/shared/Logic",
+    "shared": "../../invaders/src/shared",
+    "arcade": "../../arcade/src/shared",
+    "tests": "../../invaders/tests",
+    "znile": "../../z-nile"
+  }
+}

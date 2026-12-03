@@ -191,7 +191,7 @@ var initedTemplate struct {
 	err       error
 }
 
-var initedConfigs = map[string]bool{"host/.git/config": true, "host/.tracker/.git/config": true}
+var initedConfigs = map[string]bool{"host/.git/config": true, "host/.trackers/.git/config": true}
 
 // hostTemplateBuilds counts the builds of hostTemplate in this test binary: once (c0179).
 var hostTemplateBuilds atomic.Int32

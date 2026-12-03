@@ -16,11 +16,11 @@ local FAST_PROJECTS = table.concat({
 	"",
 	"[[project]]",
 	'name = "pickman"',
-	'root = "pickman/.tracker"',
+	'root = ".trackers/pickman"',
 	"",
 	"[[project]]",
 	'name = "z-nile"',
-	'root = "z-nile/.tracker"',
+	'root = ".trackers/z-nile"',
 	"",
 }, "\n")
 
@@ -138,7 +138,7 @@ local function setupStopped(name: string): (trackerfix.Fixture, { [string]: stri
 	local seed: { [string]: string } = {
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 		["z-nile/projects.toml"] = FAST_PROJECTS,
-		["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+		["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
 	}
 	local f = trackerfix.new(name, seed)
 	local specs = {
@@ -151,16 +151,16 @@ local function setupStopped(name: string): (trackerfix.Fixture, { [string]: stri
 		{ id = "c0015", raft = "", deps = "" },
 	}
 	for _, s in specs do
-		write(f.main, `pickman/.tracker/issues/{s.id}/{s.id}.md`, ticketDoc(s.id, s.raft, s.deps))
-		write(f.main, `pickman/.tracker/issues/{s.id}/check.sh`, issueCheck(s.id))
-		write(f.main, `pickman/.tracker/issues/{s.id}/acceptance/.gitkeep`, "")
+		write(f.main, `.trackers/pickman/issues/{s.id}/{s.id}.md`, ticketDoc(s.id, s.raft, s.deps))
+		write(f.main, `.trackers/pickman/issues/{s.id}/check.sh`, issueCheck(s.id))
+		write(f.main, `.trackers/pickman/issues/{s.id}/acceptance/.gitkeep`, "")
 	end
 	write(
 		f.main,
-		"pickman/.tracker/rafts/R0050/R0050.md",
+		".trackers/pickman/rafts/R0050/R0050.md",
 		raftDoc("R0050", { "c0010", "c0016", "c0011", "c0012", "c0013" })
 	)
-	write(f.main, "pickman/.tracker/rafts/R0050/check.sh", RAFT_CHECK)
+	write(f.main, ".trackers/pickman/rafts/R0050/check.sh", RAFT_CHECK)
 	seal.stamp(f.main, name)
 	git(f.main, { "add", "-A" })
 	git(f.main, { "commit", "-qm", "seed R0050" })
@@ -180,7 +180,7 @@ local function setupStopped(name: string): (trackerfix.Fixture, { [string]: stri
 	end
 	write(
 		wt50,
-		"pickman/.tracker/rafts/active/R0050/final-review-001.md",
+		".trackers/pickman/rafts/active/R0050/final-review-001.md",
 		"# Review 1: R0050 (final mode)\n\nVerdict: changes\nLevel: c0011 risky\n"
 	)
 	git(wt50, { "add", "-A" })
@@ -203,15 +203,15 @@ local function makeAndReadyRaft(
 		for _, id in markDone do
 			git(wt, {
 				"mv",
-				`pickman/.tracker/issues/{id}`,
-				`pickman/.tracker/issues/done/{id}`,
+				`.trackers/pickman/issues/{id}`,
+				`.trackers/pickman/issues/done/{id}`,
 			})
 		end
 	end
-	write(wt, `pickman/.tracker/rafts/{raftId}/{raftId}.md`, raftDoc(raftId, issues))
-	write(wt, `pickman/.tracker/rafts/{raftId}/check.sh`, RAFT_CHECK)
+	write(wt, `.trackers/pickman/rafts/{raftId}/{raftId}.md`, raftDoc(raftId, issues))
+	write(wt, `.trackers/pickman/rafts/{raftId}/check.sh`, RAFT_CHECK)
 	for _, id in issues do
-		local p = `{wt}/pickman/.tracker/issues/{id}/{id}.md`
+		local p = `{wt}/.trackers/pickman/issues/{id}/{id}.md`
 		fs.writeFile(p, (string.gsub(fs.readFile(p), "\nraft:[^\n]*\n", `\nraft: {raftId}\n`, 1)))
 	end
 	git(wt, { "add", "-A" })

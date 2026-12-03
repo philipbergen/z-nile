@@ -6,16 +6,18 @@ local ids = {}
 export type Space = "issue" | "raft"
 export type Counters = { issue: number, raft: number }
 
--- The one counter for every project's ids, and the last compaction's map (c0114: both left tracker/ for z-nile/).
-ids.FILE = "z-nile/next"
-ids.MAP_FILE = "z-nile/compaction.txt"
--- Where they were before c0114. `tracker/next` stays as a tombstone that never parses, so an engine from before the
--- move refuses to number instead of falling back to the old rule; history readers still read the old map's commits.
-ids.OLD_FILE = "tracker/next"
-ids.MAP_FILES = { "z-nile/compaction.txt", "tracker/compaction.txt" }
--- What the first publish after c0114 lands writes at tracker/next when it moves the counter (publish.counterOf).
+-- The one counter for every project's ids, and the last compaction's map (c0489: both moved into .trackers/).
+ids.FILE = ".trackers/next"
+ids.MAP_FILE = ".trackers/compaction.txt"
+-- Where they were before c0489 (`z-nile/next`, `z-nile/compaction.txt`) and before c0114 (`tracker/next`,
+-- `tracker/compaction.txt`). Legacy counters stay as tombstones that never parse, so an older engine refuses to
+-- number; history readers still read the old map's commits across all three eras.
+ids.OLD_FILE = "z-nile/next"
+ids.LEGACY_COUNTERS = { "z-nile/next", "tracker/next" }
+ids.MAP_FILES = { ".trackers/compaction.txt", "z-nile/compaction.txt", "tracker/compaction.txt" }
+-- What the first publish after c0489 lands writes at z-nile/next when it moves the counter (publish.counterOf).
 ids.TOMBSTONE =
-	"moved to z-nile/next (c0114): this file never parses, so a tracker engine from before the move refuses to number\n"
+	"moved to .trackers/next (c0489): this file never parses, so a tracker engine from before the move refuses to number\n"
 
 local ID = "[fdcR]%d%d%d%d"
 

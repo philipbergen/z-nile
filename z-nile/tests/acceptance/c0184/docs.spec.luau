@@ -75,7 +75,8 @@ return t.spec("c0184 the restated rules and the new skills", function(it)
 					"`default.project.json`, and any other `*.project.json`",
 					"`tests/run.luau` (the shared runner, run from the home)",
 					"`skills/<name>-arch/SKILL.md` and `skills/<name>-test/SKILL.md`",
-					"In its root, `architecture.md`, with one `deps` block.",
+					-- c0489 override: architecture.md moved from tracker root to project home
+					"In its home, `architecture.md`, with one `deps` block.",
 				}
 			do
 				at(readme, item, "README")

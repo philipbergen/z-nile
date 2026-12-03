@@ -139,7 +139,7 @@ return t.spec("c0115 the renamed skills say what they hold", function(it)
 			at(za, needle, "zz-arch")
 		end
 		local pa = read("pickman/skills/pickman-arch/SKILL.md")
-		for _, needle in { "**Logic is pure.**", "## Design checklist", "`pickman/.tracker/architecture.md`" } do
+		for _, needle in { "**Logic is pure.**", "## Design checklist", "`pickman/architecture.md`" } do
 			at(pa, needle, "pickman-arch")
 		end
 	end)

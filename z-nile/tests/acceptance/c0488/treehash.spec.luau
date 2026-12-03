@@ -36,26 +36,26 @@ local STUB_GATE = table.concat({
 	'  git -C "$GATE_OTHER" pull -q origin main',
 	'  case "${GATE_KIND:-tracker}" in',
 	"    tracker)",
-	'      mkdir -p "$GATE_OTHER/z-nile/.tracker/issues/c9101" "$GATE_OTHER/pickman/.tracker/rafts/R9101"',
-	'      printf "%s\\n" "---" "id: c9101" "type: chore" "title: note" "slug: note" "raft:" "depends_on: []" "emergent: false" "design: draft" "created: 2026-11-30" "status: open" "---" "" "# c9101 $RANDOM" > "$GATE_OTHER/z-nile/.tracker/issues/c9101/c9101.md"',
-	'      printf "%s\\n" "---" "id: R9101" "type: chore" "title: note" "slug: note" "single: false" "issues: []" "design: draft" "created: 2026-11-30" "status: open" "---" "" "# R9101 $RANDOM" > "$GATE_OTHER/pickman/.tracker/rafts/R9101/R9101.md"',
-	'      echo "t = $RANDOM" > "$GATE_OTHER/pickman/.tracker/tributaries.toml"',
-	'      echo "consent $RANDOM" > "$GATE_OTHER/z-nile/.tracker/model-consent.md"',
-	'      echo "950" > "$GATE_OTHER/z-nile/next"',
-	'      echo "pass-$RANDOM" > "$GATE_OTHER/z-nile/watch-passed"',
+	'      mkdir -p "$GATE_OTHER/.trackers/z-nile/issues/c9101" "$GATE_OTHER/.trackers/pickman/rafts/R9101"',
+	'      printf "%s\\n" "---" "id: c9101" "type: chore" "title: note" "slug: note" "raft:" "depends_on: []" "emergent: false" "design: draft" "created: 2026-11-30" "status: open" "---" "" "# c9101 $RANDOM" > "$GATE_OTHER/.trackers/z-nile/issues/c9101/c9101.md"',
+	'      printf "%s\\n" "---" "id: R9101" "type: chore" "title: note" "slug: note" "single: false" "issues: []" "design: draft" "created: 2026-11-30" "status: open" "---" "" "# R9101 $RANDOM" > "$GATE_OTHER/.trackers/pickman/rafts/R9101/R9101.md"',
+	'      echo "t = $RANDOM" > "$GATE_OTHER/.trackers/pickman/tributaries.toml"',
+	'      echo "consent $RANDOM" > "$GATE_OTHER/.trackers/z-nile/model-consent.md"',
+	'      echo "950" > "$GATE_OTHER/.trackers/next"',
+	'      echo "pass-$RANDOM" > "$GATE_OTHER/.trackers/watch-passed"',
 	"      ;;",
 	"    arch)",
-	'      echo "arch v2 $RANDOM" >> "$GATE_OTHER/pickman/.tracker/architecture.md"',
+	'      echo "arch v2 $RANDOM" >> "$GATE_OTHER/pickman/architecture.md"',
 	"      ;;",
 	"    gamedesign)",
-	'      echo "gd v2 $RANDOM" >> "$GATE_OTHER/pickman/.tracker/game-design.md"',
+	'      echo "gd v2 $RANDOM" >> "$GATE_OTHER/pickman/game-design.md"',
 	"      ;;",
 	"    compaction)",
-	'      echo "comp v2 $RANDOM" >> "$GATE_OTHER/z-nile/compaction.txt"',
+	'      echo "comp v2 $RANDOM" >> "$GATE_OTHER/.trackers/compaction.txt"',
 	"      ;;",
 	"    symlink)",
-	'      rm -f "$GATE_OTHER/pickman/.tracker/tributaries.toml"',
-	'      ln -s "../architecture.md" "$GATE_OTHER/pickman/.tracker/tributaries.toml"',
+	'      rm -f "$GATE_OTHER/.trackers/pickman/tributaries.toml"',
+	'      ln -s "../architecture.md" "$GATE_OTHER/.trackers/pickman/tributaries.toml"',
 	"      ;;",
 	"    pickman-meta)",
 	'      mkdir -p "$GATE_OTHER/pickman/tests/meta"',
@@ -159,37 +159,37 @@ return t.spec("c0488 treehash behavioral blast-radius scoping", function(it)
 			"",
 			"[[project]]",
 			'name = "pickman"',
-			'root = "pickman/.tracker"',
+			'root = ".trackers/pickman"',
 			"",
 			"[[project]]",
 			'name = "z-nile"',
-			'root = "z-nile/.tracker"',
+			'root = ".trackers/z-nile"',
 			"",
 			"[[project]]",
 			'name = "arcade"',
-			'root = "arcade/.tracker"',
+			'root = ".trackers/arcade"',
 			"",
 			"[[project]]",
 			'name = "snake"',
-			'root = "snake/.tracker"',
+			'root = ".trackers/snake"',
 			"",
 		}, "\n")
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 			["AGENTS.md"] = "agents v1\n",
 			["z-nile/projects.toml"] = registry,
-			["z-nile/compaction.txt"] = "map v1\n",
-			["z-nile/watch-passed"] = "pass-0\n",
-			["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
-			["pickman/.tracker/game-design.md"] = "gd v1\n",
-			["pickman/.tracker/tributaries.toml"] = "t = 1\n",
+			[".trackers/compaction.txt"] = "map v1\n",
+			[".trackers/watch-passed"] = "pass-0\n",
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+			["pickman/game-design.md"] = "gd v1\n",
+			[".trackers/pickman/tributaries.toml"] = "t = 1\n",
 			["pickman/tests/meta/architecture.spec.luau"] = "-- meta v1\n",
-			["arcade/.tracker/architecture.md"] = fs.readFile(`{TOP}/arcade/.tracker/architecture.md`),
-			["arcade/.tracker/issues/done/.gitkeep"] = "",
-			["arcade/.tracker/rafts/done/.gitkeep"] = "",
-			["snake/.tracker/architecture.md"] = fs.readFile(`{TOP}/snake/.tracker/architecture.md`),
-			["snake/.tracker/issues/done/.gitkeep"] = "",
-			["snake/.tracker/rafts/done/.gitkeep"] = "",
+			["arcade/architecture.md"] = fs.readFile(`{TOP}/arcade/architecture.md`),
+			[".trackers/arcade/issues/done/.gitkeep"] = "",
+			[".trackers/arcade/rafts/done/.gitkeep"] = "",
+			["snake/architecture.md"] = fs.readFile(`{TOP}/snake/architecture.md`),
+			[".trackers/snake/issues/done/.gitkeep"] = "",
+			[".trackers/snake/rafts/done/.gitkeep"] = "",
 			["z-nile/check.sh"] = STUB_GATE,
 		}
 		-- AC1 rafts (pickman): R0010 tracker skip, R0011 arch, R0012 gamedesign, R0013 compaction, R0014 symlink
@@ -198,16 +198,16 @@ return t.spec("c0488 treehash behavioral blast-radius scoping", function(it)
 		--            R0023 z-nile re-gates on snake-src,
 		--            R0024 arcade discovers newly added pong project in projects.toml
 		local items = {
-			{ root = "pickman/.tracker", raft = "R0010", id = "c0010" },
-			{ root = "pickman/.tracker", raft = "R0011", id = "c0011" },
-			{ root = "pickman/.tracker", raft = "R0012", id = "c0012" },
-			{ root = "pickman/.tracker", raft = "R0013", id = "c0013" },
-			{ root = "pickman/.tracker", raft = "R0014", id = "c0014" },
-			{ root = "snake/.tracker", raft = "R0020", id = "c0020" },
-			{ root = "snake/.tracker", raft = "R0021", id = "c0021" },
-			{ root = "pickman/.tracker", raft = "R0022", id = "c0022" },
-			{ root = "z-nile/.tracker", raft = "R0023", id = "c0023" },
-			{ root = "arcade/.tracker", raft = "R0024", id = "c0024" },
+			{ root = ".trackers/pickman", raft = "R0010", id = "c0010" },
+			{ root = ".trackers/pickman", raft = "R0011", id = "c0011" },
+			{ root = ".trackers/pickman", raft = "R0012", id = "c0012" },
+			{ root = ".trackers/pickman", raft = "R0013", id = "c0013" },
+			{ root = ".trackers/pickman", raft = "R0014", id = "c0014" },
+			{ root = ".trackers/snake", raft = "R0020", id = "c0020" },
+			{ root = ".trackers/snake", raft = "R0021", id = "c0021" },
+			{ root = ".trackers/pickman", raft = "R0022", id = "c0022" },
+			{ root = ".trackers/z-nile", raft = "R0023", id = "c0023" },
+			{ root = ".trackers/arcade", raft = "R0024", id = "c0024" },
 		}
 		for _, s in items do
 			seed[`{s.root}/rafts/{s.raft}/{s.raft}.md`] = raftDoc(s.raft, s.id, s.id, s.id)
@@ -234,14 +234,14 @@ return t.spec("c0488 treehash behavioral blast-radius scoping", function(it)
 	end)
 
 	it("AC1: tracker metadata skips re-gating while docs, compaction, and symlinks re-gate", function()
-		-- Tracker metadata (issues, rafts, tributaries.toml, model-consent.md, z-nile/next, watch-passed) -> 1 gate
-		local wt0 = built("pickman/.tracker", "R0010", "c0010", { ["pickman/src/a10.luau"] = "a10\n" })
+		-- Tracker metadata (issues, rafts, tributaries.toml, model-consent.md, .trackers/next, watch-passed) -> 1 gate
+		local wt0 = built(".trackers/pickman", "R0010", "c0010", { ["pickman/src/a10.luau"] = "a10\n" })
 		local out0 = must(runDone(wt0, "R0010", 1, "tracker"), "done R0010")
 		t.expect(has(out0, "skipping the gate (attempt 2 of 9)")).toBe(true)
 		t.expect(gateRuns()).toBe(1)
 
 		-- architecture.md -> must re-gate (2 gates, --base forkBase)
-		local wt1 = built("pickman/.tracker", "R0011", "c0011", { ["pickman/src/a11.luau"] = "a11\n" })
+		local wt1 = built(".trackers/pickman", "R0011", "c0011", { ["pickman/src/a11.luau"] = "a11\n" })
 		local fb1 = git(wt1, { "merge-base", "origin/main", "HEAD" })
 		local out1 = must(runDone(wt1, "R0011", 1, "arch"), "done R0011")
 		t.expect(has(out1, "running the gate again (attempt 2 of 9)")).toBe(true)
@@ -249,37 +249,37 @@ return t.spec("c0488 treehash behavioral blast-radius scoping", function(it)
 		t.expect(has(gateLogText(), `--affected --base {fb1}`)).toBe(true)
 
 		-- game-design.md -> must re-gate
-		local wt2 = built("pickman/.tracker", "R0012", "c0012", { ["pickman/src/a12.luau"] = "a12\n" })
+		local wt2 = built(".trackers/pickman", "R0012", "c0012", { ["pickman/src/a12.luau"] = "a12\n" })
 		must(runDone(wt2, "R0012", 1, "gamedesign"), "done R0012")
 		t.expect(gateRuns()).toBe(2)
 
-		-- z-nile/compaction.txt -> must re-gate
-		local wt3 = built("pickman/.tracker", "R0013", "c0013", { ["pickman/src/a13.luau"] = "a13\n" })
+		-- .trackers/compaction.txt -> must re-gate
+		local wt3 = built(".trackers/pickman", "R0013", "c0013", { ["pickman/src/a13.luau"] = "a13\n" })
 		must(runDone(wt3, "R0013", 1, "compaction"), "done R0013")
 		t.expect(gateRuns()).toBe(2)
 
 		-- 120000 symlink replacing tributaries.toml -> must re-gate (fail-closed)
-		local wt4 = built("pickman/.tracker", "R0014", "c0014", { ["pickman/src/a14.luau"] = "a14\n" })
+		local wt4 = built(".trackers/pickman", "R0014", "c0014", { ["pickman/src/a14.luau"] = "a14\n" })
 		must(runDone(wt4, "R0014", 1, "symlink"), "done R0014")
 		t.expect(gateRuns()).toBe(2)
 		-- Restore tributaries.toml as a regular file for later cases
-		trackerfix.elsewhere(f, { ["pickman/.tracker/tributaries.toml"] = "t = 2\n" }, "restore tributaries")
+		trackerfix.elsewhere(f, { [".trackers/pickman/tributaries.toml"] = "t = 2\n" }, "restore tributaries")
 	end)
 
 	it("AC2: project blast-radius scoping (game, arcade, z-nile, unowned root file, new project)", function()
 		-- snake skips on pickman/src move
-		local wt0 = built("snake/.tracker", "R0020", "c0020", { ["snake/src/s20.luau"] = "s20\n" })
+		local wt0 = built(".trackers/snake", "R0020", "c0020", { ["snake/src/s20.luau"] = "s20\n" })
 		local out0 = must(runDone(wt0, "R0020", 1, "pickman-src"), "done R0020")
 		t.expect(has(out0, "skipping the gate (attempt 2 of 9)")).toBe(true)
 		t.expect(gateRuns()).toBe(1)
 
 		-- snake MUST re-gate on pickman/tests/meta/architecture.spec.luau move
-		local wt1 = built("snake/.tracker", "R0021", "c0021", { ["snake/src/s21.luau"] = "s21\n" })
+		local wt1 = built(".trackers/snake", "R0021", "c0021", { ["snake/src/s21.luau"] = "s21\n" })
 		must(runDone(wt1, "R0021", 1, "pickman-meta"), "done R0021")
 		t.expect(gateRuns()).toBe(2)
 
 		-- pickman raft that also edits unowned root file AGENTS.md MUST re-gate when origin/main edits AGENTS.md
-		local wt2 = built("pickman/.tracker", "R0022", "c0022", {
+		local wt2 = built(".trackers/pickman", "R0022", "c0022", {
 			["pickman/src/p22.luau"] = "p22\n",
 			["AGENTS.md"] = "agents v1\n# line from R0022\n",
 		})
@@ -292,7 +292,7 @@ return t.spec("c0488 treehash behavioral blast-radius scoping", function(it)
 		write(wt2, "pickman/src/p22.luau", "p22\n")
 		write(
 			wt2,
-			"pickman/.tracker/rafts/active/R0022/final-review-001.md",
+			".trackers/pickman/rafts/active/R0022/final-review-001.md",
 			"# Final Review 001\n\nVerdict: approve\n"
 		)
 		git(wt2, { "add", "-A" })
@@ -303,13 +303,13 @@ return t.spec("c0488 treehash behavioral blast-radius scoping", function(it)
 		t.expect(gateRuns()).toBe(2)
 
 		-- z-nile raft uses wholeRepo -> re-gates on snake/src move
-		local wt3 = built("z-nile/.tracker", "R0023", "c0023", { ["z-nile/README.md"] = "readme update\n" })
+		local wt3 = built(".trackers/z-nile", "R0023", "c0023", { ["z-nile/README.md"] = "readme update\n" })
 		must(runDone(wt3, "R0023", 1, "snake-src"), "done R0023")
 		t.expect(gateRuns()).toBe(2)
 
 		-- arcade raft built BEFORE pong is added to z-nile/projects.toml on origin/main MUST discover pong at mergedOnto
 		-- and re-gate when pong/src/ changes during Attempt 1's gate!
-		local wt4 = built("arcade/.tracker", "R0024", "c0024", { ["arcade/src/shared/A24.luau"] = "a24\n" })
+		local wt4 = built(".trackers/arcade", "R0024", "c0024", { ["arcade/src/shared/A24.luau"] = "a24\n" })
 		local updatedReg = fs.readFile(`{f.other}/z-nile/projects.toml`)
 			.. '\n[[project]]\nname = "pong"\nroot = "pong/.tracker"\n'
 		trackerfix.elsewhere(f, {

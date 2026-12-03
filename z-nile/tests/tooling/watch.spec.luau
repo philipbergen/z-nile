@@ -24,7 +24,7 @@ return t.spec("the watch map", function(it)
 	it("leaves out tracker files, docs, skills, lessons, specs and watch files", function()
 		t.expect(watch.sourceOf({
 			"pickman/src/A.luau",
-			"pickman/.tracker/issues/f0001/f0001.md",
+			".trackers/pickman/issues/f0001/f0001.md",
 			"z-nile/skills/zz-test/SKILL.md",
 			"z-nile/skills/zz-test/lessons/x.md",
 			"README.md",
@@ -33,7 +33,7 @@ return t.spec("the watch map", function(it)
 			"pickman/tests/lib/t.luau",
 			"z-nile/tests/run.luau",
 			"z-nile/check.sh",
-			"z-nile/watch-passed",
+			".trackers/watch-passed",
 		})).toEqual({
 			"pickman/src/A.luau",
 			"pickman/tests/lib/t.luau",
@@ -102,7 +102,7 @@ return t.spec("the watch map", function(it)
 			"pickman/tests/acceptance/f0001/a.spec.luau",
 		})
 		t.expect(watch.select(bindings, { "z-nile/skills/zz-test/SKILL.md" }, nil)).toEqual({})
-		t.expect(watch.select(bindings, { "pickman/.tracker/x.md" }, nil)).toEqual({})
+		t.expect(watch.select(bindings, { ".trackers/pickman/x.md" }, nil)).toEqual({})
 		t.expect(watch.select(bindings, { "pickman/tests/unit/c.spec.luau" }, nil)).toEqual({
 			"pickman/tests/unit/c.spec.luau",
 		})
@@ -126,7 +126,7 @@ return t.spec("the watch map", function(it)
 		local split = {
 			{
 				message = "tracker: start R0001\n",
-				files = { "pickman/.tracker/rafts/active/R0001/R0001.md" },
+				files = { ".trackers/pickman/rafts/active/R0001/R0001.md" },
 			},
 			{ message = "maze\n\nIssue: f0001 +1/-0 1.0m\n", files = { "pickman/src/A.luau" } },
 		}

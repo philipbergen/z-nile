@@ -10,7 +10,7 @@ local rules: sel.Rules = {
 		{ name = "snake", prefix = "snake/" },
 		{ name = "z-nile", prefix = "z-nile/" },
 	},
-	roots = { "pickman/.tracker", "snake/.tracker", "z-nile/.tracker" },
+	roots = { ".trackers/pickman", ".trackers/snake", ".trackers/z-nile" },
 }
 
 local function ctx(watches: { [string]: { string } }?): sel.Context
@@ -36,7 +36,7 @@ return t.spec("c0239 select.scope", function(it)
 		t.expect(sel.scope(ctx(), {})).toBe("ALL")
 		t.expect(sel.scope(ctx(), { "pickman/src/Unread.luau" })).toBe("ALL")
 		t.expect(sel.affected(ctx(), { "z-nile/skills/zz-test/SKILL.md" })).toEqual({})
-		t.expect(sel.affected(ctx(), { "pickman/.tracker/issues/f0001/f0001.md" })).toEqual({})
+		t.expect(sel.affected(ctx(), { ".trackers/pickman/issues/f0001/f0001.md" })).toEqual({})
 	end)
 
 	it("an unwatched engine or project file does not name a project by itself", function()
@@ -48,7 +48,7 @@ return t.spec("c0239 select.scope", function(it)
 	it("a changed path outside the project's home keeps ALL", function()
 		t.expect(sel.scope(ctx(), { "pickman/src/A.luau", "SETUP.md" })).toBe("ALL")
 		t.expect(sel.scope(ctx(), { "pickman/src/A.luau", "snake/notes.md" })).toBe("ALL")
-		t.expect(sel.scope(ctx(), { "pickman/src/A.luau", "pickman/.tracker/notes.md" })).toBe("pickman")
+		t.expect(sel.scope(ctx(), { "pickman/src/A.luau", ".trackers/pickman/notes.md" })).toBe("pickman")
 	end)
 
 	it("watch files in two projects are ALL", function()

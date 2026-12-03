@@ -281,6 +281,8 @@ local function literalSources(spec: string, text: string): { string }
 			and not string.find(path, "/skills/", 1, true)
 			and not string.find(path, "/lessons/", 1, true)
 			and not string.find(path, "/.tracker/", 1, true)
+			and not string.find(path, "/.trackers/", 1, true)
+			and string.sub(path, 1, 10) ~= ".trackers/"
 		then
 			table.insert(out, path)
 		end
@@ -535,13 +537,18 @@ local function ensureWorktree(main: string): string
 	return WT
 end
 
-local PASSED = "z-nile/watch-passed"
+local PASSED = ".trackers/watch-passed"
+local OLD_PASSED = "z-nile/watch-passed"
 
--- The commit the net last passed on, recorded in the tree. Absent until the first passing run.
+-- The commit the net last passed on, recorded in the tree. Reads `.trackers/watch-passed` first and falls back to
+-- `z-nile/watch-passed` before the first post-c0489 passing run migrates it. Absent until the first passing run.
 local function passedAt(dir: string): string?
 	local abs = `{dir}/{PASSED}`
 	if not fs.isFile(abs) then
-		return nil
+		abs = `{dir}/{OLD_PASSED}`
+		if not fs.isFile(abs) then
+			return nil
+		end
 	end
 	local sha = sh.trim(fs.readFile(abs))
 	if not string.match(sha, "^%x+$") then
@@ -636,7 +643,15 @@ end
 
 local function usedIds(dir: string): { string }
 	local out: { string } = {}
-	local ok, text = gitAt(dir, { "ls-files", "--", ":(glob)**/.tracker/**" })
+	local okReg, reg = pcall(projects.load, dir)
+	if not okReg then
+		return out
+	end
+	local args = { "ls-files", "--" }
+	for _, r in projects.roots(reg :: projects.Registry) do
+		table.insert(args, r)
+	end
+	local ok, text = gitAt(dir, args)
 	if not ok then
 		return out
 	end
@@ -649,24 +664,51 @@ local function usedIds(dir: string): { string }
 	return out
 end
 
+local function znileRoot(dir: string): string
+	local reg = projects.load(dir)
+	local p = projects.named(reg, "z-nile")
+	return if p then p.root else ".trackers/z-nile"
+end
+
+local function readCounter(dir: string): (string, boolean)
+	local newFile = `{dir}/{ids.FILE}`
+	if fs.isFile(newFile) then
+		return fs.readFile(newFile), false
+	end
+	local oldFile = `{dir}/{ids.OLD_FILE}`
+	if fs.isFile(oldFile) then
+		return fs.readFile(oldFile), true
+	end
+	return "issue 1 watch-net\nraft 1 watch-net\n", false
+end
+
+local function writeCounter(dir: string, nextText: string, migrating: boolean)
+	local newFile = `{dir}/{ids.FILE}`
+	local parent = string.match(newFile, "^(.+)/[^/]+$")
+	if parent and not fs.isDir(parent) then
+		fs.writeDir(parent)
+	end
+	fs.writeFile(newFile, nextText)
+	if migrating then
+		fs.writeFile(`{dir}/{ids.OLD_FILE}`, ids.TOMBSTONE)
+	end
+end
+
 local function writeDefect(dir: string, spec: string, commit: string, sources: { string })
 	local slug = slugFor(spec)
 	if defectExists(dir, slug) then
 		print(`watch-net: defect {slug} already exists`)
 		return
 	end
-	local nextFile = `{dir}/z-nile/next`
-	local text = if fs.isFile(nextFile)
-		then fs.readFile(nextFile)
-		else "issue 1 watch-net\nraft 1 watch-net\n"
+	local text, migrating = readCounter(dir)
 	local counters = ids.parse(text)
 	if not counters then
-		fail(`watch-net: {ids.FILE} does not parse`)
+		fail(`watch-net: {if migrating then ids.OLD_FILE else ids.FILE} does not parse`)
 	end
 	local phrase = string.match(text, "^issue %d+ (%S+)") or "watch-net"
 	local n = ids.nextFree("issue", counters :: ids.Counters, usedIds(dir))
 	local id = string.format("d%04d", n)
-	local root = "z-nile/.tracker"
+	local root = znileRoot(dir)
 	local folder = `{dir}/{root}/issues/{id}`
 	fs.writeDir(folder)
 	local today = os.date("%Y-%m-%d") :: string
@@ -725,7 +767,7 @@ local function writeDefect(dir: string, spec: string, commit: string, sources: {
 	)
 	process.exec("chmod", { "+x", `{folder}/check.sh` })
 	local nextText = ids.format({ issue = n + 1, raft = (counters :: ids.Counters).raft }, phrase)
-	fs.writeFile(nextFile, nextText)
+	writeCounter(dir, nextText, migrating)
 	print(`watch-net: captured {root}/issues/{id}/{id}.md ({slug})`)
 end
 
@@ -756,18 +798,15 @@ end
 -- One defect for a red slow tier. A second failure while it is open writes nothing.
 local function writeSlowDefect(dir: string, specs: { string }, commit: string)
 	local slug = "slow-tier-red"
-	local nextFile = `{dir}/z-nile/next`
-	local text = if fs.isFile(nextFile)
-		then fs.readFile(nextFile)
-		else "issue 1 watch-net\nraft 1 watch-net\n"
+	local text, migrating = readCounter(dir)
 	local counters = ids.parse(text)
 	if not counters then
-		fail(`watch-net: {ids.FILE} does not parse`)
+		fail(`watch-net: {if migrating then ids.OLD_FILE else ids.FILE} does not parse`)
 	end
 	local phrase = string.match(text, "^issue %d+ (%S+)") or "watch-net"
 	local n = ids.nextFree("issue", counters :: ids.Counters, usedIds(dir))
 	local id = string.format("d%04d", n)
-	local root = "z-nile/.tracker"
+	local root = znileRoot(dir)
 	local folder = `{dir}/{root}/issues/{id}`
 	fs.writeDir(folder)
 	local today = os.date("%Y-%m-%d") :: string
@@ -826,7 +865,7 @@ local function writeSlowDefect(dir: string, specs: { string }, commit: string)
 	)
 	process.exec("chmod", { "+x", `{folder}/check.sh` })
 	local nextText = ids.format({ issue = n + 1, raft = (counters :: ids.Counters).raft }, phrase)
-	fs.writeFile(nextFile, nextText)
+	writeCounter(dir, nextText, migrating)
 	print(`watch-net: captured {root}/issues/{id}/{id}.md ({slug})`)
 end
 
@@ -889,15 +928,23 @@ end
 
 local function recordPass(dir: string, head: string, sources: { string })
 	local recorded = passedAt(dir)
-	if recorded == head then
+	local oldTracked = gitAt(dir, { "ls-files", "--error-unmatch", "--", OLD_PASSED })
+	if recorded == head and not oldTracked then
 		print("watch-net: nothing to do")
 		return
 	end
-	if recorded and #sources == 0 then
+	if recorded and #sources == 0 and not oldTracked then
 		print("watch-net: nothing to do")
 		return
+	end
+	local parent = string.match(`{dir}/{PASSED}`, "^(.+)/[^/]+$")
+	if parent and not fs.isDir(parent) then
+		fs.writeDir(parent)
 	end
 	fs.writeFile(`{dir}/{PASSED}`, head .. "\n")
+	if oldTracked then
+		mustAt(dir, { "rm", "-q", OLD_PASSED })
+	end
 	commitRepair(dir, "watch-net: the suite passed")
 	if not pushMain(dir) then
 		fail("watch-net: could not record the passing commit on main")
@@ -1182,7 +1229,7 @@ function watchcmd.noPassLine(dir: string): string?
 	end
 	local roots = projects.roots(projects.load(dir))
 	local newest = watch.newestSource(log, function(path: string): boolean
-		return trackerstate.under(path, roots)
+		return path == PASSED or path == OLD_PASSED or trackerstate.under(path, roots)
 	end)
 	return watch.noPassLine(passed, newest, watchcmd.NO_PASS_LIMIT_SECONDS)
 end

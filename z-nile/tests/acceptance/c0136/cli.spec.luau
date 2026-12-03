@@ -29,7 +29,7 @@ local function plain(...: string): string
 	return out .. "Verdict: changes\n"
 end
 
-local R10 = "pickman/.tracker/rafts/R0010"
+local R10 = ".trackers/pickman/rafts/R0010"
 local SEED: { [string]: string } = {
 	["z-nile/skills/zz-test/SKILL.md"] = skill("zz-test"),
 	["z-nile/skills/z-design/SKILL.md"] = skill("z-design"),
@@ -50,9 +50,9 @@ local SEED: { [string]: string } = {
 		.. "- note the fixture seeded one state (erred zz-test): zz-test/pin-inputs\n"
 		.. "- note told so by the user: z-design/lifetimes\n",
 	-- an item whose every entry names its step, one with no reviews, one with an entry for a finding left bare
-	["pickman/.tracker/rafts/R0030/design-review-001.md"] = review("F1"),
-	["pickman/.tracker/rafts/R0030/harvest.md"] = "- design-review-001 F1 (erred z-design): z-design/lifetimes\n",
-	["pickman/.tracker/rafts/R0060/R0060.md"] = "# R0060\n",
+	[".trackers/pickman/rafts/R0030/design-review-001.md"] = review("F1"),
+	[".trackers/pickman/rafts/R0030/harvest.md"] = "- design-review-001 F1 (erred z-design): z-design/lifetimes\n",
+	[".trackers/pickman/rafts/R0060/R0060.md"] = "# R0060\n",
 }
 
 local f: trackerfix.Fixture

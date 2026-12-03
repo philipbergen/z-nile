@@ -75,12 +75,12 @@ end
 -- Issues sort as (1,c) (1,f) (2,f) (10,c) (100,c) (500,d): f0001 -> f0002 lands on the old f0002 before it moves.
 -- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 local ISSUES = {
-	{ "pickman/.tracker/issues/c0001", "c0001", "" },
-	{ "pickman/.tracker/issues/f0001", "f0001", "" },
-	{ "pickman/.tracker/issues/f0002", "f0002", "" },
-	{ "pickman/.tracker/issues/done/c0010", "c0010", "raft: R0020\n" },
-	{ "pickman/.tracker/issues/c0100", "c0100", "raft: R0280\ndepends_on: [c0010]\n" },
-	{ "pickman/.tracker/issues/d0500", "d0500", "raft: R0280\n" },
+	{ ".trackers/pickman/issues/c0001", "c0001", "" },
+	{ ".trackers/pickman/issues/f0001", "f0001", "" },
+	{ ".trackers/pickman/issues/f0002", "f0002", "" },
+	{ ".trackers/pickman/issues/done/c0010", "c0010", "raft: R0020\n" },
+	{ ".trackers/pickman/issues/c0100", "c0100", "raft: R0280\ndepends_on: [c0010]\n" },
+	{ ".trackers/pickman/issues/d0500", "d0500", "raft: R0280\n" },
 }
 local WANT = {
 	c0001 = "c0001",
@@ -112,7 +112,7 @@ return t.spec("c0870 compact", function(it)
 		engine.roots(seed) -- c0120 override: the fixture is on the final layout (engine.roots lays out every root)
 		-- a template that names ids which the compaction moves: templates are never rewritten
 		write(`{seed}/z-nile/templates/issue/example.md`, "For example c0010, f0001 and R0020.\n")
-		write(`{seed}/z-nile/next`, "issue 501 a-b-c\nraft 281 a-b-c\n")
+		write(`{seed}/.trackers/next`, "issue 501 a-b-c\nraft 281 a-b-c\n")
 		for _, i in ISSUES do
 			write(
 				`{seed}/{i[1]}/{i[2]}.md`,
@@ -122,17 +122,20 @@ return t.spec("c0870 compact", function(it)
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			`{seed}/pickman/.tracker/issues/c0100/acceptance/a.spec.luau`,
+			`{seed}/.trackers/pickman/issues/c0100/acceptance/a.spec.luau`,
 			'local P = "' .. TA .. 'c0010/x.spec.luau" -- c0010 stays: ids in .luau are not rewritten\n'
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write(`{seed}/pickman/.tracker/issues/c0100/experiments/e1.txt`, "c0100 and c0010 stay here\n")
-		write(`{seed}/pickman/.tracker/rafts/done/R0020/R0020.md`, doc("R0020", "issues: [c0010]\n", "Done."))
+		write(`{seed}/.trackers/pickman/issues/c0100/experiments/e1.txt`, "c0100 and c0010 stay here\n")
 		write(
-			`{seed}/pickman/.tracker/rafts/R0280/R0280.md`,
+			`{seed}/.trackers/pickman/rafts/done/R0020/R0020.md`,
+			doc("R0020", "issues: [c0010]\n", "Done.")
+		)
+		write(
+			`{seed}/.trackers/pickman/rafts/R0280/R0280.md`,
 			doc("R0280", "issues: [c0100, d0500]\n", "After R0020.")
 		)
-		write(`{seed}/pickman/.tracker/architecture.md`, "# Architecture\n\nc0100 added the store.\n")
+		write(`{seed}/pickman/architecture.md`, "# Architecture\n\nc0100 added the store.\n")
 		-- promoted specs: a fixture path inside one must stay as it is
 		-- c0120 override: pickman's promoted specs (and its other specs) live in its home, pickman/tests/
 		write(
@@ -181,7 +184,7 @@ return t.spec("c0870 compact", function(it)
 
 	it("refuses while a branch on origin changes tracker/, and names it", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		pushBranch("prep-busy", "pickman/.tracker/issues/c0100/notes.md")
+		pushBranch("prep-busy", ".trackers/pickman/issues/c0100/notes.md")
 		pushBranch("code-only", "src/thing.luau")
 		local wt = worktree("compact-a")
 		local head = git(wt, { "rev-parse", "HEAD" })
@@ -209,7 +212,7 @@ return t.spec("c0870 compact", function(it)
 		local wt = worktree("local-busy-wt")
 		git(wt, { "switch", "-q", "local-busy" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write(`{wt}/pickman/.tracker/issues/c0001/more.md`, "more\n")
+		write(`{wt}/.trackers/pickman/issues/c0001/more.md`, "more\n")
 		git(wt, { "add", "-A" })
 		git(wt, { "commit", "-q", "-m", "local work" })
 		local r = tr(worktree("compact-c"), { "compact" })
@@ -231,8 +234,8 @@ return t.spec("c0870 compact", function(it)
 		t.expect(has(r.stderr, "origin/main")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(
-			fs.isDir(`{wt}/pickman/.tracker/issues/c0010`)
-				or fs.isDir(`{wt}/pickman/.tracker/issues/done/c0010`)
+			fs.isDir(`{wt}/.trackers/pickman/issues/c0010`)
+				or fs.isDir(`{wt}/.trackers/pickman/issues/done/c0010`)
 		).toBe(true)
 	end)
 
@@ -240,7 +243,7 @@ return t.spec("c0870 compact", function(it)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		git(other, { "checkout", "-q", "main" })
 		git(other, { "pull", "-q", "origin", "main" })
-		write(`{other}/pickman/.tracker/issues/done/c0100/c0100.md`, doc("c0100", "", "a second copy"))
+		write(`{other}/.trackers/pickman/issues/done/c0100/c0100.md`, doc("c0100", "", "a second copy"))
 		git(other, { "add", "-A" })
 		git(other, { "commit", "-q", "-m", "duplicate" })
 		git(other, { "push", "-q", "origin", "HEAD:main" })
@@ -250,8 +253,8 @@ return t.spec("c0870 compact", function(it)
 		t.expect(has(r.stderr, "duplicate")).toBe(true)
 		t.expect(has(r.stderr, "c0100")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{wt}/pickman/.tracker/issues/c0100`)).toBe(true)
-		git(other, { "rm", "-rq", "pickman/.tracker/issues/done/c0100" })
+		t.expect(fs.isDir(`{wt}/.trackers/pickman/issues/c0100`)).toBe(true)
+		git(other, { "rm", "-rq", ".trackers/pickman/issues/done/c0100" })
 		git(other, { "commit", "-q", "-m", "drop the duplicate" })
 		git(other, { "push", "-q", "origin", "HEAD:main" })
 	end)
@@ -276,48 +279,48 @@ return t.spec("c0870 compact", function(it)
 		for _, path in
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			{
-				"pickman/.tracker/issues/c0001/c0001.md",
-				"pickman/.tracker/issues/f0002/f0002.md",
-				"pickman/.tracker/issues/f0003/f0003.md",
-				"pickman/.tracker/issues/done/c0004/c0004.md",
-				"pickman/.tracker/issues/c0005/c0005.md",
-				"pickman/.tracker/issues/d0006/d0006.md",
-				"pickman/.tracker/rafts/done/R0001/R0001.md",
-				"pickman/.tracker/rafts/R0002/R0002.md",
+				".trackers/pickman/issues/c0001/c0001.md",
+				".trackers/pickman/issues/f0002/f0002.md",
+				".trackers/pickman/issues/f0003/f0003.md",
+				".trackers/pickman/issues/done/c0004/c0004.md",
+				".trackers/pickman/issues/c0005/c0005.md",
+				".trackers/pickman/issues/d0006/d0006.md",
+				".trackers/pickman/rafts/done/R0001/R0001.md",
+				".trackers/pickman/rafts/R0002/R0002.md",
 			}
 		do
 			t.expect(fs.isFile(`{wt}/{path}`)).toBe(true)
 		end
 		for _, gone in { "f0001", "done/c0010", "c0100", "d0500" } do
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			t.expect(fs.isDir(`{wt}/pickman/.tracker/issues/{gone}`)).toBe(false)
+			t.expect(fs.isDir(`{wt}/.trackers/pickman/issues/{gone}`)).toBe(false)
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{wt}/pickman/.tracker/rafts/R0280`)).toBe(false)
+		t.expect(fs.isDir(`{wt}/.trackers/pickman/rafts/R0280`)).toBe(false)
 		-- the old f0002 became f0003, with its own text (not overwritten by the old f0001)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(read(wt, "pickman/.tracker/issues/f0003/f0003.md"), "id: f0003")).toBe(true)
-		t.expect(has(read(wt, "pickman/.tracker/issues/f0002/f0002.md"), "id: f0002\n")).toBe(true)
-		t.expect(has(read(wt, "pickman/.tracker/issues/f0002/f0002.md"), "# f0002: T")).toBe(true)
+		t.expect(has(read(wt, ".trackers/pickman/issues/f0003/f0003.md"), "id: f0003")).toBe(true)
+		t.expect(has(read(wt, ".trackers/pickman/issues/f0002/f0002.md"), "id: f0002\n")).toBe(true)
+		t.expect(has(read(wt, ".trackers/pickman/issues/f0002/f0002.md"), "# f0002: T")).toBe(true)
 	end)
 
 	it("rewrites ids in tracker documents and check.sh files in one pass", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local wt = busyWt
-		local c5 = read(wt, "pickman/.tracker/issues/c0005/c0005.md") :: string
+		local c5 = read(wt, ".trackers/pickman/issues/c0005/c0005.md") :: string
 		t.expect(has(c5, "Blocks c0005; see c0004 and R0002 (not c00100).")).toBe(true)
 		t.expect(has(c5, "raft: R0002")).toBe(true)
 		t.expect(has(c5, "depends_on: [c0004]")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(read(wt, "pickman/.tracker/rafts/R0002/R0002.md"), "issues: [c0005, d0006]")).toBe(true)
-		t.expect(has(read(wt, "pickman/.tracker/architecture.md"), "c0005 added the store.")).toBe(true)
+		t.expect(has(read(wt, ".trackers/pickman/rafts/R0002/R0002.md"), "issues: [c0005, d0006]")).toBe(true)
+		t.expect(has(read(wt, "pickman/architecture.md"), "c0005 added the store.")).toBe(true)
 		t.expect(
-			has(read(wt, "pickman/.tracker/issues/done/c0004/check.sh"), 'A="$PWD/tests/acceptance/c0004"')
+			has(read(wt, ".trackers/pickman/issues/done/c0004/check.sh"), 'A="$PWD/tests/acceptance/c0004"')
 		)
 			.toBe(true)
 		-- not .md or .sh: left alone
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(read(wt, "pickman/.tracker/issues/c0005/experiments/e1.txt"))
+		t.expect(read(wt, ".trackers/pickman/issues/c0005/experiments/e1.txt"))
 			.toBe("c0100 and c0010 stay here\n")
 	end)
 
@@ -343,7 +346,7 @@ return t.spec("c0870 compact", function(it)
 			)
 			t.expect(read(wt, "docs.md")).toBe("Run `" .. TA .. "f0002/y.spec.luau` (c0100).\n")
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			t.expect(read(wt, "pickman/.tracker/issues/c0005/acceptance/a.spec.luau"))
+			t.expect(read(wt, ".trackers/pickman/issues/c0005/acceptance/a.spec.luau"))
 				.toBe('local P = "' .. TA .. 'c0004/x.spec.luau" -- c0010 stays: ids in .luau are not rewritten\n')
 			-- git records the promoted specs as pure renames
 			-- c0120 override: pickman's files live in pickman/ (its home)
@@ -379,7 +382,7 @@ return t.spec("c0870 compact", function(it)
 
 	it("--force compacts despite a busy branch and tells its owner to remap", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		pushBranch("prep-late", "pickman/.tracker/issues/c0100/late.md")
+		pushBranch("prep-late", ".trackers/pickman/issues/c0100/late.md")
 		local wt = worktree("compact-g")
 		local r = tr(wt, { "compact", "--force" })
 		t.expect(r.ok).toBe(true)
@@ -387,7 +390,7 @@ return t.spec("c0870 compact", function(it)
 		t.expect(has(said, "prep-late")).toBe(true)
 		t.expect(has(said, "remap")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isFile(`{wt}/pickman/.tracker/issues/c0005/c0005.md`)).toBe(true)
+		t.expect(fs.isFile(`{wt}/.trackers/pickman/issues/c0005/c0005.md`)).toBe(true)
 		dropBranch("prep-late")
 	end)
 

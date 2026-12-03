@@ -62,7 +62,7 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 	{
 		path = "tests/acceptance/f0145/place.spec.luau",
 		-- c0202: architecture.md's Pay row and Lobby -> Pay are no longer pinned (paid play is the library's)
-		sha = "44eb0b2df25b2bff04208d154a42255ba1c51a8bb0b42f5912afa4a594d6673c",
+		sha = "97e7ab1d01e36769c8b8fec8ea5de70b43ab401a37610589001011daf68bc5eb",
 		cuts = 0,
 	},
 	-- c0128's whole-file pin of f0026's adapters.spec, whose digest moved with the narrowing
@@ -126,7 +126,7 @@ return t.spec("c0380 the board pins f0186 changes, narrowed and pinned whole", f
 		for _, pin in PINS do
 			t.expect(fs.isFile(pin.path)).toBe(true)
 			local ran = false
-			local check = exact(fs.readFile(".tracker/issues/done/" .. item(pin) .. "/check.sh"))
+			local check = exact(fs.readFile("../.trackers/pickman/issues/done/" .. item(pin) .. "/check.sh"))
 			for line in string.gmatch(check, "[^\n]+") do
 				if string.sub(line, 1, 7) == 'check "' and string.find(line, `/{file(pin)}"`, 1, true) then
 					ran = true

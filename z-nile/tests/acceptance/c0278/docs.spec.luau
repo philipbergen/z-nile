@@ -42,7 +42,7 @@ return t.spec("c0278 docs", function(it)
 		t.expect(says(push, "one added `wont_do:` line (what `close` publishes)")).toBe(true)
 		t.expect(says(push, "never again once closed")).toBe(true)
 		-- what c0081 pins stays
-		t.expect(says(push, "`z-nile/next`")).toBe(true)
+		t.expect(says(push, "`.trackers/next`")).toBe(true)
 		t.expect(says(push, "only go up")).toBe(true)
 		local paths = bullet(text, "- **Paths**")
 		t.expect(says(paths, "a closed issue stays in its backlog folder with status `closed`")).toBe(true)

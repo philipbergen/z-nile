@@ -82,27 +82,27 @@ local function fx(): any
 	if h == nil then
 		h = F.new("f0459-delegation", {
 			[".models.toml"] = AGY,
-			["pickman/.tracker/issues/c0010/c0010.md"] = (string.gsub(
+			[".trackers/pickman/issues/c0010/c0010.md"] = (string.gsub(
 				trackerfix.stub("c0010", "rafted-thing", "new-quiet-copper-falcon"),
 				"\nraft: \n",
 				"\nraft: R0001\n"
 			)),
-			["pickman/.tracker/issues/c0020/c0020.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0020/c0020.md"] = trackerfix.stub(
 				"c0020",
 				"thing",
 				"new-quiet-copper-falcon"
 			),
-			["pickman/.tracker/issues/c0030/c0030.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0030/c0030.md"] = trackerfix.stub(
 				"c0030",
 				"done-thing",
 				"prepared-quiet-copper-falcon"
 			),
-			["pickman/.tracker/issues/c0040/c0040.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0040/c0040.md"] = trackerfix.stub(
 				"c0040",
 				"other-thing",
 				"new-quiet-copper-falcon"
 			),
-			["pickman/.tracker/rafts/R0001/R0001.md"] = RAFT,
+			[".trackers/pickman/rafts/R0001/R0001.md"] = RAFT,
 		})
 	end
 	return h
@@ -226,15 +226,15 @@ return t.spec("f0459 an agy session hands a mismatched activity to a dispatch", 
 			local wt = string.gsub(trackerfix.trOk(x.f, x.f.main, { "worktree", "prep-thing" }), "%s+$", "")
 			trackerfix.trOk(x.f, wt, { "status", "c0020", "preparing" })
 			-- z-design's order: design: ready and the Design are written before status prepared, uncommitted
-			local doc = `{wt}/pickman/.tracker/issues/c0020/c0020.md`
+			local doc = `{wt}/.trackers/pickman/issues/c0020/c0020.md`
 			fs.writeFile(
 				doc,
 				(string.gsub(fs.readFile(doc), "design: draft", "design: ready"))
 					.. "\n## Design\nthe draft\n"
 			)
-			fs.writeDir(`{wt}/pickman/.tracker/issues/c0020/acceptance`)
+			fs.writeDir(`{wt}/.trackers/pickman/issues/c0020/acceptance`)
 			fs.writeFile(
-				`{wt}/pickman/.tracker/issues/c0020/acceptance/x.spec.luau`,
+				`{wt}/.trackers/pickman/issues/c0020/acceptance/x.spec.luau`,
 				"--!strict\nreturn {}\n"
 			)
 			local claimed = model({ "design", "--for", "c0020" }, agy("gemini-4-carbon-high"))
@@ -267,7 +267,7 @@ return t.spec("f0459 an agy session hands a mismatched activity to a dispatch", 
 			t.expect(has(run.stdout, "gemini-4-hydrogen-high")).toBe(true)
 			fixture.git(x.f.main, { "fetch", "-q", "origin" })
 			local onMain =
-				fixture.git(x.f.main, { "show", "origin/main:pickman/.tracker/issues/c0020/c0020.md" })
+				fixture.git(x.f.main, { "show", "origin/main:.trackers/pickman/issues/c0020/c0020.md" })
 			t.expect(string.match(onMain, "\nstatus: (%a+)")).toBe("preparing")
 			t.expect(has(fs.readFile(doc), "## Design\nthe draft")).toBe(true)
 		end
@@ -277,7 +277,7 @@ return t.spec("f0459 an agy session hands a mismatched activity to a dispatch", 
 		"AC7: an issue another terminal claimed is not handed off (exit 1, no give-back, no run=dispatch), and a prepared one names no give-back",
 		function()
 			local x = fx()
-			claimElsewhere(x, "pickman/.tracker/issues/c0040/c0040.md")
+			claimElsewhere(x, ".trackers/pickman/issues/c0040/c0040.md")
 			local held = model({ "design", "--for", "c0040" }, agy("gemini-4-carbon-high"))
 			t.expect(held.code).toBe(1)
 			t.expect(has(held.stdout, "run=dispatch")).toBe(false)
@@ -289,7 +289,7 @@ return t.spec("f0459 an agy session hands a mismatched activity to a dispatch", 
 			).toBe(true)
 			t.expect(has(held.stderr, "give the claim back")).toBe(false)
 			local onMain =
-				fixture.git(x.f.main, { "show", "origin/main:pickman/.tracker/issues/c0040/c0040.md" })
+				fixture.git(x.f.main, { "show", "origin/main:.trackers/pickman/issues/c0040/c0040.md" })
 			t.expect(has(onMain, "status: preparing-loud-green-heron")).toBe(true)
 			local prepared = model({ "design", "--for", "c0030" }, agy("gemini-4-carbon-high"))
 			t.expect(prepared.ok).toBe(true)
@@ -303,7 +303,7 @@ return t.spec("f0459 an agy session hands a mismatched activity to a dispatch", 
 		function()
 			local x = fx()
 			local wt = string.gsub(trackerfix.trOk(x.f, x.f.main, { "worktree", "raft-r0001" }), "%s+$", "")
-			claimElsewhere(x, "pickman/.tracker/rafts/R0001/R0001.md")
+			claimElsewhere(x, ".trackers/pickman/rafts/R0001/R0001.md")
 			local held = model({ "raft", "--for", "R0001" }, agy("gemini-4-carbon-high"))
 			t.expect(held.code).toBe(1)
 			t.expect(has(held.stdout, "run=dispatch")).toBe(false)

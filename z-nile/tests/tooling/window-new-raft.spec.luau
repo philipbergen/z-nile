@@ -32,7 +32,7 @@ local function refused(r: fixture.Result, needle: string, before: string)
 		error(`stderr lacks "{needle}": {r.stderr}`)
 	end
 	t.expect(has(r.stderr, "PICKMAN_PUBLISH=0 creates it locally")).toBe(false)
-	t.expect(fs.isDir(`{wt}/pickman/.tracker/rafts/R0011`)).toBe(false)
+	t.expect(fs.isDir(`{wt}/.trackers/pickman/rafts/R0011`)).toBe(false)
 	t.expect(tip()).toBe(before)
 	t.expect(fixture.git(f.origin, { "show", "main:tracker/next" })).toBe("issue 51 a-b-c\nraft 11 a-b-c")
 end
@@ -41,7 +41,7 @@ return t.spec("new raft in c0114's execution window", function(it)
 	it("sets up a pre-c0114 origin and a branch with the registry", function()
 		f = trackerfix.new("window-new-raft", {
 			["tracker/next"] = "issue 51 a-b-c\nraft 11 a-b-c\n",
-			["pickman/.tracker/issues/c0050/c0050.md"] = trackerfix.stub("c0050", "c0050", "new-a-b-c"),
+			[".trackers/pickman/issues/c0050/c0050.md"] = trackerfix.stub("c0050", "c0050", "new-a-b-c"),
 		})
 		fixture.git(f.other, { "rm", "-q", "z-nile/projects.toml" })
 		fixture.git(f.other, { "commit", "-q", "-m", "main before c0114" })
@@ -84,7 +84,7 @@ return t.spec("new raft in c0114's execution window", function(it)
 			if not r.ok then
 				error(r.stderr .. r.stdout)
 			end
-			t.expect(has(r.stdout, "pickman/.tracker/rafts/R0011/R0011.md")).toBe(true)
+			t.expect(has(r.stdout, ".trackers/pickman/rafts/R0011/R0011.md")).toBe(true)
 			t.expect(tip() ~= before).toBe(true)
 		end
 	)

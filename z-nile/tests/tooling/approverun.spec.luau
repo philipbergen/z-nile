@@ -131,7 +131,7 @@ return t.spec("approverun: the run folder", function(it)
 				state = state,
 				why = "no approval (1 guesses)",
 				stage = "designed",
-				doc = `z-nile/.tracker/issues/{id}/{id}.md`,
+				doc = `.trackers/z-nile/issues/{id}/{id}.md`,
 				place = "origin/main",
 				rev = "abc1234",
 				hash = "abc",

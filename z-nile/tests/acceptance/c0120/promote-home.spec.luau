@@ -26,8 +26,8 @@ local base = `{here}/.cache/c0120-promote`
 local work = `{base}/work`
 
 local REQ = "req" .. "uire" -- keeps literal require text out of this file (graph scanner)
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 local TRIVIAL_CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: fixture" true\nfinish\n'
 -- a promoted spec that only passes from pickman/: pickman's @logic, and a path relative to the home
@@ -102,8 +102,8 @@ return t.spec("c0120 done promotes into the item's home", function(it)
 			":(exclude)z-nile/.tracker",
 			":(exclude)z-nile/tests/acceptance",
 			":(exclude)z-nile/tests/tooling",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
 			if fs.isFile(`{root}/{path}`) then
@@ -115,18 +115,18 @@ return t.spec("c0120 done promotes into the item's home", function(it)
 		engine.empty(work)
 		write("z-nile/projects.toml", REGISTRY)
 		for _, state in { "issues/active", "issues/done", "rafts/active", "rafts/done" } do
-			write(`pickman/.tracker/{state}/.gitkeep`, "")
+			write(`.trackers/pickman/{state}/.gitkeep`, "")
 		end
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "empty tracker, pickman's home", "--allow-empty" })
 		t.expect(must(tr({ "new", "issue", "f", "alpha", "--project", "pickman" }), "new issue"))
-			.toBe("pickman/.tracker/issues/f0010/f0010.md")
+			.toBe(".trackers/pickman/issues/f0010/f0010.md")
 		must(
 			tr({ "new", "raft", "feature", "demo", "f0010", "--single", "--project", "pickman" }),
 			"new raft"
 		)
 		-- its RC0 runs its project's gate (decided with the user: "pickman's gate only"; the template's {{PROJECT}})
-		local raftCheck = fs.readFile(`{work}/pickman/.tracker/rafts/R0010/check.sh`)
+		local raftCheck = fs.readFile(`{work}/.trackers/pickman/rafts/R0010/check.sh`)
 		t.expect(
 			string.find(
 				raftCheck,
@@ -135,22 +135,22 @@ return t.spec("c0120 done promotes into the item's home", function(it)
 				true
 			) ~= nil
 		).toBe(true)
-		for _, doc in { "pickman/.tracker/issues/f0010/f0010.md", "pickman/.tracker/rafts/R0010/R0010.md" } do
+		for _, doc in { ".trackers/pickman/issues/f0010/f0010.md", ".trackers/pickman/rafts/R0010/R0010.md" } do
 			edit(doc, "design: draft", "design: ready")
 		end
 		edit(
-			"pickman/.tracker/issues/f0010/f0010.md",
+			".trackers/pickman/issues/f0010/f0010.md",
 			"### Touched modules\n",
 			"### Touched modules\n- `notes/alpha`\n"
 		)
-		write("pickman/.tracker/issues/f0010/acceptance/alpha.spec.luau", ALPHA)
-		write("pickman/.tracker/issues/f0010/check.sh", TRIVIAL_CHECK)
-		write("pickman/.tracker/rafts/R0010/check.sh", TRIVIAL_CHECK)
+		write(".trackers/pickman/issues/f0010/acceptance/alpha.spec.luau", ALPHA)
+		write(".trackers/pickman/issues/f0010/check.sh", TRIVIAL_CHECK)
+		write(".trackers/pickman/rafts/R0010/check.sh", TRIVIAL_CHECK)
 		seal.prep(work)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "prep ready" })
 		must(tr({ "start", "R0010" }), "start")
-		write("pickman/.tracker/rafts/active/R0010/review-001.md", "# Review 001\n\nVerdict: approve\n")
+		write(".trackers/pickman/rafts/active/R0010/review-001.md", "# Review 001\n\nVerdict: approve\n")
 		must(tr({ "commit", "-m", "review 001", "--time", "1" }), "commit")
 	end)
 
@@ -193,8 +193,8 @@ return t.spec("c0120 done promotes into the item's home", function(it)
 		end
 		t.expect(fs.isFile(`{work}/pickman/{ACC}f0010/alpha.spec.luau`)).toBe(true)
 		t.expect(fs.isDir(`{work}/{ACC}f0010`)).toBe(false)
-		t.expect(fs.isDir(`{work}/pickman/.tracker/issues/done/f0010`)).toBe(true)
-		t.expect(fs.isDir(`{work}/pickman/.tracker/rafts/done/R0010`)).toBe(true)
+		t.expect(fs.isDir(`{work}/.trackers/pickman/issues/done/f0010`)).toBe(true)
+		t.expect(fs.isDir(`{work}/.trackers/pickman/rafts/done/R0010`)).toBe(true)
 		-- the promoted spec ran (it only passes from pickman/)
 		t.expect(string.find(r.stdout, "passed, 0 failed", 1, true) ~= nil).toBe(true)
 		t.expect(git({ "log", "-1", "--format=%s" })).toBe("R0010: bind f0010")
@@ -206,14 +206,14 @@ return t.spec("c0120 done promotes into the item's home", function(it)
 
 	it("the done check.sh still finds its promoted specs from pickman/", function()
 		write(
-			"pickman/.tracker/issues/done/f0010/check.sh",
+			".trackers/pickman/issues/done/f0010/check.sh",
 			'HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"\n'
 				.. 'source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 				.. 'A="$HERE/acceptance"\n[[ -d $A ]] || A="$PWD/tests/acceptance/f0010"\n'
 				.. 'check "AC1: alpha" lune run tests/run -- "$A/alpha.spec.luau"\nfinish\n'
 		)
-		local r = fixture.exec(work, "bash", { "pickman/.tracker/issues/done/f0010/check.sh" })
-		git({ "checkout", "--", "pickman/.tracker/issues/done/f0010/check.sh" })
+		local r = fixture.exec(work, "bash", { ".trackers/pickman/issues/done/f0010/check.sh" })
+		git({ "checkout", "--", ".trackers/pickman/issues/done/f0010/check.sh" })
 		if not r.ok then
 			error(r.stdout .. r.stderr)
 		end
@@ -228,7 +228,7 @@ return t.spec("c0120 done promotes into the item's home", function(it)
 		compact.apply({ f0010 = "f0001", R0010 = "R0001" }, audit.scan(work), work)
 		t.expect(fs.isFile(`{work}/pickman/{ACC}f0001/alpha.spec.luau`)).toBe(true)
 		t.expect(fs.isDir(`{work}/pickman/{ACC}f0010`)).toBe(false)
-		t.expect(fs.isDir(`{work}/pickman/.tracker/issues/done/f0001`)).toBe(true)
+		t.expect(fs.isDir(`{work}/.trackers/pickman/issues/done/f0001`)).toBe(true)
 		t.expect(fs.readFile(`{work}/notes.md`)).toBe("see pickman/" .. ACC .. "f0001/alpha.spec.luau\n")
 		t.expect(fs.readFile(`{work}/pickman/notes.md`)).toBe("see " .. ACC .. "f0001/alpha.spec.luau\n")
 	end)

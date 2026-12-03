@@ -64,8 +64,8 @@ return t.spec("c0480 start checks depends_on", function(it)
 			"scripts",
 			"z-nile",
 			":(exclude)z-nile/.tracker",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
 			if fs.isFile(`{root}/{path}`) then
@@ -78,17 +78,17 @@ return t.spec("c0480 start checks depends_on", function(it)
 		end
 		git({ "config", "user.name", "e2e" })
 		git({ "config", "user.email", "e2e@example.invalid" })
-		-- c0114 override: every project root is emptied, and the counter moved to z-nile/next
+		-- c0114 override: every project root is emptied, and the counter moved to .trackers/next
 		engine.empty(dir)
 		for _, slug in { "base", "needs-base", "pair-a", "pair-b", "ghost", "late-a", "late-b" } do
 			must(tr({ "new", "issue", "f", slug, "--project", "pickman" }), "new issue " .. slug)
 		end
 		-- f0010 base; f0020 needs it; f0040 needs its raft-mate f0030; f0050 needs a missing id; f0070 (second member) needs its raft-mate f0060 and then f0010
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		edit("pickman/.tracker/issues/f0020/f0020.md", "depends_on: %[%]", "depends_on: [f0010]")
-		edit("pickman/.tracker/issues/f0040/f0040.md", "depends_on: %[%]", "depends_on: [f0030]")
-		edit("pickman/.tracker/issues/f0050/f0050.md", "depends_on: %[%]", "depends_on: [f9999]")
-		edit("pickman/.tracker/issues/f0070/f0070.md", "depends_on: %[%]", "depends_on: [f0060, f0010]")
+		edit(".trackers/pickman/issues/f0020/f0020.md", "depends_on: %[%]", "depends_on: [f0010]")
+		edit(".trackers/pickman/issues/f0040/f0040.md", "depends_on: %[%]", "depends_on: [f0030]")
+		edit(".trackers/pickman/issues/f0050/f0050.md", "depends_on: %[%]", "depends_on: [f9999]")
+		edit(".trackers/pickman/issues/f0070/f0070.md", "depends_on: %[%]", "depends_on: [f0060, f0010]")
 		must(tr({ "new", "raft", "feature", "base", "f0010", "--project", "pickman" }), "raft base")
 		must(
 			tr({ "new", "raft", "feature", "needs-base", "f0020", "--project", "pickman" }),
@@ -100,18 +100,18 @@ return t.spec("c0480 start checks depends_on", function(it)
 		for _, doc in
 			{
 				-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-				"pickman/.tracker/issues/f0010/f0010.md",
-				"pickman/.tracker/issues/f0020/f0020.md",
-				"pickman/.tracker/issues/f0030/f0030.md",
-				"pickman/.tracker/issues/f0040/f0040.md",
-				"pickman/.tracker/issues/f0050/f0050.md",
-				"pickman/.tracker/issues/f0060/f0060.md",
-				"pickman/.tracker/issues/f0070/f0070.md",
-				"pickman/.tracker/rafts/R0010/R0010.md",
-				"pickman/.tracker/rafts/R0020/R0020.md",
-				"pickman/.tracker/rafts/R0030/R0030.md",
-				"pickman/.tracker/rafts/R0040/R0040.md",
-				"pickman/.tracker/rafts/R0050/R0050.md",
+				".trackers/pickman/issues/f0010/f0010.md",
+				".trackers/pickman/issues/f0020/f0020.md",
+				".trackers/pickman/issues/f0030/f0030.md",
+				".trackers/pickman/issues/f0040/f0040.md",
+				".trackers/pickman/issues/f0050/f0050.md",
+				".trackers/pickman/issues/f0060/f0060.md",
+				".trackers/pickman/issues/f0070/f0070.md",
+				".trackers/pickman/rafts/R0010/R0010.md",
+				".trackers/pickman/rafts/R0020/R0020.md",
+				".trackers/pickman/rafts/R0030/R0030.md",
+				".trackers/pickman/rafts/R0040/R0040.md",
+				".trackers/pickman/rafts/R0050/R0050.md",
 			}
 		do
 			edit(doc, "design: draft", "design: ready")
@@ -150,9 +150,9 @@ return t.spec("c0480 start checks depends_on", function(it)
 	it("a refusal changes nothing: same branch, raft still in the backlog, tree clean", function()
 		t.expect(git({ "branch", "--show-current" })).toBe(branch0)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/rafts/R0020`)).toBe(true)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/rafts/active/R0020`)).toBe(false)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/issues/f0020`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/rafts/R0020`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/rafts/active/R0020`)).toBe(false)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/issues/f0020`)).toBe(true)
 		t.expect(git({ "status", "--porcelain" })).toBe("")
 	end)
 
@@ -167,19 +167,19 @@ return t.spec("c0480 start checks depends_on", function(it)
 
 	it("starts the raft once the dependency is done", function()
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		git({ "mv", "pickman/.tracker/issues/active/f0010", "pickman/.tracker/issues/done/f0010" })
-		git({ "mv", "pickman/.tracker/rafts/active/R0010", "pickman/.tracker/rafts/done/R0010" })
+		git({ "mv", ".trackers/pickman/issues/active/f0010", ".trackers/pickman/issues/done/f0010" })
+		git({ "mv", ".trackers/pickman/rafts/active/R0010", ".trackers/pickman/rafts/done/R0010" })
 		git({ "commit", "-qm", "R0010 done" })
 		must(tr({ "start", "R0020" }), "start R0020")
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/rafts/active/R0020`)).toBe(true)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/issues/active/f0020`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/rafts/active/R0020`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/issues/active/f0020`)).toBe(true)
 	end)
 
 	it("a dependency on a raft-mate is fine", function()
 		must(tr({ "start", "R0030" }), "start R0030")
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/issues/active/f0040`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/issues/active/f0040`)).toBe(true)
 	end)
 
 	it("the tracker skill's start row says start refuses unfinished dependencies", function()

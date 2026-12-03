@@ -74,7 +74,12 @@ local function build(fix: { [string]: string }?)
 	file("ping/tests/place/library.spec.luau", SPEC_WRAPPER)
 	put("ping/skills/ping-arch/SKILL.md", "---\nname: ping-arch\n---\n")
 	put("ping/skills/ping-test/SKILL.md", "---\nname: ping-test\n---\n")
-	put("ping/.tracker/architecture.md", "# x\n\n```deps\n# none\n```\n")
+	put("ping/architecture.md", "# x\n\n```deps\n# none\n```\n")
+	put(
+		".trackers/ping/.luaurc",
+		[[{ "languageMode": "strict", "aliases": { "logic": "../../ping/src/shared/Logic", "shared": "../../ping/src/shared",
+  "arcade": "../../arcade/src/shared", "tests": "../../ping/tests", "znile": "../../z-nile" } }]]
+	)
 	for rel, text in over do -- a file the home does not have by default (another project file)
 		if not used[rel] then
 			put(rel, text)
@@ -83,7 +88,7 @@ local function build(fix: { [string]: string }?)
 end
 
 local function report(): string
-	local reg, err = projects.parse('[[project]]\nname = "ping"\nroot = "ping/.tracker"\n')
+	local reg, err = projects.parse('[[project]]\nname = "ping"\nroot = ".trackers/ping"\n')
 	t.expect(err).toBe(nil)
 	local found, checked = home.problems(BASE, reg :: projects.Registry)
 	t.expect(checked).toEqual({ "ping" })
@@ -106,6 +111,11 @@ local function libraryHome()
 	copy("")
 	process.exec("chmod", { "+x", `{BASE}/arcade/check.sh` })
 	put(
+		".trackers/arcade/.luaurc",
+		[[{ "languageMode": "strict", "aliases": { "logic": "../../arcade/src/shared/Logic", "shared": "../../arcade/src/shared",
+  "arcade": "../../arcade/src/shared", "tests": "../../arcade/tests", "znile": "../../z-nile" } }]]
+	)
+	put(
 		"arcade/default.project.json",
 		[[{ "name": "arcade", "tree": { "$className": "DataModel",
   "ReplicatedStorage": { "Arcade": { "$path": "src/shared" } }, "ServerStorage": { "Arcade": { "$path": "src/server" } } } }]]
@@ -113,7 +123,7 @@ local function libraryHome()
 end
 
 local function reportOf(name: string): string
-	local reg, err = projects.parse(`[[project]]\nname = "{name}"\nroot = "{name}/.tracker"\n`)
+	local reg, err = projects.parse(`[[project]]\nname = "{name}"\nroot = ".trackers/{name}"\n`)
 	t.expect(err).toBe(nil)
 	local found, checked = home.problems(BASE, reg :: projects.Registry)
 	t.expect(checked).toEqual({ name })

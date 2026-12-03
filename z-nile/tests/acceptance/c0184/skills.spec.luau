@@ -8,8 +8,8 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local HERE = (string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))
-local THREE = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n\n[[project]]\nname = "snake"\nroot = "snake/.tracker"\n'
+local THREE = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n\n[[project]]\nname = "snake"\nroot = ".trackers/snake"\n'
 local PREPARED = "prepared-quiet-copper-falcon"
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
@@ -118,11 +118,11 @@ return t.spec("c0184 a skill's extends", function(it)
 			local reg = THREE .. "\n"
 			local f = trackerfix.new("c0184-prompt", {
 				["z-nile/projects.toml"] = reg,
-				["snake/.tracker/architecture.md"] = "# map\n",
-				["snake/.tracker/rafts/R0030/R0030.md"] = `---\nid: R0030\ntype: chore\ntitle: R0030\nslug: r0030\nsingle: true\nissues: [c0030]\ndesign: ready\ncreated: 2026-10-21\nstatus: {PREPARED}\n---\n\n# R0030\n`,
-				["snake/.tracker/rafts/R0030/check.sh"] = CHECK,
-				["snake/.tracker/issues/c0030/c0030.md"] = `---\nid: c0030\ntype: chore\ntitle: c0030\nslug: c0030\nraft: R0030\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-21\nstatus: {PREPARED}\n---\n\n# c0030\n`,
-				["snake/.tracker/issues/c0030/check.sh"] = CHECK,
+				["snake/architecture.md"] = "# map\n",
+				[".trackers/snake/rafts/R0030/R0030.md"] = `---\nid: R0030\ntype: chore\ntitle: R0030\nslug: r0030\nsingle: true\nissues: [c0030]\ndesign: ready\ncreated: 2026-10-21\nstatus: {PREPARED}\n---\n\n# R0030\n`,
+				[".trackers/snake/rafts/R0030/check.sh"] = CHECK,
+				[".trackers/snake/issues/c0030/c0030.md"] = `---\nid: c0030\ntype: chore\ntitle: c0030\nslug: c0030\nraft: R0030\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-21\nstatus: {PREPARED}\n---\n\n# c0030\n`,
+				[".trackers/snake/issues/c0030/check.sh"] = CHECK,
 				["snake/skills/snake-arch/SKILL.md"] = skillDoc("snake-arch", "pickman-play", "SNAKE-RULES"),
 				["pickman/skills/pickman-play/SKILL.md"] = skillDoc("pickman-play", nil, "PLAY-RULES"),
 				["pickman/skills/pickman-play/lessons/feel.md"] = "---\ntitle: Feel lesson\nwhen: build\ntags: [x]\ncheck: Does it feel fair?\nfrom: user 2026-10-21: said so\n---\nBody.\n",
@@ -131,7 +131,7 @@ return t.spec("c0184 a skill's extends", function(it)
 			})
 			local r = trackerfix.tr(f, f.main, { "ready", "R0030" })
 			t.expect(r.ok).toBe(true)
-			local prompt = fs.readFile(`{f.main}/snake/.tracker/rafts/active/R0030/prompt.md`)
+			local prompt = fs.readFile(`{f.main}/.trackers/snake/rafts/active/R0030/prompt.md`)
 			local order: { string } = {}
 			local from = string.find(prompt, "\n## Skills", 1, true) :: number
 			for path in string.gmatch(string.sub(prompt, from), "`([^`]+)`") do

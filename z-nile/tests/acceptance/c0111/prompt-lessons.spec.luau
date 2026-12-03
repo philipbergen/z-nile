@@ -24,11 +24,11 @@ local function seed(withLessons: boolean): { [string]: string }
 	local s: { [string]: string } = {
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`), -- ignores prompt.md; c0120 override: read from the checkout's top
 		-- c0120 override: pickman's items and architecture.md live in pickman/.tracker (engine.REGISTRY's layout)
-		["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
-		["pickman/.tracker/rafts/R0010/R0010.md"] = `---\nid: R0010\ntype: chore\ntitle: Lessons\nslug: lessons\nsingle: true\nissues: [c0010]\ndesign: ready\ncreated: 2026-10-20\nstatus: {PREPARED}\n---\n\n# R0010\n`,
-		["pickman/.tracker/rafts/R0010/check.sh"] = CHECK,
-		["pickman/.tracker/issues/c0010/c0010.md"] = `---\nid: c0010\ntype: chore\ntitle: c0010\nslug: c0010\nraft: R0010\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nstatus: {PREPARED}\n---\n\n# c0010\n`,
-		["pickman/.tracker/issues/c0010/check.sh"] = CHECK,
+		["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+		[".trackers/pickman/rafts/R0010/R0010.md"] = `---\nid: R0010\ntype: chore\ntitle: Lessons\nslug: lessons\nsingle: true\nissues: [c0010]\ndesign: ready\ncreated: 2026-10-20\nstatus: {PREPARED}\n---\n\n# R0010\n`,
+		[".trackers/pickman/rafts/R0010/check.sh"] = CHECK,
+		[".trackers/pickman/issues/c0010/c0010.md"] = `---\nid: c0010\ntype: chore\ntitle: c0010\nslug: c0010\nraft: R0010\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nstatus: {PREPARED}\n---\n\n# c0010\n`,
+		[".trackers/pickman/issues/c0010/check.sh"] = CHECK,
 	}
 	-- the prompt's skills come with the copied tooling (z-nile/skills, c0115)
 	if withLessons then
@@ -36,9 +36,9 @@ local function seed(withLessons: boolean): { [string]: string }
 		s["z-nile/skills/zz-test/lessons/pin-inputs.md"] =
 			lesson("build", "Are the call site's inputs pinned?", false)
 		-- c0120 override: pickman's items and architecture.md live in pickman/.tracker (engine.REGISTRY's layout)
-		s["pickman/.tracker/rafts/R0005/design-review-001.md"] =
+		s[".trackers/pickman/rafts/R0005/design-review-001.md"] =
 			"# Review 001\n\n### F1 [low] a\n\n### F2 [low] b\n\nVerdict: changes\n"
-		s["pickman/.tracker/rafts/R0005/harvest.md"] =
+		s[".trackers/pickman/rafts/R0005/harvest.md"] =
 			"- design-review-001 F1: zz-test/pin-inputs\n- design-review-001 F2: zz-test/pin-inputs\n"
 		s["z-nile/skills/zz-review/lessons/both-kinds.md"] = lesson("both", "Is the text consistent?")
 		s["z-nile/skills/z-design/lessons/lifetimes.md"] = lesson("design", "Which process outlives which?")
@@ -61,7 +61,7 @@ return t.spec("c0111 the prompt does not carry a lessons index", function(it)
 		end
 		t.expect(has(r.stderr, "zz-test/bad")).toBe(false)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local s = fs.readFile(`{f.main}/pickman/.tracker/rafts/active/R0010/prompt.md`)
+		local s = fs.readFile(`{f.main}/.trackers/pickman/rafts/active/R0010/prompt.md`)
 		t.expect(has(s, "Search with `./zn lessons <terms>`")).toBe(true)
 		t.expect(has(s, "pin-inputs")).toBe(false)
 		t.expect(has(s, "lifetimes")).toBe(false)
@@ -78,7 +78,7 @@ return t.spec("c0111 the prompt does not carry a lessons index", function(it)
 			error(r.stderr .. r.stdout)
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local s = fs.readFile(`{f.main}/pickman/.tracker/rafts/active/R0010/prompt.md`)
+		local s = fs.readFile(`{f.main}/.trackers/pickman/rafts/active/R0010/prompt.md`)
 		t.expect(has(s, "Search with `./zn lessons <terms>`")).toBe(true)
 		t.expect(has(s, "## Lessons")).toBe(false)
 		t.expect(has(s, "{{LESSONS}}")).toBe(false)

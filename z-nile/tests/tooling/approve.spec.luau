@@ -13,7 +13,7 @@ local trackerfix = require("@tests/lib/trackerfix")
 
 local ID = "c0001"
 local RAFT = "R0001"
-local ROOT = "z-nile/.tracker"
+local ROOT = ".trackers/z-nile"
 local ISSUE = `{ROOT}/issues/{ID}`
 local HOLD = `{ISSUE}/acceptance/hold.spec.luau`
 

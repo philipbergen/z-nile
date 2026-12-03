@@ -112,29 +112,29 @@ return t.spec("c0111 metrics over lessons", function(it)
 				["z-nile/skills/zz-test/lessons/pin.md"] = "---\ntitle: Pin\nwhen: build\ntags: [wiring, seams]\n"
 					.. "check: Pinned?\n---\nPin them.\n",
 				-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-				["pickman/.tracker/rafts/R0010/design-review-001.md"] = review("F1", "F2"),
-				["pickman/.tracker/rafts/R0010/design-review-002.md"] = review("F1"),
-				["pickman/.tracker/rafts/R0010/harvest.md"] = "# Harvest: R0010\n- design-review-001 F1: zz-test/pin\n"
+				[".trackers/pickman/rafts/R0010/design-review-001.md"] = review("F1", "F2"),
+				[".trackers/pickman/rafts/R0010/design-review-002.md"] = review("F1"),
+				[".trackers/pickman/rafts/R0010/harvest.md"] = "# Harvest: R0010\n- design-review-001 F1: zz-test/pin\n"
 					-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 					.. "- design-review-001 F2: one-off: x\n- design-review-002 F1: zz-test/pin\n",
-				["pickman/.tracker/rafts/done/R0020/design-review-001.md"] = review("F1")
+				[".trackers/pickman/rafts/done/R0020/design-review-001.md"] = review("F1")
 					.. "R0020 round 1\n",
-				["pickman/.tracker/rafts/R0010/R0010.md"] = raft("R0010", "2030-06-01"),
-				["pickman/.tracker/rafts/done/R0020/R0020.md"] = raft("R0020", "2099-01-01"),
+				[".trackers/pickman/rafts/R0010/R0010.md"] = raft("R0010", "2030-06-01"),
+				[".trackers/pickman/rafts/done/R0020/R0020.md"] = raft("R0020", "2099-01-01"),
 				-- created the day before lessons land, though every one of its commits is made today; it is active
 				-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-				["pickman/.tracker/rafts/active/R0030/R0030.md"] = raft("R0030", "2030-05-31"),
-				["pickman/.tracker/rafts/active/R0030/design-review-001.md"] = review("F1")
+				[".trackers/pickman/rafts/active/R0030/R0030.md"] = raft("R0030", "2030-05-31"),
+				[".trackers/pickman/rafts/active/R0030/design-review-001.md"] = review("F1")
 					.. "R0030 round 1\n",
-				["pickman/.tracker/rafts/active/R0030/design-review-002.md"] = review("F1")
+				[".trackers/pickman/rafts/active/R0030/design-review-002.md"] = review("F1")
 					.. "R0030 round 2\n",
 			})
 			-- a compaction-like commit rewrites R0020's review in place: a dater that reads history would lose it
 			-- c0120 override: the fixture has no tracker/ (a retired root), so the map is written where it lives since c0114
-			fs.writeFile(`{f.main}/z-nile/compaction.txt`, "# tracker.sh compact, test\nR0200 R0020\n")
+			fs.writeFile(`{f.main}/.trackers/compaction.txt`, "# tracker.sh compact, test\nR0200 R0020\n")
 			-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
 			fs.writeFile(
-				`{f.main}/pickman/.tracker/rafts/done/R0020/design-review-001.md`,
+				`{f.main}/.trackers/pickman/rafts/done/R0020/design-review-001.md`,
 				review("F1") .. "R0020 round 1, compacted\n"
 			)
 			-- lessons.luau is added on 2030-06-01 in Los Angeles (2030-06-02 in UTC), not with the seed: rafts created

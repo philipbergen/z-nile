@@ -16,7 +16,7 @@ local here = trim(process.exec("pwd", { "-P" }).stdout)
 local TOP = trim(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout)
 local base = `{here}/.cache/f0420-light-publish`
 local origin, work = `{base}/origin.git`, `{base}/work`
-local ROOT = "pickman/.tracker"
+local ROOT = ".trackers/pickman"
 local CLAIM = "active-brisk-amber-otter"
 
 local function git(cwd: string, args: { string }): string
@@ -325,7 +325,7 @@ return t.spec("f0420 step 3: the publish guard's one exception, the light path's
 		refused(
 			attempt({ ticket = "c0014", raftId = "R0101", raft = { issues = "[c0014]" }, noCounter = true }),
 			before,
-			"the counter raise past R0101 (z-nile/next) is not in this publish"
+			"the counter raise past R0101 (.trackers/next) is not in this publish"
 		)
 	end)
 

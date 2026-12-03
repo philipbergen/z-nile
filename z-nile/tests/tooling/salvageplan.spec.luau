@@ -179,26 +179,26 @@ return t.spec("f0472 salvageplan unit cases", function(it)
 	it(
 		"isExcludedPath enforces rules across multiple roots and keeps own approval/guesses/new-raft paths",
 		function()
-			local roots = { "pickman/.tracker", "z-nile/.tracker" }
+			local roots = { ".trackers/pickman", ".trackers/z-nile" }
 			t.expect(
 				salvageplan.isExcludedPath(
-					"z-nile/.tracker/rafts/active/R0050/R0050.md",
+					".trackers/z-nile/rafts/active/R0050/R0050.md",
 					"R0050",
 					"c0010",
 					roots
 				)
 			).toBe(true)
 			t.expect(
-				salvageplan.isExcludedPath("z-nile/.tracker/rafts/R0050/spend.md", "R0050", "c0010", roots)
+				salvageplan.isExcludedPath(".trackers/z-nile/rafts/R0050/spend.md", "R0050", "c0010", roots)
 			)
 				.toBe(true)
 			t.expect(
-				salvageplan.isExcludedPath("z-nile/.tracker/issues/c0010/check.sh", "R0050", "c0010", roots)
+				salvageplan.isExcludedPath(".trackers/z-nile/issues/c0010/check.sh", "R0050", "c0010", roots)
 			)
 				.toBe(true)
 			t.expect(
 				salvageplan.isExcludedPath(
-					"z-nile/.tracker/issues/c0010/acceptance/a.spec.luau",
+					".trackers/z-nile/issues/c0010/acceptance/a.spec.luau",
 					"R0050",
 					"c0010",
 					roots
@@ -206,7 +206,7 @@ return t.spec("f0472 salvageplan unit cases", function(it)
 			).toBe(true)
 			t.expect(
 				salvageplan.isExcludedPath(
-					"z-nile/.tracker/issues/active/c0011/guesses.md",
+					".trackers/z-nile/issues/active/c0011/guesses.md",
 					"R0050",
 					"c0010",
 					roots
@@ -215,7 +215,7 @@ return t.spec("f0472 salvageplan unit cases", function(it)
 			-- kept: own guesses, approval, new raft docs, source files
 			t.expect(
 				salvageplan.isExcludedPath(
-					"z-nile/.tracker/issues/active/c0010/guesses.md",
+					".trackers/z-nile/issues/active/c0010/guesses.md",
 					"R0050",
 					"c0010",
 					roots
@@ -223,7 +223,7 @@ return t.spec("f0472 salvageplan unit cases", function(it)
 			).toBe(false)
 			t.expect(
 				salvageplan.isExcludedPath(
-					"z-nile/.tracker/issues/active/c0010/approval.md",
+					".trackers/z-nile/issues/active/c0010/approval.md",
 					"R0050",
 					"c0010",
 					roots
@@ -231,7 +231,7 @@ return t.spec("f0472 salvageplan unit cases", function(it)
 			).toBe(false)
 			t.expect(
 				salvageplan.isExcludedPath(
-					"z-nile/.tracker/rafts/active/R0051/R0051.md",
+					".trackers/z-nile/rafts/active/R0051/R0051.md",
 					"R0050",
 					"c0010",
 					roots

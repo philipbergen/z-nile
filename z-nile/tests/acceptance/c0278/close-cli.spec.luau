@@ -9,8 +9,8 @@ local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local ISSUES = "pickman/.tracker/issues"
-local RAFTS = "pickman/.tracker/rafts"
+local ISSUES = ".trackers/pickman/issues"
+local RAFTS = ".trackers/pickman/rafts"
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
 local REASON = "moot: superseded by c0520"
@@ -73,8 +73,8 @@ return t.spec("c0278 ./zn close", function(it)
 		"sets up new, prepared, preparing, rafted, depended-on, done and active issues, a raft and a worktree",
 		function()
 			local seed: { [string]: string } = {
-				[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/*/.tracker/rafts/active/*/prompt.md\n",
-				["pickman/.tracker/architecture.md"] = "# Architecture\n",
+				[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/.trackers/*/rafts/active/*/prompt.md\n",
+				["pickman/architecture.md"] = "# Architecture\n",
 				[`{ISSUES}/c0510/c0510.md`] = issue("c0510", "new-amber-otter-lynx", "draft"),
 				[`{ISSUES}/c0510/design-review-001.md`] = "# Design review 001\n\nVerdict: approve\n",
 				[`{ISSUES}/c0510/spend.md`] = "# Spend: c0510\n",
