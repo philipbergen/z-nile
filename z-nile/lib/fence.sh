@@ -220,6 +220,35 @@ pickman_fence_dirs() {
   return 0
 }
 
+# Every registered project home relative to <top> (including "." when a `.trackers/__root__` root project is registered,
+# f0490), one per line. Used by the spec runner to decide which folders are valid spec homes while keeping
+# pickman_fence_dirs free of duplicate "$top" entries.
+pickman_fence_homes() {
+  local top=$1 out name home root d
+  if [[ -f $top/z-nile/projects.toml && ! -f $top/z-nile/roots.luau ]]; then
+    echo "fence: $top/z-nile/projects.toml has no reader (z-nile/roots.luau); refusing to guess the homes. Stop and report this." >&2
+    return 1
+  fi
+  if [[ -f $top/z-nile/projects.toml ]]; then
+    out=$(cd "$top" && PATH="$HOME/.rokit/bin:$PATH" lune run z-nile/roots -- --projects) || {
+      echo "fence: cannot read $top/z-nile/projects.toml's homes; refusing. Stop and report this." >&2
+      return 1
+    }
+    while IFS=$'\t' read -r name home root; do
+      [[ -n $home ]] && printf '%s\n' "$home"
+    done < <(printf '%s\n' "$out")
+    return 0
+  fi
+  for d in "$top"/*/; do
+    if [[ -d $d.tracker ]]; then
+      printf '%s\n' "$(basename "${d%/}")"
+    elif [[ -d $top/.trackers/$(basename "${d%/}") ]]; then
+      printf '%s\n' "$(basename "${d%/}")"
+    fi
+  done
+  return 0
+}
+
 # Fences every folder of pickman_fence_dirs <top>, in one of three modes:
 #   refusals  the refusals only (reads; the gate before --plan and its builds)
 #   strict    ceiling, refusals and sentinel, every failure refusing (the runner, before it enters its jail)

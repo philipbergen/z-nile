@@ -90,25 +90,66 @@ func projectHomes(ctx context.Context, payloadDir, work string, env []string) ([
 	return homes, nil
 }
 
-// projectFor picks the project of the folder zn runs in: the project whose folder in the tracker worktree holds it,
-// else the only project, else none (the engine then asks for --project, as at the root of any z-nile repository).
+// projectFor picks the project of the folder zn runs in: the project whose folder in the tracker worktree holds it
+// (including `.trackers/__root__` when `"."` is registered), else the only project (returning `""` when that sole
+// project's home is `"."` so ZN_CWD matches main.luau:hereDir), else none (`".trackers"` when `"."` is registered so
+// the engine's projects.inDir returns nil and asks for --project, or `""` when no root catch-all project exists).
 func projectFor(homes []string, cwd, work string) string {
 	if real, err := filepath.EvalSymlinks(cwd); err == nil {
 		cwd = real
 	}
-	if rel, err := filepath.Rel(work, cwd); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
-		first, rest, _ := strings.Cut(rel, string(filepath.Separator))
-		if first == ".trackers" && rest != "" {
-			first, _, _ = strings.Cut(rest, string(filepath.Separator))
+	hasRoot := false
+	for _, h := range homes {
+		if h == "." {
+			hasRoot = true
+			break
 		}
-		for _, h := range homes {
-			if h == first {
-				return h
+	}
+	if rel, err := filepath.Rel(work, cwd); err == nil && !strings.HasPrefix(rel, "..") {
+		if rel == "." {
+			if hasRoot {
+				return ""
+			}
+		} else {
+			first, rest, _ := strings.Cut(rel, string(filepath.Separator))
+			if first == ".trackers" {
+				if rest != "" {
+					sub, _, _ := strings.Cut(rest, string(filepath.Separator))
+					if sub == "__root__" {
+						if hasRoot {
+							return ".trackers/__root__"
+						}
+						return ""
+					}
+					for _, h := range homes {
+						if h != "." && h == sub {
+							return h
+						}
+					}
+				}
+				if hasRoot {
+					return ".trackers"
+				}
+			} else {
+				for _, h := range homes {
+					if h != "." && h == first {
+						return h
+					}
+				}
+				if hasRoot {
+					return filepath.ToSlash(rel)
+				}
 			}
 		}
 	}
 	if len(homes) == 1 {
+		if homes[0] == "." {
+			return ""
+		}
 		return homes[0]
+	}
+	if hasRoot {
+		return ".trackers"
 	}
 	return ""
 }

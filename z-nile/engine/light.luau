@@ -222,11 +222,11 @@ function light.hasRaftLine(doc: string): boolean
 end
 
 local function protectedFile(path: string, homes: { string }?): boolean
-	if table.find(light.PROTECTED.files, path) then
+	if path == "check.sh" or table.find(light.PROTECTED.files, path) then
 		return true
 	end
 	for _, home in homes or {} :: { string } do
-		if path == `{home}/check.sh` then
+		if path == (if home == "." then "check.sh" else `{home}/check.sh`) then
 			return true
 		end
 	end

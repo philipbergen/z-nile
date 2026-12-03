@@ -1,0 +1,109 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-03 16:07	1 spec	0	0	test			4.065	3.890		4.065	tokens,ai
+2026-12-03 16:18	1 spec	0	0	test			13.259	10.520		13.259	tokens,ai
+2026-12-03 16:18	1 spec	0	0	test			5.095	4.140		5.095	tokens,ai
+2026-12-03 16:29	1 spec	0	0	test			5.584	4.120		5.584	tokens,ai
+2026-12-03 16:30	1 spec	0	0	test			5.540	4.530		5.540	tokens,ai
+2026-12-03 16:31	15 specs	0	0	test			75.158	87.170		75.158	tokens,ai
+2026-12-03 16:33	1 spec	0	0	test			7.624	6.650		7.624	tokens,ai
+2026-12-03 16:34	1 spec	0	0	test			11.938	9.460		11.938	tokens,ai
+2026-12-03 16:34	1 spec	0	0	test			1.232	0.880		1.232	tokens,ai
+2026-12-03 16:34	1 spec	0	0	test			7.996	6.780		7.996	tokens,ai
+2026-12-03 16:17	2 runs	0	0	other			15.137	38.960			tokens,ai
+2026-12-03 16:36	f0490: implement optional .trackers/__root__ catch-all project	1220	147	build							tokens,wall,cpu,ai
+2026-12-03 17:56	1 spec	0	0	test			12.216	9.640		12.216	tokens,ai
+2026-12-03 17:56	1 spec	0	0	test			8.028	6.720		8.028	tokens,ai
+2026-12-03 17:59	1 spec	0	0	test			12.636	10.060		12.636	tokens,ai
+2026-12-03 17:59	1 spec	0	0	test			8.758	7.440		8.758	tokens,ai
+2026-12-03 18:04	18 specs	0	0	test			208.922	565.880		208.922	tokens,ai
+2026-12-03 18:04	1 spec	0	0	test			1.624	0.980		1.624	tokens,ai
+2026-12-03 18:07	1 spec	0	0	test			9.998	8.450		9.998	tokens,ai
+2026-12-03 18:07	f0490: add root-project kill cases for roots, work scope, and promote-check	73	0	build							tokens,wall,cpu,ai
+2026-12-03 18:08	1 spec	0	0	test			9.935	8.570		9.935	tokens,ai
+2026-12-03 18:08	1 spec	0	0	test			9.924	8.540		9.924	tokens,ai
+2026-12-03 18:08	1 spec	0	0	test			10.119	8.610		10.119	tokens,ai
+2026-12-03 18:08	1 spec	0	0	test			8.670	7.350		8.670	tokens,ai
+2026-12-03 18:08	1 spec	0	0	test			10.055	8.690		10.055	tokens,ai
+2026-12-03 18:09	1 spec	0	0	test			10.142	8.720		10.142	tokens,ai
+2026-12-03 18:09	1 spec	0	0	test			8.217	6.930		8.217	tokens,ai
+2026-12-03 18:09	1 spec	0	0	test			10.088	8.680		10.088	tokens,ai
+2026-12-03 18:09	1 spec	0	0	test			10.318	8.770		10.318	tokens,ai
+2026-12-03 18:09	1 spec	0	0	test			10.116	8.720		10.116	tokens,ai
+2026-12-03 18:09	1 spec	0	0	test			10.101	8.740		10.101	tokens,ai
+2026-12-03 18:10	1 spec	0	0	test			10.121	8.750		10.121	tokens,ai
+2026-12-03 18:10	1 spec	0	0	test			12.021	9.650		12.021	tokens,ai
+2026-12-03 18:10	1 spec	0	0	test			10.300	8.740		10.300	tokens,ai
+2026-12-03 18:10	1 spec	0	0	test			10.102	8.700		10.102	tokens,ai
+2026-12-03 18:10	1 spec	0	0	test			12.570	10.190		12.570	tokens,ai
+2026-12-03 18:11	1 spec	0	0	test			9.073	7.810		9.073	tokens,ai
+2026-12-03 18:11	1 spec	0	0	test			10.121	8.530		10.121	tokens,ai
+2026-12-03 18:11	1 spec	0	0	test			9.502	8.170		9.502	tokens,ai
+2026-12-03 18:11	1 spec	0	0	test			10.373	8.890		10.373	tokens,ai
+2026-12-03 18:11	1 spec	0	0	test			10.292	8.750		10.292	tokens,ai
+2026-12-03 18:12	1 spec	0	0	test			10.302	8.730		10.302	tokens,ai
+2026-12-03 18:12	1 spec	0	0	test			10.291	8.870		10.291	tokens,ai
+2026-12-03 18:12	1 spec	0	0	test			10.137	8.590		10.137	tokens,ai
+2026-12-03 18:12	1 spec	0	0	test			9.664	8.220		9.664	tokens,ai
+2026-12-03 18:12	1 spec	0	0	test			9.523	8.120		9.523	tokens,ai
+2026-12-03 18:12	1 spec	0	0	test			9.939	8.510		9.939	tokens,ai
+2026-12-03 18:13	1 spec	0	0	test			12.574	10.330		12.574	tokens,ai
+2026-12-03 18:13	1 spec	0	0	test			11.738	9.510		11.738	tokens,ai
+2026-12-03 18:13	1 spec	0	0	test			10.295	8.770		10.295	tokens,ai
+2026-12-03 18:14	1 spec	0	0	test			11.402	9.730		11.402	tokens,ai
+2026-12-03 18:15	1 spec	0	0	test			11.338	9.680		11.338	tokens,ai
+2026-12-03 18:13	2 runs	0	0	other			318.195	266.770			tokens,ai
+2026-12-03 18:15	f0490: filter watchcmd fallbackFile by suite and add kill cases	60	6	build							tokens,wall,cpu,ai
+2026-12-03 18:16	1 spec	0	0	test			10.708	9.190		10.708	tokens,ai
+2026-12-03 18:16	1 spec	0	0	test			11.407	9.710		11.407	tokens,ai
+2026-12-03 18:16	1 spec	0	0	test			11.381	9.830		11.381	tokens,ai
+2026-12-03 18:17	1 spec	0	0	test			11.318	9.780		11.318	tokens,ai
+2026-12-03 18:17	1 spec	0	0	test			11.531	9.790		11.531	tokens,ai
+2026-12-03 18:18	1 spec	0	0	test			11.523	9.790		11.523	tokens,ai
+2026-12-03 18:17	1 run	0	0	other			57.762	48.930			tokens,ai
+2026-12-03 18:18	f0490: pin watchcmd.bootstrap reg passthrough for custom named home	8	0	build							tokens,wall,cpu,ai
+2026-12-03 18:18	1 spec	0	0	test			11.838	10.200		11.838	tokens,ai
+2026-12-03 18:18	1 run	0	0	other			12.445	10.340			tokens,ai
+2026-12-03 18:19	f0490: require api/src/b.luau to distinguish watch.forSuite reg from fallback	3	2	build							tokens,wall,cpu,ai
+2026-12-03 18:19	1 spec	0	0	test			12.033	10.280		12.033	tokens,ai
+2026-12-03 18:19	1 run	0	0	other			12.443	10.420			tokens,ai
+2026-12-03 18:21	1 spec	0	0	test			12.832	10.170		12.832	tokens,ai
+2026-12-03 18:21	1 spec	0	0	test			11.208	9.760		11.208	tokens,ai
+2026-12-03 18:29	338 specs	0	0	test			364.743	1974.480		364.743	tokens,ai
+2026-12-03 18:32	2 specs	0	0	test			123.171	117.100		123.171	tokens,ai
+2026-12-03 18:32	f0490: guard top-level check.sh in light.protectedFile to keep PROTECTED.files N2 green	2	3	build							tokens,wall,cpu,ai
+2026-12-03 18:33	1 spec	0	0	test			13.017	11.340		13.017	tokens,ai
+2026-12-03 18:33	1 spec	0	0	test			14.055	11.540		14.055	tokens,ai
+2026-12-03 18:33	1 spec	0	0	test			13.017	11.150		13.017	tokens,ai
+2026-12-03 18:40	338 specs	0	0	test			329.554	2119.170		329.554	tokens,ai
+2026-12-03 18:33	1 run	0	0	other			13.601	11.480			tokens,ai
+2026-12-03 18:40	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-03 18:41	1 spec	0	0	test			2.436	1.600		2.436	tokens,ai
+2026-12-03 18:41	R0224: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-03 18:47	1 spec	0	0	test			13.848	11.050		13.848	tokens,ai
+2026-12-03 18:47	1 spec	0	0	test			12.421	10.650		12.421	tokens,ai
+2026-12-03 18:55	affected	0	0	test			393.210	2766.770		393.210	tokens,ai
+2026-12-03 18:55	1 spec	0	0	test			2.035	1.500		2.035	tokens,ai
+2026-12-03 18:58	4 runs	0	0	other			14.274	0.040			tokens,ai
+2026-12-03 19:04	R0224: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-03 19:07	2 specs	0	0	test			13.221	12.850		13.221	tokens,ai
+2026-12-03 19:08	R0224: fix final-review-001 F1 (projects.inDir and front.go projectFor) and harvest	78	27	code-review							tokens,wall,cpu,ai
+2026-12-03 19:08	1 spec	0	0	test			12.222	10.580		12.222	tokens,ai
+2026-12-03 19:08	1 spec	0	0	test			12.233	10.480		12.233	tokens,ai
+2026-12-03 19:09	1 spec	0	0	test			13.641	10.890		13.641	tokens,ai
+2026-12-03 19:09	1 spec	0	0	test			12.432	10.720		12.432	tokens,ai
+2026-12-03 19:16	338 specs	0	0	test			336.665	2156.080		336.665	tokens,ai
+2026-12-03 19:08	1 run	0	0	other			26.678	24.180			tokens,ai
+2026-12-03 19:16	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-03 19:17	R0224: final-refute-001 and trace update	0	0	code-review							tokens,wall,cpu,ai
+2026-12-03 19:25	1 spec	0	0	test			14.245	11.480		14.245	tokens,ai
+2026-12-03 19:25	1 spec	0	0	test			12.807	10.890		12.807	tokens,ai
+2026-12-03 19:27	1 spec	0	0	test			2.238	1.560		2.238	tokens,ai
+2026-12-03 19:34	affected	0	0	test			414.873	2896.740		414.873	tokens,ai
+2026-12-03 19:24	1 run	0	0	other			5.094	3.720			tokens,ai
+2026-12-03 19:36	R0224: final-review-002	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-03 21:51	affected	0	0	test			369.615	2656.030		369.615	tokens,ai
+2026-12-03 21:51	1 spec	0	0	test			12.859	10.490		12.859	tokens,ai
+2026-12-03 21:52	1 spec	0	0	test			11.409	10.010		11.409	tokens,ai
+2026-12-03 21:53	1 spec	0	0	test			1.828	1.450		1.828	tokens,ai
+2026-12-03 21:59	affected	0	0	test			359.033	2555.920		359.033	tokens,ai
+2026-12-03 21:59	R0224: bind f0490	1426	156	deliver	12137159	gemini-4-neon-medium					wall,cpu,ai

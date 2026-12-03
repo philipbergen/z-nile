@@ -4,6 +4,8 @@
 -- that folder. Every other spec has `<name>.watch.txt` beside `<name>.spec.luau`. Pure: texts in, texts out.
 -- The command line and this file format are the contract (the Python port reads the same bytes).
 
+local projects = require("../engine/projects")
+
 local watch = {}
 
 export type Binding = { spec: string, watch: string, paths: { string } }
@@ -99,23 +101,64 @@ local GAME_HOME: { [string]: boolean } = {
 	asteroids = true,
 }
 
--- A tooling spec keeps tooling paths. A game or library spec keeps game and library paths.
--- A squash that touched both suites does not bind one suite's specs to the other's files.
-function watch.forSuite(spec: string, paths: { string }): { string }
-	local tooling = string.sub(spec, 1, 7) == "z-nile/"
-		or string.sub(spec, 1, 6) == "tests/"
-		or string.sub(spec, 1, 17) == ".trackers/z-nile/"
+local SHARED_ROOT: { [string]: boolean } = {
+	zn = true,
+	[".luaurc"] = true,
+	["rokit.toml"] = true,
+	["selene.toml"] = true,
+	["stylua.toml"] = true,
+}
+
+-- Tooling specs keep tooling/shared paths; catch-all root specs (`tests/...` or `.trackers/__root__/...`) keep
+-- root-owned source paths outside tooling/shared and named homes; named project specs keep their own home (+ arcade
+-- when registered) or GAME_HOME for arcade games. Optional `reg` enables non-GAME_HOME named project isolation.
+function watch.forSuite(spec: string, paths: { string }, reg: projects.Registry?): { string }
+	local tooling = string.sub(spec, 1, 7) == "z-nile/" or string.sub(spec, 1, 17) == ".trackers/z-nile/"
+	local catchAll = string.sub(spec, 1, 6) == "tests/" or string.sub(spec, 1, 19) == ".trackers/__root__/"
+	local namedHomes: { [string]: boolean } = GAME_HOME
+	if reg ~= nil then
+		namedHomes = {}
+		for _, p in reg.projects do
+			if p.home ~= "." then
+				namedHomes[p.home] = true
+			end
+		end
+	end
+	local specProject = string.match(spec, "^%.trackers/([^/]+)/") or string.match(spec, "^([^/]+)/")
+	local customNamed = not tooling
+		and not catchAll
+		and reg ~= nil
+		and specProject ~= nil
+		and not GAME_HOME[specProject]
+	local hasArcade = reg ~= nil and projects.named(reg, "arcade") ~= nil
 	local out: { string } = {}
 	for _, p in paths do
 		local home = string.match(p, "^([^/]+)/") or ""
-		local keep = if tooling
-			then home == ""
+		local keep: boolean
+		if tooling then
+			keep = home == ""
 				or home == "z-nile"
 				or home == "scripts"
 				or home == ".agents"
 				or home == ".claude"
 				or string.sub(p, 1, 8) == ".github/"
-			else GAME_HOME[home] == true
+		elseif catchAll then
+			keep = not SHARED_ROOT[p]
+				and p ~= ".trackers"
+				and p ~= ".tracker"
+				and home ~= ".trackers"
+				and home ~= ".tracker"
+				and home ~= "z-nile"
+				and home ~= "scripts"
+				and home ~= ".agents"
+				and home ~= ".claude"
+				and home ~= ".github"
+				and not namedHomes[home]
+		elseif customNamed then
+			keep = home == specProject or (hasArcade and home == "arcade")
+		else
+			keep = GAME_HOME[home] == true
+		end
 		if keep then
 			table.insert(out, p)
 		end

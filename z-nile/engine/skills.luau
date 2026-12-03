@@ -37,8 +37,8 @@ function skills.folders(reg: projects.Registry): { Folder }
 	local out: { Folder } = { { project = skills.ZNILE, path = `{skills.ZNILE}/skills` } }
 	for _, p in reg.projects do
 		if p.name ~= skills.ZNILE then
-			-- a parsed registry's roots are all `<name>/.tracker` (projects.parse), so every project has a folder
-			table.insert(out, { project = p.name, path = `{projects.folderOf(p.root) or p.name}/skills` })
+			local path = if p.home == "." then "skills" else `{projects.folderOf(p.root) or p.name}/skills`
+			table.insert(out, { project = p.name, path = path })
 		end
 	end
 	return out
