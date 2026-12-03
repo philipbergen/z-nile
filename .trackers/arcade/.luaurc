@@ -1,0 +1,10 @@
+{
+  "languageMode": "strict",
+  "aliases": {
+    "logic": "../../arcade/src/shared/Logic",
+    "shared": "../../arcade/src/shared",
+    "arcade": "../../arcade/src/shared",
+    "tests": "../../arcade/tests",
+    "znile": "../../z-nile"
+  }
+}

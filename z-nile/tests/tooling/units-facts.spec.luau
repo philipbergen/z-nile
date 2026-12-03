@@ -266,20 +266,20 @@ return t.spec("f0437 slice 2: the units index from the board's model", function(
 		function()
 			local log = table.concat({
 				"@@\t2026-11-20\ttracker: withdraw c0261 (met by #299)",
-				"z-nile/.tracker/issues/c0261/c0261.md",
-				"z-nile/.tracker/issues/c0261/check.sh",
+				".trackers/z-nile/issues/c0261/c0261.md",
+				".trackers/z-nile/issues/c0261/check.sh",
 				"",
 				"@@\t2026-11-10\tmove c0001 to active",
-				"z-nile/.tracker/issues/c0001/c0001.md", -- exists now: left out
+				".trackers/z-nile/issues/c0001/c0001.md", -- exists now: left out
 				"",
 				"@@\t2026-11-05\tfinish c0123",
-				"z-nile/.tracker/issues/done/c0123/c0123.md",
-				"z-nile/.tracker/rafts/R0090/R0090.md",
-				"z-nile/.tracker/issues/c0777/notes.md", -- not a document: the folder's other files are no unit
-				"z-nile/.tracker/issues/c0778/c0888.md", -- a file named for another id is no document of this folder
+				".trackers/z-nile/issues/done/c0123/c0123.md",
+				".trackers/z-nile/rafts/R0090/R0090.md",
+				".trackers/z-nile/issues/c0777/notes.md", -- not a document: the folder's other files are no unit
+				".trackers/z-nile/issues/c0778/c0888.md", -- a file named for another id is no document of this folder
 				"",
 				"@@\t2026-10-01\tearlier withdraw of c0261",
-				"z-nile/.tracker/issues/c0261/c0261.md", -- the older deletion of the same id is not the one
+				".trackers/z-nile/issues/c0261/c0261.md", -- the older deletion of the same id is not the one
 				"",
 			}, "\n")
 			local got = unitsfacts.parseWithdrawn(log, { c0001 = true })
@@ -305,7 +305,7 @@ return t.spec("f0437 slice 2: the units index from the board's model", function(
 	it(
 		"a long subject is cut on a character boundary and says so, and a hostile log is read in one pass",
 		function()
-			local log = `@@\t2026-11-20\t{string.rep("é", 400)}\nz-nile/.tracker/issues/c0261/c0261.md\n`
+			local log = `@@\t2026-11-20\t{string.rep("é", 400)}\n.trackers/z-nile/issues/c0261/c0261.md\n`
 			local got = unitsfacts.parseWithdrawn(log, {})
 			t.expect(#got).toBe(1)
 			t.expect(utf8.len(got[1].subject) ~= nil).toBe(true)
@@ -377,11 +377,11 @@ return t.spec("f0437 slice 2: the units index from the board's model", function(
 		function()
 			local log = table.concat({
 				"@@\t2026-11-20\ttracker: withdraw c0261 (met by #299)",
-				"z-nile/.tracker/issues/c0261/c0261.md",
+				".trackers/z-nile/issues/c0261/c0261.md",
 				"@@\t2026-10-05\ttracker: compact ids (#64)",
-				"z-nile/.tracker/issues/c0090/c0090.md",
+				".trackers/z-nile/issues/c0090/c0090.md",
 				"@@\t2026-09-01\tfold c0460 into c0010",
-				"z-nile/.tracker/issues/c0460/c0460.md",
+				".trackers/z-nile/issues/c0460/c0460.md",
 			}, "\n")
 			local got = unitsfacts.parseWithdrawn(log, {}, { c0090 = "c0010" })
 			local by: { [string]: unitsfacts.Withdrawn } = {}
@@ -398,7 +398,7 @@ return t.spec("f0437 slice 2: the units index from the board's model", function(
 
 	it("a path outside a .tracker folder mints no stub", function()
 		local log =
-			"@@\t2026-11-20\tx\nz-nile/tests/fixtures/issues/c0777/c0777.md\nz-nile/.tracker/issues/c0778/c0778.md\ntracker/rafts/R0779/R0779.md\n"
+			"@@\t2026-11-20\tx\nz-nile/tests/fixtures/issues/c0777/c0777.md\n.trackers/z-nile/issues/c0778/c0778.md\ntracker/rafts/R0779/R0779.md\n"
 		local got = unitsfacts.parseWithdrawn(log, {}, {})
 		local ids: { string } = {}
 		for _, w in got do

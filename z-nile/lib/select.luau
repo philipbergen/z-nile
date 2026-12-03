@@ -141,8 +141,25 @@ function sel.forcedAll(rules: Rules, changed: { string }, only: string?): boolea
 	return false
 end
 
+local function rootProject(rules: Rules, path: string): Home?
+	local r = projects.rootOf(path, rules.roots)
+	if not r then
+		return nil
+	end
+	local folder = projects.folderOf(r)
+	if not folder then
+		return nil
+	end
+	for _, h in rules.homes do
+		if h.name == folder then
+			return h
+		end
+	end
+	return nil
+end
+
 -- The projects whose static stages a change set can affect: "ALL" when a path forces every project, otherwise the
--- projects whose home holds a changed path (a tracker document lives in its project's home, so it names that project).
+-- projects whose home or tracker root holds a changed path.
 -- An empty change set names none. Order is sorted.
 function sel.staticProjects(rules: Rules, changed: { string }): { string } | "ALL"
 	local names: { [string]: boolean } = {}
@@ -160,6 +177,11 @@ function sel.staticProjects(rules: Rules, changed: { string }): { string } | "AL
 		local h = homeOf(rules.homes, path)
 		if h and h.prefix ~= "" then
 			add(h.name)
+		else
+			local rh = rootProject(rules, path)
+			if rh then
+				add(rh.name)
+			end
 		end
 		local forced = sel.forces(rules, path)
 		if type(forced) == "string" then
@@ -173,7 +195,11 @@ end
 -- the project a repo-relative path belongs to (nil: the root's, which belongs to none)
 local function projectOf(rules: Rules, path: string): string?
 	local h = homeOf(rules.homes, path)
-	return if h and h.prefix ~= "" then h.name else nil
+	if h and h.prefix ~= "" then
+		return h.name
+	end
+	local rh = rootProject(rules, path)
+	return if rh then rh.name else nil
 end
 
 local function isRefEntry(e: string): boolean
@@ -223,9 +249,18 @@ function sel.affected(ctx: Context, changed: { string }, only: string?): { strin
 	end
 	local out: { string } = {}
 	for _, spec in picked do
-		local h = homeOf(ctx.rules.homes, spec)
-		if only == nil or (h and h.name == only) then
-			table.insert(out, if only and h then string.sub(spec, #h.prefix + 1) else spec)
+		if only == nil then
+			table.insert(out, spec)
+		else
+			local h = homeOf(ctx.rules.homes, spec)
+			if h and h.name == only then
+				table.insert(out, string.sub(spec, #h.prefix + 1))
+			else
+				local rh = rootProject(ctx.rules, spec)
+				if rh and rh.name == only then
+					table.insert(out, if rh.prefix ~= "" then "../" .. spec else spec)
+				end
+			end
 		end
 	end
 	table.sort(out)
@@ -332,7 +367,11 @@ function sel.parseInputs(text: string, homePrefix: string, roots: { string }?): 
 						return nil, `line {n}: {input} is a project root`
 					end
 				end
-				if string.sub(bare, -8) == ".tracker" then
+				if
+					string.sub(bare, -8) == ".tracker"
+					or bare == ".trackers"
+					or (string.sub(bare, 1, 10) == ".trackers/" and projects.shapeOk(bare))
+				then
 					return nil, `line {n}: {input} is a project root`
 				end
 				if string.match(bare, "[^/]*$") == "spend.md" then

@@ -11,7 +11,7 @@ local ledger = require("@znile/engine/ledger")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local ROOT = "pickman/.tracker"
+local ROOT = ".trackers/pickman"
 local RAFT = "R0010"
 local A, B = "c0010", "c0020"
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'

@@ -18,8 +18,8 @@ local ACC = "tests/" .. "acceptance/"
 local root = (string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 local base = `{root}/.cache/c0120-oldroots`
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 -- the old places at the root: none may come back (the root's tests/ as a whole, and pickman's)
 local OLD_GAME = {
 	"tests",
@@ -63,7 +63,10 @@ return t.spec("c0120 the old places stay empty", function(it)
 		"the repository: nothing but the tombstone under tracker/, every promoted spec in its project's home",
 		function()
 			local reg = projects.load(TOP)
-			t.expect(reg.retired).toEqual({ "tracker" })
+			t.expect(reg.retired[1]).toBe("tracker")
+			for _, p in reg.projects do
+				t.expect(table.find(reg.retired, `{p.name}/.tracker`) ~= nil).toBe(true)
+			end
 			t.expect(codes(audit.leftovers(TOP, audit.scan(TOP), reg))).toEqual({})
 			local r = process.exec("git", { "ls-files", "--", "tracker" }, { cwd = TOP })
 			t.expect(r.stdout).toBe("tracker/next\n")
@@ -92,7 +95,7 @@ return t.spec("c0120 the old places stay empty", function(it)
 			fs.removeDir(base)
 		end
 		write("z-nile/projects.toml", REGISTRY)
-		write("tracker/next", "moved to z-nile/next (c0114): this file never parses\n")
+		write("tracker/next", "moved to .trackers/next (c0114): this file never parses\n")
 		write("tracker/issues/f0001/f0001.md", "---\nid: f0001\nslug: x\n---\n")
 		write("tracker/rafts/active/R0001/prompt.md", "ignored\n")
 		write(".gitignore", "/tracker/rafts/active/*/prompt.md\n")
@@ -112,8 +115,8 @@ return t.spec("c0120 the old places stay empty", function(it)
 	end)
 
 	it("audit reports a promoted-spec folder outside its item's project's home, either way", function()
-		write("pickman/.tracker/issues/done/f0002/f0002.md", "---\nid: f0002\nslug: y\n---\n")
-		write("z-nile/.tracker/issues/done/c0003/c0003.md", "---\nid: c0003\nslug: z\n---\n")
+		write(".trackers/pickman/issues/done/f0002/f0002.md", "---\nid: f0002\nslug: y\n---\n")
+		write(".trackers/z-nile/issues/done/c0003/c0003.md", "---\nid: c0003\nslug: z\n---\n")
 		write("z-nile/" .. ACC .. "f0002/a.spec.luau", "--!strict\nreturn nil\n")
 		write("pickman/" .. ACC .. "c0003/b.spec.luau", "--!strict\nreturn nil\n")
 		write("pickman/" .. ACC .. "f0004/c.spec.luau", "--!strict\nreturn nil\n") -- no such item: not judged

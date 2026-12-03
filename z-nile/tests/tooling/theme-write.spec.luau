@@ -158,7 +158,7 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 		"the board refresh writes the facts to a named folder, and writes nothing when the live layer is off and none is named",
 		function()
 			local f = trackerfix.new("theme-write-board", {
-				["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 					"c0001",
 					"One",
 					"new-quiet-copper-falcon"
@@ -213,7 +213,7 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 
 	it("a written file wakes the daemon with the reason themes", function()
 		local f = trackerfix.new("theme-write-poke", {
-			["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+			[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 				"c0001",
 				"One",
 				"new-quiet-copper-falcon"
@@ -236,7 +236,7 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 
 	it("./zn sync in the main checkout writes the facts to a named folder, like the board command", function()
 		local f = trackerfix.new("theme-write-sync", {
-			["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+			[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 				"c0001",
 				"One",
 				"new-quiet-copper-falcon"
@@ -356,7 +356,7 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 		"./zn board in a worktree writes no themes file: only the main checkout's tracker is the app's",
 		function()
 			local f = trackerfix.new("theme-write-tree", {
-				["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 					"c0001",
 					"One",
 					"new-quiet-copper-falcon"
@@ -394,7 +394,7 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 			local function doc(id: string, raft: string, status: string, body: string): string
 				return `---\nid: {id}\ntype: chore\ntitle: {id} title\nslug: slug-{id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-10-01\nstatus: {status}\n---\n\n# {id}\n{body}`
 			end
-			local root = "pickman/.tracker"
+			local root = ".trackers/pickman"
 			local f = trackerfix.new("theme-write-claimday", {
 				[`{root}/issues/c0001/c0001.md`] = doc("c0001", "", "new-quiet-copper-falcon", ""),
 				[`{root}/issues/c0002/c0002.md`] = doc("c0002", "R0001", "new-quiet-copper-falcon", ""),
@@ -447,31 +447,31 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 				'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\ncheck "AC1: holds" true\nfinish\n'
 			local guess = "# guesses\n- G1 (design, 2026-11-29): which way. Chose: the first. Why: simpler.\n"
 			local f = trackerfix.new("theme-write-refresh-approvals", {
-				["z-nile/.tracker/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "Alpha."\n',
-				["pickman/.tracker/tributaries.toml"] = '[[tributary]]\nname = "beta"\npurpose = "Beta."\n',
-				["z-nile/.tracker/rafts/R0002/R0002.md"] = "---\nid: R0002\ntype: chore\ntitle: Raft R0002\nslug: raft-r0002\nsingle: false\nissues: [c0001]\ndesign: ready\ntributary: alpha\ncreated: 2026-11-29\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0002\n\n## Theme\nR0002 theme.\n\n## Order & dependencies\n1. c0001\n",
+				[".trackers/z-nile/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "Alpha."\n',
+				[".trackers/pickman/tributaries.toml"] = '[[tributary]]\nname = "beta"\npurpose = "Beta."\n',
+				[".trackers/z-nile/rafts/R0002/R0002.md"] = "---\nid: R0002\ntype: chore\ntitle: Raft R0002\nslug: raft-r0002\nsingle: false\nissues: [c0001]\ndesign: ready\ntributary: alpha\ncreated: 2026-11-29\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0002\n\n## Theme\nR0002 theme.\n\n## Order & dependencies\n1. c0001\n",
 			})
 			-- Add unapproved ready issues after trackerfix.new (which calls seal.stamp on seed ready issues)
 			local clone = f.other
 			fixlib.git(clone, { "pull", "-q", "--ff-only", "origin", "main" })
 			for rel, body in
 				{
-					["z-nile/.tracker/issues/c0001/c0001.md"] = readyDoc(
+					[".trackers/z-nile/issues/c0001/c0001.md"] = readyDoc(
 						"c0001",
 						"First waiting",
 						"R0002",
 						"alpha"
 					),
-					["z-nile/.tracker/issues/c0001/check.sh"] = check,
-					["z-nile/.tracker/issues/c0001/guesses.md"] = guess,
-					["pickman/.tracker/issues/c0009/c0009.md"] = readyDoc(
+					[".trackers/z-nile/issues/c0001/check.sh"] = check,
+					[".trackers/z-nile/issues/c0001/guesses.md"] = guess,
+					[".trackers/pickman/issues/c0009/c0009.md"] = readyDoc(
 						"c0009",
 						"Second waiting",
 						"",
 						"beta"
 					),
-					["pickman/.tracker/issues/c0009/check.sh"] = check,
-					["pickman/.tracker/issues/c0009/guesses.md"] = guess,
+					[".trackers/pickman/issues/c0009/check.sh"] = check,
+					[".trackers/pickman/issues/c0009/guesses.md"] = guess,
 				}
 			do
 				local full = `{clone}/{rel}`
@@ -523,7 +523,7 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 			t.expect(string.find(fs.readFile(log), "poke --reason themes", 1, true) ~= nil).toBe(true)
 
 			-- Contract change on origin/main -> sync rewrites approvals.json and pokes approvals
-			local c1 = `{clone}/z-nile/.tracker/issues/c0001/c0001.md`
+			local c1 = `{clone}/.trackers/z-nile/issues/c0001/c0001.md`
 			fs.writeFile(c1, fs.readFile(c1) .. "\nAdded detail.\n")
 			fixlib.git(clone, { "add", "-A" })
 			fixlib.git(clone, { "commit", "-q", "-m", "update c0001" })
@@ -542,7 +542,7 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 
 			-- Failure keeps earlier approvals.json
 			local beforeFail = fs.readFile(`{live}/approvals.json`)
-			local c9 = `{clone}/pickman/.tracker/issues/c0009/c0009.md`
+			local c9 = `{clone}/.trackers/pickman/issues/c0009/c0009.md`
 			fs.writeFile(c9, (string.gsub(fs.readFile(c9), "Second waiting", "Second waiting \255", 1)))
 			fixlib.git(clone, { "add", "-A" })
 			fixlib.git(clone, { "commit", "-q", "-m", "bad utf8 in c0009" })

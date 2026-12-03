@@ -31,17 +31,17 @@ local function at(body: string, needle: string): number
 	return found
 end
 
-local RAFT = "z-nile/.tracker/rafts/active/R0109"
-local DOC = "z-nile/.tracker/issues/active/d0333/d0333.md"
-local ROW = "z-nile/.tracker/issues/active/d0333/spend.d/host-1234abcd.tsv"
+local RAFT = ".trackers/z-nile/rafts/active/R0109"
+local DOC = ".trackers/z-nile/issues/active/d0333/d0333.md"
+local ROW = ".trackers/z-nile/issues/active/d0333/spend.d/host-1234abcd.tsv"
 local SPEND = `{RAFT}/spend.md`
 
 local issues: { trace.IssueDoc } = {
 	{
 		id = "d0333",
 		docPath = DOC,
-		checkPath = "z-nile/.tracker/issues/active/d0333/check.sh",
-		dirPath = "z-nile/.tracker/issues/active/d0333",
+		checkPath = ".trackers/z-nile/issues/active/d0333/check.sh",
+		dirPath = ".trackers/z-nile/issues/active/d0333",
 		home = "z-nile",
 		capturedText = "",
 		docText = "",

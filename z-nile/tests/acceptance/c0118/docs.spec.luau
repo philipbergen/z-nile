@@ -96,7 +96,7 @@ return t.spec("c0118 board docs", function(it)
 					end
 				end
 			end
-			for _, file in { "z-nile/projects.toml", "z-nile/compaction.txt" } do
+			for _, file in { "z-nile/projects.toml", ".trackers/compaction.txt" } do
 				local want = `tests/tooling/board.spec.luau\t{file}`
 				if not have[want] then
 					table.insert(missing, want)

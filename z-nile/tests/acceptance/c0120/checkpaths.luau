@@ -55,8 +55,23 @@ function checkpaths.owned(home: string, entries: { string }, homes: { string }):
 	return out
 end
 
-local PREFIXES =
-	{ "src/", "tests/", "scripts/", "z-nile/", "pickman/", "tracker/", ".tracker/", ".github/", ".claude/" }
+local PREFIXES = {
+	"src/",
+	"tests/",
+	"scripts/",
+	"z-nile/",
+	"pickman/",
+	"arcade/",
+	"portal/",
+	"snake/",
+	"invaders/",
+	"asteroids/",
+	"tracker/",
+	".tracker/",
+	".trackers/",
+	".github/",
+	".claude/",
+}
 -- A file named alone (no folder) is a path only outside double quotes: in quotes it is a message, a case's name or
 -- a grep pattern (c0099's), found by running the finished checks by hand
 local FILES = {

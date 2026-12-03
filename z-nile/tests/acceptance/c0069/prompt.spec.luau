@@ -98,14 +98,14 @@ local HEAD =
 local function c0010Check(s: string): string
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 	return HEAD
-		.. `check "AC1: spec" test -f pickman/.tracker/issues/{s}c0010/acceptance/a.spec.luau\n`
-		.. `check "AC2: sibling" test -f pickman/.tracker/issues/{s}c0020/c0020.md\n`
-		.. "# untouched: pickman/.tracker/issues/c0090/c0090.md pickman/.tracker/issues/c00100\nfinish\n"
+		.. `check "AC1: spec" test -f .trackers/pickman/issues/{s}c0010/acceptance/a.spec.luau\n`
+		.. `check "AC2: sibling" test -f .trackers/pickman/issues/{s}c0020/c0020.md\n`
+		.. "# untouched: .trackers/pickman/issues/c0090/c0090.md .trackers/pickman/issues/c00100\nfinish\n"
 end
 local function r0010Check(s: string): string
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 	return HEAD
-		.. `check "RC1: member" bash pickman/.tracker/issues/{s}c0010/check.sh\n# raft: pickman/.tracker/rafts/{s}R0010\nfinish\n`
+		.. `check "RC1: member" bash .trackers/pickman/issues/{s}c0010/check.sh\n# raft: .trackers/pickman/rafts/{s}R0010\nfinish\n`
 end
 local function simpleCheck(id: string, kind: string, s: string): string
 	return HEAD .. `check "AC1: ok" test -n "tracker/{kind}/{s}{id}/check.sh"\nfinish\n`
@@ -137,43 +137,40 @@ return t.spec("tracker prompt", function(it)
 		-- c0120 override: the fixture is on the final layout: pickman's root is pickman/.tracker (engine.roots lays out
 		-- every root's folders), and pickman's architecture.md lives there
 		engine.roots(seed)
-		process.exec(
-			"cp",
-			{ `{root}/pickman/.tracker/architecture.md`, `{seed}/pickman/.tracker/architecture.md` }
-		)
+		process.exec("cp", { `{root}/pickman/architecture.md`, `{seed}/pickman/architecture.md` })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
 			seed,
-			"pickman/.tracker/rafts/R0010/R0010.md",
+			".trackers/pickman/rafts/R0010/R0010.md",
 			raftDoc("R0010", "Readied", "readied", "c0010", "ready", PREPARED)
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write(seed, "pickman/.tracker/rafts/R0010/check.sh", r0010Check(""), true)
+		write(seed, ".trackers/pickman/rafts/R0010/check.sh", r0010Check(""), true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
 			seed,
-			"pickman/.tracker/issues/c0010/c0010.md",
+			".trackers/pickman/issues/c0010/c0010.md",
 			issueDoc("c0010", "Alpha", "R0010", "", "ready", PREPARED)
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write(seed, "pickman/.tracker/issues/c0010/check.sh", c0010Check(""), true)
-		write(seed, "pickman/.tracker/issues/c0010/acceptance/a.spec.luau", SPEC)
+		write(seed, ".trackers/pickman/issues/c0010/check.sh", c0010Check(""), true)
+		write(seed, ".trackers/pickman/issues/c0010/acceptance/a.spec.luau", SPEC)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
 			seed,
-			"pickman/.tracker/rafts/R0020/R0020.md",
+			".trackers/pickman/rafts/R0020/R0020.md",
 			raftDoc("R0020", "Waiting", "waiting", "c0020", "ready", PREPARED)
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write(seed, "pickman/.tracker/rafts/R0020/check.sh", simpleCheck("R0020", "rafts", ""), true)
+		write(seed, ".trackers/pickman/rafts/R0020/check.sh", simpleCheck("R0020", "rafts", ""), true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
 			seed,
-			"pickman/.tracker/issues/c0020/c0020.md",
+			".trackers/pickman/issues/c0020/c0020.md",
 			issueDoc("c0020", "Beta", "R0020", "", "ready", PREPARED)
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write(seed, "pickman/.tracker/issues/c0020/check.sh", simpleCheck("c0020", "issues", ""), true)
+		write(seed, ".trackers/pickman/issues/c0020/check.sh", simpleCheck("c0020", "issues", ""), true)
 		seal.stamp(seed, "t")
 		git(seed, { "add", "-A" })
 		git(seed, { "commit", "-q", "-m", "seed" })
@@ -185,18 +182,18 @@ return t.spec("tracker prompt", function(it)
 		trOk(main, { "ready", "R0010" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		promptFile =
-			`{git(main, { "rev-parse", "--show-toplevel" })}/pickman/.tracker/rafts/active/R0010/prompt.md`
+			`{git(main, { "rev-parse", "--show-toplevel" })}/.trackers/pickman/rafts/active/R0010/prompt.md`
 		t.expect(fs.isFile(promptFile)).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(onOrigin("pickman/.tracker/rafts/active/R0010/R0010.md") ~= nil).toBe(true)
+		t.expect(onOrigin(".trackers/pickman/rafts/active/R0010/R0010.md") ~= nil).toBe(true)
 		trOk(cap, { "sync" })
 	end)
 
 	it("prompt refuses a raft that is not readied and names ready-raft", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		-- even with a stale prompt.md left for it in the main checkout: origin/main decides
-		local stale = `{main}/pickman/.tracker/rafts/active/R0020`
-		write(main, "pickman/.tracker/rafts/active/R0020/prompt.md", "stale prompt\n")
+		local stale = `{main}/.trackers/pickman/rafts/active/R0020`
+		write(main, ".trackers/pickman/rafts/active/R0020/prompt.md", "stale prompt\n")
 		for _, cwd in { main, cap } do
 			local r = tr(cwd, { "prompt", "R0020" })
 			t.expect(r.ok).toBe(false)
@@ -228,7 +225,7 @@ return t.spec("tracker prompt", function(it)
 	it("prompt writes nothing", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local before = {
-			git(main, { "status", "--porcelain", "--ignored", "--", "pickman/.tracker" }),
+			git(main, { "status", "--porcelain", "--ignored", "--", ".trackers/pickman" }),
 			fs.readFile(promptFile),
 			tip(),
 		}
@@ -236,13 +233,13 @@ return t.spec("tracker prompt", function(it)
 		trOk(main, { "prompt", "R0010", "--path" })
 		-- c0120 override: pickman's files live in pickman/ (its home)
 		t.expect({
-			git(main, { "status", "--porcelain", "--ignored", "--", "pickman/.tracker" }),
+			git(main, { "status", "--porcelain", "--ignored", "--", ".trackers/pickman" }),
 			fs.readFile(promptFile),
 			tip(),
 		}).toEqual(before)
 		t.expect(git(cap, { "status", "--porcelain" })).toBe("")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isFile(`{cap}/pickman/.tracker/rafts/active/R0010/prompt.md`)).toBe(false)
+		t.expect(fs.isFile(`{cap}/.trackers/pickman/rafts/active/R0010/prompt.md`)).toBe(false)
 	end)
 
 	it("prompt refuses a missing prompt.md and names ready", function()

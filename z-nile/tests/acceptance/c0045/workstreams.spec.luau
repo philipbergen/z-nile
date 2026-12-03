@@ -67,7 +67,7 @@ end
 -- Replace the issue's Touched modules section with these bullets (none: keep the template comment).
 local function touches(id: string, paths: { string })
 	-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-	local doc = `{seed}/pickman/.tracker/issues/{id}/{id}.md`
+	local doc = `{seed}/.trackers/pickman/issues/{id}/{id}.md`
 	local text = fs.readFile(doc)
 	local a = string.find(text, "### Touched modules", 1, true)
 	local b = string.find(text, "### Affected specs", 1, true)
@@ -89,7 +89,7 @@ end
 local function depends(id: string, deps: { string })
 	-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
 	edit(
-		`{seed}/pickman/.tracker/issues/{id}/{id}.md`,
+		`{seed}/.trackers/pickman/issues/{id}/{id}.md`,
 		"depends_on: %[%]",
 		"depends_on: [" .. table.concat(deps, ", ") .. "]"
 	)
@@ -118,8 +118,8 @@ return t.spec("workstreams", function(it)
 			"scripts",
 			"z-nile",
 			":(exclude)z-nile/.tracker",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 			".gitignore",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
@@ -131,7 +131,7 @@ return t.spec("workstreams", function(it)
 				fs.writeFile(`{seed}/{path}`, fs.readFile(`{root}/{path}`))
 			end
 		end
-		-- c0114 override: every project root is emptied, and the counter moved to z-nile/next
+		-- c0114 override: every project root is emptied, and the counter moved to .trackers/next
 		engine.empty(seed)
 		-- twenty issues f0010..f0200
 		for _, slug in
@@ -244,9 +244,9 @@ return t.spec("workstreams", function(it)
 		depends("f0200", { "f0180", "f0190" })
 		-- R0010 and its issues are ready to start
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		edit(`{seed}/pickman/.tracker/rafts/R0010/R0010.md`, "design: draft", "design: ready")
+		edit(`{seed}/.trackers/pickman/rafts/R0010/R0010.md`, "design: draft", "design: ready")
 		for _, id in { "f0010", "f0020", "f0030", "f0040" } do
-			edit(`{seed}/pickman/.tracker/issues/{id}/{id}.md`, "design: draft", "design: ready")
+			edit(`{seed}/.trackers/pickman/issues/{id}/{id}.md`, "design: draft", "design: ready")
 		end
 		git(seed, { "add", "-A" })
 		git(seed, { "commit", "-qm", "fixture" })
@@ -381,7 +381,7 @@ return t.spec("workstreams", function(it)
 
 	it("stream review files are not review rounds", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		local dir = `{wt1}/pickman/.tracker/rafts/active/R0010`
+		local dir = `{wt1}/.trackers/pickman/rafts/active/R0010`
 		fs.writeFile(
 			`{dir}/stream-review-f0010-001.md`,
 			"# Review 001\n\n### F1 [high] x\n\nVerdict: changes\n"

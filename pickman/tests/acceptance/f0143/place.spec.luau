@@ -102,7 +102,7 @@ return t.spec("f0143 the boost's adapters and documents", function(it)
 	it(
 		"game-design.md states the boost's trigger and numbers; architecture.md declares Session -> Boost",
 		function()
-			local design = fs.readFile(".tracker/game-design.md")
+			local design = fs.readFile("game-design.md")
 			for _, phrase in
 				{
 					"**Speed boost** (f0143",
@@ -122,7 +122,7 @@ return t.spec("f0143 the boost's adapters and documents", function(it)
 					error(`game-design.md lacks: {phrase}`)
 				end
 			end
-			local arch = fs.readFile(".tracker/architecture.md")
+			local arch = fs.readFile("architecture.md")
 			local deps = string.match(arch, "```deps\n(.-)```") or ""
 			t.expect(
 				string.find(deps, "\nSession %-> Boost\n") ~= nil

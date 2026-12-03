@@ -34,7 +34,7 @@ end
 
 return t.spec("the watch map is captured, rewritten and repaired", function(it)
 	it("done writes a watch.txt of exactly the source files that issue changed", function()
-		local f = trackerfix.new("watchmap-done", { ["z-nile/next"] = NEXT })
+		local f = trackerfix.new("watchmap-done", { [".trackers/next"] = NEXT })
 		fixture.git(f.main, { "remote", "remove", "origin" })
 		write(
 			f.main,
@@ -52,7 +52,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 			zn(f, { "new", "raft", "feature", "demo", id, "--single", "--project", "pickman" }),
 			"(R%d%d%d%d)"
 		) :: string
-		local root = "pickman/.tracker"
+		local root = ".trackers/pickman"
 		for _, doc in { `{root}/issues/{id}/{id}.md`, `{root}/rafts/{raft}/{raft}.md` } do
 			local text = string.gsub(fs.readFile(`{f.main}/{doc}`), "design: draft", "design: ready")
 			fs.writeFile(`{f.main}/{doc}`, text)
@@ -77,7 +77,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 
 	it("a rename rewrites the watch file in the same commit", function()
 		local f = trackerfix.new("watchmap-rename", {
-			["z-nile/next"] = NEXT,
+			[".trackers/next"] = NEXT,
 			["pickman/src/Old.luau"] = "return {}\n",
 			["pickman/tests/unit/old.spec.luau"] = SPEC,
 			["pickman/tests/unit/old.watch.txt"] = "pickman/src/Old.luau\n",
@@ -91,7 +91,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 			zn(f, { "new", "raft", "feature", "move", issue, "--single", "--project", "pickman" }),
 			"(R%d%d%d%d)"
 		) :: string
-		local root = "pickman/.tracker"
+		local root = ".trackers/pickman"
 		for _, doc in { `{root}/issues/{issue}/{issue}.md`, `{root}/rafts/{raft}/{raft}.md` } do
 			fs.writeFile(
 				`{f.main}/{doc}`,
@@ -114,7 +114,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 
 	it("watch-net extends the watch file onto main, and a second run finds nothing to do", function()
 		local f = trackerfix.new("watchmap-net", {
-			["z-nile/next"] = NEXT,
+			[".trackers/next"] = NEXT,
 			["pickman/src/Other.luau"] = "return {}\n",
 			["pickman/tests/unit/miss.spec.luau"] = SPEC,
 			["pickman/tests/unit/miss.watch.txt"] = "pickman/src/Other.luau\n",
@@ -128,7 +128,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 		fixture.git(f.main, { "add", "-A" })
 		fixture.git(f.main, { "commit", "-qm", "stub the suite" })
 		local marked = fixture.git(f.main, { "rev-parse", "HEAD" })
-		write(f.main, "z-nile/watch-passed", marked .. "\n")
+		write(f.main, ".trackers/watch-passed", marked .. "\n")
 		fixture.git(f.main, { "add", "-A" })
 		fixture.git(f.main, { "commit", "-qm", "the suite passed here" })
 		write(f.main, "pickman/src/Plant.luau", "return {}\n")
@@ -151,7 +151,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 	end)
 
 	it("a green fast suite runs the slow tier, and a slow failure opens one defect", function()
-		local f = trackerfix.new("watchmap-slow", { ["z-nile/next"] = NEXT })
+		local f = trackerfix.new("watchmap-slow", { [".trackers/next"] = NEXT })
 		write(
 			f.main,
 			"z-nile/check.sh",
@@ -161,7 +161,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 		fixture.git(f.main, { "add", "-A" })
 		fixture.git(f.main, { "commit", "-qm", "stub the suite" })
 		local marked = fixture.git(f.main, { "rev-parse", "HEAD" })
-		write(f.main, "z-nile/watch-passed", marked .. "\n")
+		write(f.main, ".trackers/watch-passed", marked .. "\n")
 		fixture.git(f.main, { "add", "-A" })
 		fixture.git(f.main, { "commit", "-qm", "the suite passed here" })
 		write(f.main, "pickman/src/More.luau", "return {}\n")
@@ -198,13 +198,13 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 	end)
 
 	it("a green slow tier records no defect", function()
-		local f = trackerfix.new("watchmap-slow-green", { ["z-nile/next"] = NEXT })
+		local f = trackerfix.new("watchmap-slow-green", { [".trackers/next"] = NEXT })
 		write(f.main, "z-nile/check.sh", "#!/usr/bin/env bash\nexit 0\n")
 		process.exec("chmod", { "+x", `{f.main}/z-nile/check.sh` })
 		fixture.git(f.main, { "add", "-A" })
 		fixture.git(f.main, { "commit", "-qm", "stub the suite" })
 		local marked = fixture.git(f.main, { "rev-parse", "HEAD" })
-		write(f.main, "z-nile/watch-passed", marked .. "\n")
+		write(f.main, ".trackers/watch-passed", marked .. "\n")
 		fixture.git(f.main, { "add", "-A" })
 		fixture.git(f.main, { "commit", "-qm", "the suite passed here" })
 		write(f.main, "pickman/src/More.luau", "return {}\n")
@@ -222,7 +222,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 	end)
 
 	it("done writes a sidecar for a unit spec, and a later edit of its source selects it", function()
-		local f = trackerfix.new("watchmap-unit", { ["z-nile/next"] = NEXT })
+		local f = trackerfix.new("watchmap-unit", { [".trackers/next"] = NEXT })
 		fixture.git(f.main, { "remote", "remove", "origin" })
 		write(
 			f.main,
@@ -239,7 +239,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 			zn(f, { "new", "raft", "feature", "unit", id, "--single", "--project", "pickman" }),
 			"(R%d%d%d%d)"
 		) :: string
-		local root = "pickman/.tracker"
+		local root = ".trackers/pickman"
 		for _, doc in { `{root}/issues/{id}/{id}.md`, `{root}/rafts/{raft}/{raft}.md` } do
 			fs.writeFile(
 				`{f.main}/{doc}`,
@@ -275,7 +275,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 	end)
 
 	it("watch-check names a spec with no watch file and an empty one", function()
-		local f = trackerfix.new("watchmap-check", { ["z-nile/next"] = NEXT })
+		local f = trackerfix.new("watchmap-check", { [".trackers/next"] = NEXT })
 		write(f.main, "pickman/tests/unit/bare.spec.luau", SPEC)
 		local missing = fixture.exec(f.main, "lune", { "run", "z-nile/watch-check" })
 		t.expect(missing.ok).toBe(false)
@@ -288,7 +288,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 
 	it("a landing starts the net, and the repair is on main", function()
 		local f = trackerfix.new("watchmap-land", {
-			["z-nile/next"] = NEXT,
+			[".trackers/next"] = NEXT,
 			["pickman/src/Other.luau"] = "return {}\n",
 			["pickman/tests/unit/miss.spec.luau"] = SPEC,
 			["pickman/tests/unit/miss.watch.txt"] = "pickman/src/Other.luau\n",
@@ -302,7 +302,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 		fixture.git(f.main, { "add", "-A" })
 		fixture.git(f.main, { "commit", "-qm", "stub the suite" })
 		local marked = fixture.git(f.main, { "rev-parse", "HEAD" })
-		write(f.main, "z-nile/watch-passed", marked .. "\n")
+		write(f.main, ".trackers/watch-passed", marked .. "\n")
 		fixture.git(f.main, { "add", "-A" })
 		fixture.git(f.main, { "commit", "-qm", "the suite passed here" })
 		write(f.main, "pickman/src/Plant.luau", "return {}\n")
@@ -330,9 +330,9 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 			error(`new failed ({made.code}): {made.stderr}{made.stdout}`, 0)
 		end
 		local id = string.match(made.stdout, "(c%d%d%d%d)") :: string
-		local doc = `{wt}/pickman/.tracker/issues/{id}/{id}.md`
+		local doc = `{wt}/.trackers/pickman/issues/{id}/{id}.md`
 		fs.writeFile(doc, fs.readFile(doc) .. "\nMore about landed.\n")
-		fixture.git(wt, { "add", "pickman/.tracker" })
+		fixture.git(wt, { "add", ".trackers/pickman" })
 		fixture.git(wt, { "commit", "-qm", "capture the issue" })
 		local landed = trackerfix.tr(f, wt, { "land" }, {
 			PICKMAN_LAND_GATE = "true",

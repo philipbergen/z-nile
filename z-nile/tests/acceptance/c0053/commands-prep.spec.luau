@@ -55,8 +55,8 @@ return t.spec("tracker commands publish state to origin/main (prep)", function(i
 		trOk(cap, { "status", rz, "new" })
 		local files = git(origin, { "diff", "--name-only", before, "main" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(files, `pickman/.tracker/rafts/{rz}/{rz}.md`)).toBe(true)
-		t.expect(has(files, `pickman/.tracker/issues/{zeta}/{zeta}.md`)).toBe(true)
+		t.expect(has(files, `.trackers/pickman/rafts/{rz}/{rz}.md`)).toBe(true)
+		t.expect(has(files, `.trackers/pickman/issues/{zeta}/{zeta}.md`)).toBe(true)
 		t.expect(#string.split(files, "\n")).toBe(2)
 		t.expect(git(origin, { "rev-list", "--count", `{before}..main` })).toBe("1")
 		t.expect(trOk(cap, { "status", rz })).toBe("new")
@@ -74,7 +74,7 @@ return t.spec("tracker commands publish state to origin/main (prep)", function(i
 		t.expect(trOk(cap, { "status", rz })).toBe("preparing")
 		-- the status line is a fresh stamp each time, so a double move is a git conflict, not a silent merge
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local a = onOrigin(`pickman/.tracker/rafts/{rz}/{rz}.md`)
+		local a = onOrigin(`.trackers/pickman/rafts/{rz}/{rz}.md`)
 		t.expect(string.match(a or "", "\nstatus: preparing%-%a+%-%a+%-%a+\n") ~= nil).toBe(true)
 	end)
 
@@ -88,7 +88,7 @@ return t.spec("tracker commands publish state to origin/main (prep)", function(i
 			) :: string
 			-- prep adds cnew to the raft locally (the document the prep PR will carry)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			local doc = `{cap}/pickman/.tracker/rafts/{rz}/{rz}.md`
+			local doc = `{cap}/.trackers/pickman/rafts/{rz}/{rz}.md`
 			-- the designs are ready (the move to prepared refuses otherwise)
 			local function ready(path: string)
 				-- c0470 override: f0461 refuses the template's Overrides placeholder at status prepared
@@ -102,7 +102,7 @@ return t.spec("tracker commands publish state to origin/main (prep)", function(i
 			t.expect(has(rawRaft.stderr, "design: ready")).toBe(true)
 			ready(doc)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			ready(`{cap}/pickman/.tracker/issues/{zeta}/{zeta}.md`)
+			ready(`{cap}/.trackers/pickman/issues/{zeta}/{zeta}.md`)
 			local original = fs.readFile(doc)
 			fs.writeFile(doc, (string.gsub(original, "issues: %[(%S+)%]", `issues: [%1, {cnew}]`)))
 			local before = git(origin, { "rev-parse", "main" })
@@ -112,13 +112,13 @@ return t.spec("tracker commands publish state to origin/main (prep)", function(i
 			t.expect(has(refused.stderr, `status {cnew} preparing`)).toBe(true)
 			t.expect(git(origin, { "rev-parse", "main" })).toBe(before)
 			-- the idea is challenged before design claims it
-			local ideaPath = `{cap}/pickman/.tracker/issues/{cnew}/{cnew}.md`
+			local ideaPath = `{cap}/.trackers/pickman/issues/{cnew}/{cnew}.md`
 			fs.writeFile(
 				ideaPath,
 				(string.gsub(fs.readFile(ideaPath), "idea: unchallenged", "idea: challenged", 1))
 			)
 			fs.writeFile(
-				`{cap}/pickman/.tracker/issues/{cnew}/idea-review-001.md`,
+				`{cap}/.trackers/pickman/issues/{cnew}/idea-review-001.md`,
 				"# Idea review 001\n\n## Findings\n\nnone\n\n## Verdict\n\napprove\n"
 			)
 			git(cap, { "add", "-A" })
@@ -132,15 +132,15 @@ return t.spec("tracker commands publish state to origin/main (prep)", function(i
 			t.expect(has(early.stderr, cnew)).toBe(true)
 			t.expect(has(early.stderr, "design: ready")).toBe(true)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			ready(`{cap}/pickman/.tracker/issues/{cnew}/{cnew}.md`)
+			ready(`{cap}/.trackers/pickman/issues/{cnew}/{cnew}.md`)
 			fs.writeFile(doc, (string.gsub(original, "issues: %[(%S+)%]", `issues: [{cnew}]`)))
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			local zetaDoc = `{cap}/pickman/.tracker/issues/{zeta}/{zeta}.md`
+			local zetaDoc = `{cap}/.trackers/pickman/issues/{zeta}/{zeta}.md`
 			local zetaBefore = fs.readFile(zetaDoc)
 			trOk(cap, { "status", rz, "prepared" })
 			t.expect(has(fs.readFile(doc), "status: prepared")).toBe(true)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			t.expect(has(fs.readFile(`{cap}/pickman/.tracker/issues/{cnew}/{cnew}.md`), "status: prepared"))
+			t.expect(has(fs.readFile(`{cap}/.trackers/pickman/issues/{cnew}/{cnew}.md`), "status: prepared"))
 				.toBe(true)
 			t.expect(fs.readFile(zetaDoc)).toBe(zetaBefore)
 			git(cap, { "checkout", "-q", "--", "." })
@@ -174,8 +174,8 @@ return t.spec("tracker commands publish state to origin/main (prep)", function(i
 				"---\nid: c0801\ntype: chore\ntitle: Legacy issue\nslug: legacy-issue\nraft: R0800\ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-01-01\n---\n"
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			elsewhere({
-				["pickman/.tracker/rafts/R0800/R0800.md"] = legacyRaft,
-				["pickman/.tracker/issues/c0801/c0801.md"] = legacyIssue,
+				[".trackers/pickman/rafts/R0800/R0800.md"] = legacyRaft,
+				[".trackers/pickman/issues/c0801/c0801.md"] = legacyIssue,
 			}, "other legacy raft")
 			trOk(cap, { "sync" })
 			-- nothing stored, but the status is derived from the raft membership
@@ -191,8 +191,9 @@ return t.spec("tracker commands publish state to origin/main (prep)", function(i
 			-- claim it: the raft and its members get a stored stamp
 			trOk(cap, { "status", "R0800", "preparing" })
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			t.expect(has(onOrigin("pickman/.tracker/rafts/R0800/R0800.md"), "status: preparing-")).toBe(true)
-			t.expect(has(onOrigin("pickman/.tracker/issues/c0801/c0801.md"), "status: preparing-")).toBe(true)
+			t.expect(has(onOrigin(".trackers/pickman/rafts/R0800/R0800.md"), "status: preparing-")).toBe(true)
+			t.expect(has(onOrigin(".trackers/pickman/issues/c0801/c0801.md"), "status: preparing-"))
+				.toBe(true)
 			-- a second terminal is refused: it is stamped now
 			local again = tr(cap, { "status", "R0800", "preparing" })
 			t.expect(again.ok).toBe(false)

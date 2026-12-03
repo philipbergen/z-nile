@@ -47,18 +47,18 @@ return t.spec("a readied raft's start reuses its open pull request", function(it
 	it("sets up two readied rafts behind an origin whose path names github.com", function()
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
-			["pickman/.tracker/rafts/R0010/R0010.md"] = raftDoc("R0010", "kept", "c0010"),
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "R0010"),
-			["pickman/.tracker/rafts/R0020/R0020.md"] = raftDoc("R0020", "fresh", "c0020"),
-			["pickman/.tracker/issues/c0020/c0020.md"] = issue("c0020", "R0020"),
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+			[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc("R0010", "kept", "c0010"),
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "R0010"),
+			[".trackers/pickman/rafts/R0020/R0020.md"] = raftDoc("R0020", "fresh", "c0020"),
+			[".trackers/pickman/issues/c0020/c0020.md"] = issue("c0020", "R0020"),
 		}
 		for _, dir in
 			{
-				"pickman/.tracker/rafts/R0010",
-				"pickman/.tracker/issues/c0010",
-				"pickman/.tracker/rafts/R0020",
-				"pickman/.tracker/issues/c0020",
+				".trackers/pickman/rafts/R0010",
+				".trackers/pickman/issues/c0010",
+				".trackers/pickman/rafts/R0020",
+				".trackers/pickman/issues/c0020",
 			}
 		do
 			seed[`{dir}/check.sh`] = CHECK

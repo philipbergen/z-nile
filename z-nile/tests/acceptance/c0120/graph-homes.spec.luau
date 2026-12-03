@@ -165,8 +165,8 @@ return t.spec("c0120 the graph and the selector know the homes", function(it)
 			return `{p}|{z}`
 		end
 		t.expect(both("z-nile/skills/zz-test/SKILL.md")).toBe("|")
-		t.expect(both("pickman/.tracker/issues/f0001/f0001.md")).toBe("|")
-		t.expect(both("z-nile/.tracker/issues/c0001/c0001.md")).toBe("|")
+		t.expect(both(".trackers/pickman/issues/f0001/f0001.md")).toBe("|")
+		t.expect(both(".trackers/z-nile/issues/c0001/c0001.md")).toBe("|")
 		for _, path in
 			{
 				"z-nile/lib/graph.luau",

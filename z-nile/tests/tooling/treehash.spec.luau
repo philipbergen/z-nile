@@ -9,11 +9,11 @@ local treehash = require("@znile/engine/treehash")
 local function makeReg(): projects.Registry
 	return {
 		projects = {
-			{ name = "pickman", root = "pickman/.tracker", home = "pickman" },
-			{ name = "z-nile", root = "z-nile/.tracker", home = "z-nile" },
-			{ name = "arcade", root = "arcade/.tracker", home = "arcade" },
-			{ name = "portal", root = "portal/.tracker", home = "portal" },
-			{ name = "snake", root = "snake/.tracker", home = "snake" },
+			{ name = "pickman", root = ".trackers/pickman", home = "pickman" },
+			{ name = "z-nile", root = ".trackers/z-nile", home = "z-nile" },
+			{ name = "arcade", root = ".trackers/arcade", home = "arcade" },
+			{ name = "portal", root = ".trackers/portal", home = "portal" },
+			{ name = "snake", root = ".trackers/snake", home = "snake" },
 		},
 		retired = { "tracker" },
 	}
@@ -50,42 +50,38 @@ return t.spec("treehash pure surface helpers and doneNeedsBase", function(it)
 			local function entry(mode: string, kind: string, name: string): treehash.Entry
 				return { mode = mode, kind = kind, sha = sha, name = name }
 			end
-			t.expect(treehash.isTrackerEntry(entry("100644", "blob", "z-nile/next"), roots)).toBe(true)
-			t.expect(treehash.isTrackerEntry(entry("100644", "blob", "z-nile/watch-passed"), roots))
+			t.expect(treehash.isTrackerEntry(entry("100644", "blob", ".trackers/next"), roots)).toBe(true)
+			t.expect(treehash.isTrackerEntry(entry("100644", "blob", ".trackers/watch-passed"), roots))
 				.toBe(true)
-			t.expect(treehash.isTrackerEntry(entry("040000", "tree", "pickman/.tracker/issues"), roots))
+			t.expect(treehash.isTrackerEntry(entry("040000", "tree", ".trackers/pickman/issues"), roots))
 				.toBe(true)
-			t.expect(treehash.isTrackerEntry(entry("040000", "tree", "pickman/.tracker/rafts"), roots))
+			t.expect(treehash.isTrackerEntry(entry("040000", "tree", ".trackers/pickman/rafts"), roots))
 				.toBe(true)
 			t.expect(
-				treehash.isTrackerEntry(entry("100644", "blob", "pickman/.tracker/tributaries.toml"), roots)
+				treehash.isTrackerEntry(entry("100644", "blob", ".trackers/pickman/tributaries.toml"), roots)
 			)
 				.toBe(true)
 			t.expect(
-				treehash.isTrackerEntry(entry("100644", "blob", "z-nile/.tracker/model-consent.md"), roots)
+				treehash.isTrackerEntry(entry("100644", "blob", ".trackers/z-nile/model-consent.md"), roots)
 			)
 				.toBe(true)
 			-- Fail closed on docs, compaction.txt, configs, symlinks, submodules
-			t.expect(
-				treehash.isTrackerEntry(entry("100644", "blob", "pickman/.tracker/architecture.md"), roots)
-			)
+			t.expect(treehash.isTrackerEntry(entry("100644", "blob", "pickman/architecture.md"), roots))
+				.toBe(false)
+			t.expect(treehash.isTrackerEntry(entry("100644", "blob", "pickman/game-design.md"), roots))
+				.toBe(false)
+			t.expect(treehash.isTrackerEntry(entry("100644", "blob", ".trackers/compaction.txt"), roots))
 				.toBe(false)
 			t.expect(
-				treehash.isTrackerEntry(entry("100644", "blob", "pickman/.tracker/game-design.md"), roots)
+				treehash.isTrackerEntry(entry("100644", "blob", ".trackers/pickman/.gitattributes"), roots)
 			)
 				.toBe(false)
-			t.expect(treehash.isTrackerEntry(entry("100644", "blob", "z-nile/compaction.txt"), roots))
-				.toBe(false)
+			t.expect(treehash.isTrackerEntry(entry("120000", "blob", ".trackers/next"), roots)).toBe(false)
 			t.expect(
-				treehash.isTrackerEntry(entry("100644", "blob", "pickman/.tracker/.gitattributes"), roots)
+				treehash.isTrackerEntry(entry("120000", "blob", ".trackers/pickman/tributaries.toml"), roots)
 			)
 				.toBe(false)
-			t.expect(treehash.isTrackerEntry(entry("120000", "blob", "z-nile/next"), roots)).toBe(false)
-			t.expect(
-				treehash.isTrackerEntry(entry("120000", "blob", "pickman/.tracker/tributaries.toml"), roots)
-			)
-				.toBe(false)
-			t.expect(treehash.isTrackerEntry(entry("160000", "commit", "pickman/.tracker/issues"), roots))
+			t.expect(treehash.isTrackerEntry(entry("160000", "commit", ".trackers/pickman/issues"), roots))
 				.toBe(false)
 		end
 	)
@@ -103,17 +99,20 @@ return t.spec("treehash pure surface helpers and doneNeedsBase", function(it)
 		function()
 			local reg = makeReg()
 			local snake = treehash.blastPaths("snake", reg)
-			t.expect(hasStr(snake, "snake/")).toBe(true)
-			t.expect(hasStr(snake, "arcade/")).toBe(true)
+			t.expect(hasStr(snake, "snake")).toBe(true)
+			t.expect(hasStr(snake, "arcade")).toBe(true)
 			t.expect(hasStr(snake, "z-nile/")).toBe(true)
+			t.expect(hasStr(snake, ".trackers/")).toBe(true)
+			t.expect(hasStr(snake, ".trackers/pickman/")).toBe(true)
 			t.expect(hasStr(snake, "pickman/tests/meta/architecture.spec.luau")).toBe(true)
+			t.expect(hasStr(snake, "pickman")).toBe(false)
 			t.expect(hasStr(snake, "pickman/")).toBe(false)
 			t.expect(hasStr(snake, ".")).toBe(false)
 
 			local arcade = treehash.blastPaths("arcade", reg)
-			t.expect(hasStr(arcade, "pickman/")).toBe(true)
-			t.expect(hasStr(arcade, "portal/")).toBe(true)
-			t.expect(hasStr(arcade, "snake/")).toBe(true)
+			t.expect(hasStr(arcade, "pickman")).toBe(true)
+			t.expect(hasStr(arcade, "portal")).toBe(true)
+			t.expect(hasStr(arcade, "snake")).toBe(true)
 
 			t.expect(hasStr(treehash.blastPaths("z-nile", reg), ".")).toBe(true)
 			t.expect(hasStr(treehash.blastPaths("unknown-proj", reg), ".")).toBe(true)

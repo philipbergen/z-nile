@@ -20,6 +20,8 @@ end
 local function skipped(path: string): boolean
 	return string.find(path, "/.tracker/", 1, true) ~= nil
 		or string.find(path, "^%.tracker/") ~= nil
+		or string.find(path, "/.trackers/", 1, true) ~= nil
+		or string.find(path, "^%.trackers/") ~= nil
 		or string.find(path, "/lessons/", 1, true) ~= nil
 		or path == FROZEN
 end

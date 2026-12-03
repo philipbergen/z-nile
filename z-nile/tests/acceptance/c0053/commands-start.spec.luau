@@ -52,8 +52,8 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local seed = {
-			["pickman/.tracker/rafts/R0001/R0001.md"] = raft,
-			["pickman/.tracker/issues/c0240/c0240.md"] = member,
+			[".trackers/pickman/rafts/R0001/R0001.md"] = raft,
+			[".trackers/pickman/issues/c0240/c0240.md"] = member,
 		}
 		f = trackerfix.new("c0053-commands-start", seed)
 		base, origin, main, other = f.base, f.origin, f.main, f.other
@@ -64,7 +64,7 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 	it("a prepared raft starts once: the second terminal is refused and nothing moves", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		-- prep lands: designs ready, statuses prepared, as a merged prep PR would
-		for _, path in { "pickman/.tracker/issues/c0240/c0240.md", "pickman/.tracker/rafts/R0001/R0001.md" } do
+		for _, path in { ".trackers/pickman/issues/c0240/c0240.md", ".trackers/pickman/rafts/R0001/R0001.md" } do
 			local text = fs.readFile(`{cap}/{path}`):gsub("design: draft", "design: ready")
 			fs.writeFile(`{cap}/{path}`, text)
 		end
@@ -89,14 +89,14 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 		-- the claim is remembered in the worktree, so this terminal can resume it
 		local saved = trim(fs.readFile(`{ws}/.cache/tracker-claim-R0001`))
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(onOrigin("pickman/.tracker/rafts/R0001/R0001.md"), `status: {saved}`)).toBe(true)
+		t.expect(has(onOrigin(".trackers/pickman/rafts/R0001/R0001.md"), `status: {saved}`)).toBe(true)
 		t.expect(string.match(saved, "^active%-%a+%-%a+%-%a+$") ~= nil).toBe(true)
 		-- origin shows active at the backlog path, for the raft and its member, in one commit
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(onOrigin("pickman/.tracker/rafts/R0001/R0001.md"), "status: active")).toBe(true)
-		t.expect(has(onOrigin("pickman/.tracker/issues/c0240/c0240.md"), "status: active")).toBe(true)
-		t.expect(fs.isDir(`{ws}/pickman/.tracker/rafts/active/R0001`)).toBe(true)
-		t.expect(has(fs.readFile(`{ws}/pickman/.tracker/rafts/active/R0001/R0001.md`), "status: active"))
+		t.expect(has(onOrigin(".trackers/pickman/rafts/R0001/R0001.md"), "status: active")).toBe(true)
+		t.expect(has(onOrigin(".trackers/pickman/issues/c0240/c0240.md"), "status: active")).toBe(true)
+		t.expect(fs.isDir(`{ws}/.trackers/pickman/rafts/active/R0001`)).toBe(true)
+		t.expect(has(fs.readFile(`{ws}/.trackers/pickman/rafts/active/R0001/R0001.md`), "status: active"))
 			.toBe(true)
 		-- the second terminal still sees prepared locally
 		local head, tip = git(other, { "rev-parse", "HEAD" }), git(origin, { "rev-parse", "main" })
@@ -106,7 +106,7 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 		t.expect(git(other, { "rev-parse", "HEAD" })).toBe(head)
 		t.expect(git(other, { "status", "--porcelain" })).toBe("")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{other}/pickman/.tracker/rafts/active/R0001`)).toBe(false)
+		t.expect(fs.isDir(`{other}/.trackers/pickman/rafts/active/R0001`)).toBe(false)
 		t.expect(git(origin, { "rev-parse", "main" })).toBe(tip)
 	end)
 
@@ -122,7 +122,7 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 			t.expect(git(origin, { "rev-list", "--count", `{before}..main` })).toBe("1")
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			t.expect(
-				has(fs.readFile(`{ws}/pickman/.tracker/rafts/active/R0001/R0001.md`), "status: prepared")
+				has(fs.readFile(`{ws}/.trackers/pickman/rafts/active/R0001/R0001.md`), "status: prepared")
 			)
 				.toBe(true)
 			t.expect(git(ws, { "status", "--porcelain" })).toBe("")
@@ -139,7 +139,7 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 		local wt = trOk(main, { "worktree", "resume-r" })
 		-- a local commit edits the raft's status line, so merging origin's claim conflicts and start dies after it
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local doc = `{wt}/pickman/.tracker/rafts/R0001/R0001.md`
+		local doc = `{wt}/.trackers/pickman/rafts/R0001/R0001.md`
 		fs.writeFile(doc, (string.gsub(fs.readFile(doc), "\nstatus: [^\n]*", "\nstatus: prepared-zz-zz-zz")))
 		git(wt, { "commit", "-q", "-am", "local edit of the status line" })
 		local died = tr(wt, { "start", "R0001" })
@@ -147,8 +147,8 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 		t.expect(has(died.stderr, "merge")).toBe(true)
 		local claim = trim(fs.readFile(`{wt}/.cache/tracker-claim-R0001`))
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(onOrigin("pickman/.tracker/rafts/R0001/R0001.md"), `status: {claim}`)).toBe(true)
-		t.expect(fs.isDir(`{wt}/pickman/.tracker/rafts/active/R0001`)).toBe(false) -- nothing moved locally
+		t.expect(has(onOrigin(".trackers/pickman/rafts/R0001/R0001.md"), `status: {claim}`)).toBe(true)
+		t.expect(fs.isDir(`{wt}/.trackers/pickman/rafts/active/R0001`)).toBe(false) -- nothing moved locally
 		-- another terminal has no claim file and is refused
 		local wt2 = trOk(main, { "worktree", "resume-r2" })
 		trOk(wt2, { "sync" })
@@ -163,7 +163,7 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 		t.expect(ok.ok).toBe(true)
 		t.expect(git(origin, { "rev-parse", "main" })).toBe(tip)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{wt}/pickman/.tracker/rafts/active/R0001`)).toBe(true)
+		t.expect(fs.isDir(`{wt}/.trackers/pickman/rafts/active/R0001`)).toBe(true)
 		-- `status <id> active` is not a way to take the lock: only start claims
 		local direct = tr(wt2, { "status", "R0001", "active" })
 		t.expect(direct.ok).toBe(false)
@@ -182,7 +182,7 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 			local ws = `{base}/main/.worktree/resume-r`
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			elsewhere(
-				{ ["pickman/.tracker/issues/f0500/f0500.md"] = stub("f0500", "remote-d", "new") },
+				{ [".trackers/pickman/issues/f0500/f0500.md"] = stub("f0500", "remote-d", "new") },
 				"other f0500"
 			)
 			local head = git(ws, { "rev-parse", "HEAD" })
@@ -190,7 +190,7 @@ return t.spec("tracker commands publish state to origin/main (start)", function(
 			t.expect(git(ws, { "rev-parse", "HEAD" })).toBe(head)
 			t.expect(git(ws, { "rev-parse", "origin/main" })).toBe(git(origin, { "rev-parse", "main" }))
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			t.expect(fs.isFile(`{ws}/pickman/.tracker/issues/f0500/f0500.md`)).toBe(false)
+			t.expect(fs.isFile(`{ws}/.trackers/pickman/issues/f0500/f0500.md`)).toBe(false)
 			-- an active raft is on this branch: the new stub is published but the branch is not touched
 			local out = trOk(ws, { "new", "issue", "c", "postponed", "--project", "pickman" })
 			t.expect(git(ws, { "rev-parse", "HEAD" })).toBe(head)

@@ -37,7 +37,7 @@ effort = "xhigh"
 fallbacks = []
 ]]
 
-local ISSUES = "pickman/.tracker/issues"
+local ISSUES = ".trackers/pickman/issues"
 local h: fakecli.Harness
 local wt: string
 

@@ -97,7 +97,10 @@ func projectFor(homes []string, cwd, work string) string {
 		cwd = real
 	}
 	if rel, err := filepath.Rel(work, cwd); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
-		first, _, _ := strings.Cut(rel, string(filepath.Separator))
+		first, rest, _ := strings.Cut(rel, string(filepath.Separator))
+		if first == ".trackers" && rest != "" {
+			first, _, _ = strings.Cut(rest, string(filepath.Separator))
+		}
 		for _, h := range homes {
 			if h == first {
 				return h

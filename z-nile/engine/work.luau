@@ -220,12 +220,12 @@ function work.kept(rafts: { RaftFact }, scope: string?): { RaftFact }
 	return out
 end
 
--- The folder name of a tracker root ("pickman" from "pickman/.tracker"), or "".
+-- The project name of a tracker root ("pickman" from ".trackers/pickman" or "pickman/.tracker"), or "".
 function work.scopeName(scope: string?): string
 	if not scope or scope == "" then
 		return ""
 	end
-	return string.match(scope, "^([^/]+)/") or scope
+	return string.match(scope, "^%.trackers/([^/]+)$") or string.match(scope, "^([^/]+)/") or scope
 end
 
 -- The first of `rafts` in work.order (the unit that unblocks the most, then the lowest id), or nil for none.

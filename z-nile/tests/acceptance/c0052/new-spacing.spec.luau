@@ -24,8 +24,8 @@ fs.writeDir(`{base}/pickman/.tracker`)
 
 local function put(id: string)
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-	fs.writeDir(`{base}/pickman/.tracker/issues/{id}`)
-	fs.writeFile(`{base}/pickman/.tracker/issues/{id}/{id}.md`, `---\nid: {id}\ntitle: T\nslug: s\n---\n`)
+	fs.writeDir(`{base}/.trackers/pickman/issues/{id}`)
+	fs.writeFile(`{base}/.trackers/pickman/issues/{id}/{id}.md`, `---\nid: {id}\ntitle: T\nslug: s\n---\n`)
 end
 
 local function new(args: { string }): process.ExecResult
@@ -48,7 +48,7 @@ return t.spec("new keeps multiple-of-10 spacing", function(it)
 			local r = new({ "issue", "c", "next-one" })
 			t.expect(r.ok).toBe(true)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			t.expect(fs.isFile(`{base}/pickman/.tracker/issues/c0120/c0120.md`)).toBe(true)
+			t.expect(fs.isFile(`{base}/.trackers/pickman/issues/c0120/c0120.md`)).toBe(true)
 		end
 	)
 
@@ -56,8 +56,8 @@ return t.spec("new keeps multiple-of-10 spacing", function(it)
 		local r = new({ "issue", "d", "again" })
 		t.expect(r.ok).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isFile(`{base}/pickman/.tracker/issues/d0130/d0130.md`)).toBe(true)
-		t.expect(fs.isFile(`{base}/pickman/.tracker/issues/d0121/d0121.md`)).toBe(false)
+		t.expect(fs.isFile(`{base}/.trackers/pickman/issues/d0130/d0130.md`)).toBe(true)
+		t.expect(fs.isFile(`{base}/.trackers/pickman/issues/d0121/d0121.md`)).toBe(false)
 	end)
 
 	it("cleanup", function()

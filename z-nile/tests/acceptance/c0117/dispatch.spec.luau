@@ -26,7 +26,7 @@ end
 local function facts(over: { [string]: any }): dispatch.Facts
 	local f: { [string]: any } = {
 		id = "c0010",
-		folder = "pickman/.tracker/issues/c0010",
+		folder = ".trackers/pickman/issues/c0010",
 		root = "tracker",
 		kind = "issue",
 		where = "backlog",
@@ -205,9 +205,9 @@ return t.spec("c0117 dispatch rules", function(it)
 			skillPath = "z-nile/skills/z-run/SKILL.md",
 			worktree = "/w/.worktree/R0040",
 			stateDir = "/w/.cache/dispatch/R0040",
-			promptPath = "/w/z-nile/.tracker/rafts/active/R0040/prompt.md",
+			promptPath = "/w/.trackers/z-nile/rafts/active/R0040/prompt.md",
 		})
-		t.expect(has(run, "`/w/z-nile/.tracker/rafts/active/R0040/prompt.md`")).toBe(true)
+		t.expect(has(run, "`/w/.trackers/z-nile/rafts/active/R0040/prompt.md`")).toBe(true)
 		t.expect(has(run, "Search with `./zn lessons <terms>`")).toBe(true)
 	end)
 

@@ -293,7 +293,7 @@ for h in ${srcs[@]+"${srcs[@]}"}; do
 done
 if [[ ${#LUNE_DIRS[@]} -gt 0 ]]; then
   par_start "types (luau-lsp analyze, ${LUNE_DIRS[*]} with Lune definitions)" \
-    luau-lsp analyze --base-luaurc=.luaurc --platform=standard --ignore='**/.tracker/**' --ignore='**/.cache/**' "${LUNE_DIRS[@]}"
+    luau-lsp analyze --base-luaurc=.luaurc --platform=standard --ignore='**/.tracker/**' --ignore='**/.trackers/**' --ignore='**/.cache/**' "${LUNE_DIRS[@]}"
 fi
 for e in ${places[@]+"${places[@]}"}; do
   h=${e%%|*} f=${e#*|}

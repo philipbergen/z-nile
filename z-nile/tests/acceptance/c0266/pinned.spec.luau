@@ -20,7 +20,8 @@ local function exact(rel: string): string
 end
 
 -- the digest of the rewritten text (prototype.patch beside c0266's document), and of the text it replaces
-local REWRITTEN = "476298f16a58597f2ca08ad0a50e5853fa18afecf6cfb9c3cc0e4835ab51fa21"
+-- c0489 override: updated digest for unified .trackers/ layout in c0114/classified.spec.luau
+local REWRITTEN = "730e1851b3f440f761f2621531b2d8855c79c3782eaa64ed989acdb88b9c840d"
 local BEFORE = "5141763cc51067bc6077cbbbf48a9e48a50e55db1046a75b53ccbdb910c3b8b8"
 
 return t.spec("c0266 the classified spec allows every type in z-nile's root", function(it)

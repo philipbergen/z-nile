@@ -51,7 +51,7 @@ func TestInitCheckoutIsOfTheScannedCommit(t *testing.T) {
 		run(t, f.tracker, "symbolic-ref", "HEAD", "refs/heads/trunk")
 		mustInit(t, f.opts())
 		f.noMarker(t, marker)
-		tr := filepath.Join(f.host, ".tracker")
+		tr := filepath.Join(f.host, ".trackers")
 		if got := run(t, tr, "symbolic-ref", "HEAD"); got != "refs/heads/main" {
 			t.Errorf("HEAD is %s: the checkout is not on the branch", got)
 		}
@@ -75,7 +75,7 @@ func TestInitCheckoutIsOfTheScannedCommit(t *testing.T) {
 		f.seedTracker(t, "main", map[string]string{"z-nile/projects.toml": registryTOML})
 		mustInit(t, f.opts())
 		f.noMarker(t, marker)
-		if _, err := os.Stat(filepath.Join(f.host, ".tracker", "z-nile", "projects.toml")); err != nil {
+		if _, err := os.Stat(filepath.Join(f.host, ".trackers", "z-nile", "projects.toml")); err != nil {
 			t.Error("main was not checked out")
 		}
 		c := filepath.Join(f.base, "control")
@@ -91,7 +91,7 @@ func TestInitCompletesACheckoutThatWasCutShort(t *testing.T) {
 	t.Parallel()
 	f := newInitFixture(t)
 	f.seedTracker(t, "main", map[string]string{"z-nile/projects.toml": registryTOML, "README.md": "x\n"})
-	tr := filepath.Join(f.host, ".tracker")
+	tr := filepath.Join(f.host, ".trackers")
 	run(t, f.base, "clone", "-q", "--no-checkout", f.tracker, tr)
 	steps := mustInit(t, f.opts())
 	if !strings.Contains(joined(steps), "checked out main") {
@@ -108,11 +108,11 @@ func TestInitCompletesACheckoutThatWasCutShort(t *testing.T) {
 	}
 }
 
-// C: a skeleton file is never written through a link out of .tracker.
+// C: a skeleton file is never written through a link out of .trackers.
 func TestInitWritesNothingThroughALinkedFolder(t *testing.T) {
 	t.Parallel()
 	f := newInitFixture(t)
-	tr := filepath.Join(f.host, ".tracker")
+	tr := filepath.Join(f.host, ".trackers")
 	run(t, f.base, "clone", "-q", f.tracker, tr)
 	outside := filepath.Join(f.base, "outside")
 	os.MkdirAll(outside, 0o755)
@@ -124,7 +124,7 @@ func TestInitWritesNothingThroughALinkedFolder(t *testing.T) {
 		t.Fatalf("want a refusal naming the link, got %v", err)
 	}
 	if ents, _ := os.ReadDir(outside); len(ents) != 0 {
-		t.Errorf("something was written outside .tracker: %v", ents)
+		t.Errorf("something was written outside .trackers: %v", ents)
 	}
 }
 
@@ -132,7 +132,7 @@ func TestInitWritesNothingThroughALinkedFolder(t *testing.T) {
 func TestInitDoesNotPushAMainWithNoRegistry(t *testing.T) {
 	t.Parallel()
 	f := newInitFixture(t)
-	tr := filepath.Join(f.host, ".tracker")
+	tr := filepath.Join(f.host, ".trackers")
 	run(t, f.base, "clone", "-q", f.tracker, tr)
 	run(t, tr, "checkout", "-q", "-b", "main")
 	commit(t, tr, "mine.txt")
@@ -145,10 +145,10 @@ func TestInitDoesNotPushAMainWithNoRegistry(t *testing.T) {
 	}
 }
 
-// E: init removes .tracker only when this run made it. A folder that appears after the checks is left alone.
+// E: init removes .trackers only when this run made it. A folder that appears after the checks is left alone.
 func TestInitNeverRemovesAFolderItDidNotMake(t *testing.T) {
 	f := newInitFixture(t)
-	tr := filepath.Join(f.host, ".tracker")
+	tr := filepath.Join(f.host, ".trackers")
 	beforeClone = func() {
 		os.MkdirAll(tr, 0o755)
 		os.WriteFile(filepath.Join(tr, "unpushed-ticket"), []byte("mine\n"), 0o644)
@@ -156,7 +156,7 @@ func TestInitNeverRemovesAFolderItDidNotMake(t *testing.T) {
 	defer func() { beforeClone = nil }()
 	_, err := Init(f.opts())
 	if err == nil || !strings.Contains(err.Error(), "appeared") {
-		t.Fatalf("want a refusal saying .tracker appeared, got %v", err)
+		t.Fatalf("want a refusal saying .trackers appeared, got %v", err)
 	}
 	if readText(t, filepath.Join(tr, "unpushed-ticket")) != "mine\n" {
 		t.Error("the other folder was changed")
@@ -172,8 +172,8 @@ func TestInitFailedCloneLeavesNoFolder(t *testing.T) {
 	if _, err := Init(o); err == nil {
 		t.Fatal("not refused")
 	}
-	if _, err := os.Lstat(filepath.Join(f.host, ".tracker")); err == nil {
-		t.Error("a failed clone left .tracker behind")
+	if _, err := os.Lstat(filepath.Join(f.host, ".trackers")); err == nil {
+		t.Error("a failed clone left .trackers behind")
 	}
 }
 

@@ -8,8 +8,8 @@ local fs = require("@lune/fs")
 
 local renamed = {}
 
--- the map's home since c0114, and before it (a tree from before the move)
-local MAP_FILES = { "z-nile/compaction.txt", "tracker/compaction.txt" }
+-- the map's home since c0489, and before it (c0114 and pre-c0114 trees)
+local MAP_FILES = { ".trackers/compaction.txt", "z-nile/compaction.txt", "tracker/compaction.txt" }
 -- A spec in a project's home (pickman/, c0120) runs there, below the checkout's root: the root of the tree holding
 -- this file (three folders up from z-nile/tests/lib/) is read when the working directory has no map.
 local ROOT = string.match(debug.info(1, "s"), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") or "." -- z-nile/tests/lib/<file>

@@ -39,7 +39,7 @@ type Layer = { f: trackerfix.Fixture, dir: string }
 -- when `deletes`, also deletes the source Old and the unit spec old.spec with its watch file; then finish.
 local function finished(name: string, deletes: boolean): Layer
 	local f = trackerfix.new(name, {
-		["z-nile/next"] = NEXT,
+		[".trackers/next"] = NEXT,
 		[OLD] = "return { old = true }\n",
 		[KEEP] = "return { keep = true }\n",
 		["pickman/tests/unit/Old/old.spec.luau"] = SPEC,
@@ -54,7 +54,7 @@ local function finished(name: string, deletes: boolean): Layer
 		zn(f, { "new", "raft", "defect", "gone", id, "--single", "--project", "pickman" }),
 		"(R%d%d%d%d)"
 	) :: string
-	local root = "pickman/.tracker"
+	local root = ".trackers/pickman"
 	for _, doc in { `{root}/issues/{id}/{id}.md`, `{root}/rafts/{raft}/{raft}.md` } do
 		fs.writeFile(
 			`{f.main}/{doc}`,

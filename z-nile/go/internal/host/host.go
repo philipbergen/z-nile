@@ -70,7 +70,7 @@ func Open(root, dir, hooksDir string) (*Repo, error) {
 	ceiling := filepath.Dir(r.root) // git may look at the root's own .git and never above the root
 	// no PATH entry inside the repository, nor inside the host when the repository is its tracker
 	roots := []string{r.root}
-	if filepath.Base(r.root) == ".tracker" {
+	if filepath.Base(r.root) == ".trackers" {
 		roots = append(roots, filepath.Dir(r.root))
 	}
 	r.reads = withoutRootPath(readEnv(os.Environ(), ceiling), roots...)
@@ -166,11 +166,11 @@ func resolvedOr(p string) string {
 }
 
 // repoRoots are the folders whose content someone else may write that a git run in dir works under: dir and every
-// folder above it that holds a .git or a .tracker (the repository, and a host above its tracker).
+// folder above it that holds a .git or a .trackers (the repository, and a host above its tracker).
 func repoRoots(dir string) []string {
 	roots := []string{dir}
 	for p := dir; p != filepath.Dir(p); p = filepath.Dir(p) {
-		if exists(filepath.Join(p, ".git")) || exists(filepath.Join(p, ".tracker")) {
+		if exists(filepath.Join(p, ".git")) || exists(filepath.Join(p, ".trackers")) {
 			roots = append(roots, p)
 		}
 	}

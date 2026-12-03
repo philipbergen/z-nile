@@ -86,7 +86,7 @@ return t.spec("c0117 the spend row's model cell", function(it)
 
 	it("spend --model records the model on the branch's row", function()
 		local f = trackerfix.new("c0117-ledger-spend", {
-			["pickman/.tracker/issues/c0010/c0010.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0010/c0010.md"] = trackerfix.stub(
 				"c0010",
 				"thing",
 				"new-quiet-copper-falcon"
@@ -112,7 +112,7 @@ return t.spec("c0117 the spend row's model cell", function(it)
 				"--name-only",
 				"HEAD",
 				"--",
-				"pickman/.tracker/issues/c0010/spend.d",
+				".trackers/pickman/issues/c0010/spend.d",
 			})
 			local last = ""
 			for file in string.gmatch(listed .. "\n", "([^\n]*)\n") do
@@ -169,8 +169,8 @@ return t.spec("c0117 the spend row's model cell", function(it)
 			return trim(r.stdout)
 		end
 		for _, d in { "issues/active", "issues/done", "rafts/active", "rafts/done" } do
-			fs.writeDir(`{dir}/pickman/.tracker/{d}`)
-			fs.writeFile(`{dir}/pickman/.tracker/{d}/.gitkeep`, "")
+			fs.writeDir(`{dir}/.trackers/pickman/{d}`)
+			fs.writeFile(`{dir}/.trackers/pickman/{d}/.gitkeep`, "")
 		end
 		fixture.exec(dir, "git", { "add", "-A" }, { env = ID })
 		fixture.exec(dir, "git", { "commit", "-q", "-m", "seed" }, { env = ID })
@@ -180,7 +180,7 @@ return t.spec("c0117 the spend row's model cell", function(it)
 			must({ "new", "raft", "chore", "demo", a, "--project", "pickman" }),
 			"(R%d%d%d%d)"
 		) :: string
-		for _, doc in { `pickman/.tracker/issues/{a}/{a}.md`, `pickman/.tracker/rafts/{raft}/{raft}.md` } do
+		for _, doc in { `.trackers/pickman/issues/{a}/{a}.md`, `.trackers/pickman/rafts/{raft}/{raft}.md` } do
 			local p = `{dir}/{doc}`
 			fs.writeFile(p, (string.gsub(fs.readFile(p), "design: draft", "design: ready")))
 		end
@@ -201,7 +201,7 @@ return t.spec("c0117 the spend row's model cell", function(it)
 			"--model",
 			"claude-opus-5-5",
 		})
-		local folder = `{dir}/pickman/.tracker/issues/active/{a}/spend.d`
+		local folder = `{dir}/.trackers/pickman/issues/active/{a}/spend.d`
 		local names = fs.readDir(folder)
 		table.sort(names)
 		local l = buffer.parseTsv(fs.readFile(`{folder}/{names[#names]}`))

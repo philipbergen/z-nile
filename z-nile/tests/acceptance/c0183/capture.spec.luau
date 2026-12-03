@@ -40,8 +40,8 @@ return t.spec("c0183 the new projects take captures", function(it)
 			["z-nile/projects.toml"] = fs.readFile(`{TOP}/z-nile/projects.toml`),
 		}
 		for _, n in NEW do
-			seed[`{n}/.tracker/issues/active/.gitkeep`] = ""
-			seed[`{n}/.tracker/rafts/active/.gitkeep`] = ""
+			seed[`.trackers/{n}/issues/active/.gitkeep`] = ""
+			seed[`.trackers/{n}/rafts/active/.gitkeep`] = ""
 		end
 		f = trackerfix.new("c0183-capture", seed)
 		wt = trackerfix.trOk(f, f.main, { "worktree", "work" })
@@ -57,7 +57,7 @@ return t.spec("c0183 the new projects take captures", function(it)
 				t.expect(
 					string.match(
 						path,
-						`^{string.gsub(n, "%-", "%%-")}/%.tracker/issues/f%d%d%d%d/f%d%d%d%d%.md$`
+						`^%.trackers/{string.gsub(n, "%-", "%%-")}/issues/f%d%d%d%d/f%d%d%d%d%.md$`
 					) ~= nil
 				).toBe(true)
 				t.expect(onOrigin(path)).toBe(true)
@@ -65,7 +65,7 @@ return t.spec("c0183 the new projects take captures", function(it)
 			end
 			-- --project from another project's folder
 			local other = znIn("z-nile", { "new", "issue", "c", "probe-chore", "--project", "invaders" })
-			t.expect(string.match(other, "^invaders/%.tracker/issues/c%d%d%d%d/c%d%d%d%d%.md$") ~= nil)
+			t.expect(string.match(other, "^%.trackers/invaders/issues/c%d%d%d%d/c%d%d%d%d%.md$") ~= nil)
 				.toBe(true)
 			-- each project lists its own items only
 			for _, n in NEW do

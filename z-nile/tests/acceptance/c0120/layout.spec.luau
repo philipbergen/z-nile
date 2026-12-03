@@ -1,6 +1,6 @@
 --!strict
 -- c0120 AC2: pickman's files live in pickman/ (its src/, its Rojo projects, its game spec tiers and test helpers, its
--- Roblox publishing scripts, its promoted specs and its tracker items and documents in pickman/.tracker/), and the
+-- Roblox publishing scripts, its promoted specs and its tracker items and documents in .trackers/pickman/), and the
 -- tooling's tests live in z-nile/tests/ (the shared runner and harness, the tooling specs, their fixtures and z-nile's
 -- promoted specs): z-nile/ is its home and the root belongs to no project (decided with the user, 2026-10-21). Nothing
 -- is left at the old places: no tests/ at the root, and tracker/ keeps only the counter's tombstone. Each home has its
@@ -123,11 +123,11 @@ return t.spec("c0120 every project's files live in its home", function(it)
 		"pickman's tracker items and documents are in pickman/.tracker; tracker/ holds only the tombstone",
 		function()
 			t.expect(tracked("tracker")).toEqual({ "tracker/next" })
-			t.expect(#tracked("pickman/.tracker/architecture.md")).toBe(1)
-			t.expect(#tracked("pickman/.tracker/game-design.md")).toBe(1)
+			t.expect(#tracked("pickman/architecture.md")).toBe(1)
+			t.expect(#tracked("pickman/game-design.md")).toBe(1)
 			local n = 0
 			for _, f in audit.scan(TOP) do
-				if string.sub(f.path, 1, 17) == "pickman/.tracker/" then
+				if string.sub(f.path, 1, 18) == ".trackers/pickman/" then
 					n += 1
 				end
 			end
@@ -145,7 +145,8 @@ return t.spec("c0120 every project's files live in its home", function(it)
 		for _, home in { "pickman", "z-nile" } do
 			for _, id in fs.readDir(`{TOP}/{home}/tests/acceptance`) do
 				local path = where[id]
-				if path and string.sub(path, 1, #home + 10) ~= `{home}/.tracker/` then
+				local prefix = `.trackers/{home}/`
+				if path and string.sub(path, 1, #prefix) ~= prefix then
 					table.insert(bad, `{home}/tests/acceptance/{id}: the item is at {path}`)
 				elseif path then
 					counts[home] += 1

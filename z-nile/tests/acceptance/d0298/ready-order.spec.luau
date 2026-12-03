@@ -14,7 +14,7 @@ local PREPARED = "prepared-quiet-copper-falcon"
 local PREPARING = "preparing-quiet-copper-falcon"
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
-local TRACKER = "pickman/.tracker"
+local TRACKER = ".trackers/pickman"
 
 local function issue(id: string, raft: string): string
 	return `---\nid: {id}\ntype: chore\ntitle: {id}\nslug: s-{id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-11-12\nsize: 100\nstatus: {PREPARED}\n---\n\n# {id}\n\n## Design\nPlain.\n`
@@ -47,9 +47,9 @@ end
 return t.spec("d0298 ready judges the grouped record before the approvals", function(it)
 	it("sets up three grouped rafts: one redesigned member, one stale approval, one that holds", function()
 		local seed: { [string]: string } = {
-			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/*/.tracker/rafts/active/*/prompt.md\n",
+			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/.trackers/*/rafts/active/*/prompt.md\n",
 			[`{TRACKER}/architecture.md`] = "# Architecture\n",
-			["z-nile/next"] = "issue 900 quiet-copper-falcon\nraft 900 quiet-copper-falcon\n",
+			[".trackers/next"] = "issue 900 quiet-copper-falcon\nraft 900 quiet-copper-falcon\n",
 			[`{TRACKER}/issues/c0510/c0510.md`] = issue("c0510", "R0500"),
 			[`{TRACKER}/issues/c0520/c0520.md`] = issue("c0520", "R0500"),
 			[`{TRACKER}/issues/c0610/c0610.md`] = issue("c0610", "R0600"),

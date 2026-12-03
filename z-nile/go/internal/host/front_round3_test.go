@@ -99,15 +99,15 @@ func TestATrackerPathIsPrintedSafely(t *testing.T) {
 func TestShellQuote(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
-		"up/.tracker/issues/f0001/f0001.md": "up/.tracker/issues/f0001/f0001.md",
-		"a b":                               `'a b'`,
-		"it's":                              `'it'\''s'`,
-		"$(rm -rf ~)":                       `'$(rm -rf ~)'`,
-		"x\ny":                              `$'x\ny'`,
-		"\x1b[31m'":                         `$'\x1b[31m\''`,
-		"back\\slash\x7f":                   `$'back\\slash\x7f'`,
-		"\u009b31m":                         `$'\u009b31m'`,
-		"":                                  `''`,
+		".trackers/up/issues/f0001/f0001.md": ".trackers/up/issues/f0001/f0001.md",
+		"a b":                                `'a b'`,
+		"it's":                               `'it'\''s'`,
+		"$(rm -rf ~)":                        `'$(rm -rf ~)'`,
+		"x\ny":                               `$'x\ny'`,
+		"\x1b[31m'":                          `$'\x1b[31m\''`,
+		"back\\slash\x7f":                    `$'back\\slash\x7f'`,
+		"\u009b31m":                          `$'\u009b31m'`,
+		"":                                   `''`,
 	} {
 		if got := shellQuote(in); got != want {
 			t.Errorf("shellQuote(%q) = %s, want %s", in, got, want)
@@ -234,12 +234,12 @@ func TestTheJudgedCommitIsTheOneCheckedOut(t *testing.T) {
 }
 
 // N8: when git cannot say which repository a folder is in (a damaged repository, no git), Locate refuses if a folder
-// above holds a .tracker, instead of starting the engine in the host.
+// above holds a .trackers, instead of starting the engine in the host.
 func TestLocateRefusesWhenGitCannotSay(t *testing.T) {
 	t.Run("a damaged host repository", func(t *testing.T) {
 		f := newFrontFixture(t)
 		os.WriteFile(filepath.Join(f.host, ".git", "HEAD"), []byte("garbage\n"), 0o644)
-		for _, from := range []string{f.host, filepath.Join(f.host, ".tracker", "upstream")} {
+		for _, from := range []string{f.host, filepath.Join(f.host, ".trackers", ".trackers", "upstream")} {
 			tr, err := Locate(from)
 			if tr != nil {
 				t.Fatalf("located %v", tr)
@@ -260,7 +260,7 @@ func TestLocateRefusesWhenGitCannotSay(t *testing.T) {
 		}
 		refusal(t, err, ReasonGit, f.host)
 	})
-	t.Run("outside every repository, with no .tracker above", func(t *testing.T) {
+	t.Run("outside every repository, with no .trackers above", func(t *testing.T) {
 		if tr, err := Locate(t.TempDir()); tr != nil || err != nil {
 			t.Errorf("%v %v", tr, err)
 		}
@@ -318,7 +318,7 @@ func TestEveryErrorOfTheFrontDoorIsARefusal(t *testing.T) {
 		f := newFixture(t)
 		host := filepath.Join(f.base, "host2")
 		run(t, f.base, "init", "-q", "-b", "main", "--separate-git-dir="+filepath.Join(realTemp(t), "g"), host)
-		os.MkdirAll(filepath.Join(host, ".tracker"), 0o755)
+		os.MkdirAll(filepath.Join(host, ".trackers"), 0o755)
 		_, err := Locate(host)
 		refusal(t, err, ReasonSeparateGitDir, host)
 	})
@@ -327,9 +327,9 @@ func TestEveryErrorOfTheFrontDoorIsARefusal(t *testing.T) {
 		p := filepath.Join(f.base, "blob")
 		os.WriteFile(p, []byte("x"), 0o644)
 		h := run(t, f.host, "hash-object", "-w", p)
-		run(t, f.host, "update-index", "--add", "--cacheinfo", "100644,"+h+",.tracker/x")
+		run(t, f.host, "update-index", "--add", "--cacheinfo", "100644,"+h+",.trackers/x")
 		_, err := Locate(f.host)
-		refusal(t, err, ReasonHost, ".tracker/x")
+		refusal(t, err, ReasonHost, ".trackers/x")
 	})
 	t.Run("the lock", func(t *testing.T) {
 		f := newFrontFixture(t)
@@ -344,7 +344,7 @@ func TestEveryErrorOfTheFrontDoorIsARefusal(t *testing.T) {
 func TestLookAlikesAndNestedNamesAreRefused(t *testing.T) {
 	t.Parallel()
 	for _, p := range []string{
-		"up/.tracker/issues/f0001/CLAUDE.md", "a/b/.claude/settings.json", "x/AGENTS.md", "up/agents.MD",
+		".trackers/up/issues/f0001/CLAUDE.md", "a/b/.claude/settings.json", "x/AGENTS.md", "up/agents.MD",
 		"ＡGENTS.md",       // fullwidth A
 		"АGENTS.md",       // Cyrillic A
 		"zn​",             // a zero-width space
@@ -359,7 +359,7 @@ func TestLookAlikesAndNestedNamesAreRefused(t *testing.T) {
 	}
 	// round 4 (P6): a top-level name that is not plain printable ASCII is refused, so a top-level 日本/x.md and a
 	// Kelvin sign alone are in TestATopLevelNameIsPlainASCII now; below the top any name is data
-	for _, p := range []string{"up/日本.md", "notes/claude.txt", "up/.tracker/issues/f0001/f0001.md", "up/K/x", "agents/x.md", "znx", "claude-notes.md"} {
+	for _, p := range []string{"up/日本.md", "notes/claude.txt", ".trackers/up/issues/f0001/f0001.md", "up/K/x", "agents/x.md", "znx", "claude-notes.md"} {
 		if why := codeAt("100644", p); why != "" {
 			t.Errorf("%q is refused: %s", p, why)
 		}

@@ -44,7 +44,12 @@ function watch.isSource(path: string): boolean
 	if path == "" or string.sub(path, 1, 1) == "/" then
 		return false
 	end
-	if string.find(path, "/.tracker/", 1, true) or string.sub(path, 1, 9) == ".tracker/" then
+	if
+		string.find(path, "/.tracker/", 1, true)
+		or string.sub(path, 1, 9) == ".tracker/"
+		or string.find(path, "/.trackers/", 1, true)
+		or string.sub(path, 1, 10) == ".trackers/"
+	then
 		return false
 	end
 	if string.sub(path, -3) == ".md" and string.match(path, "^%.agents/agents/[^/]+%.md$") == nil then
@@ -59,7 +64,14 @@ function watch.isSource(path: string): boolean
 	if string.sub(path, -10) == ".spec.luau" or watch.isWatch(path) then
 		return false
 	end
-	if path == "z-nile/next" or path == "z-nile/compaction.txt" or path == "z-nile/watch-passed" then
+	if
+		path == "z-nile/next"
+		or path == "z-nile/compaction.txt"
+		or path == "z-nile/watch-passed"
+		or path == ".trackers/next"
+		or path == ".trackers/compaction.txt"
+		or path == ".trackers/watch-passed"
+	then
 		return false
 	end
 	return true
@@ -90,7 +102,9 @@ local GAME_HOME: { [string]: boolean } = {
 -- A tooling spec keeps tooling paths. A game or library spec keeps game and library paths.
 -- A squash that touched both suites does not bind one suite's specs to the other's files.
 function watch.forSuite(spec: string, paths: { string }): { string }
-	local tooling = string.sub(spec, 1, 7) == "z-nile/" or string.sub(spec, 1, 6) == "tests/"
+	local tooling = string.sub(spec, 1, 7) == "z-nile/"
+		or string.sub(spec, 1, 6) == "tests/"
+		or string.sub(spec, 1, 17) == ".trackers/z-nile/"
 	local out: { string } = {}
 	for _, p in paths do
 		local home = string.match(p, "^([^/]+)/") or ""

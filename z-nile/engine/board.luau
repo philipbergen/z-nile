@@ -677,6 +677,8 @@ local function sources(
 		local name = string.match(root, "([^/]+)$") or root
 		if name == ".tracker" then
 			name = string.match(parent, "([^/]+)$") or name
+		elseif (string.match(parent, "([^/]+)$") or "") == ".trackers" then
+			parent = parentOf(parent)
 		end
 		return { { name = name, root = name, base = root } }, parent -- no path from outside the tree reaches the page
 	end

@@ -200,12 +200,12 @@ return t.spec("f0206 place", function(it)
 
 	it("portal's architecture map declares Board", function()
 		-- its edges, if a later issue gives it any, are the meta spec's to check (every require declared)
-		local md = fs.readFile(".tracker/architecture.md")
+		local md = fs.readFile("architecture.md")
 		t.expect(string.find(md, `### Board ({ID})`, 1, true) ~= nil).toBe(true)
 	end)
 
 	it("the arcade's map says its E3 is settled by f0206, with the snapshot per board", function()
-		local md = fs.readFile("../arcade/.tracker/architecture.md")
+		local md = fs.readFile("../arcade/architecture.md")
 		local e3 = string.match(md, "%*%*E3:%*%*[^\n]*") or ""
 		t.expect(string.find(e3, `Settled by {ID}`, 1, true) ~= nil).toBe(true)
 		t.expect(string.find(e3, "snapshot", 1, true) ~= nil).toBe(true)

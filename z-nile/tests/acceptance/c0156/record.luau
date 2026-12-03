@@ -17,7 +17,7 @@ local serde = require("@lune/serde")
 local TOP = scripted.top()
 local has = scripted.has
 -- spelled in two parts so a compaction does not rewrite the path; the id is mapped through the compaction map
-local RECORD = `{TOP}/pickman/.tracker/rafts/done/{renamed.id("R0045")}/experiments/mutants.py`
+local RECORD = `{TOP}/.trackers/pickman/rafts/done/{renamed.id("R0045")}/experiments/mutants.py`
 
 type Join = { name: string, path: string, old: string, new: string }
 

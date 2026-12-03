@@ -84,10 +84,10 @@ return t.spec("a raft stack's shape", function(it)
 				"R0010",
 				{ "c0010", "c0020" },
 				"approve",
-				"pickman/.tracker/rafts/done/R0010/trace.md"
+				".trackers/pickman/rafts/done/R0010/trace.md"
 			)
 		).toBe(
-			"R0010: bind c0010, c0020\n\nVerdict: approve\nTrace: pickman/.tracker/rafts/done/R0010/trace.md\n"
+			"R0010: bind c0010, c0020\n\nVerdict: approve\nTrace: .trackers/pickman/rafts/done/R0010/trace.md\n"
 		)
 		t.expect(stack.oldShapeMessage("R0010", "R0010-kept")).toBe(
 			"R0010 is an active raft in the old single-branch shape (R0010-kept) and is not migrated. It is being stopped separately."

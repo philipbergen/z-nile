@@ -38,7 +38,7 @@ local function setup()
 	for _, rel in { "z-nile/tests/run.luau", "z-nile/tests/lib", "z-nile/lib", "z-nile/.luaurc", ".luaurc" } do
 		copy(rel)
 	end
-	write("z-nile/.tracker/.gitkeep", "")
+	write(".trackers/z-nile/.gitkeep", "")
 	write(
 		"z-nile/tests/a.spec.luau",
 		specText("a", {

@@ -275,7 +275,7 @@ local EXEMPT: { [string]: boolean } = {
 -- Every project root of the registry (design review 001 F5). Only a copy of the runner with no engine at all (some
 -- fixtures copy only tests/ and z-nile/lib/) uses the roots c0114 shipped with; an engine that is there but fails to
 -- load is an error, never a narrower scan (design review 002 F4).
-local ROOTS: { string } = { "tracker", "z-nile/.tracker" }
+local ROOTS: { string } = { "tracker", ".trackers/z-nile" }
 -- the folders that run as checks besides the root's scripts/ (c0120): every project's home, from the registry (c0184);
 -- a copy with no engine keeps the two homes c0120 shipped with
 local HOMES: { string } = { "z-nile", "pickman" }
@@ -675,9 +675,11 @@ return t.spec("repository fence", function(it)
 			for key in ALLOWED do
 				table.insert(keys, key)
 			end
-			-- a root's home: the folder holding it (`pickman/.tracker` is pickman/'s), as the registry derives it
+			-- a root's home: the folder holding it (`.trackers/pickman` is pickman/'s), as the registry derives it
 			local function homeOfRoot(root: string): string
-				return string.match(root, "^(.*)/[^/]+$") or "."
+				return string.match(root, "^%.trackers/([^/]+)$")
+					or string.match(root, "^([^/]+)/%.tracker$")
+					or "."
 			end
 			for _, key in keys do
 				-- tracked, not only on disk (code review 005 F4)
@@ -734,6 +736,7 @@ return t.spec("repository fence", function(it)
 			local skip = path == "z-nile/lib/fence.sh"
 				or path == "z-nile/tests/lib/cachepaths.luau"
 				or string.find(path, ".tracker/", 1, true) ~= nil
+				or string.find(path, ".trackers/", 1, true) ~= nil
 				or string.find(path, "/tests/acceptance/", 1, true) ~= nil
 				or string.match(path, "%.spec%.luau$") ~= nil
 			if not skip and fs.isFile(`{checkout}/{path}`) then

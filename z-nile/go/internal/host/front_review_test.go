@@ -195,7 +195,7 @@ func TestLocateRefusesWhereItCannotReadTheHost(t *testing.T) {
 	sep := realTemp(t)
 	host := filepath.Join(f.base, "host2")
 	run(t, f.base, "init", "-q", "-b", "main", "--separate-git-dir="+filepath.Join(sep, "g"), host)
-	os.MkdirAll(filepath.Join(host, ".tracker"), 0o755)
+	os.MkdirAll(filepath.Join(host, ".trackers"), 0o755)
 	if tr, err := Locate(host); tr != nil || err == nil {
 		t.Errorf("a separate git dir: %v %v", tr, err)
 	}

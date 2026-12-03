@@ -6,7 +6,7 @@ description: Code structure rules for pickman's game (strict Luau, pure Logic fe
 # Architecture (pickman)
 
 ## Layout (Rojo: `default.project.json` is the game place, `lobby.project.json` the lobby)
-The game is pickman's, in its home `pickman/` (c0120): every path in this skill is relative to `pickman/`, where its specs and `check.sh` files run (`pickman/src/shared/Logic/...` in the repository). The arcade's projects extend this skill (`extends: pickman-arch`, c0184): a rule changed here changes theirs, so a change names its effect on them.
+The game is pickman's, in its home `pickman/` (c0120): every path in this skill is relative to `pickman/`, where its specs and `check.sh` files run (`pickman/src/shared/Logic/...` in the repository). Its product decisions are `pickman/game-design.md` and binding; its map of features and their dependencies is `pickman/architecture.md`. The arcade's projects extend this skill (`extends: pickman-arch`, c0184): a rule changed here changes theirs, so a change names its effect on them.
 | path | Roblox location | contains |
 |---|---|---|
 | `src/shared/Logic/<Feature>/` | ReplicatedStorage.Shared.Logic | **pure game logic**: no engine access, fully unit-tested in Lune |
@@ -37,7 +37,7 @@ Both places share `src/shared` as `ReplicatedStorage.Shared`. A further place is
    - `@game` requires in `src` go only into ReplicatedStorage, and from a server file (one that every place of the home that maps it, each `*.project.json`, puts under a `ServerScriptService` or `ServerStorage` node, and at least one place maps) also into `ServerStorage` (`@game/ServerStorage/Arcade/...`, c0185). `ServerStorage` and `ServerScriptService` never replicate to clients, so a client or shared file requiring there fails at runtime; running client scripts are clones under `Players.<p>.PlayerScripts`, so a require into `StarterPlayer` loads a second, separate module instance. The resolvers can't tell these apart, so `tests/meta` enforces the rule through `graph.srcAliasAllowed`.
    - Logic never uses `@game`: the engine-word rule in `tests/meta` already rejects the word `game` in Logic files. `tests/place` and `tests/meta` both resolve `@game` through `default.project.json`. Logic never requires outside its home either: a relative path into another home resolves on disk (Lune, the graph) but not in Roblox's instance tree, and the instance-tree spelling resolves in Roblox but not on disk, so an arcade feature reaches Logic as a parameter an adapter passes in, and `tests/meta` fails any Logic require that resolves outside the home (c0185).
    - No dynamic requires in `src/`.
-6. **Dependencies between features must be declared** in the ```` ```deps ```` block of `pickman/.tracker/architecture.md` (`.tracker/architecture.md` from pickman's home; `Consumer -> Provider`), and the graph must stay acyclic.
+6. **Dependencies between features must be declared** in the ```` ```deps ```` block of `pickman/architecture.md` (`architecture.md` from pickman's home; `Consumer -> Provider`), and the graph must stay acyclic.
    - Adding an edge is a design decision, made in z-design and not during execution.
 7. **Server is authoritative** for game state: score, pellets, ghost positions, lives.
    - Clients send intents and render.

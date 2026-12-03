@@ -129,7 +129,7 @@ return t.spec("f0459 the fake agy", function(it)
 		function()
 			local h = F.new("f0459-fakes-new", {
 				[".models.toml"] = AGY,
-				["pickman/.tracker/issues/c0010/c0010.md"] = trackerfix.stub(
+				[".trackers/pickman/issues/c0010/c0010.md"] = trackerfix.stub(
 					"c0010",
 					"thing",
 					"new-quiet-copper-falcon"

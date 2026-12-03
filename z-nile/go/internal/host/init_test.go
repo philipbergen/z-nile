@@ -143,7 +143,7 @@ func trackerFiles(t *testing.T, bare string) string {
 	return run(t, bare, "ls-tree", "-r", "--name-only", "main")
 }
 
-// AC1: an empty tracker is cloned to <host>/.tracker with that origin, initialised (README, tracker .gitignore, the
+// AC1: an empty tracker is cloned to <host>/.trackers with that origin, initialised (README, tracker .gitignore, the
 // minimal skeleton) on main and pushed; the host's exclude gets the three lines; and the only change in the host's
 // refs, config and .git files is info/exclude.
 func TestInitClonesInitialisesAndPushes(t *testing.T) {
@@ -156,12 +156,12 @@ func TestInitClonesInitialisesAndPushes(t *testing.T) {
 			t.Errorf("steps %q do not say %q", steps, want)
 		}
 	}
-	tr := filepath.Join(f.host, ".tracker")
+	tr := filepath.Join(f.host, ".trackers")
 	if got := run(t, tr, "config", "--get", "remote.origin.url"); got != f.tracker {
 		t.Errorf("origin is %q, want the address typed %q", got, f.tracker)
 	}
 	files := trackerFiles(t, f.tracker)
-	for _, want := range []string{"README.md", ".gitignore", "z-nile/projects.toml", "upstream/.tracker/issues/.gitkeep", "upstream/.tracker/rafts/.gitkeep"} {
+	for _, want := range []string{"README.md", ".gitignore", "z-nile/projects.toml", ".trackers/upstream/issues/.gitkeep", ".trackers/upstream/rafts/.gitkeep"} {
 		if !strings.Contains(files, want) {
 			t.Errorf("the tracker holds %q, want %q", files, want)
 		}
@@ -183,7 +183,7 @@ func TestInitClonesInitialisesAndPushes(t *testing.T) {
 		t.Errorf("host status after init: %q", st)
 	}
 	ex := readText(t, filepath.Join(f.host, ".git", "info", "exclude"))
-	for _, l := range []string{".tracker/", ".worktree/", ".cache/"} {
+	for _, l := range []string{".trackers/", ".worktree/", ".cache/"} {
 		if strings.Count(ex, "\n"+l+"\n") != 1 {
 			t.Errorf("exclude holds %q %d times: %q", l, strings.Count(ex, "\n"+l+"\n"), ex)
 		}
@@ -255,7 +255,7 @@ func TestInitLeavesANonEmptyTrackerAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.MkdirAll(filepath.Join(seed, "z-nile"), 0o755)
-	os.WriteFile(filepath.Join(seed, "z-nile", "projects.toml"), []byte("retired = []\n[[project]]\nname = \"mine\"\nroot = \"mine/.tracker\"\n"), 0o644)
+	os.WriteFile(filepath.Join(seed, "z-nile", "projects.toml"), []byte("retired = []\n[[project]]\nname = \"mine\"\nroot = \".trackers/mine\"\n"), 0o644)
 	run(t, seed, "add", "README.md", "z-nile")
 	run(t, seed, "commit", "-q", "-m", "mine")
 	run(t, seed, "push", "-q", "origin", "main")
@@ -270,7 +270,7 @@ func TestInitLeavesANonEmptyTrackerAlone(t *testing.T) {
 	if run(t, f.tracker, "rev-parse", "main") != head {
 		t.Error("the tracker's main moved")
 	}
-	if got := readText(t, filepath.Join(f.host, ".tracker", "README.md")); got != "mine\n" {
+	if got := readText(t, filepath.Join(f.host, ".trackers", "README.md")); got != "mine\n" {
 		t.Errorf("README rewritten: %q", got)
 	}
 }
@@ -303,7 +303,7 @@ func TestInitRetriesAFailedPush(t *testing.T) {
 	if got := run(t, f.tracker, "for-each-ref"); got != "" {
 		t.Fatalf("the refused push left refs: %q", got)
 	}
-	local := run(t, filepath.Join(f.host, ".tracker"), "rev-parse", "HEAD")
+	local := run(t, filepath.Join(f.host, ".trackers"), "rev-parse", "HEAD")
 	if err := os.Remove(hook); err != nil {
 		t.Fatal(err)
 	}
@@ -339,7 +339,7 @@ func TestInitRunsNoHooks(t *testing.T) {
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("a hook ran during init")
 	}
-	if ents, _ := os.ReadDir(filepath.Join(f.host, ".tracker", ".git", "hooks")); len(ents) != 0 {
+	if ents, _ := os.ReadDir(filepath.Join(f.host, ".trackers", ".git", "hooks")); len(ents) != 0 {
 		t.Errorf("the user's template hooks were copied into the tracker clone: %v", ents)
 	}
 }
@@ -362,7 +362,7 @@ func TestInitGitignoreMode(t *testing.T) {
 	if !strings.Contains(joined(steps), ".gitignore") || !strings.Contains(joined(steps), "not committed") {
 		t.Errorf("steps %q must say the .gitignore changed and was not committed", steps)
 	}
-	want := "build/\n.tracker/\n.worktree/\n.cache/\n"
+	want := "build/\n.trackers/\n.worktree/\n.cache/\n"
 	if got := readText(t, filepath.Join(f.host, ".gitignore")); got != want {
 		t.Errorf(".gitignore is %q, want %q", got, want)
 	}
@@ -387,23 +387,23 @@ func TestInitGitignoreMode(t *testing.T) {
 func TestInitGitignoreModeKnowsOtherSpellings(t *testing.T) {
 	t.Parallel()
 	f := newInitFixture(t)
-	if err := os.WriteFile(filepath.Join(f.host, ".gitignore"), []byte("/.tracker\n.worktree\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(f.host, ".gitignore"), []byte("/.trackers\n.worktree\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	o := f.opts()
 	o.Gitignore = true
 	mustInit(t, o)
-	if got := readText(t, filepath.Join(f.host, ".gitignore")); got != "/.tracker\n.worktree\n.cache/\n" {
+	if got := readText(t, filepath.Join(f.host, ".gitignore")); got != "/.trackers\n.worktree\n.cache/\n" {
 		t.Errorf(".gitignore is %q", got)
 	}
 }
 
 // refuses runs init and asserts it is refused with every word of want in the message, that the host is byte for byte
-// as it was (refs, config, info/exclude, .gitignore and every other file), that no .tracker was made and that the
+// as it was (refs, config, info/exclude, .gitignore and every other file), that no .trackers was made and that the
 // tracker repository did not change.
 func (f *initFixture) refuses(t *testing.T, o InitOptions, want ...string) {
 	t.Helper()
-	_, hasTracker := os.Lstat(filepath.Join(o.Root, ".tracker"))
+	_, hasTracker := os.Lstat(filepath.Join(o.Root, ".trackers"))
 	hostBefore := tree(t, o.Root)
 	trackerBefore := tree(t, f.tracker)
 	var snapBefore *Snapshot // the package's own proof, wherever the host can be opened at all
@@ -435,8 +435,8 @@ func (f *initFixture) refuses(t *testing.T, o InitOptions, want ...string) {
 			t.Errorf("a refusal changed the host's refs, config or .git files: %v", d)
 		}
 	}
-	if _, now := os.Lstat(filepath.Join(o.Root, ".tracker")); (hasTracker == nil) != (now == nil) {
-		t.Error("a refused init created or removed .tracker")
+	if _, now := os.Lstat(filepath.Join(o.Root, ".trackers")); (hasTracker == nil) != (now == nil) {
+		t.Error("a refused init created or removed .trackers")
 	}
 }
 
@@ -530,13 +530,13 @@ func TestInitRefusesTheUnusualHosts(t *testing.T) { // sequential: it sets the w
 		run(t, f.host, "config", "core.sshCommand", "touch never")
 		f.refuses(t, f.opts(), "core.sshCommand")
 	})
-	t.Run("the host tracks .tracker", func(t *testing.T) {
+	t.Run("the host tracks .trackers", func(t *testing.T) {
 		f := newInitFixture(t)
-		if err := os.MkdirAll(filepath.Join(f.host, ".tracker"), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(f.host, ".trackers"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		commit(t, f.host, filepath.Join(".tracker", "x"))
-		f.refuses(t, f.opts(), "tracks", ".tracker")
+		commit(t, f.host, filepath.Join(".trackers", "x"))
+		f.refuses(t, f.opts(), "tracks", ".trackers")
 	})
 }
 
@@ -570,59 +570,71 @@ func TestInitRefusesAnExistingTrackerThatIsNotACloneOfTheAddress(t *testing.T) {
 		other := filepath.Join(f.base, "other.git")
 		os.MkdirAll(other, 0o755)
 		run(t, other, "init", "-q", "--bare", "-b", "main")
-		run(t, f.base, "clone", "-q", other, filepath.Join(f.host, ".tracker"))
-		f.refuses(t, f.opts(), ".tracker", "not a clone")
+		run(t, f.base, "clone", "-q", other, filepath.Join(f.host, ".trackers"))
+		f.refuses(t, f.opts(), ".trackers", "not a clone")
 	})
 	t.Run("a plain folder", func(t *testing.T) {
 		f := newInitFixture(t)
-		os.MkdirAll(filepath.Join(f.host, ".tracker", "x"), 0o755)
-		f.refuses(t, f.opts(), ".tracker", "not the top of its own git repository")
+		os.MkdirAll(filepath.Join(f.host, ".trackers", "x"), 0o755)
+		f.refuses(t, f.opts(), ".trackers", "not the top of its own git repository")
 	})
 	t.Run("a file", func(t *testing.T) {
 		f := newInitFixture(t)
-		os.WriteFile(filepath.Join(f.host, ".tracker"), []byte("x"), 0o644)
-		f.refuses(t, f.opts(), ".tracker is a file")
+		os.WriteFile(filepath.Join(f.host, ".trackers"), []byte("x"), 0o644)
+		f.refuses(t, f.opts(), ".trackers is a file")
 	})
 	t.Run("a symbolic link", func(t *testing.T) {
 		f := newInitFixture(t)
 		clone := filepath.Join(f.base, "elsewhere")
 		run(t, f.base, "clone", "-q", f.tracker, clone)
-		if err := os.Symlink(clone, filepath.Join(f.host, ".tracker")); err != nil {
+		if err := os.Symlink(clone, filepath.Join(f.host, ".trackers")); err != nil {
 			t.Fatal(err)
 		}
-		f.refuses(t, f.opts(), ".tracker", "link")
+		f.refuses(t, f.opts(), ".trackers", "link")
 	})
 	t.Run("a .git that is a file", func(t *testing.T) {
 		f := newInitFixture(t)
-		os.MkdirAll(filepath.Join(f.host, ".tracker"), 0o755)
-		os.WriteFile(filepath.Join(f.host, ".tracker", ".git"), []byte("gitdir: ../../elsewhere\n"), 0o644)
-		f.refuses(t, f.opts(), ".tracker", "not the top of its own git repository")
+		os.MkdirAll(filepath.Join(f.host, ".trackers"), 0o755)
+		os.WriteFile(filepath.Join(f.host, ".trackers", ".git"), []byte("gitdir: ../../elsewhere\n"), 0o644)
+		f.refuses(t, f.opts(), ".trackers", "not the top of its own git repository")
 	})
 	t.Run("a .git folder git cannot read", func(t *testing.T) {
 		f := newInitFixture(t)
-		os.MkdirAll(filepath.Join(f.host, ".tracker", ".git"), 0o755)
-		f.refuses(t, f.opts(), ".tracker", "cannot be read")
+		os.MkdirAll(filepath.Join(f.host, ".trackers", ".git"), 0o755)
+		f.refuses(t, f.opts(), ".trackers", "cannot be read")
 	})
 	t.Run("a repository whose remote is not named origin", func(t *testing.T) {
 		f := newInitFixture(t)
-		clone := filepath.Join(f.host, ".tracker")
+		clone := filepath.Join(f.host, ".trackers")
 		run(t, f.base, "clone", "-q", "-o", "up", f.tracker, clone)
-		f.refuses(t, f.opts(), ".tracker", "origin")
+		f.refuses(t, f.opts(), ".trackers", "origin")
 	})
 	t.Run("a clone whose config would run a program", func(t *testing.T) {
 		f := newInitFixture(t)
-		clone := filepath.Join(f.host, ".tracker")
+		clone := filepath.Join(f.host, ".trackers")
 		run(t, f.base, "clone", "-q", f.tracker, clone)
 		run(t, clone, "config", "core.sshCommand", "touch never")
-		f.refuses(t, f.opts(), ".tracker", "core.sshCommand")
+		f.refuses(t, f.opts(), ".trackers", "core.sshCommand")
 	})
+}
+
+func TestInitRefusesReservedTrackerFileProjectNames(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []string{"next", "watch-passed"} {
+		t.Run(bad, func(t *testing.T) {
+			f := newInitFixture(t)
+			o := f.opts()
+			o.Project = bad
+			f.refuses(t, o, bad, "reserved")
+		})
+	}
 }
 
 // An existing clone of the right address in any spelling is accepted, and a missing host exclude is made.
 func TestInitAcceptsAnExistingCloneOfTheAddress(t *testing.T) {
 	t.Parallel()
 	f := newInitFixture(t)
-	run(t, f.base, "clone", "-q", f.tracker, filepath.Join(f.host, ".tracker"))
+	run(t, f.base, "clone", "-q", f.tracker, filepath.Join(f.host, ".trackers"))
 	o := f.opts()
 	o.Tracker = "file://" + f.tracker // another spelling of the same repository
 	steps := mustInit(t, o)
@@ -696,7 +708,7 @@ func TestInitHostWithOnlyTheForkAsRemote(t *testing.T) {
 			t.Errorf("init changed the host's .git beyond info/exclude: %s", c)
 		}
 	}
-	if !strings.Contains(trackerFiles(t, f.tracker), "omarchy/.tracker/issues/.gitkeep") {
+	if !strings.Contains(trackerFiles(t, f.tracker), ".trackers/omarchy/issues/.gitkeep") {
 		t.Errorf("the project is not named after the upstream repository: %s", trackerFiles(t, f.tracker))
 	}
 }

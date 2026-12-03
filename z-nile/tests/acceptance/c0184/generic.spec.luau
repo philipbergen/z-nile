@@ -13,8 +13,8 @@ local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" })
 local HERE = (string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))
 local BASE = `{HERE}/.cache/c0184-generic`
 
-local THREE = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n\n[[project]]\nname = "snake"\nroot = "snake/.tracker"\n'
+local THREE = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n\n[[project]]\nname = "snake"\nroot = ".trackers/snake"\n'
 
 local function write(path: string, text: string)
 	fs.writeDir(string.match(path, "^(.*)/[^/]+$") :: string)

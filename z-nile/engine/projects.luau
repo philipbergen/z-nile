@@ -17,6 +17,9 @@ projects.FILE = "z-nile/projects.toml"
 projects.LEGACY = "tracker"
 
 local NAME = "^[a-z][a-z0-9]*$"
+-- Project names that would collide with top-level files under .trackers/ (.trackers/next, .trackers/watch-passed;
+-- matches Go reservedProjects, c0489).
+local RESERVED: { [string]: boolean } = { next = true, ["watch-passed"] = true }
 
 local function nameOk(name: string): boolean
 	if string.match(name, NAME) then
@@ -25,11 +28,16 @@ local function nameOk(name: string): boolean
 	return string.match(name, "^[a-z][a-z0-9%-]*[a-z0-9]$") ~= nil and string.find(name, "--", 1, true) == nil
 end
 
--- A root has one of two shapes: the legacy `tracker`, or `<name>/.tracker` with a project name as its folder. Nothing
--- else (no `.`, `..`, absolute path, `src`, or a deeper folder) can ever be a root.
+-- A root has one of three shapes: `.trackers/<name>` (canonical since c0489, excluding reserved names),
+-- `<name>/.tracker` (retired pre-c0489 shape), or the legacy `tracker`. Nothing else (no `.`, `..`, absolute path,
+-- `src`, or a deeper folder) can ever be a root.
 function projects.shapeOk(root: string): boolean
 	if root == projects.LEGACY then
 		return true
+	end
+	local unified = string.match(root, "^%.trackers/([^/]+)$")
+	if unified then
+		return nameOk(unified) and not RESERVED[unified]
 	end
 	local seg = string.match(root, "^([^/]+)/%.tracker$")
 	return seg ~= nil and nameOk(seg)
@@ -70,8 +78,15 @@ function projects.parse(text: string): (Registry?, string?)
 		if type(name) ~= "string" or not nameOk(name) then
 			return nil, `{projects.FILE}: project {i} needs a name of lowercase words joined by hyphens`
 		end
-		if type(root) ~= "string" or not (root == projects.LEGACY or root == `{name}/.tracker`) then
-			return nil, `{projects.FILE}: {name}'s root must be "{name}/.tracker" or "{projects.LEGACY}"`
+		if type(root) == "string" and root == `.trackers/{name}` and RESERVED[name] then
+			return nil, `{projects.FILE}: project name {name} is reserved under .trackers/`
+		end
+		if
+			type(root) ~= "string"
+			or not (root == projects.LEGACY or root == `.trackers/{name}` or root == `{name}/.tracker`)
+		then
+			return nil,
+				`{projects.FILE}: {name}'s root must be ".trackers/{name}", "{name}/.tracker" or "{projects.LEGACY}"`
 		end
 		-- the home (c0120): the folder that holds the root, where the project's check.sh files and specs run. The legacy
 		-- root `tracker` has none: its project ran from the repository root (".")
@@ -94,7 +109,7 @@ function projects.parse(text: string): (Registry?, string?)
 		for _, r in raw do
 			if type(r) ~= "string" or not projects.shapeOk(r) then
 				return nil,
-					`{projects.FILE}: retired root {tostring(r)} is not "<name>/.tracker" or "{projects.LEGACY}"`
+					`{projects.FILE}: retired root {tostring(r)} is not ".trackers/<name>", "<name>/.tracker" or "{projects.LEGACY}"`
 			end
 			if roots[r] then
 				return nil, `{projects.FILE}: {r} is both a root and retired`
@@ -180,17 +195,24 @@ function projects.acceptanceRoots(reg: Registry): { string }
 end
 
 -- The project named `name`, or nil.
--- The folder a project's root sits in (`z-nile` for `z-nile/.tracker`); nil for the legacy `tracker`, whose project
--- has no folder of its own (pickman, until c0120 gives it `pickman/`).
+-- The home folder a project's root belongs to (`z-nile` for `.trackers/z-nile` or `z-nile/.tracker`); nil for the
+-- legacy `tracker`, whose project had no folder of its own.
 function projects.folderOf(root: string): string?
-	return string.match(root, "^([^/]+)/%.tracker$")
+	return string.match(root, "^%.trackers/([^/]+)$") or string.match(root, "^([^/]+)/%.tracker$")
 end
 
--- The project whose folder holds `dir` (a path relative to the checkout; "" is its root), or nil when none does.
+-- The project whose home or tracker root holds `dir` (a path relative to the checkout; "" is its root), or nil when
+-- none does.
 function projects.inDir(reg: Registry, dir: string): Project?
 	for _, p in reg.projects do
 		local folder = projects.folderOf(p.root)
 		if folder and (dir == folder or string.sub(dir, 1, #folder + 1) == folder .. "/") then
+			return p
+		end
+		if
+			p.root ~= projects.LEGACY
+			and (dir == p.root or string.sub(dir, 1, #p.root + 1) == p.root .. "/")
+		then
 			return p
 		end
 	end

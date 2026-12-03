@@ -20,11 +20,11 @@ local FAST_PROJECTS = table.concat({
 	"",
 	"[[project]]",
 	'name = "pickman"',
-	'root = "pickman/.tracker"',
+	'root = ".trackers/pickman"',
 	"",
 	"[[project]]",
 	'name = "z-nile"',
-	'root = "z-nile/.tracker"',
+	'root = ".trackers/z-nile"',
 	"",
 }, "\n")
 
@@ -44,9 +44,9 @@ local function git(dir: string, args: { string }): string
 	return fixture.git(dir, args)
 end
 
-local RAFT = "pickman/.tracker/rafts/active/R0010"
-local DOC = "pickman/.tracker/issues/active/c0010/c0010.md"
-local CHECK = "pickman/.tracker/issues/active/c0010/check.sh"
+local RAFT = ".trackers/pickman/rafts/active/R0010"
+local DOC = ".trackers/pickman/issues/active/c0010/c0010.md"
+local CHECK = ".trackers/pickman/issues/active/c0010/check.sh"
 
 local f: trackerfix.Fixture
 local wt = ""
@@ -103,7 +103,7 @@ return t.spec("d0333 a raft lands with ./zn commit after finish", function(it)
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 			["z-nile/projects.toml"] = FAST_PROJECTS,
-			["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
 		}
 		f = trackerfix.new("d0333-commit-land-github.com", seed)
 		for _, rel in
@@ -156,14 +156,14 @@ return t.spec("d0333 a raft lands with ./zn commit after finish", function(it)
 		end
 		write(
 			f.main,
-			"pickman/.tracker/issues/c0010/c0010.md",
+			".trackers/pickman/issues/c0010/c0010.md",
 			doc("", "draft", "new-quiet-copper-falcon", {})
 		)
 		git(f.main, { "add", "-A" })
 		git(f.main, { "commit", "-qm", "tracker: new c0010" })
 		write(
 			f.main,
-			"pickman/.tracker/issues/c0010/c0010.md",
+			".trackers/pickman/issues/c0010/c0010.md",
 			doc("R0010", "ready", PREPARED, {
 				"## Design",
 				"Export `{ alpha = 1 }` from `pickman/src/alpha.luau`.",
@@ -173,11 +173,11 @@ return t.spec("d0333 a raft lands with ./zn commit after finish", function(it)
 				"",
 			})
 		)
-		write(f.main, "pickman/.tracker/issues/c0010/check.sh", checkC0010)
-		write(f.main, "pickman/.tracker/issues/c0010/acceptance/.gitkeep", "")
+		write(f.main, ".trackers/pickman/issues/c0010/check.sh", checkC0010)
+		write(f.main, ".trackers/pickman/issues/c0010/acceptance/.gitkeep", "")
 		write(
 			f.main,
-			"pickman/.tracker/rafts/R0010/R0010.md",
+			".trackers/pickman/rafts/R0010/R0010.md",
 			table.concat({
 				"---",
 				"id: R0010",
@@ -198,7 +198,7 @@ return t.spec("d0333 a raft lands with ./zn commit after finish", function(it)
 				"",
 			}, "\n")
 		)
-		write(f.main, "pickman/.tracker/rafts/R0010/check.sh", checkRaft)
+		write(f.main, ".trackers/pickman/rafts/R0010/check.sh", checkRaft)
 		require("@tests/lib/seal").stamp(f.main, "d0333-commit-land")
 		git(f.main, { "add", "-A" })
 		git(f.main, { "commit", "-qm", "prep R0010" })
@@ -361,7 +361,7 @@ return t.spec("d0333 a raft lands with ./zn commit after finish", function(it)
 			"R0010: ",
 			"origin/main",
 			"--",
-			"pickman/.tracker/issues/done/c0010/spend.d",
+			".trackers/pickman/issues/done/c0010/spend.d",
 		})
 		t.expect(has(rows, "R0010: verification log")).toBe(true)
 		t.expect(has(rows, "R0010: trace")).toBe(true)

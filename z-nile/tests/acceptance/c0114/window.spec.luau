@@ -1,9 +1,9 @@
 --!strict
 -- c0114 AC13: the counter across the landing. The branch that lands c0114 never touches tracker/next. While origin/main
 -- has no registry (c0114's own execution), the branch's engine publishes nothing ("Missing also refuses": the main
--- checkout's old engine publishes, and keeps raising tracker/next), and a merge of origin/main is a plain merge. Once origin has the registry but no z-nile/next (c0114 has landed), the first publish
--- moves the counter in its own commit and lease push: z-nile/next with tracker/next's counters at the leased base
--- (raised, if it reserves) and the tombstone at tracker/next. Every later publish counts on z-nile/next, and
+-- checkout's old engine publishes, and keeps raising tracker/next), and a merge of origin/main is a plain merge. Once origin has the registry but no .trackers/next (c0114 has landed), the first publish
+-- moves the counter in its own commit and lease push: .trackers/next with tracker/next's counters at the leased base
+-- (raised, if it reserves) and the tombstone at tracker/next. Every later publish counts on .trackers/next, and
 -- tracker/next is never written again. Fixture under .cache/c0114-window (tests/lib/trackerfix).
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -23,7 +23,7 @@ local C0114_REGISTRY = table.concat({
 	"",
 	"[[project]]",
 	'name = "z-nile"',
-	'root = "z-nile/.tracker"',
+	'root = ".trackers/z-nile"',
 	"",
 }, "\n")
 local f: trackerfix.Fixture
@@ -89,7 +89,7 @@ return t.spec("c0114 the counter across the landing", function(it)
 		end
 		t.expect(tip()).toBe(before)
 		t.expect(originText("tracker/next")).toBe("issue 51 a-b-c\nraft 11 a-b-c")
-		t.expect(originHas("z-nile/next")).toBe(false)
+		t.expect(originHas(".trackers/next")).toBe(false)
 		-- main keeps raising the counter; the branch never changed it, so a merge never conflicts on it
 		trackerfix.elsewhere(
 			f,
@@ -98,7 +98,7 @@ return t.spec("c0114 the counter across the landing", function(it)
 		)
 		trackerfix.trOk(f, wt, { "sync" })
 		t.expect(fs.readFile(`{wt}/tracker/next`)).toBe("issue 64 g-h-i\nraft 12 g-h-i\n")
-		t.expect(fs.isFile(`{wt}/z-nile/next`)).toBe(false)
+		t.expect(fs.isFile(`{wt}/.trackers/next`)).toBe(false)
 		-- offline captures are refused too: they would number from the local tracker/next, as main's next capture does
 		local off = trackerfix.tr(
 			f,
@@ -159,20 +159,20 @@ return t.spec("c0114 the counter across the landing", function(it)
 			error(r.reason)
 		end
 		t.expect(raced).toBe(true)
-		-- one commit on the raced tip: the status change, z-nile/next with the raised counters, the tombstone
+		-- one commit on the raced tip: the status change, .trackers/next with the raised counters, the tombstone
 		t.expect(fixture.git(f.origin, { "log", "-1", "--format=%s", "main~1" })).toBe("an old engine")
-		t.expect(changed()).toEqual({ "tracker/issues/c0050/c0050.md", "tracker/next", "z-nile/next" })
-		t.expect(originText("z-nile/next")).toBe("issue 70 j-k-l\nraft 14 j-k-l")
+		t.expect(changed()).toEqual({ ".trackers/next", "tracker/issues/c0050/c0050.md", "tracker/next" })
+		t.expect(originText(".trackers/next")).toBe("issue 70 j-k-l\nraft 14 j-k-l")
 		t.expect(originText("tracker/next") .. "\n").toBe(ids.TOMBSTONE)
 	end)
 
-	it("later publishes count on z-nile/next, and tracker/next is never written again", function()
+	it("later publishes count on .trackers/next, and tracker/next is never written again", function()
 		local r = trackerfix.tr(f, wt, { "new", "issue", "c", "after", "--project", "pickman" })
 		if not r.ok then
 			error(r.stderr .. r.stdout)
 		end
 		t.expect(has(r.stdout, "tracker/issues/c0070/c0070.md")).toBe(true)
-		t.expect(counter(originText("z-nile/next"))).toBe("issue 71\nraft 14")
+		t.expect(counter(originText(".trackers/next"))).toBe("issue 71\nraft 14")
 		t.expect(originText("tracker/next") .. "\n").toBe(ids.TOMBSTONE)
 		t.expect(table.find(changed(), "tracker/next")).toBe(nil)
 		local before = tip()
@@ -196,15 +196,15 @@ return t.spec("c0114 the counter across the landing", function(it)
 		end, "tracker: probe")
 		t.expect(fresh.ok).toBe(false)
 		t.expect(tip()).toBe(before)
-		-- the choice, from a base with the registry: (has z-nile/next, tracker/next's text) -> counter, migrate
+		-- the choice, from a base with the registry: (has .trackers/next, tracker/next's text) -> counter, migrate
 		local function choice(new: boolean, old: string?): string
 			local file, migrate = publish.counterOf(new, old)
 			return `{file} {migrate}`
 		end
 		local live = "issue 1 a\nraft 1 a\n"
-		t.expect(choice(true, nil)).toBe("z-nile/next false")
-		t.expect(choice(true, live)).toBe("z-nile/next false")
-		t.expect(choice(false, live)).toBe("z-nile/next true")
-		t.expect(choice(false, ids.TOMBSTONE)).toBe("z-nile/next false")
+		t.expect(choice(true, nil)).toBe(".trackers/next false")
+		t.expect(choice(true, live)).toBe(".trackers/next false")
+		t.expect(choice(false, live)).toBe(".trackers/next true")
+		t.expect(choice(false, ids.TOMBSTONE)).toBe(".trackers/next false")
 	end)
 end)

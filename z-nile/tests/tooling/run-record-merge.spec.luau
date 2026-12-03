@@ -57,7 +57,7 @@ return t.spec("the runner merges a partial run into the duration record", functi
 		do
 			copy(rel)
 		end
-		write("z-nile/.tracker/.gitkeep", "")
+		write(".trackers/z-nile/.gitkeep", "")
 		for _, n in { "a", "b", "c" } do
 			write(`z-nile/tests/{n}.spec.luau`, passing(n))
 		end

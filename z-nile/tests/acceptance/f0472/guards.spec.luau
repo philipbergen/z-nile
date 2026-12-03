@@ -15,11 +15,11 @@ local FAST_PROJECTS = table.concat({
 	"",
 	"[[project]]",
 	'name = "pickman"',
-	'root = "pickman/.tracker"',
+	'root = ".trackers/pickman"',
 	"",
 	"[[project]]",
 	'name = "z-nile"',
-	'root = "z-nile/.tracker"',
+	'root = ".trackers/z-nile"',
 	"",
 }, "\n")
 
@@ -131,21 +131,21 @@ local function seedPair(name: string, c12Check: string?): (trackerfix.Fixture, {
 	local seed: { [string]: string } = {
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 		["z-nile/projects.toml"] = FAST_PROJECTS,
-		["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+		["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
 		["pickman/src/shared.luau"] = "--!strict\nreturn { v = 0 }\n",
 	}
 	local f = trackerfix.new(name, seed)
 	for _, id in { "c0010", "c0011", "c0012" } do
-		write(f.main, `pickman/.tracker/issues/{id}/{id}.md`, ticketDoc(id, "R0050"))
+		write(f.main, `.trackers/pickman/issues/{id}/{id}.md`, ticketDoc(id, "R0050"))
 		write(
 			f.main,
-			`pickman/.tracker/issues/{id}/check.sh`,
+			`.trackers/pickman/issues/{id}/check.sh`,
 			if id == "c0012" then issueCheck(id, c12Check) else issueCheck(id)
 		)
-		write(f.main, `pickman/.tracker/issues/{id}/acceptance/.gitkeep`, "")
+		write(f.main, `.trackers/pickman/issues/{id}/acceptance/.gitkeep`, "")
 	end
-	write(f.main, "pickman/.tracker/rafts/R0050/R0050.md", raftDoc("R0050", { "c0010", "c0011", "c0012" }))
-	write(f.main, "pickman/.tracker/rafts/R0050/check.sh", RAFT_CHECK)
+	write(f.main, ".trackers/pickman/rafts/R0050/R0050.md", raftDoc("R0050", { "c0010", "c0011", "c0012" }))
+	write(f.main, ".trackers/pickman/rafts/R0050/check.sh", RAFT_CHECK)
 	seal.stamp(f.main, name)
 	git(f.main, { "add", "-A" })
 	git(f.main, { "commit", "-qm", "seed R0050" })
@@ -177,7 +177,7 @@ local function raiseStopAndReadyR0051(
 	local _, mainOk = makeRunner(f, f.main, env)
 	write(
 		wt50,
-		"pickman/.tracker/rafts/active/R0050/final-review-001.md",
+		".trackers/pickman/rafts/active/R0050/final-review-001.md",
 		"# Review 1: R0050 (final mode)\n\nVerdict: changes\nLevel: c0011 risky\n"
 	)
 	git(wt50, { "add", "-A" })
@@ -186,10 +186,10 @@ local function raiseStopAndReadyR0051(
 	mainOk({ "stop", "R0050" })
 
 	local wtRaft = mainOk({ "worktree", "raft-r0051" })
-	write(wtRaft, "pickman/.tracker/rafts/R0051/R0051.md", raftDoc("R0051", { "c0010", "c0012" }))
-	write(wtRaft, "pickman/.tracker/rafts/R0051/check.sh", RAFT_CHECK)
+	write(wtRaft, ".trackers/pickman/rafts/R0051/R0051.md", raftDoc("R0051", { "c0010", "c0012" }))
+	write(wtRaft, ".trackers/pickman/rafts/R0051/check.sh", RAFT_CHECK)
 	for _, id in { "c0010", "c0012" } do
-		local p = `{wtRaft}/pickman/.tracker/issues/{id}/{id}.md`
+		local p = `{wtRaft}/.trackers/pickman/issues/{id}/{id}.md`
 		fs.writeFile(p, (string.gsub(fs.readFile(p), "\nraft:[^\n]*\n", "\nraft: R0051\n", 1)))
 	end
 	if mainEdit then
@@ -212,10 +212,10 @@ return t.spec("f0472 salvage guards and rollback", function(it)
 
 			-- seed a backlog raft R0052
 			local wtB = mainOk({ "worktree", "raft-r0052" })
-			write(wtB, "pickman/.tracker/issues/c0020/c0020.md", ticketDoc("c0020", "R0052"))
-			write(wtB, "pickman/.tracker/issues/c0020/check.sh", issueCheck("c0020"))
-			write(wtB, "pickman/.tracker/rafts/R0052/R0052.md", raftDoc("R0052", { "c0020" }))
-			write(wtB, "pickman/.tracker/rafts/R0052/check.sh", RAFT_CHECK)
+			write(wtB, ".trackers/pickman/issues/c0020/c0020.md", ticketDoc("c0020", "R0052"))
+			write(wtB, ".trackers/pickman/issues/c0020/check.sh", issueCheck("c0020"))
+			write(wtB, ".trackers/pickman/rafts/R0052/R0052.md", raftDoc("R0052", { "c0020" }))
+			write(wtB, ".trackers/pickman/rafts/R0052/check.sh", RAFT_CHECK)
 			git(wtB, { "add", "-A" })
 			git(wtB, { "commit", "-qm", "tracker: raft R0052" })
 			git(wtB, { "push", "-q", "origin", "HEAD:main" })

@@ -15,8 +15,8 @@ local t = require("@tests/lib/t")
 local root = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 local homeDir = (string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))
 local base = `{homeDir}/.cache/c0120-gate`
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
@@ -60,8 +60,8 @@ local function stubbed(name: string): string
 			"pickman/src/shared",
 			"pickman/tests/unit",
 			"z-nile/tests/tooling",
-			"z-nile/.tracker",
-			"pickman/.tracker",
+			".trackers/z-nile",
+			".trackers/pickman",
 		}
 	do
 		fs.writeDir(`{dir}/{rel}`)
@@ -141,9 +141,9 @@ local function planTree(): string
 			"pickman/src/shared",
 			"pickman/tests/unit",
 			"pickman/scripts/lib",
-			"pickman/.tracker/issues",
+			".trackers/pickman/issues",
 			"z-nile/tests/tooling",
-			"z-nile/.tracker/issues",
+			".trackers/z-nile/issues",
 		}
 	do
 		fs.writeDir(`{dir}/{rel}`)
@@ -175,10 +175,10 @@ return t.spec("c0120 each project has its own gate", function(it)
 					"pickman/src",
 					"pickman/tests",
 					"pickman/scripts",
-					"pickman/.tracker",
+					".trackers/pickman",
 					"scripts",
 					"z-nile",
-					"z-nile/.tracker",
+					".trackers/z-nile",
 				}
 			do
 				t.expect(format[d]).toBe(true)

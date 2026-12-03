@@ -29,15 +29,18 @@ return t.spec("c0120 every project's home is the folder holding its root", funct
 			t.expect(err).toBe(nil)
 			local r = reg :: projects.Registry
 			-- c0183 override: the rule, not today's list (more projects follow the first two)
-			t.expect(r.projects[1]).toEqual({ name = "pickman", root = "pickman/.tracker", home = "pickman" })
-			t.expect(r.projects[2]).toEqual({ name = "z-nile", root = "z-nile/.tracker", home = "z-nile" })
+			t.expect(r.projects[1])
+				.toEqual({ name = "pickman", root = ".trackers/pickman", home = "pickman" })
+			t.expect(r.projects[2]).toEqual({ name = "z-nile", root = ".trackers/z-nile", home = "z-nile" })
 			local rootsInOrder: { string } = {}
 			for _, p in r.projects do
-				t.expect(p).toEqual({ name = p.name, root = `{p.name}/.tracker`, home = p.name })
+				t.expect(p).toEqual({ name = p.name, root = `.trackers/{p.name}`, home = p.name })
 				table.insert(rootsInOrder, p.root)
 			end
-			t.expect(r.retired).toEqual({ "tracker" })
-			table.insert(rootsInOrder, "tracker")
+			t.expect(r.retired[1]).toBe("tracker")
+			for _, ret in r.retired do
+				table.insert(rootsInOrder, ret)
+			end
 			t.expect(projects.allRoots(r)).toEqual(rootsInOrder)
 			-- no project's home is the repository root
 			for _, p in r.projects do
@@ -49,7 +52,7 @@ return t.spec("c0120 every project's home is the folder holding its root", funct
 	it(
 		"a home is never written: the key is unknown, and a root must be its project's <name>/.tracker",
 		function()
-			refused(entry("pickman", "pickman/.tracker", 'home = "pickman"\n'), "unknown key home")
+			refused(entry("pickman", ".trackers/pickman", 'home = "pickman"\n'), "unknown key home")
 			refused(entry("pickman", "other/.tracker"), `pickman's root must be`)
 			-- the home follows the root
 			local reg = projects.parse(entry("other", "other/.tracker")) :: projects.Registry
@@ -62,12 +65,12 @@ return t.spec("c0120 every project's home is the folder holding its root", funct
 		function()
 			local reg = projects.parse(
 				'retired = ["tracker"]\n'
-					.. entry("pickman", "pickman/.tracker")
-					.. entry("z-nile", "z-nile/.tracker")
+					.. entry("pickman", ".trackers/pickman")
+					.. entry("z-nile", ".trackers/z-nile")
 			) :: projects.Registry
-			t.expect(projects.homeOf(reg, "pickman/.tracker/issues/f0001/check.sh")).toBe("pickman")
-			t.expect(projects.homeOf(reg, "pickman/.tracker/rafts/done/R0001")).toBe("pickman")
-			t.expect(projects.homeOf(reg, "z-nile/.tracker/issues/c0001/check.sh")).toBe("z-nile")
+			t.expect(projects.homeOf(reg, ".trackers/pickman/issues/f0001/check.sh")).toBe("pickman")
+			t.expect(projects.homeOf(reg, ".trackers/pickman/rafts/done/R0001")).toBe("pickman")
+			t.expect(projects.homeOf(reg, ".trackers/z-nile/issues/c0001/check.sh")).toBe("z-nile")
 			-- a retired root, a look-alike prefix and a loose file are under no current root
 			t.expect(projects.homeOf(reg, "tracker/issues/f0001/check.sh")).toBe(".")
 			t.expect(projects.homeOf(reg, "pickman/.trackerx/issues/f0001/check.sh")).toBe(".")
@@ -79,8 +82,8 @@ return t.spec("c0120 every project's home is the folder holding its root", funct
 		"every project's promoted specs live in its home's tests/acceptance, once each, in registry order",
 		function()
 			local reg = projects.parse(
-				entry("pickman", "pickman/.tracker")
-					.. entry("z-nile", "z-nile/.tracker")
+				entry("pickman", ".trackers/pickman")
+					.. entry("z-nile", ".trackers/z-nile")
 					.. entry("other", "other/.tracker")
 			) :: projects.Registry
 			t.expect(projects.acceptanceRoots(reg))

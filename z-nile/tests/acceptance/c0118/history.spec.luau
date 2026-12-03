@@ -23,7 +23,7 @@ end
 -- fixtures live under the home's .cache, where the spec runs (the jail refuses the checkout top's when they differ)
 local here = trim(process.exec("pwd", { "-P" }).stdout)
 local repo = `{here}/.cache/c0118-history`
-local ROOTS = { "tracker", "z-nile/.tracker" }
+local ROOTS = { "tracker", ".trackers/z-nile" }
 
 local function doc(id: string, status: string): string
 	return `---\nid: {id}\ntype: chore\ntitle: {id}\nstatus: {status}\n---\n\n# {id}\n`
@@ -95,79 +95,85 @@ return t.spec("c0118 done times", function(it)
 		move("tracker/issues/c0020", "tracker/issues/done/c0020")
 		commit("2026-10-20T12:00:00Z", "c0020 done again")
 		-- the move into z-nile/.tracker, squashed with the map's move and R0070's landing (c0114 and R0043 on main)
-		move("tracker/issues/done/c0010", "z-nile/.tracker/issues/done/c0010")
-		move("tracker/rafts/done/R0010", "z-nile/.tracker/rafts/done/R0010")
-		move("tracker/issues/done/c0020", "z-nile/.tracker/issues/done/c0020")
-		move("tracker/issues/done/c0030", "z-nile/.tracker/issues/done/c0030")
-		move("tracker/rafts/done/R0050", "z-nile/.tracker/rafts/done/R0050")
-		move("tracker/rafts/active/R0060", "z-nile/.tracker/rafts/active/R0060")
-		move("tracker/compaction.txt", "z-nile/compaction.txt")
-		write("z-nile/.tracker/rafts/done/R0070/R0070.md", doc("R0070", "active-a-b-c"))
+		move("tracker/issues/done/c0010", ".trackers/z-nile/issues/done/c0010")
+		move("tracker/rafts/done/R0010", ".trackers/z-nile/rafts/done/R0010")
+		move("tracker/issues/done/c0020", ".trackers/z-nile/issues/done/c0020")
+		move("tracker/issues/done/c0030", ".trackers/z-nile/issues/done/c0030")
+		move("tracker/rafts/done/R0050", ".trackers/z-nile/rafts/done/R0050")
+		move("tracker/rafts/active/R0060", ".trackers/z-nile/rafts/active/R0060")
+		move("tracker/compaction.txt", ".trackers/compaction.txt")
+		write(".trackers/z-nile/rafts/done/R0070/R0070.md", doc("R0070", "active-a-b-c"))
 		commit("2026-10-21T08:00:00Z", "R0043: move into z-nile/ (#99)")
 		-- items the compaction renumbers away (old side only): c0080 done, R0082 active; c0091 done (both sides below)
-		write("z-nile/.tracker/issues/done/c0080/c0080.md", doc("c0080", "active-a-b-c"))
-		write("z-nile/.tracker/rafts/active/R0082/R0082.md", doc("R0082", "active-a-b-c"))
-		write("z-nile/.tracker/issues/done/c0091/c0091.md", doc("c0091", "active-a-b-c"))
+		write(".trackers/z-nile/issues/done/c0080/c0080.md", doc("c0080", "active-a-b-c"))
+		write(".trackers/z-nile/rafts/active/R0082/R0082.md", doc("R0082", "active-a-b-c"))
+		write(".trackers/z-nile/issues/done/c0091/c0091.md", doc("c0091", "active-a-b-c"))
 		commit("2026-10-21T08:30:00Z", "c0080 and c0091 land, R0082 readied")
 		-- a compaction changes the map: c0090 and R0090 appear in done/ under new ids; c0030 now names another item,
 		-- re-added in the backlog; R0050 now names another item, re-added in done/ at the same path
-		write("z-nile/.tracker/issues/done/c0090/c0090.md", doc("c0090", "active-a-b-c"))
-		write("z-nile/.tracker/rafts/done/R0090/R0090.md", doc("R0090", "active-a-b-c"))
-		fixture.git(repo, { "rm", "-q", "-r", "z-nile/.tracker/issues/done/c0030" })
-		write("z-nile/.tracker/issues/c0030/c0030.md", doc("c0030", "prepared-x-y-z"))
-		write("z-nile/.tracker/rafts/done/R0050/R0050.md", doc("R0050", "active-x-y-z") .. "\nanother raft\n")
+		write(".trackers/z-nile/issues/done/c0090/c0090.md", doc("c0090", "active-a-b-c"))
+		write(".trackers/z-nile/rafts/done/R0090/R0090.md", doc("R0090", "active-a-b-c"))
+		fixture.git(repo, { "rm", "-q", "-r", ".trackers/z-nile/issues/done/c0030" })
+		write(".trackers/z-nile/issues/c0030/c0030.md", doc("c0030", "prepared-x-y-z"))
+		write(
+			".trackers/z-nile/rafts/done/R0050/R0050.md",
+			doc("R0050", "active-x-y-z") .. "\nanother raft\n"
+		)
 		-- c0080, R0082 and c0091 become c0081, R0083 and c0092
-		fixture.git(repo, { "rm", "-q", "-r", "z-nile/.tracker/issues/done/c0080" })
-		fixture.git(repo, { "rm", "-q", "-r", "z-nile/.tracker/rafts/active/R0082" })
-		fixture.git(repo, { "rm", "-q", "-r", "z-nile/.tracker/issues/done/c0091" })
-		write("z-nile/.tracker/issues/done/c0081/c0081.md", doc("c0081", "active-a-b-c"))
-		write("z-nile/.tracker/rafts/active/R0083/R0083.md", doc("R0083", "active-a-b-c"))
-		write("z-nile/.tracker/issues/done/c0092/c0092.md", doc("c0092", "active-a-b-c"))
+		fixture.git(repo, { "rm", "-q", "-r", ".trackers/z-nile/issues/done/c0080" })
+		fixture.git(repo, { "rm", "-q", "-r", ".trackers/z-nile/rafts/active/R0082" })
+		fixture.git(repo, { "rm", "-q", "-r", ".trackers/z-nile/issues/done/c0091" })
+		write(".trackers/z-nile/issues/done/c0081/c0081.md", doc("c0081", "active-a-b-c"))
+		write(".trackers/z-nile/rafts/active/R0083/R0083.md", doc("R0083", "active-a-b-c"))
+		write(".trackers/z-nile/issues/done/c0092/c0092.md", doc("c0092", "active-a-b-c"))
 		-- ids the compaction keeps, whose documents it rewrites in place (they name a renumbered id)
 		write(
-			"z-nile/.tracker/issues/done/c0010/c0010.md",
+			".trackers/z-nile/issues/done/c0010/c0010.md",
 			doc("c0010", "active-a-b-c") .. "\ndepends on c0030\n"
 		)
 		write(
-			"z-nile/.tracker/rafts/active/R0060/R0060.md",
+			".trackers/z-nile/rafts/active/R0060/R0060.md",
 			doc("R0060", "prepared-a-b-c") .. "\nafter R0050\n"
 		)
-		write("z-nile/compaction.txt", "# compaction map\n" .. MAP_A)
+		write(".trackers/compaction.txt", "# compaction map\n" .. MAP_A)
 		commit("2026-10-21T09:00:00Z", "tracker: compact ids")
 		-- a raft retired into R0010 (c0116): its folder beside the lifecycle folders
-		write("z-nile/.tracker/rafts/retired/R0030/R0030.md", doc("R0030", "prepared-a-b-c"))
+		write(".trackers/z-nile/rafts/retired/R0030/R0030.md", doc("R0030", "prepared-a-b-c"))
 		commit("2026-10-21T10:00:00Z", "recombine: R0030 retired into R0010")
 		-- a squash adds an emergent issue straight into done/
-		write("z-nile/.tracker/issues/done/c0040/c0040.md", doc("c0040", "active-m-n-o"))
+		write(".trackers/z-nile/issues/done/c0040/c0040.md", doc("c0040", "active-m-n-o"))
 		commit("2026-10-21T11:00:00Z", "R0040: land (#2)")
 		-- the item now named c0030 lands
-		move("z-nile/.tracker/issues/c0030", "z-nile/.tracker/issues/done/c0030")
+		move(".trackers/z-nile/issues/c0030", ".trackers/z-nile/issues/done/c0030")
 		commit("2026-10-22T12:00:00Z", "c0030 (the new one) done")
 		-- the counter hands c0080 and R0082 out again, to new items: c0080 lands at once, R0082 stays in the backlog
-		write("z-nile/.tracker/issues/done/c0080/c0080.md", doc("c0080", "active-x-y-z"))
-		write("z-nile/.tracker/rafts/R0082/R0082.md", doc("R0082", "new-x-y-z"))
+		write(".trackers/z-nile/issues/done/c0080/c0080.md", doc("c0080", "active-x-y-z"))
+		write(".trackers/z-nile/rafts/R0082/R0082.md", doc("R0082", "new-x-y-z"))
 		commit("2026-10-22T13:00:00Z", "new c0080 lands; new R0082 captured")
 		-- a second compaction whose map repeats the pair c0091 c0092 word for word: c0092 (removed since) is re-added in
 		-- done/ for another item, and must stay undated
-		fixture.git(repo, { "rm", "-q", "-r", "z-nile/.tracker/issues/done/c0092" })
+		fixture.git(repo, { "rm", "-q", "-r", ".trackers/z-nile/issues/done/c0092" })
 		commit("2026-10-22T14:00:00Z", "c0092 removed")
-		write("z-nile/.tracker/issues/done/c0092/c0092.md", doc("c0092", "active-x-y-z"))
-		write("z-nile/compaction.txt", "# compaction map B\n" .. MAP_A)
+		write(".trackers/z-nile/issues/done/c0092/c0092.md", doc("c0092", "active-x-y-z"))
+		write(".trackers/compaction.txt", "# compaction map B\n" .. MAP_A)
 		commit("2026-10-22T15:00:00Z", "tracker: compact ids again")
 		-- a third compaction whose map holds only an unrelated pair: it drops c0080's pair, and rewrites the (new, kept)
 		-- c0080's document in place, which keeps its landing
-		write("z-nile/compaction.txt", "# compaction map C\nc0950 c0951\n")
-		write("z-nile/.tracker/issues/done/c0080/c0080.md", doc("c0080", "active-x-y-z") .. "\nnames c0951\n")
+		write(".trackers/compaction.txt", "# compaction map C\nc0950 c0951\n")
+		write(
+			".trackers/z-nile/issues/done/c0080/c0080.md",
+			doc("c0080", "active-x-y-z") .. "\nnames c0951\n"
+		)
 		commit("2026-10-22T16:00:00Z", "tracker: compact ids a third time")
 		-- a fourth compaction that also moves the map back: its content changes (a delete plus an add whose content
 		-- differs is a compaction, not a move), and c0960 is re-added in done/ for another item
-		move("z-nile/compaction.txt", "tracker/compaction.txt")
+		move(".trackers/compaction.txt", "tracker/compaction.txt")
 		write("tracker/compaction.txt", "# compaction map D\nc0961 c0960\n")
-		write("z-nile/.tracker/issues/done/c0960/c0960.md", doc("c0960", "active-a-b-c"))
+		write(".trackers/z-nile/issues/done/c0960/c0960.md", doc("c0960", "active-a-b-c"))
 		commit("2026-10-22T17:00:00Z", "tracker: compact ids, the map moved and rewritten")
 		-- a map line that does not parse: every item the commit touches is undated
-		write("z-nile/.tracker/issues/done/c0040/c0040.md", doc("c0040", "active-m-n-o") .. "\nrewritten\n")
-		write("z-nile/compaction.txt", "# compaction map C\nc0950 c0951\nnot a pair\n")
+		write(".trackers/z-nile/issues/done/c0040/c0040.md", doc("c0040", "active-m-n-o") .. "\nrewritten\n")
+		write(".trackers/compaction.txt", "# compaction map C\nc0950 c0951\nnot a pair\n")
 		commit("2026-10-23T12:00:00Z", "a broken compaction")
 		local reads: { string } = {}
 		parsed = history.parse(
@@ -236,12 +242,12 @@ return t.spec("c0118 done times", function(it)
 			-- the first map's add (touching no item), compactions A, B and C, and the broken one; never the map's move
 			t.expect(#mapReads).toBe(6)
 			for _, r in mapReads do
-				local isPath = string.find(r, ":z-nile/compaction.txt", 1, true)
+				local isPath = string.find(r, ":.trackers/compaction.txt", 1, true)
 					or string.find(r, ":tracker/compaction.txt", 1, true)
 				t.expect(isPath ~= nil).toBe(true)
 			end
 			t.expect(string.find(mapReads[1], ":tracker/compaction.txt", 1, true) ~= nil).toBe(true)
-			t.expect(string.find(mapReads[2], ":z-nile/compaction.txt", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(mapReads[2], ":.trackers/compaction.txt", 1, true) ~= nil).toBe(true)
 		end
 	)
 
@@ -309,7 +315,7 @@ return t.spec("c0118 done times", function(it)
 
 	it("the log reads the compaction maps beside the item documents", function()
 		local args = history.logArgs(ROOTS)
-		t.expect(table.find(args, "z-nile/compaction.txt") ~= nil).toBe(true)
+		t.expect(table.find(args, ".trackers/compaction.txt") ~= nil).toBe(true)
 		t.expect(table.find(args, "tracker/compaction.txt") ~= nil).toBe(true)
 	end)
 

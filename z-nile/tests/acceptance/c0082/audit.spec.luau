@@ -22,7 +22,7 @@ end
 local function doc(id: string, extra: string?): string
 	return `---\nid: {id}\ntype: chore\ntitle: T\nslug: s\n{extra or ""}---\n\n# {id}\n`
 end
--- a fresh tree: `items` maps an item path under pickman/.tracker/ to its document text (false: the folder only)
+-- a fresh tree: `items` maps an item path under .trackers/pickman/ to its document text (false: the folder only)
 -- c0120 override: pickman's items live in pickman/.tracker (tracker/ is retired)
 local function tree(name: string, items: { [string]: string | false }, next: (string | false)?): string
 	local dir = `{base}/{name}`
@@ -30,24 +30,24 @@ local function tree(name: string, items: { [string]: string | false }, next: (st
 		fs.removeDir(dir)
 	end
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-	fs.writeDir(`{dir}/pickman/.tracker/issues/done`)
-	fs.writeDir(`{dir}/pickman/.tracker/rafts/done`)
+	fs.writeDir(`{dir}/.trackers/pickman/issues/done`)
+	fs.writeDir(`{dir}/.trackers/pickman/rafts/done`)
 	-- c0114: a tree without it is an error; c0120 override: read from the checkout's top
 	write(`{dir}/z-nile/projects.toml`, fs.readFile(`{TOP}/z-nile/projects.toml`))
 	for path, text in items do
 		if type(text) == "string" then
 			local id = string.match(path, "([^/]+)$") :: string
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			write(`{dir}/pickman/.tracker/{path}/{id}.md`, text)
+			write(`{dir}/.trackers/pickman/{path}/{id}.md`, text)
 		else
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			fs.writeDir(`{dir}/pickman/.tracker/{path}`)
+			fs.writeDir(`{dir}/.trackers/pickman/{path}`)
 		end
 	end
 	if type(next) == "string" then
-		write(`{dir}/z-nile/next`, next)
+		write(`{dir}/.trackers/next`, next)
 	elseif next == nil then
-		write(`{dir}/z-nile/next`, "issue 100 a-b-c\nraft 100 a-b-c\n")
+		write(`{dir}/.trackers/next`, "issue 100 a-b-c\nraft 100 a-b-c\n")
 	end
 	return dir
 end
@@ -79,12 +79,12 @@ return t.spec("c0880 audit", function(it)
 		})
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(codes(audit.run(dir))).toEqual({
-			"error duplicate pickman/.tracker/issues/active/c0010",
-			"error duplicate pickman/.tracker/issues/c0010",
-			"error duplicate pickman/.tracker/issues/done/c0010",
+			"error duplicate .trackers/pickman/issues/active/c0010",
+			"error duplicate .trackers/pickman/issues/c0010",
+			"error duplicate .trackers/pickman/issues/done/c0010",
 		})
 		local p = audit.run(dir)[1]
-		t.expect(string.find(p.message, "tracker/issues/done/c0010", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(p.message, ".trackers/pickman/issues/done/c0010", 1, true) ~= nil).toBe(true)
 	end)
 
 	it("reports each kind of problem, all of them in one run, sorted by path", function()
@@ -100,17 +100,17 @@ return t.spec("c0880 audit", function(it)
 		})
 		-- concatenated: c0420's guard bans a literal legacy document name in specs
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write(`{dir}/pickman/.tracker/issues/c0030/c0030` .. "-old-name.md", doc("c0030"))
+		write(`{dir}/.trackers/pickman/issues/c0030/c0030` .. "-old-name.md", doc("c0030"))
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(codes(audit.run(dir))).toEqual({
-			"error wrong-kind pickman/.tracker/issues/R0070",
-			"error duplicate pickman/.tracker/issues/c0010",
-			"error no-document pickman/.tracker/issues/c0020",
-			"error legacy-name pickman/.tracker/issues/c0030",
-			"error id-mismatch pickman/.tracker/issues/c0040",
-			"error no-slug pickman/.tracker/issues/c0050",
-			"error duplicate pickman/.tracker/issues/done/c0010",
-			"error wrong-kind pickman/.tracker/rafts/c0060",
+			"error wrong-kind .trackers/pickman/issues/R0070",
+			"error duplicate .trackers/pickman/issues/c0010",
+			"error no-document .trackers/pickman/issues/c0020",
+			"error legacy-name .trackers/pickman/issues/c0030",
+			"error id-mismatch .trackers/pickman/issues/c0040",
+			"error no-slug .trackers/pickman/issues/c0050",
+			"error duplicate .trackers/pickman/issues/done/c0010",
+			"error wrong-kind .trackers/pickman/rafts/c0060",
 		})
 	end)
 
@@ -122,19 +122,19 @@ return t.spec("c0880 audit", function(it)
 	it("other names in the lifecycle folders are ignored", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (tracker/ is retired)
 		local dir = tree("other-names", { ["issues/c0010"] = doc("c0010") })
-		write(`{dir}/pickman/.tracker/issues/.gitkeep`, "")
-		write(`{dir}/pickman/.tracker/issues/done/.gitkeep`, "")
-		write(`{dir}/pickman/.tracker/rafts/README.md`, "notes\n")
+		write(`{dir}/.trackers/pickman/issues/.gitkeep`, "")
+		write(`{dir}/.trackers/pickman/issues/done/.gitkeep`, "")
+		write(`{dir}/.trackers/pickman/rafts/README.md`, "notes\n")
 		t.expect(audit.run(dir)).toEqual({})
 	end)
 
 	it("a missing or malformed counter file is an error", function()
 		t.expect(codes(audit.run(tree("next-missing", { ["issues/c0010"] = doc("c0010") }, false)))).toEqual({
-			"error next-missing z-nile/next",
+			"error next-missing .trackers/next",
 		})
 		t.expect(codes(audit.run(tree("next-bad", { ["issues/c0010"] = doc("c0010") }, "issue ten\n"))))
 			.toEqual({
-				"error next-malformed z-nile/next",
+				"error next-malformed .trackers/next",
 			})
 	end)
 
@@ -142,10 +142,10 @@ return t.spec("c0880 audit", function(it)
 		local items: { [string]: string | false } =
 			{ ["issues/c0010"] = doc("c0010"), ["rafts/R0005"] = doc("R0005") }
 		t.expect(codes(audit.run(tree("next-at", items, "issue 10 a\nraft 6 a\n")))).toEqual({
-			"warning next-behind z-nile/next",
+			"warning next-behind .trackers/next",
 		})
 		t.expect(codes(audit.run(tree("raft-behind", items, "issue 11 a\nraft 5 a\n")))).toEqual({
-			"warning next-behind z-nile/next",
+			"warning next-behind .trackers/next",
 		})
 		t.expect(audit.run(tree("next-ok", items, "issue 11 a\nraft 6 a\n"))).toEqual({})
 	end)
@@ -154,8 +154,8 @@ return t.spec("c0880 audit", function(it)
 		-- c0120 override: pickman's items live in pickman/.tracker (tracker/ is retired)
 		local p = audit.run(tree("fmt", { ["issues/c0020"] = false }))[1]
 		local line = audit.format(p)
-		t.expect(string.sub(line, 1, #"error no-document pickman/.tracker/issues/c0020: "))
-			.toBe("error no-document pickman/.tracker/issues/c0020: ")
+		t.expect(string.sub(line, 1, #"error no-document .trackers/pickman/issues/c0020: "))
+			.toBe("error no-document .trackers/pickman/issues/c0020: ")
 	end)
 
 	it("cleans up", function()

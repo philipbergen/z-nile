@@ -33,13 +33,13 @@ end
 local DOC =
 	"---\nid: c0010\ntype: chore\ntitle: Movable\nstatus: prepared-quiet-copper-falcon\n---\n\n# c0010\n"
 -- c0120 override: pickman's items live in pickman/.tracker (origin's registry has no root tracker/)
-local CHECK = '#!/usr/bin/env bash\ncheck "AC1: a" lune run tests/run -- pickman/.tracker/issues/c0010/acceptance/a.spec.luau\n'
-	.. 'check "AC2: b" test -f pickman/.tracker/issues/c0020/c0020.md\nfinish\n'
+local CHECK = '#!/usr/bin/env bash\ncheck "AC1: a" lune run tests/run -- .trackers/pickman/issues/c0010/acceptance/a.spec.luau\n'
+	.. 'check "AC2: b" test -f .trackers/pickman/issues/c0020/c0020.md\nfinish\n'
 local SPEC = "-- c0010 acceptance marker\nreturn nil\n"
 local RUN = "#!/bin/sh\necho spike\n"
 local CRLF = "spike output\r\nline two\r\n" -- a moved file is byte-checked, so its carriage returns are kept
 -- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-local FROM, TO = "pickman/.tracker/issues/c0010", "pickman/.tracker/issues/active/c0010"
+local FROM, TO = ".trackers/pickman/issues/c0010", ".trackers/pickman/issues/active/c0010"
 
 local function write(path: string, text: string, exec: boolean?)
 	local full = `{base}/seed/{path}`
@@ -110,29 +110,29 @@ return t.spec("tracker publish moves", function(it)
 		write("src/x.luau", "return 1\n")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write("z-nile/projects.toml", fs.readFile(`{TOP}/z-nile/projects.toml`)) -- c0114: origin needs the registry
-		write("pickman/.tracker/issues/active/.gitkeep", "")
-		write("pickman/.tracker/rafts/active/.gitkeep", "")
+		write(".trackers/pickman/issues/active/.gitkeep", "")
+		write(".trackers/pickman/rafts/active/.gitkeep", "")
 		write(`{FROM}/c0010.md`, DOC)
 		write(`{FROM}/check.sh`, CHECK, true)
 		write(`{FROM}/acceptance/a.spec.luau`, SPEC)
 		write(`{FROM}/experiments/run.sh`, RUN, true)
 		write(`{FROM}/experiments/out.txt`, CRLF)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/c0020/c0020.md", "---\nid: c0020\nstatus: new\n---\n")
-		write("pickman/.tracker/issues/c0020/check.sh", "#!/bin/sh\n", true)
+		write(".trackers/pickman/issues/c0020/c0020.md", "---\nid: c0020\nstatus: new\n---\n")
+		write(".trackers/pickman/issues/c0020/check.sh", "#!/bin/sh\n", true)
 		-- c0040 is done: a published move may not take it out of done/
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/done/c0040/c0040.md", "---\nid: c0040\nstatus: done\n---\n")
+		write(".trackers/pickman/issues/done/c0040/c0040.md", "---\nid: c0040\nstatus: done\n---\n")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/issues/done/c0040/check.sh",
-			"#!/bin/sh\ntest -f pickman/.tracker/issues/done/c0040/c0040.md\n",
+			".trackers/pickman/issues/done/c0040/check.sh",
+			"#!/bin/sh\ntest -f .trackers/pickman/issues/done/c0040/c0040.md\n",
 			true
 		)
 		-- c0030 exists in both places: a move onto it must be refused
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/c0030/c0030.md", "---\nid: c0030\nstatus: prepared\n---\n")
-		write("pickman/.tracker/issues/active/c0030/c0030.md", "---\nid: c0030\nstatus: active\n---\n")
+		write(".trackers/pickman/issues/c0030/c0030.md", "---\nid: c0030\nstatus: prepared\n---\n")
+		write(".trackers/pickman/issues/active/c0030/c0030.md", "---\nid: c0030\nstatus: active\n---\n")
 		git(`{base}/seed`, { "add", "-A" })
 		git(`{base}/seed`, { "commit", "-q", "-m", "seed" })
 		process.exec("git", { "clone", "-q", "--bare", `{base}/seed`, origin }) -- raw: clone to a named path
@@ -228,8 +228,8 @@ return t.spec("tracker publish moves", function(it)
 				c.content = (
 					string.gsub(
 						c.content,
-						"pickman/%.tracker/issues/c0020/",
-						"pickman/.tracker/issues/active/c0020/"
+						"%.trackers/pickman/issues/c0020/",
+						".trackers/pickman/issues/active/c0020/"
 					)
 				)
 			end),
@@ -245,9 +245,9 @@ return t.spec("tracker publish moves", function(it)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			return {
 				{
-					path = "pickman/.tracker/issues/active/c0030/c0030.md",
-					from = "pickman/.tracker/issues/c0030/c0030.md",
-					content = read("pickman/.tracker/issues/c0030/c0030.md") :: string,
+					path = ".trackers/pickman/issues/active/c0030/c0030.md",
+					from = ".trackers/pickman/issues/c0030/c0030.md",
+					content = read(".trackers/pickman/issues/c0030/c0030.md") :: string,
 				},
 			}
 		end, "tracker: onto")
@@ -256,7 +256,7 @@ return t.spec("tracker publish moves", function(it)
 			attempt(function(changes)
 				find(changes, "acceptance/a.spec.luau").path =
 					-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-					"pickman/.tracker/issues/active/c0020/acceptance/a.spec.luau"
+					".trackers/pickman/issues/active/c0020/acceptance/a.spec.luau"
 			end),
 			before
 		)
@@ -286,13 +286,17 @@ return t.spec("tracker publish moves", function(it)
 			for _, c in out do
 				-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 				c.path = (
-					string.gsub(c.path, "^pickman/%.tracker/issues/active/", "pickman/.tracker/issues/done/")
+					string.gsub(
+						c.path,
+						"^%.trackers/pickman/issues/active/",
+						".trackers/pickman/issues/done/"
+					)
 				)
 				if c.from == `{FROM}/check.sh` then -- a consistent move in every other respect
 					-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 					c.content = paths.rewrite(
 						read(c.from :: string) :: string,
-						{ c0010 = "pickman/.tracker/issues/done/c0010" }
+						{ c0010 = ".trackers/pickman/issues/done/c0010" }
 					)
 				end
 			end
@@ -302,29 +306,29 @@ return t.spec("tracker publish moves", function(it)
 		-- and out of done/, consistent in every other respect: only the source side is wrong
 		local out = publish.commit(work, function(_list, read)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			local doc = read("pickman/.tracker/issues/done/c0040/c0040.md") :: string
-			local check = read("pickman/.tracker/issues/done/c0040/check.sh") :: string
+			local doc = read(".trackers/pickman/issues/done/c0040/c0040.md") :: string
+			local check = read(".trackers/pickman/issues/done/c0040/check.sh") :: string
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			return {
 				{
-					path = "pickman/.tracker/issues/c0040/c0040.md",
-					from = "pickman/.tracker/issues/done/c0040/c0040.md",
+					path = ".trackers/pickman/issues/c0040/c0040.md",
+					from = ".trackers/pickman/issues/done/c0040/c0040.md",
 					content = (string.gsub(doc, "status: done", "status: prepared-quiet-copper-falcon")),
 				},
 				{
-					path = "pickman/.tracker/issues/c0040/check.sh",
-					from = "pickman/.tracker/issues/done/c0040/check.sh",
-					content = paths.rewrite(check, { c0040 = "pickman/.tracker/issues/c0040" }),
+					path = ".trackers/pickman/issues/c0040/check.sh",
+					from = ".trackers/pickman/issues/done/c0040/check.sh",
+					content = paths.rewrite(check, { c0040 = ".trackers/pickman/issues/c0040" }),
 				},
 			}
 		end, "tracker: out of done")
 		refused(out, before)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(
-			git(origin, { "ls-tree", "--name-only", "main", "pickman/.tracker/issues/done/c0040/c0040.md" })
+			git(origin, { "ls-tree", "--name-only", "main", ".trackers/pickman/issues/done/c0040/c0040.md" })
 		)
-			.toBe("pickman/.tracker/issues/done/c0040/c0040.md")
+			.toBe(".trackers/pickman/issues/done/c0040/c0040.md")
 	end)
 
 	it("a from outside an item directory is refused, and that file stays on origin", function()
@@ -399,8 +403,10 @@ return t.spec("tracker publish moves", function(it)
 		t.expect(got).toEqual(want)
 		t.expect(git(origin, { "ls-tree", "main", FROM })).toBe("") -- the emptied directory is gone
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(git(origin, { "ls-tree", "--name-only", "main", "pickman/.tracker/issues/active/.gitkeep" }))
-			.toBe("pickman/.tracker/issues/active/.gitkeep")
+		t.expect(
+			git(origin, { "ls-tree", "--name-only", "main", ".trackers/pickman/issues/active/.gitkeep" })
+		)
+			.toBe(".trackers/pickman/issues/active/.gitkeep")
 		t.expect(git(origin, { "show", `main:{TO}/acceptance/a.spec.luau` }) .. "\n").toBe(SPEC)
 		t.expect(git(origin, { "show", `main:{TO}/experiments/run.sh` }) .. "\n").toBe(RUN)
 		local crlf = fixture.exec(origin, "git", { "show", `main:{TO}/experiments/out.txt` })
@@ -411,13 +417,21 @@ return t.spec("tracker publish moves", function(it)
 		local check = git(origin, { "show", `main:{TO}/check.sh` }) .. "\n"
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(check)
-			.toBe((string.gsub(CHECK, "pickman/%.tracker/issues/c0010/", "pickman/.tracker/issues/active/c0010/")))
-		t.expect(has(check, "pickman/.tracker/issues/c0020/c0020.md")).toBe(true)
+			.toBe(
+				(
+					string.gsub(
+						CHECK,
+						"%.trackers/pickman/issues/c0010/",
+						".trackers/pickman/issues/active/c0010/"
+					)
+				)
+			)
+		t.expect(has(check, ".trackers/pickman/issues/c0020/c0020.md")).toBe(true)
 		local doc = git(origin, { "show", `main:{TO}/c0010.md` })
 		t.expect(has(doc, "status: active-brisk-amber-otter")).toBe(true)
 		t.expect(has(doc, "title: Movable")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(git(origin, { "show", "main:pickman/.tracker/issues/c0020/c0020.md" }))
+		t.expect(git(origin, { "show", "main:.trackers/pickman/issues/c0020/c0020.md" }))
 			.toBe("---\nid: c0020\nstatus: new\n---")
 	end)
 end)

@@ -10,8 +10,8 @@ local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 local f: trackerfix.Fixture
 local wt = ""
 
@@ -56,7 +56,7 @@ return t.spec("c0120 busy lists what holds the paths a move needs", function(it)
 			[MARK] = "#!/usr/bin/env bash\n",
 		}
 		for _, state in { "issues/active", "issues/done", "rafts/active", "rafts/done" } do
-			seed[`pickman/.tracker/{state}/.gitkeep`] = ""
+			seed[`.trackers/pickman/{state}/.gitkeep`] = ""
 		end
 		f = trackerfix.new("c0120-busy", seed)
 	end)
@@ -69,7 +69,7 @@ return t.spec("c0120 busy lists what holds the paths a move needs", function(it)
 
 	it("a raft active on origin/main is listed, but not from its own branch", function()
 		trackerfix.elsewhere(f, {
-			["pickman/.tracker/rafts/active/R0010/R0010.md"] = trackerfix.stub(
+			[".trackers/pickman/rafts/active/R0010/R0010.md"] = trackerfix.stub(
 				"R0010",
 				"demo",
 				"active-a-b-c"
@@ -89,7 +89,7 @@ return t.spec("c0120 busy lists what holds the paths a move needs", function(it)
 	it(
 		"a branch that changes one of the paths is listed, local or on origin; one that doesn't is not",
 		function()
-			fixture.git(f.other, { "rm", "-q", "-r", "pickman/.tracker/rafts/active/R0010" })
+			fixture.git(f.other, { "rm", "-q", "-r", ".trackers/pickman/rafts/active/R0010" })
 			fixture.git(f.other, { "commit", "-qm", "tracker: done R0010" })
 			fixture.git(f.other, { "push", "-q", "origin", "HEAD:main" })
 			fixture.git(f.main, { "pull", "-q", "origin", "main" })
@@ -178,9 +178,9 @@ return t.spec("c0120 busy lists what holds the paths a move needs", function(it)
 	-- paths busy lists what `./zn compact` refuses on; once the move lands a branch with one of these names blocks
 	it("the exemption is off without paths, and once origin/main holds the move", function()
 		pushPrep()
-		branchOff("stacked-work", "origin/prep-c0120", "pickman/.tracker/issues/active/stacked.md")
-		branchOff("proto-c0117", "main", "pickman/.tracker/issues/active/approved.md")
-		local frozen = busy(f.main, { "pickman/.tracker" })
+		branchOff("stacked-work", "origin/prep-c0120", ".trackers/pickman/issues/active/stacked.md")
+		branchOff("proto-c0117", "main", ".trackers/pickman/issues/active/approved.md")
+		local frozen = busy(f.main, { ".trackers/pickman" })
 		t.expect(frozen.stdout).toBe("")
 		t.expect(frozen.code).toBe(0)
 		t.expect(has(frozen.stderr, "ignored for c0120's freeze: proto-c0117 (approved by name)")).toBe(true)
@@ -195,7 +195,7 @@ return t.spec("c0120 busy lists what holds the paths a move needs", function(it)
 		fixture.git(f.other, { "commit", "-qm", "the move" })
 		fixture.git(f.other, { "push", "-q", "origin", "HEAD:main" })
 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
-		local landed = busy(f.main, { "pickman/.tracker" })
+		local landed = busy(f.main, { ".trackers/pickman" })
 		t.expect(landed.code).toBe(1)
 		t.expect(has(landed.stdout, "branch stacked-work changes")).toBe(true)
 		t.expect(has(landed.stdout, "branch proto-c0117 changes")).toBe(true)

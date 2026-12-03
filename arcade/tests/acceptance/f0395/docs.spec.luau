@@ -18,7 +18,7 @@ end
 
 return t.spec("f0395 the architecture says the test screen strikes the price", function(it)
 	it("the Prices bullet names a revive's price, nothing struck", function()
-		local doc = fs.readFile(".tracker/architecture.md")
+		local doc = fs.readFile("architecture.md")
 		local b = bullet(doc, "`src/shared/Prices.luau`:")
 		t.expect(b ~= nil).toBe(true)
 		t.expect(
@@ -28,7 +28,7 @@ return t.spec("f0395 the architecture says the test screen strikes the price", f
 	end)
 
 	it("the TestPurchase bullet says its lines are rich text, a play's price line struck", function()
-		local doc = fs.readFile(".tracker/architecture.md")
+		local doc = fs.readFile("architecture.md")
 		local b = bullet(doc, "`src/shared/TestPurchase.luau`:")
 		t.expect(b ~= nil).toBe(true)
 		local sentence =

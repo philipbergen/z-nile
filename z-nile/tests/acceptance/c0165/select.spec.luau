@@ -12,7 +12,7 @@ local rules: select.Rules = {
 		{ name = "pickman", prefix = "pickman/" },
 		{ name = "z-nile", prefix = "z-nile/" },
 	},
-	roots = { "pickman/.tracker", "z-nile/.tracker" },
+	roots = { ".trackers/pickman", ".trackers/z-nile" },
 }
 local function ctx(): select.Context
 	return {
@@ -29,7 +29,7 @@ return t.spec("c0165 the watch map selects a spec from the paths its watch names
 		local c = ctx()
 		t.expect(select.affected(c, { SRC })).toEqual({ SPEC })
 		t.expect(select.affected(c, { "z-nile/skills/zz-test/SKILL.md" })).toEqual({})
-		t.expect(select.affected(c, { "pickman/.tracker/issues/f0001/f0001.md" })).toEqual({})
+		t.expect(select.affected(c, { ".trackers/pickman/issues/f0001/f0001.md" })).toEqual({})
 		t.expect(select.affected(c, { "z-nile/engine/main.luau" })).toEqual({})
 		t.expect(select.affected(c, { "pickman/default.project.json" }, "pickman")).toEqual({})
 		t.expect(select.isInput(c, SPEC, SRC)).toBe(true)

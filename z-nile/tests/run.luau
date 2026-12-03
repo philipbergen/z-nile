@@ -264,6 +264,8 @@ do
 			-- accept absolute paths inside the repo (check.sh passes them)
 			if string.sub(arg, 1, #process.cwd) == process.cwd then
 				arg = string.sub(arg, #process.cwd + 1)
+			elseif string.sub(arg, 1, #ROOT + 1) == ROOT .. "/" then
+				arg = "../" .. string.sub(arg, #ROOT + 2)
 			end
 			table.insert(files, arg)
 		end

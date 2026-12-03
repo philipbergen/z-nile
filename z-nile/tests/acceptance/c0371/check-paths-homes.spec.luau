@@ -25,8 +25,8 @@ local t = require("@tests/lib/t")
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", "")) .. "/"
 
 local FX = ".cache/c0371-check-paths/"
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 local function put(rel: string, text: string)
 	fs.writeDir(string.match(FX .. rel, "^(.*)/[^/]+$") :: string)
 	fs.writeFile(FX .. rel, text)
@@ -48,10 +48,10 @@ local function findings(home: string, touched: { string }, check: string): { str
 		table.insert(lines, "- `" .. p .. "`")
 	end
 	put(
-		`{home}/.tracker/issues/c0001/c0001.md`,
+		`.trackers/{home}/issues/c0001/c0001.md`,
 		`---\nid: c0001\n---\n### Touched modules\n{table.concat(lines, "\n")}\n\n## Next\n`
 	)
-	put(`{home}/.tracker/issues/c0001/check.sh`, check)
+	put(`.trackers/{home}/issues/c0001/check.sh`, check)
 	local bad = scanner.scan(FX, function(_text: string): boolean
 		return false
 	end).bad
@@ -65,7 +65,7 @@ end
 -- the findings of one check.sh in a home with a given Touched list; `check` uses [=[ … ]=] strings (no escapes)
 local ROOT = "the repository root"
 local function bad(home: string, path: string, where: string?): string
-	return `{home}/.tracker/issues/c0001/check.sh: {path} (from {where or home})`
+	return `.trackers/{home}/issues/c0001/check.sh: {path} (from {where or home})`
 end
 local HAS = [=[
 has() {

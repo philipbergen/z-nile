@@ -85,7 +85,7 @@ usage: ./zn <command> ...
                                                 change them; exits 1 when anything does (read-only)
   check <id>                                    run an item's check.sh (a raft runs its own)
   renumber <old|item directory> [<new>]         step an id (conflict resolution), or one copy of a duplicated id;
-                                                <new> defaults to the next free number (z-nile/next, by one)
+                                                <new> defaults to the next free number (.trackers/next, by one)
   audit                                         check the whole tracker tree: duplicates, documents, the counter
   compact [--force]                             renumber every item from 0001 (a fresh worktree on origin/main)
   remap                                         bring a branch from before a compaction onto the new ids
@@ -818,9 +818,19 @@ local function localIds(space: string): { string }
 end
 
 local function localCounters(): idsLib.Counters?
-	-- the local copy of the live counter: z-nile/next, or tracker/next in a tree from before origin moved it (c0114)
-	local file = if fs.isFile(idsLib.FILE) then idsLib.FILE else idsLib.OLD_FILE
-	return if fs.isFile(file) then idsLib.parse(fs.readFile(file)) else nil
+	-- the local copy of the live counter: .trackers/next, else the first legacy counter that parses (z-nile/next, tracker/next)
+	if fs.isFile(idsLib.FILE) then
+		return idsLib.parse(fs.readFile(idsLib.FILE))
+	end
+	for _, legacy in idsLib.LEGACY_COUNTERS do
+		if fs.isFile(legacy) then
+			local parsed = idsLib.parse(fs.readFile(legacy))
+			if parsed then
+				return parsed
+			end
+		end
+	end
+	return nil
 end
 
 -- The next number of `space` from origin's live counter `counter` (as `read` returns it; publish passes it: z-nile/next,
@@ -3070,6 +3080,9 @@ local function c0120Move(): string?
 	local best, pinned = -1, nil
 	for _, dir in
 		{
+			".trackers/z-nile/issues/c0120",
+			".trackers/z-nile/issues/active/c0120",
+			".trackers/z-nile/issues/done/c0120",
 			"z-nile/.tracker/issues/c0120",
 			"z-nile/.tracker/issues/active/c0120",
 			"z-nile/.tracker/issues/done/c0120",
@@ -3141,8 +3154,8 @@ local FREEZES: { Freeze } = {
 			["proto-c0121"] = true,
 			["impl-c0120"] = true,
 		},
-		-- the old layout it moved and the new home (AC16: `./zn busy tracker src tests`; its spec asks about pickman/.tracker)
-		paths = { "tracker", "src", "tests", "pickman" },
+		-- the old layout it moved and the new home (AC16: `./zn busy tracker src tests`; its spec asks about .trackers/pickman)
+		paths = { "tracker", "src", "tests", "pickman", ".trackers/pickman" },
 		pinned = c0120Move,
 		history = true,
 	},
@@ -3752,7 +3765,7 @@ function cmd.compact(_: { string }, opts: { [string]: { string } })
 	local busy = compactLib.busyRefs(sh.git({ "branch", "--show-current" }))
 	if #busy > 0 and not opts["--force"] then
 		fail(
-			`compact: these branches change a project root (tracker/, z-nile/.tracker/, ...) or tests/acceptance/: {table.concat(
+			`compact: these branches change a project root (.trackers/<project>/, ...) or tests/acceptance/: {table.concat(
 				busy,
 				", "
 			)}\n` .. "land or delete them first, or pass --force and run ./zn remap on each"
@@ -3775,9 +3788,11 @@ function cmd.compact(_: { string }, opts: { [string]: { string } })
 		compactLib.apply(map, found)
 	end)
 	fs.writeFile(idsLib.FILE, idsLib.format({ issue = counts.issue + 1, raft = counts.raft + 1 }, phrase()))
-	-- a compaction before origin moved the counter moves it too: the old file becomes the tombstone (c0114)
-	if fs.isFile(idsLib.OLD_FILE) and idsLib.parse(fs.readFile(idsLib.OLD_FILE)) then
-		fs.writeFile(idsLib.OLD_FILE, idsLib.TOMBSTONE)
+	-- a compaction before origin moved the counter moves it too: any parseable legacy counter becomes the tombstone (c0114, c0489)
+	for _, legacy in idsLib.LEGACY_COUNTERS do
+		if fs.isFile(legacy) and idsLib.parse(fs.readFile(legacy)) then
+			fs.writeFile(legacy, idsLib.TOMBSTONE)
+		end
 	end
 	fs.writeFile(idsLib.MAP_FILE, idsLib.formatMap(map, `./zn compact, {today()}, from origin/main {base}`))
 	local after = auditErrors(noSkip)
@@ -3873,10 +3888,18 @@ function cmd.remap()
 		else
 			local _, paths = originTree()
 			local live = sh.run("git", { "show", `origin/main:{idsLib.FILE}` })
-			if not live.ok then
-				live = sh.run("git", { "show", `origin/main:{idsLib.OLD_FILE}` }) -- origin has not moved it yet
+			local c = if live.ok then idsLib.parse(live.stdout) else nil
+			if not c then
+				for _, legacy in idsLib.LEGACY_COUNTERS do
+					local prev = sh.run("git", { "show", `origin/main:{legacy}` })
+					if prev.ok then
+						c = idsLib.parse(prev.stdout)
+						if c then
+							break
+						end
+					end
+				end
 			end
-			local c = idsLib.parse(live.stdout)
 			if not c then
 				fail(`remap: origin/main has no usable {idsLib.FILE}`)
 			end
@@ -5170,6 +5193,7 @@ local function promotedChecks(home: string, specs: { string }, runSpecs: boolean
 		"--base-luaurc=.luaurc",
 		"--platform=standard",
 		"--ignore=**/.tracker/**",
+		"--ignore=**/.trackers/**",
 		inHome(home, "tests"),
 	})
 	local args = { "run", "tests/run", "--", "tests/meta/architecture.spec.luau" }
@@ -6204,12 +6228,13 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
 	end
 end
 
--- The raft's project's architecture map (c0120): the path, not the text. A project without one (z-nile) gets a line saying so.
+-- The raft's project's architecture map (c0120, c0489): the path, not the text. A project without one (z-nile) gets a line saying so.
 local function architectureOf(raft: store.Item): string
-	local path = `{raft.root}/architecture.md`
+	local home = projects.folderOf(raft.root)
+	local path = if home then `{home}/architecture.md` else `{raft.root}/architecture.md`
 	return if fs.isFile(path)
 		then `Read \`{path}\` before you change a dependency.`
-		else `({raft.root} has no architecture.md: this project has none)`
+		else `({home or raft.root} has no architecture.md: this project has none)`
 end
 
 -- The project whose current root is `root`, from the working tree's registry; nil when none is.
@@ -6295,7 +6320,9 @@ local function renderPrompt(raft: store.Item): string
 		ISSUES = table.concat(issues, "\n"),
 		SKILLS = table.concat(skills, "\n"),
 		ARCHITECTURE = architectureOf(raft),
-		ARCHITECTURE_PATH = `{raft.root}/architecture.md`,
+		ARCHITECTURE_PATH = if projects.folderOf(raft.root)
+			then `{projects.folderOf(raft.root)}/architecture.md`
+			else `{raft.root}/architecture.md`,
 		RAFT_DOC = raft.doc,
 		RAFT_CHECK = `{raft.dir}/check.sh`,
 		THEME = raftSection(raftDoc, "Theme"),

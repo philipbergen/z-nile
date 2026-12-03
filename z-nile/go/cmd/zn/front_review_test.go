@@ -82,7 +82,7 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 	starts := 0
 	f.d.exec = func(path string, argv, env []string) error { starts++; return nil }
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { starts++; return 0, nil }
-	tr := filepath.Join(hostDir, ".tracker")
+	tr := filepath.Join(hostDir, ".trackers")
 	before := gitOut(t, tr, "for-each-ref")
 	var refused [][]string
 	for _, n := range engineCommands(t) {
@@ -144,7 +144,7 @@ func TestGitLocationVariablesNeverReachTheEngine(t *testing.T) {
 	if gitOut(t, hostDir, "for-each-ref") != hostRefs || gitOut(t, hostDir, "symbolic-ref", "HEAD") != hostHead || gitOut(t, hostDir, "status", "--porcelain") != "" {
 		t.Error("the host's history or tree changed")
 	}
-	if gitOut(t, bare, "rev-list", "--count", "main") != "2" || !strings.Contains(gitOut(t, bare, "show", "main:up/.tracker/issues/f0001/f0001.md"), "rom a hook") {
+	if gitOut(t, bare, "rev-list", "--count", "main") != "2" || !strings.Contains(gitOut(t, bare, "show", "main:.trackers/up/issues/f0001/f0001.md"), "rom a hook") {
 		t.Error("the tracker's main lacks the new ticket")
 	}
 	kept := map[string]bool{"PATH": true, "HOME": true, "ZN_CACHE": true, "ZN_ENGINE_CPU": true, "ZN_TOP": true, "ZN_CWD": true, "ZN_LIVE": true, "ZN_ABSOLUTE_PATHS": true,
@@ -178,14 +178,14 @@ func TestPrintedPathsAreAbsoluteInTheTracker(t *testing.T) {
 	f, hostDir, _, _ := hostWithEngine(t)
 	out := f.step(t, "new", "issue", "f", "paths", "--desc", "x")
 	id := regexp.MustCompile(`(f\d{4})`).FindString(out)
-	work := filepath.Join(hostDir, ".tracker", ".worktree", "zn")
-	if want := filepath.Join(work, "up", ".tracker", "issues", id, id+".md"); strings.TrimSpace(out) != want {
+	work := filepath.Join(hostDir, ".trackers", ".worktree", "zn")
+	if want := filepath.Join(work, ".trackers", "up", "issues", id, id+".md"); strings.TrimSpace(out) != want {
 		t.Errorf("new printed %q, want %q", out, want)
 	}
 	for _, from := range []string{hostDir, filepath.Join(hostDir, "src")} {
 		f.d.cwd = func() (string, error) { return from, nil }
 		got := strings.TrimSpace(f.step(t, "find", id))
-		if want := filepath.Join(work, "up", ".tracker", "issues", id); got != want {
+		if want := filepath.Join(work, ".trackers", "up", "issues", id); got != want {
 			t.Errorf("from %s: find printed %q, want %q", from, got, want)
 		}
 		if _, err := os.Stat(filepath.Join(got, id+".md")); err != nil {
@@ -200,7 +200,7 @@ func TestTheLockIsHeldWhileTheEngineRuns(t *testing.T) {
 	f, hostDir, _, _ := hostWithEngine(t)
 	held := false
 	f.d.exec = func(path string, argv, env []string) error {
-		_, err := host.LockTracker(filepath.Join(hostDir, ".tracker"), 200*time.Millisecond)
+		_, err := host.LockTracker(filepath.Join(hostDir, ".trackers"), 200*time.Millisecond)
 		held = err != nil && strings.Contains(err.Error(), "pid")
 		return nil
 	}
@@ -210,7 +210,7 @@ func TestTheLockIsHeldWhileTheEngineRuns(t *testing.T) {
 	if code := run([]string{"list"}, f.d); code != 0 || !held {
 		t.Errorf("exit %d, lock held during the engine: %v", code, held)
 	}
-	l, err := host.LockTracker(filepath.Join(hostDir, ".tracker"), time.Second)
+	l, err := host.LockTracker(filepath.Join(hostDir, ".trackers"), time.Second)
 	if err != nil {
 		t.Errorf("the lock was not given back: %v", err)
 	} else {
@@ -227,9 +227,9 @@ func TestSeveralProjectsFollowTheFolder(t *testing.T) {
 	gitOut(t, filepath.Dir(other), "clone", "-q", bare, other)
 	reg := filepath.Join(other, "z-nile", "projects.toml")
 	b, _ := os.ReadFile(reg)
-	os.WriteFile(reg, append(b, []byte("\n[[project]]\nname = \"two\"\nroot = \"two/.tracker\"\n")...), 0o644)
-	os.MkdirAll(filepath.Join(other, "two", ".tracker", "issues"), 0o755)
-	os.WriteFile(filepath.Join(other, "two", ".tracker", "issues", ".gitkeep"), nil, 0o644)
+	os.WriteFile(reg, append(b, []byte("\n[[project]]\nname = \"two\"\nroot = \".trackers/two\"\n")...), 0o644)
+	os.MkdirAll(filepath.Join(other, ".trackers", "two", "issues"), 0o755)
+	os.WriteFile(filepath.Join(other, ".trackers", "two", "issues", ".gitkeep"), nil, 0o644)
 	gitOut(t, other, "add", "-A")
 	gitOut(t, other, "commit", "-q", "-m", "two")
 	gitOut(t, other, "push", "-q", "origin", "main")
@@ -245,11 +245,11 @@ func TestSeveralProjectsFollowTheFolder(t *testing.T) {
 	if got := zncwd(); got != "" && got != "unset" {
 		t.Errorf("from the host's src with two projects: ZN_CWD %q", got)
 	}
-	work := filepath.Join(hostDir, ".tracker", ".worktree", "zn")
-	f.d.cwd = func() (string, error) { return filepath.Join(work, "two"), nil }
+	work := filepath.Join(hostDir, ".trackers", ".worktree", "zn")
+	f.d.cwd = func() (string, error) { return filepath.Join(work, ".trackers", "two"), nil }
 	f.step(t, "list")
 	if got := zncwd(); got != "two" {
-		t.Errorf("from the tracker worktree's two/: ZN_CWD %q, want two", got)
+		t.Errorf("from the tracker worktree's .trackers/two/: ZN_CWD %q, want two", got)
 	}
 }
 
@@ -259,8 +259,8 @@ func TestAuditPrintsAbsolutePaths(t *testing.T) {
 	f, hostDir, bare, eng := hostWithEngine(t)
 	other := filepath.Join(resolved(t), "other")
 	gitOut(t, filepath.Dir(other), "clone", "-q", bare, other)
-	os.MkdirAll(filepath.Join(other, "up", ".tracker", "issues", "f0009"), 0o755)
-	os.WriteFile(filepath.Join(other, "up", ".tracker", "issues", "f0009", "f0009.md"), []byte("no front matter\n"), 0o644)
+	os.MkdirAll(filepath.Join(other, ".trackers", "up", "issues", "f0009"), 0o755)
+	os.WriteFile(filepath.Join(other, ".trackers", "up", "issues", "f0009", "f0009.md"), []byte("no front matter\n"), 0o644)
 	gitOut(t, other, "add", "-A")
 	gitOut(t, other, "commit", "-q", "-m", "a broken ticket")
 	gitOut(t, other, "push", "-q", "origin", "main")
@@ -269,7 +269,7 @@ func TestAuditPrintsAbsolutePaths(t *testing.T) {
 	if code := run([]string{"audit"}, f.d); code != 1 || eng.code != 1 {
 		t.Fatalf("audit: exit %d, engine %d: %s%s", code, eng.code, f.out.String(), f.errOut.String())
 	}
-	work := filepath.Join(hostDir, ".tracker", ".worktree", "zn")
+	work := filepath.Join(hostDir, ".trackers", ".worktree", "zn")
 	named := false
 	for _, line := range strings.Split(strings.TrimSpace(f.out.String()), "\n") {
 		if strings.HasPrefix(line, "audit:") {
@@ -279,7 +279,7 @@ func TestAuditPrintsAbsolutePaths(t *testing.T) {
 		if fields := strings.Fields(line); len(fields) < 3 || !strings.HasPrefix(fields[2], work+"/") {
 			t.Errorf("a problem not named by its absolute path in %s: %q", work, line)
 		}
-		named = named || strings.Contains(line, " "+filepath.Join(work, "up", ".tracker", "issues", "f0009"))
+		named = named || strings.Contains(line, " "+filepath.Join(work, ".trackers", "up", "issues", "f0009"))
 	}
 	if !named {
 		t.Errorf("audit did not name the broken ticket: %q", f.out.String())
@@ -339,7 +339,7 @@ func TestTheRegistryIsReadByThePayloadsReader(t *testing.T) {
 	os.MkdirAll(filepath.Join(payloadDir, "bin"), 0o755)
 	os.MkdirAll(filepath.Join(work, "z-nile"), 0o755)
 	argsFile := filepath.Join(dir, "args")
-	os.WriteFile(filepath.Join(payloadDir, "bin", "lune"), []byte("#!/bin/sh\necho \"$@\" > '"+argsFile+"'\nprintf 'up\\tup\\tup/.tracker\\n'\n"), 0o755)
+	os.WriteFile(filepath.Join(payloadDir, "bin", "lune"), []byte("#!/bin/sh\necho \"$@\" > '"+argsFile+"'\nprintf 'up\\tup\\t.trackers/up\\n'\n"), 0o755)
 	homes, err := projectHomes(context.Background(), payloadDir, work, []string{"PATH=/usr/bin:/bin"})
 	if err != nil || len(homes) != 1 || homes[0] != "up" {
 		t.Fatalf("%v %v", homes, err)

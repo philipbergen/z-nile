@@ -36,18 +36,20 @@ local function readAt(f: string): string?
 	return if r.ok then r.stdout else nil
 end
 
--- every item id whose folder is under z-nile/.tracker in the tree at `base`
+-- every item id whose folder is under z-nile's root in the tree at `base`
 local function movedIds(given: string): { [string]: boolean }
-	-- c0120 override: "." is the checkout's top (this spec runs from z-nile/)
+	-- c0120/c0489 override: "." is the checkout's top (this spec runs from z-nile/), and z-nile's root moved to .trackers/z-nile
 	local base = if given == "." then TOP else given
 	local moved: { [string]: boolean } = {}
-	for _, kind in { "issues", "rafts" } do
-		for _, state in { "", "active/", "done/" } do
-			local dir = `{base}/z-nile/.tracker/{kind}/{state}`
-			if fs.isDir(dir) then
-				for _, id in fs.readDir(dir) do
-					if string.match(id, "^[fdcR]%d%d%d%d$") then
-						moved[id] = true
+	for _, root in { ".trackers/z-nile", "z-nile/.tracker" } do
+		for _, kind in { "issues", "rafts" } do
+			for _, state in { "", "active/", "done/" } do
+				local dir = `{base}/{root}/{kind}/{state}`
+				if fs.isDir(dir) then
+					for _, id in fs.readDir(dir) do
+						if string.match(id, "^[fdcR]%d%d%d%d$") then
+							moved[id] = true
+						end
 					end
 				end
 			end

@@ -19,7 +19,7 @@ fs.writeDir(`{base}/z-nile`) -- c0114: a tree without the registry refuses
 fs.writeFile(`{base}/z-nile/projects.toml`, fs.readFile(`{root}/z-nile/projects.toml`))
 
 -- the game's root (c0120: tracker/ is retired; pickman's items are in pickman/.tracker)
-local R = "pickman/.tracker"
+local R = ".trackers/pickman"
 
 -- legacy document names are built from parts: the guard spec rejects literal ones
 local function legacy(id: string, slug: string): string

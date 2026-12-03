@@ -153,7 +153,7 @@ end
 local KEY = [[
 use strict; use File::Find; use Time::HiRes qw(lstat); use Digest::SHA qw(sha1_hex);
 my $root = shift; chdir $root or die "trackerfix: cannot enter $root: $!\n";
-my %skip = map { $_ => 1 } qw(. .. .tracker next compaction.txt tests .cache);
+my %skip = map { $_ => 1 } qw(. .. .tracker next compaction.txt watch-passed tests .cache);
 my @rows;
 my $wanted = sub { my @s = lstat($_) or return; push @rows, join("\0", $_, $s[2], $s[7], $s[9]) };
 for my $top ("zn", "scripts") { find({ wanted => $wanted, no_chdir => 1 }, $top) if -e $top || -l $top }

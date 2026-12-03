@@ -283,7 +283,7 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
       <span class="tag">Goals</span>
       <h3>An app for everything but code</h3>
       <p>An optional rich app is meant to show tickets, rafts (bundles of tickets delivered together), approvals and who is working on what, so that the only thing you ever read as text is code. <span class="pill">planned</span></p>
-      <p>A clickable mockup exists: <a href=".tracker/issues/f0425/mockup/index.html">open the app mockup</a> (ticket f0425). It is a picture of the plan, not a working app.</p>
+      <p>A clickable mockup exists: <a href="../.trackers/z-nile/issues/f0425/mockup/index.html">open the app mockup</a> (ticket f0425). It is a picture of the plan, not a working app.</p>
     </div>
   </div>
 </section>
@@ -409,7 +409,7 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
   <ul class="nouns">
     <li><b>Ticket</b><span>A unit of intent. A feature (<code>f</code>), a defect (<code>d</code>) or a chore (<code>c</code>), each with a number such as <code>c0436</code>. Kept as a folder of Markdown files in git.</span></li>
     <li><b>Raft</b><span>A bundle of tickets delivered together, and z-nile's name for one bundle. A unit of delivery: a stack of tickets with one layer each, delivered together and landed in one merge (<code>R0010</code>). A ticket in no raft can be worked on its own; making the light path automatic for easy tickets is <span class="pill">planned</span></span></li>
-    <li><b>Tributary</b><span>A theme that groups rafts and tickets, such as <em>worker</em> or <em>fast-gate</em>. The list lives in <code>z-nile/.tracker/tributaries.toml</code> and <code>./zn list</code> can show one.</span></li>
+    <li><b>Tributary</b><span>A theme that groups rafts and tickets, such as <em>worker</em> or <em>fast-gate</em>. The list lives in <code>.trackers/z-nile/tributaries.toml</code> and <code>./zn list</code> can show one.</span></li>
     <li><b>Worker</b><span>An AI CLI session that asks <code>./zn work next</code> for one action, does it and asks again. Several workers, from different vendors, are meant to pull whatever activity each can deliver from one queue. Today a person starts each worker. <span class="pill">planned</span> for the pull-by-activity queue across vendors.</span></li>
     <li><b>Risk level</b><span><code>easy</code>, <code>normal</code> or <code>risky</code>, chosen at design. It sets the most review rounds allowed and which model size does each activity. The sizes are the aliases <code>xlight</code>, <code>light</code>, <code>heavy</code> and <code>ultra</code>; a CLI may define only some of them. <code>./zn model</code> and <code>./zn rounds</code> read them. The repository's <code>.models.toml</code> does not define the four aliases yet. <span class="pill">planned</span></span></li>
     <li><b>Guess</b><span>A worker never waits. It records a guess (<code>./zn guess</code>) and goes on. Guesses are listed with <code>./zn guesses</code>, and unapproved guesses never reach main. A worker never guesses a scope cut.</span></li>
@@ -468,7 +468,7 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
   </div>
   <div class="tree">
     <ul>
-      <li><code>&lt;project&gt;/.tracker/</code><span>The tickets and rafts of each project: <code>issues/</code> and <code>rafts/</code>, with <code>active/</code> and <code>done/</code> beside them. z-nile's own are in <code>z-nile/.tracker/</code>, with <code>tributaries.toml</code>.</span></li>
+      <li><code>.trackers/&lt;project&gt;/</code><span>The tickets and rafts of each project: <code>issues/</code> and <code>rafts/</code>, with <code>active/</code> and <code>done/</code> beside them. z-nile's own are in <code>.trackers/z-nile/</code>, with <code>tributaries.toml</code>.</span></li>
       <li><code>z-nile/skills/</code><span>The rules each step follows, as <code>SKILL.md</code> plus a <code>lessons/</code> folder. Each project's own skills are in <code>&lt;project&gt;/skills/</code>.</span></li>
       <li><code>z-nile/engine/</code><span>The code behind <code>./zn</code>. Strict Luau on Lune.</span></li>
       <li><code>z-nile/go/</code><span>The live layer daemon, in Go.</span></li>
@@ -478,11 +478,11 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
       <li><code>AGENTS.md</code><span>The rules every AI CLI reads first, and the table of which skill to read when.</span></li>
       <li><code>z-nile/README.md</code><span>The reference text: the current map of every part.</span></li>
     </ul>
-    <p class="muted">See the <a href=".tracker/issues/f0425/mockup/index.html">app mockup</a> for how the tracker may look as an app. <span class="pill">planned</span></p>
+    <p class="muted">See the <a href="../.trackers/z-nile/issues/f0425/mockup/index.html">app mockup</a> for how the tracker may look as an app. <span class="pill">planned</span></p>
   </div>
 </section>
 
-<footer>Written from <code>z-nile/README.md</code>, <code>AGENTS.md</code>, the skills in <code>z-nile/skills/</code>, <code>./zn help</code>, <code>.models.toml</code>, <code>z-nile/.tracker/tributaries.toml</code> and the tickets named above. The reference text stays in <code>z-nile/README.md</code>.</footer>
+<footer>Written from <code>z-nile/README.md</code>, <code>AGENTS.md</code>, the skills in <code>z-nile/skills/</code>, <code>./zn help</code>, <code>.models.toml</code>, <code>.trackers/z-nile/tributaries.toml</code> and the tickets named above. The reference text stays in <code>z-nile/README.md</code>.</footer>
 
 </div>
 <script>

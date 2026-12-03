@@ -56,14 +56,14 @@ return t.spec("a stale pass is reported by the kick and the board", function(it)
 	)
 
 	it("newer means a commit that changes something outside the tracker folders", function()
-		local roots = { "z-nile/.tracker", "pickman/.tracker" }
+		local roots = { ".trackers/z-nile", ".trackers/pickman" }
 		local function under(path: string): boolean
 			for _, r in roots do
 				if string.sub(path, 1, #r + 1) == r .. "/" then
 					return true
 				end
 			end
-			return path == "z-nile/next"
+			return path == ".trackers/next"
 		end
 		-- newest first; a commit opens with a line of char(1) and its committer time
 		local function log(...: any): string
@@ -74,17 +74,17 @@ return t.spec("a stale pass is reported by the kick and the board", function(it)
 			return out
 		end
 		local onlyTracker = log(
-			{ at = 300, paths = { "z-nile/.tracker/issues/c1/c1.md", "z-nile/next" } },
-			{ at = 200, paths = { "pickman/.tracker/x.md" } }
+			{ at = 300, paths = { ".trackers/z-nile/issues/c1/c1.md", ".trackers/next" } },
+			{ at = 200, paths = { ".trackers/pickman/x.md" } }
 		)
 		t.expect(watch.newestSource(onlyTracker, under)).toBe(nil)
-		local withSource = log({ at = 400, paths = { "z-nile/lib/a.luau", "z-nile/.tracker/x.md" } })
+		local withSource = log({ at = 400, paths = { "z-nile/lib/a.luau", ".trackers/z-nile/x.md" } })
 		t.expect(watch.newestSource(withSource .. onlyTracker, under)).toBe(400)
 		-- the newest commit with a source path, not the first or the oldest
 		t.expect(
 			watch.newestSource(
 				log(
-					{ at = 300, paths = { "z-nile/.tracker/x.md" } },
+					{ at = 300, paths = { ".trackers/z-nile/x.md" } },
 					{ at = 250, paths = { "README.md" } },
 					{ at = 100, paths = { "z-nile/lib/a.luau" } }
 				),
@@ -128,7 +128,7 @@ return t.spec("a stale pass is reported by the kick and the board", function(it)
 			t.expect(watchcmd.noPassLine(dir)).toBe(nil)
 			-- the pass commit is the newest commit now: the range after it is empty
 			commit(
-				{ ["z-nile/watch-passed"] = "x\n" },
+				{ [".trackers/watch-passed"] = "x\n" },
 				"watch-net: the suite passed",
 				PASSED,
 				PASSED - 3 * DAY
@@ -137,9 +137,9 @@ return t.spec("a stale pass is reported by the kick and the board", function(it)
 			-- three days of tracker-only commits (captures, approvals, the counter): not newer
 			for day = 1, 3 do
 				commit({
-					[`z-nile/.tracker/issues/c{day}/c{day}.md`] = `day {day}\n`,
-					["pickman/.tracker/backlog.md"] = `day {day}\n`,
-					["z-nile/next"] = `issue {day} fixture\n`,
+					[`.trackers/z-nile/issues/c{day}/c{day}.md`] = `day {day}\n`,
+					[".trackers/pickman/backlog.md"] = `day {day}\n`,
+					[".trackers/next"] = `issue {day} fixture\n`,
 				}, `tracker day {day}`, PASSED + day * DAY)
 			end
 			t.expect(watchcmd.noPassLine(dir)).toBe(nil)

@@ -143,7 +143,7 @@ return t.spec("f0208 place", function(it)
 	end)
 
 	it("portal's architecture map declares the play buttons and the edge Play -> Card", function()
-		local md = fs.readFile(".tracker/architecture.md")
+		local md = fs.readFile("architecture.md")
 		t.expect(string.find(md, "### Play buttons (f0208)", 1, true) ~= nil).toBe(true)
 		local block = string.match(md, "```deps\n(.-)```") or ""
 		local edges = {}
@@ -161,6 +161,6 @@ return t.spec("f0208 place", function(it)
 		t.expect(err).toBe(nil)
 		local key = "portal/tests/" .. "acceptance/" .. renamed.id("f0208") .. "/place.spec.luau"
 		local list = (inputs :: any)[key] or {}
-		t.expect(table.find(list, "portal/.tracker/architecture.md") ~= nil).toBe(true)
+		t.expect(table.find(list, "portal/architecture.md") ~= nil).toBe(true)
 	end)
 end)

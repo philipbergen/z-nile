@@ -72,29 +72,29 @@ return t.spec("d0331 layer 1 is judged against where it left main", function(it)
 	it("sets up a two-ticket raft, started, behind a local github-shaped origin", function()
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
-			["pickman/.tracker/rafts/R0010/R0010.md"] = raftDoc(
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+			[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc(
 				"R0010",
 				"stack",
 				"c0010, c0020",
 				"c0010\nc0020"
 			),
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010"),
-			["pickman/.tracker/issues/c0020/c0020.md"] = issue("c0020", "beta", "R0010"),
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010"),
+			[".trackers/pickman/issues/c0020/c0020.md"] = issue("c0020", "beta", "R0010"),
 		}
 		for _, dir in
 			{
-				"pickman/.tracker/rafts/R0010",
-				"pickman/.tracker/issues/c0010",
-				"pickman/.tracker/issues/c0020",
+				".trackers/pickman/rafts/R0010",
+				".trackers/pickman/issues/c0010",
+				".trackers/pickman/issues/c0020",
 			}
 		do
 			seed[`{dir}/check.sh`] = CHECK
 		end
-		seed["pickman/.tracker/issues/c0010/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0010/acceptance/.gitkeep"] = ""
 		-- a source both sides have: main changes it in AC1, so a diff against main's tip would name it (r2)
 		seed["pickman/src/shared.luau"] = "shared\n"
-		seed["pickman/.tracker/issues/c0020/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0020/acceptance/.gitkeep"] = ""
 		f = trackerfix.new("d0331-layer-one-github.com", seed)
 		local bin = `{f.base}/bin`
 		fs.writeDir(bin)
@@ -111,7 +111,7 @@ return t.spec("d0331 layer 1 is judged against where it left main", function(it)
 		write(wt, "pickman/src/alpha.luau", "alpha\n")
 		write(
 			wt,
-			"pickman/.tracker/rafts/active/R0010/final-review-001.md",
+			".trackers/pickman/rafts/active/R0010/final-review-001.md",
 			"# Final Review 001\n\nVerdict: approve\n"
 		)
 		git(wt, { "add", "-A" })
@@ -141,7 +141,7 @@ return t.spec("d0331 layer 1 is judged against where it left main", function(it)
 			t.expect(has(files, "pickman/src/alpha.luau")).toBe(true)
 			t.expect(has(files, "moved1.luau")).toBe(false)
 			t.expect(has(files, "shared.luau")).toBe(false)
-			local watch = fs.readFile(`{wt}/pickman/.tracker/issues/active/c0010/acceptance/watch.txt`)
+			local watch = fs.readFile(`{wt}/.trackers/pickman/issues/active/c0010/acceptance/watch.txt`)
 			t.expect(has(watch, "pickman/src/alpha.luau")).toBe(true)
 			t.expect(has(watch, "moved1.luau")).toBe(false)
 			-- a file main changed and the layer has is not the layer's own either (the watch keeps only files

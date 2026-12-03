@@ -6,16 +6,16 @@ local layergit = require("@znile/engine/layergit")
 local t = require("@tests/lib/t")
 local trace = require("@znile/engine/trace")
 
-local RAFT = "pickman/.tracker/rafts/active/R0010"
-local DOC = "pickman/.tracker/issues/active/c0010/c0010.md"
-local ROW = "pickman/.tracker/issues/active/c0010/spend.d/host-1234abcd.tsv"
+local RAFT = ".trackers/pickman/rafts/active/R0010"
+local DOC = ".trackers/pickman/issues/active/c0010/c0010.md"
+local ROW = ".trackers/pickman/issues/active/c0010/spend.d/host-1234abcd.tsv"
 
 local issues: { trace.IssueDoc } = {
 	{
 		id = "c0010",
 		docPath = DOC,
-		checkPath = "pickman/.tracker/issues/active/c0010/check.sh",
-		dirPath = "pickman/.tracker/issues/active/c0010",
+		checkPath = ".trackers/pickman/issues/active/c0010/check.sh",
+		dirPath = ".trackers/pickman/issues/active/c0010",
 		home = "pickman",
 		capturedText = "",
 		docText = "",
@@ -53,7 +53,8 @@ end
 return t.spec("d0333 a commit after finish keeps the layer finished", function(it)
 	it("AC1: the post-finish rule takes the raft's own spend.md", function()
 		t.expect(layergit.isPostFinishPath(`{RAFT}/spend.md`, "R0010")).toBe(true)
-		t.expect(layergit.isPostFinishPath("z-nile/.tracker/rafts/active/R0102/spend.md", "R0102")).toBe(true)
+		t.expect(layergit.isPostFinishPath(".trackers/z-nile/rafts/active/R0102/spend.md", "R0102"))
+			.toBe(true)
 		-- what it took before, it still takes
 		t.expect(layergit.isPostFinishPath(`{RAFT}/trace.md`, "R0010")).toBe(true)
 		t.expect(layergit.isPostFinishPath(`{RAFT}/final-review-001.md`, "R0010")).toBe(true)
@@ -62,20 +63,20 @@ return t.spec("d0333 a commit after finish keeps the layer finished", function(i
 
 	it("AC1: the post-finish rule takes no other new path", function()
 		-- another raft's snapshot, a snapshot outside active/, and a file that only ends like one
-		t.expect(layergit.isPostFinishPath("pickman/.tracker/rafts/active/R0020/spend.md", "R0010"))
+		t.expect(layergit.isPostFinishPath(".trackers/pickman/rafts/active/R0020/spend.md", "R0010"))
 			.toBe(false)
-		t.expect(layergit.isPostFinishPath("pickman/.tracker/rafts/R0010/spend.md", "R0010")).toBe(false)
+		t.expect(layergit.isPostFinishPath(".trackers/pickman/rafts/R0010/spend.md", "R0010")).toBe(false)
 		t.expect(layergit.isPostFinishPath(`{RAFT}/notes/spend.md`, "R0010")).toBe(false)
 		t.expect(layergit.isPostFinishPath(`{RAFT}/xspend.md`, "R0010")).toBe(false)
 		t.expect(layergit.isPostFinishPath(`{RAFT}/spend.md.bak`, "R0010")).toBe(false)
-		t.expect(layergit.isPostFinishPath("pickman/.tracker/issues/active/c0010/spend.md", "R0010"))
+		t.expect(layergit.isPostFinishPath(".trackers/pickman/issues/active/c0010/spend.md", "R0010"))
 			.toBe(false)
 		-- code, specs and the other tracker files still unfinish the layer
 		t.expect(layergit.isPostFinishPath("pickman/src/alpha.luau", "R0010")).toBe(false)
 		t.expect(layergit.isPostFinishPath("pickman/tests/unit/alpha.spec.luau", "R0010")).toBe(false)
 		t.expect(layergit.isPostFinishPath(`{RAFT}/notes.md`, "R0010")).toBe(false)
 		t.expect(layergit.isPostFinishPath(`{RAFT}/check.sh`, "R0010")).toBe(false)
-		t.expect(layergit.isPostFinishPath("pickman/.tracker/issues/active/c0010/check.sh", "R0010"))
+		t.expect(layergit.isPostFinishPath(".trackers/pickman/issues/active/c0010/check.sh", "R0010"))
 			.toBe(false)
 	end)
 
@@ -107,8 +108,8 @@ return t.spec("d0333 a commit after finish keeps the layer finished", function(i
 		).toBe(true)
 		t.expect(
 			has(
-				stale({ { `{RAFT}/trace.md`, "pickman/.tracker/rafts/active/R0020/spend.md" } }),
-				"touches non-tracker file pickman/.tracker/rafts/active/R0020/spend.md"
+				stale({ { `{RAFT}/trace.md`, ".trackers/pickman/rafts/active/R0020/spend.md" } }),
+				"touches non-tracker file .trackers/pickman/rafts/active/R0020/spend.md"
 			)
 		).toBe(true)
 		t.expect(has(stale({ { `{RAFT}/trace.md`, `{RAFT}/notes.md`, `{RAFT}/spend.md` } }), "notes.md"))

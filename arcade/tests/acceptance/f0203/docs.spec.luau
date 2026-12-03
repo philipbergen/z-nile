@@ -8,7 +8,7 @@ local t = require("@tests/lib/t")
 local HEADING = "## Input and look cores (f0203)"
 
 local function section(): string?
-	local text = fs.readFile(".tracker/architecture.md")
+	local text = fs.readFile("architecture.md")
 	local s = string.find(text, "\n" .. HEADING .. "\n", 1, true)
 	if s == nil then
 		return nil
@@ -24,7 +24,7 @@ end
 
 return t.spec("f0203 docs", function(it)
 	it("the section exists and comes before the deps block", function()
-		local text = fs.readFile(".tracker/architecture.md")
+		local text = fs.readFile("architecture.md")
 		local at = string.find(text, "\n" .. HEADING .. "\n", 1, true)
 		local deps = string.find(text, "\n## Allowed dependencies\n", 1, true)
 		t.expect(at ~= nil).toBe(true)

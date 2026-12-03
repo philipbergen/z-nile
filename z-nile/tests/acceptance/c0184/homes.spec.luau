@@ -69,16 +69,16 @@ return t.spec("c0184 every project's home is scaffolded", function(it)
 		end
 		put("stylua.toml", 'indent_type = "Tabs"\n')
 		put("selene.toml", 'std = "roblox"\n')
-		put("two/.tracker/architecture.md", "# x\n\n```deps\n# a\n```\n\n```deps\n# b\n```\n")
-		put("open/.tracker/architecture.md", "# x\n\n```deps\n# never closed\n")
+		put("two/architecture.md", "# x\n\n```deps\n# a\n```\n\n```deps\n# b\n```\n")
+		put("open/architecture.md", "# x\n\n```deps\n# never closed\n")
 		local reg = registry(
-			'[[project]]\nname = "two"\nroot = "two/.tracker"\n\n[[project]]\nname = "open"\nroot = "open/.tracker"\n'
+			'[[project]]\nname = "two"\nroot = ".trackers/two"\n\n[[project]]\nname = "open"\nroot = ".trackers/open"\n'
 		)
 		local found = problems(BASE, reg)
 		local text = "\n" .. table.concat(found, "\n") .. "\n"
 		-- only the prefix and the map's path are pinned: the wording is the deps reader's once c0163 lands
-		t.expect(string.find(text, "\ntwo: two/.tracker/architecture.md ", 1, true) ~= nil).toBe(true)
-		t.expect(string.find(text, "\nopen: open/.tracker/architecture.md ", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(text, "\ntwo: two/architecture.md ", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(text, "\nopen: open/architecture.md ", 1, true) ~= nil).toBe(true)
 		fs.removeDir(BASE)
 	end)
 
@@ -89,11 +89,11 @@ return t.spec("c0184 every project's home is scaffolded", function(it)
 				fs.removeDir(BASE)
 			end
 			put("z-nile/projects.toml", "")
-			put("pong/.tracker/issues/active/.gitkeep", "")
+			put(".trackers/pong/issues/active/.gitkeep", "")
 			put("stylua.toml", 'indent_type = "Tabs"\n')
 			put("selene.toml", 'std = "roblox"\n')
 			local reg = registry(
-				'[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n\n[[project]]\nname = "pong"\nroot = "pong/.tracker"\n'
+				'[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n\n[[project]]\nname = "pong"\nroot = ".trackers/pong"\n'
 			)
 			local found, checked = problems(BASE, reg)
 			t.expect(checked).toEqual({ "pong" })
@@ -115,7 +115,7 @@ return t.spec("c0184 every project's home is scaffolded", function(it)
 					"missing tests/meta/architecture.spec.luau",
 					"missing skills/pong-arch/SKILL.md",
 					"missing skills/pong-test/SKILL.md",
-					"missing pong/.tracker/architecture.md",
+					"missing pong/architecture.md",
 				}
 			do
 				t.expect(string.find(text, `\npong: {what}\n`, 1, true) ~= nil).toBe(true)
@@ -160,11 +160,11 @@ return t.spec("c0184 every project's home is scaffolded", function(it)
 		put("ping/tests/meta/architecture.spec.luau", "--!strict\nreturn nil\n")
 		put("ping/skills/ping-arch/SKILL.md", "---\nname: pong-arch\n---\n")
 		put("ping/skills/ping-test/SKILL.md", "---\nname: ping-test\n---\n")
-		put("ping/.tracker/architecture.md", "# x\n")
+		put("ping/architecture.md", "# x\n")
 		process.exec("chmod", { "-x", `{BASE}/ping/check.sh` })
 		t.expect(process.exec("ln", { "-s", `{BASE}/other/src`, `{BASE}/ping/src/link` }).ok).toBe(true)
 		t.expect(process.exec("ln", { "-s", `{BASE}/other/src`, `{BASE}/ping/src/shared/lnk` }).ok).toBe(true)
-		local reg = registry('[[project]]\nname = "ping"\nroot = "ping/.tracker"\n')
+		local reg = registry('[[project]]\nname = "ping"\nroot = ".trackers/ping"\n')
 		local found = problems(BASE, reg)
 		local text = "\n" .. table.concat(found, "\n") .. "\n"
 		for _, what in
@@ -193,7 +193,7 @@ return t.spec("c0184 every project's home is scaffolded", function(it)
 			t.expect(string.find(text, `\nping: {what}\n`, 1, true) ~= nil).toBe(true)
 		end
 		-- the deps-block check stands in for c0163's reader: only its prefix and the map's path are pinned
-		t.expect(string.find(text, "\nping: ping/.tracker/architecture.md", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(text, "\nping: ping/architecture.md", 1, true) ~= nil).toBe(true)
 		t.expect(string.find(text, "tests alias", 1, true) == nil).toBe(true) -- the one alias it has right is not reported
 		t.expect(string.find(text, "selene.toml is not", 1, true) == nil).toBe(true)
 		t.expect(string.find(text, "ping-test", 1, true) == nil).toBe(true)

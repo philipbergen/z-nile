@@ -64,23 +64,23 @@ return t.spec(
 				fs.removeDir(base)
 			end
 			local dir = `{base}/empty`
-			fs.writeDir(`{dir}/z-nile/.tracker/rafts/retired/R0999`)
+			fs.writeDir(`{dir}/.trackers/z-nile/rafts/retired/R0999`)
 			fs.writeFile(
-				`{dir}/z-nile/.tracker/rafts/retired/R0999/R0999.md`,
+				`{dir}/.trackers/z-nile/rafts/retired/R0999/R0999.md`,
 				"---\nid: R0999\nretired: R0998\n---\n"
 			)
-			fs.writeDir(`{dir}/z-nile/.tracker/rafts/R0998`)
-			fs.writeFile(`{dir}/z-nile/.tracker/rafts/R0998/R0998.md`, "---\nid: R0998\n---\n")
+			fs.writeDir(`{dir}/.trackers/z-nile/rafts/R0998`)
+			fs.writeFile(`{dir}/.trackers/z-nile/rafts/R0998/R0998.md`, "---\nid: R0998\n---\n")
 			engine.empty(dir)
-			t.expect(fs.isDir(`{dir}/z-nile/.tracker/rafts/R0998`)).toBe(false)
-			t.expect(fs.isDir(`{dir}/z-nile/.tracker/rafts/retired/R0999`)).toBe(false)
+			t.expect(fs.isDir(`{dir}/.trackers/z-nile/rafts/R0998`)).toBe(false)
+			t.expect(fs.isDir(`{dir}/.trackers/z-nile/rafts/retired/R0999`)).toBe(false)
 		end)
 
 		it("copies a moved, uncommitted item once: at its new place, never also at its old", function()
 			local src = `{base}/moved-src`
-			fs.writeDir(`{src}/z-nile/.tracker/issues/c0001`)
+			fs.writeDir(`{src}/.trackers/z-nile/issues/c0001`)
 			must(process.exec("git", { "init", "-q" }, { cwd = src }), "git init")
-			fs.writeFile(`{src}/z-nile/.tracker/issues/c0001/c0001.md`, "---\nid: c0001\n---\n")
+			fs.writeFile(`{src}/.trackers/z-nile/issues/c0001/c0001.md`, "---\nid: c0001\n---\n")
 			fs.writeFile(`{src}/kept.txt`, "kept\n")
 			fs.writeFile(`{src}/gone.txt`, "gone\n")
 			must(fixture.exec(src, "git", { "add", "-A" }), "git add")
@@ -90,12 +90,12 @@ return t.spec(
 			end
 			must(fixture.exec(src, "git", commit), "git commit")
 			-- as `done` leaves it while its gate runs: moved and deleted, nothing committed
-			fs.writeDir(`{src}/z-nile/.tracker/issues/done`)
+			fs.writeDir(`{src}/.trackers/z-nile/issues/done`)
 			must(
 				fixture.exec(
 					src,
 					"git",
-					{ "mv", "z-nile/.tracker/issues/c0001", "z-nile/.tracker/issues/done/c0001" }
+					{ "mv", ".trackers/z-nile/issues/c0001", ".trackers/z-nile/issues/done/c0001" }
 				),
 				"git mv"
 			)
@@ -103,8 +103,8 @@ return t.spec(
 			fs.writeFile(`{src}/new.txt`, "new\n")
 			local dest = `{base}/moved-dest`
 			copyTree(src, dest)
-			t.expect(fs.isFile(`{dest}/z-nile/.tracker/issues/done/c0001/c0001.md`)).toBe(true)
-			t.expect(fs.isDir(`{dest}/z-nile/.tracker/issues/c0001`)).toBe(false)
+			t.expect(fs.isFile(`{dest}/.trackers/z-nile/issues/done/c0001/c0001.md`)).toBe(true)
+			t.expect(fs.isDir(`{dest}/.trackers/z-nile/issues/c0001`)).toBe(false)
 			t.expect(fs.isFile(`{dest}/gone.txt`)).toBe(false)
 			t.expect(fs.isFile(`{dest}/kept.txt`)).toBe(true)
 			t.expect(fs.isFile(`{dest}/new.txt`)).toBe(true)
@@ -116,11 +116,11 @@ return t.spec(
 			function()
 				copyTree(root, work)
 				-- retire the lowest backlog raft of z-nile's root the way recombine does: the whole folder, retired: <keeper>
-				local rafts = `{work}/z-nile/.tracker/rafts`
+				local rafts = `{work}/.trackers/z-nile/rafts`
 				-- prefer a raft no issue names (what recombine retires); else the lowest
 				local named: { [string]: boolean } = {}
 				for _, state in { "", "active/", "done/" } do
-					local dir = `{work}/z-nile/.tracker/issues/{state}`
+					local dir = `{work}/.trackers/z-nile/issues/{state}`
 					local names: { string } = if fs.isDir(dir) then fs.readDir(dir) else {}
 					for _, name in names do
 						local d = `{dir}{name}/{name}.md`
@@ -153,7 +153,7 @@ return t.spec(
 					fixture.exec(
 						work,
 						"git",
-						{ "mv", `z-nile/.tracker/rafts/{id}`, `z-nile/.tracker/rafts/retired/{id}` }
+						{ "mv", `.trackers/z-nile/rafts/{id}`, `.trackers/z-nile/rafts/retired/{id}` }
 					),
 					"git mv"
 				)
@@ -178,7 +178,7 @@ return t.spec(
 				local audit = fixture.exec(work, "bash", { "scripts/tracker.sh", "audit" })
 				t.expect(string.find(audit.stdout, "audit: 0 errors", 1, true) ~= nil).toBe(true)
 				t.expect(
-					(string.find(audit.stdout, `orphan-raft z-nile/.tracker/rafts/retired/{id}`, 1, true))
+					(string.find(audit.stdout, `orphan-raft .trackers/z-nile/rafts/retired/{id}`, 1, true))
 				)
 					.toBe(nil)
 			end

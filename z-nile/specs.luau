@@ -196,6 +196,20 @@ local function runCommand()
 			end
 		end
 	end
+	local function normalizeRel(path: string): string
+		local parts: { string } = {}
+		for _, seg in string.split(path, "/") do
+			if seg == "" or seg == "." then
+				continue
+			elseif seg == ".." and #parts > 0 and parts[#parts] ~= ".." then
+				table.remove(parts)
+			else
+				table.insert(parts, seg)
+			end
+		end
+		return table.concat(parts, "/")
+	end
+
 	if outFile ~= nil and code == 0 then
 		local recorded: { trace.RecordedSpec } = {}
 		local existingSpecs: { [string]: boolean } = {}
@@ -209,7 +223,7 @@ local function runCommand()
 					end
 				end
 			end
-			local fullPath = prefix .. f
+			local fullPath = normalizeRel(prefix .. f)
 			existingSpecs[fullPath] = true
 			table.insert(recorded, { spec = fullPath, cases = greenCases })
 		end

@@ -1,3 +1,6 @@
+arcade/tests/inputs.tsv
+asteroids/tests/inputs.tsv
+invaders/tests/inputs.tsv
 pickman/.luaurc
 pickman/check.sh
 pickman/default.project.json
@@ -54,6 +57,7 @@ pickman/src/shared/Logic/View/init.luau
 pickman/stylua.toml
 pickman/tests/contract/.gitkeep
 pickman/tests/fixtures/sim/walker.luau
+pickman/tests/inputs.tsv
 pickman/tests/integration/.gitkeep
 pickman/tests/lib/fakeengine.luau
 pickman/tests/lib/place.luau
@@ -64,3 +68,5 @@ pickman/tests/meta/tiers.luau
 pickman/tests/run.luau
 pickman/tests/runtime/lobby/structure.luau
 pickman/tests/runtime/structure.luau
+portal/tests/inputs.tsv
+snake/tests/inputs.tsv

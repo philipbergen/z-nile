@@ -14,8 +14,8 @@ local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 local PATHS = { ".claude/skills", "z-nile/skills", "pickman/skills" }
 local MARK = ".claude/skills/testing/SKILL.md"
 local f: trackerfix.Fixture
@@ -66,8 +66,8 @@ return t.spec("c0115 the freeze ignores the items stacked on c0115", function(it
 		f = trackerfix.new("c0115-busy", {
 			["z-nile/projects.toml"] = REGISTRY,
 			[MARK] = "---\nname: testing\n---\n",
-			["pickman/.tracker/issues/active/.gitkeep"] = "",
-			["pickman/.tracker/rafts/active/.gitkeep"] = "",
+			[".trackers/pickman/issues/active/.gitkeep"] = "",
+			[".trackers/pickman/rafts/active/.gitkeep"] = "",
 		})
 		t.expect(busy(PATHS).stdout).toBe("")
 	end)
@@ -75,21 +75,21 @@ return t.spec("c0115 the freeze ignores the items stacked on c0115", function(it
 	it(
 		"c0115's prep and implementation, the stacked items, branches holding its move and the approved prototypes are ignored",
 		function()
-			branchOff("prep-c0115", "main", "z-nile/.tracker/issues/NOTES-c0115.md")
+			branchOff("prep-c0115", "main", ".trackers/z-nile/issues/NOTES-c0115.md")
 			push("prep-c0115")
 			-- main takes the prep's change as a squash: the prep's own commit never reaches main (013 F1)
 			trackerfix.elsewhere(
 				f,
-				{ ["z-nile/.tracker/issues/NOTES-c0115.md"] = "prep-c0115\n" },
+				{ [".trackers/z-nile/issues/NOTES-c0115.md"] = "prep-c0115\n" },
 				"prep (#1)"
 			)
 			-- the base the implementation is built on, landed on main as a squash too: its commits sit under the move,
 			-- as c0120's do on the real branch (014 F1)
-			branchOff("base-work", "main", "pickman/.tracker/issues/active/base.md")
+			branchOff("base-work", "main", ".trackers/pickman/issues/active/base.md")
 			push("base-work")
 			trackerfix.elsewhere(
 				f,
-				{ ["pickman/.tracker/issues/active/base.md"] = "base-work\n" },
+				{ [".trackers/pickman/issues/active/base.md"] = "base-work\n" },
 				"base (#2)"
 			)
 			fixture.git(f.main, { "pull", "-q", "origin", "main" })
@@ -175,8 +175,8 @@ return t.spec("c0115 the freeze ignores the items stacked on c0115", function(it
 
 	it("an active raft that lists c0115 is ignored; any other raft is listed", function()
 		trackerfix.elsewhere(f, {
-			["z-nile/.tracker/rafts/active/R0099/R0099.md"] = raftDoc("R0099", "c0115, c0113"),
-			["z-nile/.tracker/rafts/active/R0098/R0098.md"] = raftDoc("R0098", "c0116"),
+			[".trackers/z-nile/rafts/active/R0099/R0099.md"] = raftDoc("R0099", "c0115, c0113"),
+			[".trackers/z-nile/rafts/active/R0098/R0098.md"] = raftDoc("R0098", "c0116"),
 		}, "tracker: ready R0098 and R0099")
 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
 		local r = busy(PATHS)
@@ -189,7 +189,7 @@ return t.spec("c0115 the freeze ignores the items stacked on c0115", function(it
 		fixture.git(f.other, { "pull", "-q", "origin", "main" })
 		fixture.git(
 			f.other,
-			{ "rm", "-q", "-r", "z-nile/.tracker/rafts/active/R0098", "z-nile/.tracker/rafts/active/R0099" }
+			{ "rm", "-q", "-r", ".trackers/z-nile/rafts/active/R0098", ".trackers/z-nile/rafts/active/R0099" }
 		)
 		fixture.git(f.other, { "commit", "-qm", "tracker: stop R0098 and R0099" })
 		fixture.git(f.other, { "push", "-q", "origin", "HEAD:main" })
@@ -203,7 +203,7 @@ return t.spec("c0115 the freeze ignores the items stacked on c0115", function(it
 		t.expect(inside.stdout).toBe("")
 		t.expect(has(inside.stderr, "ignored for c0115's freeze: prep-c0116 (stacked on its prep)"))
 			.toBe(true)
-		local mixed = busy({ "z-nile/skills", "z-nile/.tracker" })
+		local mixed = busy({ "z-nile/skills", ".trackers/z-nile" })
 		t.expect(mixed.code).toBe(1)
 		t.expect(has(mixed.stdout, "branch prep-c0116 changes")).toBe(true)
 		t.expect(has(mixed.stdout, "branch impl-c0121 changes")).toBe(true)
@@ -232,12 +232,12 @@ return t.spec("c0115 the freeze ignores the items stacked on c0115", function(it
 			-- implementation: neither is the branch's own, so the move commit stays the one pinned
 			trackerfix.elsewhere(
 				f,
-				{ ["pickman/.tracker/issues/active/body.md"] = "x\n" },
+				{ [".trackers/pickman/issues/active/body.md"] = "x\n" },
 				"chore\n\nc0115: move the skills, later"
 			)
 			trackerfix.elsewhere(
 				f,
-				{ ["pickman/.tracker/issues/active/subject.md"] = "x\n" },
+				{ [".trackers/pickman/issues/active/subject.md"] = "x\n" },
 				"c0115: move the skills (a look-alike on main)"
 			)
 			fixture.git(f.main, { "pull", "-q", "origin", "main" })

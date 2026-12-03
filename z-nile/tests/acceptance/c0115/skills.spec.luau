@@ -54,8 +54,8 @@ return t.spec("c0115 the skill folders and their links", function(it)
 		"every project's folder is <home>/skills, z-nile's first, even in a registry without z-nile",
 		function()
 			local reg = projects.parse(
-				'retired = []\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-					.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+				'retired = []\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+					.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 			)
 			local paths = {}
 			for _, folder in skills.folders(reg :: projects.Registry) do
@@ -63,7 +63,7 @@ return t.spec("c0115 the skill folders and their links", function(it)
 			end
 			t.expect(paths).toEqual({ "z-nile:z-nile/skills", "pickman:pickman/skills" })
 			local solo =
-				projects.parse('retired = []\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n')
+				projects.parse('retired = []\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n')
 			local only = {}
 			for _, folder in skills.folders(solo :: projects.Registry) do
 				table.insert(only, folder.path)

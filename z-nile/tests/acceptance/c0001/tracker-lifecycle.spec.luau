@@ -82,8 +82,8 @@ return t.spec("tracker lifecycle", function(it)
 			"scripts",
 			"z-nile",
 			":(exclude)z-nile/.tracker",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
 			if fs.isFile(`{root}/{path}`) then
@@ -95,7 +95,7 @@ return t.spec("tracker lifecycle", function(it)
 			end
 		end
 		-- start from an empty tracker so ids are predictable regardless of the real backlog
-		-- c0114 override: every project root is emptied, and the counter moved to z-nile/next
+		-- c0114 override: every project root is emptied, and the counter moved to .trackers/next
 		engine.empty(dir)
 		-- c0120 override: engine.REGISTRY's layout keeps pickman's items in pickman/.tracker and its home (specs, promoted
 		-- specs) in pickman/; every path below names that root and home
@@ -103,13 +103,13 @@ return t.spec("tracker lifecycle", function(it)
 		git({ "commit", "-qm", "empty tracker", "--allow-empty" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(must(tr({ "new", "issue", "f", "alpha", "--project", "pickman" }), "new f"))
-			.toBe("pickman/.tracker/issues/f0010/f0010.md")
+			.toBe(".trackers/pickman/issues/f0010/f0010.md")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(must(tr({ "new", "issue", "d", "beta", "--project", "pickman" }), "new d"))
-			.toBe("pickman/.tracker/issues/d0020/d0020.md")
+			.toBe(".trackers/pickman/issues/d0020/d0020.md")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(must(tr({ "new", "issue", "f", "gamma", "--project", "pickman" }), "new f"))
-			.toBe("pickman/.tracker/issues/f0030/f0030.md")
+			.toBe(".trackers/pickman/issues/f0030/f0030.md")
 	end)
 
 	it("rejects a raft that mixes types", function()
@@ -126,14 +126,14 @@ return t.spec("tracker lifecycle", function(it)
 				"new raft"
 			)
 		)
-			.toBe("pickman/.tracker/rafts/R0010/R0010.md")
+			.toBe(".trackers/pickman/rafts/R0010/R0010.md")
 		must(tr({ "renumber", "f0030", "f0031" }), "renumber")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local raftDoc = read("pickman/.tracker/rafts/R0010/R0010.md")
+		local raftDoc = read(".trackers/pickman/rafts/R0010/R0010.md")
 		t.expect(string.find(raftDoc, "f0031", 1, true) ~= nil).toBe(true)
 		t.expect((string.find(raftDoc, "f0030", 1, true))).toBe(nil)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isFile(`{dir}/pickman/.tracker/issues/f0031/f0031.md`)).toBe(true)
+		t.expect(fs.isFile(`{dir}/.trackers/pickman/issues/f0031/f0031.md`)).toBe(true)
 	end)
 
 	it("start refuses issues that are not design: ready", function()
@@ -149,40 +149,40 @@ return t.spec("tracker lifecycle", function(it)
 		for _, doc in
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			{
-				"pickman/.tracker/issues/f0010/f0010.md",
-				"pickman/.tracker/issues/f0031/f0031.md",
-				"pickman/.tracker/rafts/R0010/R0010.md",
+				".trackers/pickman/issues/f0010/f0010.md",
+				".trackers/pickman/issues/f0031/f0031.md",
+				".trackers/pickman/rafts/R0010/R0010.md",
 			}
 		do
 			edit(doc, "design: draft", "design: ready")
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		edit(
-			"pickman/.tracker/issues/f0010/f0010.md",
+			".trackers/pickman/issues/f0010/f0010.md",
 			"### Touched modules\n",
 			"### Touched modules\n- `notes/alpha`\n"
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		edit(
-			"pickman/.tracker/issues/f0031/f0031.md",
+			".trackers/pickman/issues/f0031/f0031.md",
 			"### Touched modules\n",
 			"### Touched modules\n- `notes/gamma`\n"
 		)
 		for _, p in
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			{
-				"pickman/.tracker/issues/f0010/check.sh",
-				"pickman/.tracker/issues/f0031/check.sh",
-				"pickman/.tracker/rafts/R0010/check.sh",
+				".trackers/pickman/issues/f0010/check.sh",
+				".trackers/pickman/issues/f0031/check.sh",
+				".trackers/pickman/rafts/R0010/check.sh",
 			}
 		do
 			write(p, TRIVIAL_CHECK)
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		fs.writeDir(`{dir}/pickman/.tracker/issues/f0010/acceptance`)
+		fs.writeDir(`{dir}/.trackers/pickman/issues/f0010/acceptance`)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/issues/f0010/acceptance/alpha.spec.luau",
+			".trackers/pickman/issues/f0010/acceptance/alpha.spec.luau",
 			"--!strict\nlocal t = "
 				.. REQ
 				.. '("@tests/lib/t")\n\nreturn t.spec("alpha", function(it)\n\tit("holds", function()\n\t\tt.expect(1).toBe(1)\n\tend)\nend)\n'
@@ -195,10 +195,10 @@ return t.spec("tracker lifecycle", function(it)
 		t.expect(tonumber(git({ "rev-list", "--count", "HEAD" }))).toBe(before + 1)
 		t.expect(git({ "log", "-1", "--format=%s" })).toBe("tracker: start R0010 Demo")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/rafts/active/R0010`)).toBe(true)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/issues/active/f0010`)).toBe(true)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/issues/active/f0031`)).toBe(true)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/issues/d0020`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/rafts/active/R0010`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/issues/active/f0010`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/issues/active/f0031`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/issues/d0020`)).toBe(true)
 	end)
 
 	it("commit records spend whose lines equal the diff, split by Touched modules", function()
@@ -209,9 +209,9 @@ return t.spec("tracker lifecycle", function(it)
 		must(tr({ "commit", "-m", "work", "--issue", "f0010", "--issue", "f0031", "--time", "8" }), "commit")
 		local added = 0
 		for line in
-			-- c0120 override: pickman's files live in pickman/ (its home)
+			-- c0489 override: pickman's tracker root moved to .trackers/pickman
 			string.gmatch(
-				git({ "show", "--numstat", "--format=", "HEAD", "--", ".", ":(exclude)pickman/.tracker" }),
+				git({ "show", "--numstat", "--format=", "HEAD", "--", ".", ":(exclude).trackers/pickman" }),
 				"[^\n]+"
 			)
 		do
@@ -220,7 +220,7 @@ return t.spec("tracker lifecycle", function(it)
 		t.expect(added).toBe(8)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local function measured(id: string): string
-			local folder = `{dir}/pickman/.tracker/issues/active/{id}/spend.d`
+			local folder = `{dir}/.trackers/pickman/issues/active/{id}/spend.d`
 			local names = fs.readDir(folder)
 			table.sort(names)
 			return fs.readFile(`{folder}/{names[#names]}`)
@@ -243,12 +243,12 @@ return t.spec("tracker lifecycle", function(it)
 
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/rafts/active/R0010/final-review-001.md",
+			".trackers/pickman/rafts/active/R0010/final-review-001.md",
 			"# Final Review 001\n\n### F1 [medium] thing\nEvidence: x\n\n### F2 [low] other\nEvidence: y\n\nVerdict: changes\n"
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/rafts/active/R0010/final-refute-001.md",
+			".trackers/pickman/rafts/active/R0010/final-refute-001.md",
 			"- F1: fixed abc: done; consequences: none\n"
 		)
 		local dirty = tr({ "done", "R0010" })
@@ -264,20 +264,20 @@ return t.spec("tracker lifecycle", function(it)
 	it("done rolls back when a promoted acceptance spec fails", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/rafts/active/R0010/final-refute-001.md",
+			".trackers/pickman/rafts/active/R0010/final-refute-001.md",
 			"- F1: fixed abc: done; consequences: none\n- F2: refuted: by design\n"
 		)
-		local raftDoc = "pickman/.tracker/rafts/active/R0010/R0010.md"
+		local raftDoc = ".trackers/pickman/rafts/active/R0010/R0010.md"
 		write(
 			raftDoc,
 			read(raftDoc)
 				.. "\n## Open to the human\n- F2: other. Answer: by design. Decision: accept.\n  Ruled (user, 2026-11-10): accepted.\n"
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local good = read("pickman/.tracker/issues/active/f0010/acceptance/alpha.spec.luau")
+		local good = read(".trackers/pickman/issues/active/f0010/acceptance/alpha.spec.luau")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/issues/active/f0010/acceptance/alpha.spec.luau",
+			".trackers/pickman/issues/active/f0010/acceptance/alpha.spec.luau",
 			(string.gsub(good, "toBe%(1%)", "toBe(2)"))
 		)
 		must(tr({ "commit", "-m", "review 001 answered", "--time", "1" }), "commit")
@@ -295,10 +295,10 @@ return t.spec("tracker lifecycle", function(it)
 		t.expect(git({ "rev-parse", "HEAD" })).toBe(head)
 		t.expect(git({ "status", "--porcelain" })).toBe("")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/rafts/active/R0010`)).toBe(true)
-		t.expect(fs.isFile(`{dir}/pickman/.tracker/issues/active/f0010/acceptance/alpha.spec.luau`))
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/rafts/active/R0010`)).toBe(true)
+		t.expect(fs.isFile(`{dir}/.trackers/pickman/issues/active/f0010/acceptance/alpha.spec.luau`))
 			.toBe(true)
-		write("pickman/.tracker/issues/active/f0010/acceptance/alpha.spec.luau", good)
+		write(".trackers/pickman/issues/active/f0010/acceptance/alpha.spec.luau", good)
 		must(tr({ "commit", "-m", "fix acceptance fixture", "--time", "1" }), "commit")
 		must(tr({ "finish", "f0031" }), "finish the fix")
 		seal.trace(dir, "R0010")
@@ -307,10 +307,10 @@ return t.spec("tracker lifecycle", function(it)
 	it("done promotes acceptance specs and finishes", function()
 		must(tr({ "done", "R0010" }), "done")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/rafts/done/R0010`)).toBe(true)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/issues/done/f0010`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/rafts/done/R0010`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/issues/done/f0010`)).toBe(true)
 		t.expect(fs.isFile(`{dir}/pickman/tests/acceptance/f0010/alpha.spec.luau`)).toBe(true)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/issues/done/f0010/acceptance`)).toBe(false)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/issues/done/f0010/acceptance`)).toBe(false)
 		t.expect(git({ "status", "--porcelain" })).toBe("")
 		t.expect(git({ "log", "-1", "--format=%s" })).toBe("R0010: bind f0010, f0031")
 	end)

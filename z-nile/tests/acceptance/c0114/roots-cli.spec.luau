@@ -12,9 +12,9 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local PREPARED = "prepared-quiet-copper-falcon"
-local Z = "z-nile/.tracker"
+local Z = ".trackers/z-nile"
 -- c0120 override: pickman's items live in pickman/.tracker (its home pickman/), tracker/ is retired
-local P = "pickman/.tracker"
+local P = ".trackers/pickman"
 -- c0120 override: the spec runs from z-nile/, so files of the real checkout are read through its top
 local TOP = engine.TOP
 
@@ -77,10 +77,10 @@ end
 return t.spec("c0114 commands across project roots", function(it)
 	it("sets up items in both roots and a shared counter", function()
 		local seed: { [string]: string } = {
-			-- c0120 override: read through the top; architecture.md moved to pickman's root
+			-- c0489 override: architecture.md moved to pickman/ (its home)
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`), -- ignores every root's prompt.md
-			[`{P}/architecture.md`] = fs.readFile(`{TOP}/{P}/architecture.md`),
-			["z-nile/next"] = "issue 41 a-b-c\nraft 11 a-b-c\n",
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+			[".trackers/next"] = "issue 41 a-b-c\nraft 11 a-b-c\n",
 			--[[ c0120 override: pickman's root ]]
 			[`{P}/issues/f0010/f0010.md`] = doc("f0010", "", "draft", "new-a-b-c"),
 			[`{Z}/issues/c0020/c0020.md`] = doc("c0020", "", "draft", "new-a-b-c"),
@@ -162,12 +162,13 @@ return t.spec("c0114 commands across project roots", function(it)
 			local c = znInOk("z-nile", { "new", "issue", "c", "game-chore", "--project", "pickman" })
 			t.expect(c).toBe(`{P}/issues/c0043/c0043.md`) -- c0120 override: pickman's root
 			-- c0120 override: pickman has a folder now: new issue run below pickman/ files there (it takes 44)
-			local d = znInOk("pickman/.tracker", { "new", "issue", "c", "game-folder" })
+			local d = znInOk(".trackers/pickman", { "new", "issue", "c", "game-folder" })
 			t.expect(d).toBe(`{P}/issues/c0044/c0044.md`)
 			t.expect(onOrigin(`{P}/issues/c0044/c0044.md`)).toBe(true)
 			-- one counter: four issues in two projects took 41 to 44, and origin's counter says 45 next
 			-- c0120 override: 45, not 44, after the pickman folder case
-			t.expect(string.match(originText("z-nile/next"), "^issue 45 %S+\nraft 11 %S+$") ~= nil).toBe(true)
+			t.expect(string.match(originText(".trackers/next"), "^issue 45 %S+\nraft 11 %S+$") ~= nil)
+				.toBe(true)
 			t.expect(onOrigin("tracker/next")).toBe(false) -- the fixture has no tombstone, and nothing writes one
 			refused({ "new", "issue", "c", "nowhere", "--project", "nope" }, "--project nope: not a project")
 		end
@@ -182,7 +183,7 @@ return t.spec("c0114 commands across project roots", function(it)
 			)
 			refused(
 				{ "new", "raft", "chore", "tools", "c0020", "--single", "--project", "pickman" },
-				"the raft is made in pickman/.tracker: c0020 is in z-nile/.tracker" -- c0120 override: pickman's root
+				"the raft is made in .trackers/pickman: c0020 is in .trackers/z-nile" -- c0489 override: unified roots
 			)
 			local r = znInOk("z-nile", { "new", "raft", "chore", "tools", "c0020", "--single" })
 			t.expect(r).toBe(`{Z}/rafts/R0011/R0011.md`)
@@ -334,7 +335,8 @@ return t.spec("c0114 commands across project roots", function(it)
 		t.expect(onOrigin(`{Z}/rafts/R0010/R0010.md`)).toBe(false)
 		-- the own path follows the move inside z-nile's root, never doubled (`z-nile/.z-nile/...`)
 		local moved = originText(`{Z}/issues/active/c0030/check.sh`)
-		t.expect(moved).toBe((string.gsub(before, "%.tracker/issues/c0030", ".tracker/issues/active/c0030")))
+		t.expect(moved)
+			.toBe((string.gsub(before, "%.trackers/z%-nile/issues/c0030", ".trackers/z-nile/issues/active/c0030")))
 		t.expect(has(moved, "z-nile/.z-nile")).toBe(false)
 		local prompt = `{f.main}/{Z}/rafts/active/R0010/prompt.md`
 		t.expect(fs.isFile(prompt)).toBe(true)
@@ -359,7 +361,7 @@ return t.spec("c0114 commands across project roots", function(it)
 		local rwt = trackerfix.trOk(f, f.main, { "worktree", "R0010" })
 		trackerfix.trOk(f, rwt, { "start", "R0010" })
 		local made = trackerfix.trOk(f, rwt, { "new", "issue", "c", "found-late", "--raft", "R0010" })
-		local eid = string.match(made, "^z%-nile/%.tracker/issues/active/(c%d%d%d%d)/c%d%d%d%d%.md$")
+		local eid = string.match(made, "^%.trackers/z%-nile/issues/active/(c%d%d%d%d)/c%d%d%d%d%.md$")
 		t.expect(eid ~= nil).toBe(true)
 		t.expect(trackerfix.trOk(f, rwt, { "find", eid :: string })).toBe(`{Z}/issues/active/{eid}`)
 		-- and naming another project for it is refused, with nothing reserved on origin

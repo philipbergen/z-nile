@@ -208,8 +208,8 @@ return t.spec("idea: challenged before design, and a fallback is the model the r
 
 	it("design refuses an unchallenged idea, accepts it after, and claims an older ticket", function()
 		local f = trackerfix.new("idea-design", {
-			["pickman/.tracker/issues/c0099/c0099.md"] = OLD,
-			["pickman/.tracker/issues/c0099/check.sh"] = "#!/bin/sh\nexit 0\n",
+			[".trackers/pickman/issues/c0099/c0099.md"] = OLD,
+			[".trackers/pickman/issues/c0099/check.sh"] = "#!/bin/sh\nexit 0\n",
 		})
 		local wt = trackerfix.trOk(f, f.main, { "worktree", "idea-design" })
 		trackerfix.trOk(f, wt, { "sync" })
@@ -223,10 +223,10 @@ return t.spec("idea: challenged before design, and a fallback is the model the r
 		t.expect(refused.ok).toBe(false)
 		t.expect(has(refused.stderr, `no idea-review-001.md (the idea was not challenged): ./zn idea {id}`))
 			.toBe(true)
-		local path = `{wt}/pickman/.tracker/issues/{id}/{id}.md`
+		local path = `{wt}/.trackers/pickman/issues/{id}/{id}.md`
 		fs.writeFile(path, (string.gsub(fs.readFile(path), "idea: unchallenged", "idea: challenged", 1)))
 		fs.writeFile(
-			`{wt}/pickman/.tracker/issues/{id}/idea-review-001.md`,
+			`{wt}/.trackers/pickman/issues/{id}/idea-review-001.md`,
 			"# Idea review 001\n\n## Findings\n\nnone\n\n## Verdict\n\napprove\n"
 		)
 		local fixture = require("@tests/lib/fixture")
@@ -370,7 +370,7 @@ fallbacks = []
 			error(`idea failed ({ran.code}): {ran.stderr}{ran.stdout}`, 0)
 		end
 		t.expect(has(ran.stdout, "idea: calls 3")).toBe(true)
-		local dir = `{wt}/pickman/.tracker/issues/{id}`
+		local dir = `{wt}/.trackers/pickman/issues/{id}`
 		local review = fs.readFile(`{dir}/idea-review-001.md`)
 		t.expect(has(review, "- F1: The problem names no person who is blocked.")).toBe(true)
 		t.expect(has(review, "- F2: The solution does not say what stays on the board.")).toBe(true)

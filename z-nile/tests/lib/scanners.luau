@@ -19,10 +19,10 @@ scanners.CASES = {
 	{
 		name = "paths.rewrite",
 		module = "@znile/engine/paths",
-		call = 'm.rewrite(text, { c0001 = "z-nile/.tracker/issues/active/c0001" })',
+		call = 'm.rewrite(text, { c0001 = ".trackers/z-nile/issues/active/c0001" })',
 		witness = {
-			text = "see z-nile/.tracker/issues/c0001/c0001.md",
-			result = "see z-nile/.tracker/issues/active/c0001/c0001.md",
+			text = "see .trackers/z-nile/issues/c0001/c0001.md",
+			result = "see .trackers/z-nile/issues/active/c0001/c0001.md",
 		},
 	},
 	{
@@ -124,7 +124,7 @@ scanners.EXCEPT = {
 -- the scanners' own needles: the strings their loops look for, each fed with every wider character on either side
 scanners.NEEDLES = {
 	"tests/acceptance/c0001",
-	"z-nile/.tracker/issues/c0001",
+	".trackers/z-nile/issues/c0001",
 	"pickman/",
 	".claude/" .. "skills/" .. "testing" .. "/",
 	"the " .. "testing" .. " skill",

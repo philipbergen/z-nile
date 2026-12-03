@@ -18,7 +18,7 @@ local trackerfix = require("@tests/lib/trackerfix")
 local MAIN_NAME = "c0369-approve-main"
 local ID = "c0001"
 local SLUG = "hold"
-local ROOT = "z-nile/.tracker"
+local ROOT = ".trackers/z-nile"
 local ISSUE = `{ROOT}/issues/{ID}`
 local HEAD =
 	'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'

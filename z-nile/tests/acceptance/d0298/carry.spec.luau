@@ -16,7 +16,7 @@ local trackerfix = require("@tests/lib/trackerfix")
 local PREPARED = "prepared-quiet-copper-falcon"
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
-local ISSUES = "pickman/.tracker/issues"
+local ISSUES = ".trackers/pickman/issues"
 
 -- slugs carry no id, so a compaction leaves them as they are and the spec finds each issue by its slug; a done issue
 -- (c0550) reads its acceptance specs from the promoted folder, pickman/tests/acceptance/<id>; c0560 and c0550 keep a
@@ -97,9 +97,9 @@ end
 return t.spec("d0298 an id rewrite carries every approval that held", function(it)
 	it("sets up approved issues that name each other, and one approval that no longer holds", function()
 		local seed: { [string]: string } = {
-			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/*/.tracker/rafts/active/*/prompt.md\n",
-			["pickman/.tracker/architecture.md"] = "# Architecture\n",
-			["z-nile/next"] = "issue 900 quiet-copper-falcon\nraft 900 quiet-copper-falcon\n",
+			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/.trackers/*/rafts/active/*/prompt.md\n",
+			["pickman/architecture.md"] = "# Architecture\n",
+			[".trackers/next"] = "issue 900 quiet-copper-falcon\nraft 900 quiet-copper-falcon\n",
 			[`{ISSUES}/c0510/c0510.md`] = issue("c0510", "alpha", "See c0520."),
 			[`{ISSUES}/c0520/c0520.md`] = issue("c0520", "beta", "Alone."),
 			[`{ISSUES}/c0530/c0530.md`] = issue("c0530", "gamma", "See c0520."),

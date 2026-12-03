@@ -14,11 +14,11 @@ local FAST_PROJECTS = table.concat({
 	"",
 	"[[project]]",
 	'name = "pickman"',
-	'root = "pickman/.tracker"',
+	'root = ".trackers/pickman"',
 	"",
 	"[[project]]",
 	'name = "z-nile"',
-	'root = "z-nile/.tracker"',
+	'root = ".trackers/z-nile"',
 	"",
 }, "\n")
 
@@ -131,7 +131,7 @@ return t.spec("f0472 salvage CLI and --on base cases", function(it)
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 			["z-nile/projects.toml"] = FAST_PROJECTS,
-			["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
 		}
 		local f = trackerfix.new("f0472-salvage-fixture-github.com", seed)
 		-- R0050: c0010, c0011 (raised), c0012 (raised), c0013 (unraised)
@@ -144,18 +144,18 @@ return t.spec("f0472 salvage CLI and --on base cases", function(it)
 			{ id = "c0020", raft = "R0051" },
 		}
 		for _, s in specs do
-			write(f.main, `pickman/.tracker/issues/{s.id}/{s.id}.md`, ticketDoc(s.id, s.raft, ""))
-			write(f.main, `pickman/.tracker/issues/{s.id}/check.sh`, issueCheck(s.id))
-			write(f.main, `pickman/.tracker/issues/{s.id}/acceptance/.gitkeep`, "")
+			write(f.main, `.trackers/pickman/issues/{s.id}/{s.id}.md`, ticketDoc(s.id, s.raft, ""))
+			write(f.main, `.trackers/pickman/issues/{s.id}/check.sh`, issueCheck(s.id))
+			write(f.main, `.trackers/pickman/issues/{s.id}/acceptance/.gitkeep`, "")
 		end
 		write(
 			f.main,
-			"pickman/.tracker/rafts/R0050/R0050.md",
+			".trackers/pickman/rafts/R0050/R0050.md",
 			raftDoc("R0050", { "c0010", "c0011", "c0012", "c0013" })
 		)
-		write(f.main, "pickman/.tracker/rafts/R0050/check.sh", RAFT_CHECK)
-		write(f.main, "pickman/.tracker/rafts/R0051/R0051.md", raftDoc("R0051", { "c0020" }))
-		write(f.main, "pickman/.tracker/rafts/R0051/check.sh", RAFT_CHECK)
+		write(f.main, ".trackers/pickman/rafts/R0050/check.sh", RAFT_CHECK)
+		write(f.main, ".trackers/pickman/rafts/R0051/R0051.md", raftDoc("R0051", { "c0020" }))
+		write(f.main, ".trackers/pickman/rafts/R0051/check.sh", RAFT_CHECK)
 		seal.stamp(f.main, "f0472-salvage-fixture")
 		git(f.main, { "add", "-A" })
 		git(f.main, { "commit", "-qm", "seed R0050 and R0051" })
@@ -202,7 +202,7 @@ return t.spec("f0472 salvage CLI and --on base cases", function(it)
 		end
 		write(
 			wt50,
-			"pickman/.tracker/rafts/active/R0050/final-review-001.md",
+			".trackers/pickman/rafts/active/R0050/final-review-001.md",
 			"# Review 1: R0050 (final mode)\n\nVerdict: changes\nLevel: c0011 normal\nLevel: c0012 risky\n"
 		)
 		git(wt50, { "add", "-A" })
@@ -212,10 +212,10 @@ return t.spec("f0472 salvage CLI and --on base cases", function(it)
 
 		-- create R0052 holding unraised c0010 and c0013 before building R0051 so R0051 sits on current main
 		local wtRaft = mainOk({ "worktree", "raft-r0052" })
-		write(wtRaft, "pickman/.tracker/rafts/R0052/R0052.md", raftDoc("R0052", { "c0010", "c0013" }))
-		write(wtRaft, "pickman/.tracker/rafts/R0052/check.sh", RAFT_CHECK)
+		write(wtRaft, ".trackers/pickman/rafts/R0052/R0052.md", raftDoc("R0052", { "c0010", "c0013" }))
+		write(wtRaft, ".trackers/pickman/rafts/R0052/check.sh", RAFT_CHECK)
 		for _, id in { "c0010", "c0013" } do
-			local p = `{wtRaft}/pickman/.tracker/issues/{id}/{id}.md`
+			local p = `{wtRaft}/.trackers/pickman/issues/{id}/{id}.md`
 			local txt = (string.gsub(fs.readFile(p), "\nraft:[^\n]*\n", "\nraft: R0052\n", 1))
 			if id == "c0013" then
 				txt = (string.gsub(txt, "\ndepends_on:[^\n]*\n", "\ndepends_on: [c0020]\n", 1))

@@ -59,8 +59,8 @@ return t.spec("closing guards", function(it)
 		end
 		local facts: dispatch.Facts = {
 			id = "c0901",
-			folder = "pickman/.tracker/issues/c0901",
-			root = "pickman/.tracker",
+			folder = ".trackers/pickman/issues/c0901",
+			root = ".trackers/pickman",
 			kind = "issue",
 			where = "backlog",
 			status = statusLib.effective(front, "backlog"),

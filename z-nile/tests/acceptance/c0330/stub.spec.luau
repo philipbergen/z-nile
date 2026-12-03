@@ -24,14 +24,14 @@ local function issue(captured: string, doc: string?): trace.IssueDoc
 	local docText = doc or (captured .. "\n## Design\nDo it.\n\n" .. AC)
 	return {
 		id = "c0010",
-		docPath = "pickman/.tracker/issues/active/c0010/c0010.md",
-		checkPath = "pickman/.tracker/issues/active/c0010/check.sh",
-		dirPath = "pickman/.tracker/issues/active/c0010",
+		docPath = ".trackers/pickman/issues/active/c0010/c0010.md",
+		checkPath = ".trackers/pickman/issues/active/c0010/check.sh",
+		dirPath = ".trackers/pickman/issues/active/c0010",
 		home = "pickman",
 		capturedText = captured,
 		docText = docText,
 		checkText = nil,
-		resultsPath = "pickman/.tracker/issues/active/c0010/results.txt",
+		resultsPath = ".trackers/pickman/issues/active/c0010/results.txt",
 		resultsText = "",
 	}
 end
@@ -146,7 +146,7 @@ return t.spec("c0330: trace takes claims from a stub capture's Problem", functio
 			stub.resultsText = trace.renderResults({ { spec = spec, cases = { "computes alpha" } } })
 			local input: trace.CheckInput = {
 				raftId = "R0010",
-				raftDir = "pickman/.tracker/rafts/active/R0010",
+				raftDir = ".trackers/pickman/rafts/active/R0010",
 				tableText = tableText,
 				layers = {
 					{
@@ -168,7 +168,7 @@ return t.spec("c0330: trace takes claims from a stub capture's Problem", functio
 					[stub.docPath] = { lines = trace.splitLines(stub.docText) },
 					[checkPath] = { lines = { "check" } },
 					[spec] = { lines = trace.splitLines(specText) },
-					["pickman/.tracker/rafts/active/R0010/review-001.md"] = {
+					[".trackers/pickman/rafts/active/R0010/review-001.md"] = {
 						lines = { "# Review 001", "Verdict: approve" },
 					},
 				},

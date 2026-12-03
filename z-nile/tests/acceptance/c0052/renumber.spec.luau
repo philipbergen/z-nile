@@ -25,13 +25,13 @@ local function git(cwd: string, args: { string })
 end
 
 -- c0120 override: pickman's items live in pickman/.tracker (tracker/ is retired), here, in `has` and below
--- An item path is relative to pickman/.tracker/ and ends in the id: "issues/c0100", "issues/done/c0300", "rafts/R0120".
+-- An item path is relative to .trackers/pickman/ and ends in the id: "issues/c0100", "issues/done/c0300", "rafts/R0120".
 local function put(base: string, path: string, body: string?)
 	local id = string.match(path, "[^/]+$") :: string
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-	fs.writeDir(`{base}/pickman/.tracker/{path}`)
+	fs.writeDir(`{base}/.trackers/pickman/{path}`)
 	fs.writeFile(
-		`{base}/pickman/.tracker/{path}/{id}.md`,
+		`{base}/.trackers/pickman/{path}/{id}.md`,
 		`---\nid: {id}\ntitle: T\nslug: s\n---\n\n{body or ""}\n`
 	)
 end
@@ -85,7 +85,7 @@ end
 
 local function has(base: string, path: string): boolean
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-	return fs.isFile(`{base}/pickman/.tracker/{path}`)
+	return fs.isFile(`{base}/.trackers/pickman/{path}`)
 end
 
 local function say(s: string, needle: string): boolean
@@ -165,7 +165,7 @@ return t.spec("renumber without <new>", function(it)
 		)
 		t.expect(tracker(base, { "renumber", "f0100" }).ok).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local doc = fs.readFile(`{base}/pickman/.tracker/issues/c0120/c0120.md`)
+		local doc = fs.readFile(`{base}/.trackers/pickman/issues/c0120/c0120.md`)
 		t.expect(say(doc, "blocked by f0151 (not f01000)")).toBe(true)
 	end)
 

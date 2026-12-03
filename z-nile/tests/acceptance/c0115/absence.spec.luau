@@ -109,7 +109,13 @@ local function promotedHome(path: string): boolean
 	return false
 end
 local function live(path: string): boolean
-	if string.find(path, "/.tracker/", 1, true) or starts(path, "tracker/") then
+	if
+		string.find(path, "/.tracker/", 1, true)
+		or starts(path, ".trackers/")
+		or starts(path, "tracker/")
+		or string.match(path, "^[^/]+/architecture%.md$")
+		or string.match(path, "^[^/]+/game%-design%.md$")
+	then
 		return false
 	end
 	if

@@ -60,7 +60,7 @@ if _ac_projects=$(lune run z-nile/roots -- --projects); then
   done < <(printf '%s\n' "$_ac_projects")
 fi
 if [[ -z $_ac_home ]]; then
-  if [[ $_ac_rel == .tracker/* || $_ac_rel == */.tracker/* ]]; then
+  if [[ $_ac_rel == .tracker/* || $_ac_rel == */.tracker/* || $_ac_rel == .trackers/* ]]; then
     echo "ac.sh: $_ac_rel is under no project root that z-nile/roots lists: refusing to guess its home" >&2
     exit 1
   fi

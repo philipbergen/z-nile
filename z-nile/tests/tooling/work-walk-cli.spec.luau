@@ -8,7 +8,7 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local ROOT = "pickman/.tracker"
+local ROOT = ".trackers/pickman"
 local PREPARED = "prepared-quiet-copper-falcon"
 local NEW = "new-amber-otter-marble"
 
@@ -39,7 +39,7 @@ local function setup()
 		[`{ROOT}/rafts/R0120/R0120.md`] = `---\nid: R0120\ntype: chore\ntitle: R0120 raft\nslug: R0120\nsingle: false\nissues: [c0121]\ndesign: ready\ncreated: 2026-11-16\nstatus: {CLAIM}\n---\n\n# R0120\n\n## Order & dependencies\nc0121\n`,
 		[`{ROOT}/issues/c0121/c0121.md`] = item("c0121", "R0120", "", PREPARED, "ready"),
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-		[`{ROOT}/architecture.md`] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+		[`{ROOT}/architecture.md`] = fs.readFile(`{TOP}/pickman/architecture.md`),
 		[`{ROOT}/rafts/R0100/R0100.md`] = raft,
 		[`{ROOT}/issues/c0101/c0101.md`] = item("c0101", "R0100", "c0090", PREPARED, "ready"),
 		[`{ROOT}/issues/c0090/c0090.md`] = item("c0090", "", "", NEW, "draft"),

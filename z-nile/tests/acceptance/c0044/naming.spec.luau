@@ -100,8 +100,8 @@ return t.spec("document naming", function(it)
 			"scripts",
 			"z-nile",
 			":(exclude)z-nile/.tracker",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 			".gitignore",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
@@ -110,15 +110,15 @@ return t.spec("document naming", function(it)
 			end
 		end
 		-- empty tracker
-		-- c0114 override: every project root is emptied, and the counter moved to z-nile/next
+		-- c0114 override: every project root is emptied, and the counter moved to .trackers/next
 		engine.empty(seed)
 
 		local out = must(tr({ "new", "issue", "f", "alpha", "--project", "pickman" }), "new issue")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(out).toBe("pickman/.tracker/issues/f0010/f0010.md")
-		t.expect(fs.isFile(`{seed}/pickman/.tracker/issues/f0010/f0010.md`)).toBe(true)
-		t.expect(fs.isFile(`{seed}/pickman/.tracker/issues/f0010/f0010-alpha.md`)).toBe(false)
-		local doc = read("pickman/.tracker/issues/f0010/f0010.md")
+		t.expect(out).toBe(".trackers/pickman/issues/f0010/f0010.md")
+		t.expect(fs.isFile(`{seed}/.trackers/pickman/issues/f0010/f0010.md`)).toBe(true)
+		t.expect(fs.isFile(`{seed}/.trackers/pickman/issues/f0010/f0010-alpha.md`)).toBe(false)
+		local doc = read(".trackers/pickman/issues/f0010/f0010.md")
 		t.expect(has(doc, "\nslug: alpha\n")).toBe(true)
 		t.expect(has(doc, "\ntitle: Alpha\n")).toBe(true)
 	end)
@@ -127,17 +127,17 @@ return t.spec("document naming", function(it)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local out =
 			must(tr({ "new", "raft", "feature", "demo", "f0010", "--project", "pickman" }), "new raft")
-		t.expect(out).toBe("pickman/.tracker/rafts/R0010/R0010.md")
-		t.expect(fs.isFile(`{seed}/pickman/.tracker/rafts/R0010/R0010-demo.md`)).toBe(false)
-		local doc = read("pickman/.tracker/rafts/R0010/R0010.md")
+		t.expect(out).toBe(".trackers/pickman/rafts/R0010/R0010.md")
+		t.expect(fs.isFile(`{seed}/.trackers/pickman/rafts/R0010/R0010-demo.md`)).toBe(false)
+		local doc = read(".trackers/pickman/rafts/R0010/R0010.md")
 		t.expect(has(doc, "\nslug: demo\n")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(read("pickman/.tracker/issues/f0010/f0010.md"), "\nraft: R0010\n")).toBe(true)
+		t.expect(has(read(".trackers/pickman/issues/f0010/f0010.md"), "\nraft: R0010\n")).toBe(true)
 	end)
 
 	it("new rejects a bad slug and creates nothing", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local before = ids("pickman/.tracker/issues")
+		local before = ids(".trackers/pickman/issues")
 		for _, bad in { "Bad Slug", "a/b", "UPPER", "9lead", "under_score", "" } do
 			local r = tr({ "new", "issue", "f", bad, "--project", "pickman" })
 			if r.ok then
@@ -145,34 +145,35 @@ return t.spec("document naming", function(it)
 			end
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(ids("pickman/.tracker/issues")).toBe(before)
+		t.expect(ids(".trackers/pickman/issues")).toBe(before)
 	end)
 
 	it("find, list, members and start work on the new layout", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		for _, doc in { "pickman/.tracker/issues/f0010/f0010.md", "pickman/.tracker/rafts/R0010/R0010.md" } do
+		for _, doc in { ".trackers/pickman/issues/f0010/f0010.md", ".trackers/pickman/rafts/R0010/R0010.md" } do
 			write(doc, (string.gsub(read(doc), "design: draft", "design: ready")))
 		end
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "fixture" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(must(tr({ "find", "f0010" }), "find")).toBe("pickman/.tracker/issues/f0010")
+		t.expect(must(tr({ "find", "f0010" }), "find")).toBe(".trackers/pickman/issues/f0010")
 		local list = must(tr({ "list" }), "list")
 		t.expect(has(list, "f0010") and has(list, "Alpha")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(must(tr({ "members", "R0010" }), "members"), "pickman/.tracker/issues/f0010")).toBe(true)
+		t.expect(has(must(tr({ "members", "R0010" }), "members"), ".trackers/pickman/issues/f0010"))
+			.toBe(true)
 		must(tr({ "start", "R0010" }), "start")
 		-- the layer name is the raft, the position and the issue
 		t.expect(git({ "branch", "--show-current" })).toBe("R0010/1/f0010")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isFile(`{seed}/pickman/.tracker/rafts/active/R0010/R0010.md`)).toBe(true)
+		t.expect(fs.isFile(`{seed}/.trackers/pickman/rafts/active/R0010/R0010.md`)).toBe(true)
 		t.expect(git({ "log", "-1", "--format=%s" })).toBe("tracker: start R0010 Demo")
 	end)
 
 	it("a document without a slug is an error naming the file", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		must(tr({ "new", "issue", "f", "beta", "--project", "pickman" }), "new beta")
-		local path = "pickman/.tracker/issues/f0020/f0020.md"
+		local path = ".trackers/pickman/issues/f0020/f0020.md"
 		local original = read(path)
 		write(path, (string.gsub(original, "\nslug: beta\n", "\n")))
 		local r = tr({ "find", "f0020" })
@@ -184,27 +185,27 @@ return t.spec("document naming", function(it)
 
 	it("a legacy-named document is an error that points at migrate", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/d0030/d0030-legacy.md", legacy("d0030", "defect", "Legacy"))
+		write(".trackers/pickman/issues/d0030/d0030-legacy.md", legacy("d0030", "defect", "Legacy"))
 		local r = tr({ "find", "d0030" })
 		t.expect(r.ok).toBe(false)
 		t.expect(has(r.stderr, "migrate") and has(r.stderr, "d0030-legacy.md")).toBe(true)
 		-- a legacy name is refused even when the document already carries a slug
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/d0031/d0031-named.md", migrated("d0031", "defect", "Named", "named"))
+		write(".trackers/pickman/issues/d0031/d0031-named.md", migrated("d0031", "defect", "Named", "named"))
 		local named = tr({ "find", "d0031" })
 		t.expect(named.ok).toBe(false)
 		t.expect(has(named.stderr, "migrate") and has(named.stderr, "d0031-named.md")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		fs.removeDir(`{seed}/pickman/.tracker/issues/d0031`)
+		fs.removeDir(`{seed}/.trackers/pickman/issues/d0031`)
 	end)
 
 	it("migrate converts legacy documents in every state", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/active/c0040/c0040-act.md", legacy("c0040", "chore", "Act"))
-		write("pickman/.tracker/issues/done/c0050/c0050-fin.md", legacy("c0050", "chore", "Fin"))
-		write("pickman/.tracker/rafts/R0020/R0020-rb.md", legacy("R0020", "chore", "Rb"))
-		write("pickman/.tracker/rafts/active/R0030/R0030-ra.md", legacy("R0030", "chore", "Ra"))
-		write("pickman/.tracker/rafts/done/R0040/R0040-rd.md", legacy("R0040", "chore", "Rd"))
+		write(".trackers/pickman/issues/active/c0040/c0040-act.md", legacy("c0040", "chore", "Act"))
+		write(".trackers/pickman/issues/done/c0050/c0050-fin.md", legacy("c0050", "chore", "Fin"))
+		write(".trackers/pickman/rafts/R0020/R0020-rb.md", legacy("R0020", "chore", "Rb"))
+		write(".trackers/pickman/rafts/active/R0030/R0030-ra.md", legacy("R0030", "chore", "Ra"))
+		write(".trackers/pickman/rafts/done/R0040/R0040-rd.md", legacy("R0040", "chore", "Rd"))
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "legacy documents" })
 		legacyTip = git({ "rev-parse", "HEAD" })
@@ -213,12 +214,12 @@ return t.spec("document naming", function(it)
 		local out = must(r, "migrate")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local cases = {
-			{ "pickman/.tracker/issues/d0030/d0030", "d0030", "defect", "Legacy", "legacy" },
-			{ "pickman/.tracker/issues/active/c0040/c0040", "c0040", "chore", "Act", "act" },
-			{ "pickman/.tracker/issues/done/c0050/c0050", "c0050", "chore", "Fin", "fin" },
-			{ "pickman/.tracker/rafts/R0020/R0020", "R0020", "chore", "Rb", "rb" },
-			{ "pickman/.tracker/rafts/active/R0030/R0030", "R0030", "chore", "Ra", "ra" },
-			{ "pickman/.tracker/rafts/done/R0040/R0040", "R0040", "chore", "Rd", "rd" },
+			{ ".trackers/pickman/issues/d0030/d0030", "d0030", "defect", "Legacy", "legacy" },
+			{ ".trackers/pickman/issues/active/c0040/c0040", "c0040", "chore", "Act", "act" },
+			{ ".trackers/pickman/issues/done/c0050/c0050", "c0050", "chore", "Fin", "fin" },
+			{ ".trackers/pickman/rafts/R0020/R0020", "R0020", "chore", "Rb", "rb" },
+			{ ".trackers/pickman/rafts/active/R0030/R0030", "R0030", "chore", "Ra", "ra" },
+			{ ".trackers/pickman/rafts/done/R0040/R0040", "R0040", "chore", "Rd", "rd" },
 		}
 		local renames = 0
 		for line in string.gmatch(git({ "status", "--porcelain" }), "[^\n]+") do
@@ -246,19 +247,19 @@ return t.spec("document naming", function(it)
 		t.expect(git({ "status", "--porcelain" })).toBe("")
 
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/d0060/d0060.md", migrated("d0060", "defect", "Both", "both"))
-		write("pickman/.tracker/issues/d0060/d0060-x.md", legacy("d0060", "defect", "Both"))
-		write("pickman/.tracker/issues/d0070/d0070-ok.md", legacy("d0070", "defect", "Ok"))
+		write(".trackers/pickman/issues/d0060/d0060.md", migrated("d0060", "defect", "Both", "both"))
+		write(".trackers/pickman/issues/d0060/d0060-x.md", legacy("d0060", "defect", "Both"))
+		write(".trackers/pickman/issues/d0070/d0070-ok.md", legacy("d0070", "defect", "Ok"))
 		local r = tr({ "migrate" })
 		t.expect(r.ok).toBe(false)
 		t.expect(r.code).toBe(1)
 		t.expect(has(r.stderr .. r.stdout, "d0060") and has(r.stderr .. r.stdout, "ambiguous")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isFile(`{seed}/pickman/.tracker/issues/d0060/d0060-x.md`)).toBe(true) -- untouched
-		t.expect(read("pickman/.tracker/issues/d0060/d0060.md"))
+		t.expect(fs.isFile(`{seed}/.trackers/pickman/issues/d0060/d0060-x.md`)).toBe(true) -- untouched
+		t.expect(read(".trackers/pickman/issues/d0060/d0060.md"))
 			.toBe(migrated("d0060", "defect", "Both", "both"))
-		t.expect(fs.isFile(`{seed}/pickman/.tracker/issues/d0070/d0070.md`)).toBe(true) -- the rest still converted
-		fs.removeDir(`{seed}/pickman/.tracker/issues/d0060`)
+		t.expect(fs.isFile(`{seed}/.trackers/pickman/issues/d0070/d0070.md`)).toBe(true) -- the rest still converted
+		fs.removeDir(`{seed}/.trackers/pickman/issues/d0060`)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "more" })
 	end)
@@ -270,10 +271,10 @@ return t.spec("document naming", function(it)
 		-- a branch cut before the migration adds one legacy document and edits another
 		git({ "checkout", "-q", "-b", "inflight", legacyTip })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/d0080/d0080-fresh.md", legacy("d0080", "defect", "Fresh"))
+		write(".trackers/pickman/issues/d0080/d0080-fresh.md", legacy("d0080", "defect", "Fresh"))
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/issues/d0030/d0030-legacy.md",
+			".trackers/pickman/issues/d0030/d0030-legacy.md",
 			legacy("d0030", "defect", "Legacy") .. "\nan edit on the branch\n"
 		)
 		git({ "add", "-A" })
@@ -282,18 +283,21 @@ return t.spec("document naming", function(it)
 		t.expect(merge.ok).toBe(true)
 		-- the edited document followed the rename; the new one is still legacy until migrate runs
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(read("pickman/.tracker/issues/d0030/d0030.md"), "an edit on the branch")).toBe(true)
-		t.expect(fs.isFile(`{seed}/pickman/.tracker/issues/d0080/d0080-fresh.md`)).toBe(true)
+		t.expect(has(read(".trackers/pickman/issues/d0030/d0030.md"), "an edit on the branch")).toBe(true)
+		t.expect(fs.isFile(`{seed}/.trackers/pickman/issues/d0080/d0080-fresh.md`)).toBe(true)
 		local r = tr({ "migrate" })
 		local out = must(r, "migrate after merging")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(
-			has(out, "pickman/.tracker/issues/d0080/d0080-fresh.md -> pickman/.tracker/issues/d0080/d0080.md")
+			has(
+				out,
+				".trackers/pickman/issues/d0080/d0080-fresh.md -> .trackers/pickman/issues/d0080/d0080.md"
+			)
 		)
 			.toBe(true)
 		t.expect(select(2, string.gsub(out, "%->", ""))).toBe(1)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(read("pickman/.tracker/issues/d0080/d0080.md"))
+		t.expect(read(".trackers/pickman/issues/d0080/d0080.md"))
 			.toBe(migrated("d0080", "defect", "Fresh", "fresh"))
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "migrated on the branch" })
@@ -304,19 +308,19 @@ return t.spec("document naming", function(it)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		-- f0010 was moved to active/ when R0010 started
 		write(
-			"pickman/.tracker/issues/active/f0010/f0010.md",
-			read("pickman/.tracker/issues/active/f0010/f0010.md") .. "\nsee f0020 too\n"
+			".trackers/pickman/issues/active/f0010/f0010.md",
+			read(".trackers/pickman/issues/active/f0010/f0010.md") .. "\nsee f0020 too\n"
 		)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "reference" })
 		must(tr({ "renumber", "f0020", "f0025" }), "renumber")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{seed}/pickman/.tracker/issues/f0020`)).toBe(false)
-		t.expect(fs.isFile(`{seed}/pickman/.tracker/issues/f0025/f0025.md`)).toBe(true)
-		local doc = read("pickman/.tracker/issues/f0025/f0025.md")
+		t.expect(fs.isDir(`{seed}/.trackers/pickman/issues/f0020`)).toBe(false)
+		t.expect(fs.isFile(`{seed}/.trackers/pickman/issues/f0025/f0025.md`)).toBe(true)
+		local doc = read(".trackers/pickman/issues/f0025/f0025.md")
 		t.expect(has(doc, "\nid: f0025\n") and has(doc, "\nslug: beta\n")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(read("pickman/.tracker/issues/active/f0010/f0010.md"), "see f0025 too")).toBe(true)
+		t.expect(has(read(".trackers/pickman/issues/active/f0010/f0010.md"), "see f0025 too")).toBe(true)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "renumbered" })
 	end)

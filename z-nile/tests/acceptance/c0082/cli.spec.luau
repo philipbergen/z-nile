@@ -63,13 +63,13 @@ return t.spec("c0880 audit, list and renumber by directory", function(it)
 		end
 		fs.writeDir(`{repo}/tracker`)
 		engine.copy(root, repo) -- c0114 override: ./zn, scripts/ and z-nile/ (the engine, the gate, the templates)
-		write(`{repo}/z-nile/next`, "issue 21 a-b-c\nraft 11 a-b-c\n")
+		write(`{repo}/.trackers/next`, "issue 21 a-b-c\nraft 11 a-b-c\n")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write(`{repo}/pickman/.tracker/issues/c0010/c0010.md`, C10)
-		write(`{repo}/pickman/.tracker/issues/c0020/c0020.md`, C20)
+		write(`{repo}/.trackers/pickman/issues/c0010/c0010.md`, C10)
+		write(`{repo}/.trackers/pickman/issues/c0020/c0020.md`, C20)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			`{repo}/pickman/.tracker/rafts/R0010/R0010.md`,
+			`{repo}/.trackers/pickman/rafts/R0010/R0010.md`,
 			"---\nid: R0010\ntype: chore\ntitle: Raft\nslug: raft\nissues: []\ndesign: draft\n---\n\n# R0010\n"
 		)
 		git({ "add", "-A" })
@@ -86,18 +86,18 @@ return t.spec("c0880 audit, list and renumber by directory", function(it)
 
 	it("audit fails on a duplicate and names every copy", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		write(`{repo}/pickman/.tracker/issues/done/c0010/c0010.md`, DONE10)
-		write(`{repo}/pickman/.tracker/issues/c0030/check.sh`, "#!/usr/bin/env bash\n") -- and a folder with no document
+		write(`{repo}/.trackers/pickman/issues/done/c0010/c0010.md`, DONE10)
+		write(`{repo}/.trackers/pickman/issues/c0030/check.sh`, "#!/usr/bin/env bash\n") -- and a folder with no document
 		local r = tr({ "audit" })
 		t.expect(r.ok).toBe(false)
 		t.expect(r.code).toBe(1)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(r.stdout, "error duplicate pickman/.tracker/issues/c0010")).toBe(true)
-		t.expect(has(r.stdout, "error duplicate pickman/.tracker/issues/done/c0010")).toBe(true)
-		t.expect(has(r.stdout, "error no-document pickman/.tracker/issues/c0030")).toBe(true)
+		t.expect(has(r.stdout, "error duplicate .trackers/pickman/issues/c0010")).toBe(true)
+		t.expect(has(r.stdout, "error duplicate .trackers/pickman/issues/done/c0010")).toBe(true)
+		t.expect(has(r.stdout, "error no-document .trackers/pickman/issues/c0030")).toBe(true)
 		t.expect(has(r.stdout, "3 errors")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		fs.removeDir(`{repo}/pickman/.tracker/issues/c0030`)
+		fs.removeDir(`{repo}/.trackers/pickman/issues/c0030`)
 	end)
 
 	it("list prints every item it can, both copies included, then fails naming the duplicate", function()
@@ -110,7 +110,7 @@ return t.spec("c0880 audit, list and renumber by directory", function(it)
 		t.expect(rows(r.stdout, "c0010")).toBe(2)
 		t.expect(has(r.stderr, "duplicate")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(r.stderr, "pickman/.tracker/issues/done/c0010")).toBe(true)
+		t.expect(has(r.stderr, ".trackers/pickman/issues/done/c0010")).toBe(true)
 		-- a state filter still prints what it can
 		local done = tr({ "list", "done" })
 		t.expect(done.ok).toBe(false)
@@ -122,56 +122,56 @@ return t.spec("c0880 audit, list and renumber by directory", function(it)
 		for _, bad in
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			{
-				"pickman/.tracker/issues",
-				"pickman/.tracker/issues/done/c0099",
+				".trackers/pickman/issues",
+				".trackers/pickman/issues/done/c0099",
 				"src/c0010",
-				"pickman/.tracker/issues/done/c0010/c0010.md",
+				".trackers/pickman/issues/done/c0010/c0010.md",
 			}
 		do
 			local r = tr({ "renumber", bad })
 			t.expect(r.ok).toBe(false)
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{repo}/pickman/.tracker/issues/done/c0010`)).toBe(true)
+		t.expect(fs.isDir(`{repo}/.trackers/pickman/issues/done/c0010`)).toBe(true)
 	end)
 
 	it("renumber refuses a done copy and names the other one: its specs are promoted under its id", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		local r = tr({ "renumber", "pickman/.tracker/issues/done/c0010" })
+		local r = tr({ "renumber", ".trackers/pickman/issues/done/c0010" })
 		t.expect(r.ok).toBe(false)
-		t.expect(has(r.stderr, "pickman/.tracker/issues/c0010")).toBe(true)
-		t.expect(fs.readFile(`{repo}/pickman/.tracker/issues/done/c0010/c0010.md`)).toBe(DONE10)
+		t.expect(has(r.stderr, ".trackers/pickman/issues/c0010")).toBe(true)
+		t.expect(fs.readFile(`{repo}/.trackers/pickman/issues/done/c0010/c0010.md`)).toBe(DONE10)
 	end)
 
 	it("renumber <directory> moves only that copy and rewrites ids only inside it", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		local r = tr({ "renumber", "pickman/.tracker/issues/c0010" })
+		local r = tr({ "renumber", ".trackers/pickman/issues/c0010" })
 		if not r.ok then
 			error(r.stderr .. r.stdout)
 		end
 		t.expect(has(r.stdout, "c0010 -> c0021")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local moved = fs.readFile(`{repo}/pickman/.tracker/issues/c0021/c0021.md`)
+		local moved = fs.readFile(`{repo}/.trackers/pickman/issues/c0021/c0021.md`)
 		t.expect(has(moved, "id: c0021")).toBe(true)
 		t.expect(has(moved, "# c0021: T")).toBe(true)
 		t.expect(has(moved, "The one in the backlog.")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{repo}/pickman/.tracker/issues/c0010`)).toBe(false)
+		t.expect(fs.isDir(`{repo}/.trackers/pickman/issues/c0010`)).toBe(false)
 		-- the other copy, and every reference elsewhere, still mean the done c0010
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.readFile(`{repo}/pickman/.tracker/issues/done/c0010/c0010.md`)).toBe(DONE10)
-		t.expect(fs.readFile(`{repo}/pickman/.tracker/issues/c0020/c0020.md`)).toBe(C20)
+		t.expect(fs.readFile(`{repo}/.trackers/pickman/issues/done/c0010/c0010.md`)).toBe(DONE10)
+		t.expect(fs.readFile(`{repo}/.trackers/pickman/issues/c0020/c0020.md`)).toBe(C20)
 		t.expect(tr({ "list" }).ok).toBe(true)
 		t.expect(tr({ "audit" }).ok).toBe(true)
 	end)
 
 	it("renumber <directory> <new> uses the number given", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		local r = tr({ "renumber", "pickman/.tracker/issues/c0021", "c0500" })
+		local r = tr({ "renumber", ".trackers/pickman/issues/c0021", "c0500" })
 		t.expect(r.ok).toBe(true)
-		t.expect(fs.isFile(`{repo}/pickman/.tracker/issues/c0500/c0500.md`)).toBe(true)
-		t.expect(tr({ "renumber", "pickman/.tracker/issues/c0500", "f0600" }).ok).toBe(false) -- prefix kept
-		t.expect(tr({ "renumber", "pickman/.tracker/issues/c0500", "c0020" }).ok).toBe(false) -- taken
+		t.expect(fs.isFile(`{repo}/.trackers/pickman/issues/c0500/c0500.md`)).toBe(true)
+		t.expect(tr({ "renumber", ".trackers/pickman/issues/c0500", "f0600" }).ok).toBe(false) -- prefix kept
+		t.expect(tr({ "renumber", ".trackers/pickman/issues/c0500", "c0020" }).ok).toBe(false) -- taken
 	end)
 
 	it("the tracker skill documents audit and renumbering a duplicate's copy", function()

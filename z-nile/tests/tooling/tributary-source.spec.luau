@@ -33,23 +33,23 @@ end
 return t.spec("f0420: a raft carries its members' common tributary", function(it)
 	it("new raft writes it when every member agrees and leaves it empty when they differ", function()
 		local seed: { [string]: string } = {
-			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/*/.tracker/rafts/active/*/prompt.md\n",
-			["pickman/.tracker/architecture.md"] = "# Architecture\n",
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "", "tributary: worker\n"),
-			["pickman/.tracker/issues/c0020/c0020.md"] = issue("c0020", "", "tributary: worker\n"),
-			["pickman/.tracker/issues/c0030/c0030.md"] = issue("c0030", "", "tributary: worker\n"),
-			["pickman/.tracker/issues/c0040/c0040.md"] = issue("c0040", "", "tributary: board\n"),
-			["pickman/.tracker/issues/c0050/c0050.md"] = issue("c0050", "", "tributary: worker\n"),
-			["pickman/.tracker/issues/c0060/c0060.md"] = issue("c0060", "", "tributary: board\n"),
-			["pickman/.tracker/issues/c0070/c0070.md"] = issue("c0070", "R0090", "tributary: worker\n"),
-			["pickman/.tracker/issues/c0071/c0071.md"] = issue("c0071", "R0091", "tributary: worker\n"),
-			["pickman/.tracker/rafts/R0090/R0090.md"] = raftDocT("R0090", "c0070", ""),
-			["pickman/.tracker/rafts/R0091/R0091.md"] = raftDocT("R0091", "c0071", "tributary: worker\n"),
-			["pickman/.tracker/rafts/R0090/check.sh"] = CHECK,
-			["pickman/.tracker/rafts/R0091/check.sh"] = CHECK,
+			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/.trackers/*/rafts/active/*/prompt.md\n",
+			["pickman/architecture.md"] = "# Architecture\n",
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "", "tributary: worker\n"),
+			[".trackers/pickman/issues/c0020/c0020.md"] = issue("c0020", "", "tributary: worker\n"),
+			[".trackers/pickman/issues/c0030/c0030.md"] = issue("c0030", "", "tributary: worker\n"),
+			[".trackers/pickman/issues/c0040/c0040.md"] = issue("c0040", "", "tributary: board\n"),
+			[".trackers/pickman/issues/c0050/c0050.md"] = issue("c0050", "", "tributary: worker\n"),
+			[".trackers/pickman/issues/c0060/c0060.md"] = issue("c0060", "", "tributary: board\n"),
+			[".trackers/pickman/issues/c0070/c0070.md"] = issue("c0070", "R0090", "tributary: worker\n"),
+			[".trackers/pickman/issues/c0071/c0071.md"] = issue("c0071", "R0091", "tributary: worker\n"),
+			[".trackers/pickman/rafts/R0090/R0090.md"] = raftDocT("R0090", "c0070", ""),
+			[".trackers/pickman/rafts/R0091/R0091.md"] = raftDocT("R0091", "c0071", "tributary: worker\n"),
+			[".trackers/pickman/rafts/R0090/check.sh"] = CHECK,
+			[".trackers/pickman/rafts/R0091/check.sh"] = CHECK,
 		}
 		for _, id in { "c0010", "c0020", "c0030", "c0040", "c0050", "c0060", "c0070", "c0071" } do
-			seed[`pickman/.tracker/issues/{id}/check.sh`] = CHECK
+			seed[`.trackers/pickman/issues/{id}/check.sh`] = CHECK
 		end
 		f = trackerfix.new("f0420-tributary-source", seed)
 		local A = trackerfix.trOk(f, f.main, { "worktree", "raft-a" })
@@ -64,18 +64,18 @@ return t.spec("f0420: a raft carries its members' common tributary", function(it
 			),
 			"(R%d+)"
 		) :: string
-		t.expect(lineOf(onOrigin(`pickman/.tracker/rafts/{agree}/{agree}.md`) or "", "tributary"))
+		t.expect(lineOf(onOrigin(`.trackers/pickman/rafts/{agree}/{agree}.md`) or "", "tributary"))
 			.toBe("worker")
 		local differ = string.match(
 			trackerfix.trOk(f, B, { "new", "raft", "chore", "mix", "c0030", "c0040", "--project", "pickman" }),
 			"(R%d+)"
 		) :: string
-		t.expect(lineOf(onOrigin(`pickman/.tracker/rafts/{differ}/{differ}.md`) or "", "tributary")).toBe("")
+		t.expect(lineOf(onOrigin(`.trackers/pickman/rafts/{differ}/{differ}.md`) or "", "tributary")).toBe("")
 		-- fold: the raft's line follows its members
 		trackerfix.trOk(f, C, { "fold", "R0090", "c0050" })
-		t.expect(has(fs.readFile(`{C}/pickman/.tracker/rafts/R0090/R0090.md`), "\ntributary: worker\n"))
+		t.expect(has(fs.readFile(`{C}/.trackers/pickman/rafts/R0090/R0090.md`), "\ntributary: worker\n"))
 			.toBe(true)
 		trackerfix.trOk(f, D, { "fold", "R0091", "c0060" })
-		t.expect(lineOf(fs.readFile(`{D}/pickman/.tracker/rafts/R0091/R0091.md`), "tributary")).toBe("")
+		t.expect(lineOf(fs.readFile(`{D}/.trackers/pickman/rafts/R0091/R0091.md`), "tributary")).toBe("")
 	end)
 end)

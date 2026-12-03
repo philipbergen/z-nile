@@ -99,18 +99,18 @@ local HEAD =
 local function c0010Check(s: string): string
 	return HEAD
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		.. `check "AC1: spec" test -f pickman/.tracker/issues/{s}c0010/acceptance/a.spec.luau\n`
-		.. `check "AC2: sibling" test -f pickman/.tracker/issues/{s}c0020/c0020.md\n`
-		.. "# untouched: pickman/.tracker/issues/c0090/c0090.md pickman/.tracker/issues/c00100\nfinish\n"
+		.. `check "AC1: spec" test -f .trackers/pickman/issues/{s}c0010/acceptance/a.spec.luau\n`
+		.. `check "AC2: sibling" test -f .trackers/pickman/issues/{s}c0020/c0020.md\n`
+		.. "# untouched: .trackers/pickman/issues/c0090/c0090.md .trackers/pickman/issues/c00100\nfinish\n"
 end
 local function r0010Check(s: string): string
 	return HEAD
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		.. `check "RC1: member" bash pickman/.tracker/issues/{s}c0010/check.sh\n# raft: pickman/.tracker/rafts/{s}R0010\nfinish\n`
+		.. `check "RC1: member" bash .trackers/pickman/issues/{s}c0010/check.sh\n# raft: .trackers/pickman/rafts/{s}R0010\nfinish\n`
 end
 local function simpleCheck(id: string, kind: string, s: string): string
 	-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-	return HEAD .. `check "AC1: ok" test -n "pickman/.tracker/{kind}/{s}{id}/check.sh"\nfinish\n`
+	return HEAD .. `check "AC1: ok" test -n ".trackers/pickman/{kind}/{s}{id}/check.sh"\nfinish\n`
 end
 local SPEC = "-- c0010 acceptance marker\nreturn nil\n"
 
@@ -122,14 +122,14 @@ local function snapshot(): { [string]: string }
 	local out: { [string]: string } = {}
 	-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 	for _, p in
-		string.split(git(origin, { "ls-tree", "-r", "--name-only", "main", "pickman/.tracker/" }), "\n")
+		string.split(git(origin, { "ls-tree", "-r", "--name-only", "main", ".trackers/pickman/" }), "\n")
 	do
-		local plain = (string.gsub(p, "^pickman/%.tracker/(%a+)/active/", "pickman/.tracker/%1/"))
+		local plain = (string.gsub(p, "^%.trackers/pickman/(%a+)/active/", ".trackers/pickman/%1/"))
 		if
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			string.match(plain, "^pickman/%.tracker/rafts/R0010/")
-			or string.match(plain, "^pickman/%.tracker/issues/c0010/")
-			or string.match(plain, "^pickman/%.tracker/issues/c0020/")
+			string.match(plain, "^%.trackers/pickman/rafts/R0010/")
+			or string.match(plain, "^%.trackers/pickman/issues/c0010/")
+			or string.match(plain, "^%.trackers/pickman/issues/c0020/")
 		then
 			out[p] = onOrigin(p) :: string
 		end
@@ -158,57 +158,54 @@ return t.spec("tracker stop", function(it)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 		fs.writeDir(`{seed}/pickman/.tracker`)
 		engine.copy(root, seed) -- c0114 override: ./zn, scripts/ and z-nile/ (the engine, the gate, the templates)
-		-- c0120 override: the repository's architecture document is pickman's, at pickman/.tracker/
-		process.exec(
-			"cp",
-			{ `{root}/pickman/.tracker/architecture.md`, `{seed}/pickman/.tracker/architecture.md` }
-		)
+		-- c0120 override: the repository's architecture document is pickman's, at .trackers/pickman/
+		process.exec("cp", { `{root}/pickman/architecture.md`, `{seed}/pickman/architecture.md` })
 		for _, d in { "issues/active", "issues/done", "rafts/active", "rafts/done" } do
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			write(seed, `pickman/.tracker/{d}/.gitkeep`, "")
+			write(seed, `.trackers/pickman/{d}/.gitkeep`, "")
 		end
 		write(
 			seed,
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			"pickman/.tracker/rafts/R0010/R0010.md",
+			".trackers/pickman/rafts/R0010/R0010.md",
 			raftDoc("R0010", "Readied", "readied", "c0010, c0020", "ready", PREPARED)
 		)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		write(seed, "pickman/.tracker/rafts/R0010/check.sh", r0010Check(""), true)
+		write(seed, ".trackers/pickman/rafts/R0010/check.sh", r0010Check(""), true)
 		write(
 			seed,
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			"pickman/.tracker/issues/c0010/c0010.md",
+			".trackers/pickman/issues/c0010/c0010.md",
 			issueDoc("c0010", "Alpha", "R0010", "", "ready", PREPARED)
 		)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		write(seed, "pickman/.tracker/issues/c0010/check.sh", c0010Check(""), true)
-		write(seed, "pickman/.tracker/issues/c0010/acceptance/a.spec.luau", SPEC)
-		write(seed, "pickman/.tracker/issues/c0010/experiments/E1.sh", "#!/bin/sh\necho e1\n", true)
+		write(seed, ".trackers/pickman/issues/c0010/check.sh", c0010Check(""), true)
+		write(seed, ".trackers/pickman/issues/c0010/acceptance/a.spec.luau", SPEC)
+		write(seed, ".trackers/pickman/issues/c0010/experiments/E1.sh", "#!/bin/sh\necho e1\n", true)
 		write(
 			seed,
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			"pickman/.tracker/issues/c0020/c0020.md",
+			".trackers/pickman/issues/c0020/c0020.md",
 			issueDoc("c0020", "Beta", "R0010", "", "ready", PREPARED)
 		)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		write(seed, "pickman/.tracker/issues/c0020/check.sh", simpleCheck("c0020", "issues", ""), true)
+		write(seed, ".trackers/pickman/issues/c0020/check.sh", simpleCheck("c0020", "issues", ""), true)
 		write(
 			seed,
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			"pickman/.tracker/rafts/R0030/R0030.md",
+			".trackers/pickman/rafts/R0030/R0030.md",
 			raftDoc("R0030", "Legacy", "legacy", "c0030", "ready", PREPARED)
 		)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		write(seed, "pickman/.tracker/rafts/R0030/check.sh", simpleCheck("R0030", "rafts", ""), true)
+		write(seed, ".trackers/pickman/rafts/R0030/check.sh", simpleCheck("R0030", "rafts", ""), true)
 		write(
 			seed,
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			"pickman/.tracker/issues/c0030/c0030.md",
+			".trackers/pickman/issues/c0030/c0030.md",
 			issueDoc("c0030", "Gamma", "R0030", "", "ready", PREPARED)
 		)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		write(seed, "pickman/.tracker/issues/c0030/check.sh", simpleCheck("c0030", "issues", ""), true)
+		write(seed, ".trackers/pickman/issues/c0030/check.sh", simpleCheck("c0030", "issues", ""), true)
 		seal.stamp(seed, "t")
 		git(seed, { "add", "-A" })
 		git(seed, { "commit", "-q", "-m", "seed" })
@@ -219,7 +216,7 @@ return t.spec("tracker stop", function(it)
 		cap = trOk(main, { "worktree", "cap-a" })
 		seeded = snapshot()
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(seeded["pickman/.tracker/issues/c0010/experiments/E1.sh"] ~= nil).toBe(true)
+		t.expect(seeded[".trackers/pickman/issues/c0010/experiments/E1.sh"] ~= nil).toBe(true)
 	end)
 
 	it("stop refuses outside the main checkout and for a raft that is not readied", function()
@@ -243,14 +240,14 @@ return t.spec("tracker stop", function(it)
 			trOk(main, { "stop", "R0010" })
 			t.expect(git(origin, { "rev-list", "--count", `{before}..main` })).toBe("1")
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			t.expect(git(origin, { "ls-tree", "main", "pickman/.tracker/rafts/active/R0010" })).toBe("")
-			t.expect(git(origin, { "ls-tree", "main", "pickman/.tracker/issues/active/c0010" })).toBe("")
+			t.expect(git(origin, { "ls-tree", "main", ".trackers/pickman/rafts/active/R0010" })).toBe("")
+			t.expect(git(origin, { "ls-tree", "main", ".trackers/pickman/issues/active/c0010" })).toBe("")
 			for _, doc in
 				{
 					-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-					"pickman/.tracker/rafts/R0010/R0010.md",
-					"pickman/.tracker/issues/c0010/c0010.md",
-					"pickman/.tracker/issues/c0020/c0020.md",
+					".trackers/pickman/rafts/R0010/R0010.md",
+					".trackers/pickman/issues/c0010/c0010.md",
+					".trackers/pickman/issues/c0020/c0020.md",
 				}
 			do
 				t.expect(string.match(onOrigin(doc) or "", "\nstatus: prepared%-%a+%-%a+%-%a+\n") ~= nil)
@@ -260,7 +257,7 @@ return t.spec("tracker stop", function(it)
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 			t.expect(
 				string.sub(
-					git(origin, { "ls-tree", "main", "pickman/.tracker/issues/c0010/experiments/E1.sh" }),
+					git(origin, { "ls-tree", "main", ".trackers/pickman/issues/c0010/experiments/E1.sh" }),
 					1,
 					6
 				)
@@ -286,28 +283,28 @@ return t.spec("tracker stop", function(it)
 		end
 		t.expect(m).toBe(n)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(now["pickman/.tracker/issues/c0010/check.sh"]).toBe(c0010Check(""))
-		t.expect(now["pickman/.tracker/rafts/R0010/check.sh"]).toBe(r0010Check(""))
+		t.expect(now[".trackers/pickman/issues/c0010/check.sh"]).toBe(c0010Check(""))
+		t.expect(now[".trackers/pickman/rafts/R0010/check.sh"]).toBe(r0010Check(""))
 	end)
 
 	it(
 		"stop removes prompt.md and the empty active directory, and leaves the main checkout clean and current",
 		function()
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			t.expect(fs.isFile(`{main}/pickman/.tracker/rafts/active/R0010/prompt.md`)).toBe(false)
-			t.expect(fs.isDir(`{main}/pickman/.tracker/rafts/active/R0010`)).toBe(false)
-			t.expect(fs.isFile(`{main}/pickman/.tracker/rafts/active/.gitkeep`)).toBe(true)
+			t.expect(fs.isFile(`{main}/.trackers/pickman/rafts/active/R0010/prompt.md`)).toBe(false)
+			t.expect(fs.isDir(`{main}/.trackers/pickman/rafts/active/R0010`)).toBe(false)
+			t.expect(fs.isFile(`{main}/.trackers/pickman/rafts/active/.gitkeep`)).toBe(true)
 			t.expect(git(main, { "rev-parse", "HEAD" })).toBe(tip())
 			t.expect(git(main, { "status", "--porcelain" })).toBe("")
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			t.expect(git(main, { "status", "--porcelain", "--ignored", "--", "pickman/.tracker" })).toBe("")
+			t.expect(git(main, { "status", "--porcelain", "--ignored", "--", ".trackers/pickman" })).toBe("")
 		end
 	)
 
 	it("stop of a started raft leaves its branch on origin and names it", function()
 		trOk(main, { "ready", "R0010" })
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(fs.isFile(`{main}/pickman/.tracker/rafts/active/R0010/prompt.md`)).toBe(true)
+		t.expect(fs.isFile(`{main}/.trackers/pickman/rafts/active/R0010/prompt.md`)).toBe(true)
 		wt = trOk(main, { "worktree", "R0010" })
 		trOk(wt, { "start", "R0010" })
 		local head = git(wt, { "rev-parse", "HEAD" })
@@ -316,15 +313,15 @@ return t.spec("tracker stop", function(it)
 		t.expect(git(origin, { "rev-parse", "R0010/1/c0010" })).toBe(head)
 		t.expect(trOk(main, { "status", "R0010" })).toBe("prepared")
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(fs.isDir(`{main}/pickman/.tracker/rafts/active/R0010`)).toBe(false)
+		t.expect(fs.isDir(`{main}/.trackers/pickman/rafts/active/R0010`)).toBe(false)
 	end)
 
 	it("a stopped raft can be readied again", function()
 		trOk(main, { "ready", "R0010" })
 		t.expect(trOk(main, { "status", "R0010" })).toBe("active")
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(fs.isFile(`{main}/pickman/.tracker/rafts/active/R0010/prompt.md`)).toBe(true)
-		t.expect(onOrigin("pickman/.tracker/issues/active/c0010/check.sh")).toBe(c0010Check("active/"))
+		t.expect(fs.isFile(`{main}/.trackers/pickman/rafts/active/R0010/prompt.md`)).toBe(true)
+		t.expect(onOrigin(".trackers/pickman/issues/active/c0010/check.sh")).toBe(c0010Check("active/"))
 	end)
 
 	it("status refuses to move a readied item and names stop", function()
@@ -343,7 +340,7 @@ return t.spec("tracker stop", function(it)
 	it("stop refuses a raft with a member already in done/", function()
 		-- a broken state, made by hand: c0020 finished while its raft is still readied
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		git(main, { "mv", "pickman/.tracker/issues/active/c0020", "pickman/.tracker/issues/done/c0020" })
+		git(main, { "mv", ".trackers/pickman/issues/active/c0020", ".trackers/pickman/issues/done/c0020" })
 		git(main, { "commit", "-q", "-m", "c0020 done by hand" })
 		git(main, { "push", "-q", "origin", "HEAD:main" })
 		local before = tip()
@@ -360,7 +357,7 @@ return t.spec("tracker stop", function(it)
 		trOk(legacy, { "start", "R0030" }) -- a backlog raft: claimed on origin/main, moved on its branch only
 		t.expect(trOk(main, { "status", "R0030" })).toBe("active")
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(onOrigin("pickman/.tracker/rafts/R0030/R0030.md") ~= nil).toBe(true)
+		t.expect(onOrigin(".trackers/pickman/rafts/R0030/R0030.md") ~= nil).toBe(true)
 		local before = tip()
 		trOk(main, { "stop", "R0030" })
 		t.expect(git(origin, { "rev-list", "--count", `{before}..main` })).toBe("1")
@@ -369,6 +366,6 @@ return t.spec("tracker stop", function(it)
 		t
 			.expect(git(origin, { "diff", "--name-only", before, "main" }))
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			.toBe("pickman/.tracker/issues/c0030/c0030.md\npickman/.tracker/rafts/R0030/R0030.md")
+			.toBe(".trackers/pickman/issues/c0030/c0030.md\n.trackers/pickman/rafts/R0030/R0030.md")
 	end)
 end)

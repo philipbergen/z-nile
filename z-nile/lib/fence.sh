@@ -211,7 +211,11 @@ pickman_fence_dirs() {
     return 0
   fi
   for d in "$top"/*/; do
-    if [[ -d $d.tracker ]]; then printf '%s\n' "${d%/}"; fi
+    if [[ -d $d.tracker ]]; then
+      printf '%s\n' "${d%/}"
+    elif [[ -d $top/.trackers/$(basename "${d%/}") ]]; then
+      printf '%s\n' "${d%/}"
+    fi
   done
   return 0
 }

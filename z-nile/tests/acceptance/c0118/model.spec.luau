@@ -204,7 +204,7 @@ return t.spec("c0118 board model", function(it)
 			"| 1 | 2026-10-14 08:00 | s | 1 | 0 | 2.0 | focus | build |  |  |",
 			"| 2 | 2026-10-15 08:00 | s | 0 | 0 | 1.0 | raft | deliver |  |  |",
 		})
-		write("z-nile/compaction.txt", "# map\nc0700 c0070\n")
+		write(".trackers/compaction.txt", "# map\nc0700 c0070\n")
 		-- the compaction keeps c0011 and rewrites its document in place: board.collect's history keeps its landing
 		item(
 			`{G}/issues/done/c0011`,

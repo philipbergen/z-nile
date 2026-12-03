@@ -7,7 +7,7 @@ local t = require("@tests/lib/t")
 
 local OLD = "[c0030@111111111111]"
 local NOW = "[c0030@111111111111, c0040@222222222222]"
-local DIR = "pickman/.tracker/rafts/R0095"
+local DIR = ".trackers/pickman/rafts/R0095"
 
 local function review(quoted: string): string
 	return `# Review\n\nInputs:\nGrouped: {quoted}\n\nVerdict: approve\n`

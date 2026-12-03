@@ -21,7 +21,7 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 -- a push decided against the shared tracker-state check (trackerstate.luau), fed the paths `src` would change
-local ROOTS = { "z-nile/.tracker" }
+local ROOTS = { ".trackers/z-nile" }
 local function push(updates: { wrapper.Update }, paths: { string }?): wrapper.Decision
 	return wrapper.decidePush({
 		updates = updates,
@@ -67,7 +67,8 @@ return t.spec("c0117 git and gh wrapper", function(it)
 		"a push to main passes with tracker state only; code, a deletion or an unknown base is refused",
 		function()
 			local toMain = { { flag = " ", src = "abc", dst = "refs/heads/main" } }
-			t.expect(push(toMain, { "z-nile/.tracker/issues/c0010/c0010.md", "z-nile/next" }).ok).toBe(true)
+			t.expect(push(toMain, { ".trackers/z-nile/issues/c0010/c0010.md", ".trackers/next" }).ok)
+				.toBe(true)
 			local d = push(toMain, { "z-nile/engine/x.luau" })
 			t.expect(d.ok).toBe(false)
 			t.expect(has(d.why or "", "z-nile/engine/x.luau is not tracker state")).toBe(true)
@@ -151,12 +152,13 @@ return t.spec("c0117 git and gh wrapper", function(it)
 			process.exec("git", { "init", "-q", "--bare", "-b", "main", origin })
 			fixture.git(repo, { "config", "user.name", "c0117-wrapper" })
 			fixture.git(repo, { "config", "user.email", "c0117-wrapper@example.invalid" })
-			fs.writeDir(`{repo}/z-nile/.tracker/issues/c0010`)
+			fs.writeDir(`{repo}/.trackers/z-nile/issues/c0010`)
+			fs.writeDir(`{repo}/z-nile`)
 			fs.writeFile(
 				`{repo}/z-nile/projects.toml`,
-				'[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+				'[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 			)
-			fs.writeFile(`{repo}/z-nile/.tracker/issues/c0010/c0010.md`, "one\n")
+			fs.writeFile(`{repo}/.trackers/z-nile/issues/c0010/c0010.md`, "one\n")
 			fixture.git(repo, { "add", "-A" })
 			fixture.git(repo, { "commit", "-q", "-m", "seed" })
 			fixture.git(repo, { "remote", "add", "origin", origin })
@@ -220,11 +222,11 @@ return t.spec("c0117 git and gh wrapper", function(it)
 		local shim = `{TOP}/z-nile/bin/git`
 		local env = { ZN_REAL_GIT = realGit }
 		fixture.git(repo, { "checkout", "-q", "-B", "tracker", start })
-		fs.writeFile(`{repo}/z-nile/.tracker/issues/c0010/c0010.md`, "two\n")
+		fs.writeFile(`{repo}/.trackers/z-nile/issues/c0010/c0010.md`, "two\n")
 		fixture.git(repo, { "commit", "-q", "-am", "tracker" })
 		t.expect(fixture.exec(repo, shim, { "push", "-q", "origin", "HEAD:main" }, { env = env }).ok)
 			.toBe(true)
-		t.expect(fixture.git(origin, { "show", "main:z-nile/.tracker/issues/c0010/c0010.md" })).toBe("two")
+		t.expect(fixture.git(origin, { "show", "main:.trackers/z-nile/issues/c0010/c0010.md" })).toBe("two")
 		t.expect(
 			fixture.exec(repo, shim, { "push", "-q", "origin", "feat:refs/heads/R0010-x" }, { env = env }).ok
 		)
@@ -237,7 +239,7 @@ return t.spec("c0117 git and gh wrapper", function(it)
 		fixture.git(repo, { "commit", "-q", "-m", "code under a root only the working tree names" })
 		fs.writeFile(
 			`{repo}/z-nile/projects.toml`,
-			'[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n\n[[project]]\nname = "x"\nroot = "x/.tracker"\n'
+			'[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n\n[[project]]\nname = "x"\nroot = "x/.tracker"\n'
 		)
 		local widened = fixture.exec(repo, shim, { "push", "-q", "origin", "HEAD:main" }, { env = env })
 		t.expect(widened.ok).toBe(false)

@@ -31,14 +31,14 @@ return t.spec("trace derives claims and checks the table", function(it)
 				.. "\n\n## Design\nRender alpha.\n\n## Acceptance criteria\n- AC1: Alpha renders.\n- AC2: High score persists.\n"
 			local baseIssue: trace.IssueDoc = {
 				id = "c0010",
-				docPath = "pickman/.tracker/issues/active/c0010/c0010.md",
-				checkPath = "pickman/.tracker/issues/active/c0010/check.sh",
-				dirPath = "pickman/.tracker/issues/active/c0010",
+				docPath = ".trackers/pickman/issues/active/c0010/c0010.md",
+				checkPath = ".trackers/pickman/issues/active/c0010/check.sh",
+				dirPath = ".trackers/pickman/issues/active/c0010",
 				home = "pickman",
 				capturedText = captured1,
 				docText = doc1,
 				checkText = nil,
-				resultsPath = "pickman/.tracker/issues/active/c0010/results.txt",
+				resultsPath = ".trackers/pickman/issues/active/c0010/results.txt",
 				resultsText = "",
 			}
 			local claims, errs = trace.deriveClaims({ baseIssue })
@@ -115,24 +115,24 @@ return t.spec("trace derives claims and checks the table", function(it)
 			local issues: { trace.IssueDoc } = {
 				{
 					id = "c0010",
-					docPath = "pickman/.tracker/issues/active/c0010/c0010.md",
-					checkPath = "pickman/.tracker/issues/active/c0010/check.sh",
-					dirPath = "pickman/.tracker/issues/active/c0010",
+					docPath = ".trackers/pickman/issues/active/c0010/c0010.md",
+					checkPath = ".trackers/pickman/issues/active/c0010/check.sh",
+					dirPath = ".trackers/pickman/issues/active/c0010",
 					home = "pickman",
 					capturedText = "",
 					docText = "",
 				},
 				{
 					id = "c0020",
-					docPath = "pickman/.tracker/issues/active/c0020/c0020.md",
-					checkPath = "pickman/.tracker/issues/active/c0020/check.sh",
-					dirPath = "pickman/.tracker/issues/active/c0020",
+					docPath = ".trackers/pickman/issues/active/c0020/c0020.md",
+					checkPath = ".trackers/pickman/issues/active/c0020/check.sh",
+					dirPath = ".trackers/pickman/issues/active/c0020",
 					home = "pickman",
 					capturedText = "",
 					docText = "",
 				},
 			}
-			local raftDir = "pickman/.tracker/rafts/active/R0010"
+			local raftDir = ".trackers/pickman/rafts/active/R0010"
 			local function validLayers(): { trace.LayerHistory }
 				return {
 					{
@@ -289,7 +289,7 @@ return t.spec("trace derives claims and checks the table", function(it)
 				sha = "doc1",
 				parent = "rev1",
 				subject = "edit issue doc",
-				files = { "pickman/.tracker/issues/active/c0020/c0020.md" },
+				files = { ".trackers/pickman/issues/active/c0020/c0020.md" },
 			})
 			t.expect(
 				has(
@@ -322,17 +322,17 @@ return t.spec("trace derives claims and checks the table", function(it)
 				'--!strict\nreturn t.spec("alpha", function(it)\n\tit("computes alpha", function() end)\nend)\n'
 			local alphaSrc = "--!strict\nreturn { alpha = 1 }\n"
 			local untouchedSrc = "--!strict\nreturn { untouched = 0 }\n"
-			local raftDir = "pickman/.tracker/rafts/active/R0010"
+			local raftDir = ".trackers/pickman/rafts/active/R0010"
 			local issueDoc: trace.IssueDoc = {
 				id = "c0010",
-				docPath = "pickman/.tracker/issues/active/c0010/c0010.md",
-				checkPath = "pickman/.tracker/issues/active/c0010/check.sh",
-				dirPath = "pickman/.tracker/issues/active/c0010",
+				docPath = ".trackers/pickman/issues/active/c0010/c0010.md",
+				checkPath = ".trackers/pickman/issues/active/c0010/check.sh",
+				dirPath = ".trackers/pickman/issues/active/c0010",
 				home = "pickman",
 				capturedText = doc,
 				docText = doc,
 				checkText = checkSh,
-				resultsPath = "pickman/.tracker/issues/active/c0010/results.txt",
+				resultsPath = ".trackers/pickman/issues/active/c0010/results.txt",
 				resultsText = trace.renderResults({
 					{ spec = "pickman/tests/unit/alpha.spec.luau", cases = { "computes alpha" } },
 				}),
@@ -418,7 +418,7 @@ return t.spec("trace derives claims and checks the table", function(it)
 				#fNoRes > 0
 					and has(
 						fNoRes[1],
-						"row c0010:P1, test: results file pickman/.tracker/issues/active/c0010/results.txt for ticket c0010 does not exist at commit deadbeef"
+						"row c0010:P1, test: results file .trackers/pickman/issues/active/c0010/results.txt for ticket c0010 does not exist at commit deadbeef"
 					)
 			).toBe(true)
 

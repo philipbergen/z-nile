@@ -9,9 +9,9 @@ local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
 
 local MOCKUPS = {
-	"z-nile/.tracker/issues/f0425/mockup/index.html",
-	"z-nile/.tracker/issues/active/f0425/mockup/index.html",
-	"z-nile/.tracker/issues/done/f0425/mockup/index.html",
+	".trackers/z-nile/issues/f0425/mockup/index.html",
+	".trackers/z-nile/issues/active/f0425/mockup/index.html",
+	".trackers/z-nile/issues/done/f0425/mockup/index.html",
 }
 local APP = "z-nile/app/index.html"
 

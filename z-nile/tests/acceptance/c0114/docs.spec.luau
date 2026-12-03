@@ -265,8 +265,9 @@ return t.spec("c0114 the docs name ./zn and the moved paths", function(it)
 	)
 
 	it("the sequestration check covers every project root", function()
+		-- c0489 override: project roots moved under .trackers/ (keeping */.tracker/** for rename pairing across eras)
 		local cmd =
-			"-- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**'"
+			"-- 'tracker/**/check.sh' 'tracker/**/acceptance/**' '*/.tracker/**/check.sh' '*/.tracker/**/acceptance/**' '.trackers/**/check.sh' '.trackers/**/acceptance/**'"
 		for _, skill in { "zz-review", "zz-test", "zz-execute" } do
 			at(fs.readFile(`{TOP}/z-nile/skills/{skill}/SKILL.md`), cmd)
 		end

@@ -93,7 +93,7 @@ return t.spec("f0145 the places and the documents", function(it)
 	end)
 
 	it("game-design.md states the paid play; architecture.md declares Pay and Lobby -> Pay", function()
-		local design = fs.readFile(".tracker/game-design.md")
+		local design = fs.readFile("game-design.md")
 		for _, phrase in
 			{
 				"## Paid play (f0145",

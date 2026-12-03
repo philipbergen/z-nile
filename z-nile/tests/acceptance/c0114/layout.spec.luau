@@ -3,7 +3,7 @@
 -- check.sh or a spec of an unfinished raft names still works through a forwarder: scripts/tracker.sh, scripts/check.sh,
 -- scripts/setup.sh, scripts/lib/ac.sh and scripts/affected.luau run the moved file, and each
 -- scripts/tracker/<module>.luau and scripts/lib/{sh,graph,changed}.luau returns the moved module itself. The shared
--- engine files (templates, compaction map) left tracker/. The counter is never moved by the branch: it is z-nile/next
+-- engine files (templates, compaction map) left tracker/. The counter is never moved by the branch: it is .trackers/next
 -- with a tombstone at tracker/next once origin has moved it (the first publish after landing), and tracker/next before.
 local fs = require("@lune/fs")
 local ids = require("@znile/engine/ids")
@@ -99,9 +99,9 @@ return t.spec("c0114 the engine and the build live in z-nile/", function(it)
 		do
 			t.expect(executable(f)).toBe(true)
 		end
-		t.expect(ids.FILE).toBe("z-nile/next")
-		t.expect(ids.MAP_FILE).toBe("z-nile/compaction.txt")
-		t.expect(ids.parseMap(fs.readFile(`{TOP}/z-nile/compaction.txt`)) ~= nil).toBe(true) -- c0120 override: from the top
+		t.expect(ids.FILE).toBe(".trackers/next")
+		t.expect(ids.MAP_FILE).toBe(".trackers/compaction.txt")
+		t.expect(ids.parseMap(fs.readFile(`{TOP}/.trackers/compaction.txt`)) ~= nil).toBe(true) -- c0120 override: from the top
 	end)
 
 	it("nothing of the build is left at its old path, and exactly one counter file is live", function()
@@ -122,12 +122,12 @@ return t.spec("c0114 the engine and the build live in z-nile/", function(it)
 				error(`still there: {gone}`)
 			end
 		end
-		t.expect(ids.OLD_FILE).toBe("tracker/next")
+		t.expect(ids.OLD_FILE).toBe("z-nile/next")
 		-- c0120 override: the counter files are read from the top
 		t.expect(fs.isFile(`{TOP}/{ids.OLD_FILE}`)).toBe(true)
 		local old = ids.parse(fs.readFile(`{TOP}/{ids.OLD_FILE}`))
 		if fs.isFile(`{TOP}/{ids.FILE}`) then
-			-- moved on origin: z-nile/next counts, and an engine from before the move refuses on the tombstone
+			-- moved on origin: .trackers/next counts, and an engine from before the move refuses on the tombstone
 			-- c0120 override: the spec runs from z-nile/, its home: the checkout's files are read from the top
 			t.expect(ids.parse(fs.readFile(`{TOP}/{ids.FILE}`)) ~= nil).toBe(true)
 			t.expect(fs.readFile(`{TOP}/{ids.OLD_FILE}`)).toBe(ids.TOMBSTONE)

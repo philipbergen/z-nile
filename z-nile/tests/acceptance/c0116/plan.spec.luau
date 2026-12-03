@@ -7,7 +7,7 @@
 local raftplan = require("@znile/engine/raftplan")
 local t = require("@tests/lib/t")
 
-local Z, P = "z-nile/.tracker", "pickman/.tracker"
+local Z, P = ".trackers/z-nile", ".trackers/pickman"
 
 local function issue(id: string, size: number?, opts: { [string]: any }?): raftplan.Issue
 	local kinds = { f = "feature", d = "defect", c = "chore" }
@@ -347,7 +347,7 @@ return t.spec("c0116 raftplan.plan: z-raft's policy with no argument", function(
 			end)
 			t.expect(none).toBe(nil)
 			t.expect(err).toBe(
-				"pickman/.tracker is no project's root in z-nile/projects.toml: raft-plan prints and runs nothing"
+				".trackers/pickman is no project's root in z-nile/projects.toml: raft-plan prints and runs nothing"
 			)
 		end
 	)

@@ -100,8 +100,10 @@ function unitsfacts.parseWithdrawn(
 			end
 		elseif have then
 			local dir, file = string.match(line, "/([cfdR]%d%d%d%d)/([cfdR]%d%d%d%d)%.md$")
-			-- only a tracker folder's documents (`.tracker/`, or the old root `tracker/`): a test fixture's path mints no stub
+			-- only a tracker folder's documents (`.trackers/`, `.tracker/`, or the old root `tracker/`): a test fixture's path mints no stub
 			local tracked = string.find(line, "/.tracker/", 1, true) ~= nil
+				or string.find(line, "/.trackers/", 1, true) ~= nil
+				or string.sub(line, 1, 10) == ".trackers/"
 				or string.sub(line, 1, 8) == "tracker/"
 			if dir and dir == file and tracked and not seen[dir] then
 				seen[dir] = true

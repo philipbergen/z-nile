@@ -53,7 +53,7 @@ return t.spec("c0115 lessons live in the skills' real folders", function(it)
 			local root = `{LOAD}/new`
 			write(
 				`{root}/z-nile/projects.toml`,
-				'retired = []\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n'
+				'retired = []\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n'
 			)
 			write(`{root}/z-nile/skills/zz-test/SKILL.md`, doc("zz-test"))
 			write(`{root}/z-nile/skills/zz-test/lessons/pin.md`, lesson("Pinned?"))
@@ -77,7 +77,7 @@ return t.spec("c0115 lessons live in the skills' real folders", function(it)
 		local root = `{LOAD}/old`
 		write(
 			`{root}/z-nile/projects.toml`,
-			'retired = []\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n'
+			'retired = []\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n'
 		)
 		write(`{root}/.claude/skills/testing/SKILL.md`, doc("testing"))
 		write(`{root}/.claude/skills/testing/lessons/pin.md`, lesson("Pinned?"))
@@ -100,7 +100,7 @@ return t.spec("c0115 lessons live in the skills' real folders", function(it)
 			local root = `{LOAD}/noskill`
 			write(
 				`{root}/z-nile/projects.toml`,
-				'retired = []\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n'
+				'retired = []\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n'
 			)
 			write(`{root}/z-nile/skills/zz-gone/lessons/pin.md`, lesson("Pinned?") .. "")
 			local joined = table.concat(lessons.check(lessons.load(root)), "\n")
@@ -114,7 +114,7 @@ return t.spec("c0115 lessons live in the skills' real folders", function(it)
 		local root = `{LOAD}/dup`
 		write(
 			`{root}/z-nile/projects.toml`,
-			'retired = []\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n'
+			'retired = []\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n'
 		)
 		write(`{root}/z-nile/skills/zz-x/SKILL.md`, doc("zz-x"))
 		write(`{root}/pickman/skills/zz-x/SKILL.md`, doc("zz-x"))
@@ -131,8 +131,8 @@ return t.spec("c0115 lessons live in the skills' real folders", function(it)
 			["pickman/skills/pickman-play/lessons/feel.md"] = lesson("Does it feel fair?"),
 			-- c0455 override: both lessons are cited only by R0010 in this fixture
 			["z-nile/skills/legacy-lessons.txt"] = "zz-test/pin\npickman-play/feel\n",
-			["pickman/.tracker/rafts/R0010/design-review-001.md"] = "# Review 001\n\n### F1 [low] a\n\n### F2 [low] b\n\nVerdict: changes\n",
-			["pickman/.tracker/rafts/R0010/harvest.md"] = "- design-review-001 F1: zz-test/pin\n- design-review-001 F2: pickman-play/feel\n",
+			[".trackers/pickman/rafts/R0010/design-review-001.md"] = "# Review 001\n\n### F1 [low] a\n\n### F2 [low] b\n\nVerdict: changes\n",
+			[".trackers/pickman/rafts/R0010/harvest.md"] = "- design-review-001 F1: zz-test/pin\n- design-review-001 F2: pickman-play/feel\n",
 		}, { noLessons = true }) -- fixtures copy the real lessons (G7); this one counts its own
 	end)
 
@@ -149,7 +149,7 @@ return t.spec("c0115 lessons live in the skills' real folders", function(it)
 	end)
 
 	it("a harvest entry that still names an old skill's id fails --check", function()
-		local h = `{f.main}/pickman/.tracker/rafts/R0010/harvest.md`
+		local h = `{f.main}/.trackers/pickman/rafts/R0010/harvest.md`
 		fs.writeFile(h, "- design-review-001 F1: testing/pin\n- design-review-001 F2: pickman-play/feel\n")
 		local r = trackerfix.tr(f, f.main, { "lessons", "--check" })
 		t.expect(r.code).toBe(1)
@@ -182,7 +182,7 @@ return t.spec("c0115 lessons live in the skills' real folders", function(it)
 			).toEqual({ "testing/no-vacuous-pass", "testing/no-vacuous-pass" })
 			-- a lesson body: look-alikes and unknown slugs pass, a renamed lesson's old id fails
 			local prose =
-				"Read `tracker/next`, scripts/tracker/x and testing/unknown-slug; z-nile/.tracker/issues too."
+				"Read `tracker/next`, scripts/tracker/x and testing/unknown-slug; .trackers/z-nile/issues too."
 			t.expect(oldIds(prose, existing, false)).toEqual({})
 			t.expect(oldIds("as testing/no-vacuous-pass says", existing, false))
 				.toEqual({ "testing/no-vacuous-pass" })

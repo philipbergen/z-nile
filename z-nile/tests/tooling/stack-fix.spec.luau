@@ -56,22 +56,22 @@ return t.spec("stack corrections", function(it)
 
 	it("sets up a two-layer raft whose watches already name one source", function()
 		local seed: { [string]: string } = {
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010"),
-			["pickman/.tracker/issues/c0020/c0020.md"] = issue("c0020", "beta", "R0010"),
-			["pickman/.tracker/issues/c0030/c0030.md"] = issue("c0030", "gamma", "R0020"),
-			["pickman/.tracker/issues/c0040/c0040.md"] = issue("c0040", "delta", "R0030"),
-			["pickman/.tracker/rafts/R0010/R0010.md"] = raftDoc(
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010"),
+			[".trackers/pickman/issues/c0020/c0020.md"] = issue("c0020", "beta", "R0010"),
+			[".trackers/pickman/issues/c0030/c0030.md"] = issue("c0030", "gamma", "R0020"),
+			[".trackers/pickman/issues/c0040/c0040.md"] = issue("c0040", "delta", "R0030"),
+			[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc(
 				"R0010",
 				"alpha",
 				"c0010, c0020",
 				"c0010\nc0020"
 			),
-			["pickman/.tracker/rafts/R0020/R0020.md"] = raftDoc("R0020", "gamma", "c0030", "c0030"),
-			["pickman/.tracker/rafts/R0030/R0030.md"] = raftDoc("R0030", "delta", "c0040", "c0040"),
-			["pickman/.tracker/issues/c0010/acceptance/.gitkeep"] = "",
-			["pickman/.tracker/issues/c0020/acceptance/.gitkeep"] = "",
-			["pickman/.tracker/issues/c0030/acceptance/foo.spec.luau"] = "--!strict\nreturn nil\n",
-			["pickman/.tracker/issues/c0040/acceptance/.gitkeep"] = "",
+			[".trackers/pickman/rafts/R0020/R0020.md"] = raftDoc("R0020", "gamma", "c0030", "c0030"),
+			[".trackers/pickman/rafts/R0030/R0030.md"] = raftDoc("R0030", "delta", "c0040", "c0040"),
+			[".trackers/pickman/issues/c0010/acceptance/.gitkeep"] = "",
+			[".trackers/pickman/issues/c0020/acceptance/.gitkeep"] = "",
+			[".trackers/pickman/issues/c0030/acceptance/foo.spec.luau"] = "--!strict\nreturn nil\n",
+			[".trackers/pickman/issues/c0040/acceptance/.gitkeep"] = "",
 			["pickman/src/earlier.luau"] = "return {}\n",
 			["pickman/src/needed.luau"] = "return {}\n",
 			["pickman/tests/unit/union.spec.luau"] = "--!strict\nreturn nil\n",
@@ -80,10 +80,10 @@ return t.spec("stack corrections", function(it)
 			["pickman/tests/unit/req.spec.luau"] = `--!strict\n{R}("../../src/needed")\nreturn nil\n`,
 		}
 		for _, id in { "c0010", "c0020", "c0030", "c0040" } do
-			seed[`pickman/.tracker/issues/{id}/check.sh`] = CHECK
+			seed[`.trackers/pickman/issues/{id}/check.sh`] = CHECK
 		end
 		for _, id in { "R0010", "R0020", "R0030" } do
-			seed[`pickman/.tracker/rafts/{id}/check.sh`] = CHECK
+			seed[`.trackers/pickman/rafts/{id}/check.sh`] = CHECK
 		end
 		seed[".gitignore"] = fs.readFile(`{TOP}/.gitignore`)
 		f = trackerfix.new("stack-fix-github.com", seed)
@@ -121,12 +121,12 @@ return t.spec("stack corrections", function(it)
 		write(wt, "z-nile/tests/tooling/tool.spec.luau", "--!strict\nreturn nil\n")
 		write(wt, "pickman/tests/unit/union.spec.luau", "--!strict\n-- edited\nreturn nil\n")
 		write(wt, "pickman/tests/unit/suite.spec.luau", "--!strict\n-- edited\nreturn nil\n")
-		write(wt, "pickman/.tracker/rafts/active/R0010/review-001.md", "# Review 001\n\nVerdict: approve\n")
+		write(wt, ".trackers/pickman/rafts/active/R0010/review-001.md", "# Review 001\n\nVerdict: approve\n")
 		git(wt, { "add", "-A" })
 		git(wt, { "commit", "-qm", "c0010 work" })
 		local out = zn(wt, { "finish", "c0010" })
 		t.expect(has(out, "affected specs are skipped")).toBe(true)
-		local acc = fs.readFile(`{wt}/pickman/.tracker/issues/active/c0010/acceptance/watch.txt`)
+		local acc = fs.readFile(`{wt}/.trackers/pickman/issues/active/c0010/acceptance/watch.txt`)
 		t.expect(has(acc, "pickman/src/later.luau")).toBe(true)
 		t.expect(has(acc, "pickman/src/game.luau")).toBe(true)
 		t.expect(has(acc, "z-nile/engine/other.luau")).toBe(false)
@@ -216,9 +216,10 @@ return t.spec("stack corrections", function(it)
 		git(bare, { "add", "-A" })
 		git(bare, { "commit", "-qm", "c0030 work" })
 		zn(bare, { "finish", "c0030" })
-		t.expect(fs.isFile(`{bare}/pickman/.tracker/issues/active/c0030/acceptance/watch.txt`)).toBe(true)
-		t.expect(fs.isFile(`{bare}/pickman/.tracker/issues/active/c0030/acceptance/foo.spec.luau`)).toBe(true)
-		t.expect(fs.isFile(`{bare}/pickman/.tracker/issues/active/c0030/acceptance/foo.watch.txt`))
+		t.expect(fs.isFile(`{bare}/.trackers/pickman/issues/active/c0030/acceptance/watch.txt`)).toBe(true)
+		t.expect(fs.isFile(`{bare}/.trackers/pickman/issues/active/c0030/acceptance/foo.spec.luau`))
+			.toBe(true)
+		t.expect(fs.isFile(`{bare}/.trackers/pickman/issues/active/c0030/acceptance/foo.watch.txt`))
 			.toBe(false)
 		local refused = trackerfix.tr(f, bare, { "done", "R0020" }, env)
 		t.expect(refused.ok).toBe(false)
@@ -231,7 +232,7 @@ return t.spec("stack corrections", function(it)
 		zn(bare, { "start", "R0030" })
 		write(
 			bare,
-			"pickman/.tracker/rafts/active/R0030/final-review-001.md",
+			".trackers/pickman/rafts/active/R0030/final-review-001.md",
 			"# Final Review 001\n\nNo ruling.\n"
 		)
 		write(bare, "pickman/src/delta.luau", "return {}\n")
@@ -249,15 +250,15 @@ return t.spec("stack corrections", function(it)
 			.. R
 			.. '("@tests/lib/t")\nreturn t.spec("ok", function(it)\n\tit("passes", function()\n\t\tt.expect(1).toBe(1)\n\tend)\nend)\n'
 		local seed: { [string]: string } = {
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010"),
-			["pickman/.tracker/rafts/R0010/R0010.md"] = raftDoc("R0010", "alpha", "c0010", "c0010"),
-			["pickman/.tracker/issues/c0010/acceptance/.gitkeep"] = "",
-			["pickman/.tracker/issues/c0010/check.sh"] = CHECK,
-			["pickman/.tracker/rafts/R0010/check.sh"] = CHECK,
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010"),
+			[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc("R0010", "alpha", "c0010", "c0010"),
+			[".trackers/pickman/issues/c0010/acceptance/.gitkeep"] = "",
+			[".trackers/pickman/issues/c0010/check.sh"] = CHECK,
+			[".trackers/pickman/rafts/R0010/check.sh"] = CHECK,
 			["pickman/src/ok.luau"] = "return { value = 1 }\n",
 			["pickman/tests/unit/ok.spec.luau"] = passing,
 			["pickman/tests/unit/ok.watch.txt"] = "pickman/src/ok.luau\n",
-			["pickman/.tracker/rafts/R0010/review-001.md"] = "# Review 001\n\nVerdict: approve\n",
+			[".trackers/pickman/rafts/R0010/review-001.md"] = "# Review 001\n\nVerdict: approve\n",
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 		}
 		local run = trackerfix.new("stack-fix-run-github.com", seed)

@@ -1,5 +1,5 @@
 --!strict
--- c0114 AC10: every existing tooling item moved into z-nile/.tracker/ and every game item stayed in tracker/,
+-- c0114 AC10: every existing tooling item moved into .trackers/z-nile/ and every game item stayed in tracker/,
 -- by the classification in c0114's Design. Items are named by kind and slug, which a compaction never changes (ids it
 -- does), and each moved with its id, so nothing else about it changed. And every unfinished item's check.sh,
 -- sequestered before the move, still runs through the forwarders: listed (AC_LIST=1) it names its checks, or it is an
@@ -27,12 +27,13 @@ local function copyTree(): string
 		fs.removeDir(TREE)
 	end
 	fs.writeDir(TREE)
-	-- c0183 override: every registered root, so the fence (which refuses a home missing from the tree) finds each
-	-- home
+	-- c0183/c0489 override: every registered root (including .trackers/z-nile) and every home dir for the fence
+	local reg = projects.load(TOP)
 	local args = { "ls-files", "-co", "--exclude-standard", "zn", "scripts", "z-nile" }
-	for _, root in projects.roots(projects.load(TOP)) do
-		if root ~= "z-nile/.tracker" then
-			table.insert(args, root)
+	for _, p in reg.projects do
+		table.insert(args, p.root)
+		if p.home ~= "." then
+			fs.writeDir(`{TREE}/{p.home}`)
 		end
 	end
 	local listed = process.exec("git", args, { cwd = TOP })
@@ -301,7 +302,7 @@ local function filed(list: { [string]: { string } }, root: string): { string }
 				table.insert(wrong, `{kind} {slug} ({item.id}): in {item.root}`)
 			-- c0266 override: z-nile's root holds all three types; the items c0114 moved were chores, and this keeps that
 			-- record of them, not a rule for the root
-			elseif root == "z-nile/.tracker" and store.typeOf(item) ~= "chore" then
+			elseif root == ".trackers/z-nile" and store.typeOf(item) ~= "chore" then
 				table.insert(wrong, `{kind} {slug} ({item.id}): a {store.typeOf(item)} in z-nile's root`)
 			end
 		end
@@ -311,18 +312,18 @@ local function filed(list: { [string]: { string } }, root: string): { string }
 end
 
 return t.spec("c0114 every item is filed in its project", function(it)
-	it("the tooling items are in z-nile/.tracker/, and each is a chore", function()
+	it("the tooling items are in .trackers/z-nile/, and each is a chore", function()
 		t.expect(#ZNILE.issue).toBe(67)
 		t.expect(#ZNILE.raft).toBe(21)
-		t.expect(table.concat(filed(ZNILE, "z-nile/.tracker"), "\n")).toBe("")
+		t.expect(table.concat(filed(ZNILE, ".trackers/z-nile"), "\n")).toBe("")
 	end)
 
-	-- c0120 override: pickman's items moved with the game into pickman/.tracker/
-	it("the game items are in pickman/.tracker/", function()
+	-- c0120 override: pickman's items moved with the game into .trackers/pickman/
+	it("the game items are in .trackers/pickman/", function()
 		t.expect(#PICKMAN.issue).toBe(43)
 		t.expect(#PICKMAN.raft).toBe(20)
 		-- c0120 override: pickman's files live in pickman/ (its home)
-		t.expect(table.concat(filed(PICKMAN, "pickman/.tracker"), "\n")).toBe("")
+		t.expect(table.concat(filed(PICKMAN, ".trackers/pickman"), "\n")).toBe("")
 	end)
 
 	-- c0266 override: z-nile's root holds chores, features and defects (Scope decision, user, 2026-11-12), so the case
@@ -331,7 +332,7 @@ return t.spec("c0114 every item is filed in its project", function(it)
 		local wrong: { string } = {}
 		local defect = false
 		for _, item in allItems("issue") do -- c0120 override: read at the top
-			if item.root == "z-nile/.tracker" then
+			if item.root == ".trackers/z-nile" then
 				local typed = store.readFront(item.doc).type
 				if typed ~= store.typeOf(item) then
 					table.insert(wrong, `{item.id}: type {typed or "(none)"}`)

@@ -37,7 +37,7 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 		finalReview = "none",
 		trace = true,
 		traceOk = false,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		codeMax = 2,
 		finalMax = 2,
 	}
@@ -132,7 +132,7 @@ return t.spec("c0458: the walk and ready after the code review is gone", functio
 		function()
 			local base: work.IssueFact = {
 				id = "c0001",
-				root = "z-nile/.tracker",
+				root = ".trackers/z-nile",
 				status = "prepared",
 				raft = "",
 				designReady = true,
@@ -162,13 +162,13 @@ return t.spec("c0458: the walk and ready after the code review is gone", functio
 				files = { ["c0001.md"] = doc, ["check.sh"] = 'check "AC1: holds" true\n' },
 				specs = {},
 				approval = nil,
-				approvalFile = "z-nile/.tracker/issues/c0001/approval.md",
+				approvalFile = ".trackers/z-nile/issues/c0001/approval.md",
 			}
 			local r: readycheck.Raft = {
 				id = "R0001",
 				where = "backlog",
 				status = "prepared",
-				dir = "z-nile/.tracker/rafts/R0001",
+				dir = ".trackers/z-nile/rafts/R0001",
 				design = "ready",
 				doc = "---\ndesign: ready\n---\n",
 				grouped = nil,
@@ -231,7 +231,7 @@ return t.spec("c0458: the walk and ready after the code review is gone", functio
 				issues = {
 					{
 						id = "c0010",
-						root = "z-nile/.tracker",
+						root = ".trackers/z-nile",
 						status = "prepared",
 						raft = "",
 						designReady = true,
@@ -241,7 +241,7 @@ return t.spec("c0458: the walk and ready after the code review is gone", functio
 					},
 					{
 						id = "c0012",
-						root = "z-nile/.tracker",
+						root = ".trackers/z-nile",
 						status = "prepared",
 						raft = "",
 						designReady = true,

@@ -8,9 +8,9 @@ local t = require("@tests/lib/t")
 local task = require("@lune/task")
 
 local APPROVALS =
-	'{"version":2,"at":10,"run":"20261129T010203Z-a1b2","scope":"","themes":[{"id":"alpha","project":"z-nile/.tracker","title":"alpha","purpose":"","rafts":[{"id":"c0001","title":"First","single":true,"themes":["alpha"],"tickets":[{"id":"c0001","title":"First","hash":"abc123","why":"no approval (1 guesses)","place":"origin/main","idea":{"problem":"P","solution":"S"},"design":[],"extra":[],"comments":0,"fenced":[],"guesses":[],"reviews":[],"links":{}}]}]}]}'
+	'{"version":2,"at":10,"run":"20261129T010203Z-a1b2","scope":"","themes":[{"id":"alpha","project":".trackers/z-nile","title":"alpha","purpose":"","rafts":[{"id":"c0001","title":"First","single":true,"themes":["alpha"],"tickets":[{"id":"c0001","title":"First","hash":"abc123","why":"no approval (1 guesses)","place":"origin/main","idea":{"problem":"P","solution":"S"},"design":[],"extra":[],"comments":0,"fenced":[],"guesses":[],"reviews":[],"links":{}}]}]}]}'
 local THEMES =
-	'{"version":1,"at":10,"live":true,"approvalsScope":"","commit":"abc1234","themes":[{"id":"alpha","project":"z-nile/.tracker","title":"alpha","purpose":"","counts":{"done":0,"flight":0,"approval":1,"owner":1,"open":0},"workers":[],"units":[{"id":"c0002","title":"Needs answer","stage":"idea","phase":"owner","holder":"","ids":["c0002"]}]}]}'
+	'{"version":1,"at":10,"live":true,"approvalsScope":"","commit":"abc1234","themes":[{"id":"alpha","project":".trackers/z-nile","title":"alpha","purpose":"","counts":{"done":0,"flight":0,"approval":1,"owner":1,"open":0},"workers":[],"units":[{"id":"c0002","title":"Needs answer","stage":"idea","phase":"owner","holder":"","ids":["c0002"]}]}]}'
 
 local function countSubstr(text: string, pat: string): number
 	local n = 0
