@@ -3365,7 +3365,11 @@ local function listedRoot(opts: { [string]: { string } }): string?
 	if opts["--project"] then
 		return projectRoot(opts, "list")
 	end
-	local p = projects.inDir(projects.load(), hereDir())
+	local here = hereDir()
+	if here == "" then
+		return nil
+	end
+	local p = projects.inDir(projects.load(), here)
 	return if p then p.root else nil
 end
 
@@ -5188,22 +5192,44 @@ end
 -- Structural checks promoted acceptance specs must pass in their project's tests/ (c0120: `home`): type check +
 -- meta spec (+ the specs themselves when `runSpecs`), run from that home. `specs` are repo-relative.
 local function promotedChecks(home: string, specs: { string }, runSpecs: boolean): boolean
-	local ok = sh.stream("luau-lsp", {
-		"analyze",
-		"--base-luaurc=.luaurc",
-		"--platform=standard",
-		"--ignore=**/.tracker/**",
-		"--ignore=**/.trackers/**",
-		inHome(home, "tests"),
-	})
-	local args = { "run", "tests/run", "--", "tests/meta/architecture.spec.luau" }
+	local testsDir = inHome(home, "tests")
+	local prefix = if home == "." then "" else home .. "/"
+	local homeSpecs: { string } = {}
 	if runSpecs then
-		local prefix = if home == "." then "" else home .. "/"
 		for _, p in specs do
 			if string.sub(p, 1, #prefix) == prefix then
-				table.insert(args, string.sub(p, #prefix + 1))
+				table.insert(homeSpecs, string.sub(p, #prefix + 1))
 			end
 		end
+	end
+	if not fs.isDir(testsDir) and #specs == 0 then
+		return true
+	end
+	local ok = true
+	if fs.isDir(testsDir) then
+		ok = sh.stream("luau-lsp", {
+			"analyze",
+			"--base-luaurc=.luaurc",
+			"--platform=standard",
+			"--ignore=**/.tracker/**",
+			"--ignore=**/.trackers/**",
+			testsDir,
+		})
+	end
+	local runner = if home == "." and not fs.isFile("tests/run.luau") then "z-nile/tests/run" else "tests/run"
+	local toRun: { string } = {}
+	if home ~= "." or fs.isFile(inHome(home, "tests/meta/architecture.spec.luau")) then
+		table.insert(toRun, "tests/meta/architecture.spec.luau")
+	end
+	for _, s in homeSpecs do
+		table.insert(toRun, s)
+	end
+	if #toRun == 0 then
+		return ok
+	end
+	local args = { "run", runner, "--" }
+	for _, s in toRun do
+		table.insert(args, s)
 	end
 	return sh.streamIn(home, "lune", args) and ok
 end
@@ -6228,15 +6254,6 @@ function cmd.lessons(pos: { string }, opts: { [string]: { string } })
 	end
 end
 
--- The raft's project's architecture map (c0120, c0489): the path, not the text. A project without one (z-nile) gets a line saying so.
-local function architectureOf(raft: store.Item): string
-	local home = projects.folderOf(raft.root)
-	local path = if home then `{home}/architecture.md` else `{raft.root}/architecture.md`
-	return if fs.isFile(path)
-		then `Read \`{path}\` before you change a dependency.`
-		else `({home or raft.root} has no architecture.md: this project has none)`
-end
-
 -- The project whose current root is `root`, from the working tree's registry; nil when none is.
 local function projectOfRoot(root: string): string?
 	local ok, reg = pcall(projects.load, ".")
@@ -6245,6 +6262,16 @@ local function projectOfRoot(root: string): string?
 	end
 	local p = projects.projectOf(reg :: projects.Registry, root)
 	return p and p.name
+end
+
+-- The raft's project's architecture map (c0120, c0489, f0490): the path, not the text. A project without one gets a line saying so.
+local function architectureOf(raft: store.Item): string
+	local home = homeOf(raft)
+	local path = inHome(home, "architecture.md")
+	local label = projectOfRoot(raft.root) or (if home == "." then raft.root else home)
+	return if fs.isFile(path)
+		then `Read \`{path}\` before you change a dependency.`
+		else `({label} has no architecture.md: this project has none)`
 end
 
 -- The SKILL.md files a raft's prompt names (c0115, c0184): skills.inlined over the skills found. The prompt
@@ -6320,9 +6347,7 @@ local function renderPrompt(raft: store.Item): string
 		ISSUES = table.concat(issues, "\n"),
 		SKILLS = table.concat(skills, "\n"),
 		ARCHITECTURE = architectureOf(raft),
-		ARCHITECTURE_PATH = if projects.folderOf(raft.root)
-			then `{projects.folderOf(raft.root)}/architecture.md`
-			else `{raft.root}/architecture.md`,
+		ARCHITECTURE_PATH = inHome(homeOf(raft), "architecture.md"),
 		RAFT_DOC = raft.doc,
 		RAFT_CHECK = `{raft.dir}/check.sh`,
 		THEME = raftSection(raftDoc, "Theme"),
@@ -9533,7 +9558,11 @@ function cmd.work(pos: { string }, opts: { [string]: { string } })
 	-- The folder ./zn was run from (ZN_CWD). A project folder keeps that project's tracker root;
 	-- the checkout root, and any other folder, keeps nil and the queue is every project.
 	local function scopeOf(): string?
-		local p = projects.inDir(projects.load(), hereDir())
+		local here = hereDir()
+		if here == "" then
+			return nil
+		end
+		local p = projects.inDir(projects.load(), here)
 		return if p then p.root else nil
 	end
 	-- f0420: a theme at a time. A word that is no raft or ticket id must name a tributary of the project the folder holds
@@ -9663,7 +9692,7 @@ function cmd.work(pos: { string }, opts: { [string]: { string } })
 				workread.carry(checkout, item, session)
 			end
 		end
-		print(workLib.report(input, decision))
+		print(workLib.report(input, decision, projects.load()))
 		return
 	end
 	local isId = sub ~= nil

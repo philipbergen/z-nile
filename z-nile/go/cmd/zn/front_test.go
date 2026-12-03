@@ -521,3 +521,40 @@ func TestProjectForResolvesTrackersSubdir(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectForRootCatchAll(t *testing.T) {
+	t.Parallel()
+	work := resolved(t)
+	hostDir := resolved(t)
+	cases := []struct {
+		name  string
+		homes []string
+		cwd   string
+		want  string
+	}{
+		{"root tracker dir with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, ".trackers", "__root__"), ".trackers/__root__"},
+		{"root tracker issue with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, ".trackers", "__root__", "issues", "f0001"), ".trackers/__root__"},
+		{"named tracker dir with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, ".trackers", "pickman", "issues", "c0001"), "pickman"},
+		{"named home dir with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, "pickman", "src"), "pickman"},
+		{"shared .trackers parent with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, ".trackers"), ".trackers"},
+		{"unregistered .trackers subdir with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, ".trackers", "other"), ".trackers"},
+		{"unowned subdir inside work with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, "docs"), "docs"},
+		{"nested unowned subdir inside work with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, "oldproj", ".tracker"), "oldproj/.tracker"},
+		{"worktree root with root home", []string{".", "pickman", "z-nile"}, work, ""},
+		{"multi-project host dir with root home", []string{".", "pickman"}, filepath.Join(hostDir, "src"), ".trackers"},
+		{"root tracker dir without root home", []string{"pickman", "z-nile"}, filepath.Join(work, ".trackers", "__root__"), ""},
+		{"root tracker issue without root home", []string{"pickman", "z-nile"}, filepath.Join(work, ".trackers", "__root__", "issues", "f0001"), ""},
+		{"shared .trackers parent without root home", []string{"pickman", "z-nile"}, filepath.Join(work, ".trackers"), ""},
+		{"multi-project host dir without root home", []string{"pickman", "z-nile"}, filepath.Join(hostDir, "src"), ""},
+		{"sole root project at worktree root returns empty", []string{"."}, work, ""},
+		{"sole root project in host dir returns empty", []string{"."}, filepath.Join(hostDir, "src"), ""},
+		{"sole root project in unowned work subdir returns rel", []string{"."}, filepath.Join(work, "docs"), "docs"},
+		{"sole root project in .trackers parent returns .trackers", []string{"."}, filepath.Join(work, ".trackers"), ".trackers"},
+		{"sole root project inside .trackers/__root__", []string{"."}, filepath.Join(work, ".trackers", "__root__", "issues", "f0001"), ".trackers/__root__"},
+	}
+	for _, c := range cases {
+		if got := projectFor(c.homes, c.cwd, work); got != c.want {
+			t.Errorf("%s: projectFor(%v, %q) = %q, want %q", c.name, c.homes, c.cwd, got, c.want)
+		}
+	}
+}

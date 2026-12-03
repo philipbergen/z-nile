@@ -509,3 +509,47 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 		refusal(t, err, ReasonNotClone, ".trackers")
 	})
 }
+
+func TestCheckDataAllowsRootCatchAll(t *testing.T) {
+	t.Parallel()
+	f := newFrontFixture(t)
+	tr, err := openTracker(f.tracker_())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(f.base, "other-root")
+	run(t, f.base, "clone", "-q", f.tracker, other)
+	issueDir := filepath.Join(other, ".trackers", "__root__", "issues", "f0001")
+	if err := os.MkdirAll(issueDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(issueDir, "f0001.md"), []byte("---\nid: f0001\nslug: root\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg := "[[project]]\nname = \"app\"\nroot = \".trackers/__root__\"\n"
+	if err := os.WriteFile(filepath.Join(other, "z-nile", "projects.toml"), []byte(reg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, other, "add", "-A")
+	run(t, other, "commit", "-q", "-m", "add root catch-all tracker item")
+	run(t, other, "push", "-q", "origin", "main")
+	if err := tr.FetchDefault("origin", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.checkData("refs/remotes/origin/main", "tracker origin/main"); err != nil {
+		t.Fatalf("checkData rejected .trackers/__root__ item: %v", err)
+	}
+	// Control: a symlink inside .trackers/__root__ is still rejected as non-data.
+	if err := os.Symlink("f0001.md", filepath.Join(issueDir, "link.md")); err != nil {
+		t.Fatal(err)
+	}
+	run(t, other, "add", "-A")
+	run(t, other, "commit", "-q", "-m", "add symlink in root tracker")
+	run(t, other, "push", "-q", "origin", "main")
+	if err := tr.FetchDefault("origin", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.checkData("refs/remotes/origin/main", "tracker origin/main"); err == nil {
+		t.Fatal("checkData accepted symlink inside .trackers/__root__")
+	}
+}

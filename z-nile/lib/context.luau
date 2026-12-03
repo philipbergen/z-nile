@@ -33,7 +33,7 @@ function context.build(reg: projects.Registry, _graphOnly: boolean?): (select.Co
 		end,
 	}
 	for _, h in rules.homes do
-		if h.prefix ~= "" then
+		if h.prefix ~= "" or h.name == rules.rootHome then
 			local found, why = watch.collect(reader, h.prefix)
 			for spec, paths in found do
 				watches[spec] = paths

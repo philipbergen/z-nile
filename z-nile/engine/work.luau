@@ -27,6 +27,7 @@
 -- open unit it waits on, and `decide` gives the first workable one, the one that unblocks the most. `one` (and
 -- ZN_DISPATCH=1, set by the edge) asks for the one raft's own answer, as before.
 local depgraph = require("./depgraph")
+local projects = require("./projects")
 local restackplan = require("./restackplan")
 local roundsLib = require("./rounds")
 
@@ -220,10 +221,20 @@ function work.kept(rafts: { RaftFact }, scope: string?): { RaftFact }
 	return out
 end
 
--- The project name of a tracker root ("pickman" from ".trackers/pickman" or "pickman/.tracker"), or "".
-function work.scopeName(scope: string?): string
+-- The project name of a tracker root ("pickman" from ".trackers/pickman" or "pickman/.tracker"; for ".trackers/__root__",
+-- resolved via `reg` when provided or "__root__" otherwise), or "".
+function work.scopeName(scope: string?, reg: projects.Registry?): string
 	if not scope or scope == "" then
 		return ""
+	end
+	if reg ~= nil then
+		local p = projects.projectOf(reg, scope)
+		if p then
+			return p.name
+		end
+	end
+	if scope == projects.ROOT_TRACKER then
+		return "__root__"
 	end
 	return string.match(scope, "^%.trackers/([^/]+)$") or string.match(scope, "^([^/]+)/") or scope
 end
@@ -1980,7 +1991,7 @@ function work.decide(input: Input): Decision
 	return d
 end
 
-function work.report(input: Input, d: Decision): string
+function work.report(input: Input, d: Decision, reg: projects.Registry?): string
 	if d.owed ~= nil then
 		-- a stop: the summary is the line, and each owed item is printed alone on its own line, pastable
 		local head, rest = string.match(d.why, "^([^\n]*)\n?(.*)$")
@@ -2019,7 +2030,7 @@ function work.report(input: Input, d: Decision): string
 		return id ~= nil and (inTheme :: { [string]: boolean })[id] == true
 	end
 	local holds = work.heldBy(input)
-	local name = work.scopeName(input.scope)
+	local name = work.scopeName(input.scope, reg)
 	local place = if name == "" then "" else ` in {name}`
 	local head = if d.action == "none"
 		then `nothing to do - {if #holds > 0

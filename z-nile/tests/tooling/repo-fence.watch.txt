@@ -21,6 +21,7 @@ z-nile/engine/mutants.luau
 z-nile/engine/projects.luau
 z-nile/engine/publish.luau
 z-nile/engine/readycheck.luau
+z-nile/engine/skills.luau
 z-nile/engine/spend.luau
 z-nile/engine/trackerstate.luau
 z-nile/engine/treehash.luau
@@ -53,6 +54,7 @@ z-nile/go/internal/host/unusual.go
 z-nile/go/internal/host/unusual_test.go
 z-nile/go/internal/web/approvals_test.go
 z-nile/lib/ac.sh
+z-nile/lib/context.luau
 z-nile/lib/fence.sh
 z-nile/lib/graph.luau
 z-nile/lib/select.luau
