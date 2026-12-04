@@ -180,6 +180,8 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
 - `./zn run [--time S] [--cpu S] -- <command>`, `./zn reap [--dry-run]`
 - `./zn work [<R-id>]`, `./zn work next [--released <n>] [<R-id>]`, `./zn work queue`, `./zn work status`. With no raft, the session keeps taking the next raft `ready` would accept. From a project's folder that raft is in that project; from the checkout root it is any project. `--released` is how many rafts this session has released in a row. `queue` prints one line per raft that is not offered.
 - `./zn dispatch <id>`, `./zn dispatch new "<description>"`, `./zn dispatch <step> <id> [--mode design|raft|final]`, `./zn dispatch stop|retry|status <id>`, each with `--dry-run` (Dispatch) and a model step or `retry` with `--cli <name>`
+- `zn release [--dry-run] [--tag <name>] [--repo <owner/repo>] [--out-dir <dir>]` (or `./zn release` without `<R-id>`/`--force`): build `zn-darwin-arm64` from `origin/main`, generate `SHA256SUMS` and first-install notes, sync the commit if missing, and publish a GitHub Release to `philipbergen/z-nile`
+- `zn upgrade`: check GitHub's compare API against the installed `zn` commit and, when `behind`, download and verify `SHA256SUMS` and `zn-darwin-arm64` and replace the binary atomically
 
 ## Dispatch
 `./zn dispatch` runs the pipeline headless and unattended. The rules are `z-nile/engine/dispatch.luau`'s; the stacked model files are `models.luau`'s.

@@ -1,0 +1,2 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: zn wrapper cwd handoff across go -C, relative --out-dir resolution, and standalone ZN_TOP isolation
+- final-review-001 F2 (erred zz-arch): zz-arch/parsers-refuse-ambiguity

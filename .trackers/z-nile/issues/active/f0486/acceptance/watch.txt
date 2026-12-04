@@ -1,0 +1,12 @@
+z-nile/go/cmd/zn/front.go
+z-nile/go/cmd/zn/front_review_test.go
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/release.go
+z-nile/go/cmd/zn/release_test.go
+z-nile/go/internal/release/publish.go
+z-nile/go/internal/release/publish_test.go
+z-nile/go/internal/release/sums.go
+z-nile/go/internal/release/sums_test.go
+z-nile/go/internal/release/upgrade.go
+z-nile/go/internal/release/upgrade_test.go
+zn
