@@ -1,3 +1,4 @@
+z-nile/affected.luau
 z-nile/check.sh
 z-nile/engine/light.luau
 z-nile/engine/main.luau
@@ -15,6 +16,7 @@ z-nile/lib/select.luau
 z-nile/lib/watch.luau
 z-nile/roots.luau
 z-nile/specs.luau
+z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fence.luau
 z-nile/tests/run.luau
 z-nile/tests/tooling/repo-fence.spec.luau

@@ -1,6 +1,7 @@
 .github/workflows/deploy.yml
 .gitignore
 z-nile/README.html
+z-nile/affected.luau
 z-nile/check.sh
 z-nile/engine/audit.luau
 z-nile/engine/board.luau

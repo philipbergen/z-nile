@@ -1,7 +1,8 @@
 --!strict
 -- Which paths force a static stage, and which specs a set of changed paths reaches.
 -- Spec selection is the watch map (z-nile/lib/watch.luau): a change runs a spec only when it touches that spec,
--- its watch file, or a path the watch file names. Nothing falls back to every spec. `forces` and `staticProjects`
+-- its watch file, or a path the watch file names (plus z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+-- whenever any non-sequestered *.spec.luau is added or modified). Nothing falls back to every spec. `forces` and `staticProjects`
 -- are unchanged: they decide static stages, not which specs run.
 -- Pure: the caller builds the context (the watch files) and reads the changed paths.
 
@@ -10,6 +11,8 @@ local projects = require("../engine/projects")
 local watch = require("./watch")
 
 local sel = {}
+
+sel.SPEC_ISOLATION = "z-nile/tests/acceptance/c0049/spec-isolation.spec.luau"
 
 export type Home = { name: string, prefix: string } -- prefix "pickman/", "z-nile/", "" (root)
 export type Rules = {
@@ -248,8 +251,15 @@ local function isRefEntry(e: string): boolean
 end
 
 -- Whether a change to `path` can change spec S's result: the spec itself, its watch file, or a path that file names.
+local function isNonSequesteredSpec(roots: { string }, path: string): boolean
+	return string.sub(path, -10) == ".spec.luau" and projects.rootOf(path, roots) == nil
+end
+
 function sel.isInput(ctx: Context, spec: string, path: string): boolean
 	if path == spec or path == watch.fileFor(spec) then
+		return true
+	end
+	if spec == sel.SPEC_ISOLATION and isNonSequesteredSpec(ctx.rules.roots, path) then
 		return true
 	end
 	local list = if ctx.watches then ctx.watches[spec] else nil
@@ -279,6 +289,15 @@ function sel.affected(ctx: Context, changed: { string }, only: string?): { strin
 		if projects.rootOf(spec, ctx.rules.roots) == nil then
 			kept[spec] = true
 			table.insert(picked, spec)
+		end
+	end
+	for _, path in changed do
+		if isNonSequesteredSpec(ctx.rules.roots, path) then
+			if not kept[sel.SPEC_ISOLATION] then
+				kept[sel.SPEC_ISOLATION] = true
+				table.insert(picked, sel.SPEC_ISOLATION)
+			end
+			break
 		end
 	end
 	local own: { string } = ctx.own or {}

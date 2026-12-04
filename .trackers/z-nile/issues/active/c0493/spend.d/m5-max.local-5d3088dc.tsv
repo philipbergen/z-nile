@@ -1,0 +1,78 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-01 09:23	1 spec	0	0	test			3.905	17.370		3.905	tokens,ai
+2026-12-01 09:23	1 spec	0	0	test			1.235	0.690		1.235	tokens,ai
+2026-12-01 09:23	1 spec	0	0	test			6.016	5.590		6.016	tokens,ai
+2026-12-01 09:23	1 spec	0	0	test			3.913	3.270		3.913	tokens,ai
+2026-12-01 09:23	10 specs	0	0	test			5.342	9.180		5.342	tokens,ai
+2026-12-01 09:25	1 spec	0	0	test			1.448	0.820		1.448	tokens,ai
+2026-12-01 09:25	1 spec	0	0	test			1.234	0.710		1.234	tokens,ai
+2026-12-01 09:26	1 spec	0	0	test			6.393	6.260		6.393	tokens,ai
+2026-12-01 09:26	1 spec	0	0	test			4.338	3.540		4.338	tokens,ai
+2026-12-01 09:26	10 specs	0	0	test			5.543	9.990		5.543	tokens,ai
+2026-12-01 09:26	c0493: implement spec isolation gate and cachepaths	122	21	build							tokens,wall,cpu,ai
+2026-12-01 09:27	1 spec	0	0	test			1.261	0.800		1.261	tokens,ai
+2026-12-01 09:27	1 spec	0	0	test			1.028	0.590		1.028	tokens,ai
+2026-12-01 09:28	1 spec	0	0	test			1.450	0.820		1.450	tokens,ai
+2026-12-01 09:28	1 spec	0	0	test			1.244	0.800		1.244	tokens,ai
+2026-12-01 09:28	1 spec	0	0	test			1.225	0.710		1.225	tokens,ai
+2026-12-01 09:28	1 spec	0	0	test			1.232	0.810		1.232	tokens,ai
+2026-12-01 09:28	1 spec	0	0	test			1.227	0.820		1.227	tokens,ai
+2026-12-01 09:28	1 spec	0	0	test			1.020	0.610		1.020	tokens,ai
+2026-12-01 09:28	1 spec	0	0	test			1.242	0.710		1.242	tokens,ai
+2026-12-01 09:28	1 spec	0	0	test			1.030	0.610		1.030	tokens,ai
+2026-12-01 09:28	1 spec	0	0	test			6.388	5.880		6.388	tokens,ai
+2026-12-01 09:28	1 spec	0	0	test			6.205	6.000		6.205	tokens,ai
+2026-12-01 09:29	1 spec	0	0	test			6.412	6.200		6.412	tokens,ai
+2026-12-01 09:29	1 spec	0	0	test			4.090	3.350		4.090	tokens,ai
+2026-12-01 09:29	1 spec	0	0	test			4.123	3.300		4.123	tokens,ai
+2026-12-01 09:29	1 spec	0	0	test			4.332	3.640		4.332	tokens,ai
+2026-12-01 09:29	1 spec	0	0	test			1.034	0.620		1.034	tokens,ai
+2026-12-01 09:29	1 spec	0	0	test			1.044	0.610		1.044	tokens,ai
+2026-12-01 09:29	1 spec	0	0	test			4.326	3.640		4.326	tokens,ai
+2026-12-01 09:29	1 spec	0	0	test			1.032	0.610		1.032	tokens,ai
+2026-12-01 09:29	2 runs	0	0	other			55.042	41.880			tokens,ai
+2026-12-01 09:30	c0493: record mutants and trailing-hyphen kill spec	20	0	build							tokens,wall,cpu,ai
+2026-12-01 09:30	2 specs	0	0	test			1.236	1.040		1.236	tokens,ai
+2026-12-01 09:30	4 specs	0	0	test			22.794	60.050		22.794	tokens,ai
+2026-12-01 09:31	1 spec	0	0	test			1.243	0.820		1.243	tokens,ai
+2026-12-01 09:31	1 spec	0	0	test			1.246	0.710		1.246	tokens,ai
+2026-12-01 09:31	1 spec	0	0	test			6.371	6.310		6.371	tokens,ai
+2026-12-01 09:31	1 spec	0	0	test			4.308	3.590		4.308	tokens,ai
+2026-12-01 09:31	10 specs	0	0	test			5.555	9.900		5.555	tokens,ai
+2026-12-01 09:34	279 specs	0	0	test			211.148	1232.340		211.148	tokens,ai
+2026-12-01 09:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-01 09:38	affected	0	0	test			203.533	1394.270		203.533	tokens,ai
+2026-12-01 09:38	1 spec	0	0	test			1.650	1.240		1.650	tokens,ai
+2026-12-01 09:38	1 spec	0	0	test			1.648	1.110		1.648	tokens,ai
+2026-12-01 09:38	1 spec	0	0	test			7.036	6.850		7.036	tokens,ai
+2026-12-01 09:38	1 spec	0	0	test			4.725	3.990		4.725	tokens,ai
+2026-12-01 09:39	10 specs	0	0	test			5.950	10.310		5.950	tokens,ai
+2026-12-01 09:39	2 specs	0	0	test			1.852	1.450		1.852	tokens,ai
+2026-12-01 09:39	R0222: final verification log and execution notes	0	0	deliver							tokens,wall,cpu,ai
+2026-12-01 09:45	plan	0	0	test			0.421	0.650		0.421	tokens,ai
+2026-12-01 09:50	affected	0	0	test			200.570	1368.830		200.570	tokens,ai
+2026-12-01 09:50	1 spec	0	0	test			1.863	1.250		1.863	tokens,ai
+2026-12-01 09:50	1 spec	0	0	test			1.650	1.140		1.650	tokens,ai
+2026-12-01 09:50	1 spec	0	0	test			7.005	6.890		7.005	tokens,ai
+2026-12-01 09:50	1 spec	0	0	test			4.940	4.110		4.940	tokens,ai
+2026-12-01 09:50	10 specs	0	0	test			5.978	10.460		5.978	tokens,ai
+2026-12-01 09:50	2 specs	0	0	test			1.848	1.460		1.848	tokens,ai
+2026-12-01 09:51	4 specs	0	0	test			23.371	60.920		23.371	tokens,ai
+2026-12-01 10:00	R0222: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-04 05:59	6 specs	0	0	test			6.579	7.140		6.579	tokens,ai
+2026-12-04 05:50	2 runs	0	0	other			0.815	0.170			tokens,ai
+2026-12-04 06:10	1 spec	0	0	test			1.853	1.270		1.853	tokens,ai
+2026-12-04 06:12	1 spec	0	0	test			1.656	1.160		1.656	tokens,ai
+2026-12-04 06:12	1 spec	0	0	test			7.209	7.050		7.209	tokens,ai
+2026-12-04 06:13	1 spec	0	0	test			4.930	4.120		4.930	tokens,ai
+2026-12-04 06:13	10 specs	0	0	test			5.968	10.670		5.968	tokens,ai
+2026-12-04 06:18	303 specs	0	0	test			271.112	1835.720		271.112	tokens,ai
+2026-12-04 06:26	1 spec	0	0	test			11.934	10.200		11.934	tokens,ai
+2026-12-04 06:26	c0493: copy spec-isolation.spec.luau in root-project promote-check fixture	3	0	build							tokens,wall,cpu,ai
+2026-12-04 06:27	1 spec	0	0	test			1.850	1.320		1.850	tokens,ai
+2026-12-04 06:28	1 spec	0	0	test			1.844	1.220		1.844	tokens,ai
+2026-12-04 06:28	1 spec	0	0	test			7.589	7.430		7.589	tokens,ai
+2026-12-04 06:28	1 spec	0	0	test			5.124	4.400		5.124	tokens,ai
+2026-12-04 06:30	10 specs	0	0	test			6.338	11.310		6.338	tokens,ai
+2026-12-04 06:35	303 specs	0	0	test			272.571	1892.030		272.571	tokens,ai
+2026-12-04 06:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
