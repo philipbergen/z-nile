@@ -7,8 +7,42 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0482"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+run_go_ac2() {
+  source lib/goenv.sh
+  cd go
+  GOCACHE="$ZN_ROOT/.cache/go-build" go test -count=1 ./internal/agentenv ./internal/tty ./internal/where ./internal/web ./internal/livecmd ./cmd/znlive &&
+    GOCACHE="$ZN_ROOT/.cache/go-build" go test -count=1 -run '^$' ./cmd/zn &&
+    GOCACHE="$ZN_ROOT/.cache/go-build" go vet ./internal/agentenv ./internal/tty ./internal/where ./internal/web ./internal/livecmd ./cmd/znlive ./cmd/zn
+}
+
+run_reg_ac5() {
+  lune run tests/run -- \
+    tests/tooling/app-cli.spec.luau \
+    tests/tooling/app-copy.spec.luau \
+    tests/tooling/app-links.spec.luau \
+    tests/tooling/app-md.spec.luau \
+    tests/tooling/approval-facts.spec.luau \
+    tests/tooling/approve-hook.spec.luau \
+    tests/tooling/approve-walk.spec.luau \
+    tests/tooling/approve.spec.luau \
+    tests/tooling/agentenv.spec.luau \
+    tests/tooling/readycheck.spec.luau \
+    tests/tooling/work-graph.spec.luau \
+    tests/tooling/theme-write.spec.luau \
+    tests/acceptance/c0053/publish.spec.luau \
+    tests/acceptance/c0077/cache-paths.spec.luau \
+    tests/acceptance/c0081/publish-guard.spec.luau \
+    tests/acceptance/c0191/boundcmd.spec.luau \
+    tests/acceptance/c0193/tree.spec.luau \
+    tests/acceptance/f0481/live-notify.spec.luau \
+    tests/acceptance/f0481/live-page-notify.spec.luau \
+    tests/acceptance/f0481/refresh-approvals.spec.luau
+}
+
+check "AC1: ./zn app --owner TTY, agentenv parity, worktree page, token lifecycle, and read-only default" lune run tests/run -- "$A/owner-token.spec.luau" "$A/agentenv-go.spec.luau"
+check "AC2: Go security guards and reviewed route pins pass" run_go_ac2
+check "AC3: end-to-end POST actions approve, answer, rework, ideas, and dispatched-starter recovery" lune run tests/run -- "$A/post-actions.spec.luau"
+check "AC4: browser SPA gold-e UI, synchronous closure token, read-only zero buttons, 401 downgrade, keyboard, XSS, and WCAG 2.1 AA" lune run tests/run -- "$A/app-owner-ui.spec.luau"
+check "AC5: existing app, approve, publish, work, agentenv, scanner, and f0481 suites stay green" run_reg_ac5
 
 finish
