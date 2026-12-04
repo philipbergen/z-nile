@@ -265,3 +265,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-04 13:44	1 spec	0	0	test			2.076	1.320		2.076	tokens,ai
 2026-12-04 13:48	327 specs	0	0	test			267.026	1846.870		267.026	tokens,ai
 2026-12-04 13:48	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-04 13:49	R0220: update verification logs after restack	0	0	deliver							tokens,wall,cpu,ai
