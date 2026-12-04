@@ -7,6 +7,7 @@ z-nile/engine/adapters.luau
 z-nile/engine/approval.luau
 z-nile/engine/audit.luau
 z-nile/engine/board.luau
+z-nile/engine/checkpaths.luau
 z-nile/engine/closing.luau
 z-nile/engine/dispatch.luau
 z-nile/engine/dispatcher.luau
@@ -27,7 +28,6 @@ z-nile/engine/watchcmd.luau
 z-nile/engine/work.luau
 z-nile/engine/workread.luau
 z-nile/lib/graph.luau
-z-nile/tests/acceptance/c0120/checkpaths.luau
 z-nile/tests/acceptance/c0302/layer.sh
 z-nile/tests/acceptance/c0302/narrow.py
 z-nile/tests/acceptance/c0386/narrow.py

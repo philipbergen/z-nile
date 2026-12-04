@@ -32,7 +32,6 @@ z-design/per-step-reads-are-trimmed
 z-design/pin-text-that-lands-outside-the-pr
 z-design/plans-from-readers-map-to-the-design
 z-design/prep-specs-pass-format-and-lint
-z-design/proofs-run-only-by-check-are-pinned
 z-design/refusing-memory-names-how-its-owner-gets-back-in
 z-design/rejected-options-fail-a-case
 z-design/rerun-the-sweep-after-each-round

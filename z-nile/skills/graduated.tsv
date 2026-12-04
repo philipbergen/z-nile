@@ -229,3 +229,7 @@ zz-test/store-stubs-race-the-transform	A store stub must catch a blind read-then
 zz-test/stub-gh-with-state	A gh stub keeps state	pruned	c0250
 zz-test/walk-the-returned-table	Walk the table another module returns	pruned	f0147
 z-design/validate-existing-artifacts-for-new-loader	Validate existing repository artifacts when exposing them to a stricter tool loader	pruned	R0208
+z-design/check-paths-from-the-home	A check.sh path built from `./zn find` is relative to the project home	graduated: z-nile/engine/checkpaths.luau (./zn check, ./zn promote-check)	R0051,R0089,R0099,c0112,c0118,c0170,c0175,c0248,c0249,c0252,c0254,c0269,c0283,c0284,c0371,c0411
+z-design/checks-read-only-what-the-branch-cannot-rewrite	A sequestered check proves nothing through files the branch can rewrite	graduated: z-nile/engine/checkpaths.luau (./zn check, ./zn promote-check)	c0174,f0417
+zz-test/check-sh-executes-only-sequestered-files	A check.sh runs only files that are sequestered or pinned	graduated: z-nile/engine/checkpaths.luau (./zn check, ./zn promote-check)	c0185,c0191
+z-design/proofs-run-only-by-check-are-pinned	A proof that only check.sh runs is protected only if check.sh pins it	graduated: z-nile/engine/checkpaths.luau (./zn check, ./zn promote-check)	c0265
