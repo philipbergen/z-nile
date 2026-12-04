@@ -10,7 +10,7 @@ local function facts(over: { [string]: any }): dispatch.Facts
 	local f: { [string]: any } = {
 		id = "c0010",
 		folder = ".trackers/pickman/issues/c0010",
-		root = "pickman/.tracker",
+		root = ".trackers/pickman",
 		kind = "issue",
 		where = "backlog",
 		status = "prepared",

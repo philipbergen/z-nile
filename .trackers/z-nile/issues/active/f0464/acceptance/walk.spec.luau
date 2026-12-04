@@ -14,7 +14,7 @@ end
 local function issue(id: string, over: { [string]: any }?): work.IssueFact
 	local i: work.IssueFact = {
 		id = id,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		status = "prepared",
 		raft = "",
 		designReady = true,
@@ -57,7 +57,7 @@ local function raft(id: string, issues: { string }, finished: boolean?): work.Ra
 		finalReview = "none",
 		trace = false,
 		traceOk = false,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		codeMax = 2,
 		finalMax = 2,
 	}

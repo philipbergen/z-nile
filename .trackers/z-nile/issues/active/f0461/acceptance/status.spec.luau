@@ -7,7 +7,7 @@ local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local ROOT = "z-nile/.tracker"
+local ROOT = ".trackers/z-nile"
 local CLAIM = "preparing-quiet-copper-falcon"
 local PREPARED = "prepared-quiet-copper-falcon"
 local HEAD =
