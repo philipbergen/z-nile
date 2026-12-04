@@ -11,3 +11,6 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-04 15:49	affected	0	0	test			54.081	221.900		54.081	tokens,ai
 2026-12-04 15:50	3 specs	0	0	test			37.850	62.250		37.850	tokens,ai
 2026-12-04 15:50	2 specs	0	0	test			1.445	1.200		1.445	tokens,ai
+2026-12-04 15:56	3 specs	0	0	test			38.774	63.430		38.774	tokens,ai
+2026-12-04 15:58	affected	0	0	test			57.206	235.440		57.206	tokens,ai
+2026-12-04 15:59	R0232: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
