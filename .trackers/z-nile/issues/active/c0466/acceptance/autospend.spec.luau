@@ -164,7 +164,7 @@ return t.spec("autospend", function(it)
 			local back = autospend.parseTotals(text)
 			t.expect(back["a b/wire.jsonl"]).toBe(100)
 			t.expect(back["c%d/wire.jsonl"]).toBe(7)
-			t.expect(next(autospend.parseTotals(""))).toBe(nil)
+			t.expect((next(autospend.parseTotals("")))).toBe(nil)
 		end
 	)
 
