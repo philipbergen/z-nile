@@ -8,7 +8,7 @@
 local lightready = require("@znile/engine/lightready")
 local t = require("@tests/lib/t")
 
-local ROOT = "pickman/.tracker"
+local ROOT = ".trackers/pickman"
 local PREPARED = "prepared-quiet-copper-falcon"
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: alpha" lune run tests/run -- pickman/tests/unit/alpha.spec.luau\nfinish\n'

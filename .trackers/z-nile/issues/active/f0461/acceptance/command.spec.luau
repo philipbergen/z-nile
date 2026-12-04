@@ -6,7 +6,7 @@ local d = require("./doc-lib")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local ROOT = "z-nile/.tracker"
+local ROOT = ".trackers/z-nile"
 local HEAD =
 	'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 
