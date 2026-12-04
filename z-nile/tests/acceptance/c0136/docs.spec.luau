@@ -7,6 +7,7 @@
 -- files from the checkout's top (these specs run from z-nile/); writes nothing.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local projects = require("@znile/engine/projects")
 local skills = require("@znile/engine/skills")
 local t = require("@tests/lib/t")
 
@@ -67,9 +68,26 @@ local function before(text: string, anchor: string, phrase: string)
 	end
 end
 
+local LESSONS_POINTER = "Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it."
+
+local function trim(s: string): string
+	return (string.gsub(s, "^%s+", ""):gsub("%s+$", ""))
+end
+
+local function sectionBody(text: string, prefix: string): string
+	local a, b = string.find(text, `\n## {prefix}\n`, 1, true)
+	if not a then
+		error(`no "## {prefix}" section`, 2)
+	end
+	local after = string.find(text, "\n## ", (b :: number) + 1, true)
+	return string.sub(text, (b :: number) + 1, if after then after - 1 else #text)
+end
+
 local function skillDocs(): { string }
 	local out = {}
-	for _, base in { "z-nile/skills", "pickman/skills" } do
+	-- c0457 override: walk every registered project's skills folder from the registry
+	for _, folder in skills.folders(projects.load(TOP)) do
+		local base = folder.path
 		local names = fs.readDir(`{TOP}/{base}`)
 		table.sort(names)
 		for _, name in names do
@@ -78,12 +96,12 @@ local function skillDocs(): { string }
 			local dir = `{TOP}/{base}/{name}`
 			local doc = `{dir}/SKILL.md`
 			local alias = skills.MOVED[name] ~= nil
-			if fs.isDir(dir) and alias and fs.isFile(doc) then
+			if string.sub(name, 1, 1) ~= "." and fs.isDir(dir) and alias and fs.isFile(doc) then
 				local text = fs.readFile(doc)
 				t.expect(select(2, string.gsub(text, "\n", "\n")) < 12).toBe(true)
 				t.expect((string.find(text, "\n## ", 1, true))).toBe(nil)
 			end
-			if fs.isDir(dir) and fs.isFile(doc) and not alias then
+			if string.sub(name, 1, 1) ~= "." and fs.isDir(dir) and fs.isFile(doc) and not alias then
 				table.insert(out, `{base}/{name}/SKILL.md`)
 			end
 		end
@@ -92,29 +110,35 @@ local function skillDocs(): { string }
 end
 
 return t.spec("c0136 the skills send a lesson to the step that erred", function(it)
+	-- c0457 override: zz-rules holds the one full Lessons text; every other non-alias skill points to it
 	it(
 		"every skill's Lessons section has the same paragraph naming the step, before its role bullets",
 		function()
-			local first: string? = nil
+			local sawRules = false
 			local n = 0
 			for _, rel in skillDocs() do
-				local s = section(read(rel), "Lessons")
-				local line = string.match(s, "\n(A lesson goes to the step that erred[^\n]*)\n")
-				if not line then
-					error(`{rel}: no "A lesson goes to the step that erred" paragraph in its Lessons section`)
-				end
-				at(line, "(erred <skill>[, upstream <skill>])")
-				at(line, "`- note`")
-				at(line, "`<the skill the lesson improves>`") -- the bullets below say where it is written
-				t.expect(at(s, "A lesson goes to the step that erred") < at(s, "- **A subagent**")).toBe(true)
-				if first == nil then
-					first = line
+				local text = read(rel)
+				if rel == "z-nile/skills/zz-rules/SKILL.md" then
+					sawRules = true
+					local s = section(text, "Lessons")
+					local line = string.match(s, "\n(A lesson goes to the step that erred[^\n]*)\n")
+					if not line then
+						error(
+							`{rel}: no "A lesson goes to the step that erred" paragraph in its Lessons section`
+						)
+					end
+					at(line, "(erred <skill>[, upstream <skill>])")
+					at(line, "`- note`")
+					at(line, "`<the skill the lesson improves>`") -- the bullets below say where it is written
+					t.expect(at(s, "A lesson goes to the step that erred") < at(s, "- **A subagent**"))
+						.toBe(true)
 				else
-					t.expect(line).toBe(first) -- one paragraph, not fourteen variants
+					n += 1
+					t.expect(trim(sectionBody(text, "Lessons"))).toBe(LESSONS_POINTER)
 				end
-				n += 1
 			end
-			t.expect(n >= 14).toBe(true)
+			t.expect(sawRules).toBe(true)
+			t.expect(n >= 25).toBe(true)
 		end
 	)
 

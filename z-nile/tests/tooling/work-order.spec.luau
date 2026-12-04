@@ -128,7 +128,7 @@ return t.spec("f0420 step 9: unnamed work is ordered by what it unblocks", funct
 		t.expect(d.ticket).toBe("c0020")
 	end)
 
-	it("AC18: the ticket to raft that unblocks the most is rafted first", function()
+	it("AC18: the prepared ticket that unblocks the most is readied first", function()
 		local d = work.decide({
 			rafts = {},
 			issues = {
@@ -137,7 +137,7 @@ return t.spec("f0420 step 9: unnamed work is ordered by what it unblocks", funct
 				issue("c0030", { deps = { "c0020" } }),
 			},
 		})
-		t.expect(d.action).toBe("rafting")
+		t.expect(d.action).toBe("ready")
 		t.expect(d.ticket).toBe("c0020")
 	end)
 

@@ -356,6 +356,10 @@ local F0490 = renamed.id("f0490")
 ALLOWED[`z-nile/tests/acceptance/{F0490}/root-project.spec.luau`] = {
 	PICKMAN_TEST_FENCE = "runs the copied runner as a top-level run",
 }
+-- c0463: sequestration.spec quotes a check.sh write-redirection fixture line naming GIT_CEILING_DIRECTORIES as text input; it never sets or reads it.
+ALLOWED["z-nile/tests/acceptance/" .. renamed.id("c0463") .. "/sequestration.spec.luau"] = {
+	GIT_CEILING_DIRECTORIES = "quotes a check.sh write-redirection fixture line for sequestrationProblems, never setting or reading it (c0463)",
+}
 -- The guard's own hooks (and their helper .repo.sh) name what they guard.
 local EXEMPT_DIRS = { "z-nile/lib/git-hooks/" }
 local function exempt(path: string): boolean

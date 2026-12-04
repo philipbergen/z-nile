@@ -600,7 +600,7 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 	)
 
 	it(
-		"AC5: a light raftless ticket is answered ready <issue>; one that is not light keeps rafting",
+		"AC5: a light raftless ticket is answered ready <issue>; one that is not light is readied alone too (f0464)",
 		function()
 			local r = raft("R0100", {
 				where = "backlog",
@@ -626,24 +626,25 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 				issues = { rafted, issue("c0090", { light = true, sized = false }) },
 			})
 			t.expect(unsized.action).toBe("ready")
-			-- not light: rafting as before
+			-- not light: readied alone (with the not-light words)
 			local normal = work.decide({
 				asked = "R0100",
 				rafts = { r },
 				issues = { rafted, issue("c0090", { lightWhy = "its risk is normal, not easy" }) },
 			})
-			t.expect(normal.action).toBe("rafting")
-			-- F10: the unnamed pick answers ready <issue> where it would have answered rafting; a ticket with no light
-			-- fact (no risk: easy) keeps rafting, and the lowest id wins among the two
+			t.expect(normal.action).toBe("ready")
+			t.expect(has(normal.why, "delivered alone")).toBe(true)
+			-- F10 / f0464: the unnamed pick answers ready <issue> for every prepared raftless ticket, lowest id first
 			local unnamed = work.decide({ rafts = {}, issues = { issue("c0090", { light = true }) } })
 			t.expect(unnamed.action).toBe("ready")
 			t.expect(unnamed.ticket).toBe("c0090")
 			t.expect(has(unnamed.why, "./zn ready c0090")).toBe(true)
 			local plain = work.decide({ rafts = {}, issues = { issue("c0090", {}) } })
-			t.expect(plain.action).toBe("rafting")
+			t.expect(plain.action).toBe("ready")
+			t.expect(has(plain.why, "delivered alone")).toBe(true)
 			local mixed = { issue("c0090", {}), issue("c0095", { light = true }) }
 			t.expect(work.decide({ rafts = {}, issues = mixed }).ticket).toBe("c0090")
-			t.expect(work.decide({ rafts = {}, issues = mixed }).action).toBe("rafting")
+			t.expect(work.decide({ rafts = {}, issues = mixed }).action).toBe("ready")
 			local lowLight = { issue("c0090", { light = true }), issue("c0095", {}) }
 			t.expect(work.decide({ rafts = {}, issues = lowLight }).action).toBe("ready")
 			-- an unsized light ticket is still ready, not sized first
@@ -657,7 +658,8 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			t.expect(named.action).toBe("ready")
 			t.expect(named.ticket).toBe("c0090")
 			local namedPlain = work.decide({ asked = "c0090", rafts = {}, issues = { issue("c0090", {}) } })
-			t.expect(namedPlain.action).toBe("rafting")
+			t.expect(namedPlain.action).toBe("ready")
+			t.expect(has(namedPlain.why, "delivered alone")).toBe(true)
 		end
 	)
 
@@ -670,18 +672,6 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 				c0030 = ticket("c0030", "", "Overrides: none"),
 			}, { [".models.toml"] = legacyroot.text(TOP) })
 			local _, mainOk = runner(f, f.main, env)
-			local mainZn = runner(f, f.main, env)
-			-- a ticket that is not easy is refused as before, naming z-raft, and publishes nothing
-			local before = git(f.main, { "rev-parse", "origin/main" })
-			for _, id in { "c0020", "c0030" } do
-				local refused = mainZn({ "ready", id })
-				t.expect(refused.ok).toBe(false)
-				t.expect(has(refused.stderr, `{id} has no raft: z-raft makes one (./zn raft-plan)`))
-					.toBe(true)
-				t.expect(has(refused.stderr, "risk is normal")).toBe(true)
-			end
-			git(f.main, { "fetch", "-q", "origin" })
-			t.expect(git(f.main, { "rev-parse", "origin/main" })).toBe(before)
 
 			local rid, wt, zn, ok = start(f, env, "c0010", 3)
 			-- ONE tracker-only commit holds the new single raft and its member in active/
@@ -1000,15 +990,21 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 				git(f.main, { "fetch", "-q", "origin" })
 				t.expect(git(f.main, { "rev-parse", "origin/main" })).toBe(before)
 			end
-			local prefix =
-				" has no raft: z-raft makes one (./zn raft-plan). It does not take the light path: "
-			refused({ "ready", "c0011" }, `c0011{prefix}its Regression guard does not say Overrides: none`)
-			refused({ "ready", "c0012" }, `c0012{prefix}a dependency has not landed`)
-			refused({ "ready", "c0013" }, `c0013{prefix}its design is not ready`)
+			local prefix = " has no raft, and ready does not ready it alone: "
+			refused(
+				{ "ready", "c0012" },
+				`c0012{prefix}c0012 depends on c0099, which is backlog on origin/main: it must be done first`
+			)
+			refused({ "ready", "c0013" }, `c0013{prefix}c0013 is not design: ready`)
 			refused({ "ready", "c0014" }, `c0014{prefix}it is new in backlog, not prepared in the backlog`)
-			refused({ "ready", "c0017" }, `c0017{prefix}its document has no raft: line: add an empty one`)
-			refused({ "ready", "c0015", "--on", "R0007" }, "the light path (ready <issue>) takes no --on")
-			refused({ "ready", "c0015" }, "not for ./zn dispatch", { ZN_DISPATCH = "1" })
+			refused(
+				{ "ready", "c0017" },
+				`c0017{prefix}c0017: its document has no raft: line: add an empty one`
+			)
+			refused({ "ready", "c0015", "--on", "R0007" }, "--on R0007: R0007 is not an active raft")
+			refused({ "ready", "c0015", "--on", "R0007" }, "--on is not for ./zn dispatch", {
+				ZN_DISPATCH = "1",
+			})
 			refused({ "ready", "c0016" }, "c0016 is listed by R0007: z-raft is grouping it")
 			refused({ "ready", "c0018" }, "c0018 has no check")
 			-- N1: the walk does not answer ready for what ready refuses (listed by a raft; no check line), and asking
@@ -1021,14 +1017,32 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			end
 			t.expect(has(zn({ "work", "next", "c0016" }).stdout, "is being grouped by R0007 (z-raft)"))
 				.toBe(true)
-			-- the unnamed pick offers the one ticket ready accepts, never the refused ones
+			-- the unnamed pick offers a ticket ready accepts, never the refused ones
 			local unnamed = zn({ "work", "next" })
 			t.expect(has(unnamed.stdout, "ready")).toBe(true)
-			for _, id in { "c0016", "c0018", "c0011", "c0012", "c0013", "c0014", "c0017" } do
+			for _, id in { "c0016", "c0018", "c0012", "c0013", "c0014", "c0017" } do
 				t.expect(has(unnamed.stdout, `{id}: ready`)).toBe(false)
 			end
-			-- and the one that is light is readied (the fixture is not spoiled by the refusals)
+			-- and the ones ready accepts (light, not-light with Overrides, and dispatched with a sealed approval) are readied
 			t.expect(has(zn({ "ready", "c0019" }).stdout, "readied R")).toBe(true)
+			local notLight = zn({ "ready", "c0011" })
+			t.expect(has(notLight.stdout, "readied R")).toBe(true)
+			local c0011Rid = string.match(notLight.stdout, "readied (R%d+)") :: string
+			git(f.main, { "fetch", "-q", "origin" })
+			t.expect(
+				has(
+					git(
+						f.main,
+						{ "show", `origin/main:.trackers/pickman/rafts/active/{c0011Rid}/{c0011Rid}.md` }
+					),
+					"\nlight:"
+				)
+			).toBe(false)
+			local denv = table.clone(env)
+			denv.ZN_DISPATCH = "1"
+			local disp = trackerfix.tr(f, f.main, { "ready", "c0015" }, denv)
+			t.expect(disp.ok).toBe(true)
+			t.expect(has(disp.stdout, "readied R")).toBe(true)
 		end
 	)
 
@@ -1558,9 +1572,59 @@ return t.spec("f0420 step 3: the light path of an easy ticket in no raft", funct
 			end
 			-- no layer branch is deleted
 			t.expect(branches(f)).toEqual(before)
-			-- the walk rafts the released members again, and sends the raised one to design
-			t.expect(has(zmain({ "work", "next", "c0012", "--one" }).stdout, "c0012: rafting")).toBe(true)
+			-- the walk readies the released members alone, and sends the raised one to design; unnamed work next does
+			-- not stall on the emptied raft
+			local unnamed = zmain({ "work", "next" })
+			local firstLine = string.match(unnamed.stdout, "^([^\n]*)") or ""
+			t.expect(has(firstLine, "c0010: ready")).toBe(true)
+			t.expect(has(firstLine, rid)).toBe(false)
+			t.expect(has(zmain({ "work", "next", "c0012", "--one" }).stdout, "c0012: ready")).toBe(true)
 			t.expect(has(zmain({ "work", "next", "c0011", "--one" }).stdout, "c0011: draft")).toBe(true)
+		end
+	)
+
+	it(
+		"f0464 F1: stopping a raised non-light single raft in a tributary leaves work next and tributary walk on the raised draft",
+		function()
+			local text = ticket("c0010", "risk: normal\nsize: 100\ntributary: alpha", "Overrides: none")
+			local fullDoc = (
+				string.gsub(text, "### Short note\n.-\n\n## Regression guard", "## Regression guard")
+			)
+			local f, env = build("f0464-single-raise-github.com", {
+				c0010 = fullDoc,
+			}, {
+				[".trackers/pickman/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "first theme"\n',
+				[".models.toml"] = sameModelToml(),
+			})
+			local zmain, mainOk = runner(f, f.main, env)
+			local readied = mainOk({ "ready", "c0010" })
+			local rid = string.match(readied, "readied (R%d+)") :: string
+			t.expect(rid ~= nil).toBe(true)
+			local wt = mainOk({ "worktree", rid })
+			local _, ok = runner(f, wt, env)
+			ok({ "start", rid })
+			write(wt, "pickman/src/alpha.luau", "--!strict\nreturn { alpha = 1 }\n")
+			write(wt, "pickman/tests/unit/alpha.spec.luau", ALPHA_SPEC)
+			git(wt, { "add", "-A" })
+			git(wt, { "commit", "-qm", "c0010 implementation" })
+			ok({ "finish", "c0010" })
+			write(wt, `.trackers/pickman/rafts/active/{rid}/trace.md`, "# trace\n")
+			git(wt, { "add", "-A" })
+			git(wt, { "commit", "-qm", "trace" })
+			git(wt, { "push", "-q" })
+			finalReview(wt, rid, 1, "Verdict: changes\nLevel: risky\n\n### F1 [high] needs a design review\n")
+			mainOk({ "stop", rid })
+			git(f.main, { "fetch", "-q", "origin" })
+			local stoppedDoc = git(f.main, { "show", `origin/main:.trackers/pickman/rafts/{rid}/{rid}.md` })
+			t.expect(has(stoppedDoc, "\nsingle: true\n")).toBe(true)
+			t.expect(has(stoppedDoc, "\nlight:")).toBe(false)
+			t.expect(has(stoppedDoc, "\nissues: []\n")).toBe(true)
+			local unnamed = zmain({ "work", "next" })
+			t.expect(has(unnamed.stdout, "c0010: draft")).toBe(true)
+			t.expect(has(unnamed.stdout, rid)).toBe(false)
+			local trib = zmain({ "work", "next", "alpha" })
+			t.expect(has(trib.stdout, "c0010: draft")).toBe(true)
+			t.expect(has(trib.stdout, rid)).toBe(false)
 		end
 	)
 

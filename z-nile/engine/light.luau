@@ -324,7 +324,7 @@ function light.reason(f: Facts): string?
 			return bad
 		end
 		if raised then
-			return `a review says this is not easy (Level: {raised}): it takes the full path: run ./zn stop on its raft (it publishes the raised risk:, sets design: draft and takes the ticket out of the raft), then z-design in full (every section, acceptance specs, experiments and size; a design review only for a risky ticket), z-raft and ready`
+			return `a review says this is not easy (Level: {raised}): it takes the full path: run ./zn stop on its raft (it publishes the raised risk:, sets design: draft and takes the ticket out of the raft), then z-design in full (every section, acceptance specs, experiments and size; a design review only for a risky ticket), then ./zn ready <id> (it readies the ticket alone)`
 		end
 	end
 	if f.designReviewed == false then

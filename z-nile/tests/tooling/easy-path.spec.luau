@@ -206,20 +206,33 @@ return t.spec("c0435: the easy path", function(it)
 			return `---\nid: c0001\ntype: chore\nstatus: prepared-quiet-copper-falcon\nraft: \ndepends_on: []\ndesign: ready\nrisk: {risk}\n---\n\n# c0001\n\n## Design\n{NOTE}\n\n## Regression guard\nOverrides: none\n\n## Acceptance criteria\n- AC1: it works\n`
 		end
 		local paths, read = tree(front("easy"))
-		t.expect(lightready.check("c0001", paths, read).why).toBe(nil)
+		local gotEasy = lightready.check("c0001", paths, read)
+		t.expect(gotEasy.why).toBe(nil)
+		t.expect(gotEasy.light).toBe(true)
 		local p2, r2 = tree(front("normal"))
-		t.expect(has(lightready.check("c0001", p2, r2).why, "not easy")).toBe(true)
+		local gotNormal = lightready.check("c0001", p2, r2)
+		t.expect(gotNormal.why).toBe(nil)
+		t.expect(gotNormal.light).toBe(false)
+		t.expect(has(gotNormal.lightWhy, "not easy")).toBe(true)
 		local noNote = string.gsub(front("easy"), "### Short note", "### Notes")
 		local p3, r3 = tree(noNote)
-		t.expect(has(lightready.check("c0001", p3, r3).why, "short note")).toBe(true)
+		local gotNoNote = lightready.check("c0001", p3, r3)
+		t.expect(gotNoNote.why).toBe(nil)
+		t.expect(gotNoNote.light).toBe(false)
+		t.expect(has(gotNoNote.lightWhy, "short note")).toBe(true)
 		local p4, r4 = tree(noNote, {
 			[".trackers/z-nile/issues/c0001/design-review-001.md"] = "Verdict: approve\n",
 		})
-		t.expect(lightready.check("c0001", p4, r4).why).toBe(nil)
+		local gotReviewed = lightready.check("c0001", p4, r4)
+		t.expect(gotReviewed.why).toBe(nil)
+		t.expect(gotReviewed.light).toBe(true)
 		local p5, r5 = tree(front("easy"), {
 			[".trackers/z-nile/issues/c0001/design-review-001.md"] = "Verdict: approve\nLevel: normal\n",
 		})
-		t.expect(has(lightready.check("c0001", p5, r5).why, "not easy")).toBe(true)
+		local gotRaised = lightready.check("c0001", p5, r5)
+		t.expect(gotRaised.why).toBe(nil)
+		t.expect(gotRaised.light).toBe(false)
+		t.expect(has(gotRaised.lightWhy, "not easy")).toBe(true)
 	end)
 
 	it("the final review's text says it also judges the short note and may raise the level", function()
@@ -318,31 +331,28 @@ return t.spec("c0435: the easy path", function(it)
 		end
 	)
 
-	it(
-		"c0458 (inverts c0435 review 2 F4): the walk rafts an easy ticket that is not light and has no design review",
-		function()
-			local base: work.IssueFact = {
-				id = "c0001",
-				root = ".trackers/z-nile",
-				status = "prepared",
-				raft = "",
-				designReady = true,
-				sized = true,
-				deps = {},
-				draftBlock = "",
-				level = "easy",
-				light = false,
-				lightWhy = "a dependency has not landed",
-				designReviewed = false,
-			}
-			local d = work.decide({ rafts = {}, issues = { base }, session = "s" })
-			t.expect(d.action).toBe("rafting")
-			local reviewed = table.clone(base)
-			reviewed.designReviewed = true
-			local r = work.decide({ rafts = {}, issues = { reviewed }, session = "s" })
-			t.expect(r.action).toBe("rafting")
-		end
-	)
+	it("c0458 / f0464: the walk readies an easy ticket that is not light and has no design review", function()
+		local base: work.IssueFact = {
+			id = "c0001",
+			root = ".trackers/z-nile",
+			status = "prepared",
+			raft = "",
+			designReady = true,
+			sized = true,
+			deps = {},
+			draftBlock = "",
+			level = "easy",
+			light = false,
+			lightWhy = "a dependency has not landed",
+			designReviewed = false,
+		}
+		local d = work.decide({ rafts = {}, issues = { base }, session = "s" })
+		t.expect(d.action).toBe("ready")
+		local reviewed = table.clone(base)
+		reviewed.designReviewed = true
+		local r = work.decide({ rafts = {}, issues = { reviewed }, session = "s" })
+		t.expect(r.action).toBe("ready")
+	end)
 
 	it("c0435 review 2 F5: risk: is part of the approval contract, only when it is not normal", function()
 		local function docWith(risk: string?): string

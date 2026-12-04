@@ -1,11 +1,14 @@
 --!strict
--- c0492 AC2: behavioral verification through `./zn model` in an isolated fixture seeded with the
--- repository's root `.models.toml`: xlight resolves to gemini-4-hydrogen-medium, review.heavy
--- resolves to gemini-4-carbon-medium, unchanged agy and non-agy resolutions stay intact, and the
--- retired ids gemini-3.8-flash-high and gemini-4-argon-high are refused.
+-- c0492 AC2 (updated by c0500): behavioral verification through `./zn model` in an isolated fixture seeded with
+-- the repository's root `.models.toml`: derives expected model IDs from the loaded root `.models.toml`, checks
+-- zero xhigh and distinct writer/reviewer families on agy, verifies agy and non-agy CLI resolutions match the
+-- loaded table, and verifies retired/unconfigured ids are refused naming the configured agy model list.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
+local modelcmd = require("@znile/engine/modelcmd")
+local models = require("@znile/engine/models")
 local process = require("@lune/process")
+local rounds = require("@znile/engine/rounds")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
@@ -36,6 +39,12 @@ local function setup(): trackerfix.Fixture
 		})
 	end
 	return f
+end
+
+local function loadRoot(): { models.Layer }
+	local layers = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
+	models.config(layers)
+	return layers
 end
 
 local function agyOn(model: string): { [string]: string }
@@ -71,80 +80,114 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 
+local function hasXhigh(text: string): boolean
+	return string.find(string.lower(text), "xhigh", 1, true) ~= nil
+end
+
+local function expectedLine(
+	act: string?,
+	lvl: string?,
+	cli: string,
+	alias: string,
+	entry: { model: string, effort: string?, context: number? }
+): string
+	local effort = entry.effort or "-"
+	local ctx = if entry.context then tostring(entry.context) else "-"
+	local sub = modelcmd.subagentWord(cli, entry.model)
+	return `activity={act or "-"} level={lvl or "-"} cli={cli} alias={alias} model={entry.model} effort={effort} context={ctx} subagent={sub}`
+end
+
 return t.spec("c0492 ./zn model behavioral checks", function(it)
 	it(
-		"AC2: ./zn model resolves agy xlight to gemini-4-hydrogen-medium and review.heavy to gemini-4-carbon-medium",
+		"AC2: ./zn model resolves agy xlight and review.heavy from root .models.toml with zero xhigh and distinct writer/review families",
 		function()
-			local hMed = agyOn("gemini-4-hydrogen-medium")
-			t.expect(out(zn({ "model", "xlight" }, hMed))).toBe(
-				"activity=- level=- cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "idea", "--risk", "normal" }, hMed))).toBe(
-				"activity=idea level=normal cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "design", "--risk", "easy" }, hMed))).toBe(
-				"activity=design level=easy cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "raft", "--risk", "easy" }, hMed))).toBe(
-				"activity=raft level=easy cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "code", "--risk", "easy" }, hMed))).toBe(
-				"activity=code level=easy cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
-			)
+			local layers = loadRoot()
+			local agy = layers[1].clis.agy
+			t.expect(agy ~= nil and agy.review ~= nil).toBe(true)
+			for _, alias in models.ALIASES do
+				local entry = (agy :: any)[alias]
+				t.expect(entry ~= nil and entry.model ~= "").toBe(true)
+				t.expect(entry.effort).toBe(nil)
+				t.expect(hasXhigh(entry.model)).toBe(false)
+			end
+			for _, alias in { "light", "heavy" } do
+				local rev = agy.review[alias]
+				t.expect(rev ~= nil and rev.model ~= "").toBe(true)
+				t.expect(rev.effort).toBe(nil)
+				t.expect(hasXhigh(rev.model)).toBe(false)
+			end
+			for _, pair in
+				{
+					{ "idea", "idea-challenge" },
+					{ "design", "design-review" },
+					{ "raft", "raft-review" },
+					{ "code", "final-review" },
+				}
+			do
+				for _, lvl in rounds.LEVELS do
+					local writer = models.resolveActivity(layers, "agy", pair[1], lvl :: any) :: models.Spec
+					local review = models.resolveActivity(layers, "agy", pair[2], lvl :: any) :: models.Spec
+					t.expect(models.sameModel(writer.model, review.model)).toBe(false)
+				end
+			end
 
-			local cMed = agyOn("gemini-4-carbon-medium")
-			t.expect(out(zn({ "model", "design-review", "--risk", "normal" }, cMed))).toBe(
-				"activity=design-review level=normal cli=agy alias=heavy model=gemini-4-carbon-medium effort=- context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "raft-review", "--risk", "normal" }, cMed))).toBe(
-				"activity=raft-review level=normal cli=agy alias=heavy model=gemini-4-carbon-medium effort=- context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, cMed))).toBe(
-				"activity=final-review level=normal cli=agy alias=heavy model=gemini-4-carbon-medium effort=- context=- subagent=-"
-			)
+			local xlight = agy.xlight
+			local hMed = agyOn(xlight.model)
+			t.expect(out(zn({ "model", "xlight" }, hMed)))
+				.toBe(expectedLine(nil, nil, "agy", "xlight", xlight))
+			t.expect(out(zn({ "model", "idea", "--risk", "normal" }, hMed)))
+				.toBe(expectedLine("idea", "normal", "agy", "xlight", xlight))
+			t.expect(out(zn({ "model", "design", "--risk", "easy" }, hMed)))
+				.toBe(expectedLine("design", "easy", "agy", "xlight", xlight))
+			t.expect(out(zn({ "model", "raft", "--risk", "easy" }, hMed)))
+				.toBe(expectedLine("raft", "easy", "agy", "xlight", xlight))
+			t.expect(out(zn({ "model", "code", "--risk", "easy" }, hMed)))
+				.toBe(expectedLine("code", "easy", "agy", "xlight", xlight))
+
+			local revHeavy = agy.review.heavy
+			local cMed = agyOn(revHeavy.model)
+			t.expect(out(zn({ "model", "design-review", "--risk", "normal" }, cMed)))
+				.toBe(expectedLine("design-review", "normal", "agy", "heavy", revHeavy))
+			t.expect(out(zn({ "model", "raft-review", "--risk", "normal" }, cMed)))
+				.toBe(expectedLine("raft-review", "normal", "agy", "heavy", revHeavy))
+			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, cMed)))
+				.toBe(expectedLine("final-review", "normal", "agy", "heavy", revHeavy))
 		end
 	)
 
 	it(
-		"AC2: ./zn model preserves unchanged agy and non-agy resolutions and rejects retired flash-high and argon-high",
+		"AC2: ./zn model preserves configured agy and non-agy resolutions and rejects retired/unconfigured agy ids",
 		function()
-			-- unchanged agy entries
-			t.expect(out(zn({ "model", "code", "--risk", "normal" }, agyOn("gemini-4-hydrogen-high")))).toBe(
-				"activity=code level=normal cli=agy alias=light model=gemini-4-hydrogen-high effort=- context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "code", "--risk", "risky" }, agyOn("gemini-4-neon-high")))).toBe(
-				"activity=code level=risky cli=agy alias=heavy model=gemini-4-neon-high effort=- context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, agyOn("gemini-4-neon-medium"))))
-				.toBe(
-					"activity=final-review level=easy cli=agy alias=light model=gemini-4-neon-medium effort=- context=- subagent=-"
-				)
-			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, agyOn("gemini-4-carbon-high"))))
-				.toBe(
-					"activity=final-review level=risky cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
-				)
+			local layers = loadRoot()
+			local clis = layers[1].clis
+			local agy = clis.agy
 
-			-- non-agy CLIs unchanged
-			t.expect(out(zn({ "model", "design", "--risk", "easy", "--cli", "claude" }))).toBe(
-				"activity=design level=easy cli=claude alias=xlight model=claude-haiku-5-5 effort=low context=- subagent=haiku"
-			)
-			t.expect(out(zn({ "model", "final-review", "--risk", "normal", "--cli", "claude" }))).toBe(
-				"activity=final-review level=normal cli=claude alias=heavy model=claude-opus-5-5 effort=high context=- subagent=opus"
-			)
-			t.expect(out(zn({ "model", "code", "--risk", "normal", "--cli", "grok" }))).toBe(
-				"activity=code level=normal cli=grok alias=light model=grok-4.7 effort=high context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "design", "--risk", "normal", "--cli", "agent" }))).toBe(
-				"activity=design level=normal cli=agent alias=heavy model=claude-opus-5-5 effort=high context=- subagent=-"
-			)
-			t.expect(out(zn({ "model", "final-review", "--risk", "normal", "--cli", "kimi" }))).toBe(
-				"activity=final-review level=normal cli=kimi alias=heavy model=kimi-code-k3.1-pro effort=- context=- subagent=-"
-			)
+			-- configured agy entries
+			t.expect(out(zn({ "model", "code", "--risk", "normal" }, agyOn(agy.light.model))))
+				.toBe(expectedLine("code", "normal", "agy", "light", agy.light))
+			t.expect(out(zn({ "model", "code", "--risk", "risky" }, agyOn(agy.heavy.model))))
+				.toBe(expectedLine("code", "risky", "agy", "heavy", agy.heavy))
+			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, agyOn(agy.review.light.model))))
+				.toBe(expectedLine("final-review", "easy", "agy", "light", agy.review.light))
+			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, agyOn(agy.ultra.model))))
+				.toBe(expectedLine("final-review", "risky", "agy", "ultra", agy.ultra))
 
-			-- retired agy ids are refused with the exact six configured models
-			local wantList =
-				"(gemini-4-carbon-high, gemini-4-carbon-medium, gemini-4-hydrogen-high, gemini-4-hydrogen-medium, gemini-4-neon-high, gemini-4-neon-medium)"
-			for _, retired in { "gemini-3.8-flash-high", "gemini-4-argon-high" } do
+			-- non-agy CLIs match their loaded root config
+			t.expect(out(zn({ "model", "design", "--risk", "easy", "--cli", "claude" })))
+				.toBe(expectedLine("design", "easy", "claude", "xlight", clis.claude.xlight))
+			t.expect(out(zn({ "model", "final-review", "--risk", "normal", "--cli", "claude" })))
+				.toBe(expectedLine("final-review", "normal", "claude", "heavy", clis.claude.heavy))
+			t.expect(out(zn({ "model", "code", "--risk", "normal", "--cli", "grok" })))
+				.toBe(expectedLine("code", "normal", "grok", "light", clis.grok.light))
+			t.expect(out(zn({ "model", "design", "--risk", "normal", "--cli", "agent" })))
+				.toBe(expectedLine("design", "normal", "agent", "heavy", clis.agent.heavy))
+			t.expect(out(zn({ "model", "final-review", "--risk", "normal", "--cli", "kimi" })))
+				.toBe(expectedLine("final-review", "normal", "kimi", "heavy", clis.kimi.heavy))
+
+			-- retired/unconfigured agy ids are refused with the exact configured agy models list
+			local agyModels = models.modelsOf(layers, "agy")
+			local wantList = `({table.concat(agyModels, ", ")})`
+			for _, retired in { "gemini-3.8-flash-high", "gemini-4-argon-high", "gemini-0-unconfigured-high" } do
 				local r = zn({ "model", "final-review", "--risk", "normal" }, agyOn(retired))
 				t.expect(r.code).toBe(2)
 				t.expect(has(err(r), `{retired} is not a model of agy {wantList}`)).toBe(true)

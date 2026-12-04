@@ -50,6 +50,21 @@ local function section(text: string, prefix: string): string
 	return string.sub(text, start, if after then after - 1 else #text)
 end
 
+local LESSONS_POINTER = "Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it."
+
+local function trim(s: string): string
+	return (string.gsub(s, "^%s+", ""):gsub("%s+$", ""))
+end
+
+local function sectionBody(text: string, heading: string): string
+	local a, b = string.find(text, `\n## {heading}\n`, 1, true)
+	if not a then
+		error(`no "## {heading}" section`, 2)
+	end
+	local after = string.find(text, "\n## ", (b :: number) + 1, true)
+	return string.sub(text, (b :: number) + 1, if after then after - 1 else #text)
+end
+
 local function at(text: string, phrase: string): number
 	local i = string.find(text, phrase, 1, true)
 	if not i then
@@ -59,8 +74,9 @@ local function at(text: string, phrase: string): number
 end
 
 return t.spec("c0111 skills search lessons and route new ones by role", function(it)
+	-- c0457 override: zz-rules holds the one full Lessons text; every other non-alias skill points to it
 	it("every skill ends with the same Lessons paragraph and the three roles", function()
-		local first: string? = nil
+		local sawRules = false
 		local n = 0
 		for _, dir in skillDirs() do
 			local doc = `{TOP}/{dir}/SKILL.md`
@@ -73,31 +89,33 @@ return t.spec("c0111 skills search lessons and route new ones by role", function
 				t.expect((string.find(text, "\n## ", 1, true))).toBe(nil)
 			end
 			if fs.isFile(doc) and not alias then
-				n += 1
-				local s = section(read(doc), "Lessons")
-				at(
-					s,
-					"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover."
-				)
-				t.expect(string.find(s, "--full", 1, true) == nil).toBe(true)
-				at(s, "- **A subagent** (")
-				at(s, "never writes a lesson file or runs `./zn new`")
-				at(
-					s,
-					"- **The lead of a prep or raft** writes it in `<skills folder>/<the skill the lesson improves>/lessons/<slug>.md`"
-				)
-				at(s, "as `- note <what happened> (erred <skill>): <lesson ids>`") -- c0136 override: a note names its step
-				at(s, "- **Any other lead** (")
-				at(s, "./zn new issue c lesson-")
-				t.expect(string.find(s, "never writes a lesson file itself", 1, true) == nil).toBe(true)
-				if first == nil then
-					first = s
+				local text = read(doc)
+				if dir == "z-nile/skills/zz-rules" then
+					sawRules = true
+					local s = section(text, "Lessons")
+					at(
+						s,
+						"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover."
+					)
+					t.expect(string.find(s, "--full", 1, true) == nil).toBe(true)
+					at(s, "- **A subagent** (")
+					at(s, "never writes a lesson file or runs `./zn new`")
+					at(
+						s,
+						"- **The lead of a prep or raft** writes it in `<skills folder>/<the skill the lesson improves>/lessons/<slug>.md`"
+					)
+					at(s, "as `- note <what happened> (erred <skill>): <lesson ids>`") -- c0136 override: a note names its step
+					at(s, "- **Any other lead** (")
+					at(s, "./zn new issue c lesson-")
+					t.expect(string.find(s, "never writes a lesson file itself", 1, true) == nil).toBe(true)
 				else
-					t.expect(s).toBe(first) -- one paragraph, not one variant per skill
+					n += 1
+					t.expect(trim(sectionBody(text, "Lessons"))).toBe(LESSONS_POINTER)
 				end
 			end
 		end
-		t.expect(n >= 11).toBe(true)
+		t.expect(sawRules).toBe(true)
+		t.expect(n >= 25).toBe(true)
 	end)
 
 	it(

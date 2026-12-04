@@ -1,0 +1,4 @@
+- final-review-001 F1 (erred none): one-off: origin/main moved by tracker commits while review 001 ran (covered by zz-review/not-stacked-is-main-moving)
+- final-review-001 F2 (erred zz-arch, upstream z-design): zz-arch/guard-no-is-explicit
+- final-review-001 F3 (erred zz-arch, upstream z-design): one-off: znFindProblems used a flat inRoot flag instead of scoped subshell/function/-c frames and missed multiline continuations, inline assignments, and split quotes
+- final-review-001 F4 (erred z-design): z-design/new-rules-migrate-existing-work

@@ -1223,11 +1223,15 @@ function workread.collect(asked: string?): work.Input
 			fact.stamp = frontText(text).status
 			fact.kind = frontText(text).type
 			fact.tributary = frontText(text).tributary
-			-- c0435: the light raft a raise-stop emptied (`issues: []`, no ticket) is dead: the walk neither offers nor fixes it
-			local deadLight = at.state == "backlog"
-				and frontText(text).light == "true"
-				and #store.idList(frontText(text).issues) == 0
-			if not deadLight then
+			-- c0435, f0464: a single raft a raise-stop emptied (`issues: []`, no ticket) is dead: the walk neither offers
+			-- nor fixes it, while one with another problem (questions.md, non-prepared status, or a member whose raft:
+			-- still disagrees) stays visible
+			local front = frontText(text)
+			local deadSingle = at.state == "backlog"
+				and (front.light == "true" or front.single == "true")
+				and #store.idList(front.issues) == 0
+				and fact.block == `{id} has no member issues`
+			if not deadSingle then
 				table.insert(rafts, fact)
 			end
 			ats[id] = at
@@ -1247,32 +1251,43 @@ function workread.collect(asked: string?): work.Input
 			if status == "new" and raftId == "" then
 				block = idea.designRefusal(body, docs[`{at.dir}/idea-review-001.md`], id) or ""
 			end
-			-- f0420 step 3: an issue in no raft is light when `ready <issue>` would take it: the one decision
-			-- (lightready.check) on origin/main's snapshot, read once and only for a candidate (a prepared, designed,
-			-- easy issue), so the walk never answers ready for what ready refuses
+			-- f0464: an issue in no raft is readied alone when `ready <issue>` accepts it: the one decision
+			-- (lightready.check) on origin/main's snapshot, read once for every prepared, designed, raftless
+			-- candidate with its depends_on taken as done (mirroring a raft's blockOn), so the walk never
+			-- answers ready for what ready refuses
+			local deps = store.idList(front.depends_on)
+			local isLight = false
 			local lightWhy: string? = "it is in a raft"
+			local readyWhy: string? = nil
 			local groupedBy: string? = nil
 			local designReviewed: boolean? = nil
 			if raftId == "" then
-				local level = rounds.level(front.risk)
-				if status == "prepared" and front.design == "ready" and level == "easy" then
+				if status == "prepared" and front.design == "ready" then
 					if not snapshot then
 						local p, r = lightready.originView()
 						snapshot = { paths = p, read = r }
 					end
-					local verdict =
-						lightready.check(id, (snapshot :: Snapshot).paths, (snapshot :: Snapshot).read)
-					lightWhy = verdict.why
+					local verdict = lightready.check(
+						id,
+						(snapshot :: Snapshot).paths,
+						(snapshot :: Snapshot).read,
+						{ onMembers = deps }
+					)
+					readyWhy = verdict.why
+					isLight = verdict.why == nil and verdict.light == true
+					lightWhy = verdict.lightWhy or verdict.why
 					groupedBy = verdict.groupedBy
 					designReviewed = verdict.reviewed
 				else
+					local level = rounds.level(front.risk)
 					lightWhy = `its risk is {level or "bad"}, or it is not prepared and designed`
 				end
 			end
 			table.insert(issues, {
 				id = id,
-				light = raftId == "" and lightWhy == nil,
+				light = isLight,
 				lightWhy = lightWhy,
+				readyWhy = readyWhy,
 				designReviewed = designReviewed,
 				groupedBy = groupedBy,
 				root = rootOfDir(at.dir),
@@ -1280,7 +1295,7 @@ function workread.collect(asked: string?): work.Input
 				raft = raftId,
 				designReady = front.design == "ready",
 				sized = raftplan.parseSize(front.size) ~= nil,
-				deps = store.idList(front.depends_on),
+				deps = deps,
 				draftBlock = block,
 				added = front.waits ~= nil,
 				tributary = front.tributary,

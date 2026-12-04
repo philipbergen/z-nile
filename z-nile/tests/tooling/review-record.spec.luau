@@ -9,6 +9,7 @@ local fakecli = require("@tests/lib/fakecli")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local ledger = require("@znile/engine/ledger")
+local models = require("@znile/engine/models")
 local process = require("@lune/process")
 local reviewrec = require("@znile/engine/reviewrec")
 local t = require("@tests/lib/t")
@@ -510,16 +511,27 @@ return t.spec("f0421: a review on the writer's own model is recorded as such", f
 	it(
 		"a dispatched review (a real run, not --dry-run) on the writer's model records the note with the writer that matched",
 		function()
+			local rootRaw = fs.readFile(`{TOP}/.models.toml`)
+			local rootLayers = { models.parse(rootRaw, ".models.toml") }
+			models.config(rootLayers)
+			local reviewSpec =
+				models.resolveActivity(rootLayers, "claude", "design-review", "normal") :: models.Spec
+			local reviewId = models.id(reviewSpec)
+			local codeSpec = models.resolveActivity(rootLayers, "claude", "code", "normal") :: models.Spec
+			local otherId = if not models.sameModel(reviewSpec.model, codeSpec.model)
+				then models.id(codeSpec)
+				else "claude-other-0-0-low"
+
 			local h = fakecli.new("review-record-dispatch", {
-				[".models.toml"] = fs.readFile(`{TOP}/.models.toml`),
+				[".models.toml"] = rootRaw,
 				[`{ROOT}/issues/c0030/c0030.md`] = trackerfix.stub(
 					"c0030",
 					"thirty",
 					"prepared-quiet-copper-falcon"
 				),
 			})
-			local twice = ledger.append(nil, "c0030", "c0030", row("prep", "claude-sonnet-5-5-medium"))
-			twice = ledger.append(twice, "c0030", "c0030", row("prep", "claude-opus-5-5-high"))
+			local twice = ledger.append(nil, "c0030", "c0030", row("prep", otherId))
+			twice = ledger.append(twice, "c0030", "c0030", row("prep", reviewId))
 			fakecli.advanceMain(h, { [`{ROOT}/issues/c0030/spend.md`] = twice })
 			local wt = `{h.f.main}/.worktree/author`
 			fixture.git(h.f.main, { "fetch", "-q", "origin", "main" })
@@ -550,7 +562,7 @@ return t.spec("f0421: a review on the writer's own model is recorded as such", f
 			if not r.ok then
 				error(r.stdout .. r.stderr)
 			end
-			-- the design review resolves to claude-opus-5-5-high at normal: the writer that matched is the opus row, not the first
+			-- the design review resolves to reviewId at normal: the writer that matched is the reviewId row, not the first
 			local notes: { string } = {}
 			for _, p in fakecli.state(h, "c0030").pending do
 				table.insert(notes, p.note)
@@ -561,8 +573,8 @@ return t.spec("f0421: a review on the writer's own model is recorded as such", f
 			t.expect(#notes > 0).toBe(true)
 			local named = false
 			for _, n in notes do
-				named = named or has(n, note("claude-opus-5-5-high"))
-				t.expect(has(n, "claude-sonnet-5-5-medium's model")).toBe(false)
+				named = named or has(n, note(reviewId))
+				t.expect(has(n, `{otherId}'s model`)).toBe(false)
 			end
 			t.expect(named).toBe(true)
 		end

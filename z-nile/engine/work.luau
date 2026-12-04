@@ -103,6 +103,7 @@ export type IssueFact = {
 	level: string?, -- f0420: its risk level (easy, normal, risky). Nil: normal.
 	light: boolean?, -- f0420 step 3: in no raft and light (light.luau): `ready <issue>` makes its single raft
 	lightWhy: string?, -- why it is not light
+	readyWhy: string?, -- f0464: why `ready <issue>` refuses the ticket with its depends_on taken as done (nil: it readies it)
 	designReviewed: boolean?, -- c0435: the ticket has a design review (nil: not read, as for an issue that is not an easy candidate)
 	groupedBy: string?, -- f0420 step 3: the raft not done that lists it (z-raft is grouping it): nothing is done to it meanwhile
 	tributary: string?, -- f0420: its own `tributary:` line (a ticket in a raft takes its raft's); nil or "" is unsorted
@@ -464,7 +465,7 @@ function work.forRaft(r: RaftFact): Decision
 		return of(
 			r,
 			"release",
-			`A review of {r.id} raised {table.concat(named, ", ")}. From the main checkout run ./zn stop {r.id}: it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft and are rafted again (z-raft). Then ask again (a ticket raised to risky needs a design review).`,
+			`A review of {r.id} raised {table.concat(named, ", ")}. From the main checkout run ./zn stop {r.id}: it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft and are readied again, each alone (./zn ready <id>). Then ask again (a ticket raised to risky needs a design review).`,
 			"",
 			nil
 		)
@@ -652,10 +653,10 @@ local function everyLayerFinished(r: RaftFact): boolean
 	return true
 end
 
--- The one unlanded raft `r` could be built on: active, every layer finished, holding every unmet outside
--- dependency. Nil and the first reason otherwise.
-function work.baseFor(r: RaftFact, rafts: { RaftFact }, issues: { IssueFact }): (string?, string?)
-	local unmet = work.unmet(r.outside or {}, issues)
+-- The one unlanded raft whose active, finished layers deliver every unmet dependency in `deps`. Nil and the first
+-- reason otherwise.
+function work.baseForDeps(deps: { string }, rafts: { RaftFact }, issues: { IssueFact }): (string?, string?)
+	local unmet = work.unmet(deps, issues)
 	if #unmet == 0 then
 		return nil, "has no unmet dependency"
 	end
@@ -682,6 +683,12 @@ function work.baseFor(r: RaftFact, rafts: { RaftFact }, issues: { IssueFact }): 
 	return (base :: RaftFact).id, nil
 end
 
+-- The one unlanded raft `r` could be built on: active, every layer finished, holding every unmet outside
+-- dependency. Nil and the first reason otherwise.
+function work.baseFor(r: RaftFact, rafts: { RaftFact }, issues: { IssueFact }): (string?, string?)
+	return work.baseForDeps(r.outside or {}, rafts, issues)
+end
+
 local function readyOn(r: RaftFact): boolean
 	if r.where ~= "backlog" or work.claimable(r) then
 		return false
@@ -692,8 +699,8 @@ local function readyOn(r: RaftFact): boolean
 	return r.status == "prepared" and r.designReady and not r.questions
 end
 
--- A backlog raft `ready` refuses for something a worker can repair: not a dependency, not questions.md, and not an
--- approved contract that changed (the person approves again).
+-- A backlog raft `ready` refuses for something a worker can repair: not a dependency, not questions.md, not an
+-- approved contract that changed (the person approves again), and not an emptied raft (named `work next <R>` retires it).
 function work.fixable(r: RaftFact): boolean
 	return r.where == "backlog"
 		and r.status == "prepared"
@@ -702,14 +709,18 @@ function work.fixable(r: RaftFact): boolean
 		and r.block ~= nil
 		and r.block ~= ""
 		and string.find(r.block :: string, "changed since approval", 1, true) == nil
+		and (#r.issues > 0 or string.find(r.block :: string, "has no member issues", 1, true) == nil)
 end
 
 -- Why a backlog issue in no raft is not picked, or nil when it is a pick. `tier` 1 asks for nothing unmet.
+-- f0464: a prepared, designed ticket in no raft is readied alone (`ready`, or `--on <base>` in tier 2) or `fix` when
+-- ready refuses it for a repairable reason; a changed approval stays unpicked for the person.
 local function issuePick(
 	i: IssueFact,
 	issues: { IssueFact },
 	tier: number,
-	free: boolean?
+	free: boolean?,
+	rafts: { RaftFact }?
 ): (string?, string?)
 	if i.raft ~= "" or i.added or i.status == "closed" or i.status == "active" then
 		return nil, nil -- not this function's: a raft's member, an added issue, closed
@@ -723,7 +734,14 @@ local function issuePick(
 	elseif i.status == "prepared" and i.designReady and i.groupedBy ~= nil then
 		return nil, `is being grouped by {i.groupedBy :: string} (z-raft)`
 	elseif i.status == "prepared" and i.designReady then
-		action = if i.light == true then "ready" elseif i.sized then "rafting" else "fix"
+		if i.readyWhy ~= nil and i.readyWhy ~= "" then
+			if string.find(i.readyWhy, "changed since approval", 1, true) ~= nil then
+				return nil, `ready refuses it: {i.readyWhy}`
+			end
+			action = "fix"
+		else
+			action = "ready"
+		end
 	elseif i.status == "new" then
 		if i.draftBlock ~= "" then
 			return nil, `its idea needs the person ({i.draftBlock})`
@@ -747,13 +765,24 @@ local function issuePick(
 		if tier == 1 then
 			return nil, nil -- a tier 2 pick
 		end
+		if action == "ready" then
+			local base, baseWhy = work.baseForDeps(i.deps, rafts or {}, issues)
+			if not base then
+				return nil, baseWhy
+			end
+		end
 	elseif tier == 2 then
 		return nil, nil
 	end
 	return action, nil
 end
 
-local function issueDecision(i: IssueFact, action: string, issues: { IssueFact }): Decision
+local function issueDecision(
+	i: IssueFact,
+	action: string,
+	issues: { IssueFact },
+	rafts: { RaftFact }?
+): Decision
 	local unmet = work.unmet(i.deps, issues)
 	local tail = if #unmet > 0
 		then ` It depends on {table.concat(unmet, ", ")}, not landed: design from their documents, and run prototypes on their layer branches where they have one.`
@@ -768,12 +797,19 @@ local function issueDecision(i: IssueFact, action: string, issues: { IssueFact }
 		}
 	end
 	if action == "ready" then
+		local base = if #unmet > 0 then work.baseForDeps(i.deps, rafts or {}, issues) else nil
+		local why = if base
+			then `{i.id} is prepared, in no raft, and depends on {table.concat(unmet, ", ")}, delivered by {base}, whose layers are finished. From the main checkout run ./zn ready {i.id} --on {base}: it makes the single raft for it in its claim commit, built on {base}. Then ask again.`
+			elseif
+				i.light == true
+			then `{i.id} is prepared, easy and in no raft, so it takes the light path (one pull request, no rafting step: the final review is its one review, as for every raft). From the main checkout run ./zn ready {i.id}: it makes the single raft for it in its claim commit. Then ask again.`
+			else `{i.id} is prepared and in no raft: it is delivered alone, on its own branch and pull request, with no rafting step. From the main checkout run ./zn ready {i.id}: it makes the single raft for it in its claim commit. Then ask again.`
 		return {
 			raft = "",
 			layer = "",
 			ticket = i.id,
 			action = "ready",
-			why = `{i.id} is prepared, easy and in no raft, so it takes the light path (one pull request, no rafting step: the final review is its one review, as for every raft). From the main checkout run ./zn ready {i.id}: it makes the single raft for it in its claim commit. Then ask again.`,
+			why = why,
 		}
 	end
 	if action == "fix" then
@@ -782,12 +818,11 @@ local function issueDecision(i: IssueFact, action: string, issues: { IssueFact }
 			layer = "",
 			ticket = i.id,
 			action = "fix",
-			why = `{i.id} is prepared with no size:, so z-raft cannot place it. Record z-design's estimate of changed lines as size: by a tracker pull request, merge it when it is green, then ask again.`,
+			why = `ready refuses {i.id}: {i.readyWhy or "it cannot be readied"}. Repair it in guess mode (z-design), merge the pull request when it is green, then ask again.`,
 		}
 	end
-	local why = if action == "draft"
-		then `Design {i.id} in guess mode (z-design): ./zn status {i.id} preparing in a prep worktree, record every open choice with ./zn guess, merge the prep pull request when it is green, then ask again.{tail}`
-		else `{i.id} is prepared and in no raft. Run z-raft with no argument in guess mode (./zn raft-plan --apply), merge the rafting pull request when it is green, then ask again.`
+	local why =
+		`Design {i.id} in guess mode (z-design): ./zn status {i.id} preparing in a prep worktree, record every open choice with ./zn guess, merge the prep pull request when it is green, then ask again.{tail}`
 	return { raft = "", layer = "", ticket = i.id, action = action, why = why }
 end
 
@@ -796,7 +831,13 @@ end
 function work.skippedIssues(issues: { IssueFact }, all: { IssueFact }?, input: Input?): { string }
 	local lines: { string } = {}
 	for _, i in issues do
-		local a1, why = issuePick(i, all or issues, 1, input ~= nil and work.free(i.id, input))
+		local a1, why = issuePick(
+			i,
+			all or issues,
+			1,
+			input ~= nil and work.free(i.id, input),
+			if input then input.rafts else nil
+		)
 		if not a1 and why then
 			table.insert(lines, `{i.id}: {why}`)
 		end
@@ -831,16 +872,15 @@ local function lowestIssue(
 	end
 	for _, id in work.order(ids, input) do -- most unblocking first, then by id
 		local i = issueOf(issues, id) :: IssueFact
-		local got = issuePick(i, all, tier, work.free(i.id, input))
-		-- f0420 step 3: a light ticket is picked where it would have been rafted (or sized), as `ready <issue>`
-		if got == action or (got == "ready" and (action == "rafting")) then
+		local got = issuePick(i, all, tier, work.free(i.id, input), input.rafts)
+		if got == action then
 			return i
 		end
 	end
 	return nil
 end
 
--- What the pick was asked for, or `ready` when the ticket is light (see lowestIssue).
+-- What the pick was asked for.
 local function pickAction(
 	i: IssueFact,
 	all: { IssueFact },
@@ -848,8 +888,8 @@ local function pickAction(
 	action: string,
 	input: Input
 ): string
-	local got = issuePick(i, all, tier, work.free(i.id, input))
-	return if got == "ready" then "ready" else action
+	local got = issuePick(i, all, tier, work.free(i.id, input), input.rafts)
+	return got or action
 end
 
 -- The action for an issue that was named.
@@ -871,12 +911,12 @@ function work.forIssue(i: IssueFact, input: Input): Decision
 			why = `{i.id} is being designed: resume its prep worktree (z-design, guess mode), then ask again.`,
 		}
 	end
-	local action, why = issuePick(i, all, 1, true)
+	local action, why = issuePick(i, all, 1, true, input.rafts)
 	if not action and not why then
-		action, why = issuePick(i, all, 2, true)
+		action, why = issuePick(i, all, 2, true, input.rafts)
 	end
 	if action then
-		return issueDecision(i, action, all)
+		return issueDecision(i, action, all, input.rafts)
 	end
 	return { raft = "", layer = "", ticket = i.id, action = "none", why = why or `{i.id} is {i.status}` }
 end
@@ -1408,12 +1448,12 @@ local function issueAnswer(i: IssueFact, input: Input, waits: { string }): Answe
 			questions = false,
 		}
 	end
-	local action, why = issuePick(i, all, 1, true)
+	local action, why = issuePick(i, all, 1, true, input.rafts)
 	if not action and not why then
-		action, why = issuePick(i, all, 2, true)
+		action, why = issuePick(i, all, 2, true, input.rafts)
 	end
 	if action then
-		return act(issueDecision(i, action, all))
+		return act(issueDecision(i, action, all, input.rafts))
 	end
 	if #waits > 0 then
 		return waitsOn(waits, `{i.id} waits on {table.concat(waits, ", ")}`)
@@ -1846,11 +1886,11 @@ local function decideOnce(input: Input): Decision
 			why = `ready refuses {r.id}: {r.block :: string}. Repair it in guess mode (z-raft: a new coherence round, ./zn unfold and fold again, or the member's z-design), merge the pull request when it is green, then ask again.`,
 		})
 	end
-	-- a prepared issue to raft, one to size, a design of this checkout to resume, an issue to design;
-	for _, action in { "rafting", "fix", "resume", "draft" } do
+	-- a prepared issue to ready, one ready refuses to repair, a design of this checkout to resume, an issue to design;
+	for _, action in { "ready", "fix", "resume", "draft" } do
 		local pick = lowestIssue(issues, all, 1, action, input)
 		if pick then
-			return with(issueDecision(pick, pickAction(pick, all, 1, action, input), all))
+			return with(issueDecision(pick, pickAction(pick, all, 1, action, input), all, input.rafts))
 		end
 	end
 	-- tier 2 (something unmet), only now: a held raft built on an unlanded one, a raft to build on the raft
@@ -1882,10 +1922,10 @@ local function decideOnce(input: Input): Decision
 			why = `{r.id} is prepared and depends on {onBase}, whose layers are finished. From the main checkout run ./zn ready {r.id} --on {onBase}, then ask again.`,
 		})
 	end
-	for _, action in { "rafting", "fix", "resume", "draft" } do
+	for _, action in { "ready", "fix", "resume", "draft" } do
 		local pick = lowestIssue(issues, all, 2, action, input)
 		if pick then
-			return with(issueDecision(pick, pickAction(pick, all, 2, action, input), all))
+			return with(issueDecision(pick, pickAction(pick, all, 2, action, input), all, input.rafts))
 		end
 	end
 	if themeIds then

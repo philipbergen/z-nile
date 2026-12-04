@@ -83,6 +83,18 @@ scanners.CASES = {
 		call = 'table.concat(m.splitLines(text), "|")',
 		witness = { text = "a\nb", result = "a|b" },
 	},
+	{
+		name = "modelpreflight.parseCatalog",
+		module = "@znile/engine/modelpreflight",
+		call = 'table.concat((m.parseCatalog("agy", text)), "|")',
+		witness = { text = "gemini-4-neon-high\tGemini 4 Neon (High)\n", result = "gemini-4-neon-high" },
+	},
+	{
+		name = "checkpaths.lintText",
+		module = "@znile/engine/checkpaths",
+		call = '#m.lintText(text, { home = "z-nile", own = {}, present = function() return false end })',
+		witness = { text = "test -f src/gone.luau\n", result = "1" },
+	},
 } :: { hostile.Case }
 
 -- the repository file each case's module names, by alias: `@znile/` is z-nile/, `@tests/` z-nile/tests/, `@scripts/`

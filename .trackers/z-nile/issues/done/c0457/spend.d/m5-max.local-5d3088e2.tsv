@@ -1,0 +1,41 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-04 06:47	1 spec	0	0	test			4.109	18.480		4.109	tokens,ai
+2026-12-04 06:48	9 specs	0	0	test			1.441	1.990		1.441	tokens,ai
+2026-12-04 06:49	5 specs	0	0	test			1.440	1.340		1.440	tokens,ai
+2026-12-04 06:50	1 spec	0	0	test			1.237	0.680		1.237	tokens,ai
+2026-12-04 06:50	9 specs	0	0	test			1.434	1.920		1.434	tokens,ai
+2026-12-04 06:49	3 runs	0	0	other			0.621	0.080			tokens,ai
+2026-12-04 06:50	c0457: single-source skill boilerplate and narrow promoted specs	199	283	build							tokens,wall,cpu,ai
+2026-12-04 06:59	affected	0	0	test			19.570	129.970		19.570	tokens,ai
+2026-12-04 06:58	1 run	0	0	other			483.923	47.880			tokens,ai
+2026-12-04 07:00	1 spec	0	0	test			1.224	0.690		1.224	tokens,ai
+2026-12-04 07:01	9 specs	0	0	test			1.448	1.950		1.448	tokens,ai
+2026-12-04 07:03	18 specs	0	0	test			8.841	20.600		8.841	tokens,ai
+2026-12-04 07:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-04 07:04	affected	0	0	test			16.901	95.180		16.901	tokens,ai
+2026-12-04 07:04	1 spec	0	0	test			1.230	0.710		1.230	tokens,ai
+2026-12-04 07:15	9 specs	0	0	test			1.637	1.990		1.637	tokens,ai
+2026-12-04 07:15	1 spec	0	0	test			1.440	0.940		1.440	tokens,ai
+2026-12-04 07:20	affected	0	0	test			1.034	1.150		1.034	tokens,ai
+2026-12-04 07:26	affected	0	0	test			16.902	96.370		16.902	tokens,ai
+2026-12-04 07:27	1 spec	0	0	test			1.229	0.700		1.229	tokens,ai
+2026-12-04 07:28	9 specs	0	0	test			1.445	1.940		1.445	tokens,ai
+2026-12-04 07:28	1 spec	0	0	test			1.446	0.930		1.446	tokens,ai
+2026-12-04 07:28	1 spec	0	0	test			1.437	0.920		1.437	tokens,ai
+2026-12-04 07:29	affected	0	0	test			18.771	125.950		18.771	tokens,ai
+2026-12-04 07:29	R0228: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-04 07:35	affected	0	0	test			19.132	128.730		19.132	tokens,ai
+2026-12-04 07:41	affected	0	0	test			16.879	95.470		16.879	tokens,ai
+2026-12-04 07:41	1 spec	0	0	test			1.231	0.700		1.231	tokens,ai
+2026-12-04 07:42	9 specs	0	0	test			1.427	1.960		1.427	tokens,ai
+2026-12-04 07:42	1 spec	0	0	test			1.435	0.930		1.435	tokens,ai
+2026-12-04 07:43	plan	0	0	test			1.231	1.260		1.231	tokens,ai
+2026-12-04 07:49	affected	0	0	test			18.948	127.720		18.948	tokens,ai
+2026-12-04 07:46	4 runs	0	0	other			1.436	0.810			tokens,ai
+2026-12-04 07:54	R0228: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-04 12:26	R0228: bind c0457	32	204	deliver	22922898	gemini-4-neon-medium					wall,cpu,ai
+2026-12-04 12:20	affected	0	0	test			15.657	92.790		15.657	tokens,ai
+2026-12-04 12:20	1 spec	0	0	test			1.020	0.670		1.020	tokens,ai
+2026-12-04 12:20	9 specs	0	0	test			1.235	1.970		1.235	tokens,ai
+2026-12-04 12:21	1 spec	0	0	test			1.235	0.870		1.235	tokens,ai
+2026-12-04 12:26	affected	0	0	test			304.652	1850.850		304.652	tokens,ai

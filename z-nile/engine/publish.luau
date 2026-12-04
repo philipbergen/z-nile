@@ -27,8 +27,9 @@ export type Build = (
 	base: string
 ) -> { Change } | string
 
--- f0420 step 3: the one publish that may fill an empty `raft:` of a moved ticket is `ready <issue>` (the light path),
--- which passes `lightClaim`; validateMoves then judges the exception on the whole change set. Nothing else passes it.
+-- f0420 step 3, generalised by f0464: the one publish that may fill an empty `raft:` of a moved ticket is
+-- `ready <issue>` (any prepared ticket in no raft readied alone), which passes `lightClaim`; validateMoves then judges
+-- the exception on the whole change set. Nothing else passes it.
 -- c0458: the stop of a raft whose final review raised tickets: `raised` maps each raised ticket to its raised level, `released`
 -- lists the other members, and `raft` is the raft that is emptied.
 export type Raise = { raft: string, raised: { [string]: string }, released: { string } }
@@ -301,13 +302,13 @@ local function frontParts(text: string): Front?
 	return { keys = byKey, body = body, lines = all }
 end
 
--- f0420 step 3, the light path's claim: a moved ticket document whose `raft:` front-matter key goes from empty to a
--- new single raft that this same publish adds. Returns accepted, then the refusal (a sentence naming what is wrong)
--- when the document tried to change `raft:` and broke a rule; (false, nil) when `raft:` is not what differs, so
--- movedEdit's own refusal stands. Rules, all judged here on the whole change set:
+-- f0420 step 3, generalised by f0464: the single-raft claim (`ready <issue>`): a moved ticket document whose `raft:`
+-- front-matter key goes from empty to a new single raft that this same publish adds. Returns accepted, then the refusal
+-- (a sentence naming what is wrong) when the document tried to change `raft:` and broke a rule; (false, nil) when
+-- `raft:` is not what differs, so movedEdit's own refusal stands. Rules, all judged here on the whole change set:
 --   1 only the front-matter raft: key (and status:) differs, empty on origin, the body equal byte for byte;
---   2 the raft R is a document ADDED here at <root>/rafts/active/<R>/<R>.md (single: true, light: true, issues:
---     [<id>], the same status: claim stamp) with its check.sh;
+--   2 the raft R is a document ADDED here at <root>/rafts/active/<R>/<R>.md (single: true, light: absent or true,
+--     issues: [<id>], the same status: claim stamp) with its check.sh;
 --   3 the ticket moves to <root>/issues/active/<id>/;
 --   4 R is new on origin (no rafts/**/<R>/) and the counter raise is in the change set when origin has a counter;
 --   5 at most one such document per publish (the caller counts).
@@ -388,8 +389,10 @@ local function lightClaim(
 	if rf.single ~= "true" then
 		return false, `{why}: {raftId} is not single: true`
 	end
-	if rf.light ~= "true" then
-		return false, `{why}: {raftId} does not say light: true`
+	if rf.light ~= nil and rf.light ~= "true" then
+		local value = if rf.light == "" then "empty" else rf.light
+		return false,
+			`{why}: {raftId}'s light: is {value}: a single raft ready makes says light: true or has no light: line`
 	end
 	if rf.issues ~= `[{id}]` then
 		return false, `{why}: {raftId} must list exactly [{id}] in issues:, not {rf.issues or "nothing"}`

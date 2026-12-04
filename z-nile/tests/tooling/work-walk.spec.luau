@@ -116,16 +116,15 @@ return t.spec("f0420: a named raft is walked", function(it)
 		t.expect(has(owed.why, "./zn idea c0090 # no idea-review-001.md")).toBe(true)
 	end)
 
-	it("AC5: a prepared dependency is rafted, an unsized one is sized first", function()
+	it("AC5: a prepared dependency is readied alone, sized or not", function()
 		local rafts, issues = waitingOnIssue(prepared("c0090"))
 		local d = decide(rafts, issues, "R0100")
-		t.expect(d.action).toBe("rafting")
+		t.expect(d.action).toBe("ready")
 		t.expect(d.ticket).toBe("c0090")
 		local r2, i2 = waitingOnIssue(prepared("c0090", { sized = false }))
-		local fix = decide(r2, i2, "R0100")
-		t.expect(fix.action).toBe("fix")
-		t.expect(fix.ticket).toBe("c0090")
-		-- an easy ticket's `ready <issue>` is f0420 step 3 (the light path): `light-path.spec.luau`
+		local unsized = decide(r2, i2, "R0100")
+		t.expect(unsized.action).toBe("ready")
+		t.expect(unsized.ticket).toBe("c0090")
 	end)
 
 	it("AC6: a claimable backlog dependency raft is readied, a part-built active one is worked", function()
@@ -415,4 +414,42 @@ return t.spec("f0420: a named raft is walked", function(it)
 		})
 		t.expect(once.action).toBe("draft")
 	end)
+
+	it(
+		"f0464 F1: an empty prepared backlog raft is not fixable, while a raft:/issues: disagreement stays fixable",
+		function()
+			local emptied = raft("R0050", {
+				issues = {},
+				block = "R0050 has no member issues",
+			})
+			t.expect(work.fixable(emptied)).toBe(false)
+			-- unnamed work next skips the emptied raft and offers freed ready / raised draft tickets
+			local freed = work.decide({
+				rafts = { emptied },
+				issues = { prepared("c0010"), issue("c0011") },
+			})
+			t.expect(freed.action).toBe("ready")
+			t.expect(freed.ticket).toBe("c0010")
+			-- explicit named work next <R> still hits raftAnswer's empty-raft retirement path
+			local named = work.decide({
+				asked = "R0050",
+				rafts = { emptied },
+				issues = { prepared("c0010") },
+			})
+			t.expect(named.action).toBe("wait")
+			t.expect(has(named.why, "an empty raft with no raft to retire it into")).toBe(true)
+			-- a raft whose issues: is empty while a member's raft: still points to it stays fixable
+			local disagreed = raft("R0050", {
+				issues = {},
+				block = "R0050's issues: list and its members' raft: fields disagree (raft: R0050 but not listed: c0010; listed without raft: R0050: ); fix the documents (z-design) and ready again",
+			})
+			t.expect(work.fixable(disagreed)).toBe(true)
+			local picked = work.decide({
+				rafts = { disagreed },
+				issues = { prepared("c0010", { raft = "R0050" }) },
+			})
+			t.expect(picked.action).toBe("fix")
+			t.expect(picked.raft).toBe("R0050")
+		end
+	)
 end)

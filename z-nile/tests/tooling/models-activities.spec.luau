@@ -137,18 +137,24 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 				t.expect(models.can({ l }, "grok", "code", "normal")).toBe(true)
 				t.expect(models.can({ l }, "grok", "final-review", "normal")).toBe(false)
 				t.expect(models.can({ l }, "kimi", "final-review", "normal")).toBe(true)
-				-- c0492: agy writes with Hydrogen (medium/high) and Neon, reviews with Neon (medium) and Carbon (medium), and runs ultra on Carbon (high), with zero xhigh
+				-- agy resolves all configured tiers with zero xhigh and distinct writer/review families
 				t.expect(models.can({ l }, "agy", "code", "normal")).toBe(true)
 				t.expect(models.can({ l }, "agy", "design", "easy")).toBe(true)
 				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
 				t.expect(models.can({ l }, "agy", "final-review", "risky")).toBe(true)
-				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
+				local agy = l.clis.agy
+				t.expect(agy ~= nil and agy.review ~= nil).toBe(true)
+				for _, m in models.modelsOf({ l }, "agy") do
+					t.expect(has(string.lower(m), "xhigh")).toBe(false)
+				end
 				local spec = models.resolveActivity({ l }, "agy", "code", "risky")
-				t.expect(spec ~= nil and spec.model).toBe("gemini-4-neon-high")
+				t.expect(spec ~= nil and spec.model).toBe(agy.heavy.model)
 				local review = models.resolveActivity({ l }, "agy", "final-review", "normal")
-				t.expect(review ~= nil and review.model).toBe("gemini-4-carbon-medium")
+				t.expect(review ~= nil and review.model).toBe(agy.review.heavy.model)
 				local ultra = models.resolveActivity({ l }, "agy", "final-review", "risky")
-				t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-high")
+				t.expect(ultra ~= nil and ultra.model).toBe(agy.ultra.model)
+				t.expect(models.sameModel((spec :: models.Spec).model, (review :: models.Spec).model))
+					.toBe(false)
 			else
 				t.expect(cfg.legacy).toBe(true)
 			end
@@ -557,15 +563,17 @@ max_tokens = 5
 					end
 				end
 			end
-			-- today's role cap and fallbacks, spelled out
+			-- legacy role cap and fallbacks match the loaded root roles/fallbacks
 			local review = models.resolveActivity({ l }, "claude", "design-review", "normal") :: models.Spec
-			t.expect(models.id(review)).toBe("claude-opus-5-5-high")
+			local wantDesignReview = models.resolveRole({ l }, "design-challenge").specs.claude
+			t.expect(models.id(review)).toBe(models.id(wantDesignReview))
 			t.expect(review.maxTokens).toBe(3000000)
 			t.expect((models.resolveActivity({ l }, "grok", "code", "easy") :: models.Spec).model)
-				.toBe("grok-4.7")
+				.toBe(l.fallbacks.grok.model)
 			t.expect(models.canList({ l }, "grok")[1]).toBe("idea/easy")
 			-- idea-challenge keeps its `author`: the legacy author refusal is at use
-			t.expect(models.need({ l }, "code", "risky")).toBe("claude-sonnet-5-5-high")
+			local wantImpl = models.resolveRole({ l }, "implementation").specs.claude
+			t.expect(models.need({ l }, "code", "risky")).toBe(models.id(wantImpl))
 			-- a role the file lacks cannot be delivered, and is not an error
 			local partial = layer(
 				'[roles.design]\nmodel = "claude-opus-5-5"\ncli = "claude"\nruntime = "claude-cli"\nrank = 1\nmax_tokens = 5\n'
@@ -579,9 +587,10 @@ max_tokens = 5
 		local l = layer(root())
 		local run = models.resolve({ l }, "z-run")
 		t.expect(run.order[1]).toBe("claude")
-		t.expect(run.specs.claude.model).toBe("claude-sonnet-5-5")
+		t.expect(run.specs.claude.model).toBe(l.roles.implementation.model)
 		local challenge = models.resolve({ l }, "idea-challenge")
-		t.expect(challenge.authorModel).toBe("claude-fable-5-2-medium")
+		local wantIdeaAuthor = models.id(models.resolveRole({ l }, "idea").specs.claude)
+		t.expect(challenge.authorModel).toBe(wantIdeaAuthor)
 		t.expect(models.roleFor("zz-review", "design")).toBe("design-challenge")
 		t.expect(models.rounds({ l }).design.normal).toBe(2)
 	end)
@@ -619,15 +628,12 @@ runtime = "kimi-cli"
 					~= nil
 			)
 				.toBe(true)
-			-- the real root file: design-challenge runs at high effort, matching opus-high design and marking sameAsAuthor
-			local real = models.resolveActivity(
-				{ layer(root()) },
-				"claude",
-				"design-review",
-				"normal",
-				"claude-opus-5-5-high"
-			)
-			t.expect((real :: models.Spec).effort).toBe("high")
+			-- the real root file: design-challenge matches its own configured model/effort and marks sameAsAuthor
+			local legacyRoot = layer(root())
+			local dcSpec = models.resolveRole({ legacyRoot }, "design-challenge").specs.claude
+			local real =
+				models.resolveActivity({ legacyRoot }, "claude", "design-review", "normal", models.id(dcSpec))
+			t.expect((real :: models.Spec).effort).toBe(dcSpec.effort)
 			t.expect((real :: models.Spec).sameAsAuthor).toBe(true)
 			-- a new-shape walk ignores the effort
 			t.expect(
@@ -719,17 +725,72 @@ max_minutes = 5
 		end
 	)
 
-	it("F4: AC24's oracle spelled out: today's roles and fallbacks, literally", function()
-		local l = layer(root())
-		local function got(cli: string, act: string): string
-			local spec = models.resolveActivity({ l }, cli, act, "normal") :: models.Spec
-			return `{spec.model} {spec.effort or "-"}`
+	it(
+		"F4: AC24's oracle spelled out: legacy roles and fallbacks on an isolated fixture and on root",
+		function()
+			-- 1. Exact literal oracle on an isolated synthetic legacy fixture
+			local synth = layer([[
+[fallback.kimi]
+model = "kimi-code-k3.1-pro"
+runtime = "kimi-cli"
+[fallback.agent]
+model = "claude-opus-5-5"
+runtime = "cursor-cli"
+max_calls = 200
+max_minutes = 240
+[roles.idea]
+model = "claude-fable-5-2"
+cli = "claude"
+runtime = "claude-cli"
+rank = 2
+max_tokens = 300000
+effort = "medium"
+fallbacks = ["kimi", "agent"]
+[roles.design-challenge]
+model = "claude-opus-5-5"
+cli = "claude"
+runtime = "claude-cli"
+rank = 4
+max_tokens = 3000000
+effort = "high"
+fallbacks = ["kimi", "agent"]
+[roles.implementation]
+model = "claude-sonnet-5-5"
+cli = "claude"
+runtime = "claude-cli"
+rank = 3
+max_tokens = 12000000
+effort = "high"
+fallbacks = ["kimi", "agent"]
+[roles.final-review]
+model = "claude-fable-5-2"
+cli = "claude"
+runtime = "claude-cli"
+rank = 4
+max_tokens = 2000000
+effort = "high"
+fallbacks = ["kimi", "agent"]
+]])
+			local function gotIn(l: models.Layer, cli: string, act: string): string
+				local spec = models.resolveActivity({ l }, cli, act, "normal") :: models.Spec
+				return `{spec.model} {spec.effort or "-"}`
+			end
+			t.expect(gotIn(synth, "claude", "code")).toBe("claude-sonnet-5-5 high")
+			t.expect(gotIn(synth, "kimi", "design-review")).toBe("kimi-code-k3.1-pro high")
+			t.expect(gotIn(synth, "agent", "final-review")).toBe("claude-opus-5-5 high")
+			t.expect(gotIn(synth, "claude", "idea")).toBe("claude-fable-5-2 medium")
+
+			-- 2. On the real root file, each pair matches the loaded role/fallback definition
+			local l = layer(root())
+			t.expect(gotIn(l, "claude", "code"))
+				.toBe(`{l.roles.implementation.model} {l.roles.implementation.effort}`)
+			t.expect(gotIn(l, "kimi", "design-review"))
+				.toBe(`{l.fallbacks.kimi.model} {l.roles["design-challenge"].effort}`)
+			t.expect(gotIn(l, "agent", "final-review"))
+				.toBe(`{l.fallbacks.agent.model} {l.roles["final-review"].effort}`)
+			t.expect(gotIn(l, "claude", "idea")).toBe(`{l.roles.idea.model} {l.roles.idea.effort}`)
 		end
-		t.expect(got("claude", "code")).toBe("claude-sonnet-5-5 high")
-		t.expect(got("kimi", "design-review")).toBe("kimi-code-k3.1-pro high")
-		t.expect(got("agent", "final-review")).toBe("claude-opus-5-5 high")
-		t.expect(got("claude", "idea")).toBe("claude-fable-5-2 medium")
-	end)
+	)
 
 	it(
 		"F5: an effort outside low, medium, high, xhigh and max is refused at parse; model ids compare case-insensitively",
@@ -874,11 +935,11 @@ max_minutes = 5
 			local l = layer(root())
 			local spec, why = models.resolveAlias({ l }, "claude", "light")
 			t.expect(why).toBe(nil)
-			t.expect((spec :: models.Spec).model).toBe("claude-sonnet-5-5")
+			t.expect((spec :: models.Spec).model).toBe(l.roles.implementation.model)
 			t.expect((spec :: models.Spec).alias).toBe("light")
 			-- a fallback CLI of the role delivers it too; one that is not in the role's list does not
 			local grok = models.resolveAlias({ l }, "grok", "light")
-			t.expect((grok :: models.Spec).model).toBe("grok-4.7")
+			t.expect((grok :: models.Spec).model).toBe(l.fallbacks.grok.model)
 			for _, alias in { "xlight", "heavy", "ultra" } do
 				local none, said = models.resolveAlias({ l }, "claude", alias)
 				t.expect(none).toBe(nil)
