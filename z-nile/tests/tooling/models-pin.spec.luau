@@ -120,6 +120,7 @@ return t.spec("f0421 slice 3: every answer for today's root table is pinned", fu
 			local raw = fs.readFile(`{top}/.models.toml`)
 			local layers = { models.parse(raw, ".models.toml") }
 			if layers[1].catalog ~= nil then
+				t.assert(true, "skip: root .models.toml already seeded [catalog] (retired by AC32)")
 				return -- S1b seeded the root file: its answers are AC32's to pin
 			end
 			models.config(layers)

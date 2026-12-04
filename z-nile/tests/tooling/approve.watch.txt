@@ -7,6 +7,7 @@ z-nile/engine/approval.luau
 z-nile/engine/approveplace.luau
 z-nile/engine/audit.luau
 z-nile/engine/board.luau
+z-nile/engine/boundcmd.luau
 z-nile/engine/compact.luau
 z-nile/engine/contract.luau
 z-nile/engine/dispatcher.luau
@@ -83,6 +84,9 @@ z-nile/tests/lib/scanners.luau
 z-nile/tests/lib/seal.luau
 z-nile/tests/lib/t.luau
 z-nile/tests/lib/trackerfix.luau
+z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
 z-nile/tests/slow.tsv
+z-nile/tests/vacuous-exempt.txt
+z-nile/vacuous-exempt.luau
 zn

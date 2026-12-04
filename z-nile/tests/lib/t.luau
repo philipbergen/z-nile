@@ -6,6 +6,7 @@ export type Case = { name: string, fn: () -> () }
 export type Spec = { name: string, cases: { Case } }
 
 local t = {}
+local count = 0
 
 function t.spec(name: string, body: (it: (string, () -> ()) -> ()) -> ()): Spec
 	local cases: { Case } = {}
@@ -45,27 +46,32 @@ end
 function t.expect(actual: any)
 	local e = {}
 	function e.toBe(expected: any)
+		count += 1
 		if actual ~= expected then
 			error(`expected {show(expected)}, got {show(actual)}`, 2)
 		end
 	end
 	function e.toEqual(expected: any)
+		count += 1
 		if not deepEqual(actual, expected) then
 			error(`expected deep-equal values, got {show(actual)}`, 2)
 		end
 	end
 	function e.toBeNear(expected: number, epsilon: number?)
+		count += 1
 		local eps = epsilon or 1e-6
 		if type(actual) ~= "number" or math.abs(actual - expected) > eps then
 			error(`expected {expected} ± {eps}, got {show(actual)}`, 2)
 		end
 	end
 	function e.toBeTruthy()
+		count += 1
 		if not actual then
 			error(`expected truthy, got {show(actual)}`, 2)
 		end
 	end
 	function e.toThrow(pattern: string?)
+		count += 1
 		local ok, err = pcall(actual)
 		if ok then
 			error("expected function to throw", 2)
@@ -75,6 +81,25 @@ function t.expect(actual: any)
 		end
 	end
 	return e
+end
+
+-- Asserts `cond` is truthy, counting one assertion and raising `msg` (or "assertion failed") when false/nil.
+function t.assert(cond: any, msg: string?): any
+	count += 1
+	if not cond then
+		error(msg or "assertion failed", 2)
+	end
+	return cond
+end
+
+-- Returns the running case's assertion count (for the spec runner only).
+function t.assertions(): number
+	return count
+end
+
+-- Resets the running case's assertion counter (for the spec runner only).
+function t.reset()
+	count = 0
 end
 
 return t

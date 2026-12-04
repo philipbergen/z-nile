@@ -5,6 +5,7 @@ z-nile/affected.luau
 z-nile/check.sh
 z-nile/engine/audit.luau
 z-nile/engine/board.luau
+z-nile/engine/boundcmd.luau
 z-nile/engine/compact.luau
 z-nile/engine/ids.luau
 z-nile/engine/main.luau
@@ -42,4 +43,7 @@ z-nile/tests/lib/fxclone.luau
 z-nile/tests/lib/renamed.luau
 z-nile/tests/lib/t.luau
 z-nile/tests/lib/trackerfix.luau
+z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
+z-nile/tests/vacuous-exempt.txt
+z-nile/vacuous-exempt.luau

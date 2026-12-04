@@ -71,6 +71,7 @@ return t.spec("ready and stop agree on a raft's members", function(it)
 		end
 		-- the prompt's skills come with the copied tooling (z-nile/skills, c0115)
 		f = trackerfix.new("ready-members", seed)
+		t.assert(fs.isDir(f.main), "setup fixture main")
 	end)
 
 	it(

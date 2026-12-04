@@ -1,8 +1,10 @@
 .models.toml
 z-nile/bin/gh
 z-nile/bin/git
+z-nile/check.sh
 z-nile/engine/adapters.luau
 z-nile/engine/audit.luau
+z-nile/engine/boundcmd.luau
 z-nile/engine/broker.luau
 z-nile/engine/compact.luau
 z-nile/engine/credential.luau
@@ -26,3 +28,7 @@ z-nile/tests/inputs.tsv
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fakecli.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/vacuous.luau
+z-nile/tests/run.luau
+z-nile/tests/vacuous-exempt.txt
+z-nile/vacuous-exempt.luau

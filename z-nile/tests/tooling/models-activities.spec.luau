@@ -330,7 +330,7 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 
 	it("AC19: the idea pair at every level, and a writer and reviewer on one model", function()
 		-- the idea pair on one model is allowed (owner, 2026-11-24): it loads
-		models.config({
+		local cfg = models.config({
 			layer(
 				seedWith(
 					'[activities.idea-challenge]\nmax_tokens = 300000\nall = "ultra"',
@@ -338,6 +338,7 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 				)
 			),
 		})
+		t.expect(cfg.legacy).toBe(false)
 	end)
 
 	it(
@@ -886,12 +887,13 @@ fallbacks = ["kimi", "agent"]
 	it(
 		"f0421 agy: one model at two efforts for a writer and a reviewer alias loads (owner, 2026-11-24)",
 		function()
-			models.config({
+			local cfg = models.config({
 				layer(
 					SEED
 						.. '[clis.agy]\nlight = { model = "gemini-4-neon-medium" }\nheavy = { model = "gemini-4-neon-high" }\n'
 				),
 			})
+			t.expect(cfg.clis.agy ~= nil).toBe(true)
 		end
 	)
 

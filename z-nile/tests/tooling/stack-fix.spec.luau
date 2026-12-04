@@ -104,6 +104,7 @@ return t.spec("stack corrections", function(it)
 			trackerfix.trOk(f, f.main, { "ready", raft })
 		end
 		wt = trackerfix.trOk(f, f.main, { "worktree", "R0010" })
+		t.assert(fs.isDir(wt), "setup worktree")
 	end)
 
 	it("worktree then start leaves no R####-<slug> branch", function()

@@ -15,9 +15,7 @@ local function read(path: string): string
 	return fs.readFile(`{TOP}/{path}`)
 end
 local function at(text: string, needle: string, where: string)
-	if not string.find(text, needle, 1, true) then
-		error(`{where} is missing: {needle}`)
-	end
+	t.assert(string.find(text, needle, 1, true) ~= nil, `{where} is missing: {needle}`)
 end
 local HEADLESS =
 	"Under the dispatcher, don't ask and don't merge: once the PR is open and your spend is recorded, end the step; the dispatcher passes the gate (the user started it)."

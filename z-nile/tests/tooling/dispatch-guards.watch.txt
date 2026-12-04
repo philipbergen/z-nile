@@ -8,6 +8,7 @@ z-nile/check.sh
 z-nile/engine/adapters.luau
 z-nile/engine/audit.luau
 z-nile/engine/board.luau
+z-nile/engine/boundcmd.luau
 z-nile/engine/broker.luau
 z-nile/engine/compact.luau
 z-nile/engine/credential.luau
@@ -97,5 +98,8 @@ z-nile/tests/lib/restackfix.luau
 z-nile/tests/lib/scanners.luau
 z-nile/tests/lib/t.luau
 z-nile/tests/lib/trackerfix.luau
+z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
+z-nile/tests/vacuous-exempt.txt
+z-nile/vacuous-exempt.luau
 zn

@@ -119,5 +119,6 @@ return t.spec("tracker guards after review 001", function(it)
 
 	it("cleans up", function()
 		fs.removeDir(base)
+		t.assert(not fs.isDir(base), "cleanup base dir")
 	end)
 end)

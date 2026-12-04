@@ -121,6 +121,7 @@ return t.spec("a raft lands as a stack of layers", function(it)
 			trackerfix.trOk(f, f.main, { "ready", raft })
 		end
 		wt = trackerfix.trOk(f, f.main, { "worktree", "R0010" })
+		t.assert(fs.isDir(wt), "setup worktree")
 	end)
 
 	it("start opens layer 1, and another clone sees the claim without the worktree's files", function()

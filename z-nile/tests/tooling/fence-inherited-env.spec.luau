@@ -268,6 +268,7 @@ return t.spec(
 			if fs.isDir(base) then
 				fs.removeDir(base)
 			end
+			t.assert(not fs.isDir(base), "cleanup base dir")
 		end)
 	end
 )
