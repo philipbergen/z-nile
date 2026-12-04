@@ -1,0 +1,10 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-04 15:32	3 specs	0	0	test			34.733	63.970		34.733	tokens,ai
+2026-12-04 15:43	1 spec	0	0	test			1.237	0.730		1.237	tokens,ai
+2026-12-04 15:43	d0503: red test for negated existence checks	40	0	build							tokens,wall,cpu,ai
+2026-12-04 15:44	3 specs	0	0	test			39.221	64.420		39.221	tokens,ai
+2026-12-04 15:45	affected	0	0	test			52.861	203.700		52.861	tokens,ai
+2026-12-04 15:45	d0503: skip negated existence checks in checkpaths.literals	7	1	build							tokens,wall,cpu,ai
+2026-12-04 15:47	3 specs	0	0	test			37.391	61.760		37.391	tokens,ai
+2026-12-04 15:48	25 specs	0	0	test			44.651	138.300		44.651	tokens,ai
+2026-12-04 15:48	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
