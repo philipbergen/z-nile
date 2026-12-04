@@ -5,6 +5,8 @@
 -- light only when light.luau accepts the ticket. Under ./zn dispatch every member needs an approval that holds.
 -- `lightready.claimMessage` is the claim commit's message: `Lands: approved` outside the dispatcher, `On: <R>` for
 -- --on, `Light: true` only for a light raft. Pure: a tree snapshot (paths and a reader) in, an answer out.
+-- c0502 override: approve normal/risky fixtures outside dispatch and use easy for the unapproved non-dispatch check
+local contract = require("@znile/engine/contract")
 local lightready = require("@znile/engine/lightready")
 local t = require("@tests/lib/t")
 
@@ -96,15 +98,32 @@ local function doc(id: string, o: Opts): string
 end
 
 -- A snapshot of origin/main: each ticket's document and check.sh (and a design review unless `bare`), plus extra files.
-type Ticket = { id: string, o: Opts, reviewed: boolean?, where: string? }
+local function approvalFor(docText: string, checkText: string): string
+	local parts = contract.build(docText, checkText, {}, nil)
+	assert(parts, "fixture contract")
+	return contract.render({
+		{
+			when = "2026-11-28T00:00:00Z",
+			who = "fixture",
+			hash = contract.hash(parts),
+			parts = contract.partHashes(parts),
+		},
+	})
+end
+
+type Ticket = { id: string, o: Opts, reviewed: boolean?, where: string?, approved: boolean? }
 local function snapshot(tickets: { Ticket }, extra: { [string]: string }?): ({ string }, (string) -> string?)
 	local files: { [string]: string } = {}
 	for _, tk in tickets do
 		local dir = if tk.where then `{ROOT}/issues/{tk.where}/{tk.id}` else `{ROOT}/issues/{tk.id}`
-		files[`{dir}/{tk.id}.md`] = doc(tk.id, tk.o)
+		local docText = doc(tk.id, tk.o)
+		files[`{dir}/{tk.id}.md`] = docText
 		files[`{dir}/check.sh`] = CHECK
 		if tk.reviewed ~= false then
 			files[`{dir}/design-review-001.md`] = APPROVED
+		end
+		if tk.approved then
+			files[`{dir}/approval.md`] = approvalFor(docText, CHECK)
 		end
 	end
 	for p, text in (extra or {}) :: { [string]: string } do
@@ -130,18 +149,19 @@ return t.spec("f0464 ready readies a ticket in no raft alone", function(it)
 		"AC1: a prepared normal or risky ticket in no raft whose depends_on landed is readied, not light",
 		function()
 			for _, risk in { "normal", "risky" } do
-				local got = check({ { id = "c0010", o = { risk = risk, note = false } } }, "c0010")
+				local got =
+					check({ { id = "c0010", o = { risk = risk, note = false }, approved = true } }, "c0010")
 				t.expect(got.why).toBe(nil)
 				t.expect(got.light).toBe(false)
 				t.expect(got.lightWhy ~= nil).toBe(true)
 			end
 			-- no risk: line is normal
-			local plain = check({ { id = "c0010", o = { note = false } } }, "c0010")
+			local plain = check({ { id = "c0010", o = { note = false }, approved = true } }, "c0010")
 			t.expect(plain.why).toBe(nil)
 			t.expect(plain.light).toBe(false)
 			-- a landed dependency is met
 			local landed = check({
-				{ id = "c0010", o = { risk = "normal", deps = "c0009", note = false } },
+				{ id = "c0010", o = { risk = "normal", deps = "c0009", note = false }, approved = true },
 				{ id = "c0009", o = { status = "done-quiet-copper-falcon" }, where = "done" },
 			}, "c0010")
 			t.expect(landed.why).toBe(nil)
@@ -168,7 +188,7 @@ return t.spec("f0464 ready readies a ticket in no raft alone", function(it)
 		t.expect(entry.light).toBe(false)
 		t.expect(has(entry.lightWhy, "Overrides")).toBe(true)
 		-- a normal ticket is never light, even with a short note
-		local normal = check({ { id = "c0013", o = { risk = "normal" } } }, "c0013")
+		local normal = check({ { id = "c0013", o = { risk = "normal" }, approved = true } }, "c0013")
 		t.expect(normal.why).toBe(nil)
 		t.expect(normal.light).toBe(false)
 	end)
@@ -206,11 +226,11 @@ return t.spec("f0464 ready readies a ticket in no raft alone", function(it)
 
 	it("AC1: under ./zn dispatch every member needs an approval that holds", function()
 		local tickets: { Ticket } = { { id = "c0030", o = { risk = "normal", note = false } } }
-		t.expect(check(tickets, "c0030", { dispatched = false }).why).toBe(nil)
 		local d = check(tickets, "c0030", { dispatched = true })
 		t.expect(has(d.why, "c0030 has no approval")).toBe(true)
-		-- the light ticket too: the dispatcher's rule is not the light path's
+		-- c0502 override: outside dispatch only easy tickets ready without approval; the dispatcher still refuses them
 		local easy: { Ticket } = { { id = "c0031", o = { risk = "easy" }, reviewed = false } }
+		t.expect(check(easy, "c0031", { dispatched = false }).why).toBe(nil)
 		t.expect(has(check(easy, "c0031", { dispatched = true }).why, "c0031 has no approval")).toBe(true)
 	end)
 

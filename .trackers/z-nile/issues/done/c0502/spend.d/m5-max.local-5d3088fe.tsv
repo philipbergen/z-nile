@@ -1,0 +1,28 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-04 16:06	6 specs	0	0	test			75.138	119.360		75.138	tokens,ai
+2026-12-04 15:59	1 run	0	0	other			0.613	0.140			tokens,ai
+2026-12-04 16:06	c0502: narrow pre-code approval pins in four promoted specs	39	14	build							tokens,wall,cpu,ai
+2026-12-04 16:07	1 spec	0	0	test			1.037	0.660		1.037	tokens,ai
+2026-12-04 16:07	3 runs	0	0	other			1.440	0.300			tokens,ai
+2026-12-04 16:09	affected	0	0	test			85.190	183.810		85.190	tokens,ai
+2026-12-04 16:10	6 specs	0	0	test			72.897	103.900		72.897	tokens,ai
+2026-12-04 16:11	5 specs	0	0	test			72.135	102.590		72.135	tokens,ai
+2026-12-04 16:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-04 16:13	affected	0	0	test			83.446	180.870		83.446	tokens,ai
+2026-12-04 16:20	6 specs	0	0	test			73.136	103.190		73.136	tokens,ai
+2026-12-04 16:20	2 specs	0	0	test			1.420	1.140		1.420	tokens,ai
+2026-12-04 16:20	R0233: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-04 16:22	affected	0	0	test			83.319	180.950		83.319	tokens,ai
+2026-12-04 16:26	affected	0	0	test			82.666	180.390		82.666	tokens,ai
+2026-12-04 16:27	4 specs	0	0	test			3.438	3.660		3.438	tokens,ai
+2026-12-04 16:29	6 specs	0	0	test			75.753	108.860		75.753	tokens,ai
+2026-12-04 16:31	affected	0	0	test			82.639	180.840		82.639	tokens,ai
+2026-12-04 16:32	6 specs	0	0	test			75.773	108.020		75.773	tokens,ai
+2026-12-04 16:32	2 specs	0	0	test			1.426	1.150		1.426	tokens,ai
+2026-12-04 16:32	5 runs	0	0	other			5.677	2.960			tokens,ai
+2026-12-04 16:35	R0233: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-04 20:23	affected	0	0	test			79.702	178.950		79.702	tokens,ai
+2026-12-04 20:25	6 specs	0	0	test			78.374	112.380		78.374	tokens,ai
+2026-12-04 20:25	2 specs	0	0	test			1.220	1.120		1.220	tokens,ai
+2026-12-04 20:30	affected	0	0	test			328.727	2052.840		328.727	tokens,ai
+2026-12-04 20:30	R0233: bind c0502	0	0	deliver	23678126	gemini-4-neon-medium					wall,cpu,ai

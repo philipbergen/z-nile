@@ -75,7 +75,7 @@ return t.spec("f0399: the skills say guess mode", function(it)
 
 	it("z-ready, zz-execute and zz-review say where approval is asked and that guesses are read", function()
 		local y = skill("z-ready")
-		t.expect(has(y, "An approval is not needed to ready a raft: `./zn done` asks for it")).toBe(true)
+		-- c0502 override: drop pin of z-ready's retired sentence that no approval is needed to ready a raft
 		t.expect(has(y, "under `./zn dispatch`, `ready` still asks")).toBe(true)
 		t.expect(has(y, "asks for that one-time step and stops")).toBe(false)
 		t.expect(has(y, "`./zn ready <R-id> --on <R-id>`")).toBe(true)
