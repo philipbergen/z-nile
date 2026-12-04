@@ -82,14 +82,21 @@ func versionLabel() string {
 	return build
 }
 
-// run is zn: `version`, `init` and `install` run in Go, `run`, `live` and `app` use the embedded runtime, and every
-// other command goes to the engine under the extracted Lune. It returns only when something failed or the (fake) exec returned.
+// run is zn: `version`, `init`, `install`, `upgrade` and GitHub `release` run in Go, `run`, `live` and `app` use the
+// embedded runtime, and every other command goes to the engine under the extracted Lune. It returns only when something
+// failed or the (fake) exec returned.
 func run(args []string, d deps) int {
 	if len(args) > 0 && args[0] == "init" { // answered in Go: the engine is not needed and not started
 		return runInit(args[1:], d)
 	}
 	if len(args) > 0 && args[0] == "install" {
 		return runInstall(d, args[1:])
+	}
+	if len(args) > 0 && args[0] == "upgrade" {
+		return runUpgrade(args[1:], d)
+	}
+	if len(args) > 0 && args[0] == "release" && isGitHubReleaseArgs(args[1:]) {
+		return runRelease(args[1:], d)
 	}
 	p, ok := d.embedded()
 	if len(args) == 1 && args[0] == "version" {

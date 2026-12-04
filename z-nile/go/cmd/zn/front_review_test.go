@@ -20,7 +20,7 @@ import (
 var builtInAHost = map[string]bool{"new": true, "list": true, "audit": true, "status": true, "guesses": true, "find": true}
 
 // handledInGo are commands handled directly by cmd/zn without invoking the Luau engine on a host's tracker.
-var handledInGo = map[string]bool{"run": true, "app": true}
+var handledInGo = map[string]bool{"run": true, "app": true, "release": true}
 
 // engineCommands are the command names the engine's own usage text lists, so a command added to the engine is in the
 // table of the next test without anyone remembering it.
@@ -90,7 +90,7 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 			refused = append(refused, []string{n})
 		}
 	}
-	refused = append(refused, []string{"a-command-the-engine-will-gain"}, []string{"new", "raft", "feature", "x", "f0001"}, []string{"new"})
+	refused = append(refused, []string{"release", "R0001"}, []string{"a-command-the-engine-will-gain"}, []string{"new", "raft", "feature", "x", "f0001"}, []string{"new"})
 	for _, args := range refused {
 		f.errOut.Reset()
 		if code := run(args, f.d); code != exitRefused {
@@ -100,6 +100,10 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 			!strings.Contains(f.errOut.String(), "new issue, list, audit, status, guesses and find") {
 			t.Errorf("%v: stderr %q", args, f.errOut.String())
 		}
+	}
+	f.errOut.Reset()
+	if code := run([]string{"release"}, f.d); code != exitRefused {
+		t.Errorf("[release]: exit %d, want %d: %s", code, exitRefused, f.errOut.String())
 	}
 	if starts != 0 {
 		t.Errorf("the engine started %d times for refused commands", starts)

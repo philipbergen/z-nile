@@ -17,6 +17,28 @@ if [[ ${1:-} == install ]]; then
   "$tmp_bin" install "$@"
   exit $?
 fi
+# `./zn release` without a tracker id (`<R-id>`) or `--force` publishes a GitHub Release via Go;
+# `./zn release <R-id> [--force]` continues to the tracker engine (f0486, c0116).
+if [[ ${1:-} == release ]]; then
+  zn_gh_release=1
+  for zn_arg in "${@:2}"; do
+    if [[ $zn_arg == --force || $zn_arg =~ ^[fdcR][0-9]{4}$ ]]; then
+      zn_gh_release=0
+      break
+    fi
+  done
+  if [[ $zn_gh_release == 1 ]]; then
+    top="$(cd "$(dirname "$0")" && pwd -P)"
+    zn_caller_cwd="$(pwd -P)"
+    source "$top/z-nile/lib/goenv.sh"
+    case $(go_status || true) in
+    absent) echo "zn release: no Go toolchain (SETUP.md)" >&2; exit 3 ;;
+    old) echo "zn release: Go 1.24 or newer is needed (SETUP.md)" >&2; exit 3 ;;
+    esac
+    export ZN_TOP="$top" ZN_CALLER_CWD="$zn_caller_cwd"
+    exec go -C "$top/z-nile/go" run -buildvcs=false ./cmd/zn "$@"
+  fi
+fi
 # `./zn run` is the bounded runner (c0191): it starts before anything else, in the caller's folder, with no Lune of its
 # own between the caller and the command it bounds.
 if [[ ${1:-} == run ]]; then

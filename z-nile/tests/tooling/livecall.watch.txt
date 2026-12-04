@@ -6,6 +6,7 @@ z-nile/go/cmd/zn/front.go
 z-nile/go/cmd/zn/init.go
 z-nile/go/cmd/zn/install.go
 z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/release.go
 z-nile/go/cmd/zn/tty.go
 z-nile/go/cmd/zn/tty_bsd.go
 z-nile/go/cmd/zn/tty_linux.go
@@ -43,6 +44,9 @@ z-nile/go/internal/payload/embed_on.go
 z-nile/go/internal/payload/payload.go
 z-nile/go/internal/payload/safe.go
 z-nile/go/internal/payload/sum.go
+z-nile/go/internal/release/publish.go
+z-nile/go/internal/release/sums.go
+z-nile/go/internal/release/upgrade.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/web/approvals.go
 z-nile/go/internal/web/etag.go
