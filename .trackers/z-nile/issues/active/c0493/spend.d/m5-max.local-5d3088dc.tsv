@@ -76,3 +76,27 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-04 06:30	10 specs	0	0	test			6.338	11.310		6.338	tokens,ai
 2026-12-04 06:35	303 specs	0	0	test			272.571	1892.030		272.571	tokens,ai
 2026-12-04 06:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-04 06:41	affected	0	0	test			277.941	1902.020		277.941	tokens,ai
+2026-12-04 06:47	1 spec	0	0	test			2.055	1.360		2.055	tokens,ai
+2026-12-04 06:47	1 spec	0	0	test			1.854	1.310		1.854	tokens,ai
+2026-12-04 06:47	1 spec	0	0	test			7.595	7.350		7.595	tokens,ai
+2026-12-04 06:48	1 spec	0	0	test			5.116	4.380		5.116	tokens,ai
+2026-12-04 06:48	10 specs	0	0	test			6.157	10.680		6.157	tokens,ai
+2026-12-04 06:49	2 specs	0	0	test			1.835	1.590		1.835	tokens,ai
+2026-12-04 06:50	4 specs	0	0	test			25.450	64.940		25.450	tokens,ai
+2026-12-04 06:52	1 spec	0	0	test			9.481	3.250		9.481	tokens,ai
+2026-12-04 06:53	1 spec	0	0	test			8.232	2.160		8.232	tokens,ai
+2026-12-04 06:54	1 spec	0	0	test			14.644	8.680		14.644	tokens,ai
+2026-12-04 06:55	1 spec	0	0	test			11.649	5.260		11.649	tokens,ai
+2026-12-04 06:55	10 specs	0	0	test			13.798	12.530		13.798	tokens,ai
+2026-12-04 06:57	1 spec	0	0	test			9.481	3.180		9.481	tokens,ai
+2026-12-04 06:57	1 spec	0	0	test			9.290	3.150		9.290	tokens,ai
+2026-12-04 06:58	1 spec	0	0	test			7.200	7.000		7.200	tokens,ai
+2026-12-04 07:00	1 spec	0	0	test			4.953	4.210		4.953	tokens,ai
+2026-12-04 07:00	10 specs	0	0	test			6.180	10.680		6.180	tokens,ai
+2026-12-04 07:03	1 spec	0	0	test			1.860	1.310		1.860	tokens,ai
+2026-12-04 07:04	1 spec	0	0	test			1.854	1.270		1.854	tokens,ai
+2026-12-04 07:04	1 spec	0	0	test			7.211	7.060		7.211	tokens,ai
+2026-12-04 07:05	1 spec	0	0	test			4.935	4.210		4.935	tokens,ai
+2026-12-04 07:09	10 specs	0	0	test			6.401	10.960		6.401	tokens,ai
+2026-12-04 07:10	R0222: update verification log and execution notes after restack	0	0	deliver							tokens,wall,cpu,ai
