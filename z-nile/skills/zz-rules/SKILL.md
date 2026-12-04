@@ -173,7 +173,7 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
 - `./zn spend <id> --phase <phase> [--begin]`
 - `./zn audit`
 - `./zn skills [--check]`
-- `./zn doctor [--parity]`
+- `./zn doctor [--parity] [--models]`
 - `./zn raft-plan [--apply]`, `./zn fold <R-id> <issue>...`, `./zn unfold <R-id> <issue>...`, `./zn recombine <keeper> <other> [<issue>...]`, `./zn release <R-id> [--force]`
 - `./zn compact [--force]`
 - `./zn remap`
@@ -198,6 +198,7 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
 - **Run state.** `.cache/dispatch/<id>/state.json` (the step, CLI, runtime, model, the running group and its lock, worktree, start, tokens, outcome, every attempt, the merges and broker pushes, pending rows), `questions.md`, and a folder `<step>-<mode>-<id>-<n>/` of its own for each step a step dispatched (a review from its author): ignored files in the main checkout. One dispatcher per item at a time (an flock that dies with its holder); a step whose dispatcher died is `lost`, never resumed, until `retry`. `./zn dispatch status <id>` prints every run, `stop <id>` kills each running group only while it is still that run (its supervisor still holds the run's lock; never a group id of 1 or less) and marks any other `lost`, `retry <id>` reruns the failed, stopped or lost step on the same order. The board (c0118) reads it.
 - **The wrapper.** A model step's PATH starts with `z-nile/bin`, a convenience layer over the credential and the tripwire: its `git` decides a push from git's own dry run (aliases, `-c` and refspecs resolved by git) against a private, freshly fetched copy of `main`, refuses anything but tracker state there, and refuses plumbing pushes; its `gh` allows only the skills' commands (no merge, however spelled or aliased) and `gh api` reads and comments. Both are bypassable by an absolute path; the tripwire catches what they miss during the run.
 - **Inside a check.** A spec or `check.sh` that runs `./zn dispatch` may start only a CLI whose real path is under the checkout's `.cache` (a fake); any other is refused before it starts.
+- **Live CLI model preflight** (`z-nile/engine/modelpreflight.luau`, c0494). `./zn doctor --models`, `./zn dispatch` (before launching a model step, skipped on `--dry-run`) and `./zn idea` (before the first draft call) query each installed CLI's live model catalog (`agy models`, `grok models`, `agent models`, `kimi provider list --json`; `claude` has no non-interactive catalog command) with zero caching and fail closed naming stale `.models.toml` keys and available replacements when any configured model ID is missing or the catalog probe fails; `.models.toml` is never rewritten.
 
 ## Sync and claim
 Tracker state is shared the moment it changes, not when a PR merges, so parallel terminals see each other's work.

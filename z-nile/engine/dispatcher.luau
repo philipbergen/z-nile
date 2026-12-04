@@ -21,6 +21,7 @@ local cred = require("./credential")
 local dispatch = require("./dispatch")
 local fs = require("@lune/fs")
 local idlib = require("./ids")
+local modelpreflight = require("./modelpreflight")
 local models = require("./models")
 local modelstep = require("./modelstep")
 local openlist = require("./openlist")
@@ -929,6 +930,7 @@ export type Pick = {
 	author: string?,
 	sameModel: boolean?, -- the review runs on a model that wrote the text (allowed, not preferred); nil when no writer is known
 	note: string?,
+	layers: { models.Layer },
 }
 
 -- `--cli` of this run and the context it runs in, set from the command's options before any step resolves
@@ -1062,6 +1064,7 @@ function dispatcher.resolve(skill: string, id: string, project: string?, mode: s
 		author = authors[1] or guessed,
 		sameModel = if #authors > 0 and spec ~= nil then spec.sameAsAuthor == true else nil,
 		note = note,
+		layers = layers,
 	}
 end
 
@@ -1338,6 +1341,13 @@ function dispatcher.modelStep(
 				spec,
 				`refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`
 			)
+			break
+		end
+		local preflight = modelpreflight.preflightCli(spec.cli, bin :: string, picked.layers, basePath)
+		local preflightWhy = modelpreflight.formatRefusal("dispatch", preflight)
+		if preflightWhy ~= nil then
+			outcome = "failed"
+			refused(spec, preflightWhy)
 			break
 		end
 		-- main is judged since the commit this process started from, before every step

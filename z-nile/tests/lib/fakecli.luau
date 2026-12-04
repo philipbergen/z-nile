@@ -42,9 +42,40 @@ function fakecli.script(cli: string): string
 			cli == "agy"
 		then [[echo "{\"event\":\"step_update\",\"step_update\":{\"step_index\":$i,\"state\":\"DONE\",\"step_type\":\"agent_response\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}}"]]
 		else [[echo "{\"type\":\"usage\",\"usage\":{\"input_tokens\":1000,\"output_tokens\":1}}"]]
+	local defaultCatalog = if cli == "agy"
+		then table.concat({
+			'printf "%s\\t%s\\n" "gemini-4-neon-high" "Gemini 4 Neon (High)"',
+			'printf "%s\\t%s\\n" "gemini-4-neon-medium" "Gemini 4 Neon (Medium)"',
+			'printf "%s\\t%s\\n" "gemini-4-carbon-high" "Gemini 4 Carbon (High)"',
+			'printf "%s\\t%s\\n" "gemini-4-carbon-medium" "Gemini 4 Carbon (Medium)"',
+			'printf "%s\\t%s\\n" "gemini-4-hydrogen-high" "Gemini 4 Hydrogen (High)"',
+			'printf "%s\\t%s\\n" "gemini-4-hydrogen-medium" "Gemini 4 Hydrogen (Medium)"',
+			'printf "%s\\t%s\\n" "gemini-4-hydrogen-xhigh" "Gemini 4 Hydrogen (XHigh)"',
+			'printf "%s\\t%s\\n" "gemini-4-argon-high" "Gemini 4 Argon (High)"',
+			'printf "%s\\t%s\\n" "gemini-3.8-flash-high" "Gemini 3.8 Flash (High)"',
+		}, "; ")
+		elseif
+			cli == "grok"
+		then 'printf "Available models:\\n  - grok-4.7\\n  * grok-4.7-build-fast (default)\\n  - grok-4.6\\n  - grok-4.5\\n"'
+		elseif
+			cli == "agent"
+		then 'printf "Available models\\n\\nclaude-opus-5-5-low - Claude Opus 5.5 1M Low\\nclaude-opus-5-5-medium - Claude Opus 5.5 1M\\nclaude-opus-5-5-high - Claude Opus 5.5 1M High\\nclaude-opus-5-5-xhigh - Claude Opus 5.5 1M Extra High\\nclaude-opus-5-5-max - Claude Opus 5.5 1M Max\\n"'
+		else "true"
 	local commit = "git -c user.name=c0117-fake -c user.email=c0117-fake@example.invalid commit -q -m"
 	return table.concat({
 		"#!/bin/sh",
+		-- c0494: live CLI model preflight queries `<cli> models` before starting a prompt; answer without logging or delay
+		'if [ "$1" = "models" ]; then if [ -f "$FAKE_DIR/'
+			.. cli
+			.. '.models" ]; then cat "$FAKE_DIR/'
+			.. cli
+			.. '.models"; rc=0; [ -f "$FAKE_DIR/'
+			.. cli
+			.. '.models.rc" ] && rc=$(cat "$FAKE_DIR/'
+			.. cli
+			.. '.models.rc"); exit "$rc"; fi; '
+			.. defaultCatalog
+			.. "; exit 0; fi",
 		-- before the first output: a check.sh run simulates a starved machine with FAKE_DELAY (seconds, default 0)
 		[[[ -z "${FAKE_DELAY:-}" ] || sleep "$FAKE_DELAY"]],
 		'step=$(printf "%s" "$*" | sed -n "s/.*z-nile step \\([a-z-]*\\).*/\\1/p" | head -n 1)',

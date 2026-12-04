@@ -83,6 +83,12 @@ scanners.CASES = {
 		call = 'table.concat(m.splitLines(text), "|")',
 		witness = { text = "a\nb", result = "a|b" },
 	},
+	{
+		name = "modelpreflight.parseCatalog",
+		module = "@znile/engine/modelpreflight",
+		call = 'table.concat((m.parseCatalog("agy", text)), "|")',
+		witness = { text = "gemini-4-neon-high\tGemini 4 Neon (High)\n", result = "gemini-4-neon-high" },
+	},
 } :: { hostile.Case }
 
 -- the repository file each case's module names, by alias: `@znile/` is z-nile/, `@tests/` z-nile/tests/, `@scripts/`

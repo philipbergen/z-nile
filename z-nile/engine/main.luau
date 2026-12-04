@@ -158,7 +158,7 @@ usage: ./zn <command> ...
                                                 list skill lessons; also --tags, --check, --graduate, --check-review <path>, --uncovered <id>... and --unattributed <id>...
   skills [--check]                              link .claude/skills/<name> to every skill folder (z-nile/skills,
                                                 <project>/skills) and write .agents/skills.json; --check writes nothing and exits 1 on a problem
-  doctor [--parity]                             fast read-only host and repository parity check (--parity: repo parity only)]]
+  doctor [--parity] [--models]                  fast read-only host and repository parity check (--parity: repo parity only; --models: live CLI model catalog preflight)]]
 
 local FOCUS_FILE = ".cache/tracker-focus"
 local RETIRED = "retired" -- <root>/rafts/retired/<R-id>: rafts recombine retired (c0116)
@@ -935,6 +935,7 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
 				or a == "--continue"
 				or a == "--abort"
 				or a == "--parity"
+				or a == "--models"
 			)
 		then
 			opts[a] = { "true" }
@@ -8465,6 +8466,16 @@ function cmd.idea(pos: { string }, opts: { [string]: { string } })
 		if models.config(layers).legacy then models.id(ideaSpec) else ideaSpec.model,
 		true
 	)
+	local preflightLib = require("./modelpreflight")
+	local ideaPath = process.env.PATH or "/usr/bin:/bin"
+	local ideaBin = preflightLib.resolveBin(ideaCli, ideaPath)
+	if ideaBin ~= nil then
+		local preflightCheck = preflightLib.preflightCli(ideaCli, ideaBin, layers, ideaPath, guard)
+		local preflightWhy = preflightLib.formatRefusal("idea", preflightCheck)
+		if preflightWhy ~= nil then
+			fail(preflightWhy)
+		end
+	end
 	local prose, wrote = run(ideaSpec, idea.authorPrompt(rough), "idea", function(text)
 		drafted = idea.parseDraft(text)
 		return drafted ~= nil
@@ -9503,9 +9514,24 @@ cmd.model = function(pos: { string }, opts: { [string]: { string } })
 	require("./modelcmd").run(pos, opts)
 end
 
--- f0475: fast read-only host and repository parity diagnostics (engine/doctor.luau; no local here either)
+-- f0475, c0494: fast read-only host/parity diagnostics and live CLI model preflight (engine/doctor.luau; no local here either)
 cmd.doctor = function(pos: { string }, opts: { [string]: { string } })
-	require("./doctor").run(pos, opts)
+	local function physicalCache(): string
+		local cwd = sh.trim(process.exec("pwd", { "-P" }).stdout) .. "/"
+		local at = string.find(cwd, "/.cache/", 1, true)
+		return if at then string.sub(cwd, 1, at + 7) else cwd .. ".cache/"
+	end
+	local function guard(bin: string): string?
+		if not checking() then
+			return nil
+		end
+		if string.sub(bin, 1, #physicalCache()) ~= physicalCache() then
+			local argv = { bin }
+			return `refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`
+		end
+		return nil
+	end
+	require("./doctor").run(pos, opts, guard)
 end
 
 function cmd.work(pos: { string }, opts: { [string]: { string } })

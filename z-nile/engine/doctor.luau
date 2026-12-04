@@ -4,6 +4,7 @@
 -- `evaluate`, `format`); thin edge collectors (`collectParity`, `collect`, `run`) probe binaries, files, symlinks,
 -- and executable hook scripts without mutating anything or executing network/AI CLI binaries.
 local fs = require("@lune/fs")
+local modelpreflight = require("./modelpreflight")
 local models = require("./models")
 local process = require("@lune/process")
 local rounds = require("./rounds")
@@ -918,20 +919,118 @@ function doctor.collect(root: string): Input
 	}
 end
 
+-- Pure evaluation for `./zn doctor --models`: validates every configured CLI's `.models.toml`
+-- entries against its live catalog probe result without throwing on malformed configs.
+function doctor.evaluateModels(
+	layers: { models.Layer }?,
+	modelsErr: string?,
+	bins: { [string]: string },
+	probes: { [string]: modelpreflight.ProbeResult }
+): Report
+	if modelsErr ~= nil then
+		return makeReport({ { name = "models:live", status = "fail", detail = modelsErr } })
+	end
+	if layers == nil or #(layers :: { models.Layer }) == 0 then
+		return makeReport({
+			{ name = "models:live", status = "fail", detail = "no .models.toml layer found" },
+		})
+	end
+	local okEntries, entriesOrErr = pcall(modelpreflight.configuredEntries, layers :: { models.Layer }, nil)
+	if not okEntries then
+		return makeReport({ { name = "models:live", status = "fail", detail = tostring(entriesOrErr) } })
+	end
+	local allEntries = entriesOrErr :: { modelpreflight.ConfiguredEntry }
+	local byCli: { [string]: { modelpreflight.ConfiguredEntry } } = {}
+	for _, e in allEntries do
+		byCli[e.cli] = byCli[e.cli] or {}
+		table.insert(byCli[e.cli], e)
+	end
+	local configuredClis: { string } = {}
+	local anyInstalled = false
+	for _, cli in models.CLIS do
+		if byCli[cli] ~= nil and #byCli[cli] > 0 then
+			table.insert(configuredClis, cli)
+			if bins[cli] ~= nil and bins[cli] ~= "" then
+				anyInstalled = true
+			end
+		end
+	end
+	if #configuredClis == 0 then
+		return makeReport({
+			{ name = "models:live", status = "fail", detail = "no CLI models configured in .models.toml" },
+		})
+	end
+	if not anyInstalled then
+		return makeReport({
+			{ name = "models:live", status = "fail", detail = "no configured CLI installed on PATH" },
+		})
+	end
+	local checks: { CheckResult } = {}
+	for _, cli in configuredClis do
+		local installed = bins[cli] ~= nil and bins[cli] ~= ""
+		local res = modelpreflight.evaluateCli(cli, byCli[cli], installed, probes[cli])
+		table.insert(checks, {
+			name = `models:live:{cli}`,
+			status = res.status,
+			detail = res.detail,
+		})
+	end
+	return makeReport(checks)
+end
+
+-- Thin read-only collector for `./zn doctor --models`: walks `.models.toml`, resolves configured
+-- CLIs on PATH, and queries each installed catalog-capable CLI live with zero caching.
+function doctor.collectModels(root: string, guard: ((string) -> string?)?): Report
+	local layers: { models.Layer }? = nil
+	local modelsErr: string? = nil
+	local okMod, modRes = pcall(models.walk, root, ".")
+	if okMod then
+		layers = modRes :: { models.Layer }
+	else
+		modelsErr = tostring(modRes)
+	end
+	local path = process.env.PATH or "/usr/bin:/bin"
+	local bins: { [string]: string } = {}
+	local probes: { [string]: modelpreflight.ProbeResult } = {}
+	if modelsErr == nil and layers ~= nil and #(layers :: { models.Layer }) > 0 then
+		local okEntries, entriesOrErr =
+			pcall(modelpreflight.configuredEntries, layers :: { models.Layer }, nil)
+		if okEntries then
+			local seen: { [string]: boolean } = {}
+			for _, e in entriesOrErr :: { modelpreflight.ConfiguredEntry } do
+				seen[e.cli] = true
+			end
+			for _, cli in models.CLIS do
+				if seen[cli] then
+					local bin = modelpreflight.resolveBin(cli, path)
+					if bin ~= nil then
+						bins[cli] = bin
+						if modelpreflight.CATALOG_COMMANDS[cli] ~= nil then
+							probes[cli] = modelpreflight.probeCli(cli, bin, path, guard)
+						end
+					end
+				end
+			end
+		end
+	end
+	return doctor.evaluateModels(layers, modelsErr, bins, probes)
+end
+
 -- CLI entry called by `cmd.doctor` in `main.luau`.
-function doctor.run(pos: { string }, opts: { [string]: { string } })
+function doctor.run(pos: { string }, opts: { [string]: { string } }, guard: ((string) -> string?)?)
 	for k in opts do
-		if k ~= "--parity" then
-			stdio.ewrite("usage: ./zn doctor [--parity]\n")
+		if k ~= "--parity" and k ~= "--models" then
+			stdio.ewrite("usage: ./zn doctor [--parity] [--models]\n")
 			process.exit(1)
 		end
 	end
-	if #pos > 0 then
-		stdio.ewrite("usage: ./zn doctor [--parity]\n")
+	if #pos > 0 or (opts["--parity"] ~= nil and opts["--models"] ~= nil) then
+		stdio.ewrite("usage: ./zn doctor [--parity] [--models]\n")
 		process.exit(1)
 	end
 	local report = if opts["--parity"] ~= nil
 		then doctor.evaluateParity(doctor.collectParity("."))
+		elseif opts["--models"] ~= nil then doctor.collectModels(".", guard)
 		else doctor.evaluate(doctor.collect("."))
 	stdio.write(doctor.format(report))
 	if not report.ok then

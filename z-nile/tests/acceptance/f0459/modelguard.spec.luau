@@ -338,6 +338,7 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 	)
 
 	it("AC6: the expected model is what ./zn model resolves for the activity at the item's level", function()
+		-- Structural invariants on root .models.toml (c0494 override: no exact root model-string pins)
 		local l = {
 			models.parse(
 				fs.readFile(
@@ -346,23 +347,114 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 				".models.toml"
 			),
 		}
-		local spec, why = M.expected(l, "agy", "code", "normal", {}, nil)
-		t.expect(why).toBe(nil)
-		t.expect(spec ~= nil and spec.model).toBe("gemini-4-hydrogen-high")
-		t.expect((M.expected(l, "agy", "code", "risky", {}, nil)).model).toBe("gemini-4-neon-high")
-		t.expect((M.expected(l, "agy", "code", "easy", {}, nil)).model).toBe("gemini-4-hydrogen-medium")
-		t.expect((M.expected(l, "agy", "final-answer", "normal", {}, nil)).model)
-			.toBe("gemini-4-hydrogen-high")
-		t.expect((M.expected(l, "agy", "final-review", "normal", {}, nil)).model)
-			.toBe("gemini-4-carbon-medium")
-		t.expect((M.expected(l, "agy", "raft", "easy", {}, nil)).model).toBe("gemini-4-hydrogen-medium")
-		-- a session on another model never filters what agy hands on: the activity's own model is the answer
-		t.expect((M.expected(l, "agy", "design", "risky", {}, "gemini-4-hydrogen-high")).model)
-			.toBe("gemini-4-neon-high")
+		models.config(l)
+		local acts = table.clone(models.ACTIVITIES)
+		for _, a in { "design-answer", "final-answer", "trace", "fix" } do
+			table.insert(acts, a)
+		end
+		for _, act in acts do
+			for _, lvl in { "easy", "normal", "risky" } do
+				local spec, why = M.expected(l, "agy", act, lvl, {}, nil)
+				local want = models.resolveReview(l, "agy", act, lvl :: any, {}, nil)
+				t.expect(why).toBe(nil)
+				t.expect(spec ~= nil and want ~= nil and spec.model == want.model).toBe(true)
+			end
+		end
+		-- a session on another configured agy model never filters a delegated activity
+		local designRisky = M.expected(l, "agy", "design", "risky", {}, nil)
+		local otherSession: string? = nil
+		for _, m in models.modelsOf(l, "agy") do
+			if m ~= designRisky.model then
+				otherSession = m
+				break
+			end
+		end
+		t.expect(otherSession ~= nil).toBe(true)
+		t.expect((M.expected(l, "agy", "design", "risky", {}, otherSession)).model).toBe(designRisky.model)
 		-- an activity no dispatch step delivers is filtered by the session, and its refusal is the waiting line
-		local none, waiting = M.expected(l, "agy", "idea-challenge", "normal", {}, "gemini-4-hydrogen-high")
+		local ideaChallenge =
+			models.resolveReview(l, "agy", "idea-challenge", "normal", {}, nil) :: models.Spec
+		local wrongForIdea: string? = nil
+		for _, m in models.modelsOf(l, "agy") do
+			if m ~= ideaChallenge.model then
+				wrongForIdea = m
+				break
+			end
+		end
+		t.expect(wrongForIdea ~= nil).toBe(true)
+		local none, waiting = M.expected(l, "agy", "idea-challenge", "normal", {}, wrongForIdea)
 		t.expect(none).toBe(nil)
 		t.expect(has(waiting, "waiting for a worker with idea-challenge/normal")).toBe(true)
+
+		-- Exact-string pins kept on a synthetic fixture TOML
+		local synth = {
+			models.parse(
+				[[
+[clis.agy]
+xlight = { model = "gemini-4-hydrogen-medium" }
+light = { model = "gemini-4-hydrogen-high" }
+heavy = { model = "gemini-4-neon-high" }
+ultra = { model = "gemini-4-carbon-high" }
+[clis.agy.review]
+light = { model = "gemini-4-neon-medium" }
+heavy = { model = "gemini-4-carbon-medium" }
+[activities.idea]
+max_tokens = 500000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 500000
+all = "light"
+[activities.design]
+max_tokens = 3000000
+easy = "xlight"
+normal = "heavy"
+risky = "heavy"
+[activities.design-review]
+max_tokens = 3000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.raft]
+max_tokens = 3000000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.raft-review]
+max_tokens = 3000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.code]
+max_tokens = 12000000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.final-review]
+max_tokens = 3000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.approve]
+max_tokens = 3000000
+all = "heavy"
+]],
+				".models.toml"
+			),
+		}
+		t.expect((M.expected(synth, "agy", "code", "normal", {}, nil)).model).toBe("gemini-4-hydrogen-high")
+		t.expect((M.expected(synth, "agy", "code", "risky", {}, nil)).model).toBe("gemini-4-neon-high")
+		t.expect((M.expected(synth, "agy", "code", "easy", {}, nil)).model).toBe("gemini-4-hydrogen-medium")
+		t.expect((M.expected(synth, "agy", "final-answer", "normal", {}, nil)).model)
+			.toBe("gemini-4-hydrogen-high")
+		t.expect((M.expected(synth, "agy", "final-review", "normal", {}, nil)).model)
+			.toBe("gemini-4-carbon-medium")
+		t.expect((M.expected(synth, "agy", "raft", "easy", {}, nil)).model).toBe("gemini-4-hydrogen-medium")
+		t.expect((M.expected(synth, "agy", "design", "risky", {}, "gemini-4-hydrogen-high")).model)
+			.toBe("gemini-4-neon-high")
+		local sNone, sWaiting =
+			M.expected(synth, "agy", "idea-challenge", "normal", {}, "gemini-4-hydrogen-high")
+		t.expect(sNone).toBe(nil)
+		t.expect(has(sWaiting, "waiting for a worker with idea-challenge/normal")).toBe(true)
 	end)
 
 	it(

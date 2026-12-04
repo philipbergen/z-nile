@@ -1,0 +1,12 @@
+z-nile/engine/dispatcher.luau
+z-nile/engine/doctor.luau
+z-nile/engine/ledger.luau
+z-nile/engine/main.luau
+z-nile/engine/modelpreflight.luau
+z-nile/engine/models.luau
+z-nile/tests/fixtures/models/agent-models.txt
+z-nile/tests/fixtures/models/agy-models.txt
+z-nile/tests/fixtures/models/grok-models.txt
+z-nile/tests/lib/fakecli.luau
+z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/t.luau
