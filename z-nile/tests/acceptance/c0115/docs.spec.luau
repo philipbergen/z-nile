@@ -184,37 +184,58 @@ return t.spec("c0115 the renamed skills say what they hold", function(it)
 		end
 	)
 
+	-- c0457 override: zz-rules holds the one full Lessons text; every other non-alias skill points to it
 	it("every skill's lessons paragraph names the real folder", function()
+		local LESSONS_POINTER =
+			"Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it."
 		local dirs = {}
-		for _, n in ALL do
-			table.insert(dirs, `{Z}/{n}`)
-		end
-		-- c0184 override: every other project's skills too, from the registry
+		-- c0184 / c0457: walk every registered project's skills folder from the registry, skipping dot-entries and aliases
 		for _, folder in skills.folders(projects.load(TOP)) do
-			if folder.project ~= "z-nile" then
-				for _, n in realfs.readDir(`{TOP}/{folder.path}`) do
-					-- as skills.load reads it: no dot-entries (.DS_Store), only folders
-					if string.sub(n, 1, 1) ~= "." and realfs.isDir(`{TOP}/{folder.path}/{n}`) then
-						table.insert(dirs, `{folder.path}/{n}`)
-					end
+			local names = realfs.readDir(`{TOP}/{folder.path}`)
+			table.sort(names)
+			for _, n in names do
+				if
+					string.sub(n, 1, 1) ~= "."
+					and skills.MOVED[n] == nil
+					and realfs.isDir(`{TOP}/{folder.path}/{n}`)
+				then
+					table.insert(dirs, `{folder.path}/{n}`)
 				end
 			end
 		end
+		local sawRules = false
+		local n = 0
 		for _, d in dirs do
-			local s = section(read(`{d}/SKILL.md`), "## Lessons")
-			at(
-				s,
-				"writes it in `<skills folder>/<the skill the lesson improves>/lessons/<slug>.md` (the real folder:",
-				d
-			)
-			at(s, "never through a `.claude/skills/` link, which git can't add through", d)
-			at(
-				s,
-				"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
-				d
-			)
-			t.expect(string.find(s, "--full", 1, true) == nil).toBe(true)
+			local text = read(`{d}/SKILL.md`)
+			if d == `{Z}/zz-rules` then
+				sawRules = true
+				local s = section(text, "## Lessons")
+				at(
+					s,
+					"writes it in `<skills folder>/<the skill the lesson improves>/lessons/<slug>.md` (the real folder:",
+					d
+				)
+				at(s, "never through a `.claude/skills/` link, which git can't add through", d)
+				at(
+					s,
+					"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
+					d
+				)
+				t.expect(string.find(s, "--full", 1, true) == nil).toBe(true)
+			else
+				n += 1
+				local a, b = string.find(text, "\n## Lessons\n", 1, true)
+				if not a then
+					error(`no section ## Lessons in {d}`, 2)
+				end
+				local nxt = string.find(text, "\n## ", (b :: number) + 1, true)
+				local body = string.sub(text, (b :: number) + 1, if nxt then nxt - 1 else #text)
+				local trimmed = (string.gsub(body, "^%s+", ""):gsub("%s+$", ""))
+				t.expect(trimmed).toBe(LESSONS_POINTER)
+			end
 		end
+		t.expect(sawRules).toBe(true)
+		t.expect(n >= 25).toBe(true)
 	end)
 
 	it(

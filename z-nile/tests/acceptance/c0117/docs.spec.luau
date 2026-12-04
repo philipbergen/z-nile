@@ -38,27 +38,43 @@ local function section(text: string, heading: string): string
 	return string.sub(text, a :: number, (b or 0) - 1)
 end
 
+local function sectionBody(text: string, heading: string): string
+	local a, b = string.find(text, "\n" .. heading .. "\n", 1, true)
+	if not a then
+		error(`no {heading}`, 2)
+	end
+	local nxt = string.find(text, "\n## ", (b :: number) + 1, true)
+	return string.sub(text, (b :: number) + 1, if nxt then nxt - 1 else #text)
+end
+
+local HEADLESS_POINTER =
+	"Read the `## Headless (under `./zn dispatch`)` section of `z-nile/skills/zz-rules/SKILL.md` and follow it before you do anything else in this step."
+
 return t.spec("c0117 docs", function(it)
+	-- c0457 override: zz-rules holds the one full Headless section; the four dispatch-step skills point to it
 	it("every model step's skill carries the same headless section, before its lessons", function()
-		local first: string? = nil
+		local rules = skill("zz-rules")
+		local rh = section(rules, "## Headless (under `./zn dispatch`)")
+		at(rh, "write the questions to `$ZN_DISPATCH_DIR/questions.md`", "zz-rules")
+		at(rh, "./zn dispatch retry <id>", "zz-rules")
+		at(rh, "Never `git push` to `main` and never merge a pull request", "zz-rules")
+		at(rh, "the dispatcher pushes that tracker state to `main` for you", "zz-rules")
+		at(rh, "with the agent's own GitHub credential", "zz-rules")
+		at(rh, "Do not pass `--time` or `--tokens`", "zz-rules")
+		at(rh, "`./zn dispatch zz-review <id> --mode <design|raft|final>`", "zz-rules") -- c0458: no code or stream mode
+		at(rh, "give that one command a two-hour timeout", "zz-rules")
+		t.expect(
+			(string.find(rules, "## Headless", 1, true) :: number)
+				< string.find(rules, "\n## Lessons\n", 1, true) :: number
+		).toBe(true)
 		-- c0436 override: the skills read are z-idea and z-code (renamed from z-ticket and z-run)
 		for _, name in { "z-idea", "z-design", "z-raft", "z-code" } do
 			local text = skill(name)
-			local h = section(text, "## Headless (under `./zn dispatch`)")
-			at(h, "write the questions to `$ZN_DISPATCH_DIR/questions.md`", name)
-			at(h, "./zn dispatch retry <id>", name)
-			at(h, "Never `git push` to `main` and never merge a pull request", name)
-			at(h, "the dispatcher pushes that tracker state to `main` for you", name)
-			at(h, "with the agent's own GitHub credential", name)
-			at(h, "Do not pass `--time` or `--tokens`", name)
-			at(h, "`./zn dispatch zz-review <id> --mode <design|raft|final>`", name) -- c0458: no code or stream mode
-			at(h, "give that one command a two-hour timeout", name)
-			if first then
-				t.expect(h).toBe(first)
-			end
-			first = h
+			local body = sectionBody(text, "## Headless (under `./zn dispatch`)")
+			local trimmed = (string.gsub(body, "^%s+", ""):gsub("%s+$", ""))
+			t.expect(trimmed).toBe(HEADLESS_POINTER)
 			t.expect(
-				(string.find(text, "## Headless", 1, true) :: number)
+				(string.find(text, "## Headless (under `./zn dispatch`)", 1, true) :: number)
 					< string.find(text, "\n## Lessons\n", 1, true) :: number
 			).toBe(true)
 		end
