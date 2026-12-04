@@ -17,8 +17,8 @@ local CACHE = "." .. "cache" -- spelled apart so c0049 never reads fixture strin
 local ISO_REL = "tests/" .. "acceptance/" .. renamed.id("c0049") .. "/spec-isolation.spec.luau"
 local ISO_PATH = `{TOP}/z-nile/{ISO_REL}`
 
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 
 local function stripComments(src: string): string
 	local s = string.gsub(src, "%-%-%[(=*)%[.-%]%1%]", "")

@@ -54,7 +54,7 @@ SPECS = [
                 "(1b) derive SHARED_BY_DESIGN from cachepaths.SHARED_BY_DESIGN",
                 b"local SHARED_BY_DESIGN: { [string]: boolean } =\n"
                 + T
-                + b'{ sim = true, ["tests-run"] = true, dispatch = true, ["watch-net"] = true, bin = true }\n',
+                + b'{ sim = true, ["tests-run"] = true, dispatch = true, ["watch-net"] = true, bin = true, zn = true }\n',
                 b"-- c0493 override: derived from @tests/lib/cachepaths (ALLOWED runtime folders plus EXTERNAL_DIRS)\n"
                 + b"local SHARED_BY_DESIGN: { [string]: boolean } = cachepaths.SHARED_BY_DESIGN\n",
                 True,

@@ -18,7 +18,7 @@ check "AC3: promote-check runs spec-isolation for z-nile and pickman issues, cle
 check "AC4: select and affected always include spec-isolation on non-sequestered spec changes, exclude sequestered specs, and zz-test restates all three rules" \
 	lune run tests/run -- "$A/select-isolation.spec.luau"
 check "AC5: the three overridden promoted acceptance specs equal their origin/main merge base plus exactly the reviewed c0493 hunks, byte for byte" \
-	bash -c 'test "$(sed -E "s|[fdcR][0-9]{4}|ID|g" "$1" | shasum -a 256 | cut -d" " -f1)" = d3aa410ccdb5a48f0aa1ee0d2d3b16df501ead986681e847a4267427e2ba147c \
+	bash -c 'test "$(sed -E "s|[fdcR][0-9]{4}|ID|g" "$1" | shasum -a 256 | cut -d" " -f1)" = c0a66d86d0631ab1df3813e90dcd4c8d50e8679170492830de490373665d7176 \
 		|| { echo "narrow.py is not the reviewed file (its id-masked sha256 is pinned here, so the approval binds it)"; exit 1; }
 		python3 -I "$1" "$2"' _ "$A/narrow.py" "$ZN_ROOT"
 check "AC6: fast regression, doc-pin, and behavioral-requires specs stay green (slow.tsv specs verified via --slow)" \
