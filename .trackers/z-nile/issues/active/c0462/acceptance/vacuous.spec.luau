@@ -42,10 +42,10 @@ return t.spec("c0462 vacuous rules", function(it)
 	end)
 
 	it("inCache is true only for a .cache path component", function()
-		t.expect(vacuous.inCache("/r/z-nile/.cache/fx/repo")).toBe(true)
-		t.expect(vacuous.inCache("/r/.cache/fx")).toBe(true)
+		t.expect(vacuous.inCache("/r/z-nile/.cache/c0462-fx/repo")).toBe(true)
+		t.expect(vacuous.inCache("/r/.cache/c0462-fx")).toBe(true)
 		t.expect(vacuous.inCache("/r/z-nile/cache/fx")).toBe(false)
-		t.expect(vacuous.inCache("/r/my.cache/fx")).toBe(false)
+		t.expect(vacuous.inCache("/r/my.cache/c0462-fx")).toBe(false)
 		t.expect(vacuous.inCache("/Users/p/code/pickman")).toBe(false)
 	end)
 
