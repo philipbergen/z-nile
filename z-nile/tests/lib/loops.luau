@@ -435,6 +435,112 @@ loops.ALLOWED = {
 			why = "returns on an answer, otherwise waited grows to the 600-second bound",
 		},
 	},
+	["z-nile/engine/checkpaths.luau"] = {
+		{
+			loop = "while i <= n do",
+			why = "quoting outer scan: every branch sets i past the construct or increments i by 1",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while j <= n do",
+			why = "heredoc body scan sets j = e + 1 past each line or breaks at the terminator",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = 'while i <= n and string.sub(text, i, i) ~= "\\n" do',
+			why = "comment scan increments i by 1 on every pass",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = 'while k <= n and string.sub(text, k, k) ~= "\'" do',
+			why = "ANSI-C quote scan steps k by 1 or 2 on every pass",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = 'while k >= 1 and string.find(string.sub(text, k, k), "[ \\t]") do',
+			why = "keywordAt backward whitespace scan decrements k by 1 on every pass",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while k <= #text do",
+			why = "searchHelpers brace depth scan increments k by 1 on every pass",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while changed do",
+			why = "searchHelpers fixed-point loop adds at least one finite function name per pass",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = 'while words[1] and (INTRODUCERS[words[1]] or words[1] == "&&" or words[1] == "||") do',
+			why = "matchedUse strips one leading introducer from finite words per pass",
+		},
+		{
+			loop = "while true do",
+			why = "textOnlyLoop variable-use scan sets from = a + #form (> from) or breaks",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while true do",
+			why = "literals word scan sets at = e + 1 (> at) or breaks",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = 'while words[j] and string.sub(words[j], 1, 1) == "-" and words[j] ~= "--" do',
+			why = "grep option scan steps j by 1 or 2 through finite words",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = 'while words[j] and string.sub(words[j], 1, 1) == "-" do',
+			why = "echo/printf option scan increments j by 1 through finite words",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while parens[nextParen] and parens[nextParen] < upto do",
+			why = "applyParens increments nextParen by 1 through finite parens",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while i <= n do",
+			why = "joinLogicalLines scans line characters stepping i by 1, 2, 4, or past a splice",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while i <= n do",
+			why = "findCmdSubs outer scan sets i = open + 2 (> i) or breaks",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while j <= n and depth > 0 do",
+			why = "findCmdSubs balanced-paren scan increments j by 1 on every pass",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while i <= n do",
+			why = "splitCommandsWithScopes steps i by 1 or 2 across finite text",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while i <= n do",
+			why = "parseTrailingArgs breaks or advances i past each token or separator",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while j <= n and string.sub(tail, j, j) ~= qChar do",
+			why = "parseTrailingArgs quoted-arg scan increments j by 1 or 2 on every pass",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while i <= n do",
+			why = "extractCScripts breaks or advances i = j + 1 past the closing quote",
+			sweep = "checkpaths.lintText",
+		},
+		{
+			loop = "while j <= n do",
+			why = "extractCScripts quote-splice scan breaks or steps j by 1, 4, or past splice",
+			sweep = "checkpaths.lintText",
+		},
+	},
 	["z-nile/engine/dispatcher.luau"] = {
 		{
 			loop = "while running do",
