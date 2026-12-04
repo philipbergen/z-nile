@@ -6,12 +6,16 @@ local nodecheck = require("@tests/lib/nodecheck")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
 
+local OWN = string.match(debug.info(1, "s"), "^(.*)/[^/]+$") or "."
+local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
+
 local function nodeScript(home: string): string
 	local candidates = {
+		`{OWN}/bridge-ui.node.js`,
 		`{home}/tests/acceptance/f0484/bridge-ui.node.js`,
-		`{home}/.tracker/issues/f0484/acceptance/bridge-ui.node.js`,
-		`{home}/.tracker/issues/active/f0484/acceptance/bridge-ui.node.js`,
-		`{home}/.tracker/issues/done/f0484/acceptance/bridge-ui.node.js`,
+		`{TOP}/.trackers/z-nile/issues/f0484/acceptance/bridge-ui.node.js`,
+		`{TOP}/.trackers/z-nile/issues/active/f0484/acceptance/bridge-ui.node.js`,
+		`{TOP}/.trackers/z-nile/issues/done/f0484/acceptance/bridge-ui.node.js`,
 	}
 	for _, p in candidates do
 		if fs.isFile(p) then
