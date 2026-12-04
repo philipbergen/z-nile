@@ -43,7 +43,7 @@ return t.spec("f0461 check (d)", function(it)
 		local ok = {
 			"- E1 (run): q. `./zn run --time 60 -- bash /tmp/x.sh`",
 			"- E1 (run): q. `./zn check c0001`",
-			"- E1 (run): q. `bash z-nile/.tracker/issues/c0001/check.sh`",
+			"- E1 (run): q. `bash .trackers/z-nile/issues/c0001/check.sh`",
 			"- E1 (run): q. `lune run z-nile/affected -- z-nile/engine/x.luau`",
 			"- E1 (run): q.\n  Command: `lune run tests/run -- tests/tooling/x.spec.luau`",
 			"- E1 (run): q. `grep -c x file` and also `./zn run --time 9 -- true`",

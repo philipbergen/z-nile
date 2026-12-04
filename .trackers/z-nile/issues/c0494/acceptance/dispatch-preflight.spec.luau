@@ -99,12 +99,12 @@ local GROK_LIVE_NO_47 = table.concat({
 return t.spec("c0494 ./zn dispatch live CLI model preflight", function(it)
 	local h = fakecli.new("c0494-disp-pre", {
 		[".models.toml"] = MODELS,
-		["pickman/.tracker/issues/c0010/c0010.md"] = trackerfix.stub(
+		[".trackers/pickman/issues/c0010/c0010.md"] = trackerfix.stub(
 			"c0010",
 			"preflight-thing",
 			"new-quiet-copper-falcon"
 		),
-		["pickman/.tracker/issues/c0020/c0020.md"] = trackerfix.stub(
+		[".trackers/pickman/issues/c0020/c0020.md"] = trackerfix.stub(
 			"c0020",
 			"second-thing",
 			"new-quiet-copper-falcon"

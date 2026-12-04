@@ -9,7 +9,7 @@ local t = require("@tests/lib/t")
 local function facts(over: { [string]: any }): dispatch.Facts
 	local f: { [string]: any } = {
 		id = "c0010",
-		folder = "pickman/.tracker/issues/c0010",
+		folder = ".trackers/pickman/issues/c0010",
 		root = "pickman/.tracker",
 		kind = "issue",
 		where = "backlog",

@@ -101,11 +101,11 @@ return t.spec("c0463 static non-home-relative path lint", function(it)
 			home = "z-nile",
 			own = {},
 			present = present,
-			fileLabel = "z-nile/.tracker/issues/c0001/check.sh",
+			fileLabel = ".trackers/z-nile/issues/c0001/check.sh",
 		})
 		t.expect(#bad).toBe(1)
 		t.expect(has(bad, "z-nile/engine/main.luau")).toBe(true)
-		t.expect(has(bad, "z-nile/.tracker/issues/c0001/check.sh")).toBe(true)
+		t.expect(has(bad, ".trackers/z-nile/issues/c0001/check.sh")).toBe(true)
 
 		-- Same path after cd "$ZN_ROOT" resolves from root and passes
 		local okRoot =

@@ -26,12 +26,12 @@ ac6() {
   git init -q -b main "$d" || return 1
   [[ $(git -C "$d" rev-parse --show-toplevel) == "$(cd "$d" && pwd -P)" ]] || { echo "not the fixture repo"; return 1; }
   local c="git -C $d -c user.name=dev -c user.email=dev@example.invalid"
-  mkdir -p "$d/pickman/.tracker/issues/c1" "$d/snake/tests/unit" "$d/z-nile/tests"
-  echo a > "$d/pickman/.tracker/issues/c1/c1.md"; echo a > "$d/z-nile/tests/vacuous-exempt.txt"
+  mkdir -p "$d/.trackers/pickman/issues/c1" "$d/snake/tests/unit" "$d/z-nile/tests"
+  echo a > "$d/.trackers/pickman/issues/c1/c1.md"; echo a > "$d/z-nile/tests/vacuous-exempt.txt"
   git -C "$d" add -A && $c commit -qm base || return 1
   local base; base=$(git -C "$d" rev-parse HEAD)
   local rule=(lune run "$ZN_ROOT/z-nile/vacuous-exempt" -- --gate-needed)
-  echo b >> "$d/pickman/.tracker/issues/c1/c1.md"; git -C "$d" add -A; $c commit -qm tracker
+  echo b >> "$d/.trackers/pickman/issues/c1/c1.md"; git -C "$d" add -A; $c commit -qm tracker
   [[ $(cd "$d" && "${rule[@]}" "$base" HEAD) == no ]] || { echo "tracker-only commit must not rerun the gate"; return 1; }
   echo b > "$d/snake/tests/unit/x.spec.luau"; git -C "$d" add -A; $c commit -qm spec
   [[ $(cd "$d" && "${rule[@]}" "$base" HEAD) == yes ]] || { echo "a spec change must rerun the gate"; return 1; }

@@ -28,28 +28,28 @@ return t.spec("c0463 ./zn check static path and sequestration lint", function(it
 	it("sets up a fixture with bad, clean, raft, and done check.sh files", function()
 		local seed: { [string]: string } = {
 			-- c0010: non-home-relative literal path; writes sentinel if bash ran
-			["z-nile/.tracker/issues/c0010/c0010.md"] = doc("c0010", "chore", "raft: \n"),
-			["z-nile/.tracker/issues/c0010/check.sh"] = HEAD
+			[".trackers/z-nile/issues/c0010/c0010.md"] = doc("c0010", "chore", "raft: \n"),
+			[".trackers/z-nile/issues/c0010/check.sh"] = HEAD
 				.. 'printf ran > "$HERE/ran.txt"\n'
 				.. 'check "AC1: bad literal" test -f z-nile/engine/main.luau\n'
 				.. "finish\n",
 			-- c0011: $ZN_ROOT prefixing home-relative zn find output
-			["z-nile/.tracker/issues/c0011/c0011.md"] = doc("c0011", "chore", "raft: \n"),
-			["z-nile/.tracker/issues/c0011/check.sh"] = HEAD
+			[".trackers/z-nile/issues/c0011/c0011.md"] = doc("c0011", "chore", "raft: \n"),
+			[".trackers/z-nile/issues/c0011/check.sh"] = HEAD
 				.. 'printf ran > "$HERE/ran.txt"\n'
 				.. 'DIR="$("$ZN_ROOT/zn" find c0011)"\n'
 				.. 'check "AC1: bad prefix" test -d "$ZN_ROOT/$DIR"\n'
 				.. "finish\n",
 			-- c0012: unpinned branch-editable read in experiments/
-			["z-nile/.tracker/issues/c0012/c0012.md"] = doc("c0012", "chore", "raft: \n"),
-			["z-nile/.tracker/issues/c0012/experiments/helper.sh"] = "exit 0\n",
-			["z-nile/.tracker/issues/c0012/check.sh"] = HEAD
+			[".trackers/z-nile/issues/c0012/c0012.md"] = doc("c0012", "chore", "raft: \n"),
+			[".trackers/z-nile/issues/c0012/experiments/helper.sh"] = "exit 0\n",
+			[".trackers/z-nile/issues/c0012/check.sh"] = HEAD
 				.. 'printf ran > "$HERE/ran.txt"\n'
 				.. 'check "AC1: unpinned exp" bash "$HERE/experiments/helper.sh"\n'
 				.. "finish\n",
 			-- c0013: clean check with write redirection and hash-pinned proof check (guarded by acceptance dir)
-			["z-nile/.tracker/issues/c0013/c0013.md"] = doc("c0013", "chore", "raft: \n"),
-			["z-nile/.tracker/issues/c0013/check.sh"] = HEAD
+			[".trackers/z-nile/issues/c0013/c0013.md"] = doc("c0013", "chore", "raft: \n"),
+			[".trackers/z-nile/issues/c0013/check.sh"] = HEAD
 				.. 'printf ok > "$HERE/where.txt"\n'
 				.. 'check "AC1: home path" test -f engine/main.luau\n'
 				.. 'check "AC2: pinned proof" bash -c \'[[ ! -d "$0/acceptance" ]] || { [[ $(git hash-object "$0/proofs/p.sh") == '
@@ -57,19 +57,19 @@ return t.spec("c0463 ./zn check static path and sequestration lint", function(it
 				.. ' ]] && bash "$0/proofs/p.sh"; }\' "$HERE"\n'
 				.. "finish\n",
 			-- R0010: raft whose own check.sh is clean, but member c0014 has unpinned experiments read
-			["z-nile/.tracker/issues/c0014/c0014.md"] = doc("c0014", "chore", "raft: R0010\n"),
-			["z-nile/.tracker/issues/c0014/check.sh"] = HEAD
+			[".trackers/z-nile/issues/c0014/c0014.md"] = doc("c0014", "chore", "raft: R0010\n"),
+			[".trackers/z-nile/issues/c0014/check.sh"] = HEAD
 				.. 'check "AC1: unpinned" bash "$HERE/experiments/m.sh"\n'
 				.. "finish\n",
-			["z-nile/.tracker/rafts/R0010/R0010.md"] = doc("R0010", "chore", "issues: [c0014]\n"),
-			["z-nile/.tracker/rafts/R0010/check.sh"] = HEAD
+			[".trackers/z-nile/rafts/R0010/R0010.md"] = doc("R0010", "chore", "issues: [c0014]\n"),
+			[".trackers/z-nile/rafts/R0010/check.sh"] = HEAD
 				.. 'printf ran > "$HERE/ran.txt"\n'
 				.. 'check "RC1: ok" true\n'
 				.. "finish\n",
 			-- c0015: historical done/ item with legacy $HERE/helper.sh (still runs)
-			["z-nile/.tracker/issues/done/c0015/c0015.md"] = doc("c0015", "chore", "raft: \n"),
-			["z-nile/.tracker/issues/done/c0015/helper.sh"] = "exit 0\n",
-			["z-nile/.tracker/issues/done/c0015/check.sh"] = HEAD
+			[".trackers/z-nile/issues/done/c0015/c0015.md"] = doc("c0015", "chore", "raft: \n"),
+			[".trackers/z-nile/issues/done/c0015/helper.sh"] = "exit 0\n",
+			[".trackers/z-nile/issues/done/c0015/check.sh"] = HEAD
 				.. 'check "AC1: historical done" bash "$HERE/helper.sh"\n'
 				.. "finish\n",
 		}
@@ -80,21 +80,21 @@ return t.spec("c0463 ./zn check static path and sequestration lint", function(it
 		local r = trackerfix.tr(f, f.main, { "check", "c0010" })
 		t.expect(r.ok).toBe(false)
 		t.expect(has(r.stderr .. r.stdout, "z-nile/engine/main.luau")).toBe(true)
-		t.expect(fs.isFile(`{f.main}/z-nile/.tracker/issues/c0010/ran.txt`)).toBe(false)
+		t.expect(fs.isFile(`{f.main}/.trackers/z-nile/issues/c0010/ran.txt`)).toBe(false)
 	end)
 
 	it("rejects $ZN_ROOT/$VAR from home-frame zn find before executing check.sh", function()
 		local r = trackerfix.tr(f, f.main, { "check", "c0011" })
 		t.expect(r.ok).toBe(false)
 		t.expect(has(r.stderr .. r.stdout, "zn-find-prefix")).toBe(true)
-		t.expect(fs.isFile(`{f.main}/z-nile/.tracker/issues/c0011/ran.txt`)).toBe(false)
+		t.expect(fs.isFile(`{f.main}/.trackers/z-nile/issues/c0011/ran.txt`)).toBe(false)
 	end)
 
 	it("rejects unpinned branch-editable reads before executing check.sh", function()
 		local r = trackerfix.tr(f, f.main, { "check", "c0012" })
 		t.expect(r.ok).toBe(false)
 		t.expect(has(r.stderr .. r.stdout, "branch-editable")).toBe(true)
-		t.expect(fs.isFile(`{f.main}/z-nile/.tracker/issues/c0012/ran.txt`)).toBe(false)
+		t.expect(fs.isFile(`{f.main}/.trackers/z-nile/issues/c0012/ran.txt`)).toBe(false)
 	end)
 
 	it(
@@ -113,7 +113,7 @@ return t.spec("c0463 ./zn check static path and sequestration lint", function(it
 			t.expect(r.ok).toBe(false)
 			t.expect(has(r.stderr .. r.stdout, "c0014/check.sh")).toBe(true)
 			t.expect(has(r.stderr .. r.stdout, "branch-editable")).toBe(true)
-			t.expect(fs.isFile(`{f.main}/z-nile/.tracker/rafts/R0010/ran.txt`)).toBe(false)
+			t.expect(fs.isFile(`{f.main}/.trackers/z-nile/rafts/R0010/ran.txt`)).toBe(false)
 		end
 	)
 

@@ -101,17 +101,17 @@ return t.spec("c0493 promote-check runs spec-isolation across projects", functio
 		-- Plant one existing spec owning a non-exempt fixture directory
 		write("z-nile/tests/tooling/c0493-owner.spec.luau", specUsing("c0493-taken-dir"))
 		-- z-nile colliding issue (high synthetic ids that never exist under tests/acceptance/)
-		write("z-nile/.tracker/issues/c9910/c9910.md", issueDoc("c9910", "chore"))
-		write("z-nile/.tracker/issues/c9910/acceptance/collide.spec.luau", specUsing("c0493-taken-dir"))
+		write(".trackers/z-nile/issues/c9910/c9910.md", issueDoc("c9910", "chore"))
+		write(".trackers/z-nile/issues/c9910/acceptance/collide.spec.luau", specUsing("c0493-taken-dir"))
 		-- z-nile clean issue using an exempt runtime folder (approve)
-		write("z-nile/.tracker/issues/c9920/c9920.md", issueDoc("c9920", "chore"))
-		write("z-nile/.tracker/issues/c9920/acceptance/clean.spec.luau", specUsing("approve"))
+		write(".trackers/z-nile/issues/c9920/c9920.md", issueDoc("c9920", "chore"))
+		write(".trackers/z-nile/issues/c9920/acceptance/clean.spec.luau", specUsing("approve"))
 		-- pickman colliding issue (cross-project collision against z-nile/tests/tooling/c0493-owner.spec.luau)
-		write("pickman/.tracker/issues/f9930/f9930.md", issueDoc("f9930", "feature"))
-		write("pickman/.tracker/issues/f9930/acceptance/collide.spec.luau", specUsing("c0493-taken-dir"))
+		write(".trackers/pickman/issues/f9930/f9930.md", issueDoc("f9930", "feature"))
+		write(".trackers/pickman/issues/f9930/acceptance/collide.spec.luau", specUsing("c0493-taken-dir"))
 		-- pickman clean issue
-		write("pickman/.tracker/issues/f9940/f9940.md", issueDoc("f9940", "feature"))
-		write("pickman/.tracker/issues/f9940/acceptance/clean.spec.luau", specUsing("c0493-unique-pickman"))
+		write(".trackers/pickman/issues/f9940/f9940.md", issueDoc("f9940", "feature"))
+		write(".trackers/pickman/issues/f9940/acceptance/clean.spec.luau", specUsing("c0493-unique-pickman"))
 		must(fixture.exec(WORK, "git", { "add", "-A" }, { env = ID }), "add")
 		must(
 			fixture.exec(

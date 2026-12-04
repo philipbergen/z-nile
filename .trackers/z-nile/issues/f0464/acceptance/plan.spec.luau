@@ -36,31 +36,31 @@ local W = ""
 return t.spec("f0464 raft-plan makes no raft by default", function(it)
 	it("sets up a backlog the old policy would fold and group", function()
 		local seed: { [string]: string } = {
-			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/*/.tracker/rafts/active/*/prompt.md\n",
-			["pickman/.tracker/architecture.md"] = "# Architecture\n",
+			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n.trackers/*/rafts/active/*/prompt.md\n",
+			["pickman/architecture.md"] = "# Architecture\n",
 		}
 		local function add(path: string, text: string)
 			seed[path] = text
 			seed[string.gsub(path, "/[^/]+$", "/check.sh")] = CHECK
 		end
 		-- two defects and an open prepared defect raft (folded before), two features on one surface (grouped)
-		add("pickman/.tracker/issues/d0010/d0010.md", issue("d0010", "", "size: 200\n"))
-		add("pickman/.tracker/issues/d0020/d0020.md", issue("d0020", "", "size: 200\n"))
-		add("pickman/.tracker/issues/d0031/d0031.md", issue("d0031", "R0030", "size: 100\n"))
-		add("pickman/.tracker/rafts/R0030/R0030.md", raftDoc("R0030", "defect", "d0031"))
+		add(".trackers/pickman/issues/d0010/d0010.md", issue("d0010", "", "size: 200\n"))
+		add(".trackers/pickman/issues/d0020/d0020.md", issue("d0020", "", "size: 200\n"))
+		add(".trackers/pickman/issues/d0031/d0031.md", issue("d0031", "R0030", "size: 100\n"))
+		add(".trackers/pickman/rafts/R0030/R0030.md", raftDoc("R0030", "defect", "d0031"))
 		add(
-			"pickman/.tracker/issues/f0060/f0060.md",
+			".trackers/pickman/issues/f0060/f0060.md",
 			issue("f0060", "", "size: 100\n", { "pickman/src/Maze" })
 		)
 		add(
-			"pickman/.tracker/issues/f0070/f0070.md",
+			".trackers/pickman/issues/f0070/f0070.md",
 			issue("f0070", "", "size: 100\n", { "pickman/src/Maze/grid.luau" })
 		)
 		-- no size: is no longer a reason to skip (size was the policy's input)
-		add("pickman/.tracker/issues/c0050/c0050.md", issue("c0050", "", ""))
+		add(".trackers/pickman/issues/c0050/c0050.md", issue("c0050", "", ""))
 		-- not candidates: a draft
 		add(
-			"pickman/.tracker/issues/c0110/c0110.md",
+			".trackers/pickman/issues/c0110/c0110.md",
 			(string.gsub(issue("c0110", "", "size: 100\n"), "design: ready", "design: draft"))
 		)
 		f = trackerfix.new("f0464-plan", seed)
