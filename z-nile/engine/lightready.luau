@@ -1,10 +1,12 @@
 --!strict
--- f0420 step 3: the ONE decision whether `./zn ready <issue>` would take an issue in no raft down the light path, made
--- from a tree snapshot (`paths`, `read`): the publish's own (what ready publishes against) or origin/main's (what the
--- walk reads). `ready` and `work next` both ask `lightready.check`, so the walk never answers `ready <issue>` for a
--- ticket that `ready` then refuses. It holds the light rule (light.luau) and the facts around it: the ticket is
--- prepared in the backlog and in no raft, no raft that is not done lists it (z-raft is grouping it), and the readiness
--- facts ready checks (a check line, an open design-review finding, a stale approval) hold.
+-- f0464 (generalising f0420 step 3): the ONE decision whether `./zn ready <issue>` readies a prepared ticket in no
+-- raft alone (making its `single: true` raft in the same claim commit) and whether that raft is light (`light.luau`),
+-- made from a tree snapshot (`paths`, `read`): the publish's own (what ready publishes against) or origin/main's (what
+-- the walk reads). `ready` and `work next` both ask `lightready.check`, so the walk never answers `ready <issue>` for
+-- a ticket that `ready` then refuses. It checks the ticket is prepared in the backlog with an empty `raft:` line and a
+-- valid `risk:`, not listed by a raft that is not done (z-raft is grouping it), and passes `readyfacts.singleFrom`
+-- (with `onMembers` and `dispatched`), while `light` stays limited to what `light.luau` accepts on real dependency
+-- states.
 
 local easy = require("./easy")
 local fs = require("@lune/fs")
@@ -13,16 +15,30 @@ local publish = require("./publish")
 local raftplan = require("./raftplan")
 local readycheck = require("./readycheck")
 local readyfacts = require("./readyfacts")
+local rounds = require("./rounds")
 local sh = require("../lib/sh")
 local statusLib = require("./status")
 local store = require("./store")
 
 local lightready = {}
 
+export type Opts = {
+	onMembers: { string }?, -- members of the raft `--on` names, taken as done (f0399)
+	dispatched: boolean?, -- ready under ./zn dispatch (every member needs an approval that holds)
+}
+
 export type Check = {
-	why: string?, -- why the ticket takes no light path (nil: it does)
+	why: string?, -- why ready refuses to ready the ticket alone (nil: it does)
+	light: boolean?, -- true only when light.luau accepts the ticket (never when built --on)
+	lightWhy: string?, -- light.luau's reason when not light
 	reviewed: boolean?, -- c0435: the ticket has a design review on the snapshot (nil: not read)
 	groupedBy: string?, -- the raft that lists it and is not done: z-raft is grouping it
+}
+
+export type ClaimHow = {
+	dispatched: boolean,
+	on: string?,
+	light: boolean,
 }
 
 local function frontOf(text: string): { [string]: string }
@@ -80,7 +96,7 @@ local function checkText(): string
 	return if fs.isFile(path) then fs.readFile(path) else 'check "RC0: light"\n'
 end
 
-function lightready.check(id: string, paths: { string }, read: (string) -> string?): Check
+function lightready.check(id: string, paths: { string }, read: (string) -> string?, opts: Opts?): Check
 	local doc = docPath(paths, id)
 	local text = if doc then read(doc) else nil
 	if not doc or not text then
@@ -102,6 +118,13 @@ function lightready.check(id: string, paths: { string }, read: (string) -> strin
 				return { why = `{id} is listed by {rid}: z-raft is grouping it`, groupedBy = rid }
 			end
 		end
+	end
+	local level, badRisk = rounds.level(front.risk)
+	if not level then
+		return { why = `{id}: {badRisk}` }
+	end
+	if not light.hasRaftLine(text) then
+		return { why = `{id}: its document has no raft: line: add an empty one` }
 	end
 	local unmet = false
 	local deps: { { id: string, state: string } } = {}
@@ -128,6 +151,8 @@ function lightready.check(id: string, paths: { string }, read: (string) -> strin
 			end
 		end
 	end
+	local reviewed = easy.hasDesignReview(files)
+	-- the light rule is still judged on real dependency states (so a ticket built --on an unlanded raft is never light)
 	local rule = light.reason({
 		members = {
 			{
@@ -138,27 +163,54 @@ function lightready.check(id: string, paths: { string }, read: (string) -> strin
 			},
 		},
 		depsMet = not unmet,
-		designReviewed = easy.hasDesignReview(files),
+		designReviewed = reviewed,
 		reviews = easy.reviewTexts(files),
 	})
-	local reviewed = easy.hasDesignReview(files)
-	if rule then
-		return { why = rule, reviewed = reviewed }
-	end
-	local refused = readyfacts.lightFrom({
-		id = id,
-		design = front.design or "",
-		doc = text,
-		deps = deps,
-		files = files,
-		specs = readycheck.specs(files, {}),
-		approval = files["approval.md"],
-		approvalFile = `{folder}/approval.md`,
-	}, "R0000", checkText())
+	local isLight = rule == nil
+	local o: Opts = opts or {}
+	local refused = readyfacts.singleFrom(
+		{
+			id = id,
+			design = front.design or "",
+			doc = text,
+			deps = deps,
+			files = files,
+			specs = readycheck.specs(files, {}),
+			approval = files["approval.md"],
+			approvalFile = `{folder}/approval.md`,
+		},
+		"R0000",
+		checkText(),
+		{
+			light = isLight,
+			requireApproval = o.dispatched,
+			onMembers = o.onMembers,
+		}
+	)
 	if refused then
-		return { why = refused, reviewed = reviewed }
+		return { why = refused, light = isLight, lightWhy = rule, reviewed = reviewed }
 	end
-	return { reviewed = reviewed }
+	return { light = isLight, lightWhy = rule, reviewed = reviewed }
+end
+
+-- f0464: the claim commit's message for `ready <issue>`: `Lands: approved` outside the dispatcher, `On: <R>` for
+-- `--on`, `Light: true` only for a light raft.
+function lightready.claimMessage(raftId: string, issueId: string, how: ClaimHow): string
+	local trailers: { string } = {}
+	if not how.dispatched then
+		table.insert(trailers, "Lands: approved")
+	end
+	if how.on and how.on ~= "" then
+		table.insert(trailers, `On: {how.on}`)
+	end
+	if how.light then
+		table.insert(trailers, "Light: true")
+	end
+	local subject = `tracker: ready {raftId} {issueId}`
+	if #trailers == 0 then
+		return subject
+	end
+	return subject .. "\n\n" .. table.concat(trailers, "\n")
 end
 
 return lightready

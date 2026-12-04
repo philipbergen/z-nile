@@ -31,8 +31,8 @@ local function plan(name: string, issues: { [string]: string }): { string }
 	return string.split(trackerfix.trOk(f, f.main, { "raft-plan" }), "\n")
 end
 
-return t.spec("f0399 raft-plan passes depends_on to the planner", function(it)
-	it("puts an issue in the raft of its dependency when their modules do not overlap", function()
+return t.spec("f0399 / f0464 raft-plan makes no default raft", function(it)
+	it("prints skip lines naming ./zn ready even when one issue depends on another", function()
 		local apart = plan("f0399-plan-apart", {
 			[".trackers/pickman/issues/f0060/f0060.md"] = issue("f0060", "", 100, "pickman/src/Maze"),
 			[".trackers/pickman/issues/f0070/f0070.md"] = issue("f0070", "", 100, "pickman/src/Ghost"),
@@ -42,7 +42,11 @@ return t.spec("f0399 raft-plan passes depends_on to the planner", function(it)
 			[".trackers/pickman/issues/f0060/f0060.md"] = issue("f0060", "", 100, "pickman/src/Maze"),
 			[".trackers/pickman/issues/f0070/f0070.md"] = issue("f0070", "f0060", 100, "pickman/src/Ghost"),
 		})
-		t.expect(joined).toEqual({ "./zn new raft feature f0060 f0060 f0070 --project pickman" })
+		t.expect(#joined).toBe(2)
+		t.expect(string.find(joined[1], "^skip f0060: ") ~= nil).toBe(true)
+		t.expect(string.find(joined[1], "./zn ready f0060", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(joined[2], "^skip f0070: ") ~= nil).toBe(true)
+		t.expect(string.find(joined[2], "./zn ready f0070", 1, true) ~= nil).toBe(true)
 	end)
 
 	it("leaves the plan as it was when the dependency is done", function()

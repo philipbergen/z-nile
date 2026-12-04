@@ -409,8 +409,8 @@ local function gate(f: Facts, name: string, pr: Pr): Action
 end
 
 -- The next thing the chain does for the item. Stops first: questions.md, a failed step, a review step that left an
--- unharvested finding. Then by state: capture, design, the prep gate, raft-plan, z-raft, the rafting gate, ready,
--- run, the run's gate (always a human's), done.
+-- unharvested finding. Then by state: capture, design, the prep gate, ready, run, the run's gate (always a human's),
+-- done (a rafting begun before f0464 still finishes through z-raft and its rafting gate).
 function dispatch.next(f: Facts): Action
 	if f.questions then
 		return stop(
@@ -458,6 +458,8 @@ function dispatch.next(f: Facts): Action
 		return stop(dispatch.EXIT.failure, `raft-plan put {f.id} in no raft (see its skip line)`)
 	elseif done == "z-ready" and f.kind == "raft" and f.where == "backlog" then
 		return stop(dispatch.EXIT.failure, `z-ready ended but {f.id} is not active on origin/main`)
+	elseif done == "z-ready" and f.kind == "issue" and f.raft == "" then
+		return stop(dispatch.EXIT.failure, `z-ready ended but {f.id} has no raft on origin/main`)
 	elseif done == "z-run" and f.kind == "raft" and f.where == "active" and (not f.pr or f.pr.draft) then
 		return stop(
 			dispatch.EXIT.failure,
@@ -495,7 +497,7 @@ function dispatch.next(f: Facts): Action
 				return gate(f, "raft", f.pr)
 			end
 			if f.localRaft == "" then
-				return { kind = "step", step = "raft-plan", target = f.id }
+				return { kind = "step", step = "z-ready", target = f.id }
 			end
 			if not (f.last and f.last.step == "z-raft") then
 				return { kind = "step", step = "z-raft", target = f.localRaft }

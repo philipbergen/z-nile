@@ -72,6 +72,12 @@ local function memberFacts(members: { store.Item }): { readycheck.Member }
 	return built
 end
 
+export type SingleOpts = {
+	light: boolean?,
+	requireApproval: boolean?,
+	onMembers: { string }?,
+}
+
 -- f0420 step 3: the first reason `./zn ready <issue>` would refuse the single raft it is about to make for an easy
 -- ticket in no raft, judged as ready judges a prepared raft: the raft is made of the ticket and the raft's check.sh
 -- text it would have. Nil when it would accept.
@@ -79,8 +85,15 @@ function readyfacts.lightReason(issue: store.Item, raftId: string, checkText: st
 	return readyfacts.lightFrom(memberFacts({ issue })[1], raftId, checkText)
 end
 
--- The same judgement from member facts the caller built (ready builds them from the snapshot it publishes).
-function readyfacts.lightFrom(member: readycheck.Member, raftId: string, checkText: string): string?
+-- f0464: the first reason `./zn ready <issue>` would refuse the single raft it is about to make for any prepared
+-- ticket in no raft, from member facts the caller built (ready builds them from the snapshot it publishes).
+function readyfacts.singleFrom(
+	member: readycheck.Member,
+	raftId: string,
+	checkText: string,
+	opts: SingleOpts?
+): string?
+	local o: SingleOpts = opts or {}
 	local why = readycheck.reason({
 		id = raftId,
 		where = "backlog",
@@ -94,11 +107,16 @@ function readyfacts.lightFrom(member: readycheck.Member, raftId: string, checkTe
 		members = { member },
 		files = { ["check.sh"] = checkText },
 		loaded = true,
-		requireApproval = false,
-		light = true,
-		onMembers = nil,
+		requireApproval = o.requireApproval == true,
+		light = o.light == true,
+		onMembers = o.onMembers,
 	})
 	return why
+end
+
+-- The same judgement for the light path (`light = true`, outside the dispatcher, no `--on`).
+function readyfacts.lightFrom(member: readycheck.Member, raftId: string, checkText: string): string?
+	return readyfacts.singleFrom(member, raftId, checkText, { light = true })
 end
 
 -- The first reason ready would refuse this raft, from the working tree. Nil when it would accept.

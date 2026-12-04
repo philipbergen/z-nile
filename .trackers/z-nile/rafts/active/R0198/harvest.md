@@ -1,0 +1,2 @@
+- final-review-001 F1 (erred z-design): one-off: widening `single: true` beyond `light: true` missed `workread.luau`'s `c0435` `deadLight` filter and `work.fixable`'s empty-raft predicate
+- final-review-001 F2 (erred zz-execute): one-off: `f0472` landed a new `"grouped into a new raft"` sentence in `z-stop/SKILL.md` after `f0464` prep whose wording missed Step 8's grep pattern
