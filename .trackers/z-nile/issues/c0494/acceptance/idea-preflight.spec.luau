@@ -154,7 +154,7 @@ return t.spec("c0494 ./zn idea live CLI model preflight", function(it)
 				trackerfix.trOk(f, wt, { "new", "issue", "c", "stale-idea", "--project", "pickman" }),
 				"(c%d+)"
 			) :: string
-			local docPath = `{wt}/pickman/.tracker/issues/{id}/{id}.md`
+			local docPath = `{wt}/.trackers/pickman/issues/{id}/{id}.md`
 			local beforeModels = fs.readFile(`{wt}/.models.toml`)
 
 			fs.writeFile(catFile, AGY_MISSING_XLIGHT)
@@ -236,8 +236,8 @@ return t.spec("c0494 ./zn idea live CLI model preflight", function(it)
 			if not rOk.ok then
 				error(`idea valid agy failed ({rOk.code}): {rOk.stderr}{rOk.stdout}`)
 			end
-			t.expect(fs.isFile(`{wt}/pickman/.tracker/issues/{id1}/idea-review-001.md`)).toBe(true)
-			t.expect(has(fs.readFile(`{wt}/pickman/.tracker/issues/{id1}/{id1}.md`), "idea: challenged"))
+			t.expect(fs.isFile(`{wt}/.trackers/pickman/issues/{id1}/idea-review-001.md`)).toBe(true)
+			t.expect(has(fs.readFile(`{wt}/.trackers/pickman/issues/{id1}/{id1}.md`), "idea: challenged"))
 				.toBe(true)
 
 			-- Live catalog drops gemini-4-neon-medium (review.light) -> second run fails fast without caching
@@ -266,7 +266,7 @@ return t.spec("c0494 ./zn idea live CLI model preflight", function(it)
 			if not rClaude.ok then
 				error(`idea claude failed ({rClaude.code}): {rClaude.stderr}{rClaude.stdout}`)
 			end
-			t.expect(has(fs.readFile(`{wt}/pickman/.tracker/issues/{id3}/{id3}.md`), "idea: challenged"))
+			t.expect(has(fs.readFile(`{wt}/.trackers/pickman/issues/{id3}/{id3}.md`), "idea: challenged"))
 				.toBe(true)
 		end
 	)

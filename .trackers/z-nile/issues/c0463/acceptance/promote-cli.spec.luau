@@ -32,31 +32,31 @@ return t.spec("c0463 ./zn promote-check static path and sequestration lint", fun
 	it("sets up a fixture with bad and clean items for promote-check", function()
 		local seed: { [string]: string } = {
 			-- c0020: non-home-relative literal path
-			["z-nile/.tracker/issues/c0020/c0020.md"] = doc("c0020", "chore", "raft: \n"),
-			["z-nile/.tracker/issues/c0020/acceptance/a.spec.luau"] = SPEC,
-			["z-nile/.tracker/issues/c0020/check.sh"] = HEAD
+			[".trackers/z-nile/issues/c0020/c0020.md"] = doc("c0020", "chore", "raft: \n"),
+			[".trackers/z-nile/issues/c0020/acceptance/a.spec.luau"] = SPEC,
+			[".trackers/z-nile/issues/c0020/check.sh"] = HEAD
 				.. 'check "AC1: bad" test -f z-nile/engine/main.luau\nfinish\n',
 			-- c0021: $ZN_ROOT/$VAR from home-frame zn find
-			["z-nile/.tracker/issues/c0021/c0021.md"] = doc("c0021", "chore", "raft: \n"),
-			["z-nile/.tracker/issues/c0021/acceptance/a.spec.luau"] = SPEC,
-			["z-nile/.tracker/issues/c0021/check.sh"] = HEAD
+			[".trackers/z-nile/issues/c0021/c0021.md"] = doc("c0021", "chore", "raft: \n"),
+			[".trackers/z-nile/issues/c0021/acceptance/a.spec.luau"] = SPEC,
+			[".trackers/z-nile/issues/c0021/check.sh"] = HEAD
 				.. 'D="$("$ZN_ROOT/zn" find c0021)"\ncheck "AC1: bad" test -d "$ZN_ROOT/$D"\nfinish\n',
 			-- c0022: unpinned branch-editable read
-			["z-nile/.tracker/issues/c0022/c0022.md"] = doc("c0022", "chore", "raft: \n"),
-			["z-nile/.tracker/issues/c0022/acceptance/a.spec.luau"] = SPEC,
-			["z-nile/.tracker/issues/c0022/check.sh"] = HEAD
+			[".trackers/z-nile/issues/c0022/c0022.md"] = doc("c0022", "chore", "raft: \n"),
+			[".trackers/z-nile/issues/c0022/acceptance/a.spec.luau"] = SPEC,
+			[".trackers/z-nile/issues/c0022/check.sh"] = HEAD
 				.. 'check "AC1: bad" bash "$HERE/experiments/h.sh"\nfinish\n',
 			-- R0020: raft whose member c0023 has unpinned proofs read
-			["z-nile/.tracker/issues/c0023/c0023.md"] = doc("c0023", "chore", "raft: R0020\n"),
-			["z-nile/.tracker/issues/c0023/acceptance/a.spec.luau"] = SPEC,
-			["z-nile/.tracker/issues/c0023/check.sh"] = HEAD
+			[".trackers/z-nile/issues/c0023/c0023.md"] = doc("c0023", "chore", "raft: R0020\n"),
+			[".trackers/z-nile/issues/c0023/acceptance/a.spec.luau"] = SPEC,
+			[".trackers/z-nile/issues/c0023/check.sh"] = HEAD
 				.. 'check "AC1: bad" lune run tests/run -- "$HERE/proofs/p.spec.luau"\nfinish\n',
-			["z-nile/.tracker/rafts/R0020/R0020.md"] = doc("R0020", "chore", "issues: [c0023]\n"),
-			["z-nile/.tracker/rafts/R0020/check.sh"] = HEAD .. 'check "RC1: ok" true\nfinish\n',
+			[".trackers/z-nile/rafts/R0020/R0020.md"] = doc("R0020", "chore", "issues: [c0023]\n"),
+			[".trackers/z-nile/rafts/R0020/check.sh"] = HEAD .. 'check "RC1: ok" true\nfinish\n',
 			-- c0024: clean check.sh (home-relative + hash-pinned proof)
-			["z-nile/.tracker/issues/c0024/c0024.md"] = doc("c0024", "chore", "raft: \n"),
-			["z-nile/.tracker/issues/c0024/acceptance/a.spec.luau"] = SPEC,
-			["z-nile/.tracker/issues/c0024/check.sh"] = HEAD
+			[".trackers/z-nile/issues/c0024/c0024.md"] = doc("c0024", "chore", "raft: \n"),
+			[".trackers/z-nile/issues/c0024/acceptance/a.spec.luau"] = SPEC,
+			[".trackers/z-nile/issues/c0024/check.sh"] = HEAD
 				.. 'check "AC1: ok" test -f engine/main.luau\n'
 				.. `check "AC2: pinned" bash -c '[[ $(git hash-object "$0/proofs/p.sh") == {SHA1} ]] && bash "$0/proofs/p.sh"' "$HERE"\n`
 				.. "finish\n",

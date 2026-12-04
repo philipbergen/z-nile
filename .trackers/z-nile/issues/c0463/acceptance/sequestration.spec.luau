@@ -64,7 +64,7 @@ return t.spec("c0463 static sequestration lint for branch-editable reads", funct
 	it("accepts merge-base immutability pins covering experiments/ (c0174 pattern)", function()
 		local mergeBasePinned = table.concat({
 			'check "AC1: patch" lune run "$HERE/experiments/folder-case.luau"',
-			'check "AC2: unchanged from merge base" bash -c \'base=$(git merge-base origin/main HEAD) && got=$(git diff --find-renames=100% --name-status "$base" -- "*/.tracker/**/c0174/experiments/**" | grep -v "^R100") && [[ -z $got ]]\'',
+			'check "AC2: unchanged from merge base" bash -c \'base=$(git merge-base origin/main HEAD) && got=$(git diff --find-renames=100% --name-status "$base" -- ".trackers/**/c0174/experiments/**" | grep -v "^R100") && [[ -z $got ]]\'',
 			"",
 		}, "\n")
 		t.expect(checkpaths.sequestrationProblems(mergeBasePinned)).toEqual({})

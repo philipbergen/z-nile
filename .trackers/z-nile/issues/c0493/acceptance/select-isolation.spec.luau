@@ -67,8 +67,8 @@ return t.spec("c0493 affected selects spec-isolation on non-sequestered spec cha
 			["z-nile/tests/lib/fence.luau"] = fs.readFile(`{TOP}/z-nile/tests/lib/fence.luau`),
 			["z-nile/tests/lib/schedule.luau"] = fs.readFile(`{TOP}/z-nile/tests/lib/schedule.luau`),
 			["z-nile/tests/lib/slow.luau"] = fs.readFile(`{TOP}/z-nile/tests/lib/slow.luau`),
-			["pickman/.tracker/issues/f0010/acceptance/seq.spec.luau"] = SPEC,
-			["z-nile/.tracker/issues/c0010/acceptance/seq.spec.luau"] = SPEC,
+			[".trackers/pickman/issues/f0010/acceptance/seq.spec.luau"] = SPEC,
+			[".trackers/z-nile/issues/c0010/acceptance/seq.spec.luau"] = SPEC,
 		})
 	end)
 
@@ -109,10 +109,10 @@ return t.spec("c0493 affected selects spec-isolation on non-sequestered spec cha
 		"AC4: does not select spec-isolation for sequestered specs or non-spec changes, and updates scope",
 		function()
 			-- Sequestered specs under project roots select nothing (d0297 preserved)
-			t.expect(affected({ "pickman/.tracker/issues/f0010/acceptance/seq.spec.luau" })).toEqual({})
-			t.expect(affected({ "z-nile/.tracker/issues/c0010/acceptance/seq.spec.luau" })).toEqual({})
+			t.expect(affected({ ".trackers/pickman/issues/f0010/acceptance/seq.spec.luau" })).toEqual({})
+			t.expect(affected({ ".trackers/z-nile/issues/c0010/acceptance/seq.spec.luau" })).toEqual({})
 			t.expect(
-				affected({ "--project", "z-nile", "pickman/.tracker/issues/f0010/acceptance/seq.spec.luau" })
+				affected({ "--project", "z-nile", ".trackers/pickman/issues/f0010/acceptance/seq.spec.luau" })
 			)
 				.toEqual({})
 

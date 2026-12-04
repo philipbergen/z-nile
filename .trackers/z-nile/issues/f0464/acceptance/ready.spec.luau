@@ -99,7 +99,7 @@ local function build(name: string, tickets: { [string]: string }): (trackerfix.F
 	local f = trackerfix.new(name, {
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 		["z-nile/projects.toml"] = PROJECTS,
-		["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+		["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
 		["pickman/src/untouched.luau"] = "--!strict\nreturn { untouched = true }\n",
 		["pickman/tests/unit/unrun.spec.luau"] = ALPHA_SPEC,
 		["pickman/tests/unit/unrun.watch.txt"] = "pickman/src/untouched.luau\n",
@@ -121,9 +121,9 @@ local function build(name: string, tickets: { [string]: string }): (trackerfix.F
 		process.exec("cp", { "-R", `{TOP}/{rel}`, `{f.main}/{rel}` })
 	end
 	for id, text in tickets do
-		write(f.main, `pickman/.tracker/issues/{id}/{id}.md`, text)
-		write(f.main, `pickman/.tracker/issues/{id}/check.sh`, CHECK)
-		write(f.main, `pickman/.tracker/issues/{id}/design-review-001.md`, APPROVED)
+		write(f.main, `.trackers/pickman/issues/{id}/{id}.md`, text)
+		write(f.main, `.trackers/pickman/issues/{id}/check.sh`, CHECK)
+		write(f.main, `.trackers/pickman/issues/{id}/design-review-001.md`, APPROVED)
 	end
 	seal.stamp(f.main, name)
 	git(f.main, { "add", "-A" })
@@ -180,23 +180,23 @@ return t.spec("f0464 ready <issue> readies a ticket alone, end to end", function
 			t.expect(has(said, "readied R")).toBe(true)
 			local sha, rid, body = readyCommit(f, "c0010")
 			local files = git(f.main, { "show", "--name-status", "--format=", sha })
-			t.expect(has(files, `A\tpickman/.tracker/rafts/active/{rid}/{rid}.md`)).toBe(true)
-			t.expect(has(files, `A\tpickman/.tracker/rafts/active/{rid}/check.sh`)).toBe(true)
-			t.expect(has(files, "pickman/.tracker/issues/active/c0010/c0010.md")).toBe(true)
+			t.expect(has(files, `A\t.trackers/pickman/rafts/active/{rid}/{rid}.md`)).toBe(true)
+			t.expect(has(files, `A\t.trackers/pickman/rafts/active/{rid}/check.sh`)).toBe(true)
+			t.expect(has(files, ".trackers/pickman/issues/active/c0010/c0010.md")).toBe(true)
 			for line in string.gmatch(files, "[^\n]+") do
-				t.expect(has(line, ".tracker/") or has(line, "z-nile/next")).toBe(true)
+				t.expect(has(line, ".trackers/") or has(line, "z-nile/next")).toBe(true)
 			end
 			t.expect(has(body, "Lands: approved")).toBe(true)
 			t.expect(has(body, "Light: true")).toBe(false)
 			t.expect(has(body, "On: ")).toBe(false)
-			local raftDoc = git(f.main, { "show", `{sha}:pickman/.tracker/rafts/active/{rid}/{rid}.md` })
+			local raftDoc = git(f.main, { "show", `{sha}:.trackers/pickman/rafts/active/{rid}/{rid}.md` })
 			t.expect(has(raftDoc, "single: true")).toBe(true)
 			t.expect(has(raftDoc, "issues: [c0010]")).toBe(true)
 			t.expect(has(raftDoc, "\nlight:")).toBe(false)
 			-- the Theme of a raft that is not light: words only that text has, and not the light text's
 			t.expect(has(raftDoc, "built and reviewed as any raft")).toBe(true)
 			t.expect(has(raftDoc, "no separate code review")).toBe(false)
-			local issueDoc = git(f.main, { "show", `{sha}:pickman/.tracker/issues/active/c0010/c0010.md` })
+			local issueDoc = git(f.main, { "show", `{sha}:.trackers/pickman/issues/active/c0010/c0010.md` })
 			t.expect(has(issueDoc, `raft: {rid}`)).toBe(true)
 			-- asking again regenerates the prompt and publishes nothing
 			local tip = git(f.main, { "rev-parse", "origin/main" })
@@ -226,7 +226,7 @@ return t.spec("f0464 ready <issue> readies a ticket alone, end to end", function
 			-- readied by the dispatcher: no Lands: approved (approval was asked at ready), not light
 			t.expect(has(body, "Lands: approved")).toBe(false)
 			t.expect(has(body, "Light: true")).toBe(false)
-			local raftDoc = git(f.main, { "show", `{sha}:pickman/.tracker/rafts/active/{rid}/{rid}.md` })
+			local raftDoc = git(f.main, { "show", `{sha}:.trackers/pickman/rafts/active/{rid}/{rid}.md` })
 			t.expect(has(raftDoc, "single: true")).toBe(true)
 			t.expect(has(raftDoc, "\nlight:")).toBe(false)
 		end
@@ -249,7 +249,7 @@ return t.spec("f0464 ready <issue> readies a ticket alone, end to end", function
 			ok(f, wt, env, { "start", base })
 			write(
 				wt,
-				`pickman/.tracker/rafts/active/{base}/check.sh`,
+				`.trackers/pickman/rafts/active/{base}/check.sh`,
 				'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 					.. `check "RC0: the module exists" test -f "$ZN_ROOT/pickman/src/alpha.luau"\nfinish\n`
 			)
@@ -289,7 +289,7 @@ return t.spec("f0464 ready <issue> readies a ticket alone, end to end", function
 			t.expect(rid ~= base).toBe(true)
 			t.expect(has(body, `On: {base}`)).toBe(true)
 			t.expect(has(body, "Light: true")).toBe(false)
-			local raftDoc = git(f.main, { "show", `{sha}:pickman/.tracker/rafts/active/{rid}/{rid}.md` })
+			local raftDoc = git(f.main, { "show", `{sha}:.trackers/pickman/rafts/active/{rid}/{rid}.md` })
 			t.expect(has(raftDoc, "\nlight:")).toBe(false)
 			t.expect(has(raftDoc, "issues: [c0031]")).toBe(true)
 		end

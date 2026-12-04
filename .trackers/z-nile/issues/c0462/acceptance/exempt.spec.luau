@@ -43,7 +43,7 @@ return t.spec("c0462 the exempt list", function(it)
 			t.assert(list ~= nil, "list did not parse")
 			local l = list :: { [string]: true }
 			t.expect(vacuous.exempt(l, "tests/acceptance/c0117/docs.spec.luau")).toBe(true)
-			t.expect(vacuous.exempt(l, "z-nile/.tracker/issues/active/c0117/acceptance/docs.spec.luau"))
+			t.expect(vacuous.exempt(l, ".trackers/z-nile/issues/active/c0117/acceptance/docs.spec.luau"))
 				.toBe(true)
 		end
 	)

@@ -72,7 +72,7 @@ return t.spec("autospend", function(it)
 		end
 	)
 	it("AC1: a design-review the dispatcher filed (named in its trail) is not written again", function()
-		local trail = autospend.filedLine("z-nile/.tracker/issues/c0466", "design-review-001.md") .. "\n"
+		local trail = autospend.filedLine(".trackers/z-nile/issues/c0466", "design-review-001.md") .. "\n"
 		t.expect(autospend.dispatchFiled(trail, "design-review-001")).toBe(true)
 		t.expect(autospend.dispatchFiled(trail, "design-review-002")).toBe(false)
 		t.expect(autospend.dispatchFiled("", "design-review-001")).toBe(false)
