@@ -22,11 +22,12 @@ local DESTINATIONS: { [string]: string } = {
 	["z-design/reasoned-rows-claim-testable-reasons"] = "graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
 	["zz-arch/one-reader-per-format"] = "graduated: z-nile/skills/zz-arch/SKILL.md ## Rules",
 	["zz-arch/guard-no-is-explicit"] = "graduated: z-nile/skills/zz-arch/SKILL.md ## Rules",
+	["zz-test/narrowing-pins-the-whole-file"] = "graduated: z-nile/skills/zz-test/SKILL.md ## Spec layout",
 	["zz-test/refusals-tested-on-both-sides"] = "graduated: z-nile/skills/zz-test/SKILL.md ## Spec layout",
 	["z-design/required-steps-on-every-path"] = "graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
-	["z-design/results-land-on-every-path"] = "graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
 	["z-design/specify-every-named-artifact"] = "graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
-	-- Boundary fallbacks (#21-#22 at prep) in case citations shift by 1-2 items before execution:
+	-- Boundary fallbacks (#21-#23 at 2026-12-04 re-prep) in case citations shift by 1-2 items before execution:
+	["z-design/results-land-on-every-path"] = "graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
 	["zz-test/pin-fail-safes-where-they-act"] = "graduated: z-nile/skills/zz-test/SKILL.md ## Spec layout",
 	["z-design/accepted-risks-checked-and-decided"] = "graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
 }

@@ -250,7 +250,7 @@ return t.spec("c0456 fold-lib rules", function(it)
 					BASE_SKILLS,
 					headSkills,
 					addedRows,
-					{ "z-nile/.tracker/rafts/active/R0999/harvest.md" },
+					{ ".trackers/z-nile/rafts/active/R0999/harvest.md" },
 					{ "c0456", "R0999" }
 				)
 			).toEqual({})
@@ -283,7 +283,7 @@ return t.spec("c0456 fold-lib rules", function(it)
 				BASE_SKILLS,
 				headSkills,
 				addedRows,
-				{ "z-nile/.tracker/issues/done/c0001/harvest.md" },
+				{ ".trackers/z-nile/issues/done/c0001/harvest.md" },
 				{ "c0456", "R0999" }
 			)
 			t.expect(#pHarvest > 0).toBe(true)

@@ -15,7 +15,7 @@ local EXCLUDED = {
 }
 
 local legacy: { [string]: boolean } = {}
-local legacyPath = "z-nile/.tracker/issues/active/c0455/experiments/legacy-ids.txt"
+local legacyPath = "z-nile/skills/legacy-lessons.txt"
 if fs.isFile(legacyPath) then
 	for _, line in string.split(fs.readFile(legacyPath), "\n") do
 		if line ~= "" then

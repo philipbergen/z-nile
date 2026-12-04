@@ -75,6 +75,9 @@ if mode == "--lessons" then
 	end
 	fs.writeDir(dest)
 	local paths: { string } = { "z-nile/projects.toml" }
+	if run("git", { "ls-tree", "-d", "--name-only", base, ".trackers" }, top) ~= "" then
+		table.insert(paths, ".trackers")
+	end
 	for _, dir in string.split(run("git", { "ls-tree", "-d", "--name-only", base }, top), "\n") do
 		for _, sub in { ".tracker", "skills" } do
 			if
@@ -106,7 +109,7 @@ if mode == "--lessons" then
 	local rawDeleted = run("git", { "diff", "--name-only", "--no-renames", "--diff-filter=D", base }, top)
 	for path in string.gmatch(rawDeleted, "[^\n]+") do
 		local skillDir, slug = string.match(path, "^(.-)/lessons/([^/]+)%.md$")
-		if skillDir and slug and not string.match(path, "%.tracker/") then
+		if skillDir and slug and not string.match(path, "%.trackers?/") then
 			table.insert(deletedIds, `{string.match(skillDir, "([^/]+)$")}/{slug}`)
 		end
 	end
@@ -162,6 +165,9 @@ else
 	local exemptItems = { "c0456" }
 	for _, rel in
 		{
+			".trackers/z-nile/issues/c0456/c0456.md",
+			".trackers/z-nile/issues/active/c0456/c0456.md",
+			".trackers/z-nile/issues/done/c0456/c0456.md",
 			"z-nile/.tracker/issues/c0456/c0456.md",
 			"z-nile/.tracker/issues/active/c0456/c0456.md",
 			"z-nile/.tracker/issues/done/c0456/c0456.md",

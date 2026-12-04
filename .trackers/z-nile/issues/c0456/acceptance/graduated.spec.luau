@@ -184,7 +184,7 @@ return t.spec("c0456 top lessons folded into skills", function(it)
 				t.expect(fs.isFile(lessonPath)).toBe(false)
 			end
 
-			-- Durable floor: feature.md (7 -> 14), chore.md (7 -> 11) and zz-test's Spec layout section (7 -> 11)
+			-- Durable floor: feature.md (7 -> 13), chore.md (7 -> 11) and zz-test's Spec layout section (7 -> 12)
 			local function countBulletsIn(text: string): number
 				local n = 0
 				for _, line in splitLines(text) do
