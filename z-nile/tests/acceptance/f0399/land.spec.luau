@@ -205,11 +205,12 @@ local function setupA()
 		seed[`{ROOT}/rafts/{id}/check.sh`] = CHECK
 	end
 	itemFiles(seed, "c0010", issue("c0010", "R0010", "## Design\none\n"))
-	itemFiles(seed, "c0020", issue("c0020", "R0010", ""))
+	-- c0502 override: narrow unapproved and guess-changed ready fixture tickets to risk: easy
+	itemFiles(seed, "c0020", issue("c0020", "R0010", "", "risk: easy\n"))
 	itemFiles(seed, "c0025", issue("c0025", "R0010", "## Design\none\n"))
-	itemFiles(seed, "c0030", issue("c0030", "R0020", ""))
+	itemFiles(seed, "c0030", issue("c0030", "R0020", "", "risk: easy\n"))
 	itemFiles(seed, "c0040", issue("c0040", "R0050", "## Design\none\n"))
-	itemFiles(seed, "c0045", issue("c0045", "R0050", ""))
+	itemFiles(seed, "c0045", issue("c0045", "R0050", "", "risk: easy\n"))
 	itemFiles(seed, "c0050", issue("c0050", "", ""))
 	itemFiles(seed, "c0060", issue("c0060", "R0040", ""))
 	itemFiles(seed, "c0070", issue("c0070", "R0040", "## Design\none\n"))
@@ -633,7 +634,8 @@ return t.spec("f0399: guesses, approval at the landing, and the picks for an iss
 		setUpB = true
 		local seed = seedBase()
 		withReview(seed, "c0080", issue("c0080", "R0080", "") .. opened("G1"), ONE)
-		withReview(seed, "c0081", issue("c0081", "R0081", "") .. opened("G7"), ONE)
+		-- c0502 override: c0081 is unapproved at seed (Guessed bullet); risk: easy lets ready reach the guessed check
+		withReview(seed, "c0081", issue("c0081", "R0081", "", "risk: easy\n") .. opened("G7"), ONE)
 		itemFiles(seed, "c0082", issue("c0082", "R0082", ""))
 		for _, row in { { "R0080", "c0080" }, { "R0081", "c0081" } } do
 			seed[`{ROOT}/rafts/{row[1]}/{row[1]}.md`] = raftDoc(row[1], row[2])
@@ -732,7 +734,8 @@ return t.spec("f0399: guesses, approval at the landing, and the picks for an iss
 
 			-- a prepared, sized issue in no raft comes before the issue to design
 			trackerfix.elsewhere(fc, {
-				[`{ROOT}/issues/c0110/c0110.md`] = issue("c0110", "", "", "size: 300\n"),
+				-- c0502 override: c0110 is unapproved; risk: easy keeps prepared c0110 pickable ahead of draft c0100
+				[`{ROOT}/issues/c0110/c0110.md`] = issue("c0110", "", "", "size: 300\nrisk: easy\n"),
 				[`{ROOT}/issues/c0110/check.sh`] = CHECK,
 			}, "a prepared issue")
 			git(fc.main, { "pull", "-q", "--ff-only", "origin", "main" })

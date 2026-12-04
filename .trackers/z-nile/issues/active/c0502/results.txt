@@ -1,0 +1,43 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/f0399/docs.spec.luau
+	z-work has Guess mode, the new actions, and no rule against guessing a human decision
+	z-design and z-raft have Guess mode before Headless
+	z-ready, zz-execute and zz-review say where approval is asked and that guesses are read
+	zz-rules lists guess and guesses, the ready commit's trailers and where approval is checked
+	AGENTS.md and the README say the worker designs and rafts on recorded guesses
+	the four Headless sections are identical and still forbid guessing a ruling
+z-nile/tests/acceptance/f0399/land.spec.luau
+	guess writes guesses.md, numbers the next one, commits nothing, and refuses the main checkout, a bad step and an empty field
+	guesses prints each member's guesses with its approval state, and --check fails on a malformed file
+	approve --publish publishes an approval of a backlog issue that has guesses
+	ready accepts a raft with an unapproved member and records Lands: approved in its ready commit, leaving the raft document as it was
+	ready under ZN_DISPATCH refuses a member with no approval and records nothing
+	ready refuses an approved member whose design changed and accepts one whose guesses alone changed
+	finish on a lands raft goes on and names the unapproved member
+	done on a lands raft lands nothing and names every member whose approval does not hold
+	a design edited on the layer after its approval makes done wait, naming design
+	a pushed guess that is removed is refused by finish and done
+	approve for an active issue runs only on the top layer and pushes it, the layer is still finished, and a later guess makes done wait again, naming guesses
+	done lands the raft once every approval holds, with approval.md and guesses.md in done/
+	a raft whose ready commit has no Lands: trailer finishes and lands by today's approval rule
+	a Guessed bullet passes status prepared, ready and approve, and still stops status preparing
+	a Guessed line naming no guess, or one that does not exist, is refused by status prepared and by ready
+	work next reads the issue facts: draft for a challenged issue, rafting for a prepared one, and wait for a built raft that is not approved
+	work next records the session that carries an item, and an unnamed call from another session does not resume it
+	the usage text lists guess, guesses, ready --on and the issue id for work
+z-nile/tests/acceptance/f0464/single.spec.luau
+	AC1: a prepared normal or risky ticket in no raft whose depends_on landed is readied, not light
+	AC1: light stays limited to what light.luau accepts
+	AC1: what ready refuses stays refused, for every level
+	AC1: under ./zn dispatch every member needs an approval that holds
+	AC1: --on takes the base raft's members as done, and a ticket built on it is never light
+	AC1: the claim commit's message carries the trailers for how it was readied
+z-nile/tests/acceptance/f0472/guards.spec.luau
+	AC4a: refuses main checkout, plain-stopped raft, active source, backlog target, and self-salvage
+	AC4b: on cherry-pick conflict in layer 2, keeps layer 1 pushed and rolls back layer 2 cleanly
+	AC4c: on failing check.sh in layer 2, keeps layer 1 pushed and rolls back layer 2 cleanly

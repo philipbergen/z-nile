@@ -216,6 +216,8 @@ return t.spec("f0472 salvage guards and rollback", function(it)
 			write(wtB, ".trackers/pickman/issues/c0020/check.sh", issueCheck("c0020"))
 			write(wtB, ".trackers/pickman/rafts/R0052/R0052.md", raftDoc("R0052", { "c0020" }))
 			write(wtB, ".trackers/pickman/rafts/R0052/check.sh", RAFT_CHECK)
+			-- c0502 override: approve c0020 (risk: normal) so ready R0052 succeeds during salvage guard setup
+			seal.stamp(wtB, "f0472-guards-refusals")
 			git(wtB, { "add", "-A" })
 			git(wtB, { "commit", "-qm", "tracker: raft R0052" })
 			git(wtB, { "push", "-q", "origin", "HEAD:main" })
