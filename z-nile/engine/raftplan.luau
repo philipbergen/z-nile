@@ -1,6 +1,7 @@
 --!strict
--- z-raft's no-argument policy (c0116): which prepared, raftless issues go into which raft. Pure: the caller reads the
--- tree and hands over plain records, so the same backlog always gives the same plan, whatever order it is read in.
+-- z-raft's grouping policy (c0116; no CLI's default since f0464, when `./zn raft-plan` stopped grouping by default and
+-- `./zn ready <issue>` readies each ticket alone). Pure: the caller reads the tree and hands over plain records, so the
+-- same backlog always gives the same plan, whatever order it is read in.
 --   * one type per raft, one project per raft, backlog only: a raft that is not prepared in the backlog (new,
 --     preparing, active, done) is never folded into, and a `single: true` raft never takes another issue;
 --   * defects fold into the lowest open prepared defect raft that still fits under the cap, chores the same way;

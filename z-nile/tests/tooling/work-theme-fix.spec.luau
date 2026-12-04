@@ -125,10 +125,10 @@ return t.spec(
 			"the journey: rafting, ready, building, then approval, and never none while the theme has an open unit",
 			function()
 				local theme = "worker"
-				-- 1 the ticket is rafted
+				-- 1 the ticket is readied alone
 				local one =
 					work.decide({ tributary = theme, rafts = {}, issues = { workerPrepared("c0030") } })
-				t.expect(one.action).toBe("rafting")
+				t.expect(one.action).toBe("ready")
 				-- 2 it is in a raft with no tributary line: the raft is readied
 				local two = work.decide({
 					tributary = theme,

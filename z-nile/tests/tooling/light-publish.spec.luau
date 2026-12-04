@@ -285,8 +285,10 @@ return t.spec("f0420 step 3: the publish guard's one exception, the light path's
 			broken({ noRaftDoc = true }, "R0101 is not added by this publish at")
 			broken({ raft = { single = "false" } }, "R0101 is not single: true")
 			broken({ raft = { single = "" } }, "R0101 is not single: true")
-			broken({ raft = { light = "false" } }, "R0101 does not say light: true")
-			broken({ raft = { light = "" } }, "R0101 does not say light: true")
+			broken(
+				{ raft = { light = "false" } },
+				"R0101's light: is false: a single raft ready makes says light: true or has no light: line"
+			)
 			broken({ raft = { issues = "[c0014, c0015]" } }, "must list exactly [c0014] in issues:")
 			broken({ raft = { issues = "[c0015]" } }, "must list exactly [c0014] in issues:")
 			broken(
@@ -294,6 +296,14 @@ return t.spec("f0420 step 3: the publish guard's one exception, the light path's
 				"must carry the same status: claim stamp as c0014"
 			)
 			broken({ noCheck = true }, "R0101's check.sh is not added with it")
+			-- f0464: a single raft with no light: line is accepted
+			local plain = attempt({
+				ticket = "c0017",
+				raftId = "R0109",
+				raft = { issues = "[c0017]", light = "" },
+			})
+			t.expect(plain.ok).toBe(true)
+			git(work, { "pull", "-q", "origin", "main" })
 		end
 	)
 

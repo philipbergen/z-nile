@@ -1,28 +1,21 @@
 ---
 name: z-raft
-description: The bundle stage - group prepared issues into rafts (bundles of tickets delivered together) - with no argument by the fixed policy (`./zn raft-plan`), with arguments as asked (new raft, fold, recombine) - write each raft's Theme, Order and interfaces, run its short coherence review when it groups several issues, and land the rafting PR. Use for "raft these", "z-raft", "group the prepared issues", "recombine R0010 R0020".
+description: The bundle stage - group prepared issues into rafts (bundles of tickets delivered together) only from the members a person names (new raft, fold, recombine; with no argument there is no default raft and `./zn ready <issue>` readies each ticket alone, f0464) - write each raft's Theme, Order and interfaces, run its short coherence review when it groups several issues, and land the rafting PR. Use for "raft these", "z-raft", "group the prepared issues", "recombine R0010 R0020".
 ---
 
 # Bundling (rafting): the bundle stage
 
-A raft is what `z-ready` hands out and `z-code` delivers as one PR. `z-design` designs one issue at a time and stops at a prepared issue with no raft; this skill groups prepared issues into rafts. Read the zz-rules skill first (Sync and claim, **Rafting**).
+A raft is what `z-ready` hands out and `z-code` delivers as one PR. `z-design` designs one issue at a time and stops at a prepared issue with no raft, which `./zn ready <issue>` readies alone, in a single raft it makes in its claim commit (f0464); this skill makes a raft of two or more issues, only from the members a person names. Read the zz-rules skill first (Sync and claim, **Rafting**).
 
 **The lock.** An issue's raft is its own `raft:` line. This skill writes it in its worktree, and the rafting PR carries it, so two PRs that raft the same issue edit the same line and the second cannot merge cleanly. The published claim (`preparing-…`) stamps the raft only: a prepared issue is never restamped.
 
 ## 1. Plan
 Work in a rafting worktree: `cd "$(./zn worktree raft-<slug>)"` (any short slug, for example `raft-backlog`), then `./zn sync`.
-- **No argument**: run `./zn raft-plan`. It prints the plan as commands, one per line, and `skip <id>: <why>` for an issue it can't place. The policy is fixed and needs no judgement:
-  - one type per raft and one project per raft; a raft that is not prepared in the backlog (new, being prepared, active or done) is never pulled in, and a `single: true` raft never takes another issue;
-  - defects fold into one open prepared defect raft (the lowest id that still fits), and chores fold the same way;
-  - features group only when they share a surface: a Touched path of one overlaps a Touched path of another (or of an open feature raft's member), taken as connected groups; an issue with no Touched modules shares nothing;
-  - a raft that would pass about 1,500 changed lines (the sum of its members' `size:`) starts another; an issue estimated over that is a raft by itself and is never split;
-  - an open raft with a member that has no `size:` takes nothing, because the cap can't be kept: the plan prints `skip <R-id>: <member> has no size:, …` and opens another raft instead (with an argument you may still `fold` into it);
-  - a `solo: true` issue is always a raft by itself (it records a user decision, such as sequenced rafts), and nothing is ever folded into a raft that holds one;
-  - an issue with no `size:` is skipped and named: send it back to z-design.
-- **With arguments, it does what was asked**: which issues and rafts are grouped is the caller's choice, overriding the fold and surface rules and the cap. The tracker's rules always hold, because the commands enforce them: one type, backlog only, one project, and solo issues alone. So `z-raft c0001 c0002` is `./zn new raft <type> <slug> c0001 c0002 --project <name>`, `z-raft R0010 c0003` is `./zn fold R0010 c0003`, and `z-raft recombine R0010 R0020 [<issue>…]` is `./zn recombine R0010 R0020 [<issue>…]`.
+- **No argument**: there is no default raft (f0464). `./zn raft-plan` prints one `skip <id>:` line for each prepared issue in no raft, naming `./zn ready <id>`, and runs nothing, even with `--apply`; neither `./zn work` nor `./zn dispatch` starts a rafting step, so by default each ticket is delivered on its own branch and pull request in `depends_on` order.
+- **With arguments, it does what was asked**: which issues and rafts are grouped is the caller's choice. The tracker's rules always hold, because the commands enforce them: one type, backlog only, one project, and solo issues alone. So `z-raft c0001 c0002` is `./zn new raft <type> <slug> c0001 c0002 --project <name>`, `z-raft R0010 c0003` is `./zn fold R0010 c0003`, and `z-raft recombine R0010 R0020 [<issue>…]` is `./zn recombine R0010 R0020 [<issue>…]`. A raft of two or more issues still needs its rafting pull request and its coherence review (§4) before `./zn ready` accepts it.
 
 ## 2. Claim and group
-Run the plan's commands in order (`./zn raft-plan --apply` runs them all), or the ones the arguments name:
+Run the commands the arguments name:
 - `./zn new raft <type> <slug> <ids…> [--single] --project <name>` makes a raft of prepared issues: it publishes the raft with a fresh `preparing-…` stamp, leaves the issues' status as it is, and writes their `raft:` here.
 - `./zn fold <R-id> <ids…>` claims a prepared raft (its status only, published) and writes the issues' `raft:` and the raft's `issues:` here.
 - `./zn unfold <R-id> <ids…>` takes members out of a raft (claiming it as `fold` does): their `raft:` is emptied and they leave `issues:`. It is how a member goes back to z-design, during a rafting or after it landed. When `<R-id>` is retired or missing (audit's `dead-raft` error), `unfold` claims nothing and only clears the members' `raft:`; it refuses a member in `active/` (give it back first with `./zn stop <id>`).
@@ -59,7 +52,7 @@ The rafts and their members, the plan's skips, the coherence findings and what c
 Guess mode is z-work's (z-work skill, Guess mode): a `rafting` pick, not under `./zn dispatch`.
 - A coherence review's open bullet (step 4) is answered with `./zn guess <member> --step raft` and a `Guessed (agent, YYYY-MM-DD): <member> G<n>` line, not left for the person.
 - Step 5: merge your own green rafting pull request. A `fix` pick repairs the raft it names the same way.
-- The policy: an issue that depends on a prepared issue goes into the raft of what it depends on (`./zn raft-plan` does this), so a ticket and what it needs land together.
+- A ticket that depends on another is not put in its raft: it is readied alone once that one has landed, or with `./zn ready <id> --on <R-id>` on the finished raft that delivers it.
 
 ## Headless (under `./zn dispatch`)
 When `ZN_DISPATCH=1` is set you run headless and unattended, with the agent's own GitHub credential, and nobody answers a question. Never decide what you would ask the user, and never guess a ruling. A scope change or a missing credential: write the questions to `$ZN_DISPATCH_DIR/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. The dispatcher stops the chain there until the user answers and runs `./zn dispatch retry <id>`. A refutation or an unclosed high is written under `## Open to the human` in the item's document and you stop without ruling on it: the dispatcher stops the chain on that unruled list until the user rules in the document and runs `./zn dispatch retry <id>`. `./zn land`, `status`, `spend` and every other `./zn` command that publishes tracker state are allowed: the dispatcher pushes that tracker state to `main` for you. Never `git push` to `main` and never merge a pull request: the dispatcher merges at its gates, your credential can't, and `z-nile/bin/git` and `gh` refuse. Record your spend as this skill says. Do not pass `--time` or `--tokens`: the dispatcher records the session's wall, CPU, tokens and model. Start every review with `./zn dispatch zz-review <id> --mode <design|raft|final>` (zz-rules skill, Dispatch), and give that one command a two-hour timeout (in Claude Code, the Bash tool's `timeout` of 7200000 ms): a review takes minutes, and the dispatcher keeps it alive by its heartbeat.

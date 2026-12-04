@@ -61,7 +61,7 @@ usage: ./zn <command> ...
                                                 keeper; retire the other when it ends up empty (z-raft)
   release <R-id> [--force]                      give back a rafting claim: what carries its stamp goes back to
                                                 prepared (design ready) or new (z-raft)
-  raft-plan [--apply]                           print z-raft's plan for every prepared, raftless issue (--apply runs it)
+  raft-plan [--apply]                           no default raft (f0464): names ./zn ready <id> for each prepared, raftless issue
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
                                                 (--carry: edit this tree only, landed by the branch's pull request)
@@ -4700,9 +4700,9 @@ function cmd.workstreams(pos: { string })
 	print(text)
 end
 
--- `raft-plan [--apply]` (c0116, z-raft with no argument): prints the plan for every prepared, raftless issue as the
--- commands that carry it out, one per line (`./zn fold …`, `./zn new raft …`), and `skip <id>: <why>` for an issue it
--- cannot place. Read-only; `--apply` runs the commands in this worktree, in order. The policy is raftplan.plan's.
+-- `raft-plan [--apply]` (f0464): plans no raft by default; prints one `skip <id>:` line naming `./zn ready <id>` for
+-- every prepared, design: ready, raftless issue in the backlog (in id order), and `--apply` (still refused in the
+-- main checkout) runs nothing. A raft of several is made only from members a person names (z-raft <ids>).
 cmd["raft-plan"] = function(pos: { string }, opts: { [string]: { string } })
 	if #pos > 0 then
 		fail("usage: raft-plan [--apply]")
@@ -4710,68 +4710,27 @@ cmd["raft-plan"] = function(pos: { string }, opts: { [string]: { string } })
 	if opts["--apply"] then
 		refuseInMainCheckout("raft-plan --apply")
 	end
-	local issues: { raftplan.Issue } = {}
-	local slugOf: { [string]: string } = {}
+	local ids: { string } = {}
 	for _, it in store.all("issue") do
 		local front = frontOf(fs.readFile(it.doc))
-		slugOf[it.id] = it.slug
-		table.insert(issues, {
-			id = it.id,
-			type = store.typeOf(it),
-			root = it.root,
-			state = it.state,
-			status = statusLib.effective(front, it.state),
-			design = front.design,
-			raft = front.raft or "",
-			size = raftplan.parseSize(front.size),
-			solo = front.solo == "true",
-			touched = touchedModules(it),
-			deps = store.idList(front.depends_on),
-		})
-	end
-	local rafts: { raftplan.Raft } = {}
-	for _, r in store.all("raft") do
-		local front = frontOf(fs.readFile(r.doc))
-		local members: { string } = {}
-		for _, m in store.members(r.id) do
-			table.insert(members, m.id)
+		local status = statusLib.effective(front, it.state)
+		if
+			it.state == "backlog"
+			and status == "prepared"
+			and front.design == "ready"
+			and (front.raft or "") == ""
+		then
+			table.insert(ids, it.id)
 		end
-		table.insert(rafts, {
-			id = r.id,
-			type = store.typeOf(r),
-			root = r.root,
-			state = r.state,
-			status = statusLib.effective(front, r.state),
-			single = front.single == "true",
-			members = members,
-		})
 	end
-	local ops, skips = raftplan.plan(issues, rafts)
-	-- since c0115 a new raft names its project: every command is built, and a root no project holds refused, before
-	-- anything is printed or run (design review 006 F1)
-	local reg = projects.load()
-	local runs, why = raftplan.commands(ops, slugOf, function(root: string): string?
-		local project = projects.projectOf(reg, root)
-		return if project then project.name else nil
-	end)
-	if not runs then
-		fail(why :: string)
+	table.sort(ids)
+	for _, id in ids do
+		print(
+			`skip {id}: no default raft (f0464): ./zn ready {id} readies it alone; a raft of several is made only from members a person names (z-raft <ids>)`
+		)
 	end
-	for _, args in runs :: { { string } } do
-		print(`./zn {table.concat(args, " ")}`)
-	end
-	for _, sk in skips do
-		print(`skip {sk.id}: {sk.reason}`)
-	end
-	if #ops == 0 and #skips == 0 then
+	if #ids == 0 then
 		print("raft-plan: nothing to raft (no prepared issue without a raft)")
-	end
-	if opts["--apply"] then
-		for _, args in runs :: { { string } } do
-			local rest = table.move(args, 2, #args, 1, {})
-			local p, o = flags(rest);
-			(cmd :: any)[args[1]](p, o)
-		end
 	end
 end
 
@@ -5625,7 +5584,7 @@ function cmd.done(pos: { string })
 		end
 		table.sort(named)
 		fail(
-			`{raft.id}: a final review raised {table.concat(named, ", ")}: nothing lands. Run ./zn stop {raft.id} (it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft), then z-design in full for each raised ticket (every section, acceptance specs, experiments and size; a design review only for a risky ticket), z-raft and ready.`
+			`{raft.id}: a final review raised {table.concat(named, ", ")}: nothing lands. Run ./zn stop {raft.id} (it empties the raft and gives it back to the backlog, publishes each raised risk: and sets each raised ticket back to design: draft; the other members stay prepared with no raft), then z-design in full for each raised ticket (every section, acceptance specs, experiments and size; a design review only for a risky ticket), then ./zn ready <id> (it readies the ticket alone).`
 		)
 	end
 	local problem = reviewProblem(raft)
@@ -7142,34 +7101,32 @@ function cmd.ready(pos: { string }, opts: { [string]: { string } })
 	end
 	local target = store.get(pos[1] or fail("usage: ready <R-id|issue-id> [--on <R-id>]"))
 	local raft = target
-	-- f0420 step 3: an easy ticket in no raft takes the light path: ready makes its single raft in the claim commit.
-	-- What "light" means is light.luau's (the one rule); here only the reading of the ticket.
-	local lightId: string? = nil
+	-- f0464 (generalising f0420 step 3): any prepared ticket in no raft is readied alone: ready makes its single raft
+	-- in the same claim commit. `light: true` stays limited to what `light.luau` accepts; `--on <R>` (outside dispatch)
+	-- builds it on the finished raft that delivers its unmet dependencies.
+	local singleId: string? = nil
 	local lightready = require("./lightready")
-	local function lightWhyOf(item: store.Item): string?
+	local function singleOf(item: store.Item, onMembers: { string }?): lightready.Check
 		-- the one decision (lightready.check), made on origin/main as the walk makes it
 		sh.run("git", { "fetch", "-q", "origin", "main" })
 		local paths, read = lightready.originView()
-		return lightready.check(item.id, paths, read).why
+		return lightready.check(item.id, paths, read, { onMembers = onMembers, dispatched = dispatched })
 	end
 	if target.kind == "issue" then
 		local raftId = store.readFront(target.doc).raft
 		if not raftId or raftId == "" then
-			local why = lightWhyOf(target)
-			if why then
-				fail(
-					`{target.id} has no raft: z-raft makes one (./zn raft-plan). It does not take the light path: {why}`
-				)
+			if not onId then
+				local check = singleOf(target, nil)
+				if check.why then
+					fail(`ready: {target.id} has no raft, and ready does not ready it alone: {check.why}`)
+				end
 			end
-			if onId or dispatched then
-				fail("the light path (ready <issue>) takes no --on and is not for ./zn dispatch")
-			end
-			lightId = target.id
+			singleId = target.id
 		else
 			raft = store.get(raftId)
 		end
 	end
-	if raft.kind ~= "raft" and not lightId then
+	if raft.kind ~= "raft" and not singleId then
 		fail(`{raft.id} is not a raft`)
 	end
 	mainCheckoutGuards("ready")
@@ -7178,15 +7135,18 @@ function cmd.ready(pos: { string }, opts: { [string]: { string } })
 		fail(`ready: cannot fast-forward the main checkout: {pulled}`)
 	end
 	local readiedNow = false
-	if lightId then
-		-- judged again on the tree just pulled, then published as ONE tracker-only commit: the raft's folder is
-		-- created in active/ and the ticket moves beside it, stamped with the same claim, raft: line written
-		local issue = store.get(lightId)
-		local why = lightWhyOf(issue)
-		if why then
-			fail(`ready: {issue.id} does not take the light path: {why}`)
+	if singleId then
+		-- judged again on the tree just pulled (after readyOnMembers when --on was given), then published as ONE
+		-- tracker-only commit: the raft's folder is created in active/ and the ticket moves beside it, stamped with
+		-- the same claim, raft: line written
+		local issue = store.get(singleId)
+		local onMembers: { string }? = if onId then f0399.readyOnMembers(issue, { issue }, onId) else nil
+		local check = singleOf(issue, onMembers)
+		if check.why then
+			fail(`ready: {issue.id} has no raft, and ready does not ready it alone: {check.why}`)
 		end
 		local chosen = ""
+		local isLight = false
 		local claim = claimStamp()
 		refuseStale()
 		local lr = published(publish.commit(".", function(paths, read, _roots, counter)
@@ -7197,10 +7157,12 @@ function cmd.ready(pos: { string }, opts: { [string]: { string } })
 			end
 			local front = frontOf(text)
 			-- the one decision ready makes, on the snapshot this publish is built from (lightready.check)
-			local verdict = lightready.check(issue.id, paths, read)
+			local verdict =
+				lightready.check(issue.id, paths, read, { onMembers = onMembers, dispatched = dispatched })
 			if verdict.why then
-				return `{issue.id} does not take the light path on origin/main: {verdict.why}`
+				return `{issue.id} has no raft, and ready does not ready it alone on origin/main: {verdict.why}`
 			end
+			isLight = verdict.light == true
 			local _, _, root = publish.itemPath(doc)
 			local known = idsOf(paths, "raft")
 			for _, other in store.all("raft") do
@@ -7244,14 +7206,13 @@ function cmd.ready(pos: { string }, opts: { [string]: { string } })
 				PROJECT = projectNameOf(root :: string),
 			}
 			local rdoc = withFront(
-				withFront(
-					withFront(render(`{TEMPLATES}/raft/doc.md`, vars), "status", claim),
-					"design",
-					"ready"
-				),
-				"light",
-				"true"
+				withFront(render(`{TEMPLATES}/raft/doc.md`, vars), "status", claim),
+				"design",
+				"ready"
 			)
+			if isLight then
+				rdoc = withFront(rdoc, "light", "true")
+			end
 			if front.tributary and front.tributary ~= "" then
 				rdoc = withFront(rdoc, "tributary", front.tributary) -- f0420: the single raft carries its ticket's tributary
 			end
@@ -7262,7 +7223,9 @@ function cmd.ready(pos: { string }, opts: { [string]: { string } })
 			end
 			fill(
 				"Theme",
-				`The light path: {issue.id} is one easy ticket in no raft, so ready made this single raft for it in its claim commit (f0420). There is no rafting step: the final review is its one review, as for every raft.`
+				if isLight
+					then `The light path: {issue.id} is one easy ticket in no raft, so ready made this single raft for it in its claim commit (f0420). There is no rafting step: the final review is its one review, as for every raft.`
+					else `{issue.id} is one ticket in no raft, so ready made this single raft for it in its claim commit (f0464). There is no rafting step: it is built and reviewed as any raft, on its own branch and pull request.`
 			)
 			fill("Order & dependencies", issue.id)
 			table.insert(changes, { path = `{dirs[chosen]}/{chosen}.md`, content = rdoc })
@@ -7276,7 +7239,11 @@ function cmd.ready(pos: { string }, opts: { [string]: { string } })
 			end
 			return changes
 		end, function()
-			return `tracker: ready {chosen} {issue.id}\n\nLands: approved\nLight: true`
+			return lightready.claimMessage(chosen, issue.id, {
+				dispatched = dispatched,
+				on = onId,
+				light = isLight,
+			})
 		end, nil, { lightClaim = true }))
 		if not lr.ok then
 			fail(`ready: {lr.reason}`)
@@ -7519,8 +7486,8 @@ function cmd.stop(pos: { string })
 	if raft.state == "active" and raised ~= nil and next(raised) ~= nil then
 		-- c0435, c0458: a final review raised tickets. One published move gives the raft back emptied (it holds no ticket
 		-- now): each raised ticket gets its risk: raised, design: draft and an empty raft:, and every other member stays
-		-- prepared with an empty raft:, so z-raft groups it into a new raft. The raise lives on origin/main, and a failed
-		-- publish leaves origin as it was (stop is simply run again).
+		-- prepared with an empty raft:, so ./zn ready <id> readies it alone (f0464). The raise lives on origin/main,
+		-- and a failed publish leaves origin as it was (stop is simply run again).
 		local raisedMap = raised :: { [string]: string }
 		local ticketStamp = stamp("new")
 		local edits: { [string]: { [string]: string } } = { [raft.id] = { issues = "[]" } }
@@ -7562,7 +7529,7 @@ function cmd.stop(pos: { string })
 							else ""}`
 					)
 				else
-					print(`{id} is prepared with no raft: z-raft groups it into a new raft`)
+					print(`{id} is prepared with no raft: ./zn ready {id} readies it alone`)
 				end
 			end
 		end

@@ -7,11 +7,13 @@ z-nile/engine/audit.luau
 z-nile/engine/board.luau
 z-nile/engine/compact.luau
 z-nile/engine/contract.luau
+z-nile/engine/dispatch.luau
 z-nile/engine/dispatcher.luau
 z-nile/engine/guesses.luau
 z-nile/engine/ids.luau
 z-nile/engine/layergit.luau
 z-nile/engine/light.luau
+z-nile/engine/lightready.luau
 z-nile/engine/main.luau
 z-nile/engine/modelconsent.luau
 z-nile/engine/mutants.luau
