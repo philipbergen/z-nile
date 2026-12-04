@@ -57,13 +57,13 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 			"(c%d+)"
 		) :: string
 		-- ./zn new leaves the idea unchallenged; design starts only after the review is on origin
-		local ideaPath = `{wt}/pickman/.tracker/issues/{id}/{id}.md`
+		local ideaPath = `{wt}/.trackers/pickman/issues/{id}/{id}.md`
 		fs.writeFile(
 			ideaPath,
 			(string.gsub(fs.readFile(ideaPath), "idea: unchallenged", "idea: challenged", 1))
 		)
 		fs.writeFile(
-			`{wt}/pickman/.tracker/issues/{id}/idea-review-001.md`,
+			`{wt}/.trackers/pickman/issues/{id}/idea-review-001.md`,
 			"# Idea review 001\n\n## Findings\n\nnone\n\n## Verdict\n\napprove\n"
 		)
 		fixture.git(wt, { "add", "-A" })
@@ -72,10 +72,10 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 		local before = fixture.git(f.origin, { "rev-parse", "main" })
 		trackerfix.trOk(f, wt, { "status", id, "preparing" })
 		local changed = fixture.git(f.origin, { "diff", "--name-only", before, "main" })
-		t.expect(changed).toBe(`pickman/.tracker/issues/{id}/{id}.md`)
+		t.expect(changed).toBe(`.trackers/pickman/issues/{id}/{id}.md`)
 		t.expect(trackerfix.trOk(f, wt, { "status", id })).toBe("preparing")
 		-- the reviewer's file and the spend are the issue's
-		local dir = `{wt}/pickman/.tracker/issues/{id}`
+		local dir = `{wt}/.trackers/pickman/issues/{id}`
 		write(`{dir}/design-review-001.md`, REVIEW)
 		local uncovered = trackerfix.tr(f, wt, { "lessons", "--uncovered", id })
 		t.expect(uncovered.ok).toBe(false)
@@ -119,7 +119,7 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
 		t.expect(trackerfix.trOk(f, f.main, { "status", id })).toBe("prepared")
 		t.expect(
-			string.match(fs.readFile(`{f.main}/pickman/.tracker/issues/{id}/{id}.md`), "\nraft: *\n") ~= nil
+			string.match(fs.readFile(`{f.main}/.trackers/pickman/issues/{id}/{id}.md`), "\nraft: *\n") ~= nil
 		)
 			.toBe(true)
 	end)
@@ -134,7 +134,7 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 			engine.copy(".", SB)
 			fs.copy(`{engine.TOP}/.luaurc`, `{SB}/.luaurc`) -- the checkout's top: specs run from z-nile/ (c0120)
 			fs.copy(`{engine.TOP}/rokit.toml`, `{SB}/rokit.toml`)
-			local tr = `{SB}/pickman/.tracker`
+			local tr = `{SB}/.trackers/pickman`
 			-- R0910 (done): its own coherence review, and its members' design reviews in their folders
 			write(`{tr}/rafts/done/R0910/R0910.md`, raftDoc("R0910"))
 			write(`{tr}/rafts/done/R0910/design-review-001.md`, REVIEW)

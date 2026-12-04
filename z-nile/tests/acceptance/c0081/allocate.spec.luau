@@ -1,7 +1,7 @@
 --!strict
--- c0870: ids come from z-nile/next on origin/main, counting by one. Every allocation pushes the raised counter
+-- c0870: ids come from .trackers/next on origin/main, counting by one. Every allocation pushes the raised counter
 -- (with a fresh phrase) in the same commit as what it creates; a lost race is a rejected lease push, retried on the
--- new origin/main. Without z-nile/next the numbering is unchanged (next multiple of 10). Fixture under
+-- new origin/main. Without .trackers/next the numbering is unchanged (next multiple of 10). Fixture under
 -- .cache/c0870-allocate: a seed with this tree's tooling, a bare origin, a main clone and a second clone.
 local engine = require("@tests/lib/engine")
 local fixture = require("@tests/lib/fixture")
@@ -43,7 +43,7 @@ end
 local function counters(): ids.Counters
 	local c = ids.parse(onOrigin(ids.FILE) or "")
 	if not c then
-		error("origin's z-nile/next does not parse", 2)
+		error("origin's .trackers/next does not parse", 2)
 	end
 	return c
 end
@@ -99,8 +99,8 @@ end
 
 local phrases: { string } = {}
 
-return t.spec("c0870 allocation from z-nile/next", function(it)
-	it("sets up a bare origin holding z-nile/next, a main checkout and a second clone", function()
+return t.spec("c0870 allocation from .trackers/next", function(it)
+	it("sets up a bare origin holding .trackers/next, a main checkout and a second clone", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		if fs.isDir(base) then
 			fs.removeDir(base)
@@ -115,10 +115,10 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 		engine.copy(root, seed) -- c0114 override: ./zn, scripts/ and z-nile/ (the engine, the gate, the templates)
 		engine.roots(seed) -- c0120 override: the fixture is on the final layout (engine.roots lays out every root)
 		write(`{seed}/{ids.FILE}`, SEED_NEXT)
-		write(`{seed}/pickman/.tracker/issues/c0890/c0890.md`, stub("c0890", "older"))
+		write(`{seed}/.trackers/pickman/issues/c0890/c0890.md`, stub("c0890", "older"))
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			`{seed}/pickman/.tracker/rafts/done/R0270/R0270.md`,
+			`{seed}/.trackers/pickman/rafts/done/R0270/R0270.md`,
 			"---\nid: R0270\ntype: chore\ntitle: Old\nslug: old\nissues: []\ndesign: ready\n---\n\n# R0270\n"
 		)
 		git(seed, { "add", "-A" })
@@ -136,12 +136,12 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local wt = worktree("cap-a")
 		t.expect(trOk(wt, { "new", "issue", "c", "alpha", "--project", "pickman" }))
-			.toBe("pickman/.tracker/issues/c0891/c0891.md")
-		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
+			.toBe(".trackers/pickman/issues/c0891/c0891.md")
+		-- c0489 override: .trackers/next sorts before .trackers/pickman/...
 		t.expect(lastChanged()).toEqual({
-			"pickman/.tracker/issues/c0891/c0891.md",
-			"pickman/.tracker/issues/c0891/check.sh",
-			"z-nile/next",
+			".trackers/next",
+			".trackers/pickman/issues/c0891/c0891.md",
+			".trackers/pickman/issues/c0891/check.sh",
 		})
 		local c = counters()
 		t.expect(c.issue).toBe(892)
@@ -160,7 +160,7 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local wt = worktree("cap-b")
 		t.expect(trOk(wt, { "new", "issue", "f", "beta", "--project", "pickman" }))
-			.toBe("pickman/.tracker/issues/f0892/f0892.md")
+			.toBe(".trackers/pickman/issues/f0892/f0892.md")
 		t.expect(counters().issue).toBe(893)
 		table.insert(phrases, phraseOf(onOrigin(ids.FILE) :: string))
 	end)
@@ -168,13 +168,13 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 	it("a counter behind the ids on origin is passed, never reused", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		elsewhere(
-			{ ["pickman/.tracker/issues/c0950/c0950.md"] = stub("c0950", "oldcode") },
+			{ [".trackers/pickman/issues/c0950/c0950.md"] = stub("c0950", "oldcode") },
 			"an old tracker made c0950"
 		)
 		local wt = worktree("cap-c")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(trOk(wt, { "new", "issue", "c", "gamma", "--project", "pickman" }))
-			.toBe("pickman/.tracker/issues/c0951/c0951.md")
+			.toBe(".trackers/pickman/issues/c0951/c0951.md")
 		t.expect(counters().issue).toBe(952)
 		table.insert(phrases, phraseOf(onOrigin(ids.FILE) :: string))
 		-- three writes by the tracker, not all one phrase: a fixed phrase would let two writes merge silently
@@ -196,9 +196,9 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 			`{shim}/git`,
 			`#!/bin/bash\nif [ "$1" = push ] && [ ! -e "{marker}" ]; then\n  touch "{marker}"\n`
 				.. `  [ -d "{other}/.git" ] || exit 1\n`
-				.. `  ( cd "{other}" && "{real}" pull -q origin main && mkdir -p pickman/.tracker/issues/c0952 && `
-				.. `printf -- '---\\nid: c0952\\ntype: chore\\ntitle: theirs\\nslug: theirs\\nraft: \\ndepends_on: []\\nstatus: new\\n---\\n' > pickman/.tracker/issues/c0952/c0952.md && `
-				.. `printf 'issue 953 other-other-other\\nraft 271 other-other-other\\n' > z-nile/next && `
+				.. `  ( cd "{other}" && "{real}" pull -q origin main && mkdir -p .trackers/pickman/issues/c0952 && `
+				.. `printf -- '---\\nid: c0952\\ntype: chore\\ntitle: theirs\\nslug: theirs\\nraft: \\ndepends_on: []\\nstatus: new\\n---\\n' > .trackers/pickman/issues/c0952/c0952.md && `
+				.. `printf 'issue 953 other-other-other\\nraft 271 other-other-other\\n' > .trackers/next && `
 				.. `"{real}" add -A && "{real}" commit -qm theirs && "{real}" push -q origin HEAD:main ) || exit 1\nfi\n`
 				.. `exec "{real}" "$@"\n`,
 			true
@@ -210,10 +210,10 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 		)
 		t.expect(fs.isFile(marker)).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(out).toBe("pickman/.tracker/issues/c0953/c0953.md")
+		t.expect(out).toBe(".trackers/pickman/issues/c0953/c0953.md")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(
-			string.find(onOrigin("pickman/.tracker/issues/c0952/c0952.md") or "", "title: theirs", 1, true)
+			string.find(onOrigin(".trackers/pickman/issues/c0952/c0952.md") or "", "title: theirs", 1, true)
 				~= nil
 		).toBe(true)
 		t.expect(counters().issue).toBe(954)
@@ -224,18 +224,18 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local wt = worktree("cap-e")
 		t.expect(trOk(wt, { "new", "raft", "chore", "solo", "c0891", "--single", "--project", "pickman" }))
-			.toBe("pickman/.tracker/rafts/R0271/R0271.md")
+			.toBe(".trackers/pickman/rafts/R0271/R0271.md")
 		local c = counters()
 		t.expect(c.raft).toBe(272)
 		t.expect(c.issue).toBe(954)
-		t.expect(table.find(lastChanged(), "z-nile/next") ~= nil).toBe(true)
+		t.expect(table.find(lastChanged(), ".trackers/next") ~= nil).toBe(true)
 	end)
 
 	it("an emergent issue reserves its number on origin and is created only locally", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local wt = worktree("cap-f")
 		write(
-			`{wt}/pickman/.tracker/rafts/active/R0900/R0900.md`,
+			`{wt}/.trackers/pickman/rafts/active/R0900/R0900.md`,
 			"---\nid: R0900\ntype: chore\ntitle: Busy\nslug: busy\nissues: []\ndesign: ready\n---\n\n# R0900\n"
 		)
 		git(wt, { "add", "-A" })
@@ -245,32 +245,32 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 		local localNext = fs.readFile(`{wt}/{ids.FILE}`)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(trOk(wt, { "new", "issue", "c", "eps", "--raft", "R0900" }))
-			.toBe("pickman/.tracker/issues/active/c0954/c0954.md")
+			.toBe(".trackers/pickman/issues/active/c0954/c0954.md")
 		t.expect(git(origin, { "rev-parse", "main^" })).toBe(before) -- exactly one commit
-		t.expect(lastChanged()).toEqual({ "z-nile/next" })
+		t.expect(lastChanged()).toEqual({ ".trackers/next" })
 		t.expect(counters().issue).toBe(955)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(onOrigin("pickman/.tracker/issues/c0954/c0954.md")).toBe(nil)
-		t.expect(onOrigin("pickman/.tracker/issues/active/c0954/c0954.md")).toBe(nil)
+		t.expect(onOrigin(".trackers/pickman/issues/c0954/c0954.md")).toBe(nil)
+		t.expect(onOrigin(".trackers/pickman/issues/active/c0954/c0954.md")).toBe(nil)
 		-- the local counter is not raised (it moves only on origin/main), so it now lags: a warning, never an error
 		t.expect(fs.readFile(`{wt}/{ids.FILE}`)).toBe(localNext)
 		local audited = tr(wt, { "audit" })
 		t.expect(audited.ok).toBe(true)
-		t.expect(string.find(audited.stdout, "warning next-behind z-nile/next", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(audited.stdout, "warning next-behind .trackers/next", 1, true) ~= nil).toBe(true)
 	end)
 
 	it("renumber takes its number from the counter and reserves it on origin", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local wt = worktree("cap-g")
 		t.expect(trOk(wt, { "new", "issue", "c", "zeta", "--project", "pickman" }))
-			.toBe("pickman/.tracker/issues/c0955/c0955.md")
+			.toBe(".trackers/pickman/issues/c0955/c0955.md")
 		local r = trOk(wt, { "renumber", "c0955" })
 		t.expect(string.find(r, "c0955 -> c0956", 1, true) ~= nil).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isFile(`{wt}/pickman/.tracker/issues/c0956/c0956.md`)).toBe(true)
-		t.expect(fs.isDir(`{wt}/pickman/.tracker/issues/c0955`)).toBe(false)
+		t.expect(fs.isFile(`{wt}/.trackers/pickman/issues/c0956/c0956.md`)).toBe(true)
+		t.expect(fs.isDir(`{wt}/.trackers/pickman/issues/c0955`)).toBe(false)
 		t.expect(counters().issue).toBe(957)
-		t.expect(lastChanged()).toEqual({ "z-nile/next" })
+		t.expect(lastChanged()).toEqual({ ".trackers/next" })
 	end)
 
 	it("PICKMAN_PUBLISH=0 numbers from the local counter and ids, and writes no counter", function()
@@ -285,17 +285,17 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 			{ PICKMAN_PUBLISH = "0" }
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(out).toBe("pickman/.tracker/issues/c0957/c0957.md")
+		t.expect(out).toBe(".trackers/pickman/issues/c0957/c0957.md")
 		t.expect(fs.readFile(`{wt}/{ids.FILE}`)).toBe(localNext)
 		t.expect(git(origin, { "rev-parse", "main" })).toBe(before)
 		-- a local counter behind the local ids is passed too
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write(`{wt}/pickman/.tracker/issues/c0970/c0970.md`, stub("c0970", "local"))
+		write(`{wt}/.trackers/pickman/issues/c0970/c0970.md`, stub("c0970", "local"))
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(
 			trOk(wt, { "new", "issue", "c", "theta", "--project", "pickman" }, { PICKMAN_PUBLISH = "0" })
 		)
-			.toBe("pickman/.tracker/issues/c0971/c0971.md")
+			.toBe(".trackers/pickman/issues/c0971/c0971.md")
 	end)
 
 	it("a published counter may only go up, and must parse", function()
@@ -308,7 +308,7 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 		local before = git(origin, { "rev-parse", "main" })
 		local down = push(ids.format({ issue = now.issue - 1, raft = now.raft }, "down-down-down"))
 		t.expect(down.ok).toBe(false)
-		t.expect(string.find(down.reason or "", "z-nile/next", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(down.reason or "", ".trackers/next", 1, true) ~= nil).toBe(true)
 		local rafts = push(ids.format({ issue = now.issue, raft = now.raft - 1 }, "down-down-down"))
 		t.expect(rafts.ok).toBe(false)
 		local bad = push("issue 99999 x\n")
@@ -320,7 +320,7 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 	end)
 
 	it(
-		"without z-nile/next on origin, numbering is the next multiple of 10 and no counter appears",
+		"without .trackers/next on origin, numbering is the next multiple of 10 and no counter appears",
 		function()
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			elsewhere({ [ids.FILE] = false }, "no counter")
@@ -328,7 +328,7 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 			for _, p in
 				-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 				string.split(
-					git(origin, { "ls-tree", "-r", "--name-only", "main", "pickman/.tracker/issues" }),
+					git(origin, { "ls-tree", "-r", "--name-only", "main", ".trackers/pickman/issues" }),
 					"\n"
 				)
 			do
@@ -341,7 +341,7 @@ return t.spec("c0870 allocation from z-nile/next", function(it)
 			local wt = worktree("cap-i")
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			t.expect(trOk(wt, { "new", "issue", "c", "iota", "--project", "pickman" }))
-				.toBe(string.format("pickman/.tracker/issues/c%04d/c%04d.md", want, want))
+				.toBe(string.format(".trackers/pickman/issues/c%04d/c%04d.md", want, want))
 			t.expect(onOrigin(ids.FILE)).toBe(nil)
 			t.expect(fs.isFile(`{wt}/{ids.FILE}`)).toBe(false)
 		end

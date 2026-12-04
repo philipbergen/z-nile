@@ -17,9 +17,9 @@ The goal is an issue that **any strong agent can deliver on the first attempt wi
 - If an issue is missing, create it first with the `z-idea` skill.
 
 ## 2. Product decisions and architecture
-`pickman/.tracker/game-design.md` holds the user's product decisions for the game, and it's binding. A design that needs to change a decision stops and asks the user. The issue's Design **quotes the decisions it relies on**, so z-raft can carry them into the raft's Theme and the execution prompt.
+`pickman/game-design.md` holds the user's product decisions for the game, and it's binding. A design that needs to change a decision stops and asks the user. The issue's Design **quotes the decisions it relies on**, so z-raft can carry them into the raft's Theme and the execution prompt.
 
-Any new dependency edge goes in the project's architecture map (`pickman/.tracker/architecture.md`) now, including the ```` ```deps ```` block.
+Any new dependency edge goes in the project's architecture map (`pickman/architecture.md`) now, including the ```` ```deps ```` block.
 
 ## 3. Design each issue in detail
 In an interactive session, before drafting run `./zn model design --for <id>` and write the design with a subagent on the model that line names (AGENTS.md, Subagents: on exit 1 print the "waiting for a worker with ..." line the command gave, stop, and tell the person that a worker whose CLI has that model must take it, on exit 2 show the error); a dispatched run is already on it. First read the checklist for the issue's type, `checklists/<feature|defect|chore>.md` beside this skill (`z-nile/skills/z-design/checklists/`), and answer every item of it in the Design. Then fill every section of the issue template (an easy ticket fills the Short note and its acceptance line instead: **The easy path**, in Risk below). Requirements:
@@ -48,7 +48,7 @@ In an interactive session, before drafting run `./zn model design --for <id>` an
 ## 4. Write the executable acceptance
 - **Issue checks**: `check.sh` for each issue, with one `check "ACn: …"` per Checked criterion.
 - **Raft checks** are z-raft's (RCn lines in the raft's `check.sh`). `./zn ready` rewrites only the moved items' own literal paths in their `check.sh` files, so an issue check finds another item with `./zn find <id>`, never a hard-coded backlog path.
-- **Write the acceptance specs now** in the issue's `acceptance/` folder (`<root>/issues/<id>/acceptance/`, `./zn find <id>`), as real spec files with the cases that pin the behavior. Require only through aliases, and see the zz-test skill for where these live. For `z-nile`, an acceptance spec under `z-nile/.tracker/issues/<id>/acceptance/` may require only `@tests/lib/*` and `@lune/*`, and reaches z-nile's behaviour only through `./zn` or `lune run` commands and the files they read and write (a `grep` for `require` with any spelling finds no other alias; games and `arcade` keep their `@arcade/*`, `@shared/*` and `@logic/*` alias requires).
+- **Write the acceptance specs now** in the issue's `acceptance/` folder (`<root>/issues/<id>/acceptance/`, `./zn find <id>`), as real spec files with the cases that pin the behavior. Require only through aliases, and see the zz-test skill for where these live. For `z-nile`, an acceptance spec under `.trackers/z-nile/issues/<id>/acceptance/` may require only `@tests/lib/*` and `@lune/*`, and reaches z-nile's behaviour only through `./zn` or `lune run` commands and the files they read and write (a `grep` for `require` with any spelling finds no other alias; games and `arcade` keep their `@arcade/*`, `@shared/*` and `@logic/*` alias requires).
   - They fail, because the code doesn't exist yet. Main stays green because the gate doesn't run them.
   - This is what makes the checks unfakeable and sequestered.
   - They never change the real repository: every command that changes anything runs in a fixture under `.cache/<unique name>` with its own repository, checked before each write, committing as `<name>@example.invalid` (zz-test skill, "Specs never touch the real repository"). Before the guards exist on your branch, or while prototyping them, run them only in a clone under `$TMPDIR`.

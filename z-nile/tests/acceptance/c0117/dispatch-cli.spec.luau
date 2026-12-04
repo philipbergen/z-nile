@@ -169,16 +169,16 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 	it("sets up a tracker with .models.toml, issues, a closer .models.toml and the fake CLIs", function()
 		h = fakecli.new("c0117-dispatch", {
 			[".models.toml"] = MODELS,
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "first-thing"),
-			["pickman/.tracker/issues/c0020/c0020.md"] = issue("c0020", "second-thing"),
-			["pickman/.tracker/issues/c0020/.models.toml"] = "[roles.design]\nmax_tokens = 1000\n",
-			["pickman/.tracker/issues/c0030/c0030.md"] = issue("c0030", "third-thing"),
-			["pickman/.tracker/issues/c0040/c0040.md"] = issue("c0040", "fourth-thing"),
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "first-thing"),
+			[".trackers/pickman/issues/c0020/c0020.md"] = issue("c0020", "second-thing"),
+			[".trackers/pickman/issues/c0020/.models.toml"] = "[roles.design]\nmax_tokens = 1000\n",
+			[".trackers/pickman/issues/c0030/c0030.md"] = issue("c0030", "third-thing"),
+			[".trackers/pickman/issues/c0040/c0040.md"] = issue("c0040", "fourth-thing"),
 			-- the one issue whose cases test a stall keeps short limits (10 s, which a starved machine does not reach, against the fakes' 12 s quiet tool call and 20 s silences); every other case stalls only if it really does
-			["pickman/.tracker/issues/c0040/.models.toml"] = "[dispatch]\nstall_seconds = 10\ntool_seconds = 30\n",
-			["pickman/.tracker/issues/c0050/c0050.md"] = issue("c0050", "fifth-thing"),
-			["pickman/.tracker/issues/c0050/.models.toml"] = '[roles.design]\ncli = "agent"\nmodel = "claude-opus-5-5"\nruntime = "cursor-cli"\nmax_calls = 30\nmax_minutes = 60\nfallbacks = []\n',
-			["pickman/.tracker/issues/c0060/c0060.md"] = issue("c0060", "sixth-thing"),
+			[".trackers/pickman/issues/c0040/.models.toml"] = "[dispatch]\nstall_seconds = 10\ntool_seconds = 30\n",
+			[".trackers/pickman/issues/c0050/c0050.md"] = issue("c0050", "fifth-thing"),
+			[".trackers/pickman/issues/c0050/.models.toml"] = '[roles.design]\ncli = "agent"\nmodel = "claude-opus-5-5"\nruntime = "cursor-cli"\nmax_calls = 30\nmax_minutes = 60\nfallbacks = []\n',
+			[".trackers/pickman/issues/c0060/c0060.md"] = issue("c0060", "sixth-thing"),
 		})
 		-- agent resolves outside .cache (a link to /bin/echo): the dispatcher must refuse to start it
 		fs.removeFile(`{h.bin}/agent`)
@@ -213,12 +213,12 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 
 	it("model files come from main, never the working tree: an uncommitted one is refused", function()
 		fakecli.clear(h)
-		local stray = `{h.f.main}/pickman/.tracker/issues/c0010/.models.toml`
+		local stray = `{h.f.main}/.trackers/pickman/issues/c0010/.models.toml`
 		fs.writeFile(stray, "[roles.design]\nmax_tokens = 99999999\n")
 		local r = zn({ "dispatch", "z-design", "c0010", "--dry-run" })
 		fs.removeFile(stray)
 		t.expect(r.ok).toBe(false)
-		t.expect(has(r.stderr, "pickman/.tracker/issues/c0010/.models.toml is not committed")).toBe(true)
+		t.expect(has(r.stderr, ".trackers/pickman/issues/c0010/.models.toml is not committed")).toBe(true)
 		t.expect(log()).toBe("")
 	end)
 
@@ -297,7 +297,7 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 			t.expect(#(fakecli.rows(h, "c0010") or {})).toBe(before) -- the row is in the author's tree, not the dispatch branch
 			t.expect(string.find(fs.readFile(`{wt}/.cache/measure.tsv`), "code-review", 1, true) ~= nil)
 				.toBe(true)
-			fs.removeFile(`{wt}/pickman/.tracker/issues/c0010/final-review-001.md`)
+			fs.removeFile(`{wt}/.trackers/pickman/issues/c0010/final-review-001.md`)
 			-- the review run on grok (--cli): still one line, the model that wrote the review
 			fakecli.clear(h)
 			mode("grok.zz-review", "script")
@@ -313,9 +313,9 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 			local hist = state("c0010").history
 			t.expect(hist[#hist].tokens).toBe(207)
 			t.expect(has(two[1], '-m "c0010: final-review-001"')).toBe(true)
-			t.expect(reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "final-review-"))
+			t.expect(reviewNames(`{wt}/.trackers/pickman/issues/c0010`, "final-review-"))
 				.toEqual({ "final-review-001.md" })
-			fs.removeFile(`{wt}/pickman/.tracker/issues/c0010/final-review-001.md`)
+			fs.removeFile(`{wt}/.trackers/pickman/issues/c0010/final-review-001.md`)
 			-- a review that ends on quota after spending 42 tokens still prints its record line (the line exists only
 			-- when the attempt spent tokens), and the attempt's tokens are in the state; no review lands
 			fakecli.clear(h)
@@ -329,7 +329,7 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 			local after = state("c0010").history
 			t.expect(after[#after].tokens).toBe(42)
 			t.expect(after[#after].outcome).toBe("quota")
-			t.expect(reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "final-review-")).toEqual({})
+			t.expect(reviewNames(`{wt}/.trackers/pickman/issues/c0010`, "final-review-")).toEqual({})
 		end
 	)
 
@@ -350,14 +350,14 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 		t.expect(row.minutes).toBe(0)
 		t.expect((row.wall or 0) > 0).toBe(true)
 		t.expect(row.tokens).toBe(123)
-		fs.removeFile(`{wt}/pickman/.tracker/issues/c0010/design-review-001.md`)
+		fs.removeFile(`{wt}/.trackers/pickman/issues/c0010/design-review-001.md`)
 		-- the review run on grok (--cli): one file, numbered once, from the reviewing model
 		fakecli.clear(h)
 		mode("grok.zz-review", "script")
 		reviewer()
 		local q = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "design", "--cli", "grok" })
-		local names = reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "design-review-")
-		fs.removeFile(`{wt}/pickman/.tracker/issues/c0010/design-review-001.md`)
+		local names = reviewNames(`{wt}/.trackers/pickman/issues/c0010`, "design-review-")
+		fs.removeFile(`{wt}/.trackers/pickman/issues/c0010/design-review-001.md`)
 		if not q.ok then
 			error(q.stdout .. q.stderr)
 		end
@@ -371,7 +371,7 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 		"a design or final reviewer that writes nothing fails the step; the row is written, or the line printed",
 		function()
 			local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
-			local dir = `{wt}/pickman/.tracker/issues/c0010`
+			local dir = `{wt}/.trackers/pickman/issues/c0010`
 			fakecli.clear(h)
 			mode("claude.zz-review", "script")
 			fs.writeFile(`{h.fakes}/script.sh`, "sleep 3\n")
@@ -403,13 +403,13 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 	local function inRaft(): (string, string, () -> ())
 		local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
 		-- c0010 in raft R0090 (as in a raft worktree), uncommitted in this worktree only
-		local raftDir = `{wt}/pickman/.tracker/rafts/R0090`
+		local raftDir = `{wt}/.trackers/pickman/rafts/R0090`
 		fs.writeDir(raftDir)
 		fs.writeFile(
 			`{raftDir}/R0090.md`,
 			"---\nid: R0090\ntype: chore\ntitle: demo\nslug: demo\nissues: [c0010, c0011]\ncreated: 2026-01-01\nstatus: active-a-b-c\n---\n\n# R0090\n"
 		)
-		local doc = `{wt}/pickman/.tracker/issues/c0010/c0010.md`
+		local doc = `{wt}/.trackers/pickman/issues/c0010/c0010.md`
 		local was = fs.readFile(doc)
 		fs.writeFile(doc, (string.gsub(was, "\nraft:[^\n]*", "\nraft: R0090", 1)))
 		return wt, raftDir, function()
@@ -444,7 +444,7 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 		mode("claude.zz-review", "script")
 		reviewer()
 		local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
-		local dir = `{wt}/pickman/.tracker/issues/c0060`
+		local dir = `{wt}/.trackers/pickman/issues/c0060`
 		local rowsBefore = #(fakecli.rows(h, "c0060") or {})
 		for _, gone in { "code", "stream" } do
 			local r = znIn(wt, { "dispatch", "zz-review", "c0060", "--mode", gone })
@@ -468,7 +468,7 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 		fs.writeDir(`{h.f.main}/.cache/dispatch/c0010`)
 		fs.writeFile(`{h.f.main}/.cache/dispatch/c0010/review.md`, "# stale\n")
 		local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "final" })
-		local files = reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "final-review-")
+		local files = reviewNames(`{wt}/.trackers/pickman/issues/c0010`, "final-review-")
 		t.expect(r.ok).toBe(false)
 		t.expect(state("c0010").outcome).toBe("failed")
 		t.expect(files).toEqual({})
@@ -481,7 +481,7 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 		writesReview()
 		local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
 		local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "final" })
-		local files = reviewNames(`{wt}/pickman/.tracker/issues/c0010`, "final-review-")
+		local files = reviewNames(`{wt}/.trackers/pickman/issues/c0010`, "final-review-")
 		t.expect(r.ok).toBe(false)
 		t.expect(state("c0010").outcome).toBe("quota")
 		t.expect(count(log(), "grok step=")).toBe(0)

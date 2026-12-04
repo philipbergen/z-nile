@@ -299,12 +299,12 @@ func TestTrackerCommandsWorkFromAHostAndLeaveItUntouched(t *testing.T) {
 		return f.out.String()
 	}
 	out := step("new", "issue", "f", "first-thing", "--desc", "a first thing")
-	m := regexp.MustCompile(`^/\S+/(up/\.tracker/issues/(f0001))/f0001\.md\n$`).FindStringSubmatch(out)
+	m := regexp.MustCompile(`^/\S+/(\.trackers/up/issues/(f0001))/f0001\.md\n$`).FindStringSubmatch(out)
 	if m == nil {
 		t.Fatalf("new printed %q", out)
 	}
 	id, item := m[2], m[1]+"/"+m[2]+".md"
-	if eng.dir != filepath.Join(hostDir, ".tracker", ".worktree", "zn") {
+	if eng.dir != filepath.Join(hostDir, ".trackers", ".worktree", "zn") {
 		t.Errorf("the engine ran in %s", eng.dir)
 	}
 	if !strings.Contains(strings.Join(eng.env, "\n")+"\n", "ZN_TOP="+eng.dir+"\n") {
@@ -334,7 +334,7 @@ func TestTrackerCommandsWorkFromAHostAndLeaveItUntouched(t *testing.T) {
 	}
 }
 
-// A: in a repository without a host .tracker/, bare zn sets physical ZN_TOP, relative ZN_CWD, chdirs to ZN_TOP, and runs
+// A: in a repository without a host .trackers/, bare zn sets physical ZN_TOP, relative ZN_CWD, chdirs to ZN_TOP, and runs
 // its own bundled engine; outside every repository, it starts as before without chdir or ZN_TOP/ZN_CWD.
 func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
 	t.Parallel()
@@ -342,7 +342,9 @@ func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
 	gitOut(t, plain, "init", "-q", "-b", "main")
 	like := resolved(t)
 	gitOut(t, like, "init", "-q", "-b", "main")
-	os.MkdirAll(filepath.Join(like, "z-nile", ".tracker", "issues"), 0o755)
+	os.MkdirAll(filepath.Join(like, ".trackers", "z-nile", "issues"), 0o755)
+	os.MkdirAll(filepath.Join(like, "z-nile", "engine"), 0o755)
+	os.WriteFile(filepath.Join(like, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
 	os.WriteFile(filepath.Join(like, "z-nile", "projects.toml"), []byte("x"), 0o644)
 	outside := resolved(t)
 	cases := []struct {
@@ -458,7 +460,7 @@ func TestARefusedTrackerStopsBeforeTheEngine(t *testing.T) {
 	if code := run([]string{"init", bare}, f.d); code != 0 {
 		t.Fatalf("init: %s", f.errOut.String())
 	}
-	tr := filepath.Join(hostDir, ".tracker")
+	tr := filepath.Join(hostDir, ".trackers")
 	// round 3 (N4(a)): the registry is judged on the main Prepare fetched, so the removal is pushed, not only made local
 	gitOut(t, tr, "rm", "-q", "z-nile/projects.toml")
 	gitOut(t, tr, "commit", "-q", "-m", "drop it")
@@ -495,5 +497,64 @@ func TestARefusedTrackerStopsBeforeTheEngine(t *testing.T) {
 	f.errOut.Reset()
 	if code := run([]string{"--help"}, f.d); code != 0 || len(f.execs) != 1 {
 		t.Errorf("--help: exit %d, %d execs", code, len(f.execs))
+	}
+}
+
+func TestProjectForResolvesTrackersSubdir(t *testing.T) {
+	t.Parallel()
+	work := resolved(t)
+	homes := []string{"pickman", "z-nile"}
+	cases := []struct {
+		cwd  string
+		want string
+	}{
+		{filepath.Join(work, "pickman", "src"), "pickman"},
+		{filepath.Join(work, ".trackers", "pickman"), "pickman"},
+		{filepath.Join(work, ".trackers", "pickman", "issues", "c0001"), "pickman"},
+		{filepath.Join(work, ".trackers", "z-nile", "rafts"), "z-nile"},
+		{filepath.Join(work, ".trackers"), ""},
+		{filepath.Join(work, ".trackers", "other"), ""},
+	}
+	for _, c := range cases {
+		if got := projectFor(homes, c.cwd, work); got != c.want {
+			t.Errorf("projectFor(%q) = %q, want %q", c.cwd, got, c.want)
+		}
+	}
+}
+
+func TestProjectForRootCatchAll(t *testing.T) {
+	t.Parallel()
+	work := resolved(t)
+	hostDir := resolved(t)
+	cases := []struct {
+		name  string
+		homes []string
+		cwd   string
+		want  string
+	}{
+		{"root tracker dir with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, ".trackers", "__root__"), ".trackers/__root__"},
+		{"root tracker issue with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, ".trackers", "__root__", "issues", "f0001"), ".trackers/__root__"},
+		{"named tracker dir with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, ".trackers", "pickman", "issues", "c0001"), "pickman"},
+		{"named home dir with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, "pickman", "src"), "pickman"},
+		{"shared .trackers parent with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, ".trackers"), ".trackers"},
+		{"unregistered .trackers subdir with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, ".trackers", "other"), ".trackers"},
+		{"unowned subdir inside work with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, "docs"), "docs"},
+		{"nested unowned subdir inside work with root home", []string{".", "pickman", "z-nile"}, filepath.Join(work, "oldproj", ".tracker"), "oldproj/.tracker"},
+		{"worktree root with root home", []string{".", "pickman", "z-nile"}, work, ""},
+		{"multi-project host dir with root home", []string{".", "pickman"}, filepath.Join(hostDir, "src"), ".trackers"},
+		{"root tracker dir without root home", []string{"pickman", "z-nile"}, filepath.Join(work, ".trackers", "__root__"), ""},
+		{"root tracker issue without root home", []string{"pickman", "z-nile"}, filepath.Join(work, ".trackers", "__root__", "issues", "f0001"), ""},
+		{"shared .trackers parent without root home", []string{"pickman", "z-nile"}, filepath.Join(work, ".trackers"), ""},
+		{"multi-project host dir without root home", []string{"pickman", "z-nile"}, filepath.Join(hostDir, "src"), ""},
+		{"sole root project at worktree root returns empty", []string{"."}, work, ""},
+		{"sole root project in host dir returns empty", []string{"."}, filepath.Join(hostDir, "src"), ""},
+		{"sole root project in unowned work subdir returns rel", []string{"."}, filepath.Join(work, "docs"), "docs"},
+		{"sole root project in .trackers parent returns .trackers", []string{"."}, filepath.Join(work, ".trackers"), ".trackers"},
+		{"sole root project inside .trackers/__root__", []string{"."}, filepath.Join(work, ".trackers", "__root__", "issues", "f0001"), ".trackers/__root__"},
+	}
+	for _, c := range cases {
+		if got := projectFor(c.homes, c.cwd, work); got != c.want {
+			t.Errorf("%s: projectFor(%v, %q) = %q, want %q", c.name, c.homes, c.cwd, got, c.want)
+		}
 	}
 }

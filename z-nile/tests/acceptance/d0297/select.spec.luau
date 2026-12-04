@@ -9,15 +9,15 @@ local t = require("@tests/lib/t")
 local SPEC = "pickman/tests/unit/a.spec.luau"
 local SRC = "pickman/src/A.luau"
 local PROMOTED = "pickman/tests/" .. "acceptance/c0010/p.spec.luau"
-local OWN = "pickman/.tracker/issues/active/c0010/acceptance/own.spec.luau"
+local OWN = ".trackers/pickman/issues/active/c0010/acceptance/own.spec.luau"
 -- every folder a sequestered spec can sit in, under both kinds of root
 local SEQUESTERED = {
-	"z-nile/.tracker/issues/c0261/acceptance/docs.spec.luau", -- the captured reproduction
-	"pickman/.tracker/issues/f0001/acceptance/a.spec.luau",
-	"pickman/.tracker/issues/active/f0002/acceptance/b.spec.luau",
-	"pickman/.tracker/issues/f0003/proofs/race.spec.luau",
-	"z-nile/.tracker/rafts/R0010/r.spec.luau",
-	"snake/.tracker/issues/c0004/acceptance/s.spec.luau",
+	".trackers/z-nile/issues/c0261/acceptance/docs.spec.luau", -- the captured reproduction
+	".trackers/pickman/issues/f0001/acceptance/a.spec.luau",
+	".trackers/pickman/issues/active/f0002/acceptance/b.spec.luau",
+	".trackers/pickman/issues/f0003/proofs/race.spec.luau",
+	".trackers/z-nile/rafts/R0010/r.spec.luau",
+	".trackers/snake/issues/c0004/acceptance/s.spec.luau",
 }
 
 local rules: sel.Rules = {
@@ -26,7 +26,7 @@ local rules: sel.Rules = {
 		{ name = "snake", prefix = "snake/" },
 		{ name = "z-nile", prefix = "z-nile/" },
 	},
-	roots = { "pickman/.tracker", "snake/.tracker", "z-nile/.tracker" },
+	roots = { ".trackers/pickman", ".trackers/snake", ".trackers/z-nile" },
 }
 
 local function ctx(current: { string }?, own: { string }?): sel.Context
@@ -51,8 +51,8 @@ return t.spec("d0297 the selector never names a sequestered spec", function(it)
 		end
 		-- a prep branch: every sequestered spec and its documents at once
 		local prep = table.clone(SEQUESTERED)
-		table.insert(prep, "z-nile/.tracker/issues/c0261/c0261.md")
-		table.insert(prep, "z-nile/.tracker/issues/c0261/check.sh")
+		table.insert(prep, ".trackers/z-nile/issues/c0261/c0261.md")
+		table.insert(prep, ".trackers/z-nile/issues/c0261/check.sh")
 		t.expect(sel.affected(c, prep)).toEqual({})
 		-- controls: a spec the change adds under tests/ is still selected, and so is a promoted acceptance spec
 		local added = "pickman/tests/unit/new.spec.luau"
@@ -69,9 +69,9 @@ return t.spec("d0297 the selector never names a sequestered spec", function(it)
 
 	it("AC1: a change of only sequestered specs and tracker documents scopes to ALL", function()
 		local prep = table.clone(SEQUESTERED)
-		table.insert(prep, "z-nile/.tracker/issues/c0261/c0261.md")
+		table.insert(prep, ".trackers/z-nile/issues/c0261/c0261.md")
 		t.expect(sel.scope(ctx(), prep)).toBe("ALL")
-		t.expect(sel.scope(ctx(), { "z-nile/.tracker/issues/c0261/acceptance/docs.spec.luau" })).toBe("ALL")
+		t.expect(sel.scope(ctx(), { ".trackers/z-nile/issues/c0261/acceptance/docs.spec.luau" })).toBe("ALL")
 	end)
 
 	it("AC1: a sequestered spec in the branch's current list is dropped, a promoted one kept", function()
@@ -91,7 +91,7 @@ return t.spec("d0297 the selector never names a sequestered spec", function(it)
 			local c = ctx({ OWN, PROMOTED }, { OWN, PROMOTED })
 			t.expect(sel.affected(c, { SRC })).toEqual({ OWN, PROMOTED, SPEC })
 			t.expect(sel.affected(c, { SRC }, "pickman")).toEqual({
-				".tracker/issues/active/c0010/acceptance/own.spec.luau",
+				"../.trackers/pickman/issues/active/c0010/acceptance/own.spec.luau",
 				"tests/" .. "acceptance/c0010/p.spec.luau",
 				"tests/unit/a.spec.luau",
 			})
@@ -101,7 +101,7 @@ return t.spec("d0297 the selector never names a sequestered spec", function(it)
 			t.expect(twice).toEqual({ OWN })
 			t.expect(sel.affected(ctx(nil, {}), SEQUESTERED)).toEqual({})
 			-- the gate's scope never takes a caller's own list: a layer's tracker change alone is ALL, `own` or not
-			local doc = "pickman/.tracker/issues/active/c0010/c0010.md"
+			local doc = ".trackers/pickman/issues/active/c0010/c0010.md"
 			t.expect(sel.scope(ctx(nil, { OWN }), { doc })).toBe("ALL")
 			t.expect(sel.scope(ctx({ OWN }, { OWN }), { doc, OWN })).toBe("ALL")
 		end

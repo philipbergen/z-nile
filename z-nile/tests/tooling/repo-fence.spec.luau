@@ -275,10 +275,11 @@ local EXEMPT: { [string]: boolean } = {
 -- Every project root of the registry (design review 001 F5). Only a copy of the runner with no engine at all (some
 -- fixtures copy only tests/ and z-nile/lib/) uses the roots c0114 shipped with; an engine that is there but fails to
 -- load is an error, never a narrower scan (design review 002 F4).
-local ROOTS: { string } = { "tracker", "z-nile/.tracker" }
+local ROOTS: { string } = { "tracker", ".trackers/z-nile" }
 -- the folders that run as checks besides the root's scripts/ (c0120): every project's home, from the registry (c0184);
 -- a copy with no engine keeps the two homes c0120 shipped with
 local HOMES: { string } = { "z-nile", "pickman" }
+local HAS_ROOT_HOME = false
 -- the checkout's registry, read at its root (c0120: this spec also runs from pickman/, see `checkout`)
 if fs.isFile(`{checkout}/z-nile/engine/projects.luau`) then
 	local okP, lib = pcall(require, "@znile/engine/projects")
@@ -289,7 +290,9 @@ if fs.isFile(`{checkout}/z-nile/engine/projects.luau`) then
 	ROOTS = (lib :: any).roots(reg)
 	HOMES = {}
 	for _, p in reg.projects do
-		if p.home ~= "." then
+		if p.home == "." then
+			HAS_ROOT_HOME = true
+		else
 			table.insert(HOMES, p.home)
 		end
 	end
@@ -348,6 +351,11 @@ for _, dir in { "z-nile/tests/acceptance/" .. C0172 } do
 		PICKMAN_FENCE_ = "quotes the fence variable as a needle in the Merging skill text, and never sets it (c0172)",
 	}
 end
+-- f0490: its AC4 top-level runner case clears the marker so the copied runner acts as a top-level run
+local F0490 = renamed.id("f0490")
+ALLOWED[`z-nile/tests/acceptance/{F0490}/root-project.spec.luau`] = {
+	PICKMAN_TEST_FENCE = "runs the copied runner as a top-level run",
+}
 -- The guard's own hooks (and their helper .repo.sh) name what they guard.
 local EXEMPT_DIRS = { "z-nile/lib/git-hooks/" }
 local function exempt(path: string): boolean
@@ -394,6 +402,14 @@ local function sources(): { string }
 	files("scripts", all, skip)
 	for _, dir in HOMES do
 		files(dir, all, skip)
+	end
+	-- f0490: when a root catch-all project (`home = "."`) is registered, scan root `tests/` and top-level `check.sh`
+	-- without walking `.git/`, `.worktree/`, or sibling homes
+	if HAS_ROOT_HOME then
+		files("tests", all, skip)
+		if fs.isFile(`{checkout}/check.sh`) then
+			table.insert(all, "check.sh")
+		end
 	end
 	local checks: { string } = {}
 	for _, r in ROOTS do
@@ -675,9 +691,14 @@ return t.spec("repository fence", function(it)
 			for key in ALLOWED do
 				table.insert(keys, key)
 			end
-			-- a root's home: the folder holding it (`pickman/.tracker` is pickman/'s), as the registry derives it
+			-- a root's home: the folder holding it (`.trackers/pickman` is pickman/'s), as the registry derives it
 			local function homeOfRoot(root: string): string
-				return string.match(root, "^(.*)/[^/]+$") or "."
+				if root == ".trackers/__root__" then
+					return "."
+				end
+				return string.match(root, "^%.trackers/([^/]+)$")
+					or string.match(root, "^([^/]+)/%.tracker$")
+					or "."
 			end
 			for _, key in keys do
 				-- tracked, not only on disk (code review 005 F4)
@@ -720,7 +741,12 @@ return t.spec("repository fence", function(it)
 		-- every tracked shell and Luau file, the git hooks and the workflows, not a hand list (code review 006 F2, 007 F6): the fence's own file, items'
 		-- sequestered and promoted specs, and specs (they fence fixtures on purpose) aside; cachepaths quotes fence.sh's
 		-- lines as strings of its reviewed list
-		local allowedFns = { pickman_fence_all = true, pickman_fence_dirs = true, pickman_guarded = true }
+		local allowedFns = {
+			pickman_fence_all = true,
+			pickman_fence_dirs = true,
+			pickman_fence_homes = true,
+			pickman_guarded = true,
+		}
 		-- the runner's jailed shell: its own home's whole fence, and the ceiling over pickman_fence_dirs' list
 		local allowedLine =
 			'for d in $5; do pickman_fence_ceiling "$d" || exit 1; done; IFS=$old; } && pickman_fence "$1" specs'
@@ -734,6 +760,7 @@ return t.spec("repository fence", function(it)
 			local skip = path == "z-nile/lib/fence.sh"
 				or path == "z-nile/tests/lib/cachepaths.luau"
 				or string.find(path, ".tracker/", 1, true) ~= nil
+				or string.find(path, ".trackers/", 1, true) ~= nil
 				or string.find(path, "/tests/acceptance/", 1, true) ~= nil
 				or string.match(path, "%.spec%.luau$") ~= nil
 			if not skip and fs.isFile(`{checkout}/{path}`) then

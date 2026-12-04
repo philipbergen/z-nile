@@ -221,7 +221,7 @@ return t.spec("tributaries", function(it)
 				table.insert(found, audit.format(p))
 			end
 			t.expect(found).toEqual({})
-			t.expect(fs.isFile(`{TOP}/z-nile/.tracker/tributaries.toml`)).toBe(true)
+			t.expect(fs.isFile(`{TOP}/.trackers/z-nile/tributaries.toml`)).toBe(true)
 		end
 	)
 
@@ -229,9 +229,9 @@ return t.spec("tributaries", function(it)
 		local seedDoc = function(id: string, extra: string): string
 			return `---\nid: {id}\ntype: chore\ntitle: {id} title\nslug: slug-{id}\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-11-15\n{extra}\n---\n\n# {id}\n`
 		end
-		local issues = "pickman/.tracker/issues"
+		local issues = ".trackers/pickman/issues"
 		local seed: { [string]: string } = {
-			["pickman/.tracker/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "A."\n\n[[tributary]]\nname = "beta"\npurpose = "B."\n',
+			[".trackers/pickman/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "A."\n\n[[tributary]]\nname = "beta"\npurpose = "B."\n',
 			[`{issues}/c0510/c0510.md`] = seedDoc("c0510", "status: new-a-b-c\ntributary: alpha"),
 			[`{issues}/c0520/c0520.md`] = seedDoc("c0520", "status: new-a-b-c\ntributary: beta"),
 			[`{issues}/c0530/c0530.md`] = seedDoc("c0530", "status: new-a-b-c"),
@@ -241,7 +241,7 @@ return t.spec("tributaries", function(it)
 				"c0560",
 				"status: new-a-b-c\ntributary: alpha\nraft: R0510"
 			),
-			["pickman/.tracker/rafts/R0510/R0510.md"] = `---\nid: R0510\ntype: chore\ntitle: Raft\nslug: raft-r\nsingle: false\nissues: [c0560]\ntributary: beta\ndesign: draft\ncreated: 2026-11-15\nstatus: new-a-b-c\n---\n\n# R0510\n`,
+			[".trackers/pickman/rafts/R0510/R0510.md"] = `---\nid: R0510\ntype: chore\ntitle: Raft\nslug: raft-r\nsingle: false\nissues: [c0560]\ntributary: beta\ndesign: draft\ncreated: 2026-11-15\nstatus: new-a-b-c\n---\n\n# R0510\n`,
 		}
 		local f = trackerfix.new("f0422-list", seed)
 		local function ids(args: { string }): string
@@ -265,10 +265,10 @@ return t.spec("tributaries", function(it)
 		t.expect(has({ refused.stderr }, "tributaries: alpha, beta, unsorted, earlier-work")).toBe(true)
 		local twice = trackerfix.tr(f, f.main, { "list", "alpha", "beta", "--project", "pickman" })
 		t.expect(twice.ok).toBe(false)
-		fs.writeFile(`{f.main}/pickman/.tracker/tributaries.toml`, "[[tributary")
+		fs.writeFile(`{f.main}/.trackers/pickman/tributaries.toml`, "[[tributary")
 		local broken = trackerfix.tr(f, f.main, { "list", "alpha", "--project", "pickman" })
 		t.expect(broken.ok).toBe(false)
-		t.expect(has({ broken.stderr }, "pickman/.tracker/tributaries.toml")).toBe(true)
+		t.expect(has({ broken.stderr }, ".trackers/pickman/tributaries.toml")).toBe(true)
 		fixture.git(f.main, { "status", "--short" })
 		fs.removeDir(f.base)
 	end)
@@ -276,19 +276,19 @@ return t.spec("tributaries", function(it)
 	it(
 		"f0437 G24: list, the board, the themes facts and work.inTributary name the same units for a theme",
 		function()
-			local issues = "pickman/.tracker/issues"
+			local issues = ".trackers/pickman/issues"
 			local function seedDoc(id: string, extra: string): string
 				return `---\nid: {id}\ntype: chore\ntitle: {id} title\nslug: slug-{id}\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-11-15\n{extra}\n---\n\n# {id}\n`
 			end
 			local seed: { [string]: string } = {
-				["pickman/.tracker/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "A."\n\n[[tributary]]\nname = "beta"\npurpose = "B."\n',
+				[".trackers/pickman/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "A."\n\n[[tributary]]\nname = "beta"\npurpose = "B."\n',
 				[`{issues}/c0510/c0510.md`] = seedDoc("c0510", "status: new-a-b-c\ntributary: alpha"),
 				[`{issues}/c0520/c0520.md`] = seedDoc("c0520", "status: new-a-b-c\ntributary: beta"),
 				[`{issues}/c0560/c0560.md`] = seedDoc(
 					"c0560",
 					"status: new-a-b-c\ntributary: alpha\nraft: R0510"
 				),
-				["pickman/.tracker/rafts/R0510/R0510.md"] = `---\nid: R0510\ntype: chore\ntitle: Raft\nslug: raft-r\nsingle: false\nissues: [c0560]\ntributary: beta\ndesign: draft\ncreated: 2026-11-15\nstatus: new-a-b-c\n---\n\n# R0510\n`,
+				[".trackers/pickman/rafts/R0510/R0510.md"] = `---\nid: R0510\ntype: chore\ntitle: Raft\nslug: raft-r\nsingle: false\nissues: [c0560]\ntributary: beta\ndesign: draft\ncreated: 2026-11-15\nstatus: new-a-b-c\n---\n\n# R0510\n`,
 			}
 			local f = trackerfix.new("f0437-four-views", seed)
 			local function sorted(list: { string }): string
@@ -307,7 +307,7 @@ return t.spec("tributaries", function(it)
 			end
 			-- the board: its chip's count, and the model's units that name alpha
 			local NO_FACTS: any = { asOf = nil, refs = {}, worktrees = {}, dispatch = {} }
-			local model = board.collect(`{f.main}/pickman/.tracker`, nil, NO_FACTS)
+			local model = board.collect(`{f.main}/.trackers/pickman`, nil, NO_FACTS)
 			local chip = 0
 			for _, row in model.tributaries[model.projects[1].name] do
 				if row.name == "alpha" then
@@ -326,7 +326,7 @@ return t.spec("tributaries", function(it)
 				local x: any = {
 					id = id,
 					tributary = line,
-					root = "pickman/.tracker",
+					root = ".trackers/pickman",
 					status = "new",
 					raft = "",
 					deps = {},

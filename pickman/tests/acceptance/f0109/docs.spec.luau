@@ -8,7 +8,7 @@ return t.spec("f0109 the game design records the colours", function(it)
 	it(
 		"the decision gives lemon Inky, the green, the power timer, the flash and the gold marked walls",
 		function()
-			local text = fs.readFile(".tracker/game-design.md")
+			local text = fs.readFile("game-design.md")
 			local row = string.match(text, "\n[^\n]*Inky's colour and the edible walls[^\n]*") or ""
 			t.expect(row ~= "").toBe(true)
 			for _, want in
@@ -20,7 +20,7 @@ return t.spec("f0109 the game design records the colours", function(it)
 	)
 
 	it("the Open questions no longer ask for Inky's colour", function()
-		local text = fs.readFile(".tracker/game-design.md")
+		local text = fs.readFile("game-design.md")
 		t.expect((string.find(text, "a new colour is wanted but not chosen", 1, true))).toBe(nil)
 	end)
 end)

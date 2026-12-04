@@ -44,29 +44,29 @@ local SEED: { [string]: string } = {
 	-- c0455 override: single-item and from: fixture lessons carry legacy lines so --check tests harvest rules
 	["z-nile/skills/legacy-lessons.txt"] = "zz-test/pin-inputs\nz-design/lifetimes\nzz-review/both-kinds\n",
 	-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout), every item path in this seed
-	["pickman/.tracker/rafts/R0010/design-review-001.md"] = review("F1", "F2", "F3"),
-	["pickman/.tracker/rafts/R0010/review-001.md"] = review("F1", "F2"),
-	["pickman/.tracker/rafts/R0010/harvest.md"] = "# Harvest: R0010\n\n- design-review-001 F1: zz-test/pin-inputs\n"
+	[".trackers/pickman/rafts/R0010/design-review-001.md"] = review("F1", "F2", "F3"),
+	[".trackers/pickman/rafts/R0010/review-001.md"] = review("F1", "F2"),
+	[".trackers/pickman/rafts/R0010/harvest.md"] = "# Harvest: R0010\n\n- design-review-001 F1: zz-test/pin-inputs\n"
 		.. "- design-review-001 F2: z-design/lifetimes\n- design-review-001 F3: one-off: a typo\n"
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		.. "- review-001 F2: zz-test/pin-inputs\n",
-	["pickman/.tracker/issues/done/c0020/review-001.md"] = review("F1"),
-	["pickman/.tracker/rafts/R0030/design-review-001.md"] = "# Review 001\n\nVerdict: approve\n",
+	[".trackers/pickman/issues/done/c0020/review-001.md"] = review("F1"),
+	[".trackers/pickman/rafts/R0030/design-review-001.md"] = "# Review 001\n\nVerdict: approve\n",
 	-- a readied raft with an unharvested finding, and an item with no reviews at all
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-	["pickman/.tracker/rafts/active/R0050/design-review-001.md"] = review("F1"),
-	["pickman/.tracker/rafts/R0060/R0060.md"] = "# R0060\n",
+	[".trackers/pickman/rafts/active/R0050/design-review-001.md"] = review("F1"),
+	[".trackers/pickman/rafts/R0060/R0060.md"] = "# R0060\n",
 	-- one unharvested item in each remaining kind and state, so every folder load walks is seen:
 	-- rafts in the backlog (R0010), active/ (R0050) and done/ (R0070); issues in the backlog (c0090),
 	-- active/ (c0080) and done/ (c0020)
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-	["pickman/.tracker/rafts/done/R0070/review-001.md"] = review("F1"),
-	["pickman/.tracker/issues/active/c0080/review-001.md"] = review("F1"),
-	["pickman/.tracker/issues/c0090/design-review-001.md"] = review("F1"),
+	[".trackers/pickman/rafts/done/R0070/review-001.md"] = review("F1"),
+	[".trackers/pickman/issues/active/c0080/review-001.md"] = review("F1"),
+	[".trackers/pickman/issues/c0090/design-review-001.md"] = review("F1"),
 	-- c0136 override: a stream review is a harvest source now (its finding is uncovered below); an experiment copy is not a review
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-	["pickman/.tracker/rafts/R0010/stream-review-c0010-001.md"] = review("F1"),
-	["pickman/.tracker/issues/c0040/experiments/old/design-review-001.md"] = review("F1"),
+	[".trackers/pickman/rafts/R0010/stream-review-c0010-001.md"] = review("F1"),
+	[".trackers/pickman/issues/c0040/experiments/old/design-review-001.md"] = review("F1"),
 }
 
 local f: trackerfix.Fixture
@@ -246,7 +246,7 @@ return t.spec("c0111 tracker.sh lessons", function(it)
 		fs.removeFile(`{f.main}/z-nile/skills/zz-test/lessons/bad.md`)
 		fs.removeFile(`{f.main}/z-nile/skills/zz-test/lessons/notes.txt`)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		local h = `{f.main}/pickman/.tracker/rafts/R0010/harvest.md`
+		local h = `{f.main}/.trackers/pickman/rafts/R0010/harvest.md`
 		fs.writeFile(h, fs.readFile(h) .. "- review-001 F1: testing/gone\n")
 		local gone, goneOut = run({ "--check" })
 		t.expect(gone).toBe(1)

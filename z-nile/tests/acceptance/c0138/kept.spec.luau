@@ -20,8 +20,8 @@ local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local P = "pickman/.tracker"
-local MAP = "z-nile/compaction.txt"
+local P = ".trackers/pickman"
+local MAP = ".trackers/compaction.txt"
 local LEGACY_MAP = "tracker/compaction.txt"
 local f: trackerfix.Fixture
 local SHA: { [string]: string } = {}

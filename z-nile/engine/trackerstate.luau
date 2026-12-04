@@ -21,6 +21,7 @@
 -- `check.sh` whose item folder moved, the content `paths.rewrite` gives for that move (as `ready`, `stop` and `done`
 -- write it); the item lies in one folder after; and only an item that has no file on the base may add them (a new
 -- item's stub). A gate passes `own`, the ids whose sequestered files its PR may change.
+local ids = require("./ids")
 local paths = require("./paths")
 
 local trackerstate = {}
@@ -45,12 +46,18 @@ export type Options = {
 	read: ((blob: string) -> string?)?, -- a blob's content (for the rewrite of a moved check.sh)
 }
 
-trackerstate.COUNTER = "z-nile/next"
+trackerstate.COUNTER = ids.FILE
 -- git's empty tree: the base of a branch that shares no history with main
 trackerstate.EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 local REGULAR = { ["100644"] = true, ["100755"] = true }
 local NONE = "000000"
-local CONFIG = { [".gitattributes"] = true, [".gitmodules"] = true, [".models.toml"] = true }
+local CONFIG = {
+	[".gitattributes"] = true,
+	[".gitmodules"] = true,
+	[".models.toml"] = true,
+	[".luaurc"] = true,
+	[".config.luau"] = true,
+}
 local LIFECYCLE = { active = true, done = true, retired = true }
 
 -- `git diff-tree -r --raw --no-renames` lines (`:<old mode> <new mode> <old blob> <new blob> <status>\t<path>`).
@@ -212,7 +219,19 @@ function trackerstate.judge(entries: { Entry }, roots: { string }, given: (boole
 		if bad then
 			return `{e.path} is not tracker state ({bad})`
 		end
-		if not trackerstate.under(e.path, roots) and not (opts.allow and opts.allow(e.path)) then
+		local oldCounterOk = false
+		if table.find(ids.LEGACY_COUNTERS, e.path) ~= nil and base[ids.FILE] == nil and e.status ~= "D" then
+			if result[ids.FILE] == nil then
+				oldCounterOk = true
+			elseif opts.read ~= nil and result[e.path] ~= nil then
+				oldCounterOk = opts.read(result[e.path]) == ids.TOMBSTONE
+			end
+		end
+		if
+			not trackerstate.under(e.path, roots)
+			and not oldCounterOk
+			and not (opts.allow and opts.allow(e.path))
+		then
 			return `{e.path} is not tracker state (not under a project root's folder or {trackerstate.COUNTER})`
 		end
 		if CONFIG[name] then

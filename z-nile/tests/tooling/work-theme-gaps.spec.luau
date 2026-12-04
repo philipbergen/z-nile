@@ -20,7 +20,7 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 		finalReview = "none",
 		trace = false,
 		traceOk = false,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 	}
 	for k, v in (over or {}) :: { [string]: any } do
 		(r :: any)[k] = v
@@ -31,7 +31,7 @@ end
 local function issue(id: string, over: { [string]: any }?): work.IssueFact
 	local i: work.IssueFact = {
 		id = id,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		status = "new",
 		raft = "",
 		designReady = false,
@@ -75,7 +75,7 @@ local function issueIn(name: string, i: work.IssueFact): work.IssueFact
 	return i
 end
 
-local PICKMAN = "pickman/.tracker"
+local PICKMAN = ".trackers/pickman"
 
 return t.spec("f0420: a theme's scope and depth", function(it)
 	it("an unsorted unit does not leak into a named theme", function()
@@ -130,7 +130,7 @@ return t.spec("f0420: a theme's scope and depth", function(it)
 				scope = PICKMAN,
 				rafts = {},
 				issues = {
-					issueIn("worker", issue("c0010", { root = "z-nile/.tracker" })),
+					issueIn("worker", issue("c0010", { root = ".trackers/z-nile" })),
 					issueIn("worker", issue("c0020", { root = PICKMAN })),
 				},
 			})
@@ -145,7 +145,7 @@ return t.spec("f0420: a theme's scope and depth", function(it)
 			rafts = {},
 			issues = {
 				issueIn("worker", issue("c0020", { root = PICKMAN, deps = { "c0010" } })),
-				issueIn("board", issue("c0010", { root = "z-nile/.tracker" })),
+				issueIn("board", issue("c0010", { root = ".trackers/z-nile" })),
 			},
 		})
 		t.expect(d.action).toBe("draft")
@@ -161,7 +161,7 @@ return t.spec("f0420: a theme's scope and depth", function(it)
 			issues = {
 				issueIn("worker", issue("c0020", { root = PICKMAN })),
 				issueIn("worker", issue("c0030", { root = PICKMAN, deps = { "c0010" } })),
-				issueIn("board", issue("c0010", { root = "z-nile/.tracker" })),
+				issueIn("board", issue("c0010", { root = ".trackers/z-nile" })),
 			},
 		})
 		t.expect(d.ticket).toBe("c0010")

@@ -222,11 +222,11 @@ function light.hasRaftLine(doc: string): boolean
 end
 
 local function protectedFile(path: string, homes: { string }?): boolean
-	if table.find(light.PROTECTED.files, path) then
+	if path == "check.sh" or table.find(light.PROTECTED.files, path) then
 		return true
 	end
 	for _, home in homes or {} :: { string } do
-		if path == `{home}/check.sh` then
+		if path == (if home == "." then "check.sh" else `{home}/check.sh`) then
 			return true
 		end
 	end
@@ -241,7 +241,12 @@ end
 -- A path whose lines do not count toward the bound: a spec outside any tests/acceptance/ folder, a watch file, or
 -- tracker text. Everything else counts, tests/lib helpers and the spec runner included.
 local function exempt(path: string): boolean
-	if string.find(path, "/.tracker/", 1, true) or string.sub(path, 1, 9) == ".tracker/" then
+	if
+		string.find(path, "/.tracker/", 1, true)
+		or string.sub(path, 1, 9) == ".tracker/"
+		or string.find(path, "/.trackers/", 1, true)
+		or string.sub(path, 1, 10) == ".trackers/"
+	then
 		return true
 	end
 	if string.match(path, "%.watch%.txt$") then
@@ -270,7 +275,12 @@ function light.judgeDiff(numstat: string, homes: { string }?): (number, string?)
 				why =
 					`its diff changes {path}, a file that protects the repository and the pipeline (the final review judges it as for any raft)`
 			end
-			if why == nil and not string.find(path, "/.tracker/", 1, true) then
+			if
+				why == nil
+				and not string.find(path, "/.tracker/", 1, true)
+				and not string.find(path, "/.trackers/", 1, true)
+				and string.sub(path, 1, 10) ~= ".trackers/"
+			then
 				if string.find(path, "tests/acceptance/", 1, true) then
 					why =
 						`its diff changes {path}, a promoted acceptance spec (the final review judges it as for any raft)`

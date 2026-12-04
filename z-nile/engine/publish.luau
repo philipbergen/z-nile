@@ -42,12 +42,16 @@ local function trim(s: string): string
 	return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
 end
 
--- The project root at the start of `path` and the rest after it, by shape alone: the legacy `tracker`, or
--- `<name>/.tracker`. Whether the root is registered on origin/main is `allowed`'s question, not this one's.
+-- The project root at the start of `path` and the rest after it, by shape alone: `.trackers/<name>`, `<name>/.tracker`,
+-- or the legacy `tracker`. Whether the root is registered on origin/main is `allowed`'s question, not this one's.
 local function splitRoot(path: string): (string?, string?)
 	local rest = string.match(path, "^tracker/(.+)$")
 	if rest then
 		return "tracker", rest
+	end
+	local uroot, umore = string.match(path, "^(%.trackers/[^/]+)/(.+)$")
+	if uroot and umore and projects.shapeOk(uroot) then
+		return uroot, umore
 	end
 	local root, more = string.match(path, "^([^/]+/%.tracker)/(.+)$")
 	if root and more and projects.shapeOk(root) then
@@ -113,8 +117,8 @@ function publish.allowed(path: string, roots: { string }, counter: string?): boo
 	if path == (counter or ids.FILE) then
 		return true
 	end
-	if path == ids.FILE or path == ids.OLD_FILE then
-		return false -- the other counter file: never written
+	if path == ids.FILE or table.find(ids.LEGACY_COUNTERS, path) ~= nil then
+		return false -- a non-live or legacy counter file: never written except via atomic migrate tombstone
 	end
 	if string.find(path, "..", 1, true) or string.sub(path, 1, 1) == "/" then
 		return false
@@ -804,9 +808,20 @@ function publish.commit(
 			return fail(`origin/main's {regErr}`)
 		end
 		local roots = projects.roots(reg)
-		local oldText = read(ids.OLD_FILE)
-		local counter, migrate = publish.counterOf(read(ids.FILE) ~= nil, oldText)
-		-- while it moves the counter, this publish reads the old counters as z-nile/next
+		local hasNew = read(ids.FILE) ~= nil
+		local oldFile: string? = nil
+		local oldText: string? = nil
+		if not hasNew then
+			for _, legacy in ids.LEGACY_COUNTERS do
+				local txt = read(legacy)
+				if txt and ids.parse(txt) ~= nil then
+					oldFile, oldText = legacy, txt
+					break
+				end
+			end
+		end
+		local counter, migrate = publish.counterOf(hasNew, oldText)
+		-- while it moves the counter, this publish reads the old counters as .trackers/next
 		local buildRead = read
 		if migrate then
 			buildRead = function(p: string): string?
@@ -921,8 +936,8 @@ function publish.commit(
 			end
 		end
 		if migrate then
-			-- the counter moves with this publish: z-nile/next holds tracker/next's counters (or the raise the build made
-			-- of them), and tracker/next becomes the tombstone, in this one commit and lease push
+			-- the counter moves with this publish: .trackers/next holds the legacy counter's values (or the raise the
+			-- build made of them), and that legacy counter becomes the tombstone, in this one commit and lease push
 			local raised = false
 			for _, c in out do
 				raised = raised or c.path == ids.FILE
@@ -930,7 +945,7 @@ function publish.commit(
 			if not raised then
 				table.insert(out, { path = ids.FILE, content = oldText :: string })
 			end
-			table.insert(out, { path = ids.OLD_FILE, content = ids.TOMBSTONE })
+			table.insert(out, { path = oldFile or ids.OLD_FILE, content = ids.TOMBSTONE })
 		end
 		if #out == 0 then
 			return { ok = true }

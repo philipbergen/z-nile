@@ -26,7 +26,7 @@ local function raft(over: { [string]: any }): work.RaftFact
 		finalReview = "none",
 		trace = false,
 		traceOk = false,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 	}
 	for k, v in over do
 		(r :: any)[k] = v
@@ -37,7 +37,7 @@ end
 local function issue(id: string, over: { [string]: any }?): work.IssueFact
 	local i: work.IssueFact = {
 		id = id,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		status = "new",
 		raft = "",
 		designReady = false,
@@ -454,16 +454,16 @@ return t.spec("f0399: z-work picks every ticket's next step", function(it)
 	end)
 
 	it("a project's folder sees only its own issues", function()
-		local mine = issue("f0020", { root = "pickman/.tracker" })
+		local mine = issue("f0020", { root = ".trackers/pickman" })
 		local theirs = issue("c0010")
 		local d =
-			work.decide({ author = ADA, scope = "pickman/.tracker", rafts = {}, issues = { theirs, mine } })
+			work.decide({ author = ADA, scope = ".trackers/pickman", rafts = {}, issues = { theirs, mine } })
 		t.expect(d.ticket).toBe("f0020")
 		-- a dependency in another project still counts
-		local dependent = prepared("f0021", { root = "pickman/.tracker", deps = { "c0010" } })
+		local dependent = prepared("f0021", { root = ".trackers/pickman", deps = { "c0010" } })
 		local none = work.decide({
 			author = ADA,
-			scope = "pickman/.tracker",
+			scope = ".trackers/pickman",
 			rafts = {},
 			issues = { theirs, dependent },
 		})

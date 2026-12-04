@@ -33,15 +33,15 @@ local function review(): string
 	return "# Review 001\n\n### F1 [low] claim\nEvidence: x\nErred: zz-execute\nUpstream: none\n\nVerdict: changes\n"
 end
 
-local R = "pickman/.tracker/rafts/R0500"
+local R = ".trackers/pickman/rafts/R0500"
 local SEED: { [string]: string } = {
-	[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/*/.tracker/rafts/active/*/prompt.md\n",
-	["pickman/.tracker/architecture.md"] = "# Architecture\n",
-	["z-nile/next"] = "issue 900 quiet-copper-falcon\nraft 900 quiet-copper-falcon\n",
-	["pickman/.tracker/issues/c0510/c0510.md"] = ISSUE,
-	["pickman/.tracker/issues/c0510/check.sh"] = CHECK,
-	["pickman/.tracker/issues/c0520/c0520.md"] = OTHER,
-	["pickman/.tracker/issues/c0520/check.sh"] = CHECK,
+	[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/.trackers/*/rafts/active/*/prompt.md\n",
+	["pickman/architecture.md"] = "# Architecture\n",
+	[".trackers/next"] = "issue 900 quiet-copper-falcon\nraft 900 quiet-copper-falcon\n",
+	[".trackers/pickman/issues/c0510/c0510.md"] = ISSUE,
+	[".trackers/pickman/issues/c0510/check.sh"] = CHECK,
+	[".trackers/pickman/issues/c0520/c0520.md"] = OTHER,
+	[".trackers/pickman/issues/c0520/check.sh"] = CHECK,
 	[`{R}/R0500.md`] = RAFT,
 	[`{R}/check.sh`] = CHECK,
 	[`{R}/stream-review-c0510-001.md`] = review(),
@@ -108,12 +108,12 @@ return t.spec("c0136 renumber keeps a stream review's name and its harvest entry
 		fixture.git(W, { "reset", "-q", "--hard", "origin/main" })
 		trackerfix.trOk(f, W, { "compact", "--force" })
 		local raft = ""
-		for _, name in fs.readDir(`{W}/pickman/.tracker/rafts`) do
+		for _, name in fs.readDir(`{W}/.trackers/pickman/rafts`) do
 			if string.match(name, "^R%d+$") then
 				raft = name
 			end
 		end
-		local dir = `{W}/pickman/.tracker/rafts/{raft}`
+		local dir = `{W}/.trackers/pickman/rafts/{raft}`
 		local harvest = fs.readFile(`{dir}/harvest.md`)
 		local seen = 0
 		for _, name in fs.readDir(dir) do

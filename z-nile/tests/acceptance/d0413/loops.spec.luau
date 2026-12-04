@@ -11,7 +11,7 @@ local raftplan = require("@znile/engine/raftplan")
 local scanners = require("@tests/lib/scanners")
 local t = require("@tests/lib/t")
 
-local ROOT = "z-nile/.tracker"
+local ROOT = ".trackers/z-nile"
 
 local function cand(id: string, deps: { string }?): raftplan.Issue
 	return {
@@ -44,7 +44,7 @@ local REQ = "re" .. "quire"
 local DRIVER = `local raftplan = {REQ}("@znile/engine/raftplan")\n`
 	.. [==[
 local function cand(id, deps)
-	return { id = id, type = "feature", root = "z-nile/.tracker", state = "backlog", status = "prepared",
+	return { id = id, type = "feature", root = ".trackers/z-nile", state = "backlog", status = "prepared",
 		design = "ready", raft = "", size = 100, solo = false, touched = nil, deps = deps }
 end
 local ops = raftplan.plan({ cand("f0010"), cand("f0010"), cand("f0011", { "f0010" }) }, {})

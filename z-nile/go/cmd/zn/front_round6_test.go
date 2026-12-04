@@ -259,7 +259,7 @@ func TestALoginThatCannotBeAskedForFailsFast(t *testing.T) {
 	pids := stubSSH(t, f)
 	engine := f.d.child
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
-		gitOut(t, filepath.Join(hostDir, ".tracker"), "remote", "set-url", "origin", "git@example.invalid:o/tracker.git")
+		gitOut(t, filepath.Join(hostDir, ".trackers"), "remote", "set-url", "origin", "git@example.invalid:o/tracker.git")
 		return engine(path, argv, env, out, errw)
 	}
 	code, errOut := runWithin(t, f, pids, []string{"new", "issue", "f", "login", "--desc", "x"})

@@ -8,11 +8,11 @@ local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 local MARK = "tracker/rafts/done/R0001/check.sh"
 local OLD = { "tracker", "src", "tests" }
-local REVIEW = "z-nile/.tracker/issues/active/c0120/review-012.md"
+local REVIEW = ".trackers/z-nile/issues/active/c0120/review-012.md"
 local f: trackerfix.Fixture
 
 local function has(text: string, needle: string): boolean
@@ -28,7 +28,7 @@ local function branchOff(name: string, from: string, file: string): string
 	return sha
 end
 local function review(text: string)
-	fs.writeDir(`{f.main}/z-nile/.tracker/issues/active/c0120`)
+	fs.writeDir(`{f.main}/.trackers/z-nile/issues/active/c0120`)
 	fs.writeFile(`{f.main}/{REVIEW}`, text)
 end
 
@@ -40,7 +40,7 @@ return t.spec("c0120's freeze ignores a branch that holds c0120's pinned move", 
 			[MARK] = "#!/usr/bin/env bash\n",
 		}
 		for _, state in { "issues/active", "issues/done", "rafts/active", "rafts/done" } do
-			seed[`pickman/.tracker/{state}/.gitkeep`] = ""
+			seed[`.trackers/pickman/{state}/.gitkeep`] = ""
 		end
 		f = trackerfix.new("busy-holds-move", seed)
 		-- c0120's implementation: its move, then a branch built on it
@@ -76,7 +76,7 @@ return t.spec("c0120's freeze ignores a branch that holds c0120's pinned move", 
 
 	it("c0120's own raft, active on origin/main, is ignored; another active raft is listed", function()
 		trackerfix.elsewhere(f, {
-			["z-nile/.tracker/rafts/active/R0048/R0048.md"] = "---\nid: R0048\nissues: [c0120]\n---\n",
+			[".trackers/z-nile/rafts/active/R0048/R0048.md"] = "---\nid: R0048\nissues: [c0120]\n---\n",
 		}, "tracker: ready R0048")
 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
 		local r = trackerfix.tr(f, f.main, { "busy", table.unpack(OLD) })
@@ -84,7 +84,7 @@ return t.spec("c0120's freeze ignores a branch that holds c0120's pinned move", 
 		t.expect(has(r.stderr, "ignored for c0120's freeze: raft R0048 (c0120's own)")).toBe(true)
 		t.expect(r.code).toBe(1) -- impl-c0199 still holds src
 		trackerfix.elsewhere(f, {
-			["z-nile/.tracker/rafts/active/R0049/R0049.md"] = "---\nid: R0049\nissues: [c0120x, c0121]\n---\n",
+			[".trackers/z-nile/rafts/active/R0049/R0049.md"] = "---\nid: R0049\nissues: [c0120x, c0121]\n---\n",
 		}, "tracker: ready R0049")
 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
 		local o = trackerfix.tr(f, f.main, { "busy", table.unpack(OLD) })

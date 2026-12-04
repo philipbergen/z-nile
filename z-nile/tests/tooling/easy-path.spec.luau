@@ -188,7 +188,8 @@ return t.spec("c0435: the easy path", function(it)
 
 	it("lightready.check: an easy ticket with the note, a check line and nothing else is taken", function()
 		local function tree(body: string, extra: { [string]: string }?)
-			local paths = { "z-nile/.tracker/issues/c0001/c0001.md", "z-nile/.tracker/issues/c0001/check.sh" }
+			local paths =
+				{ ".trackers/z-nile/issues/c0001/c0001.md", ".trackers/z-nile/issues/c0001/check.sh" }
 			local files: { [string]: string } = {
 				[paths[1]] = body,
 				[paths[2]] = 'check "AC1: it works" lune run tests/run -- z-nile/tests/tooling/ids.spec.luau\n',
@@ -212,11 +213,11 @@ return t.spec("c0435: the easy path", function(it)
 		local p3, r3 = tree(noNote)
 		t.expect(has(lightready.check("c0001", p3, r3).why, "short note")).toBe(true)
 		local p4, r4 = tree(noNote, {
-			["z-nile/.tracker/issues/c0001/design-review-001.md"] = "Verdict: approve\n",
+			[".trackers/z-nile/issues/c0001/design-review-001.md"] = "Verdict: approve\n",
 		})
 		t.expect(lightready.check("c0001", p4, r4).why).toBe(nil)
 		local p5, r5 = tree(front("easy"), {
-			["z-nile/.tracker/issues/c0001/design-review-001.md"] = "Verdict: approve\nLevel: normal\n",
+			[".trackers/z-nile/issues/c0001/design-review-001.md"] = "Verdict: approve\nLevel: normal\n",
 		})
 		t.expect(has(lightready.check("c0001", p5, r5).why, "not easy")).toBe(true)
 	end)
@@ -268,11 +269,11 @@ return t.spec("c0435: the easy path", function(it)
 			do
 				t.expect(table.find(light.PROTECTED.files, path) ~= nil).toBe(true)
 			end
-			local _, why = light.judgeDiff("3\t1\tz-nile/.tracker/issues/c0001/.models.toml\n")
+			local _, why = light.judgeDiff("3\t1\t.trackers/z-nile/issues/c0001/.models.toml\n")
 			t.expect(has(why, ".models.toml")).toBe(true)
 			local _, again = light.judgeDiff("3\t1\tpickman/.models.toml\n")
 			t.expect(has(again, ".models.toml")).toBe(true)
-			local _, none = light.judgeDiff("3\t1\tz-nile/.tracker/issues/c0001/c0001.md\n")
+			local _, none = light.judgeDiff("3\t1\t.trackers/z-nile/issues/c0001/c0001.md\n")
 			t.expect(none).toBe(nil)
 		end
 	)
@@ -290,7 +291,7 @@ return t.spec("c0435: the easy path", function(it)
 					files = { ["c0001.md"] = easyDoc, ["check.sh"] = 'check "AC1: holds" true\n' },
 					specs = {},
 					approval = nil,
-					approvalFile = "z-nile/.tracker/issues/c0001/approval.md",
+					approvalFile = ".trackers/z-nile/issues/c0001/approval.md",
 				}
 				if reviewed then
 					m.files["design-review-001.md"] = "Verdict: approve\n"
@@ -299,7 +300,7 @@ return t.spec("c0435: the easy path", function(it)
 					id = "R0001",
 					where = "backlog",
 					status = "prepared",
-					dir = "z-nile/.tracker/rafts/R0001",
+					dir = ".trackers/z-nile/rafts/R0001",
 					design = "ready",
 					doc = "---\ndesign: ready\n---\n",
 					grouped = nil,
@@ -322,7 +323,7 @@ return t.spec("c0435: the easy path", function(it)
 		function()
 			local base: work.IssueFact = {
 				id = "c0001",
-				root = "z-nile/.tracker",
+				root = ".trackers/z-nile",
 				status = "prepared",
 				raft = "",
 				designReady = true,
@@ -444,13 +445,13 @@ return t.spec("c0435: the easy path", function(it)
 			},
 			specs = {},
 			approval = nil,
-			approvalFile = "z-nile/.tracker/issues/c0001/approval.md",
+			approvalFile = ".trackers/z-nile/issues/c0001/approval.md",
 		}
 		local r: readycheck.Raft = {
 			id = "R0001",
 			where = "backlog",
 			status = "prepared",
-			dir = "z-nile/.tracker/rafts/R0001",
+			dir = ".trackers/z-nile/rafts/R0001",
 			design = "ready",
 			doc = "---\ndesign: ready\n---\n",
 			grouped = nil,
@@ -476,9 +477,9 @@ return t.spec("c0435: the easy path", function(it)
 			local claims, errors = trace.deriveClaims({
 				{
 					id = "c0001",
-					docPath = "z-nile/.tracker/issues/active/c0001/c0001.md",
-					checkPath = "z-nile/.tracker/issues/active/c0001/check.sh",
-					dirPath = "z-nile/.tracker/issues/active/c0001",
+					docPath = ".trackers/z-nile/issues/active/c0001/c0001.md",
+					checkPath = ".trackers/z-nile/issues/active/c0001/check.sh",
+					dirPath = ".trackers/z-nile/issues/active/c0001",
 					home = "z-nile",
 					capturedText = text,
 					docText = text,

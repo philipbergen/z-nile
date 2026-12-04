@@ -100,7 +100,7 @@ local function built(raft: string, id: string, file: string, text: string): stri
 	write(wt, file, text)
 	write(
 		wt,
-		`pickman/.tracker/rafts/active/{raft}/final-review-001.md`,
+		`.trackers/pickman/rafts/active/{raft}/final-review-001.md`,
 		"# Final Review 001\n\nVerdict: approve\n"
 	)
 	git(wt, { "add", "-A" })
@@ -116,16 +116,16 @@ return t.spec("d0331 done and a push that is not what it seems", function(it)
 		function()
 			local seed: { [string]: string } = {
 				[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-				["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+				["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
 				["z-nile/check.sh"] = STUB_GATE,
 			}
 			for n, id in { "c0010", "c0020" } do
 				local raft = `R00{n}0`
-				seed[`pickman/.tracker/rafts/{raft}/{raft}.md`] = raftDoc(raft, `one{n}`, id, id)
-				seed[`pickman/.tracker/issues/{id}/{id}.md`] = issue(id, `title{n}`, raft)
-				seed[`pickman/.tracker/rafts/{raft}/check.sh`] = CHECK
-				seed[`pickman/.tracker/issues/{id}/check.sh`] = CHECK
-				seed[`pickman/.tracker/issues/{id}/acceptance/.gitkeep`] = ""
+				seed[`.trackers/pickman/rafts/{raft}/{raft}.md`] = raftDoc(raft, `one{n}`, id, id)
+				seed[`.trackers/pickman/issues/{id}/{id}.md`] = issue(id, `title{n}`, raft)
+				seed[`.trackers/pickman/rafts/{raft}/check.sh`] = CHECK
+				seed[`.trackers/pickman/issues/{id}/check.sh`] = CHECK
+				seed[`.trackers/pickman/issues/{id}/acceptance/.gitkeep`] = ""
 			end
 			f = trackerfix.new("d0331-done-push-github.com", seed)
 			local bin = `{f.base}/bin`

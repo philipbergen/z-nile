@@ -65,7 +65,7 @@ return t.spec("mutants pure rules (c0460)", function(it)
 
 	it("owed exempts .md, *.spec.luau, and whole .tracker path segments, and owes everything else", function()
 		t.expect(mutants.owed({})).toBe(false)
-		t.expect(mutants.owed({ "a.md", "x.spec.luau", "pickman/.tracker/issues/c1/spend.d/x.tsv" }))
+		t.expect(mutants.owed({ "a.md", "x.spec.luau", ".trackers/pickman/issues/c1/spend.d/x.tsv" }))
 			.toBe(false)
 		t.expect(mutants.owed({ ".tracker/notes.txt" })).toBe(false)
 		t.expect(mutants.owed({ "x.luau" })).toBe(true)
@@ -100,7 +100,7 @@ return t.spec("mutants pure rules (c0460)", function(it)
 			-- 4. Docs/specs/.tracker only -> nil
 			local docsOnly = table.clone(base)
 			docsOnly.paths =
-				{ "README.md", "z-nile/tests/x.spec.luau", "z-nile/.tracker/issues/c1/results.txt" }
+				{ "README.md", "z-nile/tests/x.spec.luau", ".trackers/z-nile/issues/c1/results.txt" }
 			docsOnly.file = nil
 			t.expect(mutants.refusal(docsOnly)).toBe(nil)
 			-- Missing file -> refused

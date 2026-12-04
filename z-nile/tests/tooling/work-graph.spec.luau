@@ -33,7 +33,7 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 		finalReview = "none",
 		trace = false,
 		traceOk = false,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 	}
 	for k, v in (over or {}) :: { [string]: any } do
 		(r :: any)[k] = v
@@ -44,7 +44,7 @@ end
 local function issue(id: string, over: { [string]: any }?): work.IssueFact
 	local i: work.IssueFact = {
 		id = id,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		status = "prepared",
 		raft = "",
 		designReady = true,
@@ -129,7 +129,7 @@ local function sayOf(r: fixture.Result): string
 	return (string.gsub(r.stderr .. r.stdout, "\r", ""))
 end
 
-local ROOT = "pickman/.tracker"
+local ROOT = ".trackers/pickman"
 local PREPARED = "prepared-quiet-copper-falcon"
 local NEW = "new-amber-otter-marble"
 
@@ -149,7 +149,7 @@ local function setup()
 	end
 	f = trackerfix.new("f0420-walk-graph", {
 		[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-		[`{ROOT}/architecture.md`] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
+		[`{ROOT}/architecture.md`] = fs.readFile(`{TOP}/pickman/architecture.md`),
 		[`{ROOT}/rafts/R0100/R0100.md`] = raftDoc("R0100", "c0101"),
 		[`{ROOT}/issues/c0101/c0101.md`] = item("c0101", "R0100", "c0090", PREPARED, "ready"),
 		[`{ROOT}/issues/c0090/c0090.md`] = item("c0090", "", "", NEW, "draft"),
@@ -331,7 +331,7 @@ return t.spec("f0420: the graph and the stop", function(it)
 		t.expect(
 			has(
 				out,
-				"R0100 is not landed yet: 1 unit needed, 0 can be worked now, 1 wait for you\nz-nile/.tracker/rafts/R0100/questions.md # answer each question in it\nThen run ./zn work R0100 again."
+				"R0100 is not landed yet: 1 unit needed, 0 can be worked now, 1 wait for you\n.trackers/z-nile/rafts/R0100/questions.md # answer each question in it\nThen run ./zn work R0100 again."
 			)
 		).toBe(true)
 	end)
@@ -360,7 +360,7 @@ return t.spec("f0420: the graph and the stop", function(it)
 		t.expect(
 			has(
 				out,
-				"R0110 is not landed yet: 1 unit needed, 0 can be worked now, 1 wait for you\npickman/.tracker/rafts/R0110/questions.md # answer each question in it\nThen run ./zn work R0110 again."
+				"R0110 is not landed yet: 1 unit needed, 0 can be worked now, 1 wait for you\n.trackers/pickman/rafts/R0110/questions.md # answer each question in it\nThen run ./zn work R0110 again."
 			)
 		).toBe(true)
 		-- --one is the raft's own answer, with no stop

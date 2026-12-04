@@ -1,0 +1,3 @@
+# Refute 002: R0223
+
+- F1: fixed 28362ac88: Appended the `final-review-002 F1` harvest line (`zz-execute/final-lessons-ride-a-refinish`) to `.trackers/z-nile/rafts/active/R0223/harvest.md` and committed it before running `./zn finish c0489`, so `harvest.md` rides inside the new top-layer finish commit `28362ac8826deb4cd315f104543c03c6f79c1384`; repointed `trace.md:3` to `28362ac8826deb4cd315f104543c03c6f79c1384` and committed only allowlisted post-finish files (`trace.md` and `final-refute-002.md`); consequences: verified `./zn trace R0223 --check` prints `ok: R0223`, `./zn lessons --uncovered R0223`, `--unattributed R0223`, and `--check` all pass, `./zn approve c0489 --check` holds, and no non-allowlisted file is modified after finish.

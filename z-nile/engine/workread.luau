@@ -35,6 +35,12 @@ local function trim(s: string): string
 	return (string.gsub(s, "%s+$", ""))
 end
 
+local function rootOfDir(dir: string): string
+	return string.match(dir, "^(%.trackers/[^/]+)/")
+		or string.match(dir, "^([^/]+/%.tracker)/")
+		or (if string.sub(dir, 1, 8) == "tracker/" then "tracker" else "")
+end
+
 local function section(text: string, heading: string): string
 	local hay = "\n" .. text
 	local mark = "\n## " .. heading
@@ -486,7 +492,7 @@ local function build(
 		finalReview = final,
 		trace = trace,
 		traceOk = trace and final == "approved",
-		root = string.match(at.dir, "^(.*%.tracker)/") or "",
+		root = rootOfDir(at.dir),
 		lands = if holder then holder.lands else false,
 		on = if holder then holder.on else nil,
 		onLanded = if holder and holder.on
@@ -652,8 +658,7 @@ local function unapprovedOf(fact: work.RaftFact, tips: { [number]: Tip }, reg: p
 	local sha = (top :: Tip).sha
 	for _, mid in fact.issues do
 		local dir = `{fact.root}/issues/active/{mid}`
-		local home = string.match(fact.root, "^(.*)/.tracker$") or "."
-		local dest = projects.promotedDir(reg, home, mid)
+		local dest = projects.promotedDir(reg, fact.root, mid)
 		local listed = sh.run("git", { "ls-tree", "-r", "--name-only", sha, "--", dir, dest })
 		local paths: { string } = {}
 		if listed.ok then
@@ -1081,7 +1086,7 @@ function workread.collect(asked: string?): work.Input
 				end
 			end
 			if not any then
-				local root = string.match(dir, "^(.*)/.tracker/") or ""
+				local root = rootOfDir(dir)
 				local dest = projects.promotedDir(reg, if root == "" then "." else root, issue)
 				local prefix = dest .. "/"
 				local paths: { string } = {}
@@ -1108,7 +1113,7 @@ function workread.collect(asked: string?): work.Input
 		end
 	end
 	for dir, paths in promoteOf do
-		local root = string.match(dir, "^(.*)/.tracker/") or ""
+		local root = rootOfDir(dir)
 		local issue = string.match(dir, "([fdc]%d%d%d%d)$") or ""
 		local dest = projects.promotedDir(reg, if root == "" then "." else root, issue)
 		local bag: { [string]: string } = {}
@@ -1270,7 +1275,7 @@ function workread.collect(asked: string?): work.Input
 				lightWhy = lightWhy,
 				designReviewed = designReviewed,
 				groupedBy = groupedBy,
-				root = string.match(at.dir, "^(.*%.tracker)/") or "",
+				root = rootOfDir(at.dir),
 				status = status,
 				raft = raftId,
 				designReady = front.design == "ready",

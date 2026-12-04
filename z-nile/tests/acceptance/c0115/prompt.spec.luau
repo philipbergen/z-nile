@@ -14,7 +14,7 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local PREPARED = "prepared-quiet-copper-falcon"
-local Z = "z-nile/.tracker"
+local Z = ".trackers/z-nile"
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
 local INLINED = { "zz-execute", "zz-rules", "zz-arch", "zz-test", "zz-review" }
@@ -65,11 +65,11 @@ return t.spec("c0115 a prompt names z-nile's skills and its own project's", func
 	it("sets up a pickman raft, a z-nile raft, a pickman skill and lessons in both projects", function()
 		f = trackerfix.new("c0115-prompt", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# map\n",
-			["pickman/.tracker/rafts/R0010/R0010.md"] = raft("R0010", "c0010"),
-			["pickman/.tracker/rafts/R0010/check.sh"] = CHECK,
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "R0010"),
-			["pickman/.tracker/issues/c0010/check.sh"] = CHECK,
+			["pickman/architecture.md"] = "# map\n",
+			[".trackers/pickman/rafts/R0010/R0010.md"] = raft("R0010", "c0010"),
+			[".trackers/pickman/rafts/R0010/check.sh"] = CHECK,
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "R0010"),
+			[".trackers/pickman/issues/c0010/check.sh"] = CHECK,
 			[`{Z}/rafts/R0020/R0020.md`] = raft("R0020", "c0020"),
 			[`{Z}/rafts/R0020/check.sh`] = CHECK,
 			[`{Z}/issues/c0020/c0020.md`] = issue("c0020", "R0020"),
@@ -107,7 +107,7 @@ return t.spec("c0115 a prompt names z-nile's skills and its own project's", func
 	it(
 		"a pickman raft names z-nile's five skills in order, then pickman's, from their real folders",
 		function()
-			local prompt = ready("R0010", "pickman/.tracker")
+			local prompt = ready("R0010", ".trackers/pickman")
 			local paths = named(prompt)
 			local want = {}
 			for _, s in INLINED do

@@ -4,7 +4,7 @@ name: deploy
 on:
   push:
     branches: [main]
-    paths-ignore: ['pickman/.tracker/**', 'z-nile/.tracker/**', 'arcade/.tracker/**', 'portal/.tracker/**', 'snake/.tracker/**', 'invaders/.tracker/**', 'asteroids/.tracker/**', 'z-nile/next']
+    paths-ignore: ['.trackers/pickman/**', '.trackers/z-nile/**', '.trackers/arcade/**', '.trackers/portal/**', '.trackers/snake/**', '.trackers/invaders/**', '.trackers/asteroids/**', '.trackers/next']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch: {}

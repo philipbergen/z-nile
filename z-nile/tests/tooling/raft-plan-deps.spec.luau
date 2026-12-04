@@ -16,8 +16,8 @@ end
 
 local function seedOf(issues: { [string]: string }): { [string]: string }
 	local seed: { [string]: string } = {
-		[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/*/.tracker/rafts/active/*/prompt.md\n",
-		["pickman/.tracker/architecture.md"] = "# Architecture\n",
+		[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/.trackers/*/rafts/active/*/prompt.md\n",
+		["pickman/architecture.md"] = "# Architecture\n",
 	}
 	for path, text in issues do
 		seed[path] = text
@@ -34,22 +34,22 @@ end
 return t.spec("f0399 raft-plan passes depends_on to the planner", function(it)
 	it("puts an issue in the raft of its dependency when their modules do not overlap", function()
 		local apart = plan("f0399-plan-apart", {
-			["pickman/.tracker/issues/f0060/f0060.md"] = issue("f0060", "", 100, "pickman/src/Maze"),
-			["pickman/.tracker/issues/f0070/f0070.md"] = issue("f0070", "", 100, "pickman/src/Ghost"),
+			[".trackers/pickman/issues/f0060/f0060.md"] = issue("f0060", "", 100, "pickman/src/Maze"),
+			[".trackers/pickman/issues/f0070/f0070.md"] = issue("f0070", "", 100, "pickman/src/Ghost"),
 		})
 		t.expect(#apart).toBe(2)
 		local joined = plan("f0399-plan-joined", {
-			["pickman/.tracker/issues/f0060/f0060.md"] = issue("f0060", "", 100, "pickman/src/Maze"),
-			["pickman/.tracker/issues/f0070/f0070.md"] = issue("f0070", "f0060", 100, "pickman/src/Ghost"),
+			[".trackers/pickman/issues/f0060/f0060.md"] = issue("f0060", "", 100, "pickman/src/Maze"),
+			[".trackers/pickman/issues/f0070/f0070.md"] = issue("f0070", "f0060", 100, "pickman/src/Ghost"),
 		})
 		t.expect(joined).toEqual({ "./zn new raft feature f0060 f0060 f0070 --project pickman" })
 	end)
 
 	it("leaves the plan as it was when the dependency is done", function()
 		local lines = plan("f0399-plan-done", {
-			["pickman/.tracker/issues/done/f0050/f0050.md"] = issue("f0050", "", 100, "pickman/src/Pill"),
-			["pickman/.tracker/issues/f0060/f0060.md"] = issue("f0060", "", 100, "pickman/src/Maze"),
-			["pickman/.tracker/issues/f0070/f0070.md"] = issue("f0070", "f0050", 100, "pickman/src/Ghost"),
+			[".trackers/pickman/issues/done/f0050/f0050.md"] = issue("f0050", "", 100, "pickman/src/Pill"),
+			[".trackers/pickman/issues/f0060/f0060.md"] = issue("f0060", "", 100, "pickman/src/Maze"),
+			[".trackers/pickman/issues/f0070/f0070.md"] = issue("f0070", "f0050", 100, "pickman/src/Ghost"),
 		})
 		t.expect(#lines).toBe(2)
 		for _, line in lines do

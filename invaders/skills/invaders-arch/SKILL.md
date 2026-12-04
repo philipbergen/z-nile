@@ -6,7 +6,7 @@ description: Code structure rules for invaders's game (first-person Space Invade
 
 # Architecture (invaders)
 
-Invaders is a game of the arcade, in its home `invaders/`: every path in this skill is relative to `invaders/`, where its specs and `check.sh` files run (`invaders/src/shared/Logic/...` in the repository). Its product decisions are `invaders/.tracker/game-design.md` and binding; its map of features and their dependencies is `invaders/.tracker/architecture.md`.
+Invaders is a game of the arcade, in its home `invaders/`: every path in this skill is relative to `invaders/`, where its specs and `check.sh` files run (`invaders/src/shared/Logic/...` in the repository). Its product decisions are `invaders/game-design.md` and binding; its map of features and their dependencies is `invaders/architecture.md`.
 
 ## The rules are pickman's
 Read `pickman/skills/pickman-arch/SKILL.md` first. Its Layout rows, Rules 1 to 8 and Design checklist are invaders's too, as written, with the changes below. Invaders keeps no copy of them: a change to a rule is made there once and applies here, and a rule that must differ for invaders is stated in this skill instead. Pickman's examples (its maze, ghosts and lobby) are pickman's: the same rules apply to invaders's own features.
@@ -19,10 +19,10 @@ Read `pickman/skills/pickman-arch/SKILL.md` first. Its Layout rows, Rules 1 to 8
 | `src/server/` | ServerScriptService.Server | server adapters. `Main.server.luau` boots them |
 | `src/client/` | StarterPlayerScripts.Client | client adapters: camera, input, rendering, HUD. `Main.client.luau` boots them |
 
-`tests/meta/architecture.spec.luau` enforces the structural rules here: it runs pickman's meta spec from this home, so it reads `invaders/src` and `invaders/.tracker/architecture.md`.
+`tests/meta/architecture.spec.luau` enforces the structural rules here: it runs pickman's meta spec from this home, so it reads `invaders/src` and `invaders/architecture.md`.
 
 ## Changes to pickman's rules
-1. **Arcade features are leaves that adapters wire in** (`arcade/.tracker/architecture.md`). Invaders's Logic never requires arcade Logic: an arcade feature reaches Logic as a parameter (an RNG, a store, a travel status), and an adapter requires it through `@game/ReplicatedStorage/Arcade/...` (server adapters also `@game/ServerStorage/Arcade/...`). The gate holds it (c0185): `tests/meta/architecture.spec` fails a Logic require that resolves outside the home, `@game/ServerStorage/...` is allowed from a server root only, and a spec reaches the library as `@arcade/Logic/<Feature>`.
+1. **Arcade features are leaves that adapters wire in** (`arcade/architecture.md`). Invaders's Logic never requires arcade Logic: an arcade feature reaches Logic as a parameter (an RNG, a store, a travel status), and an adapter requires it through `@game/ReplicatedStorage/Arcade/...` (server adapters also `@game/ServerStorage/Arcade/...`). The gate holds it (c0185): `tests/meta/architecture.spec` fails a Logic require that resolves outside the home, `@game/ServerStorage/...` is allowed from a server root only, and a spec reaches the library as `@arcade/Logic/<Feature>`.
 2. **The server is authoritative** (rule 7) for invaders's state; the clients send intents and render.
 
 ## Design checklist (answer these in every invaders issue's Design section)

@@ -38,6 +38,8 @@ local TRACKER_FILES: { [string]: boolean } = {
 }
 
 local ZNILE_TRACKER_FILES: { [string]: boolean } = {
+	[".trackers/next"] = true,
+	[".trackers/watch-passed"] = true,
 	["z-nile/next"] = true,
 	["z-nile/watch-passed"] = true,
 }
@@ -99,15 +101,19 @@ function treehash.isTrackerEntry(entry: Entry, roots: { string }): boolean
 	return false
 end
 
--- True when any path in `paths` lies outside every registered non-root project's `<home>/`
+-- True when any path in `paths` lies outside every registered non-root project's `<home>/` and `<root>/`
 -- (e.g. root files such as AGENTS.md, .models.toml, .gitignore, .github/, zn, scripts/).
 function treehash.touchesUnowned(paths: { string }, reg: projects.Registry): boolean
 	for _, path in paths do
 		local owned = false
 		for _, p in reg.projects do
 			if p.home ~= "." then
-				local prefix = p.home .. "/"
-				if string.sub(path, 1, #prefix) == prefix then
+				local homePrefix = p.home .. "/"
+				local rootPrefix = p.root .. "/"
+				if
+					string.sub(path, 1, #homePrefix) == homePrefix
+					or string.sub(path, 1, #rootPrefix) == rootPrefix
+				then
 					owned = true
 					break
 				end
@@ -158,16 +164,46 @@ function treehash.blastPaths(
 
 	local seen: { [string]: boolean } = {}
 	local out: { string } = {}
-	if wholeRepo then
-		addUnique(seen, out, ".")
-		addUnique(seen, out, "z-nile/")
-		addUnique(seen, out, "z-nile/.tracker/")
+	local function addProject(p: projects.Project)
+		if p.home == "." then
+			return
+		end
+		local rootInsideHome = string.sub(p.root, 1, #p.home + 1) == p.home .. "/"
+		if p.name == "z-nile" then
+			addUnique(seen, out, "z-nile/")
+			if rootInsideHome then
+				addUnique(seen, out, p.root .. "/")
+			end
+		elseif rootInsideHome then
+			addUnique(seen, out, p.home .. "/")
+			addUnique(seen, out, p.root .. "/")
+		else
+			addUnique(seen, out, p.home)
+		end
+	end
+	local function addUnifiedTrackers()
+		local hasUnified = false
 		for _, p in reg.projects do
-			if p.home ~= "." then
-				addUnique(seen, out, p.home .. "/")
+			if string.sub(p.root, 1, 10) == ".trackers/" then
+				hasUnified = true
 				addUnique(seen, out, p.root .. "/")
 			end
 		end
+		if hasUnified then
+			addUnique(seen, out, ".trackers/")
+		end
+	end
+	local znProj = projects.named(reg, "z-nile")
+	if wholeRepo then
+		addUnique(seen, out, ".")
+		addUnique(seen, out, "z-nile/")
+		if znProj == nil or string.sub(znProj.root, 1, 7) == "z-nile/" then
+			addUnique(seen, out, "z-nile/.tracker/")
+		end
+		for _, p in reg.projects do
+			addProject(p)
+		end
+		addUnifiedTrackers()
 		table.sort(out)
 		return out
 	end
@@ -192,14 +228,16 @@ function treehash.blastPaths(
 		addUnique(seen, out, pin)
 	end
 	addUnique(seen, out, "z-nile/")
-	addUnique(seen, out, "z-nile/.tracker/")
+	if znProj == nil or string.sub(znProj.root, 1, 7) == "z-nile/" then
+		addUnique(seen, out, "z-nile/.tracker/")
+	end
 	for name in homes do
 		local p = projects.named(reg, name)
-		if p and p.home ~= "." then
-			addUnique(seen, out, p.home .. "/")
-			addUnique(seen, out, p.root .. "/")
+		if p then
+			addProject(p)
 		end
 	end
+	addUnifiedTrackers()
 	if not homes["pickman"] and projects.named(reg, "pickman") ~= nil then
 		addUnique(seen, out, "pickman/tests/meta/architecture.spec.luau")
 	end

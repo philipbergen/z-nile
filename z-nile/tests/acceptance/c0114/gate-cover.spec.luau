@@ -1,6 +1,6 @@
 --!strict
 -- c0114 AC8: the gate covers z-nile/ as it covered scripts/: a change there selects every spec (a .tracker/ document
--- selects none, like tracker/), the format stage reads z-nile/.tracker/ (stylua skips hidden folders unless named), the
+-- selects none, like tracker/), the format stage reads .trackers/z-nile/ (stylua skips hidden folders unless named), the
 -- types stage reads z-nile/ but not its sequestered specs, the repository-fence scan reads ./zn, z-nile/ and every
 -- root's check.sh (not their unpromoted specs), the reviewed .cache list covers z-nile/, and CI runs the moved
 -- bootstrap and skips tracker-only pushes to every root. Fixtures under .cache/c0114-gate.
@@ -65,14 +65,14 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 		do
 			t.expect((string.find(affected(p), "ALL", 1, true))).toBe(nil)
 		end
-		t.expect(affected("z-nile/.tracker/issues/c0001/c0001.md")).toBe("")
-		t.expect(affected("pickman/.tracker/issues/c0001/c0001.md")).toBe("")
+		t.expect(affected(".trackers/z-nile/issues/c0001/c0001.md")).toBe("")
+		t.expect(affected(".trackers/pickman/issues/c0001/c0001.md")).toBe("")
 		t.expect(affected("z-nile/skills/zz-test/SKILL.md")).toBe("")
 		t.expect((string.find(affected("tracker/issues/c0001/c0001.md"), "ALL", 1, true))).toBe(nil)
 	end)
 
 	it(
-		"the format stage checks z-nile/ and z-nile/.tracker/, which stylua skips unless it is named",
+		"the format stage checks z-nile/ and .trackers/z-nile/, which stylua skips unless it is named",
 		function()
 			local dirs = luauDirs()
 			-- c0120 override: the game's folders are pickman/'s, its root pickman/.tracker; the root has no tests/ (z-nile's
@@ -81,10 +81,10 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 				{
 					"pickman/src",
 					"pickman/tests",
-					"pickman/.tracker",
+					".trackers/pickman",
 					"scripts",
 					"z-nile",
-					"z-nile/.tracker",
+					".trackers/z-nile",
 				}
 			do
 				t.expect(table.find(dirs, d) ~= nil).toBe(true)
@@ -94,7 +94,7 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 			end
 			local fx = `{base}/format`
 			copy(fx, { "stylua.toml" })
-			write(`{fx}/z-nile/.tracker/issues/c0001/acceptance/x.spec.luau`, "local   x=1\nreturn x\n")
+			write(`{fx}/.trackers/z-nile/issues/c0001/acceptance/x.spec.luau`, "local   x=1\nreturn x\n")
 			write(`{fx}/z-nile/engine/y.luau`, "local   y=1\nreturn y\n")
 			local args = { "--check" }
 			for _, d in dirs do
@@ -104,7 +104,7 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 			end
 			local r = process.exec("stylua", args, { cwd = fx })
 			t.expect(r.ok).toBe(false)
-			t.expect(has(r.stdout .. r.stderr, "z-nile/.tracker/issues/c0001/acceptance/x.spec.luau"))
+			t.expect(has(r.stdout .. r.stderr, ".trackers/z-nile/issues/c0001/acceptance/x.spec.luau"))
 				.toBe(true)
 			t.expect(has(r.stdout .. r.stderr, "z-nile/engine/y.luau")).toBe(true)
 		end
@@ -116,10 +116,11 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 			-- c0120 override: the folders come from the projects' homes (the gate's plan), each .tracker/ ignored; the gate
 			-- is read and planned at the top, and it skips the homes' .cache folders (z-nile/.cache lies inside z-nile/)
 			local gate = fs.readFile(`{root}/z-nile/check.sh`)
+			-- c0489 override: luau-lsp ignores both **/.tracker/** and **/.trackers/**
 			t.expect(
 				has(
 					gate,
-					[[--platform=standard --ignore='**/.tracker/**' --ignore='**/.cache/**' "${LUNE_DIRS[@]}"]]
+					[[--platform=standard --ignore='**/.tracker/**' --ignore='**/.trackers/**' --ignore='**/.cache/**' "${LUNE_DIRS[@]}"]]
 				)
 			).toBe(true)
 			-- the layout plan is the full one: an affected plan narrows to the projects this branch changed
@@ -152,9 +153,9 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 			local hooks = "hooks" .. "Path" -- spelled in two parts: once promoted, the scan reads this spec too
 			write(`{scan}/z-nile/engine/planted.luau`, `-- git -c core.{hooks}=/dev/null push\n`)
 			write(`{scan}/zn`, `#!/usr/bin/env bash\ngit -c core.{hooks}=/dev/null push\n`)
-			write(`{scan}/z-nile/.tracker/issues/c0001/check.sh`, "git push --no-" .. "verify origin HEAD\n")
+			write(`{scan}/.trackers/z-nile/issues/c0001/check.sh`, "git push --no-" .. "verify origin HEAD\n")
 			write(
-				`{scan}/z-nile/.tracker/issues/c0001/acceptance/x.spec.luau`,
+				`{scan}/.trackers/z-nile/issues/c0001/acceptance/x.spec.luau`,
 				`-- {hooks}, not promoted yet\n`
 			)
 			-- c0120 override: the spec runs from z-nile/, its home, after the move
@@ -168,7 +169,7 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 				.toBe(true)
 			t.expect(has(out, `\n  zn names {hooks}`)).toBe(true)
 			t.expect(has(out, `z-nile/engine/planted.luau names {hooks}`)).toBe(true)
-			t.expect(has(out, "z-nile/.tracker/issues/c0001/check.sh names --no-" .. "verify")).toBe(true)
+			t.expect(has(out, ".trackers/z-nile/issues/c0001/check.sh names --no-" .. "verify")).toBe(true)
 			t.expect(has(out, "acceptance/x.spec.luau")).toBe(false)
 			-- an engine that is there but fails to load is an error, never a fallback to fewer roots
 			write(`{scan}/z-nile/engine/projects.luau`, "--!strict\nreturn (\n")
@@ -185,7 +186,7 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 
 	it("the reviewed .cache list covers z-nile/, and an unlisted .cache write there is reported", function()
 		t.expect(table.find(cachepaths.ROOTS, "z-nile") ~= nil).toBe(true)
-		t.expect(cachepaths.SKIP["z-nile/.tracker"]).toBe(true)
+		t.expect(cachepaths.SKIP[".trackers/z-nile"]).toBe(true)
 		local found = cachepaths.scan(
 			{ ["z-nile/engine/new.luau"] = 'fs.writeFile(".cache/new", text)\n' },
 			cachepaths.ALLOWED

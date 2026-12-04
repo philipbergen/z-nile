@@ -119,7 +119,7 @@ return t.spec("c0266 the docs let z-nile's root hold every type", function(it)
 			end
 			at(
 				step,
-				"   - **Every root holds all three types** (c0266): z-nile's root (`z-nile/.tracker`) holds its chores, features and defects as a game's root holds the game's. A z-nile command, gate script, guard, hook or workflow that does the wrong thing is a z-nile defect (`--project z-nile`).",
+				"   - **Every root holds all three types** (c0266): z-nile's root (`.trackers/z-nile`) holds its chores, features and defects as a game's root holds the game's. A z-nile command, gate script, guard, hook or workflow that does the wrong thing is a z-nile defect (`--project z-nile`).",
 				w
 			)
 		end

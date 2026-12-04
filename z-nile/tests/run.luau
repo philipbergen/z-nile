@@ -35,8 +35,11 @@ local RUNNER_DIR = string.match(fenceLib.normalize(debug.info(1, "s")), "^(.*)/[
 local ROOT = string.match(RUNNER_DIR, "^(.*)/[^/]+/[^/]+$") or "."
 local HERE = (string.gsub(process.cwd, "/+$", ""))
 -- specs run from a project's home, a folder of the registry at the top of the repository (c0120: the root belongs to
--- no project; code review 004 F6: any other top-level folder refuses too)
-local HOME = if string.sub(HERE, 1, #ROOT + 1) == ROOT .. "/" then string.sub(HERE, #ROOT + 2) else nil
+-- no project unless a `.trackers/__root__` catch-all project is registered, f0490; any other folder refuses)
+local HOME: string? = if HERE == ROOT
+	then "."
+	elseif string.sub(HERE, 1, #ROOT + 1) == ROOT .. "/" then string.sub(HERE, #ROOT + 2)
+	else nil
 local known = fenceLib.homes()
 if
 	HOME == nil
@@ -44,7 +47,7 @@ if
 	or (
 		if known
 			then not table.find(known, HOME :: string)
-			else string.find(HOME :: string, "/", 1, true) ~= nil
+			else HOME == "." or string.find(HOME :: string, "/", 1, true) ~= nil
 	)
 then
 	stdio.ewrite(
@@ -54,7 +57,8 @@ then
 	)
 	process.exit(2)
 end
-local HOME_PREFIX = (HOME :: string) .. "/"
+local HOME_PREFIX = if HOME == "." then "" else (HOME :: string) .. "/"
+local RUNNER_SCRIPT = if fs.isFile("tests/run.luau") then "tests/run" else "z-nile/tests/run"
 
 local function collect(dir: string, out: { string })
 	for _, name in fs.readDir(dir) do
@@ -130,7 +134,7 @@ if process.env.ZN_MEASURED ~= "1" then
 			"ZN_MEASURED=1",
 			"lune",
 			"run",
-			"tests/run",
+			RUNNER_SCRIPT,
 			"--",
 		}
 	do
@@ -189,7 +193,7 @@ if guard == nil or guard == "" or not fs.isFile(`{guard}/open`) then
 		fs.writeFile(`{dir}/{name}`, `#!/bin/sh\necho "{name} $*" >> "{dir}/opened.log"\n`)
 		process.exec("chmod", { "+x", `{dir}/{name}` })
 	end
-	local args = { "run", "tests/run", "--" }
+	local args = { "run", RUNNER_SCRIPT, "--" }
 	for _, a in process.args do
 		if a ~= "--" then
 			table.insert(args, a)
@@ -264,6 +268,8 @@ do
 			-- accept absolute paths inside the repo (check.sh passes them)
 			if string.sub(arg, 1, #process.cwd) == process.cwd then
 				arg = string.sub(arg, #process.cwd + 1)
+			elseif string.sub(arg, 1, #ROOT + 1) == ROOT .. "/" then
+				arg = (if HOME == "." then "" else "../") .. string.sub(arg, #ROOT + 2)
 			end
 			table.insert(files, arg)
 		end
@@ -285,7 +291,9 @@ local tiers = if HOME == "z-nile" then slow.load(ROOT) else {}
 local fastFull = #files == 0 and not slowOnly
 if #files == 0 then
 	local all: { string } = {}
-	collect("tests", all)
+	if fs.isDir("tests") then
+		collect("tests", all)
+	end
 	files = slow.keep(all, tiers, if slowOnly then "slow" else "fast")
 elseif slowOnly or excludeSlow then
 	files = slow.keep(files, tiers, if slowOnly then "slow" else "fast")
@@ -417,12 +425,12 @@ local function runConcurrently()
 				local started = os.clock()
 				local part = if resultsFile then `{resultsFile}.{index}` else nil
 				local command, args =
-					"lune", { "run", "tests/run", "--", "--jobs", "1", "--report-seconds", file }
+					"lune", { "run", RUNNER_SCRIPT, "--", "--jobs", "1", "--report-seconds", file }
 				local lanes = process.env.PICKMAN_WORKER_LANES
 				if lanes ~= nil and lanes ~= "" then
 					command = "perl"
 					args = { "-e", fenceLib.WORKER_LANE, lanes, "lune" }
-					for _, a in { "run", "tests/run", "--", "--jobs", "1", "--report-seconds", file } do
+					for _, a in { "run", RUNNER_SCRIPT, "--", "--jobs", "1", "--report-seconds", file } do
 						table.insert(args, a)
 					end
 				end

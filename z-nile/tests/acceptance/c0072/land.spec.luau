@@ -60,10 +60,10 @@ local function capture(name: string, slug: string): (string, string)
 		trOk(wt, { "new", "issue", "c", slug, "--desc", `First line of {slug}.`, "--project", "pickman" })
 	local id = string.match(made, "(c%d%d%d%d)") :: string
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-	local doc = `{wt}/pickman/.tracker/issues/{id}/{id}.md`
+	local doc = `{wt}/.trackers/pickman/issues/{id}/{id}.md`
 	fs.writeFile(doc, fs.readFile(doc) .. `\nMore about {slug}.\n`)
 	-- c0120 override: pickman's files live in pickman/ (its home)
-	git(wt, { "add", "pickman/.tracker" })
+	git(wt, { "add", ".trackers/pickman" })
 	git(wt, { "commit", "-q", "-m", `tracker: new {id} {slug}` })
 	return wt, id
 end
@@ -104,9 +104,12 @@ return t.spec("tracker land", function(it)
 			t.expect(git(origin, { "rev-list", "--count", `{before}..main` })).toBe("1")
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			t.expect(git(origin, { "diff", "--name-only", before, "main" }))
-				.toBe(`pickman/.tracker/issues/{id}/{id}.md`)
+				.toBe(`.trackers/pickman/issues/{id}/{id}.md`)
 			t.expect(
-				has(git(origin, { "show", `main:pickman/.tracker/issues/{id}/{id}.md` }), "More about alpha.")
+				has(
+					git(origin, { "show", `main:.trackers/pickman/issues/{id}/{id}.md` }),
+					"More about alpha."
+				)
 			)
 				.toBe(true)
 			t.expect(git(wt, { "rev-parse", "HEAD" })).toBe(tip())
@@ -116,16 +119,16 @@ return t.spec("tracker land", function(it)
 
 	it("land pushes the captured issue's spend.md in that same commit, and no other spend.md", function()
 		local wt, id = capture("capture-spend", "spender")
-		write(`{wt}/pickman/.tracker/issues/{id}/spend.md`, "# spend\n")
-		git(wt, { "add", "pickman/.tracker" })
+		write(`{wt}/.trackers/pickman/issues/{id}/spend.md`, "# spend\n")
+		git(wt, { "add", ".trackers/pickman" })
 		git(wt, { "commit", "-q", "-m", `tracker: spend {id} capture` })
 		local before = tip()
 		trOk(wt, { "land" })
 		t.expect(git(origin, { "rev-list", "--count", `{before}..main` })).toBe("1")
 		local names = git(origin, { "diff", "--name-only", before, "main" })
-		t.expect(has(names, `pickman/.tracker/issues/{id}/{id}.md`)).toBe(true)
-		t.expect(has(names, `pickman/.tracker/issues/{id}/spend.md`)).toBe(true)
-		t.expect(git(origin, { "show", `main:pickman/.tracker/issues/{id}/spend.md` })).toBe("# spend")
+		t.expect(has(names, `.trackers/pickman/issues/{id}/{id}.md`)).toBe(true)
+		t.expect(has(names, `.trackers/pickman/issues/{id}/spend.md`)).toBe(true)
+		t.expect(git(origin, { "show", `main:.trackers/pickman/issues/{id}/spend.md` })).toBe("# spend")
 	end)
 
 	it("land does not move the main checkout; sync does", function()
@@ -141,7 +144,7 @@ return t.spec("tracker land", function(it)
 		git(other, { "pull", "-q", "origin", "main" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			`{other}/pickman/.tracker/issues/f0500/f0500.md`,
+			`{other}/.trackers/pickman/issues/f0500/f0500.md`,
 			"---\nid: f0500\ntype: feature\ntitle: Elsewhere\nslug: elsewhere\n---\n"
 		)
 		git(other, { "add", "-A" })
@@ -153,7 +156,7 @@ return t.spec("tracker land", function(it)
 		t.expect(git(origin, { "rev-list", "--count", "--merges", `{before}..main` })).toBe("0")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(git(origin, { "diff", "--name-only", before, "main" }))
-			.toBe(`pickman/.tracker/issues/{id}/{id}.md`)
+			.toBe(`.trackers/pickman/issues/{id}/{id}.md`)
 	end)
 
 	it("land refuses a change outside the capture's issue documents, and pushes nothing", function()
@@ -174,13 +177,13 @@ return t.spec("tracker land", function(it)
 		git(other, { "pull", "-q", "origin", "main" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			`{other}/pickman/.tracker/issues/f0600/f0600.md`,
+			`{other}/.trackers/pickman/issues/f0600/f0600.md`,
 			"---\nid: f0600\ntype: feature\ntitle: Ready\nslug: ready\ndesign: ready\nstatus: prepared-a-b-c\n---\n"
 		)
 		-- a draft raft document: draft frontmatter, but not an issue document
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			`{other}/pickman/.tracker/rafts/R0900/R0900.md`,
+			`{other}/.trackers/pickman/rafts/R0900/R0900.md`,
 			"---\nid: R0900\ntype: chore\ntitle: Draft raft\nslug: draft-raft\ndesign: draft\n---\n"
 		)
 		git(other, { "add", "-A" })
@@ -202,71 +205,71 @@ return t.spec("tracker land", function(it)
 		local alpha =
 			string.match(git(origin, { "log", "--format=%s", "main" }), "tracker: new (c%d+) alpha") :: string
 		refused(function() -- another issue's spend.md, whose document this land does not change
-			write(`{wt}/pickman/.tracker/issues/{alpha}/spend.md`, "not this capture\n")
-		end, `pickman/.tracker/issues/{alpha}/spend.md`)
+			write(`{wt}/.trackers/pickman/issues/{alpha}/spend.md`, "not this capture\n")
+		end, `.trackers/pickman/issues/{alpha}/spend.md`)
 		refused(function() -- a deletion
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			fs.removeFile(`{wt}/pickman/.tracker/issues/{alpha}/{alpha}.md`)
-		end, `pickman/.tracker/issues/{alpha}/{alpha}.md`)
+			fs.removeFile(`{wt}/.trackers/pickman/issues/{alpha}/{alpha}.md`)
+		end, `.trackers/pickman/issues/{alpha}/{alpha}.md`)
 		refused(function() -- an acceptance file
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			write(`{wt}/pickman/.tracker/issues/{id}/acceptance/x.spec.luau`, "return nil\n")
-		end, `pickman/.tracker/issues/{id}/acceptance/x.spec.luau`)
+			write(`{wt}/.trackers/pickman/issues/{id}/acceptance/x.spec.luau`, "return nil\n")
+		end, `.trackers/pickman/issues/{id}/acceptance/x.spec.luau`)
 		refused(function() -- a done item
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			write(`{wt}/pickman/.tracker/issues/done/c0990/c0990.md`, "---\nid: c0990\n---\n")
-		end, "pickman/.tracker/issues/done/c0990/c0990.md")
+			write(`{wt}/.trackers/pickman/issues/done/c0990/c0990.md`, "---\nid: c0990\n---\n")
+		end, ".trackers/pickman/issues/done/c0990/c0990.md")
 		refused(function() -- an existing check.sh (sequestered once written)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			local p = `{wt}/pickman/.tracker/issues/{id}/check.sh`
+			local p = `{wt}/.trackers/pickman/issues/{id}/check.sh`
 			fs.writeFile(p, fs.readFile(p) .. "# edited\n")
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		end, `pickman/.tracker/issues/{id}/check.sh`)
+		end, `.trackers/pickman/issues/{id}/check.sh`)
 		refused(function() -- an issue whose design is past draft
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			local p = `{wt}/pickman/.tracker/issues/f0600/f0600.md`
+			local p = `{wt}/.trackers/pickman/issues/f0600/f0600.md`
 			fs.writeFile(p, fs.readFile(p) .. "\nEdited after prep.\n")
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		end, "pickman/.tracker/issues/f0600/f0600.md")
+		end, ".trackers/pickman/issues/f0600/f0600.md")
 		refused(function() -- demoting a prepared issue to draft, then rewriting it (status untouched)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			local p = `{wt}/pickman/.tracker/issues/f0600/f0600.md`
+			local p = `{wt}/.trackers/pickman/issues/f0600/f0600.md`
 			fs.writeFile(
 				p,
 				(string.gsub(fs.readFile(p), "design: ready", "design: draft")) .. "\nRewritten.\n"
 			)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		end, "pickman/.tracker/issues/f0600/f0600.md")
+		end, ".trackers/pickman/issues/f0600/f0600.md")
 		refused(function() -- an edit to a draft raft document (the path decides, not the frontmatter)
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			local p = `{wt}/pickman/.tracker/rafts/R0900/R0900.md`
+			local p = `{wt}/.trackers/pickman/rafts/R0900/R0900.md`
 			fs.writeFile(p, fs.readFile(p) .. "\nEdited.\n")
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		end, "pickman/.tracker/rafts/R0900/R0900.md")
+		end, ".trackers/pickman/rafts/R0900/R0900.md")
 		refused(function() -- an edit to the issue template, which carries `design: draft` too
 			local p = `{wt}/z-nile/templates/issue/doc.md`
 			fs.writeFile(p, fs.readFile(p) .. "\n<!-- edited -->\n")
 		end, "z-nile/templates/issue/doc.md")
 		refused(function() -- a capture promoting its own issue past draft, with no prep
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			local p = `{wt}/pickman/.tracker/issues/{id}/{id}.md`
+			local p = `{wt}/.trackers/pickman/issues/{id}/{id}.md`
 			fs.writeFile(p, (string.gsub(fs.readFile(p), "design: draft", "design: ready")))
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		end, `pickman/.tracker/issues/{id}/{id}.md`)
+		end, `.trackers/pickman/issues/{id}/{id}.md`)
 		refused(function() -- a capture changing its own status line
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			local p = `{wt}/pickman/.tracker/issues/{id}/{id}.md`
+			local p = `{wt}/.trackers/pickman/issues/{id}/{id}.md`
 			fs.writeFile(p, (string.gsub(fs.readFile(p), "status: [^\n]*", "status: prepared-a-b-c")))
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		end, `pickman/.tracker/issues/{id}/{id}.md`)
+		end, `.trackers/pickman/issues/{id}/{id}.md`)
 		refused(function() -- an issue added locally instead of published by new issue
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 			write(
-				`{wt}/pickman/.tracker/issues/c0980/c0980.md`,
+				`{wt}/.trackers/pickman/issues/c0980/c0980.md`,
 				"---\nid: c0980\ntype: chore\ndesign: draft\n---\n"
 			)
-			write(`{wt}/pickman/.tracker/issues/c0980/check.sh`, "#!/bin/sh\n", true)
-		end, "pickman/.tracker/issues/c0980/c0980.md")
+			write(`{wt}/.trackers/pickman/issues/c0980/check.sh`, "#!/bin/sh\n", true)
+		end, ".trackers/pickman/issues/c0980/c0980.md")
 	end)
 
 	it("land refuses when the gate fails, and pushes nothing", function()
@@ -310,7 +313,7 @@ return t.spec("tracker land", function(it)
 		write(
 			gate,
 			`#!/bin/bash\n[ -e "{marker}" ] && exit 1\ntouch "{marker}"\ncd "{other}" || exit 1\n`
-				.. "git pull -q origin main && echo raced > pickman/.tracker/raced.txt && git add -A && "
+				.. "git pull -q origin main && echo raced > .trackers/pickman/raced.txt && git add -A && "
 				.. "git commit -qm 'race' && git push -q origin HEAD:main\n",
 			true
 		)

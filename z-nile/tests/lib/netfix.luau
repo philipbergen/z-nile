@@ -59,9 +59,9 @@ function netfix.world(name: string, setup: Setup?): World
 	local root = fixture.physical(".") :: string
 	local hold = `{root}/.cache/{name}/hold`
 	local f = trackerfix.new(name, {
-		["z-nile/next"] = "issue 1 fixture\nraft 1 fixture\n",
+		[".trackers/next"] = "issue 1 fixture\nraft 1 fixture\n",
 		["z-nile/check.sh"] = gate(hold),
-		["z-nile/watch-passed"] = "",
+		[".trackers/watch-passed"] = "",
 	})
 	fs.writeDir(hold)
 	local main = fixture.physical(f.main) :: string

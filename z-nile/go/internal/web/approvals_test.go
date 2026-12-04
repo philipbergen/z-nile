@@ -472,24 +472,24 @@ func TestCollectWaitingApprovalsAndQuestions(t *testing.T) {
 	ap := filepath.Join(dir, "approvals.json")
 	th := filepath.Join(dir, "themes.json")
 	os.WriteFile(ap, []byte(`{"version":2,"at":10,"run":"20261129T010203Z-a1b2","scope":"","themes":[
-		{"id":"alpha","project":"z-nile/.tracker","title":"alpha","purpose":"","rafts":[
+		{"id":"alpha","project":".trackers/z-nile","title":"alpha","purpose":"","rafts":[
 			{"id":"R0001","title":"Raft","single":false,"themes":["alpha","beta"],"tickets":[
 				{"id":"c0001","title":"First","hash":"h1","why":"no approval (1 guesses)","place":"origin/main","idea":{"problem":"P","solution":"S"},"design":[],"guesses":[],"reviews":[],"links":{}},
 				{"id":"c0002","title":"Empty hash and why","hash":"","why":"","place":"origin/main","idea":{"problem":"P","solution":"S"},"design":[],"guesses":[],"reviews":[],"links":{}}
 			]}
 		]},
-		{"id":"beta","project":"z-nile/.tracker","title":"beta","purpose":"","rafts":[
+		{"id":"beta","project":".trackers/z-nile","title":"beta","purpose":"","rafts":[
 			{"id":"R0001","title":"Raft","single":false,"themes":["alpha","beta"],"tickets":[
 				{"id":"c0001","title":"First","hash":"h1","why":"no approval (1 guesses)","place":"origin/main","idea":{"problem":"P","solution":"S"},"design":[],"guesses":[],"reviews":[],"links":{}}
 			]}
 		]}
 	]}`), 0o600)
 	os.WriteFile(th, []byte(`{"version":1,"at":10,"live":true,"approvalsScope":"","commit":"abc","themes":[
-		{"id":"alpha","project":"z-nile/.tracker","title":"alpha","purpose":"","counts":{},"workers":[],"units":[
+		{"id":"alpha","project":".trackers/z-nile","title":"alpha","purpose":"","counts":{},"workers":[],"units":[
 			{"id":"R0002","title":"Needs owner","stage":"design","phase":"owner","holder":""},
 			{"id":"c0003","title":"In flight","stage":"code","phase":"flight","holder":"w1"}
 		]},
-		{"id":"beta","project":"z-nile/.tracker","title":"beta","purpose":"","counts":{},"workers":[],"units":[
+		{"id":"beta","project":".trackers/z-nile","title":"beta","purpose":"","counts":{},"workers":[],"units":[
 			{"id":"R0002","title":"Needs owner","stage":"design","phase":"owner","holder":""}
 		]}
 	]}`), 0o600)

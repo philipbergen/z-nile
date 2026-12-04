@@ -64,20 +64,20 @@ local PINNED = {
 		"z-nile",
 		"c0114",
 		"gate-cover.spec.luau",
-		"8deecb4ae59a74abfe5062f8fed7d1b8c4cd127286793088aca6eb89bb64bcfc",
+		"1225a8d68b910d2025a25ec653d32a0ac8b6fa8ac30a09cec053bfac0fe50d2e",
 	},
 	{
 		"z-nile",
 		"c0114",
 		"layout.spec.luau",
-		"5bb6e547200f9b07cd8df0a45e8cd4219e7d570933f3d5c2325a97b2f620c0d4",
+		"f5546c3b184c38a7cd19a6dff104f6d6f6fdd67e913f9b50de0d5d00e739cfd3",
 	},
 	{ "z-nile", "c0120", "ci.spec.luau", "1711d589ef60d2776edacb0a097a5acc02e7baa192a2afc9f7ae2361b5fb0015" },
 	{
 		"z-nile",
 		"c0120",
 		"docs.spec.luau",
-		"2bce8ff7ee42519fdf2f56cb41e022e3dfb905e68e9071fb5a24e8af11e5f5e8",
+		"010b125275f9a5cc819274a0363cb775d60198ec4fade0b308d2c84e301ddc4c",
 	},
 	{
 		"pickman",
@@ -95,7 +95,7 @@ local PINNED = {
 		"pickman",
 		"c0015",
 		"workflow.spec.luau",
-		"8107ba9fb712fad54191c941a1842833082f90e83684858f11a9b463b176fc8f",
+		"6af316f71036b851b527265b8327d23fe9111bd0c3e7eae773f5fd75c63fc370",
 	},
 	{
 		"pickman",

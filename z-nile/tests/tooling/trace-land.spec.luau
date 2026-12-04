@@ -16,11 +16,11 @@ local FAST_PROJECTS = table.concat({
 	"",
 	"[[project]]",
 	'name = "pickman"',
-	'root = "pickman/.tracker"',
+	'root = ".trackers/pickman"',
 	"",
 	"[[project]]",
 	'name = "z-nile"',
-	'root = "z-nile/.tracker"',
+	'root = ".trackers/z-nile"',
 	"",
 }, "\n")
 
@@ -62,9 +62,7 @@ return t.spec(
 				local seed: { [string]: string } = {
 					[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 					["z-nile/projects.toml"] = FAST_PROJECTS,
-					["pickman/.tracker/architecture.md"] = fs.readFile(
-						`{TOP}/pickman/.tracker/architecture.md`
-					),
+					["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
 					["pickman/src/untouched.luau"] = "--!strict\nreturn { untouched = true }\n",
 					["pickman/tests/unit/unrun.spec.luau"] = alphaSpec,
 					["pickman/tests/unit/unrun.watch.txt"] = "pickman/src/untouched.luau\n",
@@ -141,8 +139,8 @@ return t.spec(
 					"<!-- The approach in one paragraph. -->", -- c0330: captured by `--desc`, so no S claim
 					"",
 				}, "\n")
-				write(f.main, "pickman/.tracker/issues/c0010/c0010.md", capC0010)
-				write(f.main, "pickman/.tracker/issues/c0020/c0020.md", capC0020)
+				write(f.main, ".trackers/pickman/issues/c0010/c0010.md", capC0010)
+				write(f.main, ".trackers/pickman/issues/c0020/c0020.md", capC0020)
 				git(f.main, { "add", "-A" })
 				git(f.main, { "commit", "-qm", "tracker: new c0010 c0020" })
 
@@ -226,14 +224,14 @@ return t.spec(
 					"c0020",
 					"",
 				}, "\n")
-				write(f.main, "pickman/.tracker/issues/c0010/c0010.md", readyC0010)
-				write(f.main, "pickman/.tracker/issues/c0010/check.sh", checkC0010)
-				write(f.main, "pickman/.tracker/issues/c0010/acceptance/.gitkeep", "")
-				write(f.main, "pickman/.tracker/issues/c0020/c0020.md", readyC0020)
-				write(f.main, "pickman/.tracker/issues/c0020/check.sh", checkC0020)
-				write(f.main, "pickman/.tracker/issues/c0020/acceptance/.gitkeep", "")
-				write(f.main, "pickman/.tracker/rafts/R0010/R0010.md", raftDoc)
-				write(f.main, "pickman/.tracker/rafts/R0010/check.sh", checkRaft)
+				write(f.main, ".trackers/pickman/issues/c0010/c0010.md", readyC0010)
+				write(f.main, ".trackers/pickman/issues/c0010/check.sh", checkC0010)
+				write(f.main, ".trackers/pickman/issues/c0010/acceptance/.gitkeep", "")
+				write(f.main, ".trackers/pickman/issues/c0020/c0020.md", readyC0020)
+				write(f.main, ".trackers/pickman/issues/c0020/check.sh", checkC0020)
+				write(f.main, ".trackers/pickman/issues/c0020/acceptance/.gitkeep", "")
+				write(f.main, ".trackers/pickman/rafts/R0010/R0010.md", raftDoc)
+				write(f.main, ".trackers/pickman/rafts/R0010/check.sh", checkRaft)
 				require("@tests/lib/seal").stamp(f.main, "trace-e2e")
 				git(f.main, { "add", "-A" })
 				git(f.main, { "commit", "-qm", "prep R0010" })
@@ -279,7 +277,7 @@ return t.spec(
 				write(wt, "pickman/tests/unit/alpha.spec.luau", alphaSpec)
 				write(
 					wt,
-					"pickman/.tracker/rafts/active/R0010/review-001.md",
+					".trackers/pickman/rafts/active/R0010/review-001.md",
 					"# Review 001\n\nVerdict: approve\n"
 				)
 				git(wt, { "add", "-A" })
@@ -287,7 +285,7 @@ return t.spec(
 				local fin1 = znOk({ "finish", "c0010" }, env)
 				t.expect(has(fin1, "affected specs are skipped")).toBe(false)
 				t.expect(has(fin1, "passed")).toBe(true)
-				t.expect(git(wt, { "show", "HEAD:pickman/.tracker/issues/active/c0010/results.txt" }))
+				t.expect(git(wt, { "show", "HEAD:.trackers/pickman/issues/active/c0010/results.txt" }))
 					.toBe("pickman/tests/unit/alpha.spec.luau\n\tcomputes alpha")
 
 				-- Layer 2: c0020 (real spec run via PICKMAN_DONE_GATE=1 writes c0020/results.txt into the layer commit)
@@ -299,7 +297,7 @@ return t.spec(
 				local fin2 = znOk({ "finish", "c0020" }, env)
 				t.expect(has(fin2, "affected specs are skipped")).toBe(false)
 				t.expect(has(fin2, "passed")).toBe(true)
-				t.expect(git(wt, { "show", "HEAD:pickman/.tracker/issues/active/c0020/results.txt" }))
+				t.expect(git(wt, { "show", "HEAD:.trackers/pickman/issues/active/c0020/results.txt" }))
 					.toBe("pickman/tests/unit/beta.spec.luau\n\tcomputes beta")
 
 				local topFinishSha = git(wt, { "rev-parse", "HEAD" })
@@ -318,11 +316,11 @@ return t.spec(
 				t.expect(has(skeleton, "| pickman/src/beta.luau |  |")).toBe(true)
 
 				-- 2. Filled table committed on top of the finish commit
-				local doc1Path = "pickman/.tracker/issues/active/c0010/c0010.md"
-				local check1Path = "pickman/.tracker/issues/active/c0010/check.sh"
-				local doc2Path = "pickman/.tracker/issues/active/c0020/c0020.md"
-				local check2Path = "pickman/.tracker/issues/active/c0020/check.sh"
-				local tracePath = "pickman/.tracker/rafts/active/R0010/trace.md"
+				local doc1Path = ".trackers/pickman/issues/active/c0010/c0010.md"
+				local check1Path = ".trackers/pickman/issues/active/c0010/check.sh"
+				local doc2Path = ".trackers/pickman/issues/active/c0020/c0020.md"
+				local check2Path = ".trackers/pickman/issues/active/c0020/check.sh"
+				local tracePath = ".trackers/pickman/rafts/active/R0010/trace.md"
 
 				local filledPass = table.concat({
 					"# Trace: R0010",
@@ -361,10 +359,10 @@ return t.spec(
 				-- 4. Commit final-review-001.md on the top layer and push
 				write(
 					wt,
-					"pickman/.tracker/rafts/active/R0010/final-review-001.md",
+					".trackers/pickman/rafts/active/R0010/final-review-001.md",
 					"# Review 001: R0010 (final mode)\n\nVerdict: approve\n"
 				)
-				git(wt, { "add", "pickman/.tracker/rafts/active/R0010/final-review-001.md" })
+				git(wt, { "add", ".trackers/pickman/rafts/active/R0010/final-review-001.md" })
 				git(wt, { "commit", "-qm", "R0010: final-review-001" })
 				git(wt, { "push", "-q" })
 				local reviewedTip = git(wt, { "rev-parse", "HEAD" })
@@ -471,7 +469,7 @@ return t.spec(
 				local bindMsg = git(f.main, { "log", "-1", "--format=%B", "origin/main" })
 				t.expect(has(bindMsg, "R0010: bind c0010, c0020")).toBe(true)
 				t.expect(has(bindMsg, "Verdict: approve")).toBe(true)
-				t.expect(has(bindMsg, "Trace: pickman/.tracker/rafts/done/R0010/trace.md")).toBe(true)
+				t.expect(has(bindMsg, "Trace: .trackers/pickman/rafts/done/R0010/trace.md")).toBe(true)
 				local subjects = git(f.main, { "log", "-5", "--format=%s", "origin/main" })
 				t.expect(subjects).toBe(table.concat({
 					"R0010: bind c0010, c0020",

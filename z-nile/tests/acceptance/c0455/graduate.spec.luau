@@ -26,7 +26,7 @@ local function cites(spec: { [string]: number }): { [string]: string }
 	end
 	for i, ids in perItem do
 		table.sort(ids)
-		files[`pickman/.tracker/rafts/R{string.format("%04d", 9 + i)}/harvest.md`] =
+		files[`.trackers/pickman/rafts/R{string.format("%04d", 9 + i)}/harvest.md`] =
 			`- note n{i} (erred z-design): {table.concat(ids, ", ")}\n`
 	end
 	return files

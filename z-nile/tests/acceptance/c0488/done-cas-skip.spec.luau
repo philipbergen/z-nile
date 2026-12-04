@@ -39,10 +39,10 @@ local STUB_GATE = table.concat({
 	'  git -C "$GATE_OTHER" pull -q origin main',
 	'  case "${GATE_KIND:-tracker}" in',
 	"    tracker)",
-	'      mkdir -p "$GATE_OTHER/z-nile/.tracker/issues/c9001"',
-	'      printf "%s\\n" "---" "id: c9001" "type: chore" "title: tracker note" "slug: tracker-note" "raft:" "depends_on: []" "emergent: false" "design: draft" "created: 2026-11-30" "status: open" "---" "" "# c9001 $left-$RANDOM" > "$GATE_OTHER/z-nile/.tracker/issues/c9001/c9001.md"',
-	'      echo "$((900 + left))" > "$GATE_OTHER/z-nile/next"',
-	'      echo "pass-$left" > "$GATE_OTHER/z-nile/watch-passed"',
+	'      mkdir -p "$GATE_OTHER/.trackers/z-nile/issues/c9001"',
+	'      printf "%s\\n" "---" "id: c9001" "type: chore" "title: tracker note" "slug: tracker-note" "raft:" "depends_on: []" "emergent: false" "design: draft" "created: 2026-11-30" "status: open" "---" "" "# c9001 $left-$RANDOM" > "$GATE_OTHER/.trackers/z-nile/issues/c9001/c9001.md"',
+	'      echo "$((900 + left))" > "$GATE_OTHER/.trackers/next"',
+	'      echo "pass-$left" > "$GATE_OTHER/.trackers/watch-passed"',
 	"      ;;",
 	"    unrelated)",
 	'      mkdir -p "$GATE_OTHER/snake/src"',
@@ -152,32 +152,32 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			"",
 			"[[project]]",
 			'name = "pickman"',
-			'root = "pickman/.tracker"',
+			'root = ".trackers/pickman"',
 			"",
 			"[[project]]",
 			'name = "z-nile"',
-			'root = "z-nile/.tracker"',
+			'root = ".trackers/z-nile"',
 			"",
 			"[[project]]",
 			'name = "arcade"',
-			'root = "arcade/.tracker"',
+			'root = ".trackers/arcade"',
 			"",
 			"[[project]]",
 			'name = "snake"',
-			'root = "snake/.tracker"',
+			'root = ".trackers/snake"',
 			"",
 		}, "\n")
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
 			["rokit.toml"] = "[tools]\n",
 			["z-nile/projects.toml"] = registry,
-			["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
-			["arcade/.tracker/architecture.md"] = fs.readFile(`{TOP}/arcade/.tracker/architecture.md`),
-			["arcade/.tracker/issues/done/.gitkeep"] = "",
-			["arcade/.tracker/rafts/done/.gitkeep"] = "",
-			["snake/.tracker/architecture.md"] = fs.readFile(`{TOP}/snake/.tracker/architecture.md`),
-			["snake/.tracker/issues/done/.gitkeep"] = "",
-			["snake/.tracker/rafts/done/.gitkeep"] = "",
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+			["arcade/architecture.md"] = fs.readFile(`{TOP}/arcade/architecture.md`),
+			[".trackers/arcade/issues/done/.gitkeep"] = "",
+			[".trackers/arcade/rafts/done/.gitkeep"] = "",
+			["snake/architecture.md"] = fs.readFile(`{TOP}/snake/architecture.md`),
+			[".trackers/snake/issues/done/.gitkeep"] = "",
+			[".trackers/snake/rafts/done/.gitkeep"] = "",
 			["z-nile/check.sh"] = STUB_GATE,
 		}
 		-- R0010 (pickman): 2 consecutive tracker-only moves -> lands on Attempt 3 with 1 gate run & 1 spend row
@@ -190,15 +190,15 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 		-- R0060 (pickman, 2 layers): workread.stacked conflict check vs trace --check
 		-- R0070 + R0071 (pickman, --on): preOntoPr ~= "main" and onMain == false guards
 		local singles: { { root: string, raft: string, id: string, check: string, deps: string? } } = {
-			{ root = "pickman/.tracker", raft = "R0010", id = "c0010", check = CHECK, deps = nil },
-			{ root = "pickman/.tracker", raft = "R0020", id = "c0020", check = CHECK, deps = nil },
-			{ root = "arcade/.tracker", raft = "R0030", id = "c0030", check = CHECK, deps = nil },
-			{ root = "pickman/.tracker", raft = "R0031", id = "c0031", check = CHECK, deps = nil },
-			{ root = "pickman/.tracker", raft = "R0032", id = "c0032", check = CHECK, deps = nil },
-			{ root = "pickman/.tracker", raft = "R0040", id = "c0040", check = CHECK, deps = nil },
-			{ root = "pickman/.tracker", raft = "R0050", id = "c0050", check = markerCheck, deps = nil },
-			{ root = "pickman/.tracker", raft = "R0070", id = "c0070", check = CHECK, deps = nil },
-			{ root = "pickman/.tracker", raft = "R0071", id = "c0071", check = CHECK, deps = "c0070" },
+			{ root = ".trackers/pickman", raft = "R0010", id = "c0010", check = CHECK, deps = nil },
+			{ root = ".trackers/pickman", raft = "R0020", id = "c0020", check = CHECK, deps = nil },
+			{ root = ".trackers/arcade", raft = "R0030", id = "c0030", check = CHECK, deps = nil },
+			{ root = ".trackers/pickman", raft = "R0031", id = "c0031", check = CHECK, deps = nil },
+			{ root = ".trackers/pickman", raft = "R0032", id = "c0032", check = CHECK, deps = nil },
+			{ root = ".trackers/pickman", raft = "R0040", id = "c0040", check = CHECK, deps = nil },
+			{ root = ".trackers/pickman", raft = "R0050", id = "c0050", check = markerCheck, deps = nil },
+			{ root = ".trackers/pickman", raft = "R0070", id = "c0070", check = CHECK, deps = nil },
+			{ root = ".trackers/pickman", raft = "R0071", id = "c0071", check = CHECK, deps = "c0070" },
 		}
 		for _, s in singles do
 			seed[`{s.root}/rafts/{s.raft}/{s.raft}.md`] = raftDoc(s.raft, s.id, s.id, s.id)
@@ -207,15 +207,15 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			seed[`{s.root}/issues/{s.id}/check.sh`] = CHECK
 			seed[`{s.root}/issues/{s.id}/acceptance/.gitkeep`] = ""
 		end
-		seed["pickman/.tracker/rafts/R0060/R0060.md"] =
+		seed[".trackers/pickman/rafts/R0060/R0060.md"] =
 			raftDoc("R0060", "two", "c0060, c0061", "c0060\nc0061")
-		seed["pickman/.tracker/issues/c0060/c0060.md"] = issue("c0060", "layer one", "R0060")
-		seed["pickman/.tracker/issues/c0061/c0061.md"] = issue("c0061", "layer two", "R0060")
-		seed["pickman/.tracker/rafts/R0060/check.sh"] = CHECK
-		seed["pickman/.tracker/issues/c0060/check.sh"] = CHECK
-		seed["pickman/.tracker/issues/c0061/check.sh"] = CHECK
-		seed["pickman/.tracker/issues/c0060/acceptance/.gitkeep"] = ""
-		seed["pickman/.tracker/issues/c0061/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0060/c0060.md"] = issue("c0060", "layer one", "R0060")
+		seed[".trackers/pickman/issues/c0061/c0061.md"] = issue("c0061", "layer two", "R0060")
+		seed[".trackers/pickman/rafts/R0060/check.sh"] = CHECK
+		seed[".trackers/pickman/issues/c0060/check.sh"] = CHECK
+		seed[".trackers/pickman/issues/c0061/check.sh"] = CHECK
+		seed[".trackers/pickman/issues/c0060/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0061/acceptance/.gitkeep"] = ""
 
 		f = trackerfix.new("c0488-done-cas-skip-github.com", seed)
 		local bin = `{f.base}/bin`
@@ -247,7 +247,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 				'          elif [ "$n" = "1" ]; then',
 				'            rm -f "$GH_MOVE_ONCE"',
 				'            git -C "$GATE_OTHER" pull -q origin main',
-				'            echo "pass-gh-attempt2" > "$GATE_OTHER/z-nile/watch-passed"',
+				'            echo "pass-gh-attempt2" > "$GATE_OTHER/.trackers/watch-passed"',
 				'            git -C "$GATE_OTHER" add -A',
 				'            git -C "$GATE_OTHER" commit -q -m "elsewhere: tracker move during attempt 2"',
 				'            git -C "$GATE_OTHER" push -q origin HEAD:main',
@@ -278,7 +278,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 	it(
 		"AC3: consecutive tracker-only main advances skip re-gating through attempt 3 and carry Attempt 1 spend row",
 		function()
-			local wt = built("pickman/.tracker", "R0010", "c0010", "pickman/src/one.luau", "one\n")
+			local wt = built(".trackers/pickman", "R0010", "c0010", "pickman/src/one.luau", "one\n")
 			local top = git(wt, { "rev-parse", "HEAD" })
 			-- Trigger 1 tracker move during Attempt 1's gate AND a 2nd tracker move during Attempt 2's skipped-gate push
 			fs.writeFile(ghMoveOnce, "2")
@@ -296,7 +296,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 				.toBe("elsewhere: tracker move during attempt 2")
 			t.expect(git(f.main, { "rev-parse", "origin/main^2" })).toBe(top)
 			-- Attempt 1's spend row is carried across Attempt 2 into Attempt 3's single binding commit
-			local dir = "pickman/.tracker/issues/done/c0010/spend.d"
+			local dir = ".trackers/pickman/issues/done/c0010/spend.d"
 			local rows = ""
 			for name in
 				string.gmatch(git(f.main, { "ls-tree", "--name-only", "origin/main", dir .. "/" }), "[^\n]+")
@@ -311,7 +311,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 	it(
 		"AC3: unrelated-project main advance before and during done runs plain --affected and skips second gate",
 		function()
-			local wt = built("pickman/.tracker", "R0020", "c0020", "pickman/src/two.luau", "two\n")
+			local wt = built(".trackers/pickman", "R0020", "c0020", "pickman/src/two.luau", "two\n")
 			-- Advance origin/main with an unrelated snake commit BEFORE done starts (forkBase ~= mergedOnto,
 			-- curSurface == forkSurface): pins doneNeedsBase's forkSurface/curSurface wiring at the call site!
 			trackerfix.elsewhere(
@@ -334,7 +334,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 		"AC4: blast-radius advances (same project, arcade downstream, shared pin) re-gate with --base forkBase and catch break",
 		function()
 			-- 1. Arcade downstream dependent (pickman/src) re-gates with --base <forkBase> and catches break
-			local wt = built("arcade/.tracker", "R0030", "c0030", "arcade/src/shared/Three.luau", "three\n")
+			local wt = built(".trackers/arcade", "R0030", "c0030", "arcade/src/shared/Three.luau", "three\n")
 			local forkBase = git(wt, { "merge-base", "origin/main", "HEAD" })
 			local bad = done(wt, "R0030", 1, "downstream", 0, 2)
 			t.expect(bad.ok).toBe(false)
@@ -348,7 +348,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			t.expect(has(gateLogText(), `--affected --base {forkBase}`)).toBe(true)
 
 			-- 2. Same-project code advance (pickman/src) re-gates with --base <forkBase>
-			local wt1 = built("pickman/.tracker", "R0031", "c0031", "pickman/src/three1.luau", "three1\n")
+			local wt1 = built(".trackers/pickman", "R0031", "c0031", "pickman/src/three1.luau", "three1\n")
 			local fb1 = git(wt1, { "merge-base", "origin/main", "HEAD" })
 			local out1 = must(done(wt1, "R0031", 1, "code", 0), "done R0031")
 			t.expect(has(out1, "running the gate again (attempt 2 of 9)")).toBe(true)
@@ -356,7 +356,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			t.expect(has(gateLogText(), `--affected --base {fb1}`)).toBe(true)
 
 			-- 3. Shared-pin advance (rokit.toml) re-gates with --base <forkBase>
-			local wt2 = built("pickman/.tracker", "R0032", "c0032", "pickman/src/three2.luau", "three2\n")
+			local wt2 = built(".trackers/pickman", "R0032", "c0032", "pickman/src/three2.luau", "three2\n")
 			local fb2 = git(wt2, { "merge-base", "origin/main", "HEAD" })
 			local out2 = must(done(wt2, "R0032", 1, "pin", 0), "done R0032")
 			t.expect(has(out2, "running the gate again (attempt 2 of 9)")).toBe(true)
@@ -368,7 +368,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 	it(
 		"AC4: push rejected while main stands still stops on attempt 1 without skipping or retrying",
 		function()
-			local wt = built("pickman/.tracker", "R0040", "c0040", "pickman/src/four.luau", "four\n")
+			local wt = built(".trackers/pickman", "R0040", "c0040", "pickman/src/four.luau", "four\n")
 			fs.writeFile(`{f.base}/reject-bind`, "")
 			fs.writeFile(ghLog, "")
 			local r = done(wt, "R0040", 0, "tracker", 0)
@@ -385,7 +385,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 	it(
 		"AC5: conflicting origin/main refuses before runCheck(raft) while --on keeps base-not-landed refusal",
 		function()
-			local wt = built("pickman/.tracker", "R0050", "c0050", "pickman/src/clash.luau", "layer\n")
+			local wt = built(".trackers/pickman", "R0050", "c0050", "pickman/src/clash.luau", "layer\n")
 			trackerfix.elsewhere(f, { ["pickman/src/clash.luau"] = "main\n" }, "elsewhere: clash")
 			if fs.isFile(checkMarker) then
 				fs.removeFile(checkMarker)
@@ -400,10 +400,10 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			-- done MUST refuse with "is built on R0070, which has not landed" (never "does not merge onto main"),
 			-- and work next --one MUST wait on R0070 (never report restack).
 			local wtBase =
-				built("pickman/.tracker", "R0070", "c0070", "pickman/src/on-shared.luau", "from-base\n")
+				built(".trackers/pickman", "R0070", "c0070", "pickman/src/on-shared.luau", "from-base\n")
 			t.expect(wtBase ~= "").toBe(true)
 			trackerfix.trOk(f, f.main, { "ready", "R0071", "--on", "R0070" })
-			local wtOn = built("pickman/.tracker", "R0071", "c0071", "pickman/src/on-top.luau", "from-top\n")
+			local wtOn = built(".trackers/pickman", "R0071", "c0071", "pickman/src/on-top.luau", "from-top\n")
 			trackerfix.elsewhere(
 				f,
 				{ ["pickman/src/on-top.luau"] = "from-main\n" },
@@ -442,7 +442,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			write(wt, "pickman/src/two-layer-b.luau", "layer2\n")
 			write(
 				wt,
-				"pickman/.tracker/rafts/active/R0060/final-review-001.md",
+				".trackers/pickman/rafts/active/R0060/final-review-001.md",
 				"# Final Review 001\n\nVerdict: approve\n"
 			)
 			git(wt, { "add", "-A" })

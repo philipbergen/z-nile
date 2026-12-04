@@ -47,8 +47,8 @@ end
 
 -- a checkout with one item per home (review 001 F3: the scan's reach is proved here, never by counting live items)
 local FX = ".cache/c0120-check-paths/"
-local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-	.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+local REGISTRY = 'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+	.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 local function put(rel: string, text: string)
 	fs.writeDir(string.match(FX .. rel, "^(.*)/[^/]+$") :: string)
 	fs.writeFile(FX .. rel, text)
@@ -97,26 +97,26 @@ return t.spec("c0120 every path a live check.sh names exists from its home", fun
 		put("z-nile/tests/run.luau", "--!strict\nreturn nil\n")
 		-- pickman's: a path that exists only from pickman/, a glob, its own work, and one that vanished
 		put(
-			"pickman/.tracker/issues/f0001/f0001.md",
+			".trackers/pickman/issues/f0001/f0001.md",
 			"---\nid: f0001\nraft: R0001\n---\n### Touched modules\n- `src/shared/Logic/New`\n\n## Next\n"
 		)
 		put(
-			"pickman/.tracker/issues/f0001/check.sh",
+			".trackers/pickman/issues/f0001/check.sh",
 			"git diff --quiet -- src/server\nls tests/acceptance/f0031/*.spec.luau\ntest -f src/shared/Logic/New/init.luau\ntest -f src/gone.luau\n"
 		)
 		-- its raft names a member's own work too
-		put("pickman/.tracker/rafts/R0001/R0001.md", "---\nid: R0001\n---\n")
-		put("pickman/.tracker/rafts/R0001/check.sh", "test -d src/shared/Logic/New\n")
+		put(".trackers/pickman/rafts/R0001/R0001.md", "---\nid: R0001\n---\n")
+		put(".trackers/pickman/rafts/R0001/check.sh", "test -d src/shared/Logic/New\n")
 		-- z-nile's, from z-nile/
-		put("z-nile/.tracker/issues/c0002/c0002.md", "---\nid: c0002\n---\n")
+		put(".trackers/z-nile/issues/c0002/c0002.md", "---\nid: c0002\n---\n")
 		put(
-			"z-nile/.tracker/issues/c0002/check.sh",
+			".trackers/z-nile/issues/c0002/check.sh",
 			"lune run tests/run -- tests/tooling/x.spec.luau\ntest -f src/server\n"
 		)
 		local s = scanFrom(FX)
 		t.expect(s.bad).toEqual({
-			"pickman/.tracker/issues/f0001/check.sh: src/gone.luau (from pickman)",
-			"z-nile/.tracker/issues/c0002/check.sh: src/server (from z-nile)",
+			".trackers/pickman/issues/f0001/check.sh: src/gone.luau (from pickman)",
+			".trackers/z-nile/issues/c0002/check.sh: src/server (from z-nile)",
 		})
 		t.expect(s.checked).toBe(3)
 		t.expect(s.byHome).toEqual({ pickman = 2, ["z-nile"] = 1 })

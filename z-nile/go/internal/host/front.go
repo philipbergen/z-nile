@@ -27,7 +27,7 @@ type TrackerReason string
 
 // The reasons Locate, Prepare, Refresh and LockTracker refuse, each its own.
 const (
-	ReasonTrackerLink    TrackerReason = "tracker-not-a-folder"             // .tracker is a link or not a folder
+	ReasonTrackerLink    TrackerReason = "tracker-not-a-folder"             // .trackers is a link or not a folder
 	ReasonNotClone       TrackerReason = "tracker-not-a-clone"              // not the top of its own repository, no origin/main, unsafe config
 	ReasonNoRegistry     TrackerReason = "tracker-no-registry"              // z-nile/projects.toml is missing on origin/main
 	ReasonDirty          TrackerReason = "tracker-has-changes"              // uncommitted changes of someone else in the tracker's checkout
@@ -38,7 +38,7 @@ const (
 	ReasonAddress        TrackerReason = "tracker-address-rewritten"        // the git config sends the tracker's fetch or push elsewhere
 	ReasonAttributes     TrackerReason = "tracker-attributes-run-a-program" // a filter=, merge= or diff= attribute in the tracker
 	ReasonGit            TrackerReason = "git-cannot-say"                   // git failed (missing, timed out, a damaged repository)
-	ReasonSeparateGitDir TrackerReason = "host-git-directory-elsewhere"     // a host with a .tracker whose git directory is not <host>/.git
+	ReasonSeparateGitDir TrackerReason = "host-git-directory-elsewhere"     // a host with a .trackers whose git directory is not <host>/.git
 	ReasonHost           TrackerReason = "host-unusual"                     // the host itself is refused (CheckHost)
 	ReasonLock           TrackerReason = "tracker-lock"                     // the tracker's lock cannot be taken
 	ReasonShortName      TrackerReason = "tracker-ref-shadows-origin-main"  // another ref is what the name origin/main resolves to
@@ -90,7 +90,7 @@ func asRefusal(err error) error {
 // Tracker is the tracker of a host: where it is and where the engine runs.
 type Tracker struct {
 	Host string // the host's main checkout
-	Dir  string // <Host>/.tracker, the tracker's main checkout
+	Dir  string // <Host>/.trackers, the tracker's main checkout
 	Work string // the checkout the engine runs in: the standing worktree, or the tracker worktree the caller is in
 }
 
@@ -106,7 +106,7 @@ const registryPath = "z-nile/projects.toml"
 
 // trackerFolder and standingName are the tracker's place in the host and the standing worktree's in the tracker.
 const (
-	trackerFolder = ".tracker"
+	trackerFolder = ".trackers"
 	standingName  = "zn"
 )
 
@@ -170,20 +170,20 @@ func locate(cwd string) (*Tracker, error) {
 				return nil, refuseTracker(ReasonNotClone, "Run zn from a folder of the host's working tree.", "%s is inside the git directory of the host %s", real, filepath.Dir(p))
 			}
 			if exists(filepath.Join(p, trackerFolder)) {
-				return nil, refuseTracker(ReasonGit, "Run git status in that folder to see why (git missing from PATH, a damaged repository, an owner git does not trust), fix it, then run the command again.", "git cannot say which repository %s is in, and %s holds a .tracker", real, p)
+				return nil, refuseTracker(ReasonGit, "Run git status in that folder to see why (git missing from PATH, a damaged repository, an owner git does not trust), fix it, then run the command again.", "git cannot say which repository %s is in, and %s holds a .trackers", real, p)
 			}
 		}
 		return nil, nil
 	}
 	if filepath.Base(common) != ".git" {
 		if exists(filepath.Join(top, trackerFolder)) { // a separate git directory or a submodule
-			return nil, refuseTracker(ReasonSeparateGitDir, "Run zn from the host's own clone, whose git directory is its .git folder.", "%s has a .tracker but its git directory is not %s, so zn cannot tell where the host's main checkout is", top, filepath.Join(top, ".git"))
+			return nil, refuseTracker(ReasonSeparateGitDir, "Run zn from the host's own clone, whose git directory is its .git folder.", "%s has a .trackers but its git directory is not %s, so zn cannot tell where the host's main checkout is", top, filepath.Join(top, ".git"))
 		}
 		return nil, nil
 	}
 	main := filepath.Dir(common)
 	t := &Tracker{}
-	if filepath.Base(main) == trackerFolder { // a clone named .tracker is the tracker, whatever its worktree holds: check() judges it
+	if filepath.Base(main) == trackerFolder { // a clone named .trackers is the tracker, whatever its worktree holds: check() judges it
 		// inside the tracker: its main checkout, its standing worktree or a worktree of its own
 		t.Dir, t.Host = main, filepath.Dir(main)
 		t.Work = filepath.Join(t.Dir, ".worktree", standingName)
@@ -199,6 +199,9 @@ func locate(cwd string) (*Tracker, error) {
 		if !exists(t.Dir) {
 			return nil, nil
 		}
+		if isInRepoTracker(main) {
+			return nil, nil
+		}
 	}
 	if err := CheckHost(t.Host); err != nil {
 		return nil, err
@@ -207,6 +210,41 @@ func locate(cwd string) (*Tracker, error) {
 		return nil, err
 	}
 	return t, nil
+}
+
+// isInRepoTracker reports whether main is an in-repo z-nile repository storing its own unified .trackers/ directory
+// rather than a host repository holding an external .trackers clone. Fails closed on every check: .trackers must be a
+// real directory (not a symlink) without a .git entry, beside a real regular z-nile/engine/main.luau, and z-nile/projects.toml
+// must be tracked (when HEAD exists) or a regular file (when HEAD is unborn), with .trackers not indexed as a symlink.
+func isInRepoTracker(main string) bool {
+	trDir := filepath.Join(main, trackerFolder)
+	st, err := os.Lstat(trDir)
+	if err != nil || st.Mode()&fs.ModeSymlink != 0 || !st.IsDir() {
+		return false
+	}
+	if exists(filepath.Join(trDir, ".git")) {
+		return false
+	}
+	eng, err := os.Lstat(filepath.Join(main, "z-nile", "engine", "main.luau"))
+	if err != nil || eng.Mode()&fs.ModeSymlink != 0 || !eng.Mode().IsRegular() {
+		return false
+	}
+	r := readRepo(main)
+	if _, err := r.git("rev-parse", "--verify", "--quiet", "HEAD"); err == nil {
+		if _, err := r.git("ls-files", "--error-unmatch", "--", registryPath); err != nil {
+			return false
+		}
+		if out, err := r.git("ls-files", "--stage", "--", trackerFolder); err == nil {
+			for _, line := range strings.Split(out, "\n") {
+				if strings.HasPrefix(line, "120000 ") && strings.HasSuffix(line, "\t"+trackerFolder) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	reg, err := os.Lstat(filepath.Join(main, registryPath))
+	return err == nil && reg.Mode()&fs.ModeSymlink == 0 && reg.Mode().IsRegular()
 }
 
 // exists says a path exists, a link included (Lstat).
@@ -871,7 +909,7 @@ func (r *Repo) checkData(rev, what string) error {
 			continue
 		}
 		if why := codeAt(strings.Fields(meta)[0], p); why != "" {
-			return refuseTracker(ReasonCodeInTracker, "Remove it from the tracker's main (in a clone of the tracker on main: git rm -r that path, commit and push), then run the command again.", "%s holds %s at %s, and a tracker is data", what, why, shellQuote(p))
+			return refuseTracker(ReasonCodeInTracker, "Remove it from the tracker's main (in a clone of the tracker on main: git rm -r that path, commit and push), then run the command again.", "%s holds %s at `%s`, and a tracker is data", what, why, shellQuote(p))
 		}
 	}
 	return nil

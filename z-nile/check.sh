@@ -131,19 +131,30 @@ prefix() { [[ $1 == . ]] && echo "" || echo "$1/"; }
 #   builds:          every p/*.project.json, into p/.cache/check.rbxl (default) or p/.cache/check-<stem>.rbxl
 LUAU_DIRS=()
 LUNE_DIRS=()
+add_lune_dir() {
+  local d=$1 existing
+  for existing in ${LUNE_DIRS[@]+"${LUNE_DIRS[@]}"}; do
+    [[ $existing == "$d" ]] && return 0
+  done
+  LUNE_DIRS+=("$d")
+}
 places=() # "<home>|<project file>"
 srcs=()   # "<home>"
 for i in "${!names[@]}"; do
   picked "${names[$i]}" || continue
   h=${homes[$i]} p=$(prefix "${homes[$i]}")
   if [[ $h == . || -d ${p}src ]]; then
-    for d in "${p}tests" "${p}scripts"; do [[ -d $d ]] && LUNE_DIRS+=("$d"); done
+    for d in "${p}tests" "${p}scripts"; do [[ -d $d ]] && add_lune_dir "$d"; done
   else
-    LUNE_DIRS+=("$h")
+    add_lune_dir "$h"
   fi
-  if [[ $h == . && -d ${names[$i]} ]]; then LUNE_DIRS+=("${names[$i]}"); fi
-  if [[ ${names[$i]} == z-nile && -d scripts ]]; then LUNE_DIRS+=(scripts); fi
-  [[ -d ${p}src ]] && srcs+=("$h")
+  if [[ $h == . && ${roots[$i]} == tracker && -d ${names[$i]} ]]; then add_lune_dir "${names[$i]}"; fi
+  if [[ ${names[$i]} == z-nile && -d scripts ]]; then add_lune_dir scripts; fi
+  if [[ -d ${p}src && ( $h != . || -f default.project.json ) ]]; then
+    srcs+=("$h")
+  elif [[ $h == . && -d src ]]; then
+    add_lune_dir src
+  fi
   for f in "${p}"*.project.json; do [[ -f $f ]] && places+=("$h|$f"); done
 done
 
@@ -293,7 +304,7 @@ for h in ${srcs[@]+"${srcs[@]}"}; do
 done
 if [[ ${#LUNE_DIRS[@]} -gt 0 ]]; then
   par_start "types (luau-lsp analyze, ${LUNE_DIRS[*]} with Lune definitions)" \
-    luau-lsp analyze --base-luaurc=.luaurc --platform=standard --ignore='**/.tracker/**' --ignore='**/.cache/**' "${LUNE_DIRS[@]}"
+    luau-lsp analyze --base-luaurc=.luaurc --platform=standard --ignore='**/.tracker/**' --ignore='**/.trackers/**' --ignore='**/.cache/**' "${LUNE_DIRS[@]}"
 fi
 for e in ${places[@]+"${places[@]}"}; do
   h=${e%%|*} f=${e#*|}
@@ -350,10 +361,11 @@ fi
 # Affected mode runs every spec the map lists, in whichever project it lives. Project narrowing stays on the
 # static stages above.
 run_specs() { # run_specs <home> [spec paths relative to the home]
-  local h=$1
+  local h=$1 runner=tests/run
   shift
   if [[ $h == . ]]; then
-    lune run tests/run -- "$@"
+    [[ -f tests/run.luau ]] || runner=z-nile/tests/run
+    lune run "$runner" -- "$@"
   else
     (cd "$h" && lune run tests/run -- "$@")
   fi

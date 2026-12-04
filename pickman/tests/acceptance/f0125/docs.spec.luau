@@ -5,7 +5,7 @@ local t = require("@tests/lib/t")
 
 return t.spec("f0125 the game design records the factor", function(it)
 	it("the Slower-ghosts row gives the user's factor, f0125, and Session.GAME_CONFIG.ghostTuning", function()
-		local text = fs.readFile(".tracker/game-design.md")
+		local text = fs.readFile("game-design.md")
 		local row = string.match(text, "\n| Slower ghosts[^\n]*") or ""
 		t.expect(row ~= "").toBe(true)
 		t.expect(string.find(row, "f0125", 1, true) ~= nil).toBe(true)
@@ -16,7 +16,7 @@ return t.spec("f0125 the game design records the factor", function(it)
 	end)
 
 	it("the Open questions no longer ask for the slower-ghosts factor", function()
-		local text = fs.readFile(".tracker/game-design.md")
+		local text = fs.readFile("game-design.md")
 		for line in string.gmatch(text, "[^\n]+") do
 			if string.find(line, "**The slower-ghosts factor**", 1, true) then
 				t.expect(string.find(line, "f0125", 1, true) ~= nil).toBe(true)

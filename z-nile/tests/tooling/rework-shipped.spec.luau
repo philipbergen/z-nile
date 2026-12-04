@@ -34,7 +34,7 @@ local function logCommit(ts: string, hash: string, files: { [string]: string }):
 	return out
 end
 
-local RAFT = "z-nile/.tracker/rafts/done/%s/%s.md"
+local RAFT = ".trackers/z-nile/rafts/done/%s/%s.md"
 
 return t.spec("rework counts shipped defects (f0453)", function(it)
 	it("reads the ids a defect fixes from its frontmatter, issues and rafts alike", function()
@@ -51,7 +51,7 @@ return t.spec("rework counts shipped defects (f0453)", function(it)
 				"aaaa",
 				{ [string.format(RAFT, "R0044", "R0044")] = "status: done-x" }
 			)
-			local parsed = history.parse(log, { "z-nile/.tracker" })
+			local parsed = history.parse(log, { ".trackers/z-nile" })
 			local days: { [string]: string } = parsed.doneDay or {}
 			t.expect(days.R0044).toBe("2026-11-01") -- 2026-11-02 in UTC
 		end
@@ -65,10 +65,10 @@ return t.spec("rework counts shipped defects (f0453)", function(it)
 		)
 		-- the compaction commit re-adds R0020's document: it is another raft's now
 		local doc = string.format(RAFT, "R0020", "R0020")
-		log ..= "@@C 2026-10-26T10:00:00-07:00 bbbb\n" .. `diff --git a/{doc} b/{doc}\nnew file mode 100644\n--- /dev/null\n+++ b/{doc}\n@@ -0,0 +1 @@\n+status: done-y\n` .. "diff --git a/z-nile/compaction.txt b/z-nile/compaction.txt\nnew file mode 100644\n--- /dev/null\n+++ b/z-nile/compaction.txt\n@@ -0,0 +1 @@\n+R0020 R0002\n"
+		log ..= "@@C 2026-10-26T10:00:00-07:00 bbbb\n" .. `diff --git a/{doc} b/{doc}\nnew file mode 100644\n--- /dev/null\n+++ b/{doc}\n@@ -0,0 +1 @@\n+status: done-y\n` .. "diff --git a/.trackers/compaction.txt b/.trackers/compaction.txt\nnew file mode 100644\n--- /dev/null\n+++ b/.trackers/compaction.txt\n@@ -0,0 +1 @@\n+R0020 R0002\n"
 		local parsed = history.parse(
 			log,
-			{ "z-nile/.tracker" },
+			{ ".trackers/z-nile" },
 			function(_sha: string, _path: string): string?
 				return "R0020 R0002\n"
 			end
@@ -81,7 +81,7 @@ return t.spec("rework counts shipped defects (f0453)", function(it)
 				"aaaa",
 				{ [string.format(RAFT, "R0020", "R0020")] = "status: done-x" }
 			),
-			{ "z-nile/.tracker" }
+			{ ".trackers/z-nile" }
 		)
 		local plainDays: { [string]: string } = plain.doneDay or {}
 		t.expect(plainDays.R0020).toBe("2026-09-30")
@@ -271,7 +271,7 @@ return t.spec("rework counts shipped defects (f0453)", function(it)
 		fs.writeDir(base)
 		engine.copy(top, base)
 		engine.roots(base)
-		local tr = "pickman/.tracker/issues/done"
+		local tr = ".trackers/pickman/issues/done"
 		local head = "| # | when | commit | +lines | -lines | minutes | attribution | phase | tokens |\n"
 			.. "|---|---|---|---|---|---|---|---|---|\n"
 		local function item(
@@ -376,8 +376,8 @@ return t.spec("rework counts shipped defects (f0453)", function(it)
 			return `---\nid: {id}\ntype: defect\ntitle: D\nslug: d\nraft: {raft or ""}\nemergent: {emergent == true}\ncreated: 2026-02-10\n{extra}status: done\n---\n`
 		end
 		local function put(id: string, text: string)
-			write(base, `pickman/.tracker/issues/done/{id}/{id}.md`, text)
-			write(base, `pickman/.tracker/issues/done/{id}/check.sh`, "true\n")
+			write(base, `.trackers/pickman/issues/done/{id}/{id}.md`, text)
+			write(base, `.trackers/pickman/issues/done/{id}/check.sh`, "true\n")
 		end
 		local function audit(): string
 			local r = process.exec("bash", { "zn", "audit" }, { cwd = base, env = { PICKMAN_PUBLISH = "0" } })
@@ -393,7 +393,7 @@ return t.spec("rework counts shipped defects (f0453)", function(it)
 		put("f9999", doc("f9999", ""))
 		write(
 			base,
-			"pickman/.tracker/rafts/done/R9201/R9201.md",
+			".trackers/pickman/rafts/done/R9201/R9201.md",
 			"---\nid: R9201\ntype: feature\ntitle: R\nslug: r\nstatus: done\n---\n"
 		)
 		put("d9105", doc("d9105", "fixes: [R9201]\n"))
@@ -432,7 +432,7 @@ return t.spec("rework counts shipped defects (f0453)", function(it)
 		fs.writeDir(base)
 		engine.copy(top, base)
 		engine.roots(base)
-		write(base, "z-nile/next", "issue 9300 fixture\nraft 1 fixture\n")
+		write(base, ".trackers/next", "issue 9300 fixture\nraft 1 fixture\n")
 		local env = { PICKMAN_PUBLISH = "0" }
 		local r = process.exec(
 			"bash",
@@ -516,13 +516,13 @@ return t.spec("rework counts shipped defects (f0453)", function(it)
 		fs.writeDir(base)
 		engine.copy(top, base)
 		engine.roots(base)
-		write(base, "z-nile/next", "issue 9400 fixture\nraft 9401 fixture\n")
+		write(base, ".trackers/next", "issue 9400 fixture\nraft 9401 fixture\n")
 		write(
 			base,
-			"pickman/.tracker/rafts/active/R9401/R9401.md",
+			".trackers/pickman/rafts/active/R9401/R9401.md",
 			"---\nid: R9401\ntype: feature\ntitle: R\nslug: r\nstatus: active-a-b-c\n---\n"
 		)
-		write(base, "pickman/.tracker/rafts/active/R9401/check.sh", "true\n")
+		write(base, ".trackers/pickman/rafts/active/R9401/check.sh", "true\n")
 		local made = process.exec(
 			"git",
 			{ "init", "-q", "-b", "R9401/1/f9401", base },

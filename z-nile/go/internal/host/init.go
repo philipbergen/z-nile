@@ -22,7 +22,7 @@ type InitOptions struct {
 }
 
 // zn's three folders in the host, in the order they are listed in an ignore file.
-var znFolders = []string{".tracker/", ".worktree/", ".cache/"}
+var znFolders = []string{".trackers/", ".worktree/", ".cache/"}
 
 // Init sets zn up in a host repository: it refuses, naming the cause, before it writes anything it could not undo;
 // then it clones the tracker to <Root>/.tracker (when missing), initialises an empty tracker, pushes it, and keeps
@@ -87,7 +87,7 @@ func Init(o InitOptions) ([]string, error) {
 		return nil, fmt.Errorf("host: %w (name the project with --project <name>)", err)
 	}
 
-	trackerDir := filepath.Join(root, ".tracker")
+	trackerDir := filepath.Join(root, ".trackers")
 	var tr *Repo
 	exists, err := checkTrackerFolder(trackerDir, trackerID, &tr)
 	if err != nil {
@@ -118,13 +118,13 @@ func Init(o InitOptions) ([]string, error) {
 			beforeClone()
 		}
 		if err := os.Mkdir(trackerDir, 0o755); err != nil { // exclusive: git would also refuse, but never delete what is not ours
-			return steps, errors.New("host: .tracker appeared while zn init was running (is another zn init running?): zn left it alone")
+			return steps, errors.New("host: .trackers appeared while zn init was running (is another zn init running?): zn left it alone")
 		}
 		created = true
 		if err := cloneTracker(hostRepo, o.Tracker, trackerDir); err != nil {
 			return fail(err)
 		}
-		steps = append(steps, "cloned the tracker to .tracker")
+		steps = append(steps, "cloned the tracker to .trackers")
 		if tr, err = openTracker(trackerDir); err != nil {
 			return fail(err)
 		}
@@ -148,7 +148,7 @@ func Init(o InitOptions) ([]string, error) {
 			if err := tr.checkoutMain(); err != nil {
 				return fail(err)
 			}
-			steps = append(steps, "checked out main in .tracker")
+			steps = append(steps, "checked out main in .trackers")
 		}
 	}
 	added, err := hide.apply()
@@ -170,11 +170,11 @@ func Init(o InitOptions) ([]string, error) {
 			if err := initialiseTracker(tr, project); err != nil {
 				return steps, err
 			}
-			steps = append(steps, "initialised the empty tracker for "+project+": README.md, .gitignore, z-nile/projects.toml and "+project+"/.tracker/, committed on main")
+			steps = append(steps, "initialised the empty tracker for "+project+": README.md, .gitignore, z-nile/projects.toml and .trackers/"+project+"/, committed on main")
 		}
 		if _, err := tr.readGit("cat-file", "-e", "refs/heads/main:z-nile/projects.toml"); err != nil {
 			held, _ := tr.readGit("ls-tree", "--name-only", "refs/heads/main")
-			return steps, fmt.Errorf("host: the local main of .tracker has no z-nile/projects.toml (it holds: %s), so zn will not push it: move .tracker away, or add the registry yourself", strings.Join(strings.Fields(held), ", "))
+			return steps, fmt.Errorf("host: the local main of .trackers has no z-nile/projects.toml (it holds: %s), so zn will not push it: move .trackers away, or add the registry yourself", strings.Join(strings.Fields(held), ", "))
 		}
 		if _, err := tr.write("push", "--receive-pack=git-receive-pack", "-u", "origin", "refs/heads/main:refs/heads/main"); err != nil {
 			return steps, fmt.Errorf("host: pushing main to the tracker failed (run zn init again to retry): %w", err)
@@ -223,7 +223,7 @@ func trackerHasHistory(tr *Repo) (bool, error) {
 		return false, fmt.Errorf("host: asking the tracker repository what it holds failed: %w", err)
 	}
 	if strings.TrimSpace(out) != "" {
-		return false, errors.New("host: the tracker repository is not empty but has no `main` branch in .tracker (its history is on another branch, or an earlier clone was cut short): zn works on main and never commits onto it. Rename its branch to main, or move .tracker away and run zn init again")
+		return false, errors.New("host: the tracker repository is not empty but has no `main` branch in .trackers (its history is on another branch, or an earlier clone was cut short): zn works on main and never commits onto it. Rename its branch to main, or move .trackers away and run zn init again")
 	}
 	refs, err := tr.readGit("for-each-ref", "--format=%(refname)", "refs/heads")
 	if err != nil {
@@ -231,7 +231,7 @@ func trackerHasHistory(tr *Repo) (bool, error) {
 	}
 	for _, ref := range strings.Fields(refs) {
 		if ref != "refs/heads/main" {
-			return false, fmt.Errorf("host: .tracker has the local branch %q that the tracker repository does not: zn will not initialise over it", strings.TrimPrefix(ref, "refs/heads/"))
+			return false, fmt.Errorf("host: .trackers has the local branch %q that the tracker repository does not: zn will not initialise over it", strings.TrimPrefix(ref, "refs/heads/"))
 		}
 	}
 	return false, nil
@@ -262,13 +262,13 @@ func verifyAddress(r *Repo, what string, want RemoteID, args ...string) error {
 
 // verifyOrigin checks the tracker clone's origin after every rewrite, for fetching and for pushing.
 func verifyOrigin(tr *Repo, want RemoteID) error {
-	if err := verifyAddress(tr, ".tracker's origin (fetch)", want, "remote", "get-url", "--all", "origin"); err != nil {
+	if err := verifyAddress(tr, ".trackers's origin (fetch)", want, "remote", "get-url", "--all", "origin"); err != nil {
 		return err
 	}
-	return verifyAddress(tr, ".tracker's origin (push)", want, "remote", "get-url", "--push", "--all", "origin")
+	return verifyAddress(tr, ".trackers's origin (push)", want, "remote", "get-url", "--push", "--all", "origin")
 }
 
-// checkTrackerFolder says whether <root>/.tracker exists and, when it does, refuses unless it is a plain folder that
+// checkTrackerFolder says whether <root>/.trackers exists and, when it does, refuses unless it is a plain folder that
 // is the top of its own repository, a clone of the tracker address (for fetching and pushing, after rewrites), whose
 // config a write would accept.
 func checkTrackerFolder(dir string, want RemoteID, tr **Repo) (bool, error) {
@@ -277,16 +277,16 @@ func checkTrackerFolder(dir string, want RemoteID, tr **Repo) (bool, error) {
 		return false, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("host: .tracker cannot be read: %w", err)
+		return false, fmt.Errorf("host: .trackers cannot be read: %w", err)
 	}
 	switch {
 	case st.Mode()&fs.ModeSymlink != 0:
-		return false, errors.New("host: .tracker is a symbolic link: zn keeps the tracker in a folder of its own inside the host, so move the link away")
+		return false, errors.New("host: .trackers is a symbolic link: zn keeps the tracker in a folder of its own inside the host, so move the link away")
 	case !st.IsDir():
-		return false, errors.New("host: .tracker is a file, not a clone of the tracker: move it away")
+		return false, errors.New("host: .trackers is a file, not a clone of the tracker: move it away")
 	}
 	notClone := func(why string) error {
-		return fmt.Errorf("host: .tracker exists and is not a clone of the tracker address given (%s): move it away, or run zn init with the address it was cloned from", why)
+		return fmt.Errorf("host: .trackers exists and is not a clone of the tracker address given (%s): move it away, or run zn init with the address it was cloned from", why)
 	}
 	if g, err := os.Lstat(filepath.Join(dir, ".git")); err != nil || !g.IsDir() {
 		return false, notClone("it is not the top of its own git repository")
@@ -309,7 +309,7 @@ func checkTrackerFolder(dir string, want RemoteID, tr **Repo) (bool, error) {
 		return false, notClone("its origin is another repository")
 	}
 	if err := r.checkLocalConfig(); err != nil {
-		return false, fmt.Errorf("host: .tracker: %w", err)
+		return false, fmt.Errorf("host: .trackers: %w", err)
 	}
 	if err := verifyOrigin(r, want); err != nil {
 		return false, err
@@ -357,11 +357,11 @@ func initialiseTracker(tr *Repo, project string) error {
 				names = append(names, f.name)
 				continue
 			}
-			return fmt.Errorf("host: .tracker/%s already exists and is not what zn would write: move it away or commit it yourself", f.name)
+			return fmt.Errorf("host: .trackers/%s already exists and is not what zn would write: move it away or commit it yourself", f.name)
 		}
 		h, err := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 		if err != nil {
-			return fmt.Errorf("host: .tracker/%s: %w", f.name, err)
+			return fmt.Errorf("host: .trackers/%s: %w", f.name, err)
 		}
 		_, err = h.WriteString(f.body)
 		if cerr := h.Close(); err == nil {
@@ -402,9 +402,9 @@ func mkdirConfined(root, rel string) error {
 		case err != nil:
 			return err
 		case st.Mode()&fs.ModeSymlink != 0:
-			return fmt.Errorf("host: .tracker/%s is a symbolic link: zn will not write the skeleton through a link", filepath.ToSlash(strings.TrimPrefix(cur, root+string(filepath.Separator))))
+			return fmt.Errorf("host: .trackers/%s is a symbolic link: zn will not write the skeleton through a link", filepath.ToSlash(strings.TrimPrefix(cur, root+string(filepath.Separator))))
 		case !st.IsDir():
-			return fmt.Errorf("host: .tracker/%s is a file where zn needs a folder", filepath.ToSlash(strings.TrimPrefix(cur, root+string(filepath.Separator))))
+			return fmt.Errorf("host: .trackers/%s is a file where zn needs a folder", filepath.ToSlash(strings.TrimPrefix(cur, root+string(filepath.Separator))))
 		}
 	}
 	return nil
@@ -421,18 +421,18 @@ func trackerSkeleton(project string) []skeletonFile {
 		"It is written by tooling (`zn`), not by hand, and everything committed to it is public.\n\n" +
 		"## Layout\n\n" +
 		"- `z-nile/projects.toml` lists the projects this tracker holds.\n" +
-		"- `" + project + "/.tracker/issues/` holds one folder per ticket.\n" +
-		"- `" + project + "/.tracker/rafts/` holds the rafts, which group tickets into one delivery.\n\n" +
+		"- `.trackers/" + project + "/issues/` holds one folder per ticket.\n" +
+		"- `.trackers/" + project + "/rafts/` holds the rafts, which group tickets into one delivery.\n\n" +
 		"The host project's own code is not here: it lives in the host repository and reaches it through pull requests.\n"
 	registry := "# The projects this tracker holds. Written by `zn init`; read by z-nile's engine.\n" +
-		"retired = []\n\n[[project]]\nname = \"" + project + "\"\nroot = \"" + project + "/.tracker\"\n"
+		"retired = []\n\n[[project]]\nname = \"" + project + "\"\nroot = \".trackers/" + project + "\"\n"
 	return []skeletonFile{
 		{"README.md", readme},
 		{".gitignore", "# machine-local state zn keeps in this checkout\n.cache/\nprompt.md\n.worktree/\n"},
 		{"z-nile/projects.toml", registry},
-		{"z-nile/next", "issue 1 start\nraft 1 start\n"}, // the engine's id counter: audit refuses a tracker without it
-		{project + "/.tracker/issues/.gitkeep", ""},
-		{project + "/.tracker/rafts/.gitkeep", ""},
+		{".trackers/next", "issue 1 start\nraft 1 start\n"}, // the engine's id counter: audit refuses a tracker without it
+		{".trackers/" + project + "/issues/.gitkeep", ""},
+		{".trackers/" + project + "/rafts/.gitkeep", ""},
 	}
 }
 
@@ -440,9 +440,11 @@ var (
 	notNameChar = regexp.MustCompile(`[^a-z0-9]+`)
 	nameWords   = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
 	nameHyphens = regexp.MustCompile(`^[a-z][a-z0-9-]*[a-z0-9]$`)
-	// reservedProjects are folders of a tracker that a project's home must not be: the registry's own and the
-	// folders every project home holds.
-	reservedProjects = map[string]bool{"z-nile": true, "tracker": true, "src": true, "tests": true, "skills": true, "scripts": true}
+	// reservedProjects are folders or files of a tracker that a project name must not collide with.
+	reservedProjects = map[string]bool{
+		"z-nile": true, "tracker": true, "src": true, "tests": true, "skills": true, "scripts": true,
+		"next": true, "watch-passed": true,
+	}
 )
 
 // checkProjectName applies the engine's grammar (z-nile/engine/projects.luau nameOk: lower-case words joined by single

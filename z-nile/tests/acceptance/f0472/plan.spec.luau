@@ -279,34 +279,34 @@ return t.spec("f0472 salvageplan", function(it)
 	it(
 		"isExcludedPath filters old raft, sibling issues, and sequestered files while keeping code and own doc",
 		function()
-			local roots = { "pickman/.tracker", "z-nile/.tracker" }
+			local roots = { ".trackers/pickman", ".trackers/z-nile" }
 			t.expect(
 				salvageplan.isExcludedPath(
-					"pickman/.tracker/rafts/active/R0050/spend.md",
+					".trackers/pickman/rafts/active/R0050/spend.md",
 					"R0050",
 					"c0010",
 					roots
 				)
 			).toBe(true)
 			t.expect(
-				salvageplan.isExcludedPath("pickman/.tracker/rafts/R0050/check.sh", "R0050", "c0010", roots)
+				salvageplan.isExcludedPath(".trackers/pickman/rafts/R0050/check.sh", "R0050", "c0010", roots)
 			)
 				.toBe(true)
 			t.expect(
 				salvageplan.isExcludedPath(
-					"pickman/.tracker/issues/active/c0011/c0011.md",
+					".trackers/pickman/issues/active/c0011/c0011.md",
 					"R0050",
 					"c0010",
 					roots
 				)
 			).toBe(true)
 			t.expect(
-				salvageplan.isExcludedPath("pickman/.tracker/issues/c0011/c0011.md", "R0050", "c0010", roots)
+				salvageplan.isExcludedPath(".trackers/pickman/issues/c0011/c0011.md", "R0050", "c0010", roots)
 			)
 				.toBe(true)
 			t.expect(
 				salvageplan.isExcludedPath(
-					"pickman/.tracker/issues/active/c0010/check.sh",
+					".trackers/pickman/issues/active/c0010/check.sh",
 					"R0050",
 					"c0010",
 					roots
@@ -314,7 +314,7 @@ return t.spec("f0472 salvageplan", function(it)
 			).toBe(true)
 			t.expect(
 				salvageplan.isExcludedPath(
-					"pickman/.tracker/issues/active/c0010/acceptance/a.spec.luau",
+					".trackers/pickman/issues/active/c0010/acceptance/a.spec.luau",
 					"R0050",
 					"c0010",
 					roots
@@ -329,7 +329,7 @@ return t.spec("f0472 salvageplan", function(it)
 				.toBe(false)
 			t.expect(
 				salvageplan.isExcludedPath(
-					"pickman/.tracker/issues/active/c0010/c0010.md",
+					".trackers/pickman/issues/active/c0010/c0010.md",
 					"R0050",
 					"c0010",
 					roots
@@ -337,7 +337,7 @@ return t.spec("f0472 salvageplan", function(it)
 			).toBe(false)
 			t.expect(
 				salvageplan.isExcludedPath(
-					"pickman/.tracker/issues/active/c0010/spend.d/host.tsv",
+					".trackers/pickman/issues/active/c0010/spend.d/host.tsv",
 					"R0050",
 					"c0010",
 					roots

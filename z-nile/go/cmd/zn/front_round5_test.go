@@ -341,7 +341,7 @@ func TestRedactionCoversEveryFormOfTheAddress(t *testing.T) {
 			f.d.env[i] = "PATH=" + stubs + ":" + v
 		}
 	}
-	gitOut(t, filepath.Join(hostDir, ".tracker"), "remote", "set-url", "origin", "git@example.invalid:o/tracker.git")
+	gitOut(t, filepath.Join(hostDir, ".trackers"), "remote", "set-url", "origin", "git@example.invalid:o/tracker.git")
 	f.out.Reset()
 	f.errOut.Reset()
 	run([]string{"new", "issue", "f", "unreachable", "--desc", "x"}, f.d)
@@ -355,7 +355,7 @@ func TestRedactionCoversAFileAddress(t *testing.T) {
 	t.Parallel()
 	f, hostDir, bare, _ := hostWithEngine(t)
 	f.step(t, "new", "issue", "f", "file-form", "--desc", "x")
-	gitOut(t, filepath.Join(hostDir, ".tracker"), "remote", "set-url", "origin", "file://"+bare)
+	gitOut(t, filepath.Join(hostDir, ".trackers"), "remote", "set-url", "origin", "file://"+bare)
 	if err := os.Rename(bare, bare+".away"); err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +437,7 @@ func TestATagNamedMainDoesNotStarveThePublish(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	files := gitOut(t, bare, "ls-tree", "-r", "--name-only", "refs/heads/main")
-	if !strings.Contains(files, "meanwhile.txt") || !strings.Contains(files, "up/.tracker/issues/f0001/f0001.md") {
+	if !strings.Contains(files, "meanwhile.txt") || !strings.Contains(files, ".trackers/up/issues/f0001/f0001.md") {
 		t.Errorf("main lacks the other push or the new ticket:\n%s", files)
 	}
 }

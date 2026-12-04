@@ -9,7 +9,7 @@ local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local ROOT = "z-nile/.tracker"
+local ROOT = ".trackers/z-nile"
 local GUESS = "# guesses\n- G1 (design, 2026-11-29): which way. Chose: the first. Why: simpler."
 local CHECK =
 	'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\ncheck "AC1: holds" true\nfinish\n'
@@ -53,8 +53,8 @@ return t.spec("f0481 board refresh writes approvals.json first and skips unchang
 		"writes approvals.json across projects on board and sync, pokes approvals then themes, and skips unchanged",
 		function()
 			local f = trackerfix.new("f0481-refresh-approvals", {
-				["z-nile/.tracker/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "Alpha."\n',
-				["pickman/.tracker/tributaries.toml"] = '[[tributary]]\nname = "beta"\npurpose = "Beta."\n',
+				[".trackers/z-nile/tributaries.toml"] = '[[tributary]]\nname = "alpha"\npurpose = "Alpha."\n',
+				[".trackers/pickman/tributaries.toml"] = '[[tributary]]\nname = "beta"\npurpose = "Beta."\n',
 				[`{ROOT}/rafts/R0002/R0002.md`] = raftDoc("R0002", "c0001", "alpha"),
 			})
 			-- Add unapproved ready issues after trackerfix.new (which calls seal.stamp on seed ready issues)
@@ -64,14 +64,14 @@ return t.spec("f0481 board refresh writes approvals.json first and skips unchang
 					[`{ROOT}/issues/c0001/c0001.md`] = readyDoc("c0001", "First waiting", "R0002", "alpha"),
 					[`{ROOT}/issues/c0001/check.sh`] = CHECK,
 					[`{ROOT}/issues/c0001/guesses.md`] = GUESS .. "\n",
-					["pickman/.tracker/issues/c0009/c0009.md"] = readyDoc(
+					[".trackers/pickman/issues/c0009/c0009.md"] = readyDoc(
 						"c0009",
 						"Second waiting",
 						"",
 						"beta"
 					),
-					["pickman/.tracker/issues/c0009/check.sh"] = CHECK,
-					["pickman/.tracker/issues/c0009/guesses.md"] = GUESS .. "\n",
+					[".trackers/pickman/issues/c0009/check.sh"] = CHECK,
+					[".trackers/pickman/issues/c0009/guesses.md"] = GUESS .. "\n",
 				}
 			do
 				local full = `{f.other}/{rel}`
@@ -146,7 +146,7 @@ return t.spec("f0481 board refresh writes approvals.json first and skips unchang
 
 			-- 5. Failure in approval refresh keeps earlier approvals.json and never fails the board refresh
 			local beforeFail = fs.readFile(`{live}/approvals.json`)
-			local c9 = `{clone}/pickman/.tracker/issues/c0009/c0009.md`
+			local c9 = `{clone}/.trackers/pickman/issues/c0009/c0009.md`
 			fs.writeFile(c9, (string.gsub(fs.readFile(c9), "Second waiting", "Second waiting \255", 1)))
 			fixlib.git(clone, { "add", "-A" })
 			fixlib.git(clone, { "commit", "-q", "-m", "bad utf8 in c0009" })

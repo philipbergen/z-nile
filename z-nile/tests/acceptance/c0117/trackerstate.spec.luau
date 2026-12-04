@@ -1,7 +1,7 @@
 --!strict
 -- c0117 AC11: one definition of tracker state (design review 002 F1 to F3, F7), shared by the wrapper, the publish
 -- broker and the tripwire: git's raw diff with renames off and both sides' modes; only paths under a
--- project root's folder (with the slash) or exactly z-nile/next, only regular files, no git configuration, and no
+-- project root's folder (with the slash) or exactly .trackers/next, only regular files, no git configuration, and no
 -- change to a sequestered file but a move. The broker pushes only a fast-forward of a fresh main, never forced; two
 -- brokers racing on one folder never crash, each request is answered once, and a request bound to another run is
 -- refused. Pure cases, then git for real in a fixture under .cache/c0117-trackerstate.
@@ -15,7 +15,7 @@ local t = require("@tests/lib/t")
 local task = require("@lune/task")
 local trackerstate = require("@znile/engine/trackerstate")
 
-local ROOTS = { "tracker", "z-nile/.tracker" }
+local ROOTS = { "tracker", ".trackers/z-nile" }
 local function e(
 	status: string,
 	path: string,
@@ -63,7 +63,7 @@ return t.spec("c0117 tracker state and the broker", function(it)
 	end)
 
 	it(
-		"a rename out of a root, a root's look-alike sibling and z-nile/next's sibling are not tracker state",
+		"a rename out of a root, a root's look-alike sibling and .trackers/next's sibling are not tracker state",
 		function()
 			t.expect(
 				has(
@@ -72,8 +72,8 @@ return t.spec("c0117 tracker state and the broker", function(it)
 				)
 			).toBe(true)
 			t.expect(trackerstate.judge({ e("M", "tracker-x/a.md") }, ROOTS) ~= nil).toBe(true)
-			t.expect(trackerstate.judge({ e("A", "z-nile/nextgen/evil.luau") }, ROOTS) ~= nil).toBe(true)
-			t.expect(trackerstate.judge({ e("M", "z-nile/next") }, ROOTS)).toBe(nil)
+			t.expect(trackerstate.judge({ e("A", ".trackers/nextgen/evil.luau") }, ROOTS) ~= nil).toBe(true)
+			t.expect(trackerstate.judge({ e("M", ".trackers/next") }, ROOTS)).toBe(nil)
 			t.expect(trackerstate.judge({ e("M", "tracker/issues/c0010/c0010.md") }, ROOTS)).toBe(nil)
 		end
 	)

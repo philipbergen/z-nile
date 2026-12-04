@@ -77,7 +77,7 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 			t.expect(third).toBe(true)
 			t.expect(serde.decode("json" :: "json", fs.readFile(path)).at).toBe(300)
 			-- a withdrawn id in the log is a change too
-			local log = "@@\t2026-11-02\ttracker: withdraw c0261\nz-nile/.tracker/issues/c0261/c0261.md\n"
+			local log = "@@\t2026-11-02\ttracker: withdraw c0261\n.trackers/z-nile/issues/c0261/c0261.md\n"
 			local _, fourth = unitswrite.write(live, changed, log, NO_TEMPLATES, "ddd4444", 400)
 			t.expect(fourth).toBe(true)
 			local got = serde.decode("json" :: "json", fs.readFile(path))
@@ -139,7 +139,7 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 		"the board refresh writes the index in the main checkout, wakes the daemon once, and not again when nothing changed",
 		function()
 			local f = trackerfix.new("units-write-poke", {
-				["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 					"c0001",
 					"One",
 					"new-quiet-copper-falcon"
@@ -172,26 +172,26 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 		"a withdrawn ticket is found in the history: its stub carries the date and the subject of the commit that removed it",
 		function()
 			local f = trackerfix.new("units-write-withdrawn", {
-				["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 					"c0001",
 					"One",
 					"new-quiet-copper-falcon"
 				),
-				["z-nile/.tracker/issues/c0261/c0261.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0261/c0261.md"] = trackerfix.stub(
 					"c0261",
 					"Will go",
 					"new-quiet-copper-falcon"
 				),
-				["z-nile/.tracker/issues/c0262/c0262.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0262/c0262.md"] = trackerfix.stub(
 					"c0262",
 					"Moves",
 					"new-quiet-copper-falcon"
 				),
 			})
-			fixlib.git(f.main, { "rm", "-q", "-r", "z-nile/.tracker/issues/c0261" })
+			fixlib.git(f.main, { "rm", "-q", "-r", ".trackers/z-nile/issues/c0261" })
 			fixlib.git(f.main, { "commit", "-q", "-m", "tracker: withdraw c0261 (met by #299)" })
 			-- a move (a delete in one folder and an add in another) is no withdrawal
-			fixlib.git(f.main, { "mv", "z-nile/.tracker/issues/c0262", "z-nile/.tracker/issues/done" })
+			fixlib.git(f.main, { "mv", ".trackers/z-nile/issues/c0262", ".trackers/z-nile/issues/done" })
 			fixlib.git(f.main, { "commit", "-q", "-m", "finish c0262" })
 			local live = `{f.base}/livestate`
 			local r = fixlib.exec(f.main, "./zn", { "board", "-O", "--out", `{f.base}/page.html` }, {
@@ -225,7 +225,7 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 			t.expect(comment ~= nil).toBe(true)
 			local body =
 				`{trackerfix.stub("c0001", "One", "new-quiet-copper-falcon")}\n## Problem\n{comment}\nReal problem.\n`
-			local f = trackerfix.new("units-write-tpl", { ["z-nile/.tracker/issues/c0001/c0001.md"] = body })
+			local f = trackerfix.new("units-write-tpl", { [".trackers/z-nile/issues/c0001/c0001.md"] = body })
 			local live = `{f.base}/livestate`
 			local r = fixlib.exec(f.main, "./zn", { "board", "-O", "--out", `{f.base}/page.html` }, {
 				env = { ZN_LIVE = "off", ZN_LIVE_DIR = live },
@@ -243,7 +243,7 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 		"a branch's tracker is not the app's: a refresh from a worktree writes nothing, even with ZN_LIVE_DIR set",
 		function()
 			local f = trackerfix.new("units-write-tree", {
-				["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 					"c0001",
 					"One",
 					"new-quiet-copper-falcon"
@@ -252,13 +252,18 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 			local live = `{f.base}/livestate`
 			local tree = `{f.base}/tree`
 			fixlib.git(f.main, { "worktree", "add", "-q", "-b", "tree-branch", tree })
-			local model = board.collect(`{tree}/z-nile/.tracker`, nil, NO_FACTS)
+			local model = board.collect(`{tree}/.trackers/z-nile`, nil, NO_FACTS)
 			process.env.ZN_LIVE_DIR = live
 			local ok = pcall(unitswrite.refresh, tree, model, "abc")
 			t.expect(ok).toBe(true)
 			t.expect(fs.isFile(`{live}/units.json`)).toBe(false)
 			-- the same call from the main checkout writes
-			pcall(unitswrite.refresh, f.main, board.collect(`{f.main}/z-nile/.tracker`, nil, NO_FACTS), "abc")
+			pcall(
+				unitswrite.refresh,
+				f.main,
+				board.collect(`{f.main}/.trackers/z-nile`, nil, NO_FACTS),
+				"abc"
+			)
 			process.env.ZN_LIVE_DIR = nil
 			t.expect(fs.isFile(`{live}/units.json`)).toBe(true)
 			fs.removeDir(f.base)
@@ -267,14 +272,14 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 
 	it("a write that fails leaves the earlier index alone and the refresh still returns", function()
 		local f = trackerfix.new("units-write-fail", {
-			["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+			[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 				"c0001",
 				"One",
 				"new-quiet-copper-falcon"
 			),
 		})
 		local live = `{f.base}/livestate`
-		local model = board.collect(`{f.main}/z-nile/.tracker`, nil, NO_FACTS)
+		local model = board.collect(`{f.main}/.trackers/z-nile`, nil, NO_FACTS)
 		process.env.ZN_LIVE_DIR = live
 		unitswrite.refresh(f.main, model, "abc")
 		local before = fs.readFile(`{live}/units.json`)
@@ -292,13 +297,13 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 		"with the live layer off and no folder named, the refresh writes nothing under the checkout's own .cache",
 		function()
 			local f = trackerfix.new("units-write-off", {
-				["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 					"c0001",
 					"One",
 					"new-quiet-copper-falcon"
 				),
 			})
-			unitswrite.refresh(f.main, board.collect(`{f.main}/z-nile/.tracker`, nil, NO_FACTS), "abc")
+			unitswrite.refresh(f.main, board.collect(`{f.main}/.trackers/z-nile`, nil, NO_FACTS), "abc")
 			t.expect(fs.isDir(`{f.main}/.cache`)).toBe(false)
 			fs.removeDir(f.base)
 		end
@@ -306,14 +311,14 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 
 	it("an unchanged refresh builds nothing: the cheap signature of the inputs is checked first", function()
 		local f = trackerfix.new("units-write-cheap", {
-			["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+			[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 				"c0001",
 				"One",
 				"new-quiet-copper-falcon"
 			),
 		})
 		local live = `{f.base}/livestate`
-		local model = board.collect(`{f.main}/z-nile/.tracker`, nil, NO_FACTS)
+		local model = board.collect(`{f.main}/.trackers/z-nile`, nil, NO_FACTS)
 		local built = 0
 		local real = unitsfacts.units
 		unitsfacts.units = function(...)
@@ -340,30 +345,30 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 		"a deleted path outside a .tracker folder mints no stub, and a renumbered id says where it went",
 		function()
 			local f = trackerfix.new("units-write-fate", {
-				["z-nile/.tracker/issues/c0001/c0001.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
 					"c0001",
 					"One",
 					"new-quiet-copper-falcon"
 				),
-				["z-nile/.tracker/issues/c0263/c0263.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0263/c0263.md"] = trackerfix.stub(
 					"c0263",
 					"Old number",
 					"new-quiet-copper-falcon"
 				),
-				["z-nile/.tracker/issues/c0264/c0264.md"] = trackerfix.stub(
+				[".trackers/z-nile/issues/c0264/c0264.md"] = trackerfix.stub(
 					"c0264",
 					"Gone",
 					"new-quiet-copper-falcon"
 				),
 				["z-nile/tests/fixtures/issues/c0777/c0777.md"] = "fixture text\n",
-				["z-nile/compaction.txt"] = "# compact\nc0263 c0001\n",
+				[".trackers/compaction.txt"] = "# compact\nc0263 c0001\n",
 			})
 			fixlib.git(
 				f.main,
-				{ "rm", "-q", "-r", "z-nile/.tracker/issues/c0263", "z-nile/tests/fixtures/issues/c0777" }
+				{ "rm", "-q", "-r", ".trackers/z-nile/issues/c0263", "z-nile/tests/fixtures/issues/c0777" }
 			)
 			fixlib.git(f.main, { "commit", "-q", "-m", "tracker: compact ids (#64)" })
-			fixlib.git(f.main, { "rm", "-q", "-r", "z-nile/.tracker/issues/c0264" })
+			fixlib.git(f.main, { "rm", "-q", "-r", ".trackers/z-nile/issues/c0264" })
 			fixlib.git(f.main, { "commit", "-q", "-m", "drop c0264" })
 			local live = `{f.base}/livestate`
 			local r = fixlib.exec(f.main, "./zn", { "board", "-O", "--out", `{f.base}/page.html` }, {

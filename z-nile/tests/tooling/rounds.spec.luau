@@ -379,7 +379,7 @@ return t.spec("f0421: rounds, answered and [rounds] limits", function(it)
 			local function input(mode: string?, step: rounds.Step?): dispatch.FilingInput
 				return {
 					mode = mode,
-					dir = "pickman/.tracker/issues/c0010",
+					dir = ".trackers/pickman/issues/c0010",
 					prefix = "design-review-",
 					raftId = "c0010",
 					reviews = { ["design-review-001.md"] = "Verdict: changes\n" },
@@ -392,20 +392,20 @@ return t.spec("f0421: rounds, answered and [rounds] limits", function(it)
 			local open = dispatch.filing(input("design", { kind = "answer", number = 1, max = 5 }))
 			t.expect(open.number == nil).toBe(true)
 			t.expect(open.refusal).toBe(
-				"pickman/.tracker/issues/c0010/design-review-001.md is not answered: answer every finding in its refute file before round 2"
+				".trackers/pickman/issues/c0010/design-review-001.md is not answered: answer every finding in its refute file before round 2"
 			)
 			local last = dispatch.filing(input("code", { kind = "answer", number = 2, max = 2 }))
 			t.expect(last.refusal).toBe(
-				"pickman/.tracker/issues/c0010/design-review-002.md is not answered: it is round 2 of 2, the last; what stays open goes to the human"
+				".trackers/pickman/issues/c0010/design-review-002.md is not answered: it is round 2 of 2, the last; what stays open goes to the human"
 			)
 			local settled = dispatch.filing(input("final", { kind = "settled", number = 3, max = 9 }))
 			t.expect(settled.refusal).toBe(
-				"pickman/.tracker/issues/c0010/design-review-003.md settled the review (approve, or answered at round 3 of 9): there is no further round"
+				".trackers/pickman/issues/c0010/design-review-003.md settled the review (approve, or answered at round 3 of 9): there is no further round"
 			)
 			-- no step: one round, today's words
 			local old = dispatch.filing(input("design", nil))
 			t.expect(old.refusal).toBe(
-				"pickman/.tracker/issues/c0010 already has design-review-001.md: one round, then the author answers it; there is no second round"
+				".trackers/pickman/issues/c0010 already has design-review-001.md: one round, then the author answers it; there is no second round"
 			)
 			-- raft mode with no record is one round, whatever step it is given
 			local raft = dispatch.filing(input("raft", { kind = "file", number = 7, max = 9 }))
@@ -489,7 +489,7 @@ return t.spec("f0421: rounds, answered and [rounds] limits", function(it)
 		function()
 			local boardview = require("@znile/engine/boardview")
 			local lessons = require("@znile/engine/lessons")
-			local dir = "z-nile/.tracker/rafts/done/R0001"
+			local dir = ".trackers/z-nile/rafts/done/R0001"
 			local design, code = boardview.rounds({
 				`{dir}/design-review-001.md`,
 				`{dir}/review-001.md`,

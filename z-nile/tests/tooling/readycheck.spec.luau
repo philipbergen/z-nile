@@ -42,7 +42,7 @@ local function member(approval: string?): readycheck.Member
 		files = { ["c0001.md"] = DOC, ["check.sh"] = CHECK, ["approval.md"] = approval or "" },
 		specs = {},
 		approval = approval,
-		approvalFile = "z-nile/.tracker/issues/c0001/approval.md",
+		approvalFile = ".trackers/z-nile/issues/c0001/approval.md",
 	}
 end
 
@@ -51,7 +51,7 @@ local function raft(over: { [string]: any }): readycheck.Raft
 		id = "R0001",
 		where = "backlog",
 		status = "prepared",
-		dir = "z-nile/.tracker/rafts/R0001",
+		dir = ".trackers/z-nile/rafts/R0001",
 		design = "ready",
 		doc = "---\ndesign: ready\n---\n",
 		grouped = nil,
@@ -207,7 +207,7 @@ return t.spec("ready would accept it", function(it)
 				files = files,
 				specs = {},
 				approval = approved,
-				approvalFile = `pickman/.tracker/issues/{id}/approval.md`,
+				approvalFile = `.trackers/pickman/issues/{id}/approval.md`,
 			}
 		end
 		local function designOf(id: string, harvest: string): { [string]: string }

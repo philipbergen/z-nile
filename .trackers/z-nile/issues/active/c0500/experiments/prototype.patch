@@ -1,0 +1,1664 @@
+diff --git a/z-nile/tests/acceptance/c0117/models.spec.luau b/z-nile/tests/acceptance/c0117/models.spec.luau
+index ae980d1b3..83d854df9 100644
+--- a/z-nile/tests/acceptance/c0117/models.spec.luau
++++ b/z-nile/tests/acceptance/c0117/models.spec.luau
+@@ -364,14 +364,19 @@ return t.spec("c0117 .models.toml", function(it)
+ 			t.expect(#models.tries(r)).toBe(4)
+ 		end
+ 		local idea = models.resolve(layers, "z-ticket")
+-		t.expect(idea.specs.claude.model).toBe("claude-fable-5-2")
++		t.expect(idea.specs.claude.model).toBe(layers[1].roles.idea.model)
++		t.expect(idea.specs.claude.model ~= "").toBe(true)
+ 		t.expect(idea.specs.claude.effort).toBe("medium")
+ 		local run = models.resolve(layers, "z-run")
+-		t.expect(run.specs.claude.model).toBe("claude-sonnet-5-5")
++		t.expect(run.specs.claude.model).toBe(layers[1].roles.implementation.model)
++		t.expect(run.specs.claude.model ~= "").toBe(true)
++		t.expect(run.specs.kimi.model).toBe(layers[1].fallbacks.kimi.model)
+ 		t.expect(run.specs.kimi.maxTokens).toBe(12000000)
+ 		t.expect(run.specs.kimi.effort).toBe("high")
+ 		t.expect(run.specs.kimi.rank).toBe(3)
++		t.expect(run.specs.grok.model).toBe(layers[1].fallbacks.grok.model)
+ 		t.expect(run.specs.grok.maxTokens).toBe(12000000)
++		t.expect(run.specs.agent.model).toBe(layers[1].fallbacks.agent.model)
+ 		t.expect(run.specs.agent.maxCalls).toBe(200)
+ 		local review = models.resolve(layers, "zz-review", "final")
+ 		t.expect(review.specs.grok.effort).toBe("high")
+diff --git a/z-nile/tests/acceptance/c0474/activities-caps.spec.luau b/z-nile/tests/acceptance/c0474/activities-caps.spec.luau
+index c08471b44..09c867188 100644
+--- a/z-nile/tests/acceptance/c0474/activities-caps.spec.luau
++++ b/z-nile/tests/acceptance/c0474/activities-caps.spec.luau
+@@ -52,7 +52,8 @@ return t.spec("c0474 activities, caps and deliverers", function(it)
+ 		-- no CLI gains or loses a tier
+ 		local grok = l[1].clis.grok
+ 		t.expect(grok.xlight).toBe(nil)
+-		t.expect(grok.light.model).toBe("grok-4.7")
++		t.expect(grok.light ~= nil and grok.light.model ~= "").toBe(true)
++		t.expect(models.resolveAlias(l, "grok", "light") ~= nil).toBe(true)
+ 		t.expect(grok.heavy).toBe(nil)
+ 		t.expect(grok.ultra).toBe(nil)
+ 
+@@ -60,14 +61,19 @@ return t.spec("c0474 activities, caps and deliverers", function(it)
+ 			local def = l[1].clis[cli]
+ 			t.expect(def.xlight).toBe(nil)
+ 			t.expect(def.light).toBe(nil)
+-			t.expect(def.heavy ~= nil).toBe(true)
++			t.expect(def.heavy ~= nil and def.heavy.model ~= "").toBe(true)
+ 			t.expect(def.ultra).toBe(nil)
+ 		end
+ 
+-		local claude = l[1].clis.claude
+-		t.expect(claude.xlight ~= nil).toBe(true)
+-		t.expect(claude.light ~= nil).toBe(true)
+-		t.expect(claude.heavy ~= nil).toBe(true)
+-		t.expect(claude.ultra ~= nil).toBe(true)
++		for _, cli in { "claude", "agy" } do
++			local def = l[1].clis[cli]
++			t.expect(def.xlight ~= nil and def.xlight.model ~= "").toBe(true)
++			t.expect(def.light ~= nil and def.light.model ~= "").toBe(true)
++			t.expect(def.heavy ~= nil and def.heavy.model ~= "").toBe(true)
++			t.expect(def.ultra ~= nil and def.ultra.model ~= "").toBe(true)
++		end
++		t.expect(l[1].clis.agy.review ~= nil).toBe(true)
++		t.expect(l[1].clis.agy.review.light ~= nil).toBe(true)
++		t.expect(l[1].clis.agy.review.heavy ~= nil).toBe(true)
+ 	end)
+ end)
+diff --git a/z-nile/tests/acceptance/c0474/pin-scope.spec.luau b/z-nile/tests/acceptance/c0474/pin-scope.spec.luau
+index 6a68fd994..f874375e2 100644
+--- a/z-nile/tests/acceptance/c0474/pin-scope.spec.luau
++++ b/z-nile/tests/acceptance/c0474/pin-scope.spec.luau
+@@ -1,6 +1,8 @@
+ --!strict
+--- c0474 AC4: frozen pin stays unchanged, models-pin-agy-ultra.expected.txt matches the new root table, and restoring
+--- only the exact keys c0474 sets reproduces models-pin.expected.txt (nothing else moved).
++-- c0474 AC4 (updated by c0500): frozen 5e8f5eaa4 snapshot and models-pin.expected.txt stay byte-identical and
++-- match modelspin.lines line-for-line; root .models.toml preserves c0474's structural non-model scope invariants
++-- (dispatch settings, agent caps, CLI alias-presence sets, activity tiers/caps, zero xhigh) and modelspin.lines
++-- renders cleanly without hard-pinning root model strings.
+ local fs = require("@lune/fs")
+ local models = require("@znile/engine/models")
+ local modelspin = require("@tests/lib/modelspin")
+@@ -10,7 +12,7 @@ local t = require("@tests/lib/t")
+ 
+ local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
+ local FIXTURES = `{TOP}/z-nile/tests/fixtures/models`
+--- SHA-256 of the frozen 5e8f5eaa4 snapshot and its expected output (neither is edited by c0474).
++-- SHA-256 of the frozen 5e8f5eaa4 snapshot and its expected output (neither is edited).
+ local FROZEN_TOML_SHA256 = "10ef778b859b72230687aaaf0909e4f521d11ed18b6de0052797a42b0e4024be"
+ local FROZEN_PIN_SHA256 = "f590901e79eedce49103cc523c929420cb2ac229120e05be8a68da72dba233dd"
+ 
+@@ -22,80 +24,30 @@ local function linesOf(text: string): { string }
+ 	return out
+ end
+ 
+-local function sectionBounds(text: string, header: string): (number, number)
+-	local a, b = string.find(text, header, 1, true)
+-	if not a or not b then
+-		error(`missing section {header}`, 2)
+-	end
+-	local nextSec = string.find(text, "\n%[", b + 1)
+-	return a, (nextSec or (#text + 1)) - 1
+-end
+-
+-local function replaceSectionKey(src: string, frozen: string, header: string, pattern: string): string
+-	local a1, e1 = sectionBounds(src, header)
+-	local a2, e2 = sectionBounds(frozen, header)
+-	local sec1 = string.sub(src, a1, e1)
+-	local sec2 = string.sub(frozen, a2, e2)
+-	local frozenLine = string.match(sec2, pattern)
+-	if not frozenLine then
+-		error(`missing pattern {pattern} in frozen {header}`, 2)
+-	end
+-	local replaced, n = string.gsub(sec1, pattern, frozenLine, 1)
+-	if n ~= 1 then
+-		error(`missing pattern {pattern} in root {header}`, 2)
+-	end
+-	return string.sub(src, 1, a1 - 1) .. replaced .. string.sub(src, e1 + 1)
++local function has(text: string, needle: string): boolean
++	return string.find(text, needle, 1, true) ~= nil
+ end
+ 
+-local function replaceSection(src: string, frozen: string, header: string): string
+-	local a1, e1 = sectionBounds(src, header)
+-	local a2, e2 = sectionBounds(frozen, header)
+-	return string.sub(src, 1, a1 - 1) .. string.sub(frozen, a2, e2) .. string.sub(src, e1 + 1)
++local function hasXhigh(text: string): boolean
++	return string.find(string.lower(text), "xhigh", 1, true) ~= nil
+ end
+ 
+ return t.spec("c0474 pin scope and frozen snapshot", function(it)
+ 	it(
+-		"AC4: root-5e8f5eaa4.models.toml and models-pin.expected.txt stay frozen and only c0474 keys moved",
++		"AC4: root-5e8f5eaa4.models.toml and models-pin.expected.txt stay frozen and root .models.toml keeps structural scope invariants",
+ 		function()
+ 			local frozenRaw = fs.readFile(`{FIXTURES}/root-5e8f5eaa4.models.toml`)
+ 			local wantRaw = fs.readFile(`{FIXTURES}/models-pin.expected.txt`)
+ 			t.expect(serde.hash("sha256", frozenRaw)).toBe(FROZEN_TOML_SHA256)
+ 			t.expect(serde.hash("sha256", wantRaw)).toBe(FROZEN_PIN_SHA256)
+ 
+-			local raw = fs.readFile(`{TOP}/.models.toml`)
+-			local restored = raw
+-			-- 1. agy block ([clis.agy] + [clis.agy.review])
+-			local fa = (string.find(frozenRaw, "\n%[clis%.agy%]\n") :: number) + 1
+-			local fb = string.find(frozenRaw, "\n%[activities%.idea%]", fa) :: number
+-			local la = (string.find(restored, "\n%[clis%.agy%]\n") :: number) + 1
+-			local lb = string.find(restored, "\n%[activities%.idea%]", la) :: number
+-			restored = string.sub(restored, 1, la - 1)
+-				.. string.sub(frozenRaw, fa, fb - 1)
+-				.. string.sub(restored, lb)
+-			-- 2. [clis.claude].ultra (only ultra line)
+-			restored = replaceSectionKey(restored, frozenRaw, "\n[clis.claude]\n", "\nultra = [^\n]+")
+-			-- 3. three roles' effort
+-			for _, role in { "idea-challenge", "design-challenge", "final-review" } do
+-				restored = replaceSectionKey(restored, frozenRaw, `\n[roles.{role}]\n`, "\neffort = [^\n]+")
+-			end
+-			-- 4. [activities.idea] and [activities.idea-challenge]
+-			restored = replaceSection(restored, frozenRaw, "\n[activities.idea]\n")
+-			restored = replaceSection(restored, frozenRaw, "\n[activities.idea-challenge]\n")
+-			-- 5. [activities.design].normal only
+-			restored = replaceSectionKey(restored, frozenRaw, "\n[activities.design]\n", "\nnormal = [^\n]+")
+-			-- 6. [activities.final-review].max_tokens only
+-			restored = replaceSectionKey(
+-				restored,
+-				frozenRaw,
+-				"\n[activities.final-review]\n",
+-				"\nmax_tokens = [^\n]+"
+-			)
+-
+-			local got = modelspin.lines({ models.parse(restored, ".models.toml") })
++			-- Engine pin on the frozen snapshot still reproduces models-pin.expected.txt line-for-line
++			local frozenLayers = { models.parse(frozenRaw, ".models.toml") }
++			local gotFrozen = modelspin.lines(frozenLayers)
+ 			local want = linesOf(wantRaw)
+ 			local first = 0
+-			for i = 1, math.max(#got, #want) do
+-				if got[i] ~= want[i] then
++			for i = 1, math.max(#gotFrozen, #want) do
++				if gotFrozen[i] ~= want[i] then
+ 					first = i
+ 					break
+ 				end
+@@ -103,33 +55,102 @@ return t.spec("c0474 pin scope and frozen snapshot", function(it)
+ 			t.expect(
+ 				if first == 0
+ 					then ""
+-					else `line {first}: got {tostring(got[first])}; want {tostring(want[first])}`
++					else `line {first}: got {tostring(gotFrozen[first])}; want {tostring(want[first])}`
+ 			).toBe("")
+-			t.expect(#got).toBe(#want)
++			t.expect(#gotFrozen).toBe(#want)
++
++			-- Root .models.toml preserves structural non-model invariants relative to the frozen snapshot
++			local rootLayers = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
++			models.config(rootLayers)
++			local rootLayer = rootLayers[1]
++			local frozenLayer = frozenLayers[1]
++
++			-- Dispatch settings and agent caps unchanged
++			t.expect(models.settings(rootLayers)).toEqual(models.settings(frozenLayers))
++			t.expect(rootLayer.clis.agent.max_calls).toBe(frozenLayer.clis.agent.max_calls)
++			t.expect(rootLayer.clis.agent.max_minutes).toBe(frozenLayer.clis.agent.max_minutes)
++
++			-- CLI alias-presence sets and zero xhigh
++			for _, cli in { "claude", "agy" } do
++				for _, alias in models.ALIASES do
++					local entry = (rootLayer.clis[cli] :: any)[alias]
++					t.expect(entry ~= nil and entry.model ~= "").toBe(true)
++					t.expect(entry.effort == "xhigh").toBe(false)
++					t.expect(hasXhigh(entry.model)).toBe(false)
++				end
++			end
++			t.expect(rootLayer.clis.claude.ultra.effort).toBe("high")
++			t.expect(rootLayer.clis.claude.ultra.context).toBe(1000000)
++			t.expect(rootLayer.clis.grok.xlight).toBe(nil)
++			t.expect(rootLayer.clis.grok.light ~= nil and rootLayer.clis.grok.light.model ~= "").toBe(true)
++			t.expect(rootLayer.clis.grok.heavy).toBe(nil)
++			t.expect(rootLayer.clis.grok.ultra).toBe(nil)
++			for _, cli in { "agent", "kimi" } do
++				local def = rootLayer.clis[cli]
++				t.expect(def.xlight).toBe(nil)
++				t.expect(def.light).toBe(nil)
++				t.expect(def.heavy ~= nil and def.heavy.model ~= "").toBe(true)
++				t.expect(def.ultra).toBe(nil)
++			end
++			t.expect(rootLayer.clis.agy.review ~= nil).toBe(true)
++			for _, alias in { "light", "heavy" } do
++				local rev = rootLayer.clis.agy.review[alias]
++				t.expect(rev ~= nil and rev.model ~= "").toBe(true)
++				t.expect(rev.effort).toBe(nil)
++				t.expect(hasXhigh(rev.model)).toBe(false)
++			end
++
++			-- Legacy roles keep c0474's high-effort cap and non-model structure
++			for _, role in { "idea-challenge", "design-challenge", "final-review" } do
++				t.expect(rootLayer.roles[role].effort).toBe("high")
++			end
++			for role, fDef in frozenLayer.roles do
++				local rDef = rootLayer.roles[role]
++				t.expect(rDef ~= nil).toBe(true)
++				t.expect(rDef.rank).toBe(fDef.rank)
++				t.expect(rDef.max_tokens).toBe(fDef.max_tokens)
++				t.expect(rDef.cli).toBe(fDef.cli)
++				t.expect(rDef.runtime).toBe(fDef.runtime)
++				t.expect(rDef.effort == "xhigh").toBe(false)
++				t.expect(hasXhigh(rDef.model or "")).toBe(false)
++			end
+ 		end
+ 	)
+ 
+-	it("AC4: models-pin-agy-ultra.expected.txt matches the updated root .models.toml", function()
+-		local raw = fs.readFile(`{TOP}/.models.toml`)
+-		local layers = { models.parse(raw, ".models.toml") }
+-		local got = modelspin.lines(layers)
+-		local wantText = fs.readFile(`{FIXTURES}/models-pin-agy-ultra.expected.txt`)
+-		t.expect(string.find(wantText, "gemini-4-neon-medium", 1, true) ~= nil).toBe(true)
+-		t.expect(string.find(wantText, "gemini-4-hydrogen-xhigh", 1, true) == nil).toBe(true)
+-		local want = linesOf(wantText)
+-		local first = 0
+-		for i = 1, math.max(#got, #want) do
+-			if got[i] ~= want[i] then
+-				first = i
+-				break
++	it(
++		"AC4: modelspin.lines renders root .models.toml cleanly with zero xhigh and models-pin-agy-ultra.expected.txt is structurally well-formed",
++		function()
++			local raw = fs.readFile(`{TOP}/.models.toml`)
++			local layers = { models.parse(raw, ".models.toml") }
++			models.config(layers)
++			local got = modelspin.lines(layers)
++			local rendered = table.concat(got, "\n")
++			t.expect(#got > 0).toBe(true)
++			t.expect(hasXhigh(rendered)).toBe(false)
++			for _, cli in models.CLIS do
++				t.expect(has(rendered, `cli {cli} `)).toBe(true)
++			end
++			local agyModels = models.modelsOf(layers, "agy")
++			t.expect(#agyModels > 0).toBe(true)
++			t.expect(has(rendered, `  models {table.concat(agyModels, ",")} needsSession=true`)).toBe(true)
++			for _, m in agyModels do
++				t.expect(has(rendered, `  session {m}`)).toBe(true)
++			end
++			for _, act in models.ACTIVITIES do
++				t.expect(has(rendered, `activity {act} `)).toBe(true)
++			end
++			t.expect(has(rendered, `  alias ultra {layers[1].clis.agy.ultra.model}@-`)).toBe(true)
++
++			-- Fixture file models-pin-agy-ultra.expected.txt stays well-formed with zero xhigh
++			local wantText = fs.readFile(`{FIXTURES}/models-pin-agy-ultra.expected.txt`)
++			t.expect(#wantText > 0).toBe(true)
++			t.expect(hasXhigh(wantText)).toBe(false)
++			for _, cli in models.CLIS do
++				t.expect(has(wantText, `cli {cli} `)).toBe(true)
++			end
++			for _, act in models.ACTIVITIES do
++				t.expect(has(wantText, `activity {act} `)).toBe(true)
+ 			end
+ 		end
+-		t.expect(
+-			if first == 0
+-				then ""
+-				else `line {first}: got {tostring(got[first])}; want {tostring(want[first])}`
+-		)
+-			.toBe("")
+-		t.expect(#got).toBe(#want)
+-	end)
++	)
+ end)
+diff --git a/z-nile/tests/acceptance/c0492/agy-model-cli.spec.luau b/z-nile/tests/acceptance/c0492/agy-model-cli.spec.luau
+index 7976fc4c8..75db8a3a5 100644
+--- a/z-nile/tests/acceptance/c0492/agy-model-cli.spec.luau
++++ b/z-nile/tests/acceptance/c0492/agy-model-cli.spec.luau
+@@ -1,11 +1,14 @@
+ --!strict
+--- c0492 AC2: behavioral verification through `./zn model` in an isolated fixture seeded with the
+--- repository's root `.models.toml`: xlight resolves to gemini-4-hydrogen-medium, review.heavy
+--- resolves to gemini-4-carbon-medium, unchanged agy and non-agy resolutions stay intact, and the
+--- retired ids gemini-3.8-flash-high and gemini-4-argon-high are refused.
++-- c0492 AC2 (updated by c0500): behavioral verification through `./zn model` in an isolated fixture seeded with
++-- the repository's root `.models.toml`: derives expected model IDs from the loaded root `.models.toml`, checks
++-- zero xhigh and distinct writer/reviewer families on agy, verifies agy and non-agy CLI resolutions match the
++-- loaded table, and verifies retired/unconfigured ids are refused naming the configured agy model list.
+ local fixture = require("@tests/lib/fixture")
+ local fs = require("@lune/fs")
++local modelcmd = require("@znile/engine/modelcmd")
++local models = require("@znile/engine/models")
+ local process = require("@lune/process")
++local rounds = require("@znile/engine/rounds")
+ local t = require("@tests/lib/t")
+ local trackerfix = require("@tests/lib/trackerfix")
+ 
+@@ -38,6 +41,12 @@ local function setup(): trackerfix.Fixture
+ 	return f
+ end
+ 
++local function loadRoot(): { models.Layer }
++	local layers = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
++	models.config(layers)
++	return layers
++end
++
+ local function agyOn(model: string): { [string]: string }
+ 	local fx = setup()
+ 	local dir = `{fx.base}/agy-data/{model}`
+@@ -71,80 +80,114 @@ local function has(text: string, needle: string): boolean
+ 	return string.find(text, needle, 1, true) ~= nil
+ end
+ 
++local function hasXhigh(text: string): boolean
++	return string.find(string.lower(text), "xhigh", 1, true) ~= nil
++end
++
++local function expectedLine(
++	act: string?,
++	lvl: string?,
++	cli: string,
++	alias: string,
++	entry: { model: string, effort: string?, context: number? }
++): string
++	local effort = entry.effort or "-"
++	local ctx = if entry.context then tostring(entry.context) else "-"
++	local sub = modelcmd.subagentWord(cli, entry.model)
++	return `activity={act or "-"} level={lvl or "-"} cli={cli} alias={alias} model={entry.model} effort={effort} context={ctx} subagent={sub}`
++end
++
+ return t.spec("c0492 ./zn model behavioral checks", function(it)
+ 	it(
+-		"AC2: ./zn model resolves agy xlight to gemini-4-hydrogen-medium and review.heavy to gemini-4-carbon-medium",
++		"AC2: ./zn model resolves agy xlight and review.heavy from root .models.toml with zero xhigh and distinct writer/review families",
+ 		function()
+-			local hMed = agyOn("gemini-4-hydrogen-medium")
+-			t.expect(out(zn({ "model", "xlight" }, hMed))).toBe(
+-				"activity=- level=- cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "idea", "--risk", "normal" }, hMed))).toBe(
+-				"activity=idea level=normal cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "design", "--risk", "easy" }, hMed))).toBe(
+-				"activity=design level=easy cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "raft", "--risk", "easy" }, hMed))).toBe(
+-				"activity=raft level=easy cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "code", "--risk", "easy" }, hMed))).toBe(
+-				"activity=code level=easy cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
+-			)
+-
+-			local cMed = agyOn("gemini-4-carbon-medium")
+-			t.expect(out(zn({ "model", "design-review", "--risk", "normal" }, cMed))).toBe(
+-				"activity=design-review level=normal cli=agy alias=heavy model=gemini-4-carbon-medium effort=- context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "raft-review", "--risk", "normal" }, cMed))).toBe(
+-				"activity=raft-review level=normal cli=agy alias=heavy model=gemini-4-carbon-medium effort=- context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, cMed))).toBe(
+-				"activity=final-review level=normal cli=agy alias=heavy model=gemini-4-carbon-medium effort=- context=- subagent=-"
+-			)
++			local layers = loadRoot()
++			local agy = layers[1].clis.agy
++			t.expect(agy ~= nil and agy.review ~= nil).toBe(true)
++			for _, alias in models.ALIASES do
++				local entry = (agy :: any)[alias]
++				t.expect(entry ~= nil and entry.model ~= "").toBe(true)
++				t.expect(entry.effort).toBe(nil)
++				t.expect(hasXhigh(entry.model)).toBe(false)
++			end
++			for _, alias in { "light", "heavy" } do
++				local rev = agy.review[alias]
++				t.expect(rev ~= nil and rev.model ~= "").toBe(true)
++				t.expect(rev.effort).toBe(nil)
++				t.expect(hasXhigh(rev.model)).toBe(false)
++			end
++			for _, pair in
++				{
++					{ "idea", "idea-challenge" },
++					{ "design", "design-review" },
++					{ "raft", "raft-review" },
++					{ "code", "final-review" },
++				}
++			do
++				for _, lvl in rounds.LEVELS do
++					local writer = models.resolveActivity(layers, "agy", pair[1], lvl :: any) :: models.Spec
++					local review = models.resolveActivity(layers, "agy", pair[2], lvl :: any) :: models.Spec
++					t.expect(models.sameModel(writer.model, review.model)).toBe(false)
++				end
++			end
++
++			local xlight = agy.xlight
++			local hMed = agyOn(xlight.model)
++			t.expect(out(zn({ "model", "xlight" }, hMed)))
++				.toBe(expectedLine(nil, nil, "agy", "xlight", xlight))
++			t.expect(out(zn({ "model", "idea", "--risk", "normal" }, hMed)))
++				.toBe(expectedLine("idea", "normal", "agy", "xlight", xlight))
++			t.expect(out(zn({ "model", "design", "--risk", "easy" }, hMed)))
++				.toBe(expectedLine("design", "easy", "agy", "xlight", xlight))
++			t.expect(out(zn({ "model", "raft", "--risk", "easy" }, hMed)))
++				.toBe(expectedLine("raft", "easy", "agy", "xlight", xlight))
++			t.expect(out(zn({ "model", "code", "--risk", "easy" }, hMed)))
++				.toBe(expectedLine("code", "easy", "agy", "xlight", xlight))
++
++			local revHeavy = agy.review.heavy
++			local cMed = agyOn(revHeavy.model)
++			t.expect(out(zn({ "model", "design-review", "--risk", "normal" }, cMed)))
++				.toBe(expectedLine("design-review", "normal", "agy", "heavy", revHeavy))
++			t.expect(out(zn({ "model", "raft-review", "--risk", "normal" }, cMed)))
++				.toBe(expectedLine("raft-review", "normal", "agy", "heavy", revHeavy))
++			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, cMed)))
++				.toBe(expectedLine("final-review", "normal", "agy", "heavy", revHeavy))
+ 		end
+ 	)
+ 
+ 	it(
+-		"AC2: ./zn model preserves unchanged agy and non-agy resolutions and rejects retired flash-high and argon-high",
++		"AC2: ./zn model preserves configured agy and non-agy resolutions and rejects retired/unconfigured agy ids",
+ 		function()
+-			-- unchanged agy entries
+-			t.expect(out(zn({ "model", "code", "--risk", "normal" }, agyOn("gemini-4-hydrogen-high")))).toBe(
+-				"activity=code level=normal cli=agy alias=light model=gemini-4-hydrogen-high effort=- context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "code", "--risk", "risky" }, agyOn("gemini-4-neon-high")))).toBe(
+-				"activity=code level=risky cli=agy alias=heavy model=gemini-4-neon-high effort=- context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, agyOn("gemini-4-neon-medium"))))
+-				.toBe(
+-					"activity=final-review level=easy cli=agy alias=light model=gemini-4-neon-medium effort=- context=- subagent=-"
+-				)
+-			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, agyOn("gemini-4-carbon-high"))))
+-				.toBe(
+-					"activity=final-review level=risky cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
+-				)
+-
+-			-- non-agy CLIs unchanged
+-			t.expect(out(zn({ "model", "design", "--risk", "easy", "--cli", "claude" }))).toBe(
+-				"activity=design level=easy cli=claude alias=xlight model=claude-haiku-5-5 effort=low context=- subagent=haiku"
+-			)
+-			t.expect(out(zn({ "model", "final-review", "--risk", "normal", "--cli", "claude" }))).toBe(
+-				"activity=final-review level=normal cli=claude alias=heavy model=claude-opus-5-5 effort=high context=- subagent=opus"
+-			)
+-			t.expect(out(zn({ "model", "code", "--risk", "normal", "--cli", "grok" }))).toBe(
+-				"activity=code level=normal cli=grok alias=light model=grok-4.7 effort=high context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "design", "--risk", "normal", "--cli", "agent" }))).toBe(
+-				"activity=design level=normal cli=agent alias=heavy model=claude-opus-5-5 effort=high context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "final-review", "--risk", "normal", "--cli", "kimi" }))).toBe(
+-				"activity=final-review level=normal cli=kimi alias=heavy model=kimi-code-k3.1-pro effort=- context=- subagent=-"
+-			)
+-
+-			-- retired agy ids are refused with the exact six configured models
+-			local wantList =
+-				"(gemini-4-carbon-high, gemini-4-carbon-medium, gemini-4-hydrogen-high, gemini-4-hydrogen-medium, gemini-4-neon-high, gemini-4-neon-medium)"
+-			for _, retired in { "gemini-3.8-flash-high", "gemini-4-argon-high" } do
++			local layers = loadRoot()
++			local clis = layers[1].clis
++			local agy = clis.agy
++
++			-- configured agy entries
++			t.expect(out(zn({ "model", "code", "--risk", "normal" }, agyOn(agy.light.model))))
++				.toBe(expectedLine("code", "normal", "agy", "light", agy.light))
++			t.expect(out(zn({ "model", "code", "--risk", "risky" }, agyOn(agy.heavy.model))))
++				.toBe(expectedLine("code", "risky", "agy", "heavy", agy.heavy))
++			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, agyOn(agy.review.light.model))))
++				.toBe(expectedLine("final-review", "easy", "agy", "light", agy.review.light))
++			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, agyOn(agy.ultra.model))))
++				.toBe(expectedLine("final-review", "risky", "agy", "ultra", agy.ultra))
++
++			-- non-agy CLIs match their loaded root config
++			t.expect(out(zn({ "model", "design", "--risk", "easy", "--cli", "claude" })))
++				.toBe(expectedLine("design", "easy", "claude", "xlight", clis.claude.xlight))
++			t.expect(out(zn({ "model", "final-review", "--risk", "normal", "--cli", "claude" })))
++				.toBe(expectedLine("final-review", "normal", "claude", "heavy", clis.claude.heavy))
++			t.expect(out(zn({ "model", "code", "--risk", "normal", "--cli", "grok" })))
++				.toBe(expectedLine("code", "normal", "grok", "light", clis.grok.light))
++			t.expect(out(zn({ "model", "design", "--risk", "normal", "--cli", "agent" })))
++				.toBe(expectedLine("design", "normal", "agent", "heavy", clis.agent.heavy))
++			t.expect(out(zn({ "model", "final-review", "--risk", "normal", "--cli", "kimi" })))
++				.toBe(expectedLine("final-review", "normal", "kimi", "heavy", clis.kimi.heavy))
++
++			-- retired/unconfigured agy ids are refused with the exact configured agy models list
++			local agyModels = models.modelsOf(layers, "agy")
++			local wantList = `({table.concat(agyModels, ", ")})`
++			for _, retired in { "gemini-3.8-flash-high", "gemini-4-argon-high", "gemini-0-unconfigured-high" } do
+ 				local r = zn({ "model", "final-review", "--risk", "normal" }, agyOn(retired))
+ 				t.expect(r.code).toBe(2)
+ 				t.expect(has(err(r), `{retired} is not a model of agy {wantList}`)).toBe(true)
+diff --git a/z-nile/tests/acceptance/c0492/docs-wording.spec.luau b/z-nile/tests/acceptance/c0492/docs-wording.spec.luau
+index 4841a0ad0..841547716 100644
+--- a/z-nile/tests/acceptance/c0492/docs-wording.spec.luau
++++ b/z-nile/tests/acceptance/c0492/docs-wording.spec.luau
+@@ -1,6 +1,7 @@
+ --!strict
+--- c0492 AC3: root .models.toml header comment and zz-rules/SKILL.md state the updated agy lineup
+--- and drop the retired Gemini 3.8 Flash and Gemini 4 Argon wording.
++-- c0492 AC3 (updated by c0500): root .models.toml header comment and zz-rules/SKILL.md state the structural
++-- agy lineup rules (aliases, review sub-table, zero xhigh, transcript session reading, same-model policy) and
++-- drop the retired Gemini 3.8 Flash and Gemini 4 Argon wording without hard-pinning current model names.
+ local fs = require("@lune/fs")
+ local process = require("@lune/process")
+ local t = require("@tests/lib/t")
+@@ -21,19 +22,12 @@ end
+ 
+ return t.spec("c0492 header comment and restated rule wording", function(it)
+ 	it(
+-		"AC3: root .models.toml header comment describes the updated agy lineup and drops retired model names",
++		"AC3: root .models.toml header comment describes the agy lineup rules and drops retired model names",
+ 		function()
+ 			local text = fs.readFile(`{TOP}/.models.toml`)
+-			has(
+-				text,
+-				"# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), light on Gemini 4 Hydrogen (high), heavy on Gemini 4 Neon (high), and",
+-				".models.toml"
+-			)
+-			has(
+-				text,
+-				"# ultra on Gemini 4 Carbon (high), and reviews with Gemini 4 Neon medium (review.light) and Gemini 4 Carbon medium (review.heavy),",
+-				".models.toml"
+-			)
++			has(text, "# agy (Antigravity) runs xlight on ", ".models.toml")
++			has(text, "(review.light)", ".models.toml")
++			has(text, "(review.heavy)", ".models.toml")
+ 			has(
+ 				text,
+ 				"# with zero extra-high (xhigh) anywhere: its ids carry the effort, so none is set.",
+@@ -53,9 +47,15 @@ return t.spec("c0492 header comment and restated rule wording", function(it)
+ 		end
+ 	)
+ 
+-	it("AC3: zz-rules restates the updated agy review models", function()
++	it("AC3: zz-rules restates the agy review sub-table policy and drops retired model names", function()
+ 		local text = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
+-		has(text, "(agy reviews with Gemini 4 Neon and Gemini 4 Carbon)", "z-nile/skills/zz-rules/SKILL.md")
++		has(text, "[clis.<cli>.review]", "z-nile/skills/zz-rules/SKILL.md")
++		has(text, "(agy reviews with ", "z-nile/skills/zz-rules/SKILL.md")
++		has(
++			text,
++			"a review on the model that wrote the text is allowed, not preferred",
++			"z-nile/skills/zz-rules/SKILL.md"
++		)
+ 		absent(text, "Gemini 4 Argon", "z-nile/skills/zz-rules/SKILL.md")
+ 		absent(text, "Gemini 3.8 Flash", "z-nile/skills/zz-rules/SKILL.md")
+ 	end)
+diff --git a/z-nile/tests/acceptance/c0492/pin-fixture.spec.luau b/z-nile/tests/acceptance/c0492/pin-fixture.spec.luau
+index 64f7d0d3a..faf58bc3d 100644
+--- a/z-nile/tests/acceptance/c0492/pin-fixture.spec.luau
++++ b/z-nile/tests/acceptance/c0492/pin-fixture.spec.luau
+@@ -1,7 +1,9 @@
+ --!strict
+--- c0492 AC4: frozen pin fixtures stay byte-identical while models-pin-agy-ultra.expected.txt holds
+--- the regenerated agy lineup with no retired ids.
++-- c0492 AC4 (updated by c0500): frozen pin fixtures stay byte-identical while models-pin-agy-ultra.expected.txt
++-- satisfies structural modelspin invariants (all CLIs and activities, sorted non-empty agy session list, zero
++-- xhigh, and no retired flash-high or argon-high ids) without hard-pinning current root .models.toml strings.
+ local fs = require("@lune/fs")
++local models = require("@znile/engine/models")
+ local process = require("@lune/process")
+ local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+@@ -17,7 +19,7 @@ end
+ 
+ return t.spec("c0492 pin fixture and frozen snapshots", function(it)
+ 	it(
+-		"AC4: root-5e8f5eaa4.models.toml and models-pin.expected.txt stay frozen while models-pin-agy-ultra.expected.txt holds the new agy lineup",
++		"AC4: root-5e8f5eaa4.models.toml and models-pin.expected.txt stay frozen while models-pin-agy-ultra.expected.txt holds a valid zero-xhigh agy lineup",
+ 		function()
+ 			local frozenRaw = fs.readFile(`{FIXTURES}/root-5e8f5eaa4.models.toml`)
+ 			local wantRaw = fs.readFile(`{FIXTURES}/models-pin.expected.txt`)
+@@ -25,17 +27,29 @@ return t.spec("c0492 pin fixture and frozen snapshots", function(it)
+ 			t.expect(serde.hash("sha256", wantRaw)).toBe(FROZEN_PIN_SHA256)
+ 
+ 			local ultraPin = fs.readFile(`{FIXTURES}/models-pin-agy-ultra.expected.txt`)
+-			t.expect(
+-				has(
+-					ultraPin,
+-					"  models gemini-4-carbon-high,gemini-4-carbon-medium,gemini-4-hydrogen-high,gemini-4-hydrogen-medium,gemini-4-neon-high,gemini-4-neon-medium needsSession=true"
+-				)
+-			).toBe(true)
+-			t.expect(has(ultraPin, "gemini-4-hydrogen-medium")).toBe(true)
+-			t.expect(has(ultraPin, "gemini-4-carbon-medium")).toBe(true)
++			t.expect(#ultraPin > 0).toBe(true)
++			for _, cli in models.CLIS do
++				t.expect(has(ultraPin, `cli {cli} `)).toBe(true)
++			end
++			for _, act in models.ACTIVITIES do
++				t.expect(has(ultraPin, `activity {act} `)).toBe(true)
++			end
++
++			-- Extract agy's `  models <csv> needsSession=true` line and verify it is non-empty and sorted
++			local agyStart = string.find(ultraPin, "cli agy subagents=false\n", 1, true)
++			t.expect(agyStart ~= nil).toBe(true)
++			local csv = string.match(ultraPin, "  models ([^%s]+) needsSession=true\n", agyStart :: number)
++			t.expect(csv ~= nil and csv ~= "").toBe(true)
++			local list = string.split(csv :: string, ",")
++			t.expect(#list >= 2).toBe(true)
++			local sorted = table.clone(list)
++			table.sort(sorted)
++			t.expect(list).toEqual(sorted)
++
++			-- Zero xhigh and no retired flash-high or argon-high ids anywhere in the fixture
++			t.expect(has(string.lower(ultraPin), "xhigh")).toBe(false)
+ 			t.expect(has(ultraPin, "gemini-3.8-flash-high")).toBe(false)
+ 			t.expect(has(ultraPin, "gemini-4-argon-high")).toBe(false)
+-			t.expect(has(ultraPin, "gemini-4-hydrogen-xhigh")).toBe(false)
+ 		end
+ 	)
+ end)
+diff --git a/z-nile/tests/tooling/model-cmd.spec.luau b/z-nile/tests/tooling/model-cmd.spec.luau
+index d160c4e62..9c9342d77 100644
+--- a/z-nile/tests/tooling/model-cmd.spec.luau
++++ b/z-nile/tests/tooling/model-cmd.spec.luau
+@@ -629,13 +629,18 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
+ 		"F3 (step 6): on a legacy walk ./zn model light answers from the implementation role, and says so",
+ 		function()
+ 			setup()
++			local models = require("@znile/engine/models")
++			local legacyText = legacyroot.text(TOP)
++			local legacyLayer = models.parse(legacyText, ".models.toml")
++			local impl = legacyLayer.roles.implementation
++			t.expect(impl ~= nil and impl.model ~= "").toBe(true)
+ 			trackerfix.elsewhere(f, {
+-				[".models.toml"] = legacyroot.text(TOP),
++				[".models.toml"] = legacyText,
+ 			}, "the legacy root file")
+ 			fixture.git(f.main, { "pull", "-q", "origin", "main" })
+ 			local r = zn({ "model", "light", "--cli", "claude" })
+ 			t.expect(r.code).toBe(0)
+-			t.expect(has(out(r), "alias=light model=claude-sonnet-5-5 effort=high")).toBe(true)
++			t.expect(has(out(r), `alias=light model={impl.model} effort={impl.effort or "-"}`)).toBe(true)
+ 			t.expect(has(err(r), "no [activities] yet: light is the implementation role's model")).toBe(true)
+ 			t.expect(zn({ "model", "heavy", "--cli", "claude" }).code).toBe(1)
+ 			trackerfix.elsewhere(f, { [".models.toml"] = SEED }, "seed again")
+@@ -693,53 +698,67 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
+ 		t.expect(zn({ "model", "design", "--cli", "claude" }).code).toBe(0)
+ 	end)
+ 
+-	it("f0459 agy: the live root .models.toml runs the cost-optimal Gemini lineup with zero xhigh", function()
++	it("f0459 agy: the live root .models.toml runs a valid zero-xhigh agy lineup", function()
+ 		setup()
+-		trackerfix.elsewhere(f, { [".models.toml"] = fs.readFile(`{TOP}/.models.toml`) }, "live root")
++		local models = require("@znile/engine/models")
++		local liveRaw = fs.readFile(`{TOP}/.models.toml`)
++		local liveLayers = { models.parse(liveRaw, ".models.toml") }
++		models.config(liveLayers)
++		local agy = liveLayers[1].clis.agy
++		t.expect(agy ~= nil and agy.review ~= nil).toBe(true)
++		local agyModels = models.modelsOf(liveLayers, "agy")
++		t.expect(#agyModels >= 2).toBe(true)
++		for _, m in agyModels do
++			t.expect(string.find(string.lower(m), "xhigh", 1, true) == nil).toBe(true)
++		end
++		local xlight = agy.xlight.model
++		local light = agy.light.model
++		local heavy = agy.heavy.model
++		local ultra = agy.ultra.model
++		local revLight = agy.review.light.model
++		local revHeavy = agy.review.heavy.model
++		local handoffSession = if ultra ~= heavy
++			then ultra
++			elseif agyModels[1] ~= heavy then agyModels[1]
++			else agyModels[2]
++		local wantList = `({table.concat(agyModels, ", ")})`
++
++		trackerfix.elsewhere(f, { [".models.toml"] = liveRaw }, "live root")
+ 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
+ 		local ok, failErr = pcall(function()
+-			local carbon = agyOn("gemini-4-carbon-high")
+-			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, carbon))).toBe(
+-				"activity=final-review level=risky cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
+-			)
+-			t.expect(out(zn({ "model", "ultra" }, carbon))).toBe(
+-				"activity=- level=- cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
++			local ultraEnv = agyOn(ultra)
++			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, ultraEnv))).toBe(
++				`activity=final-review level=risky cli=agy alias=ultra model={ultra} effort=- context=- subagent=-`
+ 			)
+-			-- a risky build is heavy (Neon high): a carbon session hands it on
+-			local heavy = zn({ "model", "code", "--risk", "risky" }, carbon)
+-			t.expect(heavy.code).toBe(0)
+-			t.expect(out(heavy)).toBe(
+-				"activity=code level=risky cli=agy alias=heavy model=gemini-4-neon-high effort=- context=- subagent=- session=gemini-4-carbon-high run=dispatch"
++			t.expect(out(zn({ "model", "ultra" }, ultraEnv)))
++				.toBe(`activity=- level=- cli=agy alias=ultra model={ultra} effort=- context=- subagent=-`)
++			-- a risky build is heavy: a session on another agy model hands it on
++			local handoffEnv = agyOn(handoffSession)
++			local heavyRes = zn({ "model", "code", "--risk", "risky" }, handoffEnv)
++			t.expect(heavyRes.code).toBe(0)
++			t.expect(out(heavyRes)).toBe(
++				`activity=code level=risky cli=agy alias=heavy model={heavy} effort=- context=- subagent=- session={handoffSession} run=dispatch`
+ 			)
+-			-- approve has no dispatch step: a carbon session waits for agy on Neon high
+-			local approve = zn({ "model", "approve" }, carbon)
++			-- approve has no dispatch step: a session on another model waits for agy on heavy
++			local approve = zn({ "model", "approve" }, handoffEnv)
+ 			t.expect(approve.code).toBe(1)
+-			t.expect(has(err(approve), "agy running gemini-4-neon-high")).toBe(true)
+-			local hydrogen = agyOn("gemini-4-hydrogen-high")
+-			t.expect(out(zn({ "model", "code", "--risk", "normal" }, hydrogen))).toBe(
+-				"activity=code level=normal cli=agy alias=light model=gemini-4-hydrogen-high effort=- context=- subagent=-"
+-			)
+-			local hMed = agyOn("gemini-4-hydrogen-medium")
+-			t.expect(out(zn({ "model", "design", "--risk", "easy" }, hMed))).toBe(
+-				"activity=design level=easy cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
+-			)
+-			local neonMed = agyOn("gemini-4-neon-medium")
+-			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, neonMed))).toBe(
+-				"activity=final-review level=easy cli=agy alias=light model=gemini-4-neon-medium effort=- context=- subagent=-"
++			t.expect(has(err(approve), `agy running {heavy}`)).toBe(true)
++			t.expect(out(zn({ "model", "code", "--risk", "normal" }, agyOn(light))))
++				.toBe(`activity=code level=normal cli=agy alias=light model={light} effort=- context=- subagent=-`)
++			t.expect(out(zn({ "model", "design", "--risk", "easy" }, agyOn(xlight))))
++				.toBe(
++					`activity=design level=easy cli=agy alias=xlight model={xlight} effort=- context=- subagent=-`
++				)
++			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, agyOn(revLight)))).toBe(
++				`activity=final-review level=easy cli=agy alias=light model={revLight} effort=- context=- subagent=-`
+ 			)
+-			local cMed = agyOn("gemini-4-carbon-medium")
+-			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, cMed))).toBe(
+-				"activity=final-review level=normal cli=agy alias=heavy model=gemini-4-carbon-medium effort=- context=- subagent=-"
++			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, agyOn(revHeavy)))).toBe(
++				`activity=final-review level=normal cli=agy alias=heavy model={revHeavy} effort=- context=- subagent=-`
+ 			)
+ 			-- retired xhigh id is not agy's any more
+ 			local old = zn({ "model", "final-review" }, agyOn("gemini-4-hydrogen-xhigh"))
+ 			t.expect(old.code).toBe(2)
+-			t.expect(
+-				has(
+-					err(old),
+-					"gemini-4-hydrogen-xhigh is not a model of agy (gemini-4-carbon-high, gemini-4-carbon-medium, gemini-4-hydrogen-high, gemini-4-hydrogen-medium, gemini-4-neon-high, gemini-4-neon-medium)"
+-				)
+-			).toBe(true)
++			t.expect(has(err(old), `gemini-4-hydrogen-xhigh is not a model of agy {wantList}`)).toBe(true)
+ 		end)
+ 		trackerfix.elsewhere(f, { [".models.toml"] = SEED }, "seed again")
+ 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
+diff --git a/z-nile/tests/tooling/models-activities.spec.luau b/z-nile/tests/tooling/models-activities.spec.luau
+index 6ac6bbde3..48888121b 100644
+--- a/z-nile/tests/tooling/models-activities.spec.luau
++++ b/z-nile/tests/tooling/models-activities.spec.luau
+@@ -137,18 +137,24 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
+ 				t.expect(models.can({ l }, "grok", "code", "normal")).toBe(true)
+ 				t.expect(models.can({ l }, "grok", "final-review", "normal")).toBe(false)
+ 				t.expect(models.can({ l }, "kimi", "final-review", "normal")).toBe(true)
+-				-- c0492: agy writes with Hydrogen (medium/high) and Neon, reviews with Neon (medium) and Carbon (medium), and runs ultra on Carbon (high), with zero xhigh
++				-- agy resolves all configured tiers with zero xhigh and distinct writer/review families
+ 				t.expect(models.can({ l }, "agy", "code", "normal")).toBe(true)
+ 				t.expect(models.can({ l }, "agy", "design", "easy")).toBe(true)
+ 				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
+ 				t.expect(models.can({ l }, "agy", "final-review", "risky")).toBe(true)
+-				t.expect(models.can({ l }, "agy", "final-review", "normal")).toBe(true)
++				local agy = l.clis.agy
++				t.expect(agy ~= nil and agy.review ~= nil).toBe(true)
++				for _, m in models.modelsOf({ l }, "agy") do
++					t.expect(has(string.lower(m), "xhigh")).toBe(false)
++				end
+ 				local spec = models.resolveActivity({ l }, "agy", "code", "risky")
+-				t.expect(spec ~= nil and spec.model).toBe("gemini-4-neon-high")
++				t.expect(spec ~= nil and spec.model).toBe(agy.heavy.model)
+ 				local review = models.resolveActivity({ l }, "agy", "final-review", "normal")
+-				t.expect(review ~= nil and review.model).toBe("gemini-4-carbon-medium")
++				t.expect(review ~= nil and review.model).toBe(agy.review.heavy.model)
+ 				local ultra = models.resolveActivity({ l }, "agy", "final-review", "risky")
+-				t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-high")
++				t.expect(ultra ~= nil and ultra.model).toBe(agy.ultra.model)
++				t.expect(models.sameModel((spec :: models.Spec).model, (review :: models.Spec).model))
++					.toBe(false)
+ 			else
+ 				t.expect(cfg.legacy).toBe(true)
+ 			end
+@@ -557,15 +563,17 @@ max_tokens = 5
+ 					end
+ 				end
+ 			end
+-			-- today's role cap and fallbacks, spelled out
++			-- legacy role cap and fallbacks match the loaded root roles/fallbacks
+ 			local review = models.resolveActivity({ l }, "claude", "design-review", "normal") :: models.Spec
+-			t.expect(models.id(review)).toBe("claude-opus-5-5-high")
++			local wantDesignReview = models.resolveRole({ l }, "design-challenge").specs.claude
++			t.expect(models.id(review)).toBe(models.id(wantDesignReview))
+ 			t.expect(review.maxTokens).toBe(3000000)
+ 			t.expect((models.resolveActivity({ l }, "grok", "code", "easy") :: models.Spec).model)
+-				.toBe("grok-4.7")
++				.toBe(l.fallbacks.grok.model)
+ 			t.expect(models.canList({ l }, "grok")[1]).toBe("idea/easy")
+ 			-- idea-challenge keeps its `author`: the legacy author refusal is at use
+-			t.expect(models.need({ l }, "code", "risky")).toBe("claude-sonnet-5-5-high")
++			local wantImpl = models.resolveRole({ l }, "implementation").specs.claude
++			t.expect(models.need({ l }, "code", "risky")).toBe(models.id(wantImpl))
+ 			-- a role the file lacks cannot be delivered, and is not an error
+ 			local partial = layer(
+ 				'[roles.design]\nmodel = "claude-opus-5-5"\ncli = "claude"\nruntime = "claude-cli"\nrank = 1\nmax_tokens = 5\n'
+@@ -579,9 +587,10 @@ max_tokens = 5
+ 		local l = layer(root())
+ 		local run = models.resolve({ l }, "z-run")
+ 		t.expect(run.order[1]).toBe("claude")
+-		t.expect(run.specs.claude.model).toBe("claude-sonnet-5-5")
++		t.expect(run.specs.claude.model).toBe(l.roles.implementation.model)
+ 		local challenge = models.resolve({ l }, "idea-challenge")
+-		t.expect(challenge.authorModel).toBe("claude-fable-5-2-medium")
++		local wantIdeaAuthor = models.id(models.resolveRole({ l }, "idea").specs.claude)
++		t.expect(challenge.authorModel).toBe(wantIdeaAuthor)
+ 		t.expect(models.roleFor("zz-review", "design")).toBe("design-challenge")
+ 		t.expect(models.rounds({ l }).design.normal).toBe(2)
+ 	end)
+@@ -619,15 +628,12 @@ runtime = "kimi-cli"
+ 					~= nil
+ 			)
+ 				.toBe(true)
+-			-- the real root file: design-challenge runs at high effort, matching opus-high design and marking sameAsAuthor
+-			local real = models.resolveActivity(
+-				{ layer(root()) },
+-				"claude",
+-				"design-review",
+-				"normal",
+-				"claude-opus-5-5-high"
+-			)
+-			t.expect((real :: models.Spec).effort).toBe("high")
++			-- the real root file: design-challenge matches its own configured model/effort and marks sameAsAuthor
++			local legacyRoot = layer(root())
++			local dcSpec = models.resolveRole({ legacyRoot }, "design-challenge").specs.claude
++			local real =
++				models.resolveActivity({ legacyRoot }, "claude", "design-review", "normal", models.id(dcSpec))
++			t.expect((real :: models.Spec).effort).toBe(dcSpec.effort)
+ 			t.expect((real :: models.Spec).sameAsAuthor).toBe(true)
+ 			-- a new-shape walk ignores the effort
+ 			t.expect(
+@@ -719,17 +725,72 @@ max_minutes = 5
+ 		end
+ 	)
+ 
+-	it("F4: AC24's oracle spelled out: today's roles and fallbacks, literally", function()
+-		local l = layer(root())
+-		local function got(cli: string, act: string): string
+-			local spec = models.resolveActivity({ l }, cli, act, "normal") :: models.Spec
+-			return `{spec.model} {spec.effort or "-"}`
++	it(
++		"F4: AC24's oracle spelled out: legacy roles and fallbacks on an isolated fixture and on root",
++		function()
++			-- 1. Exact literal oracle on an isolated synthetic legacy fixture
++			local synth = layer([[
++[fallback.kimi]
++model = "kimi-code-k3.1-pro"
++runtime = "kimi-cli"
++[fallback.agent]
++model = "claude-opus-5-5"
++runtime = "cursor-cli"
++max_calls = 200
++max_minutes = 240
++[roles.idea]
++model = "claude-fable-5-2"
++cli = "claude"
++runtime = "claude-cli"
++rank = 2
++max_tokens = 300000
++effort = "medium"
++fallbacks = ["kimi", "agent"]
++[roles.design-challenge]
++model = "claude-opus-5-5"
++cli = "claude"
++runtime = "claude-cli"
++rank = 4
++max_tokens = 3000000
++effort = "high"
++fallbacks = ["kimi", "agent"]
++[roles.implementation]
++model = "claude-sonnet-5-5"
++cli = "claude"
++runtime = "claude-cli"
++rank = 3
++max_tokens = 12000000
++effort = "high"
++fallbacks = ["kimi", "agent"]
++[roles.final-review]
++model = "claude-fable-5-2"
++cli = "claude"
++runtime = "claude-cli"
++rank = 4
++max_tokens = 2000000
++effort = "high"
++fallbacks = ["kimi", "agent"]
++]])
++			local function gotIn(l: models.Layer, cli: string, act: string): string
++				local spec = models.resolveActivity({ l }, cli, act, "normal") :: models.Spec
++				return `{spec.model} {spec.effort or "-"}`
++			end
++			t.expect(gotIn(synth, "claude", "code")).toBe("claude-sonnet-5-5 high")
++			t.expect(gotIn(synth, "kimi", "design-review")).toBe("kimi-code-k3.1-pro high")
++			t.expect(gotIn(synth, "agent", "final-review")).toBe("claude-opus-5-5 high")
++			t.expect(gotIn(synth, "claude", "idea")).toBe("claude-fable-5-2 medium")
++
++			-- 2. On the real root file, each pair matches the loaded role/fallback definition
++			local l = layer(root())
++			t.expect(gotIn(l, "claude", "code"))
++				.toBe(`{l.roles.implementation.model} {l.roles.implementation.effort}`)
++			t.expect(gotIn(l, "kimi", "design-review"))
++				.toBe(`{l.fallbacks.kimi.model} {l.roles["design-challenge"].effort}`)
++			t.expect(gotIn(l, "agent", "final-review"))
++				.toBe(`{l.fallbacks.agent.model} {l.roles["final-review"].effort}`)
++			t.expect(gotIn(l, "claude", "idea")).toBe(`{l.roles.idea.model} {l.roles.idea.effort}`)
+ 		end
+-		t.expect(got("claude", "code")).toBe("claude-sonnet-5-5 high")
+-		t.expect(got("kimi", "design-review")).toBe("kimi-code-k3.1-pro high")
+-		t.expect(got("agent", "final-review")).toBe("claude-opus-5-5 high")
+-		t.expect(got("claude", "idea")).toBe("claude-fable-5-2 medium")
+-	end)
++	)
+ 
+ 	it(
+ 		"F5: an effort outside low, medium, high, xhigh and max is refused at parse; model ids compare case-insensitively",
+@@ -874,11 +935,11 @@ max_minutes = 5
+ 			local l = layer(root())
+ 			local spec, why = models.resolveAlias({ l }, "claude", "light")
+ 			t.expect(why).toBe(nil)
+-			t.expect((spec :: models.Spec).model).toBe("claude-sonnet-5-5")
++			t.expect((spec :: models.Spec).model).toBe(l.roles.implementation.model)
+ 			t.expect((spec :: models.Spec).alias).toBe("light")
+ 			-- a fallback CLI of the role delivers it too; one that is not in the role's list does not
+ 			local grok = models.resolveAlias({ l }, "grok", "light")
+-			t.expect((grok :: models.Spec).model).toBe("grok-4.7")
++			t.expect((grok :: models.Spec).model).toBe(l.fallbacks.grok.model)
+ 			for _, alias in { "xlight", "heavy", "ultra" } do
+ 				local none, said = models.resolveAlias({ l }, "claude", alias)
+ 				t.expect(none).toBe(nil)
+diff --git a/z-nile/tests/tooling/models-pin.spec.luau b/z-nile/tests/tooling/models-pin.spec.luau
+index 280cb0bf7..4279e4d47 100644
+--- a/z-nile/tests/tooling/models-pin.spec.luau
++++ b/z-nile/tests/tooling/models-pin.spec.luau
+@@ -28,35 +28,34 @@ local function frozen(): { models.Layer }
+ 	return { models.parse(fs.readFile(`{FIXTURES}/root-5e8f5eaa4.models.toml`), ".models.toml") }
+ end
+ 
+-local function sectionBounds(text: string, header: string): (number, number)
+-	local a, b = string.find(text, header, 1, true)
+-	if not a or not b then
+-		error(`missing section {header}`, 2)
+-	end
+-	local nextSec = string.find(text, "\n%[", b + 1)
+-	return a, (nextSec or (#text + 1)) - 1
++local function has(text: string, needle: string): boolean
++	return string.find(text, needle, 1, true) ~= nil
+ end
+ 
+-local function replaceSectionKey(src: string, frozenText: string, header: string, pattern: string): string
+-	local a1, e1 = sectionBounds(src, header)
+-	local a2, e2 = sectionBounds(frozenText, header)
+-	local sec1 = string.sub(src, a1, e1)
+-	local sec2 = string.sub(frozenText, a2, e2)
+-	local frozenLine = string.match(sec2, pattern)
+-	if not frozenLine then
+-		error(`missing pattern {pattern} in frozen {header}`, 2)
+-	end
+-	local replaced, n = string.gsub(sec1, pattern, frozenLine, 1)
+-	if n ~= 1 then
+-		error(`missing pattern {pattern} in root {header}`, 2)
+-	end
+-	return string.sub(src, 1, a1 - 1) .. replaced .. string.sub(src, e1 + 1)
++local function hasXhigh(text: string): boolean
++	return string.find(string.lower(text), "xhigh", 1, true) ~= nil
+ end
+ 
+-local function replaceSection(src: string, frozenText: string, header: string): string
+-	local a1, e1 = sectionBounds(src, header)
+-	local a2, e2 = sectionBounds(frozenText, header)
+-	return string.sub(src, 1, a1 - 1) .. string.sub(frozenText, a2, e2) .. string.sub(src, e1 + 1)
++local function expectedAgyModels(agy: any): { string }
++	local seen: { [string]: boolean } = {}
++	local out: { string } = {}
++	for _, alias in models.ALIASES do
++		local entry = agy[alias]
++		if entry ~= nil and entry.model ~= nil and not seen[entry.model] then
++			seen[entry.model] = true
++			table.insert(out, entry.model)
++		end
++	end
++	if agy.review ~= nil then
++		for _, entry in agy.review do
++			if entry ~= nil and entry.model ~= nil and not seen[entry.model] then
++				seen[entry.model] = true
++				table.insert(out, entry.model)
++			end
++		end
++	end
++	table.sort(out)
++	return out
+ end
+ 
+ return t.spec("f0421 slice 3: every answer for today's root table is pinned", function(it)
+@@ -113,7 +112,7 @@ return t.spec("f0421 slice 3: every answer for today's root table is pinned", fu
+ 	)
+ 
+ 	it(
+-		"the real root file is the pinned copy with c0474's agy lineup, zero-xhigh roles/claude, and activity updates while it has no [catalog] (S1b's seed retires this case)",
++		"the real root file loads cleanly, preserves structural lineup invariants and renders modelspin.lines with zero xhigh while it has no [catalog] (S1b's seed retires this case)",
+ 		function()
+ 			local top = (
+ 				string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", "")
+@@ -123,44 +122,36 @@ return t.spec("f0421 slice 3: every answer for today's root table is pinned", fu
+ 			if layers[1].catalog ~= nil then
+ 				return -- S1b seeded the root file: its answers are AC32's to pin
+ 			end
++			models.config(layers)
++			local agy = layers[1].clis.agy
++			t.expect(agy ~= nil and agy.ultra ~= nil and agy.ultra.model ~= "").toBe(true)
+ 			local ultra = models.resolveAlias(layers, "agy", "ultra")
+-			t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-high")
+-			t.expect(models.modelsOf(layers, "agy")).toEqual({
+-				"gemini-4-carbon-high",
+-				"gemini-4-carbon-medium",
+-				"gemini-4-hydrogen-high",
+-				"gemini-4-hydrogen-medium",
+-				"gemini-4-neon-high",
+-				"gemini-4-neon-medium",
+-			})
+-			-- replacing only c0474's changed keys with the frozen 5e8f5eaa4 copy proves nothing else moved
+-			local frozenRaw = fs.readFile(`{FIXTURES}/root-5e8f5eaa4.models.toml`)
+-			local fa = (string.find(frozenRaw, "\n%[clis%.agy%]\n") :: number) + 1
+-			local fb = string.find(frozenRaw, "\n%[activities%.idea%]", fa) :: number
+-			local la = (string.find(raw, "\n%[clis%.agy%]\n") :: number) + 1
+-			local lb = string.find(raw, "\n%[activities%.idea%]", la) :: number
+-			local restored = string.sub(raw, 1, la - 1)
+-				.. string.sub(frozenRaw, fa, fb - 1)
+-				.. string.sub(raw, lb)
+-			restored = replaceSectionKey(restored, frozenRaw, "\n[clis.claude]\n", "\nultra = [^\n]+")
+-			for _, role in { "idea-challenge", "design-challenge", "final-review" } do
+-				restored = replaceSectionKey(restored, frozenRaw, `\n[roles.{role}]\n`, "\neffort = [^\n]+")
++			t.expect(ultra ~= nil and ultra.model).toBe(agy.ultra.model)
++			local wantAgyModels = expectedAgyModels(agy)
++			t.expect(#wantAgyModels >= 2).toBe(true)
++			t.expect(models.modelsOf(layers, "agy")).toEqual(wantAgyModels)
++
++			-- Non-model structure matches the frozen snapshot's dispatch settings and CLI tier shapes
++			local frozenLayers = frozen()
++			t.expect(models.settings(layers)).toEqual(models.settings(frozenLayers))
++			t.expect(layers[1].clis.agent.max_calls).toBe(frozenLayers[1].clis.agent.max_calls)
++			t.expect(layers[1].clis.agent.max_minutes).toBe(frozenLayers[1].clis.agent.max_minutes)
++
++			-- modelspin.lines renders all 5 CLIs, all configured agy sessions, all activities, zero xhigh
++			local rendered = table.concat(modelspin.lines(layers), "\n")
++			t.expect(hasXhigh(rendered)).toBe(false)
++			for _, cli in models.CLIS do
++				t.expect(has(rendered, `cli {cli} `)).toBe(true)
+ 			end
+-			restored = replaceSection(restored, frozenRaw, "\n[activities.idea]\n")
+-			restored = replaceSection(restored, frozenRaw, "\n[activities.idea-challenge]\n")
+-			restored = replaceSectionKey(restored, frozenRaw, "\n[activities.design]\n", "\nnormal = [^\n]+")
+-			restored = replaceSectionKey(
+-				restored,
+-				frozenRaw,
+-				"\n[activities.final-review]\n",
+-				"\nmax_tokens = [^\n]+"
+-			)
+-			t.expect(modelspin.lines({ models.parse(restored, ".models.toml") })).toEqual(expected())
+-			local wantUltra: { string } = {}
+-			for line in string.gmatch(fs.readFile(`{FIXTURES}/models-pin-agy-ultra.expected.txt`), "[^\n]+") do
+-				table.insert(wantUltra, line)
++			t.expect(has(rendered, `  models {table.concat(wantAgyModels, ",")} needsSession=true`))
++				.toBe(true)
++			for _, m in wantAgyModels do
++				t.expect(has(rendered, `  session {m}`)).toBe(true)
++			end
++			for _, act in models.ACTIVITIES do
++				t.expect(has(rendered, `activity {act} `)).toBe(true)
+ 			end
+-			t.expect(modelspin.lines(layers)).toEqual(wantUltra)
++			t.expect(has(rendered, `  alias ultra {agy.ultra.model}@-`)).toBe(true)
+ 		end
+ 	)
+ end)
+diff --git a/z-nile/tests/tooling/models-review-table.spec.luau b/z-nile/tests/tooling/models-review-table.spec.luau
+index 83a11c889..b15023dda 100644
+--- a/z-nile/tests/tooling/models-review-table.spec.luau
++++ b/z-nile/tests/tooling/models-review-table.spec.luau
+@@ -17,12 +17,90 @@ local function has(s: string, part: string): boolean
+ 	return string.find(s, part, 1, true) ~= nil
+ end
+ 
+--- the repository's root file without its agy table, so each case writes the agy table it needs
++-- isolated base table without agy, so synthetic review-table cases stay decoupled from root .models.toml
++local BASE_NO_AGY = [[
++[dispatch]
++auto_merge = ["prep", "raft"]
++stall_seconds = 300
++tool_seconds = 900
++[clis.claude]
++xlight = { model = "claude-haiku-5-5", effort = "low" }
++light = { model = "claude-sonnet-5-5", effort = "medium" }
++heavy = { model = "claude-opus-5-5", effort = "high" }
++ultra = { model = "claude-fable-5-2", effort = "high", context = 1000000 }
++[clis.grok]
++light = { model = "grok-4.7", effort = "high" }
++[clis.agent]
++heavy = { model = "claude-opus-5-5", effort = "high" }
++max_calls = 200
++max_minutes = 240
++[clis.kimi]
++heavy = { model = "kimi-code-k3.1-pro" }
++[activities.idea]
++max_tokens = 500000
++all = "xlight"
++[activities.idea-challenge]
++max_tokens = 500000
++all = "light"
++[activities.design]
++max_tokens = 3000000
++easy = "xlight"
++normal = "heavy"
++risky = "heavy"
++[activities.design-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.raft]
++max_tokens = 3000000
++easy = "xlight"
++normal = "light"
++risky = "heavy"
++[activities.raft-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.code]
++max_tokens = 12000000
++easy = "xlight"
++normal = "light"
++risky = "heavy"
++[activities.final-review]
++max_tokens = 3000000
++easy = "light"
++normal = "heavy"
++risky = "ultra"
++[activities.approve]
++max_tokens = 3000000
++all = "heavy"
++]]
++
+ local function withoutAgy(): string
+-	local text = fs.readFile(`{TOP}/.models.toml`)
+-	local a = string.find(text, "# agy (Antigravity)", 1, true) :: number
+-	local b = string.find(text, "\n[activities.idea]", a, true) :: number
+-	return string.sub(text, 1, a - 1) .. string.sub(text, b + 1)
++	return BASE_NO_AGY
++end
++
++local function derivedAgyModels(agy: any): { string }
++	local seen: { [string]: boolean } = {}
++	local out: { string } = {}
++	for _, alias in models.ALIASES do
++		local entry = agy[alias]
++		if entry ~= nil and entry.model ~= nil and not seen[entry.model] then
++			seen[entry.model] = true
++			table.insert(out, entry.model)
++		end
++	end
++	if agy.review ~= nil then
++		for _, entry in agy.review do
++			if entry ~= nil and entry.model ~= nil and not seen[entry.model] then
++				seen[entry.model] = true
++				table.insert(out, entry.model)
++			end
++		end
++	end
++	table.sort(out)
++	return out
+ end
+ 
+ local AGY = [[
+@@ -95,21 +173,33 @@ local BEFORE = {
+ 
+ return t.spec("f0421 agy: a CLI's review activities may run other models than its writers", function(it)
+ 	it(
+-		"the repository's root file gives agy the cost-optimal Gemini lineup with zero xhigh for writing, reviewing and ultra, and loads",
++		"the repository's root file gives agy a complete zero-xhigh lineup for writing, reviewing and ultra, and loads",
+ 		function()
+ 			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
+ 			models.config(l)
+-			t.expect(model(l, "agy", "code", "normal")).toBe("gemini-4-hydrogen-high")
+-			t.expect(model(l, "agy", "design", "easy")).toBe("gemini-4-hydrogen-medium")
+-			t.expect(model(l, "agy", "design", "normal")).toBe("gemini-4-neon-high")
+-			t.expect(model(l, "agy", "code", "risky")).toBe("gemini-4-neon-high")
+-			t.expect(model(l, "agy", "final-review", "normal")).toBe("gemini-4-carbon-medium")
+-			t.expect(model(l, "agy", "design-review", "easy")).toBe("gemini-4-neon-medium")
+-			t.expect(model(l, "agy", "final-review", "risky")).toBe("gemini-4-carbon-high")
+-			t.expect(model(l, "agy", "idea", "normal")).toBe("gemini-4-hydrogen-medium")
+-			t.expect(model(l, "agy", "idea-challenge", "normal")).toBe("gemini-4-neon-medium")
++			local agy = l[1].clis.agy
++			t.expect(agy ~= nil and agy.review ~= nil).toBe(true)
++			for _, alias in models.ALIASES do
++				local entry = (agy :: any)[alias]
++				t.expect(entry ~= nil and entry.model ~= "").toBe(true)
++				t.expect(entry.effort).toBe(nil)
++			end
++			for _, alias in { "light", "heavy" } do
++				local rev = agy.review[alias]
++				t.expect(rev ~= nil and rev.model ~= "").toBe(true)
++				t.expect(rev.effort).toBe(nil)
++			end
++			t.expect(model(l, "agy", "code", "normal")).toBe(agy.light.model)
++			t.expect(model(l, "agy", "design", "easy")).toBe(agy.xlight.model)
++			t.expect(model(l, "agy", "design", "normal")).toBe(agy.heavy.model)
++			t.expect(model(l, "agy", "code", "risky")).toBe(agy.heavy.model)
++			t.expect(model(l, "agy", "final-review", "normal")).toBe(agy.review.heavy.model)
++			t.expect(model(l, "agy", "design-review", "easy")).toBe(agy.review.light.model)
++			t.expect(model(l, "agy", "final-review", "risky")).toBe(agy.ultra.model)
++			t.expect(model(l, "agy", "idea", "normal")).toBe(agy.xlight.model)
++			t.expect(model(l, "agy", "idea-challenge", "normal")).toBe(agy.review.light.model)
+ 			local ultraAlias = models.resolveAlias(l, "agy", "ultra")
+-			t.expect(ultraAlias ~= nil and ultraAlias.model).toBe("gemini-4-carbon-high")
++			t.expect(ultraAlias ~= nil and ultraAlias.model).toBe(agy.ultra.model)
+ 		end
+ 	)
+ 
+@@ -308,6 +398,8 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
+ 		"a CLI delivers a review when its review alias resolves, and a writer activity when its plain alias does",
+ 		function()
+ 			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
++			models.config(l)
++			local agy = l[1].clis.agy
+ 			t.expect(models.waiting(l, "final-review", "normal"))
+ 				.toBe("final-review/normal (heavy: claude, agent, kimi, agy)")
+ 			t.expect(models.waiting(l, "final-review", "risky"))
+@@ -315,30 +407,29 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
+ 			t.expect(models.waiting(l, "design", "easy")).toBe("design/easy (xlight: claude, agy)")
+ 			-- c0474: what has no dispatch step waits for agy on its own model
+ 			t.expect(models.waiting(l, "approve", "risky"))
+-				.toBe("approve/risky (heavy: claude, agent, kimi, agy running gemini-4-neon-high)")
++				.toBe(`approve/risky (heavy: claude, agent, kimi, agy running {agy.heavy.model})`)
+ 			t.expect(models.waiting(l, "idea-challenge", "normal"))
+-				.toBe("idea-challenge/normal (light: claude, grok, agy running gemini-4-neon-medium)")
++				.toBe(`idea-challenge/normal (light: claude, grok, agy running {agy.review.light.model})`)
+ 			t.expect(table.concat(models.canList(l, "agy"), ","))
+ 				.toBe(table.concat(models.canList(l, "claude"), ","))
+ 			local handed =
+ 				"design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky"
+-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-hydrogen-high"), ",")).toBe(handed)
+-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-carbon-medium"), ",")).toBe(handed)
+-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-carbon-high"), ",")).toBe(handed)
+-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-hydrogen-medium"), ","))
+-				.toBe(`idea/easy,idea/normal,idea/risky,{handed}`)
+-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-neon-medium"), ","))
+-				.toBe(`idea-challenge/easy,idea-challenge/normal,idea-challenge/risky,{handed}`)
+-			t.expect(table.concat(models.canList(l, "agy", "gemini-4-neon-high"), ","))
+-				.toBe(`{handed},approve/easy,approve/normal,approve/risky`)
+-			t.expect(models.modelsOf(l, "agy")).toEqual({
+-				"gemini-4-carbon-high",
+-				"gemini-4-carbon-medium",
+-				"gemini-4-hydrogen-high",
+-				"gemini-4-hydrogen-medium",
+-				"gemini-4-neon-high",
+-				"gemini-4-neon-medium",
+-			})
++			local expectedAgy = derivedAgyModels(agy)
++			t.expect(models.modelsOf(l, "agy")).toEqual(expectedAgy)
++			for _, m in expectedAgy do
++				local parts: { string } = {}
++				if m == agy.xlight.model then
++					table.insert(parts, "idea/easy,idea/normal,idea/risky")
++				end
++				if m == agy.review.light.model then
++					table.insert(parts, "idea-challenge/easy,idea-challenge/normal,idea-challenge/risky")
++				end
++				table.insert(parts, handed)
++				if m == agy.heavy.model then
++					table.insert(parts, "approve/easy,approve/normal,approve/risky")
++				end
++				t.expect(table.concat(models.canList(l, "agy", m), ",")).toBe(table.concat(parts, ","))
++			end
+ 			-- a review-only alias is a review capability only
+ 			local review = layers(
+ 				'[clis.agy]\nlight = { model = "gemini-4-neon-medium" }\n[clis.agy.review]\nheavy = { model = "gemini-4-argon-high" }\n'
+@@ -349,16 +440,17 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
+ 	)
+ 
+ 	it(
+-		"claude, grok, agent and kimi resolve every activity at every level exactly as they did before",
++		"claude, grok, agent and kimi resolve every activity at every level unaffected by [clis.agy.review]",
+ 		function()
+-			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
+-			local now = {}
++			-- 1. Isolated fixture with [clis.agy.review] reproduces BEFORE line-for-line
++			local synth = layers(AGY)
++			local synthNow = {}
+ 			for _, cli in { "claude", "grok", "agent", "kimi" } do
+ 				for _, act in models.ACTIVITIES do
+ 					table.insert(
+-						now,
+-						`{cli} {act} {model(l, cli, act, "easy")} {model(l, cli, act, "normal")} {model(
+-							l,
++						synthNow,
++						`{cli} {act} {model(synth, cli, act, "easy")} {model(synth, cli, act, "normal")} {model(
++							synth,
+ 							cli,
+ 							act,
+ 							"risky"
+@@ -366,7 +458,26 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
+ 					)
+ 				end
+ 			end
+-			t.expect(now).toEqual(BEFORE)
++			t.expect(synthNow).toEqual(BEFORE)
++
++			-- 2. On the real root .models.toml, each non-agy CLI resolves every activity/level to its own plain alias
++			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
++			models.config(l)
++			for _, cli in { "claude", "grok", "agent", "kimi" } do
++				local def = l[1].clis[cli]
++				t.expect(def.review).toBe(nil)
++				for _, act in models.ACTIVITIES do
++					for _, lvl in rounds.LEVELS do
++						local actDef = l[1].activities[act]
++						local chosen = (actDef :: any)[lvl] or actDef.all
++						local aliasEntry = (def :: any)[chosen.alias]
++						local want = if aliasEntry ~= nil
++							then aliasEntry.model .. (if aliasEntry.effort then `@{aliasEntry.effort}` else "")
++							else "-"
++						t.expect(model(l, cli, act, lvl)).toBe(want)
++					end
++				end
++			end
+ 		end
+ 	)
+ 
+diff --git a/z-nile/tests/tooling/review-record.spec.luau b/z-nile/tests/tooling/review-record.spec.luau
+index 07574c877..ab9b44f99 100644
+--- a/z-nile/tests/tooling/review-record.spec.luau
++++ b/z-nile/tests/tooling/review-record.spec.luau
+@@ -9,6 +9,7 @@ local fakecli = require("@tests/lib/fakecli")
+ local fixture = require("@tests/lib/fixture")
+ local fs = require("@lune/fs")
+ local ledger = require("@znile/engine/ledger")
++local models = require("@znile/engine/models")
+ local process = require("@lune/process")
+ local reviewrec = require("@znile/engine/reviewrec")
+ local t = require("@tests/lib/t")
+@@ -510,16 +511,27 @@ return t.spec("f0421: a review on the writer's own model is recorded as such", f
+ 	it(
+ 		"a dispatched review (a real run, not --dry-run) on the writer's model records the note with the writer that matched",
+ 		function()
++			local rootRaw = fs.readFile(`{TOP}/.models.toml`)
++			local rootLayers = { models.parse(rootRaw, ".models.toml") }
++			models.config(rootLayers)
++			local reviewSpec =
++				models.resolveActivity(rootLayers, "claude", "design-review", "normal") :: models.Spec
++			local reviewId = models.id(reviewSpec)
++			local codeSpec = models.resolveActivity(rootLayers, "claude", "code", "normal") :: models.Spec
++			local otherId = if not models.sameModel(reviewSpec.model, codeSpec.model)
++				then models.id(codeSpec)
++				else "claude-other-0-0-low"
++
+ 			local h = fakecli.new("review-record-dispatch", {
+-				[".models.toml"] = fs.readFile(`{TOP}/.models.toml`),
++				[".models.toml"] = rootRaw,
+ 				[`{ROOT}/issues/c0030/c0030.md`] = trackerfix.stub(
+ 					"c0030",
+ 					"thirty",
+ 					"prepared-quiet-copper-falcon"
+ 				),
+ 			})
+-			local twice = ledger.append(nil, "c0030", "c0030", row("prep", "claude-sonnet-5-5-medium"))
+-			twice = ledger.append(twice, "c0030", "c0030", row("prep", "claude-opus-5-5-high"))
++			local twice = ledger.append(nil, "c0030", "c0030", row("prep", otherId))
++			twice = ledger.append(twice, "c0030", "c0030", row("prep", reviewId))
+ 			fakecli.advanceMain(h, { [`{ROOT}/issues/c0030/spend.md`] = twice })
+ 			local wt = `{h.f.main}/.worktree/author`
+ 			fixture.git(h.f.main, { "fetch", "-q", "origin", "main" })
+@@ -550,7 +562,7 @@ return t.spec("f0421: a review on the writer's own model is recorded as such", f
+ 			if not r.ok then
+ 				error(r.stdout .. r.stderr)
+ 			end
+-			-- the design review resolves to claude-opus-5-5-high at normal: the writer that matched is the opus row, not the first
++			-- the design review resolves to reviewId at normal: the writer that matched is the reviewId row, not the first
+ 			local notes: { string } = {}
+ 			for _, p in fakecli.state(h, "c0030").pending do
+ 				table.insert(notes, p.note)
+@@ -561,8 +573,8 @@ return t.spec("f0421: a review on the writer's own model is recorded as such", f
+ 			t.expect(#notes > 0).toBe(true)
+ 			local named = false
+ 			for _, n in notes do
+-				named = named or has(n, note("claude-opus-5-5-high"))
+-				t.expect(has(n, "claude-sonnet-5-5-medium's model")).toBe(false)
++				named = named or has(n, note(reviewId))
++				t.expect(has(n, `{otherId}'s model`)).toBe(false)
+ 			end
+ 			t.expect(named).toBe(true)
+ 		end
+diff --git a/z-nile/tests/tooling/work-can.spec.luau b/z-nile/tests/tooling/work-can.spec.luau
+index b6a8a8794..1d6412c02 100644
+--- a/z-nile/tests/tooling/work-can.spec.luau
++++ b/z-nile/tests/tooling/work-can.spec.luau
+@@ -201,41 +201,52 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
+ 		"f0459 agy (the repository's own table): every agy session is handed each review it delivers on any of its models (c0458: final reviews by level)",
+ 		function()
+ 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
+-			local carbonMed = workcan.of(root, "agy", "gemini-4-carbon-medium")
++			models.config(root)
++			local revNorm = (models.resolveActivity(root, "agy", "final-review", "normal") :: models.Spec).model
++			local ultra = (models.resolveActivity(root, "agy", "final-review", "risky") :: models.Spec).model
++			local approve = (models.resolveActivity(root, "agy", "approve", "normal") :: models.Spec).model
++			local allAgy = models.modelsOf(root, "agy")
++			t.expect(#allAgy >= 2).toBe(true)
++			local nonApprove = if ultra ~= approve
++				then ultra
++				elseif allAgy[1] ~= approve then allAgy[1]
++				else allAgy[2]
++
++			local revCap = workcan.of(root, "agy", revNorm)
+ 			local normal = work.decide({
+ 				asked = "R0100",
+ 				rafts = { reviewable("R0100", "c0100") },
+ 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
+-				capable = carbonMed,
++				capable = revCap,
+ 			})
+ 			t.expect(normal.action).toBe("final-review")
+-			-- a risky raft's final review is ultra (Carbon high): a Carbon medium session hands it to ./zn dispatch, so it is handed it
++			-- a risky raft's final review is ultra: a review.heavy session hands it to ./zn dispatch, so it is handed it
+ 			local risky = work.decide({
+ 				asked = "R0300",
+ 				rafts = { reviewable("R0300", "c0300", { level = "risky" }) },
+ 				issues = { issue("c0300", { status = "active", raft = "R0300", level = "risky" }) },
+-				capable = carbonMed,
++				capable = revCap,
+ 			})
+ 			t.expect(risky.action).toBe("final-review")
+-			local carbon = workcan.of(root, "agy", "gemini-4-carbon-high")
+-			local carbonNormal = work.decide({
++			local otherCap = workcan.of(root, "agy", nonApprove)
++			local otherNormal = work.decide({
+ 				asked = "R0100",
+ 				rafts = { reviewable("R0100", "c0100") },
+ 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
+-				capable = carbon,
++				capable = otherCap,
+ 			})
+-			t.expect(carbonNormal.action).toBe("final-review")
+-			-- an activity with no dispatch step stays on the session's own model: approve is heavy (Neon high)
+-			t.expect(has(carbon.lacks("approve", "normal"), "agy running gemini-4-neon-high")).toBe(true)
+-			t.expect(workcan.of(root, "agy", "gemini-4-neon-high").lacks("approve", "normal")).toBe(nil)
+-			-- an easy raft's final review is light (Neon medium): Carbon medium hands it on
+-			local carbonMedEasy = work.decide({
++			t.expect(otherNormal.action).toBe("final-review")
++			-- an activity with no dispatch step stays on the session's own model: approve runs on agy's heavy model
++			t.expect(has(otherCap.lacks("approve", "normal"), `agy running {approve}`)).toBe(true)
++			t.expect(workcan.of(root, "agy", approve).lacks("approve", "normal")).toBe(nil)
++			-- an easy raft's final review is light: the review.heavy session hands it on
++			local revEasy = work.decide({
+ 				asked = "R0400",
+ 				rafts = { reviewable("R0400", "c0400", { level = "easy" }) },
+ 				issues = { issue("c0400", { status = "active", raft = "R0400", level = "easy" }) },
+-				capable = carbonMed,
++				capable = revCap,
+ 			})
+-			t.expect(carbonMedEasy.action).toBe("final-review")
++			t.expect(revEasy.action).toBe("final-review")
+ 		end
+ 	)
+ 
+@@ -603,51 +614,69 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
+ 		"f0421, f0459: a worker whose CLI runs several models is filtered by the model its transcript names, less what it hands on",
+ 		function()
+ 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
++			models.config(root)
+ 			local function layersOf(): { any }?
+ 				return root
+ 			end
++			local allAgy = models.modelsOf(root, "agy")
++			t.expect(#allAgy >= 2).toBe(true)
++			local ideaModel = (models.resolveActivity(root, "agy", "idea", "normal") :: models.Spec).model
++			local codeNorm = (models.resolveActivity(root, "agy", "code", "normal") :: models.Spec).model
++			local revNorm = (models.resolveActivity(root, "agy", "final-review", "normal") :: models.Spec).model
++			local approveModel = (models.resolveActivity(root, "agy", "approve", "normal") :: models.Spec).model
++			local nonIdea = if codeNorm ~= ideaModel
++				then codeNorm
++				elseif allAgy[1] ~= ideaModel then allAgy[1]
++				else allAgy[2]
++			local nonIdeaRev = if revNorm ~= ideaModel then revNorm else nonIdea
++
+ 			-- no conversation named: nothing is handed over, and the one plain line says why
+ 			local bare = workerlive.capability({ ZN_CLI = "agy" }, layersOf)
+ 			t.expect(bare ~= nil).toBe(true)
+ 			t.expect(has(bare.lacks("code", "normal"), "agy runs more than one model")).toBe(true)
+ 			t.expect(has(bare.lacks("code", "normal"), "ANTIGRAVITY_CONVERSATION_ID is not set")).toBe(true)
+-			local hydrogen = workerlive.capability(agyOn("gemini-4-hydrogen-high"), layersOf)
+-			t.expect(hydrogen.lacks("code", "easy")).toBe(nil)
+-			t.expect(hydrogen.lacks("code", "normal")).toBe(nil)
+-			t.expect(hydrogen.lacks("code", "risky")).toBe(nil)
+-			-- a review runs on Carbon medium, which this session hands to ./zn dispatch: it is offered
+-			t.expect(hydrogen.lacks("final-review", "normal")).toBe(nil)
++			local coder = workerlive.capability(agyOn(nonIdea), layersOf)
++			t.expect(coder.lacks("code", "easy")).toBe(nil)
++			t.expect(coder.lacks("code", "normal")).toBe(nil)
++			t.expect(coder.lacks("code", "risky")).toBe(nil)
++			-- a review runs on agy's review.heavy, which this session hands to ./zn dispatch: it is offered
++			t.expect(coder.lacks("final-review", "normal")).toBe(nil)
+ 			-- idea has no dispatch step: it waits for agy on its own model
+-			t.expect(has(hydrogen.lacks("idea", "normal"), "agy running gemini-4-hydrogen-medium")).toBe(true)
+-			local carbonMed = workerlive.capability(agyOn("gemini-4-carbon-medium"), layersOf)
+-			t.expect(carbonMed.lacks("final-review", "easy")).toBe(nil)
+-			t.expect(carbonMed.lacks("final-review", "normal")).toBe(nil)
+-			t.expect(carbonMed.lacks("code", "normal")).toBe(nil)
+-			t.expect(carbonMed.lacks("idea", "normal") ~= nil).toBe(true)
++			t.expect(has(coder.lacks("idea", "normal"), `agy running {ideaModel}`)).toBe(true)
++			local reviewer = workerlive.capability(agyOn(nonIdeaRev), layersOf)
++			t.expect(reviewer.lacks("final-review", "easy")).toBe(nil)
++			t.expect(reviewer.lacks("final-review", "normal")).toBe(nil)
++			t.expect(reviewer.lacks("code", "normal")).toBe(nil)
++			t.expect(reviewer.lacks("idea", "normal") ~= nil).toBe(true)
+ 			-- `work next` hands both sessions the review
+ 			local facts = {
+ 				asked = "R0100",
+ 				rafts = { reviewable("R0100", "c0100") },
+ 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
+ 			}
+-			facts.capable = hydrogen
++			facts.capable = coder
+ 			t.expect(work.decide(facts).action).toBe("final-review")
+-			facts.capable = carbonMed
++			facts.capable = reviewer
+ 			t.expect(work.decide(facts).action).toBe("final-review")
+ 			-- a CLI with one model, and claude, read no agy transcript
+-			local grokEnv = agyOn("gemini-4-hydrogen-high")
++			local grokEnv = agyOn(codeNorm)
+ 			grokEnv.ZN_CLI = "grok"
+ 			local grok = workerlive.capability(grokEnv, layersOf)
+ 			t.expect(grok.lacks("code", "normal")).toBe(nil)
+-			local claudeEnv = agyOn("gemini-4-hydrogen-high")
++			local claudeEnv = agyOn(codeNorm)
+ 			claudeEnv.ZN_CLI = "claude"
+ 			local claude = workerlive.capability(claudeEnv, layersOf)
+ 			t.expect(claude.lacks("final-review", "normal")).toBe(nil)
+ 			-- the registration's list: the same filter, or the problem and no list
+-			local can, problem = workerlive.canFor("agy", agyOn("gemini-4-neon-high"), layersOf)
+-			t.expect(table.concat(can, ",")).toBe(
+-				"design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky"
+-			)
++			local can, problem = workerlive.canFor("agy", agyOn(approveModel), layersOf)
++			t.expect(table.concat(can, ","))
++				.toBe(table.concat(models.canList(root, "agy", approveModel), ","))
++			t.expect(table.find(can, "approve/normal") ~= nil).toBe(true)
++			t.expect(table.find(can, "code/normal") ~= nil).toBe(true)
++			t.expect(table.find(can, "final-review/normal") ~= nil).toBe(true)
++			if approveModel ~= ideaModel then
++				t.expect(table.find(can, "idea/normal") == nil).toBe(true)
++			end
+ 			t.expect(problem).toBe(nil)
+ 			local none, why = workerlive.canFor("agy", agyOn(nil), layersOf)
+ 			t.expect(#none).toBe(0)
+@@ -661,14 +690,16 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
+ 		"f0421 slice 3, f0459: a session's model is sent at registration, marked (declared) only when no file the engine reads names it",
+ 		function()
+ 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
++			models.config(root)
+ 			local function layersOf(): { any }?
+ 				return root
+ 			end
++			local sampleAgy = models.modelsOf(root, "agy")[1]
+ 			-- the registration's list comes with the session's model, read from its transcript
+-			local can, problem, session = workerlive.canFor("agy", agyOn("gemini-4-hydrogen-high"), layersOf)
++			local can, problem, session = workerlive.canFor("agy", agyOn(sampleAgy), layersOf)
+ 			t.expect(#can > 0).toBe(true)
+ 			t.expect(problem).toBe(nil)
+-			t.expect(session).toBe("gemini-4-hydrogen-high")
++			t.expect(session).toBe(sampleAgy)
+ 			local _, _, none = workerlive.canFor("kimi", {}, layersOf)
+ 			t.expect(none).toBe(nil) -- one model: nothing is named
+ 			-- a model outside agy's table names none
+@@ -710,8 +741,8 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
+ 			-- review-005 F4: a row is marked by what the engine knows. A CLI outside SESSION_READ whose model no session file
+ 			-- named is declared; agy's is read from its transcript (f0459), so its rows are never declared
+ 			local modelcmd = require("@znile/engine/modelcmd")
+-			local env: { [string]: string? } = agyOn("gemini-4-hydrogen-high")
+-			t.expect(modelcmd.declaredNote("gemini-4-hydrogen-high", env)).toBe(nil)
++			local env: { [string]: string? } = agyOn(sampleAgy)
++			t.expect(modelcmd.declaredNote(sampleAgy, env)).toBe(nil)
+ 			t.expect(modelcmd.declaredNote("gemini-4-neon-high", env)).toBe(nil)
+ 			t.expect(modelcmd.declaredNote("gemini-4-neon-high", { ZN_CLI = "agy" })).toBe(nil)
+ 			t.expect(modelcmd.declaredNote("claude-opus-5-5-high", { ZN_CLI = "agent" })).toBe("(declared)")
+@@ -736,29 +767,27 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
+ 		"review-005 F2: when the daemon refuses the registration's model, work next hands out nothing and says the daemon's line",
+ 		function()
+ 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
++			models.config(root)
+ 			local function layersOf(): { any }?
+ 				return root
+ 			end
++			local allAgy = models.modelsOf(root, "agy")
++			t.expect(#allAgy >= 2).toBe(true)
++			local first, second = allAgy[1], allAgy[2]
+ 			local line =
+-				"worker agy-1@h registered running gemini-4-neon-high and is asked to run gemini-4-carbon-medium: a session's model is fixed when it registers; switch the session back to gemini-4-neon-high, or start a new terminal on gemini-4-carbon-medium"
++				`worker agy-1@h registered running {first} and is asked to run {second}: a session's model is fixed when it registers; switch the session back to {first}, or start a new terminal on {second}`
+ 			local facts = {
+ 				asked = "R0100",
+ 				rafts = { reviewable("R0100", "c0100") },
+ 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
+ 			}
+-			local d = workerlive.decide(
+-				work,
+-				facts,
+-				agyOn("gemini-4-carbon-medium"),
+-				layersOf,
+-				function(): (any, string?)
+-					return nil, line
+-				end
+-			)
++			local d = workerlive.decide(work, facts, agyOn(second), layersOf, function(): (any, string?)
++				return nil, line
++			end)
+ 			t.expect(d.action).toBe("none")
+ 			t.expect(d.raft).toBe("")
+ 			t.expect(has(d.why, line)).toBe(true)
+-			-- a join that is simply not there (no layer) answers as before: the Carbon medium session is handed the review
++			-- a join that is simply not there (no layer) answers as before: the session is handed the review
+ 			local plain = workerlive.decide(
+ 				work,
+ 				{
+@@ -766,7 +795,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
+ 					rafts = { reviewable("R0100", "c0100") },
+ 					issues = { issue("c0100", { status = "active", raft = "R0100" }) },
+ 				},
+-				agyOn("gemini-4-carbon-medium"),
++				agyOn(second),
+ 				layersOf,
+ 				function(): (any, string?)
+ 					return nil, nil

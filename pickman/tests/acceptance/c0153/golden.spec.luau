@@ -58,7 +58,7 @@ return t.spec("c0153 the five JSON round trips, narrowed and pinned whole", func
 	it("the five specs are still there, and their items' check.sh files still run them", function()
 		for _, pin in PINS do
 			t.expect(fs.isFile(pin.path)).toBe(true)
-			local check = fs.readFile(".tracker/issues/done/" .. item(pin) .. "/check.sh")
+			local check = fs.readFile("../.trackers/pickman/issues/done/" .. item(pin) .. "/check.sh")
 			t.expect(string.find(check, `"$A/{file(pin)}"`, 1, true) ~= nil).toBe(true)
 		end
 	end)

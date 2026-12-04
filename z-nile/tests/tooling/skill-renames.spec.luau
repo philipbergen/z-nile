@@ -232,10 +232,10 @@ return t.spec("c0436: z-idea and z-code, with aliases for the old names", functi
 		-- the known hits of other open tickets' own documents and one sequestered spec, which this ticket does not edit
 		-- (recorded in c0436 under Not built yet); any other file is a failure
 		local KNOWN = {
-			["portal/.tracker/issues/f0209/f0209.md"] = true,
-			["z-nile/.tracker/issues/c0112/c0112.md"] = true,
-			["z-nile/.tracker/issues/c0247/c0247.md"] = true,
-			["z-nile/.tracker/issues/c0260/acceptance/exempt.spec.luau"] = true,
+			[".trackers/portal/issues/f0209/f0209.md"] = true,
+			[".trackers/z-nile/issues/c0112/c0112.md"] = true,
+			[".trackers/z-nile/issues/c0247/c0247.md"] = true,
+			[".trackers/z-nile/issues/c0260/acceptance/exempt.spec.luau"] = true,
 		}
 		local fresh: { string } = {}
 		for _, hit in hits do

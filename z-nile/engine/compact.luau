@@ -37,10 +37,23 @@ end
 -- The templates are never rewritten (R0270 review 001 F3); they left tracker/templates/ in c0114.
 local TEMPLATES = "z-nile/templates/"
 
--- ids are rewritten in the .md and .sh files under every project root (c0114); elsewhere only acceptance paths are.
-local function rewritesIds(path: string, roots: { string }): boolean
-	return projects.rootOf(path, roots) ~= nil
+-- ids are rewritten in the .md and .sh files under every project root (c0114) and in each registered project home's
+-- architecture.md / game-design.md (moved out of <project>/.tracker/ in c0489); elsewhere only acceptance paths are.
+local function rewritesIds(path: string, roots: { string }, homes: { string }?): boolean
+	if
+		projects.rootOf(path, roots) ~= nil
 		and (string.match(path, "%.md$") ~= nil or string.match(path, "%.sh$") ~= nil)
+	then
+		return true
+	end
+	if homes then
+		for _, h in homes do
+			if path == `{h}/architecture.md` or path == `{h}/game-design.md` then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 -- c0136: a stream review or refute names its issue (stream-review-<issue>-NNN.md) and lives in its raft's folder, so a
@@ -125,7 +138,7 @@ function compact.apply(map: { [string]: string }, found: { audit.Found }, at: st
 		if path ~= ids.FILE and path ~= ids.MAP_FILE and not template and fs.isFile(abs) then
 			local text = fs.readFile(abs)
 			if not string.find(text, "\0", 1, true) then
-				local out = if rewritesIds(path, roots)
+				local out = if rewritesIds(path, roots, homes)
 					then ids.rewrite(text, map)
 					else ids.rewritePaths(text, map, homes)
 				if out ~= text then

@@ -197,6 +197,48 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string }, 
 			if cfg.languageMode ~= "strict" then
 				bad(h, ".luaurc is not strict")
 			end
+			if string.sub(p.root, 1, 10) == ".trackers/" then
+				local trPath = `.trackers/{p.name}/.luaurc`
+				local trText = read(`{top}/{trPath}`)
+				if not trText then
+					bad(h, `missing {trPath}`)
+				else
+					local tok, tcfg: any = pcall(serde.decode, "json" :: "json", trText)
+					if not tok or type(tcfg) ~= "table" then
+						bad(h, `{trPath} does not parse as JSON`)
+					else
+						if tcfg.languageMode ~= "strict" then
+							bad(h, `{trPath} is not strict`)
+						end
+						local homeAliases: { [string]: any } = if type(cfg.aliases) == "table"
+							then cfg.aliases
+							else {}
+						local trAliases: { [string]: any } = if type(tcfg.aliases) == "table"
+							then tcfg.aliases
+							else {}
+						for alias, target in homeAliases do
+							local tTarget = trAliases[alias]
+							if type(target) == "string" then
+								local wantTarget = resolveIn(h, target)
+								local gotTarget = if type(tTarget) == "string"
+									then resolveIn(`.trackers/{p.name}`, tTarget)
+									else nil
+								if gotTarget ~= wantTarget then
+									bad(
+										h,
+										`{trPath} alias {alias} resolves to {tostring(gotTarget)}, not {wantTarget}`
+									)
+								end
+							end
+						end
+						for alias in trAliases do
+							if homeAliases[alias] == nil then
+								bad(h, `{trPath} has extra alias {alias} not in {h}/.luaurc`)
+							end
+						end
+					end
+				end
+			end
 		end
 		for _, file in { "stylua.toml", "selene.toml" } do
 			local own, root = read(`{top}/{h}/{file}`), read(`{top}/{file}`)
@@ -427,21 +469,21 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string }, 
 				bad(h, `skills/{name}/SKILL.md does not name itself {name}`)
 			end
 		end
-		-- the root's architecture map holds exactly one closed deps block, which pickman's meta spec reads: a map
-		-- without one is an error to the fail-closed reader (c0163)
-		local map = read(`{top}/{p.root}/architecture.md`)
+		-- the home's architecture map holds exactly one closed deps block, which pickman's meta spec reads: a map
+		-- without one is an error to the fail-closed reader (c0163, c0489)
+		local map = read(`{top}/{p.home}/architecture.md`)
 		if not map then
-			bad(h, `missing {p.root}/architecture.md`)
+			bad(h, `missing {p.home}/architecture.md`)
 		else
 			local text = "\n" .. map
 			local _, opened = string.gsub(text, "\n```deps\n", "")
 			local _, closed = string.gsub(text, "\n```deps\n.-\n```", "")
 			if opened == 0 then
-				bad(h, `{p.root}/architecture.md has no deps block`)
+				bad(h, `{p.home}/architecture.md has no deps block`)
 			elseif opened > 1 then
-				bad(h, `{p.root}/architecture.md has {opened} deps blocks`)
+				bad(h, `{p.home}/architecture.md has {opened} deps blocks`)
 			elseif closed == 0 then
-				bad(h, `{p.root}/architecture.md has a deps block that is not closed`)
+				bad(h, `{p.home}/architecture.md has a deps block that is not closed`)
 			end
 		end
 	end

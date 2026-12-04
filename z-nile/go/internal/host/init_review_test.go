@@ -12,7 +12,7 @@ import (
 	"znile/internal/lunepin"
 )
 
-const registryTOML = "retired = []\n[[project]]\nname = \"mine\"\nroot = \"mine/.tracker\"\n"
+const registryTOML = "retired = []\n[[project]]\nname = \"mine\"\nroot = \".trackers/mine\"\n"
 
 // globalConfig appends to the test's own global git config (the one zn's writes honour).
 func (f *initFixture) globalConfig(t *testing.T, text string) {
@@ -71,15 +71,15 @@ func TestInitRecoversFromAFailedCommit(t *testing.T) {
 	}
 	// a skeleton file with other content is never overwritten or swallowed
 	g := newInitFixture(t)
-	run(t, g.base, "clone", "-q", g.tracker, filepath.Join(g.host, ".tracker"))
-	os.WriteFile(filepath.Join(g.host, ".tracker", "README.md"), []byte("not zn's\n"), 0o644)
+	run(t, g.base, "clone", "-q", g.tracker, filepath.Join(g.host, ".trackers"))
+	os.WriteFile(filepath.Join(g.host, ".trackers", "README.md"), []byte("not zn's\n"), 0o644)
 	g.refusesAfterClone(t, "README.md")
 }
 
 // refusesAfterClone: init fails naming file, and leaves that file as it was.
 func (f *initFixture) refusesAfterClone(t *testing.T, file string) {
 	t.Helper()
-	p := filepath.Join(f.host, ".tracker", file)
+	p := filepath.Join(f.host, ".trackers", file)
 	before := readText(t, p)
 	_, err := Init(f.opts())
 	if err == nil || !strings.Contains(err.Error(), file) {
@@ -98,7 +98,7 @@ func (f *initFixture) refusesAfterClone(t *testing.T, file string) {
 func TestInitHalfMadeClone(t *testing.T) {
 	t.Parallel()
 	half := func(f *initFixture) string {
-		d := filepath.Join(f.host, ".tracker")
+		d := filepath.Join(f.host, ".trackers")
 		os.MkdirAll(d, 0o755)
 		run(t, d, "init", "-q", "-b", "main")
 		run(t, d, "remote", "add", "origin", f.tracker)
@@ -117,7 +117,7 @@ func TestInitHalfMadeClone(t *testing.T) {
 		f.seedTracker(t, "main", map[string]string{"z-nile/projects.toml": registryTOML})
 		d := half(f)
 		head := run(t, f.tracker, "rev-parse", "main")
-		f.refuses(t, f.opts(), "move .tracker away")
+		f.refuses(t, f.opts(), "move .trackers away")
 		if run(t, f.tracker, "rev-parse", "main") != head {
 			t.Error("the tracker moved")
 		}
@@ -139,7 +139,7 @@ func TestInitRefusesRewrittenAddresses(t *testing.T) {
 	t.Run("an existing clone with a pushurl elsewhere", func(t *testing.T) {
 		f := newInitFixture(t)
 		o := other(f)
-		clone := filepath.Join(f.host, ".tracker")
+		clone := filepath.Join(f.host, ".trackers")
 		run(t, f.base, "clone", "-q", f.tracker, clone)
 		run(t, clone, "config", "remote.origin.pushurl", o)
 		f.refuses(t, f.opts(), "push", "another repository")
@@ -165,7 +165,7 @@ func TestInitRefusesRewrittenAddresses(t *testing.T) {
 	t.Run("an existing clone whose fetch alone is rewritten", func(t *testing.T) {
 		f := newInitFixture(t)
 		o := other(f)
-		run(t, f.base, "clone", "-q", f.tracker, filepath.Join(f.host, ".tracker"))
+		run(t, f.base, "clone", "-q", f.tracker, filepath.Join(f.host, ".trackers"))
 		f.globalConfig(t, "[url \""+o+"\"]\n\tinsteadOf = "+f.tracker+"\n[url \""+f.tracker+"\"]\n\tpushInsteadOf = "+o+"\n")
 		f.refuses(t, f.opts(), "fetch", "another repository")
 	})
@@ -196,12 +196,12 @@ func TestInitTrackersWithHistory(t *testing.T) {
 	t.Run("an existing clone with no registry", func(t *testing.T) {
 		f := newInitFixture(t)
 		f.seedTracker(t, "main", map[string]string{"README.md": "x\n"})
-		run(t, f.base, "clone", "-q", f.tracker, filepath.Join(f.host, ".tracker"))
+		run(t, f.base, "clone", "-q", f.tracker, filepath.Join(f.host, ".trackers"))
 		f.refuses(t, f.opts(), "not a z-nile tracker")
 	})
 	t.Run("a local branch the remote lacks", func(t *testing.T) {
 		f := newInitFixture(t)
-		clone := filepath.Join(f.host, ".tracker")
+		clone := filepath.Join(f.host, ".trackers")
 		run(t, f.base, "clone", "-q", f.tracker, clone)
 		run(t, clone, "checkout", "-q", "-b", "side")
 		commit(t, clone, "x")
@@ -211,7 +211,7 @@ func TestInitTrackersWithHistory(t *testing.T) {
 		f := newInitFixture(t)
 		run(t, f.tracker, "symbolic-ref", "HEAD", "refs/heads/trunk")
 		mustInit(t, f.opts())
-		if got := run(t, filepath.Join(f.host, ".tracker"), "symbolic-ref", "HEAD"); got != "refs/heads/main" {
+		if got := run(t, filepath.Join(f.host, ".trackers"), "symbolic-ref", "HEAD"); got != "refs/heads/main" {
 			t.Errorf("HEAD is %s", got)
 		}
 		if !strings.Contains(run(t, f.tracker, "for-each-ref"), "refs/heads/main") {
@@ -227,7 +227,7 @@ func TestInitProjectOption(t *testing.T) {
 	o := f.opts()
 	o.Project = "mine"
 	mustInit(t, o)
-	if !strings.Contains(trackerFiles(t, f.tracker), "mine/.tracker/issues/.gitkeep") || !strings.Contains(run(t, f.tracker, "show", "main:z-nile/projects.toml"), `name = "mine"`) {
+	if !strings.Contains(trackerFiles(t, f.tracker), ".trackers/mine/issues/.gitkeep") || !strings.Contains(run(t, f.tracker, "show", "main:z-nile/projects.toml"), `name = "mine"`) {
 		t.Errorf("the project is not mine: %s", trackerFiles(t, f.tracker))
 	}
 	for _, bad := range []string{"Bad Name", "z-nile", "1abc", "a--b"} {
@@ -244,9 +244,9 @@ func TestInitVerifiesWhatIsIgnored(t *testing.T) {
 	t.Run("a later negation", func(t *testing.T) {
 		f := newInitFixture(t)
 		p := filepath.Join(f.host, ".git", "info", "exclude")
-		os.WriteFile(p, []byte(readText(t, p)+".tracker/\n!.tracker/\n"), 0o644)
+		os.WriteFile(p, []byte(readText(t, p)+".trackers/\n!.trackers/\n"), 0o644)
 		_, err := Init(f.opts())
-		if err == nil || !strings.Contains(err.Error(), "does not ignore .tracker/") {
+		if err == nil || !strings.Contains(err.Error(), "does not ignore .trackers/") {
 			t.Fatalf("got %v", err)
 		}
 	})
@@ -261,10 +261,10 @@ func TestInitVerifiesWhatIsIgnored(t *testing.T) {
 	t.Run("a leading space or a comment is not the line", func(t *testing.T) {
 		f := newInitFixture(t)
 		p := filepath.Join(f.host, ".git", "info", "exclude")
-		os.WriteFile(p, []byte(readText(t, p)+" .tracker/\n#.worktree/\n"), 0o644)
+		os.WriteFile(p, []byte(readText(t, p)+" .trackers/\n#.worktree/\n"), 0o644)
 		mustInit(t, f.opts())
 		ex := readText(t, p)
-		for _, l := range []string{".tracker/", ".worktree/", ".cache/"} {
+		for _, l := range []string{".trackers/", ".worktree/", ".cache/"} {
 			if !strings.Contains(ex, "\n"+l+"\n") {
 				t.Errorf("exclude lacks a real %q line:\n%s", l, ex)
 			}
@@ -277,7 +277,7 @@ func TestInitIgnoresDefaultRemoteName(t *testing.T) {
 	f := newInitFixture(t)
 	f.globalConfig(t, "[clone]\n\tdefaultRemoteName = upstream\n")
 	mustInit(t, f.opts())
-	if got := run(t, filepath.Join(f.host, ".tracker"), "remote"); got != "origin" {
+	if got := run(t, filepath.Join(f.host, ".trackers"), "remote"); got != "origin" {
 		t.Errorf("remotes %q", got)
 	}
 	if steps := mustInit(t, f.opts()); len(steps) != 0 {
@@ -322,7 +322,7 @@ func TestInitRunsNoGlobalHooks(t *testing.T) {
 		mustInit(t, f.opts())
 		b, _ := os.ReadFile(marker)
 		for _, line := range strings.Split(string(b), "\n") {
-			if strings.Contains(line, "/.tracker") || strings.Contains(line, filepath.Join(f.host)) {
+			if strings.Contains(line, "/.trackers") || strings.Contains(line, filepath.Join(f.host)) {
 				t.Errorf("history=%v: a hook ran in the tracker clone: %s", history, line)
 			}
 		}
@@ -410,10 +410,10 @@ func TestInitHostileTracker(t *testing.T) {
 		if readText(t, outside) != "keep\n" {
 			t.Error("a file outside changed")
 		}
-		if _, err := os.Stat(filepath.Join(f.host, ".tracker", ".git", "modules")); err == nil {
+		if _, err := os.Stat(filepath.Join(f.host, ".trackers", ".git", "modules")); err == nil {
 			t.Error("a submodule was fetched")
 		}
-		if ents, _ := os.ReadDir(filepath.Join(f.host, ".tracker", "sub")); len(ents) != 0 {
+		if ents, _ := os.ReadDir(filepath.Join(f.host, ".trackers", "sub")); len(ents) != 0 {
 			t.Errorf("the submodule was populated: %v", ents)
 		}
 	})
@@ -431,20 +431,20 @@ retired = []
 
 [[project]]
 name = "upstream"
-root = "upstream/.tracker"`); got != want {
+root = ".trackers/upstream"`); got != want {
 		t.Errorf("projects.toml:\n%s\nwant:\n%s", got, want)
 	}
 	if got, want := show(".gitignore"), "# machine-local state zn keeps in this checkout\n.cache/\nprompt.md\n.worktree/"; got != want {
 		t.Errorf(".gitignore:\n%s", got)
 	}
-	if got, want := show("z-nile/next"), "issue 1 start\nraft 1 start"; got != want {
+	if got, want := show(".trackers/next"), "issue 1 start\nraft 1 start"; got != want {
 		t.Errorf("next:\n%s", got)
 	}
-	wantReadme := "# upstream tracker\n\nThis repository is the public work record of the z-nile pipeline for the host project `upstream`: its tickets, designs, reviews, rafts, guesses and lessons. It is written by tooling (`zn`), not by hand, and everything committed to it is public.\n\n## Layout\n\n- `z-nile/projects.toml` lists the projects this tracker holds.\n- `upstream/.tracker/issues/` holds one folder per ticket.\n- `upstream/.tracker/rafts/` holds the rafts, which group tickets into one delivery.\n\nThe host project's own code is not here: it lives in the host repository and reaches it through pull requests."
+	wantReadme := "# upstream tracker\n\nThis repository is the public work record of the z-nile pipeline for the host project `upstream`: its tickets, designs, reviews, rafts, guesses and lessons. It is written by tooling (`zn`), not by hand, and everything committed to it is public.\n\n## Layout\n\n- `z-nile/projects.toml` lists the projects this tracker holds.\n- `.trackers/upstream/issues/` holds one folder per ticket.\n- `.trackers/upstream/rafts/` holds the rafts, which group tickets into one delivery.\n\nThe host project's own code is not here: it lives in the host repository and reaches it through pull requests."
 	if got := show("README.md"); got != wantReadme {
 		t.Errorf("README:\n%s", got)
 	}
-	if got := run(t, f.tracker, "ls-tree", "-r", "--name-only", "main"); got != ".gitignore\nREADME.md\nupstream/.tracker/issues/.gitkeep\nupstream/.tracker/rafts/.gitkeep\nz-nile/next\nz-nile/projects.toml" {
+	if got := run(t, f.tracker, "ls-tree", "-r", "--name-only", "main"); got != ".gitignore\n.trackers/next\n.trackers/upstream/issues/.gitkeep\n.trackers/upstream/rafts/.gitkeep\nREADME.md\nz-nile/projects.toml" {
 		t.Errorf("files:\n%s", got)
 	}
 }
@@ -557,7 +557,7 @@ func TestInitRegistryIsReadByTheEngine(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: the engine refused the generated registry: %v\n%s", name, err, out)
 		}
-		if want := name + " " + name + "/.tracker " + name; strings.TrimSpace(string(out)) != want {
+		if want := name + " .trackers/" + name + " " + name; strings.TrimSpace(string(out)) != want {
 			t.Errorf("%s: the engine read %q, want %q", name, out, want)
 		}
 	}

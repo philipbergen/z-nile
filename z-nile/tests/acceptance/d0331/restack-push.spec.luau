@@ -63,30 +63,30 @@ return t.spec("d0331 a restack survives a rejected push", function(it)
 	it("sets up a three-layer raft, all finished, and an origin that can reject pushes of layer 2", function()
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
-			["pickman/.tracker/rafts/R0010/R0010.md"] = raftDoc(
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+			[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc(
 				"R0010",
 				"stack",
 				"c0010, c0020, c0030",
 				"c0010\nc0020\nc0030"
 			),
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010"),
-			["pickman/.tracker/issues/c0020/c0020.md"] = issue("c0020", "beta", "R0010"),
-			["pickman/.tracker/issues/c0030/c0030.md"] = issue("c0030", "gamma", "R0010"),
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010"),
+			[".trackers/pickman/issues/c0020/c0020.md"] = issue("c0020", "beta", "R0010"),
+			[".trackers/pickman/issues/c0030/c0030.md"] = issue("c0030", "gamma", "R0010"),
 		}
 		for _, dir in
 			{
-				"pickman/.tracker/rafts/R0010",
-				"pickman/.tracker/issues/c0010",
-				"pickman/.tracker/issues/c0020",
+				".trackers/pickman/rafts/R0010",
+				".trackers/pickman/issues/c0010",
+				".trackers/pickman/issues/c0020",
 			}
 		do
 			seed[`{dir}/check.sh`] = CHECK
 		end
-		seed["pickman/.tracker/issues/c0010/acceptance/.gitkeep"] = ""
-		seed["pickman/.tracker/issues/c0020/acceptance/.gitkeep"] = ""
-		seed["pickman/.tracker/issues/c0030/acceptance/.gitkeep"] = ""
-		seed["pickman/.tracker/issues/c0030/check.sh"] = CHECK
+		seed[".trackers/pickman/issues/c0010/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0020/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0030/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0030/check.sh"] = CHECK
 		f = trackerfix.new("d0331-restack-push-github.com", seed)
 		local bin = `{f.base}/bin`
 		fs.writeDir(bin)

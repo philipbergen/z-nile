@@ -183,7 +183,7 @@ return t.spec("c0154 the runner schedules slowest first", function(it)
 			do
 				copy(rel)
 			end
-			write("z-nile/.tracker/.gitkeep", "")
+			write(".trackers/z-nile/.gitkeep", "")
 			fs.writeDir(`{home}/.cache`)
 			for _, n in { "a", "b", "c", "n" } do
 				write(`z-nile/tests/{n}.spec.luau`, sleeper(n, 3))

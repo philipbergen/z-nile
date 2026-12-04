@@ -6,7 +6,7 @@ description: Code structure rules for snake's game (first-person Snake: pure Log
 
 # Architecture (snake)
 
-Snake is a game of the arcade, in its home `snake/`: every path in this skill is relative to `snake/`, where its specs and `check.sh` files run (`snake/src/shared/Logic/...` in the repository). Its product decisions are `snake/.tracker/game-design.md` and binding; its map of features and their dependencies is `snake/.tracker/architecture.md`.
+Snake is a game of the arcade, in its home `snake/`: every path in this skill is relative to `snake/`, where its specs and `check.sh` files run (`snake/src/shared/Logic/...` in the repository). Its product decisions are `snake/game-design.md` and binding; its map of features and their dependencies is `snake/architecture.md`.
 
 ## The rules are pickman's
 Read `pickman/skills/pickman-arch/SKILL.md` first. Its Layout rows, Rules 1 to 8 and Design checklist are snake's too, as written, with the changes below. Snake keeps no copy of them: a change to a rule is made there once and applies here, and a rule that must differ for snake is stated in this skill instead. Pickman's examples (its maze, ghosts and lobby) are pickman's: the same rules apply to snake's own features.
@@ -19,10 +19,10 @@ Read `pickman/skills/pickman-arch/SKILL.md` first. Its Layout rows, Rules 1 to 8
 | `src/server/` | ServerScriptService.Server | server adapters. `Main.server.luau` boots them |
 | `src/client/` | StarterPlayerScripts.Client | client adapters: camera, input, rendering, HUD. `Main.client.luau` boots them |
 
-`tests/meta/architecture.spec.luau` enforces the structural rules here: it runs pickman's meta spec from this home, so it reads `snake/src` and `snake/.tracker/architecture.md`.
+`tests/meta/architecture.spec.luau` enforces the structural rules here: it runs pickman's meta spec from this home, so it reads `snake/src` and `snake/architecture.md`.
 
 ## Changes to pickman's rules
-1. **Arcade features are leaves that adapters wire in** (`arcade/.tracker/architecture.md`). Snake's Logic never requires arcade Logic: an arcade feature reaches Logic as a parameter (an RNG, a store, a travel status), and an adapter requires it through `@game/ReplicatedStorage/Arcade/...` (server adapters also `@game/ServerStorage/Arcade/...`). The gate holds it (c0185): `tests/meta/architecture.spec` fails a Logic require that resolves outside the home, `@game/ServerStorage/...` is allowed from a server root only, and a spec reaches the library as `@arcade/Logic/<Feature>`.
+1. **Arcade features are leaves that adapters wire in** (`arcade/architecture.md`). Snake's Logic never requires arcade Logic: an arcade feature reaches Logic as a parameter (an RNG, a store, a travel status), and an adapter requires it through `@game/ReplicatedStorage/Arcade/...` (server adapters also `@game/ServerStorage/Arcade/...`). The gate holds it (c0185): `tests/meta/architecture.spec` fails a Logic require that resolves outside the home, `@game/ServerStorage/...` is allowed from a server root only, and a spec reaches the library as `@arcade/Logic/<Feature>`.
 2. **The server is authoritative** (rule 7) for snake's state; the clients send intents and render.
 
 ## Design checklist (answer these in every snake issue's Design section)

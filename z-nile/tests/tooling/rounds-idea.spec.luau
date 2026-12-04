@@ -186,7 +186,7 @@ local function setup(name: string, roles: string?): Ran
 		f = f,
 		wt = wt,
 		id = id,
-		dir = `{wt}/pickman/.tracker/issues/{id}`,
+		dir = `{wt}/.trackers/pickman/issues/{id}`,
 		env = {
 			PATH = `{bin}:{process.env.PATH or ""}`,
 			IDEA_STUB_LOG = `{f.base}/challenges.log`,

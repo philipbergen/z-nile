@@ -342,12 +342,12 @@ return t.spec("c0117 .models.toml", function(it)
 	end)
 
 	it("walks from the repository root down to the folder, root first", function()
-		t.expect(models.folders("pickman/.tracker/issues/c0010")).toEqual({
+		t.expect(models.folders(".trackers/pickman/issues/c0010")).toEqual({
 			".",
-			"pickman",
-			"pickman/.tracker",
-			"pickman/.tracker/issues",
-			"pickman/.tracker/issues/c0010",
+			".trackers",
+			".trackers/pickman",
+			".trackers/pickman/issues",
+			".trackers/pickman/issues/c0010",
 		})
 		t.expect(models.folders(".")).toEqual({ "." })
 	end)

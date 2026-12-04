@@ -157,9 +157,9 @@ return t.spec("c0239 the scope command", function(it)
 			-- none of these forces a full run or selects a spec by itself: only rule 4 turns them into ALL
 			expectScope({ "pickman/src/A.luau", "SETUP.md" }, "ALL")
 			expectScope({ "pickman/src/A.luau", "z-nile/tests/notes.md" }, "ALL")
-			expectScope({ "pickman/src/A.luau", "z-nile/.tracker/notes.md" }, "ALL")
+			expectScope({ "pickman/src/A.luau", ".trackers/z-nile/notes.md" }, "ALL")
 			-- the project's own tracker root is allowed
-			expectScope({ "pickman/src/A.luau", "pickman/.tracker/notes.md" }, "pickman")
+			expectScope({ "pickman/src/A.luau", ".trackers/pickman/notes.md" }, "pickman")
 		end
 	)
 end)

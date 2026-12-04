@@ -2,7 +2,7 @@
 -- c0114 AC4: what a tracker-only publish may write is decided by origin/main's registry alone (lesson
 -- architecture/guards-trust-only-origin): a root only the working tree lists is refused, a registry that does not
 -- parse publishes nothing, and neither does an origin/main without one ("Missing also refuses"). A published move stays in its
--- root. And paths.rewrite takes a root only where it starts a path segment, so `tracker/` inside `z-nile/.tracker/` is
+-- root. And paths.rewrite takes a root only where it starts a path segment, so `tracker/` inside `.trackers/z-nile/` is
 -- never read as the root `tracker`. Fixture under .cache/c0114-publish (tests/lib/trackerfix).
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -11,7 +11,7 @@ local publish = require("@znile/engine/publish")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local Z = "z-nile/.tracker"
+local Z = ".trackers/z-nile"
 local f: trackerfix.Fixture
 
 local function stub(id: string): string
@@ -46,7 +46,7 @@ return t.spec("c0114 publish roots come from origin/main", function(it)
 	-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout; tracker/ is retired)
 	it("sets up an origin whose registry lists pickman/.tracker and z-nile/.tracker", function()
 		f = trackerfix.new("c0114-publish", {
-			["pickman/.tracker/issues/c0010/c0010.md"] = stub("c0010"),
+			[".trackers/pickman/issues/c0010/c0010.md"] = stub("c0010"),
 			[`{Z}/issues/c0020/c0020.md`] = stub("c0020"),
 		})
 	end)
@@ -56,7 +56,7 @@ return t.spec("c0114 publish roots come from origin/main", function(it)
 		t.expect(r.ok).toBe(true)
 		t.expect(onOrigin(`{Z}/issues/c0030/c0030.md`)).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout; tracker/ is retired)
-		t.expect(push({ { path = "pickman/.tracker/issues/c0040/c0040.md", content = stub("c0040") } }).ok)
+		t.expect(push({ { path = ".trackers/pickman/issues/c0040/c0040.md", content = stub("c0040") } }).ok)
 			.toBe(true)
 	end)
 
@@ -79,7 +79,7 @@ return t.spec("c0114 publish roots come from origin/main", function(it)
 		refusedPush({
 			{
 				path = `{Z}/issues/active/c0010/c0010.md`,
-				from = "pickman/.tracker/issues/c0010/c0010.md",
+				from = ".trackers/pickman/issues/c0010/c0010.md",
 				content = stub("c0010"),
 			},
 		}, "keeps the id, the root and the relative path")
@@ -106,7 +106,7 @@ return t.spec("c0114 publish roots come from origin/main", function(it)
 	end)
 
 	it("allowed takes the counter, and item files only under the roots it is given", function()
-		t.expect(publish.allowed("z-nile/next", { "tracker" })).toBe(true)
+		t.expect(publish.allowed(".trackers/next", { "tracker" })).toBe(true)
 		t.expect(publish.allowed("tracker/next", { "tracker", Z })).toBe(false) -- the tombstone is never written
 		t.expect(publish.allowed(`{Z}/issues/c0001/c0001.md`, { "tracker", Z })).toBe(true)
 		t.expect(publish.allowed(`{Z}/issues/c0001/c0001.md`, { "tracker" })).toBe(false)
@@ -127,14 +127,14 @@ return t.spec("c0114 publish roots come from origin/main", function(it)
 				.toBe(`A="{Z}/issues/active/c0130/acceptance"`)
 			t.expect(paths.rewrite(`bash {Z}/issues/c0130/check.sh`, active))
 				.toBe(`bash {Z}/issues/active/c0130/check.sh`)
-			-- the old matcher found `tracker/issues/` inside this path and wrote z-nile/.z-nile/.tracker/...
+			-- the old matcher found `tracker/issues/` inside this path and wrote z-nile/..trackers/z-nile/...
 			t.expect(paths.rewrite(`{Z}/issues/c0130`, { c0130 = "tracker/issues/active/c0130" }))
 				.toBe(`{Z}/issues/c0130`)
 			local legacy = { c0001 = "tracker/issues/done/c0001" }
 			t.expect(paths.rewrite('test -d "$PWD/tracker/issues/c0001"', legacy))
 				.toBe('test -d "$PWD/tracker/issues/done/c0001"')
-			t.expect(paths.rewrite("pickman/.tracker/issues/c0001", legacy))
-				.toBe("pickman/.tracker/issues/c0001")
+			t.expect(paths.rewrite(".trackers/pickman/issues/c0001", legacy))
+				.toBe(".trackers/pickman/issues/c0001")
 			t.expect(paths.rewrite("tracker/issues/c00010 tracker/issues/c0001-x", legacy))
 				.toBe("tracker/issues/c00010 tracker/issues/c0001-x")
 			t.expect(

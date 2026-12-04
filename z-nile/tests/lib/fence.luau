@@ -36,22 +36,19 @@ end
 fence.normalize = normalize
 local ROOT = string.match(normalize(debug.info(1, "s")), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") or "." -- z-nile/tests/lib/<file>
 
--- Every project's home (a folder name), from fence.sh's pickman_fence_dirs, the one owner of that set (code review
--- 005 F2): the registry's homes, or in a copy with no engine or registry the top folders holding a .tracker/. Nil
--- when it names none (a copy with neither): the runner then takes any folder one level below the root, as before the
--- registry named homes.
+-- Every project's home (a folder name, or "." for an optional root catch-all project, f0490), from fence.sh's
+-- pickman_fence_homes: the registry's homes, or in a copy with no engine or registry the top folders holding a
+-- .tracker/ or .trackers/<name>. Nil when it names none (a copy with neither).
 function fence.homes(): { string }?
 	local r =
-		process.exec("bash", { "-c", '. "$1/z-nile/lib/fence.sh" && pickman_fence_dirs "$1"', "_", ROOT })
+		process.exec("bash", { "-c", '. "$1/z-nile/lib/fence.sh" && pickman_fence_homes "$1"', "_", ROOT })
 	if not r.ok then
 		stdio.ewrite(`tests/run: cannot read {ROOT}'s homes: {r.stderr}refusing. Stop and report this.\n`)
 		process.exit(1)
 	end
 	local out: { string } = {}
 	for line in string.gmatch(r.stdout, "[^\n]+") do
-		if string.sub(line, 1, #ROOT + 1) == ROOT .. "/" then
-			table.insert(out, string.sub(line, #ROOT + 2))
-		end
+		table.insert(out, line)
 	end
 	return if #out > 0 then out else nil
 end
@@ -997,7 +994,7 @@ function fence.enter()
 			.. table.concat(fence.STEP_VARS, " ")
 			.. " "
 			.. table.concat(fence.CLI_VARS, " ")
-			.. '; PATH="$7"; { [ ! -f "$4/z-nile/lib/cpu.sh" ] || { . "$4/z-nile/lib/cpu.sh" && zn_lower_cpu "$6"; }; } && . "$4/z-nile/lib/fence.sh" && { old=$IFS; IFS=:; for d in $5; do pickman_fence_ceiling "$d" || exit 1; done; IFS=$old; } && pickman_fence "$1" specs "$2" && export PICKMAN_TEST_FENCE="$1" PICKMAN_TEST_JAIL="$2" TMPDIR="$3" PATH="$3/bin:$PATH" && shift 7 && exec lune run tests/run -- "$@"',
+			.. '; PATH="$7"; { [ ! -f "$4/z-nile/lib/cpu.sh" ] || { . "$4/z-nile/lib/cpu.sh" && zn_lower_cpu "$6"; }; } && . "$4/z-nile/lib/fence.sh" && { old=$IFS; IFS=:; for d in $5; do pickman_fence_ceiling "$d" || exit 1; done; IFS=$old; } && pickman_fence "$1" specs "$2" && export PICKMAN_TEST_FENCE="$1" PICKMAN_TEST_JAIL="$2" TMPDIR="$3" PATH="$3/bin:$PATH" && shift 7 && runner=tests/run; [ -f tests/run.luau ] || runner=z-nile/tests/run; exec lune run "$runner" -- "$@"',
 		"_",
 		here,
 		jailed,

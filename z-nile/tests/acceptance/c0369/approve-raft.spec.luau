@@ -17,7 +17,7 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local NAME = "c0369-approve-raft"
-local ROOT = "z-nile/.tracker"
+local ROOT = ".trackers/z-nile"
 local HEAD =
 	'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
 local CHECK = HEAD .. 'check "AC1: holds" true\n' .. "finish\n"
@@ -270,13 +270,13 @@ return t.spec("c0369 approve finds an active issue's raft worktree", function(it
 	end)
 
 	it("counts approval.md, in an issue's folder, as written after a layer's finish", function()
-		t.expect(layergit.isPostFinishPath("z-nile/.tracker/issues/active/c0001/approval.md", "R0001"))
+		t.expect(layergit.isPostFinishPath(".trackers/z-nile/issues/active/c0001/approval.md", "R0001"))
 			.toBe(true)
-		t.expect(layergit.isPostFinishPath("z-nile/.tracker/issues/c0001/approval.md", "R0001")).toBe(true)
-		t.expect(layergit.isPostFinishPath("z-nile/.tracker/issues/active/c0001/check.sh", "R0001"))
+		t.expect(layergit.isPostFinishPath(".trackers/z-nile/issues/c0001/approval.md", "R0001")).toBe(true)
+		t.expect(layergit.isPostFinishPath(".trackers/z-nile/issues/active/c0001/check.sh", "R0001"))
 			.toBe(false)
 		t.expect(
-			layergit.isPostFinishPath("z-nile/.tracker/issues/active/c0001/acceptance/approval.md", "R0001")
+			layergit.isPostFinishPath(".trackers/z-nile/issues/active/c0001/acceptance/approval.md", "R0001")
 		)
 			.toBe(false)
 	end)

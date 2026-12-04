@@ -46,9 +46,9 @@ local function md(id: string, rows: { string }): string
 		.. "\n"
 end
 
-local DONE = "pickman/.tracker/issues/done"
+local DONE = ".trackers/pickman/issues/done"
 local SEED: { [string]: string } = {
-	["pickman/.tracker/rafts/done/R0010/R0010.md"] = RAFT,
+	[".trackers/pickman/rafts/done/R0010/R0010.md"] = RAFT,
 	-- c0010, a chore in R0010: typed minutes for capture (4.0) and idea (2.5), and measured idea rows
 	[`{DONE}/c0010/c0010.md`] = issue("c0010", "chore", "R0010"),
 	[`{DONE}/c0010/spend.md`] = md("c0010", {

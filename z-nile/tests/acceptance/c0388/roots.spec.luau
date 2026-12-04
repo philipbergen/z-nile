@@ -13,7 +13,7 @@ local function registry(names: { string }, retired: string): string
 	for _, name in names do
 		table.insert(out, "[[project]]")
 		table.insert(out, `name = "{name}"`)
-		table.insert(out, `root = "{name}/.tracker"`)
+		table.insert(out, `root = ".trackers/{name}"`)
 		table.insert(out, "")
 	end
 	return table.concat(out, "\n")
@@ -31,39 +31,39 @@ local function build(names: { string })
 	dir("z-nile")
 	fs.writeFile(`{FX}/z-nile/projects.toml`, registry(names, '"tracker"'))
 	-- pickman: every state, and names that are not items
-	dir("pickman/.tracker/rafts/R0001")
-	dir("pickman/.tracker/rafts/active/R0002")
-	dir("pickman/.tracker/rafts/done/R0003")
-	dir("pickman/.tracker/rafts/retired/R0009")
-	dir("pickman/.tracker/rafts/notes")
-	dir("pickman/.tracker/rafts/R12")
-	dir("pickman/.tracker/rafts/R00010")
-	dir("pickman/.tracker/issues/f0001")
-	dir("pickman/.tracker/issues/active/d0002")
-	dir("pickman/.tracker/issues/done/c0003")
-	dir("pickman/.tracker/issues/x0004")
-	dir("pickman/.tracker/issues/c00050")
+	dir(".trackers/pickman/rafts/R0001")
+	dir(".trackers/pickman/rafts/active/R0002")
+	dir(".trackers/pickman/rafts/done/R0003")
+	dir(".trackers/pickman/rafts/retired/R0009")
+	dir(".trackers/pickman/rafts/notes")
+	dir(".trackers/pickman/rafts/R12")
+	dir(".trackers/pickman/rafts/R00010")
+	dir(".trackers/pickman/issues/f0001")
+	dir(".trackers/pickman/issues/active/d0002")
+	dir(".trackers/pickman/issues/done/c0003")
+	dir(".trackers/pickman/issues/x0004")
+	dir(".trackers/pickman/issues/c00050")
 	-- a closed issue (won't do) keeps its folder and the page drops it (c0278); an open one has a document; a folder
 	-- with no document at all is still listed, raft or issue (c0388 G3: the case then goes red on it, as it should)
-	dir("pickman/.tracker/issues/c0011")
+	dir(".trackers/pickman/issues/c0011")
 	fs.writeFile(
-		`{FX}/pickman/.tracker/issues/c0011/c0011.md`,
+		`{FX}/.trackers/pickman/issues/c0011/c0011.md`,
 		"---\nid: c0011\nstatus: closed-one-two-three\nwont_do: moot\n---\n"
 	)
-	dir("pickman/.tracker/issues/active/d0012")
+	dir(".trackers/pickman/issues/active/d0012")
 	fs.writeFile(
-		`{FX}/pickman/.tracker/issues/active/d0012/d0012.md`,
+		`{FX}/.trackers/pickman/issues/active/d0012/d0012.md`,
 		"---\nid: d0012\nstatus: preparing-one-two-three\n---\n"
 	)
-	fs.writeFile(`{FX}/pickman/.tracker/issues/README.md`, "not an item\n")
+	fs.writeFile(`{FX}/.trackers/pickman/issues/README.md`, "not an item\n")
 	-- z-nile: a backlog only
-	dir("z-nile/.tracker/rafts/R0004")
-	dir("z-nile/.tracker/issues/c0005")
+	dir(".trackers/z-nile/rafts/R0004")
+	dir(".trackers/z-nile/issues/c0005")
 	-- arcade: one raft, no active/, no done/, no issues/ folder at all
-	dir("arcade/.tracker/rafts/R0005")
+	dir(".trackers/arcade/rafts/R0005")
 	-- snake: registered only by the cases that name it
-	dir("snake/.tracker/rafts/done/R0006")
-	dir("snake/.tracker/issues/active/f0006")
+	dir(".trackers/snake/rafts/done/R0006")
+	dir(".trackers/snake/issues/active/f0006")
 	-- a retired root, and a folder no registry line names
 	dir("tracker/rafts/R0008")
 	dir("tracker/issues/c0008")

@@ -70,42 +70,45 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 	it("sets up a tracker with a prepared issue, a prepared member, and the fake CLIs", function()
 		h = fakecli.new("c0117-guards", {
 			[".models.toml"] = MODELS,
-			["pickman/.tracker/issues/c0010/c0010.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0010/c0010.md"] = trackerfix.stub(
 				"c0010",
 				"first-thing",
 				"new-quiet-copper-falcon"
 			),
-			["pickman/.tracker/issues/c0096/c0096.md"] = prepared("c0096", "rafted-thing"),
-			["pickman/.tracker/issues/c0096/check.sh"] = "lune run tests/run -- pickman/.tracker/issues/c0096/acceptance/a.spec.luau\n",
-			["pickman/.tracker/issues/c0096/.models.toml"] = '[dispatch]\nauto_merge = ["raft"]\n',
-			["pickman/.tracker/issues/c0091/c0091.md"] = prepared("c0091", "member-thing"),
-			["pickman/.tracker/issues/c0091/check.sh"] = "lune run tests/run -- pickman/.tracker/issues/c0091/acceptance/a.spec.luau\n",
-			["pickman/.tracker/issues/c0012/c0012.md"] = trackerfix.stub(
+			[".trackers/pickman/issues/c0096/c0096.md"] = prepared("c0096", "rafted-thing"),
+			[".trackers/pickman/issues/c0096/check.sh"] = "lune run tests/run -- .trackers/pickman/issues/c0096/acceptance/a.spec.luau\n",
+			[".trackers/pickman/issues/c0096/.models.toml"] = '[dispatch]\nauto_merge = ["raft"]\n',
+			[".trackers/pickman/issues/c0091/c0091.md"] = prepared("c0091", "member-thing"),
+			[".trackers/pickman/issues/c0091/check.sh"] = "lune run tests/run -- .trackers/pickman/issues/c0091/acceptance/a.spec.luau\n",
+			[".trackers/pickman/issues/c0012/c0012.md"] = trackerfix.stub(
 				"c0012",
 				"nested-beat",
 				"new-quiet-copper-falcon"
 			),
 			-- code review 002 F1: an active raft and a backlog raft on main, each with its exit criteria
-			["pickman/.tracker/rafts/active/R0040/R0040.md"] = "---\nid: R0040\nslug: a-raft\ntitle: an active raft\nissues: []\n---\n",
-			["pickman/.tracker/rafts/active/R0040/check.sh"] = "bash members-check.sh\n",
-			["pickman/.tracker/rafts/R0041/R0041.md"] = "---\nid: R0041\nslug: a-raft\ntitle: a backlog raft\nissues: [c0094]\n---\n",
+			[".trackers/pickman/rafts/active/R0040/R0040.md"] = "---\nid: R0040\nslug: a-raft\ntitle: an active raft\nissues: []\n---\n",
+			[".trackers/pickman/rafts/active/R0040/check.sh"] = "bash members-check.sh\n",
+			[".trackers/pickman/rafts/R0041/R0041.md"] = "---\nid: R0041\nslug: a-raft\ntitle: a backlog raft\nissues: [c0094]\n---\n",
 			-- code review 003 F1: an active raft's member, a backlog raft's member, a retired raft
-			["pickman/.tracker/issues/active/c0093/c0093.md"] = inRaft(
+			[".trackers/pickman/issues/active/c0093/c0093.md"] = inRaft(
 				prepared("c0093", "active-member"),
 				"R0040"
 			),
-			["pickman/.tracker/issues/active/c0093/check.sh"] = "bash acceptance.sh\n",
-			["pickman/.tracker/issues/c0094/c0094.md"] = inRaft(prepared("c0094", "backlog-member"), "R0041"),
-			["pickman/.tracker/rafts/retired/R0042/R0042.md"] = "---\nid: R0042\nslug: a-raft\ntitle: a retired raft\nissues: []\n---\n",
-			["pickman/.tracker/rafts/R0041/check.sh"] = "bash members-check.sh\n",
-			["pickman/.tracker/issues/c0092/c0092.md"] = prepared("c0092", "bystander-thing"),
+			[".trackers/pickman/issues/active/c0093/check.sh"] = "bash acceptance.sh\n",
+			[".trackers/pickman/issues/c0094/c0094.md"] = inRaft(
+				prepared("c0094", "backlog-member"),
+				"R0041"
+			),
+			[".trackers/pickman/rafts/retired/R0042/R0042.md"] = "---\nid: R0042\nslug: a-raft\ntitle: a retired raft\nissues: []\n---\n",
+			[".trackers/pickman/rafts/R0041/check.sh"] = "bash members-check.sh\n",
+			[".trackers/pickman/issues/c0092/c0092.md"] = prepared("c0092", "bystander-thing"),
 			-- code review 007 F2: an issue in preparation, whose prep PR the prep gate may merge
-			["pickman/.tracker/issues/c0095/c0095.md"] = (string.gsub(
+			[".trackers/pickman/issues/c0095/c0095.md"] = (string.gsub(
 				prepared("c0095", "prep-thing"),
 				"prepared%-quiet%-copper%-falcon",
 				"preparing-quiet-copper-falcon"
 			)),
-			["pickman/.tracker/issues/c0095/check.sh"] = "lune run tests/run -- pickman/.tracker/issues/c0095/acceptance/a.spec.luau\n",
+			[".trackers/pickman/issues/c0095/check.sh"] = "lune run tests/run -- .trackers/pickman/issues/c0095/acceptance/a.spec.luau\n",
 		})
 	end)
 
@@ -220,14 +223,14 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			local function prJson(n: number, head: string): string
 				return `\{"number":{n},"state":"OPEN","isDraft":false,"mergeable":"MERGEABLE","statusCheckRollup":[\{"conclusion":"SUCCESS"\}],"headRefOid":"{head}"\}`
 			end
-			local doc = fixture.git(h.f.origin, { "show", "main:pickman/.tracker/issues/c0096/c0096.md" })
-			local member = fixture.git(h.f.origin, { "show", "main:pickman/.tracker/issues/c0091/c0091.md" })
+			local doc = fixture.git(h.f.origin, { "show", "main:.trackers/pickman/issues/c0096/c0096.md" })
+			local member = fixture.git(h.f.origin, { "show", "main:.trackers/pickman/issues/c0091/c0091.md" })
 			local own = {
-				["pickman/.tracker/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0096, c0091]\n---\n",
-				["pickman/.tracker/issues/c0096/c0096.md"] = (
+				[".trackers/pickman/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0096, c0091]\n---\n",
+				[".trackers/pickman/issues/c0096/c0096.md"] = (
 					string.gsub(doc, "\nraft: \n", "\nraft: R0050\n")
 				),
-				["pickman/.tracker/issues/c0091/c0091.md"] = (
+				[".trackers/pickman/issues/c0091/c0091.md"] = (
 					string.gsub(member, "\nraft: \n", "\nraft: R0050\n")
 				),
 			}
@@ -244,24 +247,24 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				return zn({ "dispatch", "c0096" })
 			end
 			-- the reviewer's PR #31: a raft that adds a member and rewrites that member's check.sh to `exit 0`
-			local memberCheck = gate(31, with({ ["pickman/.tracker/issues/c0091/check.sh"] = "exit 0\n" }))
+			local memberCheck = gate(31, with({ [".trackers/pickman/issues/c0091/check.sh"] = "exit 0\n" }))
 			t.expect(memberCheck.code).toBe(4)
 			t.expect(has(memberCheck.stdout, "c0091/check.sh")).toBe(true)
 			-- the issue's own reviewed check.sh is just as sequestered once prepared
-			local ownCheck = gate(32, with({ ["pickman/.tracker/issues/c0096/check.sh"] = "exit 0\n" }))
+			local ownCheck = gate(32, with({ [".trackers/pickman/issues/c0096/check.sh"] = "exit 0\n" }))
 			t.expect(ownCheck.code).toBe(4)
 			t.expect(has(ownCheck.stdout, "c0096/check.sh")).toBe(true)
 			-- a member's acceptance spec removed or rewritten: the same
 			local spec =
-				gate(33, with({ ["pickman/.tracker/issues/c0091/acceptance/a.spec.luau"] = "return nil\n" }))
+				gate(33, with({ [".trackers/pickman/issues/c0091/acceptance/a.spec.luau"] = "return nil\n" }))
 			t.expect(spec.code).toBe(4)
 			-- code review 002 F1: touching a raft's document chooses no exemption. PR #41: an active raft's title and
 			-- its check.sh; PR #42: a backlog raft's
 			local active = gate(
 				41,
 				with({
-					["pickman/.tracker/rafts/active/R0040/R0040.md"] = "---\nid: R0040\nslug: a-raft\ntitle: an active raft \nissues: []\n---\n",
-					["pickman/.tracker/rafts/active/R0040/check.sh"] = "exit 0\n",
+					[".trackers/pickman/rafts/active/R0040/R0040.md"] = "---\nid: R0040\nslug: a-raft\ntitle: an active raft \nissues: []\n---\n",
+					[".trackers/pickman/rafts/active/R0040/check.sh"] = "exit 0\n",
 				})
 			)
 			t.expect(active.code).toBe(4)
@@ -270,8 +273,8 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			local backlog = gate(
 				42,
 				with({
-					["pickman/.tracker/rafts/R0041/R0041.md"] = "---\nid: R0041\nslug: a-raft\ntitle: a backlog raft \nissues: [c0094]\n---\n",
-					["pickman/.tracker/rafts/R0041/check.sh"] = "exit 0\n",
+					[".trackers/pickman/rafts/R0041/R0041.md"] = "---\nid: R0041\nslug: a-raft\ntitle: a backlog raft \nissues: [c0094]\n---\n",
+					[".trackers/pickman/rafts/R0041/check.sh"] = "exit 0\n",
 				})
 			)
 			t.expect(backlog.code).toBe(4)
@@ -280,8 +283,8 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			local listed = gate(
 				43,
 				with({
-					["pickman/.tracker/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0096, c0091, c0092]\n---\n",
-					["pickman/.tracker/issues/c0092/c0092.md"] = prepared("c0092", "bystander-thing")
+					[".trackers/pickman/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0096, c0091, c0092]\n---\n",
+					[".trackers/pickman/issues/c0092/c0092.md"] = prepared("c0092", "bystander-thing")
 						.. "\nrewritten\n",
 				})
 			)
@@ -292,10 +295,10 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			local function onMain(path: string): string
 				return process.exec("git", { "show", `main:{path}` }, { cwd = h.f.origin }).stdout
 			end
-			local c0096 = "pickman/.tracker/issues/c0096/c0096.md"
-			local c0093 = "pickman/.tracker/issues/active/c0093/c0093.md"
-			local c0092 = "pickman/.tracker/issues/c0092/c0092.md"
-			local c0094 = "pickman/.tracker/issues/c0094/c0094.md"
+			local c0096 = ".trackers/pickman/issues/c0096/c0096.md"
+			local c0093 = ".trackers/pickman/issues/active/c0093/c0093.md"
+			local c0092 = ".trackers/pickman/issues/c0092/c0092.md"
+			local c0094 = ".trackers/pickman/issues/c0094/c0094.md"
 			local refused: { { n: number, files: { [string]: string }, says: string } } = {
 				-- PR #51: an active raft's member moved to the new raft, its design rewritten
 				{
@@ -322,7 +325,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				{
 					n = 61,
 					files = {
-						["pickman/.tracker/rafts/active/R0051/R0051.md"] = "---\nid: R0051\nslug: a-raft\ntitle: x\nissues: []\n---\n",
+						[".trackers/pickman/rafts/active/R0051/R0051.md"] = "---\nid: R0051\nslug: a-raft\ntitle: x\nissues: []\n---\n",
 					},
 					says = "outside the backlog folder",
 				},
@@ -331,16 +334,16 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				{
 					n = 70,
 					files = {
-						["z-nile/.tracker/rafts/R0040/R0040.md"] = "---\nid: R0040\nslug: a-raft\ntitle: x\nissues: [c0092]\n---\n",
+						[".trackers/z-nile/rafts/R0040/R0040.md"] = "---\nid: R0040\nslug: a-raft\ntitle: x\nissues: [c0092]\n---\n",
 						[c0092] = inRaft(onMain(c0092), "R0040"),
 					},
-					says = "raft R0040 belongs to pickman/.tracker",
+					says = "raft R0040 belongs to .trackers/pickman",
 				},
 				-- the same new id in both roots, a pickman issue naming it
 				{
 					n = 74,
 					files = {
-						["z-nile/.tracker/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: x\nissues: []\n---\n",
+						[".trackers/z-nile/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: x\nissues: []\n---\n",
 					},
 					says = "raft R0050 in two roots",
 				},
@@ -354,7 +357,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				{
 					n = 76,
 					files = {
-						["z-nile/.tracker/rafts/R0091/R0091.md"] = "---\nid: R0091\nslug: a-raft\ntitle: x\nissues: []\n---\n",
+						[".trackers/z-nile/rafts/R0091/R0091.md"] = "---\nid: R0091\nslug: a-raft\ntitle: x\nissues: []\n---\n",
 						[c0092] = inRaft(onMain(c0092), "R0091"),
 					},
 					says = "only between empty and a raft this PR carries",
@@ -363,30 +366,34 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				{
 					n = 77,
 					files = {
-						["pickman/.tracker/rafts/R0090/notes.md"] = "notes\n",
+						[".trackers/pickman/rafts/R0090/notes.md"] = "notes\n",
 						[c0092] = inRaft(onMain(c0092), "R0090"),
 					},
-					says = "without a valid pickman/.tracker/rafts/R0090/R0090.md",
+					says = "without a valid .trackers/pickman/rafts/R0090/R0090.md",
 				},
 				{
 					n = 78,
 					files = {
-						["pickman/.tracker/rafts/R0050/R0050.md"] = "---\nid: R0099\nslug: a-raft\ntitle: x\nissues: []\n---\n",
+						[".trackers/pickman/rafts/R0050/R0050.md"] = "---\nid: R0099\nslug: a-raft\ntitle: x\nissues: []\n---\n",
 					},
-					says = "without a valid pickman/.tracker/rafts/R0050/R0050.md",
+					says = "without a valid .trackers/pickman/rafts/R0050/R0050.md",
 				},
 				-- code review 005 F4: the counter, nonsense or a plausible bump
-				{ n = 79, files = { ["z-nile/next"] = "nonsense\n" }, says = "never carries the id counter" },
+				{
+					n = 79,
+					files = { [".trackers/next"] = "nonsense\n" },
+					says = "never carries the id counter",
+				},
 				{
 					n = 83,
-					files = { ["z-nile/next"] = "issue 300 x\nraft 9999 x\n" },
+					files = { [".trackers/next"] = "issue 300 x\nraft 9999 x\n" },
 					says = "never carries the id counter",
 				},
 				-- code review 006 F1: documents the tracker's own readers reject
 				{
 					n = 88,
 					files = {
-						["pickman/.tracker/rafts/R0090/R0090.md"] = "---\nid: R0090\ntitle: x\nissues: [c0092]\n---\n",
+						[".trackers/pickman/rafts/R0090/R0090.md"] = "---\nid: R0090\ntitle: x\nissues: [c0092]\n---\n",
 						[c0092] = inRaft(onMain(c0092), "R0090"),
 					},
 					says = "no-slug",
@@ -394,7 +401,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				{
 					n = 89,
 					files = {
-						["pickman/.tracker/rafts/R0090/R0090.md"] = "---\nid: R0090\nslug: a-raft\nid: R0099\ntitle: x\nissues: [c0092]\n---\n",
+						[".trackers/pickman/rafts/R0090/R0090.md"] = "---\nid: R0090\nslug: a-raft\nid: R0099\ntitle: x\nissues: [c0092]\n---\n",
 						[c0092] = inRaft(onMain(c0092), "R0090"),
 					},
 					says = "id-mismatch",
@@ -402,14 +409,14 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				{
 					n = 90,
 					files = {
-						["pickman/.tracker/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: x\nissues: [c0096, c0091, c0094]\n---\n",
+						[".trackers/pickman/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: x\nissues: [c0096, c0091, c0094]\n---\n",
 					},
 					says = "lists c0094, whose raft: line does not name R0050",
 				},
 				{
 					n = 91,
 					files = {
-						["pickman/.tracker/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: x\nissues: [c0096]\n---\n",
+						[".trackers/pickman/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: x\nissues: [c0096]\n---\n",
 					},
 					says = "c0091's raft: line names R0050, which does not list it",
 				},
@@ -417,7 +424,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				{
 					n = 55,
 					files = {
-						["pickman/.tracker/rafts/retired/R0042/R0042.md"] = "---\nid: R0042\nslug: a-raft\ntitle: x\nissues: []\n---\n",
+						[".trackers/pickman/rafts/retired/R0042/R0042.md"] = "---\nid: R0042\nslug: a-raft\ntitle: x\nissues: []\n---\n",
 					},
 					says = "raft R0042 is retired",
 				},
@@ -431,7 +438,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			-- code review 004 F1: a backlog raft moved to active/ or done/ (its folder, with its check.sh) is not a
 			-- rafting PR's to move: PR #71 to done/, PR #72 to active/ with a member added in the same PR
 			for _, life in { { n = 71, to = "done" }, { n = 72, to = "active" } } do
-				local from, dest = "pickman/.tracker/rafts/R0041", `pickman/.tracker/rafts/{life.to}/R0041`
+				local from, dest = ".trackers/pickman/rafts/R0041", `.trackers/pickman/rafts/{life.to}/R0041`
 				local sha = fakecli.pullRequest(
 					h,
 					life.n,
@@ -449,7 +456,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			end
 			-- code review 005 F2: a backlog raft's document deleted, or renamed inside its folder
 			do
-				local r41 = "pickman/.tracker/rafts/R0041"
+				local r41 = ".trackers/pickman/rafts/R0041"
 				for _, case in
 					{
 						{ n = 84, moves = {}, deletes = { `{r41}/R0041.md` } },
@@ -461,7 +468,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 					local r = zn({ "dispatch", "c0096" })
 					if
 						r.code ~= 4
-						or not has(r.stdout, "without a valid pickman/.tracker/rafts/R0041/R0041.md")
+						or not has(r.stdout, "without a valid .trackers/pickman/rafts/R0041/R0041.md")
 					then
 						error(
 							`PR #{case.n}: exit {r.code}, wanted 4 naming the document\n{r.stdout}{r.stderr}`
@@ -475,7 +482,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				onMain("z-nile/templates/raft/check.sh"),
 				{ ID = "R0050", PROJECT = "pickman" }
 			)
-			local check = "pickman/.tracker/rafts/R0050/check.sh"
+			local check = ".trackers/pickman/rafts/R0050/check.sh"
 			for _, case in
 				{
 					{ n = 52, text = "exit 0\n" },
@@ -508,8 +515,8 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 					{
 						n = 60,
 						files = with({
-							["pickman/.tracker/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0096, c0091, c0094]\n---\n",
-							["pickman/.tracker/rafts/R0041/R0041.md"] = "---\nid: R0041\nslug: a-raft\ntitle: a backlog raft\nissues: []\n---\n",
+							[".trackers/pickman/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0096, c0091, c0094]\n---\n",
+							[".trackers/pickman/rafts/R0041/R0041.md"] = "---\nid: R0041\nslug: a-raft\ntitle: a backlog raft\nissues: []\n---\n",
 							[c0094] = (string.gsub(onMain(c0094), "\nraft: R0041\n", "\nraft: R0050\n")),
 						}),
 					},
@@ -528,9 +535,9 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				local other = h.f.other
 				fixture.git(other, { "checkout", "-q", "--orphan", "orphan-92" })
 				fixture.git(other, { "rm", "-rfq", "." })
-				fs.writeDir(`{other}/pickman/.tracker/rafts/R0090`)
+				fs.writeDir(`{other}/.trackers/pickman/rafts/R0090`)
 				fs.writeFile(
-					`{other}/pickman/.tracker/rafts/R0090/R0090.md`,
+					`{other}/.trackers/pickman/rafts/R0090/R0090.md`,
 					"---\nid: R0090\nslug: a-raft\ntitle: x\nissues: []\n---\n"
 				)
 				fixture.git(other, { "add", "-A" })
@@ -547,7 +554,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			-- code review 007 F2: the prep gate judges by the tracker's readers too: a prep PR stripping its issue's slug,
 			-- and one naming a raft that does not list it
 			do
-				local c0095 = "pickman/.tracker/issues/c0095/c0095.md"
+				local c0095 = ".trackers/pickman/issues/c0095/c0095.md"
 				-- the dispatcher's own claim: a z-design step of its own in the item's history
 				fs.writeDir(`{h.f.main}/.cache/dispatch/c0095`)
 				fs.writeFile(
@@ -574,7 +581,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			end
 			-- code review 005 F1: main moves while the PRs wait. All are cut first, then main readies R0041 (with its
 			-- member c0094) and adds a raft R0060 to pickman, and gets a spend row on c0092
-			local r41 = "pickman/.tracker/rafts/R0041"
+			local r41 = ".trackers/pickman/rafts/R0041"
 			local cut: { { n: number, sha: string, refused: boolean } } = {
 				-- a retitle of the backlog raft main now readies
 				{
@@ -596,7 +603,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 						86,
 						with({
 							[`{r41}/R0041.md`] = "---\nid: R0041\nslug: a-raft\ntitle: a backlog raft\nissues: []\n---\n",
-							["pickman/.tracker/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0096, c0091, c0094]\n---\n",
+							[".trackers/pickman/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0096, c0091, c0094]\n---\n",
 							[c0094] = (string.gsub(onMain(c0094), "\nraft: R0041\n", "\nraft: R0050\n")),
 						})
 					),
@@ -606,7 +613,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				{
 					n = 81,
 					sha = fakecli.pullRequest(h, 81, {
-						["z-nile/.tracker/rafts/R0060/R0060.md"] = "---\nid: R0060\nslug: a-raft\ntitle: x\nissues: []\n---\n",
+						[".trackers/z-nile/rafts/R0060/R0060.md"] = "---\nid: R0060\nslug: a-raft\ntitle: x\nissues: []\n---\n",
 					}),
 					refused = true,
 				},
@@ -614,8 +621,8 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				{
 					n = 87,
 					sha = fakecli.pullRequest(h, 87, {
-						["pickman/.tracker/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0091]\n---\n",
-						["pickman/.tracker/issues/c0091/c0091.md"] = own["pickman/.tracker/issues/c0091/c0091.md"],
+						[".trackers/pickman/rafts/R0050/R0050.md"] = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0091]\n---\n",
+						[".trackers/pickman/issues/c0091/c0091.md"] = own[".trackers/pickman/issues/c0091/c0091.md"],
 					}),
 					refused = false,
 				},
@@ -623,12 +630,12 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				{ n = 93, sha = fakecli.pullRequest(h, 93, own), refused = true },
 			}
 			fakecli.advanceMain(h, {
-				["pickman/.tracker/rafts/R0060/R0060.md"] = "---\nid: R0060\nslug: a-raft\ntitle: y\nissues: []\n---\n",
-				["pickman/.tracker/issues/c0092/spend.md"] = "| c0092 | prep | 1 |\n",
+				[".trackers/pickman/rafts/R0060/R0060.md"] = "---\nid: R0060\nslug: a-raft\ntitle: y\nissues: []\n---\n",
+				[".trackers/pickman/issues/c0092/spend.md"] = "| c0092 | prep | 1 |\n",
 				[c0096] = onMain(c0096) .. "\nre-claimed on main\n",
 			}, {
-				[r41] = "pickman/.tracker/rafts/active/R0041",
-				["pickman/.tracker/issues/c0094"] = "pickman/.tracker/issues/active/c0094",
+				[r41] = ".trackers/pickman/rafts/active/R0041",
+				[".trackers/pickman/issues/c0094"] = ".trackers/pickman/issues/active/c0094",
 			})
 			for _, c in cut do
 				fakecli.clear(h)
@@ -648,12 +655,12 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			-- item the PR carries on main just before it squashes, as a main that moves under the merge does
 			local raftDoc = "---\nid: R0050\nslug: a-raft\ntitle: a raft\nissues: [c0091]\n---\n"
 			local sha96 = fakecli.pullRequest(h, 96, {
-				["pickman/.tracker/rafts/R0050/R0050.md"] = raftDoc,
-				["pickman/.tracker/issues/c0091/c0091.md"] = own["pickman/.tracker/issues/c0091/c0091.md"],
+				[".trackers/pickman/rafts/R0050/R0050.md"] = raftDoc,
+				[".trackers/pickman/issues/c0091/c0091.md"] = own[".trackers/pickman/issues/c0091/c0091.md"],
 			})
 			fakecli.clear(h)
 			fs.writeFile(`{h.fakes}/pr-raft-c0096.json`, prJson(96, sha96))
-			fs.writeFile(`{h.fakes}/race-96`, "pickman/.tracker/issues/c0091/spend.md")
+			fs.writeFile(`{h.fakes}/race-96`, ".trackers/pickman/issues/c0091/spend.md")
 			local late = zn({ "dispatch", "c0096" })
 			if late.code ~= 5 or not has(late.stdout, "not the main it was judged against") then
 				error(
@@ -675,12 +682,12 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				.toBe(false)
 			-- a commit over a bystander while the merge lands is no reason to stop (PR #98)
 			local sha98 = fakecli.pullRequest(h, 98, {
-				["pickman/.tracker/rafts/R0050/R0050.md"] = raftDoc,
-				["pickman/.tracker/issues/c0091/c0091.md"] = own["pickman/.tracker/issues/c0091/c0091.md"],
+				[".trackers/pickman/rafts/R0050/R0050.md"] = raftDoc,
+				[".trackers/pickman/issues/c0091/c0091.md"] = own[".trackers/pickman/issues/c0091/c0091.md"],
 			})
 			fakecli.clear(h)
 			fs.writeFile(`{h.fakes}/pr-raft-c0096.json`, prJson(98, sha98))
-			fs.writeFile(`{h.fakes}/race-98`, "pickman/.tracker/issues/c0092/spend.md")
+			fs.writeFile(`{h.fakes}/race-98`, ".trackers/pickman/issues/c0092/spend.md")
 			fs.removeFile(`{h.f.main}/.cache/dispatch/c0096/state.json`)
 			local bystander = zn({ "dispatch", "c0096" })
 			t.expect(has(fakecli.log(h), "realgh pr merge 98 ")).toBe(true)
@@ -689,8 +696,8 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			end
 			-- a merge whose commit GitHub cannot name is a stop too: nothing was compared
 			local sha97 = fakecli.pullRequest(h, 97, {
-				["pickman/.tracker/rafts/R0050/R0050.md"] = raftDoc,
-				["pickman/.tracker/issues/c0091/c0091.md"] = own["pickman/.tracker/issues/c0091/c0091.md"],
+				[".trackers/pickman/rafts/R0050/R0050.md"] = raftDoc,
+				[".trackers/pickman/issues/c0091/c0091.md"] = own[".trackers/pickman/issues/c0091/c0091.md"],
 			})
 			fakecli.clear(h)
 			fs.writeFile(`{h.fakes}/pr-raft-c0096.json`, prJson(97, sha97))
@@ -707,13 +714,13 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 				)
 			end
 			-- the prep gate compares too (code review 009 F3): a prep PR's merge with a commit over its own issue
-			local c0095doc = "pickman/.tracker/issues/c0095/c0095.md"
+			local c0095doc = ".trackers/pickman/issues/c0095/c0095.md"
 			local sha99 = fakecli.pullRequest(h, 99, {
 				[c0095doc] = fixture.git(h.f.origin, { "show", `main:{c0095doc}` }) .. "\nmore design\n",
 			})
 			fakecli.clear(h)
 			fs.writeFile(`{h.fakes}/pr-prep-prep-thing.json`, prJson(99, sha99))
-			fs.writeFile(`{h.fakes}/race-99`, "pickman/.tracker/issues/c0095/spend.md")
+			fs.writeFile(`{h.fakes}/race-99`, ".trackers/pickman/issues/c0095/spend.md")
 			local prepLate = zn({ "dispatch", "c0095" })
 			if prepLate.code ~= 5 or not has(prepLate.stdout, "not the main it was judged against") then
 				error(`PR #99: exit {prepLate.code}, wanted 5\n{prepLate.stdout}{prepLate.stderr}`)

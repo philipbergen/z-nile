@@ -13,8 +13,8 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 local watchcmd = require("@znile/engine/watchcmd")
 
-local ISSUES = "pickman/.tracker/issues"
-local RAFTS = "pickman/.tracker/rafts"
+local ISSUES = ".trackers/pickman/issues"
+local RAFTS = ".trackers/pickman/rafts"
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
 local REASON = "moot: superseded"
@@ -81,8 +81,8 @@ end
 return t.spec("c0278 readers of a closed issue", function(it)
 	it("sets up issues, a raft, a rafting and a design worktree, and closes two issues", function()
 		local seed: { [string]: string } = {
-			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/*/.tracker/rafts/active/*/prompt.md\n",
-			["pickman/.tracker/architecture.md"] = "# Architecture\n",
+			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n/.trackers/*/rafts/active/*/prompt.md\n",
+			["pickman/architecture.md"] = "# Architecture\n",
 			[`{ISSUES}/c0510/c0510.md`] = issue("c0510", "new-amber-otter-lynx", "draft"),
 			[`{ISSUES}/c0520/c0520.md`] = issue("c0520", "prepared-amber-otter-lynx", "ready"),
 			[`{ISSUES}/c0525/c0525.md`] = issue("c0525", "prepared-amber-otter-lynx", "ready"),
@@ -182,7 +182,7 @@ return t.spec("c0278 readers of a closed issue", function(it)
 		local facts: dispatch.Facts = {
 			id = "c0510",
 			folder = `{ISSUES}/c0510`,
-			root = "pickman/.tracker",
+			root = ".trackers/pickman",
 			kind = "issue",
 			where = "backlog",
 			status = "closed",
@@ -208,19 +208,19 @@ return t.spec("c0278 readers of a closed issue", function(it)
 		local open = "---\nid: d0510\nslug: slow-tier-red\nstatus: new-amber-otter-lynx\n---\n"
 		local closed =
 			"---\nid: d0510\nslug: slow-tier-red\nstatus: closed-amber-otter-lynx\nwont_do: moot\n---\n"
-		t.expect(watchcmd.isOpenDefect("z-nile/.tracker/issues/d0510/d0510.md", open)).toBe(true)
-		t.expect(watchcmd.isOpenDefect("z-nile/.tracker/issues/d0510/d0510.md", closed)).toBe(false)
-		t.expect(watchcmd.isOpenDefect("z-nile/.tracker/issues/done/d0510/d0510.md", open)).toBe(false)
-		t.expect(watchcmd.isOpenDefect("z-nile/.tracker/rafts/retired/R0510/R0510.md", open)).toBe(false)
+		t.expect(watchcmd.isOpenDefect(".trackers/z-nile/issues/d0510/d0510.md", open)).toBe(true)
+		t.expect(watchcmd.isOpenDefect(".trackers/z-nile/issues/d0510/d0510.md", closed)).toBe(false)
+		t.expect(watchcmd.isOpenDefect(".trackers/z-nile/issues/done/d0510/d0510.md", open)).toBe(false)
+		t.expect(watchcmd.isOpenDefect(".trackers/z-nile/rafts/retired/R0510/R0510.md", open)).toBe(false)
 	end)
 
 	it(
 		"watch-net files a new slow-tier-red defect when the open one is closed, and says already open when it is not",
 		function()
 			local NEXT = "issue 1 fixture\nraft 1 fixture\n"
-			local DEFECT = "z-nile/.tracker/issues/d0500/d0500.md"
+			local DEFECT = ".trackers/z-nile/issues/d0500/d0500.md"
 			local w = trackerfix.new("c0278-watch", {
-				["z-nile/next"] = NEXT,
+				[".trackers/next"] = NEXT,
 				[DEFECT] = "---\nid: d0500\ntype: defect\ntitle: Slow tier red\nslug: slow-tier-red\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-11-15\nsize: 50\nstatus: closed-amber-otter-lynx\nwont_do: moot\n---\n\n# d0500\n",
 			})
 			local function commit(path: string, text: string, msg: string)
@@ -235,7 +235,11 @@ return t.spec("c0278 readers of a closed issue", function(it)
 				'#!/usr/bin/env bash\ncase " $* " in\n*" --slow "*) echo "FAIL pickman/tests/unit/miss.spec.luau :: holds"; exit 1 ;;\nesac\nexit 0\n',
 				"stub the suite"
 			)
-			commit("z-nile/watch-passed", fixture.git(w.main, { "rev-parse", "HEAD" }) .. "\n", "passed here")
+			commit(
+				".trackers/watch-passed",
+				fixture.git(w.main, { "rev-parse", "HEAD" }) .. "\n",
+				"passed here"
+			)
 			fs.writeDir(`{w.main}/pickman/src`)
 			commit("pickman/src/More.luau", "return {}\n", "a source since the last pass")
 			fixture.git(w.main, { "push", "-q", "origin", "HEAD:main" })

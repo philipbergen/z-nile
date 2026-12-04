@@ -161,7 +161,7 @@ return t.spec("f0146 the gamepad's adapters and documents", function(it)
 	it(
 		"game-design.md's Platforms row includes gamepad and states the map; architecture.md declares Pad",
 		function()
-			local design = fs.readFile(".tracker/game-design.md")
+			local design = fs.readFile("game-design.md")
 			for _, phrase in
 				{
 					"| Platforms | Desktop (keyboard and mouse), mobile (touch) and gamepad: every input produces the same intents, and every feature supports keyboard, console and touch",
@@ -178,7 +178,7 @@ return t.spec("f0146 the gamepad's adapters and documents", function(it)
 				end
 			end
 			t.expect(has(design, "Gamepad isn't planned")).toBe(false)
-			local arch = fs.readFile(".tracker/architecture.md")
+			local arch = fs.readFile("architecture.md")
 			local deps = "\n" .. (string.match(arch, "```deps\n(.-)```") or "")
 			t.expect(has(deps, "\nPad -> View\n")).toBe(true)
 			t.expect(has(deps, "\nPad -> Movement\n")).toBe(true)

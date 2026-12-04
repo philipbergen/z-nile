@@ -26,7 +26,7 @@ local function raft(id: string, over: { [string]: any }?): work.RaftFact
 		finalReview = "none",
 		trace = false,
 		traceOk = false,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 	}
 	for k, v in (over or {}) :: { [string]: any } do
 		(r :: any)[k] = v
@@ -37,7 +37,7 @@ end
 local function issue(id: string, over: { [string]: any }?): work.IssueFact
 	local i: work.IssueFact = {
 		id = id,
-		root = "z-nile/.tracker",
+		root = ".trackers/z-nile",
 		status = "new",
 		raft = "",
 		designReady = false,
@@ -283,7 +283,7 @@ return t.spec("f0420: a named raft is walked", function(it)
 		local q = raft("R0100", { questions = true, issues = { "c0100" } })
 		local d = decide({ q }, { prepared("c0100", { raft = "R0100" }) }, "R0100")
 		t.expect(d.action).toBe("end")
-		t.expect(has(d.why, "\nz-nile/.tracker/rafts/R0100/questions.md # answer each question in it\n"))
+		t.expect(has(d.why, "\n.trackers/z-nile/rafts/R0100/questions.md # answer each question in it\n"))
 			.toBe(true)
 		local done = raft("R0100", { where = "done" })
 		t.expect(decide({ done }, {}, "R0100").action).toBe("end")
@@ -305,7 +305,7 @@ return t.spec("f0420: a named raft is walked", function(it)
 			prepared("c0100", { raft = "R0100", deps = { "c0090" } }),
 		}, "R0100")
 		t.expect(owed.action).toBe("wait")
-		t.expect(has(owed.why, "\nz-nile/.tracker/rafts/R0090/questions.md # answer each question in it\n"))
+		t.expect(has(owed.why, "\n.trackers/z-nile/rafts/R0090/questions.md # answer each question in it\n"))
 			.toBe(true)
 	end)
 
@@ -390,7 +390,7 @@ return t.spec("f0420: a named raft is walked", function(it)
 		t.expect(
 			has(
 				d.why,
-				"z-nile/.tracker/issues/c0090/c0090.md # the last unit this session gave back was given back twice (the walk last offered c0090); look at its questions or design"
+				".trackers/z-nile/issues/c0090/c0090.md # the last unit this session gave back was given back twice (the walk last offered c0090); look at its questions or design"
 			)
 		).toBe(true)
 		-- the caller names the unit it gave back: that unit is the one listed
@@ -404,7 +404,7 @@ return t.spec("f0420: a named raft is walked", function(it)
 		t.expect(
 			has(
 				named.why,
-				"\nz-nile/.tracker/rafts/R0100/R0100.md # was given back twice: R0100; look at its questions or design\n"
+				"\n.trackers/z-nile/rafts/R0100/R0100.md # was given back twice: R0100; look at its questions or design\n"
 			)
 		).toBe(true)
 		local once = work.decide({

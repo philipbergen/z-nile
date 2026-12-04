@@ -23,8 +23,10 @@ local PATTERN = "%." .. "cache/([%w_%-]+)" -- built by concatenation so this fil
 -- f0424 (an override): `.cache/bin` is not a fixture but where a checkout keeps its built live daemon; live-autostart and
 -- live-runner-build name it only inside their own fixtures' checkouts (`<fixture>/.cache/bin/znlive`), so two of them never
 -- share a directory
+-- f0480 / c0489 (an override): `.cache/zn` is the zn wrapper's own extracted-tool cache under a fixture's `HOME`
+-- (`<fixture>/home/.cache/zn`), so f0480 specs never share a directory across fixtures
 local SHARED_BY_DESIGN: { [string]: boolean } =
-	{ sim = true, ["tests-run"] = true, dispatch = true, ["watch-net"] = true, bin = true }
+	{ sim = true, ["tests-run"] = true, dispatch = true, ["watch-net"] = true, bin = true, zn = true }
 
 -- returns "<dir> used by <fileA>, <fileB>" lines, sorted, for every non-exempt dir used by 2+ files
 local function sharedDirs(texts: { [string]: string }): { string }

@@ -60,7 +60,7 @@ return t.spec("c0120 a check.sh fences every home's .cache", function(it)
 		fs.writeDir(repo)
 		engine.copy(root, repo)
 		engine.roots(repo)
-		for _, item in { "pickman/.tracker/issues/f0001", "z-nile/.tracker/issues/c0001" } do
+		for _, item in { ".trackers/pickman/issues/f0001", ".trackers/z-nile/issues/c0001" } do
 			fs.writeDir(`{repo}/{item}`)
 			fs.writeFile(`{repo}/{item}/check.sh`, CHECK)
 		end
@@ -77,7 +77,7 @@ return t.spec("c0120 a check.sh fences every home's .cache", function(it)
 		it(
 			`each check.sh, from the root and from each home, finds no repository in any home's .cache ({jail})`,
 			function()
-				for _, item in { "pickman/.tracker/issues/f0001", "z-nile/.tracker/issues/c0001" } do
+				for _, item in { ".trackers/pickman/issues/f0001", ".trackers/z-nile/issues/c0001" } do
 					for _, from in { "", "pickman", "z-nile" } do
 						-- a fresh checkout: no sentinel in any home yet
 						for _, h in { "pickman", "z-nile" } do
@@ -122,7 +122,7 @@ return t.spec("c0120 a check.sh fences every home's .cache", function(it)
 			fs.removeDir(`{repo}/z-nile/.cache`)
 		end
 		t.expect(process.exec("ln", { "-s", away, `{repo}/z-nile/.cache` }).ok).toBe(true)
-		local ok, out = sh(repo, { `{repo}/pickman/.tracker/issues/f0001/check.sh` }, "sandbox-exec")
+		local ok, out = sh(repo, { `{repo}/.trackers/pickman/issues/f0001/check.sh` }, "sandbox-exec")
 		fs.removeFile(`{repo}/z-nile/.cache`)
 		t.expect(ok).toBe(false)
 		t.expect(string.find(out, "z-nile/.cache is not a plain folder", 1, true) ~= nil).toBe(true)

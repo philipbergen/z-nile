@@ -70,35 +70,40 @@ return t.spec("a raft lands as a stack of layers", function(it)
 	it("sets up three readied rafts behind a local github-shaped origin", function()
 		local seed: { [string]: string } = {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = fs.readFile(`{TOP}/pickman/.tracker/architecture.md`),
-			["pickman/.tracker/rafts/R0010/R0010.md"] = raftDoc(
+			["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+			[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc(
 				"R0010",
 				"stack",
 				"c0010, c0020",
 				"c0010\nc0020"
 			),
-			["pickman/.tracker/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010", ""),
-			["pickman/.tracker/issues/c0020/c0020.md"] = issue("c0020", "beta", "R0010", ""),
-			["pickman/.tracker/rafts/R0020/R0020.md"] = raftDoc("R0020", "one", "c0030", "c0030"),
-			["pickman/.tracker/issues/c0030/c0030.md"] = issue("c0030", "gamma", "R0020", ""),
-			["pickman/.tracker/rafts/R0030/R0030.md"] = raftDoc("R0030", "drift", "c0040", "c0040"),
-			["pickman/.tracker/issues/c0040/c0040.md"] = issue("c0040", "delta", "R0030", "## Design\none\n"),
+			[".trackers/pickman/issues/c0010/c0010.md"] = issue("c0010", "alpha", "R0010", ""),
+			[".trackers/pickman/issues/c0020/c0020.md"] = issue("c0020", "beta", "R0010", ""),
+			[".trackers/pickman/rafts/R0020/R0020.md"] = raftDoc("R0020", "one", "c0030", "c0030"),
+			[".trackers/pickman/issues/c0030/c0030.md"] = issue("c0030", "gamma", "R0020", ""),
+			[".trackers/pickman/rafts/R0030/R0030.md"] = raftDoc("R0030", "drift", "c0040", "c0040"),
+			[".trackers/pickman/issues/c0040/c0040.md"] = issue(
+				"c0040",
+				"delta",
+				"R0030",
+				"## Design\none\n"
+			),
 		}
 		for _, dir in
 			{
-				"pickman/.tracker/rafts/R0010",
-				"pickman/.tracker/issues/c0010",
-				"pickman/.tracker/issues/c0020",
-				"pickman/.tracker/rafts/R0020",
-				"pickman/.tracker/issues/c0030",
-				"pickman/.tracker/rafts/R0030",
-				"pickman/.tracker/issues/c0040",
+				".trackers/pickman/rafts/R0010",
+				".trackers/pickman/issues/c0010",
+				".trackers/pickman/issues/c0020",
+				".trackers/pickman/rafts/R0020",
+				".trackers/pickman/issues/c0030",
+				".trackers/pickman/rafts/R0030",
+				".trackers/pickman/issues/c0040",
 			}
 		do
 			seed[`{dir}/check.sh`] = CHECK
 		end
-		seed["pickman/.tracker/issues/c0010/acceptance/.gitkeep"] = ""
-		seed["pickman/.tracker/issues/c0020/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0010/acceptance/.gitkeep"] = ""
+		seed[".trackers/pickman/issues/c0020/acceptance/.gitkeep"] = ""
 		f = trackerfix.new("stack-land-github.com", seed)
 		bin, log, proof = `{f.base}/bin`, `{f.base}/gh.log`, `{f.base}/proof.txt`
 		fs.writeDir(bin)
@@ -138,7 +143,7 @@ return t.spec("a raft lands as a stack of layers", function(it)
 		write(wt, "pickman/tests/unit/c0010-layer.spec.luau", "--!strict\nreturn nil\n")
 		write(
 			wt,
-			"pickman/.tracker/rafts/active/R0010/final-review-001.md",
+			".trackers/pickman/rafts/active/R0010/final-review-001.md",
 			"# Final Review 001\n\nVerdict: approve\n"
 		)
 		git(wt, { "add", "-A" })
@@ -151,7 +156,7 @@ return t.spec("a raft lands as a stack of layers", function(it)
 		t.expect(git(wt, { "rev-parse", "refs/zn/pushed/R0010/1/c0010" }))
 			.toBe(git(wt, { "rev-parse", "origin/R0010/1/c0010" }))
 		t.expect(git(wt, { "rev-list", "--count", "origin/main..HEAD" })).toBe("1")
-		local watch1 = fs.readFile(`{wt}/pickman/.tracker/issues/active/c0010/acceptance/watch.txt`)
+		local watch1 = fs.readFile(`{wt}/.trackers/pickman/issues/active/c0010/acceptance/watch.txt`)
 		t.expect(has(watch1, "pickman/src/alpha.luau")).toBe(true)
 		t.expect(has(watch1, "pickman/src/beta.luau")).toBe(false)
 		t.expect(fs.readFile(`{wt}/pickman/tests/unit/c0010-layer.watch.txt`)).toBe(watch1)
@@ -167,7 +172,7 @@ return t.spec("a raft lands as a stack of layers", function(it)
 		git(wt, { "commit", "-qm", "c0020 work" })
 		zn(wt, { "finish", "c0020" })
 		t.expect(git(wt, { "log", "-1", "--format=%s" })).toBe("c0020: beta")
-		local watch2 = fs.readFile(`{wt}/pickman/.tracker/issues/active/c0020/acceptance/watch.txt`)
+		local watch2 = fs.readFile(`{wt}/.trackers/pickman/issues/active/c0020/acceptance/watch.txt`)
 		t.expect(watch2).toBe("pickman/src/beta.luau\npickman/src/shared.luau\n")
 		t.expect(has(watch2, "pickman/src/alpha.luau")).toBe(false)
 
@@ -289,16 +294,16 @@ return t.spec("a raft lands as a stack of layers", function(it)
 		zn(wtBad, { "start", "R0030" })
 		write(
 			wtBad,
-			"pickman/.tracker/rafts/active/R0030/final-review-001.md",
+			".trackers/pickman/rafts/active/R0030/final-review-001.md",
 			"# Final Review 001\n\nVerdict: approve\n"
 		)
 		write(wtBad, "pickman/src/delta.luau", "delta\n")
 		git(wtBad, { "add", "-A" })
 		git(wtBad, { "commit", "-qm", "c0040 work" })
 		zn(wtBad, { "finish", "c0040" })
-		local doc = fs.readFile(`{wtBad}/pickman/.tracker/issues/active/c0040/c0040.md`)
+		local doc = fs.readFile(`{wtBad}/.trackers/pickman/issues/active/c0040/c0040.md`)
 		fs.writeFile(
-			`{wtBad}/pickman/.tracker/issues/active/c0040/c0040.md`,
+			`{wtBad}/.trackers/pickman/issues/active/c0040/c0040.md`,
 			(string.gsub(doc, "\none\n", "\ntwo\n"))
 		)
 		git(wtBad, { "add", "-A" })
@@ -324,7 +329,7 @@ return t.spec("a raft lands as a stack of layers", function(it)
 		t.expect(subjects)
 			.toBe("R0010: bind c0010, c0020\nR0010: final-review-001\nc0020: beta\nc0010: alpha")
 		t.expect(has(bind, "Verdict: approve")).toBe(true)
-		t.expect(has(bind, "Trace: pickman/.tracker/rafts/done/R0010/trace.md")).toBe(true)
+		t.expect(has(bind, "Trace: .trackers/pickman/rafts/done/R0010/trace.md")).toBe(true)
 		t.expect(git(f.main, { "rev-parse", "origin/main^2" }) ~= "").toBe(true)
 		fs.writeFile(
 			proof,
@@ -337,7 +342,7 @@ return t.spec("a raft lands as a stack of layers", function(it)
 		write(wtOne, "pickman/src/gamma.luau", "gamma\n")
 		write(
 			wtOne,
-			"pickman/.tracker/rafts/active/R0020/review-001.md",
+			".trackers/pickman/rafts/active/R0020/review-001.md",
 			"# Review 001\n\nVerdict: approve\n"
 		)
 		git(wtOne, { "add", "-A" })

@@ -162,7 +162,7 @@ return t.spec("f0205 place", function(it)
 	end)
 
 	it("portal's architecture map names Carousel and Card", function()
-		local md = fs.readFile(".tracker/architecture.md")
+		local md = fs.readFile("architecture.md")
 		t.expect(string.find(md, "### Carousel and Card (" .. renamed.id("f0205") .. ")", 1, true) ~= nil)
 			.toBe(true)
 	end)
@@ -172,6 +172,6 @@ return t.spec("f0205 place", function(it)
 		t.expect(err).toBe(nil)
 		local key = "portal/tests/" .. "acceptance/" .. renamed.id("f0205") .. "/place.spec.luau"
 		local list = (inputs :: any)[key] or {}
-		t.expect(table.find(list, "portal/.tracker/architecture.md") ~= nil).toBe(true)
+		t.expect(table.find(list, "portal/architecture.md") ~= nil).toBe(true)
 	end)
 end)

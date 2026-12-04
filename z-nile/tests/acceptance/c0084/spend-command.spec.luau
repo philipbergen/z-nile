@@ -143,13 +143,10 @@ return t.spec("tracker spend", function(it)
 		fs.writeDir(`{seed}/pickman/.tracker`)
 		engine.copy(root, seed) -- c0114 override: ./zn, scripts/ and z-nile/ (the engine, the gate, the templates)
 		-- c0120 override: the checkout keeps pickman's architecture.md in pickman/.tracker, the fixtures' pickman root too
-		process.exec(
-			"cp",
-			{ `{root}/pickman/.tracker/architecture.md`, `{seed}/pickman/.tracker/architecture.md` }
-		) -- ready's prompt
+		process.exec("cp", { `{root}/pickman/architecture.md`, `{seed}/pickman/architecture.md` }) -- ready's prompt
 		for _, d in { "issues/active", "issues/done", "rafts/active", "rafts/done" } do
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			write(`{seed}/pickman/.tracker/{d}/.gitkeep`, "")
+			write(`{seed}/.trackers/pickman/{d}/.gitkeep`, "")
 		end
 		git(seed, { "add", "-A" })
 		git(seed, { "commit", "-q", "-m", "seed" })
@@ -174,7 +171,7 @@ return t.spec("tracker spend", function(it)
 		) :: string
 		t.expect(a ~= b).toBe(true)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(has(git(origin, { "show", `main:pickman/.tracker/rafts/{raft}/{raft}.md` }), a)).toBe(true)
+		t.expect(has(git(origin, { "show", `main:.trackers/pickman/rafts/{raft}/{raft}.md` }), a)).toBe(true)
 	end)
 
 	it("commits one capture row on the branch and pushes nothing to origin/main", function()
@@ -194,9 +191,9 @@ return t.spec("tracker spend", function(it)
 		t.expect(has(out, a)).toBe(true)
 		t.expect(tip()).toBe(before)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(string.find(branchChanged(head), `pickman/.tracker/issues/{a}/spend.d/`, 1, true) ~= nil)
+		t.expect(string.find(branchChanged(head), `.trackers/pickman/issues/{a}/spend.d/`, 1, true) ~= nil)
 			.toBe(true)
-		local l = onBranch(`pickman/.tracker/issues/{a}/spend.md`)
+		local l = onBranch(`.trackers/pickman/issues/{a}/spend.md`)
 		t.expect(#l.rows).toBe(1)
 		t.expect(l.id).toBe(a)
 		t.expect(l.rows[1].phase).toBe("capture")
@@ -212,7 +209,7 @@ return t.spec("tracker spend", function(it)
 		t.expect((parsed :: { any })[1].phase).toBe("capture")
 		t.expect(git(prep, { "rev-parse", "HEAD" }) ~= head).toBe(true)
 		t.expect(git(prep, { "status", "--porcelain" })).toBe("")
-		t.expect(fs.isDir(`{prep}/pickman/.tracker/issues/{a}/spend.d`)).toBe(true)
+		t.expect(fs.isDir(`{prep}/.trackers/pickman/issues/{a}/spend.d`)).toBe(true)
 	end)
 
 	it("splits a raft's row over its members in one commit: minutes near, tokens exactly", function()
@@ -231,11 +228,11 @@ return t.spec("tracker spend", function(it)
 		})
 		t.expect(tip()).toBe(before)
 		local changed = branchChanged(head)
-		t.expect(string.find(changed, `pickman/.tracker/issues/{a}/spend.d/`, 1, true) ~= nil).toBe(true)
-		t.expect(string.find(changed, `pickman/.tracker/issues/{b}/spend.d/`, 1, true) ~= nil).toBe(true)
+		t.expect(string.find(changed, `.trackers/pickman/issues/{a}/spend.d/`, 1, true) ~= nil).toBe(true)
+		t.expect(string.find(changed, `.trackers/pickman/issues/{b}/spend.d/`, 1, true) ~= nil).toBe(true)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 		local ra, rb =
-			last(`pickman/.tracker/issues/{a}/spend.md`), last(`pickman/.tracker/issues/{b}/spend.md`)
+			last(`.trackers/pickman/issues/{a}/spend.md`), last(`.trackers/pickman/issues/{b}/spend.md`)
 		t.expect(ra.phase).toBe("design-review")
 		t.expect(rb.phase).toBe("design-review")
 		t.expect(ra.minutes + rb.minutes).toBe(0) -- typed minutes are not stored
@@ -243,7 +240,7 @@ return t.spec("tracker spend", function(it)
 		t.expect(rb.tokens).toBe(nil)
 		t.expect(ra.added + rb.added).toBe(0)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(#onBranch(`pickman/.tracker/issues/{a}/spend.md`).rows).toBe(2) -- the capture row is kept
+		t.expect(#onBranch(`.trackers/pickman/issues/{a}/spend.md`).rows).toBe(2) -- the capture row is kept
 	end)
 
 	it(
@@ -251,12 +248,12 @@ return t.spec("tracker spend", function(it)
 		function()
 			trOk(prep, { "sync" })
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			write(`{prep}/pickman/.tracker/issues/{a}/acceptance/x.spec.luau`, "1\n2\n3\n4\n5\n6\n")
-			write(`{prep}/pickman/.tracker/issues/{b}/experiments/e1.sh`, "echo 1\necho 2\n")
-			local rc = `{prep}/pickman/.tracker/rafts/{raft}/check.sh`
+			write(`{prep}/.trackers/pickman/issues/{a}/acceptance/x.spec.luau`, "1\n2\n3\n4\n5\n6\n")
+			write(`{prep}/.trackers/pickman/issues/{b}/experiments/e1.sh`, "echo 1\necho 2\n")
+			local rc = `{prep}/.trackers/pickman/rafts/{raft}/check.sh`
 			fs.writeFile(rc, fs.readFile(rc) .. "# one\n# two\n")
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			local doc = `{prep}/pickman/.tracker/issues/{a}/{a}.md`
+			local doc = `{prep}/.trackers/pickman/issues/{a}/{a}.md`
 			fs.writeFile(doc, fs.readFile(doc) .. "\nDesign text that is not counted.\nMore.\n")
 			write(`{prep}/notes.txt`, "a\nb\nc\nd\ne\n")
 			git(prep, { "add", "-A" })
@@ -264,7 +261,7 @@ return t.spec("tracker spend", function(it)
 			trOk(prep, { "spend", raft, "--phase", "prep", "--time", "10" })
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 			local ra, rb =
-				last(`pickman/.tracker/issues/{a}/spend.md`), last(`pickman/.tracker/issues/{b}/spend.md`)
+				last(`.trackers/pickman/issues/{a}/spend.md`), last(`.trackers/pickman/issues/{b}/spend.md`)
 			t.expect(ra.phase).toBe("prep")
 			t.expect(ra.added).toBe(7) -- six spec lines and half of the raft's two check.sh lines
 			t.expect(rb.added).toBe(3) -- two experiment lines and the other half
@@ -273,7 +270,7 @@ return t.spec("tracker spend", function(it)
 			-- any other phase records no lines, whatever the branch wrote
 			trOk(prep, { "spend", b, "--phase", "design-review", "--time", "1" })
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			t.expect(last(`pickman/.tracker/issues/{b}/spend.md`).added).toBe(0)
+			t.expect(last(`.trackers/pickman/issues/{b}/spend.md`).added).toBe(0)
 		end
 	)
 
@@ -286,7 +283,7 @@ return t.spec("tracker spend", function(it)
 		git(other, { "push", "-q", "origin", "HEAD:main" })
 		trOk(prep, { "spend", a, "--phase", "prep", "--time", "2" })
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(last(`pickman/.tracker/issues/{a}/spend.md`).added).toBe(6) -- its own spec lines; the raft's check.sh is not its
+		t.expect(last(`.trackers/pickman/issues/{a}/spend.md`).added).toBe(6) -- its own spec lines; the raft's check.sh is not its
 	end)
 
 	it("refuses bad input and the main checkout, and pushes nothing", function()
@@ -332,14 +329,14 @@ return t.spec("tracker spend", function(it)
 		function()
 			git(other, { "pull", "-q", "origin", "main" })
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			git(other, { "mv", `pickman/.tracker/issues/{b}`, `pickman/.tracker/issues/active/{b}` })
-			local bdoc = `{other}/pickman/.tracker/issues/active/{b}/{b}.md`
+			git(other, { "mv", `.trackers/pickman/issues/{b}`, `.trackers/pickman/issues/active/{b}` })
+			local bdoc = `{other}/.trackers/pickman/issues/active/{b}/{b}.md`
 			fs.writeFile(
 				bdoc,
 				(string.gsub(fs.readFile(bdoc), "\nstatus: [^\n]*", "\nstatus: active-red-fox-kite"))
 			)
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			local adoc = `{other}/pickman/.tracker/issues/{a}/{a}.md`
+			local adoc = `{other}/.trackers/pickman/issues/{a}/{a}.md`
 			fs.writeFile(
 				adoc,
 				(string.gsub(fs.readFile(adoc), "\nstatus: [^\n]*", "\nstatus: active-blue-owl-reef"))
@@ -373,7 +370,7 @@ return t.spec("tracker spend", function(it)
 		) :: string
 		git(other, { "pull", "-q", "origin", "main" })
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		git(other, { "mv", `pickman/.tracker/issues/{g}`, `pickman/.tracker/issues/done/{g}` })
+		git(other, { "mv", `.trackers/pickman/issues/{g}`, `.trackers/pickman/issues/done/{g}` })
 		git(other, { "commit", "-q", "-m", "gamma done" })
 		git(other, { "push", "-q", "origin", "HEAD:main" })
 		trOk(prep, { "sync" })
@@ -382,10 +379,10 @@ return t.spec("tracker spend", function(it)
 		t.expect(tip()).toBe(before)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 		t.expect(
-			string.find(branchChanged(head), `pickman/.tracker/issues/done/{g}/spend.d/`, 1, true) ~= nil
+			string.find(branchChanged(head), `.trackers/pickman/issues/done/{g}/spend.d/`, 1, true) ~= nil
 		)
 			.toBe(true)
-		t.expect(last(`pickman/.tracker/issues/done/{g}/spend.md`).phase).toBe("deliver")
+		t.expect(last(`.trackers/pickman/issues/done/{g}/spend.md`).phase).toBe("deliver")
 	end)
 
 	it("keeps an existing ledger's rows and title, reading seven-cell rows as build", function()
@@ -402,7 +399,7 @@ return t.spec("tracker spend", function(it)
 			.. "\n**Total:** +66 / -9 lines, 20.0 agent-minutes over 1 commits\n"
 			.. "<!-- totals: added=66 removed=9 minutes=20.0 commits=1 -->\n"
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		write(`{other}/pickman/.tracker/issues/{d}/spend.md`, old)
+		write(`{other}/.trackers/pickman/issues/{d}/spend.md`, old)
 		git(other, { "add", "-A" })
 		git(other, { "commit", "-q", "-m", "old ledger" })
 		git(other, { "push", "-q", "origin", "HEAD:main" })
@@ -411,17 +408,20 @@ return t.spec("tracker spend", function(it)
 		trOk(prep, { "spend", d, "--phase", "prep", "--time", "2" })
 		t.expect(tip()).toBe(before)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		local l = onBranch(`pickman/.tracker/issues/{d}/spend.md`)
+		local l = onBranch(`.trackers/pickman/issues/{d}/spend.md`)
 		t.expect(l.title).toBe("Delta as it was")
 		t.expect(#l.rows).toBe(2)
 		t.expect(l.rows[1].phase).toBe("build")
 		t.expect(l.rows[1].added).toBe(66)
 		t.expect(l.rows[2].phase).toBe("prep")
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		local text = git(prep, { "show", `HEAD:pickman/.tracker/issues/{d}/spend.md` }) .. "\n"
+		local text = git(prep, { "show", `HEAD:.trackers/pickman/issues/{d}/spend.md` }) .. "\n"
 		t.expect(text).toBe(old) -- the historical file is not rewritten
 		local added = string.match(
-			git(prep, { "ls-tree", "-r", "--name-only", "HEAD", "--", `pickman/.tracker/issues/{d}/spend.d` }),
+			git(
+				prep,
+				{ "ls-tree", "-r", "--name-only", "HEAD", "--", `.trackers/pickman/issues/{d}/spend.d` }
+			),
 			"[^\n]+"
 		) :: string
 		local addedRows = buffer.parseTsv(git(prep, { "show", `HEAD:{added}` }) .. "\n")
@@ -436,7 +436,7 @@ return t.spec("tracker spend", function(it)
 		t.expect(publish.allowed(`tracker/issues/{a}/acceptance/spend.md`, { "tracker" })).toBe(false)
 		git(other, { "pull", "-q", "origin", "main" })
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		local path = `pickman/.tracker/issues/{a}/spend.md`
+		local path = `.trackers/pickman/issues/{a}/spend.md`
 		write(
 			`{other}/{path}`,
 			`# Spend: {a} {a}\n\n| # | when | commit | +lines | -lines | minutes | attribution | phase | tokens |\n|---|---|---|---|---|---|---|---|---|\n| 1 | 2026-09-29 03:16 | old | 1 | 0 | 4.0 | spend | capture | |\n`
@@ -459,7 +459,7 @@ return t.spec("tracker spend", function(it)
 			return {
 				{
 					-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-					path = `pickman/.tracker/rafts/{raft}/spend.md`,
+					path = `.trackers/pickman/rafts/{raft}/spend.md`,
 					content = ledger.append(nil, raft, "x", l.rows[1]),
 				},
 			}
@@ -481,7 +481,7 @@ return t.spec("tracker spend", function(it)
 			return {
 				{
 					-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-					path = "pickman/.tracker/issues/c0987/spend.md",
+					path = ".trackers/pickman/issues/c0987/spend.md",
 					content = ledger.append(nil, "c0987", "x", l.rows[1]),
 				},
 			}
@@ -489,7 +489,7 @@ return t.spec("tracker spend", function(it)
 		t.expect(orphan.ok).toBe(false)
 		local activeLedger = publish.commit(other, function()
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			local p = `pickman/.tracker/issues/active/{b}/spend.md`
+			local p = `.trackers/pickman/issues/active/{b}/spend.md`
 			return { { path = p, content = ledger.render(b, b, { l.rows[1] }) } }
 		end, "tracker: active spend")
 		t.expect(activeLedger.ok).toBe(false)
@@ -521,25 +521,25 @@ return t.spec("tracker spend", function(it)
 			.. '/scripts/lib/ac.sh"\ncheck "AC1: fixture" true\nfinish\n'
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 		write(
-			`{other}/pickman/.tracker/rafts/R0961/R0961.md`,
+			`{other}/.trackers/pickman/rafts/R0961/R0961.md`,
 			"---\nid: R0961\ntype: chore\ntitle: Carried\nslug: carried\nsingle: false\nissues: [c0961, c0962]\n"
 				.. `design: ready\ncreated: 2026-10-06\nstatus: {PREP}\n---\n\n# R0961: Carried\n`
 		)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		write(`{other}/pickman/.tracker/rafts/R0961/check.sh`, head)
+		write(`{other}/.trackers/pickman/rafts/R0961/check.sh`, head)
 		for _, id in { "c0961", "c0962" } do
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 			write(
-				`{other}/pickman/.tracker/issues/{id}/{id}.md`,
+				`{other}/.trackers/pickman/issues/{id}/{id}.md`,
 				`---\nid: {id}\ntype: chore\ntitle: {id}\nslug: {id}\nraft: R0961\ndepends_on: []\nemergent: false\n`
 					.. `design: ready\ncreated: 2026-10-06\nstatus: {PREP}\n---\n\n# {id}\n`
 			)
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			write(`{other}/pickman/.tracker/issues/{id}/check.sh`, head)
+			write(`{other}/.trackers/pickman/issues/{id}/check.sh`, head)
 		end
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 		write(
-			`{other}/pickman/.tracker/issues/c0962/spend.md`,
+			`{other}/.trackers/pickman/issues/c0962/spend.md`,
 			"# Spend: c0962 c0962\n\n| # | when | commit | +lines | -lines | minutes | attribution |\n"
 				.. "|---|---|---|---|---|---|---|\n| 1 | 2026-09-29 03:16 | old | 3 | 0 | 2.0 | focus |\n"
 		)
@@ -547,16 +547,16 @@ return t.spec("tracker spend", function(it)
 		for _, p in
 			{
 				-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-				"pickman/.tracker/rafts/R0961/check.sh",
-				"pickman/.tracker/issues/c0961/check.sh",
-				"pickman/.tracker/issues/c0962/check.sh",
+				".trackers/pickman/rafts/R0961/check.sh",
+				".trackers/pickman/issues/c0961/check.sh",
+				".trackers/pickman/issues/c0962/check.sh",
 			}
 		do
 			git(other, { "update-index", "--chmod=+x", p })
 		end
 		-- c0961's ledger is placed on main here. `./zn spend` commits on a branch and does not publish it.
 		write(
-			`{other}/pickman/.tracker/issues/c0961/spend.md`,
+			`{other}/.trackers/pickman/issues/c0961/spend.md`,
 			"# Spend: c0961 c0961\n\n| # | when | commit | +lines | -lines | minutes | attribution |\n"
 				.. "|---|---|---|---|---|---|---|\n| 1 | 2026-09-29 03:16 | old | 1 | 0 | 1.0 | focus |\n"
 		)
@@ -567,19 +567,19 @@ return t.spec("tracker spend", function(it)
 		local before: { [string]: string } = {}
 		for _, id in { "c0961", "c0962" } do
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			before[id] = git(origin, { "show", `main:pickman/.tracker/issues/{id}/spend.md` })
+			before[id] = git(origin, { "show", `main:.trackers/pickman/issues/{id}/spend.md` })
 		end
 		git(main, { "pull", "-q", "--ff-only" })
 		trOk(main, { "ready", "R0961" }) -- R0025: readied on origin/main, members moved with every file
 		for _, id in { "c0961", "c0962" } do
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			t.expect(git(origin, { "show", `main:pickman/.tracker/issues/active/{id}/spend.md` }))
+			t.expect(git(origin, { "show", `main:.trackers/pickman/issues/active/{id}/spend.md` }))
 				.toBe(before[id])
 		end
 		trOk(main, { "stop", "R0961" })
 		for _, id in { "c0961", "c0962" } do
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			t.expect(git(origin, { "show", `main:pickman/.tracker/issues/{id}/spend.md` })).toBe(before[id])
+			t.expect(git(origin, { "show", `main:.trackers/pickman/issues/{id}/spend.md` })).toBe(before[id])
 		end
 	end)
 

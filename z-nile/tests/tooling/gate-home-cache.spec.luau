@@ -33,10 +33,10 @@ return t.spec("c0120 the gate refuses a bad home .cache", function(it)
 			engine.copy(root, dir)
 			fs.writeFile(
 				`{dir}/z-nile/projects.toml`,
-				'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-					.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+				'retired = ["tracker"]\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+					.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 			)
-			for _, rel in { "pickman/src/shared", "pickman/.tracker/issues", "z-nile/.tracker/issues" } do
+			for _, rel in { "pickman/src/shared", ".trackers/pickman/issues", ".trackers/z-nile/issues" } do
 				fs.writeDir(`{dir}/{rel}`)
 			end
 			local ok, out = plan(dir)

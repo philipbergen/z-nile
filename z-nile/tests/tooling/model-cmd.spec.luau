@@ -14,7 +14,7 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local ROOT = "pickman/.tracker"
+local ROOT = ".trackers/pickman"
 local PREPARED = "prepared-quiet-copper-falcon"
 
 local CLIS = [[

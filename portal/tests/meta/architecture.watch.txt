@@ -6,6 +6,7 @@ arcade/src/server/.gitkeep
 arcade/src/shared/Info.luau
 arcade/src/shared/Logic/.gitkeep
 arcade/stylua.toml
+arcade/tests/inputs.tsv
 arcade/tests/lib/renamed.luau
 arcade/tests/lib/t.luau
 arcade/tests/run.luau
@@ -17,6 +18,7 @@ asteroids/src/client/Main.client.luau
 asteroids/src/server/Main.server.luau
 asteroids/src/shared/Logic/.gitkeep
 asteroids/stylua.toml
+asteroids/tests/inputs.tsv
 asteroids/tests/lib/renamed.luau
 asteroids/tests/lib/t.luau
 asteroids/tests/run.luau
@@ -28,9 +30,11 @@ invaders/src/client/Main.client.luau
 invaders/src/server/Main.server.luau
 invaders/src/shared/Logic/.gitkeep
 invaders/stylua.toml
+invaders/tests/inputs.tsv
 invaders/tests/lib/renamed.luau
 invaders/tests/lib/t.luau
 invaders/tests/run.luau
+pickman/tests/inputs.tsv
 portal/.luaurc
 portal/check.sh
 portal/default.project.json
@@ -39,6 +43,7 @@ portal/src/client/Main.client.luau
 portal/src/server/Main.server.luau
 portal/src/shared/Logic/.gitkeep
 portal/stylua.toml
+portal/tests/inputs.tsv
 portal/tests/lib/renamed.luau
 portal/tests/lib/t.luau
 portal/tests/run.luau
@@ -50,6 +55,7 @@ snake/src/client/Main.client.luau
 snake/src/server/Main.server.luau
 snake/src/shared/Logic/.gitkeep
 snake/stylua.toml
+snake/tests/inputs.tsv
 snake/tests/lib/renamed.luau
 snake/tests/lib/t.luau
 snake/tests/run.luau

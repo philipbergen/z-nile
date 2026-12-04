@@ -40,6 +40,9 @@ end
 local command = table.remove(args, 1)
 
 local function collect(dir: string, out: { string })
+	if not fs.isDir(dir) then
+		return
+	end
 	for _, name in fs.readDir(dir) do
 		local path = `{dir}/{name}`
 		if fs.isDir(path) then
@@ -151,12 +154,14 @@ local function runCommand()
 		local resultsFile = `{ROOT}/{prefix}.cache/spec-results-{fence.myPid()}.json`
 		pcall(fs.writeDir, `{ROOT}/{prefix}.cache`)
 		pcall(fs.removeFile, resultsFile)
-		local argv = { "run", "tests/run", "--" }
+		local runCwd = if home == "." then ROOT else `{ROOT}/{home}`
+		local runner = if fs.isFile(`{runCwd}/tests/run.luau`) then "tests/run" else "z-nile/tests/run"
+		local argv = { "run", runner, "--" }
 		for _, f in files do
 			table.insert(argv, f)
 		end
 		local r = process.exec("lune", argv, {
-			cwd = if home == "." then ROOT else `{ROOT}/{home}`,
+			cwd = runCwd,
 			env = { PICKMAN_RESULTS = resultsFile },
 			stdio = "forward",
 		})
@@ -196,6 +201,20 @@ local function runCommand()
 			end
 		end
 	end
+	local function normalizeRel(path: string): string
+		local parts: { string } = {}
+		for _, seg in string.split(path, "/") do
+			if seg == "" or seg == "." then
+				continue
+			elseif seg == ".." and #parts > 0 and parts[#parts] ~= ".." then
+				table.remove(parts)
+			else
+				table.insert(parts, seg)
+			end
+		end
+		return table.concat(parts, "/")
+	end
+
 	if outFile ~= nil and code == 0 then
 		local recorded: { trace.RecordedSpec } = {}
 		local existingSpecs: { [string]: boolean } = {}
@@ -209,7 +228,7 @@ local function runCommand()
 					end
 				end
 			end
-			local fullPath = prefix .. f
+			local fullPath = normalizeRel(prefix .. f)
 			existingSpecs[fullPath] = true
 			table.insert(recorded, { spec = fullPath, cases = greenCases })
 		end

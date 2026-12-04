@@ -43,7 +43,7 @@ return t.spec("c0177 f0125's speed pins, narrowed for the ramp and pinned whole"
 	it("the spec is still there, and f0125's check.sh still runs it for its five criteria", function()
 		t.expect(fs.isFile(PIN.path)).toBe(true)
 		local ran = 0
-		local check = exact(fs.readFile(".tracker/issues/done/" .. ITEM .. "/check.sh"))
+		local check = exact(fs.readFile("../.trackers/pickman/issues/done/" .. ITEM .. "/check.sh"))
 		for line in string.gmatch(check, "[^\n]+") do
 			if
 				string.sub(line, 1, 7) == 'check "'

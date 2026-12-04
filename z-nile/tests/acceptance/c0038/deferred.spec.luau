@@ -58,8 +58,8 @@ end
 -- answers: the lines of refute-001.md. Commits them (done needs a clean tree), then runs done.
 local function attempt(answers: { string }, review: string?): Result
 	-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-	write("pickman/.tracker/rafts/active/R0010/review-001.md", review or REVIEW)
-	write("pickman/.tracker/rafts/active/R0010/refute-001.md", table.concat(answers, "\n") .. "\n")
+	write(".trackers/pickman/rafts/active/R0010/review-001.md", review or REVIEW)
+	write(".trackers/pickman/rafts/active/R0010/refute-001.md", table.concat(answers, "\n") .. "\n")
 	must(tr({ "commit", "-m", "round", "--time", "1" }), "commit")
 	must(tr({ "finish", "f0010" }), "finish")
 	seal.trace(work, "R0010")
@@ -72,7 +72,7 @@ local function refused(r: Result, ...: string)
 		t.expect(string.find(r.stderr, needle, 1, true) ~= nil).toBe(true)
 	end
 	-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-	t.expect(fs.isDir(`{work}/pickman/.tracker/rafts/active/R0010`)).toBe(true) -- nothing was moved
+	t.expect(fs.isDir(`{work}/.trackers/pickman/rafts/active/R0010`)).toBe(true) -- nothing was moved
 end
 
 return t.spec("c0360 done accepts deferred answers", function(it)
@@ -92,8 +92,8 @@ return t.spec("c0360 done accepts deferred answers", function(it)
 			"scripts",
 			"z-nile",
 			":(exclude)z-nile/.tracker",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
 			if fs.isFile(`{root}/{path}`) then
@@ -107,7 +107,7 @@ return t.spec("c0360 done accepts deferred answers", function(it)
 		git({ "config", "user.name", "e2e" })
 		git({ "config", "user.email", "e2e@example.invalid" })
 		git({ "config", "gc.auto", "0" })
-		-- c0114 override: every project root is emptied, and the counter moved to z-nile/next
+		-- c0114 override: every project root is emptied, and the counter moved to .trackers/next
 		engine.empty(work)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "empty tracker", "--allow-empty" })
@@ -118,24 +118,24 @@ return t.spec("c0360 done accepts deferred answers", function(it)
 			"new raft"
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		for _, doc in { "pickman/.tracker/issues/f0010/f0010.md", "pickman/.tracker/rafts/R0010/R0010.md" } do
+		for _, doc in { ".trackers/pickman/issues/f0010/f0010.md", ".trackers/pickman/rafts/R0010/R0010.md" } do
 			edit(doc, "design: draft", "design: ready")
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		edit(
-			"pickman/.tracker/issues/f0010/f0010.md",
+			".trackers/pickman/issues/f0010/f0010.md",
 			"### Touched modules\n",
 			"### Touched modules\n- `notes/alpha`\n"
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/f0010/check.sh", TRIVIAL_CHECK)
-		write("pickman/.tracker/rafts/R0010/check.sh", TRIVIAL_CHECK)
+		write(".trackers/pickman/issues/f0010/check.sh", TRIVIAL_CHECK)
+		write(".trackers/pickman/rafts/R0010/check.sh", TRIVIAL_CHECK)
 		seal.prep(work)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "prep ready" })
 		must(tr({ "start", "R0010" }), "start")
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		t.expect(fs.isDir(`{work}/pickman/.tracker/issues/c0020`)).toBe(true) -- the follow-up stays in the backlog
+		t.expect(fs.isDir(`{work}/.trackers/pickman/issues/c0020`)).toBe(true) -- the follow-up stays in the backlog
 	end)
 
 	it("refuses to defer a high finding", function()
@@ -244,7 +244,7 @@ return t.spec("c0360 done accepts deferred answers", function(it)
 
 	it("finishes when medium and low findings are deferred and a refuted high is ruled", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		local doc = "pickman/.tracker/rafts/active/R0010/R0010.md"
+		local doc = ".trackers/pickman/rafts/active/R0010/R0010.md"
 		write(
 			doc,
 			fs.readFile(`{work}/{doc}`)
@@ -259,11 +259,11 @@ return t.spec("c0360 done accepts deferred answers", function(it)
 			error(r.stderr .. r.stdout)
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (engine.REGISTRY's layout)
-		t.expect(fs.isDir(`{work}/pickman/.tracker/rafts/done/R0010`)).toBe(true)
-		t.expect(fs.isDir(`{work}/pickman/.tracker/issues/done/f0010`)).toBe(true)
+		t.expect(fs.isDir(`{work}/.trackers/pickman/rafts/done/R0010`)).toBe(true)
+		t.expect(fs.isDir(`{work}/.trackers/pickman/issues/done/f0010`)).toBe(true)
 		t.expect(git({ "log", "-1", "--format=%s" })).toBe("R0010: bind f0010")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{work}/pickman/.tracker/issues/c0020`)).toBe(true) -- the follow-up is still in the backlog
+		t.expect(fs.isDir(`{work}/.trackers/pickman/issues/c0020`)).toBe(true) -- the follow-up is still in the backlog
 	end)
 
 	it("cleans up", function()

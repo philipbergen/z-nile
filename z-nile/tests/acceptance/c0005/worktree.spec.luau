@@ -99,8 +99,8 @@ end
 -- worktrees, not done's checks). `from` is the raft's directory state: "" (backlog) or "active/".
 local function finishOnBranch(wt: string, raft: string, issue: string, from: string)
 	-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-	git(wt, { "mv", `pickman/.tracker/rafts/{from}{raft}`, `pickman/.tracker/rafts/done/{raft}` })
-	git(wt, { "mv", `pickman/.tracker/issues/{from}{issue}`, `pickman/.tracker/issues/done/{issue}` })
+	git(wt, { "mv", `.trackers/pickman/rafts/{from}{raft}`, `.trackers/pickman/rafts/done/{raft}` })
+	git(wt, { "mv", `.trackers/pickman/issues/{from}{issue}`, `.trackers/pickman/issues/done/{issue}` })
 	git(wt, { "commit", "-qm", `finish {raft}` })
 	git(wt, { "push", "-q", "-u", "origin", "HEAD" })
 end
@@ -134,8 +134,8 @@ return t.spec("worktrees", function(it)
 			"scripts",
 			"z-nile",
 			":(exclude)z-nile/.tracker",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 			".gitignore",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
@@ -148,7 +148,7 @@ return t.spec("worktrees", function(it)
 			end
 		end
 		-- empty tracker, then four ready fixture rafts
-		-- c0114 override: every project root is emptied, and the counter moved to z-nile/next
+		-- c0114 override: every project root is emptied, and the counter moved to .trackers/next
 		engine.empty(seed)
 		local rafts =
 			{ { "alpha", "demo" }, { "beta", "other" }, { "gamma", "third" }, { "delta", "fourth" } }
@@ -163,10 +163,10 @@ return t.spec("worktrees", function(it)
 			)
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		edit(`{seed}/pickman/.tracker/issues/f0050/f0050.md`, "design: draft", "design: ready")
+		edit(`{seed}/.trackers/pickman/issues/f0050/f0050.md`, "design: draft", "design: ready")
 		for i = 1, #rafts do
-			edit(`{seed}/pickman/.tracker/issues/f00{i}0/f00{i}0.md`, "design: draft", "design: ready")
-			edit(`{seed}/pickman/.tracker/rafts/R00{i}0/R00{i}0.md`, "design: draft", "design: ready")
+			edit(`{seed}/.trackers/pickman/issues/f00{i}0/f00{i}0.md`, "design: draft", "design: ready")
+			edit(`{seed}/.trackers/pickman/rafts/R00{i}0/R00{i}0.md`, "design: draft", "design: ready")
 		end
 		git(seed, { "add", "-A" })
 		git(seed, { "commit", "-qm", "fixture" })
@@ -242,7 +242,7 @@ return t.spec("worktrees", function(it)
 		t.expect(git(wt1, { "log", "-1", "--format=%s" })).toBe("tracker: start R0010 Demo")
 		t.expect(git(wt1, { "rev-parse", "HEAD~1" })).toBe(git(main, { "rev-parse", "origin/main" }))
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isDir(`{wt1}/pickman/.tracker/rafts/active/R0010`)).toBe(true)
+		t.expect(fs.isDir(`{wt1}/.trackers/pickman/rafts/active/R0010`)).toBe(true)
 		t.expect(git(origin, { "rev-parse", "R0010/1/f0010" })).toBe(git(wt1, { "rev-parse", "HEAD" }))
 		t.expect(git(main, { "branch", "--show-current" })).toBe("main")
 		t.expect(string.find(git(main, { "branch", "-a" }), "R0010-", 1, true) == nil).toBe(true)
@@ -324,8 +324,8 @@ return t.spec("worktrees", function(it)
 		must(
 			process.exec("cp", {
 				"-R",
-				`{named}/pickman/.tracker/issues/f0020`,
-				`{named}/pickman/.tracker/issues/active/f0020`,
+				`{named}/.trackers/pickman/issues/f0020`,
+				`{named}/.trackers/pickman/issues/active/f0020`,
 			}),
 			"cp"
 		)
@@ -341,9 +341,9 @@ return t.spec("worktrees", function(it)
 	it("a number shared by two prefixes is a warning", function()
 		-- f0050 exists; a chore with the same number is harmless but worth a warning
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		fs.writeDir(`{named}/pickman/.tracker/issues/c0050`)
+		fs.writeDir(`{named}/.trackers/pickman/issues/c0050`)
 		fs.writeFile(
-			`{named}/pickman/.tracker/issues/c0050/c0050.md`,
+			`{named}/.trackers/pickman/issues/c0050/c0050.md`,
 			"---\nid: c0050\ntype: chore\ntitle: Twin\nslug: twin\n---\n"
 		)
 		local r = tr(named, { "list" })

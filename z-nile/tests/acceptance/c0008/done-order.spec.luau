@@ -87,8 +87,8 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 			"scripts",
 			"z-nile",
 			":(exclude)z-nile/.tracker",
-			":(exclude)z-nile/next",
-			":(exclude)z-nile/compaction.txt",
+			":(exclude).trackers/next",
+			":(exclude).trackers/compaction.txt",
 		}, { cwd = root })
 		for path in string.gmatch(listed.stdout, "[^\n]+") do
 			if fs.isFile(`{root}/{path}`) then
@@ -100,7 +100,7 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 			end
 		end
 		git({ "config", "gc.auto", "0" })
-		-- c0114 override: every project root is emptied, and the counter moved to z-nile/next
+		-- c0114 override: every project root is emptied, and the counter moved to .trackers/next
 		-- c0120 override: engine.empty lays the clone out on the final layout (pickman's items in pickman/.tracker, so done
 		-- checks the promoted specs from pickman/, their home, with the clone's own pickman/tests/run.luau)
 		engine.empty(work)
@@ -112,35 +112,35 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 			"new raft"
 		)
 		-- c0120 override: the items are pickman's, in pickman/.tracker; its promoted specs in pickman/tests/acceptance
-		for _, doc in { "pickman/.tracker/issues/f0010/f0010.md", "pickman/.tracker/rafts/R0010/R0010.md" } do
+		for _, doc in { ".trackers/pickman/issues/f0010/f0010.md", ".trackers/pickman/rafts/R0010/R0010.md" } do
 			edit(doc, "design: draft", "design: ready")
 		end
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		edit(
-			"pickman/.tracker/issues/f0010/f0010.md",
+			".trackers/pickman/issues/f0010/f0010.md",
 			"### Touched modules\n",
 			"### Touched modules\n- `notes/alpha`\n"
 		)
 		-- an acceptance spec, so that done has something to promote (and to roll back)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		fs.writeDir(`{work}/pickman/.tracker/issues/f0010/acceptance`)
+		fs.writeDir(`{work}/.trackers/pickman/issues/f0010/acceptance`)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/issues/f0010/acceptance/alpha.spec.luau",
+			".trackers/pickman/issues/f0010/acceptance/alpha.spec.luau",
 			"--!strict\nlocal t = "
 				.. REQ
 				.. '("@tests/lib/t")\n\nreturn t.spec("alpha", function(it)\n\tit("holds", function()\n\t\tt.expect(1).toBe(1)\n\tend)\nend)\n'
 		)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		write("pickman/.tracker/issues/f0010/check.sh", TRIVIAL_CHECK)
-		write("pickman/.tracker/rafts/R0010/check.sh", TRIVIAL_CHECK)
+		write(".trackers/pickman/issues/f0010/check.sh", TRIVIAL_CHECK)
+		write(".trackers/pickman/rafts/R0010/check.sh", TRIVIAL_CHECK)
 		seal.prep(work)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "prep ready" })
 		must(tr({ "start", "R0010" }), "start")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/rafts/active/R0010/final-review-001.md",
+			".trackers/pickman/rafts/active/R0010/final-review-001.md",
 			"# Final Review 001\n\nVerdict: approve\n"
 		)
 		must(tr({ "commit", "-m", "review 001", "--time", "1" }), "commit")
@@ -189,7 +189,7 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 		-- c0120 override: the items are pickman's, in pickman/.tracker; its promoted specs in pickman/tests/acceptance
 		-- an unresolved review: one open finding and no answer to it
 		write(
-			"pickman/.tracker/rafts/active/R0010/final-review-001.md",
+			".trackers/pickman/rafts/active/R0010/final-review-001.md",
 			"# Final Review 001\n\n### F1 [low] an open finding\nEvidence: x\n\nVerdict: changes requested\n"
 		)
 		must(tr({ "commit", "-m", "unresolved review", "--time", "1" }), "commit")
@@ -202,7 +202,7 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 		-- restore the approving review for the cases that follow
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/rafts/active/R0010/final-review-001.md",
+			".trackers/pickman/rafts/active/R0010/final-review-001.md",
 			"# Final Review 001\n\nVerdict: approve\n"
 		)
 		must(tr({ "commit", "-m", "review approved", "--time", "1" }), "commit")
@@ -210,7 +210,7 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 		-- leave the tree as it was, and still not have called gh pr ready
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(
-			"pickman/.tracker/issues/active/f0010/acceptance/bad.spec.luau",
+			".trackers/pickman/issues/active/f0010/acceptance/bad.spec.luau",
 			"--!strict\nlocal t = "
 				.. REQ
 				.. '("@tests/lib/t")\n\nreturn t.spec("bad", function(it)\n\tit("fails", function()\n\t\tt.expect(1).toBe(2)\n\tend)\nend)\n'
@@ -225,8 +225,9 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 		t.expect((string.find(after, "pr ready", 1, true))).toBe(nil)
 		t.expect(git({ "status", "--porcelain" })).toBe("")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(fs.isFile(`{work}/pickman/.tracker/issues/active/f0010/acceptance/bad.spec.luau`)).toBe(true)
-		fs.removeFile(`{work}/pickman/.tracker/issues/active/f0010/acceptance/bad.spec.luau`)
+		t.expect(fs.isFile(`{work}/.trackers/pickman/issues/active/f0010/acceptance/bad.spec.luau`))
+			.toBe(true)
+		fs.removeFile(`{work}/.trackers/pickman/issues/active/f0010/acceptance/bad.spec.luau`)
 		must(tr({ "commit", "-m", "drop the failing spec", "--time", "1" }), "commit")
 	end)
 
@@ -241,9 +242,9 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 		t.expect(git({ "rev-parse", "HEAD" })).toBe(before)
 		t.expect(git({ "status", "--porcelain" })).toBe("")
 		-- c0120 override: the items are pickman's, in pickman/.tracker; its promoted specs in pickman/tests/acceptance
-		t.expect(fs.isDir(`{work}/pickman/.tracker/rafts/active/R0010`)).toBe(true)
-		t.expect(fs.isDir(`{work}/pickman/.tracker/issues/active/f0010`)).toBe(true)
-		t.expect(fs.isFile(`{work}/pickman/.tracker/issues/active/f0010/acceptance/alpha.spec.luau`))
+		t.expect(fs.isDir(`{work}/.trackers/pickman/rafts/active/R0010`)).toBe(true)
+		t.expect(fs.isDir(`{work}/.trackers/pickman/issues/active/f0010`)).toBe(true)
+		t.expect(fs.isFile(`{work}/.trackers/pickman/issues/active/f0010/acceptance/alpha.spec.luau`))
 			.toBe(true)
 		t.expect(fs.isDir(`{work}/pickman/tests/acceptance/f0010`)).toBe(false) -- the promotion was undone
 		t.expect(git({ "rev-parse", "origin/R0010/1/f0010" })).toBe(before) -- nothing was pushed
@@ -252,7 +253,7 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 	it("marks the PR ready while origin still has the previous head, then pushes the done commit", function()
 		-- this raft has nothing to promote: the ready call must not depend on a promotion happening
 		-- c0120 override: the items are pickman's, in pickman/.tracker; its promoted specs in pickman/tests/acceptance
-		fs.removeFile(`{work}/pickman/.tracker/issues/active/f0010/acceptance/alpha.spec.luau`)
+		fs.removeFile(`{work}/.trackers/pickman/issues/active/f0010/acceptance/alpha.spec.luau`)
 		must(tr({ "commit", "-m", "no acceptance spec", "--time", "1" }), "commit")
 		must(tr({ "finish", "f0010" }), "finish")
 		seal.trace(work, "R0010")

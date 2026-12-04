@@ -11,8 +11,13 @@ local watch = require("./watch")
 
 local sel = {}
 
-export type Home = { name: string, prefix: string } -- prefix "pickman/", "z-nile/"
-export type Rules = { homes: { Home }, roots: { string } } -- roots: every project root ("pickman/.tracker", ...)
+export type Home = { name: string, prefix: string } -- prefix "pickman/", "z-nile/", "" (root)
+export type Rules = {
+	homes: { Home },
+	roots: { string },
+	rootHome: string?,
+	rootOwners: { [string]: string }?,
+} -- roots: every project root (".trackers/pickman", ...)
 export type Inputs = { [string]: { string } } -- repo-relative spec -> extra inputs
 export type Context = {
 	rules: Rules,
@@ -61,10 +66,20 @@ end
 
 function sel.rules(reg: projects.Registry): Rules
 	local list: { Home } = {}
+	local owners: { [string]: string } = {}
+	local rootProj = projects.rootProject(reg)
 	for _, p in reg.projects do
 		table.insert(list, { name = p.name, prefix = if p.home == "." then "" else p.home .. "/" })
+		if p.root ~= projects.LEGACY then
+			owners[p.root] = p.name
+		end
 	end
-	return { homes = list, roots = projects.roots(reg) }
+	return {
+		homes = list,
+		roots = projects.roots(reg),
+		rootHome = if rootProj then rootProj.name else nil,
+		rootOwners = owners,
+	}
 end
 
 -- the home a repo-relative path lies in: the longest prefix (a path under no project's home has the root's "", which
@@ -98,7 +113,7 @@ function sel.forces(rules: Rules, path: string): ("all" | string)?
 		return TOOLING
 	end
 	local h = homeOf(rules.homes, path)
-	if h and h.prefix ~= "" then
+	if h and (h.prefix ~= "" or h.name == rules.rootHome) then
 		for _, pat in HOME_FULL do
 			if string.match(path, "^" .. escape(h.prefix) .. pat) then
 				return h.name
@@ -113,7 +128,8 @@ function sel.forces(rules: Rules, path: string): ("all" | string)?
 			return h.name
 		end
 	end
-	for _, pat in OLD_ROOTS do
+	local oldRoots: { string } = if rules.rootHome ~= nil then { "^tracker/" } else OLD_ROOTS
+	for _, pat in oldRoots do
 		if string.match(path, pat) and not projects.rootOf(path, rules.roots) then
 			return TOOLING
 		end
@@ -141,8 +157,65 @@ function sel.forcedAll(rules: Rules, changed: { string }, only: string?): boolea
 	return false
 end
 
+local function rootProject(rules: Rules, path: string): Home?
+	local r = projects.rootOf(path, rules.roots)
+	if not r then
+		return nil
+	end
+	local owner = if rules.rootOwners then rules.rootOwners[r] else nil
+	if owner == nil then
+		if r == projects.ROOT_TRACKER and rules.rootHome ~= nil then
+			owner = rules.rootHome
+		else
+			owner = projects.folderOf(r)
+		end
+	end
+	if not owner then
+		return nil
+	end
+	for _, h in rules.homes do
+		if h.name == owner then
+			return h
+		end
+	end
+	return nil
+end
+
+local function isSharedInfra(path: string): boolean
+	for _, pat in SHARED_FULL do
+		if string.match(path, pat) then
+			return true
+		end
+	end
+	if
+		string.sub(path, 1, 8) == ".claude/"
+		or string.sub(path, 1, 8) == ".agents/"
+		or path == ".trackers"
+		or string.sub(path, 1, 10) == ".trackers/"
+	then
+		return true
+	end
+	return false
+end
+
+-- the project a repo-relative path belongs to (nil for shared/infrastructure paths, or root paths when no catch-all root is registered)
+local function projectOf(rules: Rules, path: string): string?
+	local rh = rootProject(rules, path)
+	if rh then
+		return rh.name
+	end
+	if isSharedInfra(path) then
+		return nil
+	end
+	local h = homeOf(rules.homes, path)
+	if h and (h.prefix ~= "" or h.name == rules.rootHome) then
+		return h.name
+	end
+	return nil
+end
+
 -- The projects whose static stages a change set can affect: "ALL" when a path forces every project, otherwise the
--- projects whose home holds a changed path (a tracker document lives in its project's home, so it names that project).
+-- projects whose home or tracker root holds a changed path.
 -- An empty change set names none. Order is sorted.
 function sel.staticProjects(rules: Rules, changed: { string }): { string } | "ALL"
 	local names: { [string]: boolean } = {}
@@ -154,26 +227,20 @@ function sel.staticProjects(rules: Rules, changed: { string }): { string } | "AL
 		end
 	end
 	for _, path in changed do
-		if sel.forces(rules, path) == "all" then
+		local forced = sel.forces(rules, path)
+		if forced == "all" then
 			return "ALL"
 		end
-		local h = homeOf(rules.homes, path)
-		if h and h.prefix ~= "" then
-			add(h.name)
+		local owner = projectOf(rules, path)
+		if owner then
+			add(owner)
 		end
-		local forced = sel.forces(rules, path)
 		if type(forced) == "string" then
 			add(forced)
 		end
 	end
 	table.sort(order)
 	return order
-end
-
--- the project a repo-relative path belongs to (nil: the root's, which belongs to none)
-local function projectOf(rules: Rules, path: string): string?
-	local h = homeOf(rules.homes, path)
-	return if h and h.prefix ~= "" then h.name else nil
 end
 
 local function isRefEntry(e: string): boolean
@@ -223,9 +290,23 @@ function sel.affected(ctx: Context, changed: { string }, only: string?): { strin
 	end
 	local out: { string } = {}
 	for _, spec in picked do
-		local h = homeOf(ctx.rules.homes, spec)
-		if only == nil or (h and h.name == only) then
-			table.insert(out, if only and h then string.sub(spec, #h.prefix + 1) else spec)
+		if only == nil then
+			table.insert(out, spec)
+		else
+			local h = homeOf(ctx.rules.homes, spec)
+			if
+				h
+				and h.name == only
+				and (h.prefix ~= "" or h.name == ctx.rules.rootHome)
+				and projects.rootOf(spec, ctx.rules.roots) == nil
+			then
+				table.insert(out, string.sub(spec, #h.prefix + 1))
+			else
+				local rh = rootProject(ctx.rules, spec)
+				if rh and rh.name == only then
+					table.insert(out, if rh.prefix ~= "" then "../" .. spec else spec)
+				end
+			end
 		end
 	end
 	table.sort(out)
@@ -332,7 +413,11 @@ function sel.parseInputs(text: string, homePrefix: string, roots: { string }?): 
 						return nil, `line {n}: {input} is a project root`
 					end
 				end
-				if string.sub(bare, -8) == ".tracker" then
+				if
+					string.sub(bare, -8) == ".tracker"
+					or bare == ".trackers"
+					or (string.sub(bare, 1, 10) == ".trackers/" and projects.shapeOk(bare))
+				then
 					return nil, `line {n}: {input} is a project root`
 				end
 				if string.match(bare, "[^/]*$") == "spend.md" then

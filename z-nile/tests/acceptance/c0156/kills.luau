@@ -26,7 +26,7 @@ local TOP = scripted.top()
 local PICKMAN = `{TOP}/pickman`
 -- spelled in two parts so a compaction does not rewrite the paths; the ids are mapped through the compaction map
 local ACC = "tests/" .. "acceptance/"
-local RECORD = `{TOP}/pickman/.tracker/rafts/done/{renamed.id("R0045")}/experiments/mutants.py`
+local RECORD = `{TOP}/.trackers/pickman/rafts/done/{renamed.id("R0045")}/experiments/mutants.py`
 
 -- the pin spec and the files it pins (home-relative, as the pin reads them)
 local PINS = {

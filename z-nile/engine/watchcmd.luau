@@ -117,7 +117,13 @@ end
 -- to what the spec requires. An empty list is never written. Stages the files so the finish commit picks them up.
 -- A path the diff names that is no longer a file (the layer deleted it) is not captured (d0410): a deleted spec
 -- gets no watch file, and a deleted source is in no list, which watch-check would refuse.
+local function loadReg(dir: string?): projects.Registry?
+	local ok, reg = pcall(projects.load, dir)
+	return if ok then reg :: projects.Registry else nil
+end
+
 function watchcmd.capture(member: Member, all: { string })
+	local reg = loadReg()
 	local changed: { string } = {}
 	for _, path in all do
 		if fs.isFile(path) then
@@ -126,17 +132,17 @@ function watchcmd.capture(member: Member, all: { string })
 	end
 	local sources = watch.sourceOf(changed)
 	local function kept(spec: string, paths: { string }): { string }
-		local filtered = watch.forSuite(spec, paths)
+		local filtered = watch.forSuite(spec, paths, reg)
 		if #filtered > 0 or not fs.isFile(spec) then
 			return filtered
 		end
-		return watch.forSuite(spec, resolvedRequires(spec, fs.readFile(spec)))
+		return watch.forSuite(spec, resolvedRequires(spec, fs.readFile(spec)), reg)
 	end
 	if fs.isDir(member.dest) then
 		local specs = specsIn(member.dest)
 		-- The folder's own path is enough for the suite filter when the ticket has no spec yet.
 		local standIn = if #specs > 0 then specs[1] else `{member.dest}/stand.spec.luau`
-		local paths = watch.forSuite(standIn, sources)
+		local paths = watch.forSuite(standIn, sources, reg)
 		if #paths == 0 and #specs > 0 then
 			local req: { string } = {}
 			for _, spec in specs do
@@ -146,7 +152,7 @@ function watchcmd.capture(member: Member, all: { string })
 					end
 				end
 			end
-			paths = watch.forSuite(specs[1], req)
+			paths = watch.forSuite(specs[1], req, reg)
 		end
 		local file = `{member.dest}/watch.txt`
 		if stageList(file, paths) then
@@ -163,6 +169,7 @@ function watchcmd.capture(member: Member, all: { string })
 			string.sub(f, -10) == ".spec.luau"
 			and underTests
 			and not string.find(f, "/tests/acceptance/", 1, true)
+			and string.sub(f, 1, 17) ~= "tests/acceptance/"
 		then
 			if not seen[f] then
 				seen[f] = true
@@ -172,7 +179,7 @@ function watchcmd.capture(member: Member, all: { string })
 	end
 	table.sort(specs)
 	for _, spec in specs do
-		local paths = kept(spec, union(readList(watch.fileFor(spec)), watch.forSuite(spec, sources)))
+		local paths = kept(spec, union(readList(watch.fileFor(spec)), watch.forSuite(spec, sources, reg)))
 		local file = watch.fileFor(spec)
 		if stageList(file, paths) then
 			print(`watch: {spec} {file} ({#paths})`)
@@ -252,7 +259,10 @@ local function keepResolved(path: string, spec: string): boolean
 		return true
 	end
 	-- a spec whose history names no source still depends on the test helper it requires
-	return string.find(path, "/tests/lib/", 1, true) ~= nil or string.sub(path, -14) == "/tests/run.luau"
+	return string.sub(path, 1, 10) == "tests/lib/"
+		or string.find(path, "/tests/lib/", 1, true) ~= nil
+		or path == "tests/run.luau"
+		or string.sub(path, -15) == "/tests/run.luau"
 end
 
 function resolvedRequires(spec: string, text: string): { string }
@@ -278,9 +288,14 @@ local function literalSources(spec: string, text: string): { string }
 		if
 			fs.isFile(path)
 			and path ~= spec
+			and string.sub(path, 1, 7) ~= "skills/"
 			and not string.find(path, "/skills/", 1, true)
+			and string.sub(path, 1, 8) ~= "lessons/"
 			and not string.find(path, "/lessons/", 1, true)
+			and string.sub(path, 1, 9) ~= ".tracker/"
 			and not string.find(path, "/.tracker/", 1, true)
+			and string.sub(path, 1, 10) ~= ".trackers/"
+			and not string.find(path, "/.trackers/", 1, true)
 		then
 			table.insert(out, path)
 		end
@@ -289,29 +304,34 @@ local function literalSources(spec: string, text: string): { string }
 end
 
 local function homeOf(spec: string): string
+	if string.sub(spec, 1, 6) == "tests/" then
+		return ""
+	end
 	local home = string.match(spec, "^([^/]+)/")
 	return home or ""
 end
 
-local function fallbackFile(spec: string): string?
+local function fallbackFile(spec: string, reg: projects.Registry?): string?
 	local home = homeOf(spec)
 	local prefix = if home == "" then "" else home .. "/"
+	local candidates: { string } = {}
 	for _, p in
 		linesOf(
 			sh.git({ "ls-files", "--", `{prefix}src`, `{prefix}*.luau`, `{prefix}lib`, `{prefix}engine` })
 		)
 	do
 		if watch.isSource(p) and fs.isFile(p) and string.sub(p, -5) == ".luau" then
-			return p
+			table.insert(candidates, p)
 		end
 	end
-	return nil
+	return watch.forSuite(spec, candidates, reg)[1]
 end
 
 -- One watch file per existing spec, from the commit that added it (a merge's first-parent diff for a
 -- promoted acceptance spec). Prints the counts. A spec history cannot fill is bound to one real source
 -- file, and that binding is printed: an empty list would never be selected.
 function watchcmd.bootstrap()
+	local reg = loadReg()
 	local listed = sh.git({ "ls-files", "--", ":(glob)**/*.spec.luau" })
 	local specs: { string } = {}
 	for _, spec in linesOf(listed) do
@@ -363,15 +383,15 @@ function watchcmd.bootstrap()
 		local stage = "history"
 		local added = addingCommit(spec)
 		if added then
-			sources = watch.forSuite(spec, present(watch.sourceOf(commitFiles(added))))
+			sources = watch.forSuite(spec, present(watch.sourceOf(commitFiles(added))), reg)
 		end
 		if #sources == 0 then
-			sources = watch.forSuite(spec, present(watch.sourceOf(laterFiles(spec))))
+			sources = watch.forSuite(spec, present(watch.sourceOf(laterFiles(spec))), reg)
 			stage = "later"
 		end
 		if fs.isFile(spec) then
 			local text = fs.readFile(spec)
-			local reqs = watch.forSuite(spec, resolvedRequires(spec, text))
+			local reqs = watch.forSuite(spec, resolvedRequires(spec, text), reg)
 			if #reqs > 0 then
 				if #sources == 0 then
 					stage = "require"
@@ -379,7 +399,7 @@ function watchcmd.bootstrap()
 				sources = union(sources, reqs)
 			end
 			if #sources == 0 then
-				sources = watch.forSuite(spec, literalSources(spec, text))
+				sources = watch.forSuite(spec, literalSources(spec, text), reg)
 				if #sources > 0 then
 					stage = "literal"
 				end
@@ -390,7 +410,7 @@ function watchcmd.bootstrap()
 					table.insert(pins, pin)
 				end
 			end
-			sources = union(sources, watch.forSuite(spec, pins))
+			sources = union(sources, watch.forSuite(spec, pins, reg))
 		end
 		if #sources == 0 then
 			emptyOwn += 1
@@ -411,7 +431,7 @@ function watchcmd.bootstrap()
 		end
 		local paths = watch.unique(all)
 		if #paths == 0 then
-			local fb = fallbackFile(groups[file][1])
+			local fb = fallbackFile(groups[file][1], reg)
 			if fb then
 				paths = { fb }
 				bound += #groups[file]
@@ -535,13 +555,18 @@ local function ensureWorktree(main: string): string
 	return WT
 end
 
-local PASSED = "z-nile/watch-passed"
+local PASSED = ".trackers/watch-passed"
+local OLD_PASSED = "z-nile/watch-passed"
 
--- The commit the net last passed on, recorded in the tree. Absent until the first passing run.
+-- The commit the net last passed on, recorded in the tree. Reads `.trackers/watch-passed` first and falls back to
+-- `z-nile/watch-passed` before the first post-c0489 passing run migrates it. Absent until the first passing run.
 local function passedAt(dir: string): string?
 	local abs = `{dir}/{PASSED}`
 	if not fs.isFile(abs) then
-		return nil
+		abs = `{dir}/{OLD_PASSED}`
+		if not fs.isFile(abs) then
+			return nil
+		end
 	end
 	local sha = sh.trim(fs.readFile(abs))
 	if not string.match(sha, "^%x+$") then
@@ -636,7 +661,15 @@ end
 
 local function usedIds(dir: string): { string }
 	local out: { string } = {}
-	local ok, text = gitAt(dir, { "ls-files", "--", ":(glob)**/.tracker/**" })
+	local okReg, reg = pcall(projects.load, dir)
+	if not okReg then
+		return out
+	end
+	local args = { "ls-files", "--" }
+	for _, r in projects.roots(reg :: projects.Registry) do
+		table.insert(args, r)
+	end
+	local ok, text = gitAt(dir, args)
 	if not ok then
 		return out
 	end
@@ -649,24 +682,51 @@ local function usedIds(dir: string): { string }
 	return out
 end
 
+local function znileRoot(dir: string): string
+	local reg = projects.load(dir)
+	local p = projects.named(reg, "z-nile")
+	return if p then p.root else ".trackers/z-nile"
+end
+
+local function readCounter(dir: string): (string, boolean)
+	local newFile = `{dir}/{ids.FILE}`
+	if fs.isFile(newFile) then
+		return fs.readFile(newFile), false
+	end
+	local oldFile = `{dir}/{ids.OLD_FILE}`
+	if fs.isFile(oldFile) then
+		return fs.readFile(oldFile), true
+	end
+	return "issue 1 watch-net\nraft 1 watch-net\n", false
+end
+
+local function writeCounter(dir: string, nextText: string, migrating: boolean)
+	local newFile = `{dir}/{ids.FILE}`
+	local parent = string.match(newFile, "^(.+)/[^/]+$")
+	if parent and not fs.isDir(parent) then
+		fs.writeDir(parent)
+	end
+	fs.writeFile(newFile, nextText)
+	if migrating then
+		fs.writeFile(`{dir}/{ids.OLD_FILE}`, ids.TOMBSTONE)
+	end
+end
+
 local function writeDefect(dir: string, spec: string, commit: string, sources: { string })
 	local slug = slugFor(spec)
 	if defectExists(dir, slug) then
 		print(`watch-net: defect {slug} already exists`)
 		return
 	end
-	local nextFile = `{dir}/z-nile/next`
-	local text = if fs.isFile(nextFile)
-		then fs.readFile(nextFile)
-		else "issue 1 watch-net\nraft 1 watch-net\n"
+	local text, migrating = readCounter(dir)
 	local counters = ids.parse(text)
 	if not counters then
-		fail(`watch-net: {ids.FILE} does not parse`)
+		fail(`watch-net: {if migrating then ids.OLD_FILE else ids.FILE} does not parse`)
 	end
 	local phrase = string.match(text, "^issue %d+ (%S+)") or "watch-net"
 	local n = ids.nextFree("issue", counters :: ids.Counters, usedIds(dir))
 	local id = string.format("d%04d", n)
-	local root = "z-nile/.tracker"
+	local root = znileRoot(dir)
 	local folder = `{dir}/{root}/issues/{id}`
 	fs.writeDir(folder)
 	local today = os.date("%Y-%m-%d") :: string
@@ -725,7 +785,7 @@ local function writeDefect(dir: string, spec: string, commit: string, sources: {
 	)
 	process.exec("chmod", { "+x", `{folder}/check.sh` })
 	local nextText = ids.format({ issue = n + 1, raft = (counters :: ids.Counters).raft }, phrase)
-	fs.writeFile(nextFile, nextText)
+	writeCounter(dir, nextText, migrating)
 	print(`watch-net: captured {root}/issues/{id}/{id}.md ({slug})`)
 end
 
@@ -756,18 +816,15 @@ end
 -- One defect for a red slow tier. A second failure while it is open writes nothing.
 local function writeSlowDefect(dir: string, specs: { string }, commit: string)
 	local slug = "slow-tier-red"
-	local nextFile = `{dir}/z-nile/next`
-	local text = if fs.isFile(nextFile)
-		then fs.readFile(nextFile)
-		else "issue 1 watch-net\nraft 1 watch-net\n"
+	local text, migrating = readCounter(dir)
 	local counters = ids.parse(text)
 	if not counters then
-		fail(`watch-net: {ids.FILE} does not parse`)
+		fail(`watch-net: {if migrating then ids.OLD_FILE else ids.FILE} does not parse`)
 	end
 	local phrase = string.match(text, "^issue %d+ (%S+)") or "watch-net"
 	local n = ids.nextFree("issue", counters :: ids.Counters, usedIds(dir))
 	local id = string.format("d%04d", n)
-	local root = "z-nile/.tracker"
+	local root = znileRoot(dir)
 	local folder = `{dir}/{root}/issues/{id}`
 	fs.writeDir(folder)
 	local today = os.date("%Y-%m-%d") :: string
@@ -826,11 +883,12 @@ local function writeSlowDefect(dir: string, specs: { string }, commit: string)
 	)
 	process.exec("chmod", { "+x", `{folder}/check.sh` })
 	local nextText = ids.format({ issue = n + 1, raft = (counters :: ids.Counters).raft }, phrase)
-	fs.writeFile(nextFile, nextText)
+	writeCounter(dir, nextText, migrating)
 	print(`watch-net: captured {root}/issues/{id}/{id}.md ({slug})`)
 end
 
 local function applyRepairs(dir: string, output: string): boolean
+	local reg = loadReg(dir)
 	local landed, commit = sincePassed(dir)
 	local changed = false
 	for _, raw in watch.failingSpecs(output) do
@@ -839,7 +897,7 @@ local function applyRepairs(dir: string, output: string): boolean
 			stdio.ewrite(`watch-net: FAIL line names no spec: {raw}\n`)
 			continue
 		end
-		local sources = watch.forSuite(spec, landed)
+		local sources = watch.forSuite(spec, landed, reg)
 		if #sources == 0 then
 			stdio.ewrite(`watch-net: {spec} failed and the landed commits change no source file\n`)
 			continue
@@ -889,15 +947,23 @@ end
 
 local function recordPass(dir: string, head: string, sources: { string })
 	local recorded = passedAt(dir)
-	if recorded == head then
+	local oldTracked = gitAt(dir, { "ls-files", "--error-unmatch", "--", OLD_PASSED })
+	if recorded == head and not oldTracked then
 		print("watch-net: nothing to do")
 		return
 	end
-	if recorded and #sources == 0 then
+	if recorded and #sources == 0 and not oldTracked then
 		print("watch-net: nothing to do")
 		return
+	end
+	local parent = string.match(`{dir}/{PASSED}`, "^(.+)/[^/]+$")
+	if parent and not fs.isDir(parent) then
+		fs.writeDir(parent)
 	end
 	fs.writeFile(`{dir}/{PASSED}`, head .. "\n")
+	if oldTracked then
+		mustAt(dir, { "rm", "-q", OLD_PASSED })
+	end
 	commitRepair(dir, "watch-net: the suite passed")
 	if not pushMain(dir) then
 		fail("watch-net: could not record the passing commit on main")
@@ -1182,7 +1248,7 @@ function watchcmd.noPassLine(dir: string): string?
 	end
 	local roots = projects.roots(projects.load(dir))
 	local newest = watch.newestSource(log, function(path: string): boolean
-		return trackerstate.under(path, roots)
+		return path == PASSED or path == OLD_PASSED or trackerstate.under(path, roots)
 	end)
 	return watch.noPassLine(passed, newest, watchcmd.NO_PASS_LIMIT_SECONDS)
 end

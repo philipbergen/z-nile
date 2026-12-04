@@ -16,15 +16,15 @@ import (
 // P1: the PATH zn's own git runs with keeps absolute entries only, and none inside a folder someone else may write.
 func TestZnsOwnGitGetsAnAbsolutePathOnly(t *testing.T) {
 	t.Parallel()
-	in := []string{"PATH=./bin:bin::/usr/bin:/r/host/.tracker/bin:/r/hostbin:/bin", "HOME=/h"}
+	in := []string{"PATH=./bin:bin::/usr/bin:/r/host/.trackers/bin:/r/hostbin:/bin", "HOME=/h"}
 	for name, env := range map[string][]string{"reads": readEnv(in, ""), "writes": writeEnv(in, "")} {
 		for _, kv := range env {
-			if v, ok := strings.CutPrefix(kv, "PATH="); ok && v != "/usr/bin:/r/host/.tracker/bin:/r/hostbin:/bin" {
+			if v, ok := strings.CutPrefix(kv, "PATH="); ok && v != "/usr/bin:/r/host/.trackers/bin:/r/hostbin:/bin" {
 				t.Errorf("%s: PATH=%s", name, v)
 			}
 		}
 	}
-	if got := CleanPath("./bin:bin::/usr/bin:/r/host/.tracker/bin:/r/hostbin:/r/host:/bin", "/r/host"); got != "/usr/bin:/r/hostbin:/bin" {
+	if got := CleanPath("./bin:bin::/usr/bin:/r/host/.trackers/bin:/r/hostbin:/r/host:/bin", "/r/host"); got != "/usr/bin:/r/hostbin:/bin" {
 		t.Errorf("CleanPath kept %q", got)
 	}
 	// a repository opened by zn never gets a PATH entry inside it
@@ -139,7 +139,7 @@ func TestATopLevelNameIsPlainASCII(t *testing.T) {
 			t.Errorf("%q is taken for data", p)
 		}
 	}
-	for _, p := range []string{"README.md", ".gitignore", "up/.tracker/issues/f0001/café.md", "a b.md"} {
+	for _, p := range []string{"README.md", ".gitignore", ".trackers/up/issues/f0001/café.md", "a b.md"} {
 		if why := codeAt("100644", p); why != "" {
 			t.Errorf("%q is refused: %s", p, why)
 		}

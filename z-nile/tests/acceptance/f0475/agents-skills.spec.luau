@@ -35,9 +35,9 @@ end
 return t.spec("f0475 .agents/skills.json parity", function(it)
 	it("agentsManifest emits canonical JSON in skills.folders order", function()
 		local reg = projects.parse(
-			'retired = []\n\n[[project]]\nname = "pickman"\nroot = "pickman/.tracker"\n\n'
-				.. '[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n\n'
-				.. '[[project]]\nname = "snake"\nroot = "snake/.tracker"\n'
+			'retired = []\n\n[[project]]\nname = "pickman"\nroot = ".trackers/pickman"\n\n'
+				.. '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n\n'
+				.. '[[project]]\nname = "snake"\nroot = ".trackers/snake"\n'
 		) :: projects.Registry
 		local folders = skills.folders(reg)
 		local text: string = skills.agentsManifest(folders)

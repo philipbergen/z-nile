@@ -15,7 +15,7 @@ local models = require("./models")
 
 local modelconsent = {}
 
-modelconsent.FILE = "z-nile/.tracker/model-consent.md"
+modelconsent.FILE = ".trackers/z-nile/model-consent.md"
 modelconsent.TITLE = "# model consent"
 modelconsent.HEADER = { "when", "who", "cli", "kind", "needed", "stand-in", "answer" }
 

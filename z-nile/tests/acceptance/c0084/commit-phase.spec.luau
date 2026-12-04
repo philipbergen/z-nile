@@ -100,7 +100,7 @@ local TRIVIAL_CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-par
 local a, b, raft = "", "", ""
 local function active(id: string): string
 	-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-	return `pickman/.tracker/issues/active/{id}/spend.md`
+	return `.trackers/pickman/issues/active/{id}/spend.md`
 end
 
 return t.spec("tracker commit phases", function(it)
@@ -118,7 +118,7 @@ return t.spec("tracker commit phases", function(it)
 		engine.copy(root, dir) -- c0114 override: ./zn, scripts/ and z-nile/ (the engine, the gate, the templates)
 		for _, d in { "issues/active", "issues/done", "rafts/active", "rafts/done" } do
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-			write(`pickman/.tracker/{d}/.gitkeep`, "")
+			write(`.trackers/pickman/{d}/.gitkeep`, "")
 		end
 		git({ "add", "-A" })
 		git({ "commit", "-q", "-m", "seed" })
@@ -137,30 +137,30 @@ return t.spec("tracker commit phases", function(it)
 		for _, doc in
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 			{
-				`pickman/.tracker/issues/{a}/{a}.md`,
-				`pickman/.tracker/issues/{b}/{b}.md`,
-				`pickman/.tracker/rafts/{raft}/{raft}.md`,
+				`.trackers/pickman/issues/{a}/{a}.md`,
+				`.trackers/pickman/issues/{b}/{b}.md`,
+				`.trackers/pickman/rafts/{raft}/{raft}.md`,
 			}
 		do
 			edit(doc, "design: draft", "design: ready")
 		end
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 		edit(
-			`pickman/.tracker/issues/{a}/{a}.md`,
+			`.trackers/pickman/issues/{a}/{a}.md`,
 			"### Touched modules\n",
 			"### Touched modules\n- `notes/alpha`\n"
 		)
 		edit(
-			`pickman/.tracker/issues/{b}/{b}.md`,
+			`.trackers/pickman/issues/{b}/{b}.md`,
 			"### Touched modules\n",
 			"### Touched modules\n- `notes/beta`\n"
 		)
 		for _, p in
 			-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
 			{
-				`pickman/.tracker/issues/{a}/check.sh`,
-				`pickman/.tracker/issues/{b}/check.sh`,
-				`pickman/.tracker/rafts/{raft}/check.sh`,
+				`.trackers/pickman/issues/{a}/check.sh`,
+				`.trackers/pickman/issues/{b}/check.sh`,
+				`.trackers/pickman/rafts/{raft}/check.sh`,
 			}
 		do
 			write(p, TRIVIAL_CHECK)
@@ -170,7 +170,7 @@ return t.spec("tracker commit phases", function(it)
 		git({ "commit", "-q", "-m", "prep ready" })
 		must(tr({ "start", raft }), "start")
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		t.expect(fs.isDir(`{dir}/pickman/.tracker/rafts/active/{raft}`)).toBe(true)
+		t.expect(fs.isDir(`{dir}/.trackers/pickman/rafts/active/{raft}`)).toBe(true)
 	end)
 
 	it("records build by default, with no tokens and the trailer as before", function()
@@ -188,7 +188,7 @@ return t.spec("tracker commit phases", function(it)
 
 	it("records the phase and tokens it is given, and names them in the trailer", function()
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		write(`pickman/.tracker/rafts/active/{raft}/review-001.md`, "# Review 001\n\nVerdict: approve\n")
+		write(`.trackers/pickman/rafts/active/{raft}/review-001.md`, "# Review 001\n\nVerdict: approve\n")
 		must(
 			tr({
 				"commit",
@@ -279,11 +279,11 @@ return t.spec("tracker commit phases", function(it)
 		seal.trace(dir, raft)
 		must(tr({ "done", raft }), "done")
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		local ra = rows(`pickman/.tracker/issues/done/{a}/spend.md`)
+		local ra = rows(`.trackers/pickman/issues/done/{a}/spend.md`)
 		t.expect(ra[#ra].phase).toBe("deliver")
 		t.expect(ra[#ra].subject).toBe(`{raft}: bind {a}, {b}`)
 		-- c0120 override: pickman's items live under pickman/.tracker (the fixtures' layout)
-		local summary = fs.readFile(`{dir}/pickman/.tracker/rafts/done/{raft}/spend.md`)
+		local summary = fs.readFile(`{dir}/.trackers/pickman/rafts/done/{raft}/spend.md`)
 		t.expect(string.find(summary, "| phase | +lines | -lines | minutes | tokens |", 1, true) ~= nil)
 			.toBe(true)
 		t.expect(string.find(summary, "| code-review |", 1, true) ~= nil).toBe(true)

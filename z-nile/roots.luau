@@ -56,7 +56,7 @@ elseif args[1] == "--luau-dirs" then
 			else
 				add(p.home)
 			end
-			if p.home == "." then
+			if p.root == projects.LEGACY then
 				add(p.name)
 			end
 			if p.name == "z-nile" then

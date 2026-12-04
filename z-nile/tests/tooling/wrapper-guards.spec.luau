@@ -31,17 +31,18 @@ return t.spec("c0117 the agent's git never rewinds main, and its gh api reads it
 		process.exec("git", { "init", "-q", "--bare", "-b", "main", origin })
 		fixture.git(repo, { "config", "user.name", "c0117-wrapguards" })
 		fixture.git(repo, { "config", "user.email", "c0117-wrapguards@example.invalid" })
-		fs.writeDir(`{repo}/z-nile/.tracker/issues/c0010`)
+		fs.writeDir(`{repo}/.trackers/z-nile/issues/c0010`)
+		fs.writeDir(`{repo}/z-nile`)
 		fs.writeFile(
 			`{repo}/z-nile/projects.toml`,
-			'[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
+			'[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 		)
-		fs.writeFile(`{repo}/z-nile/.tracker/issues/c0010/c0010.md`, "one\n")
+		fs.writeFile(`{repo}/.trackers/z-nile/issues/c0010/c0010.md`, "one\n")
 		fixture.git(repo, { "add", "-A" })
 		fixture.git(repo, { "commit", "-q", "-m", "seed" })
 		start = fixture.git(repo, { "rev-parse", "HEAD" })
 		-- main moves on: another terminal's tracker commit
-		fs.writeFile(`{repo}/z-nile/.tracker/issues/c0010/c0010.md`, "two\n")
+		fs.writeFile(`{repo}/.trackers/z-nile/issues/c0010/c0010.md`, "two\n")
 		fixture.git(repo, { "commit", "-q", "-am", "tracker two" })
 		moved = fixture.git(repo, { "rev-parse", "HEAD" })
 		fixture.git(repo, { "remote", "add", "origin", origin })
@@ -62,7 +63,7 @@ return t.spec("c0117 the agent's git never rewinds main, and its gh api reads it
 		end
 		-- a rewind with a tracker-only commit on top
 		fixture.git(repo, { "checkout", "-q", "-B", "tail", start })
-		fs.writeFile(`{repo}/z-nile/.tracker/issues/c0010/c0010.md`, "three\n")
+		fs.writeFile(`{repo}/.trackers/z-nile/issues/c0010/c0010.md`, "three\n")
 		fixture.git(repo, { "commit", "-q", "-am", "tracker three, off the old main" })
 		local forms: { { string } } = {
 			{ "push", "--force", "origin", `{start}:refs/heads/main` },
@@ -83,7 +84,7 @@ return t.spec("c0117 the agent's git never rewinds main, and its gh api reads it
 		end
 		-- a fast-forward of main with tracker state still passes
 		fixture.git(repo, { "checkout", "-q", "-B", "forward", moved })
-		fs.writeFile(`{repo}/z-nile/.tracker/issues/c0010/c0010.md`, "four\n")
+		fs.writeFile(`{repo}/.trackers/z-nile/issues/c0010/c0010.md`, "four\n")
 		fixture.git(repo, { "commit", "-q", "-am", "tracker four" })
 		local ok = fixture.exec(repo, shim, { "push", "-q", "origin", "HEAD:main" }, { env = env })
 		t.expect(ok.ok).toBe(true)

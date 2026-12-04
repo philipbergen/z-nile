@@ -15,8 +15,13 @@ export type Registry = { projects: { Project }, retired: { string } }
 projects.FILE = "z-nile/projects.toml"
 -- The one root a tree had before c0114. A tree or a commit with no registry has exactly this root.
 projects.LEGACY = "tracker"
+-- Optional catch-all root project (f0490): tracks repository root (home = ".") outside other registered homes.
+projects.ROOT_TRACKER = ".trackers/__root__"
 
 local NAME = "^[a-z][a-z0-9]*$"
+-- Project names that would collide with top-level files under .trackers/ (.trackers/next, .trackers/watch-passed;
+-- matches Go reservedProjects, c0489).
+local RESERVED: { [string]: boolean } = { next = true, ["watch-passed"] = true }
 
 local function nameOk(name: string): boolean
 	if string.match(name, NAME) then
@@ -25,14 +30,35 @@ local function nameOk(name: string): boolean
 	return string.match(name, "^[a-z][a-z0-9%-]*[a-z0-9]$") ~= nil and string.find(name, "--", 1, true) == nil
 end
 
--- A root has one of two shapes: the legacy `tracker`, or `<name>/.tracker` with a project name as its folder. Nothing
--- else (no `.`, `..`, absolute path, `src`, or a deeper folder) can ever be a root.
+-- A root has one of four shapes: `.trackers/__root__` (optional catch-all root project, f0490),
+-- `.trackers/<name>` (canonical since c0489, excluding reserved names), `<name>/.tracker` (retired pre-c0489 shape),
+-- or the legacy `tracker`. Nothing else (no `.`, `..`, absolute path, `src`, other dunder names, or deeper folders)
+-- can ever be a root.
 function projects.shapeOk(root: string): boolean
-	if root == projects.LEGACY then
+	if root == projects.LEGACY or root == projects.ROOT_TRACKER then
 		return true
+	end
+	local unified = string.match(root, "^%.trackers/([^/]+)$")
+	if unified then
+		return nameOk(unified) and not RESERVED[unified]
 	end
 	local seg = string.match(root, "^([^/]+)/%.tracker$")
 	return seg ~= nil and nameOk(seg)
+end
+
+-- Whether `p` is the optional repository-root catch-all project (f0490).
+function projects.isCatchAll(p: Project): boolean
+	return p.root == projects.ROOT_TRACKER
+end
+
+-- The single catch-all root project (root = ".trackers/__root__") in `reg`, or nil when none is registered.
+function projects.rootProject(reg: Registry): Project?
+	for _, p in reg.projects do
+		if p.root == projects.ROOT_TRACKER then
+			return p
+		end
+	end
+	return nil
 end
 
 -- The registry of a tree or commit from before c0114, which has no registry file: the one root `tracker`.
@@ -57,6 +83,7 @@ function projects.parse(text: string): (Registry?, string?)
 	local out: { Project } = {}
 	local names: { [string]: boolean } = {}
 	local roots: { [string]: boolean } = {}
+	local rootHomeRoot: string? = nil
 	for i, p in list do
 		if type(p) ~= "table" then
 			return nil, `{projects.FILE}: project {i} is not a table`
@@ -70,20 +97,47 @@ function projects.parse(text: string): (Registry?, string?)
 		if type(name) ~= "string" or not nameOk(name) then
 			return nil, `{projects.FILE}: project {i} needs a name of lowercase words joined by hyphens`
 		end
-		if type(root) ~= "string" or not (root == projects.LEGACY or root == `{name}/.tracker`) then
-			return nil, `{projects.FILE}: {name}'s root must be "{name}/.tracker" or "{projects.LEGACY}"`
+		if type(root) == "string" and root == `.trackers/{name}` and RESERVED[name] then
+			return nil, `{projects.FILE}: project name {name} is reserved under .trackers/`
 		end
-		-- the home (c0120): the folder that holds the root, where the project's check.sh files and specs run. The legacy
-		-- root `tracker` has none: its project ran from the repository root (".")
-		local home = if root == projects.LEGACY then "." else name
+		local rootAllowed = type(root) == "string"
+			and (
+				root == projects.LEGACY
+				or root == `.trackers/{name}`
+				or root == `{name}/.tracker`
+				or (root == projects.ROOT_TRACKER and name ~= "z-nile")
+			)
+		if not rootAllowed then
+			if name == "z-nile" then
+				return nil,
+					`{projects.FILE}: {name}'s root must be ".trackers/{name}", "{name}/.tracker" or "{projects.LEGACY}"`
+			end
+			return nil,
+				`{projects.FILE}: {name}'s root must be ".trackers/{name}", "{name}/.tracker", "{projects.ROOT_TRACKER}" or "{projects.LEGACY}"`
+		end
+		-- the home (c0120, f0490): the folder that holds the root, where the project's check.sh files and specs run.
+		-- Both the legacy root `tracker` and the catch-all `.trackers/__root__` run from the repository root (".").
+		local rootStr = root :: string
+		local home: string = if rootStr == projects.LEGACY or rootStr == projects.ROOT_TRACKER
+			then "."
+			else name
 		if names[name] then
 			return nil, `{projects.FILE}: project {name} is listed twice`
 		end
-		if roots[root] then
-			return nil, `{projects.FILE}: root {root} is listed twice`
+		if home == "." and rootHomeRoot ~= nil then
+			if rootStr == projects.LEGACY and rootHomeRoot == projects.LEGACY then
+				return nil, `{projects.FILE}: root {rootStr} is listed twice`
+			end
+			return nil, `{projects.FILE}: at most one project may have home "."`
 		end
-		names[name], roots[root] = true, true
-		table.insert(out, { name = name, root = root, home = home })
+		if roots[rootStr] then
+			return nil, `{projects.FILE}: root {rootStr} is listed twice`
+		end
+		if home == "." then
+			rootHomeRoot = rootStr
+		end
+		names[name], roots[rootStr] = true, true
+		table.insert(out, { name = name, root = rootStr, home = home :: string })
 	end
 	local retired: { string } = {}
 	local raw = doc.retired
@@ -94,7 +148,7 @@ function projects.parse(text: string): (Registry?, string?)
 		for _, r in raw do
 			if type(r) ~= "string" or not projects.shapeOk(r) then
 				return nil,
-					`{projects.FILE}: retired root {tostring(r)} is not "<name>/.tracker" or "{projects.LEGACY}"`
+					`{projects.FILE}: retired root {tostring(r)} is not ".trackers/<name>", "<name>/.tracker" or "{projects.LEGACY}"`
 			end
 			if roots[r] then
 				return nil, `{projects.FILE}: {r} is both a root and retired`
@@ -180,21 +234,40 @@ function projects.acceptanceRoots(reg: Registry): { string }
 end
 
 -- The project named `name`, or nil.
--- The folder a project's root sits in (`z-nile` for `z-nile/.tracker`); nil for the legacy `tracker`, whose project
--- has no folder of its own (pickman, until c0120 gives it `pickman/`).
+-- The home folder a project's root belongs to (`z-nile` for `.trackers/z-nile` or `z-nile/.tracker`); nil for the
+-- catch-all `.trackers/__root__` and legacy `tracker`, neither of which owns a dedicated subfolder.
 function projects.folderOf(root: string): string?
-	return string.match(root, "^([^/]+)/%.tracker$")
+	if root == projects.ROOT_TRACKER or root == projects.LEGACY then
+		return nil
+	end
+	return string.match(root, "^%.trackers/([^/]+)$") or string.match(root, "^([^/]+)/%.tracker$")
 end
 
--- The project whose folder holds `dir` (a path relative to the checkout; "" is its root), or nil when none does.
+-- The project whose home or tracker root holds `dir` (a path relative to the checkout; "" or "." is its root),
+-- falling back to an explicit `.trackers/__root__` catch-all project outside named homes, unregistered/retired
+-- tracker roots, and the `.trackers` parent.
 function projects.inDir(reg: Registry, dir: string): Project?
+	local norm = if dir == "." then "" else dir
 	for _, p in reg.projects do
-		local folder = projects.folderOf(p.root)
-		if folder and (dir == folder or string.sub(dir, 1, #folder + 1) == folder .. "/") then
+		if
+			p.root ~= projects.LEGACY
+			and (norm == p.root or string.sub(norm, 1, #p.root + 1) == p.root .. "/")
+		then
+			return p
+		end
+		if p.home ~= "." and (norm == p.home or string.sub(norm, 1, #p.home + 1) == p.home .. "/") then
 			return p
 		end
 	end
-	return nil
+	if norm == ".trackers" or string.sub(norm, 1, 10) == ".trackers/" then
+		return nil
+	end
+	for _, r in reg.retired do
+		if norm == r or string.sub(norm, 1, #r + 1) == r .. "/" then
+			return nil
+		end
+	end
+	return projects.rootProject(reg)
 end
 
 function projects.named(reg: Registry, name: string): Project?

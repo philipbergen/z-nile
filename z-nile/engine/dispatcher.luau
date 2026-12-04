@@ -20,6 +20,7 @@ local costrow = require("./costrow")
 local cred = require("./credential")
 local dispatch = require("./dispatch")
 local fs = require("@lune/fs")
+local idlib = require("./ids")
 local models = require("./models")
 local modelstep = require("./modelstep")
 local openlist = require("./openlist")
@@ -1893,7 +1894,7 @@ function dispatcher.judgePr(ctx: Ctx, gateName: string, id: string, pr: dispatch
 			end
 		end
 		only = function(path: string): string?
-			if path == trackerstate.COUNTER then
+			if path == trackerstate.COUNTER or table.find(idlib.LEGACY_COUNTERS, path) ~= nil then
 				-- code review 005 F4: `./zn new` reserves ids on origin by its own push, so a rafting PR has no reason to
 				-- carry the counter, and a bad one stops every capture
 				return `it carries {path}: a rafting PR never carries the id counter`
@@ -1955,6 +1956,9 @@ function dispatcher.backstop(
 		return "its merge with origin's main made no tree"
 	end
 	local paths = { projects.FILE, trackerstate.COUNTER }
+	for _, legacy in idlib.LEGACY_COUNTERS do
+		table.insert(paths, legacy)
+	end
 	for _, r in roots do
 		table.insert(paths, r)
 	end

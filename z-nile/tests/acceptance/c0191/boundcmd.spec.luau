@@ -205,7 +205,7 @@ local ALLOWED: { string } = {
 	"lune run z-nile/roots -- --projects",
 	"bash z-nile/check.sh --full",
 	"z-nile/check.sh --affected",
-	"bash .worktree/R0010/z-nile/.tracker/issues/c0191/check.sh",
+	"bash .worktree/R0010/.trackers/z-nile/issues/c0191/check.sh",
 	"lune --version",
 	"lune setup",
 	"python3 --version",
@@ -343,7 +343,7 @@ return t.spec("the hook that refuses unbounded commands", function(it)
 					"./zn run --time 600 -- sh -c 'until grep -q DONE full.log; do sleep 20; done'",
 					"cd pickman && ./zn status",
 					"z-nile/check.sh --full",
-					"bash .worktree/R0010/z-nile/.tracker/issues/c0191/check.sh",
+					"bash .worktree/R0010/.trackers/z-nile/issues/c0191/check.sh",
 					"lune run tests/run -- tests/unit",
 				}
 			do

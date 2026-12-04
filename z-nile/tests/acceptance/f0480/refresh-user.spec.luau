@@ -188,8 +188,8 @@ return t.spec("f0480 AC6 auto-rebuild ~/.local/bin/zn after done and sync", func
 
 			-- 4. A tracked item delivered through `done` onto origin/main touching z-nile/ triggers rebuild too.
 			fixture.git(other, { "pull", "-q", "origin", "main" })
-			local issueDir = `{other}/z-nile/.tracker/issues/active/f0001`
-			local raftDir = `{other}/z-nile/.tracker/rafts/active/R0001`
+			local issueDir = `{other}/.trackers/z-nile/issues/active/f0001`
+			local raftDir = `{other}/.trackers/z-nile/rafts/active/R0001`
 			fs.writeDir(issueDir)
 			fs.writeDir(raftDir)
 			fs.writeFile(

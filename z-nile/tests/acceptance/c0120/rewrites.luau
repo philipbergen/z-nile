@@ -17,8 +17,23 @@ rewrites.MARK = "tracker/rafts/done/R0001/check.sh"
 
 -- What a word must look like to be a literal path (the same reading as check-paths.spec.luau's): no `$`, not absolute
 -- or an option, and either after `lune run` (then with .luau), a root file of a home, or under a top-level folder.
-local PREFIXES =
-	{ "src/", "tests/", "scripts/", "z-nile/", "pickman/", "tracker/", ".tracker/", ".github/", ".claude/" }
+local PREFIXES = {
+	"src/",
+	"tests/",
+	"scripts/",
+	"z-nile/",
+	"pickman/",
+	"arcade/",
+	"portal/",
+	"snake/",
+	"invaders/",
+	"asteroids/",
+	"tracker/",
+	".tracker/",
+	".trackers/",
+	".github/",
+	".claude/",
+}
 -- A file named alone (no folder) is a path only outside double quotes: in quotes it is a message, a case's name or
 -- a grep pattern (c0099's), found by running the finished checks by hand
 local FILES = {
