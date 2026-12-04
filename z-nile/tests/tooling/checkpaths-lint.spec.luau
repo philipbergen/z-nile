@@ -243,4 +243,44 @@ return t.spec("checkpaths F2-F4 fail-closed lint and c0394 exemption", function(
 		t.expect(has(probs, "AGENTS.md")).toBe(true)
 		fs.removeDir(fx)
 	end)
+
+	it("skips negated -f/-e existence checks while still rejecting non-negated ones", function()
+		local negated = table.concat({
+			'check "AC1: neg-test-f" test ! -f src/missing1.luau',
+			'check "AC2: neg-test-e" test ! -e src/missing2.luau',
+			'check "AC3: neg-brack-f" [ ! -f src/missing3.luau ]',
+			'check "AC4: neg-brack-e" [ ! -e src/missing4.luau ]',
+			'check "AC5: neg-dbrack-f" [[ ! -f src/missing5.luau ]]',
+			'check "AC6: neg-dbrack-e" [[ ! -e src/missing6.luau ]]',
+			"check \"AC7: neg-sh-c\" sh -c 'test ! -f src/missing7.luau || exit 75'",
+			"",
+		}, "\n")
+		local negProbs = checkpaths.lintText(negated, {
+			home = "z-nile",
+			own = {},
+			present = makePresent({}),
+			fileLabel = "z-nile/.tracker/issues/active/d0503/check.sh",
+		})
+		t.expect(negProbs).toEqual({})
+
+		local nonNegated = table.concat({
+			'check "AC1: pos-test-f" test -f src/missing1.luau',
+			'check "AC2: pos-test-e" test -e src/missing2.luau',
+			'check "AC3: pos-brack-f" [ -f src/missing3.luau ]',
+			'check "AC4: pos-brack-e" [ -e src/missing4.luau ]',
+			'check "AC5: pos-dbrack-f" [[ -f src/missing5.luau ]]',
+			'check "AC6: pos-dbrack-e" [[ -e src/missing6.luau ]]',
+			"",
+		}, "\n")
+		local posProbs = checkpaths.lintText(nonNegated, {
+			home = "z-nile",
+			own = {},
+			present = makePresent({}),
+			fileLabel = "z-nile/.tracker/issues/active/d0503/check.sh",
+		})
+		t.expect(#posProbs).toBe(6)
+		for i = 1, 6 do
+			t.expect(has(posProbs, `src/missing{i}.luau`)).toBe(true)
+		end
+	end)
 end)
