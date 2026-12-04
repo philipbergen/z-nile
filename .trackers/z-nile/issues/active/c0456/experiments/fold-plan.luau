@@ -26,6 +26,7 @@ local DESTINATIONS: { [string]: string } = {
 	["z-design/required-steps-on-every-path"] = "graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
 	["z-design/results-land-on-every-path"] = "graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
 	["z-design/specify-every-named-artifact"] = "graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
+	["zz-test/narrowing-pins-the-whole-file"] = "graduated: z-nile/skills/zz-test/SKILL.md ## Spec layout",
 	-- Boundary fallbacks (#21-#22 at prep) in case citations shift by 1-2 items before execution:
 	["zz-test/pin-fail-safes-where-they-act"] = "graduated: z-nile/skills/zz-test/SKILL.md ## Spec layout",
 	["z-design/accepted-risks-checked-and-decided"] = "graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
