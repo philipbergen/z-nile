@@ -10,6 +10,7 @@ z-nile/engine/adapters.luau
 z-nile/engine/approval.luau
 z-nile/engine/audit.luau
 z-nile/engine/board.luau
+z-nile/engine/checkpaths.luau
 z-nile/engine/compact.luau
 z-nile/engine/credential.luau
 z-nile/engine/dispatcher.luau
@@ -95,6 +96,7 @@ z-nile/tests/lib/fence.luau
 z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/fxclone.luau
 z-nile/tests/lib/home.luau
+z-nile/tests/lib/loops.luau
 z-nile/tests/lib/netfix.luau
 z-nile/tests/lib/renamed.luau
 z-nile/tests/lib/restackfix.luau

@@ -52,8 +52,8 @@ In an interactive session, before drafting run `./zn model design --for <id>` an
   - They fail, because the code doesn't exist yet. Main stays green because the gate doesn't run them.
   - This is what makes the checks unfakeable and sequestered.
   - They never change the real repository: every command that changes anything runs in a fixture under `.cache/<unique name>` with its own repository, checked before each write, committing as `<name>@example.invalid` (zz-test skill, "Specs never touch the real repository"). Before the guards exist on your branch, or while prototyping them, run them only in a clone under `$TMPDIR`.
-- **Verify the wiring**: `./zn check <id>` runs and fails *for the right reasons*: assertion failures or missing modules, not bash errors.
-- **Dry-run the promotion**: `./zn promote-check <id>`. The only acceptable failures before implementation are requires of modules the issue will create.
+- **Verify the wiring**: `./zn check <id>` runs the static path and branch-editable read lint first (before executing `check.sh`), then runs and fails *for the right reasons*: assertion failures or missing modules, not bash errors.
+- **Dry-run the promotion**: `./zn promote-check <id>` runs the same static path and branch-editable read lint first (before copying specs). The only acceptable failures before implementation are requires of modules the issue will create.
 
 **Risk.** Set `risk:` in the frontmatter as the first step of design, before drafting (c0435): `easy` for a small change that is easily fixed or reverted, `risky` for a large or intricate one or one that is hard to undo (a guard, the gate, a data move), `normal` otherwise (also the default). Raise it, never lower it, as the draft shows more. The owner overrules by editing it; a raft takes its highest member's.
 

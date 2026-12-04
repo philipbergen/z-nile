@@ -3571,6 +3571,17 @@ end
 -- Runs check.sh for an item. A raft's check.sh is responsible for running its members' checks.
 local function runCheck(item: store.Item): boolean
 	refuseListMode()
+	local lintProblems = require("./checkpaths").lintItem(
+		".",
+		item,
+		if item.kind == "raft" then store.members(item.id) else nil
+	)
+	if #lintProblems > 0 then
+		for _, p in lintProblems do
+			stdio.ewrite(`check.sh lint: {p}\n`)
+		end
+		return false
+	end
 	print(`\n=== {item.id} check.sh`)
 	return sh.stream("bash", { `{item.dir}/check.sh` })
 end
@@ -5229,6 +5240,17 @@ end
 
 cmd["promote-check"] = function(pos: { string })
 	local raft = store.get(pos[1] or fail("usage: promote-check <R-id|issue-id>"))
+	local lintProblems = require("./checkpaths").lintItem(
+		".",
+		raft,
+		if raft.kind == "raft" then store.members(raft.id) else nil
+	)
+	if #lintProblems > 0 then
+		for _, p in lintProblems do
+			stdio.ewrite(`check.sh lint: {p}\n`)
+		end
+		fail("check.sh static lint failed (see above)")
+	end
 	print(`=== {raft.id}: dry-run promotion of acceptance specs (type check + meta + spec-isolation)`)
 	if
 		not withPromotedCopies(raft, function(specs)
