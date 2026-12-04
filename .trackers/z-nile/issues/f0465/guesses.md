@@ -1,2 +1,3 @@
 # guesses
 - G1 (design, 2026-11-28): risk of f0465 Chose: risky Why: adds pre-code approval gating for normal and risky tickets and implements ./zn rework state transitions across idea, design, and code
+- G2 (design, 2026-12-04): Design review settled at maximum round 3 with two high findings (F1: trail.read compaction fallback for ideaRecaptured; F2: post-prep Guess-mode-safe idea check at ready) answered fixed without a fourth review round. Chose: Proceed to prepared with both fixes documented and pinned in AC5 (rework-design-idea.spec.luau) for owner review at approval. Why: Both findings had unambiguous reviewer-endorsed fixes verified by promote-check and covered by AC5; f0465 requires owner approval before ready.
