@@ -58,12 +58,13 @@ return t.spec("d0297 the selector never names a sequestered spec", function(it)
 		local added = "pickman/tests/unit/new.spec.luau"
 		local mixed = table.clone(SEQUESTERED)
 		table.insert(mixed, added)
-		t.expect(sel.affected(c, mixed)).toEqual({ added })
+		t.expect(sel.affected(c, mixed)).toEqual({ added, sel.SPEC_ISOLATION })
 		t.expect(sel.affected(c, mixed, "pickman")).toEqual({ "tests/unit/new.spec.luau" })
-		t.expect(sel.affected(c, { PROMOTED })).toEqual({ PROMOTED })
-		t.expect(sel.affected(c, { "z-nile/tests/" .. "acceptance/c0120/docs.spec.luau" })).toEqual({
-			"z-nile/tests/" .. "acceptance/c0120/docs.spec.luau",
-		})
+		t.expect(sel.affected(c, { PROMOTED })).toEqual({ PROMOTED, sel.SPEC_ISOLATION })
+		local zSpec = "z-nile/tests/" .. "acceptance/c0120/docs.spec.luau"
+		local wantZ = { sel.SPEC_ISOLATION, zSpec }
+		table.sort(wantZ)
+		t.expect(sel.affected(c, { zSpec })).toEqual(wantZ)
 		t.expect(sel.affected(c, { SRC })).toEqual({ PROMOTED, SPEC })
 	end)
 

@@ -134,7 +134,7 @@ usage: ./zn <command> ...
   worktree <R-id|name>                          create or reuse .worktree/<R-id|name>: a raft's is detached until a layer exists, then on that layer
   worktree-prune                                remove worktrees of rafts that are done on main
   workstreams <R-id>                            plan parallel workstreams (waves) for a raft
-  promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta?
+  promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
   prompt <R-id> [--path]                        print a readied raft's prompt.md (--path: its path)
   work [<R-id>|<issue-id>|<tributary>]          print the z-work skill (the worker a person starts). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.
   work next [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>]
@@ -5190,8 +5190,10 @@ local function withPromotedCopies(raft: store.Item, check: ({ string }) -> boole
 end
 
 -- Structural checks promoted acceptance specs must pass in their project's tests/ (c0120: `home`): type check +
--- meta spec (+ the specs themselves when `runSpecs`), run from that home. `specs` are repo-relative.
+-- meta spec + spec-isolation (+ the specs themselves when `runSpecs`), run from that home (`spec-isolation` always
+-- runs from `z-nile/`). `specs` are repo-relative.
 local function promotedChecks(home: string, specs: { string }, runSpecs: boolean): boolean
+	local specIsolation = "tests/acceptance/c0049/spec-isolation.spec.luau"
 	local testsDir = inHome(home, "tests")
 	local prefix = if home == "." then "" else home .. "/"
 	local homeSpecs: { string } = {}
@@ -5218,20 +5220,34 @@ local function promotedChecks(home: string, specs: { string }, runSpecs: boolean
 	end
 	local runner = if home == "." and not fs.isFile("tests/run.luau") then "z-nile/tests/run" else "tests/run"
 	local toRun: { string } = {}
+	local seen: { [string]: boolean } = {}
+	local function addRun(s: string)
+		if not seen[s] then
+			seen[s] = true
+			table.insert(toRun, s)
+		end
+	end
 	if home ~= "." or fs.isFile(inHome(home, "tests/meta/architecture.spec.luau")) then
-		table.insert(toRun, "tests/meta/architecture.spec.luau")
+		addRun("tests/meta/architecture.spec.luau")
+	end
+	if home == "z-nile" then
+		addRun(specIsolation)
 	end
 	for _, s in homeSpecs do
-		table.insert(toRun, s)
+		addRun(s)
 	end
-	if #toRun == 0 then
-		return ok
+	local ran = true
+	if #toRun > 0 then
+		local args = { "run", runner, "--" }
+		for _, s in toRun do
+			table.insert(args, s)
+		end
+		ran = sh.streamIn(home, "lune", args)
 	end
-	local args = { "run", runner, "--" }
-	for _, s in toRun do
-		table.insert(args, s)
-	end
-	return sh.streamIn(home, "lune", args) and ok
+	local iso = if home == "z-nile"
+		then true
+		else sh.streamIn("z-nile", "lune", { "run", "tests/run", "--", specIsolation })
+	return ran and iso and ok
 end
 
 -- promotedChecks for every home the specs land in (a raft's members share one project, c0114).
@@ -5253,7 +5269,7 @@ end
 
 cmd["promote-check"] = function(pos: { string })
 	local raft = store.get(pos[1] or fail("usage: promote-check <R-id|issue-id>"))
-	print(`=== {raft.id}: dry-run promotion of acceptance specs (type check + meta)`)
+	print(`=== {raft.id}: dry-run promotion of acceptance specs (type check + meta + spec-isolation)`)
 	if
 		not withPromotedCopies(raft, function(specs)
 			-- c0116: say how many were copied, so a promotion that found nothing to copy is not mistaken for a clean one
@@ -5743,7 +5759,7 @@ function cmd.done(pos: { string })
 		end
 		local bound = false
 		-- Promote sequestered acceptance specs into the permanent suite, then prove they still pass
-		-- there (type check + structural meta spec + the specs themselves). Roll back on failure.
+		-- there (type check + structural meta spec + spec-isolation + the specs themselves). Roll back on failure.
 		local promoted: { string } = {}
 		for _, m in store.members(raft.id) do
 			local acc = `{m.dir}/acceptance`
@@ -5814,7 +5830,7 @@ function cmd.done(pos: { string })
 		elseif gateLib.doneGate(process.env) == "promoted" then
 			print("done: inside a spec run, so the gate is skipped; checking the promoted specs")
 			if #promoted > 0 then
-				print("\n=== promoted acceptance specs: type check + meta + run")
+				print("\n=== promoted acceptance specs: type check + meta + spec-isolation + run")
 				if not promotedChecksAll(raft, promoted, true) then
 					rollback()
 					fail(

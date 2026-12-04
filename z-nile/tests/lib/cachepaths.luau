@@ -199,4 +199,57 @@ local ALLOWED: { [string]: { [string]: string } } = {
 
 cachepaths.ALLOWED = ALLOWED
 
+export type ExternalDir = { file: string, why: string }
+
+-- File-anchored .cache/<dir> runtime/harness folders outside cachepaths.ALLOWED (tests/ is in cachepaths.SKIP,
+-- and cachepaths.files() scans only .luau and .sh, not .go). Acceptance specs verify each backing file exists and
+-- still contains its folder token.
+cachepaths.EXTERNAL_DIRS = {
+	sim = {
+		file = "pickman/tests/lib/sim.luau",
+		why = "pickman's simulation replay folder (outside cachepaths.ALLOWED, which skips tests/)",
+	},
+	["tests-run"] = {
+		file = "z-nile/tests/lib/fence.luau",
+		why = "the spec runner's per-home lock (.cache/tests-run.lock, outside cachepaths.ALLOWED because z-nile/tests is skipped)",
+	},
+	zn = {
+		file = "z-nile/go/internal/payload/safe.go",
+		why = "the Go zn payload cache ($HOME/.cache/zn, outside cachepaths.ALLOWED because cachepaths.files() scans only .luau and .sh)",
+	},
+} :: { [string]: ExternalDir }
+
+-- Extensionless top-level files listed in cachepaths.ALLOWED that are mutable files, never shared runtime folders.
+cachepaths.TOP_FILES = { ["tracker-focus"] = true } :: { [string]: boolean }
+
+local CACHE_DIR_PAT = "%." .. "cache/([%w_%-]+)()"
+local DIR_DELIM: { [string]: boolean } =
+	{ [""] = true, ["/"] = true, ['"'] = true, ["'"] = true, ["`"] = true, [" "] = true, [")"] = true }
+
+-- Derives the set of exempt .cache/<dir> runtime folders from an `allowed` table (pure over `allowed`) plus
+-- cachepaths.EXTERNAL_DIRS. Scans only the reviewed source lines (keys of allowed[path], never reason strings) and
+-- accepts a token only when followed by `/` or a closing delimiter (rejecting `.`, `{`, `$`, `%`, etc.), not ending
+-- with `-` or `_`, and not listed in cachepaths.TOP_FILES.
+function cachepaths.sharedDirs(allowed: { [string]: { [string]: string } }): { [string]: boolean }
+	local out: { [string]: boolean } = {}
+	for dir in cachepaths.EXTERNAL_DIRS do
+		out[dir] = true
+	end
+	for _, lines in allowed do
+		for line in lines do
+			for dir, stop in string.gmatch(line, CACHE_DIR_PAT) do
+				local idx = tonumber(stop) :: number
+				local after = string.sub(line, idx, idx)
+				local tail = string.sub(dir, -1)
+				if DIR_DELIM[after] and tail ~= "-" and tail ~= "_" and not cachepaths.TOP_FILES[dir] then
+					out[dir] = true
+				end
+			end
+		end
+	end
+	return out
+end
+
+cachepaths.SHARED_BY_DESIGN = cachepaths.sharedDirs(ALLOWED)
+
 return cachepaths

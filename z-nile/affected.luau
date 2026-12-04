@@ -10,8 +10,9 @@
 --                                                -- "no" (the gate's test for z-nile/go, f0424)
 --   ... --own-acceptance                         -- also the layer's own sequestered acceptance specs (./zn finish
 --                                                -- only: it records them in results.txt; the gate never passes it)
--- Prints one spec path per line (repo-relative; home-relative with --project). Prints nothing when no watch
--- file names a changed path. Never prints "ALL": a full run is --full, not a fallback.
+-- Prints one spec path per line (repo-relative; home-relative with --project). Always includes
+-- z-nile/tests/acceptance/c0049/spec-isolation.spec.luau when any non-sequestered *.spec.luau changes. Prints
+-- nothing when no watch file names a changed path. Never prints "ALL": a full run is --full, not a fallback.
 -- On a layer branch (R0010/1/c0010), a change that includes a source file selects that ticket's
 -- promoted acceptance specs (tests/acceptance/<id>/) when the ticket has no watch file yet, and only when one of its
 -- watch files names the path once the watches exist. On an old raft branch (R####-…), a source change selects that

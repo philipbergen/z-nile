@@ -7,6 +7,7 @@
 -- spec files, so a collision is possible in principle; it would only rewrite a replay file, never
 -- change a result. That is why it is exempt. `.cache/tests-run.lock` is the runner's own lock, not a fixture: specs only
 -- read it, to find the run's top process (c0097).)
+local cachepaths = require("@tests/lib/cachepaths")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 -- c0120 override: the spec runs from its project's home after the move
@@ -25,8 +26,8 @@ local PATTERN = "%." .. "cache/([%w_%-]+)" -- built by concatenation so this fil
 -- share a directory
 -- f0480 / c0489 (an override): `.cache/zn` is the zn wrapper's own extracted-tool cache under a fixture's `HOME`
 -- (`<fixture>/home/.cache/zn`), so f0480 specs never share a directory across fixtures
-local SHARED_BY_DESIGN: { [string]: boolean } =
-	{ sim = true, ["tests-run"] = true, dispatch = true, ["watch-net"] = true, bin = true, zn = true }
+-- c0493 override: derived from @tests/lib/cachepaths (ALLOWED runtime folders plus EXTERNAL_DIRS)
+local SHARED_BY_DESIGN: { [string]: boolean } = cachepaths.SHARED_BY_DESIGN
 
 -- returns "<dir> used by <fileA>, <fileB>" lines, sorted, for every non-exempt dir used by 2+ files
 local function sharedDirs(texts: { [string]: string }): { string }

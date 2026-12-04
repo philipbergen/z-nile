@@ -29,7 +29,8 @@ end
 return t.spec("c0239 select.scope", function(it)
 	it("a watched source file inside one project names it", function()
 		t.expect(sel.scope(ctx(), { "pickman/src/A.luau" })).toBe("pickman")
-		t.expect(sel.scope(ctx(), { "snake/src/S.luau", "snake/tests/unit/s.spec.luau" })).toBe("snake")
+		t.expect(sel.scope(ctx(), { "snake/src/S.luau" })).toBe("snake")
+		t.expect(sel.scope(ctx(), { "snake/src/S.luau", "snake/tests/unit/s.spec.luau" })).toBe("ALL")
 	end)
 
 	it("an empty change set and an unwatched path are ALL", function()
@@ -67,6 +68,16 @@ return t.spec("c0239 select.scope", function(it)
 	it("a changed spec is selected even when no watch file names it yet", function()
 		t.expect(sel.affected(ctx(), { "pickman/tests/unit/new.spec.luau" })).toEqual({
 			"pickman/tests/unit/new.spec.luau",
+			sel.SPEC_ISOLATION,
 		})
+	end)
+
+	it("sel.isInput treats non-sequestered specs as inputs of spec-isolation only", function()
+		local c = ctx()
+		t.expect(sel.isInput(c, sel.SPEC_ISOLATION, "pickman/tests/unit/new.spec.luau")).toBe(true)
+		t.expect(sel.isInput(c, sel.SPEC_ISOLATION, ".trackers/pickman/issues/f0010/acceptance/a.spec.luau"))
+			.toBe(false)
+		t.expect(sel.isInput(c, sel.SPEC_ISOLATION, "pickman/src/A.luau")).toBe(false)
+		t.expect(sel.isInput(c, "pickman/tests/unit/a.spec.luau", "snake/tests/unit/s.spec.luau")).toBe(false)
 	end)
 end)

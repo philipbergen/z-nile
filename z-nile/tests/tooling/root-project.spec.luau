@@ -8,6 +8,7 @@ local fs = require("@lune/fs")
 local light = require("@znile/engine/light")
 local process = require("@lune/process")
 local projects = require("@znile/engine/projects")
+local renamed = require("@tests/lib/renamed")
 local sel = require("@znile/lib/select")
 local skills = require("@znile/engine/skills")
 local t = require("@tests/lib/t")
@@ -748,6 +749,8 @@ return t.spec("f0490 root catch-all project unit & contract invariants", functio
 			write(dir, "z-nile/tests/run.luau", fs.readFile(`{TOP}/z-nile/tests/run.luau`))
 			t.expect(process.exec("cp", { "-R", `{TOP}/z-nile/tests/lib`, `{dir}/z-nile/tests/lib` }).ok)
 				.toBe(true)
+			local isoRel = "tests/" .. "acceptance/" .. renamed.id("c0049") .. "/spec-isolation.spec.luau"
+			write(dir, `z-nile/{isoRel}`, fs.readFile(`{TOP}/z-nile/{isoRel}`))
 			write(dir, ".trackers/next", "issue 20 start\nraft 20 start\n")
 			write(
 				dir,

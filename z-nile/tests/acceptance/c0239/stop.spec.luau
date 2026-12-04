@@ -93,7 +93,7 @@ return t.spec("c0239 the scope command", function(it)
 			t.expect(out).toBe(want)
 		end
 		expectScope({ "pickman/src/A.luau" }, "pickman")
-		expectScope({ "pickman/src/A.luau", "pickman/tests/unit/a.spec.luau" }, "pickman")
+		expectScope({ "pickman/src/A.luau", "pickman/tests/unit/a.spec.luau" }, "ALL")
 		expectScope({ "z-nile/lib/changed.luau" }, "ALL") -- a forcing path
 		expectScope({ "scripts/other.sh" }, "ALL") -- outside every home: the change set the hook never passed on
 		expectScope({ "zn" }, "ALL")
