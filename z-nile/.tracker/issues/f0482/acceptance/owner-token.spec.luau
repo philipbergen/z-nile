@@ -2,7 +2,6 @@
 -- f0482 AC1: ./zn app --owner enforces stdin+stdout TTY and agentenv markers/OWN with exit 2,
 -- works from linked worktrees using the main checkout's page, issues and rotates an in-memory 32-byte
 -- secret opened as #t=<token>, clears it on non-checkout --page swap or daemon exit, and keeps plain ./zn app unprivileged.
-local agentenv = require("@znile/engine/agentenv")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local live = require("@tests/lib/live")
@@ -10,15 +9,41 @@ local process = require("@lune/process")
 local t = require("@tests/lib/t")
 local task = require("@lune/task")
 
+local function readAgentVars(root: string): ({ string }, { string })
+	local src = fs.readFile(`{root}/z-nile/engine/agentenv.luau`)
+	local ownersBlock = string.match(src, "agentenv%.OWNERS%s*=%s*{(.-)\n}")
+	if not ownersBlock then
+		error("agentenv.luau missing OWNERS", 0)
+	end
+	local markers: { string } = {}
+	for varName in string.gmatch(ownersBlock :: string, '{%s*"([^"]+)"%s*,%s*"[^"]+"%s*}') do
+		table.insert(markers, varName)
+	end
+	local ownBlock = string.match(src, "agentenv%.OWN%s*=%s*{(.-)}")
+	if not ownBlock then
+		error("agentenv.luau missing OWN", 0)
+	end
+	local own: { string } = {}
+	for varName in string.gmatch(ownBlock :: string, '"([^"]+)"') do
+		table.insert(own, varName)
+	end
+	if #markers == 0 or #own == 0 then
+		error("agentenv.luau parsed empty MARKERS or OWN", 0)
+	end
+	return markers, own
+end
+
 local function cleanOwnerEnv(
+	markers: { string },
+	own: { string },
 	baseEnv: { [string]: string },
 	extra: { [string]: string }?
 ): { [string]: string }
 	local env = table.clone(baseEnv)
-	for _, k in agentenv.MARKERS do
+	for _, k in markers do
 		env[k] = ""
 	end
-	for _, k in agentenv.OWN do
+	for _, k in own do
 		env[k] = ""
 	end
 	env.HOME = process.env.HOME or ""
@@ -59,6 +84,10 @@ local function makeOpener(l: live.Live, logFile: string): string
 	return `{bin}:{process.env.PATH or "/usr/bin:/bin"}`
 end
 
+local function shQuote(s: string): string
+	return "'" .. string.gsub(s, "'", "'\\''") .. "'"
+end
+
 -- Run `zn app ...` inside a pseudo-terminal, printing `zn-exit=<code>` from `zn`'s own `$?`.
 -- When `pipeStdout` is true, fd 0 remains the PTY while fd 1 is piped to `cat` and `zn`'s own exit
 -- code is captured inside the subshell (never `cat`'s 0).
@@ -70,14 +99,14 @@ local function runPtyApp(
 	pipeStdout: boolean?
 ): (number, string)
 	local quoted = {}
-	table.insert(quoted, string.format("%q", znBin))
+	table.insert(quoted, shQuote(znBin))
 	table.insert(quoted, "app")
 	table.insert(quoted, "--idle-exit")
 	table.insert(quoted, "20")
 	table.insert(quoted, "--tick-every")
 	table.insert(quoted, "0.3")
 	for _, a in args do
-		table.insert(quoted, string.format("%q", a))
+		table.insert(quoted, shQuote(a))
 	end
 	local cmd = table.concat(quoted, " ")
 	local inner = if pipeStdout
@@ -86,7 +115,7 @@ local function runPtyApp(
 	local r = fixture.exec(
 		cwd,
 		"sh",
-		{ "-c", `printf '' | script -q /dev/null sh -c {string.format("%q", inner)}` },
+		{ "-c", 'printf "" | script -q /dev/null sh -c "$1"', "_", inner },
 		{ env = env }
 	)
 	local combined = r.stdout .. r.stderr
@@ -123,10 +152,11 @@ end
 return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", function(it)
 	it("refuses with exit 2 when stdin or stdout is not a TTY or any agentenv marker/OWN is set", function()
 		live.with("f0482-owner-guards", nil, function(l)
+			local markers, own = readAgentVars(l.root)
 			seedFixtureRepo(l)
 			local logFile = `{l.base}/opened-guards.log`
 			local pathEnv = makeOpener(l, logFile)
-			local baseEnv = cleanOwnerEnv(l.env, { PATH = pathEnv, ZN_LIVE_ROOT = l.repo })
+			local baseEnv = cleanOwnerEnv(markers, own, l.env, { PATH = pathEnv, ZN_LIVE_ROOT = l.repo })
 			local znBin = `{l.repo}/zn`
 
 			-- 1. Non-TTY stdin (direct exec under fixture has piped stdin & stdout)
@@ -148,14 +178,15 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 
 			-- 3. Valid PTY, but every single agentenv.MARKERS and agentenv.OWN variable is refused with exit 2
 			local allVars: { string } = {}
-			for _, k in agentenv.MARKERS do
+			for _, k in markers do
 				table.insert(allVars, k)
 			end
-			for _, k in agentenv.OWN do
+			for _, k in own do
 				table.insert(allVars, k)
 			end
 			for _, v in allVars do
-				local markedEnv = cleanOwnerEnv(l.env, { PATH = pathEnv, ZN_LIVE_ROOT = l.repo, [v] = "1" })
+				local markedEnv =
+					cleanOwnerEnv(markers, own, l.env, { PATH = pathEnv, ZN_LIVE_ROOT = l.repo, [v] = "1" })
 				local mCode, mOut = runPtyApp(l.repo, znBin, { "--owner", "--repo", l.repo }, markedEnv)
 				t.expect(`{v}:{mCode}`).toBe(`{v}:2`)
 				t.expect(string.find(mOut, v, 1, true) ~= nil).toBe(true)
@@ -168,10 +199,11 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 		"opens #t=<64-hex> via opener, works from linked worktree, supersedes older tokens, clears on non-checkout --page and exit, leaves plain app read-only",
 		function()
 			live.with("f0482-owner-token", nil, function(l)
+				local markers, own = readAgentVars(l.root)
 				local wt = seedFixtureRepo(l)
 				local logFile = `{l.base}/opened-owner.log`
 				local pathEnv = makeOpener(l, logFile)
-				local ownerEnv = cleanOwnerEnv(l.env, { PATH = pathEnv, ZN_LIVE_ROOT = l.repo })
+				local ownerEnv = cleanOwnerEnv(markers, own, l.env, { PATH = pathEnv, ZN_LIVE_ROOT = l.repo })
 				local znBin = `{l.repo}/zn`
 
 				-- 1. First --owner opens browser with #t=<64-hex> and keeps stdout token-free
@@ -202,7 +234,7 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 
 				-- 3. Linked worktree `./zn app --owner` (ZN_LIVE_ROOT unset so zn resolves commondir -> l.repo)
 				-- uses l.repo's canonical checkout page, succeeds, and rotates/supersedes tok1.
-				local wtEnv = cleanOwnerEnv(l.env, { PATH = pathEnv, ZN_LIVE_ROOT = "" })
+				local wtEnv = cleanOwnerEnv(markers, own, l.env, { PATH = pathEnv, ZN_LIVE_ROOT = "" })
 				local cWt, _ = runPtyApp(wt, `{wt}/zn`, { "--owner", "--repo", l.repo }, wtEnv)
 				t.expect(cWt).toBe(0)
 				local lines = {}
@@ -243,21 +275,16 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 				t.expect(refuseCustom).toBe(2)
 				t.expect(postCheck(l, baseUrl, tok2)).toBe(400)
 
-				local swap = fixture.exec(
+				local swap = fixture.exec(l.repo, znBin, {
+					"app",
+					"--repo",
 					l.repo,
-					znBin,
-					{
-						"app",
-						"--repo",
-						l.repo,
-						"--idle-exit",
-						"20",
-						"--tick-every",
-						"0.3",
-						`--page={customDir}/index.html`,
-					},
-					{ env = ownerEnv }
-				)
+					"--idle-exit",
+					"20",
+					"--tick-every",
+					"0.3",
+					`--page={customDir}/index.html`,
+				}, { env = ownerEnv })
 				t.expect(swap.code).toBe(0)
 				t.expect(postCheck(l, baseUrl, tok2)).toBe(401)
 

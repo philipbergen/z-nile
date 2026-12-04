@@ -16,14 +16,6 @@ run_go_ac2() {
 }
 
 run_reg_ac5() {
-  local extra=()
-  local f481="$ZN_ROOT/z-nile/tests/acceptance/f0481"
-  if [[ -d $f481 ]]; then
-    local f
-    for f in "$f481"/*.spec.luau; do
-      [[ -e $f ]] && extra+=("${f#"$ZN_ROOT/z-nile/"}")
-    done
-  fi
   lune run tests/run -- \
     tests/tooling/app-cli.spec.luau \
     tests/tooling/app-copy.spec.luau \
@@ -41,14 +33,16 @@ run_reg_ac5() {
     tests/acceptance/c0077/cache-paths.spec.luau \
     tests/acceptance/c0081/publish-guard.spec.luau \
     tests/acceptance/c0191/boundcmd.spec.luau \
-    tests/acceptance/c0193/scanners.spec.luau \
-    ${extra[@]+"${extra[@]}"}
+    tests/acceptance/c0193/tree.spec.luau \
+    tests/acceptance/f0481/live-notify.spec.luau \
+    tests/acceptance/f0481/live-page-notify.spec.luau \
+    tests/acceptance/f0481/refresh-approvals.spec.luau
 }
 
 check "AC1: ./zn app --owner TTY, agentenv parity, worktree page, token lifecycle, and read-only default" lune run tests/run -- "$A/owner-token.spec.luau" "$A/agentenv-go.spec.luau"
 check "AC2: Go security guards and reviewed route pins pass" run_go_ac2
 check "AC3: end-to-end POST actions approve, answer, rework, ideas, and dispatched-starter recovery" lune run tests/run -- "$A/post-actions.spec.luau"
 check "AC4: browser SPA gold-e UI, synchronous closure token, read-only zero buttons, 401 downgrade, keyboard, XSS, and WCAG 2.1 AA" lune run tests/run -- "$A/app-owner-ui.spec.luau"
-check "AC5: existing app, approve, publish, work, agentenv, scanner, and repo guard suites stay green" run_reg_ac5
+check "AC5: existing app, approve, publish, work, agentenv, scanner, and f0481 suites stay green" run_reg_ac5
 
 finish

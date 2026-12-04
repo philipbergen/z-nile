@@ -2,24 +2,41 @@
 -- f0482 AC3: end-to-end authenticated POST actions (/api/approve, /api/answer, /api/rework, /api/ideas),
 -- dispatched-starter daemon recovery, tracker issue & raft questions.md publishing + unblocking,
 -- and /api/approvals blocking questions.md surfacing.
-local agentenv = require("@znile/engine/agentenv")
-local contract = require("@znile/engine/contract")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local live = require("@tests/lib/live")
 local process = require("@lune/process")
-local readycheck = require("@znile/engine/readycheck")
-local readyfacts = require("@znile/engine/readyfacts")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 local task = require("@lune/task")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local HEAD =
-	'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
+	'#!/usr/bin/env bash\nsource "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 local CHECK = HEAD .. 'check "AC1: holds" true\nfinish\n'
 local SPEC =
 	'--!strict\nlocal t = require("@tests/lib/t")\nreturn t.spec("h", function(it) it("ok", function() t.expect(true).toBe(true) end) end)\n'
+
+local function readAgentVars(repoRoot: string): ({ string }, { string })
+	local src = fs.readFile(`{repoRoot}/z-nile/engine/agentenv.luau`)
+	local ownersBlock = string.match(src, "agentenv%.OWNERS%s*=%s*{(.-)\n}")
+	if not ownersBlock then
+		error("agentenv.luau missing OWNERS", 0)
+	end
+	local markers: { string } = {}
+	for varName in string.gmatch(ownersBlock :: string, '{%s*"([^"]+)"%s*,%s*"[^"]+"%s*}') do
+		table.insert(markers, varName)
+	end
+	local ownBlock = string.match(src, "agentenv%.OWN%s*=%s*{(.-)}")
+	if not ownBlock then
+		error("agentenv.luau missing OWN", 0)
+	end
+	local own: { string } = {}
+	for varName in string.gmatch(ownBlock :: string, '"([^"]+)"') do
+		table.insert(own, varName)
+	end
+	return markers, own
+end
 
 local function issueDoc(
 	id: string,
@@ -37,15 +54,20 @@ local function issueDoc(
 end
 
 local function raftDoc(id: string, issues: string): string
-	return `---\nid: {id}\ntype: chore\ntitle: Raft {id}\nslug: raft-{id}\nsingle: true\nissues: [{issues}]\ndesign: ready\ncreated: 2026-11-28\nstatus: prepared-quiet-copper-falcon\n---\n\n# {id}\n\n## Theme\nTheme text.\n`
+	return `---\nid: {id}\ntype: chore\ntitle: Raft {id}\nslug: raft-{id}\nsingle: true\nissues: [{issues}]\ndesign: ready\ncreated: 2026-11-28\nstatus: prepared-quiet-copper-falcon\n---\n\n# {id}\n\n## Theme\nTheme text.\n\n## Order & dependencies\n1. {issues}\n`
 end
 
-local function cleanOwnerEnv(baseEnv: { [string]: string }, pathVal: string): { [string]: string }
+local function cleanOwnerEnv(
+	markers: { string },
+	own: { string },
+	baseEnv: { [string]: string },
+	pathVal: string
+): { [string]: string }
 	local env = table.clone(baseEnv)
-	for _, k in agentenv.MARKERS do
+	for _, k in markers do
 		env[k] = ""
 	end
-	for _, k in agentenv.OWN do
+	for _, k in own do
 		env[k] = ""
 	end
 	env.HOME = process.env.HOME or ""
@@ -77,11 +99,30 @@ local function httpCall(
 	return tonumber(codeStr) or 0, body
 end
 
+local function findTicketHash(ap: any, id: string): string?
+	for _, th in (ap.facts.themes or {}) do
+		for _, rf in (th.rafts or {}) do
+			for _, tk in (rf.tickets or {}) do
+				if tk.id == id and type(tk.hash) == "string" and #tk.hash == 64 then
+					return tk.hash
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function shQuote(s: string): string
+	return "'" .. string.gsub(s, "'", "'\\''") .. "'"
+end
+
 -- First autostart the daemon under a simulated dispatched environment (fake z-nile/bin/git refusal wrapper
--- on PATH + empty throwaway HOME) so attaching with `./zn app --owner` proves F2's recovery requirement.
+-- on PATH + empty throwaway HOME) so attaching with `./zn app --owner` proves recovery.
 local function startDispatchedThenAttachOwner(
 	f: trackerfix.Fixture,
-	stateDir: string
+	stateDir: string,
+	markers: { string },
+	own: { string }
 ): (string, string, { [string]: string }, () -> ())
 	fs.writeDir(stateDir)
 	local dispBin = `{f.base}/dispatch-fake/z-nile/bin`
@@ -109,7 +150,7 @@ local function startDispatchedThenAttachOwner(
 	local seedReg = fixture.exec(
 		f.main,
 		`{f.main}/zn`,
-		{ "live", "register", "--worker", "disp-starter", "--idle-exit", "30", "--tick-every", "0.3" },
+		{ "live", "emit", "note", "--idle-exit", "30", "--tick-every", "0.3" },
 		{ env = dispEnv }
 	)
 	if seedReg.code ~= 0 then
@@ -123,7 +164,7 @@ local function startDispatchedThenAttachOwner(
 		fs.writeFile(`{bin}/{name}`, `#!/bin/sh\nprintf '%s\\n' "$1" > "{openLog}"\n`)
 		process.exec("chmod", { "+x", `{bin}/{name}` })
 	end
-	local env = cleanOwnerEnv({
+	local env = cleanOwnerEnv(markers, own, {
 		ZN_LIVE_ALLOW_DEFAULT = "",
 		ZN_LIVE_NO_START = "",
 		ZN_LIVE_CALL_BUDGET = "",
@@ -134,15 +175,12 @@ local function startDispatchedThenAttachOwner(
 		ZN_LIVE_SOCKDIR = "",
 		ZN_WORKER = "",
 	}, `{bin}:{process.env.PATH or "/usr/bin:/bin"}`)
-	local inner = string.format(
-		'%q app --owner --repo %q --idle-exit 30 --tick-every 0.3; echo "zn-exit=$?"',
-		`{f.main}/zn`,
-		f.main
-	)
+	local inner =
+		`{shQuote(`{f.main}/zn`)} app --owner --repo {shQuote(f.main)} --idle-exit 30 --tick-every 0.3; echo "zn-exit=$?"`
 	local r = fixture.exec(
 		f.main,
 		"sh",
-		{ "-c", `printf '' | script -q /dev/null sh -c {string.format("%q", inner)}` },
+		{ "-c", 'printf "" | script -q /dev/null sh -c "$1"', "_", inner },
 		{ env = env }
 	)
 	local out = r.stdout .. r.stderr
@@ -221,11 +259,15 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				["pickman/.tracker/issues/c0005/check.sh"] = CHECK,
 				["pickman/.tracker/issues/c0005/acceptance/h.spec.luau"] = SPEC,
 			})
-			-- Remove seed approval.md on c0001 and c0005 so they wait in queue
+			local markers, own = readAgentVars(f.main)
+
+			-- Drop seed approval.md on c0001, c0003, and c0005 so c0001/c0003 wait in GET /api/approvals
+			-- (exposing their live contract hashes) and c0005 remains unapproved.
 			local apPath = `{f.main}/pickman/.tracker/issues/c0001/approval.md`
+			local apPath3 = `{f.main}/pickman/.tracker/issues/c0003/approval.md`
 			local apPath5 = `{f.main}/pickman/.tracker/issues/c0005/approval.md`
 			local changedSeed = false
-			for _, p in { apPath, apPath5 } do
+			for _, p in { apPath, apPath3, apPath5 } do
 				if fs.isFile(p) then
 					fs.removeFile(p)
 					changedSeed = true
@@ -233,7 +275,7 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 			end
 			if changedSeed then
 				fixture.git(f.main, { "add", "-A" })
-				fixture.git(f.main, { "commit", "-q", "-m", "drop c0001/c0005 approval" })
+				fixture.git(f.main, { "commit", "-q", "-m", "drop c0001/c0003/c0005 approval" })
 				fixture.git(f.main, { "push", "-q", "origin", "HEAD:main" })
 			end
 
@@ -246,14 +288,17 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				"## Q1: Migration scope\nKeep legacy field?\n\n- **Keep** (cost: 10 lines): Preserves old clients\n- **Drop** (cost: breaking): Cleaner schema\n\n## Q2: Retry button\nShow inline hint?\n\n- **Yes** (cost: trivial): Clearer\n- **No** (cost: none): Minimal\n"
 			fs.writeFile(`{qDispatchDir}/questions.md`, qDispatchText)
 
-			-- Confirm R0005 is initially blocked by its unanswered questions.md
-			local rfBefore = readyfacts.raft(f.main, "R0005")
-			local whyBefore = readycheck.reason(rfBefore)
-			t.expect(string.find(whyBefore or "", "questions.md", 1, true) ~= nil).toBe(true)
-
 			local stateDir = `{f.base}/live-state`
-			local url, token, env, stopDaemon = startDispatchedThenAttachOwner(f, stateDir)
+			local url, token, env, stopDaemon = startDispatchedThenAttachOwner(f, stateDir, markers, own)
 			local ok, err = pcall(function()
+				-- Confirm R0005 is initially blocked by its unanswered questions.md via ./zn ready
+				local readyBefore = fixture.exec(f.main, `{f.main}/zn`, { "ready", "R0005" }, { env = env })
+				t.expect(readyBefore.ok).toBe(false)
+				t.expect(
+					string.find(readyBefore.stdout .. readyBefore.stderr, "questions.md", 1, true) ~= nil
+				)
+					.toBe(true)
+
 				local originHdr = `Origin: {string.gsub(url, "/$", "")}`
 				local authHeaders = {
 					originHdr,
@@ -285,16 +330,10 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				t.expect(#qById["c0002:tracker"].sections[1].options).toBe(2)
 				t.expect(#qById["R0005:tracker"].sections[1].options).toBe(2)
 
-				local c1Hash = contract.hash(
-					contract.build(c0001Doc, CHECK, { ["h.spec.luau"] = SPEC }) :: contract.Parts
-				)
-				local c2Hash = contract.hash(contract.build(c0002Doc, "", {}) :: contract.Parts)
-				local c3Hash = contract.hash(
-					contract.build(c0003Doc, CHECK, { ["h.spec.luau"] = SPEC }) :: contract.Parts
-				)
-				local c5Hash = contract.hash(
-					contract.build(c0005Doc, CHECK, { ["h.spec.luau"] = SPEC }) :: contract.Parts
-				)
+				local c1Hash = findTicketHash(ap, "c0001")
+				local c3Hash = findTicketHash(ap, "c0003")
+				t.expect(c1Hash ~= nil).toBe(true)
+				t.expect(c3Hash ~= nil).toBe(true)
 
 				-- POST security guard checks
 				local cGetApprove, _ = httpCall(f.main, env, "GET", `{url}api/approve`, {})
@@ -340,7 +379,7 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				t.expect(cUnknownField).toBe(400)
 
 				-- Stale hash, draft ticket, and unruled Open-to-the-human ticket refused 409 without recording
-				local cWrongHash, _ = httpCall(
+				local cWrongHash, bWrongHash = httpCall(
 					f.main,
 					env,
 					"POST",
@@ -349,28 +388,34 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 					serde.encode("json" :: "json", { id = "c0001", hash = string.rep("a", 64) })
 				)
 				t.expect(cWrongHash).toBe(409)
+				t.expect(string.find(string.lower(bWrongHash), "hash", 1, true) ~= nil).toBe(true)
 				t.expect(fs.isFile(apPath)).toBe(false)
 
-				local cDraftRefuse, _ = httpCall(
+				local cDraftRefuse, bDraftRefuse = httpCall(
 					f.main,
 					env,
 					"POST",
 					`{url}api/approve`,
 					authHeaders,
-					serde.encode("json" :: "json", { id = "c0002", hash = c2Hash })
+					serde.encode("json" :: "json", { id = "c0002", hash = string.rep("1", 64) })
 				)
 				t.expect(cDraftRefuse).toBe(409)
+				t.expect(string.find(string.lower(bDraftRefuse), "draft", 1, true) ~= nil).toBe(true)
 				t.expect(fs.isFile(`{f.main}/pickman/.tracker/issues/c0002/approval.md`)).toBe(false)
 
-				local cUnruledRefuse, _ = httpCall(
+				local cUnruledRefuse, bUnruledRefuse = httpCall(
 					f.main,
 					env,
 					"POST",
 					`{url}api/approve`,
 					authHeaders,
-					serde.encode("json" :: "json", { id = "c0005", hash = c5Hash })
+					serde.encode("json" :: "json", { id = "c0005", hash = string.rep("2", 64) })
 				)
 				t.expect(cUnruledRefuse).toBe(409)
+				t.expect(
+					string.find(string.lower(bUnruledRefuse), "open to the human", 1, true) ~= nil
+						or string.find(string.lower(bUnruledRefuse), "ruling", 1, true) ~= nil
+				).toBe(true)
 				t.expect(fs.isFile(apPath5)).toBe(false)
 
 				-- Valid /api/approve records & publishes cleanly even after dispatched starter, and refreshes stateDir
@@ -473,10 +518,7 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				local afterRQ = fs.readFile(`{f.main}/pickman/.tracker/rafts/R0005/questions.md`)
 				t.expect(string.find(afterRQ, "**Answer:** Now", 1, true) ~= nil).toBe(true)
 
-				-- Answered raft questions.md unblocks readycheck and marks/filters answered in /api/approvals
-				local rfAfter = readyfacts.raft(f.main, "R0005")
-				local whyAfter = readycheck.reason(rfAfter)
-				t.expect(string.find(whyAfter or "", "questions.md", 1, true) == nil).toBe(true)
+				-- Answered raft questions.md clears unanswered state in /api/approvals and unblocks ./zn ready R0005
 				local _, rawAp2 = httpCall(f.main, env, "GET", `{url}api/approvals`, {})
 				local ap2 = serde.decode("json" :: "json", rawAp2)
 				local r5StillUnanswered = false
@@ -486,6 +528,10 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 					end
 				end
 				t.expect(r5StillUnanswered).toBe(false)
+				local readyAfter = fixture.exec(f.main, `{f.main}/zn`, { "ready", "R0005" }, { env = env })
+				t.expect(string.find(readyAfter.stdout .. readyAfter.stderr, "questions.md", 1, true) == nil)
+					.toBe(true)
+				t.expect(readyAfter.ok).toBe(true)
 
 				-- Plain ./zn new in main checkout still refuses; POST /api/ideas validates project, preserves title & text
 				local bareNew = fixture.exec(

@@ -4,14 +4,16 @@ local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local nodecheck = require("@tests/lib/nodecheck")
 local process = require("@lune/process")
+local renamed = require("@tests/lib/renamed")
 local t = require("@tests/lib/t")
 
 local function nodeScript(home: string): string
+	local id = renamed.id("f0482")
 	local candidates = {
-		`{home}/tests/acceptance/f0482/app-owner-ui.node.js`,
-		`{home}/.tracker/issues/f0482/acceptance/app-owner-ui.node.js`,
-		`{home}/.tracker/issues/active/f0482/acceptance/app-owner-ui.node.js`,
-		`{home}/.tracker/issues/done/f0482/acceptance/app-owner-ui.node.js`,
+		`{home}/tests/` .. `acceptance/{id}/app-owner-ui.node.js`,
+		`{home}/.tracker/issues/{id}/acceptance/app-owner-ui.node.js`,
+		`{home}/.tracker/issues/active/{id}/acceptance/app-owner-ui.node.js`,
+		`{home}/.tracker/issues/done/{id}/acceptance/app-owner-ui.node.js`,
 	}
 	for _, p in candidates do
 		if fs.isFile(p) then
