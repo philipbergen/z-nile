@@ -100,3 +100,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-04 07:05	1 spec	0	0	test			4.935	4.210		4.935	tokens,ai
 2026-12-04 07:09	10 specs	0	0	test			6.401	10.960		6.401	tokens,ai
 2026-12-04 07:10	R0222: update verification log and execution notes after restack	0	0	deliver							tokens,wall,cpu,ai
+2026-12-04 07:11	R0222: update trace.md for restacked finish commit	0	0	deliver							tokens,wall,cpu,ai
