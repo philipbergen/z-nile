@@ -1,0 +1,32 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/tooling/headless-autonomy.spec.luau
+	zz-rules Headless section allows autonomous execution mechanics via ./zn guess without halting
+	zz-rules Headless section still escalates scope changes, invariant violations, and missing credentials
+	z-design clarifies that mechanical sequencing and review tactics use ./zn guess without halting
+	zz-review clarifies that review tactics and mechanical sequencing use ./zn guess without halting
+z-nile/tests/tooling/models-skills.spec.luau
+	AGENTS.md: the Subagents paragraph names ./zn model, keeps no fork subagents, and says what each exit means
+	z-work rule 3 points every action that needs a model at ./zn model
+	z-design and z-raft start the writer and the reviewer on the model ./zn model prints
+	zz-review and zz-execute say which model the reviewer and the builder run on
+	c0458: zz-rules' Steps bullet names the review modes that remain and neither removed one
+	no skill and no AGENTS.md still names a role as the reviewer or pins the subagents to Sonnet
+z-nile/tests/tooling/rounds-skills.spec.luau
+	z-design carries the risk paragraph and the maximums sentence
+	zz-review and zz-execute carry the round wording
+	zz-rules names the [rounds] bullet
+	the sentences a reviewer could remove unnoticed are pinned (F14)
+	none of the four still says there is only one round
+z-nile/tests/tooling/ruling-wording.spec.luau
+	no skill, README, AGENTS.md or .models.toml says the reviewer must be another model
+	zz-review keeps the clean-context rule, and says the same model is allowed and recorded
+	zz-rules describes the review sub-table and lists agy among the supported CLIs
+z-nile/tests/tooling/trace-skeleton.spec.luau
+	Phase 5 step 3 commits the skeleton before the final review, then the filled table, then the check
+	zz-review and the final-mode prompt say the skeleton is already committed
+	two commits that touch trace.md are judged from the last of them

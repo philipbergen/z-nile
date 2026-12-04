@@ -74,6 +74,8 @@ The author's harvest line copies both and the lesson is filed under one of them 
 
 **Never prescribe a cut.** Scope belongs to the user. A Recommendation never makes an outcome the issue's Problem asks for smaller, later or optional. When narrowing is the only fix you can see, the Recommendation starts `escalate to the user:` and lists the options, including what keeping the full scope would cost.
 
+**Execution mechanics and review tactics.** Review tactics and mechanical refactoring or sequencing (such as ticket ordering, `depends_on` sequencing, and chore splits) do not halt for human escalation: decide them autonomously and record each choice in `guesses.md` via `./zn guess` without halting. Escalate only for scope changes, invariant violations, or missing credentials.
+
 Don't pad the review. Zero findings with `Verdict: approve` is a valid result. Use `approve` only when no high or medium findings remain. Write it as if it were the only round, so the author can answer it once. Round 1 reviews everything. Round N+1 is given the previous round's findings and the answers and checks that each fix is real and introduced nothing new in the lines it touched; it raises a new finding only for a defect in those changes or one it can show round 1 could not have seen: a later round only checks the answers. Between rounds the author answers every finding in the refute file and nothing goes to the human: you accept or re-raise each refutation. Only at the settling round (approve, only low findings, or the maximum) does what is still refuted or open go under `## Open to the human`, qualified by its review file after round 1 (`- final-review-002 F1: ...`).
 
 ## Visible record
