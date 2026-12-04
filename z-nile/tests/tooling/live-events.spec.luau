@@ -21,6 +21,9 @@ local CAPTURED = table.concat({
 	"## Solution",
 	"Store the marker.",
 	"",
+	"## Regression guard",
+	"Overrides: none",
+	"",
 	"## Acceptance criteria",
 	"- AC1: the marker is stored",
 	"",
@@ -139,6 +142,7 @@ return t.spec("f0424 the tracker commands tell the live layer", function(it)
 				".trackers/pickman/rafts/R0010",
 				".trackers/pickman/issues/c0010",
 				".trackers/pickman/issues/c0020",
+				".trackers/pickman/issues/c0060",
 			}
 		do
 			seed[`{dir}/check.sh`] = CHECK

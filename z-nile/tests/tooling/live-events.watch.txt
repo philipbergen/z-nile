@@ -8,6 +8,9 @@ z-nile/engine/agentenv.luau
 z-nile/engine/approval.luau
 z-nile/engine/audit.luau
 z-nile/engine/board.luau
+z-nile/engine/boundcmd.luau
+z-nile/engine/checkdesign.luau
+z-nile/engine/checkdesigncmd.luau
 z-nile/engine/compact.luau
 z-nile/engine/contract.luau
 z-nile/engine/costrow.luau

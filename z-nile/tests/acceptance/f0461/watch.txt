@@ -1,0 +1,7 @@
+z-nile/engine/boundcmd.luau
+z-nile/engine/checkdesign.luau
+z-nile/engine/checkdesigncmd.luau
+z-nile/engine/light.luau
+z-nile/engine/main.luau
+z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/trackerfix.luau

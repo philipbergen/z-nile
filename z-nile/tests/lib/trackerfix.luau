@@ -501,7 +501,7 @@ end
 
 -- A valid item document, as another terminal's `new` would have pushed it.
 function trackerfix.stub(id: string, title: string, status: string): string
-	return `---\nid: {id}\ntype: chore\ntitle: {title}\nslug: {title}\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-01-01\nstatus: {status}\n---\n\n# {id}\n`
+	return `---\nid: {id}\ntype: chore\ntitle: {title}\nslug: {title}\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-01-01\nstatus: {status}\n---\n\n# {id}\n\n## Regression guard\nOverrides: none\n`
 end
 
 return trackerfix

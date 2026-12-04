@@ -233,3 +233,4 @@ z-design/check-paths-from-the-home	A check.sh path built from `./zn find` is rel
 z-design/checks-read-only-what-the-branch-cannot-rewrite	A sequestered check proves nothing through files the branch can rewrite	graduated: z-nile/engine/checkpaths.luau (./zn check, ./zn promote-check)	c0174,f0417
 zz-test/check-sh-executes-only-sequestered-files	A check.sh runs only files that are sequestered or pinned	graduated: z-nile/engine/checkpaths.luau (./zn check, ./zn promote-check)	c0185,c0191
 z-design/proofs-run-only-by-check-are-pinned	A proof that only check.sh runs is protected only if check.sh pins it	graduated: z-nile/engine/checkpaths.luau (./zn check, ./zn promote-check)	c0265
+z-design/experiments-record-their-bounded-command	An experiment records the bounded command it ran	graduated: ./zn check-design (d)	c0249,c0278,c0411,c0488,f0461

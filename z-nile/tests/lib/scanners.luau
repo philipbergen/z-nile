@@ -95,6 +95,21 @@ scanners.CASES = {
 		call = '#m.lintText(text, { home = "z-nile", own = {}, present = function() return false end })',
 		witness = { text = "test -f src/gone.luau\n", result = "1" },
 	},
+	{
+		name = "checkdesign.problems",
+		module = "@znile/engine/checkdesign",
+		call = '#m.problems({ id = "c0001", doc = text, checkSh = text, acceptance = { ["a.spec.luau"] = text }, basePaths = {}, pending = {}, home = "z-nile", homes = { "z-nile" } })',
+		witness = {
+			text = "## Regression guard\nOverrides: none\n## Acceptance criteria\n### Checked\n- AC1: x\n",
+			result = "1",
+		},
+	},
+	{
+		name = "checkdesign.statesOf",
+		module = "@znile/engine/checkdesign",
+		call = 'table.concat(m.statesOf(text), "|")',
+		witness = { text = "- E1 (run, read): q", result = "run|read" },
+	},
 } :: { hostile.Case }
 
 -- the repository file each case's module names, by alias: `@znile/` is z-nile/, `@tests/` z-nile/tests/, `@scripts/`

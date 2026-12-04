@@ -84,6 +84,7 @@ usage: ./zn <command> ...
                                                 folder): rafts active on origin/main, branches and worktrees that
                                                 change them; exits 1 when anything does (read-only)
   check <id>                                    run an item's check.sh (a raft runs its own)
+  check-design <id|R-id>                        lint an issue's or raft's design (checks (a)-(d))
   renumber <old|item directory> [<new>]         step an id (conflict resolution), or one copy of a duplicated id;
                                                 <new> defaults to the next free number (.trackers/next, by one)
   audit                                         check the whole tracker tree: duplicates, documents, the counter
@@ -1845,6 +1846,10 @@ local function setStatus(id: string, to: string)
 				local gap = designOpen(localItem)
 				if gap then
 					return `{t}: {gap}`
+				end
+				local bad = require("./checkdesigncmd").refusal(localItem)
+				if bad then
+					return `{t}: {bad}`
 				end
 				local unnamed = f0399.guessedGap(localItem)
 				if unnamed then
@@ -9554,6 +9559,9 @@ cmd.doctor = function(pos: { string }, opts: { [string]: { string } })
 		return nil
 	end
 	require("./doctor").run(pos, opts, guard)
+end
+cmd["check-design"] = function(pos: { string })
+	require("./checkdesigncmd").run(pos)
 end
 
 function cmd.work(pos: { string }, opts: { [string]: { string } })
