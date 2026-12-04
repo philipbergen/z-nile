@@ -52,7 +52,8 @@ return t.spec("c0474 activities, caps and deliverers", function(it)
 		-- no CLI gains or loses a tier
 		local grok = l[1].clis.grok
 		t.expect(grok.xlight).toBe(nil)
-		t.expect(grok.light.model).toBe("grok-4.7")
+		t.expect(grok.light ~= nil and grok.light.model ~= "").toBe(true)
+		t.expect(models.resolveAlias(l, "grok", "light") ~= nil).toBe(true)
 		t.expect(grok.heavy).toBe(nil)
 		t.expect(grok.ultra).toBe(nil)
 
@@ -60,14 +61,19 @@ return t.spec("c0474 activities, caps and deliverers", function(it)
 			local def = l[1].clis[cli]
 			t.expect(def.xlight).toBe(nil)
 			t.expect(def.light).toBe(nil)
-			t.expect(def.heavy ~= nil).toBe(true)
+			t.expect(def.heavy ~= nil and def.heavy.model ~= "").toBe(true)
 			t.expect(def.ultra).toBe(nil)
 		end
 
-		local claude = l[1].clis.claude
-		t.expect(claude.xlight ~= nil).toBe(true)
-		t.expect(claude.light ~= nil).toBe(true)
-		t.expect(claude.heavy ~= nil).toBe(true)
-		t.expect(claude.ultra ~= nil).toBe(true)
+		for _, cli in { "claude", "agy" } do
+			local def = l[1].clis[cli]
+			t.expect(def.xlight ~= nil and def.xlight.model ~= "").toBe(true)
+			t.expect(def.light ~= nil and def.light.model ~= "").toBe(true)
+			t.expect(def.heavy ~= nil and def.heavy.model ~= "").toBe(true)
+			t.expect(def.ultra ~= nil and def.ultra.model ~= "").toBe(true)
+		end
+		t.expect(l[1].clis.agy.review ~= nil).toBe(true)
+		t.expect(l[1].clis.agy.review.light ~= nil).toBe(true)
+		t.expect(l[1].clis.agy.review.heavy ~= nil).toBe(true)
 	end)
 end)

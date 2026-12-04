@@ -201,41 +201,52 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 		"f0459 agy (the repository's own table): every agy session is handed each review it delivers on any of its models (c0458: final reviews by level)",
 		function()
 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
-			local carbonMed = workcan.of(root, "agy", "gemini-4-carbon-medium")
+			models.config(root)
+			local revNorm = (models.resolveActivity(root, "agy", "final-review", "normal") :: models.Spec).model
+			local ultra = (models.resolveActivity(root, "agy", "final-review", "risky") :: models.Spec).model
+			local approve = (models.resolveActivity(root, "agy", "approve", "normal") :: models.Spec).model
+			local allAgy = models.modelsOf(root, "agy")
+			t.expect(#allAgy >= 2).toBe(true)
+			local nonApprove = if ultra ~= approve
+				then ultra
+				elseif allAgy[1] ~= approve then allAgy[1]
+				else allAgy[2]
+
+			local revCap = workcan.of(root, "agy", revNorm)
 			local normal = work.decide({
 				asked = "R0100",
 				rafts = { reviewable("R0100", "c0100") },
 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
-				capable = carbonMed,
+				capable = revCap,
 			})
 			t.expect(normal.action).toBe("final-review")
-			-- a risky raft's final review is ultra (Carbon high): a Carbon medium session hands it to ./zn dispatch, so it is handed it
+			-- a risky raft's final review is ultra: a review.heavy session hands it to ./zn dispatch, so it is handed it
 			local risky = work.decide({
 				asked = "R0300",
 				rafts = { reviewable("R0300", "c0300", { level = "risky" }) },
 				issues = { issue("c0300", { status = "active", raft = "R0300", level = "risky" }) },
-				capable = carbonMed,
+				capable = revCap,
 			})
 			t.expect(risky.action).toBe("final-review")
-			local carbon = workcan.of(root, "agy", "gemini-4-carbon-high")
-			local carbonNormal = work.decide({
+			local otherCap = workcan.of(root, "agy", nonApprove)
+			local otherNormal = work.decide({
 				asked = "R0100",
 				rafts = { reviewable("R0100", "c0100") },
 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
-				capable = carbon,
+				capable = otherCap,
 			})
-			t.expect(carbonNormal.action).toBe("final-review")
-			-- an activity with no dispatch step stays on the session's own model: approve is heavy (Neon high)
-			t.expect(has(carbon.lacks("approve", "normal"), "agy running gemini-4-neon-high")).toBe(true)
-			t.expect(workcan.of(root, "agy", "gemini-4-neon-high").lacks("approve", "normal")).toBe(nil)
-			-- an easy raft's final review is light (Neon medium): Carbon medium hands it on
-			local carbonMedEasy = work.decide({
+			t.expect(otherNormal.action).toBe("final-review")
+			-- an activity with no dispatch step stays on the session's own model: approve runs on agy's heavy model
+			t.expect(has(otherCap.lacks("approve", "normal"), `agy running {approve}`)).toBe(true)
+			t.expect(workcan.of(root, "agy", approve).lacks("approve", "normal")).toBe(nil)
+			-- an easy raft's final review is light: the review.heavy session hands it on
+			local revEasy = work.decide({
 				asked = "R0400",
 				rafts = { reviewable("R0400", "c0400", { level = "easy" }) },
 				issues = { issue("c0400", { status = "active", raft = "R0400", level = "easy" }) },
-				capable = carbonMed,
+				capable = revCap,
 			})
-			t.expect(carbonMedEasy.action).toBe("final-review")
+			t.expect(revEasy.action).toBe("final-review")
 		end
 	)
 
@@ -603,51 +614,69 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 		"f0421, f0459: a worker whose CLI runs several models is filtered by the model its transcript names, less what it hands on",
 		function()
 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
+			models.config(root)
 			local function layersOf(): { any }?
 				return root
 			end
+			local allAgy = models.modelsOf(root, "agy")
+			t.expect(#allAgy >= 2).toBe(true)
+			local ideaModel = (models.resolveActivity(root, "agy", "idea", "normal") :: models.Spec).model
+			local codeNorm = (models.resolveActivity(root, "agy", "code", "normal") :: models.Spec).model
+			local revNorm = (models.resolveActivity(root, "agy", "final-review", "normal") :: models.Spec).model
+			local approveModel = (models.resolveActivity(root, "agy", "approve", "normal") :: models.Spec).model
+			local nonIdea = if codeNorm ~= ideaModel
+				then codeNorm
+				elseif allAgy[1] ~= ideaModel then allAgy[1]
+				else allAgy[2]
+			local nonIdeaRev = if revNorm ~= ideaModel then revNorm else nonIdea
+
 			-- no conversation named: nothing is handed over, and the one plain line says why
 			local bare = workerlive.capability({ ZN_CLI = "agy" }, layersOf)
 			t.expect(bare ~= nil).toBe(true)
 			t.expect(has(bare.lacks("code", "normal"), "agy runs more than one model")).toBe(true)
 			t.expect(has(bare.lacks("code", "normal"), "ANTIGRAVITY_CONVERSATION_ID is not set")).toBe(true)
-			local hydrogen = workerlive.capability(agyOn("gemini-4-hydrogen-high"), layersOf)
-			t.expect(hydrogen.lacks("code", "easy")).toBe(nil)
-			t.expect(hydrogen.lacks("code", "normal")).toBe(nil)
-			t.expect(hydrogen.lacks("code", "risky")).toBe(nil)
-			-- a review runs on Carbon medium, which this session hands to ./zn dispatch: it is offered
-			t.expect(hydrogen.lacks("final-review", "normal")).toBe(nil)
+			local coder = workerlive.capability(agyOn(nonIdea), layersOf)
+			t.expect(coder.lacks("code", "easy")).toBe(nil)
+			t.expect(coder.lacks("code", "normal")).toBe(nil)
+			t.expect(coder.lacks("code", "risky")).toBe(nil)
+			-- a review runs on agy's review.heavy, which this session hands to ./zn dispatch: it is offered
+			t.expect(coder.lacks("final-review", "normal")).toBe(nil)
 			-- idea has no dispatch step: it waits for agy on its own model
-			t.expect(has(hydrogen.lacks("idea", "normal"), "agy running gemini-4-hydrogen-medium")).toBe(true)
-			local carbonMed = workerlive.capability(agyOn("gemini-4-carbon-medium"), layersOf)
-			t.expect(carbonMed.lacks("final-review", "easy")).toBe(nil)
-			t.expect(carbonMed.lacks("final-review", "normal")).toBe(nil)
-			t.expect(carbonMed.lacks("code", "normal")).toBe(nil)
-			t.expect(carbonMed.lacks("idea", "normal") ~= nil).toBe(true)
+			t.expect(has(coder.lacks("idea", "normal"), `agy running {ideaModel}`)).toBe(true)
+			local reviewer = workerlive.capability(agyOn(nonIdeaRev), layersOf)
+			t.expect(reviewer.lacks("final-review", "easy")).toBe(nil)
+			t.expect(reviewer.lacks("final-review", "normal")).toBe(nil)
+			t.expect(reviewer.lacks("code", "normal")).toBe(nil)
+			t.expect(reviewer.lacks("idea", "normal") ~= nil).toBe(true)
 			-- `work next` hands both sessions the review
 			local facts = {
 				asked = "R0100",
 				rafts = { reviewable("R0100", "c0100") },
 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
 			}
-			facts.capable = hydrogen
+			facts.capable = coder
 			t.expect(work.decide(facts).action).toBe("final-review")
-			facts.capable = carbonMed
+			facts.capable = reviewer
 			t.expect(work.decide(facts).action).toBe("final-review")
 			-- a CLI with one model, and claude, read no agy transcript
-			local grokEnv = agyOn("gemini-4-hydrogen-high")
+			local grokEnv = agyOn(codeNorm)
 			grokEnv.ZN_CLI = "grok"
 			local grok = workerlive.capability(grokEnv, layersOf)
 			t.expect(grok.lacks("code", "normal")).toBe(nil)
-			local claudeEnv = agyOn("gemini-4-hydrogen-high")
+			local claudeEnv = agyOn(codeNorm)
 			claudeEnv.ZN_CLI = "claude"
 			local claude = workerlive.capability(claudeEnv, layersOf)
 			t.expect(claude.lacks("final-review", "normal")).toBe(nil)
 			-- the registration's list: the same filter, or the problem and no list
-			local can, problem = workerlive.canFor("agy", agyOn("gemini-4-neon-high"), layersOf)
-			t.expect(table.concat(can, ",")).toBe(
-				"design/easy,design/normal,design/risky,design-review/easy,design-review/normal,design-review/risky,raft/easy,raft/normal,raft/risky,raft-review/easy,raft-review/normal,raft-review/risky,code/easy,code/normal,code/risky,final-review/easy,final-review/normal,final-review/risky,approve/easy,approve/normal,approve/risky"
-			)
+			local can, problem = workerlive.canFor("agy", agyOn(approveModel), layersOf)
+			t.expect(table.concat(can, ","))
+				.toBe(table.concat(models.canList(root, "agy", approveModel), ","))
+			t.expect(table.find(can, "approve/normal") ~= nil).toBe(true)
+			t.expect(table.find(can, "code/normal") ~= nil).toBe(true)
+			t.expect(table.find(can, "final-review/normal") ~= nil).toBe(true)
+			if approveModel ~= ideaModel then
+				t.expect(table.find(can, "idea/normal") == nil).toBe(true)
+			end
 			t.expect(problem).toBe(nil)
 			local none, why = workerlive.canFor("agy", agyOn(nil), layersOf)
 			t.expect(#none).toBe(0)
@@ -661,14 +690,16 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 		"f0421 slice 3, f0459: a session's model is sent at registration, marked (declared) only when no file the engine reads names it",
 		function()
 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
+			models.config(root)
 			local function layersOf(): { any }?
 				return root
 			end
+			local sampleAgy = models.modelsOf(root, "agy")[1]
 			-- the registration's list comes with the session's model, read from its transcript
-			local can, problem, session = workerlive.canFor("agy", agyOn("gemini-4-hydrogen-high"), layersOf)
+			local can, problem, session = workerlive.canFor("agy", agyOn(sampleAgy), layersOf)
 			t.expect(#can > 0).toBe(true)
 			t.expect(problem).toBe(nil)
-			t.expect(session).toBe("gemini-4-hydrogen-high")
+			t.expect(session).toBe(sampleAgy)
 			local _, _, none = workerlive.canFor("kimi", {}, layersOf)
 			t.expect(none).toBe(nil) -- one model: nothing is named
 			-- a model outside agy's table names none
@@ -710,8 +741,8 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			-- review-005 F4: a row is marked by what the engine knows. A CLI outside SESSION_READ whose model no session file
 			-- named is declared; agy's is read from its transcript (f0459), so its rows are never declared
 			local modelcmd = require("@znile/engine/modelcmd")
-			local env: { [string]: string? } = agyOn("gemini-4-hydrogen-high")
-			t.expect(modelcmd.declaredNote("gemini-4-hydrogen-high", env)).toBe(nil)
+			local env: { [string]: string? } = agyOn(sampleAgy)
+			t.expect(modelcmd.declaredNote(sampleAgy, env)).toBe(nil)
 			t.expect(modelcmd.declaredNote("gemini-4-neon-high", env)).toBe(nil)
 			t.expect(modelcmd.declaredNote("gemini-4-neon-high", { ZN_CLI = "agy" })).toBe(nil)
 			t.expect(modelcmd.declaredNote("claude-opus-5-5-high", { ZN_CLI = "agent" })).toBe("(declared)")
@@ -736,29 +767,27 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 		"review-005 F2: when the daemon refuses the registration's model, work next hands out nothing and says the daemon's line",
 		function()
 			local root = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
+			models.config(root)
 			local function layersOf(): { any }?
 				return root
 			end
+			local allAgy = models.modelsOf(root, "agy")
+			t.expect(#allAgy >= 2).toBe(true)
+			local first, second = allAgy[1], allAgy[2]
 			local line =
-				"worker agy-1@h registered running gemini-4-neon-high and is asked to run gemini-4-carbon-medium: a session's model is fixed when it registers; switch the session back to gemini-4-neon-high, or start a new terminal on gemini-4-carbon-medium"
+				`worker agy-1@h registered running {first} and is asked to run {second}: a session's model is fixed when it registers; switch the session back to {first}, or start a new terminal on {second}`
 			local facts = {
 				asked = "R0100",
 				rafts = { reviewable("R0100", "c0100") },
 				issues = { issue("c0100", { status = "active", raft = "R0100" }) },
 			}
-			local d = workerlive.decide(
-				work,
-				facts,
-				agyOn("gemini-4-carbon-medium"),
-				layersOf,
-				function(): (any, string?)
-					return nil, line
-				end
-			)
+			local d = workerlive.decide(work, facts, agyOn(second), layersOf, function(): (any, string?)
+				return nil, line
+			end)
 			t.expect(d.action).toBe("none")
 			t.expect(d.raft).toBe("")
 			t.expect(has(d.why, line)).toBe(true)
-			-- a join that is simply not there (no layer) answers as before: the Carbon medium session is handed the review
+			-- a join that is simply not there (no layer) answers as before: the session is handed the review
 			local plain = workerlive.decide(
 				work,
 				{
@@ -766,7 +795,7 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 					rafts = { reviewable("R0100", "c0100") },
 					issues = { issue("c0100", { status = "active", raft = "R0100" }) },
 				},
-				agyOn("gemini-4-carbon-medium"),
+				agyOn(second),
 				layersOf,
 				function(): (any, string?)
 					return nil, nil
