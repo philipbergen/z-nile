@@ -1,7 +1,9 @@
 --!strict
--- f0482 AC1: ./zn app --owner enforces stdin+stdout TTY and agentenv markers/OWN with exit 2,
--- works from linked worktrees using the main checkout's page, issues and rotates an in-memory 32-byte
--- secret opened as #t=<token>, clears it on non-checkout --page swap or daemon exit, and keeps plain ./zn app unprivileged.
+-- f0482 AC1: ./zn app --owner enforces stdin+stdout TTY and agentenv markers/OWN with exit 2 (including
+-- ANTIGRAVITY_CONVERSATION_ID), works from linked worktrees using the main checkout's page, prints
+-- http://127.0.0.1:PORT/#t=<64-hex> on bare --owner without opening a browser and opens it on --owner --open
+-- (Scope decision 2026-12-04 matching f0483), rotates and clears tokens on non-checkout --page swap or daemon exit,
+-- and keeps plain ./zn app unprivileged.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local live = require("@tests/lib/live")
@@ -167,6 +169,7 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 				{ env = baseEnv }
 			)
 			t.expect(noTty.code).toBe(2)
+			t.expect(string.find(noTty.stdout .. noTty.stderr, "#t=", 1, true) == nil).toBe(true)
 			t.expect(fs.isFile(logFile)).toBe(false)
 
 			-- 2. TTY stdin (t0=yes) with real piped stdout (t1=no) captures zn's own exit 2
@@ -174,9 +177,11 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 				runPtyApp(l.repo, znBin, { "--owner", "--repo", l.repo }, baseEnv, true)
 			t.expect(pipedOutCode).toBe(2)
 			t.expect(string.find(pipedOut, "terminal", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(pipedOut, "#t=", 1, true) == nil).toBe(true)
 			t.expect(fs.isFile(logFile)).toBe(false)
 
-			-- 3. Valid PTY, but every single agentenv.MARKERS and agentenv.OWN variable is refused with exit 2
+			-- 3. Valid PTY, but every single agentenv.MARKERS (incl. ANTIGRAVITY_CONVERSATION_ID) and OWN variable is refused with exit 2
+			t.expect(table.find(markers, "ANTIGRAVITY_CONVERSATION_ID") ~= nil).toBe(true)
 			local allVars: { string } = {}
 			for _, k in markers do
 				table.insert(allVars, k)
@@ -190,13 +195,14 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 				local mCode, mOut = runPtyApp(l.repo, znBin, { "--owner", "--repo", l.repo }, markedEnv)
 				t.expect(`{v}:{mCode}`).toBe(`{v}:2`)
 				t.expect(string.find(mOut, v, 1, true) ~= nil).toBe(true)
+				t.expect(string.find(mOut, "#t=", 1, true) == nil).toBe(true)
 			end
 			t.expect(fs.isFile(logFile)).toBe(false)
 		end)
 	end)
 
 	it(
-		"opens #t=<64-hex> via opener, works from linked worktree, supersedes older tokens, clears on non-checkout --page and exit, leaves plain app read-only",
+		"prints #t=<64-hex> on --owner without opening, opens via --owner --open, works from linked worktree, supersedes older tokens, clears on non-checkout --page and exit, leaves plain app read-only",
 		function()
 			live.with("f0482-owner-token", nil, function(l)
 				local markers, own = readAgentVars(l.root)
@@ -206,21 +212,30 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 				local ownerEnv = cleanOwnerEnv(markers, own, l.env, { PATH = pathEnv, ZN_LIVE_ROOT = l.repo })
 				local znBin = `{l.repo}/zn`
 
-				-- 1. First --owner opens browser with #t=<64-hex> and keeps stdout token-free
-				local c1, out1 = runPtyApp(l.repo, znBin, { "--owner", "--repo", l.repo }, ownerEnv)
+				-- 1. Bare --owner (without --open or --repo, exercising ZN_LIVE_ROOT fallback like f0483)
+				-- prints http://127.0.0.1:PORT/#t=<64-hex> to stdout and opens NO browser.
+				local c1, out1 = runPtyApp(l.repo, znBin, { "--owner" }, ownerEnv)
 				t.expect(c1).toBe(0)
-				local baseUrl = string.match(out1, "(http://127%.0%.0%.1:%d+/)") :: string
+				local baseUrl, tok1 = string.match(out1, "(http://127%.0%.0%.1:%d+/)#t=([0-9a-f]+)")
 				t.expect(baseUrl ~= nil).toBe(true)
-				t.expect(string.find(out1, "#t=", 1, true) == nil).toBe(true)
-
-				local opened1 = fs.readFile(logFile)
-				local tok1 = string.match(opened1, "http://127%.0%.0%.1:%d+/#t=([0-9a-f]+)\n$") :: string
-				t.expect(tok1 ~= nil).toBe(true)
-				t.expect(#(tok1 :: string)).toBe(64)
+				t.expect(tok1 ~= nil and #(tok1 :: string) == 64).toBe(true)
+				t.expect(fs.isFile(logFile)).toBe(false)
 				-- Passes auth gate (invalid payload -> 400 rather than 401)
-				t.expect(postCheck(l, baseUrl, tok1)).toBe(400)
+				t.expect(postCheck(l, baseUrl :: string, tok1 :: string)).toBe(400)
 
-				-- 2. Plain ./zn app stays unprivileged, opens no URL, leaves active session intact
+				-- 2. --owner --open launches browser with #t=<64-hex>, prints #t=<64-hex>, and supersedes tok1
+				local cOpen, outOpen =
+					runPtyApp(l.repo, znBin, { "--owner", "--open", "--repo", l.repo }, ownerEnv)
+				t.expect(cOpen).toBe(0)
+				local opened1 = fs.readFile(logFile)
+				local tokOpen = string.match(opened1, "http://127%.0%.0%.1:%d+/#t=([0-9a-f]+)\n$") :: string
+				t.expect(tokOpen ~= nil and #(tokOpen :: string) == 64).toBe(true)
+				t.expect(string.find(outOpen, `#t={tokOpen}`, 1, true) ~= nil).toBe(true)
+				t.expect(tokOpen ~= tok1).toBe(true)
+				t.expect(postCheck(l, baseUrl :: string, tokOpen)).toBe(400)
+				t.expect(postCheck(l, baseUrl :: string, tok1 :: string)).toBe(401)
+
+				-- 3. Plain ./zn app stays unprivileged, opens no URL, prints no #t=, leaves active session intact
 				local plain = fixture.exec(
 					l.repo,
 					znBin,
@@ -230,12 +245,12 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 				t.expect(plain.code).toBe(0)
 				t.expect(string.find(plain.stdout, "#t=", 1, true) == nil).toBe(true)
 				t.expect(fs.readFile(logFile)).toBe(opened1)
-				t.expect(postCheck(l, baseUrl, tok1)).toBe(400)
+				t.expect(postCheck(l, baseUrl :: string, tokOpen)).toBe(400)
 
-				-- 3. Linked worktree `./zn app --owner` (ZN_LIVE_ROOT unset so zn resolves commondir -> l.repo)
-				-- uses l.repo's canonical checkout page, succeeds, and rotates/supersedes tok1.
+				-- 4. Linked worktree `./zn app --owner --open` (ZN_LIVE_ROOT unset so zn resolves commondir -> l.repo)
+				-- uses l.repo's canonical checkout page, succeeds, and rotates/supersedes tokOpen.
 				local wtEnv = cleanOwnerEnv(markers, own, l.env, { PATH = pathEnv, ZN_LIVE_ROOT = "" })
-				local cWt, _ = runPtyApp(wt, `{wt}/zn`, { "--owner", "--repo", l.repo }, wtEnv)
+				local cWt, _ = runPtyApp(wt, `{wt}/zn`, { "--owner", "--open", "--repo", l.repo }, wtEnv)
 				t.expect(cWt).toBe(0)
 				local lines = {}
 				for line in string.gmatch(fs.readFile(logFile), "[^\n]+") do
@@ -244,21 +259,22 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 				t.expect(#lines).toBe(2)
 				local tok2 = string.match(lines[2], "#t=([0-9a-f]+)$") :: string
 				t.expect(tok2 ~= nil and #tok2 == 64).toBe(true)
-				t.expect(tok2 ~= tok1).toBe(true)
-				t.expect(postCheck(l, baseUrl, tok2)).toBe(400)
-				t.expect(postCheck(l, baseUrl, tok1)).toBe(401)
+				t.expect(tok2 ~= tokOpen).toBe(true)
+				t.expect(postCheck(l, baseUrl :: string, tok2)).toBe(400)
+				t.expect(postCheck(l, baseUrl :: string, tokOpen)).toBe(401)
 
 				-- Explicit linked-worktree page with --owner is still refused (exit 2)
-				local refuseWtPage, _ = runPtyApp(
+				local refuseWtPage, refuseWtOut = runPtyApp(
 					wt,
 					`{wt}/zn`,
 					{ "--owner", "--repo", l.repo, `--page={wt}/z-nile/app/index.html` },
 					wtEnv
 				)
 				t.expect(refuseWtPage).toBe(2)
-				t.expect(postCheck(l, baseUrl, tok2)).toBe(400)
+				t.expect(string.find(refuseWtOut, "#t=", 1, true) == nil).toBe(true)
+				t.expect(postCheck(l, baseUrl :: string, tok2)).toBe(400)
 
-				-- 4. Custom non-checkout --page refused with --owner (exit 2) and clears token on plain app --page swap
+				-- 5. Custom non-checkout --page refused with --owner (exit 2) and clears token on plain app --page swap
 				local customDir = `{l.base}/custom-page/z-nile/app`
 				fs.writeDir(`{l.base}/custom-page`)
 				fs.writeDir(`{l.base}/custom-page/z-nile`)
@@ -266,14 +282,15 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 				fs.writeFile(`{customDir}/index.html`, "<p>custom</p>")
 				fs.writeFile(`{customDir}/live.js`, "var x;")
 
-				local refuseCustom, _ = runPtyApp(
+				local refuseCustom, refuseCustomOut = runPtyApp(
 					l.repo,
 					znBin,
 					{ "--owner", "--repo", l.repo, `--page={customDir}/index.html` },
 					ownerEnv
 				)
 				t.expect(refuseCustom).toBe(2)
-				t.expect(postCheck(l, baseUrl, tok2)).toBe(400)
+				t.expect(string.find(refuseCustomOut, "#t=", 1, true) == nil).toBe(true)
+				t.expect(postCheck(l, baseUrl :: string, tok2)).toBe(400)
 
 				local swap = fixture.exec(l.repo, znBin, {
 					"app",
@@ -286,10 +303,10 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 					`--page={customDir}/index.html`,
 				}, { env = ownerEnv })
 				t.expect(swap.code).toBe(0)
-				t.expect(postCheck(l, baseUrl, tok2)).toBe(401)
+				t.expect(postCheck(l, baseUrl :: string, tok2)).toBe(401)
 
-				-- 5. Rotate again, verify no token persisted on disk in state dir, shutdown clears in-memory secret
-				local c3, _ = runPtyApp(l.repo, znBin, { "--owner", "--repo", l.repo }, ownerEnv)
+				-- 6. Rotate again, verify no token persisted on disk in state dir, shutdown clears in-memory secret
+				local c3, _ = runPtyApp(l.repo, znBin, { "--owner", "--open", "--repo", l.repo }, ownerEnv)
 				t.expect(c3).toBe(0)
 				local log3 = fs.readFile(logFile)
 				local tok3 = string.match(log3, "#t=([0-9a-f]+)\n$") :: string
@@ -316,6 +333,37 @@ return t.spec("f0482 ./zn app --owner token lifecycle and TTY/agent guards", fun
 				t.expect(after.code).toBe(0)
 				local afterUrl = string.match(after.stdout, "^(http://127%.0%.0%.1:%d+/)\n$") :: string
 				t.expect(postCheck(l, afterUrl, tok3)).toBe(401)
+			end)
+		end
+	)
+
+	it(
+		"exercises the unseamed default-dir (!named) path in an isolated fixture repo and ignores bogus --repo",
+		function()
+			live.with("f0482-owner-default-dir", { noDirEnv = true }, function(l)
+				local markers, own = readAgentVars(l.root)
+				seedFixtureRepo(l)
+				local logFile = `{l.base}/opened-default.log`
+				local pathEnv = makeOpener(l, logFile)
+				local defEnv = cleanOwnerEnv(markers, own, l.env, { PATH = pathEnv })
+				local znBin = `{l.repo}/zn`
+				local cmd =
+					`{shQuote(znBin)} app --owner --open --repo /nonexistent/ignored; echo "zn-exit=$?"`
+				local r = fixture.exec(
+					l.repo,
+					"sh",
+					{ "-c", 'printf "" | script -q /dev/null sh -c "$1"', "_", cmd },
+					{ env = defEnv }
+				)
+				local combined = r.stdout .. r.stderr
+				t.expect(tonumber(string.match(combined, "zn%-exit=(%d+)")) or r.code).toBe(0)
+				local baseUrl, outTok = string.match(combined, "(http://127%.0%.0%.1:%d+/)#t=([0-9a-f]+)")
+				t.expect(baseUrl ~= nil).toBe(true)
+				t.expect(outTok ~= nil and #(outTok :: string) == 64).toBe(true)
+				local opened = fs.readFile(logFile)
+				local tok = string.match(opened, "#t=([0-9a-f]+)\n$") :: string
+				t.expect(tok).toBe(outTok :: string)
+				t.expect(postCheck(l, baseUrl :: string, tok)).toBe(400)
 			end)
 		end
 	)

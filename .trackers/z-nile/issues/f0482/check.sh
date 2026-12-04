@@ -10,9 +10,9 @@ A="$HERE/acceptance"
 run_go_ac2() {
   source lib/goenv.sh
   cd go
-  GOCACHE="$ZN_ROOT/.cache/go-build" go test -count=1 ./internal/agentenv ./internal/tty ./internal/web ./internal/livecmd ./cmd/znlive &&
+  GOCACHE="$ZN_ROOT/.cache/go-build" go test -count=1 ./internal/agentenv ./internal/tty ./internal/where ./internal/web ./internal/livecmd ./cmd/znlive &&
     GOCACHE="$ZN_ROOT/.cache/go-build" go test -count=1 -run '^$' ./cmd/zn &&
-    GOCACHE="$ZN_ROOT/.cache/go-build" go vet ./internal/agentenv ./internal/tty ./internal/web ./internal/livecmd ./cmd/znlive ./cmd/zn
+    GOCACHE="$ZN_ROOT/.cache/go-build" go vet ./internal/agentenv ./internal/tty ./internal/where ./internal/web ./internal/livecmd ./cmd/znlive ./cmd/zn
 }
 
 run_reg_ac5() {

@@ -175,26 +175,6 @@ local function startDispatchedThenAttachOwner(
 		ZN_LIVE_SOCKDIR = "",
 		ZN_WORKER = "",
 	}, `{bin}:{process.env.PATH or "/usr/bin:/bin"}`)
-	local inner =
-		`{shQuote(`{f.main}/zn`)} app --owner --repo {shQuote(f.main)} --idle-exit 30 --tick-every 0.3; echo "zn-exit=$?"`
-	local r = fixture.exec(
-		f.main,
-		"sh",
-		{ "-c", 'printf "" | script -q /dev/null sh -c "$1"', "_", inner },
-		{ env = env }
-	)
-	local out = r.stdout .. r.stderr
-	if tonumber(string.match(out, "zn%-exit=(%d+)")) ~= 0 then
-		error(`failed to attach owner to running daemon: {out}`, 0)
-	end
-	if not fs.isFile(openLog) then
-		error(`owner daemon did not invoke browser opener (missing {openLog}): {out}`, 0)
-	end
-	local opened = fs.readFile(openLog)
-	local url, token = string.match(opened, "^(http://127%.0%.0%.1:%d+/)#t=([0-9a-f]+)\n$")
-	if not url or not token then
-		error(`unexpected opened URL: {opened}`, 0)
-	end
 	local function stop()
 		fixture.exec(f.main, `{f.main}/zn`, { "live", "shutdown" }, { env = env })
 		for _ = 1, 60 do
@@ -204,6 +184,29 @@ local function startDispatchedThenAttachOwner(
 			end
 			task.wait(0.05)
 		end
+	end
+	local inner =
+		`{shQuote(`{f.main}/zn`)} app --owner --open --repo {shQuote(f.main)} --idle-exit 30 --tick-every 0.3; echo "zn-exit=$?"`
+	local r = fixture.exec(
+		f.main,
+		"sh",
+		{ "-c", 'printf "" | script -q /dev/null sh -c "$1"', "_", inner },
+		{ env = env }
+	)
+	local out = r.stdout .. r.stderr
+	if tonumber(string.match(out, "zn%-exit=(%d+)")) ~= 0 then
+		stop()
+		error(`failed to attach owner to running daemon: {out}`, 0)
+	end
+	if not fs.isFile(openLog) then
+		stop()
+		error(`owner daemon did not invoke browser opener (missing {openLog}): {out}`, 0)
+	end
+	local opened = fs.readFile(openLog)
+	local url, token = string.match(opened, "^(http://127%.0%.0%.1:%d+/)#t=([0-9a-f]+)\n$")
+	if not url or not token then
+		stop()
+		error(`unexpected opened URL: {opened}`, 0)
 	end
 	return url, token, env, stop
 end
@@ -228,46 +231,73 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 			)
 			local c0006Doc =
 				issueDoc("c0006", "raft-q-member", "R0005", "prepared-quiet-copper-falcon", "ready")
+			local c0007Doc =
+				issueDoc("c0007", "member-q-block", "R0007", "prepared-quiet-copper-falcon", "ready")
+			local c0008Doc = issueDoc("c0008", "prep-wt-one", "", "preparing-quiet-copper-falcon", "draft")
+			local c0009Doc =
+				issueDoc("c0009", "active-layer-one", "R0008", "active-quiet-copper-falcon", "ready")
+			local r0008Doc =
+				`---\nid: R0008\ntype: chore\ntitle: Active raft\nslug: active-raft\nsingle: true\nissues: [c0009]\ndesign: ready\ncreated: 2026-11-28\nstatus: active-quiet-copper-falcon\n---\n\n# R0008\n\n## Theme\nTheme text.\n\n## Order & dependencies\n1. c0009\n`
 			local qTracker =
 				"## Q1: Storage backend\nPick where state lives.\n\n- **Option A** (cost: fast): In memory\n- **Option B** (cost: durable): On disk\n"
 			local qRaft =
 				"## Q1: Rollout order\nShip raft now?\n\n- **Now** (cost: low): Proceed\n- **Later** (cost: wait): Defer\n"
+			local qMember =
+				"## Q1: Member gate\nApprove member detail?\n\n- **Ship** (cost: low): Ready it\n- **Hold** (cost: wait): Pause\n"
+			local seedGuess =
+				"# guesses\n- G1 (design, 2026-11-28): Open question? Chose: Option A Why: simplest\n"
 			local f = trackerfix.new("f0482-post-actions", {
-				["pickman/.tracker/rafts/R0001/R0001.md"] = raftDoc("R0001", "c0001"),
-				["pickman/.tracker/rafts/R0001/check.sh"] = HEAD .. 'check "RC0: holds" true\nfinish\n',
-				["pickman/.tracker/issues/c0001/c0001.md"] = c0001Doc,
-				["pickman/.tracker/issues/c0001/check.sh"] = CHECK,
-				["pickman/.tracker/issues/c0001/acceptance/h.spec.luau"] = SPEC,
-				["pickman/.tracker/issues/c0002/c0002.md"] = c0002Doc,
-				["pickman/.tracker/issues/c0002/questions.md"] = qTracker,
-				["pickman/.tracker/rafts/R0003/R0003.md"] = raftDoc("R0003", "c0003"),
-				["pickman/.tracker/rafts/R0003/check.sh"] = HEAD .. 'check "RC0: holds" true\nfinish\n',
-				["pickman/.tracker/issues/c0003/c0003.md"] = c0003Doc,
-				["pickman/.tracker/issues/c0003/check.sh"] = CHECK,
-				["pickman/.tracker/issues/c0003/acceptance/h.spec.luau"] = SPEC,
-				["pickman/.tracker/rafts/done/R0004/R0004.md"] = `---\nid: R0004\ntype: chore\ntitle: Done raft\nslug: done-raft\nsingle: true\nissues: [c0004]\ndesign: ready\ncreated: 2026-11-28\nstatus: done\n---\n\n# R0004\n`,
-				["pickman/.tracker/issues/done/c0004/c0004.md"] = c0004Doc,
-				["pickman/.tracker/rafts/R0005/R0005.md"] = raftDoc("R0005", "c0006"),
-				["pickman/.tracker/rafts/R0005/check.sh"] = HEAD .. 'check "RC0: holds" true\nfinish\n',
-				["pickman/.tracker/rafts/R0005/questions.md"] = qRaft,
-				["pickman/.tracker/issues/c0006/c0006.md"] = c0006Doc,
-				["pickman/.tracker/issues/c0006/check.sh"] = CHECK,
-				["pickman/.tracker/issues/c0006/acceptance/h.spec.luau"] = SPEC,
-				["pickman/.tracker/rafts/R0006/R0006.md"] = raftDoc("R0006", "c0005"),
-				["pickman/.tracker/rafts/R0006/check.sh"] = HEAD .. 'check "RC0: holds" true\nfinish\n',
-				["pickman/.tracker/issues/c0005/c0005.md"] = c0005Doc,
-				["pickman/.tracker/issues/c0005/check.sh"] = CHECK,
-				["pickman/.tracker/issues/c0005/acceptance/h.spec.luau"] = SPEC,
+				[".trackers/pickman/rafts/R0001/R0001.md"] = raftDoc("R0001", "c0001"),
+				[".trackers/pickman/rafts/R0001/check.sh"] = HEAD .. 'check "RC0: holds" true\nfinish\n',
+				[".trackers/pickman/issues/c0001/c0001.md"] = c0001Doc,
+				[".trackers/pickman/issues/c0001/guesses.md"] = seedGuess,
+				[".trackers/pickman/issues/c0001/check.sh"] = CHECK,
+				[".trackers/pickman/issues/c0001/acceptance/h.spec.luau"] = SPEC,
+				[".trackers/pickman/issues/c0002/c0002.md"] = c0002Doc,
+				[".trackers/pickman/issues/c0002/questions.md"] = qTracker,
+				[".trackers/pickman/rafts/R0003/R0003.md"] = raftDoc("R0003", "c0003"),
+				[".trackers/pickman/rafts/R0003/check.sh"] = HEAD .. 'check "RC0: holds" true\nfinish\n',
+				[".trackers/pickman/issues/c0003/c0003.md"] = c0003Doc,
+				[".trackers/pickman/issues/c0003/guesses.md"] = seedGuess,
+				[".trackers/pickman/issues/c0003/check.sh"] = CHECK,
+				[".trackers/pickman/issues/c0003/acceptance/h.spec.luau"] = SPEC,
+				[".trackers/pickman/rafts/done/R0004/R0004.md"] = `---\nid: R0004\ntype: chore\ntitle: Done raft\nslug: done-raft\nsingle: true\nissues: [c0004]\ndesign: ready\ncreated: 2026-11-28\nstatus: done\n---\n\n# R0004\n`,
+				[".trackers/pickman/issues/done/c0004/c0004.md"] = c0004Doc,
+				[".trackers/pickman/rafts/R0005/R0005.md"] = raftDoc("R0005", "c0006"),
+				[".trackers/pickman/rafts/R0005/check.sh"] = HEAD .. 'check "RC0: holds" true\nfinish\n',
+				[".trackers/pickman/rafts/R0005/questions.md"] = qRaft,
+				[".trackers/pickman/issues/c0006/c0006.md"] = c0006Doc,
+				[".trackers/pickman/issues/c0006/check.sh"] = CHECK,
+				[".trackers/pickman/issues/c0006/acceptance/h.spec.luau"] = SPEC,
+				[".trackers/pickman/rafts/R0006/R0006.md"] = raftDoc("R0006", "c0005"),
+				[".trackers/pickman/rafts/R0006/check.sh"] = HEAD .. 'check "RC0: holds" true\nfinish\n',
+				[".trackers/pickman/issues/c0005/c0005.md"] = c0005Doc,
+				[".trackers/pickman/issues/c0005/check.sh"] = CHECK,
+				[".trackers/pickman/issues/c0005/acceptance/h.spec.luau"] = SPEC,
+				[".trackers/pickman/rafts/R0007/R0007.md"] = raftDoc("R0007", "c0007"),
+				[".trackers/pickman/rafts/R0007/check.sh"] = HEAD .. 'check "RC0: holds" true\nfinish\n',
+				[".trackers/pickman/issues/c0007/c0007.md"] = c0007Doc,
+				[".trackers/pickman/issues/c0007/check.sh"] = CHECK,
+				[".trackers/pickman/issues/c0007/acceptance/h.spec.luau"] = SPEC,
+				[".trackers/pickman/issues/c0007/questions.md"] = qMember,
+				[".trackers/pickman/issues/c0008/c0008.md"] = c0008Doc,
+				[".trackers/pickman/rafts/active/R0008/R0008.md"] = r0008Doc,
+				[".trackers/pickman/rafts/active/R0008/check.sh"] = HEAD
+					.. 'check "RC0: holds" true\nfinish\n',
+				[".trackers/pickman/issues/active/c0009/c0009.md"] = c0009Doc,
+				[".trackers/pickman/issues/active/c0009/guesses.md"] = seedGuess,
+				[".trackers/pickman/issues/active/c0009/check.sh"] = CHECK,
+				[".trackers/pickman/issues/active/c0009/acceptance/h.spec.luau"] = SPEC,
 			})
 			local markers, own = readAgentVars(f.main)
 
-			-- Drop seed approval.md on c0001, c0003, and c0005 so c0001/c0003 wait in GET /api/approvals
-			-- (exposing their live contract hashes) and c0005 remains unapproved.
-			local apPath = `{f.main}/pickman/.tracker/issues/c0001/approval.md`
-			local apPath3 = `{f.main}/pickman/.tracker/issues/c0003/approval.md`
-			local apPath5 = `{f.main}/pickman/.tracker/issues/c0005/approval.md`
+			-- Drop seed approval.md on c0001, c0003, c0005, and active c0009 so they wait in GET /api/approvals
+			local apPath = `{f.main}/.trackers/pickman/issues/c0001/approval.md`
+			local apPath3 = `{f.main}/.trackers/pickman/issues/c0003/approval.md`
+			local apPath5 = `{f.main}/.trackers/pickman/issues/c0005/approval.md`
+			local apPath9 = `{f.main}/.trackers/pickman/issues/active/c0009/approval.md`
 			local changedSeed = false
-			for _, p in { apPath, apPath3, apPath5 } do
+			for _, p in { apPath, apPath3, apPath5, apPath9 } do
 				if fs.isFile(p) then
 					fs.removeFile(p)
 					changedSeed = true
@@ -275,27 +305,78 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 			end
 			if changedSeed then
 				fixture.git(f.main, { "add", "-A" })
-				fixture.git(f.main, { "commit", "-q", "-m", "drop c0001/c0003/c0005 approval" })
+				fixture.git(f.main, { "commit", "-q", "-m", "drop c0001/c0003/c0005/c0009 approval" })
 				fixture.git(f.main, { "push", "-q", "origin", "HEAD:main" })
 			end
 
-			-- Seed a dispatch blocking question file in fixture runtime cache (never touches main repo)
+			-- Seed an unmerged prep-<slug> worktree for c0008 (F5) and an active raft top-layer worktree for R0008/c0009 (F5)
+			local prepWt = `{f.main}/.worktree/prep-prep-wt-one`
+			fixture.git(f.main, { "worktree", "add", "-q", "-b", "prep-prep-wt-one", prepWt, "origin/main" })
+			fs.writeFile(
+				`{prepWt}/.trackers/pickman/issues/c0008/c0008.md`,
+				issueDoc("c0008", "prep-wt-one", "", "prepared-quiet-copper-falcon", "ready", "unmerged prep")
+			)
+			fs.writeFile(`{prepWt}/.trackers/pickman/issues/c0008/guesses.md`, seedGuess)
+			fs.writeFile(`{prepWt}/.trackers/pickman/issues/c0008/check.sh`, CHECK)
+			fs.writeDir(`{prepWt}/.trackers/pickman/issues/c0008/acceptance`)
+			fs.writeFile(`{prepWt}/.trackers/pickman/issues/c0008/acceptance/h.spec.luau`, SPEC)
+			fixture.git(prepWt, { "add", "-A" })
+			fixture.git(prepWt, { "commit", "-q", "-m", "tracker: prep c0008 prep-wt-one" })
+			fixture.git(prepWt, { "push", "-q", "-u", "origin", "prep-prep-wt-one" })
+
+			local raftWt = `{f.main}/.worktree/R0008`
+			fixture.git(f.main, { "worktree", "add", "-q", "-b", "R0008/1/c0009", raftWt, "origin/main" })
+			fixture.git(raftWt, { "commit", "--allow-empty", "-q", "-m", "R0008/1/c0009: layer commit" })
+			fixture.git(raftWt, { "push", "-q", "-u", "origin", "R0008/1/c0009" })
+
+			-- Seed top-level, nested review, and heading-only dispatch blocking question files in fixture runtime cache
 			local dispatchHome = `{f.main}/` .. "." .. "cache/dispatch"
 			local qDispatchDir = `{dispatchHome}/f0010`
+			local qNestedDir = `{dispatchHome}/f0011/zz-review-design-f0011-1`
+			local qHeadingDir = `{dispatchHome}/f0012`
 			fs.writeDir(dispatchHome)
 			fs.writeDir(qDispatchDir)
+			fs.writeDir(`{dispatchHome}/f0011`)
+			fs.writeDir(qNestedDir)
+			fs.writeDir(qHeadingDir)
 			local qDispatchText =
 				"## Q1: Migration scope\nKeep legacy field?\n\n- **Keep** (cost: 10 lines): Preserves old clients\n- **Drop** (cost: breaking): Cleaner schema\n\n## Q2: Retry button\nShow inline hint?\n\n- **Yes** (cost: trivial): Clearer\n- **No** (cost: none): Minimal\n"
+			local qNestedText =
+				"## Q1: Reviewer split\nKeep nested answer?\n\n- **Yes** (cost: low): Keep\n- **No** (cost: low): Drop\n"
 			fs.writeFile(`{qDispatchDir}/questions.md`, qDispatchText)
+			fs.writeFile(`{qNestedDir}/state.json`, '{"id":"f0011","step":"zz-review","mode":"step"}\n')
+			fs.writeFile(`{qNestedDir}/questions.md`, qNestedText)
+			fs.writeFile(`{qHeadingDir}/questions.md`, "# questions\n")
 
 			local stateDir = `{f.base}/live-state`
 			local url, token, env, stopDaemon = startDispatchedThenAttachOwner(f, stateDir, markers, own)
 			local ok, err = pcall(function()
-				-- Confirm R0005 is initially blocked by its unanswered questions.md via ./zn ready
+				-- Confirm c0002 (standalone issue questions.md) is initially blocked in `./zn work next c0002`,
+				-- and R0005 (raft questions.md) and R0007 (member c0007/questions.md) are both initially blocked by ./zn ready
+				local workBefore = fixture.exec(
+					f.main,
+					`{f.main}/zn`,
+					{ "work", "next", "c0002" },
+					{ env = env }
+				)
+				t.expect(string.find(workBefore.stdout .. workBefore.stderr, "questions.md", 1, true) ~= nil)
+					.toBe(true)
 				local readyBefore = fixture.exec(f.main, `{f.main}/zn`, { "ready", "R0005" }, { env = env })
 				t.expect(readyBefore.ok).toBe(false)
 				t.expect(
 					string.find(readyBefore.stdout .. readyBefore.stderr, "questions.md", 1, true) ~= nil
+				)
+					.toBe(true)
+				local readyMemBefore = fixture.exec(
+					f.main,
+					`{f.main}/zn`,
+					{ "ready", "R0007" },
+					{ env = env }
+				)
+				t.expect(readyMemBefore.ok).toBe(false)
+				t.expect(
+					string.find(readyMemBefore.stdout .. readyMemBefore.stderr, "questions.md", 1, true)
+						~= nil
 				)
 					.toBe(true)
 
@@ -307,8 +388,9 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 					"Content-Type: application/json",
 				}
 
-				-- Refresh queue
-				local qCmd = fixture.exec(f.main, `{f.main}/zn`, { "approve", "--queue" }, { env = env })
+				-- Refresh approvals.json across f.main, prep-prep-wt-one (c0008), and R0008 (c0009) via board -O
+				-- (themewrite.refresh -> approvewalk.refreshAll with allowPlaceDiff = true; approve --queue refuses unmerged worktrees)
+				local qCmd = fixture.exec(f.main, `{f.main}/zn`, { "board", "-O" }, { env = env })
 				t.expect(qCmd.code).toBe(0)
 
 				local stGet, rawApprovals = httpCall(f.main, env, "GET", `{url}api/approvals`, {})
@@ -317,23 +399,32 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				t.expect(ap.state).toBe("ok")
 				t.expect(type(ap.facts.projects) == "table" and #ap.facts.projects >= 1).toBe(true)
 
-				-- Dispatch, issue, and raft blocking questions all appear with parsed ## Q<n> options
+				-- Dispatch (top-level, nested review, heading-only), issue (c0002, c0007), and raft (R0005) questions all appear
 				local qById: { [string]: any } = {}
 				for _, q in (ap.facts.questions or {}) do
 					qById[`{q.id}:{q.source}`] = q
 				end
 				t.expect(qById["f0010:dispatch"] ~= nil).toBe(true)
+				t.expect(qById["f0011:dispatch"] ~= nil).toBe(true)
+				t.expect(qById["f0012:dispatch"] ~= nil and qById["f0012:dispatch"].answered == false)
+					.toBe(true)
 				t.expect(qById["c0002:tracker"] ~= nil).toBe(true)
+				t.expect(qById["c0007:tracker"] ~= nil).toBe(true)
 				t.expect(qById["R0005:tracker"] ~= nil).toBe(true)
 				t.expect(#qById["f0010:dispatch"].sections).toBe(2)
 				t.expect(#qById["f0010:dispatch"].sections[1].options).toBe(2)
+				t.expect(#qById["f0011:dispatch"].sections).toBe(1)
 				t.expect(#qById["c0002:tracker"].sections[1].options).toBe(2)
 				t.expect(#qById["R0005:tracker"].sections[1].options).toBe(2)
 
 				local c1Hash = findTicketHash(ap, "c0001")
 				local c3Hash = findTicketHash(ap, "c0003")
+				local c8Hash = findTicketHash(ap, "c0008")
+				local c9Hash = findTicketHash(ap, "c0009")
 				t.expect(c1Hash ~= nil).toBe(true)
 				t.expect(c3Hash ~= nil).toBe(true)
+				t.expect(c8Hash ~= nil).toBe(true)
+				t.expect(c9Hash ~= nil).toBe(true)
 
 				-- POST security guard checks
 				local cGetApprove, _ = httpCall(f.main, env, "GET", `{url}api/approve`, {})
@@ -401,15 +492,16 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				)
 				t.expect(cDraftRefuse).toBe(409)
 				t.expect(string.find(string.lower(bDraftRefuse), "draft", 1, true) ~= nil).toBe(true)
-				t.expect(fs.isFile(`{f.main}/pickman/.tracker/issues/c0002/approval.md`)).toBe(false)
+				t.expect(fs.isFile(`{f.main}/.trackers/pickman/issues/c0002/approval.md`)).toBe(false)
 
+				local c5Hash = findTicketHash(ap, "c0005") or string.rep("2", 64)
 				local cUnruledRefuse, bUnruledRefuse = httpCall(
 					f.main,
 					env,
 					"POST",
 					`{url}api/approve`,
 					authHeaders,
-					serde.encode("json" :: "json", { id = "c0005", hash = string.rep("2", 64) })
+					serde.encode("json" :: "json", { id = "c0005", hash = c5Hash })
 				)
 				t.expect(cUnruledRefuse).toBe(409)
 				t.expect(
@@ -439,6 +531,66 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				t.expect(chk.code).toBe(0)
 				t.expect(fs.isFile(`{stateDir}/approvals.json`)).toBe(true)
 				t.expect(fs.isFile(`{f.main}/` .. "." .. "cache/live/approvals.json")).toBe(false)
+
+				-- F5: prep-<slug> worktree approval refuses dirty contract file (409), then records & pushes clean branch (200)
+				local c8DocPath = `{prepWt}/.trackers/pickman/issues/c0008/c0008.md`
+				local c8Orig = fs.readFile(c8DocPath)
+				fs.writeFile(c8DocPath, c8Orig .. "\n<!-- dirty uncommitted edit -->\n")
+				local cPrepDirty, _ = httpCall(
+					f.main,
+					env,
+					"POST",
+					`{url}api/approve`,
+					authHeaders,
+					serde.encode("json" :: "json", { id = "c0008", hash = c8Hash })
+				)
+				t.expect(cPrepDirty).toBe(409)
+				t.expect(fs.isFile(`{prepWt}/.trackers/pickman/issues/c0008/approval.md`)).toBe(false)
+				fs.writeFile(c8DocPath, c8Orig)
+
+				local cPrepOk, _ = httpCall(
+					f.main,
+					env,
+					"POST",
+					`{url}api/approve`,
+					authHeaders,
+					serde.encode("json" :: "json", { id = "c0008", hash = c8Hash })
+				)
+				t.expect(cPrepOk).toBe(200)
+				t.expect(fs.isFile(`{prepWt}/.trackers/pickman/issues/c0008/approval.md`)).toBe(true)
+				t.expect(fixture.git(prepWt, { "status", "--porcelain" })).toBe("")
+				t.expect(fixture.git(prepWt, { "rev-parse", "HEAD" }))
+					.toBe(fixture.git(prepWt, { "rev-parse", "origin/prep-prep-wt-one" }))
+
+				-- F5: active/ raft top-layer approval refuses dirty worktree (409), then records & pushes clean layer (200)
+				local dirtyProbe = `{raftWt}/.trackers/pickman/issues/active/c0009/c0009.md`
+				local c9Orig = fs.readFile(dirtyProbe)
+				fs.writeFile(dirtyProbe, c9Orig .. "\n<!-- dirty active edit -->\n")
+				local cActDirty, _ = httpCall(
+					f.main,
+					env,
+					"POST",
+					`{url}api/approve`,
+					authHeaders,
+					serde.encode("json" :: "json", { id = "c0009", hash = c9Hash })
+				)
+				t.expect(cActDirty).toBe(409)
+				t.expect(fs.isFile(`{raftWt}/.trackers/pickman/issues/active/c0009/approval.md`)).toBe(false)
+				fs.writeFile(dirtyProbe, c9Orig)
+
+				local cActOk, _ = httpCall(
+					f.main,
+					env,
+					"POST",
+					`{url}api/approve`,
+					authHeaders,
+					serde.encode("json" :: "json", { id = "c0009", hash = c9Hash })
+				)
+				t.expect(cActOk).toBe(200)
+				t.expect(fs.isFile(`{raftWt}/.trackers/pickman/issues/active/c0009/approval.md`)).toBe(true)
+				t.expect(fixture.git(raftWt, { "status", "--porcelain" })).toBe("")
+				t.expect(fixture.git(raftWt, { "rev-parse", "HEAD" }))
+					.toBe(fixture.git(raftWt, { "rev-parse", "origin/R0008/1/c0009" }))
 
 				-- /api/answer rejects stale hash 409 and answers dispatch, issue, and raft questions + unblocks raft
 				local cAnsStale, _ = httpCall(
@@ -496,8 +648,16 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				)
 				t.expect(cTrackOk).toBe(200)
 				t.expect(fixture.git(f.main, { "status", "--porcelain" })).toBe("")
-				local afterTQ = fs.readFile(`{f.main}/pickman/.tracker/issues/c0002/questions.md`)
+				local afterTQ = fs.readFile(`{f.main}/.trackers/pickman/issues/c0002/questions.md`)
 				t.expect(string.find(afterTQ, "**Answer:** Option B", 1, true) ~= nil).toBe(true)
+				local workAfter = fixture.exec(
+					f.main,
+					`{f.main}/zn`,
+					{ "work", "next", "c0002" },
+					{ env = env }
+				)
+				t.expect(string.find(workAfter.stdout .. workAfter.stderr, "questions.md", 1, true) == nil)
+					.toBe(true)
 
 				local rqHash = qById["R0005:tracker"].sha256
 				local cRaftOk, _ = httpCall(
@@ -515,8 +675,49 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				)
 				t.expect(cRaftOk).toBe(200)
 				t.expect(fixture.git(f.main, { "status", "--porcelain" })).toBe("")
-				local afterRQ = fs.readFile(`{f.main}/pickman/.tracker/rafts/R0005/questions.md`)
+				local afterRQ = fs.readFile(`{f.main}/.trackers/pickman/rafts/R0005/questions.md`)
 				t.expect(string.find(afterRQ, "**Answer:** Now", 1, true) ~= nil).toBe(true)
+
+				-- F4: answer nested dispatch review questions.md with source="" (disambiguated by id + sha256)
+				local nestedHash = qById["f0011:dispatch"].sha256
+				local cNestedOk, _ = httpCall(
+					f.main,
+					env,
+					"POST",
+					`{url}api/answer`,
+					authHeaders,
+					serde.encode("json" :: "json", {
+						id = "f0011",
+						hash = nestedHash,
+						answers = { { key = "Q1", choice = "Yes" } },
+					})
+				)
+				t.expect(cNestedOk).toBe(200)
+				local afterNested = fs.readFile(`{qNestedDir}/questions.md`)
+				t.expect(string.find(afterNested, "**Answer:** Yes", 1, true) ~= nil).toBe(true)
+
+				-- F4: answer member issue c0007/questions.md and verify ./zn ready R0007 unblocks
+				local m7Hash = qById["c0007:tracker"].sha256
+				local cMemOk, _ = httpCall(
+					f.main,
+					env,
+					"POST",
+					`{url}api/answer`,
+					authHeaders,
+					serde.encode("json" :: "json", {
+						id = "c0007",
+						source = "tracker",
+						hash = m7Hash,
+						answers = { { key = "Q1", choice = "Ship" } },
+					})
+				)
+				t.expect(cMemOk).toBe(200)
+				local readyMemAfter = fixture.exec(f.main, `{f.main}/zn`, { "ready", "R0007" }, { env = env })
+				t.expect(
+					string.find(readyMemAfter.stdout .. readyMemAfter.stderr, "questions.md", 1, true) == nil
+				)
+					.toBe(true)
+				t.expect(readyMemAfter.ok).toBe(true)
 
 				-- Answered raft questions.md clears unanswered state in /api/approvals and unblocks ./zn ready R0005
 				local _, rawAp2 = httpCall(f.main, env, "GET", `{url}api/approvals`, {})
@@ -585,6 +786,27 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				t.expect(string.find(captured, "Keep 100% of %s detail.", 1, true) ~= nil).toBe(true)
 				t.expect(string.find(captured, "\n## Injected\n", 1, true) == nil).toBe(true)
 
+				-- F7: digit-leading title auto-derives a cmd.new-valid slug starting with [a-z]
+				local cIdeaDigit, bIdeaDigit = httpCall(
+					f.main,
+					env,
+					"POST",
+					`{url}api/ideas`,
+					authHeaders,
+					serde.encode("json" :: "json", {
+						kind = "feature",
+						title = "401 Stale Token Banner",
+						desc = "Show clear banner when token is superseded.",
+						project = "pickman",
+					})
+				)
+				t.expect(cIdeaDigit).toBe(200)
+				local digitRes = serde.decode("json" :: "json", bIdeaDigit)
+				local digitDoc = fs.readFile(`{f.main}/{digitRes.path}`)
+				local digitSlug = string.match(digitDoc, "\nslug:%s*([^\n]+)")
+				t.expect(digitSlug ~= nil and string.match(digitSlug :: string, "^[a-z][a-z0-9%-]*$") ~= nil)
+					.toBe(true)
+
 				-- /api/rework validates stage, reason & hash (400), rejects stale hash & done (409), and calls f0465 ./zn rework
 				local cRwBadStage, _ = httpCall(
 					f.main,
@@ -631,7 +853,7 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 					)
 				)
 				t.expect(cRwStaleHash).toBe(409)
-				t.expect(fs.isFile(`{f.main}/pickman/.tracker/issues/c0003/rework.md`)).toBe(false)
+				t.expect(fs.isFile(`{f.main}/.trackers/pickman/issues/c0003/rework.md`)).toBe(false)
 
 				local cRwDone, _ = httpCall(
 					f.main,
@@ -659,7 +881,7 @@ return t.spec("f0482 end-to-end POST actions and questions.md integration", func
 				)
 				t.expect(cRwOk).toBe(200)
 				t.expect(fixture.git(f.main, { "status", "--porcelain" })).toBe("")
-				t.expect(fs.isFile(`{f.main}/pickman/.tracker/issues/c0003/rework.md`)).toBe(true)
+				t.expect(fs.isFile(`{f.main}/.trackers/pickman/issues/c0003/rework.md`)).toBe(true)
 			end)
 			stopDaemon()
 			if not ok then
