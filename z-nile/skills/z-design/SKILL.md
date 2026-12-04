@@ -42,7 +42,7 @@ In an interactive session, before drafting run `./zn model design --for <id>` an
   - **Judged**: only with a rubric.
   - **Observed**: minimal Studio steps.
   Push hard to turn Judged and Observed criteria into measurable proxies (see the zz-test skill).
-- **Implementation steps**: small, ordered, and each one verifiable.
+- **Implementation steps**: small, ordered, and each one verifiable. Run `./zn check-design <id>` before each design review round starts, and fix every line it prints before the reviewer starts.
 - **Size and solo** (frontmatter): `size: <n>`, your estimate of the changed lines the executor will count (code, skills and docs; the acceptance specs, `check.sh` and experiments you write here are prep's and not counted). `./zn metrics` sets it against the lines the raft changed, and for a raft a person names z-raft sums it against its cap of about 1,500 lines (an issue over it is a raft by itself, never split). `solo: true` only when a recorded user decision says the issue lands as its own raft (a `Decided with the user` line such as "the work lands as sequenced rafts"); z-raft never folds a solo issue with others.
 
 ## 4. Write the executable acceptance

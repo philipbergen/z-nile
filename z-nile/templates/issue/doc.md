@@ -39,15 +39,17 @@ created: {{DATE}}
 <!-- Output of `lune run z-nile/affected -- <touched paths>` plus the new specs. -->
 
 ## Unknowns & experiments
-<!-- Per unknown: E1 question (pass/fail), how it is tested (experiments/E1-*.luau or a command),
-     result if already run during prep, and the fallback design if it fails. -->
+<!-- Per unknown: open each entry `- E<n> (<state>): ...` with exactly one state word (`run`, `not run`,
+     `read`, `reasoned`, `Phase 1`), how it is tested (experiments/E1-*.luau or a command), result if already run
+     during prep (a `run` entry records its bounded or exempt command in backticks), and the fallback design if it fails. -->
 
 ## Regression guard
 <!-- Existing behavior/specs that must stay green, and new regression specs added here. -->
 Overrides: <promoted specs (tests/acceptance/) this issue deliberately changes, each with its chore, or none>
 
 ## Test plan
-<!-- Spec file :: case -> AC number. Write these first; they must fail before implementation. -->
+<!-- Spec file :: case -> AC number. A spec given as a bare file name, or as `acceptance/<name>`, is this ticket's own;
+     write each case name exactly as the spec's `it("...")` name (several cases separated by `;`). Write these first; they must fail before implementation. -->
 Mutants: mutants.md
 
 ## Acceptance criteria

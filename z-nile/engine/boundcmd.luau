@@ -221,8 +221,7 @@ end
 -- `<home>/tests/run` for a home of the registry (c0244): the same jailed runner as pickman's. A name that is not one plain
 -- folder adds nothing (the registry only yields plain names, so these checks are a second fence and `normalise` already
 -- strips `./` and `../`). Without `homes` (the registry could not be read) only TOOLING's entries count.
-local function homeRunner(t: string): boolean
-	local homes: { string } = CTX.homes or {}
+local function homeRunnerIn(t: string, homes: { string }): boolean
 	for _, home in homes do
 		if
 			home ~= ""
@@ -237,13 +236,19 @@ local function homeRunner(t: string): boolean
 	return false
 end
 
+-- Whether `target` (a relative `lune run` target) is a known gate entry or a registered home's `tests/run`.
+function boundcmd.isTooling(target: string, homes: { string }): boolean
+	local t = normalise(target)
+	return TOOLING[t] == true or homeRunnerIn(t, homes)
+end
+
 -- The entry in TOOLING, in this checkout: a relative target from a folder inside it, or an absolute one under it (its
 -- worktrees are inside it). A scratch copy of the tooling is not the gate's. Without a known checkout (the hook was
 -- not told) the path alone decides.
 local function toolingMatch(target: string): boolean
-	local t = normalise(target)
 	local checkout = CTX.checkout
 	if string.sub(target, 1, 1) == "/" then
+		local t = normalise(target)
 		if checkout ~= nil and not insideOf(target, checkout) then
 			return false
 		end
@@ -262,7 +267,7 @@ local function toolingMatch(target: string): boolean
 	if checkout ~= nil and CTX.cwd ~= nil and (CTX.dir == nil or not insideOf(CTX.dir, checkout)) then
 		return false
 	end
-	return TOOLING[t] == true or homeRunner(t)
+	return boundcmd.isTooling(target, CTX.homes or {})
 end
 
 -- Splits one shell line into simple commands (each a list of words, quotes removed) and the sub-commands inside

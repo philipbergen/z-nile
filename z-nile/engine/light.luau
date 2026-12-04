@@ -107,9 +107,18 @@ local function trim(s: string): string
 	return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
 end
 
+export type Overrides = {
+	ok: boolean,
+	problem: string?,
+	none: boolean,
+	template: boolean,
+	paths: { string },
+	rest: string,
+}
+
 -- The lines of the Regression guard section at any heading level, to the next heading of the same or higher level
--- outside a code fence. Nil when there is no such section.
-local function guardLines(doc: string): { string }?
+-- outside a code fence. Returns the lines and nil, or nil and the problem when there is no section or more than one.
+local function guardLines(doc: string): ({ string }?, string?)
 	local out: { string } = {}
 	local level = 0
 	local sections = 0
@@ -137,8 +146,14 @@ local function guardLines(doc: string): { string }?
 			end
 		end
 	end
+	if level == 0 then
+		return nil, "has no Regression guard section"
+	end
 	-- more than one Regression guard section is a document that says two things: not plain
-	return if level == 0 or sections > 1 then nil else out
+	if sections > 1 then
+		return nil, `Regression guard appears {sections} times`
+	end
+	return out, nil
 end
 
 -- One `Overrides` entry of a line: its value, or nil when the line is not one. A leading list marker and `**`
@@ -160,40 +175,9 @@ local function isListLine(line: string): boolean
 	return string.match(line, "^%s*[-*+]%s") ~= nil or string.match(line, "^%s*%d+[.)]%s") ~= nil
 end
 
--- True only when the document's Regression guard section is found and says, exactly once, `Overrides: none` (or
--- `none (...)`), with no list lines under it and no mention of `tests/acceptance/` anywhere in the section. Every
--- other shape (no section, no entry, several, an empty entry, a list, an emphasis form with another value) is false:
--- a ticket is light on this point only when it is plain.
-function light.overridesNone(doc: string): boolean
-	local lines = guardLines(doc)
-	if not lines then
-		return false
-	end
-	local entries = 0
-	local value = ""
-	local at = 0
-	for i, line in lines do
-		if string.find(line, "tests/acceptance/", 1, true) or string.find(line, ".spec.luau", 1, true) then
-			return false
-		end
-		local v = entryOf(line)
-		if v then
-			entries += 1
-			value = v
-			at = i
-		elseif string.find(string.lower(line), "overrid", 1, true) then
-			return false -- another word for it (Override:, a table, prose): not the one plain entry
-		end
-	end
-	if entries ~= 1 then
-		return false
-	end
-	local bare = string.lower((string.gsub(trim(value), "%.$", "")))
-	if bare ~= "none" and string.sub(bare, 1, 6) ~= "none (" then
-		return false
-	end
-	-- list lines that belong to the entry: right under it, indented below a list entry, or any list line directly under
-	-- a plain `Overrides:` line
+-- List or indented continuation lines directly under the Overrides entry at `at`.
+local function entrySubLines(lines: { string }, at: number): { string }
+	local out: { string } = {}
 	local entryLine = lines[at]
 	local entryIsList = string.match(entryLine, "^%s*[-*+]%s") ~= nil
 	for i = at + 1, #lines do
@@ -203,16 +187,105 @@ function light.overridesNone(doc: string): boolean
 		end
 		if entryIsList then
 			if indentOf(line) > indentOf(entryLine) then
-				return false
+				table.insert(out, line)
+			else
+				break
 			end
+		elseif isListLine(line) or indentOf(line) > 0 then
+			table.insert(out, line)
+		else
 			break
 		end
-		if isListLine(line) or indentOf(line) > 0 then
+	end
+	return out
+end
+
+local function isNoneValue(value: string): boolean
+	local bare = string.lower((string.gsub(trim(value), "%.$", "")))
+	return bare == "none" or string.sub(bare, 1, 6) == "none ("
+end
+
+-- One reader for the Regression guard's `Overrides:` entry, returning `ok` (with `problem` if missing or repeated),
+-- `none`, `template`, path spans (`tests/acceptance/` without whitespace, trailing `:line` stripped), and `rest`
+-- (the value with every `/` or whitespace backticked span removed). When the text after `Overrides:` is empty,
+-- list lines under the entry provide the value.
+local function readOverrides(doc: string): (Overrides, { string }?, number)
+	local empty: Overrides =
+		{ ok = false, problem = nil, none = false, template = false, paths = {}, rest = "" }
+	local lines, secProblem = guardLines(doc)
+	if not lines then
+		empty.problem = secProblem
+		return empty, nil, 0
+	end
+	local entries = 0
+	local value = ""
+	local at = 0
+	for i, line in lines do
+		local v = entryOf(line)
+		if v then
+			entries += 1
+			value = v
+			at = i
+		end
+	end
+	if entries == 0 then
+		empty.problem = "no Overrides: line"
+		return empty, lines, 0
+	end
+	if entries > 1 then
+		empty.problem = `Overrides: appears {entries} times`
+		return empty, lines, at
+	end
+	local subs = entrySubLines(lines, at)
+	local effective = if value == "" and #subs > 0 then table.concat(subs, "\n") else value
+	local paths: { string } = {}
+	for span in string.gmatch(effective, "`([^`]+)`") do
+		if not string.find(span, "%s") and string.find(span, "tests/acceptance/", 1, true) then
+			table.insert(paths, (string.gsub(span, ":%d+$", "")))
+		end
+	end
+	local rest = string.gsub(effective, "`([^`]*)`", function(span: string): string
+		if string.find(span, "/", 1, true) or string.find(span, "%s") then
+			return ""
+		end
+		return "`" .. span .. "`"
+	end)
+	return {
+		ok = true,
+		problem = nil,
+		none = isNoneValue(value),
+		template = string.find(effective, "<promoted specs", 1, true) ~= nil,
+		paths = paths,
+		rest = rest,
+	},
+		lines,
+		at
+end
+
+-- Reads the Regression guard's `Overrides:` entry.
+function light.overridesOf(doc: string): Overrides
+	local ov = readOverrides(doc)
+	return ov
+end
+
+-- True only when the document's Regression guard section is found and says, exactly once, `Overrides: none` (or
+-- `none (...)`), with no list lines under it and no mention of `tests/acceptance/` anywhere in the section. Every
+-- other shape (no section, no entry, several, an empty entry, a list, an emphasis form with another value) is false:
+-- a ticket is light on this point only when it is plain.
+function light.overridesNone(doc: string): boolean
+	local ov, lines, at = readOverrides(doc)
+	if not ov.ok or not ov.none or not lines then
+		return false
+	end
+	for _, line in lines do
+		if string.find(line, "tests/acceptance/", 1, true) or string.find(line, ".spec.luau", 1, true) then
 			return false
 		end
-		break
+		if not entryOf(line) and string.find(string.lower(line), "overrid", 1, true) then
+			return false -- another word for it (Override:, a table, prose): not the one plain entry
+		end
 	end
-	return true
+	return #entrySubLines(lines, at) == 0
 end
 
 -- Whether a front-matter block of the document has a `raft:` line (an empty one is fine).
