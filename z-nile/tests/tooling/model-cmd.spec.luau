@@ -629,13 +629,18 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 		"F3 (step 6): on a legacy walk ./zn model light answers from the implementation role, and says so",
 		function()
 			setup()
+			local models = require("@znile/engine/models")
+			local legacyText = legacyroot.text(TOP)
+			local legacyLayer = models.parse(legacyText, ".models.toml")
+			local impl = legacyLayer.roles.implementation
+			t.expect(impl ~= nil and impl.model ~= "").toBe(true)
 			trackerfix.elsewhere(f, {
-				[".models.toml"] = legacyroot.text(TOP),
+				[".models.toml"] = legacyText,
 			}, "the legacy root file")
 			fixture.git(f.main, { "pull", "-q", "origin", "main" })
 			local r = zn({ "model", "light", "--cli", "claude" })
 			t.expect(r.code).toBe(0)
-			t.expect(has(out(r), "alias=light model=claude-sonnet-5-5 effort=high")).toBe(true)
+			t.expect(has(out(r), `alias=light model={impl.model} effort={impl.effort or "-"}`)).toBe(true)
 			t.expect(has(err(r), "no [activities] yet: light is the implementation role's model")).toBe(true)
 			t.expect(zn({ "model", "heavy", "--cli", "claude" }).code).toBe(1)
 			trackerfix.elsewhere(f, { [".models.toml"] = SEED }, "seed again")
@@ -693,53 +698,67 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 		t.expect(zn({ "model", "design", "--cli", "claude" }).code).toBe(0)
 	end)
 
-	it("f0459 agy: the live root .models.toml runs the cost-optimal Gemini lineup with zero xhigh", function()
+	it("f0459 agy: the live root .models.toml runs a valid zero-xhigh agy lineup", function()
 		setup()
-		trackerfix.elsewhere(f, { [".models.toml"] = fs.readFile(`{TOP}/.models.toml`) }, "live root")
+		local models = require("@znile/engine/models")
+		local liveRaw = fs.readFile(`{TOP}/.models.toml`)
+		local liveLayers = { models.parse(liveRaw, ".models.toml") }
+		models.config(liveLayers)
+		local agy = liveLayers[1].clis.agy
+		t.expect(agy ~= nil and agy.review ~= nil).toBe(true)
+		local agyModels = models.modelsOf(liveLayers, "agy")
+		t.expect(#agyModels >= 2).toBe(true)
+		for _, m in agyModels do
+			t.expect(string.find(string.lower(m), "xhigh", 1, true) == nil).toBe(true)
+		end
+		local xlight = agy.xlight.model
+		local light = agy.light.model
+		local heavy = agy.heavy.model
+		local ultra = agy.ultra.model
+		local revLight = agy.review.light.model
+		local revHeavy = agy.review.heavy.model
+		local handoffSession = if ultra ~= heavy
+			then ultra
+			elseif agyModels[1] ~= heavy then agyModels[1]
+			else agyModels[2]
+		local wantList = `({table.concat(agyModels, ", ")})`
+
+		trackerfix.elsewhere(f, { [".models.toml"] = liveRaw }, "live root")
 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
 		local ok, failErr = pcall(function()
-			local carbon = agyOn("gemini-4-carbon-high")
-			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, carbon))).toBe(
-				"activity=final-review level=risky cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
+			local ultraEnv = agyOn(ultra)
+			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, ultraEnv))).toBe(
+				`activity=final-review level=risky cli=agy alias=ultra model={ultra} effort=- context=- subagent=-`
 			)
-			t.expect(out(zn({ "model", "ultra" }, carbon))).toBe(
-				"activity=- level=- cli=agy alias=ultra model=gemini-4-carbon-high effort=- context=- subagent=-"
+			t.expect(out(zn({ "model", "ultra" }, ultraEnv)))
+				.toBe(`activity=- level=- cli=agy alias=ultra model={ultra} effort=- context=- subagent=-`)
+			-- a risky build is heavy: a session on another agy model hands it on
+			local handoffEnv = agyOn(handoffSession)
+			local heavyRes = zn({ "model", "code", "--risk", "risky" }, handoffEnv)
+			t.expect(heavyRes.code).toBe(0)
+			t.expect(out(heavyRes)).toBe(
+				`activity=code level=risky cli=agy alias=heavy model={heavy} effort=- context=- subagent=- session={handoffSession} run=dispatch`
 			)
-			-- a risky build is heavy (Neon high): a carbon session hands it on
-			local heavy = zn({ "model", "code", "--risk", "risky" }, carbon)
-			t.expect(heavy.code).toBe(0)
-			t.expect(out(heavy)).toBe(
-				"activity=code level=risky cli=agy alias=heavy model=gemini-4-neon-high effort=- context=- subagent=- session=gemini-4-carbon-high run=dispatch"
-			)
-			-- approve has no dispatch step: a carbon session waits for agy on Neon high
-			local approve = zn({ "model", "approve" }, carbon)
+			-- approve has no dispatch step: a session on another model waits for agy on heavy
+			local approve = zn({ "model", "approve" }, handoffEnv)
 			t.expect(approve.code).toBe(1)
-			t.expect(has(err(approve), "agy running gemini-4-neon-high")).toBe(true)
-			local hydrogen = agyOn("gemini-4-hydrogen-high")
-			t.expect(out(zn({ "model", "code", "--risk", "normal" }, hydrogen))).toBe(
-				"activity=code level=normal cli=agy alias=light model=gemini-4-hydrogen-high effort=- context=- subagent=-"
+			t.expect(has(err(approve), `agy running {heavy}`)).toBe(true)
+			t.expect(out(zn({ "model", "code", "--risk", "normal" }, agyOn(light))))
+				.toBe(`activity=code level=normal cli=agy alias=light model={light} effort=- context=- subagent=-`)
+			t.expect(out(zn({ "model", "design", "--risk", "easy" }, agyOn(xlight))))
+				.toBe(
+					`activity=design level=easy cli=agy alias=xlight model={xlight} effort=- context=- subagent=-`
+				)
+			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, agyOn(revLight)))).toBe(
+				`activity=final-review level=easy cli=agy alias=light model={revLight} effort=- context=- subagent=-`
 			)
-			local hMed = agyOn("gemini-4-hydrogen-medium")
-			t.expect(out(zn({ "model", "design", "--risk", "easy" }, hMed))).toBe(
-				"activity=design level=easy cli=agy alias=xlight model=gemini-4-hydrogen-medium effort=- context=- subagent=-"
-			)
-			local neonMed = agyOn("gemini-4-neon-medium")
-			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, neonMed))).toBe(
-				"activity=final-review level=easy cli=agy alias=light model=gemini-4-neon-medium effort=- context=- subagent=-"
-			)
-			local cMed = agyOn("gemini-4-carbon-medium")
-			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, cMed))).toBe(
-				"activity=final-review level=normal cli=agy alias=heavy model=gemini-4-carbon-medium effort=- context=- subagent=-"
+			t.expect(out(zn({ "model", "final-review", "--risk", "normal" }, agyOn(revHeavy)))).toBe(
+				`activity=final-review level=normal cli=agy alias=heavy model={revHeavy} effort=- context=- subagent=-`
 			)
 			-- retired xhigh id is not agy's any more
 			local old = zn({ "model", "final-review" }, agyOn("gemini-4-hydrogen-xhigh"))
 			t.expect(old.code).toBe(2)
-			t.expect(
-				has(
-					err(old),
-					"gemini-4-hydrogen-xhigh is not a model of agy (gemini-4-carbon-high, gemini-4-carbon-medium, gemini-4-hydrogen-high, gemini-4-hydrogen-medium, gemini-4-neon-high, gemini-4-neon-medium)"
-				)
-			).toBe(true)
+			t.expect(has(err(old), `gemini-4-hydrogen-xhigh is not a model of agy {wantList}`)).toBe(true)
 		end)
 		trackerfix.elsewhere(f, { [".models.toml"] = SEED }, "seed again")
 		fixture.git(f.main, { "pull", "-q", "origin", "main" })

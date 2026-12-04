@@ -1,0 +1,149 @@
+z-nile/tests/acceptance/c0117/models.spec.luau
+	a closer file replaces only the keys it sets, and every try of the role carries that cap
+	a closer fallbacks list replaces the try list, and each setting is replaced on its own
+	settings come from the walk, closest first; an unset auto_merge is none, and so is any error
+	tries are the role's CLI, then its fallbacks
+	the higher rank wins whole, with its own cap
+	the same rank takes the larger max_tokens, and its model with it; a tie keeps the first
+	a raft takes, per CLI, the stronger of its members' specs, in the raft's own try list
+	refuses a CLI the file does not support, in a role or in its fallbacks
+	order and a skill table are refused at load, and so is a fallback's rank, cap or effort
+	a runtime belongs to its CLI: each CLI's one local runtime, and no other
+	a spec missing a field is an error naming the role and the field
+	agent's specs need max_calls and max_minutes, never unlimited; the other CLIs' don't
+	nothing defaults: no file, a role no file names, or a skill that is not a step is an error naming it
+	a repeated table or key is the reader's error, never a silent pick
+	the model id a row records carries its effort
+	walks from the repository root down to the folder, root first
+	the root .models.toml resolves every model step, and a fallback carries the role's cap
+z-nile/tests/acceptance/c0474/activities-caps.spec.luau
+	AC3: idea, idea-challenge, design and final-review set the new tiers and token caps
+	AC3: deliverers change as specified and no CLI gains or loses a tier
+z-nile/tests/acceptance/c0474/pin-scope.spec.luau
+	AC4: root-5e8f5eaa4.models.toml and models-pin.expected.txt stay frozen and root .models.toml keeps structural scope invariants
+	AC4: modelspin.lines renders root .models.toml cleanly with zero xhigh and models-pin-agy-ultra.expected.txt is structurally well-formed
+z-nile/tests/acceptance/c0492/agy-model-cli.spec.luau
+	AC2: ./zn model resolves agy xlight and review.heavy from root .models.toml with zero xhigh and distinct writer/review families
+	AC2: ./zn model preserves configured agy and non-agy resolutions and rejects retired/unconfigured agy ids
+z-nile/tests/acceptance/c0492/docs-wording.spec.luau
+	AC3: root .models.toml header comment describes the agy lineup rules and drops retired model names
+	AC3: zz-rules restates the agy review sub-table policy and drops retired model names
+z-nile/tests/acceptance/c0492/pin-fixture.spec.luau
+	AC4: root-5e8f5eaa4.models.toml and models-pin.expected.txt stay frozen while models-pin-agy-ultra.expected.txt holds a valid zero-xhigh agy lineup
+z-nile/tests/tooling/model-cmd.spec.luau
+	AC23: prints the design's one line and exits 0
+	AC23: a CLI that cannot deliver exits 1, naming the need and the waiting line, on stderr
+	AC23: with no --cli, no ZN_CLI and no session variable it exits 2; ZN_CLI and the session variables name it
+	AC23: --for uses the item's risk, and a raft's highest member
+	f0421 agy: a fifth CLI that writes with Neon and reviews with Argon, its session's model read from its transcript (f0459)
+	f0421: a review whose writer is unknown has no same-model field, and one that is known says yes or no
+	f0421, f0459: a CLI without subagents that runs several models reads its session's model from the transcript, and hands on what that model does not run
+	f0459 final-review-001 F2: a table that gives agy one model still has the guard judge the transcript's model; a CLI whose model z-nile cannot read names the table as the way out
+	f0459 final-review-001 F7: a claim is the front matter's status, never a stamp quoted in the body
+	f0421: the writer's recorded model decides same-model, through ./zn model --for
+	AC23: --can prints canList comma-separated on one line
+	an alias argument prints the alias with no activity or level; usage errors exit 2 on stderr
+	a configuration error exits 2 naming the file and the rule
+	it reads origin/main's copy, never the working tree, and writes nothing
+	./zn help still prints the usage (main.luau got no top-level local), with the model lines
+	F1: more than one session variable and no --cli or ZN_CLI exits 2 naming them; exactly one is that CLI
+	F9: on a legacy walk a role the file lacks exits 1 naming the need, not 2
+	F3 (step 6): on a legacy walk ./zn model light answers from the implementation role, and says so
+	a spec never sees the caller's CLI: no CLI variable, no account label, and an unnamed CLI exits 2
+	the runner clears every session variable modelcmd reads (one list there, one here, they agree)
+	F8: with no origin/main to read it says so, not 'no .models.toml on the walk'
+	f0459 agy: the live root .models.toml runs a valid zero-xhigh agy lineup
+z-nile/tests/tooling/models-activities.spec.luau
+	AC17: [clis] and [activities] parse; a CLI with only some aliases is valid
+	AC27: the repository's own root file loads, with or without the seed beside the legacy tables
+	AC17: the three file shapes parse: legacy only, both, new only
+	AC17: an unknown table names clis, activities, dispatch and rounds
+	AC18: resolve gives an alias's model, effort and context, and nil with why otherwise
+	AC18: a specific model resolves with its own effort and context on a CLI that has it
+	AC18: can is true exactly when resolve is not nil
+	AC19: every load error, word for word, naming the file
+	AC19: the idea pair at every level, and a writer and reviewer on one model
+	AC20: a walk is refused when no CLI delivers an activity at a level, and loads when one does
+	AC21: one model for writer and reviewer on one CLI is allowed whatever the effort and context; the author's own model is marked at use
+	AC22: canList for the seed: 27 pairs for claude, 6 light for grok, 12 heavy for agent and kimi
+	AC22: need names the alias, or a specific setting's id; sameModel ignores a trailing effort
+	a closer file replaces an alias, a `models` list and a max_tokens, each whole
+	F2: within one file a level key beats that file's all
+	F2: across files a near all replaces every level the far files set, and a near level key only that level
+	c0458: a leftover [activities.code-review] table is skipped; the activity stays gone; another unknown one fails
+	activityFor maps a skill and a review mode to its activity, raft mode to raft-review
+	AC24: a legacy walk resolves each activity at each level to its role's model, and each fallback's on its CLI
+	AC24: the legacy lookups still answer as today on the root file
+	an empty walk and an unknown activity are errors, not a nil
+	N1: a legacy walk refuses the caller's author by today's exact id, a new-shape walk by model alone
+	F4: a legacy role's own author refuses the fallback on the author's model
+	F4: a specific model resolves through a CLI's `models` list, and only on that CLI
+	F4: a walk is new-shape as soon as any file has [activities]: roles are ignored, and the merged activities must be complete
+	F4: AC24's oracle spelled out: legacy roles and fallbacks on an isolated fixture and on root
+	F5: an effort outside low, medium, high, xhigh and max is refused at parse; model ids compare case-insensitively
+	F6: a level that is not easy, normal or risky is a named problem, not a crash
+	F7: context and caps are finite whole numbers in a sane bound, and `models` is a real list
+	F8: a config error names the file its faulty key is in, not always the closest
+	f0421 agy: one model at two efforts for a writer and a reviewer alias loads (owner, 2026-11-24)
+	f0421, f0459 agy: its runtime is agy-cli, which has an adapter that runs agy
+	F8: deliverers names the CLIs that can run an activity at a level
+	F9: on a legacy walk a missing role is not a raise: need names the role, and nothing can deliver it
+	F10: --can is a no-value flag for ./zn model only: main.luau's global boolean list no longer has it
+	F3 (step 6): on a legacy walk the alias light is the implementation role's model; other aliases still error
+z-nile/tests/tooling/models-pin.spec.luau
+	the frozen root table gives every pinned answer, line for line
+	the pin covers what it says: five CLIs, agy's five session models and the answer activities
+	the real root file loads cleanly, preserves structural lineup invariants and renders modelspin.lines with zero xhigh while it has no [catalog] (S1b's seed retires this case)
+z-nile/tests/tooling/models-review-table.spec.luau
+	the repository's root file gives agy a complete zero-xhigh lineup for writing, reviewing and ultra, and loads
+	the review table is read for review activities only: every other activity, answers included, uses the plain alias
+	an alias the CLI defines only for review is allowed: it reviews at a level it does not write at
+	a review table is refused when it is not a table of aliases, or names a model the CLI lacks
+	a writer and a reviewer on one model load: another model is preferred, the same one is allowed
+	a review on the author's model resolves with sameAsAuthor, and one on another model without it
+	a closer file's review table merges per alias: an alias it does not repeat keeps the farther file's model
+	an empty review table, or a list where a table belongs, is refused
+	a review that resolves on a writer's model names that writer, the one that matched
+	a CLI without subagents that runs several models needs the session's model; the others do not
+	a CLI delivers a review when its review alias resolves, and a writer activity when its plain alias does
+	claude, grok, agent and kimi resolve every activity at every level unaffected by [clis.agy.review]
+	c0474: root .models.toml has zero xhigh in [clis.*] and [roles.*]
+	c0474: every same-risk writer/review pair on agy resolves same-model=no
+z-nile/tests/tooling/review-record.spec.luau
+	reviewrec names the writer a review's model matches, and none for another model
+	./zn commit --phase code-review on a writer's model records the note on the row, and on another model does not
+	f0421 slice 3, f0459: ./zn commit marks a row (declared) only when the engine neither read nor started its model
+	review-005 F4, f0459: ./zn spend marks a kimi session's row (declared), and an agy session's not
+	f0459 final-review-001 F1: ./zn spend from an agy session reads the span's model and tokens from its transcript
+	./zn spend --phase design-review records the note on the row when the reviewer's model wrote the design
+	a dispatched review (a real run, not --dry-run) on the writer's model records the note with the writer that matched
+z-nile/tests/tooling/work-can.spec.luau
+	models.waiting is the one wording: the need and the CLIs that deliver it
+	a worker whose CLI lacks the next activity of the only unit waits, naming activity, unit and need
+	f0459 agy (the repository's own table): every agy session is handed each review it delivers on any of its models (c0458: final reviews by level)
+	answering a review is the writer's activity, not the reviewer's: a worker that can code is handed it
+	an unnamed pick skips the unit it cannot do for one it can, and the skipped one stays a fact
+	when every unit needs what the CLI lacks, an unnamed worker waits with the same words
+	with no capability nothing changes
+	a skipped unit of a named raft's closure goes to the unit that can be worked
+	the next blocker (documents f0420 behaviour): an unnamed reviewer is not offered a raft another account's durable claim holds
+	a spec of the skill: z-work says what the wait is and what to do, with the engine's own words
+	workerlive.capability names the worker's CLI from the environment, and never under dispatch
+	work status names a unit no registered worker can deliver, and the kind of worker it waits for
+	work.WAITING is the literal the skill and ./zn model print
+	c0458 E3: a raft of one easy and two normal tickets has its final review at normal (heavy)
+	a raft's own level is the level it is judged at: risky review needs ultra
+	more lacking units than any counter: the last decision is checked too (finding 1)
+	a named raft: a unit held by another worker leads, the lacking unit follows (finding 4)
+	ready hands out the raft only to a CLI that can build it (finding 7)
+	the whole action-to-activity map (findings 5, 6, 7)
+	a member that is new and needs z-design waits for a CLI with design (finding 5)
+	f0421, f0459: a worker whose CLI runs several models is filtered by the model its transcript names, less what it hands on
+	f0421 slice 3, f0459: a session's model is sent at registration, marked (declared) only when no file the engine reads names it
+	review-005 F2: when the daemon refuses the registration's model, work next hands out nothing and says the daemon's line
+	review-006 F3: with a real daemon, a session registered on one model that asks with another is handed nothing
+	workerlive.capability fails open with a reason, and never raises (findings 2, 8)
+	workerlive.decide filters by the env's CLI and never under dispatch (M3b, M3c)
+	workerlive reads the models file from origin/main
+	work status: the level of the raft counts, backlog rafts do not, an unknown can is anything (finding 9)
+	the skill's wait stop applies named or unnamed (finding 3)

@@ -28,35 +28,34 @@ local function frozen(): { models.Layer }
 	return { models.parse(fs.readFile(`{FIXTURES}/root-5e8f5eaa4.models.toml`), ".models.toml") }
 end
 
-local function sectionBounds(text: string, header: string): (number, number)
-	local a, b = string.find(text, header, 1, true)
-	if not a or not b then
-		error(`missing section {header}`, 2)
-	end
-	local nextSec = string.find(text, "\n%[", b + 1)
-	return a, (nextSec or (#text + 1)) - 1
+local function has(text: string, needle: string): boolean
+	return string.find(text, needle, 1, true) ~= nil
 end
 
-local function replaceSectionKey(src: string, frozenText: string, header: string, pattern: string): string
-	local a1, e1 = sectionBounds(src, header)
-	local a2, e2 = sectionBounds(frozenText, header)
-	local sec1 = string.sub(src, a1, e1)
-	local sec2 = string.sub(frozenText, a2, e2)
-	local frozenLine = string.match(sec2, pattern)
-	if not frozenLine then
-		error(`missing pattern {pattern} in frozen {header}`, 2)
-	end
-	local replaced, n = string.gsub(sec1, pattern, frozenLine, 1)
-	if n ~= 1 then
-		error(`missing pattern {pattern} in root {header}`, 2)
-	end
-	return string.sub(src, 1, a1 - 1) .. replaced .. string.sub(src, e1 + 1)
+local function hasXhigh(text: string): boolean
+	return string.find(string.lower(text), "xhigh", 1, true) ~= nil
 end
 
-local function replaceSection(src: string, frozenText: string, header: string): string
-	local a1, e1 = sectionBounds(src, header)
-	local a2, e2 = sectionBounds(frozenText, header)
-	return string.sub(src, 1, a1 - 1) .. string.sub(frozenText, a2, e2) .. string.sub(src, e1 + 1)
+local function expectedAgyModels(agy: any): { string }
+	local seen: { [string]: boolean } = {}
+	local out: { string } = {}
+	for _, alias in models.ALIASES do
+		local entry = agy[alias]
+		if entry ~= nil and entry.model ~= nil and not seen[entry.model] then
+			seen[entry.model] = true
+			table.insert(out, entry.model)
+		end
+	end
+	if agy.review ~= nil then
+		for _, entry in agy.review do
+			if entry ~= nil and entry.model ~= nil and not seen[entry.model] then
+				seen[entry.model] = true
+				table.insert(out, entry.model)
+			end
+		end
+	end
+	table.sort(out)
+	return out
 end
 
 return t.spec("f0421 slice 3: every answer for today's root table is pinned", function(it)
@@ -113,7 +112,7 @@ return t.spec("f0421 slice 3: every answer for today's root table is pinned", fu
 	)
 
 	it(
-		"the real root file is the pinned copy with c0474's agy lineup, zero-xhigh roles/claude, and activity updates while it has no [catalog] (S1b's seed retires this case)",
+		"the real root file loads cleanly, preserves structural lineup invariants and renders modelspin.lines with zero xhigh while it has no [catalog] (S1b's seed retires this case)",
 		function()
 			local top = (
 				string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", "")
@@ -123,44 +122,36 @@ return t.spec("f0421 slice 3: every answer for today's root table is pinned", fu
 			if layers[1].catalog ~= nil then
 				return -- S1b seeded the root file: its answers are AC32's to pin
 			end
+			models.config(layers)
+			local agy = layers[1].clis.agy
+			t.expect(agy ~= nil and agy.ultra ~= nil and agy.ultra.model ~= "").toBe(true)
 			local ultra = models.resolveAlias(layers, "agy", "ultra")
-			t.expect(ultra ~= nil and ultra.model).toBe("gemini-4-carbon-high")
-			t.expect(models.modelsOf(layers, "agy")).toEqual({
-				"gemini-4-carbon-high",
-				"gemini-4-carbon-medium",
-				"gemini-4-hydrogen-high",
-				"gemini-4-hydrogen-medium",
-				"gemini-4-neon-high",
-				"gemini-4-neon-medium",
-			})
-			-- replacing only c0474's changed keys with the frozen 5e8f5eaa4 copy proves nothing else moved
-			local frozenRaw = fs.readFile(`{FIXTURES}/root-5e8f5eaa4.models.toml`)
-			local fa = (string.find(frozenRaw, "\n%[clis%.agy%]\n") :: number) + 1
-			local fb = string.find(frozenRaw, "\n%[activities%.idea%]", fa) :: number
-			local la = (string.find(raw, "\n%[clis%.agy%]\n") :: number) + 1
-			local lb = string.find(raw, "\n%[activities%.idea%]", la) :: number
-			local restored = string.sub(raw, 1, la - 1)
-				.. string.sub(frozenRaw, fa, fb - 1)
-				.. string.sub(raw, lb)
-			restored = replaceSectionKey(restored, frozenRaw, "\n[clis.claude]\n", "\nultra = [^\n]+")
-			for _, role in { "idea-challenge", "design-challenge", "final-review" } do
-				restored = replaceSectionKey(restored, frozenRaw, `\n[roles.{role}]\n`, "\neffort = [^\n]+")
+			t.expect(ultra ~= nil and ultra.model).toBe(agy.ultra.model)
+			local wantAgyModels = expectedAgyModels(agy)
+			t.expect(#wantAgyModels >= 2).toBe(true)
+			t.expect(models.modelsOf(layers, "agy")).toEqual(wantAgyModels)
+
+			-- Non-model structure matches the frozen snapshot's dispatch settings and CLI tier shapes
+			local frozenLayers = frozen()
+			t.expect(models.settings(layers)).toEqual(models.settings(frozenLayers))
+			t.expect(layers[1].clis.agent.max_calls).toBe(frozenLayers[1].clis.agent.max_calls)
+			t.expect(layers[1].clis.agent.max_minutes).toBe(frozenLayers[1].clis.agent.max_minutes)
+
+			-- modelspin.lines renders all 5 CLIs, all configured agy sessions, all activities, zero xhigh
+			local rendered = table.concat(modelspin.lines(layers), "\n")
+			t.expect(hasXhigh(rendered)).toBe(false)
+			for _, cli in models.CLIS do
+				t.expect(has(rendered, `cli {cli} `)).toBe(true)
 			end
-			restored = replaceSection(restored, frozenRaw, "\n[activities.idea]\n")
-			restored = replaceSection(restored, frozenRaw, "\n[activities.idea-challenge]\n")
-			restored = replaceSectionKey(restored, frozenRaw, "\n[activities.design]\n", "\nnormal = [^\n]+")
-			restored = replaceSectionKey(
-				restored,
-				frozenRaw,
-				"\n[activities.final-review]\n",
-				"\nmax_tokens = [^\n]+"
-			)
-			t.expect(modelspin.lines({ models.parse(restored, ".models.toml") })).toEqual(expected())
-			local wantUltra: { string } = {}
-			for line in string.gmatch(fs.readFile(`{FIXTURES}/models-pin-agy-ultra.expected.txt`), "[^\n]+") do
-				table.insert(wantUltra, line)
+			t.expect(has(rendered, `  models {table.concat(wantAgyModels, ",")} needsSession=true`))
+				.toBe(true)
+			for _, m in wantAgyModels do
+				t.expect(has(rendered, `  session {m}`)).toBe(true)
 			end
-			t.expect(modelspin.lines(layers)).toEqual(wantUltra)
+			for _, act in models.ACTIVITIES do
+				t.expect(has(rendered, `activity {act} `)).toBe(true)
+			end
+			t.expect(has(rendered, `  alias ultra {agy.ultra.model}@-`)).toBe(true)
 		end
 	)
 end)

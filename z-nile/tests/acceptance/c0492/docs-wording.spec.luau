@@ -1,6 +1,7 @@
 --!strict
--- c0492 AC3: root .models.toml header comment and zz-rules/SKILL.md state the updated agy lineup
--- and drop the retired Gemini 3.8 Flash and Gemini 4 Argon wording.
+-- c0492 AC3 (updated by c0500): root .models.toml header comment and zz-rules/SKILL.md state the structural
+-- agy lineup rules (aliases, review sub-table, zero xhigh, transcript session reading, same-model policy) and
+-- drop the retired Gemini 3.8 Flash and Gemini 4 Argon wording without hard-pinning current model names.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -21,19 +22,12 @@ end
 
 return t.spec("c0492 header comment and restated rule wording", function(it)
 	it(
-		"AC3: root .models.toml header comment describes the updated agy lineup and drops retired model names",
+		"AC3: root .models.toml header comment describes the agy lineup rules and drops retired model names",
 		function()
 			local text = fs.readFile(`{TOP}/.models.toml`)
-			has(
-				text,
-				"# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), light on Gemini 4 Hydrogen (high), heavy on Gemini 4 Neon (high), and",
-				".models.toml"
-			)
-			has(
-				text,
-				"# ultra on Gemini 4 Carbon (high), and reviews with Gemini 4 Neon medium (review.light) and Gemini 4 Carbon medium (review.heavy),",
-				".models.toml"
-			)
+			has(text, "# agy (Antigravity) runs xlight on ", ".models.toml")
+			has(text, "(review.light)", ".models.toml")
+			has(text, "(review.heavy)", ".models.toml")
 			has(
 				text,
 				"# with zero extra-high (xhigh) anywhere: its ids carry the effort, so none is set.",
@@ -53,9 +47,15 @@ return t.spec("c0492 header comment and restated rule wording", function(it)
 		end
 	)
 
-	it("AC3: zz-rules restates the updated agy review models", function()
+	it("AC3: zz-rules restates the agy review sub-table policy and drops retired model names", function()
 		local text = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
-		has(text, "(agy reviews with Gemini 4 Neon and Gemini 4 Carbon)", "z-nile/skills/zz-rules/SKILL.md")
+		has(text, "[clis.<cli>.review]", "z-nile/skills/zz-rules/SKILL.md")
+		has(text, "(agy reviews with ", "z-nile/skills/zz-rules/SKILL.md")
+		has(
+			text,
+			"a review on the model that wrote the text is allowed, not preferred",
+			"z-nile/skills/zz-rules/SKILL.md"
+		)
 		absent(text, "Gemini 4 Argon", "z-nile/skills/zz-rules/SKILL.md")
 		absent(text, "Gemini 3.8 Flash", "z-nile/skills/zz-rules/SKILL.md")
 	end)
