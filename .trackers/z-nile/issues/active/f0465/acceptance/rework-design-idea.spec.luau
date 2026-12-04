@@ -492,11 +492,15 @@ return t.spec("f0465 rework at design and idea stages", function(it)
 			expectOk(tr(fx.main, { "sync" }), "sync main after c0012 approve")
 
 			-- Renumber c0012 -> c0099 in a worktree and push to main; ready c0099 must succeed
-			expectOk(tr(fx.other, { "sync" }), "sync other before renumber")
-			expectOk(tr(fx.other, { "renumber", "c0012", "c0099" }), "renumber c0012 to c0099")
-			fixture.git(fx.other, { "add", "-A" })
-			fixture.git(fx.other, { "commit", "-qm", "tracker: renumber c0012 to c0099" })
-			fixture.git(fx.other, { "push", "-q", "origin", "HEAD:main" })
+			local wtRen = string.gsub(
+				expectOk(tr(fx.main, { "worktree", "renum-c0012" }), "worktree renum-c0012"),
+				"%s+$",
+				""
+			)
+			expectOk(tr(wtRen, { "renumber", "c0012", "c0099" }), "renumber c0012 to c0099")
+			fixture.git(wtRen, { "add", "-A" })
+			fixture.git(wtRen, { "commit", "-qm", "tracker: renumber c0012 to c0099" })
+			fixture.git(wtRen, { "push", "-q", "origin", "HEAD:main" })
 			expectOk(tr(fx.main, { "sync" }), "sync main after renumber")
 			expectOk(
 				tr(fx.main, { "ready", "c0099" }),
