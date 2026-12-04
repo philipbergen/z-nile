@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-04 06:47	1 spec	0	0	test			4.109	18.480		4.109	tokens,ai
+2026-12-04 06:48	9 specs	0	0	test			1.441	1.990		1.441	tokens,ai
+2026-12-04 06:49	5 specs	0	0	test			1.440	1.340		1.440	tokens,ai
+2026-12-04 06:50	1 spec	0	0	test			1.237	0.680		1.237	tokens,ai
+2026-12-04 06:50	9 specs	0	0	test			1.434	1.920		1.434	tokens,ai
+2026-12-04 06:49	3 runs	0	0	other			0.621	0.080			tokens,ai
+2026-12-04 06:50	c0457: single-source skill boilerplate and narrow promoted specs	199	283	build							tokens,wall,cpu,ai
+2026-12-04 06:59	affected	0	0	test			19.570	129.970		19.570	tokens,ai
+2026-12-04 06:58	1 run	0	0	other			483.923	47.880			tokens,ai
+2026-12-04 07:00	1 spec	0	0	test			1.224	0.690		1.224	tokens,ai
+2026-12-04 07:01	9 specs	0	0	test			1.448	1.950		1.448	tokens,ai
+2026-12-04 07:03	18 specs	0	0	test			8.841	20.600		8.841	tokens,ai
+2026-12-04 07:03	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

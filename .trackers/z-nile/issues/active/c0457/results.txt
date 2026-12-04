@@ -1,0 +1,171 @@
+z-nile/tests/acceptance/c0111/skill-docs.spec.luau
+	every skill ends with the same Lessons paragraph and the three roles
+	ticket-prep: search lessons before the review, harvest the one answer, confirm before prepared
+	execute-raft: streams report lessons, the lead writes and harvests each round, and confirms before done
+	review checks lessons in both modes, and a finding may name the lesson it repeats
+	the tracker, ready-raft and metrics skills, AGENTS.md and the prompt template know lessons
+z-nile/tests/acceptance/c0115/docs.spec.luau
+	z-code launches and hands off; zz-execute is the protocol it hands off to
+	zz-test keeps the gate, check.sh, sequestration and the guards; pickman-test the game's tiers
+	zz-arch holds the tooling's rules and checklist; pickman-arch the game's
+	z-design reads the checklist of the issue's type
+	zz-rules states the folders, the links, the naming rule and the skills command in each list
+	every skill's lessons paragraph names the real folder
+	AGENTS.md lists every skill by its real path and starts execution with /z-code; SETUP.md too
+z-nile/tests/acceptance/c0117/docs.spec.luau
+	every model step's skill carries the same headless section, before its lessons
+	who reviews is the model ./zn model names, wherever a skill says so
+	z-idea lands without asking, and a layer is not reviewed on its own (c0458)
+	z-code ends at Ready to merge under the dispatcher
+	zz-rules has the Dispatch section and names the dispatcher in its lists
+	zz-test lists a model CLI started by a check as caught only by review
+	the README draws the dispatcher and .models.toml as built
+	AGENTS.md and the usage name the dispatcher
+	the raft's prompt template names skills and the architecture path and pastes neither
+z-nile/tests/acceptance/c0136/docs.spec.luau
+	every skill's Lessons section has the same paragraph naming the step, before its role bullets
+	zz-review asks for Erred and Upstream on every finding, and reviews streams and focused work
+	z-design, z-raft and zz-execute confirm unattributed entries where they confirm uncovered ones
+	zz-rules spells the step group, the new stems and the command; AGENTS.md says where a lesson goes
+z-nile/tests/acceptance/f0399/docs.spec.luau
+	z-work has Guess mode, the new actions, and no rule against guessing a human decision
+	z-design and z-raft have Guess mode before Headless
+	z-ready, zz-execute and zz-review say where approval is asked and that guesses are read
+	zz-rules lists guess and guesses, the ready commit's trailers and where approval is checked
+	AGENTS.md and the README say the worker designs and rafts on recorded guesses
+	the four Headless sections are identical and still forbid guessing a ruling
+z-nile/tests/tooling/live-gate.spec.luau
+	AC24: gofmt, vet and test for a change under z-nile/go, none elsewhere in z-nile, the build for both
+	AC25: zz-arch's layout and rule 2 name z-nile/go/ as the tooling's Go module, and SETUP.md names the Go toolchain
+	F10: with no Go, a change under z-nile/go and a full gate fail naming SETUP.md; another change skips
+	F10: an older Go fails with the version sentence and never downloads a toolchain
+z-nile/tests/tooling/live-readers.spec.luau
+	pacific time follows the US daylight rule
+	a worker's capabilities are a few words, not thirty pairs
+	the worker lines say id, cli, one state word, what it holds and since when (with the date when it is not today), when it was heard, and what it can do
+	f0420: a worker's account label is kept by the slim record and shown on its status line
+	f0420: z-work says the worker registers by itself and how to tell accounts apart
+	sets up a repository and a fake znlive
+	with two workers work status prints today's lines, then one line per worker
+	with no workers, or an unavailable layer, the output is today's, unchanged
+z-nile/tests/tooling/models-skills.spec.luau
+	AGENTS.md: the Subagents paragraph names ./zn model, keeps no fork subagents, and says what each exit means
+	z-work rule 3 points every action that needs a model at ./zn model
+	z-design and z-raft start the writer and the reviewer on the model ./zn model prints
+	zz-review and zz-execute say which model the reviewer and the builder run on
+	c0458: zz-rules' Steps bullet names the review modes that remain and neither removed one
+	no skill and no AGENTS.md still names a role as the reviewer or pins the subagents to Sonnet
+z-nile/tests/tooling/rounds-skills.spec.luau
+	z-design carries the risk paragraph and the maximums sentence
+	zz-review and zz-execute carry the round wording
+	zz-rules names the [rounds] bullet
+	the sentences a reviewer could remove unnoticed are pinned (F14)
+	none of the four still says there is only one round
+z-nile/tests/tooling/ruling-wording.spec.luau
+	no skill, README, AGENTS.md or .models.toml says the reviewer must be another model
+	zz-review keeps the clean-context rule, and says the same model is allowed and recorded
+	zz-rules describes the review sub-table and lists agy among the supported CLIs
+z-nile/tests/tooling/skill-renames.spec.luau
+	a skill is named for its stage, and the old name is a one-line alias that hands over
+	the skill planner accepts the aliases beside the renamed skills
+	an old lesson id of a renamed skill reads as the lesson that moved
+	a dispatched step keeps its stored key and reads the renamed skill
+	the model tables answer to the new skill names as to the old
+	the board shows the stage names, and AGENTS.md names the new skills
+	a lesson filed under an alias folder is refused, whatever else the tree holds
+	an old id read as the moved lesson is judged on that lesson, and an alias is not the other skill
+	a lesson id of the oldest skill name is found under the skill's newest name
+	no live file names a moved skill's lesson by its old id
+	a sourced lesson counts once for an entry naming its old and new id
+	models answers for a renamed skill through skills.MOVED, with no literal pair of names
+	an alias skill is thin and its wording does not claim to be the only place the old name stays
+	the watch file of this spec names the board and dispatcher it covers
+	dispatch reads the one table of renames
+z-nile/tests/tooling/trace-skeleton.spec.luau
+	Phase 5 step 3 commits the skeleton before the final review, then the filled table, then the check
+	zz-review and the final-mode prompt say the skeleton is already committed
+	two commits that touch trace.md are judged from the last of them
+z-nile/tests/tooling/work-can.spec.luau
+	models.waiting is the one wording: the need and the CLIs that deliver it
+	a worker whose CLI lacks the next activity of the only unit waits, naming activity, unit and need
+	f0459 agy (the repository's own table): every agy session is handed each review it delivers on any of its models (c0458: final reviews by level)
+	answering a review is the writer's activity, not the reviewer's: a worker that can code is handed it
+	an unnamed pick skips the unit it cannot do for one it can, and the skipped one stays a fact
+	when every unit needs what the CLI lacks, an unnamed worker waits with the same words
+	with no capability nothing changes
+	a skipped unit of a named raft's closure goes to the unit that can be worked
+	the next blocker (documents f0420 behaviour): an unnamed reviewer is not offered a raft another account's durable claim holds
+	a spec of the skill: z-work says what the wait is and what to do, with the engine's own words
+	workerlive.capability names the worker's CLI from the environment, and never under dispatch
+	work status names a unit no registered worker can deliver, and the kind of worker it waits for
+	work.WAITING is the literal the skill and ./zn model print
+	c0458 E3: a raft of one easy and two normal tickets has its final review at normal (heavy)
+	a raft's own level is the level it is judged at: risky review needs ultra
+	more lacking units than any counter: the last decision is checked too (finding 1)
+	a named raft: a unit held by another worker leads, the lacking unit follows (finding 4)
+	ready hands out the raft only to a CLI that can build it (finding 7)
+	the whole action-to-activity map (findings 5, 6, 7)
+	a member that is new and needs z-design waits for a CLI with design (finding 5)
+	f0421, f0459: a worker whose CLI runs several models is filtered by the model its transcript names, less what it hands on
+	f0421 slice 3, f0459: a session's model is sent at registration, marked (declared) only when no file the engine reads names it
+	review-005 F2: when the daemon refuses the registration's model, work next hands out nothing and says the daemon's line
+	review-006 F3: with a real daemon, a session registered on one model that asks with another is handed nothing
+	workerlive.capability fails open with a reason, and never raises (findings 2, 8)
+	workerlive.decide filters by the env's CLI and never under dispatch (M3b, M3c)
+	workerlive reads the models file from origin/main
+	work status: the level of the raft counts, backlog rafts do not, an unknown can is anything (finding 9)
+	the skill's wait stop applies named or unnamed (finding 3)
+z-nile/tests/tooling/work-graph.spec.luau
+	AC12: the graph prints the Design's lines for its fixture
+	AC12: a landed raft and an unknown one have no graph
+	AC13: the board's Flow order and the walk's order of the same units are equal
+	the Stops message: where it stopped, what each is owed, how to resume
+	a landed raft is not a stop, and a raft with questions.md ends with the file to answer
+	./zn work graph R prints the graph, and ./zn work R prints it after the skill
+	./zn work next on a raft that waits only for the person prints the stop
+	the z-work skill: delivers the raft and its dependencies, and a person-only wait is a stop
+z-nile/tests/tooling/work-held.spec.luau
+	F1 an unnamed pick skips a held unit as a candidate but its dependent still sees it as not landed
+	F1 a prepared light dependent of a held unit is not told to ready
+	F2 a named raft held by another worker is a plain wait naming the holder, with nothing owed
+	F2 a named raft whose dependency raft is held waits the same way, naming that holder
+	F5 a held wait erases only this session's own carriers row
+	F7 the worker's pid is the CLI's process, never the zn process itself
+	F7 a fallback pid that is a multiplexer, terminal or login is no worker, and the hint names ZN_WORKER_PID
+	F7 a nested CLI under ./zn dispatch is not a worker of its own, and says nothing
+	F7 no CLI named is no worker; a label that does not fit is dropped with one hint
+	F3 a worker the daemon calls lost that holds a claim is shown working and quiet, never lost
+	F4 a held unit is listed with its holder, and a quiet holder's unit names the manual release
+	a Stops text with something owed and a held unit also names the holder
+z-nile/tests/tooling/work-order-can.spec.luau
+	a theme whose bottom dependency the CLI lacks waits, naming the CLI needed
+	a named ticket whose dependency the CLI lacks waits, naming the CLI needed, never none
+	work.order applies among the units the worker can do
+z-nile/tests/tooling/work-ticket.spec.luau
+	a new dependency is designed first, and the answer says it is for the ticket
+	a dependency that has landed (it is not among the open issues) does not hold the ticket back
+	the ticket itself is designed when it is new
+	designed tickets are rafted from the bottom: the dependency first
+	with --one a named ticket is answered alone, as before
+	a ticket already in a raft is that raft's walk
+	a ticket whose raft is not in the tracker is told to unfold it
+	nothing workable: the Stops message names the ticket and what the person owes
+	a ticket held by another worker is a plain wait naming the holder
+	a ticket whose design this checkout is resuming is resumed first
+	a ticket a raft lists is no unit of its own: the answer says who is grouping it
+	the Stops mark is one constant and the skill quotes it
+z-nile/tests/tooling/work.spec.luau
+	takes the lowest claimable raft, and says why there is nothing
+	builds a start-only layer, then finishes, and does not land early
+	does not resume a held raft unless it was named, and a named raft ends
+	lands one raft, skips an unapproved one, lands the next, and stops
+	stops after two blocked releases, and a named raft still ends on its own
+	offers this project's raft from its folder, and any project from the root
+	prints the last lines of a running step's trail
+	counts a Kimi wire of this checkout only, and a Claude message id once
+	agrees with dispatch.next on the shared facts, and not on an active raft's action
+	names a tool call in the trail instead of the stream JSON
+	keeps the 'you hold' note on an unnamed resume or landing of a held raft
+	resumes a held raft built on an unlanded raft only after every pick with nothing unmet
+	names Claude Code's project folders for a checkout, strict spelling first
+	pins the z-work skill's count of releases
