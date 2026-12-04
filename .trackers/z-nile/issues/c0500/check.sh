@@ -7,8 +7,8 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0500"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: the 6 promoted acceptance specs pass on real and swapped root .models.toml and fail on broken invariants" lune run tests/run -- "$A/promoted-specs.spec.luau"
+check "AC2: the 6 tooling specs pass on real and swapped root .models.toml and fail on broken invariants" lune run tests/run -- "$A/tooling-specs.spec.luau"
+check "AC3: editing only .models.toml to an independent lineup passes all 12 specs while preserving isolated fixtures" lune run tests/run -- "$A/isolated-pins.spec.luau"
 
 finish
