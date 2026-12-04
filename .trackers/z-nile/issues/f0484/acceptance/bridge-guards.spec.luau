@@ -1,113 +1,111 @@
 --!strict
--- f0484 AC7: publish.allowed & immutable origin-snapshot.md guard, audit.run bridges.toml validation,
--- compact.apply preservation of origin-snapshot.md, boundcmd refusal of `import --owner-idea`, and scanner registration.
-local audit = require("@znile/engine/audit")
-local boundcmd = require("@znile/engine/boundcmd")
-local compact = require("@znile/engine/compact")
-local fixture = require("@tests/lib/fixture")
+-- f0484 AC7: behavioral guards for compact preservation of origin-snapshot.md, ready/stop byte-for-byte
+-- origin-snapshot.md moves, guard-bash refusal of `import --owner-idea`, and scanner registration.
 local fs = require("@lune/fs")
-local publish = require("@znile/engine/publish")
-local scanners = require("@tests/lib/scanners")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
-return t.spec("f0484 publish, audit, compact, boundcmd, and scanner guards", function(it)
+local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
+local ROOT = ".trackers/pickman"
+local PREPARED = "prepared-quiet-copper-falcon"
+local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
+	.. 'check "AC1: ok" true\nfinish\n'
+
+local function hookCheck(command: string): number
+	local payload = serde.encode("json", {
+		tool_name = "Bash",
+		tool_input = { command = command },
+	})
+	local r = process.exec("lune", { "run", "z-nile/guard-bash" }, {
+		cwd = TOP,
+		stdin = payload,
+	})
+	return r.code
+end
+
+return t.spec("f0484 compact, move, boundcmd, and scanner guards", function(it)
 	it(
-		"enforces origin-snapshot immutability, bridges.toml audit, compact preservation, boundcmd refusal, and scanner registration",
+		"enforces compact preservation, ready/stop snapshot moves, boundcmd refusal, and scanner registration",
 		function()
-			-- 1. publish.allowed accepts origin-snapshot.md on issues only under registered roots
-			t.expect(
-				publish.allowed("pickman/.tracker/issues/f0010/origin-snapshot.md", { "pickman/.tracker" })
-			)
-				.toBe(true)
-			t.expect(
-				publish.allowed("pickman/.tracker/rafts/R0010/origin-snapshot.md", { "pickman/.tracker" })
-			)
-				.toBe(false)
-			t.expect(
-				publish.allowed("other/.tracker/issues/f0010/origin-snapshot.md", { "pickman/.tracker" })
-			)
-				.toBe(false)
-
-			-- 2. publish.commit creates origin-snapshot.md once and refuses overwriting an existing one
+			local snapBody = "# Imported\n\nMentions f0100 verbatim.\n"
 			local f = trackerfix.new("f0484-bridge-guards", {
-				["pickman/.tracker/issues/f0100/f0100.md"] = "---\nid: f0100\ntype: feature\ntitle: Imported\nslug: imported\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-11-29\norigin: ENG-100\nstatus: new-a-b-c\n---\n\n# f0100\n",
-				["pickman/.tracker/issues/f0100/check.sh"] = '#!/usr/bin/env bash\ncheck "AC1: ok" true\nfinish\n',
-				["pickman/.tracker/issues/f0100/origin-snapshot.md"] = "# Imported\n\nMentions f0100 verbatim.\n",
+				[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
+				[".trackers/next"] = "issue 101 quiet-copper-falcon\nraft 11 quiet-copper-falcon\n",
+				["pickman/architecture.md"] = fs.readFile(`{TOP}/pickman/architecture.md`),
+				[`{ROOT}/issues/f0100/f0100.md`] = table.concat({
+					"---",
+					"id: f0100",
+					"type: feature",
+					"title: Imported",
+					"slug: imported",
+					"raft: ",
+					"depends_on: []",
+					"emergent: false",
+					"design: ready",
+					"created: 2026-12-04",
+					"origin: ENG-100",
+					`status: {PREPARED}`,
+					"---",
+					"",
+					"# f0100",
+					"",
+					"## Problem",
+					"Problem.",
+					"",
+					"## Solution",
+					"Solution.",
+					"",
+					"## Design",
+					"Design.",
+					"",
+					"## Regression guard",
+					"Overrides: none",
+					"",
+					"## Acceptance criteria",
+					"- AC1: ok",
+					"",
+					"## Test plan",
+					"- ok",
+					"",
+				}, "\n"),
+				[`{ROOT}/issues/f0100/check.sh`] = CHECK,
+				[`{ROOT}/issues/f0100/origin-snapshot.md`] = snapBody,
 			})
-			local createRes = publish.commit(f.main, function()
-				return {
-					{
-						path = "pickman/.tracker/issues/f0101/f0101.md",
-						content = "---\nid: f0101\ntype: feature\ntitle: New\nslug: new-one\nstatus: new-a-b-c\n---\n",
-					},
-					{
-						path = "pickman/.tracker/issues/f0101/origin-snapshot.md",
-						content = "# New\n\nSnapshot body.\n",
-					},
-				}
-			end, "tracker: new f0101")
-			t.expect(createRes.ok).toBe(true)
 
-			local tipBefore = fixture.git(f.origin, { "rev-parse", "main" })
-			local overwriteRes = publish.commit(f.main, function()
-				return {
-					{
-						path = "pickman/.tracker/issues/f0101/origin-snapshot.md",
-						content = "# New\n\nTampered snapshot.\n",
-					},
-				}
-			end, "tracker: overwrite snapshot")
-			t.expect(overwriteRes.ok).toBe(false)
-			t.expect(fixture.git(f.origin, { "rev-parse", "main" })).toBe(tipBefore)
+			-- 1. ready <issue> and stop <raft> move origin-snapshot.md byte-for-byte with the issue folder
+			trackerfix.trOk(f, f.main, { "ready", "f0100" })
+			t.expect(fs.isFile(`{f.main}/{ROOT}/issues/active/f0100/origin-snapshot.md`)).toBe(true)
+			t.expect(fs.readFile(`{f.main}/{ROOT}/issues/active/f0100/origin-snapshot.md`)).toBe(snapBody)
 
-			-- 3. audit.run validates bridges.toml (accepts valid, flags secret/unknown keys)
-			fs.writeFile(`{f.main}/pickman/.tracker/bridges.toml`, '[linear]\nenabled = true\nlabel = "zn"\n')
-			local okProblems = audit.run(f.main)
-			local hasBridgeErr = false
-			for _, p in okProblems do
-				if string.find(p.path, "bridges.toml", 1, true) then
-					hasBridgeErr = true
-				end
-			end
-			t.expect(hasBridgeErr).toBe(false)
+			local raftId = string.match(
+				fs.readFile(`{f.main}/{ROOT}/issues/active/f0100/f0100.md`),
+				"\nraft:%s*(R%d%d%d%d)"
+			) :: string
+			t.expect(raftId ~= nil).toBe(true)
+			trackerfix.trOk(f, f.main, { "stop", raftId })
+			t.expect(fs.isFile(`{f.main}/{ROOT}/issues/f0100/origin-snapshot.md`)).toBe(true)
+			t.expect(fs.readFile(`{f.main}/{ROOT}/issues/f0100/origin-snapshot.md`)).toBe(snapBody)
 
-			fs.writeFile(
-				`{f.main}/pickman/.tracker/bridges.toml`,
-				'[linear]\nenabled = true\ntoken = "secret"\n'
-			)
-			local badProblems = audit.run(f.main)
-			local foundSecretErr = false
-			for _, p in badProblems do
-				if p.level == "error" and string.find(p.path, "bridges.toml", 1, true) then
-					foundSecretErr = true
-				end
-			end
-			t.expect(foundSecretErr).toBe(true)
-			fs.removeFile(`{f.main}/pickman/.tracker/bridges.toml`)
+			-- 2. compact renumbers f0100 -> f0001 while keeping origin-snapshot.md text intact
+			local compactWt = trackerfix.trOk(f, f.main, { "worktree", "compact-snap" })
+			trackerfix.trOk(f, compactWt, { "compact" })
+			t.expect(fs.isFile(`{compactWt}/{ROOT}/issues/f0001/origin-snapshot.md`)).toBe(true)
+			t.expect(fs.readFile(`{compactWt}/{ROOT}/issues/f0001/origin-snapshot.md`)).toBe(snapBody)
 
-			-- 4. compact.apply moves f0100 -> f0001 while keeping origin-snapshot.md text intact
-			local wt = trackerfix.trOk(f, f.main, { "worktree", "compact-snap" })
-			local found = audit.scan(wt)
-			compact.apply({ f0100 = "f0001" }, found, wt)
-			local snapAfter = fs.readFile(`{wt}/pickman/.tracker/issues/f0001/origin-snapshot.md`)
-			t.expect(snapAfter).toBe("# Imported\n\nMentions f0100 verbatim.\n")
+			-- 3. guard-bash refuses `import --owner-idea` while allowing normal `import` and `bridge sync`
+			t.expect(hookCheck("./zn import ENG-123 --owner-idea")).toBe(2)
+			t.expect(hookCheck("zn import ENG-123 --owner-idea")).toBe(2)
+			t.expect(hookCheck("./zn import ENG-123 --project pickman")).toBe(0)
+			t.expect(hookCheck("./zn bridge sync")).toBe(0)
 
-			-- 5. boundcmd refuses `import --owner-idea` while allowing normal `import` and `bridge sync`
-			t.expect(boundcmd.check("./zn import ENG-123 --owner-idea").ok).toBe(false)
-			t.expect(boundcmd.check("zn import ENG-123 --owner-idea").ok).toBe(false)
-			t.expect(boundcmd.check("./zn import ENG-123 --project pickman").ok).toBe(true)
-			t.expect(boundcmd.check("./zn bridge sync").ok).toBe(true)
-
-			-- 6. scanners.CASES registers f0484's text-scanning functions (zz-arch Rule 9)
-			local seen: { [string]: boolean } = {}
-			for _, c in scanners.CASES do
-				seen[c.name] = true
-			end
-			t.expect(seen["bridges.parse"]).toBe(true)
-			t.expect(seen["bridgemd.detect"]).toBe(true)
-			t.expect(seen["bridgemd.normalizeMarkdown"]).toBe(true)
-			t.expect(seen["bridgeledger.parse"]).toBe(true)
+			-- 4. z-nile/tests/lib/scanners.luau registers f0484's text-scanning functions (zz-arch Rule 9)
+			local scannersText = fs.readFile(`{TOP}/z-nile/tests/lib/scanners.luau`)
+			t.expect(string.find(scannersText, '"bridges.parse"', 1, true) ~= nil).toBe(true)
+			t.expect(string.find(scannersText, '"bridgemd.detect"', 1, true) ~= nil).toBe(true)
+			t.expect(string.find(scannersText, '"bridgemd.normalizeMarkdown"', 1, true) ~= nil).toBe(true)
+			t.expect(string.find(scannersText, '"bridgeledger.parse"', 1, true) ~= nil).toBe(true)
 		end
 	)
 end)

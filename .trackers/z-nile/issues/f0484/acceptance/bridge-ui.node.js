@@ -139,7 +139,7 @@ function makeHarness(opts) {
         project: "pickman",
         tributary: "alpha",
         source: "tracker",
-        path: "pickman/.tracker/issues/f0003/questions.md",
+        path: ".trackers/pickman/issues/f0003/questions.md",
         sha256: QHASH,
         raw: "## Q1\nProceed?",
         answered: false,
@@ -228,7 +228,7 @@ function makeHarness(opts) {
         const resBody = url === "/api/approvals" ? APPROVALS : url === "/api/units" ? UNITS : url === "/api/themes" ? THEMES : { seq: 1, now: 100, workers: [], claims: [] };
         return Promise.resolve({ ok: true, status: 200, headers: { get: () => null }, text: () => Promise.resolve(JSON.stringify(resBody)), json: () => Promise.resolve(resBody) });
       }
-      const handler = opts.postIdeas || (() => ({ status: 200, body: { ok: true, id: "f0099", path: "pickman/.tracker/issues/f0099/f0099.md" } }));
+      const handler = opts.postIdeas || (() => ({ status: 200, body: { ok: true, id: "f0099", path: ".trackers/pickman/issues/f0099/f0099.md" } }));
       const out = handler(bodyObj, hdrs);
       return Promise.resolve({
         ok: out.status >= 200 && out.status < 300,

@@ -2,7 +2,6 @@
 -- f0484 AC4: `zn bridge sync` re-reads non-done imported sources in bridged projects, updates bridge-drift.json,
 -- approvals.json, and units.json without modifying ticket files or contract.hash, skips done tickets and unbridged
 -- projects, and clears drift when the source reverts to its snapshot.
-local contract = require("@znile/engine/contract")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local net = require("@lune/net")
@@ -10,6 +9,8 @@ local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
+local PICKMAN_ROOT = ".trackers/pickman"
+local ZNILE_ROOT = ".trackers/z-nile"
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
 
@@ -24,7 +25,7 @@ local function makeDoc(id: string, raft: string, origin: string, status: string,
 		"depends_on: []",
 		"emergent: false",
 		`design: {design}`,
-		"created: 2026-11-29",
+		"created: 2026-12-04",
 		`origin: {origin}`,
 		`status: {status}`,
 		"---",
@@ -39,6 +40,9 @@ local function makeDoc(id: string, raft: string, origin: string, status: string,
 		"",
 		"## Design",
 		"Original design.",
+		"",
+		"## Regression guard",
+		"Overrides: none",
 		"",
 		"## Acceptance criteria",
 		"- AC1: holds",
@@ -60,6 +64,19 @@ local function trOkEnv(
 		error(`zn {table.concat(args, " ")} failed ({r.code}): {r.stderr}{r.stdout}`, 2)
 	end
 	return (string.gsub(r.stdout, "%s+$", ""))
+end
+
+local function ticketInApprovals(ap: any, id: string): any
+	for _, th in (ap.themes or {}) do
+		for _, rf in (th.rafts or {}) do
+			for _, tk in (rf.tickets or {}) do
+				if tk.id == id then
+					return tk
+				end
+			end
+		end
+	end
+	return nil
 end
 
 return t.spec("f0484 zn bridge sync drift detection and approval/unit fact refresh", function(it)
@@ -120,7 +137,7 @@ return t.spec("f0484 zn bridge sync drift detection and approval/unit fact refre
 
 				-- Enable bridges ONLY on pickman; leave z-nile unbridged
 				fs.writeFile(
-					`{f.main}/pickman/.tracker/bridges.toml`,
+					`{f.main}/{PICKMAN_ROOT}/bridges.toml`,
 					"[linear]\nenabled = true\n[obsidian]\nenabled = true\n"
 				)
 
@@ -136,38 +153,30 @@ return t.spec("f0484 zn bridge sync drift detection and approval/unit fact refre
 					fs.writeDir(`{f.main}/{parent}`)
 					fs.writeFile(`{f.main}/{rel}`, text)
 				end
-				put("pickman/.tracker/issues/f0010/f0010.md", f1Doc)
-				put("pickman/.tracker/issues/f0010/check.sh", CHECK)
-				put("pickman/.tracker/issues/f0010/origin-snapshot.md", f1Snap)
+				put(`{PICKMAN_ROOT}/issues/f0010/f0010.md`, f1Doc)
+				put(`{PICKMAN_ROOT}/issues/f0010/check.sh`, CHECK)
+				put(`{PICKMAN_ROOT}/issues/f0010/origin-snapshot.md`, f1Snap)
 				put(
-					"pickman/.tracker/issues/f0010/guesses.md",
-					"# guesses\n- G1 (design, 2026-11-29): q Chose: a Why: w\n"
+					`{PICKMAN_ROOT}/issues/f0010/guesses.md`,
+					"# guesses\n- G1 (design, 2026-12-04): q Chose: a Why: w\n"
 				)
-				put("pickman/.tracker/issues/f0020/f0020.md", f2Doc)
-				put("pickman/.tracker/issues/f0020/check.sh", CHECK)
-				put("pickman/.tracker/issues/f0020/origin-snapshot.md", f2Snap)
+				put(`{PICKMAN_ROOT}/issues/f0020/f0020.md`, f2Doc)
+				put(`{PICKMAN_ROOT}/issues/f0020/check.sh`, CHECK)
+				put(`{PICKMAN_ROOT}/issues/f0020/origin-snapshot.md`, f2Snap)
 				put(
-					"pickman/.tracker/issues/f0020/questions.md",
+					`{PICKMAN_ROOT}/issues/f0020/questions.md`,
 					"## Q1: Scope\nKeep it?\n\n- **Yes** (cost: 0): keep\n"
 				)
-				put("pickman/.tracker/issues/done/f0030/f0030.md", f3Doc)
-				put("pickman/.tracker/issues/done/f0030/origin-snapshot.md", "# Done\n\nBody\n")
-				put("z-nile/.tracker/issues/f0040/f0040.md", f4Doc)
-				put("z-nile/.tracker/issues/f0040/check.sh", CHECK)
-				put("z-nile/.tracker/issues/f0040/origin-snapshot.md", "# Off\n\nBody\n")
+				put(`{PICKMAN_ROOT}/issues/done/f0030/f0030.md`, f3Doc)
+				put(`{PICKMAN_ROOT}/issues/done/f0030/origin-snapshot.md`, "# Done\n\nBody\n")
+				put(`{ZNILE_ROOT}/issues/f0040/f0040.md`, f4Doc)
+				put(`{ZNILE_ROOT}/issues/f0040/check.sh`, CHECK)
+				put(`{ZNILE_ROOT}/issues/f0040/origin-snapshot.md`, "# Off\n\nBody\n")
 
 				fixture.git(f.main, { "add", "-A" })
 				fixture.git(f.main, { "commit", "-q", "-m", "seed bridge sync tickets" })
 				fixture.git(f.main, { "push", "-q", "origin", "HEAD:main" })
 
-				local hashBefore = contract.hash(
-					contract.build(
-						f1Doc,
-						CHECK,
-						{},
-						"# guesses\n- G1 (design, 2026-11-29): q Chose: a Why: w\n"
-					) :: contract.Parts
-				)
 				local liveDir = `{f.base}/live-state`
 				fs.writeDir(liveDir)
 				local env = {
@@ -176,6 +185,15 @@ return t.spec("f0484 zn bridge sync drift detection and approval/unit fact refre
 					ZN_LIVE_DIR = liveDir,
 					ZN_LIVE = "",
 				}
+
+				-- Baseline approvals.json before any source drift to capture f0010's contract hash
+				trOkEnv(f, f.main, { "approve", "--queue" }, env)
+				t.expect(fs.isFile(`{liveDir}/approvals.json`)).toBe(true)
+				local apBefore = serde.decode("json", fs.readFile(`{liveDir}/approvals.json`))
+				local tkBefore = ticketInApprovals(apBefore, "f0010")
+				t.expect(tkBefore ~= nil and type(tkBefore.hash) == "string" and #tkBefore.hash == 64)
+					.toBe(true)
+				local hashBefore = tkBefore.hash :: string
 
 				-- 1. Mutate Linear ENG-50 and local Obsidian note
 				state.linBody = "Updated linear scope line."
@@ -187,20 +205,10 @@ return t.spec("f0484 zn bridge sync drift detection and approval/unit fact refre
 				t.expect(state.unbridgedHits).toBe(0)
 				t.expect(state.doneHits).toBe(0)
 
-				-- Ticket files and contract hash are byte-for-byte unchanged
-				t.expect(fs.readFile(`{f.main}/pickman/.tracker/issues/f0010/f0010.md`)).toBe(f1Doc)
-				t.expect(fs.readFile(`{f.main}/pickman/.tracker/issues/f0010/origin-snapshot.md`))
-					.toBe(f1Snap)
+				-- Ticket files and working tree are byte-for-byte unchanged
+				t.expect(fs.readFile(`{f.main}/{PICKMAN_ROOT}/issues/f0010/f0010.md`)).toBe(f1Doc)
+				t.expect(fs.readFile(`{f.main}/{PICKMAN_ROOT}/issues/f0010/origin-snapshot.md`)).toBe(f1Snap)
 				t.expect(fixture.git(f.main, { "status", "--porcelain" })).toBe("")
-				local hashAfter = contract.hash(
-					contract.build(
-						fs.readFile(`{f.main}/pickman/.tracker/issues/f0010/f0010.md`),
-						fs.readFile(`{f.main}/pickman/.tracker/issues/f0010/check.sh`),
-						{},
-						fs.readFile(`{f.main}/pickman/.tracker/issues/f0010/guesses.md`)
-					) :: contract.Parts
-				)
-				t.expect(hashAfter).toBe(hashBefore)
 
 				-- Drift cache recorded f0010 & f0020 diffs, not f0030 or f0040
 				local driftPath = `{f.main}/` .. "." .. "cache/bridge/bridge-drift.json"
@@ -218,34 +226,30 @@ return t.spec("f0484 zn bridge sync drift detection and approval/unit fact refre
 				t.expect(drift.f0030).toBe(nil)
 				t.expect(drift.f0040).toBe(nil)
 
-				-- approvals.json and units.json both carry source_change even though contract.hash did not change
+				-- approvals.json and units.json both carry source_change while f0010's contract hash is unchanged
 				t.expect(fs.isFile(`{liveDir}/approvals.json`)).toBe(true)
 				local ap = serde.decode("json", fs.readFile(`{liveDir}/approvals.json`))
-				local foundF1, foundF2 = false, false
-				for _, th in (ap.themes or {}) do
-					for _, rf in (th.rafts or {}) do
-						for _, tk in (rf.tickets or {}) do
-							if
-								tk.id == "f0010"
-								and tk.source_change
-								and tk.source_change.origin == "ENG-50"
-							then
-								foundF1 = string.find(
-									tk.source_change.diff,
-									"+Updated linear scope line.",
-									1,
-									true
-								) ~= nil
-							end
-						end
-					end
-				end
+				local tkAfter = ticketInApprovals(ap, "f0010")
+				t.expect(tkAfter ~= nil).toBe(true)
+				t.expect(tkAfter.hash).toBe(hashBefore)
+				t.expect(
+					tkAfter.source_change ~= nil
+						and tkAfter.source_change.origin == "ENG-50"
+						and string.find(
+								tkAfter.source_change.diff,
+								"+Updated linear scope line.",
+								1,
+								true
+							)
+							~= nil
+				).toBe(true)
+
+				local foundF2 = false
 				for _, q in (ap.questions or {}) do
 					if q.id == "f0020" and q.source_change and q.source_change.origin == notePath then
 						foundF2 = string.find(q.source_change.diff, "+Updated note line.", 1, true) ~= nil
 					end
 				end
-				t.expect(foundF1).toBe(true)
 				t.expect(foundF2).toBe(true)
 
 				t.expect(fs.isFile(`{liveDir}/units.json`)).toBe(true)
