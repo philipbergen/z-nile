@@ -137,3 +137,20 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-04 14:10	340 specs	0	0	test			294.937	2047.070		294.937	tokens,ai
 2026-12-04 14:10	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-04 14:10	R0219: update trace Commit after finish	0	0	deliver							tokens,wall,cpu,ai
+2026-12-04 14:19	affected	0	0	test			307.437	2073.360		307.437	tokens,ai
+2026-12-04 14:20	1 spec	0	0	test			1.846	1.270		1.846	tokens,ai
+2026-12-04 14:20	1 spec	0	0	test			1.867	1.280		1.867	tokens,ai
+2026-12-04 14:20	1 spec	0	0	test			1.853	1.270		1.853	tokens,ai
+2026-12-04 14:20	1 spec	0	0	test			1.850	1.270		1.850	tokens,ai
+2026-12-04 14:20	1 spec	0	0	test			9.043	7.580		9.043	tokens,ai
+2026-12-04 14:20	1 spec	0	0	test			9.448	8.130		9.448	tokens,ai
+2026-12-04 14:25	1 spec	0	0	test			1.837	1.290		1.837	tokens,ai
+2026-12-04 14:25	2 specs	0	0	test			2.054	1.770		2.054	tokens,ai
+2026-12-04 14:37	1 spec	0	0	test			1.867	1.260		1.867	tokens,ai
+2026-12-04 14:37	1 spec	0	0	test			1.843	1.230		1.843	tokens,ai
+2026-12-04 14:37	1 spec	0	0	test			1.847	1.230		1.847	tokens,ai
+2026-12-04 14:37	1 spec	0	0	test			1.835	1.260		1.835	tokens,ai
+2026-12-04 14:37	1 spec	0	0	test			8.446	7.080		8.446	tokens,ai
+2026-12-04 14:38	1 spec	0	0	test			9.235	7.850		9.235	tokens,ai
+2026-12-04 14:38	1 spec	0	0	test			1.660	1.240		1.660	tokens,ai
+2026-12-04 14:39	R0219: update trace Commit after restack	0	0	deliver							tokens,wall,cpu,ai
