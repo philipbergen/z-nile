@@ -15,7 +15,7 @@ type Result = { ok: boolean, code: number, stdout: string, stderr: string }
 local root = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 local base = `{fixture.physical(".")}/.cache/c0280-who`
 local dir, origin = `{base}/main`, `{base}/origin.git`
-local IDS = "pickman/.tracker/issues"
+local IDS = ".trackers/pickman/issues"
 local OPUS = "agent:claude-opus-5-5 effort high"
 
 -- every fixture commit has a fixed date, so "oldest first" is a statement about these dates and not the wall clock
@@ -66,7 +66,10 @@ return t.spec("c0280 who", function(it)
 		engine.copy(root, dir)
 		engine.empty(dir)
 		fs.writeFile(`{dir}/.gitignore`, ".cache/\n.worktree/\n")
-		fs.writeFile(`{dir}/z-nile/next`, "issue 5000 quiet-copper-falcon\nraft 5000 quiet-copper-falcon\n")
+		fs.writeFile(
+			`{dir}/.trackers/next`,
+			"issue 5000 quiet-copper-falcon\nraft 5000 quiet-copper-falcon\n"
+		)
 		commit("Ann", "seed", "2026-09-01T12:00:00Z")
 		local function put(id: string, text: string)
 			fs.writeDir(`{dir}/{IDS}/{id}`)
@@ -175,7 +178,7 @@ return t.spec("c0280 who", function(it)
 		put("c0060", doc("c0060", "", "new-a-b-c"))
 		commit("Ann", "tracker: new c0060 zeta", "2026-10-22T09:00:00Z")
 		put("c0060", doc("c0060", "R0030", "prepared-a-b-c"))
-		local map = `{dir}/z-nile/compaction.txt`
+		local map = `{dir}/.trackers/compaction.txt`
 		fs.writeFile(map, (if fs.isFile(map) then fs.readFile(map) else "") .. "c0960 c0060\n") -- a pair of the real map's shape
 		commit(
 			"Phil",
@@ -187,10 +190,10 @@ return t.spec("c0280 who", function(it)
 		commit("Hal", "tracker: ready R0030 zeta", "2026-10-24T09:00:00Z")
 		git(dir, { "mv", `{IDS}/active/c0060`, `{IDS}/done/c0060` }, "Cy", "2026-10-25T09:00:00Z")
 		commit("Cy", "R0030: zeta (#4)", "2026-10-25T09:00:00Z")
-		fs.writeDir(`{dir}/z-nile/.tracker/issues/done`)
+		fs.writeDir(`{dir}/.trackers/z-nile/issues/done`)
 		git(
 			dir,
-			{ "mv", `{IDS}/done/c0060`, "z-nile/.tracker/issues/done/c0060" },
+			{ "mv", `{IDS}/done/c0060`, ".trackers/z-nile/issues/done/c0060" },
 			"Rex",
 			"2026-10-26T09:00:00Z"
 		)
@@ -213,7 +216,7 @@ return t.spec("c0280 who", function(it)
 		git(dir, { "add", "-A" }, "Gus", "2026-10-29T09:00:00Z")
 		git(dir, { "commit", "-q", "-m", "R0040: bind c0070" }, "Gus", "2026-10-29T09:00:00Z")
 		-- R0020: a done raft whose spend.md is a roll-up of its issues, with a stored row
-		local raftDir = `{dir}/pickman/.tracker/rafts`
+		local raftDir = `{dir}/.trackers/pickman/rafts`
 		fs.writeDir(`{raftDir}/R0020`)
 		fs.writeFile(
 			`{raftDir}/R0020/R0020.md`,
@@ -223,7 +226,7 @@ return t.spec("c0280 who", function(it)
 		fs.writeDir(`{raftDir}/done`)
 		git(
 			dir,
-			{ "mv", `pickman/.tracker/rafts/R0020`, "pickman/.tracker/rafts/done/R0020" },
+			{ "mv", ".trackers/pickman/rafts/R0020", ".trackers/pickman/rafts/done/R0020" },
 			"Cy",
 			"2026-10-31T09:00:00Z"
 		)
@@ -245,6 +248,7 @@ return t.spec("c0280 who", function(it)
 			error(made.stdout .. made.stderr)
 		end
 		W = (string.gsub(made.stdout, "%s+$", ""))
+		t.expect(fs.isDir(W)).toBe(true)
 	end)
 
 	it(
@@ -354,7 +358,7 @@ return t.spec("c0280 who", function(it)
 			t.expect(r.ok).toBe(true)
 			-- the commit that starts the followed history is the marked idea; nothing before it, no rafter from it
 			t.expect(has(r.stdout, "idea  human:Phil (from git, first add)  history before ")).toBe(true)
-			t.expect(has(r.stdout, "not followed: it changed z-nile/compaction.txt")).toBe(true)
+			t.expect(has(r.stdout, "not followed: it changed .trackers/compaction.txt")).toBe(true)
 			t.expect(has(r.stdout, "human:Ann")).toBe(false)
 			t.expect(has(r.stdout, "rafted")).toBe(false)
 			t.expect(has(r.stdout, "status:active  human:Hal (from git)")).toBe(true)
@@ -426,14 +430,49 @@ return t.spec("c0280 who", function(it)
 		local r = zn(W, { "who", "c0020" })
 		fs.removeFile(`{W}/{IDS}/c0020/spend.md`)
 		t.expect(r.ok).toBe(false)
+		t.expect(has(r.stdout .. r.stderr, "who: ")).toBe(true)
+		t.expect(has(r.stdout .. r.stderr, "tracker who:")).toBe(false)
 		t.expect(has(r.stdout .. r.stderr, "c0020/spend.md")).toBe(true)
 	end)
+
+	it(
+		"measured spend rows in spend.d/*.tsv supply the worker by newest when, and a bad tsv is refused naming the file",
+		function()
+			-- c0070 has no spend.md; two writer files whose alphabetical order disagrees with chronological order
+			local hdr =
+				"when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\n"
+			fs.writeDir(`{W}/{IDS}/done/c0070/spend.d`)
+			fs.writeFile(
+				`{W}/{IDS}/done/c0070/spend.d/a-writer.tsv`,
+				hdr
+					.. "2026-10-29 09:00\tR0040: bind c0070\t1\t0\tdeliver\t5\tclaude-opus-5-5-high\t1.000\t0.100\t0.500\t0.000\t\n"
+			)
+			fs.writeFile(
+				`{W}/{IDS}/done/c0070/spend.d/z-writer.tsv`,
+				hdr
+					.. "2026-10-28 09:00\tR0040: old deliver\t1\t0\tdeliver\t5\tclaude-sonnet-5-5-medium\t1.000\t0.100\t0.500\t0.000\t\n"
+			)
+			local r = zn(W, { "who", "c0070" })
+			t.expect(r.ok).toBe(true)
+			t.expect(has(r.stdout, "worker=claude-opus-5-5-high")).toBe(true)
+			t.expect(has(r.stdout, "worker=claude-sonnet-5-5-medium")).toBe(false)
+			fs.writeFile(`{W}/{IDS}/done/c0070/spend.d/bad.tsv`, "not a tsv header\n")
+			local bad = zn(W, { "who", "c0070" })
+			fs.removeDir(`{W}/{IDS}/done/c0070/spend.d`)
+			t.expect(bad.ok).toBe(false)
+			t.expect(has(bad.stdout .. bad.stderr, "who: ")).toBe(true)
+			t.expect(has(bad.stdout .. bad.stderr, "tracker who:")).toBe(false)
+			t.expect(has(bad.stdout .. bad.stderr, "c0070/spend.d/bad.tsv")).toBe(true)
+		end
+	)
 
 	it("a record that does not parse is refused naming the file, and nothing is printed", function()
 		fs.writeFile(`{W}/{IDS}/c0020/provenance.md`, "not a record\n")
 		local r = zn(W, { "who", "c0020" })
 		fs.removeFile(`{W}/{IDS}/c0020/provenance.md`)
 		t.expect(r.ok).toBe(false)
+		t.expect(has(r.stdout .. r.stderr, "who: ")).toBe(true)
+		t.expect(has(r.stdout .. r.stderr, "tracker who:")).toBe(false)
 		t.expect(has(r.stdout .. r.stderr, "c0020/provenance.md")).toBe(true)
 		t.expect(has(r.stdout, "idea")).toBe(false)
 	end)
