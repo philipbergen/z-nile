@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 00:54	c0506 ok	0	0	idea	35046	claude-haiku-5-5-low	14.400	2.090			
+2026-12-05 00:55	c0506 ok	0	0	idea-challenge	45780	claude-sonnet-5-5-medium	20.322	2.600			
+2026-12-05 00:55	c0506 ok	0	0	idea	23324	claude-haiku-5-5-low	7.713	1.740			
+2026-12-05 00:55	c0506 failed	0	0	idea	21975	claude-haiku-5-5-low	13.604	2.130			
+2026-12-05 00:56	c0506 ok	0	0	idea	2543	claude-haiku-5-5-low	13.190	1.990			
+2026-12-05 00:56	c0506 ok	0	0	idea-challenge	25325	claude-sonnet-5-5-medium	16.414	2.130			
+2026-12-05 00:56	c0506 ok	0	0	idea	27186	claude-haiku-5-5-low	32.907	3.300			
+2026-12-05 04:46	c0506 ok	0	0	idea	34888	claude-haiku-5-5-low	9.719	1.810			
+2026-12-05 04:46	c0506 ok	0	0	idea-challenge	40767	claude-sonnet-5-5-medium	11.769	1.990			
+2026-12-05 04:46	c0506 ok	0	0	idea	22441	claude-haiku-5-5-low	6.483	1.530			
+2026-12-05 04:47	c0506 ok	0	0	idea	20719	claude-haiku-5-5-low	10.536	1.470			
+2026-12-05 04:47	c0506 ok	0	0	idea-challenge	32611	claude-sonnet-5-5-medium	23.554	2.070			
+2026-12-05 04:47	c0506 ok	0	0	idea	22905	claude-haiku-5-5-low	18.675	1.920			
+2026-12-05 04:48	c0506 ok	0	0	idea	20275	claude-haiku-5-5-low	8.116	1.480			
+2026-12-05 04:48	c0506 ok	0	0	idea-challenge	38349	claude-sonnet-5-5-medium	18.263	1.940			
+2026-12-05 04:48	c0506 ok	0	0	idea	23132	claude-haiku-5-5-low	18.250	1.580			
+2026-12-05 08:07	c0506 failed	0	0	idea	36484	claude-haiku-5-5-low	14.605	2.270			
+2026-12-05 08:07	c0506 failed	0	0	idea	24698	claude-haiku-5-5-low	14.636	1.930			
+2026-12-05 08:08	c0506 ok	0	0	idea	20144	claude-haiku-5-5-low	9.361	1.960			
+2026-12-05 08:08	c0506 ok	0	0	idea-challenge	37766	claude-sonnet-5-5-medium	12.180	2.720			
+2026-12-05 08:08	c0506 ok	0	0	idea	23075	claude-haiku-5-5-low	10.161	2.190			
+2026-12-05 08:12	capture	0	0	capture							tokens,ai

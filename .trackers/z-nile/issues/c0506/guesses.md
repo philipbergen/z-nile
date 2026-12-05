@@ -1,0 +1,4 @@
+# guesses
+- G1 (design, 2026-12-05): risk of c0506 Chose: easy Why: One new document, no code or behaviour changes
+- G2 (design, 2026-12-05): risk of c0506, raised after the light idea model failed Chose: normal Why: The light model dropped most of the approved outline, then failed the reply format; this is the public front page. Replaces G1
+- G3 (design, 2026-12-05): exact hook text of the c0506 README (the idea refers to it without quoting it) Chose: Heading '# z-nile'; bold line 'You bring ideas and approve designs. AI agents carry everything in between.'; paragraph 'Stop babysitting five terminals. Workers pick up tickets, design, build, review and follow dependencies from the bottom. When they need a decision they record a guess and keep going. Nothing lands until you say yes.' Why: The user picked this hook on 2026-12-04 and ruled on 2026-12-05: 'chaneg 1 to design, keep 2'
