@@ -1,11 +1,14 @@
 --!strict
 -- c0280: the trailers and commits, what a ticket's life says (select, merge, workerOf) and the trail log format.
 -- Everything here is text in, text out.
+local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
+local ledger = require("@znile/engine/ledger")
 local process = require("@lune/process")
 local provenance = require("@znile/engine/provenance")
 local t = require("@tests/lib/t")
 local trail = require("@znile/engine/trail")
+local who = require("@znile/engine/who")
 
 local OPUS = "agent:claude-opus-5-5 effort high"
 local NOMARK: provenance.Mark = { note = "", cut = false }
@@ -49,11 +52,11 @@ return t.spec("c0280 provenance from git", function(it)
 	end)
 
 	it("derive and merge", function()
-		local DOC = "z-nile/.tracker/issues/c0010/c0010.md"
-		local ACTIVE = "z-nile/.tracker/issues/active/c0010/c0010.md"
-		local DONE = "z-nile/.tracker/issues/done/c0010/c0010.md"
-		local OTHER_DONE = "pickman/.tracker/issues/done/c0010/c0010.md"
-		local REC = "z-nile/.tracker/issues/c0010/provenance.md"
+		local DOC = ".trackers/z-nile/issues/c0010/c0010.md"
+		local ACTIVE = ".trackers/z-nile/issues/active/c0010/c0010.md"
+		local DONE = ".trackers/z-nile/issues/done/c0010/c0010.md"
+		local OTHER_DONE = ".trackers/pickman/issues/done/c0010/c0010.md"
+		local REC = ".trackers/z-nile/issues/c0010/provenance.md"
 		local sonnet = { "Claude Sonnet 5.5 <noreply@anthropic.com>" }
 		local opus = { "Claude Opus 5.5 <noreply@anthropic.com>" }
 		local n = 0
@@ -212,7 +215,7 @@ return t.spec("c0280 provenance from git", function(it)
 		-- a life cut at a compaction: the commit that starts it gives the marked idea and nothing else (no rafter, no
 		-- delivery from a re-add under done/)
 		local mark: provenance.Mark =
-			{ note = "history before aaaaaaa not followed: it changed z-nile/compaction.txt", cut = true }
+			{ note = "history before aaaaaaa not followed: it changed .trackers/compaction.txt", cut = true }
 		local start = commit(20, "Phil", "tracker: compact ids (#64)", opus, "M", DOC, "prepared", "R0011")
 		local after = commit(21, "Hal", "tracker: ready R0011 demo", {}, "A", ACTIVE, "active", "R0011")
 		local cut = provenance.select({ after, alsoRow(after, "D", DOC, nil), start }, people, fronts, mark)
@@ -343,9 +346,9 @@ return t.spec("c0280 provenance from git", function(it)
 	it("trail log", function()
 		-- the log format: a header, three tagged lines, then the change lines; a trailer value can look like anything
 		local log = "@@abc123 1790000000 tracker: c0010 new\n@ADee\n@Edee@example.invalid\n@Pdef456 0a1b2c\n@TClaude Opus 5.5 <noreply@anthropic.com>\31M\tpath <x>\n"
-			.. "M\tz-nile/.tracker/issues/c0010/c0010.md\n"
-			.. "A\tz-nile/.tracker/issues/c0010/provenance.md\n"
-		local commits = trail.parse(log, { "z-nile/.tracker/issues/c0010" }, function(_: string): boolean
+			.. "M\t.trackers/z-nile/issues/c0010/c0010.md\n"
+			.. "A\t.trackers/z-nile/issues/c0010/provenance.md\n"
+		local commits = trail.parse(log, { ".trackers/z-nile/issues/c0010" }, function(_: string): boolean
 			return true
 		end)
 		-- provenance.md is not the item's document
@@ -403,13 +406,19 @@ return t.spec("c0280 provenance from git", function(it)
 					"rafted:record:raft=R0011",
 					"delivered:record:raft=R0011; via=x; worker=m",
 				})
-			-- the worker: the newest deliver row with a model, else the newest build row with one, else none
-			local function spend(phase: string, model: string?): provenance.Spend
-				return { phase = phase, model = model }
+			-- the worker: the newest deliver row with a model (by when, ties by later position), else the newest build row with one, else none
+			local function spend(phase: string, model: string?, when: string?): provenance.Spend
+				return { when = when, phase = phase, model = model }
 			end
 			local picked =
 				provenance.workerRow({ spend("deliver", "a"), spend("build", "b"), spend("deliver", "c") })
 			t.expect((picked :: provenance.Spend).model).toBe("c")
+			-- out-of-order writer files: newer `when` beats a later-positioned older row
+			local byWhen = provenance.workerRow({
+				spend("deliver", "newer", "2026-10-08 09:00"),
+				spend("deliver", "older", "2026-10-07 09:00"),
+			})
+			t.expect((byWhen :: provenance.Spend).model).toBe("newer")
 			picked = provenance.workerRow({
 				spend("deliver", nil),
 				spend("build", "b"),
@@ -452,7 +461,7 @@ return t.spec("c0280 provenance from git", function(it)
 				time = time,
 				subject = "x",
 				status = status,
-				path = "z-nile/.tracker/issues/c0010/c0010.md",
+				path = ".trackers/z-nile/issues/c0010/c0010.md",
 				order = order,
 				doc = true,
 				id = "c0010",
@@ -462,11 +471,236 @@ return t.spec("c0280 provenance from git", function(it)
 		local plain, none = trail.cut(commits, {})
 		t.expect(#plain).toBe(3)
 		t.expect(#none).toBe(0)
-		local cut, notes = trail.cut(commits, { aaaaaaaaaa = "z-nile/compaction.txt" })
+		local cut, notes = trail.cut(commits, { aaaaaaaaaa = ".trackers/compaction.txt" })
 		t.expect(#cut).toBe(2)
 		t.expect(cut[2].sha).toBe("aaaaaaaaaa")
 		t.expect(#notes).toBe(1)
-		t.expect(notes[1].file).toBe("z-nile/compaction.txt")
+		t.expect(notes[1].file).toBe(".trackers/compaction.txt")
 		t.expect(notes[1].sha).toBe("aaaaaaa")
+		-- c0138 per-id narrowing: resets is invoked only for shas in cuts, never for a newer non-cut commit
+		local asked: { string } = {}
+		local narrowTrue, narrowNotes = trail.cut(
+			commits,
+			{ aaaaaaaaaa = ".trackers/compaction.txt" },
+			function(sha: string)
+				table.insert(asked, sha)
+				return true
+			end
+		)
+		t.expect(#narrowTrue).toBe(2)
+		t.expect(narrowTrue[2].sha).toBe("aaaaaaaaaa")
+		t.expect(#narrowNotes).toBe(1)
+		t.expect(asked).toEqual({ "aaaaaaaaaa" })
+		-- a compaction commit that modified the document without resetting this id does not cut
+		local kept, keptNotes = trail.cut(
+			commits,
+			{ aaaaaaaaaa = ".trackers/compaction.txt" },
+			function(_sha: string)
+				return false
+			end
+		)
+		t.expect(#kept).toBe(3)
+		t.expect(#keptNotes).toBe(0)
+		-- c0138 note preservation: when trail.life's own start is in cuts and resets returns false, the note stays
+		local startCut, startNotes = trail.cut(
+			commits,
+			{ ["9999999999"] = ".trackers/compaction.txt" },
+			function(_sha: string)
+				return false
+			end
+		)
+		t.expect(#startCut).toBe(3)
+		t.expect(#startNotes).toBe(1)
+		t.expect(startNotes[1].sha).toBe("9999999")
+		t.expect(startNotes[1].file).toBe(".trackers/compaction.txt")
+		-- trail.lifeOf sets id, cuts with resets?, and filters non-wanted files after cutting
+		local mixed: { trail.Commit } = {
+			{
+				sha = "bbbbbbbbbb",
+				time = 3,
+				subject = "x",
+				status = "M",
+				path = ".trackers/z-nile/issues/c0010/c0010.md",
+				order = 1,
+				doc = true,
+			},
+			{
+				sha = "bbbbbbbbbb",
+				time = 3,
+				subject = "x",
+				status = "M",
+				path = ".trackers/z-nile/issues/c0010/check.sh",
+				order = 2,
+				doc = false,
+			},
+			{
+				sha = "aaaaaaaaaa",
+				time = 2,
+				subject = "x",
+				status = "M",
+				path = ".trackers/z-nile/issues/c0010/c0010.md",
+				order = 3,
+				doc = true,
+			},
+			{
+				sha = "aaaaaaaaaa",
+				time = 2,
+				subject = "x",
+				status = "A",
+				path = ".trackers/z-nile/issues/c0010/provenance.md",
+				order = 4,
+				doc = false,
+			},
+			{
+				sha = "9999999999",
+				time = 1,
+				subject = "tracker: new c0010 alpha",
+				status = "A",
+				path = ".trackers/z-nile/issues/c0010/c0010.md",
+				order = 5,
+				doc = true,
+			},
+		}
+		local livedCut, livedNotes = trail.lifeOf(
+			mixed,
+			"c0010",
+			{ aaaaaaaaaa = ".trackers/compaction.txt" },
+			who.want,
+			function(sha: string)
+				return sha == "aaaaaaaaaa"
+			end
+		)
+		t.expect(#livedCut).toBe(3)
+		t.expect(#livedNotes).toBe(1)
+		for _, item in livedCut do
+			t.expect(item.id).toBe("c0010")
+			t.expect(string.find(item.path, "check.sh", 1, true) == nil).toBe(true)
+		end
+		local livedAll, livedNoNotes = trail.lifeOf(
+			mixed,
+			"c0010",
+			{ aaaaaaaaaa = ".trackers/compaction.txt" },
+			who.want,
+			function(_sha: string)
+				return false
+			end
+		)
+		t.expect(#livedAll).toBe(4)
+		t.expect(#livedNoNotes).toBe(0)
 	end)
+
+	it(
+		"shared reader: who.entries and who.spendOf read spend.md and spend.d/*.tsv without throwing",
+		function()
+			local base = `{fixture.physical(".")}/.cache/c0280-prov-cases`
+			if fs.isDir(base) then
+				fs.removeDir(base)
+			end
+			fs.writeDir(`{base}/empty`)
+			local emptyRows, emptyErr = who.spendOf(`{base}/empty`)
+			t.expect(emptyErr).toBe(nil)
+			t.expect(#(emptyRows :: { provenance.Spend })).toBe(0)
+
+			-- valid spend.md + two spend.d/*.tsv files whose filename order disagrees with `when`
+			local good = `{base}/good`
+			fs.writeDir(`{good}/spend.d`)
+			fs.writeFile(
+				`{good}/spend.md`,
+				ledger.render("c0010", "alpha", {
+					{
+						when = "2026-10-06 10:00",
+						subject = "old md",
+						added = 1,
+						removed = 0,
+						minutes = 1,
+						how = "focus",
+						phase = "deliver",
+						tokens = 5,
+						model = "m-md",
+					},
+				})
+			)
+			local hdr =
+				"when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\n"
+			fs.writeFile(
+				`{good}/spend.d/a-writer.tsv`,
+				hdr
+					.. "2026-10-08 09:00\tdeliver new\t1\t0\tdeliver\t5\tm-tsv\t1.000\t0.100\t0.500\t0.000\t\n"
+			)
+			fs.writeFile(
+				`{good}/spend.d/z-writer.tsv`,
+				hdr
+					.. "2026-10-07 09:00\tdeliver mid\t1\t0\tdeliver\t5\tm-old\t1.000\t0.100\t0.500\t0.000\t\n"
+			)
+			local rows, err = who.spendOf(good)
+			t.expect(err).toBe(nil)
+			t.expect(#(rows :: { provenance.Spend })).toBe(3)
+			local life: { trail.Commit } = {
+				{
+					sha = "s2",
+					time = 1790000000 + 86400 * 2,
+					subject = "R0011: done",
+					status = "A",
+					path = ".trackers/z-nile/issues/done/c0010/c0010.md",
+					order = 1,
+					doc = true,
+					id = "c0010",
+					author = "Cy",
+					email = "cy@example.invalid",
+					trailers = {},
+				},
+				{
+					sha = "s1",
+					time = 1790000000 + 86400,
+					subject = "tracker: new c0010 alpha",
+					status = "A",
+					path = ".trackers/z-nile/issues/c0010/c0010.md",
+					order = 2,
+					doc = true,
+					id = "c0010",
+					author = "Ann",
+					email = "ann@example.invalid",
+					trailers = {},
+				},
+			}
+			local fronts: { [string]: provenance.Front } = {
+				["s1:.trackers/z-nile/issues/c0010/c0010.md"] = { status = "new-a-b-c", raft = "" },
+				["s2:.trackers/z-nile/issues/done/c0010/c0010.md"] = { status = "done-a-b-c", raft = "R0011" },
+			}
+			local entries = who.entries(
+				life,
+				{ ["ann@example.invalid"] = true, ["cy@example.invalid"] = true },
+				{},
+				rows :: { provenance.Spend },
+				fronts,
+				NOMARK
+			)
+			local sawWorker = false
+			for _, e in entries do
+				if e.event == "delivered" then
+					sawWorker = string.find(e.detail, "worker=m-tsv", 1, true) ~= nil
+				end
+			end
+			t.expect(sawWorker).toBe(true)
+
+			-- malformed spend.md returns nil, err without throwing
+			local badMd = `{base}/bad-md`
+			fs.writeDir(badMd)
+			fs.writeFile(`{badMd}/spend.md`, "# Spend: c0010 alpha\n\n| 1 | only | three |\n")
+			local mdRows, mdErr = who.spendOf(badMd)
+			t.expect(mdRows).toBe(nil)
+			t.expect(mdErr ~= nil and string.find(mdErr :: string, "spend.md", 1, true) ~= nil).toBe(true)
+
+			-- malformed spend.d/*.tsv returns nil, err without throwing
+			local badTsv = `{base}/bad-tsv`
+			fs.writeDir(`{badTsv}/spend.d`)
+			fs.writeFile(`{badTsv}/spend.d/bad.tsv`, "not a tsv header\n")
+			local tsvRows, tsvErr = who.spendOf(badTsv)
+			t.expect(tsvRows).toBe(nil)
+			t.expect(tsvErr ~= nil and string.find(tsvErr :: string, "spend.d/bad.tsv", 1, true) ~= nil)
+				.toBe(true)
+
+			fs.removeDir(base)
+		end
+	)
 end)
