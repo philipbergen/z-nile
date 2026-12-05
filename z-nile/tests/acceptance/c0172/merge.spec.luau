@@ -68,7 +68,13 @@ return t.spec("c0172 local merge", function(it)
 	end)
 
 	it("the design lesson does not send a prep to Actions", function()
-		local text = read("z-nile/skills/z-design/lessons/prove-specs-pass-on-a-prototype.md")
+		-- c0456 override: z-design/prove-specs-pass-on-a-prototype graduated into z-design/checklists/feature.md
+		t.expect(fs.isFile(`{TOP}/z-nile/skills/z-design/lessons/prove-specs-pass-on-a-prototype.md`))
+			.toBe(false)
+		local ledger = read("z-nile/skills/graduated.tsv")
+		local row = string.match(ledger, "[^\n]*z%-design/prove%-specs%-pass%-on%-a%-prototype[^\n]*") or ""
+		t.expect(has(row, "graduated: z-nile/skills/z-design/checklists/feature.md")).toBe(true)
+		local text = read("z-nile/skills/z-design/checklists/feature.md")
 		t.expect(has(text, "the local full gate on the machine that merges")).toBe(true)
 		t.expect(has(text, "ci-verify")).toBe(false)
 	end)

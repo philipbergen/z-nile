@@ -189,12 +189,19 @@ return t.spec("c0115 the skills are renamed and live in their projects' folders"
 			{
 				"guards-trust-only-origin",
 				"lock-reads-live-state",
-				"one-reader-per-format",
 				"parsers-refuse-ambiguity",
 			}
 		do
 			t.expect(fs.isFile(`z-nile/skills/zz-arch/lessons/{slug}.md`)).toBe(true)
 		end
+		-- c0456 override: zz-arch/one-reader-per-format graduated into zz-arch/SKILL.md ## Rules
+		t.expect(fs.isFile("z-nile/skills/zz-arch/lessons/one-reader-per-format.md")).toBe(false)
+		local ledger = fs.readFile("z-nile/skills/graduated.tsv")
+		local row = string.match(ledger, "[^\n]*zz%-arch/one%-reader%-per%-format[^\n]*") or ""
+		t.expect(string.find(row, "graduated: z-nile/skills/zz-arch/SKILL.md ## Rules", 1, true) ~= nil)
+			.toBe(true)
+		local arch = fs.readFile("z-nile/skills/zz-arch/SKILL.md")
+		t.expect(string.find(arch, "One reader per format.", 1, true) ~= nil).toBe(true)
 	end)
 
 	it("z-design has a feature, a defect and a chore checklist", function()

@@ -48,12 +48,22 @@ return t.spec("f0461 docs", function(it)
 			fs.isFile(`{TOP}/z-nile/skills/z-design/lessons/experiments-record-their-bounded-command.md`)
 		)
 			.toBe(false)
-		t.expect(fs.isFile(`{TOP}/z-nile/skills/z-design/lessons/spec-design-correspondence.md`)).toBe(true)
+		-- c0456 override: z-design/spec-design-correspondence graduated into z-design/checklists/feature.md
+		t.expect(fs.isFile(`{TOP}/z-nile/skills/z-design/lessons/spec-design-correspondence.md`)).toBe(false)
 		local ledger = fs.readFile(`{TOP}/z-nile/skills/graduated.tsv`)
 		local row = string.match(ledger, "[^\n]*experiments%-record%-their%-bounded%-command[^\n]*") or ""
 		t.expect(string.find(row, "graduated: ./zn check-design (d)", 1, true) ~= nil).toBe(true)
 		for _, id in { "c0278", "c0411", "c0249" } do
 			t.expect(string.find(row, id, 1, true) ~= nil).toBe(true)
 		end
+		local specRow = string.match(ledger, "[^\n]*z%-design/spec%-design%-correspondence[^\n]*") or ""
+		t.expect(
+			string.find(
+				specRow,
+				"graduated: z-nile/skills/z-design/checklists/feature.md # Design checklist: feature",
+				1,
+				true
+			) ~= nil
+		).toBe(true)
 	end)
 end)

@@ -1,0 +1,41 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/c0115/layout.spec.luau
+	z-nile/skills holds exactly the z- and zz- skills (twelve since z-work), each a SKILL.md named for its folder
+	pickman/skills holds pickman-arch and pickman-test
+	no old skill folder is left, tracked or not
+	.claude/skills tracks one relative link per skill folder and nothing else
+	launch-raft became z-code and execute-raft zz-execute, two skills; .claude/README.md is gone
+	the old architecture lessons are zz-arch's
+	z-design has a feature, a defect and a chore checklist
+z-nile/tests/acceptance/c0119/scope-lessons.spec.luau
+	the two scope lessons are valid design lessons sourced from the R0042 correction
+z-nile/tests/acceptance/c0156/docs.spec.luau
+	the testing skill lists pin among the shared libraries, with what it does
+	the narrowing lesson points to pin.digest and says both pins are fixed
+z-nile/tests/acceptance/c0172/merge.spec.luau
+	merging is the local full gate and does not read Actions
+	the testing skill's gate is local
+	the architecture table does not list a CI dispatch
+	SETUP says verification is local
+	the gate's own comment does not say CI runs it
+	the design lesson does not send a prep to Actions
+	zz-execute names the local full gate in a clean clone
+	the worktree paragraph names that clone as the final check
+	the merging close refuses a missing local full gate
+	a main move reruns the local full gate
+	a new raft's check says the merger's full gate covers the other project
+	the testing skill says GitHub Actions does not run the specs
+	the worktree rule names the clone as its one exception
+	the final check removes origin and fences the real repository
+	the skills do not wait for green CI
+	the board cell says -O only writes the page, as the specs do
+	a merge runs the local cicd command and the runtime tier is not run by CI
+z-nile/tests/acceptance/f0461/docs.spec.luau
+	the template's Unknowns comment gives the state rule
+	z-design step 3 runs check-design before each review round
+	the lesson is gone and the ledger names where it went

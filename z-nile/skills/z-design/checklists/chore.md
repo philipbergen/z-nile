@@ -8,3 +8,7 @@ Answer each in the issue's Design before the first review round (z-design step 3
 - **Restated rules**: every skill, AGENTS.md line and comment that restates a changed rule changes with it, and the new wording is pinned.
 - **Moves**: a move is its own renames-only commit, so the review can read it with rename detection.
 - **Guards**: any change near the repository guards, the publisher or the gate fails closed (zz-arch skill).
+- **Other preps**: before relying on or promising anything about another open or in-flight issue, inspect its current document and sequestered specs (`git worktree list`), quote what they say, and settle any disagreement or landing order (`depends_on`) before writing the promise.
+- **Runnable instructions**: every instruction added to skills or docs must be runnable in every role and directory that reads it (main checkout, worktree, capture, subagent, reviewer); route actions a role cannot run to something that can land.
+- **Confirmed overrides**: confirm an `Overrides:` list by running the affected or full suite on a prototype rather than relying on grep alone, because specs pinning rendered templates, digests or counts can fail without naming the changed string.
+- **Skipped checks**: list every check the everyday test loop skips for the edited files (such as `promote-check` type-checking, stylua/selene on sequestered specs, or slow-tier sweeps) and rerun each after every edit it guards.
