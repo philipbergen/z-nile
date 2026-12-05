@@ -420,3 +420,84 @@ func TestEveryCacheRefusalExitsFour(t *testing.T) {
 		t.Fatalf("a failed exec: exit %d", code)
 	}
 }
+
+func TestReworkNeedsTerminal(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		args []string
+		want bool
+	}{
+		{"plain rework", []string{"c0010", "--stage", "design", "--note", "fix"}, true},
+		{"standalone lessons", []string{"c0010", "--lessons"}, false},
+		{"standalone help", []string{"--help"}, false},
+		{"spoof note lessons", []string{"c0010", "--stage", "design", "--note", "--lessons"}, true},
+		{"spoof note help", []string{"c0010", "--stage", "design", "--note", "--help"}, true},
+		{"spoof stage lessons", []string{"c0010", "--stage", "--lessons"}, true},
+		{"spoof unknown flag", []string{"c0010", "--stage", "design", "--note", "hi", "-x", "--lessons"}, true},
+		{"spoof dash-dash", []string{"c0010", "--", "--lessons"}, true},
+		{"spoof equals flag", []string{"c0010", "--stage=design", "--lessons"}, true},
+		{"missing value fails closed", []string{"c0010", "--lessons", "--note"}, true},
+		{"unknown flag after lessons", []string{"c0010", "--lessons", "-x"}, true},
+	}
+	for _, tc := range cases {
+		if got := reworkNeedsTerminal(tc.args); got != tc.want {
+			t.Errorf("%s (%v): got %v, want %v", tc.name, tc.args, got, tc.want)
+		}
+	}
+}
+
+func TestReworkEnvGuards(t *testing.T) {
+	t.Parallel()
+	if allowedInAHost([]string{"rework", "c0010", "--stage", "design", "--note", "fix"}) {
+		t.Fatal("rework must not be allowed in a host repository")
+	}
+	// Non-terminal refused
+	f := newFake(t, true)
+	f.d.cwd = nil
+	f.d.stdinIsTTY = func() bool { return false }
+	if code := run([]string{"rework", "c0010", "--stage", "design", "--note", "fix"}, f.d); code != 1 {
+		t.Fatalf("non-tty exit %d, want 1 (stderr: %q)", code, f.errOut.String())
+	}
+	if !strings.Contains(f.errOut.String(), "rework is refused without a terminal on stdin") || len(f.execs) != 0 {
+		t.Fatalf("unexpected non-tty output %q execs %d", f.errOut.String(), len(f.execs))
+	}
+
+	// ZN_DISPATCH refused even with TTY
+	f2 := newFake(t, true)
+	f2.d.cwd = nil
+	f2.d.stdinIsTTY = func() bool { return true }
+	f2.d.env = append(f2.d.env, "ZN_DISPATCH=1")
+	if code := run([]string{"rework", "c0010", "--stage", "design", "--note", "--lessons"}, f2.d); code != 1 {
+		t.Fatalf("dispatch exit %d, want 1 (stderr: %q)", code, f2.errOut.String())
+	}
+	if !strings.Contains(f2.errOut.String(), "rework is refused while ZN_DISPATCH is set") || len(f2.execs) != 0 {
+		t.Fatalf("unexpected dispatch output %q execs %d", f2.errOut.String(), len(f2.execs))
+	}
+
+	// ZN_APPROVE_SESSION refused even with TTY
+	f3 := newFake(t, true)
+	f3.d.cwd = nil
+	f3.d.stdinIsTTY = func() bool { return true }
+	f3.d.env = append(f3.d.env, "ZN_APPROVE_SESSION=20261120T184000Z-a1b2")
+	if code := run([]string{"rework", "c0010", "--stage", "design", "--note", "fix"}, f3.d); code != 1 {
+		t.Fatalf("session exit %d, want 1 (stderr: %q)", code, f3.errOut.String())
+	}
+	if !strings.Contains(f3.errOut.String(), "ZN_APPROVE_SESSION") || len(f3.execs) != 0 {
+		t.Fatalf("unexpected session output %q execs %d", f3.errOut.String(), len(f3.execs))
+	}
+
+	// Standalone --lessons and --help bypass wrapper terminal guard and reach the engine
+	f4 := newFake(t, true)
+	f4.d.cwd = nil
+	f4.d.stdinIsTTY = func() bool { return false }
+	if code := run([]string{"rework", "c0010", "--lessons"}, f4.d); code != 0 || len(f4.execs) != 1 {
+		t.Fatalf("--lessons exit %d execs %d err %q", code, len(f4.execs), f4.errOut.String())
+	}
+	f5 := newFake(t, true)
+	f5.d.cwd = nil
+	f5.d.stdinIsTTY = func() bool { return false }
+	if code := run([]string{"rework", "--help"}, f5.d); code != 0 || len(f5.execs) != 1 {
+		t.Fatalf("--help exit %d execs %d err %q", code, len(f5.execs), f5.errOut.String())
+	}
+}

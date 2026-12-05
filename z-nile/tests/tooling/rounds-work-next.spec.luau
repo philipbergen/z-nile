@@ -124,7 +124,7 @@ local function setup()
 		[".models.toml"] = "[rounds]\ncode = { easy = 2, risky = 4 }\n",
 	}
 	local rafts: { [string]: string } = { R0010 = "c0010", R0020 = "c0020, c0021", R0030 = "c0030" }
-	local risk: { [string]: string } = { c0010 = "easy", c0020 = "easy", c0021 = "risky", c0030 = "high" }
+	local risk: { [string]: string } = { c0010 = "easy", c0020 = "easy", c0021 = "risky", c0030 = "normal" }
 	for rid, members in rafts do
 		seed[`{ROOT}/rafts/{rid}/{rid}.md`] = raftDoc(rid, members)
 		seed[`{ROOT}/rafts/{rid}/check.sh`] = CHECK
@@ -142,6 +142,13 @@ local function setup()
 	for _, rid in { "R0010", "R0020", "R0030" } do
 		zn(f.main, { "ready", rid })
 	end
+	-- f0465: ready refuses an invalid risk: value, so inject risk: high on active c0030 after ready
+	zn(f.other, { "sync" })
+	local c30 = `{f.other}/{ROOT}/issues/active/c0030/c0030.md`
+	fs.writeFile(c30, (string.gsub(fs.readFile(c30), "\nrisk: normal\n", "\nrisk: high\n")))
+	commitAll(f.other, "set c0030 risk to high after ready")
+	git(f.other, { "push", "-q", "origin", "HEAD:main" })
+	zn(f.main, { "sync" })
 	wt10 = zn(f.main, { "worktree", "R0010" })
 	zn(wt10, { "start", "R0010" })
 	layerWork(wt10, "alpha", "c0010")

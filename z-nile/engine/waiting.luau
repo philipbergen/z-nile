@@ -15,6 +15,7 @@ export type Fact = {
 	lands: boolean, -- the raft was readied with `Lands: approved`
 	reworkOpen: boolean, -- a rework entry is still open
 	reworkSince: number?, -- N of the newest rework entry W<N> when it is later than the last approval row
+	preCode: boolean?, -- f0465: normal/risky tickets need approval before coding even with 0 guesses
 }
 
 export type Verdict = { state: "waits" | "clear" | "working", why: string }
@@ -37,7 +38,7 @@ function waiting.of(f: Fact): Verdict
 		local parts = if #f.changed > 0 then table.concat(f.changed, ", ") else "design"
 		return { state = "waits", why = `changed: {parts}` }
 	end
-	if f.approval == "none" and (f.guesses > 0 or f.lands) then
+	if f.approval == "none" and (f.guesses > 0 or f.lands or f.preCode == true) then
 		return { state = "waits", why = `no approval ({f.guesses} guesses)` }
 	end
 	return { state = "clear", why = "nothing to approve" }

@@ -215,6 +215,11 @@ func runLocalEngine(args []string, d deps, dir, lune string, argv []string) int 
 			return code
 		}
 	}
+	if len(args) > 0 && args[0] == "rework" && reworkNeedsTerminal(args[1:]) {
+		if code := checkReworkEnv(args[1:], d); code != 0 {
+			return code
+		}
+	}
 	if d.lowerCPU != nil {
 		lim := uint64(1800)
 		if v := envLookup(d.env, "ZN_ENGINE_CPU"); v != "" {
@@ -293,6 +298,50 @@ func checkApproveEnv(args []string, d deps) int {
 	}
 	if d.stdinIsTTY != nil && !d.stdinIsTTY() {
 		fmt.Fprintf(d.stderr, "%sapprove is refused without a terminal on stdin. Run %s yourself, in a terminal.\n", lead, hint)
+		return 1
+	}
+	return 0
+}
+
+func reworkNeedsTerminal(args []string) bool {
+	exempt := false
+	for i := 0; i < len(args); {
+		a := args[i]
+		switch a {
+		case "--lessons", "--help":
+			exempt = true
+			i++
+		case "--stage", "--guess", "--note", "--lesson", "--ask", "--into":
+			if i+1 >= len(args) {
+				return true
+			}
+			i += 2
+		default:
+			if strings.HasPrefix(a, "-") {
+				return true
+			}
+			i++
+		}
+	}
+	return !exempt
+}
+
+func checkReworkEnv(args []string, d deps) int {
+	lead := ""
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		lead = args[0] + ": "
+	}
+	hint := strings.TrimSpace("./zn rework " + strings.Join(args, " "))
+	if envLookup(d.env, "ZN_DISPATCH") != "" {
+		fmt.Fprintf(d.stderr, "%srework is refused while ZN_DISPATCH is set. Run %s yourself, in a terminal.\n", lead, hint)
+		return 1
+	}
+	if sess := envLookup(d.env, "ZN_APPROVE_SESSION"); sess != "" {
+		fmt.Fprintf(d.stderr, "%srework is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records a rework. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply %s in a terminal.\n", lead, sess)
+		return 1
+	}
+	if d.stdinIsTTY != nil && !d.stdinIsTTY() {
+		fmt.Fprintf(d.stderr, "%srework is refused without a terminal on stdin. Run %s yourself, in a terminal.\n", lead, hint)
 		return 1
 	}
 	return 0

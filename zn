@@ -218,6 +218,59 @@ if [[ ${1:-} == approve ]]; then
     fi
   fi
 fi
+# rework records only for the human, in a terminal; standalone --lessons and --help are exempt.
+# Fail-closed whitelist over arguments so flag-value spoofing (--note --lessons), unknown flags (-x --lessons)
+# and `-- --lessons` never bypass the terminal/env guards (f0465).
+if [[ ${1:-} == rework ]]; then
+  reading=0
+  rework_args=("${@:2}")
+  ri=0
+  while (( ri < ${#rework_args[@]} )); do
+    arg="${rework_args[$ri]}"
+    case "$arg" in
+    --lessons | --help)
+      reading=1
+      ri=$((ri + 1))
+      ;;
+    --stage | --guess | --note | --lesson | --ask | --into)
+      if (( ri + 1 >= ${#rework_args[@]} )); then
+        reading=0
+        break
+      fi
+      ri=$((ri + 2))
+      ;;
+    -*)
+      reading=0
+      break
+      ;;
+    *)
+      ri=$((ri + 1))
+      ;;
+    esac
+  done
+  if [[ $reading == 0 ]]; then
+    lead="${2:-}"
+    hint="./zn rework ${*:2}"
+    hint="${hint% }"
+    if [[ -z $lead || $lead == -* ]]; then
+      lead=""
+    else
+      lead="$lead: "
+    fi
+    if [[ -n ${ZN_DISPATCH:-} ]]; then
+      echo "${lead}rework is refused while ZN_DISPATCH is set. Run $hint yourself, in a terminal." >&2
+      exit 1
+    fi
+    if [[ -n ${ZN_APPROVE_SESSION:-} ]]; then
+      echo "${lead}rework is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records a rework. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply ${ZN_APPROVE_SESSION} in a terminal." >&2
+      exit 1
+    fi
+    if [[ ! -t 0 ]]; then
+      echo "${lead}rework is refused without a terminal on stdin. Run $hint yourself, in a terminal." >&2
+      exit 1
+    fi
+  fi
+fi
 # the engine's own CPU limit (c0191), ZN_ENGINE_CPU seconds (default 1800): what an engine command spends is its own
 # CPU, not its children's (the gate, git), and a loop in it ends in half an hour instead of never. It only lowers the
 # limit the caller has, so the spec runner's 1200 s stays what it asks for
