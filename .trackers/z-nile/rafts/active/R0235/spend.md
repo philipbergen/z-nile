@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | f0465 | feature |  | 6559 | 300 | 0.0 | 0 |
 
-**Total:** +6559 / -300 lines, 0.0 agent-minutes, 0 tokens over 330 records
-<!-- totals: added=6559 removed=300 minutes=0.0 records=330 tokens=0 -->
+**Total:** +6559 / -300 lines, 0.0 agent-minutes, 0 tokens over 375 records
+<!-- totals: added=6559 removed=300 minutes=0.0 records=375 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
