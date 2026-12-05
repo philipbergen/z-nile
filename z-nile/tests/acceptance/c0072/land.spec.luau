@@ -40,6 +40,27 @@ end
 local function tip(): string
 	return git(origin, { "rev-parse", "main" })
 end
+local function expectLandedFiles(before: string, id: string)
+	local doc = `.trackers/pickman/issues/{id}/{id}.md`
+	local spendPrefix = `.trackers/pickman/issues/{id}/spend.d/`
+	local names = git(origin, { "diff", "--name-only", before, "main" })
+	local sawDoc = false
+	for _, line in string.split(names, "\n") do
+		if line ~= "" then
+			if line == doc then
+				sawDoc = true
+			else
+				local rest = string.sub(line, #spendPrefix + 1)
+				local isSpend = string.sub(line, 1, #spendPrefix) == spendPrefix
+					and string.sub(line, -4) == ".tsv"
+					and #rest > 4
+					and string.find(rest, "/", 1, true) == nil
+				t.assert(isSpend, `unexpected landed file: {line}`)
+			end
+		end
+	end
+	t.expect(sawDoc).toBe(true)
+end
 local function write(path: string, text: string, exec: boolean?)
 	fs.writeDir(string.match(path, "^(.*)/[^/]+$") :: string)
 	fs.writeFile(path, text)
@@ -103,8 +124,7 @@ return t.spec("tracker land", function(it)
 			t.expect(git(origin, { "rev-parse", "main^" })).toBe(before)
 			t.expect(git(origin, { "rev-list", "--count", `{before}..main` })).toBe("1")
 			-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-			t.expect(git(origin, { "diff", "--name-only", before, "main" }))
-				.toBe(`.trackers/pickman/issues/{id}/{id}.md`)
+			expectLandedFiles(before, id)
 			t.expect(
 				has(
 					git(origin, { "show", `main:.trackers/pickman/issues/{id}/{id}.md` }),
@@ -155,8 +175,7 @@ return t.spec("tracker land", function(it)
 		t.expect(git(origin, { "rev-parse", "main^" })).toBe(before)
 		t.expect(git(origin, { "rev-list", "--count", "--merges", `{before}..main` })).toBe("0")
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(git(origin, { "diff", "--name-only", before, "main" }))
-			.toBe(`.trackers/pickman/issues/{id}/{id}.md`)
+		expectLandedFiles(before, id)
 	end)
 
 	it("land refuses a change outside the capture's issue documents, and pushes nothing", function()
