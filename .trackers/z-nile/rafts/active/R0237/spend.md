@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | f0507 | feature |  | 4463 | 208 | 0.0 | 0 |
 
-**Total:** +4463 / -208 lines, 0.0 agent-minutes, 0 tokens over 97 records
-<!-- totals: added=4463 removed=208 minutes=0.0 records=97 tokens=0 -->
+**Total:** +4463 / -208 lines, 0.0 agent-minutes, 0 tokens over 109 records
+<!-- totals: added=4463 removed=208 minutes=0.0 records=109 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
