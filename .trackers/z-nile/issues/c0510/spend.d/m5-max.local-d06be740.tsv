@@ -1,0 +1,5 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 16:19	c0510 ok	0	0	idea	17156	gemini-4-hydrogen-medium	7.736	1.450			
+2026-12-05 16:20	c0510 ok	0	0	idea-challenge	16577	gemini-4-neon-medium	18.892	1.460			
+2026-12-05 16:20	c0510 ok	0	0	idea	20249	gemini-4-hydrogen-medium	9.563	1.580			
+2026-12-05 16:20	capture	0	0	capture		gemini-4-neon-medium					tokens,ai
