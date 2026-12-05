@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | c0508 | chore |  | 14 | 1 | 0.0 | 0 |
 
-**Total:** +14 / -1 lines, 0.0 agent-minutes, 0 tokens over 7 records
-<!-- totals: added=14 removed=1 minutes=0.0 records=7 tokens=0 -->
+**Total:** +14 / -1 lines, 0.0 agent-minutes, 0 tokens over 20 records
+<!-- totals: added=14 removed=1 minutes=0.0 records=20 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
