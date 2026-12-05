@@ -67,3 +67,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-05 04:23	1 spec	0	0	test			12.795	2.230		12.795	tokens,ai
 2026-12-05 04:23	6 specs	0	0	test			2.866	3.450		2.866	tokens,ai
 2026-12-05 04:23	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-05 04:24	R0236: refresh trace.md for 2adca14c86	0	0	code-review							tokens,wall,cpu,ai
