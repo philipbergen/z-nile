@@ -3,18 +3,52 @@ package livecmd
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"znile/internal/host"
 	"znile/internal/live"
+	"znile/internal/setup"
 	"znile/internal/web"
 	"znile/internal/wire"
 )
+
+func TestMain(m *testing.M) {
+	home, err := os.MkdirTemp("", "zn-livecmd-home-")
+	if err == nil {
+		home, err = filepath.EvalSymlinks(home)
+	}
+	if err == nil {
+		err = os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = Test User\n\temail = test@example.invalid\n"), 0o644)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	var kept []string
+	for _, entry := range filepath.SplitList(os.Getenv("PATH")) {
+		clean := filepath.ToSlash(strings.TrimRight(entry, "/"))
+		if strings.HasSuffix(clean, "/z-nile/bin") || clean == "z-nile/bin" {
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	os.Setenv("PATH", strings.Join(kept, string(os.PathListSeparator)))
+	os.Setenv("HOME", home)
+	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	code := m.Run()
+	os.RemoveAll(home)
+	os.Exit(code)
+}
 
 func httpGet(t *testing.T, url string) (int, string) {
 	t.Helper()
@@ -130,5 +164,268 @@ func TestAppPagePrefersAppRoot(t *testing.T) {
 	want, _ := filepath.Abs(idx)
 	if got != want {
 		t.Fatalf("appPage = %q, want %q", got, want)
+	}
+}
+
+func TestOwnerAppTokenAndGuards(t *testing.T) {
+	yes := true
+	no := false
+	// 1. Non-TTY refuses with no token.
+	var out, errb bytes.Buffer
+	code := RunLive([]string{"app", "--owner"}, Options{
+		Stdout:    &out,
+		Stderr:    &errb,
+		StdinTTY:  &no,
+		StdoutTTY: &no,
+		Env:       []string{"PATH=/usr/bin:/bin"},
+	})
+	if code != ExitUsage || strings.Contains(out.String(), "#t=") || !strings.Contains(errb.String(), "interactive terminal") {
+		t.Fatalf("non-TTY --owner: code=%d out=%q err=%q", code, out.String(), errb.String())
+	}
+
+	// 2. Agent environment variable refuses even in TTY.
+	for _, envVar := range []string{"CLAUDECODE=1", "AI_AGENT=1", "ZN_DISPATCH=1", "ANTIGRAVITY_CONVERSATION_ID=abc"} {
+		out.Reset()
+		errb.Reset()
+		code = RunLive([]string{"app", "--owner"}, Options{
+			Stdout:    &out,
+			Stderr:    &errb,
+			StdinTTY:  &yes,
+			StdoutTTY: &yes,
+			Env:       []string{"PATH=/usr/bin:/bin", envVar},
+		})
+		if code != ExitUsage || strings.Contains(out.String(), "#t=") || !strings.Contains(errb.String(), "agent or dispatched session") {
+			t.Fatalf("%s --owner: code=%d out=%q err=%q", envVar, code, out.String(), errb.String())
+		}
+	}
+
+	// 3. Clean human TTY prints owner token hash URL when hitting live daemon, and supports --url-stderr.
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	appDir := filepath.Join(dir, "z-nile", "app")
+	if err := os.MkdirAll(appDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(appDir, "index.html"), []byte("<p>hi</p>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sockDir, err := os.MkdirTemp("", "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sockDir, _ = filepath.EvalSymlinks(sockDir)
+	t.Cleanup(func() { os.RemoveAll(sockDir) })
+	t.Chdir(sockDir)
+	sock := "l.sock"
+	if err := os.WriteFile(filepath.Join(dir, "socket"), []byte(sock), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	core := live.New(live.Config{})
+	a := &appd{ctx: ctx, core: core, dir: dir, root: dir, appRoot: dir, stderr: io.Discard}
+	srv := &wire.Server{
+		Core:       core,
+		Dir:        dir,
+		SockPath:   sock,
+		PID:        os.Getpid(),
+		Started:    time.Now(),
+		App:        a.ensure,
+		OwnerToken: a.ownerToken,
+		ExtraOpen:  a.open,
+	}
+	done := make(chan struct{})
+	go func() { srv.Serve(ctx, ln); close(done) }()
+	t.Cleanup(func() {
+		cancel()
+		ln.Close()
+		a.close()
+		<-done
+	})
+
+	out.Reset()
+	errb.Reset()
+	t.Setenv("ZN_LIVE_SOCKDIR", sockDir)
+	code = RunLive([]string{"app", "--owner", "--url-stderr", "--dir", dir}, Options{
+		AppRoot:   dir,
+		Stdout:    &out,
+		Stderr:    &errb,
+		StdinTTY:  &yes,
+		StdoutTTY: &yes,
+		Env:       []string{"PATH=/usr/bin:/bin", "ZN_LIVE_SOCKDIR=" + sockDir},
+	})
+	if code != 0 {
+		t.Fatalf("clean TTY --owner: code=%d out=%q err=%q", code, out.String(), errb.String())
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected empty stdout with --url-stderr, got %q", out.String())
+	}
+	if !strings.Contains(errb.String(), "#t=") {
+		t.Fatalf("expected #t= on stderr, got %q", errb.String())
+	}
+}
+
+func TestDaemonSetupBackendLoadAndSave(t *testing.T) {
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	root := filepath.Join(dir, "repo")
+	bareOrigin := filepath.Join(dir, "origin.git")
+	bareTracker := filepath.Join(dir, "tracker.git")
+	liveDir := filepath.Join(dir, "live")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(liveDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmdArgs := range [][]string{
+		{"init", "--bare", "-q", "-b", "main", bareOrigin},
+		{"init", "--bare", "-q", "-b", "main", bareTracker},
+		{"-C", root, "init", "-q", "-b", "main"},
+		{"-C", root, "remote", "add", "origin", "https://github.com/owner/demo-proj.git"},
+	} {
+		if out, err := exec.Command("git", cmdArgs...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", cmdArgs, err, out)
+		}
+	}
+	for _, cfg := range [][]string{
+		{"-C", root, "config", "user.name", "Test User"},
+		{"-C", root, "config", "user.email", "test@example.invalid"},
+	} {
+		if out, err := exec.Command("git", cfg...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", cfg, err, out)
+		}
+	}
+
+	b := daemonSetupBackend{
+		root:    root,
+		liveDir: liveDir,
+		lookup: func(id host.RemoteID) (host.Facts, error) {
+			return host.Facts{CanPush: true, Owned: true}, nil
+		},
+		lookPath: func(name string) (string, error) {
+			return "", os.ErrNotExist
+		},
+	}
+
+	st, err := b.Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if st.RecommendedMode != setup.ModeInRepo {
+		t.Fatalf("RecommendedMode = %q, want %q (ownsOrigin)", st.RecommendedMode, setup.ModeInRepo)
+	}
+
+	// Save ModeSeparate against a local bare tracker repo (exercises Lookup wiring in host.Init).
+	next, err := b.Save(setup.Update{
+		Mode:           setup.ModeSeparate,
+		Project:        "demo-proj",
+		TrackerAddress: bareTracker,
+		TestCommand:    "go test ./...",
+		Preset:         "claude",
+	})
+	if err != nil {
+		t.Fatalf("Save ModeSeparate: %v", err)
+	}
+	if next.Mode != setup.ModeSeparate || next.Project != "demo-proj" {
+		t.Fatalf("next = %+v", next)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".trackers", "settings.toml")); err != nil {
+		t.Fatalf("missing .trackers/settings.toml: %v", err)
+	}
+}
+
+func TestOpenURLOutsideCallBudgetAndBounded(t *testing.T) {
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	appDir := filepath.Join(dir, "z-nile", "app")
+	if err := os.MkdirAll(appDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(appDir, "index.html"), []byte("<p>hi</p>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sockDir, err := os.MkdirTemp("", "so")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sockDir, _ = filepath.EvalSymlinks(sockDir)
+	t.Cleanup(func() { os.RemoveAll(sockDir) })
+	t.Chdir(sockDir)
+	sock := "l.sock"
+	if err := os.WriteFile(filepath.Join(dir, "socket"), []byte(sock), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	core := live.New(live.Config{})
+	a := &appd{ctx: ctx, core: core, dir: dir, root: dir, appRoot: dir, stderr: io.Discard}
+	srv := &wire.Server{
+		Core:      core,
+		Dir:       dir,
+		SockPath:  sock,
+		PID:       os.Getpid(),
+		Started:   time.Now(),
+		App:       a.ensure,
+		ExtraOpen: a.open,
+	}
+	done := make(chan struct{})
+	go func() { srv.Serve(ctx, ln); close(done) }()
+	t.Cleanup(func() {
+		cancel()
+		ln.Close()
+		a.close()
+		<-done
+	})
+
+	binDir := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	tool := "xdg-open"
+	if runtime.GOOS == "darwin" {
+		tool = "open"
+	}
+	fakeOpen := filepath.Join(binDir, tool)
+	if err := os.WriteFile(fakeOpen, []byte("#!/bin/sh\nsleep 0.4\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Slow open (> ZN_LIVE_CALL_BUDGET) must not trigger os.Exit(ExitUnavailable).
+	t.Setenv("PATH", binDir+":/usr/bin:/bin")
+	t.Setenv("ZN_LIVE_CALL_BUDGET", "0.2")
+	t.Setenv("ZN_LIVE_SOCKDIR", sockDir)
+	var out, errb bytes.Buffer
+	code := RunLive([]string{"app", "--open", "--url-stderr", "--dir", dir}, Options{
+		AppRoot: dir,
+		Stdout:  &out,
+		Stderr:  &errb,
+		Env:     []string{"PATH=" + binDir + ":/usr/bin:/bin", "ZN_LIVE_SOCKDIR=" + sockDir},
+	})
+	if code != 0 {
+		t.Fatalf("RunLive app --open with slow browser: code=%d out=%q err=%q", code, out.String(), errb.String())
+	}
+	if !strings.Contains(errb.String(), "http://127.0.0.1:") {
+		t.Fatalf("expected URL on stderr, got %q", errb.String())
+	}
+
+	// 2. openURL itself is bounded by openURLTimeout and prints fallback without hanging.
+	if err := os.WriteFile(fakeOpen, []byte("#!/bin/sh\nsleep 5\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	origTimeout := openURLTimeout
+	openURLTimeout = 120 * time.Millisecond
+	t.Cleanup(func() { openURLTimeout = origTimeout })
+	errb.Reset()
+	start := time.Now()
+	openURL("http://127.0.0.1:45678/", &errb, []string{"PATH=" + binDir + ":/usr/bin:/bin"})
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("openURL took %v, expected bounded timeout", elapsed)
+	}
+	if !strings.Contains(errb.String(), "cannot open a browser; open http://127.0.0.1:45678/") {
+		t.Fatalf("expected fallback message, got %q", errb.String())
 	}
 }

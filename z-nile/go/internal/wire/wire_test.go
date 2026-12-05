@@ -298,3 +298,26 @@ func TestDialUsesTheLockToTellDeadFromStarting(t *testing.T) {
 		t.Fatalf("%d pauses, want 3", pauses)
 	}
 }
+
+func TestAppOwnerTokenInWire(t *testing.T) {
+	h := start(t, nil)
+	h.srv.App = func(int, string) (string, error) { return "127.0.0.1:45555", nil }
+	h.srv.OwnerToken = func() (string, error) { return strings.Repeat("ab", 32), nil }
+
+	resNoOwner, err := h.call(live.Request{Op: "app"})
+	if err != nil || !resNoOwner.Reply.OK() {
+		t.Fatalf("app no owner: %v %v", err, resNoOwner)
+	}
+	if got, _ := resNoOwner.Reply["url"].(string); got != "http://127.0.0.1:45555/" {
+		t.Fatalf("url without owner = %q", got)
+	}
+
+	resOwner, err := h.call(live.Request{Op: "app", Owner: true})
+	if err != nil || !resOwner.Reply.OK() {
+		t.Fatalf("app owner: %v %v", err, resOwner)
+	}
+	want := "http://127.0.0.1:45555/#t=" + strings.Repeat("ab", 32)
+	if got, _ := resOwner.Reply["url"].(string); got != want {
+		t.Fatalf("url with owner = %q, want %q", got, want)
+	}
+}

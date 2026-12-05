@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"znile/internal/live"
@@ -69,12 +70,30 @@ func timingFlags(o *optsState) []string {
 // client runs one op against the daemon and maps the answer to stdout and an exit code.
 func client(op, kind string, o *optsState, opts Options) int {
 	stdout, stderr := opts.out(), opts.err()
+	if op == "app" && o.owner {
+		if msg := checkOwnerEnv(opts); msg != "" {
+			fmt.Fprintf(stderr, "znlive app: %s\n", msg)
+			return ExitUsage
+		}
+	}
+	var timer *time.Timer
+	var callDone chan struct{}
+	var closeCallDone func()
 	if op != "wait" && !o.follow {
 		budget := callBudget()
-		timer := time.AfterFunc(budget, func() {
+		callDone = make(chan struct{})
+		var once sync.Once
+		closeCallDone = func() { once.Do(func() { close(callDone) }) }
+		timer = time.AfterFunc(budget, func() {
+			select {
+			case <-callDone:
+				return
+			default:
+			}
 			fmt.Fprintf(stderr, "znlive %s: no answer in %v: the live layer is unavailable (a stopped or stuck daemon)\n", op, budget)
 			os.Exit(ExitUnavailable)
 		})
+		defer closeCallDone()
 		defer timer.Stop()
 	}
 	dir, named, err := resolveDir(o)
@@ -131,6 +150,12 @@ func client(op, kind string, o *optsState, opts Options) int {
 		_, err := stdout.Write(line)
 		return err
 	})
+	if timer != nil {
+		timer.Stop()
+	}
+	if closeCallDone != nil {
+		closeCallDone()
+	}
 	if err != nil {
 		fmt.Fprintf(stderr, "znlive %s: %v. Repeat the op; every op can be repeated\n", op, err)
 		return ExitUnavailable
@@ -143,7 +168,14 @@ func client(op, kind string, o *optsState, opts Options) int {
 	}
 	if op == "app" {
 		url, _ := res.Reply["url"].(string)
-		fmt.Fprintln(stdout, url)
+		dest := stdout
+		if o.urlStderr {
+			dest = stderr
+		}
+		fmt.Fprintln(dest, url)
+		if o.open && url != "" {
+			openURL(url, stderr, opts.envList())
+		}
 		return ExitOK
 	}
 	for _, l := range res.Lines {
@@ -245,6 +277,40 @@ func checkUsage(r live.Request) string {
 		return need(r.Kind != "", "emit needs a kind: znlive emit <kind> [flags]")
 	case "app":
 		return need(r.Port >= 0 && r.Port <= 65535, "app needs --port between 0 and 65535")
+	}
+	return ""
+}
+
+var ownerForbiddenEnv = []string{
+	"CLAUDECODE",
+	"AI_AGENT",
+	"CLAUDE_CODE_SESSION_ID",
+	"CURSOR_AGENT",
+	"GROK_SESSION_ID",
+	"KIMI_SESSION_ID",
+	"KIMI_CODE_SESSION_ID",
+	"ANTIGRAVITY_AGENT",
+	"ANTIGRAVITY_CONVERSATION_ID",
+	"ZN_DISPATCH",
+	"ZN_APPROVE_SESSION",
+	"ZN_WORKER",
+}
+
+func checkOwnerEnv(opts Options) string {
+	if !opts.isStdinTTY() || !opts.isStdoutTTY() {
+		return "--owner requires an interactive terminal on stdin and stdout"
+	}
+	env := opts.envList()
+	for _, entry := range env {
+		k, v, ok := strings.Cut(entry, "=")
+		if !ok || v == "" {
+			continue
+		}
+		for _, bad := range ownerForbiddenEnv {
+			if k == bad {
+				return "--owner refused inside an agent or dispatched session (" + bad + " is set)"
+			}
+		}
 	}
 	return ""
 }

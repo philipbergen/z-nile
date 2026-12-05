@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -214,8 +215,9 @@ func locate(cwd string) (*Tracker, error) {
 
 // isInRepoTracker reports whether main is an in-repo z-nile repository storing its own unified .trackers/ directory
 // rather than a host repository holding an external .trackers clone. Fails closed on every check: .trackers must be a
-// real directory (not a symlink) without a .git entry, beside a real regular z-nile/engine/main.luau, and z-nile/projects.toml
-// must be tracked (when HEAD exists) or a regular file (when HEAD is unborn), with .trackers not indexed as a symlink.
+// real directory (not a symlink, not indexed as 120000) without a .git entry, and either (1) z-nile/engine/main.luau is
+// a real regular file with z-nile/projects.toml tracked (or regular when HEAD is unborn), or (2) z-nile/projects.toml,
+// .trackers/next, and z-nile/settings.toml are real regular files and z-nile/settings.toml declares mode = "in-repo".
 func isInRepoTracker(main string) bool {
 	trDir := filepath.Join(main, trackerFolder)
 	st, err := os.Lstat(trDir)
@@ -225,15 +227,10 @@ func isInRepoTracker(main string) bool {
 	if exists(filepath.Join(trDir, ".git")) {
 		return false
 	}
-	eng, err := os.Lstat(filepath.Join(main, "z-nile", "engine", "main.luau"))
-	if err != nil || eng.Mode()&fs.ModeSymlink != 0 || !eng.Mode().IsRegular() {
-		return false
-	}
 	r := readRepo(main)
-	if _, err := r.git("rev-parse", "--verify", "--quiet", "HEAD"); err == nil {
-		if _, err := r.git("ls-files", "--error-unmatch", "--", registryPath); err != nil {
-			return false
-		}
+	_, headErr := r.git("rev-parse", "--verify", "--quiet", "HEAD")
+	hasHead := headErr == nil
+	if hasHead {
 		if out, err := r.git("ls-files", "--stage", "--", trackerFolder); err == nil {
 			for _, line := range strings.Split(out, "\n") {
 				if strings.HasPrefix(line, "120000 ") && strings.HasSuffix(line, "\t"+trackerFolder) {
@@ -241,10 +238,55 @@ func isInRepoTracker(main string) bool {
 				}
 			}
 		}
-		return true
 	}
-	reg, err := os.Lstat(filepath.Join(main, registryPath))
-	return err == nil && reg.Mode()&fs.ModeSymlink == 0 && reg.Mode().IsRegular()
+	if isRegularNoSymlink(filepath.Join(main, "z-nile", "engine", "main.luau")) {
+		if hasHead {
+			if _, err := r.git("ls-files", "--error-unmatch", "--", registryPath); err == nil {
+				return true
+			}
+		} else if isRegularNoSymlink(filepath.Join(main, registryPath)) {
+			return true
+		}
+	}
+	zDir := filepath.Join(main, "z-nile")
+	zSt, err := os.Lstat(zDir)
+	if err != nil || zSt.Mode()&fs.ModeSymlink != 0 || !zSt.IsDir() {
+		return false
+	}
+	settingsPath := filepath.Join(main, "z-nile", "settings.toml")
+	if !isRegularNoSymlink(filepath.Join(main, registryPath)) ||
+		!isRegularNoSymlink(filepath.Join(trDir, "next")) ||
+		!isRegularNoSymlink(settingsPath) {
+		return false
+	}
+	b, ok := readRegularCapped(settingsPath, 64<<10)
+	if !ok {
+		return false
+	}
+	parsed, err := ParseSettings(string(b))
+	return err == nil && parsed.Mode == ModeInRepo
+}
+
+func isRegularNoSymlink(p string) bool {
+	st, err := os.Lstat(p)
+	return err == nil && st.Mode()&fs.ModeSymlink == 0 && st.Mode().IsRegular()
+}
+
+func readRegularCapped(p string, capBytes int64) ([]byte, bool) {
+	f, err := os.OpenFile(p, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() || st.Size() > capBytes {
+		return nil, false
+	}
+	b, err := io.ReadAll(io.LimitReader(f, capBytes+1))
+	if err != nil || int64(len(b)) > capBytes {
+		return nil, false
+	}
+	return b, true
 }
 
 // exists says a path exists, a link included (Lstat).

@@ -54,7 +54,7 @@ func TestInitWithNoAddressPrintsTheWalkthroughAndChangesNothing(t *testing.T) {
 
 func TestInitUsageErrors(t *testing.T) {
 	t.Parallel()
-	for _, args := range [][]string{{"init", "a", "b"}, {"init", "--nope"}, {"init", "--fork"}, {"init", "--upstream"}} {
+	for _, args := range [][]string{{"init", "a", "b"}, {"init", "--models", "https://example.invalid/t.git"}, {"init", "--nope"}, {"init", "--fork"}, {"init", "--upstream"}} {
 		f := newFake(t, true)
 		f.d.cwd = func() (string, error) { return resolved(t), nil }
 		if code := run(args, f.d); code != exitUsage {
@@ -354,5 +354,134 @@ func TestInitProjectOption(t *testing.T) {
 	h := newFake(t, true)
 	if code := run([]string{"init", "--project"}, h.d); code != exitUsage {
 		t.Errorf("a bare --project: exit %d", code)
+	}
+}
+
+// TestInitModels verifies TTY/dispatch guards and model configurator writes via `zn init --models`.
+func TestInitModels(t *testing.T) {
+	t.Parallel()
+	// 1. Non-TTY refuses with exit 2 mentioning terminal.
+	f := newFake(t, true)
+	f.d.stdinIsTTY = func() bool { return false }
+	f.d.stdoutIsTTY = func() bool { return false }
+	if code := run([]string{"init", "--models"}, f.d); code != exitUsage || !strings.Contains(f.errOut.String(), "terminal") {
+		t.Fatalf("non-TTY: code=%d stderr=%q", code, f.errOut.String())
+	}
+
+	// 2. ZN_DISPATCH refuses even in TTY with exit 2.
+	g := newFake(t, true)
+	g.d.stdinIsTTY = func() bool { return true }
+	g.d.stdoutIsTTY = func() bool { return true }
+	g.d.env = append(append([]string(nil), g.d.env...), "ZN_DISPATCH=1")
+	if code := run([]string{"init", "--models"}, g.d); code != exitUsage || !strings.Contains(strings.ToLower(g.errOut.String()), "dispatch") {
+		t.Fatalf("dispatched: code=%d stderr=%q", code, g.errOut.String())
+	}
+
+	// 3. TTY with fake agy writes .models.toml.
+	dir := resolved(t)
+	if out, err := exec.Command("git", "-C", dir, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	binDir := filepath.Join(dir, "fakebin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	agy := filepath.Join(binDir, "agy")
+	if err := os.WriteFile(agy, []byte("#!/bin/sh\necho 'gemini-4-hydrogen-high  Gemini 4 Hydrogen High'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h := newFake(t, true)
+	h.d.cwd = func() (string, error) { return dir, nil }
+	h.d.stdinIsTTY = func() bool { return true }
+	h.d.stdoutIsTTY = func() bool { return true }
+	h.d.stdin = strings.NewReader("\n\n")
+	h.d.env = []string{
+		"HOME=" + dir,
+		"XDG_DATA_HOME=" + filepath.Join(dir, "xdg"),
+		"ZN_LIVE_DIR=" + filepath.Join(dir, ".cache", "live"),
+		"PATH=" + binDir + ":/usr/bin:/bin",
+	}
+	if code := run([]string{"init", "--models"}, h.d); code != 0 {
+		t.Fatalf("tty init --models: code=%d stdout=%s stderr=%s", code, h.out.String(), h.errOut.String())
+	}
+	if strings.Contains(h.out.String(), "model scan failed") {
+		t.Fatalf("model scan failed unexpectedly:\n%s", h.out.String())
+	}
+	data, err := os.ReadFile(filepath.Join(dir, ".models.toml"))
+	if err != nil || !strings.Contains(string(data), "gemini-4-hydrogen-high") {
+		t.Fatalf("models.toml=%q err=%v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".trackers")); !os.IsNotExist(err) {
+		t.Fatalf("init --models should not initialize .trackers: err=%v", err)
+	}
+
+	// 4. Re-run after adding a new model marks it [NEW] and scans via envCLIRunner without error.
+	if err := os.WriteFile(agy, []byte("#!/bin/sh\necho 'gemini-4-hydrogen-high  Gemini 4 Hydrogen High'\necho 'gemini-4-xenon-high  Gemini 4 Xenon High'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h2 := newFake(t, true)
+	h2.d.cwd = h.d.cwd
+	h2.d.stdinIsTTY = h.d.stdinIsTTY
+	h2.d.stdoutIsTTY = h.d.stdoutIsTTY
+	h2.d.stdin = strings.NewReader("\n")
+	h2.d.env = h.d.env
+	if code := run([]string{"init", "--models"}, h2.d); code != 0 {
+		t.Fatalf("rerun init --models: code=%d stdout=%s stderr=%s", code, h2.out.String(), h2.errOut.String())
+	}
+	if !strings.Contains(h2.out.String(), "gemini-4-xenon-high [NEW]") {
+		t.Fatalf("expected gemini-4-xenon-high [NEW] in rerun output:\n%s", h2.out.String())
+	}
+}
+
+// TestInitRerun verifies interactive `zn init` saves settings and a second run with empty defaults writes nothing.
+func TestInitRerun(t *testing.T) {
+	t.Parallel()
+	dir := resolved(t)
+	if out, err := exec.Command("git", "-C", dir, "init", "-q", "-b", "main").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.invalid/demo\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f1 := newFake(t, true)
+	f1.d.cwd = func() (string, error) { return dir, nil }
+	f1.d.stdinIsTTY = func() bool { return true }
+	f1.d.stdoutIsTTY = func() bool { return true }
+	// Mode: in-repo, Project: default, Ignore: default, Models: default, Test command: custom, Webhook: none.
+	f1.d.stdin = strings.NewReader("in-repo\n\n\n\ngo test -v ./...\n\n")
+	f1.d.env = []string{
+		"HOME=" + dir,
+		"XDG_DATA_HOME=" + filepath.Join(dir, "xdg"),
+		"ZN_LIVE_DIR=" + filepath.Join(dir, ".cache", "live"),
+		"PATH=/usr/bin:/bin",
+	}
+	if code := run([]string{"init"}, f1.d); code != 0 {
+		t.Fatalf("first init: code=%d stdout=%s stderr=%s", code, f1.out.String(), f1.errOut.String())
+	}
+	settingsPath := filepath.Join(dir, "z-nile", "settings.toml")
+	raw, err := os.ReadFile(settingsPath)
+	if err != nil || !strings.Contains(string(raw), "go test -v ./...") {
+		t.Fatalf("settings.toml=%q err=%v", raw, err)
+	}
+	past := time.Unix(1700000000, 0)
+	if err := os.Chtimes(settingsPath, past, past); err != nil {
+		t.Fatal(err)
+	}
+
+	f2 := newFake(t, true)
+	f2.d.cwd = func() (string, error) { return dir, nil }
+	f2.d.stdinIsTTY = func() bool { return true }
+	f2.d.stdoutIsTTY = func() bool { return true }
+	f2.d.stdin = strings.NewReader("\n\n\n\n\n\n")
+	f2.d.env = f1.d.env
+	if code := run([]string{"init"}, f2.d); code != 0 {
+		t.Fatalf("second init: code=%d stdout=%s stderr=%s", code, f2.out.String(), f2.errOut.String())
+	}
+	if !strings.Contains(f2.out.String(), "nothing changed") || !strings.Contains(f2.out.String(), "go test -v ./...") {
+		t.Fatalf("expected prior default & nothing changed in %q", f2.out.String())
+	}
+	st, err := os.Stat(settingsPath)
+	if err != nil || !st.ModTime().Equal(past) {
+		t.Fatalf("expected settings.toml untouched, mtime=%v (want %v)", st.ModTime(), past)
 	}
 }

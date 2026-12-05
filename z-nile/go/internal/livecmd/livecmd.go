@@ -2,7 +2,7 @@
 package livecmd
 
 import (
-	"bytes"
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -21,6 +21,30 @@ type Options struct {
 	ServePrefix []string
 	Stdout      io.Writer
 	Stderr      io.Writer
+	StdinTTY    *bool
+	StdoutTTY   *bool
+	Env         []string
+}
+
+func (o Options) isStdinTTY() bool {
+	if o.StdinTTY != nil {
+		return *o.StdinTTY
+	}
+	return isTerminal(int(os.Stdin.Fd()))
+}
+
+func (o Options) isStdoutTTY() bool {
+	if o.StdoutTTY != nil {
+		return *o.StdoutTTY
+	}
+	return isTerminal(int(os.Stdout.Fd()))
+}
+
+func (o Options) envList() []string {
+	if o.Env != nil {
+		return o.Env
+	}
+	return os.Environ()
 }
 
 func (o Options) out() io.Writer {
@@ -115,39 +139,25 @@ func RunLive(args []string, opts Options) int {
 	return ExitUsage
 }
 
-// RunApp executes `app [--open] [flags]`, starting the daemon if needed, printing its URL, and opening the browser on `--open`.
+// RunApp executes `app [--open] [--owner] [--url-stderr] [flags]`, starting the daemon if needed, printing its URL, and opening the browser on `--open`.
 func RunApp(args []string, opts Options) int {
-	openBrowser := false
-	filtered := make([]string, 0, len(args))
-	for _, a := range args {
-		if a == "--open" {
-			openBrowser = true
-		} else {
-			filtered = append(filtered, a)
-		}
-	}
-	var capOut bytes.Buffer
-	callOpts := opts
-	callOpts.Stdout = &capOut
-	code := RunLive(append([]string{"app"}, filtered...), callOpts)
-	if capOut.Len() > 0 {
-		opts.out().Write(capOut.Bytes())
-	}
-	if code == ExitOK && openBrowser {
-		url := strings.TrimSpace(capOut.String())
-		if url != "" {
-			openURL(url, opts.err())
-		}
-	}
-	return code
+	return RunLive(append([]string{"app"}, args...), opts)
 }
 
-func openURL(url string, stderr io.Writer) {
+var openURLTimeout = 5 * time.Second
+
+func openURL(url string, stderr io.Writer, env []string) {
+	ctx, cancel := context.WithTimeout(context.Background(), openURLTimeout)
+	defer cancel()
+	var cmd *exec.Cmd
 	if runtime.GOOS == "darwin" {
-		_ = exec.Command("open", url).Run()
-		return
+		cmd = exec.CommandContext(ctx, "open", url)
+	} else {
+		cmd = exec.CommandContext(ctx, "xdg-open", url)
 	}
-	if err := exec.Command("xdg-open", url).Run(); err != nil {
+	cmd.WaitDelay = 300 * time.Millisecond
+	cmd.Env = env
+	if err := cmd.Run(); err != nil {
 		fmt.Fprintf(stderr, "cannot open a browser; open %s\n", url)
 	}
 }

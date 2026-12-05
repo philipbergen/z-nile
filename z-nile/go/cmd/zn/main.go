@@ -39,6 +39,7 @@ type deps struct {
 	embedded          func() (payload.Payload, bool)
 	exec              func(path string, argv, env []string) error
 	env               []string
+	stdin             io.Reader
 	stdout            io.Writer
 	stderr            io.Writer
 	cwd               func() (string, error)                                                       // the folder zn init is run in
@@ -49,6 +50,8 @@ type deps struct {
 	executable        func() (string, error)
 	sysBinPath        string
 	stdinIsTTY        func() bool
+	stdoutIsTTY       func() bool
+	runApp            func(args []string, opts livecmd.Options) int
 	lowerCPU          func(uint64)
 	originZnileCommit func(top string) string
 	statOwner         func(path string) (bool, int)
@@ -59,19 +62,21 @@ type deps struct {
 func main() {
 	host.Prompts = terminalOf(os.Stdin) >= 0 // zn's own git may ask for a login only where the engine may
 	os.Exit(run(os.Args[1:], deps{
-		embedded:   payload.Embedded,
-		exec:       syscall.Exec,
-		env:        os.Environ(),
-		stdout:     os.Stdout,
-		stderr:     os.Stderr,
-		cwd:        osCwd,
-		chdir:      os.Chdir,
-		lookup:     ghLookup(runGH),
-		child:      runChild,
-		getuid:     os.Getuid,
-		executable: os.Executable,
-		stdinIsTTY: func() bool { return terminalOf(os.Stdin) >= 0 },
-		lowerCPU:   lowerCPULimit,
+		embedded:    payload.Embedded,
+		exec:        syscall.Exec,
+		env:         os.Environ(),
+		stdin:       os.Stdin,
+		stdout:      os.Stdout,
+		stderr:      os.Stderr,
+		cwd:         osCwd,
+		chdir:       os.Chdir,
+		lookup:      ghLookup(runGH),
+		child:       runChild,
+		getuid:      os.Getuid,
+		executable:  os.Executable,
+		stdinIsTTY:  func() bool { return terminalOf(os.Stdin) >= 0 },
+		stdoutIsTTY: func() bool { return terminalOf(os.Stdout) >= 0 },
+		lowerCPU:    lowerCPULimit,
 	}))
 }
 
@@ -153,29 +158,17 @@ func run(args []string, d deps) int {
 		return runBoundedCmd(args[1:], d, dir)
 	}
 	if len(args) > 0 && args[0] == "live" {
-		return livecmd.RunLive(args[1:], livecmd.Options{
-			Version:     versionLabel(),
-			AppRoot:     p.AppRoot(dir),
-			ServePrefix: []string{"live"},
-			Stdout:      d.stdout,
-			Stderr:      d.stderr,
-		})
+		return livecmd.RunLive(args[1:], liveOpts(d, p.AppRoot(dir)))
 	}
 	if len(args) > 0 && args[0] == "app" {
-		return livecmd.RunApp(args[1:], livecmd.Options{
-			Version:     versionLabel(),
-			AppRoot:     p.AppRoot(dir),
-			ServePrefix: []string{"live"},
-			Stdout:      d.stdout,
-			Stderr:      d.stderr,
-		})
+		return livecmd.RunApp(args[1:], liveOpts(d, p.AppRoot(dir)))
 	}
 	lune := filepath.Join(dir, "bin", "lune")
 	argv := append([]string{lune, "run", filepath.Join(dir, "z-nile", "engine", "main"), "--"}, args...)
 	if tracker != nil {
 		return runInTracker(d, tracker, dir, lune, argv)
 	}
-	return runLocalEngine(args, d, dir, lune, argv)
+	return runLocalEngine(args, d, dir, p.AppRoot(dir), lune, argv)
 }
 
 func runBoundedCmd(args []string, d deps, dir string) int {
@@ -209,7 +202,7 @@ func runBoundedCmd(args []string, d deps, dir string) int {
 	return 0
 }
 
-func runLocalEngine(args []string, d deps, dir, lune string, argv []string) int {
+func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []string) int {
 	if len(args) > 0 && args[0] == "approve" && approveNeedsTerminal(args[1:]) {
 		if code := checkApproveEnv(args[1:], d); code != 0 {
 			return code
@@ -225,6 +218,20 @@ func runLocalEngine(args []string, d deps, dir, lune string, argv []string) int 
 		d.lowerCPU(lim)
 	}
 	env := appendRokitBin(withLuneFirst(d.env, filepath.Join(dir, "bin")), d.env)
+	if len(args) > 0 && args[0] == "work" {
+		if appArgs, wantUI, liveOff := workUIAppArgs(args[1:], d); wantUI {
+			if liveOff {
+				fmt.Fprintln(d.stderr, "zn work --ui: live UI disabled (ZN_LIVE=off)")
+			} else {
+				fn := d.runApp
+				if fn == nil {
+					fn = livecmd.RunApp
+				}
+				_ = fn(appArgs, liveOpts(d, appRoot))
+			}
+			env = withEnv(env, map[string]string{"ZN_WORK_UI_OPENED": "1"})
+		}
+	}
 	var top string
 	needsRepo := len(args) > 0 && args[0] != "--help" && args[0] != "-h" && args[0] != "help"
 	if needsRepo && d.cwd != nil {
@@ -296,6 +303,83 @@ func checkApproveEnv(args []string, d deps) int {
 		return 1
 	}
 	return 0
+}
+
+func liveOpts(d deps, appRoot string) livecmd.Options {
+	opts := livecmd.Options{
+		Version:     versionLabel(),
+		AppRoot:     appRoot,
+		ServePrefix: []string{"live"},
+		Stdout:      d.stdout,
+		Stderr:      d.stderr,
+		Env:         d.env,
+	}
+	if d.stdinIsTTY != nil {
+		v := d.stdinIsTTY()
+		opts.StdinTTY = &v
+	}
+	if d.stdoutIsTTY != nil {
+		v := d.stdoutIsTTY()
+		opts.StdoutTTY = &v
+	}
+	return opts
+}
+
+var workOwnerForbiddenEnv = []string{
+	"CLAUDECODE",
+	"AI_AGENT",
+	"CLAUDE_CODE_SESSION_ID",
+	"CURSOR_AGENT",
+	"GROK_SESSION_ID",
+	"KIMI_SESSION_ID",
+	"KIMI_CODE_SESSION_ID",
+	"ANTIGRAVITY_AGENT",
+	"ANTIGRAVITY_CONVERSATION_ID",
+	"ZN_DISPATCH",
+	"ZN_APPROVE_SESSION",
+	"ZN_WORKER",
+}
+
+func workUIAppArgs(rest []string, d deps) (appArgs []string, wantUI, liveOff bool) {
+	var pos []string
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		switch a {
+		case "--ui":
+			wantUI = true
+		default:
+			if strings.HasPrefix(a, "-") {
+				return nil, false, false
+			}
+			pos = append(pos, a)
+		}
+	}
+	if !wantUI || len(pos) > 1 {
+		return nil, false, false
+	}
+	if len(pos) == 1 {
+		switch pos[0] {
+		case "next", "queue", "status", "graph":
+			return nil, false, false
+		}
+	}
+	if envLookup(d.env, "ZN_LIVE") == "off" {
+		return nil, true, true
+	}
+	appArgs = []string{"--open", "--url-stderr"}
+	clean := d.stdinIsTTY != nil && d.stdinIsTTY() && d.stdoutIsTTY != nil && d.stdoutIsTTY()
+	if clean {
+		for _, k := range workOwnerForbiddenEnv {
+			if envLookup(d.env, k) != "" {
+				clean = false
+				break
+			}
+		}
+	}
+	if clean {
+		appArgs = append(appArgs, "--owner")
+	}
+	return appArgs, true, false
 }
 
 func lowerCPULimit(limit uint64) {

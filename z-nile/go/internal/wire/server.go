@@ -39,6 +39,8 @@ type Server struct {
 	Shutdown func()
 	// App starts serving the app on a TCP port (0: any) from the page file, or returns the address it already serves on.
 	App func(port int, page string) (addr string, err error)
+	// OwnerToken mints or returns the session's in-memory owner setup token for `zn app --owner`.
+	OwnerToken func() (string, error)
 	// ExtraOpen counts open connections of other kinds (the app's), so they keep the daemon from idling out.
 	ExtraOpen func() int
 
@@ -217,7 +219,20 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 			s.refuse(c, "http", err.Error())
 			return
 		}
-		send(c, live.Reply{"ok": true, "seq": s.Core.Seq(), "addr": addr, "url": "http://" + addr + "/"})
+		url := "http://" + addr + "/"
+		if r.Owner {
+			if s.OwnerToken == nil {
+				s.refuse(c, "http", "this daemon cannot mint owner tokens")
+				return
+			}
+			tok, err := s.OwnerToken()
+			if err != nil {
+				s.refuse(c, "http", err.Error())
+				return
+			}
+			url += "#t=" + tok
+		}
+		send(c, live.Reply{"ok": true, "seq": s.Core.Seq(), "addr": addr, "url": url})
 	case "shutdown":
 		_ = send(c, live.Reply{"ok": true, "seq": s.Core.Seq()}) // shut down even if nobody hears the answer
 		if s.Shutdown != nil {

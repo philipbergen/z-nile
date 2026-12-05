@@ -1,6 +1,8 @@
 package host
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -19,6 +21,15 @@ type InitOptions struct {
 	Overrides Overrides // --fork and --upstream: overrides only, init asks nothing about remotes
 	Project   string    // --project: the project's name in the tracker, when it cannot be taken from the upstream's name
 	Lookup    Lookup    // what GitHub says about the host's remotes; injected, this package never reaches the network
+}
+
+// InitLocalOptions configures `zn init` local-only mode with a bare repository under XDG_DATA_HOME.
+type InitLocalOptions struct {
+	Root        string
+	Project     string
+	Gitignore   bool
+	Overrides   Overrides
+	XDGDataHome string
 }
 
 // zn's three folders in the host, in the order they are listed in an ignore file.
@@ -185,6 +196,272 @@ func Init(o InitOptions) ([]string, error) {
 		steps = append(steps, note)
 	}
 	return steps, nil
+}
+
+// DeriveProjectName computes a valid project name from a repository name or directory path.
+func DeriveProjectName(raw string) (string, error) {
+	return projectName(raw)
+}
+
+// ValidateProjectName checks whether a project name conforms to z-nile's registry grammar.
+func ValidateProjectName(name string) error {
+	return checkProjectName(name)
+}
+
+// EnsureIgnoreLines adds lines to .gitignore or .git/info/exclude inside root and returns the lines added.
+func EnsureIgnoreLines(root string, gitignore bool, lines []string) ([]string, error) {
+	if err := CheckHost(root); err != nil {
+		return nil, err
+	}
+	realRoot, err := resolve(root)
+	if err != nil {
+		return nil, err
+	}
+	h := hideFile{root: realRoot, gitignore: gitignore, lines: lines}
+	if err := h.check(); err != nil {
+		return nil, err
+	}
+	return h.apply()
+}
+
+// InitLocal creates a local bare tracker repository under XDG_DATA_HOME and initializes <Root>/.trackers from it.
+func InitLocal(o InitLocalOptions) ([]string, error) {
+	var steps []string
+	if err := CheckHost(o.Root); err != nil {
+		return nil, err
+	}
+	root, err := resolve(o.Root)
+	if err != nil {
+		return nil, err
+	}
+	hostRepo, err := Open(root, root, filepath.Join(root, ".cache", "nohooks"))
+	if err != nil {
+		return nil, err
+	}
+	project := o.Project
+	if project != "" {
+		if err := checkProjectName(project); err != nil {
+			return nil, fmt.Errorf("host: --project: %w", err)
+		}
+	} else {
+		project, err = localProjectName(hostRepo, root, o.Overrides)
+		if err != nil {
+			return nil, fmt.Errorf("host: %w (name the project with --project <name>)", err)
+		}
+	}
+	xdg := o.XDGDataHome
+	if xdg == "" {
+		xdg = os.Getenv("XDG_DATA_HOME")
+	}
+	if xdg == "" {
+		home, herr := os.UserHomeDir()
+		if herr != nil || home == "" {
+			return nil, errors.New("host: cannot determine home directory for local tracker")
+		}
+		xdg = filepath.Join(home, ".local", "share")
+	}
+	sum := sha256.Sum256([]byte(root))
+	hash12 := hex.EncodeToString(sum[:])[:12]
+	bareDir := filepath.Join(xdg, "zn", "trackers", project+"-"+hash12+".git")
+	if err := os.MkdirAll(filepath.Dir(bareDir), 0o700); err != nil {
+		return nil, err
+	}
+	bareAbs, err := resolve(bareDir)
+	if err != nil {
+		return nil, err
+	}
+	bareCreated := false
+	if _, err := os.Lstat(bareAbs); errors.Is(err, fs.ErrNotExist) {
+		if err := os.Mkdir(bareAbs, 0o700); err != nil {
+			return nil, err
+		}
+		bareCreated = true
+		bareRepo := &Repo{dir: bareAbs, reads: withoutRootPath(readEnv(os.Environ(), filepath.Dir(bareAbs)), bareAbs)}
+		if _, err := bareRepo.exec(bareRepo.reads, []string{"init", "-q", "--bare", "-b", "main"}); err != nil {
+			os.RemoveAll(bareAbs)
+			return nil, err
+		}
+		steps = append(steps, "created local bare tracker at "+bareAbs)
+	}
+	bareID, err := ParseRemote(bareAbs)
+	if err != nil {
+		return steps, err
+	}
+	trackerDir := filepath.Join(root, ".trackers")
+	var tr *Repo
+	hasTracker, err := checkTrackerFolder(trackerDir, bareID, &tr)
+	if err != nil {
+		return steps, err
+	}
+	hide := hideFile{root: root, gitignore: o.Gitignore}
+	if err := hide.check(); err != nil {
+		return steps, err
+	}
+	created := false
+	fail := func(err error) ([]string, error) {
+		if created {
+			os.RemoveAll(trackerDir)
+		}
+		if bareCreated && !hasTracker {
+			os.RemoveAll(bareAbs)
+		}
+		return steps, err
+	}
+	if !hasTracker {
+		if err := os.Mkdir(trackerDir, 0o755); err != nil {
+			return steps, errors.New("host: .trackers appeared while zn init was running: zn left it alone")
+		}
+		created = true
+		if err := cloneTracker(hostRepo, bareAbs, trackerDir); err != nil {
+			return fail(err)
+		}
+		steps = append(steps, "cloned the tracker to .trackers")
+		if tr, err = openTracker(trackerDir); err != nil {
+			return fail(err)
+		}
+		if err := verifyOrigin(tr, bareID); err != nil {
+			return fail(err)
+		}
+	}
+	history, err := trackerHasHistory(tr)
+	if err != nil {
+		return fail(err)
+	}
+	if history {
+		if staged, err := tr.readGit("ls-files"); err != nil {
+			return fail(err)
+		} else if strings.TrimSpace(staged) == "" {
+			if err := tr.checkAttributes("refs/remotes/origin/main"); err != nil {
+				return fail(fmt.Errorf("host: the tracker repository cannot be checked out: %w", err))
+			}
+			if err := tr.checkoutMain(); err != nil {
+				return fail(err)
+			}
+			steps = append(steps, "checked out main in .trackers")
+		}
+	}
+	added, err := hide.apply()
+	if err != nil {
+		return steps, err
+	}
+	if len(added) > 0 {
+		if o.Gitignore {
+			steps = append(steps, "added "+strings.Join(added, ", ")+" to the host's .gitignore (the file changed in your working tree and is not committed: commit it yourself)")
+		} else {
+			steps = append(steps, "added "+strings.Join(added, ", ")+" to .git/info/exclude (this clone only: nothing tracked changes)")
+		}
+	}
+	if err := hide.verifyIgnored(hostRepo); err != nil {
+		return steps, err
+	}
+	if !history {
+		if _, err := tr.readGit("rev-parse", "--verify", "-q", "refs/heads/main"); err != nil {
+			if err := initialiseTracker(tr, project); err != nil {
+				return steps, err
+			}
+			steps = append(steps, "initialised the empty tracker for "+project+": README.md, .gitignore, z-nile/projects.toml and .trackers/"+project+"/, committed on main")
+		}
+		if _, err := tr.write("push", "--receive-pack=git-receive-pack", "-u", "origin", "refs/heads/main:refs/heads/main"); err != nil {
+			return steps, fmt.Errorf("host: pushing main to the tracker failed: %w", err)
+		}
+		steps = append(steps, "pushed main to the tracker")
+	}
+	return steps, nil
+}
+
+func localProjectName(hostRepo *Repo, root string, overrides Overrides) (string, error) {
+	remotes, err := hostRepo.Remotes()
+	if err == nil && len(remotes) > 0 {
+		if overrides.Upstream != "" {
+			for _, rm := range remotes {
+				if rm.Name == overrides.Upstream && rm.Err == nil && rm.NoIdentity == nil {
+					if name, perr := projectName(rm.Fetch.Repo); perr == nil {
+						return name, nil
+					}
+				}
+			}
+		}
+		for _, want := range []string{"upstream", "origin"} {
+			for _, rm := range remotes {
+				if rm.Name == want && rm.Err == nil && rm.NoIdentity == nil {
+					if name, perr := projectName(rm.Fetch.Repo); perr == nil {
+						return name, nil
+					}
+				}
+			}
+		}
+		for _, rm := range remotes {
+			if rm.Err == nil && rm.NoIdentity == nil {
+				if name, perr := projectName(rm.Fetch.Repo); perr == nil {
+					return name, nil
+				}
+			}
+		}
+	}
+	return projectName(filepath.Base(root))
+}
+
+// CommitAndPushSettings writes settings.toml inside an external tracker checkout, commits it, and pushes to origin/main.
+func CommitAndPushSettings(trackerDir, project, content string) error {
+	if _, err := ParseSettings(content); err != nil {
+		return err
+	}
+	realDir, err := resolve(trackerDir)
+	if err != nil {
+		return err
+	}
+	tr, err := openTracker(realDir)
+	if err != nil {
+		return err
+	}
+	if err := tr.checkLocalConfig(); err != nil {
+		return err
+	}
+	settingsPath := filepath.Join(realDir, "settings.toml")
+	if st, err := os.Lstat(settingsPath); err == nil {
+		if st.Mode()&fs.ModeSymlink != 0 || !st.Mode().IsRegular() {
+			return fmt.Errorf("host: %s is a symbolic link or not a regular file", settingsPath)
+		}
+		if cur, err := os.ReadFile(settingsPath); err == nil && string(cur) == content {
+			if status, err := tr.git("status", "--porcelain=v1", "--", "settings.toml"); err == nil && strings.TrimSpace(status) == "" {
+				return nil
+			}
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	tmp, err := os.CreateTemp(realDir, ".settings-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	_, werr := tmp.WriteString(content)
+	cerr := tmp.Close()
+	if err := errors.Join(werr, cerr, os.Chmod(tmpName, 0o644)); err != nil {
+		os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, settingsPath); err != nil {
+		os.Remove(tmpName)
+		return err
+	}
+	if _, err := tr.write("add", "--", "settings.toml"); err != nil {
+		return err
+	}
+	if st, err := tr.git("status", "--porcelain=v1", "--", "settings.toml"); err == nil && strings.TrimSpace(st) == "" {
+		return nil
+	}
+	msg := "Configure z-nile settings"
+	if project != "" {
+		msg += " for " + project
+	}
+	if _, err := tr.write("commit", "-q", "-m", msg); err != nil {
+		return fmt.Errorf("host: committing settings.toml failed: %w", err)
+	}
+	if _, err := tr.write("push", "--receive-pack=git-receive-pack", "-u", "origin", "refs/heads/main:refs/heads/main"); err != nil {
+		return fmt.Errorf("host: pushing settings.toml to the tracker failed: %w", err)
+	}
+	return nil
 }
 
 // beforeClone is a test seam called between the checks and the creation of .tracker.

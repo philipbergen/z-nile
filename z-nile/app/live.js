@@ -704,6 +704,7 @@
       const name = a.name + (a.kind === "queue" ? " queue entry" : "");
       let res;
       if (a.on && a.isDetail) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
+      else if (a.on && a.isSetup && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
       else if (a.on && a.isThemes && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
       else if (a.on && a.isApprovals && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
       else if (!a.on || !a.isWorkers || a.kind === "queue") res = { cls: "", dot: false, text: name + ": simulated" };
@@ -1128,10 +1129,175 @@
       }
       return out;
     }
+    const SETUP_MODES = [
+      ["in-repo", "In-repo", "Keep .trackers inside this repository (recommended when you own origin)."],
+      ["separate", "Separate", "Clone an external empty tracker repository into .trackers."],
+      ["local", "Local", "Store a private bare tracker in your user data directory."],
+    ];
+    const EFFORT_WORDS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+    const REVIEW_PAIRS = [["idea", "idea-challenge"], ["design", "design-review"], ["raft", "raft-review"], ["code", "final-review"]];
+    function splitModelFamily(id, explicitEffort) {
+      let s = String(id || "").trim().toLowerCase();
+      if (s.endsWith("-fast") && s.length > 5) s = s.slice(0, -5);
+      let family = "";
+      let effort = "";
+      for (const w of EFFORT_WORDS) {
+        const suf = "-" + w;
+        if (s.length > suf.length && s.endsWith(suf)) {
+          family = s.slice(0, -suf.length);
+          effort = w;
+          break;
+        }
+      }
+      if (!family) family = s;
+      const exp = String(explicitEffort || "").trim().toLowerCase();
+      if (exp) effort = exp;
+      const isXHigh = effort === "xhigh" || String(id || "").toLowerCase().includes("-xhigh");
+      return { family, effort, isXHigh };
+    }
+    function splitModelAndEffort(cli, raw) {
+      const val = String(raw || "").trim();
+      if (cli === "claude" || cli === "grok") {
+        for (const w of ["low", "medium", "high", "xhigh", "max"]) {
+          const suf = "-" + w;
+          if (val.length > suf.length && val.toLowerCase().endsWith(suf)) {
+            return { model: val.slice(0, -suf.length), effort: w };
+          }
+        }
+      }
+      return { model: val, effort: "" };
+    }
+    function bindDisplayModel(b) {
+      const m = String((b && b.model) || "");
+      const eff = String((b && b.effort) || "").trim();
+      if (eff && !m.toLowerCase().endsWith("-" + eff.toLowerCase())) return m + "-" + eff;
+      return m;
+    }
+    function checkSetupWarnings(bindings) {
+      const xhigh = [];
+      const same_family = [];
+      const byKey = Object.create(null);
+      for (const b of bindings || []) {
+        if (!b || !b.model) continue;
+        byKey[b.activity + "/" + b.level] = b;
+        if (splitModelFamily(b.model, b.effort).isXHigh) {
+          xhigh.push({ activity: b.activity, level: b.level, cli: b.cli, model: bindDisplayModel(b) });
+        }
+      }
+      for (const pair of REVIEW_PAIRS) {
+        const writer = pair[0], reviewer = pair[1];
+        const lvls = writer === "idea" ? ["all"] : ["easy", "normal", "risky"];
+        for (const lvl of lvls) {
+          const wb = byKey[writer + "/" + lvl], rb = byKey[reviewer + "/" + lvl];
+          if (!wb || !rb || !wb.model || !rb.model) continue;
+          const wf = splitModelFamily(wb.model, wb.effort).family;
+          const rf = splitModelFamily(rb.model, rb.effort).family;
+          if (wf && wf === rf) same_family.push({ writer, reviewer, level: lvl, family: wf });
+        }
+      }
+      return { xhigh, same_family };
+    }
+    function setupWarningsHtml(xhList, sfList, confirmXHigh) {
+      const xhHtml = xhList.length === 0 ? "" :
+        '<div class="lv-err" role="alert"><strong>xhigh reasoning effort warning:</strong> high token cost on ' +
+        xhList.map(w => esc(w.activity) + "/" + esc(w.level) + " (" + esc(w.cli) + " " + esc(w.model) + ")").join(", ") +
+        '. <label class="su-inline"><input type="checkbox" id="su-confirm-xhigh"' + (confirmXHigh ? " checked" : "") + "> Confirm xhigh model choice</label></div>";
+      const sfHtml = sfList.length === 0 ? "" :
+        '<div class="su-warn"><strong>Review independence warning (same model family, same-model=yes):</strong> ' +
+        sfList.map(s => esc(s.writer) + "/" + esc(s.level) + " and " + esc(s.reviewer) + " share family " + esc(s.family)).join("; ") + ".</div>";
+      return xhHtml + sfHtml;
+    }
+    function setupView(a) {
+      if (!a || !a.hasToken) {
+        return '<div class="lv-empty"><h2>Setup locked</h2>' +
+          "<p>Setup changes require an owner token minted from your own interactive terminal. Run <code>zn app --owner</code> (or <code>zn work --ui</code> from a clean terminal) and open the URL it prints.</p>" +
+          '<p class="muted">The browser never stores the setup token on disk or inside an agent session.</p></div>';
+      }
+      if (a.err) {
+        return '<div class="lv-err" role="alert">Setup error: ' + esc(a.err) + "</div>" +
+          '<p class="muted">Re-open Setup with <code>zn app --owner</code> if this daemon restarted and issued a new session token.</p>';
+      }
+      if (!a.data) return empty("Loading setup configuration...");
+      const d = a.data;
+      const draft = a.draft || d;
+      const curMode = String(draft.mode || d.mode || d.recommended_mode || "in-repo");
+      const recMode = String(d.recommended_mode || "");
+      const project = String(draft.project != null ? draft.project : (d.project || d.default_project || ""));
+      const trackerAddr = String(draft.tracker_address != null ? draft.tracker_address : (d.tracker_address || ""));
+      const gitignore = !!(draft.gitignore != null ? draft.gitignore : d.gitignore);
+      const testCmd = String(draft.test_command != null ? draft.test_command : (d.test_command || ""));
+      const webhookUrl = String(draft.webhook_url != null ? draft.webhook_url : (d.webhook_url || ""));
+      const preset = String(draft.preset != null ? draft.preset : (d.preset || ""));
+      const clis = Array.isArray(d.clis) ? d.clis : [];
+      const bindings = Array.isArray(draft.bindings) ? draft.bindings : (Array.isArray(d.bindings) ? d.bindings : []);
+      const computed = checkSetupWarnings(bindings);
+      const warns = a.draft ? computed : (d.warnings || computed);
+      const xhList = Array.isArray(warns.xhigh) ? warns.xhigh : computed.xhigh;
+      const sfList = Array.isArray(warns.same_family) ? warns.same_family : computed.same_family;
+      const confirmXHigh = !!draft.confirm_xhigh;
+
+      const modeCards = SETUP_MODES.map(m => {
+        const checked = curMode === m[0] ? " checked" : "";
+        const rec = recMode === m[0] ? ' <span class="srcbadge">Recommended</span>' : "";
+        return '<label class="su-mode"><input type="radio" name="su-mode" value="' + esc(m[0]) + '"' + checked + "> " +
+          "<strong>" + esc(m[1]) + "</strong>" + rec + '<span class="muted">' + esc(m[2]) + "</span></label>";
+      }).join("");
+
+      const cliHtml = clis.map(c => {
+        const models = Array.isArray(c.models) ? c.models : [];
+        const status = !c.installed ? '<span class="muted">not installed</span>'
+          : c.error ? '<span class="muted">scan error: ' + esc(c.error) + "</span>"
+          : models.map(m => {
+              const badge = m.is_new ? ' <span class="su-new">NEW</span>' : "";
+              const lbl = m.label ? " (" + esc(m.label) + ")" : "";
+              return '<span class="su-chip"><code>' + esc(m.id) + "</code>" + lbl + badge + "</span>";
+            }).join(" ");
+        return '<div class="su-cli"><strong>' + esc(c.name) + ":</strong> " + (status || '<span class="muted">no models</span>') + "</div>";
+      }).join("");
+
+      const presetOpts = [
+        ["keep", "Keep current .models.toml"],
+        ["agy", "Gemini 4 Cost-Optimal (recommended when agy installed)"],
+        ["claude", "Claude Cost-Optimal"],
+        ["custom", "Custom bindings"],
+      ].map(p => '<option value="' + esc(p[0]) + '"' + (preset === p[0] ? " selected" : "") + ">" + esc(p[1]) + "</option>").join("");
+
+      const bindRows = bindings.map((b, i) =>
+        '<div class="su-bind"><span>' + esc(b.activity) + "/" + esc(b.level) + "</span>" +
+        '<input type="text" class="su-bind-cli" data-idx="' + i + '" value="' + esc(b.cli) + '" aria-label="CLI for ' + esc(b.activity + " " + b.level) + '">' +
+        '<input type="text" class="su-bind-model" data-idx="' + i + '" value="' + esc(bindDisplayModel(b)) + '" aria-label="Model for ' + esc(b.activity + " " + b.level) + '">' +
+        "</div>"
+      ).join("");
+
+      const warnHtml = '<div id="su-warnings">' + setupWarningsHtml(xhList, sfList, confirmXHigh) + "</div>";
+
+      const notice = d.lookup_notice ? '<p class="muted">' + esc(d.lookup_notice) + "</p>" : "";
+      const saveErr = a.saveErr ? '<div class="lv-err" role="alert">' + esc(a.saveErr) + "</div>" : "";
+      const saveMsg = a.saveMsg ? '<p class="su-ok" role="status">' + esc(a.saveMsg) + "</p>" : "";
+
+      return '<section class="su-root"><div class="su-head"><h1>Setup</h1><p class="muted">Configure tracker mode, installed AI CLIs, test command and webhook notifications.</p>' + notice + "</div>" +
+        saveErr + saveMsg +
+        '<div class="su-card"><h2>Tracker &amp; Repository</h2><div class="su-modes">' + modeCards + "</div>" +
+        '<label class="su-field"><span>Project name</span><input type="text" id="su-project" value="' + esc(project) + '"></label>' +
+        (curMode === "separate" ? '<label class="su-field"><span>Tracker address</span><input type="text" id="su-tracker" value="' + esc(trackerAddr) + '"></label>' : "") +
+        '<label class="su-inline"><input type="checkbox" id="su-gitignore"' + (gitignore ? " checked" : "") + "> Add ignore rules to tracked .gitignore</label></div>" +
+        '<div class="su-card"><h2>AI CLIs &amp; Models</h2>' + cliHtml +
+        '<label class="su-field"><span>Preset</span><select id="su-preset">' + presetOpts + "</select></label>" +
+        warnHtml +
+        (bindRows ? '<details class="su-details"><summary>Activity bindings (' + bindings.length + ")</summary>" + bindRows + "</details>" : "") +
+        "</div>" +
+        '<div class="su-card"><h2>Verification &amp; Webhook</h2>' +
+        '<label class="su-field"><span>Test command</span><input type="text" id="su-test" value="' + esc(testCmd) + '"></label>' +
+        '<label class="su-field"><span>Webhook URL (https://)</span><input type="url" id="su-webhook" placeholder="https://..." value="' + esc(webhookUrl) + '"></label></div>' +
+        '<div class="su-actions"><button type="button" class="btn" id="su-save"' + (a.saving ? " disabled" : "") + ">" + (a.saving ? "Saving..." : "Save setup") + "</button></div>" +
+        "</section>";
+    }
+
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };
     const approvals = { view: approvalsView, flat, scoped, position, keyAction, approveCmd, sendBackCmd, sendBackBlock, strip, STAGES };
-    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems };
+    const setup = { view: setupView, warningsHtml: setupWarningsHtml, splitModelAndEffort, bindDisplayModel, checkWarnings: checkSetupWarnings };
+    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup };
   }
 
   /* ------------------------------------------------------------------ wiring into the page */
@@ -1152,15 +1318,40 @@
     ".th-counts{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px}.th-counts .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.th-who{margin:6px 0;font-size:14px}.th-cmds{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px}.th-cmds h3{font-size:13px;margin:8px 0 0;color:var(--text-2)}.th-age{margin:0 0 8px;font-size:13px}" +
     ".th-strip{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:10px 16px;margin:0 0 14px}.th-strip h2{margin:0 0 4px;font-size:16px}.th-strip h3{margin:8px 0 2px;font-size:14px}.th-st{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}.th-strip code{font-family:var(--mono);background:var(--surface-2);border-radius:6px;padding:2px 6px}" +
     ".th-strip a,.dt-root a,.ap-crumb a{color:var(--accent);text-decoration:underline}.dt-root{min-width:0;overflow-wrap:anywhere}.dt-root ul{padding-left:22px}.dt-root li{margin:2px 0}" +
+    ".su-root{display:grid;gap:14px;max-width:780px}.su-head h1{margin:0 0 4px}.su-card{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;display:grid;gap:10px}.su-card h2{margin:0;font-size:16px}" +
+    ".su-modes{display:grid;gap:8px}.su-mode{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:baseline;padding:8px 10px;border:1px solid var(--line);border-radius:10px;cursor:pointer}" +
+    ".su-field{display:grid;gap:4px}.su-field input,.su-field select,.su-bind input{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line-ui);border-radius:8px;padding:6px 9px}" +
+    ".su-inline{display:inline-flex;gap:8px;align-items:center}.su-cli{font-size:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.su-chip{border:1px solid var(--line);border-radius:8px;padding:2px 7px;background:var(--surface-2)}" +
+    ".su-new{display:inline-block;border-radius:999px;padding:1px 7px;font-size:11px;font-weight:700;background:var(--wait-bg,var(--tint));color:var(--accent);border:1px solid var(--line)}" +
+    ".su-warn{border:1px solid var(--wait);border-radius:12px;padding:10px 14px}.su-ok{color:var(--ok);font-weight:600;margin:0}.su-bind{display:grid;grid-template-columns:160px 100px 1fr;gap:8px;margin-top:6px;align-items:center}" +
     ".lv-claims{margin-top:22px}.lv-err{border:1px solid var(--back);background:var(--back-bg);color:var(--back);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:600}" + MD_CSS;
 
   function install(g) {
     const doc = g.document;
+    let ownerToken = "";
+    const SU = { data: null, err: null, busy: false, saving: false, saveMsg: "", saveErr: "", draft: null };
     const LIVE = { on: !!g.location && (g.location.protocol === "http:" || g.location.protocol === "https:"), state: null, err: null, stream: false, why: "", busy: false, again: false };
     LIVE.ap = { resp: null, err: null, raw: null, note: null, appliedHash: null, idx: 0, stage: "design", msg: "", busy: false, again: false, theme: null, project: null };
     LIVE.th = { resp: null, err: null, raw: null, busy: false, again: false };
     LIVE.un = { resp: null, err: null, raw: null, etag: null, old: false, busy: false, again: false };
     g.LIVE = LIVE;
+    function captureTokenFromHash() {
+      if (!LIVE.on || !g.location) return false;
+      const h = String(g.location.hash || "");
+      const m = /#t=([0-9a-fA-F]+)/.exec(h);
+      if (!m) return false;
+      ownerToken = m[1];
+      const stripped = h.replace(/#t=[0-9a-fA-F]+/, "");
+      const nextHash = stripped && stripped !== "#" ? stripped : "#/setup";
+      if (g.history && typeof g.history.replaceState === "function") {
+        const base = String(g.location.href || g.location.pathname || "").split("#")[0];
+        g.history.replaceState(null, "", base + nextHash);
+      } else {
+        g.location.hash = nextHash;
+      }
+      return true;
+    }
+    const capturedStartupToken = captureTokenFromHash();
     function badgeEl() {
       let b = doc.getElementById("srcbadge");
       if (!b) {
@@ -1207,7 +1398,7 @@
 
     function updateBadge() {
       const route = st.route || {};
-      const b = R.badge({ on: LIVE.on, isWorkers: st.view === "workers", isApprovals: st.view === "approvals", isThemes: st.view === "themes", isDetail: isDetail(), kind: route.kind, name: isDetail() ? route.kind.charAt(0).toUpperCase() + route.kind.slice(1) : label(st.view), err: isDetail() ? (LIVE.ap.err || LIVE.th.err || LIVE.un.err) : st.view === "approvals" ? LIVE.ap.err : st.view === "themes" ? LIVE.th.err : LIVE.err, stream: LIVE.stream, why: LIVE.why, banners: LIVE.banners });
+      const b = R.badge({ on: LIVE.on, isWorkers: st.view === "workers", isApprovals: st.view === "approvals", isThemes: st.view === "themes", isSetup: st.view === "setup", isDetail: isDetail(), kind: route.kind, name: isDetail() ? route.kind.charAt(0).toUpperCase() + route.kind.slice(1) : label(st.view), err: isDetail() ? (LIVE.ap.err || LIVE.th.err || LIVE.un.err) : st.view === "approvals" ? LIVE.ap.err : st.view === "themes" ? LIVE.th.err : st.view === "setup" ? SU.err : LIVE.err, stream: LIVE.stream, why: LIVE.why, banners: LIVE.banners });
       const btn = LIVE.on && LIVE.banners === "ask" ? ' <button type="button" class="btn sm" data-banners="ask">Show banners</button>' : "";
       paint(badgeEl(), b.cls, (b.dot ? '<span class="live-dot" aria-hidden="true"></span>' : "") + esc(R.md.visible(String(b.text))) + btn);
     }
@@ -1287,9 +1478,63 @@
       withFocus(() => { $("#pg-h").innerHTML = ""; $("#pg-body").innerHTML = '<div class="dt-root">' + DT.view({ kind: r.kind, id: r.id, units: UN, approvals: AP.resp, themes: TH.resp, state: LIVE.state, now: Date.now() }) + "</div>"; });
       v.scrollTop = sc;
     }
+    function syncDraftFromData(d) {
+      if (!d) return;
+      SU.draft = {
+        mode: d.mode || d.recommended_mode || "in-repo",
+        project: d.project || d.default_project || "",
+        tracker_address: d.tracker_address || "",
+        gitignore: !!d.gitignore,
+        test_command: d.test_command || "",
+        webhook_url: d.webhook_url || "",
+        preset: d.preset || "",
+        bindings: Array.isArray(d.bindings) ? d.bindings.map(b => Object.assign({}, b)) : [],
+        confirm_xhigh: false,
+      };
+    }
+    function paintSetup() {
+      if (!LIVE.on || st.view !== "setup") return;
+      ensurePage("setup-live");
+      const v = $("#view"), sc = v.scrollTop;
+      withFocus(() => {
+        $("#pg-h").innerHTML = "";
+        $("#pg-body").innerHTML = R.setup.view({ hasToken: !!ownerToken, data: SU.data, draft: SU.draft, err: SU.err, saving: SU.saving, saveMsg: SU.saveMsg, saveErr: SU.saveErr });
+      });
+      v.scrollTop = sc;
+    }
+    function refreshSetup() {
+      if (!LIVE.on || !ownerToken || SU.busy) return;
+      SU.busy = true;
+      g.fetch("/api/setup", { cache: "no-store", headers: { "X-Zn-Token": ownerToken } }).then(r => (r.ok ? r.json() : r.text().then(t => Promise.reject(new Error(t || "HTTP " + r.status))))).then(d => {
+        SU.data = d; SU.err = null; syncDraftFromData(d);
+      }).catch(e => {
+        SU.err = e && e.message ? e.message : String(e);
+      }).then(() => {
+        SU.busy = false;
+        if (st.view === "setup") { paintSetup(); updateBadge(); }
+      });
+    }
+    function saveSetup() {
+      if (!LIVE.on || !ownerToken || SU.saving || !SU.draft) return;
+      SU.saving = true; SU.saveErr = ""; SU.saveMsg = "";
+      paintSetup();
+      g.fetch("/api/setup", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "X-Zn-Token": ownerToken },
+        body: JSON.stringify(SU.draft),
+      }).then(r => (r.ok ? r.json() : r.text().then(t => Promise.reject(new Error(t || "HTTP " + r.status))))).then(d => {
+        SU.data = d; SU.err = null; SU.saveErr = ""; SU.saveMsg = "Configuration saved."; syncDraftFromData(d);
+      }).catch(e => {
+        SU.saveErr = e && e.message ? e.message : String(e);
+      }).then(() => {
+        SU.saving = false;
+        if (st.view === "setup") { paintSetup(); updateBadge(); }
+      });
+    }
     /* what is on show is repainted only when what it is made of changed: an event that changes nothing repaints nothing (the reader's
        place, a half-written message and the scroll position are not touched) */
-    function repaint() { if (st.view === "approvals") paintApprovals(); else if (st.view === "themes") paintThemes(); else paintDetail(); }
+    function repaint() { if (st.view === "approvals") paintApprovals(); else if (st.view === "themes") paintThemes(); else if (st.view === "setup") paintSetup(); else paintDetail(); }
     /* one GET of a facts file: true when what it says (or whether it could be read) differs from the last time */
     const BAD_BODY = why => ({ state: "unreadable", why });
     function getFacts(url, S) {
@@ -1416,6 +1661,9 @@
       } else if (LIVE.on && st.view === "themes") {
         paintThemes();
         if (!TH.resp && !TH.err) refreshThemes();
+      } else if (LIVE.on && st.view === "setup") {
+        paintSetup();
+        if (ownerToken && !SU.data && !SU.err) refreshSetup();
       } else if (LIVE.on && isDetail()) {
         paintDetail();
         if (!TH.resp && !TH.err) refreshThemes();
@@ -1424,14 +1672,19 @@
       } else origRenderView();
       updateBadge();
     };
-    /* the home view: an empty hash, or #/themes, is Themes; every other hash is the page's own route. Nothing changes from file:. */
+    /* the home view: an empty hash, or #/themes, is Themes; #/setup and #/settings map to Setup; every other hash is the page's own route. Nothing changes from file:. */
     if (LIVE.on) {
       const origParse = g.parseRoute;
       g.parseRoute = function () {
         const first = String((g.location.hash || "").replace(/^#\/?/, "").split("/")[0] || "");
-        return first === "" || first === "themes" ? { view: "themes", kind: null, id: null } : origParse();
+        if (first === "" || first === "themes") return { view: "themes", kind: null, id: null };
+        if (first === "setup" || first === "settings") return { view: "setup", kind: null, id: null };
+        return origParse();
       };
       NAV.unshift(["themes", "board", "Themes"]);
+      const setIdx = NAV.findIndex(x => x[0] === "settings");
+      if (setIdx >= 0) NAV[setIdx] = ["setup", "gear", "Setup"];
+      else NAV.push(["setup", "gear", "Setup"]);
     }
     function move(to) { const n = apList().length; if (!n) return; AP.idx = Math.max(0, Math.min(n - 1, to)); AP.note = null; paintApprovals(); const v = $("#view"); if (v) v.scrollTop = 0; }
     const sbBox = x => { const box = doc.getElementById("ap-sbcmd"); if (box) box.innerHTML = A.sendBackBlock({ stage: AP.stage, msg: AP.msg }, x.ticket, AP.resp.facts.run); };
@@ -1457,6 +1710,11 @@
         }
         return;
       }
+      if (st.view === "setup") {
+        const saveBtn = e.target.closest("#su-save");
+        if (saveBtn) { saveSetup(); return; }
+        return;
+      }
       if (st.view !== "approvals" && st.view !== "themes") return;
       const tgo = e.target.closest("[data-theme-go]");
       if (tgo) { AP.theme = tgo.dataset.themeGo || null; AP.project = AP.theme ? (tgo.dataset.themeProject || null) : null; AP.idx = 0; AP.note = null; if (st.view === "approvals") paintApprovals(); else g.location.hash = "#/approvals"; return; }
@@ -1469,11 +1727,66 @@
       }
     });
     doc.addEventListener("input", e => {
+      if (st.view === "setup" && SU.draft && e.target) {
+        const id = e.target.id;
+        if (id === "su-project") { SU.draft.project = e.target.value; return; }
+        if (id === "su-tracker") { SU.draft.tracker_address = e.target.value; return; }
+        if (id === "su-test") { SU.draft.test_command = e.target.value; return; }
+        if (id === "su-webhook") { SU.draft.webhook_url = e.target.value; return; }
+        if (e.target.classList && e.target.classList.contains("su-bind-cli")) {
+          const i = +e.target.dataset.idx;
+          if (SU.draft.bindings[i]) {
+            const rawModel = R.setup.bindDisplayModel(SU.draft.bindings[i]);
+            SU.draft.bindings[i].cli = e.target.value;
+            const parsed = R.setup.splitModelAndEffort(SU.draft.bindings[i].cli, rawModel);
+            SU.draft.bindings[i].model = parsed.model;
+            SU.draft.bindings[i].effort = parsed.effort;
+            SU.draft.preset = "custom";
+            const w = R.setup.checkWarnings(SU.draft.bindings);
+            if (w.xhigh.length === 0) SU.draft.confirm_xhigh = false;
+            const box = doc.getElementById("su-warnings");
+            if (box) box.innerHTML = R.setup.warningsHtml(w.xhigh, w.same_family, SU.draft.confirm_xhigh);
+          }
+          return;
+        }
+        if (e.target.classList && e.target.classList.contains("su-bind-model")) {
+          const i = +e.target.dataset.idx;
+          if (SU.draft.bindings[i]) {
+            const parsed = R.setup.splitModelAndEffort(SU.draft.bindings[i].cli, e.target.value);
+            SU.draft.bindings[i].model = parsed.model;
+            SU.draft.bindings[i].effort = parsed.effort;
+            SU.draft.preset = "custom";
+            const w = R.setup.checkWarnings(SU.draft.bindings);
+            if (w.xhigh.length === 0) SU.draft.confirm_xhigh = false;
+            const box = doc.getElementById("su-warnings");
+            if (box) box.innerHTML = R.setup.warningsHtml(w.xhigh, w.same_family, SU.draft.confirm_xhigh);
+          }
+          return;
+        }
+      }
       const x = apCurrent();
       if (!x || !e.target || e.target.id !== "ap-msg") return;
       msgs[x.ticket.id] = e.target.value; AP.msg = e.target.value; sbBox(x);
     });
     doc.addEventListener("change", e => {
+      if (st.view === "setup" && SU.draft && e.target) {
+        if (e.target.name === "su-mode") { SU.draft.mode = e.target.value; paintSetup(); return; }
+        if (e.target.id === "su-gitignore") { SU.draft.gitignore = !!e.target.checked; return; }
+        if (e.target.id === "su-confirm-xhigh") { SU.draft.confirm_xhigh = !!e.target.checked; return; }
+        if (e.target.id === "su-preset") {
+          SU.draft.preset = e.target.value;
+          if (e.target.value === "custom") {
+            if ((!SU.draft.bindings || SU.draft.bindings.length === 0) && SU.data && Array.isArray(SU.data.bindings)) {
+              SU.draft.bindings = SU.data.bindings.map(b => Object.assign({}, b));
+            }
+          } else {
+            SU.draft.bindings = [];
+            SU.draft.confirm_xhigh = false;
+          }
+          paintSetup();
+          return;
+        }
+      }
       const x = apCurrent();
       if (!x || !e.target || e.target.id !== "ap-stage" || A.STAGES.indexOf(e.target.value) < 0) return;
       AP.stage = e.target.value; sbBox(x);
@@ -1489,6 +1802,7 @@
        route (the page's own router resets it to the top, and its listener ran first). Kept in page memory only. */
     doc.addEventListener("scroll", e => { if (LIVE.on && e && e.target && e.target === $("#view")) { if (Object.keys(scrolls).length > SCROLL_KEYS) for (const k of Object.keys(scrolls)) delete scrolls[k]; scrolls[hashKey()] = e.target.scrollTop; } }, true);
     g.addEventListener("hashchange", () => {
+      if (captureTokenFromHash() && st.view !== "setup") applyRoute();
       const v = $("#view"), key = hashKey();
       if (LIVE.on && v && Object.prototype.hasOwnProperty.call(scrolls, key)) v.scrollTop = scrolls[key];
     });
@@ -1538,8 +1852,8 @@
       subscribe();
       refresh();
     }
-    /* the page's own start code ran before this script: take the home route now */
-    if (LIVE.on && !String(g.location.hash || "").replace(/^#\/?/, "")) applyRoute();
+    /* the page's own start code ran before this script: take the home or captured setup route now */
+    if (LIVE.on && (!String(g.location.hash || "").replace(/^#\/?/, "") || (capturedStartupToken && st.view !== "setup"))) applyRoute();
     updateBadge();
     return { missing: [] };
   }

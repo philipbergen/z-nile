@@ -1,20 +1,23 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"znile/internal/host"
+	"znile/internal/setup"
 )
 
 const exitUsage = 2
 
-const initUsage = "usage: zn init [--gitignore] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]"
+const initUsage = "usage: zn init [--models] [--gitignore] [--fork <remote>] [--upstream <remote>] [--project <name>] [<tracker-address>]"
 
 // walkthrough is what `zn init` with no address prints. It changes nothing.
 const walkthrough = `zn keeps its tickets, designs and reviews in a repository of its own that you own and name yourself, so the
@@ -42,8 +45,10 @@ want another, pass --project <name> (lower-case words joined by hyphens).
 // runInit is `zn init`, answered in Go: no engine is started.
 func runInit(args []string, d deps) int {
 	var (
-		o    host.InitOptions
-		addr []string
+		o            host.InitOptions
+		addr         []string
+		modelsOnly   bool
+		hasGitignore bool
 	)
 	usage := func(why string) int {
 		fmt.Fprintf(d.stderr, "zn init: %s\n%s\n", why, initUsage)
@@ -52,8 +57,11 @@ func runInit(args []string, d deps) int {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
+		case a == "--models":
+			modelsOnly = true
 		case a == "--gitignore":
 			o.Gitignore = true
+			hasGitignore = true
 		case a == "--project":
 			if i+1 >= len(args) {
 				return usage("--project needs a name")
@@ -82,12 +90,14 @@ func runInit(args []string, d deps) int {
 			addr = append(addr, a)
 		}
 	}
+	if modelsOnly && len(addr) > 0 {
+		return usage("--models does not take a tracker address")
+	}
 	if len(addr) > 1 {
 		return usage("one tracker address, not several")
 	}
 	if len(addr) == 0 {
-		io.WriteString(d.stdout, walkthrough)
-		return 0
+		return runInitInteractive(d, o, modelsOnly, hasGitignore)
 	}
 	cwd, err := d.cwd()
 	if err != nil {
@@ -109,12 +119,99 @@ func runInit(args []string, d deps) int {
 	return 0
 }
 
+func runInitInteractive(d deps, o host.InitOptions, modelsOnly, hasGitignore bool) int {
+	stdinTTY := d.stdinIsTTY != nil && d.stdinIsTTY()
+	stdoutTTY := d.stdoutIsTTY != nil && d.stdoutIsTTY()
+	dispatched := envLookup(d.env, "ZN_DISPATCH") != ""
+	if modelsOnly {
+		if !stdinTTY || !stdoutTTY {
+			fmt.Fprintln(d.stderr, "zn init --models requires a terminal on stdin and stdout (use zn app --owner or zn work --ui)")
+			return exitUsage
+		}
+		if dispatched {
+			fmt.Fprintln(d.stderr, "zn init --models requires a terminal on stdin and stdout (refused under zn dispatch)")
+			return exitUsage
+		}
+	} else if dispatched || !stdinTTY || !stdoutTTY {
+		io.WriteString(d.stdout, walkthrough)
+		return 0
+	}
+	cwd, err := d.cwd()
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn init: %v\n", err)
+		return exitRefused
+	}
+	liveDir := envLookup(d.env, "ZN_LIVE_DIR")
+	if liveDir == "" {
+		liveDir = filepath.Join(cwd, ".cache", "live")
+	}
+	return setup.RunWizard(context.Background(), setup.WizardConfig{
+		Root:             cwd,
+		LiveDir:          liveDir,
+		ModelsOnly:       modelsOnly,
+		Project:          o.Project,
+		Gitignore:        o.Gitignore,
+		HasGitignoreFlag: hasGitignore,
+		Overrides:        o.Overrides,
+		Lookup:           d.lookup,
+		LookPath:         func(name string) (string, error) { return lookPathInEnv(d.env, name) },
+		Runner:           envCLIRunner(d.env),
+		Stdin:            d.stdin,
+		Stdout:           d.stdout,
+		Stderr:           d.stderr,
+		XDGDataHome:      envLookup(d.env, "XDG_DATA_HOME"),
+	})
+}
+
+func envCLIRunner(env []string) setup.CLIRunner {
+	return func(ctx context.Context, name string, args ...string) (string, error) {
+		p, err := lookPathInEnv(env, name)
+		if err != nil {
+			return "", err
+		}
+		cmd := exec.CommandContext(ctx, p, args...)
+		cmd.WaitDelay = 300 * time.Millisecond
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+}
+
+func lookPathInEnv(env []string, name string) (string, error) {
+	if strings.ContainsRune(name, os.PathSeparator) {
+		st, err := os.Stat(name)
+		if err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+			return name, nil
+		}
+		return "", fmt.Errorf("%s: not executable", name)
+	}
+	pathVal := envLookup(env, "PATH")
+	if pathVal == "" {
+		return exec.LookPath(name)
+	}
+	for _, dir := range filepath.SplitList(pathVal) {
+		if dir == "" {
+			continue
+		}
+		cand := filepath.Join(dir, name)
+		st, err := os.Stat(cand)
+		if err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+			return cand, nil
+		}
+	}
+	return "", fmt.Errorf("%s: not found in PATH", name)
+}
+
 // ghRunner runs gh with arguments and returns its output; an error carries gh's own message.
 type ghRunner func(args ...string) ([]byte, error)
 
 // runGH is the production runner: the user's own gh, which holds the sign-in. zn never sees a token.
 func runGH(args ...string) ([]byte, error) {
-	out, err := exec.Command("gh", args...).Output()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "gh", args...)
+	cmd.WaitDelay = 300 * time.Millisecond
+	out, err := cmd.Output()
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) {
@@ -125,57 +222,9 @@ func runGH(args ...string) ([]byte, error) {
 	return out, nil
 }
 
-// ghLookup answers host.Lookup from gh: a fork's parent, whether the signed-in user may push, and whether they own
-// the repository. Only github.com is served.
+// ghLookup answers host.Lookup from gh via setup.NewGHLookup.
 func ghLookup(gh ghRunner) host.Lookup {
-	viewer := ""
-	return func(id host.RemoteID) (host.Facts, error) {
-		if id.Host != "github.com" {
-			return host.Facts{}, host.ErrNotServed
-		}
-		notSignedIn := func(err error) error {
-			m := strings.ToLower(err.Error())
-			if strings.Contains(m, "gh auth login") || strings.Contains(m, "not logged in") || strings.Contains(m, "authentication") || strings.Contains(m, "http 401") {
-				return host.ErrNotSignedIn
-			}
-			return err
-		}
-		out, err := gh("api", "--hostname", "github.com", "repos/"+id.Owner+"/"+id.Repo)
-		if err != nil {
-			return host.Facts{}, notSignedIn(err)
-		}
-		var r struct {
-			Parent *struct {
-				FullName string `json:"full_name"`
-			} `json:"parent"`
-			Permissions struct{ Push, Admin bool }   `json:"permissions"`
-			Owner       struct{ Login, Type string } `json:"owner"`
-		}
-		if err := json.Unmarshal(out, &r); err != nil {
-			return host.Facts{}, fmt.Errorf("gh answered for %s/%s with something zn cannot read", id.Owner, id.Repo)
-		}
-		fa := host.Facts{CanPush: r.Permissions.Push}
-		if r.Parent != nil {
-			if o, n, ok := strings.Cut(r.Parent.FullName, "/"); ok {
-				fa.Parent = &host.RemoteID{Host: "github.com", Owner: o, Repo: n}
-			}
-		}
-		if r.Permissions.Push {
-			if viewer == "" {
-				u, err := gh("api", "--hostname", "github.com", "user")
-				if err != nil {
-					return host.Facts{}, notSignedIn(err)
-				}
-				var v struct{ Login string }
-				if json.Unmarshal(u, &v) != nil || v.Login == "" {
-					return host.Facts{}, errors.New("gh did not say who is signed in")
-				}
-				viewer = v.Login
-			}
-			fa.Owned = strings.EqualFold(r.Owner.Login, viewer) || (r.Owner.Type == "Organization" && r.Permissions.Admin)
-		}
-		return fa, nil
-	}
+	return setup.NewGHLookup(gh)
 }
 
 func osCwd() (string, error) { return os.Getwd() }

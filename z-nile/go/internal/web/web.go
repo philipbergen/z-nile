@@ -39,15 +39,18 @@ type Handler struct {
 	FactsPath  string        // the approval facts the engine wrote (<state>/approvals.json); empty means none
 	ThemesPath string        // the themes facts the board refresh wrote (<state>/themes.json); empty means none
 	UnitsPath  string        // the units index the board refresh wrote (<state>/units.json); empty means none
+	Setup      SetupBackend  // optional backend answering /api/setup when an owner token is presented
 
 	IdleTimeout  time.Duration // an idle keep-alive connection closes after it; 0 means 60 s
 	MaxConns     int           // open connections; 0 means 64
 	MaxStreams   int           // open event streams; 0 means 16
 	WriteTimeout time.Duration // an event stream's write must finish within it; 0 means 10 s
 
-	mu      sync.RWMutex
-	open    atomic.Int64
-	streams atomic.Int64
+	mu         sync.RWMutex
+	open       atomic.Int64
+	streams    atomic.Int64
+	ownerMu    sync.RWMutex
+	ownerToken string
 }
 
 // SetPage changes the page file the next request reads.
@@ -132,7 +135,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	hd.Set("Referrer-Policy", "no-referrer")
 	hd.Set("X-Frame-Options", "DENY")
 	hd.Set("Content-Security-Policy", csp)
-	if r.Method != http.MethodGet {
+	if r.URL.Path != "/api/setup" && r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
 		h.refuse(w, http.StatusMethodNotAllowed, "this step of the app answers GET only")
 		return

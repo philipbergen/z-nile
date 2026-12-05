@@ -26,6 +26,7 @@ var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/api/approvals": func(h *Handler, w http.ResponseWriter, r *http.Request) { h.approvals(w, r) },
 	"/api/themes":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.themes(w, r) },
 	"/api/units":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.units(w, r) },
+	"/api/setup":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.setup(w, r) },
 }
 
 // Routes lists the paths of routes.

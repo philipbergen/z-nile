@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"znile/internal/fxtree"
+	"znile/internal/livecmd"
 	"znile/internal/payload"
 )
 
@@ -418,5 +419,97 @@ func TestEveryCacheRefusalExitsFour(t *testing.T) {
 	f2.err = errors.New("operation not permitted")
 	if code := run([]string{"list"}, f2.d); code != 4 {
 		t.Fatalf("a failed exec: exit %d", code)
+	}
+}
+
+func TestWorkUI(t *testing.T) {
+	t.Parallel()
+	// 1. Clean human TTY passes --owner, --open, --url-stderr.
+	var gotArgs []string
+	f := newFake(t, true)
+	f.d.stdinIsTTY = func() bool { return true }
+	f.d.stdoutIsTTY = func() bool { return true }
+	f.d.runApp = func(args []string, opts livecmd.Options) int {
+		gotArgs = append([]string(nil), args...)
+		return 0
+	}
+	if code := run([]string{"work", "--ui"}, f.d); code != 0 {
+		t.Fatalf("clean TTY work --ui: code=%d err=%s", code, f.errOut.String())
+	}
+	joined := strings.Join(gotArgs, " ")
+	if !strings.Contains(joined, "--open") || !strings.Contains(joined, "--url-stderr") || !strings.Contains(joined, "--owner") {
+		t.Fatalf("expected --open --url-stderr --owner, got %v", gotArgs)
+	}
+
+	// 2. Non-TTY omits --owner.
+	gotArgs = nil
+	g := newFake(t, true)
+	g.d.stdinIsTTY = func() bool { return false }
+	g.d.stdoutIsTTY = func() bool { return false }
+	g.d.runApp = func(args []string, opts livecmd.Options) int {
+		gotArgs = append([]string(nil), args...)
+		return 0
+	}
+	if code := run([]string{"work", "--ui"}, g.d); code != 0 {
+		t.Fatalf("non-TTY work --ui: code=%d err=%s", code, g.errOut.String())
+	}
+	for _, a := range gotArgs {
+		if a == "--owner" {
+			t.Fatalf("non-TTY work --ui must not pass --owner, got %v", gotArgs)
+		}
+	}
+
+	// 3. Agent env in TTY omits --owner.
+	for _, marker := range []string{"CLAUDECODE=1", "ZN_DISPATCH=1", "AI_AGENT=1", "ZN_WORKER=claude-1"} {
+		gotArgs = nil
+		h := newFake(t, true)
+		h.d.stdinIsTTY = func() bool { return true }
+		h.d.stdoutIsTTY = func() bool { return true }
+		h.d.env = append(append([]string(nil), h.d.env...), marker)
+		h.d.runApp = func(args []string, opts livecmd.Options) int {
+			gotArgs = append([]string(nil), args...)
+			return 0
+		}
+		if code := run([]string{"work", "--ui"}, h.d); code != 0 {
+			t.Fatalf("%s work --ui: code=%d", marker, code)
+		}
+		for _, a := range gotArgs {
+			if a == "--owner" {
+				t.Fatalf("%s work --ui must not pass --owner, got %v", marker, gotArgs)
+			}
+		}
+	}
+
+	// 4. ZN_LIVE=off skips app and warns on stderr.
+	called := false
+	k := newFake(t, true)
+	k.d.stdinIsTTY = func() bool { return true }
+	k.d.stdoutIsTTY = func() bool { return true }
+	k.d.env = append(append([]string(nil), k.d.env...), "ZN_LIVE=off")
+	k.d.runApp = func(args []string, opts livecmd.Options) int {
+		called = true
+		return 0
+	}
+	if code := run([]string{"work", "--ui"}, k.d); code != 0 {
+		t.Fatalf("ZN_LIVE=off work --ui: code=%d", code)
+	}
+	if called || !strings.Contains(k.errOut.String(), "ZN_LIVE=off") {
+		t.Fatalf("ZN_LIVE=off: called=%v err=%q", called, k.errOut.String())
+	}
+
+	// 5. Subcommands (next, queue, status, graph) never launch runApp.
+	for _, sub := range []string{"next", "queue", "status", "graph"} {
+		called = false
+		s := newFake(t, true)
+		s.d.stdinIsTTY = func() bool { return true }
+		s.d.stdoutIsTTY = func() bool { return true }
+		s.d.runApp = func(args []string, opts livecmd.Options) int {
+			called = true
+			return 0
+		}
+		_ = run([]string{"work", sub, "--ui"}, s.d)
+		if called {
+			t.Fatalf("work %s --ui launched app", sub)
+		}
 	}
 }

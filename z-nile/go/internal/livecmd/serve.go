@@ -122,9 +122,13 @@ func serve(o *optsState, opts Options) int {
 	if !named {
 		root = filepath.Dir(filepath.Dir(real)) // the default state folder is <root>/.cache/live
 	}
-	app := &appd{ctx: ctx, core: core, dir: real, root: root, appRoot: opts.AppRoot, stderr: stderr}
+	setupRoot := root
+	if setupRoot == "" {
+		setupRoot = os.Getenv("ZN_LIVE_ROOT")
+	}
+	app := &appd{ctx: ctx, core: core, dir: real, root: root, setupRoot: setupRoot, appRoot: opts.AppRoot, stderr: stderr}
 	srv := &wire.Server{Core: core, Dir: real, Build: build, SockPath: sock, PID: os.Getpid(), Started: time.Now(),
-		Repaired: st.Repaired, Skipped: st.Skipped, Shutdown: stop, App: app.ensure, ExtraOpen: app.open}
+		Repaired: st.Repaired, Skipped: st.Skipped, Shutdown: stop, App: app.ensure, OwnerToken: app.ownerToken, ExtraOpen: app.open}
 	if o.http {
 		if _, err := app.ensure(o.port, o.page); err != nil {
 			ln.Close()

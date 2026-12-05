@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"znile/internal/setup"
 	"znile/internal/web"
 )
 
@@ -33,116 +34,20 @@ type Config struct {
 }
 
 func validateWebhookURL(raw string) (*url.URL, error) {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return nil, errors.New("webhook_url is not a valid URL")
+	if raw == "" {
+		return nil, fmt.Errorf("webhook_url must use https:// with a non-empty host")
 	}
-	if u.Scheme != "https" || u.Host == "" || u.Hostname() == "" {
-		return nil, errors.New("webhook_url must use https:// with a non-empty host")
+	if err := setup.ValidateWebhookURL(raw); err != nil {
+		return nil, err
 	}
-	return u, nil
-}
-
-func parseQuotedValue(val string, lineNo int) (string, error) {
-	if strings.HasPrefix(val, `"""`) || strings.HasPrefix(val, `'''`) {
-		return "", fmt.Errorf("notify.toml line %d: multiline strings are not supported", lineNo)
-	}
-	if strings.HasPrefix(val, `"`) {
-		var out strings.Builder
-		closed := false
-		i := 1
-		for i < len(val) {
-			c := val[i]
-			if c == '"' {
-				closed = true
-				i++
-				break
-			}
-			if c == '\\' {
-				i++
-				if i >= len(val) {
-					return "", fmt.Errorf("notify.toml line %d: unterminated escape", lineNo)
-				}
-				switch val[i] {
-				case '"':
-					out.WriteByte('"')
-				case '\\':
-					out.WriteByte('\\')
-				case 'n':
-					out.WriteByte('\n')
-				case 'r':
-					out.WriteByte('\r')
-				case 't':
-					out.WriteByte('\t')
-				default:
-					return "", fmt.Errorf("notify.toml line %d: unsupported escape \\%c", lineNo, val[i])
-				}
-				i++
-				continue
-			}
-			out.WriteByte(c)
-			i++
-		}
-		if !closed {
-			return "", fmt.Errorf("notify.toml line %d: unclosed string", lineNo)
-		}
-		rest := strings.TrimSpace(val[i:])
-		if rest != "" && !strings.HasPrefix(rest, "#") {
-			return "", fmt.Errorf("notify.toml line %d: unexpected trailing text", lineNo)
-		}
-		return out.String(), nil
-	}
-	if strings.HasPrefix(val, "'") {
-		end := strings.IndexByte(val[1:], '\'')
-		if end < 0 {
-			return "", fmt.Errorf("notify.toml line %d: unclosed literal string", lineNo)
-		}
-		rest := strings.TrimSpace(val[1+end+1:])
-		if rest != "" && !strings.HasPrefix(rest, "#") {
-			return "", fmt.Errorf("notify.toml line %d: unexpected trailing text", lineNo)
-		}
-		return val[1 : 1+end], nil
-	}
-	return "", fmt.Errorf("notify.toml line %d: webhook_url must be a quoted string", lineNo)
+	return url.Parse(raw)
 }
 
 // ParseConfig parses a strict TOML subset containing webhook_url with an https:// URL.
 func ParseConfig(text string) (Config, error) {
-	seenURL := false
-	var rawURL string
-	for idx, rawLine := range strings.Split(text, "\n") {
-		lineNo := idx + 1
-		line := strings.TrimSpace(strings.TrimRight(rawLine, "\r"))
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if strings.HasPrefix(line, "[") {
-			return Config{}, fmt.Errorf("notify.toml line %d: table headers are not supported", lineNo)
-		}
-		eq := strings.IndexByte(line, '=')
-		if eq < 0 {
-			return Config{}, fmt.Errorf("notify.toml line %d: expected key = value", lineNo)
-		}
-		key := strings.TrimSpace(line[:eq])
-		val := strings.TrimSpace(line[eq+1:])
-		if key != "webhook_url" {
-			return Config{}, fmt.Errorf("notify.toml line %d: unknown key %q", lineNo, key)
-		}
-		if seenURL {
-			return Config{}, fmt.Errorf("notify.toml line %d: duplicate webhook_url", lineNo)
-		}
-		parsed, err := parseQuotedValue(val, lineNo)
-		if err != nil {
-			return Config{}, err
-		}
-		seenURL = true
-		rawURL = parsed
-	}
-	if !seenURL {
-		return Config{}, errors.New("notify.toml: missing webhook_url")
-	}
-	if _, err := validateWebhookURL(rawURL); err != nil {
-		return Config{}, fmt.Errorf("notify.toml: %w", err)
+	rawURL, err := setup.ParseNotifyTOML(text)
+	if err != nil {
+		return Config{}, err
 	}
 	return Config{WebhookURL: rawURL}, nil
 }

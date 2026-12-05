@@ -64,16 +64,11 @@ fi
 # into <main>/.cache/bin. `build` builds it; every other op finds it (ZN_LIVE_BIN, else the main checkout's), builds it
 # first when it is missing or a Go source is newer than its build id, and execs it: no Lune starts. With no binary and
 # no Go it exits 3. ZN_LIVE_ROOT names another checkout to build from and into (specs: a fixture).
-# `./zn app [--open] [flags]` (f0437) is `live app`: the daemon is started when none runs, made to serve the app on 127.0.0.1,
-# and the URL is printed (--open also opens it in the browser).
-live_open=0
+# `./zn app [--open] [--owner] [--url-stderr] [flags]` (f0437) is `live app`: the daemon is started when none runs,
+# made to serve the app on 127.0.0.1, and the URL is printed (--open also opens it in the browser).
 if [[ ${1:-} == app ]]; then
   shift
-  live_args=()
-  for live_a in "$@"; do
-    if [[ $live_a == --open ]]; then live_open=1; else live_args+=("$live_a"); fi
-  done
-  set -- live app ${live_args[@]+"${live_args[@]}"}
+  set -- live app "$@"
 fi
 if [[ ${1:-} == live ]]; then
   live_top="$(cd "$(dirname "$0")" && pwd -P)"
@@ -145,13 +140,6 @@ if [[ ${1:-} == live ]]; then
         exit 3
         ;;
       esac
-      live_rc=0
-      live_url="$("$live_bin" "$@")" || live_rc=$?
-      [[ -z $live_url ]] || printf '%s\n' "$live_url"
-      if [[ $live_rc == 0 && $live_open == 1 ]]; then
-        if [[ $(uname) == Darwin ]]; then open "$live_url"; else xdg-open "$live_url" >/dev/null 2>&1 || echo "cannot open a browser; open $live_url" >&2; fi
-      fi
-      exit $live_rc
     fi
     exec "$live_bin" "$@"
     ;;
@@ -159,8 +147,38 @@ if [[ ${1:-} == live ]]; then
 fi
 top="$(cd "$(dirname "$0")" && pwd -P)"
 here="$(pwd -P)"
+zn_work_ui() {
+  local checkout=$1; shift
+  local has_ui=0 pos_count=0 first_pos="" a
+  for a in "$@"; do
+    case "$a" in
+      --ui) has_ui=1 ;;
+      -*) return 0 ;;
+      *)
+        pos_count=$((pos_count + 1))
+        [[ -n $first_pos ]] || first_pos="$a"
+        ;;
+    esac
+  done
+  [[ $has_ui == 1 && $pos_count -le 1 ]] || return 0
+  case "$first_pos" in
+    next | queue | status | graph) return 0 ;;
+  esac
+  if [[ ${ZN_LIVE:-} == off ]]; then
+    echo "zn work --ui: live UI disabled (ZN_LIVE=off)" >&2
+    export ZN_WORK_UI_OPENED=1
+    return 0
+  fi
+  local owner_flag=""
+  if [[ -t 0 && -t 1 && -z ${CLAUDECODE:-} && -z ${AI_AGENT:-} && -z ${CLAUDE_CODE_SESSION_ID:-} && -z ${CURSOR_AGENT:-} && -z ${GROK_SESSION_ID:-} && -z ${KIMI_SESSION_ID:-} && -z ${KIMI_CODE_SESSION_ID:-} && -z ${ANTIGRAVITY_AGENT:-} && -z ${ANTIGRAVITY_CONVERSATION_ID:-} && -z ${ZN_DISPATCH:-} && -z ${ZN_APPROVE_SESSION:-} && -z ${ZN_WORKER:-} ]]; then
+    owner_flag="--owner"
+  fi
+  "$checkout/zn" app --open --url-stderr ${owner_flag:+$owner_flag} || true
+  export ZN_WORK_UI_OPENED=1
+}
 # `work` started in another worktree of this repo reads that worktree. Every other command stays here.
 if [[ ${1:-} == work ]]; then
+  zn_work_ui "$top" "${@:2}"
   if git -C "$here" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     caller="$(cd "$(git -C "$here" rev-parse --show-toplevel)" && pwd -P)"
     common_here="$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)"
