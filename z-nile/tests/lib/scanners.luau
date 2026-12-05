@@ -143,6 +143,19 @@ for _, c in { ".", "/", "@", "~", ")", "<", "&", ";", ">", "|", "}" } do
 	table.insert(scanners.ALPHABET, c)
 end
 scanners.EXCEPT = {
+	["checkpaths.lintText"] = {
+		["!"] = "compared only as a tokenized shell word (words[i - 2] == '!') for negated file tests, not in a character-scanning loop",
+	},
+	["skills.oldLessonIds"] = {
+		[":"] = "compared only by parseFrontmatter's YAML scalar helper on a line's first character, not inside oldLessonIds",
+		["?"] = "compared only by parseFrontmatter's YAML scalar helper on a line's first character, not inside oldLessonIds",
+		L = "compared only by readlinks on perl output (string.sub(part, 1, 1) == 'L'), not inside oldLessonIds",
+	},
+	["skills.oldNames"] = {
+		[":"] = "compared only by parseFrontmatter's YAML scalar helper on a line's first character, not inside oldNames",
+		["?"] = "compared only by parseFrontmatter's YAML scalar helper on a line's first character, not inside oldNames",
+		L = "compared only by readlinks on perl output (string.sub(part, 1, 1) == 'L'), not inside oldNames",
+	},
 	["unitsfacts.parseWithdrawn"] = {
 		R = "compared only by kindOf, on an id the scan has already matched; the scan itself holds R as one character of a pattern class, and the hostile alphabet feeds every character beside the needle",
 	},
