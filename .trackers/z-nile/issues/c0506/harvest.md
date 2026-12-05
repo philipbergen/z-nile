@@ -1,0 +1,1 @@
+- note the check.sh path lint refused path text inside search patterns during prep (erred zz-test): one-off: first time seen, no defect shipped; pass check.sh patterns that hold paths as a quoted helper argument
