@@ -5,8 +5,8 @@
 # --affected selects specs from the change and runs every one (the slow tier excluded).
 # --full runs every fast-tier spec. --slow runs only z-nile's measured slow tier
 # (z-nile alone unless --project names another set). --static runs no specs.
-# A pass is this process's exit. Nothing is remembered between runs except each home's
-# .cache/spec-durations.tsv, a packing hint (schedule.luau); deleting it changes the order only.
+# A pass is this process's exit. Passing non-fixture specs may be reused from ~/.cache/zn/spec-pass/
+# (set ZN_SPEC_CACHE=off to bypass); each home's .cache/spec-durations.tsv stays a packing hint (schedule.luau).
 # ./zn land runs --static here and does not re-run it if main moves during the push.
 # ./zn done runs --affected. The merge trusts GitHub's check. The post-landing net runs
 # --full and records the commit in z-nile/watch-passed, which is in git.
@@ -262,7 +262,7 @@ if [[ ! -s $defs || -L $defs ]]; then
   rm -f "$t"
 fi
 
-# The static report is a temp file. Every selected spec runs; a stored pass never skips the gate.
+# The static report is a temp file. Every selected spec runs (or hits ~/.cache/zn/spec-pass/ unless ZN_SPEC_CACHE=off).
 report=
 trap '[[ -n ${report:-} ]] && rm -f "$report"' EXIT
 
