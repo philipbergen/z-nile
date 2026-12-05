@@ -232,7 +232,9 @@ function buffer.fold(
 	local kept: { Line } = {}
 	local taken: { Line } = {}
 	for _, line in lines do
-		if nowMs - line.ms <= buffer.AGE_MS then
+		if line.kind == "mark" or line.kind == "piece" then
+			table.insert(kept, line)
+		elseif nowMs - line.ms <= buffer.AGE_MS then
 			if mine(line) and (line.kind ~= "begin" or takeBegins) then
 				table.insert(taken, line)
 			else

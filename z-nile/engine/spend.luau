@@ -4,11 +4,18 @@
 -- tests/acceptance/ specs, which are prep work). Minutes are explicit (--time) or the
 -- wall-clock since the previous commit, capped to absorb idle gaps; multi-issue commits split
 -- minutes in proportion to lines added.
+local DateTime = require("@lune/datetime")
+local autospend = require("./autospend")
+local buffer = require("./buffer")
 local costrow = require("./costrow")
 local fs = require("@lune/fs")
 local ledger = require("./ledger")
+local process = require("@lune/process")
 local projects = require("./projects")
+local sessionread = require("./sessionread")
+local sessions = require("./sessions")
 local sh = require("../lib/sh")
+local stdio = require("@lune/stdio")
 local store = require("./store")
 
 local spend = {}
@@ -329,6 +336,178 @@ function spend.writeRaft(raft: store.Item)
 		end
 	end
 	fs.writeFile(`{raft.dir}/spend.md`, table.concat(lines, "\n") .. "\n")
+end
+
+-- Edge I/O adapter for automatic spend rows and span marks (c0466).
+function spend.autospendIO(mainWhy: string?, filedName: string?, homeAt: (string) -> string): autospend.IO
+	local function topDir(): string
+		return sh.git({ "rev-parse", "--show-toplevel" })
+	end
+	local filedFile = filedName or "filed.log"
+	return {
+		inMainCheckout = function(): string?
+			return mainWhy
+		end,
+		env = function(): { [string]: string? }
+			return process.env :: any
+		end,
+		ewrite = function(msg: string)
+			stdio.ewrite(msg)
+		end,
+		nowMs = function(): number
+			return DateTime.now().unixTimestampMillis
+		end,
+		nowWhen = function(): string
+			return os.date("!%Y-%m-%d %H:%M", os.time()) :: string
+		end,
+		readBuffer = function(): { buffer.Line }
+			local path = costrow.bufferFile(topDir())
+			return if fs.isFile(path) then buffer.parse(fs.readFile(path)) else {}
+		end,
+		writeBuffer = function(lines: { buffer.Line })
+			local path = costrow.bufferFile(topDir())
+			local text = buffer.renderLines(lines)
+			if text == "" then
+				if fs.isFile(path) then
+					fs.removeFile(path)
+				end
+				return
+			end
+			local parent = string.match(path, "^(.*)/[^/]+$")
+			if parent then
+				fs.writeDir(parent)
+			end
+			sh.writeReplacing(path, text)
+		end,
+		branchAndHead = function(): (string, string)
+			return costrow.branchOf(topDir())
+		end,
+		kimiTotals = function(): { [string]: number }
+			return sessionread.kimiTotals(process.cwd, process.env :: any)
+		end,
+		readSpan = function(sinceMs: number, atMark: { [string]: number }?): autospend.SpanReading
+			local sec = math.floor(sinceMs / 1000)
+			local stamped = (os.date("!%Y-%m-%dT%H:%M:%S", sec) :: string) .. ".000Z"
+			local untilIso = (os.date("!%Y-%m-%dT%H:%M:%S") :: string) .. ".999Z"
+			local sinceUnix = sessions.unix(stamped) or 0
+			local untilUnix = sessions.unix(untilIso) or sinceUnix
+			local spendEnv = sessionread.envNow()
+			local agySpan = sessionread.agySession(spendEnv)
+			local reading = sessionread.span(
+				process.cwd,
+				stamped,
+				sinceUnix,
+				untilIso,
+				untilUnix,
+				spendEnv,
+				agySpan,
+				true,
+				atMark
+			)
+			local modelId = reading.model
+			if modelId == nil and agySpan then
+				modelId = sessionread.agyModel(spendEnv)
+			end
+			return {
+				tokens = reading.tokens,
+				ai = reading.ai,
+				model = modelId,
+				note = reading.note,
+				unmeasured = sessionread.flags(reading),
+			}
+		end,
+		readItem = function(id: string): autospend.ItemInfo?
+			local item = store.find(id)
+			if not item or item.state == "done" then
+				return nil
+			end
+			if item.kind == "raft" then
+				local members: { string } = {}
+				local memberDirs: { [string]: string } = {}
+				for _, m in store.members(id) do
+					table.insert(members, m.id)
+					memberDirs[m.id] = m.dir
+				end
+				return { kind = "raft", dir = item.dir, members = members, memberDirs = memberDirs }
+			end
+			return { kind = "issue", dir = item.dir }
+		end,
+		readRows = function(dir: string): { ledger.Row }
+			return spend.rowsIn(dir)
+		end,
+		readFiles = function(dir: string): { string }
+			return if fs.isDir(dir) then fs.readDir(dir) else {}
+		end,
+		readFiledLog = function(id: string): string
+			local common = sh.run("git", { "rev-parse", "--path-format=absolute", "--git-common-dir" })
+			if not common.ok then
+				return ""
+			end
+			local mainDir = string.gsub(sh.trim(common.stdout), "/%.git$", "")
+			local logPath = `{homeAt(mainDir)}/{id}/{filedFile}`
+			return if fs.isFile(logPath) then fs.readFile(logPath) else ""
+		end,
+		prepStats = function(
+			_id: string,
+			dir: string
+		): ({ string }, { { path: string, added: number, removed: number } })
+			local mb = sh.run("git", { "merge-base", "origin/main", "HEAD" })
+			local base = if mb.ok then sh.trim(mb.stdout) else "HEAD"
+			local targets = { `{dir}/check.sh`, `{dir}/acceptance`, `{dir}/experiments` }
+			local stats: { { path: string, added: number, removed: number } } = {}
+			local owned: { string } = {}
+			local seen: { [string]: boolean } = {}
+			local function own(p: string)
+				if not seen[p] then
+					seen[p] = true
+					table.insert(owned, p)
+				end
+			end
+			local diffArgs = { "diff", "--numstat", base, "--" }
+			for _, t in targets do
+				table.insert(diffArgs, t)
+			end
+			local dr = sh.run("git", diffArgs)
+			if dr.ok then
+				for line in string.gmatch(dr.stdout, "[^\n]+") do
+					local a, r, p = string.match(line, "^(%S+)\t(%S+)\t(.+)$")
+					if a and r and p then
+						table.insert(
+							stats,
+							{ path = p, added = tonumber(a) or 0, removed = tonumber(r) or 0 }
+						)
+						own(p)
+					end
+				end
+			end
+			local lsArgs = { "ls-files", "--others", "--exclude-standard", "--" }
+			for _, t in targets do
+				table.insert(lsArgs, t)
+			end
+			local lr = sh.run("git", lsArgs)
+			if lr.ok then
+				for p in string.gmatch(lr.stdout, "[^\n]+") do
+					if p ~= "" and fs.isFile(p) then
+						local text = fs.readFile(p)
+						local count = 0
+						if text ~= "" then
+							local _, nl = string.gsub(text, "\n", "")
+							count = nl + (if string.sub(text, -1) == "\n" then 0 else 1)
+						end
+						table.insert(stats, { path = p, added = count, removed = 0 })
+						own(p)
+					end
+				end
+			end
+			return owned, stats
+		end,
+		writeRows = function(homes: { [string]: string }, extra: { [string]: { ledger.Row } })
+			local top = topDir()
+			local planned = costrow.plan(top, homes, extra, true)
+			costrow.writeFiles(planned)
+			costrow.writeBuffer(top, planned)
+		end,
+	}
 end
 
 return spend

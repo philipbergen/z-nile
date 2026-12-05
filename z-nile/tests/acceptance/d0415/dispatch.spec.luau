@@ -187,9 +187,10 @@ return t.spec("d0415 dispatched reviews: filing, refusing, keeping and recording
 		local a = (one :: any)[#(one :: any)]
 		local b = (two :: any)[#(two :: any)]
 		t.expect(a.phase).toBe("design-review")
-		t.expect(a.subject).toBe("design-review-002")
+		-- c0466 override: raft-mode review subjects carry the raft id prefix
+		t.expect(a.subject).toBe("R0095 design-review-002")
 		t.expect(a.tokens).toBe(123)
-		t.expect(b.subject).toBe("design-review-002")
+		t.expect(b.subject).toBe("R0095 design-review-002")
 		t.expect(b.tokens == nil or b.tokens == 0).toBe(true)
 		t.expect(#(fakecli.state(h, "R0095").pending or {})).toBe(0)
 		rowsBefore = #(one :: any) + #(two :: any)
@@ -375,7 +376,8 @@ return t.spec("d0415 dispatched reviews: filing, refusing, keeping and recording
 			t.expect(second.ok).toBe(false)
 			local rows = fakecli.rows(h, "c0030") :: any
 			t.expect(#rows).toBe(before + 1)
-			t.expect(rows[#rows].subject).toBe("design-review-001")
+			-- c0466 override: raft-mode review subjects carry the raft id prefix
+			t.expect(rows[#rows].subject).toBe("R0091 design-review-001")
 			t.expect(rows[#rows].tokens).toBe(123)
 			t.expect(#fakecli.state(h, "c0099", "zz-review-raft-R0091-1").pending).toBe(0)
 			local third = znIn({ "dispatch", "zz-review", "R0091", "--mode", "raft" })
