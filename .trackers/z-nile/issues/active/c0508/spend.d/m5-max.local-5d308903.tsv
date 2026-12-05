@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 10:33	1 spec	0	0	test			8.638	23.640		8.638	tokens,ai
+2026-12-05 10:34	1 spec	0	0	test			5.360	5.300		5.360	tokens,ai
+2026-12-05 10:37	affected	0	0	test			177.069	868.010		177.069	tokens,ai
+2026-12-05 10:37	c0508: add missing scanners.EXCEPT entries	13	0	build							tokens,wall,cpu,ai
+2026-12-05 10:37	1 spec	0	0	test			5.774	5.580		5.774	tokens,ai
+2026-12-05 10:37	static	0	0	test			5.815	73.600		5.815	tokens,ai
+2026-12-05 10:37	1 spec	0	0	test			1.451	0.910		1.451	tokens,ai
+2026-12-05 10:37	1 spec	0	0	test			1.631	1.050		1.631	tokens,ai
+2026-12-05 10:37	1 spec	0	0	test			1.648	0.990		1.648	tokens,ai
+2026-12-05 10:37	1 spec	0	0	test			2.910	2.340		2.910	tokens,ai
+2026-12-05 10:37	1 spec	0	0	test			12.176	1.780		12.176	tokens,ai
+2026-12-05 10:40	103 specs	0	0	test			163.472	837.710		163.472	tokens,ai
+2026-12-05 10:40	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
