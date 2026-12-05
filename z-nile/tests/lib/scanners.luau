@@ -110,6 +110,27 @@ scanners.CASES = {
 		call = 'table.concat(m.statesOf(text), "|")',
 		witness = { text = "- E1 (run, read): q", result = "run|read" },
 	},
+	{
+		name = "speccache.parseLsTree",
+		module = "@tests/lib/speccache",
+		call = "m.parseLsTree(text) ~= nil",
+		witness = {
+			text = "100644 blob 1111111111111111111111111111111111111111\tz-nile/tests/run.luau\0",
+			result = "true",
+		},
+	},
+	{
+		name = "speccache.parseStatus",
+		module = "@tests/lib/speccache",
+		call = "#m.parseStatus(text)",
+		witness = { text = " M pickman/src/A.luau\0", result = "1" },
+	},
+	{
+		name = "speccache.parseInputs",
+		module = "@tests/lib/speccache",
+		call = "m.parseInputs(text) ~= nil",
+		witness = { text = "tests/a.spec.luau\t*\n", result = "true" },
+	},
 } :: { hostile.Case }
 
 -- the repository file each case's module names, by alias: `@znile/` is z-nile/, `@tests/` z-nile/tests/, `@scripts/`
@@ -145,6 +166,30 @@ end
 scanners.EXCEPT = {
 	["unitsfacts.parseWithdrawn"] = {
 		R = "compared only by kindOf, on an id the scan has already matched; the scan itself holds R as one character of a pattern class, and the hostile alphabet feeds every character beside the needle",
+	},
+	["speccache.parseLsTree"] = {
+		R = "git status porcelain XY flag compared in parseStatus/snapshot, never in parseLsTree's NUL-split loop",
+		C = "git status porcelain XY flag compared in parseStatus, never in parseLsTree's NUL-split loop",
+		D = "git status porcelain XY flag compared in snapshot, never in parseLsTree's NUL-split loop",
+		U = "git status porcelain unmerged flag compared in snapshot, never in parseLsTree's NUL-split loop",
+		["*"] = "inputs.tsv wildcard rule compared in classify/extraDigest, never in parseLsTree's NUL-split loop",
+		["0"] = "git ls-files --stage number compared in readStageEntries, never in parseLsTree's NUL-split loop",
+	},
+	["speccache.parseStatus"] = {
+		R = "git status rename flag checked only on the 2-char XY prefix after NUL split; numeric for loop advances by 1 per record",
+		C = "git status copy flag checked only on the 2-char XY prefix after NUL split; numeric for loop advances by 1 per record",
+		D = "git status deletion flag compared in snapshot overlay, never in parseStatus",
+		U = "git status unmerged flag compared in snapshot overlay, never in parseStatus",
+		["*"] = "inputs.tsv wildcard rule compared in classify/extraDigest, never in parseStatus",
+		["0"] = "git ls-files --stage number compared in readStageEntries, never in parseStatus",
+	},
+	["speccache.parseInputs"] = {
+		R = "git status porcelain XY flag compared in parseStatus/snapshot, never in parseInputs (delegates to select.parseInputs)",
+		C = "git status porcelain XY flag compared in parseStatus, never in parseInputs (delegates to select.parseInputs)",
+		D = "git status porcelain XY flag compared in snapshot, never in parseInputs (delegates to select.parseInputs)",
+		U = "git status porcelain unmerged flag compared in snapshot, never in parseInputs (delegates to select.parseInputs)",
+		["*"] = "inputs.tsv wildcard rule compared in classify/extraDigest and select.parseInputs after line split; fixed gmatch advances every line",
+		["0"] = "git ls-files --stage number compared in readStageEntries, never in parseInputs",
 	},
 } :: { [string]: { [string]: string } }
 

@@ -6,8 +6,8 @@
 --     without --slow, a spec in z-nile/tests/slow.tsv is left out; --slow runs only that list
 --   lune run z-nile/specs -- scope
 --     the one project the change set is confined to, or ALL (c0239)
--- Every listed spec runs. Nothing is reused and nothing is written outside the
--- results file `--out` names and the runner's own results file under the home's .cache.
+-- Every listed spec is checked; `tests/run` may reuse passing results from `~/.cache/zn/spec-pass/`
+-- unless `ZN_SPEC_CACHE=off`, and nothing else is written outside `--out` and the home's .cache.
 -- The gate's command lines (the contract for the later Python port) are check.sh's header.
 
 local changes = require("./lib/changed")

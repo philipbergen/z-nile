@@ -1,0 +1,22 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 09:52	1 spec	0	0	test			4.091	18.390		4.091	tokens,ai
+2026-12-05 10:01	1 spec	0	0	test			1.249	0.730		1.249	tokens,ai
+2026-12-05 10:06	1 spec	0	0	test			1.441	0.960		1.441	tokens,ai
+2026-12-05 10:06	1 spec	0	0	test			7.200	4.750		7.200	tokens,ai
+2026-12-05 10:07	1 spec	0	0	test			1.439	0.980		1.439	tokens,ai
+2026-12-05 10:07	1 spec	0	0	test			20.004	11.510		20.004	tokens,ai
+2026-12-05 10:08	1 spec	0	0	test			1.646	1.000		1.646	tokens,ai
+2026-12-05 10:08	1 spec	0	0	test			20.851	12.040		20.851	tokens,ai
+2026-12-05 10:10	6 specs	0	0	test			11.977	14.540		11.977	tokens,ai
+2026-12-05 10:11	1 spec	0	0	test			24.112	13.480		24.112	tokens,ai
+2026-12-05 10:12	1 spec	0	0	test			26.029	14.380		26.029	tokens,ai
+2026-12-05 10:13	1 spec	0	0	test			26.148	14.380		26.148	tokens,ai
+2026-12-05 10:17	affected	0	0	test			221.439	1190.360		221.439	tokens,ai
+2026-12-05 10:18	1 spec	0	0	test			0.201	0.040		0.201	tokens,ai
+2026-12-05 10:18	1 spec	0	0	test			2.257	1.580		2.257	tokens,ai
+2026-12-05 10:18	1 spec	0	0	test			2.261	1.690		2.261	tokens,ai
+2026-12-05 10:19	1 spec	0	0	test			2.269	1.680		2.269	tokens,ai
+2026-12-05 10:19	1 spec	0	0	test			0.832	0.620		0.832	tokens,ai
+2026-12-05 10:22	affected	0	0	test			201.800	1325.800		201.800	tokens,ai
+2026-12-05 10:18	10 runs	0	0	other			81.441	43.880			tokens,ai
+2026-12-05 10:22	f0507: implement spec pass cache (green on affected gate; blocked on sequestered runner.spec and main scanners.spec)	1984	169	build							tokens,wall,cpu,ai
