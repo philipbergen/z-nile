@@ -65,3 +65,66 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-05 02:10	1 spec	0	0	test			2.254	1.660		2.254	tokens,ai
 2026-12-05 02:17	376 specs	0	0	test			437.620	2691.680		437.620	tokens,ai
 2026-12-05 02:17	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-05 02:18	2 specs	0	0	test			2.265	1.820		2.265	tokens,ai
+2026-12-05 02:19	static	0	0	test			62.376	677.490		62.376	tokens,ai
+2026-12-05 02:27	affected	0	0	test			436.008	2908.920		436.008	tokens,ai
+2026-12-05 02:27	1 spec	0	0	test			22.192	19.410		22.192	tokens,ai
+2026-12-05 02:28	1 spec	0	0	test			21.575	19.260		21.575	tokens,ai
+2026-12-05 02:28	1 spec	0	0	test			13.334	11.370		13.334	tokens,ai
+2026-12-05 02:29	1 spec	0	0	test			39.920	34.360		39.920	tokens,ai
+2026-12-05 02:30	1 spec	0	0	test			40.135	34.840		40.135	tokens,ai
+2026-12-05 02:31	1 spec	0	0	test			34.734	30.990		34.734	tokens,ai
+2026-12-05 02:32	1 spec	0	0	test			15.222	35.470		15.222	tokens,ai
+2026-12-05 02:32	1 spec	0	0	test			12.363	15.520		12.363	tokens,ai
+2026-12-05 02:32	1 spec	0	0	test			2.239	1.510		2.239	tokens,ai
+2026-12-05 02:32	2 specs	0	0	test			2.258	1.940		2.258	tokens,ai
+2026-12-05 02:33	6 specs	0	0	test			3.881	4.820		3.881	tokens,ai
+2026-12-05 02:41	affected	0	0	test			419.116	2931.990		419.116	tokens,ai
+2026-12-05 02:48	affected	0	0	test			415.511	2859.310		415.511	tokens,ai
+2026-12-05 02:49	1 spec	0	0	test			22.508	20.060		22.508	tokens,ai
+2026-12-05 02:50	1 spec	0	0	test			21.640	19.170		21.640	tokens,ai
+2026-12-05 02:50	1 spec	0	0	test			12.563	10.670		12.563	tokens,ai
+2026-12-05 02:51	1 spec	0	0	test			40.369	34.840		40.369	tokens,ai
+2026-12-05 02:52	1 spec	0	0	test			40.437	34.870		40.437	tokens,ai
+2026-12-05 02:53	1 spec	0	0	test			34.560	30.740		34.560	tokens,ai
+2026-12-05 02:53	1 spec	0	0	test			15.431	35.460		15.431	tokens,ai
+2026-12-05 02:54	1 spec	0	0	test			12.299	15.430		12.299	tokens,ai
+2026-12-05 03:06	affected	0	0	test			416.749	2891.740		416.749	tokens,ai
+2026-12-05 03:07	1 spec	0	0	test			22.218	19.820		22.218	tokens,ai
+2026-12-05 03:07	1 spec	0	0	test			21.017	18.760		21.017	tokens,ai
+2026-12-05 03:08	1 spec	0	0	test			12.314	10.580		12.314	tokens,ai
+2026-12-05 03:08	1 spec	0	0	test			39.859	34.500		39.859	tokens,ai
+2026-12-05 03:09	1 spec	0	0	test			39.367	34.130		39.367	tokens,ai
+2026-12-05 03:10	1 spec	0	0	test			33.925	30.300		33.925	tokens,ai
+2026-12-05 03:10	1 spec	0	0	test			15.206	35.120		15.206	tokens,ai
+2026-12-05 03:11	1 spec	0	0	test			12.914	16.440		12.914	tokens,ai
+2026-12-05 03:23	affected	0	0	test			414.164	2877.480		414.164	tokens,ai
+2026-12-05 03:24	1 spec	0	0	test			22.398	19.740		22.398	tokens,ai
+2026-12-05 03:25	1 spec	0	0	test			21.185	18.830		21.185	tokens,ai
+2026-12-05 03:25	1 spec	0	0	test			12.322	10.550		12.322	tokens,ai
+2026-12-05 03:26	1 spec	0	0	test			39.513	34.210		39.513	tokens,ai
+2026-12-05 03:27	1 spec	0	0	test			39.620	34.180		39.620	tokens,ai
+2026-12-05 03:28	1 spec	0	0	test			34.577	30.470		34.577	tokens,ai
+2026-12-05 03:28	1 spec	0	0	test			15.387	35.410		15.387	tokens,ai
+2026-12-05 03:29	1 spec	0	0	test			13.159	16.370		13.159	tokens,ai
+2026-12-05 03:51	affected	0	0	test			424.954	2937.290		424.954	tokens,ai
+2026-12-05 03:52	1 spec	0	0	test			22.078	19.450		22.078	tokens,ai
+2026-12-05 03:53	1 spec	0	0	test			21.663	19.130		21.663	tokens,ai
+2026-12-05 03:53	1 spec	0	0	test			12.353	10.500		12.353	tokens,ai
+2026-12-05 03:54	1 spec	0	0	test			39.721	34.340		39.721	tokens,ai
+2026-12-05 03:55	1 spec	0	0	test			39.430	34.160		39.430	tokens,ai
+2026-12-05 03:55	1 spec	0	0	test			34.485	30.640		34.485	tokens,ai
+2026-12-05 03:56	1 spec	0	0	test			15.601	35.450		15.601	tokens,ai
+2026-12-05 04:19	affected	0	0	test			419.751	2895.030		419.751	tokens,ai
+2026-12-05 04:19	1 spec	0	0	test			22.455	19.830		22.455	tokens,ai
+2026-12-05 04:19	1 spec	0	0	test			22.014	19.530		22.014	tokens,ai
+2026-12-05 04:20	1 spec	0	0	test			12.566	10.690		12.566	tokens,ai
+2026-12-05 04:21	1 spec	0	0	test			41.414	35.270		41.414	tokens,ai
+2026-12-05 04:21	1 spec	0	0	test			41.208	35.220		41.208	tokens,ai
+2026-12-05 04:22	1 spec	0	0	test			35.350	31.140		35.350	tokens,ai
+2026-12-05 04:22	1 spec	0	0	test			15.923	36.240		15.923	tokens,ai
+2026-12-05 04:23	1 spec	0	0	test			12.569	15.800		12.569	tokens,ai
+2026-12-05 04:23	1 spec	0	0	test			2.256	1.560		2.256	tokens,ai
+2026-12-05 04:23	2 specs	0	0	test			2.242	1.930		2.242	tokens,ai
+2026-12-05 04:30	affected	0	0	test			426.546	2966.080		426.546	tokens,ai
+2026-12-05 04:31	R0235: final verification log	0	0	deliver							tokens,wall,cpu,ai
