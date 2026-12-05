@@ -1,0 +1,17 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 23:16	1 spec	0	0	test			26.026	39.030		26.026	tokens,ai
+2026-12-05 23:16	1 spec	0	0	test			1.422	1.000		1.422	tokens,ai
+2026-12-05 23:16	d0511: failing spec for -n/-z string tests	41	0	build							tokens,wall,cpu,ai
+2026-12-05 23:17	2 specs	0	0	test			29.444	26.240		29.444	tokens,ai
+2026-12-05 23:18	affected	0	0	test			58.710	217.320		58.710	tokens,ai
+2026-12-05 23:18	d0511: skip -n/-z string-length test operands in checkpaths.literals	6	4	build							tokens,wall,cpu,ai
+2026-12-05 23:18	1 spec	0	0	test			1.632	1.150		1.632	tokens,ai
+2026-12-05 23:25	1 spec	0	0	test			1.627	1.280		1.627	tokens,ai
+2026-12-05 23:26	static	0	0	test			6.525	75.320		6.525	tokens,ai
+2026-12-05 23:27	1 spec	0	0	test			1.824	1.150		1.824	tokens,ai
+2026-12-05 23:27	1 spec	0	0	test			1.824	1.280		1.824	tokens,ai
+2026-12-05 23:27	1 spec	0	0	test			1.831	1.150		1.831	tokens,ai
+2026-12-05 23:28	1 spec	0	0	test			3.246	2.600		3.246	tokens,ai
+2026-12-05 23:28	1 spec	0	0	test			12.406	2.040		12.406	tokens,ai
+2026-12-05 23:29	24 specs	0	0	test			43.473	98.010		43.473	tokens,ai
+2026-12-05 23:29	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

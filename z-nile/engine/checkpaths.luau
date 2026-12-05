@@ -816,11 +816,13 @@ local function literals(text: string): { Lit }
 					continue
 				end
 			end
-			local negatedTest = (words[i - 3] == "test" or words[i - 3] == "[[" or words[i - 3] == "[")
-				and words[i - 2] == "!"
-				and (words[i - 1] == "-f" or words[i - 1] == "-e")
+			local isStringTest = words[i - 1] == "-n" or words[i - 1] == "-z"
+			local testCmd = if words[i - 2] == "!" then words[i - 3] else words[i - 2]
+			local isTestCmd = testCmd == "test" or testCmd == "[[" or testCmd == "["
+			local skippedTest = isTestCmd
+				and (isStringTest or (words[i - 2] == "!" and (words[i - 1] == "-f" or words[i - 1] == "-e")))
 			if
-				not negatedTest
+				not skippedTest
 				and not string.find(w, "$", 1, true)
 				and string.sub(w, 1, 1) ~= "/"
 				and string.sub(w, 1, 1) ~= "-"
