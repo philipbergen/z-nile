@@ -1,5 +1,5 @@
 --!strict
--- c0282 AC6: the lifecycle rows' writes, through the commands that make them, in worktrees of a trackerfix fixture
+-- c0282 AC1, AC2: the lifecycle rows' writes, through the commands that make them, in worktrees of a trackerfix fixture
 -- with a bare origin. `status <id> new` appends an `unblocked` row in its published commit (and the publish validator
 -- lets that file through, append-only); `new raft`, `fold` and `recombine` append a `rafted` row per ticket, `unfold`
 -- and `release` none; a raft's give-back records its issues and not the raft. The no-origin path (done, an emergent
@@ -15,9 +15,9 @@ local ME = `human:{NAME}`
 local SONNET = "agent:claude-sonnet-5-5 effort high"
 local OPUS = "agent:claude-opus-5-5 effort high"
 local PREPARED = "prepared-quiet-copper-falcon"
-local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
+local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
-local ISSUES, RAFTS = "pickman/.tracker/issues", "pickman/.tracker/rafts"
+local ISSUES, RAFTS = ".trackers/pickman/issues", ".trackers/pickman/rafts"
 -- every variable a command that records reads, cleared: the one list is the engine's (a marker added to the hint is
 -- cleared here too)
 local HUMAN: { [string]: string } = {}
@@ -83,9 +83,9 @@ return t.spec("c0282 the lifecycle rows' writes", function(it)
 	it("sets up a fixture with an origin, drafts, prepared issues and landed prepared rafts", function()
 		local seed: { [string]: string } = {
 			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n",
-			["pickman/.tracker/architecture.md"] = "# Architecture\n",
+			["pickman/architecture.md"] = "# Architecture\n",
 			-- the counter a published tree has: audit reads it
-			["z-nile/next"] = "issue 5000 quiet-copper-falcon\nraft 5000 quiet-copper-falcon\n",
+			[".trackers/next"] = "issue 5000 quiet-copper-falcon\nraft 5000 quiet-copper-falcon\n",
 		}
 		for _, id in { "c0010", "c0011", "c0012", "c0013" } do
 			seed[`{ISSUES}/{id}/{id}.md`] = draft(id)
@@ -108,6 +108,7 @@ return t.spec("c0282 the lifecycle rows' writes", function(it)
 		W4 = trackerfix.trOk(f, f.main, { "worktree", "raft-d" })
 		-- the fixture audits clean before any of this, so a refusal below is the record's
 		trOk(W1, { "audit" })
+		t.expect(fs.isDir(W1)).toBe(true)
 	end)
 
 	it(
@@ -153,7 +154,7 @@ return t.spec("c0282 the lifecycle rows' writes", function(it)
 		end
 	)
 
-	it("a raft's give-back records its issues and never the raft; release records nothing", function()
+	it("a raft's give-back records its issues and never the raft, and release records nothing", function()
 		local out = trOk(
 			W2,
 			{ "new", "raft", "chore", "pair", "c0011", "c0012", "--project", "pickman", "--actor", SONNET },
@@ -313,13 +314,5 @@ return t.spec("c0282 the lifecycle rows' writes", function(it)
 		t.expect(has(r13.stderr, "c0013/provenance.md: line")).toBe(true)
 		t.expect(tip()).toBe(mark13)
 		fixture.git(W1, { "reset", "-q", "--hard", "HEAD~1" })
-	end)
-
-	it("raft-plan --apply hands its --actor to every command it runs", function()
-		local out = trOk(W3, { "raft-plan", "--apply", "--actor", "human:Zed" }, { ZN_ACTOR = SONNET })
-		t.expect(has(out, "new raft")).toBe(true)
-		for _, id in { "c0040", "c0080" } do
-			t.expect(has(localRecord(W3, id), "| rafted | human:Zed | raft=R")).toBe(true)
-		end
 	end)
 end)

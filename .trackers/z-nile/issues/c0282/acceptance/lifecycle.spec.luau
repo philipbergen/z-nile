@@ -1,5 +1,5 @@
 --!strict
--- c0282 AC6 (offline path): a `rafted` row from the offline `new raft` and from an emergent `new issue --raft`, and a
+-- c0282 AC2, AC3 (offline path): a `rafted` row from the offline `new raft` and from an emergent `new issue --raft`, and a
 -- `delivered` row from `done` on every member of a two-member raft, in a
 -- throwaway clone with no remote (so every move is local), like c0001's lifecycle spec. The published paths are
 -- record.spec.luau.
@@ -29,9 +29,9 @@ for _, name in provenance.ENV_VARS do
 end
 local SONNET = "agent:claude-sonnet-5-5 effort high"
 local OPUS = "agent:claude-opus-5-5 effort high"
-local TRIVIAL_CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
+local TRIVIAL_CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "RC1: fixture" true\nfinish\n'
-local ISSUES, RAFTS = "pickman/.tracker/issues", "pickman/.tracker/rafts"
+local ISSUES, RAFTS = ".trackers/pickman/issues", ".trackers/pickman/rafts"
 
 local REQ = "req" .. "uire" -- keeps literal require text out of this file (graph scanner)
 local function alpha(expected: number): string
@@ -193,7 +193,7 @@ return t.spec("c0282 the offline lifecycle stamps provenance", function(it)
 	)
 
 	it(
-		"done appends a delivered row to every member, staged with the moves; a failed done leaves none",
+		"done appends a delivered row to every member, staged with the moves, and a failed done leaves none",
 		function()
 			-- the emergent issue was a probe of its row: its untracked folder goes, so the stack is the two members
 			git({ "reset", "-q", "--hard", "HEAD" })
