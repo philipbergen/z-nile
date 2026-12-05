@@ -5,6 +5,7 @@
 -- to provenance.md and abort on any other; a record added where the other side moved the folder (ready) follows the
 -- folder and is united there; `./zn audit` refuses a malformed one. (The commands that write rows in a PR or on a
 -- status change are c0282's and c0283's.)
+local agentenv = require("@znile/engine/agentenv")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
@@ -12,19 +13,17 @@ local trackerfix = require("@tests/lib/trackerfix")
 
 local NAME = "c0263-record"
 local PREPARED = "prepared-quiet-copper-falcon"
-local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/scripts/lib/ac.sh"\n'
+local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
 local ME = `human:{NAME}`
-local ISSUES, RAFTS = "pickman/.tracker/issues", "pickman/.tracker/rafts"
+local ISSUES, RAFTS = ".trackers/pickman/issues", ".trackers/pickman/rafts"
 local HUMAN: { [string]: string } = {
-	CLAUDECODE = "",
-	AI_AGENT = "",
-	CURSOR_AGENT = "",
-	GROK_SESSION_ID = "",
 	CLAUDE_EFFORT = "",
 	ZN_ACTOR = "",
-	ZN_DISPATCH = "",
 }
+for _, name in agentenv.all() do
+	HUMAN[name] = ""
+end
 
 local function issue(id: string, raft: string): string
 	return `---\nid: {id}\ntype: chore\ntitle: {id}\nslug: {id}\nraft: {raft}\ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-10-20\nsize: 300\nstatus: {PREPARED}\n---\n\n# {id}\n`
@@ -117,9 +116,9 @@ return t.spec("c0263 the record's writes", function(it)
 	it("sets up a fixture with an origin, drafts, prepared issues and landed prepared rafts", function()
 		local seed: { [string]: string } = {
 			[".gitignore"] = ".cache/\n.worktree/\n.DS_Store\n",
-			["pickman/.tracker/architecture.md"] = "# Architecture\n",
+			["pickman/architecture.md"] = "# Architecture\n",
 			-- the counter a published tree has: audit reads it
-			["z-nile/next"] = "issue 5000 quiet-copper-falcon\nraft 5000 quiet-copper-falcon\n",
+			[".trackers/next"] = "issue 5000 quiet-copper-falcon\nraft 5000 quiet-copper-falcon\n",
 		}
 		for _, id in
 			{
@@ -242,6 +241,7 @@ return t.spec("c0263 the record's writes", function(it)
 		W9 = trackerfix.trOk(f, f.main, { "worktree", "raft-i" })
 		-- the fixture audits clean before any of this, so a refusal below is the record's
 		trOk(W1, { "audit" })
+		t.expect(fs.isDir(W1)).toBe(true)
 	end)
 
 	it("./zn record publishes the events other tickets will call and refuses the rest", function()
@@ -285,6 +285,9 @@ return t.spec("c0263 the record's writes", function(it)
 			{ env = { ZN_DISPATCH = "1" }, args = {}, want = "agent:unknown effort unknown" },
 			{ env = { CURSOR_AGENT = "1" }, args = {}, want = "agent:unknown effort unknown" },
 			{ env = { GROK_SESSION_ID = "s" }, args = {}, want = "agent:unknown effort unknown" },
+			{ env = { ANTIGRAVITY_AGENT = "1" }, args = {}, want = "agent:unknown effort unknown" },
+			{ env = { KIMI_SESSION_ID = "k" }, args = {}, want = "agent:unknown effort unknown" },
+			{ env = { ZN_APPROVE_SESSION = "s" }, args = {}, want = "agent:unknown effort unknown" },
 			{
 				env = { ZN_ACTOR = GROK, CLAUDECODE = "1", CLAUDE_EFFORT = "low" },
 				args = {},
@@ -948,10 +951,14 @@ return t.spec("c0263 the record's writes", function(it)
 			t.expect(fixture.exec(W28, "git", { "merge", "--no-commit", "--no-edit", "origin/main" }).ok)
 				.toBe(false)
 			-- main moves on while the user resolves by hand
-			trackerfix.elsewhere(f, { ["pickman/.tracker/notes-ix.md"] = "main moved on\n" }, "main moves on")
+			trackerfix.elsewhere(
+				f,
+				{ [".trackers/pickman/notes-ix.md"] = "main moved on\n" },
+				"main moves on"
+			)
 			trOk(W28, { "sync" })
 			t.expect(fs.readFile(`{W28}/{atRecord("c0049", "")}`)).toBe(rec("c0049", "Base", "Main", "Ours"))
-			t.expect(fs.isFile(`{W28}/pickman/.tracker/notes-ix.md`)).toBe(true)
+			t.expect(fs.isFile(`{W28}/.trackers/pickman/notes-ix.md`)).toBe(true)
 			t.expect(fixture.exec(W28, "git", { "rev-parse", "-q", "--verify", "MERGE_HEAD" }).ok).toBe(false)
 			t.expect(fixture.git(W28, { "status", "--porcelain" })).toBe("")
 		end
@@ -963,7 +970,7 @@ return t.spec("c0263 the record's writes", function(it)
 		fixture.git(W29, { "add", "-A" })
 		fixture.git(W29, { "commit", "-q", "-m", "our record" })
 		fs.writeFile(path, rec("c0051", "Committed", "Uncommitted"))
-		trackerfix.elsewhere(f, { ["pickman/.tracker/notes-x.md"] = "main moved on\n" }, "main moves on")
+		trackerfix.elsewhere(f, { [".trackers/pickman/notes-x.md"] = "main moved on\n" }, "main moves on")
 		trOk(W29, { "sync" })
 		t.expect(fs.readFile(path)).toBe(rec("c0051", "Committed", "Uncommitted"))
 		t.expect(has(fixture.git(W29, { "status", "--porcelain" }), "provenance.md")).toBe(true)
@@ -1077,7 +1084,7 @@ return t.spec("c0263 the record's writes", function(it)
 		function()
 			trackerfix.elsewhere(f, { [atRecord("c0058", "")] = rec("c0058", "Base") }, "base record c0058")
 			trOk(W37, { "sync" })
-			local arch = `{W37}/pickman/.tracker/architecture.md`
+			local arch = `{W37}/pickman/architecture.md`
 			fs.writeFile(arch, "# Architecture\nours changed this line\n")
 			fs.writeFile(`{W37}/{atRecord("c0058", "")}`, rec("c0058", "Base", "Ours"))
 			fixture.git(W37, { "add", "-A" })
@@ -1089,7 +1096,7 @@ return t.spec("c0263 the record's writes", function(it)
 			-- main then edits the same line of another file
 			trackerfix.elsewhere(
 				f,
-				{ ["pickman/.tracker/architecture.md"] = "# Architecture\nmain changed this line\n" },
+				{ ["pickman/architecture.md"] = "# Architecture\nmain changed this line\n" },
 				"main edit"
 			)
 			local r = tr(W37, { "sync" })
@@ -1115,7 +1122,7 @@ return t.spec("c0263 the record's writes", function(it)
 		t.expect(fixture.exec(W36, "git", { "revert", "--no-edit", second }).ok).toBe(false) -- conflicts, REVERT_HEAD stays
 		fs.writeFile(f1, "c\n")
 		fixture.git(W36, { "add", "-A" })
-		trackerfix.elsewhere(f, { ["pickman/.tracker/notes-xvii.md"] = "main moves on\n" }, "main moves on")
+		trackerfix.elsewhere(f, { [".trackers/pickman/notes-xvii.md"] = "main moves on\n" }, "main moves on")
 		local mark = fixture.git(W36, { "rev-parse", "HEAD" })
 		local r = tr(W36, { "sync" })
 		t.expect(r.ok).toBe(false)
@@ -1143,7 +1150,7 @@ return t.spec("c0263 the record's writes", function(it)
 			fixture.git(f.other, { "pull", "-q", "origin", "main" })
 			fixture.git(f.other, { "rm", "-rq", `{ISSUES}/c0041` })
 			renumber(f.other, "c0042", "c0041")
-			fs.writeFile(`{f.other}/z-nile/compaction.txt`, "c0042 c0041\n")
+			fs.writeFile(`{f.other}/.trackers/compaction.txt`, "c0042 c0041\n")
 			fixture.git(f.other, { "add", "-A" })
 			fixture.git(f.other, { "commit", "-q", "-m", "tracker: compact ids" })
 			fixture.git(f.other, { "push", "-q", "origin", "HEAD:main" })
@@ -1159,14 +1166,14 @@ return t.spec("c0263 the record's writes", function(it)
 				[atRecord("c0044", "")] = rec("c0044", "Shared"),
 			}, "base records c0043 and c0044")
 			trOk(W22, { "sync" })
-			local arch = `{W22}/pickman/.tracker/architecture.md`
+			local arch = `{W22}/pickman/architecture.md`
 			fs.writeFile(arch, fs.readFile(arch) .. "a line we added\n")
 			fixture.git(W22, { "add", "-A" })
 			fixture.git(W22, { "commit", "-q", "-m", "our change outside the records" })
 			fixture.git(f.other, { "pull", "-q", "origin", "main" })
 			fixture.git(f.other, { "rm", "-rq", `{ISSUES}/c0043` })
 			renumber(f.other, "c0044", "c0043", "| 2026-11-08 10:00 | ranked | human:Own | rank=1 |\n")
-			fs.writeFile(`{f.other}/z-nile/compaction.txt`, "c0044 c0043\n")
+			fs.writeFile(`{f.other}/.trackers/compaction.txt`, "c0044 c0043\n")
 			fixture.git(f.other, { "add", "-A" })
 			fixture.git(f.other, { "commit", "-q", "-m", "tracker: compact ids" })
 			fixture.git(f.other, { "push", "-q", "origin", "HEAD:main" })
@@ -1191,7 +1198,7 @@ return t.spec("c0263 the record's writes", function(it)
 		"the compaction's own branch meets a row main published: the sync stops, naming remap (xiii, P4)",
 		function()
 			W32 = trackerfix.trOk(f, f.main, { "worktree", "raft-ag" })
-			fs.writeFile(`{W32}/z-nile/compaction.txt`, "c0099 c0098\n")
+			fs.writeFile(`{W32}/.trackers/compaction.txt`, "c0099 c0098\n")
 			fixture.git(W32, { "add", "-A" })
 			fixture.git(W32, { "commit", "-q", "-m", "our own compaction" })
 			trackerfix.elsewhere(f, { [atRecord("c0053", "")] = rec("c0053", "Main") }, "main row")
@@ -1218,7 +1225,7 @@ return t.spec("c0263 the record's writes", function(it)
 		t.expect(fs.isDir(fixture.git(W33, { "rev-parse", "--absolute-git-dir" }) .. "/rebase-merge"))
 			.toBe(true)
 		-- a hand merge of origin/main inside the rebase: the rebase refusal wins over finishing the merge
-		trackerfix.elsewhere(f, { ["pickman/.tracker/notes-xiv.md"] = "main moves on\n" }, "main moves on")
+		trackerfix.elsewhere(f, { [".trackers/pickman/notes-xiv.md"] = "main moves on\n" }, "main moves on")
 		fixture.git(W33, { "fetch", "-q", "origin" })
 		t.expect(fixture.exec(W33, "git", { "merge", "--no-commit", "--no-edit", "origin/main" }).ok)
 			.toBe(true)
@@ -1245,7 +1252,7 @@ return t.spec("c0263 the record's writes", function(it)
 			fixture.git(W23, { "merge", "-q", "--no-commit", "--no-ff", "side" })
 			trackerfix.elsewhere(
 				f,
-				{ ["pickman/.tracker/notes-vii.md"] = "main moves on\n" },
+				{ [".trackers/pickman/notes-vii.md"] = "main moves on\n" },
 				"main moves on"
 			)
 			local r = tr(W23, { "sync" })
