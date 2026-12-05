@@ -116,6 +116,18 @@ sys.exit(p.returncode if p.returncode is not None else 1)
 
 local function validateModelsThroughEngine(fxName: string, cli: string, modelsToml: string)
 	local f = trackerfix.new(fxName, { [".models.toml"] = modelsToml })
+	local extraEnv: { [string]: string }? = nil
+	if cli == "agy" then
+		local agyDir = fresh(`{homeDir()}/.cache/f0483-init-models-agy/{fxName}`)
+		local conv = "f0483-ac3"
+		local logs = `{agyDir}/brain/{conv}/.system_generated/logs`
+		fs.writeDir(logs)
+		fs.writeFile(
+			`{logs}/transcript.jsonl`,
+			'{"type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-04T10:00:00Z","model":"gemini-4-neon-high","input_tokens":10,"output_tokens":2,"cache_read_tokens":0}\n'
+		)
+		extraEnv = { ANTIGRAVITY_APP_DATA_DIR = agyDir, ANTIGRAVITY_CONVERSATION_ID = conv }
+	end
 	local checks = {
 		{ "design", "easy" },
 		{ "design-review", "easy" },
@@ -129,7 +141,7 @@ local function validateModelsThroughEngine(fxName: string, cli: string, modelsTo
 		{ "final-review", "risky" },
 	}
 	for _, c in checks do
-		local r = trackerfix.tr(f, f.main, { "model", c[1], "--risk", c[2], "--cli", cli })
+		local r = trackerfix.tr(f, f.main, { "model", c[1], "--risk", c[2], "--cli", cli }, extraEnv)
 		if not r.ok then
 			error(`./zn model {c[1]} --risk {c[2]} --cli {cli} failed:\n{r.stdout}\n{r.stderr}`, 0)
 		end

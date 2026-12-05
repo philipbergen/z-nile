@@ -743,3 +743,40 @@ func TestProjectName(t *testing.T) {
 		}
 	}
 }
+
+func TestInitLocalAndCommitAndPushSettings(t *testing.T) {
+	t.Parallel()
+	base := realTemp(t)
+	hostDir := filepath.Join(base, "my-local-app")
+	if err := os.MkdirAll(hostDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run(t, hostDir, "init", "-q", "-b", "main")
+	os.WriteFile(filepath.Join(hostDir, "README.md"), []byte("hi\n"), 0o644)
+	run(t, hostDir, "add", "README.md")
+	run(t, hostDir, "commit", "-q", "-m", "seed")
+
+	xdg := filepath.Join(base, "xdg")
+	steps, err := InitLocal(InitLocalOptions{
+		Root:        hostDir,
+		XDGDataHome: xdg,
+	})
+	if err != nil {
+		t.Fatalf("InitLocal failed: %v", err)
+	}
+	if !strings.Contains(joined(steps), "cloned the tracker") {
+		t.Fatalf("unexpected steps: %v", steps)
+	}
+	settingsContent := "[tracker]\nmode = \"local\"\nproject = \"my-local-app\"\ngitignore = false\n\n[test]\ncommand = \"\"\n"
+	if err := CommitAndPushSettings(filepath.Join(hostDir, ".trackers"), "my-local-app", settingsContent); err != nil {
+		t.Fatalf("CommitAndPushSettings failed: %v", err)
+	}
+	// Tracker must remain clean and valid for Locate.
+	tr, err := Locate(hostDir)
+	if err != nil || tr == nil {
+		t.Fatalf("Locate after InitLocal + CommitAndPushSettings = (%v, %v)", tr, err)
+	}
+	if _, err := os.Stat(filepath.Join(hostDir, ".trackers", "settings.toml")); err != nil {
+		t.Fatalf("settings.toml missing in .trackers: %v", err)
+	}
+}

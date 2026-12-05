@@ -237,9 +237,10 @@ const esc2 = eval(escLine[1]);
   const key = (k, extra) => A.keyAction(Object.assign({ key: k, target: { tagName: "BODY" } }, extra || {}));
   check("approvals: keys", key("ArrowRight") === "next" && key("j") === "next" && key("ArrowLeft") === "prev" && key("k") === "prev" && key("x") === null);
   check("approvals: keys are ignored while typing or with a modifier", key("j", { target: { tagName: "TEXTAREA" } }) === null && key("j", { target: { tagName: "SELECT" } }) === null && key("j", { metaKey: true }) === null && key("j", { ctrlKey: true }) === null);
-  // the page never sends anything that changes state
+  // the page sends mutations only via authenticated POST /api/setup (Setup view); all other routes stay GET-only
   const src = fs.readFileSync(path.join(dir, "live.js"), "utf8");
-  check("live.js has no request method but GET", !/method\s*:/.test(src) && !/XMLHttpRequest|sendBeacon|\.submit\(/.test(src));
+  const badMut = /method\s*:/.test(src) && !src.includes('g.fetch("/api/setup", {\n        method: "POST",');
+  check("live.js sends mutations only to /api/setup POST", !badMut && !/method\s*:\s*["'](?!POST["'])/i.test(src) && (src.match(/method\s*:/g) || []).length <= 1 && !/XMLHttpRequest|sendBeacon|\.submit\(/.test(src));
   check("the Approvals view is not fetched before it is shown", calls.fetch.every(u => u === "/api/state"), JSON.stringify(calls.fetch));
   box.st.view = "approvals";
   box.renderView();
@@ -398,4 +399,125 @@ const esc2 = eval(escLine[1]);
   check("file: the route and nav stay the mockup's", f.box.NAV.length === 2 && f.box.parseRoute().view === "approvals" && f.box.routed !== true);
 }
 
-process.exit(failed ? 1 : 0);
+// f0483 Setup view DOM: #su-save POSTs /api/setup with X-Zn-Token, displays effort on bindings, and updates xhigh / same-family warnings live.
+{
+  const els = { "pg-h": { innerHTML: "" }, "pg-body": { innerHTML: "" }, "su-warnings": { innerHTML: "" } };
+  const listeners = {};
+  const fetches = [];
+  const initData = {
+    mode: "in-repo",
+    recommended_mode: "in-repo",
+    project: "demo",
+    gitignore: true,
+    test_command: "go test ./...",
+    webhook_url: "",
+    preset: "custom",
+    clis: [{ name: "claude", installed: true, models: [] }],
+    bindings: [
+      { activity: "code", level: "normal", cli: "claude", model: "claude-opus-5-5", effort: "xhigh" },
+      { activity: "final-review", level: "normal", cli: "claude", model: "claude-fable-5-2", effort: "high" },
+    ],
+    warnings: {
+      xhigh: [{ activity: "code", level: "normal", cli: "claude", model: "claude-opus-5-5" }],
+      same_family: [],
+    },
+  };
+  let savedResp = Object.assign({}, initData, {
+    bindings: [
+      { activity: "code", level: "normal", cli: "claude", model: "claude-sonnet-5-5", effort: "medium" },
+      { activity: "final-review", level: "normal", cli: "claude", model: "claude-sonnet-5-5", effort: "high" },
+    ],
+    warnings: { xhigh: [], same_family: [{ writer: "code", reviewer: "final-review", level: "normal", family: "claude-sonnet-5-5" }] },
+  });
+  const box = {
+    location: { protocol: "http:", hash: "#t=" + "ab".repeat(32), href: "http://127.0.0.1:45555/#t=" + "ab".repeat(32) },
+    history: { replaceState(_s, _t, u) { box.replacedUrl = u; } },
+    parseRoute() { return { view: "setup", kind: null, id: null }; }, applyRoute() {},
+    console: { error() {} },
+    st: { view: "setup", route: {} }, sim: { sel: "x" }, NAV: [["workers", "robot", "Workers"], ["approvals", "inbox", "Approvals"]],
+    WSTATE: { working: ["c-ok", "spark", "Working"], idle: ["c-trib", "moon", "Idle"], lost: ["c-risky", "alert", "Lost"] },
+    esc: esc2, mono: s => '<span class="mono">' + esc2(s) + "</span>", ic: n => '<svg class="' + n + '"/>',
+    fmtDur: ms => Math.floor(ms / 1000) + " s", ptTime: ms => "00:00:00", pl: (n, w) => n + " " + w,
+    $: sel => sel === "#view" ? { scrollTop: 0 } : (els[sel.slice(1)] || { innerHTML: "" }),
+    $$: () => [], withFocus: f => f(), ensurePage() {}, renderDetail() {}, updateLive() {},
+    queue: () => ({}), queueHtml: () => "",
+    renderWorkers() {}, renderView() {}, liveText: () => ["sim", "0"],
+    fetch(u, opts) {
+      fetches.push({ url: u, opts: opts || {} });
+      if (u === "/api/setup" && (!opts || !opts.method)) {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(initData) });
+      }
+      if (u === "/api/setup" && opts && opts.method === "POST") {
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(savedResp) });
+      }
+      return new Promise(() => {});
+    },
+    EventSource: function () { this.readyState = 1; },
+    setInterval() {}, setTimeout() {}, addEventListener() {},
+    document: {
+      body: { appendChild(e) { if (e.id) els[e.id] = e; } },
+      getElementById: id => els[id] || null,
+      createElement: () => ({ dataset: {}, className: "", innerHTML: "", setAttribute() {} }),
+      addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    },
+  };
+  vm.createContext(box);
+  box.globalThis = box;
+  vm.runInContext(code, box);
+
+  // Trigger GET /api/setup and render Setup view.
+  box.renderView();
+  setImmediate(() => {
+    const html = els["pg-body"].innerHTML;
+    check("setup DOM: displays claude model with effort suffix", html.includes('value="claude-opus-5-5-xhigh"') && html.includes('value="claude-fable-5-2-high"'), html.slice(0, 800));
+    check("setup DOM: shows initial xhigh warning", html.includes("xhigh reasoning effort warning"));
+
+    // Edit code/normal model to non-xhigh claude-sonnet-5-5-medium and final-review/normal to claude-sonnet-5-5-high.
+    for (const fn of listeners.input || []) {
+      fn({ target: { classList: { contains: c => c === "su-bind-model" }, dataset: { idx: "0" }, value: "claude-sonnet-5-5-medium" } });
+      fn({ target: { classList: { contains: c => c === "su-bind-model" }, dataset: { idx: "1" }, value: "claude-sonnet-5-5-high" } });
+    }
+    check("setup DOM: clearing xhigh removes xhigh warning and adds same-model=yes live", !els["su-warnings"].innerHTML.includes("xhigh reasoning effort warning") && els["su-warnings"].innerHTML.includes("same-model=yes"), els["su-warnings"].innerHTML);
+
+    // Re-render Setup via su-mode change and confirm setupView reflects draft warnings (not stale d.warnings).
+    for (const fn of listeners.change || []) {
+      fn({ target: { name: "su-mode", value: "local" } });
+    }
+    check("setup DOM: setupView re-render reflects draft warnings without stale xhigh", !els["pg-body"].innerHTML.includes("xhigh reasoning effort warning") && els["pg-body"].innerHTML.includes("same-model=yes"), els["pg-body"].innerHTML.slice(0, 800));
+
+    // Click #su-save and verify authenticated POST /api/setup payload.
+    for (const fn of listeners.click || []) {
+      fn({ target: { closest: sel => sel === "#su-save" ? {} : null } });
+    }
+    setImmediate(() => {
+      const post = fetches.find(f => f.url === "/api/setup" && f.opts && f.opts.method === "POST");
+      check("setup DOM: #su-save sends POST /api/setup with X-Zn-Token", !!post && post.opts.headers["X-Zn-Token"] === "ab".repeat(32), JSON.stringify(fetches));
+      if (post) {
+        const body = JSON.parse(post.opts.body);
+        check("setup DOM: POST body preserves parsed model and effort", body.bindings[0].model === "claude-sonnet-5-5" && body.bindings[0].effort === "medium" && body.bindings[1].effort === "high", post.opts.body);
+      }
+
+      // Switch .su-bind-cli from claude to agent and verify -<effort> stays in model while effort clears.
+      for (const fn of listeners.input || []) {
+        fn({ target: { classList: { contains: c => c === "su-bind-cli" }, dataset: { idx: "1" }, value: "agent" } });
+      }
+      fetches.length = 0;
+      for (const fn of listeners.click || []) {
+        fn({ target: { closest: sel => sel === "#su-save" ? {} : null } });
+      }
+      setImmediate(() => {
+        const post2 = fetches.find(f => f.url === "/api/setup" && f.opts && f.opts.method === "POST");
+        check("setup DOM: switching su-bind-cli from claude to agent sends POST /api/setup", !!post2, JSON.stringify(fetches));
+        if (post2) {
+          const body2 = JSON.parse(post2.opts.body);
+          check("setup DOM: switching su-bind-cli from claude to agent keeps -<effort> in model and clears effort", body2.bindings[1].cli === "agent" && body2.bindings[1].model === "claude-sonnet-5-5-high" && body2.bindings[1].effort === "", post2.opts.body);
+        }
+        process.exit(failed ? 1 : 0);
+      });
+    });
+  });
+}
+
+if (typeof setImmediate !== "function") {
+  process.exit(failed ? 1 : 0);
+}

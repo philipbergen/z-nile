@@ -10,25 +10,69 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
+	"znile/internal/host"
 	"znile/internal/live"
+	"znile/internal/setup"
 	"znile/internal/web"
 )
 
 // appd is the daemon's optional HTTP face (f0437): nothing listens until `serve --http` or the app op asks, and the
 // listener serves 127.0.0.1 only. Its address is written to <state>/http for as long as it serves.
 type appd struct {
-	ctx     context.Context
-	core    *live.Core
-	dir     string // the state directory's real path
-	root    string // the repository of the default state folder; empty for a named (test) folder, where any z-nile/app page may be named
-	appRoot string // optional extracted app root carrying z-nile/app/{index.html,live.js}
-	stderr  io.Writer
+	ctx       context.Context
+	core      *live.Core
+	dir       string // the state directory's real path
+	root      string // the repository of the default state folder; empty for a named (test) folder, where any z-nile/app page may be named
+	setupRoot string // resolved repository root for setup (/api/setup), or empty when unnamed/unset
+	appRoot   string // optional extracted app root carrying z-nile/app/{index.html,live.js}
+	stderr    io.Writer
 
 	mu   sync.Mutex
 	h    *web.Handler
 	addr string
 	wg   sync.WaitGroup
+}
+
+type daemonSetupBackend struct {
+	root     string
+	liveDir  string
+	lookup   host.Lookup
+	lookPath func(string) (string, error)
+	runner   setup.CLIRunner
+}
+
+const daemonScanBudget = 3500 * time.Millisecond
+
+func (b daemonSetupBackend) resolveLookup(ctx context.Context) host.Lookup {
+	if b.lookup != nil {
+		return b.lookup
+	}
+	return setup.GHLookup(ctx, nil)
+}
+
+func (b daemonSetupBackend) Load() (setup.State, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), daemonScanBudget)
+	defer cancel()
+	return setup.LoadStateContext(ctx, b.root, b.liveDir, b.resolveLookup(ctx), b.lookPath, b.runner)
+}
+
+func (b daemonSetupBackend) Save(upd setup.Update) (setup.State, error) {
+	if b.root == "" {
+		return setup.State{}, fmt.Errorf("cannot save setup without a repository root")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), daemonScanBudget)
+	defer cancel()
+	lookup := b.resolveLookup(ctx)
+	cur, err := setup.LoadStateContext(ctx, b.root, b.liveDir, lookup, b.lookPath, b.runner)
+	if err != nil {
+		return setup.State{}, err
+	}
+	ctx2, cancel2 := context.WithTimeout(context.Background(), daemonScanBudget)
+	defer cancel2()
+	next, _, err := setup.ApplyContext(ctx2, b.root, b.liveDir, cur, upd, b.resolveLookup(ctx2))
+	return next, err
 }
 
 // open returns the number of requests and event streams being answered.
@@ -83,7 +127,20 @@ func (a *appd) ensure(port int, page string) (string, error) {
 		return "", fmt.Errorf("cannot write the app address: %v", err)
 	}
 	writeAtomic(a.dir, "http.last", portOf(addr)) // best effort: only the next request for the app uses it
-	h := &web.Handler{Core: a.core, PagePath: page, Addr: addr, Pages: pages, FactsPath: filepath.Join(a.dir, "approvals.json"), ThemesPath: filepath.Join(a.dir, "themes.json"), UnitsPath: filepath.Join(a.dir, "units.json")}
+	sroot := a.setupRoot
+	if sroot == "" {
+		sroot = a.root
+	}
+	h := &web.Handler{
+		Core:       a.core,
+		PagePath:   page,
+		Addr:       addr,
+		Pages:      pages,
+		FactsPath:  filepath.Join(a.dir, "approvals.json"),
+		ThemesPath: filepath.Join(a.dir, "themes.json"),
+		UnitsPath:  filepath.Join(a.dir, "units.json"),
+		Setup:      daemonSetupBackend{root: sroot, liveDir: a.dir},
+	}
 	if a.root != "" {
 		fb := filepath.Join(a.root, "z-nile", "app", "index.html")
 		if _, statErr := os.Stat(fb); statErr != nil && a.appRoot != "" {
@@ -109,6 +166,17 @@ func (a *appd) ensure(port int, page string) (string, error) {
 func (a *appd) close() {
 	a.wg.Wait()
 	os.Remove(filepath.Join(a.dir, "http"))
+}
+
+// ownerToken mints or returns the session's in-memory owner setup token from the running HTTP handler.
+func (a *appd) ownerToken() (string, error) {
+	a.mu.Lock()
+	h := a.h
+	a.mu.Unlock()
+	if h == nil {
+		return "", fmt.Errorf("app HTTP handler is not running")
+	}
+	return h.IssueOwnerToken()
 }
 
 func readFile(p string) string {

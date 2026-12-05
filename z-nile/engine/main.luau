@@ -137,7 +137,7 @@ usage: ./zn <command> ...
   workstreams <R-id>                            plan parallel workstreams (waves) for a raft
   promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
   prompt <R-id> [--path]                        print a readied raft's prompt.md (--path: its path)
-  work [<R-id>|<issue-id>|<tributary>]          print the z-work skill (the worker a person starts). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.
+  work [<R-id>|<issue-id>|<tributary>] [--ui]   print the z-work skill (the worker a person starts; --ui opens the web app). With a raft, also its graph; with an issue, that issue; with a tributary, that theme.
   work next [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>]
                                                 the one next action. Nothing named: the next step of any ticket in this folder's project, or any project from the checkout root (most unblocking first). A tributary named: the same, limited to its units and the units they depend on. A raft named: the next step of the raft or of a raft it waits on (--one: the raft's own)
   work graph <R-id>                             the raft and every unit it waits on, by band, with what each needs and what is owed
@@ -937,6 +937,7 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
 				or a == "--abort"
 				or a == "--parity"
 				or a == "--models"
+				or a == "--ui"
 			)
 		then
 			opts[a] = { "true" }
@@ -9674,7 +9675,7 @@ function cmd.work(pos: { string }, opts: { [string]: { string } })
 	local workLib = require("./work")
 	local workread = require("./workread")
 	for k in opts do
-		if k ~= "--released" and k ~= "--one" and k ~= "--gave" then
+		if k ~= "--released" and k ~= "--one" and k ~= "--gave" and k ~= "--ui" then
 			fail(
 				`usage: work [<R-id>|<issue-id>|<tributary>] | next [--released <n>] [--gave <unit>] [--one] [<R-id>|<issue-id>|<tributary>] | graph <R-id> | queue | status (unknown option {k})`
 			)
@@ -9738,7 +9739,7 @@ function cmd.work(pos: { string }, opts: { [string]: { string } })
 		return word
 	end
 	if sub == "queue" then
-		if #pos ~= 1 or opts["--released"] or opts["--one"] then
+		if #pos ~= 1 or opts["--released"] or opts["--one"] or opts["--ui"] then
 			fail("usage: ./zn work queue")
 		end
 		if hasOrigin() then
@@ -9752,7 +9753,7 @@ function cmd.work(pos: { string }, opts: { [string]: { string } })
 		return
 	end
 	if sub == "status" then
-		if #pos ~= 1 or opts["--released"] or opts["--one"] then
+		if #pos ~= 1 or opts["--released"] or opts["--one"] or opts["--ui"] then
 			fail("usage: ./zn work status")
 		end
 		if hasOrigin() then
@@ -9785,7 +9786,13 @@ function cmd.work(pos: { string }, opts: { [string]: { string } })
 		return
 	end
 	if sub == "graph" then
-		if #pos ~= 2 or opts["--released"] or opts["--one"] or not string.match(pos[2], "^R%d%d%d%d$") then
+		if
+			#pos ~= 2
+			or opts["--released"]
+			or opts["--one"]
+			or opts["--ui"]
+			or not string.match(pos[2], "^R%d%d%d%d$")
+		then
 			fail("usage: ./zn work graph <R-id>")
 		end
 		if hasOrigin() then
@@ -9797,7 +9804,7 @@ function cmd.work(pos: { string }, opts: { [string]: { string } })
 	if sub == "next" then
 		local asked: string? = pos[2]
 		local theme: string? = nil
-		if #pos > 2 then
+		if #pos > 2 or opts["--ui"] then
 			fail("usage: ./zn work next [--released <n>] [--one] [<R-id>|<issue-id>|<tributary>]")
 		end
 		if asked and not (string.match(asked, "^R%d%d%d%d$") or string.match(asked, "^[fdc]%d%d%d%d$")) then
@@ -9848,6 +9855,19 @@ function cmd.work(pos: { string }, opts: { [string]: { string } })
 		)
 	end
 	local themed: string? = if sub ~= nil and not isId then themeOf(sub) else nil
+	if opts["--ui"] and (process.env.ZN_WORK_UI_OPENED or "") ~= "1" then
+		if process.env.ZN_LIVE == "off" then
+			stdio.ewrite("zn work --ui: live UI disabled (ZN_LIVE=off)\n")
+		else
+			local znBin = `{workread.mainCheckout()}/zn`
+			if fs.isFile(znBin) then
+				local appRes = process.exec("bash", { znBin, "app", "--open", "--url-stderr" })
+				if appRes.stderr ~= "" then
+					stdio.ewrite(appRes.stderr)
+				end
+			end
+		end
+	end
 	require("./workerlive").register() -- f0420: the session is a worker from the moment it starts (silent, best effort)
 	local path = "z-nile/skills/z-work/SKILL.md"
 	if not fs.isFile(path) then

@@ -353,7 +353,8 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
     // the browser never gets a route it did not build
     r.hash("#/ticket/%3Cimg%20src%3Dx%3E");
     check("a hostile detail route says no such unit and escapes it", !r.html().includes("<img") && /No unit/.test(r.html()), r.html().slice(0, 200));
-    check("no click handler or request records anything", !/method\s*:|XMLHttpRequest|sendBeacon/.test(code));
+    const badMut = /method\s*:/.test(code) && !code.includes('g.fetch("/api/setup", {\n        method: "POST",');
+    check("no click handler or request records anything outside /api/setup POST", !badMut && !/method\s*:\s*["'](?!POST["'])/i.test(code) && (code.match(/method\s*:/g) || []).length <= 1 && !/XMLHttpRequest|sendBeacon/.test(code));
   }
 
   /* ---------- review round 2 */
