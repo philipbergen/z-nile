@@ -25,6 +25,9 @@ export type Copy = {
 	guesses: number?, -- the count in guesses.md (f0423; nil when the copy was not read for it)
 	changed: { string }?, -- the contract parts that differ from the last approval row ("changed" and "holds")
 	partHashes: contract.Parts?, -- the hash of each contract part, for naming what changed since
+	risk: string?, -- f0465: frontmatter risk: line ("" or nil when absent -> normal)
+	approvalWhen: string?, -- f0465: UTC timestamp of the newest approval.md row
+	reworked: boolean?, -- f0465: true when reworkSince holds so re-approval can record even on unchanged hash
 }
 
 -- A worktree the command may act in. Only these are ever read: the one on the branch prep-<slug>, for an issue in
@@ -63,6 +66,7 @@ local function copyOf(
 	local design = string.match(block, "\ndesign:[ ]*([^\n]*)\n") or ""
 	local slug = string.match(block, "\nslug:[ ]*([^\n]*)\n") or ""
 	local raft = string.match(block, "\nraft:[ ]*([^\n]*)\n") or ""
+	local risk = string.match(block, "\nrisk:[ ]*([^\n]*)\n") or ""
 	local copy: Copy = {
 		ready = (string.gsub(design, "%s+$", "")) == "ready",
 		slug = (string.gsub(slug, "%s+$", "")),
@@ -70,6 +74,7 @@ local function copyOf(
 		hash = if parts then contract.hash(parts) else nil,
 		active = active,
 		raft = (string.gsub(raft, "%s+$", "")),
+		risk = (string.gsub(risk, "%s+$", "")),
 		partHashes = if parts then contract.partHashes(parts) else nil,
 	}
 	if guessesText then
@@ -83,6 +88,7 @@ local function copyOf(
 			return copy
 		end
 		local diff = if parts then contract.changed(rows[#rows], parts) else { "design" }
+		copy.approvalWhen = rows[#rows].when
 		copy.changed = diff
 		copy.state = if #diff == 0 then "holds" else "changed"
 	end
@@ -103,14 +109,18 @@ local function own(main: Copy?, w: Seen): boolean
 	return w.base ~= hash and not w.landed
 end
 
+local function copyHolds(c: Copy): boolean
+	return c.state == "holds" and c.reworked ~= true
+end
+
 -- A worktree that holds an approval of the very design origin/main holds unapproved: the approval is published as
 -- it is, never recorded a second time.
 local function forMain(main: Copy?, w: Seen): boolean
 	return main ~= nil
 		and main.ready
-		and main.state ~= "holds"
+		and not copyHolds(main)
 		and w.copy.ready
-		and w.copy.state == "holds"
+		and copyHolds(w.copy)
 		and w.copy.hash ~= nil
 		and w.copy.hash == main.hash
 end
@@ -150,8 +160,8 @@ function approveplace.choose(
 		end
 		if raftW then
 			local w = raftW :: Seen
-			if w.copy.state == "holds" then
-				if main.state == "holds" and w.copy.hash == main.hash then
+			if copyHolds(w.copy) then
+				if copyHolds(main) and w.copy.hash == main.hash then
 					return { kind = "approved", path = nil, name = "origin/main", record = false }, nil
 				end
 				if not w.pushed then
@@ -167,7 +177,7 @@ function approveplace.choose(
 			end
 			return { kind = "worktree", path = w.path, name = w.name, record = true }, nil
 		end
-		if main.state == "holds" then
+		if copyHolds(main) then
 			return { kind = "approved", path = nil, name = "origin/main", record = false }, nil
 		end
 		return nil,
@@ -178,11 +188,11 @@ function approveplace.choose(
 	local pushed: { Seen } = {}
 	for _, w in seen do
 		local mine = own(main, w)
-		if mine and w.copy.state ~= "holds" then
+		if mine and not copyHolds(w.copy) then
 			table.insert(waiting, w)
 		elseif forMain(main, w) then
 			table.insert(recorded, w)
-		elseif mine and w.copy.state == "holds" then
+		elseif mine and copyHolds(w.copy) then
 			table.insert(if w.pushed then pushed else recorded, w)
 		end
 	end
@@ -198,10 +208,10 @@ function approveplace.choose(
 		local name = (first(pushed, false) :: Choice).name
 		return { kind = "pushed", path = nil, name = name, record = false }, nil
 	end
-	if not publishOnly and main and main.ready and main.state ~= "holds" then
+	if not publishOnly and main and main.ready and not copyHolds(main) then
 		return { kind = "main", path = nil, name = "origin/main", record = true }, nil
 	end
-	if main and main.ready and main.state == "holds" then
+	if main and main.ready and copyHolds(main) then
 		return { kind = "approved", path = nil, name = "origin/main", record = false }, nil
 	end
 	if publishOnly then

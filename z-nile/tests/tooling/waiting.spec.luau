@@ -65,12 +65,17 @@ return t.spec("waiting: what waits for approval", function(it)
 		t.expect(waiting.of(fact({ approval = "stale" })).why).toBe("changed: design")
 	end)
 
-	it("rule 5: no approval waits only with guesses or a Lands: approved raft", function()
+	it("rule 5: no approval waits only with guesses, Lands: approved, or preCode", function()
 		t.expect(waiting.of(fact({ approval = "none", guesses = 2 }))).toEqual({
 			state = "waits",
 			why = "no approval (2 guesses)",
 		})
 		t.expect(waiting.of(fact({ approval = "none", lands = true })).state).toBe("waits")
+		t.expect(waiting.of(fact({ approval = "none", preCode = true }))).toEqual({
+			state = "waits",
+			why = "no approval (0 guesses)",
+		})
+		t.expect(waiting.of(fact({ approval = "none", preCode = false })).state).toBe("clear")
 		t.expect(waiting.of(fact({ approval = "none" })).state).toBe("clear")
 	end)
 

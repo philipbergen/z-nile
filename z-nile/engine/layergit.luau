@@ -223,11 +223,30 @@ function layergit.buildBase(raft: store.Item): string?
 	return sha
 end
 
--- The commit layer 1 is judged against (d0331): where `tip` left main, not main's newest commit. Main gaining
--- commits after that is no reason to refuse or to restack; only `restack` moves a layer onto main's tip.
+-- The commit layer 1 is judged against (d0331): where `tip`'s first-parent chain left main, not main's newest
+-- commit. Main gaining commits — or `./zn sync` merging main onto the layer (f0465) — does not move this fork;
+-- only `restack` (or `finish` squashing onto the merged main commit) moves layer 1 onto main's tip.
 -- With no shared commit it is main's tip, so every caller's own check still refuses.
 function layergit.mainFork(tip: string, main: string?): string
 	local onto = main or layergit.mainTip()
+	local walked = sh.run("git", { "rev-list", "--first-parent", `^{onto}`, tip })
+	if walked.ok then
+		local oldest = ""
+		for line in string.gmatch(walked.stdout .. "\n", "([^\n]+)\n") do
+			if line ~= "" then
+				oldest = line
+			end
+		end
+		if oldest ~= "" then
+			local parent = sh.run("git", { "rev-parse", "--verify", `{oldest}^1` })
+			if parent.ok then
+				local psha = sh.trim(parent.stdout)
+				if psha ~= "" then
+					return psha
+				end
+			end
+		end
+	end
 	local r = sh.run("git", { "merge-base", onto, tip })
 	local sha = if r.ok then sh.trim(r.stdout) else ""
 	return if sha == "" then onto else sha
@@ -314,6 +333,70 @@ function layergit.layerTip(layer: stack.Layer): string?
 	return layergit.shaOf(`origin/{layer.name}`) or layergit.shaOf(layer.name)
 end
 
+-- Local branch tip when it is a fast-forward of (or equals) origin/<layer>, else origin/<layer>, else whichever exists.
+function layergit.localOrOriginTip(layer: stack.Layer): string?
+	local loc = layergit.shaOf(layer.name)
+	local rem = layergit.shaOf(`origin/{layer.name}`)
+	if loc and rem then
+		if sh.run("git", { "merge-base", "--is-ancestor", rem, loc }).ok then
+			return loc
+		end
+		return rem
+	end
+	return loc or rem
+end
+
+-- f0465: checks whether commit `sha` (with space-separated `parents`) is a clean 2-parent `./zn sync` merge of an
+-- ancestor of `mainSha` (default `origin/main`). Returns `(true, extraPaths)` where `extraPaths` lists any paths
+-- where `sha^{tree}` differs from the clean 3-way merge tree `git merge-tree --write-tree p1 p2` (empty on an exact
+-- clean sync merge); returns `(false, nil)` for non-merges, octopus merges, merges of non-main branches, or conflicts.
+function layergit.syncMergePaths(sha: string, parents: string, mainSha: string?): (boolean, { string }?)
+	local ps: { string } = {}
+	for p in string.gmatch(parents, "%S+") do
+		table.insert(ps, p)
+	end
+	if #ps ~= 2 then
+		return false, nil
+	end
+	local onto = mainSha or layergit.mainTip()
+	if onto == "" then
+		return false, nil
+	end
+	if not sh.run("git", { "merge-base", "--is-ancestor", ps[2], onto }).ok then
+		return false, nil
+	end
+	local mt = sh.run("git", { "merge-tree", "--write-tree", ps[1], ps[2] })
+	if not mt.ok then
+		return false, nil
+	end
+	local cleanTree = string.match(mt.stdout, "^(%x+)") or ""
+	if cleanTree == "" then
+		return false, nil
+	end
+	local ct = sh.run("git", { "rev-parse", sha .. "^{tree}" })
+	if not ct.ok then
+		return false, nil
+	end
+	local commitTree = sh.trim(ct.stdout)
+	if commitTree == "" then
+		return false, nil
+	end
+	if cleanTree == commitTree then
+		return true, {}
+	end
+	local diff = sh.run("git", { "diff-tree", "--no-commit-id", "--name-only", "-r", cleanTree, commitTree })
+	if not diff.ok then
+		return false, nil
+	end
+	local extra: { string } = {}
+	for path in string.gmatch(diff.stdout .. "\n", "([^\n]+)\n") do
+		if path ~= "" then
+			table.insert(extra, path)
+		end
+	end
+	return true, extra
+end
+
 function layergit.issueTitle(item: store.Item): string
 	return store.readFront(item.doc).title or item.id
 end
@@ -337,8 +420,8 @@ function layergit.isPostFinishPath(path: string, raftId: string): boolean
 			return true
 		end
 	end
-	-- f0399: the person's approval, and a guess recorded while answering a review, leave a layer finished
-	for _, file in { "approval%.md", "guesses%.md" } do
+	-- f0399, f0465: the person's approval, a guess recorded while answering a review, and rework.md leave a layer finished
+	for _, file in { "approval%.md", "guesses%.md", "rework%.md" } do
 		if
 			string.match(path, `/issues/active/[fdc]%d%d%d%d/{file}$`)
 			or string.match(path, `/issues/[fdc]%d%d%d%d/{file}$`)
@@ -376,13 +459,16 @@ function layergit.layerFinishSha(layer: stack.Layer, base: string, overrideTip: 
 		end
 		return nil
 	end
-	local raw = sh.git({ "log", "--reverse", "--format=%H%x09%P%x09%s", `{base}..{tip}` })
-	local commits: { { sha: string, parent: string, subject: string } } = {}
+	local raw = sh.git({ "log", "--first-parent", "--reverse", "--format=%H%x09%P%x09%s", `{base}..{tip}` })
+	local commits: { { sha: string, parent: string, parents: string, subject: string } } = {}
 	for line in string.gmatch(raw .. "\n", "([^\n]+)\n") do
 		local sha, parents, subject = string.match(line, "^(%x+)\t([^\t]*)\t(.*)$")
 		if sha then
 			local firstParent = string.match(parents or "", "^(%x+)") or ""
-			table.insert(commits, { sha = sha, parent = firstParent, subject = subject or "" })
+			table.insert(
+				commits,
+				{ sha = sha, parent = firstParent, parents = parents or "", subject = subject or "" }
+			)
 		end
 	end
 	if #commits == 0 then
@@ -394,18 +480,32 @@ function layergit.layerFinishSha(layer: stack.Layer, base: string, overrideTip: 
 	end
 	for i = 2, #commits do
 		local c = commits[i]
-		local changed = sh.git({ "diff-tree", "--no-commit-id", "--name-only", "-r", c.sha })
-		local fileCount = 0
-		for path in string.gmatch(changed .. "\n", "([^\n]+)\n") do
-			if path ~= "" then
-				fileCount += 1
+		local isSync, syncExtra = layergit.syncMergePaths(c.sha, c.parents)
+		if isSync then
+			for _, path in syncExtra :: { string } do
 				if not layergit.isPostFinishPath(path, layer.raft) then
 					return nil
 				end
 			end
-		end
-		if fileCount == 0 then
-			return nil
+		else
+			if string.find(c.parents, " ", 1, true) ~= nil then
+				return nil
+			end
+			local changed = if c.parent ~= ""
+				then sh.git({ "diff-tree", "--no-commit-id", "--name-only", "-r", c.parent, c.sha })
+				else sh.git({ "diff-tree", "--no-commit-id", "--name-only", "-r", c.sha })
+			local fileCount = 0
+			for path in string.gmatch(changed .. "\n", "([^\n]+)\n") do
+				if path ~= "" then
+					fileCount += 1
+					if not layergit.isPostFinishPath(path, layer.raft) then
+						return nil
+					end
+				end
+			end
+			if fileCount == 0 then
+				return nil
+			end
 		end
 	end
 	return first.sha
@@ -414,6 +514,104 @@ end
 -- True when the layer has its "<issue>: <title>" commit on `base` (plus optional review/trace commits).
 function layergit.layerFinished(layer: stack.Layer, base: string): boolean
 	return layergit.layerFinishSha(layer, base) ~= nil
+end
+
+-- f0465: stable patch-id (`git diff-tree -p <sha> | git patch-id --stable`) of commit `sha`, or nil on failure.
+function layergit.patchId(sha: string): string?
+	if sha == "" then
+		return nil
+	end
+	local diff = sh.run("git", { "diff-tree", "-p", sha })
+	if not diff.ok then
+		return nil
+	end
+	local pid = sh.run("git", { "patch-id", "--stable" }, diff.stdout)
+	if not pid.ok then
+		return nil
+	end
+	local hex = string.match(pid.stdout, "^([0-9a-f]+)")
+	if hex and #hex == 40 then
+		return hex
+	end
+	return nil
+end
+
+-- f0465: classify an active issue's layer state (`"backlog"` when no layer or only start/approve commits exist,
+-- `"unfinished"` when non-start WIP commits exist without a finish commit, `"finished"` when finished) and return
+-- its finish patch-id and finish sha when finished.
+function layergit.layerReworkState(
+	raftId: string,
+	issueId: string,
+	tipOverrides: { [number]: string }?
+): ("backlog" | "unfinished" | "finished", string?, string?)
+	if raftId == "" then
+		return "backlog", nil, nil
+	end
+	local layers = layergit.layersOf(raftId)
+	if #layers == 0 then
+		return "backlog", nil, nil
+	end
+	local function tipOf(layer: stack.Layer): string?
+		if tipOverrides and tipOverrides[layer.position] then
+			return tipOverrides[layer.position]
+		end
+		return layergit.localOrOriginTip(layer)
+	end
+	local base = (layergit.layerOneBase(raftId, tipOf(layers[1])))
+	for _, layer in layers do
+		local tip = tipOf(layer)
+		if layer.issue == issueId then
+			if not tip or base == "" then
+				return "backlog", nil, nil
+			end
+			local finishSha = layergit.layerFinishSha(layer, base, tip)
+			if finishSha then
+				return "finished", layergit.patchId(finishSha), finishSha
+			end
+			local counted = sh.run("git", { "rev-list", "--count", `{base}..{tip}` })
+			local count = if counted.ok then tonumber(sh.trim(counted.stdout)) or 0 else 0
+			if count == 0 then
+				return "backlog", nil, nil
+			end
+			local logged = sh.run("git", { "log", "--format=%s", `{base}..{tip}` })
+			if logged.ok then
+				local allMeta = true
+				local any = false
+				for line in string.gmatch(logged.stdout .. "\n", "([^\n]*)\n") do
+					if line ~= "" then
+						any = true
+						if
+							string.sub(line, 1, 14) ~= "tracker: start"
+							and string.sub(line, 1, 16) ~= "tracker: approve"
+						then
+							allMeta = false
+							break
+						end
+					end
+				end
+				if any and allMeta then
+					return "backlog", nil, nil
+				end
+			end
+			return "unfinished", nil, nil
+		end
+		base = tip or ""
+	end
+	return "backlog", nil, nil
+end
+
+-- f0465: stable patch-id and commit sha of `issueId`'s finished layer in `raftId` (ignoring post-finish commits),
+-- or (nil, nil) when the layer does not exist or is not finished.
+function layergit.finishPatchId(
+	raftId: string,
+	issueId: string,
+	tipOverrides: { [number]: string }?
+): (string?, string?)
+	local state, pid, sha = layergit.layerReworkState(raftId, issueId, tipOverrides)
+	if state ~= "finished" then
+		return nil, nil
+	end
+	return pid, sha
 end
 
 -- origin carries the old single branch, and that branch is not merely the worktree branch sitting at main.

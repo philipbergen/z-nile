@@ -96,7 +96,7 @@ local function stoppedAt(state: restackplan.State): string
 end
 
 local function count(range: string): number
-	local r = sh.run("git", { "rev-list", "--count", "--no-merges", range })
+	local r = sh.run("git", { "rev-list", "--count", "--first-parent", "--no-merges", range })
 	return if r.ok then tonumber(sh.trim(r.stdout)) or 0 else 0
 end
 

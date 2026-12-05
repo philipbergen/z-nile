@@ -16,6 +16,7 @@ local raftplan = require("./raftplan")
 local readycheck = require("./readycheck")
 local readyfacts = require("./readyfacts")
 local rounds = require("./rounds")
+local sendback = require("./sendback")
 local sh = require("../lib/sh")
 local statusLib = require("./status")
 local store = require("./store")
@@ -143,7 +144,13 @@ function lightready.check(id: string, paths: { string }, read: (string) -> strin
 	for _, p in paths do
 		if string.sub(p, 1, #prefix) == prefix then
 			local rel = string.sub(p, #prefix + 1)
-			if raftplan.isDesignFile(rel, id) or rel == "approval.md" or rel == "guesses.md" then
+			if
+				raftplan.isDesignFile(rel, id)
+				or rel == "approval.md"
+				or rel == "guesses.md"
+				or rel == sendback.FILE
+				or rel == "idea-review-001.md"
+			then
 				local body = read(p)
 				if body then
 					files[rel] = body
@@ -168,6 +175,7 @@ function lightready.check(id: string, paths: { string }, read: (string) -> strin
 	})
 	local isLight = rule == nil
 	local o: Opts = opts or {}
+	local specs = readycheck.specs(files, {})
 	local refused = readyfacts.singleFrom(
 		{
 			id = id,
@@ -175,9 +183,10 @@ function lightready.check(id: string, paths: { string }, read: (string) -> strin
 			doc = text,
 			deps = deps,
 			files = files,
-			specs = readycheck.specs(files, {}),
+			specs = specs,
 			approval = files["approval.md"],
 			approvalFile = `{folder}/approval.md`,
+			ideaUnrecaptured = readyfacts.ideaUnrecaptured(id, text, files, specs),
 		},
 		"R0000",
 		checkText(),

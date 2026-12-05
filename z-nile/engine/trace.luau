@@ -118,6 +118,7 @@ export type LayerCommit = {
 	parent: string,
 	subject: string,
 	files: { string },
+	syncMerge: boolean?,
 }
 
 export type LayerHistory = {
@@ -460,7 +461,7 @@ end
 -- f0399 (E3): the person's approval and a recorded guess are committed on the top layer after its finish, and
 -- after the table too (the raft waits for approval once the trace passes). Neither is design, test or code.
 local function isApprovalFile(path: string): boolean
-	for _, file in { "approval%.md", "guesses%.md" } do
+	for _, file in { "approval%.md", "guesses%.md", "rework%.md" } do
 		if
 			string.match(path, `/issues/active/[fdc]%d%d%d%d/{file}$`)
 			or string.match(path, `/issues/[fdc]%d%d%d%d/{file}$`)
@@ -575,17 +576,32 @@ function trace.staleReason(
 
 		if i < #layers then
 			if #layer.commits > 1 then
-				local extra = layer.commits[#layer.commits]
-				return `layer {layer.name} has commit {string.sub(extra.sha, 1, 12)} after finish commit {string.sub(
-					first.sha,
-					1,
-					12
-				)}`,
-					finishedIssues,
-					topFinishSha
+				for j = 2, #layer.commits do
+					local c = layer.commits[j]
+					if c.syncMerge ~= true then
+						return `layer {layer.name} has commit {string.sub(c.sha, 1, 12)} after finish commit {string.sub(
+							first.sha,
+							1,
+							12
+						)}`,
+							finishedIssues,
+							topFinishSha
+					end
+					for _, p in c.files do
+						if not isTrackerFileOf(p, raftId, raftDir, issues) then
+							return `layer {layer.name} has commit {string.sub(c.sha, 1, 12)} after finish commit {string.sub(
+								first.sha,
+								1,
+								12
+							)}`,
+								finishedIssues,
+								topFinishSha
+						end
+					end
+				end
 			end
 			local upper = layers[i + 1]
-			if upper ~= nil and upper.base ~= first.sha then
+			if upper ~= nil and upper.base ~= layer.tip then
 				return `layer {layer.name} was rewritten after {upper.name} stacked on it`,
 					finishedIssues,
 					topFinishSha
@@ -617,7 +633,7 @@ function trace.staleReason(
 
 				for j = 2, #layer.commits do
 					local c = layer.commits[j]
-					if #c.files == 0 then
+					if #c.files == 0 and not c.syncMerge then
 						if lastTraceIdx > 0 and j > lastTraceIdx then
 							return `commit {string.sub(c.sha, 1, 12)} added to {layer.name} after trace.md`,
 								finishedIssues,

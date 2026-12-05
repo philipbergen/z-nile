@@ -131,6 +131,22 @@ scanners.CASES = {
 		call = "m.parseInputs(text) ~= nil",
 		witness = { text = "tests/a.spec.luau\t*\n", result = "true" },
 	},
+	{
+		name = "sendback.parse",
+		module = "@znile/engine/sendback",
+		call = '(select(2, m.parse(text)) or "ok")',
+		prefix = "# rework\n## W1 (design, 2026-11-20T18:42:00Z)\n- guess: none\n- rejected: "
+			.. string.rep("a", 64)
+			.. "\n- owner: ",
+		witness = { text = "fix layout\n", result = "ok" },
+	},
+	{
+		name = "sendback.docGuard",
+		module = "@znile/engine/sendback",
+		call = '(m.docGuard("---\\ndesign: ready\\nstatus: prepared-a-b-c\\n---\\nbody\\n", text) or "ok")',
+		prefix = "---\ndesign: draft\nstatus: new-a-b-c\n---\n",
+		witness = { text = "body\n", result = "ok" },
+	},
 } :: { hostile.Case }
 
 -- the repository file each case's module names, by alias: `@znile/` is z-nile/, `@tests/` z-nile/tests/, `@scripts/`

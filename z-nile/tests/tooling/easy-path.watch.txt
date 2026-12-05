@@ -3,6 +3,9 @@
 .models.toml
 z-nile/README.html
 z-nile/check.sh
+z-nile/engine/approveplace.luau
+z-nile/engine/approverun.luau
+z-nile/engine/approvewalk.luau
 z-nile/engine/audit.luau
 z-nile/engine/board.luau
 z-nile/engine/compact.luau
@@ -10,6 +13,7 @@ z-nile/engine/dispatch.luau
 z-nile/engine/dispatcher.luau
 z-nile/engine/easy.luau
 z-nile/engine/ids.luau
+z-nile/engine/layergit.luau
 z-nile/engine/light.luau
 z-nile/engine/lightgit.luau
 z-nile/engine/lightready.luau
@@ -23,13 +27,17 @@ z-nile/engine/publish.luau
 z-nile/engine/raftplan.luau
 z-nile/engine/readycheck.luau
 z-nile/engine/readyfacts.luau
+z-nile/engine/restackcmd.luau
 z-nile/engine/rounds.luau
 z-nile/engine/roundscmd.luau
+z-nile/engine/sendback.luau
 z-nile/engine/trace.luau
 z-nile/engine/trackerstate.luau
+z-nile/engine/trail.luau
 z-nile/engine/treehash.luau
 z-nile/engine/unitsfacts.luau
 z-nile/engine/unitswrite.luau
+z-nile/engine/waiting.luau
 z-nile/engine/watchcmd.luau
 z-nile/engine/work.luau
 z-nile/engine/workgraph.luau
@@ -43,6 +51,8 @@ z-nile/go/cmd/zn/front_round6_test.go
 z-nile/go/cmd/zn/front_test.go
 z-nile/go/cmd/zn/init.go
 z-nile/go/cmd/zn/init_test.go
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/main_test.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_review_test.go
 z-nile/go/internal/host/front_round3_test.go
@@ -87,3 +97,4 @@ z-nile/tests/lib/restackfix.luau
 z-nile/tests/lib/scanners.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau
+zn

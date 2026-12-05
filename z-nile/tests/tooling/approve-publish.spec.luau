@@ -71,9 +71,9 @@ return t.spec("approve publishes onto origin/main", function(it)
 		if not before.ok then
 			error(said)
 		end
-		-- f0399: the raft is offered before its approval (done asks for it); the publish below still
-		-- carries the approval to origin/main
-		t.expect(has(said, "R0001: ready")).toBe(true)
+		-- f0465: normal tickets need approval before ready; work next refuses until approve publishes it
+		t.expect(has(said, "R0001: ready")).toBe(false)
+		t.expect(has(said, "c0001 has no approval")).toBe(true)
 
 		-- a stub opener first on PATH, so a page that is opened never reaches a browser
 		local stubs = `{f.base}/stubs`
