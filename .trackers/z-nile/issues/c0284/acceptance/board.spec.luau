@@ -18,7 +18,7 @@ type Result = { ok: boolean, code: number, stdout: string, stderr: string }
 local root = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 local base = `{fixture.physical(".")}/.cache/c0284-board`
 local dir, origin = `{base}/main`, `{base}/origin.git`
-local IDS = "pickman/.tracker/issues"
+local IDS = ".trackers/pickman/issues"
 local OPUS = "agent:claude-opus-5-5 effort high"
 
 -- every fixture commit has a fixed date, so "oldest first" is a statement about these dates and not the wall clock
@@ -69,7 +69,10 @@ return t.spec("c0284 board provenance", function(it)
 		engine.copy(root, dir)
 		engine.empty(dir)
 		fs.writeFile(`{dir}/.gitignore`, ".cache/\n.worktree/\n")
-		fs.writeFile(`{dir}/z-nile/next`, "issue 5000 quiet-copper-falcon\nraft 5000 quiet-copper-falcon\n")
+		fs.writeFile(
+			`{dir}/.trackers/next`,
+			"issue 5000 quiet-copper-falcon\nraft 5000 quiet-copper-falcon\n"
+		)
 		commit("Ann", "seed", "2026-09-01T12:00:00Z")
 		local function put(id: string, text: string)
 			fs.writeDir(`{dir}/{IDS}/{id}`)
@@ -96,7 +99,7 @@ return t.spec("c0284 board provenance", function(it)
 		fs.writeFile(
 			`{dir}/{IDS}/c0010/provenance.md`,
 			"# Provenance: c0010\n\n| when | event | actor | detail |\n|---|---|---|---|\n"
-				.. `| 2026-10-05 12:00 | approved | human:Ann | design=aaaaaaaaaaaa; said="<b>x</b> & y" |\n`
+				.. `| 2026-10-05 12:00 | approved | human:Ann <"a">&<b> | design=aaaaaaaaaaaa; said="<b>x</b> & y" |\n`
 				.. `| 2026-10-06 09:30 | rafted | {OPUS} | raft=R0011 |\n`
 		)
 		-- the spend ledger: a deliver row with the model that spent it (c0254 will add host and CLI)
@@ -174,14 +177,16 @@ return t.spec("c0284 board provenance", function(it)
 		git(dir, { "mv", `{IDS}/active/c0050`, `{IDS}/done/c0050` }, "Cy", "2026-10-18T09:00:00Z")
 		commit("Cy", "R0020: epsilon (#3)", "2026-10-18T09:00:00Z")
 		-- c0060: a life cut at a compaction (one commit rewrites the document and the map), readied, delivered, and its done
-		-- folder moved to another root afterwards
+		-- folder moved to another root afterwards. c0020 is kept (`c0020 c0020`) and rewritten in place in the same
+		-- compaction commit so AC1 proves `boardprov` applies c0138's per-id `resets` (c0020 stays uncut, c0060 is cut).
 		put("c0060", doc("c0060", "", "new-a-b-c"))
 		commit("Ann", "tracker: new c0060 zeta", "2026-10-22T09:00:00Z")
 		put("c0060", doc("c0060", "R0030", "prepared-a-b-c"))
-		local map = `{dir}/z-nile/compaction.txt`
+		put("c0020", doc("c0020", "", "new-a-b-c") .. "\nkept in compaction\n")
+		local map = `{dir}/.trackers/compaction.txt`
 		fs.writeFile(
 			map,
-			(if fs.isFile(map) then fs.readFile(map) else "") .. "# c0284 fixture\nc0960 c0060\n"
+			(if fs.isFile(map) then fs.readFile(map) else "") .. "# c0284 fixture\nc0020 c0020\nc0960 c0060\n"
 		)
 		commit(
 			"Phil",
@@ -193,10 +198,10 @@ return t.spec("c0284 board provenance", function(it)
 		commit("Hal", "tracker: ready R0030 zeta", "2026-10-24T09:00:00Z")
 		git(dir, { "mv", `{IDS}/active/c0060`, `{IDS}/done/c0060` }, "Cy", "2026-10-25T09:00:00Z")
 		commit("Cy", "R0030: zeta (#4)", "2026-10-25T09:00:00Z")
-		fs.writeDir(`{dir}/z-nile/.tracker/issues/done`)
+		fs.writeDir(`{dir}/.trackers/z-nile/issues/done`)
 		git(
 			dir,
-			{ "mv", `{IDS}/done/c0060`, "z-nile/.tracker/issues/done/c0060" },
+			{ "mv", `{IDS}/done/c0060`, ".trackers/z-nile/issues/done/c0060" },
 			"Rex",
 			"2026-10-26T09:00:00Z"
 		)
@@ -233,10 +238,24 @@ return t.spec("c0284 board provenance", function(it)
 		git(dir, { "merge", "-q", "--no-ff", "--no-commit", "layer2" }, "Gus", "2026-10-29T12:00:00Z")
 		git(dir, { "mv", `{IDS}/c0075`, `{IDS}/done/c0075` }, "Gus", "2026-10-29T12:00:00Z")
 		fs.writeFile(`{dir}/{IDS}/done/c0075/c0075.md`, doc("c0075", "R0041", "done-a-b-c"))
+		-- c0075 has no spend.md: two spend.d/*.tsv writer files whose alphabetical order disagrees with `when`
+		local tsvHdr =
+			"when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\n"
+		fs.writeDir(`{dir}/{IDS}/done/c0075/spend.d`)
+		fs.writeFile(
+			`{dir}/{IDS}/done/c0075/spend.d/a-writer.tsv`,
+			tsvHdr
+				.. "2026-10-29 12:00\tR0041: bind c0075\t1\t0\tdeliver\t5\tclaude-opus-5-5-high\t1.000\t0.100\t0.500\t0.000\t\n"
+		)
+		fs.writeFile(
+			`{dir}/{IDS}/done/c0075/spend.d/z-writer.tsv`,
+			tsvHdr
+				.. "2026-10-29 11:00\tR0041: old deliver\t1\t0\tdeliver\t5\tclaude-sonnet-5-5-medium\t1.000\t0.100\t0.500\t0.000\t\n"
+		)
 		git(dir, { "add", "-A" }, "Gus", "2026-10-29T12:00:00Z")
 		git(dir, { "commit", "-q", "-m", "R0041: bind c0075" }, "Gus", "2026-10-29T12:00:00Z")
 		-- R0020: a done raft whose spend.md is a roll-up of its issues, with a stored row
-		local raftDir = `{dir}/pickman/.tracker/rafts`
+		local raftDir = `{dir}/.trackers/pickman/rafts`
 		fs.writeDir(`{raftDir}/R0020`)
 		fs.writeFile(
 			`{raftDir}/R0020/R0020.md`,
@@ -246,7 +265,7 @@ return t.spec("c0284 board provenance", function(it)
 		fs.writeDir(`{raftDir}/done`)
 		git(
 			dir,
-			{ "mv", `pickman/.tracker/rafts/R0020`, "pickman/.tracker/rafts/done/R0020" },
+			{ "mv", ".trackers/pickman/rafts/R0020", ".trackers/pickman/rafts/done/R0020" },
 			"Cy",
 			"2026-10-31T09:00:00Z"
 		)
@@ -335,7 +354,7 @@ return t.spec("c0284 board provenance", function(it)
 	it(
 		"the page carries, for every item, the entries who prints for it, line for line, and writes a Provenance section",
 		function()
-			local data, html = pageData(nil, `{base}/board.html`)
+			local data = pageData(nil, `{base}/board.html`)
 			for _, id in IDS_ALL do
 				local item = find(data, id)
 				t.expect(item ~= nil).toBe(true)
@@ -351,8 +370,13 @@ return t.spec("c0284 board provenance", function(it)
 			for _, e in find(data, "c0020").provenance do
 				t.expect(e.event ~= "status:preparing").toBe(true)
 			end
+			-- c0020 was kept in the compaction (`c0020 c0020`), so c0138 preserves its original capture author (`Eve`)
+			-- with no `not followed` cut; c0060 was renamed (`c0960 c0060`), so it IS cut
+			local c20First = find(data, "c0020").provenance[1]
+			t.expect(c20First.actor).toBe("human:Eve (from git)")
+			t.expect(has(c20First.detail, "not followed")).toBe(false)
 			-- the kinds of item are there, not only the plain life: a stored row, a cut life's mark, a `--no-ff` landing's
-			-- merge by the agent trailer of its second parent, and a raft's stored row
+			-- merge by the agent trailer of its second parent, measured spend.d/*.tsv worker by newest `when`, and a raft's stored row
 			local sources: { [string]: string } = {}
 			for _, e in find(data, "c0010").provenance do
 				sources[e.event] = e.source
@@ -362,6 +386,14 @@ return t.spec("c0284 board provenance", function(it)
 			t.expect(has(find(data, "c0060").provenance[1].detail, "not followed")).toBe(true)
 			local last = find(data, "c0070").provenance
 			t.expect(has(last[#last].actor, "agent:claude-opus-5-5")).toBe(true)
+			local c75Delivered = ""
+			for _, e in find(data, "c0075").provenance do
+				if e.event == "delivered" then
+					c75Delivered = e.detail
+				end
+			end
+			t.expect(has(c75Delivered, "worker=claude-opus-5-5-high")).toBe(true)
+			t.expect(has(c75Delivered, "worker=claude-sonnet-5-5-medium")).toBe(false)
 			local raft = find(data, "R0020").provenance
 			local stored = ""
 			for _, e in raft do
@@ -370,12 +402,6 @@ return t.spec("c0284 board provenance", function(it)
 				end
 			end
 			t.expect(stored).toBe("unblocked")
-			-- the view's script (outside the JSON) writes the section, for an issue and for a raft
-			local script =
-				string.gsub(html, '<script type="application/json" id="board%-data">.-</script>', "")
-			local _, calls = string.gsub(script, "provenanceOf%(", "")
-			t.expect(calls >= 3).toBe(true)
-			t.expect(has(script, "<h3>Provenance</h3>")).toBe(true)
 		end
 	)
 
@@ -507,6 +533,14 @@ console.log(JSON.stringify({ pane: els.pane.innerHTML }));
 		return (serde.decode("json", r.stdout) :: any).pane
 	end
 
+	local function escHtml(s: string): string
+		local out = string.gsub(s, "&", "&amp;")
+		out = string.gsub(out, "<", "&lt;")
+		out = string.gsub(out, ">", "&gt;")
+		out = string.gsub(out, '"', "&quot;")
+		return out
+	end
+
 	it(
 		"the item view writes the entries as rows in the model's order, escapes every cell, and draws nothing for an item without any",
 		function()
@@ -514,20 +548,33 @@ console.log(JSON.stringify({ pane: els.pane.innerHTML }));
 			for _, id in { "c0010", "R0020", "c0080" } do
 				local pane = paneOf(`{base}/board-node.html`, `#{id}`)
 				t.expect(has(pane, "<h3>Provenance</h3>")).toBe(true)
-				local events: { string } = {}
-				for event in string.gmatch(pane, "<tr><td>[^<]*</td><td>([^<]*)</td>") do
-					table.insert(events, event)
+				local tbody = string.match(pane, '<table class="prov"><tbody>(.-)</tbody></table>')
+				t.expect(tbody ~= nil).toBe(true)
+				local rows: { { string } } = {}
+				for tr in string.gmatch(tbody :: string, "<tr>(.-)</tr>") do
+					local cells: { string } = {}
+					for cell in string.gmatch(tr, "<td[^>]*>(.-)</td>") do
+						table.insert(cells, cell)
+					end
+					table.insert(rows, cells)
 				end
-				local want: { string } = {}
+				local want: { { string } } = {}
 				for _, e in find(data, id).provenance do
-					table.insert(want, e.event)
+					table.insert(want, {
+						escHtml(e.when),
+						escHtml(e.event),
+						escHtml(e.actor),
+						escHtml(e.detail),
+						escHtml(e.source),
+					})
 				end
-				t.expect(events).toEqual(want)
+				t.expect(rows).toEqual(want)
 			end
-			-- the stored detail holds markup and an ampersand: it is text in the pane
+			-- both stored actor and stored detail hold markup, quotes and ampersands: all appear escaped, never raw
 			local pane = paneOf(`{base}/board-node.html`, "#c0010")
+			t.expect(has(pane, "human:Ann &lt;&quot;a&quot;&gt;&amp;&lt;b&gt;")).toBe(true)
 			t.expect(has(pane, "said=&quot;&lt;b&gt;x&lt;/b&gt; &amp; y&quot;")).toBe(true)
-			t.expect(has(pane, "<b>x</b>")).toBe(false)
+			t.expect(has(pane, "<b>")).toBe(false)
 			-- an item the model gives no provenance shows no section: c0020's record does not parse
 			local path = `{W}/{IDS}/c0020/provenance.md`
 			fs.writeFile(path, "not a record\n")
@@ -538,7 +585,7 @@ console.log(JSON.stringify({ pane: els.pane.innerHTML }));
 	)
 
 	it(
-		"an issue whose spend.md does not parse shows no provenance, as who refuses it, and is named once",
+		"an issue whose spend.md or spend.d/*.tsv does not parse shows no provenance, as who refuses it, and is named once",
 		function()
 			local path = `{W}/{IDS}/c0040/spend.md`
 			fs.writeFile(path, "# Spend: c0040 x\n\n| 1 | only | three |\n")
@@ -553,6 +600,20 @@ console.log(JSON.stringify({ pane: els.pane.innerHTML }));
 			t.expect(named).toBe(1)
 			t.expect(find(data, "c0040").provenance).toBe(nil)
 			t.expect(linesOf(find(data, "c0010").provenance)).toEqual(whoLines("c0010"))
+
+			local badTsv = `{W}/{IDS}/done/c0075/spend.d/bad.tsv`
+			fs.writeFile(badTsv, "not a tsv header\n")
+			local dataTsv = pageData(nil, `{base}/board-spend-tsv.html`)
+			fs.removeFile(badTsv)
+			local namedTsv = 0
+			for _, p in (dataTsv :: any).problems do
+				if has(p, `{IDS}/done/c0075/spend.d/bad.tsv does not parse`) then
+					namedTsv += 1
+				end
+			end
+			t.expect(namedTsv).toBe(1)
+			t.expect(find(dataTsv, "c0075").provenance).toBe(nil)
+			t.expect(linesOf(find(dataTsv, "c0010").provenance)).toEqual(whoLines("c0010"))
 		end
 	)
 
@@ -588,9 +649,9 @@ console.log(JSON.stringify({ pane: els.pane.innerHTML }));
 			return { sha = sha, time = 1, subject = "s", status = "M", path = path, order = 1, doc = true }
 		end
 		local by = boardprov.bucket({
-			c("a", "p/.tracker/issues/c0010/c0010.md"),
-			c("b", "p/.tracker/issues/done/c0010/c0010.md"),
-			c("c", "p/.tracker/rafts/R0001/R0001.md"),
+			c("a", ".trackers/p/issues/c0010/c0010.md"),
+			c("b", ".trackers/p/issues/done/c0010/c0010.md"),
+			c("c", ".trackers/p/rafts/R0001/R0001.md"),
 		})
 		t.expect(#by.c0010).toBe(2)
 		t.expect(#by.R0001).toBe(1)

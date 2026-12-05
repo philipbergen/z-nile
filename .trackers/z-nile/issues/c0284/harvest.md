@@ -1,11 +1,15 @@
 # Harvest: c0284
-- design-review-001 F1: z-design/check-paths-from-the-home
-- design-review-001 F2: zz-test/source-pins-name-what-the-design-names
-- design-review-001 F3: z-design/mutation-runner-runs-correct-variants
-- design-review-001 F4: zz-test/count-processes-by-their-own-arguments, z-design/mutation-runner-runs-correct-variants
-- design-review-001 F5: zz-test/one-mutant-per-wiring-point
-- design-review-001 F6: zz-arch/batch-git-reads-per-event
-- design-review-001 F7: z-design/sibling-views-refuse-the-same-inputs
-- design-review-001 F8: z-design/prototype-reference-is-the-layers-own-diff
-- design-review-001 F9: z-design/quote-other-preps-before-promising, zz-arch/per-poll-work-meets-the-cpu-limit
-- note the reviewer's three candidate lessons (design-review-001): z-design/check-paths-from-the-home, zz-test/count-processes-by-their-own-arguments, z-design/mutation-runner-runs-correct-variants
+- design-review-001 F1 (erred z-design): z-design/check-paths-from-the-home
+- design-review-001 F2 (erred zz-test, upstream z-design): zz-test/source-pins-name-what-the-design-names
+- design-review-001 F3 (erred z-design): z-design/mutation-runner-runs-correct-variants
+- design-review-001 F4 (erred zz-test, upstream z-design): zz-test/count-processes-by-their-own-arguments, z-design/mutation-runner-runs-correct-variants
+- design-review-001 F5 (erred zz-test, upstream z-design): zz-test/one-mutant-per-wiring-point
+- design-review-001 F6 (erred zz-arch, upstream z-design): zz-arch/batch-git-reads-per-event
+- design-review-001 F7 (erred z-design): z-design/sibling-views-refuse-the-same-inputs
+- design-review-001 F8 (erred z-design): z-design/prototype-reference-is-the-layers-own-diff
+- design-review-001 F9 (erred z-design, upstream zz-arch): z-design/quote-other-preps-before-promising, zz-arch/per-poll-work-meets-the-cpu-limit
+- note the reviewer's three candidate lessons (design-review-001) (erred z-design, upstream zz-test): z-design/check-paths-from-the-home, zz-test/count-processes-by-their-own-arguments, z-design/mutation-runner-runs-correct-variants
+- design-review-002 F1 (erred z-design): z-design/one-reader-for-equal-views
+- design-review-002 F2 (erred z-design): z-design/one-reader-for-equal-views
+- design-review-002 F3 (erred zz-test, upstream z-design): zz-test/source-pins-name-what-the-design-names
+- design-review-002 F4 (erred z-design): one-off: re-prep left stale prototype.patch and pre-c0264 README status lines unrefreshed
