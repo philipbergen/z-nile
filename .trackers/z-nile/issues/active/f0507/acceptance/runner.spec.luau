@@ -412,6 +412,12 @@ return t.spec("f0507 spec pass cache end-to-end", function(it)
 				-- continuity, git mv + untracked replacement at origPath invalidates, staged symlink -> commit preserves continuity
 				local moveHome = `{e.tmp}/home-move`
 				fs.writeDir(moveHome)
+				if fs.isDir(`{REAL_HOME}/.rokit`) then
+					t.assert(
+						process.exec("ln", { "-s", `{REAL_HOME}/.rokit`, `{moveHome}/.rokit` }).ok,
+						"link .rokit"
+					)
+				end
 				writeAt(e.repo, "pickman/src/Moved.luau", "--!strict\nreturn 1\n")
 				commitTmp(e.tmp, e.repo, "add Moved")
 				t.expect(runRunner(pickmanHome, moveHome, { "tests/unit/sample.spec.luau" }).ok).toBe(true)
