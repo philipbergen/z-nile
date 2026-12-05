@@ -1,0 +1,2 @@
+# guesses
+- G1 (design, 2026-12-05): design-review-002.md settled at the maximum (round 2 of 2) with 4 serious findings (F1-F3 high, F4 medium) Chose: fixed all four findings in design-refute-002.md and verified the regenerated prototype.patch and updated acceptance specs against current origin/main + re-prepped c0280 (42/42 cases green, 0 lint/type errors) Why: z-design step 5.4: all serious findings of the settling round are answered fixed and prototype-verified, with nothing refuted or open to rule on

@@ -16,5 +16,12 @@ return t.spec("c0284 docs", function(it)
 		t.expect(has(rules, "its Provenance (the entries `./zn who` prints for it")).toBe(true)
 		local readme = fs.readFile(`{root}/z-nile/README.md`)
 		t.expect(has(readme, "lists its Provenance, the same entries `./zn who` prints")).toBe(true)
+		t.expect(
+			has(
+				readme,
+				"- The board shows each ticket's provenance, the same entries `./zn who` prints. *exists* (c0284)"
+			)
+		).toBe(true)
+		t.expect(has(readme, "| the board shows provenance | c0284 | exists |")).toBe(true)
 	end)
 end)
