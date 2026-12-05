@@ -1,0 +1,4 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: `speccache.inProjectBlastRadius` excluded `*.spec.luau` without promoting spec-pinning and cross-home `z-nile` specs or documenting the exclusion in `f0507.md`
+- final-review-001 F2 (erred zz-arch, upstream z-design): zz-arch/child-exit-status-counts
+- final-review-001 F3 (erred zz-execute): one-off: `runCacheOrchestrator` looked up `inputs.tsv`, `classify`, `vacuous.exempt`, `fingerprint`, and `spec-durations.tsv` with raw unnormalized CLI spec paths instead of `fence.normalize(file)`
+- final-review-001 F4 (erred zz-execute, upstream z-design): zz-execute/new-paths-keep-the-old-guards

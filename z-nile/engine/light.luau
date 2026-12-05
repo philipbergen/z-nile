@@ -46,6 +46,7 @@ light.PROTECTED = {
 		"z-nile/lib/cpu.sh",
 		"z-nile/tests/run.luau",
 		"z-nile/tests/lib/fence.luau",
+		"z-nile/tests/lib/speccache.luau",
 		"z-nile/tests/lib/seal.luau",
 		"z-nile/tests/tooling/repo-fence.spec.luau",
 		"z-nile/engine/doctor.luau",

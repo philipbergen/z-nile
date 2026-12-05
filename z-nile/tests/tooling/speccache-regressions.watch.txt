@@ -1,0 +1,7 @@
+z-nile/check.sh
+z-nile/engine/light.luau
+z-nile/specs.luau
+z-nile/tests/lib/fence.luau
+z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/speccache.luau
+z-nile/tests/run.luau
