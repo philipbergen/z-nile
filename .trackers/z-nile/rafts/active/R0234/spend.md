@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | f0483 | feature |  | 8668 | 866 | 0.0 | 558860 |
 
-**Total:** +8668 / -866 lines, 0.0 agent-minutes, 558860 tokens over 316 records
-<!-- totals: added=8668 removed=866 minutes=0.0 records=316 tokens=558860 -->
+**Total:** +8668 / -866 lines, 0.0 agent-minutes, 558860 tokens over 363 records
+<!-- totals: added=8668 removed=866 minutes=0.0 records=363 tokens=558860 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
