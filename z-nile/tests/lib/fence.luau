@@ -137,6 +137,28 @@ local function trim(s: string): string
 	return (string.gsub(s, "^%s+", ""):gsub("%s+$", ""))
 end
 
+-- Runs git in `cwd` with every inherited override and the ceiling removed, returning `(ok, rawStdout)` without
+-- trimming NULs (used by `speccache` so every `GIT_*` override name stays inside `fence.luau`).
+function fence.cleanGit(cwd: string, args: { string }, stdin: string?): (boolean, string)
+	local argv: { string } = {}
+	for _, name in OVERRIDES do
+		table.insert(argv, "-u")
+		table.insert(argv, name)
+	end
+	table.insert(argv, "git")
+	table.insert(argv, "-C")
+	table.insert(argv, cwd)
+	for _, a in args do
+		table.insert(argv, a)
+	end
+	local opts = if stdin ~= nil then { stdio = { stdin = stdin } } else nil
+	local ok, r = pcall(process.exec, "env", argv, opts)
+	if not ok or not r.ok then
+		return false, ""
+	end
+	return true, r.stdout
+end
+
 -- git in the current directory with every inherited override and the ceiling removed; trimmed stdout, or nil on
 -- failure. A caller that takes the answer for a repository treats an empty one as "found nothing", never as an answer.
 local function git(args: { string }): string?
@@ -820,7 +842,10 @@ local REAPER = table.concat({
 	"my $c = $ENV{PICKMAN_REAP_CACHE}; if (defined $c && $c ne '' && opendir(my $dh, $c)) {",
 	"for my $e (readdir $dh) { unlink \"$c/$e\" if $e ne '.' && $e ne '..' && -l \"$c/$e\" } closedir $dh }",
 	-- a spec can kill the jail's sweeper (same sandbox): then its leftovers may live on, so the run fails (c0076)
-	"if (($ENV{PICKMAN_REAP_SWEPT} // '') eq '1' && ($st & 127)) { printf STDERR",
+	"if (($ENV{PICKMAN_REAP_SWEPT} // '') eq '1' && ($st & 127)) {",
+	"if (defined $c && $c ne '' && opendir(my $sdh, $c)) {",
+	'for my $se (readdir $sdh) { unlink "$c/$se" if $se =~ /^spec-cache-stage-.*\\.json$/ } closedir $sdh }',
+	"printf STDERR",
 	'"tests/run: the jail\'s sweeper was killed (signal %d): processes the specs left may still run. Stop and report this.\\n",',
 	"$st & 127; exit 1 }",
 	"exit($st & 127 ? 128 + ($st & 127) : $st >> 8);",
@@ -895,18 +920,11 @@ function fence.specCpu(): number
 	return n :: number
 end
 
-function fence.enter()
-	local here = shell("pwd -P")
-	if guarded(here) then
-		local lock = `{process.env[MARKER]}/.cache/tests-run.lock`
-		if fs.isDir(lock) then
-			local me = myPid()
-			-- the record and its start id are one file, written whole: a reader sees no record, or both
-			writeWhole(`{lock}/pid-{me}`, fence.startOf(me) or "", me)
-		end
-		return
-	end
-	local cache = `{here}/.cache`
+-- Pre-run repository, .cache and CPU-limit checks shared by `fence.enter()` and the all-hit spec-cache shortcut.
+-- Returns the validated CPU limit and `:`-joined fence ceiling directories; exits 2 on invalid `PICKMAN_SPEC_CPU`
+-- or 1 on any guard refusal.
+local function runPreflightGuards(root: string, here: string, cache: string): (number, string)
+	local cpuLimit = fence.specCpu() -- a bad value refuses here, before anything is made or locked
 	-- a symlink or a file there would turn every guard write into a write elsewhere (review 004 F1)
 	if process.exec("test", { "-L", cache }).ok or (fs.isFile(cache)) then
 		stdio.ewrite(`{cache} is not a plain folder (a symlink or a file); refusing. Stop and report this.\n`)
@@ -927,10 +945,10 @@ function fence.enter()
 		"-c",
 		'. "$1/z-nile/lib/fence.sh" && pickman_fence_all "$1" strict && pickman_fence_dirs "$1"',
 		"_",
-		ROOT,
+		root,
 	})
 	if not all.ok then
-		stdio.ewrite(`tests/run: cannot fence {ROOT}'s homes: {all.stderr}refusing. Stop and report this.\n`)
+		stdio.ewrite(`tests/run: cannot fence {root}'s homes: {all.stderr}refusing. Stop and report this.\n`)
 		process.exit(1)
 	end
 	local fenced: { string } = {}
@@ -956,7 +974,47 @@ function fence.enter()
 		)
 		process.exit(1)
 	end
-	local cpuLimit = fence.specCpu() -- a bad value refuses here, before anything is made or locked
+	return cpuLimit, ceilings
+end
+
+-- Runs the exact pre-run repository/config/.cache/CPU-limit checks of `fence.enter()` before serving an all-hit
+-- spec-cache shortcut (f0507).
+function fence.preflightGuards(root: string)
+	local here = shell("pwd -P")
+	runPreflightGuards(root, here, `{here}/.cache`)
+end
+
+-- Runs the exact host jail / outer-sandbox safety probe of `fence.enter()` and returns the live `jailMode` string
+-- for `PICKMAN_RESULTS.jail` (f0507). Exits 1 if macOS is inside an unsafe outer sandbox.
+function fence.preflightJail(here: string, cache: string): string
+	if process.os ~= "macos" then
+		return "none (not macOS: environment guards only)"
+	end
+	local base = (string.gsub(process.env.TMPDIR or "", "/+$", ""))
+	local made = process.exec("mktemp", { "-d", `{if base == "" then "/tmp" else base}/pickman-run.XXXXXX` })
+	if not made.ok then
+		stdio.ewrite(`tests/run: could not make the run's temp folder: {made.stderr}\n`)
+		process.exit(1)
+	end
+	local runTemp = resolved((string.gsub(made.stdout, "%s+$", "")))
+	local _, jailed = jail(here, cache, runTemp)
+	pcall(fs.removeDir, runTemp)
+	return jailed
+end
+
+function fence.enter()
+	local here = shell("pwd -P")
+	if guarded(here) then
+		local lock = `{process.env[MARKER]}/.cache/tests-run.lock`
+		if fs.isDir(lock) then
+			local me = myPid()
+			-- the record and its start id are one file, written whole: a reader sees no record, or both
+			writeWhole(`{lock}/pid-{me}`, fence.startOf(me) or "", me)
+		end
+		return
+	end
+	local cache = `{here}/.cache`
+	local cpuLimit, ceilings = runPreflightGuards(ROOT, here, cache)
 	process.env.PICKMAN_WORKER_LANES = workerLanes()
 	-- decide the jail first: a run that must refuse does so before it takes the lock
 	-- the run's own temp folder, outside the checkout (a spec's `mktemp -d` must land outside .cache) and fresh,
@@ -1046,6 +1104,11 @@ function fence.enter()
 	local code = r.code
 	local changed = changes(before, after)
 	if #changed > 0 then
+		for _, name in fs.readDir(cache) do
+			if string.match(name, "^spec%-cache%-stage%-.*%.json$") ~= nil then
+				pcall(fs.removeFile, `{cache}/{name}`)
+			end
+		end
 		stdio.ewrite(
 			`\nREPOSITORY CHANGED during the test run: a check must never touch the real repository (zz-test skill).\n{table.concat(
 				changed,

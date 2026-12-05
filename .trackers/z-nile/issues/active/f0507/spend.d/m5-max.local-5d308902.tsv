@@ -1,0 +1,99 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 09:52	1 spec	0	0	test			4.091	18.390		4.091	tokens,ai
+2026-12-05 10:01	1 spec	0	0	test			1.249	0.730		1.249	tokens,ai
+2026-12-05 10:06	1 spec	0	0	test			1.441	0.960		1.441	tokens,ai
+2026-12-05 10:06	1 spec	0	0	test			7.200	4.750		7.200	tokens,ai
+2026-12-05 10:07	1 spec	0	0	test			1.439	0.980		1.439	tokens,ai
+2026-12-05 10:07	1 spec	0	0	test			20.004	11.510		20.004	tokens,ai
+2026-12-05 10:08	1 spec	0	0	test			1.646	1.000		1.646	tokens,ai
+2026-12-05 10:08	1 spec	0	0	test			20.851	12.040		20.851	tokens,ai
+2026-12-05 10:10	6 specs	0	0	test			11.977	14.540		11.977	tokens,ai
+2026-12-05 10:11	1 spec	0	0	test			24.112	13.480		24.112	tokens,ai
+2026-12-05 10:12	1 spec	0	0	test			26.029	14.380		26.029	tokens,ai
+2026-12-05 10:13	1 spec	0	0	test			26.148	14.380		26.148	tokens,ai
+2026-12-05 10:17	affected	0	0	test			221.439	1190.360		221.439	tokens,ai
+2026-12-05 10:18	1 spec	0	0	test			0.201	0.040		0.201	tokens,ai
+2026-12-05 10:18	1 spec	0	0	test			2.257	1.580		2.257	tokens,ai
+2026-12-05 10:18	1 spec	0	0	test			2.261	1.690		2.261	tokens,ai
+2026-12-05 10:19	1 spec	0	0	test			2.269	1.680		2.269	tokens,ai
+2026-12-05 10:19	1 spec	0	0	test			0.832	0.620		0.832	tokens,ai
+2026-12-05 10:22	affected	0	0	test			201.800	1325.800		201.800	tokens,ai
+2026-12-05 10:18	10 runs	0	0	other			81.441	43.880			tokens,ai
+2026-12-05 10:22	f0507: implement spec pass cache (green on affected gate; blocked on sequestered runner.spec and main scanners.spec)	1984	169	build							tokens,wall,cpu,ai
+2026-12-05 16:25	1 spec	0	0	test			3.299	3.650		3.299	tokens,ai
+2026-12-05 16:25	1 spec	0	0	test			22.222	12.900		22.222	tokens,ai
+2026-12-05 16:26	6 specs	0	0	test			12.534	15.100		12.534	tokens,ai
+2026-12-05 16:27	1 spec	0	0	test			28.490	15.840		28.490	tokens,ai
+2026-12-05 16:27	static	0	0	test			12.791	81.590		12.791	tokens,ai
+2026-12-05 16:27	2 specs	0	0	test			2.461	2.090		2.461	tokens,ai
+2026-12-05 16:28	1 spec	0	0	test			2.222	1.500		2.222	tokens,ai
+2026-12-05 16:28	1 spec	0	0	test			2.223	1.500		2.223	tokens,ai
+2026-12-05 16:28	1 spec	0	0	test			2.030	1.420		2.030	tokens,ai
+2026-12-05 16:28	1 spec	0	0	test			2.031	1.410		2.031	tokens,ai
+2026-12-05 16:28	1 spec	0	0	test			2.229	1.620		2.229	tokens,ai
+2026-12-05 16:28	1 spec	0	0	test			2.435	1.670		2.435	tokens,ai
+2026-12-05 16:28	1 spec	0	0	test			2.231	1.600		2.231	tokens,ai
+2026-12-05 16:29	1 spec	0	0	test			2.035	1.450		2.035	tokens,ai
+2026-12-05 16:29	1 spec	0	0	test			2.032	1.410		2.032	tokens,ai
+2026-12-05 16:29	1 spec	0	0	test			19.112	11.280		19.112	tokens,ai
+2026-12-05 16:30	1 spec	0	0	test			21.124	11.690		21.124	tokens,ai
+2026-12-05 16:30	1 spec	0	0	test			22.368	12.980		22.368	tokens,ai
+2026-12-05 16:30	1 spec	0	0	test			2.043	1.380		2.043	tokens,ai
+2026-12-05 16:30	5 runs	0	0	other			127.938	68.960			tokens,ai
+2026-12-05 16:39	1 spec	0	0	test			2.432	1.980		2.432	tokens,ai
+2026-12-05 16:40	1 spec	0	0	test			30.045	16.910		30.045	tokens,ai
+2026-12-05 17:00	1 spec	0	0	test			1.021	0.890		1.021	tokens,ai
+2026-12-05 17:00	1 spec	0	0	test			0.813	0.710		0.813	tokens,ai
+2026-12-05 17:01	5 specs	0	0	test			13.406	16.010		13.406	tokens,ai
+2026-12-05 17:08	1 spec	0	0	test			2.239	1.780		2.239	tokens,ai
+2026-12-05 17:09	1 spec	0	0	test			28.822	16.140		28.822	tokens,ai
+2026-12-05 17:11	5 specs	0	0	test			12.622	15.240		12.622	tokens,ai
+2026-12-05 17:12	static	0	0	test			13.764	78.840		13.764	tokens,ai
+2026-12-05 17:12	1 spec	0	0	test			2.064	1.560		2.064	tokens,ai
+2026-12-05 17:13	1 spec	0	0	test			2.275	1.750		2.275	tokens,ai
+2026-12-05 17:13	1 spec	0	0	test			2.254	1.680		2.254	tokens,ai
+2026-12-05 17:14	1 spec	0	0	test			4.268	3.630		4.268	tokens,ai
+2026-12-05 17:14	1 spec	0	0	test			13.435	2.810		13.435	tokens,ai
+2026-12-05 17:18	294 specs	0	0	test			207.121	1350.010		207.121	tokens,ai
+2026-12-05 17:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-05 17:30	affected	0	0	test			215.398	1312.810		215.398	tokens,ai
+2026-12-05 17:30	1 spec	0	0	test			2.236	1.720		2.236	tokens,ai
+2026-12-05 17:30	1 spec	0	0	test			29.709	16.760		29.709	tokens,ai
+2026-12-05 17:31	5 specs	0	0	test			13.194	12.840		13.194	tokens,ai
+2026-12-05 17:31	2 specs	0	0	test			2.646	2.260		2.646	tokens,ai
+2026-12-05 17:31	affected	0	0	test			16.320	83.650		16.320	tokens,ai
+2026-12-05 17:31	R0237: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-05 17:39	affected	0	0	test			215.096	1318.780		215.096	tokens,ai
+2026-12-05 17:39	1 spec	0	0	test			2.248	1.640		2.248	tokens,ai
+2026-12-05 17:40	1 spec	0	0	test			29.097	16.390		29.097	tokens,ai
+2026-12-05 17:40	5 specs	0	0	test			12.834	12.630		12.834	tokens,ai
+2026-12-05 17:40	affected	0	0	test			14.468	84.160		14.468	tokens,ai
+2026-12-05 17:40	1 spec	0	0	test			1.018	0.780		1.018	tokens,ai
+2026-12-05 17:40	1 spec	0	0	test			0.812	0.730		0.812	tokens,ai
+2026-12-05 17:40	5 specs	0	0	test			1.016	0.770		1.016	tokens,ai
+2026-12-05 17:40	2 specs	0	0	test			2.646	2.210		2.646	tokens,ai
+2026-12-05 17:54	8 runs	0	0	other			7.750	4.300			tokens,ai
+2026-12-05 18:01	R0237: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-05 18:07	1 spec	0	0	test			5.338	3.800		5.338	tokens,ai
+2026-12-05 18:16	7 specs	0	0	test			28.432	34.800		28.432	tokens,ai
+2026-12-05 18:27	2 specs	0	0	test			29.264	20.090		29.264	tokens,ai
+2026-12-05 18:27	R0237: fix final-review-001 F1-F4	661	32	code-review							tokens,wall,cpu,ai
+2026-12-05 18:28	1 spec	0	0	test			8.254	4.910		8.254	tokens,ai
+2026-12-05 18:28	1 spec	0	0	test			7.593	4.730		7.593	tokens,ai
+2026-12-05 18:29	R0237: record F1/F2 mutants and harvest final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-05 18:29	1 spec	0	0	test			2.252	1.650		2.252	tokens,ai
+2026-12-05 18:29	1 spec	0	0	test			29.214	16.200		29.214	tokens,ai
+2026-12-05 18:30	5 specs	0	0	test			12.585	15.160		12.585	tokens,ai
+2026-12-05 18:30	static	0	0	test			13.861	82.470		13.861	tokens,ai
+2026-12-05 18:31	R0237: fix strict type annotation in speccache-regressions.spec	13	4	code-review							tokens,wall,cpu,ai
+2026-12-05 18:31	1 spec	0	0	test			2.277	1.640		2.277	tokens,ai
+2026-12-05 18:32	1 spec	0	0	test			29.895	16.540		29.895	tokens,ai
+2026-12-05 18:32	5 specs	0	0	test			12.556	15.260		12.556	tokens,ai
+2026-12-05 18:32	static	0	0	test			12.792	81.050		12.792	tokens,ai
+2026-12-05 18:32	1 spec	0	0	test			2.263	1.650		2.263	tokens,ai
+2026-12-05 18:32	1 spec	0	0	test			2.269	1.750		2.269	tokens,ai
+2026-12-05 18:32	1 spec	0	0	test			2.045	1.590		2.045	tokens,ai
+2026-12-05 18:32	1 spec	0	0	test			3.887	3.040		3.887	tokens,ai
+2026-12-05 18:33	1 spec	0	0	test			13.017	2.500		13.017	tokens,ai
+2026-12-05 18:36	295 specs	0	0	test			198.950	1307.810		198.950	tokens,ai
+2026-12-05 18:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
