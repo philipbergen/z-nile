@@ -1,5 +1,7 @@
 .luaurc
+z-nile/check.sh
 z-nile/engine/agentenv.luau
+z-nile/engine/boundcmd.luau
 z-nile/engine/livecall.luau
 z-nile/engine/liveemit.luau
 z-nile/engine/liveview.luau
@@ -16,4 +18,7 @@ z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/fxclone.luau
 z-nile/tests/lib/t.luau
 z-nile/tests/lib/trackerfix.luau
+z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
+z-nile/tests/vacuous-exempt.txt
+z-nile/vacuous-exempt.luau

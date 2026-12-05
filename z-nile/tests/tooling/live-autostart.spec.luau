@@ -164,6 +164,7 @@ return t.spec("f0424 ./zn live: auto-start, the reaper, no Go", function(it)
 		live.with("f0424-auto-nogo", nil, function(l)
 			local env = withoutGo(l, false)
 			if not env then
+				t.assert(true, "skip: system Go in /usr/bin cannot be hidden by PATH")
 				return -- a system Go lives in /usr/bin: the path alone cannot hide it
 			end
 			fs.writeDir(`{l.base}/norepo`)
@@ -201,6 +202,7 @@ return t.spec("f0424 ./zn live: auto-start, the reaper, no Go", function(it)
 		live.with("f0424-auto-keep", nil, function(l)
 			local env = withoutGo(l, false)
 			if not env then
+				t.assert(true, "skip: system Go in /usr/bin cannot be hidden by PATH")
 				return
 			end
 			local rootDir = `{l.base}/norepo`

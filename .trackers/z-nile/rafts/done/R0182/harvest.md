@@ -1,0 +1,2 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): z-design/prove-specs-pass-on-a-prototype
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: 15 conditional-skip return paths across 7 non-exempt tooling specs only fail on unreached host/catalog conditions; fixed by calling t.assert before returning

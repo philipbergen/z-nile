@@ -852,5 +852,6 @@ return t.spec("f0490 root catch-all project unit & contract invariants", functio
 		if fs.isDir(BASE) then
 			fs.removeDir(BASE)
 		end
+		t.expect(fs.isDir(BASE)).toBe(false)
 	end)
 end)

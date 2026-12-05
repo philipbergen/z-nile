@@ -35,12 +35,12 @@ end
 
 return t.spec("f0421: a model may review its own text, and the texts say so", function(it)
 	it("no skill, README, AGENTS.md or .models.toml says the reviewer must be another model", function()
-		for _, path in files() do
+		local checked = files()
+		t.assert(#checked > 0, "no files read")
+		for _, path in checked do
 			local text = fs.readFile(path)
 			for _, phrase in STRICT do
-				if string.find(text, phrase, 1, true) ~= nil then
-					error(`{path} still says "{phrase}"`, 0)
-				end
+				t.assert(string.find(text, phrase, 1, true) == nil, `{path} still says "{phrase}"`)
 			end
 		end
 	end)

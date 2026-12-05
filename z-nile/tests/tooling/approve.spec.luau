@@ -134,6 +134,7 @@ return t.spec("human approval freezes the contract", function(it)
 		})
 		wt = `{f.base}/wt`
 		fixture.git(f.main, { "worktree", "add", "-q", "-b", "prep-c0001", wt, "HEAD" })
+		t.assert(fs.isDir(wt), "setup worktree")
 	end)
 
 	it("refuses a pipe, the dispatcher, a draft and an unruled bullet", function()

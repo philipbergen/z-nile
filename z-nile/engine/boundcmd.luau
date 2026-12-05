@@ -40,6 +40,7 @@ local TOOLING: { [string]: boolean } = {
 	["z-nile/watch-check"] = true,
 	["z-nile/record"] = true,
 	["z-nile/roots"] = true,
+	["z-nile/vacuous-exempt"] = true,
 	["scripts/affected"] = true,
 }
 

@@ -24,6 +24,6 @@ check "AC6: the reader the board shares holds: select with no fronts derives the
 check "AC7: zz-rules, the README and the usage text name ./zn who and what it derives" \
   lune run tests/run -- "$A/provenance-cases.spec.luau"
 check "AC8: the real tree audits and lessons-checks clean and the promoted specs this layer touches stay green" \
-  bash -c '"$ZN_ROOT/zn" audit && "$ZN_ROOT/zn" lessons --check && lune run tests/run -- tests/acceptance/c0119/capture-cli.spec.luau tests/acceptance/c0111/trail.spec.luau tests/acceptance/c0115/docs.spec.luau tests/acceptance/c0116/docs.spec.luau tests/acceptance/c0067/ready.spec.luau tests/acceptance/c0084/spend-command.spec.luau tests/tooling/tracker-review-guards.spec.luau'
+  bash -c '"$ZN_ROOT/zn" audit && "$ZN_ROOT/zn" lessons --check && lune run tests/run -- tests/acceptance/c0119/capture-cli.spec.luau tests/acceptance/c0111/trail.spec.luau tests/acceptance/c0115/docs.spec.luau tests/acceptance/c0116/docs.spec.luau tests/acceptance/c0067/ready.spec.luau tests/acceptance/c0084/spend-command.spec.luau tests/tooling/tracker-review-guards.spec.luau tests/meta/scanning-loops.spec.luau tests/acceptance/c0193/tree.spec.luau'
 
 finish

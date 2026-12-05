@@ -118,6 +118,7 @@ return t.spec("f0421: a dispatched design review files the next round once the l
 			`{wt}/{DIR}/design-review-001.md`,
 			"# Review\n\n### F1 [medium] a finding\nEvidence: x\n\nVerdict: changes\n"
 		)
+		t.assert(fs.isFile(`{wt}/{DIR}/design-review-001.md`), "setup design-review-001.md")
 	end)
 
 	it("refuses with zero tokens and no CLI while round 1 is unanswered", function()

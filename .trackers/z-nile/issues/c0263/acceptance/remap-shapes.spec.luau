@@ -19,7 +19,7 @@ local root = trim(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout
 local here = trim(process.exec("pwd", { "-P" }).stdout)
 local base = `{here}/.cache/c0263-remap-shapes`
 local seed, origin, main = `{base}/seed`, `{base}/origin.git`, `{base}/main`
-local ISSUES = "pickman/.tracker/issues"
+local ISSUES = ".trackers/pickman/issues"
 
 local function git(cwd: string, args: { string }): string
 	return fixture.git(cwd, args)
@@ -95,7 +95,7 @@ return t.spec("c0263 remap settles records by id", function(it)
 		end
 		engine.copy(root, seed)
 		engine.roots(seed)
-		write(`{seed}/z-nile/next`, "issue 41 a-b-c\nraft 31 a-b-c\n")
+		write(`{seed}/.trackers/next`, "issue 41 a-b-c\nraft 31 a-b-c\n")
 		for _, id in { "c0010", "c0011", "c0012", "f0020" } do
 			write(`{seed}/{ISSUES}/{id}/{id}.md`, doc(id))
 		end
@@ -149,6 +149,7 @@ return t.spec("c0263 remap settles records by id", function(it)
 			error(r.stderr .. r.stdout)
 		end
 		git(wc, { "push", "-q", "origin", "HEAD:main" })
+		t.expect(fs.isDir(a)).toBe(true)
 	end)
 
 	it(
@@ -187,5 +188,6 @@ return t.spec("c0263 remap settles records by id", function(it)
 
 	it("cleans up", function()
 		fs.removeDir(base)
+		t.expect(fs.isDir(base)).toBe(false)
 	end)
 end)

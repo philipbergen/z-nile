@@ -1,7 +1,8 @@
 --!strict
--- c0282 AC6, AC7 (the pure parts): the dispatcher step a script step runs under (`ZN_VIA`) is `dispatch:<step>` or
+-- c0282 AC2, AC4, AC5, AC6 (the pure parts): the dispatcher step a script step runs under (`ZN_VIA`) is `dispatch:<step>` or
 -- nothing, and a lifecycle row that names a raft says `raft=<R-id>` and then `via=` only when a step ran it; the docs
 -- name the lifecycle rows.
+local agentenv = require("@znile/engine/agentenv")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local provenance = require("@znile/engine/provenance")
@@ -49,7 +50,12 @@ return t.spec("c0282 lifecycle rows, the pure parts", function(it)
 	end)
 
 	it("the session markers: each alone makes an agent session, and the cleared list makes none", function()
-		t.expect(#provenance.AGENT_MARKERS).toBe(5)
+		-- 2026-12-04 ruling: provenance.luau reuses z-nile/engine/agentenv.luau instead of duplicating markers
+		local expected = agentenv.all()
+		t.expect(#provenance.AGENT_MARKERS).toBe(#expected)
+		for _, name in expected do
+			t.expect(table.find(provenance.AGENT_MARKERS, name) ~= nil).toBe(true)
+		end
 		for _, name in provenance.AGENT_MARKERS do
 			local env: { [string]: string? } = {}
 			env[name] = "1"
@@ -129,9 +135,7 @@ return t.spec("c0282 lifecycle rows, the pure parts", function(it)
 		local function has(path: string, ...: string)
 			local text = fs.readFile(`{top}/{path}`)
 			for _, needle in { ... } do
-				if not string.find(text, needle, 1, true) then
-					error(`{path} lacks {needle}`, 2)
-				end
+				t.assert(string.find(text, needle, 1, true) ~= nil, `{path} lacks {needle}`)
 			end
 		end
 		has(

@@ -42,7 +42,8 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		-- c0468 override: drop pins of the retired default z-raft handoff
 		at(s, "z-design makes no raft: it ends at a prepared issue with no raft", w)
 		at(s, "It writes `design-review-001.md` in the issue's folder", w)
-		at(s, "`./zn spend <id> --phase design-review --note design-review-NNN`", w)
+		-- c0466 override: spend is written automatically by the commands
+		absent(s, "`./zn spend <id> --phase design-review --note design-review-NNN`", w)
 		at(s, "to `harvest.md` in the issue's folder", w)
 		at(s, "`./zn promote-check <id>`", w)
 		at(s, "`./zn lessons --uncovered <id>`", w)
@@ -56,7 +57,8 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			"An issue already in a raft is redesigned through its raft: the claim refuses it until z-raft takes it out (`./zn unfold <R-id> <id>`).",
 			w
 		)
-		at(s, "`./zn spend <id> --phase prep`", w)
+		-- c0466 override: prep spend is written at status prepared
+		at(s, "The `prep` spend row is written by the commands (c0466) at `./zn status <id> prepared`.", w)
 		at(s, "- **Next step**: ", w)
 	end)
 
@@ -179,8 +181,8 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		at(s, "`./zn release <R-id> [--force]`\n", w)
 		at(s, "`z-design` sets an issue's and `z-raft` a raft's", w)
 		-- c0468 override: drop pins that every raftless issue goes to z-raft and z-raft makes every raft
-		at(s, "`./zn spend <issue> --phase prep`", w)
-		at(s, "`./zn spend <issue> --phase design-review`", w)
+		-- c0466 override: zz-rules states the commands write capture, prep, design-review and deliver
+		at(s, "written by the commands (c0466)", w)
 		at(s, "from z-design, on the issue; z-raft's coherence review, on the raft", w)
 		at(s, "| rafting (z-raft) | `raft-<slug>` |", w)
 		absent(s, "made by z-design in its prep worktree", w)

@@ -26,22 +26,18 @@ return t.spec("f0437 the app page is the mockup plus its two edits", function(it
 				break
 			end
 		end
-		if not MOCKUP then
-			error(
-				`the f0425 mockup is in none of {table.concat(MOCKUPS, ", ")}: find it, or update MOCKUPS in this spec`,
-				0
-			)
-		end
+		t.assert(
+			MOCKUP ~= nil,
+			`the f0425 mockup is in none of {table.concat(MOCKUPS, ", ")}: find it, or update MOCKUPS in this spec`
+		)
 		local mock = fs.readFile(`{root}/{MOCKUP}`)
 		local page = fs.readFile(`{root}/{APP}`)
 		local expected =
 			string.gsub(mock, "<title>z%-nile app mockup</title>", "<title>z-nile app</title>", 1)
 		expected = string.gsub(expected, "</body>", '<script src="live.js"></script>\n</body>', 1) -- the mockup has one
-		if page ~= expected then
-			error(
-				`{APP} differs from {MOCKUP} beyond its title and the live.js script line: re-copy {MOCKUP} to {APP} and re-apply those two edits`,
-				0
-			)
-		end
+		t.assert(
+			page == expected,
+			`{APP} differs from {MOCKUP} beyond its title and the live.js script line: re-copy {MOCKUP} to {APP} and re-apply those two edits`
+		)
 	end)
 end)

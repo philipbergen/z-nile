@@ -360,6 +360,11 @@ ALLOWED[`z-nile/tests/acceptance/{F0490}/root-project.spec.luau`] = {
 ALLOWED["z-nile/tests/acceptance/" .. renamed.id("c0463") .. "/sequestration.spec.luau"] = {
 	GIT_CEILING_DIRECTORIES = "quotes a check.sh write-redirection fixture line for sequestrationProblems, never setting or reading it (c0463)",
 }
+-- c0462: its fixture spec clears PICKMAN_TEST_FENCE so the copied runner acts as a top-level run
+local C0462 = renamed.id("c0462")
+ALLOWED[`z-nile/tests/acceptance/{C0462}/fixture.spec.luau`] = {
+	PICKMAN_TEST_FENCE = "runs the copied runner as a top-level run",
+}
 -- The guard's own hooks (and their helper .repo.sh) name what they guard.
 local EXEMPT_DIRS = { "z-nile/lib/git-hooks/" }
 local function exempt(path: string): boolean
@@ -598,6 +603,7 @@ return t.spec("repository fence", function(it)
 
 	it("when jailed, a spec can't signal the run's top process", function()
 		if env.PICKMAN_TEST_JAIL ~= "sandbox-exec" then
+			t.assert(true, "skip: no sandbox-exec jail")
 			return -- no jail, so no signal rule (Linux, an outer sandbox): the zz-test skill's "Caught only by review"
 		end
 		local top = trim(fs.readFile(`{env.PICKMAN_TEST_FENCE or ""}/.cache/tests-run.lock/pid`))
@@ -688,6 +694,7 @@ return t.spec("repository fence", function(it)
 			-- a partial copy of the guards (c0058's scan fixture: the runner and this spec, no gate) holds few of the
 			-- files; the keys are checked in a whole tree
 			if not fs.isFile(`{checkout}/z-nile/check.sh`) then
+				t.assert(true, "skip: partial copy without z-nile/check.sh")
 				return
 			end
 			local stale: { string } = {}
@@ -740,6 +747,7 @@ return t.spec("repository fence", function(it)
 	-- own choosing (the runner's own home is fenced again inside its jail, with pickman_fence).
 	it("every caller of the fence outside fence.sh takes its folders from pickman_fence_all", function()
 		if not fs.isFile(`{checkout}/z-nile/check.sh`) then
+			t.assert(true, "skip: partial copy without z-nile/check.sh")
 			return -- a partial copy of the guards (see above)
 		end
 		-- every tracked shell and Luau file, the git hooks and the workflows, not a hand list (code review 006 F2, 007 F6): the fence's own file, items'

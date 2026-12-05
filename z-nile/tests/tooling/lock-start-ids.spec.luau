@@ -177,6 +177,7 @@ return t.spec("R0047 lock start ids", function(it)
 				.. '\tit("probe", function()\n\t\tt.expect(1).toBe(1)\n\tend)\nend)\n'
 		)
 		ready = true
+		t.assert(fs.isFile(`{repo}/z-nile/tests/run.luau`), "setup copied runner")
 	end)
 
 	it(

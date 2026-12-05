@@ -14,6 +14,7 @@
 -- and <step>-<mode>-<n>/ for a step a step dispatched (a review), with its own state; .cache/dispatch/broker/.
 local adapters = require("./adapters")
 local audit = require("./audit")
+local autospend = require("./autospend")
 local broker = require("./broker")
 local buffer = require("./buffer")
 local costrow = require("./costrow")
@@ -1527,6 +1528,14 @@ function dispatcher.modelStep(
 				if moved then
 					reviewNote = string.format("%s%03d", l.note, filing.number :: number)
 					print(`dispatch: the review is {l.dir}/{name}`)
+					local filedDir = `{dispatcher.home(ctx)}/{id}`
+					pcall(fs.writeDir, filedDir)
+					local filedPath = `{filedDir}/filed.log`
+					local prev = if fs.isFile(filedPath) then fs.readFile(filedPath) else ""
+					if prev ~= "" and string.sub(prev, -1) ~= "\n" then
+						prev ..= "\n"
+					end
+					pcall(fs.writeFile, filedPath, `{prev}{autospend.filedLine(l.dir, name)}\n`)
 				else
 					unfiled = `{l.dir}/{name} could not be written ({tostring(why)})`
 				end
@@ -1570,6 +1579,9 @@ function dispatcher.modelStep(
 		end
 	end
 	local note = reviewNote or `dispatch {step}`
+	if reviewNote and mode == "raft" and string.sub(target, 1, 1) == "R" then
+		note = autospend.raftSubject(target, reviewNote)
+	end
 	if picked.sameModel == true and picked.spec ~= nil and picked.spec.writer ~= nil then
 		note = `{note} {reviewrec.note(picked.spec.writer :: string)}`
 	end

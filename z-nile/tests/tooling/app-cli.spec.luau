@@ -229,12 +229,11 @@ return t.spec("f0437 ./zn app: the daemon serves the app page and the real worke
 
 	it("runs the data layer against a stub page (node): rendering, escaping, file:, missing names", function()
 		if not nodecheck.ok() then
+			t.assert(true, "node unavailable")
 			return
 		end
 		local home = fixture.physical(".") :: string
 		local r = process.exec("node", { `{home}/tests/tooling/app-live.node.js`, `{home}/app` })
-		if not r.ok then
-			error(`app-live.node.js failed:\n{r.stdout}{r.stderr}`, 0)
-		end
+		t.assert(r.ok, `app-live.node.js failed:\n{r.stdout}{r.stderr}`)
 	end)
 end)

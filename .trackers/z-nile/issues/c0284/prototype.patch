@@ -1,8 +1,8 @@
 diff --git a/z-nile/engine/board.html b/z-nile/engine/board.html
-index 1c3c98f1..35588829 100644
+index 2bf2c422e..b5804d337 100644
 --- a/z-nile/engine/board.html
 +++ b/z-nile/engine/board.html
-@@ -106,6 +106,9 @@ ul.links { margin: 0; padding-left: 20px; }
+@@ -131,6 +131,9 @@ a.chip { text-decoration: none; }
  dl.run { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
  dl.run dt { color: var(--mut); }
  dl.run dd { margin: 0; }
@@ -12,7 +12,7 @@ index 1c3c98f1..35588829 100644
  </style>
  <script>{{MARKED}}</script>
  </head>
-@@ -305,6 +308,15 @@ dl.run dd { margin: 0; }
+@@ -457,6 +460,15 @@ dl.run dd { margin: 0; }
      ]);
    }
  
@@ -28,15 +28,15 @@ index 1c3c98f1..35588829 100644
    function renderIssue(issue) {
      var meta = [];
      if (issue.label) meta.push(issue.label);
-@@ -313,6 +325,7 @@ dl.run dd { margin: 0; }
-       '<p class="meta">' + esc(meta.join(" · ")) + "</p>";
-     if (issue.raft) h += "<p>Raft " + idLink(issue.raft) + "</p>";
+@@ -469,6 +481,7 @@ dl.run dd { margin: 0; }
+       if (owner && owner.band !== undefined && owner.band !== null) h += '<p class="note">Worked as part of ' + esc(issue.raft) + ': band ' + owner.band + ", unblocks " + owner.unblocks + "</p>";
+     }
      h += runOfIssue(issue);
 +    h += provenanceOf(issue);
-     h += group("Depends on", issue.dependsOn) + group("Dependents", issue.dependents);
+     h += group("Waiting for", issue.waitsOn) + group("Depends on", issue.dependsOn) + group("Dependents", issue.dependents);
      if (issue.body) h += '<h3>Document</h3><div class="md">' + marked.parse(issue.body) + "</div>";
      pane.innerHTML = h;
-@@ -336,6 +349,7 @@ dl.run dd { margin: 0; }
+@@ -492,6 +505,7 @@ dl.run dd { margin: 0; }
        }).join("") + "</ul>";
      }
      h += runOfRaft(r);
@@ -45,7 +45,7 @@ index 1c3c98f1..35588829 100644
      pane.innerHTML = h;
      pane.scrollTop = 0;
 diff --git a/z-nile/engine/board.luau b/z-nile/engine/board.luau
-index fdcf1ecf..c25bd07a 100644
+index b5ad0186b..88bf4c7ce 100644
 --- a/z-nile/engine/board.luau
 +++ b/z-nile/engine/board.luau
 @@ -1,5 +1,6 @@
@@ -54,16 +54,16 @@ index fdcf1ecf..c25bd07a 100644
 +local boardprov = require("./boardprov")
  local boardview = require("./boardview")
  local chart = require("./chart")
- local fs = require("@lune/fs")
-@@ -12,6 +13,7 @@ local stack = require("./stack")
- local stats = require("./stats")
- local status = require("./status")
+ local closing = require("./closing")
+@@ -18,6 +19,7 @@ local status = require("./status")
  local store = require("./store")
+ local tributaries = require("./tributaries")
+ local watchcmd = require("./watchcmd")
 +local who = require("./who")
  
  local board = {}
  
-@@ -47,6 +49,7 @@ export type Raft = {
+@@ -66,6 +68,7 @@ export type Raft = {
  	dispatch: Dispatch?,
  	pr: Pr?, -- c0121 fills these on the served page; the static page leaves them nil
  	checks: Checks?,
@@ -71,7 +71,7 @@ index fdcf1ecf..c25bd07a 100644
  }
  -- Reserved for c0121's served page (live `gh` data); nil in every model c0118 builds.
  export type Pr = { number: number, url: string, state: string }
-@@ -80,6 +83,7 @@ export type Issue = {
+@@ -112,6 +115,7 @@ export type Issue = {
  	dispatch: Dispatch?,
  	pr: Pr?, -- c0121's, as on Raft
  	checks: Checks?,
@@ -79,7 +79,7 @@ index fdcf1ecf..c25bd07a 100644
  }
  export type Project = { name: string, root: string }
  -- What the board knows besides the tracker documents (c0118), all read locally: the instant the page is as of (HEAD's
-@@ -260,6 +264,7 @@ end
+@@ -314,6 +318,7 @@ end
  -- An issue's spend rows through the one reader of spend.md (ledger.parse, c0084 and c0117). A file that does not
  -- parse gives no rows and is named in `problems`.
  local spendCache: { [string]: { ledger.Row } } = {}
@@ -87,7 +87,7 @@ index fdcf1ecf..c25bd07a 100644
  local function spendRows(path: string, problems: { string }): { ledger.Row }
  	local hit = spendCache[path]
  	if hit then
-@@ -272,6 +277,7 @@ local function spendRows(path: string, problems: { string }): { ledger.Row }
+@@ -326,6 +331,7 @@ local function spendRows(path: string, problems: { string }): { ledger.Row }
  			rows = parsed.rows
  		else
  			table.insert(problems, `{path} does not parse: {err}`)
@@ -95,7 +95,7 @@ index fdcf1ecf..c25bd07a 100644
  		end
  	end
  	spendCache[path] = rows
-@@ -812,6 +818,7 @@ function board.collect(root: string?, checkout: string?, given: Facts?): Model
+@@ -877,6 +883,7 @@ function board.collect(root: string?, checkout: string?, given: Facts?): Model
  	local facts: Facts = given or (if root then NO_FACTS else board.readFacts(checkoutDir))
  	local problems: { string } = {}
  	table.clear(spendCache)
@@ -103,7 +103,7 @@ index fdcf1ecf..c25bd07a 100644
  	local rawRafts: { Raw }, rawIssues: { Raw } = {}, {}
  	local projectOf: { [string]: string } = {}
  	local retired = {}
-@@ -1181,6 +1188,26 @@ function board.collect(root: string?, checkout: string?, given: Facts?): Model
+@@ -1545,6 +1552,31 @@ function board.collect(root: string?, checkout: string?, given: Facts?): Model
  	for _, range in boardview.RANGES do
  		table.insert(ranges, { key = range.key, label = range.label })
  	end
@@ -111,9 +111,14 @@ index fdcf1ecf..c25bd07a 100644
 +	local items: { boardprov.Item } = {}
 +	for _, i in rawIssues do
 +		local path = spendPath(i.root, i.state, i.id)
-+		local rows = spendRows(path, problems)
++		spendRows(path, problems)
 +		if not spendBad[path] then -- an unparsable spend.md is named once above; `who` refuses the item, so no entries
-+			table.insert(items, { id = i.id, kind = "issue", dir = i.dir, spend = who.spend(rows) })
++			local okSpend, rowsOrErr = pcall(who.spendOf, i.dir)
++			if okSpend then
++				table.insert(items, { id = i.id, kind = "issue", dir = i.dir, spend = rowsOrErr })
++			else
++				table.insert(problems, tostring(rowsOrErr))
++			end
 +		end
 +	end
 +	for _, r in rawRafts do
@@ -129,20 +134,21 @@ index fdcf1ecf..c25bd07a 100644
 +	end
  	table.sort(problems)
  
- 	return {
+ 	local model: Model = {
 diff --git a/z-nile/engine/boardprov.luau b/z-nile/engine/boardprov.luau
 new file mode 100644
-index 00000000..90ce51bc
+index 000000000..d838b0efb
 --- /dev/null
 +++ b/z-nile/engine/boardprov.luau
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,178 @@
 +--!strict
 +-- c0284: the provenance the board shows on each item, the same entries `./zn who` prints for it. The board reads the
 +-- history ONCE per build, not once per item: one `git log --first-parent` over every item folder (parsed once by
-+-- `trail.parse`, the commits bucketed by item folder, each life cut by `trail.lifeOf` as `trail.read` cuts it), the
-+-- compaction cuts, one `git log` of the authors' emails, one `git cat-file --batch` for every document change of every
-+-- life and one `git log -1` per distinct merge commit: a few processes for any number of items (E9: 5.2 s when each
-+-- item was read alone). The entries come from `who.entries`, the one function `who` calls too.
++-- `trail.parse`, the commits bucketed by item folder, each life cut by `trail.lifeOf` with c0138 per-id `resets` as
++-- `trail.read` cuts it), the compaction cuts (`trail.cutFiles`), one `git log` of the authors' emails, one streamed
++-- `git cat-file --batch` for every document change and every compaction map blob, and one `git log --no-walk --stdin`
++-- for every merge's second parent: five git processes for any number of items and merges. The entries come from
++-- `who.entries`, the one function `who` calls too.
 +local fs = require("@lune/fs")
 +local process = require("@lune/process")
 +local projects = require("./projects")
@@ -154,7 +160,7 @@ index 00000000..90ce51bc
 +
 +export type Entry = provenance.Entry
 +-- An item to read: its id, its kind ("issue" or "raft"), its folder as the board reads it, and its spend rows (an
-+-- issue's ledger; a raft's roll-up names no worker, so a raft has none).
++-- issue's ledger + spend.d/*.tsv via `who.spendOf`; a raft's roll-up names no worker, so a raft has none).
 +export type Item = { id: string, kind: string, dir: string, spend: { provenance.Spend } }
 +
 +-- The commits of a log of many items by the item folder they changed (the folder's name is the id). Pure.
@@ -204,12 +210,55 @@ index 00000000..90ce51bc
 +	end
 +	local commits = trail.parse(log.stdout, dirs, who.want)
 +	who.sideTrailers(commits, dir)
-+	local cuts = trail.cuts(head, dir)
++	local cuts, cutFiles = trail.cutFiles(head, dir)
++	-- One streamed `git cat-file --batch` reads both document fronts and compaction map files.
++	local batchSpecs: { string } = {}
++	local seenSpec: { [string]: boolean } = {}
++	local function addSpec(key: string)
++		if not seenSpec[key] then
++			seenSpec[key] = true
++			table.insert(batchSpecs, key)
++		end
++	end
++	for _, c in commits do
++		if c.doc and c.status ~= "D" and string.match(c.path, "/provenance%.md$") == nil then
++			addSpec(`{c.sha}:{c.path}`)
++		end
++	end
++	for sha, mapPaths in cutFiles do
++		for _, mp in mapPaths do
++			addSpec(`{sha}:{mp}`)
++		end
++	end
++	local blobs = who.batchBlobs(batchSpecs, dir)
++	local renamedBySha: { [string]: { names: { [string]: boolean }? } } = {}
++	for sha, mapPaths in cutFiles do
++		local maps: { string } = {}
++		local complete = #mapPaths > 0
++		for _, mp in mapPaths do
++			local body = blobs[`{sha}:{mp}`]
++			if body == nil then
++				complete = false
++				break
++			end
++			table.insert(maps, body)
++		end
++		renamedBySha[sha] = { names = if complete then trail.renamed(maps) else nil }
++	end
 +	local byId = boardprov.bucket(commits)
 +	local out: Read = { lives = {}, marks = {}, people = {}, fronts = {} }
 +	local all: { trail.Commit } = {}
 +	for _, item in items do
-+		local life, notes = trail.lifeOf(byId[item.id] or {}, item.id, cuts, who.want)
++		local life, notes = trail.lifeOf(
++			byId[item.id] or {},
++			item.id,
++			cuts,
++			who.want,
++			function(sha: string): boolean
++				local entry = renamedBySha[sha]
++				return entry ~= nil and trail.resets(entry.names, item.id)
++			end
++		)
 +		if #life > 0 then
 +			out.lives[item.id] = life
 +			out.marks[item.id] = who.mark(notes, trail.ambiguous(life))
@@ -218,18 +267,24 @@ index 00000000..90ce51bc
 +			end
 +		end
 +	end
-+	out.fronts = who.fronts(all, dir)
++	out.fronts = who.fronts(all, dir, blobs)
 +	out.people = who.people(head, dir)
 +	return out
 +end
 +
-+-- The entries of every item that has any, keyed by id. `dir` is the checkout whose history is read; nil (no git, a
-+-- shallow clone: the board's `history` is false) leaves the stored rows alone. An item whose `provenance.md` does not
-+-- parse is named in `problems` and has no entry list; an item with neither history nor a row has none either.
++-- The entries of every item that has any, keyed by id. `dir` is the checkout whose history is read whenever `history.atTop`
++-- holds (shallow clones included, matching `./zn who`); nil (a tree with no git of its own) leaves the stored rows alone.
++-- An item whose `provenance.md` does not parse is named in `problems` and has no entry list; a git read error is named in
++-- `problems` and falls back to stored rows alone; an item with neither history nor a row has no key.
 +function boardprov.read(items: { Item }, dir: string?, problems: { string }): { [string]: { Entry } }
 +	local read: Read = { lives = {}, marks = {}, people = {}, fronts = {} }
 +	if dir then
-+		read = readLives(items, dir) or read
++		local okRead, res = pcall(readLives, items, dir)
++		if okRead then
++			read = (res :: Read?) or read
++		else
++			table.insert(problems, `board provenance git read failed: {res}`)
++		end
 +	end
 +	local none: provenance.Mark = { note = "", cut = false }
 +	local out: { [string]: { Entry } } = {}
@@ -265,20 +320,18 @@ index 00000000..90ce51bc
 +
 +return boardprov
 diff --git a/z-nile/engine/history.luau b/z-nile/engine/history.luau
-index 823e9d5c..5820c595 100644
+index 0705109d4..4c6c7544f 100644
 --- a/z-nile/engine/history.luau
 +++ b/z-nile/engine/history.luau
-@@ -447,21 +447,27 @@ local function storeCache(path: string, sha: string, parsed: Parsed)
+@@ -464,24 +464,30 @@ local function storeCache(path: string, sha: string, parsed: Parsed)
+ 	end
  end
  
- -- nil when `root` has no git, is not the top of its own repository, or that repository is shallow.
--function history.read(root: string?): Parsed?
--	local dir = root or "."
 +-- Whether `dir` is the top level of its own git repository (c0284: the board reads the history of such a folder only,
 +-- never of the repository a fixture folder happens to sit in).
 +function history.atTop(dir: string): boolean
- 	local top = process.exec("git", { "rev-parse", "--show-toplevel" }, { cwd = dir })
- 	if not top.ok then
++	local top = process.exec("git", { "rev-parse", "--show-toplevel" }, { cwd = dir })
++	if not top.ok then
 +		return false
 +	end
 +	local topPhys = physical(sh.trim(top.stdout))
@@ -286,8 +339,13 @@ index 823e9d5c..5820c595 100644
 +	return topPhys ~= nil and rootPhys ~= nil and topPhys == rootPhys
 +end
 +
-+function history.read(root: string?): Parsed?
-+	local dir = root or "."
+ -- The repository at `root` and what a read needs of it, or nil when `root` has no git, is not the top of its own
+ -- repository, or that repository is shallow.
+ type Opened = { dir: string, roots: { string }, head: string }
+ local function open(root: string?): Opened?
+ 	local dir = root or "."
+-	local top = process.exec("git", { "rev-parse", "--show-toplevel" }, { cwd = dir })
+-	if not top.ok then
 +	if not history.atTop(dir) then
  		return nil
  	end
@@ -304,19 +362,10 @@ index 823e9d5c..5820c595 100644
  	if not shaRun.ok then
  		return nil
 diff --git a/z-nile/engine/trail.luau b/z-nile/engine/trail.luau
-index 50cc732a..c1d8aeab 100644
+index 5b75ec453..9ac5769a8 100644
 --- a/z-nile/engine/trail.luau
 +++ b/z-nile/engine/trail.luau
-@@ -85,6 +85,8 @@ function trail.isDoc(name: string): boolean
- 			"^design%-refute%-%d+%.md$",
- 			"^refute%-%d+%.md$",
- 			"^final%-refute%-%d+%.md$",
-+			"^idea%-review%-%d+%.md$",
-+			"^idea%-refute%-%d+%.md$",
- 		}
- 	do
- 		if string.match(name, pattern) then
-@@ -318,40 +320,47 @@ function trail.capture(commits: { Commit }): (Commit?, boolean)
+@@ -324,8 +324,9 @@ function trail.capture(commits: { Commit }): (Commit?, boolean)
  	return trail.oldestAdd(commits) or sorted[#sorted], false
  end
  
@@ -326,6 +375,10 @@ index 50cc732a..c1d8aeab 100644
 +local function git(args: { string }, dir: string?): string?
 +	local r = if dir then process.exec("git", args, { cwd = dir }) else process.exec("git", args)
  	return if r.ok then r.stdout else nil
+ end
+ 
+@@ -389,43 +390,61 @@ function trail.renames(sha: string): { [string]: boolean }?
+ 	return trail.renamed(maps)
  end
  
 -local function changes(
@@ -363,41 +416,64 @@ index 50cc732a..c1d8aeab 100644
  end
  
  -- The commits on `head` that changed a compaction map's content: added or modified, never only moved (`-M`, so the
- -- c0114 move of tracker/compaction.txt to z-nile/compaction.txt is a rename and no cut), each with the file it changed.
+--- c0114 move of tracker/compaction.txt to z-nile/compaction.txt is a rename and no cut), each with the file it changed.
 -function trail.cuts(head: string): { [string]: string }
-+function trail.cuts(head: string, dir: string?): { [string]: string }
++-- c0114 move of tracker/compaction.txt to z-nile/compaction.txt is a rename and no cut). Returns `cuts` (sha -> first
++-- map file, for the note) and `files` (sha -> every AM map file, for c0138 per-id reset checks).
++function trail.cutFiles(head: string, dir: string?): ({ [string]: string }, { [string]: { string } })
  	local args = { "log", "-M", "--diff-filter=AM", "--format=@@%H", "--name-only", head, "--" }
  	for _, f in ids.MAP_FILES do
  		table.insert(args, f)
  	end
  	local out: { [string]: string } = {}
++	local files: { [string]: { string } } = {}
  	local sha = ""
 -	for line in string.gmatch(git(args) or "", "[^\n]+") do
 +	for line in string.gmatch(git(args, dir) or "", "[^\n]+") do
  		local s = string.match(line, "^@@(%x+)$")
  		if s then
  			sha = s
-@@ -432,8 +441,7 @@ function trail.read(
+-		elseif sha ~= "" and not out[sha] then
+-			out[sha] = line
++		elseif sha ~= "" then
++			if not out[sha] then
++				out[sha] = line
++			end
++			local list = files[sha] or {}
++			files[sha] = list
++			table.insert(list, line)
+ 		end
+ 	end
+-	return out
++	return out, files
++end
++
++function trail.cuts(head: string, dir: string?): { [string]: string }
++	local cuts = trail.cutFiles(head, dir)
++	return cuts
+ end
+ 
+ -- An item's last life out of all its commits (newest first or not): from the item's last appearance (`life`) or a later
+@@ -523,8 +542,7 @@ function trail.read(
  	local function keep(name: string): boolean
  		return trail.isDoc(name) or want(name)
  	end
 -	local all =
 -		changes({ "log", head }, trail.dirs(kind, id, within :: { string }), keep, firstParent == true)
 +	local all = changes(head, trail.dirs(kind, id, within :: { string }), keep, firstParent == true)
- 	local out, cutNotes = trail.lifeOf(all, id, trail.cuts(head), want)
- 	notes = cutNotes
- 	return out, notes
+ 	for _, c in all do
+ 		c.id = id
+ 	end
 diff --git a/z-nile/engine/who.luau b/z-nile/engine/who.luau
-index 645396e7..44a72e8f 100644
+index 911ff366a..774d6bf49 100644
 --- a/z-nile/engine/who.luau
 +++ b/z-nile/engine/who.luau
-@@ -6,15 +6,16 @@
- -- item's in the same process). The pure functions of provenance turn it into entries.
- local process = require("@lune/process")
+@@ -8,15 +8,15 @@ local process = require("@lune/process")
+ local task = require("@lune/task")
  
-+local ledger = require("./ledger")
  local provenance = require("./provenance")
 -local sh = require("../lib/sh")
+ local spendLib = require("./spend")
  local store = require("./store")
  local trail = require("./trail")
  
@@ -411,7 +487,7 @@ index 645396e7..44a72e8f 100644
  	return if r.ok then r.stdout else nil
  end
  
-@@ -25,17 +26,15 @@ end
+@@ -27,46 +27,31 @@ end
  
  -- The history `who` reads: the published mainline (`origin/main`), else this checkout's `HEAD`. A worktree's own
  -- unpublished commits are not history yet, and a branch's `done` commit is no merge.
@@ -433,29 +509,103 @@ index 645396e7..44a72e8f 100644
  		out[string.lower(email)] = true
  	end
  	return out
-@@ -43,7 +42,7 @@ end
+ end
  
- -- The document's status word and `raft:` after each of `commits`' document changes (an add or a modify; a delete has
- -- none), keyed `<sha>:<path>`, from one `git cat-file --batch` for all of them.
+--- The document's status word and `raft:` after each of `commits`' document changes (an add or a modify; a delete has
+--- none), keyed `<sha>:<path>`, from one `git cat-file --batch` for all of them.
 -function who.fronts(commits: { trail.Commit }): { [string]: provenance.Front }
-+function who.fronts(commits: { trail.Commit }, dir: string?): { [string]: provenance.Front }
- 	local specs: { string } = {}
- 	local seen: { [string]: boolean } = {}
- 	for _, c in commits do
-@@ -62,7 +61,11 @@ function who.fronts(commits: { trail.Commit }): { [string]: provenance.Front }
+-	local specs: { string } = {}
+-	local seen: { [string]: boolean } = {}
+-	for _, c in commits do
+-		local key = `{c.sha}:{c.path}`
+-		if
+-			c.doc
+-			and c.status ~= "D"
+-			and not seen[key]
+-			and string.match(c.path, "/provenance%.md$") == nil
+-		then
+-			seen[key] = true
+-			table.insert(specs, key)
+-		end
+-	end
+-	local out: { [string]: provenance.Front } = {}
++-- Reads blobs for `<sha>:<path>` keys in one streamed `git cat-file --batch` in `dir` (c0284: shared by document fronts
++-- and compaction map files so a board build runs one `cat-file --batch`). Non-blob objects advance the stream without
++-- returning a body (so a gitlink/tree map entry fails closed as unreadable); non-zero exit raises.
++function who.batchBlobs(specs: { string }, dir: string?): { [string]: string }
++	local out: { [string]: string } = {}
  	if #specs == 0 then
  		return out
  	end
--	local r = sh.run("git", { "cat-file", "--batch" }, table.concat(specs, "\n") .. "\n")
-+	local r = process.exec(
-+		"git",
-+		{ "cat-file", "--batch" },
-+		{ cwd = dir, stdio = { stdin = table.concat(specs, "\n") .. "\n" } }
-+	)
- 	local text, pos = r.stdout, 1
+ 	-- Streamed: process.exec writes all of stdin before it reads stdout, so a request over about 128 KB (some 3,000
+ 	-- keys) deadlocks against git's output. Write from a task, close stdin, read to the end (R0099 E1b).
+-	local child = process.create("git", { "cat-file", "--batch" }, {})
++	local child = process.create("git", { "cat-file", "--batch" }, if dir then { cwd = dir } else {})
+ 	task.spawn(function()
+ 		child.stdin:write(table.concat(specs, "\n") .. "\n")
+ 		child.stdin:close()
+@@ -79,6 +64,10 @@ function who.fronts(commits: { trail.Commit }): { [string]: provenance.Front }
+ 		end
+ 		table.insert(parts, chunk)
+ 	end
++	local st = child:status()
++	if not st.ok then
++		error(`git cat-file --batch exited with code {st.code}`, 0)
++	end
+ 	local text, pos = table.concat(parts), 1
  	for _, key in specs do
  		local eol = string.find(text, "\n", pos, true)
-@@ -83,28 +86,47 @@ function who.fronts(commits: { trail.Commit }): { [string]: provenance.Front }
+@@ -87,10 +76,48 @@ function who.fronts(commits: { trail.Commit }): { [string]: provenance.Front }
+ 		end
+ 		local header = string.sub(text, pos, eol - 1)
+ 		pos = eol + 1
+-		local size = tonumber(string.match(header, "^%x+ %a+ (%d+)$") or "")
++		local objType, sizeStr = string.match(header, "^%x+ (%a+) (%d+)$")
++		local size = if sizeStr then tonumber(sizeStr) else nil
+ 		if size then
+ 			local body = string.sub(text, pos, pos + size - 1)
+ 			pos += size + 1
++			if objType == "blob" then
++				out[key] = body
++			end
++		end
++	end
++	return out
++end
++
++-- The document's status word and `raft:` after each of `commits`' document changes (an add or a modify; a delete has
++-- none), keyed `<sha>:<path>`, from one `git cat-file --batch` (or pre-read `blobs` from `who.batchBlobs`).
++function who.fronts(
++	commits: { trail.Commit },
++	dir: string?,
++	blobs: { [string]: string }?
++): { [string]: provenance.Front }
++	local specs: { string } = {}
++	local seen: { [string]: boolean } = {}
++	for _, c in commits do
++		local key = `{c.sha}:{c.path}`
++		if
++			c.doc
++			and c.status ~= "D"
++			and not seen[key]
++			and string.match(c.path, "/provenance%.md$") == nil
++		then
++			seen[key] = true
++			table.insert(specs, key)
++		end
++	end
++	local out: { [string]: provenance.Front } = {}
++	if #specs == 0 then
++		return out
++	end
++	local read = blobs or who.batchBlobs(specs, dir)
++	for _, key in specs do
++		local body = read[key]
++		if body then
+ 			local front = store.frontOf(body)
+ 			out[key] = { status = front.status or "", raft = front.raft or "" }
+ 		end
+@@ -99,8 +126,10 @@ function who.fronts(commits: { trail.Commit }): { [string]: provenance.Front }
  end
  
  -- Sets `sideTrailers` on every merge commit of `life`: the Co-Authored-By values of its second parent (the top layer of
@@ -463,77 +613,46 @@ index 645396e7..44a72e8f 100644
 -function who.sideTrailers(life: { trail.Commit })
 +-- a `--no-ff` landing, which `./zn finish` committed with the agent's trailer). ONE `git log --no-walk` reads the
 +-- second parents of every merge (c0284: a board of many items, and a history that gains a landing per raft, still
-+-- cost one process).
++-- cost one process). Non-zero exit raises.
 +function who.sideTrailers(life: { trail.Commit }, dir: string?)
-+	local want: { string } = {}
-+	local seen: { [string]: boolean } = {}
+ 	local want: { string } = {}
+ 	local seen: { [string]: boolean } = {}
  	for _, c in life do
- 		local parents = c.parents or {}
--		if #parents >= 2 and c.sideTrailers == nil then
--			local values: { string } = {}
--			local text = git({
--				"log",
--				"-1",
--				"--format=%(trailers:key=Co-Authored-By,valueonly,unfold,separator=%x1f)",
--				parents[2],
--			}) or ""
--			for value in string.gmatch(text, "[^\31\n]+") do
--				table.insert(values, value)
--			end
--			for _, other in life do
--				if other.sha == c.sha then
--					other.sideTrailers = values
--				end
-+		if #parents >= 2 and c.sideTrailers == nil and not seen[parents[2]] then
-+			seen[parents[2]] = true
-+			table.insert(want, parents[2])
-+		end
-+	end
-+	if #want == 0 then
-+		return
-+	end
+@@ -113,27 +142,26 @@ function who.sideTrailers(life: { trail.Commit })
+ 	if #want == 0 then
+ 		return
+ 	end
+-	-- one process for every merge: `@<sha>` then that commit's Co-Authored-By values
+-	local r = sh.run("git", {
 +	local r = process.exec("git", {
-+		"log",
-+		"--no-walk=unsorted",
-+		"--stdin",
+ 		"log",
+ 		"--no-walk=unsorted",
+ 		"--stdin",
+-		"--format=@%H%n%(trailers:key=Co-Authored-By,valueonly,unfold,separator=%x1f)",
+-	}, table.concat(want, "\n") .. "\n")
 +		"--format=@@%H%n%(trailers:key=Co-Authored-By,valueonly,unfold,separator=%x1f)",
 +	}, { cwd = dir, stdio = { stdin = table.concat(want, "\n") .. "\n" } })
-+	local bySha: { [string]: { string } } = {}
-+	local current: { string }? = nil
-+	for line in string.gmatch(if r.ok then r.stdout else "", "[^\n]+") do
++	if not r.ok then
++		error(`git log --no-walk exited with code {r.code}`, 0)
++	end
+ 	local bySha: { [string]: { string } } = {}
+ 	local current: { string }? = nil
+ 	for line in string.gmatch(r.stdout, "[^\n]+") do
+-		local sha = string.match(line, "^@(%x+)$")
 +		local sha = string.match(line, "^@@(%x+)$")
-+		if sha then
-+			current = {}
-+			bySha[sha] = current
+ 		if sha then
+ 			local fresh: { string } = {}
+ 			bySha[sha] = fresh
+ 			current = fresh
+-		else
+-			local list = current
+-			if list then
+-				for value in string.gmatch(line, "[^\31]+") do
+-					table.insert(list, value)
+-				end
 +		elseif current then
 +			for value in string.gmatch(line, "[^\31]+") do
 +				table.insert(current, value)
  			end
  		end
  	end
-+	for _, c in life do
-+		local parents = c.parents or {}
-+		if #parents >= 2 and c.sideTrailers == nil then
-+			c.sideTrailers = bySha[parents[2]] or {}
-+		end
-+	end
- end
- 
- -- The note a cut or an ambiguous life carries, as `capture` prints it; "" for a plain life.
-@@ -136,6 +158,16 @@ function who.life(id: string, head: string): ({ trail.Commit }?, provenance.Mark
- 	return commits, who.mark(notes, trail.ambiguous(commits)), nil
- end
- 
-+-- The spend rows `provenance` reads the worker from (phase and the worker's columns that exist: the model today; c0254
-+-- adds host and CLI here, once, for `who` and the board).
-+function who.spend(rows: { ledger.Row }): { provenance.Spend }
-+	local out: { provenance.Spend } = {}
-+	for _, r in rows do
-+		table.insert(out, { phase = r.phase, model = r.model })
-+	end
-+	return out
-+end
-+
- -- The history of one item as entries, oldest first: the git side from `life` (`who.life`'s answer), the stored `rows`
- -- and the spend rows `spend` (file order), `fronts` from `who.fronts` (for the board: one call for every item).
- function who.entries(

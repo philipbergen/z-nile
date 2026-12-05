@@ -147,6 +147,7 @@ return t.spec("f0424 the readers: work status and liveview", function(it)
 		)
 		process.exec("chmod", { "+x", bin })
 		env = { ZN_LIVE = "", ZN_LIVE_BIN = bin, ZN_LIVE_ROOT = "" }
+		t.assert(fs.isFile(bin), "setup fake znlive")
 	end)
 
 	it("with two workers work status prints today's lines, then one line per worker", function()

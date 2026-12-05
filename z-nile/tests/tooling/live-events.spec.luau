@@ -171,6 +171,7 @@ return t.spec("f0424 the tracker commands tell the live layer", function(it)
 		)
 		process.exec("chmod", { "+x", rec })
 		env = { PATH = `{bin}:{process.env.PATH or ""}`, ZN_LIVE = "", ZN_LIVE_BIN = rec, ZN_LIVE_ROOT = "" }
+		t.assert(fs.isFile(rec), "setup fake znlive")
 	end)
 
 	it("ready tells readied with the raft and project, and its publish poked", function()

@@ -4,6 +4,7 @@
 -- writes nothing. It reads `.models.toml` as pinned on origin/main (models.walkAt), as `./zn rounds`, the dispatcher and
 -- `work next` do, to the item's folder with `--for`. Exit 0 prints the line, exit 1 means the CLI cannot deliver (stderr
 -- says why and what is waiting), exit 2 is a usage or configuration error.
+local autospend = require("./autospend")
 local fs = require("@lune/fs")
 local modelguard = require("./modelguard")
 local models = require("./models")
@@ -87,42 +88,12 @@ function modelcmd.sessionModel(
 end
 
 -- The session variables that name a CLI, the one definition (the spec runner clears them, tests/lib/fence.luau CLI_VARS).
-modelcmd.SESSION_VARS = {
-	{ "CLAUDE_CODE_SESSION_ID", "claude" },
-	{ "KIMI_SESSION_ID", "kimi" },
-	{ "GROK_SESSION_ID", "grok" },
-	{ "ANTIGRAVITY_CONVERSATION_ID", "agy" },
-}
+modelcmd.SESSION_VARS = sessionread.SESSION_VARS
 
 -- The CLI: `--cli`, then ZN_CLI, then the session's own variable (CLAUDE_CODE_SESSION_ID is claude, KIMI_SESSION_ID is
 -- kimi, GROK_SESSION_ID is grok, ANTIGRAVITY_CONVERSATION_ID is agy). A CLI started from another's shell inherits that one's variable too, so with more than
 -- one set the answer is a problem naming them, never a guess. Returns the CLI, or nil and why not.
-function modelcmd.cliOf(flag: string?, env: { [string]: string? }): (string?, string?)
-	if flag ~= nil and flag ~= "" then
-		return flag, nil
-	end
-	local named = env.ZN_CLI
-	if named ~= nil and named ~= "" then
-		return named, nil
-	end
-	local found: { string } = {}
-	local vars: { string } = {}
-	for _, pair in modelcmd.SESSION_VARS do
-		if (env[pair[1]] or "") ~= "" then
-			table.insert(vars, pair[1])
-			table.insert(found, pair[2])
-		end
-	end
-	if #found == 1 then
-		return found[1], nil
-	elseif #found > 1 then
-		local names = if #vars == 2
-			then `{vars[1]} and {vars[2]} are both set`
-			else `{table.concat(vars, ", ", 1, #vars - 1)} and {vars[#vars]} are all set`
-		return nil, `{names} (a CLI started from another's shell): pass --cli <name> or set ZN_CLI`
-	end
-	return nil, nil
-end
+modelcmd.cliOf = sessionread.cliOf
 
 -- f0421 slice 3 (review-005 F4): the mark a row carries when the engine neither started nor read its model: the row's CLI is
 -- not one whose session file the engine reads (models.SESSION_READ) and no ./zn dispatch step started it. `(declared)`; nil
@@ -154,9 +125,7 @@ end
 
 -- f0459: whether this command runs in an interactive agy session: the environment names agy (modelcmd.cliOf) and no
 -- ./zn dispatch step started it. Only then is agy's transcript read for a row or judged by the guard.
-function modelcmd.agySession(env: { [string]: string? }): boolean
-	return modelcmd.cliOf(nil, env) == "agy" and (env.ZN_DISPATCH or "") == ""
-end
+modelcmd.agySession = sessionread.agySession
 
 local function die(code: number, message: string): never
 	stdio.ewrite(`{message}\n`)
@@ -164,17 +133,7 @@ local function die(code: number, message: string): never
 end
 
 -- The variables the command reads: the CLI's, the session's and whether a dispatched step runs it.
-function modelcmd.envNow(): { [string]: string? }
-	return {
-		ZN_CLI = process.env.ZN_CLI,
-		ZN_DISPATCH = process.env.ZN_DISPATCH,
-		CLAUDE_CODE_SESSION_ID = process.env.CLAUDE_CODE_SESSION_ID,
-		KIMI_SESSION_ID = process.env.KIMI_SESSION_ID,
-		GROK_SESSION_ID = process.env.GROK_SESSION_ID,
-		ANTIGRAVITY_CONVERSATION_ID = process.env.ANTIGRAVITY_CONVERSATION_ID,
-		ANTIGRAVITY_APP_DATA_DIR = process.env.ANTIGRAVITY_APP_DATA_DIR,
-	}
-end
+modelcmd.envNow = sessionread.envNow
 local envNow = modelcmd.envNow
 
 -- `.models.toml` as pinned on origin/main, walked to `dir` (an item's folder, or "." for the root alone).
@@ -376,7 +335,7 @@ function modelcmd.guard(
 	end
 end
 
-function modelcmd.run(pos: { string }, opts: { [string]: { string } })
+function modelcmd.run(pos: { string }, opts: { [string]: { string } }, spendIO: autospend.IO?)
 	for k in opts do
 		if k ~= "--risk" and k ~= "--for" and k ~= "--cli" and k ~= "--can" then
 			die(2, `model: unknown option {k}\n{USAGE}`)
@@ -517,6 +476,50 @@ function modelcmd.run(pos: { string }, opts: { [string]: { string } })
 		end
 		if authorNote then
 			stdio.ewrite(authorNote .. "\n")
+		end
+		if spendIO ~= nil and forItem ~= nil and forItem.state ~= "done" then
+			local io = spendIO :: autospend.IO
+			if activity == "design-review" and forItem.kind == "issue" then
+				local roundNum = 0
+				for _, f in io.readFiles(forItem.dir) do
+					local n = tonumber(string.match(f, "^design%-review%-(%d+)%.md$"))
+					if n and n > roundNum then
+						roundNum = n
+					end
+				end
+				if roundNum == 0 then
+					autospend.row(io, forItem.id, "prep-piece", "")
+				else
+					autospend.row(io, forItem.id, "design-review", autospend.closesAs(roundNum))
+				end
+			elseif activity == "raft-review" and forItem.kind == "raft" then
+				autospend.row(io, forItem.id, "prep-piece", "")
+			elseif activity == "design-answer" then
+				local info = io.readItem(forItem.id)
+				if info then
+					local existing: { any } = {}
+					if info.kind == "raft" then
+						local dirs: { [string]: string } = info.memberDirs or {}
+						for _, mdir in dirs do
+							for _, r in io.readRows(mdir) do
+								table.insert(existing, r)
+							end
+						end
+					else
+						existing = io.readRows(info.dir) :: { any }
+					end
+					local raftId = if info.kind == "raft" then forItem.id else nil
+					local pending = autospend.unrowed(
+						io.readFiles(info.dir),
+						existing,
+						io.readFiledLog(forItem.id),
+						raftId
+					)
+					if #pending > 0 then
+						autospend.row(io, forItem.id, "design-review", pending[1])
+					end
+				end
+			end
 		end
 	end
 	local ok, err = pcall(go :: () -> any)

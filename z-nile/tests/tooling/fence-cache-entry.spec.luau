@@ -42,6 +42,7 @@ return t.spec("the guards never delete through .cache", function(it)
 			fs.removeDir(base)
 		end
 		fs.writeDir(base)
+		t.assert(fs.isDir(base), "setup base dir")
 	end)
 
 	it("a checkout whose .cache is a symlink is refused, and nothing behind it changes", function()
@@ -137,5 +138,6 @@ return t.spec("the guards never delete through .cache", function(it)
 
 	it("cleans up", function()
 		fs.removeDir(base)
+		t.assert(not fs.isDir(base), "cleanup base dir")
 	end)
 end)

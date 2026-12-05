@@ -1,28 +1,28 @@
 diff --git a/z-nile/README.md b/z-nile/README.md
-index 2f2a0dc3..06065836 100644
+index f3d0234b6..3b4f8a2bb 100644
 --- a/z-nile/README.md
 +++ b/z-nile/README.md
-@@ -114,6 +114,7 @@ The general model (*captured* (c0248); today a raft is one branch and one PR): a
+@@ -201,6 +201,7 @@ A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branc
  - **The skills.** z-nile's skills live in `z-nile/skills/`, and a project's own in `<project>/skills/`. `.claude/skills/<name>` is a committed relative link to each, written by `./zn skills` and checked by `./zn skills --check` in the gate. The `z-` skills are the pipeline, in the order above; the `zz-` skills are called only from inside a step. Both prefixes are z-nile's: a project's skills are named `<project>-…`.
- - **The dispatcher.** `./zn dispatch <id>` runs the chain on an item from its tracker state (ticket, design, raft, ready, run), headless and unattended, up to the run's pull request: script steps (`ready`, `raft-plan`, `spend`, …) it runs itself, model steps on the CLIs `.models.toml` orders, moving down the order only when a CLI fails on quota. It stops at a merge gate, at a step's `questions.md` and at a failure, and records each step's tokens and model on its spend row. Agents run with `z-nile/bin/git` and `gh` first on their PATH. Agents run as your own OS user, so its guards (the wrapper, the publish broker, the tripwire, the watermark, the merge gates) detect honest mistakes and casual misbehaviour; none of them is a security boundary against a determined agent. The watermark file is shared by every dispatcher of the repository and only moves forward. The rules are in the zz-rules skill, Dispatch.
+ - **The dispatcher.** `./zn dispatch <id>` runs the chain on an item from its tracker state (ticket, design, raft, ready, run), headless and unattended, up to the run's pull request: script steps (`ready`, `raft-plan`, `spend`, …) it runs itself, model steps on the CLIs `.models.toml` orders, moving down the order only when a CLI fails on quota. It stops at a merge gate, at a step's `questions.md` and at a failure, and records each step's tokens and model on its spend row. A running step appends one short line per action (the tool and its target, or the first words of a message) to `.cache/dispatch/<id>/trail.log`, and `./zn dispatch status <id>` prints the last of those lines and the running token count before the step's JSON. Agents run with `z-nile/bin/git` and `gh` first on their PATH. Agents run as your own OS user, so its guards (the wrapper, the publish broker, the tripwire, the merge gates) detect honest mistakes and casual misbehaviour; none of them is a security boundary against a determined agent. A run accepts `main` as it is when it starts, and during the run a rewritten `main` or a commit that is not tracker state and not a pull request's merge stops it. The rules are in the zz-rules skill, Dispatch.
  - **`.models.toml`.** It says, per model step and CLI (`claude`, `grok`, `agent`), the model, its rank, runtime and `max_tokens`, and the CLI priority order, stacking from the repository root down to the work, as `.gitignore` does.
-+- **Provenance.** `<ID>/provenance.md` records who decided what that git cannot tell (append-only rows, `./zn provenance record`, checked by `./zn audit`; zz-rules skill, Provenance); the engine's merges of `origin/main` unite two writers of it, and zz-rules, Provenance, says how to merge when `./zn sync` stops, and names the actor options (`--actor`, `ZN_ACTOR`) and the session variables.
- - **The board.** `./zn board` writes the whole tracker as one page (`.cache/board.html`): a tab per project, its issues as cards in the pipeline's columns with each raft a band behind its members, the review charts, and the next command for each row (c0118). `./zn board --serve` (c0121, planned) serves the same page live.
++- **Provenance.** `<ID>/provenance.md` records who decided what that git cannot tell (append-only rows, `./zn provenance record`, checked by `./zn audit`; zz-rules skill, Provenance); the engine's merges of `origin/main` unite two writers of it, and zz-rules, Provenance, says how to merge when `./zn sync` stops, and names the actor options (`--actor`, `ZN_ACTOR`) and the shared session markers (`agentenv.luau`).
+ - **The board.** `./zn board` writes the whole tracker as one page (`.cache/board.html`): a tab per project, a Flow view of what can be worked now (open rafts and raftless issues in bands by how many steps from workable, each with how many units it unblocks), a Board of its issues as cards in the pipeline's columns with each raft a band behind its members, the review charts, and the next command for each row (c0118). `./zn board --serve` (c0121, planned) serves the same page live.
+ - **The app.** `./zn app [--open]` makes the live daemon (f0424) serve the app on `127.0.0.1` and prints its URL (`http://127.0.0.1:PORT/`; the port is the OS's pick, or `--port N`; the address is kept in `<state>/http` while it serves, until the next start after a crash, and the port in `<state>/http.last` so that a restarted daemon is asked for the same one and an open tab finds it again; it needs a build of `znlive` that knows `app`: `./zn live build` after the change is on main). Serving is opt-in: a daemon that `emit` or `register` starts opens no port. The daemon answers only GET, only with Host `127.0.0.1:PORT` or `localhost:PORT`, and sends no CORS header, so no other page can read it. `/` is `z-nile/app/index.html` (the f0425 mockup plus one script line, read at each request from the checkout you ran from; the daemon itself accepts only a regular `index.html` in a `z-nile/app` folder of the repository or one of its worktrees, up to 4 MiB, and falls back to the main checkout's), `/live.js` is the page's data layer, `/api/state` is the workers and claims as the daemon holds them, and `/api/events` streams a message for every event (state and events carry what the page shows: no host name or pid; at most 64 connections and 16 event streams, and a reader that stops reading is dropped). A public display would need a per-launch token and its own review. In this first step (f0437) only the Workers view shows real data and says *live*; every other view is still the simulation and says *simulated*, and the page opened from `file://` is simulated throughout. *exists* (step 1 of f0437)
  
- ## Skills
 diff --git a/z-nile/engine/audit.luau b/z-nile/engine/audit.luau
-index 7e05c8ac..db923ac2 100644
+index d6e813dd6..fda765927 100644
 --- a/z-nile/engine/audit.luau
 +++ b/z-nile/engine/audit.luau
-@@ -5,6 +5,7 @@ local fs = require("@lune/fs")
+@@ -6,6 +6,7 @@ local fs = require("@lune/fs")
  local ids = require("./ids")
  local process = require("@lune/process")
  local projects = require("./projects")
 +local provenance = require("./provenance")
- 
- export type Level = "error" | "warning"
- export type Problem = { level: Level, code: string, path: string, message: string }
-@@ -406,6 +407,15 @@ function audit.run(root: string): { Problem }
+ local rework = require("./rework")
+ local rounds = require("./rounds")
+ local tributaries = require("./tributaries")
+@@ -576,6 +577,15 @@ function audit.run(root: string): { Problem }
  			end
  		end
  	end
@@ -39,34 +39,19 @@ index 7e05c8ac..db923ac2 100644
  	if okReg then
  		for _, p in audit.leftovers(root, found, reg :: projects.Registry) do
 diff --git a/z-nile/engine/main.luau b/z-nile/engine/main.luau
-index 02fade24..236e630a 100644
+index 16e99a691..dcbd6f387 100644
 --- a/z-nile/engine/main.luau
 +++ b/z-nile/engine/main.luau
-@@ -19,12 +19,14 @@ local idsLib = require("./ids")
- local layergit = require("./layergit")
- local ledger = require("./ledger")
- local lessonsLib = require("./lessons")
-+local mergerecords = require("./mergerecords")
- local models = require("./models")
- local modelstep = require("./modelstep")
- local openlist = require("./openlist")
- local pathsLib = require("./paths")
- local process = require("@lune/process")
- local projects = require("./projects")
-+local provenance = require("./provenance")
- local publish = require("./publish")
- local raftcheck = require("./raftcheck")
- local raftplan = require("./raftplan")
-@@ -100,6 +102,8 @@ usage: ./zn <command> ...
-                                                 mark a stage; the tool writes the measured row. --time and --tokens are ignored
+@@ -118,6 +118,8 @@ usage: ./zn <command> ...
+                                                 explicit row for callers (normal stages are written automatically); --time and --tokens are ignored
    record --id <id> --phase <phase> [--report <file>] [--wall <s>] [--cpu <s>] [--ai <s>] [--tokens <n>]
                                                  write one measured row (the tool's own; not for typed numbers)
 +  provenance record <id> unblocked|confirmed|ranked [--actor <actor>] [--detail <k=v>]
 +                                                append one row to the item's provenance.md on origin/main (c0263)
-   dispatch <id> [--dry-run]                     run the chain on an item from its tracker state (ticket, design, raft,
-                                                 ready, run), stopping at a merge gate, questions.md or a failure
+   dispatch <id> [--dry-run] [--cli <name>]      run the chain on an item from its tracker state (idea, design, bundle,
+                                                 ready, code), stopping at a merge gate, questions.md or a failure
    dispatch new "<description>" [--project <name>] [--dry-run]
-@@ -354,14 +358,13 @@ local function docPath(paths: { string }, id: string): string?
+@@ -389,19 +391,18 @@ local function docPath(paths: { string }, id: string): string?
  	return nil
  end
  
@@ -75,10 +60,15 @@ index 02fade24..236e630a 100644
 +-- Brings what was just published into this worktree. A merge that stops is aborted (the tree is left as it was) or
 +-- refused (nothing was started): the message says which, and the way through.
  local function mergeOrigin()
+ 	-- started by a host's front door (f0428): it judges every commit before it is checked out, and moves this worktree
+ 	-- itself after the command, so nothing a pusher put on origin/main is checked out here unjudged
+ 	if process.env.ZN_FRONT_DOOR == "1" then
+ 		return
+ 	end
 -	local r = sh.run("git", { "merge", "--no-edit", "origin/main" })
 -	if not r.ok then
 -		sh.run("git", { "merge", "--abort" })
-+	local ok, why, aborted = mergerecords.mergeRef("origin/main")
++	local ok, why, aborted = require("./mergerecords").mergeRef("origin/main")
 +	if not ok then
  		fail(
 -			`published, but merging origin/main failed (merge aborted): {r.stderr}{r.stdout}\nresolve it with: git merge origin/main`
@@ -86,7 +76,7 @@ index 02fade24..236e630a 100644
  		)
  	end
  end
-@@ -1755,10 +1758,13 @@ local function raftingStart(what: string)
+@@ -2173,10 +2174,13 @@ local function raftingStart(what: string)
  		fail(`working tree is not clean: commit first ({what} merges origin/main before and after it claims)`)
  	end
  	refuseStale()
@@ -94,7 +84,7 @@ index 02fade24..236e630a 100644
 -	if not r.ok then
 -		sh.run("git", { "merge", "--abort" })
 -		fail(`{what}: merging origin/main failed (merge aborted): {r.stderr}{r.stdout}`)
-+	local ok, why, aborted = mergerecords.mergeRef("origin/main")
++	local ok, why, aborted = require("./mergerecords").mergeRef("origin/main")
 +	if not ok then
 +		fail(
 +			`{what}: merging origin/main failed{if aborted
@@ -104,14 +94,14 @@ index 02fade24..236e630a 100644
  	end
  end
  
-@@ -2449,11 +2455,10 @@ function cmd.land(_: { string }, opts: { [string]: { string } })
+@@ -2898,11 +2902,10 @@ function cmd.land(_: { string }, opts: { [string]: { string } })
  	local gate = override or "z-nile/check.sh --static"
  	local given = opts["-m"]
  	local function take(base: string)
 -		local merged = sh.run("git", { "merge", "--no-edit", base })
 -		if not merged.ok then
 -			sh.run("git", { "merge", "--abort" })
-+		local merged, why, aborted = mergerecords.mergeRef(base)
++		local merged, why, aborted = require("./mergerecords").mergeRef(base)
 +		if not merged then
  			fail(
 -				`merging origin/main failed (merge aborted): {merged.stderr}{merged.stdout}\nresolve it with: git merge origin/main, then run land again`
@@ -119,7 +109,7 @@ index 02fade24..236e630a 100644
  			)
  		end
  		refuseStale()
-@@ -3402,12 +3407,16 @@ function cmd.remap()
+@@ -4010,12 +4013,18 @@ function cmd.remap()
  		)
  	end
  	local mt = sh.run("git", { "merge-tree", `--merge-base={baseTree}`, "HEAD", "origin/main" }) -- writes a tree (two commits)
@@ -127,7 +117,9 @@ index 02fade24..236e630a 100644
 +	local mtTree = string.match(mt.stdout, "^(%x+)")
 +	-- c0263: item records are settled by id whether or not git reported a conflict (it can pair a record with another
 +	-- item's and exit 0); any other conflict, or a record that cannot be settled, stops as it always did
-+	local settled = if mtTree then mergerecords.settleRemapRecords(mt.stdout, mtTree, baseTree) else nil
++	local settled = if mtTree
++		then require("./mergerecords").settleRemapRecords(mt.stdout, mtTree, baseTree)
++		else nil
 +	if not settled then
  		fail(
 -			`remap committed, but merging origin/main conflicts: git merge origin/main and resolve\n{mt.stdout}`
@@ -139,7 +131,7 @@ index 02fade24..236e630a 100644
  	local merge = sh.git({
  		"commit-tree",
  		tree,
-@@ -3624,7 +3633,7 @@ function cmd.start(pos: { string })
+@@ -4241,7 +4250,7 @@ function cmd.start(pos: { string })
  				local found = store.find(dep)
  				if not found or found.state ~= "done" then
  					fail(
@@ -148,55 +140,21 @@ index 02fade24..236e630a 100644
  					)
  				end
  			end
-@@ -3910,12 +3919,27 @@ function cmd.restack(pos: { string })
- 		sh.git({ "reset", "--hard", tip })
- 		local before = tip
- 		local rebasing = sh.run("git", { "rebase", "--onto", onto, upstream, layer.name })
-+		-- c0263: a stop whose conflicts are all item records is settled by item id (the union of sync and land), then
-+		-- the rebase goes on; any other conflict, or a record that cannot be united, stops here
-+		local stoppedWhy = ""
-+		while not rebasing.ok do
-+			local settled, reason = mergerecords.settleRebaseStop()
-+			if not settled then
-+				stoppedWhy = reason
-+				break
-+			end
-+			rebasing = sh.run("git", { "-c", "core.editor=true", "rebase", "--continue" })
-+		end
- 		if not rebasing.ok then
- 			sh.run("git", { "rebase", "--abort" })
- 			if back ~= "" then
- 				sh.git({ "switch", "--quiet", back })
- 			end
--			fail(`restack stopped at {layer.name}: conflict\n{rebasing.stderr}`)
-+			fail(
-+				`restack stopped at {layer.name}: conflict\n{rebasing.stderr}{if stoppedWhy ~= ""
-+					then `\n{stoppedWhy}`
-+					else ""}`
-+			)
- 		end
- 		local issue = store.find(layer.issue)
- 		if not issue or not runCheck(issue) then
-@@ -6257,6 +6281,90 @@ local function ledgerRows(issue: store.Item): { ledger.Row }?
+@@ -7950,6 +7959,85 @@ local function ledgerRows(issue: store.Item): { ledger.Row }?
  	return nil
  end
  
-+-- c0263: `provenance <subcommand>`; today only `record`. (The helpers are inner functions: main.luau is at Luau's limit of
-+-- 200 locals.)
++-- c0263: `provenance <subcommand>`; today only `record`. (The helpers and require are inside: main.luau is at Luau's
++-- limit of 200 locals.)
 +function cmd.provenance(positional: { string }, options: { [string]: { string } })
-+	-- The live actor of a command that records: --actor, then ZN_ACTOR, then an agent-session hint, then the git name.
++	local provenance = require("./provenance")
++	-- The live actor of a command that records: --actor, then ZN_ACTOR, then an agent-session hint (agentenv.all()),
++	-- then the git name.
 +	local function liveActor(opts: { [string]: { string } }?): string
 +		local flagList = if opts then opts["--actor"] else nil
 +		local ident = sh.run("git", { "var", "GIT_AUTHOR_IDENT" })
 +		local name = if ident.ok then string.match(ident.stdout, "^(.-) <") else nil
-+		local hint = provenance.hint({
-+			CLAUDECODE = process.env.CLAUDECODE,
-+			AI_AGENT = process.env.AI_AGENT,
-+			CURSOR_AGENT = process.env.CURSOR_AGENT,
-+			GROK_SESSION_ID = process.env.GROK_SESSION_ID,
-+			ZN_DISPATCH = process.env.ZN_DISPATCH,
-+			CLAUDE_EFFORT = process.env.CLAUDE_EFFORT,
-+		})
++		local hint = provenance.hint(process.env :: any)
 +		local actor, why =
 +			provenance.resolve(if flagList then flagList[1] else nil, process.env.ZN_ACTOR, hint, name)
 +		if not actor then
@@ -270,16 +228,16 @@ index 02fade24..236e630a 100644
  		fail(
 diff --git a/z-nile/engine/mergerecords.luau b/z-nile/engine/mergerecords.luau
 new file mode 100644
-index 00000000..09810033
+index 000000000..a6d7a61ef
 --- /dev/null
 +++ b/z-nile/engine/mergerecords.luau
-@@ -0,0 +1,498 @@
+@@ -0,0 +1,500 @@
 +--!strict
 +-- c0263: merging two branches that both appended to item records (`mergeRef`, behind `sync`, `land`, `fold`, `recombine`,
-+-- `new raft`, every publishing command) and `remap`'s own merge (`settleRemapRecords`). A
-+-- record is found by its item id, never by git's pairing of files. Git adapters over `provenance`'s pure rules; they
-+-- return the failure text and never `fail` (the callers do). Lives apart from main.luau, whose chunk is at Luau's
-+-- limit of 200 locals.
++-- `new raft`, every publishing command), `remap`'s own merge (`settleRemapRecords`), and `restack`'s rebase stops
++-- (`settleRebaseStop`). A record is found by its item id, never by git's pairing of files. Git adapters over
++-- `provenance`'s pure rules; they return the failure text and never `fail` (the callers do). Lives apart from main.luau,
++-- whose chunk is at Luau's limit of 200 locals.
 +local fs = require("@lune/fs")
 +local idsLib = require("./ids")
 +local provenance = require("./provenance")
@@ -353,7 +311,7 @@ index 00000000..09810033
 +
 +-- What to do with each record of `ids`: `provenance.settle` over the record of each id at `ours`, `theirs` and `base`
 +-- (commits or trees), and for a written record the folder of the item's one document in `merged` (the listing of the
-+-- merged tree). `unmerged` are the ids git left unmerged. Nil and why on the first stop.
++-- merged tree). Nil and why on the first stop.
 +local function planRecords(
 +	ids: { string },
 +	ours: string,
@@ -673,9 +631,11 @@ index 00000000..09810033
 +
 +-- c0263: `restack` stopped in a `git rebase` on conflicts. When every unmerged path is an item record, settle each by
 +-- item id with the union `mergeRef` uses (common = stage 1; "ours" is the layer's side, the commit being replayed, stage 3;
-+-- "theirs" is main's, the onto side, stage 2: the rows come out base, main, layer as in a merge), write the result where the replayed commit has the record (else where the onto side has it),
-+-- and stage it. Returns true when nothing is left unmerged (the caller continues the rebase); false with the reason
-+-- when a path is not a record or a record cannot be united (an id changed on one side), leaving the index as it was.
++-- "theirs" is main's, the onto side, stage 2: the rows come out base, main, layer as in a merge), write the result where
++-- the replayed commit has the record (else where the onto side has it), and stage it. Returns true when nothing is left
++-- unmerged (the caller continues the rebase); false with the reason when a path is not a record or a record cannot be
++-- united (an id changed on one side), leaving the index as it was so `d0434`'s `stopOnConflict` can leave the rebase in
++-- progress for `--continue` or `--abort`.
 +local function settleRebaseStop(): (boolean, string)
 +	local byId: { [string]: { [number]: string } } = {}
 +	local order: { string } = {}
@@ -774,23 +734,24 @@ index 00000000..09810033
 +}
 diff --git a/z-nile/engine/provenance.luau b/z-nile/engine/provenance.luau
 new file mode 100644
-index 00000000..2c39f71b
+index 000000000..a5ef483b4
 --- /dev/null
 +++ b/z-nile/engine/provenance.luau
-@@ -0,0 +1,426 @@
+@@ -0,0 +1,420 @@
 +--!strict
 +-- c0263: the record of who decided what on a ticket. `provenance.md` in an item's folder, append-only rows
 +-- `| when | event | actor | detail |` with no row numbers (so two appends merge). Pure over texts: the callers read the
-+-- files, the environment and git, and hand texts here (zz-arch).
++-- files, the environment and git, and hand texts here (zz-arch). Reuses `./agentenv` for the shared agent-session markers.
++local agentenv = require("./agentenv")
 +
 +export type Hint = { agent: boolean, effort: string? }
 +export type Row = { when: string, event: string, actor: string, detail: string }
 +
 +local provenance = {}
 +
-+-- every event a record may hold; the later layers (c0282, c0283) write rafted, delivered and approved
++-- every event a record may hold; the later layers (c0282) write rafted and delivered
 +provenance.EVENTS = { "approved", "unblocked", "confirmed", "ranked", "rafted", "delivered" }
-+-- what `./zn record` may publish (the other events are written in a pull request, by their own commands)
++-- what `./zn provenance record` may publish (the other events are written in a pull request, by their own commands)
 +provenance.PUBLISHED = { "unblocked", "confirmed", "ranked" }
 +
 +-- lower-case, each run of non-alphanumerics one `-`, trimmed: `grok-4.7` and `Grok 4.7` are both `grok-4-7`
@@ -836,18 +797,11 @@ index 00000000..2c39f71b
 +	return base == "unknown" or liveForm(base)
 +end
 +
-+-- The agent-session hint from an environment (a table of the variables the caller read): a session is an agent's when
-+-- `CLAUDECODE` (Claude Code), `AI_AGENT`, `CURSOR_AGENT` (the `agent` CLI), `GROK_SESSION_ID` (the `grok` CLI) or `ZN_DISPATCH` (a dispatched step) is set and non-empty; its effort is `CLAUDE_EFFORT`.
-+-- One definition for every layer: c0283's refusal of `approve` calls this function.
++-- The agent-session hint from an environment: reuses `z-nile/engine/agentenv.luau` (`agentenv.all()`, every worker
++-- CLI marker in `agentenv.MARKERS` and z-nile's own `agentenv.OWN`), with `effort = env.CLAUDE_EFFORT`.
 +function provenance.hint(env: { [string]: string? }): Hint
-+	local function set(name: string): boolean
-+		local v = env[name]
-+		return v ~= nil and v ~= ""
-+	end
 +	return {
-+		agent = set("CLAUDECODE") or set("AI_AGENT") or set("CURSOR_AGENT") or set("GROK_SESSION_ID") or set(
-+			"ZN_DISPATCH"
-+		),
++		agent = agentenv.firstSet(env, agentenv.all()) ~= nil,
 +		effort = env.CLAUDE_EFFORT,
 +	}
 +end
@@ -1149,10 +1103,10 @@ index 00000000..2c39f71b
 +	return "write", united, nil
 +end
 +
-+-- Whether a merge crosses a compaction: a side whose numbering of items differs from the merge base's (`z-nile/compaction.txt`,
-+-- nil for none) has reused ids, so an id may name another item on the other side. Settling by id would then put a
-+-- record, or a row, into the wrong item. Stops when a side compacted and the other side changed a record (so when both
-+-- compacted, possibly differently, any changed record stops it). Returns the reason to stop, or nil.
++-- Whether a merge crosses a compaction: a side whose numbering of items differs from the merge base's
++-- (`.trackers/compaction.txt`, nil for none) has reused ids, so an id may name another item on the other side. Settling
++-- by id would then put a record, or a row, into the wrong item. Stops when a side compacted and the other side changed a
++-- record (so when both compacted, possibly differently, any changed record stops it). Returns the reason to stop, or nil.
 +function provenance.compactionProblem(
 +	baseMap: string?,
 +	oursMap: string?,
@@ -1205,10 +1159,10 @@ index 00000000..2c39f71b
 +
 +return provenance
 diff --git a/z-nile/engine/publish.luau b/z-nile/engine/publish.luau
-index e4f7b26b..ce7b1cc1 100644
+index 76fefa89d..93c2182a0 100644
 --- a/z-nile/engine/publish.luau
 +++ b/z-nile/engine/publish.luau
-@@ -7,6 +7,7 @@ local ledger = require("./ledger")
+@@ -8,6 +8,7 @@ local ledger = require("./ledger")
  local pathsLib = require("./paths")
  local process = require("@lune/process")
  local projects = require("./projects")
@@ -1216,21 +1170,19 @@ index e4f7b26b..ce7b1cc1 100644
  local task = require("@lune/task")
  
  local publish = {}
-@@ -115,8 +116,11 @@ function publish.allowed(path: string, roots: { string }, counter: string?): boo
+@@ -131,9 +132,10 @@ function publish.allowed(path: string, roots: { string }, counter: string?): boo
  	if string.find(rel, "/", 1, true) then
  		return false
  	end
 -	-- an issue's spend.md is published append-only; a raft's summary stays on its branch
--	return rel == `{id}.md` or rel == "check.sh" or (isIssue(id) and rel == "spend.md")
-+	-- an issue's spend.md and an item's provenance.md are published append-only; a raft's summary stays on its branch
-+	return rel == `{id}.md`
-+		or rel == "check.sh"
++	-- an issue's spend.md/approval.md and an item's provenance.md are published; a raft's spend stays on its branch
+ 	return rel == `{id}.md`
+ 		or rel == "check.sh"
 +		or rel == "provenance.md"
-+		or (isIssue(id) and rel == "spend.md")
+ 		or (isIssue(id) and (rel == "spend.md" or rel == "approval.md"))
  end
  
- -- The directory of an item file: `path` without its `/<rel>`.
-@@ -444,6 +448,31 @@ function publish.commit(cwd: string, build: Build, message: string | () -> strin
+@@ -902,6 +904,31 @@ function publish.commit(
  			if string.find(c.content, "\r", 1, true) then
  				return fail(`{c.path}: carriage returns are not allowed in a published change`)
  			end
@@ -1259,14 +1211,118 @@ index e4f7b26b..ce7b1cc1 100644
 +				end
 +				continue
 +			end
- 			if string.sub(c.path, -9) == "/spend.md" then
- 				-- moves (c.from) already continued: a ready/stop carries the file byte for byte
- 				local id = string.match(c.path, "/([fdc]%d%d%d%d)/spend%.md$")
+ 			if string.sub(c.path, -12) == "/approval.md" then
+ 				-- an approval is not a status document. ready and work next read it from origin/main, so
+ 				-- `./zn approve --publish` may add it or replace it. The caller checks the contract.
+diff --git a/z-nile/engine/restackcmd.luau b/z-nile/engine/restackcmd.luau
+index 2e4fda30f..33104d8f4 100644
+--- a/z-nile/engine/restackcmd.luau
++++ b/z-nile/engine/restackcmd.luau
+@@ -8,6 +8,7 @@
+ -- `--abort` and the lease need. The decisions are restackplan's; the git calls are here.
+ local fs = require("@lune/fs")
+ local layergit = require("./layergit")
++local mergerecords = require("./mergerecords")
+ local process = require("@lune/process")
+ local restackplan = require("./restackplan")
+ local sh = require("../lib/sh")
+@@ -125,7 +126,13 @@ local function upstreamOf(layer: stack.Layer, raftId: string, tip: string, onto:
+ end
+ 
+ -- Stops the run on a content conflict: the rebase stays, the marker says where, the exit code is 3.
+-local function stopOnConflict(raft: string, layer: string, own: number, state: restackplan.State): never
++local function stopOnConflict(
++	raft: string,
++	layer: string,
++	own: number,
++	state: restackplan.State,
++	note: string?
++): never
+ 	local files = unmergedFiles()
+ 	state.conflict = layer
+ 	state.red = ""
+@@ -134,9 +141,34 @@ local function stopOnConflict(raft: string, layer: string, own: number, state: r
+ 	state.files = files
+ 	writeState(state)
+ 	stdio.ewrite(restackplan.conflictMessage(raft, layer, files, restackplan.published(state)) .. "\n")
++	if note and note ~= "" then
++		stdio.ewrite(note .. "\n")
++	end
+ 	return process.exit(CONFLICT_EXIT)
+ end
+ 
++-- c0263: a rebase stop whose conflicts are all item records is settled by item id (the union of sync and land),
++-- then the rebase continues; any other conflict, or a record that cannot be united, stops here with the reason so
++-- `stopOnConflict` leaves the rebase in progress (d0434).
++local function settleRebase(
++	went: { ok: boolean, stdout: string, stderr: string }
++): ({ ok: boolean, stdout: string, stderr: string }, string)
++	local stoppedWhy = ""
++	while not went.ok and rebaseOn() do
++		local settled, reason = mergerecords.settleRebaseStop()
++		if not settled then
++			stoppedWhy = reason
++			break
++		end
++		went = process.exec(
++			"git",
++			{ "-c", "core.editor=true", "-c", "rerere.enabled=false", "rebase", "--continue" },
++			{ env = { GIT_EDITOR = "true" } }
++		)
++	end
++	return went, stoppedWhy
++end
++
+ -- f0399: the first layer of a raft built on a raft that has landed has its pull request retargeted to main.
+ local function retarget(layer: stack.Layer, wasOn: boolean, basePr: string)
+ 	if not (layer.position == 1 and wasOn and basePr == "main") then
+@@ -296,13 +328,15 @@ local function walkBody(raft: store.Item, deps: Deps, state: restackplan.State,
+ 				bail(`restack stopped at {layer.name}: no common base`)
+ 			end
+ 			ownBefore = count(`{upstream :: string}..{before}`)
+-			local rebasing = sh.run(
+-				"git",
+-				{ "-c", "rerere.enabled=false", "rebase", "--onto", onto, upstream :: string, layer.name }
++			local rebasing, stoppedWhy = settleRebase(
++				sh.run(
++					"git",
++					{ "-c", "rerere.enabled=false", "rebase", "--onto", onto, upstream :: string, layer.name }
++				)
+ 			)
+ 			if not rebasing.ok then
+ 				if rebaseOn() then
+-					stopOnConflict(raft.id, layer.name, ownBefore, state)
++					stopOnConflict(raft.id, layer.name, ownBefore, state, stoppedWhy)
+ 				end
+ 				bail(`restack stopped at {layer.name}: the rebase failed\n{rebasing.stderr}`)
+ 			end
+@@ -512,14 +546,16 @@ local function continueRun(raft: store.Item, deps: Deps)
+ 		if #unmerged > 0 or #marked > 0 then
+ 			deps.fail(restackplan.unresolvedMessage(raft.id, unmerged, marked))
+ 		end
+-		local went = process.exec(
+-			"git",
+-			{ "-c", "core.editor=true", "-c", "rerere.enabled=false", "rebase", "--continue" },
+-			{ env = { GIT_EDITOR = "true" } }
++		local went, stoppedWhy = settleRebase(
++			process.exec(
++				"git",
++				{ "-c", "core.editor=true", "-c", "rerere.enabled=false", "rebase", "--continue" },
++				{ env = { GIT_EDITOR = "true" } }
++			)
+ 		)
+ 		if not went.ok then
+ 			if rebaseOn() then
+-				stopOnConflict(raft.id, st.conflict, st.own, st)
++				stopOnConflict(raft.id, st.conflict, st.own, st, stoppedWhy)
+ 			end
+ 			deps.fail(`restack of {raft.id} could not continue the rebase:\n{went.stderr}{went.stdout}`)
+ 		end
 diff --git a/z-nile/engine/trail.luau b/z-nile/engine/trail.luau
-index 9634e790..bc8b2a55 100644
+index ceca94536..b33527a7d 100644
 --- a/z-nile/engine/trail.luau
 +++ b/z-nile/engine/trail.luau
-@@ -54,7 +54,13 @@ function trail.isDoc(name: string): boolean
+@@ -57,7 +57,13 @@ function trail.isDoc(name: string): boolean
  	if string.sub(name, -3) ~= ".md" or string.find(name, "/", 1, true) then
  		return false
  	end
@@ -1282,42 +1338,42 @@ index 9634e790..bc8b2a55 100644
  	end
  	for _, pattern in
 diff --git a/z-nile/skills/zz-rules/SKILL.md b/z-nile/skills/zz-rules/SKILL.md
-index a165de1a..cee54b31 100644
+index 9977e48a6..212f72888 100644
 --- a/z-nile/skills/zz-rules/SKILL.md
 +++ b/z-nile/skills/zz-rules/SKILL.md
-@@ -35,6 +35,7 @@ Each item is a directory named by its ID:
- <ID>/trace.md                                     the final review's idea=design=test=code trace table, on the raft
+@@ -38,6 +38,7 @@ Each item is a directory named by its ID:
  <ID>/results.txt                                  green specs and case names recorded by `./zn finish`, on the issue
+ <ID>/stream-review-<issue>-NNN.md, focused-review-NNN.md   an old stream review (raft, history only, never written) and a focused review (the issue's in prep, the raft's in execution): harvested like a round, never a round
  <ID>/spend.md           written by `./zn commit` and `./zn spend`; never edit by hand
 +<ID>/provenance.md      who decided what: append-only rows, written by `./zn provenance record` and the commands that make an event (c0263); never edit a row
  ```
  
  - **Skills**: z-nile's skills live in `z-nile/skills/<name>/SKILL.md`, a project's own in `<project>/skills/<name>/SKILL.md` (its name in `z-nile/projects.toml`: `pickman/skills/`). The harnesses find them through `.claude/skills/<name>`, a committed relative link to the real folder (`../../z-nile/skills/<name>`), which `./zn skills` writes and `./zn skills --check` (in the gate) checks: one link per skill, nothing else in `.claude/skills/`. Names are unique across the repository and equal the `name:` in the skill's frontmatter. A project's skill may name one other skill in `extends:`, the skill whose rules it defers to (`snake-arch` extends `pickman-arch`): a raft's prompt inlines it after the project's own skills, and `./zn skills` refuses a name that is no other skill. The `z-` (pipeline) and `zz-` (called from inside a step) prefixes are z-nile's alone: a project's skill is named `<project>-…`, and `./zn skills` refuses any other. Git can't add a path through a link, so every tool, spec, Touched path and edit uses the real folder, never `.claude/skills/<name>/…`.
-@@ -115,7 +116,7 @@ The agent that delivered the change merges its own PR once the evidence is in. D
- 1. **For a raft**, `./zn done` succeeded: the one code review is answered and the raft's `check.sh` passed. The PR is ready, not draft, and has no unresolved `BLOCKED:` comment. The review is already on the PR as a comment (zz-execute Phase 4). A refuted finding, a high finding that was not fixed, or a failed Judged criterion stays open until the raft document's `## Open to the human` records `Ruled (user, YYYY-MM-DD):` for it; `./zn done` refuses before that. A medium or low finding that is fixed, or deferred to a backlog issue, does not block (zz-execute Phase 4 step 6).
- 2. The gate depends on what the pull request changes. A pull request that changes only tooling (no path under a game home — `pickman`, `arcade`, `portal`, `snake`, `invaders`, `asteroids` — outside `<home>/.tracker/`) is gated by `z-nile/check.sh --affected` on the branch: no clean clone and no Roblox publish. A pull request that changes a game keeps the clean-clone full gate, run by you, outside this repo. `dir=$(mktemp -d)` only when that directory's parent directories are not a checkout of this repo; if `$TMPDIR` is inside this checkout, stop. Then `git clone --no-hardlinks --no-checkout` of this checkout into `$dir`, `git remote remove origin`, and `git checkout --detach` the exact head. Spawn `z-nile/check.sh --full` there with `PICKMAN_FENCE_REAL_GIT` set to the real repository's git directory appended to whatever the process inherited (`${PICKMAN_FENCE_REAL_GIT:+$PICKMAN_FENCE_REAL_GIT:}` plus `git rev-parse --path-format=absolute --git-common-dir` of this checkout). That is the local full gate. That is the verification. A merge does not read GitHub Actions. `./zn done`'s gate in the raft worktree is the raft's own gate and is not this check. A red full gate here is BLOCKED: zz-execute Phase 6 step 1 says what to post and file.
+@@ -123,7 +124,7 @@ The agent that delivered the change merges its own PR once the evidence is in. D
+ 1. **For a raft**, `./zn done` succeeded: the one review (the final review) is answered and the raft's `check.sh` passed. The PR is ready, not draft, and has no unresolved `BLOCKED:` comment. The review is already on the PR as a comment (zz-execute Phase 4). A refuted finding, a high finding that was not fixed, or a failed Judged criterion stays open until the raft document's `## Open to the human` records `Ruled (user, YYYY-MM-DD):` for it; `./zn done` refuses before that. A medium or low finding that is fixed, or deferred to a backlog issue, does not block (zz-execute Phase 4 step 6).
+ 2. The gate depends on what the pull request changes. A pull request that changes only tooling (no path under a game home — `pickman`, `arcade`, `portal`, `snake`, `invaders`, `asteroids`) is gated by `z-nile/check.sh --affected` on the branch: no clean clone and no Roblox publish. A pull request that changes a game keeps the clean-clone full gate, run by you, outside this repo. `dir=$(mktemp -d)` only when that directory's parent directories are not a checkout of this repo; if `$TMPDIR` is inside this checkout, stop. Then `git clone --no-hardlinks --no-checkout` of this checkout into `$dir`, `git remote remove origin`, and `git checkout --detach` the exact head. Spawn `z-nile/check.sh --full` there with `PICKMAN_FENCE_REAL_GIT` set to the real repository's git directory appended to whatever the process inherited (`${PICKMAN_FENCE_REAL_GIT:+$PICKMAN_FENCE_REAL_GIT:}` plus `git rev-parse --path-format=absolute --git-common-dir` of this checkout). That is the local full gate. That is the verification. A merge does not read GitHub Actions. `./zn done`'s gate in the raft worktree is the raft's own gate and is not this check. A red full gate here is BLOCKED: zz-execute Phase 6 step 1 says what to post and file.
  3. When the pull request changes a game: In `$dir/pickman`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes. Run it as `../zn run --time 1800 -- lune run scripts/cicd` from `$dir/pickman`, where the clone's `zn` is `../zn` (a bare `lune run` of it is refused by the PreToolUse hook: it runs the minutes-long runtime suites). It reads `~/.config/pickman/cicd.toml`, reserves the CICD places, publishes them, and runs both runtime suites. A missing file, a lease held by someone else, a publish failure, or a runtime failure stops the merge. This command is not part of `z-nile/check.sh --full`. A tooling pull request does not run it.
--4. `gh pr view <pr> --json mergeable,mergeStateStatus` shows `MERGEABLE` and `CLEAN` (`UNKNOWN` is GitHub still computing it right after `done`: re-poll for up to a minute before deciding); any other state (`BEHIND`, `BLOCKED`, `UNSTABLE`, `DIRTY`) is not mergeable. `done` is preceded by a merge of `origin/main` (zz-execute Phase 5), so this should hold. If `main` moved since, and the merge is a clean one, merge `origin/main` in with plain `git` (`./zn commit` needs an active raft, and `done` has moved it). A re-run is required only when `git diff --name-only <the main you gated> <the main you merged>` names a path that selects a spec for this pull request (`lune run z-nile/affected --` those paths). Commits that touch only tracker documents (a project root, or `z-nile/next`) select none and need no re-run. When a re-run is required, a tooling pull request reruns `z-nile/check.sh --affected` on the branch, and a game pull request must rerun `z-nile/check.sh --full` in that clone and `lune run scripts/cicd` (wrapped as in step 3); then push, and repeat this step. If it conflicts, or it needs anything beyond renumbering colliding IDs (`renumber` per Conflicts), post `BLOCKED:` and stop: a finished PR gets no unreviewed code changes.
-+4. `gh pr view <pr> --json mergeable,mergeStateStatus` shows `MERGEABLE` and `CLEAN` (`UNKNOWN` is GitHub still computing it right after `done`: re-poll for up to a minute before deciding); any other state (`BEHIND`, `BLOCKED`, `UNSTABLE`, `DIRTY`) is not mergeable. `done` is preceded by a merge of `origin/main` (zz-execute Phase 5), so this should hold. If `main` moved since, and the merge is a clean one, merge `origin/main` in with `./zn sync` (`./zn commit` needs an active raft, and `done` has moved it). A re-run is required only when `git diff --name-only <the main you gated> <the main you merged>` names a path that selects a spec for this pull request (`lune run z-nile/affected --` those paths). Commits that touch only tracker documents (a project root, or `z-nile/next`) select none and need no re-run. When a re-run is required, a tooling pull request reruns `z-nile/check.sh --affected` on the branch, and a game pull request must rerun `z-nile/check.sh --full` in that clone and `lune run scripts/cicd` (wrapped as in step 3); then push, and repeat this step. If it conflicts, or it needs anything beyond renumbering colliding IDs (`renumber` per Conflicts), post `BLOCKED:` and stop: a finished PR gets no unreviewed code changes.
+-4. `gh pr view <pr> --json mergeable,mergeStateStatus` shows `MERGEABLE` and `CLEAN` (`UNKNOWN` is GitHub still computing it right after `done`: re-poll for up to a minute before deciding); any other state (`BEHIND`, `BLOCKED`, `UNSTABLE`, `DIRTY`) is not mergeable. `done` is preceded by a merge of `origin/main` (zz-execute Phase 5), so this should hold. If `main` moved since, and the merge is a clean one, merge `origin/main` in with plain `git` (`./zn commit` needs an active raft, and `done` has moved it). A re-run is required only when `git diff --name-only <the main you gated> <the main you merged>` names a path that selects a spec for this pull request (`lune run z-nile/affected --` those paths). Commits that touch only tracker documents (a project root, or `.trackers/next`) select none and need no re-run. When a re-run is required, a tooling pull request reruns `z-nile/check.sh --affected` on the branch, and a game pull request must rerun `z-nile/check.sh --full` in that clone and `lune run scripts/cicd` (wrapped as in step 3); then push, and repeat this step. If it conflicts, or it needs anything beyond renumbering colliding IDs (`renumber` per Conflicts), post `BLOCKED:` and stop: a finished PR gets no unreviewed code changes.
++4. `gh pr view <pr> --json mergeable,mergeStateStatus` shows `MERGEABLE` and `CLEAN` (`UNKNOWN` is GitHub still computing it right after `done`: re-poll for up to a minute before deciding); any other state (`BEHIND`, `BLOCKED`, `UNSTABLE`, `DIRTY`) is not mergeable. `done` is preceded by a merge of `origin/main` (zz-execute Phase 5), so this should hold. If `main` moved since, and the merge is a clean one, merge `origin/main` in with `./zn sync` (`./zn commit` needs an active raft, and `done` has moved it). A re-run is required only when `git diff --name-only <the main you gated> <the main you merged>` names a path that selects a spec for this pull request (`lune run z-nile/affected --` those paths). Commits that touch only tracker documents (a project root, or `.trackers/next`) select none and need no re-run. When a re-run is required, a tooling pull request reruns `z-nile/check.sh --affected` on the branch, and a game pull request must rerun `z-nile/check.sh --full` in that clone and `lune run scripts/cicd` (wrapped as in step 3); then push, and repeat this step. If it conflicts, or it needs anything beyond renumbering colliding IDs (`renumber` per Conflicts), post `BLOCKED:` and stop: a finished PR gets no unreviewed code changes.
  5. The human hasn't said to hold.
  
  Then `gh pr merge <pr> --squash --subject "<raft>: <title> (#<pr>)" --body $'<summary>\n\n<the Co-Authored-By line from your commit instructions>'` (the `$'...'` form makes the newlines real, so the trailer is a trailer). Get the merge sha with `gh pr view <pr> --json mergeCommit -q .mergeCommit.oid`. Then follow Landing a change, step 4. `main` may have no branch protection (R0063 removed the `gate` check), so these conditions are the only gate: you enforce them. The ruleset c0117 §8 describes (a pull request required, updates restricted to the bypass list, the user the only bypass) is the user's to add, and until then the server stops nothing. The conditions are still yours to check, because your credentials are the admin's; a dispatched agent's are not (Dispatch, the agent credential). Never use `--admin`, and never merge on a red or missing gate for what the pull request changes, a red or missing `lune run scripts/cicd` when the pull request changes a game, an unresolved review, or a stop condition. If any condition can't be met, leave the PR as it is, post a `BLOCKED:` comment saying which, and stop.
-@@ -125,6 +126,9 @@ Observed criteria (human Studio playtests) do not block the merge. Put them in t
+@@ -133,6 +134,9 @@ Observed criteria (human Studio playtests) do not block the merge. Put them in t
  ## The PR is the visible record
  The draft PR opened by `start` stays the live log of the raft. Every `./zn commit` pushes. In addition, comment on the PR (`gh pr comment`) when: a review starts (with the sha), a review file lands (verdict and findings by severity), a review is answered (the refute lines), an issue finishes, and on any `BLOCKED:` stop. Never sit on unpushed work, and never leave review files uncommitted. See zz-execute Phase 4.
  
 +## Provenance
-+`provenance.md` (in an issue's or a raft's folder) is the one record of what git cannot tell: a header, the table header and one row per event, `| when | event | actor | detail |`, no row numbers, appended and never edited (`./zn audit` checks it; the file is exactly that grammar and a stray line is an error). The events are `approved`, `unblocked`, `confirmed`, `ranked`, `rafted` and `delivered`. `./zn provenance record <id> unblocked|confirmed|ranked [--actor A] [--detail k=v]` publishes `unblocked`, `confirmed` and `ranked` for a backlog issue or raft (the tickets that make those events call it), `unblocked` only for an active one and nothing for a done one; the other events are written by their own commands in a pull request. The **actor** is `human:<git name>` or `agent:<model> effort <level>`: `--actor`, else `ZN_ACTOR` (the dispatcher sets it), else `agent:unknown effort <CLAUDE_EFFORT>` when `CLAUDECODE`, `AI_AGENT`, `CURSOR_AGENT` (the `agent` CLI), `GROK_SESSION_ID` (the `grok` CLI) or `ZN_DISPATCH` (a dispatched step) is set and non-empty, else the git name. A published append is built from `origin/main`'s file. **Merging.** Two writers (a published row on `main`, a row in your PR) are united by the engine's own merges of `origin/main`: merge with `./zn sync` (the commands that merge for you do the same: `land`, `fold`, `recombine`, `new raft`, every command that publishes, which merges `origin/main` afterwards). `done` merges a stack that sits on main's tip (it refuses an unstacked layer), so that merge never conflicts. `./zn restack` rebases the layers instead of merging and stops on any conflict, a record included: resolve that one by hand in the layer, and let it unite the record, wherever the item's folder moved and however git paired the files: it settles every record either side changed, by the item's id, and puts it beside the item's document. It stops, with nothing left half merged, for a conflict in another file, a record that does not parse, a record both sides changed where a side edited, removed or reordered an old row, an item whose id changed on one side (a `renumber`, or a compaction: run `./zn remap`), a merge that crosses a compaction (a side numbers items differently from the merge base) when a record changed on the other side (run `./zn remap`; on the compaction's own branch, compact again on the current `origin/main`), and an uncommitted change to a record it would have to rewrite (commit or stash it); and it refuses while a merge of a branch `origin/main` does not contain, a cherry-pick, a revert or a rebase is in progress. When it stops on another file, merge by hand: `git merge origin/main`, resolve every conflict except `provenance.md`, `git add` the files, and run `./zn sync` again: it finishes that merge (a merge of `origin/main` or of an older commit of it), merges the newest `origin/main` on top, and unites the records (`origin/main`'s new rows first, then yours, every old row as it was). After a `renumber`, merge that item's record by hand under its new id. `remap` settles the records the same way; when it stops, merge by hand: its merge base is from before the compaction, so `./zn sync` would stop on the compaction, and `remap` refuses a second run.
++`provenance.md` (in an issue's or a raft's folder) is the one record of what git cannot tell: a header, the table header and one row per event, `| when | event | actor | detail |`, no row numbers, appended and never edited (`./zn audit` checks it; the file is exactly that grammar and a stray line is an error). The events are `approved`, `unblocked`, `confirmed`, `ranked`, `rafted` and `delivered`. `./zn provenance record <id> unblocked|confirmed|ranked [--actor A] [--detail k=v]` publishes `unblocked`, `confirmed` and `ranked` for a backlog issue or raft (the tickets that make those events call it), `unblocked` only for an active one and nothing for a done one; the other events are written by their own commands in a pull request. The **actor** is `human:<git name>` or `agent:<model> effort <level>`: `--actor`, else `ZN_ACTOR` (the dispatcher sets it), else `agent:unknown effort <CLAUDE_EFFORT>` when any agent-session marker in `z-nile/engine/agentenv.luau` (`agentenv.all()`, every worker CLI marker in `agentenv.MARKERS` and z-nile's own `agentenv.OWN`) is set and non-empty, else the git name. A published append is built from `origin/main`'s file. **Merging.** Two writers (a published row on `main`, a row in your PR) are united by the engine's own merges of `origin/main`: merge with `./zn sync` (the commands that merge for you do the same: `land`, `fold`, `recombine`, `new raft`, every command that publishes, which merges `origin/main` afterwards). `done` merges a stack that sits on main's tip (it refuses an unstacked layer), so that merge never conflicts. `./zn restack` rebases the layers instead of merging: a rebase conflict confined to item records is settled by item id (also during `--continue`) and the rebase goes on; a conflict in another file or a record that cannot be united leaves the rebase in progress (exit 3) for `--continue` or `--abort` (`d0434`). For merges of `origin/main`, `./zn sync` settles every record either side changed, by the item's id, wherever the item's folder moved and however git paired the files, and puts it beside the item's document. It stops, with nothing left half merged, for a conflict in another file, a record that does not parse, a record both sides changed where a side edited, removed or reordered an old row, an item whose id changed on one side (a `renumber`, or a compaction: run `./zn remap`), a merge that crosses a compaction (a side numbers items differently from the merge base) when a record changed on the other side (run `./zn remap`; on the compaction's own branch, compact again on the current `origin/main`), and an uncommitted change to a record it would have to rewrite (commit or stash it); and it refuses while a merge of a branch `origin/main` does not contain, a cherry-pick, a revert or a rebase is in progress. When it stops on another file, merge by hand: `git merge origin/main`, resolve every conflict except `provenance.md`, `git add` the files, and run `./zn sync` again: it finishes that merge (a merge of `origin/main` or of an older commit of it), merges the newest `origin/main` on top, and unites the records (`origin/main`'s new rows first, then yours, every old row as it was). After a `renumber`, merge that item's record by hand under its new id. `remap` settles the records the same way; when it stops, merge by hand: its merge base is from before the compaction, so `./zn sync` would stop on the compaction, and `remap` refuses a second run.
 +
  ## Spend (best effort, automatic)
  Rows are only ever appended. A row has nine columns: when, commit, +lines, -lines, minutes, attribution, phase and tokens, and a tenth, model, once any row of the file records the model that spent its tokens (`--model <id>` on `spend` and `commit`; a file with no such row keeps nine columns, and a row with no model leaves the cell empty). The phase is one of `capture`, `prep`, `design-review`, `build`, `code-review` or `deliver`.
- - `capture`: `./zn spend <issue> --phase capture` on the capture branch before `./zn land`, so the row is in the tree land pushes. No lines. The command commits on the branch and pushes nothing.
-@@ -192,7 +196,7 @@ Tracker state is shared the moment it changes, not when a PR merges, so parallel
- - **Statuses** (`status:` in an item's frontmatter): `new -> preparing -> prepared -> active -> done`. `design:` (draft, reviewed, ready) stays the design review's field. A missing `status:` is derived: `done/` is done, `active/` is active, `design: ready` is prepared, a draft item in a raft (or a draft raft) is preparing, anything else is new. `./zn status` lists them from `origin/main`; `status <id>` prints one; `status <id> <to>` moves one, checked against `origin/main`. `done` is only ever set by `./zn done`, and only `ready` (or the legacy `start` of a backlog raft) claims `active`, and `stop` gives a readied raft back.
+ - `capture`: written by the commands (c0466) during `./zn land`, so the row is in the tree land pushes. No lines.
+@@ -208,7 +212,7 @@ Tracker state is shared the moment it changes, not when a PR merges, so parallel
+ - **Statuses** (`status:` in an item's frontmatter): `new -> preparing -> prepared -> active -> done`. And `closed` (won't do), set only by `./zn close` from `new` or a raftless `prepared`, is final: nothing moves a closed issue. `design:` (draft, reviewed, ready) stays the design review's field. A missing `status:` is derived: `done/` is done, `active/` is active, `design: ready` is prepared, a draft item in a raft (or a draft raft) is preparing, anything else is new. `./zn status` lists them from `origin/main`; `status <id>` prints one; `status <id> <to>` moves one, checked against `origin/main`. `done` is only ever set by `./zn done`, and only `ready` (or the legacy `start` of a backlog raft) claims `active`, and `stop` gives a readied raft back.
  - **Every write is stamped**: the stored value is `<state>-<three words>` (for example `preparing-quiet-copper-falcon`) and each write uses fresh words, so two terminals making the same move conflict in git instead of merging silently.
- - **Published or carried.** These moves are pushed straight to `origin/main` as a tiny commit: `new issue` (the stub, `--desc "<line>"` is its Problem), `new raft` (claims the raft, and its members when they are `new`), `fold` and `recombine` (claim their rafts), `release`, `status <id> preparing|new`, `status <id> prepared` back from `active`, and the claim made by `ready` (or by a legacy `start`). An emergent `new issue --raft <R-id>` and `renumber <id>` without `<new>` push a counter-only commit (the raised `z-nile/next`) and then work locally. The move to `prepared` is **carried by the prep PR**: it only edits the local documents.
--- **The direct-push exception.** Everything else lands by pull request. A published change is a tracker-only commit: only `<root>/(issues|rafts)/<ID>/<ID>.md` and `check.sh`, under a root that `origin/main`'s `z-nile/projects.toml` lists (never the working tree's), a `check.sh` only when it is created, an existing document only in its `status:` line (what `status`, `new raft` and `start` publish), and `z-nile/next`, whose counters may only go up. An issue's `spend.md` is not pushed by `./zn spend`: the command commits the appended row on the current branch, and the row reaches main with that branch. `publish.commit` still accepts an appended `spend.md` when a tracker commit carries one (a directory move keeps it byte for byte). The one other kind is a whole-directory move by `ready` or `stop`: every file of an item directory moves between the backlog and `active/` of its own root (never `done/`, never to another root), byte for byte, except the document's `status:` line and the item paths in `check.sh`, which `paths.rewrite` changes to the new directory; publish recomputes both and refuses anything else. `./zn land` also pushes a capture's edits to draft backlog issue documents (their sections, `title` and `depends_on`; design stays draft, every other frontmatter line unchanged) after the static stages (`z-nile/check.sh --static`). Designs, reviews, code and acceptance specs never ride it. A commit that skips the deploy for the many tiny pushes is intended: `deploy.yml` ignores every project root (`<root>/**`: `pickman/.tracker/**`, `z-nile/.tracker/**` and the rest, in registry order) and `z-nile/next` on `push`. Adding a project needs its registry entry and its root in that `deploy.yml` list. A project with code also needs its home (z-nile/README.md, A project's home), which the gate checks for every project.
-+- **The direct-push exception.** Everything else lands by pull request. A published change is a tracker-only commit: only `<root>/(issues|rafts)/<ID>/<ID>.md` and `check.sh`, under a root that `origin/main`'s `z-nile/projects.toml` lists (never the working tree's), a `check.sh` only when it is created, an existing document only in its `status:` line (what `status`, `new raft` and `start` publish), an item's `provenance.md`, rows appended only and of the published events (`./zn provenance record`), and `z-nile/next`, whose counters may only go up. An issue's `spend.md` is not pushed by `./zn spend`: the command commits the appended row on the current branch, and the row reaches main with that branch. `publish.commit` still accepts an appended `spend.md` when a tracker commit carries one (a directory move keeps it byte for byte). The one other kind is a whole-directory move by `ready` or `stop`: every file of an item directory moves between the backlog and `active/` of its own root (never `done/`, never to another root), byte for byte, except the document's `status:` line and the item paths in `check.sh`, which `paths.rewrite` changes to the new directory; publish recomputes both and refuses anything else. `./zn land` also pushes a capture's edits to draft backlog issue documents (their sections, `title` and `depends_on`; design stays draft, every other frontmatter line unchanged) after the static stages (`z-nile/check.sh --static`). Designs, reviews, code and acceptance specs never ride it. A commit that skips the deploy for the many tiny pushes is intended: `deploy.yml` ignores every project root (`<root>/**`: `pickman/.tracker/**`, `z-nile/.tracker/**` and the rest, in registry order) and `z-nile/next` on `push`. Adding a project needs its registry entry and its root in that `deploy.yml` list. A project with code also needs its home (z-nile/README.md, A project's home), which the gate checks for every project.
+ - **Published or carried.** These moves are pushed straight to `origin/main` as a tiny commit: `new issue` (the stub, `--desc "<line>"` is its Problem, and for a defect `--fixes <id>[,<id>...]` writes its `fixes:` frontmatter: the tickets or rafts it fixes, which `./zn metrics` reads to count only the defects that shipped, f0453), `new raft` (claims the raft, and its members when they are `new`), `fold` and `recombine` (claim their rafts), `release`, `status <id> preparing|new`, `status <id> prepared` back from `active`, `close` (closes an issue as won't do), and the claim made by `ready` (or by a legacy `start`). `close --carry` publishes nothing: its edit is carried by the branch's pull request. An emergent `new issue --raft <R-id>` and `renumber <id>` without `<new>` push a counter-only commit (the raised `.trackers/next`) and then work locally. The move to `prepared` is **carried by the prep PR**: it only edits the local documents.
+-- **The direct-push exception.** Everything else lands by pull request. A published change is a tracker-only commit: only `<root>/(issues|rafts)/<ID>/<ID>.md` and `check.sh`, under a root that `origin/main`'s `z-nile/projects.toml` lists (never the working tree's), a `check.sh` only when it is created, an existing document only in its `status:` line (what `status`, `new raft` and `start` publish), or in its `status:` line and one added `wont_do:` line (what `close` publishes), and never again once closed, and `.trackers/next`, whose counters may only go up. An issue's `spend.md` is not pushed by `./zn spend`: the command commits the appended row on the current branch, and the row reaches main with that branch. `publish.commit` still accepts an appended `spend.md` when a tracker commit carries one (a directory move keeps it byte for byte). The one other kind is a whole-directory move by `ready` or `stop`: every file of an item directory moves between the backlog and `active/` of its own root (never `done/`, never to another root), byte for byte, except the document's `status:` line and the item paths in `check.sh`, which `paths.rewrite` changes to the new directory; publish recomputes both and refuses anything else. The one exception to the first rule, passed only by `ready <issue>` (f0464): the claim commit may also set the moved ticket's empty front-matter `raft:` to the single raft (`single: true`, `light: true` or no `light:` line, `issues: [<that ticket>]`, the same claim stamp, a `check.sh`, a new id, the counter raised) that the same commit adds; publish judges that whole change set, at most one such document per publish, and every other mover (`stop`, `ready <R-id>`, `close`, `release`) still cannot change `raft:`. `./zn land` also pushes a capture's edits to draft backlog issue documents (their sections, `title` and `depends_on`; design stays draft, every other frontmatter line unchanged; never a closed issue's document, and never adding a closed issue to a `depends_on`) after the static stages (`z-nile/check.sh --static`). Designs, reviews, code and acceptance specs never ride it. A commit that skips the deploy for the many tiny pushes is intended: `deploy.yml` ignores every project root (`<root>/**`: `.trackers/pickman/**`, `.trackers/z-nile/**` and the rest, in registry order) and `.trackers/next` on `push`. Adding a project needs its registry entry and its root in that `deploy.yml` list. A project with code also needs its home (z-nile/README.md, A project's home), which the gate checks for every project.
++- **The direct-push exception.** Everything else lands by pull request. A published change is a tracker-only commit: only `<root>/(issues|rafts)/<ID>/<ID>.md` and `check.sh`, under a root that `origin/main`'s `z-nile/projects.toml` lists (never the working tree's), a `check.sh` only when it is created, an existing document only in its `status:` line (what `status`, `new raft` and `start` publish), or in its `status:` line and one added `wont_do:` line (what `close` publishes), and never again once closed, an item's `provenance.md`, rows appended only and of the published events (`./zn provenance record`), and `.trackers/next`, whose counters may only go up. An issue's `spend.md` is not pushed by `./zn spend`: the command commits the appended row on the current branch, and the row reaches main with that branch. `publish.commit` still accepts an appended `spend.md` when a tracker commit carries one (a directory move keeps it byte for byte). The one other kind is a whole-directory move by `ready` or `stop`: every file of an item directory moves between the backlog and `active/` of its own root (never `done/`, never to another root), byte for byte, except the document's `status:` line and the item paths in `check.sh`, which `paths.rewrite` changes to the new directory; publish recomputes both and refuses anything else. The one exception to the first rule, passed only by `ready <issue>` (f0464): the claim commit may also set the moved ticket's empty front-matter `raft:` to the single raft (`single: true`, `light: true` or no `light:` line, `issues: [<that ticket>]`, the same claim stamp, a `check.sh`, a new id, the counter raised) that the same commit adds; publish judges that whole change set, at most one such document per publish, and every other mover (`stop`, `ready <R-id>`, `close`, `release`) still cannot change `raft:`. `./zn land` also pushes a capture's edits to draft backlog issue documents (their sections, `title` and `depends_on`; design stays draft, every other frontmatter line unchanged; never a closed issue's document, and never adding a closed issue to a `depends_on`) after the static stages (`z-nile/check.sh --static`). Designs, reviews, code and acceptance specs never ride it. A commit that skips the deploy for the many tiny pushes is intended: `deploy.yml` ignores every project root (`<root>/**`: `.trackers/pickman/**`, `.trackers/z-nile/**` and the rest, in registry order) and `.trackers/next` on `push`. Adding a project needs its registry entry and its root in that `deploy.yml` list. A project with code also needs its home (z-nile/README.md, A project's home), which the gate checks for every project.
  - **Claims.** z-design claims one issue with `./zn status <id> preparing` and gives it back with `status <id> new`. The old prep's `new raft` over `new` issues still claims them with the raft's stamp, and `./zn status <R-id> preparing` claims an existing draft raft with its unprepared members. A raft move (`status <R-id> preparing|new`) never restamps a member that is `prepared` on `origin/main`, and refuses a member another raft holds there. `ready` (and a legacy `start`) refuses a raft unless it and its members are `prepared` on `origin/main`; the claim is made by `ready`, not `start`.
- - **Rafting** (z-raft). An issue's raft is its own `raft:` line, edited only in the rafting PR: two PRs that raft one issue edit that one line, so the second cannot merge cleanly, and its sync shows the conflict. The published claim (`new raft` over prepared issues, `fold`, `recombine`, `status <R-id> preparing`) stamps the raft only, with a fresh `preparing-…` value; recombine gives its two rafts one value, and that shared stamp is what lets the carried `status <keeper> prepared` take a member whose `raft:` on `origin/main` still names the other raft. The carried move takes a member that is prepared on `origin/main` as it is, refuses one another raft holds there, and takes a `preparing` member only when it carries the raft's own stamp or a claim this checkout made (`status <id> preparing` here); any other `preparing` member is another terminal's live claim and is refused, naming it. z-design's `status <id> preparing` refuses an issue whose `raft:` names a raft on `origin/main` (z-raft takes it out first with `./zn unfold <R-id> <id>`), and `ready` refuses a raft while a member is `preparing`. A raft's `grouped:` line records a hash of each prepared member's design as z-raft grouped it (its document without `status:` and `raft:`, `check.sh`, `acceptance/`, and its design reviews, refutes and `harvest.md`); the carried move and `ready` refuse a member whose design changed on `origin/main` since (a redesign landed inside the rafting window), a member this rafting grouped with no entry, and a raft of several issues whose coherence reviews quote no `Grouped:` record covering the current one. `compact` and `renumber` re-record every entry that matched before they rewrote its ids, and `remap` does the same. `./zn release <R-id>` is the published give-back. An issue whose `raft:` names a retired or missing raft (audit's `dead-raft` error) is cleared by the command the error names for its state: in the backlog, `./zn unfold <R-id> <id>`, which claims nothing (there is no raft to claim) and rides in the rafting PR; in `active/`, `./zn stop <id>` first (main checkout), which gives that one issue back to the backlog as `stop` gives a member back, and `unfold` after it. An active issue with no `raft:` (`raftless-active`) goes back with `./zn stop <id>` too. A conflict on `raft:` or `depends_on:` (they are adjacent lines) after a sync means rerun z-raft for that issue: take `main`'s line and drop the issue from your raft, or take both edits when it was only `depends_on:`.
+ - **Rafting** (z-raft). An issue's raft is its own `raft:` line, edited only in the rafting PR: two PRs that raft one issue edit that one line, so the second cannot merge cleanly, and its sync shows the conflict. The one other writer is `ready <issue>`, which fills an empty `raft:` in its claim commit while adding the ticket's single raft, light or not (f0464). The published claim (`new raft` over prepared issues, `fold`, `recombine`, `status <R-id> preparing`) stamps the raft only, with a fresh `preparing-…` value; recombine gives its two rafts one value, and that shared stamp is what lets the carried `status <keeper> prepared` take a member whose `raft:` on `origin/main` still names the other raft. The carried move takes a member that is prepared on `origin/main` as it is, refuses one another raft holds there, and takes a `preparing` member only when it carries the raft's own stamp or a claim this checkout made (`status <id> preparing` here); any other `preparing` member is another terminal's live claim and is refused, naming it. z-design's `status <id> preparing` refuses an issue whose `raft:` names a raft on `origin/main` (z-raft takes it out first with `./zn unfold <R-id> <id>`), and `ready` refuses a raft while a member is `preparing`. A raft's `grouped:` line records a hash of each prepared member's design as z-raft grouped it (its document without `status:` and `raft:`, `check.sh`, `acceptance/`, and its design reviews, refutes and `harvest.md`); the carried move and `ready` refuse a member whose design changed on `origin/main` since (a redesign landed inside the rafting window), a member this rafting grouped with no entry, and a raft of several issues whose coherence reviews quote no `Grouped:` record covering the current one. `compact` and `renumber` re-record every entry that matched before they rewrote its ids, and `remap` does the same. `./zn release <R-id>` is the published give-back. An issue whose `raft:` names a retired or missing raft (audit's `dead-raft` error) is cleared by the command the error names for its state: in the backlog, `./zn unfold <R-id> <id>`, which claims nothing (there is no raft to claim) and rides in the rafting PR; in `active/`, `./zn stop <id>` first (main checkout), which gives that one issue back to the backlog as `stop` gives a member back, and `unfold` after it. An active issue with no `raft:` (`raftless-active`) goes back with `./zn stop <id>` too. A conflict on `raft:` or `depends_on:` (they are adjacent lines) after a sync means rerun z-raft for that issue: take `main`'s line and drop the issue from your raft, or take both edits when it was only `depends_on:`.
  - **A failed start.** `start` runs every local check before it claims. If a step after the claim fails (branch push, `gh pr create`), the local state is consistent: finish by hand (`git push -u origin <branch>`, `gh pr create --draft`), or give **your own** claim back with `status <R-id> prepared` (a raft started the legacy way, still in the backlog; a readied raft is given back only by `./zn stop <R-id>`). The same terminal can re-run `start` if it died before moving anything (it remembers the claim in `.cache/tracker-claim-<R-id>`); another terminal is refused.

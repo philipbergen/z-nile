@@ -183,6 +183,7 @@ return t.spec("approve: the walkthrough forms", function(it)
 		end
 		publish("designs ready")
 		fs.writeDir(`{f.base}/stubs`)
+		t.assert(fs.isDir(`{f.base}/stubs`), "setup stubs dir")
 	end)
 
 	it(

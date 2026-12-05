@@ -51,6 +51,7 @@ return t.spec("f0424 the spec runner builds the live daemon", function(it)
 		"builds when the binary is missing, leaves a current one alone, rebuilds after a source changes",
 		function()
 			if not hasGo then
+				t.assert(true, "skip: Go not installed (next case covers no-Go)")
 				return -- with no Go there is nothing to build: the next case covers it
 			end
 			local dir = checkout("f0424-runner-build")
@@ -73,6 +74,7 @@ return t.spec("f0424 the spec runner builds the live daemon", function(it)
 		local shadow = `{dir}/shadow`
 		fs.writeDir(shadow)
 		if process.exec("sh", { "-c", "PATH=/usr/bin:/bin command -v go" }).ok then
+			t.assert(true, "skip: system Go in /usr/bin cannot be hidden by PATH")
 			return -- a system Go in /usr/bin cannot be hidden here
 		end
 		local env = { PATH = `{shadow}:/usr/bin:/bin:/usr/sbin:/sbin` }

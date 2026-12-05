@@ -27,6 +27,7 @@ return t.spec("claims.taken", function(it)
 		fs.writeFile(`{repo}/notes.md`, "status: active-outside-tracker-dir\n")
 		fixture.git(repo, { "add", "-A" })
 		fixture.git(repo, { "commit", "-q", "-m", "seed" })
+		t.assert(fs.isFile(`{repo}/tracker/issues/done/c0010/c0010.md`), "setup seeded doc")
 	end)
 
 	it("a stamp on a whole status line under tracker/ is taken, done/ included", function()

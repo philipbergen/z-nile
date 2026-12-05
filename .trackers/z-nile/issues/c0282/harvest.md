@@ -1,14 +1,17 @@
 # Harvest: c0282
-- design-review-001 F1: z-design/siblings-state-files-reach-fixtures, z-design/quote-other-preps-before-promising
-- design-review-001 F2: zz-test/specs-set-host-markers-explicitly
-- design-review-001 F3: zz-arch/merge-gate-checks-what-it-merges
-- design-review-001 F4: zz-test/pin-call-site-arguments
-- design-review-001 F5: zz-arch/refuse-before-the-first-write
-- design-review-001 F6: z-design/prep-choices-marked-and-checked
-- design-review-001 F7: zz-review/lists-paste-their-search
-- design-review-001 F8: z-design/touched-paths-exist
-- design-review-001 F9: one-off: a refusal text named a recovery (rebase) that the engine's own merge does not take; the text and its case now name ./zn sync
-- note the dispatcher's git helper trims stdout, so the rafting gate read a record without its final newline and four refusal cases passed for the wrong reason: zz-arch/one-reader-per-format, zz-test/guard-needs-its-own-case
-- note a record added directly in a member folder turned a clean merge into a file-location stop in c0084/spend-command: z-design/new-files-in-item-folders-run-merge-specs
-- note three helpers added to main.luau failed to load with "Out of local registers": zz-arch/engine-main-local-limit
-- note c0302's fixture rule landed after this re-prep and scans only z-nile/tests, so the sequestered lifecycle spec broke it only at R0099's prototype gate: z-design/new-rules-migrate-existing-work
+- design-review-001 F1 (erred z-design): z-design/siblings-state-files-reach-fixtures, z-design/quote-other-preps-before-promising
+- design-review-001 F2 (erred zz-test): zz-test/specs-set-host-markers-explicitly
+- design-review-001 F3 (erred zz-arch): zz-arch/merge-gate-checks-what-it-merges
+- design-review-001 F4 (erred zz-test): zz-test/pin-call-site-arguments
+- design-review-001 F5 (erred zz-arch): zz-arch/refuse-before-the-first-write
+- design-review-001 F6 (erred z-design): z-design/prep-choices-marked-and-checked
+- design-review-001 F7 (erred zz-review): zz-review/lists-paste-their-search
+- design-review-001 F8 (erred z-design): z-design/touched-paths-exist
+- design-review-001 F9 (erred z-design): one-off: a refusal text named a recovery (rebase) that the engine's own merge does not take; the text and its case now name ./zn sync
+- note the dispatcher's git helper trims stdout, so the rafting gate read a record without its final newline and four refusal cases passed for the wrong reason (erred zz-arch, upstream zz-test): zz-arch/one-reader-per-format, zz-test/guard-needs-its-own-case
+- note a record added directly in a member folder turned a clean merge into a file-location stop in c0084/spend-command (erred z-design): z-design/new-files-in-item-folders-run-merge-specs
+- note three helpers added to main.luau failed to load with "Out of local registers" (erred zz-arch): zz-arch/engine-main-local-limit
+- note c0302's fixture rule landed after this re-prep and scans only z-nile/tests, so the sequestered lifecycle spec broke it only at R0099's prototype gate (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-002 F1 (erred z-design): z-design/rerun-the-sweep-after-each-round
+- design-review-002 F2 (erred z-design): z-design/rerun-the-sweep-after-each-round
+- design-review-002 F3 (erred z-design): one-off: main.luau reached 200 of 200 top-level locals since E9; Interfaces and Implementation step 3 now explicitly move reapLib inside reapRun to free lifecycle's slot

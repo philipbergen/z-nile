@@ -50,6 +50,7 @@ return t.spec("a commit pairs each kept share with its own row", function(it)
 		}
 		f = trackerfix.new("commit-rows-pairing", seed)
 		fixture.git(f.main, { "checkout", "-q", "-b", `{RAFT}/1/{B}` })
+		t.expect(fixture.git(f.main, { "branch", "--show-current" })).toBe(`{RAFT}/1/{B}`)
 	end)
 
 	it(

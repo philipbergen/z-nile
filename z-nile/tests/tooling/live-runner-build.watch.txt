@@ -1,5 +1,7 @@
 .luaurc
 z-nile/.luaurc
+z-nile/check.sh
+z-nile/engine/boundcmd.luau
 z-nile/go/cmd/znlive/main.go
 z-nile/go/go.mod
 z-nile/go/internal/host/host.go
@@ -31,4 +33,7 @@ z-nile/tests/lib/fence.luau
 z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/livebuild.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
+z-nile/tests/vacuous-exempt.txt
+z-nile/vacuous-exempt.luau

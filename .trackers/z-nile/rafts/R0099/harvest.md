@@ -1,19 +1,23 @@
 # Harvest: R0099
-- design-review-001 F1: z-design/every-recorded-row-has-a-path-to-main
-- design-review-001 F2: z-raft/raft-fix-keeps-member-criteria-true, zz-arch/process-exec-stdin-over-128k-deadlocks
-- design-review-001 F3: z-raft/cross-raft-wait-bites-at-the-first-red-layer, z-raft/grouping-cost-checks-every-wait
-- design-review-001 F4: z-raft/rc-pins-the-claims-it-makes
-- design-review-001 F5: z-raft/rc-pins-the-claims-it-makes
-- design-review-001 F6: z-raft/rc-pins-the-claims-it-makes
-- design-review-001 F7: z-raft/merged-text-read-against-captures
-- design-review-001 F8: z-raft/interface-names-every-writer, z-raft/cross-raft-order-written-in-both
-- note the prototype stack's first run (2026-11-13): proto-c0280 is not an ancestor of proto-c0284, so a stack built in the brief's order missed c0280's final tip and its docs case failed; the stale base is in c0284's document: z-raft/run-sequestered-specs-on-all-prototypes-together
-- note c0282's sequestered dispatch.spec called `dispatch vet`, which main removed (#311) after its prep; its re-prep (#342) fixed it: z-design/prove-specs-pass-on-a-prototype
-- design-review-002 F1: z-design/specs-promoted-by-done-do-not-exist-before-it
-- design-review-002 F2: z-design/check-paths-from-the-home
-- design-review-002 F3: z-raft/rc-pins-the-claims-it-makes
-- design-review-002 F4: z-raft/cross-raft-order-written-in-both, z-design/restated-rules-move-together
-- design-review-002 F5: z-design/restated-rules-move-together
-- design-review-003 F1: z-raft/list-every-override-with-layer-and-ref
-- design-review-003 F2: z-design/restated-rules-move-together
-- design-review-003 F3: z-raft/merge-the-other-rafts-finished-stack
+- design-review-001 F1 (erred z-design): z-design/every-recorded-row-has-a-path-to-main
+- design-review-001 F2 (erred z-raft, upstream zz-arch): z-raft/raft-fix-keeps-member-criteria-true, zz-arch/process-exec-stdin-over-128k-deadlocks
+- design-review-001 F3 (erred z-raft): z-raft/cross-raft-wait-bites-at-the-first-red-layer, z-raft/grouping-cost-checks-every-wait
+- design-review-001 F4 (erred z-raft): z-raft/rc-pins-the-claims-it-makes
+- design-review-001 F5 (erred z-raft): z-raft/rc-pins-the-claims-it-makes
+- design-review-001 F6 (erred z-raft): z-raft/rc-pins-the-claims-it-makes
+- design-review-001 F7 (erred z-raft): z-raft/merged-text-read-against-captures
+- design-review-001 F8 (erred z-raft): z-raft/interface-names-every-writer, z-raft/cross-raft-order-written-in-both
+- note the prototype stack's first run (2026-11-13): proto-c0280 is not an ancestor of proto-c0284, so a stack built in the brief's order missed c0280's final tip and its docs case failed; the stale base is in c0284's document (erred z-raft): z-raft/run-sequestered-specs-on-all-prototypes-together
+- note c0282's sequestered dispatch.spec called `dispatch vet`, which main removed (#311) after its prep; its re-prep (#342) fixed it (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- design-review-002 F1 (erred z-design): z-design/specs-promoted-by-done-do-not-exist-before-it
+- design-review-002 F2 (erred z-design): z-design/check-paths-from-the-home
+- design-review-002 F3 (erred z-raft): z-raft/rc-pins-the-claims-it-makes
+- design-review-002 F4 (erred z-raft, upstream z-design): z-raft/cross-raft-order-written-in-both, z-design/restated-rules-move-together
+- design-review-002 F5 (erred z-design): z-design/restated-rules-move-together
+- design-review-003 F1 (erred z-raft): z-raft/list-every-override-with-layer-and-ref
+- design-review-003 F2 (erred z-design): z-design/restated-rules-move-together
+- design-review-003 F3 (erred z-raft): z-raft/merge-the-other-rafts-finished-stack
+- design-review-005 F1 (erred z-raft, upstream z-stop): z-raft/member-handshakes-reach-the-order
+- design-review-005 F2 (erred z-raft, upstream z-design): z-raft/run-sequestered-specs-on-all-prototypes-together
+- design-review-005 F3 (erred z-raft, upstream z-design): z-raft/prototype-stack-holds-final-tips
+- design-review-005 F4 (erred z-raft): z-raft/regroup-carries-earlier-coherence-findings

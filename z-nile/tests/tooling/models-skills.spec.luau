@@ -16,14 +16,10 @@ local function skill(name: string): string
 	return read(`z-nile/skills/{name}/SKILL.md`)
 end
 local function has(text: string, needle: string, where: string)
-	if string.find(text, needle, 1, true) == nil then
-		error(`{where} lacks: {needle}`, 2)
-	end
+	t.assert(string.find(text, needle, 1, true) ~= nil, `{where} lacks: {needle}`)
 end
 local function absent(text: string, needle: string, where: string)
-	if string.find(text, needle, 1, true) ~= nil then
-		error(`{where} still contains: {needle}`, 2)
-	end
+	t.assert(string.find(text, needle, 1, true) == nil, `{where} still contains: {needle}`)
 end
 
 return t.spec("f0421 step 7: the model of an activity is the one ./zn model names", function(it)

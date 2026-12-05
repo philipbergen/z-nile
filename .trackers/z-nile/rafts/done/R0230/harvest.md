@@ -1,0 +1,3 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: preflight leftOut skipped affected guard specs without carrying their green `--out` records into `results.txt`
+- final-review-001 F2 (erred zz-arch, upstream z-design): one-off: `spend.autospendIO` called `costrow.readMeasured` directly instead of `spend.rowsIn`, missing legacy `spend.md` rows
+- final-review-001 F3 (erred zz-test): one-off: the two-member raft fixture asserted the prefixed slice count without checking total `design-review` row count per member

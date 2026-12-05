@@ -173,6 +173,7 @@ return t.spec("f0420 step 3: the publish guard's one exception, the light path's
 		process.exec("git", { "clone", "-q", origin, work })
 		git(work, { "config", "user.name", "t" })
 		git(work, { "config", "user.email", "t@example.invalid" })
+		t.assert(fs.isDir(`{work}/.git`), "setup work clone")
 	end)
 
 	it("without the opt-in the same change set is refused: only status: may change in a move", function()

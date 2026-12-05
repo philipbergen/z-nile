@@ -47,5 +47,6 @@ return t.spec("fixture helper refuses config that points git elsewhere", functio
 
 	it("cleans up", function()
 		fs.removeDir(base)
+		t.assert(not fs.isDir(base), "cleanup base dir")
 	end)
 end)

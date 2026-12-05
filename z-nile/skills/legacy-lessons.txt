@@ -114,7 +114,6 @@ zz-arch/stacked-layer-reads-landing-from-origin
 zz-arch/tripwire-covers-every-interval
 zz-arch/waiting-steps-show-liveness
 zz-arch/widened-publish-rules-pin-their-refusals
-zz-execute/a-builder-runs-every-static-step-and-guard-before-reporting
 zz-execute/a-builders-claim-about-branch-state-is-checked
 zz-execute/a-daemon-validates-the-paths-clients-name
 zz-execute/a-finished-check-is-never-patched-on-a-guess

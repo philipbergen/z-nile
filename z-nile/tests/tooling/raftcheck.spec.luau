@@ -30,9 +30,7 @@ return t.spec("c0117 a new raft's check.sh (R0052 code review 003 F2)", function
 		}
 		for name, text in cases do
 			local why = raftcheck.judge(text, rendered)
-			if why then
-				error(`{name}: {why}`)
-			end
+			t.assert(why == nil, `{name}: {why}`)
 		end
 	end)
 
@@ -64,9 +62,7 @@ return t.spec("c0117 a new raft's check.sh (R0052 code review 003 F2)", function
 			quotedbackquote = head .. '\ncheck "RC1: x" grep -q "a`b`" f\nfinish\n',
 		}
 		for name, text in cases do
-			if raftcheck.judge(text, rendered) == nil then
-				error(`{name}: passed, but must be refused`)
-			end
+			t.assert(raftcheck.judge(text, rendered) ~= nil, `{name}: passed, but must be refused`)
 		end
 	end)
 end)

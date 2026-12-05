@@ -3,6 +3,7 @@
 -- the closed event list, the publish rule's event check, the union of two writers), audit's check and the
 -- documentation. Everything here is text in, text out. (The derivations from git are c0280's, the approval check is
 -- c0283's.)
+local agentenv = require("@znile/engine/agentenv")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local provenance = require("@znile/engine/provenance")
@@ -75,20 +76,16 @@ return t.spec("c0263 the provenance record", function(it)
 		for _, notLive in { "none", "unknown", "human:A (from git)", OPUS .. " (from git)" } do
 			t.expect(provenance.isLive(notLive)).toBe(false)
 		end
-		-- the agent-session hint from an environment: CLAUDECODE, AI_AGENT or ZN_DISPATCH, set and non-empty; the effort
+		-- the agent-session hint reuses z-nile/engine/agentenv.luau (agentenv.all(): every worker CLI marker in
+		-- agentenv.MARKERS and z-nile's agentenv.OWN) with CLAUDE_EFFORT
 		t.expect(provenance.hint({ CLAUDECODE = "1", CLAUDE_EFFORT = "high" }))
 			.toEqual({ agent = true, effort = "high" })
-		t.expect(provenance.hint({ AI_AGENT = "x" }).agent).toBe(true)
-		t.expect(provenance.hint({ ZN_DISPATCH = "1" }).agent).toBe(true)
-		t.expect(provenance.hint({ CURSOR_AGENT = "1" }).agent).toBe(true) -- the `agent` CLI marks its shells so
-		t.expect(provenance.hint({ GROK_SESSION_ID = "s" }).agent).toBe(true) -- the `grok` CLI sets this in its tool shells
-		t.expect(provenance.hint({
-			CLAUDECODE = "",
-			AI_AGENT = "",
-			CURSOR_AGENT = "",
-			GROK_SESSION_ID = "",
-			ZN_DISPATCH = "",
-		}).agent).toBe(false)
+		local allCleared: { [string]: string } = {}
+		for _, marker in agentenv.all() do
+			t.expect(provenance.hint({ [marker] = "1" }).agent).toBe(true)
+			allCleared[marker] = ""
+		end
+		t.expect(provenance.hint(allCleared).agent).toBe(false)
 		t.expect(provenance.hint({}).agent).toBe(false)
 		-- flag, then env, then the session hint, then the git name
 		local none = { agent = false, effort = nil }
@@ -159,7 +156,7 @@ return t.spec("c0263 the provenance record", function(it)
 			}
 		do
 			t.expect((provenance.parse(head .. bad))).toBe(nil)
-			t.expect(#provenance.problems("z-nile/.tracker/issues/c0010/provenance.md", head .. bad)).toBe(1)
+			t.expect(#provenance.problems(".trackers/z-nile/issues/c0010/provenance.md", head .. bad)).toBe(1)
 		end
 		-- the fixed lines refuse too: a missing blank line, a missing separator, a changed table header
 		local row1 = "| 2026-11-08 10:00 | ranked | human:Ann | rank=1 |\n"
@@ -172,7 +169,7 @@ return t.spec("c0263 the provenance record", function(it)
 			}
 		do
 			t.expect((provenance.parse(bad))).toBe(nil)
-			t.expect(#provenance.problems("z-nile/.tracker/issues/c0010/provenance.md", bad)).toBe(1)
+			t.expect(#provenance.problems(".trackers/z-nile/issues/c0010/provenance.md", bad)).toBe(1)
 		end
 		-- an empty detail is a row of its own and round-trips
 		local empty = provenance.record(nil, "c0010", "unblocked", "human:Ann", "", now) :: string
@@ -375,20 +372,20 @@ return t.spec("c0263 the provenance record", function(it)
 
 	it("locate finds an item's record by its id in a listing of one commit", function()
 		local listing = {
-			"pickman/.tracker/issues/c0019/c0019.md",
-			"pickman/.tracker/issues/c0019/provenance.md",
-			"pickman/.tracker/issues/c0190/provenance.md",
-			"pickman/.tracker/issues/active/c0020/provenance.md",
+			".trackers/pickman/issues/c0019/c0019.md",
+			".trackers/pickman/issues/c0019/provenance.md",
+			".trackers/pickman/issues/c0190/provenance.md",
+			".trackers/pickman/issues/active/c0020/provenance.md",
 		}
-		t.expect((provenance.locate(listing, "c0019"))).toBe("pickman/.tracker/issues/c0019/provenance.md")
+		t.expect((provenance.locate(listing, "c0019"))).toBe(".trackers/pickman/issues/c0019/provenance.md")
 		t.expect((provenance.locate(listing, "c0020")))
-			.toBe("pickman/.tracker/issues/active/c0020/provenance.md")
+			.toBe(".trackers/pickman/issues/active/c0020/provenance.md")
 		t.expect((provenance.locate(listing, "c0021"))).toBe(nil)
 		t.expect((provenance.locate({ "c0019/provenance.md" }, "c0019"))).toBe("c0019/provenance.md")
 		-- the same id in two places is not decided here
 		local both = {
-			"pickman/.tracker/issues/c0019/provenance.md",
-			"pickman/.tracker/issues/active/c0019/provenance.md",
+			".trackers/pickman/issues/c0019/provenance.md",
+			".trackers/pickman/issues/active/c0019/provenance.md",
 		}
 		local path, why = provenance.locate(both, "c0019")
 		t.expect(path).toBe(nil)
@@ -404,11 +401,11 @@ return t.spec("c0263 the provenance record", function(it)
 			"design=aaaaaaaaaaaa",
 			"2026-11-08 10:00"
 		) :: string
-		t.expect(provenance.problems("z-nile/.tracker/issues/c0010/provenance.md", good)).toEqual({})
-		t.expect(#provenance.problems("z-nile/.tracker/issues/c0010/provenance.md", "garbage")).toBe(1)
+		t.expect(provenance.problems(".trackers/z-nile/issues/c0010/provenance.md", good)).toEqual({})
+		t.expect(#provenance.problems(".trackers/z-nile/issues/c0010/provenance.md", "garbage")).toBe(1)
 		-- an empty file is not a record (refused, not read as no rows)
 		t.expect((provenance.parse(""))).toBe(nil)
-		t.expect(#provenance.problems("z-nile/.tracker/issues/c0010/provenance.md", "")).toBe(1)
+		t.expect(#provenance.problems(".trackers/z-nile/issues/c0010/provenance.md", "")).toBe(1)
 		-- a raft may have one (c0250 blocks whole rafts); a header that names another id may not
 		local raft = provenance.record(
 			nil,
@@ -418,8 +415,8 @@ return t.spec("c0263 the provenance record", function(it)
 			"block=needs-decision",
 			"2026-11-08 10:00"
 		) :: string
-		t.expect(provenance.problems("z-nile/.tracker/rafts/R0010/provenance.md", raft)).toEqual({})
-		t.expect(#provenance.problems("z-nile/.tracker/issues/c0011/provenance.md", good)).toBe(1)
+		t.expect(provenance.problems(".trackers/z-nile/rafts/R0010/provenance.md", raft)).toEqual({})
+		t.expect(#provenance.problems(".trackers/z-nile/issues/c0011/provenance.md", good)).toBe(1)
 	end)
 
 	it("docs", function()
@@ -438,11 +435,9 @@ return t.spec("c0263 the provenance record", function(it)
 			"./zn provenance record",
 			"ZN_ACTOR",
 			"--actor",
-			"CLAUDECODE",
-			"AI_AGENT",
-			"ZN_DISPATCH",
-			"CURSOR_AGENT",
-			"GROK_SESSION_ID",
+			"agentenv.luau",
+			"--continue",
+			"--abort",
 			"merge by hand",
 			"`remap` settles the records the same way"
 		)

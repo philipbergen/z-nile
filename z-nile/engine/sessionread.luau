@@ -9,6 +9,7 @@
 -- `running` is the session executing this command: Claude's `CLAUDE_CODE_SESSION_ID`, or Kimi's session id when
 -- one is set. The whole file counts (each Claude message id once). The layer's base commit is not the span:
 -- that commit can predate the session, and the project folder holds other sessions.
+local autospend = require("./autospend")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local sessions = require("./sessions")
@@ -164,6 +165,80 @@ function sessionread.agyModel(env: { [string]: string? }): (string?, string?)
 	return model, nil
 end
 
+-- The session variables that name a CLI, the one definition (the spec runner clears them, tests/lib/fence.luau CLI_VARS).
+sessionread.SESSION_VARS = {
+	{ "CLAUDE_CODE_SESSION_ID", "claude" },
+	{ "KIMI_SESSION_ID", "kimi" },
+	{ "GROK_SESSION_ID", "grok" },
+	{ "ANTIGRAVITY_CONVERSATION_ID", "agy" },
+}
+
+-- The CLI: `--cli`, then ZN_CLI, then the session's own variable.
+function sessionread.cliOf(flag: string?, env: { [string]: string? }): (string?, string?)
+	if flag ~= nil and flag ~= "" then
+		return flag, nil
+	end
+	local named = env.ZN_CLI
+	if named ~= nil and named ~= "" then
+		return named, nil
+	end
+	local found: { string } = {}
+	local vars: { string } = {}
+	for _, pair in sessionread.SESSION_VARS do
+		if (env[pair[1]] or "") ~= "" then
+			table.insert(vars, pair[1])
+			table.insert(found, pair[2])
+		end
+	end
+	if #found == 1 then
+		return found[1], nil
+	elseif #found > 1 then
+		local names = if #vars == 2
+			then `{vars[1]} and {vars[2]} are both set`
+			else `{table.concat(vars, ", ", 1, #vars - 1)} and {vars[#vars]} are all set`
+		return nil, `{names} (a CLI started from another's shell): pass --cli <name> or set ZN_CLI`
+	end
+	return nil, nil
+end
+
+-- f0459: whether this command runs in an interactive agy session: the environment names agy and no dispatch step started it.
+function sessionread.agySession(env: { [string]: string? }): boolean
+	return sessionread.cliOf(nil, env) == "agy" and (env.ZN_DISPATCH or "") == ""
+end
+
+-- The variables the command reads: the CLI's, the session's and whether a dispatched step runs it.
+function sessionread.envNow(): { [string]: string? }
+	return {
+		ZN_CLI = process.env.ZN_CLI,
+		ZN_DISPATCH = process.env.ZN_DISPATCH,
+		CLAUDE_CODE_SESSION_ID = process.env.CLAUDE_CODE_SESSION_ID,
+		KIMI_SESSION_ID = process.env.KIMI_SESSION_ID,
+		GROK_SESSION_ID = process.env.GROK_SESSION_ID,
+		ANTIGRAVITY_CONVERSATION_ID = process.env.ANTIGRAVITY_CONVERSATION_ID,
+		ANTIGRAVITY_APP_DATA_DIR = process.env.ANTIGRAVITY_APP_DATA_DIR,
+	}
+end
+
+-- Current token total per Kimi wire file in `cwd` (used for span deltas in automatic spend rows, c0466).
+function sessionread.kimiTotals(cwd: string, env: { [string]: string? }?): { [string]: number }
+	local e: { [string]: string? } = env or (process.env :: any)
+	local h = home()
+	local fromEnv = e.PICKMAN_KIMI_SESSIONS or process.env.PICKMAN_KIMI_SESSIONS
+	local kimiRoot = if fromEnv ~= nil and fromEnv ~= "" then fromEnv else `{h}/.kimi-code/sessions`
+	local out: { [string]: number } = {}
+	for _, path in filesUnder(kimiRoot, "wire.jsonl", 0) do
+		local cwdOf = kimiCwd(path)
+		if cwdOf ~= nil and samePath(cwdOf, cwd) then
+			local body = text(path)
+			local part = if body then sessions.kimi(body) else nil
+			if part and part.tokens ~= nil then
+				out[path] = part.tokens
+			end
+		end
+	end
+	return out
+end
+
 -- The sessions of every CLI in this checkout within the span (`./zn spend`'s reading). `env` is the command's environment
 -- (process.env when nil) and `agy` says the command runs in an interactive agy session (modelcmd.agySession): only then is
 -- its transcript read, for the span's finished model steps (f0459 final-review-001 F1), so a step started from an agy shell
@@ -175,7 +250,9 @@ function sessionread.span(
 	untilIso: string,
 	untilUnix: number,
 	env: { [string]: string? }?,
-	agy: boolean?
+	agy: boolean?,
+	withMark: boolean?,
+	atMark: { [string]: number }?
 ): sessions.Read
 	local e: { [string]: string? } = env or (process.env :: any)
 	local h = home()
@@ -225,7 +302,7 @@ function sessionread.span(
 		end
 	end
 	table.insert(found, { cli = "agent", part = if cursorSaw then cursor else nil })
-	local fromEnv = process.env.PICKMAN_KIMI_SESSIONS
+	local fromEnv = e.PICKMAN_KIMI_SESSIONS or process.env.PICKMAN_KIMI_SESSIONS
 	local kimiRoot = if fromEnv ~= nil and fromEnv ~= "" then fromEnv else `{h}/.kimi-code/sessions`
 	local kimi = blank()
 	local kimiSaw = false
@@ -240,7 +317,19 @@ function sessionread.span(
 			end
 		end
 	end
-	table.insert(found, { cli = "kimi", part = if kimiSaw then kimi else nil })
+	if withMark then
+		if kimiSaw then
+			local d = autospend.delta(atMark, sessionread.kimiTotals(cwd, e))
+			table.insert(found, {
+				cli = "kimi",
+				part = if d ~= nil and d > 0 then { tokens = d } else nil,
+			})
+		else
+			table.insert(found, { cli = "kimi", part = nil })
+		end
+	else
+		table.insert(found, { cli = "kimi", part = if kimiSaw then kimi else nil })
+	end
 	if agy then
 		local path = sessionread.agyPath(e)
 		local body = if path then text(path) else nil

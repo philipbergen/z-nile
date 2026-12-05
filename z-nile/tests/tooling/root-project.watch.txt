@@ -1,5 +1,6 @@
 z-nile/affected.luau
 z-nile/check.sh
+z-nile/engine/boundcmd.luau
 z-nile/engine/light.luau
 z-nile/engine/main.luau
 z-nile/engine/projects.luau
@@ -18,5 +19,9 @@ z-nile/roots.luau
 z-nile/specs.luau
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fence.luau
+z-nile/tests/lib/t.luau
+z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
 z-nile/tests/tooling/repo-fence.spec.luau
+z-nile/tests/vacuous-exempt.txt
+z-nile/vacuous-exempt.luau

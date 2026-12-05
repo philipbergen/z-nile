@@ -117,6 +117,7 @@ return t.spec("c0118 code review 001", function(it)
 				.. "| 1 | 2026-10-19 10:00 | s | 0 | 0 | 2.0 | spend | design-review | 12000000 | opus-x |\n"
 		)
 		write(`{TRACKER}/issues/done/c0011/design-review-001.md`, "# Review 001\n")
+		t.assert(fs.isFile(`{TRACKER}/issues/done/c0011/spend.md`), "setup spend.md")
 	end)
 
 	it(

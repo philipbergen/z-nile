@@ -10,6 +10,7 @@
 --                                               1 or a single file runs in-process). --jobs wins over the environment.
 --   --report-seconds                           -- a worker prints its own seconds before the summary. The
 --                                               coordinator passes it. A spec that starts the runner does not.
+--   --require-assertions                       -- fail any passing case with zero assertions even in a .cache fixture.
 -- Lanes take the files with no recorded duration first, then the recorded ones slowest first (c0154). The durations
 -- file is the contract in tests/lib/schedule.luau: <home>/.cache/spec-durations.tsv. A missing file orders by path.
 -- z-nile/tests/slow.tsv is a committed membership list in the same line grammar, not that hint. Each result prints
@@ -90,7 +91,9 @@ do
 		end
 	end
 	if slowOnly and excludeSlow then
-		stdio.ewrite("usage: lune run tests/run [--jobs N] [--slow | --exclude-slow] [spec files]\n")
+		stdio.ewrite(
+			"usage: lune run tests/run [--jobs N] [--slow | --exclude-slow] [--require-assertions] [spec files]\n"
+		)
 		stdio.ewrite("--slow and --exclude-slow conflict\n")
 		process.exit(2)
 	end
@@ -131,6 +134,8 @@ if process.env.ZN_MEASURED ~= "1" then
 			"3600",
 			"--",
 			"env",
+			"-u",
+			"ZN_VACUOUS_PARENT",
 			"ZN_MEASURED=1",
 			"lune",
 			"run",
@@ -219,7 +224,11 @@ if guard == nil or guard == "" or not fs.isFile(`{guard}/open`) then
 	process.exit(r.code)
 end
 
-local USAGE = "usage: lune run tests/run [--jobs N] [--slow | --exclude-slow] [spec files]"
+local t = require("./lib/t")
+local vacuous = require("./lib/vacuous")
+
+local USAGE =
+	"usage: lune run tests/run [--jobs N] [--slow | --exclude-slow] [--require-assertions] [spec files]"
 
 local function usageError(name: string)
 	stdio.ewrite(`{USAGE}\nbad value for {name}\n`)
@@ -247,6 +256,7 @@ local files: { string } = {}
 local flagJobs: number? = nil
 local slowOnly, excludeSlow = false, false
 local reportSeconds = false
+local requireAssertions = false
 do
 	local args = process.args
 	local i = 1
@@ -264,6 +274,8 @@ do
 			excludeSlow = true
 		elseif arg == "--report-seconds" then
 			reportSeconds = true
+		elseif arg == "--require-assertions" then
+			requireAssertions = true
 		elseif arg ~= "--" then
 			-- accept absolute paths inside the repo (check.sh passes them)
 			if string.sub(arg, 1, #process.cwd) == process.cwd then
@@ -370,34 +382,138 @@ local function recorded(): schedule.Durations
 end
 
 -- Coordinator: `jobs` lanes pull the next file in schedule order and run it as a one-file, one-job runner process.
+local checkActive = false
+local exemptList: { [string]: true }? = nil
+if not requireAssertions and vacuous.inCache(ROOT) then
+	if not reportSeconds then
+		print("assertion check off: fixture under .cache")
+	end
+else
+	local listPath = `{RUNNER_DIR}/vacuous-exempt.txt`
+	local readOk, text = pcall(fs.readFile, listPath)
+	local parsed = if readOk and type(text) == "string" then vacuous.parseExempt(text) else nil
+	if parsed == nil then
+		stdio.ewrite(`tests/run: missing or malformed exempt list {listPath}\n`)
+		process.exit(2)
+		error("unreachable")
+	end
+	local parsedList = parsed :: { [string]: true }
+	local parentId = vacuous.inherited(process.env.ZN_VACUOUS_PARENT, process.env.ZN_MEASURED, parsedList)
+	if parentId ~= nil then
+		local offLine = `assertion check off: started by exempt {parentId}`
+		if requireAssertions then
+			print(offLine)
+		elseif not reportSeconds then
+			stdio.ewrite(offLine .. "\n")
+		end
+	else
+		checkActive = true
+		exemptList = parsedList
+	end
+end
+
+local function workerArgs(specFile: string): { string }
+	local out = { "run", RUNNER_SCRIPT, "--", "--jobs", "1", "--report-seconds" }
+	if requireAssertions then
+		table.insert(out, "--require-assertions")
+	end
+	table.insert(out, specFile)
+	return out
+end
+
+local function runWorker(file: string, part: string?, exemptParent: string?, useLane: boolean): Outcome
+	local started = os.clock()
+	local wargs = workerArgs(file)
+	local command, args = "lune", wargs
+	local lanes = if useLane then process.env.PICKMAN_WORKER_LANES else nil
+	if lanes ~= nil and lanes ~= "" then
+		command = "perl"
+		args = { "-e", fenceLib.WORKER_LANE, lanes, "lune" }
+		for _, a in wargs do
+			table.insert(args, a)
+		end
+	end
+	local env: { [string]: string } = {
+		-- a fixture's ./zn land must not start the net, and a worker does not measure itself
+		PICKMAN_WATCH_NET = "off",
+		ZN_MEASURED = "1",
+	}
+	if part then
+		env.PICKMAN_RESULTS = part
+	end
+	if exemptParent then
+		env.ZN_VACUOUS_PARENT = exemptParent
+	end
+	local ok, r = pcall(process.exec, command, args, { env = env })
+	return {
+		file = file,
+		seconds = os.clock() - started,
+		code = if ok then r.code else -1,
+		stdout = if ok then r.stdout else "",
+		stderr = if ok then r.stderr else tostring(r),
+	}
+end
+
+local function splitOutcome(o: Outcome): (number?, number?, { string })
+	local lines = {}
+	-- the child's own timing, printed before the summary: the parent's clock includes the wait for a shared lane
+	local own: number? = nil
+	for line in string.gmatch(o.stdout, "[^\n]+") do
+		local s = string.match(line, "^seconds (%d+%.%d+)$")
+		if s then
+			own = tonumber(s)
+		else
+			table.insert(lines, line)
+		end
+	end
+	if own ~= nil then
+		o.seconds = own
+	end
+	local last = lines[#lines]
+	local p, f = string.match(last or "", "^(%d+) passed, (%d+) failed, 1 spec files$")
+	if p ~= nil and f ~= nil and not (o.code ~= 0 and tonumber(f) == 0) then
+		table.remove(lines)
+		return tonumber(p), tonumber(f), lines
+	end
+	return nil, nil, lines
+end
+
+local function readWorkerPart(part: string, file: string, code: number, seconds: number): FileResult
+	local got: FileResult? = nil
+	local readOk, text = pcall(fs.readFile, part)
+	if readOk then
+		local decOk, doc = pcall(serde.decode, "json" :: "json", text :: string)
+		if decOk and type(doc) == "table" and type((doc :: any).files) == "table" then
+			local first = (doc :: any).files[1]
+			-- a part names its own file: a spec that overwrote another worker's part cannot speak for it
+			if type(first) == "table" and first.file == file then
+				got = first
+			end
+		end
+		pcall(fs.removeFile, part)
+	end
+	return got
+		or {
+			file = file,
+			loaded = false,
+			cases = {},
+			detail = `FAIL {file}: worker exited with code {code}`,
+			seconds = seconds,
+		}
+end
+
 local function runConcurrently()
 	local outcomes: { Outcome } = {}
 	local passed, failed = 0, 0
 	local function report(o: Outcome)
-		local lines = {}
-		-- the child's own timing, printed before the summary: the parent's clock includes the wait for a shared lane
-		local own: number? = nil
-		for line in string.gmatch(o.stdout, "[^\n]+") do
-			local s = string.match(line, "^seconds (%d+%.%d+)$")
-			if s then
-				own = tonumber(s)
-			else
-				table.insert(lines, line)
-			end
-		end
-		if own ~= nil then
-			o.seconds = own
-		end
-		local last = lines[#lines]
-		local p, f = string.match(last or "", "^(%d+) passed, (%d+) failed, 1 spec files$")
-		if p ~= nil and f ~= nil and not (o.code ~= 0 and tonumber(f) == 0) then
-			passed += tonumber(p) :: number
-			failed += tonumber(f) :: number
-			table.remove(lines)
+		local p, f, lines = splitOutcome(o)
+		if p ~= nil and f ~= nil then
+			passed += p
+			failed += f
 			if #lines > 0 then
 				print(table.concat(lines, "\n"))
 			end
-			print(`{if tonumber(f) == 0 then "PASS" else "FAIL"} {o.file}: {p} passed, {f} failed`)
+			print(`{if f == 0 then "PASS" else "FAIL"} {o.file}: {p} passed, {f} failed`)
 		else
 			failed += 1
 			local all = {}
@@ -422,34 +538,13 @@ local function runConcurrently()
 				local index = queue[nextIndex]
 				nextIndex += 1
 				local file = files[index]
-				local started = os.clock()
 				local part = if resultsFile then `{resultsFile}.{index}` else nil
-				local command, args =
-					"lune", { "run", RUNNER_SCRIPT, "--", "--jobs", "1", "--report-seconds", file }
-				local lanes = process.env.PICKMAN_WORKER_LANES
-				if lanes ~= nil and lanes ~= "" then
-					command = "perl"
-					args = { "-e", fenceLib.WORKER_LANE, lanes, "lune" }
-					for _, a in { "run", RUNNER_SCRIPT, "--", "--jobs", "1", "--report-seconds", file } do
-						table.insert(args, a)
-					end
-				end
-				local env: { [string]: string } = {
-					-- a fixture's ./zn land must not start the net, and a worker does not measure itself
-					PICKMAN_WATCH_NET = "off",
-					ZN_MEASURED = "1",
-				}
-				if part then
-					env.PICKMAN_RESULTS = part
-				end
-				local ok, r = pcall(process.exec, command, args, { env = env })
-				local outcome = {
-					file = file,
-					seconds = os.clock() - started,
-					code = if ok then r.code else -1,
-					stdout = if ok then r.stdout else "",
-					stderr = if ok then r.stderr else tostring(r),
-				}
+				local exemptParent = if checkActive
+						and exemptList ~= nil
+						and vacuous.exempt(exemptList, file)
+					then vacuous.itemOf(file)
+					else nil
+				local outcome = runWorker(file, part, exemptParent, true)
 				outcomes[index] = outcome
 				report(outcome)
 			end
@@ -496,27 +591,7 @@ local function runConcurrently()
 	if resultsFile then
 		local merged: { FileResult } = {}
 		for index, o in outcomes do
-			local part = `{resultsFile}.{index}`
-			local got: FileResult? = nil
-			local readOk, text = pcall(fs.readFile, part)
-			if readOk then
-				local decOk, doc = pcall(serde.decode, "json" :: "json", text :: string)
-				if decOk and type(doc) == "table" and type((doc :: any).files) == "table" then
-					local first = (doc :: any).files[1]
-					-- a part names its own file: a spec that overwrote another worker's part cannot speak for it
-					if type(first) == "table" and first.file == o.file then
-						got = first
-					end
-				end
-				pcall(fs.removeFile, part)
-			end
-			table.insert(merged, got or {
-				file = o.file,
-				loaded = false,
-				cases = {},
-				detail = `FAIL {o.file}: worker exited with code {o.code}`,
-				seconds = o.seconds,
-			})
+			table.insert(merged, readWorkerPart(`{resultsFile}.{index}`, o.file, o.code, o.seconds))
 		end
 		writeResults(resultsFile, merged)
 	end
@@ -541,7 +616,42 @@ end
 
 local passed, failed = 0, 0
 local results: { FileResult } = {}
-for _, file in files do
+local resultsFile = resultsPath()
+for fileIndex, file in files do
+	local fileExempt = exemptList ~= nil and vacuous.exempt(exemptList, file)
+	local fileItem = if fileExempt then vacuous.itemOf(file) else nil
+	if checkActive and fileItem ~= nil then
+		-- Exempt files run in a child worker with ZN_VACUOUS_PARENT in the OS environment so nested runner
+		-- invocations inherit it (Lune's process.env mutations are not inherited by child processes).
+		local part = if resultsFile then `{resultsFile}.exempt-{fileIndex}` else nil
+		local outcome = runWorker(file, part, fileItem, false)
+		local p, f, lines = splitOutcome(outcome)
+		if p ~= nil and f ~= nil then
+			passed += p
+			failed += f
+			if #lines > 0 then
+				print(table.concat(lines, "\n"))
+			end
+		else
+			failed += 1
+			local all = {}
+			for line in string.gmatch(outcome.stdout .. outcome.stderr, "[^\n]+") do
+				table.insert(all, line)
+			end
+			local tail = table.concat(all, "\n", math.max(1, #all - 24), #all)
+			print(
+				`FAIL {file}: worker exited with code {outcome.code}` .. if tail ~= "" then `\n{tail}` else ""
+			)
+			outcome.stderr = ""
+		end
+		if outcome.stderr ~= "" then
+			stdio.ewrite(outcome.stderr)
+		end
+		if part then
+			table.insert(results, readWorkerPart(part, file, outcome.code, outcome.seconds))
+		end
+		continue
+	end
 	-- require paths are relative to this file (z-nile/tests/run.luau); a spec path is relative to the folder the run
 	-- started in (a project's home, c0120)
 	local started = os.clock()
@@ -559,10 +669,15 @@ for _, file in files do
 	end
 	local record: FileResult = { file = file, loaded = true, cases = {}, detail = "", seconds = 0 }
 	for _, case in (spec :: Spec).cases do
+		t.reset()
 		local err: any = nil
 		local cOk = xpcall(case.fn, function(e: any)
 			err = e
 		end)
+		if checkActive and cOk and not fileExempt and t.assertions() == 0 then
+			cOk = false
+			err = vacuous.message(file, case.name)
+		end
 		table.insert(record.cases, { name = case.name, ok = cOk })
 		if cOk then
 			passed += 1
@@ -576,7 +691,6 @@ for _, file in files do
 	record.seconds = os.clock() - started
 	table.insert(results, record)
 end
-local resultsFile = resultsPath()
 if resultsFile then
 	writeResults(resultsFile, results)
 end

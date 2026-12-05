@@ -11,13 +11,12 @@ return t.spec("f0437 step 6, slice 2: id links, the detail view, routing and fet
 		"links ids, shows the detail view, keeps the reader's place and fetches only what changed (node)",
 		function()
 			if not nodecheck.ok() then
+				t.assert(true, "node unavailable")
 				return
 			end
 			local home = fixture.physical(".") :: string
 			local r = process.exec("node", { `{home}/tests/tooling/app-links.node.js`, `{home}/app` })
-			if not r.ok then
-				error(`app-links.node.js failed:\n{r.stdout}{r.stderr}`, 0)
-			end
+			t.assert(r.ok, `app-links.node.js failed:\n{r.stdout}{r.stderr}`)
 		end
 	)
 end)

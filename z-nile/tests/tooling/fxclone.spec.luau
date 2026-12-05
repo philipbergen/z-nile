@@ -52,6 +52,7 @@ end
 return t.spec("c0178 fxclone and the template's failure paths", function(it)
 	it("a destination another process made while the clone ran is left alone", function()
 		if process.os ~= "macos" then
+			t.assert(true, "skip: clonefileat seam is macOS-only")
 			return -- the seam stands for clonefileat, which only macOS calls
 		end
 		fresh(BASE)
@@ -64,6 +65,7 @@ return t.spec("c0178 fxclone and the template's failure paths", function(it)
 
 	it("a clone that failed after making part of its destination removes that part", function()
 		if process.os ~= "macos" then
+			t.assert(true, "skip: clonefileat seam is macOS-only")
 			return
 		end
 		fresh(BASE)
@@ -76,6 +78,7 @@ return t.spec("c0178 fxclone and the template's failure paths", function(it)
 
 	it("ENOTSUP falls back to a copy, and says why", function()
 		if process.os ~= "macos" then
+			t.assert(true, "skip: clonefileat seam is macOS-only")
 			return
 		end
 		fresh(BASE)

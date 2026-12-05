@@ -15,11 +15,11 @@ check "AC2: the model is built from the checkout it is given, not the folder it 
   lune run tests/run -- "$A/board.spec.luau"
 check "AC3: the page build reads the history once: one mainline, people and cuts log, one cat-file --batch and one read of every merge's second parent, for any number of items" \
   lune run tests/run -- "$A/board.spec.luau"
-check "AC4: a provenance.md or an issue spend.md that does not parse is named in problems, shows no provenance, and leaves every other item unchanged" \
+check "AC4: a provenance.md or an issue spend.md or spend.d/*.tsv that does not parse is named in problems, shows no provenance, and leaves every other item unchanged" \
   lune run tests/run -- "$A/board.spec.luau"
 check "AC5: a board with no git of its own carries the stored rows alone, an item with none has no provenance key, a shallow clone shows what who prints, and commits are bucketed by item folder" \
   lune run tests/run -- "$A/board.spec.luau"
-check "AC6: zz-rules and the README name the section, the promoted specs this layer touches stay green and the real tree audits and lessons-checks clean" \
-  bash -c '"$ZN_ROOT/zn" audit && "$ZN_ROOT/zn" lessons --check && lune run tests/run -- "$1" tests/acceptance/c0042/model.spec.luau tests/acceptance/c0042/page.spec.luau tests/acceptance/c0118/model.spec.luau tests/acceptance/c0118/page.spec.luau tests/acceptance/c0118/view.spec.luau tests/acceptance/c0070/board-refresh.spec.luau tests/acceptance/c0115/docs.spec.luau tests/acceptance/c0116/docs.spec.luau tests/tooling/board.spec.luau tests/tooling/board-review.spec.luau' _ "$A/docs.spec.luau"
+check "AC6: zz-rules and the README name the section and flip c0284 to exists, the promoted specs this layer touches stay green and the real tree audits and lessons-checks clean" \
+  bash -c '"$ZN_ROOT/zn" audit && "$ZN_ROOT/zn" lessons --check && lune run tests/run -- "$1" tests/acceptance/c0042/model.spec.luau tests/acceptance/c0042/page.spec.luau tests/acceptance/c0118/model.spec.luau tests/acceptance/c0118/page.spec.luau tests/acceptance/c0118/view.spec.luau tests/acceptance/c0070/board-refresh.spec.luau tests/acceptance/c0115/docs.spec.luau tests/acceptance/c0116/docs.spec.luau tests/acceptance/c0264/intent.spec.luau tests/acceptance/c0264/roadmap-unique.spec.luau tests/tooling/board.spec.luau tests/tooling/board-review.spec.luau' _ "$A/docs.spec.luau"
 
 finish

@@ -30,11 +30,11 @@ local function identity(cwd: string)
 	git(cwd, { "config", "user.email", "t@example.invalid" })
 end
 
-local ISSUE = "pickman/.tracker/issues/c0010"
-local RAFT = "pickman/.tracker/rafts/R0010"
-local ACTIVE = "pickman/.tracker/issues/active/c0020"
-local ACTIVE_RAFT = "pickman/.tracker/rafts/active/R0020"
-local DONE = "pickman/.tracker/issues/done/c0030"
+local ISSUE = ".trackers/pickman/issues/c0010"
+local RAFT = ".trackers/pickman/rafts/R0010"
+local ACTIVE = ".trackers/pickman/issues/active/c0020"
+local ACTIVE_RAFT = ".trackers/pickman/rafts/active/R0020"
+local DONE = ".trackers/pickman/issues/done/c0030"
 local function doc(id: string): string
 	return `---\nid: {id}\ntype: chore\ntitle: {id}\nslug: {id}\nstatus: new-a-b-c\n---\n\n# {id}\n`
 end
@@ -74,6 +74,7 @@ return t.spec("c0263 publish and provenance.md", function(it)
 		git(base, { "clone", "-q", "--bare", `{base}/seed`, origin })
 		git(base, { "clone", "-q", origin, work })
 		identity(work)
+		t.expect(fs.isDir(work)).toBe(true)
 	end)
 
 	it("the file name is allowed in a backlog item's folder and nowhere odd", function()
@@ -81,15 +82,15 @@ return t.spec("c0263 publish and provenance.md", function(it)
 			{
 				`{ISSUE}/provenance.md`,
 				`{RAFT}/provenance.md`,
-				"pickman/.tracker/issues/done/c0010/provenance.md",
+				".trackers/pickman/issues/done/c0010/provenance.md",
 			}
 		do
-			t.expect(publish.allowed(ok, { "pickman/.tracker" })).toBe(true)
+			t.expect(publish.allowed(ok, { ".trackers/pickman" })).toBe(true)
 		end
 		for _, bad in
-			{ "pickman/.tracker/provenance.md", `{ISSUE}/sub/provenance.md`, `{ISSUE}/provenance.txt` }
+			{ ".trackers/pickman/provenance.md", `{ISSUE}/sub/provenance.md`, `{ISSUE}/provenance.txt` }
 		do
-			t.expect(publish.allowed(bad, { "pickman/.tracker" })).toBe(false)
+			t.expect(publish.allowed(bad, { ".trackers/pickman" })).toBe(false)
 		end
 	end)
 
@@ -130,7 +131,7 @@ return t.spec("c0263 publish and provenance.md", function(it)
 		-- active/: the item's files change on the raft's branch, but a block is published (c0250): unblocked rows only
 		refused(one("c0020"), `{ACTIVE}/provenance.md`, "active")
 		-- no document beside it
-		refused(one("c0031"), "pickman/.tracker/issues/c0031/provenance.md", "c0031")
+		refused(one("c0031"), ".trackers/pickman/issues/c0031/provenance.md", "c0031")
 		-- an active raft takes unblocked rows only, and a done item none (its record is written in a pull request)
 		refused(header("R0020") .. row("confirmed", "human:Ann", ""), `{ACTIVE_RAFT}/provenance.md`, "active")
 		refused(header("c0030") .. row("unblocked", "human:Ann", ""), `{DONE}/provenance.md`, "done")
