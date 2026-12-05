@@ -2952,17 +2952,30 @@ function cmd.land(_: { string }, opts: { [string]: { string } })
 	end
 	local planned: costrow.Planned? = nil
 	local foldedPaths: { string } = {}
-	local plannedOk, plannedOrErr = pcall(costrow.plan, root, homes, extra, false)
-	if plannedOk then
-		local ready = plannedOrErr :: costrow.Planned
-		planned = ready
-		local wroteOk, wrote = pcall(costrow.writeFiles, ready)
-		if wroteOk and wrote then
-			foldedPaths = wrote
-		else
-			planned = nil
+	local function planSpend()
+		planned = nil
+		foldedPaths = {}
+		local plannedOk, plannedOrErr = pcall(costrow.plan, root, homes, extra, false)
+		if plannedOk then
+			local ready = plannedOrErr :: costrow.Planned
+			planned = ready
+			local wroteOk, wrote = pcall(costrow.writeFiles, ready)
+			if wroteOk and wrote then
+				foldedPaths = wrote
+			else
+				planned = nil
+			end
 		end
 	end
+	local function restoreSpend()
+		if planned then
+			pcall(costrow.restore, planned)
+			pcall(function()
+				sh.git({ "reset", "--quiet" })
+			end)
+		end
+	end
+	planSpend()
 	local function treeNow(): string
 		if #foldedPaths == 0 then
 			return sh.git({ "rev-parse", "HEAD^{tree}" })
@@ -3024,24 +3037,16 @@ function cmd.land(_: { string }, opts: { [string]: { string } })
 		sh.run("git", { "fetch", "--quiet", "origin", "main" })
 		local now = sh.git({ "rev-parse", "--verify", "origin/main^{commit}" })
 		if now == parent then
-			if planned then
-				pcall(costrow.restore, planned)
-				pcall(function()
-					sh.git({ "reset", "--quiet" })
-				end)
-			end
+			restoreSpend()
 			fail(`the push failed (origin/main did not move): {pushed.stderr}{pushed.stdout}`)
 		end
-		-- origin/main moved: merge it and push again. The gate already passed; it is not run again.
+		-- origin/main moved: restore and unstage spend.d files before merging, then re-plan on the merged tree.
+		restoreSpend()
 		take(now)
+		planSpend()
 		parent = now
 	end
-	if planned then
-		pcall(costrow.restore, planned)
-		pcall(function()
-			sh.git({ "reset", "--quiet" })
-		end)
-	end
+	restoreSpend()
 	fail("lost the race to main 3 times: run land again")
 end
 

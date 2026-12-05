@@ -1,0 +1,14 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 16:31	1 spec	0	0	test			8.935	22.930		8.935	tokens,ai
+2026-12-05 16:32	1 spec	0	0	test			8.336	4.970		8.336	tokens,ai
+2026-12-05 16:32	1 spec	0	0	test			7.945	4.950		7.945	tokens,ai
+2026-12-05 16:32	d0509: restore and unstage spend.d files on land retry	173	22	build							tokens,wall,cpu,ai
+2026-12-05 16:32	1 spec	0	0	test			8.325	5.080		8.325	tokens,ai
+2026-12-05 16:32	static	0	0	test			6.536	74.640		6.536	tokens,ai
+2026-12-05 16:32	1 spec	0	0	test			1.419	0.790		1.419	tokens,ai
+2026-12-05 16:32	1 spec	0	0	test			1.428	0.860		1.428	tokens,ai
+2026-12-05 16:32	1 spec	0	0	test			1.423	0.770		1.423	tokens,ai
+2026-12-05 16:33	1 spec	0	0	test			3.460	2.370		3.460	tokens,ai
+2026-12-05 16:33	1 spec	0	0	test			11.776	1.440		11.776	tokens,ai
+2026-12-05 16:39	337 specs	0	0	test			391.870	2445.400		391.870	tokens,ai
+2026-12-05 16:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
