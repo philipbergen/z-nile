@@ -115,7 +115,7 @@ usage: ./zn <command> ...
   commit -m <msg> [--issue <id>]... [--phase build|code-review|deliver] [--model <id>]
                                                 stage all, record spend, commit, push. --time and --tokens are ignored
   spend <id> --phase capture|prep|design-review|deliver [--begin] [--model <id>] [--note <text>]
-                                                mark a stage; the tool writes the measured row. --time and --tokens are ignored
+                                                explicit row for callers (normal stages are written automatically); --time and --tokens are ignored
   record --id <id> --phase <phase> [--report <file>] [--wall <s>] [--cpu <s>] [--ai <s>] [--tokens <n>]
                                                 write one measured row (the tool's own; not for typed numbers)
   dispatch <id> [--dry-run] [--cli <name>]      run the chain on an item from its tracker state (idea, design, bundle,
@@ -1242,6 +1242,7 @@ local cmd = {}
 
 function cmd.new(pos: { string }, opts: { [string]: { string } })
 	refuseInMainCheckout("new")
+	local autospend = require("./autospend")
 	local what = pos[1]
 	if what == "issue" then
 		local prefix, slug = pos[2], pos[3]
@@ -1328,6 +1329,7 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 			if not raftIsActiveHere() then
 				mergeOrigin()
 			end
+			autospend.mark(spend.autospendIO(nil, "filed.log", dispatcherLib.homeAt), chosen)
 			-- started by a host's front door (ZN_ABSOLUTE_PATHS), the caller is not in this checkout: print where the file is
 			print(
 				`{if process.env.ZN_ABSOLUTE_PATHS == "1"
@@ -1360,6 +1362,7 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 		)
 		fs.writeFile(`{dir}/check.sh`, render(`{TEMPLATES}/issue/check.sh`, vars))
 		sh.must("chmod", { "+x", `{dir}/check.sh` })
+		autospend.mark(spend.autospendIO(nil, "filed.log", dispatcherLib.homeAt), id)
 		print(
 			`{if process.env.ZN_ABSOLUTE_PATHS == "1" then string.gsub(process.cwd, "/+$", "") .. "/" else ""}{dir}/{id}.md`
 		)
@@ -1526,6 +1529,7 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 				sh.git({ "add", raftDoc })
 			end
 			sh.git({ "commit", "--quiet", "-m", `tracker: {chosen} members` })
+			autospend.mark(spend.autospendIO(nil, "filed.log", dispatcherLib.homeAt), chosen)
 			print(`{root}/rafts/{chosen}/{chosen}.md`)
 			return
 		end
@@ -1966,6 +1970,7 @@ end
 -- `prepared` is carried by the prep PR and only edits the local documents. A readied item (in active/) is not
 -- moved here: `stop` gives it back.
 function cmd.status(pos: { string })
+	local autospend = require("./autospend")
 	local id, to = pos[1], pos[2]
 	if to then
 		refuseInMainCheckout("status")
@@ -2023,6 +2028,11 @@ function cmd.status(pos: { string })
 		require("./modelcmd").guard(if store.isRaftId(id) then `status-raft-{to}` else `status-{to}`, id)
 	end
 	setStatus(id, to)
+	if to == "preparing" then
+		autospend.mark(spend.autospendIO(nil, "filed.log", dispatcherLib.homeAt), id)
+	elseif to == "prepared" then
+		autospend.row(spend.autospendIO(nil, "filed.log", dispatcherLib.homeAt), id, "prep", "")
+	end
 end
 
 -- c0278: a dependent of `id` is a live item document (backlog or active, not closed) whose depends_on holds `id`.
@@ -2928,9 +2938,20 @@ function cmd.land(_: { string }, opts: { [string]: { string } })
 			end
 		end
 	end
+	local landIds: { string } = {}
+	for id in homes do
+		table.insert(landIds, id)
+	end
+	table.sort(landIds)
+	local autospend = require("./autospend")
+	local extra: { [string]: { ledger.Row } } = {}
+	local landIO = spend.autospendIO(nil, "filed.log", dispatcherLib.homeAt)
+	for _, id in landIds do
+		autospend.row(landIO, id, "capture", "", { into = extra, skipMark = true })
+	end
 	local planned: costrow.Planned? = nil
 	local foldedPaths: { string } = {}
-	local plannedOk, plannedOrErr = pcall(costrow.plan, root, homes, nil, false)
+	local plannedOk, plannedOrErr = pcall(costrow.plan, root, homes, extra, false)
 	if plannedOk then
 		local ready = plannedOrErr :: costrow.Planned
 		planned = ready
@@ -2979,6 +3000,9 @@ function cmd.land(_: { string }, opts: { [string]: { string } })
 		if pushed.ok then
 			if planned then
 				pcall(costrow.writeBuffer, root, planned)
+			end
+			for _, id in landIds do
+				autospend.mark(landIO, id)
 			end
 			sh.git({ "reset", "--hard", "--quiet", sha })
 			sh.run("git", { "fetch", "--quiet", "origin", "main" })
@@ -4396,7 +4420,63 @@ function cmd.finish(pos: { string })
 	watchcmd.capture({ id = id, dest = `{issue.dir}/acceptance` }, paths)
 	local resultsOut = `{issue.dir}/results.txt`
 	sh.writeReplacing(resultsOut, "")
-	if gateLib.doneGate(process.env) == "promoted" then
+	local preflight = require("./preflight")
+	local greenPreflight: { string } = {}
+	local preflightOut: string? = nil
+	if not preflight.skip(gateLib.preflightGate(process.env :: any)) then
+		local tmpBase = string.gsub(process.env.TMPDIR or "", "/+$", "")
+		local scratchOut =
+			sh.must("mktemp", { `{if tmpBase == "" then "/tmp" else tmpBase}/zn-preflight-results.XXXXXX` })
+		preflightOut = scratchOut
+		local preflightFailed = preflight.run(function(step)
+			local stepOk = false
+			sh.lastCode = 0
+			if step.kind == "static" then
+				stepOk = sh.stream("bash", { "z-nile/check.sh", "--static" })
+			elseif step.kind == "watch-check" then
+				stepOk = sh.stream("lune", { "run", "z-nile/watch-check" })
+			elseif step.kind == "zn-help" then
+				local r = sh.run("./zn", { "--help" })
+				sh.lastCode = r.code
+				if not r.ok then
+					stdio.ewrite(r.stderr)
+				end
+				stepOk = r.ok
+			elseif step.kind == "spec" and step.path then
+				local rel = string.gsub(step.path, "^z%-nile/", "")
+				stepOk = sh.stream("lune", {
+					"run",
+					"z-nile/specs",
+					"--",
+					"run",
+					"--project",
+					"z-nile",
+					"--out",
+					scratchOut,
+					"--",
+					rel,
+				})
+			end
+			if not stepOk then
+				stdio.ewrite(
+					preflight.label(
+						step.name,
+						if sh.lastCode == sh.NOT_STARTED then "waiting for the gate queue" else "failed"
+					) .. "\n"
+				)
+				return false
+			end
+			table.insert(greenPreflight, step.name)
+			return true
+		end)
+		if preflightFailed then
+			pcall(fs.removeFile, resultsOut)
+			pcall(fs.removeFile, scratchOut)
+			sh.exitIfNotStarted()
+			fail(`finish: preflight {preflightFailed} failed; not finished`)
+		end
+	end
+	if gateLib.doneGate(process.env :: any) == "promoted" then
 		print("finish: inside a spec run, so the affected specs are skipped")
 	else
 		-- The same path the affected gate uses: one project's home per selection. tests/run from the
@@ -4410,6 +4490,9 @@ function cmd.finish(pos: { string })
 			local listed = sh.run("lune", argv)
 			if not listed.ok then
 				pcall(fs.removeFile, resultsOut)
+				if preflightOut then
+					pcall(fs.removeFile, preflightOut :: string)
+				end
 				fail(`affected failed: {listed.stderr}`)
 			end
 			local specs: { string } = {}
@@ -4418,6 +4501,9 @@ function cmd.finish(pos: { string })
 					table.insert(specs, line)
 				end
 			end
+			local homePrefix = if project.home == "." then nil else project.home .. "/"
+			local remaining, satisfied = preflight.split(specs, greenPreflight, homePrefix)
+			specs = remaining
 			if #specs > 0 then
 				local run = {
 					"run",
@@ -4435,11 +4521,24 @@ function cmd.finish(pos: { string })
 				end
 				if not sh.stream("lune", run) then
 					pcall(fs.removeFile, resultsOut)
+					if preflightOut then
+						pcall(fs.removeFile, preflightOut :: string)
+					end
 					sh.exitIfNotStarted()
 					fail(`{id}: a spec the watch map selects is red`)
 				end
 			end
+			if #satisfied > 0 and preflightOut ~= nil and fs.isFile(preflightOut :: string) then
+				local cur = if fs.isFile(resultsOut) then fs.readFile(resultsOut) else ""
+				sh.writeReplacing(
+					resultsOut,
+					preflight.mergeResults(fs.readFile(preflightOut :: string), cur, satisfied)
+				)
+			end
 		end
+	end
+	if preflightOut then
+		pcall(fs.removeFile, preflightOut :: string)
 	end
 	local saved = sh.git({ "rev-parse", "HEAD" })
 	sh.git({ "reset", "--soft", base })
@@ -7884,6 +7983,10 @@ function cmd.spend(pos: { string }, opts: { [string]: { string } })
 	if opts["--note"] and opts["--note"][1] ~= "" then
 		note = opts["--note"][1]
 	end
+	if store.isRaftId(id) and phase == "design-review" then
+		local autospend = require("./autospend")
+		note = autospend.raftSubject(id, note)
+	end
 	local targets: { store.Item } = {}
 	local raftItem: store.Item? = nil
 	if store.isRaftId(id) then
@@ -9538,7 +9641,10 @@ end
 
 -- f0421: the model an activity runs on, in one line (engine/modelcmd.luau; no local here either)
 cmd.model = function(pos: { string }, opts: { [string]: { string } })
-	require("./modelcmd").run(pos, opts)
+	local mainWhy = if hasOrigin() and inMainCheckout()
+		then "spend: not recorded (main checkout: run it in the item's worktree)"
+		else nil
+	require("./modelcmd").run(pos, opts, spend.autospendIO(mainWhy, "filed.log", dispatcherLib.homeAt))
 end
 
 -- f0475, c0494: fast read-only host/parity diagnostics and live CLI model preflight (engine/doctor.luau; no local here either)
@@ -9772,7 +9878,7 @@ local name = args[1]
 local handler = name and (cmd :: any)[name]
 if not handler then
 	print(USAGE)
-	process.exit(if name then 1 else 0)
+	process.exit(if name and name ~= "--help" and name ~= "-h" then 1 else 0)
 end
 -- Every command that can change a repository checks first that git's root is the checkout the tracker
 -- lives in, whatever PICKMAN_PUBLISH says. Only commands that read the tracker run in `.git`-less

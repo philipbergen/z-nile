@@ -1,0 +1,227 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-04 12:24	1 run	0	0	other			3.267	2.980			tokens,ai
+2026-12-04 12:38	1 spec	0	0	test			35.422	41.560		35.422	tokens,ai
+2026-12-04 12:38	1 spec	0	0	test			1.036	0.680		1.036	tokens,ai
+2026-12-04 12:38	1 spec	0	0	test			1.029	0.660		1.029	tokens,ai
+2026-12-04 12:38	1 spec	0	0	test			1.033	0.660		1.033	tokens,ai
+2026-12-04 12:39	1 spec	0	0	test			1.245	0.690		1.245	tokens,ai
+2026-12-04 12:39	1 spec	0	0	test			1.239	0.670		1.239	tokens,ai
+2026-12-04 12:39	1 spec	0	0	test			1.232	0.680		1.232	tokens,ai
+2026-12-04 12:55	1 spec	0	0	test			1.236	0.690		1.236	tokens,ai
+2026-12-04 12:57	1 spec	0	0	test			1.244	0.690		1.244	tokens,ai
+2026-12-04 13:03	1 spec	0	0	test			1.234	0.670		1.234	tokens,ai
+2026-12-04 13:08	1 spec	0	0	test			1.229	0.710		1.229	tokens,ai
+2026-12-04 13:08	1 spec	0	0	test			1.236	0.710		1.236	tokens,ai
+2026-12-04 13:08	1 spec	0	0	test			1.223	0.690		1.223	tokens,ai
+2026-12-04 13:09	1 spec	0	0	test			1.019	0.660		1.019	tokens,ai
+2026-12-04 13:09	1 spec	0	0	test			1.229	0.670		1.229	tokens,ai
+2026-12-04 13:10	8 specs	0	0	test			36.846	54.960		36.846	tokens,ai
+2026-12-04 13:16	1 spec	0	0	test			38.304	28.970		38.304	tokens,ai
+2026-12-04 13:16	1 spec	0	0	test			1.246	0.680		1.246	tokens,ai
+2026-12-04 13:17	1 spec	0	0	test			1.438	0.750		1.438	tokens,ai
+2026-12-04 13:17	1 spec	0	0	test			1.033	0.670		1.033	tokens,ai
+2026-12-04 13:18	1 spec	0	0	test			1.239	0.670		1.239	tokens,ai
+2026-12-04 13:18	1 spec	0	0	test			1.254	0.690		1.254	tokens,ai
+2026-12-04 13:19	1 spec	0	0	test			1.219	0.710		1.219	tokens,ai
+2026-12-04 12:27	1 run	0	0	other			0.206	0.010			tokens,ai
+2026-12-04 13:19	c0466: automate spend and preflight hooks	1810	94	build							tokens,wall,cpu,ai
+2026-12-04 13:25	1 spec	0	0	test			1.225	0.680		1.225	tokens,ai
+2026-12-04 13:25	1 spec	0	0	test			1.233	0.700		1.233	tokens,ai
+2026-12-04 13:25	1 spec	0	0	test			1.228	0.680		1.228	tokens,ai
+2026-12-04 13:25	1 spec	0	0	test			1.233	0.690		1.233	tokens,ai
+2026-12-04 13:25	1 spec	0	0	test			1.243	0.680		1.243	tokens,ai
+2026-12-04 13:25	1 spec	0	0	test			1.219	0.690		1.219	tokens,ai
+2026-12-04 13:26	static	0	0	test			5.981	70.680		5.981	tokens,ai
+2026-12-04 13:26	1 spec	0	0	test			1.445	0.850		1.445	tokens,ai
+2026-12-04 13:26	1 spec	0	0	test			1.437	1.000		1.437	tokens,ai
+2026-12-04 13:26	1 spec	0	0	test			1.238	0.740		1.238	tokens,ai
+2026-12-04 13:26	1 spec	0	0	test			3.072	2.240		3.072	tokens,ai
+2026-12-04 13:26	1 spec	0	0	test			11.696	1.360		11.696	tokens,ai
+2026-12-04 13:31	306 specs	0	0	test			266.160	1680.430		266.160	tokens,ai
+2026-12-04 13:36	14 specs	0	0	test			136.907	425.050		136.907	tokens,ai
+2026-12-04 13:36	c0466: fix doc wording, --help exit, and preflightGate	23	8	build							tokens,wall,cpu,ai
+2026-12-04 13:37	1 spec	0	0	test			1.640	1.150		1.640	tokens,ai
+2026-12-04 13:37	1 spec	0	0	test			1.662	1.170		1.662	tokens,ai
+2026-12-04 13:37	1 spec	0	0	test			1.620	1.170		1.620	tokens,ai
+2026-12-04 13:37	1 spec	0	0	test			1.639	1.140		1.639	tokens,ai
+2026-12-04 13:38	1 spec	0	0	test			1.632	1.110		1.632	tokens,ai
+2026-12-04 13:38	1 spec	0	0	test			1.640	1.150		1.640	tokens,ai
+2026-12-04 13:38	static	0	0	test			15.209	78.500		15.209	tokens,ai
+2026-12-04 13:38	1 spec	0	0	test			1.869	1.210		1.869	tokens,ai
+2026-12-04 13:38	1 spec	0	0	test			1.850	1.250		1.850	tokens,ai
+2026-12-04 13:38	1 spec	0	0	test			1.638	1.140		1.638	tokens,ai
+2026-12-04 13:38	1 spec	0	0	test			3.290	2.600		3.290	tokens,ai
+2026-12-04 13:39	1 spec	0	0	test			12.351	1.970		12.351	tokens,ai
+2026-12-04 13:43	306 specs	0	0	test			283.324	1964.870		283.324	tokens,ai
+2026-12-04 13:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-04 13:44	R0230: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-04 13:53	affected	0	0	test			295.126	1993.520		295.126	tokens,ai
+2026-12-04 13:58	1 spec	0	0	test			1.649	1.170		1.649	tokens,ai
+2026-12-04 13:58	1 spec	0	0	test			1.644	1.130		1.644	tokens,ai
+2026-12-04 13:58	1 spec	0	0	test			1.658	1.110		1.658	tokens,ai
+2026-12-04 13:58	1 spec	0	0	test			1.648	1.110		1.648	tokens,ai
+2026-12-04 13:59	1 spec	0	0	test			1.633	1.090		1.633	tokens,ai
+2026-12-04 13:59	1 spec	0	0	test			1.648	1.140		1.648	tokens,ai
+2026-12-04 13:59	2 specs	0	0	test			2.071	1.700		2.071	tokens,ai
+2026-12-04 14:10	1 spec	0	0	test			1.847	1.200		1.847	tokens,ai
+2026-12-04 14:19	1 spec	0	0	test			1.849	1.170		1.849	tokens,ai
+2026-12-04 14:20	1 spec	0	0	test			1.656	1.120		1.656	tokens,ai
+2026-12-04 14:20	1 spec	0	0	test			1.634	1.120		1.634	tokens,ai
+2026-12-04 14:20	1 spec	0	0	test			1.637	1.150		1.637	tokens,ai
+2026-12-04 14:20	1 spec	0	0	test			1.634	1.110		1.634	tokens,ai
+2026-12-04 14:25	affected	0	0	test			290.374	1971.450		290.374	tokens,ai
+2026-12-04 14:25	1 spec	0	0	test			1.638	1.160		1.638	tokens,ai
+2026-12-04 14:25	1 spec	0	0	test			1.637	1.200		1.637	tokens,ai
+2026-12-04 14:26	1 spec	0	0	test			1.854	1.270		1.854	tokens,ai
+2026-12-04 14:31	1 spec	0	0	test			1.849	1.200		1.849	tokens,ai
+2026-12-04 14:31	1 spec	0	0	test			1.639	1.130		1.639	tokens,ai
+2026-12-04 14:31	1 spec	0	0	test			1.634	1.120		1.634	tokens,ai
+2026-12-04 14:31	2 specs	0	0	test			2.061	1.640		2.061	tokens,ai
+2026-12-04 14:37	affected	0	0	test			293.721	1980.560		293.721	tokens,ai
+2026-12-04 14:45	1 spec	0	0	test			1.652	1.200		1.652	tokens,ai
+2026-12-04 14:45	1 spec	0	0	test			2.045	1.410		2.045	tokens,ai
+2026-12-04 14:45	1 spec	0	0	test			1.830	1.230		1.830	tokens,ai
+2026-12-04 14:45	1 spec	0	0	test			1.622	1.160		1.622	tokens,ai
+2026-12-04 14:45	1 spec	0	0	test			1.624	1.130		1.624	tokens,ai
+2026-12-04 14:45	1 spec	0	0	test			1.630	1.150		1.630	tokens,ai
+2026-12-04 15:00	affected	0	0	test			302.719	2048.380		302.719	tokens,ai
+2026-12-04 15:01	1 spec	0	0	test			1.647	1.170		1.647	tokens,ai
+2026-12-04 15:01	1 spec	0	0	test			1.859	1.230		1.859	tokens,ai
+2026-12-04 15:01	1 spec	0	0	test			1.648	1.170		1.648	tokens,ai
+2026-12-04 14:55	2 runs	0	0	other			0.405	0.040			tokens,ai
+2026-12-04 15:02	R0230: dispatch zz-review	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-04 15:07	1 spec	0	0	test			1.623	1.170		1.623	tokens,ai
+2026-12-04 15:07	1 spec	0	0	test			1.627	1.180		1.627	tokens,ai
+2026-12-04 15:07	1 spec	0	0	test			1.831	1.200		1.831	tokens,ai
+2026-12-04 15:07	1 spec	0	0	test			1.621	1.220		1.621	tokens,ai
+2026-12-04 15:07	1 spec	0	0	test			1.628	1.190		1.628	tokens,ai
+2026-12-04 15:07	1 spec	0	0	test			1.827	1.210		1.827	tokens,ai
+2026-12-04 15:13	affected	0	0	test			307.894	2080.910		307.894	tokens,ai
+2026-12-04 15:14	1 spec	0	0	test			1.823	1.330		1.823	tokens,ai
+2026-12-04 15:14	1 spec	0	0	test			1.828	1.380		1.828	tokens,ai
+2026-12-04 15:14	1 spec	0	0	test			1.828	1.270		1.828	tokens,ai
+2026-12-04 15:14	1 spec	0	0	test			1.837	1.260		1.837	tokens,ai
+2026-12-04 15:14	1 spec	0	0	test			1.822	1.220		1.822	tokens,ai
+2026-12-04 15:23	R0230: dispatch zz-review	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-04 15:31	affected	0	0	test			314.630	2116.340		314.630	tokens,ai
+2026-12-04 15:34	1 spec	0	0	test			1.849	1.250		1.849	tokens,ai
+2026-12-04 15:39	1 spec	0	0	test			1.858	1.250		1.858	tokens,ai
+2026-12-04 15:43	1 spec	0	0	test			2.050	1.280		2.050	tokens,ai
+2026-12-04 15:43	1 spec	0	0	test			2.045	1.400		2.045	tokens,ai
+2026-12-04 15:47	1 spec	0	0	test			1.634	1.170		1.634	tokens,ai
+2026-12-04 15:47	1 spec	0	0	test			1.856	1.240		1.856	tokens,ai
+2026-12-04 15:48	R0230: dispatch zz-review	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-04 15:56	affected	0	0	test			317.793	2139.590		317.793	tokens,ai
+2026-12-04 15:58	1 spec	0	0	test			1.831	1.270		1.831	tokens,ai
+2026-12-04 15:58	1 spec	0	0	test			1.828	1.300		1.828	tokens,ai
+2026-12-04 15:58	1 spec	0	0	test			1.621	1.170		1.621	tokens,ai
+2026-12-04 15:58	1 spec	0	0	test			1.622	1.160		1.622	tokens,ai
+2026-12-04 15:58	1 spec	0	0	test			1.626	1.160		1.626	tokens,ai
+2026-12-04 15:58	1 spec	0	0	test			1.613	1.180		1.613	tokens,ai
+2026-12-04 16:03	affected	0	0	test			318.307	2162.640		318.307	tokens,ai
+2026-12-04 16:05	1 spec	0	0	test			1.623	1.200		1.623	tokens,ai
+2026-12-04 16:06	1 spec	0	0	test			1.622	1.200		1.622	tokens,ai
+2026-12-04 16:05	1 run	0	0	other			0.202	0.000			tokens,ai
+2026-12-04 16:06	R0230: dispatch zz-review	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-04 16:18	affected	0	0	test			336.001	2262.280		336.001	tokens,ai
+2026-12-04 16:20	1 spec	0	0	test			1.820	1.240		1.820	tokens,ai
+2026-12-04 16:20	1 spec	0	0	test			1.622	1.180		1.622	tokens,ai
+2026-12-04 16:20	1 spec	0	0	test			1.638	1.150		1.638	tokens,ai
+2026-12-04 16:20	1 spec	0	0	test			1.626	1.150		1.626	tokens,ai
+2026-12-04 16:20	1 spec	0	0	test			1.629	1.150		1.629	tokens,ai
+2026-12-04 16:20	1 spec	0	0	test			1.634	1.160		1.634	tokens,ai
+2026-12-04 16:20	2 specs	0	0	test			2.024	1.610		2.024	tokens,ai
+2026-12-04 16:33	R0230: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-04 16:37	suite	0	0	test			1.827	1.190		1.827	tokens,ai
+2026-12-04 16:44	1 spec	0	0	test			44.756	34.070		44.756	tokens,ai
+2026-12-04 16:49	1 spec	0	0	test			52.818	40.170		52.818	tokens,ai
+2026-12-04 16:50	c0466: address final-review-001 F1-F3	364	14	code-review							tokens,wall,cpu,ai
+2026-12-04 16:51	R0230: final-refute-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-04 16:51	1 spec	0	0	test			1.847	1.160		1.847	tokens,ai
+2026-12-04 16:51	1 spec	0	0	test			1.639	1.160		1.639	tokens,ai
+2026-12-04 16:51	1 spec	0	0	test			1.841	1.190		1.841	tokens,ai
+2026-12-04 16:51	1 spec	0	0	test			1.641	1.140		1.641	tokens,ai
+2026-12-04 16:51	1 spec	0	0	test			1.655	1.150		1.655	tokens,ai
+2026-12-04 16:51	1 spec	0	0	test			1.650	1.160		1.650	tokens,ai
+2026-12-04 16:51	c0466: sort autospend-cli.watch.txt	1	1	code-review							tokens,wall,cpu,ai
+2026-12-04 16:52	1 spec	0	0	test			1.647	1.160		1.647	tokens,ai
+2026-12-04 16:52	1 spec	0	0	test			1.647	1.150		1.647	tokens,ai
+2026-12-04 16:52	1 spec	0	0	test			1.647	1.140		1.647	tokens,ai
+2026-12-04 16:52	1 spec	0	0	test			1.642	1.160		1.642	tokens,ai
+2026-12-04 16:52	1 spec	0	0	test			1.645	1.140		1.645	tokens,ai
+2026-12-04 16:52	1 spec	0	0	test			1.651	1.140		1.651	tokens,ai
+2026-12-04 16:52	static	0	0	test			15.726	80.110		15.726	tokens,ai
+2026-12-04 16:52	1 spec	0	0	test			1.865	1.270		1.865	tokens,ai
+2026-12-04 16:52	1 spec	0	0	test			1.841	1.320		1.841	tokens,ai
+2026-12-04 16:52	1 spec	0	0	test			1.640	1.170		1.640	tokens,ai
+2026-12-04 16:52	1 spec	0	0	test			3.294	2.620		3.294	tokens,ai
+2026-12-04 16:52	1 spec	0	0	test			12.353	2.060		12.353	tokens,ai
+2026-12-04 16:57	312 specs	0	0	test			287.597	1991.640		287.597	tokens,ai
+2026-12-04 16:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-04 16:58	R0230: refresh trace.md for 5cf4b0301	0	0	code-review							tokens,wall,cpu,ai
+2026-12-04 16:59	R0230: fix AC5 trace citation	0	0	code-review							tokens,wall,cpu,ai
+2026-12-04 17:07	affected	0	0	test			301.324	2030.560		301.324	tokens,ai
+2026-12-04 17:16	1 spec	0	0	test			1.854	1.290		1.854	tokens,ai
+2026-12-04 17:16	1 spec	0	0	test			1.859	1.250		1.859	tokens,ai
+2026-12-04 17:16	1 spec	0	0	test			1.843	1.220		1.843	tokens,ai
+2026-12-04 17:16	1 spec	0	0	test			1.652	1.200		1.652	tokens,ai
+2026-12-04 17:17	1 spec	0	0	test			1.649	1.190		1.649	tokens,ai
+2026-12-04 17:18	1 spec	0	0	test			1.853	1.220		1.853	tokens,ai
+2026-12-04 17:18	2 specs	0	0	test			2.045	1.700		2.045	tokens,ai
+2026-12-04 17:23	affected	0	0	test			310.399	2102.430		310.399	tokens,ai
+2026-12-04 17:25	R0230: final-review-002	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-04 21:05	affected	0	0	test			323.182	2165.370		323.182	tokens,ai
+2026-12-04 21:06	1 spec	0	0	test			1.622	1.220		1.622	tokens,ai
+2026-12-04 21:14	1 spec	0	0	test			1.644	1.170		1.644	tokens,ai
+2026-12-04 21:15	1 spec	0	0	test			1.647	1.180		1.647	tokens,ai
+2026-12-04 21:15	1 spec	0	0	test			1.435	1.130		1.435	tokens,ai
+2026-12-04 21:15	1 spec	0	0	test			1.644	1.170		1.644	tokens,ai
+2026-12-04 21:15	1 spec	0	0	test			1.444	1.120		1.444	tokens,ai
+2026-12-04 21:15	2 specs	0	0	test			2.041	1.630		2.041	tokens,ai
+2026-12-04 21:23	affected	0	0	test			433.296	3166.720		433.296	tokens,ai
+2026-12-04 21:29	1 spec	0	0	test			1.867	1.400		1.867	tokens,ai
+2026-12-04 21:29	1 spec	0	0	test			2.043	1.470		2.043	tokens,ai
+2026-12-04 21:29	1 spec	0	0	test			2.633	1.900		2.633	tokens,ai
+2026-12-04 21:29	1 spec	0	0	test			2.228	1.590		2.228	tokens,ai
+2026-12-04 21:30	1 spec	0	0	test			1.827	1.360		1.827	tokens,ai
+2026-12-04 21:30	1 spec	0	0	test			2.026	1.420		2.026	tokens,ai
+2026-12-04 21:36	1 spec	0	0	test			2.040	1.410		2.040	tokens,ai
+2026-12-04 21:52	1 spec	0	0	test			49.376	37.740		49.376	tokens,ai
+2026-12-04 22:02	1 spec	0	0	test			54.276	41.550		54.276	tokens,ai
+2026-12-04 22:02	c0466: update autospend-cli c0010 stub for check-design	9	0	build							tokens,wall,cpu,ai
+2026-12-04 22:02	1 spec	0	0	test			2.021	1.400		2.021	tokens,ai
+2026-12-04 22:03	1 spec	0	0	test			2.030	1.370		2.030	tokens,ai
+2026-12-04 22:03	1 spec	0	0	test			1.825	1.370		1.825	tokens,ai
+2026-12-04 22:17	1 spec	0	0	test			2.026	1.390		2.026	tokens,ai
+2026-12-04 22:17	1 spec	0	0	test			1.835	1.370		1.835	tokens,ai
+2026-12-04 22:17	1 spec	0	0	test			2.036	1.410		2.036	tokens,ai
+2026-12-04 22:18	static	0	0	test			19.697	83.330		19.697	tokens,ai
+2026-12-04 22:18	1 spec	0	0	test			2.031	1.430		2.031	tokens,ai
+2026-12-04 22:26	affected	0	0	test			319.725	2156.680		319.725	tokens,ai
+2026-12-04 22:26	1 spec	0	0	test			1.822	1.330		1.822	tokens,ai
+2026-12-04 22:26	1 spec	0	0	test			1.618	1.320		1.618	tokens,ai
+2026-12-04 22:26	1 spec	0	0	test			1.619	1.320		1.619	tokens,ai
+2026-12-04 22:27	1 spec	0	0	test			1.821	1.430		1.821	tokens,ai
+2026-12-04 22:31	1 spec	0	0	test			1.853	1.440		1.853	tokens,ai
+2026-12-04 22:31	1 spec	0	0	test			1.851	1.380		1.851	tokens,ai
+2026-12-04 22:31	2 specs	0	0	test			2.249	1.990		2.249	tokens,ai
+2026-12-04 22:42	1 spec	0	0	test			51.200	38.330		51.200	tokens,ai
+2026-12-04 23:44	1 spec	0	0	test			2.035	1.450		2.035	tokens,ai
+2026-12-04 23:44	1 spec	0	0	test			1.847	1.390		1.847	tokens,ai
+2026-12-04 23:50	1 spec	0	0	test			1.854	1.410		1.854	tokens,ai
+2026-12-04 23:50	1 spec	0	0	test			2.058	1.470		2.058	tokens,ai
+2026-12-04 23:50	1 spec	0	0	test			3.068	2.260		3.068	tokens,ai
+2026-12-05 00:06	1 spec	0	0	test			9.063	6.860		9.063	tokens,ai
+2026-12-05 00:14	1 spec	0	0	test			3.520	2.380		3.520	tokens,ai
+2026-12-05 00:14	1 spec	0	0	test			2.889	1.960		2.889	tokens,ai
+2026-12-05 00:15	1 spec	0	0	test			26.358	1.420		26.358	tokens,ai
+2026-12-05 00:15	1 spec	0	0	test			1.848	1.320		1.848	tokens,ai
+2026-12-05 00:15	1 spec	0	0	test			2.473	1.750		2.473	tokens,ai
+2026-12-05 00:16	static	0	0	test			56.323	191.630		56.323	tokens,ai
+2026-12-05 00:16	1 spec	0	0	test			5.810	4.320		5.810	tokens,ai
+2026-12-05 00:16	1 spec	0	0	test			6.192	4.790		6.192	tokens,ai
+2026-12-05 00:16	1 spec	0	0	test			4.760	3.740		4.760	tokens,ai
+2026-12-05 00:16	1 spec	0	0	test			5.770	4.650		5.770	tokens,ai
+2026-12-05 00:31	1 spec	0	0	test			916.767	3.070		916.767	tokens,ai
+2026-12-05 00:54	328 specs	0	0	test			1390.762	3231.940		1390.762	tokens,ai
+2026-12-05 00:54	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

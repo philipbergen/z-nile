@@ -141,6 +141,7 @@ zz-arch/round-numbers-compare-within-a-folder	A review's round number is compara
 zz-arch/scanning-loops-advance	Every scanning loop advances on every pass, or fails closed	pruned	c0193
 zz-arch/sequestered-files-judged-per-item	A sequestered file is judged per item, never per blob	pruned	c0117
 zz-arch/shared-helper-takes-the-option	When a caller needs a variant of a shared writer, the writer gets an option, not a copy of its steps	pruned	c0189
+zz-execute/a-builder-runs-every-static-step-and-guard-before-reporting	A builder runs every static step and guard spec before it reports	graduated: z-nile/engine/preflight.luau (./zn finish)	R0161
 zz-execute/a-fixed-answer-states-the-number-it-measured	A fixed answer states the number it measured	pruned	R0135
 zz-execute/a-spec-comment-names-what-its-mutants-kill	Each thing a spec's comment says it pins has a mutant that spec kills	pruned	R0068
 zz-execute/an-early-return-still-owes-the-always-lines	An early return a fix adds still owes what the command prints on every path	pruned	R0138

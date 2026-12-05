@@ -104,13 +104,12 @@ return t.spec("c0117 docs", function(it)
 			"applies the Code mode checks to `git diff origin/main...HEAD` for every raft",
 			"zz-review Final mode"
 		)
-		-- a dispatched raft review records its own row (design review 007 F2): the author records only a subagent's
-		at(skill("z-raft"), "As soon as a subagent reviewer returns", "z-raft")
+		-- c0466 override: raft design-review/refute spend is written automatically by the commands
 		at(
 			skill("z-raft"),
-			"Mark your own answering span with `./zn spend <R-id> --phase design-review --begin`",
+			"The `<R-id> design-review-NNN` and `<R-id> design-refute-NNN` spend rows are written by the commands (c0466)",
 			"z-raft"
-		) -- design review 008 F4
+		)
 		local ze = skill("zz-execute")
 		-- design review 009 F1, F2: the dispatcher places every dispatched review; a failed one's line is committed alone
 		at(
