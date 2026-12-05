@@ -98,3 +98,20 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-05 18:36	295 specs	0	0	test			198.950	1307.810		198.950	tokens,ai
 2026-12-05 18:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-05 18:37	R0237: address final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-05 18:41	affected	0	0	test			205.945	1310.380		205.945	tokens,ai
+2026-12-05 18:48	5 specs	0	0	test			8.239	5.340		8.239	tokens,ai
+2026-12-05 18:48	affected	0	0	test			14.818	86.160		14.818	tokens,ai
+2026-12-05 18:48	1 spec	0	0	test			2.071	1.550		2.071	tokens,ai
+2026-12-05 18:49	1 spec	0	0	test			29.488	16.420		29.488	tokens,ai
+2026-12-05 18:53	5 specs	0	0	test			12.819	15.400		12.819	tokens,ai
+2026-12-05 18:53	2 specs	0	0	test			2.644	2.130		2.644	tokens,ai
+2026-12-05 18:58	affected	0	0	test			210.742	1330.970		210.742	tokens,ai
+2026-12-05 19:01	1 spec	0	0	test			2.259	1.550		2.259	tokens,ai
+2026-12-05 19:01	1 spec	0	0	test			29.190	16.290		29.190	tokens,ai
+2026-12-05 19:02	5 specs	0	0	test			0.828	0.670		0.828	tokens,ai
+2026-12-05 19:04	1 spec	0	0	test			0.839	0.730		0.839	tokens,ai
+2026-12-05 19:04	1 spec	0	0	test			0.814	0.660		0.814	tokens,ai
+2026-12-05 19:04	1 spec	0	0	test			0.816	0.650		0.816	tokens,ai
+2026-12-05 19:05	5 specs	0	0	test			0.825	0.680		0.825	tokens,ai
+2026-12-05 19:04	3 runs	0	0	other			1.466	0.900			tokens,ai
+2026-12-05 19:08	R0237: final-review-002	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
