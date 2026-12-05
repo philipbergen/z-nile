@@ -368,3 +368,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-04 23:44	slow	0	0	test			3731.847	92.570		3731.847	tokens,ai
 2026-12-05 00:14	9 specs	0	0	test			459.299	573.660		459.299	tokens,ai
 2026-12-05 00:15	R0182: record full and slow verification on 9e8341725	0	0	deliver							tokens,wall,cpu,ai
+2026-12-05 00:16	R0182: update trace Commit for 9e8341725	0	0	deliver							tokens,wall,cpu,ai
