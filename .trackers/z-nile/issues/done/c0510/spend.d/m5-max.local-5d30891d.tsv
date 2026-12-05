@@ -1,0 +1,24 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 18:17	1 spec	0	0	test			34.968	46.500		34.968	tokens,ai
+2026-12-05 18:28	1 spec	0	0	test			32.988	28.880		32.988	tokens,ai
+2026-12-05 18:28	affected	0	0	test			11.168	79.940		11.168	tokens,ai
+2026-12-05 18:28	c0510: update land.spec.luau to accept spend.d/*.tsv	23	4	build							tokens,wall,cpu,ai
+2026-12-05 18:29	1 spec	0	0	test			33.212	29.340		33.212	tokens,ai
+2026-12-05 18:29	static	0	0	test			6.203	74.670		6.203	tokens,ai
+2026-12-05 18:29	1 spec	0	0	test			1.434	0.810		1.434	tokens,ai
+2026-12-05 18:30	1 spec	0	0	test			1.435	0.840		1.435	tokens,ai
+2026-12-05 18:30	1 spec	0	0	test			1.230	0.730		1.230	tokens,ai
+2026-12-05 18:30	1 spec	0	0	test			3.493	2.260		3.493	tokens,ai
+2026-12-05 18:30	1 spec	0	0	test			11.803	1.630		11.803	tokens,ai
+2026-12-05 18:30	1 spec	0	0	test			1.647	0.920		1.647	tokens,ai
+2026-12-05 18:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-05 18:31	affected	0	0	test			9.905	79.460		9.905	tokens,ai
+2026-12-05 18:31	1 spec	0	0	test			33.134	29.270		33.134	tokens,ai
+2026-12-05 18:31	2 specs	0	0	test			1.643	1.240		1.643	tokens,ai
+2026-12-05 18:32	R0241: record verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-05 18:37	1 spec	0	0	test			33.540	29.550		33.540	tokens,ai
+2026-12-05 18:37	affected	0	0	test			10.118	80.160		10.118	tokens,ai
+2026-12-05 18:38	R0241: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-05 18:38	R0241: fix Level line wording in final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-05 18:44	affected	0	0	test			9.472	79.710		9.472	tokens,ai
+2026-12-05 18:44	R0241: bind c0510	0	0	deliver	1336875	gemini-4-neon-medium					wall,cpu,ai
