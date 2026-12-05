@@ -357,3 +357,14 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-04 22:26	1 spec	0	0	test			1.221	0.590		1.221	tokens,ai
 2026-12-04 22:30	291 specs	0	0	test			181.009	1120.880		181.009	tokens,ai
 2026-12-04 22:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-04 22:31	1 spec	0	0	test			2.461	1.770		2.461	tokens,ai
+2026-12-04 22:31	1 spec	0	0	test			9.855	8.100		9.855	tokens,ai
+2026-12-04 22:31	1 spec	0	0	test			2.254	1.620		2.254	tokens,ai
+2026-12-04 22:31	1 spec	0	0	test			2.257	1.670		2.257	tokens,ai
+2026-12-04 22:31	1 spec	0	0	test			2.479	1.760		2.479	tokens,ai
+2026-12-04 22:31	1 spec	0	0	test			1.230	0.640		1.230	tokens,ai
+2026-12-04 22:32	26 specs	0	0	test			68.453	244.050		68.453	tokens,ai
+2026-12-04 22:40	full	0	0	test			454.474	3206.890		454.474	tokens,ai
+2026-12-04 23:44	slow	0	0	test			3731.847	92.570		3731.847	tokens,ai
+2026-12-05 00:14	9 specs	0	0	test			459.299	573.660		459.299	tokens,ai
+2026-12-05 00:15	R0182: record full and slow verification on 9e8341725	0	0	deliver							tokens,wall,cpu,ai
