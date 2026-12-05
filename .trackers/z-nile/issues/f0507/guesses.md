@@ -1,2 +1,3 @@
 # guesses
 - G1 (design, 2026-12-05): risk of f0507 Chose: normal Why: Pure fail-closed content-addressed pass cache in tests/run.luau with full blast-radius fingerprinting and --no-cache bypass; no external side effects
+- G2 (design, 2026-12-05): Whether f0507 should stay risk: normal or be raised to risk: risky Chose: Raise risk from normal to risky Why: f0507 modifies the spec runner (z-nile/tests/run.luau) and fence helper (z-nile/tests/lib/fence.luau), skips spec execution on cache hits, and stores entries outside the macOS spec jail; per z-design Risk rules, gate and guard changes warrant risky and an adversarial design review before execution
