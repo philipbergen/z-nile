@@ -85,6 +85,19 @@ export type RaftFact = {
 	stamp: string?, -- the status value as written (`preparing-...`), which a remembered claim equals
 	kind: string?, -- the raft's type (feature, defect, chore): a keeper must have the same
 	tributary: string?, -- f0420: its own `tributary:` line; nil or "" is unsorted
+	preCodeUnapproved: { [string]: string }?, -- f0465: issueId -> short reason when pre-code approval is missing/stale before coding starts
+	codeRework: { [string]: { summary: string, layer: string } }?, -- f0465: issueId -> open code rework summary on its finished layer
+}
+
+-- f0465: open idea/design rework details on a backlog issue.
+export type ReworkOpen = {
+	summary: string,
+	needsIdea: boolean,
+	ideaRecaptured: boolean,
+	maxIdeaN: number?,
+	ownerNotes: string,
+	missingGuesses: { string },
+	layerHint: string?,
 }
 
 -- An issue as the unnamed session sees it (f0399). Only issues not in done/ are listed, so a dependency that is
@@ -107,6 +120,7 @@ export type IssueFact = {
 	designReviewed: boolean?, -- c0435: the ticket has a design review (nil: not read, as for an issue that is not an easy candidate)
 	groupedBy: string?, -- f0420 step 3: the raft not done that lists it (z-raft is grouping it): nothing is done to it meanwhile
 	tributary: string?, -- f0420: its own `tributary:` line (a ticket in a raft takes its raft's); nil or "" is unsorted
+	reworkOpen: ReworkOpen?, -- f0465: open idea/design rework entries on origin/main
 }
 
 -- Who carries an item now: the session that last asked `work next` for it, and how long ago (seconds).
@@ -166,6 +180,7 @@ local ACTIVITY_OF: { [string]: string } = {
 	draft = "design",
 	rafting = "raft",
 	implement = "code",
+	rework = "code",
 	finish = "code",
 	trace = "code",
 	["final-review"] = "final-review",
@@ -272,8 +287,14 @@ function work.oneReason(r: RaftFact): string?
 		return r.block
 	end
 	if r.where == "active" then
-		if work.forRaft(r).action == "wait" and r.unapproved and #(r.unapproved :: { string }) > 0 then
-			return `waits for approval: {table.concat(r.unapproved :: { string }, ", ")}`
+		local d = work.forRaft(r)
+		if d.action == "wait" then
+			if r.unapproved and #(r.unapproved :: { string }) > 0 then
+				return `waits for approval: {table.concat(r.unapproved :: { string }, ", ")}`
+			end
+			if r.preCodeUnapproved and d.ticket ~= "" and r.preCodeUnapproved[d.ticket] then
+				return `waits for approval: {d.ticket} ({r.preCodeUnapproved[d.ticket]})`
+			end
 		end
 		return "is held"
 	end
@@ -481,6 +502,15 @@ function work.forRaft(r: RaftFact): Decision
 	for i, issue in r.issues do
 		local layer = layerAt(r, i, issue)
 		if not layer then
+			if r.preCodeUnapproved and r.preCodeUnapproved[issue] then
+				return of(
+					r,
+					"wait",
+					`{r.id} waits for the person before coding {issue}: ./zn approve {issue} from anywhere in the checkout ({r.preCodeUnapproved[issue]}); ./zn guesses {r.id} lists what to review. Tell the person, then ask again with no raft.`,
+					issue,
+					nil
+				)
+			end
 			return of(
 				r,
 				"implement",
@@ -491,6 +521,15 @@ function work.forRaft(r: RaftFact): Decision
 		end
 		if not layer.finished then
 			if layer.onlyStart or layer.commits == 0 then
+				if r.preCodeUnapproved and r.preCodeUnapproved[issue] then
+					return of(
+						r,
+						"wait",
+						`{r.id} waits for the person before coding {issue}: ./zn approve {issue} from anywhere in the checkout ({r.preCodeUnapproved[issue]}); ./zn guesses {r.id} lists what to review. Tell the person, then ask again with no raft.`,
+						issue,
+						layer
+					)
+				end
 				return of(
 					r,
 					"implement",
@@ -503,6 +542,15 @@ function work.forRaft(r: RaftFact): Decision
 				r,
 				"finish",
 				`Run ./zn finish {issue}. If the check is red, fix the code and run finish again. The same check failing after a real second attempt is blocked: write questions.md, commit it, ./zn stop {r.id}, and ask again.`,
+				issue,
+				layer
+			)
+		elseif r.codeRework and r.codeRework[issue] then
+			local cr = r.codeRework[issue]
+			return of(
+				r,
+				"rework",
+				`{issue} has open code rework on {layer.name}: {cr.summary}. Change the code, run ./zn finish {issue}, then ./zn restack {r.id}, and ask again.`,
 				issue,
 				layer
 			)
@@ -699,8 +747,83 @@ local function readyOn(r: RaftFact): boolean
 	return r.status == "prepared" and r.designReady and not r.questions
 end
 
+-- f0465: ready/approval refusal classifiers. Approval blocks wait for the human (never `fix`); open rework blocks
+-- drive `draft` via `reworkOpen` (never `fix`).
+local function isApprovalBlock(reason: string): boolean
+	return string.find(reason, "changed since approval", 1, true) ~= nil
+		or string.find(reason, "has no approval", 1, true) ~= nil
+		or string.find(reason, "approval.md does not parse", 1, true) ~= nil
+		or string.find(reason, "reworked since approval", 1, true) ~= nil
+end
+
+local function isReworkOpenBlock(reason: string): boolean
+	return string.find(reason, "rework W", 1, true) ~= nil
+		and (
+			string.find(reason, "is open", 1, true) ~= nil
+			or string.find(reason, "has not been re-captured", 1, true) ~= nil
+		)
+end
+
+local function approvalOwed(reason: string, fallbackDoc: string): Owed
+	local cmd = string.match(reason, "Run (%./zn approve %S+)")
+	if not cmd then
+		local mid = string.match(reason, "^([fdc]%d%d%d%d)")
+		if mid then
+			cmd = `./zn approve {mid}`
+		end
+	end
+	return {
+		command = cmd or fallbackDoc,
+		note = (string.gsub(reason, " Run %./zn approve .*$", "")),
+	}
+end
+
+local function reworkDraftDecision(i: IssueFact, all: { IssueFact }): Decision
+	local rw = i.reworkOpen :: ReworkOpen
+	local parts: { string } = { `{i.id} has open rework ({rw.summary}).` }
+	if rw.needsIdea and not rw.ideaRecaptured then
+		local notes = (string.gsub(rw.ownerNotes, '"', "'"))
+		table.insert(
+			parts,
+			`Re-capture the idea first in a capture worktree (capture-{i.id}): run ./zn idea {i.id} --text "{notes}" and land it with ./zn land -m "tracker: new {i.id} <title>".`
+		)
+	end
+	if i.raft ~= "" then
+		table.insert(
+			parts,
+			`Redesign {i.id} in guess mode (z-design) in a prep worktree: ./zn status {i.id} preparing, keep raft: {i.raft} intact (do not unfold it), merge the prep pull request when green, then ask again.`
+		)
+	else
+		table.insert(
+			parts,
+			`Redesign {i.id} in guess mode (z-design) in a prep worktree: ./zn status {i.id} preparing, merge the prep pull request when green, then ask again.`
+		)
+	end
+	if #rw.missingGuesses > 0 then
+		local from = if rw.layerHint and rw.layerHint ~= "" then ` from {rw.layerHint}` else ""
+		table.insert(
+			parts,
+			`Carry {table.concat(rw.missingGuesses, ", ")}{from} into guesses.md before ./zn status {i.id} prepared.`
+		)
+	end
+	local unmet = work.unmet(i.deps, all)
+	if #unmet > 0 then
+		table.insert(
+			parts,
+			`It depends on {table.concat(unmet, ", ")}, not landed: design from their documents, and run prototypes on their layer branches where they have one.`
+		)
+	end
+	return {
+		raft = i.raft,
+		layer = "",
+		ticket = i.id,
+		action = "draft",
+		why = table.concat(parts, " "),
+	}
+end
+
 -- A backlog raft `ready` refuses for something a worker can repair: not a dependency, not questions.md, not an
--- approved contract that changed (the person approves again), and not an emptied raft (named `work next <R>` retires it).
+-- approval block (the person approves again), not an open rework, and not an emptied raft (named `work next <R>` retires it).
 function work.fixable(r: RaftFact): boolean
 	return r.where == "backlog"
 		and r.status == "prepared"
@@ -708,13 +831,14 @@ function work.fixable(r: RaftFact): boolean
 		and r.depsMet
 		and r.block ~= nil
 		and r.block ~= ""
-		and string.find(r.block :: string, "changed since approval", 1, true) == nil
+		and not isApprovalBlock(r.block :: string)
+		and not isReworkOpenBlock(r.block :: string)
 		and (#r.issues > 0 or string.find(r.block :: string, "has no member issues", 1, true) == nil)
 end
 
 -- Why a backlog issue in no raft is not picked, or nil when it is a pick. `tier` 1 asks for nothing unmet.
 -- f0464: a prepared, designed ticket in no raft is readied alone (`ready`, or `--on <base>` in tier 2) or `fix` when
--- ready refuses it for a repairable reason; a changed approval stays unpicked for the person.
+-- ready refuses it for a repairable reason; an approval block stays unpicked for the person.
 local function issuePick(
 	i: IssueFact,
 	issues: { IssueFact },
@@ -726,7 +850,16 @@ local function issuePick(
 		return nil, nil -- not this function's: a raft's member, an added issue, closed
 	end
 	local action: string
-	if i.status == "preparing" then
+	if i.reworkOpen ~= nil then
+		if
+			i.status == "preparing"
+			and not (i.mine and free)
+			and not (i.reworkOpen.needsIdea and not i.reworkOpen.ideaRecaptured)
+		then
+			return nil, "is being designed (preparing): name it to resume"
+		end
+		action = "rework-draft"
+	elseif i.status == "preparing" then
 		if not (i.mine and free) then
 			return nil, "is being designed (preparing): name it to resume"
 		end
@@ -735,7 +868,7 @@ local function issuePick(
 		return nil, `is being grouped by {i.groupedBy :: string} (z-raft)`
 	elseif i.status == "prepared" and i.designReady then
 		if i.readyWhy ~= nil and i.readyWhy ~= "" then
-			if string.find(i.readyWhy, "changed since approval", 1, true) ~= nil then
+			if isApprovalBlock(i.readyWhy) or isReworkOpenBlock(i.readyWhy) then
 				return nil, `ready refuses it: {i.readyWhy}`
 			end
 			action = "fix"
@@ -787,6 +920,9 @@ local function issueDecision(
 	local tail = if #unmet > 0
 		then ` It depends on {table.concat(unmet, ", ")}, not landed: design from their documents, and run prototypes on their layer branches where they have one.`
 		else ""
+	if action == "rework-draft" then
+		return reworkDraftDecision(i, issues)
+	end
 	if action == "resume" then
 		return {
 			raft = "",
@@ -902,6 +1038,9 @@ function work.forIssue(i: IssueFact, input: Input): Decision
 		return blank("none", `{i.id} is in {i.raft}, which is not in the tracker`, "")
 	end
 	local all = input.issues or {}
+	if i.reworkOpen ~= nil then
+		return reworkDraftDecision(i, all)
+	end
 	if i.status == "preparing" then
 		return {
 			raft = "",
@@ -1275,6 +1414,14 @@ local function raftAnswer(r: RaftFact, input: Input, waits: { string }): Answer
 		end
 		local d = work.forRaft(r)
 		if d.action == "wait" then
+			if r.preCodeUnapproved and d.ticket ~= "" and r.preCodeUnapproved[d.ticket] then
+				return owedBy({
+					{
+						command = `./zn approve {d.ticket}`,
+						note = `in {r.id} ({r.preCodeUnapproved[d.ticket]}); ./zn guesses {r.id} lists what to review`,
+					},
+				}, d.why)
+			end
 			if r.unapproved and #(r.unapproved :: { string }) > 0 then
 				return owedBy(approveNotes(r), d.why)
 			end
@@ -1322,6 +1469,20 @@ local function raftAnswer(r: RaftFact, input: Input, waits: { string }): Answer
 			},
 		}, `{r.id} is being rafted (preparing) and this checkout cannot tell whose claim it is`)
 	end
+	-- f0465: a backlog raft member with an open idea/design rework is redesigned in place (keeping raft: intact)
+	for _, id in r.issues do
+		local m = issueOf(all, id)
+		if m and m.reworkOpen ~= nil then
+			if
+				m.status == "preparing"
+				and not m.mine
+				and not (m.reworkOpen.needsIdea and not m.reworkOpen.ideaRecaptured)
+			then
+				return memberAnswer(r, m, all)
+			end
+			return act(reworkDraftDecision(m, all))
+		end
+	end
 	if r.status == "new" then
 		-- a new raft that has members is not an empty raft: its members' state says what is next
 		for _, id in r.issues do
@@ -1359,14 +1520,8 @@ local function raftAnswer(r: RaftFact, input: Input, waits: { string }): Answer
 			why = `ready refuses {r.id}: {r.block :: string}. Repair it in guess mode (z-raft: a new coherence round, ./zn unfold and fold again, or the member's z-design), merge the pull request when it is green, then ask again.`,
 		})
 	end
-	if r.block ~= nil and string.find(r.block :: string, "changed since approval", 1, true) ~= nil then
-		local approve = string.match(r.block :: string, "Run (%./zn approve %S+) again")
-		return owedBy({
-			{
-				command = approve or doc,
-				note = (string.gsub(r.block :: string, " Run %./zn approve %S+ again%.$", "")),
-			},
-		}, r.block :: string)
+	if r.block ~= nil and isApprovalBlock(r.block :: string) then
+		return owedBy({ approvalOwed(r.block :: string, doc) }, r.block :: string)
 	end
 	if r.status == "prepared" and not r.designReady then
 		for _, id in r.issues do
@@ -1425,6 +1580,21 @@ local function issueAnswer(i: IssueFact, input: Input, waits: { string }): Answe
 	if #closed > 0 then
 		return owedBy(closed, `{i.id} depends on a closed ticket`)
 	end
+	if i.reworkOpen ~= nil then
+		if i.status == "preparing" then
+			if i.mine then
+				local holder = carrier(i.id, input)
+				if holder then
+					return heldBy(holder, `it is designing {i.id}`)
+				end
+				return act(reworkDraftDecision(i, all))
+			end
+			if not (i.reworkOpen.needsIdea and not i.reworkOpen.ideaRecaptured) then
+				return memberAnswer(nil, i, all)
+			end
+		end
+		return act(reworkDraftDecision(i, all))
+	end
 	if i.status == "preparing" then
 		if i.mine then
 			local holder = carrier(i.id, input)
@@ -1457,6 +1627,9 @@ local function issueAnswer(i: IssueFact, input: Input, waits: { string }): Answe
 	end
 	if #waits > 0 then
 		return waitsOn(waits, `{i.id} waits on {table.concat(waits, ", ")}`)
+	end
+	if why and isApprovalBlock(why) then
+		return owedBy({ approvalOwed(why, doc) }, why)
 	end
 	return owedBy({ { command = doc, note = why or `{i.id} is {i.status}` } }, why or `{i.id} is {i.status}`)
 end
@@ -1808,6 +1981,7 @@ local function decideOnce(input: Input): Decision
 	-- one that only has to land before one still being built,
 	local RESUMED: { [string]: boolean } = {
 		implement = true,
+		rework = true,
 		finish = true,
 		restack = true,
 		review = true,

@@ -337,8 +337,8 @@ function layergit.isPostFinishPath(path: string, raftId: string): boolean
 			return true
 		end
 	end
-	-- f0399: the person's approval, and a guess recorded while answering a review, leave a layer finished
-	for _, file in { "approval%.md", "guesses%.md" } do
+	-- f0399, f0465: the person's approval, a guess recorded while answering a review, and rework.md leave a layer finished
+	for _, file in { "approval%.md", "guesses%.md", "rework%.md" } do
 		if
 			string.match(path, `/issues/active/[fdc]%d%d%d%d/{file}$`)
 			or string.match(path, `/issues/[fdc]%d%d%d%d/{file}$`)
@@ -376,7 +376,7 @@ function layergit.layerFinishSha(layer: stack.Layer, base: string, overrideTip: 
 		end
 		return nil
 	end
-	local raw = sh.git({ "log", "--reverse", "--format=%H%x09%P%x09%s", `{base}..{tip}` })
+	local raw = sh.git({ "log", "--first-parent", "--reverse", "--format=%H%x09%P%x09%s", `{base}..{tip}` })
 	local commits: { { sha: string, parent: string, subject: string } } = {}
 	for line in string.gmatch(raw .. "\n", "([^\n]+)\n") do
 		local sha, parents, subject = string.match(line, "^(%x+)\t([^\t]*)\t(.*)$")
@@ -394,7 +394,9 @@ function layergit.layerFinishSha(layer: stack.Layer, base: string, overrideTip: 
 	end
 	for i = 2, #commits do
 		local c = commits[i]
-		local changed = sh.git({ "diff-tree", "--no-commit-id", "--name-only", "-r", c.sha })
+		local changed = if c.parent ~= ""
+			then sh.git({ "diff-tree", "--no-commit-id", "--name-only", "-r", c.parent, c.sha })
+			else sh.git({ "diff-tree", "--no-commit-id", "--name-only", "-r", c.sha })
 		local fileCount = 0
 		for path in string.gmatch(changed .. "\n", "([^\n]+)\n") do
 			if path ~= "" then
@@ -414,6 +416,47 @@ end
 -- True when the layer has its "<issue>: <title>" commit on `base` (plus optional review/trace commits).
 function layergit.layerFinished(layer: stack.Layer, base: string): boolean
 	return layergit.layerFinishSha(layer, base) ~= nil
+end
+
+-- f0465: stable patch-id (`git diff-tree -p <sha> | git patch-id --stable`) of commit `sha`, or nil on failure.
+function layergit.patchId(sha: string): string?
+	if sha == "" then
+		return nil
+	end
+	local diff = sh.run("git", { "diff-tree", "-p", sha })
+	if not diff.ok then
+		return nil
+	end
+	local pid = sh.run("git", { "patch-id", "--stable" }, diff.stdout)
+	if not pid.ok then
+		return nil
+	end
+	local hex = string.match(pid.stdout, "^([0-9a-f]+)")
+	if hex and #hex == 40 then
+		return hex
+	end
+	return nil
+end
+
+-- f0465: stable patch-id and commit sha of `issueId`'s finished layer in `raftId` (ignoring post-finish commits),
+-- or (nil, nil) when the layer does not exist or is not finished.
+function layergit.finishPatchId(raftId: string, issueId: string): (string?, string?)
+	local layers = layergit.layersOf(raftId)
+	if #layers == 0 then
+		return nil, nil
+	end
+	local base = (layergit.layerOneBase(raftId, layergit.layerTip(layers[1])))
+	for _, layer in layers do
+		if layer.issue == issueId then
+			local finishSha = layergit.layerFinishSha(layer, base)
+			if not finishSha then
+				return nil, nil
+			end
+			return layergit.patchId(finishSha), finishSha
+		end
+		base = layergit.layerTip(layer) or ""
+	end
+	return nil, nil
 end
 
 -- origin carries the old single branch, and that branch is not merely the worktree branch sitting at main.

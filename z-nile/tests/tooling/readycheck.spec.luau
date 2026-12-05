@@ -32,14 +32,16 @@ local DOC = table.concat({
 }, "\n")
 
 local CHECK = 'check "AC1: holds" true\n'
+local EASY_DOC = (string.gsub(DOC, "\ndesign: ready\n", "\ndesign: ready\nrisk: easy\n", 1))
 
-local function member(approval: string?): readycheck.Member
+local function member(approval: string?, doc: string?): readycheck.Member
+	local body = doc or DOC
 	return {
 		id = "c0001",
 		design = "ready",
-		doc = DOC,
+		doc = body,
 		deps = {},
-		files = { ["c0001.md"] = DOC, ["check.sh"] = CHECK, ["approval.md"] = approval or "" },
+		files = { ["c0001.md"] = body, ["check.sh"] = CHECK, ["approval.md"] = approval or "" },
 		specs = {},
 		approval = approval,
 		approvalFile = ".trackers/z-nile/issues/c0001/approval.md",
@@ -75,7 +77,8 @@ return t.spec("ready would accept it", function(it)
 		local held = raft({ where = "active", status = "active" })
 		t.expect(string.find(readycheck.reason(held) or "", "only a prepared raft", 1, true) ~= nil)
 			.toBe(true)
-		-- f0399: under ./zn dispatch every member needs an approval; outside it, done asks, not ready
+		-- f0465: outside dispatch, normal/risky need approval before coding; easy readies without approval;
+		-- under ./zn dispatch (`requireApproval`), every risk level (easy included) needs approval.
 		local bare = readycheck.reason(raft({ requireApproval = true }))
 		t.expect(
 			string.find(
@@ -86,11 +89,16 @@ return t.spec("ready would accept it", function(it)
 			) ~= nil
 		).toBe(true)
 		t.expect((string.find(bare or "", "--publish", 1, true))).toBe(nil)
-		t.expect((readycheck.reason(raft({})))).toBe(nil)
+		local bareNormal = readycheck.reason(raft({}))
+		t.expect(string.find(bareNormal or "", "c0001 has no approval", 1, true) ~= nil).toBe(true)
+		t.expect((readycheck.reason(raft({ members = { member(nil, EASY_DOC) } })))).toBe(nil)
+		local bareEasyDispatch =
+			readycheck.reason(raft({ members = { member(nil, EASY_DOC) }, requireApproval = true }))
+		t.expect(string.find(bareEasyDispatch or "", "c0001 has no approval", 1, true) ~= nil).toBe(true)
 	end)
 
 	it(
-		"outside dispatch an approved member may gain a guess, and no other part may change (f0399)",
+		"outside dispatch an easy member may gain a guess while normal refuses until re-approved (f0465)",
 		function()
 			local built = contract.build(DOC, CHECK, {}) :: contract.Parts
 			local text = contract.render({
@@ -104,15 +112,32 @@ return t.spec("ready would accept it", function(it)
 			local guessed = member(text)
 			guessed.files["guesses.md"] =
 				"# guesses\n- G1 (design, 2026-11-16): Open. Chose: Two. Why: Because.\n"
-			t.expect((readycheck.reason(raft({ members = { guessed } })))).toBe(nil)
-			local strict = readycheck.reason(raft({ members = { guessed }, requireApproval = true }))
+			local normalGuessed = readycheck.reason(raft({ members = { guessed } }))
+			t.expect(
+				string.find(normalGuessed or "", "contract changed since approval: guesses", 1, true) ~= nil
+			)
+				.toBe(true)
+			local easyBuilt = contract.build(EASY_DOC, CHECK, {}) :: contract.Parts
+			local easyText = contract.render({
+				{
+					when = "2026-11-13T00:00:00Z",
+					who = "Ada",
+					hash = contract.hash(easyBuilt),
+					parts = contract.partHashes(easyBuilt),
+				},
+			})
+			local easyGuessed = member(easyText, EASY_DOC)
+			easyGuessed.files["guesses.md"] =
+				"# guesses\n- G1 (design, 2026-11-16): Open. Chose: Two. Why: Because.\n"
+			t.expect((readycheck.reason(raft({ members = { easyGuessed } })))).toBe(nil)
+			local strict = readycheck.reason(raft({ members = { easyGuessed }, requireApproval = true }))
 			t.expect(string.find(strict or "", "contract changed since approval: guesses", 1, true) ~= nil)
 				.toBe(true)
 			local edited = member(text)
 			edited.doc = (string.gsub(DOC, "\nD\n", "\nchanged\n"))
 			local why = readycheck.reason(raft({ members = { edited } }))
 			t.expect(string.find(why or "", "contract changed since approval", 1, true) ~= nil).toBe(true)
-			local broken = member(nil)
+			local broken = member(nil, EASY_DOC)
 			broken.files["guesses.md"] = "# guesses\n- G2 (design, 2026-11-16): Skips. Chose: x. Why: y.\n"
 			t.expect(
 				string.find(readycheck.reason(raft({ members = { broken } })) or "", "guesses.md", 1, true)
@@ -145,7 +170,7 @@ return t.spec("ready would accept it", function(it)
 				end
 			)
 			t.expect(fine).toBe(nil)
-			local waiting = member(nil)
+			local waiting = member(nil, EASY_DOC)
 			waiting.deps = { { id = "c0099", state = "active" } }
 			t.expect(
 				string.find(
@@ -279,12 +304,16 @@ return t.spec("ready would accept it", function(it)
 				if proceeds(whole({ a }, groupedOf({ a }), nil, {})) then "proceeds" else "refuses",
 			},
 			{
-				"unapproved",
+				"unapproved normal",
 				if proceeds(whole({ member(nil) }, nil, nil, {})) then "proceeds" else "refuses",
 			},
 			{
-				"unapproved under dispatch",
-				if proceeds(whole({ member(nil) }, nil, nil, { requireApproval = true }))
+				"unapproved easy",
+				if proceeds(whole({ member(nil, EASY_DOC) }, nil, nil, {})) then "proceeds" else "refuses",
+			},
+			{
+				"unapproved easy under dispatch",
+				if proceeds(whole({ member(nil, EASY_DOC) }, nil, nil, { requireApproval = true }))
 					then "proceeds"
 					else "refuses",
 			},
@@ -323,8 +352,9 @@ return t.spec("ready would accept it", function(it)
 		}
 		local expect = {
 			approved = "proceeds",
-			unapproved = "proceeds", -- f0399: done asks for the approval, not ready
-			["unapproved under dispatch"] = "refuses",
+			["unapproved normal"] = "refuses", -- f0465: normal/risky require pre-code approval
+			["unapproved easy"] = "proceeds", -- f0465: easy still readies without approval outside dispatch
+			["unapproved easy under dispatch"] = "refuses",
 			["approval changed"] = "refuses",
 			["folded with its review"] = "proceeds",
 			["member redesigned since grouping"] = "refuses",
@@ -345,4 +375,48 @@ return t.spec("ready would accept it", function(it)
 		t.expect(recordOf(disk) ~= nil).toBe(true)
 		t.expect(string.find(recordOf(disk) or "", "c0001 (", 1, true) ~= nil).toBe(true)
 	end)
+
+	it(
+		"enforces rework.md missing-guess, open-rework, since-rework, and backlog code-rework rules (f0465)",
+		function()
+			local parts = contract.build(DOC, CHECK, {}) :: contract.Parts
+			local curHash = contract.hash(parts)
+			local oldHash = string.rep("0", 64)
+			local patchHash = string.rep("1", 40)
+			local appText = contract.render({
+				{
+					when = "2026-11-20T18:00:00Z",
+					who = "Ada",
+					hash = curHash,
+					parts = contract.partHashes(parts),
+				},
+			})
+			-- Missing guess named in rework.md is refused
+			local missGuess = member(appText)
+			missGuess.files["rework.md"] =
+				`# rework\n\n## W1 (design, 2026-11-20T17:00:00Z)\n- guess: G2\n- rejected: {oldHash}\n- owner: fix\n`
+			local missWhy = readycheck.reason(raft({ members = { missGuess } }))
+			t.expect(string.find(missWhy or "", "G2", 1, true) ~= nil).toBe(true)
+
+			-- Open rework (rejected == current hash) is refused
+			local openRw = member(appText)
+			openRw.files["rework.md"] =
+				`# rework\n\n## W1 (design, 2026-11-20T19:00:00Z)\n- guess: none\n- rejected: {curHash}\n- owner: redo\n`
+			local openWhy = readycheck.reason(raft({ members = { openRw } }))
+			t.expect(string.find(openWhy or "", "rework W1 is open", 1, true) ~= nil).toBe(true)
+
+			-- Closed rework newer than approval is refused with reworked since approval
+			local sinceRw = member(appText)
+			sinceRw.files["rework.md"] =
+				`# rework\n\n## W1 (design, 2026-11-20T19:00:00Z)\n- guess: none\n- rejected: {oldHash}\n- owner: redo\n`
+			local sinceWhy = readycheck.reason(raft({ members = { sinceRw } }))
+			t.expect(string.find(sinceWhy or "", "reworked since approval (W1)", 1, true) ~= nil).toBe(true)
+
+			-- Prior code rework in backlog never blocks ready
+			local codeRw = member(appText)
+			codeRw.files["rework.md"] =
+				`# rework\n\n## W1 (code, 2026-11-20T19:00:00Z)\n- guess: none\n- rejected: patch {patchHash}\n- owner: fix code\n`
+			t.expect((readycheck.reason(raft({ members = { codeRw } })))).toBe(nil)
+		end
+	)
 end)

@@ -21,6 +21,7 @@ z-nile/engine/guesses.luau
 z-nile/engine/ids.luau
 z-nile/engine/layergit.luau
 z-nile/engine/light.luau
+z-nile/engine/lightready.luau
 z-nile/engine/livecall.luau
 z-nile/engine/main.luau
 z-nile/engine/modelconsent.luau
@@ -28,10 +29,16 @@ z-nile/engine/models.luau
 z-nile/engine/mutants.luau
 z-nile/engine/projects.luau
 z-nile/engine/publish.luau
+z-nile/engine/readycheck.luau
+z-nile/engine/readyfacts.luau
+z-nile/engine/restackcmd.luau
 z-nile/engine/rounds.luau
+z-nile/engine/sendback.luau
 z-nile/engine/spend.luau
 z-nile/engine/store.luau
+z-nile/engine/trace.luau
 z-nile/engine/trackerstate.luau
+z-nile/engine/trail.luau
 z-nile/engine/treehash.luau
 z-nile/engine/tributaries.luau
 z-nile/engine/unitsfacts.luau
@@ -49,6 +56,8 @@ z-nile/go/cmd/zn/front_round6_test.go
 z-nile/go/cmd/zn/front_test.go
 z-nile/go/cmd/zn/init.go
 z-nile/go/cmd/zn/init_test.go
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/main_test.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_review_test.go
 z-nile/go/internal/host/front_round3_test.go

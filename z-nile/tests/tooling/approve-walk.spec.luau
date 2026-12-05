@@ -51,8 +51,16 @@ local function checkText(id: string): string
 	return HEAD .. 'check "AC1: holds" true\n' .. `# {ROOT}/issues/{id}/check.sh\n` .. "finish\n"
 end
 
-local function doc(id: string, design: string, raft: string, depends: string, extra: string?): string
-	return `---\nid: {id}\ntype: chore\ntitle: Title of {id}\nslug: slug-{id}\nraft: {raft}\ndepends_on: {depends}\nemergent: false\ndesign: {design}\ncreated: 2026-11-10\nstatus: prepared-quiet-copper-falcon\n---\n\n# {id}\n\n## Problem\nThe gate cannot see {id}.\n\n## Solution\nRecord a hash for {id}.\n\n## Design\nHash the contract of {id}.{extra or ""}\n\n## Acceptance criteria\nThe hash is checked.\n\n## Test plan\nSpecs cover it.\n`
+local function doc(
+	id: string,
+	design: string,
+	raft: string,
+	depends: string,
+	extra: string?,
+	risk: string?
+): string
+	local riskLine = if risk then `\nrisk: {risk}` else ""
+	return `---\nid: {id}\ntype: chore\ntitle: Title of {id}\nslug: slug-{id}\nraft: {raft}\ndepends_on: {depends}\nemergent: false\ndesign: {design}{riskLine}\ncreated: 2026-11-10\nstatus: prepared-quiet-copper-falcon\n---\n\n# {id}\n\n## Problem\nThe gate cannot see {id}.\n\n## Solution\nRecord a hash for {id}.\n\n## Design\nHash the contract of {id}.{extra or ""}\n\n## Acceptance criteria\nThe hash is checked.\n\n## Test plan\nSpecs cover it.\n`
 end
 
 local function raftDoc(id: string, members: string, order: string?): string
@@ -175,7 +183,14 @@ return t.spec("approve: the walkthrough forms", function(it)
 			local depends = if id == "c0005" then "[c0004]" elseif id == "c0001" then "[c0005]" else "[]"
 			fs.writeFile(
 				`{f.main}/{ROOT}/issues/{id}/{id}.md`,
-				doc(id, "ready", raft, depends, if id == "c0006" then nil else " Guess (prep) G1: a choice.")
+				doc(
+					id,
+					"ready",
+					raft,
+					depends,
+					if id == "c0006" then nil else " Guess (prep) G1: a choice.",
+					if id == "c0006" then "easy" else nil
+				)
 			)
 			if id ~= "c0006" then
 				fs.writeFile(`{f.main}/{ROOT}/issues/{id}/guesses.md`, `# guesses\n- {GUESS}\n`)
@@ -664,9 +679,7 @@ return t.spec("approve: the walkthrough forms", function(it)
 		).toBe(true)
 		t.expect(has(out, "  G1 chose: the first")).toBe(true)
 		t.expect(has(out, "Approve c0004 (Title of c0004)? [y/N]")).toBe(true)
-		t.expect(
-			has(out, `{run1}: 1 approved, 0 already approved, 0 changes pending, 0 left waiting, 0 refused`)
-		)
+		t.expect(has(out, `{run1}: 1 approved, 0 already approved, 0 reworked, 0 left waiting, 0 refused`))
 			.toBe(true)
 		t.expect(
 			has(
@@ -693,8 +706,7 @@ return t.spec("approve: the walkthrough forms", function(it)
 				has(no.stdout, "c0005: nothing recorded; the ruling waits for a later ./zn approve --apply")
 			)
 				.toBe(true)
-			t.expect(has(no.stdout, "0 approved, 0 already approved, 0 changes pending, 1 left waiting"))
-				.toBe(true)
+			t.expect(has(no.stdout, "0 approved, 0 already approved, 0 reworked, 1 left waiting")).toBe(true)
 			t.expect(onMain("c0005/approval.md")).toBe(false)
 		end
 	end)
@@ -753,26 +765,39 @@ return t.spec("approve: the walkthrough forms", function(it)
 		t.expect(has(bare, "more: see")).toBe(false)
 	end)
 
-	it("a change ruling is shown, plainly not applied, and shown again by the next --apply", function()
+	it("a change ruling asks y/N, leaves unchanged on n, and runs ./zn rework on y", function()
+		-- On n: nothing changes and ruling waits for a later --apply
 		local run3 =
 			runWith("c0005", { "change", "--stage", "design", "--guess", "G1", "--note", "keep the old way" })
-		for _ = 1, 2 do
-			local r = onTerminal(f.main, `approve --apply {run3}`, "y")
-			local out = r.stdout .. r.stderr
-			t.expect(r.ok).toBe(true)
-			t.expect(
-				has(
-					out,
-					`c0005 (Title of c0005): the owner ruled a change to G1 at the design stage: "keep the old way". Nothing changes yet: ./zn rework is not built`
-				)
-			).toBe(true)
-			t.expect(has(out, "1 changes pending")).toBe(true)
-			-- no question is asked about it and no command that does not exist is offered
-			t.expect(has(out, "[y/N]")).toBe(false)
-			t.expect(has(out, "To carry the change out")).toBe(false)
-			t.expect(has(fs.readFile(`{runDir(run3)}/applied.tsv`), "c0005")).toBe(false)
-		end
-		t.expect(onMain("c0005/approval.md")).toBe(false)
+		local declined = onTerminal(f.main, `approve --apply {run3}`, "n")
+		local dOut = declined.stdout .. declined.stderr
+		t.expect(declined.ok).toBe(true)
+		t.expect(has(dOut, "Rework c0005 (Title of c0005) at design stage? [y/N]")).toBe(true)
+		t.expect(has(dOut, "0 reworked, 1 left waiting")).toBe(true)
+		t.expect(has(fs.readFile(`{runDir(run3)}/applied.tsv`), "c0005")).toBe(false)
+		t.expect(onMain("c0005/rework.md")).toBe(false)
+
+		-- On y on a dedicated ticket c0011: runs ./zn rework, publishes rework.md, records reworked in applied.tsv
+		fixture.git(f.main, { "pull", "-q", "--ff-only", "origin", "main" })
+		fs.writeDir(`{f.main}/{ROOT}/issues/c0011`)
+		fs.writeFile(
+			`{f.main}/{ROOT}/issues/c0011/c0011.md`,
+			doc("c0011", "ready", "", "[]", " Guess (prep) G1: a choice.")
+		)
+		fs.writeFile(`{f.main}/{ROOT}/issues/c0011/check.sh`, checkText("c0011"))
+		fs.writeFile(`{f.main}/{ROOT}/issues/c0011/guesses.md`, `# guesses\n- {GUESS}\n`)
+		publish("add c0011 for change apply")
+		local run3y =
+			runWith("c0011", { "change", "--stage", "design", "--guess", "G1", "--note", "keep the old way" })
+		local applied = onTerminal(f.main, `approve --apply {run3y}`, "y")
+		local aOut = applied.stdout .. applied.stderr
+		t.expect(`{applied.ok} {aOut}`).toBe(`true {aOut}`)
+		t.expect(has(aOut, "Rework c0011 (Title of c0011) at design stage? [y/N]")).toBe(true)
+		t.expect(has(aOut, "1 reworked, 0 left waiting")).toBe(true)
+		t.expect(has(fs.readFile(`{runDir(run3y)}/applied.tsv`), "c0011\t")).toBe(true)
+		t.expect(has(fs.readFile(`{runDir(run3y)}/applied.tsv`), "\treworked\t")).toBe(true)
+		t.expect(onMain("c0011/rework.md")).toBe(true)
+		t.expect(onMain("c0011/approval.md")).toBe(false)
 	end)
 
 	it("a hand-made run is refused: no queue.tsv, or a ticket that does not wait now", function()
@@ -837,11 +862,9 @@ return t.spec("approve: the walkthrough forms", function(it)
 		t.expect(r.ok).toBe(true)
 		t.expect(has(r.stdout, "c0008 (Title of c0008): already approved; nothing to record")).toBe(true)
 		t.expect(
-			has(
-				r.stdout,
-				`{early}: 0 approved, 1 already approved, 0 changes pending, 0 left waiting, 0 refused`
-			)
-		).toBe(true)
+			has(r.stdout, `{early}: 0 approved, 1 already approved, 0 reworked, 0 left waiting, 0 refused`)
+		)
+			.toBe(true)
 	end)
 
 	it("an approval is refused when the design changed since it was walked, naming the part", function()

@@ -8,6 +8,7 @@ local ledger = require("./ledger")
 local pathsLib = require("./paths")
 local process = require("@lune/process")
 local projects = require("./projects")
+local sendback = require("./sendback")
 local task = require("@lune/task")
 
 local publish = {}
@@ -131,10 +132,10 @@ function publish.allowed(path: string, roots: { string }, counter: string?): boo
 	if string.find(rel, "/", 1, true) then
 		return false
 	end
-	-- an issue's spend.md is published append-only; a raft's summary stays on its branch
+	-- an issue's spend.md, approval.md and rework.md are published; a raft's summary stays on its branch
 	return rel == `{id}.md`
 		or rel == "check.sh"
-		or (isIssue(id) and (rel == "spend.md" or rel == "approval.md"))
+		or (isIssue(id) and (rel == "spend.md" or rel == "approval.md" or rel == sendback.FILE))
 end
 
 -- The directory of an item file: `path` without its `/<rel>`.
@@ -868,9 +869,59 @@ function publish.commit(
 		if why then
 			return fail(why)
 		end
+		-- f0465: validate rework.md appends first so companion <id>.md edits (idea/design) can check reworkStageByDir
+		local reworkStageByDir: { [string]: string } = {}
+		local rwSuffix = "/" .. sendback.FILE
+		for _, c in out do
+			if c.from or string.sub(c.path, -#rwSuffix) ~= rwSuffix then
+				continue
+			end
+			if not publish.allowed(c.path, roots, counter) then
+				return fail(`{c.path} is not a tracker item file under a project root of origin/main`)
+			end
+			for _, dir in moved do
+				if string.sub(c.path, 1, #dir + 1) == dir .. "/" then
+					return fail(`{c.path} is inside {dir}, which this publish moves away`)
+				end
+			end
+			if string.find(c.content, "\r", 1, true) then
+				return fail(`{c.path}: carriage returns are not allowed in a published change`)
+			end
+			if string.find(c.path, "/done/", 1, true) then
+				return fail(`{c.path}: a done issue is never reworked`)
+			end
+			local rid, rrel = publish.itemPath(c.path)
+			if not rid or not rrel or not isIssue(rid) or rrel ~= sendback.FILE then
+				return fail(`{c.path}: rework.md belongs only in an issue folder`)
+			end
+			local dir = itemDir(c.path, rrel)
+			local docPath = `{dir}/{rid}.md`
+			local docExisting = buildRead(docPath)
+			if not docExisting then
+				return fail(`{c.path}: no {rid}.md beside it on origin/main`)
+			end
+			if closing.closedDoc(docExisting) then
+				return fail(`{c.path}: {rid} is closed on origin/main: a closed issue is never reworked`)
+			end
+			local stage, rwErr = sendback.appendOnly(buildRead(c.path), c.content)
+			if not stage then
+				return fail(`{c.path}: {rwErr}`)
+			end
+			local isActive = string.find(c.path, "/active/", 1, true) ~= nil
+			if (stage == "idea" or stage == "design") and isActive then
+				return fail(`{c.path}: {stage} rework is refused for an active issue (stop its raft first)`)
+			end
+			if stage == "code" and not isActive then
+				return fail(`{c.path}: code rework is refused for a backlog issue`)
+			end
+			reworkStageByDir[dir] = stage
+		end
 		for _, c in out do
 			if c.from then
 				continue -- validated above, byte for byte against origin
+			end
+			if string.sub(c.path, -#rwSuffix) == rwSuffix then
+				continue -- validated above
 			end
 			if not publish.allowed(c.path, roots, counter) then
 				return fail(`{c.path} is not a tracker item file under a project root of origin/main`)
@@ -931,10 +982,20 @@ function publish.commit(
 				continue
 			end
 			if existing then
-				-- c0278: a closed document is never published again, a status-only edit included
-				local editWhy = publish.existingEdit(publish.itemPath(c.path) or c.path, existing, c.content)
-				if editWhy then
-					return fail(`{c.path}: {editWhy}`)
+				local pid, prel = publish.itemPath(c.path)
+				local dir = if pid and prel then itemDir(c.path, prel) else ""
+				local rwStage = reworkStageByDir[dir]
+				if pid and prel == `{pid}.md` and (rwStage == "idea" or rwStage == "design") then
+					local docWhy = sendback.docGuard(existing, c.content)
+					if docWhy then
+						return fail(`{c.path}: {docWhy}`)
+					end
+				else
+					-- c0278: a closed document is never published again, a status-only edit included
+					local editWhy = publish.existingEdit(pid or c.path, existing, c.content)
+					if editWhy then
+						return fail(`{c.path}: {editWhy}`)
+					end
 				end
 			end
 		end

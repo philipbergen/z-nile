@@ -97,6 +97,8 @@ usage: ./zn <command> ...
                                                 ticket, or the folder's project): writes a run, starts the CLI on it, then --apply
   approve --ruling <run> <issue-id> approve|change ...   a session writes one ruling; it records nothing
   approve --apply <run>                         the person's y/N for each ruling in a terminal; only this records
+  rework <issue-id> --stage idea|design|code [--guess G<n>|none] --note "<owner>" [--lesson "<rule>" --ask "<question?>"] [--into <skill>/<slug>] | --lessons
+                                                send an issue back to idea, design or code (human terminal only)
   guess <issue-id> --step design|raft|build --open <text> --chose <text> --why <text>
                                                 record one guess in the issue's guesses.md (commits nothing)
   guesses <issue-id|R-id> [--check]             print each issue's guesses and its approval state (--check: do they parse)
@@ -937,6 +939,8 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
 				or a == "--abort"
 				or a == "--parity"
 				or a == "--models"
+				or a == "--lessons"
+				or a == "--help"
 			)
 		then
 			opts[a] = { "true" }
@@ -1169,6 +1173,7 @@ local function keepRecords(root: string, idMap: { [string]: string }, rewrite: (
 		return files, parts
 	end
 	local approved: { [string]: string } = {} -- id -> approval.standing before the rewrite
+	local reworked: { [string]: string } = {} -- f0465: id -> contract hash before the rewrite
 	for id, dir in before do
 		if store.isIssueId(id) then
 			local files, parts = approvalView(id, dir)
@@ -1177,6 +1182,9 @@ local function keepRecords(root: string, idMap: { [string]: string }, rewrite: (
 				if standing ~= "stale" then
 					approved[id] = standing
 				end
+			end
+			if files["rework.md"] and parts then
+				reworked[id] = contract.hash(parts)
 			end
 		end
 	end
@@ -1204,6 +1212,21 @@ local function keepRecords(root: string, idMap: { [string]: string }, rewrite: (
 				local text = approval.reseal(fs.readFile(`{dir}/approval.md`), parts, standing)
 				if text then
 					fs.writeFile(`{dir}/approval.md`, text)
+				end
+			end
+		end
+	end
+	local sendbackReseal = require("./sendback")
+	for id, oldHash in reworked do
+		local nid = idMap[id] or id
+		local dir = after[nid]
+		if dir and fs.isFile(`{dir}/rework.md`) then
+			local _, parts = approvalView(nid, dir)
+			if parts then
+				local text =
+					sendbackReseal.reseal(fs.readFile(`{dir}/rework.md`), oldHash, contract.hash(parts))
+				if text then
+					fs.writeFile(`{dir}/rework.md`, text)
 				end
 			end
 		end
@@ -1721,6 +1744,157 @@ function f0399.approvalGap(item: store.Item): string?
 	return `changed: {table.concat(verdict.changed, ", ")}`
 end
 
+-- f0465: read rework.md for an issue from `ref` (default "origin/main"), checking both active/ and backlog paths
+-- across all registered roots so a just-stopped or just-readied ticket's rework.md is never missed.
+-- Fails closed on a malformed file.
+function f0399.readOriginRework(id: string, ref: string?): ({ any }, string?)
+	local atRef = ref or "origin/main"
+	local sendback = require("./sendback")
+	local reg = projects.at(atRef)
+	local roots: { string } = if reg then projects.roots(reg) else store.roots()
+	for _, r in roots do
+		for _, st in { "active", "backlog" } :: { store.State } do
+			local d = store.dirFor("issue", st, id, r)
+			local got = sh.run("git", { "show", `{atRef}:{d}/{sendback.FILE}` })
+			if got.ok then
+				local entries, err = sendback.parse(got.stdout)
+				if not entries then
+					fail(`{id}: {sendback.FILE} does not parse: {err}`)
+				end
+				return entries :: any, got.stdout
+			end
+		end
+	end
+	return {}, nil
+end
+
+-- f0465: build contract.Parts for an issue folder inside a `publish.commit` tree snapshot (`paths`, `read`).
+function f0399.treeParts(
+	id: string,
+	dir: string,
+	paths: { string },
+	read: (string) -> string?
+): contract.Parts?
+	local folder = treeFolderFiles(paths, read, dir)
+	local promoted: { [string]: string }? = nil
+	local anySpec = false
+	for rel in folder do
+		if string.match(rel, "^acceptance/.+%.spec%.luau$") then
+			anySpec = true
+			break
+		end
+	end
+	if not anySpec then
+		local reg = projects.at("origin/main")
+		if reg then
+			local root = projects.rootOf(dir, projects.roots(reg))
+			if root then
+				local dest = projects.promotedDir(reg, root, id)
+				promoted = treeFolderFiles(paths, read, dest)
+			end
+		end
+	end
+	local parts = approval.partsOf(id, folder, promoted)
+	return parts
+end
+
+-- f0465: evaluate sendback.state for a store.Item against `approvalWhen`, reading rework.md from origin/main
+-- (or disk when there is no origin).
+function f0399.reworkStateFor(item: store.Item, approvalWhen: string?): any
+	local sendback = require("./sendback")
+	local entries: { any } = {}
+	if hasOrigin() then
+		entries = f0399.readOriginRework(item.id, "origin/main")
+	else
+		local rwPath = `{item.dir}/{sendback.FILE}`
+		if fs.isFile(rwPath) then
+			local parsed, err = sendback.parse(fs.readFile(rwPath))
+			if not parsed then
+				fail(`{item.id}: {sendback.FILE} does not parse: {err}`)
+			end
+			entries = parsed :: any
+		end
+	end
+	if #entries == 0 then
+		return sendback.state({}, true, "", "backlog", nil, approvalWhen)
+	end
+	local front = store.readFront(item.doc)
+	local parts = approval.collect(".", item)
+	local hash = if parts then contract.hash(parts) else ""
+	local layerState: "backlog" | "unfinished" | "finished" = "backlog"
+	local finishPatchId: string? = nil
+	if item.state == "active" then
+		local raftId = front.raft or ""
+		finishPatchId = if raftId ~= "" then layergit.finishPatchId(raftId, item.id) else nil
+		layerState = if finishPatchId then "finished" else "unfinished"
+	end
+	return sendback.state(entries, front.design == "ready", hash, layerState, finishPatchId, approvalWhen)
+end
+
+-- f0465: inspect a backlog issue's rework state strictly from `base` (e.g. origin/main) for land/scope guards.
+function f0399.backlogReworkAt(id: string, base: string, root: string): any?
+	local sendback = require("./sendback")
+	local dir = store.dirFor("issue", "backlog", id, root)
+	local shownRw = sh.run("git", { "show", `{base}:{dir}/{sendback.FILE}` })
+	if not shownRw.ok then
+		return nil
+	end
+	local entries, err = sendback.parse(shownRw.stdout)
+	if not entries then
+		fail(`{id}: {sendback.FILE} does not parse: {err}`)
+	end
+	local shownDoc = sh.run("git", { "show", `{base}:{dir}/{id}.md` })
+	if not shownDoc.ok then
+		return nil
+	end
+	local listed = sh.run("git", { "ls-tree", "-r", "--name-only", base, "--", dir })
+	local folder: { [string]: string } = {}
+	if listed.ok then
+		local prefix = dir .. "/"
+		for relPath in string.gmatch(listed.stdout .. "\n", "([^\n]*)\n") do
+			if string.sub(relPath, 1, #prefix) == prefix then
+				local body = sh.run("git", { "show", `{base}:{relPath}` })
+				if body.ok then
+					folder[string.sub(relPath, #prefix + 1)] = body.stdout
+				end
+			end
+		end
+	end
+	local promoted: { [string]: string } = {}
+	local anySpec = false
+	for rel in folder do
+		if string.match(rel, "^acceptance/.+%.spec%.luau$") then
+			anySpec = true
+			break
+		end
+	end
+	if not anySpec then
+		local reg = projects.at(base)
+		if reg then
+			local dest = projects.promotedDir(reg, root, id)
+			local lp = sh.run("git", { "ls-tree", "-r", "--name-only", base, "--", dest })
+			if lp.ok then
+				local prefix = dest .. "/"
+				for relPath in string.gmatch(lp.stdout .. "\n", "([^\n]*)\n") do
+					if
+						string.sub(relPath, 1, #prefix) == prefix and string.match(relPath, "%.spec%.luau$")
+					then
+						local body = sh.run("git", { "show", `{base}:{relPath}` })
+						if body.ok then
+							promoted[string.sub(relPath, #prefix + 1)] = body.stdout
+						end
+					end
+				end
+			end
+		end
+	end
+	local parts = approval.partsOf(id, folder, promoted)
+	local hash = if parts then contract.hash(parts) else ""
+	local f = frontOf(shownDoc.stdout)
+	local lastApp = sendback.lastApprovalWhen(folder["approval.md"])
+	return sendback.state(entries :: any, f.design == "ready", hash, "backlog", nil, lastApp)
+end
+
 local function designOpen(item: store.Item): string?
 	local n = latestRound(item.dir, "design-review")
 	if n == 0 then
@@ -1786,12 +1960,41 @@ local function setStatus(id: string, to: string)
 			if cur == "closed" then
 				return `{t} is closed (won't do): nothing moves a closed issue`
 			end
+			local tDir = string.sub(tp, 1, #tp - #t - 4)
+			local sendback = require("./sendback")
+			local rwText = read(`{tDir}/{sendback.FILE}`)
+			local rwEntries: { any }? = nil
+			local rwState: any = nil
+			local rwOriginHash = ""
+			if rwText then
+				local parsed, perr = sendback.parse(rwText)
+				if not parsed then
+					return `{t}: {sendback.FILE} does not parse: {perr}`
+				end
+				rwEntries = parsed
+				local op = f0399.treeParts(t, tDir, paths, read)
+				rwOriginHash = if op then contract.hash(op) else ""
+				rwState = sendback.state(
+					parsed,
+					tf.design == "ready",
+					rwOriginHash,
+					"backlog",
+					nil,
+					sendback.lastApprovalWhen(read(`{tDir}/approval.md`))
+				)
+			end
 			if t ~= id and carried and store.isRaftId(id) then
-				originHashes[t] =
-					raftplan.recordHash(t, treeFolderFiles(paths, read, string.sub(tp, 1, #tp - #t - 4)))
+				originHashes[t] = raftplan.recordHash(t, treeFolderFiles(paths, read, tDir))
 			end
 			-- c0116 (review 001 F1): an issue in a raft is redesigned through its raft, never claimed past it
-			if t == id and not store.isRaftId(id) and to == "preparing" and (tf.raft or "") ~= "" then
+			-- f0465: an issue with an open idea/design rework on origin/main is claimed in place while keeping raft:
+			if
+				t == id
+				and not store.isRaftId(id)
+				and to == "preparing"
+				and (tf.raft or "") ~= ""
+				and not (rwState ~= nil and rwState.open)
+			then
 				return `{id} is in {tf.raft} on origin/main: z-raft takes it out first (./zn unfold {tf.raft} {id}), then z-design claims it`
 			end
 			if t ~= id then
@@ -1855,6 +2058,37 @@ local function setStatus(id: string, to: string)
 				if unnamed then
 					return unnamed
 				end
+				-- f0465: carried prepared enforces ideaRecaptured + idea.designRefusal and rework.md-guess presence
+				if rwEntries and not store.isRaftId(t) then
+					local maxIdea = sendback.maxIdeaN(rwEntries)
+					if maxIdea ~= nil then
+						local readyfacts = require("./readyfacts")
+						if
+							not readyfacts.ideaRecaptured(
+								t,
+								rwEntries,
+								tf.design == "ready",
+								rwOriginHash,
+								"origin/main"
+							)
+						then
+							return `{t}: idea rework W{maxIdea} has not been re-captured yet. Run ./zn idea {t} --text "..." and ./zn land -m "tracker: new {t} <title>" first.`
+						end
+						local ideaWhy = idea.designRefusal(tt, read(`{tDir}/idea-review-001.md`), t)
+						if ideaWhy then
+							return ideaWhy
+						end
+					end
+					local localGuessPath = `{localItem.dir}/{f0399.lib.FILE}`
+					local localGuessText = if fs.isFile(localGuessPath)
+						then fs.readFile(localGuessPath)
+						else nil
+					for _, e in rwEntries do
+						if e.guess ~= "none" and not f0399.lib.has(localGuessText, e.guess) then
+							return `{t}: rework W{e.n} cites {e.guess}, which is missing from {localGuessPath}: carry {e.guess} into {f0399.lib.FILE} before status {id} prepared`
+						end
+					end
+				end
 			end
 			if
 				not (
@@ -1865,6 +2099,23 @@ local function setStatus(id: string, to: string)
 				return `{t} is {cur} on origin/main: cannot move to {to}`
 			end
 			if t == id and not store.isRaftId(id) and to == "preparing" then
+				if rwEntries then
+					local maxIdea = sendback.maxIdeaN(rwEntries)
+					if maxIdea ~= nil then
+						local readyfacts = require("./readyfacts")
+						if
+							not readyfacts.ideaRecaptured(
+								t,
+								rwEntries,
+								tf.design == "ready",
+								rwOriginHash,
+								"origin/main"
+							)
+						then
+							return `{t}: idea rework W{maxIdea} has not been re-captured yet. Run ./zn idea {t} --text "..." and ./zn land -m "tracker: new {t} <title>" first.`
+						end
+					end
+				end
 				local suffix = `/{t}.md`
 				local reviewPath = if string.sub(tp, -#suffix) == suffix
 					then string.sub(tp, 1, #tp - #suffix) .. "/idea-review-001.md"
@@ -2736,6 +2987,16 @@ local function captureScope(diff: string, base: string): string?
 	local seen = false
 	local captured: { [string]: boolean } = {}
 	local spends: { { id: string, path: string } } = {}
+	local ideaFiles: { { id: string, path: string } } = {}
+	local ideaReworkCache: { [string]: boolean } = {}
+	local function hasOpenIdeaRework(id: string, itemRoot: string): boolean
+		local key = `{itemRoot}:{id}`
+		if ideaReworkCache[key] == nil then
+			local rw = f0399.backlogReworkAt(id, base, itemRoot)
+			ideaReworkCache[key] = rw ~= nil and rw.open == true and rw.needsIdea == true
+		end
+		return ideaReworkCache[key]
+	end
 	for line in string.gmatch(diff, "[^\n]+") do
 		seen = true
 		local kind, path = string.match(line, "^(%a)\t(.+)$")
@@ -2754,6 +3015,29 @@ local function captureScope(diff: string, base: string): string?
 				return `not a capture change: {path} must stay a plain file (mode 100644)`
 			end
 			table.insert(spends, { id = spendId, path = path })
+			continue
+		end
+		-- f0465: an issue with an open idea rework on base may add/edit/delete idea-review-NNN.md / idea-refute-NNN.md
+		local ideaId = if root and rest
+			then string.match(rest, "^issues/([^/]+)/idea%-review%-%d%d%d%.md$") or string.match(
+				rest,
+				"^issues/([^/]+)/idea%-refute%-%d%d%d%.md$"
+			)
+			else nil
+		if
+			ideaId
+			and root
+			and store.isIssueId(ideaId)
+			and (kind == "A" or kind == "M" or kind == "D")
+			and hasOpenIdeaRework(ideaId, root)
+		then
+			if kind == "A" or kind == "M" then
+				local mode = sh.run("git", { "ls-tree", "HEAD", "--", path })
+				if not mode.ok or string.sub(mode.stdout, 1, 7) ~= "100644 " then
+					return `not a capture change: {path} must stay a plain file (mode 100644)`
+				end
+			end
+			table.insert(ideaFiles, { id = ideaId, path = path })
 			continue
 		end
 		local a, b = nil, nil
@@ -2781,9 +3065,13 @@ local function captureScope(diff: string, base: string): string?
 		if now.id ~= a then
 			return `not a capture change: {path} must keep id: {a}`
 		end
+		local allowIdeaMove = root ~= nil and hasOpenIdeaRework(a, root)
 		for _, keys in { wasKeys, nowKeys } do
 			for _, k in keys do
 				if not CAPTURE_KEYS[k] and was[k] ~= now[k] then
+					if k == "idea" and allowIdeaMove and now.idea == "challenged" then
+						continue
+					end
 					return `not a capture change: {path} changes {k}: (a capture edits only the title, depends_on, tributary, fixes and the sections)`
 				end
 			end
@@ -2819,6 +3107,11 @@ local function captureScope(diff: string, base: string): string?
 	for _, entry in spends do
 		if not captured[entry.id] then
 			return `not a capture change: {entry.path} (a capture's spend record belongs to an issue document this land changes)`
+		end
+	end
+	for _, entry in ideaFiles do
+		if not captured[entry.id] then
+			return `not a capture change: {entry.path} (an idea rework's review/refute file must land alongside {entry.id}.md)`
 		end
 	end
 	if not seen then
@@ -2859,6 +3152,11 @@ local function approvedDrift(base: string): string?
 		end
 		local item = found :: store.Item?
 		if item and item.kind == "issue" then
+			-- f0465: an issue with an open idea/design rework on base is intentionally editing its design/idea past an older approval.md
+			local rw = f0399.backlogReworkAt(item.id, base, item.root)
+			if rw and rw.open then
+				continue
+			end
 			local problem = approval.refusal(".", item, false)
 			if problem then
 				return problem
@@ -2904,6 +3202,40 @@ function cmd.land(_: { string }, opts: { [string]: { string } })
 		local refusal = captureScope(diff, base)
 		if refusal then
 			fail(refusal)
+		end
+		-- f0465: landing a re-captured idea during open idea rework requires a `tracker: new <id> ...` subject
+		-- checked BEFORE running the gate or pushing so a non-capture subject never pushes
+		local plannedMsg = if given and given[1] and given[1] ~= "" then given[1] else nil
+		local plannedSubject: string
+		if plannedMsg then
+			plannedSubject = string.match(plannedMsg, "^[^\n]*") or ""
+		else
+			local subjects = sh.git({ "log", "--reverse", "--no-merges", "--format=%s", `{base}..HEAD` })
+			plannedSubject = string.match(subjects, "^[^\n]*") or "tracker: capture"
+		end
+		local regAt = projects.at(base)
+		if regAt then
+			local rootsAt = projects.roots(regAt)
+			local checked: { [string]: boolean } = {}
+			for line in string.gmatch(diff, "[^\n]+") do
+				local _, path = string.match(line, "^(%a)\t(.+)$")
+				if path then
+					local itemRoot, rest = projects.rootOf(path, rootsAt)
+					local id = if itemRoot and rest then string.match(rest, "^issues/([^/]+)/") else nil
+					if id and itemRoot and store.isIssueId(id) and not checked[id] then
+						checked[id] = true
+						local rw = f0399.backlogReworkAt(id, base, itemRoot)
+						if rw and rw.open and rw.needsIdea then
+							local named = require("./trail").namedIds(plannedSubject)
+							if not table.find(named, id) then
+								fail(
+									`{id}: has an open idea rework: land its re-capture with ./zn land -m "tracker: new {id} <title>" (got "{plannedSubject}")`
+								)
+							end
+						end
+					end
+				end
+			end
 		end
 	end
 	sh.git({ "fetch", "--quiet", "origin", "main" })
@@ -5384,13 +5716,16 @@ local function traceProblems(raft: store.Item, printSkeletonOnly: boolean?): { s
 	end
 
 	local function collectLayerCommits(base: string, tip: string): { trace.LayerCommit }
-		local raw = sh.git({ "log", "--reverse", "--format=%H%x09%P%x09%s", `{base}..{tip}` })
+		local raw =
+			sh.git({ "log", "--first-parent", "--reverse", "--format=%H%x09%P%x09%s", `{base}..{tip}` })
 		local out: { trace.LayerCommit } = {}
 		for line in string.gmatch(raw .. "\n", "([^\n]+)\n") do
 			local sha, parents, subject = string.match(line, "^(%x+)\t([^\t]*)\t(.*)$")
 			if sha then
 				local firstParent = string.match(parents or "", "^(%x+)") or ""
-				local changed = sh.git({ "diff-tree", "--no-commit-id", "--name-only", "-r", sha })
+				local changed = if firstParent ~= ""
+					then sh.git({ "diff-tree", "--no-commit-id", "--name-only", "-r", firstParent, sha })
+					else sh.git({ "diff-tree", "--no-commit-id", "--name-only", "-r", sha })
 				local files: { string } = {}
 				for path in string.gmatch(changed .. "\n", "([^\n]+)\n") do
 					if path ~= "" then
@@ -5641,13 +5976,24 @@ function cmd.done(pos: { string })
 			fail(memberGuess)
 		end
 	end
+	local sendbackDone = require("./sendback")
 	if layergit.readyRecord(raft.id).lands then
-		-- f0399: nothing lands without an approval that holds in the tree being landed; the whole raft waits
+		-- f0399, f0465: nothing lands without an approval that holds in the tree being landed and no open/unreapproved rework
 		local waiting: { string } = {}
 		for _, m in issues do
+			local appPath = approval.file(m)
+			local appText = if fs.isFile(appPath) then fs.readFile(appPath) else nil
+			local rw = f0399.reworkStateFor(m, sendbackDone.lastApprovalWhen(appText))
+			if rw.open then
+				fail(
+					`{raft.id}: {m.id} has open rework W{rw.openEntry.n} ({rw.openEntry.stage}): finish the rework before ./zn done {raft.id}`
+				)
+			end
 			local gap = f0399.approvalGap(m)
 			if gap then
 				table.insert(waiting, `{m.id} ({gap})`)
+			elseif rw.since ~= nil then
+				table.insert(waiting, `{m.id} (reworked since approval (W{rw.since}))`)
 			end
 		end
 		if #waiting > 0 then
@@ -5664,6 +6010,17 @@ function cmd.done(pos: { string })
 			local drift = approval.refusal(".", m, onMain)
 			if drift then
 				fail(drift)
+			end
+			local appPath = approval.file(m)
+			local appText = if fs.isFile(appPath) then fs.readFile(appPath) else nil
+			local rw = f0399.reworkStateFor(m, sendbackDone.lastApprovalWhen(appText))
+			if rw.open then
+				fail(
+					`{raft.id}: {m.id} has open rework W{rw.openEntry.n} ({rw.openEntry.stage}): finish the rework before ./zn done {raft.id}`
+				)
+			end
+			if rw.since ~= nil then
+				fail(`{m.id}: reworked since approval (W{rw.since}). Run ./zn approve {m.id} again.`)
 			end
 		end
 	end
@@ -6555,6 +6912,40 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 			end
 		end
 		local mainCopy, seen = places.load(id, top, scratch, trees)
+		-- f0465: mark any copy whose approval predates a rework so approveplace.choose doesn't skip re-approval
+		if mainCopy and mainCopy.active then
+			sh.run("git", { "fetch", "-q", "origin" })
+		end
+		local rwEntriesPlace = f0399.readOriginRework(id, "origin/main")
+		if #rwEntriesPlace > 0 then
+			local sendbackPlace = require("./sendback")
+			local layerState: "backlog" | "unfinished" | "finished" = "backlog"
+			local finishPid: string? = nil
+			if mainCopy and mainCopy.active then
+				finishPid = if mainCopy.raft then layergit.finishPatchId(mainCopy.raft, id) else nil
+				layerState = if finishPid then "finished" else "unfinished"
+			end
+			local function markReworked(c: places.Copy?)
+				if not c then
+					return
+				end
+				local st = sendbackPlace.state(
+					rwEntriesPlace,
+					c.ready,
+					c.hash or "",
+					if c.active then layerState else "backlog",
+					if c.active then finishPid else nil,
+					c.approvalWhen
+				)
+				if st.since ~= nil or st.open then
+					c.reworked = true
+				end
+			end
+			markReworked(mainCopy)
+			for _, w in seen do
+				markReworked(w.copy)
+			end
+		end
 		local choice, refusal = places.choose(id, mainCopy, seen, publishOnly)
 		if not choice then
 			fail(refusal :: string)
@@ -6684,6 +7075,18 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 			if not sh.run("git", { "cat-file", "-e", `{ref}:{path}` }).ok then
 				fail(`{id} has no approval on {name}. Run ./zn approve {id} first.`)
 			end
+			-- f0465: refuse pushing a pre-rework approval past an open or newer rework
+			local appShown = sh.run("git", { "show", `{ref}:{path}` })
+			if appShown.ok then
+				local sendbackPub = require("./sendback")
+				local rwPub = f0399.reworkStateFor(item, sendbackPub.lastApprovalWhen(appShown.stdout))
+				if rwPub.open then
+					fail(`{id}: rework W{rwPub.openEntry.n} ({rwPub.openEntry.stage}) is still open`)
+				end
+				if rwPub.since ~= nil then
+					fail(`{id}: reworked since approval (W{rwPub.since}). Run ./zn approve {id} again.`)
+				end
+			end
 			if not publishing() then
 				notYet("publishing is off (PICKMAN_PUBLISH=0, or inside a check)")
 			end
@@ -6792,6 +7195,14 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 			print(`{id} is already approved on origin/main`)
 			return
 		end
+		-- f0465: refuse publishing a pre-rework approval row past a rework on origin/main
+		local rwPubBack = f0399.reworkStateFor(item, (newest :: contract.Row).when)
+		if rwPubBack.open then
+			fail(`{id}: rework W{rwPubBack.openEntry.n} ({rwPubBack.openEntry.stage}) is still open`)
+		end
+		if rwPubBack.since ~= nil then
+			fail(`{id}: reworked since approval (W{rwPubBack.since}). Run ./zn approve {id} again.`)
+		end
 		refuseStale()
 		-- built from origin/main's file as each attempt reads it, so a row another machine appended meanwhile is kept
 		local result = published(publish.commit(".", function(_paths, read, _roots, _counter)
@@ -6830,6 +7241,13 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 			)
 		end
 		local row = verdict.row :: contract.Row
+		local rwCheck = f0399.reworkStateFor(item, row.when)
+		if rwCheck.open then
+			fail(`{id}: rework W{rwCheck.openEntry.n} ({rwCheck.openEntry.stage}) is still open`)
+		end
+		if rwCheck.since ~= nil then
+			fail(`{id}: reworked since approval (W{rwCheck.since}). Run ./zn approve {id} again.`)
+		end
 		print(`{id} approved {row.hash} at {row.when} by {row.who}`)
 		return
 	end
@@ -6930,7 +7348,18 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		print(`{id}: origin/main's {current} does not parse: this approval replaces it`)
 		fs.removeFile(current)
 	end
-	local when = os.date("!%Y-%m-%dT%H:%M:%SZ") :: string
+	local sendbackApp = require("./sendback")
+	local rwEntriesRec = if hasOrigin() then f0399.readOriginRework(id, "origin/main") else {}
+	if #rwEntriesRec > 0 then
+		local rwRec = f0399.reworkStateFor(item, nil)
+		if rwRec.open then
+			fail(
+				`{id}: rework W{rwRec.openEntry.n} ({rwRec.openEntry.stage}) is still open: finish the rework before approving`
+			)
+		end
+	end
+	local latestRwWhen: string? = if #rwEntriesRec > 0 then rwEntriesRec[#rwEntriesRec].when else nil
+	local when = sendbackApp.afterIso(os.date("!%Y-%m-%dT%H:%M:%SZ") :: string, latestRwWhen)
 	local text, aerr = approval.append(".", item, who, when)
 	if not text then
 		fail(`{id}: {aerr}`)
@@ -6946,6 +7375,275 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 	if hasOrigin() then
 		count()
 	end
+end
+
+-- `rework <issue-id> --stage idea|design|code [--guess G<n>|none] --note "<owner>" [--lesson "<rule>" --ask "<question?>"] [--into <skill>/<slug>] | --lessons` (f0465):
+-- sends an issue back to idea, design or code stage by publishing a rework.md entry to origin/main (human terminal only).
+function cmd.rework(pos: { string }, opts: { [string]: { string } })
+	local usage =
+		'usage: rework <issue-id> --stage idea|design|code [--guess G<n>|none] --note "<owner>" [--lesson "<rule>" --ask "<question?>"] [--into <skill>/<slug>] | --lessons'
+	local REWORK_OPTS: { [string]: boolean } = {
+		["--stage"] = true,
+		["--guess"] = true,
+		["--note"] = true,
+		["--lesson"] = true,
+		["--ask"] = true,
+		["--into"] = true,
+		["--lessons"] = true,
+		["--help"] = true,
+	}
+	for k in opts do
+		if not REWORK_OPTS[k] then
+			fail(`{usage} (unknown option {k})`)
+		end
+	end
+	if opts["--help"] then
+		print(usage)
+		return
+	end
+	if opts["--lessons"] then
+		fail("rework: --lessons is not built yet (f0423)")
+	end
+	local id = pos[1] or ""
+	local hint = if id ~= ""
+		then `./zn rework {id} --stage idea|design|code --note "..."`
+		else `./zn rework <issue-id> --stage idea|design|code --note "..."`
+	require("./approvewalk").refuseAgentFor({
+		fail = fail,
+		terminal = stdinIsTerminal,
+		hasOrigin = hasOrigin,
+		worktrees = worktrees,
+		projectRoot = function(): string?
+			return nil
+		end,
+	}, "rework", id, hint)
+	if #pos ~= 1 or not store.isIssueId(id) then
+		fail(usage)
+	end
+	local stage = if opts["--stage"] then sh.trim(opts["--stage"][1]) else ""
+	if stage ~= "idea" and stage ~= "design" and stage ~= "code" then
+		fail(`{id}: --stage must be idea, design, or code (got "{stage}")`)
+	end
+	local note = if opts["--note"] then sh.trim(opts["--note"][1]) else ""
+	if note == "" then
+		fail(`{id}: --note must be non-empty`)
+	end
+	local guess = if opts["--guess"] then sh.trim(opts["--guess"][1]) else "none"
+	if guess == "" then
+		guess = "none"
+	end
+	if guess ~= "none" and not string.match(guess, "^G[1-9]%d*$") then
+		fail(`{id}: --guess must be G<n> or none (got "{guess}")`)
+	end
+	local rawLesson = if opts["--lesson"] then sh.trim(opts["--lesson"][1]) else ""
+	local rawAsk = if opts["--ask"] then sh.trim(opts["--ask"][1]) else ""
+	local rawInto = if opts["--into"] then sh.trim(opts["--into"][1]) else ""
+	local lesson: string? = if rawLesson ~= "" then rawLesson else nil
+	local ask: string? = if rawAsk ~= "" then rawAsk else nil
+	local into: string? = if rawInto ~= "" then rawInto else nil
+	if (lesson ~= nil) ~= (ask ~= nil) then
+		fail(`{id}: --lesson and --ask must be given together`)
+	end
+	if ask and not string.find(ask, "?", 1, true) then
+		fail(`{id}: --ask must contain a question mark (?)`)
+	end
+	if into and not lesson then
+		fail(`{id}: --into requires --lesson and --ask`)
+	end
+	local walkRun: string? = process.env.ZN_APPROVE_RUN
+	if walkRun == "" then
+		walkRun = nil
+	end
+	if walkRun and not require("./approverun").validRun(walkRun) then
+		fail(`{id}: ZN_APPROVE_RUN is not a run id (YYYYMMDDTHHMMSSZ-xxxx)`)
+	end
+	if not publishing() then
+		fail("rework needs publishing: an origin, and PICKMAN_PUBLISH not 0")
+	end
+	sh.run("git", { "fetch", "-q", "origin" })
+	local reg, regErr = projects.at("origin/main")
+	if not reg then
+		fail(`{id}: cannot read projects at origin/main: {regErr}`)
+	end
+	local roots = projects.roots(reg :: projects.Registry)
+	local itemDir: string? = nil
+	local itemRoot: string? = nil
+	local itemState: store.State? = nil
+	for _, r in roots do
+		for _, st in { "active", "backlog", "done" } :: { store.State } do
+			local d = store.dirFor("issue", st, id, r)
+			if sh.run("git", { "cat-file", "-e", `origin/main:{d}/{id}.md` }).ok then
+				itemDir, itemRoot, itemState = d, r, st
+				break
+			end
+		end
+		if itemDir then
+			break
+		end
+	end
+	if not itemDir or not itemRoot or not itemState then
+		fail(`{id} is not an issue on origin/main`)
+	end
+	if itemState == "done" then
+		fail(`{id} is done on origin/main: cannot rework a done issue`)
+	end
+	local originDoc = sh.git({ "show", `origin/main:{itemDir}/{id}.md` })
+	if closing.closedDoc(originDoc) then
+		fail(`{id} is closed (won't do) on origin/main: cannot rework a closed issue`)
+	end
+	local originFront = frontOf(originDoc)
+	local raftId = originFront.raft or ""
+	local sendback = require("./sendback")
+
+	-- Read guesses.md from origin/main and (when active) the raft's top layer, plus any layer approval timestamp
+	local originGuessRes = sh.run("git", { "show", `origin/main:{itemDir}/{f0399.lib.FILE}` })
+	local originGuessText: string? = if originGuessRes.ok then originGuessRes.stdout else nil
+	local layerGuessText: string? = nil
+	local layerAppWhen: string? = nil
+	local topLayerName: string? = nil
+	if itemState == "active" and raftId ~= "" then
+		local layers = layergit.layersOf(raftId)
+		local topLayer = layers[#layers]
+		if topLayer then
+			topLayerName = topLayer.name
+			local tip = layergit.layerTip(topLayer)
+			if tip then
+				local lg = sh.run("git", { "show", `{tip}:{itemDir}/{f0399.lib.FILE}` })
+				if lg.ok then
+					layerGuessText = lg.stdout
+				end
+				local la = sh.run("git", { "show", `{tip}:{itemDir}/{contract.FILE}` })
+				if la.ok then
+					layerAppWhen = sendback.lastApprovalWhen(la.stdout)
+				end
+			end
+		end
+	end
+	if guess ~= "none" then
+		if not (f0399.lib.has(originGuessText, guess) or f0399.lib.has(layerGuessText, guess)) then
+			fail(`{id}: guess {guess} is not in guesses.md`)
+		end
+	end
+	local layerOnlyGuess = guess ~= "none" and not f0399.lib.has(originGuessText, guess)
+
+	local codeRejected: string? = nil
+	if stage == "code" then
+		if itemState ~= "active" or raftId == "" then
+			fail(`{id}: code rework requires an active issue with a finished layer`)
+		end
+		local pid = layergit.finishPatchId(raftId, id)
+		if not pid then
+			fail(
+				`{id}: has no finished layer in {raftId} (run ./zn finish {id} first, or rework at design/idea stage)`
+			)
+		end
+		codeRejected = `patch {pid}`
+	else
+		if itemState == "active" then
+			if raftId == "" then
+				fail(`{id} is active on origin/main with no raft: stop it first`)
+			end
+			if not inMainCheckout() then
+				fail(
+					`{id} is active in {raftId}: run ./zn rework {id} --stage {stage} from the main checkout, or run ./zn stop {raftId} first`
+				)
+			end
+			cmd.stop({ raftId })
+			if layerOnlyGuess and topLayerName then
+				local slug = originFront.slug or id
+				print(
+					`Note: {guess} was recorded on layer branch {topLayerName}; carry {guess} into guesses.md during prep-{slug}.`
+				)
+			end
+		end
+	end
+
+	local chosenN = 0
+	refuseStale()
+	local r = published(publish.commit(".", function(paths, read, _roots, _counter)
+		local doc = docPath(paths, id)
+		local curDoc = doc and read(doc)
+		if not doc or not curDoc then
+			return `{id} is not on origin/main`
+		end
+		local stNow = stateOfPath(doc)
+		if stNow == "done" then
+			return `{id} is done on origin/main: cannot rework a done issue`
+		end
+		if closing.closedDoc(curDoc) then
+			return `{id} is closed (won't do) on origin/main: cannot rework a closed issue`
+		end
+		if stage == "code" and (stNow :: string) ~= "active" then
+			return `{id} is {stNow} on origin/main: code rework requires an active issue`
+		end
+		if stage ~= "code" and (stNow :: string) ~= "backlog" then
+			return `{id} is {stNow} on origin/main: {stage} rework requires a backlog issue`
+		end
+		local curDir = string.sub(doc, 1, #doc - #id - 4)
+		local existingRw = read(`{curDir}/{sendback.FILE}`)
+		local existingApp = read(`{curDir}/{contract.FILE}`)
+		local afterWhen = sendback.lastApprovalWhen(existingApp)
+		if layerAppWhen and (not afterWhen or layerAppWhen > afterWhen) then
+			afterWhen = layerAppWhen
+		end
+		if existingRw then
+			local prev, perr = sendback.parse(existingRw)
+			if not prev then
+				return `{id}: {sendback.FILE} does not parse: {perr}`
+			end
+			if #prev > 0 then
+				local lastRw = prev[#prev].when
+				if not afterWhen or lastRw > afterWhen then
+					afterWhen = lastRw
+				end
+			end
+		end
+		local rejected = codeRejected
+		if not rejected then
+			local parts = f0399.treeParts(id, curDir, paths, read)
+			if not parts then
+				return `{id}: cannot build contract hash on origin/main`
+			end
+			rejected = contract.hash(parts)
+		end
+		local when = sendback.afterIso(os.date("!%Y-%m-%dT%H:%M:%SZ") :: string, afterWhen)
+		local newRw, n, aerr = sendback.append(existingRw, {
+			stage = stage :: "idea" | "design" | "code",
+			when = when,
+			guess = guess,
+			rejected = rejected :: string,
+			owner = note,
+			lesson = lesson,
+			ask = ask,
+			into = into,
+			run = walkRun,
+		})
+		if not newRw or not n then
+			return `{id}: {aerr or "cannot build rework.md"}`
+		end
+		chosenN = n
+		local changes: { publish.Change } = {
+			{ path = `{curDir}/{sendback.FILE}`, content = newRw },
+		}
+		if stage == "idea" or stage == "design" then
+			local f = frontOf(curDoc)
+			local updated = withFront(curDoc, "design", "draft")
+			if statusLib.effective(f, "backlog") ~= "preparing" then
+				updated = withFront(updated, "status", stamp("new"))
+			end
+			table.insert(changes, { path = doc, content = updated })
+		end
+		return changes
+	end, function()
+		return `tracker: rework {id} {stage} W{chosenN}`
+	end))
+	if not r.ok then
+		fail(r.reason or `rework {id}: publish failed`)
+	end
+	if inMainCheckout() then
+		pullMain()
+	end
+	print(`reworked {id} at {stage} stage (W{chosenN})`)
 end
 
 -- `guess <issue-id> --step design|raft|build --open <text> --chose <text> --why <text>` (f0399): one more line in
@@ -9798,7 +10496,20 @@ end
 local rest = table.move(args, 2, #args, 1, {})
 local pos, opts = flags(
 	rest,
-	if name == "guess" then { ["--open"] = true } elseif name == "model" then { ["--can"] = false } else nil
+	if name == "guess"
+		then { ["--open"] = true }
+		elseif name == "model" then { ["--can"] = false }
+		elseif name == "rework" then {
+			["--stage"] = true,
+			["--guess"] = true,
+			["--note"] = true,
+			["--lesson"] = true,
+			["--ask"] = true,
+			["--into"] = true,
+			["--lessons"] = false,
+			["--help"] = false,
+		}
+		else nil
 )
 -- f0420: every command of a worker session beats its heartbeat (`work` does its own; `doctor` stays purely read-only)
 if name ~= "work" and name ~= "live" and name ~= "doctor" then

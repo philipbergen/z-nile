@@ -19,6 +19,7 @@ local livecall = require("./livecall")
 local models = require("./models")
 local process = require("@lune/process")
 local rounds = require("./rounds")
+local sendback = require("./sendback")
 local serde = require("@lune/serde")
 local sh = require("../lib/sh")
 local spend = require("./spend")
@@ -59,29 +60,47 @@ end
 -- person runs themselves; `what` leads the message (empty for none). The engine's refusal is the real guard: the
 -- hook refuses only the obvious forms.
 -- The refusal for a shell that carries an agent marker: the one place the message is built.
-function approvewalk.markerRefusal(lead: string, marker: string): string
-	return `{lead}approve is refused inside an agent session ({marker} is set): only the person records an approval, in their own terminal. If this is your own terminal, open a new one that no agent CLI started.`
+function approvewalk.markerRefusalFor(lead: string, cmdName: string, marker: string): string
+	if cmdName == "approve" then
+		return `{lead}approve is refused inside an agent session ({marker} is set): only the person records an approval, in their own terminal. If this is your own terminal, open a new one that no agent CLI started.`
+	end
+	return `{lead}{cmdName} is refused inside an agent session ({marker} is set): only the person records a {cmdName}, in their own terminal. If this is your own terminal, open a new one that no agent CLI started.`
 end
 
-function approvewalk.refuseAgent(ctx: Ctx, what: string, hint: string)
+function approvewalk.markerRefusal(lead: string, marker: string): string
+	return approvewalk.markerRefusalFor(lead, "approve", marker)
+end
+
+function approvewalk.refuseAgentFor(ctx: Ctx, cmdName: string, what: string, hint: string)
 	local lead = if what ~= "" then `{what}: ` else ""
 	local dispatched = process.env.ZN_DISPATCH
 	if dispatched and dispatched ~= "" then
-		ctx.fail(`{lead}approve is refused while ZN_DISPATCH is set. Run {hint} yourself, in a terminal.`)
+		ctx.fail(`{lead}{cmdName} is refused while ZN_DISPATCH is set. Run {hint} yourself, in a terminal.`)
 	end
 	local session = process.env.ZN_APPROVE_SESSION
 	if session and session ~= "" then
+		if cmdName == "approve" then
+			ctx.fail(
+				`{lead}approve is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply {session} in a terminal.`
+			)
+		end
 		ctx.fail(
-			`{lead}approve is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply {session} in a terminal.`
+			`{lead}{cmdName} is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records a {cmdName}. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply {session} in a terminal.`
 		)
 	end
 	local marker = agentenv.firstSet(process.env :: any, agentenv.MARKERS)
 	if marker then
-		ctx.fail(approvewalk.markerRefusal(lead, marker))
+		ctx.fail(approvewalk.markerRefusalFor(lead, cmdName, marker))
 	end
 	if not ctx.terminal() then
-		ctx.fail(`{lead}approve is refused without a terminal on stdin. Run {hint} yourself, in a terminal.`)
+		ctx.fail(
+			`{lead}{cmdName} is refused without a terminal on stdin. Run {hint} yourself, in a terminal.`
+		)
 	end
+end
+
+function approvewalk.refuseAgent(ctx: Ctx, what: string, hint: string)
+	approvewalk.refuseAgentFor(ctx, "approve", what, hint)
 end
 local refuseAgent = approvewalk.refuseAgent
 
@@ -93,11 +112,25 @@ type Facts = {
 	where: string?, -- the worktree path when the design is there, nil for origin/main
 	fact: waiting.Fact,
 	verdict: waiting.Verdict,
+	reworkEntries: { sendback.Entry }?,
 }
 
 local function landsOf(front: { [string]: string }): boolean
 	local raft = front.raft or ""
 	return raft ~= "" and layergit.readyRecord(raft).lands
+end
+
+-- f0465: read rework.md from origin/main across backlog and active/ folders (it is published only to origin/main).
+local function originReworkText(item: store.Item): string?
+	local altState: store.State = if item.state == "active" then "backlog" else "active"
+	local altDir = store.dirFor("issue", altState, item.id, item.root)
+	for _, dir in { item.dir, altDir } do
+		local shown = sh.run("git", { "show", `origin/main:{dir}/{sendback.FILE}` })
+		if shown.ok then
+			return shown.stdout
+		end
+	end
+	return nil
 end
 
 -- `built`: this ticket's own layer exists (the caller knows its position in the raft).
@@ -107,6 +140,47 @@ local function factOf(item: store.Item, lands: boolean, ctx: Ctx, built: boolean
 	local trees = ctx.worktrees()
 	local scratch = `{trees[1].path}/.worktree/.approve-{id}`
 	local main, seen = approveplace.load(id, top, scratch, trees)
+	local rwText = originReworkText(item)
+	local rwEntries: { sendback.Entry }? = nil
+	if rwText ~= nil then
+		local parsed, rwErr = sendback.parse(rwText)
+		if not parsed then
+			ctx.fail(`{id}: {sendback.FILE} on origin/main does not parse: {rwErr}`)
+		end
+		rwEntries = parsed
+	end
+	local layerState: sendback.LayerState = "backlog"
+	local finishPatchId: string? = nil
+	if main and main.active then
+		local raftId = main.raft or ""
+		if raftId ~= "" then
+			finishPatchId = (layergit.finishPatchId(raftId, id))
+		end
+		layerState = if finishPatchId ~= nil then "finished" else "unfinished"
+	end
+	if rwEntries ~= nil then
+		local entries = rwEntries :: { sendback.Entry }
+		if main then
+			local st =
+				sendback.state(entries, main.ready, main.hash, layerState, finishPatchId, main.approvalWhen)
+			if st.since ~= nil then
+				main.reworked = true
+			end
+		end
+		for _, w in seen do
+			local st = sendback.state(
+				entries,
+				w.copy.ready,
+				w.copy.hash,
+				layerState,
+				finishPatchId,
+				w.copy.approvalWhen
+			)
+			if st.since ~= nil then
+				w.copy.reworked = true
+			end
+		end
+	end
 	local choice = approveplace.choose(id, main, seen, false)
 	local copy: approveplace.Copy? = main
 	local place = "origin/main"
@@ -138,17 +212,35 @@ local function factOf(item: store.Item, lands: boolean, ctx: Ctx, built: boolean
 		local diff = c.changed or {}
 		standing = if #diff == 1 and diff[1] == "guesses" then "guesses" else "stale"
 	end
-	-- the rework facts are read from origin/main's rework.md once f0423's rework step exists; until then none is open
+	local rwState = if rwEntries ~= nil
+		then sendback.state(
+			rwEntries :: { sendback.Entry },
+			c.ready,
+			c.hash,
+			layerState,
+			finishPatchId,
+			c.approvalWhen
+		)
+		else nil
+	local level = rounds.level(c.risk)
 	local fact: waiting.Fact = {
 		stage = if not c.ready then "draft" elseif built then "built" else "designed",
 		approval = standing,
 		changed = if approved then {} else c.changed or {},
 		guesses = c.guesses or 0,
 		lands = lands,
-		reworkOpen = false,
-		reworkSince = nil,
+		reworkOpen = if rwState then rwState.open else false,
+		reworkSince = if rwState then rwState.since else nil,
+		preCode = level ~= "easy",
 	}
-	return { copy = c, place = place, where = where, fact = fact, verdict = waiting.of(fact) }
+	return {
+		copy = c,
+		place = place,
+		where = where,
+		fact = fact,
+		verdict = waiting.of(fact),
+		reworkEntries = rwEntries,
+	}
 end
 
 -- A file as the place the approval records holds it: the worktree's checkout, or origin/main. Nil when it is not there.
@@ -606,6 +698,12 @@ local function gather(scope: string, ctx: Ctx, opts: { allowPlaceDiff: boolean? 
 			pr = nil,
 			branch = layerName,
 		})
+		local reworkLines: { string } = {}
+		if f.reworkEntries then
+			for _, e in f.reworkEntries :: { sendback.Entry } do
+				table.insert(reworkLines, sendback.formatSummary(e))
+			end
+		end
 		table.insert(out.entries, {
 			id = id,
 			title = titleOf("\n" .. (doc :: string)),
@@ -623,7 +721,7 @@ local function gather(scope: string, ctx: Ctx, opts: { allowPlaceDiff: boolean? 
 			places = marks,
 			layer = layer,
 			pr = if layer then prOf(layer) else nil,
-			rework = {},
+			rework = reworkLines,
 			lessons = {},
 		})
 		out.facts[#out.facts].pr = out.entries[#out.entries].pr
@@ -963,8 +1061,9 @@ local function apply(run: string, root: string, ctx: Ctx, shown: { approverun.Qu
 	local current = found :: approverun.Run
 	local queue = shown or current.queue
 	local top = sh.git({ "rev-parse", "--show-toplevel" })
-	local recorded, already, pending, waited, refused, todo = 0, 0, 0, 0, 0, 0
+	local recorded, already, reworked, waited, refused, todo = 0, 0, 0, 0, 0, 0
 	local keys: { [string]: boolean } = {}
+	local unapplied: { approverun.Ruling } = {}
 	for _, r in current.rulings do
 		-- a duplicate row of the folder (hand-edited) is asked once
 		local key = `{r.ticket} {r.guess} {r.action}`
@@ -979,6 +1078,43 @@ local function apply(run: string, root: string, ctx: Ctx, shown: { approverun.Qu
 		if done then
 			continue
 		end
+		table.insert(unapplied, r)
+	end
+	-- f0465: when one ticket has multiple unapplied change rulings in the same pass, order `code` before
+	-- `idea`/`design` so stopping an active raft for idea/design never breaks a code ruling on the same ticket.
+	local ordered: { approverun.Ruling } = {}
+	local emitted: { [number]: boolean } = {}
+	for i, r in unapplied do
+		if emitted[i] then
+			continue
+		end
+		if r.action == "change" then
+			for j = i, #unapplied do
+				local cand = unapplied[j]
+				if
+					not emitted[j]
+					and cand.ticket == r.ticket
+					and cand.action == "change"
+					and cand.stage == "code"
+				then
+					emitted[j] = true
+					table.insert(ordered, cand)
+				end
+			end
+			for j = i, #unapplied do
+				local cand = unapplied[j]
+				if not emitted[j] and cand.ticket == r.ticket and cand.action == "change" then
+					emitted[j] = true
+					table.insert(ordered, cand)
+				end
+			end
+		else
+			emitted[i] = true
+			table.insert(ordered, r)
+		end
+	end
+	local reworkedInPass: { [string]: boolean } = {}
+	for _, r in ordered do
 		todo += 1
 		local row: approverun.QueueRow? = nil
 		for _, q in queue do
@@ -1009,13 +1145,120 @@ local function apply(run: string, root: string, ctx: Ctx, shown: { approverun.Qu
 		local doc = readAt(facts, (item :: store.Item).doc) or ""
 		local title = titleOf("\n" .. doc)
 		if r.action == "change" then
-			-- step 1 has no ./zn rework: the ruling is shown again by every --apply until it does
+			local continuing = reworkedInPass[r.ticket] == true
+			if not continuing then
+				local hadApplied = false
+				for _, a in current.applied do
+					if a.ticket == r.ticket and a.outcome == "reworked" then
+						hadApplied = true
+						break
+					end
+				end
+				if hadApplied and facts.reworkEntries ~= nil then
+					for _, e in facts.reworkEntries :: { sendback.Entry } do
+						if
+							e.run == run
+							and (
+								(e.stage ~= "code" and e.rejected == queued.hash)
+								or (e.stage == "code" and facts.copy.hash == queued.hash)
+							)
+						then
+							continuing = true
+							break
+						end
+					end
+				end
+			end
+			if not continuing then
+				if facts.verdict.state ~= "waits" then
+					stdio.ewrite(
+						`{r.ticket}: not reworked: it does not wait for approval now ({facts.verdict.why}); ./zn approve --walk {r.ticket} shows what is open\n`
+					)
+					refused += 1
+					continue
+				end
+				if queued.hash == "-" or facts.copy.hash ~= queued.hash then
+					local parts = changedParts(queued.parts, facts.copy.partHashes)
+					local named = if #parts > 0 then table.concat(parts, ", ") else "the design"
+					stdio.ewrite(
+						`{r.ticket}: not reworked: its contract changed since the walkthrough {run} ({named}). Walk it again: ./zn approve --walk {r.ticket}\n`
+					)
+					refused += 1
+					continue
+				end
+			end
+			local isActive = (item :: store.Item).state == "active" or facts.copy.active == true
+			local raftName = if front.raft and front.raft ~= "" then front.raft else (facts.copy.raft or "")
+			if isActive and (r.stage == "idea" or r.stage == "design") and top ~= root then
+				local stopHint = if raftName ~= "" then `./zn stop {raftName}` else "./zn stop <R-id>"
+				stdio.ewrite(
+					`{r.ticket}: not reworked: active {r.stage} rework must run from the main checkout (run ./zn approve --apply {run} from the main checkout, or {stopHint} first)\n`
+				)
+				refused += 1
+				continue
+			end
+			local guessText = if r.guess == "-" then "none" else r.guess
+			local effect = if isActive and (r.stage == "idea" or r.stage == "design")
+				then `{if raftName ~= "" then raftName else "its raft"} goes back to the backlog (./zn stop {if raftName
+						~= ""
+					then raftName
+					else "<R-id>"} runs first), then {r.ticket} moves to {r.stage} rework`
+				else `{r.ticket} moves to {r.stage} rework`
 			say(
-				`{r.ticket} ({title}): the owner ruled a change{if r.guess == "-"
-					then ""
-					else " to " .. r.guess} at the {r.stage} stage: "{r.note}". Nothing changes yet: ./zn rework is not built, so this ruling only stays in {run}'s rulings.tsv and is shown again by the next --apply.`
+				`{r.ticket}: {title}; change ruling ({r.stage}, guess {guessText}): "{r.note}"; effect: {effect}`
 			)
-			pending += 1
+			stdio.write(`Rework {r.ticket} ({title}) at {r.stage} stage? [y/N] `)
+			local answer = readTerminal()
+			say("")
+			if answer ~= "y" and answer ~= "Y" then
+				waited += 1
+				say(`{r.ticket}: nothing changed; the ruling waits for a later ./zn approve --apply {run}`)
+				continue
+			end
+			local argv: { string } = {
+				"-c",
+				'top=$1; shift; exec lune run "$top/z-nile/engine/main" -- "$@" </dev/tty',
+				"sh",
+				top,
+				"rework",
+				r.ticket,
+				"--stage",
+				r.stage,
+				"--guess",
+				guessText,
+				"--note",
+				r.note,
+			}
+			if r.lesson ~= "-" and r.ask ~= "-" then
+				table.insert(argv, "--lesson")
+				table.insert(argv, r.lesson)
+				table.insert(argv, "--ask")
+				table.insert(argv, r.ask)
+			end
+			if r.into ~= "-" then
+				table.insert(argv, "--into")
+				table.insert(argv, r.into)
+			end
+			local ran = process.exec("sh", argv, {
+				cwd = top,
+				env = { ZN_TOP = top, ZN_CWD = "", ZN_APPROVE_RUN = run },
+				stdio = "inherit",
+			})
+			if not ran.ok then
+				stdio.ewrite(
+					`{r.ticket}: ./zn rework {r.ticket} failed ({ran.code}); nothing is marked applied: fix it, then ./zn approve --apply {run}\n`
+				)
+				refused += 1
+				continue
+			end
+			reworkedInPass[r.ticket] = true
+			approverun.addApplied(root, run, {
+				ticket = r.ticket,
+				guess = r.guess,
+				outcome = "reworked",
+				when = os.date("!%Y-%m-%dT%H:%M:%SZ") :: string,
+			})
+			reworked += 1
 			continue
 		end
 		if facts.verdict.state ~= "waits" then
@@ -1103,7 +1346,7 @@ local function apply(run: string, root: string, ctx: Ctx, shown: { approverun.Qu
 		return
 	end
 	say(
-		`{run}: {recorded} approved, {already} already approved, {pending} changes pending, {waited} left waiting, {refused} refused`
+		`{run}: {recorded} approved, {already} already approved, {reworked} reworked, {waited} left waiting, {refused} refused`
 	)
 	if refused > 0 then
 		process.exit(1)

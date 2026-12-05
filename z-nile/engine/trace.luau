@@ -460,7 +460,7 @@ end
 -- f0399 (E3): the person's approval and a recorded guess are committed on the top layer after its finish, and
 -- after the table too (the raft waits for approval once the trace passes). Neither is design, test or code.
 local function isApprovalFile(path: string): boolean
-	for _, file in { "approval%.md", "guesses%.md" } do
+	for _, file in { "approval%.md", "guesses%.md", "rework%.md" } do
 		if
 			string.match(path, `/issues/active/[fdc]%d%d%d%d/{file}$`)
 			or string.match(path, `/issues/[fdc]%d%d%d%d/{file}$`)

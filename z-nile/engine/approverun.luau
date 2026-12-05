@@ -46,7 +46,7 @@ local RULINGS_HEAD = "ticket\tguess\taction\tstage\tnote\tlesson\task\tinto"
 local APPLIED_HEAD = "ticket\tguess\toutcome\twhen"
 local STATES = { waits = true, working = true, clear = true }
 local STAGES = { idea = true, design = true, code = true }
-local OUTCOMES = { recorded = true, ["already-approved"] = true }
+local OUTCOMES = { recorded = true, ["already-approved"] = true, reworked = true }
 
 -- ---------------------------------------------------------------- shapes
 

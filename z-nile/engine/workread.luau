@@ -11,6 +11,7 @@ local approval = require("./approval")
 local contract = require("./contract")
 local easy = require("./easy")
 local fs = require("@lune/fs")
+local guesses = require("./guesses")
 local idea = require("./idea")
 local layergit = require("./layergit")
 local lightgit = require("./lightgit")
@@ -20,8 +21,10 @@ local process = require("@lune/process")
 local projects = require("./projects")
 local raftplan = require("./raftplan")
 local readycheck = require("./readycheck")
+local readyfacts = require("./readyfacts")
 local restackplan = require("./restackplan")
 local rounds = require("./rounds")
+local sendback = require("./sendback")
 local sessionread = require("./sessionread")
 local sh = require("../lib/sh")
 local stack = require("./stack")
@@ -208,16 +211,9 @@ local function layerFacts(
 		local tip = tips[i]
 		if tip and tip.issue == issue and base ~= "" then
 			local count = 0
-			local subject = ""
 			local counted = sh.run("git", { "rev-list", "--count", `{base}..{tip.sha}` })
 			if counted.ok then
 				count = tonumber(trim(counted.stdout)) or 0
-			end
-			if count > 0 then
-				local logged = sh.run("git", { "log", "-1", "--format=%s", tip.sha })
-				if logged.ok then
-					subject = trim(logged.stdout)
-				end
 			end
 			local finished = false
 			local ok, finish = pcall(layergit.layerFinishSha, {
@@ -227,12 +223,35 @@ local function layerFacts(
 				name = tip.name,
 			}, base, tip.sha)
 			finished = ok and finish ~= nil
+			-- f0465: a layer whose commits are only `tracker: start` and `tracker: approve` has zero implementation
+			-- commits yet, so pre-code approval stays enforced until the first real code commit.
+			local onlyStart = false
+			if count > 0 and not finished then
+				local logged = sh.run("git", { "log", "--format=%s", `{base}..{tip.sha}` })
+				if logged.ok then
+					local allMeta = true
+					local any = false
+					for line in string.gmatch(logged.stdout .. "\n", "([^\n]*)\n") do
+						if line ~= "" then
+							any = true
+							if
+								string.sub(line, 1, 14) ~= "tracker: start"
+								and string.sub(line, 1, 16) ~= "tracker: approve"
+							then
+								allMeta = false
+								break
+							end
+						end
+					end
+					onlyStart = any and allMeta
+				end
+			end
 			table.insert(out, {
 				position = i,
 				issue = issue,
 				name = tip.name,
 				commits = count,
-				onlyStart = count == 1 and string.sub(subject, 1, 14) == "tracker: start",
+				onlyStart = onlyStart,
 				finished = finished,
 			})
 			base = tip.sha
@@ -591,10 +610,15 @@ local function blockFor(
 		local mf: { [string]: string } = if raw and raw ~= "" then frontText(raw) else {}
 		local folder = if mat
 			then filesUnder(mat.dir, under, docs, mid, function(rel: string, issue: string): boolean
-				return raftplan.isDesignFile(rel, issue) or rel == "approval.md" or rel == "guesses.md"
+				return raftplan.isDesignFile(rel, issue)
+					or rel == "approval.md"
+					or rel == "guesses.md"
+					or rel == "rework.md"
+					or rel == "idea-review-001.md"
 			end)
 			else {}
-		local specs = readycheck.specs(folder, if mat then promoted[mat.dir] or {} else {})
+		local matPromoted = if mat then promoted[mat.dir] or {} else {}
+		local specs = readycheck.specs(folder, matPromoted)
 		table.insert(members, {
 			id = mid,
 			design = mf.design or "",
@@ -610,6 +634,13 @@ local function blockFor(
 			specs = specs,
 			approval = folder["approval.md"],
 			approvalFile = if mat then `{mat.dir}/approval.md` else `{mid}/approval.md`,
+			ideaUnrecaptured = readyfacts.ideaUnrecaptured(
+				mid,
+				raw or "",
+				folder,
+				matPromoted,
+				"origin/main"
+			),
 		})
 	end
 	local raftFiles = filesUnder(at.dir, under, docs, id, function(rel: string, _issue: string): boolean
@@ -643,45 +674,171 @@ local function blockFor(
 	return why or ""
 end
 
--- f0399: "<id> (<why>)" for each member whose approval does not hold in the top layer's tree.
-local function unapprovedOf(fact: work.RaftFact, tips: { [number]: Tip }, reg: projects.Registry): { string }
+local function readActiveMemberAt(
+	ref: string,
+	root: string,
+	mid: string,
+	reg: projects.Registry
+): ({ [string]: string }, { [string]: string })
+	local dir = `{root}/issues/active/{mid}`
+	local dest = projects.promotedDir(reg, root, mid)
+	local listed = sh.run("git", { "ls-tree", "-r", "--name-only", ref, "--", dir, dest })
+	local paths: { string } = {}
+	if listed.ok then
+		for path in string.gmatch(listed.stdout .. "\n", "([^\n]*)\n") do
+			if path ~= "" then
+				table.insert(paths, path)
+			end
+		end
+	end
+	local specs: { string } = {}
+	for _, path in paths do
+		table.insert(specs, `{ref}:{path}`)
+	end
+	local blobs = catBatch(specs)
+	local folder: { [string]: string } = {}
+	local promoted: { [string]: string } = {}
+	for i, path in paths do
+		if string.sub(path, 1, #dir + 1) == dir .. "/" then
+			folder[string.sub(path, #dir + 2)] = blobs[i] or ""
+		elseif string.match(path, "%.spec%.luau$") then
+			promoted[string.sub(path, #dest + 2)] = blobs[i] or ""
+		end
+	end
+	return folder, promoted
+end
+
+local function highestTip(tips: { [number]: Tip }): Tip?
 	local top: Tip? = nil
 	for _, tip in tips do
 		if not top or tip.position > (top :: Tip).position then
 			top = tip
 		end
 	end
+	return top
+end
+
+-- f0465: pre-code approval and open code rework facts for an active raft.
+local function activePreAndRework(
+	fact: work.RaftFact,
+	tips: { [number]: Tip },
+	reg: projects.Registry,
+	byId: { [string]: At },
+	docs: { [string]: string }
+): ({ [string]: string }?, { [string]: { summary: string, layer: string } }?)
+	local top = highestTip(tips)
+	local readRef = if top then (top :: Tip).sha else "origin/main"
+	local layerByPos: { [number]: work.LayerFact } = {}
+	for _, layer in fact.layers do
+		layerByPos[layer.position] = layer
+	end
+	local preCode: { [string]: string } = {}
+	local codeRework: { [string]: { summary: string, layer: string } } = {}
+	for i, mid in fact.issues do
+		local layer = layerByPos[i]
+		local mat = byId[mid]
+		local originDoc = if mat then docs[mat.path] or "" else ""
+		local mf = frontText(originDoc)
+		local rwText = if mat then docs[`{mat.dir}/rework.md`] else nil
+		if rwText == "" then
+			rwText = nil
+		end
+		if not layer or (not layer.finished and (layer.onlyStart or layer.commits == 0)) then
+			local level = rounds.level(mf.risk)
+			if level ~= "easy" then
+				local folder, promoted = readActiveMemberAt(readRef, fact.root, mid, reg)
+				local parts, err = contract.build(
+					folder[`{mid}.md`] or "",
+					folder["check.sh"] or "",
+					readycheck.specs(folder, promoted),
+					folder["guesses.md"]
+				)
+				local why: string? = if not parts then err else approval.shortOf(parts, folder["approval.md"])
+				if rwText then
+					local entries, perr = sendback.parse(rwText)
+					if not entries then
+						why = `{sendback.FILE} does not parse: {perr}`
+					elseif not why and parts then
+						local st = sendback.state(
+							entries,
+							mf.design == "ready",
+							contract.hash(parts),
+							"unfinished",
+							nil,
+							sendback.lastApprovalWhen(folder["approval.md"])
+						)
+						if st.since ~= nil then
+							why = `reworked since approval (W{st.since})`
+						end
+					end
+				end
+				if why then
+					preCode[mid] = why
+				end
+			end
+		elseif layer.finished and rwText then
+			local entries = sendback.parse(rwText)
+			if entries then
+				local finishPid = layergit.finishPatchId(fact.id, mid)
+				local appText: string? = nil
+				if top then
+					local got = sh.run("git", {
+						"show",
+						`{(top :: Tip).sha}:{fact.root}/issues/active/{mid}/approval.md`,
+					})
+					if got.ok then
+						appText = got.stdout
+					end
+				end
+				local st = sendback.state(
+					entries,
+					true,
+					"",
+					"finished",
+					finishPid,
+					sendback.lastApprovalWhen(appText)
+				)
+				if st.open then
+					codeRework[mid] = {
+						summary = sendback.formatOpenList(st.openEntries),
+						layer = layer.name,
+					}
+				end
+			end
+		end
+	end
+	return if next(preCode) ~= nil then preCode else nil, if next(codeRework) ~= nil then codeRework else nil
+end
+
+-- f0399, f0465: "<id> (<why>)" for each member whose approval does not hold or was reworked since approval
+-- in the top layer's tree.
+local function unapprovedOf(
+	fact: work.RaftFact,
+	tips: { [number]: Tip },
+	reg: projects.Registry,
+	byId: { [string]: At },
+	docs: { [string]: string }
+): { string }
+	local top = highestTip(tips)
 	local out: { string } = {}
 	if not top then
 		return out
 	end
 	local sha = (top :: Tip).sha
+	local layerByIssue: { [string]: work.LayerFact } = {}
+	for _, layer in fact.layers do
+		layerByIssue[layer.issue] = layer
+	end
 	for _, mid in fact.issues do
-		local dir = `{fact.root}/issues/active/{mid}`
-		local dest = projects.promotedDir(reg, fact.root, mid)
-		local listed = sh.run("git", { "ls-tree", "-r", "--name-only", sha, "--", dir, dest })
-		local paths: { string } = {}
-		if listed.ok then
-			for path in string.gmatch(listed.stdout .. "\n", "([^\n]*)\n") do
-				if path ~= "" then
-					table.insert(paths, path)
-				end
-			end
+		local mat = byId[mid]
+		local rwText = if mat then docs[`{mat.dir}/rework.md`] else nil
+		if rwText == "" then
+			rwText = nil
 		end
-		local specs: { string } = {}
-		for _, path in paths do
-			table.insert(specs, `{sha}:{path}`)
+		if not fact.lands and not rwText then
+			continue
 		end
-		local blobs = catBatch(specs)
-		local folder: { [string]: string } = {}
-		local promoted: { [string]: string } = {}
-		for i, path in paths do
-			if string.sub(path, 1, #dir + 1) == dir .. "/" then
-				folder[string.sub(path, #dir + 2)] = blobs[i] or ""
-			elseif string.match(path, "%.spec%.luau$") then
-				promoted[string.sub(path, #dest + 2)] = blobs[i] or ""
-			end
-		end
+		local folder, promoted = readActiveMemberAt(sha, fact.root, mid, reg)
 		local why: string? = nil
 		local parts, err = contract.build(
 			folder[`{mid}.md`] or "",
@@ -689,10 +846,39 @@ local function unapprovedOf(fact: work.RaftFact, tips: { [number]: Tip }, reg: p
 			readycheck.specs(folder, promoted),
 			folder["guesses.md"]
 		)
-		if not parts then
-			why = err
-		else
+		if fact.lands then
+			if not parts then
+				why = err
+			else
+				why = approval.shortOf(parts, folder["approval.md"])
+			end
+		elseif folder["approval.md"] and parts then
 			why = approval.shortOf(parts, folder["approval.md"])
+		end
+		if not why and rwText then
+			local entries, perr = sendback.parse(rwText)
+			if not entries then
+				why = `{sendback.FILE} does not parse: {perr}`
+			else
+				local layer = layerByIssue[mid]
+				local finishPid = if layer and layer.finished
+					then layergit.finishPatchId(fact.id, mid)
+					else nil
+				local layerState: "unfinished" | "finished" = if finishPid then "finished" else "unfinished"
+				local mf = frontText(folder[`{mid}.md`] or "")
+				local hash = if parts then contract.hash(parts) else ""
+				local st = sendback.state(
+					entries,
+					mf.design == "ready",
+					hash,
+					layerState,
+					finishPid,
+					sendback.lastApprovalWhen(folder["approval.md"])
+				)
+				if st.since ~= nil then
+					why = `reworked since approval (W{st.since})`
+				end
+			end
 		end
 		if why then
 			table.insert(out, `{mid} ({why})`)
@@ -885,12 +1071,20 @@ function workread.collect(asked: string?): work.Input
 			table.insert(want, path)
 		end
 	end
+	local inTree: { [string]: boolean } = {}
+	for _, path in names do
+		inTree[path] = true
+	end
 	for _, at in keep do
 		add(at.path)
 	end
 	for id, at in byId do
 		if store.isIssueId(id) and at.state ~= "done" then
 			add(at.path)
+			local rwPath = `{at.dir}/rework.md`
+			if inTree[rwPath] then
+				add(rwPath)
+			end
 		end
 	end
 	for _, path in names do
@@ -1007,6 +1201,12 @@ function workread.collect(asked: string?): work.Input
 			end
 		end
 	end
+	-- f0465: include backlog issues carrying rework.md so their contract/guesses/approval files load in the same batch
+	for id, at in byId do
+		if store.isIssueId(id) and at.state == "backlog" and inTree[`{at.dir}/rework.md`] then
+			dirs[at.dir] = true
+		end
+	end
 	local under: { [string]: { string } } = {}
 	for dir in dirs do
 		under[dir] = {}
@@ -1030,6 +1230,8 @@ function workread.collect(asked: string?): work.Input
 						raftplan.isDesignFile(rel, base)
 						or rel == "approval.md"
 						or rel == "guesses.md"
+						or rel == "rework.md"
+						or rel == "idea-review-001.md"
 						or rel == "check.sh"
 					)
 				then
@@ -1039,10 +1241,6 @@ function workread.collect(asked: string?): work.Input
 		end
 	end
 	-- f0399: the idea review of each new issue in no raft, for z-design's claim gate
-	local inTree: { [string]: boolean } = {}
-	for _, path in names do
-		inTree[path] = true
-	end
 	for id, at in byId do
 		if store.isIssueId(id) and at.state == "backlog" then
 			local body = docs[at.path] or ""
@@ -1283,6 +1481,85 @@ function workread.collect(asked: string?): work.Input
 					lightWhy = `its risk is {level or "bad"}, or it is not prepared and designed`
 				end
 			end
+			local reworkOpen: work.ReworkOpen? = nil
+			if at.state == "backlog" then
+				local rwText = docs[`{at.dir}/rework.md`]
+				if rwText and rwText ~= "" then
+					local entries = sendback.parse(rwText)
+					if entries then
+						local folder = filesUnder(
+							at.dir,
+							under,
+							docs,
+							id,
+							function(rel: string, issue: string): boolean
+								return raftplan.isDesignFile(rel, issue)
+									or rel == "approval.md"
+									or rel == "guesses.md"
+									or rel == "rework.md"
+									or rel == "idea-review-001.md"
+							end
+						)
+						folder[`{id}.md`] = body
+						local parts = approval.partsOf(id, folder, promoted[at.dir] or {})
+						local hash = if parts then contract.hash(parts) else ""
+						local st = sendback.state(
+							entries,
+							front.design == "ready",
+							hash,
+							"backlog",
+							nil,
+							sendback.lastApprovalWhen(folder["approval.md"])
+						)
+						if st.open then
+							local ideaRecaptured = if st.needsIdea
+								then readyfacts.ideaRecaptured(
+									id,
+									entries,
+									front.design == "ready",
+									hash,
+									"origin/main"
+								)
+								else true
+							local notes: { string } = {}
+							for _, e in st.openEntries do
+								if not st.needsIdea or e.stage == "idea" then
+									table.insert(notes, e.owner)
+								end
+							end
+							local missingGuesses: { string } = {}
+							for _, e in entries do
+								if
+									e.guess ~= "none"
+									and not guesses.has(folder["guesses.md"], e.guess)
+									and not table.find(missingGuesses, e.guess)
+								then
+									table.insert(missingGuesses, e.guess)
+								end
+							end
+							local layerHint: string? = nil
+							if #missingGuesses > 0 and raftId ~= "" then
+								for _, row in refs do
+									local layer = stack.parse(row.ref)
+									if layer and layer.raft == raftId and layer.issue == id then
+										layerHint = layer.name
+										break
+									end
+								end
+							end
+							reworkOpen = {
+								summary = sendback.formatOpenList(st.openEntries),
+								needsIdea = st.needsIdea,
+								ideaRecaptured = ideaRecaptured,
+								maxIdeaN = st.maxIdeaN,
+								ownerNotes = table.concat(notes, "; "),
+								missingGuesses = missingGuesses,
+								layerHint = layerHint,
+							}
+						end
+					end
+				end
+			end
 			table.insert(issues, {
 				id = id,
 				light = isLight,
@@ -1303,6 +1580,7 @@ function workread.collect(asked: string?): work.Input
 				mine = status == "preparing" and mainCheckout ~= "" and fs.isDir(
 					`{mainCheckout}/.worktree/prep-{front.slug or ""}`
 				),
+				reworkOpen = reworkOpen,
 			})
 		end
 	end
@@ -1323,9 +1601,26 @@ function workread.collect(asked: string?): work.Input
 				end
 			end
 		end
-		-- whose approval does not hold in the tree that would land: read only once the final review is approved
-		if at and fact.where == "active" and fact.lands and fact.finalReview == "approved" then
-			fact.unapproved = unapprovedOf(fact, activeTips[fact.id] or {}, reg)
+		-- f0465: pre-code approval and open code rework for active rafts
+		if at and fact.where == "active" then
+			local preCode, codeRw = activePreAndRework(fact, activeTips[fact.id] or {}, reg, byId, docs)
+			fact.preCodeUnapproved = preCode
+			fact.codeRework = codeRw
+		end
+		-- whose approval does not hold (or was reworked since approval) in the tree that would land:
+		-- read once the final review is approved (checked even when lands == false if any member has rework.md)
+		if at and fact.where == "active" and fact.finalReview == "approved" then
+			local anyRework = false
+			for _, mid in fact.issues do
+				local mat = byId[mid]
+				if mat and docs[`{mat.dir}/rework.md`] and docs[`{mat.dir}/rework.md`] ~= "" then
+					anyRework = true
+					break
+				end
+			end
+			if fact.lands or anyRework then
+				fact.unapproved = unapprovedOf(fact, activeTips[fact.id] or {}, reg, byId, docs)
+			end
 		end
 	end
 	return {
