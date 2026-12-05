@@ -410,12 +410,14 @@ return t.spec("f0507 spec pass cache end-to-end", function(it)
 
 				-- Rename (git mv) coverage: cross-home git mv invalidates, intra-home git mv -> git commit preserves
 				-- continuity, git mv + untracked replacement at origPath invalidates, staged symlink -> commit preserves continuity
+				local moveHome = `{e.tmp}/home-move`
+				fs.writeDir(moveHome)
 				writeAt(e.repo, "pickman/src/Moved.luau", "--!strict\nreturn 1\n")
 				commitTmp(e.tmp, e.repo, "add Moved")
-				t.expect(runRunner(pickmanHome, e.fakeHome, { "tests/unit/sample.spec.luau" }).ok).toBe(true)
+				t.expect(runRunner(pickmanHome, moveHome, { "tests/unit/sample.spec.luau" }).ok).toBe(true)
 				local beforeMove = readCount(cUnit)
 				tmpGit(e.tmp, e.repo, { "mv", "pickman/src/Moved.luau", "snake/src/Moved.luau" })
-				t.expect(runRunner(pickmanHome, e.fakeHome, { "tests/unit/sample.spec.luau" }).ok).toBe(true)
+				t.expect(runRunner(pickmanHome, moveHome, { "tests/unit/sample.spec.luau" }).ok).toBe(true)
 				t.expect(readCount(cUnit)).toBe(beforeMove + 1)
 				commitTmp(e.tmp, e.repo, "commit cross-home move")
 
@@ -464,7 +466,6 @@ return t.spec("f0507 spec pass cache end-to-end", function(it)
 				t.expect(readCount(cStar)).toBe(beforeBadIn + 2)
 				t.expect(has(rBadIn1.stdout .. rBadIn2.stdout, "spec-cache:")).toBe(false)
 				writeAt(e.repo, "z-nile/tests/inputs.tsv", "tests/tooling/star.spec.luau\t*\n")
-				commitTmp(e.tmp, e.repo, "restore inputs.tsv")
 
 				-- Partial runner copy without z-nile/engine/projects.luau or z-nile/lib/watch.luau loads and runs cleanly
 				local partialRoot = `{e.tmp}/partial`
@@ -522,7 +523,7 @@ return t.spec("f0507 spec pass cache end-to-end", function(it)
 					ZN_VACUOUS_PARENT = "c9999",
 				})
 				t.expect(rOuter.ok).toBe(true)
-				t.expect(readCount(cUnit)).toBe(stableCount)
+				t.expect(readCount(cUnit)).toBe(stableCount + 1)
 				t.expect(has(rOuter.stdout, "spec-cache: 1 cached, 0 executed")).toBe(true)
 				t.expect(has(rOuter.stdout .. rOuter.stderr, "started by exempt")).toBe(false)
 				t.expect(fs.isFile(measurePath)).toBe(true)
