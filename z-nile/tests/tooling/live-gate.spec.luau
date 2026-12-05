@@ -39,6 +39,7 @@ return t.spec("f0424 the gate's Go stages and the docs", function(it)
 			fs.writeFile(`{f.main}/z-nile/elsewhere.txt`, "a change in z-nile, not in z-nile/go\n")
 			local elsewhere = plan(f.main, { "--affected" })
 			if not hasGo then
+				t.assert(true, "skip: Go not installed (F10 cases cover no-Go)")
 				return -- with no Go a change under z-nile/go fails the gate by design: the F10 cases cover it
 			end
 			for _, line in goLines do
@@ -106,6 +107,7 @@ return t.spec("f0424 the gate's Go stages and the docs", function(it)
 		function()
 			local env = withoutGo(false)
 			if not env then
+				t.assert(true, "skip: system Go in /usr/bin cannot be hidden by PATH")
 				return
 			end
 			local f = trackerfix.new("f0424-nogo")
@@ -135,6 +137,7 @@ return t.spec("f0424 the gate's Go stages and the docs", function(it)
 	it("F10: an older Go fails with the version sentence and never downloads a toolchain", function()
 		local env = withoutGo(true)
 		if not env then
+			t.assert(true, "skip: shadow Go unavailable")
 			return
 		end
 		local f = trackerfix.new("f0424-oldgo")

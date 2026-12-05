@@ -58,6 +58,7 @@ return t.spec("the sweeper's interlock", function(it)
 			fs.removeDir(base)
 		end
 		fs.writeDir(base)
+		t.assert(fs.isDir(base), "setup base dir")
 	end)
 
 	it("an explicit pid outside a jailed spec run is refused, even one whose probe says EPERM", function()
@@ -72,6 +73,7 @@ return t.spec("the sweeper's interlock", function(it)
 
 	it("a test seam that can't be read is refused, never a wider sweep", function()
 		if not jailed then
+			t.assert(true, "skip: requires sandbox-exec jail")
 			return -- unjailed, an earlier rule (no jail, or an explicit pid outside a jailed run) refuses first
 		end
 		local pid = survivor("only-unused")
@@ -92,5 +94,6 @@ return t.spec("the sweeper's interlock", function(it)
 
 	it("cleans up", function()
 		fs.removeDir(base)
+		t.assert(not fs.isDir(base), "cleanup base dir")
 	end)
 end)

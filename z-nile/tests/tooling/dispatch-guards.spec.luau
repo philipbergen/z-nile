@@ -110,6 +110,7 @@ return t.spec("c0117 the dispatcher's guards (R0052 code review 001)", function(
 			)),
 			[".trackers/pickman/issues/c0095/check.sh"] = "lune run tests/run -- .trackers/pickman/issues/c0095/acceptance/a.spec.luau\n",
 		})
+		t.assert(fs.isDir(h.f.main), "setup fakecli fixture")
 	end)
 
 	-- Pinned a URL changed between runs refusing retry. A new process reads git's current origin.

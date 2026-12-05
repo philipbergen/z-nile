@@ -20,9 +20,11 @@ return t.spec("tests/run guard relaunch", function(it)
 			`{DIR}/records.spec.luau`,
 			"local fs = req"
 				.. 'uire("@lune/fs")\nlocal process = req'
-				.. 'uire("@lune/process")\n'
+				.. 'uire("@lune/process")\nlocal t = req'
+				.. 'uire("@tests/lib/t")\n'
 				.. `return \{ name = "records", cases = \{ \{ name = "records", fn = function()\n`
-				.. `fs.writeFile("{record}", process.env.PICKMAN_OPEN_GUARD or "")\nend \} \} \}\n`
+				.. `fs.writeFile("{record}", process.env.PICKMAN_OPEN_GUARD or "")\n`
+				.. `t.assert(fs.isFile("{record}"), "guard record written")\nend \} \} \}\n`
 		)
 		local r = process.exec("lune", { "run", "tests/run", "--", `{DIR}/records.spec.luau` }, {
 			env = { PICKMAN_OPEN_GUARD = "", TMPDIR = tmp .. "/" },

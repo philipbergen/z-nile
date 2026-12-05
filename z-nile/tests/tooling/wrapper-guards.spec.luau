@@ -53,6 +53,7 @@ return t.spec("c0117 the agent's git never rewinds main, and its gh api reads it
 		)
 		process.exec("chmod", { "+x", `{bin}/gh` })
 		realGit = (string.gsub(process.exec("sh", { "-c", "command -v git" }).stdout, "%s+$", ""))
+		t.assert(realGit ~= "", "setup realGit")
 	end)
 
 	it("z-nile/bin/git refuses every rewind of main, a tracker-only tail included (F3)", function()

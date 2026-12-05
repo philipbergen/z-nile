@@ -16,9 +16,7 @@ end
 
 local function sectionBody(text: string, heading: string): string
 	local start = string.find(text, heading, 1, true)
-	if not start then
-		error(`missing heading: {heading}`, 2)
-	end
+	t.assert(start ~= nil, `missing heading: {heading}`)
 	local after = (start :: number) + #heading
 	local nextHeading = string.find(text, "\n## ", after, true)
 	if nextHeading then
@@ -28,9 +26,7 @@ local function sectionBody(text: string, heading: string): string
 end
 
 local function has(text: string, needle: string, where: string)
-	if string.find(text, needle, 1, true) == nil then
-		error(`{where} lacks: {needle}`, 2)
-	end
+	t.assert(string.find(text, needle, 1, true) ~= nil, `{where} lacks: {needle}`)
 end
 
 return t.spec("c0473: headless autonomy bar in skills", function(it)

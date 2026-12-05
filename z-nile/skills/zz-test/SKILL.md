@@ -39,7 +39,7 @@ Each project's specs live under its home and run from it (c0120): z-nile's (the 
 | `tests/acceptance/<id>/` | acceptance specs promoted by `./zn done`, in the item's project's home (`pickman/tests/acceptance/<id>` for pickman's, `z-nile/tests/acceptance/<id>` for z-nile's). Never edit these; if one is wrong, file a chore (a wrong spec is always a chore) | anything, via aliases |
 | `tests/meta/` | the structural rules: pickman's from the pickman-arch skill (`pickman/tests/meta/`), the tooling's (`z-nile/tests/meta/`) | the graph library |
 
-The assertions are `toBe`, `toEqual` (deep), `toBeNear`, `toBeTruthy` and `toThrow(pattern?)`.
+The assertions are `toBe`, `toEqual` (deep), `toBeNear`, `toBeTruthy` and `toThrow(pattern?)`, plus `t.assert(cond, msg?)`. Any passing `it(...)` case that records zero assertions fails (`case made no assertion`), except in files of grandfathered items in `z-nile/tests/vacuous-exempt.txt` and in unflagged runs whose home sits under `.cache/` (pass `--require-assertions` to check a `.cache` fixture). A sequestered spec's `case made no assertion` failure is never an expected red: fix it before the prep merges.
 
 **Good specs**:
 - **Deterministic**: no wall-clock time and no unseeded randomness. Pass `dt` and a seeded RNG instead. The one timing exception is `sim.bench` budgets (pickman-test skill, Simulations).

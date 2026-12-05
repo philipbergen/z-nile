@@ -1,6 +1,11 @@
 z-nile/app/index.html
 z-nile/app/live.js
+z-nile/check.sh
+z-nile/engine/boundcmd.luau
 z-nile/tests/lib/nodecheck.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
 z-nile/tests/tooling/app-links.node.js
+z-nile/tests/vacuous-exempt.txt
+z-nile/vacuous-exempt.luau

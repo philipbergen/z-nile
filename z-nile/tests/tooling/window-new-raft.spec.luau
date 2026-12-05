@@ -52,6 +52,7 @@ return t.spec("new raft in c0114's execution window", function(it)
 		fs.writeFile(`{wt}/z-nile/projects.toml`, fs.readFile(`{TOP}/z-nile/projects.toml`))
 		fixture.git(wt, { "add", "-A" })
 		fixture.git(wt, { "commit", "-q", "-m", "c0114: the registry" })
+		t.assert(fs.isFile(`{wt}/z-nile/projects.toml`), "setup registry on branch")
 	end)
 
 	it("refuses offline and publishing, and makes no raft", function()

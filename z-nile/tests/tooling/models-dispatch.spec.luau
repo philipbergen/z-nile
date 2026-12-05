@@ -154,6 +154,7 @@ return t.spec("f0421 step 6: one CLI per activity, and no fallback to another", 
 			[".trackers/pickman/issues/c0080/c0080.md"] = issue("c0080", "eighth-thing"),
 			[".trackers/pickman/issues/c0090/c0090.md"] = issue("c0090", "ninth-thing"),
 		})
+		t.assert(fs.isDir(h.f.main), "setup fakecli fixture")
 	end)
 
 	it(
