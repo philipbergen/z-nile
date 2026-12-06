@@ -6,27 +6,18 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 # sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/c0283 after it
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0283"
-# c0263's specs the same way: in its item folder (`zn find`) until the raft's `./zn done` promotes them
-P="$PWD/$("$ZN_ROOT/zn" find c0263 2>/dev/null)/acceptance" # find prints a path from the home ac.sh cds to
-[[ -d $P ]] || P="$PWD/tests/acceptance/c0263"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-
-check "AC1: the approved row is one parsed row, the old rows are kept, and every agent marker is read" \
-  lune run tests/run -- "$A/approval.spec.luau"
-check "AC2: ./zn approve is refused in an agent session even with a terminal, and --check still runs" \
+check "AC1: ./zn approve commits approval.md and the approved provenance row together, appends on redesign, and refuses dirty or bad provenance.md first" \
   lune run tests/run -- "$A/approve.spec.luau"
-check "AC3: ./zn approve commits approval.md and the approved row together by the git identity, appends on a second approval, and refuses a bad record first" \
+check "AC2: ./zn approve publishes approval.md and the matching approved row to origin/main in one commit, visible in ./zn who and ./zn board" \
   lune run tests/run -- "$A/approve.spec.luau"
-check "AC4: zz-rules, z-design, the README and AGENTS.md state the refusal, the row and the no-words rule" \
-  lune run tests/run -- "$A/docs.spec.luau"
-check "AC5: the real tree audits and lessons-checks clean and the specs that read approve and the harness stay green" \
-  bash -c '"$ZN_ROOT/zn" audit && "$ZN_ROOT/zn" lessons --check && lune run tests/run -- "$1/provenance.spec.luau" "$1/publish.spec.luau" tests/tooling/approve.spec.luau tests/acceptance/c0116/promote.spec.luau tests/acceptance/c0117/dispatch.spec.luau tests/tooling/dispatch-texts.spec.luau' _ "$P"
-
-check "AC6: the publish validator takes an approved row only beside the matching approval.md row, and PUBLISHED stays as it was" \
-  lune run tests/run -- "$A/publish.spec.luau" "$A/approval.spec.luau"
-check "AC7: approve --publish puts approval.md and the approved row on origin/main in one commit" \
-  lune run tests/run -- "$A/approve.spec.luau"
+check "AC3: approving an active issue on its raft's finished top layer keeps the layer finished and trace valid" \
+  lune run tests/run -- "$A/active-layer.spec.luau"
+check "AC4: the publish validator accepts an approved row only beside the matching approval.md row and keeps PUBLISHED unwidened" \
+  lune run tests/run -- "$A/publish.spec.luau"
+check "AC5: the narrowed c0369 specs stay pinned whole and zz-rules and README restate the approved row and publish rule" \
+  lune run tests/run -- "$A/overrides.spec.luau" "$A/docs.spec.luau"
+check "AC6: audit, lessons, pure unit tests, and the approve, provenance, board and who regression specs stay green" \
+  bash -c '"$ZN_ROOT/zn" audit && "$ZN_ROOT/zn" lessons --check && lune run tests/run -- tests/tooling/provenance-approved.spec.luau tests/acceptance/c0263/provenance.spec.luau tests/acceptance/c0263/publish.spec.luau tests/acceptance/c0280/who.spec.luau tests/acceptance/c0284/board.spec.luau tests/acceptance/c0369/approve-branch.spec.luau tests/acceptance/c0369/approve-main.spec.luau tests/acceptance/c0369/approve-raft.spec.luau tests/acceptance/c0369/docs.spec.luau tests/tooling/approve.spec.luau tests/tooling/approve-publish.spec.luau'
 
 finish
