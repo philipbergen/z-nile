@@ -1,0 +1,44 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-06 17:35	1 spec	0	0	test			82.506	79.300		82.506	tokens,ai
+2026-12-06 17:36	1 spec	0	0	test			41.024	36.020		41.024	tokens,ai
+2026-12-06 17:37	affected	0	0	test			12.366	85.300		12.366	tokens,ai
+2026-12-06 17:37	c0525: narrow f0399 and f0465 approve merge specs	47	25	build							tokens,wall,cpu,ai
+2026-12-06 17:42	1 spec	0	0	test			79.659	61.020		79.659	tokens,ai
+2026-12-06 17:43	1 spec	0	0	test			37.469	32.940		37.469	tokens,ai
+2026-12-06 17:44	static	0	0	test			6.428	77.100		6.428	tokens,ai
+2026-12-06 17:44	1 spec	0	0	test			1.643	1.120		1.643	tokens,ai
+2026-12-06 17:44	1 spec	0	0	test			1.634	1.240		1.634	tokens,ai
+2026-12-06 17:44	1 spec	0	0	test			1.620	1.160		1.620	tokens,ai
+2026-12-06 17:45	1 spec	0	0	test			3.461	2.580		3.461	tokens,ai
+2026-12-06 17:55	1 spec	0	0	test			82.781	64.060		82.781	tokens,ai
+2026-12-06 17:57	1 spec	0	0	test			38.602	33.780		38.602	tokens,ai
+2026-12-06 17:57	1 spec	0	0	test			0.414	0.390		0.414	tokens,ai
+2026-12-06 17:57	1 spec	0	0	test			0.409	0.380		0.409	tokens,ai
+2026-12-06 17:58	static	0	0	test			6.609	80.880		6.609	tokens,ai
+2026-12-06 17:59	1 spec	0	0	test			1.640	1.120		1.640	tokens,ai
+2026-12-06 17:59	1 spec	0	0	test			1.859	1.270		1.859	tokens,ai
+2026-12-06 17:59	1 spec	0	0	test			1.658	1.130		1.658	tokens,ai
+2026-12-06 17:59	1 spec	0	0	test			3.490	2.700		3.490	tokens,ai
+2026-12-06 18:09	1 spec	0	0	test			12.631	2.290		12.631	tokens,ai
+2026-12-06 18:11	3 specs	0	0	test			82.489	99.510		82.489	tokens,ai
+2026-12-06 18:11	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-06 18:14	affected	0	0	test			137.863	215.640		137.863	tokens,ai
+2026-12-06 18:15	1 spec	0	0	test			0.618	0.630		0.618	tokens,ai
+2026-12-06 18:17	1 spec	0	0	test			0.620	0.420		0.620	tokens,ai
+2026-12-06 18:20	2 specs	0	0	test			2.464	1.830		2.464	tokens,ai
+2026-12-06 18:20	R0246: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-06 18:22	affected	0	0	test			92.524	182.700		92.524	tokens,ai
+2026-12-06 18:26	1 spec	0	0	test			82.735	63.100		82.735	tokens,ai
+2026-12-06 18:27	1 spec	0	0	test			39.102	34.360		39.102	tokens,ai
+2026-12-06 18:28	affected	0	0	test			91.615	144.230		91.615	tokens,ai
+2026-12-06 18:29	R0246: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-06 19:15	affected	0	0	test			108.729	200.630		108.729	tokens,ai
+2026-12-06 19:39	1 spec	0	0	test			0.619	0.680		0.619	tokens,ai
+2026-12-06 19:39	1 spec	0	0	test			0.415	0.390		0.415	tokens,ai
+2026-12-06 19:39	2 specs	0	0	test			2.054	1.710		2.054	tokens,ai
+2026-12-06 21:01	affected	0	0	test			11.563	81.650		11.563	tokens,ai
+2026-12-06 21:01	1 spec	0	0	test			0.409	0.590		0.409	tokens,ai
+2026-12-06 21:02	1 spec	0	0	test			0.608	0.450		0.608	tokens,ai
+2026-12-06 21:04	2 specs	0	0	test			0.409	0.620		0.409	tokens,ai
+2026-12-06 21:06	affected	0	0	test			98.333	209.220		98.333	tokens,ai
+2026-12-06 21:06	R0246: bind c0525	0	0	deliver	2263424	gemini-4-neon-high					wall,cpu,ai
