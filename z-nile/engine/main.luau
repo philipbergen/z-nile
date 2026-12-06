@@ -29,7 +29,6 @@ local projects = require("./projects")
 local publish = require("./publish")
 local raftcheck = require("./raftcheck")
 local raftplan = require("./raftplan")
-local reapLib = require("./reap")
 local sessionread = require("./sessionread")
 local sessions = require("./sessions")
 local sh = require("../lib/sh")
@@ -120,6 +119,10 @@ usage: ./zn <command> ...
                                                 explicit row for callers (normal stages are written automatically); --time and --tokens are ignored
   record --id <id> --phase <phase> [--report <file>] [--wall <s>] [--cpu <s>] [--ai <s>] [--tokens <n>]
                                                 write one measured row (the tool's own; not for typed numbers)
+  provenance record <id> unblocked|confirmed|ranked [--actor <actor>] [--detail <k=v>]
+                                                append one row to the item's provenance.md on origin/main (c0263)
+                                                status <id> new, new raft, fold, recombine, new issue --raft and done
+                                                also take --actor and write their lifecycle row (c0282)
   dispatch <id> [--dry-run] [--cli <name>]      run the chain on an item from its tracker state (idea, design, bundle,
                                                 ready, code), stopping at a merge gate, questions.md or a failure
   dispatch new "<description>" [--project <name>] [--dry-run]
@@ -146,6 +149,7 @@ usage: ./zn <command> ...
   work queue                                    one line per raft in that same set that work next will not take, the first reason
   work status                                   who holds which raft in that same set, which layer, since when
   capture <id>                                  print the item's document as captured (read-only)
+  who <id>                                      print the item's provenance, from git and its record (read-only)
   model <activity|alias> [--risk easy|normal|risky | --for <id>] [--cli <name>]
                                                 print the one line naming the model, effort and context the CLI runs it on (exit 1: it cannot deliver it)
   model --can [--cli <name>]                    print every activity/level the CLI can deliver, comma-separated
@@ -391,21 +395,92 @@ local function docPath(paths: { string }, id: string): string?
 	return nil
 end
 
--- Brings what was just published into this worktree. A conflicting merge is aborted, so the tree is
--- left as it was and `./zn sync` can be run again after resolving by hand.
+-- Brings what was just published into this worktree. A merge that stops is aborted (the tree is left as it was) or
+-- refused (nothing was started): the message says which, and the way through.
 local function mergeOrigin()
 	-- started by a host's front door (f0428): it judges every commit before it is checked out, and moves this worktree
 	-- itself after the command, so nothing a pusher put on origin/main is checked out here unjudged
 	if process.env.ZN_FRONT_DOOR == "1" then
 		return
 	end
-	local r = sh.run("git", { "merge", "--no-edit", "origin/main" })
-	if not r.ok then
-		sh.run("git", { "merge", "--abort" })
+	local ok, why, aborted = require("./mergerecords").mergeRef("origin/main")
+	if not ok then
 		fail(
-			`published, but merging origin/main failed (merge aborted): {r.stderr}{r.stdout}\nresolve it with: git merge origin/main`
+			`merging origin/main failed{if aborted then " (merge aborted)" else " (nothing was aborted)"}; anything this command published is already on origin/main: {why}`
 		)
 	end
+end
+
+-- c0282: who a lifecycle row names, and the dispatcher step a script step runs under (`ZN_VIA`): both read before the
+-- command changes anything, so a bad `--actor`, `ZN_ACTOR` or `ZN_VIA` refuses it whole.
+local lifecycle = {} -- one local for the helpers: main.luau is at Luau's limit of 200 locals
+
+function lifecycle.prov()
+	return require("./provenance")
+end
+
+-- The live actor of a command that records: --actor, then ZN_ACTOR, then an agent-session hint, then the git name
+-- (c0263's rule; `./zn provenance record` and every lifecycle command read it here).
+function lifecycle.actor(opts: { [string]: { string } }?): string
+	local prov = lifecycle.prov()
+	local flagList = if opts then opts["--actor"] else nil
+	local ident = sh.run("git", { "var", "GIT_AUTHOR_IDENT" })
+	local name = if ident.ok then string.match(ident.stdout, "^(.-) <") else nil
+	local env: { [string]: string? } = { CLAUDE_EFFORT = process.env.CLAUDE_EFFORT }
+	for _, marker in prov.AGENT_MARKERS do
+		env[marker] = process.env[marker]
+	end
+	local actor, why =
+		prov.resolve(if flagList then flagList[1] else nil, process.env.ZN_ACTOR, prov.hint(env), name)
+	if not actor then
+		fail(why or "not an actor")
+	end
+	return actor :: string
+end
+
+function lifecycle.who(opts: { [string]: { string } }?): (string, string?)
+	local prov = lifecycle.prov()
+	local actor = lifecycle.actor(opts)
+	if not prov.isLive(actor) then
+		fail("no git identity to record: set user.name or pass --actor")
+	end
+	local via, why = prov.via(process.env.ZN_VIA)
+	if why then
+		fail(why)
+	end
+	return actor, via
+end
+
+function lifecycle.now(): string
+	return os.date("!%Y-%m-%d %H:%M", os.time()) :: string
+end
+
+-- c0282: refuses a member whose record does not parse, naming the file, before the command publishes or moves anything
+-- (appending would refuse it later, after a claim was published or the folders moved).
+function lifecycle.check(dir: string)
+	local path = `{dir}/provenance.md`
+	if fs.isFile(path) then
+		local rows, why = lifecycle.prov().parse(fs.readFile(path))
+		if not rows then
+			fail(`{path}: {why}`)
+		end
+	end
+end
+
+-- c0282: appends one row to the record in `dir` (an item's folder in this worktree) and stages it, so the commit the
+-- caller makes (a pull request carries it) holds the row with the change it records. The record is created when the
+-- folder has none.
+function lifecycle.append(dir: string, id: string, event: string, actor: string, detail: string)
+	local path = `{dir}/provenance.md`
+	local text, why =
+		lifecycle
+			.prov()
+			.record(if fs.isFile(path) then fs.readFile(path) else nil, id, event, actor, detail, lifecycle.now())
+	if not text then
+		error(`{path}: {why or "not a record"}`, 0)
+	end
+	fs.writeFile(path, text :: string)
+	sh.git({ "add", path })
 end
 
 -- Real entropy, folded into 31 bits: Lune's math.randomseed saturates larger seeds, so seeding with
@@ -1296,6 +1371,11 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 			end
 		end
 		local state: store.State = if raftId then "active" else "backlog"
+		-- c0282: an emergent issue is rafted from the start, so its `rafted` row names who made it
+		local actor: string?, via: string? = nil, nil
+		if raftId then
+			actor, via = lifecycle.who(opts)
+		end
 		if state == "backlog" and publishing() then
 			local chosen = ""
 			refuseStale()
@@ -1386,6 +1466,9 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 		)
 		fs.writeFile(`{dir}/check.sh`, render(`{TEMPLATES}/issue/check.sh`, vars))
 		sh.must("chmod", { "+x", `{dir}/check.sh` })
+		if raftId and actor then
+			lifecycle.append(dir, id, "rafted", actor, lifecycle.prov().raftDetail(raftId, via))
+		end
 		autospend.mark(spend.autospendIO(nil, "filed.log", dispatcherLib.homeAt), id)
 		print(
 			`{if process.env.ZN_ABSOLUTE_PATHS == "1" then string.gsub(process.cwd, "/+$", "") .. "/" else ""}{dir}/{id}.md`
@@ -1401,6 +1484,14 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 		refuseInWindow("new raft")
 		if not string.match(slug, "^[a-z][a-z0-9%-]*$") then
 			fail(`invalid slug: {slug} (lowercase words joined by hyphens)`)
+		end
+		-- c0282: each member gets a `rafted` row; who is read before anything is published
+		local actor, via = lifecycle.who(opts)
+		for i = 4, #pos do
+			local member = store.find(pos[i])
+			if member then
+				lifecycle.check(member.dir)
+			end
 		end
 		if publishing() then
 			if sh.git({ "status", "--porcelain" }) ~= "" then
@@ -1543,6 +1634,7 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 				local item = store.get(id)
 				store.setFront(item.doc, "raft", chosen)
 				sh.git({ "add", item.doc })
+				lifecycle.append(item.dir, id, "rafted", actor, lifecycle.prov().raftDetail(chosen, via))
 				if statusLib.effective(frontOf(fs.readFile(item.doc)), item.state) == "prepared" then
 					table.insert(grouped, id)
 				end
@@ -1593,6 +1685,7 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 		for _, m in members do
 			table.insert(ids, m.id)
 			store.setFront(m.doc, "raft", id)
+			lifecycle.append(m.dir, m.id, "rafted", actor, lifecycle.prov().raftDetail(id, via))
 		end
 		local vars = {
 			ID = id,
@@ -1913,7 +2006,9 @@ local function designOpen(item: store.Item): string?
 	return openlist.problem(review, refute, fs.readFile(item.doc), `design-review-{num}.md`)
 end
 
-local function setStatus(id: string, to: string)
+local function setStatus(id: string, to: string, opts: { [string]: { string } }?)
+	-- c0282: a give-back (`status <id> new`) names who unblocked each issue it changes
+	local unblocker = if to == "new" then (lifecycle.who(opts)) else nil
 	local moved: { { id: string, from: string } } = {}
 	local carried = false
 	local told: { [string]: any } = { unit = id } -- f0424: what the design-started / design-filed event carries
@@ -2133,6 +2228,16 @@ local function setStatus(id: string, to: string)
 			end
 			table.insert(moved, { id = t, from = cur :: string })
 			table.insert(changes, { path = tp, content = withFront(tt, "status", value) })
+			if unblocker and not store.isRaftId(t) then
+				-- c0282: the row is built from origin's file, in the same published commit as the status line
+				local rec = string.gsub(tp, "[^/]+$", "provenance.md")
+				local row, why =
+					lifecycle.prov().record(read(rec), t, "unblocked", unblocker, "", lifecycle.now())
+				if not row then
+					return `{rec}: {why or "not a record"}`
+				end
+				table.insert(changes, { path = rec, content = row })
+			end
 		end
 		-- c0116 (review 002 F1): a member redesigned on origin/main since z-raft grouped it (a claim and a landing inside
 		-- the rafting window) leaves the rafting: its coherence review read the old design
@@ -2222,7 +2327,7 @@ end
 -- A move of a raft moves its members too. Published moves are pushed at once; the move to
 -- `prepared` is carried by the prep PR and only edits the local documents. A readied item (in active/) is not
 -- moved here: `stop` gives it back.
-function cmd.status(pos: { string })
+function cmd.status(pos: { string }, opts: { [string]: { string } })
 	local autospend = require("./autospend")
 	local id, to = pos[1], pos[2]
 	if to then
@@ -2280,7 +2385,7 @@ function cmd.status(pos: { string })
 	if to == "preparing" or to == "prepared" then -- f0459: the lifecycle model guard (engine/modelguard.luau)
 		require("./modelcmd").guard(if store.isRaftId(id) then `status-raft-{to}` else `status-{to}`, id)
 	end
-	setStatus(id, to)
+	setStatus(id, to, opts)
 	if to == "preparing" then
 		autospend.mark(spend.autospendIO(nil, "filed.log", dispatcherLib.homeAt), id)
 	elseif to == "prepared" then
@@ -2426,10 +2531,13 @@ local function raftingStart(what: string)
 		fail(`working tree is not clean: commit first ({what} merges origin/main before and after it claims)`)
 	end
 	refuseStale()
-	local r = sh.run("git", { "merge", "--no-edit", "origin/main" })
-	if not r.ok then
-		sh.run("git", { "merge", "--abort" })
-		fail(`{what}: merging origin/main failed (merge aborted): {r.stderr}{r.stdout}`)
+	local ok, why, aborted = require("./mergerecords").mergeRef("origin/main")
+	if not ok then
+		fail(
+			`{what}: merging origin/main failed{if aborted
+				then " (merge aborted)"
+				else " (nothing was aborted)"}: {why}`
+		)
 	end
 end
 
@@ -2466,11 +2574,12 @@ end
 -- (its status only), then writes each issue's `raft:` and the raft's `issues:` here and commits; z-raft then writes the
 -- raft's design and runs the carried `status <R-id> prepared`. A raft this checkout already claimed is not claimed
 -- again.
-function cmd.fold(pos: { string })
+function cmd.fold(pos: { string }, opts: { [string]: { string } })
 	local raftId = pos[1]
 	if not raftId or not store.isRaftId(raftId) or #pos < 2 then
 		fail("usage: fold <R-id> <issue>...")
 	end
+	local actor, via = lifecycle.who(opts)
 	raftingStart("fold")
 	local raft = store.get(raftId)
 	if raft.kind ~= "raft" or raft.state ~= "backlog" then
@@ -2489,6 +2598,7 @@ function cmd.fold(pos: { string })
 	end
 	for _, id in ids do
 		local issue = store.get(id)
+		lifecycle.check(issue.dir)
 		local owner = store.readFront(issue.doc).raft or ""
 		if owner ~= "" then
 			fail(`{id} already belongs to {owner}`)
@@ -2545,9 +2655,11 @@ function cmd.fold(pos: { string })
 	raft = store.get(raftId)
 	local list = store.idList(store.readFront(raft.doc).issues)
 	for _, id in ids do
-		local doc = store.get(id).doc
+		local item = store.get(id)
+		local doc = item.doc
 		store.setFront(doc, "raft", raftId)
 		sh.git({ "add", doc })
+		lifecycle.append(item.dir, id, "rafted", actor, lifecycle.prov().raftDetail(raftId, via))
 		if not table.find(list, id) then
 			table.insert(list, id)
 		end
@@ -2679,11 +2791,12 @@ end
 -- carried `status <keeper> prepared` sees the other raft as the same claim. The moves are written here and committed;
 -- the other raft is retired only when it ends up empty: its folder moves to <root>/rafts/retired/ with `retired: <keeper>`
 -- in this branch, so in the rafting PR.
-function cmd.recombine(pos: { string })
+function cmd.recombine(pos: { string }, opts: { [string]: { string } })
 	local keeperId, otherId = pos[1], pos[2]
 	if not (keeperId and otherId and store.isRaftId(keeperId) and store.isRaftId(otherId)) then
 		fail("usage: recombine <keeper R-id> <other R-id> [<issue>...]")
 	end
+	local actor, via = lifecycle.who(opts)
 	if keeperId == otherId then
 		fail("recombine needs two different rafts")
 	end
@@ -2733,6 +2846,7 @@ function cmd.recombine(pos: { string })
 		table.insert(all, store.get(id))
 	end
 	for _, m in all do
+		lifecycle.check(m.dir)
 		refuseUnraftable(m, keeper)
 		if store.readFront(m.doc).solo == "true" and #all > 1 then
 			fail(`{m.id} is solo: true (a recorded user decision): it is rafted alone`)
@@ -2783,9 +2897,11 @@ function cmd.recombine(pos: { string })
 	keeper, other = store.get(keeperId), store.get(otherId)
 	local list = store.idList(store.readFront(keeper.doc).issues)
 	for _, id in moving do
-		local doc = store.get(id).doc
+		local item = store.get(id)
+		local doc = item.doc
 		store.setFront(doc, "raft", keeperId)
 		sh.git({ "add", doc })
+		lifecycle.append(item.dir, id, "rafted", actor, lifecycle.prov().raftDetail(keeperId, via))
 		if not table.find(list, id) then
 			table.insert(list, id)
 		end
@@ -3198,11 +3314,10 @@ function cmd.land(_: { string }, opts: { [string]: { string } })
 	local gate = override or "z-nile/check.sh --static"
 	local given = opts["-m"]
 	local function take(base: string)
-		local merged = sh.run("git", { "merge", "--no-edit", base })
-		if not merged.ok then
-			sh.run("git", { "merge", "--abort" })
+		local merged, why, aborted = require("./mergerecords").mergeRef(base)
+		if not merged then
 			fail(
-				`merging origin/main failed (merge aborted): {merged.stderr}{merged.stdout}\nresolve it with: git merge origin/main, then run land again`
+				`merging origin/main failed{if aborted then " (merge aborted)" else " (nothing was aborted)"}: {why}\nthen run land again`
 			)
 		end
 		refuseStale()
@@ -4349,12 +4464,18 @@ function cmd.remap()
 		)
 	end
 	local mt = sh.run("git", { "merge-tree", `--merge-base={baseTree}`, "HEAD", "origin/main" }) -- writes a tree (two commits)
-	if not mt.ok then
+	local mtTree = string.match(mt.stdout, "^(%x+)")
+	-- c0263: item records are settled by id whether or not git reported a conflict (it can pair a record with another
+	-- item's and exit 0); any other conflict, or a record that cannot be settled, stops as it always did
+	local settled = if mtTree
+		then require("./mergerecords").settleRemapRecords(mt.stdout, mtTree, baseTree)
+		else nil
+	if not settled then
 		fail(
-			`remap committed, but merging origin/main conflicts: git merge origin/main and resolve\n{mt.stdout}`
+			`remap committed, but merging origin/main conflicts: git merge origin/main and resolve (a provenance.md both sides appended: keep the common rows, then origin/main's new rows, then yours)\n{mt.stdout}`
 		)
 	end
-	local tree = string.match(mt.stdout, "^(%x+)") :: string
+	local tree: string = settled :: string
 	local merge = sh.git({
 		"commit-tree",
 		tree,
@@ -4580,7 +4701,7 @@ function cmd.start(pos: { string })
 				local found = store.find(dep)
 				if not found or found.state ~= "done" then
 					fail(
-						`{m.id} depends on {dep}, which is {if found then found.state else "unknown"} as this branch sees it: it must be done first. If it has merged, git merge origin/main and retry; never edit depends_on to get past this`
+						`{m.id} depends on {dep}, which is {if found then found.state else "unknown"} as this branch sees it: it must be done first. If it has merged, run ./zn sync (or merge origin/main by hand) and retry; never edit depends_on to get past this`
 					)
 				end
 			end
@@ -6040,11 +6161,16 @@ function cmd.trace(pos: { string }, opts: { [string]: { string } })
 	traceProblems(raft, true)
 end
 
-function cmd.done(pos: { string })
+function cmd.done(pos: { string }, opts: { [string]: { string } })
 	refuseListMode()
 	local raft = store.get(pos[1] or fail("usage: done <R-id>"))
 	if raft.kind ~= "raft" or raft.state ~= "active" then
 		fail(`{raft.id} must be an active raft`)
+	end
+	-- c0282: every member gets a `delivered` row naming who ran done; read before anything changes
+	local actor = lifecycle.who(opts)
+	for _, m in store.members(raft.id) do
+		lifecycle.check(m.dir)
 	end
 	if sh.git({ "status", "--porcelain" }) ~= "" then
 		fail("commit everything first (./zn commit); done needs a clean tree")
@@ -6299,6 +6425,17 @@ function cmd.done(pos: { string })
 		local movedItems: { store.Item } = {}
 		for _, m in members do
 			table.insert(movedItems, move(m, "done"))
+		end
+		-- c0282: the rows are staged with the moves, so a rollback (git merge --abort / reset --hard) removes them and a retry appends once
+		local rowsOk, rowsErr = pcall(function()
+			local detail = lifecycle.prov().raftDetail(raft.id, nil)
+			for _, item in movedItems do
+				lifecycle.append(item.dir, item.id, "delivered", actor, detail)
+			end
+		end)
+		if not rowsOk then
+			rollback()
+			fail(`a delivered row could not be written (rolled back): {rowsErr}`)
 		end
 		raft = move(raft, "done")
 		table.insert(movedItems, raft)
@@ -8698,6 +8835,72 @@ local function ledgerRows(issue: store.Item): { ledger.Row }?
 	return nil
 end
 
+-- c0263: `provenance <subcommand>`; today only `record`. (The helpers and require are inside: main.luau is at Luau's
+-- limit of 200 locals.)
+function cmd.provenance(positional: { string }, options: { [string]: { string } })
+	local provenance = require("./provenance")
+	local liveActor = lifecycle.actor
+
+	-- c0263: `provenance record <id> <event> [--actor A] [--detail k=v]` publishes one row of an item's provenance.md
+	-- for the events other tickets call (unblocked, confirmed, ranked), built from origin/main's file. An active item
+	-- takes unblocked only (the validator). (`record` alone is the measured-cost row writer; this lives under `provenance`.)
+	local function recordRow(pos: { string }, opts: { [string]: { string } })
+		refuseInMainCheckout("provenance record")
+		if not publishing() then
+			fail("provenance record needs an origin remote (PICKMAN_PUBLISH=0 disables it)")
+		end
+		local id, event = pos[1], pos[2]
+		if not id or not event or not (store.isIssueId(id) or store.isRaftId(id)) then
+			fail(
+				`usage: provenance record <id> <{table.concat(provenance.PUBLISHED, "|")}> [--actor <actor>] [--detail <k=v>]`
+			)
+		end
+		if not table.find(provenance.PUBLISHED, event) then
+			fail(
+				`record publishes {table.concat(provenance.PUBLISHED, ", ")} only, not {event}: the other events are written by their own commands`
+			)
+		end
+		local actor = liveActor(opts)
+		local detail = if opts["--detail"] then opts["--detail"][1] else ""
+		local when = os.date("!%Y-%m-%d %H:%M", os.time()) :: string
+		refuseStale()
+		local r = published(publish.commit(".", function(paths, read)
+			local doc = docPath(paths, id)
+			if not doc then
+				return `{id} is not on origin/main`
+			end
+			-- backlog: unblocked, confirmed, ranked; active (an issue or a raft): unblocked; done: written in a PR
+			if string.find(doc, "/done/", 1, true) then
+				return `record refuses {id}: it is done, and a done item's record is written in a pull request, never published`
+			elseif string.find(doc, "/active/", 1, true) and event ~= "unblocked" then
+				return `record refuses {id}: it is active, and only an unblocked row is published for it, not {event}`
+			end
+			local rec = string.gsub(doc, "[^/]+$", "provenance.md")
+			local text, why = provenance.record(read(rec), id, event, actor, detail, when)
+			if not text then
+				return why or "not a record"
+			end
+			return { { path = rec, content = text } }
+		end, function()
+			return `tracker: {id} record {event}`
+		end))
+		if not r.ok then
+			fail(r.reason or "publish failed")
+		end
+		mergeOrigin()
+	end
+
+	local sub = positional[1]
+	if sub ~= "record" then
+		fail("usage: provenance record <id> unblocked|confirmed|ranked [--actor <actor>] [--detail <k=v>]")
+	end
+	local rest: { string } = {}
+	for i = 2, #positional do
+		table.insert(rest, positional[i])
+	end
+	recordRow(rest, options)
+end
+
 function cmd.spend(pos: { string }, opts: { [string]: { string } })
 	if hasOrigin() and inMainCheckout() then
 		fail(
@@ -9206,6 +9409,51 @@ function cmd.capture(pos: { string }, _opts: { [string]: { string } })
 	end
 	print(`capture {c.sha} {c.path} {c.subject}{marks}`)
 	stdio.write(shown.stdout)
+end
+
+-- who <id> (c0280): the item's provenance, oldest first, merging what git says (idea, every change of status:,
+-- unblocked, rafted, delivered, merged, plus the worker from spend rows) with provenance.md. Read-only.
+function cmd.who(pos: { string }, _opts: { [string]: { string } })
+	local whoLib = require("./who") -- inline: main.luau is at Luau's 200-local limit
+	local provenance = require("./provenance")
+	local id = pos[1]
+	if not id or not (store.isIssueId(id) or store.isRaftId(id)) then
+		fail("usage: who <id>")
+	end
+	local item = store.find(id)
+	if not item then
+		fail(`who: no such tracker item: {id}`)
+	end
+	local found = item :: store.Item
+	local head = whoLib.head()
+	local life, mark, why = whoLib.life(id, head)
+	if not life then
+		fail(`who: {why}`)
+	end
+	local rows: any = {}
+	local recordPath = `{found.dir}/provenance.md`
+	if fs.isFile(recordPath) then
+		local parsed, err = provenance.parse(fs.readFile(recordPath))
+		if not parsed then
+			fail(`who: {recordPath}: {err}`)
+		end
+		rows = parsed
+	end
+	-- an issue's spend.md / spend.d/*.tsv are ledgers (the worker); a raft's spend.md is a roll-up of its issues
+	local spendRows: any = {}
+	if found.kind == "issue" then
+		local loaded, err = whoLib.spendOf(found.dir)
+		if not loaded then
+			fail(`who: {err}`)
+		end
+		spendRows = loaded
+	end
+	local commits = life :: { trailLib.Commit }
+	local entries =
+		whoLib.entries(commits, whoLib.people(head), rows, spendRows, whoLib.fronts(commits), mark)
+	for _, e in entries do
+		print(provenance.line(e))
+	end
 end
 
 -- idea <id> [--text <rough>]: the idea stage. The author drafts, the challenge role challenges (up to [rounds] idea
@@ -10094,6 +10342,7 @@ end
 -- `reap` finds this user's leaked processes (z-nile/engine/reap.luau decides; this reads `ps` and `lsof` and signals,
 -- zz-test skill, "Bounded commands"). Returns true when a leak could not be stopped.
 local function reapRun(opts: { [string]: { string } }): boolean
+	local reapLib = require("./reap")
 	local quiet = opts["--quiet"] ~= nil
 	if process.os ~= "macos" then
 		if quiet then

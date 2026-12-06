@@ -1,0 +1,47 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 21:52	2 specs	0	0	test			8.541	7.400		8.541	tokens,ai
+2026-12-05 22:02	9 specs	0	0	test			18.901	26.180		18.901	tokens,ai
+2026-12-05 22:03	static	0	0	test			21.352	86.240		21.352	tokens,ai
+2026-12-05 22:03	1 spec	0	0	test			2.841	1.940		2.841	tokens,ai
+2026-12-05 22:03	1 spec	0	0	test			2.639	1.930		2.639	tokens,ai
+2026-12-05 22:04	1 spec	0	0	test			2.631	1.920		2.631	tokens,ai
+2026-12-05 22:04	1 spec	0	0	test			2.631	1.930		2.631	tokens,ai
+2026-12-05 22:05	1 spec	0	0	test			11.384	9.750		11.384	tokens,ai
+2026-12-05 22:06	2 specs	0	0	test			11.390	10.050		11.390	tokens,ai
+2026-12-05 22:06	1 spec	0	0	test			2.626	1.870		2.626	tokens,ai
+2026-12-05 22:06	9 specs	0	0	test			32.101	72.630		32.101	tokens,ai
+2026-12-05 22:08	2 runs	0	0	other			30.667	41.950			tokens,ai
+2026-12-05 22:10	c0280: implement provenance who from git (blocked by main-red c0067/ready.spec)	731	30	build							tokens,wall,cpu,ai
+2026-12-06 09:04	2 specs	0	0	test			123.164	110.510		123.164	tokens,ai
+2026-12-06 09:04	1 spec	0	0	test			1.237	1.020		1.237	tokens,ai
+2026-12-06 09:04	1 spec	0	0	test			1.229	1.010		1.229	tokens,ai
+2026-12-06 09:04	1 spec	0	0	test			5.926	4.950		5.926	tokens,ai
+2026-12-06 09:04	2 specs	0	0	test			1.028	0.940		1.028	tokens,ai
+2026-12-06 09:04	5 specs	0	0	test			24.879	49.720		24.879	tokens,ai
+2026-12-06 09:04	1 spec	0	0	test			1.024	0.930		1.024	tokens,ai
+2026-12-06 09:05	4 specs	0	0	test			49.086	76.270		49.086	tokens,ai
+2026-12-06 09:05	1 spec	0	0	test			3.478	2.640		3.478	tokens,ai
+2026-12-06 09:05	1 spec	0	0	test			1.235	1.090		1.235	tokens,ai
+2026-12-06 09:05	1 spec	0	0	test			1.238	1.010		1.238	tokens,ai
+2026-12-06 09:06	1 spec	0	0	test			1.239	1.050		1.239	tokens,ai
+2026-12-06 09:06	1 spec	0	0	test			12.762	11.060		12.762	tokens,ai
+2026-12-06 09:06	2 specs	0	0	test			1.230	1.020		1.230	tokens,ai
+2026-12-06 09:06	1 spec	0	0	test			1.038	0.980		1.038	tokens,ai
+2026-12-06 09:07	9 specs	0	0	test			33.711	81.320		33.711	tokens,ai
+2026-12-06 09:07	1 spec	0	0	test			2.862	2.190		2.862	tokens,ai
+2026-12-06 09:07	1 spec	0	0	test			1.032	0.950		1.032	tokens,ai
+2026-12-06 09:07	1 spec	0	0	test			1.030	0.970		1.030	tokens,ai
+2026-12-06 09:07	1 spec	0	0	test			1.029	0.930		1.029	tokens,ai
+2026-12-06 09:08	1 spec	0	0	test			11.493	10.210		11.493	tokens,ai
+2026-12-06 09:08	2 specs	0	0	test			1.030	0.940		1.030	tokens,ai
+2026-12-06 09:08	1 spec	0	0	test			1.035	0.970		1.035	tokens,ai
+2026-12-06 09:08	9 specs	0	0	test			32.473	77.790		32.473	tokens,ai
+2026-12-06 09:09	static	0	0	test			22.020	87.170		22.020	tokens,ai
+2026-12-06 09:09	1 spec	0	0	test			3.077	2.260		3.077	tokens,ai
+2026-12-06 09:09	1 spec	0	0	test			2.880	2.320		2.880	tokens,ai
+2026-12-06 09:09	1 spec	0	0	test			3.085	2.280		3.085	tokens,ai
+2026-12-06 09:09	1 spec	0	0	test			4.330	3.630		4.330	tokens,ai
+2026-12-06 09:09	1 spec	0	0	test			13.609	3.140		13.609	tokens,ai
+2026-12-06 09:15	348 specs	0	0	test			345.674	2506.470		345.674	tokens,ai
+2026-12-06 09:15	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-06 14:37	R0099: bind c0263, c0280, c0284, c0282	675	26	deliver							tokens,wall,cpu,ai

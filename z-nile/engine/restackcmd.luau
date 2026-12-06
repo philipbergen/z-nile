@@ -8,6 +8,7 @@
 -- `--abort` and the lease need. The decisions are restackplan's; the git calls are here.
 local fs = require("@lune/fs")
 local layergit = require("./layergit")
+local mergerecords = require("./mergerecords")
 local process = require("@lune/process")
 local restackplan = require("./restackplan")
 local sh = require("../lib/sh")
@@ -125,7 +126,13 @@ local function upstreamOf(layer: stack.Layer, raftId: string, tip: string, onto:
 end
 
 -- Stops the run on a content conflict: the rebase stays, the marker says where, the exit code is 3.
-local function stopOnConflict(raft: string, layer: string, own: number, state: restackplan.State): never
+local function stopOnConflict(
+	raft: string,
+	layer: string,
+	own: number,
+	state: restackplan.State,
+	note: string?
+): never
 	local files = unmergedFiles()
 	state.conflict = layer
 	state.red = ""
@@ -134,7 +141,39 @@ local function stopOnConflict(raft: string, layer: string, own: number, state: r
 	state.files = files
 	writeState(state)
 	stdio.ewrite(restackplan.conflictMessage(raft, layer, files, restackplan.published(state)) .. "\n")
+	if note and note ~= "" then
+		stdio.ewrite(note .. "\n")
+	end
 	return process.exit(CONFLICT_EXIT)
+end
+
+-- c0263: a rebase stop whose conflicts are all item records is settled by item id (the union of sync and land),
+-- then the rebase continues; any other conflict, or a record that cannot be united, stops here with the reason so
+-- `stopOnConflict` leaves the rebase in progress (d0434).
+local function settleRebase(
+	went: { ok: boolean, stdout: string, stderr: string },
+	maxStops: number
+): ({ ok: boolean, stdout: string, stderr: string }, string)
+	local stoppedWhy = ""
+	for _ = 1, math.max(maxStops, 1) + 1 do
+		if went.ok or not rebaseOn() then
+			break
+		end
+		local settled, reason = mergerecords.settleRebaseStop()
+		if not settled then
+			stoppedWhy = reason
+			break
+		end
+		went = process.exec(
+			"git",
+			{ "-c", "core.editor=true", "-c", "rerere.enabled=false", "rebase", "--continue" },
+			{ env = { GIT_EDITOR = "true" } }
+		)
+	end
+	if not went.ok and rebaseOn() and stoppedWhy == "" then
+		stoppedWhy = "restack exceeded the maximum number of rebase stops while settling provenance records"
+	end
+	return went, stoppedWhy
 end
 
 -- f0399: the first layer of a raft built on a raft that has landed has its pull request retargeted to main.
@@ -296,13 +335,16 @@ local function walkBody(raft: store.Item, deps: Deps, state: restackplan.State, 
 				bail(`restack stopped at {layer.name}: no common base`)
 			end
 			ownBefore = count(`{upstream :: string}..{before}`)
-			local rebasing = sh.run(
-				"git",
-				{ "-c", "rerere.enabled=false", "rebase", "--onto", onto, upstream :: string, layer.name }
+			local rebasing, stoppedWhy = settleRebase(
+				sh.run(
+					"git",
+					{ "-c", "rerere.enabled=false", "rebase", "--onto", onto, upstream :: string, layer.name }
+				),
+				ownBefore
 			)
 			if not rebasing.ok then
 				if rebaseOn() then
-					stopOnConflict(raft.id, layer.name, ownBefore, state)
+					stopOnConflict(raft.id, layer.name, ownBefore, state, stoppedWhy)
 				end
 				bail(`restack stopped at {layer.name}: the rebase failed\n{rebasing.stderr}`)
 			end
@@ -512,14 +554,17 @@ local function continueRun(raft: store.Item, deps: Deps)
 		if #unmerged > 0 or #marked > 0 then
 			deps.fail(restackplan.unresolvedMessage(raft.id, unmerged, marked))
 		end
-		local went = process.exec(
-			"git",
-			{ "-c", "core.editor=true", "-c", "rerere.enabled=false", "rebase", "--continue" },
-			{ env = { GIT_EDITOR = "true" } }
+		local went, stoppedWhy = settleRebase(
+			process.exec(
+				"git",
+				{ "-c", "core.editor=true", "-c", "rerere.enabled=false", "rebase", "--continue" },
+				{ env = { GIT_EDITOR = "true" } }
+			),
+			st.own
 		)
 		if not went.ok then
 			if rebaseOn() then
-				stopOnConflict(raft.id, st.conflict, st.own, st)
+				stopOnConflict(raft.id, st.conflict, st.own, st, stoppedWhy)
 			end
 			deps.fail(`restack of {raft.id} could not continue the rebase:\n{went.stderr}{went.stdout}`)
 		end
