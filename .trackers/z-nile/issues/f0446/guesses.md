@@ -1,0 +1,4 @@
+# guesses
+- G1 (design, 2026-12-06): risk of f0446 Chose: normal Why: additive telemetry columns, read-only stats builder, /api/stats route, and UI explorer with backwards-compatible TSV parsing and no guard weakening
+- G2 (design, 2026-12-06): f0446 extended spend TSV storage format Chose: append optional trailing columns (tokens_in, tokens_out, tokens_cached, list_usd, rework_kind, skills_sha, work_profile, cli, worker, alias) to spend.d/*.tsv while preserving legacy 12-column reads Why: avoids migrating historical spend files while carrying every base measure and slice on new rows
+- G3 (design, 2026-12-06): f0446 saved views persistence Chose: store named views in <state>/stats-views.json via atomic rename, served on GET /api/stats and mutated by same-origin POST /api/stats/views and ./zn stats --save/--delete-view Why: keeps saved views out of localStorage/cookies (matching z-nile app rules) and persists across tabs and CLI
