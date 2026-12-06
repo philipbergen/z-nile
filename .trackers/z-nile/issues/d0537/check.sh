@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Acceptance checks for d0537. SEQUESTERED: never edit during execution.
-# One `check "ACn: ..."` per Checked acceptance criterion, in the same order as the issue doc.
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # physical: tests/run strips the physical cwd
-source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home
-# sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/d0537 after it
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh"
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/d0537"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: prMerged fallback vets lagging/errored commits/pulls, skips fallback on match, and fails closed" \
+  lune run tests/run -- "$A/pr-merged-fallback.spec.luau"
+check "AC2: unit spec and c0117 dispatch.spec.luau regression spec pass" \
+  lune run tests/run -- tests/tooling/pr-merged-fallback.spec.luau tests/acceptance/c0117/dispatch.spec.luau
 
 finish
