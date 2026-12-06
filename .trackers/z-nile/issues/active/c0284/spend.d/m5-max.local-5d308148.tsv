@@ -1,0 +1,46 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-06 09:17	2 specs	0	0	test			2.883	2.240		2.883	tokens,ai
+2026-12-06 09:19	1 spec	0	0	test			19.645	17.620		19.645	tokens,ai
+2026-12-06 09:19	1 spec	0	0	test			1.034	0.930		1.034	tokens,ai
+2026-12-06 09:19	1 spec	0	0	test			1.036	0.930		1.036	tokens,ai
+2026-12-06 09:19	1 spec	0	0	test			1.024	0.930		1.024	tokens,ai
+2026-12-06 09:19	1 spec	0	0	test			1.035	0.920		1.035	tokens,ai
+2026-12-06 09:20	13 specs	0	0	test			21.895	39.870		21.895	tokens,ai
+2026-12-06 09:20	5 specs	0	0	test			18.537	25.410		18.537	tokens,ai
+2026-12-06 09:21	c0284: board shows provenance	354	72	build							tokens,wall,cpu,ai
+2026-12-06 09:21	1 spec	0	0	test			19.186	17.380		19.186	tokens,ai
+2026-12-06 09:21	1 spec	0	0	test			1.024	0.950		1.024	tokens,ai
+2026-12-06 09:21	1 spec	0	0	test			1.028	0.930		1.028	tokens,ai
+2026-12-06 09:21	1 spec	0	0	test			1.030	0.940		1.030	tokens,ai
+2026-12-06 09:21	1 spec	0	0	test			1.233	1.020		1.233	tokens,ai
+2026-12-06 09:22	13 specs	0	0	test			22.089	40.200		22.089	tokens,ai
+2026-12-06 09:22	static	0	0	test			21.611	88.000		21.611	tokens,ai
+2026-12-06 09:22	1 spec	0	0	test			2.675	2.120		2.675	tokens,ai
+2026-12-06 09:22	1 spec	0	0	test			2.875	2.250		2.875	tokens,ai
+2026-12-06 09:22	1 spec	0	0	test			2.880	2.210		2.880	tokens,ai
+2026-12-06 09:22	1 spec	0	0	test			4.310	3.570		4.310	tokens,ai
+2026-12-06 09:23	1 spec	0	0	test			13.593	3.080		13.593	tokens,ai
+2026-12-06 09:26	196 specs	0	0	test			181.581	1031.420		181.581	tokens,ai
+2026-12-06 09:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-06 11:51	c0284: close stdin in its own pcall in who.batchBlobs	2	0	code-review							tokens,wall,cpu,ai
+2026-12-06 11:51	1 spec	0	0	test			18.745	16.830		18.745	tokens,ai
+2026-12-06 11:51	1 spec	0	0	test			1.023	0.920		1.023	tokens,ai
+2026-12-06 11:51	1 spec	0	0	test			1.033	0.960		1.033	tokens,ai
+2026-12-06 11:51	1 spec	0	0	test			1.020	0.940		1.020	tokens,ai
+2026-12-06 11:51	1 spec	0	0	test			1.028	0.950		1.028	tokens,ai
+2026-12-06 11:52	13 specs	0	0	test			22.067	40.070		22.067	tokens,ai
+2026-12-06 11:52	c0284: sort who-batch-failure.watch.txt	1	1	code-review							tokens,wall,cpu,ai
+2026-12-06 11:52	1 spec	0	0	test			18.704	16.980		18.704	tokens,ai
+2026-12-06 11:52	1 spec	0	0	test			1.037	0.900		1.037	tokens,ai
+2026-12-06 11:52	1 spec	0	0	test			1.019	0.940		1.019	tokens,ai
+2026-12-06 11:52	1 spec	0	0	test			1.021	0.950		1.021	tokens,ai
+2026-12-06 11:52	1 spec	0	0	test			1.022	0.940		1.022	tokens,ai
+2026-12-06 11:53	13 specs	0	0	test			21.856	39.680		21.856	tokens,ai
+2026-12-06 11:53	static	0	0	test			23.705	88.300		23.705	tokens,ai
+2026-12-06 11:53	1 spec	0	0	test			3.073	2.220		3.073	tokens,ai
+2026-12-06 11:53	1 spec	0	0	test			2.884	2.250		2.884	tokens,ai
+2026-12-06 11:53	1 spec	0	0	test			2.877	2.180		2.877	tokens,ai
+2026-12-06 11:53	1 spec	0	0	test			4.276	3.580		4.276	tokens,ai
+2026-12-06 11:54	1 spec	0	0	test			13.621	3.110		13.621	tokens,ai
+2026-12-06 11:57	209 specs	0	0	test			204.007	1339.980		204.007	tokens,ai
+2026-12-06 11:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

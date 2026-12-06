@@ -23,3 +23,46 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-06 11:25	351 specs	0	0	test			372.750	2700.210		372.750	tokens,ai
 2026-12-06 11:26	3 specs	0	0	test			6.780	6.380		6.780	tokens,ai
 2026-12-06 11:26	c0263: use @znile alias in provenance-rebase driver	12	1	code-review							tokens,wall,cpu,ai
+2026-12-06 11:28	2 specs	0	0	test			110.504	99.770		110.504	tokens,ai
+2026-12-06 11:28	1 spec	0	0	test			1.030	0.910		1.030	tokens,ai
+2026-12-06 11:28	1 spec	0	0	test			1.028	0.860		1.028	tokens,ai
+2026-12-06 11:28	1 spec	0	0	test			5.171	4.350		5.171	tokens,ai
+2026-12-06 11:28	2 specs	0	0	test			1.022	0.890		1.022	tokens,ai
+2026-12-06 11:29	5 specs	0	0	test			23.826	48.240		23.826	tokens,ai
+2026-12-06 11:29	1 spec	0	0	test			1.035	0.930		1.035	tokens,ai
+2026-12-06 11:29	4 specs	0	0	test			38.011	65.790		38.011	tokens,ai
+2026-12-06 11:30	static	0	0	test			23.124	89.110		23.124	tokens,ai
+2026-12-06 11:30	1 spec	0	0	test			2.661	2.040		2.661	tokens,ai
+2026-12-06 11:30	1 spec	0	0	test			2.476	2.160		2.476	tokens,ai
+2026-12-06 11:30	1 spec	0	0	test			2.653	2.110		2.653	tokens,ai
+2026-12-06 11:30	1 spec	0	0	test			3.931	3.420		3.931	tokens,ai
+2026-12-06 11:30	1 spec	0	0	test			13.405	2.990		13.405	tokens,ai
+2026-12-06 11:36	351 specs	0	0	test			343.573	2468.570		343.573	tokens,ai
+2026-12-06 11:39	2 specs	0	0	test			113.201	101.780		113.201	tokens,ai
+2026-12-06 11:39	1 spec	0	0	test			1.026	0.910		1.026	tokens,ai
+2026-12-06 11:39	1 spec	0	0	test			1.017	0.920		1.017	tokens,ai
+2026-12-06 11:40	1 spec	0	0	test			5.128	4.320		5.128	tokens,ai
+2026-12-06 11:40	2 specs	0	0	test			1.024	0.920		1.024	tokens,ai
+2026-12-06 11:40	5 specs	0	0	test			24.080	48.680		24.080	tokens,ai
+2026-12-06 11:40	1 spec	0	0	test			1.019	0.920		1.019	tokens,ai
+2026-12-06 11:41	4 specs	0	0	test			38.422	66.640		38.422	tokens,ai
+2026-12-06 11:41	1 spec	0	0	test			2.445	2.080		2.445	tokens,ai
+2026-12-06 11:41	1 spec	0	0	test			1.025	0.870		1.025	tokens,ai
+2026-12-06 11:41	1 spec	0	0	test			1.030	0.870		1.030	tokens,ai
+2026-12-06 11:41	1 spec	0	0	test			1.028	0.870		1.028	tokens,ai
+2026-12-06 11:41	1 spec	0	0	test			11.109	9.910		11.109	tokens,ai
+2026-12-06 11:41	2 specs	0	0	test			1.029	0.890		1.029	tokens,ai
+2026-12-06 11:41	1 spec	0	0	test			1.024	0.870		1.024	tokens,ai
+2026-12-06 11:42	9 specs	0	0	test			31.190	75.830		31.190	tokens,ai
+2026-12-06 11:42	1 spec	0	0	test			19.159	17.480		19.159	tokens,ai
+2026-12-06 11:42	1 spec	0	0	test			1.029	0.930		1.029	tokens,ai
+2026-12-06 11:42	1 spec	0	0	test			1.046	0.930		1.046	tokens,ai
+2026-12-06 11:42	1 spec	0	0	test			1.021	0.890		1.021	tokens,ai
+2026-12-06 11:42	1 spec	0	0	test			1.013	0.900		1.013	tokens,ai
+2026-12-06 11:43	13 specs	0	0	test			22.051	40.030		22.051	tokens,ai
+2026-12-06 11:45	4 specs	0	0	test			18.325	18.430		18.325	tokens,ai
+2026-12-06 11:46	3 specs	0	0	test			3.710	3.560		3.710	tokens,ai
+2026-12-06 11:47	static	0	0	test			23.087	87.770		23.087	tokens,ai
+2026-12-06 11:47	1 spec	0	0	test			3.927	3.060		3.927	tokens,ai
+2026-12-06 11:47	static	0	0	test			23.335	89.380		23.335	tokens,ai
+2026-12-06 11:47	c0284: fix final-review-001 F2 (who.batchBlobs pcall inside task.spawn)	192	2	code-review							tokens,wall,cpu,ai

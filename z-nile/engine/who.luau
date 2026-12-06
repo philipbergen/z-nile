@@ -10,15 +10,15 @@ local task = require("@lune/task")
 
 local ledger = require("./ledger")
 local provenance = require("./provenance")
-local sh = require("../lib/sh")
 local spend = require("./spend")
 local store = require("./store")
 local trail = require("./trail")
 
 local who = {}
 
-local function git(args: { string }): string?
-	local r = process.exec("git", args)
+-- `dir` is the checkout git runs in (c0284: the board reads the checkout it was given); nil is the current folder.
+local function git(args: { string }, dir: string?): string?
+	local r = if dir then process.exec("git", args, { cwd = dir }) else process.exec("git", args)
 	return if r.ok then r.stdout else nil
 end
 
@@ -29,25 +29,80 @@ end
 
 -- The history `who` reads: the published mainline (`origin/main`), else this checkout's `HEAD`. A worktree's own
 -- unpublished commits are not history yet, and a branch's `done` commit is no merge.
-function who.head(): string
-	return if process.exec("git", { "rev-parse", "--verify", "-q", "origin/main" }).ok
-		then "origin/main"
-		else "HEAD"
+function who.head(dir: string?): string
+	return if git({ "rev-parse", "--verify", "-q", "origin/main" }, dir) ~= nil then "origin/main" else "HEAD"
 end
 
 -- Every commit author's email on `head`, lower-cased: a person is whoever commits, so a Co-Authored-By trailer with one
 -- of these is a person's, not an agent's (E3). One `git log` for the whole history.
-function who.people(head: string): { [string]: boolean }
+function who.people(head: string, dir: string?): { [string]: boolean }
 	local out: { [string]: boolean } = {}
-	for email in string.gmatch(git({ "log", "--format=%ae", head }) or "", "[^\n]+") do
+	for email in string.gmatch(git({ "log", "--format=%ae", head }, dir) or "", "[^\n]+") do
 		out[string.lower(email)] = true
 	end
 	return out
 end
 
+-- Reads blobs for `<sha>:<path>` keys in one streamed `git cat-file --batch` in `dir` (c0284: shared by document fronts
+-- and compaction map files so a board build runs one `cat-file --batch`). Non-blob objects advance the stream without
+-- returning a body (so a gitlink/tree map entry fails closed as unreadable); non-zero exit raises.
+function who.batchBlobs(specs: { string }, dir: string?): { [string]: string }
+	local out: { [string]: string } = {}
+	if #specs == 0 then
+		return out
+	end
+	-- Streamed: process.exec writes all of stdin before reading stdout, which deadlocks against git's output on large
+	-- requests. Write from a task, close stdin, read chunks until EOF, then reap status.
+	local child = process.create("git", { "cat-file", "--batch" }, if dir then { cwd = dir } else {})
+	task.spawn(function()
+		pcall(function()
+			child.stdin:write(table.concat(specs, "\n") .. "\n")
+		end)
+		pcall(function()
+			child.stdin:close()
+		end)
+	end)
+	local parts: { string } = {}
+	while true do
+		local chunk = child.stdout:read()
+		if not chunk or chunk == "" then
+			break
+		end
+		table.insert(parts, chunk)
+	end
+	local st = child:status()
+	if not st.ok then
+		error(`git cat-file --batch exited with code {st.code}`, 0)
+	end
+	local text, pos = table.concat(parts), 1
+	for _, key in specs do
+		local eol = string.find(text, "\n", pos, true)
+		if not eol then
+			break
+		end
+		local header = string.sub(text, pos, eol - 1)
+		pos = eol + 1
+		local objType, sizeStr = string.match(header, "^%x+ (%a+) (%d+)$")
+		local size = if sizeStr then tonumber(sizeStr) else nil
+		if size then
+			local body = string.sub(text, pos, pos + size - 1)
+			pos += size + 1
+			if objType == "blob" then
+				out[key] = body
+			end
+		end
+	end
+	return out
+end
+
 -- The document's status word and `raft:` after each of `commits`' document changes (an add or a modify; a delete has
--- none), keyed `<sha>:<path>`, from one streamed `git cat-file --batch` for all of them.
-function who.fronts(commits: { trail.Commit }): { [string]: provenance.Front }
+-- none), keyed `<sha>:<path>`, from one streamed `git cat-file --batch` (or pre-read `blobs` from `who.batchBlobs`).
+-- When `blobs` is nil, a git failure falls back to `{}` (c0280 contract for `cmd.who`).
+function who.fronts(
+	commits: { trail.Commit },
+	dir: string?,
+	blobs: { [string]: string }?
+): { [string]: provenance.Front }
 	local specs: { string } = {}
 	local seen: { [string]: boolean } = {}
 	for _, c in commits do
@@ -66,37 +121,19 @@ function who.fronts(commits: { trail.Commit }): { [string]: provenance.Front }
 	if #specs == 0 then
 		return out
 	end
-	-- Streamed: process.exec writes all of stdin before reading stdout, which deadlocks against git's output on large
-	-- requests. Write from a task, close stdin, read chunks until EOF, then reap status.
-	local child = process.create("git", { "cat-file", "--batch" }, {})
-	task.spawn(function()
-		child.stdin:write(table.concat(specs, "\n") .. "\n")
-		child.stdin:close()
-	end)
-	local parts: { string } = {}
-	while true do
-		local chunk = child.stdout:read()
-		if not chunk or chunk == "" then
-			break
+	local read: { [string]: string }
+	if blobs ~= nil then
+		read = blobs
+	else
+		local ok, fetched = pcall(who.batchBlobs, specs, dir)
+		if not ok then
+			return out
 		end
-		table.insert(parts, chunk)
+		read = fetched
 	end
-	local st = child:status()
-	if not st.ok then
-		return out
-	end
-	local text, pos = table.concat(parts), 1
 	for _, key in specs do
-		local eol = string.find(text, "\n", pos, true)
-		if not eol then
-			break
-		end
-		local header = string.sub(text, pos, eol - 1)
-		pos = eol + 1
-		local size = tonumber(string.match(header, "^%x+ %a+ (%d+)$") or "")
-		if size then
-			local body = string.sub(text, pos, pos + size - 1)
-			pos += size + 1
+		local body = read[key]
+		if body then
 			local front = store.frontOf(body)
 			out[key] = { status = front.status or "", raft = front.raft or "" }
 		end
@@ -106,7 +143,8 @@ end
 
 -- Sets `sideTrailers` on every merge commit of `life`: the Co-Authored-By values of its second parent (the top layer of
 -- a `--no-ff` landing, which `./zn finish` committed with the agent's trailer). One batched `git log --no-walk`.
-function who.sideTrailers(life: { trail.Commit })
+-- Raises on non-zero exit when `strict` is true (`boardprov.luau`); otherwise leaves `sideTrailers` empty `{}` (c0280).
+function who.sideTrailers(life: { trail.Commit }, dir: string?, strict: boolean?)
 	local want: { string } = {}
 	local seen: { [string]: boolean } = {}
 	for _, c in life do
@@ -119,28 +157,28 @@ function who.sideTrailers(life: { trail.Commit })
 	if #want == 0 then
 		return
 	end
-	-- one process for every merge: `@<sha>` then that commit's Co-Authored-By values
-	local r = sh.run("git", {
+	-- one process for every merge: `@@<sha>` then that commit's Co-Authored-By values
+	local r = process.exec("git", {
 		"log",
 		"--no-walk=unsorted",
 		"--stdin",
-		"--format=@%H%n%(trailers:key=Co-Authored-By,valueonly,unfold,separator=%x1f)",
-	}, table.concat(want, "\n") .. "\n")
+		"--format=@@%H%n%(trailers:key=Co-Authored-By,valueonly,unfold,separator=%x1f)",
+	}, { cwd = dir, stdio = { stdin = table.concat(want, "\n") .. "\n" } })
+	if not r.ok and strict then
+		error(`git log --no-walk exited with code {r.code}`, 0)
+	end
 	local bySha: { [string]: { string } } = {}
 	if r.ok then
 		local current: { string }? = nil
 		for line in string.gmatch(r.stdout, "[^\n]+") do
-			local sha = string.match(line, "^@(%x+)$")
+			local sha = string.match(line, "^@@(%x+)$")
 			if sha then
 				local fresh: { string } = {}
 				bySha[sha] = fresh
 				current = fresh
-			else
-				local list = current
-				if list then
-					for value in string.gmatch(line, "[^\31]+") do
-						table.insert(list, value)
-					end
+			elseif current then
+				for value in string.gmatch(line, "[^\31]+") do
+					table.insert(current, value)
 				end
 			end
 		end
