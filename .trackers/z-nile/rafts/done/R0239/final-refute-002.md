@@ -1,0 +1,2 @@
+# Refute 002: R0239 (final mode)
+- F1: fixed 4b5703062: getting-started step two keeps the `[SETUP.md](SETUP.md)` link and now says that the commands at the top of SETUP.md clone the original (upstream) address and to clone your fork instead, which matches SETUP.md's opening block (`git clone git@github.com:philipbergen/z-nile.git`) (build guess G15); consequences: `README.md` line 48 only; no digit, `./zn` command, skill or link added, the hook and SETUP.md are unchanged, and `./zn finish c0506` passed with the new text.
