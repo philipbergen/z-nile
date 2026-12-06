@@ -858,7 +858,7 @@ function dispatcher.vetMain(ctx: Ctx): string?
 		function(ref: string): { string }?
 			return rootsAt(ctx, ref)
 		end,
-		true,
+		{ sequestered = true, allow = trackerstate.isWatchPassed },
 		ctx.prMerged
 	)
 	if why then
