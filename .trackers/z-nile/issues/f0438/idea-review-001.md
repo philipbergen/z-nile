@@ -2,8 +2,9 @@
 
 ## Findings
 
-- F1: Problem 5 says an approval doesn't state whether it covers the attached files. No Solution line fixes that. The last Solution line only records it as an open question, and the first Non-goal says the idea won't decide it. So the idea names a problem it chooses not to solve. Either drop Problem 5, or say plainly that the problem stays open after this idea is done. As it stands, a reader can't tell whether the idea solves its own Problem list.
-- F2: "Remove one from an idea that was captured earlier" isn't needed for any stated Problem. Every Problem line is about files that can't be attached, kept, shown or handed over, and none is about taking a file away. So this part is more than the smallest solution unless a Problem line justifies it.
+- F1: Solution bullet 4 ("show or link every attached file") leaves it ambiguous whether files are rendered or only linked, and "show" clashes with Non-goal 1 ("does not display attached files inside the app"), which also names an undefined "the app" rather than the board or approval walk.
+- F2: Non-goal 4 is not a real fence; it only restates the file-type allowlist and refusal rule already stated in Solution bullets 1 and 2.
+- F3: Non-goal 5 ("does not add a drawing or file-editing tool") is not a real fence; nothing in the Problem or Solution suggests creating or editing files.
 
 ## Verdict
 

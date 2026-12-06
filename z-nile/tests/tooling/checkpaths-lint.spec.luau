@@ -283,4 +283,45 @@ return t.spec("checkpaths F2-F4 fail-closed lint and c0394 exemption", function(
 			t.expect(has(posProbs, `src/missing{i}.luau`)).toBe(true)
 		end
 	end)
+
+	it("-n and -z string-length test operands in test, [, and [[ are not treated as path literals", function()
+		local stringTests = table.concat({
+			'check "AC1: test-n" test -n src/missing1.luau',
+			'check "AC2: test-z" test -z src/missing2.luau',
+			'check "AC3: brack-n" [ -n src/missing3.luau ]',
+			'check "AC4: brack-z" [ -z src/missing4.luau ]',
+			'check "AC5: dbrack-n" [[ -n src/missing5.luau ]]',
+			'check "AC6: dbrack-z" [[ -z src/missing6.luau ]]',
+			'check "AC7: neg-test-n" test ! -n src/missing7.luau',
+			'check "AC8: neg-test-z" test ! -z src/missing8.luau',
+			'check "AC9: neg-brack-n" [ ! -n src/missing9.luau ]',
+			'check "AC10: neg-brack-z" [ ! -z src/missing10.luau ]',
+			'check "AC11: neg-dbrack-n" [[ ! -n src/missing11.luau ]]',
+			'check "AC12: neg-dbrack-z" [[ ! -z src/missing12.luau ]]',
+			"check \"AC13: sh-c\" sh -c '[ -n src/missing13.luau ] || exit 1'",
+			"",
+		}, "\n")
+		local probs = checkpaths.lintText(stringTests, {
+			home = "z-nile",
+			own = {},
+			present = makePresent({}),
+			fileLabel = "z-nile/.tracker/issues/active/d0511/check.sh",
+		})
+		t.expect(probs).toEqual({})
+
+		local nonTestCmd = table.concat({
+			'check "AC14: non-test-n" cat -n src/missing14.luau',
+			'check "AC15: non-test-z" foo -z src/missing15.luau',
+			"",
+		}, "\n")
+		local nonTestProbs = checkpaths.lintText(nonTestCmd, {
+			home = "z-nile",
+			own = {},
+			present = makePresent({}),
+			fileLabel = "z-nile/.tracker/issues/active/d0511/check.sh",
+		})
+		t.expect(#nonTestProbs).toBe(2)
+		t.expect(has(nonTestProbs, "src/missing14.luau")).toBe(true)
+		t.expect(has(nonTestProbs, "src/missing15.luau")).toBe(true)
+	end)
 end)
