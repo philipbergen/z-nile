@@ -105,3 +105,8 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-06 23:50	1 spec	0	0	test			12.781	2.210		12.781	tokens,ai
 2026-12-06 23:52	51 specs	0	0	test			81.280	404.950		81.280	tokens,ai
 2026-12-06 23:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-06 23:53	affected	0	0	test			90.801	486.070		90.801	tokens,ai
+2026-12-06 23:54	1 spec	0	0	test			13.809	8.560		13.809	tokens,ai
+2026-12-06 23:54	1 spec	0	0	test			0.607	0.720		0.607	tokens,ai
+2026-12-06 23:54	2 specs	0	0	test			2.030	1.770		2.030	tokens,ai
+2026-12-06 23:54	R0245: trace update after final-review-002 fix	0	0	code-review							tokens,wall,cpu,ai

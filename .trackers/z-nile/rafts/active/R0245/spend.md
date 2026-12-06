@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0519 | defect |  | 622 | 133 | 0.0 | 336048 |
 
-**Total:** +622 / -133 lines, 0.0 agent-minutes, 336048 tokens over 99 records
-<!-- totals: added=622 removed=133 minutes=0.0 records=99 tokens=336048 -->
+**Total:** +622 / -133 lines, 0.0 agent-minutes, 336048 tokens over 118 records
+<!-- totals: added=622 removed=133 minutes=0.0 records=118 tokens=336048 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
