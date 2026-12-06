@@ -295,3 +295,68 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-06 13:36	2 specs	0	0	test			3.297	2.800		3.297	tokens,ai
 2026-12-06 13:36	9 runs	0	0	other			15.023	11.310			tokens,ai
 2026-12-06 13:36	R0099: dispatch zz-review (agy's transcript names gemini-4-neon-high)	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-06 13:43	affected	0	0	test			401.875	2779.720		401.875	tokens,ai
+2026-12-06 13:45	2 specs	0	0	test			124.095	112.040		124.095	tokens,ai
+2026-12-06 13:45	1 spec	0	0	test			1.041	0.960		1.041	tokens,ai
+2026-12-06 13:45	1 spec	0	0	test			1.031	0.940		1.031	tokens,ai
+2026-12-06 13:45	1 spec	0	0	test			5.341	4.480		5.341	tokens,ai
+2026-12-06 13:45	2 specs	0	0	test			1.033	0.900		1.033	tokens,ai
+2026-12-06 13:46	5 specs	0	0	test			25.257	49.390		25.257	tokens,ai
+2026-12-06 13:46	1 spec	0	0	test			1.225	1.040		1.225	tokens,ai
+2026-12-06 13:47	4 specs	0	0	test			43.029	72.560		43.029	tokens,ai
+2026-12-06 13:47	1 spec	0	0	test			2.856	2.270		2.856	tokens,ai
+2026-12-06 13:47	1 spec	0	0	test			1.024	0.960		1.024	tokens,ai
+2026-12-06 13:47	1 spec	0	0	test			1.027	0.950		1.027	tokens,ai
+2026-12-06 13:47	1 spec	0	0	test			1.231	1.000		1.231	tokens,ai
+2026-12-06 13:47	1 spec	0	0	test			12.149	10.830		12.149	tokens,ai
+2026-12-06 13:47	2 specs	0	0	test			1.237	0.990		1.237	tokens,ai
+2026-12-06 13:47	1 spec	0	0	test			1.028	1.020		1.028	tokens,ai
+2026-12-06 13:48	9 specs	0	0	test			32.064	47.590		32.064	tokens,ai
+2026-12-06 13:48	1 spec	0	0	test			33.199	29.800		33.199	tokens,ai
+2026-12-06 13:49	3 specs	0	0	test			22.237	20.840		22.237	tokens,ai
+2026-12-06 13:49	1 spec	0	0	test			1.036	0.910		1.036	tokens,ai
+2026-12-06 13:49	2 specs	0	0	test			38.297	32.160		38.297	tokens,ai
+2026-12-06 13:49	1 spec	0	0	test			1.044	0.910		1.044	tokens,ai
+2026-12-06 13:49	1 spec	0	0	test			1.030	0.910		1.030	tokens,ai
+2026-12-06 13:51	8 specs	0	0	test			123.117	335.800		123.117	tokens,ai
+2026-12-06 13:52	1 spec	0	0	test			19.957	17.980		19.957	tokens,ai
+2026-12-06 13:52	1 spec	0	0	test			1.022	0.940		1.022	tokens,ai
+2026-12-06 13:52	1 spec	0	0	test			1.021	0.920		1.021	tokens,ai
+2026-12-06 13:52	1 spec	0	0	test			1.039	0.970		1.039	tokens,ai
+2026-12-06 13:52	1 spec	0	0	test			1.011	0.970		1.011	tokens,ai
+2026-12-06 13:52	13 specs	0	0	test			22.995	37.130		22.995	tokens,ai
+2026-12-06 13:52	2 specs	0	0	test			3.075	2.720		3.075	tokens,ai
+2026-12-06 14:08	affected	0	0	test			29.219	94.790		29.219	tokens,ai
+2026-12-06 14:08	2 specs	0	0	test			1.232	0.970		1.232	tokens,ai
+2026-12-06 14:08	1 spec	0	0	test			1.029	0.960		1.029	tokens,ai
+2026-12-06 14:08	1 spec	0	0	test			1.041	0.940		1.041	tokens,ai
+2026-12-06 14:08	1 spec	0	0	test			1.229	0.980		1.229	tokens,ai
+2026-12-06 14:08	2 specs	0	0	test			1.040	0.980		1.040	tokens,ai
+2026-12-06 14:08	5 specs	0	0	test			1.231	1.010		1.231	tokens,ai
+2026-12-06 14:08	1 spec	0	0	test			1.243	0.980		1.243	tokens,ai
+2026-12-06 14:08	4 specs	0	0	test			1.237	0.980		1.237	tokens,ai
+2026-12-06 14:08	1 spec	0	0	test			1.238	0.990		1.238	tokens,ai
+2026-12-06 14:08	1 spec	0	0	test			1.236	0.990		1.236	tokens,ai
+2026-12-06 14:08	1 spec	0	0	test			1.219	0.990		1.219	tokens,ai
+2026-12-06 14:08	1 spec	0	0	test			1.028	0.960		1.028	tokens,ai
+2026-12-06 14:08	1 spec	0	0	test			1.014	0.950		1.014	tokens,ai
+2026-12-06 14:08	2 specs	0	0	test			1.037	0.980		1.037	tokens,ai
+2026-12-06 14:09	1 spec	0	0	test			1.035	0.980		1.035	tokens,ai
+2026-12-06 14:09	9 specs	0	0	test			1.016	0.980		1.016	tokens,ai
+2026-12-06 14:09	1 spec	0	0	test			1.021	0.970		1.021	tokens,ai
+2026-12-06 14:09	3 specs	0	0	test			1.234	0.990		1.234	tokens,ai
+2026-12-06 14:09	1 spec	0	0	test			1.231	0.980		1.231	tokens,ai
+2026-12-06 14:09	2 specs	0	0	test			1.223	0.990		1.223	tokens,ai
+2026-12-06 14:09	1 spec	0	0	test			1.023	0.960		1.023	tokens,ai
+2026-12-06 14:09	1 spec	0	0	test			1.233	0.980		1.233	tokens,ai
+2026-12-06 14:09	8 specs	0	0	test			1.228	0.970		1.228	tokens,ai
+2026-12-06 14:09	1 spec	0	0	test			1.029	0.960		1.029	tokens,ai
+2026-12-06 14:09	1 spec	0	0	test			1.041	0.940		1.041	tokens,ai
+2026-12-06 14:09	1 spec	0	0	test			1.031	0.940		1.031	tokens,ai
+2026-12-06 14:09	1 spec	0	0	test			1.027	0.980		1.027	tokens,ai
+2026-12-06 14:09	1 spec	0	0	test			1.035	0.980		1.035	tokens,ai
+2026-12-06 14:09	13 specs	0	0	test			1.041	0.970		1.041	tokens,ai
+2026-12-06 14:09	2 specs	0	0	test			1.232	1.000		1.232	tokens,ai
+2026-12-06 14:11	3 specs	0	0	test			7.575	7.480		7.575	tokens,ai
+2026-12-06 14:09	11 runs	0	0	other			66.102	45.480			tokens,ai
+2026-12-06 14:14	R0099: final-review-002	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
