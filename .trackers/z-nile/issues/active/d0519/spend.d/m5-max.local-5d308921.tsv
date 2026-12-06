@@ -1,0 +1,107 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-06 17:29	1 spec	0	0	test			15.849	26.910		15.849	tokens,ai
+2026-12-06 17:30	1 spec	0	0	test			20.167	1.220		20.167	tokens,ai
+2026-12-06 17:30	1 spec	0	0	test			13.216	7.950		13.216	tokens,ai
+2026-12-06 17:30	1 spec	0	0	test			5.483	1.200		5.483	tokens,ai
+2026-12-06 17:32	1 spec	0	0	test			0.610	0.440		0.610	tokens,ai
+2026-12-06 17:32	1 spec	0	0	test			0.615	0.440		0.615	tokens,ai
+2026-12-06 17:33	1 spec	0	0	test			13.761	8.170		13.761	tokens,ai
+2026-12-06 17:34	1 spec	0	0	test			6.003	1.330		6.003	tokens,ai
+2026-12-06 17:36	static	0	0	test			6.824	77.920		6.824	tokens,ai
+2026-12-06 17:40	7 specs	0	0	test			215.074	196.860		215.074	tokens,ai
+2026-12-06 17:40	d0519: fail fast on quota wait and clear stale measure.txt	323	29	build							tokens,wall,cpu,ai
+2026-12-06 17:41	1 spec	0	0	test			6.229	1.290		6.229	tokens,ai
+2026-12-06 17:43	1 spec	0	0	test			36.440	1.550		36.440	tokens,ai
+2026-12-06 17:45	1 spec	0	0	test			10.168	1.480		10.168	tokens,ai
+2026-12-06 17:50	1 spec	0	0	test			4.276	1.450		4.276	tokens,ai
+2026-12-06 17:54	1 spec	0	0	test			3.944	1.470		3.944	tokens,ai
+2026-12-06 17:57	1 spec	0	0	test			14.064	8.190		14.064	tokens,ai
+2026-12-06 17:57	1 spec	0	0	test			0.612	0.420		0.612	tokens,ai
+2026-12-06 17:57	static	0	0	test			6.417	77.100		6.417	tokens,ai
+2026-12-06 17:59	1 spec	0	0	test			1.658	1.350		1.658	tokens,ai
+2026-12-06 17:59	1 spec	0	0	test			1.868	1.210		1.868	tokens,ai
+2026-12-06 17:59	1 spec	0	0	test			1.648	1.180		1.648	tokens,ai
+2026-12-06 17:59	1 spec	0	0	test			3.910	2.630		3.910	tokens,ai
+2026-12-06 17:59	1 spec	0	0	test			12.410	1.970		12.410	tokens,ai
+2026-12-06 18:02	51 specs	0	0	test			85.156	384.780		85.156	tokens,ai
+2026-12-06 18:02	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-06 18:05	affected	0	0	test			87.057	457.720		87.057	tokens,ai
+2026-12-06 18:05	1 spec	0	0	test			13.803	8.310		13.803	tokens,ai
+2026-12-06 18:10	1 spec	0	0	test			0.617	0.720		0.617	tokens,ai
+2026-12-06 18:10	2 specs	0	0	test			2.072	1.760		2.072	tokens,ai
+2026-12-06 18:14	affected	0	0	test			10.522	83.070		10.522	tokens,ai
+2026-12-06 18:14	R0245: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-06 18:19	affected	0	0	test			91.420	482.810		91.420	tokens,ai
+2026-12-06 18:22	1 spec	0	0	test			14.040	8.190		14.040	tokens,ai
+2026-12-06 18:23	1 spec	0	0	test			0.618	0.530		0.618	tokens,ai
+2026-12-06 18:23	affected	0	0	test			9.910	81.330		9.910	tokens,ai
+2026-12-06 18:27	1 spec	0	0	test			0.622	0.520		0.622	tokens,ai
+2026-12-06 18:28	1 spec	0	0	test			0.813	0.560		0.813	tokens,ai
+2026-12-06 18:30	2 specs	0	0	test			2.638	2.000		2.638	tokens,ai
+2026-12-06 18:31	4 runs	0	0	other			7.171	0.260			tokens,ai
+2026-12-06 18:33	R0245: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-06 18:35	static	0	0	test			6.322	79.870		6.322	tokens,ai
+2026-12-06 18:35	3 specs	0	0	test			7.928	1.720		7.928	tokens,ai
+2026-12-06 18:36	1 spec	0	0	test			9.564	1.750		9.564	tokens,ai
+2026-12-06 18:36	d0519: latch WAITING across non-progress output and test quotaWait reset	197	95	code-review							tokens,wall,cpu,ai
+2026-12-06 18:39	1 spec	0	0	test			7.726	1.710		7.726	tokens,ai
+2026-12-06 18:40	1 spec	0	0	test			9.745	1.600		9.745	tokens,ai
+2026-12-06 18:40	1 spec	0	0	test			0.608	0.730		0.608	tokens,ai
+2026-12-06 18:41	1 spec	0	0	test			19.736	1.610		19.736	tokens,ai
+2026-12-06 18:41	d0519: update mutants, deviation note, and verification log	0	0	code-review							tokens,wall,cpu,ai
+2026-12-06 18:43	1 spec	0	0	test			15.597	9.480		15.597	tokens,ai
+2026-12-06 18:43	1 spec	0	0	test			0.810	0.540		0.810	tokens,ai
+2026-12-06 18:43	static	0	0	test			6.924	77.870		6.924	tokens,ai
+2026-12-06 18:47	1 spec	0	0	test			2.025	1.550		2.025	tokens,ai
+2026-12-06 18:48	1 spec	0	0	test			2.031	1.430		2.031	tokens,ai
+2026-12-06 19:00	R0245: harvest final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-06 19:04	1 spec	0	0	test			14.838	9.410		14.838	tokens,ai
+2026-12-06 19:10	1 spec	0	0	test			0.610	0.720		0.610	tokens,ai
+2026-12-06 19:11	static	0	0	test			7.718	78.490		7.718	tokens,ai
+2026-12-06 19:11	1 spec	0	0	test			2.440	1.610		2.440	tokens,ai
+2026-12-06 19:12	1 spec	0	0	test			2.643	2.120		2.643	tokens,ai
+2026-12-06 19:15	1 spec	0	0	test			2.237	1.520		2.237	tokens,ai
+2026-12-06 19:15	1 spec	0	0	test			4.257	3.350		4.257	tokens,ai
+2026-12-06 19:16	1 spec	0	0	test			13.220	2.370		13.220	tokens,ai
+2026-12-06 19:22	1 spec	0	0	test			0.614	0.570		0.614	tokens,ai
+2026-12-06 19:38	1 spec	0	0	test			0.617	0.740		0.617	tokens,ai
+2026-12-06 21:04	1 spec	0	0	test			0.813	0.570		0.813	tokens,ai
+2026-12-06 21:04	1 spec	0	0	test			0.811	0.540		0.811	tokens,ai
+2026-12-06 21:06	static	0	0	test			6.798	78.430		6.798	tokens,ai
+2026-12-06 21:06	1 spec	0	0	test			0.830	0.840		0.830	tokens,ai
+2026-12-06 21:17	1 spec	0	0	test			0.825	0.780		0.825	tokens,ai
+2026-12-06 21:17	1 spec	0	0	test			0.628	0.520		0.628	tokens,ai
+2026-12-06 21:17	1 spec	0	0	test			0.626	0.500		0.626	tokens,ai
+2026-12-06 21:18	1 spec	0	0	test			0.615	0.490		0.615	tokens,ai
+2026-12-06 21:20	51 specs	0	0	test			112.902	439.770		112.902	tokens,ai
+2026-12-06 21:20	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-06 21:21	R0245: final-refute-001 and trace update	0	0	code-review							tokens,wall,cpu,ai
+2026-12-06 21:36	1 spec	0	0	test			14.231	8.530		14.231	tokens,ai
+2026-12-06 21:52	1 spec	0	0	test			0.619	0.520		0.619	tokens,ai
+2026-12-06 22:02	affected	0	0	test			84.370	449.000		84.370	tokens,ai
+2026-12-06 22:42	1 spec	0	0	test			14.418	8.780		14.418	tokens,ai
+2026-12-06 22:43	1 spec	0	0	test			0.814	0.740		0.814	tokens,ai
+2026-12-06 22:45	affected	0	0	test			91.571	494.090		91.571	tokens,ai
+2026-12-06 22:47	1 spec	0	0	test			0.611	0.540		0.611	tokens,ai
+2026-12-06 22:47	1 spec	0	0	test			0.617	0.550		0.617	tokens,ai
+2026-12-06 22:47	2 specs	0	0	test			2.477	2.000		2.477	tokens,ai
+2026-12-06 22:47	15 runs	0	0	other			1716.795	2.450			tokens,ai
+2026-12-06 22:47	R0245: final-review-002	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-06 23:29	1 spec	0	0	test			14.423	8.990		14.423	tokens,ai
+2026-12-06 23:33	1 spec	0	0	test			10.128	1.670		10.128	tokens,ai
+2026-12-06 22:48	1 run	0	0	other			0.208	0.020			tokens,ai
+2026-12-06 23:33	R0245: fix final-review-002 F1 (empty claude error result keeps plain reason)	9	1	code-review							tokens,wall,cpu,ai
+2026-12-06 23:45	affected	0	0	test			90.008	482.710		90.008	tokens,ai
+2026-12-06 23:46	1 spec	0	0	test			15.013	9.290		15.013	tokens,ai
+2026-12-06 23:46	1 spec	0	0	test			0.624	0.540		0.624	tokens,ai
+2026-12-06 23:46	2 specs	0	0	test			2.047	1.860		2.047	tokens,ai
+2026-12-06 23:47	1 spec	0	0	test			0.621	0.520		0.621	tokens,ai
+2026-12-06 23:47	1 spec	0	0	test			0.623	0.480		0.623	tokens,ai
+2026-12-06 23:47	static	0	0	test			6.424	76.320		6.424	tokens,ai
+2026-12-06 23:48	1 spec	0	0	test			1.854	1.310		1.854	tokens,ai
+2026-12-06 23:48	1 spec	0	0	test			2.049	1.530		2.049	tokens,ai
+2026-12-06 23:48	1 spec	0	0	test			1.853	1.340		1.853	tokens,ai
+2026-12-06 23:49	1 spec	0	0	test			3.489	2.800		3.489	tokens,ai
+2026-12-06 23:50	1 spec	0	0	test			12.781	2.210		12.781	tokens,ai
+2026-12-06 23:52	51 specs	0	0	test			81.280	404.950		81.280	tokens,ai
+2026-12-06 23:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
