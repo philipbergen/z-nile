@@ -1,0 +1,6 @@
+- note ws-c0506 (erred z-design): one-off: the drafted getting-started steps used gh before the step that installs it and signs in; caught at build, nothing shipped (G11).
+- final-review-001 F1 (erred z-design): one-off: the draft widened the design's fact about AI CLIs into a claim about the reader's own; caught by the final review, nothing shipped
+- final-review-001 F2 (erred z-design): one-off: the chosen alternative path did not say what it does in a fork that carries the owner's backlog; caught by the final review
+- final-review-001 F3 (erred zz-execute, upstream z-design): one-off: the build patched a wrong step order with a trailing sentence instead of reordering; caught by the final review
+- final-review-001 F4 (erred z-design): one-off: the draft shortened the jail rule and dropped its `.cache` exception; wording only
+- final-review-002 F1 (erred zz-review): one-off: the earlier round's recommendation moved a link without reading what the linked page shows first; caught by the settling round, nothing shipped
