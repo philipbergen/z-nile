@@ -21,3 +21,6 @@
 - design-review-005 F2 (erred z-raft, upstream z-design): z-raft/run-sequestered-specs-on-all-prototypes-together
 - design-review-005 F3 (erred z-raft, upstream z-design): z-raft/prototype-stack-holds-final-tips
 - design-review-005 F4 (erred z-raft): z-raft/regroup-carries-earlier-coherence-findings
+- final-review-001 F1 (erred z-design, upstream zz-test): z-design/histories-checked-against-a-real-life
+- final-review-001 F2 (erred z-design, upstream zz-test): zz-test/pin-fail-safes-where-they-act
+- final-review-001 F3 (erred z-design, upstream zz-arch): zz-arch/parsers-refuse-ambiguity
