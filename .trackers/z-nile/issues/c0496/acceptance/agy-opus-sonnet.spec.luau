@@ -18,7 +18,13 @@ local function agyEnv(base: string, model: string): { [string]: string }
 	local appDir = `{base}/agy-app`
 	local logDir = `{appDir}/brain/{id}/.system_generated/logs`
 	fs.writeDir(logDir)
-	fs.writeFile(`{logDir}/transcript.jsonl`, string.format('{"model":"%s","status":"done"}\n', model))
+	fs.writeFile(
+		`{logDir}/transcript.jsonl`,
+		string.format(
+			'{"type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-06T10:00:00Z","model":"%s","input_tokens":10,"output_tokens":2,"cache_read_tokens":0}\n',
+			model
+		)
+	)
 	return {
 		ANTIGRAVITY_CONVERSATION_ID = id,
 		ANTIGRAVITY_APP_DATA_DIR = appDir,
