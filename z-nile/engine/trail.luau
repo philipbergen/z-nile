@@ -65,6 +65,7 @@ function trail.isDoc(name: string): boolean
 		or name == "approval.md"
 		or name == "guesses.md"
 		or name == "rework.md"
+		or name == "provenance.md"
 	then
 		return false
 	end

@@ -1,0 +1,69 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 08:22	1 spec	0	0	test			4.072	18.260		4.072	tokens,ai
+2026-12-05 08:24	2 specs	0	0	test			110.002	99.850		110.002	tokens,ai
+2026-12-05 08:25	1 spec	0	0	test			1.252	0.750		1.252	tokens,ai
+2026-12-05 08:27	1 spec	0	0	test			113.499	102.720		113.499	tokens,ai
+2026-12-05 08:27	1 spec	0	0	test			4.109	3.160		4.109	tokens,ai
+2026-12-05 08:29	2 specs	0	0	test			113.892	103.350		113.892	tokens,ai
+2026-12-05 08:31	5 specs	0	0	test			117.538	154.770		117.538	tokens,ai
+2026-12-05 08:32	1 spec	0	0	test			1.433	0.770		1.433	tokens,ai
+2026-12-05 08:33	4 specs	0	0	test			37.049	67.150		37.049	tokens,ai
+2026-12-05 08:41	5 specs	0	0	test			1.646	1.630		1.646	tokens,ai
+2026-12-05 08:42	static	0	0	test			6.402	71.580		6.402	tokens,ai
+2026-12-05 08:41	2 runs	0	0	other			325.905	53.510			tokens,ai
+2026-12-05 08:42	c0263: implement ticket provenance (AC1-AC7 green; AC8 blocked by red main c0072/land.spec)	1136	35	build							tokens,wall,cpu,ai
+2026-12-05 18:48	1 spec	0	0	test			35.051	31.840		35.051	tokens,ai
+2026-12-05 18:51	2 specs	0	0	test			119.585	107.480		119.585	tokens,ai
+2026-12-05 18:51	1 spec	0	0	test			1.422	0.790		1.422	tokens,ai
+2026-12-05 18:53	1 spec	0	0	test			115.439	103.850		115.439	tokens,ai
+2026-12-05 18:53	1 spec	0	0	test			4.066	3.260		4.066	tokens,ai
+2026-12-05 18:55	2 specs	0	0	test			113.171	102.500		113.171	tokens,ai
+2026-12-05 19:00	5 specs	0	0	test			119.287	154.880		119.287	tokens,ai
+2026-12-05 19:01	1 spec	0	0	test			1.448	0.770		1.448	tokens,ai
+2026-12-05 19:02	4 specs	0	0	test			38.162	66.940		38.162	tokens,ai
+2026-12-05 19:02	static	0	0	test			6.004	75.970		6.004	tokens,ai
+2026-12-05 19:02	1 spec	0	0	test			1.422	0.780		1.422	tokens,ai
+2026-12-05 19:02	1 spec	0	0	test			1.449	0.910		1.449	tokens,ai
+2026-12-05 19:02	1 spec	0	0	test			1.446	0.800		1.446	tokens,ai
+2026-12-05 19:02	1 spec	0	0	test			3.504	2.260		3.504	tokens,ai
+2026-12-05 19:02	1 spec	0	0	test			12.235	1.670		12.235	tokens,ai
+2026-12-05 19:04	349 specs	0	0	test			101.405	0.360		101.405	tokens,ai
+2026-12-05 19:07	2 specs	0	0	test			116.138	103.910		116.138	tokens,ai
+2026-12-05 19:07	1 spec	0	0	test			2.480	1.330		2.480	tokens,ai
+2026-12-05 19:09	1 spec	0	0	test			115.159	103.660		115.159	tokens,ai
+2026-12-05 19:09	1 spec	0	0	test			4.964	3.820		4.964	tokens,ai
+2026-12-05 19:11	2 specs	0	0	test			114.583	103.480		114.583	tokens,ai
+2026-12-05 19:16	5 specs	0	0	test			121.323	156.860		121.323	tokens,ai
+2026-12-05 19:16	1 spec	0	0	test			2.045	1.440		2.045	tokens,ai
+2026-12-05 19:18	4 specs	0	0	test			38.854	67.430		38.854	tokens,ai
+2026-12-05 19:20	2 specs	0	0	test			115.033	103.230		115.033	tokens,ai
+2026-12-05 19:20	1 spec	0	0	test			2.056	1.370		2.056	tokens,ai
+2026-12-05 19:22	1 spec	0	0	test			114.576	103.230		114.576	tokens,ai
+2026-12-05 19:22	1 spec	0	0	test			5.159	3.920		5.159	tokens,ai
+2026-12-05 19:24	2 specs	0	0	test			114.630	103.180		114.630	tokens,ai
+2026-12-05 19:26	5 specs	0	0	test			117.728	154.520		117.728	tokens,ai
+2026-12-05 19:26	1 spec	0	0	test			2.053	1.370		2.053	tokens,ai
+2026-12-05 19:27	4 specs	0	0	test			38.220	66.310		38.220	tokens,ai
+2026-12-05 19:27	static	0	0	test			6.391	76.680		6.391	tokens,ai
+2026-12-05 19:33	1 spec	0	0	test			2.047	1.400		2.047	tokens,ai
+2026-12-05 19:33	1 spec	0	0	test			2.045	1.410		2.045	tokens,ai
+2026-12-05 19:33	1 spec	0	0	test			2.063	1.430		2.063	tokens,ai
+2026-12-05 19:33	1 spec	0	0	test			3.690	2.860		3.690	tokens,ai
+2026-12-05 19:33	1 spec	0	0	test			12.345	2.030		12.345	tokens,ai
+2026-12-05 21:35	2 specs	0	0	test			118.981	105.090		118.981	tokens,ai
+2026-12-05 21:35	1 spec	0	0	test			2.241	1.360		2.241	tokens,ai
+2026-12-05 21:37	1 spec	0	0	test			117.967	105.010		117.967	tokens,ai
+2026-12-05 21:37	1 spec	0	0	test			4.681	3.690		4.681	tokens,ai
+2026-12-05 21:39	2 specs	0	0	test			114.663	102.650		114.663	tokens,ai
+2026-12-05 21:41	5 specs	0	0	test			122.243	156.880		122.243	tokens,ai
+2026-12-05 21:41	1 spec	0	0	test			2.430	1.550		2.430	tokens,ai
+2026-12-05 21:42	4 specs	0	0	test			43.126	74.250		43.126	tokens,ai
+2026-12-05 21:42	static	0	0	test			6.788	76.850		6.788	tokens,ai
+2026-12-05 21:42	1 spec	0	0	test			2.061	1.450		2.061	tokens,ai
+2026-12-05 21:42	1 spec	0	0	test			1.865	1.410		1.865	tokens,ai
+2026-12-05 21:42	1 spec	0	0	test			1.844	1.290		1.844	tokens,ai
+2026-12-05 21:42	1 spec	0	0	test			3.498	2.750		3.498	tokens,ai
+2026-12-05 21:42	1 spec	0	0	test			12.800	2.200		12.800	tokens,ai
+2026-12-05 21:49	349 specs	0	0	test			412.916	2696.490		412.916	tokens,ai
+2026-12-05 21:49	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=1679021 in=1591031 out=87990	0	0	build	1679021	gemini-4-neon-high					wall,cpu,ai
+2026-12-06 11:36	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=5180113 in=5048489 out=131624	0	0	build	5180113	gemini-4-neon-high					wall,cpu,ai
