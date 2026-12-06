@@ -15,6 +15,8 @@ local easy = require("./easy")
 local guesses = require("./guesses")
 local openlist = require("./openlist")
 local raftplan = require("./raftplan")
+local rounds = require("./rounds")
+local sendback = require("./sendback")
 local store = require("./store")
 
 local readycheck = {}
@@ -30,6 +32,7 @@ export type Member = {
 	specs: { [string]: string },
 	approval: string?,
 	approvalFile: string,
+	ideaUnrecaptured: string?, -- f0465: non-nil when an idea rework has not been re-captured / post-prep idea check failed
 }
 
 export type Raft = {
@@ -239,9 +242,48 @@ function readycheck.reason(r: Raft): (string?, boolean)
 		if not parts then
 			return `{m.id}: {err}`, true
 		end
-		-- f0399: outside the dispatcher no approval is asked for here (done asks), and a guess recorded since an
-		-- approval is let through; an approved contract edited in any other part goes back to the person first.
-		if r.requireApproval then
+		local level, badRisk = rounds.level(store.frontOf(m.doc).risk)
+		if not level then
+			return `{m.id}: {badRisk}`, true
+		end
+		local rw: sendback.State? = nil
+		local rwText = m.files[sendback.FILE]
+		if rwText ~= nil then
+			local entries, rwErr = sendback.parse(rwText)
+			if not entries then
+				return `{m.id}: {sendback.FILE} does not parse: {rwErr}`, true
+			end
+			if m.ideaUnrecaptured ~= nil then
+				return m.ideaUnrecaptured, true
+			end
+			for _, e in entries do
+				if e.guess ~= "none" and not guesses.has(guessText, e.guess) then
+					return `{m.id}: rework W{e.n} names {e.guess}, which is missing from {m.id}'s guesses.md`,
+						true
+				end
+			end
+			rw = sendback.state(
+				entries,
+				m.design == "ready",
+				contract.hash(parts),
+				"backlog",
+				nil,
+				sendback.lastApprovalWhen(m.approval)
+			)
+			if (rw :: sendback.State).open then
+				local openEntry = (rw :: sendback.State).openEntry
+				local head = if openEntry then `W{openEntry.n}` else "open"
+				return `{m.id}: rework {head} is open ({sendback.formatOpenList(
+					(rw :: sendback.State).openEntries
+				)})`,
+					true
+			end
+		end
+		-- f0465: outside ./zn dispatch, normal and risky members need an approval that holds before coding;
+		-- easy members still ready with no approval and with a guess since approval (done asks). Under dispatch
+		-- (`requireApproval`), every risk level (easy included) still needs an approval that holds.
+		local needsApproval = (r.requireApproval == true) or (level ~= "easy")
+		if needsApproval then
 			local changed = approval.reasonOf(m.id, m.approvalFile, parts, m.approval, true)
 			if changed then
 				return changed, true
@@ -250,6 +292,10 @@ function readycheck.reason(r: Raft): (string?, boolean)
 			if approval.standing(m.approval, parts) == "stale" then
 				return approval.reasonOf(m.id, m.approvalFile, parts, m.approval, true), true
 			end
+		end
+		if rw and (rw :: sendback.State).since ~= nil then
+			return `{m.id}: reworked since approval (W{(rw :: sendback.State).since}). Run ./zn approve {m.id} again.`,
+				true
 		end
 	end
 	local first = if r.members[1] then r.members[1].id else ""
