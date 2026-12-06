@@ -148,6 +148,7 @@ usage: ./zn <command> ...
   work queue                                    one line per raft in that same set that work next will not take, the first reason
   work status                                   who holds which raft in that same set, which layer, since when
   capture <id>                                  print the item's document as captured (read-only)
+  who <id>                                      print the item's provenance, from git and its record (read-only)
   model <activity|alias> [--risk easy|normal|risky | --for <id>] [--cli <name>]
                                                 print the one line naming the model, effort and context the CLI runs it on (exit 1: it cannot deliver it)
   model --can [--cli <name>]                    print every activity/level the CLI can deliver, comma-separated
@@ -9294,6 +9295,51 @@ function cmd.capture(pos: { string }, _opts: { [string]: { string } })
 	end
 	print(`capture {c.sha} {c.path} {c.subject}{marks}`)
 	stdio.write(shown.stdout)
+end
+
+-- who <id> (c0280): the item's provenance, oldest first, merging what git says (idea, every change of status:,
+-- unblocked, rafted, delivered, merged, plus the worker from spend rows) with provenance.md. Read-only.
+function cmd.who(pos: { string }, _opts: { [string]: { string } })
+	local whoLib = require("./who") -- inline: main.luau is at Luau's 200-local limit
+	local provenance = require("./provenance")
+	local id = pos[1]
+	if not id or not (store.isIssueId(id) or store.isRaftId(id)) then
+		fail("usage: who <id>")
+	end
+	local item = store.find(id)
+	if not item then
+		fail(`who: no such tracker item: {id}`)
+	end
+	local found = item :: store.Item
+	local head = whoLib.head()
+	local life, mark, why = whoLib.life(id, head)
+	if not life then
+		fail(`who: {why}`)
+	end
+	local rows: any = {}
+	local recordPath = `{found.dir}/provenance.md`
+	if fs.isFile(recordPath) then
+		local parsed, err = provenance.parse(fs.readFile(recordPath))
+		if not parsed then
+			fail(`who: {recordPath}: {err}`)
+		end
+		rows = parsed
+	end
+	-- an issue's spend.md / spend.d/*.tsv are ledgers (the worker); a raft's spend.md is a roll-up of its issues
+	local spendRows: any = {}
+	if found.kind == "issue" then
+		local loaded, err = whoLib.spendOf(found.dir)
+		if not loaded then
+			fail(`who: {err}`)
+		end
+		spendRows = loaded
+	end
+	local commits = life :: { trailLib.Commit }
+	local entries =
+		whoLib.entries(commits, whoLib.people(head), rows, spendRows, whoLib.fronts(commits), mark)
+	for _, e in entries do
+		print(provenance.line(e))
+	end
 end
 
 -- idea <id> [--text <rough>]: the idea stage. The author drafts, the challenge role challenges (up to [rounds] idea

@@ -741,6 +741,12 @@ loops.ALLOWED = {
 			sweep = false,
 		},
 	},
+	["z-nile/engine/who.luau"] = {
+		{
+			loop = "while true do",
+			why = "reads git cat-file --batch stdout until EOF (nil or empty chunk)",
+		},
+	},
 	["z-nile/engine/wrapper.luau"] = {
 		{
 			loop = "while i <= #args do",
