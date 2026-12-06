@@ -249,13 +249,16 @@ func RealPath(p string) (string, error) {
 
 // IsDefaultDir reports whether dir (symlinks resolved) is the default state directory: <root>/.cache/live, where root is
 // ZN_LIVE_ROOT when that is set (`./zn live` sets it to its own checkout's main checkout), else the main checkout of the
-// repository around cwd. Everything else is a named state directory (a test's). Client and daemon decide the same way.
+// repository around cwd, falling back to the main checkout around dir's parent when cwd is outside any checkout (e.g., "/"
+// in an autostarted daemon). Everything else is a named state directory (a test's). Client and daemon decide the same way.
 func IsDefaultDir(dir, cwd string) bool {
 	root := os.Getenv("ZN_LIVE_ROOT")
 	if root == "" {
 		var err error
 		if root, err = MainCheckout(cwd); err != nil {
-			return false
+			if root, err = MainCheckout(filepath.Dir(dir)); err != nil {
+				return false
+			}
 		}
 	}
 	a, err1 := RealPath(dir)

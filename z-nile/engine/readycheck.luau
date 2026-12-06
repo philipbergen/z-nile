@@ -14,6 +14,7 @@ local contract = require("./contract")
 local easy = require("./easy")
 local guesses = require("./guesses")
 local openlist = require("./openlist")
+local questions = require("./questions")
 local raftplan = require("./raftplan")
 local rounds = require("./rounds")
 local sendback = require("./sendback")
@@ -183,6 +184,11 @@ function readycheck.reason(r: Raft): (string?, boolean)
 	end
 	if r.questions then
 		return `{r.id} has questions.md: a human has to answer before it can be readied`, true
+	end
+	for _, m in r.members do
+		if m.files["questions.md"] ~= nil and questions.isUnanswered(m.files["questions.md"]) then
+			return `{m.id} has questions.md: a human has to answer before {r.id} can be readied`, true
+		end
 	end
 	if #r.members == 0 then
 		return `{r.id} has no member issues`, true

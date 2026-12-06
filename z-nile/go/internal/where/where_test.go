@@ -227,3 +227,28 @@ func TestStableSocketDirIgnoresTMPDIR(t *testing.T) {
 		t.Fatalf("the test switch folder: %s", got)
 	}
 }
+
+func TestIsDefaultDirFromRootFallback(t *testing.T) {
+	t.Setenv("ZN_LIVE_ROOT", "")
+	root := t.TempDir()
+	main := filepath.Join(root, "main")
+	if err := os.MkdirAll(filepath.Join(main, ".git", "worktrees", "w"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(main, ".git", "worktrees", "w", "commondir"), "../..\n")
+	wt := filepath.Join(main, ".worktree", "w")
+	write(t, filepath.Join(wt, ".git"), "gitdir: "+filepath.Join(main, ".git", "worktrees", "w")+"\n")
+
+	defDir := filepath.Join(main, ".cache", "live")
+	if !where.IsDefaultDir(defDir, "/") {
+		t.Fatalf("expected %s to be default dir even from cwd=/", defDir)
+	}
+	namedDir := filepath.Join(root, "state")
+	if where.IsDefaultDir(namedDir, "/") {
+		t.Fatalf("expected %s to be named dir from cwd=/", namedDir)
+	}
+	wtDir := filepath.Join(wt, ".cache", "live")
+	if where.IsDefaultDir(wtDir, "/") {
+		t.Fatalf("expected linked worktree dir %s to be named dir from cwd=/", wtDir)
+	}
+}

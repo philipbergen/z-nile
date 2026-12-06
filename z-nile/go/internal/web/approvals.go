@@ -6,14 +6,17 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"sort"
 	"syscall"
 )
 
 // maxFacts is the largest facts file the daemon reads.
 const maxFacts = 8 << 20
 
-// routes is every path the handler answers, the one table ServeHTTP looks in: approving is the person's own act (f0437), so
-// no route records an approval, a ruling or a rework, and a new route must be argued in approvals_test.go (Routes lists it).
+// routes is every path the handler answers, the one table ServeHTTP looks in: the four audited owner POST routes
+// (/api/approve, /api/answer, /api/rework, /api/ideas) plus /api/setup require same-origin headers and an in-memory owner
+// token minted by ./zn app --owner (f0482, f0483); every other route stays GET-only. Adding a route fails approvals_test.go
+// until its author has argued it there (Routes lists every path).
 var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/": func(h *Handler, w http.ResponseWriter, _ *http.Request) {
 		h.asset(w, "index.html", "text/html; charset=utf-8")
@@ -27,14 +30,27 @@ var routes = map[string]func(*Handler, http.ResponseWriter, *http.Request){
 	"/api/themes":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.themes(w, r) },
 	"/api/units":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.units(w, r) },
 	"/api/setup":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.setup(w, r) },
+	"/api/approve":   func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleApprove(w, r) },
+	"/api/answer":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleAnswer(w, r) },
+	"/api/rework":    func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleRework(w, r) },
+	"/api/ideas":     func(h *Handler, w http.ResponseWriter, r *http.Request) { h.handleIdeas(w, r) },
 }
 
-// Routes lists the paths of routes.
+// postOnlyRoutes are the audited owner POST routes (f0482).
+var postOnlyRoutes = map[string]bool{
+	"/api/approve": true,
+	"/api/answer":  true,
+	"/api/rework":  true,
+	"/api/ideas":   true,
+}
+
+// Routes lists the paths of routes in sorted order.
 var Routes = func() []string {
 	var out []string
 	for p := range routes {
 		out = append(out, p)
 	}
+	sort.Strings(out)
 	return out
 }()
 
@@ -134,12 +150,38 @@ type factTheme struct {
 	Purpose string         `json:"purpose"`
 	Rafts   list[factRaft] `json:"rafts"`
 }
+type factQuestionOption struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Cost  string `json:"cost"`
+}
+type factQuestionSection struct {
+	Key     string                   `json:"key"`
+	Heading string                   `json:"heading"`
+	Prompt  string                   `json:"prompt"`
+	Options list[factQuestionOption] `json:"options"`
+	Answer  string                   `json:"answer,omitempty"`
+}
+type factQuestion struct {
+	ID        string                    `json:"id"`
+	Title     string                    `json:"title"`
+	Project   string                    `json:"project"`
+	Tributary string                    `json:"tributary"`
+	Source    string                    `json:"source"`
+	Path      string                    `json:"path"`
+	SHA256    string                    `json:"sha256"`
+	Raw       string                    `json:"raw"`
+	Sections  list[factQuestionSection] `json:"sections"`
+	Answered  bool                      `json:"answered"`
+}
 type facts struct {
-	Version int             `json:"version"`
-	At      float64         `json:"at"`
-	Run     string          `json:"run"`
-	Scope   string          `json:"scope"`
-	Themes  list[factTheme] `json:"themes"`
+	Version   int                `json:"version"`
+	At        float64            `json:"at"`
+	Run       string             `json:"run"`
+	Scope     string             `json:"scope"`
+	Themes    list[factTheme]    `json:"themes"`
+	Questions list[factQuestion] `json:"questions"`
+	Projects  list[string]       `json:"projects"`
 }
 
 // approvalsView is the whole of /api/approvals: the facts, or why there are none. It never holds a path.
@@ -250,6 +292,21 @@ func CollectWaiting(approvalsPath, themesPath string) []WaitingItem {
 					out = append(out, WaitingItem{Key: key, ID: tk.ID, Title: tk.Title, What: what})
 				}
 			}
+		}
+		for _, q := range apView.Facts.Questions {
+			if q.Answered || q.ID == "" || hasControlChar(q.ID) {
+				continue
+			}
+			key := q.ID + ":question"
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			title := q.Title
+			if title == "" {
+				title = q.ID
+			}
+			out = append(out, WaitingItem{Key: key, ID: q.ID, Title: title, What: "waiting on you (questions.md)"})
 		}
 	}
 	thView, _ := (&Handler{ThemesPath: themesPath}).readThemes()

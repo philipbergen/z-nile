@@ -12,12 +12,17 @@ local approverun = require("./approverun")
 local closing = require("./closing")
 local contract = require("./contract")
 local depgraph = require("./depgraph")
+local dispatcher = require("./dispatcher")
 local fs = require("@lune/fs")
 local guesses = require("./guesses")
 local layergit = require("./layergit")
 local livecall = require("./livecall")
 local models = require("./models")
+local openlist = require("./openlist")
 local process = require("@lune/process")
+local projects = require("./projects")
+local publish = require("./publish")
+local questionsLib = require("./questions")
 local rounds = require("./rounds")
 local sendback = require("./sendback")
 local serde = require("@lune/serde")
@@ -37,6 +42,9 @@ export type Ctx = {
 	worktrees: () -> { approveplace.Tree },
 	projectRoot: () -> string?, -- the folder's project root, for no scope (read only when it is asked for)
 	refreshThemes: ((root: string) -> ())?, -- f0437: made again after the approval facts, in a pcall: it never fails the queue
+	refuseStale: (() -> ())?,
+	pullMain: (() -> string?)?,
+	publishing: (() -> boolean)?,
 }
 
 local RULING_OPTS = {
@@ -71,7 +79,7 @@ function approvewalk.markerRefusal(lead: string, marker: string): string
 	return approvewalk.markerRefusalFor(lead, "approve", marker)
 end
 
-function approvewalk.refuseAgentFor(ctx: Ctx, cmdName: string, what: string, hint: string)
+function approvewalk.refuseOwnerEnv(ctx: Ctx, cmdName: string, what: string, hint: string)
 	local lead = if what ~= "" then `{what}: ` else ""
 	local dispatched = process.env.ZN_DISPATCH
 	if dispatched and dispatched ~= "" then
@@ -92,6 +100,11 @@ function approvewalk.refuseAgentFor(ctx: Ctx, cmdName: string, what: string, hin
 	if marker then
 		ctx.fail(approvewalk.markerRefusalFor(lead, cmdName, marker))
 	end
+end
+
+function approvewalk.refuseAgentFor(ctx: Ctx, cmdName: string, what: string, hint: string)
+	approvewalk.refuseOwnerEnv(ctx, cmdName, what, hint)
+	local lead = if what ~= "" then `{what}: ` else ""
 	if not ctx.terminal() then
 		ctx.fail(
 			`{lead}{cmdName} is refused without a terminal on stdin. Run {hint} yourself, in a terminal.`
@@ -359,6 +372,8 @@ type Gathered = {
 	drafts: number,
 	facts: { approvalfacts.Entry }, -- what the app's Approvals view shows (f0437), in queue order
 	themes: { approvalfacts.ThemeDef },
+	questions: { approvalfacts.QuestionEntry },
+	projects: { string },
 }
 
 -- A raft's members when its Order section cannot be read: by depends_on depth, then by id.
@@ -462,6 +477,87 @@ end
 -- What waits in the scope, the bottom of a stack first. `scope` is a raft id, a ticket id (`--walk`) or "" (the
 -- folder's project). Refuses (exits) when this checkout's copy of a waiting ticket is not the copy the approval will
 -- record, so the owner is never shown one design and the approval recorded on another.
+local function collectQuestions(root: string): { approvalfacts.QuestionEntry }
+	local out: { approvalfacts.QuestionEntry } = {}
+	for _, qf in dispatcher.questionFiles(root) do
+		local parsed = questionsLib.parse(qf.raw)
+		local item = store.find(qf.id)
+		local title = qf.id
+		local project = ""
+		local trib = ""
+		if item then
+			local front = store.readFront(item.doc)
+			title = front.title or qf.id
+			project = item.root
+			trib = front.tributary or ""
+		end
+		table.insert(out, {
+			id = qf.id,
+			title = title,
+			project = project,
+			tributary = trib,
+			source = "dispatch",
+			path = qf.rel,
+			sha256 = parsed.sha256,
+			raw = qf.raw,
+			sections = parsed.sections,
+			answered = parsed.answered,
+		})
+	end
+	for _, kind in { "issue", "raft" } :: { store.Kind } do
+		local items = store.all(kind)
+		table.sort(items, function(a, b)
+			return a.id < b.id
+		end)
+		for _, item in items do
+			if item.state == "done" then
+				continue
+			end
+			local front = store.readFront(item.doc)
+			if closing.isClosed(front) then
+				continue
+			end
+			local qRel = `{item.dir}/questions.md`
+			local qFull = `{root}/{qRel}`
+			local target = if fs.isFile(qFull) then qFull elseif fs.isFile(qRel) then qRel else nil
+			if target then
+				local ok, raw = pcall(fs.readFile, target)
+				if ok then
+					local parsed = questionsLib.parse(raw :: string)
+					table.insert(out, {
+						id = item.id,
+						title = front.title or item.id,
+						project = item.root,
+						tributary = front.tributary or "",
+						source = "tracker",
+						path = qRel,
+						sha256 = parsed.sha256,
+						raw = raw :: string,
+						sections = parsed.sections,
+						answered = parsed.answered,
+					})
+				end
+			end
+		end
+	end
+	return out
+end
+
+local function registeredProjects(root: string): { string }
+	local ok, reg = pcall(projects.load, root)
+	if not ok or not reg then
+		return {}
+	end
+	local out: { string } = {}
+	for _, p in (reg :: projects.Registry).projects do
+		if p.name and p.name ~= "" then
+			table.insert(out, p.name)
+		end
+	end
+	table.sort(out)
+	return out
+end
+
 local function gather(scope: string, ctx: Ctx, opts: { allowPlaceDiff: boolean? }?): Gathered
 	if ctx.hasOrigin() then
 		sh.run("git", { "fetch", "-q", "origin", "main" })
@@ -602,6 +698,8 @@ local function gather(scope: string, ctx: Ctx, opts: { allowPlaceDiff: boolean? 
 		drafts = drafts,
 		facts = {},
 		themes = {},
+		questions = {},
+		projects = {},
 	}
 	for _, id in order do
 		local f, i = byId[id], issueOf[id]
@@ -734,6 +832,9 @@ local function gather(scope: string, ctx: Ctx, opts: { allowPlaceDiff: boolean? 
 		end
 	end
 	out.themes = themesOf(roots)
+	local mainRoot = ctx.worktrees()[1].path
+	out.questions = collectQuestions(mainRoot)
+	out.projects = registeredProjects(mainRoot)
 	return out
 end
 
@@ -777,6 +878,8 @@ local function writeFacts(root: string, run: string, scope: string, g: Gathered)
 			scope = scope,
 			themes = g.themes,
 			entries = g.facts,
+			questions = g.questions,
+			projects = g.projects,
 		})
 		sh.writeReplacing(`{dir}/{approvalfacts.FILE}`, approvalfacts.encode(facts))
 	end)
@@ -845,6 +948,36 @@ local function pairsOfThemes(themes: any): { Pair }?
 	return out
 end
 
+local function pairsOfQuestions(qs: any): { Pair }
+	local out: { Pair } = {}
+	if type(qs) ~= "table" then
+		return out
+	end
+	for _, q in qs :: { any } do
+		if type(q) == "table" and type(q.id) == "string" then
+			local key = `{q.id}|{q.source or ""}|{q.path or ""}`
+			local val = `{q.sha256 or ""}|{if q.answered == true then "1" else "0"}`
+			table.insert(out, { id = key, hash = val })
+		end
+	end
+	return out
+end
+
+local function combinedPairs(themes: any, qs: any): { Pair }?
+	local tp = pairsOfThemes(themes)
+	if not tp then
+		return nil
+	end
+	local out: { Pair } = {}
+	for _, p in tp do
+		table.insert(out, p)
+	end
+	for _, p in pairsOfQuestions(qs) do
+		table.insert(out, p)
+	end
+	return out
+end
+
 local function priorPairs(path: string): { Pair }?
 	if sh.run("test", { "-L", path }).ok or not fs.isFile(path) then
 		return nil
@@ -861,7 +994,10 @@ local function priorPairs(path: string): { Pair }?
 	if doc.version ~= approvalfacts.VERSION or doc.scope ~= "" then
 		return nil
 	end
-	return pairsOfThemes(doc.themes)
+	if doc.questions == nil or doc.projects == nil then
+		return nil
+	end
+	return combinedPairs(doc.themes, doc.questions)
 end
 
 local function samePairs(a: { Pair }, b: { Pair }): boolean
@@ -931,8 +1067,10 @@ function approvewalk.refreshAll(root: string): boolean
 		scope = "",
 		themes = g.themes,
 		entries = g.facts,
+		questions = g.questions,
+		projects = g.projects,
 	})
-	local nextPairs = pairsOfThemes(facts.themes) :: { Pair }
+	local nextPairs = combinedPairs(facts.themes, facts.questions) :: { Pair }
 	local path = `{dir}/{approvalfacts.FILE}`
 	local existing = priorPairs(path)
 	if existing and samePairs(existing, nextPairs) then
@@ -964,6 +1102,10 @@ function approvewalk.refreshAll(root: string): boolean
 	sh.writeReplacing(path, encoded)
 	livecall.poke("approvals", "")
 	return true
+end
+
+dispatcher.onQuestionPause = function(root: string)
+	approvewalk.refreshAll(root)
 end
 
 local function writeRun(root: string, scope: string, ctx: Ctx): (string?, Gathered)
@@ -1469,6 +1611,461 @@ local function launch(run: string, root: string, scopeArgs: string, ctx: Ctx): n
 	return ran.code
 end
 
+local function ownerConflict(msg: string): never
+	stdio.ewrite(msg .. "\n")
+	process.exit(3)
+	return error(msg, 0)
+end
+
+local function originPartsOf(id: string, item: store.Item): (contract.Parts?, string?)
+	local function show(rel: string): string?
+		local got = sh.run("git", { "show", `origin/main:{rel}` })
+		return if got.ok then got.stdout else nil
+	end
+	local doc = show(item.doc)
+	if not doc then
+		return nil, `{id}: {item.doc} not found on origin/main`
+	end
+	local listed = sh.run("git", { "ls-tree", "-r", "--name-only", "origin/main", "--", item.dir })
+	local folder: { [string]: string } = {}
+	if listed.ok then
+		local prefix = item.dir .. "/"
+		for relPath in string.gmatch(listed.stdout .. "\n", "([^\n]*)\n") do
+			if string.sub(relPath, 1, #prefix) == prefix then
+				local rel = string.sub(relPath, #prefix + 1)
+				local body = show(relPath)
+				if body then
+					folder[rel] = body
+				end
+			end
+		end
+	end
+	local anySpec = false
+	for rel in folder do
+		if string.match(rel, "^acceptance/.+%.spec%.luau$") then
+			anySpec = true
+		end
+	end
+	local promoted: { [string]: string } = {}
+	if not anySpec then
+		local dest = projects.promotedDir(projects.load("."), item.root, item.id)
+		local listedPromoted = sh.run("git", { "ls-tree", "-r", "--name-only", "origin/main", "--", dest })
+		if listedPromoted.ok then
+			local prefix = dest .. "/"
+			for relPath in string.gmatch(listedPromoted.stdout .. "\n", "([^\n]*)\n") do
+				if string.sub(relPath, 1, #prefix) == prefix and string.match(relPath, "%.spec%.luau$") then
+					local body = show(relPath)
+					if body then
+						promoted[string.sub(relPath, #prefix + 1)] = body
+					end
+				end
+			end
+		end
+	end
+	return approvalLib.partsOf(id, folder, promoted)
+end
+
+function approvewalk.ownerApply(root: string, id: string, wantHash: string, run: string?, ctx: Ctx)
+	approvewalk.refuseOwnerEnv(ctx, "approve", id, `./zn approve {id}`)
+	if not store.isIssueId(id) then
+		ctx.fail(`usage: approve --owner-apply <issue-id> --hash <64-hex>`)
+	end
+	if not string.match(wantHash, "^" .. string.rep("[0-9a-f]", 64) .. "$") then
+		ctx.fail(`{id}: --hash must be a 64-character lowercase hex digest`)
+	end
+	if run and run ~= "" and not approverun.validRun(run) then
+		ctx.fail(`{id}: --run must be a valid run id`)
+	end
+	if ctx.hasOrigin() then
+		sh.run("git", { "fetch", "-q", "origin" })
+	end
+	local item = store.find(id)
+	if not item then
+		ownerConflict(`{id}: issue not found in this checkout`)
+	end
+	local issue = item :: store.Item
+	if issue.state == "done" then
+		ownerConflict(`{id}: done issue cannot be approved`)
+	end
+	local trees = ctx.worktrees()
+	local mainRoot = trees[1].path
+	local scratch = `{mainRoot}/.worktree/.approve-{id}`
+	local mainCopy, seen = approveplace.load(id, root, scratch, trees)
+
+	local rwText = originReworkText(issue)
+	local rwEntries: { sendback.Entry }? = nil
+	if rwText ~= nil then
+		local parsed, rwErr = sendback.parse(rwText)
+		if not parsed then
+			ctx.fail(`{id}: {sendback.FILE} on origin/main does not parse: {rwErr}`)
+		end
+		rwEntries = parsed
+	end
+	local layerState: sendback.LayerState = "backlog"
+	local finishPatchId: string? = nil
+	if mainCopy and mainCopy.active and mainCopy.raft and mainCopy.raft ~= "" then
+		layerState, finishPatchId = layergit.layerReworkState(mainCopy.raft, id)
+	end
+	if rwEntries ~= nil then
+		local entries = rwEntries :: { sendback.Entry }
+		local function markCopy(c: approveplace.Copy?)
+			if not c then
+				return
+			end
+			local st = sendback.state(
+				entries,
+				c.ready,
+				c.hash,
+				if c.active then layerState else "backlog",
+				if c.active then finishPatchId else nil,
+				c.approvalWhen
+			)
+			if st.since ~= nil or st.open then
+				c.reworked = true
+			end
+		end
+		markCopy(mainCopy)
+		for _, w in seen do
+			markCopy(w.copy)
+		end
+	end
+
+	local choice, refusal = approveplace.choose(id, mainCopy, seen, false)
+	if not choice then
+		if mainCopy and not mainCopy.ready then
+			ownerConflict(`{id}: cannot approve draft design ({refusal or "not design: ready"})`)
+		end
+		ownerConflict(`{id}: {refusal or "not eligible for approval"}`)
+	end
+	local chosen = choice :: approveplace.Choice
+	if chosen.kind == "approved" or chosen.kind == "pushed" then
+		ownerConflict(`{id}: already approved`)
+	end
+
+	local targetCopy: approveplace.Copy? = mainCopy
+	local targetPath: string? = nil
+	if chosen.kind == "worktree" then
+		for _, w in seen do
+			if w.path == chosen.path then
+				targetCopy = w.copy
+				targetPath = w.path
+				break
+			end
+		end
+	end
+	if not targetCopy then
+		ownerConflict(`{id}: no design found at {chosen.name}`)
+	end
+	local copy = targetCopy :: approveplace.Copy
+	if not copy.ready then
+		ownerConflict(`{id}: cannot approve draft design`)
+	end
+
+	local targetDoc = ""
+	if targetPath then
+		local fullDoc = `{targetPath}/{issue.doc}`
+		if not fs.isFile(fullDoc) then
+			ownerConflict(`{id}: {issue.doc} not found in {chosen.name}`)
+		end
+		targetDoc = fs.readFile(fullDoc)
+	else
+		local shown = sh.run("git", { "show", `origin/main:{issue.doc}` })
+		if not shown.ok then
+			ownerConflict(`{id}: {issue.doc} not found on origin/main`)
+		end
+		targetDoc = shown.stdout
+	end
+
+	if closing.closedDoc(targetDoc) then
+		ownerConflict(`{id}: closed issue cannot be approved`)
+	end
+	local waitingOpen = openlist.waiting(targetDoc)
+	if #waitingOpen > 0 then
+		ownerConflict(
+			`{id}: cannot approve while Open to the human has unruled items ({table.concat(waitingOpen, ", ")}): record a ruling first`
+		)
+	end
+	if rwEntries ~= nil then
+		local rwState = sendback.state(
+			rwEntries :: { sendback.Entry },
+			copy.ready,
+			copy.hash,
+			if copy.active then layerState else "backlog",
+			if copy.active then finishPatchId else nil,
+			copy.approvalWhen
+		)
+		if rwState.open then
+			ownerConflict(`{id}: open rework must be resolved before approval`)
+		end
+	end
+
+	local branchName = ""
+	local parts: contract.Parts? = nil
+	if targetPath then
+		local wt = targetPath :: string
+		local sym = sh.run("git", { "-C", wt, "symbolic-ref", "--short", "-q", "HEAD" })
+		if not sym.ok or sh.trim(sym.stdout) == "" then
+			ownerConflict(`{id}: worktree {chosen.name} is on a detached HEAD`)
+		end
+		branchName = sh.trim(sym.stdout)
+		if copy.active then
+			local st = sh.run("git", { "-C", wt, "status", "--porcelain" })
+			if not st.ok or sh.trim(st.stdout) ~= "" then
+				ownerConflict(`{id}: active raft worktree {chosen.name} has uncommitted changes`)
+			end
+			local raftId = copy.raft or ""
+			local layers = layergit.layersOf(raftId)
+			local topLayer = layers[#layers]
+			if not topLayer or topLayer.name ~= branchName then
+				ownerConflict(
+					`{id}: active raft worktree must be on top layer {if topLayer then topLayer.name else "?"}`
+				)
+			end
+		end
+		local collected, paths, cErr = approvalLib.collect(wt, issue)
+		if not collected then
+			ownerConflict(`{id}: cannot build contract in {chosen.name}: {cErr or "unknown"}`)
+		end
+		local statusArgs = { "-C", wt, "status", "--porcelain", "--" }
+		for _, p in paths do
+			table.insert(statusArgs, p)
+		end
+		local dirty = sh.run("git", statusArgs)
+		if not dirty.ok or sh.trim(dirty.stdout) ~= "" then
+			ownerConflict(`{id}: contract files have uncommitted changes in {chosen.name}`)
+		end
+		parts = collected
+	else
+		local collected, cErr = originPartsOf(id, issue)
+		if not collected then
+			ownerConflict(`{id}: cannot build contract on origin/main: {cErr or "unknown"}`)
+		end
+		parts = collected
+	end
+
+	local liveParts = parts :: contract.Parts
+	local liveHash = contract.hash(liveParts)
+	if liveHash ~= wantHash then
+		ownerConflict(`{id}: contract hash mismatch (page showed {wantHash}, live is {liveHash})`)
+	end
+
+	local gitName = sh.run("git", { "config", "--get", "user.name" })
+	local whoBase = contract.who(if gitName.ok then sh.trim(gitName.stdout) else "")
+	if whoBase == "" then
+		ctx.fail("approve needs a git identity (git config user.name)")
+	end
+	local who = if run and run ~= "" then `{whoBase} (walkthrough {run})` else whoBase
+	local when = os.date("!%Y-%m-%dT%H:%M:%SZ") :: string
+	local newRow: contract.Row = {
+		when = when,
+		who = who,
+		hash = liveHash,
+		parts = contract.partHashes(liveParts),
+	}
+
+	if targetPath then
+		local wt = targetPath :: string
+		local appRel = approvalLib.file(issue)
+		local appFull = `{wt}/{appRel}`
+		local rows: { contract.Row } = {}
+		if fs.isFile(appFull) then
+			local parsed = contract.parse(fs.readFile(appFull))
+			if parsed then
+				rows = parsed
+			end
+		end
+		table.insert(rows, newRow)
+		sh.writeReplacing(appFull, contract.render(rows))
+		local added = sh.run("git", { "-C", wt, "add", "--", appRel })
+		if not added.ok then
+			ctx.fail(`{id}: git add failed: {sh.trim(added.stderr)}`)
+		end
+		local committed = sh.run("git", { "-C", wt, "commit", "-q", "-m", `tracker: approve {id}` })
+		if not committed.ok then
+			ctx.fail(`{id}: git commit failed: {sh.trim(committed.stderr)}`)
+		end
+		if ctx.publishing and not ctx.publishing() then
+			ctx.fail(`{id}: publishing is off`)
+		end
+		local pushed = sh.run("git", { "-C", wt, "push", "-q", "origin", `HEAD:refs/heads/{branchName}` })
+		if not pushed.ok then
+			ctx.fail(`{id}: git push origin {branchName} failed: {sh.trim(pushed.stderr)}`)
+		end
+	else
+		if ctx.publishing and not ctx.publishing() then
+			ctx.fail(`{id}: publishing is off`)
+		end
+		if ctx.refuseStale then
+			ctx.refuseStale()
+		end
+		local appRel = approvalLib.file(issue)
+		local pubRes = publish.commit(mainRoot, function(_paths, read)
+			local existing = read(appRel)
+			local rows: { contract.Row } = {}
+			if existing then
+				local parsed = contract.parse(existing)
+				if parsed then
+					rows = parsed
+				end
+			end
+			table.insert(rows, newRow)
+			return { { path = appRel, content = contract.render(rows) } }
+		end, `tracker: approve {id}`)
+		if not pubRes.ok then
+			ctx.fail(`{id}: publish failed: {pubRes.reason or "unknown"}`)
+		end
+		if ctx.pullMain then
+			local pullErr = ctx.pullMain()
+			if pullErr then
+				ctx.fail(`{id}: cannot fast-forward main checkout: {pullErr}`)
+			end
+		end
+	end
+
+	if run and run ~= "" then
+		pcall(approverun.addApplied, mainRoot, run, {
+			ticket = id,
+			guess = "-",
+			outcome = "recorded",
+			when = when,
+		})
+	end
+	pcall(approvewalk.refreshAll, mainRoot)
+	themesAfter(mainRoot, ctx)
+	livecall.poke("approvals", "")
+	livecall.poke("themes", "")
+	say(`approved {id} {liveHash}`)
+end
+
+function approvewalk.ownerAnswer(
+	_root: string,
+	id: string,
+	wantHash: string,
+	source: string,
+	answersJson: string,
+	ctx: Ctx
+)
+	approvewalk.refuseOwnerEnv(ctx, "approve", id, `./zn approve --owner-answer {id}`)
+	if not (store.isIssueId(id) or store.isRaftId(id)) then
+		ctx.fail(`usage: approve --owner-answer <id> --hash <64-hex> [--source dispatch|tracker]`)
+	end
+	if not string.match(wantHash, "^" .. string.rep("[0-9a-f]", 64) .. "$") then
+		ctx.fail(`{id}: --hash must be a 64-character lowercase hex digest`)
+	end
+	if source ~= "" and source ~= "dispatch" and source ~= "tracker" then
+		ctx.fail(`{id}: --source must be empty, dispatch, or tracker`)
+	end
+	local okDec, decoded = pcall(serde.decode, "json" :: "json", answersJson)
+	if not okDec or type(decoded) ~= "table" or #(decoded :: { any }) == 0 then
+		ctx.fail(`{id}: stdin must be a non-empty JSON array of answers`)
+	end
+	local inputs: { questionsLib.AnswerInput } = {}
+	for _, entry in decoded :: { any } do
+		if type(entry) == "table" then
+			table.insert(inputs, {
+				key = if type(entry.key) == "string" then entry.key else nil,
+				choice = if type(entry.choice) == "string" then entry.choice else nil,
+				note = if type(entry.note) == "string" then entry.note else nil,
+			})
+		end
+	end
+	local mainRoot = ctx.worktrees()[1].path
+	type Cand = { source: string, path: string, rel: string, raw: string }
+	local cands: { Cand } = {}
+	if source == "" or source == "dispatch" then
+		for _, qf in dispatcher.questionFiles(mainRoot) do
+			if qf.id == id then
+				table.insert(cands, { source = "dispatch", path = qf.path, rel = qf.rel, raw = qf.raw })
+			end
+		end
+	end
+	if source == "" or source == "tracker" then
+		local item = store.find(id)
+		if item then
+			if item.state == "done" then
+				if source == "tracker" then
+					ownerConflict(`{id}: done item cannot be answered`)
+				end
+			else
+				local front = store.readFront(item.doc)
+				if closing.isClosed(front) then
+					if source == "tracker" then
+						ownerConflict(`{id}: closed item cannot be answered`)
+					end
+				else
+					local qRel = `{item.dir}/questions.md`
+					local qFull = `{mainRoot}/{qRel}`
+					if fs.isFile(qFull) then
+						table.insert(
+							cands,
+							{ source = "tracker", path = qFull, rel = qRel, raw = fs.readFile(qFull) }
+						)
+					end
+				end
+			end
+		end
+	end
+	if #cands == 0 then
+		ownerConflict(`{id}: no open questions.md found`)
+	end
+	local matched: { Cand } = {}
+	for _, c in cands do
+		if serde.hash("sha256", c.raw) == wantHash then
+			table.insert(matched, c)
+		end
+	end
+	if #matched == 0 then
+		ownerConflict(`{id}: questions.md hash mismatch: reload before answering`)
+	end
+	if #matched > 1 then
+		ownerConflict(`{id}: multiple questions.md match; specify --source`)
+	end
+	local target = matched[1]
+	local updated, aErr = questionsLib.applyAnswers(target.raw, inputs)
+	if not updated then
+		ctx.fail(`{id}: {aErr or "failed to apply answers"}`)
+	end
+	local nextHint = ""
+	if target.source == "dispatch" then
+		sh.writeReplacing(target.path, updated :: string)
+		nextHint = `./zn dispatch retry {id}`
+	else
+		if ctx.publishing and not ctx.publishing() then
+			ctx.fail(`{id}: publishing is off`)
+		end
+		if ctx.refuseStale then
+			ctx.refuseStale()
+		end
+		local hashMismatch = false
+		local pubRes = publish.commit(mainRoot, function(_paths, read)
+			local existing = read(target.rel)
+			if not existing or serde.hash("sha256", existing) ~= wantHash then
+				hashMismatch = true
+				return `{id}: questions.md hash mismatch on origin/main`
+			end
+			return { { path = target.rel, content = updated :: string } }
+		end, `tracker: answer {id} questions.md`)
+		if not pubRes.ok then
+			if hashMismatch then
+				ownerConflict(pubRes.reason or `{id}: questions.md hash mismatch`)
+			end
+			ctx.fail(`{id}: publish failed: {pubRes.reason or "unknown"}`)
+		end
+		if ctx.pullMain then
+			local pullErr = ctx.pullMain()
+			if pullErr then
+				ctx.fail(`{id}: cannot fast-forward main checkout: {pullErr}`)
+			end
+		end
+		nextHint = `answered {target.rel}`
+	end
+	pcall(approvewalk.refreshAll, mainRoot)
+	themesAfter(mainRoot, ctx)
+	livecall.poke("approvals", "")
+	livecall.poke("themes", "")
+	say(serde.encode("json" :: "json", { source = target.source, nextHint = nextHint }))
+end
+
 -- Handles the forms the walkthrough adds. True when it handled the call, false for the old forms (a bare issue id,
 -- or --check/--publish with one), which `cmd.approve` keeps.
 function approvewalk.run(pos: { string }, opts: { [string]: { string } }, ctx: Ctx): boolean
@@ -1476,6 +2073,41 @@ function approvewalk.run(pos: { string }, opts: { [string]: { string } }, ctx: C
 		say(
 			"usage: approve <issue-id> [--check|--publish] | [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
 		)
+		return true
+	end
+	if opts["--owner-apply"] then
+		if #pos ~= 1 then
+			ctx.fail("usage: approve --owner-apply <issue-id> --hash <64-hex> [--run <run>]")
+		end
+		for k in opts do
+			if k ~= "--owner-apply" and k ~= "--hash" and k ~= "--run" then
+				ctx.fail(
+					`usage: approve --owner-apply <issue-id> --hash <64-hex> [--run <run>] (unknown option {k})`
+				)
+			end
+		end
+		local wantHash = (opts["--hash"] or {})[1] or ""
+		local run = (opts["--run"] or {})[1]
+		local trees = ctx.worktrees()
+		approvewalk.ownerApply(trees[1].path, pos[1], wantHash, run, ctx)
+		return true
+	end
+	if opts["--owner-answer"] then
+		if #pos ~= 1 then
+			ctx.fail("usage: approve --owner-answer <id> --hash <64-hex> [--source dispatch|tracker]")
+		end
+		for k in opts do
+			if k ~= "--owner-answer" and k ~= "--hash" and k ~= "--source" then
+				ctx.fail(
+					`usage: approve --owner-answer <id> --hash <64-hex> [--source dispatch|tracker] (unknown option {k})`
+				)
+			end
+		end
+		local wantHash = (opts["--hash"] or {})[1] or ""
+		local source = (opts["--source"] or {})[1] or ""
+		local stdinText = stdio.readToEnd()
+		local trees = ctx.worktrees()
+		approvewalk.ownerAnswer(trees[1].path, pos[1], wantHash, source, stdinText, ctx)
 		return true
 	end
 	local asked = pos[1]

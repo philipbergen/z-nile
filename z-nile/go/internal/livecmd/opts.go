@@ -21,7 +21,7 @@ type optsState struct {
 	follow                                     bool
 	limit                                      limits
 	lostAfter, idleExit, tickEvery, checkEvery string
-	sockDir, page                              string
+	sockDir, page, repo                        string
 	port                                       int
 	http, owner, open, urlStderr               bool
 	visited                                    map[string]bool
@@ -33,7 +33,7 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 		"action": &o.action, "step": &o.step, "needs": &o.needs, "outcome": &o.outcome, "ref": &o.ref,
 		"reason": &o.reason, "kind": &o.kind, "raft": &o.raft, "project": &o.project, "tributary": &o.tributary,
 		"risk": &o.risk, "model": &o.model, "lost-after": &o.lostAfter, "idle-exit": &o.idleExit,
-		"tick-every": &o.tickEvery, "check-every": &o.checkEvery, "sock-dir": &o.sockDir, "page": &o.page} {
+		"tick-every": &o.tickEvery, "check-every": &o.checkEvery, "sock-dir": &o.sockDir, "page": &o.page, "repo": &o.repo} {
 		fs.StringVar(p, name, "", name)
 	}
 	fs.IntVar(&o.pid, "pid", 0, "pid")

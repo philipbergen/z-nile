@@ -150,6 +150,7 @@ function lightready.check(id: string, paths: { string }, read: (string) -> strin
 				or rel == "guesses.md"
 				or rel == sendback.FILE
 				or rel == "idea-review-001.md"
+				or rel == "questions.md"
 			then
 				local body = read(p)
 				if body then

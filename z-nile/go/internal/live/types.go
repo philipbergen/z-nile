@@ -113,19 +113,23 @@ type Request struct {
 	Needs    string         `json:"needs,omitempty"`
 	Limit    map[string]int `json:"limit,omitempty"`
 	Tags
-	Outcome string  `json:"outcome,omitempty"`
-	Tokens  int64   `json:"tokens,omitempty"`
-	Seconds int64   `json:"seconds,omitempty"`
-	Wall    int64   `json:"wall,omitempty"`
-	Ref     string  `json:"ref,omitempty"`
-	Reason  string  `json:"reason,omitempty"`
-	Kind    string  `json:"kind,omitempty"` // emit: the kind; events: the filter
-	Since   *int64  `json:"since,omitempty"`
-	Follow  bool    `json:"follow,omitempty"`
-	Timeout float64 `json:"timeout,omitempty"`
-	Port    int     `json:"port,omitempty"`  // app: the TCP port to serve on, 0 for any free one
-	Page    string  `json:"page,omitempty"`  // app: the absolute path of the app page
-	Owner   bool    `json:"owner,omitempty"` // app: mint and return an owner token fragment when invoked by a clean human terminal
+	Outcome      string   `json:"outcome,omitempty"`
+	Tokens       int64    `json:"tokens,omitempty"`
+	Seconds      int64    `json:"seconds,omitempty"`
+	Wall         int64    `json:"wall,omitempty"`
+	Ref          string   `json:"ref,omitempty"`
+	Reason       string   `json:"reason,omitempty"`
+	Kind         string   `json:"kind,omitempty"` // emit: the kind; events: the filter
+	Since        *int64   `json:"since,omitempty"`
+	Follow       bool     `json:"follow,omitempty"`
+	Timeout      float64  `json:"timeout,omitempty"`
+	Port         int      `json:"port,omitempty"`          // app: the TCP port to serve on, 0 for any free one
+	Page         string   `json:"page,omitempty"`          // app: the absolute path of the app page
+	Owner        bool     `json:"owner,omitempty"`         // app: mint and return an owner token fragment when invoked by a clean human terminal
+	ExplicitPage bool     `json:"explicit_page,omitempty"` // app: true when --page was passed explicitly by the caller
+	OwnerHome    string   `json:"owner_home,omitempty"`    // app --owner: verified owner caller's HOME
+	OwnerPath    string   `json:"owner_path,omitempty"`    // app --owner: verified owner caller's sanitized PATH
+	OwnerEnv     []string `json:"owner_env,omitempty"`     // app --owner: test fence env vars (applied only when named)
 }
 
 // Reply is one JSON object: always ok and seq; a refusal adds refused and why.

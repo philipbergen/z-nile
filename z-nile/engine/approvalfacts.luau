@@ -65,8 +65,44 @@ export type Ticket = {
 -- `themes`: every theme the raft belongs to (f0437: its own tributary and its members', the themes overview's one rule), by name
 export type Raft = { id: string, title: string, single: boolean, themes: { string }, tickets: { Ticket } }
 export type Theme = { id: string, project: string, title: string, purpose: string, rafts: { Raft } }
-export type Facts = { version: number, at: number, run: string, scope: string, themes: { Theme } }
-export type Input = { at: number, run: string, scope: string, themes: { ThemeDef }, entries: { Entry } }
+export type QuestionOption = { key: string, label: string, cost: string }
+export type QuestionSection = {
+	key: string,
+	heading: string,
+	prompt: string,
+	options: { QuestionOption },
+	answer: string?,
+}
+export type QuestionEntry = {
+	id: string,
+	title: string,
+	project: string,
+	tributary: string,
+	source: string,
+	path: string,
+	sha256: string,
+	raw: string,
+	sections: { QuestionSection },
+	answered: boolean,
+}
+export type Facts = {
+	version: number,
+	at: number,
+	run: string,
+	scope: string,
+	themes: { Theme },
+	questions: { QuestionEntry },
+	projects: { string },
+}
+export type Input = {
+	at: number,
+	run: string,
+	scope: string,
+	themes: { ThemeDef },
+	entries: { Entry },
+	questions: { QuestionEntry }?,
+	projects: { string }?,
+}
 
 -- Cut at `cap` bytes, never inside a UTF-8 character: a split character makes the JSON encoder raise.
 function approvalfacts.clipAt(text: string, cap: number): string
@@ -594,12 +630,39 @@ function approvalfacts.build(input: Input): Facts
 			byTheme[k] = nil -- a theme is listed once
 		end
 	end
+	local outQuestions: { QuestionEntry } = {}
+	for _, q in (input.questions or {}) :: { QuestionEntry } do
+		local secs: { QuestionSection } = {}
+		for _, s in q.sections do
+			table.insert(secs, {
+				key = s.key,
+				heading = s.heading,
+				prompt = clip(s.prompt),
+				options = s.options,
+				answer = if s.answer then clip(s.answer) else nil,
+			})
+		end
+		table.insert(outQuestions, {
+			id = q.id,
+			title = q.title,
+			project = q.project,
+			tributary = q.tributary,
+			source = q.source,
+			path = q.path,
+			sha256 = q.sha256,
+			raw = clip(q.raw),
+			sections = secs,
+			answered = q.answered,
+		})
+	end
 	return {
 		version = approvalfacts.VERSION,
 		at = input.at,
 		run = input.run,
 		scope = input.scope,
 		themes = themes,
+		questions = outQuestions,
+		projects = input.projects or {},
 	}
 end
 

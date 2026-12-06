@@ -6,6 +6,7 @@ z-nile/check.sh
 z-nile/engine/boundcmd.luau
 z-nile/go/cmd/znlive/main.go
 z-nile/go/go.mod
+z-nile/go/internal/agentenv/agentenv.go
 z-nile/go/internal/host/settings.go
 z-nile/go/internal/live/core.go
 z-nile/go/internal/live/liveness.go
@@ -15,12 +16,11 @@ z-nile/go/internal/live/types.go
 z-nile/go/internal/livecmd/appd.go
 z-nile/go/internal/livecmd/autostart.go
 z-nile/go/internal/livecmd/client.go
+z-nile/go/internal/livecmd/engine.go
 z-nile/go/internal/livecmd/livecmd.go
 z-nile/go/internal/livecmd/opts.go
 z-nile/go/internal/livecmd/serve.go
-z-nile/go/internal/livecmd/tty.go
-z-nile/go/internal/livecmd/tty_bsd.go
-z-nile/go/internal/livecmd/tty_linux.go
+z-nile/go/internal/lunepin/lunepin.go
 z-nile/go/internal/notify/notify.go
 z-nile/go/internal/setup/detect.go
 z-nile/go/internal/setup/models.go
@@ -28,6 +28,10 @@ z-nile/go/internal/setup/settings.go
 z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/wizard.go
 z-nile/go/internal/store/store.go
+z-nile/go/internal/tty/tty.go
+z-nile/go/internal/tty/tty_bsd.go
+z-nile/go/internal/tty/tty_linux.go
+z-nile/go/internal/web/actions.go
 z-nile/go/internal/web/approvals.go
 z-nile/go/internal/web/etag.go
 z-nile/go/internal/web/limit.go

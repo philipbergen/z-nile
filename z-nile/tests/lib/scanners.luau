@@ -147,6 +147,20 @@ scanners.CASES = {
 		prefix = "---\ndesign: draft\nstatus: new-a-b-c\n---\n",
 		witness = { text = "body\n", result = "ok" },
 	},
+	{
+		name = "questions.parse",
+		module = "@znile/engine/questions",
+		call = "tostring(m.parse(text).answered)",
+		prefix = "## Q1: Scope\n",
+		witness = { text = "**Answer:** Keep\n", result = "true" },
+	},
+	{
+		name = "questions.applyAnswers",
+		module = "@znile/engine/questions",
+		call = '(select(2, m.applyAnswers(text, { { key = "Q1", choice = "Keep" } })) or "ok")',
+		prefix = "## Q1: Scope\n",
+		witness = { text = "- **Keep** (cost: low): stays\n", result = "ok" },
+	},
 } :: { hostile.Case }
 
 -- the repository file each case's module names, by alias: `@znile/` is z-nile/, `@tests/` z-nile/tests/, `@scripts/`

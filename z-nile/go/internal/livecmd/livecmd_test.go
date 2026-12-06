@@ -148,6 +148,10 @@ func TestRunLiveUsageAndUnknown(t *testing.T) {
 }
 
 func TestAppPagePrefersAppRoot(t *testing.T) {
+	// 1. Host repository (no in-repo z-nile/app/index.html): falls back to AppRoot.
+	hostDir := t.TempDir()
+	t.Chdir(hostDir)
+	t.Setenv("ZN_LIVE_ROOT", "")
 	dir := t.TempDir()
 	appDir := filepath.Join(dir, "z-nile", "app")
 	if err := os.MkdirAll(appDir, 0o755); err != nil {
@@ -159,11 +163,31 @@ func TestAppPagePrefersAppRoot(t *testing.T) {
 	}
 	got, err := appPage("", dir)
 	if err != nil {
-		t.Fatalf("appPage: %v", err)
+		t.Fatalf("appPage host fallback: %v", err)
 	}
 	want, _ := filepath.Abs(idx)
 	if got != want {
 		t.Fatalf("appPage = %q, want %q", got, want)
+	}
+
+	// 2. Repository with in-repo z-nile/app/index.html: prefers <mainCheckout>/z-nile/app/index.html over AppRoot.
+	repoDir := t.TempDir()
+	repoApp := filepath.Join(repoDir, "z-nile", "app")
+	if err := os.MkdirAll(repoApp, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	repoIdx := filepath.Join(repoApp, "index.html")
+	if err := os.WriteFile(repoIdx, []byte("<h1>in-repo</h1>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ZN_LIVE_ROOT", repoDir)
+	gotRepo, err := appPage("", dir)
+	if err != nil {
+		t.Fatalf("appPage in-repo: %v", err)
+	}
+	wantRepo, _ := filepath.Abs(repoIdx)
+	if gotRepo != wantRepo {
+		t.Fatalf("appPage in-repo = %q, want %q", gotRepo, wantRepo)
 	}
 }
 

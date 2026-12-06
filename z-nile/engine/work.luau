@@ -120,6 +120,7 @@ export type IssueFact = {
 	designReviewed: boolean?, -- c0435: the ticket has a design review (nil: not read, as for an issue that is not an easy candidate)
 	groupedBy: string?, -- f0420 step 3: the raft not done that lists it (z-raft is grouping it): nothing is done to it meanwhile
 	tributary: string?, -- f0420: its own `tributary:` line (a ticket in a raft takes its raft's); nil or "" is unsorted
+	questions: boolean?, -- f0482: true when the issue's own folder holds an unanswered questions.md
 	reworkOpen: ReworkOpen?, -- f0465: open idea/design rework entries on origin/main
 }
 
@@ -924,6 +925,9 @@ local function issuePick(
 	if i.raft ~= "" or i.added or i.status == "closed" or i.status == "active" then
 		return nil, nil -- not this function's: a raft's member, an added issue, closed
 	end
+	if i.questions then
+		return nil, "needs a human (questions.md)"
+	end
 	local action: string
 	if i.reworkOpen ~= nil then
 		if
@@ -1121,6 +1125,9 @@ function work.forIssue(i: IssueFact, input: Input): Decision
 		end
 		return blank("none", `{i.id} is in {i.raft}, which is not in the tracker`, "")
 	end
+	if i.questions then
+		return blank("wait", `{i.id} needs a human (questions.md)`, i.id)
+	end
 	if i.reworkOpen ~= nil then
 		return reworkDraftDecision(i, all)
 	end
@@ -1317,6 +1324,13 @@ end
 -- A member issue that is not design: ready, as a unit's next step. `draft` is refused for a raft's member (the engine
 -- takes it out of the raft first), so a new one is fixed by unfolding it.
 local function memberAnswer(r: RaftFact?, i: IssueFact, all: { IssueFact }): Answer
+	if i.questions then
+		return owedBy(
+			{ { command = `{i.root}/issues/{i.id}/questions.md`, note = "answer each question in it" } },
+			`{i.id} needs a human (questions.md)`,
+			true
+		)
+	end
 	if i.status == "preparing" then
 		if i.mine then
 			return act(issueDecision(i, "resume", all))
@@ -1662,6 +1676,13 @@ local function issueAnswer(i: IssueFact, input: Input, waits: { string }): Answe
 	local closed = closedDeps(i, all)
 	if #closed > 0 then
 		return owedBy(closed, `{i.id} depends on a closed ticket`)
+	end
+	if i.questions then
+		return owedBy(
+			{ { command = `{i.root}/issues/{i.id}/questions.md`, note = "answer each question in it" } },
+			`{i.id} needs a human (questions.md)`,
+			true
+		)
 	end
 	if i.reworkOpen ~= nil then
 		if i.status == "preparing" then

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"znile/internal/agentenv"
 	"znile/internal/live"
 	"znile/internal/where"
 	"znile/internal/wire"
@@ -124,12 +125,19 @@ func client(op, kind string, o *optsState, opts Options) int {
 		return ExitUsage
 	}
 	if op == "app" {
+		r.ExplicitPage = o.page != ""
 		page, err := appPage(o.page, opts.AppRoot)
 		if err != nil {
 			fmt.Fprintf(stderr, "znlive app: %v\n", err)
 			return ExitUnavailable
 		}
 		r.Page = page
+		if o.owner {
+			env := opts.envList()
+			r.OwnerHome = lookupEnvList(env, "HOME")
+			r.OwnerPath = sanitizeOwnerPath(lookupEnvList(env, "PATH"))
+			r.OwnerEnv = collectFenceEnv(env)
+		}
 	}
 	conn, err := wire.Dial(where.ClientSocket(real), filepath.Join(real, "lock"))
 	if err != nil && mayStart && !errors.Is(err, wire.ErrForeign) {
@@ -168,13 +176,19 @@ func client(op, kind string, o *optsState, opts Options) int {
 	}
 	if op == "app" {
 		url, _ := res.Reply["url"].(string)
+		if o.owner && !hasOwnerTokenReply(res.Reply, url) {
+			fmt.Fprintln(stderr, "znlive app: running daemon did not return an owner token (older build); restart it with ./zn live shutdown")
+			return ExitUnavailable
+		}
 		dest := stdout
 		if o.urlStderr {
 			dest = stderr
 		}
 		fmt.Fprintln(dest, url)
 		if o.open && url != "" {
-			openURL(url, stderr, opts.envList())
+			if err := openURL(url, stderr, opts.envList()); err != nil && o.owner {
+				return ExitUnavailable
+			}
 		}
 		return ExitOK
 	}
@@ -184,28 +198,37 @@ func client(op, kind string, o *optsState, opts Options) int {
 	return ExitOK
 }
 
-// appPage is the absolute path of the app page: the flag, else appRoot/z-nile/app/index.html (for embedded zn),
-// else z-nile/app/index.html of the main checkout (ZN_LIVE_ROOT, else the repository the command runs in).
+// appPage is the absolute path of the app page: the flag, else z-nile/app/index.html of the main checkout
+// (ZN_LIVE_ROOT, else the repository the command runs in) when it exists, else appRoot/z-nile/app/index.html (for host
+// repositories using the embedded zn payload).
 func appPage(flagVal, appRoot string) (string, error) {
 	p := flagVal
-	if p == "" && appRoot != "" {
-		cand := filepath.Join(appRoot, "z-nile", "app", "index.html")
-		if st, err := os.Stat(cand); err == nil && st.Mode().IsRegular() {
-			p = cand
-		}
-	}
 	if p == "" {
 		root := os.Getenv("ZN_LIVE_ROOT")
 		if root == "" {
-			cwd, err := os.Getwd()
-			if err == nil {
-				root, err = where.MainCheckout(cwd)
-			}
-			if err != nil {
-				return "", fmt.Errorf("cannot find the app page (%v). Run it inside the repository, or pass --page", err)
+			if cwd, err := os.Getwd(); err == nil {
+				root, _ = where.MainCheckout(cwd)
 			}
 		}
-		p = filepath.Join(root, "z-nile", "app", "index.html")
+		if root != "" {
+			cand := filepath.Join(root, "z-nile", "app", "index.html")
+			if st, err := os.Stat(cand); err == nil && st.Mode().IsRegular() {
+				p = cand
+			}
+		}
+		if p == "" && appRoot != "" {
+			cand := filepath.Join(appRoot, "z-nile", "app", "index.html")
+			if st, err := os.Stat(cand); err == nil && st.Mode().IsRegular() {
+				p = cand
+			}
+		}
+		if p == "" {
+			if root != "" {
+				p = filepath.Join(root, "z-nile", "app", "index.html")
+			} else {
+				return "", fmt.Errorf("cannot find the app page (%v). Run it inside the repository, or pass --page", where.ErrNoRepo)
+			}
+		}
 	}
 	p, err := filepath.Abs(p)
 	if err != nil {
@@ -281,19 +304,70 @@ func checkUsage(r live.Request) string {
 	return ""
 }
 
-var ownerForbiddenEnv = []string{
-	"CLAUDECODE",
-	"AI_AGENT",
-	"CLAUDE_CODE_SESSION_ID",
-	"CURSOR_AGENT",
-	"GROK_SESSION_ID",
-	"KIMI_SESSION_ID",
-	"KIMI_CODE_SESSION_ID",
-	"ANTIGRAVITY_AGENT",
-	"ANTIGRAVITY_CONVERSATION_ID",
-	"ZN_DISPATCH",
-	"ZN_APPROVE_SESSION",
-	"ZN_WORKER",
+func lookupEnvList(env []string, name string) string {
+	val := ""
+	for _, entry := range env {
+		k, v, ok := strings.Cut(entry, "=")
+		if ok && k == name {
+			val = v
+		}
+	}
+	return val
+}
+
+func sanitizeOwnerPath(pathList string) string {
+	if pathList == "" {
+		return ""
+	}
+	var kept []string
+	for _, entry := range filepath.SplitList(pathList) {
+		clean := filepath.ToSlash(strings.TrimRight(entry, "/"))
+		if strings.HasSuffix(clean, "/z-nile/bin") || clean == "z-nile/bin" {
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	return strings.Join(kept, string(os.PathListSeparator))
+}
+
+func collectFenceEnv(env []string) []string {
+	var out []string
+	for _, entry := range env {
+		k, _, ok := strings.Cut(entry, "=")
+		if !ok {
+			continue
+		}
+		if k == "GIT_CEILING_DIRECTORIES" || k == "GIT_ALLOW_PROTOCOL" || k == "GH_CONFIG_DIR" ||
+			k == "GIT_TERMINAL_PROMPT" || k == "GIT_SSH_COMMAND" ||
+			strings.HasPrefix(k, "PICKMAN_FENCE_") || strings.HasPrefix(k, "PICKMAN_TEST_") ||
+			strings.HasPrefix(k, "GIT_CONFIG_") {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
+func isHex64(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return false
+		}
+	}
+	return true
+}
+
+func hasOwnerTokenReply(rep live.Reply, url string) bool {
+	if tok, _ := rep["token"].(string); isHex64(tok) {
+		return true
+	}
+	if _, after, ok := strings.Cut(url, "#t="); ok && isHex64(after) {
+		return true
+	}
+	return false
 }
 
 func checkOwnerEnv(opts Options) string {
@@ -301,16 +375,9 @@ func checkOwnerEnv(opts Options) string {
 		return "--owner requires an interactive terminal on stdin and stdout"
 	}
 	env := opts.envList()
-	for _, entry := range env {
-		k, v, ok := strings.Cut(entry, "=")
-		if !ok || v == "" {
-			continue
-		}
-		for _, bad := range ownerForbiddenEnv {
-			if k == bad {
-				return "--owner refused inside an agent or dispatched session (" + bad + " is set)"
-			}
-		}
+	lookup := func(name string) string { return lookupEnvList(env, name) }
+	if bad := agentenv.FirstSet(lookup, agentenv.All()); bad != "" {
+		return "--owner refused inside an agent or dispatched session (" + bad + " is set)"
 	}
 	return ""
 }

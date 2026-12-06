@@ -4,6 +4,7 @@ z-nile/check.sh
 z-nile/engine/boundcmd.luau
 z-nile/go/cmd/znlive/main.go
 z-nile/go/go.mod
+z-nile/go/internal/agentenv/agentenv.go
 z-nile/go/internal/host/host.go
 z-nile/go/internal/host/init.go
 z-nile/go/internal/host/remote.go
@@ -17,11 +18,17 @@ z-nile/go/internal/live/types.go
 z-nile/go/internal/livecmd/appd.go
 z-nile/go/internal/livecmd/autostart.go
 z-nile/go/internal/livecmd/client.go
+z-nile/go/internal/livecmd/engine.go
 z-nile/go/internal/livecmd/livecmd.go
 z-nile/go/internal/livecmd/opts.go
 z-nile/go/internal/livecmd/serve.go
+z-nile/go/internal/lunepin/lunepin.go
 z-nile/go/internal/notify/notify.go
 z-nile/go/internal/store/store.go
+z-nile/go/internal/tty/tty.go
+z-nile/go/internal/tty/tty_bsd.go
+z-nile/go/internal/tty/tty_linux.go
+z-nile/go/internal/web/actions.go
 z-nile/go/internal/where/procs_darwin.go
 z-nile/go/internal/where/procs_other.go
 z-nile/go/internal/where/where.go

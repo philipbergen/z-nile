@@ -938,30 +938,118 @@
         ? "<p>Copy this, paste it in a terminal of your own, then apply it there:</p>" + cmdBox(cmd, "sb") + "<p class=\"muted\">Then run <code>./zn approve --apply " + tx(run) + "</code> and answer its question. The ruling is only words until you do.</p>"
         : '<p class="muted">' + (run ? "Choose where it goes back to and write what to change; the command appears here." : "There is no approval run yet: run <code>./zn approve --queue</code> first.") + "</p>";
     }
+    function questionsOf(facts, theme, project) {
+      if (!isObj(facts) || !Array.isArray(facts.questions)) return [];
+      return facts.questions.filter(q => {
+        if (!isObj(q) || q.answered === true || typeof q.id !== "string" || !q.id) return false;
+        if (theme && S(q.tributary) !== theme) return false;
+        if (project && S(q.project) && S(q.project) !== project) return false;
+        return true;
+      });
+    }
+    function queueOf(facts, theme, project) {
+      const tks = flat(scoped(facts, theme, project)).map(x => Object.assign({ kind: "ticket" }, x));
+      const qs = questionsOf(facts, theme, project).map(q => ({ kind: "question", question: q }));
+      return tks.concat(qs);
+    }
+    function guessHtml(g, gi, activeG, hasOwner, totalG) {
+      const isAct = hasOwner && gi === activeG;
+      const badge = isAct ? ' <span class="chip c-wait">Active · ' + (gi + 1) + " of " + totalG + "</span>" : "";
+      const opts = Array.isArray(g.options) ? g.options.filter(o => typeof o === "string" && o !== "") : [];
+      let optsHtml = "";
+      if (hasOwner && opts.length) {
+        optsHtml = '<div class="ap-opts" role="group" aria-label="Guess options for ' + esc(g.id) + '">' + opts.map(opt => {
+          const isChosen = opt === g.chose;
+          return '<div class="option-card' + (isChosen ? " is-picked" : "") + '">' +
+            (isChosen
+              ? '<span class="opt-label">✓ Selected: ' + tx(opt) + "</span>"
+              : '<span class="opt-label">' + tx(opt) + '</span> <button type="button" class="btn sm" data-g-choice="' + esc(opt) + '" data-g-id="' + esc(g.id) + '">Switch &amp; send back</button>') +
+            "</div>";
+        }).join("") + "</div>";
+      }
+      return '<li class="ap-card' + (isAct ? " is-active" : "") + '"' + (isAct ? ' aria-current="true"' : "") + "><h4>" + tx(g.id) + ' <span class="muted">(' + tx(g.step) + ", " + tx(g.when) + ")</span>" + badge + "</h4><dl><dt>What was open</dt><dd>" + mdh(g.open) + "</dd><dt>What was chosen</dt><dd>" + mdh(g.chose) + "</dd><dt>Why</dt><dd>" + mdh(g.why) + "</dd></dl>" + optsHtml + "</li>";
+    }
     function ticketHtml(x, a, run) {
-      const tk = x.ticket, ap = approveCmd(run, tk.id);
-      const guess = g => '<li class="ap-card"><h4>' + tx(g.id) + ' <span class="muted">(' + tx(g.step) + ", " + tx(g.when) + ')</span></h4><dl><dt>What was open</dt><dd>' + mdh(g.open) + "</dd><dt>What was chosen</dt><dd>" + mdh(g.chose) + "</dd><dt>Why</dt><dd>" + mdh(g.why) + "</dd></dl></li>";
+      const tk = x.ticket, ap = approveCmd(run, tk.id), hasOwner = a.hasOwner === true;
+      const gList = Array.isArray(tk.guesses) ? tk.guesses : [];
+      const activeG = gList.length ? Math.max(0, Math.min(gList.length - 1, a.guessIdx | 0)) : 0;
       const rv = tk.reviews || [];
       const cost = tk.cost ? nf(tk.cost.tokens) + " tokens, " + nf(tk.cost.minutes) + " min" : "no cost recorded";
       const links = [tk.links && tk.links.pr ? "pull request " + link(tk.links.pr) : "", tk.links && tk.links.branch ? "branch " + monoV(tk.links.branch) : ""].filter(Boolean);
       /* review F6: the contract ends a section at any `## ` line, even inside a code block; the engine counts what is left outside */
       const fenced = h => (tk.fenced || []).filter(f => f.heading === h).map(f => '<p class="lv-err" role="status">this section ends at a heading inside a code block; ' + nf(num(f.lines)) + " lines after it are outside what you approve</p>").join("");
       const extraFenced = fenced("Acceptance criteria") + fenced("Test plan");
+      const feedback = (a.actErr ? '<div class="lv-err" role="alert">' + tx(a.actErr) + "</div>" : "") + (a.actOk ? '<p class="su-ok" role="status">' + tx(a.actOk) + "</p>" : "");
+      let ruling = "";
+      if (hasOwner) {
+        const rwDrawer = a.reworkOpen
+          ? '<div class="ap-sb owner-rework"><h4>Send back</h4>' +
+            (a.reworkGuess ? '<p class="muted">Targeting guess <strong>' + tx(a.reworkGuess) + "</strong></p>" : "") +
+            '<label for="ap-stage">Back to</label> <select id="ap-stage" data-k="ap-stage">' + STAGES.map(s => '<option value="' + s + '"' + (a.stage === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select>" +
+            '<label for="ap-msg">What to change (required)</label><textarea id="ap-msg" data-k="ap-msg" rows="3">' + esc(a.msg || "") + "</textarea>" +
+            '<div class="owner-rw-acts"><button type="button" class="btn warn btn-rework" data-owner-act="rework-submit"' + (a.actBusy ? " disabled" : "") + '>Send back</button> <button type="button" class="btn ghost sm" data-owner-act="rework-close">Cancel</button></div></div>'
+          : "";
+        ruling = '<section class="ap-sec ap-decide" aria-labelledby="ap-dec"><h3 id="ap-dec">Your ruling</h3>' +
+          feedback + rwDrawer +
+          '<div class="ruling-bar" role="region" aria-label="Owner actions">' +
+          '<button type="button" class="btn primary btn-approve" data-owner-act="approve"' + (a.actBusy ? " disabled" : "") + '>Approve <kbd>a</kbd></button>' +
+          '<button type="button" class="btn warn btn-rework" data-owner-act="rework-open"' + (a.actBusy ? " disabled" : "") + '>Send back <kbd>r</kbd></button>' +
+          '<button type="button" class="btn sm" data-owner-act="idea-open"' + (a.actBusy ? " disabled" : "") + '>New idea <kbd>i</kbd></button>' +
+          "</div></section>";
+      } else {
+        ruling = '<section class="ap-sec ap-decide" aria-labelledby="ap-dec"><h3 id="ap-dec">Your ruling</h3>' +
+          '<p class="owner-notice muted">Read-only session. Run <code>./zn app --owner</code> in your terminal to approve, send back, answer questions, or capture ideas from this page.</p>' +
+          "<h4>Approve</h4><p>Run these in a terminal of your own. Nothing is recorded by this page: approving is yours alone. The first writes your ruling; the second asks you, shows the title and the guesses, and refuses if the contract changed since this queue.</p>" +
+          (ap ? cmdBox(ap, "ap") + "<p>Then <code>./zn approve --apply " + tx(run) + "</code></p>" : '<p class="muted">There is no approval run yet: run <code>./zn approve --queue</code> first.</p>') +
+          '<p class="muted">This page is display only: what you approve is what the terminal shows. Compare the contract hash above with the line <code>--apply</code> prints before you answer y.</p>' +
+          '<h4>Send back</h4><div class="ap-sb"><label for="ap-stage">Back to</label> <select id="ap-stage" data-k="ap-stage">' + STAGES.map(s => '<option value="' + s + '"' + (a.stage === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select>" +
+          '<label for="ap-msg">What to change (required)</label><textarea id="ap-msg" data-k="ap-msg" rows="3">' + esc(a.msg || "") + '</textarea><div id="ap-sbcmd">' + sendBackBlock(a, tk, run) + "</div></div></section>";
+      }
       return '<p class="muted ap-crumb">' + tx(x.theme.title) + " &rsaquo; " + (x.raft.single ? tx("on its own") : idLink(x.raft.id) + " " + tx(x.raft.title)) + " &rsaquo; <strong>" + tx(position(x)) + "</strong></p>" +
         "<h2>" + monoV(tk.id) + " " + tx(tk.title) + '</h2><p><span class="chip c-wait">' + tx(tk.why) + '</span> <span class="muted">read at ' + tx(tk.place) + ", contract " + tx(String(tk.hash || "-").slice(0, 12)) + "</span></p>" +
         '<section class="ap-sec" aria-labelledby="ap-idea"><h3 id="ap-idea">The idea</h3>' + (tk.idea.problem ? sized("Problem", tk.idea.problem) : "<h4>Problem</h4><p class=\"muted\">(none written)</p>") + fenced("Problem") + (tk.idea.solution ? sized("Solution", tk.idea.solution) : "<h4>Solution</h4><p class=\"muted\">(none written)</p>") + fenced("Solution") + (num(tk.comments) > 0 ? '<p class="muted" role="status">' + pl(num(tk.comments), "template comment") + " not shown (they are the template's own notes).</p>" : "") + "</section>" +
         '<section class="ap-sec" aria-labelledby="ap-design"><h3 id="ap-design">The design</h3>' + ((tk.design || []).length ? tk.design.map(d => sized(d.heading, d.text)).join("") : '<p class="muted">No design text yet.</p>') + fenced("Design") + "</section>" +
         ((tk.extra || []).length || extraFenced ? '<section class="ap-sec" aria-labelledby="ap-extra"><h3 id="ap-extra">Acceptance criteria and test plan</h3>' + (tk.extra || []).map(d => sized(d.heading, d.text) + fenced(d.heading)).join("") + ((tk.extra || []).some(d => d.heading === "Acceptance criteria") ? "" : fenced("Acceptance criteria")) + ((tk.extra || []).some(d => d.heading === "Test plan") ? "" : fenced("Test plan")) + "</section>" : "") +
-        '<section class="ap-sec" aria-labelledby="ap-guess"><h3 id="ap-guess">Guesses <span class="count">' + (tk.guesses || []).length + '</span></h3>' + ((tk.guesses || []).length ? '<ul class="ap-cards">' + tk.guesses.map(guess).join("") + "</ul>" : '<p class="muted">No guesses were recorded.</p>') + "</section>" +
+        '<section class="ap-sec" aria-labelledby="ap-guess"><h3 id="ap-guess">Guesses <span class="count">' + gList.length + '</span></h3>' + (gList.length ? '<ul class="ap-cards">' + gList.map((g, gi) => guessHtml(g, gi, activeG, hasOwner, gList.length)).join("") + "</ul>" : '<p class="muted">No guesses were recorded.</p>') + "</section>" +
         '<section class="ap-sec" aria-labelledby="ap-rev"><h3 id="ap-rev">Reviews, cost and links</h3>' +
         (rv.length ? '<ul class="steps">' + rv.map(r => "<li><span>" + tx(r.name) + '</span><span class="chip c-trib">' + tx(r.verdict) + "</span></li>").join("") + "</ul>" : '<p class="muted">No review rounds are recorded in this folder.</p>') +
         "<p>Cost: " + tx(cost) + ".</p><p>" + (links.length ? links.join(", ") : '<span class="muted">No pull request or branch yet.</span>') + "</p></section>" +
-        '<section class="ap-sec ap-decide" aria-labelledby="ap-dec"><h3 id="ap-dec">Your ruling</h3>' +
-        "<h4>Approve</h4><p>Run these in a terminal of your own. Nothing is recorded by this page: approving is yours alone. The first writes your ruling; the second asks you, shows the title and the guesses, and refuses if the contract changed since this queue.</p>" +
-        (ap ? cmdBox(ap, "ap") + "<p>Then <code>./zn approve --apply " + tx(run) + "</code></p>" : '<p class="muted">There is no approval run yet: run <code>./zn approve --queue</code> first.</p>') +
-        '<p class="muted">This page is display only: what you approve is what the terminal shows. Compare the contract hash above with the line <code>--apply</code> prints before you answer y.</p>' +
-        '<h4>Send back</h4><div class="ap-sb"><label for="ap-stage">Back to</label> <select id="ap-stage" data-k="ap-stage">' + STAGES.map(s => '<option value="' + s + '"' + (a.stage === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select>" +
-        '<label for="ap-msg">What to change (required)</label><textarea id="ap-msg" data-k="ap-msg" rows="3">' + esc(a.msg || "") + '</textarea><div id="ap-sbcmd">' + sendBackBlock(a, tk, run) + "</div></div></section>";
+        ruling;
+    }
+    function questionHtml(q, a) {
+      const hasOwner = a.hasOwner === true;
+      const qDraft = isObj(a.qDraft) ? a.qDraft : {};
+      const qNotes = isObj(a.qNotes) ? a.qNotes : {};
+      const secs = Array.isArray(q.sections) ? q.sections : [];
+      const feedback = (a.actErr ? '<div class="lv-err" role="alert">' + tx(a.actErr) + "</div>" : "") + (a.actOk ? '<p class="su-ok" role="status">' + tx(a.actOk) + "</p>" : "");
+      const secHtml = secs.length ? secs.map(sec => {
+        const key = S(sec.key);
+        const picked = S(qDraft[key]);
+        const opts = Array.isArray(sec.options) ? sec.options : [];
+        const optCards = opts.map(opt => {
+          const lbl = S(opt.label);
+          const isPicked = picked === lbl && lbl !== "";
+          const cost = S(opt.cost) ? ' <span class="muted">(' + tx(opt.cost) + ")</span>" : "";
+          return '<div class="option-card' + (isPicked ? " is-picked" : "") + '">' +
+            (hasOwner
+              ? '<button type="button" class="btn sm q-opt-btn" data-q-choice="' + esc(lbl) + '" data-q-key="' + esc(key) + '" aria-pressed="' + (isPicked ? "true" : "false") + '">' + (isPicked ? "✓ Selected: " : "") + tx(lbl) + "</button>" + cost
+              : "<strong>" + tx(lbl) + "</strong>" + cost) +
+            "</div>";
+        }).join("");
+        const noteField = hasOwner
+          ? '<label class="q-note-lbl">Note (optional)<input type="text" class="q-note" data-q-note="' + esc(key) + '" value="' + esc(S(qNotes[key])) + '"></label>'
+          : "";
+        return '<div class="q-card"><h3>' + tx(sec.heading || key) + "</h3>" + (S(sec.prompt) ? "<p>" + tx(sec.prompt) + "</p>" : "") + (optCards ? '<div class="ap-opts">' + optCards + "</div>" : "") + noteField + "</div>";
+      }).join("") : '<div class="q-card"><pre>' + tx(q.raw || "") + "</pre></div>";
+      const footer = hasOwner
+        ? '<div class="ruling-bar" role="region" aria-label="Question actions">' +
+          '<button type="button" class="btn primary btn-approve" data-owner-act="answer-submit"' + (a.actBusy ? " disabled" : "") + '>Submit answer <kbd>q</kbd></button>' +
+          '<button type="button" class="btn sm" data-owner-act="idea-open"' + (a.actBusy ? " disabled" : "") + '>New idea <kbd>i</kbd></button>' +
+          "</div>"
+        : '<p class="owner-notice muted">Read-only session. Run <code>./zn app --owner</code> in your terminal to answer blocking questions from this page.</p>';
+      return '<p class="muted ap-crumb">Blocking questions &rsaquo; <strong>' + tx(q.source || "question") + "</strong></p>" +
+        "<h2>" + monoV(q.id) + " " + tx(q.title || q.id) + '</h2><p><span class="chip c-back">waiting on you</span> <span class="muted">' + tx(q.path || "") + ", hash " + tx(String(q.sha256 || "-").slice(0, 12)) + "</span></p>" +
+        feedback + secHtml + footer;
     }
     /* the note that says what a route id did: the filter was cleared for it, or it no longer waits */
     function noteLine(note, ctx) {
@@ -977,26 +1065,36 @@
     }
     function approvalsBody(a, ctx) {
       const head = '<div class="pg-t"><h1>Approvals</h1><p class="muted">One ticket at a time: a theme, then a raft (the bottom of a stack first), then a ticket.</p></div>' + idsLine(ctx) + noteLine(a.note, ctx);
+      const staleBar = a.staleNotice ? '<p class="lv-err" role="alert">Your owner session expired or was superseded (HTTP 401). Run <code>./zn app --owner</code> in your terminal for a fresh link.</p>' : "";
       const err = a.err ? '<p class="lv-err" role="alert">' + esc(UNREACHABLE) + " Showing the last facts it sent.</p>" : "";
       const r = a.resp, coming = strip({ themes: a.themes, theme: a.theme, project: a.project, now: a.now });
-      if (!r) return head + (a.err ? err : '<p class="muted">Loading…</p>');
-      if (r.state !== "ok") return head + err + coming + '<div class="lv-empty"><h2>' + (r.state === "absent" ? "No approval facts yet." : "The approval facts cannot be read.") + '</h2><p class="muted">' + tx(r.why || "") + "</p><p>Ask for them in a terminal: <code>./zn approve --queue</code></p></div>";
-      const list = flat(scoped(r.facts, a.theme, a.project));
+      if (!r) return head + staleBar + (a.err ? err : '<p class="muted">Loading…</p>');
+      if (r.state !== "ok") return head + staleBar + err + coming + '<div class="lv-empty"><h2>' + (r.state === "absent" ? "No approval facts yet." : "The approval facts cannot be read.") + '</h2><p class="muted">' + tx(r.why || "") + "</p><p>Ask for them in a terminal: <code>./zn approve --queue</code></p></div>";
+      const list = queueOf(r.facts, a.theme, a.project);
       const scope = r.facts.scope ? String(r.facts.scope) : "";
       const themeLine = a.theme ? '<p class="lv-err" role="status"><strong>showing theme: ' + tx(a.theme) + '</strong>. <button class="btn sm" data-theme-go="" data-k="th-all">Show every theme</button></p>' : "";
       const sub = "facts read " + pt(num(r.facts.at)) + (r.facts.run ? ", run " + r.facts.run : "") + ". Every board refresh (./zn sync, every landing, ./zn board) or ./zn approve --queue remakes them.";
-      if (!list.length && a.theme && scope) return head + err + themeLine + coming + '<div class="lv-empty"><h2>These approval facts do not cover theme ' + tx(a.theme) + '.</h2><p class="muted">They were made for ' + tx(scope) + ' only, so they say nothing about this theme. Refresh them for everything: <code>./zn approve --queue</code>. ' + tx(sub) + "</p></div>";
-      if (!list.length) return head + err + themeLine + coming + '<div class="lv-empty"><h2>' + (a.theme ? "Nothing waits in theme " + tx(a.theme) + "." : scope ? "Nothing waits in " + tx(scope) + "." : "Nothing waits for your approval.") + '</h2><p class="muted">' + (scope ? "This was a scoped queue; run ./zn approve --queue for everything. " : "") + 'When a ticket newly waits, every board refresh (<code>./zn sync</code>, every landing, <code>./zn board</code>) or <code>./zn approve --queue</code> remakes them and it appears here. ' + tx(sub) + "</p></div>";
-      const idx = Math.max(0, Math.min(list.length - 1, a.idx | 0)), x = list[idx];
-      let outline = "", cur = null, curRaft = null;
+      const emptyExtra = a.hasOwner
+        ? '<p><button type="button" class="btn sm" data-owner-act="idea-open">New idea <kbd>i</kbd></button></p>'
+        : '<p class="owner-notice muted">Read-only session: run <code>./zn app --owner</code> in your terminal to approve, send back, answer questions, or capture ideas.</p>';
+      if (!list.length && a.theme && scope) return head + staleBar + err + themeLine + coming + '<div class="lv-empty"><h2>These approval facts do not cover theme ' + tx(a.theme) + '.</h2><p class="muted">They were made for ' + tx(scope) + ' only, so they say nothing about this theme. Refresh them for everything: <code>./zn approve --queue</code>. ' + tx(sub) + "</p>" + emptyExtra + "</div>";
+      if (!list.length) return head + staleBar + err + themeLine + coming + '<div class="lv-empty"><h2>' + (a.theme ? "Nothing waits in theme " + tx(a.theme) + "." : scope ? "Nothing waits in " + tx(scope) + "." : "Nothing waits for your approval.") + '</h2><p class="muted">' + (scope ? "This was a scoped queue; run ./zn approve --queue for everything. " : "") + 'When a ticket newly waits, every board refresh (<code>./zn sync</code>, every landing, <code>./zn board</code>) or <code>./zn approve --queue</code> remakes them and it appears here. ' + tx(sub) + "</p>" + emptyExtra + "</div>";
+      const idx = Math.max(0, Math.min(list.length - 1, a.idx | 0)), curItem = list[idx];
+      let outline = "", cur = null, curRaft = null, qHeaded = false;
       list.forEach((y, i) => {
+        if (y.kind === "question") {
+          if (!qHeaded) { qHeaded = true; outline += "<h3>Blocking questions</h3>"; }
+          outline += '<button class="ap-o" data-ap-go="' + i + '" data-k="apo-' + i + '"' + (i === idx ? ' aria-current="true"' : "") + ">" + tx(y.question.id + " " + (y.question.title || y.question.id)) + "</button>";
+          return;
+        }
         if (cur !== y.theme) { cur = y.theme; curRaft = null; outline += "<h3>" + tx(y.theme.title) + "</h3>"; }
         if (curRaft !== y.raft) { curRaft = y.raft; outline += "<h4>" + tx(y.raft.single ? "on its own" : y.raft.id) + "</h4>"; }
         outline += '<button class="ap-o" data-ap-go="' + i + '" data-k="apo-' + i + '"' + (i === idx ? ' aria-current="true"' : "") + ">" + tx(y.ticket.id + " " + y.ticket.title) + "</button>";
       });
       const nav = '<div class="ap-nav" role="group" aria-label="Move between tickets"><button class="btn sm" data-k="ap-prev" data-ap="prev"' + (idx === 0 ? " disabled" : "") + '>Previous</button><span class="muted">' + (idx + 1) + " of " + list.length + '. Keys: j or right arrow for next, k or left arrow for previous.</span><button class="btn sm" data-k="ap-next" data-ap="next"' + (idx === list.length - 1 ? " disabled" : "") + ">Next</button></div>";
       const olderNote = num(r.facts.version) < 2 ? '<p class="lv-err" role="status"><strong>made by an older engine: texts are clipped and Acceptance criteria and Test plan are missing; run ./zn approve --queue</strong></p>' : "";
-      return head + err + olderNote + themeLine + coming + (scope ? '<p class="lv-err" role="status"><strong>showing: ' + tx(scope) + ' only</strong>. This queue was made for that scope; run ./zn approve --queue for everything.</p>' : "") + '<p class="muted ap-read">' + tx(sub) + '</p><div class="ap-layout"><nav class="ap-outline" aria-label="Outline of what waits">' + outline + '</nav><div class="ap-main">' + nav + ticketHtml(x, a, r.facts.run) + "</div></div>";
+      const mainBody = curItem.kind === "question" ? questionHtml(curItem.question, a) : ticketHtml(curItem, a, r.facts.run);
+      return head + staleBar + err + olderNote + themeLine + coming + (scope ? '<p class="lv-err" role="status"><strong>showing: ' + tx(scope) + ' only</strong>. This queue was made for that scope; run ./zn approve --queue for everything.</p>' : "") + '<p class="muted ap-read">' + tx(sub) + '</p><div class="ap-layout"><nav class="ap-outline" aria-label="Outline of what waits">' + outline + '</nav><div class="ap-main">' + nav + mainBody + "</div></div>";
     }
     /* ---------------- f0437 step 6, slice 2: the detail view of one unit, read only. A ticket, a raft, a tributary, a done unit, a
        withdrawn id (a stub) or an id the index does not hold. Each source says its own age; nothing here is a request or a button. */
@@ -1099,20 +1197,31 @@
         return '<div class="pg-t"><h1>' + tx(kind === "tributary" ? "Tributary" : kind === "raft" ? "Raft" : "Ticket") + '</h1></div>' + idsLine(ctx) + body + sourcesLine(ctx, a);
       });
     }
-    /* f0481: unique items waiting for the owner across approval facts and theme questions */
+    /* f0481 / f0482: unique items waiting for the owner across approval facts (tickets + unanswered questions) and theme questions */
     function waitingItems(apResp, thResp) {
       const out = [], seen = new Set();
-      if (apResp && apResp.state === "ok" && isObj(apResp.facts) && Array.isArray(apResp.facts.themes)) {
-        for (const th of apResp.facts.themes) {
-          for (const rf of (isObj(th) && Array.isArray(th.rafts)) ? th.rafts : []) {
-            for (const tk of (isObj(rf) && Array.isArray(rf.tickets)) ? rf.tickets : []) {
-              if (!isObj(tk) || typeof tk.id !== "string" || !tk.id) continue;
-              const hash = typeof tk.hash === "string" && tk.hash ? tk.hash : "-";
-              const key = tk.id + ":" + hash;
-              if (seen.has(key)) continue;
-              seen.add(key);
-              out.push({ key, kind: "approval", id: tk.id, title: S(tk.title), why: S(tk.why) || "waiting for approval" });
+      if (apResp && apResp.state === "ok" && isObj(apResp.facts)) {
+        if (Array.isArray(apResp.facts.themes)) {
+          for (const th of apResp.facts.themes) {
+            for (const rf of (isObj(th) && Array.isArray(th.rafts)) ? th.rafts : []) {
+              for (const tk of (isObj(rf) && Array.isArray(rf.tickets)) ? rf.tickets : []) {
+                if (!isObj(tk) || typeof tk.id !== "string" || !tk.id) continue;
+                const hash = typeof tk.hash === "string" && tk.hash ? tk.hash : "-";
+                const key = tk.id + ":" + hash;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                out.push({ key, kind: "approval", id: tk.id, title: S(tk.title), why: S(tk.why) || "waiting for approval" });
+              }
             }
+          }
+        }
+        if (Array.isArray(apResp.facts.questions)) {
+          for (const q of apResp.facts.questions) {
+            if (!isObj(q) || q.answered === true || typeof q.id !== "string" || !q.id) continue;
+            const key = q.id + ":question";
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push({ key, kind: "question", id: q.id, title: S(q.title), why: "waiting on you (questions.md)" });
           }
         }
       }
@@ -1295,10 +1404,41 @@
 
     const detail = { view: detailView, KINDS: DETAIL_KINDS };
     const links = { ctx: linkCtx, idsLine, ageWords };
-    const approvals = { view: approvalsView, flat, scoped, position, keyAction, approveCmd, sendBackCmd, sendBackBlock, strip, STAGES };
+    const approvals = { view: approvalsView, flat, scoped, questions: questionsOf, queue: queueOf, position, keyAction, approveCmd, sendBackCmd, sendBackBlock, strip, STAGES };
     const setup = { view: setupView, warningsHtml: setupWarningsHtml, splitModelAndEffort, bindDisplayModel, checkWarnings: checkSetupWarnings };
     return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup };
   }
+
+  /* ------------------------------------------------------------------ f0482 owner UI contrast rules & CSS */
+  const OWNER_RULES = [
+    { sel: ".ruling-bar", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
+    { sel: ".ruling-bar", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
+    { sel: ".ruling-bar .btn-approve", kind: "text", fg: "var(--on-accent)", bg: "var(--accent-strong)" },
+    { sel: ".ruling-bar .btn-rework", kind: "text", fg: "var(--back)", bg: "var(--back-bg)" },
+    { sel: ".option-card", kind: "text", fg: "var(--text)", bg: "var(--surface-2)" },
+    { sel: ".option-card", kind: "border", fg: "var(--line-ui)", bg: "var(--surface-2)" },
+    { sel: ".option-card.is-picked", kind: "text", fg: "var(--accent)", bg: "var(--tint)" },
+    { sel: ".option-card.is-picked", kind: "border", fg: "var(--tint-line)", bg: "var(--tint)" },
+    { sel: ".q-card", kind: "text", fg: "var(--text)", bg: "var(--surface)" },
+    { sel: ".q-card", kind: "border", fg: "var(--line-ui)", bg: "var(--surface)" },
+    { sel: ".q-card .q-opt-btn", kind: "text", fg: "var(--text)", bg: "var(--surface-2)" },
+    { sel: ".owner-notice", kind: "text", fg: "var(--text-2)", bg: "var(--surface-2)" },
+    { sel: ".ap-card.is-active", kind: "border", fg: "var(--focus)", bg: "var(--surface)" },
+  ];
+  const OWNER_CSS =
+    ".ruling-bar{position:sticky;bottom:0;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 16px;margin-top:16px;background:var(--surface);color:var(--text);border:1px solid var(--line-ui);border-radius:14px;box-shadow:var(--shadow)}" +
+    ".ruling-bar .btn-approve{background:var(--accent-strong);color:var(--on-accent);border:1px solid var(--tint-line)}" +
+    ".ruling-bar .btn-rework{background:var(--back-bg);color:var(--back);border:1px solid var(--back)}" +
+    ".ap-opts{display:grid;gap:8px;margin-top:10px}" +
+    ".option-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:var(--surface-2);color:var(--text);border:1px solid var(--line-ui)}" +
+    ".option-card.is-picked{background:var(--tint);color:var(--accent);border:2px solid var(--tint-line)}" +
+    ".q-card{display:grid;gap:10px;padding:14px 16px;margin:12px 0;border-radius:14px;background:var(--surface);color:var(--text);border:1px solid var(--line-ui)}" +
+    ".q-card .q-opt-btn{background:var(--surface-2);color:var(--text);border:1px solid var(--line-ui)}" +
+    ".q-note-lbl{display:grid;gap:4px;font-size:13px;color:var(--text-2)}" +
+    ".owner-notice{padding:10px 12px;border-radius:10px;background:var(--surface-2);color:var(--text-2);border:1px solid var(--line-ui)}" +
+    ".owner-rework{padding:12px 14px;margin:10px 0;border-radius:12px;background:var(--surface-2);border:1px solid var(--line-ui)}" +
+    ".owner-rw-acts{display:flex;gap:8px;align-items:center;margin-top:6px}" +
+    ".ap-card.is-active{border:2px solid var(--focus)}";
 
   /* ------------------------------------------------------------------ wiring into the page */
   const CSS = "#srcbadge{position:fixed;right:14px;bottom:14px;z-index:60;display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 13px;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--surface);color:var(--text-2);box-shadow:var(--shadow);pointer-events:none}" +
@@ -1338,10 +1478,10 @@
     function captureTokenFromHash() {
       if (!LIVE.on || !g.location) return false;
       const h = String(g.location.hash || "");
-      const m = /#t=([0-9a-fA-F]+)/.exec(h);
+      const m = /(?:#|&)t=([0-9a-fA-F]+)/.exec(h);
       if (!m) return false;
       ownerToken = m[1];
-      const stripped = h.replace(/#t=[0-9a-fA-F]+/, "");
+      const stripped = h.replace(/(?:#|&)t=[0-9a-fA-F]+/, "");
       const nextHash = stripped && stripped !== "#" ? stripped : "#/setup";
       if (g.history && typeof g.history.replaceState === "function") {
         const base = String(g.location.href || g.location.pathname || "").split("#")[0];
@@ -1356,7 +1496,7 @@
       let b = doc.getElementById("srcbadge");
       if (!b) {
         b = doc.createElement("div"); b.id = "srcbadge"; b.setAttribute("role", "status"); doc.body.appendChild(b);
-        const css = doc.createElement("style"); css.textContent = CSS; doc.body.appendChild(css);
+        const css = doc.createElement("style"); css.textContent = CSS + OWNER_CSS; (doc.head || doc.body).appendChild(css);
       }
       return b;
     }
@@ -1423,18 +1563,211 @@
     };
 
 
-    /* ---- f0437 step 4: Approvals. The view is replaced only over http; from file: the mockup's simulation stays. */
+    /* ---- f0437 step 4 & f0482: Approvals & Owner actions. The view is replaced only over http; from file: the mockup's simulation stays. */
     const origRenderView = g.renderView, AP = LIVE.ap, A = R.approvals, UN = LIVE.un, DT = R.detail;
     const msgs = {};
+    const qDrafts = {}, qNotes = {};
+    const OWNER_POSTS = { "/api/approve": true, "/api/answer": true, "/api/rework": true, "/api/ideas": true };
+    const IDEA = { kind: "feature", project: "", title: "", desc: "", err: "", busy: false };
+    AP.guessIdx = 0; AP.reworkOpen = false; AP.reworkGuess = ""; AP.actErr = ""; AP.actOk = ""; AP.actBusy = false; AP.staleNotice = false;
     const TH = LIVE.th, T = R.themes;
-    const apList = () => (AP.resp && AP.resp.state === "ok" ? A.flat(A.scoped(AP.resp.facts, AP.theme, AP.project)) : []);
+    const apList = () => (AP.resp && AP.resp.state === "ok" ? A.queue(AP.resp.facts, AP.theme, AP.project) : []);
     const apCurrent = () => { const l = apList(); return l[Math.max(0, Math.min(l.length - 1, AP.idx | 0))]; };
+    const itemIdOf = y => (!y ? "" : y.kind === "question" ? y.question.id : y.ticket.id);
+    const qKeyOf = q => q.id + ":" + (q.sha256 || "");
     const isDetail = () => st.view === "tickets" && !!st.route && DT.KINDS.indexOf(st.route.kind) >= 0;
     /* the page keeps the reader's place in its own memory: the scroll position of each route, by its address */
     const scrolls = {};
     const SCROLL_KEYS = 300; // routes remembered; past it the memory starts again (a reader's place is a convenience)
     const hashKey = () => String(g.location.hash || "").replace(/^#\/?/, "");
-    /* a route id: `#/approvals/<id>` takes the walk to that ticket. A ticket outside the theme filter clears the filter and says so; one
+    function projectsList() {
+      const f = AP.resp && AP.resp.state === "ok" && AP.resp.facts;
+      if (f && Array.isArray(f.projects) && f.projects.length) return f.projects.filter(p => typeof p === "string" && p);
+      const tf = TH.resp && TH.resp.state === "ok" && TH.resp.facts;
+      if (tf && Array.isArray(tf.themes)) {
+        const set = new Set();
+        for (const t of tf.themes) if (t && typeof t.project === "string" && t.project) set.add(t.project);
+        if (set.size) return [...set];
+      }
+      return [];
+    }
+    function closeIdeaModal() {
+      const m = doc.getElementById("modal");
+      if (m) { m.hidden = true; m.innerHTML = ""; }
+    }
+    function paintIdeaModal() {
+      if (!ownerToken) { closeIdeaModal(); return; }
+      const m = doc.getElementById("modal");
+      if (!m) return;
+      const projs = projectsList();
+      if (!IDEA.project && projs.length) IDEA.project = projs[0];
+      const kindOpts = [["feature", "Feature"], ["defect", "Defect"], ["chore", "Chore"]].map(k => '<option value="' + k[0] + '"' + (IDEA.kind === k[0] ? " selected" : "") + ">" + k[1] + "</option>").join("");
+      const projOpts = (projs.length ? projs : [""]).map(p => '<option value="' + esc(p) + '"' + (IDEA.project === p ? " selected" : "") + ">" + esc(p || "(default)") + "</option>").join("");
+      const errHtml = IDEA.err ? '<div class="lv-err" role="alert">' + esc(IDEA.err) + "</div>" : "";
+      m.hidden = false;
+      m.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="idea-h">' +
+        '<h2 id="idea-h">New idea</h2>' + errHtml +
+        '<div class="ap-sb">' +
+        '<label for="idea-kind">Kind</label><select id="idea-kind">' + kindOpts + "</select>" +
+        '<label for="idea-project">Project</label><select id="idea-project">' + projOpts + "</select>" +
+        '<label for="idea-title">Title</label><input type="text" id="idea-title" value="' + esc(IDEA.title) + '">' +
+        '<label for="idea-desc">Description</label><textarea id="idea-desc" rows="4">' + esc(IDEA.desc) + "</textarea>" +
+        "</div>" +
+        '<div class="mactions"><button type="button" class="btn ghost" data-owner-act="idea-close">Cancel</button>' +
+        '<button type="button" class="btn primary" data-owner-act="idea-submit"' + (IDEA.busy ? " disabled" : "") + ">Create issue</button></div></div>";
+    }
+    function downgradeOwner() {
+      ownerToken = "";
+      AP.staleNotice = true;
+      AP.reworkOpen = false;
+      AP.reworkGuess = "";
+      AP.actErr = "";
+      AP.actOk = "";
+      AP.actBusy = false;
+      IDEA.busy = false;
+      closeIdeaModal();
+      repaint();
+      updateBadge();
+    }
+    function ownerPost(url, payload) {
+      if (!LIVE.on || !ownerToken || !Object.prototype.hasOwnProperty.call(OWNER_POSTS, url)) {
+        return Promise.resolve({ ok: false, status: 401, body: { error: "owner session required" } });
+      }
+      return g.fetch(url, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "X-Zn-Token": ownerToken },
+        body: JSON.stringify(payload),
+      }).then(r => r.text().then(text => {
+        let body = null;
+        try { body = text ? JSON.parse(text) : null; } catch (e) { body = { error: text }; }
+        return { ok: r.ok, status: r.status, body };
+      }));
+    }
+    function submitApprove() {
+      const cur = apCurrent();
+      if (!ownerToken || AP.actBusy || !cur || cur.kind !== "ticket") return;
+      const tk = cur.ticket;
+      AP.actBusy = true; AP.actErr = ""; AP.actOk = "";
+      paintApprovals();
+      ownerPost("/api/approve", { id: tk.id, hash: tk.hash, run: (AP.resp && AP.resp.facts && AP.resp.facts.run) || "" }).then(res => {
+        AP.actBusy = false;
+        if (res.status === 401) { downgradeOwner(); return; }
+        if (!res.ok) {
+          AP.actErr = (res.body && res.body.error) || ("Approve failed (HTTP " + res.status + ")");
+          paintApprovals();
+          if (res.status === 409) refreshApprovals();
+          return;
+        }
+        AP.actOk = "Approved " + tk.id + ".";
+        AP.reworkOpen = false; AP.reworkGuess = "";
+        paintApprovals();
+        refreshApprovals();
+      }).catch(e => {
+        AP.actBusy = false;
+        AP.actErr = e && e.message ? e.message : String(e);
+        paintApprovals();
+      });
+    }
+    function submitRework() {
+      const cur = apCurrent();
+      if (!ownerToken || AP.actBusy || !cur || cur.kind !== "ticket") return;
+      const tk = cur.ticket;
+      const msgEl = doc.getElementById("ap-msg");
+      const stageEl = doc.getElementById("ap-stage");
+      const reason = (msgEl && typeof msgEl.value === "string" && msgEl.value !== "") ? msgEl.value : (AP.msg || msgs[tk.id] || "");
+      const stage = (stageEl && typeof stageEl.value === "string" && A.STAGES.indexOf(stageEl.value) >= 0) ? stageEl.value : AP.stage;
+      msgs[tk.id] = reason; AP.msg = reason; AP.stage = stage;
+      const body = { id: tk.id, stage, reason, hash: tk.hash };
+      if (AP.reworkGuess) body.guess = AP.reworkGuess;
+      AP.actBusy = true; AP.actErr = ""; AP.actOk = "";
+      paintApprovals();
+      ownerPost("/api/rework", body).then(res => {
+        AP.actBusy = false;
+        if (res.status === 401) { downgradeOwner(); return; }
+        if (!res.ok) {
+          AP.actErr = (res.body && res.body.error) || ("Send back failed (HTTP " + res.status + ")");
+          paintApprovals();
+          if (res.status === 409) refreshApprovals();
+          return;
+        }
+        msgs[tk.id] = ""; AP.msg = ""; AP.reworkOpen = false; AP.reworkGuess = "";
+        AP.actOk = "Sent " + tk.id + " back to " + stage + ".";
+        paintApprovals();
+        refreshApprovals();
+      }).catch(e => {
+        AP.actBusy = false;
+        AP.actErr = e && e.message ? e.message : String(e);
+        paintApprovals();
+      });
+    }
+    function submitAnswer() {
+      const cur = apCurrent();
+      if (!ownerToken || AP.actBusy || !cur || cur.kind !== "question") return;
+      const q = cur.question;
+      const qk = qKeyOf(q);
+      const draft = qDrafts[qk] || {};
+      const notes = qNotes[qk] || {};
+      const answers = [];
+      for (const sec of Array.isArray(q.sections) ? q.sections : []) {
+        const key = String(sec.key || "");
+        const choice = String(draft[key] || "");
+        const note = String(notes[key] || "");
+        if (choice || note) {
+          const item = { key, choice };
+          if (note) item.note = note;
+          answers.push(item);
+        }
+      }
+      AP.actBusy = true; AP.actErr = ""; AP.actOk = "";
+      paintApprovals();
+      ownerPost("/api/answer", { id: q.id, hash: q.sha256, source: q.source || "", answers }).then(res => {
+        AP.actBusy = false;
+        if (res.status === 401) { downgradeOwner(); return; }
+        if (!res.ok) {
+          AP.actErr = (res.body && res.body.error) || ("Answer failed (HTTP " + res.status + ")");
+          paintApprovals();
+          if (res.status === 409) refreshApprovals();
+          return;
+        }
+        AP.actOk = "Answered " + q.id + ".";
+        paintApprovals();
+        refreshApprovals();
+      }).catch(e => {
+        AP.actBusy = false;
+        AP.actErr = e && e.message ? e.message : String(e);
+        paintApprovals();
+      });
+    }
+    function submitIdea() {
+      if (!ownerToken || IDEA.busy) return;
+      const kEl = doc.getElementById("idea-kind"), pEl = doc.getElementById("idea-project"), tEl = doc.getElementById("idea-title"), dEl = doc.getElementById("idea-desc");
+      if (kEl && kEl.value) IDEA.kind = kEl.value;
+      if (pEl && pEl.value) IDEA.project = pEl.value;
+      if (tEl && typeof tEl.value === "string") IDEA.title = tEl.value;
+      if (dEl && typeof dEl.value === "string") IDEA.desc = dEl.value;
+      IDEA.busy = true; IDEA.err = "";
+      paintIdeaModal();
+      ownerPost("/api/ideas", { kind: IDEA.kind, project: IDEA.project, title: IDEA.title, desc: IDEA.desc }).then(res => {
+        IDEA.busy = false;
+        if (res.status === 401) { downgradeOwner(); return; }
+        if (!res.ok) {
+          IDEA.err = (res.body && res.body.error) || ("Create idea failed (HTTP " + res.status + ")");
+          paintIdeaModal();
+          return;
+        }
+        IDEA.title = ""; IDEA.desc = ""; IDEA.err = "";
+        closeIdeaModal();
+        AP.actOk = "Created " + ((res.body && res.body.id) || "issue") + ".";
+        paintApprovals();
+        refreshThemes();
+      }).catch(e => {
+        IDEA.busy = false;
+        IDEA.err = e && e.message ? e.message : String(e);
+        paintIdeaModal();
+      });
+    }
+    /* a route id: `#/approvals/<id>` takes the walk to that ticket or question. A ticket outside the theme filter clears the filter and says so; one
        that no longer waits says so (never the first ticket, silently). Applied once per address: stepping keeps the address in step. */
     function syncWalkRoute() {
       const key = g.location.hash || "";
@@ -1442,9 +1775,9 @@
       AP.appliedHash = key;
       const r = st.route || {};
       if (r.view !== "approvals" || !r.id) return;
-      const at = apList().findIndex(y => y.ticket.id === r.id);
+      const at = apList().findIndex(y => itemIdOf(y) === r.id);
       if (at >= 0) { AP.idx = at; AP.note = null; return; }
-      const full = A.flat(AP.resp.facts), inFull = full.findIndex(y => y.ticket.id === r.id);
+      const full = A.queue(AP.resp.facts, null, null), inFull = full.findIndex(y => itemIdOf(y) === r.id);
       if (inFull >= 0) { const was = AP.theme; AP.theme = null; AP.project = null; AP.idx = inFull; AP.note = was ? { kind: "cleared", id: r.id, theme: was } : null; return; }
       AP.note = { kind: "gone", id: r.id };
     }
@@ -1453,13 +1786,24 @@
       ensurePage("approvals-live");
       syncWalkRoute();
       const x = apCurrent();
-      AP.msg = x ? (msgs[x.ticket.id] || "") : "";
+      AP.msg = (x && x.kind === "ticket") ? (msgs[x.ticket.id] || "") : "";
+      const qk = (x && x.kind === "question") ? qKeyOf(x.question) : "";
       const v = $("#view"), sc = v.scrollTop;
-      withFocus(() => { $("#pg-h").innerHTML = ""; $("#pg-body").innerHTML = '<div class="ap-root">' + A.view({ resp: AP.resp, err: AP.err, idx: AP.idx, stage: AP.stage, msg: AP.msg, theme: AP.theme, project: AP.project, themes: TH.resp, units: UN, note: AP.note, now: Date.now() }) + "</div>"; });
+      withFocus(() => {
+        $("#pg-h").innerHTML = "";
+        $("#pg-body").innerHTML = '<div class="ap-root">' + A.view({
+          resp: AP.resp, err: AP.err, idx: AP.idx, stage: AP.stage, msg: AP.msg,
+          theme: AP.theme, project: AP.project, themes: TH.resp, units: UN, note: AP.note, now: Date.now(),
+          hasOwner: !!ownerToken, staleNotice: AP.staleNotice, guessIdx: AP.guessIdx,
+          reworkOpen: AP.reworkOpen, reworkGuess: AP.reworkGuess,
+          actErr: AP.actErr, actOk: AP.actOk, actBusy: AP.actBusy,
+          qDraft: qk ? qDrafts[qk] : null, qNotes: qk ? qNotes[qk] : null,
+        }) + "</div>";
+      });
       v.scrollTop = sc;
       /* the address names the ticket on show (no new history entry), so that Back from a link lands on this ticket */
       if (x && g.history && typeof g.history.replaceState === "function") {
-        const want = "#/approvals/" + encodeURIComponent(x.ticket.id);
+        const want = "#/approvals/" + encodeURIComponent(itemIdOf(x));
         if (g.location.hash !== want) g.history.replaceState(null, "", want);
         AP.appliedHash = want;
       }
@@ -1640,7 +1984,7 @@
       const was = apCurrent();
       getFacts("/api/approvals", AP).then(changed => {
         AP.busy = false;
-        if (was) { const at = apList().findIndex(y => y.ticket.id === was.ticket.id); if (at >= 0) AP.idx = at; }
+        if (was) { const at = apList().findIndex(y => itemIdOf(y) === itemIdOf(was)); if (at >= 0) AP.idx = at; }
         if (changed) repaint();
         updateNotifications();
         updateBadge();
@@ -1686,8 +2030,15 @@
       if (setIdx >= 0) NAV[setIdx] = ["setup", "gear", "Setup"];
       else NAV.push(["setup", "gear", "Setup"]);
     }
-    function move(to) { const n = apList().length; if (!n) return; AP.idx = Math.max(0, Math.min(n - 1, to)); AP.note = null; paintApprovals(); const v = $("#view"); if (v) v.scrollTop = 0; }
-    const sbBox = x => { const box = doc.getElementById("ap-sbcmd"); if (box) box.innerHTML = A.sendBackBlock({ stage: AP.stage, msg: AP.msg }, x.ticket, AP.resp.facts.run); };
+    function move(to) {
+      const n = apList().length;
+      if (!n) return;
+      AP.idx = Math.max(0, Math.min(n - 1, to));
+      AP.note = null; AP.guessIdx = 0; AP.reworkOpen = false; AP.reworkGuess = ""; AP.actErr = ""; AP.actOk = "";
+      paintApprovals();
+      const v = $("#view"); if (v) v.scrollTop = 0;
+    }
+    const sbBox = x => { if (!x || x.kind !== "ticket") return; const box = doc.getElementById("ap-sbcmd"); if (box) box.innerHTML = A.sendBackBlock({ stage: AP.stage, msg: AP.msg }, x.ticket, AP.resp.facts.run); };
     doc.addEventListener("click", e => {
       if (!LIVE.on || !e.target || !e.target.closest) return;
       const ban = e.target.closest("[data-banners]");
@@ -1707,6 +2058,41 @@
           dismissed = true;
           LIVE.banners = bannerState();
           updateBadge();
+        }
+        return;
+      }
+      const oact = e.target.closest("[data-owner-act]");
+      if (oact) {
+        const act = oact.dataset && oact.dataset.ownerAct;
+        if (act === "idea-close") { closeIdeaModal(); return; }
+        if (act === "rework-close") { AP.reworkOpen = false; AP.reworkGuess = ""; paintApprovals(); return; }
+        if (!ownerToken) return;
+        if (act === "approve") { submitApprove(); return; }
+        if (act === "rework-open") { AP.reworkOpen = !AP.reworkOpen; AP.actErr = ""; paintApprovals(); return; }
+        if (act === "rework-submit") { submitRework(); return; }
+        if (act === "answer-submit") { submitAnswer(); return; }
+        if (act === "idea-open") { IDEA.err = ""; paintIdeaModal(); return; }
+        if (act === "idea-submit") { submitIdea(); return; }
+        return;
+      }
+      const gch = e.target.closest("[data-g-choice]");
+      if (gch && ownerToken) {
+        AP.reworkOpen = true;
+        AP.reworkGuess = (gch.dataset && gch.dataset.gId) || "";
+        AP.actErr = "";
+        paintApprovals();
+        return;
+      }
+      const qch = e.target.closest("[data-q-choice]");
+      if (qch && ownerToken) {
+        const cur = apCurrent();
+        if (cur && cur.kind === "question") {
+          const qk = qKeyOf(cur.question);
+          qDrafts[qk] = qDrafts[qk] || {};
+          const key = (qch.dataset && qch.dataset.qKey) || "";
+          const choice = (qch.dataset && qch.dataset.qChoice) || "";
+          if (key) qDrafts[qk][key] = choice;
+          paintApprovals();
         }
         return;
       }
@@ -1764,11 +2150,28 @@
           return;
         }
       }
+      if (e.target) {
+        if (e.target.id === "idea-title") { IDEA.title = e.target.value; return; }
+        if (e.target.id === "idea-desc") { IDEA.desc = e.target.value; return; }
+        if (e.target.dataset && e.target.dataset.qNote) {
+          const cur = apCurrent();
+          if (cur && cur.kind === "question") {
+            const qk = qKeyOf(cur.question);
+            qNotes[qk] = qNotes[qk] || {};
+            qNotes[qk][e.target.dataset.qNote] = e.target.value;
+          }
+          return;
+        }
+      }
       const x = apCurrent();
-      if (!x || !e.target || e.target.id !== "ap-msg") return;
+      if (!x || x.kind !== "ticket" || !e.target || e.target.id !== "ap-msg") return;
       msgs[x.ticket.id] = e.target.value; AP.msg = e.target.value; sbBox(x);
     });
     doc.addEventListener("change", e => {
+      if (e.target) {
+        if (e.target.id === "idea-kind") { IDEA.kind = e.target.value; return; }
+        if (e.target.id === "idea-project") { IDEA.project = e.target.value; return; }
+      }
       if (st.view === "setup" && SU.draft && e.target) {
         if (e.target.name === "su-mode") { SU.draft.mode = e.target.value; paintSetup(); return; }
         if (e.target.id === "su-gitignore") { SU.draft.gitignore = !!e.target.checked; return; }
@@ -1788,15 +2191,37 @@
         }
       }
       const x = apCurrent();
-      if (!x || !e.target || e.target.id !== "ap-stage" || A.STAGES.indexOf(e.target.value) < 0) return;
+      if (!x || x.kind !== "ticket" || !e.target || e.target.id !== "ap-stage" || A.STAGES.indexOf(e.target.value) < 0) return;
       AP.stage = e.target.value; sbBox(x);
     });
     doc.addEventListener("keydown", e => {
-      if (!LIVE.on || st.view !== "approvals") return;
+      if (!LIVE.on) return;
       const w = doc.getElementById("modal");
-      if (w && w.hidden === false) return;
+      if (w && w.hidden === false) {
+        if (e.key === "Escape") { e.preventDefault(); closeIdeaModal(); }
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tg = e.target && e.target.tagName ? String(e.target.tagName).toUpperCase() : "";
+      if (tg === "INPUT" || tg === "TEXTAREA" || tg === "SELECT" || (e.target && e.target.isContentEditable)) return;
+      if (ownerToken && e.key === "i") { e.preventDefault(); IDEA.err = ""; paintIdeaModal(); return; }
+      if (st.view !== "approvals") return;
       const act = A.keyAction(e);
-      if (act) { e.preventDefault(); move(AP.idx + (act === "next" ? 1 : -1)); }
+      if (act) { e.preventDefault(); move(AP.idx + (act === "next" ? 1 : -1)); return; }
+      const cur = apCurrent();
+      if (cur && cur.kind === "ticket" && (e.key === "n" || e.key === "N")) {
+        const gl = Array.isArray(cur.ticket.guesses) ? cur.ticket.guesses : [];
+        if (gl.length > 0) {
+          e.preventDefault();
+          AP.guessIdx = Math.max(0, Math.min(gl.length - 1, (AP.guessIdx | 0) + (e.key === "n" ? 1 : -1)));
+          paintApprovals();
+        }
+        return;
+      }
+      if (!ownerToken) return;
+      if (e.key === "a" && cur && cur.kind === "ticket") { e.preventDefault(); submitApprove(); return; }
+      if (e.key === "r" && cur && cur.kind === "ticket") { e.preventDefault(); AP.reworkOpen = !AP.reworkOpen; AP.actErr = ""; paintApprovals(); return; }
+      if (e.key === "q" && cur && cur.kind === "question") { e.preventDefault(); submitAnswer(); return; }
     });
     /* the reader's place: the scroll position of the route on show is remembered as it moves, and given back when Back returns to the
        route (the page's own router resets it to the top, and its listener ran first). Kept in page memory only. */
@@ -1858,6 +2283,6 @@
     return { missing: [] };
   }
 
-  root.LiveApp = { make, install, MD_RULES, MD_CSS };
+  root.LiveApp = { make, install, MD_RULES, MD_CSS, OWNER_RULES, OWNER_CSS };
   root.LiveApp.result = install(root);
 })(globalThis);

@@ -133,10 +133,11 @@ function publish.allowed(path: string, roots: { string }, counter: string?): boo
 	if string.find(rel, "/", 1, true) then
 		return false
 	end
-	-- an issue's spend.md, approval.md and rework.md and an item's provenance.md are published; a raft's summary stays on its branch
+	-- an issue's spend.md, approval.md and rework.md and an item's provenance.md and questions.md are published; a raft's summary stays on its branch
 	return rel == `{id}.md`
 		or rel == "check.sh"
 		or rel == "provenance.md"
+		or rel == "questions.md"
 		or (isIssue(id) and (rel == "spend.md" or rel == "approval.md" or rel == sendback.FILE))
 end
 
@@ -162,6 +163,32 @@ local function withoutStatus(text: string): string?
 		return nil
 	end
 	return head .. kept .. rest
+end
+
+-- Why a published edit to an open item's `questions.md` refuses, or nil: no carriage returns, and every existing `## `
+-- heading line must remain present in `content` so questions are never dropped when recording answers.
+function publish.questionsEdit(existing: string?, content: string): string?
+	if string.find(content, "\r", 1, true) then
+		return "carriage returns are not allowed in questions.md"
+	end
+	if existing and existing ~= "" then
+		local normOld = (string.gsub(string.gsub(existing, "\r\n", "\n"), "\r", "\n"))
+		local haveHead: { [string]: boolean } = {}
+		for line in string.gmatch(content .. "\n", "(.-)\n") do
+			if string.sub(line, 1, 3) == "## " then
+				haveHead[trim(line)] = true
+			end
+		end
+		for line in string.gmatch(normOld .. "\n", "(.-)\n") do
+			if string.sub(line, 1, 3) == "## " then
+				local h = trim(line)
+				if not haveHead[h] then
+					return `questions.md must preserve existing heading "{h}"`
+				end
+			end
+		end
+	end
+	return nil
 end
 
 -- Why a published edit of an existing item document `existing` into `content` refuses, or nil. A closed document is
@@ -954,6 +981,31 @@ function publish.commit(
 			end
 			if string.find(c.content, "\r", 1, true) then
 				return fail(`{c.path}: carriage returns are not allowed in a published change`)
+			end
+			if string.sub(c.path, -13) == "/questions.md" then
+				local qid, qrel = publish.itemPath(c.path)
+				if not qid or qrel ~= "questions.md" then
+					return fail(`{c.path}: not an item's questions.md`)
+				end
+				if string.find(c.path, "/done/", 1, true) then
+					return fail(`{c.path}: a done item's questions.md is never published`)
+				end
+				local qdir = itemDir(c.path, qrel)
+				local docPath = `{qdir}/{qid}.md`
+				local docExisting = buildRead(docPath)
+				if not docExisting then
+					return fail(`{c.path}: no {qid}.md beside it on origin/main`)
+				end
+				if closing.closedDoc(docExisting) then
+					return fail(
+						`{c.path}: {qid} is closed on origin/main: a closed item's questions.md is never published`
+					)
+				end
+				local qWhy = publish.questionsEdit(existing, c.content)
+				if qWhy then
+					return fail(`{c.path}: {qWhy}`)
+				end
+				continue
 			end
 			if string.sub(c.path, -14) == "/provenance.md" then
 				-- moves (c.from) already continued: a ready/stop carries the file byte for byte

@@ -476,7 +476,7 @@ end
 local TERMINAL_WRAPPERS: { [string]: boolean } =
 	{ script = true, expect = true, unbuffer = true, socat = true }
 
--- options of `zn approve|rework` that take a value (the value is data: a `--note` may say `--apply`)
+-- options of `zn approve|rework|app|new` that take a value (the value is data: a `--note` may say `--apply`)
 local VALUED_OPTS: { [string]: boolean } = {
 	["--ruling"] = true,
 	["--walk"] = true,
@@ -486,9 +486,41 @@ local VALUED_OPTS: { [string]: boolean } = {
 	["--lesson"] = true,
 	["--ask"] = true,
 	["--into"] = true,
+	["--hash"] = true,
+	["--run"] = true,
+	["--source"] = true,
+	["--page"] = true,
+	["--port"] = true,
+	["--dir"] = true,
+	["--repo"] = true,
+	["--title"] = true,
+	["--project"] = true,
+	["--desc"] = true,
 }
 
+local function hasOwnerFlag(rest: { string }): boolean
+	local skip = false
+	for _, w in rest do
+		if skip then
+			skip = false
+		else
+			if w == "--owner" or w == "-owner" then
+				return true
+			end
+			local val = string.match(w, "^%-%-?owner=(.+)$")
+			if val ~= nil and string.lower(val) ~= "false" and tonumber(val) ~= 0 then
+				return true
+			end
+			skip = VALUED_OPTS[w] == true
+		end
+	end
+	return false
+end
+
 local function terminalForm(sub: string, rest: { string }): boolean
+	if sub == "app" then
+		return hasOwnerFlag(rest)
+	end
 	local has: { [string]: boolean } = {}
 	local skip = false
 	for _, w in rest do
@@ -499,24 +531,35 @@ local function terminalForm(sub: string, rest: { string }): boolean
 			skip = VALUED_OPTS[w] == true
 		end
 	end
+	if sub == "new" then
+		return has["--owner-idea"] == true
+	end
 	if sub == "rework" then
+		if has["--owner-apply"] then
+			return true
+		end
 		return not (has["--lessons"] or has["--help"])
 	end
-	if has["--apply"] or has["--publish"] then
+	if has["--apply"] or has["--publish"] or has["--owner-apply"] or has["--owner-answer"] then
 		return true
 	end
 	return not (has["--check"] or has["--queue"] or has["--ruling"] or has["--help"])
 end
 
--- `approve` or `rework` when `word` is one and the words after it make a terminal form
+-- `approve`, `rework`, `app` (with `--owner`), or `new` (with `--owner-idea`) when the words make a terminal-only form
 local function formAfter(rest: { string }): string?
 	local at = 1
 	if rest[at] == "--" then
 		at += 1
 	end
 	local sub = rest[at]
+	if sub == "live" then
+		at += 1
+		sub = rest[at]
+	end
 	if
-		(sub == "approve" or sub == "rework") and terminalForm(sub, table.move(rest, at + 1, #rest, 1, {}))
+		(sub == "approve" or sub == "rework" or sub == "app" or sub == "new")
+		and terminalForm(sub, table.move(rest, at + 1, #rest, 1, {}))
 	then
 		return sub
 	end
@@ -527,8 +570,8 @@ local function isEngine(target: string): boolean
 	return string.match(target, "engine/main$") ~= nil or string.match(target, "engine/main%.luau$") ~= nil
 end
 
--- The sub-command of the first `zn|engine/main approve|rework` in `text` that is a terminal form (a flat scan of one
--- line's words, for `script`, `expect` and `unbuffer`, whose arguments or script hold the command).
+-- The sub-command of the first `zn|znlive|engine/main approve|rework|app|new` in `text` that is a terminal form (a flat
+-- scan of one line's words, for `script`, `expect` and `unbuffer`, whose arguments or script hold the command).
 local function scanTerminalForm(text: string): string?
 	for line in string.gmatch(text, "[^\n]+") do
 		local tokens: { string } = {}
@@ -536,7 +579,13 @@ local function scanTerminalForm(text: string): string?
 			table.insert(tokens, (string.gsub(string.gsub(tok, "^['\"(]+", ""), "['\");]+$", "")))
 		end
 		for i, tok in tokens do
-			if tok == "zn" or string.match(tok, "/zn$") or isEngine(tok) then
+			if
+				tok == "zn"
+				or string.match(tok, "/zn$")
+				or tok == "znlive"
+				or string.match(tok, "/znlive$")
+				or isEngine(tok)
+			then
 				local rest = table.move(tokens, i + 1, #tokens, 1, {})
 				local found = formAfter(rest)
 				if found then
@@ -564,6 +613,8 @@ function formOfWords(words: { string }, depth: number): string?
 			local dash = table.find(args, "--")
 			return if dash then formOfWords(table.move(args, dash + 1, #args, 1, {}), depth + 1) else nil
 		end
+		return formAfter(args)
+	elseif name == "znlive" then
 		return formAfter(args)
 	elseif name == "lune" then
 		local k = 1
@@ -607,6 +658,8 @@ local function scrubsMarkers(command: string): boolean
 			mentions = mentions
 				or bare == "zn"
 				or string.match(bare, "/zn$") ~= nil
+				or bare == "znlive"
+				or string.match(bare, "/znlive$") ~= nil
 				or string.find(bare, "engine/main", 1, true) ~= nil
 		end
 		if clears and marker and mentions then
@@ -619,6 +672,12 @@ end
 local function terminalSay(sub: string): string
 	if sub == "rework" then
 		return "`./zn rework` changes a ticket on the owner's ruling and runs only from the person's own terminal. An agent may run `./zn rework <id> --lessons`."
+	end
+	if sub == "app" then
+		return "`./zn app --owner` mints an owner approval token: only the person records an approval, in their own terminal. An agent may run plain `./zn app` (read-only)."
+	end
+	if sub == "new" then
+		return "`./zn new --owner-idea` is the owner web-app capture form: only the person records an approval or owner web action. An agent captures issues in a worktree with plain `./zn new issue`."
 	end
 	return "`./zn approve` in this form records an approval or starts a walkthrough, and only the person does that, in a terminal, even through `script`, `expect`, `unbuffer` or a here-string that feeds `y`. An agent may run `./zn approve <id> --check`, `./zn approve <scope> --queue` and `./zn approve --ruling <run> <id> approve|change ...`, then asks the person to run `./zn approve --apply <run>`."
 end

@@ -74,6 +74,7 @@ func serve(o *optsState, opts Options) int {
 			}
 		}
 	}
+	envRoot := os.Getenv("ZN_LIVE_ROOT")
 	// the daemon belongs to nobody who started it: it works from "/" (a deleted folder cannot hurt it), and its socket
 	// folder is the one the starter named, else the default rule's
 	if err := os.Chdir("/"); err != nil {
@@ -119,16 +120,19 @@ func serve(o *optsState, opts Options) int {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	root := ""
+	canonicalRepo := ""
 	if !named {
 		root = filepath.Dir(filepath.Dir(real)) // the default state folder is <root>/.cache/live
+		canonicalRepo = root
+	} else {
+		canonicalRepo = o.repo
+		if canonicalRepo == "" {
+			canonicalRepo = envRoot
+		}
 	}
-	setupRoot := root
-	if setupRoot == "" {
-		setupRoot = os.Getenv("ZN_LIVE_ROOT")
-	}
-	app := &appd{ctx: ctx, core: core, dir: real, root: root, setupRoot: setupRoot, appRoot: opts.AppRoot, stderr: stderr}
+	app := &appd{ctx: ctx, core: core, dir: real, root: root, canonicalRepo: canonicalRepo, named: named, setupRoot: canonicalRepo, appRoot: opts.AppRoot, stderr: stderr}
 	srv := &wire.Server{Core: core, Dir: real, Build: build, SockPath: sock, PID: os.Getpid(), Started: time.Now(),
-		Repaired: st.Repaired, Skipped: st.Skipped, Shutdown: stop, App: app.ensure, OwnerToken: app.ownerToken, ExtraOpen: app.open}
+		Repaired: st.Repaired, Skipped: st.Skipped, Shutdown: stop, App: app.ensure, AppReq: app.handleApp, OwnerToken: app.ownerToken, ExtraOpen: app.open}
 	if o.http {
 		if _, err := app.ensure(o.port, o.page); err != nil {
 			ln.Close()

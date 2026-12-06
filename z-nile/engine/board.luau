@@ -12,6 +12,7 @@ local livecall = require("./livecall")
 local liveview = require("./liveview")
 local process = require("@lune/process")
 local projects = require("./projects")
+local questionsLib = require("./questions")
 local serde = require("@lune/serde")
 local stack = require("./stack")
 local stats = require("./stats")
@@ -740,6 +741,28 @@ function board.readFacts(dir: string): Facts
 		end
 	end
 	facts.noPass = watchcmd.noPassLine(dir)
+	local function hasUnansweredFile(qPath: string): boolean
+		if not fs.isFile(qPath) then
+			return false
+		end
+		local ok, raw = pcall(fs.readFile, qPath)
+		return not ok or questionsLib.isUnanswered(raw :: string)
+	end
+	local function hasUnansweredDispatch(d: string): boolean
+		if hasUnansweredFile(`{d}/questions.md`) then
+			return true
+		end
+		if not fs.isDir(d) then
+			return false
+		end
+		for _, sub in fs.readDir(d) do
+			local subDir = `{d}/{sub}`
+			if fs.isDir(subDir) and hasUnansweredFile(`{subDir}/questions.md`) then
+				return true
+			end
+		end
+		return false
+	end
 	local home = `{dir}/.cache/dispatch`
 	if fs.isDir(home) then
 		for _, name in fs.readDir(home) do
@@ -752,7 +775,7 @@ function board.readFacts(dir: string): Facts
 						step = if type(st.step) == "string" then st.step else "",
 						outcome = if type(st.outcome) == "string" then st.outcome else "",
 						model = if type(st.model) == "string" then st.model else "",
-						questions = fs.isFile(`{home}/{name}/questions.md`),
+						questions = hasUnansweredDispatch(`{home}/{name}`),
 					}
 				end
 			end
@@ -946,6 +969,13 @@ function board.collect(root: string?, checkout: string?, given: Facts?): Model
 		raftIds[r.id] = true
 	end
 
+	local function hasUnansweredItemFile(path: string): boolean
+		if not fs.isFile(path) then
+			return false
+		end
+		local ok, raw = pcall(fs.readFile, path)
+		return not ok or questionsLib.isUnanswered(raw :: string)
+	end
 	local issues: { Issue } = {}
 	local issueById: { [string]: Issue } = {}
 	for _, i in rawIssues do
@@ -970,9 +1000,9 @@ function board.collect(root: string?, checkout: string?, given: Facts?): Model
 			tributary = tributaries.UNSORTED,
 			inFlight = i.state == "active",
 			themes = {},
-			questions = fs.isFile(`{i.dir}/questions.md`),
+			questions = hasUnansweredItemFile(`{i.dir}/questions.md`),
 			claimed = status.parse(i.front.status) == "preparing",
-			asks = fs.isFile(`{i.dir}/questions.md`),
+			asks = hasUnansweredItemFile(`{i.dir}/questions.md`),
 			holders = {},
 			claimedAt = nil,
 			ownLine = i.front.tributary or "",
@@ -1057,9 +1087,9 @@ function board.collect(root: string?, checkout: string?, given: Facts?): Model
 			tributary = tributaries.UNSORTED,
 			inFlight = r.state == "active",
 			themes = {},
-			questions = fs.isFile(`{r.dir}/questions.md`),
+			questions = hasUnansweredItemFile(`{r.dir}/questions.md`),
 			claimed = status.parse(r.front.status) == "preparing",
-			asks = fs.isFile(`{r.dir}/questions.md`),
+			asks = hasUnansweredItemFile(`{r.dir}/questions.md`),
 			holders = {},
 			claimedAt = nil,
 			activeAt = if hist and hist.activeAt then hist.activeAt[r.id] else nil,

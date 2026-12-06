@@ -17,9 +17,6 @@ z-nile/go/internal/livecmd/livecmd.go
 z-nile/go/internal/livecmd/livecmd_test.go
 z-nile/go/internal/livecmd/opts.go
 z-nile/go/internal/livecmd/serve.go
-z-nile/go/internal/livecmd/tty.go
-z-nile/go/internal/livecmd/tty_bsd.go
-z-nile/go/internal/livecmd/tty_linux.go
 z-nile/go/internal/notify/notify.go
 z-nile/go/internal/setup/detect.go
 z-nile/go/internal/setup/models.go

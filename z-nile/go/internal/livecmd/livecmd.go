@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"znile/internal/tty"
 )
 
 // Options configures a livecmd invocation with build provenance, extracted app root, and optional I/O overrides.
@@ -30,14 +32,14 @@ func (o Options) isStdinTTY() bool {
 	if o.StdinTTY != nil {
 		return *o.StdinTTY
 	}
-	return isTerminal(int(os.Stdin.Fd()))
+	return tty.IsTerminal(os.Stdin.Fd())
 }
 
 func (o Options) isStdoutTTY() bool {
 	if o.StdoutTTY != nil {
 		return *o.StdoutTTY
 	}
-	return isTerminal(int(os.Stdout.Fd()))
+	return tty.IsTerminal(os.Stdout.Fd())
 }
 
 func (o Options) envList() []string {
@@ -146,7 +148,7 @@ func RunApp(args []string, opts Options) int {
 
 var openURLTimeout = 5 * time.Second
 
-func openURL(url string, stderr io.Writer, env []string) {
+func openURL(url string, stderr io.Writer, env []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), openURLTimeout)
 	defer cancel()
 	var cmd *exec.Cmd
@@ -159,5 +161,7 @@ func openURL(url string, stderr io.Writer, env []string) {
 	cmd.Env = env
 	if err := cmd.Run(); err != nil {
 		fmt.Fprintf(stderr, "cannot open a browser; open %s\n", url)
+		return err
 	}
+	return nil
 }

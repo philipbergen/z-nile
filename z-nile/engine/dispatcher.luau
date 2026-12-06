@@ -22,6 +22,7 @@ local cred = require("./credential")
 local dispatch = require("./dispatch")
 local fs = require("@lune/fs")
 local idlib = require("./ids")
+local livecall = require("./livecall")
 local modelpreflight = require("./modelpreflight")
 local models = require("./models")
 local modelstep = require("./modelstep")
@@ -29,6 +30,7 @@ local openlist = require("./openlist")
 local process = require("@lune/process")
 local projects = require("./projects")
 local provenance = require("./provenance")
+local questionsLib = require("./questions")
 local raftcheck = require("./raftcheck")
 local reviewrec = require("./reviewrec")
 local rounds = require("./rounds")
@@ -2104,6 +2106,153 @@ function dispatcher.backstop(
 	return result
 end
 
+export type QuestionFile = {
+	id: string,
+	path: string,
+	rel: string,
+	raw: string,
+}
+
+-- Lists every questions.md under <root>/.cache/dispatch/<id>/ and nested subdirectories containing state.json or
+-- questions.md, sorted deterministically by relative path. Reuses HOME so callers never introduce new .cache literals.
+function dispatcher.questionFiles(root: string): { QuestionFile }
+	local out: { QuestionFile } = {}
+	local base = `{root}/{HOME}`
+	if not fs.isDir(base) then
+		return out
+	end
+	local names = fs.readDir(base)
+	table.sort(names)
+	for _, name in names do
+		if not (store.isIssueId(name) or store.isRaftId(name)) then
+			continue
+		end
+		local dir = `{base}/{name}`
+		if not fs.isDir(dir) then
+			continue
+		end
+		local topQ = `{dir}/questions.md`
+		if fs.isFile(topQ) then
+			local ok, raw = pcall(fs.readFile, topQ)
+			if ok then
+				table.insert(out, {
+					id = name,
+					path = topQ,
+					rel = `{HOME}/{name}/questions.md`,
+					raw = raw :: string,
+				})
+			end
+		end
+		local subs = fs.readDir(dir)
+		table.sort(subs)
+		for _, sub in subs do
+			local subDir = `{dir}/{sub}`
+			if fs.isDir(subDir) then
+				local subQ = `{subDir}/questions.md`
+				if fs.isFile(subQ) and (fs.isFile(`{subDir}/state.json`) or fs.isFile(subQ)) then
+					local ok, raw = pcall(fs.readFile, subQ)
+					if ok then
+						table.insert(out, {
+							id = name,
+							path = subQ,
+							rel = `{HOME}/{name}/{sub}/questions.md`,
+							raw = raw :: string,
+						})
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- Finds the unique dispatch questions.md for `id` (optionally disambiguated by exact `sha256`).
+function dispatcher.questionPath(root: string, id: string, sha256: string?): (QuestionFile?, string?)
+	local matches: { QuestionFile } = {}
+	for _, entry in dispatcher.questionFiles(root) do
+		if entry.id == id then
+			if sha256 == nil or sha256 == "" or serde.hash("sha256", entry.raw) == sha256 then
+				table.insert(matches, entry)
+			end
+		end
+	end
+	if #matches == 0 then
+		return nil, nil
+	end
+	if #matches > 1 then
+		return nil, "ambiguous"
+	end
+	return matches[1], nil
+end
+
+local function dirQuestionPaths(dir: string): { string }
+	local out: { string } = {}
+	if not fs.isDir(dir) then
+		return out
+	end
+	local topQ = `{dir}/questions.md`
+	if fs.isFile(topQ) then
+		table.insert(out, topQ)
+	end
+	local subs = fs.readDir(dir)
+	table.sort(subs)
+	for _, sub in subs do
+		local subDir = `{dir}/{sub}`
+		if fs.isDir(subDir) then
+			local subQ = `{subDir}/questions.md`
+			if fs.isFile(subQ) and (fs.isFile(`{subDir}/state.json`) or fs.isFile(subQ)) then
+				table.insert(out, subQ)
+			end
+		end
+	end
+	return out
+end
+
+local function firstUnansweredQuestion(dir: string): string?
+	for _, q in dirQuestionPaths(dir) do
+		local ok, raw = pcall(fs.readFile, q)
+		if not ok or questionsLib.isUnanswered(raw :: string) then
+			return q
+		end
+	end
+	return nil
+end
+
+local function archiveQuestionFile(q: string)
+	local dir = string.match(q, "^(.*)/[^/]+$")
+	if not dir or not fs.isFile(q) then
+		return
+	end
+	local n = 1
+	while fs.isFile(`{dir}/answered-{n}.md`) do
+		n += 1
+	end
+	fs.move(q, `{dir}/answered-{n}.md`)
+end
+
+local function archiveQuestions(dir: string, onlyAnswered: boolean)
+	for _, q in dirQuestionPaths(dir) do
+		if onlyAnswered then
+			local ok, raw = pcall(fs.readFile, q)
+			if ok and not questionsLib.isUnanswered(raw :: string) then
+				archiveQuestionFile(q)
+			end
+		else
+			archiveQuestionFile(q)
+		end
+	end
+end
+
+dispatcher.onQuestionPause = nil :: ((string) -> ())?
+
+local function notifyQuestionPause(root: string)
+	local cb = dispatcher.onQuestionPause
+	if cb then
+		pcall(cb, root)
+	end
+	pcall(livecall.poke, "approvals", "")
+end
+
 -- What the chain sees of `id` now.
 function dispatcher.facts(ctx: Ctx, st: State, id: string, description: string?): dispatch.Facts
 	local o = if id ~= "" then ctx.origin(id) else nil
@@ -2180,7 +2329,7 @@ function dispatcher.facts(ctx: Ctx, st: State, id: string, description: string?)
 		ownClaim = own,
 		localRaft = localRaft,
 		pr = pr,
-		questions = fs.isFile(`{st.dir}/questions.md`),
+		questions = firstUnansweredQuestion(st.dir) ~= nil,
 		openHuman = openHuman,
 		last = last,
 		uncovered = uncovered,
@@ -2310,6 +2459,9 @@ function dispatcher.chain(ctx: Ctx, id: string, opts: { [string]: { string } }, 
 				flush(ctx, st)
 			end
 			save(st)
+			if f.questions then
+				notifyQuestionPause(ctx.mainRoot())
+			end
 			return action.code or 1
 		elseif action.kind == "merge" then
 			if not merge(ctx, st, action.pr :: number, action.head or "") then
@@ -2506,14 +2658,7 @@ function mainInner(ctx: Ctx, pos: { string }, opts: { [string]: { string } }): n
 			return dispatch.EXIT.tripwire
 		end
 		flush(ctx, st)
-		local q = `{dir}/questions.md`
-		if fs.isFile(q) then
-			local n = 1
-			while fs.isFile(`{dir}/answered-{n}.md`) do
-				n += 1
-			end
-			fs.move(q, `{dir}/answered-{n}.md`)
-		end
+		archiveQuestions(dir, false)
 		local step, mode = st.step, st.mode
 		st.outcome, st.detail = nil, nil
 		save(st)
@@ -2548,6 +2693,7 @@ function mainInner(ctx: Ctx, pos: { string }, opts: { [string]: { string } }): n
 		return dispatcher.oneStep(ctx, first, id, opts, nil, extra)
 	end
 	return dispatcher.top(ctx, first, opts, function(st: State): number
+		archiveQuestions(st.dir, true)
 		return dispatcher.chain(ctx, first, opts, st)
 	end)
 end
@@ -2659,8 +2805,10 @@ function dispatcher.oneStep(
 		local outcome = if s.kind == "script"
 			then dispatcher.scriptStep(ctx, st, step, id, extra)
 			else dispatcher.modelStep(ctx, st, step, id, opts)
-		if fs.isFile(`{st.dir}/questions.md`) then
-			print(`stop: needs the user: answer {st.dir}/questions.md, then ./zn dispatch retry {id}`)
+		local unansweredQ = firstUnansweredQuestion(st.dir)
+		if unansweredQ then
+			notifyQuestionPause(ctx.mainRoot())
+			print(`stop: needs the user: answer {unansweredQ}, then ./zn dispatch retry {id}`)
 			return dispatch.EXIT.user
 		end
 		if outcome == "tripwire" then

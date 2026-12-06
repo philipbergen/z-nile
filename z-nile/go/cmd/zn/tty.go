@@ -5,17 +5,15 @@ package main
 import (
 	"syscall"
 	"unsafe"
+
+	"znile/internal/tty"
 )
 
 // The terminal calls zn needs to run the engine as the terminal's foreground group (f0428 step 4, round 5), on the
 // standard library alone: whether a descriptor is a terminal, and its foreground process group.
 
 // isTerminal says fd is a terminal.
-func isTerminal(fd int) bool {
-	var t syscall.Termios
-	_, _, e := syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), uintptr(ioctlGetTermios), uintptr(unsafe.Pointer(&t)))
-	return e == 0
-}
+func isTerminal(fd int) bool { return tty.IsTerminal(uintptr(fd)) }
 
 // tcgetpgrp is the foreground process group of the terminal fd.
 func tcgetpgrp(fd int) (int, error) {

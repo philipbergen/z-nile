@@ -95,7 +95,10 @@ local function buildAt(
 		engine.clearLessons(source) -- the copied skills' lessons; the seed adds the spec's own
 	end
 	engine.roots(source)
-	fs.writeFile(`{source}/.gitignore`, ".cache/\n.worktree/\n")
+	fs.writeFile(
+		`{source}/.gitignore`,
+		".cache/\n.worktree/\n/tracker/rafts/active/*/prompt.md\n/.trackers/*/rafts/active/*/prompt.md\n"
+	)
 	local extra: { [string]: string } = seed or {}
 	for path, text in extra do
 		local parent = string.match(path, "^(.*)/[^/]+$")

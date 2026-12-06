@@ -15,6 +15,7 @@ agentenv.OWNERS = {
 	{ "KIMI_SESSION_ID", "kimi" },
 	{ "KIMI_CODE_SESSION_ID", "kimi" },
 	{ "ANTIGRAVITY_AGENT", "agy" },
+	{ "ANTIGRAVITY_CONVERSATION_ID", "agy" },
 } :: { { string } }
 
 -- set by an agent CLI for everything it runs: the markers of OWNERS, in its order

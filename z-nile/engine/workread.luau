@@ -19,6 +19,7 @@ local lightready = require("./lightready")
 local models = require("./models")
 local process = require("@lune/process")
 local projects = require("./projects")
+local questions = require("./questions")
 local raftplan = require("./raftplan")
 local readycheck = require("./readycheck")
 local readyfacts = require("./readyfacts")
@@ -491,7 +492,7 @@ local function build(
 		status = statusLib.effective(front, at.state),
 		designReady = ready,
 		depsMet = deps,
-		questions = sides["questions.md"] ~= nil,
+		questions = sides["questions.md"] ~= nil and questions.isUnanswered(sides["questions.md"]),
 		issues = issues,
 		layers = layers,
 		holder = if holder then holder.who else "",
@@ -585,7 +586,8 @@ local function blockFor(
 			design = front.design or "",
 			doc = text,
 			grouped = front.grouped,
-			questions = docs[`{at.dir}/questions.md`] ~= nil,
+			questions = docs[`{at.dir}/questions.md`] ~= nil
+				and questions.isUnanswered(docs[`{at.dir}/questions.md`]),
 			listed = {},
 			members = {},
 			files = {},
@@ -615,6 +617,7 @@ local function blockFor(
 					or rel == "guesses.md"
 					or rel == "rework.md"
 					or rel == "idea-review-001.md"
+					or rel == "questions.md"
 			end)
 			else {}
 		local matPromoted = if mat then promoted[mat.dir] or {} else {}
@@ -663,7 +666,8 @@ local function blockFor(
 		design = front.design or "",
 		doc = text,
 		grouped = front.grouped,
-		questions = docs[`{at.dir}/questions.md`] ~= nil,
+		questions = docs[`{at.dir}/questions.md`] ~= nil
+			and questions.isUnanswered(docs[`{at.dir}/questions.md`]),
 		listed = listed,
 		members = members,
 		files = raftFiles,
@@ -1241,8 +1245,14 @@ function workread.collect(asked: string?): work.Input
 			end
 		end
 	end
-	-- f0399: the idea review of each new issue in no raft, for z-design's claim gate
+	-- f0399/f0482: load idea-review-001.md (for new raftless issues) and questions.md (for any open issue)
 	for id, at in byId do
+		if store.isIssueId(id) and at.state ~= "done" then
+			local qPath = `{at.dir}/questions.md`
+			if inTree[qPath] and not docs[qPath] then
+				table.insert(more, qPath)
+			end
+		end
 		if store.isIssueId(id) and at.state == "backlog" then
 			local body = docs[at.path] or ""
 			local front = frontText(body)
@@ -1577,6 +1587,8 @@ function workread.collect(asked: string?): work.Input
 				draftBlock = block,
 				added = front.waits ~= nil,
 				tributary = front.tributary,
+				questions = docs[`{at.dir}/questions.md`] ~= nil
+					and questions.isUnanswered(docs[`{at.dir}/questions.md`]),
 				level = rounds.level(front.risk) :: string?,
 				mine = status == "preparing" and mainCheckout ~= "" and fs.isDir(
 					`{mainCheckout}/.worktree/prep-{front.slug or ""}`

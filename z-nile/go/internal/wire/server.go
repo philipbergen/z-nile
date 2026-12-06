@@ -39,6 +39,9 @@ type Server struct {
 	Shutdown func()
 	// App starts serving the app on a TCP port (0: any) from the page file, or returns the address it already serves on.
 	App func(port int, page string) (addr string, err error)
+	// AppReq handles an app request with full request metadata (explicit page, owner flag, owner env), returning the
+	// address and an optional freshly minted owner token. When nil, Server falls back to App and OwnerToken.
+	AppReq func(live.Request) (addr string, token string, err error)
 	// OwnerToken mints or returns the session's in-memory owner setup token for `zn app --owner`.
 	OwnerToken func() (string, error)
 	// ExtraOpen counts open connections of other kinds (the app's), so they keep the daemon from idling out.
@@ -206,11 +209,27 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 			send(c, rep)
 			return
 		}
-		if s.App == nil {
-			s.refuse(c, "http", "this daemon cannot serve the app")
-			return
+		var (
+			addr string
+			tok  string
+			err  error
+		)
+		if s.AppReq != nil {
+			addr, tok, err = s.AppReq(r)
+		} else {
+			if s.App == nil {
+				s.refuse(c, "http", "this daemon cannot serve the app")
+				return
+			}
+			addr, err = s.App(r.Port, r.Page)
+			if err == nil && r.Owner {
+				if s.OwnerToken == nil {
+					s.refuse(c, "http", "this daemon cannot mint owner tokens")
+					return
+				}
+				tok, err = s.OwnerToken()
+			}
 		}
-		addr, err := s.App(r.Port, r.Page)
 		if web.IsPage(err) {
 			s.refuse(c, "page", err.Error())
 			return
@@ -220,19 +239,12 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 			return
 		}
 		url := "http://" + addr + "/"
+		rep := live.Reply{"ok": true, "seq": s.Core.Seq(), "addr": addr, "url": url}
 		if r.Owner {
-			if s.OwnerToken == nil {
-				s.refuse(c, "http", "this daemon cannot mint owner tokens")
-				return
-			}
-			tok, err := s.OwnerToken()
-			if err != nil {
-				s.refuse(c, "http", err.Error())
-				return
-			}
-			url += "#t=" + tok
+			rep["url"] = url + "#t=" + tok
+			rep["token"] = tok
 		}
-		send(c, live.Reply{"ok": true, "seq": s.Core.Seq(), "addr": addr, "url": url})
+		send(c, rep)
 	case "shutdown":
 		_ = send(c, live.Reply{"ok": true, "seq": s.Core.Seq()}) // shut down even if nobody hears the answer
 		if s.Shutdown != nil {

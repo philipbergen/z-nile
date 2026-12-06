@@ -147,12 +147,16 @@ func TestApprovalsIsSameOriginGetOnly(t *testing.T) {
 	}
 }
 
-// The hard rule: approving is the person's own act. The daemon has no operation that records an approval or a ruling, and
-// the set of routes is the reviewed one: adding a route fails this test until its author has argued it here.
-// /api/setup is gated by a memory-only owner token minted on a clean human TTY + same-origin + Host + Sec-Fetch-Site
-// + Cache-Control: no-store, and configures setup/settings/models/webhook only (never approvals or rulings).
+// The hard rule: approving is the person's own act. The set of routes is the reviewed one: adding a route fails this test
+// until its author has argued it here.
+// /api/setup (f0483) and /api/approve, /api/answer, /api/rework, /api/ideas (f0482) are gated by a memory-only owner token
+// minted on a clean human TTY + Host + same-origin Origin + Sec-Fetch-Site: same-origin + Cache-Control: no-store, and
+// delegate every repository mutation to the Luau engine.
 func TestRoutesAreTheReviewedSet(t *testing.T) {
-	want := []string{"/", "/api/approvals", "/api/events", "/api/setup", "/api/state", "/api/themes", "/api/units", "/live.js"}
+	want := []string{
+		"/", "/api/answer", "/api/approvals", "/api/approve", "/api/events",
+		"/api/ideas", "/api/rework", "/api/setup", "/api/state", "/api/themes", "/api/units", "/live.js",
+	}
 	got := append([]string(nil), web.Routes...)
 	sort.Strings(got)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -163,13 +167,34 @@ func TestRoutesAreTheReviewedSet(t *testing.T) {
 func TestNoRouteOrMethodCanApprove(t *testing.T) {
 	r := newRig(t, "", 0)
 	r.h.FactsPath = writeFacts(t, goodFacts)
-	for _, path := range []string{"/api/approve", "/api/approvals/approve", "/api/approvals/c0001", "/api/ruling", "/api/rulings", "/api/rework", "/api/send-back", "/api/apply"} {
+	for _, path := range []string{"/api/approvals/approve", "/api/approvals/c0001", "/api/ruling", "/api/rulings", "/api/send-back", "/api/apply"} {
 		if resp := r.get(path, r.host, ""); resp.StatusCode != 404 {
 			t.Errorf("GET %s answered %d, want 404", path, resp.StatusCode)
 		}
 	}
+	// Audited owner POST routes refuse GET/PUT/PATCH/DELETE with 405 and unauthenticated POST with 403/401.
+	for _, path := range []string{"/api/approve", "/api/answer", "/api/rework", "/api/ideas"} {
+		for _, m := range []string{"GET", "PUT", "PATCH", "DELETE"} {
+			req := httptest.NewRequest(m, path, nil)
+			req.Host = r.host
+			rec := httptest.NewRecorder()
+			r.h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusMethodNotAllowed {
+				t.Errorf("%s %s answered %d, want 405", m, path, rec.Code)
+			}
+		}
+		req := httptest.NewRequest("POST", path, strings.NewReader(`{}`))
+		req.Host = r.host
+		req.Header.Set("Origin", "http://"+r.host)
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		rec := httptest.NewRecorder()
+		r.h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("unauthenticated POST %s answered %d, want 401", path, rec.Code)
+		}
+	}
 	for _, m := range []string{"POST", "PUT", "PATCH", "DELETE"} {
-		for _, path := range []string{"/api/approvals", "/api/approve", "/api/ruling", "/"} {
+		for _, path := range []string{"/api/approvals", "/api/ruling", "/"} {
 			req := httptest.NewRequest(m, path, strings.NewReader(`{"ticket":"c0001"}`))
 			req.Host = r.host
 			rec := httptest.NewRecorder()
@@ -191,21 +216,42 @@ func TestTheCoreHasNoApproveOp(t *testing.T) {
 	}
 }
 
-// No Go source of the daemon names an operation that records an approval: a new one must be argued here first.
+// No Go source of the daemon directly writes approval/rework/question tracker files or bypasses the engine bridge (f0482):
+// internal/web never imports os/exec and only routes the four reviewed POST endpoints to ActionRunner; only
+// internal/livecmd/engine.go invokes the Luau engine for owner actions.
 func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 	root := filepath.Join("..", "..")
-	banned := []string{`"approve"`, `"/api/approve`, `"ruling"`, `"rework"`, `approve --apply`, `os/exec`}
+	bannedWeb := []string{`"ruling"`, `approve --apply`, `os/exec`, `os.WriteFile`, `os.Create`, `approval.md`, `rework.md`, `.trackers/`}
+	bannedOther := []string{`"approve"`, `"/api/approve`, `"ruling"`, `approve --apply`, `approval.md`, `rework.md`}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return err
 		}
-		if strings.Contains(filepath.ToSlash(p), "/cmd/zn/") || strings.Contains(filepath.ToSlash(p), "/internal/host/") {
+		sl := filepath.ToSlash(p)
+		if strings.Contains(sl, "/cmd/zn/") || strings.Contains(sl, "/internal/host/") {
 			return nil // the zn binary and the host layer are the person's own commands, not the daemon
 		}
 		b, _ := os.ReadFile(p)
-		in := strings.Contains(filepath.ToSlash(p), "/internal/web/")
-		for _, w := range banned {
-			if strings.Contains(string(b), w) && (in || w == `"approve"`) {
+		src := string(b)
+		if strings.HasSuffix(sl, "/internal/livecmd/engine.go") {
+			// The reviewed engine bridge invokes the Luau engine; it must never touch tracker files directly.
+			for _, w := range []string{`approval.md`, `rework.md`, `questions.md`, `.trackers/`, `os.WriteFile`, `os.Create`} {
+				if strings.Contains(src, w) {
+					t.Errorf("%s directly references %s", p, w)
+				}
+			}
+			return nil
+		}
+		if strings.Contains(sl, "/internal/web/") {
+			for _, w := range bannedWeb {
+				if strings.Contains(src, w) {
+					t.Errorf("%s names %s", p, w)
+				}
+			}
+			return nil
+		}
+		for _, w := range bannedOther {
+			if strings.Contains(src, w) {
 				t.Errorf("%s names %s", p, w)
 			}
 		}
@@ -546,5 +592,23 @@ func TestCollectWaitingAbsentOrUnreadable(t *testing.T) {
 	got = web.CollectWaiting(badAp, th)
 	if len(got) != 1 || got[0].Key != "R0005:question" {
 		t.Fatalf("expected R0005:question even when approvals.json is unreadable, got %#v", got)
+	}
+}
+
+func TestCollectWaitingQuestionsDeduplicatesAndSkipsAnswered(t *testing.T) {
+	dir := t.TempDir()
+	ap := filepath.Join(dir, "approvals.json")
+	th := filepath.Join(dir, "themes.json")
+	os.WriteFile(ap, []byte(`{"version":2,"at":10,"run":"","scope":"","themes":[],"questions":[
+		{"id":"f0010","title":"Dispatch Q","source":"dispatch","sha256":"`+strings.Repeat("a", 64)+`","answered":false,"sections":[]},
+		{"id":"R0002","title":"Raft Q","source":"tracker","sha256":"`+strings.Repeat("b", 64)+`","answered":false,"sections":[]},
+		{"id":"c0009","title":"Already answered","source":"tracker","sha256":"`+strings.Repeat("c", 64)+`","answered":true,"sections":[]}
+	],"projects":["pickman"]}`), 0o600)
+	os.WriteFile(th, []byte(`{"version":1,"at":10,"live":true,"approvalsScope":"","themes":[{"id":"alpha","project":"p","title":"alpha","purpose":"","counts":{},"workers":[],"units":[
+		{"id":"R0002","title":"Raft Q","phase":"owner"}
+	]}]}`), 0o600)
+	got := web.CollectWaiting(ap, th)
+	if len(got) != 2 || got[0].Key != "f0010:question" || got[1].Key != "R0002:question" {
+		t.Fatalf("got %#v, want [f0010:question, R0002:question] (deduped, answered excluded)", got)
 	}
 }

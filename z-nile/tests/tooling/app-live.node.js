@@ -237,10 +237,11 @@ const esc2 = eval(escLine[1]);
   const key = (k, extra) => A.keyAction(Object.assign({ key: k, target: { tagName: "BODY" } }, extra || {}));
   check("approvals: keys", key("ArrowRight") === "next" && key("j") === "next" && key("ArrowLeft") === "prev" && key("k") === "prev" && key("x") === null);
   check("approvals: keys are ignored while typing or with a modifier", key("j", { target: { tagName: "TEXTAREA" } }) === null && key("j", { target: { tagName: "SELECT" } }) === null && key("j", { metaKey: true }) === null && key("j", { ctrlKey: true }) === null);
-  // the page sends mutations only via authenticated POST /api/setup (Setup view); all other routes stay GET-only
+  // the page sends mutations only via authenticated POST to the 5 reviewed owner routes (/api/setup, /api/approve, /api/answer, /api/rework, /api/ideas); all other routes stay GET-only
   const src = fs.readFileSync(path.join(dir, "live.js"), "utf8");
-  const badMut = /method\s*:/.test(src) && !src.includes('g.fetch("/api/setup", {\n        method: "POST",');
-  check("live.js sends mutations only to /api/setup POST", !badMut && !/method\s*:\s*["'](?!POST["'])/i.test(src) && (src.match(/method\s*:/g) || []).length <= 1 && !/XMLHttpRequest|sendBeacon|\.submit\(/.test(src));
+  const hasSetupPost = src.includes('g.fetch("/api/setup", {\n        method: "POST",');
+  const hasOwnerPost = src.includes('const OWNER_POSTS = { "/api/approve": true, "/api/answer": true, "/api/rework": true, "/api/ideas": true };') && src.includes('g.fetch(url, {\n        method: "POST",');
+  check("live.js sends mutations only to reviewed owner POST endpoints", hasSetupPost && hasOwnerPost && !/method\s*:\s*["'](?!POST["'])/i.test(src) && (src.match(/method\s*:/g) || []).length <= 2 && !/XMLHttpRequest|sendBeacon|\.submit\(/.test(src));
   check("the Approvals view is not fetched before it is shown", calls.fetch.every(u => u === "/api/state"), JSON.stringify(calls.fetch));
   box.st.view = "approvals";
   box.renderView();

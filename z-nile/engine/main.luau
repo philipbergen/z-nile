@@ -157,7 +157,8 @@ usage: ./zn <command> ...
                                                 print where the item's reviews stand: the next round, the answer, or settled
   idea <id> [--text <rough>] [--cli <name>]     write the idea as checkable outcomes, challenge it up to [rounds] idea times, revise each round
   metrics [<id>] [--include-active]            cost per issue and rework %; with an id, its approvals
-  app [--open] [--port N] [--page FILE]        make the live daemon serve the app on 127.0.0.1 (opt-in; starts the daemon if none runs) and
+  app [--owner] [--open] [--port N] [--page FILE]
+                                                make the live daemon serve the app on 127.0.0.1 (--owner mints an in-memory owner token from a human terminal) and
                                                 print its URL; --open also opens the browser (this runs before the engine, like live)
   board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)
                                                 and open it in the browser; -O only writes it
@@ -1016,6 +1017,11 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
 				or a == "--models"
 				or a == "--ui"
 				or a == "--lessons"
+				or a == "--owner-apply"
+				or a == "--owner-answer"
+				or a == "--owner-idea"
+				or a == "--note-stdin"
+				or a == "--desc-stdin"
 				or a == "--help"
 			)
 		then
@@ -1340,7 +1346,10 @@ end
 local cmd = {}
 
 function cmd.new(pos: { string }, opts: { [string]: { string } })
-	refuseInMainCheckout("new")
+	local ownerIdea = pos[1] == "issue" and opts["--owner-idea"] ~= nil
+	if not ownerIdea then
+		refuseInMainCheckout("new")
+	end
 	local autospend = require("./autospend")
 	local what = pos[1]
 	if what == "issue" then
@@ -1351,11 +1360,75 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 		if not string.match(slug, "^[a-z][a-z0-9%-]*$") then
 			fail(`invalid slug: {slug} (lowercase words joined by hyphens)`)
 		end
+		local customTitle: string? = nil
+		if ownerIdea then
+			require("./approvewalk").refuseOwnerEnv({
+				fail = fail,
+				terminal = function(): boolean
+					return false
+				end,
+				hasOrigin = hasOrigin,
+				worktrees = worktrees,
+				projectRoot = function(): string?
+					return nil
+				end,
+			}, "new", slug, "./zn new issue")
+			if opts["--raft"] then
+				stdio.ewrite("new --owner-idea does not take --raft\n")
+				process.exit(2)
+			end
+			if opts["--title"] then
+				local rawTitle = sh.trim(opts["--title"][1])
+				if rawTitle == "" or #rawTitle > 120 or string.find(rawTitle, "[%z\1-\31\127]") then
+					stdio.ewrite("new --owner-idea: --title must be non-empty single-line printable text\n")
+					process.exit(2)
+				end
+				customTitle = rawTitle
+			end
+			if opts["--desc-stdin"] then
+				local rawDesc = stdio.readToEnd()
+				local norm = (string.gsub(string.gsub(rawDesc, "\r\n", "\n"), "\r", "\n"))
+				local trimmed = sh.trim(norm)
+				if trimmed == "" then
+					stdio.ewrite("new --owner-idea: description on stdin must be non-empty\n")
+					process.exit(2)
+				end
+				local safeLines: { string } = {}
+				for line in string.gmatch(trimmed .. "\n", "(.-)\n") do
+					if string.sub(line, 1, 3) == "## " or string.sub(line, 1, 3) == "---" then
+						table.insert(safeLines, "  " .. line)
+					else
+						table.insert(safeLines, line)
+					end
+				end
+				opts = table.clone(opts)
+				opts["--desc"] = { table.concat(safeLines, "\n") }
+			end
+		end
 		refuseStale()
 		refuseInWindow("new issue")
 		local raftId = opts["--raft"] and opts["--raft"][1]
 		-- an emergent issue's raft gives its project; any other issue's comes from --project or the directory
-		local root = if raftId and not opts["--project"] then "" else projectRoot(opts, "new issue")
+		local root = ""
+		if ownerIdea then
+			local reg = projects.load(".")
+			local wantedProj = opts["--project"] and sh.trim(opts["--project"][1]) or ""
+			if wantedProj ~= "" then
+				local found = projects.named(reg, wantedProj)
+				if not found then
+					stdio.ewrite(`new --owner-idea: unknown project "{wantedProj}"\n`)
+					process.exit(2)
+				end
+				root = (found :: projects.Project).root
+			elseif #reg.projects == 1 then
+				root = reg.projects[1].root
+			else
+				stdio.ewrite("new --owner-idea: --project is required in a multi-project repository\n")
+				process.exit(2)
+			end
+		else
+			root = if raftId and not opts["--project"] then "" else projectRoot(opts, "new issue")
+		end
 		if raftId then
 			local raft = store.get(raftId) -- an unknown raft fails here
 			-- an emergent issue lives beside its raft, in the raft's project
@@ -1376,6 +1449,9 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 		if raftId then
 			actor, via = lifecycle.who(opts)
 		end
+		if ownerIdea and not publishing() then
+			fail("new --owner-idea needs publishing: an origin, and PICKMAN_PUBLISH not 0")
+		end
 		if state == "backlog" and publishing() then
 			local chosen = ""
 			refuseStale()
@@ -1395,7 +1471,7 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 				local vars = {
 					ID = chosen,
 					TYPE = store.TYPES[prefix],
-					TITLE = title(slug),
+					TITLE = customTitle or title(slug),
 					SLUG = slug,
 					RAFT = "",
 					EMERGENT = "false",
@@ -1428,6 +1504,33 @@ function cmd.new(pos: { string }, opts: { [string]: { string } })
 						then `new: could not publish to origin/main: {r.reason}`
 						else `new: could not publish to origin/main: {r.reason}\n(PICKMAN_PUBLISH=0 creates it locally instead)`
 				)
+			end
+			if ownerIdea then
+				local before = sh.git({ "rev-parse", "HEAD" })
+				sh.git({ "fetch", "--quiet", "origin", "main" })
+				local pulled = sh.run("git", { "pull", "--ff-only", "--quiet" })
+				if not pulled.ok then
+					fail(
+						`new --owner-idea: cannot fast-forward main checkout: {sh.trim(
+							pulled.stderr .. pulled.stdout
+						)}`
+					)
+				end
+				local repoMain = mainRoot()
+				sweepStale(repoMain, before, sh.git({ "rev-parse", "HEAD" }))
+				pcall(function()
+					local themewrite = require("./themewrite")
+					themewrite.refresh(
+						repoMain,
+						board.collect(nil, repoMain),
+						sh.git({ "-C", repoMain, "rev-parse", "--short", "HEAD" })
+					)
+				end)
+				pcall(function()
+					require("./livecall").poke("themes", "")
+				end)
+				print(`{chosen}\t{root}/issues/{chosen}/{chosen}.md`)
+				return
 			end
 			-- inside a raft's worktree the stub reaches the branch with the final merge of origin/main
 			if not raftIsActiveHere() then
@@ -7133,6 +7236,9 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 				)
 			end
 		end,
+		refuseStale = refuseStale,
+		pullMain = pullMain,
+		publishing = publishing,
 	})
 	if handled then
 		return
@@ -7672,6 +7778,9 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 		["--stage"] = true,
 		["--guess"] = true,
 		["--note"] = true,
+		["--note-stdin"] = true,
+		["--hash"] = true,
+		["--owner-apply"] = true,
 		["--lesson"] = true,
 		["--ask"] = true,
 		["--into"] = true,
@@ -7690,11 +7799,19 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 	if opts["--lessons"] then
 		fail("rework: --lessons is not built yet (f0423)")
 	end
+	local ownerApply = opts["--owner-apply"] ~= nil
+	local function failConflict(msg: string): never
+		if ownerApply then
+			stdio.ewrite(msg .. "\n")
+			process.exit(3)
+		end
+		return fail(msg)
+	end
 	local id = pos[1] or ""
 	local hint = if id ~= ""
 		then `./zn rework {id} --stage idea|design|code --note "..."`
 		else `./zn rework <issue-id> --stage idea|design|code --note "..."`
-	require("./approvewalk").refuseAgentFor({
+	local walkCtx = {
 		fail = fail,
 		terminal = stdinIsTerminal,
 		hasOrigin = hasOrigin,
@@ -7702,7 +7819,12 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 		projectRoot = function(): string?
 			return nil
 		end,
-	}, "rework", id, hint)
+	}
+	if ownerApply then
+		require("./approvewalk").refuseOwnerEnv(walkCtx, "rework", id, hint)
+	else
+		require("./approvewalk").refuseAgentFor(walkCtx, "rework", id, hint)
+	end
 	if #pos ~= 1 or not store.isIssueId(id) then
 		fail(usage)
 	end
@@ -7710,9 +7832,16 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 	if stage ~= "idea" and stage ~= "design" and stage ~= "code" then
 		fail(`{id}: --stage must be idea, design, or code (got "{stage}")`)
 	end
-	local note = if opts["--note"] then sh.trim(opts["--note"][1]) else ""
+	local note = if opts["--note-stdin"]
+		then sh.trim((string.gsub(stdio.readToEnd(), "[\r\n]+", " ")))
+		elseif opts["--note"] then sh.trim(opts["--note"][1])
+		else ""
 	if note == "" then
 		fail(`{id}: --note must be non-empty`)
+	end
+	local wantHash: string? = if opts["--hash"] then sh.trim(opts["--hash"][1]) else nil
+	if wantHash ~= nil and not string.match(wantHash, "^" .. string.rep("[0-9a-f]", 64) .. "$") then
+		fail(`{id}: --hash must be a 64-character lowercase hex digest`)
 	end
 	local guess = if opts["--guess"] then sh.trim(opts["--guess"][1]) else "none"
 	if guess == "" then
@@ -7768,14 +7897,14 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 		end
 	end
 	if not itemDir or not itemRoot or not itemState then
-		fail(`{id} is not an issue on origin/main`)
+		failConflict(`{id} is not an issue on origin/main`)
 	end
 	if itemState == "done" then
-		fail(`{id} is done on origin/main: cannot rework a done issue`)
+		failConflict(`{id} is done on origin/main: cannot rework a done issue`)
 	end
 	local originDoc = sh.git({ "show", `origin/main:{itemDir}/{id}.md` })
 	if closing.closedDoc(originDoc) then
-		fail(`{id} is closed (won't do) on origin/main: cannot rework a closed issue`)
+		failConflict(`{id} is closed (won't do) on origin/main: cannot rework a closed issue`)
 	end
 	local originFront = frontOf(originDoc)
 	local raftId = originFront.raft or ""
@@ -7812,14 +7941,39 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 	end
 	local layerOnlyGuess = guess ~= "none" and not f0399.lib.has(originGuessText, guess)
 
+	if wantHash ~= nil then
+		-- Verify live contract hash before stopping any active raft or publishing rework.md.
+		local listed =
+			sh.run("git", { "ls-tree", "-r", "--name-only", "origin/main", "--", itemDir :: string })
+		local checkPaths: { string } = {}
+		if listed.ok then
+			for p in string.gmatch(listed.stdout .. "\n", "([^\n]*)\n") do
+				if p ~= "" then
+					table.insert(checkPaths, p)
+				end
+			end
+		end
+		local function readOrigin(p: string): string?
+			local s = sh.run("git", { "show", `origin/main:{p}` })
+			return if s.ok then s.stdout else nil
+		end
+		local liveParts = f0399.treeParts(id, itemDir :: string, checkPaths, readOrigin)
+		if not liveParts then
+			failConflict(`{id}: cannot build live contract hash on origin/main`)
+		end
+		local liveHash = contract.hash(liveParts :: contract.Parts)
+		if liveHash ~= wantHash then
+			failConflict(`{id}: contract hash mismatch (expected {wantHash}, live {liveHash})`)
+		end
+	end
 	local codeRejected: string? = nil
 	if stage == "code" then
 		if itemState ~= "active" or raftId == "" then
-			fail(`{id}: code rework requires an active issue with a finished layer`)
+			failConflict(`{id}: code rework requires an active issue with a finished layer`)
 		end
 		local pid = layergit.finishPatchId(raftId, id)
 		if not pid then
-			fail(
+			failConflict(
 				`{id}: has no finished layer in {raftId} (run ./zn finish {id} first, or rework at design/idea stage)`
 			)
 		end
@@ -7890,7 +8044,11 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 			if not parts then
 				return `{id}: cannot build contract hash on origin/main`
 			end
-			rejected = contract.hash(parts)
+			local liveHash = contract.hash(parts)
+			if wantHash ~= nil and liveHash ~= wantHash then
+				return `{id}: contract hash mismatch`
+			end
+			rejected = liveHash
 		end
 		local when = sendback.afterIso(os.date("!%Y-%m-%dT%H:%M:%SZ") :: string, afterWhen)
 		local newRw, n, aerr = sendback.append(existingRw, {
@@ -7924,10 +8082,36 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 		return `tracker: rework {id} {stage} W{chosenN}`
 	end))
 	if not r.ok then
-		fail(r.reason or `rework {id}: publish failed`)
+		local reason = r.reason or `rework {id}: publish failed`
+		if ownerApply and string.find(reason, "hash mismatch", 1, true) then
+			failConflict(reason)
+		end
+		fail(reason)
 	end
 	if inMainCheckout() then
-		pullMain()
+		local pullErr = pullMain()
+		if pullErr and ownerApply then
+			fail(`rework {id}: cannot fast-forward main checkout: {pullErr}`)
+		end
+		if ownerApply then
+			local repoMain = mainRoot()
+			pcall(function()
+				require("./approvewalk").refreshAll(repoMain)
+			end)
+			pcall(function()
+				local themewrite = require("./themewrite")
+				themewrite.refresh(
+					repoMain,
+					board.collect(nil, repoMain),
+					sh.git({ "-C", repoMain, "rev-parse", "--short", "HEAD" })
+				)
+			end)
+			pcall(function()
+				local lc = require("./livecall")
+				lc.poke("approvals", "")
+				lc.poke("themes", "")
+			end)
+		end
 	end
 	print(`reworked {id} at {stage} stage (W{chosenN})`)
 end
@@ -10276,6 +10460,11 @@ end
 
 -- `dispatch …` (c0117): the dispatcher, dispatcher.luau, with the tracker's readers of origin/main.
 function cmd.dispatch(pos: { string }, opts: { [string]: { string } })
+	if dispatcherLib.onQuestionPause == nil then
+		dispatcherLib.onQuestionPause = function(root: string)
+			require("./approvewalk").refreshAll(root)
+		end
+	end
 	local function origin(id: string): dispatcherLib.OriginItem?
 		if not hasOrigin() then
 			return nil
@@ -10927,6 +11116,9 @@ local pos, opts = flags(
 			["--stage"] = true,
 			["--guess"] = true,
 			["--note"] = true,
+			["--note-stdin"] = false,
+			["--hash"] = true,
+			["--owner-apply"] = false,
 			["--lesson"] = true,
 			["--ask"] = true,
 			["--into"] = true,

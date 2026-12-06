@@ -82,8 +82,12 @@ func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, e
 	args := append([]string{}, opts.ServePrefix...)
 	args = append(args, "serve", "--dir", real, "--sock-dir", sockDir)
 	if named {
+		effRepo := o.repo
+		if effRepo == "" {
+			effRepo = os.Getenv("ZN_LIVE_ROOT")
+		}
 		for _, f := range [][2]string{{"lost-after", o.lostAfter}, {"idle-exit", o.idleExit}, {"tick-every", o.tickEvery},
-			{"check-every", o.checkEvery}} {
+			{"check-every", o.checkEvery}, {"repo", effRepo}} {
 			if f[1] != "" {
 				args = append(args, "--"+f[0], f[1])
 			}

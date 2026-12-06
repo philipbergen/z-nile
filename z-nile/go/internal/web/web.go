@@ -40,6 +40,7 @@ type Handler struct {
 	ThemesPath string        // the themes facts the board refresh wrote (<state>/themes.json); empty means none
 	UnitsPath  string        // the units index the board refresh wrote (<state>/units.json); empty means none
 	Setup      SetupBackend  // optional backend answering /api/setup when an owner token is presented
+	Actions    ActionRunner  // optional backend answering the audited owner POST routes (f0482)
 
 	IdleTimeout  time.Duration // an idle keep-alive connection closes after it; 0 means 60 s
 	MaxConns     int           // open connections; 0 means 64
@@ -135,9 +136,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	hd.Set("Referrer-Policy", "no-referrer")
 	hd.Set("X-Frame-Options", "DENY")
 	hd.Set("Content-Security-Policy", csp)
-	if r.URL.Path != "/api/setup" && r.Method != http.MethodGet {
+	if postOnlyRoutes[r.URL.Path] {
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			h.refuse(w, http.StatusMethodNotAllowed, "this route accepts POST only")
+			return
+		}
+	} else if r.URL.Path != "/api/setup" && r.Method != http.MethodGet {
 		w.Header().Set("Allow", "GET")
-		h.refuse(w, http.StatusMethodNotAllowed, "this step of the app answers GET only")
+		h.refuse(w, http.StatusMethodNotAllowed, "this route answers GET only")
 		return
 	}
 	if !h.allowed(r.Host) {

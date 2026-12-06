@@ -126,12 +126,17 @@ if [[ ${1:-} == live ]]; then
     fi
     shift
     if [[ ${1:-} == app ]]; then
-      # the page comes from the checkout the command ran in (a worktree's own, before it lands), else the main checkout's
+      # the page comes from the checkout the command ran in (a worktree's own, before it lands), else the main checkout's;
+      # for --owner with no explicit --page, keep the canonical main-checkout page (linked worktrees must not override it)
       live_has_page=0
+      live_is_owner=0
       for live_a in "$@"; do
-        case $live_a in --page | --page=* | -page | -page=*) live_has_page=1 ;; esac
+        case $live_a in
+        --page | --page=* | -page | -page=*) live_has_page=1 ;;
+        --owner | -owner | --owner=true | -owner=true | --owner=1 | -owner=1) live_is_owner=1 ;;
+        esac
       done
-      if [[ $live_has_page == 0 && -f $live_top/z-nile/app/index.html ]]; then set -- "$@" --page "$live_top/z-nile/app/index.html"; fi
+      if [[ $live_has_page == 0 && $live_is_owner == 0 && -f $live_top/z-nile/app/index.html ]]; then set -- "$@" --page "$live_top/z-nile/app/index.html"; fi
       # a binary from before the app (the main checkout's, until this lands) says so, instead of "unknown command"
       case "$("$live_bin" 2>&1 || true)" in
       *"|app|"*) ;;

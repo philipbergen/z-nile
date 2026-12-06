@@ -7,6 +7,7 @@ local fs = require("@lune/fs")
 local idea = require("./idea")
 local openlist = require("./openlist")
 local projects = require("./projects")
+local questions = require("./questions")
 local raftplan = require("./raftplan")
 local readycheck = require("./readycheck")
 local sendback = require("./sendback")
@@ -158,6 +159,7 @@ local function memberFacts(members: { store.Item }): { readycheck.Member }
 				or rel == "guesses.md"
 				or rel == sendback.FILE
 				or rel == "idea-review-001.md"
+				or rel == "questions.md"
 		end)
 		local docText = if fs.isFile(m.doc) then fs.readFile(m.doc) else ""
 		local specs = readycheck.specs(files, promoted(m))
@@ -253,7 +255,7 @@ function readyfacts.reason(
 		design = front.design or "",
 		doc = if fs.isFile(raft.doc) then fs.readFile(raft.doc) else "",
 		grouped = front.grouped,
-		questions = fs.isFile(`{raft.dir}/questions.md`),
+		questions = files["questions.md"] ~= nil and questions.isUnanswered(files["questions.md"]),
 		listed = store.idList(front.issues),
 		members = built,
 		files = files,

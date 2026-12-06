@@ -51,6 +51,22 @@ local REFUSED: { string } = {
 	"./zn approve c0001 --check --publish",
 	"./zn rework c0001 --stage design --note x",
 	"script -q /dev/null ./zn rework c0001 --stage code --note x",
+	-- f0482: owner app token launch and engine owner action flags
+	"./zn app --owner",
+	"zn app --owner --open",
+	"./zn live app --owner",
+	"znlive app --owner",
+	"/repo/.cache/bin/znlive app -owner",
+	"script -q /dev/null ./zn app --owner",
+	"./zn run --time 30 -- ./zn app --owner",
+	"sh -c 'exec \"$@\"' sh ./zn app --owner",
+	"./zn approve --owner-apply c0001 --hash " .. string.rep("a", 64),
+	"lune run z-nile/engine/main -- approve --owner-answer f0010 --hash " .. string.rep("a", 64),
+	"lune run z-nile/engine/main -- rework c0001 --stage design --note-stdin --hash "
+		.. string.rep("a", 64)
+		.. " --owner-apply",
+	"lune run z-nile/engine/main -- new issue f demo --owner-idea --desc-stdin",
+	"env -u ANTIGRAVITY_CONVERSATION_ID ./zn app --owner",
 }
 
 local PASSED: { string } = {
@@ -75,6 +91,10 @@ local PASSED: { string } = {
 	"sh -c 'exec \"$@\"' sh ./zn approve c0001 --check",
 	"env -u FOO ./zn list",
 	"unset FOO; ./zn list",
+	"./zn app",
+	"./zn app --open",
+	"./zn live app",
+	"znlive app",
 }
 
 return t.spec("approve: the hook refuses an agent's recording", function(it)
