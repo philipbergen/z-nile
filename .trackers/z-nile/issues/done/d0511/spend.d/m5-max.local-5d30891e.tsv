@@ -1,0 +1,30 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-05 23:16	1 spec	0	0	test			26.026	39.030		26.026	tokens,ai
+2026-12-05 23:16	1 spec	0	0	test			1.422	1.000		1.422	tokens,ai
+2026-12-05 23:16	d0511: failing spec for -n/-z string tests	41	0	build							tokens,wall,cpu,ai
+2026-12-05 23:17	2 specs	0	0	test			29.444	26.240		29.444	tokens,ai
+2026-12-05 23:18	affected	0	0	test			58.710	217.320		58.710	tokens,ai
+2026-12-05 23:18	d0511: skip -n/-z string-length test operands in checkpaths.literals	6	4	build							tokens,wall,cpu,ai
+2026-12-05 23:18	1 spec	0	0	test			1.632	1.150		1.632	tokens,ai
+2026-12-05 23:25	1 spec	0	0	test			1.627	1.280		1.627	tokens,ai
+2026-12-05 23:26	static	0	0	test			6.525	75.320		6.525	tokens,ai
+2026-12-05 23:27	1 spec	0	0	test			1.824	1.150		1.824	tokens,ai
+2026-12-05 23:27	1 spec	0	0	test			1.824	1.280		1.824	tokens,ai
+2026-12-05 23:27	1 spec	0	0	test			1.831	1.150		1.831	tokens,ai
+2026-12-05 23:28	1 spec	0	0	test			3.246	2.600		3.246	tokens,ai
+2026-12-05 23:28	1 spec	0	0	test			12.406	2.040		12.406	tokens,ai
+2026-12-05 23:29	24 specs	0	0	test			43.473	98.010		43.473	tokens,ai
+2026-12-05 23:29	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-05 23:31	affected	0	0	test			53.400	184.810		53.400	tokens,ai
+2026-12-05 23:31	1 spec	0	0	test			0.615	0.450		0.615	tokens,ai
+2026-12-05 23:32	2 specs	0	0	test			2.440	1.800		2.440	tokens,ai
+2026-12-05 23:33	R0242: addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-05 23:35	affected	0	0	test			54.328	183.530		54.328	tokens,ai
+2026-12-05 23:35	1 spec	0	0	test			0.412	0.410		0.412	tokens,ai
+2026-12-05 23:35	1 spec	0	0	test			28.469	25.330		28.469	tokens,ai
+2026-12-05 23:36	R0242: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-06 08:48	affected	0	0	test			52.999	182.930		52.999	tokens,ai
+2026-12-06 08:48	1 spec	0	0	test			0.407	0.400		0.407	tokens,ai
+2026-12-06 08:48	2 specs	0	0	test			2.031	1.540		2.031	tokens,ai
+2026-12-06 08:50	affected	0	0	test			52.411	183.200		52.411	tokens,ai
+2026-12-06 08:50	R0242: bind d0511	47	4	deliver	2686315	gemini-4-neon-high					wall,cpu,ai
