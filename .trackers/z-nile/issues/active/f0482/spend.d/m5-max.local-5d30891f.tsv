@@ -71,3 +71,10 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-06 21:23	1 spec	0	0	test			1.443	1.370		1.443	tokens,ai
 2026-12-06 21:33	428 specs	0	0	test			576.214	3643.830		576.214	tokens,ai
 2026-12-06 21:33	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=9403686 in=8969670 out=434016	0	0	build	9403686	gemini-4-neon-high					wall,cpu,ai
+2026-12-06 22:13	affected	0	0	test			537.287	3986.600		537.287	tokens,ai
+2026-12-06 22:23	2 specs	0	0	test			6.987	4.980		6.987	tokens,ai
+2026-12-06 22:41	1 spec	0	0	test			60.830	16.350		60.830	tokens,ai
+2026-12-06 22:41	1 spec	0	0	test			5.139	4.100		5.139	tokens,ai
+2026-12-06 22:42	20 specs	0	0	test			26.565	38.610		26.565	tokens,ai
+2026-12-06 22:42	2 specs	0	0	test			4.124	3.800		4.124	tokens,ai
+2026-12-06 22:43	R0243: verification log and trace.md skeleton	0	0	deliver							tokens,wall,cpu,ai
