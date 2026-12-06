@@ -1,2 +1,3 @@
 # guesses
 - G1 (design, 2026-12-05): risk of c0516 Chose: normal Why: adds deterministic BM25 lesson ranking and harvest effectiveness scoring on top of c0166
+- G2 (design, 2026-12-06): Okapi BM25 parameters (k1, b), tokenization, and --limit 0 handling Chose: Standard Okapi BM25 k1=1.5, b=0.75 over lowercase alphanumeric tokens (>=2 chars, ASCII stopwords stripped), deterministic tie-break by lesson id, and --limit 0 returns core lessons only (negative or non-integer --limit exits 2) Why: Standard BM25 defaults require zero tuning, stay pure Luau with zero external dependencies, and make --limit 0 cleanly testable for core-only output.
