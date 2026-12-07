@@ -7,8 +7,10 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0520"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: Go internal/projects resolves project roots and homes with parity to projects.luau" lune run tests/run -- "$A/projects.spec.luau"
+check "AC2: Go internal/frontmatter and internal/store parse, round-trip, and locate tracker items with parity to store.luau" lune run tests/run -- "$A/frontmatter-store.spec.luau"
+check "AC3: Go internal/proc and internal/fsx enforce timeouts (124/123), timing, flock (75), symlink-safe replace, and SHA-256" lune run tests/run -- "$A/proc-fsx.spec.luau"
+check "AC4: Go internal/gitx and internal/publish implement plumbing commits, worktrees, and origin/main CAS push/retry" lune run tests/run -- "$A/gitx-publish.spec.luau"
+check "AC5: z-nile/go foundation packages pass gofmt, go vet, stdlib-only/no-CGO, exported-doc-comment, and live-store checks" lune run tests/run -- "$A/go-hygiene.spec.luau"
 
 finish
