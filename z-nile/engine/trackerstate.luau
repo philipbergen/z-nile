@@ -47,6 +47,8 @@ export type Options = {
 }
 
 trackerstate.COUNTER = ids.FILE
+trackerstate.WATCH_PASSED = ".trackers/watch-passed"
+trackerstate.OLD_WATCH_PASSED = "z-nile/watch-passed"
 -- git's empty tree: the base of a branch that shares no history with main
 trackerstate.EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 local REGULAR = { ["100644"] = true, ["100755"] = true }
@@ -92,6 +94,13 @@ function trackerstate.parseTree(text: string): Tree
 		end
 	end
 	return out
+end
+
+-- Whether a repo-relative path is the watch-net pass marker (current or legacy pre-c0489 path).
+-- Shared by watchcmd.luau and dispatcher.vetMain; intentionally NOT part of trackerstate.under so
+-- broker.luau and wrap.luau keep refusing dispatched agent pushes to watch-passed.
+function trackerstate.isWatchPassed(path: string): boolean
+	return path == trackerstate.WATCH_PASSED or path == trackerstate.OLD_WATCH_PASSED
 end
 
 -- Whether a repo-relative path is tracker state by its place alone: under a root's folder or the counter. `judge` and the

@@ -1,0 +1,104 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-06 17:27	1 spec	0	0	test			4.476	20.320		4.476	tokens,ai
+2026-12-06 17:28	1 spec	0	0	test			19.116	15.630		19.116	tokens,ai
+2026-12-06 17:28	1 spec	0	0	test			1.224	0.980		1.224	tokens,ai
+2026-12-06 17:29	1 spec	0	0	test			0.406	0.410		0.406	tokens,ai
+2026-12-06 17:30	1 spec	0	0	test			0.611	0.430		0.611	tokens,ai
+2026-12-06 17:30	affected	0	0	test			6.537	77.620		6.537	tokens,ai
+2026-12-06 17:30	affected	0	0	test			6.109	68.450		6.109	tokens,ai
+2026-12-06 17:31	4 specs	0	0	test			30.846	30.970		30.846	tokens,ai
+2026-12-06 17:31	d0518: whitelist watch-passed in vetMain and share constants	86	4	build							tokens,wall,cpu,ai
+2026-12-06 17:32	1 spec	0	0	test			1.626	1.020		1.626	tokens,ai
+2026-12-06 17:32	1 spec	0	0	test			20.101	16.150		20.101	tokens,ai
+2026-12-06 17:33	1 spec	0	0	test			17.285	13.520		17.285	tokens,ai
+2026-12-06 17:34	2 specs	0	0	test			20.787	16.660		20.787	tokens,ai
+2026-12-06 17:34	1 spec	0	0	test			1.653	1.030		1.653	tokens,ai
+2026-12-06 17:35	1 spec	0	0	test			20.174	15.980		20.174	tokens,ai
+2026-12-06 17:36	1 spec	0	0	test			1.657	1.080		1.657	tokens,ai
+2026-12-06 17:36	static	0	0	test			6.624	78.640		6.624	tokens,ai
+2026-12-06 17:40	1 spec	0	0	test			19.960	16.010		19.960	tokens,ai
+2026-12-06 17:41	1 spec	0	0	test			1.639	1.130		1.639	tokens,ai
+2026-12-06 17:41	static	0	0	test			6.197	76.420		6.197	tokens,ai
+2026-12-06 17:43	1 spec	0	0	test			1.659	1.100		1.659	tokens,ai
+2026-12-06 17:44	1 spec	0	0	test			1.851	1.270		1.851	tokens,ai
+2026-12-06 17:44	1 spec	0	0	test			1.847	1.190		1.847	tokens,ai
+2026-12-06 17:44	1 spec	0	0	test			3.917	2.630		3.917	tokens,ai
+2026-12-06 17:45	1 spec	0	0	test			12.411	2.140		12.411	tokens,ai
+2026-12-06 17:49	139 specs	0	0	test			241.765	1322.470		241.765	tokens,ai
+2026-12-06 17:49	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-06 17:53	affected	0	0	test			219.536	1456.880		219.536	tokens,ai
+2026-12-06 17:54	1 spec	0	0	test			20.590	16.530		20.590	tokens,ai
+2026-12-06 17:56	1 spec	0	0	test			0.829	0.610		0.829	tokens,ai
+2026-12-06 17:57	2 specs	0	0	test			2.265	1.930		2.265	tokens,ai
+2026-12-06 17:58	affected	0	0	test			20.272	87.980		20.272	tokens,ai
+2026-12-06 17:59	2 specs	0	0	test			0.826	0.650		0.826	tokens,ai
+2026-12-06 17:59	R0244: final verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-06 18:09	affected	0	0	test			219.713	1444.350		219.713	tokens,ai
+2026-12-06 18:10	1 spec	0	0	test			20.364	16.390		20.364	tokens,ai
+2026-12-06 18:11	1 spec	0	0	test			0.834	0.720		0.834	tokens,ai
+2026-12-06 18:14	affected	0	0	test			15.465	86.730		15.465	tokens,ai
+2026-12-06 18:15	1 spec	0	0	test			0.820	0.800		0.820	tokens,ai
+2026-12-06 18:15	1 spec	0	0	test			0.624	0.610		0.624	tokens,ai
+2026-12-06 18:17	2 specs	0	0	test			2.470	2.040		2.470	tokens,ai
+2026-12-06 18:17	1 run	0	0	other			0.205	0.030			tokens,ai
+2026-12-06 18:20	R0244: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-06 18:23	1 spec	0	0	test			2.048	1.480		2.048	tokens,ai
+2026-12-06 18:26	1 spec	0	0	test			1.851	1.540		1.851	tokens,ai
+2026-12-06 18:27	d0518: harden watchcmd source pin and harvest F1	141	5	code-review							tokens,wall,cpu,ai
+2026-12-06 18:29	1 spec	0	0	test			23.318	17.870		23.318	tokens,ai
+2026-12-06 18:30	1 spec	0	0	test			2.030	1.460		2.030	tokens,ai
+2026-12-06 18:30	static	0	0	test			13.417	84.490		13.417	tokens,ai
+2026-12-06 18:31	1 spec	0	0	test			2.438	1.780		2.438	tokens,ai
+2026-12-06 18:31	1 spec	0	0	test			2.232	1.770		2.232	tokens,ai
+2026-12-06 18:31	1 spec	0	0	test			2.243	1.660		2.243	tokens,ai
+2026-12-06 18:35	1 spec	0	0	test			3.859	3.200		3.859	tokens,ai
+2026-12-06 18:36	1 spec	0	0	test			12.812	2.420		12.812	tokens,ai
+2026-12-06 18:39	139 specs	0	0	test			206.024	1375.540		206.024	tokens,ai
+2026-12-06 18:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-06 18:40	R0244: address final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-06 18:43	1 spec	0	0	test			23.937	19.120		23.937	tokens,ai
+2026-12-06 18:43	1 spec	0	0	test			2.439	1.880		2.439	tokens,ai
+2026-12-06 18:47	affected	0	0	test			231.981	1506.620		231.981	tokens,ai
+2026-12-06 18:48	1 spec	0	0	test			0.811	0.620		0.811	tokens,ai
+2026-12-06 18:48	1 spec	0	0	test			0.808	0.690		0.808	tokens,ai
+2026-12-06 18:57	R0244: dispatch zz-review	153	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-06 19:08	affected	0	0	test			245.784	1620.960		245.784	tokens,ai
+2026-12-06 19:09	1 spec	0	0	test			23.170	18.080		23.170	tokens,ai
+2026-12-06 19:10	1 spec	0	0	test			1.012	0.720		1.012	tokens,ai
+2026-12-06 19:10	2 specs	0	0	test			1.015	0.730		1.015	tokens,ai
+2026-12-06 19:13	2 specs	0	0	test			1.013	1.030		1.013	tokens,ai
+2026-12-06 19:15	1 spec	0	0	test			1.020	0.770		1.020	tokens,ai
+2026-12-06 19:11	2 runs	0	0	other			651.283	0.520			tokens,ai
+2026-12-06 19:19	R0244: final-review-002	0	153	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-06 19:20	1 spec	0	0	test			21.706	17.720		21.706	tokens,ai
+2026-12-06 19:20	1 spec	0	0	test			2.237	1.580		2.237	tokens,ai
+2026-12-06 19:23	static	0	0	test			12.620	82.530		12.620	tokens,ai
+2026-12-06 19:38	1 spec	0	0	test			0.832	0.850		0.832	tokens,ai
+2026-12-06 19:39	1 spec	0	0	test			0.616	0.600		0.616	tokens,ai
+2026-12-06 19:39	static	0	0	test			12.547	82.740		12.547	tokens,ai
+2026-12-06 21:04	1 spec	0	0	test			0.814	0.670		0.814	tokens,ai
+2026-12-06 21:04	1 spec	0	0	test			0.810	0.710		0.810	tokens,ai
+2026-12-06 21:06	static	0	0	test			11.728	84.590		11.728	tokens,ai
+2026-12-06 21:18	1 spec	0	0	test			2.255	1.940		2.255	tokens,ai
+2026-12-06 21:21	1 spec	0	0	test			2.680	2.180		2.680	tokens,ai
+2026-12-06 21:23	1 spec	0	0	test			2.269	1.580		2.269	tokens,ai
+2026-12-06 21:23	1 spec	0	0	test			3.925	3.120		3.925	tokens,ai
+2026-12-06 23:48	2 specs	0	0	test			2.251	2.100		2.251	tokens,ai
+2026-12-06 23:50	2 specs	0	0	test			0.808	0.660		0.808	tokens,ai
+2026-12-06 23:52	1 spec	0	0	test			20.141	16.600		20.141	tokens,ai
+2026-12-06 23:53	1 spec	0	0	test			2.272	1.550		2.272	tokens,ai
+2026-12-06 23:54	static	0	0	test			11.697	82.430		11.697	tokens,ai
+2026-12-06 23:54	1 spec	0	0	test			2.231	1.650		2.231	tokens,ai
+2026-12-06 23:54	1 spec	0	0	test			2.237	1.740		2.237	tokens,ai
+2026-12-06 23:54	1 spec	0	0	test			2.032	1.540		2.032	tokens,ai
+2026-12-06 23:54	1 spec	0	0	test			3.855	3.110		3.855	tokens,ai
+2026-12-06 23:54	1 spec	0	0	test			12.814	2.340		12.814	tokens,ai
+2026-12-06 23:59	139 specs	0	0	test			219.775	1443.980		219.775	tokens,ai
+2026-12-06 23:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-07 00:04	affected	0	0	test			251.357	1626.950		251.357	tokens,ai
+2026-12-07 00:06	1 spec	0	0	test			21.316	17.420		21.316	tokens,ai
+2026-12-07 00:10	1 spec	0	0	test			0.831	0.840		0.831	tokens,ai
+2026-12-07 00:11	2 specs	0	0	test			3.092	2.530		3.092	tokens,ai
+2026-12-07 22:50	R0244: refresh trace	0	0	deliver							tokens,wall,cpu,ai
+2026-12-07 23:20	affected	0	0	test			532.343	3996.550		532.343	tokens,ai
+2026-12-07 23:20	R0244: bind d0518	225	4	deliver	4206301	gemini-4-hydrogen-medium					wall,cpu,ai

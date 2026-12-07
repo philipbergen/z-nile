@@ -555,8 +555,8 @@ local function ensureWorktree(main: string): string
 	return WT
 end
 
-local PASSED = ".trackers/watch-passed"
-local OLD_PASSED = "z-nile/watch-passed"
+local PASSED = trackerstate.WATCH_PASSED
+local OLD_PASSED = trackerstate.OLD_WATCH_PASSED
 
 -- The commit the net last passed on, recorded in the tree. Reads `.trackers/watch-passed` first and falls back to
 -- `z-nile/watch-passed` before the first post-c0489 passing run migrates it. Absent until the first passing run.
@@ -1248,7 +1248,7 @@ function watchcmd.noPassLine(dir: string): string?
 	end
 	local roots = projects.roots(projects.load(dir))
 	local newest = watch.newestSource(log, function(path: string): boolean
-		return path == PASSED or path == OLD_PASSED or trackerstate.under(path, roots)
+		return trackerstate.isWatchPassed(path) or trackerstate.under(path, roots)
 	end)
 	return watch.noPassLine(passed, newest, watchcmd.NO_PASS_LIMIT_SECONDS)
 end
