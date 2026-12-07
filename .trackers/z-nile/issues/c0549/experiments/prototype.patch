@@ -1,0 +1,556 @@
+diff --git a/.claude/skills/artillery-arch b/.claude/skills/artillery-arch
+new file mode 120000
+index 000000000..d92556107
+--- /dev/null
++++ b/.claude/skills/artillery-arch
+@@ -0,0 +1 @@
++../../artillery/skills/artillery-arch
+\ No newline at end of file
+diff --git a/.claude/skills/artillery-test b/.claude/skills/artillery-test
+new file mode 120000
+index 000000000..19274a5bf
+--- /dev/null
++++ b/.claude/skills/artillery-test
+@@ -0,0 +1 @@
++../../artillery/skills/artillery-test
+\ No newline at end of file
+diff --git a/.trackers/artillery/.luaurc b/.trackers/artillery/.luaurc
+new file mode 100644
+index 000000000..6aa093d8b
+--- /dev/null
++++ b/.trackers/artillery/.luaurc
+@@ -0,0 +1,10 @@
++{
++  "languageMode": "strict",
++  "aliases": {
++    "logic": "../../artillery/src/shared/Logic",
++    "shared": "../../artillery/src/shared",
++    "arcade": "../../arcade/src/shared",
++    "tests": "../../artillery/tests",
++    "znile": "../../z-nile"
++  }
++}
+diff --git a/.trackers/artillery/issues/active/.gitkeep b/.trackers/artillery/issues/active/.gitkeep
+new file mode 100644
+index 000000000..e69de29bb
+diff --git a/.trackers/artillery/rafts/active/.gitkeep b/.trackers/artillery/rafts/active/.gitkeep
+new file mode 100644
+index 000000000..e69de29bb
+diff --git a/AGENTS.md b/AGENTS.md
+index 26639c214..cb0fffc7d 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,6 +1,6 @@
+ # pickman
+ 
+-A first-person Pac-Man clone for Roblox, built with Rojo, strict Luau, and Lune for headless tests. New machine: see `SETUP.md`. The game is the `pickman` project, in `pickman/` (its `src/`, specs, Rojo projects and issues, `.trackers/pickman/`); the tooling that tracks and gates it is `z-nile/` (zz-rules skill, Projects). The arcade's projects are registered too (c0183): `arcade/` (the library every place shares), `portal/` (the experience's start place) and the games `snake/`, `invaders/` and `asteroids/`; `artillery` is registered too (c0548, its home comes in c0549), and each keeps its product decisions in `<name>/game-design.md`, and the library its design in `arcade/architecture.md`. Every project with code has the same home as `pickman/` (c0184): `check.sh`, `.luaurc`, `default.project.json`, `src/`, `tests/` and `skills/`, which the gate checks for each registered project (z-nile/README.md, A project's home).
++A first-person Pac-Man clone for Roblox, built with Rojo, strict Luau, and Lune for headless tests. New machine: see `SETUP.md`. The game is the `pickman` project, in `pickman/` (its `src/`, specs, Rojo projects and issues, `.trackers/pickman/`); the tooling that tracks and gates it is `z-nile/` (zz-rules skill, Projects). The arcade's projects are registered too (c0183): `arcade/` (the library every place shares), `portal/` (the experience's start place) and the games `snake/`, `invaders/` and `asteroids/`; `artillery` is registered too (c0548), with its home `artillery/` (c0549); each keeps its product decisions in `<name>/game-design.md`, and the library its design in `arcade/architecture.md`. Every project with code has the same home as `pickman/` (c0184): `check.sh`, `.luaurc`, `default.project.json`, `src/`, `tests/` and `skills/`, which the gate checks for each registered project (z-nile/README.md, A project's home).
+ 
+ **Non-negotiable:** no code without a tracker issue, and work is done only when its `check.sh` passes. **Every change is made in a git worktree under `.worktree/` and lands by pull request** (a capture lands with `./zn land`, after a local full gate); the main checkout is never edited, except by `./zn` itself (`ready`, `stop`, `sync`, and the board refresh after every publish or `land`), which only fast-forwards it, clears ignored files from item folders that left it, and writes ignored files (`prompt.md`, `.cache/board.html`, the dispatcher's run state in `.cache/dispatch/`, who carries what in `.cache/work/`, the approval runs in `.cache/approve/`, the built live daemon in `.cache/bin/`, its Go build cache in `.cache/go-build/`, its state in `.cache/live/`, the watch net's lock, rerun request and each kick's log, ready, exit and pid files in `.cache/watch-net/`, written by `./zn watch-kick` and `./zn watch-net` from any worktree) (zz-rules skill, Worktrees and Landing a change). Start execution with `/z-code <R-id>` in a session in the main checkout: that is z-work with that raft named (`./zn work <R-id>`), which delivers it and every raft it depends on. With no raft named, run `./zn work`: the worker also designs and readies, on recorded guesses (`./zn guesses`), and nothing unapproved lands. The unattended launcher stays `./zn dispatch <id>` (zz-rules skill, Dispatch; `.models.toml` names the models). Autonomy boundaries (Tier 1 act autonomously, Tier 2 record a guess, Tier 3 hard stop / ask first) are defined in the Autonomy Matrix of `z-nile/skills/zz-rules/SKILL.md`. Before doing anything, read the skill that applies. The skills hold all the rules.
+ 
+@@ -30,8 +30,8 @@ The skills are z-nile's (`z-nile/skills/`) and each project's (`<project>/skills
+ | `z-nile/skills/zz-stats/SKILL.md` | cost and rework reporting |
+ | `pickman/skills/pickman-arch/SKILL.md` | designing or writing anything in `pickman/src/` |
+ | `pickman/skills/pickman-test/SKILL.md` | writing pickman's game specs (with zz-test) |
+-| `<name>/skills/<name>-arch/SKILL.md`, for `arcade`, `portal`, `snake`, `invaders` and `asteroids` | designing or writing anything in that project's `src/` (each follows pickman-arch's rules with the changes it states, arcade's for a library) |
+-| `<name>/skills/<name>-test/SKILL.md`, for the same five | writing that project's specs (with zz-test and pickman-test) |
++| `<name>/skills/<name>-arch/SKILL.md`, for `arcade`, `portal`, `snake`, `invaders`, `asteroids` and `artillery` | designing or writing anything in that project's `src/` (each follows pickman-arch's rules with the changes it states, arcade's for a library) |
++| `<name>/skills/<name>-test/SKILL.md`, for the same six | writing that project's specs (with zz-test and pickman-test) |
+ 
+ The `z-` skills are the pipeline, in order; the `zz-` skills are called from inside a step. The `zz-` and `z-` prefixes are z-nile's: a project's skills are named `<project>-…`.
+ 
+diff --git a/README.md b/README.md
+index aa8ac40e7..e59e50ea0 100644
+--- a/README.md
++++ b/README.md
+@@ -10,7 +10,7 @@ z-nile is a ticket tracker and delivery pipeline for software that AI agents bui
+ 
+ It runs inside an AI CLI. Claude Code is the default, and `.models.toml` names the CLI and model for each stage and lists the other CLIs z-nile can drive.
+ 
+-This repository holds z-nile and the projects it builds: `z-nile/` is the tooling, and `pickman/` and the arcade (`arcade/`, `portal/`, `snake/`, `invaders/`, `asteroids/`) are Roblox games, with their shared library and start place, built with it.
++This repository holds z-nile and the projects it builds: `z-nile/` is the tooling, and `pickman/`, the arcade (`arcade/`, `portal/`, `snake/`, `invaders/`, `asteroids/`) and `artillery/` are Roblox games, with their shared library and start place, built with it.
+ 
+ ## What it does
+ 
+diff --git a/artillery/.luaurc b/artillery/.luaurc
+new file mode 100644
+index 000000000..ac84d2248
+--- /dev/null
++++ b/artillery/.luaurc
+@@ -0,0 +1,10 @@
++{
++  "languageMode": "strict",
++  "aliases": {
++    "logic": "./src/shared/Logic",
++    "shared": "./src/shared",
++    "arcade": "../arcade/src/shared",
++    "tests": "./tests",
++    "znile": "../z-nile"
++  }
++}
+diff --git a/artillery/architecture.md b/artillery/architecture.md
+new file mode 100644
+index 000000000..96f2857ea
+--- /dev/null
++++ b/artillery/architecture.md
+@@ -0,0 +1,11 @@
++# Artillery architecture
++
++No code yet: c0549 scaffolds this home, as c0184 scaffolded the arcade's. Shared code comes from the `arcade` library (`arcade/architecture.md`). This file grows with the project's first design.
++
++## Allowed dependencies
++
++One `Consumer -> Provider` per line.
++
++```deps
++# no features yet
++```
+diff --git a/artillery/check.sh b/artillery/check.sh
+new file mode 100755
+index 000000000..9b2e7183c
+--- /dev/null
++++ b/artillery/check.sh
+@@ -0,0 +1,4 @@
++#!/usr/bin/env bash
++# artillery's gate (c0184): the repository's gate for this project alone. See z-nile/skills/zz-test/SKILL.md.
++#   artillery/check.sh [--full|--affected] [--base REF]
++exec bash "$(dirname "$0")/../z-nile/check.sh" --project artillery "$@"
+diff --git a/artillery/default.project.json b/artillery/default.project.json
+new file mode 100644
+index 000000000..7f9a6f35a
+--- /dev/null
++++ b/artillery/default.project.json
+@@ -0,0 +1,24 @@
++{
++  "name": "artillery",
++  "tree": {
++    "$className": "DataModel",
++    "Players": {
++      "$properties": { "CharacterAutoLoads": false }
++    },
++    "ReplicatedStorage": {
++      "Shared": { "$path": "src/shared" },
++      "Arcade": { "$path": "../arcade/src/shared" }
++    },
++    "ServerStorage": {
++      "Arcade": { "$path": "../arcade/src/server" }
++    },
++    "ServerScriptService": {
++      "Server": { "$path": "src/server" }
++    },
++    "StarterPlayer": {
++      "StarterPlayerScripts": {
++        "Client": { "$path": "src/client" }
++      }
++    }
++  }
++}
+diff --git a/artillery/selene.toml b/artillery/selene.toml
+new file mode 100644
+index 000000000..b2ca20549
+--- /dev/null
++++ b/artillery/selene.toml
+@@ -0,0 +1,8 @@
++std = "roblox"
++# a home's .cache holds fixtures' copies of the tooling (c0120: every home has one), never sources
++exclude = ["**/.cache/**"]
++
++[rules]
++global_usage = "deny"
++unused_variable = "deny"
++shadowing = "warn"
+diff --git a/artillery/skills/artillery-arch/SKILL.md b/artillery/skills/artillery-arch/SKILL.md
+new file mode 100644
+index 000000000..12ecab67b
+--- /dev/null
++++ b/artillery/skills/artillery-arch/SKILL.md
+@@ -0,0 +1,36 @@
++---
++name: artillery-arch
++extends: pickman-arch
++description: Code structure rules for artillery's game (a first-person 3D tank duel: pure Logic features vs thin Roblox adapters, the same require rules as pickman's, server authority and fog of war, and how it uses the arcade library). Read before designing or writing anything in artillery/src/. The tooling's own rules are in zz-arch.
++---
++
++# Architecture (artillery)
++
++Artillery is a game in its home `artillery/`: every path in this skill is relative to `artillery/`, where its specs and `check.sh` files run (`artillery/src/shared/Logic/...` in the repository). Its product decisions are `artillery/game-design.md` and binding; its map of features and their dependencies is `artillery/architecture.md`.
++
++## The rules are pickman's
++Read `pickman/skills/pickman-arch/SKILL.md` first. Its Layout rows, Rules 1 to 8 and Design checklist are artillery's too, as written, with the changes below. Artillery keeps no copy of them: a change to a rule is made there once and applies here, and a rule that must differ for artillery is stated in this skill instead. Pickman's examples (its maze, ghosts and lobby) are pickman's: the same rules apply to artillery's own features.
++
++## Layout (Rojo: `default.project.json` is the game place)
++| path | Roblox location | contains |
++|---|---|---|
++| `src/shared/Logic/<Feature>/` | ReplicatedStorage.Shared.Logic | **pure game logic**, as pickman's |
++| `src/shared/` (outside Logic) | ReplicatedStorage.Shared | shared adapters: types, remotes, config tables. ModuleScripts only |
++| `src/server/` | ServerScriptService.Server | server adapters. `Main.server.luau` boots them |
++| `src/client/` | StarterPlayerScripts.Client | client adapters: camera, input, rendering, HUD. `Main.client.luau` boots them |
++
++`tests/meta/architecture.spec.luau` enforces the structural rules here: it runs pickman's meta spec from this home, so it reads `artillery/src` and `artillery/architecture.md`.
++
++## Changes to pickman's rules
++1. **Arcade features are leaves that adapters wire in** (`arcade/architecture.md`). Artillery's Logic never requires arcade Logic: an arcade feature reaches Logic as a parameter (an RNG, a store, a travel status), and an adapter requires it through `@game/ReplicatedStorage/Arcade/...` (server adapters also `@game/ServerStorage/Arcade/...`). The gate holds it (c0185): `tests/meta/architecture.spec` fails a Logic require that resolves outside the home, `@game/ServerStorage/...` is allowed from a server root only, and a spec reaches the library as `@arcade/Logic/<Feature>`.
++2. **The server is authoritative** (rule 7) for artillery's state; the clients send intents and render. Under fog of war the server never sends a client what that player has not seen (game-design.md: "The server never sends hidden state to a client").
++
++## Design checklist (answer these in every artillery issue's Design section)
++Pickman's checklist, answered for artillery:
++- **Scalability**: the terrain grid of ground columns, its craters and falling tanks, the shells in flight and the recorded shots, for a bot match and a live 1v1 (game-design.md, Proposed starting points).
++- **Maintainability**: each round is data plus its flight and blast behaviour, so a new round is added without new rules (game-design.md, Arsenal).
++- **Usability**: how it feels and the developer API; every action has a keyboard, gamepad and touch control, and the stale map, the ghost tank and the missile-cam read from the cockpit (game-design.md).
++- **Touched modules**: the exact paths, used for spend attribution and for choosing affected tests.
++
++## Lessons
++Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it.
+diff --git a/artillery/skills/artillery-test/SKILL.md b/artillery/skills/artillery-test/SKILL.md
+new file mode 100644
+index 000000000..ba1264164
+--- /dev/null
++++ b/artillery/skills/artillery-test/SKILL.md
+@@ -0,0 +1,21 @@
++---
++name: artillery-test
++extends: pickman-test
++description: How artillery's game is tested - from artillery's home, with pickman's spec tiers and helpers, and which of them artillery has. Read with zz-test (the gate, check.sh, the guards) before writing an artillery spec.
++---
++
++# Testing (artillery)
++
++This is artillery's half of testing. The gate, the runner, `check.sh` files, sequestration, the affected-spec selector and the repository guards are z-nile's, in the zz-test skill, and bind here too. The spec tiers, the shape of a spec and the simulation harness are pickman's, in `pickman/skills/pickman-test/SKILL.md`: read it.
++
++## Running artillery's specs
++Specs run from artillery's home, `artillery/`: `cd artillery && lune run tests/run -- tests/unit/Foo`, or `artillery/check.sh` for artillery's whole gate. Every path in pickman-test is relative to the project's home, so for artillery it is relative to `artillery/`, where `artillery/.luaurc` points `@tests`, `@logic` and `@shared` at artillery's own folders and `@arcade` at the library's `src/shared` (`../arcade/src/shared`). The assertions (`@tests/lib/t`) and `renamed` are the shared ones, re-exported from `artillery/tests/lib/`.
++
++## What artillery has
++- `tests/meta/architecture.spec.luau` runs pickman's structural rules from this home (the pickman-arch rules, on `artillery/src`).
++- `tests/meta/fence.spec.luau` proves the run is guarded and jailed to `artillery/.cache`, as pickman's does.
++- `tests/meta/home.spec.luau` checks this home against the home rule (z-nile/README.md, A project's home), so a missing file or a wrong setting fails its gate.
++- A tier folder (`tests/unit/<Feature>`, `contract`, `scenario`, `place`) appears with its first spec. The helpers `sim` and `fakeengine` are pickman's (`pickman/tests/lib/`): an artillery spec never requires another home's helper. One that needs a helper asks for its move into the shared harness (`z-nile/tests/lib/`), as c0185 did for `place` (`tests/lib/place.luau` re-exports it, and `tests/place/library.spec.luau` is this home's place tier).
++
++## Lessons
++Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it.
+diff --git a/artillery/src/client/Main.client.luau b/artillery/src/client/Main.client.luau
+new file mode 100644
+index 000000000..e212b36f9
+--- /dev/null
++++ b/artillery/src/client/Main.client.luau
+@@ -0,0 +1,2 @@
++--!strict
++-- artillery's client entry (c0549 scaffold, as c0184): boots the client adapters as the features arrive.
+diff --git a/artillery/src/server/Main.server.luau b/artillery/src/server/Main.server.luau
+new file mode 100644
+index 000000000..06298ac2a
+--- /dev/null
++++ b/artillery/src/server/Main.server.luau
+@@ -0,0 +1,2 @@
++--!strict
++-- artillery's server entry (c0549 scaffold, as c0184): boots the server adapters as the features arrive.
+diff --git a/artillery/src/shared/Logic/.gitkeep b/artillery/src/shared/Logic/.gitkeep
+new file mode 100644
+index 000000000..e69de29bb
+diff --git a/artillery/stylua.toml b/artillery/stylua.toml
+new file mode 100644
+index 000000000..537cf00ed
+--- /dev/null
++++ b/artillery/stylua.toml
+@@ -0,0 +1,9 @@
++column_width = 110
++line_endings = "Unix"
++indent_type = "Tabs"
++indent_width = 4
++quote_style = "AutoPreferDouble"
++call_parentheses = "Always"
++
++[sort_requires]
++enabled = true
+diff --git a/artillery/tests/inputs.tsv b/artillery/tests/inputs.tsv
+new file mode 100644
+index 000000000..5773f9a71
+--- /dev/null
++++ b/artillery/tests/inputs.tsv
+@@ -0,0 +1,8 @@
++# extra inputs per spec: <spec, relative to the home>	<input: repo-relative file, folder/, * (every blob plus HEAD), or ref:<full ref>>
++tests/meta/home.spec.luau	artillery/
++tests/meta/home.spec.luau	stylua.toml
++tests/meta/home.spec.luau	selene.toml
++tests/meta/fence.spec.luau	*
++tests/meta/architecture.spec.luau	artillery/architecture.md
++tests/meta/architecture.spec.luau	artillery/src/
++tests/meta/architecture.spec.luau	artillery/tests/
+diff --git a/artillery/tests/lib/place.luau b/artillery/tests/lib/place.luau
+new file mode 100644
+index 000000000..bc2dc35fc
+--- /dev/null
++++ b/artillery/tests/lib/place.luau
+@@ -0,0 +1,4 @@
++--!strict
++-- The place harness is the shared one (z-nile/tests/lib/place.luau, c0185); this home's specs reach it as @tests/lib/place,
++-- which .luaurc points at this home's tests/, so the selector reads this file as this home's place.
++return require("../../../z-nile/tests/lib/place")
+diff --git a/artillery/tests/lib/renamed.luau b/artillery/tests/lib/renamed.luau
+new file mode 100644
+index 000000000..9d8a409fa
+--- /dev/null
++++ b/artillery/tests/lib/renamed.luau
+@@ -0,0 +1,4 @@
++--!strict
++-- The compaction-map lookup is the shared harness's (z-nile/tests/lib/renamed.luau); this home's specs reach it as
++-- @tests/lib/renamed, which this home's .luaurc points at its own tests/ (c0184).
++return require("../../../z-nile/tests/lib/renamed")
+diff --git a/artillery/tests/lib/t.luau b/artillery/tests/lib/t.luau
+new file mode 100644
+index 000000000..a8a7f695b
+--- /dev/null
++++ b/artillery/tests/lib/t.luau
+@@ -0,0 +1,9 @@
++--!strict
++-- The assertions every spec uses are the shared runner's (z-nile/tests/lib/t.luau); this home's specs reach them
++-- as @tests/lib/t, which this home's .luaurc points at its own tests/ (c0184).
++local t = require("../../../z-nile/tests/lib/t")
++
++export type Case = t.Case
++export type Spec = t.Spec
++
++return t
+diff --git a/artillery/tests/meta/architecture.spec.luau b/artillery/tests/meta/architecture.spec.luau
+new file mode 100644
+index 000000000..4ce6bd90d
+--- /dev/null
++++ b/artillery/tests/meta/architecture.spec.luau
+@@ -0,0 +1,4 @@
++--!strict
++-- The structural rules of the game homes (c0184): pickman's meta spec, run from artillery/ like every artillery spec, so it reads
++-- artillery/src and artillery/architecture.md. The rules are the pickman-arch skill's, written and enforced once.
++return require("../../../pickman/tests/meta/architecture.spec")
+diff --git a/artillery/tests/meta/architecture.watch.txt b/artillery/tests/meta/architecture.watch.txt
+new file mode 100644
+index 000000000..321916f65
+--- /dev/null
++++ b/artillery/tests/meta/architecture.watch.txt
+@@ -0,0 +1,13 @@
++artillery/.luaurc
++artillery/check.sh
++artillery/default.project.json
++artillery/selene.toml
++artillery/src/client/Main.client.luau
++artillery/src/server/Main.server.luau
++artillery/src/shared/Logic/.gitkeep
++artillery/stylua.toml
++artillery/tests/inputs.tsv
++artillery/tests/lib/place.luau
++artillery/tests/lib/renamed.luau
++artillery/tests/lib/t.luau
++artillery/tests/run.luau
+diff --git a/artillery/tests/meta/fence.spec.luau b/artillery/tests/meta/fence.spec.luau
+new file mode 100644
+index 000000000..cea900cb8
+--- /dev/null
++++ b/artillery/tests/meta/fence.spec.luau
+@@ -0,0 +1,4 @@
++--!strict
++-- artillery's specs run from artillery/, jailed to artillery/.cache (c0184): the repository-fence spec, run here too, proves in artillery's own
++-- gate that this run is guarded and can write nothing outside its .cache.
++return require("../../../z-nile/tests/tooling/repo-fence.spec")
+diff --git a/artillery/tests/meta/fence.watch.txt b/artillery/tests/meta/fence.watch.txt
+new file mode 100644
+index 000000000..321916f65
+--- /dev/null
++++ b/artillery/tests/meta/fence.watch.txt
+@@ -0,0 +1,13 @@
++artillery/.luaurc
++artillery/check.sh
++artillery/default.project.json
++artillery/selene.toml
++artillery/src/client/Main.client.luau
++artillery/src/server/Main.server.luau
++artillery/src/shared/Logic/.gitkeep
++artillery/stylua.toml
++artillery/tests/inputs.tsv
++artillery/tests/lib/place.luau
++artillery/tests/lib/renamed.luau
++artillery/tests/lib/t.luau
++artillery/tests/run.luau
+diff --git a/artillery/tests/meta/home.spec.luau b/artillery/tests/meta/home.spec.luau
+new file mode 100644
+index 000000000..9b805720f
+--- /dev/null
++++ b/artillery/tests/meta/home.spec.luau
+@@ -0,0 +1,4 @@
++--!strict
++-- The home rule for artillery (c0184): what every project with code has in its home (z-nile/README.md, A project's home), run
++-- from this folder, so a change to the home selects it.
++return require("../../../z-nile/tests/lib/homespec")
+diff --git a/artillery/tests/meta/home.watch.txt b/artillery/tests/meta/home.watch.txt
+new file mode 100644
+index 000000000..321916f65
+--- /dev/null
++++ b/artillery/tests/meta/home.watch.txt
+@@ -0,0 +1,13 @@
++artillery/.luaurc
++artillery/check.sh
++artillery/default.project.json
++artillery/selene.toml
++artillery/src/client/Main.client.luau
++artillery/src/server/Main.server.luau
++artillery/src/shared/Logic/.gitkeep
++artillery/stylua.toml
++artillery/tests/inputs.tsv
++artillery/tests/lib/place.luau
++artillery/tests/lib/renamed.luau
++artillery/tests/lib/t.luau
++artillery/tests/run.luau
+diff --git a/artillery/tests/place/library.spec.luau b/artillery/tests/place/library.spec.luau
+new file mode 100644
+index 000000000..a08f01179
+--- /dev/null
++++ b/artillery/tests/place/library.spec.luau
+@@ -0,0 +1,4 @@
++--!strict
++-- This home's place tier (c0185): the shared place spec, run on this home's place (z-nile/tests/lib/placespec.luau).
++local place = require("@tests/lib/place")
++return require("../../../z-nile/tests/lib/placespec")(place)
+diff --git a/artillery/tests/place/library.watch.txt b/artillery/tests/place/library.watch.txt
+new file mode 100644
+index 000000000..685cad087
+--- /dev/null
++++ b/artillery/tests/place/library.watch.txt
+@@ -0,0 +1,3 @@
++artillery/.luaurc
++artillery/default.project.json
++artillery/tests/lib/place.luau
+diff --git a/artillery/tests/run.luau b/artillery/tests/run.luau
+new file mode 100644
+index 000000000..130b22c50
+--- /dev/null
++++ b/artillery/tests/run.luau
+@@ -0,0 +1,5 @@
++--!strict
++-- artillery's spec runner (c0184): the repository's one runner, z-nile/tests/run.luau, run from this project's home, so
++-- its specs, their fixtures (artillery/.cache) and the paths they name are artillery's. From artillery/:
++--   lune run tests/run [-- <spec files relative to artillery/>]
++return require("../../z-nile/tests/run")
+diff --git a/z-nile/README.md b/z-nile/README.md
+index b34537acd..99ce57948 100644
+--- a/z-nile/README.md
++++ b/z-nile/README.md
+@@ -22,7 +22,7 @@ flowchart LR
+ 
+ z-nile takes a one-line idea to a merged, tested pull request. A person decides the idea and approves; AI workers carry everything in between. A ticket moves through seven stages: idea, design, bundle, code, review, approval, landed. Open README.html for the illustrated guide: intention, mechanics and how to use it.
+ 
+-z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. `artillery` is registered too (c0548) but has no home yet (c0549 scaffolds it). z-nile belongs to no game.
++z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. `artillery` is registered too (c0548), a game with its own home (c0549). z-nile belongs to no game.
+ 
+ ## Intent
+ z-nile exists so that people spend their time on ideas and designs, and agents carry everything after that to merge. This section is the intent, set by the user (2026-11-07, c0264); what of it is built is labelled sub-section by sub-section in How it should work.
+@@ -224,10 +224,10 @@ A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branc
+ | `zz-test` | every step | the gate, the spec runner, `check.sh`, sequestration and the guards |
+ | `zz-stats` | on demand | cost per issue and the rework rate |
+ | `pickman-arch`, `pickman-test` | pickman's design and build | pickman's code structure, and its game spec tiers |
+-| `arcade-arch`, `arcade-test`, `portal-arch`, `portal-test`, `snake-arch`, `snake-test`, `invaders-arch`, `invaders-test`, `asteroids-arch`, `asteroids-test` | the arcade's design and build (c0184) | each project's code structure (pickman's rules, with the changes the skill states) and its spec tiers |
++| `arcade-arch`, `arcade-test`, `portal-arch`, `portal-test`, `snake-arch`, `snake-test`, `invaders-arch`, `invaders-test`, `asteroids-arch`, `asteroids-test`, `artillery-arch`, `artillery-test` | the arcade's design and build (c0184; artillery's, c0549) | each project's code structure (pickman's rules, with the changes the skill states) and its spec tiers |
+ 
+ ## A project's home
+-A project with code has a home, `<name>/`, with its tracker root at `.trackers/<name>/`. `pickman/` and the arcade's five (`arcade/`, `portal/`, `snake/`, `invaders/` and `asteroids/`, c0184) have the same home; the gate checks it for every project of `z-nile/projects.toml` except z-nile, whose home holds the tooling:
++A project with code has a home, `<name>/`, with its tracker root at `.trackers/<name>/`. `pickman/`, the arcade's five (`arcade/`, `portal/`, `snake/`, `invaders/` and `asteroids/`, c0184) and `artillery/` (c0549) have the same home; the gate checks it for every project of `z-nile/projects.toml` except z-nile, whose home holds the tooling:
+ - `check.sh`: the project's gate, `exec bash "$(dirname "$0")/../z-nile/check.sh" --project <name> "$@"`.
+ - `.luaurc`, with the aliases `logic`, `shared`, `tests` and `znile` pointed at the home's own folders (`znile` at `../z-nile`), `arcade` at the library's `src/shared` (`../arcade/src/shared`, the same line in every home, the library's included), and `stylua.toml` and `selene.toml`, the root's.
+ - `default.project.json`, and any other `*.project.json`: the places the home builds. Every `$path` is a folder of the home, but for the library's two (`../arcade/src/shared` and `../arcade/src/server`), which the default place maps as `ReplicatedStorage.Arcade` and `ServerStorage.Arcade` in every home (c0185). A `$path` is a string or `{"optional": "<path>"}`; any other value is reported, because the reader of the project files cannot follow it. The rule also asks Rojo itself what each project file builds, reports a file Rojo reads from outside the home and the library's two folders, a library file Rojo puts anywhere but at its node, and a project file Rojo loads from a mapped folder.
+diff --git a/z-nile/engine/checkpaths.luau b/z-nile/engine/checkpaths.luau
+index 2843cb46b..132a07d01 100644
+--- a/z-nile/engine/checkpaths.luau
++++ b/z-nile/engine/checkpaths.luau
+@@ -76,6 +76,7 @@ local PREFIXES = {
+ 	"snake/",
+ 	"invaders/",
+ 	"asteroids/",
++	"artillery/",
+ 	"tracker/",
+ 	".tracker/",
+ 	".trackers/",
+diff --git a/z-nile/lib/watch.luau b/z-nile/lib/watch.luau
+index 2ca00e125..5d293f898 100644
+--- a/z-nile/lib/watch.luau
++++ b/z-nile/lib/watch.luau
+@@ -99,6 +99,7 @@ local GAME_HOME: { [string]: boolean } = {
+ 	snake = true,
+ 	invaders = true,
+ 	asteroids = true,
++	artillery = true,
+ }
+ 
+ local SHARED_ROOT: { [string]: boolean } = {
+diff --git a/z-nile/skills/zz-rules/SKILL.md b/z-nile/skills/zz-rules/SKILL.md
+index f75143970..7ba3dd499 100644
+--- a/z-nile/skills/zz-rules/SKILL.md
++++ b/z-nile/skills/zz-rules/SKILL.md
+@@ -5,7 +5,7 @@ description: Rules and CLI for the local issue/raft tracker (IDs, types, lifecyc
+ 
+ # Tracker
+ 
+-All work is tracked in project roots, which are committed. `z-nile/projects.toml` lists the projects, each with the root that holds its issues and rafts: pickman's is `.trackers/pickman/` and z-nile's, the tooling's, is `.trackers/z-nile/`. The arcade's projects keep theirs the same way, `.trackers/<name>/` with the home `<name>/` (c0183: `arcade`, `portal`, `snake`, `invaders`, `asteroids`; c0548: `artillery` is registered, its home comes in c0549). A directory it does not list is not a project. Each project also has a home, the folder that holds its root and in which its `check.sh` files and specs run: `pickman/` for pickman (its `src/`, `tests/`, `scripts/` and Rojo projects are there) and `z-nile/` for z-nile (the engine, the gate, and the tooling's specs and harness in `z-nile/tests/`); the repository root belongs to no project (c0120). `./zn check` runs a pickman item's `check.sh` from `pickman/` and a z-nile item's from `z-nile/`, so the paths it names are its project's, and `./zn find` and `members` print paths from the folder you run them in. The folder you run `./zn` in also gives the project (`pickman/` gives pickman, `z-nile/` z-nile; `--project` overrides it). `tracker/` is a retired root (c0120): it holds only the old counter's tombstone, and `./zn audit` and the gate fail if anything else appears there. One counter numbers every project, so a bare id is unique across the repository, and every command that takes an id (`find`, `members`, `status`, `capture`, …) searches every root. The engine, its templates (`z-nile/templates/`), the counter and the compaction map live in `z-nile/` and belong to no project. The command is `./zn` at the repository root (`scripts/tracker.sh` forwards to it until every raft whose sequestered `check.sh` names that path is done). The only way to change tracker state is `./zn`. Don't move tracker directories by hand. Inside a raft, commit with `./zn commit`; capture, prep and doc-only worktrees, which have no active raft, use plain `git add` and `git commit` (see Landing a change). Every change is made in a worktree (see Worktrees).
++All work is tracked in project roots, which are committed. `z-nile/projects.toml` lists the projects, each with the root that holds its issues and rafts: pickman's is `.trackers/pickman/` and z-nile's, the tooling's, is `.trackers/z-nile/`. The arcade's projects keep theirs the same way, `.trackers/<name>/` with the home `<name>/` (c0183: `arcade`, `portal`, `snake`, `invaders`, `asteroids`; c0548 and c0549: `artillery`). A directory it does not list is not a project. Each project also has a home, the folder that holds its root and in which its `check.sh` files and specs run: `pickman/` for pickman (its `src/`, `tests/`, `scripts/` and Rojo projects are there) and `z-nile/` for z-nile (the engine, the gate, and the tooling's specs and harness in `z-nile/tests/`); the repository root belongs to no project (c0120). `./zn check` runs a pickman item's `check.sh` from `pickman/` and a z-nile item's from `z-nile/`, so the paths it names are its project's, and `./zn find` and `members` print paths from the folder you run them in. The folder you run `./zn` in also gives the project (`pickman/` gives pickman, `z-nile/` z-nile; `--project` overrides it). `tracker/` is a retired root (c0120): it holds only the old counter's tombstone, and `./zn audit` and the gate fail if anything else appears there. One counter numbers every project, so a bare id is unique across the repository, and every command that takes an id (`find`, `members`, `status`, `capture`, …) searches every root. The engine, its templates (`z-nile/templates/`), the counter and the compaction map live in `z-nile/` and belong to no project. The command is `./zn` at the repository root (`scripts/tracker.sh` forwards to it until every raft whose sequestered `check.sh` names that path is done). The only way to change tracker state is `./zn`. Don't move tracker directories by hand. Inside a raft, commit with `./zn commit`; capture, prep and doc-only worktrees, which have no active raft, use plain `git add` and `git commit` (see Landing a change). Every change is made in a worktree (see Worktrees).
+ 
+ ## Items
+ | kind | ID | example |
+diff --git a/z-nile/tests/acceptance/c0114/registry.spec.luau b/z-nile/tests/acceptance/c0114/registry.spec.luau
+index b93529286..0c6f9610c 100644
+--- a/z-nile/tests/acceptance/c0114/registry.spec.luau
++++ b/z-nile/tests/acceptance/c0114/registry.spec.luau
+@@ -15,6 +15,9 @@ local function refused(text: string, needle: string)
+ 	t.expect(string.find(err or "", needle, 1, true) ~= nil).toBe(true)
+ end
+ 
++-- c0549 override: the projects whose <name>/.tracker root c0489 retired, frozen (a project registered later has none)
++local MOVED_BY_C0489 = { "pickman", "z-nile", "arcade", "portal", "snake", "invaders", "asteroids" }
++
+ local function project(name: string, root: string): string
+ 	return `[[project]]\nname = "{name}"\nroot = "{root}"\n`
+ end
+@@ -42,8 +45,17 @@ return t.spec("c0114 the project registry", function(it)
+ 				table.insert(rootsInOrder, p.root)
+ 			end
+ 			t.expect(r.retired[1]).toBe("tracker")
+-			for _, p in r.projects do
+-				t.expect(table.find(r.retired, `{p.name}/.tracker`) ~= nil).toBe(true)
++			-- c0549 override: only the projects c0489 moved had a <name>/.tracker to retire; one registered after it
++			-- (artillery, c0548) never had one, so the rule is that frozen list, and every retired one is a project
++			for _, name in MOVED_BY_C0489 do
++				t.expect(projects.named(r, name) ~= nil).toBe(true)
++				t.expect(table.find(r.retired, `{name}/.tracker`) ~= nil).toBe(true)
++			end
++			for _, root in r.retired do
++				local name = string.match(root, "^([^/]+)/%.tracker$")
++				if name ~= nil then
++					t.expect(table.find(MOVED_BY_C0489, name) ~= nil).toBe(true)
++				end
+ 			end
+ 			t.expect(projects.roots(r)).toEqual(rootsInOrder)
+ 		end
+diff --git a/z-nile/tests/acceptance/c0120/old-roots.spec.luau b/z-nile/tests/acceptance/c0120/old-roots.spec.luau
+index 13c034210..50aa8a2f7 100644
+--- a/z-nile/tests/acceptance/c0120/old-roots.spec.luau
++++ b/z-nile/tests/acceptance/c0120/old-roots.spec.luau
+@@ -64,8 +64,10 @@ return t.spec("c0120 the old places stay empty", function(it)
+ 		function()
+ 			local reg = projects.load(TOP)
+ 			t.expect(reg.retired[1]).toBe("tracker")
+-			for _, p in reg.projects do
+-				t.expect(table.find(reg.retired, `{p.name}/.tracker`) ~= nil).toBe(true)
++			-- c0549 override: only the projects c0489 moved had a <name>/.tracker to retire (artillery, registered
++			-- by c0548, never had one)
++			for _, name in { "pickman", "z-nile", "arcade", "portal", "snake", "invaders", "asteroids" } do
++				t.expect(table.find(reg.retired, `{name}/.tracker`) ~= nil).toBe(true)
+ 			end
+ 			t.expect(codes(audit.leftovers(TOP, audit.scan(TOP), reg))).toEqual({})
+ 			local r = process.exec("git", { "ls-files", "--", "tracker" }, { cwd = TOP })
+diff --git a/z-nile/tests/lib/speccache.luau b/z-nile/tests/lib/speccache.luau
+index 3cb33f7db..e5266a0d8 100644
+--- a/z-nile/tests/lib/speccache.luau
++++ b/z-nile/tests/lib/speccache.luau
+@@ -80,6 +80,7 @@ local DEFAULT_CROSS_HOMES: { string } = {
+ 	"snake",
+ 	"invaders",
+ 	"asteroids",
++	"artillery",
+ }
+ 
+ local REPO_TOKENS: { string } = {
