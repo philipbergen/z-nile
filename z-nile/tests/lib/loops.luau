@@ -673,6 +673,11 @@ loops.ALLOWED = {
 			sweep = false,
 		},
 		{
+			loop = "while true do",
+			why = "the local shrinking stderr buffer breaks without a newline or consumes through it",
+			sweep = false,
+		},
+		{
 			loop = "while not (outDone and errDone) do",
 			why = "reader tasks set both flags, and stop, quota, cap, or stall paths break",
 		},
