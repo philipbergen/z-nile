@@ -5,6 +5,7 @@ stylua.toml
 z-nile/.luaurc
 z-nile/affected.luau
 z-nile/check.sh
+z-nile/engine/adapters.luau
 z-nile/engine/audit.luau
 z-nile/engine/board.luau
 z-nile/engine/compact.luau
@@ -13,6 +14,7 @@ z-nile/engine/ids.luau
 z-nile/engine/main.luau
 z-nile/engine/paths.luau
 z-nile/engine/projects.luau
+z-nile/engine/runner.luau
 z-nile/engine/skills.luau
 z-nile/engine/spend.luau
 z-nile/lib/ac.sh

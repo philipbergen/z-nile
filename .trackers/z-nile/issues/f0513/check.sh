@@ -7,8 +7,8 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0513"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: zn idea --check verifies exact verbatim quote anchors and fails closed on invalid quotes or uncovered ask units" lune run tests/run -- "$A/ask-span-idea.spec.luau"
+check "AC2: zn trace emits and checks 5-column ask-to-code table for capture: required user tickets" lune run tests/run -- "$A/ask-span-trace.spec.luau"
+check "AC3: pre-c0260 and agent-filed tickets keep 4-column trace table and pass without ask anchors" lune run tests/run -- "$A/ask-span-compat.spec.luau"
 
 finish

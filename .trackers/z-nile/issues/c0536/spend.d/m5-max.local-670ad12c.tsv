@@ -1,0 +1,5 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-06 19:06	c0536 ok	0	0	idea	19687	claude-haiku-5-5-low	8.326	2.210			
+2026-12-06 19:06	c0536 ok	0	0	idea-challenge	20703	claude-sonnet-5-5-medium	4.261	2.160			
+2026-12-06 19:06	c0536 ok	0	0	idea	20370	claude-haiku-5-5-low	10.169	2.100			
+2026-12-06 19:11	capture	0	0	capture							tokens,ai

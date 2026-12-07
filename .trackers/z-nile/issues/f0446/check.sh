@@ -7,8 +7,9 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/f0446"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: zn stats reports base totals, cache_hit_pct, cost_per_landed_line, list-price dollars, and all slices without rafts" lune run tests/run -- "$A/stats-measures.spec.luau"
+check "AC2: zn stats reports three-kind rework apart and summed, lifecycle durations, wait split, and quality shares" lune run tests/run -- "$A/stats-rework-lifecycle.spec.luau"
+check "AC3: zn stats saves, lists, opens, and deletes named views and fails closed on invalid queries" lune run tests/run -- "$A/stats-views-cli.spec.luau"
+check "AC4: Go /api/stats and /api/stats/views tests and live.js live SSE chart refresh pass" lune run tests/run -- "$A/stats-web-live.spec.luau"
 
 finish

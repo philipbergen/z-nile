@@ -34,6 +34,7 @@ export type Acc = {
 	quota: string?, -- why the CLI is out of quota, when it said so
 	errorText: string?,
 	cliText: string, -- the last text the CLI itself printed (not the model's words): a stall's wait message
+	progress: number, -- incremented on each decoded non-error, non-system, non-rate_limit_event JSON progress event
 	open: { [string]: boolean }, -- the tool calls started and not finished yet
 	calls: number, -- model calls seen (agent: distinct model_call_id values, and turns that carry none)
 	callIds: { [string]: boolean },
@@ -95,6 +96,7 @@ function adapters.newAcc(): Acc
 		quota = nil,
 		errorText = nil,
 		cliText = "",
+		progress = 0,
 		open = {},
 		calls = 0,
 		callIds = {},
@@ -189,17 +191,44 @@ function adapters.toolRunning(acc: Acc): boolean
 	return next(acc.open) ~= nil
 end
 
+local function markProgress(acc: Acc)
+	acc.cliText = ""
+	acc.progress += 1
+end
+
+local function isNotice(j: { [string]: any }): boolean
+	return j.type == "system"
+		or j.type == "rate_limit_event"
+		or j.event == "system"
+		or j.event == "rate_limit_event"
+end
+
+local function noteCliText(acc: Acc, text: string)
+	if text ~= "" then
+		acc.cliText = if acc.cliText == "" then text else string.sub(acc.cliText .. "\n" .. text, -4096)
+	end
+end
+
+local function noteCliNotice(acc: Acc, j: { [string]: any })
+	local text = if type(j.error) == "string" and j.error ~= ""
+		then j.error
+		elseif type(j.message) == "string" then j.message
+		else ""
+	noteCliText(acc, text)
+end
+
 local function claudeFeed(acc: Acc, line: string)
 	acc.note = ""
 	local j = decode(line)
 	if not j then
-		acc.cliText = line
+		noteCliText(acc, line)
 		return
 	end
 	if j.session_id then
 		acc.session = j.session_id
 	end
 	if j.type == "assistant" and type(j.message) == "table" then
+		markProgress(acc)
 		local m = j.message
 		local id = if type(m.id) == "string" then m.id else "message"
 		-- every content block of one message repeats its usage: count the message once, at its largest
@@ -217,6 +246,7 @@ local function claudeFeed(acc: Acc, line: string)
 			end
 		end
 	elseif j.type == "user" and type(j.message) == "table" and type(j.message.content) == "table" then
+		markProgress(acc)
 		for _, block in j.message.content do
 			if
 				type(block) == "table"
@@ -226,18 +256,18 @@ local function claudeFeed(acc: Acc, line: string)
 				acc.open[block.tool_use_id] = nil
 			end
 		end
-	elseif j.type == "rate_limit_event" and type(j.rate_limit_info) == "table" then
-		local info = j.rate_limit_info
-		if info.status == "rejected" then
-			acc.quota = `rate limit rejected ({tostring(info.rateLimitType or "?")}, resets {tostring(
-				info.resetsAt or "?"
-			)})`
+	elseif j.type == "rate_limit_event" then
+		if type(j.rate_limit_info) == "table" then
+			local info = j.rate_limit_info
+			if info.status == "rejected" then
+				acc.quota = `rate limit rejected ({tostring(info.rateLimitType or "?")}, resets {tostring(
+					info.resetsAt or "?"
+				)})`
+			end
 		end
 	elseif j.type == "system" then
 		-- the CLI's own notices (an API retry names its error): text the stall rule may read
-		if type(j.error) == "string" or type(j.message) == "string" then
-			acc.cliText = tostring(j.error or j.message)
-		end
+		noteCliNotice(acc, j)
 	elseif j.type == "result" then
 		if type(j.modelUsage) == "table" then
 			local n = 0
@@ -252,13 +282,24 @@ local function claudeFeed(acc: Acc, line: string)
 		end
 		if j.is_error == true or (type(j.subtype) == "string" and j.subtype ~= "success") then
 			-- an error result is the CLI's report, not the model's prose
-			local text = if type(j.result) == "string" then j.result else tostring(j.subtype)
+			local text = if type(j.result) == "string" and j.result ~= ""
+				then j.result
+				elseif type(j.subtype) == "string" then j.subtype
+				else ""
 			acc.errorText = text
-			acc.cliText = text
+			noteCliText(acc, text)
 			if mentions(text, adapters.QUOTA) then
 				acc.quota = acc.quota or text
 			end
+		else
+			markProgress(acc)
 		end
+	elseif isNotice(j) or j.type == "error" or j.event == "error" or j.error ~= nil or j.is_error == true then
+		if isNotice(j) then
+			noteCliNotice(acc, j)
+		end
+	else
+		markProgress(acc)
 	end
 end
 
@@ -281,22 +322,27 @@ local function kimiFeed(acc: Acc, line: string)
 	acc.note = ""
 	local j = decode(line)
 	if not j then
-		acc.cliText = line
+		noteCliText(acc, line)
 		return
 	end
 	if type(j.session_id) == "string" and j.session_id ~= "" then
 		acc.session = j.session_id
 	end
 	if j.type == "usage.record" then
+		markProgress(acc)
 		acc.live += kimiUsage(j.usage)
 		acc.final = acc.live
 	elseif j.type == "error" or j.error ~= nil then
 		local text = tostring(j.message or j.error or line)
 		acc.errorText = text
-		acc.cliText = text
+		noteCliText(acc, text)
 		if mentions(text, adapters.QUOTA) then
 			acc.quota = text
 		end
+	elseif isNotice(j) then
+		noteCliNotice(acc, j)
+	elseif not (j.is_error == true) then
+		markProgress(acc)
 	end
 end
 
@@ -304,31 +350,39 @@ local function grokFeed(acc: Acc, line: string)
 	acc.note = ""
 	local j = decode(line)
 	if not j then
-		acc.cliText = line
+		noteCliText(acc, line)
 		return
 	end
 	if j.type == "usage" then
+		markProgress(acc)
 		acc.live += snake(j.usage)
 	elseif j.type == "end" then
+		markProgress(acc)
 		acc.final = snake(j.usage)
 		if type(j.sessionId) == "string" then
 			acc.session = j.sessionId
 		end
 	elseif j.type == "tool_call" and type(j.toolCallId) == "string" then
+		markProgress(acc)
 		acc.open[j.toolCallId] = true
 		local name = if type(j.name) == "string" and j.name ~= "" then j.name else "tool"
 		acc.note = `{name} {j.toolCallId}`
 	elseif j.type == "tool_call_update" and type(j.toolCallId) == "string" then
+		markProgress(acc)
 		if j.status == "completed" or j.status == "failed" then
 			acc.open[j.toolCallId] = nil
 		end
 	elseif j.type == "error" or j.error ~= nil then
 		local text = tostring(j.message or j.error or j.data or line)
 		acc.errorText = text
-		acc.cliText = text
+		noteCliText(acc, text)
 		if mentions(text, adapters.QUOTA) then
 			acc.quota = text
 		end
+	elseif isNotice(j) then
+		noteCliNotice(acc, j)
+	elseif not (j.is_error == true) then
+		markProgress(acc)
 	end
 end
 
@@ -342,7 +396,7 @@ local function agentFeed(acc: Acc, line: string)
 	acc.note = ""
 	local j = decode(line)
 	if not j then
-		acc.cliText = line
+		noteCliText(acc, line)
 		acc.unknown = acc.unknown or "a line that is not JSON"
 		return
 	end
@@ -357,12 +411,19 @@ local function agentFeed(acc: Acc, line: string)
 		if j.is_error == true then
 			local text = tostring(j.result or j.subtype or "error")
 			acc.errorText = text
-			acc.cliText = text
+			noteCliText(acc, text)
 			if mentions(text, adapters.QUOTA) then
 				acc.quota = text
 			end
+		elseif not ((type(j.subtype) == "string" and j.subtype ~= "success") or j.error ~= nil) then
+			markProgress(acc)
 		end
 		return
+	end
+	if isNotice(j) then
+		noteCliNotice(acc, j)
+	elseif not (j.type == "error" or j.event == "error" or j.error ~= nil or j.is_error == true) then
+		markProgress(acc)
 	end
 	if j.type == "user" then
 		acc.inTurn = false
@@ -432,14 +493,16 @@ local function agyFeed(acc: Acc, line: string)
 	acc.note = ""
 	local j = decode(line)
 	if not j then
-		acc.cliText = line
+		noteCliText(acc, line)
 		return
 	end
 	if j.event == "init" then
+		markProgress(acc)
 		if type(j.conversation_id) == "string" and j.conversation_id ~= "" then
 			acc.session = j.conversation_id
 		end
 	elseif j.event == "step_update" and type(j.step_update) == "table" then
+		markProgress(acc)
 		local u = j.step_update
 		if type(u.conversation_id) == "string" and u.conversation_id ~= "" and acc.session == nil then
 			acc.session = u.conversation_id
@@ -470,27 +533,35 @@ local function agyFeed(acc: Acc, line: string)
 			acc.byMessage[key] = agyUsage(u.usage)
 			sumLive(acc)
 		end
-	elseif j.event == "result" and type(j.result) == "table" then
-		local r = j.result
-		if type(r.conversation_id) == "string" and r.conversation_id ~= "" and acc.session == nil then
-			acc.session = r.conversation_id
-		end
-		if type(r.usage) == "table" then
-			local n = agyUsage(r.usage)
-			if n > 0 then
-				acc.final = n
+	elseif j.event == "result" then
+		if type(j.result) == "table" then
+			local r = j.result
+			if type(r.conversation_id) == "string" and r.conversation_id ~= "" and acc.session == nil then
+				acc.session = r.conversation_id
+			end
+			if type(r.usage) == "table" then
+				local n = agyUsage(r.usage)
+				if n > 0 then
+					acc.final = n
+				end
+			end
+			if r.status ~= "SUCCESS" then
+				local text = if type(r.error) == "string" and r.error ~= ""
+					then r.error
+					else tostring(r.finished_reason or r.status or "error")
+				acc.errorText = text
+				noteCliText(acc, text)
+				if mentions(text, adapters.QUOTA) then
+					acc.quota = text
+				end
+			else
+				markProgress(acc)
 			end
 		end
-		if r.status ~= "SUCCESS" then
-			local text = if type(r.error) == "string" and r.error ~= ""
-				then r.error
-				else tostring(r.finished_reason or r.status or "error")
-			acc.errorText = text
-			acc.cliText = text
-			if mentions(text, adapters.QUOTA) then
-				acc.quota = text
-			end
-		end
+	elseif isNotice(j) then
+		noteCliNotice(acc, j)
+	elseif not (j.type == "error" or j.event == "error" or j.error ~= nil or j.is_error == true) then
+		markProgress(acc)
 	end
 end
 
