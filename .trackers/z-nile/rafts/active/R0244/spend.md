@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0518 | defect |  | 536 | 170 | 0.0 | 57287 |
 
-**Total:** +536 / -170 lines, 0.0 agent-minutes, 57287 tokens over 90 records
-<!-- totals: added=536 removed=170 minutes=0.0 records=90 tokens=57287 -->
+**Total:** +536 / -170 lines, 0.0 agent-minutes, 57287 tokens over 100 records
+<!-- totals: added=536 removed=170 minutes=0.0 records=100 tokens=57287 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
