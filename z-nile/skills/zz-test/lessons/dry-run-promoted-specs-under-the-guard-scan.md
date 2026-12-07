@@ -2,7 +2,7 @@
 title: Dry-run a sequestered spec at its promoted place under the guard scan
 when: both
 tags: [guards, promotion, repo-fence]
-check: After the last edit to a sequestered spec (embedded Go or shell test strings included), script or `check.sh` (a review round's fixes included), does the Design's Unknowns & experiments record a run of `tests/tooling/repo-fence.spec.luau` on the prep tree with every file of `acceptance/` copied to its promoted place and the allow-list entries the plan names, green, and does a reviewer who finds no such record raise it?
+check: After the last edit to a sequestered spec (embedded Go or shell test strings, comments, and error messages included), script or `check.sh` (a review round's fixes included), does the Design's Unknowns & experiments record a run of `tests/tooling/repo-fence.spec.luau` on the prep tree with every file of `acceptance/` copied to its promoted place and the allow-list entries the plan names, green, and does a reviewer who finds no such record raise it?
 ---
 `./zn check` and `promote-check` run the sequestered specs and type-check them; neither runs the guard scan, which reads promoted specs for names that switch a guard off. A name added to a spec during a review round fails the gate only after `done` promotes it.
 
@@ -17,3 +17,5 @@ check: After the last edit to a sequestered spec (embedded Go or shell test stri
 **Also** (c0386, a note): c0371's design review 004 F1 added the fixture text of an unquoted grep after `env` and its `-i` option to the sequestered `check-paths-homes.spec`; c0371's documents record no guard-scan run, none of its five design reviews or R0112's reviews asked for one, and R0112's "promotion dry run" was `./zn promote-check`, which runs no guard scan. The lesson's question was asked by no one, so `main` turned red at the bind. The check now asks for a recorded run, which a reviewer can see is missing. c0386's own prep ran it and it caught c0386's new spec naming the option in a header comment.
 
 **Also** (c0546 design review 001 F1): a sequestered `.spec.luau` that embeds Go test source in a long string (`[==[ ... ]==]`) is still scanned by `repo-fence.spec.luau` once promoted; move tests that set guarded git env vars into native `*_test.go` unit tests asserted by test name in `go test -v`, and always record the promoted-path `repo-fence.spec.luau` dry run in `## Unknowns & experiments`.
+
+**Also** (c0547 design review 002 F1): a round-1 fix added an embedded Go test string naming `GIT_DIR` in code and error text inside a sequestered `.spec.luau` without rerunning the promoted-path `repo-fence.spec.luau` dry run; even bare-repo `GuardRepoRoot` coverage works in-process with zero guarded env var literals, while foreign-`GIT_DIR` testing belongs in a native `*_test.go` test.
