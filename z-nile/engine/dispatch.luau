@@ -372,6 +372,25 @@ function dispatch.prMergedFrom(text: string, sha: string): boolean
 	return false
 end
 
+-- Primary PR-table fallback when GitHub's `commits/<sha>/pulls` reverse index lags right after a merge (d0537).
+dispatch.PR_MERGED_PULLS_ENDPOINT =
+	"repos/{owner}/{repo}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=20"
+
+-- Whether `sha` is confirmed as a pull request merged into `main` on GitHub: queries `commits/<sha>/pulls` first
+-- and falls back once on command error or `false` to the recently-closed `main` PR list, validating both solely
+-- through `dispatch.prMergedFrom` and failing closed (`false`) otherwise (d0537).
+function dispatch.checkPrMerged(sha: string, fetchEndpoint: (endpoint: string) -> (boolean, string)): boolean
+	if sha == "" then
+		return false
+	end
+	local ok, body = fetchEndpoint(`repos/\{owner\}/\{repo\}/commits/{sha}/pulls`)
+	if ok and dispatch.prMergedFrom(body, sha) then
+		return true
+	end
+	local ok2, body2 = fetchEndpoint(dispatch.PR_MERGED_PULLS_ENDPOINT)
+	return ok2 and dispatch.prMergedFrom(body2, sha)
+end
+
 local function gate(f: Facts, name: string, pr: Pr): Action
 	if pr.state == "CLOSED" then
 		return stop(dispatch.EXIT.failure, `the {name} PR #{pr.number} was closed without merging`)
