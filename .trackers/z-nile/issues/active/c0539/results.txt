@@ -1,0 +1,15 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/c0488/done-cas-skip.spec.luau
+	sets up pickman and arcade rafts behind a local github-shaped origin
+	AC3: consecutive tracker-only main advances skip re-gating through attempt 3 and carry Attempt 1 spend row
+	AC3: unrelated-project main advance before and during done runs plain --affected and skips second gate
+	AC4: blast-radius advances (same project, arcade downstream, shared pin) re-gate with --base forkBase and catch break
+	AC4: push rejected while main stands still stops on attempt 1 without skipping or retrying
+	AC5: conflicting origin/main refuses before runCheck(raft) while --on keeps base-not-landed refusal
+	AC6: workread.stacked detects conflict only on finished main stacks while trace --check stays green
+	AC7: zz-execute skill documents skip and pre-check conflict while preserving prior Phase 5 text
