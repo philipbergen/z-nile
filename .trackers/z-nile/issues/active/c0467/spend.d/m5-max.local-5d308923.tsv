@@ -32,3 +32,28 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-06 21:04	1 spec	0	0	test			12.174	2.000		12.174	tokens,ai
 2026-12-06 21:04	4 specs	0	0	test			1.838	1.560		1.838	tokens,ai
 2026-12-06 21:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-06 21:23	affected	0	0	test			10.970	84.850		10.970	tokens,ai
+2026-12-06 22:01	affected	0	0	test			10.544	83.870		10.544	tokens,ai
+2026-12-06 22:02	1 spec	0	0	test			1.436	0.990		1.436	tokens,ai
+2026-12-06 22:43	affected	0	0	test			9.916	84.930		9.916	tokens,ai
+2026-12-06 22:45	1 spec	0	0	test			0.622	0.600		0.622	tokens,ai
+2026-12-06 23:28	affected	0	0	test			10.336	81.820		10.336	tokens,ai
+2026-12-06 23:33	1 spec	0	0	test			0.624	0.450		0.624	tokens,ai
+2026-12-07 00:10	affected	0	0	test			11.984	82.810		11.984	tokens,ai
+2026-12-07 00:11	1 spec	0	0	test			1.657	1.220		1.657	tokens,ai
+2026-12-07 00:22	affected	0	0	test			10.082	85.660		10.082	tokens,ai
+2026-12-07 00:27	1 spec	0	0	test			0.615	0.740		0.615	tokens,ai
+2026-12-07 00:37	1 spec	0	0	test			0.629	0.640		0.629	tokens,ai
+2026-12-07 00:48	18 specs	0	0	test			2.057	3.260		2.057	tokens,ai
+2026-12-07 00:49	affected	0	0	test			9.930	83.510		9.930	tokens,ai
+2026-12-07 00:50	1 spec	0	0	test			0.415	0.390		0.415	tokens,ai
+2026-12-07 00:51	18 specs	0	0	test			0.620	0.460		0.620	tokens,ai
+2026-12-07 00:51	2 specs	0	0	test			2.054	1.650		2.054	tokens,ai
+2026-12-07 01:03	affected	0	0	test			10.105	83.980		10.105	tokens,ai
+2026-12-07 01:16	affected	0	0	test			9.914	83.740		9.914	tokens,ai
+2026-12-07 01:20	1 spec	0	0	test			0.829	0.630		0.829	tokens,ai
+2026-12-07 01:24	18 specs	0	0	test			0.625	0.590		0.625	tokens,ai
+2026-12-07 01:24	2 specs	0	0	test			0.620	0.430		0.620	tokens,ai
+2026-12-07 01:34	2 specs	0	0	test			0.619	0.710		0.619	tokens,ai
+2026-12-07 01:37	affected	0	0	test			10.590	82.080		10.590	tokens,ai
+2026-12-07 01:37	R0247: final verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
