@@ -30,7 +30,7 @@ def sha(text: str) -> str:
 
 def run_ac(repo: str, all_specs: bool = False) -> tuple[bool, str]:
     pickman = os.path.join(repo, "pickman")
-    cmd = ["lune", "run", "tests/run", "--", ".tracker/issues/c0342/acceptance/cleaned.spec.luau"]
+    cmd = ["lune", "run", "tests/run", "--", "../.trackers/pickman/issues/c0342/acceptance/cleaned.spec.luau"]
     if all_specs:
         cmd.extend([
             "tests/acceptance/f0125/speeds.spec.luau",
@@ -50,8 +50,8 @@ def main() -> int:
         )
         subprocess.run(["git", "apply", PATCH], cwd=td, check=True)
         shutil.copy2(
-            os.path.join(WT, "pickman/.tracker/issues/c0342/acceptance/cleaned.spec.luau"),
-            os.path.join(td, "pickman/.tracker/issues/c0342/acceptance/cleaned.spec.luau"),
+            os.path.join(WT, ".trackers/pickman/issues/c0342/acceptance/cleaned.spec.luau"),
+            os.path.join(td, ".trackers/pickman/issues/c0342/acceptance/cleaned.spec.luau"),
         )
 
         ok, out = run_ac(td, all_specs=True)

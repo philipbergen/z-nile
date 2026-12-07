@@ -3,6 +3,7 @@
 -- `| when | event | actor | detail |` with no row numbers (so two appends merge). Pure over texts: the callers read the
 -- files, the environment and git, and hand texts here (zz-arch). Reuses `./agentenv` for the shared agent-session markers.
 local agentenv = require("./agentenv")
+local contract = require("./contract")
 local trail = require("./trail")
 
 export type Hint = { agent: boolean, effort: string? }
@@ -280,6 +281,78 @@ function provenance.publishProblem(old: string?, new: string, id: string, allowe
 		if not table.find(allowed, n[i].event) then
 			return `a {n[i].event} row is not published here (published: {table.concat(allowed, ", ")})`
 		end
+	end
+	return nil
+end
+
+local SHA256_HEX = string.rep("%x", 64)
+
+-- c0283: appends one `approved` row naming the human and the first 12 hex of the design hash, keeping earlier rows intact.
+function provenance.approved(
+	text: string?,
+	id: string,
+	who: string,
+	hash: string,
+	now: string
+): (string?, string?)
+	if not string.match(hash, "^" .. SHA256_HEX .. "$") then
+		return nil, `design hash is not a sha256: {hash}`
+	end
+	return provenance.record(
+		text,
+		id,
+		"approved",
+		provenance.human(who),
+		`design={string.sub(hash, 1, 12)}`,
+		now
+	)
+end
+
+-- c0283: matching-pair publish rule for an `approved` row beside a sibling `approval.md` change on origin/main.
+-- Returns nil iff exactly one `approved` row is appended matching the one appended (or 1-row replacement) `approval.md` row.
+function provenance.approvedPublishProblem(
+	old: string?,
+	new: string,
+	id: string,
+	approvalOld: string?,
+	approvalNew: string
+): string?
+	local reason = provenance.publishProblem(old, new, id, { "approved" })
+	if reason then
+		return reason
+	end
+	local newRows = (provenance.parse(new)) :: { Row }
+	local oldRows: { Row } = if old then (provenance.parse(old)) :: { Row } else {}
+	if #newRows - #oldRows ~= 1 then
+		return "an approved publish appends exactly one approved row"
+	end
+	local aNew, appErr = contract.parse(approvalNew)
+	if not aNew then
+		return `approval.md does not parse: {appErr}`
+	end
+	local aOld = if approvalOld ~= nil then contract.parse(approvalOld) else nil
+	if aOld then
+		if #aNew - #aOld ~= 1 then
+			return "approval.md must append exactly one row beside provenance.md"
+		end
+		for i, r in aOld do
+			local m = aNew[i]
+			if not m or m.when ~= r.when or m.who ~= r.who or m.hash ~= r.hash then
+				return `approval.md row {i} differs from origin/main: rows are only appended`
+			end
+		end
+	elseif #aNew ~= 1 then
+		return "approval.md must hold exactly one row when adding or replacing approval.md beside provenance.md"
+	end
+	local row = newRows[#newRows]
+	local newestApp = aNew[#aNew]
+	local wantActor = provenance.human(newestApp.who)
+	if row.actor ~= wantActor or not provenance.isLive(row.actor) then
+		return `the approved row's actor ({row.actor}) does not match {wantActor} in approval.md`
+	end
+	local wantDetail = `design={string.sub(newestApp.hash, 1, 12)}`
+	if row.detail ~= wantDetail then
+		return `the approved row's detail ({row.detail}) does not match {wantDetail} in approval.md`
 	end
 	return nil
 end

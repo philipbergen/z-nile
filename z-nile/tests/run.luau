@@ -721,6 +721,7 @@ if
 	not fenceLib.guardedRun()
 	and not parsed.cacheChild
 	and not speccache.isDisabled(process.env.ZN_SPEC_CACHE)
+	and (process.env.ZN_GO_BIN or "") == ""
 	and not vacuous.inCache(ROOT)
 	and not parsed.reportSeconds
 then

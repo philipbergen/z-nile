@@ -94,6 +94,9 @@ local REPO_TOKENS: { string } = {
 	"@tests/acceptance/",
 	"z-nile/affected",
 	"z-nile/watch-check",
+	"z-nile/reach-check",
+	"z-nile/go-parity",
+	"go-status",
 	"z-nile/vacuous-exempt",
 }
 

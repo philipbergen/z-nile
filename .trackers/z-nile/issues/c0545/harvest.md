@@ -1,0 +1,7 @@
+- design-review-001 F1 (erred z-design): z-design/old-stops-join-the-new-one
+- design-review-001 F2 (erred zz-test, upstream z-design): zz-test/absence-scans-cover-every-form
+- design-review-001 F3 (erred zz-test, upstream z-design): zz-test/source-pins-name-what-the-design-names
+- design-review-001 F4 (erred zz-test, upstream z-design): one-off: rendezvous bounds sized for an idle machine rather than a loaded gate; both loops already end on their condition, so the fix is only larger numbers
+- design-review-001 F5 (erred z-design): one-off: the content-keyed exemption's own expiry (d0426's check.sh changing before execution) had no named Phase 1 stop; E5 covered only the narrow.py base
+- design-review-002 F1 (erred z-design): one-off: the F3 pin forbade a comment line the design's prose did not say to delete; one sentence added
+- design-review-002 F2 (erred zz-test, upstream z-design): one-off: a fixture comment claimed more fidelity than its abridged text had; reworded

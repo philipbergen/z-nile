@@ -971,10 +971,24 @@ function publish.commit(
 					)
 				end
 				-- an active item takes `unblocked` rows only (a worker blocks while it holds a raft)
-				local allowed = if string.find(c.path, "/active/", 1, true)
-					then { "unblocked" }
-					else provenance.PUBLISHED
+				local isActive = string.find(c.path, "/active/", 1, true) ~= nil
+				local allowed = if isActive then { "unblocked" } else provenance.PUBLISHED
 				local reason = provenance.publishProblem(existing, c.content, pid, allowed)
+				if reason and isIssue(pid) and not isActive then
+					local appPath = string.gsub(c.path, "/provenance%.md$", "/approval.md")
+					for _, other in out do
+						if not other.from and other.path == appPath then
+							reason = provenance.approvedPublishProblem(
+								existing,
+								c.content,
+								pid,
+								buildRead(appPath),
+								other.content
+							)
+							break
+						end
+					end
+				end
 				if reason then
 					return fail(`{c.path}: {reason}`)
 				end

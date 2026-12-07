@@ -3,6 +3,14 @@
 # The directory it is run from gives the project (a command's --project overrides it): ZN_CWD is that directory
 # relative to the checkout, and ZN_TOP the checkout, so the engine trusts ZN_CWD only when it runs in ZN_TOP.
 set -euo pipefail
+# Both-form parity switch (c0447): fail closed unless ZN_GO_BIN is an executable regular file.
+if [[ -n ${ZN_GO_BIN:-} ]]; then
+  if [[ ! -f $ZN_GO_BIN || ! -x $ZN_GO_BIN ]]; then
+    echo "zn: ZN_GO_BIN must be an executable regular file" >&2
+    exit 2
+  fi
+  exec "$ZN_GO_BIN" "$@"
+fi
 # `./zn install` builds zn from origin/main and installs it onto PATH (~/.local/bin/zn or /usr/local/bin/zn as root).
 if [[ ${1:-} == install ]]; then
   shift

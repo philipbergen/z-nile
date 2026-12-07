@@ -1,0 +1,3 @@
+# guesses
+- G1 (design, 2026-11-29): risk of c0476 Chose: normal Why: trims AGENTS.md, makes templates/prompt.md portable/cache-first, and updates skill checklists/docs with explicit Overrides
+- G2 (design, 2026-12-07): How to pin the 9 narrowed promoted specs and match zn commands without colliding with downstream prepared c0485 (which depends on c0476) Chose: Verify the 9 narrowed promoted specs via sequestered acceptance/narrow.py (merge-base hunks) and match zn substrings in c0476 promoted specs Why: Avoids breaking prepared c0485 when it later sweeps ./zn to zn and narrows c0115/c0116/c0117/c0120/c0136 docs specs

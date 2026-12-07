@@ -1,0 +1,19 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/f0483/init-models.spec.luau
+	verifies CLI scanning, presets, new marks, xhigh warning, and same-family flags in Go tests
+	refuses non-TTY --models, emits engine-valid Gemini 4 Cost-Optimal & Claude presets, and marks new models NEW
+z-nile/tests/acceptance/f0483/init-modes.spec.luau
+	runs non-vacuous Go tests for wizard modes, origin-owner defaults, local init, and in-repo locate
+	preserves non-interactive walkthrough without TTY and defaults to in-repo when owning origin or local with no remotes
+z-nile/tests/acceptance/f0483/init-rerun.spec.luau
+	shows prior answers as defaults, writes nothing on no-op, and writes only changed files
+z-nile/tests/acceptance/f0483/init-test-webhook.spec.luau
+	detects project test commands, validates https webhooks, and writes notify.toml outside git
+z-nile/tests/acceptance/f0483/setup-web.spec.luau
+	verifies owner token minting, TTY/agent guards, and /api/setup auth in Go tests
+	gates live /api/setup and refuses `zn app --owner` without a clean human TTY

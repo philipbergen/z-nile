@@ -321,7 +321,7 @@ return t.spec("c0193 hostile.finishes", function(it)
 	it("fails, rather than passes, when the driver cannot run (a module that does not exist)", function()
 		local r = hostile.finishes(
 			"c0193-nomodule",
-			cases({ name = "missing", call = "m.scan(text)", module = "@znile/engine/no-such-module" }),
+			cases({ name = "missing", call = "m.scan(text)", module = "@tests/lib/no-such-module" }),
 			{ "a" }
 		)
 		t.expect(r.ok).toBe(false)

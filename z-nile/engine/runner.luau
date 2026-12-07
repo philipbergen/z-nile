@@ -29,6 +29,7 @@ export type Request = {
 	maxSeconds: number?, -- its wall-time ceiling (max_minutes): past it the step is killed as cap
 	stallSeconds: number,
 	toolSeconds: number, -- the stall limit while a tool call runs
+	quotaWaitSeconds: number?, -- fast fail limit once adapters.WAITING matches without progress (default runner.QUOTA_WAIT_SECONDS)
 	stateDir: string, -- holds the pid file, the stdin file and the stop marker
 	onStart: ((id: Identity) -> ())?,
 	onTick: (() -> ())?, -- called every tick while the step runs (the dispatcher's publish broker)
@@ -76,6 +77,7 @@ local SUPERVISOR = table.concat({
 
 runner.STOP = "stop"
 runner.PID = "pid"
+runner.QUOTA_WAIT_SECONDS = 60
 
 -- An flock holder for `path` (the dispatcher's run lock): a perl that takes the lock (or exits 2 when it is held) and
 -- keeps it until its stdin closes, which is when the dispatcher ends or dies. Returns it, or nil when held.
@@ -157,6 +159,9 @@ function runner.run(r: Request): Result
 	end
 	fs.writeFile(inFile, r.stdin or "")
 	local reportFile = `{r.stateDir}/measure.txt`
+	if fs.isFile(reportFile) then
+		fs.removeFile(reportFile)
+	end
 	r.env["ZN_MEASURE_FILE"] = reportFile
 	if r.env["ZN_TOP"] == nil and process.env.ZN_TOP then
 		r.env["ZN_TOP"] = process.env.ZN_TOP :: string
@@ -169,8 +174,33 @@ function runner.run(r: Request): Result
 	local child = process.create("perl", args, { cwd = r.cwd, env = r.env })
 	local acc = adapters.newAcc()
 	local quiet = 0 -- seconds since the last line on stdout
+	local quotaWait = 0 -- accumulated seconds with adapters.WAITING active and no intervening progress
+	local waitingPhrase: string? = nil -- latched adapters.WAITING phrase until JSON progress clears it
 	local outDone, errDone = false, false
 	local stderrTail = ""
+	local errPending = ""
+	local function feedLine(line: string)
+		local before = acc.progress
+		r.adapter.feed(acc, line)
+		if acc.progress ~= before then
+			stderrTail = ""
+			errPending = ""
+			quotaWait = 0
+			waitingPhrase = nil
+		else
+			waitingPhrase = waitingPhrase or adapters.mentions(acc.cliText, adapters.WAITING)
+		end
+	end
+	local function processStderrLine(line: string)
+		if r.adapter.runtime == "agy-cli" and adapters.isAgyBackgroundIdle(line) then
+			acc.backgroundIdle = true
+			return
+		end
+		if line ~= "" then
+			stderrTail = string.sub(if stderrTail == "" then line else stderrTail .. "\n" .. line, -4096)
+		end
+		waitingPhrase = waitingPhrase or adapters.mentions(line, adapters.WAITING)
+	end
 	task.spawn(function()
 		local pending = ""
 		while true do
@@ -188,12 +218,12 @@ function runner.run(r: Request): Result
 				local line = string.sub(pending, 1, nl - 1)
 				pending = string.sub(pending, nl + 1)
 				if line ~= "" then
-					r.adapter.feed(acc, line)
+					feedLine(line)
 				end
 			end
 		end
 		if pending ~= "" then
-			r.adapter.feed(acc, pending)
+			feedLine(pending)
 		end
 		outDone = true
 	end)
@@ -203,7 +233,25 @@ function runner.run(r: Request): Result
 			if chunk == nil or chunk == "" then
 				break
 			end
-			stderrTail = string.sub(stderrTail .. chunk, -4096)
+			errPending ..= chunk
+			while true do
+				local nl = string.find(errPending, "\n", 1, true)
+				if not nl then
+					break
+				end
+				local line = string.sub(errPending, 1, nl - 1)
+				errPending = string.sub(errPending, nl + 1)
+				processStderrLine(line)
+			end
+			if #errPending > 4096 then
+				local overflow = string.sub(errPending, 1, #errPending - 4096)
+				errPending = string.sub(errPending, -4096)
+				processStderrLine(overflow)
+			end
+		end
+		if errPending ~= "" then
+			processStderrLine(errPending)
+			errPending = ""
 		end
 		errDone = true
 	end)
@@ -211,6 +259,7 @@ function runner.run(r: Request): Result
 	local early: Outcome? = nil
 	local detail = ""
 	local elapsed = 0
+	local quotaLimit = r.quotaWaitSeconds or runner.QUOTA_WAIT_SECONDS
 	local lastBeat = -1 -- when this step last wrote its own heartbeat
 	local nextScan = 1 -- when it next reads its nested steps' heartbeats
 	local beats: { [string]: string } = {}
@@ -252,6 +301,22 @@ function runner.run(r: Request): Result
 		if r.onTick then
 			r.onTick()
 		end
+		local pendingWait: string? = nil
+		if
+			errPending ~= ""
+			and (r.adapter.runtime ~= "agy-cli" or not adapters.isAgyBackgroundIdlePrefix(errPending))
+		then
+			pendingWait = adapters.mentions(errPending, adapters.WAITING)
+		end
+		local waitingNow = waitingPhrase
+			or pendingWait
+			or adapters.mentions(acc.cliText .. "\n" .. stderrTail, adapters.WAITING)
+		if waitingNow then
+			waitingPhrase = waitingNow
+			quotaWait += dt
+		else
+			quotaWait = 0
+		end
 		local limit = if adapters.toolRunning(acc) then r.toolSeconds else r.stallSeconds
 		if fs.isFile(stopFile) then
 			early, detail = "stopped", "stopped by ./zn dispatch stop"
@@ -265,9 +330,11 @@ function runner.run(r: Request): Result
 			early, detail = "cap", `passed max_tokens {r.cap} at {acc.live} tokens`
 		elseif acc.quota then
 			early, detail = "quota", acc.quota :: string
+		elseif waitingNow and quotaWait >= quotaLimit then
+			early, detail = "quota", `waited for quota ("{waitingNow}") for {quotaLimit} s`
 		elseif quiet >= limit then
 			-- only what the CLI itself printed counts as a wait for quota, never the model's words
-			local waiting = adapters.mentions(acc.cliText .. "\n" .. stderrTail, adapters.WAITING)
+			local waiting = waitingNow
 			if waiting then
 				early, detail = "quota", `waited for quota ("{waiting}") with no output for {limit} s`
 			else

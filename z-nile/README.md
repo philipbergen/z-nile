@@ -150,7 +150,7 @@ Every ticket says who did what to it.
 - `./zn who <id>` prints a ticket's history, oldest first: whose idea it was (the author of the ticket's capture commit), each status change, the merge, and the worker of each delivered layer, read from the ticket's spend rows; what git already knows is read from git and never stored. *exists* (c0280)
 - The record gets a row, with its actor, when a ticket is unblocked, rafted or delivered. *exists* (c0282)
 - A person approves a design with `./zn approve <id>`, which records the person and a hash of the design sections, the acceptance specs and `check.sh` in the issue's `approval.md`; `ready` and `done` refuse a design that changed since. *exists*
-- `./zn approve` is also refused in any agent session, terminal or not, and records an `approved` row in the record (the person and the first 12 hex of the design hash, no words). *designed* (c0283)
+- `./zn approve` appends an `approved` row to the issue's `provenance.md` (the person and the first 12 hex of the design hash, no words; agent-session refusal is already live). *exists* (c0283)
 - The board shows each ticket's provenance, the same entries `./zn who` prints. *exists* (c0284)
 
 ### Trust
@@ -184,7 +184,7 @@ Workers run with a bot credential that can push branches and open PRs but cannot
 | discard and recover a worktree: the numbered copy | c0277 | designed |
 | `./zn who`, the history from git | c0280 | exists |
 | provenance rows: unblocked, rafted, delivered | c0282 | exists |
-| `./zn approve` refused in an agent session, the approved row | c0283 | designed |
+| approved provenance row in `./zn approve` and publish | c0283 | exists |
 | the board shows provenance | c0284 | exists |
 | the dispatcher waits on a cheap model | c0305 | captured |
 | commands refuse a review off the review models | c0306 | designed |
