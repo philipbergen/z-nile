@@ -30,9 +30,10 @@ def main() -> int:
         )
         # Copy uncommitted prep files from WT
         for rel in [
-            "pickman/.tracker/issues/c0200/c0200.md",
-            "pickman/.tracker/issues/c0200/check.sh",
-            "pickman/.tracker/issues/c0200/acceptance/narrowed.spec.luau",
+            ".trackers/pickman/issues/c0200/c0200.md",
+            ".trackers/pickman/issues/c0200/check.sh",
+            ".trackers/pickman/issues/c0200/acceptance/place.spec.luau",
+            ".trackers/pickman/issues/c0200/acceptance/narrowed.spec.luau",
         ]:
             shutil.copy2(os.path.join(WT, rel), os.path.join(td, rel))
 
@@ -53,10 +54,10 @@ def main() -> int:
 
         # 2. Baseline: AC1-AC5
         ac_specs = [
-            ".tracker/issues/c0200/acceptance/place.spec.luau",
-            ".tracker/issues/c0200/acceptance/logic.spec.luau",
-            ".tracker/issues/c0200/acceptance/adapters.spec.luau",
-            ".tracker/issues/c0200/acceptance/narrowed.spec.luau",
+            "../.trackers/pickman/issues/c0200/acceptance/place.spec.luau",
+            "../.trackers/pickman/issues/c0200/acceptance/logic.spec.luau",
+            "../.trackers/pickman/issues/c0200/acceptance/adapters.spec.luau",
+            "../.trackers/pickman/issues/c0200/acceptance/narrowed.spec.luau",
             "tests/acceptance/f0061/travel.spec.luau",
             "tests/acceptance/f0061/lobby-run.spec.luau",
             "tests/acceptance/f0061/lobby-place.spec.luau",
@@ -87,7 +88,7 @@ def main() -> int:
         files = {
             "starts": os.path.join(pk, "src/lobby/server/Starts.luau"),
             "lobby": os.path.join(pk, "src/shared/Logic/Lobby/init.luau"),
-            "arch": os.path.join(pk, ".tracker/architecture.md"),
+            "arch": os.path.join(pk, "architecture.md"),
             "fe": os.path.join(pk, "tests/lib/fakeengine.luau"),
             "travel_spec": os.path.join(pk, "tests/acceptance/f0061/travel.spec.luau"),
             "golden": os.path.join(pk, "tests/acceptance/c0128/golden.spec.luau"),
@@ -110,10 +111,10 @@ def main() -> int:
             with open(files[key], "w") as f:
                 f.write(mut)
 
-        place_s = [".tracker/issues/c0200/acceptance/place.spec.luau"]
-        logic_s = [".tracker/issues/c0200/acceptance/logic.spec.luau"]
-        adap_s = [".tracker/issues/c0200/acceptance/adapters.spec.luau"]
-        narr_s = [".tracker/issues/c0200/acceptance/narrowed.spec.luau"]
+        place_s = ["../.trackers/pickman/issues/c0200/acceptance/place.spec.luau"]
+        logic_s = ["../.trackers/pickman/issues/c0200/acceptance/logic.spec.luau"]
+        adap_s = ["../.trackers/pickman/issues/c0200/acceptance/adapters.spec.luau"]
+        narr_s = ["../.trackers/pickman/issues/c0200/acceptance/narrowed.spec.luau"]
 
         def m1_keep_travel() -> None:
             os.makedirs(travel_dir, exist_ok=True)

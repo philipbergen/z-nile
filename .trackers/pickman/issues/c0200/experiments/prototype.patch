@@ -1,7 +1,7 @@
-diff --git a/pickman/.tracker/architecture.md b/pickman/.tracker/architecture.md
+diff --git a/pickman/architecture.md b/pickman/architecture.md
 index ba1ad6c9b..ab86bd194 100644
---- a/pickman/.tracker/architecture.md
-+++ b/pickman/.tracker/architecture.md
+--- a/pickman/architecture.md
++++ b/pickman/architecture.md
 @@ -21,7 +21,6 @@ This file changes only through a `ticket-prep` design, never during execution un
  | Pad | The gamepad: its buttons mapped to the keys' actions, the left stick folded into turn intents one a push, the right stick's look rate in View.look's units, and which input types are gamepads (f0146) |
  | Best | A player's best level reached and the start level chosen in the lobby: the stored record's shape and its reading, the levels a run may start on, the claim, the lobby's level picker and its keys; the store is the adapters' (f0148) |
@@ -14,7 +14,7 @@ index ba1ad6c9b..ab86bd194 100644
  
  Paid play is the arcade library's (`arcade/.tracker/architecture.md`, PaidPlay and Receipts, f0201), since c0202: Pickman's adapters (the game place's `Continues`, the lobby's `Paid`) wire its `Wallet` and `Receipts` in as the title `pickman`, and pickman's Logic takes what it needs as parameters (`Lobby.payLine`'s status and price words); no feature here requires it.
  
-+Travel is the arcade library's (`arcade/.tracker/architecture.md`, Travel and Places, f0199), since c0200: Pickman's adapters (`Starts`, `LobbyView`, `Continues`, `Returns`) require `@game/ReplicatedStorage/Arcade/Logic/Travel`, and pickman's Logic (`Lobby`, `Flow`) takes `TravelPhase` (`"idle" | "going" | "cooling"`) as a parameter; no feature here requires it.
++Travel is the arcade library's (`arcade/architecture.md`, Travel and Places, f0199), since c0200: Pickman's adapters (`Starts`, `LobbyView`, `Continues`, `Returns`) require `@game/ReplicatedStorage/Arcade/Logic/Travel`, and pickman's Logic (`Lobby`, `Flow`) takes `TravelPhase` (`"idle" | "going" | "cooling"`) as a parameter; no feature here requires it.
 +
  Hiscores has no row in the deps block. It takes the store as a parameter. Session, Lobby and Flow do not require it; the server and lobby adapters call it (R0011).
  

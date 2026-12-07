@@ -96,7 +96,7 @@ return t.spec("c0200 Pickman's Travel is the arcade library's", function(it)
 	end)
 
 	it("architecture.md drops Travel and records the arcade library", function()
-		local arch = fs.readFile(".tracker/architecture.md")
+		local arch = fs.readFile("architecture.md")
 		local deps = "\n" .. (string.match(arch, "```deps\n(.-)```") or "")
 		t.expect(has(deps, "-> Travel\n")).toBe(false)
 		t.expect(has(arch, "\n| Travel |")).toBe(false)
