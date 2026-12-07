@@ -11,6 +11,7 @@ local approval = require("./approval")
 local contract = require("./contract")
 local easy = require("./easy")
 local fs = require("@lune/fs")
+local gateLib = require("./gate")
 local guesses = require("./guesses")
 local idea = require("./idea")
 local layergit = require("./layergit")
@@ -28,6 +29,7 @@ local sendback = require("./sendback")
 local sessionread = require("./sessionread")
 local sh = require("../lib/sh")
 local stack = require("./stack")
+local stageproof = require("./stageproof")
 local statusLib = require("./status")
 local store = require("./store")
 local work = require("./work")
@@ -142,37 +144,7 @@ local function reviewState(
 	return "due", latest.number, nil
 end
 
--- `git cat-file --batch` in request order. A missing object is an empty slot.
-local function catBatch(specs: { string }): { string }
-	local out: { string } = {}
-	if #specs == 0 then
-		return out
-	end
-	local r = sh.run("git", { "cat-file", "--batch" }, table.concat(specs, "\n") .. "\n")
-	if not r.ok then
-		return out
-	end
-	local i = 1
-	local text = r.stdout
-	for _ = 1, #specs do
-		local nl = string.find(text, "\n", i, true)
-		if not nl then
-			table.insert(out, "")
-			continue
-		end
-		local header = string.sub(text, i, nl - 1)
-		i = nl + 1
-		local size = string.match(header, "^%x+ %w+ (%d+)$")
-		if size then
-			local n = tonumber(size) :: number
-			table.insert(out, string.sub(text, i, i + n - 1))
-			i += n + 1
-		else
-			table.insert(out, "")
-		end
-	end
-	return out
-end
+local catBatch = layergit.catBatch
 
 type Tip = { name: string, sha: string, position: number, issue: string }
 
@@ -816,6 +788,44 @@ end
 
 -- f0399, f0465: "<id> (<why>)" for each member whose approval does not hold or was reworked since approval
 -- in the top layer's tree.
+-- f0512: whether the published top layer carries a matching staged.md proof for the raft's non-approval tree & origin/main
+local function stagedOf(fact: work.RaftFact, raftDir: string, tips: { [number]: Tip }): boolean
+	local topTip = highestTip(tips)
+	local topName = if topTip
+		then topTip.name
+		elseif #fact.layers > 0 then fact.layers[#fact.layers].name
+		else nil
+	if not topName then
+		return false
+	end
+	local hasOriginRemote = sh.run("git", { "remote", "get-url", "origin" }).ok
+	local pubRef = if hasOriginRemote then `refs/remotes/origin/{topName}` else `refs/heads/{topName}`
+	local pubShaRes = sh.run("git", { "rev-parse", "-q", "--verify", pubRef })
+	if not pubShaRes.ok then
+		return false
+	end
+	local pubSha = trim(pubShaRes.stdout)
+	local shown = sh.run("git", { "show", `{pubSha}:{raftDir}/{stageproof.FILE}` })
+	if not shown.ok then
+		return false
+	end
+	local proof = stageproof.parse(shown.stdout)
+	if not proof then
+		return false
+	end
+	local listed = sh.run("git", { "ls-tree", "-r", "-z", "--full-tree", pubSha })
+	if not listed.ok then
+		return false
+	end
+	local memberDirs = layergit.stagedMemberDirs(pubSha, listed.stdout, fact.root, fact.id)
+	local treeHash = stageproof.nonApprovalTreeHash(listed.stdout, raftDir, memberDirs)
+	local mainRef = if hasOriginRemote then "refs/remotes/origin/main" else "refs/heads/main"
+	local mainRes = sh.run("git", { "rev-parse", "-q", "--verify", mainRef })
+	local mainSha = if mainRes.ok then trim(mainRes.stdout) else nil
+	local requiredGate: stageproof.GateMode = gateLib.doneGate(process.env) :: any
+	return stageproof.matches(proof, fact.id, treeHash, mainSha, requiredGate)
+end
+
 local function unapprovedOf(
 	fact: work.RaftFact,
 	tips: { [number]: Tip },
@@ -1611,6 +1621,10 @@ function workread.collect(asked: string?): work.Input
 		-- whose approval does not hold (or was reworked since approval) in the tree that would land:
 		-- read once the final review is approved (checked even when lands == false if any member has rework.md)
 		if at and fact.where == "active" and fact.finalReview == "approved" then
+			fact.dispatched = (process.env.ZN_DISPATCH ~= nil and process.env.ZN_DISPATCH ~= "")
+			if fact.traceOk then
+				fact.staged = stagedOf(fact, at.dir, activeTips[fact.id] or {})
+			end
 			local anyRework = false
 			for _, mid in fact.issues do
 				local mat = byId[mid]

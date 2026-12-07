@@ -401,6 +401,64 @@ function layergit.issueTitle(item: store.Item): string
 	return store.readFront(item.doc).title or item.id
 end
 
+-- `git cat-file --batch` in request order. A missing object is an empty slot.
+function layergit.catBatch(specs: { string }): { string }
+	local out: { string } = {}
+	if #specs == 0 then
+		return out
+	end
+	local r = sh.run("git", { "cat-file", "--batch" }, table.concat(specs, "\n") .. "\n")
+	if not r.ok then
+		return out
+	end
+	local i = 1
+	local text = r.stdout
+	for _ = 1, #specs do
+		local nl = string.find(text, "\n", i, true)
+		if not nl then
+			table.insert(out, "")
+			continue
+		end
+		local header = string.sub(text, i, nl - 1)
+		i = nl + 1
+		local size = string.match(header, "^%x+ %w+ (%d+)$")
+		if size then
+			local n = tonumber(size) :: number
+			table.insert(out, string.sub(text, i, i + n - 1))
+			i += n + 1
+		else
+			table.insert(out, "")
+		end
+	end
+	return out
+end
+
+-- f0512: shared single-batch member folder lookup for `cmd.done` and `workread.stagedOf`.
+function layergit.stagedMemberDirs(
+	rev: string,
+	lsTreeText: string,
+	raftRoot: string,
+	raftId: string
+): { string }
+	local stageproof = require("./stageproof")
+	local candidates = stageproof.candidateDocPaths(lsTreeText, raftRoot)
+	if #candidates == 0 then
+		return {}
+	end
+	local specs: { string } = {}
+	for _, path in candidates do
+		table.insert(specs, `{rev}:{path}`)
+	end
+	local blobs = layergit.catBatch(specs)
+	local docsByPath: { [string]: string } = {}
+	for idx, path in candidates do
+		if blobs[idx] and blobs[idx] ~= "" then
+			docsByPath[path] = blobs[idx]
+		end
+	end
+	return stageproof.memberDirsFromDocs(docsByPath, raftRoot, raftId)
+end
+
 function layergit.isPostFinishPath(path: string, raftId: string): boolean
 	if string.find(path, "/spend%.d/", 1, false) ~= nil then
 		return true
@@ -410,6 +468,7 @@ function layergit.isPostFinishPath(path: string, raftId: string): boolean
 	if name ~= nil then
 		if
 			name == "trace.md"
+			or name == "staged.md" -- f0512: pre-merge staging proof committed after trace
 			or name == "spend.md" -- d0333: every `./zn commit` rewrites the raft's snapshot
 			or name == `{raftId}.md`
 			or string.match(name, "^review%-%d+%.md$") ~= nil

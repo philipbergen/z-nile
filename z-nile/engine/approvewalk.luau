@@ -7,6 +7,7 @@
 local agentenv = require("./agentenv")
 local approvalLib = require("./approval")
 local approvalfacts = require("./approvalfacts")
+local approveland = require("./approveland")
 local approveplace = require("./approveplace")
 local approverun = require("./approverun")
 local closing = require("./closing")
@@ -27,6 +28,8 @@ local stdio = require("@lune/stdio")
 local store = require("./store")
 local tributaries = require("./tributaries")
 local waiting = require("./waiting")
+local work = require("./work")
+local workread = require("./workread")
 
 local approvewalk = {}
 
@@ -1113,6 +1116,8 @@ local function apply(run: string, root: string, ctx: Ctx, shown: { approverun.Qu
 		end
 	end
 	local reworkedInPass: { [string]: boolean } = {}
+	local touchedRafts: { string } = {}
+	local touchedSeen: { [string]: boolean } = {}
 	for _, r in ordered do
 		todo += 1
 		local row: approverun.QueueRow? = nil
@@ -1322,7 +1327,12 @@ local function apply(run: string, root: string, ctx: Ctx, shown: { approverun.Qu
 			r.ticket,
 		}, {
 			cwd = top,
-			env = { ZN_TOP = top, ZN_CWD = "", ZN_APPROVE_RUN = run },
+			env = {
+				ZN_TOP = top,
+				ZN_CWD = "",
+				ZN_APPROVE_RUN = run,
+				ZN_APPROVE_NO_DONE = "1",
+			},
 			stdio = "inherit",
 		})
 		if not ran.ok then
@@ -1339,6 +1349,13 @@ local function apply(run: string, root: string, ctx: Ctx, shown: { approverun.Qu
 			when = os.date("!%Y-%m-%dT%H:%M:%SZ") :: string,
 		})
 		recorded += 1
+		if item ~= nil and (item :: store.Item).state == "active" then
+			local rId = store.readFront((item :: store.Item).doc).raft or ""
+			if rId ~= "" and not touchedSeen[rId] then
+				touchedSeen[rId] = true
+				table.insert(touchedRafts, rId)
+			end
+		end
 	end
 	if todo == 0 then
 		say(`{run}: no rulings waiting to be applied`)
@@ -1347,6 +1364,119 @@ local function apply(run: string, root: string, ctx: Ctx, shown: { approverun.Qu
 	say(
 		`{run}: {recorded} approved, {already} already approved, {reworked} reworked, {waited} left waiting, {refused} refused`
 	)
+	-- f0512: after recording batch approvals, land any touched active raft whose done preconditions now hold
+	if #touchedRafts > 0 then
+		local function orderRafts(ids: { string }): { string }
+			local inSet: { [string]: boolean } = {}
+			for _, id in ids do
+				inSet[id] = true
+			end
+			local units: { depgraph.Unit } = {}
+			for _, id in ids do
+				local waits: { string } = {}
+				local rec = layergit.readyRecord(id)
+				if rec.on and rec.on ~= "" and inSet[rec.on] then
+					table.insert(waits, rec.on)
+				end
+				table.insert(units, { id = id, waitsOn = waits })
+			end
+			local bands, cycle = depgraph.bands(units)
+			if #cycle > 0 then
+				return ids
+			end
+			local sorted = table.clone(ids)
+			table.sort(sorted, function(a, b)
+				local ba, bb = bands[a] or 0, bands[b] or 0
+				if ba ~= bb then
+					return ba < bb
+				end
+				return a < b
+			end)
+			return sorted
+		end
+		for _, raftId in orderRafts(touchedRafts) do
+			local wt = `{root}/.worktree/{raftId}`
+			if not fs.isDir(wt) then
+				continue
+			end
+			if ctx.hasOrigin() then
+				sh.run("git", { "fetch", "--quiet", "origin" })
+			end
+			local input = workread.collect(nil)
+			local rf: work.RaftFact? = nil
+			for _, cand in input.rafts do
+				if cand.id == raftId then
+					rf = cand
+					break
+				end
+			end
+			local fact: approveland.LandFact = {
+				active = rf ~= nil and rf.where == "active",
+				raftId = raftId,
+				allApproved = false,
+				hasOpenRework = false,
+				cleanTree = false,
+				onTopLayer = false,
+				reviewOk = false,
+				traceOk = false,
+				layersFinished = false,
+				onUnlanded = false,
+				deferDone = false,
+			}
+			if rf and rf.where == "active" then
+				local st = process.exec("git", { "-C", wt, "status", "--porcelain" })
+				fact.cleanTree = st.ok and sh.trim(st.stdout) == ""
+				fact.allApproved = (rf.unapproved == nil or #(rf.unapproved :: { string }) == 0)
+				fact.hasOpenRework = (rf.codeRework ~= nil and next(rf.codeRework :: any) ~= nil)
+				fact.reviewOk = (
+					rf.finalReview == "approved"
+					and rf.levelProblem == nil
+					and rf.raised == nil
+					and rf.roundsProblem == nil
+				)
+				fact.traceOk = (rf.traceOk == true)
+				fact.onUnlanded = (rf.on ~= nil and rf.on ~= "" and not rf.onLanded)
+				local allFin = rf.stacked and #rf.layers == #rf.issues and #rf.layers > 0
+				if allFin then
+					for _, l in rf.layers do
+						if not l.finished then
+							allFin = false
+							break
+						end
+					end
+				end
+				fact.layersFinished = allFin
+				if #rf.layers > 0 then
+					local topName = rf.layers[#rf.layers].name
+					local headRes = process.exec("git", { "-C", wt, "rev-parse", "HEAD" })
+					local tipRef = if ctx.hasOrigin()
+						then `refs/remotes/origin/{topName}`
+						else `refs/heads/{topName}`
+					local tipRes = process.exec("git", { "-C", wt, "rev-parse", tipRef })
+					fact.onTopLayer = headRes.ok
+						and tipRes.ok
+						and sh.trim(headRes.stdout) == sh.trim(tipRes.stdout)
+				end
+			end
+			local decision = approveland.decide(fact)
+			if decision.land then
+				say(`All approvals hold for {raftId}; running ./zn done {raftId}`)
+				local doneRan = process.exec(
+					"lune",
+					{ "run", `{top}/z-nile/engine/main`, "--", "done", raftId },
+					{
+						cwd = wt,
+						env = { ZN_TOP = wt, ZN_CWD = "" },
+						stdio = "inherit",
+					}
+				)
+				if not doneRan.ok then
+					stdio.ewrite(`{raftId}: ./zn done {raftId} failed ({doneRan.code})\n`)
+					refused += 1
+				end
+			end
+		end
+	end
 	if refused > 0 then
 		process.exit(1)
 	end

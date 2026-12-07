@@ -481,6 +481,7 @@ local function isTrackerFileOf(path: string, raftId: string, raftDir: string, is
 		local name = string.sub(path, #raftPrefix + 1)
 		if
 			name == "trace.md"
+			or name == "staged.md" -- f0512: pre-merge staging proof
 			or name == "spend.md" -- d0333: every `./zn commit` rewrites the raft's snapshot
 			or name == `{raftId}.md`
 			or string.match(name, "^review%-%d+%.md$") ~= nil
@@ -508,6 +509,7 @@ local function isAllowedAfterTrace(path: string, raftId: string, raftDir: string
 		local name = string.sub(path, #raftPrefix + 1)
 		if
 			name == `{raftId}.md`
+			or name == "staged.md" -- f0512: pre-merge staging proof committed after trace
 			or name == "spend.md" -- d0333
 			or string.match(name, "^final%-review%-%d+%.md$") ~= nil
 			or string.match(name, "^final%-refute%-%d+%.md$") ~= nil
@@ -517,6 +519,9 @@ local function isAllowedAfterTrace(path: string, raftId: string, raftDir: string
 	end
 	return false
 end
+
+trace.isTrackerFileOf = isTrackerFileOf
+trace.isAllowedAfterTrace = isAllowedAfterTrace
 
 -- Pure stale decision over the stack's layers and commits.
 -- Rule: `trace.md` and `final-review-NNN.md` are committed on the top layer after its finish commit,

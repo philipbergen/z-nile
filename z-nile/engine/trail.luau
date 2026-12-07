@@ -76,6 +76,7 @@ function trail.isDoc(name: string): boolean
 		or name == "harvest.md"
 		or name == "prompt.md"
 		or name == "trace.md"
+		or name == "staged.md"
 		or name == "approval.md"
 		or name == "guesses.md"
 		or name == "rework.md"

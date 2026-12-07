@@ -131,7 +131,7 @@ usage: ./zn <command> ...
                                                 run one step: a model step on the one CLI that runs it (--cli, ZN_CLI or the role's), a script step itself
   dispatch stop|retry|status <id> [--cli <name>]
                                                 stop a running step (its process group), rerun the failed step, show it
-  done <R-id>                                   land the stack: one --no-ff merge onto main, one binding commit (refuses an unfinished layer)
+  done <R-id> [--stage]                         land the stack: one --no-ff merge onto main, one binding commit (refuses an unfinished layer; --stage rehearses, rolls back, and records staged.md)
   watch-bootstrap                               write every spec's watch file from the commit that added it (once)
   watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)
   watch-net [--ready FILE] [--start S] [--limit S] run every project's fast suite on current main, then the slow tier,
@@ -6163,7 +6163,14 @@ end
 
 function cmd.done(pos: { string }, opts: { [string]: { string } })
 	refuseListMode()
-	local raft = store.get(pos[1] or fail("usage: done <R-id>"))
+	for k in opts do
+		if k ~= "--stage" and k ~= "--actor" then
+			fail(`usage: done <R-id> [--stage] (unknown option {k})`)
+		end
+	end
+	local staging = opts["--stage"] ~= nil
+	local stageproof = require("./stageproof")
+	local raft = store.get(pos[1] or fail("usage: done <R-id> [--stage]"))
 	if raft.kind ~= "raft" or raft.state ~= "active" then
 		fail(`{raft.id} must be an active raft`)
 	end
@@ -6207,6 +6214,11 @@ function cmd.done(pos: { string }, opts: { [string]: { string } })
 	if here ~= land then
 		fail(`{hereName} is {here} and {topLayer.name} is {land}: done checks the commit it lands`)
 	end
+	if staging and hereName == "detached HEAD" then
+		fail(
+			`{raft.id}: --stage requires a checked-out branch, not detached HEAD: git switch {topLayer.name}, then ./zn done {raft.id} --stage`
+		)
+	end
 	-- c0435, c0458: a review that raised tickets is named first: their other findings are the full path's business
 	local lightVerdict = require("./lightgit").of(raft)
 	if lightVerdict.levelProblem then
@@ -6236,10 +6248,6 @@ function cmd.done(pos: { string }, opts: { [string]: { string } })
 			fail(stack.doneConflict(topLayer.name, raft.id, conflictDetail))
 		end
 	end
-	if not runCheck(raft) then
-		sh.exitIfNotStarted()
-		fail(`{raft.id} check.sh failed; not done`)
-	end
 	local unnamedGuess = f0399.guessedGap(raft)
 	if unnamedGuess then
 		fail(unnamedGuess)
@@ -6251,7 +6259,19 @@ function cmd.done(pos: { string }, opts: { [string]: { string } })
 		end
 	end
 	local sendbackDone = require("./sendback")
-	if layergit.readyRecord(raft.id).lands then
+	if staging then
+		-- f0512: --stage skips the approval check but still refuses open rework
+		for _, m in issues do
+			local appPath = approval.file(m)
+			local appText = if fs.isFile(appPath) then fs.readFile(appPath) else nil
+			local rw = f0399.reworkStateFor(m, sendbackDone.lastApprovalWhen(appText))
+			if rw.open then
+				fail(
+					`{raft.id}: {m.id} has open rework W{rw.openEntry.n} ({rw.openEntry.stage}): finish the rework before ./zn done {raft.id} --stage`
+				)
+			end
+		end
+	elseif layergit.readyRecord(raft.id).lands then
 		-- f0399, f0465: nothing lands without an approval that holds in the tree being landed and no open/unreapproved rework
 		local waiting: { string } = {}
 		for _, m in issues do
@@ -6333,6 +6353,43 @@ function cmd.done(pos: { string }, opts: { [string]: { string } })
 	if #traceFindings > 0 then
 		fail(`{raft.id} trace --check failed:\n{table.concat(traceFindings, "\n")}`)
 	end
+	-- f0512: compute canonical non-approval tree hash and evaluate any existing staged.md proof
+	local requiredGate: stageproof.GateMode = gateLib.doneGate(process.env) :: any
+	local lsTreeRes = sh.run("git", { "ls-tree", "-r", "-z", "--full-tree", land })
+	local curTree: string? = nil
+	if lsTreeRes.ok then
+		local memberDirs = layergit.stagedMemberDirs(land, lsTreeRes.stdout, raft.root, raft.id)
+		local h = stageproof.nonApprovalTreeHash(lsTreeRes.stdout, raft.dir, memberDirs)
+		curTree = h
+	end
+	local existingProof: stageproof.Proof? = nil
+	local shownStage = sh.run("git", { "show", `{land}:{raft.dir}/{stageproof.FILE}` })
+	if shownStage.ok then
+		local p = stageproof.parse(shownStage.stdout)
+		existingProof = p
+	end
+	local preBaseRef = if layergit.shaOf("origin/main")
+		then "origin/main"
+		elseif layergit.shaOf("main") then "main"
+		else layergit.mainTip()
+	local preMainSha = layergit.shaOf(preBaseRef)
+	local preProofValid = stageproof.matches(existingProof, raft.id, curTree, preMainSha, requiredGate)
+	if staging and preProofValid then
+		print(
+			`already staged {raft.id} ({string.sub(curTree :: string, 1, 12)} on {string.sub(
+				preMainSha :: string,
+				1,
+				12
+			)})`
+		)
+		return
+	end
+	if staging or not preProofValid then
+		if not runCheck(raft) then
+			sh.exitIfNotStarted()
+			fail(`{raft.id} check.sh failed; not done`)
+		end
+	end
 	local bindIds: { string } = {}
 	for _, issue in issues do
 		table.insert(bindIds, issue.id)
@@ -6379,10 +6436,12 @@ function cmd.done(pos: { string }, opts: { [string]: { string } })
 		-- Promote sequestered acceptance specs into the permanent suite, then prove they still pass
 		-- there (type check + structural meta spec + spec-isolation + the specs themselves). Roll back on failure.
 		local promoted: { string } = {}
+		local promotedDirs: { string } = {}
 		for _, m in store.members(raft.id) do
 			local acc = `{m.dir}/acceptance`
 			if fs.isDir(acc) and #fs.readDir(acc) > 0 then
 				local dest = promotedDir(m)
+				table.insert(promotedDirs, dest)
 				fs.writeDir(string.match(dest, "^(.*)/[^/]+$") :: string)
 				sh.git({ "mv", acc, dest })
 				for _, name in fs.readDir(dest) do
@@ -6411,6 +6470,11 @@ function cmd.done(pos: { string }, opts: { [string]: { string } })
 			end
 			-- git removes the folders it empties; if one is left, store.find would see a duplicate id
 			for _, dir in movedDirs do
+				if fs.isDir(dir) and #fs.readDir(dir) == 0 then
+					fs.removeDir(dir)
+				end
+			end
+			for _, dir in promotedDirs do
 				if fs.isDir(dir) and #fs.readDir(dir) == 0 then
 					fs.removeDir(dir)
 				end
@@ -6453,10 +6517,20 @@ function cmd.done(pos: { string }, opts: { [string]: { string } })
 		-- finish already wrote each layer's watch from that layer's own files. Capturing again, from the
 		-- merge, would give every ticket the whole stack: a finish commit's subject is not an Issue: trailer.
 		local curSurface = surfaceAt(mergedOnto)
+		local attemptProofValid = not staging
+			and stageproof.matches(existingProof, landing.id, curTree, mergedOnto, requiredGate)
 		local skipGate = testedSurface ~= nil and curSurface ~= nil and curSurface == testedSurface
-		if skipGate then
+		if attemptProofValid then
+			print(
+				`done: staged proof matches ({string.sub(curTree :: string, 1, 12)} on {string.sub(
+					mergedOnto,
+					1,
+					12
+				)}); skipping affected gate`
+			)
+		elseif skipGate then
 			print(stack.doneSkipGate(landing.id, attempt))
-		elseif gateLib.doneGate(process.env) == "promoted" then
+		elseif requiredGate == "promoted" then
 			print("done: inside a spec run, so the gate is skipped; checking the promoted specs")
 			if #promoted > 0 then
 				print("\n=== promoted acceptance specs: type check + meta + spec-isolation + run")
@@ -6485,7 +6559,40 @@ function cmd.done(pos: { string }, opts: { [string]: { string } })
 				)
 			end
 		end
-		if not skipGate and curSurface ~= nil then
+		if staging then
+			rollback()
+			if not curTree or mergedOnto == "" then
+				fail(`{landing.id}: cannot compute staged proof (tree or origin/main sha missing)`)
+			end
+			local proofText = stageproof.render({
+				raft = landing.id,
+				main = mergedOnto,
+				tree = curTree :: string,
+				gate = requiredGate,
+				when = os.date("!%Y-%m-%dT%H:%M:%SZ") :: string,
+			})
+			local stagedPath = `{landing.dir}/{stageproof.FILE}`
+			sh.writeReplacing(stagedPath, proofText)
+			sh.git({ "add", "--", stagedPath })
+			sh.git({ "commit", "-q", "-m", `{landing.id}: stage`, "--", stagedPath })
+			if hasOrigin() then
+				local pushRes = sh.run("git", { "push", "-q", "origin", `HEAD:refs/heads/{topLayer.name}` })
+				if not pushRes.ok then
+					sh.run("git", { "reset", "--hard", "HEAD~1" })
+					fail(
+						`{landing.id}: git push origin {topLayer.name} failed after staging (reverted local stage commit): {sh.trim(
+							pushRes.stderr
+						)}. Fix the push issue, then run ./zn done {landing.id} --stage again.`
+					)
+				end
+				layergit.notePushed(topLayer.name, sh.trim(sh.git({ "rev-parse", "HEAD" })))
+			end
+			print(
+				`staged {landing.id} ({string.sub(curTree :: string, 1, 12)} on {string.sub(mergedOnto, 1, 12)})`
+			)
+			return
+		end
+		if not attemptProofValid and not skipGate and curSurface ~= nil then
 			testedSurface = curSurface
 		end
 		if fs.isFile(FOCUS_FILE) then
@@ -7325,6 +7432,7 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 				if not layerPush.ok then
 					notYet(`git push origin {name} failed: {sh.trim(layerPush.stderr)}`)
 				end
+				layergit.notePushed(name, sh.trim(sh.git({ "rev-parse", "HEAD" })))
 				print(`It lands with {layer.raft}: pushed to {name}, nothing to publish.`)
 				return
 			end
@@ -7381,6 +7489,10 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 					sh.run("git", { "push", "-q", "origin", `refs/heads/{name}:refs/heads/{name}` })
 				if not pushed.ok then
 					notYet(`git push origin {name} failed: {sh.trim(pushed.stderr)}`)
+				end
+				local pushedSha = sh.run("git", { "rev-parse", `refs/heads/{name}` })
+				if pushedSha.ok then
+					layergit.notePushed(name, sh.trim(pushedSha.stdout))
 				end
 			end
 			print(`It lands with {raftId}: pushed to {name}, nothing to publish.`)
@@ -7707,6 +7819,101 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 	print(`approved {id} {hash} in {where}`)
 	if hasOrigin() then
 		count()
+	end
+	-- f0512: on an active raft's top layer, immediately invoke done in-process when every done precondition holds
+	if item.state == "active" and process.env.ZN_APPROVE_NO_DONE ~= "1" then
+		local approveland = require("./approveland")
+		local raftId = front.raft or ""
+		local raftItem = if raftId ~= "" then store.find(raftId) else nil
+		local isActiveRaft = raftItem ~= nil and raftItem.kind == "raft" and raftItem.state == "active"
+		local fact: approveland.LandFact = {
+			active = isActiveRaft,
+			raftId = raftId,
+			allApproved = false,
+			hasOpenRework = false,
+			cleanTree = false,
+			onTopLayer = false,
+			reviewOk = false,
+			traceOk = false,
+			layersFinished = false,
+			onUnlanded = false,
+			deferDone = false,
+		}
+		if isActiveRaft then
+			local r = raftItem :: store.Item
+			fact.cleanTree = sh.git({ "status", "--porcelain" }) == ""
+			local issues = layergit.tryOrderedMembers(r)
+			local layers = layergit.layersOf(r.id)
+			local topLayer = layers[#layers]
+			if issues and topLayer and #layers == #issues then
+				local landTip = layergit.layerTip(topLayer)
+				local hereSha = sh.git({ "rev-parse", "HEAD" })
+				fact.onTopLayer = (landTip ~= nil and hereSha == landTip)
+				local sendbackAppLand = require("./sendback")
+				local allApp = true
+				local openRw = false
+				local landsMode = layergit.readyRecord(r.id).lands
+				for _, m in issues do
+					local appPath = approval.file(m)
+					local appText = if fs.isFile(appPath) then fs.readFile(appPath) else nil
+					local rw = f0399.reworkStateFor(m, sendbackAppLand.lastApprovalWhen(appText))
+					if rw.open then
+						openRw = true
+					end
+					if landsMode then
+						if f0399.approvalGap(m) ~= nil or rw.since ~= nil then
+							allApp = false
+						end
+					else
+						local onMain = hasOrigin()
+							and sh.run("git", { "cat-file", "-e", `refs/remotes/origin/main:{appPath}` }).ok
+						if approval.refusal(".", m, onMain) ~= nil or rw.since ~= nil then
+							allApp = false
+						end
+					end
+				end
+				fact.allApproved = allApp
+				fact.hasOpenRework = openRw
+				local lv = require("./lightgit").of(r)
+				fact.reviewOk = (
+					lv.levelProblem == nil
+					and lv.raised == nil
+					and reviewProblem(r) == nil
+					and layergit.reviewVerdict(r) ~= nil
+				)
+				local _, ontoPr = layergit.raftBase(r.id)
+				fact.onUnlanded = (ontoPr ~= "main")
+				if not fact.onUnlanded then
+					local base = layergit.layerOneBase(r.id, layergit.layerTip(layers[1]) or "")
+					local finishedAll = (base ~= "")
+					local curOnto = base
+					for i, layer in layers do
+						local tip = layergit.layerTip(layer)
+						if
+							not finishedAll
+							or layer.position ~= i
+							or layer.issue ~= issues[i].id
+							or not tip
+							or not sh.run("git", { "merge-base", "--is-ancestor", curOnto, tip :: string }).ok
+							or not layergit.layerFinished(layer, curOnto)
+						then
+							finishedAll = false
+							break
+						end
+						curOnto = tip :: string
+					end
+					fact.layersFinished = finishedAll
+				end
+				if fact.layersFinished and fact.reviewOk then
+					fact.traceOk = (#traceProblems(r) == 0)
+				end
+			end
+		end
+		local decision = approveland.decide(fact)
+		if decision.land then
+			print(`All approvals hold for {raftId}; running ./zn done {raftId}`)
+			cmd.done({ raftId }, {})
+		end
 	end
 end
 
@@ -10970,6 +11177,7 @@ local pos, opts = flags(
 	if name == "guess"
 		then { ["--open"] = true }
 		elseif name == "model" then { ["--can"] = false }
+		elseif name == "done" then { ["--stage"] = false }
 		elseif name == "rework" then {
 			["--stage"] = true,
 			["--guess"] = true,

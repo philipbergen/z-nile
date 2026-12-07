@@ -1,0 +1,95 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-06 21:17	2 specs	0	0	test			4.519	20.330		4.519	tokens,ai
+2026-12-06 21:22	1 spec	0	0	test			79.528	78.170		79.528	tokens,ai
+2026-12-06 21:23	1 spec	0	0	test			1.450	1.070		1.450	tokens,ai
+2026-12-06 21:23	1 spec	0	0	test			1.246	0.970		1.246	tokens,ai
+2026-12-06 21:34	1 spec	0	0	test			24.742	40.390		24.742	tokens,ai
+2026-12-06 21:36	2 specs	0	0	test			1.664	1.310		1.664	tokens,ai
+2026-12-06 21:52	affected	0	0	test			6.847	80.540		6.847	tokens,ai
+2026-12-06 22:01	affected	0	0	test			499.114	3337.670		499.114	tokens,ai
+2026-12-06 22:01	f0512: implement optimistic done and merge on approve	1075	17	build							tokens,wall,cpu,ai
+2026-12-06 22:04	1 spec	0	0	test			77.596	76.480		77.596	tokens,ai
+2026-12-06 22:13	1 spec	0	0	test			2.071	1.910		2.071	tokens,ai
+2026-12-06 22:23	1 spec	0	0	test			2.258	1.890		2.258	tokens,ai
+2026-12-06 22:23	1 spec	0	0	test			27.488	41.650		27.488	tokens,ai
+2026-12-06 22:41	static	0	0	test			25.037	91.370		25.037	tokens,ai
+2026-12-06 22:42	1 spec	0	0	test			2.264	1.840		2.264	tokens,ai
+2026-12-06 22:43	1 spec	0	0	test			2.680	2.200		2.680	tokens,ai
+2026-12-06 22:43	1 spec	0	0	test			2.250	1.880		2.250	tokens,ai
+2026-12-06 22:45	1 spec	0	0	test			4.318	3.640		4.318	tokens,ai
+2026-12-06 22:47	1 spec	0	0	test			13.459	3.040		13.459	tokens,ai
+2026-12-06 22:57	374 specs	0	0	test			483.067	3523.590		483.067	tokens,ai
+2026-12-06 22:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=2822064 in=2541227 out=280837	0	0	build	2822064	gemini-4-neon-high					wall,cpu,ai
+2026-12-06 23:28	affected	0	0	test			501.046	3420.540		501.046	tokens,ai
+2026-12-06 23:29	1 spec	0	0	test			9.329	6.720		9.329	tokens,ai
+2026-12-06 23:34	1 spec	0	0	test			76.321	74.900		76.321	tokens,ai
+2026-12-06 23:45	1 spec	0	0	test			3.470	2.600		3.470	tokens,ai
+2026-12-06 23:46	1 spec	0	0	test			2.658	2.100		2.658	tokens,ai
+2026-12-06 23:47	1 spec	0	0	test			26.890	41.970		26.890	tokens,ai
+2026-12-06 23:50	8 runs	0	0	other			172.628	170.340			tokens,ai
+2026-12-06 23:54	R0252: final-review-001	0	0	code-review		claude-fable-5-2-high					tokens,wall,cpu,ai
+2026-12-07 00:00	2 specs	0	0	test			44.647	40.740		44.647	tokens,ai
+2026-12-07 00:05	1 spec	0	0	test			44.056	39.490		44.056	tokens,ai
+2026-12-07 00:07	1 spec	0	0	test			48.716	43.450		48.716	tokens,ai
+2026-12-07 00:10	1 spec	0	0	test			49.911	44.950		49.911	tokens,ai
+2026-12-07 00:10	R0252: fix final-review-001 F1-F6	511	26	code-review							tokens,wall,cpu,ai
+2026-12-07 00:12	1 spec	0	0	test			89.245	85.950		89.245	tokens,ai
+2026-12-07 00:13	1 spec	0	0	test			2.256	1.860		2.256	tokens,ai
+2026-12-07 00:14	1 spec	0	0	test			2.276	1.940		2.276	tokens,ai
+2026-12-07 00:15	1 spec	0	0	test			26.342	42.160		26.342	tokens,ai
+2026-12-07 00:16	static	0	0	test			23.714	94.090		23.714	tokens,ai
+2026-12-07 00:16	1 spec	0	0	test			2.259	1.810		2.259	tokens,ai
+2026-12-07 00:22	1 spec	0	0	test			2.460	2.280		2.460	tokens,ai
+2026-12-07 00:28	1 spec	0	0	test			2.281	2.040		2.281	tokens,ai
+2026-12-07 00:28	1 spec	0	0	test			3.920	3.300		3.920	tokens,ai
+2026-12-07 00:28	1 spec	0	0	test			12.779	2.570		12.779	tokens,ai
+2026-12-07 00:45	381 specs	0	0	test			501.634	3655.670		501.634	tokens,ai
+2026-12-07 00:45	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=3068588 in=2735567 out=333021	0	0	build	3068588	gemini-4-neon-high					wall,cpu,ai
+2026-12-07 00:46	R0252: address final-review-001	0	0	code-review							tokens,wall,cpu,ai
+2026-12-07 00:46	R0252: refresh trace line number	0	0	code-review							tokens,wall,cpu,ai
+2026-12-07 00:51	3 specs	0	0	test			49.348	44.140		49.348	tokens,ai
+2026-12-07 01:20	1 spec	0	0	test			80.475	79.310		80.475	tokens,ai
+2026-12-07 01:20	1 spec	0	0	test			3.283	2.380		3.283	tokens,ai
+2026-12-07 01:20	1 spec	0	0	test			3.689	2.370		3.689	tokens,ai
+2026-12-07 01:24	1 spec	0	0	test			27.541	43.330		27.541	tokens,ai
+2026-12-07 01:24	9 runs	0	0	other			1693.602	226.110			tokens,ai
+2026-12-07 01:25	R0252: dispatch zz-review (agy's transcript names gemini-4-neon-high)	0	0	code-review		claude-fable-5-2-high					tokens,wall,cpu,ai
+2026-12-07 01:35	2 specs	0	0	test			55.812	50.040		55.812	tokens,ai
+2026-12-07 01:36	1 spec	0	0	test			55.770	49.860		55.770	tokens,ai
+2026-12-07 01:38	1 spec	0	0	test			55.890	49.650		55.890	tokens,ai
+2026-12-07 01:39	1 spec	0	0	test			59.368	52.970		59.368	tokens,ai
+2026-12-07 01:39	R0252: batch staged member lookup, fix restage rollback, complete mutants	214	70	code-review							tokens,wall,cpu,ai
+2026-12-07 01:41	1 spec	0	0	test			76.729	75.740		76.729	tokens,ai
+2026-12-07 01:41	1 spec	0	0	test			2.252	1.890		2.252	tokens,ai
+2026-12-07 01:41	1 spec	0	0	test			2.060	1.690		2.060	tokens,ai
+2026-12-07 01:41	1 spec	0	0	test			26.260	42.490		26.260	tokens,ai
+2026-12-07 01:42	static	0	0	test			24.020	92.810		24.020	tokens,ai
+2026-12-07 01:42	1 spec	0	0	test			2.268	1.930		2.268	tokens,ai
+2026-12-07 01:42	1 spec	0	0	test			2.464	1.970		2.464	tokens,ai
+2026-12-07 01:42	1 spec	0	0	test			2.259	1.890		2.259	tokens,ai
+2026-12-07 01:42	1 spec	0	0	test			4.096	3.370		4.096	tokens,ai
+2026-12-07 01:43	1 spec	0	0	test			13.456	2.910		13.456	tokens,ai
+2026-12-07 01:52	381 specs	0	0	test			538.094	3849.680		538.094	tokens,ai
+2026-12-07 01:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=3199545 in=2834376 out=365169	0	0	build	3199545	gemini-4-neon-high					wall,cpu,ai
+2026-12-07 01:55	R0252: refresh trace	0	0	code-review							tokens,wall,cpu,ai
+2026-12-07 01:59	1 spec	0	0	test			84.796	83.270		84.796	tokens,ai
+2026-12-07 01:59	1 spec	0	0	test			2.649	1.950		2.649	tokens,ai
+2026-12-07 02:00	1 spec	0	0	test			2.643	2.040		2.643	tokens,ai
+2026-12-07 02:00	1 spec	0	0	test			28.170	44.510		28.170	tokens,ai
+2026-12-07 02:01	3 specs	0	0	test			59.933	52.660		59.933	tokens,ai
+2026-12-07 02:25	5 specs	0	0	test			5.071	4.710		5.071	tokens,ai
+2026-12-07 02:27	8 runs	0	0	other			1186.178	207.270			tokens,ai
+2026-12-07 02:31	R0252: final-review-002	0	0	code-review		claude-fable-5-2-high					tokens,wall,cpu,ai
+2026-12-07 02:33	R0252: address and harvest final-review-002	2	2	code-review							tokens,wall,cpu,ai
+2026-12-07 02:39	1 spec	0	0	test			82.114	81.180		82.114	tokens,ai
+2026-12-07 02:39	1 spec	0	0	test			2.238	1.890		2.238	tokens,ai
+2026-12-07 02:39	1 spec	0	0	test			2.029	1.730		2.029	tokens,ai
+2026-12-07 02:42	1 spec	0	0	test			25.158	39.820		25.158	tokens,ai
+2026-12-07 02:43	static	0	0	test			24.371	91.480		24.371	tokens,ai
+2026-12-07 02:43	1 spec	0	0	test			2.059	1.750		2.059	tokens,ai
+2026-12-07 02:43	1 spec	0	0	test			2.487	2.000		2.487	tokens,ai
+2026-12-07 02:44	1 spec	0	0	test			2.448	1.870		2.448	tokens,ai
+2026-12-07 02:45	1 spec	0	0	test			4.082	3.450		4.082	tokens,ai
+2026-12-07 02:47	1 spec	0	0	test			13.407	2.910		13.407	tokens,ai
+2026-12-07 02:58	381 specs	0	0	test			505.336	3661.320		505.336	tokens,ai
+2026-12-07 02:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=3356257 in=2974818 out=381439	0	0	build	3356257	gemini-4-neon-high					wall,cpu,ai

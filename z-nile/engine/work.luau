@@ -87,6 +87,8 @@ export type RaftFact = {
 	tributary: string?, -- f0420: its own `tributary:` line; nil or "" is unsorted
 	preCodeUnapproved: { [string]: string }?, -- f0465: issueId -> short reason when pre-code approval is missing/stale before coding starts
 	codeRework: { [string]: { summary: string, layer: string } }?, -- f0465: issueId -> open code rework summary on its finished layer
+	staged: boolean?, -- f0512: valid staged.md proof on published top layer matches non-approval tree & origin/main
+	dispatched: boolean?, -- f0512: true when ZN_DISPATCH is set
 }
 
 -- f0465: open idea/design rework details on a backlog issue.
@@ -650,6 +652,20 @@ function work.forRaft(r: RaftFact, all: { IssueFact }?): Decision
 			nil
 		)
 	end
+	local onUnlanded = r.on ~= nil and r.on ~= "" and not r.onLanded
+	if
+		not onUnlanded
+		and r.staged == false
+		and ((r.unapproved ~= nil and #(r.unapproved :: { string }) > 0) or r.dispatched == true)
+	then
+		return of(
+			r,
+			"stage",
+			`Run ./zn done {r.id} --stage to rehearse the merge and affected gate before owner approval. If staging fails, fix the failure on the branch (re-finishing, re-reviewing, and re-checking trace if code changes) and re-stage; once staging passes, ask again.`,
+			"",
+			nil
+		)
+	end
 	if r.unapproved and #(r.unapproved :: { string }) > 0 then
 		local ids: { string } = {}
 		for _, line in r.unapproved :: { string } do
@@ -666,11 +682,20 @@ function work.forRaft(r: RaftFact, all: { IssueFact }?): Decision
 			nil
 		)
 	end
-	if r.on and r.on ~= "" and not r.onLanded then
+	if onUnlanded then
 		return of(
 			r,
 			"wait",
 			`{r.id} is built on {r.on :: string}, which has not landed. Tell the person, then ask again with no raft.`,
+			"",
+			nil
+		)
+	end
+	if r.dispatched == true then
+		return of(
+			r,
+			"wait",
+			`{r.id} is staged and ready to land; the person runs ./zn done {r.id} with their own credentials.`,
 			"",
 			nil
 		)
@@ -2070,6 +2095,7 @@ local function decideOnce(input: Input): Decision
 		review = true,
 		trace = true,
 		["final-review"] = true,
+		stage = true,
 	}
 	-- A held raft built on a raft that has not landed has something unmet: it is resumed in tier 2 (final
 	-- review 001 F2), so the tier always wins.
