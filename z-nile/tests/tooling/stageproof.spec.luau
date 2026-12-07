@@ -88,11 +88,12 @@ return t.spec("f0512 stageproof and trace staged.md", function(it)
 			t.expect(eBase).toBe(nil)
 			t.expect(hBase ~= nil and #hBase == 64).toBe(true)
 
-			-- Adding staged.md and member approval.md produces the exact same hash (even in reversed order)
+			-- Adding staged.md and member approval.md / provenance.md produces the exact same hash (even in reversed order)
 			local withIgnored = table.concat({
 				rec(b5, `{raftDir}/staged.md`),
 				rec(b4, `{memberDirs[2]}/check.sh`),
 				rec(b5, `{memberDirs[1]}/approval.md`),
+				rec(b5, `{memberDirs[1]}/provenance.md`),
 				rec(b3, `{memberDirs[1]}/guesses.md`),
 				rec(b5, `{memberDirs[2]}/approval.md`),
 				rec(b2, `{raftDir}/trace.md`),

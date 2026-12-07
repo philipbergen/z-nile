@@ -94,3 +94,24 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-07 02:58	381 specs	0	0	test			505.336	3661.320		505.336	tokens,ai
 2026-12-07 02:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=3356257 in=2974818 out=381439	0	0	build	3356257	gemini-4-neon-high					wall,cpu,ai
 2026-12-07 02:58	R0252: refresh trace and answer final-review-002	0	0	deliver							tokens,wall,cpu,ai
+2026-12-07 03:07	affected	0	0	test			497.279	3473.760		497.279	tokens,ai
+2026-12-07 03:09	1 spec	0	0	test			76.709	74.670		76.709	tokens,ai
+2026-12-07 03:14	1 spec	0	0	test			0.828	0.840		0.828	tokens,ai
+2026-12-07 03:15	1 spec	0	0	test			1.027	1.040		1.027	tokens,ai
+2026-12-07 03:16	1 spec	0	0	test			26.634	42.850		26.634	tokens,ai
+2026-12-07 03:20	2 specs	0	0	test			2.477	2.310		2.477	tokens,ai
+2026-12-07 22:38	1 spec	0	0	test			66.766	66.930		66.766	tokens,ai
+2026-12-07 22:38	1 spec	0	0	test			1.834	1.530		1.834	tokens,ai
+2026-12-07 22:38	1 spec	0	0	test			1.821	1.530		1.821	tokens,ai
+2026-12-07 22:38	1 spec	0	0	test			22.538	36.300		22.538	tokens,ai
+2026-12-07 22:49	2 specs	0	0	test			69.058	69.210		69.058	tokens,ai
+2026-12-07 22:56	1 spec	0	0	test			75.052	75.250		75.052	tokens,ai
+2026-12-07 22:56	1 spec	0	0	test			1.029	0.780		1.029	tokens,ai
+2026-12-07 23:07	1 spec	0	0	test			1.033	1.140		1.033	tokens,ai
+2026-12-07 23:07	1 spec	0	0	test			1.023	0.800		1.023	tokens,ai
+2026-12-07 23:10	2 specs	0	0	test			56.639	51.110		56.639	tokens,ai
+2026-12-07 23:11	1 spec	0	0	test			74.187	74.010		74.187	tokens,ai
+2026-12-07 23:11	1 spec	0	0	test			2.265	1.720		2.265	tokens,ai
+2026-12-07 23:20	1 spec	0	0	test			2.467	2.040		2.467	tokens,ai
+2026-12-07 23:21	1 spec	0	0	test			25.748	41.590		25.748	tokens,ai
+2026-12-07 23:21	f0512: exclude member provenance.md from the staged proof's tree hash	3	1	build							tokens,wall,cpu,ai

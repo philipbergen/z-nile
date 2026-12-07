@@ -164,6 +164,7 @@ function stageproof.nonApprovalTreeHash(
 	}
 	for _, dir in memberDirs do
 		excluded[`{dir}/approval.md`] = true
+		excluded[`{dir}/provenance.md`] = true
 	end
 	local useNul = string.find(lsTreeText, "\0", 1, true) ~= nil
 	local pattern = if useNul then "([^\0]+)" else "([^\n]+)"
