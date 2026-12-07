@@ -11,6 +11,7 @@ z-nile/engine/publish.luau
 z-nile/engine/questions.luau
 z-nile/engine/readycheck.luau
 z-nile/engine/readyfacts.luau
+z-nile/engine/trail.luau
 z-nile/engine/work.luau
 z-nile/engine/workread.luau
 z-nile/go/cmd/zn/tty.go
@@ -44,4 +45,5 @@ z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau
 z-nile/tests/tooling/app-links.node.js
 z-nile/tests/tooling/app-live.node.js
+z-nile/tests/tooling/app-owner-fixes.node.js
 zn

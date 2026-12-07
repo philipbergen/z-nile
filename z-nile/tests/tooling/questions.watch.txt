@@ -43,4 +43,5 @@ z-nile/tests/lib/scanners.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/tooling/app-links.node.js
 z-nile/tests/tooling/app-live.node.js
+z-nile/tests/tooling/app-owner-fixes.node.js
 zn

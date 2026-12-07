@@ -109,3 +109,9 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-07 02:58	1 spec	0	0	test			39.860	35.590		39.860	tokens,ai
 2026-12-07 01:58	17 runs	0	0	other			120.692	655.900			tokens,ai
 2026-12-07 02:59	f0482: fix review findings F1-F5 (rework places, shared cmd.approve, #t= URL, questions.md, mutants)	1503	424	deliver							tokens,wall,cpu,ai
+2026-12-07 03:08	2 specs	0	0	test			7.555	5.390		7.555	tokens,ai
+2026-12-07 03:10	1 spec	0	0	test			54.734	14.900		54.734	tokens,ai
+2026-12-07 03:10	1 spec	0	0	test			3.905	3.210		3.905	tokens,ai
+2026-12-07 03:14	20 specs	0	0	test			79.861	206.030		79.861	tokens,ai
+2026-12-07 03:15	static	0	0	test			69.528	706.400		69.528	tokens,ai
+2026-12-07 03:16	f0482: fix luau-lsp multi-return check in questions.spec.luau	45	2	deliver							tokens,wall,cpu,ai

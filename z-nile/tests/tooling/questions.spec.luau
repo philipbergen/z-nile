@@ -80,7 +80,7 @@ return t.spec("questions.md parser and answer writer", function(it)
 			count += 1
 		end
 		t.expect(count).toBe(2)
-		t.expect(string.find(s2, "**Answer:** A", 1, true)).toBe(nil)
+		t.expect(string.find(s2, "**Answer:** A", 1, true) == nil).toBe(true)
 		t.expect(string.find(s2, "**Answer:** B — revised", 1, true) ~= nil).toBe(true)
 		t.expect(questions.isUnanswered(s2)).toBe(false)
 
@@ -94,7 +94,7 @@ return t.spec("questions.md parser and answer writer", function(it)
 			fcount += 1
 		end
 		t.expect(fcount).toBe(1)
-		t.expect(string.find(free2 :: string, "**Answer:** First", 1, true)).toBe(nil)
+		t.expect(string.find(free2 :: string, "**Answer:** First", 1, true) == nil).toBe(true)
 		t.expect(string.find(free2 :: string, "**Answer:** Second", 1, true) ~= nil).toBe(true)
 
 		-- Duplicate ## Q1 keys are flagged unanswered and refused by applyAnswers
