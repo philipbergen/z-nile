@@ -10319,8 +10319,10 @@ function cmd.dispatch(pos: { string }, opts: { [string]: { string } })
 			if not onGitHub() then
 				return false
 			end
-			local r = sh.run("gh", { "api", `repos/\{owner\}/\{repo\}/commits/{sha}/pulls` })
-			return r.ok and dispatchLib.prMergedFrom(r.stdout, sha)
+			return dispatchLib.checkPrMerged(sha, function(endpoint: string): (boolean, string)
+				local r = sh.run("gh", { "api", endpoint })
+				return r.ok, r.stdout
+			end)
 		end,
 		prView = function(branch: string): string?
 			if not onGitHub() then
