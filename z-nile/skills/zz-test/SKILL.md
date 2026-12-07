@@ -17,6 +17,8 @@ description: How z-nile tests and gates every project - the gate and its modes, 
 | `lune run tests/run -- <spec files>` | specific specs, from the project's home: `z-nile/` for z-nile's, `pickman/` for pickman's (`cd pickman && lune run tests/run -- tests/unit/Maze`). The runner refuses any other folder: the repository root belongs to no project |
 | `lune run z-nile/affected -- [--base REF] [files…]` | show which specs a change selects (one path per line; never `ALL`) |
 | `./zn check <id>` | an item's acceptance checks |
+| `lune run z-nile/reach-check` | gate check (run in `z-nile/check.sh` after `watch-check`): verifies no spec or helper reaches a missing Engine Luau target or uses untraceable run-time loads, and no command lives in both Luau and Go |
+| `lune run z-nile/go-parity [--list\|--go-bin <path>]` | required pre-switch and on-demand both-form parity runner: runs engine-free command specs against both Luau and Go (`ZN_GO_BIN`, bypassing spec-pass cache in `z-nile/tests/run.luau`) |
 | `lune run tests/run -- --jobs N` / `PICKMAN_JOBS=N` | spec concurrency (default `min(max(cpus,2),8)`; `1` is serial, a bad value exits 2) |
 
 **Gate by step**: a game pull request's full gate runs once, at the merge; a tooling pull request's merge runs `--affected` on the branch. Every step before the merge runs `--affected`, `./zn done` included. `setup.sh` runs `--full`. `land` runs `--static`. A game pull request's merge runs `--full` in a clean clone; a tooling pull request's merge runs `--affected` on the branch.

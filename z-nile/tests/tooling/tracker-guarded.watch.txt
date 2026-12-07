@@ -15,6 +15,8 @@ z-nile/engine/boundcmd.luau
 z-nile/engine/compact.luau
 z-nile/engine/contract.luau
 z-nile/engine/doctor.luau
+z-nile/engine/goreach.luau
+z-nile/engine/gostatus.luau
 z-nile/engine/guesses.luau
 z-nile/engine/ids.luau
 z-nile/engine/layergit.luau
@@ -33,6 +35,9 @@ z-nile/engine/spend.luau
 z-nile/engine/trace.luau
 z-nile/engine/work.luau
 z-nile/engine/workread.luau
+z-nile/go-parity.luau
+z-nile/go/cmd/zn/commands.go
+z-nile/go/cmd/zn/commands_test.go
 z-nile/guard-bash.luau
 z-nile/lib/ac.sh
 z-nile/lib/fence.sh
@@ -41,6 +46,7 @@ z-nile/lib/select.luau
 z-nile/lib/sh.luau
 z-nile/lib/watch.luau
 z-nile/projects.toml
+z-nile/reach-check.luau
 z-nile/roots.luau
 z-nile/scripts/check.sh
 z-nile/scripts/tracker.sh
@@ -66,7 +72,11 @@ z-nile/tests/lib/engine.luau
 z-nile/tests/lib/fence.luau
 z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/fxclone.luau
+z-nile/tests/lib/loops.luau
 z-nile/tests/lib/renamed.luau
+z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/speccache.luau
 z-nile/tests/lib/t.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau
+zn
