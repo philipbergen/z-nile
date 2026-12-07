@@ -37,7 +37,7 @@ local PINS: { { path: string, sha: string } } = {
 	},
 	{
 		path = "tests/acceptance/c0380/narrowed.spec.luau",
-		sha = "0bafda3096d675bfe9793d995d9f2fd68814a0e2211ea703212698ace5710f1a",
+		sha = "30e02fa90e095a6a21a3755b0deb891524d33928868316fe5c14116d219e00e1",
 	},
 	{
 		path = "tests/acceptance/f0126/views.spec.luau",
