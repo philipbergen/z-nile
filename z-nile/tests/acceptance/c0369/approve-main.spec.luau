@@ -237,7 +237,7 @@ return t.spec("c0369 one approve from anywhere records and publishes", function(
 			t.expect(before(out, `approved {ID} `, `published {ID} to origin/main: it counts now`)).toBe(true)
 			t.expect(count()).toBe(commits + 1)
 			t.expect(fixture.git(f.origin, { "show", "--name-only", "--format=%s", "main" }))
-				.toBe(`tracker: approve {ID}\n\n{ISSUE}/approval.md`)
+				.toBe(`tracker: approve {ID}\n\n{ISSUE}/approval.md\n{ISSUE}/provenance.md`)
 			t.expect(has(onMain(`{ISSUE}/approval.md`), `\t{MAIN_NAME}\t{hash}\t`)).toBe(true)
 			-- nothing was committed in the main checkout or in any other worktree, and the command's own is gone
 			t.expect(fixture.git(f.main, { "log", "--format=%s", `{head}..HEAD`, "--", ISSUE })).toBe("")

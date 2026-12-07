@@ -7487,6 +7487,25 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		if rwPubBack.since ~= nil then
 			fail(`{id}: reworked since approval (W{rwPubBack.since}). Run ./zn approve {id} again.`)
 		end
+		local prov = lifecycle.prov()
+		local recPath = `{item.dir}/provenance.md`
+		local matchedRow: { when: string, event: string, actor: string, detail: string }? = nil
+		if fs.isFile(recPath) then
+			local recRows, recErr = prov.parse(fs.readFile(recPath))
+			if not recRows then
+				fail(`{recPath}: {recErr}`)
+			else
+				local wantActor = prov.human((newest :: contract.Row).who)
+				local wantDetail = `design={string.sub((newest :: contract.Row).hash, 1, 12)}`
+				for i = #recRows, 1, -1 do
+					local r = recRows[i]
+					if r.event == "approved" and r.actor == wantActor and r.detail == wantDetail then
+						matchedRow = r
+						break
+					end
+				end
+			end
+		end
 		refuseStale()
 		-- built from origin/main's file as each attempt reads it, so a row another machine appended meanwhile is kept
 		local result = published(publish.commit(".", function(_paths, read, _roots, _counter)
@@ -7496,7 +7515,23 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 			end
 			local rows: { contract.Row } = (if current then contract.parse(current) else nil) or {}
 			table.insert(rows, newest :: contract.Row)
-			return { { path = path, content = contract.render(rows) } }
+			local out: { publish.Change } = { { path = path, content = contract.render(rows) } }
+			if matchedRow then
+				local originRec = read(recPath)
+				local nextRec, nextErr = prov.record(
+					originRec,
+					id,
+					"approved",
+					matchedRow.actor,
+					matchedRow.detail,
+					matchedRow.when
+				)
+				if not nextRec then
+					return `{recPath}: {nextErr}`
+				end
+				table.insert(out, { path = recPath, content = nextRec })
+			end
+			return out
 		end, `tracker: approve {id}`))
 		if not result.ok then
 			notYet(result.reason or "the publish failed")
@@ -7650,12 +7685,24 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 	if not text then
 		fail(`{id}: {aerr}`)
 	end
-	local path = approval.file(item)
-	sh.writeReplacing(path, text :: string)
-	sh.git({ "add", "--", path })
-	sh.git({ "commit", "-q", "-m", `tracker: approve {id}`, "--", path })
 	local rows = contract.parse(text :: string)
 	local hash = if rows then rows[#rows].hash else ""
+	local recPath = `{item.dir}/provenance.md`
+	local dirtyRec = contractDirty({ recPath })
+	if dirtyRec then
+		fail(`{id}: commit {recPath} first, then ./zn approve {id}`)
+	end
+	local existingRec = if fs.isFile(recPath) then fs.readFile(recPath) else nil
+	local recNow = `{string.sub(when, 1, 10)} {string.sub(when, 12, 16)}`
+	local recText, recErr = lifecycle.prov().approved(existingRec, id, who, hash, recNow)
+	if not recText then
+		fail(`{id}: {recErr}`)
+	end
+	local path = approval.file(item)
+	sh.writeReplacing(path, text :: string)
+	sh.writeReplacing(recPath, recText :: string)
+	sh.git({ "add", "--", path, recPath })
+	sh.git({ "commit", "-q", "-m", `tracker: approve {id}`, "--", path, recPath })
 	require("./liveemit").emit("approved", { unit = id, raft = front.raft })
 	print(`approved {id} {hash} in {where}`)
 	if hasOrigin() then

@@ -176,7 +176,7 @@ return t.spec("c0369 one approve from anywhere records and pushes an unmerged de
 			t.expect(before(out, `{ID}: approving in .worktree/{PREP}`, `approved {ID} `)).toBe(true)
 			t.expect(has(out, `pushed {PREP}: the approval counts when its pull request merges`)).toBe(true)
 			t.expect(fixture.git(wt(PREP), { "show", "--name-only", "--format=%s", "HEAD" }))
-				.toBe(`tracker: approve {ID}\n\n{ISSUE}/approval.md`)
+				.toBe(`tracker: approve {ID}\n\n{ISSUE}/approval.md\n{ISSUE}/provenance.md`)
 			t.expect(onOrigin(PREP)).toBe(headOf(PREP))
 			-- a draft on main takes nothing, even though its text hashes the same; no checkout but the prep's changed
 			t.expect(mainOf()).toBe(mainBefore)

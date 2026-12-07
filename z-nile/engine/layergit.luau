@@ -420,8 +420,8 @@ function layergit.isPostFinishPath(path: string, raftId: string): boolean
 			return true
 		end
 	end
-	-- f0399, f0465: the person's approval, a guess recorded while answering a review, and rework.md leave a layer finished
-	for _, file in { "approval%.md", "guesses%.md", "rework%.md" } do
+	-- f0399, f0465, c0283: the person's approval, its provenance row, a guess recorded while answering a review, and rework.md leave a layer finished
+	for _, file in { "approval%.md", "provenance%.md", "guesses%.md", "rework%.md" } do
 		if
 			string.match(path, `/issues/active/[fdc]%d%d%d%d/{file}$`)
 			or string.match(path, `/issues/[fdc]%d%d%d%d/{file}$`)
