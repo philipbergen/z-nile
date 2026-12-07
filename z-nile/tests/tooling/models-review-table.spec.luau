@@ -195,7 +195,7 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			t.expect(model(l, "agy", "code", "risky")).toBe(agy.heavy.model)
 			t.expect(model(l, "agy", "final-review", "normal")).toBe(agy.review.heavy.model)
 			t.expect(model(l, "agy", "design-review", "easy")).toBe(agy.review.light.model)
-			t.expect(model(l, "agy", "final-review", "risky")).toBe(agy.ultra.model)
+			t.expect(model(l, "agy", "final-review", "risky")).toBe((agy.review.ultra or agy.ultra).model)
 			t.expect(model(l, "agy", "idea", "normal")).toBe(agy.xlight.model)
 			t.expect(model(l, "agy", "idea-challenge", "normal")).toBe(agy.review.light.model)
 			local ultraAlias = models.resolveAlias(l, "agy", "ultra")
