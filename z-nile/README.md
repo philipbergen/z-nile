@@ -22,7 +22,7 @@ flowchart LR
 
 z-nile takes a one-line idea to a merged, tested pull request. A person decides the idea and approves; AI workers carry everything in between. A ticket moves through seven stages: idea, design, bundle, code, review, approval, landed. Open README.html for the illustrated guide: intention, mechanics and how to use it.
 
-z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. z-nile belongs to no game.
+z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. `artillery` is registered too (c0548) but has no home yet (c0549 scaffolds it). z-nile belongs to no game.
 
 ## Intent
 z-nile exists so that people spend their time on ideas and designs, and agents carry everything after that to merge. This section is the intent, set by the user (2026-11-07, c0264); what of it is built is labelled sub-section by sub-section in How it should work.

@@ -45,3 +45,7 @@ root = ".trackers/invaders"
 [[project]]
 name = "asteroids"
 root = ".trackers/asteroids"
+
+[[project]]
+name = "artillery"
+root = ".trackers/artillery"

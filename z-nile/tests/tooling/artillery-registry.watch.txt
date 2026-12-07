@@ -2,8 +2,8 @@
 .trackers/artillery/tributaries.toml
 AGENTS.md
 artillery/game-design.md
-z-nile/projects.toml
 z-nile/README.md
-z-nile/skills/zz-rules/SKILL.md
 z-nile/engine/projects.luau
+z-nile/projects.toml
+z-nile/skills/zz-rules/SKILL.md
 z-nile/tests/lib/t.luau

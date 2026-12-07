@@ -2,3 +2,10 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-07 15:34	1 spec	0	0	test			3.903	18.660		3.903	tokens,ai
 2026-12-07 15:34	1 run	0	0	other			4.308	18.740			tokens,ai
 2026-12-07 15:34	c0548: failing registry spec	92	0	build							tokens,wall,cpu,ai
+2026-12-07 15:35	1 spec	0	0	test			1.041	0.870		1.041	tokens,ai
+2026-12-07 15:37	1 spec	0	0	test			1.231	0.990		1.231	tokens,ai
+2026-12-07 15:37	affected	0	0	test			6.430	82.330		6.430	tokens,ai
+2026-12-07 15:37	affected	0	0	test			6.198	82.490		6.198	tokens,ai
+2026-12-07 15:42	affected	0	0	test			172.069	903.620		172.069	tokens,ai
+2026-12-07 15:37	3 runs	0	0	other			149.342	85.150			tokens,ai
+2026-12-07 15:42	c0548: register artillery (gate red until the home exists)	67	7	build							tokens,wall,cpu,ai
