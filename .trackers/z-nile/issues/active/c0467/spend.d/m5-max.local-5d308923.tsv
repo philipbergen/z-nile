@@ -66,3 +66,15 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-07 01:54	2 specs	0	0	test			2.034	1.730		2.034	tokens,ai
 2026-12-07 01:57	113 specs	0	0	test			172.943	0.810		172.943	tokens,ai
 2026-12-07 01:58	R0247: dispatch zz-review	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-07 02:00	affected	0	0	test			11.378	83.990		11.378	tokens,ai
+2026-12-07 02:01	1 spec	0	0	test			1.628	1.150		1.628	tokens,ai
+2026-12-07 02:09	18 specs	0	0	test			2.428	3.770		2.428	tokens,ai
+2026-12-07 06:37	affected	0	0	test			9.339	85.360		9.339	tokens,ai
+2026-12-07 06:37	1 spec	0	0	test			0.609	0.470		0.609	tokens,ai
+2026-12-07 07:24	affected	0	0	test			9.471	85.550		9.471	tokens,ai
+2026-12-07 07:24	1 spec	0	0	test			0.615	0.480		0.615	tokens,ai
+2026-12-07 07:24	18 specs	0	0	test			0.623	0.490		0.623	tokens,ai
+2026-12-07 07:24	2 specs	0	0	test			1.872	1.700		1.872	tokens,ai
+2026-12-07 07:24	affected	0	0	test			9.905	86.910		9.905	tokens,ai
+2026-12-07 02:00	1 run	0	0	other			0.607	0.440			tokens,ai
+2026-12-07 07:24	R0247: dispatch zz-review	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
