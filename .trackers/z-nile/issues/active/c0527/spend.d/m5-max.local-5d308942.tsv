@@ -22,3 +22,12 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-07 07:08	1 spec	0	0	test			0.419	0.430		0.419	tokens,ai
 2026-12-07 07:08	2 specs	0	0	test			2.036	1.530		2.036	tokens,ai
 2026-12-07 07:08	R0255: addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-07 07:09	affected	0	0	test			17.285	98.570		17.285	tokens,ai
+2026-12-07 07:11	affected	0	0	test			9.873	87.230		9.873	tokens,ai
+2026-12-07 07:11	1 spec	0	0	test			0.408	0.410		0.408	tokens,ai
+2026-12-07 07:11	affected	0	0	test			9.691	87.460		9.691	tokens,ai
+2026-12-07 07:11	1 spec	0	0	test			0.407	0.410		0.407	tokens,ai
+2026-12-07 07:12	2 specs	0	0	test			2.055	1.550		2.055	tokens,ai
+2026-12-07 07:12	9 specs	0	0	test			1.862	2.290		1.862	tokens,ai
+2026-12-07 07:13	51 specs	0	0	test			17.889	77.350		17.889	tokens,ai
+2026-12-07 07:15	R0255: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
