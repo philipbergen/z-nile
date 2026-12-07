@@ -1,7 +1,7 @@
 # Review 001: R0258 (final mode)
 Inputs: commit 441998436a30ac992f39f9a844a23941a604805f; `git diff origin/main...HEAD`; z-nile/tests/acceptance/c0488/done-cas-skip.spec.luau; c0539 document, check.sh, guesses.md; trace.md
 
-Level: normal is not needed; c0539 stays easy (one spec, loosened assertions, no behaviour or guard change).
+No level raise: c0539 stays easy (one spec, loosened assertions, no behaviour or guard change).
 
 Checks run: `./zn check c0539` passes (AC1); sequestration diff lists no change to any check.sh or acceptance file (the spec lives in z-nile/tests, promoted, and is named on the Overrides line); every other assertion in the spec is textually unchanged in the diff; the three deleted `forkBase`/`fb1`/`fb2` locals were used only by the removed assertions (lint-clean, correct to delete, no behaviour change); the narrowed text `gate: --affected` is the same pattern `gateRuns()` (line 131) counts, so a gate whose log holds only `gate: --base <x>` or `gate: --full` still fails it; the Overrides line names the spec and states the change accurately; no process is started, nothing touches the real repository.
 
