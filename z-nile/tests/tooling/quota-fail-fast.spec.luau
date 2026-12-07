@@ -300,4 +300,107 @@ sleep 15
 		t.expect(res.wall).toBe(nil)
 		t.expect(res.cpu).toBe(nil)
 	end)
+
+	it("d0544: agy-cli background-task idle followed by >4096 bytes of stderr still completes ok", function()
+		cleanDir(BASE)
+		local stateDir = `{BASE}/s-agy-4kb`
+		local script = makeScript(
+			"agy-idle-4kb.sh",
+			[[
+printf '%s\n' '{"event":"init","conversation_id":"conv-4kb"}'
+echo "root agent idle; waiting for 1 background task(s) to finish" >&2
+python3 -c 'print("ordinary stderr line " * 250)' >&2
+sleep 0.7
+printf '%s\n' '{"event":"result","result":{"conversation_id":"conv-4kb","status":"SUCCESS","usage":{"input_tokens":5,"output_tokens":2}}}'
+]]
+		)
+		local res = runner.run(
+			baseReq(
+				stateDir,
+				script,
+				"agy-cli",
+				{ stallSeconds = 12, toolSeconds = 20, quotaWaitSeconds = 0.3 }
+			)
+		)
+		t.expect(res.outcome).toBe("ok")
+	end)
+
+	it("d0544: agy-cli background-task idle split across stderr chunks still completes ok", function()
+		cleanDir(BASE)
+		local stateDir = `{BASE}/s-agy-split`
+		local script = makeScript(
+			"agy-idle-split.sh",
+			[[
+printf '%s\n' '{"event":"init","conversation_id":"conv-split"}'
+printf '%s' 'root agent idle; waiting for ' >&2
+sleep 0.5
+printf '%s\n' '1 background task(s) to finish' >&2
+sleep 0.5
+printf '%s\n' '{"event":"result","result":{"conversation_id":"conv-split","status":"SUCCESS","usage":{"input_tokens":5,"output_tokens":2}}}'
+]]
+		)
+		local res = runner.run(
+			baseReq(
+				stateDir,
+				script,
+				"agy-cli",
+				{ stallSeconds = 12, toolSeconds = 20, quotaWaitSeconds = 0.25 }
+			)
+		)
+		t.expect(res.outcome).toBe("ok")
+	end)
+
+	it("d0544: agy-cli unterminated waiting for quota on stderr still kills as quota", function()
+		cleanDir(BASE)
+		local stateDir = `{BASE}/s-agy-unterm`
+		local script = makeScript(
+			"agy-unterm-quota.sh",
+			[[
+printf '%s' 'waiting for quota' >&2
+sleep 15
+]]
+		)
+		local t0 = os.clock()
+		local res = runner.run(
+			baseReq(
+				stateDir,
+				script,
+				"agy-cli",
+				{ stallSeconds = 12, toolSeconds = 20, quotaWaitSeconds = 0.4 }
+			)
+		)
+		local dt = os.clock() - t0
+		t.expect(res.outcome).toBe("quota")
+		t.expect(dt < 5).toBe(true)
+	end)
+
+	it("d0544: non-agy-cli runtimes do not strip idle phrase and near-miss phrases do not match", function()
+		local acc = adapters.newAcc()
+		local line = "root agent idle; waiting for 1 background task(s) to finish"
+		t.expect(adapters.noteStderr(acc, "claude-cli", line)).toBe(line)
+		t.expect(acc.backgroundIdle).toBe(false)
+
+		t.expect(adapters.isAgyBackgroundIdle("root agent idle; waiting for 1 background task(s) to finish"))
+			.toBe(true)
+		t.expect(adapters.isAgyBackgroundIdle("root agent idle; waiting for 1 background task to finish"))
+			.toBe(true)
+		t.expect(adapters.isAgyBackgroundIdle("root agent idle; waiting for 3 background tasks to finish"))
+			.toBe(true)
+		t.expect(
+			adapters.isAgyBackgroundIdle("  Root Agent Idle; Waiting For 2 Background Task(s) To Finish  ")
+		)
+			.toBe(true)
+
+		t.expect(adapters.isAgyBackgroundIdle("root agent idle; waiting for quota")).toBe(false)
+		t.expect(
+			adapters.isAgyBackgroundIdle(
+				"root agent idle; waiting for 1 background task(s) to finish; waiting for quota"
+			)
+		).toBe(false)
+
+		t.expect(adapters.isAgyBackgroundIdlePrefix("root agent idle; waiting for ")).toBe(true)
+		t.expect(adapters.isAgyBackgroundIdlePrefix("root agent idle; waiting for 2 background")).toBe(true)
+		t.expect(adapters.isAgyBackgroundIdlePrefix("root agent idle; waiting for quota")).toBe(false)
+		t.expect(adapters.isAgyBackgroundIdlePrefix("waiting for quota")).toBe(false)
+	end)
 end)
