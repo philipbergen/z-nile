@@ -1,0 +1,238 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-06 18:40	3 specs	0	0	test			4.872	19.960		4.872	tokens,ai
+2026-12-06 18:39	7 runs	0	0	other			4.669	3.290			tokens,ai
+2026-12-06 18:41	c0441: add red unit specs for locallimit, spectrace, watchrewrite	386	0	build							tokens,wall,cpu,ai
+2026-12-06 18:44	7 runs	0	0	other			3.255	2.240			tokens,ai
+2026-12-06 18:45	c0441: split main.luau into shared helper and cmd modules	11909	10695	build							tokens,wall,cpu,ai
+2026-12-06 18:46	c0441: add engine local-limit gate check and light/guard wiring	154	3	build							tokens,wall,cpu,ai
+2026-12-06 19:10	7 specs	0	0	test			7.920	13.290		7.920	tokens,ai
+2026-12-06 19:12	1 spec	0	0	test			6.479	5.520		6.479	tokens,ai
+2026-12-06 19:15	8 specs	0	0	test			6.685	7.260		6.685	tokens,ai
+2026-12-06 19:12	3 runs	0	0	other			1.625	0.630			tokens,ai
+2026-12-06 19:15	c0441: add ZN_SPEC_TRACE, tests/run --trace-out, and watch-trace	766	7	build							tokens,wall,cpu,ai
+2026-12-06 19:22	32 specs	0	0	test			120.617	160.690		120.617	tokens,ai
+2026-12-06 19:16	2 runs	0	0	other			2.850	0.820			tokens,ai
+2026-12-06 19:22	c0441: retire local-limit lesson, update skills, promoted overrides, and tooling specs	104	69	build							tokens,wall,cpu,ai
+2026-12-06 20:50	1 spec	0	0	test			3.914	3.550		3.914	tokens,ai
+2026-12-06 20:50	1 spec	0	0	test			4.750	3.830		4.750	tokens,ai
+2026-12-06 21:17	463 specs	0	0	test			632.978	1.040		632.978	tokens,ai
+2026-12-06 21:21	static	0	0	test			47.358	106.150		47.358	tokens,ai
+2026-12-06 21:23	11 specs	0	0	test			11.132	20.190		11.132	tokens,ai
+2026-12-06 21:36	28 specs	0	0	test			124.341	159.550		124.341	tokens,ai
+2026-12-06 21:52	463 specs	0	0	test			888.256	0.900		888.256	tokens,ai
+2026-12-06 22:39	463 specs	0	0	test			964.586	6193.900		964.586	tokens,ai
+2026-12-06 22:43	static	0	0	test			39.960	102.600		39.960	tokens,ai
+2026-12-06 22:45	8 specs	0	0	test			11.337	23.210		11.337	tokens,ai
+2026-12-06 22:49	31 specs	0	0	test			122.105	160.550		122.105	tokens,ai
+2026-12-06 23:19	463 specs	0	0	test			1323.616	0.900		1323.616	tokens,ai
+2026-12-06 23:28	2 specs	0	0	test			3.244	2.950		3.244	tokens,ai
+2026-12-06 23:29	2 specs	0	0	test			4.512	3.240		4.512	tokens,ai
+2026-12-06 23:31	1 spec	0	0	test			2.676	2.040		2.676	tokens,ai
+2026-12-06 23:19	11 runs	0	0	other			6391.120	6196.390			tokens,ai
+2026-12-06 23:31	c0441: avoid .cache/not-trace collision in spectrace unit spec	2	2	build							tokens,wall,cpu,ai
+2026-12-07 00:07	static	0	0	test			39.741	103.330		39.741	tokens,ai
+2026-12-07 00:13	8 specs	0	0	test			10.477	22.510		10.477	tokens,ai
+2026-12-07 00:27	286 specs	0	0	test			293.492	0.940		293.492	tokens,ai
+2026-12-07 00:32	85 specs	0	0	test			239.960	839.500		239.960	tokens,ai
+2026-12-07 00:37	66 specs	0	0	test			177.260	972.620		177.260	tokens,ai
+2026-12-07 00:48	113 specs	0	0	test			181.204	1263.360		181.204	tokens,ai
+2026-12-07 00:56	113 specs	0	0	test			182.744	1301.860		182.744	tokens,ai
+2026-12-07 01:22	20 runs	0	0	other			3522.413	4394.230			tokens,ai
+2026-12-07 01:22	c0441: checkpoint partial watch-trace rewrites and zz-arch layout row	5611	56	build							tokens,wall,cpu,ai
+2026-12-07 01:25	53 specs	0	0	test			53.401	0.990		53.401	tokens,ai
+2026-12-07 04:22	38 specs	0	0	test			101.941	445.700		101.941	tokens,ai
+2026-12-07 04:22	9 runs	0	0	other			358.266	468.500			tokens,ai
+2026-12-07 04:22	c0441: watch-trace chunk 1	875	14	build							tokens,wall,cpu,ai
+2026-12-07 04:23	48 specs	0	0	test			84.277	445.860		84.277	tokens,ai
+2026-12-07 04:23	1 run	0	0	other			84.945	446.130			tokens,ai
+2026-12-07 04:23	c0441: watch-trace chunk 2	650	11	build							tokens,wall,cpu,ai
+2026-12-07 04:25	43 specs	0	0	test			106.453	562.570		106.453	tokens,ai
+2026-12-07 04:25	1 run	0	0	other			106.815	562.830			tokens,ai
+2026-12-07 04:25	c0441: watch-trace chunk 3	961	8	build							tokens,wall,cpu,ai
+2026-12-07 04:27	38 specs	0	0	test			81.290	529.300		81.290	tokens,ai
+2026-12-07 04:27	1 run	0	0	other			81.625	529.540			tokens,ai
+2026-12-07 04:27	c0441: watch-trace chunk 4 and scanning-loops	1013	9	build							tokens,wall,cpu,ai
+2026-12-07 04:27	1 spec	0	0	test			6.136	5.110		6.136	tokens,ai
+2026-12-07 04:27	1 spec	0	0	test			3.075	2.500		3.075	tokens,ai
+2026-12-07 04:27	1 spec	0	0	test			3.725	3.020		3.725	tokens,ai
+2026-12-07 04:27	1 spec	0	0	test			6.983	5.860		6.983	tokens,ai
+2026-12-07 04:27	1 spec	0	0	test			8.027	7.460		8.027	tokens,ai
+2026-12-07 04:27	1 spec	0	0	test			5.348	4.720		5.348	tokens,ai
+2026-12-07 04:29	31 specs	0	0	test			124.724	161.780		124.724	tokens,ai
+2026-12-07 04:32	1 spec	0	0	test			2.851	1.930		2.851	tokens,ai
+2026-12-07 04:32	1 spec	0	0	test			2.440	1.900		2.440	tokens,ai
+2026-12-07 04:32	1 spec	0	0	test			2.896	2.480		2.896	tokens,ai
+2026-12-07 04:32	1 spec	0	0	test			6.986	5.900		6.986	tokens,ai
+2026-12-07 04:32	1 spec	0	0	test			6.748	5.750		6.748	tokens,ai
+2026-12-07 04:32	1 spec	0	0	test			2.471	1.920		2.471	tokens,ai
+2026-12-07 04:32	1 spec	0	0	test			6.569	5.690		6.569	tokens,ai
+2026-12-07 04:32	1 spec	0	0	test			6.819	5.670		6.819	tokens,ai
+2026-12-07 04:32	1 spec	0	0	test			7.598	6.870		7.598	tokens,ai
+2026-12-07 04:32	1 spec	0	0	test			8.057	7.390		8.057	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			8.006	7.390		8.006	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.463	1.890		2.463	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.473	1.860		2.473	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.455	1.880		2.455	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.458	1.880		2.458	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.456	1.870		2.456	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.472	1.970		2.472	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.488	1.930		2.488	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.269	1.830		2.269	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.449	1.830		2.449	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.461	1.860		2.461	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.458	1.950		2.458	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			8.390	7.660		8.390	tokens,ai
+2026-12-07 04:33	1 spec	0	0	test			2.474	1.910		2.474	tokens,ai
+2026-12-07 04:35	2 specs	0	0	test			5.955	4.810		5.955	tokens,ai
+2026-12-07 04:35	1 spec	0	0	test			2.490	1.910		2.490	tokens,ai
+2026-12-07 04:35	1 spec	0	0	test			5.366	4.520		5.366	tokens,ai
+2026-12-07 04:36	1 spec	0	0	test			3.900	2.670		3.900	tokens,ai
+2026-12-07 04:36	1 spec	0	0	test			3.881	2.690		3.881	tokens,ai
+2026-12-07 04:36	5 specs	0	0	test			2.867	3.180		2.867	tokens,ai
+2026-12-07 04:36	2 specs	0	0	test			5.574	5.080		5.574	tokens,ai
+2026-12-07 04:36	10 runs	0	0	other			282.904	288.120			tokens,ai
+2026-12-07 04:37	c0441: mutants (24 killed) and kill specs for trace-out cache bypass, capture filter, main.luau drop	307	0	build							tokens,wall,cpu,ai
+2026-12-07 04:37	1 spec	0	0	test			9.879	8.690		9.879	tokens,ai
+2026-12-07 04:45	affected	0	0	test			465.668	3122.350		465.668	tokens,ai
+2026-12-07 04:45	plan	0	0	test			0.612	0.750		0.612	tokens,ai
+2026-12-07 04:46	1 spec	0	0	test			6.592	5.500		6.592	tokens,ai
+2026-12-07 04:46	1 spec	0	0	test			3.043	2.660		3.043	tokens,ai
+2026-12-07 04:46	1 spec	0	0	test			3.895	3.210		3.895	tokens,ai
+2026-12-07 04:46	1 spec	0	0	test			7.205	6.050		7.205	tokens,ai
+2026-12-07 04:47	1 spec	0	0	test			8.232	7.640		8.232	tokens,ai
+2026-12-07 04:47	1 spec	0	0	test			5.341	4.830		5.341	tokens,ai
+2026-12-07 04:49	31 specs	0	0	test			122.469	159.740		122.469	tokens,ai
+2026-12-07 04:49	static	0	0	test			40.168	101.020		40.168	tokens,ai
+2026-12-07 04:49	1 spec	0	0	test			2.866	2.110		2.866	tokens,ai
+2026-12-07 04:49	1 spec	0	0	test			2.674	2.210		2.674	tokens,ai
+2026-12-07 04:50	1 spec	0	0	test			2.885	2.170		2.885	tokens,ai
+2026-12-07 04:50	1 spec	0	0	test			4.313	3.540		4.313	tokens,ai
+2026-12-07 04:50	1 spec	0	0	test			13.583	3.060		13.583	tokens,ai
+2026-12-07 04:57	415 specs	0	0	test			423.436	3044.130		423.436	tokens,ai
+2026-12-07 04:57	1 run	0	0	other			655.352	3352.660			tokens,ai
+2026-12-07 14:33	1 spec	0	0	test			6.888	5.600		6.888	tokens,ai
+2026-12-07 14:33	1 spec	0	0	test			3.241	3.110		3.241	tokens,ai
+2026-12-07 14:33	1 spec	0	0	test			3.854	3.280		3.854	tokens,ai
+2026-12-07 14:33	1 spec	0	0	test			7.319	6.170		7.319	tokens,ai
+2026-12-07 14:33	1 spec	0	0	test			8.099	7.430		8.099	tokens,ai
+2026-12-07 14:41	1 spec	0	0	test			5.351	4.950		5.351	tokens,ai
+2026-12-07 14:43	31 specs	0	0	test			114.918	157.490		114.918	tokens,ai
+2026-12-07 14:44	static	0	0	test			41.474	105.060		41.474	tokens,ai
+2026-12-07 14:44	1 spec	0	0	test			2.677	2.050		2.677	tokens,ai
+2026-12-07 14:44	1 spec	0	0	test			2.669	2.140		2.669	tokens,ai
+2026-12-07 14:44	1 spec	0	0	test			2.698	2.060		2.698	tokens,ai
+2026-12-07 14:45	1 spec	0	0	test			4.081	3.450		4.081	tokens,ai
+2026-12-07 14:45	1 spec	0	0	test			13.395	2.720		13.395	tokens,ai
+2026-12-07 14:52	415 specs	0	0	test			416.637	3066.230		416.637	tokens,ai
+2026-12-07 14:57	6 specs	0	0	test			19.883	45.140		19.883	tokens,ai
+2026-12-07 14:57	3 runs	0	0	other			3184.467	46.610			tokens,ai
+2026-12-07 14:57	c0441: trace the watch files c0283 brought from main (approve moved to cmd/approve.luau)	104	1	build							tokens,wall,cpu,ai
+2026-12-07 14:57	1 spec	0	0	test			6.095	5.240		6.095	tokens,ai
+2026-12-07 14:57	1 spec	0	0	test			2.834	2.590		2.834	tokens,ai
+2026-12-07 14:57	1 spec	0	0	test			3.836	3.220		3.836	tokens,ai
+2026-12-07 14:57	1 spec	0	0	test			6.901	5.860		6.901	tokens,ai
+2026-12-07 14:57	1 spec	0	0	test			7.919	7.320		7.919	tokens,ai
+2026-12-07 14:58	1 spec	0	0	test			5.272	4.870		5.272	tokens,ai
+2026-12-07 14:59	31 specs	0	0	test			114.993	155.310		114.993	tokens,ai
+2026-12-07 15:00	static	0	0	test			41.062	103.710		41.062	tokens,ai
+2026-12-07 15:00	1 spec	0	0	test			2.434	1.970		2.434	tokens,ai
+2026-12-07 15:00	1 spec	0	0	test			2.633	2.110		2.633	tokens,ai
+2026-12-07 15:00	1 spec	0	0	test			2.633	2.040		2.633	tokens,ai
+2026-12-07 15:01	1 spec	0	0	test			4.050	3.480		4.050	tokens,ai
+2026-12-07 15:01	1 spec	0	0	test			13.419	2.920		13.419	tokens,ai
+2026-12-07 15:08	422 specs	0	0	test			419.986	3098.800		419.986	tokens,ai
+2026-12-07 15:08	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-07 15:08	c0441: final verification log; R0248 addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-07 15:11	1 spec	0	0	test			6.375	5.460		6.375	tokens,ai
+2026-12-07 15:12	1 spec	0	0	test			3.064	2.730		3.064	tokens,ai
+2026-12-07 15:13	1 spec	0	0	test			4.059	3.420		4.059	tokens,ai
+2026-12-07 15:14	1 spec	0	0	test			7.710	6.560		7.710	tokens,ai
+2026-12-07 15:14	1 spec	0	0	test			8.127	7.450		8.127	tokens,ai
+2026-12-07 15:14	1 spec	0	0	test			5.282	4.880		5.282	tokens,ai
+2026-12-07 15:16	31 specs	0	0	test			121.858	166.740		121.858	tokens,ai
+2026-12-07 15:24	affected	0	0	test			424.153	2874.130		424.153	tokens,ai
+2026-12-07 15:27	13 runs	0	0	other			149.771	88.480			tokens,ai
+2026-12-07 15:31	R0248: final-review-001	0	0	code-review		claude-fable-5-2-high					tokens,wall,cpu,ai
+2026-12-07 15:33	1 spec	0	0	test			5.890	3.160		5.890	tokens,ai
+2026-12-07 15:34	1 spec	0	0	test			6.086	3.460		6.086	tokens,ai
+2026-12-07 15:34	c0441: final-review-001 F1: gate-engine-guards spec runs a fixture gate for the local-limit stage and the guard injection	229	0	code-review							tokens,wall,cpu,ai
+2026-12-07 15:39	2 specs	0	0	test			5.973	4.990		5.973	tokens,ai
+2026-12-07 15:37	1 run	0	0	other			175.260	118.790			tokens,ai
+2026-12-07 15:41	c0441: final-review-001 F2 bound the multi-command watch filter to layers over half the cmd modules; F3 the three waived watch files follow every file main.luau's code moved to; F4 zz-test Capture names both writers, six engine comments point at engine/cmd	364	44	code-review							tokens,wall,cpu,ai
+2026-12-07 15:44	1 run	0	0	other			173.991	129.330			tokens,ai
+2026-12-07 15:45	R0248: final-refute-001, harvest, mutants R25-R32, verification log	2	0	code-review							tokens,wall,cpu,ai
+2026-12-07 15:45	1 spec	0	0	test			6.180	5.270		6.180	tokens,ai
+2026-12-07 15:45	1 spec	0	0	test			2.862	2.510		2.862	tokens,ai
+2026-12-07 15:46	1 spec	0	0	test			3.497	3.090		3.497	tokens,ai
+2026-12-07 15:46	1 spec	0	0	test			6.775	5.800		6.775	tokens,ai
+2026-12-07 15:46	1 spec	0	0	test			8.017	7.430		8.017	tokens,ai
+2026-12-07 15:46	1 spec	0	0	test			5.324	4.810		5.324	tokens,ai
+2026-12-07 15:48	31 specs	0	0	test			114.441	153.510		114.441	tokens,ai
+2026-12-07 15:49	2 specs	0	0	test			5.973	3.590		5.973	tokens,ai
+2026-12-07 15:49	c0441: final-review-001 F1 follow-up: gate-engine-guards names the gate's definitions file so spec-isolation does not read it as a shared fixture folder	5	1	code-review							tokens,wall,cpu,ai
+2026-12-07 15:50	1 spec	0	0	test			5.956	5.220		5.956	tokens,ai
+2026-12-07 15:50	1 spec	0	0	test			2.871	2.580		2.871	tokens,ai
+2026-12-07 15:50	1 spec	0	0	test			3.496	3.050		3.496	tokens,ai
+2026-12-07 15:50	1 spec	0	0	test			7.184	6.090		7.184	tokens,ai
+2026-12-07 15:50	1 spec	0	0	test			8.248	7.460		8.248	tokens,ai
+2026-12-07 15:50	1 spec	0	0	test			5.346	4.810		5.346	tokens,ai
+2026-12-07 15:52	31 specs	0	0	test			117.485	158.120		117.485	tokens,ai
+2026-12-07 15:53	1 spec	0	0	test			5.767	3.180		5.767	tokens,ai
+2026-12-07 15:53	c0441: gate-engine-guards: one value into t.expect where string.find returns two (types)	2	2	code-review							tokens,wall,cpu,ai
+2026-12-07 15:53	1 spec	0	0	test			5.963	5.130		5.963	tokens,ai
+2026-12-07 15:53	1 spec	0	0	test			2.888	2.580		2.888	tokens,ai
+2026-12-07 15:53	1 spec	0	0	test			3.699	3.090		3.699	tokens,ai
+2026-12-07 15:53	1 spec	0	0	test			6.804	5.870		6.804	tokens,ai
+2026-12-07 15:53	1 spec	0	0	test			8.006	7.380		8.006	tokens,ai
+2026-12-07 15:54	1 spec	0	0	test			5.167	4.770		5.167	tokens,ai
+2026-12-07 15:56	31 specs	0	0	test			129.295	167.340		129.295	tokens,ai
+2026-12-07 15:57	static	0	0	test			40.938	108.000		40.938	tokens,ai
+2026-12-07 15:57	1 spec	0	0	test			2.669	2.120		2.669	tokens,ai
+2026-12-07 15:57	1 spec	0	0	test			2.658	2.210		2.658	tokens,ai
+2026-12-07 15:57	1 spec	0	0	test			2.648	2.120		2.648	tokens,ai
+2026-12-07 15:57	1 spec	0	0	test			4.120	3.510		4.120	tokens,ai
+2026-12-07 15:57	1 spec	0	0	test			13.578	2.920		13.578	tokens,ai
+2026-12-07 16:05	429 specs	0	0	test			444.803	3227.620		444.803	tokens,ai
+2026-12-07 16:05	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-07 16:15	affected	0	0	test			446.040	3022.390		446.040	tokens,ai
+2026-12-07 16:16	1 spec	0	0	test			6.391	5.430		6.391	tokens,ai
+2026-12-07 16:17	1 spec	0	0	test			3.072	2.600		3.072	tokens,ai
+2026-12-07 16:17	1 spec	0	0	test			3.702	3.200		3.702	tokens,ai
+2026-12-07 16:17	1 spec	0	0	test			6.822	5.820		6.822	tokens,ai
+2026-12-07 16:18	1 spec	0	0	test			7.988	7.370		7.988	tokens,ai
+2026-12-07 16:18	1 spec	0	0	test			5.363	4.880		5.363	tokens,ai
+2026-12-07 16:18	31 specs	0	0	test			15.259	14.240		15.259	tokens,ai
+2026-12-07 16:20	1 spec	0	0	test			5.348	2.860		5.348	tokens,ai
+2026-12-07 16:19	16 runs	0	0	other			314.117	60.300			tokens,ai
+2026-12-07 16:21	R0248: final-review-002	0	0	code-review		claude-fable-5-2-high					tokens,wall,cpu,ai
+2026-12-07 16:22	c0441: final-review-002 F1: zz-test Capture says commit's upkeep renames or removes paths	1	1	code-review							tokens,wall,cpu,ai
+2026-12-07 16:22	R0248: final-refute-002, harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-07 16:22	1 spec	0	0	test			5.928	5.070		5.928	tokens,ai
+2026-12-07 16:22	1 spec	0	0	test			2.877	2.490		2.877	tokens,ai
+2026-12-07 16:22	1 spec	0	0	test			3.508	3.050		3.508	tokens,ai
+2026-12-07 16:23	1 spec	0	0	test			6.797	5.790		6.797	tokens,ai
+2026-12-07 16:23	1 spec	0	0	test			7.838	7.200		7.838	tokens,ai
+2026-12-07 16:23	1 spec	0	0	test			5.124	4.790		5.124	tokens,ai
+2026-12-07 16:25	31 specs	0	0	test			117.241	161.810		117.241	tokens,ai
+2026-12-07 16:27	static	0	0	test			41.025	106.170		41.025	tokens,ai
+2026-12-07 16:29	1 spec	0	0	test			2.861	2.170		2.861	tokens,ai
+2026-12-07 16:29	1 spec	0	0	test			2.874	2.270		2.874	tokens,ai
+2026-12-07 16:29	1 spec	0	0	test			2.475	2.030		2.475	tokens,ai
+2026-12-07 16:29	1 spec	0	0	test			4.113	3.520		4.113	tokens,ai
+2026-12-07 16:31	1 spec	0	0	test			13.829	3.130		13.829	tokens,ai
+2026-12-07 16:37	429 specs	0	0	test			402.392	2921.000		402.392	tokens,ai
+2026-12-07 20:05	1 spec	0	0	test			1.210	1.130		1.210	tokens,ai
+2026-12-07 20:05	1 spec	0	0	test			1.017	0.920		1.017	tokens,ai
+2026-12-07 20:06	1 spec	0	0	test			1.018	0.920		1.018	tokens,ai
+2026-12-07 20:06	1 spec	0	0	test			1.010	0.940		1.010	tokens,ai
+2026-12-07 20:06	1 spec	0	0	test			1.020	0.910		1.020	tokens,ai
+2026-12-07 20:07	1 spec	0	0	test			1.221	1.000		1.221	tokens,ai
+2026-12-07 20:09	31 specs	0	0	test			1.242	1.180		1.242	tokens,ai
+2026-12-07 20:10	static	0	0	test			41.601	108.000		41.601	tokens,ai
+2026-12-07 20:10	1 spec	0	0	test			1.023	0.960		1.023	tokens,ai
+2026-12-07 20:10	1 spec	0	0	test			1.034	0.950		1.034	tokens,ai
+2026-12-07 20:10	1 spec	0	0	test			1.234	1.100		1.234	tokens,ai
+2026-12-07 20:10	1 spec	0	0	test			1.838	1.250		1.838	tokens,ai
+2026-12-07 20:12	1 spec	0	0	test			1.219	0.960		1.219	tokens,ai
+2026-12-07 20:19	429 specs	0	0	test			450.504	3189.220		450.504	tokens,ai
+2026-12-07 20:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

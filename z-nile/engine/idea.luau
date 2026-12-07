@@ -1,6 +1,6 @@
 --!strict
 -- The idea stage (`./zn idea`). Pure: texts in, the ticket body, the review file and the
--- design-start decision out. `main.luau` starts the models and writes the files.
+-- design-start decision out. `engine/cmd/idea.luau` starts the models and writes the files.
 --
 -- Contract for the Python port:
 --

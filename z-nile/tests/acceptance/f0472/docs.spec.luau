@@ -26,7 +26,9 @@ return t.spec("f0472 docs and wiring", function(it)
 		t.expect(readOnly ~= nil).toBe(true)
 		t.expect(has(readOnly, "salvage")).toBe(false)
 
-		t.expect(has(main, 'refuseInMainCheckout("salvage"')).toBe(true)
+		-- c0441 override: salvage moved to z-nile/engine/cmd/salvage.luau
+		local salvage = read("z-nile/engine/cmd/salvage.luau")
+		t.expect(has(salvage, 'refuseInMainCheckout("salvage"')).toBe(true)
 	end)
 
 	it(

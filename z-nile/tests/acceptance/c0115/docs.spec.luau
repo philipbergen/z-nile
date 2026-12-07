@@ -170,7 +170,8 @@ return t.spec("c0115 the renamed skills say what they hold", function(it)
 			-- design review 013 F3: the busy row states every move's freeze, c0115's included
 			at(
 				zr,
-				"Each move's freeze (`FREEZES` in `z-nile/engine/main.luau`) is on only while every path given lies inside the move's own",
+				-- c0441 override: FREEZES moved from main.luau to cmd/busy.luau
+				"Each move's freeze (`FREEZES` in `z-nile/engine/cmd/busy.luau`) is on only while every path given lies inside the move's own",
 				"zz-rules busy row"
 			)
 			at(zr, "the move's own active raft", "zz-rules busy row")

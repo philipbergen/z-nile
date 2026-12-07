@@ -1016,7 +1016,7 @@ function doctor.collectModels(root: string, guard: ((string) -> string?)?): Repo
 	return doctor.evaluateModels(layers, modelsErr, bins, probes)
 end
 
--- CLI entry called by `cmd.doctor` in `main.luau`.
+-- CLI entry called by `engine/cmd/doctor.luau`.
 function doctor.run(pos: { string }, opts: { [string]: { string } }, guard: ((string) -> string?)?)
 	for k in opts do
 		if k ~= "--parity" and k ~= "--models" then

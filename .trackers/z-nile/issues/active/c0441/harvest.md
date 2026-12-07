@@ -10,3 +10,4 @@
 - design-review-002 F1 (erred zz-review): zz-review/run-the-evidence-you-cite
 - design-review-002 F2 (erred zz-review): zz-review/run-the-evidence-you-cite
 - design-review-002 F3 (erred z-design): one-off: misstated four prepared items' file paths and pinned symbols in Existing work instead of quoting git grep output directly
+- note c0441 build: finish was refused by two main specs that read the host (kzone "no zprint" case keeps /usr/bin on PATH; f0483/setup-web clears agent markers with nil) (erred zz-test): zz-test/terminal-fixtures-clear-the-agent-session

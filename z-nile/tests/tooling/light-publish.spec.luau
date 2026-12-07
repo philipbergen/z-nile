@@ -359,17 +359,24 @@ return t.spec("f0420 step 3: the publish guard's one exception, the light path's
 
 	it("no other mover passes the opt-in: ready <issue> is the only call that does", function()
 		local count = 0
-		for _, name in fs.readDir(`{TOP}/z-nile/engine`) do
-			if string.match(name, "%.luau$") then
-				local text = fs.readFile(`{TOP}/z-nile/engine/{name}`)
-				for _ in string.gmatch(text, "lightClaim = true") do
-					count += 1
+		local function walk(dir: string)
+			for _, name in fs.readDir(dir) do
+				local p = `{dir}/{name}`
+				if fs.isDir(p) then
+					walk(p)
+				elseif string.match(name, "%.luau$") then
+					local text = fs.readFile(p)
+					for _ in string.gmatch(text, "lightClaim = true") do
+						count += 1
+					end
 				end
 			end
 		end
+		walk(`{TOP}/z-nile/engine`)
 		t.expect(count).toBe(1)
 		t.expect(
-			string.find(fs.readFile(`{TOP}/z-nile/engine/main.luau`), "lightClaim = true", 1, true) ~= nil
+			string.find(fs.readFile(`{TOP}/z-nile/engine/cmd/ready.luau`), "lightClaim = true", 1, true)
+				~= nil
 		)
 			.toBe(true)
 	end)

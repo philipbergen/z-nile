@@ -617,30 +617,14 @@ loops.ALLOWED = {
 			sweep = "ids.rewritePaths",
 		},
 	},
-	["z-nile/engine/main.luau"] = {
-		{
-			loop = "while i <= #args do",
-			why = "the command line: every branch steps i by 1 or 2 or exits, and args is finite",
-			sweep = false,
-		},
-		{
-			loop = "while true do",
-			why = "old is `<id>@<hash>`, never empty, and at moves past each match",
-			sweep = false,
-		},
-		{
-			loop = "while i <= #a and i <= #b and a[i] == b[i] do",
-			why = "the common-prefix walk: i grows by 1 every pass and the lists are finite",
-		},
-		{
-			loop = "while #remaining > 0 do",
-			why = "each pass removes one id from remaining, or returns on a cycle",
-		},
+	["z-nile/engine/cmd/metrics.luau"] = {
 		{
 			loop = "while n <= #paths do",
 			why = "n grows and the local batch text cursor advances or breaks",
 			sweep = false,
 		},
+	},
+	["z-nile/engine/cmd/reap.luau"] = {
 		{
 			loop = "while at ~= nil and at.ppid > 1 and #self < 64 do",
 			why = "follows parent records with the ancestry list capped at 64",
@@ -648,6 +632,32 @@ loops.ALLOWED = {
 		{
 			loop = "repeat",
 			why = "breaks when no processes remain or the two-second deadline arrives",
+		},
+	},
+	["z-nile/engine/gitroot.luau"] = {
+		{
+			loop = "while i <= #a and i <= #b and a[i] == b[i] do",
+			why = "the common-prefix walk: i grows by 1 every pass and the lists are finite",
+		},
+	},
+	["z-nile/engine/idalloc.luau"] = {
+		{
+			loop = "while true do",
+			why = "old is `<id>@<hash>`, never empty, and at moves past each match",
+			sweep = false,
+		},
+	},
+	["z-nile/engine/main.luau"] = {
+		{
+			loop = "while i <= #args do",
+			why = "the command line: every branch steps i by 1 or 2 or exits, and args is finite",
+			sweep = false,
+		},
+	},
+	["z-nile/engine/wsplan.luau"] = {
+		{
+			loop = "while #remaining > 0 do",
+			why = "each pass removes one id from remaining, or returns on a cycle",
 		},
 	},
 	["z-nile/engine/paths.luau"] = {

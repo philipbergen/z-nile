@@ -2,8 +2,7 @@
 -- c0263: merging two branches that both appended to item records (`mergeRef`, behind `sync`, `land`, `fold`, `recombine`,
 -- `new raft`, every publishing command), `remap`'s own merge (`settleRemapRecords`), and `restack`'s rebase stops
 -- (`settleRebaseStop`). A record is found by its item id, never by git's pairing of files. Git adapters over
--- `provenance`'s pure rules; they return the failure text and never `fail` (the callers do). Lives apart from main.luau,
--- whose chunk is at Luau's limit of 200 locals.
+-- `provenance`'s pure rules; they return the failure text and never `fail` (the callers do).
 local fs = require("@lune/fs")
 local idsLib = require("./ids")
 local provenance = require("./provenance")
