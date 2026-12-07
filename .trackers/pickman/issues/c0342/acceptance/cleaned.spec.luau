@@ -13,7 +13,7 @@ local SPEEDS = {
 }
 local NARROWED = {
 	path = "tests/acceptance/c0177/narrowed.spec.luau",
-	sha = "025851f14a41257d5052feb7eb6d0d87064729c9407ba88cd71bfa9ed63b1934",
+	sha = "0971c31ba74efe8573bd2a440415fabeb0d45e5abac088006241909d986103a2",
 }
 
 local function exact(text: string): string
