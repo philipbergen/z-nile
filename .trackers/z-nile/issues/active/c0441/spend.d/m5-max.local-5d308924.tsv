@@ -236,3 +236,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-07 20:12	1 spec	0	0	test			1.219	0.960		1.219	tokens,ai
 2026-12-07 20:19	429 specs	0	0	test			450.504	3189.220		450.504	tokens,ai
 2026-12-07 20:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-07 20:20	R0248: trace names the re-finished layer 7151097fc (no source change since caa126d03)	0	0	code-review							tokens,wall,cpu,ai

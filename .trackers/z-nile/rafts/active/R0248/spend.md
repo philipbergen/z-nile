@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | c0441 | chore |  | 25562 | 10926 | 0.0 | 0 |
 
-**Total:** +25562 / -10926 lines, 0.0 agent-minutes, 0 tokens over 232 records
-<!-- totals: added=25562 removed=10926 minutes=0.0 records=232 tokens=0 -->
+**Total:** +25562 / -10926 lines, 0.0 agent-minutes, 0 tokens over 262 records
+<!-- totals: added=25562 removed=10926 minutes=0.0 records=262 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
