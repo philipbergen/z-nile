@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0544 | defect |  | 229 | 10 | 0.0 | 0 |
 
-**Total:** +229 / -10 lines, 0.0 agent-minutes, 0 tokens over 64 records
-<!-- totals: added=229 removed=10 minutes=0.0 records=64 tokens=0 -->
+**Total:** +229 / -10 lines, 0.0 agent-minutes, 0 tokens over 74 records
+<!-- totals: added=229 removed=10 minutes=0.0 records=74 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
