@@ -7,8 +7,22 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0476"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: AGENTS.md removes the 17-row skill table, .cache/* inventory, and duplicated harvest prose, and adds the untrusted-data boundary" \
+	lune run tests/run -- "$A/agents-md.spec.luau"
+
+check "AC2: z-nile/templates/prompt.md puts static protocol and Worker contract ahead of {{...}} placeholders, drops hardcoded pickman prose, and renders identical prefixes across projects" \
+	lune run tests/run -- "$A/prompt-template.spec.luau"
+
+check "AC3: z-design and zz-execute add Anti-rationalization tables and zz-review adds comprehension goldfish, evidence verification, and code-simplify checks without reverting c0456/c0467" \
+	lune run tests/run -- "$A/skills-guardrails.spec.luau"
+
+check "AC4: SETUP.md and z-nile/README.md add the standalone repository adoption guide and 3D <game>/.models.toml override recipe that resolves via ./zn model" \
+	lune run tests/run -- "$A/docs-adoption-3d.spec.luau"
+
+check "AC5: the 9 overridden promoted specs match merge-base hunks, Non-goals 1-3 are intact, and all 9 plus skill-renames, bound-every-probe, and autonomy-matrix pass" \
+	bash -c 'python3 -I "$1/narrow.py" "$2" && python3 -I "$1/narrow.py" "$2" --scope && lune run tests/run -- tests/acceptance/c0111/skill-docs.spec.luau tests/acceptance/c0115/docs.spec.luau tests/acceptance/c0116/docs.spec.luau tests/acceptance/c0117/docs.spec.luau tests/acceptance/c0120/docs.spec.luau tests/acceptance/c0136/docs.spec.luau tests/acceptance/c0172/narrowed.spec.luau tests/acceptance/c0184/docs.spec.luau tests/acceptance/c0455/docs.spec.luau tests/tooling/skill-renames.spec.luau tests/meta/bound-every-probe.spec.luau tests/tooling/autonomy-matrix.spec.luau' _ "$A" "$ZN_ROOT"
+
+check "AC6: ./zn skills --check and ./zn lessons --check pass" \
+	bash -c '"$1/zn" skills --check && "$1/zn" lessons --check' _ "$ZN_ROOT"
 
 finish

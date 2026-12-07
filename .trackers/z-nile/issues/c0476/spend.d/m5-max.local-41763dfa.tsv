@@ -1,0 +1,9 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-07 15:53	2 specs	0	0	test			4.730	20.310		4.730	tokens,ai
+2026-12-07 15:53	2 specs	0	0	test			1.844	1.550		1.844	tokens,ai
+2026-12-07 15:53	1 spec	0	0	test			1.448	0.980		1.448	tokens,ai
+2026-12-07 15:53	1 spec	0	0	test			6.575	5.730		6.575	tokens,ai
+2026-12-07 15:54	1 spec	0	0	test			1.434	0.980		1.434	tokens,ai
+2026-12-07 15:54	1 spec	0	0	test			1.452	1.010		1.452	tokens,ai
+2026-12-07 15:53	19 runs	0	0	other			790.869	244.800			tokens,ai
+2026-12-07 15:54	prep lines; measure in dispatch row	1574	3	prep							tokens,wall,cpu,ai
