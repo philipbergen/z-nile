@@ -178,16 +178,28 @@ function runner.run(r: Request): Result
 	local waitingPhrase: string? = nil -- latched adapters.WAITING phrase until JSON progress clears it
 	local outDone, errDone = false, false
 	local stderrTail = ""
+	local errPending = ""
 	local function feedLine(line: string)
 		local before = acc.progress
 		r.adapter.feed(acc, line)
 		if acc.progress ~= before then
 			stderrTail = ""
+			errPending = ""
 			quotaWait = 0
 			waitingPhrase = nil
 		else
 			waitingPhrase = waitingPhrase or adapters.mentions(acc.cliText, adapters.WAITING)
 		end
+	end
+	local function processStderrLine(line: string)
+		if r.adapter.runtime == "agy-cli" and adapters.isAgyBackgroundIdle(line) then
+			acc.backgroundIdle = true
+			return
+		end
+		if line ~= "" then
+			stderrTail = string.sub(if stderrTail == "" then line else stderrTail .. "\n" .. line, -4096)
+		end
+		waitingPhrase = waitingPhrase or adapters.mentions(line, adapters.WAITING)
 	end
 	task.spawn(function()
 		local pending = ""
@@ -221,8 +233,25 @@ function runner.run(r: Request): Result
 			if chunk == nil or chunk == "" then
 				break
 			end
-			stderrTail = string.sub(stderrTail .. chunk, -4096)
-			waitingPhrase = waitingPhrase or adapters.mentions(stderrTail, adapters.WAITING)
+			errPending ..= chunk
+			while true do
+				local nl = string.find(errPending, "\n", 1, true)
+				if not nl then
+					break
+				end
+				local line = string.sub(errPending, 1, nl - 1)
+				errPending = string.sub(errPending, nl + 1)
+				processStderrLine(line)
+			end
+			if #errPending > 4096 then
+				local overflow = string.sub(errPending, 1, #errPending - 4096)
+				errPending = string.sub(errPending, -4096)
+				processStderrLine(overflow)
+			end
+		end
+		if errPending ~= "" then
+			processStderrLine(errPending)
+			errPending = ""
 		end
 		errDone = true
 	end)
@@ -272,7 +301,15 @@ function runner.run(r: Request): Result
 		if r.onTick then
 			r.onTick()
 		end
+		local pendingWait: string? = nil
+		if
+			errPending ~= ""
+			and (r.adapter.runtime ~= "agy-cli" or not adapters.isAgyBackgroundIdlePrefix(errPending))
+		then
+			pendingWait = adapters.mentions(errPending, adapters.WAITING)
+		end
 		local waitingNow = waitingPhrase
+			or pendingWait
 			or adapters.mentions(acc.cliText .. "\n" .. stderrTail, adapters.WAITING)
 		if waitingNow then
 			waitingPhrase = waitingNow
