@@ -199,7 +199,9 @@ return t.spec("c0441 tests/run --trace-out and watch-trace rewriter", function(i
 	it(
 		"watch-trace rewrites exercised cmd closures, backtick/home-relative/interpolated refs, whole-engine walkers, unions acceptance folders, drops unused main.luau, and fails closed",
 		function()
-			local f = trackerfix.new("c0441-wtrace")
+			local f = trackerfix.new("c0441-wtrace", {
+				[".trackers/next"] = "issue 1000 alpha-bravo-charlie\nraft 1000 delta-echo-foxtrot\n",
+			})
 			fs.writeDir(`{f.main}/z-nile/tests/tooling`)
 			fs.writeDir(`{f.main}/z-nile/tests/` .. "acceptance/c9001")
 			copyRunner(f.main)

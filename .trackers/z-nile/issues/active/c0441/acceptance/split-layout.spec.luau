@@ -242,7 +242,9 @@ return t.spec("c0441 split main.luau layout, lazy dispatch, and command parity",
 	)
 
 	it("lazy loading isolates command modules and preserves command stdout and exit codes", function()
-		local f = trackerfix.new("c0441-split")
+		local f = trackerfix.new("c0441-split", {
+			[".trackers/next"] = "issue 1000 alpha-bravo-charlie\nraft 1000 delta-echo-foxtrot\n",
+		})
 		-- Parity smoke on standard commands
 		local help = fixture.exec(f.main, "bash", { "./zn", "--help" })
 		t.expect(help.ok).toBe(true)
