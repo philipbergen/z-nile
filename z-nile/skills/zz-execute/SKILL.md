@@ -102,6 +102,7 @@ Under `./zn dispatch` (headless) the run ends at Phase 5's `Ready to merge` comm
 4. Follow Landing a change, step 4, in the zz-rules skill, last: the one chained command that updates the root's `main` (`"<root>/zn" sync`, which also rebuilds its board), removes this raft's worktree and deletes the local branch (it removes your own working directory, so nothing runs after it). Post no further commits to the branch. Then give the same report in your reply.
 
 ## Stop conditions (escalate; don't improvise)
+See `z-nile/skills/zz-rules/SKILL.md` (`## Autonomy Matrix`) for the Tier 1–3 autonomy boundaries.
 Stop and report if any of these happen:
 - An experiment fails and has no fallback.
 - The design is wrong beyond local adjustments.
