@@ -1020,12 +1020,18 @@
       const hasOwner = a.hasOwner === true;
       const qDraft = isObj(a.qDraft) ? a.qDraft : {};
       const qNotes = isObj(a.qNotes) ? a.qNotes : {};
+      const freeVal = S(a.qFree);
       const secs = Array.isArray(q.sections) ? q.sections : [];
       const feedback = (a.actErr ? '<div class="lv-err" role="alert">' + tx(a.actErr) + "</div>" : "") + (a.actOk ? '<p class="su-ok" role="status">' + tx(a.actOk) + "</p>" : "");
       const secHtml = secs.length ? secs.map(sec => {
         const key = S(sec.key);
-        const picked = S(qDraft[key]);
+        const hasDraft = Object.prototype.hasOwnProperty.call(qDraft, key);
+        const hasNote = Object.prototype.hasOwnProperty.call(qNotes, key);
+        const existingAns = S(sec.answer).trim();
         const opts = Array.isArray(sec.options) ? sec.options : [];
+        const existingIsOpt = existingAns !== "" && opts.some(opt => S(opt.label) === existingAns);
+        const picked = hasDraft ? S(qDraft[key]) : (existingIsOpt ? existingAns : "");
+        const noteVal = hasNote ? S(qNotes[key]) : (!hasDraft && !existingIsOpt ? existingAns : "");
         const optCards = opts.map(opt => {
           const lbl = S(opt.label);
           const isPicked = picked === lbl && lbl !== "";
@@ -1037,10 +1043,10 @@
             "</div>";
         }).join("");
         const noteField = hasOwner
-          ? '<label class="q-note-lbl">Note (optional)<input type="text" class="q-note" data-q-note="' + esc(key) + '" value="' + esc(S(qNotes[key])) + '"></label>'
-          : "";
+          ? '<label class="q-note-lbl">Note (optional)<input type="text" class="q-note" data-q-note="' + esc(key) + '" value="' + esc(noteVal) + '"></label>'
+          : (existingAns ? '<p class="muted">Answer: ' + tx(existingAns) + "</p>" : "");
         return '<div class="q-card"><h3>' + tx(sec.heading || key) + "</h3>" + (S(sec.prompt) ? "<p>" + tx(sec.prompt) + "</p>" : "") + (optCards ? '<div class="ap-opts">' + optCards + "</div>" : "") + noteField + "</div>";
-      }).join("") : '<div class="q-card"><pre>' + tx(q.raw || "") + "</pre></div>";
+      }).join("") : '<div class="q-card"><pre>' + tx(q.raw || "") + "</pre>" + (hasOwner ? '<label class="q-note-lbl">Answer<textarea class="q-note" data-q-free="1" rows="3">' + tx(freeVal) + "</textarea></label>" : "") + "</div>";
       const footer = hasOwner
         ? '<div class="ruling-bar" role="region" aria-label="Question actions">' +
           '<button type="button" class="btn primary btn-approve" data-owner-act="answer-submit"' + (a.actBusy ? " disabled" : "") + '>Submit answer <kbd>q</kbd></button>' +
@@ -1475,6 +1481,7 @@
     LIVE.th = { resp: null, err: null, raw: null, busy: false, again: false };
     LIVE.un = { resp: null, err: null, raw: null, etag: null, old: false, busy: false, again: false };
     g.LIVE = LIVE;
+    let capturedTokenRoute = "";
     function captureTokenFromHash() {
       if (!LIVE.on || !g.location) return false;
       const h = String(g.location.hash || "");
@@ -1482,7 +1489,8 @@
       if (!m) return false;
       ownerToken = m[1];
       const stripped = h.replace(/(?:#|&)t=[0-9a-fA-F]+/, "");
-      const nextHash = stripped && stripped !== "#" ? stripped : "#/setup";
+      const nextHash = stripped && stripped !== "#" ? stripped : "";
+      capturedTokenRoute = nextHash;
       if (g.history && typeof g.history.replaceState === "function") {
         const base = String(g.location.href || g.location.pathname || "").split("#")[0];
         g.history.replaceState(null, "", base + nextHash);
@@ -1566,7 +1574,7 @@
     /* ---- f0437 step 4 & f0482: Approvals & Owner actions. The view is replaced only over http; from file: the mockup's simulation stays. */
     const origRenderView = g.renderView, AP = LIVE.ap, A = R.approvals, UN = LIVE.un, DT = R.detail;
     const msgs = {};
-    const qDrafts = {}, qNotes = {};
+    const qDrafts = {}, qNotes = {}, qFree = {};
     const OWNER_POSTS = { "/api/approve": true, "/api/answer": true, "/api/rework": true, "/api/ideas": true };
     const IDEA = { kind: "feature", project: "", title: "", desc: "", err: "", busy: false };
     AP.guessIdx = 0; AP.reworkOpen = false; AP.reworkGuess = ""; AP.actErr = ""; AP.actOk = ""; AP.actBusy = false; AP.staleNotice = false;
@@ -1706,17 +1714,41 @@
       if (!ownerToken || AP.actBusy || !cur || cur.kind !== "question") return;
       const q = cur.question;
       const qk = qKeyOf(q);
-      const draft = qDrafts[qk] || {};
-      const notes = qNotes[qk] || {};
+      const secs = Array.isArray(q.sections) ? q.sections : [];
       const answers = [];
-      for (const sec of Array.isArray(q.sections) ? q.sections : []) {
-        const key = String(sec.key || "");
-        const choice = String(draft[key] || "");
-        const note = String(notes[key] || "");
-        if (choice || note) {
-          const item = { key, choice };
-          if (note) item.note = note;
-          answers.push(item);
+      if (secs.length === 0) {
+        const free = String(qFree[qk] || "").trim();
+        if (!free) {
+          AP.actErr = "Enter an answer before submitting.";
+          paintApprovals();
+          return;
+        }
+        answers.push({ choice: free });
+      } else {
+        const draft = qDrafts[qk] || {};
+        const notes = qNotes[qk] || {};
+        const missing = [];
+        for (const sec of secs) {
+          const key = String(sec.key || "");
+          const opts = Array.isArray(sec.options) ? sec.options : [];
+          const hasDraft = Object.prototype.hasOwnProperty.call(draft, key);
+          const hasNote = Object.prototype.hasOwnProperty.call(notes, key);
+          const existing = String(sec.answer || "").trim();
+          const existingIsOpt = existing !== "" && opts.some(o => String(o.label || "") === existing);
+          const choice = String(hasDraft ? (draft[key] || "") : (existingIsOpt ? existing : "")).trim();
+          const note = String(hasNote ? (notes[key] || "") : (!hasDraft && !existingIsOpt ? existing : "")).trim();
+          if (choice || note) {
+            const item = { key, choice };
+            if (note) item.note = note;
+            answers.push(item);
+          } else {
+            missing.push(key || sec.heading || "question");
+          }
+        }
+        if (missing.length > 0) {
+          AP.actErr = "Answer all open questions before submitting (" + missing.join(", ") + ").";
+          paintApprovals();
+          return;
         }
       }
       AP.actBusy = true; AP.actErr = ""; AP.actOk = "";
@@ -1797,7 +1829,7 @@
           hasOwner: !!ownerToken, staleNotice: AP.staleNotice, guessIdx: AP.guessIdx,
           reworkOpen: AP.reworkOpen, reworkGuess: AP.reworkGuess,
           actErr: AP.actErr, actOk: AP.actOk, actBusy: AP.actBusy,
-          qDraft: qk ? qDrafts[qk] : null, qNotes: qk ? qNotes[qk] : null,
+          qDraft: qk ? qDrafts[qk] : null, qNotes: qk ? qNotes[qk] : null, qFree: qk ? (qFree[qk] || "") : "",
         }) + "</div>";
       });
       v.scrollTop = sc;
@@ -2153,6 +2185,13 @@
       if (e.target) {
         if (e.target.id === "idea-title") { IDEA.title = e.target.value; return; }
         if (e.target.id === "idea-desc") { IDEA.desc = e.target.value; return; }
+        if (e.target.dataset && e.target.dataset.qFree) {
+          const cur = apCurrent();
+          if (cur && cur.kind === "question") {
+            qFree[qKeyOf(cur.question)] = e.target.value;
+          }
+          return;
+        }
         if (e.target.dataset && e.target.dataset.qNote) {
           const cur = apCurrent();
           if (cur && cur.kind === "question") {
@@ -2227,7 +2266,14 @@
        route (the page's own router resets it to the top, and its listener ran first). Kept in page memory only. */
     doc.addEventListener("scroll", e => { if (LIVE.on && e && e.target && e.target === $("#view")) { if (Object.keys(scrolls).length > SCROLL_KEYS) for (const k of Object.keys(scrolls)) delete scrolls[k]; scrolls[hashKey()] = e.target.scrollTop; } }, true);
     g.addEventListener("hashchange", () => {
-      if (captureTokenFromHash() && st.view !== "setup") applyRoute();
+      if (captureTokenFromHash()) {
+        if (capturedTokenRoute === "") {
+          st.view = "approvals";
+          g.renderView();
+        } else if (st.view !== g.parseRoute().view) {
+          applyRoute();
+        }
+      }
       const v = $("#view"), key = hashKey();
       if (LIVE.on && v && Object.prototype.hasOwnProperty.call(scrolls, key)) v.scrollTop = scrolls[key];
     });
@@ -2277,8 +2323,19 @@
       subscribe();
       refresh();
     }
-    /* the page's own start code ran before this script: take the home or captured setup route now */
-    if (LIVE.on && (!String(g.location.hash || "").replace(/^#\/?/, "") || (capturedStartupToken && st.view !== "setup"))) applyRoute();
+    /* the page's own start code ran before this script: bare #t= opens Approvals at "/"; explicit #/<route>#t= opens that route; plain "/" opens Themes */
+    if (LIVE.on) {
+      if (capturedStartupToken) {
+        if (capturedTokenRoute !== "" && st.view !== g.parseRoute().view) {
+          applyRoute();
+        } else if (capturedTokenRoute === "" && st.view !== "setup") {
+          st.view = "approvals";
+          g.renderView();
+        }
+      } else if (!String(g.location.hash || "").replace(/^#\/?/, "")) {
+        applyRoute();
+      }
+    }
     updateBadge();
     return { missing: [] };
   }

@@ -153,8 +153,15 @@ function questions.parse(raw: string): ParsedDoc
 	end
 
 	local sections: { Section } = {}
+	local hasDupKey = false
 	if #rawSections > 0 then
+		local seenKeys: { [string]: boolean } = {}
 		for _, rs in rawSections do
+			local low = string.lower(rs.key)
+			if seenKeys[low] then
+				hasDupKey = true
+			end
+			seenKeys[low] = true
 			table.insert(sections, parseBody(rs.key, rs.heading, rs.lines))
 		end
 	else
@@ -172,7 +179,7 @@ function questions.parse(raw: string): ParsedDoc
 		end
 	end
 
-	local answered = #sections > 0
+	local answered = #sections > 0 and not hasDupKey
 	for _, sec in sections do
 		if not sec.answer or sec.answer == "" then
 			answered = false
@@ -235,9 +242,26 @@ function questions.applyAnswers(raw: string, inputs: { AnswerInput }): (string?,
 		if not formatted then
 			return nil, err
 		end
-		local base = string.gsub(norm, "%s+$", "")
+		local keepLines: { string } = {}
+		for _, line in lines do
+			if answerLineStart(line) ~= nil then
+				break
+			end
+			table.insert(keepLines, line)
+		end
+		local base = string.gsub(table.concat(keepLines, "\n"), "%s+$", "")
 		local out = if base == "" then formatted .. "\n" else base .. "\n\n" .. formatted .. "\n"
 		return out, nil
+	end
+
+	-- Refuse ambiguous duplicate section keys before mutating any section.
+	local seenKeys: { [string]: boolean } = {}
+	for _, ch in chunks do
+		local low = string.lower(ch.key)
+		if seenKeys[low] then
+			return nil, `duplicate question section "{ch.key}"`
+		end
+		seenKeys[low] = true
 	end
 
 	local applied = 0
@@ -277,6 +301,19 @@ function questions.applyAnswers(raw: string, inputs: { AnswerInput }): (string?,
 		local idx = target :: number
 		matchedIdx[idx] = true
 		local ch = chunks[idx]
+		-- Replace any existing Answer: / **Answer:** tail in this section instead of appending duplicates.
+		local cutAt: number? = nil
+		for k = 2, #ch.lines do
+			if answerLineStart(ch.lines[k]) ~= nil then
+				cutAt = k
+				break
+			end
+		end
+		if cutAt ~= nil then
+			for k = #ch.lines, cutAt :: number, -1 do
+				table.remove(ch.lines, k)
+			end
+		end
 		-- Trim trailing blank lines inside this section before appending the answer cleanly.
 		for k = #ch.lines, 2, -1 do
 			if trim(ch.lines[k]) == "" then

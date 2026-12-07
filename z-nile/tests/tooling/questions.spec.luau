@@ -1,6 +1,7 @@
 --!strict
 local questions = require("@znile/engine/questions")
 local t = require("@tests/lib/t")
+local trail = require("@znile/engine/trail")
 
 return t.spec("questions.md parser and answer writer", function(it)
 	it("treats empty, whitespace-only, and heading-only files as unanswered (fail-closed)", function()
@@ -57,5 +58,57 @@ return t.spec("questions.md parser and answer writer", function(it)
 			{ key = "Q99", choice = "Nope" },
 		})
 		t.expect(badErr ~= nil).toBe(true)
+	end)
+
+	it("replaces existing Answer lines instead of duplicating and refuses duplicate ## Q<n> keys", function()
+		local raw =
+			"## Q1: First\nPrompt 1\n\n- **A**: one\n- **B**: two\n\n## Q2: Second\nPrompt 2\n\n- **Yes**: ok\n"
+		local pass1, err1 = questions.applyAnswers(raw, {
+			{ key = "Q1", choice = "A" },
+		})
+		t.expect(err1).toBe(nil)
+		t.expect(questions.isUnanswered(pass1 :: string)).toBe(true)
+
+		local pass2, err2 = questions.applyAnswers(pass1 :: string, {
+			{ key = "Q1", choice = "B", note = "revised" },
+			{ key = "Q2", choice = "Yes" },
+		})
+		t.expect(err2).toBe(nil)
+		local s2 = pass2 :: string
+		local count = 0
+		for _ in string.gmatch(s2, "%*%*Answer:%*%*") do
+			count += 1
+		end
+		t.expect(count).toBe(2)
+		t.expect(string.find(s2, "**Answer:** A", 1, true)).toBe(nil)
+		t.expect(string.find(s2, "**Answer:** B — revised", 1, true) ~= nil).toBe(true)
+		t.expect(questions.isUnanswered(s2)).toBe(false)
+
+		-- Re-answering a zero-section free-text file replaces the prior Answer block instead of appending
+		local free1, ferr1 = questions.applyAnswers("Free prompt?\n", { { choice = "First" } })
+		t.expect(ferr1).toBe(nil)
+		local free2, ferr2 = questions.applyAnswers(free1 :: string, { { choice = "Second" } })
+		t.expect(ferr2).toBe(nil)
+		local fcount = 0
+		for _ in string.gmatch(free2 :: string, "%*%*Answer:%*%*") do
+			fcount += 1
+		end
+		t.expect(fcount).toBe(1)
+		t.expect(string.find(free2 :: string, "**Answer:** First", 1, true)).toBe(nil)
+		t.expect(string.find(free2 :: string, "**Answer:** Second", 1, true) ~= nil).toBe(true)
+
+		-- Duplicate ## Q1 keys are flagged unanswered and refused by applyAnswers
+		local dup = "## Q1: One\nA\n\n**Answer:** x\n\n## Q1: Two\nB\n\n**Answer:** y\n"
+		t.expect(questions.parse(dup).answered).toBe(false)
+		t.expect(questions.isUnanswered(dup)).toBe(true)
+		local dupOut, dupErr = questions.applyAnswers(dup, { { key = "Q1", choice = "z" } })
+		t.expect(dupOut).toBe(nil)
+		t.expect(dupErr ~= nil and string.find(dupErr, "duplicate", 1, true) ~= nil).toBe(true)
+	end)
+
+	it("excludes questions.md and mutants.md from trail.isDoc", function()
+		t.expect(trail.isDoc("questions.md")).toBe(false)
+		t.expect(trail.isDoc("mutants.md")).toBe(false)
+		t.expect(trail.isDoc("f0482.md")).toBe(true)
 	end)
 end)

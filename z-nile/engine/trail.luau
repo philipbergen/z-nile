@@ -80,6 +80,8 @@ function trail.isDoc(name: string): boolean
 		or name == "guesses.md"
 		or name == "rework.md"
 		or name == "provenance.md"
+		or name == "questions.md"
+		or name == "mutants.md"
 	then
 		return false
 	end

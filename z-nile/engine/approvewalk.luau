@@ -18,7 +18,6 @@ local guesses = require("./guesses")
 local layergit = require("./layergit")
 local livecall = require("./livecall")
 local models = require("./models")
-local openlist = require("./openlist")
 local process = require("@lune/process")
 local projects = require("./projects")
 local publish = require("./publish")
@@ -477,6 +476,99 @@ end
 -- What waits in the scope, the bottom of a stack first. `scope` is a raft id, a ticket id (`--walk`) or "" (the
 -- folder's project). Refuses (exits) when this checkout's copy of a waiting ticket is not the copy the approval will
 -- record, so the owner is never shown one design and the approval recorded on another.
+local function originQuestionEntries(root: string): {
+	{
+		id: string,
+		kind: store.Kind,
+		state: store.State,
+		itemRoot: string,
+		dir: string,
+		doc: string,
+		qRel: string,
+		docText: string,
+		raw: string,
+	}
+}?
+	if not sh.run("git", { "-C", root, "rev-parse", "-q", "--verify", "origin/main" }).ok then
+		return nil
+	end
+	local reg = projects.at("origin/main", root)
+	if not reg then
+		return nil
+	end
+	local pRoots = projects.roots(reg)
+	local out: {
+		{
+			id: string,
+			kind: store.Kind,
+			state: store.State,
+			itemRoot: string,
+			dir: string,
+			doc: string,
+			qRel: string,
+			docText: string,
+			raw: string,
+		}
+	} =
+		{}
+	for _, r in pRoots do
+		local listed = sh.run("git", { "-C", root, "ls-tree", "-r", "--name-only", "origin/main", "--", r })
+		if not listed.ok then
+			continue
+		end
+		for relPath in string.gmatch(listed.stdout .. "\n", "([^\n]*)\n") do
+			if string.sub(relPath, -13) ~= "/questions.md" then
+				continue
+			end
+			local itemDir = string.sub(relPath, 1, #relPath - 13)
+			local id = string.match(itemDir, "/([^/]+)$")
+			if not id then
+				continue
+			end
+			local kind: store.Kind? = if store.isIssueId(id)
+				then "issue"
+				elseif store.isRaftId(id) then "raft"
+				else nil
+			if not kind then
+				continue
+			end
+			local state: store.State? = nil
+			for _, st in { "active", "backlog", "done" } :: { store.State } do
+				if store.dirFor(kind :: store.Kind, st, id, r) == itemDir then
+					state = st
+					break
+				end
+			end
+			if not state then
+				continue
+			end
+			local docPath = `{itemDir}/{id}.md`
+			local shownDoc = sh.run("git", { "-C", root, "show", `origin/main:{docPath}` })
+			local shownQ = sh.run("git", { "-C", root, "show", `origin/main:{relPath}` })
+			if shownDoc.ok and shownQ.ok then
+				table.insert(out, {
+					id = id,
+					kind = kind :: store.Kind,
+					state = state :: store.State,
+					itemRoot = r,
+					dir = itemDir,
+					doc = docPath,
+					qRel = relPath,
+					docText = shownDoc.stdout,
+					raw = shownQ.stdout,
+				})
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.kind ~= b.kind then
+			return a.kind < b.kind
+		end
+		return a.id < b.id
+	end)
+	return out
+end
+
 local function collectQuestions(root: string): { approvalfacts.QuestionEntry }
 	local out: { approvalfacts.QuestionEntry } = {}
 	for _, qf in dispatcher.questionFiles(root) do
@@ -503,6 +595,32 @@ local function collectQuestions(root: string): { approvalfacts.QuestionEntry }
 			sections = parsed.sections,
 			answered = parsed.answered,
 		})
+	end
+	local originEntries = originQuestionEntries(root)
+	if originEntries ~= nil then
+		for _, ent in originEntries do
+			if ent.state == "done" then
+				continue
+			end
+			local front = store.frontOf(ent.docText)
+			if closing.isClosed(front) then
+				continue
+			end
+			local parsed = questionsLib.parse(ent.raw)
+			table.insert(out, {
+				id = ent.id,
+				title = front.title or ent.id,
+				project = ent.itemRoot,
+				tributary = front.tributary or "",
+				source = "tracker",
+				path = ent.qRel,
+				sha256 = parsed.sha256,
+				raw = ent.raw,
+				sections = parsed.sections,
+				answered = parsed.answered,
+			})
+		end
+		return out
 	end
 	for _, kind in { "issue", "raft" } :: { store.Kind } do
 		local items = store.all(kind)
@@ -1617,324 +1735,19 @@ local function ownerConflict(msg: string): never
 	return error(msg, 0)
 end
 
-local function originPartsOf(id: string, item: store.Item): (contract.Parts?, string?)
-	local function show(rel: string): string?
-		local got = sh.run("git", { "show", `origin/main:{rel}` })
-		return if got.ok then got.stdout else nil
-	end
-	local doc = show(item.doc)
-	if not doc then
-		return nil, `{id}: {item.doc} not found on origin/main`
-	end
-	local listed = sh.run("git", { "ls-tree", "-r", "--name-only", "origin/main", "--", item.dir })
-	local folder: { [string]: string } = {}
-	if listed.ok then
-		local prefix = item.dir .. "/"
-		for relPath in string.gmatch(listed.stdout .. "\n", "([^\n]*)\n") do
-			if string.sub(relPath, 1, #prefix) == prefix then
-				local rel = string.sub(relPath, #prefix + 1)
-				local body = show(relPath)
-				if body then
-					folder[rel] = body
-				end
-			end
-		end
-	end
-	local anySpec = false
-	for rel in folder do
-		if string.match(rel, "^acceptance/.+%.spec%.luau$") then
-			anySpec = true
-		end
-	end
-	local promoted: { [string]: string } = {}
-	if not anySpec then
-		local dest = projects.promotedDir(projects.load("."), item.root, item.id)
-		local listedPromoted = sh.run("git", { "ls-tree", "-r", "--name-only", "origin/main", "--", dest })
-		if listedPromoted.ok then
-			local prefix = dest .. "/"
-			for relPath in string.gmatch(listedPromoted.stdout .. "\n", "([^\n]*)\n") do
-				if string.sub(relPath, 1, #prefix) == prefix and string.match(relPath, "%.spec%.luau$") then
-					local body = show(relPath)
-					if body then
-						promoted[string.sub(relPath, #prefix + 1)] = body
-					end
-				end
-			end
-		end
-	end
-	return approvalLib.partsOf(id, folder, promoted)
-end
-
-function approvewalk.ownerApply(root: string, id: string, wantHash: string, run: string?, ctx: Ctx)
-	approvewalk.refuseOwnerEnv(ctx, "approve", id, `./zn approve {id}`)
-	if not store.isIssueId(id) then
-		ctx.fail(`usage: approve --owner-apply <issue-id> --hash <64-hex>`)
-	end
-	if not string.match(wantHash, "^" .. string.rep("[0-9a-f]", 64) .. "$") then
-		ctx.fail(`{id}: --hash must be a 64-character lowercase hex digest`)
-	end
-	if run and run ~= "" and not approverun.validRun(run) then
-		ctx.fail(`{id}: --run must be a valid run id`)
-	end
-	if ctx.hasOrigin() then
-		sh.run("git", { "fetch", "-q", "origin" })
-	end
-	local item = store.find(id)
-	if not item then
-		ownerConflict(`{id}: issue not found in this checkout`)
-	end
-	local issue = item :: store.Item
-	if issue.state == "done" then
-		ownerConflict(`{id}: done issue cannot be approved`)
-	end
-	local trees = ctx.worktrees()
-	local mainRoot = trees[1].path
-	local scratch = `{mainRoot}/.worktree/.approve-{id}`
-	local mainCopy, seen = approveplace.load(id, root, scratch, trees)
-
-	local rwText = originReworkText(issue)
-	local rwEntries: { sendback.Entry }? = nil
-	if rwText ~= nil then
-		local parsed, rwErr = sendback.parse(rwText)
-		if not parsed then
-			ctx.fail(`{id}: {sendback.FILE} on origin/main does not parse: {rwErr}`)
-		end
-		rwEntries = parsed
-	end
-	local layerState: sendback.LayerState = "backlog"
-	local finishPatchId: string? = nil
-	if mainCopy and mainCopy.active and mainCopy.raft and mainCopy.raft ~= "" then
-		layerState, finishPatchId = layergit.layerReworkState(mainCopy.raft, id)
-	end
-	if rwEntries ~= nil then
-		local entries = rwEntries :: { sendback.Entry }
-		local function markCopy(c: approveplace.Copy?)
-			if not c then
-				return
-			end
-			local st = sendback.state(
-				entries,
-				c.ready,
-				c.hash,
-				if c.active then layerState else "backlog",
-				if c.active then finishPatchId else nil,
-				c.approvalWhen
-			)
-			if st.since ~= nil or st.open then
-				c.reworked = true
-			end
-		end
-		markCopy(mainCopy)
-		for _, w in seen do
-			markCopy(w.copy)
-		end
-	end
-
-	local choice, refusal = approveplace.choose(id, mainCopy, seen, false)
-	if not choice then
-		if mainCopy and not mainCopy.ready then
-			ownerConflict(`{id}: cannot approve draft design ({refusal or "not design: ready"})`)
-		end
-		ownerConflict(`{id}: {refusal or "not eligible for approval"}`)
-	end
-	local chosen = choice :: approveplace.Choice
-	if chosen.kind == "approved" or chosen.kind == "pushed" then
-		ownerConflict(`{id}: already approved`)
-	end
-
-	local targetCopy: approveplace.Copy? = mainCopy
-	local targetPath: string? = nil
-	if chosen.kind == "worktree" then
-		for _, w in seen do
-			if w.path == chosen.path then
-				targetCopy = w.copy
-				targetPath = w.path
-				break
-			end
-		end
-	end
-	if not targetCopy then
-		ownerConflict(`{id}: no design found at {chosen.name}`)
-	end
-	local copy = targetCopy :: approveplace.Copy
-	if not copy.ready then
-		ownerConflict(`{id}: cannot approve draft design`)
-	end
-
-	local targetDoc = ""
-	if targetPath then
-		local fullDoc = `{targetPath}/{issue.doc}`
-		if not fs.isFile(fullDoc) then
-			ownerConflict(`{id}: {issue.doc} not found in {chosen.name}`)
-		end
-		targetDoc = fs.readFile(fullDoc)
-	else
-		local shown = sh.run("git", { "show", `origin/main:{issue.doc}` })
-		if not shown.ok then
-			ownerConflict(`{id}: {issue.doc} not found on origin/main`)
-		end
-		targetDoc = shown.stdout
-	end
-
-	if closing.closedDoc(targetDoc) then
-		ownerConflict(`{id}: closed issue cannot be approved`)
-	end
-	local waitingOpen = openlist.waiting(targetDoc)
-	if #waitingOpen > 0 then
-		ownerConflict(
-			`{id}: cannot approve while Open to the human has unruled items ({table.concat(waitingOpen, ", ")}): record a ruling first`
-		)
-	end
-	if rwEntries ~= nil then
-		local rwState = sendback.state(
-			rwEntries :: { sendback.Entry },
-			copy.ready,
-			copy.hash,
-			if copy.active then layerState else "backlog",
-			if copy.active then finishPatchId else nil,
-			copy.approvalWhen
-		)
-		if rwState.open then
-			ownerConflict(`{id}: open rework must be resolved before approval`)
-		end
-	end
-
-	local branchName = ""
-	local parts: contract.Parts? = nil
-	if targetPath then
-		local wt = targetPath :: string
-		local sym = sh.run("git", { "-C", wt, "symbolic-ref", "--short", "-q", "HEAD" })
-		if not sym.ok or sh.trim(sym.stdout) == "" then
-			ownerConflict(`{id}: worktree {chosen.name} is on a detached HEAD`)
-		end
-		branchName = sh.trim(sym.stdout)
-		if copy.active then
-			local st = sh.run("git", { "-C", wt, "status", "--porcelain" })
-			if not st.ok or sh.trim(st.stdout) ~= "" then
-				ownerConflict(`{id}: active raft worktree {chosen.name} has uncommitted changes`)
-			end
-			local raftId = copy.raft or ""
-			local layers = layergit.layersOf(raftId)
-			local topLayer = layers[#layers]
-			if not topLayer or topLayer.name ~= branchName then
-				ownerConflict(
-					`{id}: active raft worktree must be on top layer {if topLayer then topLayer.name else "?"}`
-				)
-			end
-		end
-		local collected, paths, cErr = approvalLib.collect(wt, issue)
-		if not collected then
-			ownerConflict(`{id}: cannot build contract in {chosen.name}: {cErr or "unknown"}`)
-		end
-		local statusArgs = { "-C", wt, "status", "--porcelain", "--" }
-		for _, p in paths do
-			table.insert(statusArgs, p)
-		end
-		local dirty = sh.run("git", statusArgs)
-		if not dirty.ok or sh.trim(dirty.stdout) ~= "" then
-			ownerConflict(`{id}: contract files have uncommitted changes in {chosen.name}`)
-		end
-		parts = collected
-	else
-		local collected, cErr = originPartsOf(id, issue)
-		if not collected then
-			ownerConflict(`{id}: cannot build contract on origin/main: {cErr or "unknown"}`)
-		end
-		parts = collected
-	end
-
-	local liveParts = parts :: contract.Parts
-	local liveHash = contract.hash(liveParts)
-	if liveHash ~= wantHash then
-		ownerConflict(`{id}: contract hash mismatch (page showed {wantHash}, live is {liveHash})`)
-	end
-
-	local gitName = sh.run("git", { "config", "--get", "user.name" })
-	local whoBase = contract.who(if gitName.ok then sh.trim(gitName.stdout) else "")
-	if whoBase == "" then
-		ctx.fail("approve needs a git identity (git config user.name)")
-	end
-	local who = if run and run ~= "" then `{whoBase} (walkthrough {run})` else whoBase
-	local when = os.date("!%Y-%m-%dT%H:%M:%SZ") :: string
-	local newRow: contract.Row = {
-		when = when,
-		who = who,
-		hash = liveHash,
-		parts = contract.partHashes(liveParts),
-	}
-
-	if targetPath then
-		local wt = targetPath :: string
-		local appRel = approvalLib.file(issue)
-		local appFull = `{wt}/{appRel}`
-		local rows: { contract.Row } = {}
-		if fs.isFile(appFull) then
-			local parsed = contract.parse(fs.readFile(appFull))
-			if parsed then
-				rows = parsed
-			end
-		end
-		table.insert(rows, newRow)
-		sh.writeReplacing(appFull, contract.render(rows))
-		local added = sh.run("git", { "-C", wt, "add", "--", appRel })
-		if not added.ok then
-			ctx.fail(`{id}: git add failed: {sh.trim(added.stderr)}`)
-		end
-		local committed = sh.run("git", { "-C", wt, "commit", "-q", "-m", `tracker: approve {id}` })
-		if not committed.ok then
-			ctx.fail(`{id}: git commit failed: {sh.trim(committed.stderr)}`)
-		end
-		if ctx.publishing and not ctx.publishing() then
-			ctx.fail(`{id}: publishing is off`)
-		end
-		local pushed = sh.run("git", { "-C", wt, "push", "-q", "origin", `HEAD:refs/heads/{branchName}` })
-		if not pushed.ok then
-			ctx.fail(`{id}: git push origin {branchName} failed: {sh.trim(pushed.stderr)}`)
-		end
-	else
-		if ctx.publishing and not ctx.publishing() then
-			ctx.fail(`{id}: publishing is off`)
-		end
-		if ctx.refuseStale then
-			ctx.refuseStale()
-		end
-		local appRel = approvalLib.file(issue)
-		local pubRes = publish.commit(mainRoot, function(_paths, read)
-			local existing = read(appRel)
-			local rows: { contract.Row } = {}
-			if existing then
-				local parsed = contract.parse(existing)
-				if parsed then
-					rows = parsed
-				end
-			end
-			table.insert(rows, newRow)
-			return { { path = appRel, content = contract.render(rows) } }
-		end, `tracker: approve {id}`)
-		if not pubRes.ok then
-			ctx.fail(`{id}: publish failed: {pubRes.reason or "unknown"}`)
-		end
-		if ctx.pullMain then
-			local pullErr = ctx.pullMain()
-			if pullErr then
-				ctx.fail(`{id}: cannot fast-forward main checkout: {pullErr}`)
-			end
-		end
-	end
-
+function approvewalk.afterOwnerApprove(root: string, id: string, run: string?, when: string, ctx: Ctx)
 	if run and run ~= "" then
-		pcall(approverun.addApplied, mainRoot, run, {
+		pcall(approverun.addApplied, root, run, {
 			ticket = id,
 			guess = "-",
 			outcome = "recorded",
 			when = when,
 		})
 	end
-	pcall(approvewalk.refreshAll, mainRoot)
-	themesAfter(mainRoot, ctx)
+	pcall(approvewalk.refreshAll, root)
+	themesAfter(root, ctx)
 	livecall.poke("approvals", "")
 	livecall.poke("themes", "")
-	say(`approved {id} {liveHash}`)
 end
 
 function approvewalk.ownerAnswer(
@@ -1980,26 +1793,60 @@ function approvewalk.ownerAnswer(
 		end
 	end
 	if source == "" or source == "tracker" then
-		local item = store.find(id)
-		if item then
-			if item.state == "done" then
-				if source == "tracker" then
-					ownerConflict(`{id}: done item cannot be answered`)
+		local foundOrigin = false
+		if ctx.hasOrigin() then
+			sh.run("git", { "-C", mainRoot, "fetch", "-q", "origin", "main" })
+			local originEntries = originQuestionEntries(mainRoot)
+			if originEntries ~= nil then
+				foundOrigin = true
+				for _, ent in originEntries do
+					if ent.id ~= id then
+						continue
+					end
+					if ent.state == "done" then
+						if source == "tracker" then
+							ownerConflict(`{id}: done item cannot be answered`)
+						end
+					else
+						local front = store.frontOf(ent.docText)
+						if closing.isClosed(front) then
+							if source == "tracker" then
+								ownerConflict(`{id}: closed item cannot be answered`)
+							end
+						else
+							table.insert(cands, {
+								source = "tracker",
+								path = `{mainRoot}/{ent.qRel}`,
+								rel = ent.qRel,
+								raw = ent.raw,
+							})
+						end
+					end
 				end
-			else
-				local front = store.readFront(item.doc)
-				if closing.isClosed(front) then
+			end
+		end
+		if not foundOrigin then
+			local item = store.find(id)
+			if item then
+				if item.state == "done" then
 					if source == "tracker" then
-						ownerConflict(`{id}: closed item cannot be answered`)
+						ownerConflict(`{id}: done item cannot be answered`)
 					end
 				else
-					local qRel = `{item.dir}/questions.md`
-					local qFull = `{mainRoot}/{qRel}`
-					if fs.isFile(qFull) then
-						table.insert(
-							cands,
-							{ source = "tracker", path = qFull, rel = qRel, raw = fs.readFile(qFull) }
-						)
+					local front = store.readFront(item.doc)
+					if closing.isClosed(front) then
+						if source == "tracker" then
+							ownerConflict(`{id}: closed item cannot be answered`)
+						end
+					else
+						local qRel = `{item.dir}/questions.md`
+						local qFull = `{mainRoot}/{qRel}`
+						if fs.isFile(qFull) then
+							table.insert(
+								cands,
+								{ source = "tracker", path = qFull, rel = qRel, raw = fs.readFile(qFull) }
+							)
+						end
 					end
 				end
 			end
@@ -2080,17 +1927,24 @@ function approvewalk.run(pos: { string }, opts: { [string]: { string } }, ctx: C
 			ctx.fail("usage: approve --owner-apply <issue-id> --hash <64-hex> [--run <run>]")
 		end
 		for k in opts do
-			if k ~= "--owner-apply" and k ~= "--hash" and k ~= "--run" then
+			if k ~= "--owner-apply" and k ~= "--hash" and k ~= "--run" and k ~= "--publish" then
 				ctx.fail(
 					`usage: approve --owner-apply <issue-id> --hash <64-hex> [--run <run>] (unknown option {k})`
 				)
 			end
 		end
 		local wantHash = (opts["--hash"] or {})[1] or ""
+		if not store.isIssueId(pos[1]) then
+			ctx.fail("usage: approve --owner-apply <issue-id> --hash <64-hex> [--run <run>]")
+		end
+		if not string.match(wantHash, "^" .. string.rep("[0-9a-f]", 64) .. "$") then
+			ctx.fail(`{pos[1]}: --hash must be a 64-character lowercase hex digest`)
+		end
 		local run = (opts["--run"] or {})[1]
-		local trees = ctx.worktrees()
-		approvewalk.ownerApply(trees[1].path, pos[1], wantHash, run, ctx)
-		return true
+		if run and run ~= "" and not approverun.validRun(run) then
+			ctx.fail(`{pos[1]}: --run must be a valid run id`)
+		end
+		return false
 	end
 	if opts["--owner-answer"] then
 		if #pos ~= 1 then

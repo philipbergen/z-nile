@@ -78,3 +78,34 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-06 22:42	20 specs	0	0	test			26.565	38.610		26.565	tokens,ai
 2026-12-06 22:42	2 specs	0	0	test			4.124	3.800		4.124	tokens,ai
 2026-12-06 22:43	R0243: verification log and trace.md skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-06 23:43	affected	0	0	test			554.423	4071.100		554.423	tokens,ai
+2026-12-06 23:45	2 specs	0	0	test			7.406	5.220		7.406	tokens,ai
+2026-12-06 23:46	1 spec	0	0	test			7.733	0.390		7.733	tokens,ai
+2026-12-07 00:09	affected	0	0	test			83.524	709.770		83.524	tokens,ai
+2026-12-07 00:11	2 specs	0	0	test			2.270	2.000		2.270	tokens,ai
+2026-12-07 00:14	1 spec	0	0	test			55.408	16.300		55.408	tokens,ai
+2026-12-07 00:15	1 spec	0	0	test			4.525	3.650		4.525	tokens,ai
+2026-12-07 00:16	20 specs	0	0	test			27.386	39.720		27.386	tokens,ai
+2026-12-07 00:16	2 specs	0	0	test			4.720	4.200		4.720	tokens,ai
+2026-12-07 00:18	1 spec	0	0	test			16.727	16.350		16.727	tokens,ai
+2026-12-07 00:27	1 spec	0	0	test			4.311	3.230		4.311	tokens,ai
+2026-12-07 01:19	affected	0	0	test			81.240	691.720		81.240	tokens,ai
+2026-12-07 01:20	2 specs	0	0	test			2.055	1.720		2.055	tokens,ai
+2026-12-07 01:22	1 spec	0	0	test			2.054	1.910		2.054	tokens,ai
+2026-12-07 01:23	1 spec	0	0	test			2.046	1.620		2.046	tokens,ai
+2026-12-07 01:24	20 specs	0	0	test			1.842	1.630		1.842	tokens,ai
+2026-12-07 01:24	2 specs	0	0	test			1.841	1.660		1.841	tokens,ai
+2026-12-07 01:54	1 spec	0	0	test			4.455	3.860		4.455	tokens,ai
+2026-12-07 01:59	1 spec	0	0	test			8.519	6.850		8.519	tokens,ai
+2026-12-07 02:21	1 spec	0	0	test			8.934	7.760		8.934	tokens,ai
+2026-12-07 02:26	1 spec	0	0	test			9.338	8.080		9.338	tokens,ai
+2026-12-07 02:27	1 spec	0	0	test			10.758	9.440		10.758	tokens,ai
+2026-12-07 02:39	1 spec	0	0	test			29.080	26.040		29.080	tokens,ai
+2026-12-07 02:42	1 spec	0	0	test			30.245	26.930		30.245	tokens,ai
+2026-12-07 02:43	1 spec	0	0	test			34.284	30.400		34.284	tokens,ai
+2026-12-07 02:44	1 spec	0	0	test			37.157	33.030		37.157	tokens,ai
+2026-12-07 02:47	1 spec	0	0	test			37.735	33.630		37.735	tokens,ai
+2026-12-07 02:49	1 spec	0	0	test			36.790	32.450		36.790	tokens,ai
+2026-12-07 02:58	1 spec	0	0	test			39.860	35.590		39.860	tokens,ai
+2026-12-07 01:58	17 runs	0	0	other			120.692	655.900			tokens,ai
+2026-12-07 02:59	f0482: fix review findings F1-F5 (rework places, shared cmd.approve, #t= URL, questions.md, mutants)	1503	424	deliver							tokens,wall,cpu,ai

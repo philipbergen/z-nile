@@ -7217,7 +7217,7 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 	-- f0423: the walkthrough forms (a raft, --walk, no scope, --queue, --ruling, --apply); a bare issue id is the old form
 	-- (required here, not at the top: this file is at Luau's limit of 200 locals in one scope)
 	local approvewalk = require("./approvewalk")
-	local handled = approvewalk.run(pos, opts, {
+	local walkCtx = {
 		fail = fail,
 		terminal = stdinIsTerminal,
 		hasOrigin = hasOrigin,
@@ -7239,42 +7239,63 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		refuseStale = refuseStale,
 		pullMain = pullMain,
 		publishing = publishing,
-	})
+	}
+	local handled = approvewalk.run(pos, opts, walkCtx)
 	if handled then
 		return
 	end
+	local ownerApply = opts["--owner-apply"] ~= nil
+	local wantHash: string? = if opts["--hash"] then sh.trim(opts["--hash"][1]) else nil
+	local ownerRun: string? = if opts["--run"] then sh.trim(opts["--run"][1]) else nil
+	local function failApprove(msg: string): never
+		if ownerApply then
+			stdio.ewrite(msg .. "\n")
+			process.exit(3)
+		end
+		return fail(msg)
+	end
 	for k in opts do
-		if k ~= "--check" and k ~= "--publish" then
+		if
+			k ~= "--check"
+			and k ~= "--publish"
+			and k ~= "--owner-apply"
+			and k ~= "--hash"
+			and k ~= "--run"
+		then
 			fail(`usage: approve <issue-id> [--check|--publish] (unknown option {k})`)
 		end
 	end
-	if #pos ~= 1 or (opts["--check"] and opts["--publish"]) then
+	if #pos ~= 1 or (opts["--check"] and (opts["--publish"] or ownerApply)) then
 		fail("usage: approve <issue-id> [--check|--publish]")
 	end
 	local id = pos[1]
 	local onlyCheck = opts["--check"] ~= nil
 	if not onlyCheck then
-		local dispatched = process.env.ZN_DISPATCH
-		if dispatched and dispatched ~= "" then
-			fail(
-				`{id}: approve is refused while ZN_DISPATCH is set. Run ./zn approve {id} yourself, in a terminal.`
-			)
-		end
-		local agentenv = require("./agentenv") -- (a local here: the file is at the limit of top-level locals)
-		local marker = agentenv.firstSet(process.env :: any, agentenv.MARKERS)
-		if marker then
-			fail(approvewalk.markerRefusal(`{id}: `, marker))
-		end
-		local session = process.env.ZN_APPROVE_SESSION
-		if session and session ~= "" then
-			fail(
-				`{id}: approve is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply {session} in a terminal.`
-			)
-		end
-		if not stdinIsTerminal() then
-			fail(
-				`{id}: approve is refused without a terminal on stdin. Run ./zn approve {id} yourself, in a terminal.`
-			)
+		if ownerApply then
+			approvewalk.refuseOwnerEnv(walkCtx, "approve", id, `./zn approve {id}`)
+		else
+			local dispatched = process.env.ZN_DISPATCH
+			if dispatched and dispatched ~= "" then
+				fail(
+					`{id}: approve is refused while ZN_DISPATCH is set. Run ./zn approve {id} yourself, in a terminal.`
+				)
+			end
+			local agentenv = require("./agentenv") -- (a local here: the file is at the limit of top-level locals)
+			local marker = agentenv.firstSet(process.env :: any, agentenv.MARKERS)
+			if marker then
+				fail(approvewalk.markerRefusal(`{id}: `, marker))
+			end
+			local session = process.env.ZN_APPROVE_SESSION
+			if session and session ~= "" then
+				fail(
+					`{id}: approve is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply {session} in a terminal.`
+				)
+			end
+			if not stdinIsTerminal() then
+				fail(
+					`{id}: approve is refused without a terminal on stdin. Run ./zn approve {id} yourself, in a terminal.`
+				)
+			end
 		end
 	end
 	-- c0369 review 001 F3: a raft id is refused for what it is before placement, which looks only for issues and would
@@ -7289,7 +7310,11 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 	local top = sh.git({ "rev-parse", "--show-toplevel" })
 	local publishOnly = opts["--publish"] ~= nil
 	if not onlyCheck and hasOrigin() and process.env.ZN_APPROVE_IN ~= top then
-		sh.run("git", { "fetch", "-q", "origin", "main" })
+		if ownerApply then
+			sh.run("git", { "fetch", "-q", "origin" })
+		else
+			sh.run("git", { "fetch", "-q", "origin", "main" })
+		end
 		local places = require("./approveplace")
 		local trees = worktrees()
 		local root = trees[1].path
@@ -7304,7 +7329,7 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		end
 		local mainCopy, seen = places.load(id, top, scratch, trees)
 		-- f0465: mark any copy whose approval predates a rework so approveplace.choose doesn't skip re-approval
-		if mainCopy and mainCopy.active then
+		if mainCopy and mainCopy.active and not ownerApply then
 			sh.run("git", { "fetch", "-q", "origin" })
 		end
 		local rwEntriesPlace = f0399.readOriginRework(id, "origin/main")
@@ -7338,14 +7363,23 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		end
 		local choice, refusal = places.choose(id, mainCopy, seen, publishOnly)
 		if not choice then
-			fail(refusal :: string)
+			if ownerApply and mainCopy and not mainCopy.ready then
+				failApprove(`{id}: cannot approve draft design ({refusal or "not design: ready"})`)
+			end
+			failApprove(refusal :: string)
 		end
 		local chosen = choice :: places.Choice
 		if chosen.kind == "approved" then
+			if ownerApply then
+				failApprove(`{id}: already approved on origin/main`)
+			end
 			print(`{id} is already approved on origin/main`)
 			return
 		end
 		if chosen.kind == "pushed" then
+			if ownerApply then
+				failApprove(`{id}: already approved in {chosen.name}`)
+			end
 			-- an issue in active/: its approval is on the raft's pushed top layer and lands with the raft
 			if mainCopy and mainCopy.active then
 				print(`{id} is approved in {chosen.name}: it lands with {mainCopy.raft or "its raft"}`)
@@ -7383,16 +7417,50 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		print(`{id}: {if chosen.record then "approving in" else "publishing from"} {chosen.name}`)
 		if target ~= top then
 			local args = { "run", `{top}/z-nile/engine/main`, "--", "approve", id }
+			if ownerApply then
+				table.insert(args, "--owner-apply")
+				if wantHash then
+					table.insert(args, "--hash")
+					table.insert(args, wantHash)
+				end
+				if ownerRun and ownerRun ~= "" then
+					table.insert(args, "--run")
+					table.insert(args, ownerRun)
+				end
+			end
 			if not chosen.record then
 				table.insert(args, "--publish")
 			end
+			local childEnv: { [string]: string } = {
+				ZN_TOP = target,
+				ZN_CWD = "",
+				ZN_APPROVE_IN = target,
+			}
+			if ownerRun and ownerRun ~= "" then
+				childEnv.ZN_APPROVE_RUN = ownerRun
+			end
 			local ran = process.exec("lune", args, {
 				cwd = target,
-				env = { ZN_TOP = target, ZN_CWD = "", ZN_APPROVE_IN = target },
+				env = childEnv,
 				stdio = "inherit",
 			})
-			if ran.ok and target == scratch and detached then
-				sh.run("git", { "worktree", "remove", scratch })
+			if target == scratch and detached then
+				sh.run("git", { "worktree", "remove", "--force", scratch })
+			end
+			if ran.ok and ownerApply then
+				if chosen.kind == "main" and inMainCheckout() then
+					local pullErr = pullMain()
+					if pullErr then
+						fail(`{id}: cannot fast-forward main checkout: {pullErr}`)
+					end
+				end
+				approvewalk.afterOwnerApprove(
+					root,
+					id,
+					ownerRun,
+					os.date("!%Y-%m-%dT%H:%M:%SZ") :: string,
+					walkCtx
+				)
 			end
 			process.exit(ran.code)
 		end
@@ -7401,9 +7469,16 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 	if not onlyCheck then
 		refuseInMainCheckout("approve")
 	end
-	local item = store.get(id)
+	local foundItem = store.find(id)
+	if not foundItem then
+		failApprove(`{id}: issue not found in {top}`)
+	end
+	local item = foundItem :: store.Item
 	if item.kind ~= "issue" then
 		fail(`approve takes an issue ({id} is a {item.kind})`)
+	end
+	if not onlyCheck and item.state == "done" then
+		failApprove(`{id}: done issue cannot be approved`)
 	end
 	local where = if process.env.ZN_APPROVE_IN == top
 			and string.match(top, "/%.worktree/%.approve%-[^/]+$")
@@ -7588,15 +7663,18 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		-- f0465: refuse publishing a pre-rework approval row past a rework on origin/main
 		local rwPubBack = f0399.reworkStateFor(item, (newest :: contract.Row).when)
 		if rwPubBack.open then
-			fail(`{id}: rework W{rwPubBack.openEntry.n} ({rwPubBack.openEntry.stage}) is still open`)
+			failApprove(`{id}: rework W{rwPubBack.openEntry.n} ({rwPubBack.openEntry.stage}) is still open`)
 		end
 		if rwPubBack.since ~= nil then
-			fail(`{id}: reworked since approval (W{rwPubBack.since}). Run ./zn approve {id} again.`)
+			failApprove(`{id}: reworked since approval (W{rwPubBack.since}). Run ./zn approve {id} again.`)
 		end
 		refuseStale()
 		-- built from origin/main's file as each attempt reads it, so a row another machine appended meanwhile is kept
 		local result = published(publish.commit(".", function(_paths, read, _roots, _counter)
 			local current = read(path)
+			if ownerApply and current and not contract.parse(current) then
+				return `{id}: {path} on origin/main does not parse`
+			end
 			if landed(current) then
 				return {}
 			end
@@ -7610,7 +7688,38 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		print(`published {id} to origin/main: it counts now`)
 	end
 	if publishOnly then
+		if ownerApply then
+			local docTextPub = fs.readFile(item.doc)
+			if closing.closedDoc(docTextPub) then
+				failApprove(`{id}: closed issue cannot be approved`)
+			end
+			local partsPub, pathsPub, cErrPub = approval.collect(".", item)
+			if not partsPub then
+				failApprove(`{id}: {cErrPub or "cannot build contract"}`)
+			end
+			local dirtyPub = contractDirty(pathsPub)
+			if dirtyPub then
+				failApprove(`{id}: commit the contract first ({dirtyPub}), then ./zn approve {id}`)
+			end
+			if wantHash ~= nil then
+				local liveHashPub = contract.hash(partsPub :: contract.Parts)
+				if liveHashPub ~= wantHash then
+					failApprove(
+						`{id}: contract hash mismatch (page showed {wantHash}, live is {liveHashPub})`
+					)
+				end
+			end
+		end
 		count()
+		if ownerApply and process.env.ZN_APPROVE_IN ~= top then
+			approvewalk.afterOwnerApprove(
+				mainRoot(),
+				id,
+				ownerRun,
+				os.date("!%Y-%m-%dT%H:%M:%SZ") :: string,
+				walkCtx
+			)
+		end
 		return
 	end
 	if onlyCheck then
@@ -7641,20 +7750,24 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		print(`{id} approved {row.hash} at {row.when} by {row.who}`)
 		return
 	end
-	local front = store.readFront(item.doc)
+	local docText = fs.readFile(item.doc)
+	if closing.closedDoc(docText) then
+		failApprove(`{id}: closed issue cannot be approved`)
+	end
+	local front = store.frontOf(docText)
 	if front.design ~= "ready" then
-		fail(`{id} is not design: ready`)
+		failApprove(`{id} is not design: ready (draft)`)
 	end
 	-- f0399: a Guessed bullet is not waiting: approving is the person's ruling on every guess the hash covers
-	local pending = openlist.waiting(fs.readFile(item.doc))
+	local pending = openlist.waiting(docText)
 	if #pending > 0 then
-		fail(
+		failApprove(
 			`{id} has an unruled open-list bullet ({table.concat(pending, ", ")}): rule each under ## Open to the human, then ./zn approve {id}`
 		)
 	end
 	local unnamed = f0399.guessedGap(item)
 	if unnamed then
-		fail(unnamed)
+		failApprove(unnamed)
 	end
 	if hasOrigin() then
 		sh.run("git", { "fetch", "--quiet", "origin" })
@@ -7666,11 +7779,11 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 	end
 	local dropped = f0399.guessesKept(item, kept)
 	if dropped then
-		fail(dropped)
+		failApprove(dropped)
 	end
 	local check = `{item.dir}/check.sh`
 	if not fs.isFile(check) then
-		fail(`{id} has no check.sh`)
+		failApprove(`{id} has no check.sh`)
 	end
 	local named = sh.run("git", { "config", "--get", "user.name" })
 	local who = if named.ok then contract.who(sh.trim(named.stdout)) else ""
@@ -7678,20 +7791,26 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		fail("approve needs a git identity (git config user.name)")
 	end
 	-- f0423: an approval the walkthrough's --apply records says so in its `who`
-	local walkRun = process.env.ZN_APPROVE_RUN
+	local walkRun = ownerRun or process.env.ZN_APPROVE_RUN
 	if walkRun and walkRun ~= "" then
 		if not require("./approverun").validRun(walkRun) then
 			fail(`{id}: ZN_APPROVE_RUN is not a run id (YYYYMMDDTHHMMSSZ-xxxx)`)
 		end
 		who = `{who} (walkthrough {walkRun})`
 	end
-	local _, paths, collectErr = approval.collect(".", item)
-	if collectErr then
-		fail(`{id}: {collectErr}`)
+	local collectedParts, paths, collectErr = approval.collect(".", item)
+	if collectErr or not collectedParts then
+		failApprove(`{id}: {collectErr or "cannot build contract"}`)
 	end
 	local dirty = contractDirty(paths)
 	if dirty then
-		fail(`{id}: commit the contract first ({dirty}), then ./zn approve {id}`)
+		failApprove(`{id}: commit the contract first ({dirty}), then ./zn approve {id}`)
+	end
+	if wantHash ~= nil then
+		local liveHash = contract.hash(collectedParts :: contract.Parts)
+		if liveHash ~= wantHash then
+			failApprove(`{id}: contract hash mismatch (page showed {wantHash}, live is {liveHash})`)
+		end
 	end
 	-- c0369 review 003 F6: a run never records on a detached HEAD (a rebase in progress, an executor's restack) in
 	-- someone's worktree, whether it was placed there or acts where it was run (review 001 F1: the in-process run took
@@ -7700,7 +7819,7 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 	if hasOrigin() and where ~= "a worktree of origin/main" then
 		local branch = sh.run("git", { "symbolic-ref", "--short", "-q", "HEAD" })
 		if not branch.ok or sh.trim(branch.stdout) == "" then
-			fail(
+			failApprove(
 				`{id}: {top} is on no branch (a rebase or another operation may be in progress): nothing recorded`
 			)
 		end
@@ -7716,22 +7835,23 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 		local branch = if on.ok then sh.trim(on.stdout) else ""
 		local onName = if branch ~= "" then branch else "no branch"
 		if not topLayer or branch ~= topName then
-			fail(
+			failApprove(
 				`{id} is active in {raftId}: run ./zn approve {id} on {topName}, its top layer; the raft's worktree is on {onName}`
 			)
 		end
 		local status = sh.run("git", { "status", "--porcelain" })
 		if not status.ok or sh.trim(status.stdout) ~= "" then
-			fail(
+			failApprove(
 				`{id} is active in {raftId}: {where} has uncommitted changes; commit them, then ./zn approve {id}`
 			)
 		end
 	end
 	-- c0369 review 003 F3: origin/main's approval.md that does not parse is replaced in the command's own worktree of
-	-- origin/main (its rows cannot be read, so none is lost); anywhere else it is still refused
+	-- origin/main (its rows cannot be read, so none is lost); anywhere else (and in --owner-apply) it is still refused
 	local current = approval.file(item)
 	if
-		where == "a worktree of origin/main"
+		not ownerApply
+		and where == "a worktree of origin/main"
 		and fs.isFile(current)
 		and not contract.parse(fs.readFile(current))
 	then
@@ -7745,7 +7865,7 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 			sendbackApp.lastApprovalWhen(if fs.isFile(current) then fs.readFile(current) else nil)
 		local rwRec = f0399.reworkStateFor(item, curAppWhen)
 		if rwRec.open then
-			fail(
+			failApprove(
 				`{id}: rework W{rwRec.openEntry.n} ({rwRec.openEntry.stage}) is still open: finish the rework before approving`
 			)
 		end
@@ -7754,7 +7874,7 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 	local when = sendbackApp.afterIso(os.date("!%Y-%m-%dT%H:%M:%SZ") :: string, latestRwWhen)
 	local text, aerr = approval.append(".", item, who, when)
 	if not text then
-		fail(`{id}: {aerr}`)
+		failApprove(`{id}: {aerr}`)
 	end
 	local path = approval.file(item)
 	sh.writeReplacing(path, text :: string)
@@ -7766,6 +7886,9 @@ function cmd.approve(pos: { string }, opts: { [string]: { string } })
 	print(`approved {id} {hash} in {where}`)
 	if hasOrigin() then
 		count()
+	end
+	if ownerApply and process.env.ZN_APPROVE_IN ~= top then
+		approvewalk.afterOwnerApprove(mainRoot(), id, ownerRun, when, walkCtx)
 	end
 end
 
@@ -7934,17 +8057,9 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 			end
 		end
 	end
-	if guess ~= "none" then
-		if not (f0399.lib.has(originGuessText, guess) or f0399.lib.has(layerGuessText, guess)) then
-			fail(`{id}: guess {guess} is not in guesses.md`)
-		end
-	end
-	local layerOnlyGuess = guess ~= "none" and not f0399.lib.has(originGuessText, guess)
-
-	if wantHash ~= nil then
-		-- Verify live contract hash before stopping any active raft or publishing rework.md.
-		local listed =
-			sh.run("git", { "ls-tree", "-r", "--name-only", "origin/main", "--", itemDir :: string })
+	-- Resolve the ticket's waiting place (prep-<slug>, active raft worktree, or origin/main) when --owner-apply or --hash is used
+	local function originHashAt(dirPath: string): string?
+		local listed = sh.run("git", { "ls-tree", "-r", "--name-only", "origin/main", "--", dirPath })
 		local checkPaths: { string } = {}
 		if listed.ok then
 			for p in string.gmatch(listed.stdout .. "\n", "([^\n]*)\n") do
@@ -7957,16 +8072,119 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 			local s = sh.run("git", { "show", `origin/main:{p}` })
 			return if s.ok then s.stdout else nil
 		end
-		local liveParts = f0399.treeParts(id, itemDir :: string, checkPaths, readOrigin)
-		if not liveParts then
-			failConflict(`{id}: cannot build live contract hash on origin/main`)
+		local liveParts = f0399.treeParts(id, dirPath, checkPaths, readOrigin)
+		return if liveParts then contract.hash(liveParts :: contract.Parts) else nil
+	end
+
+	local preCheckOriginHash = originHashAt(itemDir :: string)
+	local placePath: string? = nil
+	local placeGuessText: string? = nil
+	local placeHash: string? = preCheckOriginHash
+	if ownerApply or wantHash ~= nil then
+		local places = require("./approveplace")
+		local trees = worktrees()
+		local topDir = sh.git({ "rev-parse", "--show-toplevel" })
+		local scratch = `{trees[1].path}/.worktree/.approve-{id}`
+		local mainCopy, seen = places.load(id, topDir, scratch, trees)
+		local rwEntriesPlace = f0399.readOriginRework(id, "origin/main")
+		if #rwEntriesPlace > 0 then
+			local lState: "backlog" | "unfinished" | "finished" = "backlog"
+			local fPid: string? = nil
+			if mainCopy and mainCopy.active and mainCopy.raft then
+				lState, fPid = layergit.layerReworkState(mainCopy.raft, id)
+			end
+			local function markRw(c: places.Copy?)
+				if not c then
+					return
+				end
+				local st = sendback.state(
+					rwEntriesPlace,
+					c.ready,
+					c.hash or "",
+					if c.active then lState else "backlog",
+					if c.active then fPid else nil,
+					c.approvalWhen
+				)
+				if st.since ~= nil or st.open then
+					c.reworked = true
+				end
+			end
+			markRw(mainCopy)
+			for _, w in seen do
+				markRw(w.copy)
+			end
 		end
-		local liveHash = contract.hash(liveParts :: contract.Parts)
-		if liveHash ~= wantHash then
-			failConflict(`{id}: contract hash mismatch (expected {wantHash}, live {liveHash})`)
+		local choice = places.choose(id, mainCopy, seen, false)
+		if choice then
+			local ch = choice :: places.Choice
+			if (ch.kind == "worktree" or ch.kind == "pushed") and ch.path then
+				placePath = ch.path
+			end
+		else
+			for _, w in seen do
+				if (itemState == "active" and w.copy.active) or (itemState == "backlog" and w.copy.ready) then
+					placePath = w.path
+					break
+				end
+			end
+		end
+		if placePath ~= nil then
+			local wt = placePath :: string
+			local wtItem: store.Item = {
+				id = id,
+				kind = "issue",
+				state = itemState :: store.State,
+				root = itemRoot :: string,
+				dir = itemDir :: string,
+				doc = `{itemDir}/{id}.md`,
+				slug = originFront.slug or id,
+			}
+			local wtParts, wtPaths, wtErr = approval.collect(wt, wtItem)
+			if not wtParts then
+				failConflict(`{id}: cannot build contract hash in {wt}: {wtErr or "unknown"}`)
+			end
+			local stArgs = { "-C", wt, "status", "--porcelain", "--" }
+			for _, p in wtPaths do
+				table.insert(stArgs, p)
+			end
+			local dirtyWt = sh.run("git", stArgs)
+			if not dirtyWt.ok or sh.trim(dirtyWt.stdout) ~= "" then
+				failConflict(`{id}: contract files have uncommitted changes in {wt}`)
+			end
+			placeHash = contract.hash(wtParts :: contract.Parts)
+			local wtGuessPath = `{wt}/{itemDir}/{f0399.lib.FILE}`
+			if fs.isFile(wtGuessPath) then
+				placeGuessText = fs.readFile(wtGuessPath)
+			end
+		else
+			placeGuessText = originGuessText
+		end
+	end
+
+	if guess ~= "none" then
+		if
+			not (
+				f0399.lib.has(placeGuessText, guess)
+				or f0399.lib.has(originGuessText, guess)
+				or f0399.lib.has(layerGuessText, guess)
+			)
+		then
+			fail(`{id}: guess {guess} is not in guesses.md`)
+		end
+	end
+	local layerOnlyGuess = guess ~= "none" and not f0399.lib.has(originGuessText, guess)
+
+	if wantHash ~= nil then
+		-- Verify live contract hash against the chosen place BEFORE stopping any active raft or mutating anything.
+		if not placeHash then
+			failConflict(`{id}: cannot build live contract hash`)
+		end
+		if placeHash ~= wantHash then
+			failConflict(`{id}: contract hash mismatch (expected {wantHash}, live {placeHash})`)
 		end
 	end
 	local codeRejected: string? = nil
+	local postStopOriginHash: string? = nil
 	if stage == "code" then
 		if itemState ~= "active" or raftId == "" then
 			failConflict(`{id}: code rework requires an active issue with a finished layer`)
@@ -7989,6 +8207,7 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 				)
 			end
 			cmd.stop({ raftId })
+			postStopOriginHash = originHashAt(store.dirFor("issue", "backlog", id, itemRoot :: string))
 			if layerOnlyGuess and topLayerName then
 				local slug = originFront.slug or id
 				print(
@@ -8045,10 +8264,20 @@ function cmd.rework(pos: { string }, opts: { [string]: { string } })
 				return `{id}: cannot build contract hash on origin/main`
 			end
 			local liveHash = contract.hash(parts)
-			if wantHash ~= nil and liveHash ~= wantHash then
+			local expectedOriginHash = if itemState == "active"
+				then postStopOriginHash
+				elseif placePath ~= nil then preCheckOriginHash
+				else wantHash
+			if wantHash ~= nil and expectedOriginHash ~= nil and liveHash ~= expectedOriginHash then
 				return `{id}: contract hash mismatch`
 			end
-			rejected = liveHash
+			-- Record the rejected ready contract hash from prep-<slug> when prep-<slug> held the waiting design,
+			-- so sendback.entryOpen blocks that prep-<slug> contract until edited.
+			rejected = if placePath ~= nil
+					and itemState ~= "active"
+					and wantHash ~= nil
+				then wantHash
+				else liveHash
 		end
 		local when = sendback.afterIso(os.date("!%Y-%m-%dT%H:%M:%SZ") :: string, afterWhen)
 		local newRw, n, aerr = sendback.append(existingRw, {
