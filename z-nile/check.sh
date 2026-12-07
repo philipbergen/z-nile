@@ -356,6 +356,10 @@ if ! lune run z-nile/watch-check; then
   echo "watch-check failed" >&2
   exit 1
 fi
+if ! lune run z-nile/reach-check ${base_args[@]+"${base_args[@]}"}; then
+  echo "reach-check failed" >&2
+  exit 1
+fi
 
 # The specs: each project's from its home (its runner, its .cache, its lock), so one project's never see another's.
 # Affected mode runs every spec the map lists, in whichever project it lives. Project narrowing stays on the

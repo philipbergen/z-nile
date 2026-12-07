@@ -84,6 +84,7 @@ usage: ./zn <command> ...
                                                 change them; exits 1 when anything does (read-only)
   check <id>                                    run an item's check.sh (a raft runs its own)
   check-design <id|R-id>                        lint an issue's or raft's design (checks (a)-(d))
+  go-status                                     print Go vs Luau command inventory, engine Luau line counts, per-tree spec reach counts, and naming helpers
   renumber <old|item directory> [<new>]         step an id (conflict resolution), or one copy of a duplicated id;
                                                 <new> defaults to the next free number (.trackers/next, by one)
   audit                                         check the whole tracker tree: duplicates, documents, the counter
@@ -10713,6 +10714,12 @@ end
 cmd["check-design"] = function(pos: { string })
 	require("./checkdesigncmd").run(pos)
 end
+cmd["go-status"] = function(pos: { string }, opts: { [string]: { string } })
+	if #pos > 0 or next(opts) ~= nil then
+		fail("usage: ./zn go-status")
+	end
+	stdio.write(require("./gostatus").format(require("./goreach").load(".")))
+end
 
 function cmd.work(pos: { string }, opts: { [string]: { string } })
 	local workLib = require("./work")
@@ -10960,6 +10967,7 @@ local READ_ONLY: { [string]: boolean } = {
 	trace = true,
 	guesses = true,
 	doctor = true,
+	["go-status"] = true,
 }
 if not READ_ONLY[name :: string] then
 	guardRepoRoot()

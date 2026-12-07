@@ -3,6 +3,7 @@ z-nile/.luaurc
 z-nile/check.sh
 z-nile/engine/boundcmd.luau
 z-nile/engine/reap.luau
+z-nile/go/cmd/zn/commands.go
 z-nile/go/cmd/zn/front.go
 z-nile/go/cmd/zn/init.go
 z-nile/go/cmd/zn/install.go
