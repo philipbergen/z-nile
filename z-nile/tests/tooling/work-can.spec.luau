@@ -838,9 +838,8 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 				vars.ZN_ACCOUNT = ""
 				vars.ZN_CLI = "agy"
 				vars.ZN_WORKER_PID = pid
-				-- f0459: the model is the transcript's; a /model change shows as a later finished step naming another. The
-				-- registration judges it against origin/main's table (workerlive.layersAtMain), so the two models are agy's there
-				local held = models.modelsOf(workerlive.layersAtMain() :: any, "agy")
+				-- f0459: the model is the transcript's; a /model change shows as a later finished step naming another.
+				local held = models.modelsOf(root, "agy")
 				t.expect(#held >= 2).toBe(true)
 				local was, other = held[1], held[2]
 				for k, v in agyOn(was) do
@@ -956,9 +955,35 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 	end)
 
 	it("workerlive reads the models file from origin/main", function()
-		local layers = workerlive.layersAtMain()
-		t.expect(layers ~= nil).toBe(true)
+		local fixture = require("@tests/lib/fixture")
+		local dir = `{HERE}/.cache/c0540-work-can-main`
+		process.exec("rm", { "-rf", dir })
+		fs.writeDir(dir)
+		local init = process.exec("git", { "init", "-q" }, { cwd = dir })
+		t.expect(init.ok).toBe(true)
+		fs.writeFile(`{dir}/.models.toml`, fs.readFile(`{TOP}/.models.toml`))
+		fixture.git(dir, { "add", ".models.toml" })
+		fixture.git(dir, {
+			"-c",
+			"user.name=test",
+			"-c",
+			"user.email=test@example.invalid",
+			"commit",
+			"-q",
+			"-m",
+			"seed models",
+		})
+		-- The fixture's HEAD holds the file, so an empty walk below can only be the missing origin/main, not a missing file
+		local head = process.exec("git", { "cat-file", "-e", "HEAD:.models.toml" }, { cwd = dir })
+		t.expect(head.ok).toBe(true)
+		-- Without refs/remotes/origin/main, layersAtMain(dir) returns an empty list (never reads working tree or HEAD)
+		local missing = workerlive.layersAtMain(dir)
+		t.expect(missing ~= nil and #(missing :: { any }) == 0).toBe(true)
+		fixture.git(dir, { "update-ref", "refs/remotes/origin/main", "HEAD" })
+		local layers = workerlive.layersAtMain(dir)
+		t.expect(layers ~= nil and #(layers :: { any }) > 0).toBe(true)
 		t.expect(#models.canList(layers :: any, "claude") > 0).toBe(true)
+		process.exec("rm", { "-rf", dir })
 	end)
 
 	it(

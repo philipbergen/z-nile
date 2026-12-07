@@ -209,12 +209,16 @@ function workerlive.identify(
 end
 
 -- The models walk at origin/main, or nil when it cannot be read (no remote, no file, a bad file).
-function workerlive.layersAtMain(): { any }?
+function workerlive.layersAtMain(repoDir: string?): { any }?
+	local dir = repoDir or "."
 	local ok, layers = pcall(function(): { any }
 		local models = require("./models")
 		local sh = require("../lib/sh")
-		return models.walkAt(".", function(rel: string): string?
-			local shown = sh.run("git", { "show", `origin/main:{rel}` })
+		return models.walkAt(dir, function(rel: string): string?
+			local args = if repoDir ~= nil
+				then { "-C", repoDir, "show", `origin/main:{rel}` }
+				else { "show", `origin/main:{rel}` }
+			local shown = sh.run("git", args)
 			return if shown.ok then shown.stdout else nil
 		end, function(): boolean
 			return false
@@ -371,7 +375,7 @@ export type Me = {
 -- Registers this session (idempotent) and returns its id, or nil. The binary is looked for before anything is run (ps, git).
 -- f0421 slice 3 (review-005 F2): the second value is the daemon's line when it refused the session's model, which is fixed
 -- when the session registers; the caller hands out nothing then.
-function workerlive.register(): (string?, string?)
+function workerlive.register(layersOf: (() -> { any }?)?): (string?, string?)
 	if livecall.off() or not liveemit.available() then
 		return nil, nil
 	end
@@ -384,7 +388,7 @@ function workerlive.register(): (string?, string?)
 		if me == nil then
 			return nil
 		end
-		local can, problem, session = workerlive.canFor(me.cli)
+		local can, problem, session = workerlive.canFor(me.cli, nil, layersOf)
 		if problem ~= nil then
 			say(`{problem}: this session is not registered as a worker`)
 			return nil
@@ -436,13 +440,13 @@ end
 
 -- Registers, beats the heartbeat and reads who holds what. nil: this session is not a worker, or the layer did not answer.
 -- The second value is the daemon's refusal of the session's model (register), when it gave one.
-function workerlive.join(): (Me?, string?)
+function workerlive.join(layersOf: (() -> { any }?)?): (Me?, string?)
 	local refusal: string? = nil
 	local ok, me = pcall(function(): Me?
 		local id = workerlive.assigned()
 		if id == nil then
 			local why: string?
-			id, why = workerlive.register()
+			id, why = workerlive.register(layersOf)
 			refusal = why
 		end
 		if id == nil then
@@ -512,8 +516,12 @@ function workerlive.decide(
 			say(why)
 		end
 	end
-	local joinNow: () -> (Me?, string?) = join or workerlive.join
-	local me, refused = joinNow()
+	local me: Me?, refused: string?
+	if join ~= nil then
+		me, refused = join()
+	else
+		me, refused = workerlive.join(layersOf)
+	end
 	if refused ~= nil then
 		-- f0421 slice 3 (review-005 F2): the daemon holds another model for this session: nothing is handed out
 		return { raft = "", layer = "", ticket = "", action = "none", why = refused }
