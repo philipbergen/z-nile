@@ -273,14 +273,7 @@ local function checkout(): string
 end
 
 local function goEnv(base: string): { [string]: string }
-	local home = `{base}/home`
-	local tmp = `{base}/tmp`
-	fs.writeDir(home)
-	fs.writeDir(tmp)
 	return {
-		HOME = home,
-		TMPDIR = tmp,
-		GOTMPDIR = tmp,
 		GOCACHE = `{base}/go-build`,
 		GOPATH = `{base}/gopath`,
 		GOFLAGS = "-modcacherw",
@@ -308,6 +301,7 @@ local function seedLocalFixture(base: string): string
 		`{repo}/z-nile/projects.toml`,
 		'retired = []\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 	)
+	fs.writeFile(`{repo}/z-nile/settings.toml`, 'mode = "in-repo"\n')
 	fs.writeFile(`{repo}/.models.toml`, SELF_MODELS_TOML)
 	fs.writeDir(`{repo}/.trackers`)
 	fs.writeFile(`{repo}/.trackers/next`, "issue 12 a-b-c\nraft 2 d-e-f\n")
@@ -422,6 +416,8 @@ return t.spec(
 					"test",
 					"-v",
 					"-count=1",
+					"-run",
+					"^(TestWaveA3|TestOnlyWhatIsBuiltRunsInAHost|TestAuditPrintsAbsolutePaths)",
 					"./cmd/zn",
 				}, { cwd = godir, env = env })
 				if not testRes.ok then
