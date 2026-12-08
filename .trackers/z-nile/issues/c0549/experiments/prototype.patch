@@ -1,3 +1,16 @@
+diff --git a/.agents/skills.json b/.agents/skills.json
+index fb8f4333e..2a83c48b7 100644
+--- a/.agents/skills.json
++++ b/.agents/skills.json
+@@ -6,6 +6,7 @@
+     { "path": "portal/skills" },
+     { "path": "snake/skills" },
+     { "path": "invaders/skills" },
+-    { "path": "asteroids/skills" }
++    { "path": "asteroids/skills" },
++    { "path": "artillery/skills" }
+   ]
+ }
 diff --git a/.claude/skills/artillery-arch b/.claude/skills/artillery-arch
 new file mode 120000
 index 000000000..d92556107
@@ -14,6 +27,19 @@ index 000000000..19274a5bf
 @@ -0,0 +1 @@
 +../../artillery/skills/artillery-test
 \ No newline at end of file
+diff --git a/.github/workflows/deploy.yml b/.github/workflows/deploy.yml
+index 10091e4dd..c441c7e77 100644
+--- a/.github/workflows/deploy.yml
++++ b/.github/workflows/deploy.yml
+@@ -4,7 +4,7 @@ name: deploy
+ on:
+   push:
+     branches: [main]
+-    paths-ignore: ['.trackers/pickman/**', '.trackers/z-nile/**', '.trackers/arcade/**', '.trackers/portal/**', '.trackers/snake/**', '.trackers/invaders/**', '.trackers/asteroids/**', '.trackers/next']
++    paths-ignore: ['.trackers/pickman/**', '.trackers/z-nile/**', '.trackers/arcade/**', '.trackers/portal/**', '.trackers/snake/**', '.trackers/invaders/**', '.trackers/asteroids/**', '.trackers/artillery/**', '.trackers/next']
+   pull_request:
+     types: [opened, synchronize, reopened, ready_for_review]
+   workflow_dispatch: {}
 diff --git a/.trackers/artillery/.luaurc b/.trackers/artillery/.luaurc
 new file mode 100644
 index 000000000..6aa093d8b
@@ -36,15 +62,26 @@ index 000000000..e69de29bb
 diff --git a/.trackers/artillery/rafts/active/.gitkeep b/.trackers/artillery/rafts/active/.gitkeep
 new file mode 100644
 index 000000000..e69de29bb
+diff --git a/.trackers/artillery/tributaries.toml b/.trackers/artillery/tributaries.toml
+new file mode 100644
+index 000000000..fbcf84b4e
+--- /dev/null
++++ b/.trackers/artillery/tributaries.toml
+@@ -0,0 +1,5 @@
++# f0422: the tributaries of artillery, in order. Membership is a unit's own tributary: line (a raft, or an issue in no raft); a unit with none is unsorted (open) or earlier-work (done). ./zn audit checks the names.
++
++[[tributary]]
++name = "artillery-work"
++purpose = "First-person tank duel with simultaneous turns and fog of war"
 diff --git a/AGENTS.md b/AGENTS.md
-index 26639c214..cb0fffc7d 100644
+index 5a97a3f12..e81337e65 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -1,6 +1,6 @@
  # pickman
  
--A first-person Pac-Man clone for Roblox, built with Rojo, strict Luau, and Lune for headless tests. New machine: see `SETUP.md`. The game is the `pickman` project, in `pickman/` (its `src/`, specs, Rojo projects and issues, `.trackers/pickman/`); the tooling that tracks and gates it is `z-nile/` (zz-rules skill, Projects). The arcade's projects are registered too (c0183): `arcade/` (the library every place shares), `portal/` (the experience's start place) and the games `snake/`, `invaders/` and `asteroids/`; `artillery` is registered too (c0548, its home comes in c0549), and each keeps its product decisions in `<name>/game-design.md`, and the library its design in `arcade/architecture.md`. Every project with code has the same home as `pickman/` (c0184): `check.sh`, `.luaurc`, `default.project.json`, `src/`, `tests/` and `skills/`, which the gate checks for each registered project (z-nile/README.md, A project's home).
-+A first-person Pac-Man clone for Roblox, built with Rojo, strict Luau, and Lune for headless tests. New machine: see `SETUP.md`. The game is the `pickman` project, in `pickman/` (its `src/`, specs, Rojo projects and issues, `.trackers/pickman/`); the tooling that tracks and gates it is `z-nile/` (zz-rules skill, Projects). The arcade's projects are registered too (c0183): `arcade/` (the library every place shares), `portal/` (the experience's start place) and the games `snake/`, `invaders/` and `asteroids/`; `artillery` is registered too (c0548), with its home `artillery/` (c0549); each keeps its product decisions in `<name>/game-design.md`, and the library its design in `arcade/architecture.md`. Every project with code has the same home as `pickman/` (c0184): `check.sh`, `.luaurc`, `default.project.json`, `src/`, `tests/` and `skills/`, which the gate checks for each registered project (z-nile/README.md, A project's home).
+-A first-person Pac-Man clone for Roblox, built with Rojo, strict Luau, and Lune for headless tests. New machine: see `SETUP.md`. The game is the `pickman` project, in `pickman/` (its `src/`, specs, Rojo projects and issues, `.trackers/pickman/`); the tooling that tracks and gates it is `z-nile/` (zz-rules skill, Projects). The arcade's projects are registered too (c0183): `arcade/` (the library every place shares), `portal/` (the experience's start place) and the games `snake/`, `invaders/` and `asteroids/`; each keeps its product decisions in `<name>/game-design.md`, and the library its design in `arcade/architecture.md`. Every project with code has the same home as `pickman/` (c0184): `check.sh`, `.luaurc`, `default.project.json`, `src/`, `tests/` and `skills/`, which the gate checks for each registered project (z-nile/README.md, A project's home).
++A first-person Pac-Man clone for Roblox, built with Rojo, strict Luau, and Lune for headless tests. New machine: see `SETUP.md`. The game is the `pickman` project, in `pickman/` (its `src/`, specs, Rojo projects and issues, `.trackers/pickman/`); the tooling that tracks and gates it is `z-nile/` (zz-rules skill, Projects). The arcade's projects are registered too (c0183): `arcade/` (the library every place shares), `portal/` (the experience's start place) and the games `snake/`, `invaders/` and `asteroids/`; `artillery` is registered too, with its home `artillery/` (c0549); each keeps its product decisions in `<name>/game-design.md`, and the library its design in `arcade/architecture.md`. Every project with code has the same home as `pickman/` (c0184): `check.sh`, `.luaurc`, `default.project.json`, `src/`, `tests/` and `skills/`, which the gate checks for each registered project (z-nile/README.md, A project's home).
  
  **Non-negotiable:** no code without a tracker issue, and work is done only when its `check.sh` passes. **Every change is made in a git worktree under `.worktree/` and lands by pull request** (a capture lands with `./zn land`, after a local full gate); the main checkout is never edited, except by `./zn` itself (`ready`, `stop`, `sync`, and the board refresh after every publish or `land`), which only fast-forwards it, clears ignored files from item folders that left it, and writes ignored files (`prompt.md`, `.cache/board.html`, the dispatcher's run state in `.cache/dispatch/`, who carries what in `.cache/work/`, the approval runs in `.cache/approve/`, the built live daemon in `.cache/bin/`, its Go build cache in `.cache/go-build/`, its state in `.cache/live/`, the watch net's lock, rerun request and each kick's log, ready, exit and pid files in `.cache/watch-net/`, written by `./zn watch-kick` and `./zn watch-net` from any worktree) (zz-rules skill, Worktrees and Landing a change). Start execution with `/z-code <R-id>` in a session in the main checkout: that is z-work with that raft named (`./zn work <R-id>`), which delivers it and every raft it depends on. With no raft named, run `./zn work`: the worker also designs and readies, on recorded guesses (`./zn guesses`), and nothing unapproved lands. The unattended launcher stays `./zn dispatch <id>` (zz-rules skill, Dispatch; `.models.toml` names the models). Autonomy boundaries (Tier 1 act autonomously, Tier 2 record a guess, Tier 3 hard stop / ask first) are defined in the Autonomy Matrix of `z-nile/skills/zz-rules/SKILL.md`. Before doing anything, read the skill that applies. The skills hold all the rules.
  
@@ -145,6 +182,67 @@ index 000000000..7f9a6f35a
 +    }
 +  }
 +}
+diff --git a/artillery/game-design.md b/artillery/game-design.md
+new file mode 100644
+index 000000000..f35836eb2
+--- /dev/null
++++ b/artillery/game-design.md
+@@ -0,0 +1,55 @@
++# Game design: Artillery
++
++Approved by the owner in plan mode on 2026-12-07 (c0548). It becomes `artillery/game-design.md`.
++
++**The owner's decisions**
++- First-person 3D tank duel. Lob different exploding munitions; blow away the ground holding up the other tank or shielding it.
++- Simultaneous turns: each player secretly picks **move or shoot**, then both resolve together.
++- Fog of war. The missile-cam shows what the shell sees in flight.
++- What it saw stays on your map but goes stale; the enemy tank is a ghost at its last seen spot.
++- Each shot is recorded; scrub it back and forth in slow motion while planning.
++- First playable: a bot and live 1v1.
++- The winner gets a cool new weapon to keep for later, with a dopamine hit.
++- Arsenal in the spirit of the original: regular, long range, penetrating, big-crater, MIRV and nuke.
++
++**Arsenal (numbers to be tuned in play)**
++| Round | What it does | Supply |
++|---|---|---|
++| Regular | Plain lob, small blast | Unlimited |
++| Long range | Flies much farther, smaller blast | Common drop |
++| Penetrator | Drills deep through blocks, then explodes | Common drop |
++| Cratering | Wide, deep crater; undermines a tank | Common drop |
++| MIRV | Splits at the top into several warheads | Rare drop |
++| Parachute | You trigger it in flight; it stops and sinks straight down | Rare drop |
++| Heat seeker | Steers toward a hot tank near the end of its flight | Rare drop |
++| Nuke | Enormous blast that can catch you too | Legendary drop |
++
++More round types can be added later; each is just data plus its flight and blast behaviour.
++
++**Counterplay rule (the owner's): moving always helps, at least somewhat, against every round**
++You only get it by giving up your shot that turn. How each round is dodged (proposed):
++| Round | How moving helps |
++|---|---|
++| Regular, long range, penetrator, cratering | The shot was aimed at where you were |
++| MIRV | You get clear of part of the spread |
++| Parachute | It sinks slowly enough to drive out from under, and drifts with the wind |
++| Heat seeker | It turns only so fast; a ridge between you breaks the lock |
++| Nuke | You can't outrun it all, but distance or cover cuts the damage |
++
++**Reward loop (proposed)**
++- Winning opens a supply crate: it drops in, you shoot it open, and the rarity colour flashes before the weapon is revealed.
++- A kept weapon is ammo: it sits in your armoury until you fire it, so using a nuke is a real decision.
++- You pick a small loadout from the armoury before each match.
++- The loser still gets a common round now and then, so winners don't run away with it.
++- A win streak raises the odds of a rare crate; the odds are shown on screen.
++- Bot wins give common drops only, so rare ones can't be farmed.
++- Crates are earned, never sold for Robux.
++
++**Proposed starting points (the owner may change any)**
++- Terrain is a deterministic grid of ground columns in pure Logic, so craters, falling tanks and replays are exact. Roblox parts only draw it. No caves or overhangs at first.
++- Aim by heading, elevation and power; wind is shown and changes per round.
++- A tank takes damage from blasts and falls. Last tank standing wins; if both die in one round, it's a draw.
++- Tanks drive while shells are in the air. The mover picks the route while planning; the shooter's only in-flight control is a trigger such as the parachute.
++- A planning timer; doing nothing means holding position.
++- A recording stores only what your shell saw, so a replay never leaks more fog. The server never sends hidden state to a client.
++- Every action has a keyboard, gamepad and touch control.
 diff --git a/artillery/selene.toml b/artillery/selene.toml
 new file mode 100644
 index 000000000..b2ca20549
@@ -429,15 +527,15 @@ index 000000000..130b22c50
 +--   lune run tests/run [-- <spec files relative to artillery/>]
 +return require("../../z-nile/tests/run")
 diff --git a/z-nile/README.md b/z-nile/README.md
-index b34537acd..99ce57948 100644
+index eb18c4789..dcb127286 100644
 --- a/z-nile/README.md
 +++ b/z-nile/README.md
 @@ -22,7 +22,7 @@ flowchart LR
  
  z-nile takes a one-line idea to a merged, tested pull request. A person decides the idea and approves; AI workers carry everything in between. A ticket moves through seven stages: idea, design, bundle, code, review, approval, landed. Open README.html for the illustrated guide: intention, mechanics and how to use it.
  
--z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. `artillery` is registered too (c0548) but has no home yet (c0549 scaffolds it). z-nile belongs to no game.
-+z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. `artillery` is registered too (c0548), a game with its own home (c0549). z-nile belongs to no game.
+-z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. z-nile belongs to no game.
++z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. `artillery` is registered too, a game with its own home `artillery/` (c0549). z-nile belongs to no game.
  
  ## Intent
  z-nile exists so that people spend their time on ideas and designs, and agents carry everything after that to merge. This section is the intent, set by the user (2026-11-07, c0264); what of it is built is labelled sub-section by sub-section in How it should work.
@@ -478,21 +576,50 @@ index 2ca00e125..5d293f898 100644
  }
  
  local SHARED_ROOT: { [string]: boolean } = {
+diff --git a/z-nile/projects.toml b/z-nile/projects.toml
+index 71ee27d83..e8eec353c 100644
+--- a/z-nile/projects.toml
++++ b/z-nile/projects.toml
+@@ -45,3 +45,7 @@ root = ".trackers/invaders"
+ [[project]]
+ name = "asteroids"
+ root = ".trackers/asteroids"
++
++[[project]]
++name = "artillery"
++root = ".trackers/artillery"
 diff --git a/z-nile/skills/zz-rules/SKILL.md b/z-nile/skills/zz-rules/SKILL.md
-index f75143970..7ba3dd499 100644
+index 2b20145ee..1ed1442f9 100644
 --- a/z-nile/skills/zz-rules/SKILL.md
 +++ b/z-nile/skills/zz-rules/SKILL.md
 @@ -5,7 +5,7 @@ description: Rules and CLI for the local issue/raft tracker (IDs, types, lifecyc
  
  # Tracker
  
--All work is tracked in project roots, which are committed. `z-nile/projects.toml` lists the projects, each with the root that holds its issues and rafts: pickman's is `.trackers/pickman/` and z-nile's, the tooling's, is `.trackers/z-nile/`. The arcade's projects keep theirs the same way, `.trackers/<name>/` with the home `<name>/` (c0183: `arcade`, `portal`, `snake`, `invaders`, `asteroids`; c0548: `artillery` is registered, its home comes in c0549). A directory it does not list is not a project. Each project also has a home, the folder that holds its root and in which its `check.sh` files and specs run: `pickman/` for pickman (its `src/`, `tests/`, `scripts/` and Rojo projects are there) and `z-nile/` for z-nile (the engine, the gate, and the tooling's specs and harness in `z-nile/tests/`); the repository root belongs to no project (c0120). `./zn check` runs a pickman item's `check.sh` from `pickman/` and a z-nile item's from `z-nile/`, so the paths it names are its project's, and `./zn find` and `members` print paths from the folder you run them in. The folder you run `./zn` in also gives the project (`pickman/` gives pickman, `z-nile/` z-nile; `--project` overrides it). `tracker/` is a retired root (c0120): it holds only the old counter's tombstone, and `./zn audit` and the gate fail if anything else appears there. One counter numbers every project, so a bare id is unique across the repository, and every command that takes an id (`find`, `members`, `status`, `capture`, …) searches every root. The engine, its templates (`z-nile/templates/`), the counter and the compaction map live in `z-nile/` and belong to no project. The command is `./zn` at the repository root (`scripts/tracker.sh` forwards to it until every raft whose sequestered `check.sh` names that path is done). The only way to change tracker state is `./zn`. Don't move tracker directories by hand. Inside a raft, commit with `./zn commit`; capture, prep and doc-only worktrees, which have no active raft, use plain `git add` and `git commit` (see Landing a change). Every change is made in a worktree (see Worktrees).
-+All work is tracked in project roots, which are committed. `z-nile/projects.toml` lists the projects, each with the root that holds its issues and rafts: pickman's is `.trackers/pickman/` and z-nile's, the tooling's, is `.trackers/z-nile/`. The arcade's projects keep theirs the same way, `.trackers/<name>/` with the home `<name>/` (c0183: `arcade`, `portal`, `snake`, `invaders`, `asteroids`; c0548 and c0549: `artillery`). A directory it does not list is not a project. Each project also has a home, the folder that holds its root and in which its `check.sh` files and specs run: `pickman/` for pickman (its `src/`, `tests/`, `scripts/` and Rojo projects are there) and `z-nile/` for z-nile (the engine, the gate, and the tooling's specs and harness in `z-nile/tests/`); the repository root belongs to no project (c0120). `./zn check` runs a pickman item's `check.sh` from `pickman/` and a z-nile item's from `z-nile/`, so the paths it names are its project's, and `./zn find` and `members` print paths from the folder you run them in. The folder you run `./zn` in also gives the project (`pickman/` gives pickman, `z-nile/` z-nile; `--project` overrides it). `tracker/` is a retired root (c0120): it holds only the old counter's tombstone, and `./zn audit` and the gate fail if anything else appears there. One counter numbers every project, so a bare id is unique across the repository, and every command that takes an id (`find`, `members`, `status`, `capture`, …) searches every root. The engine, its templates (`z-nile/templates/`), the counter and the compaction map live in `z-nile/` and belong to no project. The command is `./zn` at the repository root (`scripts/tracker.sh` forwards to it until every raft whose sequestered `check.sh` names that path is done). The only way to change tracker state is `./zn`. Don't move tracker directories by hand. Inside a raft, commit with `./zn commit`; capture, prep and doc-only worktrees, which have no active raft, use plain `git add` and `git commit` (see Landing a change). Every change is made in a worktree (see Worktrees).
+-All work is tracked in project roots, which are committed. `z-nile/projects.toml` lists the projects, each with the root that holds its issues and rafts: pickman's is `.trackers/pickman/` and z-nile's, the tooling's, is `.trackers/z-nile/`. The arcade's projects keep theirs the same way, `.trackers/<name>/` with the home `<name>/` (c0183: `arcade`, `portal`, `snake`, `invaders`, `asteroids`). A directory it does not list is not a project. Each project also has a home, the folder that holds its root and in which its `check.sh` files and specs run: `pickman/` for pickman (its `src/`, `tests/`, `scripts/` and Rojo projects are there) and `z-nile/` for z-nile (the engine, the gate, and the tooling's specs and harness in `z-nile/tests/`); the repository root belongs to no project (c0120). `./zn check` runs a pickman item's `check.sh` from `pickman/` and a z-nile item's from `z-nile/`, so the paths it names are its project's, and `./zn find` and `members` print paths from the folder you run them in. The folder you run `./zn` in also gives the project (`pickman/` gives pickman, `z-nile/` z-nile; `--project` overrides it). `tracker/` is a retired root (c0120): it holds only the old counter's tombstone, and `./zn audit` and the gate fail if anything else appears there. One counter numbers every project, so a bare id is unique across the repository, and every command that takes an id (`find`, `members`, `status`, `capture`, …) searches every root. The engine, its templates (`z-nile/templates/`), the counter and the compaction map live in `z-nile/` and belong to no project. The command is `./zn` at the repository root (`scripts/tracker.sh` forwards to it until every raft whose sequestered `check.sh` names that path is done). The only way to change tracker state is `./zn`. Don't move tracker directories by hand. Inside a raft, commit with `./zn commit`; capture, prep and doc-only worktrees, which have no active raft, use plain `git add` and `git commit` (see Landing a change). Every change is made in a worktree (see Worktrees).
++All work is tracked in project roots, which are committed. `z-nile/projects.toml` lists the projects, each with the root that holds its issues and rafts: pickman's is `.trackers/pickman/` and z-nile's, the tooling's, is `.trackers/z-nile/`. The arcade's projects keep theirs the same way, `.trackers/<name>/` with the home `<name>/` (c0183: `arcade`, `portal`, `snake`, `invaders`, `asteroids`; c0549: `artillery`). A directory it does not list is not a project. Each project also has a home, the folder that holds its root and in which its `check.sh` files and specs run: `pickman/` for pickman (its `src/`, `tests/`, `scripts/` and Rojo projects are there) and `z-nile/` for z-nile (the engine, the gate, and the tooling's specs and harness in `z-nile/tests/`); the repository root belongs to no project (c0120). `./zn check` runs a pickman item's `check.sh` from `pickman/` and a z-nile item's from `z-nile/`, so the paths it names are its project's, and `./zn find` and `members` print paths from the folder you run them in. The folder you run `./zn` in also gives the project (`pickman/` gives pickman, `z-nile/` z-nile; `--project` overrides it). `tracker/` is a retired root (c0120): it holds only the old counter's tombstone, and `./zn audit` and the gate fail if anything else appears there. One counter numbers every project, so a bare id is unique across the repository, and every command that takes an id (`find`, `members`, `status`, `capture`, …) searches every root. The engine, its templates (`z-nile/templates/`), the counter and the compaction map live in `z-nile/` and belong to no project. The command is `./zn` at the repository root (`scripts/tracker.sh` forwards to it until every raft whose sequestered `check.sh` names that path is done). The only way to change tracker state is `./zn`. Don't move tracker directories by hand. Inside a raft, commit with `./zn commit`; capture, prep and doc-only worktrees, which have no active raft, use plain `git add` and `git commit` (see Landing a change). Every change is made in a worktree (see Worktrees).
  
  ## Items
  | kind | ID | example |
+@@ -56,7 +56,7 @@ Every change is made in its own git worktree under `<repo>/.worktree/` and lands
+    - `./zn ready` and `stop`, which publish to `origin/main`, fast-forward it there; `ready` writes the ignored `<root>/rafts/active/<R-id>/prompt.md` beside the raft and `stop` removes it;
+    - `./zn dispatch` (Dispatch, below), which runs every step in a worktree of its own and writes only the ignored run state in `.cache/dispatch/`;
+    - `./zn approve` in its walkthrough forms (a scope, `--walk`, `--queue`, `--apply`; `--ruling` writes one file in the run), which write only the ignored run folder `.cache/approve/<run>/` and publish an approval from a scratch worktree like the single-ticket form;
+-   - the read-only tracker commands `list`, `audit`, `find`, `members`, `busy`, `metrics`, `workstreams`, `doctor`, `go-status`, `status` (without a target status), `prompt <R-id>` (it reads a readied raft's prompt and writes nothing), `lessons`, `raft-plan` (without `--apply`), `skills --check` and `capture <id>` (they only read), `who <id>` (it reads the history and writes nothing), `work`, `work next` and `work status` (they print the next action or who holds a raft; next and status fetch origin and write nothing else), and the worktree commands `worktree` and `worktree-prune`. (`./zn check` runs an item's checks and, for a raft, the full gate, so it runs in a worktree.)
++   - the read-only tracker commands `list`, `audit`, `find`, `members`, `busy`, `metrics`, `workstreams`, `doctor`, `status` (without a target status), `prompt <R-id>` (it reads a readied raft's prompt and writes nothing), `lessons`, `raft-plan` (without `--apply`), `skills --check` and `capture <id>` (they only read), `who <id>` (it reads the history and writes nothing), `work`, `work next` and `work status` (they print the next action or who holds a raft; next and status fetch origin and write nothing else), and the worktree commands `worktree` and `worktree-prune`. (`./zn check` runs an item's checks and, for a raft, the full gate, so it runs in a worktree.)
+    The tracker enforces part of this: `new`, `renumber`, `migrate`, `start`, `salvage`, `status <id> <to>`, `fold`, `unfold`, `recombine`, `release`, `raft-plan --apply`, `compact`, `remap` and `skills` (without `--check`) refuse to run in the main checkout of a repo that has an `origin`, and so does `restack` in every form (d0434); `ready` and `stop` refuse to run anywhere else.
+ 2. **Every change starts with a worktree**: `cd "$(./zn worktree <target>)"`.
+ 
+@@ -181,7 +181,6 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
+ - `./zn audit`
+ - `./zn skills [--check]`
+ - `./zn doctor [--parity] [--models]`
+-- `./zn go-status` (read-only: lists every command as Go or Luau, remaining Engine Luau lines, per-tree spec reach counts, and helpers naming Engine Luau)
+ - `./zn raft-plan [--apply]`, `./zn fold <R-id> <issue>...`, `./zn unfold <R-id> <issue>...`, `./zn recombine <keeper> <other> [<issue>...]`, `./zn release <R-id> [--force]`
+ - `./zn compact [--force]`
+ - `./zn remap`
 diff --git a/z-nile/tests/acceptance/c0114/registry.spec.luau b/z-nile/tests/acceptance/c0114/registry.spec.luau
-index b93529286..0c6f9610c 100644
+index b93529286..971f875e5 100644
 --- a/z-nile/tests/acceptance/c0114/registry.spec.luau
 +++ b/z-nile/tests/acceptance/c0114/registry.spec.luau
 @@ -15,6 +15,9 @@ local function refused(text: string, needle: string)
@@ -512,7 +639,7 @@ index b93529286..0c6f9610c 100644
 -			for _, p in r.projects do
 -				t.expect(table.find(r.retired, `{p.name}/.tracker`) ~= nil).toBe(true)
 +			-- c0549 override: only the projects c0489 moved had a <name>/.tracker to retire; one registered after it
-+			-- (artillery, c0548) never had one, so the rule is that frozen list, and every retired one is a project
++			-- (artillery, c0549) never had one, so the rule is that frozen list, and every retired one is a project
 +			for _, name in MOVED_BY_C0489 do
 +				t.expect(projects.named(r, name) ~= nil).toBe(true)
 +				t.expect(table.find(r.retired, `{name}/.tracker`) ~= nil).toBe(true)
@@ -526,7 +653,7 @@ index b93529286..0c6f9610c 100644
  			t.expect(projects.roots(r)).toEqual(rootsInOrder)
  		end
 diff --git a/z-nile/tests/acceptance/c0120/old-roots.spec.luau b/z-nile/tests/acceptance/c0120/old-roots.spec.luau
-index 13c034210..50aa8a2f7 100644
+index 13c034210..4bff8ef63 100644
 --- a/z-nile/tests/acceptance/c0120/old-roots.spec.luau
 +++ b/z-nile/tests/acceptance/c0120/old-roots.spec.luau
 @@ -64,8 +64,10 @@ return t.spec("c0120 the old places stay empty", function(it)
@@ -536,14 +663,14 @@ index 13c034210..50aa8a2f7 100644
 -			for _, p in reg.projects do
 -				t.expect(table.find(reg.retired, `{p.name}/.tracker`) ~= nil).toBe(true)
 +			-- c0549 override: only the projects c0489 moved had a <name>/.tracker to retire (artillery, registered
-+			-- by c0548, never had one)
++			-- by c0549, never had one)
 +			for _, name in { "pickman", "z-nile", "arcade", "portal", "snake", "invaders", "asteroids" } do
 +				t.expect(table.find(reg.retired, `{name}/.tracker`) ~= nil).toBe(true)
  			end
  			t.expect(codes(audit.leftovers(TOP, audit.scan(TOP), reg))).toEqual({})
  			local r = process.exec("git", { "ls-files", "--", "tracker" }, { cwd = TOP })
 diff --git a/z-nile/tests/lib/speccache.luau b/z-nile/tests/lib/speccache.luau
-index 3cb33f7db..e5266a0d8 100644
+index f796a2b99..afe40deac 100644
 --- a/z-nile/tests/lib/speccache.luau
 +++ b/z-nile/tests/lib/speccache.luau
 @@ -80,6 +80,7 @@ local DEFAULT_CROSS_HOMES: { string } = {

@@ -7,7 +7,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 TOP="${1:-$(git -C "$HERE" rev-parse --show-toplevel)}"
 cd "$TOP"
-[[ -f artillery/game-design.md ]] || { echo "E1: artillery/game-design.md is missing: apply c0548 first" >&2; exit 1; }
+[[ -f artillery/game-design.md ]] || { echo "E1: artillery/game-design.md is missing: do Implementation step 1 (registration) first" >&2; exit 1; }
 [[ ! -e artillery/check.sh ]] || { echo "E1: artillery/ already has a home" >&2; exit 1; }
 
 # the home's plain files, renamed (no asteroids word is left in any of them)
