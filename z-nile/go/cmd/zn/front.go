@@ -13,6 +13,7 @@ import (
 
 	"znile/internal/host"
 	"znile/internal/lunepin"
+	"znile/internal/projects"
 )
 
 // The front door's wiring for a host with a tracker (f0428 step 4): the resolver and the preparation are in
@@ -243,6 +244,60 @@ func enterTracker(d deps, tr *host.Tracker, dir string, env []string) ([]string,
 	}
 	set := gitPins(tr.HooksDir())
 	if !host.Prompts { // no terminal: no login prompt (runChild decides again, the same way, for the engine it starts)
+		for k, v := range noPrompts() {
+			set[k] = v
+		}
+	}
+	for k, v := range map[string]string{"ZN_TOP": tr.Work, "ZN_CWD": projectFor(homes, cwd, tr.Work), "ZN_LIVE": "off",
+		"ZN_ABSOLUTE_PATHS": "1", "ZN_FRONT_DOOR": "1"} {
+		set[k] = v
+	}
+	return withEnv(env, set), nil
+}
+
+// cleanHostPath sanitizes PATH via host.CleanPath (defaulting to /usr/bin:/bin when empty) without prepending Lune.
+func cleanHostPath(env []string, roots ...string) []string {
+	out := make([]string, 0, len(env)+1)
+	cleaned := ""
+	for _, e := range env {
+		if v, ok := strings.CutPrefix(e, "PATH="); ok {
+			cleaned = host.CleanPath(v, roots...)
+			continue
+		}
+		out = append(out, e)
+	}
+	if cleaned == "" {
+		cleaned = "/usr/bin:/bin"
+	}
+	return append(out, "PATH="+cleaned)
+}
+
+// enterTrackerNative prepares the tracker's worktree and constructs the sanitized environment for native Go query commands.
+func enterTrackerNative(d deps, tr *host.Tracker, dir string, env []string) ([]string, error) {
+	steps, err := tr.Prepare(dir)
+	for _, s := range steps {
+		fmt.Fprintln(d.stderr, "zn: "+s)
+	}
+	if err != nil {
+		return nil, err
+	}
+	env = cleanHostPath(engineEnv(env), tr.Host)
+	reg, err := projects.Load(tr.Work)
+	if err != nil {
+		return nil, fmt.Errorf("the tracker's registry %s cannot be read: %s. Fix it in the tracker's main (commit and push), then run the command again", filepath.Join(tr.Work, "z-nile", "projects.toml"), host.TerminalSafe(err.Error()))
+	}
+	homes := make([]string, 0, len(reg.Projects))
+	for _, p := range reg.Projects {
+		homes = append(homes, p.Home)
+	}
+	cwd := tr.Host
+	if d.cwd != nil {
+		if c, err := d.cwd(); err == nil {
+			cwd = c
+		}
+	}
+	set := gitPins(tr.HooksDir())
+	if !host.Prompts {
 		for k, v := range noPrompts() {
 			set[k] = v
 		}

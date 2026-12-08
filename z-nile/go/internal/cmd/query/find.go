@@ -1,0 +1,47 @@
+package query
+
+import (
+	"context"
+	"fmt"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/store"
+)
+
+// RunFind prints the caller-relative (or absolute) directory path of the requested tracker item.
+func RunFind(_ context.Context, pos []string, opts Options) error {
+	opts = opts.normalized()
+	if len(pos) == 0 {
+		return cliFail("usage: find <id>")
+	}
+	tracker, err := store.OpenTracker(opts.Dir)
+	if err != nil {
+		return engineErr(err)
+	}
+	item, err := tracker.Get(pos[0])
+	if err != nil {
+		return engineErr(err)
+	}
+	fmt.Fprintln(opts.Stdout, cli.CallerPath(opts.Dir, opts.Env, item.Dir))
+	return nil
+}
+
+// RunMembers prints the caller-relative (or absolute) directory path of every issue belonging to raft pos[0].
+func RunMembers(_ context.Context, pos []string, opts Options) error {
+	opts = opts.normalized()
+	if len(pos) == 0 {
+		return cliFail("usage: members <R-id>")
+	}
+	tracker, err := store.OpenTracker(opts.Dir)
+	if err != nil {
+		return engineErr(err)
+	}
+	members, err := tracker.Members(pos[0])
+	if err != nil {
+		return engineErr(err)
+	}
+	for _, m := range members {
+		fmt.Fprintln(opts.Stdout, cli.CallerPath(opts.Dir, opts.Env, m.Dir))
+	}
+	return nil
+}
