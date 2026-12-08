@@ -1,0 +1,40 @@
+.trackers/z-nile/issues/active/c0520/acceptance/frontmatter-store.spec.luau
+	z-nile/go/internal/frontmatter and z-nile/go/internal/store pass unit tests and black-box round-trip, malformed-input, and tracker lookup parity checks
+.trackers/z-nile/issues/active/c0520/acceptance/gitx-publish.spec.luau
+	z-nile/go/internal/gitx and z-nile/go/internal/publish pass unit tests and black-box plumbing, worktree, allowed-path guard, and CAS push/retry checks
+.trackers/z-nile/issues/active/c0520/acceptance/go-hygiene.spec.luau
+	z-nile/go foundation packages pass gofmt, go vet, stdlib-only/no-CGO, exported-doc-comment, and live-store non-regression checks
+.trackers/z-nile/issues/active/c0520/acceptance/proc-fsx.spec.luau
+	z-nile/go/internal/proc and z-nile/go/internal/fsx pass unit tests and black-box timeout, starter-exit, timing, flock, symlink-safe replace, and SHA-256 checks
+.trackers/z-nile/issues/active/c0520/acceptance/projects.spec.luau
+	z-nile/go/internal/projects passes its own unit tests and black-box parity suite against z-nile/engine/projects.luau and live z-nile/projects.toml
+z-nile/tests/tooling/live-autostart.spec.luau
+	a daemon started inside ./zn run --time 5 outlives it, is no leak, and exits by itself when idle
+	ten clients writing at once with no daemon end with one daemon and ten replies
+	with no binary and no Go every op exits 3 naming SETUP.md, in well under a second
+	an older Go exits 3 naming the version, and a missing ZN_LIVE_BIN exits 3
+	a built binary keeps working when Go is gone and a source is newer
+	a missing binary is built on the first op, and rebuilt only when a Go source is newer
+	a failed rebuild is tried once per source change, says one line, and keeps the existing binary
+	out=$(./zn live register ...) returns at once: the daemon holds none of the caller's pipes
+z-nile/tests/tooling/live-cli.spec.luau
+	AC14: two claims of one unit started together, 20 times, give one exit 0 and one exit 1 naming the winner
+	AC15: a wait started before another worker's release exits 0 printing that release's seq; with nothing it exits 75
+	AC16: a killed worker's claim is released (lost) and removed, and another worker takes the unit
+	AC17: the first write op starts a daemon, a read op with none exits 3 and starts none, status names the daemon
+	AC18: an op from a second worktree of the fixture repository answers from the same daemon
+	F8: run from another repository or from /, ./zn live serves its own checkout's state, never the caller's
+	F5: a worktree whose .git file holds a relative gitdir leads to its main checkout, from / and from inside
+z-nile/tests/tooling/livecall.spec.luau
+	with no binary every function answers unavailable at once
+	a binary that exits 3, prints junk, prints JSON, or dies mid-call gives a result and no error
+	the real binary with a stopped daemon: the call ends unavailable within its budget
+	under the check fence a tracker command reaches no default state directory: no daemon, no directory
+	a poke reason is cleaned and cut to 500 bytes at a character boundary
+	an exit 1 with no JSON line is not a refusal: it is unavailable
+	an agent's markers do not stop the start of a daemon; ZN_LIVE_NO_START=1, set by a person or a wrapper, does
+	emit and poke pass sorted flags and leave empty fields out
+	with the real daemon: run, snapshot and poke answer, and the binary is found by ZN_LIVE_BIN
+	an exit code nobody defined is answered as unavailable, and a descendant holding stdout cannot block
+	a binary that cannot be started, or is a folder, still gives a result
+	emit rounds numbers to integers and ignores a field that is not an event field, saying so
