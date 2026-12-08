@@ -15,6 +15,11 @@ z-nile/go/cmd/zn/tty_linux.go
 z-nile/go/cmd/znlive/main.go
 z-nile/go/cmd/znpack/main.go
 z-nile/go/go.mod
+z-nile/go/internal/cmd/gatequeue/gatequeue.go
+z-nile/go/internal/cmd/reap/cmd.go
+z-nile/go/internal/cmd/reap/reap.go
+z-nile/go/internal/cmd/run/measure.go
+z-nile/go/internal/cmd/run/run.go
 z-nile/go/internal/frontmatter/frontmatter.go
 z-nile/go/internal/fsx/fsx.go
 z-nile/go/internal/fxtree/clone_darwin.go
