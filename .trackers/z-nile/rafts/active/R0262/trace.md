@@ -1,6 +1,6 @@
 # Trace: R0262
 
-Commit: c6433c658cb6cb92ec5a5d9cb7f5a21c7e0219c6
+Commit: af6b57adee424907edaaed69bc03c95a51891558
 
 ## Claims
 
@@ -37,6 +37,7 @@ Commit: c6433c658cb6cb92ec5a5d9cb7f5a21c7e0219c6
 - `SETUP.md`: c0476:P3, c0476:S4, c0476:AC4
 - `z-nile/README.md`: c0476:P3, c0476:S4, c0476:AC4
 - `z-nile/tests/tooling/skill-renames.spec.luau` (`the board shows the stage names, and AGENTS.md names the new skills`): c0476:P1, c0476:S1, c0476:AC5
+- `z-nile/tests/tooling/root-project.spec.luau` (`f0490 root catch-all project unit & contract invariants`): c0476:P2, c0476:S2, c0476:AC2
 - `z-nile/tests/acceptance/c0111/skill-docs.spec.luau` (`the tracker, ready-raft and metrics skills, AGENTS.md and the prompt template know lessons`): c0476:P1, c0476:S1, c0476:AC5
 - `z-nile/tests/acceptance/c0115/docs.spec.luau` (`AGENTS.md lists every skill by its real path and starts execution with /z-code; SETUP.md too`): c0476:P1, c0476:S1, c0476:AC5
 - `z-nile/tests/acceptance/c0116/docs.spec.luau` (`zz-review, zz-stats, z-ready, the README, AGENTS.md and the usage move with it`): c0476:P1, c0476:S1, c0476:AC5
