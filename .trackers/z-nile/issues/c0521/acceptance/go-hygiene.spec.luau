@@ -24,7 +24,6 @@ local function goEnv(base: string): { [string]: string }
 	fs.writeDir(tmp)
 	return {
 		HOME = home,
-		TMPDIR = tmp,
 		GOTMPDIR = tmp,
 		GOCACHE = `{base}/go-build`,
 		GOPATH = `{base}/gopath`,
