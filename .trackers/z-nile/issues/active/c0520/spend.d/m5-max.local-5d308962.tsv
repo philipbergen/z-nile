@@ -1,0 +1,34 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-08 04:26	1 spec	0	0	test			7.924	31.760		7.924	tokens,ai
+2026-12-08 04:28	c0520: implement internal/projects, frontmatter, fsx, and store tracker	2262	0	build							tokens,wall,cpu,ai
+2026-12-08 04:30	c0520: implement internal/proc bounded runner, timing, and flock	712	0	build							tokens,wall,cpu,ai
+2026-12-08 04:36	c0520: implement internal/gitx, internal/publish, and live watch entries	2182	0	build							tokens,wall,cpu,ai
+2026-12-08 04:43	1 spec	0	0	test			5.958	15.130		5.958	tokens,ai
+2026-12-08 04:47	1 spec	0	0	test			5.347	16.170		5.347	tokens,ai
+2026-12-08 04:48	1 spec	0	0	test			8.251	15.870		8.251	tokens,ai
+2026-12-08 04:48	1 spec	0	0	test			4.720	13.110		4.720	tokens,ai
+2026-12-08 04:48	1 spec	0	0	test			11.278	35.050		11.278	tokens,ai
+2026-12-08 05:03	1 spec	0	0	test			14.617	17.880		14.617	tokens,ai
+2026-12-08 05:04	3 runs	0	0	other			7.518	6.530			tokens,ai
+2026-12-08 05:04	c0520: separate git stdout from stderr in gitx/publish tests and rename writeFile helper	14	10	build							tokens,wall,cpu,ai
+2026-12-08 05:24	1 spec	0	0	test			5.491	14.610		5.491	tokens,ai
+2026-12-08 05:24	1 spec	0	0	test			5.495	17.020		5.495	tokens,ai
+2026-12-08 05:24	1 spec	0	0	test			8.511	16.230		8.511	tokens,ai
+2026-12-08 05:25	1 spec	0	0	test			35.469	23.260		35.469	tokens,ai
+2026-12-08 05:25	1 spec	0	0	test			12.604	37.170		12.604	tokens,ai
+2026-12-08 05:28	affected	0	0	test			95.499	697.490		95.499	tokens,ai
+2026-12-08 05:31	1 spec	0	0	test			12.388	36.160		12.388	tokens,ai
+2026-12-08 05:31	11 runs	0	0	other			11.795	9.880			tokens,ai
+2026-12-08 05:32	1 spec	0	0	test			5.076	14.370		5.076	tokens,ai
+2026-12-08 05:32	1 spec	0	0	test			5.285	16.160		5.285	tokens,ai
+2026-12-08 05:33	1 spec	0	0	test			8.540	15.520		8.540	tokens,ai
+2026-12-08 05:33	1 spec	0	0	test			24.995	19.600		24.995	tokens,ai
+2026-12-08 05:33	1 spec	0	0	test			11.179	34.810		11.179	tokens,ai
+2026-12-08 05:34	static	0	0	test			68.339	673.600		68.339	tokens,ai
+2026-12-08 05:34	1 spec	0	0	test			1.629	1.200		1.629	tokens,ai
+2026-12-08 05:34	1 spec	0	0	test			1.829	1.330		1.829	tokens,ai
+2026-12-08 05:35	1 spec	0	0	test			1.633	1.200		1.633	tokens,ai
+2026-12-08 05:35	1 spec	0	0	test			4.270	2.960		4.270	tokens,ai
+2026-12-08 05:35	1 spec	0	0	test			12.416	2.180		12.416	tokens,ai
+2026-12-08 05:35	8 specs	0	0	test			31.287	107.460		31.287	tokens,ai
+2026-12-08 05:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

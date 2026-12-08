@@ -1,0 +1,350 @@
+package publish
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"znile/internal/gitx"
+	"znile/internal/projects"
+)
+
+// Options configures origin/main CAS publishing and optional broker routing.
+type Options struct {
+	Remote        string
+	Branch        string
+	MaxTries      int
+	RetryDelay    time.Duration
+	AuthorName    string
+	AuthorEmail   string
+	Guard         GuardOptions
+	BrokerDir     string
+	BrokerToken   string
+	BrokerTimeout time.Duration
+	BeforePush    func(attempt int, baseSHA, candidateSHA string)
+}
+
+// Result reports the committed SHA, subject line, and attempt count of a Commit call.
+type Result struct {
+	SHA      string
+	Subject  string
+	Attempts int
+}
+
+type brokerRequest struct {
+	Token string `json:"token"`
+	SHA   string `json:"sha"`
+	Base  string `json:"base"`
+}
+
+type brokerResponse struct {
+	OK      bool   `json:"ok"`
+	Message string `json:"message"`
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+func randomHex16() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b[:]), nil
+}
+
+func brokerPush(ctx context.Context, dir, token, sha, base string, timeout time.Duration) (bool, string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return false, "", fmt.Errorf("create broker dir %s: %w", dir, err)
+	}
+	id, err := randomHex16()
+	if err != nil {
+		return false, "", fmt.Errorf("generate broker request id: %w", err)
+	}
+	stem := filepath.Join(dir, id)
+	payload, err := json.Marshal(brokerRequest{Token: token, SHA: sha, Base: base})
+	if err != nil {
+		return false, "", fmt.Errorf("marshal broker request: %w", err)
+	}
+	if err := os.WriteFile(stem+".tmp", payload, 0o600); err != nil {
+		return false, "", fmt.Errorf("write broker request: %w", err)
+	}
+	if err := os.Rename(stem+".tmp", stem+".req"); err != nil {
+		_ = os.Remove(stem + ".tmp")
+		return false, "", fmt.Errorf("publish broker request: %w", err)
+	}
+
+	resPath := stem + ".res"
+	deadline := time.NewTimer(timeout)
+	defer deadline.Stop()
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		if data, rerr := os.ReadFile(resPath); rerr == nil {
+			_ = os.Remove(resPath)
+			var resp brokerResponse
+			if jerr := json.Unmarshal(data, &resp); jerr != nil {
+				return false, "the broker's answer does not parse", nil
+			}
+			return resp.OK, resp.Message, nil
+		}
+		select {
+		case <-ctx.Done():
+			return false, "", ctx.Err()
+		case <-deadline.C:
+			return false, fmt.Sprintf("no answer from the dispatcher's publish broker in %v", timeout), nil
+		case <-ticker.C:
+		}
+	}
+}
+
+func parseModeAndPath(rec string) (mode, path string, ok bool) {
+	tab := strings.IndexByte(rec, '\t')
+	if tab <= 0 || tab == len(rec)-1 {
+		return "", "", false
+	}
+	meta := rec[:tab]
+	sp := strings.IndexByte(meta, ' ')
+	if sp <= 0 {
+		return "", "", false
+	}
+	return meta[:sp], rec[tab+1:], true
+}
+
+func firstLine(s string) string {
+	if nl := strings.IndexByte(s, '\n'); nl >= 0 {
+		return s[:nl]
+	}
+	return s
+}
+
+// Commit runs the origin/main CAS fetch-build-validate-mktree-push loop for tracker-only commits.
+func Commit(ctx context.Context, cwd string, build BuildFunc, message func() string, opts Options) (Result, error) {
+	if build == nil {
+		return Result{}, errors.New("publish: build callback is nil")
+	}
+	remote := opts.Remote
+	if remote == "" {
+		remote = DefaultRemote
+	}
+	branch := opts.Branch
+	if branch == "" {
+		branch = DefaultBranch
+	}
+	maxTries := opts.MaxTries
+	if maxTries <= 0 {
+		maxTries = DefaultMaxTries
+	}
+	retryDelay := opts.RetryDelay
+	if retryDelay <= 0 {
+		retryDelay = 50 * time.Millisecond
+	}
+	brokerDir := opts.BrokerDir
+	brokerToken := opts.BrokerToken
+	if brokerDir == "" {
+		brokerDir = os.Getenv("ZN_PUBLISH_BROKER")
+		if brokerToken == "" {
+			brokerToken = os.Getenv("ZN_PUBLISH_TOKEN")
+		}
+	}
+	brokerTimeout := opts.BrokerTimeout
+	if brokerTimeout <= 0 {
+		brokerTimeout = DefaultBrokerTimeout
+	}
+
+	remoteRef := fmt.Sprintf("refs/remotes/%s/%s", remote, branch)
+	fetchSpec := fmt.Sprintf("+refs/heads/%s:%s", branch, remoteRef)
+	lastErr := ""
+
+	for attempt := 1; attempt <= maxTries; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return Result{Attempts: attempt - 1}, err
+		}
+
+		_, fetchErr, err := gitx.Run(ctx, cwd, nil, "fetch", "-q", remote, fetchSpec)
+		if err != nil {
+			lastErr = "fetch failed: " + strings.TrimSpace(fetchErr)
+			if attempt < maxTries {
+				if serr := sleepCtx(ctx, retryDelay*time.Duration(attempt)); serr != nil {
+					return Result{Attempts: attempt}, serr
+				}
+			}
+			continue
+		}
+
+		revOut, revErr, err := gitx.Run(ctx, cwd, nil, "rev-parse", "--verify", remoteRef+"^{commit}")
+		if err != nil {
+			return Result{Attempts: attempt}, fmt.Errorf("cannot resolve %s: %s (%w)", remoteRef, strings.TrimSpace(revErr), err)
+		}
+		base := strings.TrimSpace(revOut)
+
+		reg, err := projects.At(ctx, cwd, base)
+		if err != nil {
+			return Result{Attempts: attempt}, fmt.Errorf("origin/%s registry: %w", branch, err)
+		}
+		roots := reg.Roots()
+
+		listArgs := make([]string, 0, len(roots)+7)
+		listArgs = append(listArgs, "ls-tree", "-r", "-z", "--full-tree", base, "--")
+		for _, r := range roots {
+			listArgs = append(listArgs, r+"/")
+		}
+		listArgs = append(listArgs, CounterFile)
+		listOut, listErr, err := gitx.Run(ctx, cwd, nil, listArgs...)
+		if err != nil {
+			return Result{Attempts: attempt}, fmt.Errorf("cannot list %s: %s (%w)", remoteRef, strings.TrimSpace(listErr), err)
+		}
+
+		onOrigin := make(map[string]string)
+		paths := make([]string, 0)
+		for _, rec := range strings.Split(listOut, "\x00") {
+			if rec == "" {
+				continue
+			}
+			mode, p, ok := parseModeAndPath(rec)
+			if !ok {
+				continue
+			}
+			onOrigin[p] = mode
+			_, _, root, itemOK := ItemPath(p)
+			if Allowed(p, roots, CounterFile) || (itemOK && containsStr(roots, root)) {
+				paths = append(paths, p)
+			}
+		}
+
+		read := func(p string) (string, bool, error) {
+			if _, exists := onOrigin[p]; !exists {
+				if p == CounterFile {
+					return "", false, nil
+				}
+				for _, r := range roots {
+					if strings.HasPrefix(p, r+"/") {
+						return "", false, nil
+					}
+				}
+				if _, _, cerr := gitx.Run(ctx, cwd, nil, "cat-file", "-e", base+":"+p); cerr != nil {
+					return "", false, nil
+				}
+			}
+			out, stderr, rerr := gitx.Run(ctx, cwd, nil, "show", base+":"+p)
+			if rerr != nil {
+				return "", false, fmt.Errorf("git show %s:%s: %s (%w)", base, p, strings.TrimSpace(stderr), rerr)
+			}
+			return out, true, nil
+		}
+
+		changes, err := build(Snapshot{
+			Base:    base,
+			Roots:   roots,
+			Counter: CounterFile,
+			Paths:   paths,
+			Read:    read,
+		})
+		if err != nil {
+			return Result{Attempts: attempt}, err
+		}
+		if len(changes) == 0 {
+			return Result{SHA: "", Attempts: attempt}, nil
+		}
+
+		if err := ValidateChanges(changes, onOrigin, read, roots, CounterFile, opts.Guard); err != nil {
+			return Result{Attempts: attempt}, err
+		}
+
+		treeOut, treeErr, err := gitx.Run(ctx, cwd, nil, "rev-parse", "--verify", base+"^{tree}")
+		if err != nil {
+			return Result{Attempts: attempt}, fmt.Errorf("cannot resolve %s tree: %s (%w)", base, strings.TrimSpace(treeErr), err)
+		}
+		baseTree := strings.TrimSpace(treeOut)
+
+		treeChanges := make([]gitx.TreeChange, 0, len(changes)*2)
+		for _, c := range changes {
+			mode := c.Mode
+			if c.From != "" {
+				if mode == "" {
+					mode = onOrigin[c.From]
+				}
+				treeChanges = append(treeChanges, gitx.TreeChange{
+					Path:   c.From,
+					Delete: true,
+				})
+			} else if mode == "" {
+				mode = "100644"
+			}
+			treeChanges = append(treeChanges, gitx.TreeChange{
+				Path:    c.Path,
+				Content: []byte(c.Content),
+				Mode:    mode,
+			})
+		}
+
+		newTree, err := gitx.BuildTree(ctx, cwd, baseTree, treeChanges)
+		if err != nil {
+			return Result{Attempts: attempt}, err
+		}
+		if newTree == baseTree {
+			return Result{SHA: "", Attempts: attempt}, nil
+		}
+
+		msg := ""
+		if message != nil {
+			msg = message()
+		}
+		subject := firstLine(msg)
+
+		candidate, err := gitx.CommitTree(ctx, cwd, newTree, base, msg, opts.AuthorName, opts.AuthorEmail)
+		if err != nil {
+			return Result{Attempts: attempt}, err
+		}
+		if opts.BeforePush != nil {
+			opts.BeforePush(attempt, base, candidate)
+		}
+
+		var pushedOK bool
+		var pushMsg string
+		if brokerDir != "" {
+			var berr error
+			pushedOK, pushMsg, berr = brokerPush(ctx, brokerDir, brokerToken, candidate, base, brokerTimeout)
+			if berr != nil {
+				return Result{Attempts: attempt}, berr
+			}
+		} else {
+			lease := fmt.Sprintf("--force-with-lease=refs/heads/%s:%s", branch, base)
+			refspec := fmt.Sprintf("%s:refs/heads/%s", candidate, branch)
+			_, pushStderr, perr := gitx.Run(ctx, cwd, nil, "push", "-q", lease, remote, refspec)
+			pushedOK = perr == nil
+			pushMsg = strings.TrimSpace(pushStderr)
+		}
+
+		if pushedOK {
+			return Result{SHA: candidate, Subject: subject, Attempts: attempt}, nil
+		}
+		lastErr = pushMsg
+		if attempt < maxTries {
+			if serr := sleepCtx(ctx, retryDelay*time.Duration(attempt)); serr != nil {
+				return Result{Attempts: attempt}, serr
+			}
+		}
+	}
+
+	return Result{Attempts: maxTries}, fmt.Errorf("push rejected after %d tries: %s", maxTries, lastErr)
+}

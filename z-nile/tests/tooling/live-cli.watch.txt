@@ -12,12 +12,16 @@ z-nile/go/cmd/zn/tty_linux.go
 z-nile/go/cmd/znlive/main.go
 z-nile/go/cmd/znpack/main.go
 z-nile/go/go.mod
+z-nile/go/internal/frontmatter/frontmatter.go
+z-nile/go/internal/fsx/fsx.go
 z-nile/go/internal/fxtree/clone_darwin.go
 z-nile/go/internal/fxtree/clone_other.go
 z-nile/go/internal/fxtree/flags_darwin.go
 z-nile/go/internal/fxtree/flags_other.go
 z-nile/go/internal/fxtree/sweep.go
 z-nile/go/internal/fxtree/tree.go
+z-nile/go/internal/gitx/plumbing.go
+z-nile/go/internal/gitx/worktree.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/host.go
 z-nile/go/internal/host/init.go
@@ -46,6 +50,12 @@ z-nile/go/internal/payload/embed_on.go
 z-nile/go/internal/payload/payload.go
 z-nile/go/internal/payload/safe.go
 z-nile/go/internal/payload/sum.go
+z-nile/go/internal/proc/bounded.go
+z-nile/go/internal/proc/flock.go
+z-nile/go/internal/proc/timing.go
+z-nile/go/internal/projects/projects.go
+z-nile/go/internal/publish/guard.go
+z-nile/go/internal/publish/publish.go
 z-nile/go/internal/release/publish.go
 z-nile/go/internal/release/sums.go
 z-nile/go/internal/release/upgrade.go
@@ -55,6 +65,7 @@ z-nile/go/internal/setup/settings.go
 z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/wizard.go
 z-nile/go/internal/store/store.go
+z-nile/go/internal/store/tracker.go
 z-nile/go/internal/web/approvals.go
 z-nile/go/internal/web/etag.go
 z-nile/go/internal/web/limit.go
