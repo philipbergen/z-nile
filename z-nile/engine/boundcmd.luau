@@ -37,6 +37,7 @@ local TOOLING: { [string]: boolean } = {
 	["z-nile/tests/run"] = true,
 	["pickman/tests/run"] = true,
 	["z-nile/affected"] = true,
+	["z-nile/local-limit"] = true,
 	["z-nile/watch-check"] = true,
 	["z-nile/reach-check"] = true,
 	["z-nile/go-parity"] = true,

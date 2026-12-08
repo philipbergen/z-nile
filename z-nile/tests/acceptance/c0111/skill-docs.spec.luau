@@ -187,7 +187,8 @@ return t.spec("c0111 skills search lessons and route new ones by role", function
 			local agents = read(`{TOP}/AGENTS.md`)
 			at(agents, "lessons/")
 			at(agents, "./zn lessons")
-			at(agents, "capture a new lesson as an issue")
+			-- c0476 override: AGENTS.md points to zz-rules for harvesting and filing
+			at(agents, "z-nile/skills/zz-rules/SKILL.md")
 			t.expect(string.find(agents, "records new ones when it finishes", 1, true) == nil).toBe(true)
 			local prompt = read(`{TOP}/z-nile/templates/prompt.md`) -- c0120 override: read from the checkout's top
 			at(

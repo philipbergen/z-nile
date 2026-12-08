@@ -83,19 +83,59 @@ if listMode ~= nil and listMode ~= "" then
 	process.exit(1)
 end
 
+local function resolveTraceOut(home: string, raw: string): (string?, string?)
+	local sub: string? = nil
+	if string.sub(raw, 1, 7) == ".cache/" then
+		sub = string.sub(raw, 8)
+	elseif string.sub(raw, 1, #home + 8) == home .. "/.cache/" then
+		sub = string.sub(raw, #home + 9)
+	elseif string.sub(raw, 1, 1) == "/" then
+		local pr = process.exec("pwd", { "-P" }, { cwd = home })
+		if pr.ok then
+			local phys = (string.gsub(string.gsub(pr.stdout, "%s+$", ""), "/+$", ""))
+			if string.sub(raw, 1, #phys + 8) == phys .. "/.cache/" then
+				sub = string.sub(raw, #phys + 9)
+			end
+		end
+	end
+	if sub == nil or sub == "" or string.sub(sub, -1) == "/" or string.find(sub, "//", 1, true) ~= nil then
+		return nil, `bad --trace-out path (must lie under {home}/.cache/): {raw}`
+	end
+	for _, seg in string.split(sub, "/") do
+		if seg == "" or seg == "." or seg == ".." then
+			return nil, `bad --trace-out path (must lie under {home}/.cache/): {raw}`
+		end
+	end
+	return `{home}/.cache/{sub}`, nil
+end
+
 -- Refused before the measurement wrapper and the lock, so a spec can ask and get the answer at once.
 do
 	local slowOnly, excludeSlow = false, false
+	local expectTraceOut = false
 	for _, arg in process.args do
-		if arg == "--slow" then
+		if expectTraceOut then
+			local resolved, err = resolveTraceOut(HERE, arg)
+			if not resolved then
+				stdio.ewrite(`{err}\n`)
+				process.exit(2)
+			end
+			expectTraceOut = false
+		elseif arg == "--trace-out" then
+			expectTraceOut = true
+		elseif arg == "--slow" then
 			slowOnly = true
 		elseif arg == "--exclude-slow" then
 			excludeSlow = true
 		end
 	end
+	if expectTraceOut then
+		stdio.ewrite("tests/run: --trace-out requires a path under .cache/\n")
+		process.exit(2)
+	end
 	if slowOnly and excludeSlow then
 		stdio.ewrite(
-			"usage: lune run tests/run [--jobs N] [--slow | --exclude-slow] [--require-assertions] [spec files]\n"
+			"usage: lune run tests/run [--jobs N] [--slow | --exclude-slow] [--require-assertions] [--trace-out .cache/<file>] [spec files]\n"
 		)
 		stdio.ewrite("--slow and --exclude-slow conflict\n")
 		process.exit(2)
@@ -214,6 +254,7 @@ local function parseArgs()
 	local cacheChild = false
 	local forceConcurrent = false
 	local stageResults: string? = nil
+	local traceOut: string? = nil
 	local args = process.args
 	local i = 1
 	while i <= #args do
@@ -242,6 +283,17 @@ local function parseArgs()
 				usageError("--stage-results")
 			end
 			stageResults = args[i]
+		elseif arg == "--trace-out" then
+			i += 1
+			if args[i] == nil or args[i] == "" then
+				usageError("--trace-out")
+			end
+			local resolved, err = resolveTraceOut(HERE, args[i])
+			if not resolved then
+				stdio.ewrite(`{err}\n`)
+				process.exit(2)
+			end
+			traceOut = resolved
 		elseif arg ~= "--" then
 			-- accept absolute paths inside the repo (check.sh passes them)
 			if string.sub(arg, 1, #process.cwd) == process.cwd then
@@ -285,6 +337,7 @@ local function parseArgs()
 		cacheChild = cacheChild,
 		forceConcurrent = forceConcurrent,
 		stageResults = stageResults,
+		traceOut = traceOut,
 	}
 end
 
@@ -720,6 +773,7 @@ end
 if
 	not fenceLib.guardedRun()
 	and not parsed.cacheChild
+	and parsed.traceOut == nil
 	and not speccache.isDisabled(process.env.ZN_SPEC_CACHE)
 	and (process.env.ZN_GO_BIN or "") == ""
 	and not vacuous.inCache(ROOT)
@@ -786,6 +840,9 @@ if guard == nil or guard == "" or not fs.isFile(`{guard}/open`) then
 			if sp ~= nil then
 				pcall(fs.removeFile, sp)
 			end
+		end
+		if parsed.traceOut ~= nil then
+			pcall(fs.removeFile, parsed.traceOut)
 		end
 		print(`FAIL a spec started a browser (tracker.sh board without -O, or an unstubbed opener):\n{log}`)
 		process.exit(1)
@@ -874,7 +931,13 @@ local function workerArgs(specFile: string): { string }
 	return out
 end
 
-local function runWorker(file: string, part: string?, exemptParent: string?, useLane: boolean): Outcome
+local function runWorker(
+	file: string,
+	part: string?,
+	exemptParent: string?,
+	useLane: boolean,
+	traceDir: string?
+): Outcome
 	local started = os.clock()
 	local wargs = workerArgs(file)
 	local command, args = "lune", wargs
@@ -896,6 +959,12 @@ local function runWorker(file: string, part: string?, exemptParent: string?, use
 	end
 	if exemptParent then
 		env.ZN_VACUOUS_PARENT = exemptParent
+	end
+	if traceDir then
+		local inherited = process.env.ZN_SPEC_TRACE
+		env.ZN_SPEC_TRACE = if inherited ~= nil and inherited ~= ""
+			then `{traceDir}:{inherited}`
+			else traceDir
 	end
 	local ok, r = pcall(process.exec, command, args, { env = env })
 	return {
@@ -955,6 +1024,28 @@ local function readWorkerPart(part: string, file: string, code: number, seconds:
 		}
 end
 
+local function collectWorkerTrace(dir: string): { string }
+	local cmds: { string } = {}
+	local okRead, entries = pcall(fs.readDir, dir)
+	if okRead and type(entries) == "table" then
+		for _, entryName in entries :: { string } do
+			if string.match(entryName, "^[a-z][a-z%-]*$") ~= nil then
+				table.insert(cmds, entryName)
+			end
+			local childPath = `{dir}/{entryName}`
+			if fs.isFile(childPath) then
+				pcall(fs.removeFile, childPath)
+			end
+		end
+	end
+	table.sort(cmds)
+	local rm = process.exec("rmdir", { dir })
+	if not rm.ok then
+		stdio.ewrite(`tests/run: could not remove {dir}\n`)
+	end
+	return cmds
+end
+
 local function runConcurrently()
 	local outcomes: { Outcome } = {}
 	local passed, failed = 0, 0
@@ -983,6 +1074,18 @@ local function runConcurrently()
 	end
 
 	local resultsFile = resultsPath()
+	local traceOut = parsed.traceOut
+	local physTraceRoot: string? = nil
+	local tracedByIndex: { [number]: { string } } = {}
+	if traceOut ~= nil then
+		fs.writeDir(".cache/spec-trace")
+		local pr = process.exec("pwd", { "-P" }, { cwd = ".cache/spec-trace" })
+		if not pr.ok then
+			stdio.ewrite(`tests/run: pwd -P failed for .cache/spec-trace: {pr.stderr}\n`)
+			process.exit(1)
+		end
+		physTraceRoot = (string.gsub(pr.stdout, "%s+$", ""))
+	end
 	local queue = schedule.order(files, recorded())
 	local nextIndex, running = 1, math.min(jobs, #files)
 	for _ = 1, math.min(jobs, #files) do
@@ -998,7 +1101,15 @@ local function runConcurrently()
 						and vacuous.exempt(exemptList, normFile)
 					then vacuous.itemOf(normFile)
 					else nil
-				local outcome = runWorker(file, part, exemptParent, true)
+				local workerTraceDir: string? = nil
+				if physTraceRoot ~= nil then
+					workerTraceDir = `{physTraceRoot}/{index}-{math.random(1, 1e9)}`
+					fs.writeDir(workerTraceDir :: string)
+				end
+				local outcome = runWorker(file, part, exemptParent, true, workerTraceDir)
+				if workerTraceDir ~= nil then
+					tracedByIndex[index] = collectWorkerTrace(workerTraceDir :: string)
+				end
 				outcomes[index] = outcome
 				report(outcome)
 			end
@@ -1007,6 +1118,34 @@ local function runConcurrently()
 	end
 	while running > 0 do
 		task.wait(0.005)
+	end
+
+	if traceOut ~= nil then
+		if failed == 0 then
+			local rows: { { spec: string, cmds: string } } = {}
+			for index, file in files do
+				local repoRel = fenceLib.normalize(HOME_PREFIX .. fenceLib.normalize(file))
+				local cmds = tracedByIndex[index] or {}
+				table.insert(rows, {
+					spec = repoRel,
+					cmds = if #cmds > 0 then table.concat(cmds, ",") else "-",
+				})
+			end
+			table.sort(rows, function(a, b)
+				return a.spec < b.spec
+			end)
+			local lines: { string } = {}
+			for _, row in rows do
+				table.insert(lines, `{row.spec}\t{row.cmds}`)
+			end
+			local content = if #lines > 0 then table.concat(lines, "\n") .. "\n" else ""
+			if not speccache.writeFileAtomic(HERE .. "/.cache", traceOut, content) then
+				stdio.ewrite(`tests/run: could not write trace output to {traceOut}\n`)
+				process.exit(1)
+			end
+		elseif fs.isFile(traceOut) or process.exec("test", { "-L", traceOut }).ok then
+			pcall(fs.removeFile, traceOut)
+		end
 	end
 
 	-- record this run's durations, merged over what an earlier run recorded; written to a temporary file and renamed
@@ -1066,7 +1205,7 @@ local function runConcurrently()
 	process.exit(if failed == 0 then 0 else 1)
 end
 
-if jobs > 1 and (#files >= 2 or (parsed.forceConcurrent and #files >= 1)) then
+if parsed.traceOut ~= nil or (jobs > 1 and (#files >= 2 or (parsed.forceConcurrent and #files >= 1))) then
 	runConcurrently()
 end
 

@@ -42,11 +42,9 @@ ac1() {
 	[[ $(ls -A "$H/src/shared/Logic") == .gitkeep ]] || { echo "the home's Logic is not empty"; return 1; }
 	awk '/^```deps/ { n++; inb = 1; next } /^```/ { inb = 0 } inb && NF && !/^#/ { e++ } END { exit !(n == 1 && e == 0) }' \
 		"$H/architecture.md" || { echo "the home's architecture.md needs one deps block and no edge"; return 1; }
-	# nothing of the sibling is left in the copy (its design is c0548's text, which is the owner's)
+	# nothing of the sibling is left in the copy (its design is the owner's approved text, AC9)
 	! grep -rIil --exclude=game-design.md --exclude-dir=.cache -- asteroids "$H" ||
 		{ echo "a copied file still names asteroids"; return 1; }
-	cmp -s "$H/game-design.md" "$("$ZN_ROOT/zn" find c0548)/game-design.md" ||
-		{ echo "the home's game-design.md is not c0548's approved text"; return 1; }
 	# the home passes its own gate, run alone from its own check.sh (it runs the home rule, the fence and the place)
 	bash "$H/check.sh" --full || { echo "the gate of $N failed"; return 1; }
 }
@@ -76,11 +74,10 @@ ac4() {
 }
 check "AC4: artillery-arch and artillery-test are in the home, linked by ./zn skills, extend pickman's and state the leaf, authority and fog rules" ac4
 
-check "AC5: the eight cases red after c0548 alone (the two this chore narrows among them) and c0548's registry spec pass" \
+check "AC5: the eight cases that registration alone turns red (the two this chore narrows among them) pass" \
 	lune run tests/run -- tests/acceptance/c0111/skill-docs.spec.luau tests/acceptance/c0114/docs.spec.luau \
 	tests/acceptance/c0120/docs.spec.luau tests/acceptance/c0114/registry.spec.luau \
-	tests/acceptance/c0120/old-roots.spec.luau tests/tooling/light-path.spec.luau \
-	"$ZN_ROOT/z-nile/tests/tooling/$N-registry.spec.luau"
+	tests/acceptance/c0120/old-roots.spec.luau tests/tooling/light-path.spec.luau
 
 ac6() {
 	grep -qF -- '| `<name>/skills/<name>-arch/SKILL.md`, for `arcade`, `portal`, `snake`, `invaders`, `asteroids` and `artillery` |' "$ZN_ROOT/AGENTS.md" &&
@@ -89,7 +86,8 @@ ac6() {
 		grep -qF -- '`asteroids/`) and `artillery/` are Roblox games' "$ZN_ROOT/README.md" &&
 		grep -qF -- '`asteroids-arch`, `asteroids-test`, `artillery-arch`, `artillery-test` |' "$ZN_ROOT/z-nile/README.md" &&
 		grep -qF -- 'and `artillery/` (c0549) have the same home' "$ZN_ROOT/z-nile/README.md" &&
-		grep -qF -- 'c0548 and c0549: `artillery`' "$ZN_ROOT/z-nile/skills/zz-rules/SKILL.md" || return 1
+		grep -qF -- 'a game with its own home `artillery/` (c0549)' "$ZN_ROOT/z-nile/README.md" &&
+		grep -qF -- 'c0549: `artillery`' "$ZN_ROOT/z-nile/skills/zz-rules/SKILL.md" || return 1
 	# no document still says the home is to come
 	! grep -nF -e 'its home comes in c0549' -e 'has no home yet' "$ZN_ROOT/AGENTS.md" "$ZN_ROOT/z-nile/README.md" \
 		"$ZN_ROOT/z-nile/skills/zz-rules/SKILL.md"
@@ -97,11 +95,11 @@ ac6() {
 check "AC6: AGENTS.md, both READMEs and zz-rules name artillery's home and skills" ac6
 
 ac7() {
-	# registration stays as c0548 made it: artillery is not retired, and the registry still lists it
+	# registration is the registry entry only: artillery is not retired, and the registry lists it
 	! grep -qF -- "\"$N/.tracker\"" "$ZN_ROOT/z-nile/projects.toml" || { echo "the registry retires $N"; return 1; }
 	grep -qxF -- "name = \"$N\"" "$ZN_ROOT/z-nile/projects.toml" || { echo "the registry lost $N"; return 1; }
 	# no other home and no publishing changes: the other homes and the workflows are the merge base's, but for the
-	# deploy line c0548 added
+	# deploy paths-ignore entry of artillery's root (AC8)
 	local base h
 	base=$(git -C "$ZN_ROOT" merge-base HEAD origin/main) || return 1
 	for h in pickman arcade portal snake invaders asteroids; do
@@ -109,8 +107,18 @@ ac7() {
 			{ echo "$h changed"; return 1; }
 	done
 	! git -C "$ZN_ROOT" diff "$base" -- ":(top).github" | grep -E '^[+-][^+-]' | grep -vF -- 'paths-ignore:' ||
-		{ echo "a workflow changed beyond c0548's paths-ignore entry"; return 1; }
+		{ echo "a workflow changed beyond the paths-ignore entry"; return 1; }
 }
-check "AC7: registration stays as c0548 made it, and no other home, place or workflow changes" ac7
+check "AC7: artillery is registered and not retired, and no other home, place or workflow changes" ac7
+
+check "AC8: artillery is registered: registry, tributaries, deploy paths-ignore, skills list and the docs" \
+	lune run tests/run -- "$A/registry.spec.luau"
+
+# the owner's approved design (this item's game-design.md, moved from c0548's, which c0549 absorbed), pinned by its
+# SHA-256 so the claim does not read a file the branch can edit
+ac9() {
+	[[ $(shasum -a 256 <"$H/game-design.md") == "6a24add99f0fe523c1f700a9e499bf01e764e40ce8b3ad036ccb47f64476b822  -" ]]
+}
+check "AC9: artillery/game-design.md is the owner's approved design, byte for byte" ac9
 
 finish

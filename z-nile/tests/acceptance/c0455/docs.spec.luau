@@ -77,7 +77,8 @@ return t.spec("c0455 the harvest rules in the skills", function(it)
 	it("AGENTS.md and the README no longer say every finding becomes a lesson", function()
 		local agents = read("AGENTS.md")
 		t.expect(has(agents, "harvest every review finding into them")).toBe(false)
-		t.expect(has(agents, "`one-off: <reason>` is the default entry")).toBe(true)
+		-- c0476 override: duplicated harvest prose removed from AGENTS.md
+		t.expect(has(agents, "z-nile/skills/zz-rules/SKILL.md")).toBe(true)
 		local readme = read("z-nile/README.md")
 		t.expect(has(readme, "harvested into a skill's lessons")).toBe(false)
 		t.expect(has(readme, "`one-off: <reason>` is the default entry")).toBe(true)
@@ -87,10 +88,12 @@ return t.spec("c0455 the harvest rules in the skills", function(it)
 	end)
 
 	it("the usage of ./zn lessons names --graduate, in the engine and in the help text", function()
+		-- c0441 override: LESSONS_USAGE moved to z-nile/engine/cmd/lessons.luau
 		local main = read("z-nile/engine/main.luau")
 		local first = string.find(main, "--graduate", 1, true)
 		t.expect(first ~= nil).toBe(true)
-		local usage = string.match(main, "LESSONS_USAGE = (.-)\n\n") or ""
+		local lessonsCmd = read("z-nile/engine/cmd/lessons.luau")
+		local usage = string.match(lessonsCmd, "LESSONS_USAGE = (.-)\n\n") or ""
 		t.expect(has(usage, "--graduate")).toBe(true)
 	end)
 end)

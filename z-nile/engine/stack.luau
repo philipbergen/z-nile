@@ -1,5 +1,5 @@
 --!strict
--- The shape of a raft that is a stack. Pure: texts in, texts out. Git and the pull requests stay in main.luau.
+-- The shape of a raft that is a stack. Pure: texts in, texts out. Git and the pull requests stay in the command modules (engine/cmd/).
 --
 -- Contract, which the Python port reads as these bytes:
 --   branch:   R0010/1/c0010

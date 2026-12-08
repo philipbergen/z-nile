@@ -36,18 +36,33 @@ local function mentions(text: string): { Mention }
 end
 
 return t.spec("c0870 every publish checks for a stale tree", function(it)
-	it("main.luau refuses a stale tree right before every publish.commit but remap's", function()
-		-- c0120 override: specs run from z-nile's home, so the engine is z-nile's engine/
-		local found = mentions(fs.readFile("engine/main.luau"))
-		t.expect(#found > 0).toBe(true)
-		local others = 0
-		for _, m in found do
-			t.expect(string.find(m.code, "publish.commit(", 1, true) ~= nil).toBe(true) -- a call, never an alias
-			if m.fn ~= "cmd.remap" then
-				others += 1
-				t.expect(m.refused).toBe(true)
+	it("engine refuses a stale tree right before every publish.commit but remap's", function()
+		-- c0441 override: main.luau split into engine/cmd/*.luau and shared modules; scan all of engine/
+		local files: { string } = {}
+		local function walk(dir: string)
+			for _, name in fs.readDir(dir) do
+				local p = `{dir}/{name}`
+				if fs.isDir(p) then
+					walk(p)
+				elseif string.match(name, "%.luau$") and p ~= "engine/publish.luau" then
+					table.insert(files, p)
+				end
 			end
 		end
+		walk("engine")
+		table.sort(files)
+		local total, others = 0, 0
+		for _, file in files do
+			for _, m in mentions(fs.readFile(file)) do
+				total += 1
+				t.expect(string.find(m.code, "publish.commit(", 1, true) ~= nil).toBe(true) -- a call, never an alias
+				if file ~= "engine/cmd/remap.luau" then
+					others += 1
+					t.expect(m.refused).toBe(true)
+				end
+			end
+		end
+		t.expect(total > 0).toBe(true)
 		t.expect(others > 0).toBe(true)
 	end)
 

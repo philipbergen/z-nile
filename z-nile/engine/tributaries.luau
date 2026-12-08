@@ -4,7 +4,7 @@
 -- Membership is the unit's own `tributary: <name>` frontmatter line (a raft, or an issue in no raft; a raft's members
 -- take their raft's). Two tributaries exist in every project without a definition: `unsorted` (an open unit with no
 -- line) and `earlier-work` (a done unit with no line); a done unit that has a line stays in its named tributary.
--- Pure over texts and lists: the reads are the caller's (audit.luau for the gate, main.luau for `list`, board.luau).
+-- Pure over texts and lists: the reads are the caller's (audit.luau for the gate, engine/cmd/list.luau for `list`, board.luau).
 local serde = require("@lune/serde")
 
 local tributaries = {}

@@ -17,6 +17,7 @@ local stdio = require("@lune/stdio")
 local task = require("@lune/task")
 local trackerstate = require("./trackerstate")
 local watch = require("../lib/watch")
+local watchrewrite = require("../lib/watchrewrite")
 
 local watchcmd = {}
 
@@ -178,9 +179,45 @@ function watchcmd.capture(member: Member, all: { string })
 		end
 	end
 	table.sort(specs)
+	local engineFileSet: { [string]: boolean }? = nil
+	local cmdInSources = 0
+	local cmdTotal = 0
+	for _, s in sources do
+		if string.sub(s, 1, 18) == "z-nile/engine/cmd/" then
+			cmdInSources += 1
+		end
+	end
+	if cmdInSources > 1 then
+		engineFileSet = {}
+		for _, f in graph.listLuau("z-nile/engine") do
+			(engineFileSet :: { [string]: boolean })[f] = true
+			if string.sub(f, 1, 18) == "z-nile/engine/cmd/" then
+				cmdTotal += 1
+			end
+		end
+	end
 	for _, spec in specs do
-		local paths = kept(spec, union(readList(watch.fileFor(spec)), watch.forSuite(spec, sources, reg)))
 		local file = watch.fileFor(spec)
+		local existing = readList(file)
+		local specSources = sources
+		if engineFileSet ~= nil then
+			local allowedCmds: { [string]: boolean } = {}
+			if fs.isFile(spec) then
+				local text = fs.readFile(spec)
+				for _, p in resolvedRequires(spec, text) do
+					if string.sub(p, 1, 18) == "z-nile/engine/cmd/" then
+						allowedCmds[p] = true
+					end
+				end
+				for _, p in watchrewrite.engineRefs(text, engineFileSet) do
+					if string.sub(p, 1, 18) == "z-nile/engine/cmd/" then
+						allowedCmds[p] = true
+					end
+				end
+			end
+			specSources = watchrewrite.filterMultiCmdSources(file, existing, sources, allowedCmds, cmdTotal)
+		end
+		local paths = kept(spec, union(existing, watch.forSuite(spec, specSources, reg)))
 		if stageList(file, paths) then
 			print(`watch: {spec} {file} ({#paths})`)
 		else

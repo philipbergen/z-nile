@@ -85,6 +85,16 @@ A passing design review is required only for a `risk: risky` ticket (c0458). A `
   - anything left for Observed.
 - **Next step**: `./zn ready <issue-id>` from the main checkout (it makes the issue's single raft in its claim commit; `./zn ready <issue-id> --on <R-id>` when a dependency is finished in `<R-id>` but not landed), then `/z-code <R-id>`. A raft of several is z-raft's, only for members a person names.
 
+## Anti-rationalization
+| Rationalization | Reality |
+|---|---|
+| "This assumption is obviously true; I don't need an experiment." | Run cheap probes (`./zn run --time`) now and record the results; any unproven assumption becomes a Phase 1 experiment with pass/fail criteria and a fallback. |
+| "This captured outcome is too big or awkward; I'll narrow it or move it to Non-goals." | Scope is locked to `./zn capture <id>`; never drop, defer, or shrink a captured outcome without a recorded user `Scope decision` line. |
+| "Grep found no matching promoted spec, so `Overrides: none` is safe." | Grep misses rendered templates, digests, and dynamic path builders; confirm `Overrides:` by running candidate specs against a prototype in a standalone clone. |
+| "This criterion is tedious to automate; I'll mark it Judged or Observed." | Push for deterministic Checked proxies in `check.sh` and acceptance specs; keep Judged for genuinely subjective rubrics and Observed for minimal Studio steps. |
+| "The sequestered acceptance spec is red, so formatting, lint, or `promote-check` can wait." | Expected red is an assertion or missing-module failure only; fix syntax, `stylua`, `selene`, vacuous passes, and `promote-check` errors before `prepared`. |
+| "I'll describe the behavior informally instead of naming each rule for `mutants.md`." | State every behavioral rule as an explicit sentence in Design so execution can build and kill its mutant in `mutants.md`. |
+
 ## Guess mode
 A `draft` from `./zn work next`, or the user's say-so, turns guess mode on (z-work skill, Guess mode). Not under `./zn dispatch`.
 - Every question this skill tells you to ask the user becomes `./zn guess <id> --step design` plus a **Guess (prep) G<n>** mark in the document, at the sentence it decides.

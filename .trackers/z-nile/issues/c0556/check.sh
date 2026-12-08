@@ -7,8 +7,9 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0556"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: Go internal/dispatch classifies all steps, aliases, refusals, review modes, and generates exact headless prompts" lune run tests/run -- "$A/steps-and-prompts.spec.luau"
+check "AC2: Go internal/dispatch matches dispatch.luau for ParseGrouped, CoveringReview, PlanFiling, RowWritable, PendingFate, ModelID, Describe, and TrailReport" lune run tests/run -- "$A/filing-and-reports.spec.luau"
+check "AC3: Go internal/dispatch matches dispatch.luau for Next, gate rules, IsLesson, and PRMergedFrom" lune run tests/run -- "$A/chain-and-gates.spec.luau"
+check "AC4: Go internal/dispatch passes gofmt, go vet, stdlib-only/no-CGO/doc-comment checks, unit tests, and non-goal fences" lune run tests/run -- "$A/hygiene-and-non-goals.spec.luau"
 
 finish

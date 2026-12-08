@@ -220,6 +220,7 @@ if [[ -n $plan ]]; then
   for e in ${places[@]+"${places[@]}"}; do printf 'build: %s\n' "${e#*|}"; done
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
   { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
+  { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/engine ]] && printf 'engine locals: %s\n' z-nile/engine
   [[ -n $go_note ]] && printf '%s\n' "$go_note"
   [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
   if [[ -n $go_checks ]]; then
@@ -321,6 +322,9 @@ fi
 if [[ -d .agents ]] && { [[ $mode == full ]] || picked z-nile; }; then
   par_start "agents parity (./zn doctor --parity)" ./zn doctor --parity
 fi
+if [[ -d z-nile/engine ]] && { [[ $mode == full ]] || picked z-nile; }; then
+  par_start "engine locals (lune run z-nile/local-limit)" lune run z-nile/local-limit
+fi
 # the live layer's Go stages, concurrent with the rest; Go's build cache is this checkout's .cache/go-build
 [[ -z $go_note ]] || echo "$go_note"
 go_in() { (cd z-nile/go && GOCACHE="$root_dir/.cache/go-build" "$@"); }
@@ -387,11 +391,29 @@ for i in "${!names[@]}"; do
     run_specs "$h" --slow
   else
     selection=$(lune run z-nile/affected -- --project "$n" ${base_args[@]+"${base_args[@]}"})
-    if [[ -z $selection ]]; then
-      echo "no specs affected"
-    elif [[ $selection == ALL ]]; then
+    if [[ $selection == ALL ]]; then
       echo "check.sh: affected printed ALL; a change never falls back to every spec" >&2
       exit 1
+    fi
+    if [[ $n == z-nile ]]; then
+      engine_touched=$(lune run z-nile/affected -- --touches z-nile/engine ${base_args[@]+"${base_args[@]}"}) || {
+        echo "check.sh: could not read whether z-nile/engine changed" >&2
+        exit 1
+      }
+      if [[ $engine_touched == yes ]]; then
+        for guard_spec in \
+          tests/tooling/repo-fence.spec.luau \
+          tests/acceptance/c0077/cache-paths.spec.luau \
+          tests/meta/architecture.spec.luau \
+          tests/meta/scanning-loops.spec.luau; do
+          if [[ -f "z-nile/$guard_spec" ]] && ! printf '%s\n' "$selection" | grep -qxF "$guard_spec"; then
+            selection="${selection:+$selection$'\n'}$guard_spec"
+          fi
+        done
+      fi
+    fi
+    if [[ -z $selection ]]; then
+      echo "no specs affected"
     else
       echo "$selection"
       # shellcheck disable=SC2086

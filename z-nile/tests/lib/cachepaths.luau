@@ -145,17 +145,44 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/engine/main.luau"] = {
 		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",
-		['local FOCUS_FILE = ".cache/tracker-focus"'] = `sh.writeReplacing: {RENAMED}`,
-		["return `.cache/tracker-claim-{raftId}`"] = `the claim file, written with sh.writeReplacing: {RENAMED}`,
-		['fs.writeDir(".cache")'] = "the folder itself (fs.writeDir of an existing folder writes nothing)",
-		['local out = given or ".cache/board.html"'] = `the board page, written with sh.writeReplacing: {RENAMED}`,
-		["fs.writeDir(`{root}/.cache`)"] = "the main checkout's folder itself (c0070's board refresh; fs.writeDir of an existing folder writes nothing)",
-		["sh.writeReplacing(`{root}/.cache/board.html`, page)"] = `the main checkout's board page (c0070's board refresh): {RENAMED}`,
 		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
+	},
+	["z-nile/engine/recording.luau"] = {
+		['recording.FOCUS_FILE = ".cache/tracker-focus"'] = `sh.writeReplacing: {RENAMED}`,
+	},
+	["z-nile/engine/spectrace.luau"] = {
+		['local MARKER = "/.cache/spec-trace/"'] = "c0441: prefix marker validated against each ZN_SPEC_TRACE entry's physical path (never writes outside .cache/spec-trace/<leaf>; writes via sh.writeReplacing)",
+		["`zn: ZN_SPEC_TRACE entry {entry} is not a .cache/spec-trace/<name> directory by its physical path`"] = "c0441: refusal message naming the required .cache/spec-trace/<name> physical path",
+	},
+	["z-nile/watch-trace.luau"] = {
+		['local TRACE_REL = ".cache/spec-trace-out.tsv"'] = "c0441: trace output written by tests/run --trace-out via speccache.writeFileAtomic (symlink-safe O_CREAT|O_EXCL|O_NOFOLLOW rename), read and removed by watch-trace",
+	},
+	["z-nile/engine/stamps.luau"] = {
+		["return `.cache/tracker-claim-{raftId}`"] = `the claim file, written with sh.writeReplacing: {RENAMED}`,
+	},
+	["z-nile/engine/cmd/board.luau"] = {
+		['local out = given or ".cache/board.html"'] = `the board page, written with sh.writeReplacing: {RENAMED}`,
+	},
+	["z-nile/engine/cmd/doctor.luau"] = {
+		['local at = string.find(cwd, "/.cache/", 1, true)'] = "a prefix compared with a CLI's real path (only a fake under .cache starts inside a check); nothing is written",
+		['return if at then string.sub(cwd, 1, at + 7) else cwd .. ".cache/"'] = "the same prefix; nothing is written",
+		["return `refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`"] = "a message",
+	},
+	["z-nile/engine/cmd/focus.luau"] = {
+		['fs.writeDir(".cache")'] = "the folder itself (fs.writeDir of an existing folder writes nothing)",
+	},
+	["z-nile/engine/cmd/idea.luau"] = {
 		['local at = string.find(cwd, "/.cache/", 1, true)'] = "a prefix compared with a CLI's real path (only a fake under .cache starts inside a check); nothing is written",
 		['return if at then string.sub(cwd, 1, at + 7) else cwd .. ".cache/"'] = "the same prefix; nothing is written",
 		["return `refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`"] = "a message",
 		["stateDir = `.cache/idea-run/{id}/{phase}`,"] = "the idea stage's supervisor state for one attempt (pid, stdin, stop, measure); gitignored under this checkout's .cache, written by the runner the same way a dispatch step's state dir is",
+	},
+	["z-nile/engine/cmd/start.luau"] = {
+		['fs.writeDir(".cache")'] = "the folder itself (fs.writeDir of an existing folder writes nothing)",
+	},
+	["z-nile/engine/cmd/sync.luau"] = {
+		["fs.writeDir(`{root}/.cache`)"] = "the main checkout's folder itself (c0070's board refresh; fs.writeDir of an existing folder writes nothing)",
+		["sh.writeReplacing(`{root}/.cache/board.html`, page)"] = `the main checkout's board page (c0070's board refresh): {RENAMED}`,
 	},
 	["z-nile/engine/watchcmd.luau"] = {
 		["fs.writeDir(`{main}/.cache`)"] = "the main checkout's folder itself (fs.writeDir of an existing folder writes nothing); the kick's files go in its watch-net/ folder, which the fence guards",

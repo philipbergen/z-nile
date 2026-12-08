@@ -501,7 +501,10 @@ return t.spec("f0490 root catch-all project unit & contract invariants", functio
 				error(`ready R0010 (1) failed: {r1.stdout}{r1.stderr}`)
 			end
 			local p1 = fs.readFile(`{dir}/.trackers/__root__/rafts/active/R0010/prompt.md`)
-			t.expect(has(p1, "any `check.sh`, `architecture.md`")).toBe(true)
+			t.expect(
+				has(p1, "Architecture map (do not edit unless the raft design says so): `architecture.md`")
+			)
+				.toBe(true)
 			t.expect(has(p1, "(app has no architecture.md: this project has none)")).toBe(true)
 			t.expect(has(p1, "./architecture.md")).toBe(false)
 			t.expect(has(p1, ".trackers/__root__/architecture.md")).toBe(false)

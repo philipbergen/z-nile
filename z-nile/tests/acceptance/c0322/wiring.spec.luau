@@ -41,7 +41,8 @@ end
 
 return t.spec("c0322 the CLI builds a commit's rows and trailers with the builders", function(it)
 	it("one call builds the rows, from the commit's own message and the session's reading", function()
-		local commit = code(fs.readFile("engine/main.luau"), "local function recordAndCommit(")
+		-- c0441 override: recordAndCommit moved to engine/recording.luau
+		local commit = code(fs.readFile("engine/recording.luau"), "local function recordAndCommit(")
 		t.expect(count(commit, "ledger.commitRows(")).toBe(1)
 		-- the first argument is the message itself, never a text the note was folded into
 		t.expect(has(commit, "ledger.commitRows( message, ")).toBe(true)
@@ -52,7 +53,8 @@ return t.spec("c0322 the CLI builds a commit's rows and trailers with the builde
 	end)
 
 	it("the note is printed and handed to the trailers, and named nowhere else", function()
-		local commit = code(fs.readFile("engine/main.luau"), "local function recordAndCommit(")
+		-- c0441 override: recordAndCommit moved to engine/recording.luau
+		local commit = code(fs.readFile("engine/recording.luau"), "local function recordAndCommit(")
 		t.expect(has(commit, "print(`session: {reading.note}`)")).toBe(true)
 		t.expect(count(commit, "ledger.commitTrailers(")).toBe(1)
 		t.expect(
@@ -70,6 +72,7 @@ return t.spec("c0322 the CLI builds a commit's rows and trailers with the builde
 	end)
 
 	it("finish's own row is as it was: its subject is the word finish and the note", function()
-		t.expect(has(fs.readFile("engine/main.luau"), "subject = `finish {reading.note}`,")).toBe(true)
+		-- c0441 override: finish moved to engine/cmd/finish.luau
+		t.expect(has(fs.readFile("engine/cmd/finish.luau"), "subject = `finish {reading.note}`,")).toBe(true)
 	end)
 end)

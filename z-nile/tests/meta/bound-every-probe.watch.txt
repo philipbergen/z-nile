@@ -1,6 +1,9 @@
+scripts/hooks/pre-bash.sh
+z-nile/engine/boundcmd.luau
 z-nile/engine/lessons.luau
-z-nile/engine/main.luau
+z-nile/engine/reap.luau
 z-nile/engine/skills.luau
+z-nile/lib/bounded.pl
 z-nile/tests/inputs.tsv
 z-nile/tests/lib/engine.luau
 z-nile/tests/lib/loops.luau
