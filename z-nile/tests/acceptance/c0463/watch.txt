@@ -1,5 +1,16 @@
 z-nile/engine/checkpaths.luau
+z-nile/engine/checks.luau
+z-nile/engine/cli.luau
+z-nile/engine/cmd/check.luau
+z-nile/engine/cmd/promote-check.luau
 z-nile/engine/main.luau
+z-nile/engine/projects.luau
+z-nile/engine/promoted.luau
+z-nile/engine/spectrace.luau
+z-nile/engine/status.luau
+z-nile/engine/store.luau
+z-nile/lib/sh.luau
 z-nile/tests/acceptance/c0120/checkpaths.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/scanners.luau
+z-nile/tests/run.luau

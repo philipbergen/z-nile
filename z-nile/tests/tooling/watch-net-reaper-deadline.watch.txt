@@ -2,7 +2,6 @@ scripts/hooks/session-end.sh
 z-nile/check.sh
 z-nile/engine/board.html
 z-nile/engine/board.luau
-z-nile/engine/main.luau
 z-nile/engine/reap.luau
 z-nile/engine/trackerstate.luau
 z-nile/engine/watchcmd.luau

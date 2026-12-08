@@ -12,7 +12,6 @@ z-nile/engine/easy.luau
 z-nile/engine/ids.luau
 z-nile/engine/light.luau
 z-nile/engine/lightgit.luau
-z-nile/engine/main.luau
 z-nile/engine/modelcmd.luau
 z-nile/engine/modelconsent.luau
 z-nile/engine/models.luau

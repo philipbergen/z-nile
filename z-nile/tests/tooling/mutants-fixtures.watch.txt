@@ -1,4 +1,3 @@
-z-nile/engine/main.luau
 z-nile/engine/mutants.luau
 z-nile/engine/work.luau
 z-nile/templates/issue/doc.md

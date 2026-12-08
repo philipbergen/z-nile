@@ -1,0 +1,3 @@
+# Refute 002: R0248 (answers to final-review-002.md)
+
+- F1: fixed 4499f400d: zz-test's Capture bullet now reads "`./zn commit`'s upkeep only renames or removes the paths its commit renamed or deleted, and the net's repairs only add paths", which agrees with the Upkeep bullet two lines up and with `watch.rewrite`'s `deletes`. The R19 row title in `mutants.md` now names the bound as well. consequences: skill text and a mutants-table title only. No spec pins either sentence (`git grep -n "only rename" -- z-nile/tests .trackers/z-nile/issues/active/c0441/acceptance` prints nothing), and a skill selects no spec.
