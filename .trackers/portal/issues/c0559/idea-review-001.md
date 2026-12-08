@@ -2,7 +2,7 @@
 
 ## Findings
 
-- F1: The Solution's "each promoted portal spec asserts only the outcomes that both today's code and f0550's design guarantee" does more than the Problem needs. The Problem covers only the assertions that pin each game's own place and would turn red under f0550. Read literally, the sentence also requires weakening or removing any other assertion that f0550's design doesn't explicitly guarantee, including ones that would stay green. The smallest fix narrows only the assertions that f0550's design would break.
+- F1: The third Solution bullet allows a play's reserved server to match "the title's own id or the shared place's id" without saying which applies when. A spec could then pass on the shared place with a per-title server, or on today's code with the shared id, which is the routing error these specs should catch. The accepted id needs to depend on a condition a reader can check, such as whether the entry names its own place.
 
 ## Verdict
 
