@@ -15,6 +15,7 @@ Approved by the owner on 2026-12-08. This page is the order of the work. It reco
   - [ ] E: Snake arena on Beta
   - [ ] F: payment live
   - [ ] G: launched
+- Owner rulings of 2026-12-08, recorded in f0550: all games go live together (no per-game open flag); on Beta a card is playable only if the shared place contains its game; a Studio-only setting picks the game to run; the Beta test runs before the code.
 - Work marked **(new)** below has no ticket yet. Each is captured as a ticket before its phase starts, and this page then names its id.
 
 ## Context
@@ -73,12 +74,12 @@ Existing tickets are reused throughout; new work is marked **(new)**.
 - Merge the rules branches: Snake **f0211**, **f0214**; Invaders **f0216**, **f0217**; Asteroids **f0220**, **f0221**.
 
 ### Phase 2: the shared game place, with Pickman as its first game
-1. Experiments first (Beta only): reserved-server record read by `PrivateServerId`; party teleport into a reserved server (E5); Rojo mounting four homes into one place (extends E1).
+1. Experiments first (Beta only): reserved-server record read by `PrivateServerId` (run 2026-12-08 for f0550: passed on every line, results in f0550's design); party teleport into a reserved server (E5, f0218's); Rojo mounting four homes into one place (extends E1, run for f0550: it builds).
 2. **f0550**: game table, host, client dispatcher, pools, cap enforcement, no-record refusal.
-3. Namespace the three scaffold games now (cheap, almost no code), then Pickman (mechanical rename of require paths and remotes).
+3. Pickman moves in: **f0568** (mounted under its own name, entry points become start modules, mounted in the shared place). The three scaffold games are namespaced by their own view tickets (f0213, f0218, f0222) when those are revised, and join the shared place only when playable, because a card is playable exactly when the shared place contains its game (owner, 2026-12-08).
 4. Portal: `Plays.luau` reserves, writes the record, teleports to the one game place; `Games.luau` and `Places.luau` read the game table.
-5. **c0210** revised to a two-place manifest and deploy onto the two existing places; **c0392**; **f0209** (the existing start place publishes the portal build instead of the lobby).
-6. Pickman joins the contract: **f0187** (return to portal), **c0198** (arcade boards, keeps its existing stores), **c0204** (arcade input cores).
+5. **c0558**, **c0559**, **c0561** (narrow the tests that pin one place per game), then **c0210** revised to a two-place manifest and deploy onto the two existing places; **c0392**; **f0209** (the existing start place publishes the portal build instead of the lobby).
+6. Pickman joins the contract: **f0187** (return to portal), **c0198** (arcade boards, keeps its existing stores), **c0204** (arcade input cores), **c0569** (receipts once per place).
 7. **c0188**: retire the lobby place.
 
 **Milestone A:** Beta is portal + game place. Pickman plays, pays (test mode), posts scores and returns. The other cards say "coming soon".
@@ -123,6 +124,7 @@ In parallel, independent of the above: Pickman polish (d0149, c0182, f0234, f023
 | E1+ | Does Rojo build one place from four homes plus the library? | Phase 2 |
 | E5 | Party teleport of two players into one reserved server | Invaders, Asteroids pair |
 | E6 | Snake arena player cap under load | f0212 |
+| E10 | Solo cap per game under load: fill one server with solo sessions and set the cap below where it degrades (starts at 8; owner, 2026-12-08) | launch |
 | E7 | Asteroids wrap drawing | f0222 |
 
 ## Critical files
@@ -148,5 +150,5 @@ In parallel, independent of the above: Pickman polish (d0149, c0182, f0234, f023
 - "5 R$ struck, 1 R$ sale" forever: keep, or change the wording (`portal/game-design.md:17`).
 - Friendly fire in Invaders; friendly fire and ship bounce in Asteroids.
 - Pickman tuning left open (blaster drop chance, shot grace).
-- Solo pool caps per game, and whether Pickman ever gets shared mazes (the plan keeps it solo).
+- Whether Pickman ever gets shared mazes (the plan keeps it solo). Solo caps start at 8 and are set by the load test E10.
 - How much sound and art the launch needs.
