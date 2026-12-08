@@ -279,13 +279,13 @@ return t.spec("c0522 AC1: Go stateutil, newcmd, status, and closecmd", function(
 				{ "status", "c0010", "new" },
 				{ "status", "c0010", "active" },
 				{ "status", "c0010", "closed" },
+				{ "new", "raft", "chore", "pair-raft", "c0015", "c0016", "--project", "z-nile" },
 				{ "status", "c0011", "prepared" },
 				{ "close", "c0010", "--reason", "duplicate" },
 				{ "close", "c0010", "--reason", "again" },
 				{ "close", "c0012", "--reason", "local close", "--carry" },
 				{ "close", "c0013", "--reason", "blocked" },
 				{ "close", "R0010", "--reason", "no" },
-				{ "new", "raft", "chore", "pair-raft", "c0015", "c0016", "--project", "z-nile" },
 			}
 
 			for _, args in cmds do
