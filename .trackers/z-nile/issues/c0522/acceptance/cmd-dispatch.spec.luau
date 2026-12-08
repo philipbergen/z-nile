@@ -447,9 +447,10 @@ return t.spec("c0522 AC4: cmd/zn Wave B native dispatch and host front-door", fu
 				`{mainDir}/z-nile/projects.toml`,
 				'retired = []\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 			)
-			fs.writeFile(`{mainDir}/.trackers/next`, "issue 50 seed-alpha-beta\nraft 50 seed-gamma-delta\n")
+			fs.writeFile(`{mainDir}/z-nile/settings.toml`, '[tracker]\nmode = "in-repo"\n')
 			fs.writeDir(`{mainDir}/.trackers/z-nile/issues`)
 			fs.writeDir(`{mainDir}/.trackers/z-nile/rafts`)
+			fs.writeFile(`{mainDir}/.trackers/next`, "issue 50 seed-alpha-beta\nraft 50 seed-gamma-delta\n")
 			local checkSh =
 				'#!/usr/bin/env bash\nHERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"\nsource "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\ncheck "AC1: ok" true\nfinish\n'
 			local function seedIssue(id: string, raft: string)
