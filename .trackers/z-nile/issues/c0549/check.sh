@@ -80,9 +80,10 @@ check "AC5: the eight cases that registration alone turns red (the two this chor
 	tests/acceptance/c0120/old-roots.spec.luau tests/tooling/light-path.spec.luau
 
 ac6() {
-	grep -qF -- '| `<name>/skills/<name>-arch/SKILL.md`, for `arcade`, `portal`, `snake`, `invaders`, `asteroids` and `artillery` |' "$ZN_ROOT/AGENTS.md" &&
-		grep -qF -- '| `<name>/skills/<name>-test/SKILL.md`, for the same six |' "$ZN_ROOT/AGENTS.md" &&
-		grep -qF -- 'with its home `artillery/` (c0549)' "$ZN_ROOT/AGENTS.md" &&
+	# AGENTS.md keeps no skill table since c0476: it names the project and its home, and sends every reader to
+	# z-nile/README.md, the map, whose skills table names artillery's two skills
+	grep -qF -- 'with its home `artillery/` (c0549)' "$ZN_ROOT/AGENTS.md" &&
+		grep -qF -- '`z-nile/README.md` is the map' "$ZN_ROOT/AGENTS.md" &&
 		grep -qF -- '`asteroids/`) and `artillery/` are Roblox games' "$ZN_ROOT/README.md" &&
 		grep -qF -- '`asteroids-arch`, `asteroids-test`, `artillery-arch`, `artillery-test` |' "$ZN_ROOT/z-nile/README.md" &&
 		grep -qF -- 'and `artillery/` (c0549) have the same home' "$ZN_ROOT/z-nile/README.md" &&
@@ -92,7 +93,7 @@ ac6() {
 	! grep -nF -e 'its home comes in c0549' -e 'has no home yet' "$ZN_ROOT/AGENTS.md" "$ZN_ROOT/z-nile/README.md" \
 		"$ZN_ROOT/z-nile/skills/zz-rules/SKILL.md"
 }
-check "AC6: AGENTS.md, both READMEs and zz-rules name artillery's home and skills" ac6
+check "AC6: AGENTS.md, both READMEs and zz-rules name artillery's home, and z-nile/README.md's skills table its skills" ac6
 
 ac7() {
 	# registration is the registry entry only: artillery is not retired, and the registry lists it
