@@ -1,0 +1,141 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-08 08:15	2 runs	0	0	other			1.654	1.630			tokens,ai
+2026-12-08 08:15	c0546: implement internal/cmd/cli primitives and tests	884	0	build							tokens,wall,cpu,ai
+2026-12-08 08:17	1 spec	0	0	test			13.982	33.900		13.982	tokens,ai
+2026-12-08 08:18	1 spec	0	0	test			11.164	16.500		11.164	tokens,ai
+2026-12-08 08:17	3 runs	0	0	other			3.489	3.540			tokens,ai
+2026-12-08 08:18	c0546: implement basic query commands (find, members, stamp, raft-plan, prompt)	589	8	build							tokens,wall,cpu,ai
+2026-12-08 08:21	1 spec	0	0	test			8.010	16.480		8.010	tokens,ai
+2026-12-08 08:21	2 runs	0	0	other			2.454	2.290			tokens,ai
+2026-12-08 08:21	c0546: implement list, tributaries, and workstreams	1678	2	build							tokens,wall,cpu,ai
+2026-12-08 08:25	1 spec	0	0	test			12.204	17.410		12.204	tokens,ai
+2026-12-08 08:25	2 runs	0	0	other			2.888	2.760			tokens,ai
+2026-12-08 08:25	c0546: implement guesses, contract/approval hashing, and rounds	1874	2	build							tokens,wall,cpu,ai
+2026-12-08 08:29	1 spec	0	0	test			13.823	18.460		13.823	tokens,ai
+2026-12-08 08:29	1 spec	0	0	test			9.332	16.070		9.332	tokens,ai
+2026-12-08 08:29	1 spec	0	0	test			11.985	16.630		11.985	tokens,ai
+2026-12-08 08:30	1 spec	0	0	test			7.203	5.990		7.203	tokens,ai
+2026-12-08 08:30	1 spec	0	0	test			7.812	6.380		7.812	tokens,ai
+2026-12-08 08:30	1 spec	0	0	test			5.113	31.370		5.113	tokens,ai
+2026-12-08 08:30	1 spec	0	0	test			13.407	18.110		13.407	tokens,ai
+2026-12-08 08:30	1 spec	0	0	test			9.284	16.180		9.284	tokens,ai
+2026-12-08 08:31	1 spec	0	0	test			11.982	16.800		11.982	tokens,ai
+2026-12-08 08:31	1 spec	0	0	test			7.428	6.240		7.428	tokens,ai
+2026-12-08 08:31	1 spec	0	0	test			7.819	6.470		7.819	tokens,ai
+2026-12-08 08:31	1 spec	0	0	test			20.601	39.260		20.601	tokens,ai
+2026-12-08 08:33	1 spec	0	0	test			13.446	18.250		13.446	tokens,ai
+2026-12-08 08:34	1 spec	0	0	test			9.255	16.230		9.255	tokens,ai
+2026-12-08 08:34	1 spec	0	0	test			11.735	16.680		11.735	tokens,ai
+2026-12-08 08:34	1 spec	0	0	test			7.604	6.220		7.604	tokens,ai
+2026-12-08 08:34	1 spec	0	0	test			7.839	6.440		7.839	tokens,ai
+2026-12-08 08:35	1 spec	0	0	test			21.634	39.550		21.634	tokens,ai
+2026-12-08 08:35	1 spec	0	0	test			13.382	17.410		13.382	tokens,ai
+2026-12-08 08:35	1 spec	0	0	test			9.257	16.200		9.257	tokens,ai
+2026-12-08 08:36	1 spec	0	0	test			11.973	16.660		11.973	tokens,ai
+2026-12-08 08:36	1 spec	0	0	test			7.631	6.310		7.631	tokens,ai
+2026-12-08 08:36	1 spec	0	0	test			7.780	6.490		7.780	tokens,ai
+2026-12-08 08:36	1 spec	0	0	test			20.797	39.390		20.797	tokens,ai
+2026-12-08 08:37	1 spec	0	0	test			41.317	42.570		41.317	tokens,ai
+2026-12-08 08:38	1 spec	0	0	test			13.190	17.400		13.190	tokens,ai
+2026-12-08 08:38	1 spec	0	0	test			9.490	16.240		9.490	tokens,ai
+2026-12-08 08:38	1 spec	0	0	test			11.963	16.500		11.963	tokens,ai
+2026-12-08 08:38	1 spec	0	0	test			7.653	6.330		7.653	tokens,ai
+2026-12-08 08:38	1 spec	0	0	test			7.861	6.550		7.861	tokens,ai
+2026-12-08 08:39	1 spec	0	0	test			44.333	45.470		44.333	tokens,ai
+2026-12-08 08:41	1 spec	0	0	test			0.616	0.430		0.616	tokens,ai
+2026-12-08 08:41	1 spec	0	0	test			0.412	0.420		0.412	tokens,ai
+2026-12-08 08:41	1 spec	0	0	test			0.421	0.420		0.421	tokens,ai
+2026-12-08 08:41	1 spec	0	0	test			7.675	6.290		7.675	tokens,ai
+2026-12-08 08:42	1 spec	0	0	test			7.811	6.500		7.811	tokens,ai
+2026-12-08 08:42	1 spec	0	0	test			0.415	0.420		0.415	tokens,ai
+2026-12-08 08:41	8 runs	0	0	other			26.339	32.860			tokens,ai
+2026-12-08 08:43	c0546: wire native query routing in cmd/zn and update tests	391	43	build							tokens,wall,cpu,ai
+2026-12-08 08:45	1 spec	0	0	test			7.616	6.940		7.616	tokens,ai
+2026-12-08 08:45	1 spec	0	0	test			3.077	2.310		3.077	tokens,ai
+2026-12-08 08:45	1 spec	0	0	test			5.760	31.890		5.760	tokens,ai
+2026-12-08 08:44	7 runs	0	0	other			10.114	10.940			tokens,ai
+2026-12-08 08:46	1 spec	0	0	test			13.410	18.060		13.410	tokens,ai
+2026-12-08 08:46	1 spec	0	0	test			9.276	16.120		9.276	tokens,ai
+2026-12-08 08:46	1 spec	0	0	test			11.958	16.800		11.958	tokens,ai
+2026-12-08 08:47	1 spec	0	0	test			7.618	6.290		7.618	tokens,ai
+2026-12-08 08:47	1 spec	0	0	test			7.832	6.460		7.832	tokens,ai
+2026-12-08 08:48	1 spec	0	0	test			43.738	45.330		43.738	tokens,ai
+2026-12-08 08:49	static	0	0	test			68.243	713.410		68.243	tokens,ai
+2026-12-08 08:51	1 run	0	0	other			1.657	3.090			tokens,ai
+2026-12-08 08:51	c0546: update live watch files and split reviewVerdictOK token	44	2	build							tokens,wall,cpu,ai
+2026-12-08 08:51	1 spec	0	0	test			13.598	18.270		13.598	tokens,ai
+2026-12-08 08:51	1 spec	0	0	test			9.245	16.120		9.245	tokens,ai
+2026-12-08 08:51	1 spec	0	0	test			11.951	16.680		11.951	tokens,ai
+2026-12-08 08:52	1 spec	0	0	test			7.816	6.300		7.816	tokens,ai
+2026-12-08 08:52	1 spec	0	0	test			7.822	6.450		7.822	tokens,ai
+2026-12-08 08:52	1 spec	0	0	test			1.663	1.380		1.663	tokens,ai
+2026-12-08 08:52	1 run	0	0	other			0.205	0.210			tokens,ai
+2026-12-08 08:52	c0546: gofmt rounds.go	1	1	build							tokens,wall,cpu,ai
+2026-12-08 08:52	1 spec	0	0	test			13.325	18.260		13.325	tokens,ai
+2026-12-08 08:53	1 spec	0	0	test			9.240	16.220		9.240	tokens,ai
+2026-12-08 08:53	1 spec	0	0	test			11.981	16.580		11.981	tokens,ai
+2026-12-08 08:53	1 spec	0	0	test			7.444	6.250		7.444	tokens,ai
+2026-12-08 08:53	1 spec	0	0	test			8.052	6.630		8.052	tokens,ai
+2026-12-08 08:54	1 spec	0	0	test			43.687	45.390		43.687	tokens,ai
+2026-12-08 08:56	static	0	0	test			66.770	699.580		66.770	tokens,ai
+2026-12-08 08:56	1 spec	0	0	test			1.658	1.150		1.658	tokens,ai
+2026-12-08 08:56	1 spec	0	0	test			1.856	1.310		1.856	tokens,ai
+2026-12-08 08:56	1 spec	0	0	test			1.664	1.140		1.664	tokens,ai
+2026-12-08 08:56	1 spec	0	0	test			3.545	2.810		3.545	tokens,ai
+2026-12-08 08:56	1 spec	0	0	test			12.614	2.210		12.614	tokens,ai
+2026-12-08 09:01	122 specs	0	0	test			283.349	1815.550		283.349	tokens,ai
+2026-12-08 09:01	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-08 09:07	affected	0	0	test			263.626	2053.760		263.626	tokens,ai
+2026-12-08 09:08	1 spec	0	0	test			13.189	17.380		13.189	tokens,ai
+2026-12-08 09:08	1 spec	0	0	test			9.297	16.010		9.297	tokens,ai
+2026-12-08 09:08	1 spec	0	0	test			11.917	16.690		11.917	tokens,ai
+2026-12-08 09:08	1 spec	0	0	test			7.872	6.510		7.872	tokens,ai
+2026-12-08 09:08	1 spec	0	0	test			8.008	6.710		8.008	tokens,ai
+2026-12-08 09:09	1 spec	0	0	test			42.266	44.510		42.266	tokens,ai
+2026-12-08 09:10	2 specs	0	0	test			2.485	2.060		2.485	tokens,ai
+2026-12-08 09:15	affected	0	0	test			263.988	2038.700		263.988	tokens,ai
+2026-12-08 09:15	R0266: addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-08 09:21	affected	0	0	test			265.265	2052.610		265.265	tokens,ai
+2026-12-08 09:22	1 spec	0	0	test			13.193	17.380		13.193	tokens,ai
+2026-12-08 09:22	1 spec	0	0	test			9.301	16.120		9.301	tokens,ai
+2026-12-08 09:22	1 spec	0	0	test			11.963	16.790		11.963	tokens,ai
+2026-12-08 09:22	1 spec	0	0	test			7.848	6.580		7.848	tokens,ai
+2026-12-08 09:22	1 spec	0	0	test			8.027	6.780		8.027	tokens,ai
+2026-12-08 09:23	1 spec	0	0	test			42.412	44.700		42.412	tokens,ai
+2026-12-08 09:28	1 spec	0	0	test			0.631	0.600		0.631	tokens,ai
+2026-12-08 09:28	1 spec	0	0	test			0.620	0.590		0.620	tokens,ai
+2026-12-08 09:28	1 spec	0	0	test			0.613	0.590		0.613	tokens,ai
+2026-12-08 09:28	1 spec	0	0	test			7.871	6.510		7.871	tokens,ai
+2026-12-08 09:28	1 spec	0	0	test			8.160	6.760		8.160	tokens,ai
+2026-12-08 09:28	1 spec	0	0	test			0.631	0.590		0.631	tokens,ai
+2026-12-08 09:29	2 specs	0	0	test			2.261	1.940		2.261	tokens,ai
+2026-12-08 09:42	affected	0	0	test			264.784	2055.690		264.784	tokens,ai
+2026-12-08 09:43	1 spec	0	0	test			13.158	17.520		13.158	tokens,ai
+2026-12-08 09:43	1 spec	0	0	test			9.496	16.420		9.496	tokens,ai
+2026-12-08 09:43	1 spec	0	0	test			11.892	16.760		11.892	tokens,ai
+2026-12-08 09:43	1 spec	0	0	test			7.836	6.590		7.836	tokens,ai
+2026-12-08 09:43	1 spec	0	0	test			8.262	6.820		8.262	tokens,ai
+2026-12-08 09:44	1 spec	0	0	test			42.454	44.830		42.454	tokens,ai
+2026-12-08 09:45	2 specs	0	0	test			2.448	2.020		2.448	tokens,ai
+2026-12-08 09:46	R0266: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-08 09:48	1 spec	0	0	test			13.230	18.130		13.230	tokens,ai
+2026-12-08 09:48	1 spec	0	0	test			9.302	16.150		9.302	tokens,ai
+2026-12-08 09:48	1 spec	0	0	test			11.763	16.710		11.763	tokens,ai
+2026-12-08 09:49	1 spec	0	0	test			7.876	6.480		7.876	tokens,ai
+2026-12-08 09:49	1 spec	0	0	test			8.047	6.680		8.047	tokens,ai
+2026-12-08 09:50	1 spec	0	0	test			42.491	44.470		42.491	tokens,ai
+2026-12-08 09:51	c0546: fix final-review-001 F1, F2, F3	136	12	code-review							tokens,wall,cpu,ai
+2026-12-08 09:52	1 spec	0	0	test			12.989	17.400		12.989	tokens,ai
+2026-12-08 09:52	1 spec	0	0	test			9.320	16.210		9.320	tokens,ai
+2026-12-08 09:52	1 spec	0	0	test			11.758	16.660		11.758	tokens,ai
+2026-12-08 09:52	1 spec	0	0	test			7.841	6.570		7.841	tokens,ai
+2026-12-08 09:52	1 spec	0	0	test			8.033	6.740		8.033	tokens,ai
+2026-12-08 09:53	1 spec	0	0	test			42.475	44.860		42.475	tokens,ai
+2026-12-08 09:55	static	0	0	test			67.956	709.090		67.956	tokens,ai
+2026-12-08 09:55	1 spec	0	0	test			2.294	1.560		2.294	tokens,ai
+2026-12-08 09:55	1 spec	0	0	test			2.260	1.710		2.260	tokens,ai
+2026-12-08 09:55	1 spec	0	0	test			2.071	1.540		2.071	tokens,ai
+2026-12-08 09:55	1 spec	0	0	test			3.738	3.110		3.738	tokens,ai
+2026-12-08 09:55	1 spec	0	0	test			13.011	2.540		13.011	tokens,ai
+2026-12-08 09:59	125 specs	0	0	test			245.260	1762.950		245.260	tokens,ai
+2026-12-08 09:59	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

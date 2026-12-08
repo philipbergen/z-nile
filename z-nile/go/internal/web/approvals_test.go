@@ -199,11 +199,19 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 			return err
 		}
-		if strings.Contains(filepath.ToSlash(p), "/cmd/zn/") || strings.Contains(filepath.ToSlash(p), "/internal/host/") {
+		slash := filepath.ToSlash(p)
+		if strings.Contains(slash, "/cmd/zn/") || strings.Contains(slash, "/internal/host/") {
 			return nil // the zn binary and the host layer are the person's own commands, not the daemon
 		}
 		b, _ := os.ReadFile(p)
-		in := strings.Contains(filepath.ToSlash(p), "/internal/web/")
+		if !strings.Contains(slash, "/internal/cmd/") && strings.Contains(string(b), `"znile/internal/cmd/`) {
+			t.Errorf("%s imports znile/internal/cmd/ (daemon packages must not import zn CLI commands)", p)
+		}
+		if strings.HasSuffix(slash, "/internal/cmd/query/rounds.go") {
+			// read-only CLI query parser checking markdown "Verdict: approve" lines; never imported by the daemon
+			return nil
+		}
+		in := strings.Contains(slash, "/internal/web/")
 		for _, w := range banned {
 			if strings.Contains(string(b), w) && (in || w == `"approve"`) {
 				t.Errorf("%s names %s", p, w)

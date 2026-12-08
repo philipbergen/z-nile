@@ -409,7 +409,7 @@ func TestAnEngineThatNeverStartedIsNotRefreshed(t *testing.T) {
 		return 0, fmt.Errorf("%w: exec format error", errNotStarted)
 	}
 	f.errOut.Reset()
-	if code := run([]string{"list"}, f.d); code != exitRefused {
+	if code := run([]string{"status"}, f.d); code != exitRefused {
 		t.Errorf("exit %d, want %d", code, exitRefused)
 	}
 	if !strings.Contains(f.errOut.String(), "noexec") || strings.Contains(f.errOut.String(), "moved the standing worktree") {

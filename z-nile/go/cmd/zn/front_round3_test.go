@@ -221,7 +221,7 @@ func TestTheEnginesChildrenDoNotHoldTheLock(t *testing.T) {
 	}
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { linger(); return 0, nil }
 	f.d.exec = func(path string, argv, env []string) error { linger(); return nil }
-	if code := run([]string{"list"}, f.d); code != 0 {
+	if code := run([]string{"status"}, f.d); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	l, err := host.LockTracker(filepath.Join(hostDir, ".trackers"), 300*time.Millisecond)

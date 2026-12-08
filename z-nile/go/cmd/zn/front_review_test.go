@@ -116,8 +116,22 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 	}
 	for _, args := range [][]string{{"new", "issue", "f", "x"}, {"list"}, {"audit"}, {"status"}, {"guesses", "f0001"}, {"find", "f0001"}, {"--help"}, {"help"}, {"version"}} {
 		starts = 0
-		if code := run(args, f.d); code != 0 || (args[0] != "version" && starts != 1) {
-			t.Errorf("%v: exit %d, %d starts: %s", args, code, starts, f.errOut.String())
+		f.out.Reset()
+		f.errOut.Reset()
+		code := run(args, f.d)
+		switch args[0] {
+		case "version", "list":
+			if code != 0 || starts != 0 {
+				t.Errorf("%v: exit %d, %d starts: %s", args, code, starts, f.errOut.String())
+			}
+		case "guesses", "find":
+			if code == exitRefused || starts != 0 {
+				t.Errorf("%v: exit %d, %d starts: %s", args, code, starts, f.errOut.String())
+			}
+		default:
+			if code != 0 || starts != 1 {
+				t.Errorf("%v: exit %d, %d starts: %s", args, code, starts, f.errOut.String())
+			}
 		}
 	}
 }
@@ -211,7 +225,7 @@ func TestTheLockIsHeldWhileTheEngineRuns(t *testing.T) {
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
 		return 0, f.d.exec(path, argv, env)
 	}
-	if code := run([]string{"list"}, f.d); code != 0 || !held {
+	if code := run([]string{"status"}, f.d); code != 0 || !held {
 		t.Errorf("exit %d, lock held during the engine: %v", code, held)
 	}
 	l, err := host.LockTracker(filepath.Join(hostDir, ".trackers"), time.Second)
@@ -245,13 +259,13 @@ func TestSeveralProjectsFollowTheFolder(t *testing.T) {
 		}
 		return "unset"
 	}
-	f.step(t, "list")
+	f.step(t, "status")
 	if got := zncwd(); got != "" && got != "unset" {
 		t.Errorf("from the host's src with two projects: ZN_CWD %q", got)
 	}
 	work := filepath.Join(hostDir, ".trackers", ".worktree", "zn")
 	f.d.cwd = func() (string, error) { return filepath.Join(work, ".trackers", "two"), nil }
-	f.step(t, "list")
+	f.step(t, "status")
 	if got := zncwd(); got != "two" {
 		t.Errorf("from the tracker worktree's .trackers/two/: ZN_CWD %q, want two", got)
 	}

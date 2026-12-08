@@ -347,6 +347,14 @@ func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
 	os.WriteFile(filepath.Join(like, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
 	os.WriteFile(filepath.Join(like, "z-nile", "projects.toml"), []byte("x"), 0o644)
 	outside := resolved(t)
+	for p := outside; p != filepath.Dir(p); p = filepath.Dir(p) {
+		if _, err := os.Stat(filepath.Join(p, ".trackers")); err == nil {
+			if dir, err := filepath.EvalSymlinks("/bin"); err == nil {
+				outside = dir
+			}
+			break
+		}
+	}
 	cases := []struct {
 		name    string
 		dir     string
@@ -364,11 +372,11 @@ func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
 		f.d.cwd = func() (string, error) { return c.dir, nil }
 		changed := ""
 		f.d.chdir = func(d string) error { changed = d; return nil }
-		if code := run([]string{"list", "--all"}, f.d); code != 0 || len(f.execs) != 1 {
+		if code := run([]string{"status", "--all"}, f.d); code != 0 || len(f.execs) != 1 {
 			t.Fatalf("%s: exit %d, %d execs: %s", c.name, code, len(f.execs), f.errOut.String())
 		}
 		argv := f.execs[0].argv
-		if len(argv) != 6 || argv[1] != "run" || argv[3] != "--" || argv[4] != "list" || argv[5] != "--all" {
+		if len(argv) != 6 || argv[1] != "run" || argv[3] != "--" || argv[4] != "status" || argv[5] != "--all" {
 			t.Errorf("%s: argv %q", c.name, argv)
 		}
 		if changed != c.wantTop {
@@ -417,7 +425,7 @@ func TestBareZnSetsTopCwdChdirsAndRunsBundledEngine(t *testing.T) {
 	f.d.cwd = func() (string, error) { return sub, nil }
 	changed := ""
 	f.d.chdir = func(d string) error { changed = d; return nil }
-	if code := run([]string{"list"}, f.d); code != 0 || len(f.execs) != 1 {
+	if code := run([]string{"status"}, f.d); code != 0 || len(f.execs) != 1 {
 		t.Fatalf("exit %d, %d execs: %s", code, len(f.execs), f.errOut.String())
 	}
 	if changed != repo {
@@ -478,7 +486,7 @@ func TestARefusedTrackerStopsBeforeTheEngine(t *testing.T) {
 	}
 	f.d.chdir = func(string) error { t.Error("zn changed folder"); return nil }
 	hostBefore, _ := openHost(t, hostDir).Snapshot()
-	if code := run([]string{"list"}, f.d); code != exitRefused {
+	if code := run([]string{"status"}, f.d); code != exitRefused {
 		t.Errorf("exit %d", code)
 	}
 	if len(f.execs) != 0 {

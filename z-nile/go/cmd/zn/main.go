@@ -18,6 +18,7 @@ import (
 	"time"
 
 	cmdgatequeue "znile/internal/cmd/gatequeue"
+	cmdquery "znile/internal/cmd/query"
 	cmdreap "znile/internal/cmd/reap"
 	cmdrun "znile/internal/cmd/run"
 	"znile/internal/host"
@@ -140,7 +141,7 @@ func run(args []string, d deps) int {
 		return 0
 	}
 	var tracker *host.Tracker
-	if wantsFrontDoor(args) {
+	if (ok || (len(args) > 0 && (args[0] == "gate-queue" || args[0] == "reap" || cmdquery.Handles(args[0])))) && wantsFrontDoor(args) {
 		var err error
 		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
@@ -197,6 +198,27 @@ func run(args []string, d deps) int {
 			UID:    uid,
 		})
 	}
+	if tracker == nil && len(args) > 0 && cmdquery.Handles(args[0]) {
+		lowerEngineCPU(d)
+		var dir string
+		env := d.env
+		if d.cwd != nil {
+			if cwd, err := d.cwd(); err == nil {
+				dir = cwd
+				if top, rel, ok := gitRepoTop(cwd, d.env); ok {
+					dir = top
+					env = withEnv(d.env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
+				}
+			}
+		}
+		code, _ := cmdquery.Run(context.Background(), args[0], args[1:], cmdquery.Options{
+			Dir:    dir,
+			Env:    env,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+		})
+		return code
+	}
 	if !ok {
 		fmt.Fprintln(d.stderr, "zn: this binary has no embedded Lune and engine (it was built with a plain go build). Build it with z-nile/lib/znbuild.sh.")
 		return exitUnavailable
@@ -220,9 +242,25 @@ func run(args []string, d deps) int {
 	lune := filepath.Join(dir, "bin", "lune")
 	argv := append([]string{lune, "run", filepath.Join(dir, "z-nile", "engine", "main"), "--"}, args...)
 	if tracker != nil {
+		if len(args) > 0 && cmdquery.Handles(args[0]) {
+			return runNativeInTracker(args, d, tracker, dir)
+		}
 		return runInTracker(d, tracker, dir, lune, argv)
 	}
 	return runLocalEngine(args, d, dir, p.AppRoot(dir), lune, argv)
+}
+
+func lowerEngineCPU(d deps) {
+	if d.lowerCPU == nil {
+		return
+	}
+	lim := uint64(1800)
+	if v := envLookup(d.env, "ZN_ENGINE_CPU"); v != "" {
+		if n, err := strconv.ParseUint(v, 10, 64); err == nil {
+			lim = n
+		}
+	}
+	d.lowerCPU(lim)
 }
 
 func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []string) int {
@@ -236,15 +274,7 @@ func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []str
 			return code
 		}
 	}
-	if d.lowerCPU != nil {
-		lim := uint64(1800)
-		if v := envLookup(d.env, "ZN_ENGINE_CPU"); v != "" {
-			if n, err := strconv.ParseUint(v, 10, 64); err == nil {
-				lim = n
-			}
-		}
-		d.lowerCPU(lim)
-	}
+	lowerEngineCPU(d)
 	env := appendRokitBin(withLuneFirst(d.env, filepath.Join(dir, "bin")), d.env)
 	if len(args) > 0 && args[0] == "work" {
 		if appArgs, wantUI, liveOff := workUIAppArgs(args[1:], d); wantUI {
@@ -573,6 +603,39 @@ func runInTracker(d deps, tracker *host.Tracker, dir, lune string, argv []string
 			code = 1
 		}
 	}
+	steps, err := tracker.Refresh(dir)
+	for _, s := range steps {
+		fmt.Fprintln(d.stderr, "zn: "+s)
+	}
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn: the command ran, but the tracker's worktree stays where it was: %v\n", err)
+	}
+	return code
+}
+
+// runNativeInTracker runs a host-allowed Wave A2 query command natively in Go under the tracker lock,
+// terminal output filter, sanitized environment, and post-run refresh without invoking Lune.
+func runNativeInTracker(args []string, d deps, tracker *host.Tracker, dir string) int {
+	lock, err := host.LockTracker(tracker.Dir, 30*time.Second)
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn: %v\n", err)
+		return exitRefused
+	}
+	defer lock.Release()
+	env, err := enterTrackerNative(d, tracker, dir, d.env)
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn: %v\n", err)
+		return exitRefused
+	}
+	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
+	code, _ := cmdquery.Run(context.Background(), args[0], args[1:], cmdquery.Options{
+		Dir:    tracker.Work,
+		Env:    env,
+		Stdout: out,
+		Stderr: errOut,
+	})
+	out.Flush()
+	errOut.Flush()
 	steps, err := tracker.Refresh(dir)
 	for _, s := range steps {
 		fmt.Fprintln(d.stderr, "zn: "+s)
