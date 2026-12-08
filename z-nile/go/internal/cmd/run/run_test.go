@@ -1,0 +1,395 @@
+package run_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	cmdrun "znile/internal/cmd/run"
+	"znile/internal/proc"
+)
+
+func TestParseArgs(t *testing.T) {
+	t.Parallel()
+
+	p, err := cmdrun.ParseArgs([]string{"echo", "hello"})
+	if err != nil {
+		t.Fatalf("ParseArgs defaults: %v", err)
+	}
+	if p.TimeSec != cmdrun.DefaultTime || p.CPUSec != cmdrun.DefaultTime || p.ReportPath != "" || strings.Join(p.Command, " ") != "echo hello" {
+		t.Fatalf("unexpected defaults: %+v", p)
+	}
+
+	p2, err := cmdrun.ParseArgs([]string{"--time", "12", "--cpu", "7", "--report", "/tmp/x.txt", "--", "sh", "-c", "true"})
+	if err != nil {
+		t.Fatalf("ParseArgs full: %v", err)
+	}
+	if p2.TimeSec != 12 || p2.CPUSec != 7 || p2.ReportPath != "/tmp/x.txt" || strings.Join(p2.Command, " ") != "sh -c true" {
+		t.Fatalf("unexpected full: %+v", p2)
+	}
+
+	pBound, err := cmdrun.ParseArgs([]string{"--time", "1", "--cpu", "3600", "--", "true"})
+	if err != nil || pBound.TimeSec != 1 || pBound.CPUSec != 3600 {
+		t.Fatalf("boundary limits: %+v err=%v", pBound, err)
+	}
+
+	pFlagStop, err := cmdrun.ParseArgs([]string{"cmd", "--time", "99999"})
+	if err != nil || pFlagStop.TimeSec != cmdrun.DefaultTime || strings.Join(pFlagStop.Command, " ") != "cmd --time 99999" {
+		t.Fatalf("options after command should pass through: %+v err=%v", pFlagStop, err)
+	}
+
+	bad := []struct {
+		args []string
+		want string
+	}{
+		{nil, "no command given"},
+		{[]string{"--"}, "no command given"},
+		{[]string{"--time"}, "--time needs a whole number of seconds"},
+		{[]string{"--time", "abc", "--", "true"}, "--time needs a whole number of seconds"},
+		{[]string{"--time", "-5", "--", "true"}, "--time needs a whole number of seconds"},
+		{[]string{"--time", "0", "--", "true"}, "--time must be 1..3600 seconds (got 0)"},
+		{[]string{"--time", "3601", "--", "true"}, "--time must be 1..3600 seconds (got 3601)"},
+		{[]string{"--time", "5", "--time", "6", "--", "true"}, "--time given twice"},
+		{[]string{"--cpu"}, "--cpu needs a whole number of seconds"},
+		{[]string{"--cpu", "0", "--", "true"}, "--cpu must be 1..3600 seconds (got 0)"},
+		{[]string{"--cpu", "3601", "--", "true"}, "--cpu must be 1..3600 seconds (got 3601)"},
+		{[]string{"--cpu", "5", "--cpu", "6", "--", "true"}, "--cpu given twice"},
+		{[]string{"--report"}, "--report needs a path"},
+		{[]string{"--report", "", "--", "true"}, "--report needs a path"},
+		{[]string{"--report", "a", "--report", "b", "--", "true"}, "--report given twice"},
+		{[]string{"--bogus", "--", "true"}, "unknown option --bogus"},
+	}
+	for _, tc := range bad {
+		if _, err := cmdrun.ParseArgs(tc.args); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("ParseArgs(%v): err=%v, want %q", tc.args, err, tc.want)
+		}
+	}
+}
+
+func TestFormatUsageAndEffectiveCPU(t *testing.T) {
+	t.Parallel()
+
+	u := cmdrun.FormatUsage("no command given")
+	want := "bounded: no command given\nusage: ./zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..3600, default 60)\n"
+	if u != want {
+		t.Fatalf("FormatUsage = %q, want %q", u, want)
+	}
+
+	eff, warn := cmdrun.EffectiveCPU(60, 25, true)
+	if eff != 25 || warn != "bounded: the caller's CPU limit of 25 s is lower than --cpu 60: it stays\n" {
+		t.Fatalf("EffectiveCPU lower = (%d, %q)", eff, warn)
+	}
+	effEq, warnEq := cmdrun.EffectiveCPU(25, 25, true)
+	if effEq != 25 || warnEq != "" {
+		t.Fatalf("EffectiveCPU equal = (%d, %q)", effEq, warnEq)
+	}
+	effInf, warnInf := cmdrun.EffectiveCPU(60, 0, false)
+	if effInf != 60 || warnInf != "" {
+		t.Fatalf("EffectiveCPU unlimited = (%d, %q)", effInf, warnInf)
+	}
+}
+
+func TestClassifyExit(t *testing.T) {
+	t.Parallel()
+
+	// Priority: Signalled > StarterGone > TimedOut > CPU > normal
+	c1 := cmdrun.ClassifyExit(cmdrun.ClassifyInput{Command: "x", Signalled: int(syscall.SIGINT), StarterGone: true, TimedOut: true})
+	if c1.ExitCode != 130 || c1.Stderr != "" {
+		t.Fatalf("signalled priority = %+v", c1)
+	}
+	c2 := cmdrun.ClassifyExit(cmdrun.ClassifyInput{Command: "x", StarterGone: true, TimedOut: true})
+	if c2.ExitCode != cmdrun.ExitStarterGone || c2.Stderr != "bounded: the process that started it is gone: stopped: x\n" {
+		t.Fatalf("starter-gone = %+v", c2)
+	}
+	c3 := cmdrun.ClassifyExit(cmdrun.ClassifyInput{Command: "x", TimedOut: true, TimeSec: 15})
+	if c3.ExitCode != cmdrun.ExitTimeout || c3.Stderr != "bounded: stopped at the wall-clock limit (--time 15 s): x\n" {
+		t.Fatalf("timed-out = %+v", c3)
+	}
+	c4 := cmdrun.ClassifyExit(cmdrun.ClassifyInput{Command: "x", ExitCode: 1, EffectiveCPU: 10, CPUSeconds: 9.0})
+	if c4.ExitCode != cmdrun.ExitCPULimit || c4.Stderr != "bounded: stopped at the CPU limit (--cpu 10 s, used 9.0 s): x\n" {
+		t.Fatalf("cpu exit 1 = %+v", c4)
+	}
+	c5 := cmdrun.ClassifyExit(cmdrun.ClassifyInput{Command: "x", ExitCode: 128 + int(syscall.SIGXCPU), EffectiveCPU: 10, CPUSeconds: 9.5})
+	if c5.ExitCode != cmdrun.ExitCPULimit || !strings.Contains(c5.Stderr, "stopped at the CPU limit") {
+		t.Fatalf("cpu sigxcpu = %+v", c5)
+	}
+	c6 := cmdrun.ClassifyExit(cmdrun.ClassifyInput{Command: "x", ExitCode: 4, EffectiveCPU: 10, CPUSeconds: 9.1})
+	if c6.ExitCode != 4 || c6.Stderr != "bounded: note: the command and its children used 9.1 s of CPU (limit 10 s per process)\n" {
+		t.Fatalf("cpu note = %+v", c6)
+	}
+	c7 := cmdrun.ClassifyExit(cmdrun.ClassifyInput{Command: "x", ExitCode: 0, EffectiveCPU: 10, CPUSeconds: 9.9})
+	if c7.ExitCode != 0 || c7.Stderr != "" {
+		t.Fatalf("exit 0 near cpu limit = %+v", c7)
+	}
+}
+
+func TestFormatAndAppendBuffer(t *testing.T) {
+	t.Parallel()
+
+	row := cmdrun.FormatBufferRow(cmdrun.BufferRow{
+		MS:      1700000000123,
+		Kind:    "run\t1",
+		Phase:   "test",
+		Subject: "a\nb\rc",
+		WallSec: 1.2346,
+		CPUSec:  0.5,
+		ID:      "c0521",
+		Branch:  "HEAD",
+		Head:    "abc123",
+	})
+	cols := strings.Split(row, "\t")
+	if len(cols) != 14 {
+		t.Fatalf("cols=%d (%q)", len(cols), row)
+	}
+	if cols[0] != "1700000000123" || cols[1] != "run 1" || cols[2] != "test" || cols[3] != "a b c" ||
+		cols[4] != "1.235" || cols[5] != "0.500" || cols[6] != "" || cols[7] != "1.235" ||
+		cols[8] != "" || cols[9] != "" || cols[10] != "tokens,ai" || cols[11] != "c0521" ||
+		cols[12] != "" || cols[13] != "abc123" {
+		t.Fatalf("unexpected cols: %q", cols)
+	}
+
+	dir := t.TempDir()
+	if err := cmdrun.AppendBuffer(dir, cmdrun.BufferRow{MS: 1, Kind: "run", Phase: "other", Subject: "run", ID: "c0521", Branch: "main", Head: "h1"}); err != nil {
+		t.Fatalf("AppendBuffer: %v", err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, ".cache", "measure.tsv"))
+	if err != nil || !strings.HasSuffix(string(b), "\n") {
+		t.Fatalf("read measure.tsv: %q err=%v", string(b), err)
+	}
+
+	// Refuses symlinked .cache
+	symRoot := t.TempDir()
+	target := t.TempDir()
+	if err := os.Symlink(target, filepath.Join(symRoot, ".cache")); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdrun.AppendBuffer(symRoot, cmdrun.BufferRow{MS: 1, Kind: "run"}); err == nil {
+		t.Fatal("expected AppendBuffer to refuse symlinked .cache")
+	}
+}
+
+func TestRunPathHygieneFocusAndStartErrors(t *testing.T) {
+	t.Parallel()
+
+	// Empty PATH + absolute HOME -> PATH=<home>/.rokit/bin (no trailing ':')
+	var gotEnv []string
+	var errBuf bytes.Buffer
+	code := cmdrun.Run(context.Background(), []string{"--time", "5", "--", "true"}, cmdrun.Options{
+		Dir:    t.TempDir(),
+		Env:    []string{"HOME=/abs/home", "PATH=", "ZN_MEASURED=1"},
+		Stderr: &errBuf,
+		Runner: func(_ context.Context, _ string, _ []string, opts proc.RunOptions) (proc.RunResult, error) {
+			gotEnv = opts.Env
+			return proc.RunResult{ExitCode: 0}, nil
+		},
+	})
+	if code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errBuf.String())
+	}
+	var gotPath string
+	for _, kv := range gotEnv {
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			gotPath = v
+		}
+	}
+	if gotPath != "/abs/home/.rokit/bin" {
+		t.Fatalf("PATH=%q, want /abs/home/.rokit/bin", gotPath)
+	}
+
+	// Relative HOME does not prepend to PATH
+	var gotEnvRel []string
+	cmdrun.Run(context.Background(), []string{"--time", "5", "--", "true"}, cmdrun.Options{
+		Dir: t.TempDir(),
+		Env: []string{"HOME=relative/home", "PATH=/usr/bin", "ZN_MEASURED=1"},
+		Runner: func(_ context.Context, _ string, _ []string, opts proc.RunOptions) (proc.RunResult, error) {
+			gotEnvRel = opts.Env
+			return proc.RunResult{ExitCode: 0}, nil
+		},
+	})
+	for _, kv := range gotEnvRel {
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok && v != "/usr/bin" {
+			t.Fatalf("relative HOME modified PATH to %q", v)
+		}
+	}
+
+	// Focus fallback when ZN_MEASURE_ID is unset
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".cache"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".cache", "tracker-focus"), []byte("  c0521  \n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	codeF := cmdrun.Run(context.Background(), []string{"--time", "5", "--", "true"}, cmdrun.Options{
+		Dir: root,
+		Env: []string{"ZN_MEASURED="},
+		GitTop: func(string, []string) (string, string, string, bool) {
+			return root, "R0265/1/c0521", "deadbeef", true
+		},
+		Runner: func(_ context.Context, _ string, _ []string, _ proc.RunOptions) (proc.RunResult, error) {
+			return proc.RunResult{ExitCode: 0, Timing: proc.Timing{Wall: 100 * time.Millisecond}}, nil
+		},
+	})
+	if codeF != 0 {
+		t.Fatalf("focus run code=%d", codeF)
+	}
+	mb, err := os.ReadFile(filepath.Join(root, ".cache", "measure.tsv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cols := strings.Split(strings.TrimSuffix(string(mb), "\n"), "\t")
+	if len(cols) != 14 || cols[11] != "c0521" || cols[12] != "R0265/1/c0521" || cols[13] != "deadbeef" {
+		t.Fatalf("focus measure cols = %q", cols)
+	}
+
+	// Runner start error -> 127 on ErrNotFound, 126 on other error
+	var e127 bytes.Buffer
+	c127 := cmdrun.Run(context.Background(), []string{"--time", "5", "--", "missing"}, cmdrun.Options{
+		Env:    []string{"ZN_MEASURED=1"},
+		Stderr: &e127,
+		Runner: func(context.Context, string, []string, proc.RunOptions) (proc.RunResult, error) {
+			return proc.RunResult{}, exec.ErrNotFound
+		},
+	})
+	if c127 != 127 || !strings.Contains(e127.String(), "bounded: cannot run missing:") {
+		t.Fatalf("ErrNotFound -> (%d, %q)", c127, e127.String())
+	}
+	var e126 bytes.Buffer
+	c126 := cmdrun.Run(context.Background(), []string{"--time", "5", "--", "noperm"}, cmdrun.Options{
+		Env:    []string{"ZN_MEASURED=1"},
+		Stderr: &e126,
+		Runner: func(context.Context, string, []string, proc.RunOptions) (proc.RunResult, error) {
+			return proc.RunResult{}, errors.New("permission denied")
+		},
+	})
+	if c126 != 126 || !strings.Contains(e126.String(), "bounded: cannot run noperm:") {
+		t.Fatalf("other error -> (%d, %q)", c126, e126.String())
+	}
+
+	// ZN_RUN_RECORD fallback creates zn-run-<pid>.txt
+	tmpRec := t.TempDir()
+	codeRec := cmdrun.Run(context.Background(), []string{"--time", "5", "--", "true"}, cmdrun.Options{
+		Dir: tmpRec,
+		Env: []string{"TMPDIR=" + tmpRec, "ZN_RUN_RECORD=1", "ZN_MEASURED="},
+		GitTop: func(string, []string) (string, string, string, bool) {
+			return "", "", "", false
+		},
+		Runner: func(context.Context, string, []string, proc.RunOptions) (proc.RunResult, error) {
+			return proc.RunResult{ExitCode: 0, Timing: proc.Timing{Wall: 12 * time.Millisecond}}, nil
+		},
+	})
+	if codeRec != 0 {
+		t.Fatalf("ZN_RUN_RECORD code=%d", codeRec)
+	}
+	matches, _ := filepath.Glob(filepath.Join(tmpRec, "zn-run-*.txt"))
+	if len(matches) != 1 {
+		t.Fatalf("expected 1 zn-run-*.txt, got %v", matches)
+	}
+	rb, _ := os.ReadFile(matches[0])
+	if !regexp.MustCompile(`^wall=\d+\.\d{3} cpu=\d+\.\d{3}\n$`).Match(rb) {
+		t.Fatalf("report contents = %q", string(rb))
+	}
+}
+
+func TestRunDirectExecPathResolution(t *testing.T) {
+	t.Parallel()
+
+	base := t.TempDir()
+	home := filepath.Join(base, "home")
+	rokitBin := filepath.Join(home, ".rokit", "bin")
+	if err := os.MkdirAll(rokitBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	toolPath := filepath.Join(rokitBin, "rokit-only-tool-c0521")
+	if err := os.WriteFile(toolPath, []byte("#!/bin/sh\necho rokit-tool-ran\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Direct-exec branch (effective == inherited) finds $HOME/.rokit/bin tool with PATH=/usr/bin:/bin
+	var out, errBuf bytes.Buffer
+	code := cmdrun.Run(context.Background(), []string{"--time", "10", "--cpu", "10", "--", "rokit-only-tool-c0521"}, cmdrun.Options{
+		Dir:         base,
+		Env:         []string{"HOME=" + home, "PATH=/usr/bin:/bin", "ZN_MEASURED=1"},
+		Stdout:      &out,
+		Stderr:      &errBuf,
+		GetCPULimit: func() (uint64, bool) { return 10, true },
+	})
+	if code != 0 || out.String() != "rokit-tool-ran\n" {
+		t.Fatalf("direct-exec rokit tool = (%d, out=%q, err=%q), want (0, rokit-tool-ran)", code, out.String(), errBuf.String())
+	}
+
+	// Non-executable 0o644 tool on PATH exits 126
+	nonExecDir := filepath.Join(base, "noexec")
+	if err := os.MkdirAll(nonExecDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(nonExecDir, "noexec-tool-c0521"), []byte("#!/bin/sh\necho nope\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var neErr bytes.Buffer
+	codeNE := cmdrun.Run(context.Background(), []string{"--time", "10", "--cpu", "10", "--", "noexec-tool-c0521"}, cmdrun.Options{
+		Dir:         base,
+		Env:         []string{"PATH=" + nonExecDir + ":/usr/bin:/bin", "ZN_MEASURED=1"},
+		Stderr:      &neErr,
+		GetCPULimit: func() (uint64, bool) { return 10, true },
+	})
+	if codeNE != 126 || !strings.Contains(neErr.String(), "bounded: cannot run noexec-tool-c0521:") {
+		t.Fatalf("non-executable tool = (%d, %q), want 126", codeNE, neErr.String())
+	}
+
+	// Non-executable earlier on PATH is skipped when later PATH entry is executable
+	if err := os.WriteFile(filepath.Join(nonExecDir, "rokit-only-tool-c0521"), []byte("#!/bin/sh\necho shadow\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var shadowOut, shadowErr bytes.Buffer
+	codeShadow := cmdrun.Run(context.Background(), []string{"--time", "10", "--cpu", "10", "--", "rokit-only-tool-c0521"}, cmdrun.Options{
+		Dir:         base,
+		Env:         []string{"PATH=" + nonExecDir + ":" + rokitBin + ":/usr/bin:/bin", "ZN_MEASURED=1"},
+		Stdout:      &shadowOut,
+		Stderr:      &shadowErr,
+		GetCPULimit: func() (uint64, bool) { return 10, true },
+	})
+	if codeShadow != 0 || shadowOut.String() != "rokit-tool-ran\n" {
+		t.Fatalf("skip non-exec PATH entry = (%d, out=%q, err=%q)", codeShadow, shadowOut.String(), shadowErr.String())
+	}
+
+	// Empty PATH searches zero directories (never defaults to '.')
+	workDir := filepath.Join(base, "work")
+	if err := os.MkdirAll(workDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(workDir, "cwd-tool"), []byte("#!/bin/sh\necho from-cwd\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var emptyPathErr bytes.Buffer
+	codeEP := cmdrun.Run(context.Background(), []string{"--time", "10", "--cpu", "10", "--", "cwd-tool"}, cmdrun.Options{
+		Dir:         workDir,
+		Env:         []string{"PATH=", "ZN_MEASURED=1"},
+		Stderr:      &emptyPathErr,
+		GetCPULimit: func() (uint64, bool) { return 10, true },
+	})
+	if codeEP != 127 {
+		t.Fatalf("empty PATH cwd-tool = (%d, %q), want 127", codeEP, emptyPathErr.String())
+	}
+
+	// Relative slash path resolves against Options.Dir
+	var relOut, relErr bytes.Buffer
+	codeRel := cmdrun.Run(context.Background(), []string{"--time", "10", "--cpu", "10", "--", "./cwd-tool"}, cmdrun.Options{
+		Dir:         workDir,
+		Env:         []string{"PATH=/usr/bin:/bin", "ZN_MEASURED=1"},
+		Stdout:      &relOut,
+		Stderr:      &relErr,
+		GetCPULimit: func() (uint64, bool) { return 10, true },
+	})
+	if codeRel != 0 || relOut.String() != "from-cwd\n" {
+		t.Fatalf("relative slash command = (%d, out=%q, err=%q)", codeRel, relOut.String(), relErr.String())
+	}
+}

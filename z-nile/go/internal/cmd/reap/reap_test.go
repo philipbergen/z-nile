@@ -1,0 +1,191 @@
+package reap_test
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"znile/internal/cmd/reap"
+)
+
+func TestSecondsParseAndName(t *testing.T) {
+	t.Parallel()
+
+	secCases := []struct {
+		in   string
+		want int
+		ok   bool
+	}{
+		{"05:09", 309, true},
+		{"14:02:11", 14*3600 + 2*60 + 11, true},
+		{"05-17:14:35", 5*86400 + 17*3600 + 14*60 + 35, true},
+		{"840:12.40", 840*60 + 12, true},
+		{"bad", 0, false},
+		{"12", 0, false},
+		{"1:2:3:4", 0, false},
+	}
+	for _, tc := range secCases {
+		got, ok := reap.Seconds(tc.in)
+		if ok != tc.ok || got != tc.want {
+			t.Errorf("Seconds(%q) = (%d, %v), want (%d, %v)", tc.in, got, ok, tc.want, tc.ok)
+		}
+	}
+
+	if got := reap.Name("-/bin/zsh -i"); got != "zsh" {
+		t.Fatalf("Name login shell = %q", got)
+	}
+	fw := "/opt/homebrew/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python script.py"
+	if !reap.IsFrameworkPython(fw) || reap.Name(fw) != "python3" {
+		t.Fatalf("framework python = (%v, %q)", reap.IsFrameworkPython(fw), reap.Name(fw))
+	}
+
+	longCmd := strings.Repeat("a", 120)
+	shown := reap.Shown(longCmd)
+	if len(shown) != 103 || !strings.HasSuffix(shown, "...") {
+		t.Fatalf("Shown truncated len=%d %q", len(shown), shown)
+	}
+}
+
+func TestHelpersScopeAndValidation(t *testing.T) {
+	t.Parallel()
+
+	if !reap.IsToolShell("/bin/zsh -c source /Users/me/.claude/shell-snapshots/snap.sh") {
+		t.Fatal("expected tool shell")
+	}
+	if !reap.IsAgyToolShell("/bin/zsh -c echo hi") || reap.IsAgyToolShell("/usr/bin/perl -c x") {
+		t.Fatal("IsAgyToolShell mismatch")
+	}
+	if !reap.ValidateConversation("conv_1.2-a") || reap.ValidateConversation("") || reap.ValidateConversation("a..b") || reap.ValidateConversation("a/b") {
+		t.Fatal("ValidateConversation mismatch")
+	}
+
+	sc := reap.BuildScope("/Users/me/code/pickman", "501", "/private/var/folders/x/T", nil)
+	if !sc.SessionAnywhere || len(sc.Roots) != 1 || sc.Roots[0] != "/Users/me/code/pickman" {
+		t.Fatalf("BuildScope default = %+v", sc)
+	}
+	wantScratch := []string{
+		"/private/tmp/claude-501/-Users-me-code-pickman",
+		"/private/var/folders/x/T/claude-501/-Users-me-code-pickman",
+		"/private/var/folders/x/T/pickman-run.",
+		"/private/var/folders/x/T/pickman-guard.",
+	}
+	if strings.Join(sc.Scratch, "\n") != strings.Join(wantScratch, "\n") {
+		t.Fatalf("BuildScope scratch = %v, want %v", sc.Scratch, wantScratch)
+	}
+
+	lsof := reap.ParseLsofCwd("p100\nn/Users/me/code/pickman\np200\nn/tmp\n")
+	if lsof[100] != "/Users/me/code/pickman" || lsof[200] != "/tmp" {
+		t.Fatalf("ParseLsofCwd = %v", lsof)
+	}
+
+	running := reap.ParseRunning(
+		"100 S Sat Oct 31 13:00:00 2026\n200 Z Sat Oct 31 13:00:00 2026\n300 S Sat Oct 31 13:01:00 2026\n",
+		map[int]string{
+			100: "Sat Oct 31 13:00:00 2026",
+			200: "Sat Oct 31 13:00:00 2026",
+			300: "Sat Oct 31 13:00:00 2026",
+		},
+	)
+	if !running[100] || running[200] || running[300] {
+		t.Fatalf("ParseRunning = %v, want only 100", running)
+	}
+}
+
+func TestParseFlagsAndRunnerEdgeCases(t *testing.T) {
+	t.Parallel()
+
+	f := reap.ParseFlags([]string{"--dry-run", "--quiet", "--auto", "--session-end", "--min-age", "10", "--root", "/a", "--root", "/b", "--under", "42", "--conversation", "c-1", "--log", "/tmp/l"})
+	if !f.DryRun || !f.Quiet || !f.Auto || !f.SessionEnd || !f.HasMinAge || f.MinAgeRaw != "10" || len(f.Roots) != 2 || !f.HasUnder || f.UnderRaw != "42" || !f.HasConversation || f.Conversation != "c-1" || f.LogPath != "/tmp/l" {
+		t.Fatalf("ParseFlags = %+v", f)
+	}
+
+	// Non-integer --under refused with exit 2
+	var errUnder bytes.Buffer
+	codeUnder := reap.Run(context.Background(), []string{"--under", "notnum", "--root", "/fixture/x"}, reap.Runner{
+		GOOS:   "darwin",
+		UID:    501,
+		PID:    99,
+		Home:   "/Users/me",
+		Stderr: &errUnder,
+		Exec: func(context.Context, string, []string, string, ...string) (string, string, int, error) {
+			return "", "", 0, nil
+		},
+	})
+	if codeUnder != 2 || !strings.Contains(errUnder.String(), "--under notnum is no session's process") {
+		t.Fatalf("non-integer --under = (%d, %q)", codeUnder, errUnder.String())
+	}
+
+	// Stuck process triggers SIGKILL and exits 1 with COULD NOT STOP
+	var stuckErr bytes.Buffer
+	var sigs []syscall.Signal
+	codeStuck := reap.Run(context.Background(), []string{"--min-age", "0", "--root", "/fixture/in"}, reap.Runner{
+		GOOS:   "darwin",
+		UID:    501,
+		PID:    99,
+		Home:   "/Users/me",
+		Now:    func() time.Time { return time.Unix(1793500000, 0) },
+		Stderr: &stuckErr,
+		Sleep:  func(time.Duration) {},
+		Signal: func(_ int, sig syscall.Signal) error {
+			sigs = append(sigs, sig)
+			return nil
+		},
+		Exec: func(_ context.Context, _ string, _ []string, name string, args ...string) (string, string, int, error) {
+			joined := strings.Join(args, " ")
+			if name == "env" && strings.Contains(joined, "lstart=,command=") {
+				return "  500     1   501 05:00 0:01.00 Sat Oct 31 13:00:00 2026 perl -e sleep\n", "", 0, nil
+			}
+			if name == "env" && strings.Contains(joined, "pid=,stat=,lstart=") {
+				return "500 S Sat Oct 31 13:00:00 2026\n", "", 0, nil
+			}
+			if name == "lsof" {
+				return "p500\nn/fixture/in\n", "", 0, nil
+			}
+			return "", "", 0, nil
+		},
+	})
+	if codeStuck != 1 || !strings.Contains(stuckErr.String(), "COULD NOT STOP") {
+		t.Fatalf("stuck process = (%d, %q)", codeStuck, stuckErr.String())
+	}
+	if len(sigs) != 2 || sigs[0] != syscall.SIGTERM || sigs[1] != syscall.SIGKILL {
+		t.Fatalf("expected TERM then KILL, got %v", sigs)
+	}
+
+	// Symlinked --log is refused safely without following symlink
+	dir := t.TempDir()
+	victim := filepath.Join(dir, "victim.log")
+	if err := os.WriteFile(victim, []byte("keep\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	symLog := filepath.Join(dir, "sym.log")
+	if err := os.Symlink(victim, symLog); err != nil {
+		t.Fatal(err)
+	}
+	reap.Run(context.Background(), []string{"--dry-run", "--min-age", "0", "--root", "/fixture/in", "--log", symLog}, reap.Runner{
+		GOOS:   "darwin",
+		UID:    501,
+		PID:    99,
+		Home:   "/Users/me",
+		Now:    func() time.Time { return time.Unix(1793500000, 0) },
+		Stderr: &bytes.Buffer{},
+		Exec: func(_ context.Context, _ string, _ []string, name string, args ...string) (string, string, int, error) {
+			joined := strings.Join(args, " ")
+			if name == "env" && strings.Contains(joined, "lstart=,command=") {
+				return "  500     1   501 05:00 0:01.00 Sat Oct 31 13:00:00 2026 perl -e sleep\n", "", 0, nil
+			}
+			if name == "lsof" {
+				return "p500\nn/fixture/in\n", "", 0, nil
+			}
+			return "", "", 0, nil
+		},
+	})
+	vb, _ := os.ReadFile(victim)
+	if string(vb) != "keep\n" {
+		t.Fatalf("symlinked --log overwrote victim: %q", string(vb))
+	}
+}

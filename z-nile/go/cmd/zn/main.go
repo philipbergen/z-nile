@@ -17,6 +17,9 @@ import (
 	"syscall"
 	"time"
 
+	cmdgatequeue "znile/internal/cmd/gatequeue"
+	cmdreap "znile/internal/cmd/reap"
+	cmdrun "znile/internal/cmd/run"
 	"znile/internal/host"
 	"znile/internal/livecmd"
 	"znile/internal/payload"
@@ -87,9 +90,9 @@ func versionLabel() string {
 	return build
 }
 
-// run is zn: `version`, `init`, `install`, `upgrade` and GitHub `release` run in Go, `run`, `live` and `app` use the
-// embedded runtime, and every other command goes to the engine under the extracted Lune. It returns only when something
-// failed or the (fake) exec returned.
+// run is zn: `version`, `init`, `install`, `upgrade`, GitHub `release`, `run`, `gate-queue`, and `reap` run in Go,
+// `live` and `app` use the embedded runtime, and every other command goes to the engine under the extracted Lune. It
+// returns only when something failed or the (fake) exec returned.
 func run(args []string, d deps) int {
 	if len(args) > 0 && args[0] == "init" { // answered in Go: the engine is not needed and not started
 		return runInit(args[1:], d)
@@ -102,6 +105,21 @@ func run(args []string, d deps) int {
 	}
 	if len(args) > 0 && args[0] == "release" && isGitHubReleaseArgs(args[1:]) {
 		return runRelease(args[1:], d)
+	}
+	if len(args) > 0 && args[0] == "run" {
+		var dir string
+		if d.cwd != nil {
+			if c, err := d.cwd(); err == nil {
+				dir = c
+			}
+		}
+		return cmdrun.Run(context.Background(), args[1:], cmdrun.Options{
+			Dir:    dir,
+			Env:    d.env,
+			Stdin:  d.stdin,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+		})
 	}
 	p, ok := d.embedded()
 	if len(args) == 1 && args[0] == "version" {
@@ -122,7 +140,7 @@ func run(args []string, d deps) int {
 		return 0
 	}
 	var tracker *host.Tracker
-	if ok && wantsFrontDoor(args) {
+	if wantsFrontDoor(args) {
 		var err error
 		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
@@ -140,6 +158,45 @@ func run(args []string, d deps) int {
 			return exitRefused
 		}
 	}
+	if tracker == nil && len(args) > 0 && args[0] == "gate-queue" {
+		var dir string
+		if d.cwd != nil {
+			if c, err := d.cwd(); err == nil {
+				dir = c
+			}
+		}
+		uid := 0
+		if d.getuid != nil {
+			uid = d.getuid()
+		}
+		return cmdgatequeue.Run(context.Background(), args[1:], cmdgatequeue.Options{
+			Dir:    dir,
+			Env:    d.env,
+			Stdin:  d.stdin,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+			UID:    uid,
+		})
+	}
+	if tracker == nil && len(args) > 0 && args[0] == "reap" {
+		var dir string
+		if d.cwd != nil {
+			if c, err := d.cwd(); err == nil {
+				dir = c
+			}
+		}
+		uid := 0
+		if d.getuid != nil {
+			uid = d.getuid()
+		}
+		return cmdreap.Run(context.Background(), args[1:], cmdreap.Runner{
+			Dir:    dir,
+			Env:    d.env,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+			UID:    uid,
+		})
+	}
 	if !ok {
 		fmt.Fprintln(d.stderr, "zn: this binary has no embedded Lune and engine (it was built with a plain go build). Build it with z-nile/lib/znbuild.sh.")
 		return exitUnavailable
@@ -154,9 +211,6 @@ func run(args []string, d deps) int {
 		fmt.Fprintf(d.stderr, "zn: %v\n", err)
 		return exitRefused
 	}
-	if len(args) > 0 && args[0] == "run" {
-		return runBoundedCmd(args[1:], d, dir)
-	}
 	if len(args) > 0 && args[0] == "live" {
 		return livecmd.RunLive(args[1:], liveOpts(d, p.AppRoot(dir)))
 	}
@@ -169,37 +223,6 @@ func run(args []string, d deps) int {
 		return runInTracker(d, tracker, dir, lune, argv)
 	}
 	return runLocalEngine(args, d, dir, p.AppRoot(dir), lune, argv)
-}
-
-func runBoundedCmd(args []string, d deps, dir string) int {
-	perlPath, err := exec.LookPath("perl")
-	if err != nil {
-		perlPath = "/usr/bin/perl"
-	}
-	env := appendRokitBin(withLuneFirst(d.env, filepath.Join(dir, "bin")), d.env)
-	if envLookup(env, "ZN_MEASURED") == "" {
-		if d.cwd != nil {
-			if cwd, err := d.cwd(); err == nil {
-				if top, _, ok := gitRepoTop(cwd, env); ok {
-					env = withEnv(env, map[string]string{
-						"ZN_TOP":             top,
-						"ZN_MEASURE_BUFFER":  "1",
-						"ZN_MEASURE_KIND":    "run",
-						"ZN_MEASURE_PHASE":   "other",
-						"ZN_MEASURE_SUBJECT": "run",
-					})
-				}
-			}
-		}
-	} else {
-		env = withoutEnv(env, "ZN_MEASURE_BUFFER")
-	}
-	argv := append([]string{perlPath, filepath.Join(dir, "z-nile", "lib", "bounded.pl")}, args...)
-	if err := d.exec(perlPath, argv, env); err != nil {
-		fmt.Fprintf(d.stderr, "zn: cannot run %s: %v\n", perlPath, err)
-		return exitRefused
-	}
-	return 0
 }
 
 func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []string) int {
@@ -440,17 +463,6 @@ func lowerCPULimit(limit uint64) {
 		rl.Cur = limit
 		_ = syscall.Setrlimit(syscall.RLIMIT_CPU, &rl)
 	}
-}
-
-func withoutEnv(env []string, key string) []string {
-	out := make([]string, 0, len(env))
-	for _, e := range env {
-		k, _, _ := strings.Cut(e, "=")
-		if k != key {
-			out = append(out, e)
-		}
-	}
-	return out
 }
 
 func cleanGitEnv(env []string) []string {
