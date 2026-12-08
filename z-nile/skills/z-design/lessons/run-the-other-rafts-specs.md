@@ -2,7 +2,7 @@
 title: A rule handed to another raft is run against that raft's specs
 when: design
 tags: [rafts, conflicts, specs]
-check: When this raft hands another prepared raft a rule ("whoever lands second does X"), has X been checked against that raft's sequestered and promoted specs, and do both rafts' specs pass with both changes in, whichever lands second?
+check: When this raft hands another prepared raft a rule ("whoever lands second does X"), has X been checked against that raft's sequestered and promoted specs, and do both rafts' specs pass with both changes in, whichever lands second? When the other side is a chore that narrows the specs, does the chore's own Problem and Solution name every change, per spec, in the form that ran (and that its idea review allows)?
 ---
 A rule that looks easy from this raft's side can be impossible from the other's: the other raft's sequestered specs pin what it builds, and its executor may not edit them, so a rule that breaks one of them stops that raft.
 
@@ -13,3 +13,5 @@ A rule that looks easy from this raft's side can be impossible from the other's:
 **Note** (f0143 design review 001 F3, and the rerun after it): run the other issue's sequestered specs on a tree with both changes, not only your own. f0146's controls.spec read "the second-to-last intent" after pressing DPadUp then W on a stub clock of 0, so f0143's boost made it red; and the order of f0126's pick cap and the boost was semantic but unchecked until a case named both. When one issue lands after another, depend on it and prove the pair on a merged prototype.
 
 **Note** (c0265 design review 011 F1): before adding a positional parameter to a shared function (`board.build`), search the sequestered specs of every active raft for calls to it; R0083 (c0118) had already given that slot to `facts`. Prefer a new function (`board.withVerdicts`) over a new parameter when another raft is in flight on the same module.
+
+**Note** (f0550 design review 002 F1 and 003 F1): a chore in `depends_on` is designed from its own text, not from the hand-off. f0550's Overrides line handed c0559 six spec changes and an unconditional "own id or shared id" helper; c0559's captured Solution named one change, and its idea review had refused the unconditional form. Write the narrowed forms the way the chore's text and challenge allow (here: the entry's own place when `Games.LIST` names one, else `GamesPlaceId`), run them on both trees, and have the chore's text widened per spec before the design is prepared.
