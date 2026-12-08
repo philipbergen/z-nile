@@ -1,0 +1,27 @@
+- design-review-001 F1 (erred z-design): one-off: the deferral matched the owner's plan; the owner ruled it as a Scope decision this round
+- design-review-001 F2 (erred z-design): one-off: Beta experiments written as after-the-code Phase 1; the owner ruled "Test first" and the experiment is now step 1
+- design-review-001 F3 (erred z-design): one-off: a new yield between pairing and sending in this design's pair path
+- design-review-001 F4 (erred z-design): one-off: the pair's budget was charged after the line was committed
+- design-review-001 F5 (erred z-design): one-off: the client dispatcher had no admission signal
+- design-review-001 F6 (erred z-design): one-off: the game's start had no bound or failure rule in the host contract
+- design-review-001 F7 (erred z-design): z-design/mutation-runner-runs-correct-variants
+- design-review-001 F8 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-001 F9 (erred z-design): one-off: a chore's dependency on the promotions it narrows was not ordered
+- design-review-001 F10 (erred z-design): one-off: the prototype was deferred without a recorded guess; now G11 and step 2
+- design-review-001 F11 (erred z-design): one-off: reopening a closed reserved server and the place's max players stated as fact
+- design-review-001 F12 (erred z-design): one-off: five rules without a failing case and player copy without a guess
+- design-review-001 F13 (erred zz-test, upstream z-design): one-off: a nil inside a table literal ends Luau's iteration
+- design-review-001 F14 (erred z-design): z-design/every-rule-guess-has-a-mutant-row
+- design-review-001 F15 (erred z-design): one-off: a second place and a cross-project exception not written where the rules live
+- design-review-001 F16 (erred z-design): one-off: small gaps the executor would have had to decide
+- design-review-002 F1 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-002 F2 (erred z-design): one-off: the prototype was deferred a second time on reasons that did not hold; it ran in prep this round
+- design-review-002 F3 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-002 F4 (erred zz-test, upstream z-design): zz-test/no-vacuous-pass
+- design-review-002 F5 (erred z-design): one-off: the probe's E5 count was its E4 count by construction, R48's assumption was printed but not counted, and the restore command was never run
+- design-review-002 F6 (erred zz-test, upstream z-design): one-off: three clauses of this round's new rules had no case that fails
+- design-review-002 F7 (erred z-design): one-off: the Test plan's case names were copied by hand; now generated from the specs
+- design-review-003 F1 (erred z-design, upstream z-idea): z-design/run-the-other-rafts-specs
+- design-review-003 F2 (erred z-design): one-off: the Test plan's spec names were written without backticks, so check-design read none of its lines, and two case names held its separator
+- note the prototype (E7) failed both homes' meta specs on the word game in Logic/Host (erred z-design): one-off: the record field and the refusal texts named the engine's word inside Logic (G14)
+- note the prototype (E7) showed server.spec's Studio cases read a nil world in their game stub (erred zz-test): one-off: a stub started synchronously inside its own constructor
