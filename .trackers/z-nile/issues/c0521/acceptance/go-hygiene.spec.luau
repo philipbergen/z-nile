@@ -19,12 +19,9 @@ end
 
 local function goEnv(base: string): { [string]: string }
 	local home = `{base}/home`
-	local tmp = `{base}/tmp`
 	fs.writeDir(home)
-	fs.writeDir(tmp)
 	return {
 		HOME = home,
-		GOTMPDIR = tmp,
 		GOCACHE = `{base}/go-build`,
 		GOPATH = `{base}/gopath`,
 		GOFLAGS = "-modcacherw",
