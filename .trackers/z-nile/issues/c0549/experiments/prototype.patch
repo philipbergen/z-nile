@@ -74,7 +74,7 @@ index 000000000..fbcf84b4e
 +name = "artillery-work"
 +purpose = "First-person tank duel with simultaneous turns and fog of war"
 diff --git a/AGENTS.md b/AGENTS.md
-index 5a97a3f12..e81337e65 100644
+index 770b57ed5..d5e9b3af1 100644
 --- a/AGENTS.md
 +++ b/AGENTS.md
 @@ -1,6 +1,6 @@
@@ -83,18 +83,7 @@ index 5a97a3f12..e81337e65 100644
 -A first-person Pac-Man clone for Roblox, built with Rojo, strict Luau, and Lune for headless tests. New machine: see `SETUP.md`. The game is the `pickman` project, in `pickman/` (its `src/`, specs, Rojo projects and issues, `.trackers/pickman/`); the tooling that tracks and gates it is `z-nile/` (zz-rules skill, Projects). The arcade's projects are registered too (c0183): `arcade/` (the library every place shares), `portal/` (the experience's start place) and the games `snake/`, `invaders/` and `asteroids/`; each keeps its product decisions in `<name>/game-design.md`, and the library its design in `arcade/architecture.md`. Every project with code has the same home as `pickman/` (c0184): `check.sh`, `.luaurc`, `default.project.json`, `src/`, `tests/` and `skills/`, which the gate checks for each registered project (z-nile/README.md, A project's home).
 +A first-person Pac-Man clone for Roblox, built with Rojo, strict Luau, and Lune for headless tests. New machine: see `SETUP.md`. The game is the `pickman` project, in `pickman/` (its `src/`, specs, Rojo projects and issues, `.trackers/pickman/`); the tooling that tracks and gates it is `z-nile/` (zz-rules skill, Projects). The arcade's projects are registered too (c0183): `arcade/` (the library every place shares), `portal/` (the experience's start place) and the games `snake/`, `invaders/` and `asteroids/`; `artillery` is registered too, with its home `artillery/` (c0549); each keeps its product decisions in `<name>/game-design.md`, and the library its design in `arcade/architecture.md`. Every project with code has the same home as `pickman/` (c0184): `check.sh`, `.luaurc`, `default.project.json`, `src/`, `tests/` and `skills/`, which the gate checks for each registered project (z-nile/README.md, A project's home).
  
- **Non-negotiable:** no code without a tracker issue, and work is done only when its `check.sh` passes. **Every change is made in a git worktree under `.worktree/` and lands by pull request** (a capture lands with `./zn land`, after a local full gate); the main checkout is never edited, except by `./zn` itself (`ready`, `stop`, `sync`, and the board refresh after every publish or `land`), which only fast-forwards it, clears ignored files from item folders that left it, and writes ignored files (`prompt.md`, `.cache/board.html`, the dispatcher's run state in `.cache/dispatch/`, who carries what in `.cache/work/`, the approval runs in `.cache/approve/`, the built live daemon in `.cache/bin/`, its Go build cache in `.cache/go-build/`, its state in `.cache/live/`, the watch net's lock, rerun request and each kick's log, ready, exit and pid files in `.cache/watch-net/`, written by `./zn watch-kick` and `./zn watch-net` from any worktree) (zz-rules skill, Worktrees and Landing a change). Start execution with `/z-code <R-id>` in a session in the main checkout: that is z-work with that raft named (`./zn work <R-id>`), which delivers it and every raft it depends on. With no raft named, run `./zn work`: the worker also designs and readies, on recorded guesses (`./zn guesses`), and nothing unapproved lands. The unattended launcher stays `./zn dispatch <id>` (zz-rules skill, Dispatch; `.models.toml` names the models). Autonomy boundaries (Tier 1 act autonomously, Tier 2 record a guess, Tier 3 hard stop / ask first) are defined in the Autonomy Matrix of `z-nile/skills/zz-rules/SKILL.md`. Before doing anything, read the skill that applies. The skills hold all the rules.
- 
-@@ -30,8 +30,8 @@ The skills are z-nile's (`z-nile/skills/`) and each project's (`<project>/skills
- | `z-nile/skills/zz-stats/SKILL.md` | cost and rework reporting |
- | `pickman/skills/pickman-arch/SKILL.md` | designing or writing anything in `pickman/src/` |
- | `pickman/skills/pickman-test/SKILL.md` | writing pickman's game specs (with zz-test) |
--| `<name>/skills/<name>-arch/SKILL.md`, for `arcade`, `portal`, `snake`, `invaders` and `asteroids` | designing or writing anything in that project's `src/` (each follows pickman-arch's rules with the changes it states, arcade's for a library) |
--| `<name>/skills/<name>-test/SKILL.md`, for the same five | writing that project's specs (with zz-test and pickman-test) |
-+| `<name>/skills/<name>-arch/SKILL.md`, for `arcade`, `portal`, `snake`, `invaders`, `asteroids` and `artillery` | designing or writing anything in that project's `src/` (each follows pickman-arch's rules with the changes it states, arcade's for a library) |
-+| `<name>/skills/<name>-test/SKILL.md`, for the same six | writing that project's specs (with zz-test and pickman-test) |
- 
- The `z-` skills are the pipeline, in order; the `zz-` skills are called from inside a step. The `zz-` and `z-` prefixes are z-nile's: a project's skills are named `<project>-…`.
+ **Non-negotiable:** no code without a tracker issue, and work is done only when its `check.sh` passes. **Every change is made in a git worktree under `.worktree/` and lands by pull request** (a capture lands with `./zn land`, after a local full gate); the main checkout is never edited, except by `./zn` itself (`ready`, `stop`, `sync`, and the board refresh after every publish or `land`), which only fast-forwards it, clears ignored files from item folders that left it, and writes ignored state under `.cache/` and readied `prompt.md` files (zz-rules skill, Worktrees and Landing a change). Start execution with `/z-code <R-id>` in a session in the main checkout: that is z-work with that raft named (`./zn work <R-id>`), which delivers it and every raft it depends on. With no raft named, run `./zn work`: the worker also designs and readies, on recorded guesses (`./zn guesses`), and nothing unapproved lands. The unattended launcher stays `./zn dispatch <id>` (zz-rules skill, Dispatch; `.models.toml` names the models). Autonomy boundaries (Tier 1 act autonomously, Tier 2 record a guess, Tier 3 hard stop / ask first) are defined in the Autonomy Matrix of `z-nile/skills/zz-rules/SKILL.md`. Before doing anything, read the skill that applies. The skills hold all the rules.
  
 diff --git a/README.md b/README.md
 index aa8ac40e7..e59e50ea0 100644
@@ -527,7 +516,7 @@ index 000000000..130b22c50
 +--   lune run tests/run [-- <spec files relative to artillery/>]
 +return require("../../z-nile/tests/run")
 diff --git a/z-nile/README.md b/z-nile/README.md
-index eb18c4789..dcb127286 100644
+index 3dc55b1d7..27fd82dd4 100644
 --- a/z-nile/README.md
 +++ b/z-nile/README.md
 @@ -22,7 +22,7 @@ flowchart LR
@@ -589,7 +578,7 @@ index 71ee27d83..e8eec353c 100644
 +name = "artillery"
 +root = ".trackers/artillery"
 diff --git a/z-nile/skills/zz-rules/SKILL.md b/z-nile/skills/zz-rules/SKILL.md
-index 2b20145ee..1ed1442f9 100644
+index e573eb9be..6893d239f 100644
 --- a/z-nile/skills/zz-rules/SKILL.md
 +++ b/z-nile/skills/zz-rules/SKILL.md
 @@ -5,7 +5,7 @@ description: Rules and CLI for the local issue/raft tracker (IDs, types, lifecyc
@@ -601,23 +590,6 @@ index 2b20145ee..1ed1442f9 100644
  
  ## Items
  | kind | ID | example |
-@@ -56,7 +56,7 @@ Every change is made in its own git worktree under `<repo>/.worktree/` and lands
-    - `./zn ready` and `stop`, which publish to `origin/main`, fast-forward it there; `ready` writes the ignored `<root>/rafts/active/<R-id>/prompt.md` beside the raft and `stop` removes it;
-    - `./zn dispatch` (Dispatch, below), which runs every step in a worktree of its own and writes only the ignored run state in `.cache/dispatch/`;
-    - `./zn approve` in its walkthrough forms (a scope, `--walk`, `--queue`, `--apply`; `--ruling` writes one file in the run), which write only the ignored run folder `.cache/approve/<run>/` and publish an approval from a scratch worktree like the single-ticket form;
--   - the read-only tracker commands `list`, `audit`, `find`, `members`, `busy`, `metrics`, `workstreams`, `doctor`, `go-status`, `status` (without a target status), `prompt <R-id>` (it reads a readied raft's prompt and writes nothing), `lessons`, `raft-plan` (without `--apply`), `skills --check` and `capture <id>` (they only read), `who <id>` (it reads the history and writes nothing), `work`, `work next` and `work status` (they print the next action or who holds a raft; next and status fetch origin and write nothing else), and the worktree commands `worktree` and `worktree-prune`. (`./zn check` runs an item's checks and, for a raft, the full gate, so it runs in a worktree.)
-+   - the read-only tracker commands `list`, `audit`, `find`, `members`, `busy`, `metrics`, `workstreams`, `doctor`, `status` (without a target status), `prompt <R-id>` (it reads a readied raft's prompt and writes nothing), `lessons`, `raft-plan` (without `--apply`), `skills --check` and `capture <id>` (they only read), `who <id>` (it reads the history and writes nothing), `work`, `work next` and `work status` (they print the next action or who holds a raft; next and status fetch origin and write nothing else), and the worktree commands `worktree` and `worktree-prune`. (`./zn check` runs an item's checks and, for a raft, the full gate, so it runs in a worktree.)
-    The tracker enforces part of this: `new`, `renumber`, `migrate`, `start`, `salvage`, `status <id> <to>`, `fold`, `unfold`, `recombine`, `release`, `raft-plan --apply`, `compact`, `remap` and `skills` (without `--check`) refuse to run in the main checkout of a repo that has an `origin`, and so does `restack` in every form (d0434); `ready` and `stop` refuse to run anywhere else.
- 2. **Every change starts with a worktree**: `cd "$(./zn worktree <target>)"`.
- 
-@@ -181,7 +181,6 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
- - `./zn audit`
- - `./zn skills [--check]`
- - `./zn doctor [--parity] [--models]`
--- `./zn go-status` (read-only: lists every command as Go or Luau, remaining Engine Luau lines, per-tree spec reach counts, and helpers naming Engine Luau)
- - `./zn raft-plan [--apply]`, `./zn fold <R-id> <issue>...`, `./zn unfold <R-id> <issue>...`, `./zn recombine <keeper> <other> [<issue>...]`, `./zn release <R-id> [--force]`
- - `./zn compact [--force]`
- - `./zn remap`
 diff --git a/z-nile/tests/acceptance/c0114/registry.spec.luau b/z-nile/tests/acceptance/c0114/registry.spec.luau
 index b93529286..971f875e5 100644
 --- a/z-nile/tests/acceptance/c0114/registry.spec.luau

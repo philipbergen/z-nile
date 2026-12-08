@@ -59,6 +59,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -216,6 +217,44 @@ func TestC0522DispatchAcceptance(t *testing.T) {
 			f.errOut.Reset()
 			if code := run([]string{"new", "issue", "f", "proc-env-isolated", "--desc", "isolated"}, f.d); code != 0 {
 				t.Fatalf("host new issue with hostile process env: exit %d stdout=%q stderr=%q", code, f.out.String(), f.errOut.String())
+			}
+
+			// Mark f0001 idea: challenged with idea-review-001.md on bare main (matching real idea flow before status preparing)
+			{
+				work := t.TempDir()
+				cleanGit := func(dir string, args ...string) {
+					t.Helper()
+					c := exec.Command("git", args...)
+					c.Dir = dir
+					for _, kv := range os.Environ() {
+						if !strings.HasPrefix(kv, "GIT_"+"DIR=") && !strings.HasPrefix(kv, "GIT_"+"WORK_TREE=") {
+							c.Env = append(c.Env, kv)
+						}
+					}
+					if out, err := c.CombinedOutput(); err != nil {
+						t.Fatalf("git %v: %v\n%s", args, err, out)
+					}
+				}
+				cleanGit(work, "clone", "-q", bare, "wc")
+				wc := filepath.Join(work, "wc")
+				cleanGit(wc, "config", "user.name", "test")
+				cleanGit(wc, "config", "user.email", "test@example.invalid")
+				p := filepath.Join(wc, ".trackers", "up", "issues", "f0001", "f0001.md")
+				raw, err := os.ReadFile(p)
+				if err != nil {
+					t.Fatal(err)
+				}
+				updated := strings.Replace(string(raw), "idea: unchallenged", "idea: challenged", 1)
+				if err := os.WriteFile(p, []byte(updated), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				rev := filepath.Join(wc, ".trackers", "up", "issues", "f0001", "idea-review-001.md")
+				if err := os.WriteFile(rev, []byte("Verdict: approve\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				cleanGit(wc, "add", "-A")
+				cleanGit(wc, "commit", "-q", "-m", "challenge f0001")
+				cleanGit(wc, "push", "-q", "origin", "main")
 			}
 
 			f.out.Reset()
@@ -408,9 +447,10 @@ return t.spec("c0522 AC4: cmd/zn Wave B native dispatch and host front-door", fu
 				`{mainDir}/z-nile/projects.toml`,
 				'retired = []\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 			)
-			fs.writeFile(`{mainDir}/.trackers/next`, "issue 50 seed-alpha-beta\nraft 50 seed-gamma-delta\n")
+			fs.writeFile(`{mainDir}/z-nile/settings.toml`, '[tracker]\nmode = "in-repo"\n')
 			fs.writeDir(`{mainDir}/.trackers/z-nile/issues`)
 			fs.writeDir(`{mainDir}/.trackers/z-nile/rafts`)
+			fs.writeFile(`{mainDir}/.trackers/next`, "issue 50 seed-alpha-beta\nraft 50 seed-gamma-delta\n")
 			local checkSh =
 				'#!/usr/bin/env bash\nHERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"\nsource "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\ncheck "AC1: ok" true\nfinish\n'
 			local function seedIssue(id: string, raft: string)
