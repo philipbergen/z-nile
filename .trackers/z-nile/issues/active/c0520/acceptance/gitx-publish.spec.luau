@@ -46,6 +46,7 @@ local GITX_ACCEPTANCE_GO = [==[
 package gitx_test
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"os/exec"
@@ -61,9 +62,11 @@ func mustGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("git %v in %s: %v\n%s", args, dir, err, out)
+		t.Fatalf("git %v in %s: %v\nstdout:\n%s\nstderr:\n%s", args, dir, err, out, stderr.String())
 	}
 	return strings.TrimSpace(string(out))
 }
@@ -244,6 +247,7 @@ local PUBLISH_ACCEPTANCE_GO = [==[
 package publish_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -261,9 +265,11 @@ func mustGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("git %v in %s: %v\n%s", args, dir, err, out)
+		t.Fatalf("git %v in %s: %v\nstdout:\n%s\nstderr:\n%s", args, dir, err, out, stderr.String())
 	}
 	return strings.TrimSpace(string(out))
 }
