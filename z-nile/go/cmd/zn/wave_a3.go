@@ -1,0 +1,131 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"time"
+
+	cmdaudit "znile/internal/cmd/audit"
+	cmdbusy "znile/internal/cmd/busy"
+	cmdcapture "znile/internal/cmd/capture"
+	cmdcheckdesign "znile/internal/cmd/checkdesign"
+	"znile/internal/cmd/cli"
+	cmddoctor "znile/internal/cmd/doctor"
+	"znile/internal/cmd/guardutil"
+	cmdlessons "znile/internal/cmd/lessons"
+	cmdmodel "znile/internal/cmd/model"
+	cmdquery "znile/internal/cmd/query"
+	cmdskills "znile/internal/cmd/skills"
+	cmdstack "znile/internal/cmd/stack"
+	cmdtrace "znile/internal/cmd/trace"
+	"znile/internal/host"
+)
+
+func isWaveA3Cmd(name string) bool {
+	switch name {
+	case "audit", "skills", "doctor", "model", "capture", "stack", "busy", "check-design", "lessons", "trace":
+		return true
+	}
+	return false
+}
+
+func waveA3NeedsRepoRootGuard(name string) bool {
+	switch name {
+	case "skills", "model", "capture", "busy", "check-design", "lessons":
+		return true
+	}
+	return false
+}
+
+func dispatchWaveA3(ctx context.Context, name string, args []string, opts cmdquery.Options) int {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if opts.Dir == "" {
+		opts.Dir = "."
+	}
+	if opts.Stdout == nil {
+		opts.Stdout = os.Stdout
+	}
+	if opts.Stderr == nil {
+		opts.Stderr = os.Stderr
+	}
+	if err := cli.RecordSpecTrace(cli.EnvLookup(opts.Env, "ZN_SPEC_TRACE"), name); err != nil {
+		fmt.Fprintln(opts.Stderr, err.Error())
+		return 2
+	}
+	if waveA3NeedsRepoRootGuard(name) {
+		if err := cli.GuardRepoRoot(ctx, opts.Dir, opts.Env); err != nil {
+			fmt.Fprintln(opts.Stderr, err.Error())
+			return 1
+		}
+	}
+	var valued map[string]bool
+	if name == "model" {
+		valued = map[string]bool{"--can": false}
+	}
+	pos, flagOpts := cli.ParseFlags(args, valued)
+	if name != "doctor" {
+		guardutil.BeatWorkerLive(ctx, guardutil.Env{
+			RepoRoot: opts.Dir,
+			Environ:  opts.Env,
+		})
+	}
+	switch name {
+	case "audit":
+		return cmdaudit.Run(ctx, pos, flagOpts, opts)
+	case "skills":
+		return cmdskills.Run(ctx, pos, flagOpts, opts)
+	case "doctor":
+		return cmddoctor.Run(ctx, pos, flagOpts, opts)
+	case "model":
+		return cmdmodel.Run(ctx, pos, flagOpts, opts)
+	case "capture":
+		return cmdcapture.Run(ctx, pos, flagOpts, opts)
+	case "stack":
+		return cmdstack.Run(ctx, pos, flagOpts, opts)
+	case "busy":
+		return cmdbusy.Run(ctx, pos, flagOpts, opts)
+	case "check-design":
+		return cmdcheckdesign.Run(ctx, pos, flagOpts, opts)
+	case "lessons":
+		return cmdlessons.Run(ctx, pos, flagOpts, opts)
+	case "trace":
+		return cmdtrace.Run(ctx, pos, flagOpts, opts)
+	}
+	return 1
+}
+
+// runNativeAuditInTracker runs host-allowed `audit` natively in Go under the tracker lock,
+// terminal output filter, sanitized environment, and post-run refresh without invoking Lune.
+func runNativeAuditInTracker(args []string, d deps, tracker *host.Tracker, dir string) int {
+	lock, err := host.LockTracker(tracker.Dir, 30*time.Second)
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn: %v\n", err)
+		return exitRefused
+	}
+	defer lock.Release()
+	env, err := enterTrackerNative(d, tracker, dir, d.env)
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn: %v\n", err)
+		return exitRefused
+	}
+	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
+	code := dispatchWaveA3(context.Background(), args[0], args[1:], cmdquery.Options{
+		Dir:    tracker.Work,
+		Env:    env,
+		Stdout: out,
+		Stderr: errOut,
+	})
+	out.Flush()
+	errOut.Flush()
+	steps, err := tracker.Refresh(dir)
+	for _, s := range steps {
+		fmt.Fprintln(d.stderr, "zn: "+s)
+	}
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn: the command ran, but the tracker's worktree stays where it was: %v\n", err)
+	}
+	return code
+}

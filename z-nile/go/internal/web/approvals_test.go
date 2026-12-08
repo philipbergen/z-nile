@@ -207,8 +207,9 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 		if !strings.Contains(slash, "/internal/cmd/") && strings.Contains(string(b), `"znile/internal/cmd/`) {
 			t.Errorf("%s imports znile/internal/cmd/ (daemon packages must not import zn CLI commands)", p)
 		}
-		if strings.HasSuffix(slash, "/internal/cmd/query/rounds.go") {
-			// read-only CLI query parser checking markdown "Verdict: approve" lines; never imported by the daemon
+		if strings.HasSuffix(slash, "/internal/cmd/query/rounds.go") ||
+			strings.HasSuffix(slash, "/internal/cmd/guardutil/models.go") {
+			// read-only CLI query/model-table parsers matching markdown "Verdict: approve" or the ".models.toml" activity name "approve"; never imported by the daemon
 			return nil
 		}
 		in := strings.Contains(slash, "/internal/web/")

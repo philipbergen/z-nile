@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +12,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/cmd/guardutil"
 	"znile/internal/frontmatter"
 	"znile/internal/store"
 )
@@ -86,15 +86,6 @@ var (
 		"design": {"design-review-", "design-refute-"},
 		"code":   {"review-", "refute-"},
 		"final":  {"final-review-", "final-refute-"},
-	}
-	allowedModelsTables = map[string]bool{
-		"catalog":    true,
-		"clis":       true,
-		"activities": true,
-		"roles":      true,
-		"fallback":   true,
-		"dispatch":   true,
-		"rounds":     true,
 	}
 )
 
@@ -602,139 +593,26 @@ func FormatRoundLine(id, kind string, step RoundStep, latest *RoundInfo) string 
 	return fmt.Sprintf("%s %s: settled at round %d", id, kind, step.Number)
 }
 
-func roundCountOf(v any) (int, bool) {
-	switch n := v.(type) {
-	case int64:
-		if n >= 1 && n <= 99 {
-			return int(n), true
-		}
-	case float64:
-		if !math.IsNaN(n) && !math.IsInf(n, 0) && math.Trunc(n) == n && n >= 1 && n <= 99 {
-			return int(n), true
-		}
-	}
-	return 0, false
-}
-
 // ParseModelsRounds parses a .models.toml file and returns its validated [rounds] leaf overrides.
 func ParseModelsRounds(text, path string) (map[string]int, error) {
-	doc, err := parseTOML(text)
-	if err != nil {
-		first := err.Error()
-		if nl := strings.IndexByte(first, '\n'); nl >= 0 {
-			first = first[:nl]
-		}
-		return nil, fmt.Errorf("%s: %s", path, first)
-	}
-	leaves := make(map[string]int)
-	for _, key := range sortedMapKeys(doc) {
-		val := doc[key]
-		if key == "order" {
-			return nil, fmt.Errorf("%s: order is gone; a role names its cli, then its fallbacks", path)
-		}
-		if !allowedModelsTables[key] {
-			return nil, fmt.Errorf("%s: [%s] is not read (the file has catalog, clis, activities, roles, fallback, dispatch and rounds; skill tables are gone)", path, key)
-		}
-		if key != "rounds" {
-			continue
-		}
-		tbl, ok := val.(map[string]any)
-		if !ok {
-			return nil, fmt.Errorf("%s: [rounds] is a table", path)
-		}
-		for _, k := range sortedMapKeys(tbl) {
-			v := tbl[k]
-			switch k {
-			case "idea":
-				n, ok := roundCountOf(v)
-				if !ok {
-					return nil, fmt.Errorf("%s: rounds.idea is a whole number, 1 to 99", path)
-				}
-				leaves["idea"] = n
-			case "design", "code":
-				sub, ok := v.(map[string]any)
-				if !ok {
-					return nil, fmt.Errorf("%s: rounds.%s is a table of levels (easy, normal, risky)", path, k)
-				}
-				for _, lvl := range sortedMapKeys(sub) {
-					if !slices.Contains(roundLevels, lvl) {
-						return nil, fmt.Errorf("%s: rounds.%s.%s is not a level (easy, normal, risky)", path, k, lvl)
-					}
-					n, ok := roundCountOf(sub[lvl])
-					if !ok {
-						return nil, fmt.Errorf("%s: rounds.%s.%s is a whole number, 1 to 99", path, k, lvl)
-					}
-					leaves[k+"."+lvl] = n
-				}
-			default:
-				return nil, fmt.Errorf("%s: rounds.%s is not a setting (idea, design, code)", path, k)
-			}
-		}
-	}
-	return leaves, nil
-}
-
-func defaultRoundLimits() RoundLimits {
-	return RoundLimits{
-		Idea:   1,
-		Design: map[string]int{"easy": 1, "normal": 2, "risky": 3},
-		Code:   map[string]int{"easy": 1, "normal": 2, "risky": 3},
-	}
-}
-
-func modelFolders(dir string) []string {
-	out := []string{"."}
-	acc := ""
-	for _, part := range strings.Split(dir, "/") {
-		if part == "" || part == "." {
-			continue
-		}
-		if acc == "" {
-			acc = part
-		} else {
-			acc += "/" + part
-		}
-		out = append(out, acc)
-	}
-	return out
+	return guardutil.ParseRounds(text, path)
 }
 
 // WalkModelsRoundsAt walks .models.toml layers from repo root down to dir and merges [rounds] overrides onto defaults.
 func WalkModelsRoundsAt(dir string, read func(rel string) (string, bool)) (RoundLimits, error) {
-	limits := defaultRoundLimits()
-	for _, folder := range modelFolders(dir) {
-		rel := ".models.toml"
-		if folder != "." {
-			rel = folder + "/.models.toml"
-		}
-		text, ok := read(rel)
-		if !ok {
-			continue
-		}
-		leaves, err := ParseModelsRounds(text, rel)
-		if err != nil {
-			return RoundLimits{}, err
-		}
-		for leaf, n := range leaves {
-			if leaf == "idea" {
-				limits.Idea = n
-				continue
-			}
-			stage, lvl, hasDot := strings.Cut(leaf, ".")
-			if !hasDot {
-				continue
-			}
-			if stage == "design" {
-				limits.Design[lvl] = n
-			} else if stage == "code" {
-				limits.Code[lvl] = n
-			}
-		}
+	limits, err := guardutil.WalkRoundsAt(dir, read)
+	if err != nil {
+		return RoundLimits{}, err
 	}
-	return limits, nil
+	return RoundLimits{
+		Idea:   limits.Idea,
+		Design: limits.Design,
+		Code:   limits.Code,
+	}, nil
 }
 
-func itemRiskLevel(dir string, tracker *store.Tracker, item *store.Item) (string, error) {
+// ItemRiskLevel resolves an issue's or raft's risk level from disk, enforcing the normal floor on unreadable raft members.
+func ItemRiskLevel(dir string, tracker *store.Tracker, item *store.Item) (string, error) {
 	docPath := filepath.Join(dir, filepath.FromSlash(item.Doc))
 	risks := make([]string, 0)
 	unreadable := 0
@@ -811,7 +689,7 @@ func RunRounds(ctx context.Context, pos []string, flagOpts map[string][]string, 
 		return engineErr(fmt.Errorf("rounds: --kind is design, code or final, not %s", kind))
 	}
 
-	level, err := itemRiskLevel(opts.Dir, tracker, item)
+	level, err := ItemRiskLevel(opts.Dir, tracker, item)
 	if err != nil {
 		return engineErr(err)
 	}

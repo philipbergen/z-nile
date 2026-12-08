@@ -83,7 +83,7 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 	f.d.exec = func(path string, argv, env []string) error { starts++; return nil }
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { starts++; return 0, nil }
 	tr := filepath.Join(hostDir, ".trackers")
-	before := gitOut(t, tr, "for-each-ref")
+	before := gitStdout(t, tr, "for-each-ref")
 	var refused [][]string
 	for _, n := range engineCommands(t) {
 		if !builtInAHost[n] && !handledInGo[n] {
@@ -111,7 +111,7 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(tr, ".worktree")); err == nil {
 		t.Error("a refused command made the worktree")
 	}
-	if gitOut(t, tr, "for-each-ref") != before {
+	if gitStdout(t, tr, "for-each-ref") != before {
 		t.Error("the tracker's refs changed")
 	}
 	for _, args := range [][]string{{"new", "issue", "f", "x"}, {"list"}, {"audit"}, {"status"}, {"guesses", "f0001"}, {"find", "f0001"}, {"--help"}, {"help"}, {"version"}} {
@@ -120,7 +120,7 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 		f.errOut.Reset()
 		code := run(args, f.d)
 		switch args[0] {
-		case "version", "list":
+		case "version", "list", "audit":
 			if code != 0 || starts != 0 {
 				t.Errorf("%v: exit %d, %d starts: %s", args, code, starts, f.errOut.String())
 			}
@@ -274,7 +274,13 @@ func TestSeveralProjectsFollowTheFolder(t *testing.T) {
 // E: audit names each problem by its absolute path in the tracker worktree, so it can be opened from the host.
 func TestAuditPrintsAbsolutePaths(t *testing.T) {
 	t.Parallel()
-	f, hostDir, bare, eng := hostWithEngine(t)
+	f, hostDir, bare, _ := hostWithEngine(t)
+	childStarts := 0
+	origChild := f.d.child
+	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
+		childStarts++
+		return origChild(path, argv, env, out, errw)
+	}
 	other := filepath.Join(resolved(t), "other")
 	gitOut(t, filepath.Dir(other), "clone", "-q", bare, other)
 	os.MkdirAll(filepath.Join(other, ".trackers", "up", "issues", "f0009"), 0o755)
@@ -283,9 +289,9 @@ func TestAuditPrintsAbsolutePaths(t *testing.T) {
 	gitOut(t, other, "commit", "-q", "-m", "a broken ticket")
 	gitOut(t, other, "push", "-q", "origin", "main")
 	f.out.Reset()
-	// zn returns the engine's own exit code (round 3: the engine is zn's child), here audit's 1 for an error found
-	if code := run([]string{"audit"}, f.d); code != 1 || eng.code != 1 {
-		t.Fatalf("audit: exit %d, engine %d: %s%s", code, eng.code, f.out.String(), f.errOut.String())
+	// audit runs natively in Go in the host front door without spawning a Lune child process
+	if code := run([]string{"audit"}, f.d); code != 1 || childStarts != 0 {
+		t.Fatalf("audit: exit %d, childStarts %d: %s%s", code, childStarts, f.out.String(), f.errOut.String())
 	}
 	work := filepath.Join(hostDir, ".trackers", ".worktree", "zn")
 	named := false

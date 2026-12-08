@@ -1,0 +1,534 @@
+package guardutil
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/store"
+)
+
+// Layer identifies one raft stack layer branch (<raft>/<position>/<issue>).
+type Layer struct {
+	Raft     string
+	Position int
+	Issue    string
+	Name     string
+}
+
+// StackRow describes one rendered row in ./zn stack output.
+type StackRow struct {
+	Position int
+	Name     string
+	Issue    string
+	State    string
+	SHA      string
+}
+
+// ReadyRecord captures the Lands and On trailers of a raft's latest ready commit.
+type ReadyRecord struct {
+	Lands bool
+	On    string
+}
+
+var (
+	layerBranchRe   = regexp.MustCompile(`^(R[0-9]{4})/([0-9]+)/([fdc][0-9]{4})$`)
+	finishCleanRe   = regexp.MustCompile("[\t\n\r]")
+	readyOnRe       = regexp.MustCompile(`^On: (R[0-9]{4})$`)
+	commitLogRowRe  = regexp.MustCompile(`^([0-9a-fA-F]+)\t([^\t]*)\t(.*)$`)
+	firstHexRe      = regexp.MustCompile(`^([0-9a-fA-F]+)`)
+	postReviewRe    = regexp.MustCompile(`^(?:review|refute|final-review|final-refute)-[0-9]+\.md$`)
+	postIssueFileRe = regexp.MustCompile(`/issues/(?:active/)?[fdc][0-9]{4}/(approval|provenance|guesses|rework)\.md$`)
+	postIssueDocRe  = regexp.MustCompile(`/issues/(?:active/)?([fdc][0-9]{4})/([fdc][0-9]{4})\.md$`)
+)
+
+// BaseSubject returns the base commit subject for raftID readied --on on.
+func BaseSubject(raftID, on string) string {
+	return fmt.Sprintf("tracker: base %s on %s", raftID, on)
+}
+
+// Branch returns the canonical layer branch name "<raftID>/<position>/<issueID>".
+func Branch(raftID string, position int, issueID string) string {
+	return fmt.Sprintf("%s/%d/%s", raftID, position, issueID)
+}
+
+// ParseLayer parses a local or origin/ layer branch ref into a Layer, rejecting zero-padded positions.
+func ParseLayer(ref string) (Layer, bool) {
+	bare := strings.TrimPrefix(ref, "origin/")
+	m := layerBranchRe.FindStringSubmatch(bare)
+	if m == nil {
+		return Layer{}, false
+	}
+	n, err := strconv.Atoi(m[2])
+	if err != nil || n < 1 || strconv.Itoa(n) != m[2] {
+		return Layer{}, false
+	}
+	return Layer{
+		Raft:     m[1],
+		Position: n,
+		Issue:    m[3],
+		Name:     fmt.Sprintf("%s/%s/%s", m[1], m[2], m[3]),
+	}, true
+}
+
+// Owns reports whether ref is a layer branch belonging to raftID.
+func Owns(ref, raftID string) bool {
+	l, ok := ParseLayer(ref)
+	return ok && l.Raft == raftID
+}
+
+// FinishSubject formats the canonical finish commit subject "<issueID>: <cleaned title>".
+func FinishSubject(issueID, title string) string {
+	clean := finishCleanRe.ReplaceAllString(title, " ")
+	return fmt.Sprintf("%s: %s", issueID, clean)
+}
+
+// Finished reports whether a layer commit matches count==1, parent==base, and subject==FinishSubject.
+func Finished(count int, subject, parent, base, issueID, title string) bool {
+	return count == 1 && parent == base && subject == FinishSubject(issueID, title)
+}
+
+// RenderStack renders the stack summary lines for raftID and rows.
+func RenderStack(raftID string, rows []StackRow) string {
+	lines := make([]string, 0, len(rows)+1)
+	lines = append(lines, raftID)
+	for _, r := range rows {
+		lines = append(lines, fmt.Sprintf("%d %s %s %s %s", r.Position, r.Name, r.Issue, r.State, r.SHA))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// SHAOf resolves ref^{commit} in dir, returning ("", false) when absent.
+func SHAOf(ctx context.Context, dir string, env []string, ref string) (string, bool) {
+	out, _, code, err := cli.GitRun(ctx, dir, env, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	if err != nil || code != 0 {
+		return "", false
+	}
+	s := strings.TrimSpace(out)
+	return s, s != ""
+}
+
+// MainTip returns the commit SHA of origin/main, local main, or the non-layer ancestor branch of HEAD.
+func MainTip(ctx context.Context, dir string, env []string) (string, error) {
+	if sha, ok := SHAOf(ctx, dir, env, "origin/main"); ok {
+		return sha, nil
+	}
+	if sha, ok := SHAOf(ctx, dir, env, "main"); ok {
+		return sha, nil
+	}
+	curOut, _, curCode, curErr := cli.GitRun(ctx, dir, env, "branch", "--show-current")
+	cur := ""
+	if curErr == nil && curCode == 0 {
+		cur = strings.TrimSpace(curOut)
+	}
+	if _, isLayer := ParseLayer(cur); cur == "" || !isLayer {
+		if sha, ok := SHAOf(ctx, dir, env, "HEAD"); ok {
+			return sha, nil
+		}
+		return "", errors.New("no main branch")
+	}
+	listed, _, lCode, lErr := cli.GitRun(ctx, dir, env, "for-each-ref", "--format=%(refname:short)", "refs/heads")
+	if lErr == nil && lCode == 0 {
+		for _, line := range strings.Split(listed, "\n") {
+			if line == "" {
+				continue
+			}
+			if _, isLayer := ParseLayer(line); isLayer {
+				continue
+			}
+			if sha, ok := SHAOf(ctx, dir, env, line); ok {
+				if _, _, ac, aerr := cli.GitRun(ctx, dir, env, "merge-base", "--is-ancestor", sha, "HEAD"); aerr == nil && ac == 0 {
+					return sha, nil
+				}
+			}
+		}
+	}
+	return "", errors.New("no main branch")
+}
+
+// ReadyRecordOf reads the Lands and On trailers from raftID's newest ready commit on origin/main or main.
+func ReadyRecordOf(ctx context.Context, dir string, env []string, raftID string) ReadyRecord {
+	ref := ""
+	if _, ok := SHAOf(ctx, dir, env, "origin/main"); ok {
+		ref = "origin/main"
+	} else if _, ok := SHAOf(ctx, dir, env, "main"); ok {
+		ref = "main"
+	}
+	if ref == "" {
+		return ReadyRecord{}
+	}
+	out, _, code, err := cli.GitRun(ctx, dir, env,
+		"log", "--first-parent", "-1", "-E",
+		fmt.Sprintf("--grep=^tracker: (ready|stop) %s ", raftID),
+		fmt.Sprintf("--grep=^tracker: start %s", raftID),
+		"--format=%B", ref,
+	)
+	if err != nil || code != 0 {
+		return ReadyRecord{}
+	}
+	subject := out
+	if nl := strings.IndexByte(subject, '\n'); nl >= 0 {
+		subject = subject[:nl]
+	}
+	prefix := fmt.Sprintf("tracker: ready %s ", raftID)
+	if !strings.HasPrefix(subject, prefix) {
+		return ReadyRecord{}
+	}
+	rec := ReadyRecord{}
+	for _, line := range strings.Split(out, "\n") {
+		if line == "Lands: approved" {
+			rec.Lands = true
+		}
+		if m := readyOnRe.FindStringSubmatch(line); m != nil {
+			rec.On = m[1]
+		}
+	}
+	return rec
+}
+
+// RaftBase returns the base commit SHA and PR base branch name ("main" or "<raftID>/base") for raftID.
+func RaftBase(ctx context.Context, dir string, env []string, tracker *store.Tracker, raftID string) (string, string, error) {
+	on := ReadyRecordOf(ctx, dir, env, raftID).On
+	if on == "" {
+		tip, err := MainTip(ctx, dir, env)
+		return tip, "main", err
+	}
+	for _, root := range tracker.Roots() {
+		doc := fmt.Sprintf("%s/%s.md", store.DirFor(store.KindRaft, store.StateDone, on, root), on)
+		if _, _, code, err := cli.GitRun(ctx, dir, env, "cat-file", "-e", "origin/main:"+doc); err == nil && code == 0 {
+			tip, merr := MainTip(ctx, dir, env)
+			return tip, "main", merr
+		}
+	}
+	name := raftID + "/base"
+	if tip, ok := SHAOf(ctx, dir, env, "origin/"+name); ok {
+		return tip, name, nil
+	}
+	if tip, ok := SHAOf(ctx, dir, env, name); ok {
+		return tip, name, nil
+	}
+	tip, err := MainTip(ctx, dir, env)
+	return tip, "main", err
+}
+
+// MainFork returns the commit where tip's first-parent chain left mainSHA (or MainTip when mainSHA is empty).
+func MainFork(ctx context.Context, dir string, env []string, tip, mainSHA string) (string, error) {
+	onto := mainSHA
+	if onto == "" {
+		var err error
+		onto, err = MainTip(ctx, dir, env)
+		if err != nil {
+			return "", err
+		}
+	}
+	walked, _, wCode, wErr := cli.GitRun(ctx, dir, env, "rev-list", "--first-parent", "^"+onto, tip)
+	if wErr == nil && wCode == 0 {
+		oldest := ""
+		for _, line := range strings.Split(walked, "\n") {
+			if line != "" {
+				oldest = line
+			}
+		}
+		if oldest != "" {
+			parOut, _, pCode, pErr := cli.GitRun(ctx, dir, env, "rev-parse", "--verify", oldest+"^1")
+			if pErr == nil && pCode == 0 {
+				if psha := strings.TrimSpace(parOut); psha != "" {
+					return psha, nil
+				}
+			}
+		}
+	}
+	mbOut, _, mbCode, mbErr := cli.GitRun(ctx, dir, env, "merge-base", onto, tip)
+	if mbErr == nil && mbCode == 0 {
+		if sha := strings.TrimSpace(mbOut); sha != "" {
+			return sha, nil
+		}
+	}
+	return onto, nil
+}
+
+// LayerOneBase returns the base commit SHA and PR base branch name against which layer 1 of raftID is judged.
+func LayerOneBase(ctx context.Context, dir string, env []string, tracker *store.Tracker, raftID, firstTip, mainSHA string) (string, string, error) {
+	tip, pr, err := RaftBase(ctx, dir, env, tracker, raftID)
+	if err != nil {
+		return "", "", err
+	}
+	if pr != "main" {
+		return tip, pr, nil
+	}
+	onto := mainSHA
+	if onto == "" {
+		onto = tip
+	}
+	if firstTip == "" {
+		return onto, pr, nil
+	}
+	fork, err := MainFork(ctx, dir, env, firstTip, onto)
+	if err != nil {
+		return "", "", err
+	}
+	heldOut, _, heldCode, heldErr := cli.GitRun(ctx, dir, env,
+		"log", "-1", "--format=%H", "--fixed-strings",
+		"--grep="+BaseSubject(raftID, ""),
+		fork+".."+firstTip,
+	)
+	if heldErr != nil || heldCode != 0 || strings.TrimSpace(heldOut) != "" {
+		return onto, pr, nil
+	}
+	return fork, pr, nil
+}
+
+// LayersOf discovers all local and origin/ layer branches for raftID, sorted by ascending position.
+func LayersOf(ctx context.Context, dir string, env []string, raftID string) []Layer {
+	listed, _, code, err := cli.GitRun(ctx, dir, env, "for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin")
+	byPos := make(map[int]Layer)
+	if err == nil && code == 0 {
+		for _, line := range strings.Split(listed, "\n") {
+			if line == "" {
+				continue
+			}
+			if l, ok := ParseLayer(line); ok && l.Raft == raftID {
+				byPos[l.Position] = l
+			}
+		}
+	}
+	out := make([]Layer, 0, len(byPos))
+	for _, l := range byPos {
+		out = append(out, l)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].Position < out[j].Position
+	})
+	return out
+}
+
+// LayerTip returns the commit SHA of origin/<layer> or local <layer>.
+func LayerTip(ctx context.Context, dir string, env []string, layer Layer) (string, bool) {
+	if sha, ok := SHAOf(ctx, dir, env, "origin/"+layer.Name); ok {
+		return sha, true
+	}
+	return SHAOf(ctx, dir, env, layer.Name)
+}
+
+// LocalOrOriginTip returns local <layer> when it fast-forwards origin/<layer>, else origin/<layer>, else whichever exists.
+func LocalOrOriginTip(ctx context.Context, dir string, env []string, layer Layer) (string, bool) {
+	loc, hasLoc := SHAOf(ctx, dir, env, layer.Name)
+	rem, hasRem := SHAOf(ctx, dir, env, "origin/"+layer.Name)
+	if hasLoc && hasRem {
+		if _, _, code, err := cli.GitRun(ctx, dir, env, "merge-base", "--is-ancestor", rem, loc); err == nil && code == 0 {
+			return loc, true
+		}
+		return rem, true
+	}
+	if hasLoc {
+		return loc, true
+	}
+	return rem, hasRem
+}
+
+// SyncMergePaths reports whether sha is a clean 2-parent sync merge of an ancestor of mainSHA and returns any extra modified paths.
+func SyncMergePaths(ctx context.Context, dir string, env []string, sha, parents, mainSHA string) (bool, []string) {
+	ps := strings.Fields(parents)
+	if len(ps) != 2 {
+		return false, nil
+	}
+	onto := mainSHA
+	if onto == "" {
+		var err error
+		onto, err = MainTip(ctx, dir, env)
+		if err != nil || onto == "" {
+			return false, nil
+		}
+	}
+	if _, _, code, err := cli.GitRun(ctx, dir, env, "merge-base", "--is-ancestor", ps[1], onto); err != nil || code != 0 {
+		return false, nil
+	}
+	mtOut, _, mtCode, mtErr := cli.GitRun(ctx, dir, env, "merge-tree", "--write-tree", ps[0], ps[1])
+	if mtErr != nil || mtCode != 0 {
+		return false, nil
+	}
+	m := firstHexRe.FindStringSubmatch(mtOut)
+	if m == nil {
+		return false, nil
+	}
+	cleanTree := m[1]
+	ctOut, _, ctCode, ctErr := cli.GitRun(ctx, dir, env, "rev-parse", sha+"^{tree}")
+	if ctErr != nil || ctCode != 0 {
+		return false, nil
+	}
+	commitTree := strings.TrimSpace(ctOut)
+	if commitTree == "" {
+		return false, nil
+	}
+	if cleanTree == commitTree {
+		return true, []string{}
+	}
+	diffOut, _, dCode, dErr := cli.GitRun(ctx, dir, env, "diff-tree", "--no-commit-id", "--name-only", "-r", cleanTree, commitTree)
+	if dErr != nil || dCode != 0 {
+		return false, nil
+	}
+	extra := make([]string, 0)
+	for _, p := range strings.Split(diffOut, "\n") {
+		if p != "" {
+			extra = append(extra, p)
+		}
+	}
+	return true, extra
+}
+
+// IssueTitle returns the frontmatter title of item or item.ID when absent.
+func IssueTitle(dir string, item store.Item) string {
+	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(item.Doc)))
+	if err != nil {
+		return item.ID
+	}
+	if title := cli.LenientFront(string(raw))["title"]; title != "" {
+		return title
+	}
+	return item.ID
+}
+
+// IsPostFinishPath reports whether path is an allowed post-finish tracker file for raftID.
+func IsPostFinishPath(path, raftID string) bool {
+	if strings.Contains(path, "/spend.d/") {
+		return true
+	}
+	raftPrefix := "/rafts/active/" + raftID + "/"
+	if idx := strings.Index(path, raftPrefix); idx >= 0 {
+		name := path[idx+len(raftPrefix):]
+		if !strings.Contains(name, "/") {
+			if name == "trace.md" || name == "spend.md" || name == raftID+".md" || postReviewRe.MatchString(name) {
+				return true
+			}
+		}
+	}
+	if postIssueFileRe.MatchString(path) {
+		return true
+	}
+	if m := postIssueDocRe.FindStringSubmatch(path); m != nil && m[1] == m[2] {
+		return true
+	}
+	return false
+}
+
+// LayerFinishSHA returns the finish commit SHA for layer on base (allowing post-finish metadata commits above it).
+func LayerFinishSHA(ctx context.Context, dir string, env []string, tracker *store.Tracker, layer Layer, base, overrideTip string) (string, bool) {
+	tip := overrideTip
+	if tip == "" {
+		var ok bool
+		tip, ok = LayerTip(ctx, dir, env, layer)
+		if !ok {
+			return "", false
+		}
+	}
+	if tip == "" || base == "" {
+		return "", false
+	}
+	cntOut, _, cntCode, cntErr := cli.GitRun(ctx, dir, env, "rev-list", "--count", base+".."+tip)
+	if cntErr != nil || cntCode != 0 {
+		return "", false
+	}
+	count, _ := strconv.Atoi(strings.TrimSpace(cntOut))
+	if count == 0 {
+		return "", false
+	}
+	title := layer.Issue
+	if issue, ferr := tracker.Find(layer.Issue); ferr == nil && issue != nil {
+		title = IssueTitle(dir, *issue)
+	}
+	if count == 1 {
+		subjOut, _, sCode, sErr := cli.GitRun(ctx, dir, env, "log", "-1", "--format=%s", tip)
+		parOut, _, pCode, pErr := cli.GitRun(ctx, dir, env, "rev-parse", tip+"^")
+		if sErr != nil || sCode != 0 || pErr != nil || pCode != 0 {
+			return "", false
+		}
+		if Finished(count, strings.TrimSpace(subjOut), strings.TrimSpace(parOut), base, layer.Issue, title) {
+			return tip, true
+		}
+		return "", false
+	}
+	raw, _, rCode, rErr := cli.GitRun(ctx, dir, env, "log", "--first-parent", "--reverse", "--format=%H%x09%P%x09%s", base+".."+tip)
+	if rErr != nil || rCode != 0 {
+		return "", false
+	}
+	type commitRec struct {
+		sha, parent, parents, subject string
+	}
+	commits := make([]commitRec, 0)
+	for _, line := range strings.Split(raw, "\n") {
+		m := commitLogRowRe.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		firstParent := ""
+		if pm := firstHexRe.FindStringSubmatch(m[2]); pm != nil {
+			firstParent = pm[1]
+		}
+		commits = append(commits, commitRec{
+			sha:     m[1],
+			parent:  firstParent,
+			parents: m[2],
+			subject: m[3],
+		})
+	}
+	if len(commits) == 0 {
+		return "", false
+	}
+	first := commits[0]
+	if !Finished(1, first.subject, first.parent, base, layer.Issue, title) {
+		return "", false
+	}
+	for i := 1; i < len(commits); i++ {
+		c := commits[i]
+		isSync, syncExtra := SyncMergePaths(ctx, dir, env, c.sha, c.parents, "")
+		if isSync {
+			for _, p := range syncExtra {
+				if !IsPostFinishPath(p, layer.Raft) {
+					return "", false
+				}
+			}
+			continue
+		}
+		if strings.Contains(c.parents, " ") {
+			return "", false
+		}
+		var diffOut string
+		var dCode int
+		var dErr error
+		if c.parent != "" {
+			diffOut, _, dCode, dErr = cli.GitRun(ctx, dir, env, "diff-tree", "--no-commit-id", "--name-only", "-r", c.parent, c.sha)
+		} else {
+			diffOut, _, dCode, dErr = cli.GitRun(ctx, dir, env, "diff-tree", "--no-commit-id", "--name-only", "-r", c.sha)
+		}
+		if dErr != nil || dCode != 0 {
+			return "", false
+		}
+		fileCount := 0
+		for _, p := range strings.Split(diffOut, "\n") {
+			if p == "" {
+				continue
+			}
+			fileCount++
+			if !IsPostFinishPath(p, layer.Raft) {
+				return "", false
+			}
+		}
+		if fileCount == 0 {
+			return "", false
+		}
+	}
+	return first.sha, true
+}
+
+// LayerFinished reports whether layer has a valid finish commit on base.
+func LayerFinished(ctx context.Context, dir string, env []string, tracker *store.Tracker, layer Layer, base string) bool {
+	_, ok := LayerFinishSHA(ctx, dir, env, tracker, layer, base, "")
+	return ok
+}

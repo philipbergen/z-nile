@@ -141,7 +141,7 @@ func run(args []string, d deps) int {
 		return 0
 	}
 	var tracker *host.Tracker
-	if (ok || (len(args) > 0 && (args[0] == "gate-queue" || args[0] == "reap" || cmdquery.Handles(args[0])))) && wantsFrontDoor(args) {
+	if (ok || (len(args) > 0 && (args[0] == "gate-queue" || args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0])))) && wantsFrontDoor(args) {
 		var err error
 		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
@@ -219,6 +219,26 @@ func run(args []string, d deps) int {
 		})
 		return code
 	}
+	if tracker == nil && len(args) > 0 && isWaveA3Cmd(args[0]) {
+		lowerEngineCPU(d)
+		var dir string
+		env := appendRokitBin(d.env, d.env)
+		if d.cwd != nil {
+			if cwd, err := d.cwd(); err == nil {
+				dir = cwd
+				if top, rel, ok := gitRepoTop(cwd, env); ok {
+					dir = top
+					env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
+				}
+			}
+		}
+		return dispatchWaveA3(context.Background(), args[0], args[1:], cmdquery.Options{
+			Dir:    dir,
+			Env:    env,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+		})
+	}
 	if !ok {
 		fmt.Fprintln(d.stderr, "zn: this binary has no embedded Lune and engine (it was built with a plain go build). Build it with z-nile/lib/znbuild.sh.")
 		return exitUnavailable
@@ -244,6 +264,9 @@ func run(args []string, d deps) int {
 	if tracker != nil {
 		if len(args) > 0 && cmdquery.Handles(args[0]) {
 			return runNativeInTracker(args, d, tracker, dir)
+		}
+		if len(args) > 0 && isWaveA3Cmd(args[0]) {
+			return runNativeAuditInTracker(args, d, tracker, dir)
 		}
 		return runInTracker(d, tracker, dir, lune, argv)
 	}
@@ -561,11 +584,15 @@ func appendRokitBin(env, srcEnv []string) []string {
 					return out
 				}
 			}
-			out[i] = "PATH=" + v + ":" + rokit
+			if v == "" {
+				out[i] = "PATH=" + rokit
+			} else {
+				out[i] = "PATH=" + v + ":" + rokit
+			}
 			return out
 		}
 	}
-	return out
+	return append(out, "PATH="+rokit)
 }
 
 // runInTracker runs the engine in a host's tracker: zn takes the tracker's lock, prepares the worktree, then runs the

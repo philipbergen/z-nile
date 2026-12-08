@@ -1,0 +1,267 @@
+package guardutil_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"znile/internal/cmd/guardutil"
+)
+
+func TestIDsCounterAndMap(t *testing.T) {
+	if s, ok := guardutil.SpaceOf("c0547"); !ok || s != "issue" {
+		t.Fatalf("SpaceOf(c0547) = (%q, %v)", s, ok)
+	}
+	if s, ok := guardutil.SpaceOf("R0267"); !ok || s != "raft" {
+		t.Fatalf("SpaceOf(R0267) = (%q, %v)", s, ok)
+	}
+	if _, ok := guardutil.SpaceOf("x0001"); ok {
+		t.Fatal("SpaceOf(x0001) should be false")
+	}
+	if n, ok := guardutil.NumberOf("c0547"); !ok || n != 547 {
+		t.Fatalf("NumberOf(c0547) = (%d, %v)", n, ok)
+	}
+	if got := guardutil.Highest("issue", []string{"c0010", "f0500", "R0999"}); got != 500 {
+		t.Fatalf("Highest(issue) = %d, want 500", got)
+	}
+
+	c, ok := guardutil.ParseCounter("issue 12 alpha-beta-gamma\nraft 3 delta-echo\n")
+	if !ok || c.Issue != 12 || c.Raft != 3 {
+		t.Fatalf("ParseCounter valid = (%+v, %v)", c, ok)
+	}
+	if _, ok := guardutil.ParseCounter("issue 0 alpha\nraft 1 beta\n"); ok {
+		t.Fatal("ParseCounter should reject zero")
+	}
+	if _, ok := guardutil.ParseCounter("issue 1 bad--phrase\nraft 1 ok\n"); ok {
+		t.Fatal("ParseCounter should reject double hyphen phrase")
+	}
+
+	m, ok := guardutil.ParseMap("# header\nc0010 c0001\nf0020 f0020\n")
+	if !ok || m["c0010"] != "c0001" || m["f0020"] != "f0020" {
+		t.Fatalf("ParseMap valid = (%v, %v)", m, ok)
+	}
+	ren := guardutil.RenamedIn(m)
+	if !ren["c0010"] || !ren["c0001"] || ren["f0020"] {
+		t.Fatalf("RenamedIn = %v", ren)
+	}
+	if _, ok := guardutil.ParseMap("c0010 f0001\n"); ok {
+		t.Fatal("ParseMap should reject prefix change")
+	}
+}
+
+func TestTrailPureFunctions(t *testing.T) {
+	if !guardutil.IsDoc("c0010.md") || !guardutil.IsDoc("c0010-legacy.md") {
+		t.Fatal("IsDoc should accept item docs")
+	}
+	for _, nonDoc := range []string{"spend.md", "harvest.md", "prompt.md", "trace.md", "approval.md", "guesses.md", "rework.md", "provenance.md", "design-review-001.md", "final-refute-002.md", "stream-review-c0010-001.md", "sub/c0010.md"} {
+		if guardutil.IsDoc(nonDoc) {
+			t.Errorf("IsDoc(%q) = true, want false", nonDoc)
+		}
+	}
+
+	ids := guardutil.NamedIDs("tracker: new c0010, f0020; some title")
+	if len(ids) != 2 || ids[0] != "c0010" || ids[1] != "f0020" {
+		t.Fatalf("NamedIDs = %v", ids)
+	}
+	if got := guardutil.NamedIDs("tracker: new raft R0010 slug"); len(got) != 0 {
+		t.Fatalf("NamedIDs raft = %v, want empty", got)
+	}
+
+	dirs := guardutil.Dirs("issues", "c0010", []string{".trackers/z-nile"})
+	log := strings.Join([]string{
+		"@@aaaa111 200 edit c0010",
+		"@AAlice",
+		"@Ealice@example.invalid",
+		"@Pbbbb222",
+		"@T",
+		"M\t.trackers/z-nile/issues/c0010/c0010.md",
+		"@@bbbb222 100 tracker: new c0010 demo",
+		"@AAlice",
+		"@Ealice@example.invalid",
+		"@P",
+		"@T",
+		"A\t.trackers/z-nile/issues/c0010/c0010.md",
+	}, "\n") + "\n"
+	commits := guardutil.ParseLog(log, dirs, guardutil.IsDoc)
+	if len(commits) != 2 {
+		t.Fatalf("ParseLog len = %d, want 2", len(commits))
+	}
+	lived, notes := guardutil.LifeOf(commits, "c0010", map[string]string{}, guardutil.IsDoc, nil)
+	if len(lived) != 2 || len(notes) != 0 {
+		t.Fatalf("LifeOf = (%d, %v)", len(lived), notes)
+	}
+	capCommit, isCap := guardutil.Capture(lived)
+	if capCommit == nil || !isCap || capCommit.SHA != "bbbb222" {
+		t.Fatalf("Capture = (%+v, %v)", capCommit, isCap)
+	}
+	if guardutil.Ambiguous(lived) {
+		t.Fatal("Ambiguous should be false")
+	}
+}
+
+func TestLayerGitPure(t *testing.T) {
+	l, ok := guardutil.ParseLayer("origin/R0267/1/c0547")
+	if !ok || l.Raft != "R0267" || l.Position != 1 || l.Issue != "c0547" || l.Name != "R0267/1/c0547" {
+		t.Fatalf("ParseLayer = (%+v, %v)", l, ok)
+	}
+	if _, ok := guardutil.ParseLayer("R0267/01/c0547"); ok {
+		t.Fatal("ParseLayer should reject padded position")
+	}
+	if !guardutil.Owns("R0267/1/c0547", "R0267") || guardutil.Owns("R0268/1/c0547", "R0267") {
+		t.Fatal("Owns mismatch")
+	}
+	if got := guardutil.FinishSubject("c0547", "Go\twave\na3"); got != "c0547: Go wave a3" {
+		t.Fatalf("FinishSubject = %q", got)
+	}
+	if !guardutil.Finished(1, "c0547: Go wave a3", "abc", "abc", "c0547", "Go wave a3") {
+		t.Fatal("Finished should be true")
+	}
+	rendered := guardutil.RenderStack("R0267", []guardutil.StackRow{
+		{Position: 1, Name: "R0267/1/c0547", Issue: "c0547", State: "missing", SHA: "-"},
+	})
+	if rendered != "R0267\n1 R0267/1/c0547 c0547 missing -" {
+		t.Fatalf("RenderStack = %q", rendered)
+	}
+}
+
+func TestModelsAndConsentAndPreflight(t *testing.T) {
+	tomlText := `
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+heavy = { model = "claude-opus-5-5", effort = "high" }
+ultra = { model = "claude-fable-5-2", effort = "high", context = 1000000 }
+
+[clis.agy]
+xlight = { model = "gemini-4-hydrogen-medium" }
+light = { model = "gemini-4-hydrogen-high" }
+heavy = { model = "gemini-4-neon-high" }
+ultra = { model = "gemini-4-carbon-high" }
+
+[activities.idea]
+max_tokens = 500000
+all = "xlight"
+
+[activities.idea-challenge]
+max_tokens = 500000
+all = "light"
+
+[activities.design]
+max_tokens = 3000000
+easy = "xlight"
+normal = "heavy"
+risky = "heavy"
+
+[activities.design-review]
+max_tokens = 3000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+
+[activities.raft]
+max_tokens = 3000000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+
+[activities.raft-review]
+max_tokens = 3000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+
+[activities.code]
+max_tokens = 12000000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+
+[activities.final-review]
+max_tokens = 3000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+
+[activities.approve]
+max_tokens = 3000000
+all = "heavy"
+
+[rounds]
+idea = 2
+[rounds.design]
+risky = 4
+`
+	layer, err := guardutil.Parse(tomlText, ".models.toml")
+	if err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	layers := []guardutil.ModelsLayer{layer}
+	spec, why := guardutil.ResolveActivity(layers, "claude", "design-review", "risky", "", "")
+	if why != "" || spec == nil || spec.Model != "claude-fable-5-2" || spec.Context != 1000000 {
+		t.Fatalf("ResolveActivity = (%+v, %q)", spec, why)
+	}
+	rounds, err := guardutil.ParseRounds(tomlText, ".models.toml")
+	if err != nil || rounds["idea"] != 2 || rounds["design.risky"] != 4 {
+		t.Fatalf("ParseRounds = (%v, %v)", rounds, err)
+	}
+
+	consentText := "# model consent\nwhen\twho\tcli\tkind\tneeded\tstand-in\tanswer\n2026-11-24T20:00:00Z\tPhilip\tagy\treview\tultra\tgemini-4-neon-high\tyes\n"
+	rows, err := guardutil.ParseConsent(consentText, "model-consent.md")
+	if err != nil || len(rows) != 1 || rows[0].Answer != "yes" {
+		t.Fatalf("ParseConsent = (%+v, %v)", rows, err)
+	}
+
+	ids, err := guardutil.ParseCatalog("agy", "gemini-4-neon-high\tNeon High\ngemini-4-carbon-high\tCarbon High\n")
+	if err != nil || len(ids) != 2 {
+		t.Fatalf("ParseCatalog agy = (%v, %v)", ids, err)
+	}
+
+	tmp := t.TempDir()
+	binPath := filepath.Join(tmp, "agy")
+	if err := os.WriteFile(binPath, []byte("#!/bin/sh\nprintf 'gemini-4-neon-high\\tNeon\\n'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	resolved := guardutil.ResolveBin("agy", tmp)
+	if resolved == "" {
+		t.Fatal("ResolveBin failed to find fake agy")
+	}
+	probe := guardutil.ProbeCLI(context.Background(), "agy", resolved, []string{"PATH=" + tmp + ":/usr/bin:/bin"}, func(b string) string {
+		return "blocked by guard"
+	})
+	if probe.GuardError != "blocked by guard" {
+		t.Fatalf("ProbeCLI guard failed: %+v", probe)
+	}
+}
+
+func TestSessionReadAgyAndCLIOf(t *testing.T) {
+	cliName, errMsg := guardutil.CLIOf("", map[string]string{"CLAUDE_CODE_SESSION_ID": "abc"})
+	if errMsg != "" || cliName != "claude" {
+		t.Fatalf("CLIOf = (%q, %q)", cliName, errMsg)
+	}
+	_, errMsg = guardutil.CLIOf("", map[string]string{
+		"CLAUDE_CODE_SESSION_ID": "a",
+		"GROK_SESSION_ID":        "b",
+	})
+	if !strings.Contains(errMsg, "are both set") {
+		t.Fatalf("CLIOf clash = %q", errMsg)
+	}
+
+	tmp := t.TempDir()
+	logDir := filepath.Join(tmp, "brain", "conv-1", ".system_generated", "logs")
+	if err := os.MkdirAll(logDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	transcript := "{\"type\":\"PLANNER_RESPONSE\",\"status\":\"DONE\",\"model\":\"gemini-4-neon-high\",\"created_at\":\"2026-12-07T10:00:00Z\",\"input_tokens\":10,\"output_tokens\":20}\n"
+	if err := os.WriteFile(filepath.Join(logDir, "transcript.jsonl"), []byte(transcript), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, why := guardutil.AgyModel(map[string]string{
+		"ANTIGRAVITY_APP_DATA_DIR":    tmp,
+		"ANTIGRAVITY_CONVERSATION_ID": "conv-1",
+	})
+	if why != "" || m != "gemini-4-neon-high" {
+		t.Fatalf("AgyModel = (%q, %q)", m, why)
+	}
+}
