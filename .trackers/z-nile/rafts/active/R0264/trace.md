@@ -6,34 +6,34 @@ Commit: a424ee70f75c8e03f01e8da279574ee9a88bb040
 
 | claim | design | test | code |
 |---|---|---|---|
-| c0520:P1: Wave 1 (c0447): Port core Go foundation packages (projects, store, frontmatter, proc/fsx, gitx, publish) |  |  |  |
-| c0520:AC1: `z-nile/go/internal/projects` parses `z-nile/projects.toml` (literal `'...'` strings, basic `"..."` strings with escape validation, and strict `[[project]]` table scoping) and resolves project roots, homes, `InDir`, `HomeOf`, `PromotedDir`, `AcceptanceRoots`, `FolderOf`, `ShapeOK`, `RootProject`, `Load`, and `At` natively with exact parity to `z-nile/engine/projects.luau` (cross-checked against `lune run z-nile/roots -- --projects` while `z-nile/roots.luau` exists, and directly against `z-nile/projects.toml` always), rejecting malformed/ambiguous TOML and unknown keys; package unit tests pass. |  |  |  |
-| c0520:AC2: `z-nile/go/internal/frontmatter` and `z-nile/go/internal/store` parse and serialize `---`-delimited YAML frontmatter losslessly, reject malformed/ambiguous frontmatter, and read, list, and resolve issue (`[fdc]NNNN`) and raft (`RNNNN`) items under `.trackers/<proj>/{issues,rafts}` with error and lookup parity to `z-nile/engine/store.luau` without modifying existing live-layer `store.go`; package unit tests pass. |  |  |  |
-| c0520:AC3: `z-nile/go/internal/proc` and `z-nile/go/internal/fsx` enforce process-group wall-clock timeouts (TERM then KILL after 2s grace, exit 124 on timeout, exit 123 on starter exit), format `wall=... cpu=...` timing, enforce exclusive `flock` queue locking (exit 75 when held), perform `O_EXCL/O_NOFOLLOW` sibling-temp-file atomic replacement (replacing symlinks without following them and refusing real directories), and compute SHA-256 digests; package unit tests pass. |  |  |  |
-| c0520:AC4: `z-nile/go/internal/gitx` and `z-nile/go/internal/publish` execute plumbing commits (`mktree`, `commit-tree`, `update-ref`) without touching the index, working tree, or `HEAD`, perform worktree `add`, `list`, `remove`, and `prune`, and enforce the `origin/main` compare-and-swap push/retry loop and allowed-path/move/edit/counter guards against temporary local git repositories; package unit tests pass. |  |  |  |
-| c0520:AC5: `z-nile/go` stays standard-library-only (`go.mod` has no `require` directives, zero CGO imports), passes `gofmt -l`, `go vet ./...`, and exported-identifier doc-comment checks (`zz-arch` Rule 2) across all 7 foundation packages, and preserves live-layer `store.go` and `livecmd` non-regression. |  |  |  |
-| c0520:AC6: none |  |  |  |
-| c0520:AC7: none |  |  |  |
+| c0520:P1: Wave 1 (c0447): Port core Go foundation packages (projects, store, frontmatter, proc/fsx, gitx, publish) | .trackers/z-nile/issues/active/c0520/c0520.md:38-54, .trackers/z-nile/issues/active/c0520/c0520.md:62-209 | .trackers/z-nile/issues/active/c0520/check.sh:10, .trackers/z-nile/issues/active/c0520/check.sh:11, .trackers/z-nile/issues/active/c0520/check.sh:12, .trackers/z-nile/issues/active/c0520/check.sh:13, .trackers/z-nile/issues/active/c0520/check.sh:14 | z-nile/go/internal/projects/projects.go:350-502, z-nile/go/internal/frontmatter/frontmatter.go:31-219, z-nile/go/internal/store/tracker.go:240-478, z-nile/go/internal/fsx/fsx.go:24-125, z-nile/go/internal/proc/bounded.go:85-273, z-nile/go/internal/proc/flock.go:125-209, z-nile/go/internal/proc/timing.go:17-32, z-nile/go/internal/gitx/plumbing.go:232-404, z-nile/go/internal/gitx/worktree.go:30-136, z-nile/go/internal/publish/guard.go:464-768, z-nile/go/internal/publish/publish.go:141-350 |
+| c0520:AC1: `z-nile/go/internal/projects` parses `z-nile/projects.toml` (literal `'...'` strings, basic `"..."` strings with escape validation, and strict `[[project]]` table scoping) and resolves project roots, homes, `InDir`, `HomeOf`, `PromotedDir`, `AcceptanceRoots`, `FolderOf`, `ShapeOK`, `RootProject`, `Load`, and `At` natively with exact parity to `z-nile/engine/projects.luau` (cross-checked against `lune run z-nile/roots -- --projects` while `z-nile/roots.luau` exists, and directly against `z-nile/projects.toml` always), rejecting malformed/ambiguous TOML and unknown keys; package unit tests pass. | .trackers/z-nile/issues/active/c0520/c0520.md:62-89, .trackers/z-nile/issues/active/c0520/c0520.md:308 | .trackers/z-nile/issues/active/c0520/check.sh:10, .trackers/z-nile/issues/active/c0520/acceptance/projects.spec.luau:346 :: z-nile/go/internal/projects passes its own unit tests and black-box parity suite against z-nile/engine/projects.luau and live z-nile/projects.toml | z-nile/go/internal/projects/projects.go:45-656, z-nile/go/internal/projects/projects_test.go:16-283 |
+| c0520:AC2: `z-nile/go/internal/frontmatter` and `z-nile/go/internal/store` parse and serialize `---`-delimited YAML frontmatter losslessly, reject malformed/ambiguous frontmatter, and read, list, and resolve issue (`[fdc]NNNN`) and raft (`RNNNN`) items under `.trackers/<proj>/{issues,rafts}` with error and lookup parity to `z-nile/engine/store.luau` without modifying existing live-layer `store.go`; package unit tests pass. | .trackers/z-nile/issues/active/c0520/c0520.md:90-126, .trackers/z-nile/issues/active/c0520/c0520.md:309 | .trackers/z-nile/issues/active/c0520/check.sh:11 (runs `frontmatter-store.spec.luau`: `z-nile/go/internal/frontmatter and z-nile/go/internal/store pass unit tests and black-box round-trip, malformed-input, and tracker lookup parity checks`) | z-nile/go/internal/frontmatter/frontmatter.go:31-219, z-nile/go/internal/frontmatter/frontmatter_test.go:11-155, z-nile/go/internal/store/tracker.go:85-478, z-nile/go/internal/store/tracker_test.go:24-203 |
+| c0520:AC3: `z-nile/go/internal/proc` and `z-nile/go/internal/fsx` enforce process-group wall-clock timeouts (TERM then KILL after 2s grace, exit 124 on timeout, exit 123 on starter exit), format `wall=... cpu=...` timing, enforce exclusive `flock` queue locking (exit 75 when held), perform `O_EXCL/O_NOFOLLOW` sibling-temp-file atomic replacement (replacing symlinks without following them and refusing real directories), and compute SHA-256 digests; package unit tests pass. | .trackers/z-nile/issues/active/c0520/c0520.md:127-159, .trackers/z-nile/issues/active/c0520/c0520.md:310 | .trackers/z-nile/issues/active/c0520/check.sh:12 (runs `proc-fsx.spec.luau`: `z-nile/go/internal/proc and z-nile/go/internal/fsx pass unit tests and black-box timeout, starter-exit, timing, flock, symlink-safe replace, and SHA-256 checks`) | z-nile/go/internal/fsx/fsx.go:24-125, z-nile/go/internal/fsx/fsx_test.go:20-143, z-nile/go/internal/proc/bounded.go:85-273, z-nile/go/internal/proc/flock.go:57-209, z-nile/go/internal/proc/timing.go:17-32, z-nile/go/internal/proc/proc_test.go:20-198 |
+| c0520:AC4: `z-nile/go/internal/gitx` and `z-nile/go/internal/publish` execute plumbing commits (`mktree`, `commit-tree`, `update-ref`) without touching the index, working tree, or `HEAD`, perform worktree `add`, `list`, `remove`, and `prune`, and enforce the `origin/main` compare-and-swap push/retry loop and allowed-path/move/edit/counter guards against temporary local git repositories; package unit tests pass. | .trackers/z-nile/issues/active/c0520/c0520.md:160-209, .trackers/z-nile/issues/active/c0520/c0520.md:311 | .trackers/z-nile/issues/active/c0520/check.sh:13 (runs `gitx-publish.spec.luau`: `z-nile/go/internal/gitx and z-nile/go/internal/publish pass unit tests and black-box plumbing, worktree, allowed-path guard, and CAS push/retry checks`) | z-nile/go/internal/gitx/plumbing.go:69-404, z-nile/go/internal/gitx/worktree.go:30-136, z-nile/go/internal/gitx/gitx_test.go:28-186, z-nile/go/internal/publish/guard.go:88-768, z-nile/go/internal/publish/publish.go:141-350, z-nile/go/internal/publish/publish_test.go:42-309 |
+| c0520:AC5: `z-nile/go` stays standard-library-only (`go.mod` has no `require` directives, zero CGO imports), passes `gofmt -l`, `go vet ./...`, and exported-identifier doc-comment checks (`zz-arch` Rule 2) across all 7 foundation packages, and preserves live-layer `store.go` and `livecmd` non-regression. | .trackers/z-nile/issues/active/c0520/c0520.md:38-54, .trackers/z-nile/issues/active/c0520/c0520.md:220, .trackers/z-nile/issues/active/c0520/c0520.md:312 | .trackers/z-nile/issues/active/c0520/check.sh:14 (runs `go-hygiene.spec.luau`: `z-nile/go foundation packages pass gofmt, go vet, stdlib-only/no-CGO, exported-doc-comment, and live-store non-regression checks`) | z-nile/go/internal/projects/projects.go:1-45, z-nile/go/internal/frontmatter/frontmatter.go:1-31, z-nile/go/internal/store/tracker.go:1-70, z-nile/go/internal/fsx/fsx.go:1-29, z-nile/go/internal/proc/timing.go:1-32, z-nile/go/internal/proc/bounded.go:16-85, z-nile/go/internal/proc/flock.go:16-125, z-nile/go/internal/gitx/plumbing.go:1-84, z-nile/go/internal/gitx/worktree.go:10-78, z-nile/go/internal/publish/guard.go:1-88, z-nile/go/internal/publish/publish.go:19-40 |
+| c0520:AC6: none | .trackers/z-nile/issues/active/c0520/c0520.md:314-315 (vacuous: empty Judged criteria list, not a claim; derived from `none`) | .trackers/z-nile/issues/active/c0520/check.sh:16 (vacuous: empty Judged criteria list, no Judged check to run) | z-nile/go/internal/projects/projects.go:1 (vacuous: empty Judged criteria list, no code required) |
+| c0520:AC7: none | .trackers/z-nile/issues/active/c0520/c0520.md:317-318 (vacuous: empty Observed criteria list, not a claim; derived from `none`) | .trackers/z-nile/issues/active/c0520/check.sh:16 (vacuous: empty Observed criteria list, no Observed step to run) | z-nile/go/internal/projects/projects.go:1 (vacuous: empty Observed criteria list, no code required) |
 
 ## Source files
 
 | file | claims |
 |---|---|
-| z-nile/go/internal/frontmatter/frontmatter.go |  |
-| z-nile/go/internal/frontmatter/frontmatter_test.go |  |
-| z-nile/go/internal/fsx/fsx.go |  |
-| z-nile/go/internal/fsx/fsx_test.go |  |
-| z-nile/go/internal/gitx/gitx_test.go |  |
-| z-nile/go/internal/gitx/plumbing.go |  |
-| z-nile/go/internal/gitx/worktree.go |  |
-| z-nile/go/internal/proc/bounded.go |  |
-| z-nile/go/internal/proc/flock.go |  |
-| z-nile/go/internal/proc/proc_test.go |  |
-| z-nile/go/internal/proc/timing.go |  |
-| z-nile/go/internal/projects/projects.go |  |
-| z-nile/go/internal/projects/projects_test.go |  |
-| z-nile/go/internal/publish/guard.go |  |
-| z-nile/go/internal/publish/publish.go |  |
-| z-nile/go/internal/publish/publish_test.go |  |
-| z-nile/go/internal/store/tracker.go |  |
-| z-nile/go/internal/store/tracker_test.go |  |
+| z-nile/go/internal/frontmatter/frontmatter.go | c0520:P1, c0520:AC2, c0520:AC5 |
+| z-nile/go/internal/frontmatter/frontmatter_test.go | c0520:P1, c0520:AC2, c0520:AC5 |
+| z-nile/go/internal/fsx/fsx.go | c0520:P1, c0520:AC3, c0520:AC5 |
+| z-nile/go/internal/fsx/fsx_test.go | c0520:P1, c0520:AC3, c0520:AC5 |
+| z-nile/go/internal/gitx/gitx_test.go | c0520:P1, c0520:AC4, c0520:AC5 |
+| z-nile/go/internal/gitx/plumbing.go | c0520:P1, c0520:AC4, c0520:AC5 |
+| z-nile/go/internal/gitx/worktree.go | c0520:P1, c0520:AC4, c0520:AC5 |
+| z-nile/go/internal/proc/bounded.go | c0520:P1, c0520:AC3, c0520:AC5 |
+| z-nile/go/internal/proc/flock.go | c0520:P1, c0520:AC3, c0520:AC5 |
+| z-nile/go/internal/proc/proc_test.go | c0520:P1, c0520:AC3, c0520:AC5 |
+| z-nile/go/internal/proc/timing.go | c0520:P1, c0520:AC3, c0520:AC5 |
+| z-nile/go/internal/projects/projects.go | c0520:P1, c0520:AC1, c0520:AC5 |
+| z-nile/go/internal/projects/projects_test.go | c0520:P1, c0520:AC1, c0520:AC5 |
+| z-nile/go/internal/publish/guard.go | c0520:P1, c0520:AC4, c0520:AC5 |
+| z-nile/go/internal/publish/publish.go | c0520:P1, c0520:AC4, c0520:AC5 |
+| z-nile/go/internal/publish/publish_test.go | c0520:P1, c0520:AC4, c0520:AC5 |
+| z-nile/go/internal/store/tracker.go | c0520:P1, c0520:AC2, c0520:AC5 |
+| z-nile/go/internal/store/tracker_test.go | c0520:P1, c0520:AC2, c0520:AC5 |
