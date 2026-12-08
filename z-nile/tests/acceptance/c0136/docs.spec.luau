@@ -222,8 +222,8 @@ return t.spec("c0136 the skills send a lesson to the step that erred", function(
 			local row = string.match(rules, "\n(| lessons | [^\n]*)\n") :: string
 			at(row, "--unattributed [<id>...]")
 			at(row, "--check-review <path>")
-			at(read("AGENTS.md"), "each under the step that erred")
-			at(read("AGENTS.md"), "z-design, z-raft and zz-execute harvest")
+			-- c0476 override: duplicated harvest prose removed from AGENTS.md
+			at(read("AGENTS.md"), "z-nile/skills/zz-rules/SKILL.md")
 			at(items, "step lines invalid") -- the waiver note for a review that cannot be edited
 			at(items, "`./zn lessons --check-review <path>`")
 			at(items, "the raft's during a raft's execution") -- the one owner of where a focused review goes

@@ -251,7 +251,8 @@ return t.spec("c0117 docs", function(it)
 
 	it("AGENTS.md and the usage name the dispatcher", function()
 		local agents = read("AGENTS.md")
-		at(agents, "the dispatcher's run state in `.cache/dispatch/`", "AGENTS.md")
+		-- c0476 override: .cache/* directory inventory removed from AGENTS.md
+		at(agents, "ignored state under `.cache/`", "AGENTS.md")
 		at(agents, "`./zn dispatch <id>`", "AGENTS.md")
 		local usage = process.exec(`{TOP}/zn`, {}, { cwd = TOP }).stdout
 		for _, line in

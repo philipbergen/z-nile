@@ -120,6 +120,16 @@ To escalate:
 3. Leave the PR in **draft**, or, if it's already ready (a `BLOCKED:` stop after `done`), leave it as it is and unmerged.
 4. Post a PR comment that starts with `BLOCKED:` and covers what you tried, the evidence, and the decision you need.
 
+## Anti-rationalization
+| Rationalization | Reality |
+|---|---|
+| "The sequestered `check.sh` or acceptance spec has a small bug; I'll patch it quickly." | Sequestered `check.sh` and `acceptance/` files are immutable during execution; stop and escalate instead of editing them. |
+| "The change is straightforward; I'll write the implementation first and add tests right after." | Write tests first, watch them fail for the expected assertion or missing-module reason, then implement. |
+| "All acceptance specs pass, so skipping `mutants.md` or marking mutants killed by eye is fine." | Apply each mutant as an uncommitted edit, run the named spec to observe an assertion failure, revert with `git restore`, and record every row in `mutants.md`. |
+| "This probe or loop is short; I'll run bare `lune run` or an unbounded background job." | Wrap every self-started probe, experiment, loop, or background command in `./zn run --time <seconds> -- <command>` so nothing leaks. |
+| "Only a lint warning or unrelated spec failed; I'll push and let review sort it out." | Never launch a review or finish a layer on a red gate or warning; fix it, or stop and escalate on `REPOSITORY CHANGED` or red `main`. |
+| "The design doesn't quite fit; I'll quietly drop an edge case or bend the public API." | Only local adjustments go in `Verification log`; any change to scope, public API, cross-feature dependency, or an acceptance criterion is a stop condition. |
+
 ## Final report format
 ```
 R0010: <title>. <MERGED | BLOCKED>
