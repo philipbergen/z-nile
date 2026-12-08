@@ -210,7 +210,8 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		at(readme, 'zraft["z-raft"]', "the README")
 		absent(readme, "z-raft (c0116, planned)", "the README")
 		at(readme, "3. **z-raft**, in `raft-<slug>`", "the README")
-		at(read("AGENTS.md"), "| `z-nile/skills/z-raft/SKILL.md` |", "AGENTS.md")
+		-- c0476 override: 17-row skill table removed from AGENTS.md; z-raft stays named
+		at(read("AGENTS.md"), "`z-raft`", "AGENTS.md")
 		local main = read("z-nile/engine/main.luau")
 		for _, line in
 			{

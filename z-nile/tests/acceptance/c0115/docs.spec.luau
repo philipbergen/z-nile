@@ -244,11 +244,13 @@ return t.spec("c0115 the renamed skills say what they hold", function(it)
 		"AGENTS.md lists every skill by its real path and starts execution with /z-code; SETUP.md too",
 		function()
 			local agents = read("AGENTS.md")
+			-- c0476 override: 17-row skill table removed from AGENTS.md; README is the map
+			local readme = read("z-nile/README.md")
 			for _, n in ALL do
-				at(agents, `| \`{Z}/{n}/SKILL.md\` |`, "AGENTS.md")
+				at(readme, `\`{n}\``, "z-nile/README.md")
 			end
-			at(agents, "| `pickman/skills/pickman-arch/SKILL.md` |", "AGENTS.md")
-			at(agents, "| `pickman/skills/pickman-test/SKILL.md` |", "AGENTS.md")
+			at(agents, "`z-nile/skills/`", "AGENTS.md")
+			at(agents, "`<project>/skills/`", "AGENTS.md")
 			-- c0436 override: z-idea and z-code are the renamed z-ticket and z-run; the old names are aliases
 			at(agents, "Start execution with `/z-code <R-id>`", "AGENTS.md")
 			at(agents, "`z-nile/README.md` is the map", "AGENTS.md")

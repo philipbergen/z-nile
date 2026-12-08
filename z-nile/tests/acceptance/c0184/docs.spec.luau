@@ -81,12 +81,11 @@ return t.spec("c0184 the restated rules and the new skills", function(it)
 			do
 				at(readme, item, "README")
 			end
-			-- every registered project but z-nile is named in a skills row of each
+			-- c0476 override: 17-row skill table removed from AGENTS.md; README keeps project rows
 			for _, p in others() do
-				t.expect(line(agents, { "-arch/SKILL.md", `\`{p.name}\`` })).toBe(true)
 				t.expect(line(readme, { `{p.name}-arch`, `{p.name}-test` })).toBe(true)
 			end
-			t.expect(line(agents, { "pickman-arch/SKILL.md" })).toBe(true)
+			at(agents, "`<project>/skills/`", "AGENTS.md")
 		end
 	)
 
