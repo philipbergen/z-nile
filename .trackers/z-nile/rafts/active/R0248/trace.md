@@ -1,6 +1,6 @@
 # Trace: R0248
 
-Commit: 7151097fcfed50f3dd846ffc66f28aac37036f44
+Commit: 0ff84a290515a3f0ff65143a86daa705387291d4
 
 ## Claims
 
@@ -46,6 +46,7 @@ Commit: 7151097fcfed50f3dd846ffc66f28aac37036f44
 | z-nile/engine/cmd/focus.luau | c0441:P1, c0441:AC1 |
 | z-nile/engine/cmd/fold.luau | c0441:P1, c0441:AC1 |
 | z-nile/engine/cmd/gate-queue.luau | c0441:P1, c0441:AC1 |
+| z-nile/engine/cmd/go-status.luau | c0441:P1, c0441:AC1 |
 | z-nile/engine/cmd/guess.luau | c0441:P1, c0441:AC1 |
 | z-nile/engine/cmd/guesses.luau | c0441:P1, c0441:AC1 |
 | z-nile/engine/cmd/idea.luau | c0441:P1, c0441:AC1 |
