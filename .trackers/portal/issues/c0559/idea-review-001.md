@@ -2,8 +2,8 @@
 
 ## Findings
 
-- F1: "Passes on f0550's design" can't be judged true or false yet. f0550 is `design: draft` with an empty Design section, and its Solution names neither `GamesPlaceId` nor `GamesHosted`. The idea should state the assumed shape itself (which attributes the portal reads, what `GamesHosted` holds, when an entry names its own place, which hash map is read), and say "passes on today's code and on that assumed shape".
-- F2: The f0207 and f0396 bullets wait on two other tickets being done and promoted, while the other three specs can be narrowed now. As written, this one ticket can't finish until both are done. The smallest solution covers the three promoted specs and leaves f0207 and f0396 to a follow-up, or to those tickets or f0550. The Problem's count of five would then drop to three.
+- F1: The Solution says f0208's "seven exact per-game destination ids" change and also that "its ARENA cases are unchanged", and both cannot hold. Besides the read-once `toBe(555)`, `portal/tests/acceptance/f0208/server.spec.luau` has exactly seven exact destination assertions (lines 517, 533, 567, 913, 1021, 1112, 1358). Line 913 (`toBe(102)`) is inside an ARENA case that uses `PortalArenas`.
+- F2: Removing the "PLAY sends no `ReservedServerId`" assertion outright (line 519) is more than the problem needs. Today every entry names its own place, so this drops a check that is still valid on main. It could be conditional on the entry naming a place, like the destination ids.
 
 ## Verdict
 
