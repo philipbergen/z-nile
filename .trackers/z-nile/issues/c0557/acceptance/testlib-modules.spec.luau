@@ -5,15 +5,15 @@
 -- scanners.luau, and add zero while/repeat loops in testprojects, testwatch, testselect, and sealcore.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
-local graph: any = require("@tests/lib/graph")
 local loops = require("@tests/lib/loops")
 local process = require("@lune/process")
 local scanners = require("@tests/lib/scanners")
-local sealcore: any = require("@tests/lib/sealcore")
 local t = require("@tests/lib/t")
-local testprojects: any = require("@tests/lib/testprojects")
-local testselect: any = require("@tests/lib/testselect")
-local testwatch: any = require("@tests/lib/testwatch")
+
+local LIB_PREFIX = "@tests/lib/"
+local function reqLib(name: string): any
+	return (require :: any)(LIB_PREFIX .. name)
+end
 
 local function trim(s: string): string
 	return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
@@ -31,6 +31,11 @@ return t.spec("c0557 AC2 new pure Luau test-runner modules", function(it)
 	it(
 		"new pure Luau test-runner modules in z-nile/tests/lib pass strictness, boundary parity, loop, and scanner checks",
 		function()
+			local graph: any = reqLib("graph")
+			local sealcore: any = reqLib("sealcore")
+			local testprojects: any = reqLib("testprojects")
+			local testselect: any = reqLib("testselect")
+			local testwatch: any = reqLib("testwatch")
 			-- 0. Self-check graph.stripComments preserves `--` inside strings while stripping inline/block comments
 			local sample =
 				`local a = "x -- {AT}scripts/keep"\nlocal b = 1 -- {AT}scripts/drop\n--[=[ {AT}scripts/block ]=] local c = 2`
