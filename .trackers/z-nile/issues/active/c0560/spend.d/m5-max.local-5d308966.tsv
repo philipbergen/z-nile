@@ -60,3 +60,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-08 16:55	1 spec	0	0	test			12.404	2.180		12.404	tokens,ai
 2026-12-08 16:55	3 specs	0	0	test			1.822	1.430		1.822	tokens,ai
 2026-12-08 16:55	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-08 16:56	R0268: update trace commit SHA after finish	0	0	deliver							tokens,wall,cpu,ai
