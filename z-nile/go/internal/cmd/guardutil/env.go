@@ -9,16 +9,33 @@ import (
 	"strings"
 )
 
-// Env carries the execution context, environment, streams, and flags for a native Go Wave A3 command.
+// Env carries the execution context, environment, streams, and flags for a native Go command.
 type Env struct {
-	RepoRoot string
-	RelCwd   string
-	Environ  []string
-	Stdin    io.Reader
-	Stdout   io.Writer
-	Stderr   io.Writer
-	AbsPaths bool
-	SkipBeat bool
+	RepoRoot   string
+	RelCwd     string
+	Environ    []string
+	Stdin      io.Reader
+	Stdout     io.Writer
+	Stderr     io.Writer
+	AbsPaths   bool
+	SkipBeat   bool
+	StdinIsTTY func() bool
+}
+
+// IsTTY reports whether e's Stdin is attached to a terminal (using StdinIsTTY when set, else termios ioctl).
+func (e Env) IsTTY() bool {
+	if e.StdinIsTTY != nil {
+		return e.StdinIsTTY()
+	}
+	in := e.Stdin
+	if in == nil {
+		in = os.Stdin
+	}
+	f, ok := in.(*os.File)
+	if !ok {
+		return false
+	}
+	return isTerminalFD(int(f.Fd()))
 }
 
 // Normalized returns a copy of e with default RepoRoot, Stdin, Stdout, and Stderr filled in.

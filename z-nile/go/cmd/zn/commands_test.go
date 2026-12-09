@@ -65,8 +65,8 @@ func TestNativeGoCommands(t *testing.T) {
 	plain := resolved(t)
 	gitOut(t, plain, "init", "-q", "-b", "main")
 	fLuau.d.cwd = func() (string, error) { return plain, nil }
-	_ = run([]string{"status"}, fLuau.d)
+	_ = run([]string{"metrics"}, fLuau.d)
 	if len(fLuau.execs) == 0 || !strings.Contains(fLuau.execs[0].path, "lune") {
-		t.Fatalf("expected Luau command 'status' to invoke embedded lune, got execs=%v", fLuau.execs)
+		t.Fatalf("expected Luau command 'metrics' to invoke embedded lune, got execs=%v", fLuau.execs)
 	}
 }

@@ -301,7 +301,7 @@ func TestTheTerminalFilter(t *testing.T) {
 // P4: what the engine prints on stderr (list and audit name tracker files there) is filtered as stdout is.
 func TestTheEnginesStderrIsFiltered(t *testing.T) {
 	t.Parallel()
-	f, _, _, _ := hostWithEngine(t)
+	f, _, _, eng := hostWithEngine(t)
 	f.step(t, "list")
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
 		io.WriteString(out, "out \x1b[2J\n")
@@ -309,7 +309,7 @@ func TestTheEnginesStderrIsFiltered(t *testing.T) {
 		return 0, nil
 	}
 	f.errOut.Reset()
-	run([]string{"status"}, f.d)
+	runHostLegacyEngine(t, f, eng, "status")
 	if strings.ContainsAny(f.out.String()+f.errOut.String(), "\x1b\x07") {
 		t.Errorf("raw control bytes: %q %q", f.out.String(), f.errOut.String())
 	}
@@ -356,7 +356,7 @@ func TestStatusPreparedIsRefusedInAHost(t *testing.T) {
 	if !strings.Contains(f.errOut.String(), "prepared") || !strings.Contains(f.errOut.String(), "not yet available in a host repository") {
 		t.Errorf("stderr %q", f.errOut.String())
 	}
-	if code := run([]string{"status", "f0001"}, f.d); code != 0 || starts != 1 {
+	if code := run([]string{"status", "f0001"}, f.d); code != 0 || starts != 0 {
 		t.Errorf("status f0001: exit %d, %d starts", code, starts)
 	}
 }
@@ -382,13 +382,13 @@ func TestOfflineStatusNamesNoRemote(t *testing.T) {
 // filter and the refresh).
 func TestNoChildRunnerIsRefused(t *testing.T) {
 	t.Parallel()
-	f, _, _, _ := hostWithEngine(t)
+	f, _, _, eng := hostWithEngine(t)
 	f.step(t, "list")
 	execs := 0
 	f.d.child = nil
 	f.d.exec = func(path string, argv, env []string) error { execs++; return nil }
 	f.errOut.Reset()
-	if code := run([]string{"status"}, f.d); code != exitRefused || execs != 0 {
+	if code := runHostLegacyEngine(t, f, eng, "status"); code != exitRefused || execs != 0 {
 		t.Errorf("exit %d, %d execs: %s", code, execs, f.errOut.String())
 	}
 }
@@ -397,7 +397,7 @@ func TestNoChildRunnerIsRefused(t *testing.T) {
 // refresh still runs.
 func TestAnEngineErrorStillRefreshes(t *testing.T) {
 	t.Parallel()
-	f, hostDir, bare, _ := hostWithEngine(t)
+	f, hostDir, bare, eng := hostWithEngine(t)
 	f.step(t, "list")
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
 		pushToTracker(t, bare, map[string]*string{"later.txt": text("x")}, nil)
@@ -405,7 +405,7 @@ func TestAnEngineErrorStillRefreshes(t *testing.T) {
 		return 0, errors.New("wait: input/output error")
 	}
 	f.errOut.Reset()
-	if code := run([]string{"status"}, f.d); code != 1 { // round 5 (Q7): it ran and failed, so not 0 even at status 0
+	if code := runHostLegacyEngine(t, f, eng, "status"); code != 1 { // round 5 (Q7): it ran and failed, so not 0 even at status 0
 		t.Errorf("exit %d, want 1", code)
 	}
 	if strings.Contains(f.errOut.String(), "noexec") {

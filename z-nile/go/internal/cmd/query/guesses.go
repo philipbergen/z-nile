@@ -147,6 +147,53 @@ func ParseGuesses(text string) ([]Guess, error) {
 	return out, nil
 }
 
+// RenderGuesses serializes list into the canonical guesses.md format.
+func RenderGuesses(list []Guess) string {
+	lines := make([]string, 0, len(list)+1)
+	lines = append(lines, guessHeaderLine)
+	for _, g := range list {
+		lines = append(lines, fmt.Sprintf("- %s (%s, %s): %s%s%s%s%s", g.ID, g.Step, g.When, g.Open, guessChoseMark, g.Chose, guessWhyMark, g.Why))
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
+// AppendGuess validates and appends one guess entry to existing guesses.md text, returning the updated file and assigned ID.
+func AppendGuess(existing, step, when, open, chose, why string) (text string, id string, err error) {
+	list := make([]Guess, 0)
+	if existing != "" {
+		parsed, perr := ParseGuesses(existing)
+		if perr != nil {
+			return "", "", fmt.Errorf("%s does not parse: %s", GuessesFile, perr.Error())
+		}
+		list = parsed
+	}
+	if !slices.Contains(guessSteps, step) {
+		return "", "", fmt.Errorf("unknown step %q (%s)", step, strings.Join(guessSteps, ", "))
+	}
+	if !guessDateRe.MatchString(when) {
+		return "", "", fmt.Errorf("the date is not YYYY-MM-DD")
+	}
+	for _, pair := range []struct{ name, val string }{
+		{"--open", open},
+		{"--chose", chose},
+		{"--why", why},
+	} {
+		if prob := guessFieldProblem(pair.name, pair.val); prob != "" {
+			return "", "", fmt.Errorf("%s", prob)
+		}
+	}
+	newID := fmt.Sprintf("G%d", len(list)+1)
+	list = append(list, Guess{
+		ID:    newID,
+		Step:  step,
+		When:  when,
+		Open:  open,
+		Chose: chose,
+		Why:   why,
+	})
+	return RenderGuesses(list), newID, nil
+}
+
 // NormalizeContractText normalizes CR/CRLF line endings to LF and ensures a trailing LF on non-empty text.
 func NormalizeContractText(text string) string {
 	n := strings.ReplaceAll(text, "\r\n", "\n")

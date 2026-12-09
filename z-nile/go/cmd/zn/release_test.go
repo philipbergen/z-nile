@@ -94,11 +94,15 @@ func TestReleaseCommandRoutingAndFlags(t *testing.T) {
 
 	f.out.Reset()
 	f.errOut.Reset()
-	if code := run([]string{"release", "R0010"}, f.d); code != 0 {
-		t.Fatalf("release R0010 exit %d: %s", code, f.errOut.String())
+	// Tracker `release R0010` dispatches natively in Go (not GitHub release, not Lune engine).
+	if code := run([]string{"release", "R0010"}, f.d); code != 1 {
+		t.Fatalf("release R0010 exit %d, want 1: %s", code, f.errOut.String())
 	}
-	if len(f.execs) != 1 {
-		t.Fatalf("expected engine exec for release R0010, got %d", len(f.execs))
+	if len(f.execs) != 0 {
+		t.Fatalf("expected native Go dispatch for release R0010, got %d execs", len(f.execs))
+	}
+	if !strings.Contains(f.errOut.String(), "origin remote") {
+		t.Fatalf("expected tracker release refusal for missing origin remote, got %q", f.errOut.String())
 	}
 }
 

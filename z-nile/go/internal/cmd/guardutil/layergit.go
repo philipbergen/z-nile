@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/gitx"
 	"znile/internal/store"
 )
 
@@ -531,4 +532,111 @@ func LayerFinishSHA(ctx context.Context, dir string, env []string, tracker *stor
 func LayerFinished(ctx context.Context, dir string, env []string, tracker *store.Tracker, layer Layer, base string) bool {
 	_, ok := LayerFinishSHA(ctx, dir, env, tracker, layer, base, "")
 	return ok
+}
+
+var patchIDHexRe = regexp.MustCompile(`^([0-9a-f]{40})(?:\s|$)`)
+
+// PatchID returns the stable 40-hex git patch-id of commit sha, or "" when unavailable.
+func PatchID(ctx context.Context, dir string, env []string, sha string) (string, error) {
+	if sha == "" {
+		return "", nil
+	}
+	diffOut, _, err := gitx.RunEnv(ctx, dir, env, nil, "diff-tree", "-p", sha)
+	if err != nil {
+		return "", nil
+	}
+	pidOut, _, err := gitx.RunEnv(ctx, dir, env, []byte(diffOut), "patch-id", "--stable")
+	if err != nil {
+		return "", nil
+	}
+	if m := patchIDHexRe.FindStringSubmatch(pidOut); m != nil {
+		return m[1], nil
+	}
+	return "", nil
+}
+
+// LayerReworkState classifies an active issue's layer as "backlog", "unfinished", or "finished" with its finish patch-id and SHA.
+func LayerReworkState(ctx context.Context, dir string, env []string, raftID, issueID string, tipOverrides map[int]string) (state, patchID, finishSHA string, err error) {
+	if raftID == "" {
+		return "backlog", "", "", nil
+	}
+	layers := LayersOf(ctx, dir, env, raftID)
+	if len(layers) == 0 {
+		return "backlog", "", "", nil
+	}
+	tracker, terr := store.OpenTracker(dir)
+	if terr != nil {
+		return "", "", "", terr
+	}
+	tipOf := func(layer Layer) string {
+		if tipOverrides != nil {
+			if ov, ok := tipOverrides[layer.Position]; ok && ov != "" {
+				return ov
+			}
+		}
+		if t, ok := LocalOrOriginTip(ctx, dir, env, layer); ok {
+			return t
+		}
+		return ""
+	}
+	base, _, berr := LayerOneBase(ctx, dir, env, tracker, raftID, tipOf(layers[0]), "")
+	if berr != nil {
+		return "backlog", "", "", nil
+	}
+	for _, layer := range layers {
+		tip := tipOf(layer)
+		if layer.Issue == issueID {
+			if tip == "" || base == "" {
+				return "backlog", "", "", nil
+			}
+			if fsha, ok := LayerFinishSHA(ctx, dir, env, tracker, layer, base, tip); ok && fsha != "" {
+				pid, perr := PatchID(ctx, dir, env, fsha)
+				if perr != nil {
+					return "", "", "", perr
+				}
+				return "finished", pid, fsha, nil
+			}
+			cntOut, _, cntCode, cntErr := cli.GitRun(ctx, dir, env, "rev-list", "--count", base+".."+tip)
+			count := 0
+			if cntErr == nil && cntCode == 0 {
+				count, _ = strconv.Atoi(strings.TrimSpace(cntOut))
+			}
+			if count == 0 {
+				return "backlog", "", "", nil
+			}
+			logOut, _, logCode, logErr := cli.GitRun(ctx, dir, env, "log", "--format=%s", base+".."+tip)
+			if logErr == nil && logCode == 0 {
+				allMeta := true
+				anyLine := false
+				for _, line := range strings.Split(logOut, "\n") {
+					if line == "" {
+						continue
+					}
+					anyLine = true
+					if !strings.HasPrefix(line, "tracker: start") && !strings.HasPrefix(line, "tracker: approve") {
+						allMeta = false
+						break
+					}
+				}
+				if anyLine && allMeta {
+					return "backlog", "", "", nil
+				}
+			}
+			return "unfinished", "", "", nil
+		}
+		base = tip
+	}
+	return "backlog", "", "", nil
+}
+
+// FinishPatchID returns the stable patch-id and commit SHA of issueID's finished layer in raftID, or ("", "", nil) if not finished.
+func FinishPatchID(ctx context.Context, dir string, env []string, raftID, issueID string, tipOverrides map[int]string) (patchID, finishSHA string, err error) {
+	st, pid, sha, err := LayerReworkState(ctx, dir, env, raftID, issueID, tipOverrides)
+	if err != nil {
+		return "", "", err
+	}
+	if st != "finished" {
+		return "", "", nil
+	}
+	return pid, sha, nil
 }

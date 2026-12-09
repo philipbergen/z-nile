@@ -29,6 +29,7 @@ type Options struct {
 	BrokerToken   string
 	BrokerTimeout time.Duration
 	BeforePush    func(attempt int, baseSHA, candidateSHA string)
+	Env           []string
 }
 
 // Result reports the committed SHA, subject line, and attempt count of a Commit call.
@@ -161,9 +162,9 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 	brokerDir := opts.BrokerDir
 	brokerToken := opts.BrokerToken
 	if brokerDir == "" {
-		brokerDir = os.Getenv("ZN_PUBLISH_BROKER")
+		brokerDir = envLookup(opts.Env, "ZN_PUBLISH_BROKER")
 		if brokerToken == "" {
-			brokerToken = os.Getenv("ZN_PUBLISH_TOKEN")
+			brokerToken = envLookup(opts.Env, "ZN_PUBLISH_TOKEN")
 		}
 	}
 	brokerTimeout := opts.BrokerTimeout
@@ -180,9 +181,9 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 			return Result{Attempts: attempt - 1}, err
 		}
 
-		_, fetchErr, err := gitx.Run(ctx, cwd, nil, "fetch", "-q", remote, fetchSpec)
+		_, fetchErr, err := gitx.RunEnv(ctx, cwd, opts.Env, nil, "fetch", "-q", remote, fetchSpec)
 		if err != nil {
-			lastErr = "fetch failed: " + strings.TrimSpace(fetchErr)
+			lastErr = "fetch failed: " + RemoteWords(ctx, cwd, opts.Env, strings.TrimSpace(fetchErr))
 			if attempt < maxTries {
 				if serr := sleepCtx(ctx, retryDelay*time.Duration(attempt)); serr != nil {
 					return Result{Attempts: attempt}, serr
@@ -191,13 +192,13 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 			continue
 		}
 
-		revOut, revErr, err := gitx.Run(ctx, cwd, nil, "rev-parse", "--verify", remoteRef+"^{commit}")
+		revOut, revErr, err := gitx.RunEnv(ctx, cwd, opts.Env, nil, "rev-parse", "--verify", remoteRef+"^{commit}")
 		if err != nil {
 			return Result{Attempts: attempt}, fmt.Errorf("cannot resolve %s: %s (%w)", remoteRef, strings.TrimSpace(revErr), err)
 		}
 		base := strings.TrimSpace(revOut)
 
-		reg, err := projects.At(ctx, cwd, base)
+		reg, err := projects.AtEnv(ctx, cwd, opts.Env, base)
 		if err != nil {
 			return Result{Attempts: attempt}, fmt.Errorf("origin/%s registry: %w", branch, err)
 		}
@@ -209,7 +210,7 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 			listArgs = append(listArgs, r+"/")
 		}
 		listArgs = append(listArgs, CounterFile)
-		listOut, listErr, err := gitx.Run(ctx, cwd, nil, listArgs...)
+		listOut, listErr, err := gitx.RunEnv(ctx, cwd, opts.Env, nil, listArgs...)
 		if err != nil {
 			return Result{Attempts: attempt}, fmt.Errorf("cannot list %s: %s (%w)", remoteRef, strings.TrimSpace(listErr), err)
 		}
@@ -241,11 +242,11 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 						return "", false, nil
 					}
 				}
-				if _, _, cerr := gitx.Run(ctx, cwd, nil, "cat-file", "-e", base+":"+p); cerr != nil {
+				if _, _, cerr := gitx.RunEnv(ctx, cwd, opts.Env, nil, "cat-file", "-e", base+":"+p); cerr != nil {
 					return "", false, nil
 				}
 			}
-			out, stderr, rerr := gitx.Run(ctx, cwd, nil, "show", base+":"+p)
+			out, stderr, rerr := gitx.RunEnv(ctx, cwd, opts.Env, nil, "show", base+":"+p)
 			if rerr != nil {
 				return "", false, fmt.Errorf("git show %s:%s: %s (%w)", base, p, strings.TrimSpace(stderr), rerr)
 			}
@@ -270,7 +271,7 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 			return Result{Attempts: attempt}, err
 		}
 
-		treeOut, treeErr, err := gitx.Run(ctx, cwd, nil, "rev-parse", "--verify", base+"^{tree}")
+		treeOut, treeErr, err := gitx.RunEnv(ctx, cwd, opts.Env, nil, "rev-parse", "--verify", base+"^{tree}")
 		if err != nil {
 			return Result{Attempts: attempt}, fmt.Errorf("cannot resolve %s tree: %s (%w)", base, strings.TrimSpace(treeErr), err)
 		}
@@ -297,7 +298,7 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 			})
 		}
 
-		newTree, err := gitx.BuildTree(ctx, cwd, baseTree, treeChanges)
+		newTree, err := gitx.BuildTreeEnv(ctx, cwd, opts.Env, baseTree, treeChanges)
 		if err != nil {
 			return Result{Attempts: attempt}, err
 		}
@@ -311,7 +312,7 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 		}
 		subject := firstLine(msg)
 
-		candidate, err := gitx.CommitTree(ctx, cwd, newTree, base, msg, opts.AuthorName, opts.AuthorEmail)
+		candidate, err := gitx.CommitTreeEnv(ctx, cwd, opts.Env, newTree, base, msg, opts.AuthorName, opts.AuthorEmail)
 		if err != nil {
 			return Result{Attempts: attempt}, err
 		}
@@ -330,9 +331,9 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 		} else {
 			lease := fmt.Sprintf("--force-with-lease=refs/heads/%s:%s", branch, base)
 			refspec := fmt.Sprintf("%s:refs/heads/%s", candidate, branch)
-			_, pushStderr, perr := gitx.Run(ctx, cwd, nil, "push", "-q", lease, remote, refspec)
+			_, pushStderr, perr := gitx.RunEnv(ctx, cwd, opts.Env, nil, "push", "-q", lease, remote, refspec)
 			pushedOK = perr == nil
-			pushMsg = strings.TrimSpace(pushStderr)
+			pushMsg = RemoteWords(ctx, cwd, opts.Env, strings.TrimSpace(pushStderr))
 		}
 
 		if pushedOK {

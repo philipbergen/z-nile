@@ -61,6 +61,7 @@ type deps struct {
 	statOwner         func(path string) (bool, int)
 	binVersionCommit  func(path string) string
 	rebuildZn         func(top, commit, out string) error
+	onHostNative      func(dir string, env []string)
 }
 
 func main() {
@@ -141,7 +142,7 @@ func run(args []string, d deps) int {
 		return 0
 	}
 	var tracker *host.Tracker
-	if (ok || (len(args) > 0 && (args[0] == "gate-queue" || args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0])))) && wantsFrontDoor(args) {
+	if (ok || (len(args) > 0 && (args[0] == "gate-queue" || args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args)))) && wantsFrontDoor(args) {
 		var err error
 		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
@@ -239,6 +240,11 @@ func run(args []string, d deps) int {
 			Stderr: d.stderr,
 		})
 	}
+	if tracker == nil && len(args) > 0 && isWaveBCmd(args) {
+		if code, handled := dispatchWaveB(args, d, nil, ""); handled {
+			return code
+		}
+	}
 	if !ok {
 		fmt.Fprintln(d.stderr, "zn: this binary has no embedded Lune and engine (it was built with a plain go build). Build it with z-nile/lib/znbuild.sh.")
 		return exitUnavailable
@@ -267,6 +273,11 @@ func run(args []string, d deps) int {
 		}
 		if len(args) > 0 && isWaveA3Cmd(args[0]) {
 			return runNativeAuditInTracker(args, d, tracker, dir)
+		}
+		if len(args) > 0 && isWaveBCmd(args) {
+			if code, handled := dispatchWaveB(args, d, tracker, dir); handled {
+				return code
+			}
 		}
 		return runInTracker(d, tracker, dir, lune, argv)
 	}
@@ -653,6 +664,9 @@ func runNativeInTracker(args []string, d deps, tracker *host.Tracker, dir string
 	if err != nil {
 		fmt.Fprintf(d.stderr, "zn: %v\n", err)
 		return exitRefused
+	}
+	if d.onHostNative != nil {
+		d.onHostNative(tracker.Work, env)
 	}
 	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
 	code, _ := cmdquery.Run(context.Background(), args[0], args[1:], cmdquery.Options{
