@@ -254,18 +254,23 @@ local function seedFixture(top: string, base: string, label: string): string
 		`{repo}/z-nile/projects.toml`,
 		'retired = []\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 	)
+	fs.writeDir(`{repo}/.trackers`)
 	fs.writeFile(`{repo}/.trackers/next`, "issue 20 alpha-bravo-charlie\nraft 10 delta-echo-foxtrot\n")
 	for _, d in
 		{
 			".trackers/z-nile/issues/c0001/acceptance",
 			".trackers/z-nile/issues/active/c0005",
 			".trackers/z-nile/issues/active/c0006",
+			".trackers/z-nile/issues/done",
 			".trackers/z-nile/rafts/R0001",
 			".trackers/z-nile/rafts/active/R0002",
+			".trackers/z-nile/rafts/done",
 		}
 	do
 		fs.writeDir(`{repo}/{d}`)
 	end
+	fs.writeFile(`{repo}/.trackers/z-nile/issues/done/.gitkeep`, "")
+	fs.writeFile(`{repo}/.trackers/z-nile/rafts/done/.gitkeep`, "")
 
 	local c1Doc = issueDocText(
 		"c0001",

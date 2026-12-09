@@ -119,6 +119,7 @@ local function seedFixture(top: string, base: string, label: string): string
 		`{repo}/z-nile/projects.toml`,
 		'retired = []\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 	)
+	fs.writeDir(`{repo}/.trackers`)
 	fs.writeFile(`{repo}/.trackers/next`, "issue 20 alpha-bravo-charlie\nraft 10 delta-echo-foxtrot\n")
 	for _, d in
 		{
