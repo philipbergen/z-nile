@@ -9,6 +9,8 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: root .models.toml, models.luau, and guardutil/models.go set dispatch stall_seconds = 900 and tool_seconds = 2400 with Go tests passing" lune run tests/run -- "$A/dispatch-timeouts.spec.luau"
+check "AC2: overridden promoted specs and models-pin.spec.luau preserve unaffected assertions under whole-file pin checks" lune run tests/run -- "$A/overrides-pinned.spec.luau"
+check "AC3: updated promoted specs, models-pin, and c0500 root-model-swap specs pass" lune run tests/run -- tests/acceptance/c0117/models.spec.luau tests/acceptance/c0474/pin-scope.spec.luau tests/tooling/models-pin.spec.luau tests/acceptance/c0500/promoted-specs.spec.luau tests/acceptance/c0500/tooling-specs.spec.luau tests/acceptance/c0500/isolated-pins.spec.luau
 
 finish
