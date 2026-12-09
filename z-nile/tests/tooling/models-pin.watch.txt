@@ -23,6 +23,8 @@ z-nile/engine/work.luau
 z-nile/engine/workerlive.luau
 z-nile/engine/workgraph.luau
 z-nile/engine/workread.luau
+z-nile/go/internal/cmd/guardutil/guardutil_test.go
+z-nile/go/internal/cmd/guardutil/models.go
 z-nile/go/internal/live/live_test.go
 z-nile/go/internal/live/ops.go
 z-nile/tests/fixtures/models/models-pin-agy-ultra.expected.txt

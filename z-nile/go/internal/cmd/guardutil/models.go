@@ -16,8 +16,8 @@ const ModelsFile = ".models.toml"
 
 // DefaultStallSeconds and DefaultToolSeconds are the default dispatcher stall timeouts.
 const (
-	DefaultStallSeconds = 300
-	DefaultToolSeconds  = 900
+	DefaultStallSeconds = 900
+	DefaultToolSeconds  = 2400
 	saneBound           = 1000000000
 )
 
