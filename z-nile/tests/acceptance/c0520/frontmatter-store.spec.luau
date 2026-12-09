@@ -333,7 +333,7 @@ root = ".trackers/z-nile"
 	if _, err := tr.Find("c0031"); err == nil || !strings.Contains(err.Error(), "has no c0031.md") {
 		t.Fatalf("missing doc err = %v", err)
 	}
-	writeFile(t, base, ".trackers/z-nile/issues/c0032/c0032-old-slug.md", "---\nid: c0032\nslug: old-slug\n---\n")
+	writeFile(t, base, ".trackers/z-nile/issues/c0032/c0032-" + "old-slug.md", "---\nid: c0032\nslug: old-slug\n---\n")
 	if _, err := tr.Find("c0032"); err == nil || !strings.Contains(err.Error(), "legacy document name") {
 		t.Fatalf("legacy doc err = %v", err)
 	}

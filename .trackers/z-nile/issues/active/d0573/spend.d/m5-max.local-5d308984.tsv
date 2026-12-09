@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-09 18:13	1 spec	0	0	test			4.489	19.090		4.489	tokens,ai
+2026-12-09 18:13	1 spec	0	0	test			1.628	1.230		1.628	tokens,ai
+2026-12-09 18:13	1 spec	0	0	test			5.058	15.960		5.058	tokens,ai
+2026-12-09 18:13	1 spec	0	0	test			1.629	1.160		1.629	tokens,ai
+2026-12-09 18:13	1 spec	0	0	test			1.832	1.290		1.832	tokens,ai
+2026-12-09 18:14	1 spec	0	0	test			5.059	16.510		5.059	tokens,ai
+2026-12-09 18:14	affected	0	0	test			16.237	90.940		16.237	tokens,ai
+2026-12-09 18:14	d0573: replace c0520 legacy filename literal with Go string concatenation	1	1	build							tokens,wall,cpu,ai
+2026-12-09 18:14	1 spec	0	0	test			1.827	1.330		1.827	tokens,ai
+2026-12-09 18:15	2 specs	0	0	test			6.290	18.470		6.290	tokens,ai
+2026-12-09 18:15	1 spec	0	0	test			1.822	1.290		1.822	tokens,ai
+2026-12-09 18:16	1 spec	0	0	test			1.626	1.220		1.626	tokens,ai
+2026-12-09 18:16	1 spec	0	0	test			1.832	1.380		1.832	tokens,ai
+2026-12-09 18:16	1 spec	0	0	test			5.277	16.990		5.277	tokens,ai
+2026-12-09 18:16	static	0	0	test			6.707	83.590		6.707	tokens,ai
+2026-12-09 18:16	1 spec	0	0	test			2.023	1.370		2.023	tokens,ai
+2026-12-09 18:16	1 spec	0	0	test			2.019	1.580		2.019	tokens,ai
+2026-12-09 18:16	1 spec	0	0	test			1.833	1.400		1.833	tokens,ai
+2026-12-09 18:16	1 spec	0	0	test			4.048	3.170		4.048	tokens,ai
+2026-12-09 18:17	1 spec	0	0	test			12.182	1.890		12.182	tokens,ai
+2026-12-09 18:17	2 specs	0	0	test			5.470	17.770		5.470	tokens,ai
+2026-12-09 18:17	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
