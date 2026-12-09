@@ -255,7 +255,9 @@ return t.spec("c0552 AC4: cmd/zn Wave B2 native dispatch, guards, and host refus
 				`{work}/z-nile/projects.toml`,
 				'retired = []\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 			)
+			fs.writeFile(`{work}/z-nile/settings.toml`, '[tracker]\nmode = "in-repo"\n')
 			fs.writeDir(`{work}/.trackers/z-nile/issues/c0010`)
+			fs.writeFile(`{work}/.trackers/next`, "100\n")
 			fs.writeFile(
 				`{work}/.trackers/z-nile/issues/c0010/c0010.md`,
 				"---\nid: c0010\ntype: chore\ntitle: One\nslug: one\nraft: \ndepends_on: []\nemergent: false\ndesign: ready\ncreated: 2026-12-01\nstatus: prepared-a-b-c\n---\n\n# c0010\n"
