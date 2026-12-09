@@ -1,0 +1,64 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-09 14:13	1 spec	0	0	test			4.873	19.550		4.873	tokens,ai
+2026-12-09 14:13	1 spec	0	0	test			1.628	1.120		1.628	tokens,ai
+2026-12-09 14:14	6 specs	0	0	test			36.332	66.940		36.332	tokens,ai
+2026-12-09 14:14	3 specs	0	0	test			1.827	1.600		1.827	tokens,ai
+2026-12-09 14:14	1 spec	0	0	test			6.089	31.830		6.089	tokens,ai
+2026-12-09 14:14	1 spec	0	0	test			1.631	1.210		1.631	tokens,ai
+2026-12-09 14:15	6 specs	0	0	test			59.544	79.930		59.544	tokens,ai
+2026-12-09 14:26	affected	0	0	test			641.828	4238.440		641.828	tokens,ai
+2026-12-09 14:26	1 spec	0	0	test			2.483	2.020		2.483	tokens,ai
+2026-12-09 14:27	c0572: bump dispatch stall and tool timeouts to 900/2400	43	12	build							tokens,wall,cpu,ai
+2026-12-09 14:30	1 spec	0	0	test			7.157	31.590		7.157	tokens,ai
+2026-12-09 14:30	2 specs	0	0	test			2.459	1.960		2.459	tokens,ai
+2026-12-09 14:31	1 spec	0	0	test			2.264	1.740		2.264	tokens,ai
+2026-12-09 14:32	1 spec	0	0	test			2.255	1.770		2.255	tokens,ai
+2026-12-09 14:31	1 run	0	0	other			0.619	1.400			tokens,ai
+2026-12-09 14:32	1 spec	0	0	test			6.518	32.010		6.518	tokens,ai
+2026-12-09 14:32	1 spec	0	0	test			2.465	1.870		2.465	tokens,ai
+2026-12-09 14:33	6 specs	0	0	test			38.962	69.260		38.962	tokens,ai
+2026-12-09 18:36	1 spec	0	0	test			6.911	32.180		6.911	tokens,ai
+2026-12-09 18:36	1 spec	0	0	test			2.429	1.830		2.429	tokens,ai
+2026-12-09 18:36	6 specs	0	0	test			38.978	70.880		38.978	tokens,ai
+2026-12-09 18:46	affected	0	0	test			553.518	4110.570		553.518	tokens,ai
+2026-12-09 18:46	1 spec	0	0	test			7.300	33.710		7.300	tokens,ai
+2026-12-09 18:46	1 spec	0	0	test			2.631	2.000		2.631	tokens,ai
+2026-12-09 18:46	1 spec	0	0	test			2.422	1.900		2.422	tokens,ai
+2026-12-09 18:46	1 spec	0	0	test			2.434	1.890		2.434	tokens,ai
+2026-12-09 18:46	1 run	0	0	other			16.837	40.830			tokens,ai
+2026-12-09 18:47	1 spec	0	0	test			6.888	32.520		6.888	tokens,ai
+2026-12-09 18:47	1 spec	0	0	test			2.429	1.930		2.429	tokens,ai
+2026-12-09 18:47	6 specs	0	0	test			39.393	71.770		39.393	tokens,ai
+2026-12-09 18:48	static	0	0	test			73.106	719.690		73.106	tokens,ai
+2026-12-09 18:49	1 spec	0	0	test			2.638	2.010		2.638	tokens,ai
+2026-12-09 18:49	1 spec	0	0	test			2.842	2.230		2.842	tokens,ai
+2026-12-09 18:49	1 spec	0	0	test			2.637	2.020		2.637	tokens,ai
+2026-12-09 18:49	1 spec	0	0	test			4.461	3.790		4.461	tokens,ai
+2026-12-09 18:49	1 spec	0	0	test			13.214	2.930		13.214	tokens,ai
+2026-12-09 18:57	238 specs	0	0	test			469.110	3414.670		469.110	tokens,ai
+2026-12-09 18:57	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-09 19:06	affected	0	0	test			529.244	3848.000		529.244	tokens,ai
+2026-12-09 19:06	1 spec	0	0	test			6.912	32.330		6.912	tokens,ai
+2026-12-09 19:06	1 spec	0	0	test			2.443	1.860		2.443	tokens,ai
+2026-12-09 19:07	6 specs	0	0	test			39.389	71.040		39.389	tokens,ai
+2026-12-09 19:07	2 specs	0	0	test			2.837	2.430		2.837	tokens,ai
+2026-12-09 19:07	R0274: final verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-09 19:19	affected	0	0	test			518.121	3775.040		518.121	tokens,ai
+2026-12-09 19:19	1 spec	0	0	test			7.315	33.420		7.315	tokens,ai
+2026-12-09 19:19	1 spec	0	0	test			2.437	1.940		2.437	tokens,ai
+2026-12-09 19:20	6 specs	0	0	test			40.986	74.660		40.986	tokens,ai
+2026-12-09 19:20	2 specs	0	0	test			2.853	2.580		2.853	tokens,ai
+2026-12-09 19:21	R0274: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
+2026-12-09 19:49	R0274: bind c0572	37	8	deliver	64273212	gemini-4-hydrogen-medium					wall,cpu,ai
+2026-12-09 19:31	affected	0	0	test			519.932	3791.580		519.932	tokens,ai
+2026-12-09 19:31	1 spec	0	0	test			6.907	32.340		6.907	tokens,ai
+2026-12-09 19:31	1 spec	0	0	test			2.438	1.880		2.438	tokens,ai
+2026-12-09 19:32	6 specs	0	0	test			39.565	71.030		39.565	tokens,ai
+2026-12-09 19:32	2 specs	0	0	test			2.859	2.420		2.859	tokens,ai
+2026-12-09 19:38	affected	0	0	test			349.925	721.530		349.925	tokens,ai
+2026-12-09 19:39	affected	0	0	test			87.243	753.210		87.243	tokens,ai
+2026-12-09 19:40	1 spec	0	0	test			1.024	0.810		1.024	tokens,ai
+2026-12-09 19:40	1 spec	0	0	test			0.808	0.770		0.808	tokens,ai
+2026-12-09 19:40	6 specs	0	0	test			0.815	0.780		0.815	tokens,ai
+2026-12-09 19:40	2 specs	0	0	test			0.813	0.800		0.813	tokens,ai
+2026-12-09 19:49	affected	0	0	test			559.809	4196.720		559.809	tokens,ai

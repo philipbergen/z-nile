@@ -265,3 +265,26 @@ func TestSessionReadAgyAndCLIOf(t *testing.T) {
 		t.Fatalf("AgyModel = (%q, %q)", m, why)
 	}
 }
+
+func TestModelsDefaultDispatchTimeouts(t *testing.T) {
+	if guardutil.DefaultStallSeconds != 900 {
+		t.Fatalf("DefaultStallSeconds = %d, want 900", guardutil.DefaultStallSeconds)
+	}
+	if guardutil.DefaultToolSeconds != 2400 {
+		t.Fatalf("DefaultToolSeconds = %d, want 2400", guardutil.DefaultToolSeconds)
+	}
+
+	def := guardutil.SettingsOf(nil)
+	if len(def.AutoMerge) != 0 || def.StallSeconds != 900 || def.ToolSeconds != 2400 {
+		t.Fatalf("SettingsOf(nil) = %+v, want {AutoMerge:[], StallSeconds:900, ToolSeconds:2400}", def)
+	}
+
+	closer, err := guardutil.Parse("[dispatch]\nstall_seconds = 120\ntool_seconds = 600\n", "item/.models.toml")
+	if err != nil {
+		t.Fatalf("Parse closer failed: %v", err)
+	}
+	overridden := guardutil.SettingsOf([]guardutil.ModelsLayer{closer})
+	if overridden.StallSeconds != 120 || overridden.ToolSeconds != 600 {
+		t.Fatalf("SettingsOf(closer) = %+v, want StallSeconds=120 ToolSeconds=600", overridden)
+	}
+}

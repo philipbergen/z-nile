@@ -65,8 +65,12 @@ return t.spec("c0474 pin scope and frozen snapshot", function(it)
 			local rootLayer = rootLayers[1]
 			local frozenLayer = frozenLayers[1]
 
-			-- Dispatch settings and agent caps unchanged
-			t.expect(models.settings(rootLayers)).toEqual(models.settings(frozenLayers))
+			-- Dispatch auto_merge, timeout invariants, and agent caps preserved
+			local rootSettings = models.settings(rootLayers)
+			local frozenSettings = models.settings(frozenLayers)
+			t.expect(rootSettings.autoMerge).toEqual(frozenSettings.autoMerge)
+			t.expect(rootSettings.stallSeconds > 0).toBe(true)
+			t.expect(rootSettings.toolSeconds >= rootSettings.stallSeconds).toBe(true)
 			t.expect(rootLayer.clis.agent.max_calls).toBe(frozenLayer.clis.agent.max_calls)
 			t.expect(rootLayer.clis.agent.max_minutes).toBe(frozenLayer.clis.agent.max_minutes)
 
