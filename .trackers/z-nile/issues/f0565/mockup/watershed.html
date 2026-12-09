@@ -1,0 +1,2530 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>z-nile · Watershed, Rafting &amp; River Stats Rollups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
+<style>
+/* Exact gold-e palette from z-nile/app/index.html — strictly zero purple, WCAG 2.1 AA contrast */
+:root {
+  --bg: #f8f7f4;
+  --surface: #ffffff;
+  --surface-2: #f4f1e8;
+  --surface-3: #ece8dc;
+  --line: #e3e0d6;
+  --line-soft: #ece9e0;
+  --line-ui: #8a7f70;
+  --text: #2c2723;
+  --text-2: #635a4f;
+  --accent: #7a5a18;
+  --accent-strong: #f4d98e;
+  --on-accent: #2c2723;
+  --tint: #f8efd6;
+  --tint-line: #a97f26;
+  --focus: #7a5a18;
+  --shadow: 0 10px 28px rgba(44, 39, 35, .13);
+  --shadow-sm: 0 2px 8px rgba(44, 39, 35, .07);
+
+  /* Distinct Type Palette: Feature (Emerald Teal), Chore (Burnished Ochre), Defect (Terracotta Crimson) */
+  --feat-ink: #0b6156;
+  --feat-bg: #e3f6f1;
+  --feat-card: #f5fcf9;
+  --feat-line: #158576;
+
+  --chore-ink: #824b00;
+  --chore-bg: #fcecc4;
+  --chore-card: #fffaf0;
+  --chore-line: #c2780e;
+
+  --defect-ink: #a61b1b;
+  --defect-bg: #fde2e1;
+  --defect-card: #fff6f5;
+  --defect-line: #d4382c;
+
+  /* Active vs Waiting Time Segment Palette */
+  --tm-active: #0d7a5f;
+  --tm-active-bg: #d9f5ec;
+  --tm-owner: #c25e00;
+  --tm-owner-bg: #ffe7cf;
+  --tm-queue: #9c9182;
+  --tm-queue-bg: #e7e2d7;
+
+  /* River & Hull accents */
+  --river-fill: rgba(212, 165, 80, 0.085);
+  --river-stroke: rgba(169, 127, 38, 0.24);
+  --river-current: rgba(13, 110, 99, 0.20);
+
+  --hull-bg: rgba(255, 252, 243, 0.94);
+  --hull-head: #f3ead4;
+  --hull-border: #8c6a22;
+  --hull-active: #0d6e63;
+
+  --edge-intra: rgba(110, 101, 90, 0.42);
+  --edge-cross: rgba(122, 90, 24, 0.56);
+  --edge-up: #c26a00;
+  --edge-down: #0b7a6b;
+
+  --ok: #146c34;
+  --ok-bg: #d9f6e2;
+  --wait: #4d6b00;
+  --wait-bg: #eef5c8;
+  --risky: #b4123a;
+  --risky-bg: #fde0e6;
+
+  --display: "Instrument Serif", Georgia, serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --sans: "Geist", system-ui, -apple-system, sans-serif;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #201c18;
+  --surface: #2a2520;
+  --surface-2: #352f29;
+  --surface-3: #443b33;
+  --line: #4f453c;
+  --line-soft: #37302a;
+  --line-ui: #948675;
+  --text: #fdfcfa;
+  --text-2: #cfc6ba;
+  --accent: #f4d98e;
+  --accent-strong: #f4d98e;
+  --on-accent: #241f1b;
+  --tint: #383026;
+  --tint-line: #d4a550;
+  --focus: #f4d98e;
+  --shadow: 0 12px 32px rgba(0, 0, 0, .48);
+  --shadow-sm: 0 3px 10px rgba(0, 0, 0, .3);
+
+  --feat-ink: #6ee7d8;
+  --feat-bg: #113735;
+  --feat-card: #1d312f;
+  --feat-line: #2dd4bf;
+
+  --chore-ink: #fde073;
+  --chore-bg: #3e3012;
+  --chore-card: #322a1c;
+  --chore-line: #f59e0b;
+
+  --defect-ink: #fecaca;
+  --defect-bg: #4a1d1f;
+  --defect-card: #382122;
+  --defect-line: #f87171;
+
+  --tm-active: #34d399;
+  --tm-active-bg: #123829;
+  --tm-owner: #fb923c;
+  --tm-owner-bg: #43240d;
+  --tm-queue: #8c8070;
+  --tm-queue-bg: #3c352d;
+
+  --river-fill: rgba(212, 165, 80, 0.075);
+  --river-stroke: rgba(212, 165, 80, 0.22);
+  --river-current: rgba(94, 234, 212, 0.16);
+
+  --hull-bg: rgba(39, 33, 28, 0.95);
+  --hull-head: #3d3326;
+  --hull-border: #d4a550;
+  --hull-active: #2dd4bf;
+
+  --edge-intra: rgba(207, 198, 186, 0.34);
+  --edge-cross: rgba(244, 217, 142, 0.52);
+  --edge-up: #fbbf24;
+  --edge-down: #2dd4bf;
+
+  --ok: #86efac;
+  --ok-bg: #123824;
+  --wait: #bef264;
+  --wait-bg: #2f3a0e;
+  --risky: #fda4af;
+  --risky-bg: #41202b;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); overflow: hidden; -webkit-font-smoothing: antialiased; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.mono { font-family: var(--mono); }
+
+/* App Shell */
+.shell {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 384px;
+  grid-template-rows: 58px 46px minmax(0, 1fr);
+  height: 100vh;
+}
+.shell.drawer-closed {
+  grid-template-columns: 68px minmax(0, 1fr) 0px;
+}
+
+/* Left Rail */
+.rail {
+  grid-row: 1 / 4;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 0;
+  gap: 6px;
+  z-index: 20;
+}
+.logo {
+  width: 40px; height: 40px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent-strong), #d4a550);
+  color: #2c2723;
+  display: grid; place-items: center;
+  font-family: var(--display); font-size: 24px; font-weight: 700;
+  margin-bottom: 8px;
+  box-shadow: var(--shadow-sm);
+}
+.navb {
+  width: 56px; padding: 7px 0 5px; border: 0; border-radius: 11px;
+  background: transparent; color: var(--text-2);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-size: 10.5px; font-weight: 600;
+}
+.navb:hover { background: var(--surface-2); color: var(--text); }
+.navb.active { background: var(--tint); color: var(--text); border: 1px solid var(--tint-line); }
+.navb svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Top Header */
+.topbar {
+  grid-column: 2 / 4;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  z-index: 15;
+}
+.title-wrap { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.title-serif { font-family: var(--display); font-size: 25px; font-weight: 400; letter-spacing: 0.01em; }
+.sub-pill {
+  font-family: var(--mono); font-size: 11.5px; font-weight: 600;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--tint); border: 1px solid var(--tint-line); color: var(--text);
+}
+.owner-wait-banner {
+  font-family: var(--mono); font-size: 11.5px; font-weight: 700;
+  padding: 3px 10px; border-radius: 999px;
+  background: var(--tm-owner-bg); border: 1.5px solid var(--tm-owner); color: var(--tm-owner);
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.owner-wait-banner.on {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tm-owner) 25%, transparent);
+}
+
+.spacer { flex: 1; }
+
+.seg {
+  display: inline-flex;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+.seg button {
+  border: 0; background: transparent; color: var(--text-2);
+  padding: 4px 9px; border-radius: 7px; font-size: 12px; font-weight: 600;
+  white-space: nowrap;
+}
+.seg button:hover { color: var(--text); }
+.seg button.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0,0,0,.1);
+}
+
+.btn {
+  border: 1px solid var(--line-ui);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent); background: var(--surface-2); }
+.btn.primary {
+  background: var(--accent-strong);
+  border-color: var(--tint-line);
+  color: var(--on-accent);
+}
+.btn.ok {
+  background: var(--ok-bg);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+/* Sub-toolbar */
+.subbar {
+  grid-column: 2 / 4;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 16px;
+  font-size: 12px;
+  z-index: 14;
+  overflow-x: auto;
+}
+.type-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: 999px;
+  font-weight: 600; font-size: 11.5px;
+  border: 1.5px solid transparent;
+  transition: opacity .15s;
+}
+.type-chip.off { opacity: 0.38; filter: grayscale(0.5); }
+.type-chip.feature { background: var(--feat-bg); color: var(--feat-ink); border-color: var(--feat-line); }
+.type-chip.chore   { background: var(--chore-bg); color: var(--chore-ink); border-color: var(--chore-line); }
+.type-chip.defect  { background: var(--defect-bg); color: var(--defect-ink); border-color: var(--defect-line); }
+.glyph { font-size: 11px; line-height: 1; }
+
+/* Main Watershed Viewport */
+.viewport {
+  position: relative;
+  overflow: auto;
+  background:
+    radial-gradient(circle at 18px 18px, color-mix(in srgb, var(--line-ui) 18%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--bg);
+  cursor: grab;
+  user-select: none;
+}
+.viewport.panning { cursor: grabbing; }
+
+.stage {
+  position: relative;
+  transform-origin: 0 0;
+  min-width: 100%;
+  min-height: 100%;
+}
+
+/* Sticky Band Headers */
+.band-headers {
+  position: sticky;
+  top: 0;
+  z-index: 11;
+  display: flex;
+  pointer-events: none;
+  padding-top: 8px;
+}
+.band-col-head {
+  position: absolute;
+  top: 8px;
+  height: 34px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 11px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-2);
+  box-shadow: var(--shadow-sm);
+  pointer-events: auto;
+}
+.band-col-head.now { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.band-col-head.active-col { background: var(--tint); border-color: var(--tint-line); color: var(--text); }
+.band-col-head .bcount { font-family: var(--mono); font-size: 11px; opacity: 0.85; }
+
+/* SVG Layers */
+svg.watershed-svg, svg.edges-svg {
+  position: absolute;
+  top: 0; left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+svg.watershed-svg { z-index: 1; }
+svg.edges-svg { z-index: 6; }
+
+.river-ribbon {
+  fill: var(--river-fill);
+  stroke: var(--river-stroke);
+  stroke-width: 1.5;
+  transition: fill .18s, stroke .18s;
+}
+.river-ribbon.selected-river {
+  fill: color-mix(in srgb, var(--tint-line) 15%, transparent);
+  stroke: var(--tint-line);
+  stroke-width: 2.2;
+}
+.river-current-line {
+  fill: none;
+  stroke: var(--river-current);
+  stroke-linecap: round;
+  stroke-dasharray: 10 14;
+  animation: riverflow 22s linear infinite;
+}
+@keyframes riverflow {
+  from { stroke-dashoffset: 240; }
+  to   { stroke-dashoffset: 0; }
+}
+
+/* TRIBUTARY RIVER CARD (Left Bank Telemetry Card with Bubbled-Up Stats!) */
+.trib-label {
+  position: absolute;
+  z-index: 9;
+  width: 266px;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid var(--line);
+  border-left: 5px solid var(--tint-line);
+  border-radius: 14px;
+  padding: 10px 12px 11px;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  transition: transform .13s ease, box-shadow .13s ease, border-color .13s;
+}
+.trib-label:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
+  border-color: var(--tint-line);
+}
+.trib-label.selected {
+  box-shadow: 0 0 0 3px var(--focus), var(--shadow);
+  border-color: var(--focus);
+}
+.trib-label h3 {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1.1;
+  margin-bottom: 2px;
+  padding-right: 26px;
+}
+.trib-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.trib-label .t-slug {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-2);
+}
+.trib-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 10.5px;
+  font-family: var(--mono);
+}
+.mini-pill { padding: 1px 6px; border-radius: 999px; font-weight: 600; }
+.mini-pill.f { background: var(--feat-bg); color: var(--feat-ink); }
+.mini-pill.c { background: var(--chore-bg); color: var(--chore-ink); }
+.mini-pill.d { background: var(--defect-bg); color: var(--defect-ink); }
+
+/* Bubbled-Up Stats 2x2 Micro-Grid inside River Card */
+.river-stats-grid {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line-soft);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  font-family: var(--mono);
+}
+.rs-cell {
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  padding: 4px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rs-cell.lens-hi {
+  border-color: var(--tint-line);
+  background: var(--tint);
+}
+.rs-k {
+  font-size: 9.5px;
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.rs-v {
+  font-size: 11.8px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+.rs-v.good { color: var(--ok); }
+.rs-v.warn { color: var(--tm-owner); }
+.rs-v.bad  { color: var(--defect-ink); }
+
+/* Velocity Sparkline + Active/Waiting Strip at bottom of River Card */
+.trib-time-row {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft);
+  font-family: var(--mono);
+  font-size: 10.3px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.trib-time-nums {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-2);
+}
+.trib-spark-row {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-2);
+}
+.mini-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 15px;
+}
+.mini-bars i {
+  width: 5px;
+  border-radius: 1.5px 1.5px 0 0;
+  background: var(--feat-line);
+  display: inline-block;
+}
+
+.trib-collapse {
+  position: absolute;
+  top: 8px; right: 8px;
+  width: 23px; height: 23px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  display: grid; place-items: center;
+}
+.trib-collapse:hover { color: var(--text); border-color: var(--accent); }
+
+/* 3-Segment Active vs Waiting Spark-Bar */
+.tbar {
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--tm-queue-bg);
+  overflow: hidden;
+  display: flex;
+  gap: 1px;
+}
+.tbar.tall { height: 9px; border-radius: 6px; }
+.tbar-act { background: var(--tm-active); height: 100%; }
+.tbar-own { background: var(--tm-owner); height: 100%; }
+.tbar-que { background: var(--tm-queue); height: 100%; opacity: 0.7; }
+
+/* RAFT VESSEL HULL */
+.raft-hull {
+  position: absolute;
+  z-index: 5;
+  background: var(--hull-bg);
+  border: 2px solid var(--hull-border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+  transition: transform .14s ease, box-shadow .14s ease, opacity .18s ease, border-color .14s;
+}
+.raft-hull::before {
+  content: "";
+  position: absolute;
+  left: -6px; top: 50%;
+  transform: translateY(-50%);
+  width: 10px; height: 26px;
+  border-radius: 6px 0 0 6px;
+  background: var(--hull-border);
+}
+.raft-hull.active-raft {
+  border-color: var(--hull-active);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hull-active) 20%, transparent), var(--shadow-sm);
+}
+.raft-hull.active-raft::before { background: var(--hull-active); }
+.raft-hull:hover { z-index: 8; box-shadow: var(--shadow); }
+.raft-hull.selected { z-index: 8; box-shadow: 0 0 0 3px var(--focus), var(--shadow); }
+.raft-hull.drop-ok { box-shadow: 0 0 0 4px var(--ok), var(--shadow); border-color: var(--ok); }
+
+.raft-head {
+  background: var(--hull-head);
+  border-bottom: 1px solid color-mix(in srgb, var(--hull-border) 40%, transparent);
+  border-radius: 14px 14px 0 0;
+  padding: 6px 10px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+.raft-head-row1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.raft-head-row2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-2);
+}
+.raft-id {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.raft-stage {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.raft-stage.running { background: var(--ok-bg); color: var(--ok); }
+.raft-stage.staged  { background: var(--tm-owner-bg); color: var(--tm-owner); border: 1px solid var(--tm-owner); }
+.raft-stage.bundled { background: var(--surface); color: var(--text-2); border: 1px solid var(--line); }
+
+.raft-slots {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.slot-step {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 2px;
+}
+
+/* TICKET CARD */
+.tcard {
+  position: relative;
+  border-radius: 11px;
+  padding: 7px 10px 8px;
+  border: 1.5px solid var(--line-ui);
+  border-left-width: 5px;
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  cursor: pointer;
+  transition: transform .12s ease, box-shadow .12s ease, opacity .18s ease;
+}
+.tcard.unrafted { position: absolute; z-index: 5; }
+.tcard:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); z-index: 9; }
+.tcard.feature {
+  background: var(--feat-card);
+  border-color: color-mix(in srgb, var(--feat-line) 58%, var(--line));
+  border-left-color: var(--feat-line);
+}
+.tcard.chore {
+  background: var(--chore-card);
+  border-color: color-mix(in srgb, var(--chore-line) 58%, var(--line));
+  border-left-color: var(--chore-line);
+}
+.tcard.defect {
+  background: var(--defect-card);
+  border-color: color-mix(in srgb, var(--defect-line) 58%, var(--line));
+  border-left-color: var(--defect-line);
+}
+.tcard.done-card { opacity: 0.78; }
+.tcard.selected { box-shadow: 0 0 0 3px var(--focus), var(--shadow); z-index: 10; }
+.tcard.multi-picked { box-shadow: 0 0 0 3px var(--ok), var(--shadow); }
+.tcard.drop-ok { box-shadow: 0 0 0 3px var(--ok), var(--shadow); }
+
+.tcard.heat-owner {
+  box-shadow: 0 0 0 2.5px var(--tm-owner), 0 6px 18px color-mix(in srgb, var(--tm-owner) 26%, transparent);
+}
+.tcard.heat-stale {
+  box-shadow: 0 0 0 2.5px var(--defect-line), 0 6px 18px color-mix(in srgb, var(--defect-line) 24%, transparent);
+}
+
+.dimmed { opacity: 0.18 !important; filter: saturate(0.35); }
+.lineage-up { box-shadow: 0 0 0 2.5px var(--edge-up), var(--shadow-sm) !important; z-index: 9 !important; }
+.lineage-down { box-shadow: 0 0 0 2.5px var(--edge-down), var(--shadow-sm) !important; z-index: 9 !important; }
+
+.tc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+.tc-id {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.tcard.feature .tc-id { color: var(--feat-ink); }
+.tcard.chore .tc-id   { color: var(--chore-ink); }
+.tcard.defect .tc-id  { color: var(--defect-ink); }
+
+.tc-badges { display: inline-flex; align-items: center; gap: 4px; }
+.st-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-2);
+}
+.st-chip.approved { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.st-chip.prepared { background: var(--tm-owner-bg); border-color: var(--tm-owner); color: var(--tm-owner); }
+.st-chip.active   { background: var(--tm-active-bg); border-color: var(--tm-active); color: var(--tm-active); }
+.st-chip.done     { background: var(--surface-3); color: var(--text-2); }
+
+.risk-dot {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  width: 17px; height: 17px;
+  border-radius: 5px;
+  display: inline-grid;
+  place-items: center;
+}
+.risk-dot.risky  { background: var(--risky-bg); color: var(--risky); }
+.risk-dot.normal { background: var(--surface-2); color: var(--text-2); }
+.risk-dot.easy   { background: var(--feat-bg); color: var(--feat-ink); }
+
+.tc-title {
+  font-size: 12.3px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 30px;
+}
+.compact .tc-title {
+  -webkit-line-clamp: 1;
+  min-height: 15px;
+  font-size: 11.8px;
+}
+
+.tc-time {
+  margin-top: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tc-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10.2px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.tm-act-lbl { color: var(--tm-active); font-weight: 700; }
+.tm-own-lbl { color: var(--tm-owner); font-weight: 700; }
+.tm-que-lbl { color: var(--text-2); }
+
+/* Dependency SVG Curves */
+.dep-path {
+  fill: none;
+  stroke: var(--edge-intra);
+  stroke-width: 1.7;
+  transition: opacity .15s, stroke-width .15s, stroke .15s;
+}
+.dep-path.cross { stroke: var(--edge-cross); stroke-width: 2.1; stroke-dasharray: 6 4; }
+.dep-path.dim { opacity: 0.07; }
+.dep-path.hi-up { stroke: var(--edge-up) !important; stroke-width: 3.1 !important; stroke-dasharray: none !important; opacity: 1 !important; }
+.dep-path.hi-down { stroke: var(--edge-down) !important; stroke-width: 3.1 !important; stroke-dasharray: none !important; opacity: 1 !important; }
+.edge-badge { font-family: var(--mono); font-size: 10px; font-weight: 700; fill: var(--text); }
+.edge-badge-bg { fill: var(--surface); stroke: var(--tint-line); stroke-width: 1.2; }
+
+/* Right Inspector & Rafting Drawer */
+.drawer {
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 15;
+}
+.shell.drawer-closed .drawer { display: none; }
+.drawer-head {
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.drawer-body {
+  padding: 14px 16px 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.d-sec { border-top: 1px solid var(--line-soft); padding-top: 12px; }
+.d-sec h4 {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  margin-bottom: 8px;
+}
+.time-card {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.time-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  font-family: var(--mono);
+}
+.tg-cell {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.tg-cell .k { font-size: 10px; color: var(--text-2); display: block; }
+.tg-cell .v { font-size: 13px; font-weight: 700; }
+.stage-table {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  font-family: var(--mono);
+}
+.stage-row {
+  display: grid;
+  grid-template-columns: 122px 1fr 56px;
+  align-items: center;
+  gap: 8px;
+}
+.dep-list { display: flex; flex-direction: column; gap: 5px; }
+.dep-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  cursor: pointer;
+}
+.dep-row:hover { border-color: var(--accent); }
+
+/* Floating Multi-Select Rafting Bar */
+.float-bar {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  background: var(--surface);
+  border: 2px solid var(--hull-border);
+  border-radius: 999px;
+  padding: 8px 16px;
+  box-shadow: var(--shadow);
+  display: none;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.float-bar.show { display: flex; }
+
+.toast {
+  position: fixed;
+  bottom: 18px;
+  right: 400px;
+  z-index: 50;
+  background: #241f1b;
+  color: #f8f7f4;
+  border: 1px solid #d4a550;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-family: var(--mono);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+}
+.toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <!-- Left Navigation Rail -->
+  <aside class="rail">
+    <div class="logo" title="z-nile">z</div>
+    <button class="navb" title="Approvals">
+      <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+      <span>Approve</span>
+    </button>
+    <button class="navb" title="Ideas">
+      <svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2z"/></svg>
+      <span>Ideas</span>
+    </button>
+    <button class="navb active" title="Watershed: Tributaries, Rafts &amp; Plan Flow">
+      <svg viewBox="0 0 24 24"><path d="M3 7c4 0 5 5 9 5s5-5 9-5M3 17c4 0 5-5 9-5s5 5 9 5"/></svg>
+      <span>Rivers</span>
+    </button>
+    <button class="navb" title="Workers">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10l3 2-3 2M13 14h3"/></svg>
+      <span>Workers</span>
+    </button>
+    <button class="navb" title="Stats">
+      <svg viewBox="0 0 24 24"><path d="M4 19V5M10 19v-8M16 19v-5M22 19V9"/></svg>
+      <span>Stats</span>
+    </button>
+  </aside>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="title-wrap">
+      <h1 class="title-serif">Watershed &amp; Rafting</h1>
+      <span class="sub-pill" id="summary-pill">z-nile</span>
+      <button class="owner-wait-banner" id="btn-wait-heat" title="Highlight tickets spending high time waiting on your approval/ruling or stalled claims">
+        👤 <span id="owner-wait-summary">Waiting on you</span>
+      </button>
+    </div>
+
+    <div class="seg" id="dataset-seg" title="Switch dataset">
+      <button class="on" data-ds="znile">z-nile (Live Repo)</button>
+      <button data-ds="arcade">arcade + games (Demo)</button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <button class="btn ok" id="btn-sim-step" title="Simulate background z-work landing the leftmost wave!">
+      ▶ Advance Wave
+    </button>
+    <button class="btn" id="btn-reset" title="Reset sandbox edits">↺ Reset</button>
+    <button class="btn" id="btn-theme" title="Toggle Light / Dark gold-e theme">◑ Theme</button>
+    <button class="btn" id="btn-drawer" title="Toggle Inspector">▣ Inspector</button>
+  </header>
+
+  <!-- Sub-toolbar: Types, Stats Lens Switcher, Edge filter, Density, Zoom -->
+  <div class="subbar">
+    <button class="type-chip feature" data-type="feature" title="Toggle Features (f0xxx)">
+      <span class="glyph">◆</span> Feature <span class="mono" id="cnt-f">0</span>
+    </button>
+    <button class="type-chip chore" data-type="chore" title="Toggle Chores (c0xxx)">
+      <span class="glyph">⬡</span> Chore <span class="mono" id="cnt-c">0</span>
+    </button>
+    <button class="type-chip defect" data-type="defect" title="Toggle Defects (d0xxx)">
+      <span class="glyph">▲</span> Defect <span class="mono" id="cnt-d">0</span>
+    </button>
+
+    <span style="font-weight:700;color:var(--text-2);margin-left:4px">Stats Lens:</span>
+    <div class="seg" id="lens-seg" title="Switch which telemetry bubbles up onto cards &amp; highlights on River Cards">
+      <button class="on" data-lens="time">⏱ Active vs Wait</button>
+      <button data-lens="cost">$ List Cost &amp; Cache</button>
+      <button data-lens="rework">↻ Rework &amp; Quality</button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="seg" id="edge-seg">
+      <button class="on" data-em="smart" title="Show cross-tributary bridges + hovered/selected chains">Cross-Trib + Focus</button>
+      <button data-em="all" title="Show every intra- and cross-tributary dependency curve">All Edges</button>
+      <button data-em="focus" title="Show curves only on hover or click">Focus Only</button>
+    </div>
+
+    <div class="seg" id="density-seg">
+      <button class="on" data-den="rich">Rich</button>
+      <button data-den="compact">Compact</button>
+    </div>
+
+    <div class="seg">
+      <button id="z-out" title="Zoom out">−</button>
+      <button id="z-fit" class="mono" title="Reset zoom">100%</button>
+      <button id="z-in" title="Zoom in">+</button>
+    </div>
+  </div>
+
+  <!-- Interactive River Canvas -->
+  <main class="viewport" id="viewport">
+    <div class="stage" id="stage">
+      <div class="band-headers" id="band-headers"></div>
+      <svg class="watershed-svg" id="watershed-svg"></svg>
+      <div id="dom-layer"></div>
+      <svg class="edges-svg" id="edges-svg"></svg>
+    </div>
+  </main>
+
+  <!-- Right Inspector & Rafting Drawer -->
+  <aside class="drawer" id="drawer">
+    <div class="drawer-head">
+      <div>
+        <div class="mono" style="font-size:11px;color:var(--text-2)" id="insp-kicker">TRIBUTARY TELEMETRY</div>
+        <h2 class="title-serif" style="font-size:23px;line-height:1.15" id="insp-title">Click any River, Raft or Ticket</h2>
+      </div>
+    </div>
+    <div class="drawer-body" id="insp-body"></div>
+  </aside>
+</div>
+
+<!-- Multi-select floating rafting bar -->
+<div class="float-bar" id="float-bar">
+  <span id="float-msg" style="font-weight:600">2 tickets selected</span>
+  <button class="btn primary" id="btn-bundle-selected">🛶 Bundle into New Raft</button>
+  <button class="btn" id="btn-clear-selected">Cancel</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // Telemetry fields bubbled up from f0446 (Stats Explorer / spendutil + provenance.md + rework.md):
+  //   listUsd:   CLI-reported list-price dollars (never custom-estimated; labelled "list")
+  //   cachePct:  cached input tokens / total input tokens (0..98)
+  //   reworkMin: active minutes spent on 3-kind rework (review findings + owner send-backs + defect fixes)
+  //   rwReviewMin / rwSendbackMin / rwDefectMin: 3-kind breakdown
+  //   guessesTotal / guessesKept: unchanged guess share
+  //   weeklyDone: 7-day landed ticket/wave sparkline on each tributary
+  const DATASETS = {
+    znile: {
+      project: "z-nile",
+      tributaries: [
+        { id: "omarchy", title: "Omarchy · Go Engine", desc: "Retiring Luau outside Roblox game specs -> single Go binary", weeklyDone: [2, 3, 4, 2, 5, 6, 4], firstRoundShare: 88 },
+        { id: "approval-and-escalation", title: "Approval & Escalation", desc: "Owner token, inline SVG explainers, Ideas & 1-click rulings", weeklyDone: [1, 2, 1, 3, 2, 4, 5], firstRoundShare: 84 },
+        { id: "delivery-and-landing", title: "Delivery & Landing", desc: "Optimistic done --stage merge rehearsals & CAS landing", weeklyDone: [1, 1, 2, 3, 2, 2, 3], firstRoundShare: 91 },
+        { id: "board-and-provenance", title: "Board, Rivers & Stats", desc: "Live Watershed UI, unclipped reader, zn talk & Stats Explorer", weeklyDone: [0, 1, 2, 1, 3, 2, 3], firstRoundShare: 86 },
+        { id: "worker", title: "Autonomous Workers", desc: "z-work queue, live SSE wakeups & expired-claim controls", weeklyDone: [2, 1, 2, 2, 1, 3, 2], firstRoundShare: 90 },
+      ],
+      rafts: [
+        { id: "R0272", title: "Go wave B2 spend cmds", trib: "omarchy", state: "active", stage: "running", worker: "agy · neon-high", members: ["c0552"] },
+        { id: "R0273", title: "Go wave C delivery cmds", trib: "omarchy", state: "active", stage: "staged", worker: "agy · neon-high", members: ["c0523"] },
+        { id: "R0254", title: "Dispatcher merge tripwire fix", trib: "delivery-and-landing", state: "active", stage: "running", worker: "claude", members: ["d0537"] },
+      ],
+      issues: [
+        // Landed confluence items
+        { id: "c0522", type: "chore", title: "Go wave B1 state-mutating cmds", trib: "omarchy", state: "done", risk: "risky", size: 5400, deps: [], activeMin: 118, ownerMin: 45, queueMin: 90, waitingNow: "done", listUsd: 14.80, cachePct: 92, rwReviewMin: 14, rwSendbackMin: 0, rwDefectMin: 6, guessesTotal: 4, guessesKept: 4 },
+        { id: "d0573", type: "defect", title: "Fix c0520 legacy tracker literal", trib: "omarchy", state: "done", risk: "easy", size: 95, deps: [], fixes: "c0522", activeMin: 16, ownerMin: 22, queueMin: 18, waitingNow: "done", listUsd: 1.45, cachePct: 89, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 16, guessesTotal: 1, guessesKept: 1 },
+        { id: "f0483", type: "feature", title: "Owner setup UI & work --ui launcher", trib: "approval-and-escalation", state: "done", risk: "normal", size: 620, deps: [], activeMin: 54, ownerMin: 110, queueMin: 60, waitingNow: "done", listUsd: 6.20, cachePct: 88, rwReviewMin: 8, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 3, guessesKept: 3 },
+        { id: "f0465", type: "feature", title: "Structured ./zn rework stage send-backs", trib: "approval-and-escalation", state: "done", risk: "risky", size: 1100, deps: [], activeMin: 92, ownerMin: 75, queueMin: 120, waitingNow: "done", listUsd: 11.40, cachePct: 91, rwReviewMin: 12, rwSendbackMin: 9, rwDefectMin: 0, guessesTotal: 5, guessesKept: 4 },
+
+        // Active / Prepared Omarchy Go Cutover chain
+        { id: "c0552", type: "chore", title: "Go wave B2 spend, who & provenance", trib: "omarchy", state: "active", risk: "risky", size: 4200, deps: ["c0522"], activeMin: 86, ownerMin: 140, queueMin: 95, waitingNow: "active", listUsd: 10.90, cachePct: 93, rwReviewMin: 11, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 3, guessesKept: 3 },
+        { id: "c0523", type: "chore", title: "Go wave C ready, stop, commit & done", trib: "omarchy", state: "active", risk: "risky", size: 7800, deps: ["c0522"], activeMin: 135, ownerMin: 195, queueMin: 60, waitingNow: "owner", listUsd: 18.60, cachePct: 94, rwReviewMin: 19, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 4, guessesKept: 4 },
+        { id: "c0553", type: "chore", title: "Go wave B3 sync, land, approve & livefacts", trib: "omarchy", state: "approved", risk: "risky", size: 6400, deps: ["c0552"], activeMin: 64, ownerMin: 50, queueMin: 310, waitingNow: "queue", listUsd: 7.40, cachePct: 91, rwReviewMin: 9, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 4, guessesKept: 4 },
+        { id: "c0554", type: "chore", title: "Go wave B4 renumber, compact & board", trib: "omarchy", state: "approved", risk: "risky", size: 6800, deps: ["c0553"], activeMin: 58, ownerMin: 40, queueMin: 340, waitingNow: "queue", listUsd: 6.80, cachePct: 90, rwReviewMin: 6, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 3, guessesKept: 3 },
+        { id: "c0555", type: "chore", title: "Go wave D1 work, idea, watch & hooks", trib: "omarchy", state: "approved", risk: "risky", size: 9200, deps: ["c0523", "c0554"], activeMin: 79, ownerMin: 65, queueMin: 360, waitingNow: "queue", listUsd: 9.50, cachePct: 92, rwReviewMin: 10, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 4, guessesKept: 4 },
+        { id: "c0556", type: "chore", title: "Go wave D2 native dispatch supervisor", trib: "omarchy", state: "prepared", risk: "risky", size: 4100, deps: ["c0555", "d0537"], activeMin: 48, ownerMin: 210, queueMin: 180, waitingNow: "owner", listUsd: 5.70, cachePct: 89, rwReviewMin: 5, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 3, guessesKept: 3 },
+        { id: "c0557", type: "chore", title: "Go wave D3 game-spec helper decouple", trib: "omarchy", state: "approved", risk: "risky", size: 1700, deps: ["c0556"], activeMin: 44, ownerMin: 35, queueMin: 390, waitingNow: "queue", listUsd: 5.10, cachePct: 91, rwReviewMin: 6, rwSendbackMin: 4, rwDefectMin: 0, guessesTotal: 4, guessesKept: 3 },
+        { id: "c0524", type: "chore", title: "Go wave D4 final cutover (0 Engine Luau)", trib: "omarchy", state: "approved", risk: "risky", size: 2400, deps: ["c0557"], activeMin: 52, ownerMin: 30, queueMin: 410, waitingNow: "queue", listUsd: 6.10, cachePct: 92, rwReviewMin: 4, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 3, guessesKept: 3 },
+
+        // Delivery & Landing
+        { id: "d0537", type: "defect", title: "Dispatcher tolerates GitHub PR API lag", trib: "delivery-and-landing", state: "active", risk: "normal", size: 210, deps: [], activeMin: 29, ownerMin: 0, queueMin: 240, waitingNow: "stale", listUsd: 3.10, cachePct: 86, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 29, guessesTotal: 2, guessesKept: 2 },
+        { id: "f0512", type: "feature", title: "Optimistic done --stage & merge on approve", trib: "delivery-and-landing", state: "prepared", risk: "risky", size: 480, deps: ["c0524", "f0465"], activeMin: 21, ownerMin: 95, queueMin: 40, waitingNow: "owner", listUsd: 2.35, cachePct: 90, rwReviewMin: 3, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 2, guessesKept: 2 },
+
+        // Approval & Escalation
+        { id: "f0482", type: "feature", title: "One-click X-Zn-Token approvals, Q&A & rework", trib: "approval-and-escalation", state: "prepared", risk: "risky", size: 1650, deps: ["c0524", "f0483", "f0465"], activeMin: 39, ownerMin: 115, queueMin: 45, waitingNow: "owner", listUsd: 4.65, cachePct: 91, rwReviewMin: 5, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 3, guessesKept: 3 },
+        { id: "f0339", type: "feature", title: "Before/After inline SVG explainer pages", trib: "approval-and-escalation", state: "prepared", risk: "normal", size: 460, deps: ["c0524"], activeMin: 22, ownerMin: 75, queueMin: 30, waitingNow: "owner", listUsd: 2.80, cachePct: 88, rwReviewMin: 3, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 3, guessesKept: 3 },
+        { id: "f0562", type: "feature", title: "Web approve embeds SVG explainers & auto-land", trib: "approval-and-escalation", state: "prepared", risk: "normal", size: 520, deps: ["c0524", "f0482", "f0512", "f0339"], activeMin: 23, ownerMin: 50, queueMin: 20, waitingNow: "owner", listUsd: 2.15, cachePct: 90, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 2, guessesKept: 2 },
+        { id: "f0563", type: "feature", title: "#/ideas workspace & auto z-work maturation", trib: "approval-and-escalation", state: "active", risk: "risky", size: 940, deps: ["c0524", "f0482"], activeMin: 18, ownerMin: 122, queueMin: 35, waitingNow: "active", listUsd: 2.40, cachePct: 89, rwReviewMin: 2, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 2, guessesKept: 2 },
+        { id: "f0438", type: "feature", title: "Paste/drop images & sandboxed HTML mockups", trib: "approval-and-escalation", state: "idea", risk: "normal", size: 610, deps: ["c0524", "f0482", "f0563"], activeMin: 3, ownerMin: 0, queueMin: 185, waitingNow: "queue", listUsd: 0.25, cachePct: 82, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 1, guessesKept: 1 },
+        { id: "f0564", type: "feature", title: "1-click Open-to-human rulings & triage", trib: "approval-and-escalation", state: "idea", risk: "normal", size: 540, deps: ["c0524", "f0482", "f0563"], activeMin: 2, ownerMin: 0, queueMin: 185, waitingNow: "queue", listUsd: 0.22, cachePct: 84, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 1, guessesKept: 1 },
+        { id: "f0567", type: "feature", title: "Opt-in WebAuthn Touch ID passkey signing", trib: "approval-and-escalation", state: "idea", risk: "risky", size: 780, deps: ["c0524", "f0482", "f0562", "f0565"], activeMin: 2, ownerMin: 0, queueMin: 185, waitingNow: "queue", listUsd: 0.24, cachePct: 83, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 1, guessesKept: 1 },
+
+        // Board & Provenance
+        { id: "d0451", type: "defect", title: "Unify board.html & live theme waiting counts", trib: "board-and-provenance", state: "prepared", risk: "easy", size: 120, deps: ["c0554"], activeMin: 14, ownerMin: 135, queueMin: 260, waitingNow: "owner", listUsd: 1.15, cachePct: 87, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 14, guessesTotal: 1, guessesKept: 1 },
+        { id: "f0446", type: "feature", title: "Live SSE Stats Explorer (list-price USD & rework)", trib: "board-and-provenance", state: "prepared", risk: "normal", size: 1350, deps: ["c0524"], activeMin: 19, ownerMin: 65, queueMin: 30, waitingNow: "owner", listUsd: 2.10, cachePct: 91, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 3, guessesKept: 3 },
+        { id: "f0432", type: "feature", title: "zn talk <address> --window from any UI item", trib: "board-and-provenance", state: "active", risk: "normal", size: 680, deps: ["c0524", "f0482"], activeMin: 14, ownerMin: 0, queueMin: 150, waitingNow: "active", listUsd: 1.55, cachePct: 89, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 4, guessesKept: 4 },
+        { id: "f0565", type: "feature", title: "Watershed/Flow UI, unclipped reader & rafting", trib: "board-and-provenance", state: "idea", risk: "risky", size: 1450, deps: ["c0524", "f0482", "f0562", "f0564"], activeMin: 3, ownerMin: 0, queueMin: 180, waitingNow: "queue", listUsd: 0.28, cachePct: 85, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 1, guessesKept: 1 },
+
+        // Worker
+        { id: "f0566", type: "feature", title: "Live #/workers queue, claim expiry & spawn", trib: "worker", state: "idea", risk: "normal", size: 590, deps: ["c0524", "f0482"], activeMin: 2, ownerMin: 0, queueMin: 180, waitingNow: "queue", listUsd: 0.20, cachePct: 84, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 1, guessesKept: 1 },
+        { id: "c0496", type: "chore", title: "Worker heartbeat liveness & orphan reaper", trib: "worker", state: "prepared", risk: "normal", size: 410, deps: ["c0555"], activeMin: 31, ownerMin: 80, queueMin: 220, waitingNow: "queue", listUsd: 3.45, cachePct: 90, rwReviewMin: 4, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 2, guessesKept: 2 },
+      ]
+    },
+
+    arcade: {
+      project: "arcade + portal + games",
+      tributaries: [
+        { id: "arcade-lib", title: "Arcade Shared Library", desc: "Shared reservation, wallet, leaderboard & cabinet adapters", weeklyDone: [1, 2, 2, 3, 2, 4, 3], firstRoundShare: 92 },
+        { id: "portal-hub", title: "Portal Start Place", desc: "3D cabinet carousel, price badges & live scoreboards", weeklyDone: [0, 1, 2, 2, 3, 2, 4], firstRoundShare: 85 },
+        { id: "pickman-maze", title: "Pickman · 1st-Person Maze", desc: "Ghost AI, jump pills, minimap & audio cues", weeklyDone: [2, 2, 1, 3, 4, 3, 3], firstRoundShare: 89 },
+        { id: "invaders-fp", title: "Invaders · 1st-Person", desc: "Shield bunkers, wave formation & cannon recoil", weeklyDone: [1, 1, 2, 1, 2, 3, 2], firstRoundShare: 90 },
+      ],
+      rafts: [
+        { id: "R0280", title: "Shared private-server handoff", trib: "arcade-lib", state: "active", stage: "running", worker: "claude", members: ["c0601", "c0602"] },
+        { id: "R0284", title: "Portal cabinet pins & teleport", trib: "portal-hub", state: "bundled", stage: "staged", members: ["f0610", "f0611"] },
+      ],
+      issues: [
+        { id: "c0600", type: "chore", title: "Strict Luau MemoryStore contract", trib: "arcade-lib", state: "done", risk: "normal", size: 340, deps: [], activeMin: 28, ownerMin: 19, queueMin: 40, waitingNow: "done", listUsd: 2.90, cachePct: 91, rwReviewMin: 3, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 2, guessesKept: 2 },
+        { id: "c0601", type: "chore", title: "PrivateServerId reservation codec", trib: "arcade-lib", state: "active", risk: "risky", size: 520, deps: ["c0600"], activeMin: 47, ownerMin: 30, queueMin: 25, waitingNow: "active", listUsd: 5.40, cachePct: 93, rwReviewMin: 6, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 3, guessesKept: 3 },
+        { id: "c0602", type: "chore", title: "Teleport party token verification", trib: "arcade-lib", state: "active", risk: "risky", size: 480, deps: ["c0601"], activeMin: 34, ownerMin: 18, queueMin: 55, waitingNow: "active", listUsd: 3.80, cachePct: 92, rwReviewMin: 4, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 2, guessesKept: 2 },
+        { id: "d0605", type: "defect", title: "Fix closed server re-boot race on retry", trib: "arcade-lib", state: "approved", risk: "normal", size: 180, deps: ["c0602"], fixes: "c0601", activeMin: 19, ownerMin: 24, queueMin: 80, waitingNow: "queue", listUsd: 1.95, cachePct: 88, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 19, guessesTotal: 1, guessesKept: 1 },
+        { id: "f0610", type: "feature", title: "Carousel cabinet attract-mode boards", trib: "portal-hub", state: "approved", risk: "normal", size: 610, deps: ["c0602"], activeMin: 38, ownerMin: 42, queueMin: 95, waitingNow: "queue", listUsd: 4.10, cachePct: 90, rwReviewMin: 5, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 3, guessesKept: 3 },
+        { id: "f0611", type: "feature", title: "1-click Play Now party teleporter", trib: "portal-hub", state: "prepared", risk: "risky", size: 540, deps: ["f0610", "d0605"], activeMin: 41, ownerMin: 190, queueMin: 60, waitingNow: "owner", listUsd: 4.75, cachePct: 89, rwReviewMin: 7, rwSendbackMin: 5, rwDefectMin: 0, guessesTotal: 3, guessesKept: 2 },
+        { id: "f0615", type: "feature", title: "Pill-glow aura while airborne", trib: "pickman-maze", state: "approved", risk: "easy", size: 220, deps: [], activeMin: 15, ownerMin: 12, queueMin: 20, waitingNow: "queue", listUsd: 1.30, cachePct: 91, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 1, guessesKept: 1 },
+        { id: "d0616", type: "defect", title: "Ghost tunnel wrap desync at 60Hz", trib: "pickman-maze", state: "prepared", risk: "normal", size: 190, deps: ["f0615"], activeMin: 24, ownerMin: 145, queueMin: 35, waitingNow: "owner", listUsd: 2.20, cachePct: 87, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 24, guessesTotal: 2, guessesKept: 2 },
+        { id: "f0618", type: "feature", title: "Cross-place high-score trophy feed", trib: "pickman-maze", state: "idea", risk: "normal", size: 490, deps: ["f0611", "d0616"], activeMin: 3, ownerMin: 0, queueMin: 130, waitingNow: "queue", listUsd: 0.25, cachePct: 84, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 1, guessesKept: 1 },
+        { id: "f0620", type: "feature", title: "First-person cannon barrel & HUD", trib: "invaders-fp", state: "approved", risk: "normal", size: 530, deps: ["c0602"], activeMin: 31, ownerMin: 28, queueMin: 110, waitingNow: "queue", listUsd: 3.25, cachePct: 90, rwReviewMin: 2, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 2, guessesKept: 2 },
+        { id: "c0622", type: "chore", title: "Deterministic alien step sim harness", trib: "invaders-fp", state: "prepared", risk: "normal", size: 410, deps: ["f0620"], activeMin: 27, ownerMin: 88, queueMin: 75, waitingNow: "owner", listUsd: 2.85, cachePct: 92, rwReviewMin: 0, rwSendbackMin: 0, rwDefectMin: 0, guessesTotal: 2, guessesKept: 2 },
+      ]
+    }
+  };
+
+  let dsName = "znile";
+  let state = null;
+  let statsLens = "time";     // "time" | "cost" | "rework"
+  let edgeMode = "smart";
+  let density = "rich";
+  let zoom = 1.0;
+  let waitHeatOn = true;
+  let typeVisible = { feature: true, chore: true, defect: true };
+  let collapsedTribs = new Set();
+  let selectedId = "trib:omarchy"; // Start selected on a River Card so you see the Tributary Telemetry immediately!
+  let hoveredId = null;
+  let multiPicked = new Set();
+  let dragIssueId = null;
+  let nextRaftNum = 290;
+
+  function fmtMin(mins) {
+    const m = Math.max(0, Math.round(mins || 0));
+    if (m === 0) return "0m";
+    if (m < 60) return `${m}m`;
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    if (h < 24) return rem ? `${h}h ${rem}m` : `${h}h`;
+    const d = Math.floor(h / 24);
+    const rh = h % 24;
+    return rh ? `${d}d ${rh}h` : `${d}d`;
+  }
+
+  function fmtUsd(v) {
+    return `$${(v || 0).toFixed(2)}`;
+  }
+
+  function issueReworkMin(it) {
+    return (it.rwReviewMin || 0) + (it.rwSendbackMin || 0) + (it.rwDefectMin || 0);
+  }
+
+  // Roll up all f0446 stats across a tributary (both open + landed in window)
+  function rollupTribStats(trib) {
+    const all = state.issues.filter(i => i.trib === trib.id);
+    const open = all.filter(i => i.state !== "done");
+    const done = all.filter(i => i.state === "done");
+
+    const actMin = all.reduce((s, i) => s + (i.activeMin || 0), 0);
+    const ownMin = all.reduce((s, i) => s + (i.ownerMin || 0), 0);
+    const queMin = all.reduce((s, i) => s + (i.queueMin || 0), 0);
+    const totalElapsed = Math.max(1, actMin + ownMin + queMin);
+    const flowEffPct = Math.round((actMin / totalElapsed) * 100);
+
+    const listUsd = all.reduce((s, i) => s + (i.listUsd || 0), 0);
+    const totalLines = Math.max(1, all.reduce((s, i) => s + (i.size || 300), 0));
+    const usdPerKL = (listUsd / (totalLines / 1000));
+
+    // Weighted cache hit %
+    const cacheWeight = all.reduce((s, i) => s + (i.activeMin || 1) * (i.cachePct || 88), 0);
+    const activeWeight = Math.max(1, all.reduce((s, i) => s + (i.activeMin || 1), 0));
+    const cachePct = Math.round(cacheWeight / activeWeight);
+
+    // 3-kind rework % against 20% target
+    const rwRev = all.reduce((s, i) => s + (i.rwReviewMin || 0), 0);
+    const rwSb  = all.reduce((s, i) => s + (i.rwSendbackMin || 0), 0);
+    const rwDef = all.reduce((s, i) => s + (i.rwDefectMin || 0), 0);
+    const rwTot = rwRev + rwSb + rwDef;
+    const reworkPct = actMin > 0 ? Math.round((rwTot / actMin) * 100) : 0;
+
+    const gTot = all.reduce((s, i) => s + (i.guessesTotal || 0), 0);
+    const gKept = all.reduce((s, i) => s + (i.guessesKept || 0), 0);
+    const guessKeptPct = gTot > 0 ? Math.round((gKept / gTot) * 100) : 100;
+
+    const waitingOnOwner = open.filter(i => i.waitingNow === "owner").length;
+    const activeNow = open.filter(i => i.waitingNow === "active").length;
+    const weeklySum = (trib.weeklyDone || []).reduce((a, b) => a + b, 0);
+
+    return {
+      all, open, done,
+      actMin, ownMin, queMin, totalElapsed, flowEffPct,
+      listUsd, totalLines, usdPerKL, cachePct,
+      rwRev, rwSb, rwDef, rwTot, reworkPct,
+      gTot, gKept, guessKeptPct,
+      firstRoundShare: trib.firstRoundShare || 88,
+      waitingOnOwner, activeNow,
+      weeklyDone: trib.weeklyDone || [1, 2, 2, 3, 2, 3, 3],
+      weeklySum
+    };
+  }
+
+  function sparkBarHTML(act, own, que, tall = false) {
+    const total = Math.max(1, (act || 0) + (own || 0) + (que || 0));
+    const pA = Math.max(act > 0 ? 6 : 0, Math.round(((act || 0) / total) * 100));
+    const pO = Math.max(own > 0 ? 6 : 0, Math.round(((own || 0) / total) * 100));
+    const pQ = Math.max(0, 100 - pA - pO);
+    return `
+      <div class="tbar${tall ? " tall" : ""}" title="Active: ${fmtMin(act)} · Owner wait: ${fmtMin(own)} · Queue/blocked: ${fmtMin(que)}">
+        ${pA ? `<div class="tbar-act" style="width:${pA}%"></div>` : ""}
+        ${pO ? `<div class="tbar-own" style="width:${pO}%"></div>` : ""}
+        ${pQ ? `<div class="tbar-que" style="width:${pQ}%"></div>` : ""}
+      </div>
+    `;
+  }
+
+  function miniBarsHTML(arr) {
+    const mx = Math.max(1, ...arr);
+    return `<span class="mini-bars" title="7-day landed throughput: ${arr.join(", ")}">${
+      arr.map(v => `<i style="height:${Math.max(2, Math.round((v / mx) * 15))}px;opacity:${v === 0 ? 0.25 : 0.9}"></i>`).join("")
+    }</span>`;
+  }
+
+  function cloneDS(name) { return JSON.parse(JSON.stringify(DATASETS[name])); }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function initDataset(name) {
+    dsName = name;
+    state = cloneDS(name);
+    multiPicked.clear();
+    collapsedTribs.clear();
+    selectedId = name === "znile" ? "trib:omarchy" : "trib:arcade-lib";
+    render();
+  }
+
+  function raftByIssueMap() {
+    const m = new Map();
+    for (const r of state.rafts) for (const id of r.members) m.set(id, r);
+    return m;
+  }
+
+  function issueMap() {
+    const m = new Map();
+    for (const it of state.issues) m.set(it.id, it);
+    return m;
+  }
+
+  function computePlanLayout() {
+    const byId = issueMap();
+    const rByIssue = raftByIssueMap();
+    const unitOf = (issueId) => rByIssue.get(issueId)?.id || issueId;
+
+    const units = new Map();
+    for (const r of state.rafts) {
+      const members = r.members.map(id => byId.get(id)).filter(Boolean);
+      if (!members.length) continue;
+      members.sort((a, b) => {
+        if (b.deps.includes(a.id)) return -1;
+        if (a.deps.includes(b.id)) return 1;
+        return a.id.localeCompare(b.id);
+      });
+      r.members = members.map(m => m.id);
+      const allDone = members.every(m => m.state === "done");
+      const anyActive = r.state === "active" || members.some(m => m.state === "active");
+      units.set(r.id, {
+        id: r.id, isRaft: true, raft: r, trib: r.trib, members,
+        type: members[0].type, done: allDone, active: !allDone && anyActive
+      });
+    }
+    for (const it of state.issues) {
+      if (rByIssue.has(it.id)) continue;
+      units.set(it.id, {
+        id: it.id, isRaft: false, issue: it, trib: it.trib, members: [it],
+        type: it.type, done: it.state === "done", active: it.state === "active"
+      });
+    }
+
+    const unitDeps = new Map();
+    for (const [uid, u] of units) {
+      const s = new Set();
+      for (const m of u.members) {
+        for (const depId of m.deps) {
+          const di = byId.get(depId);
+          if (!di || di.state === "done") continue;
+          const du = unitOf(depId);
+          if (du !== uid && units.has(du)) s.add(du);
+        }
+      }
+      unitDeps.set(uid, [...s]);
+    }
+
+    const bandOf = new Map();
+    const visiting = new Set();
+    function getBand(uid) {
+      if (bandOf.has(uid)) return bandOf.get(uid);
+      const u = units.get(uid);
+      if (!u || u.done) { bandOf.set(uid, -1); return -1; }
+      if (u.active) { bandOf.set(uid, 0); return 0; }
+      if (visiting.has(uid)) return 1;
+      visiting.add(uid);
+      let b = 1;
+      for (const d of (unitDeps.get(uid) || [])) {
+        const db = getBand(d);
+        if (db >= 0) b = Math.max(b, db + 1);
+      }
+      visiting.delete(uid);
+      bandOf.set(uid, b);
+      return b;
+    }
+    for (const uid of units.keys()) getBand(uid);
+
+    const childrenOf = new Map();
+    for (const it of state.issues) {
+      for (const d of it.deps) {
+        if (!childrenOf.has(d)) childrenOf.set(d, []);
+        childrenOf.get(d).push(it.id);
+      }
+    }
+    const unblocksCount = new Map();
+    for (const it of state.issues) {
+      const seen = new Set();
+      const stack = [...(childrenOf.get(it.id) || [])];
+      while (stack.length) {
+        const cur = stack.pop();
+        if (seen.has(cur)) continue;
+        const ci = byId.get(cur);
+        if (!ci || ci.state === "done") continue;
+        seen.add(cur);
+        for (const nxt of (childrenOf.get(cur) || [])) stack.push(nxt);
+      }
+      unblocksCount.set(it.id, seen.size);
+    }
+
+    return { units, bandOf, unblocksCount, byId, rByIssue, childrenOf };
+  }
+
+  function computeLineage(focusId, layout) {
+    if (!focusId || focusId.startsWith("trib:")) return null;
+    const { byId, rByIssue, childrenOf } = layout;
+    const seedIssues = [];
+    const raft = state.rafts.find(r => r.id === focusId);
+    if (raft) seedIssues.push(...raft.members);
+    else if (byId.has(focusId)) seedIssues.push(focusId);
+    if (!seedIssues.length) return null;
+
+    const upIssues = new Set(), downIssues = new Set(), upEdges = new Set(), downEdges = new Set();
+    const qUp = [...seedIssues], seenUp = new Set(seedIssues);
+    while (qUp.length) {
+      const cur = qUp.pop();
+      const ci = byId.get(cur);
+      if (!ci) continue;
+      for (const dep of ci.deps) {
+        if (!byId.has(dep)) continue;
+        upEdges.add(`${dep}->${cur}`);
+        upIssues.add(dep);
+        if (!seenUp.has(dep)) { seenUp.add(dep); qUp.push(dep); }
+      }
+    }
+    const qDown = [...seedIssues], seenDown = new Set(seedIssues);
+    while (qDown.length) {
+      const cur = qDown.pop();
+      for (const ch of (childrenOf.get(cur) || [])) {
+        if (!byId.has(ch)) continue;
+        downEdges.add(`${cur}->${ch}`);
+        downIssues.add(ch);
+        if (!seenDown.has(ch)) { seenDown.add(ch); qDown.push(ch); }
+      }
+    }
+    const focusSet = new Set(seedIssues);
+    const touchedRafts = new Set();
+    for (const id of [...focusSet, ...upIssues, ...downIssues]) {
+      const r = rByIssue.get(id);
+      if (r) touchedRafts.add(r.id);
+    }
+    return { focusSet, upIssues, downIssues, upEdges, downEdges, touchedRafts, focusRaftId: raft ? raft.id : null };
+  }
+
+  function glyphFor(type) { return type === "feature" ? "◆" : type === "chore" ? "⬡" : "▲"; }
+  function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+  function render() {
+    const layout = computePlanLayout();
+    const { units, bandOf, unblocksCount, byId } = layout;
+
+    const counts = { feature: 0, chore: 0, defect: 0 };
+    let ownerWaitTickets = 0, ownerWaitTotalMin = 0, totalListUsd = 0;
+    for (const it of state.issues) {
+      totalListUsd += (it.listUsd || 0);
+      if (it.state !== "done") {
+        counts[it.type] = (counts[it.type] || 0) + 1;
+        if (it.waitingNow === "owner") { ownerWaitTickets++; ownerWaitTotalMin += (it.ownerMin || 0); }
+      }
+    }
+    document.getElementById("cnt-f").textContent = counts.feature;
+    document.getElementById("cnt-c").textContent = counts.chore;
+    document.getElementById("cnt-d").textContent = counts.defect;
+    document.getElementById("summary-pill").textContent =
+      `${state.project} · ${fmtUsd(totalListUsd)} list`;
+    const waitBanner = document.getElementById("btn-wait-heat");
+    waitBanner.classList.toggle("on", waitHeatOn);
+    document.getElementById("owner-wait-summary").textContent =
+      `Waiting on you: ${ownerWaitTickets} · ${fmtMin(ownerWaitTotalMin)}`;
+
+    const isCompact = density === "compact";
+    const stageEl = document.getElementById("stage");
+    stageEl.classList.toggle("compact", isCompact);
+
+    let maxBand = 2;
+    for (const b of bandOf.values()) if (b > maxBand) maxBand = b;
+
+    const LEFT_BANK_W = 294;
+    const COL_W = isCompact ? 232 : 258;
+    const COL_GAP = 38;
+    const CARD_W = isCompact ? 208 : 232;
+    const CARD_H = isCompact ? 68 : 94;
+    const RAFT_HEAD_H = 46;
+    const RAFT_PAD = 16;
+    const RAFT_SLOT_GAP = 22;
+    const TOP_PAD = 60;
+
+    const bands = [-1, 0];
+    for (let b = 1; b <= maxBand; b++) bands.push(b);
+
+    const colX = new Map();
+    bands.forEach((b, idx) => colX.set(b, LEFT_BANK_W + 18 + idx * (COL_W + COL_GAP)));
+
+    const tribBoxes = new Map();
+    const unitRects = new Map();
+    const issueRects = new Map();
+
+    let curY = TOP_PAD;
+    for (const trib of state.tributaries) {
+      const collapsed = collapsedTribs.has(trib.id);
+      const byBand = new Map();
+      for (const b of bands) byBand.set(b, []);
+      for (const [uid, u] of units) {
+        if (u.trib !== trib.id) continue;
+        if (!u.members.some(m => typeVisible[m.type])) continue;
+        byBand.get(bandOf.get(uid)).push(u);
+      }
+      for (const list of byBand.values()) {
+        list.sort((a, b) => {
+          if (a.isRaft !== b.isRaft) return a.isRaft ? -1 : 1;
+          const ua = Math.max(...a.members.map(m => unblocksCount.get(m.id) || 0));
+          const ub = Math.max(...b.members.map(m => unblocksCount.get(m.id) || 0));
+          if (ub !== ua) return ub - ua;
+          return a.id.localeCompare(b.id);
+        });
+      }
+
+      if (collapsed) {
+        const h = 84;
+        tribBoxes.set(trib.id, { y: curY, h, midY: curY + h / 2, collapsed: true, byBand });
+        curY += h + 18;
+        continue;
+      }
+
+      // Ensure River lane is tall enough to fit the rich River Stats Card (~228px) cleanly!
+      let maxColH = 232;
+      for (const list of byBand.values()) {
+        let h = 24;
+        for (const u of list) {
+          if (u.isRaft) {
+            const mCount = u.members.length;
+            u._h = RAFT_HEAD_H + RAFT_PAD + mCount * CARD_H + Math.max(0, mCount - 1) * RAFT_SLOT_GAP;
+            h += u._h + 14;
+          } else {
+            u._h = CARD_H;
+            h += CARD_H + 12;
+          }
+        }
+        if (h > maxColH) maxColH = h;
+      }
+
+      const laneY = curY;
+      const laneH = maxColH + 14;
+      for (const [b, list] of byBand) {
+        const x = colX.get(b);
+        let y = laneY + 16;
+        for (const u of list) {
+          if (u.isRaft) {
+            const hullW = CARD_W + 20;
+            unitRects.set(u.id, { x: x - 2, y, w: hullW, h: u._h, band: b, trib: trib.id });
+            u.members.forEach((m, idx) => {
+              const cy = y + RAFT_HEAD_H + 8 + idx * (CARD_H + RAFT_SLOT_GAP);
+              issueRects.set(m.id, { x: x + 8, y: cy, w: CARD_W, h: CARD_H, inRaft: u.id, idx, band: b, trib: trib.id });
+            });
+            y += u._h + 14;
+          } else {
+            const m = u.issue;
+            unitRects.set(u.id, { x: x + 6, y, w: CARD_W, h: CARD_H, band: b, trib: trib.id });
+            issueRects.set(m.id, { x: x + 6, y, w: CARD_W, h: CARD_H, inRaft: null, band: b, trib: trib.id });
+            y += CARD_H + 12;
+          }
+        }
+      }
+
+      tribBoxes.set(trib.id, { y: laneY, h: laneH, midY: laneY + laneH / 2, collapsed: false, byBand });
+      curY += laneH + 22;
+    }
+
+    const totalW = colX.get(maxBand) + COL_W + 80;
+    const totalH = Math.max(curY + 60, 780);
+    stageEl.style.width = totalW + "px";
+    stageEl.style.height = totalH + "px";
+    stageEl.style.transform = `scale(${zoom})`;
+
+    // Band Headers
+    const bhEl = document.getElementById("band-headers");
+    bhEl.innerHTML = "";
+    for (const b of bands) {
+      let cnt = 0;
+      for (const [uid, u] of units) if (bandOf.get(uid) === b) cnt += u.members.length;
+      const div = document.createElement("div");
+      div.className = "band-col-head" + (b === 1 ? " now" : b === 0 ? " active-col" : "");
+      div.style.left = colX.get(b) + "px";
+      div.style.width = (CARD_W + 16) + "px";
+      const label =
+        b === -1 ? "Confluence · Landed" :
+        b === 0  ? "⚡ In Flight (Active)" :
+        b === 1  ? "▶ Plan Step 0 · Workable Now" :
+                   `Plan Step +${b - 1} · After ${b - 1}`;
+      div.innerHTML = `<span>${escapeHtml(label)}</span><span class="bcount">${cnt}</span>`;
+      bhEl.appendChild(div);
+    }
+
+    // River Channels SVG
+    const wSvg = document.getElementById("watershed-svg");
+    wSvg.setAttribute("width", totalW);
+    wSvg.setAttribute("height", totalH);
+    const confluenceX = colX.get(-1) - 10;
+    let wHtml = `
+      <defs>
+        <linearGradient id="riverGrad" x1="1" y1="0" x2="0" y2="0">
+          <stop offset="0%" stop-color="rgba(212,165,80,0.03)"/>
+          <stop offset="55%" stop-color="rgba(212,165,80,0.10)"/>
+          <stop offset="100%" stop-color="rgba(13,110,99,0.13)"/>
+        </linearGradient>
+      </defs>
+      <rect x="${confluenceX}" y="${TOP_PAD - 8}" width="${CARD_W + 34}" height="${curY - TOP_PAD}"
+            rx="20" fill="url(#riverGrad)" stroke="var(--river-stroke)" stroke-dasharray="4 4"/>
+    `;
+    for (const trib of state.tributaries) {
+      const box = tribBoxes.get(trib.id);
+      const y0 = box.y, h = box.h;
+      const xStart = totalW - 36, xEnd = confluenceX + 18;
+      const wave = box.collapsed ? 4 : 12;
+      const xMid1 = xEnd + (xStart - xEnd) * 0.33;
+      const xMid2 = xEnd + (xStart - xEnd) * 0.68;
+      const dPath = [
+        `M ${xStart} ${y0 + 4}`,
+        `C ${xMid2} ${y0 - wave}, ${xMid1} ${y0 + wave}, ${xEnd} ${y0 + 2}`,
+        `L ${xEnd} ${y0 + h - 2}`,
+        `C ${xMid1} ${y0 + h + wave}, ${xMid2} ${y0 + h - wave}, ${xStart} ${y0 + h - 4}`,
+        `Z`
+      ].join(" ");
+      const midY = y0 + h / 2;
+      const openLines = state.issues
+        .filter(i => i.trib === trib.id && i.state !== "done")
+        .reduce((acc, i) => acc + (i.size || 300), 0);
+      const currentStroke = Math.max(2, Math.min(9, Math.round(openLines / 2400)));
+      const curPath = `M ${xStart - 16} ${midY} C ${xMid2} ${midY - wave * 0.7}, ${xMid1} ${midY + wave * 0.7}, ${xEnd + 16} ${midY}`;
+      const selRiver = selectedId === `trib:${trib.id}` ? " selected-river" : "";
+      wHtml += `<path class="river-ribbon${selRiver}" d="${dPath}"/>`;
+      if (!box.collapsed) wHtml += `<path class="river-current-line" stroke-width="${currentStroke}" d="${curPath}"/>`;
+    }
+    wSvg.innerHTML = wHtml;
+
+    const activeFocus = hoveredId || selectedId;
+    const lineage = computeLineage(activeFocus, layout);
+    const domEl = document.getElementById("dom-layer");
+    domEl.innerHTML = "";
+
+    // RIVER CARDS with Bubbled-Up Stats!
+    for (const trib of state.tributaries) {
+      const box = tribBoxes.get(trib.id);
+      const st = rollupTribStats(trib);
+      const fc = st.open.filter(i => i.type === "feature").length;
+      const cc = st.open.filter(i => i.type === "chore").length;
+      const dc = st.open.filter(i => i.type === "defect").length;
+
+      const rwClass = st.reworkPct > 20 ? "bad" : st.reworkPct > 14 ? "warn" : "good";
+      const effClass = st.flowEffPct >= 28 ? "good" : st.flowEffPct < 15 ? "warn" : "";
+
+      const lbl = document.createElement("div");
+      lbl.className = "trib-label" + (selectedId === `trib:${trib.id}` ? " selected" : "");
+      lbl.style.left = "14px";
+      lbl.style.top = (box.y + 8) + "px";
+      lbl.innerHTML = `
+        <button class="trib-collapse" data-collapse="${trib.id}" title="${box.collapsed ? "Expand tributary" : "Collapse tributary"}">
+          ${box.collapsed ? "+" : "−"}
+        </button>
+        <h3>${escapeHtml(trib.title)}</h3>
+        <div class="trib-subrow">
+          <span class="t-slug">${escapeHtml(trib.id)}</span>
+          <span class="trib-meta">
+            ${fc ? `<span class="mini-pill f">◆${fc}</span>` : ""}
+            ${cc ? `<span class="mini-pill c">⬡${cc}</span>` : ""}
+            ${dc ? `<span class="mini-pill d">▲${dc}</span>` : ""}
+          </span>
+        </div>
+        ${box.collapsed ? `
+          <div class="mono" style="font-size:10.5px;color:var(--text-2);display:flex;justify-content:space-between">
+            <span>${fmtUsd(st.listUsd)} list · ${st.reworkPct}% rw</span>
+            <span>⚡${fmtMin(st.actMin)} / 👤${fmtMin(st.ownMin)}</span>
+          </div>
+        ` : `
+          <div class="river-stats-grid">
+            <div class="rs-cell ${statsLens === "cost" ? "lens-hi" : ""}" title="CLI-reported list-price USD &amp; cost per 1k lines">
+              <span class="rs-k"><span>LIST COST</span><span>$${st.usdPerKL.toFixed(2)}/kL</span></span>
+              <span class="rs-v">${fmtUsd(st.listUsd)} <span style="font-weight:500;font-size:10px;opacity:.75">list</span></span>
+            </div>
+            <div class="rs-cell ${statsLens === "cost" ? "lens-hi" : ""}" title="Cached input tokens / total input tokens">
+              <span class="rs-k"><span>CACHE HIT</span><span>guesses</span></span>
+              <span class="rs-v good">${st.cachePct}% <span style="font-weight:500;font-size:10px;color:var(--text-2)">· ${st.guessKeptPct}% kept</span></span>
+            </div>
+            <div class="rs-cell ${statsLens === "rework" ? "lens-hi" : ""}" title="3-kind rework % against 20% target (review ${fmtMin(st.rwRev)} + send-back ${fmtMin(st.rwSb)} + defect ${fmtMin(st.rwDef)})">
+              <span class="rs-k"><span>REWORK</span><span>target &lt;20%</span></span>
+              <span class="rs-v ${rwClass}">${st.reworkPct}% <span style="font-weight:500;font-size:10px;color:var(--text-2)">(${fmtMin(st.rwTot)})</span></span>
+            </div>
+            <div class="rs-cell ${statsLens === "time" ? "lens-hi" : ""}" title="Active execution time / total elapsed wall time">
+              <span class="rs-k"><span>FLOW EFF</span><span>${st.waitingOnOwner ? `👤 ${st.waitingOnOwner} wait` : "clear"}</span></span>
+              <span class="rs-v ${effClass}">${st.flowEffPct}% <span style="font-weight:500;font-size:10px;color:var(--text-2)">· 1st-rd ${st.firstRoundShare}%</span></span>
+            </div>
+          </div>
+
+          <div class="trib-time-row">
+            <div class="trib-time-nums">
+              <span class="tm-act-lbl">⚡ ${fmtMin(st.actMin)}</span>
+              <span class="tm-own-lbl">👤 ${fmtMin(st.ownMin)}</span>
+              <span>⏳ ${fmtMin(st.queMin)}</span>
+            </div>
+            ${sparkBarHTML(st.actMin, st.ownMin, st.queMin)}
+            <div class="trib-spark-row">
+              <span>7d throughput: <strong>${st.weeklySum} landed</strong></span>
+              ${miniBarsHTML(st.weeklyDone)}
+            </div>
+          </div>
+        `}
+      `;
+      lbl.addEventListener("click", e => {
+        if (e.target.closest("[data-collapse]")) return;
+        selectedId = `trib:${trib.id}`;
+        render();
+      });
+      domEl.appendChild(lbl);
+    }
+
+    function cardClasses(issue) {
+      const cls = ["tcard", issue.type];
+      if (issue.state === "done") cls.push("done-card");
+      if (selectedId === issue.id) cls.push("selected");
+      if (multiPicked.has(issue.id)) cls.push("multi-picked");
+      if (waitHeatOn && issue.state !== "done") {
+        if (issue.waitingNow === "owner") cls.push("heat-owner");
+        else if (issue.waitingNow === "stale") cls.push("heat-stale");
+      }
+      if (lineage && activeFocus) {
+        const isSeed = lineage.focusSet.has(issue.id);
+        const isUp = lineage.upIssues.has(issue.id);
+        const isDown = lineage.downIssues.has(issue.id);
+        if (isUp && !isSeed) cls.push("lineage-up");
+        else if (isDown && !isSeed) cls.push("lineage-down");
+        else if (!isSeed) cls.push("dimmed");
+      }
+      return cls.join(" ");
+    }
+
+    function cardFooterForLens(issue) {
+      const act = issue.activeMin || 0;
+      const own = issue.ownerMin || 0;
+      const que = issue.queueMin || 0;
+
+      if (statsLens === "cost") {
+        return `
+          <div class="tc-time">
+            <div class="tc-time-row">
+              <span style="font-weight:700;color:var(--text)">${fmtUsd(issue.listUsd)} list</span>
+              <span class="tm-act-lbl">${issue.cachePct || 88}% cache · ~${issue.size || 300}L</span>
+            </div>
+            ${sparkBarHTML(act, own, que)}
+          </div>
+        `;
+      }
+      if (statsLens === "rework") {
+        const rw = issueReworkMin(issue);
+        const rwPct = act > 0 ? Math.round((rw / act) * 100) : 0;
+        const rwColor = rwPct > 20 ? "var(--defect-ink)" : rwPct > 0 ? "var(--tm-owner)" : "var(--ok)";
+        return `
+          <div class="tc-time">
+            <div class="tc-time-row">
+              <span style="font-weight:700;color:${rwColor}">↻ ${rwPct}% rework (${fmtMin(rw)})</span>
+              <span>guesses ${issue.guessesKept || 0}/${issue.guessesTotal || 0}</span>
+            </div>
+            ${sparkBarHTML(act, own, que)}
+          </div>
+        `;
+      }
+
+      let rightTimeLbl = "";
+      if (issue.waitingNow === "owner") rightTimeLbl = `<span class="tm-own-lbl">👤 wait ${fmtMin(own)}</span>`;
+      else if (issue.waitingNow === "stale") rightTimeLbl = `<span style="color:var(--defect-ink);font-weight:700">⚠ quiet ${fmtMin(que)}</span>`;
+      else if (issue.waitingNow === "active") rightTimeLbl = `<span class="tm-act-lbl">● running now</span>`;
+      else if (own > 0) rightTimeLbl = `<span class="tm-que-lbl">👤 ${fmtMin(own)} · ⏳ ${fmtMin(que)}</span>`;
+      else rightTimeLbl = `<span class="tm-que-lbl">⏳ wait ${fmtMin(que)}</span>`;
+
+      return `
+        <div class="tc-time">
+          <div class="tc-time-row">
+            <span class="tm-act-lbl">⚡ ${fmtMin(act)}</span>
+            ${rightTimeLbl}
+          </div>
+          ${sparkBarHTML(act, own, que)}
+        </div>
+      `;
+    }
+
+    function cardInnerHTML(issue, inRaft, stepIdx) {
+      const unb = unblocksCount.get(issue.id) || 0;
+      const rLetter = (issue.risk || "normal")[0].toUpperCase();
+      return `
+        <div class="tc-top">
+          <span class="tc-id">
+            <span>${glyphFor(issue.type)}</span>
+            <span>${escapeHtml(issue.id)}</span>
+            ${inRaft ? `<span style="opacity:.65;font-weight:500">#${stepIdx + 1}</span>` : ""}
+            ${unb > 0 ? `<span style="opacity:.75;font-weight:600;font-size:10px">→${unb}</span>` : ""}
+          </span>
+          <span class="tc-badges">
+            <span class="st-chip ${escapeHtml(issue.state)}">${escapeHtml(issue.state)}</span>
+            <span class="risk-dot ${escapeHtml(issue.risk || "normal")}" title="Risk: ${escapeHtml(issue.risk || "normal")}">${rLetter}</span>
+          </span>
+        </div>
+        <div class="tc-title">${escapeHtml(issue.title)}</div>
+        ${cardFooterForLens(issue)}
+      `;
+    }
+
+    for (const [uid, u] of units) {
+      const rect = unitRects.get(uid);
+      if (!rect) continue;
+
+      if (u.isRaft) {
+        const r = u.raft;
+        const hull = document.createElement("div");
+        const hCls = ["raft-hull"];
+        if (u.active) hCls.push("active-raft");
+        if (selectedId === r.id) hCls.push("selected");
+        if (lineage && activeFocus && !lineage.touchedRafts.has(r.id) && lineage.focusRaftId !== r.id) hCls.push("dimmed");
+        hull.className = hCls.join(" ");
+        hull.style.left = rect.x + "px";
+        hull.style.top = rect.y + "px";
+        hull.style.width = rect.w + "px";
+        hull.style.height = rect.h + "px";
+        hull.dataset.raftId = r.id;
+
+        const rAct = u.members.reduce((s, m) => s + (m.activeMin || 0), 0);
+        const rOwn = u.members.reduce((s, m) => s + (m.ownerMin || 0), 0);
+        const rUsd = u.members.reduce((s, m) => s + (m.listUsd || 0), 0);
+        const stageCls = r.stage === "running" ? "running" : r.stage === "staged" ? "staged" : "bundled";
+
+        hull.innerHTML = `
+          <div class="raft-head" data-pick-raft="${escapeHtml(r.id)}">
+            <div class="raft-head-row1">
+              <span class="raft-id">🛶 ${escapeHtml(r.id)} <span style="font-weight:500;opacity:.75">(${u.members.length})</span></span>
+              <span class="raft-stage ${stageCls}">${escapeHtml(r.stage === "staged" ? "staged · approve" : r.stage || "raft")}</span>
+            </div>
+            <div class="raft-head-row2">
+              <span class="tm-act-lbl">⚡ ${fmtMin(rAct)} · ${fmtUsd(rUsd)} list</span>
+              <span class="${rOwn > 0 ? "tm-own-lbl" : ""}">👤 ${fmtMin(rOwn)} wait</span>
+            </div>
+          </div>
+          <div class="raft-slots"></div>
+        `;
+        const slotsEl = hull.querySelector(".raft-slots");
+        u.members.forEach((m, idx) => {
+          if (idx > 0) {
+            const stepDiv = document.createElement("div");
+            stepDiv.className = "slot-step";
+            stepDiv.textContent = `↓ layer ${idx + 1} builds on ${u.members[idx - 1].id}`;
+            slotsEl.appendChild(stepDiv);
+          }
+          const card = document.createElement("div");
+          card.className = cardClasses(m);
+          card.style.height = CARD_H + "px";
+          card.dataset.issueId = m.id;
+          card.innerHTML = cardInnerHTML(m, true, idx);
+          bindCardEvents(card, m);
+          slotsEl.appendChild(card);
+        });
+
+        hull.addEventListener("dragover", e => {
+          if (!dragIssueId) return;
+          const dragged = byId.get(dragIssueId);
+          if (dragged && dragged.type === u.type && dragged.trib === r.trib && dragged.state !== "done" && !r.members.includes(dragged.id)) {
+            e.preventDefault();
+            hull.classList.add("drop-ok");
+          }
+        });
+        hull.addEventListener("dragleave", () => hull.classList.remove("drop-ok"));
+        hull.addEventListener("drop", e => {
+          e.preventDefault();
+          hull.classList.remove("drop-ok");
+          if (dragIssueId) foldIntoRaft(r.id, dragIssueId);
+        });
+
+        hull.querySelector(".raft-head").addEventListener("click", e => {
+          e.stopPropagation();
+          selectedId = r.id;
+          render();
+        });
+        hull.querySelector(".raft-head").addEventListener("mouseenter", () => { hoveredId = r.id; renderEdgesAndInspector(layout); });
+        hull.querySelector(".raft-head").addEventListener("mouseleave", () => { hoveredId = null; renderEdgesAndInspector(layout); });
+
+        domEl.appendChild(hull);
+      } else {
+        const m = u.issue;
+        const card = document.createElement("div");
+        card.className = cardClasses(m) + " unrafted";
+        card.style.left = rect.x + "px";
+        card.style.top = rect.y + "px";
+        card.style.width = rect.w + "px";
+        card.style.height = rect.h + "px";
+        card.dataset.issueId = m.id;
+        card.draggable = m.state !== "done" && m.state !== "active";
+        card.innerHTML = cardInnerHTML(m, false, 0);
+        bindCardEvents(card, m);
+
+        card.addEventListener("dragstart", e => { dragIssueId = m.id; e.dataTransfer.effectAllowed = "move"; });
+        card.addEventListener("dragend", () => { dragIssueId = null; });
+        card.addEventListener("dragover", e => {
+          if (!dragIssueId || dragIssueId === m.id) return;
+          const dragged = byId.get(dragIssueId);
+          if (dragged && dragged.type === m.type && dragged.trib === m.trib && m.state !== "done" && m.state !== "active") {
+            e.preventDefault();
+            card.classList.add("drop-ok");
+          }
+        });
+        card.addEventListener("dragleave", () => card.classList.remove("drop-ok"));
+        card.addEventListener("drop", e => {
+          e.preventDefault();
+          card.classList.remove("drop-ok");
+          if (dragIssueId && dragIssueId !== m.id) createRaftFrom([m.id, dragIssueId]);
+        });
+
+        domEl.appendChild(card);
+      }
+    }
+
+    domEl.querySelectorAll("[data-collapse]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        const tid = btn.dataset.collapse;
+        if (collapsedTribs.has(tid)) collapsedTribs.delete(tid);
+        else collapsedTribs.add(tid);
+        render();
+      });
+    });
+
+    render._geom = { totalW, totalH, issueRects, unitRects, tribBoxes, colX };
+    renderEdgesAndInspector(layout);
+    updateFloatBar(byId);
+  }
+
+  function bindCardEvents(card, issue) {
+    card.addEventListener("click", e => {
+      e.stopPropagation();
+      if (e.shiftKey && issue.state !== "done" && issue.state !== "active") {
+        if (multiPicked.has(issue.id)) multiPicked.delete(issue.id);
+        else multiPicked.add(issue.id);
+        selectedId = issue.id;
+        render();
+        return;
+      }
+      multiPicked.clear();
+      selectedId = issue.id;
+      render();
+    });
+    card.addEventListener("mouseenter", () => { hoveredId = issue.id; renderEdgesAndInspector(computePlanLayout()); });
+    card.addEventListener("mouseleave", () => { hoveredId = null; renderEdgesAndInspector(computePlanLayout()); });
+  }
+
+  function renderEdgesAndInspector(layout) {
+    const geom = render._geom;
+    if (!geom) return;
+    const { totalW, totalH, issueRects, tribBoxes, colX } = geom;
+    const { byId, rByIssue, bandOf } = layout;
+
+    const activeFocus = hoveredId || selectedId;
+    const lineage = computeLineage(activeFocus, layout);
+
+    document.querySelectorAll(".tcard").forEach(el => {
+      const id = el.dataset.issueId;
+      el.classList.remove("dimmed", "lineage-up", "lineage-down");
+      if (lineage && activeFocus && !activeFocus.startsWith("trib:")) {
+        const isSeed = lineage.focusSet.has(id);
+        const isUp = lineage.upIssues.has(id);
+        const isDown = lineage.downIssues.has(id);
+        if (isUp && !isSeed) el.classList.add("lineage-up");
+        else if (isDown && !isSeed) el.classList.add("lineage-down");
+        else if (!isSeed) el.classList.add("dimmed");
+      }
+    });
+    document.querySelectorAll(".raft-hull").forEach(el => {
+      const rid = el.dataset.raftId;
+      el.classList.remove("dimmed");
+      if (lineage && activeFocus && !activeFocus.startsWith("trib:") && !lineage.touchedRafts.has(rid) && lineage.focusRaftId !== rid) {
+        el.classList.add("dimmed");
+      }
+    });
+
+    const eSvg = document.getElementById("edges-svg");
+    eSvg.setAttribute("width", totalW);
+    eSvg.setAttribute("height", totalH);
+
+    let pathsHtml = `
+      <defs>
+        <marker id="arr-intra" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--line-ui)"/>
+        </marker>
+        <marker id="arr-cross" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--tint-line)"/>
+        </marker>
+        <marker id="arr-up" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--edge-up)"/>
+        </marker>
+        <marker id="arr-down" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--edge-down)"/>
+        </marker>
+      </defs>
+    `;
+    let badgesHtml = "";
+
+    function anchorFor(issueId, side) {
+      const r = issueRects.get(issueId);
+      if (r) return { x: side === "right" ? r.x + r.w : r.x, y: r.y + r.h * 0.5 };
+      const it = byId.get(issueId);
+      if (!it) return null;
+      const box = tribBoxes.get(it.trib);
+      if (!box) return null;
+      const rf = rByIssue.get(issueId);
+      const b = bandOf.get(rf ? rf.id : issueId) ?? 1;
+      return { x: (colX.get(b) || 320) + (side === "right" ? 180 : 20), y: box.midY };
+    }
+
+    const focusTrib = activeFocus && activeFocus.startsWith("trib:") ? activeFocus.slice(5) : null;
+
+    for (const it of state.issues) {
+      if (!typeVisible[it.type]) continue;
+      for (const depId of it.deps) {
+        const dep = byId.get(depId);
+        if (!dep || !typeVisible[dep.type]) continue;
+        const rA = rByIssue.get(depId), rB = rByIssue.get(it.id);
+        if (rA && rB && rA.id === rB.id) continue;
+
+        const p1 = anchorFor(depId, "right");
+        const p2 = anchorFor(it.id, "left");
+        if (!p1 || !p2) continue;
+
+        const isCross = dep.trib !== it.trib;
+        const edgeKey = `${depId}->${it.id}`;
+        const isUp = (lineage && lineage.upEdges.has(edgeKey)) || (focusTrib && it.trib === focusTrib && dep.trib !== focusTrib);
+        const isDown = (lineage && lineage.downEdges.has(edgeKey)) || (focusTrib && dep.trib === focusTrib && it.trib !== focusTrib);
+        const isHi = isUp || isDown;
+
+        if (edgeMode === "focus" && !isHi) continue;
+        if (edgeMode === "smart" && !isCross && !isHi) continue;
+
+        const dx = Math.max(48, Math.abs(p2.x - p1.x) * 0.48);
+        const dy = p2.y - p1.y;
+        const d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y + (isCross ? dy * 0.14 : 0)}, ${p2.x - dx} ${p2.y - (isCross ? dy * 0.14 : 0)}, ${p2.x} ${p2.y}`;
+
+        const cls = ["dep-path"];
+        if (isCross) cls.push("cross");
+        if (isUp) cls.push("hi-up");
+        else if (isDown) cls.push("hi-down");
+        else if ((lineage && activeFocus) || focusTrib) cls.push("dim");
+
+        const marker = isUp ? "url(#arr-up)" : isDown ? "url(#arr-down)" : isCross ? "url(#arr-cross)" : "url(#arr-intra)";
+        pathsHtml += `<path class="${cls.join(" ")}" d="${d}" marker-end="${marker}"/>`;
+
+        if (isCross && isHi) {
+          const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+          const txt = `${depId} → ${it.id}`;
+          const bw = txt.length * 6.4 + 14;
+          badgesHtml += `
+            <g transform="translate(${mx - bw / 2}, ${my - 10})">
+              <rect class="edge-badge-bg" width="${bw}" height="19" rx="9.5"/>
+              <text class="edge-badge" x="${bw / 2}" y="13" text-anchor="middle">${escapeHtml(txt)}</text>
+            </g>
+          `;
+        }
+      }
+    }
+
+    eSvg.innerHTML = pathsHtml + badgesHtml;
+    renderInspector(activeFocus || selectedId, layout);
+  }
+
+  function renderTimeBreakdownCard(act, own, que, statusNote) {
+    const total = Math.max(1, act + own + que);
+    const effPct = Math.round((act / total) * 100);
+    const prepAct = Math.max(2, Math.round(act * 0.36));
+    const codeAct = Math.max(0, act - prepAct);
+    return `
+      <div class="time-card">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <span style="font-size:12px;font-weight:700">Active vs Waiting Time</span>
+          <span class="mono" style="font-size:11px;color:var(--text-2)">Flow eff: <strong>${effPct}%</strong> (${fmtMin(total)})</span>
+        </div>
+        ${sparkBarHTML(act, own, que, true)}
+        <div class="time-grid">
+          <div class="tg-cell">
+            <span class="k">⚡ Active Work</span>
+            <span class="v tm-act-lbl">${fmtMin(act)}</span>
+          </div>
+          <div class="tg-cell">
+            <span class="k">👤 Owner Wait</span>
+            <span class="v tm-own-lbl">${fmtMin(own)}</span>
+          </div>
+          <div class="tg-cell">
+            <span class="k">⏳ Queue / Deps</span>
+            <span class="v">${fmtMin(que)}</span>
+          </div>
+        </div>
+        <div class="stage-table">
+          <div class="stage-row">
+            <span>⚡ Idea + Design</span>
+            <div class="tbar"><div class="tbar-act" style="width:${Math.round((prepAct/total)*100)}%"></div></div>
+            <span style="text-align:right">${fmtMin(prepAct)}</span>
+          </div>
+          <div class="stage-row">
+            <span>👤 Owner Rulings</span>
+            <div class="tbar"><div class="tbar-own" style="width:${Math.round((own/total)*100)}%"></div></div>
+            <span style="text-align:right" class="tm-own-lbl">${fmtMin(own)}</span>
+          </div>
+          <div class="stage-row">
+            <span>⚡ Code + Gate</span>
+            <div class="tbar"><div class="tbar-act" style="width:${Math.round((codeAct/total)*100)}%"></div></div>
+            <span style="text-align:right">${fmtMin(codeAct)}</span>
+          </div>
+          <div class="stage-row">
+            <span>⏳ Upstream Wait</span>
+            <div class="tbar"><div class="tbar-que" style="width:${Math.round((que/total)*100)}%"></div></div>
+            <span style="text-align:right">${fmtMin(que)}</span>
+          </div>
+        </div>
+        ${statusNote ? `<div style="font-size:11.5px;color:var(--text-2);padding-top:2px">${statusNote}</div>` : ""}
+      </div>
+    `;
+  }
+
+  function renderInspector(targetId, layout) {
+    const { byId, rByIssue, unblocksCount, bandOf, childrenOf } = layout;
+    const kickerEl = document.getElementById("insp-kicker");
+    const titleEl = document.getElementById("insp-title");
+    const bodyEl = document.getElementById("insp-body");
+
+    // 1. Tributary River Card Telemetry Deep-Dive!
+    if (targetId && targetId.startsWith("trib:")) {
+      const tid = targetId.slice(5);
+      const trib = state.tributaries.find(t => t.id === tid);
+      if (trib) {
+        const st = rollupTribStats(trib);
+        const rwDen = Math.max(1, st.actMin);
+        const waitingItems = st.open.filter(i => i.waitingNow === "owner");
+
+        kickerEl.textContent = `RIVER TELEMETRY · ${state.project.toUpperCase()}`;
+        titleEl.textContent = trib.title;
+        bodyEl.innerHTML = `
+          <p style="font-size:12.5px;color:var(--text-2)">${escapeHtml(trib.desc)}</p>
+
+          <div class="time-card">
+            <div style="display:flex;justify-content:space-between;align-items:baseline">
+              <span style="font-size:12px;font-weight:700">Cost, Cache &amp; Quality (f0446 Rollup)</span>
+              <span class="mono" style="font-size:11px;color:var(--text-2)">~${(st.totalLines/1000).toFixed(1)}k lines</span>
+            </div>
+            <div class="time-grid">
+              <div class="tg-cell">
+                <span class="k">List Price</span>
+                <span class="v">${fmtUsd(st.listUsd)}</span>
+              </div>
+              <div class="tg-cell">
+                <span class="k">Cost / 1k Lines</span>
+                <span class="v">$${st.usdPerKL.toFixed(2)}</span>
+              </div>
+              <div class="tg-cell">
+                <span class="k">Cache Hit %</span>
+                <span class="v tm-act-lbl">${st.cachePct}%</span>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--text-2);padding-top:2px">
+              <span>1st-round findings: <strong>${st.firstRoundShare}%</strong></span>
+              <span>Guesses kept: <strong>${st.guessKeptPct}%</strong> (${st.gKept}/${st.gTot})</span>
+            </div>
+          </div>
+
+          <div class="time-card">
+            <div style="display:flex;justify-content:space-between;align-items:baseline">
+              <span style="font-size:12px;font-weight:700">3-Kind Rework vs 20% Target</span>
+              <span class="mono" style="font-size:11.5px;font-weight:700;color:${st.reworkPct > 20 ? "var(--defect-ink)" : "var(--ok)"}">${st.reworkPct}% (${fmtMin(st.rwTot)})</span>
+            </div>
+            <div class="stage-table">
+              <div class="stage-row">
+                <span>↻ Review findings</span>
+                <div class="tbar"><div class="tbar-own" style="width:${Math.min(100, Math.round((st.rwRev/rwDen)*100))}%"></div></div>
+                <span style="text-align:right">${fmtMin(st.rwRev)}</span>
+              </div>
+              <div class="stage-row">
+                <span>↩ Owner send-back</span>
+                <div class="tbar"><div class="tbar-own" style="width:${Math.min(100, Math.round((st.rwSb/rwDen)*100))}%"></div></div>
+                <span style="text-align:right">${fmtMin(st.rwSb)}</span>
+              </div>
+              <div class="stage-row">
+                <span>▲ Defect tickets</span>
+                <div class="tbar"><div style="background:var(--defect-line);height:100%;width:${Math.min(100, Math.round((st.rwDef/rwDen)*100))}%"></div></div>
+                <span style="text-align:right">${fmtMin(st.rwDef)}</span>
+              </div>
+            </div>
+          </div>
+
+          ${renderTimeBreakdownCard(st.actMin, st.ownMin, st.queMin, `7-day throughput: <strong>${st.weeklySum} landed</strong> · ${st.activeNow} active now`)}
+
+          <div class="d-sec">
+            <h4>Waiting on Owner in ${escapeHtml(trib.id)} (${waitingItems.length})</h4>
+            <div class="dep-list">
+              ${waitingItems.length ? waitingItems.map(m => `
+                <div class="dep-row" data-jump="${escapeHtml(m.id)}">
+                  <span><strong>${glyphFor(m.type)} ${escapeHtml(m.id)}</strong> · 👤 ${fmtMin(m.ownerMin)}</span>
+                  <button class="btn ok" style="padding:2px 8px;font-size:11px" data-approve="${escapeHtml(m.id)}">✓ Approve</button>
+                </div>
+              `).join("") : `<div style="color:var(--text-2);font-size:12px">Zero tickets waiting on you in this tributary!</div>`}
+            </div>
+          </div>
+        `;
+        bindInspectorActions(bodyEl);
+        return;
+      }
+    }
+
+    // 2. Raft Hull Inspector
+    const raft = state.rafts.find(r => r.id === targetId);
+    if (raft) {
+      const members = raft.members.map(id => byId.get(id)).filter(Boolean);
+      const totalLines = members.reduce((s, m) => s + (m.size || 300), 0);
+      const rAct = members.reduce((s, m) => s + (m.activeMin || 0), 0);
+      const rOwn = members.reduce((s, m) => s + (m.ownerMin || 0), 0);
+      const rQue = members.reduce((s, m) => s + (m.queueMin || 0), 0);
+      const rUsd = members.reduce((s, m) => s + (m.listUsd || 0), 0);
+      const band = bandOf.get(raft.id);
+      kickerEl.textContent = `RAFT VESSEL · ${raft.trib.toUpperCase()}`;
+      titleEl.textContent = `${raft.id}: ${raft.title}`;
+
+      bodyEl.innerHTML = `
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="sub-pill">Stage: ${escapeHtml(raft.stage)}</span>
+          <span class="sub-pill">${band === 0 ? "In Flight" : "Step +" + (band - 1)}</span>
+          <span class="sub-pill">${fmtUsd(rUsd)} list</span>
+          <span class="sub-pill">~${totalLines} / 1500L</span>
+        </div>
+
+        ${renderTimeBreakdownCard(rAct, rOwn, rQue, raft.stage === "staged" ? "🟢 Merge-rehearsed (staged.md) — 1-click Approve & Land will merge immediately!" : "")}
+
+        <div class="d-sec">
+          <h4>Ordered Member Layers (${members.length})</h4>
+          <div class="dep-list">
+            ${members.map((m, idx) => `
+              <div class="dep-row" data-jump="${escapeHtml(m.id)}">
+                <span><strong>#${idx + 1} ${glyphFor(m.type)} ${escapeHtml(m.id)}</strong> · ${fmtUsd(m.listUsd)} · ⚡${fmtMin(m.activeMin)}</span>
+                <button class="btn" style="padding:2px 7px;font-size:11px" data-unfold="${escapeHtml(raft.id)}:${escapeHtml(m.id)}">Unfold</button>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="d-sec">
+          <h4>Quick Raft Actions</h4>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${raft.state !== "active" ? `<button class="btn ok" data-ready-raft="${escapeHtml(raft.id)}">⚡ Ready &amp; Launch</button>` : ""}
+            <button class="btn" data-dissolve-raft="${escapeHtml(raft.id)}">Unbundle All Members</button>
+          </div>
+        </div>
+      `;
+      bindInspectorActions(bodyEl);
+      return;
+    }
+
+    // 3. Individual Ticket Card Inspector
+    const it = byId.get(targetId);
+    if (!it) {
+      kickerEl.textContent = "WATERSHED OVERVIEW";
+      titleEl.textContent = "Click any River Card, Raft or Ticket";
+      bodyEl.innerHTML = `<p style="color:var(--text-2)">Click any River Card on the left bank to inspect its bubbled-up Cost, Cache Hit %, 3-Kind Rework %, and Active vs Waiting Telemetry.</p>`;
+      return;
+    }
+
+    const holderRaft = rByIssue.get(it.id);
+    const band = bandOf.get(holderRaft ? holderRaft.id : it.id);
+    const unb = unblocksCount.get(it.id) || 0;
+    const directDown = (childrenOf.get(it.id) || []).map(id => byId.get(id)).filter(Boolean);
+    const rw = issueReworkMin(it);
+    const rwPct = (it.activeMin || 0) > 0 ? Math.round((rw / it.activeMin) * 100) : 0;
+
+    const sameRafts = state.rafts.filter(r =>
+      r.trib === it.trib && !r.members.includes(it.id) &&
+      r.members.length && (byId.get(r.members[0])?.type === it.type)
+    );
+    const samePeers = state.issues.filter(p =>
+      p.id !== it.id && p.trib === it.trib && p.type === it.type &&
+      p.state !== "done" && p.state !== "active" && !rByIssue.has(p.id)
+    );
+
+    const liveNote =
+      it.waitingNow === "owner"  ? `🟠 Waiting on YOUR approval for <strong>${fmtMin(it.ownerMin)}</strong> (unblocks ${unb}).` :
+      it.waitingNow === "stale"  ? `🔴 Claimed worker silent for <strong>${fmtMin(it.queueMin)}</strong>.` :
+      it.waitingNow === "active" ? `🟢 Worker actively executing right now (<strong>${fmtMin(it.activeMin)}</strong>).` :
+      it.waitingNow === "done"   ? `✓ Landed on origin/main.` :
+                                   `⏳ Queued behind upstream dependency (${it.deps.join(", ") || "ready"}).`;
+
+    kickerEl.textContent = `${it.type.toUpperCase()} · ${it.trib}`;
+    titleEl.textContent = `${glyphFor(it.type)} ${it.id}: ${it.title}`;
+
+    bodyEl.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <span class="st-chip ${escapeHtml(it.state)}" style="font-size:11.5px;padding:2px 9px">${escapeHtml(it.state)}</span>
+        <span class="sub-pill">${fmtUsd(it.listUsd)} list</span>
+        <span class="sub-pill">${it.cachePct || 88}% cache</span>
+        <span class="sub-pill">↻ ${rwPct}% rework</span>
+        <span class="sub-pill">${band === -1 ? "Landed" : band === 0 ? "In Flight" : band === 1 ? "Step 0" : `Step +${band - 1}`}</span>
+      </div>
+
+      ${renderTimeBreakdownCard(it.activeMin || 0, it.ownerMin || 0, it.queueMin || 0, liveNote)}
+
+      <div class="d-sec">
+        <h4>Ticket State &amp; Rafting Controls</h4>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${it.state !== "approved" && it.state !== "done" ? `<button class="btn ok" data-approve="${escapeHtml(it.id)}">✓ Approve (clears wait!)</button>` : ""}
+          ${it.state !== "done" ? `<button class="btn primary" data-land="${escapeHtml(it.id)}">⚡ Simulate Land</button>` : ""}
+          ${holderRaft ? `<button class="btn" data-unfold="${escapeHtml(holderRaft.id)}:${escapeHtml(it.id)}">Unfold from ${escapeHtml(holderRaft.id)}</button>` : ""}
+          <button class="btn" data-jump-trib="${escapeHtml(it.trib)}">↗ River Stats</button>
+        </div>
+
+        ${(!holderRaft && it.state !== "done" && it.state !== "active" && (sameRafts.length || samePeers.length)) ? `
+          <div style="margin-top:10px;display:flex;gap:6px">
+            <select id="bundle-target" class="btn" style="flex:1">
+              ${sameRafts.map(r => `<option value="raft:${escapeHtml(r.id)}">Fold into ${escapeHtml(r.id)} (${escapeHtml(r.title)})</option>`).join("")}
+              ${samePeers.map(p => `<option value="peer:${escapeHtml(p.id)}">New Raft with ${escapeHtml(p.id)} (${escapeHtml(p.title.slice(0, 22))}…)</option>`).join("")}
+            </select>
+            <button class="btn primary" data-do-bundle="${escapeHtml(it.id)}">🛶 Raft</button>
+          </div>
+        ` : ""}
+      </div>
+
+      <div class="d-sec">
+        <h4 style="color:var(--edge-up)">← Waits On (${it.deps.length} Upstream Blockers)</h4>
+        <div class="dep-list">
+          ${it.deps.length ? it.deps.map(d => {
+            const di = byId.get(d);
+            if (!di) return "";
+            const cross = di.trib !== it.trib;
+            return `
+              <div class="dep-row" data-jump="${escapeHtml(di.id)}">
+                <span><strong>${glyphFor(di.type)} ${escapeHtml(di.id)}</strong> · ${fmtUsd(di.listUsd)} · ⚡${fmtMin(di.activeMin)}</span>
+                <span class="mono" style="font-size:10.5px;color:var(--text-2)">${cross ? `↗ ${escapeHtml(di.trib)}` : di.state}</span>
+              </div>
+            `;
+          }).join("") : `<div style="color:var(--text-2);font-size:12px">None — ready at headwaters!</div>`}
+        </div>
+      </div>
+
+      <div class="d-sec">
+        <h4 style="color:var(--edge-down)">→ Directly Unblocks (${directDown.length})</h4>
+        <div class="dep-list">
+          ${directDown.length ? directDown.map(ch => {
+            const cross = ch.trib !== it.trib;
+            return `
+              <div class="dep-row" data-jump="${escapeHtml(ch.id)}">
+                <span><strong>${glyphFor(ch.type)} ${escapeHtml(ch.id)}</strong> · ${escapeHtml(ch.title)}</span>
+                <span class="mono" style="font-size:10.5px;color:var(--text-2)">${cross ? `↘ ${escapeHtml(ch.trib)}` : ch.state}</span>
+              </div>
+            `;
+          }).join("") : `<div style="color:var(--text-2);font-size:12px">Terminal delivery leaf.</div>`}
+        </div>
+      </div>
+    `;
+    bindInspectorActions(bodyEl);
+  }
+
+  function bindInspectorActions(container) {
+    container.querySelectorAll("[data-jump]").forEach(el => {
+      el.addEventListener("click", e => {
+        if (e.target.closest("button")) return;
+        selectedId = el.dataset.jump;
+        hoveredId = null;
+        render();
+      });
+    });
+    container.querySelectorAll("[data-jump-trib]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedId = `trib:${btn.dataset.jumpTrib}`;
+        render();
+      });
+    });
+    container.querySelectorAll("[data-unfold]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        const [rid, iid] = btn.dataset.unfold.split(":");
+        unfoldFromRaft(rid, iid);
+      });
+    });
+    container.querySelectorAll("[data-dissolve-raft]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const rid = btn.dataset.dissolveRaft;
+        state.rafts = state.rafts.filter(r => r.id !== rid);
+        selectedId = null;
+        toast(`Unbundled ${rid} back into unrafted cards`);
+        render();
+      });
+    });
+    container.querySelectorAll("[data-ready-raft]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const r = state.rafts.find(x => x.id === btn.dataset.readyRaft);
+        if (r) { r.state = "active"; r.stage = "running"; r.worker = "z-work"; toast(`./zn ready ${r.id}`); render(); }
+      });
+    });
+    container.querySelectorAll("[data-approve]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        const it = state.issues.find(x => x.id === btn.dataset.approve);
+        if (it) {
+          it.state = "approved";
+          it.waitingNow = "queue";
+          toast(`Approved ${it.id} -> updated River Card owner-wait count!`);
+          render();
+        }
+      });
+    });
+    container.querySelectorAll("[data-land]").forEach(btn => {
+      btn.addEventListener("click", () => landIssueOrWave(btn.dataset.land));
+    });
+    container.querySelectorAll("[data-do-bundle]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const iid = btn.dataset.doBundle;
+        const sel = container.querySelector("#bundle-target");
+        if (!sel) return;
+        const [kind, target] = sel.value.split(":");
+        if (kind === "raft") foldIntoRaft(target, iid);
+        else createRaftFrom([iid, target]);
+      });
+    });
+  }
+
+  function createRaftFrom(issueIds) {
+    const byId = issueMap();
+    const items = [...new Set(issueIds)].map(id => byId.get(id)).filter(Boolean);
+    if (items.length < 2) return;
+    const t0 = items[0].type, tr0 = items[0].trib;
+    if (!items.every(i => i.type === t0 && i.trib === tr0)) {
+      toast("z-nile rule: a raft groups issues of ONE project, ONE tributary & ONE type");
+      return;
+    }
+    const rid = `R0${nextRaftNum++}`;
+    state.rafts.push({
+      id: rid, title: `${items[0].title.slice(0, 28)} (+${items.length - 1})`,
+      trib: tr0, state: "bundled", stage: "bundled", members: items.map(i => i.id)
+    });
+    multiPicked.clear();
+    selectedId = rid;
+    toast(`./zn new raft ${t0} -> bundled ${items.map(i => i.id).join(", ")} into ${rid}`);
+    render();
+  }
+
+  function foldIntoRaft(raftId, issueId) {
+    const r = state.rafts.find(x => x.id === raftId);
+    if (!r) return;
+    if (!r.members.includes(issueId)) r.members.push(issueId);
+    selectedId = r.id;
+    toast(`./zn fold ${r.id} ${issueId}`);
+    render();
+  }
+
+  function unfoldFromRaft(raftId, issueId) {
+    const r = state.rafts.find(x => x.id === raftId);
+    if (!r) return;
+    r.members = r.members.filter(id => id !== issueId);
+    if (!r.members.length) state.rafts = state.rafts.filter(x => x.id !== raftId);
+    selectedId = issueId;
+    toast(`./zn unfold ${raftId} ${issueId}`);
+    render();
+  }
+
+  function landIssueOrWave(singleId) {
+    const layout = computePlanLayout();
+    if (singleId) {
+      const it = state.issues.find(x => x.id === singleId);
+      if (!it) return;
+      it.state = "done"; it.waitingNow = "done";
+      const trib = state.tributaries.find(t => t.id === it.trib);
+      if (trib && trib.weeklyDone) trib.weeklyDone[trib.weeklyDone.length - 1]++;
+      for (const r of state.rafts) r.members = r.members.filter(id => id !== singleId);
+      state.rafts = state.rafts.filter(r => r.members.length > 0);
+      toast(`Landed ${singleId} -> River Card 7d throughput bumped!`);
+      render();
+      return;
+    }
+    const inFlight = state.issues.filter(i => i.state === "active");
+    if (inFlight.length) {
+      inFlight.forEach(i => {
+        i.state = "done"; i.waitingNow = "done";
+        const trib = state.tributaries.find(t => t.id === i.trib);
+        if (trib && trib.weeklyDone) trib.weeklyDone[trib.weeklyDone.length - 1]++;
+      });
+      state.rafts = state.rafts.filter(r => !r.members.every(id => layout.byId.get(id)?.state === "done"));
+      const nextLayout = computePlanLayout();
+      let promoted = 0;
+      for (const [uid, u] of nextLayout.units) {
+        if (nextLayout.bandOf.get(uid) === 1 && promoted < 2) {
+          u.members.forEach(m => { m.state = "active"; m.waitingNow = "active"; });
+          if (u.isRaft) { u.raft.state = "active"; u.raft.stage = "running"; }
+          promoted++;
+        }
+      }
+      toast(`Landed ${inFlight.map(i => i.id).join(", ")} -> River Card stats updated!`);
+    }
+    render();
+  }
+
+  function updateFloatBar(byId) {
+    const bar = document.getElementById("float-bar");
+    if (multiPicked.size < 2) { bar.classList.remove("show"); return; }
+    const items = [...multiPicked].map(id => byId.get(id)).filter(Boolean);
+    const sameType = items.every(i => i.type === items[0].type && i.trib === items[0].trib);
+    const lines = items.reduce((s, i) => s + (i.size || 300), 0);
+    document.getElementById("float-msg").textContent = sameType
+      ? `${items.length} ${items[0].type}s in ${items[0].trib} (~${lines} / 1500L)`
+      : `${items.length} items selected (must share 1 tributary & 1 type to raft)`;
+    document.getElementById("btn-bundle-selected").disabled = !sameType;
+    bar.classList.add("show");
+  }
+
+  // Toolbar Wiring
+  document.getElementById("btn-wait-heat").addEventListener("click", () => {
+    waitHeatOn = !waitHeatOn;
+    toast(waitHeatOn ? "Owner-wait & silent-claim halos ON" : "Wait halos OFF");
+    render();
+  });
+
+  document.querySelectorAll("#lens-seg button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#lens-seg button").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+      statsLens = btn.dataset.lens;
+      render();
+    });
+  });
+
+  document.querySelectorAll("#dataset-seg button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#dataset-seg button").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+      initDataset(btn.dataset.ds);
+    });
+  });
+
+  document.querySelectorAll("#edge-seg button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#edge-seg button").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+      edgeMode = btn.dataset.em;
+      renderEdgesAndInspector(computePlanLayout());
+    });
+  });
+
+  document.querySelectorAll("#density-seg button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#density-seg button").forEach(b => b.classList.remove("on"));
+      btn.classList.add("on");
+      density = btn.dataset.den;
+      render();
+    });
+  });
+
+  document.querySelectorAll(".type-chip").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const t = btn.dataset.type;
+      typeVisible[t] = !typeVisible[t];
+      btn.classList.toggle("off", !typeVisible[t]);
+      render();
+    });
+  });
+
+  document.getElementById("btn-sim-step").addEventListener("click", () => landIssueOrWave(null));
+  document.getElementById("btn-reset").addEventListener("click", () => { initDataset(dsName); toast("Reset watershed to live repo snapshot"); });
+  document.getElementById("btn-theme").addEventListener("click", () => {
+    const html = document.documentElement;
+    html.dataset.theme = html.dataset.theme === "dark" ? "light" : "dark";
+  });
+  document.getElementById("btn-drawer").addEventListener("click", () => {
+    document.getElementById("shell").classList.toggle("drawer-closed");
+  });
+  document.getElementById("btn-bundle-selected").addEventListener("click", () => createRaftFrom([...multiPicked]));
+  document.getElementById("btn-clear-selected").addEventListener("click", () => { multiPicked.clear(); render(); });
+
+  const setZoom = z => {
+    zoom = Math.max(0.55, Math.min(1.35, Math.round(z * 20) / 20));
+    document.getElementById("z-fit").textContent = Math.round(zoom * 100) + "%";
+    document.getElementById("stage").style.transform = `scale(${zoom})`;
+  };
+  document.getElementById("z-in").addEventListener("click", () => setZoom(zoom + 0.1));
+  document.getElementById("z-out").addEventListener("click", () => setZoom(zoom - 0.1));
+  document.getElementById("z-fit").addEventListener("click", () => setZoom(1.0));
+
+  const vp = document.getElementById("viewport");
+  let pan = null;
+  vp.addEventListener("mousedown", e => {
+    if (e.target.closest(".tcard, .raft-hull, .trib-label, .band-col-head, button")) return;
+    pan = { x: e.clientX, y: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop };
+    vp.classList.add("panning");
+  });
+  window.addEventListener("mousemove", e => {
+    if (!pan) return;
+    vp.scrollLeft = pan.sl - (e.clientX - pan.x);
+    vp.scrollTop = pan.st - (e.clientY - pan.y);
+  });
+  window.addEventListener("mouseup", () => { pan = null; vp.classList.remove("panning"); });
+
+  initDataset("znile");
+})();
+</script>
+</body>
+</html>
