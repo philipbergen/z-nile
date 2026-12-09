@@ -218,19 +218,23 @@ return t.spec("c0552 AC3: Go metrics command", function(it)
 			t.expect(mActive.ok).toBe(true)
 			t.expect(has(mActive.stdout, "| c0030 | chore |")).toBe(true)
 
-			-- 4. .git-less sandbox (READ_ONLY GuardRepoRoot exemption)
-			local sandbox = `{base}/nogit-sandbox`
-			fs.writeDir(`{sandbox}/z-nile`)
+			-- 4. .git-less sandbox (READ_ONLY GuardRepoRoot exemption; outside {top} so no parent .trackers/ triggers host.Locate N8)
+			local tmpBase = process.env.TMPDIR or "/tmp"
+			local sandbox = `{tmpBase}/c0552-nogit-sandbox`
+			if fs.isDir(sandbox) then
+				fs.removeDir(sandbox)
+			end
+			fs.writeDir(`{sandbox}/z-nile/.tracker/issues/done/f0010`)
 			fs.writeFile(
 				`{sandbox}/z-nile/projects.toml`,
-				'retired = []\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
+				'retired = []\n\n[[project]]\nname = "z-nile"\nroot = "z-nile/.tracker"\n'
 			)
-			fs.writeDir(`{sandbox}/.trackers/z-nile/issues/done/f0010`)
 			fs.writeFile(
-				`{sandbox}/.trackers/z-nile/issues/done/f0010/f0010.md`,
+				`{sandbox}/z-nile/.tracker/issues/done/f0010/f0010.md`,
 				issueDoc("f0010", "feature", "", "20")
 			)
 			local mNoGit = process.exec(goBin, { "metrics" }, { cwd = sandbox, env = { ZN_LIVE = "off" } })
+			fs.removeDir(sandbox)
 			t.expect(mNoGit.ok).toBe(true)
 			t.expect(has(mNoGit.stdout, "| f0010 | feature |")).toBe(true)
 			t.expect(has(mNoGit.stdout, "no readable git history here:")).toBe(true)
