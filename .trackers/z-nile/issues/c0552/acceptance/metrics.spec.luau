@@ -136,21 +136,12 @@ return t.spec("c0552 AC3: Go metrics command", function(it)
 				"- design-review-001 F1 (erred z-design): z-design/sample\n"
 			)
 			fs.writeFile(`{repo}/.trackers/z-nile/issues/done/f0010/approval.md`, table.concat({
-				"# Approval: f0010",
-				"",
-				"| when | who | hash | design | acceptance | check | guesses |",
-				"|---|---|---|---|---|---|---|",
-				"| 2026-10-05 09:00 | Ann | "
-					.. string.rep("a", 64)
-					.. " | "
-					.. string.rep("b", 64)
-					.. " | "
-					.. string.rep("c", 64)
-					.. " | "
-					.. string.rep("d", 64)
-					.. " | "
-					.. string.rep("e", 64)
-					.. " |",
+				"# approval",
+				"when\twho\thash\tparts",
+				`2026-10-05T09:00:00Z\tAnn\t{string.rep("a", 64)}\tdesign={string.rep("b", 64)};check.sh={string.rep(
+					"c",
+					64
+				)}`,
 			}, "\n") .. "\n")
 			fs.writeDir(`{repo}/.trackers/z-nile/rafts/done/R0010`)
 			fs.writeFile(
