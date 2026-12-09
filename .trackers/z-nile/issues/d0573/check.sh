@@ -9,6 +9,8 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: c0520/frontmatter-store.spec.luau uses concatenated path with zero legacy-pattern matches and preserves unaffected lines under whole-file pin checks" lune run tests/run -- "$A/legacy-literal.spec.luau"
+check "AC2: c0044/guard.spec.luau passes with zero legacy filename matches" lune run tests/run -- tests/acceptance/c0044/guard.spec.luau
+check "AC3: c0520/frontmatter-store.spec.luau passes with runtime legacy document error check intact" lune run tests/run -- tests/acceptance/c0520/frontmatter-store.spec.luau
 
 finish
