@@ -1,0 +1,297 @@
+package model
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
+	"znile/internal/store"
+)
+
+// GuardExtra carries optional commit/review context for the lifecycle model guard.
+type GuardExtra struct {
+	Review string
+	Flag   string
+	Raft   string
+	Phase  string
+}
+
+// GuardFacts holds the resolved environment, transcript, and model facts judged by CheckGuard.
+type GuardFacts struct {
+	Command     string
+	ID          string
+	Raft        string
+	CLI         string
+	Clash       string
+	Dispatched  bool
+	Session     string
+	SessionWhy  string
+	Expected    string
+	ExpectedWhy string
+	Also        string
+	Phase       string
+	Review      string
+	Recorded    string
+	Flag        string
+	HandOff     string
+	Blocked     string
+	Worktree    string
+}
+
+var (
+	guardActivities = map[string]string{
+		"status-preparing":      "design",
+		"status-prepared":       "design",
+		"status-raft-preparing": "raft",
+		"status-raft-prepared":  "raft",
+		"commit-build":          "code",
+		"commit-deliver":        "code",
+		"commit-final-review":   "final-review",
+		"commit-code-review":    "final-answer",
+		"finish":                "code",
+	}
+	guardLabels = map[string]string{
+		"status-preparing":      "status preparing",
+		"status-prepared":       "status prepared",
+		"status-raft-preparing": "status preparing",
+		"status-raft-prepared":  "status prepared",
+		"commit-build":          "commit",
+		"commit-deliver":        "commit",
+		"commit-final-review":   "commit",
+		"commit-code-review":    "commit",
+		"finish":                "finish",
+	}
+)
+
+// CheckGuard evaluates the pure lifecycle model guard rules (modelguard.luau), returning "" when allowed or a refusal.
+func CheckGuard(f GuardFacts) string {
+	if f.Dispatched {
+		return ""
+	}
+	label := guardLabels[f.Command]
+	if label == "" {
+		label = f.Command
+	}
+	if f.CLI == "" {
+		if f.Clash != "" {
+			return fmt.Sprintf("%s: %s", label, f.Clash)
+		}
+		return ""
+	}
+	if f.CLI != "agy" {
+		return ""
+	}
+	activity, ok := guardActivities[f.Command]
+	if !ok {
+		return fmt.Sprintf("%s is not a guarded command", f.Command)
+	}
+	isReview := f.Command == "commit-final-review"
+	if isReview && f.Phase != "code-review" {
+		revName := f.Review
+		if revName == "" {
+			revName = "final-review-NNN"
+		}
+		if f.Recorded == "" {
+			line, _ := DispatchLine("final-review", f.ID, f.Raft)
+			return fmt.Sprintf("%s: a final review's file (%s.md) is committed with --phase code-review, and no dispatched review recorded it: remove the file, then run %s, and commit the review with the line it prints", label, revName, line)
+		}
+		return fmt.Sprintf("%s: a final review's file (%s.md) is committed with --phase code-review --model %s, the model the dispatcher recorded for it", label, revName, f.Recorded)
+	}
+	if f.Expected == "" {
+		why := f.ExpectedWhy
+		if why == "" {
+			why = fmt.Sprintf("agy cannot deliver %s", activity)
+		}
+		return fmt.Sprintf("%s: %s", label, why)
+	}
+	if f.Session == "" {
+		why := f.SessionWhy
+		if why == "" {
+			why = "this agy session's model cannot be read"
+		}
+		return fmt.Sprintf("%s: %s; the command records %s for %s, which runs on %s", label, why, activity, f.ID, f.Expected)
+	}
+	if f.Session == f.Expected || (f.Also != "" && f.Session == f.Also) {
+		return ""
+	}
+	if isReview && f.Recorded != "" && f.Flag == f.Recorded {
+		return ""
+	}
+	line, _ := DispatchLine(activity, f.ID, f.Raft)
+	needs := f.Expected
+	if f.Also != "" && f.Also != f.Expected {
+		needs = fmt.Sprintf("%s (the layer's) or %s (the raft's)", f.Expected, f.Also)
+	}
+	head := fmt.Sprintf("%s: this agy session runs %s, and %s for %s runs on %s", label, f.Session, activity, f.ID, needs)
+	switch f.Command {
+	case "status-preparing", "status-raft-preparing":
+		return fmt.Sprintf("%s: nothing is claimed; run %s, which claims it and does the %s on %s", head, line, activity, f.Expected)
+	case "status-prepared", "status-raft-prepared":
+		if f.Blocked != "" {
+			return fmt.Sprintf("%s: %s", head, f.Blocked)
+		}
+		target := Target(activity, f.ID, f.Raft)
+		wt := f.Worktree
+		if wt == "" {
+			wt = "its worktree"
+		}
+		return fmt.Sprintf("%s: %srun %s: the step works in %s and starts from what it holds; if another worker claims %s in between, the step stops at its claim and the work stays on that branch", head, f.HandOff, line, wt, target)
+	}
+	if isReview {
+		if f.Recorded != "" {
+			return fmt.Sprintf("%s: the dispatcher recorded %s on %s: commit it with --model %s", head, f.Review, f.Recorded, f.Recorded)
+		}
+		return fmt.Sprintf("%s: no dispatched review recorded %s: remove the file, then run %s, and commit the review with the line it prints", head, f.Review, line)
+	}
+	return fmt.Sprintf("%s: nothing is committed; run %s: the step works in this same worktree and starts from the changes there", head, line)
+}
+
+func recordedModelInBuffer(lines []BufferLine, raft, stem string) string {
+	found := ""
+	for _, l := range lines {
+		named := l.Subject == stem || strings.HasPrefix(l.Subject, stem+" ")
+		if l.Kind == "row" && l.Phase == "code-review" && l.ID == raft && named {
+			found = l.Model
+		}
+	}
+	return found
+}
+
+func handOffFirstWithName(ctx context.Context, dir string, env []string, tracker *store.Tracker, activity string, item *store.Item, raft string) (first, blocked, name string, err error) {
+	step, ok := guardutil.DispatchSteps[guardutil.WriterOf(activity)]
+	giveBack := GiveBack(activity, item.ID, raft)
+	if !ok || giveBack == "" {
+		return "", "", "", nil
+	}
+	targetID := Target(activity, item.ID, raft)
+	target, err := tracker.Get(targetID)
+	if err != nil {
+		return "", "", "", err
+	}
+	name = "raft-" + strings.ToLower(targetID)
+	if step.Step == "z-design" {
+		name = "prep-" + target.Slug
+	}
+	first, blocked, err = handOffFirst(ctx, dir, env, tracker, activity, item, raft)
+	return first, blocked, name, err
+}
+
+// Guard runs the lifecycle model guard for command on id (returning "" when allowed, or a refusal message).
+func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *GuardExtra) (string, error) {
+	env = env.Normalized()
+	envMap := guardutil.EnvMap(env.Environ)
+	if envMap["ZN_DISPATCH"] != "" {
+		return "", nil
+	}
+	cliName, clash := guardutil.CLIOf("", envMap)
+	agyClash := ""
+	if cliName == "" && clash != "" && envMap["ANTIGRAVITY_CONVERSATION_ID"] != "" {
+		agyClash = clash
+	}
+	if cliName != "agy" && agyClash == "" {
+		return "", nil
+	}
+	facts := GuardFacts{
+		Command:    command,
+		ID:         id,
+		CLI:        cliName,
+		Clash:      agyClash,
+		Dispatched: false,
+	}
+	if cliName == "agy" {
+		activity, ok := guardActivities[command]
+		if !ok {
+			return fmt.Sprintf("%s: the model guard cannot judge this agy session: %s is not a guarded command", command, command), nil
+		}
+		guardFail := func(err error) (string, error) {
+			return fmt.Sprintf("%s: the model guard cannot judge this agy session: %s", command, err.Error()), nil
+		}
+		if _, _, code, err := cli.GitRun(ctx, env.RepoRoot, env.Environ, "rev-parse", "--verify", "-q", "origin/main"); err != nil || code != 0 {
+			return guardFail(fmt.Errorf("cannot read .models.toml from origin/main: fetch, or check the remote"))
+		}
+		tracker, err := store.OpenTracker(env.RepoRoot)
+		if err != nil {
+			return guardFail(err)
+		}
+		item, err := tracker.Get(id)
+		if err != nil {
+			return guardFail(err)
+		}
+		layers, err := layersAtOrigin(ctx, env.RepoRoot, env.Environ, item.Dir)
+		if err != nil {
+			return guardFail(err)
+		}
+		if extra != nil && extra.Raft != "" {
+			facts.Raft = extra.Raft
+		} else {
+			facts.Raft = raftOf(env.RepoRoot, item)
+		}
+		session, sessionWhy, err := SessionModel(envMap, layers, "agy")
+		if err != nil {
+			return guardFail(err)
+		}
+		if session == "" && sessionWhy == "" {
+			session, sessionWhy = guardutil.AgyModel(envMap)
+		}
+		facts.Session = session
+		facts.SessionWhy = sessionWhy
+
+		level, err := query.ItemRiskLevel(env.RepoRoot, tracker, item)
+		if err != nil {
+			return guardFail(err)
+		}
+		authors, _ := authorsOf(env.RepoRoot, tracker, item, activity)
+		spec, why, err := guardutil.ResolveReview(layers, "agy", activity, level, authors, "")
+		if err != nil {
+			return guardFail(err)
+		}
+		if spec != nil {
+			facts.Expected = spec.Model
+		}
+		facts.ExpectedWhy = why
+		if extra != nil {
+			facts.Phase = extra.Phase
+			facts.Review = extra.Review
+			facts.Flag = extra.Flag
+		}
+		if command == "status-prepared" || command == "status-raft-prepared" {
+			first, blocked, wtName, herr := handOffFirstWithName(ctx, env.RepoRoot, env.Environ, tracker, activity, item, facts.Raft)
+			if herr != nil {
+				return guardFail(herr)
+			}
+			facts.HandOff = first
+			facts.Blocked = blocked
+			facts.Worktree = wtName
+		}
+		if facts.Raft != "" && facts.Raft != id && item.Kind == store.KindIssue && command != "commit-final-review" {
+			raftItem, rerr := tracker.Get(facts.Raft)
+			if rerr != nil {
+				return guardFail(rerr)
+			}
+			raftLevel, lerr := query.ItemRiskLevel(env.RepoRoot, tracker, raftItem)
+			if lerr != nil {
+				return guardFail(lerr)
+			}
+			raftAuthors, _ := authorsOf(env.RepoRoot, tracker, raftItem, activity)
+			raftSpec, _, serr := guardutil.ResolveReview(layers, "agy", activity, raftLevel, raftAuthors, "")
+			if serr != nil {
+				return guardFail(serr)
+			}
+			if raftSpec != nil {
+				facts.Also = raftSpec.Model
+			}
+		}
+		if extra != nil && extra.Review != "" && facts.Raft != "" {
+			bufPath := filepath.Join(env.RepoRoot, ".cache", "measure.tsv")
+			if raw, rerr := os.ReadFile(bufPath); rerr == nil {
+				facts.Recorded = recordedModelInBuffer(parseBufferLines(string(raw)), facts.Raft, extra.Review)
+			}
+		}
+	}
+	return CheckGuard(facts), nil
+}

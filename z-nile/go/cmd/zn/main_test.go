@@ -185,7 +185,7 @@ func TestAnythingElseGoesToTheEngineUnderTheExtractedLune(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-	if code := run([]string{"status", "--all"}, f.d); code != 0 {
+	if code := run([]string{"metrics", "--all"}, f.d); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	if len(f.execs) != 1 {
@@ -196,7 +196,7 @@ func TestAnythingElseGoesToTheEngineUnderTheExtractedLune(t *testing.T) {
 	if c.path != filepath.Join(dir, "bin", "lune") {
 		t.Fatalf("exec path %s", c.path)
 	}
-	want := []string{filepath.Join(dir, "bin", "lune"), "run", filepath.Join(dir, "z-nile", "engine", "main"), "--", "status", "--all"}
+	want := []string{filepath.Join(dir, "bin", "lune"), "run", filepath.Join(dir, "z-nile", "engine", "main"), "--", "metrics", "--all"}
 	if strings.Join(c.argv, "\x00") != strings.Join(want, "\x00") {
 		t.Fatalf("argv %q, want %q", c.argv, want)
 	}
@@ -221,7 +221,7 @@ func TestTheSecondRunDoesNotExtractAgain(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-	run([]string{"status"}, f.d)
+	run([]string{"metrics"}, f.d)
 	lune := filepath.Join(homeOf(f), "c", "zn", mustID(f), "bin", "lune")
 	first, _ := os.Stat(lune)
 	// nothing may be written beside the extracted folder on a later run: a zn that extracts again cannot succeed here
@@ -231,7 +231,7 @@ func TestTheSecondRunDoesNotExtractAgain(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Chmod(cacheDir, 0o700) })
 	f.errOut.Reset()
-	if code := run([]string{"status"}, f.d); code != 0 {
+	if code := run([]string{"metrics"}, f.d); code != 0 {
 		t.Fatalf("the second run needed to write: exit %d %s", code, f.errOut.String())
 	}
 	second, _ := os.Stat(lune)
@@ -243,7 +243,7 @@ func TestTheSecondRunDoesNotExtractAgain(t *testing.T) {
 func TestABuildWithoutAPayloadSaysSoAndExitsThree(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, false)
-	if code := run([]string{"status"}, f.d); code != 3 {
+	if code := run([]string{"metrics"}, f.d); code != 3 {
 		t.Fatalf("exit %d", code)
 	}
 	msg := f.errOut.String()
@@ -263,7 +263,7 @@ func TestAFailedExecNamesZNCache(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.err = errors.New("operation not permitted")
-	if code := run([]string{"status"}, f.d); code != 4 {
+	if code := run([]string{"metrics"}, f.d); code != 4 {
 		t.Fatalf("exit %d", code)
 	}
 	m := f.errOut.String()
@@ -319,11 +319,11 @@ func TestAMissingLuneIsPutBackBeforeTheEngineStarts(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-	run([]string{"status"}, f.d)
+	run([]string{"metrics"}, f.d)
 	lune := filepath.Join(homeOf(f), "c", "zn", mustID(f), "bin", "lune")
 	os.Remove(lune)
 	f.errOut.Reset()
-	if code := run([]string{"status"}, f.d); code != 0 {
+	if code := run([]string{"metrics"}, f.d); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	if b, err := os.ReadFile(lune); err != nil || string(b) != "#!/bin/sh\n" {
@@ -346,10 +346,10 @@ func TestATamperedLuneIsNeverExecuted(t *testing.T) {
 		atExec = append(atExec, b)
 		return nil
 	}
-	run([]string{"status"}, f.d)
+	run([]string{"metrics"}, f.d)
 	lune := filepath.Join(homeOf(f), "c", "zn", mustID(f), "bin", "lune")
 	os.WriteFile(lune, []byte("#!/bin/sh\ntouch decoy-ran\n"), 0o700)
-	if code := run([]string{"status"}, f.d); code != 0 {
+	if code := run([]string{"metrics"}, f.d); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	if len(atExec) != 2 || string(atExec[1]) != "#!/bin/sh\n" {
@@ -362,12 +362,12 @@ func TestAnUnsafeCacheIsRefusedWithAMessageNamingTheFolderAndNothingStarts(t *te
 	f := newFake(t, true)
 	base := filepath.Join(homeOf(f), "c")
 	f.d.env = append(f.d.env, "ZN_CACHE="+base)
-	run([]string{"status"}, f.d)
+	run([]string{"metrics"}, f.d)
 	cache := filepath.Join(base, "zn")
 	os.Chmod(cache, 0o777)
 	f.errOut.Reset()
 	before := len(f.execs)
-	if code := run([]string{"status"}, f.d); code != 4 {
+	if code := run([]string{"metrics"}, f.d); code != 4 {
 		t.Fatalf("exit %d", code)
 	}
 	if !strings.Contains(f.errOut.String(), cache) || !strings.Contains(f.errOut.String(), "ZN_CACHE") || len(f.execs) != before {
@@ -380,7 +380,7 @@ func TestARelativeXDGCacheHomeIsIgnoredAndWritesNothingBesideTheWorkingFolder(t 
 	work := resolved(t)
 	t.Chdir(work)
 	f.d.env = append(f.d.env, "XDG_CACHE_HOME=rel/cache")
-	if code := run([]string{"status"}, f.d); code != 0 {
+	if code := run([]string{"metrics"}, f.d); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	if _, err := os.Stat(filepath.Join(work, "rel")); err == nil {
@@ -395,7 +395,7 @@ func TestHomeUnsetIsAClearMessageAndNothingStarts(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.d.env = []string{"PATH=/usr/bin:/bin"}
-	if code := run([]string{"status"}, f.d); code != 4 {
+	if code := run([]string{"metrics"}, f.d); code != 4 {
 		t.Fatalf("exit %d", code)
 	}
 	m := f.errOut.String()
@@ -409,15 +409,15 @@ func TestEveryCacheRefusalExitsFour(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.d.env = append(f.d.env, "ZN_CACHE=relative")
-	if code := run([]string{"status"}, f.d); code != 4 {
+	if code := run([]string{"metrics"}, f.d); code != 4 {
 		t.Fatalf("a relative ZN_CACHE: exit %d", code)
 	}
-	if code := run([]string{"status"}, deps{embedded: f.d.embedded, exec: f.d.exec, env: []string{}, stdout: &f.out, stderr: &f.errOut}); code != 4 {
+	if code := run([]string{"metrics"}, deps{embedded: f.d.embedded, exec: f.d.exec, env: []string{}, stdout: &f.out, stderr: &f.errOut}); code != 4 {
 		t.Fatalf("no HOME: exit %d", code)
 	}
 	f2 := newFake(t, true)
 	f2.err = errors.New("operation not permitted")
-	if code := run([]string{"status"}, f2.d); code != 4 {
+	if code := run([]string{"metrics"}, f2.d); code != 4 {
 		t.Fatalf("a failed exec: exit %d", code)
 	}
 }
@@ -580,17 +580,17 @@ func TestReworkEnvGuards(t *testing.T) {
 		t.Fatalf("unexpected session output %q execs %d", f3.errOut.String(), len(f3.execs))
 	}
 
-	// Standalone --lessons and --help bypass wrapper terminal guard and reach the engine
+	// Standalone --lessons and --help bypass wrapper terminal guard and run natively in Go
 	f4 := newFake(t, true)
 	f4.d.cwd = nil
 	f4.d.stdinIsTTY = func() bool { return false }
-	if code := run([]string{"rework", "c0010", "--lessons"}, f4.d); code != 0 || len(f4.execs) != 1 {
+	if code := run([]string{"rework", "c0010", "--lessons"}, f4.d); code != 1 || len(f4.execs) != 0 || !strings.Contains(f4.errOut.String(), "--lessons is not built yet") {
 		t.Fatalf("--lessons exit %d execs %d err %q", code, len(f4.execs), f4.errOut.String())
 	}
 	f5 := newFake(t, true)
 	f5.d.cwd = nil
 	f5.d.stdinIsTTY = func() bool { return false }
-	if code := run([]string{"rework", "--help"}, f5.d); code != 0 || len(f5.execs) != 1 {
-		t.Fatalf("--help exit %d execs %d err %q", code, len(f5.execs), f5.errOut.String())
+	if code := run([]string{"rework", "--help"}, f5.d); code != 0 || len(f5.execs) != 0 || !strings.Contains(f5.out.String(), "usage: rework") {
+		t.Fatalf("--help exit %d execs %d out %q err %q", code, len(f5.execs), f5.out.String(), f5.errOut.String())
 	}
 }

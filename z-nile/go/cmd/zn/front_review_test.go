@@ -120,7 +120,7 @@ func TestOnlyWhatIsBuiltRunsInAHost(t *testing.T) {
 		f.errOut.Reset()
 		code := run(args, f.d)
 		switch args[0] {
-		case "version", "list", "audit":
+		case "version", "list", "audit", "new", "status":
 			if code != 0 || starts != 0 {
 				t.Errorf("%v: exit %d, %d starts: %s", args, code, starts, f.errOut.String())
 			}
@@ -217,13 +217,13 @@ func TestTheLockIsHeldWhileTheEngineRuns(t *testing.T) {
 	t.Parallel()
 	f, hostDir, _, _ := hostWithEngine(t)
 	held := false
-	f.d.exec = func(path string, argv, env []string) error {
+	origHook := f.d.onHostNative
+	f.d.onHostNative = func(dir string, env []string) {
+		if origHook != nil {
+			origHook(dir, env)
+		}
 		_, err := host.LockTracker(filepath.Join(hostDir, ".trackers"), 200*time.Millisecond)
 		held = err != nil && strings.Contains(err.Error(), "pid")
-		return nil
-	}
-	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
-		return 0, f.d.exec(path, argv, env)
 	}
 	if code := run([]string{"status"}, f.d); code != 0 || !held {
 		t.Errorf("exit %d, lock held during the engine: %v", code, held)

@@ -1,0 +1,675 @@
+// Package newcmd implements the tracker CLI `new` command (new issue and new raft).
+package newcmd
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/model"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/fsx"
+	"znile/internal/projects"
+	"znile/internal/publish"
+	"znile/internal/store"
+)
+
+var slugRe = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// ValidSlug reports whether slug matches the lowercase hyphenated tracker slug grammar.
+func ValidSlug(slug string) bool {
+	return slugRe.MatchString(slug)
+}
+
+func formatOutputPath(e guardutil.Env, rel string) string {
+	if e.AbsPaths || cli.EnvLookup(e.Environ, "ZN_ABSOLUTE_PATHS") == "1" {
+		base := e.RepoRoot
+		if abs, err := filepath.Abs(base); err == nil {
+			base = abs
+		}
+		return strings.TrimRight(base, "/") + "/" + rel
+	}
+	return rel
+}
+
+func localNumber(dir string, reg projects.Registry, space string, legacy func() (int, error)) (int, error) {
+	if c, ok := stateutil.LocalCounters(dir); ok {
+		return stateutil.NextFreeID(space, c, stateutil.LocalIDs(dir, reg, space)), nil
+	}
+	return legacy()
+}
+
+// Run executes `zn new ...` in env and returns the process exit code.
+func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	e := env.Normalized()
+	pos, opts := cli.ParseFlags(args, nil)
+	if err := run(ctx, e, pos, opts); err != nil {
+		return stateutil.WriteErr(e.Stderr, "new", err)
+	}
+	return 0
+}
+
+func run(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]string) error {
+	if err := cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "new", "", ""); err != nil {
+		return stateutil.CLIFail(err.Error())
+	}
+	what := ""
+	if len(pos) > 0 {
+		what = pos[0]
+	}
+	switch what {
+	case "issue":
+		return runNewIssue(ctx, e, pos, opts)
+	case "raft":
+		return runNewRaft(ctx, e, pos, opts)
+	default:
+		return stateutil.CLIFail(stateutil.UsageText)
+	}
+}
+
+func runNewIssue(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]string) error {
+	prefix := ""
+	slug := ""
+	if len(pos) > 1 {
+		prefix = pos[1]
+	}
+	if len(pos) > 2 {
+		slug = pos[2]
+	}
+	issueType, okPrefix := store.TypeForPrefix(prefix)
+	if !okPrefix || slug == "" {
+		return stateutil.CLIFail("usage: new issue <f|d|c> <slug> [--raft R0010] [--project <name>]")
+	}
+	if !ValidSlug(slug) {
+		return stateutil.CLIFailf("invalid slug: %s (lowercase words joined by hyphens)", slug)
+	}
+	pub := stateutil.Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr)
+	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
+		return err
+	}
+	if err := stateutil.RefuseInWindow(ctx, e.RepoRoot, e.Environ, "new issue", pub); err != nil {
+		return err
+	}
+
+	raftID := ""
+	if vals := opts["--raft"]; len(vals) > 0 {
+		raftID = vals[0]
+	}
+	hasProjectFlag := len(opts["--project"]) > 0
+	root := ""
+	if raftID == "" || hasProjectFlag {
+		var err error
+		root, err = stateutil.ProjectRoot(e.RepoRoot, e.Environ, opts, "new issue")
+		if err != nil {
+			return err
+		}
+	}
+
+	tracker, err := store.OpenTracker(e.RepoRoot)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	if raftID != "" {
+		raft, gerr := tracker.Get(raftID)
+		if gerr != nil {
+			return stateutil.EngineErr(gerr)
+		}
+		if hasProjectFlag && root != raft.Root {
+			return stateutil.CLIFailf("--raft %s is in %s: an emergent issue is made in its raft's project", raftID, raft.Root)
+		}
+		root = raft.Root
+		curRaft, cerr := stateutil.CurrentRaft(ctx, e.RepoRoot, e.Environ, tracker)
+		if cerr != nil {
+			return cerr
+		}
+		if curRaft == nil || curRaft.ID != raftID {
+			return stateutil.CLIFailf("--raft %s: an emergent issue is made on the raft's own branch, in its worktree (./zn worktree %s)", raftID, raftID)
+		}
+	}
+
+	state := store.StateBacklog
+	if raftID != "" {
+		state = store.StateActive
+	}
+
+	var actor, via string
+	if raftID != "" {
+		var werr error
+		actor, via, werr = stateutil.Who(ctx, e.RepoRoot, e.Environ, opts)
+		if werr != nil {
+			return werr
+		}
+	}
+
+	if state == store.StateBacklog && pub {
+		chosen := ""
+		if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
+			return err
+		}
+		build := func(snap publish.Snapshot) ([]publish.Change, error) {
+			if !slices.Contains(snap.Roots, root) {
+				return nil, fmt.Errorf("%s is not a project root in origin/main's %s", root, projects.File)
+			}
+			ids := stateutil.IDsOf(snap.Paths, store.KindIssue)
+			ids = append(ids, stateutil.LocalIDs(e.RepoRoot, tracker.Registry, "issue")...)
+			n, hasCounter, raise, rerr := stateutil.ReserveID("issue", ids, snap.Read, snap.Counter)
+			if rerr != nil {
+				return nil, rerr
+			}
+			if !hasCounter {
+				n = stateutil.NextLegacyNumber(ids)
+			}
+			chosen = store.FormatID(prefix, n)
+			vars := map[string]string{
+				"ID":       chosen,
+				"TYPE":     issueType,
+				"TITLE":    stateutil.SlugToTitle(slug),
+				"SLUG":     slug,
+				"RAFT":     "",
+				"EMERGENT": "false",
+				"DATE":     stateutil.TodayLocal(),
+			}
+			docTmpl, terr := stateutil.RenderTemplateFile(e.RepoRoot, stateutil.TemplatesDir+"/issue/doc.md", vars)
+			if terr != nil {
+				return nil, terr
+			}
+			doc, derr := stateutil.WithDescAndFixes(docTmpl, opts)
+			if derr != nil {
+				return nil, derr
+			}
+			stamp, serr := cli.CryptoStamp("new")
+			if serr != nil {
+				return nil, serr
+			}
+			doc, derr = stateutil.WithFront(doc, "idea", "unchallenged")
+			if derr != nil {
+				return nil, derr
+			}
+			doc, derr = stateutil.WithFront(doc, "status", stamp)
+			if derr != nil {
+				return nil, derr
+			}
+			checkText, cerr := stateutil.RenderTemplateFile(e.RepoRoot, stateutil.TemplatesDir+"/issue/check.sh", vars)
+			if cerr != nil {
+				return nil, cerr
+			}
+			changes := []publish.Change{
+				{
+					Path:    fmt.Sprintf("%s/issues/%s/%s.md", root, chosen, chosen),
+					Content: doc,
+				},
+				{
+					Path:    fmt.Sprintf("%s/issues/%s/check.sh", root, chosen),
+					Content: checkText,
+					Mode:    "100755",
+				},
+			}
+			if raise != nil {
+				changes = append(changes, *raise)
+			}
+			return changes, nil
+		}
+		_, perr := stateutil.PublishCommit(ctx, e, build, func() string {
+			return fmt.Sprintf("tracker: new %s %s", chosen, slug)
+		}, publish.Options{
+			Guard: stateutil.GuardOptions(nil),
+			Env:   e.Environ,
+		})
+		if perr != nil {
+			var ce stateutil.CLIFailError
+			if errors.As(perr, &ce) {
+				return perr
+			}
+			reason := perr.Error()
+			if strings.Contains(reason, "has no "+projects.File) || cli.EnvLookup(e.Environ, "ZN_FRONT_DOOR") == "1" {
+				return stateutil.CLIFailf("new: could not publish to origin/main: %s", reason)
+			}
+			return stateutil.CLIFailf("new: could not publish to origin/main: %s\n(PICKMAN_PUBLISH=0 creates it locally instead)", reason)
+		}
+		curRaft, _ := stateutil.CurrentRaft(ctx, e.RepoRoot, e.Environ, tracker)
+		if curRaft == nil {
+			if merr := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); merr != nil {
+				return merr
+			}
+		}
+		model.AutospendMark(ctx, e, chosen)
+		rel := fmt.Sprintf("%s/issues/%s/%s.md", root, chosen, chosen)
+		fmt.Fprintln(e.Stdout, formatOutputPath(e, rel))
+		return nil
+	}
+
+	var n int
+	hasReserved := false
+	if pub {
+		var rerr error
+		n, hasReserved, rerr = stateutil.ReserveIDOnOrigin(ctx, e, "issue", stateutil.LocalIDs(e.RepoRoot, tracker.Registry, "issue"))
+		if rerr != nil {
+			return rerr
+		}
+	}
+	if !hasReserved {
+		var lerr error
+		n, lerr = localNumber(e.RepoRoot, tracker.Registry, "issue", func() (int, error) {
+			return tracker.NextNumber(store.KindIssue, stateutil.OriginIDs(ctx, e.RepoRoot, e.Environ, store.KindIssue, pub))
+		})
+		if lerr != nil {
+			return stateutil.EngineErr(lerr)
+		}
+	}
+	id := store.FormatID(prefix, n)
+	dir := store.DirFor(store.KindIssue, state, id, root)
+	absDir := filepath.Join(e.RepoRoot, filepath.FromSlash(dir))
+	if err := os.MkdirAll(absDir, 0o755); err != nil {
+		return stateutil.EngineErr(err)
+	}
+	emergent := "false"
+	if state == store.StateActive {
+		emergent = "true"
+	}
+	vars := map[string]string{
+		"ID":       id,
+		"TYPE":     issueType,
+		"TITLE":    stateutil.SlugToTitle(slug),
+		"SLUG":     slug,
+		"RAFT":     raftID,
+		"EMERGENT": emergent,
+		"DATE":     stateutil.TodayLocal(),
+	}
+	docTmpl, err := stateutil.RenderTemplateFile(e.RepoRoot, stateutil.TemplatesDir+"/issue/doc.md", vars)
+	if err != nil {
+		return err
+	}
+	doc, err := stateutil.WithDescAndFixes(docTmpl, opts)
+	if err != nil {
+		return err
+	}
+	doc, err = stateutil.WithFront(doc, "idea", "unchallenged")
+	if err != nil {
+		return err
+	}
+	if err := fsx.ReplaceFile(filepath.Join(absDir, id+".md"), []byte(doc), 0o644); err != nil {
+		return stateutil.EngineErr(err)
+	}
+	checkText, err := stateutil.RenderTemplateFile(e.RepoRoot, stateutil.TemplatesDir+"/issue/check.sh", vars)
+	if err != nil {
+		return err
+	}
+	if err := fsx.ReplaceFile(filepath.Join(absDir, "check.sh"), []byte(checkText), 0o755); err != nil {
+		return stateutil.EngineErr(err)
+	}
+	if raftID != "" && actor != "" {
+		if err := stateutil.AppendAndStage(ctx, e.RepoRoot, e.Environ, dir, id, "rafted", actor, stateutil.RaftDetail(raftID, via)); err != nil {
+			return err
+		}
+	}
+	model.AutospendMark(ctx, e, id)
+	rel := fmt.Sprintf("%s/%s.md", dir, id)
+	fmt.Fprintln(e.Stdout, formatOutputPath(e, rel))
+	return nil
+}
+
+func runNewRaft(ctx context.Context, e guardutil.Env, pos []string, opts map[string][]string) error {
+	rtype := ""
+	slug := ""
+	if len(pos) > 1 {
+		rtype = pos[1]
+	}
+	if len(pos) > 2 {
+		slug = pos[2]
+	}
+	if _, okType := store.PrefixForType(rtype); !okType || slug == "" {
+		return stateutil.CLIFail("usage: new raft <feature|defect|chore> <slug> <issue>... [--single] [--project <name>]")
+	}
+	wanted, err := stateutil.ProjectRoot(e.RepoRoot, e.Environ, opts, "new raft")
+	if err != nil {
+		return err
+	}
+	pub := stateutil.Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr)
+	if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
+		return err
+	}
+	if err := stateutil.RefuseInWindow(ctx, e.RepoRoot, e.Environ, "new raft", pub); err != nil {
+		return err
+	}
+	if !ValidSlug(slug) {
+		return stateutil.CLIFailf("invalid slug: %s (lowercase words joined by hyphens)", slug)
+	}
+	actor, via, err := stateutil.Who(ctx, e.RepoRoot, e.Environ, opts)
+	if err != nil {
+		return err
+	}
+	tracker, err := store.OpenTracker(e.RepoRoot)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	for i := 3; i < len(pos); i++ {
+		member, ferr := tracker.Find(pos[i])
+		if ferr != nil {
+			return stateutil.EngineErr(ferr)
+		}
+		if member != nil {
+			if cerr := stateutil.CheckRecord(e.RepoRoot, member.Dir); cerr != nil {
+				return cerr
+			}
+		}
+	}
+
+	singleStr := "false"
+	if len(opts["--single"]) > 0 {
+		singleStr = "true"
+	}
+
+	if pub {
+		porcelain, stderr, code, gerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "status", "--porcelain")
+		if gerr != nil || code != 0 {
+			return stateutil.EngineErr(fmt.Errorf("git status --porcelain: %s", strings.TrimSpace(stderr)))
+		}
+		if strings.TrimSpace(porcelain) != "" {
+			return stateutil.CLIFail("working tree is not clean: commit or stash first (new raft merges origin/main right after it claims)")
+		}
+		ids := make([]string, 0)
+		for i := 3; i < len(pos); i++ {
+			ids = append(ids, pos[i])
+		}
+		if len(ids) == 0 {
+			return stateutil.CLIFail("a raft needs at least one issue")
+		}
+		claim, serr := stateutil.FreshStamp(ctx, e.RepoRoot, e.Environ, "preparing")
+		if serr != nil {
+			return serr
+		}
+		if err := stateutil.RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
+			return err
+		}
+		chosen := ""
+		root := ""
+		build := func(snap publish.Snapshot) ([]publish.Change, error) {
+			root = ""
+			for _, id := range ids {
+				p := stateutil.DocPath(snap.Paths, id)
+				if p != "" {
+					_, _, at, ok := publish.ItemPath(p)
+					if ok && at != "" {
+						if root != "" && at != root {
+							return nil, fmt.Errorf("a raft holds issues of one project: %s is in %s, not %s", id, at, root)
+						}
+						if at != wanted {
+							return nil, fmt.Errorf("the raft is made in %s: %s is in %s", wanted, id, at)
+						}
+						root = at
+					}
+				}
+			}
+			if root != "" && !slices.Contains(snap.Roots, root) {
+				return nil, fmt.Errorf("%s is not a project root in origin/main's %s", root, projects.File)
+			}
+			known := stateutil.IDsOf(snap.Paths, store.KindRaft)
+			localRafts, lerr := tracker.All(store.KindRaft)
+			if lerr != nil {
+				return nil, lerr
+			}
+			for _, r := range localRafts {
+				known = append(known, r.ID)
+			}
+			n, hasCounter, raise, rerr := stateutil.ReserveID("raft", known, snap.Read, snap.Counter)
+			if rerr != nil {
+				return nil, rerr
+			}
+			if !hasCounter {
+				n = stateutil.NextLegacyNumber(known)
+			}
+			chosen = store.FormatID("R", n)
+			changes := make([]publish.Change, 0)
+			kinds := make(map[string]bool)
+			solo := ""
+			tribLines := make([]string, 0, len(ids))
+			for _, id := range ids {
+				p := stateutil.DocPath(snap.Paths, id)
+				if p == "" {
+					return nil, fmt.Errorf("%s is not on origin/main", id)
+				}
+				text, exists, rerr := snap.Read(p)
+				if rerr != nil || !exists {
+					return nil, fmt.Errorf("%s is not on origin/main", id)
+				}
+				fm := cli.LenientFront(text)
+				tribLines = append(tribLines, fm["tributary"])
+				if owner := fm["raft"]; owner != "" {
+					return nil, fmt.Errorf("%s already belongs to %s", id, owner)
+				}
+				where := stateutil.StateOfPath(p)
+				st := cli.EffectiveStatus(fm, string(where))
+				if where != store.StateBacklog {
+					return nil, fmt.Errorf("%s is %s on origin/main: a raft takes backlog issues only", id, st)
+				}
+				if st == "prepared" && fm["design"] != "ready" {
+					return nil, fmt.Errorf("%s is prepared on origin/main without design: ready", id)
+				}
+				if st != "new" && st != "prepared" {
+					return nil, fmt.Errorf("%s is %s on origin/main, not new or prepared", id, st)
+				}
+				kinds[st] = true
+				if fm["solo"] == "true" {
+					solo = id
+				}
+				tName, _ := store.TypeForPrefix(id[:1])
+				if tName != rtype {
+					return nil, fmt.Errorf("%s is a %s; a %s raft cannot contain it", id, tName, rtype)
+				}
+				if st == "new" {
+					updated, werr := stateutil.WithFront(text, "status", claim)
+					if werr != nil {
+						return nil, werr
+					}
+					changes = append(changes, publish.Change{Path: p, Content: updated})
+				}
+			}
+			if kinds["new"] && kinds["prepared"] {
+				return nil, fmt.Errorf("a raft is made of new issues (claimed with it) or of prepared ones (z-raft), not both")
+			}
+			if solo != "" && len(ids) > 1 {
+				return nil, fmt.Errorf("%s is solo: true (a recorded user decision): it is rafted alone", solo)
+			}
+			projName, perr := stateutil.ProjectNameOf(e.RepoRoot, root)
+			if perr != nil {
+				return nil, perr
+			}
+			vars := map[string]string{
+				"ID":      chosen,
+				"TYPE":    rtype,
+				"TITLE":   stateutil.SlugToTitle(slug),
+				"SLUG":    slug,
+				"SINGLE":  singleStr,
+				"ISSUES":  strings.Join(ids, ", "),
+				"DATE":    stateutil.TodayLocal(),
+				"PROJECT": projName,
+			}
+			raftText, terr := stateutil.RenderTemplateFile(e.RepoRoot, stateutil.TemplatesDir+"/raft/doc.md", vars)
+			if terr != nil {
+				return nil, terr
+			}
+			raftText, terr = stateutil.WithFront(raftText, "status", claim)
+			if terr != nil {
+				return nil, terr
+			}
+			if common := stateutil.TributaryCommon(tribLines); common != "" {
+				raftText, terr = stateutil.WithFront(raftText, "tributary", common)
+				if terr != nil {
+					return nil, terr
+				}
+			}
+			checkText, cerr := stateutil.RenderTemplateFile(e.RepoRoot, stateutil.TemplatesDir+"/raft/check.sh", vars)
+			if cerr != nil {
+				return nil, cerr
+			}
+			changes = append(changes,
+				publish.Change{Path: fmt.Sprintf("%s/rafts/%s/%s.md", root, chosen, chosen), Content: raftText},
+				publish.Change{Path: fmt.Sprintf("%s/rafts/%s/check.sh", root, chosen), Content: checkText, Mode: "100755"},
+			)
+			if raise != nil {
+				changes = append(changes, *raise)
+			}
+			return changes, nil
+		}
+		_, perr := stateutil.PublishCommit(ctx, e, build, func() string {
+			return fmt.Sprintf("tracker: new raft %s %s", chosen, slug)
+		}, publish.Options{
+			Guard: stateutil.GuardOptions(nil),
+			Env:   e.Environ,
+		})
+		if perr != nil {
+			return stateutil.CLIFailf("new raft: %s", perr.Error())
+		}
+		if err := stateutil.RememberClaim(e.RepoRoot, e.Environ, chosen, claim); err != nil {
+			return err
+		}
+		if err := stateutil.MergeOrigin(ctx, e.RepoRoot, e.Environ); err != nil {
+			return err
+		}
+		grouped := make([]string, 0)
+		for _, id := range ids {
+			item, gerr := tracker.Get(id)
+			if gerr != nil {
+				return stateutil.EngineErr(gerr)
+			}
+			if serr := tracker.SetFront(item.Doc, "raft", chosen); serr != nil {
+				return stateutil.EngineErr(serr)
+			}
+			if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", item.Doc); aerr != nil || code != 0 {
+				return stateutil.EngineErr(fmt.Errorf("git add %s: %s", item.Doc, strings.TrimSpace(stderr)))
+			}
+			if aerr := stateutil.AppendAndStage(ctx, e.RepoRoot, e.Environ, item.Dir, id, "rafted", actor, stateutil.RaftDetail(chosen, via)); aerr != nil {
+				return aerr
+			}
+			rawDoc, rerr := os.ReadFile(filepath.Join(e.RepoRoot, filepath.FromSlash(item.Doc)))
+			if rerr != nil {
+				return stateutil.EngineErr(rerr)
+			}
+			if cli.EffectiveStatus(cli.LenientFront(string(rawDoc)), string(item.State)) == "prepared" {
+				grouped = append(grouped, id)
+			}
+		}
+		if len(grouped) > 0 {
+			raftItem, gerr := tracker.Get(chosen)
+			if gerr != nil {
+				return stateutil.EngineErr(gerr)
+			}
+			if rerr := stateutil.RecordGrouped(ctx, e.RepoRoot, e.Environ, tracker, raftItem.Doc, grouped, false); rerr != nil {
+				return rerr
+			}
+			if _, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "add", raftItem.Doc); aerr != nil || code != 0 {
+				return stateutil.EngineErr(fmt.Errorf("git add %s: %s", raftItem.Doc, strings.TrimSpace(stderr)))
+			}
+		}
+		if _, stderr, code, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", fmt.Sprintf("tracker: %s members", chosen)); cerr != nil || code != 0 {
+			return stateutil.EngineErr(fmt.Errorf("git commit: %s", strings.TrimSpace(stderr)))
+		}
+		model.AutospendMark(ctx, e, chosen)
+		fmt.Fprintf(e.Stdout, "%s/rafts/%s/%s.md\n", root, chosen, chosen)
+		return nil
+	}
+
+	members := make([]store.Item, 0)
+	for i := 3; i < len(pos); i++ {
+		issue, gerr := tracker.Get(pos[i])
+		if gerr != nil {
+			return stateutil.EngineErr(gerr)
+		}
+		itType, terr := tracker.TypeOf(*issue)
+		if terr != nil {
+			return stateutil.EngineErr(terr)
+		}
+		if itType != rtype {
+			return stateutil.CLIFailf("%s is a %s; a %s raft cannot contain it", issue.ID, itType, rtype)
+		}
+		fm, ferr := tracker.ReadFront(issue.Doc)
+		if ferr != nil {
+			return stateutil.EngineErr(ferr)
+		}
+		if cur, _ := fm.Get("raft"); cur != "" {
+			return stateutil.CLIFailf("%s already belongs to %s", issue.ID, cur)
+		}
+		members = append(members, *issue)
+	}
+	if len(members) == 0 {
+		return stateutil.CLIFail("a raft needs at least one issue")
+	}
+	root := members[0].Root
+	for _, m := range members {
+		if m.Root != root {
+			return stateutil.CLIFailf("a raft holds issues of one project: %s is in %s, not %s", m.ID, m.Root, root)
+		}
+	}
+	if root != wanted {
+		return stateutil.CLIFailf("the raft is made in %s: %s is in %s", wanted, members[0].ID, root)
+	}
+	n, err := localNumber(e.RepoRoot, tracker.Registry, "raft", func() (int, error) {
+		return tracker.NextNumber(store.KindRaft, stateutil.OriginIDs(ctx, e.RepoRoot, e.Environ, store.KindRaft, pub))
+	})
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	id := store.FormatID("R", n)
+	dir := store.DirFor(store.KindRaft, store.StateBacklog, id, root)
+	absDir := filepath.Join(e.RepoRoot, filepath.FromSlash(dir))
+	if err := os.MkdirAll(absDir, 0o755); err != nil {
+		return stateutil.EngineErr(err)
+	}
+	ids := make([]string, 0, len(members))
+	tribLines := make([]string, 0, len(members))
+	for _, m := range members {
+		ids = append(ids, m.ID)
+		if serr := tracker.SetFront(m.Doc, "raft", id); serr != nil {
+			return stateutil.EngineErr(serr)
+		}
+		if aerr := stateutil.AppendAndStage(ctx, e.RepoRoot, e.Environ, m.Dir, m.ID, "rafted", actor, stateutil.RaftDetail(id, via)); aerr != nil {
+			return aerr
+		}
+		fm, _ := tracker.ReadFront(m.Doc)
+		trib, _ := fm.Get("tributary")
+		tribLines = append(tribLines, trib)
+	}
+	projName, err := stateutil.ProjectNameOf(e.RepoRoot, root)
+	if err != nil {
+		return err
+	}
+	vars := map[string]string{
+		"ID":      id,
+		"TYPE":    rtype,
+		"TITLE":   stateutil.SlugToTitle(slug),
+		"SLUG":    slug,
+		"SINGLE":  singleStr,
+		"ISSUES":  strings.Join(ids, ", "),
+		"DATE":    stateutil.TodayLocal(),
+		"PROJECT": projName,
+	}
+	localText, err := stateutil.RenderTemplateFile(e.RepoRoot, stateutil.TemplatesDir+"/raft/doc.md", vars)
+	if err != nil {
+		return err
+	}
+	if common := stateutil.TributaryCommon(tribLines); common != "" {
+		localText, err = stateutil.WithFront(localText, "tributary", common)
+		if err != nil {
+			return err
+		}
+	}
+	if err := fsx.ReplaceFile(filepath.Join(absDir, id+".md"), []byte(localText), 0o644); err != nil {
+		return stateutil.EngineErr(err)
+	}
+	checkText, err := stateutil.RenderTemplateFile(e.RepoRoot, stateutil.TemplatesDir+"/raft/check.sh", vars)
+	if err != nil {
+		return err
+	}
+	if err := fsx.ReplaceFile(filepath.Join(absDir, "check.sh"), []byte(checkText), 0o755); err != nil {
+		return stateutil.EngineErr(err)
+	}
+	fmt.Fprintf(e.Stdout, "%s/%s.md\n", dir, id)
+	return nil
+}

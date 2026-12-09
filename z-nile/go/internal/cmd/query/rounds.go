@@ -62,24 +62,33 @@ type RoundStep struct {
 	AtMaximum int
 }
 
+// GuessedBullet records one unruled Guessed line parsed under "## Open to the human".
+type GuessedBullet struct {
+	ID    string
+	Issue string
+	Guess string
+}
+
 var (
-	ruledRe        = regexp.MustCompile(`Ruled \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\):`)
-	guessedRe      = regexp.MustCompile(`Guessed \(agent, [0-9]{4}-[0-9]{2}-[0-9]{2}\):[ \t]*(.*)$`)
-	qualBulletRe   = regexp.MustCompile(`^- ([a-z-]+-[0-9]{3}) ([A-Z]+[0-9]+):`)
-	plainFRe       = regexp.MustCompile(`^- (F[0-9]+):`)
-	plainJCRe      = regexp.MustCompile(`^- (JC[0-9]+):`)
-	fidOnlyRe      = regexp.MustCompile(`^F[0-9]+$`)
-	jcidOnlyRe     = regexp.MustCompile(`^JC[0-9]+$`)
-	stemNumRe      = regexp.MustCompile(`-([0-9]{3})$`)
-	findingLineRe  = regexp.MustCompile(`\n###[ \t]+(F[0-9]+)([^\n]*)`)
-	severityTagRe  = regexp.MustCompile(`^[ \t]*\[([A-Za-z]+)\]`)
-	judgedFailRe   = regexp.MustCompile(`\n- JC([0-9]+):[ \t]*fail`)
-	verdictLineRe  = regexp.MustCompile(`\n[Vv]erdict:[ \t]*([A-Za-z]+)`)
-	conseqRe       = regexp.MustCompile(`consequences:[ \t]*\S`)
-	deferStartRe   = regexp.MustCompile(`^deferred[ \t]`)
-	deferTargetRe  = regexp.MustCompile(`^deferred[ \t]+([fdc][0-9]{4}):[ \t]*\S`)
-	threeDigitMdRe = regexp.MustCompile(`^([0-9]{3})\.md$`)
-	anyDigitMdRe   = regexp.MustCompile(`^[0-9]+\.md$`)
+	ruledRe          = regexp.MustCompile(`Ruled \(user, [0-9]{4}-[0-9]{2}-[0-9]{2}\):`)
+	guessedRe        = regexp.MustCompile(`Guessed \(agent, [0-9]{4}-[0-9]{2}-[0-9]{2}\):[ \t]*(.*)$`)
+	openIssueGuessRe = regexp.MustCompile(`^([fdc][0-9]{4}) (G[0-9]+)$`)
+	openOnlyGuessRe  = regexp.MustCompile(`^(G[0-9]+)$`)
+	qualBulletRe     = regexp.MustCompile(`^- ([a-z-]+-[0-9]{3}) ([A-Z]+[0-9]+):`)
+	plainFRe         = regexp.MustCompile(`^- (F[0-9]+):`)
+	plainJCRe        = regexp.MustCompile(`^- (JC[0-9]+):`)
+	fidOnlyRe        = regexp.MustCompile(`^F[0-9]+$`)
+	jcidOnlyRe       = regexp.MustCompile(`^JC[0-9]+$`)
+	stemNumRe        = regexp.MustCompile(`-([0-9]{3})$`)
+	findingLineRe    = regexp.MustCompile(`\n###[ \t]+(F[0-9]+)([^\n]*)`)
+	severityTagRe    = regexp.MustCompile(`^[ \t]*\[([A-Za-z]+)\]`)
+	judgedFailRe     = regexp.MustCompile(`\n- JC([0-9]+):[ \t]*fail`)
+	verdictLineRe    = regexp.MustCompile(`\n[Vv]erdict:[ \t]*([A-Za-z]+)`)
+	conseqRe         = regexp.MustCompile(`consequences:[ \t]*\S`)
+	deferStartRe     = regexp.MustCompile(`^deferred[ \t]`)
+	deferTargetRe    = regexp.MustCompile(`^deferred[ \t]+([fdc][0-9]{4}):[ \t]*\S`)
+	threeDigitMdRe   = regexp.MustCompile(`^([0-9]{3})\.md$`)
+	anyDigitMdRe     = regexp.MustCompile(`^[0-9]+\.md$`)
 
 	roundLevels = []string{"easy", "normal", "risky"}
 	roundKinds  = map[string][2]string{
@@ -224,7 +233,8 @@ func openNeedsHuman(review, refute string) []string {
 	return out
 }
 
-func openPending(doc string) []string {
+// OpenPending returns bullet IDs under "## Open to the human" that have no Ruled (user, YYYY-MM-DD): line.
+func OpenPending(doc string) []string {
 	section, ok := openSectionOf(doc, "Open to the human")
 	if !ok {
 		return []string{}
@@ -252,12 +262,64 @@ func openPending(doc string) []string {
 	return pending
 }
 
-func openWaiting(doc string) []string {
+// OpenGuessed returns Guessed lines attached to unruled bullets under "## Open to the human".
+func OpenGuessed(doc string) []GuessedBullet {
+	section, ok := openSectionOf(doc, "Open to the human")
+	if !ok {
+		return nil
+	}
+	unruled := make(map[string]bool)
+	for _, id := range OpenPending(doc) {
+		unruled[id] = true
+	}
+	out := make([]GuessedBullet, 0)
+	current := ""
+	for _, line := range strings.Split(section, "\n") {
+		if id := bulletID(line); id != "" {
+			current = id
+		}
+		if current != "" && unruled[current] {
+			if m := guessedRe.FindStringSubmatch(line); m != nil {
+				said := strings.TrimSpace(m[1])
+				issue := ""
+				guess := ""
+				if im := openIssueGuessRe.FindStringSubmatch(said); im != nil {
+					issue = im[1]
+					guess = im[2]
+				} else if gm := openOnlyGuessRe.FindStringSubmatch(said); gm != nil {
+					guess = gm[1]
+				}
+				out = append(out, GuessedBullet{ID: current, Issue: issue, Guess: guess})
+			}
+		}
+	}
+	return out
+}
+
+// OpenGuessedWords returns the raw words after the colon of bullet id's Guessed line.
+func OpenGuessedWords(doc, id string) string {
+	section, _ := openSectionOf(doc, "Open to the human")
+	current := ""
+	for _, line := range strings.Split(section, "\n") {
+		if bid := bulletID(line); bid != "" {
+			current = bid
+		}
+		if current == id {
+			if m := guessedRe.FindStringSubmatch(line); m != nil {
+				return strings.TrimSpace(m[1])
+			}
+		}
+	}
+	return ""
+}
+
+// OpenWaiting returns bullet IDs under "## Open to the human" that have neither a Ruled nor a Guessed line.
+func OpenWaiting(doc string) []string {
 	section, ok := openSectionOf(doc, "Open to the human")
 	if !ok {
 		return []string{}
 	}
-	pending := openPending(doc)
+	pending := OpenPending(doc)
 	unruled := make(map[string]bool, len(pending))
 	for _, id := range pending {
 		unruled[id] = true
@@ -281,7 +343,8 @@ func openWaiting(doc string) []string {
 	return out
 }
 
-func openProblem(review, refute, doc, reviewName string) string {
+// OpenProblem returns a refusal when review/refute has a finding needing the human that is missing or waiting in doc.
+func OpenProblem(review, refute, doc, reviewName string) string {
 	need := openNeedsHuman(review, refute)
 	if len(need) == 0 {
 		return ""
@@ -289,7 +352,7 @@ func openProblem(review, refute, doc, reviewName string) string {
 	section, _ := openSectionOf(doc, "Open to the human")
 	have := bulletSet(section)
 	unruled := make(map[string]bool)
-	for _, id := range openWaiting(doc) {
+	for _, id := range OpenWaiting(doc) {
 		unruled[id] = true
 	}
 	missing := make([]string, 0)
@@ -317,7 +380,7 @@ func Unresponded(p JudgedReview) string {
 	}
 	inHuman := bulletSet(humanSection)
 	pendingSet := make(map[string]bool)
-	for _, fid := range openPending(p.Doc) {
+	for _, fid := range OpenPending(p.Doc) {
 		pendingSet[fid] = true
 	}
 
@@ -383,7 +446,7 @@ func Unanswered(p JudgedReview) string {
 		verdict = vm[1]
 	}
 	findings := ParseFindings(p.Review)
-	if gap := openProblem(p.Review, p.Refute, p.Doc, p.ReviewName); gap != "" {
+	if gap := OpenProblem(p.Review, p.Refute, p.Doc, p.ReviewName); gap != "" {
 		return fmt.Sprintf("%s %s", p.ReviewName, gap)
 	}
 	if len(findings) == 0 && len(ParseJudgedFails(p.Review)) == 0 {

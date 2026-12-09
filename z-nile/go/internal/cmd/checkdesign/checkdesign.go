@@ -696,7 +696,8 @@ func checkD(lines []string, homes []string, out *[]string) {
 	}
 }
 
-func hasEasyShortNote(doc string) bool {
+// HasEasyShortNote reports whether doc contains a "### Short note" subheading under "## Design" outside fenced code blocks.
+func HasEasyShortNote(doc string) bool {
 	inDesign := false
 	fenced := false
 	for _, line := range strings.Split(doc, "\n") {
@@ -724,7 +725,7 @@ func hasEasyShortNote(doc string) bool {
 func Problems(input Input) []string {
 	out := make([]string, 0)
 	sec := extractSections(input.Doc)
-	easyNote := frontField(input.Doc, "risk") == "easy" && hasEasyShortNote(input.Doc)
+	easyNote := frontField(input.Doc, "risk") == "easy" && HasEasyShortNote(input.Doc)
 
 	acLines := sec.checked
 	if acLines == nil {
@@ -779,6 +780,106 @@ func listTreePaths(dir string) []string {
 	return out
 }
 
+type sharedContext struct {
+	tracker   *store.Tracker
+	homes     []string
+	basePaths []string
+	pending   []string
+}
+
+func loadShared(ctx context.Context, dir string, env []string, tracker *store.Tracker) (*sharedContext, string, error) {
+	reg := tracker.Registry
+	homes := make([]string, 0, len(reg.Projects))
+	for _, p := range reg.Projects {
+		homes = append(homes, p.Home)
+	}
+	accRoots := reg.AcceptanceRoots()
+	lsOut, lsErr, lsCode, gerr := cli.GitRun(ctx, dir, env, "ls-tree", "-r", "--name-only", "origin/main")
+	if gerr != nil || lsCode != 0 {
+		msg := strings.TrimSpace(lsErr)
+		if msg == "" {
+			msg = "git ls-tree origin/main failed"
+		}
+		return nil, msg, fmt.Errorf("%s", msg)
+	}
+	basePaths := make([]string, 0)
+	for _, line := range strings.Split(lsOut, "\n") {
+		if line == "" {
+			continue
+		}
+		for _, r := range accRoots {
+			if strings.HasPrefix(line, r+"/") {
+				basePaths = append(basePaths, line)
+				break
+			}
+		}
+	}
+	pending := make([]string, 0)
+	allIssues, err := tracker.All(store.KindIssue)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, other := range allIssues {
+		if other.State != store.StateDone {
+			accDir := filepath.Join(dir, filepath.FromSlash(other.Dir), "acceptance")
+			if guardutil.IsDir(accDir) {
+				promoted := reg.PromotedDir(other.Root, other.ID)
+				for _, rel := range listTreePaths(accDir) {
+					pending = append(pending, promoted+"/"+rel)
+				}
+			}
+		}
+	}
+	return &sharedContext{
+		tracker:   tracker,
+		homes:     homes,
+		basePaths: basePaths,
+		pending:   pending,
+	}, "", nil
+}
+
+func buildInput(dir string, sc *sharedContext, it *store.Item) Input {
+	doc := ""
+	if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(it.Doc))); rerr == nil {
+		doc = string(raw)
+	}
+	checkSh := ""
+	if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(it.Dir), "check.sh")); rerr == nil {
+		checkSh = string(raw)
+	}
+	return Input{
+		ID:         it.ID,
+		Doc:        doc,
+		CheckSh:    checkSh,
+		Acceptance: readTreeFiles(filepath.Join(dir, filepath.FromSlash(it.Dir), "acceptance")),
+		BasePaths:  sc.basePaths,
+		Pending:    sc.pending,
+		Home:       sc.tracker.Registry.HomeOf(it.Doc),
+		Homes:      sc.homes,
+	}
+}
+
+// Refusal returns "" for a raft or clean issue, or the formatted check-design refusal lines for status prepared.
+func Refusal(ctx context.Context, env guardutil.Env, item *store.Item) (string, error) {
+	env = env.Normalized()
+	if item == nil || item.Kind == store.KindRaft {
+		return "", nil
+	}
+	tracker, err := store.OpenTracker(env.RepoRoot)
+	if err != nil {
+		return "", err
+	}
+	sc, _, err := loadShared(ctx, env.RepoRoot, env.Environ, tracker)
+	if err != nil {
+		return "", err
+	}
+	probs := Problems(buildInput(env.RepoRoot, sc, item))
+	if len(probs) == 0 {
+		return "", nil
+	}
+	return strings.Join(probs, "\n") + fmt.Sprintf("\nfix them, or run ./zn check-design %s to see them again", item.ID), nil
+}
+
 // Run executes `./zn check-design <id|R-id>` and returns its exit code (0 clean, 1 problems/usage, 2 git error).
 func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Options) int {
 	dir := opts.Dir
@@ -810,74 +911,18 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 		return 1
 	}
 
-	reg := tracker.Registry
-	homes := make([]string, 0, len(reg.Projects))
-	for _, p := range reg.Projects {
-		homes = append(homes, p.Home)
-	}
-	accRoots := reg.AcceptanceRoots()
-	lsOut, lsErr, lsCode, gerr := cli.GitRun(ctx, dir, opts.Env, "ls-tree", "-r", "--name-only", "origin/main")
-	if gerr != nil || lsCode != 0 {
-		if lsErr != "" {
-			fmt.Fprint(stderr, lsErr)
-		} else {
-			fmt.Fprintln(stderr, "git ls-tree origin/main failed")
-		}
-		return 2
-	}
-	basePaths := make([]string, 0)
-	for _, line := range strings.Split(lsOut, "\n") {
-		if line == "" {
-			continue
-		}
-		for _, r := range accRoots {
-			if strings.HasPrefix(line, r+"/") {
-				basePaths = append(basePaths, line)
-				break
-			}
-		}
-	}
-	pending := make([]string, 0)
-	allIssues, err := tracker.All(store.KindIssue)
+	sc, gitMsg, err := loadShared(ctx, dir, opts.Env, tracker)
 	if err != nil {
+		if gitMsg != "" {
+			fmt.Fprintln(stderr, gitMsg)
+			return 2
+		}
 		fmt.Fprintf(stderr, "tracker check-design: %s\n", err.Error())
 		return 1
 	}
-	for _, other := range allIssues {
-		if other.State != store.StateDone {
-			accDir := filepath.Join(dir, filepath.FromSlash(other.Dir), "acceptance")
-			if guardutil.IsDir(accDir) {
-				promoted := reg.PromotedDir(other.Root, other.ID)
-				for _, rel := range listTreePaths(accDir) {
-					pending = append(pending, promoted+"/"+rel)
-				}
-			}
-		}
-	}
-
-	inputOf := func(it *store.Item) Input {
-		doc := ""
-		if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(it.Doc))); rerr == nil {
-			doc = string(raw)
-		}
-		checkSh := ""
-		if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(it.Dir), "check.sh")); rerr == nil {
-			checkSh = string(raw)
-		}
-		return Input{
-			ID:         it.ID,
-			Doc:        doc,
-			CheckSh:    checkSh,
-			Acceptance: readTreeFiles(filepath.Join(dir, filepath.FromSlash(it.Dir), "acceptance")),
-			BasePaths:  basePaths,
-			Pending:    pending,
-			Home:       reg.HomeOf(it.Doc),
-			Homes:      homes,
-		}
-	}
 
 	if item.Kind == store.KindIssue {
-		probs := Problems(inputOf(item))
+		probs := Problems(buildInput(dir, sc, item))
 		if len(probs) > 0 {
 			fmt.Fprintln(stdout, strings.Join(probs, "\n"))
 			return 1
@@ -915,7 +960,7 @@ func Run(ctx context.Context, pos []string, _ map[string][]string, opts query.Op
 	out := make([]string, 0)
 	for i := range members {
 		m := &members[i]
-		for _, p := range Problems(inputOf(m)) {
+		for _, p := range Problems(buildInput(dir, sc, m)) {
 			out = append(out, fmt.Sprintf("%s: %s", m.ID, p))
 		}
 	}

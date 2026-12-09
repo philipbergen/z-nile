@@ -402,14 +402,14 @@ func TestStatusPreparedIsRefusedInEveryForm(t *testing.T) {
 // ended with an error exits 1 even when its status was 0.
 func TestAnEngineThatNeverStartedIsNotRefreshed(t *testing.T) {
 	t.Parallel()
-	f, _, bare, _ := hostWithEngine(t)
+	f, _, bare, eng := hostWithEngine(t)
 	f.step(t, "list")
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
 		pushToTracker(t, bare, map[string]*string{"later.txt": text("x")}, nil)
 		return 0, fmt.Errorf("%w: exec format error", errNotStarted)
 	}
 	f.errOut.Reset()
-	if code := run([]string{"status"}, f.d); code != exitRefused {
+	if code := runHostLegacyEngine(t, f, eng, "status"); code != exitRefused {
 		t.Errorf("exit %d, want %d", code, exitRefused)
 	}
 	if !strings.Contains(f.errOut.String(), "noexec") || strings.Contains(f.errOut.String(), "moved the standing worktree") {
@@ -427,10 +427,12 @@ func TestATagNamedMainDoesNotStarveThePublish(t *testing.T) {
 	gitOut(t, filepath.Dir(other), "clone", "-q", bare, other)
 	gitOut(t, other, "tag", "main")
 	gitOut(t, other, "push", "-q", "origin", "refs/tags/main")
-	engine := f.d.child
-	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
+	origHook := f.d.onHostNative
+	f.d.onHostNative = func(dir string, env []string) {
+		if origHook != nil {
+			origHook(dir, env)
+		}
 		pushToTracker(t, bare, map[string]*string{"meanwhile.txt": text("x")}, nil) // after zn prepared
-		return engine(path, argv, env, out, errw)
 	}
 	f.errOut.Reset()
 	if code := run([]string{"new", "issue", "f", "contended", "--desc", "x"}, f.d); code != 0 {

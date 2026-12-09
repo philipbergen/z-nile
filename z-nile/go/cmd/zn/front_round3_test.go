@@ -70,12 +70,14 @@ func TestACommitPushedDuringTheRunIsNeverCheckedOut(t *testing.T) {
 			work := filepath.Join(hostDir, ".trackers", ".worktree", "zn")
 			hostSnap, _ := openHost(t, hostDir).Snapshot()
 			hostFiles := gitOut(t, hostDir, "status", "--porcelain", "--ignored", "--untracked-files=all")
-			engine := f.d.child
+			origHook := f.d.onHostNative
 			pushed := false
-			f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
-				pushToTracker(t, bare, c.files, c.links) // just before the engine starts
+			f.d.onHostNative = func(dir string, env []string) {
+				if origHook != nil {
+					origHook(dir, env)
+				}
+				pushToTracker(t, bare, c.files, c.links) // just before the native command runs
 				pushed = true
-				return engine(path, argv, env, out, errw)
 			}
 			f.out.Reset()
 			f.errOut.Reset()
@@ -213,7 +215,7 @@ func TestARelativeGlobalHooksPathRunsNoTrackedHook(t *testing.T) {
 // N5: the lock is zn's alone: a program the engine leaves running does not hold it once zn has returned.
 func TestTheEnginesChildrenDoNotHoldTheLock(t *testing.T) {
 	t.Parallel()
-	f, hostDir, _, _ := hostWithEngine(t)
+	f, hostDir, _, eng := hostWithEngine(t)
 	f.step(t, "list")
 	linger := func() {
 		cmd := exec.Command("/bin/sh", "-c", "/bin/sleep 4 >/dev/null 2>&1 &")
@@ -221,7 +223,7 @@ func TestTheEnginesChildrenDoNotHoldTheLock(t *testing.T) {
 	}
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { linger(); return 0, nil }
 	f.d.exec = func(path string, argv, env []string) error { linger(); return nil }
-	if code := run([]string{"status"}, f.d); code != 0 {
+	if code := runHostLegacyEngine(t, f, eng, "status"); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	l, err := host.LockTracker(filepath.Join(hostDir, ".trackers"), 300*time.Millisecond)

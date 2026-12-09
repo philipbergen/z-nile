@@ -36,6 +36,7 @@ var (
 	ledgerModelRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	filedLineRe     = regexp.MustCompile(`^dispatch: the review is .*/([^/]+)\.md$`)
 	designRevFileRe = regexp.MustCompile(`^(design-review-\d+)\.md$`)
+	designRefFileRe = regexp.MustCompile(`^(design-refute-\d+)\.md$`)
 	hostCleanRe     = regexp.MustCompile(`[^a-z0-9._-]`)
 )
 
@@ -951,16 +952,82 @@ func (a *autoSpendRunner) writeRows(top string, homes map[string]string, extra m
 	return fsx.ReplaceFile(p, []byte(bufText), 0o644)
 }
 
+func (a *autoSpendRunner) prepStats(itemDir string) (added, removed int) {
+	base := "HEAD"
+	if mbOut, _, mbCode, mbErr := cli.GitRun(a.ctx, a.dir, a.env, "merge-base", "origin/main", "HEAD"); mbErr == nil && mbCode == 0 {
+		if trimmed := strings.TrimSpace(mbOut); trimmed != "" {
+			base = trimmed
+		}
+	}
+	targets := []string{
+		itemDir + "/check.sh",
+		itemDir + "/acceptance",
+		itemDir + "/experiments",
+	}
+	diffArgs := append([]string{"diff", "--numstat", base, "--"}, targets...)
+	if out, _, code, err := cli.GitRun(a.ctx, a.dir, a.env, diffArgs...); err == nil && code == 0 {
+		for _, line := range strings.Split(out, "\n") {
+			if line == "" {
+				continue
+			}
+			parts := strings.Split(line, "\t")
+			if len(parts) < 3 {
+				continue
+			}
+			aNum, _ := strconv.Atoi(parts[0])
+			rNum, _ := strconv.Atoi(parts[1])
+			added += aNum
+			removed += rNum
+		}
+	}
+	lsArgs := append([]string{"ls-files", "--others", "--exclude-standard", "--"}, targets...)
+	if out, _, code, err := cli.GitRun(a.ctx, a.dir, a.env, lsArgs...); err == nil && code == 0 {
+		for _, p := range strings.Split(out, "\n") {
+			if p == "" {
+				continue
+			}
+			full := filepath.Join(a.dir, filepath.FromSlash(p))
+			st, statErr := os.Stat(full)
+			if statErr != nil || !st.Mode().IsRegular() {
+				continue
+			}
+			raw, readErr := os.ReadFile(full)
+			if readErr != nil || len(raw) == 0 {
+				continue
+			}
+			text := string(raw)
+			count := strings.Count(text, "\n")
+			if !strings.HasSuffix(text, "\n") {
+				count++
+			}
+			added += count
+		}
+	}
+	return added, removed
+}
+
+func (a *autoSpendRunner) readDirNames(itemDir string) []string {
+	entries, err := os.ReadDir(filepath.Join(a.dir, filepath.FromSlash(itemDir)))
+	if err != nil {
+		return nil
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
 func (a *autoSpendRunner) record(id, phase, key string) {
 	if a.mainWhy != "" {
 		a.stderr(a.mainWhy + "\n")
 		return
 	}
-	if a.envMap["ZN_DISPATCH"] != "" {
-		return
-	}
 	top := a.topDir()
 	if phase == "prep-piece" {
+		if a.envMap["ZN_DISPATCH"] != "" {
+			return
+		}
 		lines, _ := a.readBuffer(top)
 		tok, ai, modelName, _, unmeasured := a.readSpanFromMark(lines, id)
 		branch, head := a.branchAndHead(top)
@@ -988,11 +1055,158 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 		}
 		return
 	}
-	if phase != "design-review" {
-		return
-	}
 	item, err := a.tracker.Find(id)
 	if err != nil || item == nil || item.State == store.StateDone {
+		return
+	}
+	if phase == "prep" {
+		files := a.readDirNames(item.Dir)
+		filed := a.readFiledLog(id)
+		var existing []SpendRow
+		raftID := ""
+		if item.Kind == store.KindRaft {
+			raftID = id
+			if mItems, merr := a.tracker.Members(id); merr == nil {
+				for _, m := range mItems {
+					if rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(m.Dir))); rerr == nil {
+						existing = append(existing, rows...)
+					}
+				}
+			}
+		} else {
+			if rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir))); rerr == nil {
+				existing = rows
+			}
+		}
+		pendingReviews := autospendUnrowed(files, existing, filed, raftID)
+		if len(pendingReviews) > 0 {
+			a.record(id, "design-review", pendingReviews[0])
+		}
+		latestRefute := ""
+		for _, f := range files {
+			if m := designRefFileRe.FindStringSubmatch(f); m != nil {
+				if latestRefute == "" || m[1] > latestRefute {
+					latestRefute = m[1]
+				}
+			}
+		}
+		if latestRefute != "" {
+			a.record(id, "design-review", latestRefute)
+		}
+		if item.Kind == store.KindIssue {
+			rows, rerr := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir)))
+			if rerr != nil {
+				a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", rerr.Error()))
+				return
+			}
+			lines, _ := a.readBuffer(top)
+			if !autospendCovered(rows, "prep", "") {
+				added, removed := a.prepStats(item.Dir)
+				when := time.Now().UTC().Format("2006-01-02 15:04")
+				if a.envMap["ZN_DISPATCH"] != "" {
+					homes := map[string]string{id: item.Dir}
+					extra := map[string][]SpendRow{id: {{
+						When:       when,
+						Subject:    "prep lines; measure in dispatch row",
+						Added:      added,
+						Removed:    removed,
+						How:        "measured",
+						Phase:      "prep",
+						Unmeasured: "tokens,wall,cpu,ai",
+					}}}
+					if werr := a.writeRows(top, homes, extra); werr != nil {
+						a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", werr.Error()))
+					}
+				} else {
+					var pieceTokSum int64
+					var pieceAISum float64
+					sawPieceTok, sawPieceAI := false, false
+					pieceModel := ""
+					for _, l := range lines {
+						if l.Kind == "piece" && l.ID == id {
+							if l.Tokens != nil {
+								pieceTokSum += *l.Tokens
+								sawPieceTok = true
+							} else if v := parseOptInt(l.Subject); v != nil {
+								pieceTokSum += *v
+								sawPieceTok = true
+							}
+							if l.AI != nil {
+								pieceAISum += *l.AI
+								sawPieceAI = true
+							}
+							if l.Model != "" && pieceModel == "" {
+								pieceModel = l.Model
+							}
+						}
+					}
+					tailTok, tailAI, tailModel, tailNote, _ := a.readSpanFromMark(lines, id)
+					var totalTok *int64
+					if sawPieceTok || tailTok != nil {
+						v := pieceTokSum
+						if tailTok != nil {
+							v += *tailTok
+						}
+						totalTok = &v
+					}
+					var totalAI *float64
+					if sawPieceAI || tailAI != nil {
+						v := pieceAISum
+						if tailAI != nil {
+							v += *tailAI
+						}
+						totalAI = &v
+					}
+					flags := []string{"wall", "cpu"}
+					if totalTok == nil {
+						flags = append(flags, "tokens")
+					}
+					if totalAI == nil {
+						flags = append(flags, "ai")
+					}
+					subj := "prep"
+					if tailNote != "" {
+						subj = "prep " + tailNote
+					}
+					mName := tailModel
+					if mName == "" {
+						mName = pieceModel
+					}
+					homes := map[string]string{id: item.Dir}
+					extra := map[string][]SpendRow{id: {{
+						When:       when,
+						Subject:    subj,
+						Added:      added,
+						Removed:    removed,
+						How:        "measured",
+						Phase:      "prep",
+						Tokens:     totalTok,
+						Model:      mName,
+						AI:         totalAI,
+						Unmeasured: canonicalFlags(strings.Join(flags, ",")),
+					}}}
+					if werr := a.writeRows(top, homes, extra); werr != nil {
+						a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", werr.Error()))
+					}
+				}
+			}
+		}
+		after, _ := a.readBuffer(top)
+		kept := make([]BufferLine, 0, len(after))
+		for _, l := range after {
+			if !(l.ID == id && (l.Kind == "piece" || l.Kind == "mark")) {
+				kept = append(kept, l)
+			}
+		}
+		if werr := a.writeBuffer(top, kept); werr != nil {
+			a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", werr.Error()))
+		}
+		return
+	}
+	if a.envMap["ZN_DISPATCH"] != "" {
+		return
+	}
+	if phase != "design-review" {
 		return
 	}
 	stage := "design-review"
@@ -1113,4 +1327,61 @@ func (a *autoSpendRunner) record(id, phase, key string) {
 	if err := a.writeBuffer(top, autospendReplaceMark(afterLines, id, a.makeMark(top, id))); err != nil {
 		a.stderr(fmt.Sprintf("spend: not recorded (%s)\n", err.Error()))
 	}
+}
+
+func newAutoSpendRunner(ctx context.Context, env guardutil.Env) (*autoSpendRunner, error) {
+	env = env.Normalized()
+	envMap := guardutil.EnvMap(env.Environ)
+	tracker, err := store.OpenTracker(env.RepoRoot)
+	if err != nil {
+		return nil, err
+	}
+	mainWhy := ""
+	if cli.HasOrigin(ctx, env.RepoRoot, env.Environ) {
+		if inMain, merr := cli.InMainCheckout(ctx, env.RepoRoot, env.Environ); merr == nil && inMain {
+			mainWhy = "spend: not recorded (main checkout: run it in the item's worktree)"
+		}
+	}
+	return &autoSpendRunner{
+		ctx:     ctx,
+		dir:     env.RepoRoot,
+		env:     env.Environ,
+		envMap:  envMap,
+		stderr:  func(s string) { fmt.Fprint(env.Stderr, s) },
+		mainWhy: mainWhy,
+		tracker: tracker,
+	}, nil
+}
+
+// AutospendMark writes a fresh span mark for id in the checkout's measure buffer; fails soft.
+func AutospendMark(ctx context.Context, env guardutil.Env, id string) {
+	env = env.Normalized()
+	if cli.HasOrigin(ctx, env.RepoRoot, env.Environ) {
+		if inMain, merr := cli.InMainCheckout(ctx, env.RepoRoot, env.Environ); merr == nil && inMain {
+			return
+		}
+	}
+	runner := &autoSpendRunner{
+		ctx:    ctx,
+		dir:    env.RepoRoot,
+		env:    env.Environ,
+		envMap: guardutil.EnvMap(env.Environ),
+		stderr: func(s string) { fmt.Fprint(env.Stderr, s) },
+	}
+	top := runner.topDir()
+	lines, _ := runner.readBuffer(top)
+	if err := runner.writeBuffer(top, autospendReplaceMark(lines, id, runner.makeMark(top, id))); err != nil {
+		fmt.Fprintf(env.Stderr, "spend: not recorded (%s)\n", err.Error())
+	}
+}
+
+// AutospendRow writes an automatic spend row for id, phase, and key; fails soft.
+func AutospendRow(ctx context.Context, env guardutil.Env, id, phase, key string) {
+	env = env.Normalized()
+	runner, err := newAutoSpendRunner(ctx, env)
+	if err != nil {
+		fmt.Fprintf(env.Stderr, "spend: not recorded (%s)\n", err.Error())
+		return
+	}
+	runner.record(id, phase, key)
 }

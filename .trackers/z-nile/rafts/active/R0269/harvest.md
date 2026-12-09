@@ -1,0 +1,5 @@
+# harvest
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: Wave B design shorthand named `origin/main...HEAD` for `prepStats` instead of `spend.luau`'s merge-base working-tree diff plus `git ls-files --others --exclude-standard`; fixed in `autospend.go` with unit tests and killed mutant
+- final-review-001 F2 (erred zz-execute): one-off: new Wave B Go unit test helpers passed real `HOME` without `GIT_CONFIG_GLOBAL=/dev/null` and used `test@example.com` instead of `@example.invalid`; isolated all 10 Wave B test suites
+- final-review-001 F3 (erred zz-arch, upstream z-design): one-off: `stateutil/idea.go` and `guess/guess.go` copied unexported `query` `openlist`/`guesses.md` helpers because `internal/cmd/query` was omitted from `Touched modules`; exported canonical helpers from `internal/cmd/query` and delegated
+- final-review-001 F4 (erred zz-execute): one-off: left three `var _ =` lines, duplicated `lookGitInEnv`/`hasShortNoteHeading`, and omitted local `Touched modules` deviations from `Verification log`; cleaned up and documented

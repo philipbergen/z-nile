@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"znile/internal/gitx"
 )
 
 // File is the repository-relative path of the project registry.
@@ -628,13 +630,34 @@ func Load(dir string) (Registry, error) {
 	return Parse(string(data))
 }
 
-// At reads and parses z-nile/projects.toml at git revision rev inside cwd.
-func At(ctx context.Context, cwd, rev string) (Registry, error) {
+func gitCmdEnv(ctx context.Context, cwd string, env []string, args ...string) (*exec.Cmd, error) {
+	if env != nil {
+		gitPath, err := gitx.LookGitInEnv(cwd, env)
+		if err != nil {
+			return nil, err
+		}
+		cmd := exec.CommandContext(ctx, gitPath, args...)
+		if len(cmd.Args) > 0 {
+			cmd.Args[0] = "git"
+		}
+		cmd.Env = env
+		cmd.Dir = cwd
+		return cmd, nil
+	}
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = cwd
+	return cmd, nil
+}
+
+// AtEnv reads and parses z-nile/projects.toml at git revision rev inside cwd using env (when non-nil).
+func AtEnv(ctx context.Context, cwd string, env []string, rev string) (Registry, error) {
 	if rev == "" || strings.HasPrefix(rev, "-") {
 		return Registry{}, fmt.Errorf("invalid git revision %q", rev)
 	}
-	lsCmd := exec.CommandContext(ctx, "git", "ls-tree", "--name-only", rev, "--", File)
-	lsCmd.Dir = cwd
+	lsCmd, err := gitCmdEnv(ctx, cwd, env, "ls-tree", "--name-only", rev, "--", File)
+	if err != nil {
+		return Registry{}, fmt.Errorf("cannot read %s: %w", rev, err)
+	}
 	var lsOut, lsErr bytes.Buffer
 	lsCmd.Stdout = &lsOut
 	lsCmd.Stderr = &lsErr
@@ -644,8 +667,10 @@ func At(ctx context.Context, cwd, rev string) (Registry, error) {
 	if strings.TrimSpace(lsOut.String()) == "" {
 		return Registry{}, fmt.Errorf("%s has no %s", rev, File)
 	}
-	showCmd := exec.CommandContext(ctx, "git", "show", rev+":"+File)
-	showCmd.Dir = cwd
+	showCmd, err := gitCmdEnv(ctx, cwd, env, "show", rev+":"+File)
+	if err != nil {
+		return Registry{}, fmt.Errorf("cannot read %s:%s: %w", rev, File, err)
+	}
 	var showOut, showErr bytes.Buffer
 	showCmd.Stdout = &showOut
 	showCmd.Stderr = &showErr
@@ -653,4 +678,9 @@ func At(ctx context.Context, cwd, rev string) (Registry, error) {
 		return Registry{}, fmt.Errorf("cannot read %s:%s: %s (%w)", rev, File, strings.TrimSpace(showErr.String()), err)
 	}
 	return Parse(showOut.String())
+}
+
+// At reads and parses z-nile/projects.toml at git revision rev inside cwd.
+func At(ctx context.Context, cwd, rev string) (Registry, error) {
+	return AtEnv(ctx, cwd, nil, rev)
 }
