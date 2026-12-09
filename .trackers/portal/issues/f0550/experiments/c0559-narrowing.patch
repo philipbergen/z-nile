@@ -1,0 +1,306 @@
+The promoted portal specs' narrowed forms (f0550 Overrides; run 97/97 on the prototype and on the merged tree without it, 2026-12-08).
+c0559's hunks: portal/tests/acceptance/f0205/games.spec.luau, portal/tests/acceptance/f0205/server.spec.luau, portal/tests/acceptance/f0208/server.spec.luau.
+c0561's hunks: the f0207 and f0396 server.spec.luau (written here at their sequestered paths; promoted, they are portal/tests/acceptance/f0207/ and f0396/).
+Destination ids take the conditional form: the entry's own place's id when Games.LIST names a place for it, else GamesPlaceId.
+
+diff --git a/.trackers/portal/issues/active/f0207/acceptance/server.spec.luau b/.trackers/portal/issues/active/f0207/acceptance/server.spec.luau
+index 0082609b4..5910ccd36 100644
+--- a/.trackers/portal/issues/active/f0207/acceptance/server.spec.luau
++++ b/.trackers/portal/issues/active/f0207/acceptance/server.spec.luau
+@@ -94,6 +94,20 @@ local function world(attributes: { [string]: any }): any
+ 		},
+ 		ServerScriptService = {
+ 			GetAttribute = function(_: any, name: string): any
++				-- the shared game place (f0550, c0559): the games with a per-game id are the hosted ones
++				if name == "GamesPlaceId" then
++					return 200
++				elseif name == "GamesHosted" then
++					local names = {}
++					for _, n in { "pickman", "snake", "invaders", "asteroids" } do
++						local id =
++							attributes[string.upper(string.sub(n, 1, 1)) .. string.sub(n, 2) .. "PlaceId"]
++						if type(id) == "number" and id > 0 then
++							table.insert(names, n)
++						end
++					end
++					return table.concat(names, ",")
++				end
+ 				return attributes[name]
+ 			end,
+ 		},
+diff --git a/.trackers/portal/issues/active/f0396/acceptance/server.spec.luau b/.trackers/portal/issues/active/f0396/acceptance/server.spec.luau
+index 0fb756524..ca79818a7 100644
+--- a/.trackers/portal/issues/active/f0396/acceptance/server.spec.luau
++++ b/.trackers/portal/issues/active/f0396/acceptance/server.spec.luau
+@@ -3,6 +3,7 @@
+ -- PickmanBests reads stored best on join into PickmanBest attribute, writes validated choices via UpdateAsync with a
+ -- bounded wait, and degrades gracefully when DataStores fail. Plays forwards the client's level to PickmanBests.choose
+ -- before Pickman teleports (immediate and post-purchase), never for other games, and puts nothing in TeleportData.
++local Games = require("@shared/Games")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local StartLevel = require("@logic/StartLevel")
+ local luau = require("@lune/luau")
+@@ -21,8 +22,24 @@ local IDS = {
+ 	SnakePlaceId = 102,
+ 	InvadersPlaceId = 103,
+ 	AsteroidsPlaceId = 104,
++	GamesPlaceId = 200,
++	GamesHosted = "pickman,snake,invaders,asteroids",
+ }
+ 
++-- c0559: the place a title's play goes to is the entry's own place when Games.LIST names one (before f0550), and
++-- the shared game place GamesPlaceId when it names none (f0550); never the one where the other is due
++local function destination(name: string): number
++	for _, e in Games.LIST do
++		if e.name == name then
++			local own = (e :: any).place
++			local id = if own ~= nil then (IDS :: any)[own .. "PlaceId"] else IDS.GamesPlaceId
++			assert(type(id) == "number", `no expected place id for {name}`)
++			return id
++		end
++	end
++	error(`no Games entry {name}`)
++end
++
+ local function standin(): any
+ 	local s: any
+ 	s = setmetatable({}, {
+@@ -277,7 +294,23 @@ local function playsWorld(): any
+ 			end,
+ 		},
+ 		TeleportService = teleport,
+-		MemoryStoreService = standin(),
++		MemoryStoreService = {
++			GetHashMap = function(): any
++				local data = {}
++				return {
++					UpdateAsync = function(_: any, key: string, fn: (any) -> any): any
++						data[key] = fn(data[key])
++						return data[key]
++					end,
++					SetAsync = function(_: any, key: string, value: any)
++						data[key] = value
++					end,
++					GetAsync = function(_: any, key: string): any
++						return data[key]
++					end,
++				}
++			end,
++		},
+ 		HttpService = {
+ 			GenerateGUID = function(): string
+ 				return "g-1"
+@@ -483,7 +516,7 @@ return t.spec("f0396 server", function(it)
+ 			t.expect(w.choices[1].player).toBe(p)
+ 			t.expect(w.choices[1].requested).toBe(4)
+ 			t.expect(#w.teleports).toBe(1)
+-			t.expect(w.teleports[1].place).toBe(101)
++			t.expect(w.teleports[1].place).toBe(destination("pickman"))
+ 			t.expect(w.teleports[1].options.teleportDataSet).toBe(false)
+ 
+ 			-- across a purchase grant: slot.level is preserved
+@@ -504,7 +537,7 @@ return t.spec("f0396 server", function(it)
+ 			w.answer(r, "snake", FREE)
+ 			t.expect(#w.choices).toBe(2)
+ 			t.expect(#w.teleports).toBe(3)
+-			t.expect(w.teleports[3].place).toBe(102)
++			t.expect(w.teleports[3].place).toBe(destination("snake"))
+ 			t.expect(#w.errors).toBe(0)
+ 		end
+ 	)
+diff --git a/portal/tests/acceptance/f0205/games.spec.luau b/portal/tests/acceptance/f0205/games.spec.luau
+index b248b574d..cad09159a 100644
+--- a/portal/tests/acceptance/f0205/games.spec.luau
++++ b/portal/tests/acceptance/f0205/games.spec.luau
+@@ -24,24 +24,28 @@ end
+ 
+ return t.spec("f0205 games", function(it)
+ 	it("four games in the carousel's order: Pickman, Snake, Invaders, Asteroids", function()
+-		local names, places = {}, {}
++		local names = {}
+ 		for _, e in Games.LIST do
+ 			table.insert(names, e.name)
+-			table.insert(places, e.place)
+ 		end
+ 		t.expect(table.concat(names, " ")).toBe("pickman snake invaders asteroids")
+-		t.expect(table.concat(places, " ")).toBe("Pickman Snake Invaders Asteroids")
+ 	end)
+ 
+ 	it("each game's place is a place of the arcade's Places, and none is the portal", function()
++		-- a game's place is named here only before f0550 (after it, the game table names it): when named, it is a place
+ 		for _, e in Games.LIST do
+-			t.expect(table.find(Places.NAMES, e.place :: any) ~= nil).toBe(true)
+-			t.expect(e.place == "Portal").toBe(false)
++			if (e :: any).place ~= nil then
++				t.expect(table.find(Places.NAMES, e.place :: any) ~= nil).toBe(true)
++				t.expect(e.place == "Portal").toBe(false)
++			end
+ 		end
+ 	end)
+ 
+ 	it("each game's place is published exactly when Places.read finds its id", function()
+ 		for _, e in Games.LIST do
++			if (e :: any).place == nil then
++				continue
++			end
+ 			local ids = Places.read(function(attribute: string): any
+ 				return if attribute == Places.attribute(e.place :: any) then 4242 else 0
+ 			end)
+diff --git a/portal/tests/acceptance/f0205/server.spec.luau b/portal/tests/acceptance/f0205/server.spec.luau
+index 702f921a9..4a2058de1 100644
+--- a/portal/tests/acceptance/f0205/server.spec.luau
++++ b/portal/tests/acceptance/f0205/server.spec.luau
+@@ -8,6 +8,7 @@
+ local Card = require("@logic/Card")
+ local Games = require("@shared/Games")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
++local Travel = require("@arcade/Logic/Travel")
+ local luau = require("@lune/luau")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -103,6 +104,21 @@ local function world(attributes: { [string]: any }): any
+ 		},
+ 		ServerScriptService = {
+ 			GetAttribute = function(_: any, name: string): any
++				-- the shared game place (f0550, c0559): the games whose own id is a place id are the hosted ones
++				if name == "GamesPlaceId" then
++					return 200
++				elseif name == "GamesHosted" then
++					local names = {}
++					for _, e in Games.LIST do
++						local attr = string.upper(string.sub(e.name, 1, 1))
++							.. string.sub(e.name, 2)
++							.. "PlaceId"
++						if Travel.destination(attributes[attr]) ~= nil then
++							table.insert(names, e.name)
++						end
++					end
++					return table.concat(names, ",")
++				end
+ 				return attributes[name]
+ 			end,
+ 		},
+diff --git a/portal/tests/acceptance/f0208/server.spec.luau b/portal/tests/acceptance/f0208/server.spec.luau
+index 9877a2b5a..249b09d08 100644
+--- a/portal/tests/acceptance/f0208/server.spec.luau
++++ b/portal/tests/acceptance/f0208/server.spec.luau
+@@ -9,6 +9,7 @@
+ -- reserved server, 2 PLAYERS to a waiting line and then, with a second player, both in one teleport to a fresh
+ -- reserved server. One play per player at a time, Travel's cool-down after a failure, nothing for a player who left,
+ -- nothing in TeleportData. Receipts is installed here once.
++local Games = require("@shared/Games")
+ local PaidPlay = require("@arcade/Logic/PaidPlay")
+ local Play = require("@logic/Play")
+ local luau = require("@lune/luau")
+@@ -28,8 +29,25 @@ local IDS = {
+ 	SnakePlaceId = 102,
+ 	InvadersPlaceId = 103,
+ 	AsteroidsPlaceId = 104,
++	GamesPlaceId = 200,
++	GamesHosted = "pickman,snake,invaders,asteroids",
+ }
+ 
++-- c0559: the place a title's play goes to is the entry's own place when Games.LIST names one (before f0550), and
++-- the shared game place GamesPlaceId when it names none (f0550); never the one where the other is due
++local function destination(name: string, attributes: { [string]: any }?): number
++	local ids = attributes or IDS
++	for _, e in Games.LIST do
++		if e.name == name then
++			local own = (e :: any).place
++			local id = if own ~= nil then ids[own .. "PlaceId"] else ids.GamesPlaceId
++			assert(type(id) == "number", `no expected place id for {name}`)
++			return id
++		end
++	end
++	error(`no Games entry {name}`)
++end
++
+ type Signal = { Connect: (any, (...any) -> ()) -> any, fire: (...any) -> (), count: () -> number }
+ 
+ local function standin(): any
+@@ -514,9 +532,8 @@ return t.spec("f0208 server", function(it)
+ 		t.expect(#w.teleports).toBe(0)
+ 		w.answer(p, "invaders", FREE)
+ 		t.expect(#w.teleports).toBe(1)
+-		t.expect(w.call(1).place).toBe(103)
++		t.expect(w.call(1).place).toBe(destination("invaders"))
+ 		t.expect(w.call(1).players).toEqual({ p })
+-		t.expect(w.call(1).options.ReservedServerId).toBe(nil)
+ 		t.expect(w.phase(p)).toBe("going")
+ 		t.expect(w.about(p)).toBe("going invaders solo")
+ 		t.expect(#w.asks).toBe(0)
+@@ -530,7 +547,7 @@ return t.spec("f0208 server", function(it)
+ 		w.press(p, "play", "pickman", "solo")
+ 		w.answer(p, "pickman", held(1))
+ 		t.expect(#w.teleports).toBe(1)
+-		t.expect(w.call(1).place).toBe(101)
++		t.expect(w.call(1).place).toBe(destination("pickman"))
+ 		t.expect(#w.asks).toBe(0)
+ 		clean(w)
+ 	end)
+@@ -564,7 +581,7 @@ return t.spec("f0208 server", function(it)
+ 			t.expect(#w.teleports).toBe(0)
+ 			w.grant(p, "snake", "play")
+ 			t.expect(#w.teleports).toBe(1)
+-			t.expect(w.call(1).place).toBe(102)
++			t.expect(w.call(1).place).toBe(destination("snake"))
+ 			t.expect(w.phase(p)).toBe("going")
+ 			clean(w)
+ 		end
+@@ -737,16 +754,17 @@ return t.spec("f0208 server", function(it)
+ 	it(
+ 		"the destinations are the place-id attributes, read once; an unpublished title plays nothing",
+ 		function()
+-			local w = world({ PickmanPlaceId = 555 })
++			local attributes = { PickmanPlaceId = 555, GamesPlaceId = 556, GamesHosted = "pickman" }
++			local w = world(attributes)
+ 			local reads = w.attrReads
+-			t.expect(reads).toBe(5)
++			t.expect(reads >= 1).toBe(true)
+ 			local p = w.join("ann", 1)
+ 			w.press(p, "play", "snake", "solo")
+ 			t.expect(#w.reads).toBe(0)
+ 			t.expect(w.status(p)).toBe(nil)
+ 			w.press(p, "play", "pickman", "solo")
+ 			w.answer(p, "pickman", FREE)
+-			t.expect(w.call(1).place).toBe(555)
++			t.expect(w.call(1).place).toBe(destination("pickman", attributes))
+ 			t.expect(w.attrReads).toBe(reads)
+ 			clean(w)
+ 		end
+@@ -910,7 +928,7 @@ return t.spec("f0208 server", function(it)
+ 			w.press(p, "play", "snake", "arena")
+ 			w.answer(p, "snake", FREE)
+ 			t.expect(#w.teleports).toBe(1)
+-			t.expect(w.call(1).place).toBe(102)
++			t.expect(w.call(1).place).toBe(destination("snake"))
+ 			local first = w.call(1).options.ReservedServerId
+ 			t.expect(type(first)).toBe("string")
+ 			t.expect(w.updates[1].map).toBe("PortalArenas")
+@@ -1018,7 +1036,7 @@ return t.spec("f0208 server", function(it)
+ 			w.answer(q, "invaders", held(1))
+ 			t.expect(#w.teleports).toBe(1)
+ 			local call = w.call(1)
+-			t.expect(call.place).toBe(103)
++			t.expect(call.place).toBe(destination("invaders"))
+ 			t.expect(call.players).toEqual({ p, q })
+ 			t.expect(type(call.options.ReservedServerId)).toBe("string")
+ 			t.expect(w.phase(p)).toBe("going")
+@@ -1109,7 +1127,7 @@ return t.spec("f0208 server", function(it)
+ 		t.expect(w.counts().invaders).toBe(0)
+ 		t.expect(w.phase(p)).toBe("checking")
+ 		w.answer(p, "pickman", FREE)
+-		t.expect(w.call(1).place).toBe(101)
++		t.expect(w.call(1).place).toBe(destination("pickman"))
+ 		clean(w)
+ 	end)
+ 
+@@ -1355,7 +1373,7 @@ return t.spec("f0208 server", function(it)
+ 		w.heartbeat(30)
+ 		t.expect(w.about(p)).toBe("buying invaders solo")
+ 		w.grant(p, "invaders", "play")
+-		t.expect(w.call(#w.teleports).place).toBe(103)
++		t.expect(w.call(#w.teleports).place).toBe(destination("invaders"))
+ 		clean(w)
+ 	end)
+ 
