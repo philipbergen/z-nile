@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | c0571 | chore |  | 101 | 0 | 0.0 | 0 |
 
-**Total:** +101 / -0 lines, 0.0 agent-minutes, 0 tokens over 4 records
-<!-- totals: added=101 removed=0 minutes=0.0 records=4 tokens=0 -->
+**Total:** +101 / -0 lines, 0.0 agent-minutes, 0 tokens over 6 records
+<!-- totals: added=101 removed=0 minutes=0.0 records=6 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|

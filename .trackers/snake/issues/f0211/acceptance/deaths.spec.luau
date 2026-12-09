@@ -1,5 +1,5 @@
 --!strict
--- f0211 acceptance: death, lives and respawn (snake/.tracker/game-design.md, "Death, lives and revives"): a head
+-- f0211 acceptance: death, lives and respawn (snake/game-design.md, "Death, lives and revives"): a head
 -- entering a wall, the border or any snake's body dies, two heads meeting kill both, 3 lives, a 1.5 s wait, a
 -- respawn with 4 segments at the free tile farthest from every head, and a 2 s Ready.
 local Maps = require("@logic/Maps")

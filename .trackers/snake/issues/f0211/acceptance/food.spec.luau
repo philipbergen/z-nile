@@ -1,5 +1,5 @@
 --!strict
--- f0211 acceptance: apples (snake/.tracker/game-design.md, "Food"): +1 length, 10 x map number points, and always
+-- f0211 acceptance: apples (snake/game-design.md, "Food"): +1 length, 10 x map number points, and always
 -- (players + 1) apples on the board, on free tiles.
 local Maps = require("@logic/Maps")
 local World = require("@logic/World")
