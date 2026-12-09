@@ -43,3 +43,9 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-09 19:07	6 specs	0	0	test			39.389	71.040		39.389	tokens,ai
 2026-12-09 19:07	2 specs	0	0	test			2.837	2.430		2.837	tokens,ai
 2026-12-09 19:07	R0274: final verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-09 19:19	affected	0	0	test			518.121	3775.040		518.121	tokens,ai
+2026-12-09 19:19	1 spec	0	0	test			7.315	33.420		7.315	tokens,ai
+2026-12-09 19:19	1 spec	0	0	test			2.437	1.940		2.437	tokens,ai
+2026-12-09 19:20	6 specs	0	0	test			40.986	74.660		40.986	tokens,ai
+2026-12-09 19:20	2 specs	0	0	test			2.853	2.580		2.853	tokens,ai
+2026-12-09 19:21	R0274: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
