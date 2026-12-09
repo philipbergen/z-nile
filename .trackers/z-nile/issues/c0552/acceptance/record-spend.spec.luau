@@ -157,9 +157,11 @@ return t.spec("c0552 AC2: Go spendutil, record, and spend commands", function(it
 				`{mainDir}/z-nile/projects.toml`,
 				'retired = []\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 			)
+			fs.writeFile(`{mainDir}/z-nile/settings.toml`, '[tracker]\nmode = "in-repo"\n')
 			fs.writeFile(`{mainDir}/z-nile/lib/fence.sh`, "pickman_guarded() { echo unguarded; return 0; }\n")
 			fs.writeFile(`{mainDir}/.gitignore`, ".cache/\n.worktree/\n")
 			fs.writeDir(`{mainDir}/.trackers/z-nile/issues/c0010`)
+			fs.writeFile(`{mainDir}/.trackers/next`, "100\n")
 			fs.writeFile(
 				`{mainDir}/.trackers/z-nile/issues/c0010/c0010.md`,
 				issueDoc("c0010", "R0010", "prepared-a-b-c")

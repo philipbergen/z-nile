@@ -113,12 +113,14 @@ return t.spec("c0552 AC3: Go metrics command", function(it)
 				`{repo}/z-nile/projects.toml`,
 				'retired = []\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
 			)
+			fs.writeFile(`{repo}/z-nile/settings.toml`, '[tracker]\nmode = "in-repo"\n')
 			fs.writeFile(`{repo}/z-nile/skills/z-design/SKILL.md`, "---\nname: z-design\n---\n# z-design\n")
 			fs.writeFile(
 				`{repo}/z-nile/skills/z-design/lessons/sample.md`,
 				"---\ntitle: Sample\nwhen: design\ntags: [scope]\ncheck: Checked?\n---\nBody.\n"
 			)
 			fs.writeDir(`{repo}/.trackers/z-nile/issues/done/f0010/spend.d`)
+			fs.writeFile(`{repo}/.trackers/next`, "100\n")
 			fs.writeFile(
 				`{repo}/.trackers/z-nile/issues/done/f0010/f0010.md`,
 				issueDoc("f0010", "feature", "R0010", "50")
