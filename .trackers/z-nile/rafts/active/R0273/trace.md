@@ -1,6 +1,6 @@
 # Trace: R0273
 
-Commit: 257b88df82a027aad1d0ca6b17e8d46910a71c25
+Commit: 7bb4a5487a5f05645f600d57a585593b34c1fede
 
 ## Claims
 
@@ -81,3 +81,4 @@ Commit: 257b88df82a027aad1d0ca6b17e8d46910a71c25
 | z-nile/go/internal/cmd/worktree/worktree.go | c0523:P1, c0523:AC1, c0523:AC5, c0523:AC6 |
 | z-nile/go/internal/cmd/worktree/worktree_test.go | c0523:P1, c0523:AC1, c0523:AC5, c0523:AC6 |
 | z-nile/go/internal/gittest/gittest.go | c0523:P1, c0523:AC1, c0523:AC2, c0523:AC3, c0523:AC5, c0523:AC6 |
+| z-nile/go/internal/gittest/gittest_test.go | c0523:P1, c0523:AC1, c0523:AC2, c0523:AC3, c0523:AC5, c0523:AC6 |

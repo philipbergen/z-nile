@@ -243,3 +243,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-10 03:50	2 specs	0	0	test			2.656	2.260		2.656	tokens,ai
 2026-12-10 03:50	2 runs	0	0	other			1400.973	0.290			tokens,ai
 2026-12-10 03:51	c0523: verification log for final-review-002	0	0	code-review							tokens,wall,cpu,ai
+2026-12-10 03:52	R0273: trace at 7bb4a5487	0	0	code-review							tokens,wall,cpu,ai
