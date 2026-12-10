@@ -1,0 +1,25 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-10 06:35	1 spec	0	0	test			4.668	20.340		4.668	tokens,ai
+2026-12-10 06:35	c0582: delete the promoted spec that freezes the app page to the f0425 mockup	0	63	build							tokens,wall,cpu,ai
+2026-12-10 06:39	1 spec	0	0	test			1.624	1.250		1.624	tokens,ai
+2026-12-10 06:39	1 spec	0	0	test			1.423	1.200		1.423	tokens,ai
+2026-12-10 06:40	1 spec	0	0	test			1.420	1.210		1.420	tokens,ai
+2026-12-10 06:40	1 spec	0	0	test			1.429	1.190		1.429	tokens,ai
+2026-12-10 06:40	1 spec	0	0	test			1.430	1.190		1.430	tokens,ai
+2026-12-10 06:40	5 runs	0	0	other			225.451	8.340			tokens,ai
+2026-12-10 06:40	1 spec	0	0	test			1.451	1.130		1.451	tokens,ai
+2026-12-10 06:40	static	0	0	test			6.817	82.990		6.817	tokens,ai
+2026-12-10 06:40	1 spec	0	0	test			1.638	1.270		1.638	tokens,ai
+2026-12-10 06:40	1 spec	0	0	test			1.645	1.440		1.645	tokens,ai
+2026-12-10 06:40	1 spec	0	0	test			1.649	1.290		1.649	tokens,ai
+2026-12-10 06:40	1 spec	0	0	test			3.908	3.040		3.908	tokens,ai
+2026-12-10 06:40	1 spec	0	0	test			12.204	2.120		12.204	tokens,ai
+2026-12-10 06:40	1 spec	0	0	test			1.650	1.370		1.650	tokens,ai
+2026-12-10 06:40	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-10 06:41	R0276: verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-10 06:42	R0276: trace skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-10 06:45	1 spec	0	0	test			1.649	1.210		1.649	tokens,ai
+2026-12-10 06:45	affected	0	0	test			15.024	91.740		15.024	tokens,ai
+2026-12-10 06:49	R0276: final-review-001	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-12-10 06:51	affected	0	0	test			15.642	90.970		15.642	tokens,ai
+2026-12-10 06:51	R0276: bind c0582	0	0	deliver							tokens,wall,cpu,ai
