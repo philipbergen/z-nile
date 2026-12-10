@@ -1,7 +1,6 @@
 # Cases outside the exempt items that made no assertion at prep (2026-11-27; E1 fast tier of every home, E1b z-nile slow tier and nested runs).
 # home: file :: case, one per line; the executor rewrites each to call t.expect or t.assert, and keeps every case name (AC8 reads this file).
 z-nile: tests/tooling/app-cli.spec.luau :: runs the data layer against a stub page (node): rendering, escaping, file:, missing names
-z-nile: tests/tooling/app-copy.spec.luau :: has no other difference from the mockup
 z-nile: tests/tooling/app-links.spec.luau :: links ids, shows the detail view, keeps the reader's place and fetches only what changed (node)
 z-nile: tests/tooling/app-md.spec.luau :: renders every construct, refuses every hostile one and meets contrast (node)
 z-nile: tests/tooling/app-md.spec.luau :: renders the frozen copy of three real tickets word for word, code blocks exact (node)
