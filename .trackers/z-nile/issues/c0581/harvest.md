@@ -17,3 +17,5 @@
 - design-review-002 F1 (erred z-design): one-off: Test plan spec names were written bare, which turned off check-design's name comparison, and a later rename went unchecked
 - design-review-002 F2 (erred zz-review): one-off: round 1 recommended openDefect for the new defect without reading what its text search matches
 - design-review-002 F3 (erred z-design): one-off: a rule defined a term twice, in a clause and in a bracket that did not list every case
+- design-review-003 F1 (erred z-design, upstream zz-review): one-off: a review answer picked an exported reader by name without reading what its module requires
+- design-review-003 F2 (erred z-design, upstream zz-review): one-off: a mutant row was promised for two rules with no case planned that could kill it
