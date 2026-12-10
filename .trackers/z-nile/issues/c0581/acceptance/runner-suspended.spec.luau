@@ -88,10 +88,7 @@ local function tmpGit(tmp: string, repo: string, args: { string }): string
 	local physRepo = physical(repo)
 	t.assert(string.sub(physRepo, 1, #tmp + 1) == tmp .. "/", `refusing git outside the fixture: {physRepo}`)
 	local top = process.exec("git", { "rev-parse", "--show-toplevel" }, { cwd = physRepo })
-	t.assert(
-		top.ok and (string.gsub(top.stdout, "%s+$", "")) == physRepo,
-		`not the fixture's top: {physRepo}`
-	)
+	t.assert(top.ok and (string.gsub(top.stdout, "%s+$", "")) == physRepo, `not the fixture's top: {physRepo}`)
 	local r = process.exec("git", args, { cwd = physRepo })
 	t.assert(r.ok, `git {table.concat(args, " ")} failed ({r.code}): {r.stderr}{r.stdout}`)
 	return r.stdout
@@ -189,6 +186,8 @@ local function build(tag: string): World
 	writeAt(repo, "z-nile/tests/old.spec.luau", spec("old", fails("old")))
 	writeAt(repo, "z-nile/tests/slowone.spec.luau", spec("slowone", fails("slowone")))
 	writeAt(repo, "z-nile/tests/edited.spec.luau", spec("edited", PASSES))
+	-- a repository-guard spec (suspend.GUARDS): unchanged on the branch, and it still runs
+	writeAt(repo, "z-nile/tests/tooling/repo-fence.spec.luau", spec("fence", PASSES))
 	-- a ticket's own specs run, and every runner they start is told to run what it is given
 	writeAt(repo, OWN, spec("own", '\t\tt.expect(process.env.ZN_LUAU_SPECS).toBe("run")'))
 	writeAt(repo, PROBE, spec("probe", PASSES))
@@ -214,11 +213,7 @@ local function onMain(w: World, rel: string, text: string?, msg: string)
 		writeAt(w.main, rel, text)
 		tmpGit(w.tmp, w.main, { "add", "--", rel })
 	end
-	tmpGit(
-		w.tmp,
-		w.main,
-		{ "-c", "user.name=c0581", "-c", "user.email=c0581@example.invalid", "commit", "-qm", msg }
-	)
+	tmpGit(w.tmp, w.main, { "-c", "user.name=c0581", "-c", "user.email=c0581@example.invalid", "commit", "-qm", msg })
 	tmpGit(w.tmp, w.repo, { "fetch", "-q", "origin" })
 end
 
@@ -273,17 +268,15 @@ return t.spec("c0581: the runner under the suspension", function(it)
 
 	it("AC2: the gate's affected, full and slow forms skip every unchanged suite spec", function()
 		-- check.sh --affected: `tests/run -- --exclude-slow <selection>`
-		local r = run(
-			w,
-			{ "--exclude-slow", "tests/old.spec.luau", "tests/slowone.spec.luau", "tests/edited.spec.luau" }
-		)
+		local r =
+			run(w, { "--exclude-slow", "tests/old.spec.luau", "tests/slowone.spec.luau", "tests/edited.spec.luau" })
 		t.assert(r.code == 0 and skipped(r, "old"), show(r))
 		t.assert(not has(r.stdout .. r.stderr, "ran slowone"), show(r))
 		t.expect(lastLine(r.stdout)).toBe("1 passed, 0 failed, 1 spec files")
 		-- check.sh --full: `tests/run` with no file
 		r = run(w, {})
 		t.assert(r.code == 0 and skipped(r, "old"), show(r))
-		t.expect(lastLine(r.stdout)).toBe("2 passed, 0 failed, 2 spec files")
+		t.expect(lastLine(r.stdout)).toBe("3 passed, 0 failed, 3 spec files")
 		-- check.sh --slow: `tests/run -- --slow`
 		r = run(w, { "--slow" })
 		t.assert(r.code == 0 and skipped(r, "slowone"), show(r))
@@ -296,17 +289,21 @@ return t.spec("c0581: the runner under the suspension", function(it)
 		t.expect(lastLine(r.stdout)).toBe("2 passed, 0 failed, 2 spec files")
 	end)
 
-	it(
-		"AC2: a ticket's own acceptance and experiment specs always run, by relative or absolute path",
-		function()
-			local r = run(w, { `../{OWN}`, `../{PROBE}`, "tests/old.spec.luau" })
-			t.assert(r.code == 0 and skipped(r, "old"), show(r))
-			t.expect(lastLine(r.stdout)).toBe("2 passed, 0 failed, 2 spec files")
-			r = run(w, { `{w.repo}/{OWN}`, "tests/old.spec.luau" })
-			t.assert(r.code == 0 and skipped(r, "old"), show(r))
-			t.expect(lastLine(r.stdout)).toBe("1 passed, 0 failed, 1 spec files")
-		end
-	)
+	it("AC2: a repository-guard spec runs while an unchanged suite spec beside it skips", function()
+		local r = run(w, { "tests/old.spec.luau", "tests/tooling/repo-fence.spec.luau" })
+		t.assert(r.code == 0 and skipped(r, "old"), show(r))
+		t.assert(not has(r.stdout, "SKIP tests/tooling/repo-fence.spec.luau"), show(r))
+		t.expect(lastLine(r.stdout)).toBe("1 passed, 0 failed, 1 spec files")
+	end)
+
+	it("AC2: a ticket's own acceptance and experiment specs always run, by relative or absolute path", function()
+		local r = run(w, { `../{OWN}`, `../{PROBE}`, "tests/old.spec.luau" })
+		t.assert(r.code == 0 and skipped(r, "old"), show(r))
+		t.expect(lastLine(r.stdout)).toBe("2 passed, 0 failed, 2 spec files")
+		r = run(w, { `{w.repo}/{OWN}`, "tests/old.spec.luau" })
+		t.assert(r.code == 0 and skipped(r, "old"), show(r))
+		t.expect(lastLine(r.stdout)).toBe("1 passed, 0 failed, 1 spec files")
+	end)
 
 	it("AC2: with PICKMAN_RESULTS every skipped file has a record with no case", function()
 		local results = `{w.home}/.cache/c0581-results.json`
@@ -346,27 +343,24 @@ return t.spec("c0581: the runner under the suspension", function(it)
 		t.assert(ran(r, "old"), show(r))
 	end)
 
-	it(
-		"AC2: only origin/main's switch suspends: not the working tree's, not a missing origin/main",
-		function()
-			setMain(w, nil)
-			-- the branch's working tree says suspended; origin/main does not
-			writeAt(w.repo, "z-nile/settings.toml", ON)
-			local r = run(w, { "tests/old.spec.luau" })
-			t.assert(ran(r, "old"), show(r))
-			-- an unsuspended runner still tells every runner it starts to run what it is given
-			r = run(w, { `../{OWN}` })
-			t.assert(r.code == 0, show(r))
-			setMain(w, ON)
-			r = run(w, { "tests/old.spec.luau" })
-			t.assert(r.code == 0 and skipped(r, "old"), show(r))
-			-- no origin/main at all: nothing is suspended
-			tmpGit(w.tmp, w.repo, { "update-ref", "-d", "refs/remotes/origin/main" })
-			r = run(w, { "tests/old.spec.luau" })
-			t.assert(ran(r, "old"), show(r))
-			tmpGit(w.tmp, w.repo, { "fetch", "-q", "origin" })
-		end
-	)
+	it("AC2: only origin/main's switch suspends: not the working tree's, not a missing origin/main", function()
+		setMain(w, nil)
+		-- the branch's working tree says suspended; origin/main does not
+		writeAt(w.repo, "z-nile/settings.toml", ON)
+		local r = run(w, { "tests/old.spec.luau" })
+		t.assert(ran(r, "old"), show(r))
+		-- an unsuspended runner still tells every runner it starts to run what it is given
+		r = run(w, { `../{OWN}` })
+		t.assert(r.code == 0, show(r))
+		setMain(w, ON)
+		r = run(w, { "tests/old.spec.luau" })
+		t.assert(r.code == 0 and skipped(r, "old"), show(r))
+		-- no origin/main at all: nothing is suspended
+		tmpGit(w.tmp, w.repo, { "update-ref", "-d", "refs/remotes/origin/main" })
+		r = run(w, { "tests/old.spec.luau" })
+		t.assert(ran(r, "old"), show(r))
+		tmpGit(w.tmp, w.repo, { "fetch", "-q", "origin" })
+	end)
 
 	it("AC2: a switch origin/main cannot read runs every spec and names the file", function()
 		setMain(w, '[tracker]\nmode = "in-repo"\n\n[gate]\nluau_specs = "off"\n')
@@ -377,19 +371,11 @@ return t.spec("c0581: the runner under the suspension", function(it)
 		t.assert(r.code == 0 and skipped(r, "old"), show(r))
 	end)
 
-	it(
-		"AC2: a suite spec only main changed since the branch forked is not the branch's: it still skips",
-		function()
-			onMain(
-				w,
-				"z-nile/tests/old.spec.luau",
-				spec("old", fails("old")) .. "-- changed on main\n",
-				"main edits old"
-			)
-			local r = run(w, { "tests/old.spec.luau" })
-			t.assert(r.code == 0 and skipped(r, "old"), show(r))
-		end
-	)
+	it("AC2: a suite spec only main changed since the branch forked is not the branch's: it still skips", function()
+		onMain(w, "z-nile/tests/old.spec.luau", spec("old", fails("old")) .. "-- changed on main\n", "main edits old")
+		local r = run(w, { "tests/old.spec.luau" })
+		t.assert(r.code == 0 and skipped(r, "old"), show(r))
+	end)
 
 	it("AC2: when the branch's changes cannot be read, every spec runs and the runner says why", function()
 		local index = `{w.main}/.git/worktrees/branch/index`

@@ -164,10 +164,7 @@ return t.spec("c0581: the Go settings reader carries the switch", function(it)
 			t.assert(r.ok, `go test failed ({r.code}):\n{r.stdout}\n{r.stderr}`)
 			t.assert(string.find(r.stdout, "no tests to run", 1, true) == nil, `no test ran:\n{r.stdout}`)
 			for _, name in NAMES do
-				t.assert(
-					string.find(r.stdout, `--- PASS: {name} `, 1, true) ~= nil,
-					`{name} did not pass:\n{r.stdout}`
-				)
+				t.assert(string.find(r.stdout, `--- PASS: {name} `, 1, true) ~= nil, `{name} did not pass:\n{r.stdout}`)
 			end
 		end
 	)

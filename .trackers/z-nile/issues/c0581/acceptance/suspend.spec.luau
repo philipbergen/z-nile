@@ -107,6 +107,28 @@ return t.spec("c0581: the suspension's pure rules", function(it)
 		end
 	)
 
+	it("never skips the repository-guard specs the gate, finish and promote-check force", function()
+		for _, g in
+			{
+				"tests/tooling/repo-fence.spec.luau",
+				"tests/acceptance/c0077/cache-paths.spec.luau",
+				"tests/meta/architecture.spec.luau",
+				"tests/meta/scanning-loops.spec.luau",
+				"tests/acceptance/c0193/tree.spec.luau",
+				"tests/tooling/gatequeue.spec.luau",
+				"tests/acceptance/c0049/spec-isolation.spec.luau",
+			}
+		do
+			t.assert(table.find(suspend.GUARDS, g) ~= nil, `suspend.GUARDS does not list {g}`)
+		end
+		local p = suspend.partition(input({
+			files = { "tests/a.spec.luau", "tests/tooling/repo-fence.spec.luau", "./tests/meta/architecture.spec.luau" },
+			changed = {},
+		}))
+		t.expect(p.skip).toEqual({ "tests/a.spec.luau" })
+		t.expect(p.run).toEqual({ "tests/tooling/repo-fence.spec.luau", "./tests/meta/architecture.spec.luau" })
+	end)
+
 	it("runs everything when the changed files could not be read", function()
 		local p = suspend.partition(input({ changed = false }))
 		t.expect(p.skip).toEqual({})
