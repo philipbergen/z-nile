@@ -29,7 +29,7 @@ local function input(over: { [string]: any }): suspend.Input
 end
 
 return t.spec("c0581: the suspension's pure rules", function(it)
-	it('reads the switch only as [gate] luau_specs = "suspended"', function()
+	it("reads the switch only as [gate] luau_specs = suspended", function()
 		local s, err = suspend.parse(ON_FILE)
 		t.expect(s).toBe("suspended")
 		t.expect(err).toBe(nil)
@@ -122,11 +122,16 @@ return t.spec("c0581: the suspension's pure rules", function(it)
 			t.assert(table.find(suspend.GUARDS, g) ~= nil, `suspend.GUARDS does not list {g}`)
 		end
 		local p = suspend.partition(input({
-			files = { "tests/a.spec.luau", "tests/tooling/repo-fence.spec.luau", "./tests/meta/architecture.spec.luau" },
+			files = {
+				"tests/a.spec.luau",
+				"tests/tooling/repo-fence.spec.luau",
+				"./tests/meta/architecture.spec.luau",
+			},
 			changed = {},
 		}))
 		t.expect(p.skip).toEqual({ "tests/a.spec.luau" })
-		t.expect(p.run).toEqual({ "tests/tooling/repo-fence.spec.luau", "./tests/meta/architecture.spec.luau" })
+		t.expect(p.run)
+			.toEqual({ "tests/tooling/repo-fence.spec.luau", "./tests/meta/architecture.spec.luau" })
 	end)
 
 	it("runs everything when the changed files could not be read", function()

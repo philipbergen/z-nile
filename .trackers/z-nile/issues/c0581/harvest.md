@@ -14,3 +14,6 @@
 - design-review-001 F12 (erred z-design): one-off: a case title promised Go stages its assertions did not read
 - design-review-001 F13 (erred z-design): one-off: the per-mode behaviour of setup's plan was not stated
 - design-review-001 F14 (erred none): one-off: a correct consequence left unsaid
+- design-review-002 F1 (erred z-design): one-off: Test plan spec names were written bare, which turned off check-design's name comparison, and a later rename went unchecked
+- design-review-002 F2 (erred zz-review): one-off: round 1 recommended openDefect for the new defect without reading what its text search matches
+- design-review-002 F3 (erred z-design): one-off: a rule defined a term twice, in a clause and in a bracket that did not list every case
