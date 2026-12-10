@@ -109,6 +109,16 @@ func TestC0581GateKeptByThePlan(t *testing.T) {
 		t.Fatalf("the plan adds a switch nobody set:\n%s", plan.SettingsBody)
 	}
 }
+
+func TestC0581GateBlocksAModeChange(t *testing.T) {
+	cur := setup.State{Mode: setup.ModeInRepo, Project: "pickman", LuauSpecs: "suspended"}
+	for _, mode := range []setup.Mode{setup.ModeLocal, setup.ModeSeparate} {
+		_, err := setup.PlanApply(cur, setup.Update{Mode: mode, Project: "pickman"})
+		if err == nil || !strings.Contains(err.Error(), "luau_specs") {
+			t.Fatalf("a %s plan while suspended: err = %v, want a refusal naming luau_specs", mode, err)
+		}
+	}
+}
 ]==]
 
 local NAMES = {
@@ -118,6 +128,7 @@ local NAMES = {
 	"TestC0581GateRefusesAnythingElse",
 	"TestC0581GateLoadedIntoState",
 	"TestC0581GateKeptByThePlan",
+	"TestC0581GateBlocksAModeChange",
 }
 
 local function goEnv(): { [string]: string }
@@ -135,26 +146,29 @@ local function goEnv(): { [string]: string }
 end
 
 return t.spec("c0581: the Go settings reader carries the switch", function(it)
-	it("AC5: ParseSettings, FormatSettings, setup's state and its plan carry [gate] luau_specs", function()
-		if fs.isDir(BASE) then
-			fs.removeDir(BASE)
-		end
-		fs.writeDir(`{BASE}/home/.config`)
-		local cp = process.exec("cp", { "-R", `{TOP}/z-nile/go`, `{BASE}/go` })
-		t.assert(cp.ok, `copy failed: {cp.stderr}`)
-		fs.writeFile(`{BASE}/go/internal/setup/c0581_gate_test.go`, GO_TEST)
-		local r = process.exec(
-			"go",
-			{ "test", "-count=1", "-run", "^TestC0581", "-v", "./internal/setup" },
-			{ cwd = `{BASE}/go`, env = goEnv() }
-		)
-		t.assert(r.ok, `go test failed ({r.code}):\n{r.stdout}\n{r.stderr}`)
-		t.assert(string.find(r.stdout, "no tests to run", 1, true) == nil, `no test ran:\n{r.stdout}`)
-		for _, name in NAMES do
-			t.assert(
-				string.find(r.stdout, `--- PASS: {name} `, 1, true) ~= nil,
-				`{name} did not pass:\n{r.stdout}`
+	it(
+		"AC5: ParseSettings, FormatSettings, setup's state and its plan carry [gate] luau_specs, and a mode change is refused while it is set",
+		function()
+			if fs.isDir(BASE) then
+				fs.removeDir(BASE)
+			end
+			fs.writeDir(`{BASE}/home/.config`)
+			local cp = process.exec("cp", { "-R", `{TOP}/z-nile/go`, `{BASE}/go` })
+			t.assert(cp.ok, `copy failed: {cp.stderr}`)
+			fs.writeFile(`{BASE}/go/internal/setup/c0581_gate_test.go`, GO_TEST)
+			local r = process.exec(
+				"go",
+				{ "test", "-count=1", "-run", "^TestC0581", "-v", "./internal/setup" },
+				{ cwd = `{BASE}/go`, env = goEnv() }
 			)
+			t.assert(r.ok, `go test failed ({r.code}):\n{r.stdout}\n{r.stderr}`)
+			t.assert(string.find(r.stdout, "no tests to run", 1, true) == nil, `no test ran:\n{r.stdout}`)
+			for _, name in NAMES do
+				t.assert(
+					string.find(r.stdout, `--- PASS: {name} `, 1, true) ~= nil,
+					`{name} did not pass:\n{r.stdout}`
+				)
+			end
 		end
-	end)
+	)
 end)

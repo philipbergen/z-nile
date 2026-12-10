@@ -16,6 +16,7 @@ check "AC2: the runner skips unchanged z-nile suite specs only while origin/main
 check "AC3: a ticket's check.sh tells every runner it starts to run what it is given" bash -c '[[ ${ZN_LUAU_SPECS:-} == run ]]'
 check "AC4: watch-net's full and slow runs start with ZN_LUAU_SPECS=run" lune run tests/run -- "$A/watch-net-override.spec.luau"
 check "AC5: the Go settings reader and setup carry [gate] luau_specs" lune run tests/run -- "$A/go-settings-gate.spec.luau"
-check "AC6: the committed switch, the gate's stages and the texts" lune run tests/run -- "$A/docs.spec.luau"
+check "AC6: the settings file reads cleanly, the gate's stages, the protected files, go-parity and the texts" lune run tests/run -- "$A/docs.spec.luau"
+check "AC7: the committed z-nile/settings.toml is exactly the owner's switch" bash -c 'diff <(printf "[tracker]\nmode = \"in-repo\"\n\n[gate]\nluau_specs = \"suspended\"\n") "$ZN_ROOT/z-nile/settings.toml"'
 
 finish

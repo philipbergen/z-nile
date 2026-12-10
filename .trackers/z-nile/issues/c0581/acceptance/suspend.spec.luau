@@ -113,16 +113,19 @@ return t.spec("c0581: the suspension's pure rules", function(it)
 		t.expect(#p.run).toBe(5)
 	end)
 
-	it("reads the changed suite specs from git's two lists, as home paths", function()
-		local changed = suspend.changedSpecs(
-			"z-nile/tests/tooling/x.spec.luau\nz-nile/tests/lib/t.luau\nz-nile/engine/main.luau\npickman/tests/unit/y.spec.luau\n",
-			"z-nile/tests/tooling/new.spec.luau\n"
-		)
+	it("reads the changed suite specs from git's lists, as home paths", function()
+		-- the branch's commits since its merge base, its uncommitted changes, its untracked files (as changed.files reads them)
+		local changed = suspend.changedSpecs({
+			"z-nile/tests/tooling/x.spec.luau\nz-nile/tests/lib/t.luau\nz-nile/engine/main.luau\n",
+			"pickman/tests/unit/y.spec.luau\nz-nile/tests/acceptance/c0001/z.spec.luau\n",
+			"z-nile/tests/tooling/new.spec.luau\n",
+		})
 		t.expect(changed).toEqual({
 			["tests/tooling/x.spec.luau"] = true,
+			["tests/acceptance/c0001/z.spec.luau"] = true,
 			["tests/tooling/new.spec.luau"] = true,
 		})
-		t.expect(suspend.changedSpecs("", "")).toEqual({})
+		t.expect(suspend.changedSpecs({ "", "", "" })).toEqual({})
 	end)
 
 	it("a skipped file's record is loaded, has no case and says why", function()

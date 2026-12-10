@@ -1,8 +1,12 @@
 --!strict
--- c0581 AC6: the switch is committed as the owner ruled, the gate keeps its static and Go stages, and every text that
--- states the gate's spec rule says what the suspension does and who ends it.
+-- c0581 AC6: what stays true whether or not the suspension is on (this spec is promoted into the suite, and the owner
+-- ends the suspension by removing the line): the settings file, when present, reads cleanly; the gate keeps its static
+-- and Go stages; the switch and its reader are protected files; go-parity's runs are real; and every text that states
+-- the gate's spec rule says what the suspension does and who ends it. The exact committed text is check.sh's AC7, which
+-- is not promoted.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local suspend = require("@tests/lib/suspend")
 local t = require("@tests/lib/t")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
@@ -15,22 +19,57 @@ local function read(rel: string): string
 	return fs.readFile(`{TOP}/{rel}`)
 end
 
+local function plan(args: { string }): string
+	local argv = { `{TOP}/z-nile/check.sh` }
+	for _, a in args do
+		table.insert(argv, a)
+	end
+	local r = process.exec("bash", argv, { cwd = TOP })
+	t.assert(r.ok, `check.sh {table.concat(args, " ")} failed ({r.code}):\n{r.stdout}\n{r.stderr}`)
+	return r.stdout
+end
+
 return t.spec("c0581: the switch, the gate's stages and the texts", function(it)
-	it("AC6: z-nile/settings.toml holds the in-repo mode and the switch, and nothing else", function()
-		t.expect(read("z-nile/settings.toml"))
-			.toBe('[tracker]\nmode = "in-repo"\n\n[gate]\nluau_specs = "suspended"\n')
+	it("AC6: z-nile/settings.toml, when present, reads without an error and is in-repo", function()
+		if not fs.isFile(`{TOP}/z-nile/settings.toml`) then
+			return
+		end
+		local text = read("z-nile/settings.toml")
+		local _, err = suspend.parse(text)
+		t.expect(err).toBe(nil)
+		t.expect(has(text, 'mode = "in-repo"')).toBe(true)
 	end)
 
-	it("AC6: the gate still plans its format, lint, type and Go build stages for z-nile", function()
-		local r = process.exec(
-			"bash",
-			{ `{TOP}/z-nile/check.sh`, "--project", "z-nile", "--plan" },
-			{ cwd = TOP }
-		)
-		t.assert(r.ok, `check.sh --plan failed ({r.code}):\n{r.stdout}\n{r.stderr}`)
-		for _, line in { "format: ", "lint: ", "types (Lune): ", "specs: z-nile, from z-nile" } do
-			t.assert(has(r.stdout, line), `no "{line}" in the plan:\n{r.stdout}`)
+	it("AC6: the gate still plans its format, lint, type, spec and Go stages for z-nile", function()
+		local affected = plan({ "--project", "z-nile", "--plan" })
+		for _, line in
+			{ "format: ", "lint: ", "types (Lune): ", "go build: znlive", "specs: z-nile, from z-nile" }
+		do
+			t.assert(has(affected, line), `no "{line}" in the affected plan:\n{affected}`)
 		end
+		local full = plan({ "--full", "--project", "z-nile", "--plan" })
+		for _, line in { "go format: ", "go vet: ", "go test: ", "go build: znlive" } do
+			t.assert(has(full, line), `no "{line}" in the full plan:\n{full}`)
+		end
+	end)
+
+	it("AC6: the switch and its reader are files that protect the repository", function()
+		local text = read("z-nile/engine/light.luau")
+		local files = string.match(text, "light%.PROTECTED = {%s*files = (%b{})") or ""
+		t.assert(
+			has(files, '"z-nile/settings.toml"'),
+			"light.PROTECTED.files does not list z-nile/settings.toml"
+		)
+		t.assert(
+			has(files, '"z-nile/tests/lib/suspend.luau"'),
+			"light.PROTECTED.files does not list z-nile/tests/lib/suspend.luau"
+		)
+	end)
+
+	it("AC6: both of go-parity's runs run every spec they are given", function()
+		local text = read("z-nile/go-parity.luau")
+		local _, count = string.gsub(text, 'ZN_LUAU_SPECS = "run"', "")
+		t.expect(count).toBe(2)
 	end)
 
 	it("AC6: zz-test says what is skipped, what still runs, how to run it anyway and who ends it", function()
@@ -45,6 +84,7 @@ return t.spec("c0581: the switch, the gate's stages and the texts", function(it)
 				"`ZN_LUAU_SPECS=run`",
 				"watch-net",
 				"only the owner removes",
+				"`tests/acceptance/c0581/docs.spec.luau`",
 			}
 		do
 			t.assert(has(text, phrase), `zz-test does not say {phrase}`)

@@ -135,7 +135,7 @@ local function fails(name: string): string
 	return `\t\terror("ran {name}")`
 end
 
-type World = { tmp: string, repo: string, home: string, fakeHome: string }
+type World = { tmp: string, repo: string, main: string, home: string, fakeHome: string }
 
 local function build(tag: string): World
 	local tmp = makeTempDir(`c0581-{tag}`)
@@ -196,31 +196,35 @@ local function build(tag: string): World
 	t.assert(process.exec("git", { "init", "-q", "-b", "main", repo }).ok, "git init")
 	commitAll(tmp, repo, "seed")
 	tmpGit(tmp, repo, { "remote", "add", "origin", repo })
-	tmpGit(tmp, repo, { "fetch", "-q", "origin" })
+	-- main lives in its own worktree, so origin/main can move while the branch, `work`, stays where it forked
+	tmpGit(tmp, repo, { "worktree", "add", "-q", "-b", "work", `{tmp}/branch`, "main" })
+	local branch = `{tmp}/branch`
+	tmpGit(tmp, branch, { "fetch", "-q", "origin" })
 	-- the branch's own work: one suite spec edited, one added and not yet tracked
-	writeAt(repo, "z-nile/tests/edited.spec.luau", spec("edited", PASSES) .. "-- edited on the branch\n")
-	writeAt(repo, "z-nile/tests/new.spec.luau", spec("new", PASSES))
-	return { tmp = tmp, repo = repo, home = `{repo}/z-nile`, fakeHome = fakeHome }
+	writeAt(branch, "z-nile/tests/edited.spec.luau", spec("edited", PASSES) .. "-- edited on the branch\n")
+	writeAt(branch, "z-nile/tests/new.spec.luau", spec("new", PASSES))
+	return { tmp = tmp, repo = branch, main = repo, home = `{branch}/z-nile`, fakeHome = fakeHome }
 end
 
--- origin/main's z-nile/settings.toml becomes `text` (nil: no such file), by a commit of that file alone and a fetch
-local function setMain(w: World, text: string?)
+-- a commit on main (in its own worktree) and a fetch in the branch, so origin/main moves and the branch does not
+local function onMain(w: World, rel: string, text: string?, msg: string)
 	if text == nil then
-		tmpGit(w.tmp, w.repo, { "rm", "-q", "--", "z-nile/settings.toml" })
-		tmpGit(w.tmp, w.repo, {
-			"-c",
-			"user.name=c0581",
-			"-c",
-			"user.email=c0581@example.invalid",
-			"commit",
-			"-qm",
-			"no switch",
-		})
+		tmpGit(w.tmp, w.main, { "rm", "-q", "--", rel })
 	else
-		writeAt(w.repo, "z-nile/settings.toml", text)
-		commitAll(w.tmp, w.repo, "switch", { "z-nile/settings.toml" })
+		writeAt(w.main, rel, text)
+		tmpGit(w.tmp, w.main, { "add", "--", rel })
 	end
+	tmpGit(
+		w.tmp,
+		w.main,
+		{ "-c", "user.name=c0581", "-c", "user.email=c0581@example.invalid", "commit", "-qm", msg }
+	)
 	tmpGit(w.tmp, w.repo, { "fetch", "-q", "origin" })
+end
+
+-- origin/main's z-nile/settings.toml becomes `text` (nil: no such file)
+local function setMain(w: World, text: string?)
+	onMain(w, "z-nile/settings.toml", text, "the switch")
 end
 
 local function run(w: World, args: { string }, extra: { [string]: string }?): ExecResult
@@ -343,7 +347,7 @@ return t.spec("c0581: the runner under the suspension", function(it)
 	end)
 
 	it(
-		"AC3: only origin/main's switch suspends: not the working tree's, not a missing origin/main",
+		"AC2: only origin/main's switch suspends: not the working tree's, not a missing origin/main",
 		function()
 			setMain(w, nil)
 			-- the branch's working tree says suspended; origin/main does not
@@ -371,5 +375,34 @@ return t.spec("c0581: the runner under the suspension", function(it)
 		setMain(w, ON)
 		r = run(w, { "tests/old.spec.luau" })
 		t.assert(r.code == 0 and skipped(r, "old"), show(r))
+	end)
+
+	it(
+		"AC2: a suite spec only main changed since the branch forked is not the branch's: it still skips",
+		function()
+			onMain(
+				w,
+				"z-nile/tests/old.spec.luau",
+				spec("old", fails("old")) .. "-- changed on main\n",
+				"main edits old"
+			)
+			local r = run(w, { "tests/old.spec.luau" })
+			t.assert(r.code == 0 and skipped(r, "old"), show(r))
+		end
+	)
+
+	it("AC2: when the branch's changes cannot be read, every spec runs and the runner says why", function()
+		local index = `{w.main}/.git/worktrees/branch/index`
+		t.assert(fs.isFile(index), `no index at {index}`)
+		local saved = fs.readFile(index)
+		fs.writeFile(index, "not an index")
+		local ok, r = pcall(run, w, { "tests/old.spec.luau" })
+		fs.writeFile(index, saved)
+		t.assert(ok, tostring(r))
+		local res = r :: ExecResult
+		t.assert(ran(res, "old") and has(res.stderr, "could not read which z-nile specs changed"), show(res))
+		-- the index is back: the branch's changes read again and old skips
+		res = run(w, { "tests/old.spec.luau" })
+		t.assert(res.code == 0 and skipped(res, "old"), show(res))
 	end)
 end)
