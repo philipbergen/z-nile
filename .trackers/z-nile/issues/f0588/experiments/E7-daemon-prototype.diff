@@ -1,0 +1,38 @@
+diff --git a/go-base/internal/web/units.go b/go-proto/internal/web/units.go
+index f68dd9c..300f494 100644
+--- a/go-base/internal/web/units.go
++++ b/go-proto/internal/web/units.go
+@@ -43,6 +43,10 @@ type unit struct {
+ 	Subject      string         `json:"subject,omitempty"`
+ 	Fate         string         `json:"fate,omitempty"` // a stub: withdrawn, removed or renumbered (To)
+ 	To           string         `json:"to,omitempty"`
++	// f0588: the ticket's risk (a raft's: its riskiest member's) and when it entered its current state (UTC epoch seconds); each
++	// is left out when the engine does not know it
++	Risk  string   `json:"risk,omitempty"`
++	Since *float64 `json:"since,omitempty"`
+ }
+ type unitFacts struct {
+ 	Version      int        `json:"version"`
+@@ -69,6 +73,7 @@ var (
+ 	unitStates  = map[string]bool{"backlog": true, "active": true, "done": true, "closed": true, "retired": true, "withdrawn": true}
+ 	unitKinds   = map[string]bool{"ticket": true, "raft": true}
+ 	unitFates   = map[string]bool{"withdrawn": true, "removed": true, "renumbered": true}
++	unitRisks   = map[string]bool{"easy": true, "normal": true, "risky": true}
+ 	// a tributary name as the engine writes it (tributaries.nameOk): lowercase words joined by hyphens
+ 	nameShape = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+ )
+@@ -167,6 +172,14 @@ func (h *Handler) readUnits() (unitsView, string) {
+ 			u.Fate = ""
+ 			fs.Dropped++
+ 		}
++		if u.Risk != "" && !unitRisks[u.Risk] {
++			u.Risk = ""
++			fs.Dropped++
++		}
++		if u.Since != nil && *u.Since < 0 {
++			u.Since = nil
++			fs.Dropped++
++		}
+ 		kept = append(kept, u)
+ 	}
+ 	fs.Units = kept
