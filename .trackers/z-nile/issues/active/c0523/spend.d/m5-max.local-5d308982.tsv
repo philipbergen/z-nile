@@ -232,3 +232,14 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-10 03:34	69 specs	0	0	test			283.871	301.480		283.871	tokens,ai
 2026-12-10 03:26	4 runs	0	0	other			1257.684	6.080			tokens,ai
 2026-12-10 03:34	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-10 03:43	affected	0	0	test			505.270	2697.270		505.270	tokens,ai
+2026-12-10 03:43	1 spec	0	0	test			15.885	38.410		15.885	tokens,ai
+2026-12-10 03:43	1 spec	0	0	test			29.775	48.830		29.775	tokens,ai
+2026-12-10 03:46	1 spec	0	0	test			123.973	86.650		123.973	tokens,ai
+2026-12-10 03:48	1 spec	0	0	test			168.756	79.200		168.756	tokens,ai
+2026-12-10 03:49	1 spec	0	0	test			32.975	28.410		32.975	tokens,ai
+2026-12-10 03:50	1 spec	0	0	test			32.467	28.340		32.467	tokens,ai
+2026-12-10 03:50	1 spec	0	0	test			9.270	46.430		9.270	tokens,ai
+2026-12-10 03:50	2 specs	0	0	test			2.656	2.260		2.656	tokens,ai
+2026-12-10 03:50	2 runs	0	0	other			1400.973	0.290			tokens,ai
+2026-12-10 03:51	c0523: verification log for final-review-002	0	0	code-review							tokens,wall,cpu,ai
