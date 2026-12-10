@@ -550,7 +550,7 @@ func LatestRound(files map[string]string, kind, doc string, isBacklog func(strin
 		}
 	}
 	malformed := ""
-	if len(findings) == 0 && len(ParseJudgedFails(review)) == 0 && verdict != "approve" {
+	if len(findings) == 0 && len(ParseJudgedFails(review)) == 0 && !VerdictApproves(verdict) {
 		if verdict == "" {
 			malformed = fmt.Sprintf("%s has no Verdict line and no findings: fix the file or redo the round", bestName)
 		} else {
@@ -579,6 +579,9 @@ func LatestRound(files map[string]string, kind, doc string, isBacklog func(strin
 	}
 }
 
+// VerdictApproves reports whether a review's Verdict word approves: exactly "approve", as legacy Luau compares it.
+func VerdictApproves(verdict string) bool { return verdict == "approve" }
+
 // NextRoundStep computes the next review step from the latest round and maximum allowed rounds.
 func NextRoundStep(latest *RoundInfo, max int) RoundStep {
 	if latest == nil {
@@ -588,7 +591,7 @@ func NextRoundStep(latest *RoundInfo, max int) RoundStep {
 	if latest.Malformed != "" {
 		return RoundStep{Kind: "malformed", Number: n, Max: max, Reason: latest.Malformed}
 	}
-	if latest.Verdict == "approve" {
+	if VerdictApproves(latest.Verdict) {
 		return RoundStep{Kind: "settled", Number: n, Max: max}
 	}
 	if !latest.Responded {

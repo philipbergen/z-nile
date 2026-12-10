@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -562,17 +561,15 @@ func StopActiveRaft(ctx context.Context, env guardutil.Env, raftID string) error
 		}
 		if onGitHub(ctx, e.RepoRoot, e.Environ) {
 			ghCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-			cmd := exec.CommandContext(ghCtx, "gh", "pr", "list", "--head", head, "--state", "open", "--json", "url", "-q", ".[0].url")
-			cmd.Dir = e.RepoRoot
-			if e.Environ != nil {
-				cmd.Env = e.Environ
+			// gh resolves against the command's own PATH (env), as every Wave C gh call does
+			if cmd, cerr := CommandInEnv(ghCtx, e.RepoRoot, e.Environ, "gh", "pr", "list", "--head", head, "--state", "open", "--json", "url", "-q", ".[0].url"); cerr == nil {
+				out, gerr := cmd.Output()
+				url := strings.TrimSpace(string(out))
+				if gerr == nil && url != "" && url != "null" {
+					pr = "its pull request " + url
+				}
 			}
-			out, gerr := cmd.Output()
 			cancel()
-			url := strings.TrimSpace(string(out))
-			if gerr == nil && url != "" && url != "null" {
-				pr = "its pull request " + url
-			}
 		}
 		fmt.Fprintf(e.Stdout, "%s and %s are left as they are: close or keep them yourself\n", branch, pr)
 	}

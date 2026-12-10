@@ -1,0 +1,143 @@
+package deliveryutil
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"znile/internal/cmd/query"
+	"znile/internal/store"
+)
+
+func TestReadyCheckReasonEasyGuessesVsDispatch(t *testing.T) {
+	doc := `---
+id: c0001
+type: chore
+title: Demo
+slug: demo
+raft: R0001
+depends_on: []
+emergent: false
+design: ready
+risk: easy
+created: 2026-01-01
+status: prepared-alpha-beta-gamma
+---
+
+## Problem
+p
+
+## Solution
+s
+
+## Design
+d
+
+## Acceptance criteria
+- AC1: ok
+
+## Test plan
+t
+`
+	chk := "check \"AC1: ok\" true\n"
+	partsBefore, err := query.BuildContract(doc, chk, map[string]string{}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	partHashes := query.PartHashes(partsBefore)
+	approvalText := "# approval\nwhen\twho\thash\tparts\n2026-01-01T00:00:00Z\tuser\t" + query.HashContract(partsBefore) + "\tdesign=" + partHashes["design"] + ";check.sh=" + partHashes["check.sh"] + ";risk=" + partHashes["risk"] + "\n"
+	guessText := "# guesses\n- G1 (design, 2026-01-01): Open? Chose: Yes. Why: Simple.\n"
+
+	mkRaft := func(requireApproval bool) ReadyRaft {
+		return ReadyRaft{
+			ID:     "R0001",
+			Where:  "backlog",
+			Status: "prepared",
+			Dir:    ".trackers/z-nile/rafts/R0001",
+			Design: "ready",
+			Doc:    "---\nid: R0001\nissues: [c0001]\ndesign: ready\n---\n",
+			Listed: []string{"c0001"},
+			Files:  map[string]string{"check.sh": "check \"RC1: ok\" true\n"},
+			Members: []ReadyMember{{
+				ID:           "c0001",
+				Design:       "ready",
+				Doc:          doc,
+				Files:        map[string]string{"c0001.md": doc, "check.sh": chk, "guesses.md": guessText, "approval.md": approvalText},
+				Specs:        map[string]string{},
+				Approval:     approvalText,
+				HasApproval:  true,
+				ApprovalFile: ".trackers/z-nile/issues/c0001/approval.md",
+			}},
+			Loaded:          true,
+			RequireApproval: requireApproval,
+		}
+	}
+
+	// Outside dispatch, easy member with only guesses changed after approval is accepted (done asks).
+	if why, done := ReadyCheckReason(mkRaft(false)); !done || why != "" {
+		t.Fatalf("expected easy member with guesses-only change to pass outside dispatch, got %q (done=%v)", why, done)
+	}
+	// Under dispatch (requireApproval=true), easy member MUST have approval holding on all parts including guesses.
+	if why, done := ReadyCheckReason(mkRaft(true)); !done || why == "" {
+		t.Fatalf("expected easy member with guesses change to be refused under dispatch")
+	}
+}
+
+func TestCheckPathsLint(t *testing.T) {
+	probs := ZNFindProblems(`d=$(./zn find c0001)
+cat "$ZN_ROOT/$d/c0001.md"
+`)
+	if len(probs) == 0 || !strings.Contains(probs[0], "zn-find-prefix") {
+		t.Fatalf("expected zn-find-prefix problem, got %v", probs)
+	}
+	seq := SequestrationProblems(`cat "$HERE/notes.txt"`, "c0001")
+	if len(seq) == 0 || !strings.Contains(seq[0], "branch-editable read") {
+		t.Fatalf("expected branch-editable read problem, got %v", seq)
+	}
+	// Done items are exempt in LintCheckItem.
+	out, err := LintCheckItem(t.TempDir(), CheckLintTarget{Dir: "x", ID: "c0001", Kind: store.KindIssue, State: store.StateDone}, nil)
+	if err != nil || len(out) != 0 {
+		t.Fatalf("expected done item exempt, got out=%v err=%v", out, err)
+	}
+}
+
+func TestRefuseListMode(t *testing.T) {
+	if err := RefuseListMode([]string{"AC_LIST=1"}); err == nil {
+		t.Fatal("expected refusal when AC_LIST=1")
+	}
+	if err := RefuseListMode([]string{"AC_LIST="}); err != nil {
+		t.Fatalf("expected no refusal when AC_LIST empty, got %v", err)
+	}
+}
+
+func TestCommandInEnvResolvesChildPATH(t *testing.T) {
+	tmp := t.TempDir()
+	bin := filepath.Join(tmp, "my-child-tool")
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\necho from-child-path\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out, errBuf bytes.Buffer
+	ok, code := StreamCommand(context.Background(), tmp, []string{"PATH=" + tmp + ":/bin:/usr/bin"}, &out, &errBuf, "my-child-tool")
+	if !ok || code != 0 || strings.TrimSpace(out.String()) != "from-child-path" {
+		t.Fatalf("expected child PATH resolution to succeed, ok=%v code=%d out=%q err=%q", ok, code, out.String(), errBuf.String())
+	}
+}
+
+func TestMutantsOwedAndCarries(t *testing.T) {
+	mText := "| rule | case | mutant | result |\n|---|---|---|---|\n| R1 | TestFoo | a.go:1 flip | killed |\n"
+	rows := MutantsRows(mText)
+	if len(rows) != 1 || rows[0].Result != "killed" {
+		t.Fatalf("unexpected mutants parse: rows=%v", rows)
+	}
+	ok, hint := MutantsCarries("- Mutants: mutants.md\n")
+	if !ok || hint != "" {
+		t.Fatalf("expected MutantsCarries true, got ok=%v hint=%q", ok, hint)
+	}
+	ok2, hint2 := MutantsCarries("- `Mutants: mutants.md`\n")
+	if ok2 || hint2 == "" {
+		t.Fatalf("expected near-miss hint, got ok=%v hint=%q", ok2, hint2)
+	}
+}
