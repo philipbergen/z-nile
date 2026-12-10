@@ -1,0 +1,110 @@
+E11 round 3 (2026-12-10): the owner's ruling "Share code, own data" built: transplant.mjs (replacing transplant.py) moves today's
+code once into the kit's KIT as parts of a world, each block makes its own world; the page is 2,959 lines and 0.30 MB.
+./zn run --time 3500 -- python3 -I experiments/E11-prototype/E11-mutants.py <prototype> acceptance, on all three rounds' builds
+and the designer's own. Same reading as above. After this run AC11's takeover case was made to take a lost worker's work (it had
+skipped it when the route's worker offered none) and to assert the work is back in the Workers queue; that found the kit's
+closeModal touching the page when a block heard a takeover (now one pure closeModal for every block), and the prototype and the
+"takeover is not told" build were run again (their lines below are from that rerun; the new assertion only adds a failure, so every
+other line stands).
+F1 every block hollow (one made-up line)                                   fail: AC2 AC4 AC8 AC11 AC13 | pass: AC1 AC3 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+F1 tickets keeps 3 rows (round 1's prototype)                              fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F1 tickets drops its column headers                                        fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F1 guess drops its h3 headings                                             fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F1 stats drops half its text                                               fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F3 a shared store in the kit (the stats tick moves it, workers.queue shows it) fail: AC2 AC8 AC11 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+F3 a shared store in the shell                                             fail: AC2 AC8 AC11 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+F3 a store beside MOCK handed through ctx.world (the reviewer's)           fail: AC2 AC8 AC11 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+F3 a block reads the shell's state                                         fail: AC2 AC8 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F3 a block reads the clock                                                 fail: AC2 AC8 AC11 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+F2 tickMock only steps MOCK (screen never moves)                           fail: AC8 AC11 AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+F2 no redraw after an act                                                  fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 withFocus is f()                                                        fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 the tick redraws the whole view                                         fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 no Talk control handler                                                 fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 the menu's Reset does nothing                                           fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 apply ignores open, close, modal and route                              fail: AC4 AC11 | pass: AC1 AC2 AC3 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 typing redraws the whole mark (round 1's G18)                           fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 a click on a field is an act                                            fail: none | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 a mock form submits the page                                            fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 Enter in a field does nothing                                           fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F8 a mock act's toast is unmarked                                          fail: AC4 | pass: AC1 AC2 AC3 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+a part registration does not reach (slots ignore live parts)               fail: AC3 AC8 | pass: AC1 AC2 AC4 AC5 AC6 AC7 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+a list route registration does not reach (kind-or-view lookup)             fail: AC3 | pass: AC1 AC2 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+a live painter that never paints (themes)                                  fail: AC4 AC8 AC13 | pass: AC1 AC2 AC3 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+no rail redraw on a direct load                                            fail: AC5 AC8 AC13 | pass: AC1 AC2 AC3 AC4 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F7 the 15 s refresh ignores a surface's refresh                            fail: AC3 AC5 AC13 | pass: AC1 AC2 AC4 AC6 AC7 AC8 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F7 the top bar ignores live parts                                          fail: AC3 | pass: AC1 AC2 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+a text-matching app-surfaces check                                         fail: AC8 AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage fails when its first run fails and the others pass:)
+F10 the tool ignores issues/active/                                        fail: AC8 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F3 the tool has no isolation rule                                          fail: AC8 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+the mark's colours fail contrast                                           fail: AC8 AC12 AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC11 (AC13: the stage passes on the app as it is:)
+F4 the stage's runs are not chained (the last one decides)                 fail: AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 (AC13: the stage fails when its first run fails and the others pass:)
+F5 the guard hangs on one file (round 1's)                                 fail: AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 (AC13: with one of the five files missing the stage still runs, and fails:)
+R3 F2 deadacts: 13 controls do nothing (the reviewer's), Pause and speed too fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 F2 nolinks: eight blocks link nowhere (the reviewer's)                  fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 F2 nosim: no block moves (the reviewer's)                               fail: AC2 AC8 AC11 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+R3 F2 nocharts: every chart left empty (the reviewer's)                    fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 F1 approvals.actions shows a made-up walkthrough                        fail: AC4 AC11 | pass: AC1 AC2 AC3 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 F2 Hide conversation does nothing                                       fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 F2 Undo does nothing                                                    fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 F3 the tick redraws marks whole (round 2's tick)                        fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 F4 Setup twice in the rail (round 2's NAV patch)                        fail: AC5 AC8 AC13 | pass: AC1 AC2 AC3 AC4 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+R3 F5 charts drawn at a fixed width                                        fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 F5 the narrow window ignored                                            fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 F6 Pause and speed per block (round 2's)                                fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 F6 a send-back is not told to the other simulations                     fail: AC8 AC11 AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+R3 F9 the worker's mark wraps its fixed panel                              fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+R3 ruling: one world for every block (shared data)                         fail: AC2 AC4 AC8 AC11 AC13 | pass: AC1 AC3 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+R3 ruling: a part keeps state in its closure                               fail: AC2 AC8 AC11 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+R3 ruling: a kit part no block uses is left behind                         fail: AC8 AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+R3 ruling: the kit's table of parts is not frozen                          fail: AC2 AC8 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F5 a missing file is skipped, not failed                                   fail: none | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+conforming prototype                                                       fail: none | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 
+R3 F6 a takeover is not told to the other simulations                      fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 
+Still passing, both equivalent (as in round 2): a click on a field acting (no field of today's page carries data-act, so no
+click on a field reaches an act either way) and a missing file skipped (node fails on a missing file and names it anyway).
+
+E11 round 2 (2026-12-10): ./zn run --time 2400 -- python3 -I experiments/E11-prototype/E11-mutants.py <prototype> acceptance
+(<prototype> built by r3build: transplant.py and assemble.py from today's z-nile/app/index.html, E11-live.py's live.js, the tool and
+the CommonJS harness from harness-cjs.py, gate-edit.py on z-nile/check.sh). Each line: one build, the ACs it fails and passes.
+AC13 runs the stage in a temporary home; its last assertion (--plan) needs the whole repository and is run in the worktree by E12,
+so "AC13 up to --plan" counts as passing here. A page build that breaks the gate's tool also fails AC13 (the stage runs the tool).
+Two builds behave as the Design does and are equivalent, not missed: "a click on a field is an act" (no field of today's page
+carries data-act, so the shell's guard never decides anything today) and "a missing file is skipped, not failed" (node itself
+fails on a missing file and names its path, so the stage still fails naming it).
+conforming prototype                                                       fail: none | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F1 every block hollow (one made-up line)                                   fail: AC2 AC4 AC8 AC11 | pass: AC1 AC3 AC5 AC6 AC7 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F1 tickets keeps 3 rows (round 1's prototype)                              fail: AC8 AC11 AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+F1 tickets drops its column headers                                        fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F1 guess drops its h3 headings                                             fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F1 stats drops half its text                                               fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F3 a shared store in the kit (the stats tick moves it, workers.queue shows it) fail: AC2 AC8 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F3 a shared store in the shell                                             fail: AC2 AC8 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F3 a store beside MOCK handed through ctx.world (the reviewer's)           fail: AC2 AC8 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F3 a block reads the shell's state                                         fail: AC2 AC8 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F3 a block reads the clock                                                 fail: AC2 AC8 AC13 | pass: AC1 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F2 tickMock only steps MOCK (screen never moves)                           fail: AC8 AC11 AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC12 (AC13: the stage passes on the app as it is:)
+F2 no redraw after an act                                                  fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 withFocus is f()                                                        fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 the tick redraws the whole view                                         fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 no Talk control handler                                                 fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 the menu's Reset does nothing                                           fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 apply ignores open, close, modal and route                              fail: AC4 AC11 | pass: AC1 AC2 AC3 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 typing redraws the whole mark (round 1's G18)                           fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 a click on a field is an act                                            fail: none | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 a mock form submits the page                                            fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F2 Enter in a field does nothing                                           fail: AC11 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F8 a mock act's toast is unmarked                                          fail: AC4 | pass: AC1 AC2 AC3 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+a part registration does not reach (slots ignore live parts)               fail: AC3 AC8 | pass: AC1 AC2 AC4 AC5 AC6 AC7 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+a list route registration does not reach (kind-or-view lookup)             fail: AC3 | pass: AC1 AC2 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+a live painter that never paints (themes)                                  fail: AC4 AC8 AC13 | pass: AC1 AC2 AC3 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+no rail redraw on a direct load                                            fail: AC5 AC8 AC13 | pass: AC1 AC2 AC3 AC4 AC6 AC7 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F7 the 15 s refresh ignores a surface's refresh                            fail: AC3 AC5 AC13 | pass: AC1 AC2 AC4 AC6 AC7 AC8 AC9 AC11 AC12 (AC13: the stage passes on the app as it is:)
+F7 the top bar ignores live parts                                          fail: AC3 | pass: AC1 AC2 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+a text-matching app-surfaces check                                         fail: AC8 AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 (AC13: the stage fails when its first run fails and the others pass:)
+F10 the tool ignores issues/active/                                        fail: AC8 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+F3 the tool has no isolation rule                                          fail: AC8 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
+the mark's colours fail contrast                                           fail: AC8 AC12 AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC9 AC11 (AC13: the stage passes on the app as it is:)
+F4 the stage's runs are not chained (the last one decides)                 fail: AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 (AC13: the stage fails when its first run fails and the others pass:)
+F5 the guard hangs on one file (round 1's)                                 fail: AC13 | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 (AC13: with one of the five files missing the stage still runs, and fails:)
+F5 a missing file is skipped, not failed                                   fail: none | pass: AC1 AC2 AC3 AC4 AC5 AC6 AC7 AC8 AC9 AC11 AC12 AC13 (AC13 up to --plan, which needs the repository)
