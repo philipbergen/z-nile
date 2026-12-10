@@ -134,16 +134,20 @@ func startDaemonAC2(t *testing.T, znliveBin, stateDir, sockDir, repoDir string) 
 		cancel()
 	}
 	t.Cleanup(stop)
-	sockPath := filepath.Join(sockDir, "sock")
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if c, err := net.DialTimeout("unix", sockPath, 100*time.Millisecond); err == nil {
-			_ = c.Close()
-			return sockPath, stop
+	// Readiness: the daemon writes the socket pointer only once its listener is up, so read it and dial the path it names.
+	ptrPath := filepath.Join(stateDir, "socket")
+	for i := 0; i < 300; i++ {
+		if raw, rerr := os.ReadFile(ptrPath); rerr == nil {
+			if p := strings.TrimSpace(string(raw)); p != "" {
+				if c, derr := net.DialTimeout("unix", p, 100*time.Millisecond); derr == nil {
+					_ = c.Close()
+					return p, stop
+				}
+			}
 		}
 		time.Sleep(30 * time.Millisecond)
 	}
-	t.Fatalf("daemon socket %s did not become ready; stderr:\n%s", sockPath, stderr.String())
+	t.Fatalf("daemon socket not ready: no dialable path named by %s; stderr:\n%s", ptrPath, stderr.String())
 	return "", stop
 }
 
@@ -194,11 +198,18 @@ func TestAC2_OwnerToken(t *testing.T) {
 
 	// 3. CLI --owner refuses non-TTY stdin/stdout with exit 2 and prints no #t=
 	stateDir := filepath.Join(tmp, "d")
-	sockDir := filepath.Join(tmp, "s")
-	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+	// A short sock dir of its own: the daemon binds <sockDir>/zl-<uid>-<12 hex>.sock (where.SocketPathIn), or a /tmp
+	// path when that is over 100 bytes, and names the path it chose in <stateDir>/socket. Its cleanup is registered
+	// before the daemon's, so it runs after the daemon stops.
+	sockDir, err := os.MkdirTemp("", "s")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(sockDir, 0o700); err != nil {
+	if realSock, rerr := filepath.EvalSymlinks(sockDir); rerr == nil {
+		sockDir = realSock
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(sockDir) })
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	nonTTY := exec.Command(znliveBin, "app", "--owner", "--dir", stateDir, "--sock-dir", sockDir, "--repo", repoDir)
@@ -206,7 +217,7 @@ func TestAC2_OwnerToken(t *testing.T) {
 	var ntOut, ntErr bytes.Buffer
 	nonTTY.Stdout = &ntOut
 	nonTTY.Stderr = &ntErr
-	err := nonTTY.Run()
+	err = nonTTY.Run()
 	if err == nil {
 		t.Fatalf("expected non-TTY app --owner to exit 2, got 0 (stdout=%q)", ntOut.String())
 	}
