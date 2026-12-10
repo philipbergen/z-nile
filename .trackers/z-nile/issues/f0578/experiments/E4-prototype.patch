@@ -1,0 +1,170 @@
+--- a/z-nile/app/live.js
++++ b/z-nile/app/live.js
+@@ -701,15 +701,11 @@
+     }
+     /* the badge: live (real data) or simulated, per view */
+     function badge(a) {
+-      const name = a.name + (a.kind === "queue" ? " queue entry" : "");
++      const name = String(a.name);
+       let res;
+-      if (a.on && a.isDetail) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
+-      else if (a.on && a.isSetup && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
+-      else if (a.on && a.isThemes && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
+-      else if (a.on && a.isApprovals && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
+-      else if (!a.on || !a.isWorkers || a.kind === "queue") res = { cls: "", dot: false, text: name + ": simulated" };
++      if (!a.on || !a.live) res = { cls: "", dot: false, text: name + ": simulated" };
+       else if (a.err) res = { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" };
+-      else if (!a.stream) res = { cls: "warn", dot: false, text: name + ": live, " + (a.why || "reconnecting") };
++      else if (a.needsStream && !a.stream) res = { cls: "warn", dot: false, text: name + ": live, " + (a.why || "reconnecting") };
+       else res = { cls: "live", dot: true, text: name + ": live" };
+       if (a.on && a.banners === "off") res.text += ", banners off";
+       return res;
+@@ -1366,10 +1362,10 @@
+     }
+     /* what this layer needs from the page; the first two are replaced, so they must be writable global functions */
+     const present = {
+-      renderWorkers: typeof renderWorkers, renderView: typeof renderView, liveText: typeof liveText, renderDetail: typeof renderDetail, ensurePage: typeof ensurePage,
+-      withFocus: typeof withFocus, queueHtml: typeof queueHtml, queue: typeof queue, updateLive: typeof updateLive, esc: typeof esc, mono: typeof mono,
++      renderWorkers: typeof renderWorkers, renderView: typeof renderView, liveText: typeof liveText, ensurePage: typeof ensurePage,
++      withFocus: typeof withFocus, updateLive: typeof updateLive, esc: typeof esc, mono: typeof mono,
+       ic: typeof ic, pl: typeof pl, fmtDur: typeof fmtDur, ptTime: typeof ptTime, "$": typeof $, "$$": typeof $$,
+-      NAV: typeof NAV, st: typeof st, sim: typeof sim, WSTATE: typeof WSTATE, parseRoute: typeof parseRoute, applyRoute: typeof applyRoute
++      NAV: typeof NAV, st: typeof st, WSTATE: typeof WSTATE, parseRoute: typeof parseRoute, applyRoute: typeof applyRoute
+     };
+     const missing = Object.keys(present).filter(k => present[k] === "undefined");
+     for (const k of ["renderWorkers", "renderView", "liveText", "parseRoute"]) {
+@@ -1396,26 +1392,33 @@
+     }
+     LIVE.banners = bannerState();
+ 
++    /* f0578: the one table of live surfaces. A surface is live exactly when it has an entry here and the page is served over http. */
++    const SURF = {};
++    function liveSurface(id, spec) { SURF[id] = spec; }
++    const viewSurface = () => { const r = st.route || {}; const s = r.kind ? SURF[r.kind] : SURF[st.view]; return LIVE.on && s && !s.part ? s : null; };
++    const badgeName = () => { const r = st.route || {}; return isDetail() ? r.kind.charAt(0).toUpperCase() + r.kind.slice(1) : label(st.view) + (r.kind === "queue" ? " queue entry" : ""); };
+     function updateBadge() {
+-      const route = st.route || {};
+-      const b = R.badge({ on: LIVE.on, isWorkers: st.view === "workers", isApprovals: st.view === "approvals", isThemes: st.view === "themes", isSetup: st.view === "setup", isDetail: isDetail(), kind: route.kind, name: isDetail() ? route.kind.charAt(0).toUpperCase() + route.kind.slice(1) : label(st.view), err: isDetail() ? (LIVE.ap.err || LIVE.th.err || LIVE.un.err) : st.view === "approvals" ? LIVE.ap.err : st.view === "themes" ? LIVE.th.err : st.view === "setup" ? SU.err : LIVE.err, stream: LIVE.stream, why: LIVE.why, banners: LIVE.banners });
++      const s = viewSurface();
++      const b = R.badge({ on: LIVE.on, live: !!s, name: badgeName(), err: s ? s.err() : null, needsStream: !!(s && s.stream), stream: LIVE.stream, why: LIVE.why, banners: LIVE.banners });
++      const tag = doc.getElementById("mocktag");
++      if (tag) tag.hidden = !!s;
+       const btn = LIVE.on && LIVE.banners === "ask" ? ' <button type="button" class="btn sm" data-banners="ask">Show banners</button>' : "";
+       paint(badgeEl(), b.cls, (b.dot ? '<span class="live-dot" aria-hidden="true"></span>' : "") + esc(R.md.visible(String(b.text))) + btn);
+     }
+     const origRenderWorkers = g.renderWorkers, origLiveText = g.liveText;
+     function renderLiveWorkers() {
+       ensurePage("workers");
+-      sim.sel = null; // the worker drawer is the simulation's: it never opens over the real list
+       const v = $("#view"), sc = v.scrollTop;
+       withFocus(() => {
+         $("#pg-h").innerHTML = R.header(LIVE.state);
+-        const q = queueHtml(queue()).replace('<h2 id="qph">', '<h2 id="qph"><span class="srcbadge sim">simulated</span> ');
+-        $("#pg-body").innerHTML = '<div class="wlayout">' + R.body(LIVE.state, LIVE.err, UN.resp ? { units: UN, approvals: AP.resp, themes: TH.resp } : null) + q + "</div>";
+-        renderDetail();
++        $("#pg-body").innerHTML = fill('<div class="wlayout">' + R.body(LIVE.state, LIVE.err, UN.resp ? { units: UN, approvals: AP.resp, themes: TH.resp } : null) + '<div data-slot="workers.queue"></div></div>');
+       });
+       v.scrollTop = sc;
+     }
+     g.renderWorkers = function () { if (LIVE.on) renderLiveWorkers(); else origRenderWorkers(); updateBadge(); };
++    /* a slot of a live view holds a part: its live renderer when it has one, else the page's mock of it (marked), else nothing */
++    const MK = typeof MOCK !== "undefined" ? MOCK : null;
++    const fill = html => String(html).replace(/<div data-slot="([a-z0-9.-]+)"><\/div>/g, (all, id) => (SURF[id] && SURF[id].part ? '<div data-slot="' + id + '">' + SURF[id].part(st.route) + "</div>" : MK && typeof MK.render === "function" ? '<div data-slot="' + id + '">' + MK.render(id, st.route) + "</div>" : all));
+     g.liveText = function () {
+       if (!LIVE.on || !LIVE.state) return origLiveText();
+       const n = LIVE.state.workers.filter(w => w.state === "working").length;
+@@ -1534,7 +1537,7 @@
+     }
+     /* what is on show is repainted only when what it is made of changed: an event that changes nothing repaints nothing (the reader's
+        place, a half-written message and the scroll position are not touched) */
+-    function repaint() { if (st.view === "approvals") paintApprovals(); else if (st.view === "themes") paintThemes(); else if (st.view === "setup") paintSetup(); else paintDetail(); }
++    function repaint() { const s = viewSurface(); if (s) s.paint(); }
+     /* one GET of a facts file: true when what it says (or whether it could be read) differs from the last time */
+     const BAD_BODY = why => ({ state: "unreadable", why });
+     function getFacts(url, S) {
+@@ -1652,24 +1655,15 @@
+       refreshUnits(); // ids become links once it is here
+       refreshApprovalsFacts();
+     }
++    const detailSpec = { paint: paintDetail, fetch() { if (!TH.resp && !TH.err) refreshThemes(); refreshUnits(); if (!AP.resp && !AP.err) refreshApprovalsFacts(); }, err: () => LIVE.ap.err || LIVE.th.err || LIVE.un.err };
++    liveSurface("themes", { paint: paintThemes, fetch() { if (!TH.resp && !TH.err) refreshThemes(); }, err: () => TH.err });
++    liveSurface("approvals", { paint: paintApprovals, fetch() { if (!TH.resp && !TH.err) refreshThemes(); refreshUnits(); if (!AP.resp && !AP.err) refreshApprovalsFacts(); }, err: () => AP.err });
++    liveSurface("setup", { paint: paintSetup, fetch() { if (ownerToken && !SU.data && !SU.err) refreshSetup(); }, err: () => SU.err });
++    liveSurface("workers", { paint: renderLiveWorkers, fetch() {}, err: () => LIVE.err, stream: true });
++    liveSurface("ticket", detailSpec); liveSurface("raft", detailSpec); liveSurface("tributary", detailSpec);
+     g.renderView = function () {
+-      if (LIVE.on && st.view === "approvals") {
+-        paintApprovals();
+-        if (!TH.resp && !TH.err) refreshThemes();
+-        refreshUnits();
+-        if (!AP.resp && !AP.err) refreshApprovalsFacts();
+-      } else if (LIVE.on && st.view === "themes") {
+-        paintThemes();
+-        if (!TH.resp && !TH.err) refreshThemes();
+-      } else if (LIVE.on && st.view === "setup") {
+-        paintSetup();
+-        if (ownerToken && !SU.data && !SU.err) refreshSetup();
+-      } else if (LIVE.on && isDetail()) {
+-        paintDetail();
+-        if (!TH.resp && !TH.err) refreshThemes();
+-        refreshUnits();
+-        if (!AP.resp && !AP.err) refreshApprovalsFacts();
+-      } else origRenderView();
++      const s = viewSurface();
++      if (s) { s.paint(); s.fetch(); } else origRenderView();
+       updateBadge();
+     };
+     /* the home view: an empty hash, or #/themes, is Themes; #/setup and #/settings map to Setup; every other hash is the page's own route. Nothing changes from file:. */
+@@ -1681,7 +1675,7 @@
+         if (first === "setup" || first === "settings") return { view: "setup", kind: null, id: null };
+         return origParse();
+       };
+-      NAV.unshift(["themes", "board", "Themes"]);
++      if (!NAV.some(x => x[0] === "themes")) NAV.unshift(["themes", "board", "Themes"]);
+       const setIdx = NAV.findIndex(x => x[0] === "settings");
+       if (setIdx >= 0) NAV[setIdx] = ["setup", "gear", "Setup"];
+       else NAV.push(["setup", "gear", "Setup"]);
+@@ -1814,7 +1808,7 @@
+         LIVE.state = s; LIVE.err = null;
+       }).catch(e => { LIVE.err = e && e.message ? e.message : String(e); }).then(() => {
+         LIVE.busy = false;
+-        if (st.view === "workers") g.renderWorkers();
++        if (st.view === "workers" && !(st.route && st.route.kind)) g.renderWorkers();
+         if (st.view === "approvals" || isDetail()) refreshApprovals();
+         else { refreshThemes(); refreshApprovalsFacts(); }
+         updateLive(); updateBadge();
+@@ -1855,7 +1849,7 @@
+     /* the page's own start code ran before this script: take the home or captured setup route now */
+     if (LIVE.on && (!String(g.location.hash || "").replace(/^#\/?/, "") || (capturedStartupToken && st.view !== "setup"))) applyRoute();
+     updateBadge();
+-    return { missing: [] };
++    return { missing: [], surfaces: Object.keys(SURF) };
+   }
+ 
+   root.LiveApp = { make, install, MD_RULES, MD_CSS };
+--- a/z-nile/tests/tooling/app-live.node.js
++++ b/z-nile/tests/tooling/app-live.node.js
+@@ -81,10 +81,11 @@
+   check("a quiet worker that holds a claim is not shown as lost", quietHtml.includes("quiet since") && !quietHtml.includes("Lost"), quietHtml.slice(0, 500));
+   check("no workers says so and names the command", R.body({ workers: [], claims: [] }, null).includes("No workers are registered") && R.body({ workers: [], claims: [] }, null).includes("./zn live register"));
+   check("an unreachable daemon names ./zn app", R.body(state, "x").includes("./zn app"));
+-  const bd = a => R.badge(Object.assign({ on: true, isWorkers: true, kind: undefined, name: "Workers", err: null, stream: true }, a));
++  const bd = a => R.badge(Object.assign({ on: true, live: true, name: "Workers", err: null, needsStream: true, stream: true }, a));
+   check("badge: workers is live", bd({}).text === "Workers: live" && bd({}).cls === "live");
+-  check("badge: another view is simulated", bd({ isWorkers: false, name: "Approvals" }).text === "Approvals: simulated");
+-  check("badge: the queue entry route is simulated", bd({ kind: "queue" }).text.endsWith("simulated"));
++  check("badge: a view with no live renderer is simulated", bd({ live: false, name: "Approvals" }).text === "Approvals: simulated");
++  check("badge: from file: a registered view is simulated", bd({ on: false }).text === "Workers: simulated");
++  check("badge: a view that needs no stream is live without it", bd({ needsStream: false, stream: false, name: "Themes" }).text === "Themes: live");
+   check("badge: reconnecting says why", bd({ stream: false, why: "too many tabs" }).text.includes("too many tabs"));
+   check("badge: unreachable names ./zn app", bd({ err: "HTTP 500" }).text.includes("./zn app"));
+   check("the badge element exists and says live or reconnecting", /Workers: live/.test(els.srcbadge.innerHTML));
+@@ -101,7 +102,7 @@
+ }
+ 
+ // the mockup's function names are missing: the layer says so visibly and starts nothing
+-for (const gone of ["renderWorkers", "queueHtml", "NAV"]) {
++for (const gone of ["renderWorkers", "withFocus", "NAV"]) {
+   const { calls, els, box } = sandbox("http:", [gone]);
+   const t = els.srcbadge && els.srcbadge.innerHTML;
+   check("missing " + gone + " is reported in the badge", !!t && t.includes(gone) && t.includes("simulated"), String(t));

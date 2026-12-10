@@ -1,0 +1,29 @@
+E15 (2026-12-09): ./zn run --time 120 -- node experiments/E15-typing.mjs <index.html> <label>, Brave headless (the machine's
+Brave Browser, DevTools protocol over node 22's WebSocket), file://<page>#/tickets. "same" is whether the field on screen is the
+element that was clicked (an expando set before typing). Keys are sent one at a time 350 ms apart, so the page's 500 ms tick
+runs while typing (the Tickets block moves).
+
+prototype (G18 as revised)
+  start rows 43
+  typed 'board' with ticks between keys: {"value":"board","caret":5,"end":5,"focused":true,"same":true,"rows":9}
+  caret at 2, typed 'X':                 {"value":"boXard","caret":3,"end":3,"focused":true,"same":true,"rows":0}
+  selected all, typed 'c0':              {"value":"c0","caret":2,"end":2,"focused":true,"same":true,"rows":23}
+  typing works
+wrong build: typing redraws the whole mark (round 1's G18)
+  start rows 43
+  typed 'board' with ticks between keys: {"value":"board","caret":5,"end":5,"focused":true,"same":false,"rows":9}
+  caret at 2, typed 'X':                 {"value":"boXard","caret":3,"end":3,"focused":true,"same":false,"rows":0}
+  selected all, typed 'c0':              {"value":"c0","caret":2,"end":2,"focused":true,"same":false,"rows":23}
+  typing is broken
+today's page
+  start rows 43
+  typed 'board' with ticks between keys: {"value":"board","caret":5,"end":5,"focused":true,"same":true,"rows":9}
+  caret at 2, typed 'X':                 {"value":"boXard","caret":3,"end":3,"focused":true,"same":true,"rows":0}
+  selected all, typed 'c0':              {"value":"c0","caret":2,"end":2,"focused":true,"same":true,"rows":23}
+  typing works
+
+Exercised: clicking into the field, typing at a steady pace across ticks, typing with the caret in the middle, typing over a
+selection; value, caret, focus, the element's identity and the narrowed list. The whole-redraw build keeps value and caret only
+because the revised withFocus puts the selection back; it replaces the field, which loses the browser's undo history and an
+input-method composition. Not exercised: undo (Cmd-Z), an input-method composition, the Send back dialog's box and the chat box
+in a browser (the acceptance harness covers those two by their listeners), Firefox and Safari. OC2 asks the owner to look.

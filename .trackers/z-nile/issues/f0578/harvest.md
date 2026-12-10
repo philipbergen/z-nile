@@ -1,0 +1,35 @@
+# harvest
+- design-review-001 F1 (erred z-design): one-off: the sequestered tests had only ever been run red; the candidate lesson (see every sequestered test green on a scratch prototype before the first review) is seen once here and goes to the lead
+- design-review-001 F2 (erred z-design): one-off: the Design named the block interface but not what each block carries, so a hollow mock passed; fixed with the block table and AC11
+- note design-review-001 F2 a criterion that still passes with the whole mock deleted (erred zz-test): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-001 F3 (erred z-design): one-off: "reads no other block's data" was checked by declared names, not by running blocks alone; fixed with the piecemeal and inert-kit rules
+- design-review-001 F4 (erred z-design): one-off: the route-to-surface lookup was given for detail routes only and registration was tested for one view; fixed with Route, surfaceOf and AC3's four kinds
+- design-review-001 F5 (erred z-design): one-off: the table had no install or refresh step, so a direct load and fresh facts were missed; fixed with refresh hooks and R18
+- design-review-001 F6 (erred z-design, upstream z-idea): z-design/run-the-other-rafts-specs
+- design-review-001 F7 (erred z-design): one-off: the Design named a full gate a z-nile merge does not run and trusted owner ids; fixed with FAIL owner and the gate stage that the done move itself triggers
+- design-review-001 F8 (erred z-design): one-off: the durable checks hung off a Luau spec c0581 suspends and pinned today's set; fixed with registry rules and a node gate stage
+- design-review-001 F9 (erred zz-test, upstream z-design): zz-test/source-text-pins-read-the-code
+- design-review-001 F10 (erred z-design): one-off: the mark's colours were measured once from typed numbers; fixed with R20, AC12 and the gate's colours rule
+- design-review-001 F11 (erred z-design): one-off: the README and live.js header describing the replaced page were left out of Touched modules
+- design-review-001 F12 (erred z-design): one-off: small named things left open (label text, a route, the slot wrapper, the arch row, a wording choice, an unmarked guess)
+- design-review-002 F1 (erred z-design, upstream zz-review): one-off: round 1 answered "a hollow mock passes" with a few sampled strings per block instead of measuring each block against today's page; fixed with KEEPS read off today's page by E14 and a prototype rebuilt to that fidelity
+- design-review-002 F2 (erred z-design): one-off: the input rule was designed against a stub DOM that could not see the screen and never typed into a browser; fixed with a faithful harness DOM, on-screen cases and E15 in headless Brave
+- note design-review-002 F2 a test that passes with the tick's redraw, the act's redraw or focus restoration removed (erred zz-test): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-002 F3 (erred z-design, upstream zz-review): one-off: round 1 tested isolation by names and by loading blocks alone, which a store shared through MOCK's closure passes; fixed by running each block in a bare context and asserting acts do not cross
+- design-review-002 F4 (erred zz-test, upstream z-design): zz-test/source-text-pins-read-the-code
+- design-review-002 F5 (erred zz-arch, upstream z-design): one-off: the stage's guard hung on one file and its modes were not stated; fixed with the five-file guard, G20 and the zz-test row
+- design-review-002 F6 (erred zz-test, upstream z-design): zz-test/source-pins-name-what-the-design-names
+- design-review-002 F7 (erred z-design): one-off: the spec's refresh member and the fillSlots override had no case; fixed with counting refresh spies and the top part in AC3
+- design-review-002 F8 (erred z-design, upstream zz-review): one-off: the Effect's toast and modal were left outside the mark; fixed by marking every effect of a mock act and AC4's toast case
+- design-review-002 F9 (erred z-design): one-off: the open bullet missed a ticket in prep and miscounted approvals; fixed by checking each concerned ticket's status and `./zn approve --check`
+- design-review-002 F10 (erred zz-test, upstream z-design): one-off: the fake tracker had no `active/` folder; fixed with a third list and a passing copy
+- design-review-003 F1 (erred z-design): one-off: round 2 recorded approvals.actions from today's whole #main, so the record pinned the walkthrough of the live approvals surface; fixed by recording only the ruling's parts (G22) and asserting no walkthrough under live Approvals
+- design-review-003 F2 (erred z-design): one-off: round 2 pinned each control's name in the markup, not what a click does; fixed with E14's per-control effect kinds and links, which AC11 clicks on the built page
+- note design-review-003 F2 a record that keeps a control's name passes with the control dead (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-003 F3 (erred z-design, upstream zz-review): one-off: the tick redrew a moving mark whole and replaced its buttons under the pointer; fixed by changing marks in place (G25) and a held-across-ticks click case
+- design-review-003 F4 (erred z-design, upstream zz-review): one-off: live.js's NAV patch appended Setup to a NAV that already had it and the tests read only the count; fixed by appending only when neither is there and asserting the rail's entries
+- design-review-003 F5 (erred z-design): one-off: the purity rule took away the chart width and the narrow window without saying what replaced them; fixed with data-fill measured by the shell and ctx.narrow (G26)
+- design-review-003 F6 (erred z-design): one-off: Pause, speed and changes acted on one block's simulation, so links led to missing pages; fixed with one clock in the shell (G24) and tells every block applies once (G23)
+- design-review-003 F7 (erred none): one-off: moot: the owner ruled the third option, shared code with own data
+- design-review-003 F8 (erred none): one-off: the open bullet's count of tickets promising an untouched page was four, not six; fixed
+- design-review-003 F9 (erred z-design): one-off: a fixed panel's wrapping mark outlined nothing, and SETUP.md still called node optional; fixed with self-marking panels (G27) and SETUP.md in Touched modules

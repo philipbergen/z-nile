@@ -1,0 +1,287 @@
+E12 round 3 (2026-12-10): E11's round-3 prototype (the owner's ruling built) placed in the worktree with gate-edit.py, zztest-edit.py,
+arch-edit.py, readme-edit.py and setup-edit.py (SETUP.md: node required for z-nile's gate) applied, all reverted after
+(a scratch copy of round 2's E12 script with SETUP.md added). The 58 spec files: the gate's stages and plan readers, the readers of zz-test and zz-arch, and the 19 spec files that read SETUP.md (some read several).
+
+== before: AC13 on the clean worktree
+X
+  AssertionError [ERR_ASSERTION]: z-nile/check.sh defines APP_NODE, app_page and app_page_wanted as the design gives them
+gate stage added to z-nile/check.sh
+zz-test row corrected in z-nile/skills/zz-test/SKILL.md
+Layout row added to z-nile/skills/zz-arch/SKILL.md
+README bullet rewritten in z-nile/README.md
+node required in SETUP.md
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+== after: every acceptance test of f0578 on the worktree
+✔ AC8: the gate's app check passes on the app and fails, naming the rule and the surface, on each broken copy (40693.163917ms)
+✔ AC9: zz-arch tells a UI ticket to change the mock first and to turn its surfaces live and delete their mock blocks in the same change (0.492959ms)
+✔ AC12: the mark has its own colour tokens in both themes, readable on every surface colour and not purple (1.686ms)
+✔ AC13: the gate runs the app's node checks in a stage of its own whenever z-nile is picked, so they hold when the Luau specs are suspended (14244.227292ms)
+✔ AC3: live.js keeps one table: exactly today's live surfaces are registered, the badge has one rule, and registering a surface makes it live everywhere (84.186375ms)
+✔ AC4: every mock surface shows marked with its owner, no live surface shows a mark, and the mockup tag shows only on mock surfaces (473.113625ms)
+✔ AC5: the rail shows live surfaces out of all, and Coverage lists every surface with its owner, the owner's status and mock or live (47.16175ms)
+✔ AC6: a live ticket, raft or tributary page stays as painted while the simulation ticks (103.048458ms)
+✔ AC7: from file:// nothing is fetched, mock surfaces show their marked blocks and surfaces without a block say which ticket makes them live (217.835542ms)
+✔ AC1: index.html holds one registry of every surface with its id, title, where, route and owner (38.256875ms)
+✔ AC2: each mock surface is one named block that holds its own data and reads no other block's, and live surfaces have none (7659.5805ms)
+✔ AC11: each mock block shows and does what today's mock does: its content, its acts and typed input, its ticks, its not-found line and a reset (15048.083917ms)
+ℹ pass 12
+ℹ fail 0
+== --plan
+engine locals: z-nile/engine
+app page (node): z-nile/app
+== the stage's five runs, timed
+ok real 2.28  <- z-nile/tests/tooling/app-surfaces.node.js z-nile/app .
+real 0.07  <- z-nile/tests/tooling/app-live.node.js z-nile/app
+real 0.26  <- z-nile/tests/tooling/app-links.node.js z-nile/app
+app-md: ok real 1.62  <- z-nile/tests/tooling/app-md.node.js z-nile/app
+real 0.04  <- z-nile/tests/acceptance/f0483/setup-ui.node.js z-nile/app
+== AC10
+ok
+app-md: ok
+PASS tests/acceptance/f0481/live-page-notify.spec.luau: 1 passed, 0 failed
+PASS tests/tooling/app-links.spec.luau: 1 passed, 0 failed
+PASS tests/tooling/app-md.spec.luau: 3 passed, 0 failed
+PASS tests/tooling/app-copy.spec.luau: 2 passed, 0 failed
+PASS tests/tooling/app-cli.spec.luau: 8 passed, 0 failed
+15 passed, 0 failed, 5 spec files
+== specs that read the gate's stages and plan, zz-test, zz-arch and SETUP.md
+      58 spec files
+PASS tests/acceptance/c0506/readme.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/f0459/no-session-model-var.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0114/docs.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/c0006/clone.spec.luau: 5 passed, 0 failed
+PASS tests/tooling/live-autostart.spec.luau: 8 passed, 0 failed
+PASS tests/acceptance/c0520/go-hygiene.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0239/stop.spec.luau: 6 passed, 0 failed
+PASS tests/tooling/gate-engine-guards.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/f0475/agents-gate.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/f0490/root-project.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/f0475/doctor-cli.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0114/gate-cover.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0111/lessons-cli.spec.luau: 12 passed, 0 failed
+PASS tests/tooling/live-gate.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0111/metrics-lessons.spec.luau: 5 passed, 0 failed
+PASS tests/tooling/kzone.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/c0489/host-and-docs.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0115/lessons.spec.luau: 13 passed, 0 failed
+PASS tests/acceptance/c0120/layout.spec.luau: 8 passed, 0 failed
+PASS tests/acceptance/c0476/docs-adoption-3d.spec.luau: 2 passed, 0 failed
+PASS tests/tooling/gatequeue.spec.luau: 21 passed, 0 failed
+PASS tests/acceptance/c0120/graph-homes.spec.luau: 10 passed, 0 failed
+PASS tests/acceptance/c0441/lessons-and-docs.spec.luau: 3 passed, 0 failed
+PASS tests/acceptance/c0493/select-isolation.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0049/par-stages.spec.luau: 9 passed, 0 failed
+PASS tests/tooling/gate-home-cache.spec.luau: 1 passed, 0 failed
+FAIL tests/acceptance/c0115/absence.spec.luau :: no live file names an old skill
+FAIL tests/acceptance/c0115/absence.spec.luau :: no code or spec names a path through a .claude/skills link
+FAIL tests/acceptance/c0115/absence.spec.luau: 4 passed, 2 failed
+PASS tests/acceptance/c0136/cli.spec.luau: 8 passed, 0 failed
+PASS tests/acceptance/c0115/layout.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0191/docs.spec.luau: 11 passed, 0 failed
+PASS tests/acceptance/c0266/docs.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0115/docs.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0441/local-limit.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0120/docs.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0156/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/f0507/unit.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0172/merge.spec.luau: 17 passed, 0 failed
+PASS tests/acceptance/c0184/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0185/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0193/docs.spec.luau: 2 passed, 0 failed
+PASS tests/tooling/lessons-hidden.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0463/docs-and-loops.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0081/skill-doc.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/c0122/wording.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0127/skill.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0239/docs.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/c0447/docs-and-gate.spec.luau: 3 passed, 0 failed
+PASS tests/acceptance/c0456/graduated.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0165/select.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0494/docs-preflight.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0462/docs.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/d0298/stepenv.spec.luau: 6 passed, 0 failed
+PASS tests/tooling/watch.spec.luau: 8 passed, 0 failed
+PASS tests/tooling/select-scope.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0185/selector.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/f0507/runner.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0521/go-hygiene.spec.luau: 1 passed, 0 failed
+FAIL
+FAIL	znile/cmd/zn	94.910s
+FAIL
+FAIL	znile/cmd/znlive	103.985s
+FAIL
+FAIL	znile/internal/host	243.485s
+FAIL
+FAIL	znile/internal/payload	120.447s
+FAIL
+FAIL tests/acceptance/c0120/gate-homes.spec.luau :: the full gate runs each project's stages from the right folder, and each project's specs from its home
+FAIL tests/acceptance/c0120/gate-homes.spec.luau: 6 passed, 1 failed
+311 passed, 3 failed, 58 spec files
+
+The three failures on the clean worktree (no edit applied), the same day:
+FAIL tests/acceptance/c0115/absence.spec.luau :: no live file names an old skill
+FAIL tests/acceptance/c0115/absence.spec.luau :: no code or spec names a path through a .claude/skills link
+FAIL tests/acceptance/c0115/absence.spec.luau: 4 passed, 2 failed
+FAIL tests/acceptance/c0120/gate-homes.spec.luau :: the full gate runs each project's stages from the right folder, and each project's specs from its home
+FAIL tests/acceptance/c0120/gate-homes.spec.luau: 6 passed, 1 failed
+10 passed, 3 failed, 2 spec files
+
+E3 on the round-3 prototype: identical to E3-after-E11.txt (and E3-after-E4.txt) once the repository path is masked.
+
+# E12: experiments/E11-prototype/gate-edit.py on the worktree's z-nile/check.sh, with E11's index.html, live.js, app-live.node.js, app-surfaces.node.js and app-page-harness.js in place (all reverted after).
+
+## AC13 on the worktree
+before the edit: not ok 1 - AC13 ... error: "z-nile/check.sh starts a stage named 'app page (node)'"
+after the edit:  ok 1 - AC13 ...
+--plan: 'engine locals: z-nile/engine' then 'app page (node): z-nile/app'
+
+## run 1: guard [[ -d z-nile/app ]] only, tool absent from the worktree
+PASS tests/acceptance/c0120/docs.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0191/docs.spec.luau: 11 passed, 0 failed
+PASS tests/acceptance/c0441/local-limit.spec.luau: 5 passed, 0 failed
+PASS tests/tooling/gate-home-cache.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0049/par-stages.spec.luau: 9 passed, 0 failed
+PASS tests/tooling/gate-engine-guards.spec.luau: 6 passed, 0 failed
+PASS tests/tooling/kzone.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/c0120/layout.spec.luau: 8 passed, 0 failed
+PASS tests/tooling/gatequeue.spec.luau: 21 passed, 0 failed
+PASS tests/tooling/live-gate.spec.luau: 4 passed, 0 failed
+FAIL tests/acceptance/f0475/agents-gate.spec.luau: 0 passed, 1 failed
+FAIL tests/acceptance/f0490/root-project.spec.luau: 6 passed, 1 failed
+PASS tests/acceptance/c0114/gate-cover.spec.luau: 7 passed, 0 failed
+FAIL tests/acceptance/c0120/gate-homes.spec.luau: 5 passed, 2 failed
+96 passed, 4 failed, 14 spec files
+(f0475, f0490 and gate-homes: '== app page (node) (0.0s, FAILED)' Cannot find module .../.cache/<fixture>/.../app-surfaces.node.js)
+
+## run 2: E11's files in place, guard on z-nile/tests
+FAIL f0475 agents-gate (fixture worktree has no tests/tooling); after guard on z-nile/tests: PASS f0475, FAIL f0490 AC4 (it seeds z-nile/tests/run.luau and lib)
+
+## run 3: guard on z-nile/tests/tooling
+PASS tests/acceptance/f0475/agents-gate.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/f0490/root-project.spec.luau: 7 passed, 0 failed
+8 passed, 0 failed, 2 spec files
+gate-homes (separate run): FAIL, '== app page (node) (0.0s, FAILED)': it seeds an empty z-nile/tests/tooling
+
+## run 4: guard on the check file (the Design's)
+PASS tests/acceptance/f0475/agents-gate.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/f0490/root-project.spec.luau: 7 passed, 0 failed
+FAIL tests/acceptance/c0120/gate-homes.spec.luau: 6 passed, 1 failed
+14 passed, 1 failed, 3 spec files
+gate-homes' remaining case fails in its fixture's go test stage only (no 'app page' stage line):
+== go test (z-nile/go) (249.3s, FAILED)
+--- FAIL: TestARelativePathEntryRunsNothing (4.96s)
+    front_round3_test.go:127: no Lune that matches cmd/zn/lune.sum was found, and under the gate a real-engine test may not skip
+--- FAIL: TestARelativeGlobalHooksPathRunsNoTrackedHook (0.04s)
+
+## baseline: gate-homes on the clean worktree (no f0578 edit)
+FAIL tests/acceptance/c0120/gate-homes.spec.luau: 6 passed, 1 failed
+== go test (z-nile/go) (238.4s, FAILED)
+so the one gate-homes failure left in run 4 is this checkout's (its fixture's go test cannot find the Lune that cmd/zn/lune.sum names), not f0578's
+
+# E12 round 2 (2026-12-10): the round-2 prototype placed in the worktree by a scratch copy of round 2's E12 script with SETUP.md added (index.html, live.js, app-live.node.js, app-copy.spec.luau and its watch file, app-surfaces.node.js, app-page-harness.js; gate-edit.py, zztest-edit.py, arch-edit.py and readme-edit.py), all reverted after (git status clean in z-nile/).
+== before: AC13 on the clean worktree
+X
+  AssertionError [ERR_ASSERTION]: z-nile/check.sh defines APP_NODE, app_page and app_page_wanted as the design gives them
+gate stage added to z-nile/check.sh
+zz-test row corrected in z-nile/skills/zz-test/SKILL.md
+Layout row added to z-nile/skills/zz-arch/SKILL.md
+README bullet rewritten in z-nile/README.md
+== after: every acceptance test of f0578 on the worktree
+✔ AC8: the gate's app check passes on the app and fails, naming the rule and the surface, on each broken copy (37296.608916ms)
+✔ AC9: zz-arch tells a UI ticket to change the mock first and to turn its surfaces live and delete their mock blocks in the same change (0.180542ms)
+✔ AC12: the mark has its own colour tokens in both themes, readable on every surface colour and not purple (1.6485ms)
+✔ AC13: the gate runs the app's node checks in a stage of its own whenever z-nile is picked, so they hold when the Luau specs are suspended (8520.72975ms)
+✔ AC3: live.js keeps one table: exactly today's live surfaces are registered, the badge has one rule, and registering a surface makes it live everywhere (71.395333ms)
+✔ AC4: every mock surface shows marked with its owner, no live surface shows a mark, and the mockup tag shows only on mock surfaces (233.886542ms)
+✔ AC5: the rail shows live surfaces out of all, and Coverage lists every surface with its owner, the owner's status and mock or live (16.004083ms)
+✔ AC6: a live ticket, raft or tributary page stays as painted while the simulation ticks (56.226916ms)
+✔ AC7: from file:// nothing is fetched, mock surfaces show their marked blocks and surfaces without a block say which ticket makes them live (97.19525ms)
+✔ AC1: index.html holds one registry of every surface with its id, title, where, route and owner (39.931708ms)
+✔ AC2: each mock surface is one named block that holds its own data and reads no other block's, and live surfaces have none (3672.186375ms)
+✔ AC11: each mock block shows and does what today's mock does: its content, its acts and typed input, its ticks, its not-found line and a reset (1566.265ms)
+ℹ pass 12
+ℹ fail 0
+== --plan
+engine locals: z-nile/engine
+app page (node): z-nile/app
+== the stage's five runs, timed
+ok real 1.10  <- z-nile/tests/tooling/app-surfaces.node.js z-nile/app .
+real 0.04  <- z-nile/tests/tooling/app-live.node.js z-nile/app
+real 0.14  <- z-nile/tests/tooling/app-links.node.js z-nile/app
+app-md: ok real 1.16  <- z-nile/tests/tooling/app-md.node.js z-nile/app
+real 0.03  <- z-nile/tests/acceptance/f0483/setup-ui.node.js z-nile/app
+== AC10
+ok
+app-md: ok
+PASS tests/acceptance/f0481/live-page-notify.spec.luau: 1 passed, 0 failed
+PASS tests/tooling/app-links.spec.luau: 1 passed, 0 failed
+PASS tests/tooling/app-copy.spec.luau: 2 passed, 0 failed
+PASS tests/tooling/app-md.spec.luau: 3 passed, 0 failed
+PASS tests/tooling/app-cli.spec.luau: 8 passed, 0 failed
+15 passed, 0 failed, 5 spec files
+== specs that read the gate's stages and plan, zz-test and zz-arch
+      49 spec files
+PASS tests/acceptance/c0081/skill-doc.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/c0120/docs.spec.luau: 7 passed, 0 failed
+FAIL tests/acceptance/c0115/absence.spec.luau :: no live file names an old skill
+FAIL tests/acceptance/c0115/absence.spec.luau :: no code or spec names a path through a .claude/skills link
+FAIL tests/acceptance/c0115/absence.spec.luau: 4 passed, 2 failed
+PASS tests/acceptance/c0115/layout.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0049/par-stages.spec.luau: 9 passed, 0 failed
+PASS tests/acceptance/c0122/wording.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0127/skill.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0115/lessons.spec.luau: 13 passed, 0 failed
+PASS tests/acceptance/c0156/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0165/select.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0172/merge.spec.luau: 17 passed, 0 failed
+PASS tests/acceptance/c0111/metrics-lessons.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0191/docs.spec.luau: 11 passed, 0 failed
+PASS tests/acceptance/c0193/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0239/docs.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/c0120/layout.spec.luau: 8 passed, 0 failed
+PASS tests/acceptance/c0136/cli.spec.luau: 8 passed, 0 failed
+PASS tests/acceptance/c0447/docs-and-gate.spec.luau: 3 passed, 0 failed
+PASS tests/acceptance/c0441/local-limit.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0456/graduated.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0462/docs.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0463/docs-and-loops.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0494/docs-preflight.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/d0298/stepenv.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/c0441/lessons-and-docs.spec.luau: 3 passed, 0 failed
+PASS tests/acceptance/c0111/lessons-cli.spec.luau: 12 passed, 0 failed
+PASS tests/acceptance/f0507/unit.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0185/selector.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0493/select-isolation.spec.luau: 5 passed, 0 failed
+PASS tests/tooling/gate-home-cache.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0120/graph-homes.spec.luau: 10 passed, 0 failed
+PASS tests/tooling/lessons-hidden.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/f0475/doctor-cli.spec.luau: 1 passed, 0 failed
+PASS tests/tooling/select-scope.spec.luau: 7 passed, 0 failed
+PASS tests/tooling/watch.spec.luau: 8 passed, 0 failed
+PASS tests/tooling/kzone.spec.luau: 6 passed, 0 failed
+PASS tests/tooling/gatequeue.spec.luau: 21 passed, 0 failed
+PASS tests/tooling/gate-engine-guards.spec.luau: 6 passed, 0 failed
+PASS tests/tooling/live-gate.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0115/docs.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0184/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0185/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0266/docs.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0114/gate-cover.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0489/host-and-docs.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/f0475/agents-gate.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/f0490/root-project.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/f0507/runner.spec.luau: 7 passed, 0 failed
+FAIL
+FAIL	znile/cmd/zn	78.018s
+FAIL
+FAIL	znile/cmd/znlive	88.737s
+FAIL
+FAIL	znile/internal/host	211.451s
+FAIL
+FAIL	znile/internal/payload	99.514s
+FAIL
+FAIL tests/acceptance/c0120/gate-homes.spec.luau :: the full gate runs each project's stages from the right folder, and each project's specs from its home
+FAIL tests/acceptance/c0120/gate-homes.spec.luau: 6 passed, 1 failed
+273 passed, 3 failed, 49 spec files
+
+On the clean worktree: c0115/absence.spec.luau fails the same two cases (Go files under z-nile/go name old skills and a .claude/skills path; unrelated to f0578); c0120 gate-homes' full-gate case fails the same way on the clean worktree (round 1, above: its fixture's go test stage).
