@@ -1,0 +1,50 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-11 06:10	16 runs	0	0	other			17.569	16.120			tokens,ai
+2026-12-11 06:10	f0579: the five views, view colour tokens, drag and Shift in the shell, gate colour rule	716	3	build							tokens,wall,cpu,ai
+2026-12-11 06:15	7 runs	0	0	other			104.080	55.630			tokens,ai
+2026-12-11 06:30	affected	0	0	test			65.749	498.760		65.749	tokens,ai
+2026-12-11 06:31	affected	0	0	test			13.821	95.760		13.821	tokens,ai
+2026-12-11 06:33	static	0	0	test			6.784	89.250		6.784	tokens,ai
+2026-12-11 06:33	1 spec	0	0	test			1.651	1.290		1.651	tokens,ai
+2026-12-11 06:43	1 spec	0	0	test			1.858	1.710		1.858	tokens,ai
+2026-12-11 06:43	1 spec	0	0	test			1.649	1.280		1.649	tokens,ai
+2026-12-11 06:43	1 spec	0	0	test			4.302	3.150		4.302	tokens,ai
+2026-12-11 06:49	1 spec	0	0	test			12.406	2.390		12.406	tokens,ai
+2026-12-11 06:51	17 specs	0	0	test			38.150	164.380		38.150	tokens,ai
+2026-12-11 06:31	1 run	0	0	other			830.657	96.170			tokens,ai
+2026-12-11 06:51	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-11 06:59	7 specs	0	0	test			30.722	105.580		30.722	tokens,ai
+2026-12-11 07:06	26 runs	0	0	other			179.532	54.970			tokens,ai
+2026-12-11 07:11	R0282: final-review-001	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-12-11 07:23	30 runs	0	0	other			259.666	44.110			tokens,ai
+2026-12-11 07:23	f0579: answer final review 001 (keyboard, card height, picks, colour rule, inspector, lines, tests)	245	17	build							tokens,wall,cpu,ai
+2026-12-11 07:37	static	0	0	test			6.998	88.170		6.998	tokens,ai
+2026-12-11 07:40	1 spec	0	0	test			1.650	1.280		1.650	tokens,ai
+2026-12-11 07:40	1 spec	0	0	test			2.233	1.690		2.233	tokens,ai
+2026-12-11 07:40	1 spec	0	0	test			1.645	1.230		1.645	tokens,ai
+2026-12-11 07:41	1 spec	0	0	test			3.504	2.860		3.504	tokens,ai
+2026-12-11 07:41	1 spec	0	0	test			12.523	2.310		12.523	tokens,ai
+2026-12-11 07:42	17 specs	0	0	test			54.962	416.990		54.962	tokens,ai
+2026-12-11 07:42	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-11 07:44	1 run	0	0	other			0.201	0.020			tokens,ai
+2026-12-11 07:44	1 run	0	0	other			0.207	0.010			tokens,ai
+2026-12-11 07:49	7 specs	0	0	test			30.737	77.070		30.737	tokens,ai
+2026-12-11 07:54	19 runs	0	0	other			97.325	29.680			tokens,ai
+2026-12-11 07:55	R0282: final-review-002	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-12-11 08:02	22 runs	0	0	other			57.040	25.930			tokens,ai
+2026-12-11 08:02	f0579: answer final-review-002 (F13 to F17)	147	42	build							tokens,wall,cpu,ai
+2026-12-11 08:03	static	0	0	test			7.661	89.700		7.661	tokens,ai
+2026-12-11 08:03	1 spec	0	0	test			1.440	1.260		1.440	tokens,ai
+2026-12-11 08:03	1 spec	0	0	test			1.648	1.420		1.648	tokens,ai
+2026-12-11 08:03	1 spec	0	0	test			1.444	1.250		1.444	tokens,ai
+2026-12-11 08:16	1 spec	0	0	test			3.672	3.130		3.672	tokens,ai
+2026-12-11 08:17	1 spec	0	0	test			11.919	1.830		11.919	tokens,ai
+2026-12-11 08:18	17 specs	0	0	test			55.054	399.790		55.054	tokens,ai
+2026-12-11 08:18	4944 runs	0	0	other			1016.285	9.200			tokens,ai
+2026-12-11 08:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-11 08:18	19 runs	0	0	other			3.905	0.000			tokens,ai
+2026-12-11 16:05	affected	0	0	test			339.064	1103.700		339.064	tokens,ai
+2026-12-11 16:06	2 specs	0	0	test			2.040	1.810		2.040	tokens,ai
+2026-12-11 16:07	affected	0	0	test			99.546	863.380		99.546	tokens,ai
+2026-12-11 15:58	8 runs	0	0	other			27494.118	510.480			tokens,ai
+2026-12-11 16:07	R0282: bind f0579	1050	4	deliver							tokens,wall,cpu,ai
