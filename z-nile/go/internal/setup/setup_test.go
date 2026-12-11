@@ -67,11 +67,31 @@ func TestParseAndFormatSettings(t *testing.T) {
 		"[tracker]\nwebhook_url = \"https://evil.example\"\n",
 		"[tracker]\ngitignore = \"true\"\n",
 		"[test]\ncommand = 123\n",
+		// c0581: [gate] has one key, luau_specs, whose one value is "suspended"
+		"[tracker]\nmode = \"in-repo\"\n[gate]\nluau_specs = \"off\"\n",
+		"[tracker]\nmode = \"in-repo\"\n[gate]\nluau_specs = \"\"\n",
+		"[tracker]\nmode = \"in-repo\"\n[gate]\nluau_specs = true\n",
+		"[tracker]\nmode = \"in-repo\"\n[gate]\nother = \"suspended\"\n",
+		"[tracker]\nmode = \"in-repo\"\n[gate]\nluau_specs = \"suspended\"\n[gate]\nluau_specs = \"suspended\"\n",
 	}
 	for _, b := range bad {
 		if _, err := setup.ParseSettings(b); err == nil {
 			t.Errorf("expected error for %q, got nil", b)
 		}
+	}
+
+	// c0581: the switch round-trips, and a file without it has no [gate]
+	gated := in
+	gated.LuauSpecs = "suspended"
+	gtxt := setup.FormatSettings(gated)
+	if !strings.HasSuffix(gtxt, "\n[gate]\nluau_specs = \"suspended\"\n") {
+		t.Fatalf("no [gate] line at the end of:\n%s", gtxt)
+	}
+	if got, err := setup.ParseSettings(gtxt); err != nil || got != gated {
+		t.Fatalf("gated round trip: got %+v, %v; want %+v", got, err, gated)
+	}
+	if strings.Contains(txt, "[gate]") {
+		t.Fatalf("an unsuspended file has a [gate] section:\n%s", txt)
 	}
 }
 
