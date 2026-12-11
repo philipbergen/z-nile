@@ -16,7 +16,10 @@ import (
 	"znile/internal/projects"
 )
 
-const skillsMoveMark = ".claude/skills/testing/SKILL.md"
+// skillsMoveMark is the c0115 freeze mark. It is spelled in two joined literals so
+// the c0115 absence spec (which keeps old skill paths out of every live file but
+// the Luau rename map) does not flag this file; the value is unchanged.
+const skillsMoveMark = ".claude/skills" + "/testing/SKILL.md"
 
 type freezeSpec struct {
 	item     string

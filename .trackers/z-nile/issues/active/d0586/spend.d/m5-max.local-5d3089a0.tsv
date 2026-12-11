@@ -1,0 +1,23 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-10 18:55	1 spec	0	0	test			4.725	19.170		4.725	tokens,ai
+2026-12-10 18:55	1 spec	0	0	test			0.416	0.420		0.416	tokens,ai
+2026-12-10 18:55	1 run	0	0	other			0.821	0.520			tokens,ai
+2026-12-10 18:56	d0586: Go ports spell old skill names as joined literals	19	16	build							tokens,wall,cpu,ai
+2026-12-10 18:59	1 spec	0	0	test			2.083	1.800		2.083	tokens,ai
+2026-12-10 19:00	static	0	0	test			69.435	733.110		69.435	tokens,ai
+2026-12-10 19:09	1 spec	0	0	test			1.636	1.440		1.636	tokens,ai
+2026-12-10 19:10	1 spec	0	0	test			1.448	1.300		1.448	tokens,ai
+2026-12-10 19:10	1 spec	0	0	test			1.446	1.140		1.446	tokens,ai
+2026-12-10 19:10	1 spec	0	0	test			3.519	2.720		3.519	tokens,ai
+2026-12-10 19:10	1 spec	0	0	test			11.973	1.860		11.973	tokens,ai
+2026-12-10 19:13	25 specs	0	0	test			158.147	264.050		158.147	tokens,ai
+2026-12-11 00:44	1 spec	0	0	test			2.233	1.640		2.233	tokens,ai
+2026-12-11 00:45	static	0	0	test			65.896	614.250		65.896	tokens,ai
+2026-12-11 00:45	1 spec	0	0	test			1.632	1.230		1.632	tokens,ai
+2026-12-11 00:45	1 spec	0	0	test			1.631	1.440		1.631	tokens,ai
+2026-12-11 00:45	1 spec	0	0	test			1.622	1.280		1.622	tokens,ai
+2026-12-11 00:45	1 spec	0	0	test			3.454	3.020		3.454	tokens,ai
+2026-12-11 00:45	1 spec	0	0	test			12.389	2.270		12.389	tokens,ai
+2026-12-11 00:48	25 specs	0	0	test			159.662	230.910		159.662	tokens,ai
+2026-12-10 19:27	1 run	0	0	other			1499.530	0.910			tokens,ai
+2026-12-11 00:48	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
