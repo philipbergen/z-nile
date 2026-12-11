@@ -20,6 +20,8 @@ export type HookCall = {
 	cwd: string?,
 }
 boundcmd.AGY_BACKGROUND_WAIT_MS = 500
+-- the most `zn run --time` takes (MAX_TIME in z-nile/lib/bounded.pl), as the refusals quote it
+local RUN_MAX_TIME = 129600
 
 export type Context = {
 	monitor: boolean?,
@@ -664,7 +666,7 @@ function checkCommand(words: { string }, depth: number, raw: string?): Verdict
 			"loop",
 			loop,
 			line,
-			`a \`{loop}\` loop has no end of its own, and a foreground call past its timeout moves to the background and runs on. Run it as \`{CTX.zn} run --time <seconds> -- bash <script>\` (up to 3600; put the loop in a script file when it has quotes in it), or use the Monitor tool, which stops it at its timeout.`
+			`a \`{loop}\` loop has no end of its own, and a foreground call past its timeout moves to the background and runs on. Run it as \`{CTX.zn} run --time <seconds> -- bash <script>\` (up to {RUN_MAX_TIME}; put the loop in a script file when it has quotes in it), or use the Monitor tool, which stops it at its timeout.`
 		)
 	end
 	if program == nil then
@@ -701,7 +703,7 @@ function checkCommand(words: { string }, depth: number, raw: string?): Verdict
 			"follow",
 			name,
 			line,
-			`\`{name}\` here follows or watches for ever, and a foreground call past its timeout moves to the background and runs on. Run it as \`{CTX.zn} run --time <seconds> -- {line}\` (up to 3600), or use the Monitor tool.`
+			`\`{name}\` here follows or watches for ever, and a foreground call past its timeout moves to the background and runs on. Run it as \`{CTX.zn} run --time <seconds> -- {line}\` (up to {RUN_MAX_TIME}), or use the Monitor tool.`
 		)
 	elseif detaches(name, args) then
 		return refuse(
@@ -1020,7 +1022,7 @@ function boundcmd.check(command: string, ctx: Context?): Verdict
 			"loop",
 			"for",
 			string.sub(command, 1, 100),
-			`a \`for ((;;))\` loop has no end of its own. Run it as \`{CTX.zn} run --time <seconds> -- bash <script>\` (up to 3600), or use the Monitor tool.`
+			`a \`for ((;;))\` loop has no end of its own. Run it as \`{CTX.zn} run --time <seconds> -- bash <script>\` (up to {RUN_MAX_TIME}), or use the Monitor tool.`
 		)
 	end
 	local v = checkText(text, 0)
@@ -1099,7 +1101,7 @@ function boundcmd.check(command: string, ctx: Context?): Verdict
 					string.sub(command, 1, 100),
 					`a background call has no one waiting for it, and nothing stops it when you end, and every command in it must be bounded{if loose
 						then ` (\`{loose}\` is not)`
-						else ""}. Start it as \`{CTX.zn} run --time <seconds> -- <command>\` (up to 3600), or run only the gate, \`{CTX.zn}\` commands and check.sh files.`
+						else ""}. Start it as \`{CTX.zn} run --time <seconds> -- <command>\` (up to {RUN_MAX_TIME}), or run only the gate, \`{CTX.zn}\` commands and check.sh files.`
 				)
 			end
 		end
@@ -1117,7 +1119,7 @@ function boundcmd.check(command: string, ctx: Context?): Verdict
 					"background",
 					"&",
 					string.sub(command, 1, 100),
-					`a job started with \`&\` has no one waiting for it when the call returns. Start it with the Bash tool's run_in_background: true, wrapped as \`{CTX.zn} run --time <seconds> -- <command>\` (up to 3600); or add a \`wait\` to the call.`
+					`a job started with \`&\` has no one waiting for it when the call returns. Start it with the Bash tool's run_in_background: true, wrapped as \`{CTX.zn} run --time <seconds> -- <command>\` (up to {RUN_MAX_TIME}); or add a \`wait\` to the call.`
 				)
 			end
 		end

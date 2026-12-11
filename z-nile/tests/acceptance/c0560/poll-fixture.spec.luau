@@ -28,6 +28,9 @@ local function extractFastPollBody(): string
 	return (string.gsub(body :: string, "sleep 20", "sleep 1", 1))
 end
 
+-- c0585: the body takes the 36-hour deadline (epoch seconds) before the ids; an hour ahead never ends these runs
+local DEADLINE = tostring(os.time() + 3600)
+
 local function issueDoc(id: string, slug: string): string
 	return table.concat({
 		"---",
@@ -101,7 +104,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 			local rNone = fixture.exec(
 				f.main,
 				"./zn",
-				{ "run", "--time", "2", "--", "bash", "-c", pollBody, "_", "c0010", "c0020" }
+				{ "run", "--time", "2", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0010", "c0020" }
 			)
 			t.expect(rNone.code).toBe(124)
 
@@ -115,7 +118,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 			local rPartial = fixture.exec(
 				f.main,
 				"./zn",
-				{ "run", "--time", "4", "--", "bash", "-c", pollBody, "_", "c0010", "c0020" }
+				{ "run", "--time", "4", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0010", "c0020" }
 			)
 			t.expect(rPartial.code).toBe(124)
 			t.expect(fs.isFile(`{f.main}/.trackers/z-nile/issues/c0010/approval.md`)).toBe(true)
@@ -129,7 +132,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 			local rAll = fixture.exec(
 				f.main,
 				"./zn",
-				{ "run", "--time", "15", "--", "bash", "-c", pollBody, "_", "c0010", "c0020" }
+				{ "run", "--time", "15", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0010", "c0020" }
 			)
 			t.expect(rAll.code).toBe(0)
 
@@ -149,8 +152,11 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 			fixture.git(f.other, { "commit", "-q", "-m", "advance main" })
 			fixture.git(f.other, { "push", "-q", "origin", "main" })
 
-			local rWtUnapp =
-				fixture.exec(wt, "./zn", { "run", "--time", "2", "--", "bash", "-c", pollBody, "_", "c0030" })
+			local rWtUnapp = fixture.exec(
+				wt,
+				"./zn",
+				{ "run", "--time", "2", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0030" }
+			)
 			t.expect(rWtUnapp.code).toBe(124)
 			t.expect(fixture.git(wt, { "rev-parse", "HEAD" })).toBe(wtHeadBefore)
 
@@ -163,7 +169,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
 			local rWtApp = fixture.exec(
 				wt,
 				"./zn",
-				{ "run", "--time", "15", "--", "bash", "-c", pollBody, "_", "c0030" }
+				{ "run", "--time", "15", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0030" }
 			)
 			t.expect(rWtApp.code).toBe(0)
 			t.expect(fixture.git(wt, { "rev-parse", "HEAD" })).toBe(wtHeadApproved)

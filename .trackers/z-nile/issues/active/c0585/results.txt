@@ -1,0 +1,1475 @@
+.trackers/z-nile/issues/active/c0585/acceptance/docs.spec.luau
+	AGENTS.md: a subagent's command stops at most after 36 hours, and the monitor re-arms 7200-second arms
+	zz-rules: the canonical arm takes a 36-hour deadline and the section says how to re-arm and stop
+	zz-test: Bounded commands give --time at most 129600 and --cpu at most 3600
+.trackers/z-nile/issues/active/c0585/acceptance/go-runner.spec.luau
+	internal/cmd/run and internal/proc take --time up to 129600 and keep --cpu at 3600
+.trackers/z-nile/issues/active/c0585/acceptance/monitor.spec.luau
+	exits 0 once every id passes, and never approves anything itself
+	exits 124 when the arm's --time ends before the deadline (the re-arm case)
+	exits 2 with no deadline, a deadline that is not a whole number, or no ids
+	exits 3 at once, before any poll, when the deadline has passed
+	exits 3 when the deadline passes while an id is still unapproved, before the arm's --time
+	the first arm's deadline is now + 129600, and the arm names it first
+.trackers/z-nile/issues/active/c0585/acceptance/runner.spec.luau
+	--cpu keeps its cap of 3600
+	--time 129600 is accepted and hands the command a deadline 36 hours out
+	--time 129601 is refused with exit 2 naming 1..129600
+	an omitted --cpu takes --time only up to 3600
+	the PreToolUse hook's refusals name the new limit
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	ignores the runner's lock, which specs only read
+	no two spec files in the repo share a fixture directory
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	the scanner reports a directory used by two files
+	treats board and board-unit as different directories
+z-nile/tests/acceptance/c0053/status.spec.luau
+	a draft item that belongs to a raft, and a draft raft, derive preparing
+	a stamp is the state plus three words from the list, and parse and phrase read it back
+	allows exactly the six documented transitions out of the 25 pairs
+	an existing draft raft is claimed by stamping preparing, once; a lone issue never is
+	an explicit status wins over the derived one; an invalid one is ignored
+	derives a missing status from the directory and the design field
+	done is never a move target and nothing leaves it or repeats a state
+	only preparing>prepared rides a pull request; every other move is published
+	parse accepts the five names and nothing else
+	stamps made from different picks differ, and a pick of 1 is the first word of the list
+	the next number is the next multiple of 10 above the highest id in either tree
+z-nile/tests/acceptance/c0067/paths.spec.luau
+	rewrite changes nothing but the state segments of the listed ids
+	rewrite leaves unlisted ids, other kinds and longer tokens alone
+	rewrite moves a listed id's paths to its target directory from any state form
+z-nile/tests/acceptance/c0077/cache-paths.spec.luau
+	a commented mention is not flagged, and a listed one passes
+	a listed line that is gone is reported
+	a new .cache mention in a Luau or a shell file is flagged
+	every .cache line in scripts/ and z-nile/ is on the reviewed list, and every listed line exists
+z-nile/tests/acceptance/c0077/replace-file.spec.luau
+	a missing folder fails and leaves no temporary file
+	a real directory at the path is refused, nothing is written and no temporary file is left
+	a source that can't be read fails after the temporary file is made, and leaves none
+	after the command ends the launcher unlinks links at the top of the cache it was given, and nothing else
+	cleans up
+	content comes from stdin, or from a source file when one is given, and the file is mode 0644
+	over a link to a directory, the path becomes a regular file and the directory is unchanged
+	over a link to a file, the path becomes a regular file and the linked file is unchanged
+	sets up
+	sh.writeReplacing over a link to a directory leaves the directory unchanged
+	the build lands as a regular file over a link to a directory, and leaves no build folder behind
+	the gate removes links at the top of .cache before it writes there
+	the gate stops with a message when the definitions download fails, leaving no temporary file
+	the launcher unlinks them even when the command was killed by a signal
+z-nile/tests/acceptance/c0081/ids.spec.luau
+	a counter behind the ids in use never hands out a used number
+	f, d and c share the issue space; R is the raft space; anything else has none
+	formats both lines with one phrase, and parse reads it back
+	highest is per space and 0 when the space is empty
+	names the two files
+	parseMap refuses a malformed line, a prefix change and a repeated old id
+	parses the two counter lines
+	plan breaks a shared number by prefix: c before d before f
+	plan does not depend on the order of its input
+	plan numbers each space from 1 in the order of the old numbers
+	refuses anything that is not exactly the two lines
+	rewrite leaves partial tokens and unmapped ids alone
+	rewrite maps every whole id token in one pass
+	rewritePaths leaves fixture paths and bare ids alone
+	rewritePaths maps tests/acceptance/<id> paths that start a token, in one pass
+	the map file round-trips, sorted by old id, comments ignored
+	the next number is the counter, counting by one, not the next multiple of ten
+z-nile/tests/acceptance/c0081/next-file.spec.luau
+	exists and parses
+z-nile/tests/acceptance/c0081/publish-guard.spec.luau
+	engine refuses a stale tree right before every publish.commit but remap's
+	the finder sees a call or an alias in any other function, and ignores comments
+z-nile/tests/acceptance/c0081/renamed.spec.luau
+	a malformed map is an error, not a silent identity
+	an id the map does not name is returned as it is
+	maps through the given map text
+	without map text it reads the real tracker/compaction.txt, or maps nothing when there is none
+z-nile/tests/acceptance/c0081/skill-doc.spec.luau
+	Numbering: a tree without tracker/next keeps the old rule
+	Numbering: ids come from tracker/next, counting by one, raised with a lease push
+	Other commands lists compact and remap
+	a Compaction bullet says how to run it and when, and that in-flight branches remap
+	the direct-push exception names tracker/next, which may only go up
+	the testing skill tells spec writers how to survive a compaction
+z-nile/tests/acceptance/c0084/ledger.spec.luau
+	accepts only appended rows in the ledger's own form
+	appends a numbered row, keeps the existing title and rows, and rewrites old rows as nine cells
+	lists the six phases in lifecycle order
+	never lets a cell break the table: pipes and newlines in a subject are replaced
+	reads c0073's fixture shape: a bare title, integer minutes, no totals
+	reads nine-cell rows with their phase and tokens
+	reads seven-cell rows as build with no tokens, joining a row that spans lines
+	refuses malformed rows, naming the line
+	renders nine cells per row and totals that sum every row, tokens included
+	sums by phase
+z-nile/tests/acceptance/c0084/metrics-phases.spec.luau
+	counts every phase in rework, and says so
+	gives each raft with counted issues its minutes by phase
+	keeps the review-rounds table, and comes before it
+	lists every counted issue with its tokens, old seven-cell ledgers included
+	prices a design round for every raft that has one, in any state
+	sums agent-minutes by phase and type, in lifecycle order, with tokens
+z-nile/tests/acceptance/c0115/absence.spec.luau
+	no code or spec names a path through a .claude/skills link
+	no live file names an old skill
+	no live file, skills and comments included, cites an old lesson id
+	the lesson-id scan finds an old id whose renamed lesson exists, and no look-alike path
+	the same rule renames: each form gets its new name, and look-alikes stay
+	the scan finds each form, and leaves the new names, item paths and look-alikes alone
+z-nile/tests/acceptance/c0115/docs.spec.luau
+	AGENTS.md lists every skill by its real path and starts execution with /z-code; SETUP.md too
+	every skill's lessons paragraph names the real folder
+	z-code launches and hands off; zz-execute is the protocol it hands off to
+	z-design reads the checklist of the issue's type
+	zz-arch holds the tooling's rules and checklist; pickman-arch the game's
+	zz-rules states the folders, the links, the naming rule and the skills command in each list
+	zz-test keeps the gate, check.sh, sequestration and the guards; pickman-test the game's tiers
+z-nile/tests/acceptance/c0115/layout.spec.luau
+	.claude/skills tracks one relative link per skill folder and nothing else
+	launch-raft became z-code and execute-raft zz-execute, two skills; .claude/README.md is gone
+	no old skill folder is left, tracked or not
+	pickman/skills holds pickman-arch and pickman-test
+	the old architecture lessons are zz-arch's
+	z-design has a feature, a defect and a chore checklist
+	z-nile/skills holds exactly the z- and zz- skills (twelve since z-work), each a SKILL.md named for its folder
+z-nile/tests/acceptance/c0115/lessons.spec.luau
+	--full prints each lesson's real path, and --check passes
+	a harvest entry that still names an old skill's id fails --check
+	a ledger's parsed ids all count; its notes and one-off reasons are prose; look-alikes never count
+	a lesson in a folder with no SKILL.md names the skill and every skills folder, not .claude/skills
+	a tree with a registry and neither folder keeps reading .claude/skills, as before c0115
+	a tree with no registry refuses, never guessing the skills folders (c0114)
+	an id list keeps its separators and spaces byte for byte
+	every part of a ledger takes a rule: each row with a renamed id is found and renamed, with a look-alike untouched
+	lessons.load reads z-nile's and a project's skills folders, with each skill's folder and project
+	no harvest.md under any root, and no lesson, names an old skill's id
+	one skill name in two folders is a problem naming both
+	sets up a tracker fixture with a z-nile and a pickman lesson and their harvest
+	the script's ledger rename: parsed ids by the list, prose by the prose rule, nothing else changed
+z-nile/tests/acceptance/c0115/readme.spec.luau
+	a short account of the five parts follows the picture
+	covers every ask of c0113, which it supersedes: a skill table, the command sequence, the state diagram
+	every z- and zz- skill in the picture exists, or its node says planned, with its issue
+	names every skill folder and the three checklists, each of which exists
+	opens with a mermaid block that draws the five parts
+z-nile/tests/acceptance/c0115/trusted-base.spec.luau
+	a forged refs/remotes/origin/main is never read: forged to HEAD, or to the branch's own commit
+	a remote main that isn't fetched is red, naming the fetch
+	an honest clone gets the merge-base and a range
+	an unreachable origin is red
+	no merge-base (an unrelated history) is red
+	on origin's main itself the range is empty (the landed case)
+	sets up a clone whose origin is a local bare repository, with a branch one commit ahead
+z-nile/tests/acceptance/c0117/adapters.spec.luau
+	a non-zero exit is failed, and an exit 0 with no token count is ok
+	a quota or rate limit is quota: claude's rejected event, an error result, or a failed CLI's stderr
+	agent runs -p with stream-json, forced and trusted, its own sandbox off, in the step's workspace
+	agent: no running token count, its model calls counted by distinct model_call_id, the result's real total at the end
+	claude runs -p with stream-json, the model, bypassed permissions and no prompts
+	claude: one message counted once at its usage, and the final count from modelUsage
+	every runtime has an adapter of its own CLI, and no other name has one
+	grok runs -p with streaming-json in the step's folder, auto-approved, with its session id
+	grok: a usage line per model call, and the end line's total
+	only what the CLI itself prints is read for quota or a wait, never the model's words
+	tracks the tool calls that are running, per CLI, for the tool limit
+z-nile/tests/acceptance/c0117/dispatch.spec.luau
+	a commit is a pull request's merge only when GitHub says it merged into main (review 003 F6)
+	a model step reads the design or build lessons, and its row has its phase
+	a script step is a ./zn command, and takes no model
+	a step that ended ok but moved nothing stops the chain
+	an unruled open list stops for the user and does not pick a step
+	captures, designs, and waits at or passes the prep gate
+	rafts a prepared issue: raft-plan, then z-raft, then the raft gate, then follows the raft
+	readies and runs a raft; the run's PR is always a human's to merge
+	ready, stop, recombine and spend are script steps; every z-nile skill is a step or read inside one
+	stops first for questions.md, a failed step, and an unharvested finding after a review step
+	the prompt names the skill's file and the lessons search, and pastes no skill text
+z-nile/tests/acceptance/c0117/docs.spec.luau
+	AGENTS.md and the usage name the dispatcher
+	every model step's skill carries the same headless section, before its lessons
+	the README draws the dispatcher and .models.toml as built
+	the raft's prompt template names skills and the architecture path and pastes neither
+	who reviews is the model ./zn model names, wherever a skill says so
+	z-code ends at Ready to merge under the dispatcher
+	z-idea lands without asking, and a layer is not reviewed on its own (c0458)
+	zz-rules has the Dispatch section and names the dispatcher in its lists
+	zz-test lists a model CLI started by a check as caught only by review
+z-nile/tests/acceptance/c0117/models.spec.luau
+	a closer fallbacks list replaces the try list, and each setting is replaced on its own
+	a closer file replaces only the keys it sets, and every try of the role carries that cap
+	a raft takes, per CLI, the stronger of its members' specs, in the raft's own try list
+	a repeated table or key is the reader's error, never a silent pick
+	a runtime belongs to its CLI: each CLI's one local runtime, and no other
+	a spec missing a field is an error naming the role and the field
+	agent's specs need max_calls and max_minutes, never unlimited; the other CLIs' don't
+	nothing defaults: no file, a role no file names, or a skill that is not a step is an error naming it
+	order and a skill table are refused at load, and so is a fallback's rank, cap or effort
+	refuses a CLI the file does not support, in a role or in its fallbacks
+	settings come from the walk, closest first; an unset auto_merge is none, and so is any error
+	the higher rank wins whole, with its own cap
+	the model id a row records carries its effort
+	the root .models.toml resolves every model step, and a fallback carries the role's cap
+	the same rank takes the larger max_tokens, and its model with it; a tie keeps the first
+	tries are the role's CLI, then its fallbacks
+	walks from the repository root down to the folder, root first
+z-nile/tests/acceptance/c0120/check-paths.spec.luau
+	every unfinished item's check.sh, in every project root, names only paths that exist from its home
+	finds the literal paths of a check.sh, and nothing else
+	in a fixture, each check.sh is read from its home, and a vanished path is reported
+	the restamped check.sh files are exempt only as they are now
+z-nile/tests/acceptance/c0120/ci.spec.luau
+	deploy-beta builds a project's paths relative to the project file's folder
+	pushes touching only a project root or the counter skip the gate; tracker/ is not ignored
+	the deploy job publishes from pickman/, and sets up from the root
+z-nile/tests/acceptance/c0120/docs.spec.luau
+	no document names pickman's old map or design paths
+	the architecture and ticket-prep skills, AGENTS.md and SETUP.md name pickman's home
+	the command's usage names busy
+	the settings add no ../zn entries, and keep the scripts/tracker.sh ones a home's forwarder matches
+	the templates run from any home and name the project's architecture map
+	the testing skill states where specs live and run, each project's gate, and promotion into the home
+	the tracker skill states the roots, the homes, the retired root and the new commands
+z-nile/tests/acceptance/c0120/layout.spec.luau
+	each home carries the root's stylua.toml and selene.toml, unchanged
+	each home's .luaurc points its aliases at its own folders; the root keeps the tooling's aliases and none into a game
+	each home's forwarders are one command each, executable; scripts/check.sh is the project's own gate
+	every moved path is in its home, tracked, and gone from its old place
+	every promoted spec folder is in its item's project's home
+	no tests/ is left at the root, and each home has its own meta spec
+	pickman's runner is z-nile's, and its t and renamed are z-nile's modules
+	pickman's tracker items and documents are in pickman/.tracker; tracker/ holds only the tombstone
+z-nile/tests/acceptance/c0120/old-roots.spec.luau
+	./zn audit is clean of both
+	audit reports a file under the retired root, but never the tombstone
+	audit reports a promoted-spec folder outside its item's project's home, either way
+	cleans up
+	the repository: no tests/ at the root, and none of pickman's old places
+	the repository: nothing but the tombstone under tracker/, every promoted spec in its project's home
+z-nile/tests/acceptance/c0120/registry-home.spec.luau
+	a home is never written: the key is unknown, and a root must be its project's <name>/.tracker
+	every project's promoted specs live in its home's tests/acceptance, once each, in registry order
+	homeOf gives the home of the project whose current root holds a path, and the root otherwise
+	the shipped registry: pickman at pickman/.tracker, z-nile at z-nile/.tracker, tracker retired
+	z-nile/roots --projects prints name, home and root per project, tab-separated, in registry order
+z-nile/tests/acceptance/c0120/runner-home.spec.luau
+	a root-relative path is not a pickman spec: from the home it names nothing
+	a run from a home fences the checkout's own .cache too: in its ceiling, with its sentinel
+	a spec named relative to the home, or by its absolute path, loads from the home
+	a symlinked .cache in another home refuses the run before any spec (code review 004 F3)
+	cleans up
+	from a home, the runner named as ../z-nile/tests/run runs that home's specs
+	from a top-level folder that is no project's home it refuses, even by the runner's absolute path
+	from pickman/ it collects pickman's specs only and runs them there, with pickman's aliases
+	from the repository root, which is no project's home, it refuses
+	from z-nile/ it collects z-nile's specs only
+	sets up a copy of the runner with a root and a pickman home
+z-nile/tests/acceptance/c0184/docs.spec.luau
+	AC7: AGENTS.md and the README say every project with code has pickman's home, and name each project's skills
+	AC7: zz-rules and zz-test restate the home and the fence scan for every registered home
+z-nile/tests/acceptance/c0184/generic.spec.luau
+	AC4: the repository-fence scan reads a third registered home's specs, scripts and check.sh
+	AC4: the reviewed .cache list covers scripts/, z-nile/ and every other registered home's scripts/
+z-nile/tests/acceptance/c0184/homes.spec.luau
+	AC1: a home whose files are there but wrong is reported for each
+	AC1: a project the registry lists is held to it: a home with nothing but its root reports every file
+	AC1: a root map with two deps blocks, or one never closed, is reported
+	AC1: every registered project but z-nile has the wrapper that runs the home rule, pickman among them
+	AC1: the rule holds on the real tree for every registered project but z-nile, pickman among them
+z-nile/tests/acceptance/c0191/boundcmd.spec.luau
+	AC2: .claude/settings.json runs the hook on Bash and Monitor and the reaper at SessionEnd with room to finish
+	AC2: a Monitor command may loop and follow (its timeout ends it); a background call may be the gate or the wrapper
+	AC2: a refusal names the wrapper and the command to run, and the rule
+	AC2: background calls that are the gate and its friends pass, with their redirections and pipes
+	AC2: every command that starts an unbounded interpreter is refused, by the rule that fits
+	AC2: scripts/hooks/pre-bash.sh runs the entry from its own checkout, whatever the session's folder
+	AC2: the entry reads run_in_background and the Monitor tool from the call, and names the checkout's own zn
+	AC2: the gate's own commands, the wrapper, mentions and unreadable text pass
+	AC2: the gate's tooling passes only in this checkout, by relative path from inside it or by absolute path
+	AC2: the hook entry lets an allowed command through silently
+	AC2: the hook entry refuses with exit 2 and the reason on stderr, from the tool call's JSON
+	AC2: the hook fails open: unreadable input, a missing or non-string command all exit 0
+z-nile/tests/acceptance/c0191/docs.spec.luau
+	AC6: ./zn reap runs at the start of the gate, before its first stage and never in --plan mode
+	AC6: ./zn sync runs the reaper, through the same --auto path, before it fetches
+	AC6: AGENTS.md and zz-test say what a subagent's command does
+	AC6: AGENTS.md, zz-test and zz-execute say plainly that a /clear ends the cleared conversation's background commands
+	AC6: a Lune entry the gate runs joins the hook's list, and agents are told to wrap what the hook refuses
+	AC6: every place that restates the rule says it in the same words
+	AC6: the old recipe is gone: no skill or lesson tells anyone to run a command under an alarm
+	AC6: the usage text and the lists of commands allowed in the main checkout name both commands
+	AC6: zz-arch's layout lists the new files, and zz-test's hooks list names both hooks
+	AC6: zz-review checks that probes and experiments were bounded in design mode and in code mode
+	AC6: zz-test names the runner, the hook, the reaper and the spec runner's CPU limit under one heading
+z-nile/tests/acceptance/c0191/engine-cpu.spec.luau
+	AC5: a limit the caller already has stays when it is lower; a higher one is lowered
+	AC5: the limit is in force in the engine's processes (the real thing: 90 is below the jail's)
+	AC5: zn asks for 1800 CPU seconds for its engine by default, and ZN_ENGINE_CPU sets it
+z-nile/tests/acceptance/c0191/hooks.spec.luau
+	AC2: an entry that the CPU limit stopped (status 1 or 152) does not refuse the call: only status 2 does
+	AC2: pre-bash.sh runs the entry from its own checkout, with 2 seconds of CPU, and names the checkout
+	AC2: session-end.sh asks for a session-end reap with a log, and ends 0 whatever the reaper says
+	AC2: session-end.sh does nothing when the session goes on (reason resume)
+	AC2: session-end.sh runs the reaper with at most 15 seconds of CPU
+z-nile/tests/acceptance/c0191/reap.spec.luau
+	AC3: a chain of tool processes up to launchd is ownerless; a missing ancestor keeps the process
+	AC3: a process with a live owner is kept: a terminal, a session or an app above it
+	AC3: a session that is ending takes its own tool shells, and what runs in and below them, and no one else's
+	AC3: a target inside another target's tree is listed once, under the tree's root
+	AC3: after the session is gone, its orphaned tool shell and what it left are leaks, one listing per tree
+	AC3: age, owner, name and folder each keep a process when they say no
+	AC3: detached git maintenance, the file-system monitor and everything below them are not leaks
+	AC3: markers reads the deadline from the environment, never from the arguments, and keeps nothing else
+	AC3: ps lines parse, with every etime and cpu spelling, and a bad line is named, not skipped
+	AC3: the deadline rule: past by more than 5 s, ten digits, a tool or an interpreter, in scope
+	AC3: the default scope is built from facts, and reaches the incident; an explicit root replaces all of it
+	AC3: the ending session's process is the nearest ancestor of the reaper that is claude
+	AC3: the incident: an orphaned lune probe in a session scratch folder, 14 hours old, is a leak
+	AC3: the options that would turn the reaper on a live machine are refused, and the safe forms are not
+	AC3: the reaper and its ancestors are never targets
+	AC3: the report line carries pid, age, cpu, reason, folder and command, cut at 100 characters
+	AC3: the scratch scope is this repository's own session folders and the runner's temp folders, by prefix
+	AC3: wantCwd asks only for the user's candidates: by name, as a tool shell, or by deadline
+z-nile/tests/acceptance/c0244/homes.spec.luau
+	AC1: a checkout whose registry cannot be read keeps today's list
+	AC1: a home name that is not a plain folder adds nothing
+	AC1: a registered home's runner is the gate's own tooling
+	AC1: an absolute runner path under the checkout counts for a registered home
+	AC1: only the registry's homes count: a folder it does not list is refused
+	AC1: the hook reads the registry of its checkout and lets a registered home's runner through
+	AC1: the hook takes its homes from the registry it is pointed at, not from a list of names
+	AC1: the registry is read from ZN_CHECKOUT, whatever folder the call runs in
+	AC1: today's entries stay, with homes or without
+z-nile/tests/acceptance/c0263/provenance.spec.luau
+	a merge across a compaction is refused when the sides number items differently and a record changed
+	audit
+	docs
+	grammar and resolution
+	locate finds an item's record by its id in a listing of one commit
+	settle decides what a merge does with one item's record
+	the record
+z-nile/tests/acceptance/c0263/publish.spec.luau
+	a create and an append are accepted, everything else is refused naming the file
+	sets up a bare origin with an issue, a raft and an active issue
+	the file name is allowed in a backlog item's folder and nowhere odd
+z-nile/tests/acceptance/c0263/record.spec.luau
+	./zn record publishes the events other tickets will call and refuses the rest
+	./zn record reaches a raft's record and an active item's, and takes unblocked rows only there
+	a commit with the item's record in two places stops the sync naming both paths
+	a compaction on main reused an id and our row would land in the other item: the sync stops, naming remap (v)
+	a conflict outside provenance.md aborts the merge and leaves the tree as it was
+	a hand merge is finished and committed, and the newest origin/main then stops on another file: only that merge is aborted (xviii)
+	a hand merge of an older origin/main is finished by the sync, which then merges the newest on top (ix)
+	a hand merge of origin/main that the engine cannot finish is left as the user had it (never aborted)
+	a hand merge of origin/main with only the records left conflicted is finished by the sync (viii)
+	a hand merge whose records git paired wrongly meets an unstaged edit: the sync stops and leaves the merge in progress (xv)
+	a merge of another branch in progress is not ours: the sync refuses and leaves it as it was (vii)
+	a merge that holds the item's document in two places stops the sync
+	a provenance.md in an id-named folder inside an item's folder is not that id's record (the layout publish and audit use)
+	a raft our branch retired and main published a row into merges, the record in retired/ (xi)
+	a raft's record follows its folder to done/ like an issue's does (c0250 blocks whole rafts)
+	a rebase in progress is not ours: the sync refuses and leaves it as it was (xiv)
+	a record follows its item's folder when the other side moves it (ready moves a backlog item to active/)
+	a record git left untracked in a hand merge is not overwritten by the sync (xvi)
+	a record one side deleted and the other changed stops the sync, with the tree as it was
+	a record only our side added follows the folder the other side moved (git's file location conflict)
+	a record we added in a folder main renumbered stops the sync with the missing document named (ii)
+	a revert in progress is not ours: the sync refuses and leaves it as it was (xvii)
+	a stale branch that added a record meets a compaction on main: the sync stops, naming remap (xii, P3)
+	a sync that cannot unite the record aborts and says so: an unparsable side, an edited old row
+	an uncommitted row in a record the branch changed survives the sync (x)
+	any other file added in a folder the other side moved stops the sync (as it always did)
+	audit refuses a malformed record and a header naming another id, and accepts one in a raft's folder
+	fold's merge of origin/main unions the record too
+	git pairs our row with another item's near-identical record: the row stays with its own item (iii)
+	land merges origin/main with the same union: a united record is land's scope refusal, never a failed merge
+	main deleted the item's folder while we appended to its record: the sync stops naming the item
+	main published three rows and then moved the folder, after we appended one (UD, git loses the pairing)
+	main renumbered an item both sides appended to: the sync stops, naming the id and remap (i)
+	our side moved the folder to done/ and appended; main published a row (DU)
+	our side moved the folder to done/ and main published a row into the active item's record (UA)
+	our side renumbered an item both sides appended to: the sync stops, naming the id and remap (iv)
+	sets up a fixture with an origin, drafts, prepared issues and landed prepared rafts
+	the compaction's own branch meets a row main published: the sync stops, naming remap (xiii, P4)
+	the same compaction with no record changed on our side merges: every record is main's (vi)
+z-nile/tests/acceptance/c0263/remap-shapes.spec.luau
+	A: the row stays with its own item, the union sits at the item's new place, the other record is main's
+	C: our branch edited a row of the shared record, so remap stops after its own commit
+	D: a document and a record both conflict, so remap stops and leaves no conflict markers
+	cleans up
+	sets up an origin, three branches in flight, main's own changes and a compaction
+z-nile/tests/acceptance/c0263/remap.spec.luau
+	a branch from before the compaction cannot allocate until it remaps
+	a forced compaction lands on main
+	a second remap refuses: the branch already has the compaction
+	cleans up
+	refuses while origin/main has no compaction map
+	remap renames the branch's items, numbers its own from origin's counter and commits
+	sets up an origin and a branch with its own edits and an item of its own
+	the branch then holds origin/main, with the branch's edits kept
+z-nile/tests/acceptance/c0263/restack.spec.luau
+	a conflict in a file beside the records leaves the rebase in progress (exit 3) and --abort restores the layer
+	a layer that moved the item's folder while main appended: the record follows the move
+	a record main deleted (an id changed) leaves the rebase in progress (exit 3), naming the id, and --abort restores the layer
+	main appends while a layer appends: restack unites both and goes on
+	sets up a one-layer raft with a record
+z-nile/tests/acceptance/c0278/close-cli.spec.luau
+	a prepared raftless issue is closed too
+	cleans up
+	close --carry edits only this tree's document, the same bytes but the stamp, and publishes nothing
+	close --carry refuses as the published close does, judged on this tree
+	close counts only live item documents as dependents: an active dependent holds it; a closed dependent and a review file's depends_on line do not
+	close publishes one tracker-only commit that changes only the document's status and adds wont_do
+	close refuses in the main checkout and, without --carry, without an origin
+	close refuses without a reason, with a blank or multi-line reason, a raft id, an unknown id, a done, an active, a closed, a preparing, a rafted and a depended-on issue, each naming its way out, and publishes nothing
+	land refuses a capture that edits a closed issue's document or adds it to a depends_on, and lands one that adds a live id
+	sets up new, prepared, preparing, rafted, depended-on, done and active issues, a raft and a worktree
+	the closed issue keeps its folder: find, capture, status, spend.md and its review files are where they were
+	the commit's subject and Reason line carry the id and the reason
+z-nile/tests/acceptance/c0278/closing.spec.luau
+	checkReason refuses nil, empty, blank and multi-line reasons and takes one line
+	closedDoc is true for a closed status or a wont_do line
+	edit sets the stamp and appends wont_do as the last frontmatter key, keeping every other byte
+	guard accepts exactly a close
+	guard refuses an extra edit, a second wont_do, an empty or multi-line reason, a non-closed stamp, a missing status change, and a document already closed or carrying wont_do
+	isClosed and reasonOf read the status and the trimmed wont_do
+	refusal checks raft, none, done, active, closed, preparing, raft, dependents in that order
+	refusal takes new and raftless prepared
+	status parses a closed stamp and no move enters or leaves closed
+z-nile/tests/acceptance/c0278/docs.spec.luau
+	usage names close and list closed, and close is neither read-only nor allowed in the main checkout
+	zz-rules' Statuses, Published or carried, direct-push and Paths bullets name closed
+	zz-rules' commands table has a close row and Other commands lists close and list closed
+	zz-rules' land sentences say a capture never edits a closed issue or adds one to a depends_on
+z-nile/tests/acceptance/c0278/readers.spec.luau
+	audit reports closed-mismatch, closed-not-backlog, closed-in-raft and closed-dependency, each with its fix, and nothing for a proper close
+	cleans up
+	dispatch.next stops a closed issue as finished
+	idea, fold and new raft refuse a closed issue
+	list leaves a closed issue out, list backlog too, and list closed shows it with its reason
+	list's other rows are unchanged by a close
+	publish.commit refuses to move a closed issue's folder, as never published again
+	sets up issues, a raft, a rafting and a design worktree, and closes two issues
+	status moves refuse a closed issue, and status <id> closed names ./zn close
+	the bare status listing leaves it out and status <id> prints closed
+	the board's data has no card for it and raft-plan does not offer it
+	the publish guard refuses a status-only edit of a closed document and a wont_do line without the closed status
+	watch-net files a new slow-tier-red defect when the open one is closed, and says already open when it is not
+	watch-net's open-defect test ignores a closed defect and keeps done/ and retired/ closed
+z-nile/tests/acceptance/c0282/dispatch.spec.luau
+	a script step records the user who started the pipeline and the step it ran under
+	each attempt's ZN_ACTOR is its own spec: model, version and effort, one spelling
+	sets up a tracker, a prepared pair for the rafting gate, and the fake CLIs
+	the rafting gate merges a rafted row in provenance.md beside raft:, and refuses any other row or file
+z-nile/tests/acceptance/c0282/lifecycle.spec.luau
+	done appends a delivered row to every member, staged with the moves, and a failed done leaves none
+	offline new raft appends a rafted row for every member
+	start opens the stack, and an emergent issue made in the raft's worktree gets a rafted row
+z-nile/tests/acceptance/c0282/provenance.spec.luau
+	docs
+	raftDetail names the raft, and the step only when there is one
+	raftedProblem: appended rafted rows with a live actor naming the raft, and nothing else
+	the session markers: each alone makes an agent session, and the cleared list makes none
+	via accepts dispatch:<step>, nothing for unset or empty, and refuses the rest
+z-nile/tests/acceptance/c0282/record.spec.luau
+	a bad actor or a bad ZN_VIA refuses new raft and fold before anything is published or written
+	a member record that does not parse refuses fold before the claim is published
+	a raft's give-back records its issues and never the raft, and release records nothing
+	fold and recombine append a rafted row per ticket, unfold keeps the history
+	sets up a fixture with an origin, drafts, prepared issues and landed prepared rafts
+	status new publishes an unblocked row in the same commit, the publish validator lets the file through append-only
+z-nile/tests/acceptance/c0371/check-paths-homes.spec.luau
+	a Touched entry still covers the path of its own work, from either convention (c0141's reading)
+	a cd that goes on after the named form is no root cd, and a label after --check is no label (review 004 F3)
+	a command after cd to the repository root is read from the root until its group or script closes
+	a comment is not shell, so an apostrophe in one changes no quoting (review 002 F1)
+	a comment line or a ` # ` tail in a heredoc body or a script hides its words, as main reads them (review 004 F3)
+	a for list is text only when the loop only matches it (review 002 F5)
+	a for list that is only matched as text is prose; one the loop opens as a file is read
+	a function that names grep in a comment or a message is no search helper (review 004 F4)
+	a group that closes at the end of its line ends the root reading (review 002 F2)
+	a heredoc body, a $'...' string and the quotes inside $(...) change no quoting (review 003 F1)
+	a path covered by no entry is still reported, also when it exists elsewhere in the repository
+	a top-level cd holds for the quoted words and the scripts after it, and a script's idiom keeps its cd (review 002 F3)
+	a value that echo or printf prints is a path the check runs (review 003 F3)
+	a word in a code span is prose, all of the span, and a bare path next to it is still read
+	an echo's message stops at a command substitution, and a one-word echo is a value (review 002 F6)
+	command position reaches past assignments, timeout and a check that does not start its line (review 003 F5)
+	directory frames follow bash: subshells, literal cds, double-quoted scripts, splices, comments in quotes, case patterns (review 003 F2)
+	grep's pattern is text as main reads it: an unquoted grep after git, a wrapper or an option (review 004 F1)
+	rules L and H read keywords and commands, not words (review 003 F4)
+	the command that check runs, and a continued line that starts with an operator, are in command position (review 002 F4)
+	the grep forms and the ${NAME} use are read (review 003 F6)
+	the live tree passes, every check.sh read
+	the message of an echo or printf is prose, in command position only, and the next command is still read
+	the quoted arguments of a search helper the check defines are text, across line continuations
+	the remaining rules the Design names stay pinned (review 005 F3)
+	the root reading goes on over the lines of its script and its file, and ends where the script or group does
+	what each remaining rule must keep reading (review 002 F7)
+	what the Design names stays pinned: script quotes, case bodies, a helper call that ends with its script (review 004 F5)
+z-nile/tests/acceptance/c0371/touched-from-home.spec.luau
+	folds a home-relative path to the checkout's top, and refuses one that climbs above it
+	in a fixture, a path the item creates is exempt from any home and through a cd; others are reported
+	reads a document's Touched entries by the document's convention, never the disk's
+	the verdict doesn't change when the item's own work creates the path (design review 002's probe)
+z-nile/tests/acceptance/c0371/uses-module.spec.luau
+	c0120's promoted spec takes its scan from the module and keeps no scanner of its own (F2)
+z-nile/tests/acceptance/c0441/lessons-and-docs.spec.luau
+	removes all 200-local-limit comments across z-nile/engine/
+	retires both local-limit lessons in graduated.tsv and excludes both from ./zn lessons
+	updates restated rules in zz-arch, zz-rules, and zz-test
+z-nile/tests/acceptance/c0441/local-limit.spec.luau
+	accepts 150 ^local lines and indented locals, and rejects 151 in nested cmd/ naming file and count
+	cleans up
+	fails closed on a missing or empty directory (no vacuous pass)
+	is wired into z-nile/check.sh for z-nile (not pickman), guards new engine files on --affected, joins light.PROTECTED, and is allowed bare by guard-bash
+	passes on the real z-nile/engine/ directory
+z-nile/tests/acceptance/c0441/real-watches.spec.luau
+	at least 50 watch files reference z-nile/engine/cmd/<name>.luau and every referenced cmd module exists
+	editing one command module selects its own specs and whole-engine guards while excluding unrelated commands
+	watch-check passes cleanly on the repository
+z-nile/tests/acceptance/c0441/spec-trace.spec.luau
+	fails closed with exit 2 and writes zero files on invalid, relative, symlinked, or out-of-scope entries
+	records commands, usage, failing commands, and nested trace dirs; no-op when unset
+z-nile/tests/acceptance/c0441/split-layout.spec.luau
+	DISPATCH maps 1-to-1 to z-nile/engine/cmd/<name>.luau with literal requires and no usage cmd
+	engine require graph is acyclic, resolves cleanly, never requires main.luau, and keeps <= 150 ^local
+	lazy loading isolates command modules and preserves command stdout and exit codes
+	main.luau has <= 100 ^local lines and keeps all non-dispatch requires at the top
+z-nile/tests/acceptance/c0441/watch-trace.spec.luau
+	tests/run --trace-out refuses bad paths before gatequeue lock, accepts relative and absolute .cache paths, and writes nothing on failure
+	watch-trace rewrites exercised cmd closures, backtick/home-relative/interpolated refs, whole-engine walkers, unions acceptance folders, drops unused main.luau, and fails closed
+z-nile/tests/acceptance/c0447/docs-and-gate.spec.luau
+	z-nile/check.sh runs z-nile/reach-check and boundcmd.luau lists reach-check and go-parity as tooling
+	z-nile/go-migration.md records definitions, switch rules, replacement ledger, and ordered waves
+	zz-arch, zz-test and zz-rules restate the reach check, parity runner and go-status command
+z-nile/tests/acceptance/c0447/go-parity.spec.luau
+	cleans up
+	go-parity --list lists engine-free command specs and excludes engine-Luau and wrapper-only specs
+	go-parity refuses a spec that reaches engine Luau naming the module inside a fixture copy
+	go-parity runs a clean spec against both forms, fails when Go diverges, and leaves checkout git status unchanged
+	tests/run bypasses the spec-pass cache when ZN_GO_BIN is set instead of reusing a Luau pass
+	zn fails closed when ZN_GO_BIN is missing or a directory and execs it when an executable file
+z-nile/tests/acceptance/c0447/go-status.spec.luau
+	prints commands (Luau/Go), engine Luau line counts, per-tree spec counts, and naming helpers on the real repo
+	reflects real file, helper, spec and command changes in a fixture rather than printing fixed numbers
+z-nile/tests/acceptance/c0447/overrides.spec.luau
+	pins z-nile/tests/acceptance/c0193/finishes.spec.luau whole after replacing its synthetic missing alias
+	pins z-nile/tests/acceptance/c0460/requires.spec.luau whole after replacing its synthetic foreign aliases
+z-nile/tests/acceptance/c0447/reach-check.spec.luau
+	cleans up
+	fails for a deleted @scripts/ module required only by a game project spec
+	fails for a deleted module named only as a string in a helper
+	fails for a deleted module reached only by a .trackers/**/done/ spec
+	fails for a deleted module reached only by an open tracker acceptance spec
+	fails for a deleted module reached through a multi-hop helper chain or sibling non-tests/lib helper
+	fails for a deleted module required only by a game project spec
+	fails on untraceable run-time loads in a spec or helper
+	fails when a command has both a live Luau and a live Go implementation
+	passes on a clean fixture including existing game @scripts/ targets, existing done/ targets, and closed backlog items
+	passes on the real repository
+z-nile/tests/acceptance/c0462/count.spec.luau
+	a helper that is not a matcher counts none, whether the command succeeds or fails
+	a matcher call counts one, whether it passes or fails
+	reset zeroes the count
+	t.assert counts one and raises its message only when the condition is false
+	t.expect with no matcher counts none
+z-nile/tests/acceptance/c0462/docs.spec.luau
+	both re-executions that start a measured child drop an inherited ZN_VACUOUS_PARENT
+	the lesson's added line says the runner catches zero assertions and names what review still catches
+	zz-test and z-design say a no-assertion failure is never an expected red
+	zz-test names t.assert, --require-assertions and the exempt list
+z-nile/tests/acceptance/c0462/exempt.spec.luau
+	an id stays exempt after its specs are promoted: the file names tracker and acceptance paths alike
+	does not hold c0462, so this item's own specs are checked
+	holds items of the early acceptance specs, and a later item stays out
+	is well formed: sorted, unique ids
+	the PreToolUse hook lets an agent run the writer, and still refuses a scratch copy of it
+	the writer prints the same ids the file holds, in the same grammar
+z-nile/tests/acceptance/c0462/fixture.spec.luau
+	a case that errors keeps its own error, not the no-assertion message
+	a case with one assertion passes with the flag
+	a file of a listed item passes with no assertion, an unlisted item's file fails
+	a missing or malformed list stops the run with exit 2, never an empty list
+	a nested real-runner run inherits the exemption of a listed item's case only
+	a stray ZN_VACUOUS_PARENT is dropped at the outermost re-execution
+	an assertion of one case does not cover the next case
+	cleans up
+	sets up a repository holding a copy of the runner and its guards
+	the check applies from a second home too
+	the flag reaches every worker of a concurrent run
+	with the flag a case with no assertion fails, naming the spec file and the case
+	without the flag the same fixture passes, and says the check is off
+z-nile/tests/acceptance/c0462/vacuous.spec.luau
+	exempt is true for a listed item's file and false for any other file
+	gateNeeded is true only for a spec file or a file under tests/
+	inCache is true only for a .cache path component
+	inherited honors a parent's id only inside a measured run and only when listed
+	itemOf reads the id from acceptance, tracker and absolute paths
+	itemOf refuses look-alikes and paths of no item
+	message names the file and the case
+	parseExempt reads ids, comments and blank lines
+	parseExempt refuses an unsorted, duplicate, malformed or empty list
+z-nile/tests/acceptance/c0520/frontmatter-store.spec.luau
+	z-nile/go/internal/frontmatter and z-nile/go/internal/store pass unit tests and black-box round-trip, malformed-input, and tracker lookup parity checks
+z-nile/tests/acceptance/c0520/gitx-publish.spec.luau
+	z-nile/go/internal/gitx and z-nile/go/internal/publish pass unit tests and black-box plumbing, worktree, allowed-path guard, and CAS push/retry checks
+z-nile/tests/acceptance/c0520/go-hygiene.spec.luau
+	z-nile/go foundation packages pass gofmt, go vet, stdlib-only/no-CGO, exported-doc-comment, and live-store non-regression checks
+z-nile/tests/acceptance/c0520/proc-fsx.spec.luau
+	z-nile/go/internal/proc and z-nile/go/internal/fsx pass unit tests and black-box timeout, starter-exit, timing, flock, symlink-safe replace, and SHA-256 checks
+z-nile/tests/acceptance/c0520/projects.spec.luau
+	z-nile/go/internal/projects passes its own unit tests and black-box parity suite against z-nile/engine/projects.luau and live z-nile/projects.toml
+z-nile/tests/acceptance/c0521/cli-parity.spec.luau
+	./zn gate-queue reports empty and live held queues
+	./zn reap --auto skips silently under repository guards
+	./zn run keeps exit codes, streams, deadline, CPU limit, timeout, report, and measure buffer
+z-nile/tests/acceptance/c0521/gatequeue-cmd.spec.luau
+	z-nile/go/internal/cmd/gatequeue passes unit tests and black-box list, print-dir, lock contention, starter-exit, guard, and gatequeue.pl parity checks
+z-nile/tests/acceptance/c0521/go-hygiene.spec.luau
+	z-nile/go wave-a packages pass gofmt, go vet, stdlib-only/no-CGO, exported-doc-comment, cmd/zn routing, legacy-file preservation, and reach-check
+z-nile/tests/acceptance/c0521/reap-cmd.spec.luau
+	z-nile/go/internal/cmd/reap passes unit tests and black-box ps/lsof parsing, leak decision, option refusal, auto guard, and signaling parity checks
+z-nile/tests/acceptance/c0521/run-cmd.spec.luau
+	z-nile/go/internal/cmd/run passes unit tests and black-box bounded runner, CPU limit, timeout, report, and measure buffer parity checks
+z-nile/tests/acceptance/c0522/cmd-dispatch.spec.luau
+	cmd/zn dispatches all 9 Wave B commands natively without Lune or Perl, preserves host allowlist and native host new/status, and keeps legacy Luau and commands.go clean
+z-nile/tests/acceptance/c0522/go-hygiene.spec.luau
+	z-nile/go Wave B packages pass gofmt, go vet, stdlib-only/no-CGO, exported-doc-comment, and live-spec watch checks
+z-nile/tests/acceptance/c0522/guess-and-rework.spec.luau
+	Go guess and rework pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0522/new-status-close.spec.luau
+	Go stateutil, newcmd, status, and closecmd pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0522/parity-cmds.spec.luau
+	fold, unfold, recombine, and release match expected outputs, exit codes, and tracker state under both forms
+	guess and rework match expected outputs, exit codes, and tracker state under both forms
+	new, status, and close match expected outputs, exit codes, and tracker state under both forms
+z-nile/tests/acceptance/c0522/raft-lifecycle-cmds.spec.luau
+	Go fold, unfold, recombine, and release pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0560/docs.spec.luau
+	AGENTS.md states the approval monitor on wait rule and points to zz-rules
+	zz-rules defines ## Approval monitor on wait with canonical command, placement, and boundaries
+z-nile/tests/acceptance/c0560/poll-fixture.spec.luau
+	fails closed on empty ids, waits until all pending issues pass, and keeps worktrees unmerged
+z-nile/tests/acceptance/d0297/cli.spec.luau
+	AC2: ./zn finish is the one caller that passes --own-acceptance; the gate never does
+	AC2: on a layer branch the ticket's own sequestered specs print only with --own-acceptance
+	AC2: on a prep branch the selector prints none of its sequestered specs, in every form the gate uses
+	sets up a fixture with a layer ticket and a prep branch
+z-nile/tests/acceptance/d0297/select.spec.luau
+	AC1: a change of only sequestered specs and tracker documents scopes to ALL
+	AC1: a changed spec under a project root is never selected, with or without a project
+	AC1: a sequestered spec in the branch's current list is dropped, a promoted one kept
+	AC1: the caller's own list is the one way a sequestered spec is selected, and it keeps the project filter
+z-nile/tests/acceptance/d0383/watch-net-kick.spec.luau
+	a kick from a raft's worktree runs the net in the main checkout's standing worktree
+	a kick returns once the net has its worktree, while the net's suite still runs
+	a kick whose own backstop passes first fails with a line, and leaves the net to its limit
+	a kick with no watch-net worktree yet has created it in the main checkout when it returns
+	a net killed before it has its worktree is detected, not waited for
+	a net that fails before it has its worktree: its line on stderr, a non-zero exit, from each kick's own files
+	a net whose start passes its own limit exits with one line, and the kick reports it
+	a second kick, from the main checkout, adds no second worktree on the branch and shares no file
+	nothing of the kick's state is in the environment its net's suite runs in
+	the log outlives the raft worktree that kicked the net
+z-nile/tests/acceptance/d0383/watch-net-lock.spec.luau
+	a lock whose holder is gone, or whose pid another process has, is taken over
+	a rerun runs again only while rounds remain
+	the kick's files are named by kick, and old kicks' files are pruned by id
+	the lock is held by the process that wrote it, and by no other that has its pid
+	the net's start id is the spec runner's: one script, and it reads a live process
+	two kicks close together never run two suites at once, and the request is honoured exactly once
+	what the kick knows of its net: the marker wins, then the exit, then whether the shell lives
+z-nile/tests/acceptance/d0383/watch-net-reaper.spec.luau
+	a net two minutes after its kick, with its whole tree, is not a leak
+	a process that merely sits below a net's group shell is exempt only through it
+	an ordinary orphan of the same age beside the net is listed, the net's tree is not
+	the net's group shell is recognised by the exact script the kick runs
+	the same tree one second short of the net's own limit is kept, one second past it is stopped
+	the same tree under any other command is still an orphan, and is listed once, at its root
+z-nile/tests/acceptance/d0383/watch-net-stale.spec.luau
+	a source commit 24 h plus a minute after the pass is stale: the line, on the kick's stdout and in the board
+	main's history decides: no pass commit, tracker-only days, a source commit at the limit minus and plus a minute
+	newer means a commit that changes something outside the tracker folders
+	the limit is 24 hours
+	the limit is one constant: the board calls watchcmd.noPassLine and never the pure rule with a limit of its own
+	the pass is the newest commit whose subject is exactly the pass subject, by committer time and sha
+	the rule: stale only when the newest source commit is more than the limit past the pass
+z-nile/tests/acceptance/f0399/docs.spec.luau
+	AGENTS.md and the README say the worker designs and rafts on recorded guesses
+	the four Headless sections are identical and still forbid guessing a ruling
+	z-design and z-raft have Guess mode before Headless
+	z-ready, zz-execute and zz-review say where approval is asked and that guesses are read
+	z-work has Guess mode, the new actions, and no rule against guessing a human decision
+	zz-rules lists guess and guesses, the ready commit's trailers and where approval is checked
+z-nile/tests/acceptance/f0399/guesses.spec.luau
+	a Guessed bullet is not waiting and is still pending
+	a spec named guesses cannot be hashed
+	an approval made before a guess no longer holds after it, and the changed part is guesses
+	append numbers from G1 and parse reads back what was written
+	append refuses an unknown step, an empty field, a line break and a mark in a field
+	extends accepts added guesses and refuses a removed, changed or unreadable one
+	guessed reads the guess and the issue a Guessed line names, and skips a ruled bullet
+	parse refuses a missing header, a gap in the numbers, an unknown step and a line that is not a guess
+	the contract has a guesses part only when guesses.md has text
+z-nile/tests/acceptance/f0399/land.spec.luau
+	a Guessed bullet passes status prepared, ready and approve, and still stops status preparing
+	a Guessed line naming no guess, or one that does not exist, is refused by status prepared and by ready
+	a design edited on the layer after its approval makes done wait, naming design
+	a pushed guess that is removed is refused by finish and done
+	a raft whose ready commit has no Lands: trailer finishes and lands by today's approval rule
+	approve --publish publishes an approval of a backlog issue that has guesses
+	approve for an active issue runs only on the top layer and pushes it, the layer is still finished, and a later guess makes done wait again, naming guesses
+	done lands the raft once every approval holds, with approval.md and guesses.md in done/
+	done on a lands raft lands nothing and names every member whose approval does not hold
+	finish on a lands raft goes on and names the unapproved member
+	guess writes guesses.md, numbers the next one, commits nothing, and refuses the main checkout, a bad step and an empty field
+	guesses prints each member's guesses with its approval state, and --check fails on a malformed file
+	ready accepts a raft with an unapproved member and records Lands: approved in its ready commit, leaving the raft document as it was
+	ready refuses an approved member whose design changed and accepts one whose guesses alone changed
+	ready under ZN_DISPATCH refuses a member with no approval and records nothing
+	the usage text lists guess, guesses, ready --on and the issue id for work
+	work next reads the issue facts: draft for a challenged issue, rafting for a prepared one, and wait for a built raft that is not approved
+	work next records the session that carries an item, and an unnamed call from another session does not resume it
+z-nile/tests/acceptance/f0399/on.spec.luau
+	after the base lands restack puts the raft on main with only its own commits and no backlog copy, and done lands it
+	done refuses while the base has not landed
+	ready --on readies the raft and records On: and Lands: approved in its ready commit
+	ready --on refuses a base that is not active, has an unfinished layer, does not hold every unmet dependency, or holds none
+	start builds the base commit on the base's top layer with the raft's own folders as on main, cuts the first layer from it as an active raft, and stack says built on
+z-nile/tests/acceptance/f0399/pick.spec.luau
+	a design whose prep worktree is in this checkout is resumed before a new draft
+	a held raft is not resumed when another session carries it, the session cannot be named, or another person holds it, and a stale carrier frees it
+	a project's folder sees only its own issues
+	a raft without lands goes to done as before, whatever its approvals
+	a ticket with an unmet dependency is picked only when no ticket without one has a pick
+	an approved raft built on an unlanded raft waits for it, and lands once it has landed
+	an issue can be named: draft, a held design to resume, rafting, or its raft's action
+	fix is offered for a raft ready refuses for a repairable reason and for a prepared issue with no size, and never for a dependency, questions or a changed approval
+	it never picks a held design of another checkout, an unchallenged idea, a closed issue, an added issue or a member
+	it resumes this author's held raft that no live session carries, after one that only has to land and before a raft to ready
+	the lowest id wins inside one kind of pick
+	the report lists the issues that were not picked under the head line
+	tier 2 rafts or drafts a ticket only when every unmet dependency is designed
+	tier 2 readies a raft on the one active raft that holds its dependencies, once every layer there is finished
+	wait names each unapproved member once the gates have passed, and is not offered as a pick
+	with no issue facts every pick is today's
+	with nothing unmet it lands a held approved raft, then readies, then rafts, then drafts
+z-nile/tests/acceptance/f0399/plan.spec.luau
+	a dependency that is not a candidate changes nothing
+	a dependent with a lower id than its dependency still joins it
+	a feature folds into the open raft that holds what it depends on
+	another type, another project and a solo issue stay in their own rafts
+	the cap never splits a chore from what it depends on, and still splits what is free
+	two features with no shared surface share a raft when one depends on the other
+z-nile/tests/acceptance/f0459/agy-adapter.spec.luau
+	AC3: a stream with no usage is ok and unmeasured, and a line that is not JSON is the CLI's own text
+	AC3: a subagent step is running like a tool, and the stream carries no usage for it: the count is the parent's steps
+	AC3: a tool step is running from ACTIVE to DONE, with its name and command on the note, and the session is the conversation
+	AC3: agy 1.5.19's stream (f0459 E5, recorded 2026-11-28; init's tool list cut) reads as 1.5.7's: two DONE steps, one tool step between, the result's total
+	AC3: an error result fails the step with the CLI's words, whether the model or the effort was refused
+	AC3: an error result that says quota is a quota failure, not a failed step
+	AC3: it counts input + output of each finished step once, with cache reads left out, and the result's total as the final
+	AC3: no effort on the stage means no --effort flag, and the model is passed as the bare id
+	AC3: the adapter is agy's local runtime, not call-capped, and starts agy headless with its permission-skipping flag
+	AC3: thinking tokens are inside output, never added twice
+z-nile/tests/acceptance/f0459/agy-session.spec.luau
+	AC1: ANTIGRAVITY_CONVERSATION_ID alone names agy; a second CLI's variable is a clash and ZN_CLI still wins
+	AC1: a /model change in the middle of the session is seen at the next read
+	AC1: a half-written last line is not a model step: the one before it names the model
+	AC1: a row whose model the engine read from the transcript carries no declared mark
+	AC1: a step's whole-second stamp is compared as a time: a step in the span's first or last second is inside it
+	AC1: only an interactive agy session is one whose transcript is read: not a dispatched step, not ZN_CLI=claude, not a clash
+	AC1: sessionModel reads the transcript for agy, and a model outside the table is refused with the table's own ids
+	AC1: the edge reader gives the live model, and says why it cannot when the file is missing or names none
+	AC1: the model of a session is the model of the last finished model step
+	AC1: the running session's reading counts the agy transcript's tokens and model only when told it is agy's
+	AC1: the transcript path is built from the two session variables, and refuses an id that is a path
+	AC1: the worker's registration carries the transcript's model bare, and can do every activity agy hands to a dispatch
+	AC1: tokens are input + output of the model steps inside the span, cache reads left out
+z-nile/tests/acceptance/f0459/delegation-docs.spec.luau
+	AC7: AGENTS.md hands a mismatched activity of an agy session to a dispatch and names the guard
+	AC7: after a /model the daemon's refusal names a way out that needs no variable
+	AC7: the root .models.toml's comment states the lineup and the transcript, and no xhigh id is left
+	AC7: z-work's step 3 says the same, and an exit 1 still waits
+	AC7: zz-rules states the runtime, the transcript as the model's source, the hand-off and the guard
+z-nile/tests/acceptance/f0459/fake-agy.spec.luau
+	AC4: its cap mode prints lines the adapter counts at 1001 each
+	AC4: its quota mode ends as quota and its fail mode ends as failed
+	AC4: the fake agy prints a stream its adapter counts (input + output of the step, cache reads out) and names its conversation
+	AC4: the harness writes an executable fake agy, and a dispatched agy step starts it on the activity's model with no session variable of the shell that started it
+z-nile/tests/acceptance/f0459/guard-commands.spec.luau
+	AC6: a commit that adds a final review's file passes, with --phase code-review, on the model the dispatcher recorded for it on any CLI
+	AC6: a layer's commit on another model is refused before anything is staged, naming the layer's and the raft's model and z-code for the raft
+	AC6: a raft's status preparing is judged as the raft activity (not design) and names z-raft for the raft
+	AC6: an unreadable transcript, and agy's variable beside another CLI's, are refused with their reasons
+	AC6: any other code-review commit is the answer, on the writer's model at the layer's or the raft's level: the reviewer's model is refused
+	AC6: finish on another model is refused naming both models; done is exempt from modelguard
+	AC6: on a layer below its raft's level, the layer issue's model and the raft's both commit, and a claude session as before
+	AC6: status prepared on another model is refused before the move, naming the claim to give back and the dispatch line
+	AC6: status preparing from an agy session on another model is refused before the claim, naming both models and the dispatch line
+	AC6: the refusal's dispatch line plans the step on agy on the model it named (a dry run starts nothing)
+	AC6: the right model claims; status new is not guarded; a claude session and a terminal claim as before
+	AC6: the worktree's own .models.toml cannot make another model the activity's: origin/main's is judged
+z-nile/tests/acceptance/f0459/lineup.spec.luau
+	AC5: every activity resolves on agy and every writer/review pair uses distinct model families
+	AC5: root .models.toml configures all five CLIs, delivers every activity/level, and stays xhigh-free
+	AC5: root .models.toml defines all four agy aliases and review sub-table with zero xhigh
+	AC5: synthetic fixture TOML pins exact agy review-table resolution and non-agy CLI isolation
+z-nile/tests/acceptance/f0459/model-delegation.spec.luau
+	AC7: --can lists every activity agy delivers on any of its models, and those no dispatch delivers on its own only
+	AC7: a claimed issue with an uncommitted draft: following the printed words (commit, give back, dispatch) every command exits 0 and the draft is kept
+	AC7: a dispatched agy step on another model is told the activity's line, never to dispatch again
+	AC7: a raft: claimed elsewhere it is not handed off; a claim its worktree remembers is given back with ./zn release; one status preparing made names ./zn status new, which works
+	AC7: an activity no dispatch step delivers, and an alias, still wait for a worker on that model
+	AC7: an issue another terminal claimed is not handed off (exit 1, no give-back, no run=dispatch), and a prepared one names no give-back
+	AC7: for every activity a dispatch step delivers, on another of agy's models, ./zn model exits 0 with its line, run=dispatch and the exact dispatch line
+	AC7: on the session's own model the line is as before, with no hand-off
+	AC7: work's capability for an agy session hands it a review while it runs a writer's model
+z-nile/tests/acceptance/f0459/modelguard.spec.luau
+	AC6: a final review's file passes, with --phase code-review, on the model the dispatcher recorded for it on any CLI, and each refusal names its own way out
+	AC6: a transcript that cannot be read refuses with the reader's reason and no dispatch line
+	AC6: agy hands on only the activities a dispatch step delivers, and no other CLI hands any on
+	AC6: an activity agy cannot deliver at all refuses with the waiting line, not a dispatch line
+	AC6: an agy session on the model the activity needs runs the command
+	AC6: an answer, trace or fix is dispatched as its writer's step, and a z-design or z-raft step's claim is given back first
+	AC6: another model is refused, naming both models, the item, the dispatch line and what becomes of the work
+	AC6: each guarded command records one activity, by the item it names and what a commit adds
+	AC6: every other CLI, a dispatched step and a terminal run as before; agy's variable beside another's refuses
+	AC6: on a layer branch the layer issue's model and the raft's both pass, and a refusal names both
+	AC6: the dispatch line takes the raft for a raft's step and the issue for a design, with the review's mode
+	AC6: the expected model is what ./zn model resolves for the activity at the item's level
+	AC6: the review file a commit adds and the model the dispatcher recorded for it are read exactly
+z-nile/tests/acceptance/f0459/no-session-model-var.spec.luau
+	AC2: modelcmd has no session-model variable, and the runner clears the two agy session variables instead
+	AC2: no tracked file outside .tracker/, lessons/ and the frozen table mentions the variable
+z-nile/tests/acceptance/f0461/checks.spec.luau
+	a Checked AC with no check line is reported (a)
+	a check line with no Checked AC is reported (a)
+	a comment in the template and ACs under Judged are not Checked ACs
+	a comment or a fenced block holding a well-formed AC is not a Checked AC
+	an easy ticket with no Checked heading reads the lines of Acceptance criteria
+	an empty check.sh leaves every AC reported (a)
+	matching ACs and check lines report nothing
+	problems come in the order a, b, c, d
+	the bold form counts, and a second Checked section is not read
+z-nile/tests/acceptance/f0461/command.spec.luau
+	a raft id checks each member in order and starts every line with that member's id
+	a ticket with no check.sh has every Checked AC reported
+	an easy ticket with a short note runs only (a) and (c)
+	an easy ticket with no short note runs all four
+	check-design prints every problem in order and exits 1, and prints nothing and exits 0 when clean
+	check-design with no id or an unknown id fails with usage or the unknown id
+z-nile/tests/acceptance/f0461/docs.spec.luau
+	the lesson is gone and the ledger names where it went
+	the template's Unknowns comment gives the state rule
+	z-design step 3 runs check-design before each review round
+z-nile/tests/acceptance/f0461/experiments.spec.luau
+	a comment or a fenced block holding an entry is not an entry
+	a run entry needs a command that passes
+	an entry holds its continuation lines, and the next entry starts a new one
+	an entry owes nothing when it did not run
+	an entry with no state or with two states is reported (d)
+	lune run targets pass where the hook lets them run bare
+	the state words read as the Problem's examples say
+z-nile/tests/acceptance/f0461/overrides.spec.luau
+	Overrides none passes, plain and with a reason
+	a missing or repeated Overrides line is reported (c)
+	a named path that is absent at the base is reported (c)
+	a path with a line number, a command and a prefix are read as the forms the tracker uses
+	a spec an unfinished item will promote is not absent
+	an empty Overrides line is read with the list lines under it
+	an entry with no chore id is reported, and this chore is accepted only in a chore
+	an id inside a command or path span is not the chore id, a bare backticked id is
+	light.overridesOf reads the line and light.overridesNone still answers as it did
+	the template's own Overrides text is reported (c)
+z-nile/tests/acceptance/f0461/status.spec.luau
+	a member already prepared is not checked again, so the raft move succeeds
+	a raft move checks each preparing member and names the failing one
+	an issue with a problem is refused, names the lines, and changes nothing
+z-nile/tests/acceptance/f0461/testplan.spec.luau
+	a case list holds only when every part names a case
+	a row of a Rules and mutants table inside Test plan, and a comment or a fence, are not entries
+	a spec outside the ticket's acceptance folder is not judged
+	an entry that lists several own specs finds its case in any of them
+	an own spec missing from acceptance/ is reported (b)
+	an own spec with its case passes, by bare name and by acceptance/ path
+	an own spec without the named case is reported (b)
+z-nile/tests/acceptance/f0465/approve-apply-rework.spec.luau
+	AC8: --apply runs rework on y (including multiple change rulings on one ticket), records reworked in applied.tsv, leaves unchanged on n, refuses changed contract, and preserves --ruling lesson/ask check
+z-nile/tests/acceptance/f0465/docs-and-handoff.spec.luau
+	AC9: f0423.md depends on f0465, hands Design section 6, AC10-AC12, AC16 and steps 3-5 to f0465 with no stale rework.luau/AC11 refs, and updates its Non-goal
+	AC9: sendback.luau exists and f0453 rework.luau stays the defect rework metric module
+	AC9: usage text and skills document pre-code approval, ./zn rework, <ID>/rework.md, and z-design open-rework rules
+z-nile/tests/acceptance/f0465/pre-code-ready.spec.luau
+	AC1: outside dispatch, a guess recorded since approval causes ready to refuse normal/risky until re-approved
+	AC1: outside dispatch, ready refuses unapproved normal and risky tickets (raft and raftless) and leaves 0-guess tickets in approve --queue
+	AC2: easy tickets ready with no approval and with a guess since approval outside dispatch, while ZN_DISPATCH still requires approval for easy
+z-nile/tests/acceptance/f0465/pre-code-work.spec.luau
+	AC3: normal member waits before coding when unapproved, proceeds after real layer commit despite build-time guess; easy builds unapproved
+z-nile/tests/acceptance/f0465/rework-code.spec.luau
+	AC6: code rework records finish patch-id, survives restack and sync, closes on code edit, fails --check while open/unapproved, waits for re-approval, and clears after approve
+	AC6: stopping a raft after code rework never wedges ready or pre-code approve, and salvaging/re-committing the rejected patch still triggers rework
+z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau
+	AC4: active design rework naming a layer-only build guess preserves G<n> requirement into prep and keeps raft membership
+	AC4: design rework writes append-only rework.md, sets new/draft (keeps preparing), offers draft even in backlog raft, and refuses ready until contract hash changes
+	AC5: idea rework drives end-to-end re-capture via ./zn land, updates capture, gates preparing, keeps idea precedence across multiple open entries, and stops active raft from main checkout
+z-nile/tests/acceptance/f0465/rework-guards.spec.luau
+	AC7: Go zn wrapper tests cover rework terminal/env guards and flag-value skipping
+	AC7: refuses invalid stages, missing finished layer, active outside main checkout, unknown guess, empty note, lesson/ask mismatch, --lessons, flag-value spoofing, and agent/non-terminal calls
+z-nile/tests/acceptance/f0475/agents-gate.spec.luau
+	.agents/ changes select tooling static stages, trigger light.PROTECTED, and fail z-nile/check.sh on violations
+z-nile/tests/acceptance/f0475/agents-skills.spec.luau
+	agentsManifest emits canonical JSON in skills.folders order
+	diffAgentsManifest detects every drift and ambiguity
+	real checkout .agents/skills.json matches registered skill folders
+	symlinked, directory, or committed-symlink .agents paths are refused without writing outside
+	zn skills writes and --check verifies .agents/skills.json alongside .claude/skills/*
+z-nile/tests/acceptance/f0475/agy-hooks.spec.luau
+	.agents/hooks.json configures PreToolUse, PostToolUse, flat PreInvocation, and flat Stop
+	guard-bash denies unbounded, daemon, and WaitMsBeforeAsync<=500 agy run_command via stdout JSON
+	guard-bash passes bounded, WaitMsBeforeAsync>500, and fail-open agy calls with empty stdout (never allow)
+	guard-bash preserves Claude tool_input exit codes and silence
+	post-edit.sh delivers agy lint errors via PostToolUse + PreInvocation injectSteps and handles unsafe inputs
+	session-end.sh and reap isolate agy conversations, nested sessions, execd commands, and MCP servers
+z-nile/tests/acceptance/f0475/doctor-cli.spec.luau
+	zn doctor is READ_ONLY, offline, read-only, matches skills --check, and finishes under one second
+z-nile/tests/acceptance/f0475/doctor-eval.spec.luau
+	checkHooksParity strictly validates commands, tool matchers, and flat event shapes
+	evaluate reports ok, optional go warnings, config errors, and targeted failures for every check
+z-nile/tests/acceptance/f0475/setup-doctor.spec.luau
+	setup.sh --doctor and default setup handle diagnostics, missing lune, and failing doctor
+z-nile/tests/acceptance/f0475/verifier-agent.spec.luau
+	checkVerifier accepts valid read-only sandboxed verifier and refuses violations
+	real checkout .agents/agents/verifier.md is read-only and sandboxed
+z-nile/tests/acceptance/f0480/payload-cmds.spec.luau
+	zn live and zn app run the embedded daemon and serve carried index.html and live.js
+	znbuild.sh produces a 0755 executable whose zn run bounds and prints cwd
+z-nile/tests/meta/architecture.spec.luau
+	every Luau file is --!strict
+	every require under tests/ resolves
+z-nile/tests/meta/bound-every-probe.spec.luau
+	[zz-review/bound-every-probe] a bare probe is refused and the wrapped one passes, AGENTS.md carries the rule, the enforcing files exist, and the lesson is retired through the ledger
+z-nile/tests/meta/scanning-loops.spec.luau
+	[zz-arch/scanning-loops-advance] every loop in the tooling provably advances or is on the reviewed list
+z-nile/tests/tooling/app-cli.spec.luau
+	--open hands the URL to the system opener (open on macOS, xdg-open elsewhere) and plain app opens nothing
+	opens no port for a daemon that a write op starts
+	prints one loopback URL, serves the page and the registered worker, and prints the same URL again
+	refuses with the path when the page is missing
+	runs the data layer against a stub page (node): rendering, escaping, file:, missing names
+	serves /api/approvals from the facts file in its state folder, and says so when there is none
+	serves /api/themes from the facts file in its state folder, and says so when there is none
+	takes the user's --page=FILE as it is, and never appends a second page
+z-nile/tests/tooling/app-copy.spec.luau
+	has no other difference from the mockup
+z-nile/tests/tooling/app-links.spec.luau
+	links ids, shows the detail view, keeps the reader's place and fetches only what changed (node)
+z-nile/tests/tooling/app-md.spec.luau
+	links the ids of the frozen real tickets against the frozen real index: the counts equal the oracle's and the frozen ones (node)
+	renders every construct, refuses every hostile one and meets contrast (node)
+	renders the frozen copy of three real tickets word for word, code blocks exact (node)
+z-nile/tests/tooling/approve-hook.spec.luau
+	passes the reads, the ruling, the lessons and mentions of the command
+	refuses every way of running a terminal-only form of approve or rework, naming the way out
+	the refusal for approve says only the person records; the one for rework says the same
+z-nile/tests/tooling/approve-walk.spec.luau
+	--apply records only for a y at the terminal, with the owner's walkthrough in the row
+	--queue also writes the facts the app's Approvals view reads, bottom of the stack first (f0437)
+	--queue makes the themes facts again, with the approval time of the queue just made (f0437 round 2)
+	--queue writes the run for a raft and the stack under it, bottom first, and nothing outside the run folder
+	--ruling writes one row with no terminal, only into the run's rulings.tsv
+	a CLI that exits with an error still offers --apply for the rulings it wrote, asking first
+	a change ruling asks y/N, leaves unchanged on n, and runs ./zn rework on y
+	a checkout behind origin/main is refused, and after a sync the brief carries the new guess
+	a facts file that cannot be written removes the old one and says so (f0437 review 2)
+	a fenced run (the live layer off) without ZN_LIVE_DIR writes no facts, and a scoped queue says its scope (f0437 review 3, 4)
+	a hand-made run is refused: no queue.tsv, or a ticket that does not wait now
+	a local contract that cannot be built is named; a prep worktree's place gets only 'walk from'
+	a raft alone lists its own tickets; --walk lists one; no scope lists the project, with the draft still being worked
+	an agy session (ANTIGRAVITY_AGENT alone) on a terminal: --apply is refused and records nothing
+	an approval is refused when the design changed since it was walked, naming the part
+	an approval that is already there is counted as already approved, not as approved
+	any answer but y records nothing, and the ruling waits for a later --apply
+	every recording form is refused without a terminal, under ZN_DISPATCH and inside a session, with the way out
+	refuses a CLI it cannot start interactively and names the --queue path
+	sets up two stacked rafts, a raftless ticket and a draft
+	the prompt is one line, at most 5 guesses cut to 80 characters, and a pointer to the rest
+	the repository's .models.toml names [roles.approve] as claude on claude-opus-5-5
+	the walk form refuses a missing [roles.approve] and a CLI it cannot start interactively, naming the role
+	the walk form starts the CLI that [roles.approve] names, with the session variable, then applies
+z-nile/tests/tooling/autospend-cli.spec.luau
+	F1: finish runs an affected guard spec once in preflight and carries its green cases into results.txt
+	F1: preflight.split and preflight.mergeResults carry forward only satisfied affected specs
+	F2: legacy spend.md rows prevent duplicate automatic capture, review, refute and prep rows
+	ZN_DISPATCH=1 with an uncommitted 6-line acceptance spec gives added = 6 and no tokens
+	a piece, then a typed spend, then status prepared gives one prep row and drops pieces from the buffer
+	a typed row then a trigger gives one row, and design-answer twice gives one row
+	an uncommitted 6-line acceptance spec outside dispatch gives added = 6 on the prep row
+	dispatched nested review for a member writes filed.log only under that item id, never step folder or raft id; model writes no row
+	dispatched stand-alone review writes filed.log; model design-answer writes no row
+	finish with a failing static step prints finish: preflight static failed; not finished before any affected spec
+	land writes a capture row for each issue in the capture
+	main checkout writes nothing and prints one line on stderr while stdout keeps the model line
+	pieces fold into one prep row and are dropped when prepared runs without typed spend
+	settling round 2 with no refute gets its design-review-002 row at status prepared
+	status prepared with design-review-001 and -002 in filed.log writes no design-review row
+	two-member raft through raft-review, design-answer and status prepared gives prefixed rows with measure on lowest id
+z-nile/tests/tooling/board-review.spec.luau
+	F1: the page draws each figure's own caption (the node run of the page's script), and sizes the charts apart from Stats
+	F1: the tokens caption names the scaled unit and the lone series; the rounds caption stays plain
+	F2: a spend.md that does not parse is named in the model, and the page shows it and redraws it on load
+	F3: board.luau keeps no round-file pattern of its own: reviewFiles matches nothing, boardview.rounds counts
+	sets up a done raft whose only review spend is one model's 12 million tokens
+z-nile/tests/tooling/boundcmd-cap.spec.luau
+	a follower
+	a for ((;;)) loop
+	a job started with &
+	a while loop
+	an unbounded background call
+z-nile/tests/tooling/bounded-review.spec.luau
+	F1: the framework Python is python3 for the reaper, and nothing else inside an application is
+	F3: detaching forms are refused and the listing forms pass
+	F4: the cheap spellings of a process with no timeout are refused
+	F5: every ps the reaper runs is pinned to the C locale
+z-nile/tests/tooling/check-design-wiring.spec.luau
+	check (d) matches bold experiment headers like c0278 E3 and stops swallowing bold E2
+	hook and check share isTooling
+	light.overridesNone agrees with overridesOf
+	main.luau wires check-design and status prepared refusal
+z-nile/tests/tooling/claim-taken.spec.luau
+	a stamp nobody carries is free, and so is one only outside tracker/ or inside a longer line
+	a stamp on a whole status line under tracker/ is taken, done/ included
+	an error is no answer: a bad ref, or a value that is not a stamp
+	sets up a repository whose tracker holds one claimed document
+z-nile/tests/tooling/commit-rows-pairing.spec.luau
+	a build commit that changes only the second member's path gives it its own row and trailer
+	sets up an active raft of two members, on its layer branch
+	the trailers refuse rows that do not match the shares one to one
+z-nile/tests/tooling/dispatch-texts.spec.luau
+	a model id the ledger refuses is refused in .models.toml, with its effort (F6)
+	every dispatched reviewer is told to check its own step lines before it ends (R0068 review-001 F5, c0136)
+	no comment calls a decided guess pending, or gives a CLI two runtimes (F8)
+	z-design, z-raft and zz-rules say a dispatched step neither asks nor merges at its PR (F5)
+z-nile/tests/tooling/fence-cache-entry.spec.luau
+	a .cache/.git folder is refused, not deleted
+	a .cache/.git symlink is unlinked, never followed
+	a checkout whose .cache is a symlink is refused, and nothing behind it changes
+	a tracker write replaces a symlink at its path instead of writing through it
+	a tracker write replaces a symlink to a directory instead of dropping a file into it
+	cleans up
+	sets up
+	the runner refuses a checkout whose .cache is a symlink before doing anything
+z-nile/tests/tooling/fence-inherited-env.spec.luau
+	a fence entered from pickman/ with GIT_COMMON_DIR at another repository records the checkout, not that one
+	a fence entered from pickman/ with a ceiling at the checkout's root records the checkout and refuses update-ref
+	a fence whose read finds no repository refuses, in every mode
+	a run from pickman/ with a ceiling at the checkout's root still sees the repository: its tripwire fires
+	cleans up
+	pickman_guarded answers guarded in a fixture whose caller set GIT_DIR to the protected repository
+	pickman_guarded never answers unguarded for the checkout under a ceiling at its root, from the root or from pickman/
+	with a git that answers rev-parse with nothing, the fence refuses and pickman_guarded never says unguarded
+z-nile/tests/tooling/fixture-elsewhere.spec.luau
+	a -c core.worktree setting is refused, any other -c passes
+	cleans up
+	config handed in through the environment is refused
+	sets up a fixture
+z-nile/tests/tooling/fxclone.spec.luau
+	ENOTSUP falls back to a copy, and says why
+	a clone that failed after making part of its destination removes that part
+	a destination another process made while the clone ran is left alone
+	a failure of the rewrite or of a checkout's config read removes the fixture
+	a linked source is refused also when it is spelled with a trailing slash
+	a template missing a top-level folder refuses the next clone and leaves no fixture
+	two toolings with the same content and times never share a template
+z-nile/tests/tooling/gate-engine-guards.spec.luau
+	an affected run that leaves z-nile/engine alone keeps the selection as it is
+	an affected run that touches z-nile/engine adds the four guard specs, each once
+	an affected run that touches z-nile/engine with nothing selected runs the four guard specs
+	cleans up
+	fails the gate when the local-limit count is red
+	runs lune run z-nile/local-limit when z-nile is in the run, and not when only another project is
+z-nile/tests/tooling/gatequeue.spec.luau
+	--list prints the holder and the waiter, one line each, and says so when no gate runs
+	--plan and an inner gate (ZN_MEASURED) take no lock while a gate holds it
+	TERM to the holder reaches the command, and a second taker gets the lock only after the command ends
+	ZN_GATE_QUEUE=off skips the queue and says so, even while a gate holds it
+	ZN_GATE_WAIT=0 fails at once, naming the holder, without a waiting line
+	a fixture tests/run started under a held lock does not start: exit 75, holder named
+	a gate started by the holder itself fails at once, naming the ancestor, instead of waiting for itself
+	a holder killed with SIGKILL frees the lock: the waiter proceeds, no stale file blocks
+	a holder whose starter dies stops its command within seconds and frees the lock
+	a long wait says it is still waiting, with the holder
+	a second holder waits and proceeds when the first releases
+	a stale description with no lock held is never believed
+	a stale line from a dead holder is not believed while a fresh holder has not written its own yet
+	a waiter whose starter dies exits without running its command
+	check.sh queues only the outermost gate: inside the ZN_MEASURED block, after the zone guard
+	exit 75 means the gate did not start: ac.sh passes it on, and every engine caller reads it
+	tests/run queues its outermost run before bounded.pl, and an inner run (ZN_MEASURED=1) never does
+	the command's exit code is passed through: 3 gives 3, a SIGKILLed command 137
+	the default lock folder is per user, outside every checkout, and the same from any checkout
+	the wait limit fails with the holder named and never runs the command
+	the waiting line names the holder: pid, checkout, mode and since
+z-nile/tests/tooling/goreach.spec.luau
+	analyze blocks unconditionally on missing targets in done/ specs even when declared in Touched modules
+	analyze classifies trees, helpers, bothFormSpecs, tracker policies, and dual commands
+	isEngineLuau includes only .luau under z-nile/engine/, z-nile/lib/, and scripts/
+	namedAliases extracts only engine aliases and exact z-nile/engine/main
+	parseGoCommands reads nativeGoCommands entries
+	parseLuauCommands handles both pre-c0441 and post-c0441 forms plus bounded.pl
+	parseTrackerDocMeta reads frontmatter and Touched modules stripping HTML comments
+	scanRequires finds static requires and marks dynamic requires
+	scanRuntimeLoads catches dynamic require, concat, interpolation, format, and hostile module expr
+	scanStrings extracts all Luau string forms and ignores comments
+	specTrees and helperDirs cover standard projects and root catch-all projects
+z-nile/tests/tooling/headless-autonomy.spec.luau
+	z-design clarifies that mechanical sequencing and review tactics use ./zn guess without halting
+	zz-review clarifies that review tactics and mechanical sequencing use ./zn guess without halting
+	zz-rules Headless section allows autonomous execution mechanics via ./zn guess without halting
+	zz-rules Headless section still escalates scope changes, invariant violations, and missing credentials
+z-nile/tests/tooling/light-path.spec.luau
+	AC1 and AC3, end to end: ready makes the single raft in one tracker commit; done lands with no review-NNN.md
+	AC2 (c0458): every raft, light or not, goes from restack to trace to the final review with no review action
+	AC5: a light raftless ticket is answered ready <issue>; one that is not light is readied alone too (f0464)
+	F1 residual: contradictory or odd guards are not light
+	F1: a ticket is light on Overrides only when its guard plainly says none; every other shape is not
+	F2 residual: a spec is exempt only under a tests/ folder or a ticket's own tracker folder
+	F2: every file that protects the repository and the pipeline makes the ticket not light, whatever its size
+	F2: the diff counts tests/lib and the runner, exempts only plain specs, watch files and the tracker
+	F4a (c0458): a single raft made the normal way for an easy ticket has no code review either
+	F7: the light final review puts the code writer's model last, marked sameAsAuthor
+	F8: the size is the diff from the merge base, so a moved main does not count its own commits
+	N1: a ticket a not-done raft lists is waited on, not answered ready, and asking twice repeats nothing
+	N2: the protected table lists every file that guards the repository and the pipeline, and every path exists
+	c0435 review 2 F1: a final review that says Level: normal stops the raft, and the raise lives on main
+	c0435 review 3 A: a Level line that is no level refuses done, the walk and stop, never falls through
+	c0435 review 3 B/C: a risk already raised on main still stops, and the emptied raft is not offered
+	c0435 review 3 G: a ticket captured with risk: easy resolves its design model at the easy level
+	c0458 F4: the walk, done and stop judge a Level line against one member list, the raft's issues: line
+	c0458: a final review that raises one ticket of three stops the walk and done, and stop empties the raft
+	c0458: a raft of three tickets with no raise is walked to its final review and stops the plain way
+	c0458: a raft that took the light path and is not light needs no code review: done does not ask for one
+	c0458: the dispatcher's model step reads no light flag: every final review gets the one brief and the builder guess
+	f0464 F1: stopping a raised non-light single raft in a tributary leaves work next and tributary walk on the raised draft
+	one rule: easy, one ticket, designed, no unmet dependency, a plain Overrides: none, a clean diff
+	ready <issue> refuses what is not light, is listed by a raft, or has no raft: line, and publishes nothing
+	ready <issue> writes the ticket's tributary on the single raft it makes
+	the final review of every raft is told it is the one review, and its rounds are the code maximum
+z-nile/tests/tooling/light-publish.spec.luau
+	accepted: the claim that adds its single light raft, the stamp, the check.sh and the counter raise
+	c0435 review 3 B: the raise exception accepts only a raise of this ticket and this raft
+	c0458 F7: a raise publish is refused unless the raft and every raised and released member move together
+	no other mover passes the opt-in: ready <issue> is the only call that does
+	rule 1 (whole block): a front-matter line without a key may not change either
+	rule 1: only the front-matter raft: key may differ, and it must be empty on origin
+	rule 2: the raft is a document added by this publish, single, light, listing exactly the ticket
+	rule 3: the ticket moves to issues/active/<id>/
+	rule 4: the raft is new on origin, and the counter is raised past it
+	rule 5: at most one such document per publish
+	sets up a bare origin and a clone with tickets to claim
+	without the opt-in the same change set is refused: only status: may change in a move
+z-nile/tests/tooling/live-autostart.spec.luau
+	a built binary keeps working when Go is gone and a source is newer
+	a daemon started inside ./zn run --time 5 outlives it, is no leak, and exits by itself when idle
+	a failed rebuild is tried once per source change, says one line, and keeps the existing binary
+	a missing binary is built on the first op, and rebuilt only when a Go source is newer
+	an older Go exits 3 naming the version, and a missing ZN_LIVE_BIN exits 3
+	out=$(./zn live register ...) returns at once: the daemon holds none of the caller's pipes
+	ten clients writing at once with no daemon end with one daemon and ten replies
+	with no binary and no Go every op exits 3 naming SETUP.md, in well under a second
+z-nile/tests/tooling/live-cli.spec.luau
+	AC14: two claims of one unit started together, 20 times, give one exit 0 and one exit 1 naming the winner
+	AC15: a wait started before another worker's release exits 0 printing that release's seq; with nothing it exits 75
+	AC16: a killed worker's claim is released (lost) and removed, and another worker takes the unit
+	AC17: the first write op starts a daemon, a read op with none exits 3 and starts none, status names the daemon
+	AC18: an op from a second worktree of the fixture repository answers from the same daemon
+	F5: a worktree whose .git file holds a relative gitdir leads to its main checkout, from / and from inside
+	F8: run from another repository or from /, ./zn live serves its own checkout's state, never the caller's
+z-nile/tests/tooling/live-events.spec.luau
+	a capture that lands tells merged, with the commit
+	a command that tells two events asks the layer twice, never more, and an unavailable layer once
+	a publish pokes once, with the commit subject
+	a publish that fails tells nothing: no design event, no poke
+	done tells landed and its spent row
+	ready tells readied with the raft and project, and its publish poked
+	sets up a stack of two layers and a backlog issue, with a recording fake znlive
+	spend tells spent with the phase and the model
+	status prepared tells design-filed, after the carried writes
+	status preparing tells design-started, with the unit
+	the commands of a layer tell spent, review-filed, layer-finished and restacked
+	with ZN_LIVE=off a command makes no call at all
+z-nile/tests/tooling/live-gate.spec.luau
+	AC24: gofmt, vet and test for a change under z-nile/go, none elsewhere in z-nile, the build for both
+	AC25: zz-arch's layout and rule 2 name z-nile/go/ as the tooling's Go module, and SETUP.md names the Go toolchain
+	F10: an older Go fails with the version sentence and never downloads a toolchain
+	F10: with no Go, a change under z-nile/go and a full gate fail naming SETUP.md; another change skips
+z-nile/tests/tooling/live-readers.spec.luau
+	a worker's capabilities are a few words, not thirty pairs
+	f0420: a worker's account label is kept by the slim record and shown on its status line
+	f0420: z-work says the worker registers by itself and how to tell accounts apart
+	pacific time follows the US daylight rule
+	sets up a repository and a fake znlive
+	the worker lines say id, cli, one state word, what it holds and since when (with the date when it is not today), when it was heard, and what it can do
+	with no workers, or an unavailable layer, the output is today's, unchanged
+	with two workers work status prints today's lines, then one line per worker
+z-nile/tests/tooling/live-runner-build.spec.luau
+	builds when the binary is missing, leaves a current one alone, rebuilds after a source changes
+	guardedRun: a spec process is inside a guarded run
+	wanted: only an unguarded z-nile run with Go sources
+	with no Go, or no sources, nothing is built and nothing fails
+z-nile/tests/tooling/livecall.spec.luau
+	a binary that cannot be started, or is a folder, still gives a result
+	a binary that exits 3, prints junk, prints JSON, or dies mid-call gives a result and no error
+	a poke reason is cleaned and cut to 500 bytes at a character boundary
+	an agent's markers do not stop the start of a daemon; ZN_LIVE_NO_START=1, set by a person or a wrapper, does
+	an exit 1 with no JSON line is not a refusal: it is unavailable
+	an exit code nobody defined is answered as unavailable, and a descendant holding stdout cannot block
+	emit and poke pass sorted flags and leave empty fields out
+	emit rounds numbers to integers and ignores a field that is not an event field, saying so
+	the real binary with a stopped daemon: the call ends unavailable within its budget
+	under the check fence a tracker command reaches no default state directory: no daemon, no directory
+	with no binary every function answers unavailable at once
+	with the real daemon: run, snapshot and poke answer, and the binary is found by ZN_LIVE_BIN
+z-nile/tests/tooling/locallimit.spec.luau
+	accepts exact bound 150 and rejects 151 sorted by file path
+	counts column-0 local declarations and ignores indented, commented, or identifier-prefix lines
+	supports custom max override and formats violations one per line
+z-nile/tests/tooling/lock-start-ids.spec.luau
+	a live top process whose recorded start id matches still holds: the run waits, then fails naming it
+	a waiting run reads its own start id once, however many steps it waits
+	cleans up
+	sets up a repository holding a copy of the runner and its guards
+z-nile/tests/tooling/measure.spec.luau
+	folds runs of one stage into one row and leaves another ticket's line
+	reads a runner report and keeps an old ledger's minutes as reported
+	reads claude usage and grok turns, and leaves a cursor transcript unmeasured
+	round-trips a measured row and does not count its minutes as reported
+	the supervised runner writes wall and cpu for a command
+z-nile/tests/tooling/model-cmd.spec.luau
+	./zn help still prints the usage (main.luau got no top-level local), with the model lines
+	AC23: --can prints canList comma-separated on one line
+	AC23: --for uses the item's risk, and a raft's highest member
+	AC23: a CLI that cannot deliver exits 1, naming the need and the waiting line, on stderr
+	AC23: prints the design's one line and exits 0
+	AC23: with no --cli, no ZN_CLI and no session variable it exits 2; ZN_CLI and the session variables name it
+	F1: more than one session variable and no --cli or ZN_CLI exits 2 naming them; exactly one is that CLI
+	F3 (step 6): on a legacy walk ./zn model light answers from the implementation role, and says so
+	F8: with no origin/main to read it says so, not 'no .models.toml on the walk'
+	F9: on a legacy walk a role the file lacks exits 1 naming the need, not 2
+	a configuration error exits 2 naming the file and the rule
+	a spec never sees the caller's CLI: no CLI variable, no account label, and an unnamed CLI exits 2
+	an alias argument prints the alias with no activity or level; usage errors exit 2 on stderr
+	f0421 agy: a fifth CLI that writes with Neon and reviews with Argon, its session's model read from its transcript (f0459)
+	f0421, f0459: a CLI without subagents that runs several models reads its session's model from the transcript, and hands on what that model does not run
+	f0421: a review whose writer is unknown has no same-model field, and one that is known says yes or no
+	f0421: the writer's recorded model decides same-model, through ./zn model --for
+	f0459 agy: the live root .models.toml runs a valid zero-xhigh agy lineup
+	f0459 final-review-001 F2: a table that gives agy one model still has the guard judge the transcript's model; a CLI whose model z-nile cannot read names the table as the way out
+	f0459 final-review-001 F7: a claim is the front matter's status, never a stamp quoted in the body
+	it reads origin/main's copy, never the working tree, and writes nothing
+	the runner clears every session variable modelcmd reads (one list there, one here, they agree)
+z-nile/tests/tooling/models-activities.spec.luau
+	AC17: [clis] and [activities] parse; a CLI with only some aliases is valid
+	AC17: an unknown table names clis, activities, dispatch and rounds
+	AC17: the three file shapes parse: legacy only, both, new only
+	AC18: a specific model resolves with its own effort and context on a CLI that has it
+	AC18: can is true exactly when resolve is not nil
+	AC18: resolve gives an alias's model, effort and context, and nil with why otherwise
+	AC19: every load error, word for word, naming the file
+	AC19: the idea pair at every level, and a writer and reviewer on one model
+	AC20: a walk is refused when no CLI delivers an activity at a level, and loads when one does
+	AC21: one model for writer and reviewer on one CLI is allowed whatever the effort and context; the author's own model is marked at use
+	AC22: canList for the seed: 27 pairs for claude, 6 light for grok, 12 heavy for agent and kimi
+	AC22: need names the alias, or a specific setting's id; sameModel ignores a trailing effort
+	AC24: a legacy walk resolves each activity at each level to its role's model, and each fallback's on its CLI
+	AC24: the legacy lookups still answer as today on the root file
+	AC27: the repository's own root file loads, with or without the seed beside the legacy tables
+	F10: --can is a no-value flag for ./zn model only: main.luau's global boolean list no longer has it
+	F2: across files a near all replaces every level the far files set, and a near level key only that level
+	F2: within one file a level key beats that file's all
+	F3 (step 6): on a legacy walk the alias light is the implementation role's model; other aliases still error
+	F4: AC24's oracle spelled out: legacy roles and fallbacks on an isolated fixture and on root
+	F4: a legacy role's own author refuses the fallback on the author's model
+	F4: a specific model resolves through a CLI's `models` list, and only on that CLI
+	F4: a walk is new-shape as soon as any file has [activities]: roles are ignored, and the merged activities must be complete
+	F5: an effort outside low, medium, high, xhigh and max is refused at parse; model ids compare case-insensitively
+	F6: a level that is not easy, normal or risky is a named problem, not a crash
+	F7: context and caps are finite whole numbers in a sane bound, and `models` is a real list
+	F8: a config error names the file its faulty key is in, not always the closest
+	F8: deliverers names the CLIs that can run an activity at a level
+	F9: on a legacy walk a missing role is not a raise: need names the role, and nothing can deliver it
+	N1: a legacy walk refuses the caller's author by today's exact id, a new-shape walk by model alone
+	a closer file replaces an alias, a `models` list and a max_tokens, each whole
+	activityFor maps a skill and a review mode to its activity, raft mode to raft-review
+	an empty walk and an unknown activity are errors, not a nil
+	c0458: a leftover [activities.code-review] table is skipped; the activity stays gone; another unknown one fails
+	f0421 agy: one model at two efforts for a writer and a reviewer alias loads (owner, 2026-11-24)
+	f0421, f0459 agy: its runtime is agy-cli, which has an adapter that runs agy
+z-nile/tests/tooling/models-dispatch.spec.luau
+	AC24: today's legacy file starts what it starts today on the role's own CLI, and --cli names another
+	AC25: --cli names the CLI that runs the step, and so does ZN_CLI; --cli wins
+	AC25: --dry-run prints the one line the step would start, or the refusal, and starts nothing
+	AC25: ./zn idea runs on one CLI: a new-shape walk needs --cli, and a CLI that cannot deliver starts nothing
+	AC25: a CLI on quota ends the step with the reason, and no other CLI starts
+	AC25: a CLI that cannot deliver the step starts nothing, spends zero tokens and names the need
+	AC25: a CLI that fails ends the step, and no other CLI starts
+	AC25: a CLI that is not installed ends the step naming the activity, the CLI and the model
+	AC25: a new-shape walk with no --cli and no ZN_CLI names no CLI: an error, and nothing starts
+	AC25: a reviewer on the model the item's latest writer row names is allowed and marked, and a missing row is said
+	D1: a nested run never reads ZN_CLI: the review runs on the review role's CLI
+	D2: another item's pending rows in an item's state folder are not that item's writers
+	D3: every distinct model of the item's spend rows is a writer, not only the latest
+	F11: the step's environment carries ZN_CLI, the CLI that runs it
+	F2: a review the author starts takes the top run's --cli, and ZN_CLI of the step is never its CLI
+	F2: with --cli grok at the top, the nested review resolves on grok: the refusal is the CLI's
+	F4: a final review on a build row's model, or on any distinct writer's, is allowed and says same-model=yes
+	F4: a final review on the model of the item's z-run, read from the dispatcher's own state, is allowed and marked
+	F7: ./zn idea refuses the challenge on the draft's own model before the draft spends a token
+	F8: a step that cannot be delivered is refused before its worktree is made
+	F9: a review on the author's model is not refused: the spec comes back marked
+	sets up a tracker with a new-shape .models.toml, issues and the fake CLIs
+z-nile/tests/tooling/models-pin.spec.luau
+	the frozen root table gives every pinned answer, line for line
+	the pin covers what it says: five CLIs, agy's five session models and the answer activities
+	the real root file loads cleanly, preserves structural lineup invariants and renders modelspin.lines with zero xhigh while it has no [catalog] (S1b's seed retires this case)
+z-nile/tests/tooling/models-skills.spec.luau
+	AGENTS.md: the Subagents paragraph names ./zn model, keeps no fork subagents, and says what each exit means
+	c0458: zz-rules' Steps bullet names the review modes that remain and neither removed one
+	no skill and no AGENTS.md still names a role as the reviewer or pins the subagents to Sonnet
+	z-design and z-raft start the writer and the reviewer on the model ./zn model prints
+	z-work rule 3 points every action that needs a model at ./zn model
+	zz-review and zz-execute say which model the reviewer and the builder run on
+z-nile/tests/tooling/raftcheck.spec.luau
+	passes the template, and RCn checks after its RC0 lines
+	refuses an RC0 line changed, and anything after them that could change the result
+	renders the template for the raft and keeps its RC0 lines as the head
+z-nile/tests/tooling/repo-fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+z-nile/tests/tooling/rework-shipped.spec.luau
+	./zn audit guards fixes: and shipped: (unknown ids, self, own raft, the ruling line)
+	./zn metrics prints the shipped figure over a tracker with git history
+	./zn new issue d --fixes writes the key, and a feature has none
+	a capture may edit fixes: (it is one of the capture keys), and shipped: is not
+	a defect found before the work it fixes was done, or whose work is not done, is open
+	a defect that records nothing is unrecorded, and a missing capture day counts
+	a defect whose fixed ticket was done on or before its capture day is shipped
+	a fixed ticket that is done but has no known day (a compaction renumbered it) counts, and is listed
+	a ruled defect is dropped, whatever else it records
+	an emergent defect filed with no --fixes fixes its raft (F6)
+	history dates a raft's arrival in done/ by the committer's local day, not the UTC day (F3)
+	history gives no done day to an id a compaction gave to another item (F2)
+	lists none as zero, and says when history could not be read
+	one fixed ticket done first is enough
+	reads the ids a defect fixes from its frontmatter, issues and rafts alike
+	shipped: no is honoured only by a line that names it: Ruled (user, date), shipped: no: "words" (F4)
+	the board's history read runs one git log, and only metrics reads the main line (N2)
+	the lines divide shipped defects by shipped defects plus features and show the old figure
+	with no readable history every defect that records a fix counts
+z-nile/tests/tooling/root-project.spec.luau
+	CLI new and list scope root catch-all vs named projects accurately (printing titles)
+	cleans up
+	light.judgeDiff protects top-level check.sh regardless of homes list
+	projects: ROOT_TRACKER, isCatchAll, rootProject, shapeOk, parse validation, folderOf, and inDir
+	promote-check succeeds for a root catch-all project without tests/run.luau, tests/meta, or tests/
+	repo-fence scans root tests/ and top-level check.sh when a root project is registered
+	root prompt renders architecture.md (never ./architecture.md or .trackers/__root__/architecture.md)
+	select: forces, OLD_ROOTS gating, staticProjects, affected, and scope with and without rootHome
+	skills.folders maps root home to skills/ and links ../../skills/<name>
+	treehash: blastPaths, isTrackerEntry, and blastRadius isolate .trackers/__root__ metadata vs root source edits
+	watch.forSuite classifies root tests/, .trackers/__root__/, custom named homes, game homes, and tooling
+	watchcmd: watch-bootstrap resolves root tests/lib/ requires, excludes root skills/ literals, and falls back to root src/
+	work.scopeName resolves root project name via registry and falls back to __root__
+z-nile/tests/tooling/rounds-dispatch.spec.luau
+	./zn rounds prints where an item's reviews stand, from the same reader the dispatcher uses
+	a review with no verdict and no findings is refused as malformed
+	a ruling in the item's document settles a refuted low-only round; without it the rule is asked
+	files design-review-002.md once round 1 is answered
+	refuses again, naming the settled review, once the latest round approves
+	refuses with zero tokens and no CLI while round 1 is unanswered
+	sets up an issue c0010 on origin and an author's worktree with an unanswered round 1
+	the limits are main's [rounds] and the level is the issue's risk: an easy issue settles at round 1
+z-nile/tests/tooling/rounds-skills.spec.luau
+	none of the four still says there is only one round
+	the sentences a reviewer could remove unnoticed are pinned (F14)
+	z-design carries the risk paragraph and the maximums sentence
+	zz-review and zz-execute carry the round wording
+	zz-rules names the [rounds] bullet
+z-nile/tests/tooling/ruling-wording.spec.luau
+	no skill, README, AGENTS.md or .models.toml says the reviewer must be another model
+	zz-review keeps the clean-context rule, and says the same model is allowed and recorded
+	zz-rules describes the review sub-table and lists agy among the supported CLIs
+z-nile/tests/tooling/run-guard-relaunch.spec.luau
+	the guard directory is made under TMPDIR and removed after the run (positive control)
+	without lune on PATH, the guard fails clearly and leaves no guard directory
+z-nile/tests/tooling/skills-yaml-frontmatter.spec.luau
+	accepts minimal stubs, single/double-quoted scalars, and block scalars
+	refuses unquoted YAML indicator starts, broken quotes, duplicate keys, and unclosed frontmatter
+	validates every SKILL.md in the repository including z-code
+z-nile/tests/tooling/spectrace.spec.luau
+	parses colon-separated entries preserving empty segments for fail-closed rejection
+	validates command and usage trace names
+	validates physical .cache/spec-trace/<leaf> directories and rejects all unsafe paths
+z-nile/tests/tooling/sweeper-interlock.spec.luau
+	a test seam that can't be read is refused, never a wider sweep
+	an explicit pid outside a jailed spec run is refused, even one whose probe says EPERM
+	cleans up
+	inside an outer sandbox, a refused liveness probe reads as alive
+	sets up
+z-nile/tests/tooling/trace-out-cache.spec.luau
+	a cached passing spec runs again under --trace-out and is written to the trace
+z-nile/tests/tooling/tracker-guarded.spec.luau
+	READ_ONLY is exactly the read-only set
+	ready, stop, land and prompt are not read-only
+z-nile/tests/tooling/tracker-review-guards.spec.luau
+	--desc reaches the stub when nothing is published
+	a writing command refuses when git's directory is not this checkout's own
+	cleans up
+	local ids are numbered above the ids handed in from origin
+	sets up a tracker repository and another repository beside it
+z-nile/tests/tooling/watch.spec.luau
+	a source commit that names two issues shares the raft's list; a start commit does not
+	keeps a tooling spec on tooling paths and a game spec on game and library paths
+	leaves out tracker files, docs, skills, lessons, specs and watch files
+	names a spec with no watch file and an empty watch file
+	parses a sorted list and refuses a broken one
+	reads a failing spec path out of a suite log
+	rewrites a renamed path and drops a deleted one
+	selects the spec that watches a path, the spec a change edits, and no other
+z-nile/tests/tooling/watchcmd-multi.spec.luau
+	a two-command layer adds both touched modules; a layer over the bound adds only the referenced one
+z-nile/tests/tooling/watchrewrite.spec.luau
+	computes coreClosure excluding workerlive and commandClosure transitively
+	extracts engine refs from double, single, backtick, home-relative, and interpolated cmd literals
+	filters cmd modules only in a layer over half the cmd modules, never in a whole-engine watch or a one-command layer
+	parses trace TSV and rejects malformed lines
+	rewrites watches for traced commands, usage, whole-engine walkers, empty fallback, and unknown commands
+z-nile/tests/tooling/work-theme-cli.spec.luau
+	a theme and --one do not go together
+	a theme leaves another theme's unrelated tickets alone
+	a theme takes what its tickets depend on, from the bottom, wherever it lives
+	an unknown tributary is refused, naming the valid ones
+	without a theme the pick is as before: what unblocks the most
+	work <tributary> prints the skill and names the theme to pass on
+z-nile/tests/tooling/work-walk-cli.spec.luau
+	--one answers the raft's own next action
+	N3: only a named walk looks up a remembered claim (and its pull request); unnamed and --one do not
+	a named raft is answered with its dependency's design, for the raft
+	an unnamed call and a named issue are unchanged
+	under ZN_DISPATCH=1 a named raft is always the one answer
+z-nile/tests/tooling/wrapper-guards.spec.luau
+	decidePush refuses a forced update of main on its own, whatever the check says (code review 002 F4)
+	sets up a bare origin whose main moved past a start, and a fake real gh
+	z-nile/bin/gh never takes an option's value for gh api's endpoint (F4)
+	z-nile/bin/git refuses every rewind of main, a tracker-only tail included (F3)

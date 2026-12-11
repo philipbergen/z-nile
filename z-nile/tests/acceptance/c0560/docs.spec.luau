@@ -38,7 +38,7 @@ return t.spec("c0560 approval monitor documentation", function(it)
 				"./zn approve <id>",
 				"ZN_DISPATCH=1",
 				"--check",
-				"./zn run --time 1800",
+				"./zn run --time 7200",
 				"schedule",
 				"Monitor",
 				"git fetch -q origin",
@@ -77,7 +77,7 @@ return t.spec("c0560 approval monitor documentation", function(it)
 			local command = cmd :: string
 			for _, part in
 				{
-					"./zn run --time 1800 -- bash -c '",
+					"./zn run --time 7200 -- bash -c '",
 					"git fetch -q origin",
 					"./zn sync",
 					"./zn approve",
