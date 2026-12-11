@@ -1,0 +1,2 @@
+# Refute 002: R0278 (answers to final-review-002)
+- F1: fixed 83b845f6c: harvest.md now cites zz-test/no-change-claims-check-behaviour-not-the-raft-diff for final-review-001 F1 through a `- note` line, because `./zn lessons --check` refuses it on the finding's own line (the lesson is filed under zz-test, the finding is erred z-design); consequences: none, `./zn lessons --check`, `--uncovered R0278` and `--unattributed R0278` all pass.

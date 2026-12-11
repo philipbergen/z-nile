@@ -274,8 +274,8 @@ return t.spec("the bounded runner", function(it)
 		"AC1: a limit the runner cannot honour, or no command, is refused with exit 2 naming the rule",
 		wrap(function()
 			local cases: { { args: { string }, says: string } } = {
-				{ args = { "--time", "0", "--", "true" }, says = "--time must be 1..3600" },
-				{ args = { "--time", "3601", "--", "true" }, says = "--time must be 1..3600" },
+				{ args = { "--time", "0", "--", "true" }, says = "--time must be 1..129600" },
+				{ args = { "--time", "129601", "--", "true" }, says = "--time must be 1..129600" },
 				{ args = { "--time", "x", "--", "true" }, says = "--time needs a whole number" },
 				{ args = { "--cpu", "0", "--", "true" }, says = "--cpu must be 1..3600" },
 				{ args = { "--time", "5" }, says = "no command given" },

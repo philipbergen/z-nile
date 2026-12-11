@@ -55,8 +55,8 @@ func TestParseArgs(t *testing.T) {
 		{[]string{"--time"}, "--time needs a whole number of seconds"},
 		{[]string{"--time", "abc", "--", "true"}, "--time needs a whole number of seconds"},
 		{[]string{"--time", "-5", "--", "true"}, "--time needs a whole number of seconds"},
-		{[]string{"--time", "0", "--", "true"}, "--time must be 1..3600 seconds (got 0)"},
-		{[]string{"--time", "3601", "--", "true"}, "--time must be 1..3600 seconds (got 3601)"},
+		{[]string{"--time", "0", "--", "true"}, "--time must be 1..129600 seconds (got 0)"},
+		{[]string{"--time", "129601", "--", "true"}, "--time must be 1..129600 seconds (got 129601)"},
 		{[]string{"--time", "5", "--time", "6", "--", "true"}, "--time given twice"},
 		{[]string{"--cpu"}, "--cpu needs a whole number of seconds"},
 		{[]string{"--cpu", "0", "--", "true"}, "--cpu must be 1..3600 seconds (got 0)"},
@@ -78,7 +78,7 @@ func TestFormatUsageAndEffectiveCPU(t *testing.T) {
 	t.Parallel()
 
 	u := cmdrun.FormatUsage("no command given")
-	want := "bounded: no command given\nusage: ./zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..3600, default 60)\n"
+	want := "bounded: no command given\nusage: ./zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..129600, default 60)\n"
 	if u != want {
 		t.Fatalf("FormatUsage = %q, want %q", u, want)
 	}

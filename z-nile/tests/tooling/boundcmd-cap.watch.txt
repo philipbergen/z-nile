@@ -1,0 +1,7 @@
+z-nile/engine/boundcmd.luau
+z-nile/go/internal/cmd/run/run.go
+z-nile/go/internal/cmd/run/run_test.go
+z-nile/go/internal/proc/bounded.go
+z-nile/guard-bash.luau
+z-nile/lib/bounded.pl
+zn

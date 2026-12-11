@@ -22,8 +22,11 @@ import (
 // DefaultTime is the default wall-clock limit in seconds when --time is omitted.
 const DefaultTime = 60
 
-// MaxTime is the maximum allowed --time or --cpu limit in seconds.
-const MaxTime = 3600
+// MaxTime is the maximum allowed --time limit in seconds (36 hours).
+const MaxTime = 129600
+
+// MaxCPU is the maximum allowed --cpu limit in seconds, and the most an omitted --cpu takes from --time.
+const MaxCPU = 3600
 
 // ExitUsage is the exit code returned when command-line options are invalid.
 const ExitUsage = 2
@@ -95,8 +98,12 @@ func ParseArgs(args []string) (ParsedArgs, error) {
 		raw := args[i]
 		i++
 		n, err := strconv.Atoi(raw)
-		if err != nil || n < 1 || n > MaxTime {
-			return ParsedArgs{}, fmt.Errorf("%s must be 1..%d seconds (got %s)", o, MaxTime, raw)
+		limit := MaxTime
+		if o == "--cpu" {
+			limit = MaxCPU
+		}
+		if err != nil || n < 1 || n > limit {
+			return ParsedArgs{}, fmt.Errorf("%s must be 1..%d seconds (got %s)", o, limit, raw)
 		}
 		if o == "--time" {
 			if hasTime {
@@ -119,7 +126,7 @@ func ParseArgs(args []string) (ParsedArgs, error) {
 		timeVal = DefaultTime
 	}
 	if !hasCPU {
-		cpuVal = timeVal
+		cpuVal = min(timeVal, MaxCPU)
 	}
 	cmd := make([]string, len(args)-i)
 	copy(cmd, args[i:])
