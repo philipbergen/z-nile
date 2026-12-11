@@ -1,0 +1,41 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-11 16:22	11 runs	0	0	other			594.609	5.230			tokens,ai
+2026-12-11 16:24	f0580: mock surfaces inside the Owner UI views	616	15	build							tokens,wall,cpu,ai
+2026-12-11 16:25	affected	0	0	test			9.910	105.160		9.910	tokens,ai
+2026-12-11 16:26	affected	0	0	test			14.895	99.280		14.895	tokens,ai
+2026-12-11 16:29	5 runs	0	0	other			244.599	762.290			tokens,ai
+2026-12-11 16:29	f0580: mutants, verification log, app-live cases for the new parts	3	3	build							tokens,wall,cpu,ai
+2026-12-11 16:30	static	0	0	test			8.521	89.020		8.521	tokens,ai
+2026-12-11 16:30	1 spec	0	0	test			1.858	1.170		1.858	tokens,ai
+2026-12-11 16:30	1 spec	0	0	test			1.653	1.340		1.653	tokens,ai
+2026-12-11 16:30	1 spec	0	0	test			1.422	1.200		1.422	tokens,ai
+2026-12-11 16:30	1 spec	0	0	test			3.533	2.790		3.533	tokens,ai
+2026-12-11 16:30	1 spec	0	0	test			12.226	2.090		12.226	tokens,ai
+2026-12-11 16:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-11 16:30	R0283: verification log and trace skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-11 16:34	affected	0	0	test			14.675	95.700		14.675	tokens,ai
+2026-12-11 16:42	20 runs	0	0	other			284.599	70.470			tokens,ai
+2026-12-11 16:46	R0283: final-review-001	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-12-11 16:51	affected	0	0	test			14.703	95.190		14.703	tokens,ai
+2026-12-11 16:51	14 runs	0	0	other			95.320	211.550			tokens,ai
+2026-12-11 16:52	R0283: answer final-review-001 (F1-F8)	106	14	build							tokens,wall,cpu,ai
+2026-12-11 16:52	static	0	0	test			8.034	86.990		8.034	tokens,ai
+2026-12-11 16:52	1 spec	0	0	test			1.630	1.160		1.630	tokens,ai
+2026-12-11 16:52	1 spec	0	0	test			1.650	1.300		1.650	tokens,ai
+2026-12-11 16:52	1 spec	0	0	test			1.426	1.170		1.426	tokens,ai
+2026-12-11 16:52	1 spec	0	0	test			3.080	2.700		3.080	tokens,ai
+2026-12-11 16:53	1 spec	0	0	test			12.114	2.120		12.114	tokens,ai
+2026-12-11 16:53	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-11 16:57	affected	0	0	test			14.442	95.590		14.442	tokens,ai
+2026-12-11 16:57	9 runs	0	0	other			92.159	139.010			tokens,ai
+2026-12-11 17:00	R0283: final-review-002	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-12-11 17:04	affected	0	0	test			14.702	93.470		14.702	tokens,ai
+2026-12-11 17:04	10 runs	0	0	other			105.909	209.870			tokens,ai
+2026-12-11 17:04	R0283: answer final-review-002 (F1-F4)	53	16	build							tokens,wall,cpu,ai
+2026-12-11 17:05	static	0	0	test			8.066	88.040		8.066	tokens,ai
+2026-12-11 17:05	1 spec	0	0	test			1.652	1.170		1.652	tokens,ai
+2026-12-11 17:05	1 spec	0	0	test			1.645	1.320		1.645	tokens,ai
+2026-12-11 17:05	1 spec	0	0	test			1.443	1.160		1.443	tokens,ai
+2026-12-11 17:05	1 spec	0	0	test			2.919	2.670		2.919	tokens,ai
+2026-12-11 17:05	1 spec	0	0	test			12.329	2.140		12.329	tokens,ai
+2026-12-11 17:05	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
