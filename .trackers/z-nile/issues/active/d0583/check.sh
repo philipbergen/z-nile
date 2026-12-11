@@ -10,5 +10,6 @@ A="$HERE/acceptance"
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
 # check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: a run that has not reached the passphrase prompt is not failed for elapsed time; the login-fails-fast Go test passes under load" lune run tests/run -- tests/tooling/login-within.spec.luau
 
 finish
