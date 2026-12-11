@@ -1,0 +1,63 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-11-30 05:32	1 spec	0	0	test			1.036	0.560		1.036	tokens,ai
+2026-11-30 05:36	2 specs	0	0	test			1.631	0.740		1.631	tokens,ai
+2026-11-30 05:44	2 specs	0	0	test			1.243	0.780		1.243	tokens,ai
+2026-11-30 05:45	f0396: StartLevel logic, unit spec, and PickmanBests server wiring	344	5	build							tokens,wall,cpu,ai
+2026-11-30 05:46	4 specs	0	0	test			1.237	0.990		1.237	tokens,ai
+2026-11-30 05:46	f0396: LevelPicker client wiring, stylua formatting, and inputs.tsv	190	6	build							tokens,wall,cpu,ai
+2026-11-30 05:46	1 spec	0	0	test			1.018	0.590		1.018	tokens,ai
+2026-11-30 05:51	1 spec	0	0	test			1.018	0.610		1.018	tokens,ai
+2026-11-30 05:51	1 spec	0	0	test			1.215	0.640		1.215	tokens,ai
+2026-11-30 05:53	1 spec	0	0	test			1.015	0.600		1.015	tokens,ai
+2026-11-30 05:58	1 spec	0	0	test			1.017	0.620		1.017	tokens,ai
+2026-11-30 06:03	affected	0	0	test			2.649	6.650		2.649	tokens,ai
+2026-11-30 06:09	1 spec	0	0	test			1.218	0.750		1.218	tokens,ai
+2026-11-30 06:10	1 spec	0	0	test			1.019	0.620		1.019	tokens,ai
+2026-11-30 06:12	1 spec	0	0	test			1.013	0.590		1.013	tokens,ai
+2026-11-30 06:14	1 spec	0	0	test			1.417	0.660		1.417	tokens,ai
+2026-11-30 06:14	1 spec	0	0	test			1.219	0.660		1.219	tokens,ai
+2026-11-30 06:18	1 spec	0	0	test			1.021	0.570		1.021	tokens,ai
+2026-11-30 06:28	1 spec	0	0	test			1.019	0.600		1.019	tokens,ai
+2026-11-30 06:44	1 spec	0	0	test			1.042	0.590		1.042	tokens,ai
+2026-11-30 06:45	1 spec	0	0	test			1.029	0.610		1.029	tokens,ai
+2026-11-30 06:53	1 spec	0	0	test			1.013	0.570		1.013	tokens,ai
+2026-11-30 06:55	1 spec	0	0	test			0.811	0.560		0.811	tokens,ai
+2026-11-30 06:56	1 spec	0	0	test			0.821	0.550		0.821	tokens,ai
+2026-11-30 06:58	1 spec	0	0	test			0.811	0.560		0.811	tokens,ai
+2026-11-30 07:00	1 spec	0	0	test			0.815	0.570		0.815	tokens,ai
+2026-11-30 07:04	1 spec	0	0	test			1.019	0.550		1.019	tokens,ai
+2026-11-30 07:04	1 spec	0	0	test			1.021	0.570		1.021	tokens,ai
+2026-11-30 07:04	1 spec	0	0	test			1.015	0.570		1.015	tokens,ai
+2026-11-30 07:05	1 spec	0	0	test			1.017	0.590		1.017	tokens,ai
+2026-11-30 07:06	1 spec	0	0	test			1.011	0.580		1.011	tokens,ai
+2026-12-08 19:50	1 spec	0	0	test			1.215	0.960		1.215	tokens,ai
+2026-12-08 19:50	1 spec	0	0	test			1.218	0.970		1.218	tokens,ai
+2026-12-08 19:50	1 spec	0	0	test			1.216	0.950		1.216	tokens,ai
+2026-12-08 19:50	1 spec	0	0	test			1.221	0.950		1.221	tokens,ai
+2026-12-08 19:50	1 spec	0	0	test			1.225	0.910		1.225	tokens,ai
+2026-12-11 05:24	1 spec	0	0	test			0.815	0.830		0.815	tokens,ai
+2026-12-11 05:26	1 spec	0	0	test			0.605	0.450		0.605	tokens,ai
+2026-12-11 05:44	1 spec	0	0	test			0.412	0.680		0.412	tokens,ai
+2026-12-11 05:46	1 spec	0	0	test			1.427	1.220		1.427	tokens,ai
+2026-12-11 06:05	1 spec	0	0	test			0.411	0.620		0.411	tokens,ai
+2026-12-11 15:59	1 spec	0	0	test			1.417	1.180		1.417	tokens,ai
+2026-12-11 15:59	f0396: point the place spec at portal/architecture.md	0	0	deliver							tokens,wall,cpu,ai
+2026-12-11 15:59	1 spec	0	0	test			1.217	0.910		1.217	tokens,ai
+2026-12-11 15:59	1 spec	0	0	test			1.208	0.950		1.208	tokens,ai
+2026-12-11 15:59	1 spec	0	0	test			1.220	0.930		1.220	tokens,ai
+2026-12-11 15:59	1 spec	0	0	test			1.222	0.890		1.222	tokens,ai
+2026-12-11 15:59	1 spec	0	0	test			1.024	0.850		1.024	tokens,ai
+2026-12-11 15:59	static	0	0	test			1.632	7.220		1.632	tokens,ai
+2026-12-11 15:59	1 spec	0	0	test			4.481	19.190		4.481	tokens,ai
+2026-12-11 16:05	1 spec	0	0	test			1.825	1.330		1.825	tokens,ai
+2026-12-11 16:05	1 spec	0	0	test			1.417	1.190		1.417	tokens,ai
+2026-12-11 16:05	1 spec	0	0	test			4.069	3.080		4.069	tokens,ai
+2026-12-11 16:05	1 spec	0	0	test			12.211	2.110		12.211	tokens,ai
+2026-12-11 16:06	2 specs	0	0	test			1.422	1.340		1.422	tokens,ai
+2026-12-11 16:06	1 spec	0	0	test			1.429	1.190		1.429	tokens,ai
+2026-12-11 16:07	3 specs	0	0	test			3.085	2.920		3.085	tokens,ai
+2026-12-11 16:07	33 specs	0	0	test			3.484	6.780		3.484	tokens,ai
+2026-12-11 16:07	3 specs	0	0	test			2.897	2.880		2.897	tokens,ai
+2026-12-11 16:07	3 specs	0	0	test			2.888	2.740		2.888	tokens,ai
+2026-12-11 16:08	3 specs	0	0	test			2.898	2.770		2.898	tokens,ai
+2026-12-11 16:08	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

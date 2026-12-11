@@ -15,9 +15,11 @@ local Invites = require("./Invites")
 local Modes = require("@game/ReplicatedStorage/Shared/Modes")
 local PaidPlay = require("@game/ReplicatedStorage/Arcade/Logic/PaidPlay")
 local Pairing = require("@game/ReplicatedStorage/Shared/Logic/Pairing")
+local PickmanBests = require("./PickmanBests")
 local Places = require("@game/ReplicatedStorage/Arcade/Places")
 local Play = require("@game/ReplicatedStorage/Shared/Logic/Play")
 local Receipts = require("@game/ServerStorage/Arcade/Receipts")
+local StartLevel = require("@game/ReplicatedStorage/Shared/Logic/StartLevel")
 local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
 local Wallet = require("@game/ServerStorage/Arcade/Wallet")
 
@@ -33,6 +35,7 @@ type Slot = {
 	phase: Play.Phase,
 	name: string?,
 	mode: Play.Mode?,
+	level: any,
 	flight: number,
 	invited: boolean,
 	cool: number, -- os.clock() before which a failed play's buttons rest
@@ -218,6 +221,12 @@ function Plays.start()
 		local name = slot.name :: string
 		set(player, "going")
 		if slot.mode == "solo" then
+			if name == StartLevel.TITLE then
+				PickmanBests.choose(player, slot.level)
+				if not current(player, flight) then
+					return
+				end
+			end
 			go({ player }, name, nil)
 		elseif slot.mode == "arena" then
 			if not spend(player) then
@@ -287,11 +296,18 @@ function Plays.start()
 		end
 	end
 
-	local function run(player: any, name: string, mode: Play.Mode)
+	local function run(player: any, name: string, mode: Play.Mode, level: any)
 		serial += 1
 		local flight = serial
-		slots[player] =
-			{ phase = "checking", name = name, mode = mode, flight = flight, invited = false, cool = 0 }
+		slots[player] = {
+			phase = "checking",
+			name = name,
+			mode = mode,
+			level = if name == StartLevel.TITLE then level else nil,
+			flight = flight,
+			invited = false,
+			cool = 0,
+		}
 		tell(player)
 		local decision = check(player, name, flight)
 		if decision == nil then
@@ -348,7 +364,7 @@ function Plays.start()
 	})
 	Invites.start()
 
-	remote.OnServerEvent:Connect(function(player: any, action: any, name: any, mode: any)
+	remote.OnServerEvent:Connect(function(player: any, action: any, name: any, mode: any, level: any)
 		if player.Parent == nil then
 			return
 		end
@@ -389,7 +405,7 @@ function Plays.start()
 		if slot ~= nil and slot.phase == "waiting" then
 			unwait(player)
 		end
-		run(player, title, intent.mode :: Play.Mode)
+		run(player, title, intent.mode :: Play.Mode, level)
 	end)
 
 	TeleportService.TeleportInitFailed:Connect(function(player: any)

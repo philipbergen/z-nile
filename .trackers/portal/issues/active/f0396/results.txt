@@ -1,0 +1,607 @@
+.trackers/portal/issues/active/f0396/acceptance/client.spec.luau
+	PlayButtons labels Pickman button and sends chosen level; other games unchanged
+	steps level by tap, keyboard and gamepad only on Pickman when best >= 2
+.trackers/portal/issues/active/f0396/acceptance/place.spec.luau
+	LevelPicker is a client adapter required by PlayButtons and booted once by Main.client after CarouselView and PlayButtons
+	PickmanBests is a server adapter required by Plays and booted once by Main.server
+	StartLevel is a leaf Logic ModuleScript with no requires
+	nothing a client can read requires a server module
+	portal's architecture map declares Start level picker
+	portal's tests/inputs.tsv declares that this spec reads the architecture map
+.trackers/portal/issues/active/f0396/acceptance/server.spec.luau
+	Plays aborts Pickman teleport if player leaves while PickmanBests.choose yields
+	Plays writes Pickman start level before teleport, across purchase too, and never for other games
+	choose validates against stored best and bounds wait to CHOOSE_WAIT
+	reads stored best on join and sets PickmanBest attribute
+	start is idempotent and degrades gracefully when DataStore is unavailable
+.trackers/portal/issues/active/f0396/acceptance/start-level.spec.luau
+	buttonText formats PLAY LEVEL n for whole levels and PLAY otherwise
+	choose keeps whole 1..best and falls back to 1
+	decode turns missing or malformed records into best 1
+	picker and button text stay at least Card.MIN_TEXT on every screen
+	picker hides below best 2 and defaults to best with bounds
+	picker keys are clear of Carousel, Play and Board and sit between default and test purchase
+	slots lay out down, play and up without overlapping across the Buttons slot
+	step moves one level at a time within 1..best
+	store, attribute and title match Pickman
+	valid accepts only whole numbers in 1..best
+arcade/tests/meta/architecture.spec.luau
+	Logic never touches the Roblox engine
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	every Luau file is --!strict
+	every feature has unit specs
+	every require resolves
+	features are only used through their init.luau
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+arcade/tests/meta/fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+arcade/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+asteroids/tests/meta/architecture.spec.luau
+	every require resolves
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	every Luau file is --!strict
+	Logic never touches the Roblox engine
+	features are only used through their init.luau
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	every feature has unit specs
+asteroids/tests/meta/fence.spec.luau
+	this run is guarded for this checkout
+	git finds no repository in .cache, nor in a folder below it that has none
+	every git this run starts refuses ref updates in this repository
+	on macOS this run can write nothing in the checkout outside .cache
+	when jailed, a spec can't signal the run's top process
+	specs have no GitHub credentials and push only into fixtures
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+asteroids/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+invaders/tests/meta/architecture.spec.luau
+	Logic never touches the Roblox engine
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	every Luau file is --!strict
+	every feature has unit specs
+	every require resolves
+	features are only used through their init.luau
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+invaders/tests/meta/fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+invaders/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+pickman/tests/meta/architecture.spec.luau
+	Logic never touches the Roblox engine
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	every Luau file is --!strict
+	every feature has unit specs
+	every require resolves
+	features are only used through their init.luau
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+pickman/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+portal/tests/acceptance/f0205/card.spec.luau
+	a failed read is the sale, read again after the down wait, doubling to the most
+	a first busy answer keeps what was known and reads again after the busy wait
+	a published title not read yet has no free state, and a title missing from published is not published
+	a read that gave a record sets the free state and reads no more, forgetting earlier failures
+	a second busy answer in a row is a failure: the sale, and the down wait
+	a time that is not a finite number turns the preview to 0
+	a title is published when its place has an id in Places.read's answer
+	a title whose free start is due shows FREE GAME READY, with nothing struck
+	a title whose place is not published shows COMING SOON, whatever its free state says
+	a title whose state is not known yet shows nothing: no price and no promise
+	an answer never changes the record it is given
+	asks closer than ASK_GAP are answered at the gap's end; the first, and one after the gap, at once
+	every text on the front card is at least MIN_TEXT pixels on every screen the carousel fits
+	its constants are frozen
+	the badge's own words come from the table it is given, never from the card
+	the badge's sale text is the arcade's Prices: 5 R$ struck through, then 1 R$ SALE
+	the badge's two labels share its width without overlapping
+	the card's regions run top to bottom inside it, without overlapping
+	the client drops a state that makes no sense, title by title, and any title it does not know
+	the client keeps no free state for a place that is not published
+	the client reads back what the server sent
+	the preview and the boards have the most room: the preview at least a fifth, the boards at least a quarter
+	the preview camera frames a whole FRAME cube turning about its centre
+	the preview turns at SPIN radians a second, from 0 up to a full turn
+	the sale's words come from the table it is given, never from the card
+	the server's states carry every title given, and only those
+	the server's states: each title by name, published or not, and its free state where it is published
+	the struck price is rich text, its own markup characters escaped
+	the text model: one line fills the height or the width; wrapping finds the best of up to four lines
+portal/tests/acceptance/f0205/carousel.spec.luau
+	A, Left and the left shoulder go back; D, Right and the right shoulder go forward
+	Enter, KeypadEnter and the gamepad's A play
+	a clock that went back counts as rested
+	a neighbour is dimmed, and the front card is not
+	a new row has the first card in front
+	a row needs a whole number of cards, at least one
+	a step by anything but a whole number leaves the row as it was
+	a step makes a new row and leaves the one it was given alone
+	a swipe to the left brings the next card, to the right the previous one; up and down do nothing
+	a wheel event at a time that is not a finite number is dropped and changes nothing
+	a wheel event of no movement moves nothing, but still counts as rolling
+	each card's place is its offset from the front card, the short way round
+	every card further than one from the front is hidden
+	its bindings sit above the default controls (2000) and below the test purchase screen (3000, f0201), under one action name
+	its neighbours sit either side, smaller, dimmed and clear of it, partly on screen
+	no other key does anything, and the key table holds exactly those nine
+	one roll moves one card: the wheel must rest WHEEL_GAP before it moves the row again
+	steps forward and back one card at a time
+	the front card is as wide as ASPECT allows, or MAX_WIDTH of a narrow screen
+	the front card is centred, fills HEIGHT of the area, and fits inside it on every screen
+	the wheel never moves the row itself, and keeps the index it was given
+	the wheel rolled down goes forward, rolled up goes back
+	wraps round at both ends
+portal/tests/acceptance/f0205/client.spec.luau
+	A goes back, round from the first card to the last
+	D moves the row forward on the press; the release adds nothing; the binding sinks the key
+	Enter plays the front card: the play listeners hear its name once, on the press
+	a card coming soon, or one whose state is not known yet, plays nothing
+	a free card plays, and so does one on sale
+	a later answer replaces the badges, and a malformed one empties only the cards it spoils
+	a swipe to the left brings the next card, to the right the previous one, wherever it starts
+	asks the server once, after it listens for the answer
+	card() gives each game's card frame, the one its slots are in
+	draws one Portal screen in the player's gui, inside the safe insets, kept across respawns
+	each card keeps empty Buttons and Boards slots, and a Badge, at Card's regions
+	each card's preview is a viewport with its own camera showing the game's parts
+	each preview's camera sits CAMERA.height up and CAMERA.distance back, looking at the scene's centre
+	every listener hears a play, however many there are
+	one binding below the test purchase screen's priority takes the nine keys and the wheel
+	one card per game, each with its title and tagline
+	start returns at once while the server's remote is not there yet, and asks once it is
+	started twice it draws one screen, binds once and asks once
+	the arrows and the shoulders move the row too
+	the badge's struck price and offer share its width as Card.BADGE says
+	the cards sit in Carousel's boxes for the screen's size, Pickman in front, the far one hidden
+	the platform's touch controls are off: no thumbstick or jump button over the cards
+	the server's answer draws each badge: coming soon, free game ready, or the sale in the Prices words
+	the shown previews turn by Card.angle of the clock each frame; a hidden one does not
+	the title and tagline sit at their regions, the tagline wrapped; the preview spans its region's width
+	the wheel moves one card per roll: down forward, up back, after a rest of WHEEL_GAP
+	the wheel's input is sunk too, so nothing below the binding zooms on it
+	until the server answers, every badge is empty
+	when the screen's size changes, the cards are placed again for the new size
+	while the player types in a text box (the chat), the keys and the wheel move nothing and pass on
+portal/tests/acceptance/f0205/games.spec.luau
+	each game's name and title are its paid-play title in the arcade's Catalog, in the same order
+	each game's place is a place of the arcade's Places, and none is the portal
+	each game's place is published exactly when Places.read finds its id
+	each preview is a scene of 1 to 24 parts, each a known shape with a positive size and an RGB colour
+	each tagline is one short line
+	every part of every preview lies within FRAME of the centre on each axis, so the camera frames it
+	four games in the carousel's order: Pickman, Snake, Invaders, Asteroids
+	the list, every entry and every preview are frozen
+	the taglines and titles are each the game's own
+portal/tests/acceptance/f0205/place.spec.luau
+	Carousel and Card are Logic features whose every require stays inside ReplicatedStorage.Shared.Logic
+	Games is a shared config module that requires Card and nothing outside ReplicatedStorage.Shared
+	ReplicatedStorage.Remotes.Cards is a RemoteEvent
+	nothing a client can read requires a server module
+	portal's architecture map names Carousel and Card
+	portal's tests/inputs.tsv declares that this spec reads the architecture map
+	the client adapter CarouselView is in the player's scripts, and the client's Main starts it once
+	the server adapter Cards is in ServerScriptService.Server and reaches the arcade's Wallet
+	the server's Main starts Cards once
+portal/tests/acceptance/f0205/server.spec.luau
+	a busy read (another read of the record under way) keeps what was known
+	a busy read is read again once, after the Wallet's WAIT_SECONDS, and not before
+	a failed read is read again after RETRY_SECONDS, doubling up to READ_SECONDS, while it fails
+	a player who leaves stops the retries, and a retry's answer goes to the asker only
+	a player who leaves while a read is under way hears nothing more, and a rejoin starts afresh
+	a read that failed shows the sale, never a free game
+	a record whose free start is due shows FREE GAME READY when its read comes back
+	a second busy read in a row is a failure: the sale, then the down back-off
+	an ask after the reads came back reads again, and the new answer replaces the old
+	an ask from a player who already left reads nothing and answers nothing
+	an ask is answered at once, to that player, before any read comes back
+	an ask reads each published game's record through the Wallet, by player and name, and no other
+	an ask while a game's read is under way starts no second read of it, and is answered at once
+	answers go to the player who asked, and each player has their own reads and free states
+	asks closer than ASK_GAP are answered together: a burst gets one answer at once and one at its end
+	each read is answered as it comes back: one more answer per read
+	no place id leaves the server: nothing in any answer is an id
+	one retry at a time per game: an ask's read that comes back replaces the retry waiting
+	start is once per server: a second start adds no second answer
+	the attributes are read once, at start: a later change does not count
+	the free state is PaidPlay's status at os.time(): due a full hour after the last free start
+	what the client sends with its ask is ignored
+	which games are published comes from the place-id attributes, read through Places
+	with no place-id attribute at all, every card is coming soon and nothing is read
+portal/tests/acceptance/f0206/board.spec.luau
+	W, Up and the left trigger step back; S, Down and the right trigger forward; nothing else
+	a best not heard yet is pending, drawn with its own mark and never as the dashes of no best
+	a clock that went back asks again; a time that is not finite asks nothing
+	a row shows rank, name, score, the figure and the revives used, in the columns' order
+	a slot of no size, or a size that is not finite, lays out at the smallest line
+	a tab step moves one tab and wraps both ways; a step that is not whole stays
+	an answer's rows show in order, the player's own row marked, and the best line below
+	an empty board says NO SCORES YET; a failed read with no rows says SCORES UNAVAILABLE
+	before an answer, and on a wait, the board says LOADING and shows no rows and no best
+	each board is asked for at once, then again after REASK, or WAIT_RETRY after a wait or a pending best
+	every line is readable on every screen the carousel fits; the rows scroll only where they do not fit
+	every text on the front card's board is at least Card.MIN_TEXT pixels, whole, with a gap, on every screen
+	its tables are frozen
+	off the all-time board the line says BEST EVER, so it is never read as today's or this week's best
+	revives show their count, and none shows a dash: 0, or a count that is not whole
+	the best line shows under every board an answer was heard for: TODAY's and THIS WEEK's too
+	the client asks for every card's board on the chosen tab, and the all-time one while its best is unknown
+	the columns: each label its characters wide, a GUTTER between neighbours, the line CHARS wide
+	the header names the title's progress figure between score and revives
+	the layout: a touch-sized tab bar, then the header, the rows' view and the best line, filling the slot
+	the player's own best is learnt from any answer that is not pending, and a pending one leaves it
+	the tab keys sit under one action of their own, above the default controls, below the test purchase screen
+	the your-best line, in the columns: YOUR BEST, then score, figure and revives, or dashes for no best
+	three tabs, ALL-TIME, TODAY and THIS WEEK, left to right, and no other board id
+	with no rank no row is marked; a player with no run has dashes in the best line
+portal/tests/acceptance/f0206/budget.spec.luau
+	1 player(s) asking every board every second for five minutes stay inside the read budgets
+	1 player(s) choosing each tab in turn see every card's board the first time they choose it
+	2 player(s) choosing each tab in turn see every card's board the first time they choose it
+	20 player(s) asking every board every second for five minutes stay inside the read budgets
+	4 player(s) asking every board every second for five minutes stay inside the read budgets
+	a player keeping one board in front sees a new run on it within two REFRESH periods
+	every player is still answered with the stored rows and their revives
+	players arriving at every phase of the cache's cycle each see their own best within REFRESH + WAIT_RETRY
+portal/tests/acceptance/f0206/client.spec.luau
+	S chooses the next tab on the press; the release adds nothing; the binding sinks the key
+	W goes back, round from ALL-TIME to THIS WEEK; Down, Up and the triggers step too
+	a card the carousel does not give is left out, and the others are drawn
+	a pending best shows its own mark, never the dashes of no best, and is asked again after WAIT_RETRY
+	a tap on TODAY chooses it on every card, draws the boards held for it, and asks for them
+	a wait hurries only the board it was for
+	an answer draws its rows: the columns, a dash for no revives, the player's row marked, the best
+	an answer for a card that is not in front is held and drawn on that card
+	an answer that makes no sense changes nothing
+	an empty board says NO SCORES YET; a failed read with no rows says SCORES UNAVAILABLE
+	asks for every card's board on the chosen tab once, and not again on the next frames
+	before an answer every card says LOADING, shows no rows and no best, with ALL-TIME chosen
+	each slot holds three tabs, a header, ten row lines, a note and a best line
+	lays the slot out by Board.layout for its size, and again when the size changes
+	one binding below the test purchase screen's priority takes the six tab keys
+	start returns at once while the server's remote is not there, and asks only once it is
+	started twice it fills each slot once, binds once and asks once
+	starts the carousel first, then fills the Boards slot it gives for each card
+	the header names each title's progress figure
+	the same board is asked again after REASK, or WAIT_RETRY after a wait
+	under TODAY, a card whose best is not known yet asks for its all-time board too
+	while the player types in a text box the tab keys do nothing and pass on
+portal/tests/acceptance/f0206/parse.spec.luau
+	a best that makes no sense is no best; junk revives in a best read as none
+	a row whose revives are junk reads as a row with none
+	a title it does not know, a board id that is none, or a status that is none: no answer
+	drops every row that makes no sense, and keeps the rest
+	each status reads as itself
+	every board's answer carries the player's best, and false says it is pending
+	keeps the rank only when it is a row's rank
+	never raises, whatever it is sent
+	reads back an answer as the server sent it
+	rows that are not a list read as no rows
+	sorts the rows by rank and keeps at most ten
+portal/tests/acceptance/f0206/place.spec.luau
+	Board is a Logic feature whose every require stays inside ReplicatedStorage.Shared.Logic
+	BoardRelay is in ServerScriptService.Server and reaches the arcade's Boards and HiscoreGames
+	BoardsView is in the player's scripts, requires CarouselView, and the client's Main starts it once
+	ReplicatedStorage.Remotes.Boards is a RemoteEvent, beside the cards' remote
+	nothing a client can read requires a server module
+	portal's architecture map declares Board
+	the arcade's map says its E3 is settled by f0206, with the snapshot per board
+	the client's Main starts CarouselView before every adapter that fills its slots: PlayButtons and BoardsView
+	the server's Main starts BoardRelay once
+portal/tests/acceptance/f0206/plan.spec.luau
+	BURST refreshes at once, then none until the allowance refills
+	a board with rows refreshes only while KEEP more tokens are left for boards with none
+	a clock that went back refreshes; a time that is not finite answers and leaves the allowance
+	a failed answer closes the window until the next refresh
+	a forward that reads the best needs one standard read above RESERVE
+	a player's held rank counts while it was heard with the rows held now
+	a refresh needs the engine's budget to hold COST above RESERVE, of both kinds
+	after the window and before REFRESH the server answers from its rows; at REFRESH it refreshes
+	an all-time ask the arcade would answer with a fresh read of the player's best is marked
+	an all-time forward while the arcade still holds the player's best reads none
+	an all-time refresh is marked unless the arcade still holds the player's best
+	another board never reads the best: its forwards and refreshes are never marked
+	between the arcade's hold and BEST_GAP an all-time ask is answered from the rows, not forwarded
+	inside the arcade's cache time an ask is forwarded and takes no token
+	its numbers
+	ten minutes of asks on all twelve boards every second stay inside the allowance and the budget
+	the allowance refills RATE a minute per player, never under FLOOR a minute, up to BURST
+	the first ask of a board is a refresh, and takes one token
+	the forward window ends MARGIN short of the arcade's cache time
+	the held rows' status: wait before an answer, failed after a failed one, else ok
+	two lists of rows are the same when every row's rank, name, score, figure and revives are
+portal/tests/acceptance/f0206/server.spec.luau
+	REFRESH after the last refresh, an ask is forwarded again
+	a budget that cannot be read reads nothing: the ask is answered wait
+	a failed arcade answer reaches the asker as failed, with the rows the arcade held
+	a first ask goes to that title's arcade boards as (player, id), and nothing is answered yet
+	a new day is a new board: its first ask refreshes, though yesterday's was read seconds ago
+	a player who leaves and joins again starts afresh
+	a player whose all-time ask went to the arcade but was not answered yet is still pending
+	a player whose asks land between another's refreshes is answered pending, then forwarded in the next window
+	a player with no run is told so once the arcade's all-time answer says it: nil, not pending
+	a refresh that brings other rows drops a rank heard with the old ones
+	a refresh that brings the same rows keeps every player's rank on the held answers
+	a title it does not serve, a board id that is none, or a player who left: nothing at all
+	a title whose boards cannot be opened is left out with a warning; the others are served
+	after the cache time and before REFRESH an ask is answered from the held rows, not forwarded
+	an all-time ask inside BEST_GAP whose best the arcade would read again is answered, not forwarded
+	an answer for a player who left is not sent, but its rows are held for the next asker
+	another player's ask inside the arcade's cache time is forwarded too, and hears their own rank
+	answers go to the asker alone, never to every client
+	every answer carries the player's best once the arcade's all-time answer brought it, pending before
+	every card's title has its boards in HiscoreGames, with its progress figure named
+	opens every card's title by its HiscoreGames prefix, once, and serves each on a relay of its own
+	reads the engine's budget for standard and sorted reads on each ask
+	start is once per server: a second start opens and listens to nothing more
+	the arcade's answer reaches the asker as (title, id, rows, rank, ok, best)
+	with the engine's budget below its reserve, a first ask is answered wait and nothing is read
+portal/tests/acceptance/f0208/client.spec.luau
+	2, keypad 2 and X press the front card's second button on the press, and sink it
+	a 2 PLAYERS wait: the card says WAITING with CANCEL and INVITE, which ask the server, by tap or key
+	a card with one button, or none, passes the second-button keys on and sends nothing
+	a failed play's buttons are drawn disabled and send nothing until the server says idle
+	a hidden button, or a card coming soon, sends nothing
+	a note wraps; a button's text does not, its name over its price; under a note, the name alone
+	a status that makes no sense draws the cards as if idle
+	a tap asks the server to play that card's title in that button's mode
+	another player waiting shows on that 2 PLAYERS card; a count that makes no sense is dropped
+	asks the cards' states once, after it listens on both remotes
+	before the server's states nothing plays: taps and the carousel's PLAY send nothing
+	each button says its name over its price, as rich text, and is never gamepad-selectable
+	each card's slot gets PLAY, ARENA on Snake, 2 PLAYERS on Invaders and Asteroids; a card coming soon none
+	no prompt when the player cannot invite, or the check fails
+	one binding, PortalPlay between the default controls and the test screen, of exactly its seven keys
+	start returns at once while the remotes are not there, and works once they are
+	started twice it builds, binds, listens and asks once
+	the buttons and the note sit where Play.slots and Play.noteBox put them
+	the carousel's PLAY (Enter, KeypadEnter, ButtonA) asks to play the card in PLAY's mode, once
+	the player's play is drawn on its card: checking, buying and starting show the note alone
+	the server's invite opens Roblox's invite prompt with the player's id as launch data
+	while the player types in a text box (the chat) the keys pass on and send nothing
+	while the test purchase screen is open nothing is sent: taps, PLAY and keys
+	with no wait, Backspace, B, I and Y pass on and send nothing
+portal/tests/acceptance/f0208/invites.spec.luau
+	a friend who left before the answer is sent nowhere
+	a joiner who is not the inviter's friend is sent nowhere
+	a withdrawn invite is removed from the map; a map that fails throws nothing
+	an invite is recorded by the inviter's id: this server's job and the title, for 600 s
+	an invite the map cannot take throws nothing
+	an invited friend who lands elsewhere is sent to the inviter's server
+	an inviter already in this server, or launch data naming no one, reads nothing
+	no invite on record, one for this server, or a map that fails sends nowhere
+	starts once
+portal/tests/acceptance/f0208/pairing.spec.luau
+	a player is never paired with themself
+	a player waits in one line at most: joining another leaves the first
+	a stored record that makes no sense is no arena
+	a third player after a pair waits for the next one
+	an arena opened up to SKEW_SECONDS after now (another server's clock ahead) counts as open; further is not
+	an arena takes players for OPEN_SECONDS after it opened, not a second more
+	an arena takes players until CAP were sent
+	an open arena takes the player: one more sent, the same id and opening
+	leaving takes a player out of their line; leaving with none changes nothing
+	lines are per title: a player waiting on Asteroids is not paired with one on Invaders
+	nothing mutates the queue it is given
+	nothing mutates the record it is given
+	the arenas: 24 players each, open for 600 s, in the PortalArenas map
+	the first player to join a line waits there
+	the second player is paired with the first, in that order, and both leave the line
+	with no arena on record the player opens one with the fresh id
+portal/tests/acceptance/f0208/place.spec.luau
+	Modes is a shared config module that requires Play, and nothing outside Shared
+	Play, Pairing and Arena are Logic features whose requires stay inside Logic; Play requires Card
+	PlayButtons is in the player's scripts; the client's Main boots it and the test purchase screen
+	Plays and Invites are server adapters; Plays reaches the arcade's Wallet and Receipts
+	ReplicatedStorage.Remotes.Play is a RemoteEvent
+	nothing a client can read requires a server module
+	portal's architecture map declares the play buttons and the edge Play -> Card
+	portal's tests/inputs.tsv declares that this spec reads the architecture map
+	the server's Main boots Plays
+portal/tests/acceptance/f0208/play.spec.luau
+	Modes: PLAY on every title, ARENA on Snake, 2 PLAYERS on Invaders and Asteroids, frozen
+	a 2 PLAYERS wait shows WAITING FOR A SECOND PLAYER with CANCEL and INVITE FRIEND
+	a card shows one button per mode, each with its label and the price, enabled once the state is known
+	a card whose state is not known shows its buttons disabled, with no price; one not published shows none
+	a card's second button is its second mode
+	a client's play names a title and one of that title's modes
+	a free start due goes at once, in every mode, closed included
+	a held play goes at once, in every mode, closed included
+	a play that could not start, or a closed store, shows its note above the buttons
+	a play's price is FREE when the free start is due, else 5 R$ struck through and 1 R$, from Prices
+	a player's MemoryStore writes: WRITES within WRITE_SPAN seconds, the oldest freeing a place as it ages out
+	a read still busy after CHECK_SECONDS of checking is a slow store: it goes on the pass, in every mode
+	a read that failed goes on the portal's pass, in every mode; a busy read reads again
+	an invite's record holds the inviting server's job and a title
+	an invited friend's launch data names the inviter by a whole positive id, else nothing
+	another player waiting on a 2 PLAYERS card says so; a card without 2 PLAYERS says nothing
+	cancel and invite carry nothing else, whatever the client adds
+	every play text on the front card is at least Card.MIN_TEXT px on every screen
+	spending never changes the list it is given
+	the buttons sit side by side across the slot with a gap: full height, or the bottom half under a note
+	the card's keys are clear of the boards' tab keys (f0206: W, S, Up, Down, ButtonL2, ButtonR2)
+	the card's other keys: 2, keypad 2 and X the second button; Backspace and B cancel; I and Y invite
+	the client reads the server's status field by field, never raising
+	the keys are bound under one action, above the default controls and below the test purchase screen
+	the note takes the whole slot alone, else its top half
+	the phases are the seven a play passes through
+	the player's play of one title leaves every other card as it is
+	the waits and bounds
+	while the player's play of a title is checked, bought or starting, its card shows only the note
+	with no free start due and nothing held the player buys; in closed mode the store is unavailable
+portal/tests/acceptance/f0208/server.spec.luau
+	2 PLAYERS alone waits on the card, teleports nothing, and every player hears one is waiting
+	ARENA bought teleports to the arena on its grant
+	ARENA joins the shared arena on record: its reserved server, one more sent, kept OPEN_SECONDS
+	CANCEL leaves the line: idle, nobody waiting, and the next player waits instead of going
+	CANCEL or INVITE with no wait does nothing
+	INVITE while waiting records the invite once per wait and tells the client to prompt each time
+	PLAY with a free start due checks the record, then teleports to the title's place at once
+	PLAY with a held play teleports at once; nothing is charged here
+	TeleportInitFailed fails the start
+	a 2 PLAYERS player whose read failed has their pass written, then waits
+	a 2 PLAYERS purchase waits on its grant, then joins the line
+	a bought screen whose receipt is not here within RECEIPT_SECONDS ends the purchase; the late grant is held
+	a busy read is read again BUSY_SECONDS later, with no second read meanwhile
+	a check still busy after CHECK_SECONDS (a slow store) writes the pass, then teleports
+	a client looping 2 PLAYERS, INVITE and CANCEL for a minute causes at most WRITES writes and 61 broadcasts
+	a full or closed arena makes the next ARENA player open a new one
+	a grant of another title, a revive, or one with no purchase open starts nothing; it stays held
+	a later purchase stays open when an earlier purchase's receipt wait ends
+	a pair whose partner leaves before the second try is not tried again; the one left fails
+	a party teleport that errors is tried once more, then fails both; neither is left waiting
+	a player who leaves during the arena write is sent nothing; their rejoin plays at once
+	a player who leaves during the check, or with a purchase open, is told, asked and sent nothing
+	a press from a player who already left reads nothing
+	a purchase screen closed not bought ends the purchase: idle, no teleport, and a later grant starts nothing
+	a purchase screen that cannot open ends in failed
+	a purchase whose screen never reports closing ends BUY_SECONDS after it opened; its grant is then held
+	a read that failed lets the player go in closed mode too
+	a read that failed writes the portal's pass for that title, then teleports
+	a receipt before the screen's close teleports, and the close changes nothing
+	a screen closed bought before its receipt keeps the purchase open; the grant then teleports
+	a second player's 2 PLAYERS on that title sends both in one teleport to a fresh reserved server
+	a start that has not left 15 s after the call fails, told once the heartbeat sees it
+	a teleport that errors fails; a press during Travel's cool-down does nothing, one after it plays again
+	a teleport that raises is tried once more RETRY_SECONDS later, and a second try that works goes
+	a waiting player who leaves leaves the line
+	an arena record that cannot be written fails the start; nothing is sent
+	an arena write not back within WRITE_SECONDS fails the start; its late answer starts nothing
+	an invite is withdrawn when the wait ends: a cancel, a pair, another play or a leave
+	another play while waiting leaves the line first, then checks the new play
+	during the arena write a second grant and every press do nothing: one write, one teleport
+	during the pass write a press does nothing; a pass write not back within WRITE_SECONDS still goes
+	every failure rests the title COOL_SECONDS: a press then is dropped; then the card is idle again
+	in closed mode nothing is sold: store unavailable, no prompt; a free start or a held play still goes
+	installs Receipts once, with a grant and a close handler, and Invites once
+	nothing rides in TeleportData: the call takes the place, the players and options only
+	one play at a time: a press while checking, buying or going starts nothing more
+	players waiting on different titles are not paired
+	statuses go to the player they are about
+	the arena's last transform call decides: another server's arena written meanwhile is joined
+	the destinations are the place-id attributes, read once; an unpublished title plays nothing
+	the free state is PaidPlay's at os.time(): a free start taken under an hour ago is not due
+	the grant starts its own play with no read of the record (a read in flight may still hold the old one)
+	the write budget comes back WRITE_SPAN after the writes
+	what the client sends is checked: an unknown title or a mode the title lacks plays nothing
+	with nothing held it opens the 1 R$ play product of that title, and teleports on its grant
+portal/tests/meta/architecture.spec.luau
+	Logic never touches the Roblox engine
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	every Luau file is --!strict
+	every feature has unit specs
+	every require resolves
+	features are only used through their init.luau
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+portal/tests/meta/fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+portal/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+portal/tests/unit/Arena/arena.spec.luau
+	with no arena open, the first player opens one
+portal/tests/unit/Board/board.spec.luau
+	shows a dash for a row with no revives
+portal/tests/unit/Card/card.spec.luau
+	shows coming soon for a place that is not published
+portal/tests/unit/Carousel/carousel.spec.luau
+	wraps round
+portal/tests/unit/Pairing/pairing.spec.luau
+	the second player in a line is paired with the first
+portal/tests/unit/Play/play.spec.luau
+	a held play goes at once
+portal/tests/unit/StartLevel/start-level.spec.luau
+	buttonText formats whole levels >= 1 and falls back to PLAY
+	choose keeps valid levels in 1..best and falls back to 1
+	decode defaults malformed records to best 1 and strips invalid next
+	exposes frozen constants matching PickmanBest
+	keyStep maps picker keys and ignores everything else
+	picker hides below best 2 and defaults to best with bounds
+	slots lay out down, play and up across the Buttons slot with and without note
+	step moves by -1, 0 or +1 within 1..best for finite delta
+	valid accepts whole numbers in 1..best and rejects everything else
+snake/tests/meta/architecture.spec.luau
+	Logic never touches the Roblox engine
+	Logic requires resolve inside the home: an arcade feature reaches Logic as a parameter
+	cross-feature requires are declared in .tracker/architecture.md
+	declared feature dependencies have no cycle
+	every Luau file is --!strict
+	every feature has unit specs
+	every require resolves
+	features are only used through their init.luau
+	helper specs sit in tests/helper/<helper>/ and load only their helper, t and their fixtures; unit specs load no other helper
+	specs reach the shared place harness only through the home's tests/lib/place
+	src has no dynamic requires
+	src requires: ./, ../, @self/, @game/ReplicatedStorage/ (and ServerStorage/ on a server)
+snake/tests/meta/fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+snake/tests/meta/home.spec.luau
+	has every file and setting of the home scaffold (z-nile/README.md, A project's home)
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	ignores the runner's lock, which specs only read
+	no two spec files in the repo share a fixture directory
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	the scanner reports a directory used by two files
+	treats board and board-unit as different directories
