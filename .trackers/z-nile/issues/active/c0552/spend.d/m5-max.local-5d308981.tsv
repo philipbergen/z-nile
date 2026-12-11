@@ -263,3 +263,12 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-11 02:25	140 specs	0	0	test			268.211	282.650		268.211	tokens,ai
 2026-12-11 02:25	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-11 02:26	R0272: trace the rename-map fix	0	0	deliver							tokens,wall,cpu,ai
+2026-12-11 02:29	3 specs	0	0	test			17.486	19.780		17.486	tokens,ai
+2026-12-11 02:32	1 spec	0	0	test			18.943	35.580		18.943	tokens,ai
+2026-12-11 02:32	1 spec	0	0	test			39.751	39.120		39.751	tokens,ai
+2026-12-11 02:33	1 spec	0	0	test			11.049	31.710		11.049	tokens,ai
+2026-12-11 02:35	1 spec	0	0	test			39.759	49.310		39.759	tokens,ai
+2026-12-11 02:36	1 spec	0	0	test			6.839	5.730		6.839	tokens,ai
+2026-12-11 02:36	1 spec	0	0	test			4.955	4.000		4.955	tokens,ai
+2026-12-11 02:36	1 spec	0	0	test			8.196	40.700		8.196	tokens,ai
+2026-12-11 02:36	R0272: point the trace at the restacked finish	0	0	deliver							tokens,wall,cpu,ai
