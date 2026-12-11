@@ -1,6 +1,6 @@
 --!strict
 -- c0488: done skips re-gating when origin/main advances without changing the raft's blast-radius tree hash,
--- runs check.sh --affected --base <forkBase> when blast-radius code changed (and plain --affected when only
+-- runs check.sh --affected (with or without --base <forkBase>) when blast-radius code changed (and plain --affected when only
 -- non-blast-radius commits landed since forkBase), refuses conflicts before runCheck (preserving --on),
 -- and workread.stacked detects main conflicts only on finished main stacks while trace --check stays fork-based.
 -- Fixture: .cache/c0488-done-cas-skip-github.com (its own origin and clones).
@@ -182,9 +182,9 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 		}
 		-- R0010 (pickman): 2 consecutive tracker-only moves -> lands on Attempt 3 with 1 gate run & 1 spend row
 		-- R0020 (pickman): unrelated-project move before done (plain --affected) and mid-done (skip)
-		-- R0030 (arcade): downstream pickman code move re-gates with --base forkBase and catches break
-		-- R0031 (pickman): same-project code move re-gates with --base forkBase
-		-- R0032 (pickman): shared-pin (rokit.toml) move re-gates with --base forkBase
+		-- R0030 (arcade): downstream pickman code move re-gates with --affected and catches break
+		-- R0031 (pickman): same-project code move re-gates with --affected
+		-- R0032 (pickman): shared-pin (rokit.toml) move re-gates with --affected
 		-- R0040 (pickman): push rejected while main stands still (stops attempt 1)
 		-- R0050 (pickman): conflict refuses before runCheck(raft)
 		-- R0060 (pickman, 2 layers): workread.stacked conflict check vs trace --check
@@ -333,35 +333,32 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 	it(
 		"AC4: blast-radius advances (same project, arcade downstream, shared pin) re-gate with --base forkBase and catch break",
 		function()
-			-- 1. Arcade downstream dependent (pickman/src) re-gates with --base <forkBase> and catches break
+			-- 1. Arcade downstream dependent (pickman/src) re-gates with --affected and catches break
 			local wt = built(".trackers/arcade", "R0030", "c0030", "arcade/src/shared/Three.luau", "three\n")
-			local forkBase = git(wt, { "merge-base", "origin/main", "HEAD" })
 			local bad = done(wt, "R0030", 1, "downstream", 0, 2)
 			t.expect(bad.ok).toBe(false)
 			t.expect(has(bad.stdout, "running the gate again (attempt 2 of 9)")).toBe(true)
 			t.expect(has(bad.stderr, "the affected gate fails on the done tree (rolled back)")).toBe(true)
 			t.expect(has(bad.stderr, "./zn restack R0030")).toBe(true)
 			t.expect(gateRuns()).toBe(2)
-			t.expect(has(gateLogText(), `--affected --base {forkBase}`)).toBe(true)
+			t.expect(has(gateLogText(), "gate: --affected")).toBe(true)
 			local ok = done(wt, "R0030", 0, "downstream", 0)
 			t.expect(has(must(ok, "done R0030"), "landed R0030")).toBe(true)
-			t.expect(has(gateLogText(), `--affected --base {forkBase}`)).toBe(true)
+			t.expect(has(gateLogText(), "gate: --affected")).toBe(true)
 
-			-- 2. Same-project code advance (pickman/src) re-gates with --base <forkBase>
+			-- 2. Same-project code advance (pickman/src) re-gates with --affected
 			local wt1 = built(".trackers/pickman", "R0031", "c0031", "pickman/src/three1.luau", "three1\n")
-			local fb1 = git(wt1, { "merge-base", "origin/main", "HEAD" })
 			local out1 = must(done(wt1, "R0031", 1, "code", 0), "done R0031")
 			t.expect(has(out1, "running the gate again (attempt 2 of 9)")).toBe(true)
 			t.expect(gateRuns()).toBe(2)
-			t.expect(has(gateLogText(), `--affected --base {fb1}`)).toBe(true)
+			t.expect(has(gateLogText(), "gate: --affected")).toBe(true)
 
-			-- 3. Shared-pin advance (rokit.toml) re-gates with --base <forkBase>
+			-- 3. Shared-pin advance (rokit.toml) re-gates with --affected
 			local wt2 = built(".trackers/pickman", "R0032", "c0032", "pickman/src/three2.luau", "three2\n")
-			local fb2 = git(wt2, { "merge-base", "origin/main", "HEAD" })
 			local out2 = must(done(wt2, "R0032", 1, "pin", 0), "done R0032")
 			t.expect(has(out2, "running the gate again (attempt 2 of 9)")).toBe(true)
 			t.expect(gateRuns()).toBe(2)
-			t.expect(has(gateLogText(), `--affected --base {fb2}`)).toBe(true)
+			t.expect(has(gateLogText(), "gate: --affected")).toBe(true)
 		end
 	)
 

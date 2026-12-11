@@ -1,0 +1,33 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-07 02:25	1 spec	0	0	test			91.159	97.810		91.159	tokens,ai
+2026-12-07 02:26	affected	0	0	test			6.539	75.040		6.539	tokens,ai
+2026-12-07 02:27	1 spec	0	0	test			0.407	0.440		0.407	tokens,ai
+2026-12-07 02:27	affected	0	0	test			6.531	75.170		6.531	tokens,ai
+2026-12-07 02:37	1 spec	0	0	test			88.981	79.010		88.981	tokens,ai
+2026-12-07 02:37	1 spec	0	0	test			0.612	0.460		0.612	tokens,ai
+2026-12-07 02:39	affected	0	0	test			10.410	80.100		10.410	tokens,ai
+2026-12-07 02:39	7 runs	0	0	other			1210.365	409.820			tokens,ai
+2026-12-07 02:40	c0539: narrow AC4 done gate-command assertions to --affected	11	14	build							tokens,wall,cpu,ai
+2026-12-07 02:41	affected	0	0	test			94.276	157.640		94.276	tokens,ai
+2026-12-07 02:41	1 spec	0	0	test			0.406	0.410		0.406	tokens,ai
+2026-12-07 02:43	1 spec	0	0	test			0.607	0.610		0.607	tokens,ai
+2026-12-07 02:43	static	0	0	test			6.416	78.890		6.416	tokens,ai
+2026-12-07 02:43	1 spec	0	0	test			1.233	1.050		1.233	tokens,ai
+2026-12-07 02:43	1 spec	0	0	test			1.440	1.240		1.440	tokens,ai
+2026-12-07 02:44	1 spec	0	0	test			1.443	1.130		1.443	tokens,ai
+2026-12-07 02:44	1 spec	0	0	test			3.523	2.660		3.523	tokens,ai
+2026-12-07 02:45	1 spec	0	0	test			12.578	2.190		12.578	tokens,ai
+2026-12-07 02:46	2 specs	0	0	test			88.817	79.190		88.817	tokens,ai
+2026-12-07 02:41	1 run	0	0	other			221.191	158.000			tokens,ai
+2026-12-07 02:46	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-07 02:48	1 spec	0	0	test			89.572	79.680		89.572	tokens,ai
+2026-12-07 03:10	static	0	0	test			6.176	77.840		6.176	tokens,ai
+2026-12-07 03:14	1 spec	0	0	test			1.460	1.050		1.460	tokens,ai
+2026-12-07 03:14	1 spec	0	0	test			1.447	1.170		1.447	tokens,ai
+2026-12-07 03:15	1 spec	0	0	test			1.665	1.390		1.665	tokens,ai
+2026-12-07 03:15	1 spec	0	0	test			3.289	2.770		3.289	tokens,ai
+2026-12-07 03:16	1 spec	0	0	test			12.354	2.100		12.354	tokens,ai
+2026-12-07 03:18	2 specs	0	0	test			86.639	77.050		86.639	tokens,ai
+2026-12-07 03:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-07 03:20	1 spec	0	0	test			83.628	74.800		83.628	tokens,ai
+2026-12-07 03:21	R0258: final-review-001	0	0	code-review		claude-sonnet-5-5					tokens,wall,cpu,ai
