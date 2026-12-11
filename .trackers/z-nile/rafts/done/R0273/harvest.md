@@ -1,0 +1,17 @@
+# harvest
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: the port kept `sh.exitIfNotStarted`'s exit code 75 but not the line it prints, and the design's AC text named stderr parity without a case on the not-started path; `deliveryutil.ExitGateNotStarted` now writes it at each command's single exit point, pinned by the check, finish and done tests (mutants.md R21)
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: unknown ids went out as CLI failures and git failures in Wave A/B's `failed: <err>` format, while legacy `engine/main.luau` prefixes engine errors and `sh.git` formats `failed (<code>):`; `stateutil.EngineErr` at every `tracker.Get`, `CLIFail` around the main-checkout refusal, and `deliveryutil.GitFailure` for every Wave C git failure, pinned per command (R24, R36)
+- final-review-001 F3 (erred zz-execute, upstream z-design): one-off: guards were ported with tests of the happy path and usage only; every landing, lifecycle and destructive-step guard the review listed now has a case only it refuses, with its message and an unchanged repository, and a killed mutant (R15-R37)
+- note final-review-001 F3 the guard cases the lesson already asks for were not written (erred zz-test): zz-test/guard-needs-its-own-case
+- final-review-001 F4 (erred zz-execute): zz-execute/a-later-wave-extends-the-earlier-waves-helpers
+- final-review-001 F5 (erred zz-execute): one-off: Go's port discarded git and marker-file results that Luau's `sh.git` raises on; each now returns its error where Luau raises, with the best-effort `sh.run` steps kept best effort, pinned by status-failure and failed-abort cases (R20, R22, R23)
+- note final-review-001 F5 a fail-closed status read was tested only through its pure rule (erred zz-test): zz-test/pin-fail-safes-where-they-act
+- final-review-001 F6 (erred zz-execute): zz-execute/go-test-fixtures-isolate-git-and-the-session
+- final-review-001 F7 (erred zz-execute): one-off: done read the verdict through `NextRoundStep(...).Kind == "settled"` to keep `internal/web`'s literal scan green; `query.VerdictApproves` is now the one reader, used by both, with a unit test (R26)
+- final-review-001 F8 (erred zz-execute): one-off: the three emitter cases the design names were not written when the emitter tests were merged; they are in `stateutil/liveemitter_test.go`
+- final-review-001 F9 (erred zz-execute): zz-execute/no-line-only-keeps-an-import
+- final-review-001 F10 (erred zz-execute): one-off: the verdict pattern took a space-only gap where Luau's `%s*` takes any whitespace; now `\s*`, pinned by a next-line verdict case (R25)
+- note the re-finish after final-review-001 went red: a new stateutil test made its socket folder under /tmp, which the spec runner's jail refuses, and the promoted c0522 spec runs that package's go test in the jail (erred zz-execute): one-off: the test uses t.TempDir() now; a go test green outside the jail was taken as proof for the jailed run
+- final-review-002 F1 (erred zz-execute): zz-execute/go-test-fixtures-isolate-git-and-the-session
+- final-review-002 F2 (erred zz-execute, upstream zz-review): one-off: round 1's F5 named the files it read and commit was not among them; the answer claimed every discarded read was fixed while commit's three and recording's `ls-files -u` stayed; they raise now, with a status-failure case
+- final-review-002 F3 (erred zz-execute): zz-execute/fix-rounds-rerun-every-member-check

@@ -643,6 +643,78 @@ func KimiTotals(cwd string, env map[string]string) map[string]int64 {
 	return out
 }
 
+// SessionRunning reads the currently running CLI session transcript for cwd (matching sessionread.running): one reader,
+// shared by Wave C finish and done.
+func SessionRunning(cwd string, env map[string]string, agy bool) SessionRead {
+	normCwd := strings.TrimRight(cwd, "/")
+	h := env["HOME"]
+	const (
+		wideSince = "1970-01-01T00:00:00.000Z"
+		wideUntil = "9999-12-31T23:59:59.999Z"
+	)
+	found := make([]SessionFound, 0, 5)
+
+	var claudePart *SessionPart
+	if sid := env["CLAUDE_CODE_SESSION_ID"]; sid != "" {
+		dir := h + "/.claude/projects/" + strings.ReplaceAll(normCwd, "/", "-")
+		p := dir + "/" + sid + ".jsonl"
+		if !IsFile(p) {
+			p = dir + "/" + sid
+		}
+		if raw, err := os.ReadFile(p); err == nil {
+			claudePart = ParseClaude(string(raw), wideSince, wideUntil)
+		}
+	}
+	found = append(found, SessionFound{CLI: "claude", Part: claudePart})
+	found = append(found, SessionFound{CLI: "grok"})
+	found = append(found, SessionFound{CLI: "agent"})
+
+	var kimiPart *SessionPart
+	kid := env["KIMI_SESSION_ID"]
+	if kid == "" {
+		kid = env["KIMI_CODE_SESSION_ID"]
+	}
+	if kid != "" {
+		kimiRoot := env["PICKMAN_KIMI_SESSIONS"]
+		if kimiRoot == "" {
+			kimiRoot = h + "/.kimi-code/sessions"
+		}
+		needle := kid
+		if !strings.HasPrefix(kid, "session_") {
+			needle = "session_" + kid
+		}
+		for _, p := range filesUnder(kimiRoot, "wire.jsonl", 0) {
+			dir, ok := strings.CutSuffix(p, "/agents/main/wire.jsonl")
+			if !ok {
+				continue
+			}
+			name := filepath.Base(dir)
+			if (name == kid || name == needle) && kimiCwd(p) == normCwd {
+				if raw, err := os.ReadFile(p); err == nil {
+					if part := ParseKimi(string(raw)); part != nil {
+						if kimiPart == nil {
+							kimiPart = &SessionPart{}
+						}
+						addPart(kimiPart, part)
+					}
+				}
+			}
+		}
+	}
+	found = append(found, SessionFound{CLI: "kimi", Part: kimiPart})
+
+	if agy {
+		var agyPart *SessionPart
+		if p := AgyPath(env); p != "" {
+			if raw, err := os.ReadFile(p); err == nil {
+				agyPart = ParseAgy(string(raw), wideSince, wideUntil)
+			}
+		}
+		found = append(found, SessionFound{CLI: "agy", Part: agyPart})
+	}
+	return CombineSessions(found)
+}
+
 // SessionSpan reads all CLI transcripts in cwd over the time span [sinceIso..untilIso].
 func SessionSpan(cwd, sinceIso string, sinceUnix int64, untilIso string, untilUnix int64, env map[string]string, agy, withMark bool, atMark map[string]int64) SessionRead {
 	h := env["HOME"]

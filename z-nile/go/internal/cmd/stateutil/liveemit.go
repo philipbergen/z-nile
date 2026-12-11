@@ -2,17 +2,10 @@ package stateutil
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"strings"
-	"time"
 
-	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
-	"znile/internal/live"
 	"znile/internal/projects"
-	"znile/internal/where"
-	"znile/internal/wire"
 )
 
 // LiveFields carries optional metadata fields attached to a live layer emit event.
@@ -27,122 +20,52 @@ type LiveFields struct {
 	Model     string
 }
 
-func liveSocketPath(realDir string, env []string) string {
-	if b, err := os.ReadFile(filepath.Join(realDir, "socket")); err == nil && len(b) > 0 {
-		return strings.TrimSpace(string(b))
+// LiveFieldsMap turns f into the emit fields the shared Emitter takes, leaving out the empty ones.
+func LiveFieldsMap(f LiveFields) map[string]any {
+	out := make(map[string]any)
+	for k, v := range map[string]string{
+		"unit": f.Unit, "raft": f.Raft, "project": f.Project, "tributary": f.Tributary,
+		"risk": f.Risk, "activity": f.Activity, "model": f.Model,
+	} {
+		if v != "" {
+			out[k] = v
+		}
 	}
-	d, err := where.SocketDir(false, cli.EnvLookup(env, "ZN_LIVE_SOCKDIR"))
-	if err != nil {
-		d = os.TempDir()
+	if f.Round != 0 {
+		out["round"] = f.Round
 	}
-	return where.SocketPathIn(d, realDir)
+	return out
 }
 
-func liveCall(ctx context.Context, env guardutil.Env, req live.Request) (live.Reply, bool) {
-	e := env.Normalized()
-	if cli.EnvLookup(e.Environ, "ZN_LIVE") == "off" {
-		return nil, false
-	}
-	if ctx != nil && ctx.Err() != nil {
-		return nil, false
-	}
-	stateDir, err := where.StateDir("", cli.EnvLookup(e.Environ, "ZN_LIVE_DIR"), e.RepoRoot)
-	if err != nil {
-		return nil, false
-	}
-	realDir, err := where.RealPath(stateDir)
-	if err != nil {
-		return nil, false
-	}
-	sock := liveSocketPath(realDir, e.Environ)
-	lock := filepath.Join(realDir, "lock")
-	conn, err := wire.Dial(sock, lock)
-	if err != nil {
-		return nil, false
-	}
-	req.Proto = live.Proto
-	req.Dir = realDir
-	res, err := wire.Call(conn, req, 2*time.Second, nil)
-	if err != nil {
-		return nil, false
-	}
-	return res.Reply, true
-}
-
-// LivePoke sends a best-effort silent poke to an already-running live daemon after a publish.
+// LivePoke sends a best-effort silent poke through the shared DefaultEmitter after a publish.
 func LivePoke(ctx context.Context, env guardutil.Env, reason, ref string) {
-	_, _ = liveCall(ctx, env, live.Request{
-		Op:     "poke",
-		Reason: reason,
-		Ref:    ref,
-	})
+	DefaultEmitter().Poke(ctx, env, reason, ref)
 }
 
-// LiveEmit sends a best-effort silent event to a running live daemon (never failing or blocking a command).
+// LiveEmit sends a best-effort silent event through the shared DefaultEmitter (never failing or blocking a command).
 func LiveEmit(ctx context.Context, env guardutil.Env, kind string, f LiveFields) {
-	_, _ = liveCall(ctx, env, live.Request{
-		Op:       "emit",
-		Kind:     kind,
-		Unit:     f.Unit,
-		Activity: f.Activity,
-		Tags: live.Tags{
-			Raft:      f.Raft,
-			Project:   f.Project,
-			Tributary: f.Tributary,
-			Risk:      f.Risk,
-			Round:     f.Round,
-			Model:     f.Model,
-		},
-	})
+	DefaultEmitter().Emit(ctx, env, kind, LiveFieldsMap(f))
 }
 
-// LiveSpent sends a best-effort silent spent event matching liveemit.spent (never failing or blocking a command).
+// LiveSpent sends a best-effort silent spent event through the shared DefaultEmitter (never failing or blocking a command).
 func LiveSpent(ctx context.Context, env guardutil.Env, unit, activity, model string, tokens *int64, seconds *float64, wall *float64) {
-	req := live.Request{
-		Op:       "emit",
-		Kind:     "spent",
-		Unit:     unit,
-		Activity: activity,
-		Tags:     live.Tags{Model: model},
+	var tok int64
+	var sec, w float64
+	if tokens != nil {
+		tok = *tokens
 	}
-	if tokens != nil && *tokens > 0 {
-		req.Tokens = *tokens
+	if seconds != nil {
+		sec = float64(int64(*seconds))
 	}
-	if seconds != nil && *seconds > 0 {
-		req.Seconds = int64(*seconds)
+	if wall != nil {
+		w = float64(int64(*wall))
 	}
-	if wall != nil && *wall > 0 {
-		req.Wall = int64(*wall)
-	}
-	_, _ = liveCall(ctx, env, req)
+	DefaultEmitter().Spent(ctx, env, unit, activity, model, tok, sec, w)
 }
 
-// LiveReleaseUnit releases any live daemon claim held on unitID with outcome (best-effort, silent).
+// LiveReleaseUnit releases any live claim held on unitID with outcome through the shared DefaultEmitter.
 func LiveReleaseUnit(ctx context.Context, env guardutil.Env, unitID, outcome string) {
-	reply, ok := liveCall(ctx, env, live.Request{Op: "claims"})
-	if !ok || !reply.OK() {
-		return
-	}
-	claimsRaw, ok := reply["claims"].([]any)
-	if !ok {
-		return
-	}
-	for _, entry := range claimsRaw {
-		m, ok := entry.(map[string]any)
-		if !ok {
-			continue
-		}
-		unit, _ := m["unit"].(string)
-		worker, _ := m["worker"].(string)
-		if unit == unitID && worker != "" {
-			_, _ = liveCall(ctx, env, live.Request{
-				Op:      "release",
-				Worker:  worker,
-				Unit:    unitID,
-				Outcome: outcome,
-			})
-		}
-	}
+	DefaultEmitter().ReleaseUnit(ctx, env, unitID, outcome)
 }
 
 // ProjectOfRoot returns the registered project name owning root in dir, or "" on any error.
