@@ -1,9 +1,9 @@
 "use strict";
 /* f0437 data layer of the app page (served by the live daemon at /live.js, loaded by one <script src> in index.html).
-   Over http the Workers view shows the daemon's real workers and claims (/api/state), redrawn when /api/events says
-   something changed. Every other view keeps the simulation and says so in the badge. Opened from file:// nothing is fetched
-   and every view says "simulated". If the mockup's global functions this layer replaces are missing, it says so in the badge
-   and leaves the simulation alone.
+   f0578: one table (SURF) holds a live renderer per surface of the page's registry (SURFACES in index.html); over http a
+   registered surface is painted from the daemon's facts and every other surface keeps its marked mock block. Opened from
+   file:// nothing is fetched and nothing is live. If the page's global functions this layer replaces are missing, it says so
+   in the badge and leaves the page alone.
 
    make(env) holds the pure renderers (state in, HTML out; every daemon string goes through env.esc). install(g) wires
    them into the page's globals. tests/tooling/app-live.node.js runs both against a stub document. */
@@ -701,15 +701,11 @@
     }
     /* the badge: live (real data) or simulated, per view */
     function badge(a) {
-      const name = a.name + (a.kind === "queue" ? " queue entry" : "");
+      const name = String(a.name);
       let res;
-      if (a.on && a.isDetail) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
-      else if (a.on && a.isSetup && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
-      else if (a.on && a.isThemes && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
-      else if (a.on && a.isApprovals && !a.kind) res = a.err ? { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" } : { cls: "live", dot: true, text: name + ": live" };
-      else if (!a.on || !a.isWorkers || a.kind === "queue") res = { cls: "", dot: false, text: name + ": simulated" };
+      if (!a.on || !a.live) res = { cls: "", dot: false, text: name + ": simulated" };
       else if (a.err) res = { cls: "warn", dot: false, text: name + ": live, cannot reach the daemon (run ./zn app)" };
-      else if (!a.stream) res = { cls: "warn", dot: false, text: name + ": live, " + (a.why || "reconnecting") };
+      else if (a.needsStream && !a.stream) res = { cls: "warn", dot: false, text: name + ": live, " + (a.why || "reconnecting") };
       else res = { cls: "live", dot: true, text: name + ": live" };
       if (a.on && a.banners === "off") res.text += ", banners off";
       return res;
@@ -1297,7 +1293,23 @@
     const links = { ctx: linkCtx, idsLine, ageWords };
     const approvals = { view: approvalsView, flat, scoped, position, keyAction, approveCmd, sendBackCmd, sendBackBlock, strip, STAGES };
     const setup = { view: setupView, warningsHtml: setupWarningsHtml, splitModelAndEffort, bindDisplayModel, checkWarnings: checkSetupWarnings };
-    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup };
+    function coverage(a) {
+      const rows = Array.isArray(a.surfaces) ? a.surfaces : [], live = new Set(a.live || []);
+      const ctx = links.ctx({ units: a.units, approvals: a.approvals });
+      const status = owner => {
+        if (!owner) return "no ticket yet";
+        if (ctx.status !== "ok") return ctx.status === "loading" ? "loading" : "the units index is " + ctx.status;
+        if (ctx.waiting.has(owner)) return "waiting for your approval";
+        const u = ctx.byId.get(owner);
+        return u ? (own(STATE_WORDS, u.state) ? STATE_WORDS[u.state] : u.state) : "not in the units index";
+      };
+      const n = rows.filter(r => live.has(r.id)).length;
+      /* the page's own list table and link class (the Tickets list's .tkw and table.tk, its id links a.lk and its title links .tl-a), so both themes and visited links keep the page's colours */
+      const th = s => '<th scope="col">' + s + "</th>";
+      return '<p class="tk-count">' + n + " of " + rows.length + ' surfaces are live</p><div class="tkw"><table class="tk"><thead><tr>' + th("Surface") + th("Where") + th("Owner") + th("Owner status") + th("State") + "</tr></thead><tbody>" +
+        rows.map(r => { const on = live.has(r.id); return '<tr data-surface="' + esc(r.id) + '" data-state="' + (on ? "live" : "mock") + '"><td>' + esc(r.title) + " " + mono(r.id) + "</td><td>" + (r.route ? '<a class="tl-a" href="' + esc(r.route) + '">' + esc(r.where) + "</a>" : esc(r.where)) + '</td><td class="c-id">' + (r.owner ? '<a class="lk mono" href="#/ticket/' + esc(r.owner) + '">' + esc(r.owner) + "</a>" : "none") + "</td><td>" + esc(status(r.owner)) + "</td><td>" + (on ? "live" : "mock") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    }
+    return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup, coverage };
   }
 
   /* ------------------------------------------------------------------ wiring into the page */
@@ -1366,10 +1378,10 @@
     }
     /* what this layer needs from the page; the first two are replaced, so they must be writable global functions */
     const present = {
-      renderWorkers: typeof renderWorkers, renderView: typeof renderView, liveText: typeof liveText, renderDetail: typeof renderDetail, ensurePage: typeof ensurePage,
-      withFocus: typeof withFocus, queueHtml: typeof queueHtml, queue: typeof queue, updateLive: typeof updateLive, esc: typeof esc, mono: typeof mono,
+      renderWorkers: typeof renderWorkers, renderView: typeof renderView, liveText: typeof liveText, ensurePage: typeof ensurePage,
+      withFocus: typeof withFocus, updateLive: typeof updateLive, esc: typeof esc, mono: typeof mono,
       ic: typeof ic, pl: typeof pl, fmtDur: typeof fmtDur, ptTime: typeof ptTime, "$": typeof $, "$$": typeof $$,
-      NAV: typeof NAV, st: typeof st, sim: typeof sim, WSTATE: typeof WSTATE, parseRoute: typeof parseRoute, applyRoute: typeof applyRoute
+      NAV: typeof NAV, st: typeof st, WSTATE: typeof WSTATE, parseRoute: typeof parseRoute, applyRoute: typeof applyRoute
     };
     const missing = Object.keys(present).filter(k => present[k] === "undefined");
     for (const k of ["renderWorkers", "renderView", "liveText", "parseRoute"]) {
@@ -1380,7 +1392,7 @@
       const text = "Live layer not started: this page lacks " + missing.join(", ") + ". Every view is simulated.";
       paint(badgeEl(), "warn", String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;"));
       if (g.console) g.console.error(text);
-      return { missing };
+      return { missing, surfaces: [], register() {} }; // nothing is live on a page this layer could not start on
     }
     const R = make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => Date.now() });
     const label = v => { const n = NAV.find(x => x[0] === v); return n ? n[2] : v; };
@@ -1396,28 +1408,76 @@
     }
     LIVE.banners = bannerState();
 
+    /* f0578: the one table of live surfaces. A surface is live exactly when it has an entry here and the page is served over http. */
+    const SURF = {};
+    let installed = false;
+    /* a main surface's err and stream are optional (the Design's spec): absent, it cannot fail and needs no stream. A register after
+       install (a later ticket's code) redraws the rail, the badge and, when it is on screen, the surface or its part's slots. */
+    function liveSurface(id, spec) {
+      spec = spec || {};
+      SURF[id] = typeof spec.part === "function" ? spec : Object.assign({}, spec, { err: typeof spec.err === "function" ? spec.err : () => null, stream: !!spec.stream });
+      if (!installed || !LIVE.on) return;
+      if (typeof g.renderRail === "function") withFocus(g.renderRail);
+      const main = onScreen();
+      if (id === main) g.renderView();
+      else if (id.indexOf(main + ".") === 0) withFocus(() => { for (const el of $$('[data-slot="' + id + '"]')) el.innerHTML = SURF[id].part(st.route); });
+      updateBadge();
+    }
+    const onScreen = () => { const r = st.route || { view: st.view }; return typeof g.surfaceOf === "function" ? g.surfaceOf(r) : r.kind ? r.kind : st.view; };
+    const viewSurface = () => { const s = SURF[onScreen()]; return LIVE.on && s && !s.part ? s : null; };
+    const REG = () => (typeof SURFACES !== "undefined" && Array.isArray(SURFACES) ? SURFACES : []);
+    const partIds = (main, place) => REG().filter(x => x.id.indexOf(main + ".") === 0 && (x.place || "body") === (place || "body")).map(x => x.id);
+    const allParts = main => REG().filter(x => x.id.indexOf(main + ".") === 0).map(x => x.id); // the top bar's and the body's
+    const badgeName = () => { const r = st.route || {}; return isDetail() ? r.kind.charAt(0).toUpperCase() + r.kind.slice(1) : label(st.view) + (r.kind === "queue" ? " queue entry" : ""); };
     function updateBadge() {
-      const route = st.route || {};
-      const b = R.badge({ on: LIVE.on, isWorkers: st.view === "workers", isApprovals: st.view === "approvals", isThemes: st.view === "themes", isSetup: st.view === "setup", isDetail: isDetail(), kind: route.kind, name: isDetail() ? route.kind.charAt(0).toUpperCase() + route.kind.slice(1) : label(st.view), err: isDetail() ? (LIVE.ap.err || LIVE.th.err || LIVE.un.err) : st.view === "approvals" ? LIVE.ap.err : st.view === "themes" ? LIVE.th.err : st.view === "setup" ? SU.err : LIVE.err, stream: LIVE.stream, why: LIVE.why, banners: LIVE.banners });
+      const s = viewSurface();
+      const b = R.badge({ on: LIVE.on, live: !!s, name: badgeName(), err: s ? s.err() : null, needsStream: !!(s && s.stream), stream: LIVE.stream, why: LIVE.why, banners: LIVE.banners });
+      const tag = doc.getElementById("mocktag");
+      if (tag) tag.hidden = !!s;
       const btn = LIVE.on && LIVE.banners === "ask" ? ' <button type="button" class="btn sm" data-banners="ask">Show banners</button>' : "";
       paint(badgeEl(), b.cls, (b.dot ? '<span class="live-dot" aria-hidden="true"></span>' : "") + esc(R.md.visible(String(b.text))) + btn);
     }
     const origRenderWorkers = g.renderWorkers, origLiveText = g.liveText;
     function renderLiveWorkers() {
       ensurePage("workers");
-      sim.sel = null; // the worker drawer is the simulation's: it never opens over the real list
       const v = $("#view"), sc = v.scrollTop;
       withFocus(() => {
         $("#pg-h").innerHTML = R.header(LIVE.state);
-        const q = queueHtml(queue()).replace('<h2 id="qph">', '<h2 id="qph"><span class="srcbadge sim">simulated</span> ');
-        $("#pg-body").innerHTML = '<div class="wlayout">' + R.body(LIVE.state, LIVE.err, UN.resp ? { units: UN, approvals: AP.resp, themes: TH.resp } : null) + q + "</div>";
-        renderDetail();
+        $("#pg-body").innerHTML = fill('<div class="wlayout">' + R.body(LIVE.state, LIVE.err, UN.resp ? { units: UN, approvals: AP.resp, themes: TH.resp } : null) + '<div data-slot="workers.queue"></div></div>');
       });
       v.scrollTop = sc;
     }
     g.renderWorkers = function () { if (LIVE.on) renderLiveWorkers(); else origRenderWorkers(); updateBadge(); };
+    /* a slot of a live view holds a part: its live renderer when it has one, else the page's mock of it (marked), else nothing */
+    const pageFill = typeof g.fillSlots === "function" ? g.fillSlots : null;
+    const fill = (html, route) => String(html).replace(/<div data-slot="([a-z0-9.-]+)"><\/div>/g, (all, id) => (LIVE.on && SURF[id] && SURF[id].part ? '<div data-slot="' + id + '">' + SURF[id].part(route || st.route) + "</div>" : pageFill ? pageFill(all, route || st.route) : all));
+    if (pageFill) g.fillSlots = fill;
+    if (typeof g.liveIds === "function") g.liveIds = () => (LIVE.on ? Object.keys(SURF) : []);
+    /* after a live main surface paints, the parts the registry gives it that its painter did not place get their slots, appended as
+       new nodes: what the painter wrote (a field being typed in among it) is never written again. A painter that writes its whole body
+       each time rebuilds those slots with it, so a painter of a surface with body parts writes through paintBody, which keeps them. */
+    function withParts() {
+      const b = $("#pg-body"); if (!b) return;
+      const want = partIds(onScreen()).filter(id => String(b.innerHTML).indexOf('data-slot="' + id + '"') < 0);
+      if (want.length && typeof b.insertAdjacentHTML === "function") b.insertAdjacentHTML("beforeend", fill(want.map(id => '<div data-slot="' + id + '"></div>').join("")));
+    }
+    /* a live painter's body: its own root, then the slots of the surface's body parts. The slots are written with the root on the first
+       paint (or when they are not exactly the surface's parts any more). A repaint rewrites the root and the slot of each live part (from
+       its part(route), so it follows the walk and the facts) and leaves a mock part's slot alone: a mock's field, caret and typed text are
+       never redrawn by a live paint. Called inside withFocus, so a focused field of the root or of a live part gets its focus back. */
+    const isLivePart = id => LIVE.on && !!SURF[id] && typeof SURF[id].part === "function";
+    function paintBody(main, cls, inner) {
+      const b = $("#pg-body"); if (!b) return;
+      const kids = Array.from(b.children || []), root = kids[0], parts = partIds(main);
+      const kept = !!root && root.className === cls && kids.slice(1).map(x => x.getAttribute("data-slot")).join(" ") === parts.join(" ");
+      if (!kept) { b.innerHTML = fill('<div class="' + cls + '">' + inner + "</div>" + parts.map(id => '<div data-slot="' + id + '"></div>').join("")); return; }
+      root.innerHTML = inner;
+      kids.slice(1).forEach((el, i) => { if (isLivePart(parts[i])) el.innerHTML = SURF[parts[i]].part(st.route); });
+    }
     g.liveText = function () {
-      if (!LIVE.on || !LIVE.state) return origLiveText();
+      if (!LIVE.on) return origLiveText();
+      /* live, before the first state: the pill says so (never "not live yet", never a made-up count) */
+      if (!LIVE.state) return LIVE.err ? ["Workers: cannot reach the daemon", "!"] : ["Workers: loading", "…"];
       const n = LIVE.state.workers.filter(w => w.state === "working").length;
       return [pl(n, "worker") + " working", String(n)];
     };
@@ -1454,28 +1514,29 @@
       syncWalkRoute();
       const x = apCurrent();
       AP.msg = x ? (msgs[x.ticket.id] || "") : "";
-      const v = $("#view"), sc = v.scrollTop;
-      withFocus(() => { $("#pg-h").innerHTML = ""; $("#pg-body").innerHTML = '<div class="ap-root">' + A.view({ resp: AP.resp, err: AP.err, idx: AP.idx, stage: AP.stage, msg: AP.msg, theme: AP.theme, project: AP.project, themes: TH.resp, units: UN, note: AP.note, now: Date.now() }) + "</div>"; });
-      v.scrollTop = sc;
-      /* the address names the ticket on show (no new history entry), so that Back from a link lands on this ticket */
+      /* the address names the ticket on show (no new history entry), so that Back from a link lands on this ticket; set before the
+         paint, with the route, so a live part drawn by it (part(route)) is drawn for that ticket */
       if (x && g.history && typeof g.history.replaceState === "function") {
         const want = "#/approvals/" + encodeURIComponent(x.ticket.id);
-        if (g.location.hash !== want) g.history.replaceState(null, "", want);
+        if (g.location.hash !== want) { g.history.replaceState(null, "", want); if (typeof g.parseRoute === "function") st.route = g.parseRoute(); }
         AP.appliedHash = want;
       }
+      const v = $("#view"), sc = v.scrollTop;
+      withFocus(() => { $("#pg-h").innerHTML = ""; paintBody("approvals", "ap-root", A.view({ resp: AP.resp, err: AP.err, idx: AP.idx, stage: AP.stage, msg: AP.msg, theme: AP.theme, project: AP.project, themes: TH.resp, units: UN, note: AP.note, now: Date.now() })); });
+      v.scrollTop = sc;
     }
     function paintThemes() {
       if (st.view !== "themes" || !LIVE.on) return;
       ensurePage("themes-live");
       const v = $("#view"), sc = v.scrollTop;
-      withFocus(() => { $("#pg-h").innerHTML = ""; $("#pg-body").innerHTML = '<div class="th-root">' + T.view({ resp: TH.resp, err: TH.err, state: LIVE.state, now: Date.now() }) + "</div>"; });
+      withFocus(() => { $("#pg-h").innerHTML = ""; paintBody("themes", "th-root", T.view({ resp: TH.resp, err: TH.err, state: LIVE.state, now: Date.now() })); });
       v.scrollTop = sc;
     }
     function paintDetail() {
       if (!LIVE.on || !isDetail()) return;
       ensurePage("detail-live");
       const r = st.route, v = $("#view"), sc = v.scrollTop;
-      withFocus(() => { $("#pg-h").innerHTML = ""; $("#pg-body").innerHTML = '<div class="dt-root">' + DT.view({ kind: r.kind, id: r.id, units: UN, approvals: AP.resp, themes: TH.resp, state: LIVE.state, now: Date.now() }) + "</div>"; });
+      withFocus(() => { $("#pg-h").innerHTML = ""; paintBody(onScreen(), "dt-root", DT.view({ kind: r.kind, id: r.id, units: UN, approvals: AP.resp, themes: TH.resp, state: LIVE.state, now: Date.now() })); });
       v.scrollTop = sc;
     }
     function syncDraftFromData(d) {
@@ -1534,7 +1595,7 @@
     }
     /* what is on show is repainted only when what it is made of changed: an event that changes nothing repaints nothing (the reader's
        place, a half-written message and the scroll position are not touched) */
-    function repaint() { if (st.view === "approvals") paintApprovals(); else if (st.view === "themes") paintThemes(); else if (st.view === "setup") paintSetup(); else paintDetail(); }
+    function repaint() { const s = viewSurface(); if (s) { s.paint(); withParts(); } }
     /* one GET of a facts file: true when what it says (or whether it could be read) differs from the last time */
     const BAD_BODY = why => ({ state: "unreadable", why });
     function getFacts(url, S) {
@@ -1652,24 +1713,21 @@
       refreshUnits(); // ids become links once it is here
       refreshApprovalsFacts();
     }
+    const background = () => { refreshThemes(); refreshApprovalsFacts(); }; // the title count and banners (f0481) need these on every view
+    const detailSpec = { paint: paintDetail, fetch() { if (!TH.resp && !TH.err) refreshThemes(); refreshUnits(); if (!AP.resp && !AP.err) refreshApprovalsFacts(); }, refresh: refreshApprovals, err: () => LIVE.ap.err || LIVE.th.err || LIVE.un.err };
+    liveSurface("themes", { paint: paintThemes, fetch() { if (!TH.resp && !TH.err) refreshThemes(); }, err: () => TH.err });
+    liveSurface("approvals", { paint: paintApprovals, fetch() { if (!TH.resp && !TH.err) refreshThemes(); refreshUnits(); if (!AP.resp && !AP.err) refreshApprovalsFacts(); }, refresh: refreshApprovals, err: () => AP.err });
+    liveSurface("setup", { paint: paintSetup, fetch() { if (ownerToken && !SU.data && !SU.err) refreshSetup(); }, err: () => SU.err });
+    liveSurface("workers", { paint: renderLiveWorkers, fetch() {}, refresh() { g.renderWorkers(); background(); }, err: () => LIVE.err, stream: true });
+    liveSurface("ticket", detailSpec); liveSurface("raft", detailSpec); liveSurface("tributary", detailSpec);
+    function paintCoverage() {
+      ensurePage("coverage-live");
+      withFocus(() => { $("#pg-h").innerHTML = '<div class="pg-t"><h1>Coverage</h1></div>'; $("#pg-body").innerHTML = R.coverage({ surfaces: REG().length ? REG() : Object.keys(SURF).map(id => ({ id, title: id, where: "", route: null, owner: null })), live: Object.keys(SURF), units: UN, approvals: AP.resp }); });
+    }
+    liveSurface("coverage", { paint: paintCoverage, fetch() { refreshUnits(); if (!AP.resp && !AP.err) refreshApprovalsFacts(); }, refresh() { refreshUnits(); background(); }, err: () => UN.err || AP.err });
     g.renderView = function () {
-      if (LIVE.on && st.view === "approvals") {
-        paintApprovals();
-        if (!TH.resp && !TH.err) refreshThemes();
-        refreshUnits();
-        if (!AP.resp && !AP.err) refreshApprovalsFacts();
-      } else if (LIVE.on && st.view === "themes") {
-        paintThemes();
-        if (!TH.resp && !TH.err) refreshThemes();
-      } else if (LIVE.on && st.view === "setup") {
-        paintSetup();
-        if (ownerToken && !SU.data && !SU.err) refreshSetup();
-      } else if (LIVE.on && isDetail()) {
-        paintDetail();
-        if (!TH.resp && !TH.err) refreshThemes();
-        refreshUnits();
-        if (!AP.resp && !AP.err) refreshApprovalsFacts();
-      } else origRenderView();
+      const s = viewSurface();
+      if (s) { s.paint(); withParts(); if (s.fetch) s.fetch(); } else origRenderView();
       updateBadge();
     };
     /* the home view: an empty hash, or #/themes, is Themes; #/setup and #/settings map to Setup; every other hash is the page's own route. Nothing changes from file:. */
@@ -1681,10 +1739,10 @@
         if (first === "setup" || first === "settings") return { view: "setup", kind: null, id: null };
         return origParse();
       };
-      NAV.unshift(["themes", "board", "Themes"]);
+      if (!NAV.some(x => x[0] === "themes")) NAV.unshift(["themes", "board", "Themes"]);
       const setIdx = NAV.findIndex(x => x[0] === "settings");
       if (setIdx >= 0) NAV[setIdx] = ["setup", "gear", "Setup"];
-      else NAV.push(["setup", "gear", "Setup"]);
+      else if (!NAV.some(x => x[0] === "setup")) NAV.push(["setup", "gear", "Setup"]);
     }
     function move(to) { const n = apList().length; if (!n) return; AP.idx = Math.max(0, Math.min(n - 1, to)); AP.note = null; paintApprovals(); const v = $("#view"); if (v) v.scrollTop = 0; }
     const sbBox = x => { const box = doc.getElementById("ap-sbcmd"); if (box) box.innerHTML = A.sendBackBlock({ stage: AP.stage, msg: AP.msg }, x.ticket, AP.resp.facts.run); };
@@ -1814,9 +1872,9 @@
         LIVE.state = s; LIVE.err = null;
       }).catch(e => { LIVE.err = e && e.message ? e.message : String(e); }).then(() => {
         LIVE.busy = false;
-        if (st.view === "workers") g.renderWorkers();
-        if (st.view === "approvals" || isDetail()) refreshApprovals();
-        else { refreshThemes(); refreshApprovalsFacts(); }
+        const s = viewSurface();
+        if (s && s.refresh) s.refresh(); else background();
+        for (const id of allParts(onScreen())) if (LIVE.on && SURF[id] && SURF[id].refresh) SURF[id].refresh();
         updateLive(); updateBadge();
         if (LIVE.again) { LIVE.again = false; refresh(); }
       });
@@ -1854,8 +1912,16 @@
     }
     /* the page's own start code ran before this script: take the home or captured setup route now */
     if (LIVE.on && (!String(g.location.hash || "").replace(/^#\/?/, "") || (capturedStartupToken && st.view !== "setup"))) applyRoute();
+    else if (LIVE.on) {
+      /* a direct load: the page drew its rail and view before this script; draw the rail's count and the live surface now, asking nothing */
+      if (typeof g.renderRail === "function") g.renderRail();
+      const s = viewSurface();
+      if (s) { s.paint(); withParts(); }
+    }
     updateBadge();
-    return { missing: [] };
+    if (LIVE.on && typeof g.updateLive === "function") g.updateLive(); // the pill the page drew said "not live yet": now it says loading
+    installed = true;
+    return { missing: [], get surfaces() { return Object.keys(SURF); }, register: liveSurface };
   }
 
   root.LiveApp = { make, install, MD_RULES, MD_CSS };

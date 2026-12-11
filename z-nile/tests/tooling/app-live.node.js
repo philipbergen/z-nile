@@ -1,5 +1,5 @@
 "use strict";
-// f0437: runs z-nile/app/live.js against a stub page. Called by app-cli.spec.luau: node app-live.node.js <z-nile/app folder>.
+// f0437: runs z-nile/app/live.js against a stub page. Called by app-cli.spec.luau: node app-live.node.js <z-nile/app folder> [<repository root>] (the root defaults to ZN_REPO_ROOT, else the folder above holding .trackers).
 // Exits 0 when every case holds; prints the failing case and exits 1 otherwise.
 const fs = require("fs");
 const path = require("path");
@@ -81,10 +81,23 @@ const state = {
   check("a quiet worker that holds a claim is not shown as lost", quietHtml.includes("quiet since") && !quietHtml.includes("Lost"), quietHtml.slice(0, 500));
   check("no workers says so and names the command", R.body({ workers: [], claims: [] }, null).includes("No workers are registered") && R.body({ workers: [], claims: [] }, null).includes("./zn live register"));
   check("an unreachable daemon names ./zn app", R.body(state, "x").includes("./zn app"));
-  const bd = a => R.badge(Object.assign({ on: true, isWorkers: true, kind: undefined, name: "Workers", err: null, stream: true }, a));
+  const bd = a => R.badge(Object.assign({ on: true, live: true, name: "Workers", err: null, needsStream: true, stream: true }, a));
   check("badge: workers is live", bd({}).text === "Workers: live" && bd({}).cls === "live");
-  check("badge: another view is simulated", bd({ isWorkers: false, name: "Approvals" }).text === "Approvals: simulated");
-  check("badge: the queue entry route is simulated", bd({ kind: "queue" }).text.endsWith("simulated"));
+  check("badge: a view with no live renderer is simulated", bd({ live: false, name: "Approvals" }).text === "Approvals: simulated");
+  check("badge: from file: a registered view is simulated", bd({ on: false }).text === "Workers: simulated");
+  check("badge: a view that needs no stream is live without it", bd({ needsStream: false, stream: false, name: "Themes" }).text === "Themes: live");
+  // f0578: Coverage is drawn with the page's own list table and link class, so no link takes the browser's default (visited purple)
+  const cov = R.coverage({ surfaces: [{ id: "stats", title: "Stats", where: "rail", route: "#/stats", owner: "f0446" }, { id: "talk", title: "Talk", where: "any item", route: null, owner: null }], live: [], units: null, approvals: null });
+  const anchors = Array.from(cov.matchAll(/<a\b[^>]*>/g), m => m[0]);
+  const colouredBy = cls => new RegExp("(^|[},\\s])(a)?\\." + cls + "\\{[^}]*\\bcolor:var\\(--").test(page);
+  check("coverage: every link carries a page class that sets its colour", anchors.length === 2 && anchors.every(a => { const c = /\sclass="([\w-]+)/.exec(a); return !!c && colouredBy(c[1]); }), anchors.join(" "));
+  check("coverage: its table is the page's list table", /<div class="tkw"><table class="tk">/.test(cov) && /<th scope="col">/.test(cov), cov.slice(0, 300));
+  // f0578 review F9: an owner id, a unit's state and the index's own failure words are shown as text, never as markup
+  const covUnits = { resp: { state: "ok", facts: { version: 1, at: 1, units: [{ id: HOSTILE, kind: "ticket", title: "t", state: HOSTILE }] } } };
+  const covH = R.coverage({ surfaces: [{ id: "stats", title: "Stats", where: "rail", route: "#/stats", owner: HOSTILE }], live: [], units: covUnits, approvals: null });
+  check("coverage: a hostile owner id and unit state are escaped", !covH.includes("<img") && (covH.split("&lt;img src=x onerror=1&gt;").length - 1) >= 3, covH);
+  const covF = R.coverage({ surfaces: [{ id: "stats", title: "Stats", where: "rail", route: "#/stats", owner: "f0446" }], live: [], units: { resp: { state: HOSTILE } }, approvals: null });
+  check("coverage: a hostile index state is escaped", !covF.includes("<img") && covF.includes("&lt;img src=x onerror=1&gt;"), covF);
   check("badge: reconnecting says why", bd({ stream: false, why: "too many tabs" }).text.includes("too many tabs"));
   check("badge: unreachable names ./zn app", bd({ err: "HTTP 500" }).text.includes("./zn app"));
   check("the badge element exists and says live or reconnecting", /Workers: live/.test(els.srcbadge.innerHTML));
@@ -101,12 +114,13 @@ const state = {
 }
 
 // the mockup's function names are missing: the layer says so visibly and starts nothing
-for (const gone of ["renderWorkers", "queueHtml", "NAV"]) {
+for (const gone of ["renderWorkers", "withFocus", "NAV"]) {
   const { calls, els, box } = sandbox("http:", [gone]);
   const t = els.srcbadge && els.srcbadge.innerHTML;
   check("missing " + gone + " is reported in the badge", !!t && t.includes(gone) && t.includes("simulated"), String(t));
   check("missing " + gone + ": nothing is fetched", calls.fetch.length === 0 && calls.es.length === 0);
   check("missing " + gone + ": the result lists it", box.LiveApp.result.missing.some(m => m.startsWith(gone)));
+  check("missing " + gone + ": no surface is live", Array.isArray(box.LiveApp.result.surfaces) && box.LiveApp.result.surfaces.length === 0);
 }
 
 
@@ -512,10 +526,428 @@ const esc2 = eval(escLine[1]);
           const body2 = JSON.parse(post2.opts.body);
           check("setup DOM: switching su-bind-cli from claude to agent keeps -<effort> in model and clears effort", body2.bindings[1].cli === "agent" && body2.bindings[1].model === "claude-sonnet-5-5-high" && body2.bindings[1].effort === "", post2.opts.body);
         }
-        process.exit(failed ? 1 : 0);
+        pageCases().then(() => process.exit(failed ? 1 : 0), e => { console.error("FAIL the page cases crashed: " + (e && e.stack)); process.exit(1); });
       });
     });
   });
+}
+
+
+/* f0578 (final review 001): the page and live.js together, in the acceptance harness's small DOM, as the browser runs them. Each case
+   here is one the review found broken in a browser or unguarded; the gate runs this file, so they hold after the ticket lands. */
+async function pageCases() {
+  const H = require("./app-page-harness.js");
+  /* a throw inside the page's promise chains (a refresh's then) is an unhandled rejection: kept here, so the case that caused it fails */
+  const rejected = [];
+  process.on("unhandledRejection", e => rejected.push(String((e && e.message) || e)));
+  const tkp = id => ({ id, title: "Title " + id, why: "no approval", place: "origin/main", idea: { problem: "P " + id, solution: "S " + id }, design: [], guesses: [], reviews: [], hash: "0123456789abcdef0123456789abcdef", cost: { tokens: 1, minutes: 1 }, links: {} });
+  const apFacts = ids => ({ state: "ok", facts: { version: 2, at: 5, run: "r1", scope: "", themes: [{ id: "alpha", title: "Alpha", purpose: "", rafts: [{ id: "R0001", title: "Raft one", single: false, tickets: ids.map(tkp) }] }] } });
+  const facts = () => ({
+    "/api/state": { seq: 1, now: 1000, workers: [], claims: [] },
+    "/api/units": { state: "ok", facts: { version: 1, at: 1000, commit: "abc1234", sig: "s", dropped: 0, withdrawn_cut: 0, units: [] } },
+    "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [{ id: "alpha", title: "Alpha", purpose: "", units: [] }] } },
+    "/api/approvals": apFacts(["c0001", "c0002"]),
+  });
+  const http = async (hash, f, opts) => { const p = H.loadPage(Object.assign({ dir, protocol: "http:", hash, live: true, facts: f || facts() }, opts || {})); await p.flush(); return p; };
+  const file = (hash, opts) => H.loadPage(Object.assign({ dir, protocol: "file:", hash, live: true }, opts || {}));
+  /* one daemon event: the page's intervals run once (live.js's refresh among them), then what they asked for answers */
+  const event = async p => { p.tick(1); await p.flush(); };
+  const badge = p => p.elOf("#srcbadge").textContent;
+  const slotsMarked = p => ["approvals.actions", "approvals.chat"].every(id => p.all('#pg-body [data-slot="' + id + '"] [data-mock-of="' + id + '"]').length === 1);
+  const errs = p => p.registry.errors.join(" | ");
+
+  // F1: typing in the live view keeps its field, focus and text across a repaint; the mock chat's field is never rebuilt by it
+  {
+    const f = facts(), p = await http("#/approvals", f);
+    p.click("#ap-msg"); p.type("hello");
+    f["/api/approvals"] = apFacts(["c0001", "c0002", "c0003"]);
+    await event(p);
+    const a = p.doc.activeElement;
+    check("live approvals: the message box keeps focus and text across a repaint", a.id === "ap-msg" && a.value === "hello", a.localName + "#" + a.id + " " + JSON.stringify(a.value));
+    if (a.id === "ap-msg") { p.type(" world"); check("live approvals: typing goes on after the repaint", p.doc.activeElement.value === "hello world"); }
+    const chat = p.elOf('[data-slot="approvals.chat"] #chat-in');
+    p.click(chat); p.type("hi");
+    f["/api/approvals"] = apFacts(["c0001", "c0002"]);
+    await event(p);
+    check("live approvals: a live repaint leaves the mock chat's field as it is (same element, focused, its text)", p.doc.activeElement === chat && chat.isConnected && chat.value === "hi", p.doc.activeElement.localName + "#" + p.doc.activeElement.id);
+    check("live approvals: no errors", !p.registry.errors.length, errs(p));
+  }
+  // F2: the parts' marked slots stay after Next, Previous, an outline link and a theme's Go
+  {
+    const p = await http("#/approvals");
+    check("live approvals: the parts' slots are there, marked, on load", slotsMarked(p), p.elOf("#pg-body").innerHTML.slice(0, 300));
+    p.click('[data-ap="next"]');
+    check("live approvals: Next keeps the parts' marked slots", slotsMarked(p) && /2 of 2/.test(p.elOf("#pg-body").textContent));
+    p.click('[data-ap="prev"]');
+    check("live approvals: Previous keeps them", slotsMarked(p));
+    p.click('[data-ap-go="1"]');
+    check("live approvals: an outline link keeps them", slotsMarked(p));
+    p.run("LIVE.ap.theme = 'alpha'"); p.click('[data-ap-go="0"]');
+    p.click('[data-k="th-all"]');
+    check("live approvals: a theme's Go keeps them", p.json("LIVE.ap.theme") === null && slotsMarked(p));
+  }
+  // F6: a surface registered with the Design's smallest spec ({ paint }) works, and a late register redraws rail, badge and view
+  {
+    const p = await http("#/board");
+    check("register: Board starts simulated", /Board: simulated/.test(badge(p)), badge(p));
+    try { p.run('LiveApp.result.register("board", { paint() { ensurePage("board-live"); document.getElementById("pg-body").innerHTML = "<p>live board</p>"; } })'); } catch (e) { p.registry.errors.push("register: " + e.message); }
+    check("register: a late register paints the surface on screen", /live board/.test(p.elOf("#pg-body").innerHTML), p.elOf("#pg-body").innerHTML.slice(0, 200));
+    check("register: a late register redraws the rail's count", p.elOf(".cov-n").textContent === "9/22", p.elOf(".cov-n").textContent);
+    check("register: a late register redraws the badge", /^Board: live(, banners off)?$/.test(badge(p)), badge(p));
+    p.tick(2); await p.flush(); await new Promise(r => setImmediate(r));
+    check("register: a spec with no err ticks without errors", !p.registry.errors.length && !rejected.length && /^Board: live(, banners off)?$/.test(badge(p)), errs(p) + " " + rejected.join(" | ") + " / " + badge(p));
+    check("register: the mockup tag is hidden on it", p.elOf("#mocktag").hidden === true);
+  }
+  // final review 002, F1: a live part is drawn again by every paint of its surface (it follows Next, Previous and an event), and its
+  // focused field gets its focus back; a mock part's slot is left as it is
+  {
+    const f = facts(), p = await http("#/approvals", f);
+    p.run('globalThis.__calls = 0; LiveApp.result.register("approvals.actions", { part: r => { __calls++; return \'<p class="lp">actions for \' + location.hash + " " + (r && r.id) + \'</p><input data-k="lp-in" id="lp-in">\'; } })');
+    const lp = () => p.elOf('#pg-body [data-slot="approvals.actions"] .lp').textContent;
+    check("live part: drawn for the ticket on show", lp() === "actions for #/approvals/c0001 c0001", lp());
+    const chat = p.elOf('[data-slot="approvals.chat"] #chat-in');
+    p.click(chat); p.type("hi");
+    p.click('[data-ap="next"]');
+    check("live part: Next draws it again for the next ticket", lp() === "actions for #/approvals/c0002 c0002", lp());
+    check("live part: the mock part beside it keeps its field (same element, its text)", chat.isConnected && chat.value === "hi" && p.elOf('[data-slot="approvals.chat"] #chat-in') === chat);
+    p.click('[data-ap="prev"]');
+    check("live part: Previous draws it again", lp() === "actions for #/approvals/c0001 c0001", lp());
+    p.click("#lp-in");
+    const n = p.json("__calls");
+    f["/api/approvals"] = apFacts(["c0001", "c0002", "c0003"]);
+    await event(p);
+    check("live part: an event draws it again", p.json("__calls") > n, p.json("__calls") + " after " + n);
+    check("live part: its focused field gets its focus back after the repaint", p.doc.activeElement.getAttribute("data-k") === "lp-in" && p.doc.activeElement.isConnected, p.doc.activeElement.outerHTML.slice(0, 120));
+    check("live part: no errors", !p.registry.errors.length, errs(p));
+  }
+  // final review 002, F3: a repaint writes the slots again when they are not the surface's parts any more (one was taken away)
+  {
+    const p = await http("#/approvals");
+    p.elOf('#pg-body [data-slot="approvals.chat"]').remove();
+    p.click('[data-ap="next"]');
+    check("paintBody: a repaint puts a missing part's slot back, marked", slotsMarked(p), p.elOf("#pg-body").innerHTML.slice(0, 200));
+  }
+  // final review 002, F3: a live painter that places no slot for a part gets it appended, and what it wrote is not written again
+  {
+    const row = '  { id: "stats", title: "Stats and the event feed", where: "rail", route: "#/stats", owner: "f0446" },\n';
+    const p = await http("#/stats", null, { page: page.replace(row, row + '  { id: "stats.extra", title: "Extra", where: "under Stats", route: null, owner: null },\n') });
+    check("withParts: the page holds the stats row the case adds a part after", page.includes(row));
+    p.run('LiveApp.result.register("stats.extra", { part: () => "<p>extra</p>" });');
+    p.run('LiveApp.result.register("stats", { paint() { ensurePage("stats-live"); document.getElementById("pg-body").innerHTML = \'<div class="st-root"><input data-k="st-in" id="st-in"></div>\'; globalThis.__in = document.getElementById("st-in"); } })');
+    const b = p.elOf("#pg-body"), last = b.children[b.children.length - 1];
+    check("withParts: a part the painter did not place gets its slot, appended after what it wrote", !!last && last.getAttribute("data-slot") === "stats.extra" && /extra/.test(last.innerHTML), b.innerHTML.slice(0, 200));
+    check("withParts: what the painter wrote is the same element after it (never written again)", p.elOf("#st-in") === p.box.__in && p.box.__in.isConnected);
+  }
+  // seen in round 2: over http, before the first state, the pill says it is loading (never "not live yet", never a made-up count)
+  {
+    const p = H.loadPage({ dir, protocol: "http:", hash: "#/stats", live: true, facts: Object.assign(facts(), { "/api/state": undefined }) });
+    const t = p.elOf("#top .live .lbl").textContent;
+    check("pill: over http before the first state it says loading", t === "Workers: loading", t);
+  }
+  {
+    const p = await http("#/stats", null, { after: (sc, box) => { if (sc.attrs.id === "shell") { const f0 = box.fetch; box.fetch = (u, i) => (u === "/api/state" ? Promise.reject(new Error("HTTP 503")) : f0(u, i)); } } });
+    const t = p.elOf("#top .live .lbl").textContent;
+    check("pill: over http with no state to be had it says it cannot reach the daemon", t === "Workers: cannot reach the daemon", t);
+  }
+  // F7: every live part of the surface on screen is refreshed, a top part as well as a body part
+  {
+    const p = await http("#/approvals");
+    p.run('globalThis.__n = { f: 0, c: 0 }; LiveApp.result.register("approvals.filter", { part: () => "<p>filter</p>", refresh() { __n.f++; } }); LiveApp.result.register("approvals.chat", { part: () => "<p>chat</p>", refresh() { __n.c++; } });');
+    check("parts: a late part register fills its slot", /<p>filter<\/p>/.test(p.elOf('#top [data-slot="approvals.filter"]').innerHTML) && /<p>chat<\/p>/.test(p.elOf('#pg-body [data-slot="approvals.chat"]').innerHTML));
+    await event(p);
+    const n = p.json("__n");
+    check("parts: an event refreshes the top part and the body part once each", n.f === 1 && n.c === 1, JSON.stringify(n));
+  }
+  // F9: the stream state, a surface's error and the facts each surface asks for again
+  {
+    const es = { now: null };
+    const p = await http("#/workers", null, { after: (s, box) => { if (s.attrs.id === "shell") box.EventSource = function () { this.readyState = 1; this.close = () => {}; es.now = this; }; } });
+    es.now.onerror();
+    check("badge: Workers says reconnecting when its stream drops", /^Workers: live, reconnecting/.test(badge(p)), badge(p));
+    p.go("#/themes"); await p.flush();
+    check("badge: a surface that needs no stream stays live without it", /^Themes: live(, banners off)?$/.test(badge(p)), badge(p));
+    p.go("#/stats"); await p.flush();
+    check("tag: a mock view after a live one shows the mockup tag again", p.elOf("#mocktag").hidden === false);
+  }
+  {
+    const p = await http("#/themes", null, { after: (s, box) => { if (s.attrs.id === "shell") { const f0 = box.fetch; box.fetch = (u, i) => (u === "/api/themes" ? Promise.reject(new Error("HTTP 503")) : f0(u, i)); } } });
+    check("badge: a surface's error reaches the badge (Themes cannot reach the daemon)", /^Themes: live, cannot reach the daemon/.test(badge(p)), badge(p));
+  }
+  {
+    const p = await http("#/ticket/c0001");
+    const n0 = p.registry.fetches.filter(x => x.url === "/api/units").length;
+    await event(p);
+    check("detail: an event asks for the units index again", p.registry.fetches.filter(x => x.url === "/api/units").length > n0);
+  }
+  {
+    const f = facts(), p = await http("#/workers", f);
+    f["/api/state"] = { seq: 2, now: 1000, workers: [{ id: "claude-9", cli: "claude", state: "working", mode: "session", started: 1, heard: 2, can: [], holds: null }], claims: [] };
+    await event(p);
+    check("workers: an event redraws the workers from the new state", p.elOf("#pg-body").innerHTML.includes("claude-9"));
+  }
+  // F11 (c): Coverage in a box with no registry lists the registered ids
+  {
+    const { box } = sandbox("http:");
+    const pg = {};
+    box.$ = s => (pg[s] = pg[s] || { innerHTML: "", scrollTop: 0 });
+    box.st.view = "coverage"; box.st.route = { view: "coverage" };
+    box.renderView();
+    const b = (pg["#pg-body"] || {}).innerHTML || "";
+    check("coverage: with no registry it lists the registered ids", /data-surface="workers"/.test(b) && /data-surface="coverage"/.test(b) && /8 of 8 surfaces are live/.test(b), b.slice(0, 300));
+  }
+
+  /* ---- the shell (from file://): keys, the dialog, the overlay, the menu, the clock, toasts */
+  // F10: an empty hash is Approvals
+  check("shell: an empty hash from file:// opens Approvals", file("").json("st.view") === "approvals");
+  // F10 + F4: Escape closes the dialog, then the overlay, then the menu; Tab stays inside the dialog and the popover
+  {
+    const p = file("#/approvals");
+    p.click('[data-mock-of="approvals.actions"] [data-act="sendback"]');
+    check("dialog: the send-back dialog opens", p.elOf("#modal").hidden === false);
+    /* the grid of #modal centres its one child, the dialog's mark: the mark takes the dialog's width (640 px, a wide one 900) and the
+       dialog fills it, so the dialog is centred and the outline is its own (a layout the small DOM cannot measure: its rules are read) */
+    const dlg = p.elOf("#modal").firstElementChild, css = page.replace(/\s+/g, "");
+    check("dialog: one mark holds the dialog, sized as the dialog so the grid centres it", !!dlg && dlg.getAttribute("data-mock-of") === "approvals.actions" && dlg.querySelectorAll(".modal.wide").length === 1 &&
+      css.includes("#modal>.mock-mark{width:min(640px,100%)}") && css.includes("#modal>.mock-mark:has(>.modal.wide){width:min(900px,100%)}") && css.includes("#modal>.mock-mark>.modal{width:100%}"), dlg ? dlg.outerHTML.slice(0, 160) : "none");
+    /* a browser's Tab stops: of a radio group only its checked radio (final review 002, F3) */
+    const fs1 = p.all("#modal button, #modal input, #modal select, #modal textarea").filter(e => !e.disabled && !(e.type === "radio" && !e.checked));
+    check("dialog: it opens with focus in the message box, as today", p.doc.activeElement.id === "sb-msg", p.doc.activeElement.outerHTML.slice(0, 120));
+    check("dialog: its first Tab stop is the checked stage, not the first radio", fs1[0].getAttribute("data-k") === "sbs-design" && fs1[0].checked, fs1[0].outerHTML.slice(0, 120));
+    fs1[fs1.length - 1].focus();
+    const e1 = p.press("Tab");
+    check("dialog: Tab from its last control wraps to its first", e1.defaultPrevented && p.doc.activeElement === fs1[0], p.doc.activeElement.outerHTML.slice(0, 120));
+    const e2 = p.press("Tab", { shiftKey: true });
+    check("dialog: Shift+Tab from its first control wraps to its last", e2.defaultPrevented && p.doc.activeElement === fs1[fs1.length - 1]);
+    p.press("Escape");
+    check("keys: Escape closes the dialog", p.elOf("#modal").hidden === true);
+    check("dialog: closing gives focus back to the control that opened it", p.doc.activeElement.getAttribute("data-k") === "sendback", p.doc.activeElement.outerHTML.slice(0, 120));
+  }
+  // final review 002, F2: the layer on top takes Tab and Escape, and each gives focus back to what opened it
+  {
+    const p = file("#/approvals");
+    p.click('[data-mock-of="approvals.actions"] [data-act="sendback"]');
+    p.click('#modal [data-act="sb-talk"]');
+    const pop = p.elOf("#pop");
+    check("layers: Talk from the dialog opens over it", pop.hidden === false && p.elOf("#modal").hidden === false);
+    check("talk: it opens with focus on Copy, as today", p.doc.activeElement.getAttribute("data-k") === "pop-copy", p.doc.activeElement.outerHTML.slice(0, 120));
+    p.click('#pop [data-k="pop-copy"]');
+    check("talk: Copy says Copied, as today", /Copied/.test(p.elOf('#pop [data-k="pop-copy"]').textContent), p.elOf('#pop [data-k="pop-copy"]').textContent);
+    const fs = p.all("#pop button, #pop select").filter(e => !e.disabled);
+    fs[fs.length - 1].focus();
+    const e = p.press("Tab");
+    check("layers: Tab from the popover's last control stays in the popover, over the dialog", e.defaultPrevented && p.doc.activeElement === fs[0], p.doc.activeElement.outerHTML.slice(0, 120));
+    p.press("Escape");
+    check("layers: the first Escape closes the popover, not the dialog behind it", pop.hidden === true && p.elOf("#modal").hidden === false);
+    check("layers: focus goes back to the dialog's Talk control", p.doc.activeElement.getAttribute("data-k") === "sb-talk", p.doc.activeElement.outerHTML.slice(0, 120));
+    p.press("Escape");
+    check("layers: the second Escape closes the dialog, focus back on Send back", p.elOf("#modal").hidden === true && p.doc.activeElement.getAttribute("data-k") === "sendback", p.doc.activeElement.outerHTML.slice(0, 120));
+  }
+  {
+    /* the dialog closed under the popover (by its "Not yet", with the mouse): the popover's opener went with it, so focus goes to the
+       dialog's own opener */
+    const p = file("#/approvals");
+    p.click('[data-mock-of="approvals.actions"] [data-act="sendback"]');
+    p.click('#modal [data-act="sb-talk"]');
+    p.click('#modal [data-act="close"]');
+    check("layers: the dialog's Not yet closes it under the popover", p.elOf("#modal").hidden === true && p.elOf("#pop").hidden === false);
+    p.elOf('#pop [data-k="pop-copy"]').focus();
+    p.press("Escape");
+    check("layers: then Escape closes the popover and focus goes to the dialog's opener", p.elOf("#pop").hidden === true && p.doc.activeElement.getAttribute("data-k") === "sendback", p.doc.activeElement.outerHTML.slice(0, 120));
+  }
+  {
+    const p = file("#/tickets");
+    const opener = p.all('[data-act="talk"]')[0], ok = opener.getAttribute("data-k");
+    p.click(opener); p.click('#pop [data-act="term-open"]');
+    check("layers: Open in terminal opens the terminal in the popover's place", p.elOf("#term").hidden === false && p.elOf("#pop").hidden === true && !!p.elOf('#term [data-mock-of="terminal"]').localName);
+    p.press("Escape");
+    check("layers: Escape on the terminal gives focus back to the Talk control", p.elOf("#term").hidden === true && p.doc.activeElement.getAttribute("data-k") === ok, p.doc.activeElement.outerHTML.slice(0, 120));
+  }
+  {
+    const p = file("#/workers");
+    p.go("#/worker/claude-66554@M5-Max"); p.runTimers(0);
+    check("worker: the panel opens with focus on its close button, as today", p.doc.activeElement.getAttribute("data-k") === "wclose", p.doc.activeElement.outerHTML.slice(0, 120));
+    p.press("Escape"); p.runTimers(0);
+    /* today it went to the worker's row; the Workers view here is f0437's and has none, so to its heading, today's fallback */
+    check("worker: Escape puts focus on the page's heading (no worker row here: today's fallback)", p.box.location.hash === "#/workers" && p.doc.activeElement === p.elOf("#pg-h h1"), p.doc.activeElement.outerHTML.slice(0, 120));
+  }
+  // final review 002, F3: the popover is placed again on resize and on scroll, goes above a control at the bottom edge, and a route
+  // change closes it without moving focus
+  {
+    const p = file("#/tickets");
+    const opener = p.all('[data-act="talk"]')[0], pop = p.elOf("#pop");
+    p.click(opener);
+    const at = (l, t) => { opener.getBoundingClientRect = () => ({ left: l, top: t, right: l + 100, bottom: t + 20, width: 100, height: 20, x: l, y: t }); };
+    at(300, 100); p.resize({});
+    check("talk: a resize places the popover again", pop.style.left === "300px" && pop.style.top === "128px", JSON.stringify(pop.style));
+    at(500, 200); p.fire("scroll", p.doc.body);
+    check("talk: a scroll places the popover again", pop.style.left === "500px" && pop.style.top === "228px", JSON.stringify(pop.style));
+    at(500, 700); p.resize({});
+    check("talk: a control at the bottom edge gets the popover above it", pop.style.top === "432px", JSON.stringify(pop.style));
+    const n = p.registry.focuses.length;
+    p.go("#/stats"); p.runTimers(0);
+    check("talk: a route change closes it and moves no focus to its opener", pop.hidden === true && !p.registry.focuses.slice(n).some(x => /talk-/.test(x)), p.registry.focuses.slice(n).join(" "));
+  }
+  {
+    const p = file("#/tickets");
+    const opener = p.all('[data-act="talk"]')[0], ok = opener.getAttribute("data-k");
+    p.click(opener);
+    const pop = p.elOf("#pop");
+    check("talk: the popover opens", pop.hidden === false && !!pop.querySelector('[data-mock-of="talk"]'));
+    // F3: placed beside its opener and inside the window, as today (the harness's opener box is 0,0 to 100,20 in 1280 by 800; the
+    // popover's own size is not measured there, so today's fallback 440 by 260 applies)
+    check("talk: the popover is placed below its opener, inside the window", pop.style.left === "12px" && pop.style.top === "28px", JSON.stringify(pop.style));
+    const fs2 = p.all("#pop button, #pop select").filter(e => !e.disabled);
+    fs2[fs2.length - 1].focus();
+    const e3 = p.press("Tab");
+    check("talk: Tab from its last control wraps to its first", e3.defaultPrevented && p.doc.activeElement === fs2[0], p.doc.activeElement.outerHTML.slice(0, 120));
+    p.press("Escape");
+    check("keys: Escape closes the overlay", pop.hidden === true);
+    check("talk: closing gives focus back to the Talk control that opened it", p.doc.activeElement.getAttribute("data-k") === ok, p.doc.activeElement.outerHTML.slice(0, 120));
+    p.run('openOverlay("talk", { ref: "ticket:f0421" })');
+    check("talk: opened with no control (from a dialog) it sits centred near the top", pop.style.left === "420px" && pop.style.top === "80px", JSON.stringify(pop.style));
+    p.run("closeOverlay()");
+  }
+  {
+    const p = file("#/stats");
+    p.click('[data-act="menu"]');
+    check("menu: it opens with focus on its first button", !!p.elOf(".ctl-menu").localName && p.elOf(".ctl-menu button") === p.doc.activeElement, p.doc.activeElement.outerHTML.slice(0, 120));
+    p.press("Escape");
+    check("keys: Escape closes the menu and gives focus back to its button", p.all(".ctl-menu").length === 0 && p.doc.activeElement.getAttribute("data-k") === "menu", p.doc.activeElement.outerHTML.slice(0, 120));
+    // F10: one clock, and the menu's Reset sets it back to running at speed 1
+    p.click('[data-act="sim-toggle"]'); p.click('[data-act="sim-speed"][data-v="4"]');
+    const was = p.json("clk");
+    p.click('[data-act="menu"]'); p.click('[data-act="ctl-reset"]');
+    const now = p.json("clk");
+    check("menu: Reset sets the clock back to running at speed 1", was.paused === true && was.speed === 4 && now.paused === false && now.speed === 1, JSON.stringify([was, now]));
+    // F5: with no top part, a spacer keeps the worker pill, theme and menu at the right
+    check("top: a view with no top part has the spacer", p.all("#top > .top-sp").length === 1 && p.all("#top > [data-slot]").length === 0);
+    check("top: a view with a top part has its slot and no spacer", file("#/approvals").all("#top > .top-sp").length === 0);
+  }
+  {
+    const p = file("#/worker/claude-66554@M5-Max");
+    check("worker: the panel is open", !!p.elOf('[data-mock-of="worker"]').localName);
+    p.press("Escape"); p.runTimers(0);
+    check("keys: Escape closes the worker panel (its mark's Escape act)", p.box.location.hash === "#/workers", p.box.location.hash);
+  }
+  {
+    const p = file("#/approvals");
+    const box = p.elOf("#chat-in"), his = () => p.elOf('[data-mock-of="approvals.chat"]').textContent.split("hi").length;
+    p.click(box); p.type("hi");
+    const n0 = his();
+    p.press("Enter", { shiftKey: true });
+    check("keys: Shift+Enter in the chat does not send", p.elOf("#chat-in").value === "hi");
+    p.press("Enter", { isComposing: true });
+    check("keys: Enter while composing does not send", p.elOf("#chat-in").value === "hi");
+    p.press("Enter");
+    check("keys: Enter sends (the box is emptied and the text joins the thread)", p.elOf("#chat-in").value === "" && his() > n0);
+  }
+  {
+    const p = file("#/stats");
+    p.run('toast("<img src=x onerror=1>"); toast("<b>x</b>", "talk")');
+    const t = p.elOf("#toasts").innerHTML;
+    check("toast: its text is escaped, the shell's and a mark's", !/<img|<b>/.test(t) && t.includes("&lt;img"), t.slice(0, 300));
+  }
+  // F11 (b): focus goes back by data-k whatever the key holds
+  {
+    const p = file("#/stats");
+    p.run('try { document.getElementById("pg-h").innerHTML = "<button data-k=\\"q&quot;k\\">q</button>"; document.querySelector("#pg-h button").focus(); withFocus(() => { document.getElementById("pg-h").innerHTML = "<button data-k=\\"q&quot;k\\">q</button>"; }); } catch (e) { console.error("withFocus: " + e.message); }');
+    check("withFocus: a data-k holding a quote gets its focus back", p.doc.activeElement.getAttribute("data-k") === 'q"k' && !p.registry.errors.length, p.doc.activeElement.outerHTML + " " + errs(p));
+  }
+  await toolCases(H);
+}
+/* f0578 (final review 001, F8 and F11): the gate tool's own rules, each held by a case that breaks the page the way the review did and
+   one that leaves it whole. They call the tool's exported rules on the page in memory (no copy of the app is written), so they are fast. */
+async function toolCases(H) {
+  const T = require("./app-surfaces.node.js");
+  const cp = require("child_process");
+  /* the repository whose tracker holds the owners: the second argument, else ZN_REPO_ROOT, else the nearest folder above the app (then
+     above the working folder) that has a .trackers folder, so a copy of the app elsewhere is checked against the right tracker */
+  const up = from => { for (let d = path.resolve(from); ; d = path.dirname(d)) { if (fs.existsSync(path.join(d, ".trackers"))) return d; if (path.dirname(d) === d) return null; } };
+  const root = process.argv[3] || process.env.ZN_REPO_ROOT || up(dir) || up(process.cwd()) || path.resolve(dir, "..", "..");
+  const kitText = /<script id="kit">([\s\S]*?)<\/script>/.exec(page)[1];
+  const lines = a => a.join("\n");
+  // (6) a third argument that is not a part is a usage error, never an "ok" that ran nothing
+  const u = cp.spawnSync(process.execPath, [path.join(__dirname, "app-surfaces.node.js"), dir, root, "typo"], { encoding: "utf8", timeout: 30000 });
+  check("tool: an unknown part is a usage error", u.status === 2 && !/^ok$/m.test(u.stdout), u.status + " " + u.stdout + u.stderr);
+  // (2) and (3): the scripts as a browser runs them, and nothing else loaded or wired in the markup
+  const stats = /<script data-mock="stats">[\s\S]*?<\/script>/.exec(page)[0];
+  check("tool: the page's scripts break no script rule", T.scriptFails(page).length === 0, lines(T.scriptFails(page)));
+  const commented = page.replace(stats, "<!-- " + stats + " -->");
+  check("tool: a block inside an HTML comment never runs, and is not counted", /^FAIL script \d+: the data-mock="stats" block never runs in a browser \(it is inside an HTML comment\)/m.test(lines(T.scriptFails(commented))) &&
+    T.browserScripts(commented).filter(x => x.s.attrs["data-mock"] === "stats").every(x => !x.runs), lines(T.scriptFails(commented)));
+  check("tool: a block of type text/plain never runs", /^FAIL script \d+: the data-mock="stats" block never runs in a browser \(its type is "text\/plain"\)/m.test(lines(T.scriptFails(page.replace('<script data-mock="stats">', '<script type="text/plain" data-mock="stats">')))));
+  check("tool: a block given twice fails", /^FAIL script \d+: a second data-mock="stats" block/m.test(lines(T.scriptFails(page.replace(stats, stats + "\n" + stats)))));
+  check("tool: an external script other than live.js fails", /^FAIL script src https:\/\/cdn\.example\/x\.js:/m.test(lines(T.scriptFails(page.replace('<script src="live.js">', '<script src="https://cdn.example/x.js"></script>\n<script src="live.js">')))));
+  check("tool: an inline handler in the markup fails", /^FAIL script onclick:/m.test(lines(T.scriptFails(page.replace('id="mocktag"', 'id="mocktag" onclick="x()"')))));
+  // (5) every row is complete and an owner is a ticket id (a tracker folder's name is not)
+  const f = H.loadPage({ dir, protocol: "file:" }), reg = f.json("SURFACES"), blockIds = f.json("MOCK.ids()");
+  check("tool: the registry's rows pass", T.registryFails(reg, root).length === 0, lines(T.registryFails(reg, root)));
+  const row = Object.assign({}, reg.find(r => r.id === "stats"));
+  for (const o of ["done", "active", "../issues"]) check("tool: owner " + o + " is not a ticket", /^FAIL owner stats \(.* is not a ticket id\)/m.test(lines(T.registryFails([Object.assign({}, row, { owner: o })], root))));
+  check("tool: a row with only id and route fails", /^FAIL registry ghost: no title, no where, no owner/m.test(lines(T.registryFails([{ id: "ghost", route: "#/ghost" }], root))), lines(T.registryFails([{ id: "ghost", route: "#/ghost" }], root)));
+  // (1) a block run alone reaches neither the page, the clock nor a random source in its acts and hear, guarded by typeof or not
+  const ctx = () => Object.freeze({ route: Object.freeze({ view: "stats", kind: null, id: null, x: null }), now: 0, owner: null, paused: false, speed: 1, narrow: Object.freeze({ chat: false, queue: false }) });
+  const mk = body => 'MOCK.block("zz", () => { ' + body + " });";
+  const actRun = body => { const B = T.alone(kitText, mk(body), "zz"), tells = []; const out = T.actFails(B, "zz", B.render(ctx()), ctx, tells); return { out: lines(out), hear: lines(T.hearFails(B, "zz", tells, ctx)) }; };
+  check("tool: an act that writes to the page fails isolated", /^FAIL isolated zz: its act go it reached document/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act(n) { if (n === 'go') document.title = 'x'; } };").out));
+  check("tool: an act behind a typeof guard fails isolated", /^FAIL isolated zz: its act go it reached window/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { if (typeof window !== 'undefined') window.x = 1; } };").out));
+  check("tool: an act that asks the clock fails isolated", /^FAIL isolated zz: its act go it asked the clock/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { return { toast: String(Date.now()) }; } };").out));
+  check("tool: a hear that asks a random source fails isolated", /^FAIL isolated zz: its hear ping it asked a random source/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { return { tell: [{ name: 'ping', data: {} }] }; }, hear() { return Math.random() > 0.5; } };").hear));
+  check("tool: a submit and an Enter act are called too", /its act send it reached document/.test(actRun("return { render: () => '<textarea data-enter=\"send\"></textarea>', act(n) { if (n === 'send') document.x = 1; } };").out) &&
+    /its act submit it reached document/.test(actRun("return { render: () => '<form data-form=\"f\"></form>', act(n) { if (n === 'submit') document.x = 1; } };").out));
+  check("tool: an act that reads the shell's state (a name not its own) fails isolated", /^FAIL isolated zz: its act go names st, which is not its own/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { return { toast: st.view }; } };").out), actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { return { toast: st.view }; } };").out);
+  check("tool: a hear that reads a name not its own fails isolated", /^FAIL isolated zz: its hear ping names shellOnly/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { return { tell: [{ name: 'ping', data: {} }] }; }, hear() { return shellOnly(); } };").hear));
+  check("tool: an act that throws on its made-up data is left to the block", actRun("return { render: () => '<button data-act=\"go\">x</button>', act(n, d) { return { toast: d.missing.length }; } };").out === "");
+  let guarded = "";
+  try { T.alone(kitText, mk("return { render: () => (typeof document !== 'undefined' ? document.title : '') + '<p>x</p>' };"), "zz").render(ctx()); } catch (e) { guarded = e.message; }
+  check("tool: a render behind a typeof guard reaches the trap", guarded === "it reached document", guarded);
+  {
+    const B = T.alone(kitText, stats.replace(/^<script[^>]*>|<\/script>$/g, ""), "stats"), tells = [];
+    check("tool: the page's stats block runs alone through its acts", T.actFails(B, "stats", B.render(ctx()), ctx, tells).length === 0);
+  }
+  // (4) the shell draws nothing made up around the view: #pg-h and the top bar hold only its chrome, the title or marks
+  {
+    const st = reg.find(r => r.id === "stats");
+    const ok = H.loadPage({ dir, protocol: "file:", hash: "#/stats", live: true });
+    check("tool: the shell's chrome passes from file://", T.chromeFails(ok, reg, blockIds, st).length === 0, lines(T.chromeFails(ok, reg, blockIds, st)));
+    const ph = H.loadPage({ dir, protocol: "file:", hash: "#/stats", live: true });
+    ph.run('document.getElementById("pg-h").innerHTML = "<p>3 tickets waiting</p>"');
+    check("tool: made-up text in #pg-h fails unmarked", /^FAIL unmarked stats: .*#pg-h/m.test(lines(T.chromeFails(ph, reg, blockIds, st))));
+    const tp = H.loadPage({ dir, protocol: "file:", hash: "#/stats", live: true });
+    tp.run('document.getElementById("top").insertAdjacentHTML("beforeend", "<span>12 waiting</span>")');
+    check("tool: made-up content in the top bar fails unmarked", /^FAIL unmarked stats: from file:\/\/ the top bar holds <span>/m.test(lines(T.chromeFails(tp, reg, blockIds, st))));
+  }
+  // live.js registers at install only, and a live view keeps its parts' slots after a click on each of its controls
+  {
+    const facts = T.stubFacts(reg);
+    const p = H.loadPage({ dir, protocol: "http:", hash: "#/themes", live: true, facts }); await p.flush();
+    const registered = p.json("Array.from(LiveApp.result.surfaces)");
+    p.run('addEventListener("hashchange", () => LiveApp.result.register("board", { paint() {} }))');
+    check("tool: a surface registered after a route change fails register-late", /^FAIL register-late board:/m.test(lines(await T.lateFails(p, reg, registered))));
+    const q = H.loadPage({ dir, protocol: "http:", hash: "#/themes", live: true, facts }); await q.flush();
+    check("tool: live.js registers nothing late", (await T.lateFails(q, reg, registered)).length === 0);
+    const parts = ["approvals.actions", "approvals.chat"];
+    const a = H.loadPage({ dir, protocol: "http:", hash: "#/approvals", live: true, facts: T.waitingFacts(facts) }); await a.flush();
+    check("tool: live Approvals keeps its parts' slots after each click", (await T.slotFails(a, "approvals", parts, registered)).length === 0, lines(await T.slotFails(a, "approvals", parts, registered)));
+    const b = H.loadPage({ dir, protocol: "http:", hash: "#/approvals", live: true, facts: T.waitingFacts(facts) }); await b.flush();
+    b.run('document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-ap]")) document.getElementById("pg-body").innerHTML = "<div class=\\"ap-root\\">x</div>"; })');
+    check("tool: a click that drops the parts' slots fails slots", /^FAIL slots approvals: after a click on its control ap-(next|prev)/m.test(lines(await T.slotFails(b, "approvals", parts, registered))));
+  }
+  // F11 (a): the worker pill names the owner the registry gives the workers surface
+  {
+    const wrow = /(\{ id: "workers", [^}]*owner: )"f\d+"/;
+    const p = H.loadPage({ dir, page: page.replace(wrow, '$1"f0999"'), protocol: "file:", hash: "#/stats" });
+    check("pill: from file:// it names the registry's owner of workers", wrow.test(page) && p.elOf("#top .live .lbl").textContent === "Workers: f0999 not live yet", p.elOf("#top .live .lbl").textContent);
+  }
+  // F11 (e): the gate stage fails when any of its five runs fails, not only the first or the last
+  {
+    const gate = path.join(dir, "..", "check.sh");
+    if (fs.existsSync(gate)) {
+      const t = fs.readFileSync(gate, "utf8"), body = (/\napp_page\(\) \{\n([\s\S]*?)\n\}\n/.exec(t) || [])[1] || "";
+      const runs = body.split("\n").filter(l => /^\s*node /.test(l));
+      check("gate: the app page stage runs five checks and each run's failure fails it", runs.length === 5 && runs.every(l => /\|\| rc=1\s*$/.test(l)), runs.join("\n"));
+    }
+  }
 }
 
 if (typeof setImmediate !== "function") {

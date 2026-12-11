@@ -2,6 +2,7 @@
 .gitignore
 z-nile/README.html
 z-nile/app/index.html
+z-nile/app/live.js
 z-nile/check.sh
 z-nile/engine/audit.luau
 z-nile/engine/board.luau
@@ -71,5 +72,8 @@ z-nile/tests/lib/t.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
+z-nile/tests/tooling/app-live.node.js
+z-nile/tests/tooling/app-page-harness.js
+z-nile/tests/tooling/app-surfaces.node.js
 z-nile/tests/vacuous-exempt.txt
 z-nile/vacuous-exempt.luau
