@@ -142,7 +142,7 @@ func run(args []string, d deps) int {
 		return 0
 	}
 	var tracker *host.Tracker
-	if (ok || (len(args) > 0 && (args[0] == "gate-queue" || args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args)))) && wantsFrontDoor(args) {
+	if (ok || (len(args) > 0 && (args[0] == "gate-queue" || args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args) || isWaveB2Cmd(args)))) && wantsFrontDoor(args) {
 		var err error
 		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
@@ -242,6 +242,11 @@ func run(args []string, d deps) int {
 	}
 	if tracker == nil && len(args) > 0 && isWaveBCmd(args) {
 		if code, handled := dispatchWaveB(args, d, nil, ""); handled {
+			return code
+		}
+	}
+	if tracker == nil && len(args) > 0 && isWaveB2Cmd(args) {
+		if code, handled := dispatchWaveB2(args, d); handled {
 			return code
 		}
 	}

@@ -90,3 +90,18 @@ func TestSkillsFrontmatterValidation(t *testing.T) {
 		t.Fatalf("unexpected plan result: list=%v probs=%v", list, probs)
 	}
 }
+
+func TestRenameBlockLoads(t *testing.T) {
+	if len(RenamedSkills) != 11 {
+		t.Fatalf("rename map has %d entries", len(RenamedSkills))
+	}
+	for old, next := range RenamedSkills {
+		if old == "" || next == "" || strings.Contains(next, "/") {
+			t.Fatalf("bad rename entry %q -> %q", old, next)
+		}
+	}
+	mark := MoveMark()
+	if !strings.HasSuffix(mark, "SKILL.md") || !strings.Contains(mark, "/") {
+		t.Fatalf("move mark %q", mark)
+	}
+}

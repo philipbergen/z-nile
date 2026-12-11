@@ -1,0 +1,140 @@
+// Package record implements the native Go handler for `./zn record`.
+package record
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
+)
+
+func optStr(opts map[string][]string, name string) string {
+	if vals := opts[name]; len(vals) > 0 && vals[0] != "" {
+		return vals[0]
+	}
+	return ""
+}
+
+func optFloat(opts map[string][]string, name string) *float64 {
+	raw := optStr(opts, name)
+	if raw == "" {
+		return nil
+	}
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil {
+		return nil
+	}
+	return &v
+}
+
+func optInt64(opts map[string][]string, name string) *int64 {
+	raw := optStr(opts, name)
+	if raw == "" {
+		return nil
+	}
+	if v, err := strconv.ParseInt(raw, 10, 64); err == nil {
+		return &v
+	}
+	if f, err := strconv.ParseFloat(raw, 64); err == nil {
+		v := int64(math.Floor(f))
+		return &v
+	}
+	return nil
+}
+
+// Run executes `./zn record` and returns its CLI exit code.
+func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	e := env.Normalized()
+	if err := run(ctx, e, args); err != nil {
+		return stateutil.WriteErr(e.Stderr, "record", err)
+	}
+	return 0
+}
+
+func run(ctx context.Context, e guardutil.Env, args []string) error {
+	_, opts := cli.ParseFlags(args, nil)
+	root := cli.EnvLookup(e.Environ, "ZN_TOP")
+	if root == "" {
+		root = e.RepoRoot
+	}
+	phase := optStr(opts, "--phase")
+	if phase == "" {
+		phase = "test"
+	}
+	wall := optFloat(opts, "--wall")
+	cpu := optFloat(opts, "--cpu")
+	report := optStr(opts, "--report")
+	if report != "" {
+		reportPath := report
+		if !filepath.IsAbs(reportPath) {
+			reportPath = filepath.Join(e.RepoRoot, filepath.FromSlash(reportPath))
+		}
+		if guardutil.IsFile(reportPath) {
+			if raw, err := os.ReadFile(reportPath); err == nil {
+				w, c := spendutil.ParseReport(string(raw))
+				if wall == nil {
+					wall = w
+				}
+				if cpu == nil {
+					cpu = c
+				}
+			}
+		}
+	}
+	missing := make([]string, 0)
+	for _, name := range opts["--unmeasured"] {
+		if name != "" {
+			missing = append(missing, name)
+		}
+	}
+	if report != "" && wall == nil {
+		missing = append(missing, "wall")
+	}
+	if report != "" && cpu == nil {
+		missing = append(missing, "cpu")
+	}
+	testSec := optFloat(opts, "--test")
+	if phase == "test" && testSec == nil {
+		testSec = wall
+	}
+	branch, head := spendutil.BranchOf(ctx, root, e.Environ)
+	kind := "row"
+	if phase == "test" {
+		kind = "test"
+	} else if phase == "other" {
+		kind = "run"
+	}
+	subject := optStr(opts, "--subject")
+	if subject == "" {
+		subject = "measured"
+	}
+	line := spendutil.BufferLine{
+		MS:         0,
+		Kind:       kind,
+		Phase:      phase,
+		Subject:    subject,
+		Wall:       wall,
+		CPU:        cpu,
+		AI:         optFloat(opts, "--ai"),
+		Test:       testSec,
+		Tokens:     optInt64(opts, "--tokens"),
+		Model:      optStr(opts, "--model"),
+		Unmeasured: strings.Join(missing, ","),
+		ID:         optStr(opts, "--id"),
+		Branch:     branch,
+		Head:       head,
+	}
+	if err := spendutil.AppendBufferLine(root, line); err != nil {
+		return stateutil.CLIFail("record: could not append the measurement")
+	}
+	fmt.Fprintln(e.Stdout, filepath.ToSlash(spendutil.BufferFile(root)))
+	return nil
+}

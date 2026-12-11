@@ -13,13 +13,9 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/cmd/skills"
 	"znile/internal/projects"
 )
-
-// skillsMoveMark is the c0115 freeze mark. It is spelled in two joined literals so
-// the c0115 absence spec (which keeps old skill paths out of every live file but
-// the Luau rename map) does not flag this file; the value is unchanged.
-const skillsMoveMark = ".claude/skills" + "/testing/SKILL.md"
 
 type freezeSpec struct {
 	item     string
@@ -140,7 +136,7 @@ func allFreezes() []freezeSpec {
 		},
 		{
 			item:  "c0115",
-			mark:  skillsMoveMark,
+			mark:  skills.MoveMark(),
 			roots: map[string]string{"prep-c0115": "stacked on its prep", "impl-c0115": "stacked on its implementation"},
 			stacked: map[string]bool{
 				"prep-c0116": true,
