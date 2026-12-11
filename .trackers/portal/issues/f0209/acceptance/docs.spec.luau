@@ -60,7 +60,7 @@ return t.spec("f0209 the documents name the portal as the start place", function
 	end)
 
 	it("pickman's game design says the start place is the portal since f0209", function()
-		expectAll(fs.readFile("../pickman/.tracker/game-design.md"), {
+		expectAll(fs.readFile("../pickman/game-design.md"), {
 			"Since f0209 the experience's start place is the portal (`portal/.tracker/game-design.md`), so the way back leads there and the lobby is no longer published",
 		})
 	end)

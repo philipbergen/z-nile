@@ -9,7 +9,7 @@ local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
 
 local function bullet(): string
-	local text = fs.readFile(".tracker/game-design.md")
+	local text = fs.readFile("game-design.md")
 	return string.match(text, "\n(%- %*%*Power pellet beacons%*%* %(f0235%)[^\n]*)") or ""
 end
 
@@ -19,7 +19,7 @@ return t.spec("f0235 the game design records the beacons", function(it)
 		t.expect(row ~= "").toBe(true)
 		t.expect(string.find(row, "**(prep)**", 1, true) ~= nil).toBe(true)
 		t.expect(string.find(row, "veto", 1, true) ~= nil).toBe(true)
-		local text = fs.readFile(".tracker/game-design.md")
+		local text = fs.readFile("game-design.md")
 		local n = 0
 		for _ in string.gmatch(text, "%*%*Power pellet beacons%*%* %(f0235%)") do
 			n += 1
@@ -28,7 +28,7 @@ return t.spec("f0235 the game design records the beacons", function(it)
 	end)
 
 	it("comes after the glows (f0102)", function()
-		local text = fs.readFile(".tracker/game-design.md")
+		local text = fs.readFile("game-design.md")
 		local glows = string.find(text, "- **Glows** (f0102)", 1, true)
 		local beacons = string.find(text, "- **Power pellet beacons** (f0235)", 1, true)
 		t.expect(glows ~= nil and beacons ~= nil and (beacons :: number) > (glows :: number)).toBe(true)
@@ -58,7 +58,7 @@ return t.spec("f0235 the game design records the beacons", function(it)
 	end)
 
 	it("architecture.md's View row names the beacons", function()
-		local text = fs.readFile(".tracker/architecture.md")
+		local text = fs.readFile("architecture.md")
 		local row = string.match(text, "\n(| View |[^\n]*)") or ""
 		t.expect(row ~= "").toBe(true)
 		t.expect(string.find(row, "beacon", 1, true) ~= nil).toBe(true)

@@ -1,5 +1,5 @@
 --!strict
--- f0214 acceptance: crumbs (snake/.tracker/game-design.md, "Food"): when a snake dies in a shared arena, every
+-- f0214 acceptance: crumbs (snake/game-design.md, "Food"): when a snake dies in a shared arena, every
 -- other segment of its body becomes a crumb (+1 length, 5 points flat); crumbs stay disjoint from other food,
 -- clear under respawned bodies, and reset on map start.
 local Maps = require("@logic/Maps")

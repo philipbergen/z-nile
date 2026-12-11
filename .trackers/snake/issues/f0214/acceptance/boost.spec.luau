@@ -1,5 +1,5 @@
 --!strict
--- f0214 acceptance: boost (snake/.tracker/game-design.md, "Movement"): double speed while held, sheds one tail
+-- f0214 acceptance: boost (snake/game-design.md, "Movement"): double speed while held, sheds one tail
 -- segment every 0.5 s (never below 4) into a crumb, validates inputs, handles half-step collisions, and is
 -- frame-rate independent.
 local Maps = require("@logic/Maps")
