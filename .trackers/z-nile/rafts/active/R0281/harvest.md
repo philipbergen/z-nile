@@ -1,0 +1,5 @@
+- final-review-001 F1 (erred zz-execute): one-off: a slow case set its own long sleep and outer bound to match an old constant; the sleep was not needed once the bound was a variable
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: a bound that kills a run's stubs once and then waits for the run never kills a retried login's stub; a kill pass must repeat until the run ends
+- final-review-001 F3 (erred z-design): one-off: the design's red case stub never prompted, so the prompted side of the rule had no test
+- final-review-001 F4 (erred z-design): one-off: the design sized the bound by go test's default ten minutes, not the gate's 300 s timeout
+- final-review-001 F5 (erred zz-execute): one-off: a failure message measured from the run's start was worded as time since the prompt
