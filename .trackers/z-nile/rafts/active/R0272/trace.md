@@ -1,6 +1,6 @@
 # Trace: R0272
 
-Commit: 1ad0f758303de4b9d9bd167f87f9d2d8aff3017c
+Commit: f6a6f6a0265b2725bf96ded6050fb20eda0f129d
 
 ## Claims
 
@@ -27,6 +27,7 @@ Commit: 1ad0f758303de4b9d9bd167f87f9d2d8aff3017c
 | z-nile/go/cmd/zn/wave_b2.go | c0552:P1, c0552:AC4, c0552:AC5 |
 | z-nile/go/cmd/zn/wave_b2_test.go | c0552:AC4 |
 | z-nile/go/internal/cmd/audit/rework.go | c0552:AC6 |
+| z-nile/go/internal/cmd/busy/busy.go | c0552:AC6 |
 | z-nile/go/internal/cmd/guardutil/batch.go | c0552:AC1, c0552:AC3 |
 | z-nile/go/internal/cmd/guardutil/provenance.go | c0552:AC1 |
 | z-nile/go/internal/cmd/guardutil/trail.go | c0552:AC1 |

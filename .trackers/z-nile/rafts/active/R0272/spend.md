@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | c0552 | chore |  | 9669 | 1031 | 0.0 | 11422 |
 
-**Total:** +9669 / -1031 lines, 0.0 agent-minutes, 11422 tokens over 270 records
-<!-- totals: added=9669 removed=1031 minutes=0.0 records=270 tokens=11422 -->
+**Total:** +9669 / -1031 lines, 0.0 agent-minutes, 11422 tokens over 300 records
+<!-- totals: added=9669 removed=1031 minutes=0.0 records=300 tokens=11422 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
