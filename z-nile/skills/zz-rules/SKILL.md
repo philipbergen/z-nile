@@ -230,7 +230,7 @@ Tracker state is shared the moment it changes, not when a PR merges, so parallel
 |---|---|---|
 | Tier 1 | Act autonomously | reversible execution mechanics, local naming, test layout, `depends_on` sequencing, chore splits, and review tactics (record mechanical choices in `guesses.md` via `./zn guess` without halting). |
 | Tier 2 | Record a guess (`./zn guess`) | product or design ambiguities in guess mode, waiting on `./zn approve` before landing. |
-| Tier 3 | Hard stop / Ask first | product or design ambiguities in interactive mode, scope cuts or shrinking captured outcomes, irreversible external actions, missing credentials, and edits to `.models.toml`, guards, or `main` protection. |
+| Tier 3 | Hard stop / Ask first | product or design ambiguities in interactive mode, scope cuts or shrinking captured outcomes, irreversible external actions, missing credentials, and edits to `.models.toml`, guards, `main` protection, or adding or removing `[gate] luau_specs` in `z-nile/settings.toml` (only the owner suspends or resumes z-nile's Luau specs). |
 
 ## Approval monitor on wait
 Whenever an interactive session stops waiting on a human to run `./zn approve <id>`, launch this bounded background poll loop before ending the turn so the host CLI wakes the session once all pending approvals pass:

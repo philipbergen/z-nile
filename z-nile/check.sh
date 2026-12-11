@@ -16,6 +16,8 @@
 # Each --project adds one (pickman/check.sh is `--project pickman`). A project's specs run from its home, which z-nile/roots gives
 # (`--projects`): z-nile/ for z-nile, pickman/ for pickman (the root belongs to no project).
 # Static stages run concurrently (z-nile/lib/par.sh); any failure fails the gate before the tests.
+# While origin/main's z-nile/settings.toml has [gate] luau_specs = "suspended" (c0581), z-nile's suite specs report SKIP
+# (the runner decides, tests/lib/suspend.luau); every stage before the specs, the Go ones included, runs and blocks (zz-test).
 set -euo pipefail
 # One measurement for the whole gate, appended to the checkout's cache. The inner run sees ZN_MEASURED and does
 # not measure again. A row that cannot be written does not fail the gate, and nothing under a tracked path is written.

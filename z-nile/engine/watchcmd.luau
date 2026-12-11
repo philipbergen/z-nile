@@ -14,6 +14,7 @@ local projects = require("./projects")
 local reap = require("./reap")
 local sh = require("../lib/sh")
 local stdio = require("@lune/stdio")
+local store = require("./store")
 local task = require("@lune/task")
 local trackerstate = require("./trackerstate")
 local watch = require("../lib/watch")
@@ -749,11 +750,12 @@ local function writeCounter(dir: string, nextText: string, migrating: boolean)
 	end
 end
 
-local function writeDefect(dir: string, spec: string, commit: string, sources: { string })
+-- Whether it wrote one: a watch-miss defect of this slug that already exists (done/ included) is not written again.
+local function writeDefect(dir: string, spec: string, commit: string, sources: { string }): boolean
 	local slug = slugFor(spec)
 	if defectExists(dir, slug) then
 		print(`watch-net: defect {slug} already exists`)
-		return
+		return false
 	end
 	local text, migrating = readCounter(dir)
 	local counters = ids.parse(text)
@@ -824,6 +826,7 @@ local function writeDefect(dir: string, spec: string, commit: string, sources: {
 	local nextText = ids.format({ issue = n + 1, raft = (counters :: ids.Counters).raft }, phrase)
 	writeCounter(dir, nextText, migrating)
 	print(`watch-net: captured {root}/issues/{id}/{id}.md ({slug})`)
+	return true
 end
 
 -- Whether a defect document at `path` is open: not moved to done/ or retired/, and not closed as won't do (c0278).
@@ -834,7 +837,8 @@ function watchcmd.isOpenDefect(path: string, text: string): boolean
 	return not closing.closedDoc(text)
 end
 
--- An open defect with this slug.
+-- An open defect with this slug: a document whose own frontmatter has `type: defect` and the slug (c0581 R19), and that
+-- isOpenDefect calls open. A document that only quotes the slug line in its body (a design, a review) is not one.
 local function openDefect(dir: string, slug: string): boolean
 	local ok, out = gitAt(dir, { "grep", "-l", "-F", `slug: {slug}`, "--", "*.md" })
 	if not ok or sh.trim(out) == "" then
@@ -843,16 +847,27 @@ local function openDefect(dir: string, slug: string): boolean
 	for _, path in linesOf(out) do
 		local file = `{dir}/{path}`
 		local text = if fs.isFile(file) then fs.readFile(file) else ""
-		if watchcmd.isOpenDefect(path, text) then
+		local front = store.frontOf(text)
+		if front.type == "defect" and front.slug == slug and watchcmd.isOpenDefect(path, text) then
 			return true
 		end
 	end
 	return false
 end
 
--- One defect for a red slow tier. A second failure while it is open writes nothing.
-local function writeSlowDefect(dir: string, specs: { string }, commit: string)
-	local slug = "slow-tier-red"
+-- One defect for a red run the net found: the slow tier's (slow-tier-red) or the fast suite's (suite-red, c0581 R19).
+-- The caller has checked that none is open; a second failure while it is open writes nothing.
+type RedDefect = {
+	slug: string,
+	title: string,
+	command: string,
+	problem: string,
+	nonGoals: string,
+	solution: string,
+	touched: string,
+}
+
+local function writeRedDefect(dir: string, red: RedDefect)
 	local text, migrating = readCounter(dir)
 	local counters = ids.parse(text)
 	if not counters then
@@ -865,13 +880,12 @@ local function writeSlowDefect(dir: string, specs: { string }, commit: string)
 	local folder = `{dir}/{root}/issues/{id}`
 	fs.writeDir(folder)
 	local today = os.date("%Y-%m-%d") :: string
-	local listed = if #specs > 0 then table.concat(specs, ", ") else "the run named no spec"
 	local doc = table.concat({
 		"---",
 		`id: {id}`,
 		"type: defect",
-		"title: Slow tier failed",
-		`slug: {slug}`,
+		`title: {red.title}`,
+		`slug: {red.slug}`,
 		"raft: ",
 		"depends_on: []",
 		"emergent: false",
@@ -880,35 +894,34 @@ local function writeSlowDefect(dir: string, specs: { string }, commit: string)
 		"status: backlog",
 		"---",
 		"",
-		`# {id}: Slow tier failed`,
+		`# {id}: {red.title}`,
 		"",
 		"## Problem",
-		`z-nile/check.sh --slow failed on {commit}. The failing specs: {listed}.`,
-		"The fast suite had already passed. This defect is the slow tier's owner.",
+		red.problem,
 		"",
 		"## Non-goals",
-		"Running the slow tier on the landing path.",
+		red.nonGoals,
 		"",
 		"## Solution",
-		"Each named spec is rewritten to the behaviour that replaced what it pinned, or deleted with a line saying what it pinned.",
+		red.solution,
 		"",
 		"## Design",
 		"No code change in this capture.",
 		"",
 		"### Touched modules",
-		"- `z-nile/tests/slow.tsv`",
+		`- \`{red.touched}\``,
 		"",
 		"## Acceptance criteria",
 		"",
 		"### Checked",
-		"AC1: z-nile/check.sh --slow passes.",
+		`AC1: {red.command} passes.`,
 		"",
 		"### Judged",
 		"",
 		"### Observed",
 		"",
 		"## Test plan",
-		"`z-nile/check.sh --slow`.",
+		`\`{red.command}\`.`,
 		"",
 	}, "\n")
 	fs.writeFile(`{folder}/{id}.md`, doc)
@@ -916,18 +929,58 @@ local function writeSlowDefect(dir: string, specs: { string }, commit: string)
 		`{folder}/check.sh`,
 		'#!/usr/bin/env bash\nHERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"\n'
 			.. 'source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
-			.. 'check "AC1: z-nile/check.sh --slow passes" true\nfinish\n'
+			.. `check "AC1: {red.command} passes" true\nfinish\n`
 	)
 	process.exec("chmod", { "+x", `{folder}/check.sh` })
 	local nextText = ids.format({ issue = n + 1, raft = (counters :: ids.Counters).raft }, phrase)
 	writeCounter(dir, nextText, migrating)
-	print(`watch-net: captured {root}/issues/{id}/{id}.md ({slug})`)
+	print(`watch-net: captured {root}/issues/{id}/{id}.md ({red.slug})`)
 end
 
-local function applyRepairs(dir: string, output: string): boolean
+-- c0581 (final-review-001 F3): the net runs the suite with the override, and its defects name the command as it ran,
+-- so the check a defect names still sees the red while z-nile's Luau specs are suspended in the gate
+local RAN_WITH = "The net ran it with ZN_LUAU_SPECS=run: without it the gate reports z-nile's unchanged suite specs "
+	.. "SKIP while they are suspended (origin/main:z-nile/settings.toml)."
+
+local function writeSlowDefect(dir: string, specs: { string }, commit: string)
+	local listed = if #specs > 0 then table.concat(specs, ", ") else "the run named no spec"
+	writeRedDefect(dir, {
+		slug = "slow-tier-red",
+		title = "Slow tier failed",
+		command = "ZN_LUAU_SPECS=run z-nile/check.sh --slow",
+		problem = `z-nile/check.sh --slow failed on {commit}. The failing specs: {listed}.\n`
+			.. "The fast suite had already passed. This defect is the slow tier's owner.\n"
+			.. RAN_WITH,
+		nonGoals = "Running the slow tier on the landing path.",
+		solution = "Each named spec is rewritten to the behaviour that replaced what it pinned, or deleted with a line saying what it pinned.",
+		touched = "z-nile/tests/slow.tsv",
+	})
+end
+
+-- c0581 R19: a red full run whose failing spec the map already covers. While z-nile's suite specs are suspended in the
+-- gate, this is where a landed change that broke one shows.
+local SUITE_RED = "suite-red"
+local function writeSuiteRedDefect(dir: string, specs: { string }, commit: string)
+	writeRedDefect(dir, {
+		slug = SUITE_RED,
+		title = "Suite failed after landing",
+		command = "ZN_LUAU_SPECS=run z-nile/check.sh --full",
+		problem = `z-nile/check.sh --full failed on {commit}. The failing specs: {table.concat(specs, ", ")}.\n`
+			.. "Their watch files already covered what landed, so the map is not what missed them: the change broke them.\n"
+			.. RAN_WITH,
+		nonGoals = "Rewriting the selector.",
+		solution = "Each named spec passes again: the change that broke it is fixed, or the spec is rewritten to the behaviour that replaced what it pinned.",
+		touched = "z-nile/check.sh",
+	})
+end
+
+-- Whether a watch file changed, and the failing specs this pass wrote no watch-miss defect for (c0581 R19: "covered":
+-- the map already covered what landed, no landed source reaches the spec, or its watch-miss defect already exists).
+local function applyRepairs(dir: string, output: string): (boolean, { string })
 	local reg = loadReg(dir)
 	local landed, commit = sincePassed(dir)
 	local changed = false
+	local covered: { string } = {}
 	for _, raw in watch.failingSpecs(output) do
 		local spec = resolveSpec(dir, raw)
 		if not spec then
@@ -937,15 +990,49 @@ local function applyRepairs(dir: string, output: string): boolean
 		local sources = watch.forSuite(spec, landed, reg)
 		if #sources == 0 then
 			stdio.ewrite(`watch-net: {spec} failed and the landed commits change no source file\n`)
+			table.insert(covered, spec)
 			continue
 		end
 		if extend(dir, spec, sources) then
 			changed = true
 			print(`watch-net: {spec} now watches {table.concat(sources, " ")} from {commit}`)
-			writeDefect(dir, spec, commit, sources)
+			if not writeDefect(dir, spec, commit, sources) then
+				table.insert(covered, spec)
+			end
+		else
+			table.insert(covered, spec)
 		end
 	end
-	return changed
+	return changed, covered
+end
+
+-- One repair pass over a red full run: the watch files it extends (with a watch-miss defect each) and, when a failing
+-- spec was covered, one suite-red defect naming the commit and every failing spec (resolved where it resolves). Returns
+-- the commit message and the line to print once pushed, or nil when nothing was written.
+local function repairRed(dir: string, output: string, head: string): (string?, string?, boolean)
+	local changed, covered = applyRepairs(dir, output)
+	local red, alreadyOpen = false, false
+	if #covered > 0 then
+		if openDefect(dir, SUITE_RED) then
+			print(`watch-net: the suite failed; defect {SUITE_RED} is already open`)
+			alreadyOpen = true
+		else
+			local named: { string } = {}
+			for _, raw in watch.failingSpecs(output) do
+				table.insert(named, resolveSpec(dir, raw) or raw)
+			end
+			writeSuiteRedDefect(dir, named, head)
+			red = true
+		end
+	end
+	if changed then
+		return "watch-net: extend the map for a missed failure", "watch-net: pushed main", alreadyOpen
+	elseif red then
+		return "watch-net: the suite failed",
+			`watch-net: the suite failed; pushed defect {SUITE_RED}`,
+			alreadyOpen
+	end
+	return nil, nil, alreadyOpen
 end
 
 local function commitRepair(dir: string, message: string)
@@ -1011,7 +1098,12 @@ end
 -- After a green fast suite, off the landing path. A failure opens one defect and leaves the fast pass recorded.
 local function runSlow(dir: string, head: string)
 	print("watch-net: slow tier")
-	local slow = process.exec("bash", { "z-nile/check.sh", "--slow" }, { cwd = dir })
+	-- c0581 R14: the net runs the whole z-nile Luau suite even while the gate suspends it
+	local slow = process.exec(
+		"bash",
+		{ "z-nile/check.sh", "--slow" },
+		{ cwd = dir, env = { ZN_LUAU_SPECS = "run" } }
+	)
 	if slow.code == sh.NOT_STARTED then
 		print("watch-net: the slow tier did not start (another gate held the machine); the next kick runs it")
 		return
@@ -1053,7 +1145,11 @@ local function runOnce(main: string, ready: string?)
 		return
 	end
 	print(`watch-net: fast suite of every project in {dir}`)
-	local ran = process.exec("bash", { "z-nile/check.sh", "--full" }, { cwd = dir })
+	local ran = process.exec(
+		"bash",
+		{ "z-nile/check.sh", "--full" },
+		{ cwd = dir, env = { ZN_LUAU_SPECS = "run" } }
+	)
 	if ran.code == sh.NOT_STARTED then
 		-- d0426: another gate held the machine and the wait ended: not a pass, not a failure; nothing is recorded and the
 		-- next landing's kick runs the suite again
@@ -1072,25 +1168,36 @@ local function runOnce(main: string, ready: string?)
 		stdio.ewrite(output)
 		fail("watch-net: the suite failed and named no spec")
 	end
-	if not applyRepairs(dir, output) then
-		print("watch-net: nothing to do")
+	local message, pushed, alreadyOpen = repairRed(dir, output, head)
+	if message == nil then
+		if not alreadyOpen then
+			print("watch-net: nothing to do")
+		end
 		return
 	end
-	commitRepair(dir, "watch-net: extend the map for a missed failure")
+	commitRepair(dir, message :: string)
 	if pushMain(dir) then
-		print("watch-net: pushed main")
+		print(pushed)
 		return
 	end
-	-- the other machine landed first: re-apply against its tree, which is now HEAD
-	if not applyRepairs(dir, output) then
-		print("watch-net: nothing to do")
+	-- the other machine landed first (the push was rejected twice, or the rebase onto its main conflicted): the first
+	-- pass's commit is still HEAD, so start again from the newest main and re-apply against its tree (final-review-001 F2)
+	if not gitAt(dir, { "fetch", "--quiet", "origin", "main" }) then
+		fail("watch-net: could not fetch main after the push was rejected")
+	end
+	mustAt(dir, { "reset", "--quiet", "--hard", "origin/main" })
+	message, pushed, alreadyOpen = repairRed(dir, output, head)
+	if message == nil then
+		if not alreadyOpen then
+			print("watch-net: nothing to do")
+		end
 		return
 	end
-	commitRepair(dir, "watch-net: extend the map for a missed failure")
+	commitRepair(dir, message :: string)
 	if not pushMain(dir) then
 		fail("watch-net: push rejected twice")
 	end
-	print("watch-net: pushed main")
+	print(pushed)
 end
 
 -- One net at a time per repository (d0383 F3). The lock is a file in the main checkout's `.cache/watch-net/` holding the

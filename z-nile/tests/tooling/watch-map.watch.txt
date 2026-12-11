@@ -126,8 +126,11 @@ z-nile/go/internal/host/init.go
 z-nile/go/internal/host/init_answers_test.go
 z-nile/go/internal/host/init_review_test.go
 z-nile/go/internal/host/init_test.go
+z-nile/go/internal/host/settings.go
 z-nile/go/internal/host/unusual.go
 z-nile/go/internal/host/unusual_test.go
+z-nile/go/internal/setup/setup.go
+z-nile/go/internal/setup/setup_test.go
 z-nile/go/internal/web/approvals_test.go
 z-nile/lib/ac.sh
 z-nile/lib/context.luau
@@ -140,6 +143,7 @@ z-nile/lib/sh.luau
 z-nile/lib/watch.luau
 z-nile/lib/watchrewrite.luau
 z-nile/projects.toml
+z-nile/settings.toml
 z-nile/specs.luau
 z-nile/tests/acceptance/c0114/rewrites.luau
 z-nile/tests/acceptance/c0120/checkpaths.luau
@@ -160,6 +164,7 @@ z-nile/tests/lib/netfix.luau
 z-nile/tests/lib/renamed.luau
 z-nile/tests/lib/restackfix.luau
 z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/suspend.luau
 z-nile/tests/lib/t.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau
