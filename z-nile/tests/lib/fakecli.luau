@@ -53,6 +53,12 @@ function fakecli.script(cli: string): string
 			'printf "%s\\t%s\\n" "gemini-4-hydrogen-xhigh" "Gemini 4 Hydrogen (XHigh)"',
 			'printf "%s\\t%s\\n" "gemini-4-argon-high" "Gemini 4 Argon (High)"',
 			'printf "%s\\t%s\\n" "gemini-3.8-flash-high" "Gemini 3.8 Flash (High)"',
+			'printf "%s\\t%s\\n" "claude-sonnet-5-5-low" "Claude Sonnet 5.5 (Low)"',
+			'printf "%s\\t%s\\n" "claude-sonnet-5-5-medium" "Claude Sonnet 5.5 (Medium)"',
+			'printf "%s\\t%s\\n" "claude-sonnet-5-5-high" "Claude Sonnet 5.5 (High)"',
+			'printf "%s\\t%s\\n" "claude-opus-5-5-low" "Claude Opus 5.5 (Low)"',
+			'printf "%s\\t%s\\n" "claude-opus-5-5-medium" "Claude Opus 5.5 (Medium)"',
+			'printf "%s\\t%s\\n" "claude-opus-5-5-high" "Claude Opus 5.5 (High)"',
 		}, "; ")
 		elseif
 			cli == "grok"

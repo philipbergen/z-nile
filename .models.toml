@@ -124,13 +124,15 @@ max_minutes = 240
 [clis.kimi]
 heavy = { model = "kimi-code-k3.1-pro" }
 # agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), light on Gemini 4 Hydrogen (high), heavy on Gemini 4 Neon (high), and
-# ultra on Gemini 4 Carbon (high), and reviews with Gemini 4 Neon medium (review.light) and Gemini 4 Carbon medium (review.heavy),
+# ultra on Gemini 4 Carbon (high), and reviews with Claude Sonnet 5.5 medium (review.light), Claude Opus 5.5 medium (review.heavy),
+# and Claude Opus 5.5 high (review.ultra),
 # with zero extra-high (xhigh) anywhere: its ids carry the effort, so none is set.
 # A CLI may add a `review` sub-table of the same aliases: design-review, raft-review, final-review and idea-challenge
 # take an alias from it when it defines that alias (else the plain one), and every other activity ignores it. A closer file's
-# `review` table merges per alias, as the plain aliases do. `[clis.agy.review]` sets light and heavy, so idea-challenge
-# (`all = "light"`) uses `review.light` (`gemini-4-neon-medium`) while risky reviews (`ultra`, including the final review of a
-# risky raft) resolve `[clis.agy]`'s ultra (`gemini-4-carbon-high`).
+# `review` table merges per alias, as the plain aliases do. `[clis.agy.review]` sets light, heavy and ultra, so idea-challenge
+# (`all = "light"`) uses `review.light` (`claude-sonnet-5-5-medium`), normal reviews (`heavy`) use `review.heavy`
+# (`claude-opus-5-5-medium`), and risky reviews (`ultra`, including the final review of a risky raft) use `review.ultra`
+# (`claude-opus-5-5-high`).
 # agy runs several models and a session runs one: z-nile reads the session's model from the transcript.jsonl that
 # ANTIGRAVITY_CONVERSATION_ID names, and an interactive agy session hands an activity on another of agy's models to
 # `./zn dispatch <step> <id> --cli agy`.
@@ -143,8 +145,9 @@ light = { model = "gemini-4-hydrogen-high" }
 heavy = { model = "gemini-4-neon-high" }
 ultra = { model = "gemini-4-carbon-high" }
 [clis.agy.review]
-light = { model = "gemini-4-neon-medium" }
-heavy = { model = "gemini-4-carbon-medium" }
+light = { model = "claude-sonnet-5-5-medium" }
+heavy = { model = "claude-opus-5-5-medium" }
+ultra = { model = "claude-opus-5-5-high" }
 
 [activities.idea]
 max_tokens = 500000
