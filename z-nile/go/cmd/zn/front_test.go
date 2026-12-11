@@ -394,11 +394,11 @@ func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
 		f.d.cwd = func() (string, error) { return c.dir, nil }
 		changed := ""
 		f.d.chdir = func(d string) error { changed = d; return nil }
-		if code := run([]string{"metrics", "--all"}, f.d); code != 0 || len(f.execs) != 1 {
+		if code := run([]string{"work", "--all"}, f.d); code != 0 || len(f.execs) != 1 {
 			t.Fatalf("%s: exit %d, %d execs: %s", c.name, code, len(f.execs), f.errOut.String())
 		}
 		argv := f.execs[0].argv
-		if len(argv) != 6 || argv[1] != "run" || argv[3] != "--" || argv[4] != "metrics" || argv[5] != "--all" {
+		if len(argv) != 6 || argv[1] != "run" || argv[3] != "--" || argv[4] != "work" || argv[5] != "--all" {
 			t.Errorf("%s: argv %q", c.name, argv)
 		}
 		if changed != c.wantTop {
@@ -447,7 +447,7 @@ func TestBareZnSetsTopCwdChdirsAndRunsBundledEngine(t *testing.T) {
 	f.d.cwd = func() (string, error) { return sub, nil }
 	changed := ""
 	f.d.chdir = func(d string) error { changed = d; return nil }
-	if code := run([]string{"metrics"}, f.d); code != 0 || len(f.execs) != 1 {
+	if code := run([]string{"work"}, f.d); code != 0 || len(f.execs) != 1 {
 		t.Fatalf("exit %d, %d execs: %s", code, len(f.execs), f.errOut.String())
 	}
 	if changed != repo {

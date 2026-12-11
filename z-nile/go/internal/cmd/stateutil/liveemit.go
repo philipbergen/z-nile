@@ -96,6 +96,27 @@ func LiveEmit(ctx context.Context, env guardutil.Env, kind string, f LiveFields)
 	})
 }
 
+// LiveSpent sends a best-effort silent spent event matching liveemit.spent (never failing or blocking a command).
+func LiveSpent(ctx context.Context, env guardutil.Env, unit, activity, model string, tokens *int64, seconds *float64, wall *float64) {
+	req := live.Request{
+		Op:       "emit",
+		Kind:     "spent",
+		Unit:     unit,
+		Activity: activity,
+		Tags:     live.Tags{Model: model},
+	}
+	if tokens != nil && *tokens > 0 {
+		req.Tokens = *tokens
+	}
+	if seconds != nil && *seconds > 0 {
+		req.Seconds = int64(*seconds)
+	}
+	if wall != nil && *wall > 0 {
+		req.Wall = int64(*wall)
+	}
+	_, _ = liveCall(ctx, env, req)
+}
+
 // LiveReleaseUnit releases any live daemon claim held on unitID with outcome (best-effort, silent).
 func LiveReleaseUnit(ctx context.Context, env guardutil.Env, unitID, outcome string) {
 	reply, ok := liveCall(ctx, env, live.Request{Op: "claims"})
