@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0583 | defect |  | 249 | 67 | 0.0 | 0 |
 
-**Total:** +249 / -67 lines, 0.0 agent-minutes, 0 tokens over 36 records
-<!-- totals: added=249 removed=67 minutes=0.0 records=36 tokens=0 -->
+**Total:** +249 / -67 lines, 0.0 agent-minutes, 0 tokens over 51 records
+<!-- totals: added=249 removed=67 minutes=0.0 records=51 tokens=0 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
