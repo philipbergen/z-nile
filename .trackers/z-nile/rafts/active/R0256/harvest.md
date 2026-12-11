@@ -1,0 +1,2 @@
+- final-review-001 F1 (erred zz-execute): one-off: the negative case of a spec accepted two outcomes (nil or empty), so a change reading HEAD would not fail it; the fix asserts the one value and checks HEAD holds the file.
+- final-review-001 F2 (erred none): one-off: a fixture directory the spec creates was left behind under .cache; the fix removes it at the end of the case.
