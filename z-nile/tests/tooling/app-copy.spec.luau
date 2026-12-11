@@ -1,43 +1,39 @@
 --!strict
--- f0437: z-nile/app/index.html is a copy of the f0425 mockup with two edits (the title, and one script line that loads
--- live.js). Until a step deliberately diverges from the mockup, any other difference is drift, and this spec says which file
--- to re-copy. The mockup's path is not in this spec's watch file, because f0425 moves between issues/, issues/active/ and
--- issues/done/ and a watch file naming a moved path would fail someone else's publish: a change to the mockup is caught by
--- the full runs, and a change to the page by this spec's watch file.
+-- f0578: the app page's own checks (z-nile/tests/tooling/app-surfaces.node.js), which replace the comparison with the f0425
+-- mockup: the page keeps the shape other tickets' tests read (esc on one line, the two colour blocks, the mark's colours), and
+-- its registry, its mock blocks and live.js's table agree (rules over the page's own registry, read from the tracker's folders).
+-- The gate runs the same file in its "app page (node)" stage whatever the Luau specs do (c0581); this spec keeps the path that
+-- f0437's and f0481's check.sh name, and runs while the Luau specs run.
 local fixture = require("@tests/lib/fixture")
-local fs = require("@lune/fs")
+local nodecheck = require("@tests/lib/nodecheck")
+local process = require("@lune/process")
 local t = require("@tests/lib/t")
 
-local MOCKUPS = {
-	".trackers/z-nile/issues/f0425/mockup/index.html",
-	".trackers/z-nile/issues/active/f0425/mockup/index.html",
-	".trackers/z-nile/issues/done/f0425/mockup/index.html",
-}
-local APP = "z-nile/app/index.html"
+local function run(part: string)
+	local home = fixture.physical(".") :: string
+	local root = string.match(home, "^(.*)/z%-nile/?$") or home
+	return process.exec("node", { `{home}/tests/tooling/app-surfaces.node.js`, `{home}/app`, root, part })
+end
 
-return t.spec("f0437 the app page is the mockup plus its two edits", function(it)
-	it("has no other difference from the mockup", function()
-		local home = fixture.physical(".") :: string
-		local root = string.match(home, "^(.*)/z%-nile/?$") or home
-		local MOCKUP: string? = nil
-		for _, candidate in MOCKUPS do
-			if fs.isFile(`{root}/{candidate}`) then
-				MOCKUP = candidate
-				break
-			end
+return t.spec("f0578 the app page's surfaces and shape", function(it)
+	it("keeps esc on one line, the colour tokens as six-digit hex and the mark readable (node)", function()
+		if not nodecheck.ok() then
+			t.assert(true, "node unavailable")
+			return
 		end
-		t.assert(
-			MOCKUP ~= nil,
-			`the f0425 mockup is in none of {table.concat(MOCKUPS, ", ")}: find it, or update MOCKUPS in this spec`
-		)
-		local mock = fs.readFile(`{root}/{MOCKUP}`)
-		local page = fs.readFile(`{root}/{APP}`)
-		local expected =
-			string.gsub(mock, "<title>z%-nile app mockup</title>", "<title>z-nile app</title>", 1)
-		expected = string.gsub(expected, "</body>", '<script src="live.js"></script>\n</body>', 1) -- the mockup has one
-		t.assert(
-			page == expected,
-			`{APP} differs from {MOCKUP} beyond its title and the live.js script line: re-copy {MOCKUP} to {APP} and re-apply those two edits`
-		)
+		local r = run("page")
+		t.assert(r.ok, `app-surfaces.node.js page failed:\n{r.stdout}{r.stderr}`)
 	end)
+
+	it(
+		"registers every surface once: done owners live, live surfaces unmarked and without a block, every surface mock or live (node)",
+		function()
+			if not nodecheck.ok() then
+				t.assert(true, "node unavailable")
+				return
+			end
+			local r = run("surfaces")
+			t.assert(r.ok, `app-surfaces.node.js surfaces failed:\n{r.stdout}{r.stderr}`)
+		end
+	)
 end)

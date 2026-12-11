@@ -1,0 +1,110 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-10 17:31	5 runs	0	0	other			1.225	0.600			tokens,ai
+2026-12-10 17:32	4 runs	0	0	other			2.231	2.340			tokens,ai
+2026-12-10 17:32	f0578: the gate's app check, its harness, app-copy rewritten and the app page (node) stage (red on today's page)	780	35	build							tokens,wall,cpu,ai
+2026-12-10 17:32	plan	0	0	test			0.610	0.820		0.610	tokens,ai
+2026-12-10 17:33	14 runs	0	0	other			34.461	115.120			tokens,ai
+2026-12-10 17:33	f0578: the registry, kit, mock blocks and shell in index.html; live.js's one table and Coverage; zz-arch, zz-test, README and SETUP	1570	1382	build							tokens,wall,cpu,ai
+2026-12-10 17:40	10 runs	0	0	other			304.673	22.450			tokens,ai
+2026-12-10 17:40	f0578: the top bar's mock slot shrinks as today's filter did, keeping the worker pill, theme and menu on screen; E16 browser routes	3	0	build							tokens,wall,cpu,ai
+2026-12-10 17:40	5 specs	0	0	test			7.114	26.540		7.114	tokens,ai
+2026-12-10 17:41	plan	0	0	test			0.407	0.790		0.407	tokens,ai
+2026-12-10 17:46	affected	0	0	test			313.686	2011.680		313.686	tokens,ai
+2026-12-10 17:48	9 runs	0	0	other			379.880	191.040			tokens,ai
+2026-12-10 17:48	f0578: Coverage reads live.js's one table of state words; the gate check's rail rule also reads a rail drawn again from file://	4	2	build							tokens,wall,cpu,ai
+2026-12-10 17:49	1 spec	0	0	test			3.260	3.440		3.260	tokens,ai
+2026-12-10 17:50	4 runs	0	0	other			118.667	188.860			tokens,ai
+2026-12-10 17:51	5 specs	0	0	test			4.320	8.250		4.320	tokens,ai
+2026-12-10 17:51	plan	0	0	test			0.624	0.830		0.624	tokens,ai
+2026-12-10 17:52	static	0	0	test			16.186	94.940		16.186	tokens,ai
+2026-12-10 17:52	1 spec	0	0	test			2.075	1.670		2.075	tokens,ai
+2026-12-10 17:52	1 spec	0	0	test			2.086	1.760		2.086	tokens,ai
+2026-12-10 17:52	1 spec	0	0	test			2.022	1.640		2.022	tokens,ai
+2026-12-10 17:52	1 spec	0	0	test			3.724	3.140		3.724	tokens,ai
+2026-12-10 17:52	1 spec	0	0	test			12.802	2.630		12.802	tokens,ai
+2026-12-10 17:57	271 specs	0	0	test			269.907	2001.480		269.907	tokens,ai
+2026-12-10 18:02	9 runs	0	0	other			374.146	2.970			tokens,ai
+2026-12-10 18:02	f0578: Coverage draws the page's list table and link classes (no browser-default or visited-purple link); app-live checks it	10	2	build							tokens,wall,cpu,ai
+2026-12-10 18:03	5 specs	0	0	test			4.467	8.210		4.467	tokens,ai
+2026-12-10 18:03	plan	0	0	test			0.405	0.780		0.405	tokens,ai
+2026-12-11 01:09	5 specs	0	0	test			5.536	9.230		5.536	tokens,ai
+2026-12-11 01:09	plan	0	0	test			0.807	1.070		0.807	tokens,ai
+2026-12-11 01:24	static	0	0	test			17.980	94.920		17.980	tokens,ai
+2026-12-11 01:24	1 spec	0	0	test			2.059	1.600		2.059	tokens,ai
+2026-12-11 01:25	1 spec	0	0	test			2.054	1.760		2.054	tokens,ai
+2026-12-11 01:25	1 spec	0	0	test			2.060	1.670		2.060	tokens,ai
+2026-12-11 01:26	1 spec	0	0	test			11.780	6.260		11.780	tokens,ai
+2026-12-11 01:34	1 spec	0	0	test			12.290	2.570		12.290	tokens,ai
+2026-12-11 01:38	271 specs	0	0	test			268.760	1943.390		268.760	tokens,ai
+2026-12-11 01:39	18 runs	0	0	other			2195.091	2.990			tokens,ai
+2026-12-11 01:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-11 01:39	2 runs	0	0	other			5.342	0.010			tokens,ai
+2026-12-11 01:39	f0578: Verification log, finish on main c2286ef2f	0	0	deliver							tokens,wall,cpu,ai
+2026-12-11 01:41	5 specs	0	0	test			0.817	0.660		0.817	tokens,ai
+2026-12-11 01:42	plan	0	0	test			0.416	0.770		0.416	tokens,ai
+2026-12-11 01:45	plan	0	0	test			0.802	1.160		0.802	tokens,ai
+2026-12-11 01:46	affected	0	0	test			0.211	0.000		0.211	tokens,ai
+2026-12-11 01:46	affected	0	0	test			0.202	0.000		0.202	tokens,ai
+2026-12-11 01:46	affected	0	0	test			0.207	0.000		0.207	tokens,ai
+2026-12-11 01:51	plan	0	0	test			0.812	1.160		0.812	tokens,ai
+2026-12-11 01:51	plan	0	0	test			0.623	0.920		0.623	tokens,ai
+2026-12-11 01:51	plan	0	0	test			0.207	0.080		0.207	tokens,ai
+2026-12-11 01:51	plan	0	0	test			0.203	0.090		0.203	tokens,ai
+2026-12-11 01:51	plan	0	0	test			0.209	0.080		0.209	tokens,ai
+2026-12-11 01:51	plan	0	0	test			0.202	0.080		0.202	tokens,ai
+2026-12-11 01:51	plan	0	0	test			0.407	0.510		0.407	tokens,ai
+2026-12-11 01:55	affected	0	0	test			0.202	0.000		0.202	tokens,ai
+2026-12-11 01:55	affected	0	0	test			0.211	0.000		0.211	tokens,ai
+2026-12-11 01:55	affected	0	0	test			0.209	0.000		0.209	tokens,ai
+2026-12-11 01:55	affected	0	0	test			0.209	0.010		0.209	tokens,ai
+2026-12-11 01:55	affected	0	0	test			0.210	0.010		0.210	tokens,ai
+2026-12-11 01:56	affected	0	0	test			0.209	0.010		0.209	tokens,ai
+2026-12-11 01:56	affected	0	0	test			0.205	0.000		0.205	tokens,ai
+2026-12-11 02:04	affected	0	0	test			0.203	0.010		0.203	tokens,ai
+2026-12-11 02:04	13 specs	0	0	test			24.815	73.720		24.815	tokens,ai
+2026-12-11 02:10	28 runs	0	0	other			277.923	208.760			tokens,ai
+2026-12-11 02:11	R0279: final-review-001	0	0	code-review		claude-fable-5-2					tokens,wall,cpu,ai
+2026-12-11 02:14	affected	0	0	test			0.208	0.000		0.208	tokens,ai
+2026-12-11 02:27	plan	0	0	test			0.615	1.080		0.615	tokens,ai
+2026-12-11 02:31	13 specs	0	0	test			42.830	182.840		42.830	tokens,ai
+2026-12-11 02:36	5 specs	0	0	test			5.338	8.670		5.338	tokens,ai
+2026-12-11 02:36	plan	0	0	test			1.035	1.180		1.035	tokens,ai
+2026-12-11 02:37	55 runs	0	0	other			176.372	257.510			tokens,ai
+2026-12-11 02:37	f0578: answer final-review-001: live paints keep part slots and typed text, a late or minimal register works, both places' parts refresh; the shell places Talk, keeps Tab in the dialog and popover, menu focus, a mark's Escape act, the top spacer and the dialog's width; the gate tool reads scripts as a browser, checks rows, owners, acts and hear with trapped globals, the shell's chrome, late registers and slots after clicks; cases and mutants for each	614	69	code-review							tokens,wall,cpu,ai
+2026-12-11 02:38	R0279: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-11 02:51	5 specs	0	0	test			0.823	0.690		0.823	tokens,ai
+2026-12-11 02:51	plan	0	0	test			0.408	0.780		0.408	tokens,ai
+2026-12-11 02:56	static	0	0	test			18.136	94.190		18.136	tokens,ai
+2026-12-11 02:57	1 spec	0	0	test			2.087	1.620		2.087	tokens,ai
+2026-12-11 02:57	1 spec	0	0	test			2.277	1.820		2.277	tokens,ai
+2026-12-11 02:57	1 spec	0	0	test			2.040	1.670		2.040	tokens,ai
+2026-12-11 02:59	1 spec	0	0	test			4.130	3.690		4.130	tokens,ai
+2026-12-11 02:59	1 spec	0	0	test			12.979	2.600		12.979	tokens,ai
+2026-12-11 03:04	271 specs	0	0	test			266.705	1966.300		266.705	tokens,ai
+2026-12-11 03:01	5 runs	0	0	other			1689.138	0.730			tokens,ai
+2026-12-11 03:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-11 03:09	5 specs	0	0	test			0.819	0.700		0.819	tokens,ai
+2026-12-11 03:09	plan	0	0	test			0.413	0.850		0.413	tokens,ai
+2026-12-11 03:10	13 specs	0	0	test			26.688	128.580		26.688	tokens,ai
+2026-12-11 03:30	30 runs	0	0	other			838.757	311.940			tokens,ai
+2026-12-11 03:31	R0279: final-review-002	0	0	code-review		claude-fable-5-2					tokens,wall,cpu,ai
+2026-12-11 03:56	5 specs	0	0	test			5.487	9.100		5.487	tokens,ai
+2026-12-11 03:56	plan	0	0	test			0.406	0.790		0.406	tokens,ai
+2026-12-11 03:57	5 specs	0	0	test			5.084	9.110		5.084	tokens,ai
+2026-12-11 03:58	plan	0	0	test			0.809	1.250		0.809	tokens,ai
+2026-12-11 04:00	13 specs	0	0	test			36.567	179.630		36.567	tokens,ai
+2026-12-11 04:00	67 runs	0	0	other			835.226	97.610			tokens,ai
+2026-12-11 04:00	f0578: answer final-review-002: a kept repaint draws live parts from part(route) for the ticket on show and leaves mock parts alone; the shell keeps layers (top takes Tab and Escape) with openers for what acts open, browser Tab stops, today's first focus and the worker panel's focus; the pill says loading before the first state; the gate tool fails a block naming what is not its own; app-live takes its root and writes no fixture; cases and mutants for each	222	59	code-review							tokens,wall,cpu,ai
+2026-12-11 04:01	R0279: final-refute-002 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-11 04:01	1 run	0	0	other			15.155	0.000			tokens,ai
+2026-12-11 04:02	f0578: mutants.md: one table (round 2's header was read as a row)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-11 04:11	5 specs	0	0	test			1.430	1.190		1.430	tokens,ai
+2026-12-11 04:11	plan	0	0	test			0.407	0.760		0.407	tokens,ai
+2026-12-11 04:18	static	0	0	test			17.253	94.920		17.253	tokens,ai
+2026-12-11 04:38	1 spec	0	0	test			2.279	2.000		2.279	tokens,ai
+2026-12-11 04:38	1 spec	0	0	test			2.251	1.840		2.251	tokens,ai
+2026-12-11 04:38	1 spec	0	0	test			2.051	1.820		2.051	tokens,ai
+2026-12-11 04:39	1 spec	0	0	test			4.114	3.620		4.114	tokens,ai
+2026-12-11 04:48	1 spec	0	0	test			12.937	2.970		12.937	tokens,ai
+2026-12-11 04:53	271 specs	0	0	test			276.508	1992.640		276.508	tokens,ai
+2026-12-11 04:53	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

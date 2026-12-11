@@ -12,7 +12,7 @@ description: How z-nile tests and gates every project - the gate and its modes, 
 | `z-nile/check.sh --full` | every project's gate, every spec outside the measured slow tier. Used by `setup.sh`, and by the clean clone when a pull request that changes a game is merged |
 | `z-nile/check.sh --slow` | z-nile's measured slow tier only; not part of the affected or full gates |
 | `pickman/check.sh [--full]` / `z-nile/check.sh --project <name>` | one project's gate: its static stages and its specs alone (each project has its own gate; no `--project` runs every project's). A home's `scripts/check.sh` runs that project's gate (c0120): `pickman/scripts/check.sh` pickman's, `z-nile/scripts/check.sh` z-nile's. The local full gate runs every project (`z-nile/check.sh --full` with no `--project`). GitHub Actions does not run it. |
-| `z-nile/check.sh --static` | the static stages of the projects whose files changed, and no specs. `./zn land` runs it |
+| `z-nile/check.sh --static` | the static stages of the projects whose files changed (z-nile's include the app page's node checks, f0578), and no Luau specs. `./zn land` runs it |
 | `z-nile/check.sh --plan` | print what each stage reads for each project, and run nothing |
 | `lune run tests/run -- <spec files>` | specific specs, from the project's home: `z-nile/` for z-nile's, `pickman/` for pickman's (`cd pickman && lune run tests/run -- tests/unit/Maze`). The runner refuses any other folder: the repository root belongs to no project |
 | `lune run z-nile/affected -- [--base REF] [files…]` | show which specs a change selects (one path per line; never `ALL`) |
