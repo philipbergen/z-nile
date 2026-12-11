@@ -35,6 +35,21 @@ function checkPage(page, fail) {
     for (const [a, b] of pairs) if (T[a] && T[b] && ratio(T[a], T[b]) < 4.5) fail("FAIL colours " + a + " on " + b + ": " + ratio(T[a], T[b]).toFixed(2) + " < 4.5 in the " + k + " block");
     for (const n of ["--mock", "--mock-bg"]) { const [h, s] = hueSat(T[n]); if (h >= 235 && h <= 322 && s >= 15) fail("FAIL colours " + n + ": " + T[n] + " is purple (hue " + Math.round(h) + ") in the " + k + " block"); }
   }
+  /* f0579: the colours of Flow, Designs, Rafts, the item reader and Ideas: each token in both blocks, readable as text (4.5:1)
+     on every surface colour, and not purple; --line-ui draws the lines at rest and what is dimmed, a mark at 3:1 */
+  const VIEW = ["--feat", "--chore", "--defect", "--tm-active", "--tm-owner", "--tm-queue", "--edge-up", "--edge-down"], ON = ["--bg", "--surface", "--surface-2", "--tint"];
+  for (const k of Object.keys(tok)) {
+    const T = tok[k];
+    for (const n of VIEW) {
+      if (!T[n]) { fail("FAIL colours " + n + ": missing from the " + k + " block"); continue; }
+      for (const b of ON) if (T[b] && ratio(T[n], T[b]) < 4.5) fail("FAIL colours " + n + " on " + b + ": " + ratio(T[n], T[b]).toFixed(2) + " < 4.5 in the " + k + " block");
+      const [h, sat] = hueSat(T[n]);
+      if (h >= 235 && h <= 322 && sat >= 15) fail("FAIL colours " + n + ": " + T[n] + " is purple (hue " + Math.round(h) + ") in the " + k + " block");
+    }
+    /* a token the pairs are measured against is itself needed: "missing" is a failure, never a pair that was skipped as clean */
+    for (const n of ["--line-ui"].concat(ON)) if (!T[n]) fail("FAIL colours " + n + ": missing from the " + k + " block");
+    for (const b of ON) if (T["--line-ui"] && T[b] && ratio(T["--line-ui"], T[b]) < 3) fail("FAIL colours --line-ui on " + b + ": " + ratio(T["--line-ui"], T[b]).toFixed(2) + " < 3 in the " + k + " block");
+  }
 }
 
 /* ---- the page's scripts as a browser reads them: a script inside an HTML comment, or of a type that is not JavaScript, never runs */
@@ -411,5 +426,5 @@ if (require.main === module) {
     console.log("ok");
   }).catch(e => { console.log("FAIL crash: " + (e && e.stack)); process.exit(1); });
 } else {
-  module.exports = { run, scriptFails, browserScripts, registryFails, chromeFails, alone, actsOf, actFails, hearFails, lateFails, slotFails, stubFacts, waitingFacts };
+  module.exports = { checkPage, run, scriptFails, browserScripts, registryFails, chromeFails, alone, actsOf, actFails, hearFails, lateFails, slotFails, stubFacts, waitingFacts };
 }

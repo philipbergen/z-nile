@@ -592,7 +592,7 @@ async function pageCases() {
     check("register: Board starts simulated", /Board: simulated/.test(badge(p)), badge(p));
     try { p.run('LiveApp.result.register("board", { paint() { ensurePage("board-live"); document.getElementById("pg-body").innerHTML = "<p>live board</p>"; } })'); } catch (e) { p.registry.errors.push("register: " + e.message); }
     check("register: a late register paints the surface on screen", /live board/.test(p.elOf("#pg-body").innerHTML), p.elOf("#pg-body").innerHTML.slice(0, 200));
-    check("register: a late register redraws the rail's count", p.elOf(".cov-n").textContent === "9/22", p.elOf(".cov-n").textContent);
+    check("register: a late register redraws the rail's count", p.elOf(".cov-n").textContent === "9/" + p.json("SURFACES.length"), p.elOf(".cov-n").textContent);
     check("register: a late register redraws the badge", /^Board: live(, banners off)?$/.test(badge(p)), badge(p));
     p.tick(2); await p.flush(); await new Promise(r => setImmediate(r));
     check("register: a spec with no err ticks without errors", !p.registry.errors.length && !rejected.length && /^Board: live(, banners off)?$/.test(badge(p)), errs(p) + " " + rejected.join(" | ") + " / " + badge(p));
@@ -853,10 +853,262 @@ async function pageCases() {
     p.run('try { document.getElementById("pg-h").innerHTML = "<button data-k=\\"q&quot;k\\">q</button>"; document.querySelector("#pg-h button").focus(); withFocus(() => { document.getElementById("pg-h").innerHTML = "<button data-k=\\"q&quot;k\\">q</button>"; }); } catch (e) { console.error("withFocus: " + e.message); }');
     check("withFocus: a data-k holding a quote gets its focus back", p.doc.activeElement.getAttribute("data-k") === 'q"k' && !p.registry.errors.length, p.doc.activeElement.outerHTML + " " + errs(p));
   }
+  await flowCases(H);
   await toolCases(H);
 }
 /* f0578 (final review 001, F8 and F11): the gate tool's own rules, each held by a case that breaks the page the way the review did and
    one that leaves it whole. They call the tool's exported rules on the page in memory (no copy of the app is written), so they are fast. */
+
+/* f0579 (final review 001): the Flow, Designs, Rafts, reader and Ideas views as the shell and the gate tool see them. The sequestered
+   acceptance tests cannot change, so what they let through (a wrong band, a fold that skips the bundling rule, a line that is not
+   dashed, a reader that runs its lines together, a blank title) is held here, in a file the gate runs. */
+async function flowCases(H) {
+  const file = hash => H.loadPage({ dir, protocol: "file:", hash, live: true });
+  const mark = (p, id) => p.all('[data-mock-of="' + id + '"]').filter(e => !e.classList.contains("toast"))[0];
+  const q = (p, sel, id) => mark(p, id || "flow").querySelectorAll(sel);
+  const at = (el, k) => el.getAttribute(k) || "";
+  const px = (el, k) => { const m = new RegExp("(?:^|;)\\s*" + k + ":\\s*(-?[\\d.]+)px").exec(at(el, "style")); return m ? +m[1] : NaN; };
+  const card = (p, id) => q(p, '.ws-card[data-node="' + id + '"]')[0];
+  const box = c => { const h = c.parentNode && c.parentNode.classList && c.parentNode.classList.contains("ws-hull") ? c.parentNode : null; return { x: px(c, "left") + (h ? px(h, "left") : 0), y: px(c, "top") + (h ? px(h, "top") : 0), w: px(c, "width"), h: px(c, "height") }; };
+  const insp = p => mark(p, "flow").querySelector(".ws-insp").textContent.replace(/\s+/g, " ");
+  const picked = p => { const f = mark(p, "flow").querySelector(".ws-float"); return f ? f.textContent.replace(/\s+/g, " ") : ""; };
+  const toasts = p => p.all("#toasts > *").map(t => t.textContent.replace(/\s+/g, " "));
+  const members = (p, r) => q(p, '.ws-hull[data-node="' + r + '"] .ws-card[data-node]').map(c => at(c, "data-node"));
+  const press = (p, id, key, extra) => { const c = card(p, id) || q(p, '[data-node="' + id + '"] .ws-rhead')[0]; c.focus(); return p.press(key, extra); };
+  const css = (sel, from) => { const i = page.indexOf(sel + "{", from || 0); return i < 0 ? "" : page.slice(i, page.indexOf("}", i) + 1); };
+
+  // F1: Enter and Space press a role="button" element of a mark, Shift picks; a native button is left to the browser; a field is never acted on
+  {
+    const p = file("#/flow");
+    press(p, "c0553", "Enter");
+    check("flow keys: Enter on a card selects it", /CHORE · c0553/.test(insp(p)) && card(p, "c0553").classList.contains("sel"), insp(p).slice(0, 120));
+    check("flow keys: focus stays on the pressed card after the repaint", p.doc.activeElement.getAttribute("data-k") === "ws-card-c0553", p.doc.activeElement.outerHTML.slice(0, 100));
+    const sp = press(p, "c0554", " ");
+    check("flow keys: Space selects a card and does not scroll the page", /c0554/.test(insp(p)) && sp.defaultPrevented === true);
+    press(p, "c0553", "Enter", { shiftKey: true });
+    press(p, "c0554", " ", { shiftKey: true });
+    check("flow keys: Shift+Enter and Shift+Space pick two tickets", /2 picked: c0553, c0554/.test(picked(p)), picked(p));
+    press(p, "c0553", "Enter", { isComposing: true });
+    press(p, "c0553", "Enter", { shiftKey: true, repeat: true });
+    check("flow keys: a composing or repeated key picks nothing more", /2 picked/.test(picked(p)), picked(p));
+    const zoom = () => q(p, '[data-act="zoom"][data-v="fit"]')[0].textContent.trim();
+    const inBtn = q(p, '[data-act="zoom"][data-v="in"]')[0]; inBtn.focus(); p.press("Enter");
+    check("flow keys: Enter on a native button is the browser's click, not the shell's (no double fire)", zoom() === "100%", zoom());
+    p.click(inBtn);
+    check("flow keys: the click on that button acts once", zoom() === "110%", zoom());
+    press(p, "R0281", "Enter");
+    check("flow keys: Enter on a raft header selects the raft", /RAFT · /.test(insp(p)) && /R0281/.test(insp(p)));
+    const river = q(p, ".ws-river")[0]; river.focus(); p.press("Enter");
+    check("flow keys: Enter on a river card opens the river's rollups", /TRIBUTARY/.test(insp(p)), insp(p).slice(0, 80));
+    const ap = file("#/approvals"), box0 = ap.elOf("#chat-in");
+    box0.focus(); ap.type(" "); ap.press("Enter", { shiftKey: true });
+    check("flow keys: typing a space in a field is the field's, not a press", ap.elOf("#chat-in").value === " ", ap.elOf("#chat-in").value);
+  }
+  // F1: the inspector folds a ticket or the picked tickets into a raft under the drop's rules
+  {
+    const p = file("#/flow");
+    p.click(card(p, "c0553"));
+    check("fold: an open ticket's inspector offers Fold only into rafts a fold can succeed into (not the active ones)", q(p, '[data-act="fold"]').map(b => at(b, "data-raft")).join() === "R0281", q(p, '[data-act="fold"]').map(b => at(b, "data-raft")).join());
+    p.click(q(p, '[data-act="fold"][data-raft="R0281"]')[0]);
+    check("fold: a chore of another tributary folded into R0281 is refused for its tributary", toasts(p).join(" | ").endsWith("Not folded: a raft holds the tickets of one tributary.") && members(p, "R0281").join() === "f0339,f0562", toasts(p).join(" | ") + " / " + members(p, "R0281"));
+    const fp = file("#/flow");
+    const dtf = { data: {}, setData(k, v) { this.data[k] = v; }, getData(k) { return this.data[k]; }, effectAllowed: "", dropEffect: "" };
+    const dragf = (pg, from, to) => { const s0 = q(pg, '[data-drag="' + from + '"]')[0], d0 = q(pg, '[data-drop="' + to + '"]')[0]; pg.fire("dragstart", s0, { dataTransfer: dtf }); pg.fire("dragover", d0, { dataTransfer: dtf }); pg.fire("drop", d0, { dataTransfer: dtf }); pg.fire("dragend", s0, { dataTransfer: dtf }); };
+    dragf(fp, "f0567", "R0272");
+    check("fold: a drop on an active raft is refused", toasts(fp).join(" | ").endsWith("Not folded: R0272 is active; stop it first."), toasts(fp).join(" | "));
+    // each of the bundling rule's three reasons, exactly, on a new raft (a drop on a card) and on a fold (the inspector), with tickets the plan has
+    const last = pg => toasts(pg).slice(-1)[0] || "";
+    const reasons = [
+      ["new raft, one type", pg => dragf(pg, "c0643", "f0640"), "Not bundled: a raft holds the tickets of one type."],
+      ["new raft, one project", pg => dragf(pg, "f0640", "f0642"), "Not bundled: a raft holds the tickets of one project."],
+      ["new raft, one tributary", pg => dragf(pg, "f0512", "f0482"), "Not bundled: a raft holds the tickets of one tributary."],
+      ["fold, one tributary", pg => { pg.click(card(pg, "c0553")); pg.click(q(pg, '[data-act="fold"][data-raft="R0281"]')[0]); }, "Not folded: a raft holds the tickets of one tributary."],
+      ["fold, one project", pg => { dragf(pg, "f0640", "f0641"); pg.click(card(pg, "f0642")); pg.click(q(pg, '[data-act="fold"][data-raft="R0290"]')[0]); }, "Not folded: a raft holds the tickets of one project."],
+      ["fold, one type", pg => { dragf(pg, "f0446", "f0565"); pg.click(card(pg, "d0451")); pg.click(q(pg, '[data-act="fold"][data-raft="R0290"]')[0]); }, "Not folded: a raft holds the tickets of one type."],
+    ];
+    for (const [what, run, want] of reasons) { const pg = file("#/flow"); run(pg); check("rule: " + what + " is refused with exactly " + want.replace(/^Not \w+: /, ""), last(pg).endsWith(want), last(pg)); }
+    const g = file("#/flow");
+    g.click(card(g, "f0567"));
+    g.click(q(g, '[data-act="fold"][data-raft="R0281"]')[0]);
+    check("fold: a feature of the raft's project and tributary folds in as its last layer", members(g, "R0281").slice(-1)[0] === "f0567" && /Folded f0567 into R0281 \(\.\/zn fold R0281 f0567\)/.test(toasts(g).join(" ")), members(g, "R0281") + " " + toasts(g));
+    const h = file("#/flow");
+    h.fire("click", card(h, "f0567"), { shiftKey: true });
+    h.fire("click", q(h, '.ws-hull[data-node="R0281"] .ws-rhead')[0], { shiftKey: true });
+    check("fold: Shift-clicking a raft header keeps the picks and offers to fold them", /1 picked/.test(picked(h)) && q(h, '[data-act="foldpicked"][data-raft="R0281"]').length === 1, picked(h));
+    h.click(q(h, '[data-act="foldpicked"]')[0]);
+    check("fold: the picked tickets fold in and the picks are cleared", members(h, "R0281").slice(-1)[0] === "f0567" && picked(h) === "", members(h, "R0281") + " " + picked(h));
+  }
+  // F3: a Shift-click on what cannot be picked passes over it and keeps the picks
+  {
+    const p = file("#/flow");
+    p.fire("click", card(p, "c0553"), { shiftKey: true });
+    p.fire("click", card(p, "c0554"), { shiftKey: true });
+    for (const [what, el] of [["a landed ticket", card(p, "c0522")], ["a ticket in a raft", card(p, "f0562")], ["a raft header", q(p, '.ws-hull[data-node="R0281"] .ws-rhead')[0]], ["a river", q(p, ".ws-river")[0]]]) {
+      p.fire("click", el, { shiftKey: true });
+      check("pick: a Shift-click on " + what + " keeps both picks", /2 picked: c0553, c0554/.test(picked(p)), picked(p));
+    }
+    const act = q(p, ".ws-card").map(c => at(c, "data-node")).find(id => /active/.test(card(p, id).textContent) && !q(p, '.ws-hull .ws-card[data-node="' + id + '"]').length);
+    if (act) { p.fire("click", card(p, act), { shiftKey: true }); check("pick: a Shift-click on a ticket in flight keeps both picks", /2 picked/.test(picked(p)), act + " " + picked(p)); }
+    p.fire("click", card(p, "c0553"), { shiftKey: true });
+    check("pick: Shift-click on a picked ticket unpicks it", /1 picked: c0554/.test(picked(p)), picked(p));
+  }
+  // F2: a card is as tall as its content (the title's two lines whole), worked out from the page's own CSS
+  {
+    const p = file("#/flow"), title = css(".ws-title"), num = (rule, k) => { const m = new RegExp("(?:^|[{;])" + k + ":([\\d.]+)").exec(rule); return m ? +m[1] : NaN; };
+    const lines = num(title, "-webkit-line-clamp"), fs = num(title, "font-size"), lh = num(title, "line-height");
+    const card0 = css(".ws-card"), pad = /padding:(\d+)px/.exec(card0), gap = num(card0, "gap");
+    const need = 2 * (+pad[1]) + 2 + 2 * gap + 1.6 * num(css(".ws-top"), "font-size") + lines * fs * lh + 1.6 * num(css(".ws-foot"), "font-size") + (num(css(".ws-tbar"), "height") + 7);
+    const heights = new Set(q(p, ".ws-card").map(c => px(c, "height")));
+    check("card: every card has one height", heights.size === 1, [...heights].join());
+    check("card: the height holds padding, the top row, two title lines, the footer and the bar", [...heights][0] >= Math.ceil(need), "height " + [...heights][0] + " < " + need.toFixed(1));
+    check("card: the title keeps its two lines (flex none, clamp 2)", /flex:none/.test(title) && lines === 2, title);
+    const hull = q(p, ".ws-hull")[0], n = q(p, '.ws-hull[data-node="' + at(hull, "data-node") + '"] .ws-card').length;
+    check("card: a hull is as tall as its header, its cards and the gaps between its layers", px(hull, "height") >= 40 + n * [...heights][0] + (n - 1) * 22, at(hull, "style"));
+  }
+  // F8: a river card ends inside its lane in every lens
+  {
+    const p = file("#/flow");
+    for (const lens of ["time", "cost", "rework"]) {
+      p.click(q(p, '[data-act="lens"][data-v="' + lens + '"]')[0]);
+      const lanes = q(p, "path.ws-lane").map(l => +/ L [\d.]+ ([\d.]+) /.exec(at(l, "d"))[1]);
+      const rivers = q(p, ".ws-river").map(r => px(r, "top") + px(r, "height"));
+      check("river: in the " + lens + " lens every river card ends inside its lane", lanes.length === rivers.length && rivers.every((b, i) => b <= lanes[i]), rivers.join() + " vs " + lanes.join());
+    }
+  }
+  // F5: bands, folding under the rule, backward lines, the reader's line breaks and a blank title
+  {
+    const p = file("#/flow"), cs = q(p, ".ws-card[data-node]"), by = {}, unit = {}, state = {};
+    for (const c of cs) { const id = at(c, "data-node"); by[id] = { deps: at(c, "data-deps").split(" ").filter(Boolean), band: +at(c, "data-band") }; state[id] = (c.querySelector(".ws-st") || {}).textContent; }
+    for (const h of q(p, ".ws-hull[data-node]")) for (const m of h.querySelectorAll(".ws-card[data-node]")) unit[at(m, "data-node")] = at(h, "data-node");
+    const ub = {}, uOf = id => unit[id] || id, msOf = id => Object.keys(by).filter(k => uOf(k) === id);
+    for (const id of Object.keys(by)) { const u = uOf(id); if (!ub[u]) ub[u] = by[id].band; }
+    let bad = [];
+    for (const u of Object.keys(ub)) {
+      const ms = msOf(u), done = ms.every(m => state[m] === "done"), active = ms.some(m => state[m] === "active") || false;
+      const want = done ? -1 : active ? 0 : Math.max(1, ...ms.flatMap(m => by[m].deps.filter(d => d in by && state[d] !== "done" && uOf(d) !== u).map(d => ub[uOf(d)] + 1)));
+      if (want !== ub[u] && !(active && ub[u] === 0)) bad.push(u + " is in band " + ub[u] + ", want " + want);
+    }
+    check("bands: a unit sits one band after its latest open blocker (landed -1, in flight 0, workable 1)", bad.length === 0, bad.join("; "));
+    const cols = new Set(); for (const c of cs) { const b = at(c, "data-band"); cols.add(b); }
+    check("bands: the made-up plan spans Landed through After 4 steps", ["-1", "0", "1", "2", "3", "4", "5"].every(b => cols.has(b) || b === "5"), [...cols].join());
+    // a drop on a raft goes through the bundling rule
+    const dt = { data: {}, setData(k, v) { this.data[k] = v; }, getData(k) { return this.data[k]; }, effectAllowed: "", dropEffect: "" };
+    const drag = (from, to) => { const s = q(p, '[data-drag="' + from + '"]')[0], d = q(p, '[data-drop="' + to + '"]')[0]; p.fire("dragstart", s, { dataTransfer: dt }); p.fire("dragover", d, { dataTransfer: dt }); p.fire("drop", d, { dataTransfer: dt }); p.fire("dragend", s, { dataTransfer: dt }); };
+    drag("c0553", "R0281");
+    check("drop: a chore of another tributary dropped on R0281 is refused by the bundling rule and the raft is unchanged", /Not folded: a raft holds the tickets of one tributary\./.test(toasts(p).join(" ")) && members(p, "R0281").join() === "f0339,f0562", toasts(p).join(" | "));
+    // every line that runs backward is dashed, every forward line is not
+    let back = 0;
+    for (const e of q(p, "path.ws-edge")) {
+      const a = box(card(p, at(e, "data-from"))), b = box(card(p, at(e, "data-to"))), isBack = b.x < a.x + a.w + 20;
+      if (isBack) back++;
+      if (e.classList.contains("back") !== isBack) bad.push(at(e, "data-edge") + (isBack ? " runs backward and is not marked back" : " is marked back and runs forward"));
+    }
+    check("lines: a line that runs backward is marked back, a forward line is not", back > 0 && bad.length === 0, back + " backward; " + bad.join("; "));
+    check("lines: a back line is dashed by the page's CSS", /stroke-dasharray:\s*\d/.test(css(".ws-edge.back")), css(".ws-edge.back"));
+  }
+  // F7: no line passes through a card that is neither of its ends
+  {
+    const p = file("#/flow"), cards = q(p, ".ws-card[data-node]").map(c => [at(c, "data-node"), box(c)]);
+    const hit = (pt, b) => pt[0] > b.x + 1 && pt[0] < b.x + b.w - 1 && pt[1] > b.y + 1 && pt[1] < b.y + b.h - 1;
+    const through = [];
+    for (const e of q(p, "path.ws-edge")) {
+      const n = at(e, "d").match(/-?[\d.]+/g).map(Number), pts = [];
+      for (let i = 0; i < n.length; i += 2) pts.push([n[i], n[i + 1]]);
+      for (let i = 1; i < pts.length; i++) for (let t = 0; t <= 20; t++) {
+        const pt = [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t / 20, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t / 20];
+        for (const [id, b] of cards) if (id !== at(e, "data-from") && id !== at(e, "data-to") && hit(pt, b) && !through.includes(at(e, "data-edge") + " under " + id)) through.push(at(e, "data-edge") + " under " + id);
+      }
+    }
+    check("lines: no line passes under a card that is neither its blocker nor its dependent", through.length === 0, through.join("; "));
+  }
+  // F5: the reader keeps its line breaks; a blank title is refused
+  {
+    const p = file("#/designs/c0553"), g = p.all('.rd-sec[data-sec="Guesses"] .rd-body')[0];
+    check("reader: a section's body is shown with its line breaks (pre-wrap) and holds more than one line", /white-space:\s*pre-wrap/.test(css(".rd-body")) && !!g && g.textContent.indexOf("\n") > 0, css(".rd-body"));
+    const n = file("#/ideas");
+    n.click(n.elOf('[data-act="new"]'));
+    const form = n.elOf("#modal form"); form.querySelector('[name="title"]').value = "   ";
+    n.fire("submit", form);
+    check("ideas: a title of spaces is refused", /Give the idea a title\./.test(n.elOf("#modal").textContent) && n.all(".ideas-card").length === 9, n.elOf("#modal").textContent.slice(0, 120));
+  }
+  // F13: a hover undoes only the dim a click gave, to each member's own colours (a landed card, an active raft and a lit card are never repainted)
+  {
+    const p = file("#/flow"), style = q(p, "style").map(t => t.textContent).join("\n"), rules = style.split("}").map(r => r.trim()).filter(Boolean);
+    const pos = rules.filter(r => /\.ws-(card|hull)[^{]*\[data-in~="[^"]+"\]/.test(r.split("{")[0]) && !/:not\(/.test(r.split("{")[0]));
+    check("hover restore: it exists for every focus", pos.length >= 7 * q(p, "[data-hv]").length / 2, pos.length + " rules");
+    check("hover restore: every rule that restores a chain member is scoped to what a click dimmed (.dim)", pos.every(r => /\.ws-(card|hull)\.dim[.\[]/.test(r.split("{")[0])), pos.filter(r => !/\.dim[.\[]/.test(r.split("{")[0])).slice(0, 2).join(" ; "));
+    check("hover restore: a landed card goes back to its own background, an active raft to its own border, a card to its type's edge", /\.ws-card\.dim\.done\[data-in~="c0522"\]\{background:var\(--surface-2\)\}/.test(style) && /\.ws-hull\.dim\.active\[data-in~="R0272"\]\{border-color:var\(--tm-active\)\}/.test(style) && /\.ws-card\.dim\.chore\[data-in~="c0553"\]\{border-left-color:var\(--chore\)\}/.test(style), "");
+    check("hover restore: it never touches a lit card's colours (no restore rule sets border-top, -right or -bottom colours, or a lit class)", !pos.some(r => /lit-(up|down)|border-(top|right|bottom)-color|\.sel/.test(r)), "");
+    p.click(card(p, "c0556"));
+    const both = q(p, ".ws-card, .ws-hull").filter(e => e.classList.contains("dim") && ["lit-up", "lit-down", "sel"].some(c => e.classList.contains(c)));
+    check("hover restore: after a click no card or hull is both dimmed and lit or selected", both.length === 0, both.map(e => at(e, "data-node")).join());
+  }
+  // F15: an act that selects asks the shell to bring the inspector into view; the shell does it only when it is (nearly) off screen and takes no focus
+  {
+    const proto = Object.getPrototypeOf(file("#/flow").elOf("body")), keep = proto.scrollIntoView, calls = [];
+    proto.scrollIntoView = function (o) { calls.push(this.className + ":" + (o && o.block)); };
+    try {
+      const p = file("#/flow"); p.run("window.innerHeight = 100");
+      const c = card(p, "c0553"); c.focus(); p.press("Enter");
+      check("reveal: a pick scrolls the off-screen inspector into view, nearest", calls.length === 1 && /^ws-insp:nearest$/.test(calls[0]), calls.join());
+      check("reveal: it takes no focus (the pressed card keeps it)", p.doc.activeElement.getAttribute("data-k") === "ws-card-c0553", p.doc.activeElement.outerHTML.slice(0, 80));
+      calls.length = 0;
+      p.click(q(p, '[data-act="zoom"][data-v="in"]')[0]);
+      check("reveal: an act that selects nothing does not scroll", calls.length === 0, calls.join());
+      const w = file("#/flow"); calls.length = 0;
+      w.click(card(w, "c0553"));
+      check("reveal: an inspector already on screen (beside the canvas) is not scrolled", calls.length === 0, calls.join());
+    } finally { proto.scrollIntoView = keep; }
+  }
+  // F17: lines of different blockers do not lie on top of one another (no two share more than 40 px of one straight run)
+  {
+    const p = file("#/flow"), segs = [];
+    for (const e of q(p, "path.ws-edge")) {
+      const toks = at(e, "d").match(/[MLQC]|-?[\d.]+/g); let cur = null, i = 0;
+      while (i < toks.length) {
+        const c = toks[i++];
+        if (c === "M") { cur = [+toks[i++], +toks[i++]]; }
+        else if (c === "L") { const nx = [+toks[i++], +toks[i++]]; segs.push({ from: at(e, "data-from"), key: at(e, "data-edge"), a: cur, b: nx }); cur = nx; }
+        else if (c === "Q") { i += 2; cur = [+toks[i++], +toks[i++]]; }
+        else if (c === "C") { i += 4; cur = [+toks[i++], +toks[i++]]; }
+        else i++;
+      }
+    }
+    const overlap = [];
+    for (let m = 0; m < segs.length; m++) for (let n = m + 1; n < segs.length; n++) {
+      const A = segs[m], B = segs[n];
+      if (A.from === B.from) continue;
+      for (const [ix, iy] of [[0, 1], [1, 0]]) {
+        if (A.a[ix] === A.b[ix] && B.a[ix] === B.b[ix] && Math.abs(A.a[ix] - B.a[ix]) < 1.5) {
+          const lo = Math.max(Math.min(A.a[iy], A.b[iy]), Math.min(B.a[iy], B.b[iy])), hi = Math.min(Math.max(A.a[iy], A.b[iy]), Math.max(B.a[iy], B.b[iy]));
+          if (hi - lo > 40) overlap.push(A.key + " and " + B.key + " share " + Math.round(hi - lo) + " px");
+        }
+      }
+    }
+    check("lines: lines of different blockers share no straight run longer than 40 px", segs.length > 50 && overlap.length === 0, overlap.slice(0, 4).join("; "));
+  }
+  // F6, F9, F10: the inspector stacks under 1180 px, the tables label their cells, hover wins over a click
+  {
+    check("narrow: under 1180 px Flow's inspector stacks below the canvas", /@media \(max-width:1180px\)\{[^}]*\.ws-wrap\{grid-template-columns:minmax\(0,1fr\)\}/.test(page), "");
+    for (const [hash, id] of [["#/designs", "designs"], ["#/raftlist", "raftlist"]]) {
+      const p = file(hash), heads = q(p, "thead th", id).map(t => t.textContent.trim()), rows = q(p, "tbody tr", id);
+      check("table: every cell of " + hash + " carries its column's label (data-l) for the narrow layout", rows.length > 0 && rows.every(r => r.querySelectorAll("td").map(c => at(c, "data-l")).join("|") === heads.join("|")), heads.join("|") + " vs " + rows[0].querySelectorAll("td").map(c => at(c, "data-l")).join("|"));
+    }
+    const p = file("#/flow"), style = q(p, "style").map(s => s.textContent).join("\n");
+    check("hover: a hover rule per focus restores what a click dimmed in the chain's cards and hulls", style.includes('.ws-card.dim[data-in~="c0522"]{border-style:solid') && style.includes('.ws-hull.dim[data-in~="R0281"]{border-style:solid'), "");
+  }
+  // F4: a token the colour rule measures against is needed itself; "missing" is a failure, never a skipped pair
+  {
+    const T = require("./app-surfaces.node.js"), run = pg => { const out = []; T.checkPage(pg, m => out.push(m)); return out.join("\n"); };
+    check("tool: the page's colours pass the rule", !/FAIL colours/.test(run(page)), run(page));
+    const noLine = run(page.replace(/--line-ui:#[0-9a-fA-F]{6};/g, ""));
+    check("tool: a page with no --line-ui fails in both blocks", /FAIL colours --line-ui: missing from the root block/.test(noLine) && /FAIL colours --line-ui: missing from the dark block/.test(noLine), noLine);
+    const noSurf = run(page.replace(/:root\{[^}]*\}/, b => b.replace(/--surface-2:#[0-9a-fA-F]{6};/, "")));
+    check("tool: a page with no --surface-2 in :root fails", /FAIL colours --surface-2: missing from the root block/.test(noSurf), noSurf);
+    for (const t of ["--bg", "--surface", "--tint"]) check("tool: a page with no " + t + " in the dark block fails", new RegExp("FAIL colours " + t + ": missing from the dark block").test(run(page.replace(/\[data-theme="dark"\]\{[^}]*\}/, b => b.replace(new RegExp(t + ":#[0-9a-fA-F]{6};"), "")))));
+  }
+}
+
 async function toolCases(H) {
   const T = require("./app-surfaces.node.js");
   const cp = require("child_process");
