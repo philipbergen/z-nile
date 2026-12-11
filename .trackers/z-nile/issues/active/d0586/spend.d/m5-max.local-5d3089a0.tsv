@@ -23,3 +23,8 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-11 00:48	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-11 00:48	d0586: verification log	0	0	deliver							tokens,wall,cpu,ai
 2026-12-11 00:48	R0280: trace skeleton	0	0	code-review							tokens,wall,cpu,ai
+2026-12-11 00:52	1 spec	0	0	test			2.038	1.670		2.038	tokens,ai
+2026-12-11 00:52	suite	0	0	test			1.635	1.180		1.635	tokens,ai
+2026-12-11 00:53	4 specs	0	0	test			19.108	27.260		19.108	tokens,ai
+2026-12-11 00:53	3 runs	0	0	other			21.538	28.660			tokens,ai
+2026-12-11 00:54	R0280: final-review-001	0	0	code-review		claude-sonnet-5-5					tokens,wall,cpu,ai
