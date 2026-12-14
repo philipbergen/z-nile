@@ -12,6 +12,7 @@ local livecall = require("./livecall")
 local liveview = require("./liveview")
 local process = require("@lune/process")
 local projects = require("./projects")
+local rounds = require("./rounds")
 local serde = require("@lune/serde")
 local stack = require("./stack")
 local stats = require("./stats")
@@ -110,6 +111,8 @@ export type Issue = {
 	column: boardview.Column, -- c0118: ticket, design, raft, ready, run or done
 	doneAt: number?,
 	doneFrom: string?,
+	risk: string?, -- f0588: its `risk:` level (rounds.level: absent is normal); nil when the value is not a level
+	since: number?, -- f0588: when its current status began (history's last open spell), UTC epoch seconds; nil when unknown
 	age: number?, -- seconds between doneAt and the model's asOf
 	spend: Spend, -- from its spend.md (ledger.parse)
 	dispatch: Dispatch?,
@@ -948,6 +951,16 @@ function board.collect(root: string?, checkout: string?, given: Facts?): Model
 
 	local issues: { Issue } = {}
 	local issueById: { [string]: Issue } = {}
+	-- f0588: the start of an item's current spell, when history has one still open
+	local function sinceOf(h: history.Parsed?, id: string): number?
+		local s = if h and h.spells then h.spells[id] else nil
+		local last = if s then s[#s] else nil
+		if not last or last.to ~= nil then
+			return nil
+		end
+		local ok, at = pcall(stats.seconds, last.from)
+		return if ok then at else nil
+	end
 	for _, i in rawIssues do
 		local named = i.front.raft
 		local issueType = if TYPES[i.front.type or ""] then i.front.type else ""
@@ -983,6 +996,8 @@ function board.collect(root: string?, checkout: string?, given: Facts?): Model
 			column = "ticket",
 			doneAt = doneAt[i.id],
 			doneFrom = if doneAt[i.id] then "history" else nil,
+			risk = (rounds.level(i.front.risk)),
+			since = sinceOf(hist, i.id),
 			age = nil,
 			spend = spendOf(spendRows(spendPath(i.root, i.state, i.id), problems)),
 			dispatch = facts.dispatch[i.id],

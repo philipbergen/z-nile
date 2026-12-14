@@ -1,0 +1,144 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-14 03:15	32 runs	0	0	other			632.278	27.570			tokens,ai
+2026-12-14 03:15	f0588: Approvals by tributary, the list, the engine and daemon risk and since	497	71	build							tokens,wall,cpu,ai
+2026-12-14 03:21	1 spec	0	0	test			19.948	17.780		19.948	tokens,ai
+2026-12-14 03:21	2 specs	0	0	test			25.800	22.620		25.800	tokens,ai
+2026-12-14 03:22	1 spec	0	0	test			24.993	20.880		24.993	tokens,ai
+2026-12-14 03:23	1 spec	0	0	test			19.040	15.880		19.040	tokens,ai
+2026-12-14 03:23	12 runs	0	0	other			775.448	122.880			tokens,ai
+2026-12-14 03:23	f0588: kill cases for the list's rules and the since rule	58	1	build							tokens,wall,cpu,ai
+2026-12-14 03:27	1 spec	0	0	test			2.023	1.610		2.023	tokens,ai
+2026-12-14 03:27	1 spec	0	0	test			23.359	19.500		23.359	tokens,ai
+2026-12-14 03:27	1 spec	0	0	test			18.305	15.260		18.305	tokens,ai
+2026-12-14 03:28	8 runs	0	0	other			416.039	74.360			tokens,ai
+2026-12-14 03:30	affected	0	0	test			110.217	939.890		110.217	tokens,ai
+2026-12-14 03:30	2 runs	0	0	other			110.613	0.140			tokens,ai
+2026-12-14 03:30	2 runs	0	0	other			0.403	0.060			tokens,ai
+2026-12-14 03:30	1 spec	0	0	test			3.039	2.440		3.039	tokens,ai
+2026-12-14 03:31	2 runs	0	0	other			0.407	0.050			tokens,ai
+2026-12-14 03:31	1 spec	0	0	test			2.841	2.260		2.841	tokens,ai
+2026-12-14 06:51	1 spec	0	0	test			5.268	4.330		5.268	tokens,ai
+2026-12-14 07:38	1 spec	0	0	test			2.257	1.580		2.257	tokens,ai
+2026-12-14 07:39	9 runs	0	0	other			4.132	3.320			tokens,ai
+2026-12-14 19:17	1 spec	0	0	test			2.846	3.240		2.846	tokens,ai
+2026-12-14 19:19	static	0	0	test			88.038	839.100		88.038	tokens,ai
+2026-12-14 19:19	1 spec	0	0	test			2.046	1.400		2.046	tokens,ai
+2026-12-14 19:19	1 spec	0	0	test			2.053	1.620		2.053	tokens,ai
+2026-12-14 19:19	1 spec	0	0	test			1.841	1.420		1.841	tokens,ai
+2026-12-14 19:19	1 spec	0	0	test			3.704	3.020		3.704	tokens,ai
+2026-12-14 19:20	1 spec	0	0	test			12.380	2.180		12.380	tokens,ai
+2026-12-14 19:20	4 specs	0	0	test			20.215	17.780		20.215	tokens,ai
+2026-12-14 07:49	1 run	0	0	other			4.673	2.650			tokens,ai
+2026-12-14 19:20	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 19:23	affected	0	0	test			181.564	962.460		181.564	tokens,ai
+2026-12-14 19:24	1 spec	0	0	test			0.614	0.450		0.614	tokens,ai
+2026-12-14 19:24	2 specs	0	0	test			2.226	1.980		2.226	tokens,ai
+2026-12-14 19:24	2 specs	0	0	test			0.613	0.500		0.613	tokens,ai
+2026-12-14 19:24	f0588: verification log, AC11 cleared by c0596	0	0	deliver							tokens,wall,cpu,ai
+2026-12-14 19:25	1 spec	0	0	test			6.076	3.550		6.076	tokens,ai
+2026-12-14 19:29	static	0	0	test			244.517	976.570		244.517	tokens,ai
+2026-12-14 19:32	1 spec	0	0	test			0.608	0.500		0.608	tokens,ai
+2026-12-14 19:33	static	0	0	test			83.772	848.260		83.772	tokens,ai
+2026-12-14 19:33	1 spec	0	0	test			1.828	1.260		1.828	tokens,ai
+2026-12-14 19:34	1 spec	0	0	test			2.027	1.540		2.027	tokens,ai
+2026-12-14 19:37	1 spec	0	0	test			2.032	1.440		2.032	tokens,ai
+2026-12-14 19:37	1 spec	0	0	test			5.474	4.310		5.474	tokens,ai
+2026-12-14 19:37	1 spec	0	0	test			12.968	2.600		12.968	tokens,ai
+2026-12-14 19:38	4 specs	0	0	test			27.812	25.490		27.812	tokens,ai
+2026-12-14 19:38	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 19:39	1 spec	0	0	test			8.346	3.430		8.346	tokens,ai
+2026-12-14 19:50	affected	0	0	test			282.083	1006.350		282.083	tokens,ai
+2026-12-14 19:52	14 runs	0	0	other			573.729	1078.180			tokens,ai
+2026-12-14 19:53	R0284: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-14 19:54	1 spec	0	0	test			16.194	12.930		16.194	tokens,ai
+2026-12-14 19:55	1 spec	0	0	test			11.146	8.080		11.146	tokens,ai
+2026-12-14 19:56	1 spec	0	0	test			17.344	12.850		17.344	tokens,ai
+2026-12-14 19:57	1 spec	0	0	test			18.535	14.130		18.535	tokens,ai
+2026-12-14 20:00	1 spec	0	0	test			8.028	6.730		8.028	tokens,ai
+2026-12-14 20:02	10 specs	0	0	test			66.895	158.680		66.895	tokens,ai
+2026-12-14 20:02	12 runs	0	0	other			344.812	255.450			tokens,ai
+2026-12-14 20:02	f0588: final review 001 fixes (F1 to F5)	165	12	build							tokens,wall,cpu,ai
+2026-12-14 20:02	1 spec	0	0	test			2.071	1.650		2.071	tokens,ai
+2026-12-14 20:06	static	0	0	test			82.408	806.280		82.408	tokens,ai
+2026-12-14 20:06	f0588: watch files	11	0	build							tokens,wall,cpu,ai
+2026-12-14 20:07	1 spec	0	0	test			2.255	1.770		2.255	tokens,ai
+2026-12-14 20:08	static	0	0	test			84.479	828.420		84.479	tokens,ai
+2026-12-14 20:08	f0588: type the fixture body	1	1	build							tokens,wall,cpu,ai
+2026-12-14 20:11	1 spec	0	0	test			2.670	1.990		2.670	tokens,ai
+2026-12-14 20:13	static	0	0	test			105.522	861.860		105.522	tokens,ai
+2026-12-14 20:13	1 spec	0	0	test			2.052	1.410		2.052	tokens,ai
+2026-12-14 20:13	1 spec	0	0	test			2.057	1.530		2.057	tokens,ai
+2026-12-14 20:13	1 spec	0	0	test			1.856	1.410		1.856	tokens,ai
+2026-12-14 20:13	1 spec	0	0	test			3.913	3.280		3.913	tokens,ai
+2026-12-14 20:13	1 spec	0	0	test			13.329	2.580		13.329	tokens,ai
+2026-12-14 20:14	5 specs	0	0	test			56.874	44.250		56.874	tokens,ai
+2026-12-14 20:14	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 20:15	1 run	0	0	other			0.208	0.030			tokens,ai
+2026-12-14 20:15	R0284: final-review-001 answered	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 20:16	1 spec	0	0	test			4.675	3.300		4.675	tokens,ai
+2026-12-14 20:18	static	0	0	test			89.571	854.860		89.571	tokens,ai
+2026-12-14 20:20	1 spec	0	0	test			2.048	1.370		2.048	tokens,ai
+2026-12-14 20:20	1 spec	0	0	test			2.028	1.530		2.028	tokens,ai
+2026-12-14 20:21	1 spec	0	0	test			1.829	1.310		1.829	tokens,ai
+2026-12-14 20:21	1 spec	0	0	test			3.500	3.020		3.500	tokens,ai
+2026-12-14 20:21	1 spec	0	0	test			12.368	2.030		12.368	tokens,ai
+2026-12-14 20:22	5 specs	0	0	test			20.563	24.010		20.563	tokens,ai
+2026-12-14 20:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 20:22	1 run	0	0	other			0.208	0.010			tokens,ai
+2026-12-14 20:23	1 spec	0	0	test			2.068	1.630		2.068	tokens,ai
+2026-12-14 20:25	affected	0	0	test			124.013	915.800		124.013	tokens,ai
+2026-12-14 20:27	4 specs	0	0	test			134.154	163.900		134.154	tokens,ai
+2026-12-14 20:31	affected	0	0	test			200.265	944.400		200.265	tokens,ai
+2026-12-14 20:38	affected	0	0	test			124.664	864.040		124.664	tokens,ai
+2026-12-14 20:33	9 runs	0	0	other			109.564	103.240			tokens,ai
+2026-12-14 20:39	R0284: dispatch zz-review	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-14 21:37	affected	0	0	test			141.505	854.830		141.505	tokens,ai
+2026-12-14 21:37	1 spec	0	0	test			1.621	1.050		1.621	tokens,ai
+2026-12-14 21:37	2 specs	0	0	test			6.287	3.510		6.287	tokens,ai
+2026-12-14 21:45	affected	0	0	test			132.862	947.680		132.862	tokens,ai
+2026-12-14 21:47	5 runs	0	0	other			5977.053	1969.270			tokens,ai
+2026-12-14 21:47	R0284: page cases for the holder repaint	27	0	build							tokens,wall,cpu,ai
+2026-12-14 21:47	1 spec	0	0	test			5.074	3.550		5.074	tokens,ai
+2026-12-14 21:50	static	0	0	test			144.958	980.190		144.958	tokens,ai
+2026-12-14 21:50	1 spec	0	0	test			4.261	2.790		4.261	tokens,ai
+2026-12-14 21:50	1 spec	0	0	test			4.044	2.950		4.044	tokens,ai
+2026-12-14 21:50	1 spec	0	0	test			4.044	2.690		4.044	tokens,ai
+2026-12-14 21:50	1 spec	0	0	test			9.122	6.510		9.122	tokens,ai
+2026-12-14 21:50	1 spec	0	0	test			14.179	3.380		14.179	tokens,ai
+2026-12-14 21:51	5 specs	0	0	test			56.668	67.830		56.668	tokens,ai
+2026-12-14 21:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 21:53	1 spec	0	0	test			4.664	3.130		4.664	tokens,ai
+2026-12-14 21:57	affected	0	0	test			216.435	1062.780		216.435	tokens,ai
+2026-12-14 21:59	6 specs	0	0	test			149.211	230.990		149.211	tokens,ai
+2026-12-14 21:56	8 runs	0	0	other			88.305	64.910			tokens,ai
+2026-12-14 22:01	R0284: final-review-002	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-14 22:01	2 runs	0	0	other			5.052	6.070			tokens,ai
+2026-12-14 22:01	R0284: a page case for a claim whose ticket alone changes	3	1	build							tokens,wall,cpu,ai
+2026-12-14 22:02	1 spec	0	0	test			4.043	3.090		4.043	tokens,ai
+2026-12-14 22:04	static	0	0	test			135.258	962.580		135.258	tokens,ai
+2026-12-14 22:04	1 spec	0	0	test			3.076	2.270		3.076	tokens,ai
+2026-12-14 22:04	1 spec	0	0	test			4.476	3.070		4.476	tokens,ai
+2026-12-14 22:04	1 spec	0	0	test			3.461	2.450		3.461	tokens,ai
+2026-12-14 22:04	1 spec	0	0	test			8.384	6.360		8.384	tokens,ai
+2026-12-14 22:05	1 spec	0	0	test			13.936	3.330		13.936	tokens,ai
+2026-12-14 22:06	5 specs	0	0	test			52.069	65.040		52.069	tokens,ai
+2026-12-14 22:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 22:06	R0284: deliver notes and trace	0	0	deliver							tokens,wall,cpu,ai
+2026-12-14 22:07	R0284: guess for the at-maximum review	0	0	deliver							tokens,wall,cpu,ai
+2026-12-14 22:56	2 specs	0	0	test			2.246	1.880		2.246	tokens,ai
+2026-12-14 22:59	affected	0	0	test			84.339	900.730		84.339	tokens,ai
+2026-12-14 22:59	1 spec	0	0	test			2.067	1.790		2.067	tokens,ai
+2026-12-14 22:59	2 specs	0	0	test			0.411	0.450		0.411	tokens,ai
+2026-12-14 23:00	1 spec	0	0	test			1.859	1.740		1.859	tokens,ai
+2026-12-14 23:01	affected	0	0	test			81.116	864.660		81.116	tokens,ai
+2026-12-14 23:02	1 spec	0	0	test			0.611	0.630		0.611	tokens,ai
+2026-12-14 23:02	2 specs	0	0	test			2.033	1.820		2.033	tokens,ai
+2026-12-14 23:04	affected	0	0	test			109.604	874.560		109.604	tokens,ai
+2026-12-14 23:04	1 spec	0	0	test			0.612	0.440		0.612	tokens,ai
+2026-12-14 23:04	2 specs	0	0	test			0.407	0.440		0.407	tokens,ai
+2026-12-14 23:05	6 runs	0	0	other			643.672	2695.020			tokens,ai
+2026-12-14 23:05	R0284: refresh trace Commit after restack	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 23:05	1 run	0	0	other			0.205	0.010			tokens,ai
+2026-12-14 23:05	R0284: set trace Commit to finish tip after restack	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 23:09	affected	0	0	test			104.999	848.600		104.999	tokens,ai
+2026-12-14 23:09	R0284: bind f0588	766	80	deliver							tokens,wall,cpu,ai

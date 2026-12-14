@@ -309,6 +309,75 @@ return t.spec("f0437 slice 2: the units writer", function(it)
 		end
 	)
 
+	it(
+		"f0588: a ticket's since is the start of its open spell; a done ticket's spell is closed, so it has none",
+		function()
+			local f = trackerfix.new("units-write-since", {
+				[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(
+					"c0001",
+					"One",
+					"new-quiet-copper-falcon"
+				),
+			})
+			local function sinceOfC0001(): number?
+				local model = board.collect(`{f.main}/.trackers/z-nile`, nil, NO_FACTS)
+				for _, u in unitsfacts.units(model, NO_TEMPLATES, {}) do
+					if u.id == "c0001" then
+						return u.since
+					end
+				end
+				error("no unit c0001")
+			end
+			t.expect(type(sinceOfC0001())).toBe("number") -- committed and still open
+			fs.writeDir(`{f.main}/.trackers/z-nile/issues/done`)
+			fixlib.git(
+				f.main,
+				{ "mv", ".trackers/z-nile/issues/c0001", ".trackers/z-nile/issues/done/c0001" }
+			)
+			fs.writeFile(
+				`{f.main}/.trackers/z-nile/issues/done/c0001/c0001.md`,
+				trackerfix.stub("c0001", "One", "done")
+			)
+			fixlib.git(f.main, { "add", "-A" })
+			fixlib.git(f.main, { "commit", "-q", "-m", "tracker: done c0001" })
+			t.expect(sinceOfC0001()).toBe(nil)
+			fs.removeDir(f.base)
+		end
+	)
+
+	it(
+		"f0588: the cheap signature sees a ticket's risk and since and a raft's activeAt change, though no document does",
+		function()
+			local model = modelOf("T")
+			local sig = function()
+				return unitswrite.inputsSig(model, "head", "", "")
+			end
+			local a = sig()
+			model.issues[1].risk = "risky"
+			local b = sig()
+			model.issues[1].since = 1796292000
+			local c = sig()
+			t.expect(b ~= a).toBe(true)
+			t.expect(c ~= b).toBe(true)
+			model.rafts[1] = {
+				id = "R0001",
+				state = "active",
+				title = "R",
+				project = "z-nile",
+				tributary = "",
+				themes = {},
+				issues = {},
+				dependsOn = {},
+				body = "",
+				activeAt = 1,
+			} :: any
+			local d = sig()
+			model.rafts[1].activeAt = 2
+			t.expect(sig() ~= d).toBe(true)
+			fs.removeDir(DIR)
+		end
+	)
+
 	it("an unchanged refresh builds nothing: the cheap signature of the inputs is checked first", function()
 		local f = trackerfix.new("units-write-cheap", {
 			[".trackers/z-nile/issues/c0001/c0001.md"] = trackerfix.stub(

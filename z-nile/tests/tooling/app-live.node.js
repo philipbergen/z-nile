@@ -238,7 +238,7 @@ const esc2 = eval(escLine[1]);
   const hostile = { state: "ok", facts: { version: 1, at: 1, run: "20261122T010203Z-a1b2", themes: [{ id: HOSTILE, title: HOSTILE, purpose: HOSTILE, rafts: [{ id: HOSTILE, title: HOSTILE, single: false, tickets: [tk("c0001", { title: HOSTILE, why: HOSTILE, idea: { problem: HOSTILE, solution: HOSTILE }, design: [{ heading: HOSTILE, text: HOSTILE }], guesses: [{ id: HOSTILE, step: HOSTILE, when: HOSTILE, open: HOSTILE, chose: HOSTILE, why: HOSTILE }], reviews: [{ name: HOSTILE, verdict: HOSTILE }], links: { pr: HOSTILE, branch: HOSTILE } })] }] }] } };
   const hp = A.view({ resp: hostile, err: null, idx: 0, stage: "idea", msg: HOSTILE });
   check("approvals: hostile strings never become markup", !hp.includes("<img") && hp.includes("&lt;img"), hp.slice(0, 300));
-  check("approvals: a link that is not http(s) is text, never an href", !/href="[^"]*onerror/.test(hp) && !/href="(?!https?:)/.test(hp));
+  check("approvals: a link that is not http(s) is text, never an href", !/href="[^"]*onerror/.test(hp) && !/href="(?!https?:|#\/approvals")/.test(hp));
   const empty = A.view({ resp: { state: "ok", facts: { version: 1, at: 1, run: "r", themes: [] } }, err: null, idx: 0 });
   check("approvals: nothing waiting says so", empty.includes("Nothing waits for your approval"));
   const absent = A.view({ resp: { state: "absent", facts: null, why: "run ./zn approve --queue" }, err: null, idx: 0 });
@@ -303,7 +303,7 @@ const esc2 = eval(escLine[1]);
   check("themes: unknown workers are not shown as none", noLive.includes("who holds what is unknown") && !noLive.includes("no worker"), noLive.slice(0, 500));
   check("themes: a bad theme name gets no command", !T.view({ resp: { state: "ok", facts: { version: 1, at: 1, live: true, themes: [th("x; rm -rf /")] } }, err: null, now: 5 }).includes("data-copy=\"./zn work") && T.workCmd("x; rm -rf /") === null && T.workCmd("-x") === null && T.workCmd("A") === null && T.workCmd("") === null);
   const hostileFacts = { version: 1, at: 1, live: true, approvalsAt: 1, approvalsScope: HOSTILE, themes: [th(HOSTILE, { title: HOSTILE, purpose: HOSTILE, workers: [HOSTILE], units: [{ id: HOSTILE, title: HOSTILE, stage: HOSTILE, phase: "flight", holder: HOSTILE, since: 1 }] })] };
-  const hv = T.view({ resp: { state: "ok", facts: hostileFacts }, err: null, now: 5 }) + A.strip({ themes: { state: "ok", facts: hostileFacts }, theme: null, now: 5 });
+  const hv = T.view({ resp: { state: "ok", facts: hostileFacts }, err: null, now: 5 }) + A.list({ themes: { state: "ok", facts: hostileFacts }, theme: null, now: 5 });
   check("themes: hostile strings never become markup", !hv.includes("<img") && hv.includes("&lt;img"), hv.slice(0, 300));
   {
     // N3: every string of the theme facts, in the themes view and in the strip, is marked for invisible characters too
@@ -313,7 +313,7 @@ const esc2 = eval(escLine[1]);
         { id: "c0001", title: "un" + B + "it", stage: "st" + B, phase: "claimed", holder: "ho" + B, since: 1, claimedAt: "cl" + B },
         { id: "c0002", title: "u2" + B, stage: "st2" + B, phase: "flight", holder: "ho2" + B, since: 1 } ] }),
       th("beta" + B, { title: "be" + B, purpose: "p2", units: [] }) ] };
-    const nv = T.view({ resp: { state: "ok", facts: bf }, err: null, now: 5 }) + A.strip({ themes: { state: "ok", facts: bf }, theme: null, now: 5 }) + A.strip({ themes: { state: "ok", facts: bf }, theme: "beta" + B, now: 5 });
+    const nv = T.view({ resp: { state: "ok", facts: bf }, err: null, now: 5 }) + A.list({ themes: { state: "ok", facts: bf }, theme: null, now: 5 }) + A.list({ themes: { state: "ok", facts: bf }, theme: "beta" + B, now: 5 });
     check("themes: invisible characters in any theme string are marked, in the view and in the strip", !nv.includes(B) && (nv.match(/\u2039U\+202E\u203a/g) || []).length >= 14, (nv.match(/\u2039U\+202E\u203a/g) || []).length + " marks; raw " + nv.includes(B));
   }
   check("themes: absent facts say there are none yet", T.view({ resp: { state: "absent", facts: null, why: "run ./zn board" }, err: null }).includes("No theme facts yet."));
@@ -323,21 +323,6 @@ const esc2 = eval(escLine[1]);
   check("themes: no theme at all says so", T.view({ resp: { state: "ok", facts: { version: 1, at: 1, live: true, themes: [] } }, err: null }).includes("No themes"));
   check("themes: the page has no form and no talk button", !view.includes("<form") && !/zn talk/.test(view));
 
-  // the strip above the current approval
-  const strip = A.strip({ themes: ok, theme: null, now: 200000 });
-  check("strip: the unit, its stage word, its holder", strip.includes("R0001") && strip.includes(">code<") && strip.includes("claude w1") && strip.includes("Raft one"), strip.slice(0, 600));
-  check("strip: a unit nobody holds says no worker", /c0004[\s\S]*no worker/.test(strip));
-  check("strip: a recorded time in stage is shown", strip.includes("in code for 100 s"), strip);
-  check("strip: nothing in it is a node the mockup's clock rewrites", !/data-since|data-heard|data-lsince|data-lheard/.test(strip + view));
-  check("strip: no time is invented for a stage with no recorded start", !strip.includes("in design for") && !strip.includes("in idea for"));
-  check("strip: it names the owner-blocked unit", /waiting on you/.test(strip));
-  const one = A.strip({ themes: ok, theme: "beta", now: 200000 });
-  check("strip: for a theme with nothing on its way it says so and starts a worker", /Nothing is on its way/.test(one) && one.includes("./zn work beta") && one.includes('data-copy="./zn work beta"') && !one.includes("R0001"), one);
-  const allQuiet = A.strip({ themes: { state: "ok", facts: { version: 1, at: 1, live: true, themes: [th("alpha"), th("beta")] } }, theme: null, now: 5 });
-  check("strip: nothing anywhere says so and shows the start command", /Nothing is on its way/.test(allQuiet) && allQuiet.includes("./zn work alpha"), allQuiet);
-  check("strip: absent facts name the command", A.strip({ themes: { state: "absent", facts: null, why: "x" }, theme: null, now: 5 }).includes("./zn board"));
-  check("strip: facts not loaded yet", A.strip({ themes: null, theme: null, now: 5 }).length > 0);
-  check("strip: the age of the facts and what refreshes them", strip.includes("facts made") && strip.includes("./zn sync"));
 
   // Approvals filtered to a theme
   const tk = (id) => ({ id, title: "Title " + id, why: "w", place: "origin/main", idea: { problem: "P", solution: "S" }, design: [], guesses: [], reviews: [], hash: "0123456789abcdef", links: {} });
@@ -346,12 +331,78 @@ const esc2 = eval(escLine[1]);
     { id: "beta", title: "beta", purpose: "", rafts: [{ id: "c0009", title: "B", single: true, tickets: [tk("c0009")] }] }] };
   const filtered = A.view({ resp: { state: "ok", facts: afacts }, err: null, idx: 0, stage: "idea", msg: "", theme: "beta", themes: ok, now: 5 });
   check("approvals: a theme filter shows only that theme's tickets and says so", filtered.includes("c0009") && !filtered.includes("Title c0001") && filtered.includes("showing theme: beta") && filtered.includes('data-theme-go=""'), filtered.slice(0, 500));
-  check("approvals: the strip sits above the ticket", filtered.indexOf("coming") >= 0 && filtered.indexOf("coming") < filtered.indexOf("Title c0009"));
   const none = A.view({ resp: { state: "ok", facts: afacts }, err: null, idx: 0, theme: "gamma", themes: ok, now: 5 });
   check("approvals: a theme with nothing waiting says so (the facts are for everything)", none.includes("Nothing waits in theme gamma"), none.slice(0, 400));
   const unscoped = A.view({ resp: { state: "ok", facts: Object.assign({}, afacts, { scope: "R0002" }) }, err: null, idx: 0, theme: "gamma", themes: ok, now: 5 });
   check("approvals: facts made for another scope name the refreshing command", unscoped.includes("./zn approve --queue") && !unscoped.includes("Nothing waits in theme gamma"), unscoped.slice(0, 500));
-  check("approvals: the strip also shows when nothing waits", A.view({ resp: { state: "ok", facts: { version: 1, at: 1, run: "", scope: "", themes: [] } }, err: null, idx: 0, themes: ok, now: 5 }).includes("R0001"));
+
+  // f0588: the list on small facts: what a row unblocks (R5), what it waits on (R9), the lanes (R10), no units index (R16)
+  {
+    const U = (id, dep, state) => ({ id, kind: "ticket", title: "T " + id, project: "p", state: state || "backlog", tributary: "alpha", themes: ["alpha"], raft: "", members: [], depends_on: dep || [], risk: "normal", since: 1000 });
+    const units = { resp: { state: "ok", facts: { version: 1, at: 5, commit: "abc1234", sig: "s", dropped: 0, withdrawn_cut: 0, units: [U("c0001"), U("c0002", ["c0001"]), U("c0003", ["c0002"]), U("c0004", ["c0001"], "done")] } } };
+    const lf = { version: 2, at: 5, run: "20261122T010203Z-a1b2", scope: "", themes: [{ id: "alpha", title: "alpha", purpose: "", rafts: [{ id: "c0003", title: "x", single: true, tickets: [tk("c0003"), tk("c0001"), tk("c0002")] }] }] };
+    const noThemes = { state: "ok", facts: { version: 1, at: 1, live: true, themes: [th("alpha")] } };
+    const m = A.chain({ resp: { state: "ok", facts: lf }, themes: noThemes, units, state: null, now: 2000000 });
+    const sec = m.sections[0];
+    check("list: the order is by what each unblocks, through any chain, done tickets not counted (R5, R6)", sec.rows.map(r => r.id + ":" + r.unblocks).join(" ") === "c0001:2 c0002:1 c0003:0", sec.rows.map(r => r.id + ":" + r.unblocks).join(" "));
+    check("list: a row waits on the rows its tickets depend on, directly (R9)", sec.rows.map(r => r.deps.map(d => d.id).join("+")).join("|") === "|c0001|c0002");
+    check("list: two overlapping lines take two lanes, the lowest free (R10)", sec.lanes === 2 && sec.spans.map(x => x.lane).join(",") === "0,1", JSON.stringify(sec.spans.map(x => x.lane)));
+    const html = A.list({ resp: { state: "ok", facts: lf }, themes: noThemes, units, state: null, now: 1988200000 });
+    check("list: each row has its gutter, one dot and one tick per line, and its five facts", (html.match(/class="ap-dot"/g) || []).length === 2 && (html.match(/class="ap-k"/g) || []).length === 2 && (html.match(/data-fact=/g) || []).length === 15, html.slice(0, 400));
+    check("list: waited is whole days, ticking", /data-ldays="1000">23 days</.test(html), (html.match(/data-ldays[^<]*</) || [""])[0]);
+    const bare = A.list({ resp: { state: "ok", facts: lf }, themes: noThemes, units: null, state: null, now: 2000000 });
+    check("list: with no units index the rows show with no lines and no counts, and one line says so (R16)", /not known until the units index has loaded/.test(bare) && !/data-deps="[^"]/.test(bare) && /data-unblocks=""/.test(bare) && !/class="ap-dot"/.test(bare), bare.slice(0, 300));
+    const noTh = A.list({ resp: { state: "ok", facts: lf }, themes: { state: "absent", facts: null, why: "run ./zn board" }, units, state: null, now: 2000000 });
+    check("list: with no theme facts the waiting rows show and one line says what is not known (R16)", /What is on its way is not known/.test(noTh) && noTh.includes("./zn board") && noTh.includes("c0001"), noTh.slice(0, 300));
+    // R1: a ticket the approval facts list under two themes is one row, under the first
+    const twice = { version: 2, at: 5, run: "20261122T010203Z-a1b2", scope: "", themes: [
+      { id: "alpha", title: "alpha", purpose: "", rafts: [{ id: "c0001", title: "x", single: true, tickets: [tk("c0001")] }] },
+      { id: "beta", title: "beta", purpose: "", rafts: [{ id: "c0001", title: "x", single: true, tickets: [tk("c0001"), tk("c0002")] }] }] };
+    const tw = A.chain({ resp: { state: "ok", facts: twice }, themes: noThemes, units, state: null, now: 5 });
+    check("list: a ticket listed under two themes is one row, under the first (R1)", tw.sections.reduce((n, x) => n + x.rows.filter(r => r.id === "c0001").length, 0) === 1 && tw.sections[0].id === "alpha" && tw.sections[0].rows[0].id === "c0001", JSON.stringify(tw.sections.map(x => x.id + ":" + x.rows.map(r => r.id))));
+    // final review f0588 F4: a tie between tributaries keeps the theme facts' order (R8)
+    {
+      const one = (id, ids) => ({ id, project: "p", title: id, purpose: "", rafts: ids.map(i => ({ id: i, title: "x", single: true, tickets: [tk(i)] })) });
+      const flat = { resp: { state: "ok", facts: { version: 1, at: 5, commit: "abc1234", sig: "s", dropped: 0, withdrawn_cut: 0, units: [U("c0001"), U("c0002")] } } };
+      const two = { version: 2, at: 5, run: "20261122T010203Z-a1b2", scope: "", themes: [one("beta", ["c0002"]), one("alpha", ["c0001"])] };
+      const order = { state: "ok", facts: { version: 1, at: 1, live: true, themes: [th("alpha"), th("beta")] } };
+      const tie = A.chain({ resp: { state: "ok", facts: two }, themes: order, units: flat, state: null, now: 5 });
+      check("list: two tributaries whose top rows tie keep the theme facts' order (R8)", tie.sections.map(x => x.id).join(" ") === "alpha beta", tie.sections.map(x => x.id).join(" "));
+    }
+    // F4: a waiting member is held by a claim that names its raft, as the unit or beside another unit (R15)
+    {
+      const member = { version: 2, at: 5, run: "20261122T010203Z-a1b2", scope: "", themes: [{ id: "alpha", title: "alpha", purpose: "", rafts: [{ id: "R0009", title: "x", single: false, tickets: [tk("c0001")] }] }] };
+      const held = claim => A.chain({ resp: { state: "ok", facts: member }, themes: noThemes, units, state: { workers: [{ id: "w9", cli: "grok" }], claims: [claim] }, now: 5 }).sections[0].rows[0].holder.text;
+      check("list: a claim on the raft holds its waiting member (R15)", held({ unit: "R0009", worker: "w9", activity: "review" }) === "grok w9 (review)", held({ unit: "R0009", worker: "w9", activity: "review" }));
+      check("list: a claim that only names the raft holds its waiting member (R15)", held({ unit: "c0099", raft: "R0009", worker: "w9", activity: "code" }) === "grok w9 (code)", held({ unit: "c0099", raft: "R0009", worker: "w9", activity: "code" }));
+    }
+    // F1, F4: two projects that each have an `unsorted` stay two sections, and the filter from Themes takes its own project's
+    {
+      const un = (project, id) => ({ id: "unsorted", project, title: "unsorted", purpose: "", rafts: [{ id, title: "x", single: true, tickets: [tk(id)] }] });
+      const both = { resp: { state: "ok", facts: { version: 2, at: 5, run: "20261122T010203Z-a1b2", scope: "", themes: [un("p1", "c0001"), un("p2", "c0002")] } }, themes: { state: "ok", facts: { version: 1, at: 1, live: true, themes: [] } }, units, state: null, now: 5 };
+      const all = A.chain(both);
+      check("list: two projects with one tributary name are two sections", all.sections.map(x => x.project + "/" + x.id).join(" ") === "p1/unsorted p2/unsorted", all.sections.map(x => x.project + "/" + x.id).join(" "));
+      const only = A.chain(Object.assign({}, both, { theme: "unsorted", project: "p2" }));
+      check("list: the theme filter keeps the named project's section only (R17)", only.sections.map(x => x.project + ":" + x.rows.map(r => r.id).join("+")).join(" ") === "p2:c0002", JSON.stringify(only.sections.map(x => x.project)));
+    }
+    // R4: a raft's own depends_on holds for each member, and a raft named in depends_on means its members
+    const U2 = (id, o) => Object.assign(U(id), o);
+    const rUnits = { resp: { state: "ok", facts: { version: 1, at: 5, commit: "abc1234", sig: "s", dropped: 0, withdrawn_cut: 0, units: [U("c0001"), U2("c0002", { raft: "R0001" }), U2("c0003", { depends_on: ["R0001"] }), { id: "R0001", kind: "raft", title: "R", project: "p", state: "active", tributary: "alpha", themes: ["alpha"], raft: "", members: ["c0002"], depends_on: ["c0001"] }] } } };
+    const rl = { version: 2, at: 5, run: "20261122T010203Z-a1b2", scope: "", themes: [{ id: "alpha", title: "alpha", purpose: "", rafts: [{ id: "c0001", title: "x", single: true, tickets: [tk("c0001")] }] }] };
+    const rr = A.chain({ resp: { state: "ok", facts: rl }, themes: noThemes, units: rUnits, state: null, now: 5 }).sections[0].rows[0];
+    check("list: a raft's own depends_on holds for its members, and a raft in depends_on is its members (R4)", rr.id === "c0001" && rr.unblocks === 2, String(rr.unblocks));
+    // R10: a line that starts below another's last row takes the same lane
+    const U4 = (id, dep) => U(id, dep);
+    const sep = { resp: { state: "ok", facts: { version: 1, at: 5, commit: "abc1234", sig: "s", dropped: 0, withdrawn_cut: 0, units: [U("c0001"), U("c0002", ["c0001"]), U("c0003"), U("c0004", ["c0003"]), U("c0091", ["c0002"])] } } };
+    const sf = { version: 2, at: 5, run: "20261122T010203Z-a1b2", scope: "", themes: [{ id: "alpha", title: "alpha", purpose: "", rafts: [{ id: "c0001", title: "x", single: true, tickets: ["c0001", "c0002", "c0003", "c0004"].map(tk) }] }] };
+    const ss = A.chain({ resp: { state: "ok", facts: sf }, themes: noThemes, units: sep, state: null, now: 5 }).sections[0];
+    check("list: two lines that never overlap share lane 0 (R10)", ss.lanes === 1 && ss.spans.every(x => x.lane === 0), JSON.stringify(ss.spans.map(x => x.lane)));
+    check("list: a line that starts on another's last row takes the next lane (R10)", sec.spans[1].lane === 1);
+    check("list: days round down (R12)", A.days(1.9 * 86400000) === "1 day" && A.days(86399999) === "under a day");
+    check("list: the days read under a day, 1 day, N days", A.days(0) === "under a day" && A.days(86400000) === "1 day" && A.days(3 * 86400000 + 5) === "3 days");
+    const held = A.chain({ resp: { state: "ok", facts: lf }, themes: noThemes, units, state: { workers: [{ id: "w1", cli: "claude" }], claims: [{ unit: "c0002", worker: "w1", activity: "review" }] }, now: 5 }).sections[0].rows;
+    check("list: the holder is the live claim, else none (R15)", held.find(r => r.id === "c0002").holder.text === "claude w1 (review)" && held.find(r => r.id === "c0001").holder.text === "");
+  }
 
   // wiring: the home view, the nav entry, nothing fetched until shown
   check("themes: the nav gets a Themes entry first, and the route defaults to it", box.NAV[0][0] === "themes" && box.parseRoute().view === "themes");
@@ -379,8 +430,6 @@ const esc2 = eval(escLine[1]);
   check("themes: with no approval queue read it says approving units are counted as in flight or not started", /counted as in flight or not started/.test(nq), nq.slice(0, 600));
   const narrow = T.view({ resp: { state: "ok", facts: Object.assign({}, live2, { approvalsScope: "R0002" }) }, err: null, state: null, now: 200000 });
   check("themes: a narrower approval scope says the other counts include units whose approval state is unknown", /approval state is unknown/.test(narrow) && narrow.includes("R0002 only"), narrow.slice(0, 700));
-  const stripClaimed = A.strip({ themes: { state: "ok", facts: live2 }, theme: null, now: 200000 });
-  check("strip: a stored claim with no worker says so with the day", stripClaimed.includes("claimed 2026-10-31, no worker") && stripClaimed.includes("c0180"), stripClaimed.slice(0, 700));
   // one theme rule: what a click shows is what the overview counts
   const aprFacts = { version: 1, at: 5, run: "20261122T010203Z-a1b2", scope: "", themes: [
     { id: "alpha", project: "p", title: "alpha", purpose: "", rafts: [
@@ -558,7 +607,7 @@ async function pageCases() {
 
   // F1: typing in the live view keeps its field, focus and text across a repaint; the mock chat's field is never rebuilt by it
   {
-    const f = facts(), p = await http("#/approvals", f);
+    const f = facts(), p = await http("#/approvals/c0001", f);
     p.click("#ap-msg"); p.type("hello");
     f["/api/approvals"] = apFacts(["c0001", "c0002", "c0003"]);
     await event(p);
@@ -572,9 +621,98 @@ async function pageCases() {
     check("live approvals: a live repaint leaves the mock chat's field as it is (same element, focused, its text)", p.doc.activeElement === chat && chat.isConnected && chat.value === "hi", p.doc.activeElement.localName + "#" + p.doc.activeElement.id);
     check("live approvals: no errors", !p.registry.errors.length, errs(p));
   }
+  // f0588: the list keeps its address and its parts' slots, a row's link is reached and kept by keyboard focus across a live repaint, and its keys do nothing
+  {
+    const f = facts(), p = await http("#/approvals", f);
+    check("list: #/approvals keeps its address and shows rows, not the walk", p.box.location.hash === "#/approvals" && p.all("li[data-row]").length === 2 && p.all('[data-ap="next"]').length === 0, p.box.location.hash);
+    check("list: the parts' marked slots are on the list too (G14)", slotsMarked(p), p.elOf("#pg-body").innerHTML.slice(0, 200));
+    const link = p.elOf('[data-k="ap-t-c0001"]');
+    link.focus();
+    f["/api/approvals"] = apFacts(["c0001", "c0002", "c0003"]);
+    await event(p);
+    const a = p.doc.activeElement;
+    check("list: a row's link keeps keyboard focus across a repaint", a && a.getAttribute("data-k") === "ap-t-c0001" && p.all("li[data-row]").length === 3, a ? a.localName + " " + a.getAttribute("data-k") : "none");
+    const w0 = p.registry.writes.length;
+    p.press("j");
+    check("list: the walk's keys do nothing on the list: no repaint, no new address", p.registry.writes.length === w0 && p.box.location.hash === "#/approvals", p.registry.writes.length + " writes after " + w0 + " " + p.box.location.hash);
+  }
+  // f0588 final review F2: a walk address opened again applies its route again, whatever the list did in between
+  {
+    const f = facts(), p = await http("#/approvals/c0002", f);
+    const head = () => p.elOf("#pg-body").textContent;
+    const shows = id => p.box.location.hash === "#/approvals/" + id && head().includes("Title " + id);
+    const go = async h => { p.go(h); await p.flush(); };
+    check("walk again: opens on its ticket", shows("c0002"), p.box.location.hash);
+    await go("#/approvals");
+    p.run("LIVE.ap.idx = 0"); // what a theme button does
+    await go("#/approvals/c0002");
+    check("walk again: the same ticket opens after the list moved the walk's place", shows("c0002"), p.box.location.hash);
+    await go("#/approvals");
+    f["/api/approvals"] = apFacts(["c0001"]);
+    await event(p);
+    await go("#/approvals/c0002");
+    check("walk again: a ticket that left meanwhile is said to be gone", /No ticket c0002 waits for your approval/.test(head()), p.box.location.hash + " " + head().slice(0, 200));
+    check("walk again: no errors", !p.registry.errors.length, errs(p));
+  }
+  // f0588 final review F3: the list's holders follow the claims; a state answer that changes no holder writes nothing
+  {
+    const f = facts(), p = await http("#/approvals", f);
+    const holder = () => p.elOf('li[data-row="c0002"] [data-fact="holder"]').textContent;
+    check("list holders: none at first", /no worker/.test(holder()), holder());
+    f["/api/state"] = { seq: 2, now: 2000, workers: [{ id: "w2", cli: "grok", state: "working", mode: "session", started: 1, heard: 2, can: [], holds: null }], claims: [{ unit: "c0002", worker: "w2", activity: "review", since: 3 }] };
+    await event(p);
+    check("list holders: a new claim shows on the list", /grok w2 \(review\)/.test(holder()), holder());
+    const w0 = p.registry.writes.length;
+    f["/api/state"] = Object.assign({}, f["/api/state"], { seq: 3, now: 3000, workers: [Object.assign({}, f["/api/state"].workers[0], { heard: 9 })] });
+    await event(p);
+    check("list holders: an answer that only differs in its times writes nothing", p.registry.writes.length === w0, p.registry.writes.length + " writes after " + w0);
+    f["/api/state"] = { seq: 4, now: 4000, workers: [], claims: [] };
+    await event(p);
+    check("list holders: a released claim leaves the row", /no worker/.test(holder()), holder());
+  }
+  // f0588 final review round 2: each thing the list shows of a claim or a worker repaints it when it alone changes; the walk is left alone
+  {
+    const f = facts(), p = await http("#/approvals", f);
+    const holder = () => p.elOf('li[data-row="c0002"] [data-fact="holder"]').textContent;
+    const w = (id, cli) => ({ id, cli, state: "working", mode: "session", started: 1, heard: 2, can: [], holds: null });
+    let seq = 1;
+    const state = async (cli2, claim) => { seq++; f["/api/state"] = { seq, now: seq * 1000, workers: [w("w2", cli2), w("w3", "kimi")], claims: [Object.assign({ unit: "c0002", worker: "w2", activity: "review", since: 3 }, claim)] }; await event(p); };
+    await state("grok", {});
+    check("list holders: the claim to change is on the row", /grok w2 \(review\)/.test(holder()), holder());
+    await state("grok", { worker: "w3" });
+    check("list holders: a claim given to another worker", /kimi w3 \(review\)/.test(holder()), holder());
+    await state("grok", {});
+    await state("grok", { activity: "final-answer" });
+    check("list holders: a claim moved to another activity", /grok w2 \(final-answer\)/.test(holder()), holder());
+    await state("claude", { activity: "final-answer" });
+    check("list holders: a worker whose CLI changes", /claude w2 \(final-answer\)/.test(holder()), holder());
+    await state("claude", {});
+    check("list holders: the claim that is about to move is on the row", /claude w2 \(review\)/.test(holder()), holder());
+    await state("claude", { unit: "R0099" });
+    check("list holders: a claim whose unit alone changes leaves the row", /no worker/.test(holder()), holder());
+    await state("claude", { unit: "R0099", raft: "c0002" });
+    check("list holders: a claim whose raft alone changes", /claude w2/.test(holder()), holder());
+  }
+  {
+    const f = facts(), p = await http("#/approvals/c0002", f), w0 = p.registry.writes.length;
+    f["/api/state"] = { seq: 2, now: 2000, workers: [{ id: "w2", cli: "grok", state: "working", mode: "session", started: 1, heard: 2, can: [], holds: null }], claims: [{ unit: "c0002", worker: "w2", activity: "review", since: 3 }] };
+    await event(p);
+    check("list holders: a claim made while the walk is open writes nothing", p.registry.writes.length === w0, p.registry.writes.length + " writes after " + w0);
+  }
+  // f0588 final review F4: a day that turns over shows on the next tick, with no new facts
+  {
+    const f = facts(), now = Math.floor(Date.now() / 1000);
+    f["/api/units"].facts.units = [{ id: "c0001", kind: "ticket", title: "T", project: "p", state: "backlog", tributary: "alpha", themes: ["alpha"], raft: "", members: [], depends_on: [], risk: "normal", since: now - 3 * 86400 - 60 }];
+    const p = await http("#/approvals", f);
+    const el = p.elOf('li[data-row="c0001"] [data-ldays]');
+    check("list tick: the waited days at first", el.textContent === "3 days", el.textContent);
+    el.setAttribute("data-ldays", String(now - 10 * 86400 - 60));
+    p.tick(1);
+    check("list tick: the tick rewrites the waited days (R12)", el.textContent === "10 days", el.textContent);
+  }
   // F2: the parts' marked slots stay after Next, Previous, an outline link and a theme's Go
   {
-    const p = await http("#/approvals");
+    const p = await http("#/approvals/c0001");
     check("live approvals: the parts' slots are there, marked, on load", slotsMarked(p), p.elOf("#pg-body").innerHTML.slice(0, 300));
     p.click('[data-ap="next"]');
     check("live approvals: Next keeps the parts' marked slots", slotsMarked(p) && /2 of 2/.test(p.elOf("#pg-body").textContent));
@@ -601,7 +739,7 @@ async function pageCases() {
   // final review 002, F1: a live part is drawn again by every paint of its surface (it follows Next, Previous and an event), and its
   // focused field gets its focus back; a mock part's slot is left as it is
   {
-    const f = facts(), p = await http("#/approvals", f);
+    const f = facts(), p = await http("#/approvals/c0001", f);
     p.run('globalThis.__calls = 0; LiveApp.result.register("approvals.actions", { part: r => { __calls++; return \'<p class="lp">actions for \' + location.hash + " " + (r && r.id) + \'</p><input data-k="lp-in" id="lp-in">\'; } })');
     const lp = () => p.elOf('#pg-body [data-slot="approvals.actions"] .lp').textContent;
     check("live part: drawn for the ticket on show", lp() === "actions for #/approvals/c0001 c0001", lp());
@@ -622,7 +760,7 @@ async function pageCases() {
   }
   // final review 002, F3: a repaint writes the slots again when they are not the surface's parts any more (one was taken away)
   {
-    const p = await http("#/approvals");
+    const p = await http("#/approvals/c0001");
     p.elOf('#pg-body [data-slot="approvals.chat"]').remove();
     p.click('[data-ap="next"]');
     check("paintBody: a repaint puts a missing part's slot back, marked", slotsMarked(p), p.elOf("#pg-body").innerHTML.slice(0, 200));
@@ -1277,9 +1415,9 @@ async function toolCases(H) {
     const q = H.loadPage({ dir, protocol: "http:", hash: "#/themes", live: true, facts }); await q.flush();
     check("tool: live.js registers nothing late", (await T.lateFails(q, reg, registered)).length === 0);
     const parts = ["approvals.actions", "approvals.chat"];
-    const a = H.loadPage({ dir, protocol: "http:", hash: "#/approvals", live: true, facts: T.waitingFacts(facts) }); await a.flush();
+    const a = H.loadPage({ dir, protocol: "http:", hash: "#/approvals/c0001", live: true, facts: T.waitingFacts(facts) }); await a.flush();
     check("tool: live Approvals keeps its parts' slots after each click", (await T.slotFails(a, "approvals", parts, registered)).length === 0, lines(await T.slotFails(a, "approvals", parts, registered)));
-    const b = H.loadPage({ dir, protocol: "http:", hash: "#/approvals", live: true, facts: T.waitingFacts(facts) }); await b.flush();
+    const b = H.loadPage({ dir, protocol: "http:", hash: "#/approvals/c0001", live: true, facts: T.waitingFacts(facts) }); await b.flush();
     b.run('document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-ap]")) document.getElementById("pg-body").innerHTML = "<div class=\\"ap-root\\">x</div>"; })');
     check("tool: a click that drops the parts' slots fails slots", /^FAIL slots approvals: after a click on its control ap-(next|prev)/m.test(lines(await T.slotFails(b, "approvals", parts, registered))));
   }

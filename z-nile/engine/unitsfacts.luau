@@ -8,6 +8,7 @@
 -- facts record nothing and decide nothing; reads and the write are unitswrite's, at the edge.
 local approvalfacts = require("./approvalfacts")
 local board = require("./board")
+local rounds = require("./rounds")
 local serde = require("@lune/serde")
 local tributaries = require("./tributaries")
 
@@ -34,6 +35,8 @@ export type Unit = {
 	raft: string, -- a ticket's raft, "" when none
 	members: { string }, -- a raft's tickets
 	depends_on: { string },
+	risk: string?, -- f0588: a ticket's level; a raft's, its members' highest (rounds.highest); absent when not known
+	since: number?, -- f0588: a ticket's current status began; a raft's arrival in active/ (activeAt); epoch seconds
 	problem: string?, -- only an open unit has these four
 	solution: string?,
 	design: { SizedPart }?,
@@ -223,12 +226,35 @@ function unitsfacts.units(
 			raft = i.raft or "",
 			members = {},
 			depends_on = table.clone(i.dependsOn),
+			risk = i.risk,
+			since = i.since,
 		}
 		if open(i.state) then
 			u.problem, u.solution, u.design, u.clipped, u.problem_size, u.solution_size =
 				preview(i.body, templates)
 		end
 		table.insert(out, u)
+	end
+	local byId: { [string]: board.Issue } = {}
+	for _, i in model.issues do
+		byId[i.id] = i
+	end
+	-- a raft's level by the rule a raft's rounds use (rounds.forMembers): a member the model lacks counts as unreadable (at least
+	-- normal); a member whose own level is not known leaves the raft's unknown too
+	local function raftRisk(members: { string }): string?
+		local risks: { string? } = {}
+		local missing = 0
+		for _, m in members do
+			local i = byId[m]
+			if not i then
+				missing += 1
+			elseif not i.risk then
+				return nil
+			else
+				table.insert(risks, i.risk)
+			end
+		end
+		return (rounds.forMembers(risks, missing))
 	end
 	for _, r in model.rafts do
 		local u: Unit = {
@@ -242,6 +268,8 @@ function unitsfacts.units(
 			raft = "",
 			members = table.clone(r.issues),
 			depends_on = table.clone(r.dependsOn),
+			risk = raftRisk(r.issues),
+			since = if r.state == "active" then r.activeAt else nil,
 		}
 		if open(r.state) then
 			u.problem, u.solution, u.design, u.clipped, u.problem_size, u.solution_size =
