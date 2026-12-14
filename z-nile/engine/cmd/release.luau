@@ -7,6 +7,7 @@ local frontLib = require("../front")
 local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
 local guardLib = require("../guard")
+local hb = require("../heartbeatedge")
 local heartbeat = require("../heartbeat")
 local originLib = require("../origin")
 local publish = require("../publish")
@@ -113,6 +114,13 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 			fs.removeFile(stamps.claimFile(id))
 		end
 		stamps.dropStamp(id)
+		hb.dropMark(id)
+	end
+	hb.dropBranch(value) -- c0275: the rafting claim is given up: its heartbeat branch goes with it
+	for _, w in wanted do
+		if w.value ~= value then
+			hb.dropBranch(w.value)
+		end
 	end
 	-- no merge: the branch is given up, and it may well conflict with origin/main (another rafting of its issues)
 	print(`released {table.concat(done, ", ")}`)

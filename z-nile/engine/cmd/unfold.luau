@@ -4,6 +4,7 @@ local boardrefresh = require("../boardrefresh")
 local cliLib = require("../cli")
 local frontLib = require("../front")
 local fs = require("@lune/fs")
+local hb = require("../heartbeatedge")
 local originLib = require("../origin")
 local publish = require("../publish")
 local sh = require("../../lib/sh")
@@ -99,6 +100,7 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 	end
 	if not resumed then
 		stamps.rememberClaim(raftId, claim)
+		hb.firstBeat(raftId, claim)
 		originLib.mergeOrigin()
 	end
 	raft = store.get(raftId)

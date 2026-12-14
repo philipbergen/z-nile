@@ -492,10 +492,18 @@ local pos, opts = flags(
 if name ~= "work" and name ~= "live" and name ~= "doctor" then
 	workerlive.beat()
 end
+-- c0275: automatic beats (hb.begin): every command run in a worktree keeps its claims alive, and a long one ticks.
+local hb = if READ_ONLY[name :: string] then nil else require("./heartbeatedge")
+if hb then
+	hb.begin(name :: string, false)
+end
 local ok, err = pcall(function()
 	local handler = (loader :: () -> cli.Handler)()
 	handler(pos, opts, USAGE)
 end)
+if hb then
+	hb.finish()
+end
 if not ok then
 	cli.fail(`tracker {name}: {err}`)
 end

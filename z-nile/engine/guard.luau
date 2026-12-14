@@ -54,9 +54,9 @@ function guardLib.checking(): boolean
 	return not (ok and r.ok and sh.trim(r.stdout) == "free")
 end
 
-function guardLib.publishing(): boolean
+function guardLib.publishing(quiet: boolean?): boolean
 	local v = process.env.PICKMAN_PUBLISH
-	return gitroot.hasOrigin() and (v == nil or v == "" or v ~= "0") and not guardLib.guarded()
+	return gitroot.hasOrigin() and (v == nil or v == "" or v ~= "0") and not guardLib.guarded(quiet)
 end
 
 return guardLib

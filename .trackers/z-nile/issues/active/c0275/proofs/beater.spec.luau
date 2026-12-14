@@ -16,7 +16,7 @@ local trackerfix = require("@tests/lib/trackerfix")
 local h: fakecli.Harness
 local wt, wt2, wt3, wt4 = "", "", "", ""
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 -- spelled apart so that the memory files c0274 names in its own specs are not named by a second one (c0049: no two spec files share a fixture directory)
 local CACHE = "." .. "cache/"
 
@@ -78,7 +78,7 @@ return t.spec("c0275 real-time proofs: the background beater", function(it)
 	it("sets up three claimable issues in three worktrees", function()
 		h = fakecli.new("c0275-beater", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# architecture\n",
+			[".trackers/pickman/architecture.md"] = "# architecture\n",
 			[`{P}/c0100/c0100.md`] = trackerfix.stub("c0100", "c0100", "new-a-b-c"),
 			[`{P}/c0101/c0101.md`] = trackerfix.stub("c0101", "c0101", "new-a-b-c"),
 			[`{P}/c0102/c0102.md`] = trackerfix.stub("c0102", "c0102", "new-a-b-c"),

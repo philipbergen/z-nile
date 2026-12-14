@@ -15,7 +15,7 @@ local h: fakecli.Harness
 local wt = ""
 local STALE = heartbeat.STALE
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
@@ -54,7 +54,7 @@ return t.spec("c0275 real-time proofs: long commands and a hung remote", functio
 	it("sets up a claimed worktree and the shim", function()
 		h = fakecli.new("c0275-long", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# architecture\n",
+			[".trackers/pickman/architecture.md"] = "# architecture\n",
 			[`{P}/c0090/c0090.md`] = issue("c0090", "new-a-b-c"),
 			[`{P}/c0090/check.sh`] = CHECK,
 			[`{P}/c0091/c0091.md`] = issue("c0091", "new-a-b-c"),

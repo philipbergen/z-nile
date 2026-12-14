@@ -10,6 +10,7 @@ local originLib = require("../origin")
 local process = require("@lune/process")
 local publish = require("../publish")
 local sh = require("../../lib/sh")
+local stamps = require("../stamps")
 local statusLib = require("../status")
 local store = require("../store")
 
@@ -50,6 +51,9 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 		mainRoot = gitroot.mainRoot,
 		onGitHub = gitroot.onGitHub,
 		checking = guardLib.checking,
+		memoryIn = function(dir: string, id: string): string
+			return stamps.stampMemory(id, dir) -- c0275: the dispatcher beats the claim its step's worktree remembers
+		end,
 		origin = origin,
 		originIssueIds = originIssueIds,
 		-- a PR's state for the chain's gates (c0117): only on a GitHub origin, through the real gh

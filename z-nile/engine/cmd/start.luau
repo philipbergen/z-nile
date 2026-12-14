@@ -6,6 +6,7 @@ local frontLib = require("../front")
 local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
 local guardLib = require("../guard")
+local hb = require("../heartbeatedge")
 local layergit = require("../layergit")
 local originLib = require("../origin")
 local publish = require("../publish")
@@ -183,6 +184,7 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 		if not r.ok then
 			cliLib.fail(r.reason or "publish failed")
 		end
+		hb.firstBeat(raft.id, claim) -- c0275: the legacy claim beats like any other
 		originLib.mergeOrigin()
 		raft = store.get(raft.id)
 		members = store.members(raft.id)

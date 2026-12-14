@@ -540,6 +540,10 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	-- The work claim ends with the raft, after the last step that can roll back: a rolled-back done keeps its memory,
 	-- and a finished worktree is never told it was taken over.
 	stamps.dropStamp(raft.id)
+	-- c0275: the raft and its issues are finished: no mark, no beater work, and the work claim's heartbeat branch goes
+	for _, finished in { raft.id, table.unpack(bindIds) } do
+		hb.dropMark(finished)
+	end
 	if sh.run("git", { "branch", "-f", "main", "HEAD" }).ok then
 		sh.git({ "switch", "--quiet", "main" })
 	else
@@ -557,5 +561,9 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	end
 	liveemit.emit("landed", { raft = raft.id, project = liveemit.projectOf(raft.root) })
 	workerlive.releaseUnit(raft.id, "done")
+	-- c0275: the work claim's heartbeat branch goes once the delivery is on main (it is no claim there any more)
+	if workStamp ~= "" then
+		hb.dropBranch(workStamp)
+	end
 	print(`landed {raft.id}`)
 end

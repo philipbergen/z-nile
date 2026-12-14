@@ -8,6 +8,7 @@ local frontLib = require("../front")
 local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
 local guardLib = require("../guard")
+local hb = require("../heartbeatedge")
 local idalloc = require("../idalloc")
 local idsLib = require("../ids")
 local lifecycle = require("../lifecycle")
@@ -401,6 +402,7 @@ return function(pos: { string }, opts: cliLib.Opts, usage: string)
 			end
 			-- this checkout's claim: a re-run here resumes it, and `release` gives back only a claim it finds here
 			stamps.rememberClaim(chosen, claim)
+			hb.firstBeat(chosen, claim)
 			originLib.mergeOrigin()
 			-- membership is written locally and committed, so later merges of origin/main stay clean
 			local grouped: { string } = {}
