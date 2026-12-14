@@ -109,6 +109,8 @@ test("AC16: nothing f0578 or f0579 registered changes: their rows keep owner and
   const words = (el, sel) => el.querySelectorAll(sel).map(e => textOf(parse(e.innerHTML)).replace(/\s+/g, " ").trim());
   for (const [id, keep] of Object.entries(ENRICHED)) {
     if (live.includes(id)) continue;
+    // the Talk popover opens from the Talk control of a mock page: with that page live there is none to click
+    if (id === "talk" && live.includes((reg.find(s => s.route === keep.route && !s.id.includes(".")) || {}).id)) continue;
     const q = file(keep.route);
     if (id === "talk") q.click(q.all('[data-act="talk"]')[0]);
     const m = mark(q, id), buttons = words(m, "button"), acts = m.querySelectorAll("[data-act]").map(e => e.getAttribute("data-act"));

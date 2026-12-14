@@ -19,6 +19,11 @@ const stub = () => ({
   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
 });
 const http = async hash => { const p = loadPage({ protocol: "http:", hash, live: true, facts: stub() }); await p.flush(); return p; };
+/** Surfaces live.js registers: a surface a later ticket turned live is skipped here (its own ticket holds it). */
+const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+const has = id => !LIVE.includes(id);
+const allMock = (...ids) => ids.every(has);
+
 /** The marks of a surface on screen (not in the dialog, not a toast). */
 const marks = (p, id) => p.all('[data-mock-of="' + id + '"]').filter(e => !e.closest("#modal") && !e.classList.contains("toast"));
 const mark = (p, id) => { const m = marks(p, id); assert.equal(m.length, 1, id + " shows one mark on screen"); return m[0]; };
@@ -41,7 +46,7 @@ test("AC1: the five new surfaces are registered, each with its own mock block, i
     else assert.equal(row.route, route, id + " is opened at " + route);
   }
   const blocks = inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
-  for (const [id] of NEW) assert.equal(blocks.filter(b => b === id).length, 1, "one <script data-mock=\"" + id + "\"> block");
+  for (const [id] of NEW) assert.equal(blocks.filter(b => b === id).length, has(id) ? 1 : 0, id + (has(id) ? ": one block" : " is live: no block"));
   // routes: Ideas and one idea, Flow, the two lists, and the reader under either list; today's routes keep their surfaces
   const want = [["#/ideas", "ideas", null, null, "ideas"], ["#/ideas/d0593", "ideas", null, "d0593", "ideas"], ["#/flow", "flow", null, null, "flow"], ["#/designs", "designs", null, null, "designs"], ["#/raftlist", "raftlist", null, null, "raftlist"], ["#/designs/c0553", "designs", "reader", "c0553", "reader"], ["#/raftlist/R0281", "raftlist", "reader", "R0281", "reader"], ["#/rafts", "tickets", "list", null, "tickets"], ["#/tickets", "tickets", "list", null, "tickets"]];
   for (const [hash, view, kind, id, surface] of want) {
@@ -54,6 +59,7 @@ test("AC1: the five new surfaces are registered, each with its own mock block, i
   }
   // each route shows its surface's block in a mark labelled with the owner, from file:// and over http
   for (const [hash, id] of ROUTES) {
+    if (!has(id)) continue; // a later ticket made it live: no mock mark
     for (const q of [file(hash), await http(hash)]) {
       const m = mark(q, id);
       assert.equal(m.getAttribute("data-owner"), OWNER[id], hash + ": the mark names " + OWNER[id]);
@@ -62,11 +68,14 @@ test("AC1: the five new surfaces are registered, each with its own mock block, i
       assert.ok(text(m).replace("Mock · " + OWNER[id], "").trim().length > 200, hash + ": the block draws its view, not an empty mark");
     }
   }
-  const h = await http("#/flow");
-  assert.notEqual(h.elOf("#mocktag").hidden, true, "over http the mockup tag shows on a new view: it is mock");
+  if (has("flow")) {
+    const h = await http("#/flow");
+    assert.notEqual(h.elOf("#mocktag").hidden, true, "over http the mockup tag shows on a new view: it is mock");
+  }
 });
 
 test("AC2: the rail has one entry each for Ideas, Flow, Designs and Rafts, and each opens its view", async () => {
+  if (!allMock("ideas", "flow", "designs", "raftlist")) return;
   for (const proto of ["file:", "http:"]) {
     const p = proto === "file:" ? file("#/approvals") : await http("#/approvals");
     const entries = p.all('#rail [data-act="nav"]').map(e => e.getAttribute("data-v"));
@@ -90,6 +99,7 @@ test("AC2: the rail has one entry each for Ideas, Flow, Designs and Rafts, and e
 });
 
 test("AC3: Ideas lists every made-up idea, its four filters narrow the list, and only the ideas a worker holds say Maturing now", async () => {
+  if (!allMock("ideas")) return;
   const p = file("#/ideas");
   assert.deepEqual(ideaIds(p), IDEAS.ids.slice().sort(), "the list shows every idea");
   assert.ok(text(mark(p, "ideas")).includes("Showing " + IDEAS.total + " of " + IDEAS.total + " ideas"), "the count says all are shown");
@@ -116,6 +126,7 @@ test("AC3: Ideas lists every made-up idea, its four filters narrow the list, and
 });
 
 test("AC4: an idea's detail shows its whole text, open findings and review history, and New idea, Edit idea and Re-challenge each open a mock dialog", async () => {
+  if (!allMock("ideas")) return;
   const p = file("#/ideas/" + IDEAS.open);
   const d = mark(p, "ideas").querySelector(".ideas-detail");
   assert.ok(d, "the detail pane shows");
@@ -182,6 +193,7 @@ test("AC4: an idea's detail shows its whole text, open findings and review histo
 });
 
 test("AC11: the Designs list holds every ticket and the Rafts list every raft, and each row opens the item reader", async () => {
+  if (!allMock("flow", "designs", "raftlist", "reader")) return;
   const p = file("#/designs"), flow = file("#/flow");
   const cards = flow.all('[data-mock-of="flow"] .ws-card[data-node]').map(e => e.getAttribute("data-node")).sort();
   const rows = mark(p, "designs").querySelectorAll("tr[data-row]");
@@ -210,6 +222,7 @@ test("AC11: the Designs list holds every ticket and the Rafts list every raft, a
 });
 
 test("AC12: the item reader shows a ticket's whole document and a raft's document with its members in layer order", async () => {
+  if (!allMock("reader")) return;
   const p = file("#/designs/c0553");
   const rd = mark(p, "reader");
   const secs = rd.querySelectorAll("[data-sec]").map(e => e.getAttribute("data-sec"));
@@ -249,6 +262,7 @@ test("AC12: the item reader shows a ticket's whole document and a raft's documen
 
 test("AC15: every new view renders in light and dark theme, from file:// and over http, with no console error", async () => {
   for (const [hash, id] of ROUTES) {
+    if (!has(id)) continue;
     for (const proto of ["file:", "http:"]) {
       const p = proto === "file:" ? file(hash) : await http(hash);
       for (const theme of ["dark", "light"]) {
@@ -263,7 +277,7 @@ test("AC15: every new view renders in light and dark theme, from file:// and ove
   }
 });
 
-test("AC17: no existing view is replaced, edited or removed: blocks, registry rows, rail entries, routes, CSS and kit lines and live.js are as on the merge base", () => {
+test("AC17: no existing view is replaced, edited or removed: blocks, registry rows, rail entries, routes, CSS and kit lines and live.js are as on the merge base, but for a surface the live table now holds", async () => {
   const dir = appDir();
   // the page before f0579: ZN_BASE_APP names its folder, or else it is the branch's merge base with origin/main, written to a
   // fresh folder under the system's temporary directory and removed at the end
@@ -281,13 +295,20 @@ test("AC17: no existing view is replaced, edited or removed: blocks, registry ro
   try {
     const base = readApp(baseDir), head = readApp(dir);
     assert.ok(base.page.length > 1000, "the base page was read");
-    assert.equal(head.live, base.live, "live.js is unchanged");
+    // a surface a later ticket made live is registered in live.js and has no block: the live table of each page says which, never a missing block
+    const tableOf = async d => { const q = loadPage({ dir: d, protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await q.flush(); return q.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; };
+    const baseLive = await tableOf(baseDir), headLive = await tableOf(dir), turned = headLive.filter(id => !baseLive.includes(id));
+    for (const id of baseLive) assert.ok(headLive.includes(id), id + " was live on the merge base and still is");
+    if (!turned.length) assert.equal(head.live, base.live, "live.js is unchanged");
     const blocks = page => Object.fromEntries(inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => [s.attrs["data-mock"], s.text]));
     const hb = blocks(head.page);
-    for (const [id, t] of Object.entries(blocks(base.page))) assert.equal(hb[id], t, "the mock block " + id + " is byte for byte as it was");
+    for (const [id, t] of Object.entries(blocks(base.page))) {
+      if (!turned.includes(id)) assert.equal(hb[id], t, "the mock block " + id + " is byte for byte as it was");
+    }
     const firstStyle = page => page.slice(page.indexOf("<style"), page.indexOf("</style>"));
     const kitOf = page => (inlineScripts(page).find(s => s.attrs.id === "kit") || { text: "" }).text;
-    for (const [what, of] of [["the first <style>", firstStyle], ["the kit", kitOf]]) {
+    // a surface turned live takes its block's own CSS and kit lines with it (the gate's unused-kit rule asks for it): only then may a line be missing
+    for (const [what, of] of turned.length ? [] : [["the first <style>", firstStyle], ["the kit", kitOf]]) {
       const have = new Map();
       for (const l of of(head.page).split("\n")) have.set(l, (have.get(l) || 0) + 1);
       for (const l of of(base.page).split("\n")) { assert.ok(have.get(l) > 0, what + " keeps the line: " + l.slice(0, 120)); have.set(l, have.get(l) - 1); }

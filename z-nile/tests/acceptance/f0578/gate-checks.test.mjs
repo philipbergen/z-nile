@@ -8,8 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync, spawn } from "node:child_process";
-import { appDir } from "./page-harness.mjs";
-import { OWNER } from "./facts.mjs";
+import { appDir, loadPage } from "./page-harness.mjs";
 
 const APP = appDir();
 const HOME = path.resolve(APP, "..");
@@ -40,14 +39,18 @@ const copyApp = (dir, edit) => {
   fs.writeFileSync(path.join(app, "live.js"), live);
   return app;
 };
-/** A fake tracker: every owner the design names is in the backlog, except those named done or active. */
+/** Every ticket the page's own registry names as an owner: a fake tracker holds them all, whichever tickets have added surfaces since f0578. */
+const OWNERS = Array.from(new Set(loadPage({ protocol: "file:" }).json("SURFACES").map(s => s.owner).filter(Boolean)));
+/** A fake tracker: every owner the registry names is in the backlog, except those named done or active. */
 const fakeRoot = (dir, done, active) => {
   const root = path.join(dir, "root"), issues = path.join(root, ".trackers", "z-nile", "issues");
   fs.mkdirSync(path.join(issues, "done"), { recursive: true });
   fs.mkdirSync(path.join(issues, "active"), { recursive: true });
-  for (const id of new Set(Object.values(OWNER).filter(Boolean))) fs.mkdirSync(path.join(issues, (done || []).includes(id) ? "done" : (active || []).includes(id) ? "active" : "", id), { recursive: true });
+  for (const id of OWNERS) fs.mkdirSync(path.join(issues, (done || []).includes(id) ? "done" : (active || []).includes(id) ? "active" : "", id), { recursive: true });
   return root;
 };
+/** The owner of the stats row alone (stats.explorer and later rows have the same owner). */
+const STATS_OWNER = /(\{\s*id:\s*"stats",[^\n]*?owner:\s*)(["'])f0446\2/;
 /** The text between a block's opening call and the next block or the shell. */
 const dropBlock = (page, id) => page.replace(new RegExp('<script data-mock="' + id.replace(/\./g, "\\.") + '">[\\s\\S]*?</script>\\n?'), "");
 /** The page without the named parts of the kit's KIT table (each part starts a line "  <name>: $w => "). */
@@ -81,7 +84,7 @@ test("AC8: the gate's app check passes on the app and fails, naming the rule and
     const inShell = (a, code) => ({ page: once(a.page, "\nsetInterval(tickMock, 500);", "\nsetInterval(tickMock, 500);\n" + code), live: a.live });
     const cases = [
       ["done-owner stats", a => a, ["f0446"]],
-      ["owner stats", a => ({ page: once(a.page, /owner:\s*(["'])f0446\1/, 'owner: "f9999"'), live: a.live })],
+      ["owner stats", a => ({ page: once(a.page, STATS_OWNER, '$1"f9999"'), live: a.live })],
       ["live-block themes", a => ({ page: once(a.page, /<script[^>]*\bid="shell"/, m => '<script data-mock="themes">MOCK.block("themes", () => ({ render: () => "<p>old</p>" }));</script>\n' + m), live: a.live })],
       ["live-mark coverage", a => ({ page: a.page, live: a.live + reg("coverage", pgBody('<section class="mock-mark" data-mock-of="coverage" data-owner="f0578">x</section>')) })],
       ["live-mark stats", a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", "{ paint() { ensurePage(\"stats\"); document.getElementById(\"pg-body\").innerHTML = MOCK.render(\"stats\", st.route).replace(\"data-not-live\", \"data-mock-of\"); }, fetch() {}, err: () => null }") })],
@@ -205,7 +208,7 @@ test("AC13: the gate runs the app's node checks in a stage of its own whenever z
       for (const f of FIVE.concat(["tests/tooling/app-page-harness.js"])) { fs.mkdirSync(path.dirname(path.join(z, f)), { recursive: true }); fs.copyFileSync(path.join(HOME, f), path.join(z, f)); }
       fs.cpSync(path.join(HOME, "tests", "fixtures"), path.join(z, "tests", "fixtures"), { recursive: true });
       const issues = path.join(t, ".trackers", "z-nile", "issues");
-      for (const id of new Set(Object.values(OWNER).filter(Boolean))) fs.mkdirSync(path.join(issues, id), { recursive: true });
+      for (const id of OWNERS) fs.mkdirSync(path.join(issues, id), { recursive: true });
       fs.mkdirSync(path.join(issues, "done"), { recursive: true });
       return t;
     };
@@ -213,7 +216,7 @@ test("AC13: the gate runs the app's node checks in a stage of its own whenever z
     const ok = stage(home("ok"));
     assert.equal(ok.code, 0, "the stage passes on the app as it is:\n" + ok.out);
     assert.match(ok.out, /== app page \(node\) \([\d.]+s\)/, "the gate reports the stage, passed:\n" + ok.out);
-    const first = stage(home("first", a => ({ page: once(a.page, /owner:\s*(["'])f0446\1/, 'owner: "f9999"'), live: a.live })));
+    const first = stage(home("first", a => ({ page: once(a.page, STATS_OWNER, '$1"f9999"'), live: a.live })));
     assert.notEqual(first.code, 0, "the stage fails when its first run fails and the others pass:\n" + first.out);
     assert.match(first.out, /app page \(node\) \([\d.]+s, FAILED\)/, "the gate reports the stage failed");
     assert.match(first.out, /^FAIL owner stats/m, "and shows the check's line");

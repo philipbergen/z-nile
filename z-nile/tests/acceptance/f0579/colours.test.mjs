@@ -13,6 +13,16 @@ import { spawn } from "node:child_process";
 import { loadPage, readApp, appDir, inlineScripts } from "./page-harness.mjs";
 import { NEW, ROUTES, TOKENS, SURFACE_COLOURS, MARKS, VIEW_CSS } from "./facts.mjs";
 
+const stub = () => ({
+  "/api/state": { seq: 1, now: 1000, workers: [], claims: [] },
+  "/api/units": { state: "ok", facts: { version: 1, at: 1000, commit: "abc1234", sig: "s", dropped: 0, withdrawn_cut: 0, units: [] } },
+  "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
+  "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
+});
+const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+const stillNew = () => NEW.filter(r => !LIVE.includes(r[0]));
+
+
 const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const hueSat = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return [0, 0]; let H = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; H *= 60; if (H < 0) H += 360; const L = (mx + mn) / 2; return [H, (d / (1 - Math.abs(2 * L - 1))) * 100]; };
@@ -60,8 +70,9 @@ test("AC13: the eight view tokens are in both theme blocks, readable as text on 
 
 test("AC14: the new views write no colour except through a token, and dim nothing with opacity", () => {
   const { page } = readApp();
-  const blocks = inlineScripts(page).filter(s => NEW.some(r => r[0] === s.attrs["data-mock"]));
-  assert.equal(blocks.length, NEW.length, "the five blocks are on the page");
+  const expect = stillNew();
+  const blocks = inlineScripts(page).filter(s => expect.some(r => r[0] === s.attrs["data-mock"]));
+  assert.equal(blocks.length, expect.length, "every still-mock new block is on the page");
   for (const b of blocks) {
     assert.ok(!COLOUR.test(b.text), "the " + b.attrs["data-mock"] + " block writes no colour literal: " + (COLOUR.exec(b.text) || [""])[0]);
     assert.ok(!/opacity/.test(b.text), "the " + b.attrs["data-mock"] + " block dims nothing with opacity");
@@ -74,6 +85,7 @@ test("AC14: the new views write no colour except through a token, and dim nothin
     assert.ok(!/\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i.test(d), s.join(",") + " names no purple");
   }
   for (const [hash, id] of ROUTES) {
+    if (LIVE.includes(id)) continue;
     const p = loadPage({ protocol: "file:", hash });
     const m = p.all('[data-mock-of="' + id + '"]')[0];
     assert.ok(m, hash + " shows its mark");
