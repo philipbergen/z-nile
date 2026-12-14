@@ -26,3 +26,12 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-28 02:22	1 spec	0	0	test			0.814	0.510		0.814	tokens,ai
 2026-11-28 02:22	1 spec	0	0	test			0.812	0.510		0.812	tokens,ai
 2026-11-28 02:22	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 23:55	1 spec	0	0	test			1.220	0.870		1.220	tokens,ai
+2026-12-14 23:56	affected	0	0	test			13.628	48.820		13.628	tokens,ai
+2026-12-14 23:56	1 spec	0	0	test			0.403	0.400		0.403	tokens,ai
+2026-12-14 23:56	affected	0	0	test			9.567	30.060		9.567	tokens,ai
+2026-12-14 23:56	1 spec	0	0	test			0.411	0.410		0.411	tokens,ai
+2026-12-14 23:56	1 spec	0	0	test			1.226	1.020		1.226	tokens,ai
+2026-12-14 23:56	1 spec	0	0	test			0.410	0.410		0.410	tokens,ai
+2026-12-14 23:56	3 runs	0	0	other			16.120	50.270			tokens,ai
+2026-12-14 23:56	R0146: refresh trace paths and G1 settled-review guess	0	0	deliver							tokens,wall,cpu,ai
