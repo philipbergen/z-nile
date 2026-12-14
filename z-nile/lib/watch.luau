@@ -99,6 +99,7 @@ local GAME_HOME: { [string]: boolean } = {
 	snake = true,
 	invaders = true,
 	asteroids = true,
+	artillery = true,
 }
 
 local SHARED_ROOT: { [string]: boolean } = {

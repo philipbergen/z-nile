@@ -1,0 +1,67 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-09 05:37	1 spec	0	0	test			4.671	19.460		4.671	tokens,ai
+2026-12-09 05:37	1 run	0	0	other			81.987	19.620			tokens,ai
+2026-12-09 05:38	c0571: red spec, waiting tickets read the moved docs	100	0	build							tokens,wall,cpu,ai
+2026-12-09 05:38	1 spec	0	0	test			1.428	1.120		1.428	tokens,ai
+2026-12-09 05:38	1 run	0	0	other			18.734	1.270			tokens,ai
+2026-12-09 05:38	1 spec	0	0	test			1.419	1.080		1.419	tokens,ai
+2026-12-11 03:26	1 spec	0	0	test			2.463	2.390		2.463	tokens,ai
+2026-12-14 06:51	1 spec	0	0	test			6.489	4.500		6.489	tokens,ai
+2026-12-14 07:00	1 spec	0	0	test			1.439	1.280		1.439	tokens,ai
+2026-12-14 07:00	7 runs	0	0	other			7204.681	124.190			tokens,ai
+2026-12-14 07:04	1 spec	0	0	test			1.626	1.100		1.626	tokens,ai
+2026-12-14 07:04	static	0	0	test			9.581	115.350		9.581	tokens,ai
+2026-12-14 07:04	1 spec	0	0	test			1.435	1.190		1.435	tokens,ai
+2026-12-14 07:04	1 spec	0	0	test			1.618	1.360		1.618	tokens,ai
+2026-12-14 07:04	1 spec	0	0	test			1.420	1.210		1.420	tokens,ai
+2026-12-14 07:04	1 spec	0	0	test			3.660	2.800		3.660	tokens,ai
+2026-12-14 07:04	1 spec	0	0	test			11.987	2.010		11.987	tokens,ai
+2026-12-14 07:04	2 specs	0	0	test			1.628	1.430		1.628	tokens,ai
+2026-12-14 07:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 07:40	1 spec	0	0	test			1.647	1.200		1.647	tokens,ai
+2026-12-14 07:42	affected	0	0	test			18.757	103.800		18.757	tokens,ai
+2026-12-14 07:42	1 spec	0	0	test			0.417	0.440		0.417	tokens,ai
+2026-12-14 07:42	2 specs	0	0	test			2.267	1.810		2.267	tokens,ai
+2026-12-14 07:43	affected	0	0	test			19.542	131.950		19.542	tokens,ai
+2026-12-14 07:43	2 specs	0	0	test			0.416	0.450		0.416	tokens,ai
+2026-12-14 07:43	R0271: verification log and report	0	0	deliver							tokens,wall,cpu,ai
+2026-12-14 07:44	R0271: trace skeleton	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 07:46	1 spec	0	0	test			5.489	2.510		5.489	tokens,ai
+2026-12-14 07:47	affected	0	0	test			34.957	137.650		34.957	tokens,ai
+2026-12-14 07:47	3 specs	0	0	test			1.431	1.130		1.431	tokens,ai
+2026-12-14 07:47	2 specs	0	0	test			1.423	1.060		1.423	tokens,ai
+2026-12-14 07:47	3 specs	0	0	test			1.429	1.170		1.429	tokens,ai
+2026-12-14 07:47	2 specs	0	0	test			1.426	1.110		1.426	tokens,ai
+2026-12-14 07:49	1 spec	0	0	test			4.261	1.890		4.261	tokens,ai
+2026-12-14 07:49	1 spec	0	0	test			1.826	1.340		1.826	tokens,ai
+2026-12-14 07:51	1 spec	0	0	test			1.837	1.350		1.837	tokens,ai
+2026-12-14 07:52	affected	0	0	test			20.506	127.300		20.506	tokens,ai
+2026-12-14 07:51	2 runs	0	0	other			0.815	0.420			tokens,ai
+2026-12-14 07:52	c0571: review 001 fixes	26	28	code-review							tokens,wall,cpu,ai
+2026-12-14 07:52	1 spec	0	0	test			2.035	1.340		2.035	tokens,ai
+2026-12-14 07:52	static	0	0	test			9.752	115.220		9.752	tokens,ai
+2026-12-14 07:53	1 spec	0	0	test			1.631	1.280		1.631	tokens,ai
+2026-12-14 07:53	1 spec	0	0	test			1.834	1.470		1.834	tokens,ai
+2026-12-14 07:53	1 spec	0	0	test			2.035	1.470		2.035	tokens,ai
+2026-12-14 07:53	1 spec	0	0	test			3.855	3.250		3.855	tokens,ai
+2026-12-14 07:54	1 spec	0	0	test			12.020	1.870		12.020	tokens,ai
+2026-12-14 07:54	2 specs	0	0	test			1.839	1.480		1.839	tokens,ai
+2026-12-14 07:54	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 07:54	R0271: final-refute-001 and trace	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 07:55	R0271: final-refute-001 format	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 07:56	R0271: harvest and guesses	0	0	deliver							tokens,wall,cpu,ai
+2026-12-14 08:13	1 spec	0	0	test			1.834	1.250		1.834	tokens,ai
+2026-12-14 08:22	static	0	0	test			9.913	112.840		9.913	tokens,ai
+2026-12-14 08:25	1 spec	0	0	test			0.411	0.460		0.411	tokens,ai
+2026-12-14 08:25	static	0	0	test			9.236	111.930		9.236	tokens,ai
+2026-12-14 08:25	1 spec	0	0	test			1.637	1.270		1.637	tokens,ai
+2026-12-14 08:25	1 spec	0	0	test			1.844	1.440		1.844	tokens,ai
+2026-12-14 08:25	1 spec	0	0	test			1.659	1.310		1.659	tokens,ai
+2026-12-14 08:25	1 spec	0	0	test			3.509	2.880		3.509	tokens,ai
+2026-12-14 08:26	1 spec	0	0	test			12.585	2.130		12.585	tokens,ai
+2026-12-14 08:26	2 specs	0	0	test			1.860	1.550		1.860	tokens,ai
+2026-12-14 08:22	1 run	0	0	other			590.569	0.120			tokens,ai
+2026-12-14 08:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 08:26	R0271: trace at the re-finished layer	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 15:51	affected	0	0	test			119.115	908.120		119.115	tokens,ai
+2026-12-14 15:51	R0271: bind c0571	98	0	deliver							tokens,wall,cpu,ai

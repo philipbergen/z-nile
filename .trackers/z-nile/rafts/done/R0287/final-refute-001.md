@@ -1,0 +1,4 @@
+# Refute 001: R0287 (answers to final-review-001)
+
+- F1: fixed 0181eeca7: c0549's Verification log now says AC5's `check` PASS runs only the two overridden spec files (z-nile Luau specs are suspended), and records the other four run with `ZN_LUAU_SPECS=run`: skill-docs 5, c0114/docs 6, c0120/docs 7, light-path 27; 45 passed, 0 failed. No spec or check.sh change; consequences: none, a tracker document only.
+- F2: fixed 0181eeca7: the Go entries are recorded as guess G11 (step build), and mutants.md lists the three entries no spec fails without, with the reason for each (the Go lists are not live and the port's switch carries the every-game-home cases; the speccache list is only the fallback). No Go test is added: the switch's spec replacement and parity cover it; consequences: the recorded guess changes c0549's approved contract, so `./zn done` waits for the owner's `./zn approve c0549`.

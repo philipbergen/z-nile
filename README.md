@@ -10,7 +10,7 @@ z-nile is a ticket tracker and delivery pipeline for software that AI agents bui
 
 It runs inside an AI CLI. Claude Code is the default, and `.models.toml` names the CLI and model for each stage and lists the other CLIs z-nile can drive.
 
-This repository holds z-nile and the projects it builds: `z-nile/` is the tooling, and `pickman/` and the arcade (`arcade/`, `portal/`, `snake/`, `invaders/`, `asteroids/`) are Roblox games, with their shared library and start place, built with it.
+This repository holds z-nile and the projects it builds: `z-nile/` is the tooling, and `pickman/`, the arcade (`arcade/`, `portal/`, `snake/`, `invaders/`, `asteroids/`) and `artillery/` are Roblox games, with their shared library and start place, built with it.
 
 ## What it does
 

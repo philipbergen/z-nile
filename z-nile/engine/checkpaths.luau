@@ -76,6 +76,7 @@ local PREFIXES = {
 	"snake/",
 	"invaders/",
 	"asteroids/",
+	"artillery/",
 	"tracker/",
 	".tracker/",
 	".trackers/",

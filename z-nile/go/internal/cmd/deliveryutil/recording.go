@@ -113,6 +113,7 @@ var (
 
 	watchGameHomes = map[string]bool{
 		"arcade": true, "pickman": true, "portal": true, "snake": true, "invaders": true, "asteroids": true,
+		"artillery": true,
 	}
 	watchSharedRoot = map[string]bool{
 		"zn": true, ".luaurc": true, "rokit.toml": true, "selene.toml": true, "stylua.toml": true,

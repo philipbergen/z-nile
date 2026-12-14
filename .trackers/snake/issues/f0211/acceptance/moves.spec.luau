@@ -1,5 +1,5 @@
 --!strict
--- f0211 acceptance: movement (snake/.tracker/game-design.md, "Movement"): the start, the Ready, one tile per step at
+-- f0211 acceptance: movement (snake/game-design.md, "Movement"): the start, the Ready, one tile per step at
 -- the map's speed, Left and Right relative to the heading, two buffered turns, and a clock that does not depend
 -- on how time is cut.
 local Maps = require("@logic/Maps")

@@ -80,6 +80,7 @@ local DEFAULT_CROSS_HOMES: { string } = {
 	"snake",
 	"invaders",
 	"asteroids",
+	"artillery",
 }
 
 local REPO_TOKENS: { string } = {
