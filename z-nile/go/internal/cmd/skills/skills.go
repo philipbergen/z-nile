@@ -32,20 +32,9 @@ var MovedSkills = map[string]string{
 	"z-run":    "z-code",
 }
 
-// RenamedSkills maps c0115 legacy skill folder names to the skill names they were renamed to.
-var RenamedSkills = map[string]string{
-	"make" + "-issue":   "z-ticket",
-	"ticket" + "-prep":  "z-design",
-	"ready" + "-raft":   "z-ready",
-	"launch" + "-raft":  "z-run",
-	"execute" + "-raft": "zz-execute",
-	"stop" + "-raft":    "z-stop",
-	"review":            "zz-review",
-	"tracker":           "zz-rules",
-	"metrics":           "zz-stats",
-	"testing":           "zz-test",
-	"architecture":      "zz-arch",
-}
+// RenamedSkills is the c0115 rename block of z-nile/engine/skills.luau, loaded by renamed.go.
+// That block is the one place the old names stay; this map is empty when the file cannot be read.
+var RenamedSkills = map[string]string{}
 
 // Folder describes one project's skills folder path.
 type Folder struct {

@@ -107,6 +107,27 @@ type Query struct {
 	Words  []string
 }
 
+// TagCount records the number of harvested review findings and distinct items referencing a lesson tag.
+type TagCount struct {
+	Tag      string
+	Findings int
+	Items    int
+}
+
+// RaftRounds records one raft's design review count and optional created-day number for RoundsSplit.
+type RaftRounds struct {
+	ID     string
+	Rounds int
+	Start  *int
+}
+
+// Split holds aggregated raft count, design round count, and mean rounds per raft for one side of the lessons cutoff.
+type Split struct {
+	Rafts  int
+	Rounds int
+	Mean   float64
+}
+
 const lessonsUsage = "usage: ./zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]\n" +
 	"       ./zn lessons --tags | --check | --graduate | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]"
 
@@ -1332,6 +1353,119 @@ func sortedSubDirs(path string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// LoadTree reads every skill, lesson, review, harvest.md, graduated.tsv, and legacy-lessons.txt under root.
+func LoadTree(root string) (Tree, error) {
+	return Load(root)
+}
+
+var lessonDayRe = regexp.MustCompile(`^(\d{4})-(\d{2})-(\d{2})$`)
+
+func daysFromCivil(y, m, d int) int {
+	yy := y
+	if m <= 2 {
+		yy--
+	}
+	era := yy / 400
+	if yy < 0 && yy%400 != 0 {
+		era--
+	}
+	yoe := yy - era*400
+	moy := m + 9
+	if m > 2 {
+		moy = m - 3
+	}
+	doy := (153*moy+2)/5 + d - 1
+	doe := yoe*365 + yoe/4 - yoe/100 + doy
+	return era*146097 + doe - 719468
+}
+
+// Day converts a YYYY-MM-DD calendar date to days since 1970-01-01, matching lessons.day.
+func Day(date string) (int, bool) {
+	m := lessonDayRe.FindStringSubmatch(date)
+	if m == nil {
+		return 0, false
+	}
+	y, _ := strconv.Atoi(m[1])
+	mo, _ := strconv.Atoi(m[2])
+	dd, _ := strconv.Atoi(m[3])
+	if mo < 1 || mo > 12 || dd < 1 || dd > 31 {
+		return 0, false
+	}
+	return daysFromCivil(y, mo, dd), true
+}
+
+// TagCounts counts harvested review findings and distinct items per lesson tag, sorted most findings then tag order.
+func TagCounts(all []Lesson, items []Item) []TagCount {
+	tagsOf := make(map[string][]string, len(all))
+	for _, l := range all {
+		tagsOf[l.ID] = l.Tags
+	}
+	sortedItems := make([]Item, len(items))
+	copy(sortedItems, items)
+	sort.Slice(sortedItems, func(i, j int) bool { return sortedItems[i].ID < sortedItems[j].ID })
+
+	findings := make(map[string]int)
+	seen := make(map[string]map[string]bool)
+	for _, item := range sortedItems {
+		if !item.HasHarvest {
+			continue
+		}
+		entries, _ := ParseHarvest(item.ID, item.Harvest)
+		for _, e := range entries {
+			if e.HasNote {
+				continue
+			}
+			hit := make(map[string]bool)
+			for _, lid := range e.Lessons {
+				for _, tag := range tagsOf[lid] {
+					hit[tag] = true
+				}
+			}
+			for tag := range hit {
+				findings[tag]++
+				if seen[tag] == nil {
+					seen[tag] = make(map[string]bool)
+				}
+				seen[tag][item.ID] = true
+			}
+		}
+	}
+	out := make([]TagCount, 0, len(findings))
+	for tag, n := range findings {
+		out = append(out, TagCount{Tag: tag, Findings: n, Items: len(seen[tag])})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Findings != out[j].Findings {
+			return out[i].Findings > out[j].Findings
+		}
+		return out[i].Tag < out[j].Tag
+	})
+	return out
+}
+
+// RoundsSplit splits dated rafts with design rounds into before and after cutoff (with nil cutoff putting all in before).
+func RoundsSplit(rafts []RaftRounds, cutoff *int) (before, after Split) {
+	for _, r := range rafts {
+		if r.Start == nil || r.Rounds == 0 {
+			continue
+		}
+		if cutoff != nil && *r.Start >= *cutoff {
+			after.Rafts++
+			after.Rounds += r.Rounds
+		} else {
+			before.Rafts++
+			before.Rounds += r.Rounds
+		}
+	}
+	if before.Rafts > 0 {
+		before.Mean = float64(before.Rounds) / float64(before.Rafts)
+	}
+	if after.Rafts > 0 {
+		after.Mean = float64(after.Rounds) / float64(after.Rafts)
+	}
+	return before, after
 }
 
 // Load reads every skill, lesson, review, harvest.md, graduated.tsv, and legacy-lessons.txt under root.

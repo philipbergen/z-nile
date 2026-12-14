@@ -18,28 +18,31 @@ import (
 
 // State captures the repository's current setup configuration, scanned CLIs, and warnings.
 type State struct {
-	Root            string            `json:"-"`
-	LiveDir         string            `json:"-"`
-	Mode            Mode              `json:"mode"`
-	RecommendedMode Mode              `json:"recommended_mode"`
-	LookupNotice    string            `json:"lookup_notice,omitempty"`
-	HasOrigin       bool              `json:"has_origin"`
-	HasRemote       bool              `json:"has_remote"`
-	TrackerAddress  string            `json:"tracker_address,omitempty"`
-	Project         string            `json:"project"`
-	DefaultProject  string            `json:"default_project,omitempty"`
-	Gitignore       bool              `json:"gitignore"`
-	HasProjectsTOML bool              `json:"has_projects_toml"`
-	HasSettings     bool              `json:"has_settings"`
-	HasModelsTOML   bool              `json:"has_models_toml"`
-	ExistingModels  string            `json:"-"`
-	TestCommand     string            `json:"test_command"`
-	WebhookURL      string            `json:"webhook_url"`
-	Preset          string            `json:"preset"`
-	CLIs            []CLIStatus       `json:"clis"`
-	SeenModels      SeenModels        `json:"-"`
-	Bindings        []ActivityBinding `json:"bindings,omitempty"`
-	Warnings        Warnings          `json:"warnings"`
+	Root            string `json:"-"`
+	LiveDir         string `json:"-"`
+	Mode            Mode   `json:"mode"`
+	RecommendedMode Mode   `json:"recommended_mode"`
+	LookupNotice    string `json:"lookup_notice,omitempty"`
+	HasOrigin       bool   `json:"has_origin"`
+	HasRemote       bool   `json:"has_remote"`
+	TrackerAddress  string `json:"tracker_address,omitempty"`
+	Project         string `json:"project"`
+	DefaultProject  string `json:"default_project,omitempty"`
+	Gitignore       bool   `json:"gitignore"`
+	HasProjectsTOML bool   `json:"has_projects_toml"`
+	HasSettings     bool   `json:"has_settings"`
+	HasModelsTOML   bool   `json:"has_models_toml"`
+	ExistingModels  string `json:"-"`
+	TestCommand     string `json:"test_command"`
+	// LuauSpecs carries the loaded file's [gate] luau_specs (c0581) into the file the plan writes; the setup screen
+	// neither shows nor edits it.
+	LuauSpecs  string            `json:"-"`
+	WebhookURL string            `json:"webhook_url"`
+	Preset     string            `json:"preset"`
+	CLIs       []CLIStatus       `json:"clis"`
+	SeenModels SeenModels        `json:"-"`
+	Bindings   []ActivityBinding `json:"bindings,omitempty"`
+	Warnings   Warnings          `json:"warnings"`
 }
 
 // Warnings holds model cost and same-family review alerts.
@@ -339,6 +342,7 @@ func buildStateWithOrigin(root, liveDir string, scanned []CLIStatus, hasRemote, 
 		st.Project = loadedSettings.Project
 		st.Gitignore = loadedSettings.Gitignore
 		st.TestCommand = loadedSettings.TestCommand
+		st.LuauSpecs = loadedSettings.LuauSpecs
 	} else {
 		if st.HasProjectsTOML && !dirExists(filepath.Join(root, ".trackers", ".git")) {
 			st.Mode = ModeInRepo
@@ -525,6 +529,10 @@ func PlanApply(cur State, upd Update) (ApplyPlan, error) {
 		default:
 			return plan, fmt.Errorf("unknown tracker mode %q", mode)
 		}
+		// c0581: [gate] luau_specs lives in z-nile/settings.toml (the in-repo mode) alone; another mode would delete it
+		if cur.LuauSpecs != "" && mode != ModeInRepo {
+			return plan, fmt.Errorf("z-nile/settings.toml has [gate] luau_specs = %q: only the owner removes it, so the tracker mode stays %s until they do", cur.LuauSpecs, ModeInRepo)
+		}
 		project := strings.TrimSpace(upd.Project)
 		if project == "" {
 			project = cur.Project
@@ -547,6 +555,7 @@ func PlanApply(cur State, upd Update) (ApplyPlan, error) {
 			Project:     project,
 			Gitignore:   upd.Gitignore,
 			TestCommand: strings.TrimSpace(upd.TestCommand),
+			LuauSpecs:   cur.LuauSpecs,
 		}
 		settingsBody := FormatSettings(sf)
 		plan.SettingsBody = settingsBody

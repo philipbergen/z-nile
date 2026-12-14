@@ -22,7 +22,13 @@ type SettingsFile struct {
 	Project     string
 	Gitignore   bool
 	TestCommand string
+	// LuauSpecs is "suspended" while [gate] luau_specs = "suspended" is set (c0581: z-nile's Luau suite specs are
+	// skipped by the gate), and "" otherwise. Only the owner adds or removes the line.
+	LuauSpecs string
 }
+
+// LuauSpecsSuspended is the one value [gate] luau_specs takes.
+const LuauSpecsSuspended = "suspended"
 
 // ParseSettings parses a strict TOML subset for settings.toml and refuses unknown keys, sections, or types.
 func ParseSettings(text string) (SettingsFile, error) {
@@ -48,7 +54,7 @@ func ParseSettings(text string) (SettingsFile, error) {
 				return SettingsFile{}, fmt.Errorf("settings.toml line %d: unexpected trailing text after header", lineNo)
 			}
 			name := strings.TrimSpace(line[1:end])
-			if name != "tracker" && name != "test" {
+			if name != "tracker" && name != "test" && name != "gate" {
 				return SettingsFile{}, fmt.Errorf("settings.toml line %d: unknown section [%s]", lineNo, name)
 			}
 			if seenSections[name] {
@@ -104,6 +110,15 @@ func ParseSettings(text string) (SettingsFile, error) {
 				return SettingsFile{}, err
 			}
 			out.TestCommand = s
+		case "gate.luau_specs":
+			s, err := parseTOMLString(val, lineNo)
+			if err != nil {
+				return SettingsFile{}, err
+			}
+			if s != LuauSpecsSuspended {
+				return SettingsFile{}, fmt.Errorf("settings.toml line %d: gate.luau_specs must be %q, not %q", lineNo, LuauSpecsSuspended, s)
+			}
+			out.LuauSpecs = s
 		default:
 			return SettingsFile{}, fmt.Errorf("settings.toml line %d: unknown key %q in [%s]", lineNo, key, section)
 		}
@@ -133,6 +148,12 @@ func FormatSettings(s SettingsFile) string {
 	b.WriteString("command = ")
 	b.WriteString(formatTOMLString(s.TestCommand))
 	b.WriteByte('\n')
+	if s.LuauSpecs != "" {
+		b.WriteString("\n[gate]\n")
+		b.WriteString("luau_specs = ")
+		b.WriteString(formatTOMLString(s.LuauSpecs))
+		b.WriteByte('\n')
+	}
 	return b.String()
 }
 

@@ -1,0 +1,5 @@
+[tracker]
+mode = "in-repo"
+
+[gate]
+luau_specs = "suspended"

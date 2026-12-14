@@ -490,6 +490,27 @@ func MoveOnOrigin(
 	edits map[string]map[string]string,
 	raise *RaiseSpec,
 ) (publish.Result, error) {
+	var snapWhole func(snap publish.Snapshot) string
+	if whole != nil {
+		snapWhole = func(snap publish.Snapshot) string { return whole(snap.Paths, snap.Read) }
+	}
+	return MoveOnOriginGuarded(ctx, env, ids, to, statusVal, message, verify, snapWhole, edits, GuardOptions(raise))
+}
+
+// MoveOnOriginGuarded is MoveOnOrigin with the caller's own publish guard (a light claim's validator, say): the one
+// implementation of an item move on origin/main that Wave B and Wave C share.
+func MoveOnOriginGuarded(
+	ctx context.Context,
+	env guardutil.Env,
+	ids []string,
+	to store.State,
+	statusVal string,
+	message string,
+	verify func(id, st string) string,
+	whole func(snap publish.Snapshot) string,
+	edits map[string]map[string]string,
+	guard publish.GuardOptions,
+) (publish.Result, error) {
 	e := env.Normalized()
 	pub := Publishing(ctx, e.RepoRoot, e.Environ, e.Stderr)
 	if err := RefuseStale(ctx, e.RepoRoot, e.Environ, pub); err != nil {
@@ -497,7 +518,7 @@ func MoveOnOrigin(
 	}
 	build := func(snap publish.Snapshot) ([]publish.Change, error) {
 		if whole != nil {
-			if refusal := whole(snap.Paths, snap.Read); refusal != "" {
+			if refusal := whole(snap); refusal != "" {
 				return nil, errors.New(refusal)
 			}
 		}
@@ -565,7 +586,7 @@ func MoveOnOrigin(
 		return changes, nil
 	}
 	return PublishCommit(ctx, e, build, func() string { return message }, publish.Options{
-		Guard: GuardOptions(raise),
+		Guard: guard,
 		Env:   e.Environ,
 	})
 }
