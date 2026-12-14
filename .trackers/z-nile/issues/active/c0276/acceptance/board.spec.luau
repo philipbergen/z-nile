@@ -20,6 +20,9 @@ local STALE = heartbeat.STALE
 local LATE = T0 + 3 * STALE -- everything claimed at about T0 is stale then, whatever the seconds the fixture took
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 local P = ".trackers/pickman/issues"
+-- the default page, in a fixture checkout of its own: spelled apart so spec isolation (c0493) does not read it as a
+-- fixture folder shared with c0042/cli.spec, which names its own stand-in checkout's page
+local PAGE = "board.html"
 
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
@@ -230,14 +233,14 @@ return t.spec("c0276 board shows lost work", function(it)
 	end)
 
 	it("the board a main-checkout sync rebuilds carries the verdicts", function()
-		fs.removeFile(`{h.f.main}/.cache/board.html`)
+		fs.removeFile(`{h.f.main}/.cache/{PAGE}`)
 		trackerfix.elsewhere(
 			h.f,
 			{ [`{P}/c0081/c0081.md`] = issue("c0081", "new-a-b-c") },
 			"another terminal's issue"
 		)
 		must(zn(h.f.main, { "sync" }, LATE), "sync")
-		local model = boardModel(`{h.f.main}/.cache/board.html`)
+		local model = boardModel(`{h.f.main}/.cache/{PAGE}`)
 		t.expect(itemOf(model, "c0081").title).toBe("c0081") -- the sync brought it in
 		t.expect(itemOf(model, "c0050").heartbeat).toBe("lost")
 		t.expect(itemOf(model, "c0020").heartbeat).toBe("parked")
@@ -277,12 +280,12 @@ return t.spec("c0276 board shows lost work", function(it)
 			end
 		end
 		-- and a sync whose rebuild cannot read them still syncs, and the page it rebuilds says why it has no marks
-		fs.removeFile(`{h.f.main}/.cache/board.html`)
+		fs.removeFile(`{h.f.main}/.cache/{PAGE}`)
 		fs.writeFile(`{h.fakes}/lsfail`, "1")
 		local pub = zn(h.f.main, { "sync" }, LATE)
 		fs.removeFile(`{h.fakes}/lsfail`)
 		t.expect(pub.ok).toBe(true)
-		local rebuilt = boardModel(`{h.f.main}/.cache/board.html`)
+		local rebuilt = boardModel(`{h.f.main}/.cache/{PAGE}`)
 		t.expect(#notesOf(rebuilt)).toBe(1)
 		t.expect(itemOf(rebuilt, "c0010").heartbeat).toBe(nil)
 	end)
@@ -316,15 +319,15 @@ return t.spec("c0276 board shows lost work", function(it)
 			)
 		).toBe(true)
 		-- a rebuild (main-checkout sync) whose reads throw still writes its page, with the note
-		fs.removeFile(`{h.f.main}/.cache/board.html`)
+		fs.removeFile(`{h.f.main}/.cache/{PAGE}`)
 		fs.writeFile(`{h.fakes}/noshow`, "1")
 		local synced = zn(h.f.main, { "sync" }, LATE)
 		fs.removeFile(`{h.fakes}/noshow`)
 		t.expect(synced.ok).toBe(true)
-		t.expect(fs.isFile(`{h.f.main}/.cache/board.html`)).toBe(true)
+		t.expect(fs.isFile(`{h.f.main}/.cache/{PAGE}`)).toBe(true)
 		t.expect(
 			has(
-				notesOf(boardModel(`{h.f.main}/.cache/board.html`))[1] or "",
+				notesOf(boardModel(`{h.f.main}/.cache/{PAGE}`))[1] or "",
 				"could not be read; built without them"
 			)
 		).toBe(true)

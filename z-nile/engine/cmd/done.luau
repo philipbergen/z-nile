@@ -4,6 +4,7 @@ local approval = require("../approval")
 local boardrefresh = require("../boardrefresh")
 local checks = require("../checks")
 local cliLib = require("../cli")
+local dc = require("../discardedge")
 local frontLib = require("../front")
 local fs = require("@lune/fs")
 local gateLib = require("../gate")
@@ -564,6 +565,11 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	-- c0275: the work claim's heartbeat branch goes once the delivery is on main (it is no claim there any more)
 	if workStamp ~= "" then
 		hb.dropBranch(workStamp)
+	end
+	-- c0277: the raft is finished: the worktrees discarded for it go (unless they still hold unrecovered work)
+	local swept, sweep = pcall(dc.sweepDiscarded, true)
+	if swept then
+		dc.sweepSay(sweep :: any, false)
 	end
 	print(`landed {raft.id}`)
 end

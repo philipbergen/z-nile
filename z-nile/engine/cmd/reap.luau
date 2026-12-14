@@ -1,6 +1,7 @@
 --!strict
 -- Tracker CLI command `reap`, split from z-nile/engine/main.luau (c0441).
 local cliLib = require("../cli")
+local dc = require("../discardedge")
 local guardLib = require("../guard")
 local process = require("@lune/process")
 local reapLib = require("../reap")
@@ -252,6 +253,16 @@ end
 
 return function(_pos: { string }, opts: cliLib.Opts, _usage: string)
 	if opts["--auto"] == nil then
+		-- c0277: a plain `./zn reap` also lists the discarded worktrees left over (their work ended, but they still hold
+		-- work that exists nowhere else); it removes none. The session-end and quiet forms say nothing of them.
+		if opts["--session-end"] == nil and opts["--quiet"] == nil and not guardLib.guarded(true) then
+			local swept, found = pcall(dc.sweepDiscarded, false)
+			if swept then
+				for _, line in (found :: any).left do
+					stdio.ewrite(`reap: discarded worktree left over {line}\n`)
+				end
+			end
+		end
 		if reapRun(opts) then
 			process.exit(1)
 		end

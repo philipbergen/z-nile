@@ -261,7 +261,8 @@ local function branches(f: trackerfix.Fixture): { string }
 	local out: { string } = {}
 	for line in string.gmatch(git(f.main, { "ls-remote", "--heads", "origin" }), "[^\n]+") do
 		local name = string.match(line, "refs/heads/(.+)$")
-		if name and name ~= "main" then
+		-- hb/<stamp> is a claim's heartbeat (c0265, c0275), not a branch of the work
+		if name and name ~= "main" and string.sub(name, 1, 3) ~= "hb/" then
 			table.insert(out, name)
 		end
 	end

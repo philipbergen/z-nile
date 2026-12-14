@@ -3,6 +3,7 @@
 local audit = require("../audit")
 local boardrefresh = require("../boardrefresh")
 local cliLib = require("../cli")
+local dc = require("../discardedge")
 local frontLib = require("../front")
 local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
@@ -291,6 +292,11 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 			end
 		end
 		print(`{branch} and {pr} are left as they are: close or keep them yourself`)
+	end
+	-- c0277: the raft is given back: the worktrees discarded for it go (unless they still hold unrecovered work)
+	local swept, sweep = pcall(dc.sweepDiscarded, true)
+	if swept then
+		dc.sweepSay(sweep :: any, false)
 	end
 	print(`stopped {raft.id} ({table.concat(ids, ", ")})`)
 end

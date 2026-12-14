@@ -1671,6 +1671,7 @@ function board.withVerdicts(m: Model, verdicts: { Verdict }): Model
 		return out
 	end
 	local out = table.clone(m)
+	droppedBy[out] = droppedBy[m] -- the copy keeps what collect dropped (droppedOf reads it: the units index)
 	out.rafts = marked(m.rafts)
 	out.issues = marked(m.issues)
 	local function groups(g: Groups): Groups

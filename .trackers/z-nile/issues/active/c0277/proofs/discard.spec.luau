@@ -13,7 +13,7 @@ local t = require("@tests/lib/t")
 local task = require("@lune/task")
 local trackerfix = require("@tests/lib/trackerfix")
 
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 local STAMP = "preparing-lucky-violet-heron"
 local MARKER = "." .. "cache/discarded"
 local BEATER = "." .. "cache/tracker-beater"
@@ -111,7 +111,7 @@ return t.spec("c0277 real-time proofs: nothing beats from a discarded worktree",
 	it("the dispatcher stops beating a step whose worktree was renamed away", function()
 		local fx = fakecli.new("c0277-proof-dispatch", {
 			[".models.toml"] = MODELS,
-			["pickman/.tracker/issues/c0050/c0050.md"] = trackerfix.stub("c0050", "claimed", STAMP),
+			[".trackers/pickman/issues/c0050/c0050.md"] = trackerfix.stub("c0050", "claimed", STAMP),
 		})
 		h = fx
 		local function epoch(): number
@@ -158,7 +158,7 @@ return t.spec("c0277 real-time proofs: nothing beats from a discarded worktree",
 			-- still remembers the old one. The dispatcher's `worktree(ctx, ...)` goes through the lookup, so it gets the copy.
 			local fx = fakecli.new("c0277-proof-reready", {
 				[".models.toml"] = MODELS,
-				["pickman/.tracker/issues/c0050/c0050.md"] = trackerfix.stub("c0050", "claimed", STAMP),
+				[".trackers/pickman/issues/c0050/c0050.md"] = trackerfix.stub("c0050", "claimed", STAMP),
 			})
 			h = fx
 			local old =

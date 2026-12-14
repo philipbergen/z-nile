@@ -86,7 +86,12 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 			alive = sh.run("kill", { "-0", tostring(session) }).ok
 		end
 		local there = fs.isDir(home)
-		return heartbeat.gone(alive, there, there and (isMain or stamps.stampMemory(id, home) ~= ""))
+		return heartbeat.gone(
+			alive,
+			there,
+			there and (isMain or stamps.stampMemory(id, home) ~= ""),
+			there and fs.isFile(`{home}/{heartbeat.DISCARDED}`) -- c0277: a takeover discarded this worktree
+		)
 	end
 	while true do
 		local here, unreadable = hb.stampNow(id)

@@ -67,3 +67,15 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 11:46	6 specs	0	0	test			33.549	40.910		33.549	tokens,ai
 2026-12-14 10:54	4 runs	0	0	other			72.476	3.170			tokens,ai
 2026-12-14 11:46	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-14 20:05	R0100: review-004	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-11-14 23:02	R0100: addressed during execution, c0276 spec note	0	0	code-review							tokens,wall,cpu,ai
+2026-11-15 08:30	R0100: refute-005 names c0338	0	0	code-review							tokens,wall,cpu,ai
+2026-11-15 09:56	R0100: final refute, trace for the top layer	0	0	code-review		claude-fable-5-2					tokens,wall,cpu,ai
+2026-11-15 16:40	R0100: refresh shas in final refute and trace	0	0	code-review		claude-fable-5-2					tokens,wall,cpu,ai
+2026-11-15 16:46	R0100: refresh shas again	147	0	code-review		claude-fable-5-2					tokens,wall,cpu,ai
+2026-12-14 12:39	c0277: port logs, c0276 spec follows spec isolation	0	0	deliver							tokens,wall,cpu,ai
+2026-12-14 12:40	c0277: harvest tags and lesson keep rule	0	15	deliver							tokens,wall,cpu,ai
+2026-12-14 12:45	c0277: watch files	4	0	deliver							tokens,wall,cpu,ai
+2026-12-14 12:53	R0100: trace skeleton for final review round 2	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 13:55	c0277: fix the suite specs the port broke	7	2	build							tokens,wall,cpu,ai
+2026-12-14 14:00	c0277: list the moved discard marker read	3	0	build							tokens,wall,cpu,ai

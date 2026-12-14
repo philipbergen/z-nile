@@ -185,6 +185,17 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		["return `refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`"] = "a message",
 		["stateDir = `.cache/idea-run/{id}/{phase}`,"] = "the idea stage's supervisor state for one attempt (pid, stdin, stop, measure); gitignored under this checkout's .cache, written by the runner the same way a dispatch step's state dir is",
 	},
+	["z-nile/engine/discardedge.luau"] = {
+		["local cache = `{dir}/.cache`"] = "c0277: a read of another checkout's folder, to list the claims its memory holds; nothing is written",
+		["fs.writeDir(`{path}/.cache`)"] = "c0277: a worktree's folder itself (fs.writeDir of an existing folder writes nothing), before the marker or the fresh file is renamed in",
+	},
+	["z-nile/engine/beathook.luau"] = {
+		['if fs.isFile(".cache/discarded") then'] = "c0277: read only: a discarded worktree refuses every command but reap",
+	},
+	["z-nile/engine/heartbeat.luau"] = {
+		['heartbeat.DISCARDED = ".cache/discarded"'] = "c0277: the marker a takeover leaves in the old worktree: a temp file written with sh.writeReplacing, then hard-linked in with `ln`, which refuses an existing path (hb.claimFile); every other command only reads it",
+		['heartbeat.FRESH = ".cache/fresh"'] = "c0277: the epoch a takeover made a copy, written with sh.writeReplacing (a rename), removed when the copy gets claim memory",
+	},
 	["z-nile/engine/cmd/start.luau"] = {
 		['fs.writeDir(".cache")'] = "the folder itself (fs.writeDir of an existing folder writes nothing)",
 	},

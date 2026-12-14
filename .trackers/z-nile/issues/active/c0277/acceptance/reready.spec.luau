@@ -14,7 +14,7 @@ local trackerfix = require("@tests/lib/trackerfix")
 
 local h: fakecli.Harness
 local T0 = os.time()
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
@@ -48,7 +48,7 @@ local function dir(name: string): string
 	return `{h.f.main}/.worktree/{name}`
 end
 local function stampOf(): string
-	local text = fixture.git(h.f.origin, { "show", "main:pickman/.tracker/rafts/active/R0020/R0020.md" })
+	local text = fixture.git(h.f.origin, { "show", "main:.trackers/pickman/rafts/active/R0020/R0020.md" })
 	return string.match(text, "\nstatus: ([%a%-]+)\n") or error("R0020 has no stamp on origin")
 end
 
@@ -56,7 +56,7 @@ return t.spec("c0277 a raft stopped and readied again", function(it)
 	it("sets up a readied raft whose worktree adopted the claim", function()
 		h = fakecli.new("c0277-reready", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# architecture\n",
+			[".trackers/pickman/architecture.md"] = "# architecture\n",
 			[`{P}/c0040/c0040.md`] = (string.gsub(
 				string.gsub(
 					trackerfix.stub("c0040", "c0040", "prepared-quiet-copper-falcon"),
@@ -68,8 +68,8 @@ return t.spec("c0277 a raft stopped and readied again", function(it)
 				1
 			)),
 			[`{P}/c0040/check.sh`] = CHECK,
-			["pickman/.tracker/rafts/R0020/R0020.md"] = "---\nid: R0020\ntype: chore\ntitle: Lost\nslug: lost\nsingle: false\nissues: [c0040]\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0020\n",
-			["pickman/.tracker/rafts/R0020/check.sh"] = CHECK,
+			[".trackers/pickman/rafts/R0020/R0020.md"] = "---\nid: R0020\ntype: chore\ntitle: Lost\nslug: lost\nsingle: false\nissues: [c0040]\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0020\n",
+			[".trackers/pickman/rafts/R0020/check.sh"] = CHECK,
 		})
 		must(zn(h.f.main, { "ready", "R0020" }, T0), "ready R0020")
 		local rw = trim(must(zn(h.f.main, { "worktree", "R0020" }), "worktree"))

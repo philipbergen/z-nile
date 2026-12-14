@@ -14,7 +14,7 @@ local trackerfix = require("@tests/lib/trackerfix")
 local h: fakecli.Harness
 local T0 = os.time()
 local LATE = T0 + 3 * heartbeat.STALE
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 local GH =
 	'#!/bin/sh\nif [ "$1" = pr ] && [ "$2" = list ]; then\n  cat "$FAKE_DIR/prs.json" 2>/dev/null || echo "[]"\n  exit 0\nfi\nexit 0\n'
 local MARKS = "." .. "cache/tracker-beats"

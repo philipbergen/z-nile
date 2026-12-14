@@ -1,15 +1,54 @@
-- design-review-001 F1: z-raft/main-changed-a-skill-walk-its-loops
-- design-review-001 F2: z-raft/main-changed-a-skill-walk-its-loops
-- design-review-001 F3: z-raft/escalations-are-bullets
-- design-review-001 F4: z-design/quote-other-preps-before-promising
-- design-review-001 F5: z-raft/main-changed-a-skill-walk-its-loops
-- design-review-001 F6: z-design/prove-specs-pass-on-a-prototype
-- note merging the five heartbeat prototypes was textually clean but declared `local hb` twice and dropped main's new uses of two inlined requires; only the real-time proofs and the lint stage caught them: z-raft/run-sequestered-specs-on-all-prototypes-together
-- design-review-002 F1: z-raft/order-names-members-once
-- design-review-002 F2: z-design/guards-name-slow-tier-specs
-- design-review-002 F3: z-design/restated-rules-move-together
-- design-review-002 F4: z-raft/cross-raft-order-written-in-both
-- design-review-002 F5: zz-test/no-vacuous-pass
-- design-review-002 F6: z-raft/interface-names-every-writer
-- design-review-002 F7: z-design/new-rules-migrate-existing-work
-- design-review-002 F8: z-raft/plan-the-switch-over
+- design-review-001 F1 (erred z-raft): z-raft/main-changed-a-skill-walk-its-loops
+- design-review-001 F2 (erred z-raft): z-raft/main-changed-a-skill-walk-its-loops
+- design-review-001 F3 (erred z-raft): z-raft/escalations-are-bullets
+- design-review-001 F4 (erred z-design): z-design/quote-other-preps-before-promising
+- design-review-001 F5 (erred z-raft): z-raft/main-changed-a-skill-walk-its-loops
+- design-review-001 F6 (erred z-design): z-design/prove-specs-pass-on-a-prototype
+- note merging the five heartbeat prototypes was textually clean but declared `local hb` twice and dropped main's new uses of two inlined requires; only the real-time proofs and the lint stage caught them (erred z-raft): z-raft/run-sequestered-specs-on-all-prototypes-together
+- design-review-002 F1 (erred z-raft): z-raft/order-names-members-once
+- design-review-002 F2 (erred z-design): z-design/guards-name-slow-tier-specs
+- design-review-002 F3 (erred z-design): z-design/restated-rules-move-together
+- design-review-002 F4 (erred z-raft): z-raft/cross-raft-order-written-in-both
+- design-review-002 F5 (erred zz-test): zz-test/no-vacuous-pass
+- design-review-002 F6 (erred z-raft): z-raft/interface-names-every-writer
+- design-review-002 F7 (erred z-design): z-design/new-rules-migrate-existing-work
+- design-review-002 F8 (erred z-raft): z-raft/plan-the-switch-over
+- review-001 F1 (erred zz-execute): one-off: the one reader that listed at a moving ref is fixed
+- review-001 F2 (erred zz-arch): zz-arch/children-need-a-lifeline
+- review-001 F3 (erred zz-execute): one-off: the heartbeat's own wrapper, fixed and specified
+- review-001 F4 (erred z-design): z-design/restated-rules-move-together
+- review-001 F5 (erred zz-execute): one-off: covered by the graduated rule one-reader-per-format
+- review-002 F1 (erred zz-execute): one-off: order fixed in done and pinned by a spec
+- review-002 F2 (erred zz-execute): one-off: fixed where found and said in the comment on hb.claimsRead
+- review-002 F3 (erred zz-execute): one-off: one text moved to its owner
+- review-002 F4 (erred zz-execute): one-off: covered by the graduated rule
+- review-002 F5 (erred z-design): z-design/restated-rules-move-together
+- review-003 F1 (erred zz-execute): zz-execute/fix-rounds-rerun-every-member-check
+- review-003 F2 (erred z-design): z-design/restated-rules-move-together
+- review-004 F1 (erred zz-execute): one-off: covered by the graduated rule
+- review-004 F2 (erred z-design): z-design/restated-rules-move-together
+- review-004 F3 (erred z-design): z-design/restated-rules-move-together
+- review-004 F4 (erred zz-execute): one-off: covered by the graduated rule
+- review-005 F1 (erred z-design, upstream zz-test): z-design/new-rules-migrate-existing-work, zz-test/detached-helpers-meet-the-reaper
+- review-005 F2 (erred zz-execute): one-off: one beater starter; fixed and pinned by beater-single.spec
+- review-005 F3 (erred zz-execute): one-off: accepted and written down for this feature
+- review-005 F4 (erred zz-execute): one-off: fixed where found and said in the comment on hb.claimsRead
+- review-005 F5 (erred zz-execute): one-off: covered by the graduated rule
+- review-005 F6 (erred z-design): z-design/restated-rules-move-together
+- final-review-001 F1 (erred z-design): z-design/a-gate-names-where-its-fix-is-committed
+- final-review-001 F2 (erred z-design): z-design/a-gate-names-where-its-fix-is-committed
+- final-review-001 F3 (erred z-design): z-design/rules-keyed-to-a-sha
+- final-review-001 F4 (erred zz-execute, upstream z-design): one-off: covered by the graduated rule required-steps-on-every-path
+- final-review-001 F5 (erred z-design): z-design/restated-rules-move-together
+- final-review-001 F6 (erred zz-arch): zz-arch/read-paired-facts-at-one-moment
+- final-review-001 F7 (erred zz-execute): one-off: covered by the graduated rule
+- final-review-001 F8 (erred zz-execute): one-off: covered by the graduated rule
+- final-review-001 F9 (erred zz-execute): one-off: lesson metadata, fixed where found
+- note executor 3 saw a process meant to outlive its starter stopped by the reaper of an engine older than the one that shipped it, still running in a sibling worktree (erred zz-test): zz-test/detached-helpers-meet-the-reaper
+- note the top layer's harvest and lessons were committed after its last finish and left the layer unfinished by the tool's rule (erred zz-execute): one-off: order slip in this raft, fixed by finishing again
+- note layer 3 went from finish to the final review with no code review and `./zn done` does not check for one (erred zz-execute): one-off: per-layer code reviews are gone (c0458)
+- note the stack fell five commits behind main during the raft and the trace table went stale (erred zz-execute): one-off: done now merges onto the newest main itself
+- note an acceptance spec's type error showed only in `./zn promote-check` at the end, because the test runner does not type-check (erred zz-execute): one-off: covered by the graduated rule rerun-skipped-checks-after-edits
+- note main split the engine and retired the tracker path the sealed specs name while the raft waited, so all five layers were ported by hand (erred zz-execute): one-off: a long pause between build and landing
+- note `promote-check` failed on a spec isolation rule that landed after the design, on a path a sealed spec spells (erred zz-execute): one-off: covered by the graduated rule rerun-skipped-checks-after-edits
+- note the z-nile Luau suite was suspended on main, so the gate passed while the ported stack broke ten suite cases, seen only with `ZN_LUAU_SPECS=run` (erred zz-execute): one-off: found and fixed before landing; the suspension is a dated owner ruling (c0581)

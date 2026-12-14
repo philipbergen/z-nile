@@ -13,7 +13,7 @@ local trackerfix = require("@tests/lib/trackerfix")
 local h: fakecli.Harness
 local T0 = os.time()
 local LATE = T0 + 3 * heartbeat.STALE
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 local MARKER = "." .. "cache/discarded"
 local MARKS = "." .. "cache/tracker-beats"
 local wt = ""
@@ -76,7 +76,7 @@ return t.spec("c0277 the old process in a discarded worktree", function(it)
 		"every ./zn command but the read-only ones and reap refuses, saying what happened, and nothing beats first",
 		function()
 			local stamp =
-				trim(fixture.git(wt, { "show", "origin/main:pickman/.tracker/issues/c0010/c0010.md" }))
+				trim(fixture.git(wt, { "show", "origin/main:.trackers/pickman/issues/c0010/c0010.md" }))
 			local held = string.match(stamp, "\nstatus: ([%a%-]+)\n") or error("no stamp")
 			local tip = beatTip(held)
 			local mark = fs.readFile(`{wt}/{MARKS}/c0010`)

@@ -108,22 +108,14 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 			local lp = if listed then frontLib.docPath(listed, id) else nil
 			local lf = if lp then frontLib.frontOf(sh.git({ "show", `origin/main:{lp}` })) else nil
 			if listed and lf and string.match(lf.status or "", "^preparing%-") then
-				local j = hb.judgeAll(listed)
-				for _, v in j.verdicts do
-					judged[v.id] = v
-				end
-				judgedWhy = if j.beatsError
-					then `heartbeats unreadable: {j.beatsError}`
-					elseif j.problems[1] then j.problems[1]
-					elseif j.prsError then `pull requests unreadable: {j.prsError}`
-					else nil
+				judged, judgedWhy = hb.judgedFor(listed)
 			end
 		end)
 		if not ok then
 			judgedWhy = tostring(err)
 		end
-		originLib.refuseStale()
 	end
+	originLib.refuseStale() -- again: judging reads the network, and the tree may have moved under it
 	local r = boardrefresh.published(publish.commit(".", function(paths, read)
 		moved = {}
 		takeover = nil
