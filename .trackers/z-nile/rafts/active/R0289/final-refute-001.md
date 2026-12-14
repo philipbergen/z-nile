@@ -1,0 +1,1 @@
+- F1: fixed 840a9e91b: replaced the vacuous `"red"` substring check in `assertImmediateStopsPreserved` with `"red \`main\`"` and `"stop immediately"` and scoped the `z-work` case to step 5; consequences: none (spec-only tightening; `tests/tooling/three-alternatives.spec.luau` passes 4/4).
