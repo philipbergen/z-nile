@@ -18,7 +18,7 @@ return t.spec("d0149 the documents", function(it)
 	it(
 		"game-design.md's Mobile section states the circles, the tap, the buttons and the dead space",
 		function()
-			local mobile = section(fs.readFile(".tracker/game-design.md"), "Mobile")
+			local mobile = section(fs.readFile("game-design.md"), "Mobile")
 			for _, needle in
 				{
 					"d0149",
@@ -50,7 +50,7 @@ return t.spec("d0149 the documents", function(it)
 			end
 			-- the Touch circles bullet names what it replaces; every other line is read (review 001 F5: f0126's and
 			-- f0143's sections and the Look rule restate the touch controls too)
-			local doc = fs.readFile(".tracker/game-design.md")
+			local doc = fs.readFile("game-design.md")
 			local rest: { string } = {}
 			for _, line in string.split(doc, "\n") do
 				if string.sub(line, 1, 20) ~= "- **Touch circles** " then
@@ -72,7 +72,7 @@ return t.spec("d0149 the documents", function(it)
 	)
 
 	it("the Look rule, the pick and the boost say how touch does them now", function()
-		local doc = fs.readFile(".tracker/game-design.md")
+		local doc = fs.readFile("game-design.md")
 		for _, needle in
 			{
 				"on touch the look circle points the view",
@@ -85,7 +85,7 @@ return t.spec("d0149 the documents", function(it)
 	end)
 
 	it("architecture.md declares Touch -> Pad, and not Touch -> Hud or Touch -> View", function()
-		local arch = fs.readFile(".tracker/architecture.md")
+		local arch = fs.readFile("architecture.md")
 		local deps = string.match(arch, "```deps\n(.-)```") or ""
 		t.expect(string.find(deps, "\nTouch -> Pad\n", 1, true) ~= nil).toBe(true)
 		t.expect((string.find(deps, "\nTouch -> Hud\n", 1, true))).toBe(nil)

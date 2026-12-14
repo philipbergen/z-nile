@@ -1,0 +1,5 @@
+.luaurc
+z-nile/.luaurc
+z-nile/tests/lib/engine.luau
+z-nile/tests/lib/t.luau
+z-nile/tests/run.luau
