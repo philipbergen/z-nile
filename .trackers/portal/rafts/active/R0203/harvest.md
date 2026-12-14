@@ -1,0 +1,4 @@
+- final-review-001 F1 (erred zz-execute): one-off: the build repointed a sequestered spec at the moved architecture map under a build guess instead of stopping; the rule is already in zz-execute (Hard rules and Stop conditions)
+- final-review-001 F2 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- final-review-001 F3 (erred none): one-off: a notify with no effect left at the end of `LevelPicker.start`; deleted
+- final-review-002 F1 (erred zz-execute): one-off: the open bullet still said the approval was missing after the owner had recorded a new one; corrected
