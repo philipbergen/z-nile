@@ -1,0 +1,22 @@
+# Trace: R0244
+
+Commit: 0c179e4070bdb564d5428137769782baed7a2cf5
+
+## Claims
+
+| claim | design | test | code |
+|---|---|---|---|
+| d0518:P1: Commits pushed by `./zn watch` to `.trackers/watch-passed` or legacy `z-nile/watch-passed` during a dispatched run fail `dispatcher.vetMain` and abort the run with a tripwire error. | .trackers/z-nile/issues/active/d0518/d0518.md:48-49 | .trackers/z-nile/issues/active/d0518/acceptance/watch-passed-tripwire.spec.luau:54 (`vetMain accepts .trackers/watch-passed pushed to origin/main during a step`), .trackers/z-nile/issues/active/d0518/acceptance/watch-passed-tripwire.spec.luau:73 (`vetMain accepts legacy z-nile/watch-passed pushed to origin/main during a step`) | z-nile/engine/dispatcher.luau:861, z-nile/engine/trackerstate.luau:102-104 |
+| d0518:S1: Share one definition of `.trackers/watch-passed` and legacy `z-nile/watch-passed` in `trackerstate.luau` for `watchcmd.luau` and `dispatcher.luau`, and whitelist both paths in `dispatcher.vetMain`. | .trackers/z-nile/issues/active/d0518/d0518.md:44-51 | .trackers/z-nile/issues/active/d0518/acceptance/watch-passed-tripwire.spec.luau:54, .trackers/z-nile/issues/active/d0518/acceptance/watch-passed-tripwire.spec.luau:73, z-nile/tests/tooling/watch-passed-tripwire.spec.luau:111 (`trackerstate.isWatchPassed matches only watch-passed paths`), z-nile/tests/tooling/watch-passed-tripwire.spec.luau:151 (`watchcmd reuses trackerstate watch-passed constants`) | z-nile/engine/trackerstate.luau:50-51, z-nile/engine/trackerstate.luau:102-104, z-nile/engine/dispatcher.luau:861, z-nile/engine/watchcmd.luau:558-559, z-nile/engine/watchcmd.luau:1251 |
+| d0518:AC1: `dispatcher.vetMain` accepts `.trackers/watch-passed` and legacy `z-nile/watch-passed` commits arriving on `origin/main` during a dispatched step, still trips (exit 5, `outcome = "tripwire"`) on look-alike siblings or mixed non-tracker commits, and the dispatched git wrapper still refuses agent pushes to `.trackers/watch-passed` (`acceptance/watch-passed-tripwire.spec.luau`). | .trackers/z-nile/issues/active/d0518/d0518.md:48-49, .trackers/z-nile/issues/active/d0518/d0518.md:105 | .trackers/z-nile/issues/active/d0518/check.sh:9, .trackers/z-nile/issues/active/d0518/acceptance/watch-passed-tripwire.spec.luau:54, .trackers/z-nile/issues/active/d0518/acceptance/watch-passed-tripwire.spec.luau:73, .trackers/z-nile/issues/active/d0518/acceptance/watch-passed-tripwire.spec.luau:92 (`vetMain still trips on look-alike watch-passed sibling or mixed non-tracker commit`), .trackers/z-nile/issues/active/d0518/acceptance/watch-passed-tripwire.spec.luau:127 (`dispatched git wrapper still refuses an agent push to .trackers/watch-passed`) | z-nile/engine/dispatcher.luau:861, z-nile/engine/trackerstate.luau:102-104 |
+| d0518:AC2: `trackerstate.luau` defines `WATCH_PASSED`, `OLD_WATCH_PASSED`, and `isWatchPassed`, and `watchcmd.luau` reuses them without duplicating the path literals (`z-nile/tests/tooling/watch-passed-tripwire.spec.luau`). | .trackers/z-nile/issues/active/d0518/d0518.md:44-47, .trackers/z-nile/issues/active/d0518/d0518.md:50-51, .trackers/z-nile/issues/active/d0518/d0518.md:106 | .trackers/z-nile/issues/active/d0518/check.sh:10, z-nile/tests/tooling/watch-passed-tripwire.spec.luau:111, z-nile/tests/tooling/watch-passed-tripwire.spec.luau:126 (`trackerstate.judge respects allow without widening bare check`), z-nile/tests/tooling/watch-passed-tripwire.spec.luau:151 | z-nile/engine/trackerstate.luau:50-51, z-nile/engine/trackerstate.luau:102-104, z-nile/engine/watchcmd.luau:558-559, z-nile/engine/watchcmd.luau:1251 |
+| d0518:AC3: none | .trackers/z-nile/issues/active/d0518/d0518.md:109 (vacuous: Judged section is none) | .trackers/z-nile/issues/active/d0518/check.sh:12 (vacuous: tool derives row from empty Judged section) | z-nile/engine/trackerstate.luau:102 (vacuous: no Judged criterion to implement) |
+| d0518:AC4: none | .trackers/z-nile/issues/active/d0518/d0518.md:112 (vacuous: Observed section is none) | .trackers/z-nile/issues/active/d0518/check.sh:12 (vacuous: tool derives row from empty Observed section) | z-nile/engine/trackerstate.luau:102 (vacuous: no Observed criterion to implement) |
+
+## Source files
+
+| file | claims |
+|---|---|
+| z-nile/engine/dispatcher.luau | d0518:P1, d0518:S1, d0518:AC1 |
+| z-nile/engine/trackerstate.luau | d0518:P1, d0518:S1, d0518:AC1, d0518:AC2 |
+| z-nile/engine/watchcmd.luau | d0518:S1, d0518:AC2 |

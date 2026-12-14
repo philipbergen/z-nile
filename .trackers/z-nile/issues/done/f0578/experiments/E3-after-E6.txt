@@ -1,0 +1,41 @@
+EXIT 0 app-live.node.js fails=0
+EXIT 0 app-links.node.js fails=0
+EXIT 0 app-md.node.js fails=0
+EXIT 0 setup-ui.node.js fails=0
+app-owner-ui.test.mjs not ok 1 - app-owner-ui.node.js: token hygiene, OWNER_RULES WCAG AA, zero purple, 4 POST flows, 409/401, read-only, keys, XSS
+    app-owner-ui.test.mjs error: Command failed: /Users/philipbergen/.local/share/fnm/node-versions/v22.23.1/installation/bin/node <repo>/.trackers/z-nile/issues/f0482/acceptance/app
+app-owner-ui.test.mjs not ok 2 - R0243 F3/F4 UI invariants: bare \#t= URL preservation, zero-section free-text and multi-section partial-answer validation
+    app-owner-ui.test.mjs error: Expected values to be strictly equal:
+app-owner-ui.test.mjs ok 3 - existing app UI regression suites (app-live, app-md, app-links, f0483/setup-ui) pass
+app-explainer-staged.test.mjs not ok 1 - LiveApp.sanitizeSvg allows safe inline SVGs and fails closed on scripts, handlers, links, external fetches, and malformed XML
+    app-explainer-staged.test.mjs error: LiveApp.sanitizeSvg must be exported
+app-explainer-staged.test.mjs not ok 2 - Approvals walkthrough renders valid explainer sections, invalid explainer notice, staged.md statuses, XSS escaping, and landed feedback
+    app-explainer-staged.test.mjs error: 'valid explainer section missing'
+app-explainer-staged.test.mjs not ok 3 - WCAG 2.1 AA contrast for new explainer/staged OWNER_RULES, zero purple, zero storage/cookie identifiers, and UI regressions
+    app-explainer-staged.test.mjs error: The expression evaluated to a falsy value:
+app-ideas-workspace.test.mjs not ok 1 - NAV keeps themes first, adds Ideas entry, and lazy-fetches /api/ideas/list only on \#/ideas with ETag 304
+    app-ideas-workspace.test.mjs error: 'NAV must include Ideas entry'
+app-ideas-workspace.test.mjs not ok 2 - \#/ideas filters by project, tributary, type, and state, renders live worker badge, XSS escaping, and obeys Non-goals 1-3
+    app-ideas-workspace.test.mjs error: 'LiveApp must expose R.ideas.{filter,view}'
+app-ideas-workspace.test.mjs not ok 3 - \#/ideas owner Edit (with Scope decision guard), Re-challenge, 409 draft preservation, 401 and read-only downgrade
+    app-ideas-workspace.test.mjs error: 'blocked edit names scope decision'
+app-ideas-workspace.test.mjs not ok 4 - WCAG 2.1 AA contrast for \#/ideas OWNER_RULES, zero purple, zero storage/cookie identifiers, and UI regressions
+    app-ideas-workspace.test.mjs error: The expression evaluated to a falsy value:
+app-workers-queue-claims.test.mjs not ok 1 - Live \#/workers queue replaces simulated panel, refreshes over SSE, escapes XSS, and preserves lazy fetch
+    app-workers-queue-claims.test.mjs error: 'live queue panel marker missing'
+app-workers-queue-claims.test.mjs not ok 2 - Owner controls fire POST /api/claims/release and POST /api/workers/spawn with X-Zn-Token; 409/401/read-only handled
+    app-workers-queue-claims.test.mjs error: 'owner mode must render Launch background worker button'
+app-workers-queue-claims.test.mjs not ok 3 - Static hygiene: WCAG 2.1 AA contrast, zero purple, zero storage/cookie identifiers, and UI regressions
+    app-workers-queue-claims.test.mjs error: 'LiveApp.OWNER_RULES must declare WCAG-checked .wk-* rules'
+stats-explorer-ui.test.mjs not ok 1 - live.js has zero web storage/cookie identifiers and exports WCAG AA STATS_RULES with zero purple
+    stats-explorer-ui.test.mjs error: 'LiveApp.STATS_RULES must be exported'
+stats-explorer-ui.test.mjs not ok 2 - R.stats pure query, SVG chart, list-price labels, 3-kind rework, raft refusal, and XSS escaping
+    stats-explorer-ui.test.mjs error: 'R.stats must expose query and view'
+stats-explorer-ui.test.mjs not ok 3 - live \#/stats renders SVG, saves views via POST /api/stats/views, and auto-updates on SSE without reload
+    stats-explorer-ui.test.mjs error: 'initial live #/stats must render SVG chart'
+stats-explorer-ui.test.mjs ok 4 - file:// protocol keeps Stats simulated and Approvals view does not eagerly fetch /api/stats
+talk-ui.test.mjs not ok 1 - live.js: zero web storage, /api/talk in OWNER_POSTS, Talk/Copy on all rendered item kinds, owner-only launch, 429/401
+    talk-ui.test.mjs error: 'live.js OWNER_POSTS must include /api/talk'
+talk-ui.test.mjs not ok 2 - board.html: zero web storage, local owner launch, file:// copy+hint, published mode zero start controls, legacy DOM compat
+    talk-ui.test.mjs error: 'board.html must strip #t= from hash'
+talk-ui.test.mjs ok 3 - existing app UI regression suites (app-live, app-md, app-links, f0483/setup-ui) pass

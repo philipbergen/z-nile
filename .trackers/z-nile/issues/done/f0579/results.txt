@@ -1,0 +1,62 @@
+z-nile/tests/acceptance/f0481/live-notify.spec.luau
+	logs missing notify.toml once, logs non-https once, and never rebuilds facts
+	ignores units pokes and non-poke events without touching notify config
+z-nile/tests/acceptance/f0481/live-page-notify.spec.luau
+	passes all page notification and refresh-sentence assertions in node
+z-nile/tests/acceptance/f0481/refresh-approvals.spec.luau
+	writes approvals.json across projects on board and sync, pokes approvals then themes, and skips unchanged
+z-nile/tests/acceptance/f0483/go-suite.spec.luau
+	passes gofmt -l, go vet ./..., and go test -count=1 on Go packages
+	passes z-nile/tests/tooling/app-live.node.js
+z-nile/tests/acceptance/f0483/init-models.spec.luau
+	verifies CLI scanning, presets, new marks, xhigh warning, and same-family flags in Go tests
+	refuses non-TTY --models, emits engine-valid Gemini 4 Cost-Optimal & Claude presets, and marks new models NEW
+z-nile/tests/acceptance/f0483/init-modes.spec.luau
+	runs non-vacuous Go tests for wizard modes, origin-owner defaults, local init, and in-repo locate
+	preserves non-interactive walkthrough without TTY and defaults to in-repo when owning origin or local with no remotes
+z-nile/tests/acceptance/f0483/init-rerun.spec.luau
+	shows prior answers as defaults, writes nothing on no-op, and writes only changed files
+z-nile/tests/acceptance/f0483/init-test-webhook.spec.luau
+	detects project test commands, validates https webhooks, and writes notify.toml outside git
+z-nile/tests/acceptance/f0483/setup-web.spec.luau
+	verifies owner token minting, TTY/agent guards, and /api/setup auth in Go tests
+	gates live /api/setup and refuses `zn app --owner` without a clean human TTY
+z-nile/tests/acceptance/f0483/work-ui.spec.luau
+	runs ./zn work --ui with fake browser openers, registers the worker, and refuses --ui on subcommands
+	verifies Go unit tests for work --ui TTY/agentenv owner-token gating
+z-nile/tests/tooling/app-cli.spec.luau
+	prints one loopback URL, serves the page and the registered worker, and prints the same URL again
+	serves /api/approvals from the facts file in its state folder, and says so when there is none
+	serves /api/themes from the facts file in its state folder, and says so when there is none
+	opens no port for a daemon that a write op starts
+	refuses with the path when the page is missing
+	takes the user's --page=FILE as it is, and never appends a second page
+	--open hands the URL to the system opener (open on macOS, xdg-open elsewhere) and plain app opens nothing
+	runs the data layer against a stub page (node): rendering, escaping, file:, missing names
+z-nile/tests/tooling/app-copy.spec.luau
+	keeps esc on one line, the colour tokens as six-digit hex and the mark readable (node)
+	registers every surface once: done owners live, live surfaces unmarked and without a block, every surface mock or live (node)
+z-nile/tests/tooling/app-links.spec.luau
+	links ids, shows the detail view, keeps the reader's place and fetches only what changed (node)
+z-nile/tests/tooling/app-md.spec.luau
+	renders every construct, refuses every hostile one and meets contrast (node)
+	renders the frozen copy of three real tickets word for word, code blocks exact (node)
+	links the ids of the frozen real tickets against the frozen real index: the counts equal the oracle's and the frozen ones (node)
+z-nile/tests/tooling/setup-custom-models.spec.luau
+	accepts custom multi-model agy, claude, agent, and multi-CLI .models.toml outputs
+z-nile/tests/tooling/theme-write.spec.luau
+	counts each unit once per theme it belongs to, by the one rule
+	writes themes.json beside the approval facts, atomically, and reads the units that wait from them
+	with the live layer off and no folder named, the refresh writes nothing under the checkout's own .cache
+	the board refresh writes the facts to a named folder, and writes nothing when the live layer is off and none is named
+	a write replaces the file and never writes through a link left at its path
+	the board counts a raft's and a ticket's questions.md as waiting on the owner
+	a written file wakes the daemon with the reason themes
+	./zn sync in the main checkout writes the facts to a named folder, like the board command
+	a write that fails leaves the earlier facts alone and the refresh still returns
+	the board's per-theme counts equal the themes facts' counts, phase by phase (f0437 round 2: one fact per unit)
+	./zn board in a worktree writes no themes file: only the main checkout's tracker is the app's
+	a claimed unit's day is the commit that wrote the status line, and a raft claimed through members takes the oldest
+	board and sync refresh unscoped approvals.json first, skip unchanged, preserve on error, and respect themesAfter
+z-nile/tests/tooling/work-ui-flags.spec.luau
+	refuses --ui on work next, queue, status, and graph with usage text

@@ -1,0 +1,65 @@
+$ zn dispatch z-design c0010 --cli claude
+exit 0
+--- stdout
+dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
+dispatch: z-design on claude: ok (done), 123 tokens
+spend: c0010 prep 123 tokens claude-heavy-high
+--- stderr
+--- from nested: exit
+nested: exit 0
+dispatch: the writer's model could not be read (c0010 has no prep spend row with a model): same-model is not reported
+dispatch: zz-review c0010 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
+dispatch: zz-review on claude: ok (done), 123 tokens
+dispatch: the review is .trackers/z-nile/issues/c0010/design-review-001.md
+spend: c0010 design-review 123 tokens claude-heavy-high
+script=0
+
+--- git status --short
+?? .trackers/z-nile/issues/c0010/design-review-001.md
+--- git for-each-ref --format=%(refname) refs/zn-dispatch
+--- file .cache/dispatch/c0010/state.json
+{
+  "cli": "claude",
+  "detail": "done",
+  "dir": "<FX>/main/.cache/dispatch/c0010",
+  "history": [
+    {
+      "cli": "claude",
+      "detail": "done",
+      "model": "claude-heavy-high",
+      "outcome": "ok",
+      "runtime": "claude-cli",
+      "step": "z-design",
+      "tokens": 123
+    }
+  ],
+  "id": "c0010",
+  "merged": {},
+  "mode": "step",
+  "model": "claude-heavy-high",
+  "outcome": "ok",
+  "pending": {},
+  "pushed": {},
+  "runtime": "claude-cli",
+  "startedAt": "<TIME>",
+  "step": "z-design",
+  "tokens": 123,
+  "worktree": "<FX>/main/.worktree/prep-first-chore"
+}
+--- file .cache/dispatch/c0010/questions.md: absent
+--- origin main
+port: seed
+.trackers/demo/issues/.gitkeep
+.trackers/demo/rafts/.gitkeep
+.trackers/next
+.trackers/z-nile/issues/c0010/c0010.md
+.trackers/z-nile/issues/c0010/check.sh
+.trackers/z-nile/issues/c0011/acceptance/ok.spec.luau
+.trackers/z-nile/issues/c0011/c0011.md
+.trackers/z-nile/issues/c0011/check.sh
+.trackers/z-nile/issues/d0012/check.sh
+.trackers/z-nile/issues/d0012/d0012.md
+.trackers/z-nile/issues/done/f0005/check.sh
+.trackers/z-nile/issues/done/f0005/f0005.md
+.trackers/z-nile/issues/done/f0005/spend.md
+.trackers/z-nile/tributaries.toml

@@ -5,7 +5,6 @@ z-nile/engine/dispatcher.luau
 z-nile/engine/easy.luau
 z-nile/engine/light.luau
 z-nile/engine/lightgit.luau
-z-nile/engine/main.luau
 z-nile/engine/modelcmd.luau
 z-nile/engine/models.luau
 z-nile/engine/publish.luau

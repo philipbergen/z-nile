@@ -124,10 +124,11 @@ return t.spec("c0496 agy opus sonnet review lineup", function(it)
 					"model=gemini-4-neon-high "
 				)
 			).toBe(true)
-			t.expect(
-				has(modelOut({ "model", "ultra" }, "gemini-4-carbon-high"), "model=gemini-4-carbon-high ")
-			)
-				.toBe(true)
+			-- c0496 G3: once review.ultra is set no activity resolves to the writer ultra, so it is not one of agy's
+			-- models and a session on it is refused
+			local carbon = fakecli.zn(h, { "model", "ultra" }, agyEnv(h.f.base, "gemini-4-carbon-high"))
+			t.expect(carbon.code).toBe(2)
+			t.expect(has(carbon.stderr, "gemini-4-carbon-high is not a model of agy")).toBe(true)
 		end
 	)
 

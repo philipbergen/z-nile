@@ -1,0 +1,41 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-07 00:14	1 spec	0	0	test			4.964	21.620		4.964	tokens,ai
+2026-12-07 00:14	c0527: failing autonomy-matrix spec	71	0	build							tokens,wall,cpu,ai
+2026-12-07 00:15	affected	0	0	test			17.103	91.680		17.103	tokens,ai
+2026-12-07 00:18	6 specs	0	0	test			2.063	2.330		2.063	tokens,ai
+2026-12-07 00:18	c0527: consolidate autonomy matrix in zz-rules	11	2	build							tokens,wall,cpu,ai
+2026-12-07 00:22	1 spec	0	0	test			1.645	1.270		1.645	tokens,ai
+2026-12-07 00:22	1 spec	0	0	test			1.438	1.030		1.438	tokens,ai
+2026-12-07 00:22	static	0	0	test			6.424	79.770		6.424	tokens,ai
+2026-12-07 00:48	1 spec	0	0	test			0.626	0.660		0.626	tokens,ai
+2026-12-07 00:53	static	0	0	test			6.825	78.750		6.825	tokens,ai
+2026-12-07 06:59	1 spec	0	0	test			0.612	0.660		0.612	tokens,ai
+2026-12-07 06:59	static	0	0	test			6.004	80.640		6.004	tokens,ai
+2026-12-07 06:59	1 spec	0	0	test			1.433	1.100		1.433	tokens,ai
+2026-12-07 06:59	1 spec	0	0	test			1.647	1.230		1.647	tokens,ai
+2026-12-07 06:59	1 spec	0	0	test			1.632	1.130		1.632	tokens,ai
+2026-12-07 06:59	1 spec	0	0	test			4.109	2.730		4.109	tokens,ai
+2026-12-07 06:59	1 spec	0	0	test			11.969	1.850		11.969	tokens,ai
+2026-12-07 07:07	13 specs	0	0	test			8.240	14.170		8.240	tokens,ai
+2026-12-07 07:07	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-07 07:08	affected	0	0	test			16.735	96.870		16.735	tokens,ai
+2026-12-07 07:08	1 spec	0	0	test			0.419	0.430		0.419	tokens,ai
+2026-12-07 07:08	2 specs	0	0	test			2.036	1.530		2.036	tokens,ai
+2026-12-07 07:08	R0255: addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-07 07:09	affected	0	0	test			17.285	98.570		17.285	tokens,ai
+2026-12-07 07:11	affected	0	0	test			9.873	87.230		9.873	tokens,ai
+2026-12-07 07:11	1 spec	0	0	test			0.408	0.410		0.408	tokens,ai
+2026-12-07 07:11	affected	0	0	test			9.691	87.460		9.691	tokens,ai
+2026-12-07 07:11	1 spec	0	0	test			0.407	0.410		0.407	tokens,ai
+2026-12-07 07:12	2 specs	0	0	test			2.055	1.550		2.055	tokens,ai
+2026-12-07 07:12	9 specs	0	0	test			1.862	2.290		1.862	tokens,ai
+2026-12-07 07:13	51 specs	0	0	test			17.889	77.350		17.889	tokens,ai
+2026-12-07 07:15	R0255: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-07 07:21	affected	0	0	test			15.846	98.170		15.846	tokens,ai
+2026-12-07 07:22	1 spec	0	0	test			0.419	0.420		0.419	tokens,ai
+2026-12-07 07:22	2 specs	0	0	test			1.853	1.500		1.853	tokens,ai
+2026-12-07 14:18	affected	0	0	test			15.650	97.760		15.650	tokens,ai
+2026-12-07 14:18	1 spec	0	0	test			0.405	0.410		0.405	tokens,ai
+2026-12-07 14:18	2 specs	0	0	test			1.624	1.400		1.624	tokens,ai
+2026-12-07 14:20	affected	0	0	test			106.652	674.600		106.652	tokens,ai
+2026-12-07 14:20	R0255: bind c0527	82	2	deliver	29146879	gemini-4-hydrogen-medium					wall,cpu,ai

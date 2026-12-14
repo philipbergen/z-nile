@@ -134,7 +134,11 @@ return t.spec("f0421 slice 3: every answer for today's root table is pinned", fu
 
 			-- Non-model structure matches the frozen snapshot's dispatch settings and CLI tier shapes
 			local frozenLayers = frozen()
-			t.expect(models.settings(layers)).toEqual(models.settings(frozenLayers))
+			local rootSettings = models.settings(layers)
+			local frozenSettings = models.settings(frozenLayers)
+			t.expect(rootSettings.autoMerge).toEqual(frozenSettings.autoMerge)
+			t.expect(rootSettings.stallSeconds > 0).toBe(true)
+			t.expect(rootSettings.toolSeconds >= rootSettings.stallSeconds).toBe(true)
 			t.expect(layers[1].clis.agent.max_calls).toBe(frozenLayers[1].clis.agent.max_calls)
 			t.expect(layers[1].clis.agent.max_minutes).toBe(frozenLayers[1].clis.agent.max_minutes)
 

@@ -1,0 +1,43 @@
+$ zn watch-bootstrap
+exit 0
+--- stdout
+watch-bootstrap: specs 3
+watch-bootstrap: watch files 3
+watch-bootstrap: empty before a sibling or a fallback 0
+watch-bootstrap: filled from later commits 0
+watch-bootstrap: filled from requires 0
+watch-bootstrap: filled from path literals 0
+watch-bootstrap: bound with no source of their own 0
+watch-bootstrap: still empty 0
+--- stderr
+--- git status --short
+M demo/tests/m.watch.txt
+ M z-nile/tests/a.watch.txt
+ M z-nile/tests/acceptance/c0049/watch.txt
+$ zn watch-bootstrap
+exit 0
+--- stdout
+watch-bootstrap: specs 4
+watch-bootstrap: watch files 4
+watch-bootstrap: empty before a sibling or a fallback 0
+watch-bootstrap: filled from later commits 0
+watch-bootstrap: filled from requires 0
+watch-bootstrap: filled from path literals 0
+watch-bootstrap: bound with no source of their own 0
+watch-bootstrap: still empty 0
+--- stderr
+--- file z-nile/tests/b.watch.txt
+z-nile/tests/lib/y.luau
+$ zn watch-bootstrap
+exit 0
+--- stdout
+watch-bootstrap: z-nile/tests/bare.spec.luau -> z-nile/tests/lib/y.luau (no history, no require, no path literal)
+watch-bootstrap: specs 5
+watch-bootstrap: watch files 5
+watch-bootstrap: empty before a sibling or a fallback 1
+watch-bootstrap: filled from later commits 0
+watch-bootstrap: filled from requires 0
+watch-bootstrap: filled from path literals 0
+watch-bootstrap: bound with no source of their own 1
+watch-bootstrap: still empty 0
+--- stderr

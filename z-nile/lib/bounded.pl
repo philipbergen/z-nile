@@ -1,8 +1,8 @@
 #!/usr/bin/perl
 # The bounded runner (c0191): `./zn run [--time S] [--cpu S] [--] <command> [args...]` runs one command so that it
 # cannot outlive its limits, its caller or its parent. See z-nile/skills/zz-test/SKILL.md, "Bounded commands".
-#   --time S  wall-clock limit in seconds (default 60, at most 3600)
-#   --cpu S   CPU-time limit per process in seconds (`ulimit -t`, inherited by every child; default: --time). It only ever
+#   --time S  wall-clock limit in seconds (default 60, at most 129600: 36 hours)
+#   --cpu S   CPU-time limit per process in seconds (`ulimit -t`, inherited by every child; at most 3600; default: --time, at most 3600). It only ever
 #             lowers the limit the caller already has: a caller under a lower one keeps it (a limit cannot be raised again)
 # The command runs in a process group of its own. A watchdog in that group waits on a pipe only this process holds
 # open, so if this process dies, however it died, the watchdog stops the group. On the wall-clock limit, on INT, TERM
@@ -17,7 +17,7 @@ use Cwd qw(abs_path);
 use File::Basename qw(dirname);
 use POSIX ':sys_wait_h';
 
-my ( $DEFAULT_TIME, $MAX_TIME, $GRACE ) = ( 60, 3600, 2 );
+my ( $DEFAULT_TIME, $MAX_TIME, $MAX_CPU, $GRACE ) = ( 60, 129600, 3600, 2 );
 my $LIB = dirname( abs_path($0) );    # z-nile/lib: cpu.sh, the one place a CPU limit is lowered
 $SIG{CHLD} = 'DEFAULT';               # an ignored SIGCHLD (inherited) would make every waitpid fail
 
@@ -49,14 +49,14 @@ while ( @ARGV && $ARGV[0] =~ /^-/ ) {
         $time = $v;
     }
     else {
-        usage("--cpu must be 1..$MAX_TIME seconds (got $v)") unless $v >= 1 && $v <= $MAX_TIME;
+        usage("--cpu must be 1..$MAX_CPU seconds (got $v)") unless $v >= 1 && $v <= $MAX_CPU;
         usage("--cpu given twice") if defined $cpu;
         $cpu = $v;
     }
 }
 usage("no command given") unless @ARGV;
 $time //= $DEFAULT_TIME;
-$cpu  //= $time;
+$cpu  //= $time < $MAX_CPU ? $time : $MAX_CPU;
 
 # a limit already in force can only be lowered: the effective one is the smaller, and it is said when it is the caller's
 chomp( my $inherited = `sh -c 'ulimit -t'` );

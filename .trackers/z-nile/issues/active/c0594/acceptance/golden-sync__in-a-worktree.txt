@@ -1,0 +1,10 @@
+$ zn sync  (in .worktree/job)
+exit 0
+--- stdout
+synced to <SHA>
+--- stderr
+--- git log --format=%s main
+seed
+--- git log --format=%s
+main moves on
+seed

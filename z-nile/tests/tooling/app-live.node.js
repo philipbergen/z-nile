@@ -1,5 +1,5 @@
 "use strict";
-// f0437: runs z-nile/app/live.js against a stub page. Called by app-cli.spec.luau: node app-live.node.js <z-nile/app folder>.
+// f0437: runs z-nile/app/live.js against a stub page. Called by app-cli.spec.luau: node app-live.node.js <z-nile/app folder> [<repository root>] (the root defaults to ZN_REPO_ROOT, else the folder above holding .trackers).
 // Exits 0 when every case holds; prints the failing case and exits 1 otherwise.
 const fs = require("fs");
 const path = require("path");
@@ -81,10 +81,23 @@ const state = {
   check("a quiet worker that holds a claim is not shown as lost", quietHtml.includes("quiet since") && !quietHtml.includes("Lost"), quietHtml.slice(0, 500));
   check("no workers says so and names the command", R.body({ workers: [], claims: [] }, null).includes("No workers are registered") && R.body({ workers: [], claims: [] }, null).includes("./zn live register"));
   check("an unreachable daemon names ./zn app", R.body(state, "x").includes("./zn app"));
-  const bd = a => R.badge(Object.assign({ on: true, isWorkers: true, kind: undefined, name: "Workers", err: null, stream: true }, a));
+  const bd = a => R.badge(Object.assign({ on: true, live: true, name: "Workers", err: null, needsStream: true, stream: true }, a));
   check("badge: workers is live", bd({}).text === "Workers: live" && bd({}).cls === "live");
-  check("badge: another view is simulated", bd({ isWorkers: false, name: "Approvals" }).text === "Approvals: simulated");
-  check("badge: the queue entry route is simulated", bd({ kind: "queue" }).text.endsWith("simulated"));
+  check("badge: a view with no live renderer is simulated", bd({ live: false, name: "Approvals" }).text === "Approvals: simulated");
+  check("badge: from file: a registered view is simulated", bd({ on: false }).text === "Workers: simulated");
+  check("badge: a view that needs no stream is live without it", bd({ needsStream: false, stream: false, name: "Themes" }).text === "Themes: live");
+  // f0578: Coverage is drawn with the page's own list table and link class, so no link takes the browser's default (visited purple)
+  const cov = R.coverage({ surfaces: [{ id: "stats", title: "Stats", where: "rail", route: "#/stats", owner: "f0446" }, { id: "talk", title: "Talk", where: "any item", route: null, owner: null }], live: [], units: null, approvals: null });
+  const anchors = Array.from(cov.matchAll(/<a\b[^>]*>/g), m => m[0]);
+  const colouredBy = cls => new RegExp("(^|[},\\s])(a)?\\." + cls + "\\{[^}]*\\bcolor:var\\(--").test(page);
+  check("coverage: every link carries a page class that sets its colour", anchors.length === 2 && anchors.every(a => { const c = /\sclass="([\w-]+)/.exec(a); return !!c && colouredBy(c[1]); }), anchors.join(" "));
+  check("coverage: its table is the page's list table", /<div class="tkw"><table class="tk">/.test(cov) && /<th scope="col">/.test(cov), cov.slice(0, 300));
+  // f0578 review F9: an owner id, a unit's state and the index's own failure words are shown as text, never as markup
+  const covUnits = { resp: { state: "ok", facts: { version: 1, at: 1, units: [{ id: HOSTILE, kind: "ticket", title: "t", state: HOSTILE }] } } };
+  const covH = R.coverage({ surfaces: [{ id: "stats", title: "Stats", where: "rail", route: "#/stats", owner: HOSTILE }], live: [], units: covUnits, approvals: null });
+  check("coverage: a hostile owner id and unit state are escaped", !covH.includes("<img") && (covH.split("&lt;img src=x onerror=1&gt;").length - 1) >= 3, covH);
+  const covF = R.coverage({ surfaces: [{ id: "stats", title: "Stats", where: "rail", route: "#/stats", owner: "f0446" }], live: [], units: { resp: { state: HOSTILE } }, approvals: null });
+  check("coverage: a hostile index state is escaped", !covF.includes("<img") && covF.includes("&lt;img src=x onerror=1&gt;"), covF);
   check("badge: reconnecting says why", bd({ stream: false, why: "too many tabs" }).text.includes("too many tabs"));
   check("badge: unreachable names ./zn app", bd({ err: "HTTP 500" }).text.includes("./zn app"));
   check("the badge element exists and says live or reconnecting", /Workers: live/.test(els.srcbadge.innerHTML));
@@ -101,12 +114,13 @@ const state = {
 }
 
 // the mockup's function names are missing: the layer says so visibly and starts nothing
-for (const gone of ["renderWorkers", "queueHtml", "NAV"]) {
+for (const gone of ["renderWorkers", "withFocus", "NAV"]) {
   const { calls, els, box } = sandbox("http:", [gone]);
   const t = els.srcbadge && els.srcbadge.innerHTML;
   check("missing " + gone + " is reported in the badge", !!t && t.includes(gone) && t.includes("simulated"), String(t));
   check("missing " + gone + ": nothing is fetched", calls.fetch.length === 0 && calls.es.length === 0);
   check("missing " + gone + ": the result lists it", box.LiveApp.result.missing.some(m => m.startsWith(gone)));
+  check("missing " + gone + ": no surface is live", Array.isArray(box.LiveApp.result.surfaces) && box.LiveApp.result.surfaces.length === 0);
 }
 
 
@@ -512,10 +526,778 @@ const esc2 = eval(escLine[1]);
           const body2 = JSON.parse(post2.opts.body);
           check("setup DOM: switching su-bind-cli from claude to agent keeps -<effort> in model and clears effort", body2.bindings[1].cli === "agent" && body2.bindings[1].model === "claude-sonnet-5-5-high" && body2.bindings[1].effort === "", post2.opts.body);
         }
-        process.exit(failed ? 1 : 0);
+        pageCases().then(() => process.exit(failed ? 1 : 0), e => { console.error("FAIL the page cases crashed: " + (e && e.stack)); process.exit(1); });
       });
     });
   });
+}
+
+
+/* f0578 (final review 001): the page and live.js together, in the acceptance harness's small DOM, as the browser runs them. Each case
+   here is one the review found broken in a browser or unguarded; the gate runs this file, so they hold after the ticket lands. */
+async function pageCases() {
+  const H = require("./app-page-harness.js");
+  /* a throw inside the page's promise chains (a refresh's then) is an unhandled rejection: kept here, so the case that caused it fails */
+  const rejected = [];
+  process.on("unhandledRejection", e => rejected.push(String((e && e.message) || e)));
+  const tkp = id => ({ id, title: "Title " + id, why: "no approval", place: "origin/main", idea: { problem: "P " + id, solution: "S " + id }, design: [], guesses: [], reviews: [], hash: "0123456789abcdef0123456789abcdef", cost: { tokens: 1, minutes: 1 }, links: {} });
+  const apFacts = ids => ({ state: "ok", facts: { version: 2, at: 5, run: "r1", scope: "", themes: [{ id: "alpha", title: "Alpha", purpose: "", rafts: [{ id: "R0001", title: "Raft one", single: false, tickets: ids.map(tkp) }] }] } });
+  const facts = () => ({
+    "/api/state": { seq: 1, now: 1000, workers: [], claims: [] },
+    "/api/units": { state: "ok", facts: { version: 1, at: 1000, commit: "abc1234", sig: "s", dropped: 0, withdrawn_cut: 0, units: [] } },
+    "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [{ id: "alpha", title: "Alpha", purpose: "", units: [] }] } },
+    "/api/approvals": apFacts(["c0001", "c0002"]),
+  });
+  const http = async (hash, f, opts) => { const p = H.loadPage(Object.assign({ dir, protocol: "http:", hash, live: true, facts: f || facts() }, opts || {})); await p.flush(); return p; };
+  const file = (hash, opts) => H.loadPage(Object.assign({ dir, protocol: "file:", hash, live: true }, opts || {}));
+  /* one daemon event: the page's intervals run once (live.js's refresh among them), then what they asked for answers */
+  const event = async p => { p.tick(1); await p.flush(); };
+  const badge = p => p.elOf("#srcbadge").textContent;
+  const slotsMarked = p => ["approvals.actions", "approvals.chat"].every(id => p.all('#pg-body [data-slot="' + id + '"] [data-mock-of="' + id + '"]').length === 1);
+  const errs = p => p.registry.errors.join(" | ");
+
+  // F1: typing in the live view keeps its field, focus and text across a repaint; the mock chat's field is never rebuilt by it
+  {
+    const f = facts(), p = await http("#/approvals", f);
+    p.click("#ap-msg"); p.type("hello");
+    f["/api/approvals"] = apFacts(["c0001", "c0002", "c0003"]);
+    await event(p);
+    const a = p.doc.activeElement;
+    check("live approvals: the message box keeps focus and text across a repaint", a.id === "ap-msg" && a.value === "hello", a.localName + "#" + a.id + " " + JSON.stringify(a.value));
+    if (a.id === "ap-msg") { p.type(" world"); check("live approvals: typing goes on after the repaint", p.doc.activeElement.value === "hello world"); }
+    const chat = p.elOf('[data-slot="approvals.chat"] #chat-in');
+    p.click(chat); p.type("hi");
+    f["/api/approvals"] = apFacts(["c0001", "c0002"]);
+    await event(p);
+    check("live approvals: a live repaint leaves the mock chat's field as it is (same element, focused, its text)", p.doc.activeElement === chat && chat.isConnected && chat.value === "hi", p.doc.activeElement.localName + "#" + p.doc.activeElement.id);
+    check("live approvals: no errors", !p.registry.errors.length, errs(p));
+  }
+  // F2: the parts' marked slots stay after Next, Previous, an outline link and a theme's Go
+  {
+    const p = await http("#/approvals");
+    check("live approvals: the parts' slots are there, marked, on load", slotsMarked(p), p.elOf("#pg-body").innerHTML.slice(0, 300));
+    p.click('[data-ap="next"]');
+    check("live approvals: Next keeps the parts' marked slots", slotsMarked(p) && /2 of 2/.test(p.elOf("#pg-body").textContent));
+    p.click('[data-ap="prev"]');
+    check("live approvals: Previous keeps them", slotsMarked(p));
+    p.click('[data-ap-go="1"]');
+    check("live approvals: an outline link keeps them", slotsMarked(p));
+    p.run("LIVE.ap.theme = 'alpha'"); p.click('[data-ap-go="0"]');
+    p.click('[data-k="th-all"]');
+    check("live approvals: a theme's Go keeps them", p.json("LIVE.ap.theme") === null && slotsMarked(p));
+  }
+  // F6: a surface registered with the Design's smallest spec ({ paint }) works, and a late register redraws rail, badge and view
+  {
+    const p = await http("#/board");
+    check("register: Board starts simulated", /Board: simulated/.test(badge(p)), badge(p));
+    try { p.run('LiveApp.result.register("board", { paint() { ensurePage("board-live"); document.getElementById("pg-body").innerHTML = "<p>live board</p>"; } })'); } catch (e) { p.registry.errors.push("register: " + e.message); }
+    check("register: a late register paints the surface on screen", /live board/.test(p.elOf("#pg-body").innerHTML), p.elOf("#pg-body").innerHTML.slice(0, 200));
+    check("register: a late register redraws the rail's count", p.elOf(".cov-n").textContent === "9/" + p.json("SURFACES.length"), p.elOf(".cov-n").textContent);
+    check("register: a late register redraws the badge", /^Board: live(, banners off)?$/.test(badge(p)), badge(p));
+    p.tick(2); await p.flush(); await new Promise(r => setImmediate(r));
+    check("register: a spec with no err ticks without errors", !p.registry.errors.length && !rejected.length && /^Board: live(, banners off)?$/.test(badge(p)), errs(p) + " " + rejected.join(" | ") + " / " + badge(p));
+    check("register: the mockup tag is hidden on it", p.elOf("#mocktag").hidden === true);
+  }
+  // final review 002, F1: a live part is drawn again by every paint of its surface (it follows Next, Previous and an event), and its
+  // focused field gets its focus back; a mock part's slot is left as it is
+  {
+    const f = facts(), p = await http("#/approvals", f);
+    p.run('globalThis.__calls = 0; LiveApp.result.register("approvals.actions", { part: r => { __calls++; return \'<p class="lp">actions for \' + location.hash + " " + (r && r.id) + \'</p><input data-k="lp-in" id="lp-in">\'; } })');
+    const lp = () => p.elOf('#pg-body [data-slot="approvals.actions"] .lp').textContent;
+    check("live part: drawn for the ticket on show", lp() === "actions for #/approvals/c0001 c0001", lp());
+    const chat = p.elOf('[data-slot="approvals.chat"] #chat-in');
+    p.click(chat); p.type("hi");
+    p.click('[data-ap="next"]');
+    check("live part: Next draws it again for the next ticket", lp() === "actions for #/approvals/c0002 c0002", lp());
+    check("live part: the mock part beside it keeps its field (same element, its text)", chat.isConnected && chat.value === "hi" && p.elOf('[data-slot="approvals.chat"] #chat-in') === chat);
+    p.click('[data-ap="prev"]');
+    check("live part: Previous draws it again", lp() === "actions for #/approvals/c0001 c0001", lp());
+    p.click("#lp-in");
+    const n = p.json("__calls");
+    f["/api/approvals"] = apFacts(["c0001", "c0002", "c0003"]);
+    await event(p);
+    check("live part: an event draws it again", p.json("__calls") > n, p.json("__calls") + " after " + n);
+    check("live part: its focused field gets its focus back after the repaint", p.doc.activeElement.getAttribute("data-k") === "lp-in" && p.doc.activeElement.isConnected, p.doc.activeElement.outerHTML.slice(0, 120));
+    check("live part: no errors", !p.registry.errors.length, errs(p));
+  }
+  // final review 002, F3: a repaint writes the slots again when they are not the surface's parts any more (one was taken away)
+  {
+    const p = await http("#/approvals");
+    p.elOf('#pg-body [data-slot="approvals.chat"]').remove();
+    p.click('[data-ap="next"]');
+    check("paintBody: a repaint puts a missing part's slot back, marked", slotsMarked(p), p.elOf("#pg-body").innerHTML.slice(0, 200));
+  }
+  // final review 002, F3: a live painter that places no slot for a part gets it appended, and what it wrote is not written again
+  {
+    const row = '  { id: "stats", title: "Stats and the event feed", where: "rail", route: "#/stats", owner: "f0446" },\n';
+    const p = await http("#/stats", null, { page: page.replace(row, row + '  { id: "stats.extra", title: "Extra", where: "under Stats", route: null, owner: null },\n') });
+    check("withParts: the page holds the stats row the case adds a part after", page.includes(row));
+    p.run('LiveApp.result.register("stats.extra", { part: () => "<p>extra</p>" });');
+    p.run('LiveApp.result.register("stats", { paint() { ensurePage("stats-live"); document.getElementById("pg-body").innerHTML = \'<div class="st-root"><input data-k="st-in" id="st-in"></div>\'; globalThis.__in = document.getElementById("st-in"); } })');
+    const b = p.elOf("#pg-body"), last = Array.from(b.children).find(x => x.getAttribute("data-slot") === "stats.extra");
+    check("withParts: a part the painter did not place gets its slot, appended after what it wrote", !!last && /extra/.test(last.innerHTML) && Array.from(b.children).indexOf(last) > Array.from(b.children).indexOf(p.elOf(".st-root")), b.innerHTML.slice(0, 200));
+    check("withParts: what the painter wrote is the same element after it (never written again)", p.elOf("#st-in") === p.box.__in && p.box.__in.isConnected);
+  }
+  // f0580 final review 001, F1 to F3 and F6 to F8: what the sequestered acceptance specs do not pin, pinned where the gate runs it
+  {
+    const mk = (id, p) => p.all('[data-mock-of="' + id + '"]')[0];
+    const reader = (p, url) => { p.box.FileReader = function () { this.readAsText = f => { this.result = f.text; this.onload(); }; this.readAsDataURL = f => { this.result = url || "data:" + f.type + ";base64,AAAA"; this.onload(); }; }; };
+    const fileOf = (name, type, body) => ({ name, type, size: (body || "x").length, text: body || "" });
+    // F1 and F2: a file drag is stopped everywhere, taken on the area, and only data: pictures attach
+    {
+      const p = file("#/ideas"); reader(p);
+      const area = () => p.elOf('[data-mock-of="ideas.attach"] [data-files]'), figs = () => p.all('[data-mock-of="ideas.attach"] [data-att]').length;
+      const heading = p.elOf("#view h1, #view h2, #view h3");
+      check("files: dragover on the area is prevented", p.fire("dragover", area(), { dataTransfer: { types: ["Files"], files: [] } }).defaultPrevented === true);
+      check("files: a file dragged over anything else is prevented too (a missed drop must not open it)", p.fire("dragover", heading, { dataTransfer: { types: ["Files"], files: [] } }).defaultPrevented === true);
+      check("files: a text drag over a heading is left alone", p.fire("dragover", heading, { dataTransfer: { types: ["text/plain"], files: [] } }).defaultPrevented === false);
+      const n = figs();
+      check("files: a file dropped outside the area is prevented and attaches nothing", p.fire("drop", heading, { dataTransfer: { types: ["Files"], files: [fileOf("s.png", "image/png")] } }).defaultPrevented === true && figs() === n);
+      check("files: a text drop is not prevented", p.fire("drop", heading, { dataTransfer: { types: ["text/plain"], files: [] } }).defaultPrevented === false);
+      check("files: a drop on the area is prevented", p.fire("drop", area(), { dataTransfer: { types: ["Files"], files: [fileOf("a.png", "image/png")] } }).defaultPrevented === true && figs() === n + 1);
+      for (const [name, type] of [["a.gif", "image/gif"], ["a.webp", "image/webp"], ["a.jpg", "image/jpeg"]]) { p.fire("drop", area(), { dataTransfer: { types: ["Files"], files: [fileOf(name, type)] } }); check("files: " + name + " is attached", !!p.all('[data-mock-of="ideas.attach"] [data-att="' + name + '"]').length); }
+      for (const bad of ["blob:http://x/1", "https://x/y.png"]) {
+        const q = file("#/ideas"); reader(q, bad);
+        q.fire("drop", q.elOf('[data-mock-of="ideas.attach"] [data-files]'), { dataTransfer: { types: ["Files"], files: [fileOf("u.png", "image/png")] } });
+        check("files: a picture whose URL is " + bad.slice(0, 5) + " is refused, not attached", !q.all('[data-mock-of="ideas.attach"] [data-att]').length && /could not be read/.test(q.elOf('[data-mock-of="ideas.attach"]').textContent));
+      }
+    }
+    // F2: triage checks fixes, a saved view's load sets its bucket
+    {
+      const p = file("#/ticket/f0578"), t = () => mk("ticket.triage", p);
+      p.click('[data-mock-of="ticket.triage"] [data-k="tr-fixes"]'); p.type("zz9");
+      p.click('[data-mock-of="ticket.triage"] [data-act="tr-save"]');
+      check("triage: a fixes id that is not an id is named and refuses Save", /Fix the ids first: zz9/.test(t().textContent) && !/Saved: risk/.test(t().textContent), t().textContent.slice(0, 200));
+      const q = file("#/stats");
+      q.choose('[data-mock-of="stats.explorer"] #st-slice', "time"); q.choose('[data-mock-of="stats.explorer"] #st-bucket', "month");
+      q.click('[data-mock-of="stats.explorer"] [data-st-load="Rework by tributary"]');
+      const svg = () => q.elOf('[data-mock-of="stats.explorer"] svg[data-chart]').getAttribute("data-chart");
+      check("stats: loading a saved view sets every selector, its bucket too", svg().split("|")[3] === "week", svg());
+      check("stats: the chart has a legend naming first pass and rework", /First pass/.test(q.elOf('[data-mock-of="stats.explorer"] [data-legend="chart"]').textContent) && /Rework/.test(q.elOf('[data-mock-of="stats.explorer"] [data-legend="chart"]').textContent));
+    }
+    // F2: the one key, while composing, with the menu open, in a contentEditable; F3: with a passkey prompt open
+    {
+      const p = file("#/approvals"), drawer = () => p.elOf('[data-mock-of="approvals.rework"] [data-drawer]').getAttribute("data-drawer");
+      p.press("r", { isComposing: true }); check("keys: r while composing does nothing", drawer() === "closed");
+      p.click('#top [data-act="menu"]'); p.press("r"); check("keys: r with the menu open does nothing", drawer() === "closed");
+      p.press("Escape");
+      const ce = p.elOf('[data-mock-of="approvals.idea"] .pl-strip'); ce.isContentEditable = true; p.fire("keydown", ce, { key: "r" });
+      check("keys: r in a contentEditable does nothing", drawer() === "closed"); ce.isContentEditable = false;
+      p.click('[data-mock-of="approvals.passkey"] [data-act="pk-start"]');
+      check("passkey: the prompt takes focus", p.doc.activeElement.getAttribute("data-k") === "pk-touch", p.doc.activeElement.outerHTML.slice(0, 100));
+      p.press("r"); check("passkey: a key does nothing behind the open prompt", drawer() === "closed");
+      p.press("Escape");
+      check("passkey: Escape cancels the prompt and says nothing was signed", p.elOf('[data-mock-of="approvals.passkey"] [data-pk]').getAttribute("data-pk") === "cancelled" && /nothing was signed/.test(p.elOf('[data-mock-of="approvals.passkey"]').textContent));
+      check("passkey: focus goes back to the control that opened it", p.doc.activeElement.getAttribute("data-k") === "pk-start", p.doc.activeElement.outerHTML.slice(0, 100));
+      p.click('[data-mock-of="approvals.rework"] [data-act="rw-open"]');
+      check("drawer: it takes focus into its note", p.doc.activeElement.getAttribute("data-k") === "rw-note", p.doc.activeElement.outerHTML.slice(0, 100));
+      p.press("Escape");
+      check("drawer: Escape closes it and focus returns to Send back", drawer() === "closed" && p.doc.activeElement.getAttribute("data-k") === "rw-open", p.doc.activeElement.outerHTML.slice(0, 100));
+      // final review 002 F1: each inline prompt is followed by its own mark
+      {
+        const q = file("#/approvals"), K = id => '[data-mock-of="' + id + '"] ', fk = () => q.doc.activeElement.getAttribute("data-k");
+        const pk = () => q.elOf(K("approvals.passkey") + "[data-pk]").getAttribute("data-pk"), dr = () => q.elOf(K("approvals.rework") + "[data-drawer]").getAttribute("data-drawer");
+        q.click(K("approvals.rework") + '[data-act="rw-open"]');
+        q.click(K("approvals.passkey") + '[data-act="pk-start"]');
+        check("prompts: with the drawer open, the passkey prompt takes focus", fk() === "pk-touch" && dr() === "open", fk());
+        q.click(K("approvals.passkey") + '[data-act="pk-cancel"]');
+        check("prompts: cancelling the passkey with the drawer open gives focus back to its own opener", fk() === "pk-start" && dr() === "open", fk());
+        q.click(K("approvals.passkey") + '[data-act="pk-start"]');
+        q.press("Escape");
+        check("prompts: Escape with both open closes only the one opened last, focus on its opener", pk() === "cancelled" && dr() === "open" && fk() === "pk-start", pk() + " " + dr() + " " + fk());
+        q.press("Escape");
+        check("prompts: the next Escape closes the drawer, focus on Send back", dr() === "closed" && fk() === "rw-open", dr() + " " + fk());
+        q.click(K("approvals.passkey") + '[data-act="pk-start"]');
+        q.click(K("approvals.rework") + '[data-act="rw-open"]');
+        check("prompts: the drawer opened over the passkey prompt takes focus", fk() === "rw-note", fk());
+        q.click(K("approvals.rework") + '[data-act="rw-cancel"]');
+        check("prompts: cancelling the drawer with the passkey prompt open leaves focus on Send back, never the body", fk() === "rw-open" && pk() === "prompt", fk());
+        q.click(K("approvals.passkey") + '[data-act="pk-touch"]');
+        check("prompts: after Touch the key, focus is on the signed status", pk() === "signed" && q.doc.activeElement.hasAttribute("data-focus-rest"), q.doc.activeElement.outerHTML.slice(0, 80));
+        const r = file("#/approvals");
+        r.click(K("approvals.rework") + '[data-act="rw-open"]');
+        r.click(K("approvals.guesses") + '[data-k="gpick-1"]');
+        check("prompts: another act while the drawer is open does not pull focus into its note", /^gpick-/.test(r.doc.activeElement.getAttribute("data-k") || ""), r.doc.activeElement.getAttribute("data-k"));
+      }
+    }
+    // F2 and F6: the Talk note comes before the hand-over, is empty on reopening and is cut at 300; ruled takes a G<n> only
+    {
+      const p = file("#/approvals");
+      p.click('[data-mock-of="approvals.guesses"] [data-act="talk"]');
+      const order = () => { const h = p.elOf("#pop").innerHTML; return h.indexOf("data-talk-note") > 0 && h.indexOf("data-talk-note") < h.indexOf('data-k="pop-term"'); };
+      check("talk: the note comes before Open in terminal", order());
+      p.run('MOCK.act("talk", "input", { talkNote: "1", value: "x".repeat(301) }, st.route)');
+      check("talk: the note is cut at 300", /<textarea[^>]*>x{300}<\/textarea>/.test(p.json('MOCK.render("talk", st.route)')), "");
+      p.press("Escape"); p.click('[data-mock-of="approvals.guesses"] [data-act="talk"]');
+      check("talk: the note is empty when the popover opens again", /<textarea[^>]*><\/textarea>/.test(p.elOf("#pop").innerHTML), p.elOf("#pop").innerHTML.slice(0, 300));
+      p.press("Escape");
+      p.run('MOCK.tell("ruled", { tid: "d0331", g: "bogus", state: "approved" }, st.route); allMarks().forEach(redrawWhole)');
+      const ap = () => p.elOf('[data-mock-of="approvals.actions"]').textContent + p.elOf('[data-mock-of="approvals.guesses"]').textContent;
+      check("ruled: a g that is not G<n> is ignored by the strip and the guess cards (no Last ruling names it)", !/bogus/.test(ap()) && !p.all("[data-last-ruling]").length, ap().slice(0, 200));
+    }
+  }
+  // seen in round 2: over http, before the first state, the pill says it is loading (never "not live yet", never a made-up count)
+  {
+    const p = H.loadPage({ dir, protocol: "http:", hash: "#/stats", live: true, facts: Object.assign(facts(), { "/api/state": undefined }) });
+    const t = p.elOf("#top .live .lbl").textContent;
+    check("pill: over http before the first state it says loading", t === "Workers: loading", t);
+  }
+  {
+    const p = await http("#/stats", null, { after: (sc, box) => { if (sc.attrs.id === "shell") { const f0 = box.fetch; box.fetch = (u, i) => (u === "/api/state" ? Promise.reject(new Error("HTTP 503")) : f0(u, i)); } } });
+    const t = p.elOf("#top .live .lbl").textContent;
+    check("pill: over http with no state to be had it says it cannot reach the daemon", t === "Workers: cannot reach the daemon", t);
+  }
+  // F7: every live part of the surface on screen is refreshed, a top part as well as a body part
+  {
+    const p = await http("#/approvals");
+    p.run('globalThis.__n = { f: 0, c: 0 }; LiveApp.result.register("approvals.filter", { part: () => "<p>filter</p>", refresh() { __n.f++; } }); LiveApp.result.register("approvals.chat", { part: () => "<p>chat</p>", refresh() { __n.c++; } });');
+    check("parts: a late part register fills its slot", /<p>filter<\/p>/.test(p.elOf('#top [data-slot="approvals.filter"]').innerHTML) && /<p>chat<\/p>/.test(p.elOf('#pg-body [data-slot="approvals.chat"]').innerHTML));
+    await event(p);
+    const n = p.json("__n");
+    check("parts: an event refreshes the top part and the body part once each", n.f === 1 && n.c === 1, JSON.stringify(n));
+  }
+  // F9: the stream state, a surface's error and the facts each surface asks for again
+  {
+    const es = { now: null };
+    const p = await http("#/workers", null, { after: (s, box) => { if (s.attrs.id === "shell") box.EventSource = function () { this.readyState = 1; this.close = () => {}; es.now = this; }; } });
+    es.now.onerror();
+    check("badge: Workers says reconnecting when its stream drops", /^Workers: live, reconnecting/.test(badge(p)), badge(p));
+    p.go("#/themes"); await p.flush();
+    check("badge: a surface that needs no stream stays live without it", /^Themes: live(, banners off)?$/.test(badge(p)), badge(p));
+    p.go("#/stats"); await p.flush();
+    check("tag: a mock view after a live one shows the mockup tag again", p.elOf("#mocktag").hidden === false);
+  }
+  {
+    const p = await http("#/themes", null, { after: (s, box) => { if (s.attrs.id === "shell") { const f0 = box.fetch; box.fetch = (u, i) => (u === "/api/themes" ? Promise.reject(new Error("HTTP 503")) : f0(u, i)); } } });
+    check("badge: a surface's error reaches the badge (Themes cannot reach the daemon)", /^Themes: live, cannot reach the daemon/.test(badge(p)), badge(p));
+  }
+  {
+    const p = await http("#/ticket/c0001");
+    const n0 = p.registry.fetches.filter(x => x.url === "/api/units").length;
+    await event(p);
+    check("detail: an event asks for the units index again", p.registry.fetches.filter(x => x.url === "/api/units").length > n0);
+  }
+  {
+    const f = facts(), p = await http("#/workers", f);
+    f["/api/state"] = { seq: 2, now: 1000, workers: [{ id: "claude-9", cli: "claude", state: "working", mode: "session", started: 1, heard: 2, can: [], holds: null }], claims: [] };
+    await event(p);
+    check("workers: an event redraws the workers from the new state", p.elOf("#pg-body").innerHTML.includes("claude-9"));
+  }
+  // F11 (c): Coverage in a box with no registry lists the registered ids
+  {
+    const { box } = sandbox("http:");
+    const pg = {};
+    box.$ = s => (pg[s] = pg[s] || { innerHTML: "", scrollTop: 0 });
+    box.st.view = "coverage"; box.st.route = { view: "coverage" };
+    box.renderView();
+    const b = (pg["#pg-body"] || {}).innerHTML || "";
+    check("coverage: with no registry it lists the registered ids", /data-surface="workers"/.test(b) && /data-surface="coverage"/.test(b) && /8 of 8 surfaces are live/.test(b), b.slice(0, 300));
+  }
+
+  /* ---- the shell (from file://): keys, the dialog, the overlay, the menu, the clock, toasts */
+  // F10: an empty hash is Approvals
+  check("shell: an empty hash from file:// opens Approvals", file("").json("st.view") === "approvals");
+  // F10 + F4: Escape closes the dialog, then the overlay, then the menu; Tab stays inside the dialog and the popover
+  {
+    const p = file("#/approvals");
+    p.click('[data-mock-of="approvals.actions"] [data-act="sendback"]');
+    check("dialog: the send-back dialog opens", p.elOf("#modal").hidden === false);
+    /* the grid of #modal centres its one child, the dialog's mark: the mark takes the dialog's width (640 px, a wide one 900) and the
+       dialog fills it, so the dialog is centred and the outline is its own (a layout the small DOM cannot measure: its rules are read) */
+    const dlg = p.elOf("#modal").firstElementChild, css = page.replace(/\s+/g, "");
+    check("dialog: one mark holds the dialog, sized as the dialog so the grid centres it", !!dlg && dlg.getAttribute("data-mock-of") === "approvals.actions" && dlg.querySelectorAll(".modal.wide").length === 1 &&
+      css.includes("#modal>.mock-mark{width:min(640px,100%)}") && css.includes("#modal>.mock-mark:has(>.modal.wide){width:min(900px,100%)}") && css.includes("#modal>.mock-mark>.modal{width:100%}"), dlg ? dlg.outerHTML.slice(0, 160) : "none");
+    /* a browser's Tab stops: of a radio group only its checked radio (final review 002, F3) */
+    const fs1 = p.all("#modal button, #modal input, #modal select, #modal textarea").filter(e => !e.disabled && !(e.type === "radio" && !e.checked));
+    check("dialog: it opens with focus in the message box, as today", p.doc.activeElement.id === "sb-msg", p.doc.activeElement.outerHTML.slice(0, 120));
+    check("dialog: its first Tab stop is the checked stage, not the first radio", fs1[0].getAttribute("data-k") === "sbs-design" && fs1[0].checked, fs1[0].outerHTML.slice(0, 120));
+    fs1[fs1.length - 1].focus();
+    const e1 = p.press("Tab");
+    check("dialog: Tab from its last control wraps to its first", e1.defaultPrevented && p.doc.activeElement === fs1[0], p.doc.activeElement.outerHTML.slice(0, 120));
+    const e2 = p.press("Tab", { shiftKey: true });
+    check("dialog: Shift+Tab from its first control wraps to its last", e2.defaultPrevented && p.doc.activeElement === fs1[fs1.length - 1]);
+    p.press("Escape");
+    check("keys: Escape closes the dialog", p.elOf("#modal").hidden === true);
+    check("dialog: closing gives focus back to the control that opened it", p.doc.activeElement.getAttribute("data-k") === "sendback", p.doc.activeElement.outerHTML.slice(0, 120));
+  }
+  // final review 002, F2: the layer on top takes Tab and Escape, and each gives focus back to what opened it
+  {
+    const p = file("#/approvals");
+    p.click('[data-mock-of="approvals.actions"] [data-act="sendback"]');
+    p.click('#modal [data-act="sb-talk"]');
+    const pop = p.elOf("#pop");
+    check("layers: Talk from the dialog opens over it", pop.hidden === false && p.elOf("#modal").hidden === false);
+    check("talk: it opens with focus on Copy, as today", p.doc.activeElement.getAttribute("data-k") === "pop-copy", p.doc.activeElement.outerHTML.slice(0, 120));
+    p.click('#pop [data-k="pop-copy"]');
+    check("talk: Copy says Copied, as today", /Copied/.test(p.elOf('#pop [data-k="pop-copy"]').textContent), p.elOf('#pop [data-k="pop-copy"]').textContent);
+    const fs = p.all("#pop button, #pop select").filter(e => !e.disabled);
+    fs[fs.length - 1].focus();
+    const e = p.press("Tab");
+    check("layers: Tab from the popover's last control stays in the popover, over the dialog", e.defaultPrevented && p.doc.activeElement === fs[0], p.doc.activeElement.outerHTML.slice(0, 120));
+    p.press("Escape");
+    check("layers: the first Escape closes the popover, not the dialog behind it", pop.hidden === true && p.elOf("#modal").hidden === false);
+    check("layers: focus goes back to the dialog's Talk control", p.doc.activeElement.getAttribute("data-k") === "sb-talk", p.doc.activeElement.outerHTML.slice(0, 120));
+    p.press("Escape");
+    check("layers: the second Escape closes the dialog, focus back on Send back", p.elOf("#modal").hidden === true && p.doc.activeElement.getAttribute("data-k") === "sendback", p.doc.activeElement.outerHTML.slice(0, 120));
+  }
+  {
+    /* the dialog closed under the popover (by its "Not yet", with the mouse): the popover's opener went with it, so focus goes to the
+       dialog's own opener */
+    const p = file("#/approvals");
+    p.click('[data-mock-of="approvals.actions"] [data-act="sendback"]');
+    p.click('#modal [data-act="sb-talk"]');
+    p.click('#modal [data-act="close"]');
+    check("layers: the dialog's Not yet closes it under the popover", p.elOf("#modal").hidden === true && p.elOf("#pop").hidden === false);
+    p.elOf('#pop [data-k="pop-copy"]').focus();
+    p.press("Escape");
+    check("layers: then Escape closes the popover and focus goes to the dialog's opener", p.elOf("#pop").hidden === true && p.doc.activeElement.getAttribute("data-k") === "sendback", p.doc.activeElement.outerHTML.slice(0, 120));
+  }
+  {
+    const p = file("#/tickets");
+    const opener = p.all('[data-act="talk"]')[0], ok = opener.getAttribute("data-k");
+    p.click(opener); p.click('#pop [data-act="term-open"]');
+    check("layers: Open in terminal opens the terminal in the popover's place", p.elOf("#term").hidden === false && p.elOf("#pop").hidden === true && !!p.elOf('#term [data-mock-of="terminal"]').localName);
+    p.press("Escape");
+    check("layers: Escape on the terminal gives focus back to the Talk control", p.elOf("#term").hidden === true && p.doc.activeElement.getAttribute("data-k") === ok, p.doc.activeElement.outerHTML.slice(0, 120));
+  }
+  {
+    const p = file("#/workers");
+    p.go("#/worker/claude-66554@M5-Max"); p.runTimers(0);
+    check("worker: the panel opens with focus on its close button, as today", p.doc.activeElement.getAttribute("data-k") === "wclose", p.doc.activeElement.outerHTML.slice(0, 120));
+    p.press("Escape"); p.runTimers(0);
+    /* today it went to the worker's row; the Workers view here is f0437's and has none, so to its heading, today's fallback */
+    check("worker: Escape puts focus on the page's heading (no worker row here: today's fallback)", p.box.location.hash === "#/workers" && p.doc.activeElement === p.elOf("#pg-h h1"), p.doc.activeElement.outerHTML.slice(0, 120));
+  }
+  // final review 002, F3: the popover is placed again on resize and on scroll, goes above a control at the bottom edge, and a route
+  // change closes it without moving focus
+  {
+    const p = file("#/tickets");
+    const opener = p.all('[data-act="talk"]')[0], pop = p.elOf("#pop");
+    p.click(opener);
+    const at = (l, t) => { opener.getBoundingClientRect = () => ({ left: l, top: t, right: l + 100, bottom: t + 20, width: 100, height: 20, x: l, y: t }); };
+    at(300, 100); p.resize({});
+    check("talk: a resize places the popover again", pop.style.left === "300px" && pop.style.top === "128px", JSON.stringify(pop.style));
+    at(500, 200); p.fire("scroll", p.doc.body);
+    check("talk: a scroll places the popover again", pop.style.left === "500px" && pop.style.top === "228px", JSON.stringify(pop.style));
+    at(500, 700); p.resize({});
+    check("talk: a control at the bottom edge gets the popover above it", pop.style.top === "432px", JSON.stringify(pop.style));
+    const n = p.registry.focuses.length;
+    p.go("#/stats"); p.runTimers(0);
+    check("talk: a route change closes it and moves no focus to its opener", pop.hidden === true && !p.registry.focuses.slice(n).some(x => /talk-/.test(x)), p.registry.focuses.slice(n).join(" "));
+  }
+  {
+    const p = file("#/tickets");
+    const opener = p.all('[data-act="talk"]')[0], ok = opener.getAttribute("data-k");
+    p.click(opener);
+    const pop = p.elOf("#pop");
+    check("talk: the popover opens", pop.hidden === false && !!pop.querySelector('[data-mock-of="talk"]'));
+    // F3: placed beside its opener and inside the window, as today (the harness's opener box is 0,0 to 100,20 in 1280 by 800; the
+    // popover's own size is not measured there, so today's fallback 440 by 260 applies)
+    check("talk: the popover is placed below its opener, inside the window", pop.style.left === "12px" && pop.style.top === "28px", JSON.stringify(pop.style));
+    const fs2 = p.all("#pop button, #pop select").filter(e => !e.disabled);
+    fs2[fs2.length - 1].focus();
+    const e3 = p.press("Tab");
+    check("talk: Tab from its last control wraps to its first", e3.defaultPrevented && p.doc.activeElement === fs2[0], p.doc.activeElement.outerHTML.slice(0, 120));
+    p.press("Escape");
+    check("keys: Escape closes the overlay", pop.hidden === true);
+    check("talk: closing gives focus back to the Talk control that opened it", p.doc.activeElement.getAttribute("data-k") === ok, p.doc.activeElement.outerHTML.slice(0, 120));
+    p.run('openOverlay("talk", { ref: "ticket:f0421" })');
+    check("talk: opened with no control (from a dialog) it sits centred near the top", pop.style.left === "420px" && pop.style.top === "80px", JSON.stringify(pop.style));
+    p.run("closeOverlay()");
+  }
+  {
+    const p = file("#/stats");
+    p.click('[data-act="menu"]');
+    check("menu: it opens with focus on its first button", !!p.elOf(".ctl-menu").localName && p.elOf(".ctl-menu button") === p.doc.activeElement, p.doc.activeElement.outerHTML.slice(0, 120));
+    p.press("Escape");
+    check("keys: Escape closes the menu and gives focus back to its button", p.all(".ctl-menu").length === 0 && p.doc.activeElement.getAttribute("data-k") === "menu", p.doc.activeElement.outerHTML.slice(0, 120));
+    // F10: one clock, and the menu's Reset sets it back to running at speed 1
+    p.click('[data-act="sim-toggle"]'); p.click('[data-act="sim-speed"][data-v="4"]');
+    const was = p.json("clk");
+    p.click('[data-act="menu"]'); p.click('[data-act="ctl-reset"]');
+    const now = p.json("clk");
+    check("menu: Reset sets the clock back to running at speed 1", was.paused === true && was.speed === 4 && now.paused === false && now.speed === 1, JSON.stringify([was, now]));
+    // F5: with no top part, a spacer keeps the worker pill, theme and menu at the right
+    check("top: a view with no top part has the spacer", p.all("#top > .top-sp").length === 1 && p.all("#top > [data-slot]").length === 0);
+    check("top: a view with a top part has its slot and no spacer", file("#/approvals").all("#top > .top-sp").length === 0);
+  }
+  {
+    const p = file("#/worker/claude-66554@M5-Max");
+    check("worker: the panel is open", !!p.elOf('[data-mock-of="worker"]').localName);
+    p.press("Escape"); p.runTimers(0);
+    check("keys: Escape closes the worker panel (its mark's Escape act)", p.box.location.hash === "#/workers", p.box.location.hash);
+  }
+  {
+    const p = file("#/approvals");
+    const box = p.elOf("#chat-in"), his = () => p.elOf('[data-mock-of="approvals.chat"]').textContent.split("hi").length;
+    p.click(box); p.type("hi");
+    const n0 = his();
+    p.press("Enter", { shiftKey: true });
+    check("keys: Shift+Enter in the chat does not send", p.elOf("#chat-in").value === "hi");
+    p.press("Enter", { isComposing: true });
+    check("keys: Enter while composing does not send", p.elOf("#chat-in").value === "hi");
+    p.press("Enter");
+    check("keys: Enter sends (the box is emptied and the text joins the thread)", p.elOf("#chat-in").value === "" && his() > n0);
+  }
+  {
+    const p = file("#/stats");
+    p.run('toast("<img src=x onerror=1>"); toast("<b>x</b>", "talk")');
+    const t = p.elOf("#toasts").innerHTML;
+    check("toast: its text is escaped, the shell's and a mark's", !/<img|<b>/.test(t) && t.includes("&lt;img"), t.slice(0, 300));
+  }
+  // F11 (b): focus goes back by data-k whatever the key holds
+  {
+    const p = file("#/stats");
+    p.run('try { document.getElementById("pg-h").innerHTML = "<button data-k=\\"q&quot;k\\">q</button>"; document.querySelector("#pg-h button").focus(); withFocus(() => { document.getElementById("pg-h").innerHTML = "<button data-k=\\"q&quot;k\\">q</button>"; }); } catch (e) { console.error("withFocus: " + e.message); }');
+    check("withFocus: a data-k holding a quote gets its focus back", p.doc.activeElement.getAttribute("data-k") === 'q"k' && !p.registry.errors.length, p.doc.activeElement.outerHTML + " " + errs(p));
+  }
+  await flowCases(H);
+  await toolCases(H);
+}
+/* f0578 (final review 001, F8 and F11): the gate tool's own rules, each held by a case that breaks the page the way the review did and
+   one that leaves it whole. They call the tool's exported rules on the page in memory (no copy of the app is written), so they are fast. */
+
+/* f0579 (final review 001): the Flow, Designs, Rafts, reader and Ideas views as the shell and the gate tool see them. The sequestered
+   acceptance tests cannot change, so what they let through (a wrong band, a fold that skips the bundling rule, a line that is not
+   dashed, a reader that runs its lines together, a blank title) is held here, in a file the gate runs. */
+async function flowCases(H) {
+  const file = hash => H.loadPage({ dir, protocol: "file:", hash, live: true });
+  const mark = (p, id) => p.all('[data-mock-of="' + id + '"]').filter(e => !e.classList.contains("toast"))[0];
+  const q = (p, sel, id) => mark(p, id || "flow").querySelectorAll(sel);
+  const at = (el, k) => el.getAttribute(k) || "";
+  const px = (el, k) => { const m = new RegExp("(?:^|;)\\s*" + k + ":\\s*(-?[\\d.]+)px").exec(at(el, "style")); return m ? +m[1] : NaN; };
+  const card = (p, id) => q(p, '.ws-card[data-node="' + id + '"]')[0];
+  const box = c => { const h = c.parentNode && c.parentNode.classList && c.parentNode.classList.contains("ws-hull") ? c.parentNode : null; return { x: px(c, "left") + (h ? px(h, "left") : 0), y: px(c, "top") + (h ? px(h, "top") : 0), w: px(c, "width"), h: px(c, "height") }; };
+  const insp = p => mark(p, "flow").querySelector(".ws-insp").textContent.replace(/\s+/g, " ");
+  const picked = p => { const f = mark(p, "flow").querySelector(".ws-float"); return f ? f.textContent.replace(/\s+/g, " ") : ""; };
+  const toasts = p => p.all("#toasts > *").map(t => t.textContent.replace(/\s+/g, " "));
+  const members = (p, r) => q(p, '.ws-hull[data-node="' + r + '"] .ws-card[data-node]').map(c => at(c, "data-node"));
+  const press = (p, id, key, extra) => { const c = card(p, id) || q(p, '[data-node="' + id + '"] .ws-rhead')[0]; c.focus(); return p.press(key, extra); };
+  const css = (sel, from) => { const i = page.indexOf(sel + "{", from || 0); return i < 0 ? "" : page.slice(i, page.indexOf("}", i) + 1); };
+
+  // F1: Enter and Space press a role="button" element of a mark, Shift picks; a native button is left to the browser; a field is never acted on
+  {
+    const p = file("#/flow");
+    press(p, "c0553", "Enter");
+    check("flow keys: Enter on a card selects it", /CHORE · c0553/.test(insp(p)) && card(p, "c0553").classList.contains("sel"), insp(p).slice(0, 120));
+    check("flow keys: focus stays on the pressed card after the repaint", p.doc.activeElement.getAttribute("data-k") === "ws-card-c0553", p.doc.activeElement.outerHTML.slice(0, 100));
+    const sp = press(p, "c0554", " ");
+    check("flow keys: Space selects a card and does not scroll the page", /c0554/.test(insp(p)) && sp.defaultPrevented === true);
+    press(p, "c0553", "Enter", { shiftKey: true });
+    press(p, "c0554", " ", { shiftKey: true });
+    check("flow keys: Shift+Enter and Shift+Space pick two tickets", /2 picked: c0553, c0554/.test(picked(p)), picked(p));
+    press(p, "c0553", "Enter", { isComposing: true });
+    press(p, "c0553", "Enter", { shiftKey: true, repeat: true });
+    check("flow keys: a composing or repeated key picks nothing more", /2 picked/.test(picked(p)), picked(p));
+    const zoom = () => q(p, '[data-act="zoom"][data-v="fit"]')[0].textContent.trim();
+    const inBtn = q(p, '[data-act="zoom"][data-v="in"]')[0]; inBtn.focus(); p.press("Enter");
+    check("flow keys: Enter on a native button is the browser's click, not the shell's (no double fire)", zoom() === "100%", zoom());
+    p.click(inBtn);
+    check("flow keys: the click on that button acts once", zoom() === "110%", zoom());
+    press(p, "R0281", "Enter");
+    check("flow keys: Enter on a raft header selects the raft", /RAFT · /.test(insp(p)) && /R0281/.test(insp(p)));
+    const river = q(p, ".ws-river")[0]; river.focus(); p.press("Enter");
+    check("flow keys: Enter on a river card opens the river's rollups", /TRIBUTARY/.test(insp(p)), insp(p).slice(0, 80));
+    const ap = file("#/approvals"), box0 = ap.elOf("#chat-in");
+    box0.focus(); ap.type(" "); ap.press("Enter", { shiftKey: true });
+    check("flow keys: typing a space in a field is the field's, not a press", ap.elOf("#chat-in").value === " ", ap.elOf("#chat-in").value);
+  }
+  // F1: the inspector folds a ticket or the picked tickets into a raft under the drop's rules
+  {
+    const p = file("#/flow");
+    p.click(card(p, "c0553"));
+    check("fold: an open ticket's inspector offers Fold only into rafts a fold can succeed into (not the active ones)", q(p, '[data-act="fold"]').map(b => at(b, "data-raft")).join() === "R0281", q(p, '[data-act="fold"]').map(b => at(b, "data-raft")).join());
+    p.click(q(p, '[data-act="fold"][data-raft="R0281"]')[0]);
+    check("fold: a chore of another tributary folded into R0281 is refused for its tributary", toasts(p).join(" | ").endsWith("Not folded: a raft holds the tickets of one tributary.") && members(p, "R0281").join() === "f0339,f0562", toasts(p).join(" | ") + " / " + members(p, "R0281"));
+    const fp = file("#/flow");
+    const dtf = { data: {}, setData(k, v) { this.data[k] = v; }, getData(k) { return this.data[k]; }, effectAllowed: "", dropEffect: "" };
+    const dragf = (pg, from, to) => { const s0 = q(pg, '[data-drag="' + from + '"]')[0], d0 = q(pg, '[data-drop="' + to + '"]')[0]; pg.fire("dragstart", s0, { dataTransfer: dtf }); pg.fire("dragover", d0, { dataTransfer: dtf }); pg.fire("drop", d0, { dataTransfer: dtf }); pg.fire("dragend", s0, { dataTransfer: dtf }); };
+    dragf(fp, "f0567", "R0272");
+    check("fold: a drop on an active raft is refused", toasts(fp).join(" | ").endsWith("Not folded: R0272 is active; stop it first."), toasts(fp).join(" | "));
+    // each of the bundling rule's three reasons, exactly, on a new raft (a drop on a card) and on a fold (the inspector), with tickets the plan has
+    const last = pg => toasts(pg).slice(-1)[0] || "";
+    const reasons = [
+      ["new raft, one type", pg => dragf(pg, "c0643", "f0640"), "Not bundled: a raft holds the tickets of one type."],
+      ["new raft, one project", pg => dragf(pg, "f0640", "f0642"), "Not bundled: a raft holds the tickets of one project."],
+      ["new raft, one tributary", pg => dragf(pg, "f0512", "f0482"), "Not bundled: a raft holds the tickets of one tributary."],
+      ["fold, one tributary", pg => { pg.click(card(pg, "c0553")); pg.click(q(pg, '[data-act="fold"][data-raft="R0281"]')[0]); }, "Not folded: a raft holds the tickets of one tributary."],
+      ["fold, one project", pg => { dragf(pg, "f0640", "f0641"); pg.click(card(pg, "f0642")); pg.click(q(pg, '[data-act="fold"][data-raft="R0290"]')[0]); }, "Not folded: a raft holds the tickets of one project."],
+      ["fold, one type", pg => { dragf(pg, "f0446", "f0565"); pg.click(card(pg, "d0451")); pg.click(q(pg, '[data-act="fold"][data-raft="R0290"]')[0]); }, "Not folded: a raft holds the tickets of one type."],
+    ];
+    for (const [what, run, want] of reasons) { const pg = file("#/flow"); run(pg); check("rule: " + what + " is refused with exactly " + want.replace(/^Not \w+: /, ""), last(pg).endsWith(want), last(pg)); }
+    const g = file("#/flow");
+    g.click(card(g, "f0567"));
+    g.click(q(g, '[data-act="fold"][data-raft="R0281"]')[0]);
+    check("fold: a feature of the raft's project and tributary folds in as its last layer", members(g, "R0281").slice(-1)[0] === "f0567" && /Folded f0567 into R0281 \(\.\/zn fold R0281 f0567\)/.test(toasts(g).join(" ")), members(g, "R0281") + " " + toasts(g));
+    const h = file("#/flow");
+    h.fire("click", card(h, "f0567"), { shiftKey: true });
+    h.fire("click", q(h, '.ws-hull[data-node="R0281"] .ws-rhead')[0], { shiftKey: true });
+    check("fold: Shift-clicking a raft header keeps the picks and offers to fold them", /1 picked/.test(picked(h)) && q(h, '[data-act="foldpicked"][data-raft="R0281"]').length === 1, picked(h));
+    h.click(q(h, '[data-act="foldpicked"]')[0]);
+    check("fold: the picked tickets fold in and the picks are cleared", members(h, "R0281").slice(-1)[0] === "f0567" && picked(h) === "", members(h, "R0281") + " " + picked(h));
+  }
+  // F3: a Shift-click on what cannot be picked passes over it and keeps the picks
+  {
+    const p = file("#/flow");
+    p.fire("click", card(p, "c0553"), { shiftKey: true });
+    p.fire("click", card(p, "c0554"), { shiftKey: true });
+    for (const [what, el] of [["a landed ticket", card(p, "c0522")], ["a ticket in a raft", card(p, "f0562")], ["a raft header", q(p, '.ws-hull[data-node="R0281"] .ws-rhead')[0]], ["a river", q(p, ".ws-river")[0]]]) {
+      p.fire("click", el, { shiftKey: true });
+      check("pick: a Shift-click on " + what + " keeps both picks", /2 picked: c0553, c0554/.test(picked(p)), picked(p));
+    }
+    const act = q(p, ".ws-card").map(c => at(c, "data-node")).find(id => /active/.test(card(p, id).textContent) && !q(p, '.ws-hull .ws-card[data-node="' + id + '"]').length);
+    if (act) { p.fire("click", card(p, act), { shiftKey: true }); check("pick: a Shift-click on a ticket in flight keeps both picks", /2 picked/.test(picked(p)), act + " " + picked(p)); }
+    p.fire("click", card(p, "c0553"), { shiftKey: true });
+    check("pick: Shift-click on a picked ticket unpicks it", /1 picked: c0554/.test(picked(p)), picked(p));
+  }
+  // F2: a card is as tall as its content (the title's two lines whole), worked out from the page's own CSS
+  {
+    const p = file("#/flow"), title = css(".ws-title"), num = (rule, k) => { const m = new RegExp("(?:^|[{;])" + k + ":([\\d.]+)").exec(rule); return m ? +m[1] : NaN; };
+    const lines = num(title, "-webkit-line-clamp"), fs = num(title, "font-size"), lh = num(title, "line-height");
+    const card0 = css(".ws-card"), pad = /padding:(\d+)px/.exec(card0), gap = num(card0, "gap");
+    const need = 2 * (+pad[1]) + 2 + 2 * gap + 1.6 * num(css(".ws-top"), "font-size") + lines * fs * lh + 1.6 * num(css(".ws-foot"), "font-size") + (num(css(".ws-tbar"), "height") + 7);
+    const heights = new Set(q(p, ".ws-card").map(c => px(c, "height")));
+    check("card: every card has one height", heights.size === 1, [...heights].join());
+    check("card: the height holds padding, the top row, two title lines, the footer and the bar", [...heights][0] >= Math.ceil(need), "height " + [...heights][0] + " < " + need.toFixed(1));
+    check("card: the title keeps its two lines (flex none, clamp 2)", /flex:none/.test(title) && lines === 2, title);
+    const hull = q(p, ".ws-hull")[0], n = q(p, '.ws-hull[data-node="' + at(hull, "data-node") + '"] .ws-card').length;
+    check("card: a hull is as tall as its header, its cards and the gaps between its layers", px(hull, "height") >= 40 + n * [...heights][0] + (n - 1) * 22, at(hull, "style"));
+  }
+  // F8: a river card ends inside its lane in every lens
+  {
+    const p = file("#/flow");
+    for (const lens of ["time", "cost", "rework"]) {
+      p.click(q(p, '[data-act="lens"][data-v="' + lens + '"]')[0]);
+      const lanes = q(p, "path.ws-lane").map(l => +/ L [\d.]+ ([\d.]+) /.exec(at(l, "d"))[1]);
+      const rivers = q(p, ".ws-river").map(r => px(r, "top") + px(r, "height"));
+      check("river: in the " + lens + " lens every river card ends inside its lane", lanes.length === rivers.length && rivers.every((b, i) => b <= lanes[i]), rivers.join() + " vs " + lanes.join());
+    }
+  }
+  // F5: bands, folding under the rule, backward lines, the reader's line breaks and a blank title
+  {
+    const p = file("#/flow"), cs = q(p, ".ws-card[data-node]"), by = {}, unit = {}, state = {};
+    for (const c of cs) { const id = at(c, "data-node"); by[id] = { deps: at(c, "data-deps").split(" ").filter(Boolean), band: +at(c, "data-band") }; state[id] = (c.querySelector(".ws-st") || {}).textContent; }
+    for (const h of q(p, ".ws-hull[data-node]")) for (const m of h.querySelectorAll(".ws-card[data-node]")) unit[at(m, "data-node")] = at(h, "data-node");
+    const ub = {}, uOf = id => unit[id] || id, msOf = id => Object.keys(by).filter(k => uOf(k) === id);
+    for (const id of Object.keys(by)) { const u = uOf(id); if (!ub[u]) ub[u] = by[id].band; }
+    let bad = [];
+    for (const u of Object.keys(ub)) {
+      const ms = msOf(u), done = ms.every(m => state[m] === "done"), active = ms.some(m => state[m] === "active") || false;
+      const want = done ? -1 : active ? 0 : Math.max(1, ...ms.flatMap(m => by[m].deps.filter(d => d in by && state[d] !== "done" && uOf(d) !== u).map(d => ub[uOf(d)] + 1)));
+      if (want !== ub[u] && !(active && ub[u] === 0)) bad.push(u + " is in band " + ub[u] + ", want " + want);
+    }
+    check("bands: a unit sits one band after its latest open blocker (landed -1, in flight 0, workable 1)", bad.length === 0, bad.join("; "));
+    const cols = new Set(); for (const c of cs) { const b = at(c, "data-band"); cols.add(b); }
+    check("bands: the made-up plan spans Landed through After 4 steps", ["-1", "0", "1", "2", "3", "4", "5"].every(b => cols.has(b) || b === "5"), [...cols].join());
+    // a drop on a raft goes through the bundling rule
+    const dt = { data: {}, setData(k, v) { this.data[k] = v; }, getData(k) { return this.data[k]; }, effectAllowed: "", dropEffect: "" };
+    const drag = (from, to) => { const s = q(p, '[data-drag="' + from + '"]')[0], d = q(p, '[data-drop="' + to + '"]')[0]; p.fire("dragstart", s, { dataTransfer: dt }); p.fire("dragover", d, { dataTransfer: dt }); p.fire("drop", d, { dataTransfer: dt }); p.fire("dragend", s, { dataTransfer: dt }); };
+    drag("c0553", "R0281");
+    check("drop: a chore of another tributary dropped on R0281 is refused by the bundling rule and the raft is unchanged", /Not folded: a raft holds the tickets of one tributary\./.test(toasts(p).join(" ")) && members(p, "R0281").join() === "f0339,f0562", toasts(p).join(" | "));
+    // every line that runs backward is dashed, every forward line is not
+    let back = 0;
+    for (const e of q(p, "path.ws-edge")) {
+      const a = box(card(p, at(e, "data-from"))), b = box(card(p, at(e, "data-to"))), isBack = b.x < a.x + a.w + 20;
+      if (isBack) back++;
+      if (e.classList.contains("back") !== isBack) bad.push(at(e, "data-edge") + (isBack ? " runs backward and is not marked back" : " is marked back and runs forward"));
+    }
+    check("lines: a line that runs backward is marked back, a forward line is not", back > 0 && bad.length === 0, back + " backward; " + bad.join("; "));
+    check("lines: a back line is dashed by the page's CSS", /stroke-dasharray:\s*\d/.test(css(".ws-edge.back")), css(".ws-edge.back"));
+  }
+  // F7: no line passes through a card that is neither of its ends
+  {
+    const p = file("#/flow"), cards = q(p, ".ws-card[data-node]").map(c => [at(c, "data-node"), box(c)]);
+    const hit = (pt, b) => pt[0] > b.x + 1 && pt[0] < b.x + b.w - 1 && pt[1] > b.y + 1 && pt[1] < b.y + b.h - 1;
+    const through = [];
+    for (const e of q(p, "path.ws-edge")) {
+      const n = at(e, "d").match(/-?[\d.]+/g).map(Number), pts = [];
+      for (let i = 0; i < n.length; i += 2) pts.push([n[i], n[i + 1]]);
+      for (let i = 1; i < pts.length; i++) for (let t = 0; t <= 20; t++) {
+        const pt = [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t / 20, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t / 20];
+        for (const [id, b] of cards) if (id !== at(e, "data-from") && id !== at(e, "data-to") && hit(pt, b) && !through.includes(at(e, "data-edge") + " under " + id)) through.push(at(e, "data-edge") + " under " + id);
+      }
+    }
+    check("lines: no line passes under a card that is neither its blocker nor its dependent", through.length === 0, through.join("; "));
+  }
+  // F5: the reader keeps its line breaks; a blank title is refused
+  {
+    const p = file("#/designs/c0553"), g = p.all('.rd-sec[data-sec="Guesses"] .rd-body')[0];
+    check("reader: a section's body is shown with its line breaks (pre-wrap) and holds more than one line", /white-space:\s*pre-wrap/.test(css(".rd-body")) && !!g && g.textContent.indexOf("\n") > 0, css(".rd-body"));
+    const n = file("#/ideas");
+    n.click(n.elOf('[data-act="new"]'));
+    const form = n.elOf("#modal form"); form.querySelector('[name="title"]').value = "   ";
+    n.fire("submit", form);
+    check("ideas: a title of spaces is refused", /Give the idea a title\./.test(n.elOf("#modal").textContent) && n.all(".ideas-card").length === 9, n.elOf("#modal").textContent.slice(0, 120));
+  }
+  // F13: a hover undoes only the dim a click gave, to each member's own colours (a landed card, an active raft and a lit card are never repainted)
+  {
+    const p = file("#/flow"), style = q(p, "style").map(t => t.textContent).join("\n"), rules = style.split("}").map(r => r.trim()).filter(Boolean);
+    const pos = rules.filter(r => /\.ws-(card|hull)[^{]*\[data-in~="[^"]+"\]/.test(r.split("{")[0]) && !/:not\(/.test(r.split("{")[0]));
+    check("hover restore: it exists for every focus", pos.length >= 7 * q(p, "[data-hv]").length / 2, pos.length + " rules");
+    check("hover restore: every rule that restores a chain member is scoped to what a click dimmed (.dim)", pos.every(r => /\.ws-(card|hull)\.dim[.\[]/.test(r.split("{")[0])), pos.filter(r => !/\.dim[.\[]/.test(r.split("{")[0])).slice(0, 2).join(" ; "));
+    check("hover restore: a landed card goes back to its own background, an active raft to its own border, a card to its type's edge", /\.ws-card\.dim\.done\[data-in~="c0522"\]\{background:var\(--surface-2\)\}/.test(style) && /\.ws-hull\.dim\.active\[data-in~="R0272"\]\{border-color:var\(--tm-active\)\}/.test(style) && /\.ws-card\.dim\.chore\[data-in~="c0553"\]\{border-left-color:var\(--chore\)\}/.test(style), "");
+    check("hover restore: it never touches a lit card's colours (no restore rule sets border-top, -right or -bottom colours, or a lit class)", !pos.some(r => /lit-(up|down)|border-(top|right|bottom)-color|\.sel/.test(r)), "");
+    p.click(card(p, "c0556"));
+    const both = q(p, ".ws-card, .ws-hull").filter(e => e.classList.contains("dim") && ["lit-up", "lit-down", "sel"].some(c => e.classList.contains(c)));
+    check("hover restore: after a click no card or hull is both dimmed and lit or selected", both.length === 0, both.map(e => at(e, "data-node")).join());
+  }
+  // F15: an act that selects asks the shell to bring the inspector into view; the shell does it only when it is (nearly) off screen and takes no focus
+  {
+    const proto = Object.getPrototypeOf(file("#/flow").elOf("body")), keep = proto.scrollIntoView, calls = [];
+    proto.scrollIntoView = function (o) { calls.push(this.className + ":" + (o && o.block)); };
+    try {
+      const p = file("#/flow"); p.run("window.innerHeight = 100");
+      const c = card(p, "c0553"); c.focus(); p.press("Enter");
+      check("reveal: a pick scrolls the off-screen inspector into view, nearest", calls.length === 1 && /^ws-insp:nearest$/.test(calls[0]), calls.join());
+      check("reveal: it takes no focus (the pressed card keeps it)", p.doc.activeElement.getAttribute("data-k") === "ws-card-c0553", p.doc.activeElement.outerHTML.slice(0, 80));
+      calls.length = 0;
+      p.click(q(p, '[data-act="zoom"][data-v="in"]')[0]);
+      check("reveal: an act that selects nothing does not scroll", calls.length === 0, calls.join());
+      const w = file("#/flow"); calls.length = 0;
+      w.click(card(w, "c0553"));
+      check("reveal: an inspector already on screen (beside the canvas) is not scrolled", calls.length === 0, calls.join());
+    } finally { proto.scrollIntoView = keep; }
+  }
+  // F17: lines of different blockers do not lie on top of one another (no two share more than 40 px of one straight run)
+  {
+    const p = file("#/flow"), segs = [];
+    for (const e of q(p, "path.ws-edge")) {
+      const toks = at(e, "d").match(/[MLQC]|-?[\d.]+/g); let cur = null, i = 0;
+      while (i < toks.length) {
+        const c = toks[i++];
+        if (c === "M") { cur = [+toks[i++], +toks[i++]]; }
+        else if (c === "L") { const nx = [+toks[i++], +toks[i++]]; segs.push({ from: at(e, "data-from"), key: at(e, "data-edge"), a: cur, b: nx }); cur = nx; }
+        else if (c === "Q") { i += 2; cur = [+toks[i++], +toks[i++]]; }
+        else if (c === "C") { i += 4; cur = [+toks[i++], +toks[i++]]; }
+        else i++;
+      }
+    }
+    const overlap = [];
+    for (let m = 0; m < segs.length; m++) for (let n = m + 1; n < segs.length; n++) {
+      const A = segs[m], B = segs[n];
+      if (A.from === B.from) continue;
+      for (const [ix, iy] of [[0, 1], [1, 0]]) {
+        if (A.a[ix] === A.b[ix] && B.a[ix] === B.b[ix] && Math.abs(A.a[ix] - B.a[ix]) < 1.5) {
+          const lo = Math.max(Math.min(A.a[iy], A.b[iy]), Math.min(B.a[iy], B.b[iy])), hi = Math.min(Math.max(A.a[iy], A.b[iy]), Math.max(B.a[iy], B.b[iy]));
+          if (hi - lo > 40) overlap.push(A.key + " and " + B.key + " share " + Math.round(hi - lo) + " px");
+        }
+      }
+    }
+    check("lines: lines of different blockers share no straight run longer than 40 px", segs.length > 50 && overlap.length === 0, overlap.slice(0, 4).join("; "));
+  }
+  // F6, F9, F10: the inspector stacks under 1180 px, the tables label their cells, hover wins over a click
+  {
+    check("narrow: under 1180 px Flow's inspector stacks below the canvas", /@media \(max-width:1180px\)\{[^}]*\.ws-wrap\{grid-template-columns:minmax\(0,1fr\)\}/.test(page), "");
+    for (const [hash, id] of [["#/designs", "designs"], ["#/raftlist", "raftlist"]]) {
+      const p = file(hash), heads = q(p, "thead th", id).map(t => t.textContent.trim()), rows = q(p, "tbody tr", id);
+      check("table: every cell of " + hash + " carries its column's label (data-l) for the narrow layout", rows.length > 0 && rows.every(r => r.querySelectorAll("td").map(c => at(c, "data-l")).join("|") === heads.join("|")), heads.join("|") + " vs " + rows[0].querySelectorAll("td").map(c => at(c, "data-l")).join("|"));
+    }
+    const p = file("#/flow"), style = q(p, "style").map(s => s.textContent).join("\n");
+    check("hover: a hover rule per focus restores what a click dimmed in the chain's cards and hulls", style.includes('.ws-card.dim[data-in~="c0522"]{border-style:solid') && style.includes('.ws-hull.dim[data-in~="R0281"]{border-style:solid'), "");
+  }
+  // F4: a token the colour rule measures against is needed itself; "missing" is a failure, never a skipped pair
+  {
+    const T = require("./app-surfaces.node.js"), run = pg => { const out = []; T.checkPage(pg, m => out.push(m)); return out.join("\n"); };
+    check("tool: the page's colours pass the rule", !/FAIL colours/.test(run(page)), run(page));
+    const noLine = run(page.replace(/--line-ui:#[0-9a-fA-F]{6};/g, ""));
+    check("tool: a page with no --line-ui fails in both blocks", /FAIL colours --line-ui: missing from the root block/.test(noLine) && /FAIL colours --line-ui: missing from the dark block/.test(noLine), noLine);
+    const noSurf = run(page.replace(/:root\{[^}]*\}/, b => b.replace(/--surface-2:#[0-9a-fA-F]{6};/, "")));
+    check("tool: a page with no --surface-2 in :root fails", /FAIL colours --surface-2: missing from the root block/.test(noSurf), noSurf);
+    for (const t of ["--bg", "--surface", "--tint"]) check("tool: a page with no " + t + " in the dark block fails", new RegExp("FAIL colours " + t + ": missing from the dark block").test(run(page.replace(/\[data-theme="dark"\]\{[^}]*\}/, b => b.replace(new RegExp(t + ":#[0-9a-fA-F]{6};"), "")))));
+  }
+}
+
+async function toolCases(H) {
+  const T = require("./app-surfaces.node.js");
+  const cp = require("child_process");
+  /* the repository whose tracker holds the owners: the second argument, else ZN_REPO_ROOT, else the nearest folder above the app (then
+     above the working folder) that has a .trackers folder, so a copy of the app elsewhere is checked against the right tracker */
+  const up = from => { for (let d = path.resolve(from); ; d = path.dirname(d)) { if (fs.existsSync(path.join(d, ".trackers"))) return d; if (path.dirname(d) === d) return null; } };
+  const root = process.argv[3] || process.env.ZN_REPO_ROOT || up(dir) || up(process.cwd()) || path.resolve(dir, "..", "..");
+  const kitText = /<script id="kit">([\s\S]*?)<\/script>/.exec(page)[1];
+  const lines = a => a.join("\n");
+  // (6) a third argument that is not a part is a usage error, never an "ok" that ran nothing
+  const u = cp.spawnSync(process.execPath, [path.join(__dirname, "app-surfaces.node.js"), dir, root, "typo"], { encoding: "utf8", timeout: 30000 });
+  check("tool: an unknown part is a usage error", u.status === 2 && !/^ok$/m.test(u.stdout), u.status + " " + u.stdout + u.stderr);
+  // (2) and (3): the scripts as a browser runs them, and nothing else loaded or wired in the markup
+  const stats = /<script data-mock="stats">[\s\S]*?<\/script>/.exec(page)[0];
+  check("tool: the page's scripts break no script rule", T.scriptFails(page).length === 0, lines(T.scriptFails(page)));
+  const commented = page.replace(stats, "<!-- " + stats + " -->");
+  check("tool: a block inside an HTML comment never runs, and is not counted", /^FAIL script \d+: the data-mock="stats" block never runs in a browser \(it is inside an HTML comment\)/m.test(lines(T.scriptFails(commented))) &&
+    T.browserScripts(commented).filter(x => x.s.attrs["data-mock"] === "stats").every(x => !x.runs), lines(T.scriptFails(commented)));
+  check("tool: a block of type text/plain never runs", /^FAIL script \d+: the data-mock="stats" block never runs in a browser \(its type is "text\/plain"\)/m.test(lines(T.scriptFails(page.replace('<script data-mock="stats">', '<script type="text/plain" data-mock="stats">')))));
+  check("tool: a block given twice fails", /^FAIL script \d+: a second data-mock="stats" block/m.test(lines(T.scriptFails(page.replace(stats, stats + "\n" + stats)))));
+  check("tool: an external script other than live.js fails", /^FAIL script src https:\/\/cdn\.example\/x\.js:/m.test(lines(T.scriptFails(page.replace('<script src="live.js">', '<script src="https://cdn.example/x.js"></script>\n<script src="live.js">')))));
+  check("tool: an inline handler in the markup fails", /^FAIL script onclick:/m.test(lines(T.scriptFails(page.replace('id="mocktag"', 'id="mocktag" onclick="x()"')))));
+  // (5) every row is complete and an owner is a ticket id (a tracker folder's name is not)
+  const f = H.loadPage({ dir, protocol: "file:" }), reg = f.json("SURFACES"), blockIds = f.json("MOCK.ids()");
+  check("tool: the registry's rows pass", T.registryFails(reg, root).length === 0, lines(T.registryFails(reg, root)));
+  const row = Object.assign({}, reg.find(r => r.id === "stats"));
+  for (const o of ["done", "active", "../issues"]) check("tool: owner " + o + " is not a ticket", /^FAIL owner stats \(.* is not a ticket id\)/m.test(lines(T.registryFails([Object.assign({}, row, { owner: o })], root))));
+  check("tool: a row with only id and route fails", /^FAIL registry ghost: no title, no where, no owner/m.test(lines(T.registryFails([{ id: "ghost", route: "#/ghost" }], root))), lines(T.registryFails([{ id: "ghost", route: "#/ghost" }], root)));
+  // (1) a block run alone reaches neither the page, the clock nor a random source in its acts and hear, guarded by typeof or not
+  const ctx = () => Object.freeze({ route: Object.freeze({ view: "stats", kind: null, id: null, x: null }), now: 0, owner: null, paused: false, speed: 1, narrow: Object.freeze({ chat: false, queue: false }) });
+  const mk = body => 'MOCK.block("zz", () => { ' + body + " });";
+  const actRun = body => { const B = T.alone(kitText, mk(body), "zz"), tells = []; const out = T.actFails(B, "zz", B.render(ctx()), ctx, tells); return { out: lines(out), hear: lines(T.hearFails(B, "zz", tells, ctx)) }; };
+  check("tool: an act that writes to the page fails isolated", /^FAIL isolated zz: its act go it reached document/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act(n) { if (n === 'go') document.title = 'x'; } };").out));
+  check("tool: an act behind a typeof guard fails isolated", /^FAIL isolated zz: its act go it reached window/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { if (typeof window !== 'undefined') window.x = 1; } };").out));
+  check("tool: an act that asks the clock fails isolated", /^FAIL isolated zz: its act go it asked the clock/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { return { toast: String(Date.now()) }; } };").out));
+  check("tool: a hear that asks a random source fails isolated", /^FAIL isolated zz: its hear ping it asked a random source/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { return { tell: [{ name: 'ping', data: {} }] }; }, hear() { return Math.random() > 0.5; } };").hear));
+  check("tool: a submit and an Enter act are called too", /its act send it reached document/.test(actRun("return { render: () => '<textarea data-enter=\"send\"></textarea>', act(n) { if (n === 'send') document.x = 1; } };").out) &&
+    /its act submit it reached document/.test(actRun("return { render: () => '<form data-form=\"f\"></form>', act(n) { if (n === 'submit') document.x = 1; } };").out));
+  check("tool: an act that reads the shell's state (a name not its own) fails isolated", /^FAIL isolated zz: its act go names st, which is not its own/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { return { toast: st.view }; } };").out), actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { return { toast: st.view }; } };").out);
+  check("tool: a hear that reads a name not its own fails isolated", /^FAIL isolated zz: its hear ping names shellOnly/m.test(actRun("return { render: () => '<button data-act=\"go\">x</button>', act() { return { tell: [{ name: 'ping', data: {} }] }; }, hear() { return shellOnly(); } };").hear));
+  check("tool: an act that throws on its made-up data is left to the block", actRun("return { render: () => '<button data-act=\"go\">x</button>', act(n, d) { return { toast: d.missing.length }; } };").out === "");
+  let guarded = "";
+  try { T.alone(kitText, mk("return { render: () => (typeof document !== 'undefined' ? document.title : '') + '<p>x</p>' };"), "zz").render(ctx()); } catch (e) { guarded = e.message; }
+  check("tool: a render behind a typeof guard reaches the trap", guarded === "it reached document", guarded);
+  {
+    const B = T.alone(kitText, stats.replace(/^<script[^>]*>|<\/script>$/g, ""), "stats"), tells = [];
+    check("tool: the page's stats block runs alone through its acts", T.actFails(B, "stats", B.render(ctx()), ctx, tells).length === 0);
+  }
+  // (4) the shell draws nothing made up around the view: #pg-h and the top bar hold only its chrome, the title or marks
+  {
+    const st = reg.find(r => r.id === "stats");
+    const ok = H.loadPage({ dir, protocol: "file:", hash: "#/stats", live: true });
+    check("tool: the shell's chrome passes from file://", T.chromeFails(ok, reg, blockIds, st).length === 0, lines(T.chromeFails(ok, reg, blockIds, st)));
+    const ph = H.loadPage({ dir, protocol: "file:", hash: "#/stats", live: true });
+    ph.run('document.getElementById("pg-h").innerHTML = "<p>3 tickets waiting</p>"');
+    check("tool: made-up text in #pg-h fails unmarked", /^FAIL unmarked stats: .*#pg-h/m.test(lines(T.chromeFails(ph, reg, blockIds, st))));
+    const tp = H.loadPage({ dir, protocol: "file:", hash: "#/stats", live: true });
+    tp.run('document.getElementById("top").insertAdjacentHTML("beforeend", "<span>12 waiting</span>")');
+    check("tool: made-up content in the top bar fails unmarked", /^FAIL unmarked stats: from file:\/\/ the top bar holds <span>/m.test(lines(T.chromeFails(tp, reg, blockIds, st))));
+  }
+  // live.js registers at install only, and a live view keeps its parts' slots after a click on each of its controls
+  {
+    const facts = T.stubFacts(reg);
+    const p = H.loadPage({ dir, protocol: "http:", hash: "#/themes", live: true, facts }); await p.flush();
+    const registered = p.json("Array.from(LiveApp.result.surfaces)");
+    p.run('addEventListener("hashchange", () => LiveApp.result.register("board", { paint() {} }))');
+    check("tool: a surface registered after a route change fails register-late", /^FAIL register-late board:/m.test(lines(await T.lateFails(p, reg, registered))));
+    const q = H.loadPage({ dir, protocol: "http:", hash: "#/themes", live: true, facts }); await q.flush();
+    check("tool: live.js registers nothing late", (await T.lateFails(q, reg, registered)).length === 0);
+    const parts = ["approvals.actions", "approvals.chat"];
+    const a = H.loadPage({ dir, protocol: "http:", hash: "#/approvals", live: true, facts: T.waitingFacts(facts) }); await a.flush();
+    check("tool: live Approvals keeps its parts' slots after each click", (await T.slotFails(a, "approvals", parts, registered)).length === 0, lines(await T.slotFails(a, "approvals", parts, registered)));
+    const b = H.loadPage({ dir, protocol: "http:", hash: "#/approvals", live: true, facts: T.waitingFacts(facts) }); await b.flush();
+    b.run('document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-ap]")) document.getElementById("pg-body").innerHTML = "<div class=\\"ap-root\\">x</div>"; })');
+    check("tool: a click that drops the parts' slots fails slots", /^FAIL slots approvals: after a click on its control ap-(next|prev)/m.test(lines(await T.slotFails(b, "approvals", parts, registered))));
+  }
+  // F11 (a): the worker pill names the owner the registry gives the workers surface
+  {
+    const wrow = /(\{ id: "workers", [^}]*owner: )"f\d+"/;
+    const p = H.loadPage({ dir, page: page.replace(wrow, '$1"f0999"'), protocol: "file:", hash: "#/stats" });
+    check("pill: from file:// it names the registry's owner of workers", wrow.test(page) && p.elOf("#top .live .lbl").textContent === "Workers: f0999 not live yet", p.elOf("#top .live .lbl").textContent);
+  }
+  // F11 (e): the gate stage fails when any of its five runs fails, not only the first or the last
+  {
+    const gate = path.join(dir, "..", "check.sh");
+    if (fs.existsSync(gate)) {
+      const t = fs.readFileSync(gate, "utf8"), body = (/\napp_page\(\) \{\n([\s\S]*?)\n\}\n/.exec(t) || [])[1] || "";
+      const runs = body.split("\n").filter(l => /^\s*node /.test(l));
+      check("gate: the app page stage runs five checks and each run's failure fails it", runs.length === 5 && runs.every(l => /\|\| rc=1\s*$/.test(l)), runs.join("\n"));
+    }
+  }
 }
 
 if (typeof setImmediate !== "function") {

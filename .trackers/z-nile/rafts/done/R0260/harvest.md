@@ -1,0 +1,1 @@
+- final-review-001 F1 (erred z-design): one-off: easy-path c0536/check.sh did not inject CLAUDECODE=1; deterministic inside agent sessions and check.sh is sequestered

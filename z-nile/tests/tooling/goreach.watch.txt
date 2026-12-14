@@ -1,0 +1,15 @@
+z-nile/check.sh
+z-nile/engine/boundcmd.luau
+z-nile/engine/goreach.luau
+z-nile/engine/gostatus.luau
+z-nile/engine/main.luau
+z-nile/go-parity.luau
+z-nile/go/cmd/zn/commands.go
+z-nile/go/cmd/zn/commands_test.go
+z-nile/reach-check.luau
+z-nile/tests/lib/cachepaths.luau
+z-nile/tests/lib/loops.luau
+z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/speccache.luau
+z-nile/tests/run.luau
+zn

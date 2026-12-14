@@ -247,8 +247,11 @@ return t.spec("c0800 done runs the affected gate after promotion", function(it)
 		t.expect(gate.doneGate({ PICKMAN_DONE_GATE = "1" })).toBe("affected")
 		t.expect(gate.doneGate({ PICKMAN_FENCE_SPECS = "", PICKMAN_DONE_GATE = "" })).toBe("affected")
 		-- and done decides through it, reading nothing else
+		-- c0441 override: cmd.done moved to z-nile/engine/cmd/done.luau
+		local doneCmd = fs.readFile(`{root}/z-nile/engine/cmd/done.luau`)
 		local main = fs.readFile(`{root}/z-nile/engine/main.luau`)
-		t.expect(string.find(main, "doneGate(process.env)", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(doneCmd, "doneGate(process.env)", 1, true) ~= nil).toBe(true)
+		t.expect((string.find(doneCmd, "PICKMAN_DONE_GATE", 1, true))).toBe(nil)
 		t.expect((string.find(main, "PICKMAN_DONE_GATE", 1, true))).toBe(nil)
 	end)
 

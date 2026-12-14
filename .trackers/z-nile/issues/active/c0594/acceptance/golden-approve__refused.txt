@@ -1,0 +1,40 @@
+$ zn approve c0011
+exit 1
+--- stdout
+--- stderr
+c0011: approve is refused without a terminal on stdin. Run ./zn approve c0011 yourself, in a terminal.
+$ zn approve c0011
+exit 1
+--- stdout
+--- stderr
+c0011: approve is refused while ZN_DISPATCH is set. Run ./zn approve c0011 yourself, in a terminal.
+$ zn approve c0011
+exit 1
+--- stdout
+--- stderr
+c0011: approve is refused inside an agent session (CLAUDE_CODE_SESSION_ID is set): only the person records an approval, in their own terminal. If this is your own terminal, open a new one that no agent CLI started.
+$ zn approve c0011
+exit 1
+--- stdout
+--- stderr
+c0011: approve is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply S1 in a terminal.
+$ zn approve R0020 --check
+exit 1
+--- stdout
+--- stderr
+usage: approve <issue-id> [--check|--publish] (a scope takes --queue, or no option)
+$ zn approve
+exit 1
+--- stdout
+--- stderr
+approve is refused without a terminal on stdin. Run ./zn approve yourself, in a terminal.
+$ zn approve c0011 --check --publish
+exit 1
+--- stdout
+--- stderr
+usage: approve <issue-id> [--check|--publish]
+$ zn approve c0011 --nope
+exit 1
+--- stdout
+--- stderr
+usage: approve <issue-id> [--check|--publish] (unknown option --nope)

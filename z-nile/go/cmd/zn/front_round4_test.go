@@ -105,8 +105,33 @@ func TestRunChildPassesTheExitCodeAndStdin(t *testing.T) {
 
 // P3, P4: INT, QUIT, TERM and HUP sent to zn reach the engine's whole process group, its children included.
 func TestRunChildForwardsSignalsToTheGroup(t *testing.T) {
+	perlSigName := map[syscall.Signal]string{
+		syscall.SIGTERM: "TERM",
+		syscall.SIGINT:  "INT",
+		syscall.SIGHUP:  "HUP",
+		syscall.SIGQUIT: "QUIT",
+	}
 	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP, syscall.SIGQUIT} {
 		t.Run(sig.String(), func(t *testing.T) {
+			if signal.Ignored(sig) {
+				if os.Getenv("ZN_SIG_FORWARD_REEXEC") != "" {
+					t.Fatalf("%s is still ignored after re-exec with DEFAULT disposition", sig)
+				}
+				perlSig := perlSigName[sig]
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				reexec := exec.CommandContext(ctx, "/usr/bin/perl", "-e",
+					`$SIG{`+perlSig+`} = "DEFAULT"; exec @ARGV`,
+					os.Args[0],
+					"-test.run=^TestRunChildForwardsSignalsToTheGroup$/^"+sig.String()+"$",
+				)
+				reexec.Env = append(os.Environ(), "ZN_SIG_FORWARD_REEXEC=1")
+				out, err := reexec.CombinedOutput()
+				if err != nil {
+					t.Fatalf("re-exec with %s=DEFAULT failed: %v\n%s", perlSig, err, string(out))
+				}
+				return
+			}
 			dir := resolved(t)
 			p := script(t, "echo $$ > '"+dir+"/group'\ntrap 'echo got > \""+dir+"/got\"; exit 0' "+strconv.Itoa(int(sig))+
 				"\n/usr/bin/perl -e '$SIG{INT}=$SIG{QUIT}=\"DEFAULT\"; open(F, \">\", \""+dir+"/child.tmp\"); print F \"$$\\n\"; close F; rename(\""+dir+"/child.tmp\", \""+dir+"/child\"); exec \"/bin/sleep\", \"30\"' &\n"+
@@ -276,7 +301,7 @@ func TestTheTerminalFilter(t *testing.T) {
 // P4: what the engine prints on stderr (list and audit name tracker files there) is filtered as stdout is.
 func TestTheEnginesStderrIsFiltered(t *testing.T) {
 	t.Parallel()
-	f, _, _, _ := hostWithEngine(t)
+	f, _, _, eng := hostWithEngine(t)
 	f.step(t, "list")
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
 		io.WriteString(out, "out \x1b[2J\n")
@@ -284,7 +309,7 @@ func TestTheEnginesStderrIsFiltered(t *testing.T) {
 		return 0, nil
 	}
 	f.errOut.Reset()
-	run([]string{"list"}, f.d)
+	runHostLegacyEngine(t, f, eng, "status")
 	if strings.ContainsAny(f.out.String()+f.errOut.String(), "\x1b\x07") {
 		t.Errorf("raw control bytes: %q %q", f.out.String(), f.errOut.String())
 	}
@@ -331,7 +356,7 @@ func TestStatusPreparedIsRefusedInAHost(t *testing.T) {
 	if !strings.Contains(f.errOut.String(), "prepared") || !strings.Contains(f.errOut.String(), "not yet available in a host repository") {
 		t.Errorf("stderr %q", f.errOut.String())
 	}
-	if code := run([]string{"status", "f0001"}, f.d); code != 0 || starts != 1 {
+	if code := run([]string{"status", "f0001"}, f.d); code != 0 || starts != 0 {
 		t.Errorf("status f0001: exit %d, %d starts", code, starts)
 	}
 }
@@ -357,13 +382,13 @@ func TestOfflineStatusNamesNoRemote(t *testing.T) {
 // filter and the refresh).
 func TestNoChildRunnerIsRefused(t *testing.T) {
 	t.Parallel()
-	f, _, _, _ := hostWithEngine(t)
+	f, _, _, eng := hostWithEngine(t)
 	f.step(t, "list")
 	execs := 0
 	f.d.child = nil
 	f.d.exec = func(path string, argv, env []string) error { execs++; return nil }
 	f.errOut.Reset()
-	if code := run([]string{"list"}, f.d); code != exitRefused || execs != 0 {
+	if code := runHostLegacyEngine(t, f, eng, "status"); code != exitRefused || execs != 0 {
 		t.Errorf("exit %d, %d execs: %s", code, execs, f.errOut.String())
 	}
 }
@@ -372,7 +397,7 @@ func TestNoChildRunnerIsRefused(t *testing.T) {
 // refresh still runs.
 func TestAnEngineErrorStillRefreshes(t *testing.T) {
 	t.Parallel()
-	f, hostDir, bare, _ := hostWithEngine(t)
+	f, hostDir, bare, eng := hostWithEngine(t)
 	f.step(t, "list")
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
 		pushToTracker(t, bare, map[string]*string{"later.txt": text("x")}, nil)
@@ -380,7 +405,7 @@ func TestAnEngineErrorStillRefreshes(t *testing.T) {
 		return 0, errors.New("wait: input/output error")
 	}
 	f.errOut.Reset()
-	if code := run([]string{"list"}, f.d); code != 1 { // round 5 (Q7): it ran and failed, so not 0 even at status 0
+	if code := runHostLegacyEngine(t, f, eng, "status"); code != 1 { // round 5 (Q7): it ran and failed, so not 0 even at status 0
 		t.Errorf("exit %d, want 1", code)
 	}
 	if strings.Contains(f.errOut.String(), "noexec") {

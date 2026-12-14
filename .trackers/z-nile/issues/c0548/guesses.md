@@ -1,0 +1,5 @@
+# guesses
+- G1 (design, 2026-12-07): risk of c0548 Chose: easy Why: registry lines, a tributaries file and docs; no game code
+- G2 (design, 2026-12-07): Which tests file proves the registration: a new spec under z-nile/tests/tooling, or a case in an existing spec? Chose: New spec z-nile/tests/tooling/artillery-registry.spec.luau, run by check.sh Why: The easy path names one new spec in the project's tests/; a new file keeps the pinned c0183/c0489 specs untouched
+- G3 (design, 2026-12-07): Should the hand-kept prefix and game-home lists in checkpaths.luau and watch.luau name artillery now, though the Solution does not list them? Chose: No: c0549 adds artillery to both lists Why: c0549's captured Solution owns those two edits, and there is no artillery code before its home exists
+- G4 (design, 2026-12-07): Which tributary name and purpose does artillery's tributaries.toml take? Chose: One tributary artillery-work, purpose: First-person tank duel with simultaneous turns and fog of war Why: Mirrors asteroids-work (f0422 format); the owner's design names the game

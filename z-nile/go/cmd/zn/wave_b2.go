@@ -1,0 +1,102 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/guardutil"
+	cmdmetrics "znile/internal/cmd/metrics"
+	cmdprovenance "znile/internal/cmd/provenance"
+	cmdrecord "znile/internal/cmd/record"
+	cmdspend "znile/internal/cmd/spend"
+	cmdwho "znile/internal/cmd/who"
+)
+
+func isWaveB2Cmd(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch args[0] {
+	case "provenance", "who", "record", "spend", "metrics":
+		return true
+	}
+	return false
+}
+
+func runWaveB2Cmd(ctx context.Context, name string, args []string, env guardutil.Env) int {
+	switch name {
+	case "provenance":
+		return cmdprovenance.Run(ctx, env, args)
+	case "who":
+		return cmdwho.Run(ctx, env, args)
+	case "record":
+		return cmdrecord.Run(ctx, env, args)
+	case "spend":
+		return cmdspend.Run(ctx, env, args)
+	case "metrics":
+		return cmdmetrics.Run(ctx, env, args)
+	}
+	return 1
+}
+
+func dispatchWaveB2(args []string, d deps) (int, bool) {
+	if !isWaveB2Cmd(args) {
+		return 0, false
+	}
+	name := args[0]
+	rest := args[1:]
+	stdout := d.stdout
+	if stdout == nil {
+		stdout = os.Stdout
+	}
+	stderr := d.stderr
+	if stderr == nil {
+		stderr = os.Stderr
+	}
+	stdin := d.stdin
+	if stdin == nil {
+		stdin = os.Stdin
+	}
+	if err := cli.RecordSpecTrace(cli.EnvLookup(d.env, "ZN_SPEC_TRACE"), name); err != nil {
+		fmt.Fprintln(stderr, err.Error())
+		return 2, true
+	}
+	lowerEngineCPU(d)
+	env := appendRokitBin(d.env, d.env)
+	getwd := d.cwd
+	if getwd == nil {
+		getwd = os.Getwd
+	}
+	var dir, rel string
+	if cwd, err := getwd(); err == nil {
+		dir = cwd
+		if top, r, ok := gitRepoTop(cwd, env); ok {
+			dir = top
+			rel = r
+			env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
+		} else {
+			env = withEnv(env, map[string]string{"ZN_TOP": dir, "ZN_CWD": ""})
+		}
+	}
+	ctx := context.Background()
+	if name != "metrics" {
+		if err := cli.GuardRepoRoot(ctx, dir, env); err != nil {
+			fmt.Fprintln(stderr, err.Error())
+			return 1, true
+		}
+	}
+	gEnv := guardutil.Env{
+		RepoRoot:   dir,
+		RelCwd:     rel,
+		Environ:    env,
+		Stdin:      stdin,
+		Stdout:     stdout,
+		Stderr:     stderr,
+		AbsPaths:   cli.EnvLookup(env, "ZN_ABSOLUTE_PATHS") == "1",
+		StdinIsTTY: d.stdinIsTTY,
+	}
+	guardutil.BeatWorkerLive(ctx, gEnv)
+	return runWaveB2Cmd(ctx, name, rest, gEnv), true
+}

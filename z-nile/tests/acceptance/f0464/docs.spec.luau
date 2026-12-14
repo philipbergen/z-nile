@@ -136,7 +136,8 @@ return t.spec("f0464 the skills say a ticket is readied alone", function(it)
 				)
 					.toBe(true)
 			end
-			for _, rel in { "z-nile/engine/light.luau", "z-nile/engine/main.luau" } do
+			-- c0441 override: done moved to z-nile/engine/cmd/done.luau
+			for _, rel in { "z-nile/engine/light.luau", "z-nile/engine/cmd/done.luau" } do
 				t.expect(has(read(rel), "z-raft and ready")).toBe(false)
 				t.expect(has(read(rel), "then ./zn ready <id> (it readies the ticket alone)")).toBe(true)
 			end

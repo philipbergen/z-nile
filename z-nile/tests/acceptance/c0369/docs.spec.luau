@@ -95,7 +95,10 @@ return t.spec("c0369 the texts", function(it)
 				"its approval lands with the raft", -- f0399's refusal of --publish for an issue in active/
 			}
 			t.expect(holds("z-nile/engine/approval.luau", gone)).toEqual({})
+			-- c0441 override: done and approve moved to z-nile/engine/cmd/{done,approve}.luau
 			t.expect(holds("z-nile/engine/main.luau", gone)).toEqual({})
+			t.expect(holds("z-nile/engine/cmd/done.luau", gone)).toEqual({})
+			t.expect(holds("z-nile/engine/cmd/approve.luau", gone)).toEqual({})
 			t.expect(holds("zn", gone)).toEqual({})
 			t.expect(holds("z-nile/engine/work.luau", gone)).toEqual({})
 			-- work next's wait (f0399) named the raft's worktree
@@ -103,7 +106,7 @@ return t.spec("c0369 the texts", function(it)
 			t.expect(lacks("z-nile/engine/work.luau", {
 				'./zn approve {table.concat(ids, ", ")} from anywhere in the checkout (',
 			})).toEqual({})
-			t.expect(lacks("z-nile/engine/main.luau", {
+			t.expect(lacks("z-nile/engine/cmd/done.luau", {
 				"The person runs ./zn approve <id> in a terminal, from anywhere in the checkout;",
 			})).toEqual({})
 			t.expect(holds("z-nile/engine/approveplace.luau", gone)).toEqual({})

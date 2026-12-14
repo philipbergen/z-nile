@@ -1,5 +1,4 @@
 z-nile/app/live.js
-z-nile/engine/main.luau
 z-nile/engine/models.luau
 z-nile/go/cmd/zn/init.go
 z-nile/go/cmd/zn/init_test.go

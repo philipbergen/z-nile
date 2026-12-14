@@ -2,7 +2,7 @@
 -- f0423 step 1: the walkthrough forms of `./zn approve` (the edge; the rules are waiting.luau's and the run folder's
 -- are approverun.luau's). A scope (`R0050`, `--walk <id>`, or none) becomes a run: what waits, in order, and a brief.
 -- The person's session reads the brief and writes rulings with `--ruling`; only `--apply`, typed on the real terminal,
--- records anything, one `y` per ruling, and only on the design that was walked. `main.luau` hands over the parsed
+-- records anything, one `y` per ruling, and only on the design that was walked. `engine/cmd/approve.luau` hands over the parsed
 -- arguments and the few helpers it owns (`Ctx`); this module never requires it.
 local agentenv = require("./agentenv")
 local approvalLib = require("./approval")

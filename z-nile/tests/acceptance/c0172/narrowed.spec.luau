@@ -77,7 +77,7 @@ local PINNED = {
 		"z-nile",
 		"c0120",
 		"docs.spec.luau",
-		"010b125275f9a5cc819274a0363cb775d60198ec4fade0b308d2c84e301ddc4c",
+		"fad0a0cef5ecbf2cc39ee563482554637fd3bedce239af4009167f02ee7104c3",
 	},
 	{
 		"pickman",

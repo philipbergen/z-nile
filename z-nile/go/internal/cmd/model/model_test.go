@@ -1,0 +1,250 @@
+package model
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"znile/internal/cmd/query"
+)
+
+func gitInitWithOriginMain(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for rel, content := range files {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", p, err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", p, err)
+		}
+	}
+	runGit := func(args ...string) {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=test",
+			"GIT_AUTHOR_EMAIL=test@example.com",
+			"GIT_COMMITTER_NAME=test",
+			"GIT_COMMITTER_EMAIL=test@example.com",
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, string(out))
+		}
+	}
+	runGit("init", "-b", "main")
+	runGit("add", "-A")
+	runGit("commit", "-m", "init")
+	runGit("update-ref", "refs/remotes/origin/main", "HEAD")
+}
+
+func cleanModelEnv() []string {
+	skip := map[string]bool{
+		"ZN_CLI":                      true,
+		"ZN_DISPATCH":                 true,
+		"CLAUDE_CODE_SESSION_ID":      true,
+		"KIMI_SESSION_ID":             true,
+		"GROK_SESSION_ID":             true,
+		"ANTIGRAVITY_CONVERSATION_ID": true,
+	}
+	out := make([]string, 0)
+	for _, kv := range os.Environ() {
+		if k, _, ok := strings.Cut(kv, "="); ok && !skip[k] {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+func TestModelLineAndCan(t *testing.T) {
+	dir := t.TempDir()
+	gitInitWithOriginMain(t, dir, map[string]string{
+		"z-nile/projects.toml": "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
+		".models.toml": `[clis.claude]
+xlight = { model = "claude-haiku-4-5" }
+light = { model = "claude-sonnet-4-6" }
+heavy = { model = "claude-opus-4-6", effort = "high" }
+ultra = { model = "claude-opus-4-6", effort = "max" }
+
+[activities.idea]
+all = "light"
+max_tokens = 100000
+[activities.idea-challenge]
+all = "light"
+max_tokens = 100000
+[activities.design]
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+max_tokens = 100000
+[activities.design-review]
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+max_tokens = 100000
+[activities.raft]
+all = "light"
+max_tokens = 100000
+[activities.raft-review]
+all = "light"
+max_tokens = 100000
+[activities.code]
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+max_tokens = 100000
+[activities.code-review]
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+max_tokens = 100000
+[activities.final-review]
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+max_tokens = 100000
+[activities.approve]
+all = "light"
+max_tokens = 100000
+`,
+	})
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), []string{"code"}, map[string][]string{"--cli": {"claude"}, "--risk": {"normal"}}, query.Options{
+		Dir:    dir,
+		Env:    cleanModelEnv(),
+		Stdout: &out,
+		Stderr: &errBuf,
+	})
+	if code != 0 {
+		t.Fatalf("model code exit %d, stderr=%q", code, errBuf.String())
+	}
+	got := strings.TrimSpace(out.String())
+	want := "activity=code level=normal cli=claude alias=heavy model=claude-opus-4-6 effort=high context=- subagent=opus"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), nil, map[string][]string{"--can": {"true"}, "--cli": {"claude"}}, query.Options{
+		Dir:    dir,
+		Env:    cleanModelEnv(),
+		Stdout: &out,
+		Stderr: &errBuf,
+	})
+	if code != 0 {
+		t.Fatalf("model --can exit %d, stderr=%q", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "code/normal") {
+		t.Fatalf("expected code/normal in --can output: %q", out.String())
+	}
+}
+
+func TestModelUsageErrors(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), nil, map[string][]string{}, query.Options{
+		Dir:    t.TempDir(),
+		Env:    []string{"PATH=" + os.Getenv("PATH")},
+		Stdout: &out,
+		Stderr: &errBuf,
+	})
+	if code != 2 || !strings.Contains(errBuf.String(), "name an activity or an alias") {
+		t.Fatalf("expected exit 2 usage error, got code=%d stderr=%q", code, errBuf.String())
+	}
+}
+
+func TestModelForItemRiskDiagnosticsAndRaftIssues(t *testing.T) {
+	dir := t.TempDir()
+	gitInitWithOriginMain(t, dir, map[string]string{
+		"z-nile/projects.toml": "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n",
+		".models.toml": `[clis.claude]
+xlight = { model = "claude-haiku-4-5" }
+light = { model = "claude-sonnet-4-6" }
+heavy = { model = "claude-opus-4-6", effort = "high" }
+ultra = { model = "claude-opus-4-6", effort = "max" }
+
+[activities.idea]
+all = "light"
+max_tokens = 100000
+[activities.idea-challenge]
+all = "light"
+max_tokens = 100000
+[activities.design]
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+max_tokens = 100000
+[activities.design-review]
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+max_tokens = 100000
+[activities.raft]
+all = "light"
+max_tokens = 100000
+[activities.raft-review]
+all = "light"
+max_tokens = 100000
+[activities.code]
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+max_tokens = 100000
+[activities.final-review]
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+max_tokens = 100000
+[activities.approve]
+all = "light"
+max_tokens = 100000
+`,
+		".trackers/z-nile/issues/c0010/c0010.md": "---\nid: c0010\ntype: chore\nslug: bad-risk\nrisk: bogus\n---\n",
+		".trackers/z-nile/issues/c0011/c0011.md": "---\nid: c0011\ntype: chore\nslug: easy-one\nraft: R0010\nrisk: easy\n---\n",
+		".trackers/z-nile/rafts/R0010/R0010.md":  "---\nid: R0010\ntype: chore\nslug: missing-member\nissues: [c0011, c0020]\n---\n",
+		".trackers/z-nile/issues/c0012/c0012.md": "---\nid: c0012\ntype: chore\nslug: risky-unlinked\nrisk: risky\n---\n",
+		".trackers/z-nile/rafts/R0011/R0011.md":  "---\nid: R0011\ntype: chore\nslug: unlinked-risky\nissues: [c0011, c0012]\n---\n",
+	})
+
+	// Invalid risk: must format <item.ID>, not <item.Doc>.
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), []string{"design"}, map[string][]string{"--for": {"c0010"}, "--cli": {"claude"}}, query.Options{
+		Dir:    dir,
+		Env:    cleanModelEnv(),
+		Stdout: &out,
+		Stderr: &errBuf,
+	})
+	if code != 2 || strings.TrimSpace(errBuf.String()) != "model: c0010: risk is bogus: easy, normal or risky" {
+		t.Fatalf("invalid risk: code=%d stderr=%q", code, errBuf.String())
+	}
+
+	// Raft with an easy member and a missing member enforces normal floor.
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), []string{"final-review"}, map[string][]string{"--for": {"R0010"}, "--cli": {"claude"}}, query.Options{
+		Dir:    dir,
+		Env:    cleanModelEnv(),
+		Stdout: &out,
+		Stderr: &errBuf,
+	})
+	if code != 0 || !strings.Contains(out.String(), "level=normal ") || !strings.Contains(out.String(), "alias=heavy") {
+		t.Fatalf("missing member raft: code=%d stdout=%q stderr=%q", code, out.String(), errBuf.String())
+	}
+
+	// Raft whose issues: lists an unlinked risky member resolves risky.
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), []string{"final-review"}, map[string][]string{"--for": {"R0011"}, "--cli": {"claude"}}, query.Options{
+		Dir:    dir,
+		Env:    cleanModelEnv(),
+		Stdout: &out,
+		Stderr: &errBuf,
+	})
+	if code != 0 || !strings.Contains(out.String(), "level=risky ") || !strings.Contains(out.String(), "alias=ultra") {
+		t.Fatalf("unlinked risky member raft: code=%d stdout=%q stderr=%q", code, out.String(), errBuf.String())
+	}
+}

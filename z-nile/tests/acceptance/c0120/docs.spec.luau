@@ -153,7 +153,8 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
 		at(read(`pickman/skills/pickman-arch/SKILL.md`), "`pickman/architecture.md`", "architecture skill")
 		at(read(`z-nile/skills/z-design/SKILL.md`), "`pickman/game-design.md`", "ticket-prep skill")
 		at(read("AGENTS.md"), "The game is the `pickman` project, in `pickman/`", "AGENTS.md")
-		at(read("AGENTS.md"), "designing or writing anything in `pickman/src/`", "AGENTS.md")
+		-- c0476 override: 17-row skill table removed from AGENTS.md
+		at(read("AGENTS.md"), "`<project>/skills/`", "AGENTS.md")
 		at(read("AGENTS.md"), "runs one suite per checkout and project home at a time", "AGENTS.md")
 		at(
 			read("SETUP.md"),

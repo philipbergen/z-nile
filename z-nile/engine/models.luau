@@ -31,7 +31,7 @@
 --   max_minutes = 240
 --   [dispatch]
 --   auto_merge = ["prep", "raft"]
---   stall_seconds = 300
+--   stall_seconds = 900
 local fs = require("@lune/fs")
 local ledger = require("./ledger")
 local rounds = require("./rounds")
@@ -125,9 +125,9 @@ local ROLE_OF: { [string]: string } = {
 	["final-review"] = "final-review",
 	approve = "approve",
 }
-models.STALL_SECONDS = 300
+models.STALL_SECONDS = 900
 -- the stall limit while a tool call runs (a full gate is quiet for minutes)
-models.TOOL_SECONDS = 900
+models.TOOL_SECONDS = 2400
 local FIELDS = {
 	model = "string",
 	effort = "string",

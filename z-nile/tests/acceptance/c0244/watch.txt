@@ -1,6 +1,5 @@
 .luaurc
 z-nile/engine/boundcmd.luau
-z-nile/engine/main.luau
 z-nile/engine/skills.luau
 z-nile/guard-bash.luau
 z-nile/tests/lib/cachepaths.luau

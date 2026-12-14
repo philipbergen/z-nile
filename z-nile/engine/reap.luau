@@ -2,7 +2,7 @@
 -- Which processes are leaks (c0191): the pure part of `./zn reap`. `parse` reads `ps -axww -E -o pid=,ppid=,uid=,etime=,time=,
 -- lstart=,command=` (the command column carries the environment after the arguments, for the user's own processes);
 -- `wantCwd` names the processes whose folder must be read next (`lsof`); `decide` says which to stop and why. Nothing
--- here reads or signals a process: main.luau does (zz-arch skill: pure over texts, reads at the edge).
+-- here reads or signals a process: engine/cmd/reap.luau does (zz-arch skill: pure over texts, reads at the edge).
 -- A process is stopped only on an explicit yes, when all of these hold:
 --   - it is the user's, neither the reaper nor one of its ancestors, and neither a detached `git maintenance` / file-system
 --     monitor nor anything below one (they are meant to outlive their parent), and (for the ORPHANED rule only) not the

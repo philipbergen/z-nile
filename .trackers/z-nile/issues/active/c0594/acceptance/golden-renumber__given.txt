@@ -1,0 +1,63 @@
+$ zn renumber c0011 c0015  (in .worktree/job)
+exit 0
+--- stdout
+c0011 -> c0015
+--- stderr
+--- file .worktree/job/.trackers/z-nile/issues/d0012/d0012.md
+---
+id: d0012
+type: defect
+title: Third defect
+slug: third-defect
+raft: 
+depends_on: [c0015]
+emergent: false
+design: ready
+created: <DAY>
+idea: challenged
+risk: normal
+size: 40
+status: prepared-<WORDS>
+---
+
+# d0012: Third defect
+
+## Problem
+- The third-defect is missing.
+
+## Non-goals
+- None.
+
+## Solution
+- Add the third-defect.
+
+## Design
+One small change in `z-nile/lib/x.sh`.
+
+### Touched modules
+- `z-nile/lib/x.sh`
+
+## Regression guard
+Overrides: none
+
+## Test plan
+- acceptance/ok.spec.luau :: holds -> AC1
+Mutants: mutants.md
+
+## Acceptance criteria
+
+### Checked
+- AC1: it holds
+
+### Judged
+none
+
+### Observed
+none
+
+## Open to the human
+none
+--- file .worktree/job/.trackers/z-nile/issues/c0015/check.sh
+#!/usr/bin/env bash
+check "AC1: it holds" true
+finish

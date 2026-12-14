@@ -102,8 +102,9 @@ return t.spec("c0436: z-idea and z-code, with aliases for the old names", functi
 		t.expect(boardview.LABELS.run).toBe("Code")
 		t.expect(boardview.LABELS.done).toBe("Landed")
 		local agents = read("AGENTS.md")
-		t.expect(has(agents, "`z-nile/skills/z-idea/SKILL.md`")).toBe(true)
-		t.expect(has(agents, "`z-nile/skills/z-code/SKILL.md`")).toBe(true)
+		-- c0476: 17-row skill table removed from AGENTS.md; /z-code and README map stay
+		t.expect(has(agents, "/z-code <R-id>")).toBe(true)
+		t.expect(has(agents, "`z-nile/README.md` is the map")).toBe(true)
 		t.expect(has(agents, "`z-nile/skills/z-ticket/SKILL.md`")).toBe(false)
 		t.expect(has(agents, "`z-nile/skills/z-run/SKILL.md`")).toBe(false)
 	end)

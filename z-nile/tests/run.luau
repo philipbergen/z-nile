@@ -16,6 +16,8 @@
 -- z-nile/tests/slow.tsv is a committed membership list in the same line grammar, not that hint. Each result prints
 -- as its file finishes; all runners for this user share eight machine-wide worker lanes. Exits non-zero if any
 -- case fails or a spec can't load.
+-- While origin/main's z-nile/settings.toml has `[gate] luau_specs = "suspended"` (c0581), z-nile's unchanged suite specs
+-- report SKIP and pass (tests/lib/suspend.luau); ZN_LUAU_SPECS=run (any non-empty value) runs every file it is given.
 
 local fs = require("@lune/fs")
 local livebuild = require("./lib/livebuild")
@@ -25,6 +27,7 @@ local serde = require("@lune/serde")
 local slow = require("./lib/slow")
 local speccache = require("./lib/speccache")
 local stdio = require("@lune/stdio")
+local suspend = require("./lib/suspend")
 local task = require("@lune/task")
 local vacuous = require("./lib/vacuous")
 
@@ -83,24 +86,356 @@ if listMode ~= nil and listMode ~= "" then
 	process.exit(1)
 end
 
+local function resolveTraceOut(home: string, raw: string): (string?, string?)
+	local sub: string? = nil
+	if string.sub(raw, 1, 7) == ".cache/" then
+		sub = string.sub(raw, 8)
+	elseif string.sub(raw, 1, #home + 8) == home .. "/.cache/" then
+		sub = string.sub(raw, #home + 9)
+	elseif string.sub(raw, 1, 1) == "/" then
+		local pr = process.exec("pwd", { "-P" }, { cwd = home })
+		if pr.ok then
+			local phys = (string.gsub(string.gsub(pr.stdout, "%s+$", ""), "/+$", ""))
+			if string.sub(raw, 1, #phys + 8) == phys .. "/.cache/" then
+				sub = string.sub(raw, #phys + 9)
+			end
+		end
+	end
+	if sub == nil or sub == "" or string.sub(sub, -1) == "/" or string.find(sub, "//", 1, true) ~= nil then
+		return nil, `bad --trace-out path (must lie under {home}/.cache/): {raw}`
+	end
+	for _, seg in string.split(sub, "/") do
+		if seg == "" or seg == "." or seg == ".." then
+			return nil, `bad --trace-out path (must lie under {home}/.cache/): {raw}`
+		end
+	end
+	return `{home}/.cache/{sub}`, nil
+end
+
 -- Refused before the measurement wrapper and the lock, so a spec can ask and get the answer at once.
 do
 	local slowOnly, excludeSlow = false, false
+	local expectTraceOut = false
 	for _, arg in process.args do
-		if arg == "--slow" then
+		if expectTraceOut then
+			local resolved, err = resolveTraceOut(HERE, arg)
+			if not resolved then
+				stdio.ewrite(`{err}\n`)
+				process.exit(2)
+			end
+			expectTraceOut = false
+		elseif arg == "--trace-out" then
+			expectTraceOut = true
+		elseif arg == "--slow" then
 			slowOnly = true
 		elseif arg == "--exclude-slow" then
 			excludeSlow = true
 		end
 	end
+	if expectTraceOut then
+		stdio.ewrite("tests/run: --trace-out requires a path under .cache/\n")
+		process.exit(2)
+	end
 	if slowOnly and excludeSlow then
 		stdio.ewrite(
-			"usage: lune run tests/run [--jobs N] [--slow | --exclude-slow] [--require-assertions] [spec files]\n"
+			"usage: lune run tests/run [--jobs N] [--slow | --exclude-slow] [--require-assertions] [--trace-out .cache/<file>] [spec files]\n"
 		)
 		stdio.ewrite("--slow and --exclude-slow conflict\n")
 		process.exit(2)
 	end
 end
+
+-- c0165: with PICKMAN_RESULTS set, this run records every file's cases and results (the orchestrator specs.luau reads
+-- them; a run without the variable is exactly as before). A path outside this home's .cache is never written.
+type FileResult = {
+	file: string,
+	loaded: boolean,
+	cases: { { name: string, ok: boolean } },
+	detail: string,
+	seconds: number,
+}
+
+local USAGE =
+	"usage: lune run tests/run [--jobs N] [--slow | --exclude-slow] [--require-assertions] [spec files]"
+
+local function usageError(name: string)
+	stdio.ewrite(`{USAGE}\nbad value for {name}\n`)
+	process.exit(2)
+end
+
+local function parseJobs(value: string?, name: string): number?
+	if value == nil then
+		return nil
+	end
+	if not string.match(value, "^%d+$") or (tonumber(value) :: number) < 1 then
+		usageError(name)
+	end
+	return tonumber(value)
+end
+
+local function cpuCount(): number
+	local ok, r
+	if process.os == "macos" then
+		ok, r = pcall(process.exec, "sysctl", { "-n", "hw.ncpu" })
+	else
+		ok, r = pcall(process.exec, "nproc")
+	end
+	return if ok and type(r) == "table" and r.ok then tonumber((string.gsub(r.stdout, "%s+", ""))) or 4 else 4
+end
+
+local function parseArgs()
+	local files: { string } = {}
+	local flagJobs: number? = nil
+	local slowOnly, excludeSlow = false, false
+	local reportSeconds = false
+	local requireAssertions = false
+	local cacheChild = false
+	local forceConcurrent = false
+	local stageResults: string? = nil
+	local traceOut: string? = nil
+	local args = process.args
+	local i = 1
+	while i <= #args do
+		local arg = args[i]
+		if arg == "--jobs" then
+			i += 1
+			if args[i] == nil then
+				usageError("--jobs")
+			end
+			flagJobs = parseJobs(args[i], "--jobs")
+		elseif arg == "--slow" then
+			slowOnly = true
+		elseif arg == "--exclude-slow" then
+			excludeSlow = true
+		elseif arg == "--report-seconds" then
+			reportSeconds = true
+		elseif arg == "--require-assertions" then
+			requireAssertions = true
+		elseif arg == "--cache-child" then
+			cacheChild = true
+		elseif arg == "--force-concurrent" then
+			forceConcurrent = true
+		elseif arg == "--stage-results" then
+			i += 1
+			if args[i] == nil or args[i] == "" then
+				usageError("--stage-results")
+			end
+			stageResults = args[i]
+		elseif arg == "--trace-out" then
+			i += 1
+			if args[i] == nil or args[i] == "" then
+				usageError("--trace-out")
+			end
+			local resolved, err = resolveTraceOut(HERE, args[i])
+			if not resolved then
+				stdio.ewrite(`{err}\n`)
+				process.exit(2)
+			end
+			traceOut = resolved
+		elseif arg ~= "--" then
+			-- accept absolute paths inside the repo (check.sh passes them)
+			if string.sub(arg, 1, #process.cwd) == process.cwd then
+				arg = string.sub(arg, #process.cwd + 1)
+			elseif string.sub(arg, 1, #ROOT + 1) == ROOT .. "/" then
+				arg = (if HOME == "." then "" else "../") .. string.sub(arg, #ROOT + 2)
+			end
+			table.insert(files, arg)
+		end
+		i += 1
+	end
+	local jobs: number
+	if flagJobs ~= nil then
+		jobs = flagJobs
+	else
+		local env = process.env.PICKMAN_JOBS
+		if env == "" then
+			env = nil
+		end
+		jobs = parseJobs(env, "PICKMAN_JOBS") or math.min(math.max(cpuCount(), 2), 8)
+	end
+	local tiers = if HOME == "z-nile" then slow.load(ROOT) else {}
+	-- a fast full run (no paths, not --slow) is the one that may drop durations for specs that left the home
+	local fastFull = #files == 0 and not slowOnly
+	if #files == 0 then
+		local all: { string } = {}
+		if fs.isDir("tests") then
+			collect("tests", all)
+		end
+		files = slow.keep(all, tiers, if slowOnly then "slow" else "fast")
+	elseif slowOnly or excludeSlow then
+		files = slow.keep(files, tiers, if slowOnly then "slow" else "fast")
+	end
+	table.sort(files)
+	return {
+		files = files,
+		jobs = jobs,
+		fastFull = fastFull,
+		reportSeconds = reportSeconds,
+		requireAssertions = requireAssertions,
+		cacheChild = cacheChild,
+		forceConcurrent = forceConcurrent,
+		stageResults = stageResults,
+		traceOut = traceOut,
+	}
+end
+
+local function validateCachePath(p: string?): string?
+	if p == nil or p == "" then
+		return nil
+	end
+	local prefix = HERE .. "/.cache/"
+	if string.sub(p, 1, #prefix) ~= prefix or string.find(p, "..", 1, true) then
+		return nil
+	end
+	return p
+end
+
+local parsed = parseArgs()
+
+-- c0581: the z-nile Luau spec suspension. While origin/main's z-nile/settings.toml has `[gate] luau_specs = "suspended"`,
+-- the outermost runner of z-nile's home reports every selected suite spec under tests/ as SKIP (tests/lib/suspend.luau
+-- says which: not the repository-guard specs, not the specs the branch added or changed, never a .trackers/ spec). It
+-- runs before the measurement wrapper and the gate queue, and hands the files left to one child runner with
+-- ZN_LUAU_SPECS=run, as every runner this one starts gets, so the partition happens once.
+local function gitRead(args: { string }): string?
+	local full = { "-C", ROOT }
+	for _, a in args do
+		table.insert(full, a)
+	end
+	local ok, r = pcall(process.exec, "git", full)
+	return if ok and r.ok then r.stdout else nil
+end
+
+-- R7: the branch's changed suite specs, as changed.files reads them; false when any of the four commands fails
+local function readChangedSpecs(): { [string]: boolean } | false
+	local base = gitRead({ "merge-base", "HEAD", "origin/main" })
+	local mergeBase = if base then string.match(base, "%S+") else nil
+	if mergeBase == nil then
+		return false
+	end
+	local lists: { string } = {}
+	for _, args in
+		{
+			{ "diff", "--name-only", "--no-renames", mergeBase, "--", "z-nile/tests" },
+			{ "diff", "--name-only", "--no-renames", "HEAD", "--", "z-nile/tests" },
+			{ "ls-files", "--others", "--exclude-standard", "--", "z-nile/tests" },
+		}
+	do
+		local out = gitRead(args)
+		if out == nil then
+			return false
+		end
+		table.insert(lists, out)
+	end
+	return suspend.changedSpecs(lists)
+end
+
+local function partitionRun()
+	local override = process.env[suspend.ENV]
+	if
+		HOME ~= "z-nile"
+		or (override ~= nil and override ~= "")
+		or parsed.reportSeconds
+		or parsed.cacheChild
+	then
+		return
+	end
+	local switch, err = suspend.parse(gitRead({ "show", `origin/main:{suspend.SETTINGS}` }))
+	if err ~= nil then
+		stdio.ewrite(`tests/run: {err}: running every selected spec\n`)
+	end
+	if switch ~= "suspended" then
+		return
+	end
+	local changed: { [string]: boolean } | false = readChangedSpecs()
+	if changed == false then
+		stdio.ewrite("tests/run: could not read which z-nile specs changed: running every selected spec\n")
+	end
+	-- a selected path that names no file runs, so it fails to load as it does unsuspended (final-review-001 F1)
+	local missing: { [string]: boolean } = {}
+	for _, file in parsed.files do
+		if not fs.isFile(file) then
+			missing[file] = true
+		end
+	end
+	local part = suspend.partition({
+		home = HOME :: string,
+		files = parsed.files,
+		switch = switch,
+		changed = changed,
+		env = override,
+		-- R5 is decided here, by the library (final-review-001 F4): a --trace-out run is never partitioned
+		traceOut = parsed.traceOut ~= nil,
+		missing = missing,
+	})
+	if #part.skip == 0 then
+		return
+	end
+	-- R8: every skipped file is named first, so the child's summary stays the last line
+	for _, file in part.skip do
+		print(suspend.skipLine(file))
+	end
+	print(`skipped {#part.skip} of {#parsed.files} spec files`)
+	local skipRecords: { FileResult } = {}
+	for _, file in part.skip do
+		table.insert(skipRecords, suspend.skipRecord(file))
+	end
+	local resultsFile = validateCachePath(process.env.PICKMAN_RESULTS)
+	local function writeAll(list: { FileResult }, jail: string)
+		local path = resultsFile :: string
+		local parent = string.match(path, "^(.*)/[^/]+$")
+		if parent then
+			fs.writeDir(parent)
+		end
+		local tmp = `{path}.{math.random(1, 1e9)}.tmp`
+		fs.writeFile(tmp, serde.encode("json" :: "json", { jail = jail, files = list }))
+		fs.move(tmp, path, true)
+	end
+	-- R9: nothing left to run ends here, before the wrapper, the gate queue, the live build, the lock and the jail
+	if #part.run == 0 then
+		if resultsFile then
+			writeAll(skipRecords, process.env.PICKMAN_TEST_JAIL or "")
+		end
+		print("0 passed, 0 failed, 0 spec files")
+		process.exit(0)
+	end
+	-- R10: the files left go to one child runner, given by name, with every argument that is not a spec path; its
+	-- output is forwarded as it comes (stdout to stdout, stderr to stderr)
+	local args: { string } = { "run", RUNNER_SCRIPT, "--" }
+	local all = process.args
+	local valueOf = false -- the previous flag takes this argument as its value
+	for _, a in all do
+		if valueOf then
+			table.insert(args, a)
+			valueOf = false
+		elseif a == "--jobs" or a == "--stage-results" or a == "--trace-out" then
+			table.insert(args, a)
+			valueOf = true
+		elseif a ~= "--" and string.sub(a, 1, 2) == "--" then
+			table.insert(args, a)
+		end
+	end
+	for _, file in part.run do
+		table.insert(args, file)
+	end
+	local child = process.exec("lune", args, { stdio = "forward", env = { [suspend.ENV] = "run" } })
+	-- R11: the child wrote the records of what it ran; the skipped files' records join them
+	if resultsFile and fs.isFile(resultsFile) then
+		local ok, doc = pcall(function()
+			return serde.decode("json" :: "json", fs.readFile(resultsFile :: string))
+		end)
+		if ok and type(doc) == "table" and type((doc :: any).files) == "table" then
+			local list = (doc :: any).files :: { FileResult }
+			for _, rec in skipRecords do
+				table.insert(list, rec)
+			end
+			local jail = (doc :: any).jail
+			writeAll(list, if type(jail) == "string" then jail else "")
+		end
+	end
+	process.exit(child.code)
+end
+partitionRun()
 
 -- One measurement for a spec run the gate did not already wrap. The child sees ZN_MEASURED and runs the suite.
 -- The line is appended by bounded.pl; this process does not start another one, and it writes no tracked path.
@@ -156,6 +491,8 @@ if process.env.ZN_MEASURED ~= "1" then
 		stdio = "inherit",
 		env = {
 			ZN_TOP = ROOT,
+			-- c0581 R12: every runner this one starts runs what it is given; the partition happened here
+			ZN_LUAU_SPECS = "run",
 			ZN_MEASURE_BUFFER = "1",
 			ZN_MEASURE_KIND = "test",
 			ZN_MEASURE_PHASE = "test",
@@ -165,138 +502,6 @@ if process.env.ZN_MEASURED ~= "1" then
 		},
 	})
 	process.exit(ran.code)
-end
-
--- c0165: with PICKMAN_RESULTS set, this run records every file's cases and results (the orchestrator specs.luau reads
--- them; a run without the variable is exactly as before). A path outside this home's .cache is never written.
-type FileResult = {
-	file: string,
-	loaded: boolean,
-	cases: { { name: string, ok: boolean } },
-	detail: string,
-	seconds: number,
-}
-
-local USAGE =
-	"usage: lune run tests/run [--jobs N] [--slow | --exclude-slow] [--require-assertions] [spec files]"
-
-local function usageError(name: string)
-	stdio.ewrite(`{USAGE}\nbad value for {name}\n`)
-	process.exit(2)
-end
-
-local function parseJobs(value: string?, name: string): number?
-	if value == nil then
-		return nil
-	end
-	if not string.match(value, "^%d+$") or (tonumber(value) :: number) < 1 then
-		usageError(name)
-	end
-	return tonumber(value)
-end
-
-local function cpuCount(): number
-	local ok, r
-	if process.os == "macos" then
-		ok, r = pcall(process.exec, "sysctl", { "-n", "hw.ncpu" })
-	else
-		ok, r = pcall(process.exec, "nproc")
-	end
-	return if ok and type(r) == "table" and r.ok then tonumber((string.gsub(r.stdout, "%s+", ""))) or 4 else 4
-end
-
-local function parseArgs()
-	local files: { string } = {}
-	local flagJobs: number? = nil
-	local slowOnly, excludeSlow = false, false
-	local reportSeconds = false
-	local requireAssertions = false
-	local cacheChild = false
-	local forceConcurrent = false
-	local stageResults: string? = nil
-	local args = process.args
-	local i = 1
-	while i <= #args do
-		local arg = args[i]
-		if arg == "--jobs" then
-			i += 1
-			if args[i] == nil then
-				usageError("--jobs")
-			end
-			flagJobs = parseJobs(args[i], "--jobs")
-		elseif arg == "--slow" then
-			slowOnly = true
-		elseif arg == "--exclude-slow" then
-			excludeSlow = true
-		elseif arg == "--report-seconds" then
-			reportSeconds = true
-		elseif arg == "--require-assertions" then
-			requireAssertions = true
-		elseif arg == "--cache-child" then
-			cacheChild = true
-		elseif arg == "--force-concurrent" then
-			forceConcurrent = true
-		elseif arg == "--stage-results" then
-			i += 1
-			if args[i] == nil or args[i] == "" then
-				usageError("--stage-results")
-			end
-			stageResults = args[i]
-		elseif arg ~= "--" then
-			-- accept absolute paths inside the repo (check.sh passes them)
-			if string.sub(arg, 1, #process.cwd) == process.cwd then
-				arg = string.sub(arg, #process.cwd + 1)
-			elseif string.sub(arg, 1, #ROOT + 1) == ROOT .. "/" then
-				arg = (if HOME == "." then "" else "../") .. string.sub(arg, #ROOT + 2)
-			end
-			table.insert(files, arg)
-		end
-		i += 1
-	end
-	local jobs: number
-	if flagJobs ~= nil then
-		jobs = flagJobs
-	else
-		local env = process.env.PICKMAN_JOBS
-		if env == "" then
-			env = nil
-		end
-		jobs = parseJobs(env, "PICKMAN_JOBS") or math.min(math.max(cpuCount(), 2), 8)
-	end
-	local tiers = if HOME == "z-nile" then slow.load(ROOT) else {}
-	-- a fast full run (no paths, not --slow) is the one that may drop durations for specs that left the home
-	local fastFull = #files == 0 and not slowOnly
-	if #files == 0 then
-		local all: { string } = {}
-		if fs.isDir("tests") then
-			collect("tests", all)
-		end
-		files = slow.keep(all, tiers, if slowOnly then "slow" else "fast")
-	elseif slowOnly or excludeSlow then
-		files = slow.keep(files, tiers, if slowOnly then "slow" else "fast")
-	end
-	table.sort(files)
-	return {
-		files = files,
-		jobs = jobs,
-		fastFull = fastFull,
-		reportSeconds = reportSeconds,
-		requireAssertions = requireAssertions,
-		cacheChild = cacheChild,
-		forceConcurrent = forceConcurrent,
-		stageResults = stageResults,
-	}
-end
-
-local function validateCachePath(p: string?): string?
-	if p == nil or p == "" then
-		return nil
-	end
-	local prefix = HERE .. "/.cache/"
-	if string.sub(p, 1, #prefix) ~= prefix or string.find(p, "..", 1, true) then
-		return nil
-	end
-	return p
 end
 
 -- the recorded durations of this home's spec files (c0154); an unreadable record is no record (path order)
@@ -324,8 +529,6 @@ local function readVacuousState(requireAssertions: boolean): (boolean, { [string
 	end
 	return true, parsedList, nil, false
 end
-
-local parsed = parseArgs()
 
 -- Unjailed top-level spec pass cache orchestrator (f0507): computes deterministic fingerprints and serves
 -- hits from ~/.cache/zn/spec-pass/ outside the spec jail; routes misses to a single jailed --cache-child.
@@ -578,7 +781,7 @@ local function runCacheOrchestrator()
 	end
 	local child = process.exec("lune", childArgs, {
 		stdio = "forward",
-		env = { ZN_MEASURED = "1", PICKMAN_JOBS = "" },
+		env = { ZN_MEASURED = "1", PICKMAN_JOBS = "", ZN_LUAU_SPECS = "run" },
 	})
 
 	local rawStage = speccache.readStageFile(stageFile)
@@ -720,7 +923,9 @@ end
 if
 	not fenceLib.guardedRun()
 	and not parsed.cacheChild
+	and parsed.traceOut == nil
 	and not speccache.isDisabled(process.env.ZN_SPEC_CACHE)
+	and (process.env.ZN_GO_BIN or "") == ""
 	and not vacuous.inCache(ROOT)
 	and not parsed.reportSeconds
 then
@@ -768,7 +973,7 @@ if guard == nil or guard == "" or not fs.isFile(`{guard}/open`) then
 	end
 	local ok, r = pcall(function()
 		return process.exec("lune", args, {
-			env = { PATH = `{dir}:{process.env.PATH or ""}`, PICKMAN_OPEN_GUARD = dir },
+			env = { PATH = `{dir}:{process.env.PATH or ""}`, PICKMAN_OPEN_GUARD = dir, ZN_LUAU_SPECS = "run" },
 			stdio = { stdout = "forward", stderr = "forward" },
 		})
 	end)
@@ -785,6 +990,9 @@ if guard == nil or guard == "" or not fs.isFile(`{guard}/open`) then
 			if sp ~= nil then
 				pcall(fs.removeFile, sp)
 			end
+		end
+		if parsed.traceOut ~= nil then
+			pcall(fs.removeFile, parsed.traceOut)
 		end
 		print(`FAIL a spec started a browser (tracker.sh board without -O, or an unstubbed opener):\n{log}`)
 		process.exit(1)
@@ -873,7 +1081,13 @@ local function workerArgs(specFile: string): { string }
 	return out
 end
 
-local function runWorker(file: string, part: string?, exemptParent: string?, useLane: boolean): Outcome
+local function runWorker(
+	file: string,
+	part: string?,
+	exemptParent: string?,
+	useLane: boolean,
+	traceDir: string?
+): Outcome
 	local started = os.clock()
 	local wargs = workerArgs(file)
 	local command, args = "lune", wargs
@@ -889,12 +1103,19 @@ local function runWorker(file: string, part: string?, exemptParent: string?, use
 		-- a fixture's ./zn land must not start the net, and a worker does not measure itself
 		PICKMAN_WATCH_NET = "off",
 		ZN_MEASURED = "1",
+		ZN_LUAU_SPECS = "run",
 	}
 	if part then
 		env.PICKMAN_RESULTS = part
 	end
 	if exemptParent then
 		env.ZN_VACUOUS_PARENT = exemptParent
+	end
+	if traceDir then
+		local inherited = process.env.ZN_SPEC_TRACE
+		env.ZN_SPEC_TRACE = if inherited ~= nil and inherited ~= ""
+			then `{traceDir}:{inherited}`
+			else traceDir
 	end
 	local ok, r = pcall(process.exec, command, args, { env = env })
 	return {
@@ -954,6 +1175,28 @@ local function readWorkerPart(part: string, file: string, code: number, seconds:
 		}
 end
 
+local function collectWorkerTrace(dir: string): { string }
+	local cmds: { string } = {}
+	local okRead, entries = pcall(fs.readDir, dir)
+	if okRead and type(entries) == "table" then
+		for _, entryName in entries :: { string } do
+			if string.match(entryName, "^[a-z][a-z%-]*$") ~= nil then
+				table.insert(cmds, entryName)
+			end
+			local childPath = `{dir}/{entryName}`
+			if fs.isFile(childPath) then
+				pcall(fs.removeFile, childPath)
+			end
+		end
+	end
+	table.sort(cmds)
+	local rm = process.exec("rmdir", { dir })
+	if not rm.ok then
+		stdio.ewrite(`tests/run: could not remove {dir}\n`)
+	end
+	return cmds
+end
+
 local function runConcurrently()
 	local outcomes: { Outcome } = {}
 	local passed, failed = 0, 0
@@ -982,6 +1225,18 @@ local function runConcurrently()
 	end
 
 	local resultsFile = resultsPath()
+	local traceOut = parsed.traceOut
+	local physTraceRoot: string? = nil
+	local tracedByIndex: { [number]: { string } } = {}
+	if traceOut ~= nil then
+		fs.writeDir(".cache/spec-trace")
+		local pr = process.exec("pwd", { "-P" }, { cwd = ".cache/spec-trace" })
+		if not pr.ok then
+			stdio.ewrite(`tests/run: pwd -P failed for .cache/spec-trace: {pr.stderr}\n`)
+			process.exit(1)
+		end
+		physTraceRoot = (string.gsub(pr.stdout, "%s+$", ""))
+	end
 	local queue = schedule.order(files, recorded())
 	local nextIndex, running = 1, math.min(jobs, #files)
 	for _ = 1, math.min(jobs, #files) do
@@ -997,7 +1252,15 @@ local function runConcurrently()
 						and vacuous.exempt(exemptList, normFile)
 					then vacuous.itemOf(normFile)
 					else nil
-				local outcome = runWorker(file, part, exemptParent, true)
+				local workerTraceDir: string? = nil
+				if physTraceRoot ~= nil then
+					workerTraceDir = `{physTraceRoot}/{index}-{math.random(1, 1e9)}`
+					fs.writeDir(workerTraceDir :: string)
+				end
+				local outcome = runWorker(file, part, exemptParent, true, workerTraceDir)
+				if workerTraceDir ~= nil then
+					tracedByIndex[index] = collectWorkerTrace(workerTraceDir :: string)
+				end
 				outcomes[index] = outcome
 				report(outcome)
 			end
@@ -1006,6 +1269,34 @@ local function runConcurrently()
 	end
 	while running > 0 do
 		task.wait(0.005)
+	end
+
+	if traceOut ~= nil then
+		if failed == 0 then
+			local rows: { { spec: string, cmds: string } } = {}
+			for index, file in files do
+				local repoRel = fenceLib.normalize(HOME_PREFIX .. fenceLib.normalize(file))
+				local cmds = tracedByIndex[index] or {}
+				table.insert(rows, {
+					spec = repoRel,
+					cmds = if #cmds > 0 then table.concat(cmds, ",") else "-",
+				})
+			end
+			table.sort(rows, function(a, b)
+				return a.spec < b.spec
+			end)
+			local lines: { string } = {}
+			for _, row in rows do
+				table.insert(lines, `{row.spec}\t{row.cmds}`)
+			end
+			local content = if #lines > 0 then table.concat(lines, "\n") .. "\n" else ""
+			if not speccache.writeFileAtomic(HERE .. "/.cache", traceOut, content) then
+				stdio.ewrite(`tests/run: could not write trace output to {traceOut}\n`)
+				process.exit(1)
+			end
+		elseif fs.isFile(traceOut) or process.exec("test", { "-L", traceOut }).ok then
+			pcall(fs.removeFile, traceOut)
+		end
 	end
 
 	-- record this run's durations, merged over what an earlier run recorded; written to a temporary file and renamed
@@ -1065,7 +1356,7 @@ local function runConcurrently()
 	process.exit(if failed == 0 then 0 else 1)
 end
 
-if jobs > 1 and (#files >= 2 or (parsed.forceConcurrent and #files >= 1)) then
+if parsed.traceOut ~= nil or (jobs > 1 and (#files >= 2 or (parsed.forceConcurrent and #files >= 1))) then
 	runConcurrently()
 end
 

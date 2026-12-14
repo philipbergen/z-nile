@@ -104,7 +104,8 @@ local function reads(b: string): (boolean, { string })
 end
 
 return t.spec("c0118 metrics rounds", function(it)
-	local text = fs.readFile(`{TOP}/z-nile/engine/main.luau`)
+	-- c0441 override: metrics moved to z-nile/engine/cmd/metrics.luau
+	local text = fs.readFile(`{TOP}/z-nile/engine/cmd/metrics.luau`)
 
 	it("the body finder reads a nested function to its own end", function()
 		local sample =
@@ -156,7 +157,7 @@ return t.spec("c0118 metrics rounds", function(it)
 		it(`metrics' {name} counts through boardview.rounds and keeps no pattern of its own`, function()
 			local b = body(text, name)
 			if not b then
-				error(`z-nile/engine/main.luau has no local function {name} (c0116's metrics counter)`)
+				error(`z-nile/engine/cmd/metrics.luau has no local function {name} (c0116's metrics counter)`)
 			end
 			local calls, own = reads(b :: string)
 			t.expect(calls).toBe(true)

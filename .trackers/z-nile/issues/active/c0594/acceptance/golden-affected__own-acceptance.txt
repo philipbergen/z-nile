@@ -1,0 +1,11 @@
+$ zn affected  (in .worktree/R0013/1/c0013)
+exit 0
+--- stdout
+demo/tests/m.spec.luau
+--- stderr
+$ zn affected --own-acceptance  (in .worktree/R0013/1/c0013)
+exit 0
+--- stdout
+.trackers/z-nile/issues/c0013/acceptance/ok.spec.luau
+demo/tests/m.spec.luau
+--- stderr

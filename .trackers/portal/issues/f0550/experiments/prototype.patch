@@ -1,0 +1,1180 @@
+diff --git a/arcade/architecture.md b/arcade/architecture.md
+index b17e2d326..4d11039d5 100644
+--- a/arcade/architecture.md
++++ b/arcade/architecture.md
+@@ -14,7 +14,7 @@ Decisions taken with the user (2026-10-31):
+ |---|---|
+ | Invaders | Pure Space Invaders (no splitting rocks). Project `invaders/`. |
+ | Asteroids | A third new game: first-person Asteroids. Project `asteroids/`. It is 2-player too, because the original request asked for 2-player asteroids. |
+-| Experience | One Roblox experience. The portal is the start place and replaces Pickman's lobby place, which retires. Pickman, Snake, Invaders and Asteroids are places in it. |
++| Experience | One Roblox experience. The portal is the start place and replaces Pickman's lobby place, which retires. Pickman, Snake, Invaders and Asteroids are places in it. (superseded 2026-12-08: one shared game place, f0550) |
+ | Revives | Every board, Pickman's included, shows revives used. Pickman's f0145 "lives spent" becomes revives (captured as a scope change to f0145, which another session is preparing; f0145 itself is not edited here). |
+ | Free game | One free game per hour **per game** per player. |
+ 
+@@ -35,7 +35,7 @@ This repo only takes work through its tracker (AGENTS.md: no code without an iss
+   5. The Pad and Touch cores (generic folds only; each game keeps its key map).
+   6. First-person Look.
+   - The Session clock and intent limiter move only when Snake needs them.
+-- **Pickman migrates one feature at a time:** an arcade issue copies the feature and its specs, then a pickman issue switches the adapters and deletes the old copy. A raft never spans two projects.
++- **Pickman migrates one feature at a time:** an arcade issue copies the feature and its specs, then a pickman issue switches the adapters and deletes the old copy. A raft never spans two projects (one exception: f0550, a portal ticket that adds GameTable, Hosted and Host, decided with the owner 2026-12-08).
+ - **Gate and selector, all in z-nile:**
+   - `graph.affectedSpecs` re-runs a home's place specs when anything under any `$path` of its project files changes, another home's folders included (c0185; the old rule named `src/` and `lobby.project.json`).
+   - `z-nile/affected.luau` matches every `*.project.json`.
+@@ -48,10 +48,11 @@ This repo only takes work through its tracker (AGENTS.md: no code without an iss
+   - `.github/workflows/deploy.yml` paths-ignore (otherwise every new tracker push triggers a deploy)
+ 
+ **Places and publishing.**
++- `src/shared/GameTable.luau` is the one table that maps every game to its place, and each of its modes to the most players one server takes (f0550). Places has two names, `Portal` and `Games`, read from `PortalPlaceId` and `GamesPlaceId`.
+ - `pickman/scripts/lib/beta.luau` and `deploy-beta.luau` handle exactly two places today. They become a manifest, `portal/experience.json`: one entry per place, with its project file and its env var.
+   - `ROBLOX_BETA_PLACE_ID` is the portal (start place).
+   - The games use `ROBLOX_BETA_PICKMAN_PLACE_ID` (the old `…_GAME_PLACE_ID` is still accepted), `…_SNAKE_…`, `…_INVADERS_…` and `…_ASTEROIDS_…`.
+-- Every place gets every place id as an attribute (`PortalPlaceId`, `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId`, `AsteroidsPlaceId`; 0 means not published, and the portal shows that card as "coming soon"). `LobbyPlaceId` becomes `PortalPlaceId`.
++- (Superseded by f0550: the places are now `PortalPlaceId` and `GamesPlaceId`.) Every place gets every place id as an attribute (`PortalPlaceId`, `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId`, `AsteroidsPlaceId`; 0 means not published, and the portal shows that card as "coming soon"). `LobbyPlaceId` becomes `PortalPlaceId`.
+   - The attributes are on `ServerScriptService` (where `Beta.project` writes them today), so they stay on the server. A place reads them with arcade's `Places.read(read)` (`src/shared/Places.luau`, a config module outside Logic, so the Travel feature names no game), its adapter passing `ServerScriptService:GetAttribute`; the names are `Places.attribute(name)` for each of `Places.NAMES` (f0199).
+ - The deploy scripts and the runtime-test runner (`--place <name>`) move to `portal/scripts/`. f0169 (live publish) builds on that.
+ 
+@@ -78,7 +79,13 @@ The cost model every game shares (f0145's, per game: one free start per rolling
+ 
+ ### Travel and Places (f0199)
+ - `src/shared/Logic/Travel` (the leaf, the copied rules): pickman's Travel, byte for byte (the teleport request, its timeout, cool-down and place-id check), so every place teleports by the same rules. Until c0200 switches pickman and deletes its copy, a change to either copy is made to both.
+-- `src/shared/Places.luau` (the place list and the attribute read, the one place in the library that names the experience's places; `src/server/Catalog.luau` names the games' paid-play entries): `Places.read(read)` reads `PortalPlaceId`, `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId` and `AsteroidsPlaceId` through the read a place's adapter passes in, each value through `Travel.destination`; a place that is not published is absent from the answer.
++- (Superseded by f0550: the places are now `PortalPlaceId` and `GamesPlaceId`.) `src/shared/Places.luau` (the place list and the attribute read, the one place in the library that names the experience's places; `src/server/Catalog.luau` names the games' paid-play entries): `Places.read(read)` reads `PortalPlaceId`, `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId` and `AsteroidsPlaceId` through the read a place's adapter passes in, each value through `Travel.destination`; a place that is not published is absent from the answer.
++
++### The shared game place (f0550)
++- Every game is played in one shared game place (`portal/games.project.json`). The portal reserves a server of it and writes a server-only record `{ game, mode, cap }` under the reserved server's id in the MemoryStore hash map `ArcadeServers`; a server reads it by `game.PrivateServerId` and runs that one game. TeleportData is never trusted.
++- `src/shared/Logic/Host` (a leaf) holds the host's rules; `src/server/Host.luau` is its server adapter: it starts the game the record names and admits arrivals up to the cap.
++- `src/shared/Hosted.luau` computes which games the shared place contains from its project file; the publisher writes that list as the portal's `GamesHosted` attribute.
++- A game joins by mounting its two entries under the shared place's `Games` folders; its server entry's `start(context)` returns promptly and admits through `context`.
+ 
+ ## Input and look cores (f0203)
+ Four leaf features in `src/shared/Logic/`, with no dependency on each other or on any game: **Rng** (a seeded Park-Miller generator; the generator is plain data, a `Stream` of multiplier, mix and offset picks its sequence, and `Rng.draw` hands game Logic a `(n) -> number` it can take as a parameter without requiring arcade), **Pad** (the gamepad's generic folds: the stick's sector fold with hysteresis in tilt and angle, `"both"` or `"horizontal"` axes, the look stick's rate in radians, and the driving controller), **Touch** (a fold over finger events into named-button presses and releases, swipes and look steps, with each screen half used for swipes, looking or nothing) and **Look** (free look, the arrows' look and spring-back, the eased turn, and snapshot blending, in radians: yaw positive left, pitch positive up). Each takes its tuning as a parameter (`Pad.tune`, `Look.tune`; the defaults are pickman's accepted values, f0146 and f0104).
+@@ -96,5 +103,5 @@ Four leaf features in `src/shared/Logic/`, with no dependency on each other or o
+ One `Consumer -> Provider` per line.
+ 
+ ```deps
+-# PaidPlay and Travel are leaves
++# PaidPlay, Travel and Host are leaves
+ ```
+diff --git a/arcade/src/server/Host.luau b/arcade/src/server/Host.luau
+new file mode 100644
+index 000000000..1b2b55d58
+--- /dev/null
++++ b/arcade/src/server/Host.luau
+@@ -0,0 +1,208 @@
++--!strict
++-- Host (f0550): the shared game place's server adapter. Reads the server-only record by game.PrivateServerId from the
++-- MemoryStore hash map Host.MAP (never TeleportData or join data), starts that one game through the entry the place
++-- holds, admits arrivals up to the record's cap once the game's start returned, and sends everyone else back to the
++-- portal. The rules are Logic/Host's; this module only does the engine calls.
++local MemoryStoreService = game:GetService("MemoryStoreService")
++local Players = game:GetService("Players")
++local ReplicatedStorage = game:GetService("ReplicatedStorage")
++local RunService = game:GetService("RunService")
++local ServerScriptService = game:GetService("ServerScriptService")
++local TeleportService = game:GetService("TeleportService")
++
++local GameTable = require("@game/ReplicatedStorage/Arcade/GameTable")
++local Hosted = require("@game/ReplicatedStorage/Arcade/Hosted")
++local Places = require("@game/ReplicatedStorage/Arcade/Places")
++local Rules = require("@game/ReplicatedStorage/Arcade/Logic/Host")
++
++export type Context = {
++	game: string,
++	mode: string,
++	cap: number,
++	admitted: (player: Player) -> boolean,
++	onAdmit: (fn: (player: Player) -> ()) -> (),
++}
++export type Entry = { start: (context: Context) -> () }
++
++local Host = {}
++local started = false
++
++function Host.start(games: { [string]: () -> Entry })
++	if started then
++		return
++	end
++	started = true
++	local lineup = Rules.lineup(GameTable.LIST, games)
++	local state = Rules.new(os.clock())
++	local byId: { [string]: Player } = {}
++	local admittedOrder: { Player } = {}
++	local admittedSet: { [Player]: boolean } = {}
++	local listeners: { (player: Player) -> () } = {}
++	local reading = false
++	local map: any = nil
++	local key = game.PrivateServerId
++
++	local function admit(player: Player)
++		if admittedSet[player] then
++			return
++		end
++		admittedSet[player] = true
++		table.insert(admittedOrder, player)
++		player:SetAttribute(Rules.ADMITTED, true)
++		for _, fn in table.clone(listeners) do
++			task.spawn(fn, player)
++		end
++	end
++
++	local function sendBack(player: Player, portal: number): boolean
++		local ok = pcall(function()
++			TeleportService:TeleportAsync(portal, { player })
++		end)
++		return ok
++	end
++
++	local function refuse(player: Player, reason: Rules.Reason)
++		player:SetAttribute(Rules.REFUSED, reason)
++		local ids = Places.read(function(attribute: string): any
++			return ServerScriptService:GetAttribute(attribute)
++		end)
++		local portal = ids.Portal
++		if portal == nil then
++			player:Kick(Hosted.KICK[reason])
++			return
++		end
++		if not sendBack(player, portal) then
++			task.delay(1, function()
++				if player.Parent ~= nil then
++					sendBack(player, portal)
++				end
++			end)
++		end
++		task.delay(Rules.REFUSE_SECONDS, function()
++			if player.Parent ~= nil then
++				player:Kick(Hosted.KICK[reason])
++			end
++		end)
++	end
++
++	local function apply(verdicts: { Rules.Verdict })
++		for _, v in verdicts do
++			local player = byId[v.id]
++			if player ~= nil and player.Parent ~= nil then
++				if v.answer == "admit" then
++					admit(player)
++				else
++					refuse(player, v.answer :: Rules.Reason)
++				end
++			end
++		end
++	end
++
++	local function makeContext(record: Rules.Record): Context
++		return {
++			game = record.title,
++			mode = record.mode,
++			cap = record.cap,
++			admitted = function(player: Player): boolean
++				return admittedSet[player] == true
++			end,
++			onAdmit = function(fn: (player: Player) -> ())
++				table.insert(listeners, fn)
++				for _, player in table.clone(admittedOrder) do
++					if admittedSet[player] then
++						task.spawn(fn, player)
++					end
++				end
++			end,
++		}
++	end
++
++	local function beginStart()
++		local record = state.record :: Rules.Record
++		ReplicatedStorage:SetAttribute(Rules.ATTRIBUTE, record.title)
++		task.spawn(function()
++			local ok, err = pcall(function()
++				local entry = games[record.title]()
++				entry.start(makeContext(record))
++			end)
++			if not ok then
++				warn(`[Host] the game {record.title} did not start: {err}`)
++			end
++			apply(Rules.started(state, ok, os.clock()))
++		end)
++	end
++
++	local function onRead(raw: any)
++		local before = Rules.phase(state)
++		apply(Rules.read(state, raw, lineup, os.clock()))
++		if before == "reading" and Rules.phase(state) == "starting" then
++			beginStart()
++		end
++	end
++
++	local function readOnce()
++		reading = true
++		task.spawn(function()
++			local ok, raw = pcall(function(): any
++				if map == nil then
++					map = MemoryStoreService:GetHashMap(Rules.MAP)
++				end
++				return map:GetAsync(key)
++			end)
++			reading = false
++			onRead(if ok then raw else nil)
++		end)
++	end
++
++	local function arrive(player: Player)
++		local id = tostring(player.UserId)
++		byId[id] = player
++		local answer = Rules.arrive(state, id)
++		if answer == "admit" then
++			admit(player)
++		elseif answer ~= "wait" then
++			refuse(player, answer :: Rules.Reason)
++		end
++	end
++
++	for _, player in Players:GetPlayers() do
++		arrive(player)
++	end
++	Players.PlayerAdded:Connect(arrive)
++	Players.PlayerRemoving:Connect(function(player: Player)
++		local id = tostring(player.UserId)
++		Rules.leave(state, id)
++		if admittedSet[player] then
++			admittedSet[player] = nil
++			local at = table.find(admittedOrder, player)
++			if at ~= nil then
++				table.remove(admittedOrder, at)
++			end
++		end
++	end)
++	RunService.Heartbeat:Connect(function()
++		local now = os.clock()
++		apply(Rules.tick(state, now))
++		if not reading and Rules.due(state, now) then
++			readOnce()
++		end
++	end)
++
++	if game.PrivateServerOwnerId ~= 0 then
++		onRead(false)
++	elseif key == "" then
++		local raw: any = false
++		if RunService:IsStudio() then
++			local name = ServerScriptService:GetAttribute("StudioGame")
++			local cap = GameTable.cap(name, "solo")
++			if type(name) == "string" and cap ~= nil then
++				raw = Rules.record(name, "solo", cap)
++			end
++		end
++		onRead(raw)
++	else
++		readOnce()
++	end
++end
++
++return Host
+diff --git a/arcade/src/shared/GameTable.luau b/arcade/src/shared/GameTable.luau
+new file mode 100644
+index 000000000..63c086872
+--- /dev/null
++++ b/arcade/src/shared/GameTable.luau
+@@ -0,0 +1,53 @@
++--!strict
++-- GameTable (f0550): the one editable table that maps every game to its place and the most players one server of
++-- each of its modes takes. A config module outside Logic that requires nothing, so every place, the portal's adapters
++-- and the Lune deploy scripts load it the same way. One entry per paid-play title of the Catalog, in its order.
++export type Mode = "solo" | "pair" | "arena"
++export type Seat = { mode: Mode, cap: number }
++export type Entry = { name: string, place: string, seats: { Seat } }
++
++local function seat(mode: Mode, cap: number): Seat
++	return table.freeze({ mode = mode, cap = cap })
++end
++
++local function entry(name: string, place: string, seats: { Seat }): Entry
++	return table.freeze({ name = name, place = place, seats = table.freeze(seats) })
++end
++
++local GameTable = {}
++
++GameTable.MODES = table.freeze({ "solo", "pair", "arena" } :: { Mode })
++
++GameTable.LIST = table.freeze({
++	entry("pickman", "Games", { seat("solo", 8) }),
++	entry("snake", "Games", { seat("solo", 8), seat("arena", 24) }),
++	entry("invaders", "Games", { seat("solo", 8), seat("pair", 2) }),
++	entry("asteroids", "Games", { seat("solo", 8), seat("pair", 2) }),
++})
++
++function GameTable.entry(name: any): Entry?
++	if type(name) ~= "string" then
++		return nil
++	end
++	for _, e in GameTable.LIST do
++		if e.name == name then
++			return e
++		end
++	end
++	return nil
++end
++
++function GameTable.cap(name: any, mode: any): number?
++	local e = GameTable.entry(name)
++	if e == nil then
++		return nil
++	end
++	for _, s in e.seats do
++		if s.mode == mode then
++			return s.cap
++		end
++	end
++	return nil
++end
++
++return GameTable
+diff --git a/arcade/src/shared/Hosted.luau b/arcade/src/shared/Hosted.luau
+new file mode 100644
+index 000000000..1243bbfd7
+--- /dev/null
++++ b/arcade/src/shared/Hosted.luau
+@@ -0,0 +1,70 @@
++--!strict
++-- Hosted (f0550): which games the shared game place contains. The truth is the shared place's project file: a game is
++-- in it when both its entries are mounted (ServerStorage.Games.<name> and ReplicatedStorage.Games.<name>). The
++-- publisher writes that list as the portal's GamesHosted attribute; the portal's server parses it.
++local GameTable = require("./GameTable")
++
++local Hosted = {}
++
++Hosted.ATTRIBUTE = "GamesHosted"
++Hosted.FOLDER = "Games"
++-- what a refused player sees: the message the dispatcher shows before the send-back, the kick when there is none
++Hosted.MESSAGE = table.freeze({
++	full = "This game is full. Taking you back to the arcade. Your play is still yours.",
++	unknown = "No game is running here. Taking you back to the arcade. Your play is still yours.",
++})
++Hosted.KICK = table.freeze({
++	full = "This game is full. Rejoin the arcade to play. Your play is still yours.",
++	unknown = "No game is running here. Rejoin the arcade to play. Your play is still yours.",
++})
++
++local function trim(s: string): string
++	return (string.gsub(s, "^%s*(.-)%s*$", "%1"))
++end
++
++function Hosted.parse(raw: any): { [string]: boolean }
++	local out: { [string]: boolean } = {}
++	if type(raw) == "string" then
++		for part in string.gmatch(raw, "[^,]+") do
++			local name = trim(part)
++			if GameTable.entry(name) ~= nil then
++				out[name] = true
++			end
++		end
++	end
++	return table.freeze(out)
++end
++
++function Hosted.encode(names: { string }): string
++	local out = {}
++	for _, e in GameTable.LIST do
++		if table.find(names, e.name) ~= nil then
++			table.insert(out, e.name)
++		end
++	end
++	return table.concat(out, ",")
++end
++
++local function folder(tree: any, service: string): any
++	local s = if type(tree) == "table" then tree[service] else nil
++	local games = if type(s) == "table" then s[Hosted.FOLDER] else nil
++	return if type(games) == "table" then games else nil
++end
++
++function Hosted.mounted(project: any): { string }
++	local out: { string } = {}
++	local tree = if type(project) == "table" then project.tree else nil
++	local server = folder(tree, "ServerStorage")
++	local client = folder(tree, "ReplicatedStorage")
++	if server == nil or client == nil then
++		return out
++	end
++	for _, e in GameTable.LIST do
++		if type(server[e.name]) == "table" and type(client[e.name]) == "table" then
++			table.insert(out, e.name)
++		end
++	end
++	return out
++end
++
++return Hosted
+diff --git a/arcade/src/shared/Logic/Host/init.luau b/arcade/src/shared/Logic/Host/init.luau
+new file mode 100644
+index 000000000..611e8fccd
+--- /dev/null
++++ b/arcade/src/shared/Logic/Host/init.luau
+@@ -0,0 +1,190 @@
++--!strict
++-- Host (f0550): the rules of a server of the shared place. It learns its one title from a server-only record keyed by
++-- its reserved server's id, { title, mode, cap }, written by the portal before its teleport. Arrivals wait while the
++-- record is read and while the title starts; a record that parses moves to starting; the start returning admits the
++-- waiting up to the cap (the rest "full"), a raised or late start refuses everyone "unknown"; a record that does not
++-- parse, or none by READ_SECONDS, refuses everyone "unknown", for good. Pure: a leaf, the clock passed in. The
++-- player-facing texts are config outside Logic (Hosted).
++export type Mode = "solo" | "pair" | "arena"
++export type Record = { title: string, mode: Mode, cap: number }
++export type Lineup = { [string]: { [string]: number } }
++export type Reason = "full" | "unknown"
++export type Answer = "admit" | "wait" | Reason
++export type Phase = "reading" | "starting" | "hosting" | "refusing"
++export type Verdict = { id: string, answer: "admit" | Reason }
++export type State = {
++	phase: Phase,
++	record: Record?,
++	began: number,
++	next: number,
++	chosen: number,
++	seats: { [string]: boolean },
++	count: number,
++	waiting: { string },
++}
++
++local Host = {}
++
++Host.MAP = "ArcadeServers"
++Host.RECORD_SECONDS = 3600
++Host.READ_SECONDS = 15
++Host.RETRY_SECONDS = 1
++Host.START_SECONDS = 10
++Host.REFUSE_SECONDS = 15
++Host.ATTRIBUTE = "ArcadeGame"
++Host.ADMITTED = "ArcadeAdmitted"
++Host.REFUSED = "ArcadeRefused"
++
++local function whole(n: any): boolean
++	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge and n == math.floor(n)
++end
++
++function Host.record(title: string, mode: Mode, cap: number): Record
++	return { title = title, mode = mode, cap = cap }
++end
++
++function Host.lineup(
++	list: { { name: string, seats: { { mode: string, cap: number } } } },
++	hosted: { [string]: any }
++): Lineup
++	local out: Lineup = {}
++	for _, e in list do
++		if hosted[e.name] then
++			local modes: { [string]: number } = {}
++			for _, seat in e.seats do
++				modes[seat.mode] = seat.cap
++			end
++			out[e.name] = modes
++		end
++	end
++	return out
++end
++
++function Host.parse(raw: any, lineup: Lineup): Record?
++	if type(raw) ~= "table" or type(raw.title) ~= "string" or type(raw.mode) ~= "string" then
++		return nil
++	end
++	local modes = lineup[raw.title]
++	local top = if modes ~= nil then modes[raw.mode] else nil
++	if top == nil or not whole(raw.cap) or raw.cap < 1 or raw.cap > top then
++		return nil
++	end
++	return { title = raw.title, mode = raw.mode, cap = raw.cap }
++end
++
++function Host.new(now: number): State
++	return {
++		phase = "reading",
++		record = nil,
++		began = now,
++		next = now,
++		chosen = 0,
++		seats = {},
++		count = 0,
++		waiting = {},
++	}
++end
++
++function Host.phase(s: State): Phase
++	return s.phase
++end
++
++function Host.due(s: State, now: number): boolean
++	return s.phase == "reading" and now >= s.next
++end
++
++local function refuseAll(s: State): { Verdict }
++	s.phase = "refusing"
++	local out: { Verdict } = {}
++	for _, id in s.waiting do
++		table.insert(out, { id = id, answer = "unknown" })
++	end
++	s.waiting = {}
++	return out
++end
++
++function Host.read(s: State, raw: any, lineup: Lineup, now: number): { Verdict }
++	if s.phase ~= "reading" then
++		return {}
++	end
++	if raw == nil then
++		if now >= s.began + Host.READ_SECONDS then
++			return refuseAll(s)
++		end
++		s.next = now + Host.RETRY_SECONDS
++		return {}
++	end
++	local record = Host.parse(raw, lineup)
++	if record == nil then
++		return refuseAll(s)
++	end
++	s.phase = "starting"
++	s.record = record
++	s.chosen = now
++	return {}
++end
++
++function Host.started(s: State, ok: boolean, now: number): { Verdict }
++	if s.phase ~= "starting" then
++		return {}
++	end
++	if not ok then
++		return refuseAll(s)
++	end
++	s.phase = "hosting"
++	local cap = (s.record :: Record).cap
++	local out: { Verdict } = {}
++	for _, id in s.waiting do
++		if s.count < cap then
++			s.seats[id] = true
++			s.count += 1
++			table.insert(out, { id = id, answer = "admit" })
++		else
++			table.insert(out, { id = id, answer = "full" })
++		end
++	end
++	s.waiting = {}
++	return out
++end
++
++function Host.tick(s: State, now: number): { Verdict }
++	if s.phase == "reading" and now >= s.began + Host.READ_SECONDS then
++		return refuseAll(s)
++	elseif s.phase == "starting" and now >= s.chosen + Host.START_SECONDS then
++		return refuseAll(s)
++	end
++	return {}
++end
++
++function Host.arrive(s: State, id: string): Answer
++	if s.phase == "reading" or s.phase == "starting" then
++		if table.find(s.waiting, id) == nil then
++			table.insert(s.waiting, id)
++		end
++		return "wait"
++	elseif s.phase == "hosting" then
++		if s.seats[id] then
++			return "admit"
++		end
++		if s.count < (s.record :: Record).cap then
++			s.seats[id] = true
++			s.count += 1
++			return "admit"
++		end
++		return "full"
++	end
++	return "unknown"
++end
++
++function Host.leave(s: State, id: string)
++	if s.seats[id] then
++		s.seats[id] = nil
++		s.count -= 1
++	end
++	local at = table.find(s.waiting, id)
++	if at ~= nil then
++		table.remove(s.waiting, at)
++	end
++end
++
++return table.freeze(Host)
+diff --git a/arcade/src/shared/Places.luau b/arcade/src/shared/Places.luau
+index 41ffcee3c..c472f956f 100644
+--- a/arcade/src/shared/Places.luau
++++ b/arcade/src/shared/Places.luau
+@@ -3,19 +3,17 @@
+ -- ServerScriptService attribute `<Name>PlaceId` the publisher writes (0 means not published); the read is passed in,
+ -- so this module stays pure, and every value goes through Travel's place-id check. The one module in the library
+ -- that names the experience's places (Catalog names the games' paid play): data, never branched on.
++local GameTable = require("./GameTable")
+ local Travel = require("./Logic/Travel")
+ 
+-export type Name = "Portal" | "Pickman" | "Snake" | "Invaders" | "Asteroids"
++export type Name = "Portal" | "Games"
+ -- a published place's id under its name; a place that is not published is nil
+ export type Ids = {
+ 	Portal: number?,
+-	Pickman: number?,
+-	Snake: number?,
+-	Invaders: number?,
+-	Asteroids: number?,
++	Games: number?,
+ }
+ 
+-local NAMES: { Name } = { "Portal", "Pickman", "Snake", "Invaders", "Asteroids" }
++local NAMES: { Name } = { "Portal", "Games" }
+ 
+ local Places = {}
+ 
+@@ -47,4 +45,13 @@ function Places.read(read: (attribute: string) -> any): Ids
+ 	return table.freeze(out) :: any
+ end
+ 
++-- The id of the place the game table puts `name` in; nil for a game the table lacks or an unpublished place.
++function Places.game(ids: Ids, name: any): number?
++	local entry = GameTable.entry(name)
++	if entry == nil then
++		return nil
++	end
++	return (ids :: any)[entry.place]
++end
++
+ return Places
+diff --git a/arcade/tests/unit/Host/host.spec.luau b/arcade/tests/unit/Host/host.spec.luau
+new file mode 100644
+index 000000000..4e4f66890
+--- /dev/null
++++ b/arcade/tests/unit/Host/host.spec.luau
+@@ -0,0 +1,14 @@
++--!strict
++-- Host: rules the acceptance spec does not pin (prototype stand-in for the executor's unit spec, f0550 E7).
++local Host = require("@logic/Host")
++local t = require("@tests/lib/t")
++
++return t.spec("Host extras", function(it)
++	it("a read while starting changes nothing", function()
++		local lineup = { pickman = { solo = 8 } }
++		local s = Host.new(0)
++		Host.read(s, { title = "pickman", mode = "solo", cap = 8 }, lineup, 0)
++		t.expect(#Host.read(s, nil, lineup, 1)).toBe(0)
++		t.expect(Host.phase(s)).toBe("starting")
++	end)
++end)
+diff --git a/portal/architecture.md b/portal/architecture.md
+index af874704c..5aee2f54b 100644
+--- a/portal/architecture.md
++++ b/portal/architecture.md
+@@ -8,7 +8,7 @@ No code yet: c0184 scaffolds this home and c0185 gates code shared across homes.
+ The game carousel, the portal's one screen: one card per game, scrolled by key, wheel, swipe and shoulder.
+ - `src/shared/Logic/Carousel` (a leaf): which card is in front, how the inputs move the row, and where each card sits.
+ - `src/shared/Logic/Card` (a leaf): what a card shows: the price badge for a game's state (the arcade's Prices words) and its per-player free-game countdown (`f0207`), the states the server sends and the client's read of them, the card's regions and the preview's turn.
+-- `src/shared/Games.luau`: one entry per game (its paid-play name and title, its place, its tagline, its preview's parts). A new game is one entry.
++- `src/shared/Games.luau`: one entry per game (its paid-play name and title, its tagline, its preview's parts). Where a game is played is the game table's. A new game is one entry.
+ - `src/server/Cards.luau`: which places are published (Places) and each player's free starts and countdowns (Wallet, PaidPlay; `f0207`), sent to that player on each ask over `ReplicatedStorage.Remotes.Cards`.
+ - `src/client/CarouselView.luau`: the screen, its inputs, local free-game countdown ticking (`f0207`), and the seams the rest of the portal plugs into: `onPlay`, `focused`, `card` (its `Buttons` and `Boards` slots).
+ 
+@@ -34,6 +34,9 @@ Pickman's start-level picker on its portal card (f0148's rule: shown only when s
+ - `src/server/PickmanBests.luau`: reads each joining player's `PickmanBest` record into the `PickmanBest` player attribute, and writes the validated start level via `UpdateAsync` before a Pickman teleport (`Plays.luau` calls it).
+ - `src/client/LevelPicker.luau`: the `◀` and `▶` buttons in Pickman's `Buttons` slot, keyboard/gamepad stepping (`PortalStartLevel`), and the chosen level seam that `PlayButtons.luau` reads and sends.
+ 
++### The shared game place (f0550)
++- `games.project.json` builds the shared game place: `src/games/server/` (the host's Main, which starts the arcade's Host) and `src/games/client/` (the client dispatcher). It reads the arcade's `GameTable`, `Hosted` and `Host`; the portal reads `GamesHosted`.
++
+ ## Allowed dependencies
+ 
+ One `Consumer -> Provider` per line.
+diff --git a/portal/game-design.md b/portal/game-design.md
+index 00ef55d1d..68c7aea15 100644
+--- a/portal/game-design.md
++++ b/portal/game-design.md
+@@ -15,3 +15,5 @@ The source of truth for this project's product decisions, from the user's reques
+ 
+ ## Open item for the user (not blocking the captures)
+ - **"Permanent sale" pricing.** Showing 5 R$ struck through with a 1 R$ sale that never ends may conflict with Roblox's rules on misleading pricing. The portal's `game-design.md` records it as an open decision. The default is to build it as asked, with the badge text in one config table so it can change without code.
++
++**Decided with the owner (2026-12-08):** every game is played in one shared game place; the portal sends each player into a reserved server of it and writes a server-only record of the game, mode and cap, and the game server runs only that game and refuses anyone over the cap or without a record. TeleportData is never trusted. A card is playable only when the shared game place contains its game, else it says coming soon (`.trackers/arcade/plan.md`, Target design).
+diff --git a/portal/games.project.json b/portal/games.project.json
+new file mode 100644
+index 000000000..a5ca60c9c
+--- /dev/null
++++ b/portal/games.project.json
+@@ -0,0 +1,26 @@
++{
++  "name": "games",
++  "tree": {
++    "$className": "DataModel",
++    "Players": {
++      "$properties": { "CharacterAutoLoads": false }
++    },
++    "ReplicatedStorage": {
++      "Arcade": { "$path": "../arcade/src/shared" },
++      "Games": { "$className": "Folder" }
++    },
++    "ServerStorage": {
++      "Arcade": { "$path": "../arcade/src/server" },
++      "Games": { "$className": "Folder" }
++    },
++    "ServerScriptService": {
++      "$attributes": { "PortalPlaceId": 0, "GamesPlaceId": 0 },
++      "Host": { "$path": "src/games/server" }
++    },
++    "StarterPlayer": {
++      "StarterPlayerScripts": {
++        "Dispatch": { "$path": "src/games/client" }
++      }
++    }
++  }
++}
+diff --git a/portal/skills/portal-arch/SKILL.md b/portal/skills/portal-arch/SKILL.md
+index d27c5307e..779abeaa6 100644
+--- a/portal/skills/portal-arch/SKILL.md
++++ b/portal/skills/portal-arch/SKILL.md
+@@ -11,12 +11,14 @@ The portal is the arcade's start place, in its home `portal/`: every path in thi
+ ## The rules are pickman's
+ Read `pickman/skills/pickman-arch/SKILL.md` first. Its Layout rows, Rules 1 to 8 and Design checklist are the portal's too, as written, with the changes below. The portal keeps no copy of them: a change to a rule is made there once and applies here, and a rule that must differ for the portal is stated in this skill instead. Pickman's examples (its maze, ghosts and lobby) are pickman's.
+ 
+-## Layout (Rojo: `default.project.json` is the start place)
++## Layout (Rojo: `default.project.json` is the start place, `games.project.json` the shared game place)
+ | path | Roblox location | contains |
+ |---|---|---|
+ | `src/shared/Logic/<Feature>/` | ReplicatedStorage.Shared.Logic | **pure logic**: what a card shows, the carousel's position, the badge for a game's state |
+ | `src/shared/` (outside Logic) | ReplicatedStorage.Shared | shared adapters: types, remotes, config tables (the badge text is one config table). ModuleScripts only |
+ | `src/server/` | ServerScriptService.Server | server adapters: reading the boards, granting a play, the teleport. `Main.server.luau` boots them |
++| `src/games/server/` | ServerScriptService.Host | the shared place's one server script, which starts the arcade's Host |
++| `src/games/client/` | StarterPlayerScripts.Dispatch | the client dispatcher, which starts the hosted game's client entry |
+ | `src/client/` | StarterPlayerScripts.Client | client adapters: the carousel, the cards, input. `Main.client.luau` boots them |
+ 
+ `tests/meta/architecture.spec.luau` enforces the structural rules here: it runs pickman's meta spec from this home, so it reads `portal/src` and `portal/architecture.md`.
+diff --git a/portal/src/games/client/Dispatch.luau b/portal/src/games/client/Dispatch.luau
+new file mode 100644
+index 000000000..3e2d20580
+--- /dev/null
++++ b/portal/src/games/client/Dispatch.luau
+@@ -0,0 +1,69 @@
++--!strict
++-- Dispatch (f0550): the shared game place's client dispatcher. It starts the game the host names (ReplicatedStorage's
++-- ArcadeGame attribute) once, when it holds that game and the host admitted the local player (ArcadeAdmitted),
++-- whichever comes last; never for a refused player (ArcadeRefused). A refusal shows the reason's message. What it
++-- shows decides nothing: the server already decided.
++local Players = game:GetService("Players")
++local ReplicatedStorage = game:GetService("ReplicatedStorage")
++
++local Host = require("@game/ReplicatedStorage/Arcade/Logic/Host")
++local Hosted = require("@game/ReplicatedStorage/Arcade/Hosted")
++
++export type Entry = { start: () -> () }
++
++local Dispatch = {}
++local started = false
++
++function Dispatch.start(games: { [string]: () -> Entry })
++	if started then
++		return
++	end
++	started = true
++	local player = Players.LocalPlayer
++	local running = false
++
++	local function try()
++		if running or player:GetAttribute(Host.REFUSED) ~= nil or player:GetAttribute(Host.ADMITTED) ~= true then
++			return
++		end
++		local name = ReplicatedStorage:GetAttribute(Host.ATTRIBUTE)
++		local entry = if type(name) == "string" then games[name] else nil
++		if entry == nil then
++			return
++		end
++		running = true
++		entry().start()
++	end
++
++	local label: TextLabel? = nil
++	local function showRefusal()
++		local reason = player:GetAttribute(Host.REFUSED)
++		if reason == nil then
++			return
++		end
++		local text = if reason == "full" then Hosted.MESSAGE.full else Hosted.MESSAGE.unknown
++		if label == nil then
++			local gui = player:WaitForChild("PlayerGui")
++			local screen = Instance.new("ScreenGui")
++			screen.Name = Host.REFUSED
++			screen.ResetOnSpawn = false
++			local made = Instance.new("TextLabel")
++			made.Size = UDim2.fromScale(0.6, 0.2)
++			made.Position = UDim2.fromScale(0.2, 0.4)
++			made.TextScaled = true
++			made.TextWrapped = true
++			made.Parent = screen
++			screen.Parent = gui
++			label = made
++		end
++		(label :: TextLabel).Text = text
++	end
++
++	ReplicatedStorage:GetAttributeChangedSignal(Host.ATTRIBUTE):Connect(try)
++	player:GetAttributeChangedSignal(Host.ADMITTED):Connect(try)
++	player:GetAttributeChangedSignal(Host.REFUSED):Connect(showRefusal)
++	showRefusal()
++	try()
++end
++
++return Dispatch
+diff --git a/portal/src/games/client/Main.client.luau b/portal/src/games/client/Main.client.luau
+new file mode 100644
+index 000000000..5d5b7957c
+--- /dev/null
++++ b/portal/src/games/client/Main.client.luau
+@@ -0,0 +1,6 @@
++--!strict
++-- The shared game place's one client script (f0550): it starts the dispatcher with the client entries of the games
++-- this place holds. A game joins by mounting its client entry at ReplicatedStorage.Games.<name> (games.project.json)
++-- and adding one entry to this list: its name, mapped to a function that returns the require of that mounted entry,
++-- by its string path. The games here are exactly those mounted (a place spec checks it). None is mounted yet.
++require("./Dispatch").start({})
+diff --git a/portal/src/games/server/Main.server.luau b/portal/src/games/server/Main.server.luau
+new file mode 100644
+index 000000000..ee4a22f3a
+--- /dev/null
++++ b/portal/src/games/server/Main.server.luau
+@@ -0,0 +1,6 @@
++--!strict
++-- The shared game place's one server script (f0550): it starts the arcade's Host with the games this place holds.
++-- A game joins by mounting its server entry at ServerStorage.Games.<name> (games.project.json) and adding one entry
++-- to this list: its name, mapped to a function that returns the require of that mounted entry, by its string path.
++-- The games here are exactly those mounted (a place spec checks it). None is mounted yet.
++require("@game/ServerStorage/Arcade/Host").start({})
+diff --git a/portal/src/server/Cards.luau b/portal/src/server/Cards.luau
+index c2d770876..8d7d0e790 100644
+--- a/portal/src/server/Cards.luau
++++ b/portal/src/server/Cards.luau
+@@ -10,7 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ local ServerScriptService = game:GetService("ServerScriptService")
+ 
+ local Card = require("@game/ReplicatedStorage/Shared/Logic/Card")
++local GameTable = require("@game/ReplicatedStorage/Arcade/GameTable")
+ local Games = require("@game/ReplicatedStorage/Shared/Games")
++local Hosted = require("@game/ReplicatedStorage/Arcade/Hosted")
+ local PaidPlay = require("@game/ReplicatedStorage/Arcade/Logic/PaidPlay")
+ local Places = require("@game/ReplicatedStorage/Arcade/Places")
+ local Wallet = require("@game/ServerStorage/Arcade/Wallet")
+@@ -35,9 +37,11 @@ function Cards.start()
+ 	local ids = Places.read(function(attribute: string): any
+ 		return ServerScriptService:GetAttribute(attribute)
+ 	end)
++	local hosted = Hosted.parse(ServerScriptService:GetAttribute(Hosted.ATTRIBUTE))
+ 	local published: { [string]: boolean } = {}
+ 	for _, entry in Games.LIST do
+-		published[entry.name] = Card.published(entry, ids :: any)
++		local row = GameTable.entry(entry.name)
++		published[entry.name] = row ~= nil and Card.published({ place = row.place }, ids :: any, hosted[entry.name] == true)
+ 	end
+ 	local waits: Card.Waits =
+ 		{ busy = Wallet.WAIT_SECONDS, down = Wallet.RETRY_SECONDS, most = Wallet.READ_SECONDS }
+diff --git a/portal/src/server/Plays.luau b/portal/src/server/Plays.luau
+index c8c6979b9..377ce76e8 100644
+--- a/portal/src/server/Plays.luau
++++ b/portal/src/server/Plays.luau
+@@ -3,14 +3,18 @@
+ -- invite a friend (ReplicatedStorage.Remotes.Play). The server checks the player's record through the arcade's
+ -- Wallet and decides (Logic/Play): a free start due or a held play goes at once, a failed or slow read goes on the
+ -- portal's pass, else it opens the 1 R$ play product (Receipts) and goes once the grant arrives. Going is a teleport
+--- to the title's place from the place-id attributes (Places, never from the client): PLAY to a public server, ARENA
+--- to the shared arena's reserved server (Logic/Arena), 2 PLAYERS after a second player joins the title's waiting
+--- line (Logic/Pairing), both together to a fresh reserved server. Nothing is charged here: the game place consumes
++-- into a reserved server of the shared game place (f0550: Places and the game table, never the client), for a game
++-- the publisher's GamesHosted names and a mode with a seat: PLAY to the title's solo pool, ARENA to its shared arena
++-- (Logic/Arena, at the table's caps), 2 PLAYERS after a second player joins the title's waiting line (Logic/Pairing),
++-- both together to a fresh reserved server; each start writes the server-only record { game, mode, cap } first. Nothing is charged here: the game place consumes
+ -- the entitlement on arrival (Wallet.arrive), and nothing is put in TeleportData. Receipts is installed here, once.
+ -- One player's MemoryStore writes are bounded in number (Play.spend) and each in time (Play.WRITE_SECONDS); the
+ -- waiting counts go to everyone at most once a second; every failure rests the title's buttons COOL_SECONDS.
+ local Arena = require("@game/ReplicatedStorage/Shared/Logic/Arena")
++local GameTable = require("@game/ReplicatedStorage/Arcade/GameTable")
+ local Games = require("@game/ReplicatedStorage/Shared/Games")
++local Host = require("@game/ReplicatedStorage/Arcade/Logic/Host")
++local Hosted = require("@game/ReplicatedStorage/Arcade/Hosted")
+ local Invites = require("./Invites")
+ local Modes = require("@game/ReplicatedStorage/Shared/Modes")
+ local PaidPlay = require("@game/ReplicatedStorage/Arcade/Logic/PaidPlay")
+@@ -80,10 +84,11 @@ function Plays.start()
+ 	local ids = Places.read(function(attribute: string): any
+ 		return ServerScriptService:GetAttribute(attribute)
+ 	end)
++	local hosted = Hosted.parse(ServerScriptService:GetAttribute(Hosted.ATTRIBUTE))
+ 	local destination: { [string]: number } = {}
+ 	for _, entry in Games.LIST do
+-		local id = (ids :: any)[entry.place]
+-		if id ~= nil and Modes[entry.name] ~= nil then
++		local id = Places.game(ids, entry.name)
++		if id ~= nil and hosted[entry.name] and Modes[entry.name] ~= nil then
+ 			destination[entry.name] = id
+ 		end
+ 	end
+@@ -95,6 +100,7 @@ function Plays.start()
+ 	local dirty = false -- the waiting counts changed since they were last sent
+ 	local serial = 0
+ 	local arenas: any = nil
++	local servers: any = nil
+ 
+ 	local function idOf(player: any): string
+ 		return tostring(player.UserId)
+@@ -211,8 +217,21 @@ function Plays.start()
+ 		end
+ 	end
+ 
+-	-- the player is entitled: go alone, to the title's shared arena, or to its waiting line. The slot says going
+-	-- before anything yields, so a press or a second grant meanwhile does nothing.
++	-- the server-only record of a start (f0550), under the reserved server's id, within WRITE_SECONDS: whether it
++	-- was written in time
++	local function record(id: string, name: string, mode: Play.Mode): boolean
++		local _, ok = within(Play.WRITE_SECONDS, function()
++			if servers == nil then
++				servers = MemoryStoreService:GetHashMap(Host.MAP)
++			end
++			local cap = GameTable.cap(name, mode) :: number
++			servers:SetAsync(id, Host.record(name, mode, cap), Host.RECORD_SECONDS)
++		end)
++		return ok
++	end
++
++	-- the player is entitled: go to the title's solo pool or shared arena, or to its waiting line. The slot says
++	-- going before anything yields, so a press or a second grant meanwhile does nothing.
+ 	local function proceed(player: any, flight: number)
+ 		local slot = slots[player]
+ 		if not current(player, flight) or slot.name == nil then
+@@ -220,27 +239,27 @@ function Plays.start()
+ 		end
+ 		local name = slot.name :: string
+ 		set(player, "going")
+-		if slot.mode == "solo" then
+-			if name == StartLevel.TITLE then
++		local mode = slot.mode :: Play.Mode
++		if mode == "solo" or mode == "arena" then
++			if mode == "solo" and name == StartLevel.TITLE then
+ 				PickmanBests.choose(player, slot.level)
+ 				if not current(player, flight) then
+ 					return
+ 				end
+ 			end
+-			go({ player }, name, nil)
+-		elseif slot.mode == "arena" then
+ 			if not spend(player) then
+ 				fail(player)
+ 				return
+ 			end
+ 			local fresh = HttpService:GenerateGUID(false)
++			local cap = GameTable.cap(name, mode)
+ 			local last: Arena.Record? = nil
+ 			local _, ok = within(Play.WRITE_SECONDS, function()
+ 				if arenas == nil then
+ 					arenas = MemoryStoreService:GetHashMap(Arena.MAP)
+ 				end
+-				arenas:UpdateAsync(name, function(raw: any): any
+-					last = Arena.join(raw, fresh, os.time())
++				arenas:UpdateAsync(Arena.key(name, mode), function(raw: any): any
++					last = Arena.join(raw, fresh, os.time(), cap)
+ 					return last
+ 				end, Arena.OPEN_SECONDS)
+ 			end)
+@@ -251,23 +270,60 @@ function Plays.start()
+ 				fail(player)
+ 				return
+ 			end
+-			go({ player }, name, (last :: Arena.Record).id)
++			local id = (last :: Arena.Record).id
++			if not spend(player) then
++				fail(player)
++				return
++			end
++			local written = record(id, name, mode)
++			if not current(player, flight) then
++				return
++			end
++			if not written then
++				fail(player)
++				return
++			end
++			go({ player }, name, id)
+ 		else
+-			local pair
+-			queue, pair = Pairing.join(queue, name, idOf(player))
+-			dirty = true
++			local after, pair = Pairing.join(queue, name, idOf(player))
+ 			if pair == nil then
++				queue = after
++				dirty = true
+ 				set(player, "waiting")
+ 				return
+ 			end
+ 			local first = Players:GetPlayerByUserId(tonumber(pair[1]) :: number)
+-			withdraw(player)
+ 			if first == nil or slots[first] == nil then
++				queue = after
++				dirty = true
++				fail(player)
++				return
++			end
++			-- the presser's budget first: refused, the line stays as it was and only the presser fails
++			if not spend(player) then
+ 				fail(player)
+ 				return
+ 			end
++			queue = after
++			dirty = true
++			withdraw(player)
+ 			withdraw(first)
+-			go({ first, player }, name, HttpService:GenerateGUID(false))
++			local firstFlight = slots[first].flight
++			set(first, "going")
++			local id = HttpService:GenerateGUID(false)
++			local written = record(id, name, "pair")
++			local here = current(player, flight)
++			local firstHere = current(first, firstFlight)
++			if not (written and here and firstHere) then
++				if here then
++					fail(player)
++				end
++				if firstHere then
++					fail(first)
++				end
++				return
++			end
++			go({ first, player }, name, id)
+ 		end
+ 	end
+ 
+@@ -393,7 +449,7 @@ function Plays.start()
+ 			return
+ 		end
+ 		local title = intent.name :: string
+-		if destination[title] == nil then
++		if destination[title] == nil or GameTable.cap(title, intent.mode) == nil then
+ 			return
+ 		end
+ 		if slot ~= nil and (slot.phase == "checking" or slot.phase == "buying" or slot.phase == "going") then
+diff --git a/portal/src/shared/Games.luau b/portal/src/shared/Games.luau
+index 851ffc0d3..d2d40c55e 100644
+--- a/portal/src/shared/Games.luau
++++ b/portal/src/shared/Games.luau
+@@ -1,6 +1,6 @@
+ --!strict
+ -- The portal's games (f0205), one entry each, in the carousel's order. `name` is the game's paid-play title (the
+--- arcade's Catalog), `place` its place in the arcade's Places (whose id says whether it is published), and `preview`
++-- arcade's Catalog; where it is played is the arcade's game table, f0550), and `preview`
+ -- the parts of its live 3-D preview, in studs within Card.FRAME of the centre. A new game is one entry here.
+ local Card = require("./Logic/Card")
+ 
+@@ -21,7 +21,6 @@ local ROCK, SHIP = { 140, 140, 150 }, { 235, 235, 255 }
+ local LIST: { Card.Entry } = {
+ 	{
+ 		name = "pickman",
+-		place = "Pickman",
+ 		title = "PICKMAN",
+ 		tagline = "Clear the maze from the inside. Mind the ghosts.",
+ 		preview = {
+@@ -37,7 +36,6 @@ local LIST: { Card.Entry } = {
+ 	},
+ 	{
+ 		name = "snake",
+-		place = "Snake",
+ 		title = "SNAKE",
+ 		tagline = "Eat, grow and outlast the walls.",
+ 		preview = {
+@@ -54,7 +52,6 @@ local LIST: { Card.Entry } = {
+ 	},
+ 	{
+ 		name = "invaders",
+-		place = "Invaders",
+ 		title = "INVADERS",
+ 		tagline = "Hold the line against the falling waves.",
+ 		preview = {
+@@ -70,7 +67,6 @@ local LIST: { Card.Entry } = {
+ 	},
+ 	{
+ 		name = "asteroids",
+-		place = "Asteroids",
+ 		title = "ASTEROIDS",
+ 		tagline = "Split the rocks. Dodge the saucers. Stay alive.",
+ 		preview = {
+diff --git a/portal/src/shared/Logic/Arena/init.luau b/portal/src/shared/Logic/Arena/init.luau
+index 5e51b07e6..29de3a60b 100644
+--- a/portal/src/shared/Logic/Arena/init.luau
++++ b/portal/src/shared/Logic/Arena/init.luau
+@@ -19,11 +19,21 @@ end
+ -- The stored arena when it still takes players at `now`: a well-formed record with fewer than CAP sent, opened less
+ -- than OPEN_SECONDS before `now`, and no more than SKEW_SECONDS after it (another server's clock ahead of this one's
+ -- counts as now). Anything else is nil.
+-function Arena.open(raw: any, now: number): Record?
++local function capOf(cap: any): number
++	return if whole(cap) and cap >= 1 then cap else Arena.CAP
++end
++
++-- The pool's record key (f0550): an arena keeps its title (f0208's key), any other mode is "<title>:<mode>".
++function Arena.key(name: string, mode: string): string
++	return if mode == "arena" then name else `{name}:{mode}`
++end
++
++function Arena.open(raw: any, now: number, cap: number?): Record?
++	local limit = capOf(cap)
+ 	if type(raw) ~= "table" or type(raw.id) ~= "string" or raw.id == "" then
+ 		return nil
+ 	end
+-	if not whole(raw.count) or raw.count < 0 or raw.count >= Arena.CAP or not whole(raw.opened) then
++	if not whole(raw.count) or raw.count < 0 or raw.count >= limit or not whole(raw.opened) then
+ 		return nil
+ 	end
+ 	if raw.opened > now + Arena.SKEW_SECONDS or now - raw.opened >= Arena.OPEN_SECONDS then
+@@ -34,8 +44,8 @@ end
+ 
+ -- The record after one more player joins: the open arena with one more sent, else a new arena `fresh` opened `now`
+ -- with this player. The caller sends the player to the answer's id.
+-function Arena.join(raw: any, fresh: string, now: number): Record
+-	local r = Arena.open(raw, now)
++function Arena.join(raw: any, fresh: string, now: number, cap: number?): Record
++	local r = Arena.open(raw, now, cap)
+ 	if r ~= nil then
+ 		return { id = r.id, count = r.count + 1, opened = r.opened }
+ 	end
+diff --git a/portal/src/shared/Logic/Card/init.luau b/portal/src/shared/Logic/Card/init.luau
+index a6e7e69d3..ef5de0843 100644
+--- a/portal/src/shared/Logic/Card/init.luau
++++ b/portal/src/shared/Logic/Card/init.luau
+@@ -6,7 +6,7 @@
+ export type Shape = "Ball" | "Block" | "Cylinder"
+ -- one part of a preview scene, in studs around the scene's centre; colour in 0..255
+ export type Part = { shape: Shape, size: { number }, at: { number }, color: { number } }
+-export type Entry = { name: string, place: string, title: string, tagline: string, preview: { Part } }
++export type Entry = { name: string, place: string?, title: string, tagline: string, preview: { Part } }
+ -- a title's state for one player: is its place published, is its free start due (nil: not known yet), and remaining wait seconds
+ export type State = { published: boolean, free: boolean?, wait: number? }
+ export type Kind = "none" | "sale" | "free" | "soon"
+@@ -157,8 +157,9 @@ function Card.badge(state: State?, prices: Prices, words: Words): Badge
+ end
+ 
+ -- Whether the entry's place is published: its place has an id in `ids` (Places.read's answer).
+-function Card.published(entry: Entry, ids: { [string]: number? }): boolean
+-	return ids[entry.place] ~= nil
++-- With `hosted` false (the shared place does not hold that title, f0550) it is not published; nil counts as hosted.
++function Card.published(entry: { place: string? }, ids: { [string]: number? }, hosted: boolean?): boolean
++	return hosted ~= false and entry.place ~= nil and ids[entry.place :: string] ~= nil
+ end
+ 
+ -- What the server sends one player: each entry's state by name. A place that is not published has no free state;
+diff --git a/portal/tests/unit/Arena/arena.spec.luau b/portal/tests/unit/Arena/arena.spec.luau
+index 349951ef2..ae4540ad4 100644
+--- a/portal/tests/unit/Arena/arena.spec.luau
++++ b/portal/tests/unit/Arena/arena.spec.luau
+@@ -3,6 +3,10 @@ local Arena = require("@logic/Arena")
+ local t = require("@tests/lib/t")
+ 
+ return t.spec("Arena", function(it)
++	it("Arena.key: an arena keeps its title", function()
++		t.expect(Arena.key("snake", "arena")).toBe("snake")
++	end)
++
+ 	it("with no arena open, the first player opens one", function()
+ 		t.expect(Arena.join(nil, "x", 100)).toEqual({ id = "x", count = 1, opened = 100 })
+ 	end)

@@ -1,0 +1,1 @@
+- note reviewer prose bullet triggered Level parser (erred zz-review): one-off: reviewer wrote "- **Level**: `c0560` is appropriately `risk: normal` ...; no `Level:` raise applies" in final-review-001; renamed bullet label to **Risk level** preserving meaning and verdict

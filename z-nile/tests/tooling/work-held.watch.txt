@@ -23,7 +23,6 @@ z-nile/engine/lightgit.luau
 z-nile/engine/livecall.luau
 z-nile/engine/liveemit.luau
 z-nile/engine/liveview.luau
-z-nile/engine/main.luau
 z-nile/engine/modelcmd.luau
 z-nile/engine/modelconsent.luau
 z-nile/engine/models.luau

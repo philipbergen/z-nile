@@ -34,6 +34,7 @@ export type Acc = {
 	quota: string?, -- why the CLI is out of quota, when it said so
 	errorText: string?,
 	cliText: string, -- the last text the CLI itself printed (not the model's words): a stall's wait message
+	backgroundIdle: boolean, -- agy-cli waiting on background tasks (cleared on next JSON progress event)
 	progress: number, -- incremented on each decoded non-error, non-system, non-rate_limit_event JSON progress event
 	open: { [string]: boolean }, -- the tool calls started and not finished yet
 	calls: number, -- model calls seen (agent: distinct model_call_id values, and turns that carry none)
@@ -96,6 +97,7 @@ function adapters.newAcc(): Acc
 		quota = nil,
 		errorText = nil,
 		cliText = "",
+		backgroundIdle = false,
 		progress = 0,
 		open = {},
 		calls = 0,
@@ -188,12 +190,83 @@ end
 
 -- Whether a tool call is running: the stall timer gives way to the tool ceiling while one is (c0117 review 001 F8).
 function adapters.toolRunning(acc: Acc): boolean
-	return next(acc.open) ~= nil
+	return next(acc.open) ~= nil or acc.backgroundIdle
 end
 
 local function markProgress(acc: Acc)
 	acc.cliText = ""
+	acc.backgroundIdle = false
 	acc.progress += 1
+end
+
+-- Whether a stderr line is agy-cli's background-task idle notice (d0544), not a quota wait.
+function adapters.isAgyBackgroundIdle(line: string): boolean
+	local lower = string.lower(line)
+	return string.match(lower, "^%s*root agent idle; waiting for %d+ background task%(s%) to finish%s*$")
+			~= nil
+		or string.match(lower, "^%s*root agent idle; waiting for %d+ background tasks? to finish%s*$")
+			~= nil
+end
+
+local AGY_IDLE_PREFIX = "root agent idle; waiting for "
+local AGY_IDLE_SUFFIXES = {
+	" background task(s) to finish",
+	" background tasks to finish",
+	" background task to finish",
+}
+
+-- Whether an incomplete stderr fragment could still complete to an agy-cli background-task idle line.
+function adapters.isAgyBackgroundIdlePrefix(text: string): boolean
+	local s = string.match(string.lower(text), "^%s*(.*)$") or ""
+	if s == "" then
+		return true
+	end
+	if #s <= #AGY_IDLE_PREFIX then
+		return string.sub(AGY_IDLE_PREFIX, 1, #s) == s
+	end
+	if string.sub(s, 1, #AGY_IDLE_PREFIX) ~= AGY_IDLE_PREFIX then
+		return false
+	end
+	local rest = string.sub(s, #AGY_IDLE_PREFIX + 1)
+	local digits, after = string.match(rest, "^(%d+)(.*)$")
+	if not digits or after == nil then
+		return false
+	end
+	if after == "" then
+		return true
+	end
+	for _, suf in AGY_IDLE_SUFFIXES do
+		if #after <= #suf and string.sub(suf, 1, #after) == after then
+			return true
+		end
+	end
+	return adapters.isAgyBackgroundIdle(s)
+end
+
+-- Strips agy-cli background-task idle lines from stderr text and reports whether any matched.
+function adapters.stripAgyBackgroundIdle(text: string): (string, boolean)
+	local kept: { string } = {}
+	local matched = false
+	for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+		if adapters.isAgyBackgroundIdle(line) then
+			matched = true
+		elseif line ~= "" then
+			table.insert(kept, line)
+		end
+	end
+	return table.concat(kept, "\n"), matched
+end
+
+-- Processes stderr text for waiting-phrase detection: strips agy-cli background-task idle lines and records the idle state.
+function adapters.noteStderr(acc: Acc, runtime: string, text: string): string
+	if runtime ~= "agy-cli" then
+		return text
+	end
+	local stripped, matched = adapters.stripAgyBackgroundIdle(text)
+	if matched then
+		acc.backgroundIdle = true
+	end
+	return stripped
 end
 
 local function isNotice(j: { [string]: any }): boolean

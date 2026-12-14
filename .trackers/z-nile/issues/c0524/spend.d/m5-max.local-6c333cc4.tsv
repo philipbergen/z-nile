@@ -1,0 +1,27 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-08 03:53	2 specs	0	0	test			4.873	19.990		4.873	tokens,ai
+2026-12-08 03:55	1 spec	0	0	test			1.435	1.020		1.435	tokens,ai
+2026-12-08 03:55	1 spec	0	0	test			2.239	1.370		2.239	tokens,ai
+2026-12-08 04:07	1 spec	0	0	test			1.857	1.600		1.857	tokens,ai
+2026-12-08 04:07	1 spec	0	0	test			1.650	1.200		1.650	tokens,ai
+2026-12-08 04:09	1 spec	0	0	test			142.396	0.420		142.396	tokens,ai
+2026-12-08 04:11	2 specs	0	0	test			0.615	0.440		0.615	tokens,ai
+2026-12-08 04:12	1 spec	0	0	test			1.646	1.160		1.646	tokens,ai
+2026-12-08 04:12	1 spec	0	0	test			2.469	1.560		2.469	tokens,ai
+2026-12-08 04:12	1 spec	0	0	test			2.066	1.460		2.066	tokens,ai
+2026-12-08 04:12	1 spec	0	0	test			1.648	1.250		1.648	tokens,ai
+2026-12-08 04:21	2 specs	0	0	test			4.071	2.290		4.071	tokens,ai
+2026-12-08 04:25	7 specs	0	0	test			187.815	223.360		187.815	tokens,ai
+2026-12-08 04:27	2 specs	0	0	test			2.237	1.950		2.237	tokens,ai
+2026-12-08 04:27	3 specs	0	0	test			2.485	2.930		2.485	tokens,ai
+2026-12-08 05:03	2 specs	0	0	test			1.826	1.760		1.826	tokens,ai
+2026-12-08 05:05	1 spec	0	0	test			1.825	1.370		1.825	tokens,ai
+2026-12-08 05:09	6 specs	0	0	test			2.643	4.120		2.643	tokens,ai
+2026-12-08 05:13	2 specs	0	0	test			2.033	1.700		2.033	tokens,ai
+2026-12-08 05:26	2 specs	0	0	test			1.826	1.560		1.826	tokens,ai
+2026-12-08 05:26	2 specs	0	0	test			2.032	2.160		2.032	tokens,ai
+2026-12-08 05:34	2 specs	0	0	test			0.612	0.470		0.612	tokens,ai
+2026-12-08 05:39	2 specs	0	0	test			1.860	1.610		1.860	tokens,ai
+2026-12-08 05:39	1 spec	0	0	test			2.067	1.390		2.067	tokens,ai
+2026-12-08 05:35	20 runs	0	0	other			48.583	93.480			tokens,ai
+2026-12-08 05:40	prep lines; measure in dispatch row	1666	3	prep							tokens,wall,cpu,ai

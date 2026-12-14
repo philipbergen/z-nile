@@ -132,8 +132,8 @@ return t.spec("rework counts shipped defects (f0453)", function(it)
 	)
 
 	it("a capture may edit fixes: (it is one of the capture keys), and shipped: is not", function()
-		local main = fs.readFile(`{top}/z-nile/engine/main.luau`)
-		local keys = string.match(main, "local CAPTURE_KEYS:[^=]*=%s*(%b{})") :: string
+		local land = fs.readFile(`{top}/z-nile/engine/cmd/land.luau`)
+		local keys = string.match(land, "local CAPTURE_KEYS:[^=]*=%s*(%b{})") :: string
 		t.expect(has(keys, "fixes = true")).toBe(true)
 		t.expect(has(keys, "shipped")).toBe(false)
 	end)

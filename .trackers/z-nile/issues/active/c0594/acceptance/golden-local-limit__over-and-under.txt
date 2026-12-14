@@ -1,0 +1,28 @@
+$ zn local-limit
+exit 0
+--- stdout
+--- stderr
+$ zn local-limit --max 10
+exit 1
+--- stdout
+--- stderr
+z-nile/engine/wide.luau: 12 lines start with local (limit 10)
+$ zn local-limit --dir demo/src --max 1
+exit 0
+--- stdout
+--- stderr
+$ zn local-limit --dir no-such
+exit 2
+--- stdout
+--- stderr
+local-limit: no .luau files under no-such
+$ zn local-limit --max x
+exit 2
+--- stdout
+--- stderr
+local-limit: bad --max value: x
+$ zn local-limit --bogus
+exit 2
+--- stdout
+--- stderr
+local-limit: unknown argument: --bogus
