@@ -75,8 +75,8 @@ func TestC0521RunParseAndUsage(t *testing.T) {
 	if err != nil || pDef.TimeSec != 9 || pDef.CPUSec != 9 {
 		t.Fatalf("default cpu = %+v, err=%v", pDef, err)
 	}
-	pMax, err := cmdrun.ParseArgs([]string{"--time", "3600", "--cpu", "3600", "--", "true"})
-	if err != nil || pMax.TimeSec != 3600 || pMax.CPUSec != 3600 {
+	pMax, err := cmdrun.ParseArgs([]string{"--time", "129600", "--cpu", "3600", "--", "true"})
+	if err != nil || pMax.TimeSec != 129600 || pMax.CPUSec != 3600 {
 		t.Fatalf("max limits = %+v, err=%v", pMax, err)
 	}
 
@@ -84,8 +84,8 @@ func TestC0521RunParseAndUsage(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"--time", "0", "--", "true"}, "--time must be 1..3600"},
-		{[]string{"--time", "3601", "--", "true"}, "--time must be 1..3600"},
+		{[]string{"--time", "0", "--", "true"}, "--time must be 1..129600"},
+		{[]string{"--time", "129601", "--", "true"}, "--time must be 1..129600"},
 		{[]string{"--time", "abc", "--", "true"}, "--time needs a whole number"},
 		{[]string{"--cpu", "0", "--", "true"}, "--cpu must be 1..3600"},
 		{[]string{"--cpu", "3601", "--", "true"}, "--cpu must be 1..3600"},

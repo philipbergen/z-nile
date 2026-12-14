@@ -7,7 +7,7 @@
 -- specs pin them.
 local Hiscores = require("@logic/Hiscores")
 local LobbyModule = require("@logic/Lobby")
-local Travel = require("@logic/Travel")
+local Travel = require("@arcade/Logic/Travel")
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local serde = require("@lune/serde")
@@ -405,7 +405,7 @@ local function lobbyView(withBoard: boolean): View
 	local timers: { { due: number, fn: (...any) -> (), args: { any } } } = {}
 	local env = plainEnv(
 		{ Players = { LocalPlayer = localPlayer }, ReplicatedStorage = storage },
-		{ [LOGIC .. "Lobby"] = LobbyModule, [LOGIC .. "Travel"] = Travel }
+		{ [LOGIC .. "Lobby"] = LobbyModule, ["@game/ReplicatedStorage/Arcade/Logic/Travel"] = Travel }
 	)
 	env.task = {
 		delay = function(seconds: number, fn: (...any) -> (), ...: any)

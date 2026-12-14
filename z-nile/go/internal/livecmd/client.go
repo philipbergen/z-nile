@@ -23,6 +23,11 @@ func resolveDir(o *optsState) (dir string, named bool, err error) {
 	if err != nil {
 		return "", false, err
 	}
+	return resolveDirFrom(o, cwd)
+}
+
+// resolveDirFrom is resolveDir for a folder the caller names (term takes it from the CLI's payload).
+func resolveDirFrom(o *optsState, cwd string) (dir string, named bool, err error) {
 	// a relative ZN_LIVE_DIR would mean a different directory in every folder a command runs from
 	if env := os.Getenv("ZN_LIVE_DIR"); o.dir == "" && env != "" && !filepath.IsAbs(env) {
 		return "", false, fmt.Errorf("ZN_LIVE_DIR=%q is not absolute: name the state directory by its full path", env)
@@ -275,6 +280,8 @@ func checkUsage(r live.Request) string {
 		return need(r.Worker != "" && r.Unit != "" && r.Activity != "", "claim needs --worker, --unit and --activity")
 	case "emit":
 		return need(r.Kind != "", "emit needs a kind: znlive emit <kind> [flags]")
+	case "progress", "session":
+		return need(r.Session != "", r.Op+" needs --session")
 	case "app":
 		return need(r.Port >= 0 && r.Port <= 65535, "app needs --port between 0 and 65535")
 	}

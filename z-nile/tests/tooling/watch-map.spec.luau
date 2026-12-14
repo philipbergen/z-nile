@@ -32,6 +32,78 @@ local function zn(f: trackerfix.Fixture, args: { string }, env: { [string]: stri
 	return (string.gsub(r.stdout, "%s+$", ""))
 end
 
+-- the documents on origin/main whose own frontmatter is a suite-red defect, as `origin/main:<path>`
+local function suiteRedOnMain(f: trackerfix.Fixture): { string }
+	fixture.git(f.main, { "fetch", "-q", "origin", "main" })
+	local r = process.exec(
+		"git",
+		{ "grep", "-l", "-F", "slug: suite-red", "origin/main", "--", "*.md" },
+		{ cwd = f.main }
+	)
+	local out: { string } = {}
+	for name in string.gmatch(r.stdout, "[^\n]+") do
+		local front = string.match(fixture.git(f.main, { "show", name }), "^%-%-%-\n(.-)\n%-%-%-") or ""
+		if
+			has("\n" .. front .. "\n", "\ntype: defect\n")
+			and has("\n" .. front .. "\n", "\nslug: suite-red\n")
+		then
+			table.insert(out, name)
+		end
+	end
+	return out
+end
+
+-- a world whose suite fails on miss.spec.luau, the last pass recorded before Plant.luau landed
+local function redWorld(name: string, files: { [string]: string }): trackerfix.Fixture
+	files[".trackers/next"] = NEXT
+	files["pickman/src/Other.luau"] = "return {}\n"
+	files["pickman/tests/unit/miss.spec.luau"] = SPEC
+	local f = trackerfix.new(name, files)
+	write(
+		f.main,
+		"z-nile/check.sh",
+		'#!/usr/bin/env bash\necho "FAIL pickman/tests/unit/miss.spec.luau :: holds"\nexit 1\n'
+	)
+	process.exec("chmod", { "+x", `{f.main}/z-nile/check.sh` })
+	fixture.git(f.main, { "add", "-A" })
+	fixture.git(f.main, { "commit", "-qm", "stub the suite" })
+	write(f.main, ".trackers/watch-passed", fixture.git(f.main, { "rev-parse", "HEAD" }) .. "\n")
+	fixture.git(f.main, { "add", "-A" })
+	fixture.git(f.main, { "commit", "-qm", "the suite passed here" })
+	write(f.main, "pickman/src/Plant.luau", "return {}\n")
+	fixture.git(f.main, { "add", "-A" })
+	fixture.git(f.main, { "commit", "-qm", "land a source" })
+	fixture.git(f.main, { "push", "-q", "origin", "HEAD:main" })
+	return f
+end
+
+-- c0581 (final-review-001 F2): a stub suite that, the first time it runs, lands another capture on main from the
+-- fixture's second clone (its counter moves to 50), so the net's first push is rejected and the rebase onto the new main
+-- conflicts on .trackers/next
+local function movingMainSuite(f: trackerfix.Fixture)
+	write(
+		f.main,
+		"z-nile/check.sh",
+		"#!/usr/bin/env bash\nO='"
+			.. f.other
+			.. "'\nM='"
+			.. f.base
+			.. "/moved'\n"
+			.. 'if [ ! -e "$M" ]; then\n'
+			.. '  : > "$M"\n'
+			.. '  ( cd "$O" && git pull -q --rebase origin main \\\n'
+			.. "    && printf 'issue 50 fixture\\nraft 1 fixture\\n' > .trackers/next \\\n"
+			.. "    && git -c user.name=c0581 -c user.email=c0581@example.invalid commit -qam 'another capture' \\\n"
+			.. "    && git push -q origin HEAD:main ) || exit 3\n"
+			.. "fi\n"
+			.. 'echo "FAIL pickman/tests/unit/miss.spec.luau :: holds"\nexit 1\n'
+	)
+	process.exec("chmod", { "+x", `{f.main}/z-nile/check.sh` })
+	fixture.git(f.main, { "add", "-A" })
+	fixture.git(f.main, { "commit", "-qm", "a suite that moves main" })
+	fixture.git(f.main, { "push", "-q", "origin", "HEAD:main" })
+end
+
 return t.spec("the watch map is captured, rewritten and repaired", function(it)
 	it("done writes a watch.txt of exactly the source files that issue changed", function()
 		local f = trackerfix.new("watchmap-done", { [".trackers/next"] = NEXT })
@@ -112,7 +184,8 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 		t.expect(has(names, "New.luau")).toBe(true)
 	end)
 
-	it("watch-net extends the watch file onto main, and a second run finds nothing to do", function()
+	-- c0581 R19 (E11): the second run's map covers what landed, so its red is the change's, not the map's: one suite-red
+	it("watch-net extends the watch file onto main, and a second run files one suite-red defect", function()
 		local f = trackerfix.new("watchmap-net", {
 			[".trackers/next"] = NEXT,
 			["pickman/src/Other.luau"] = "return {}\n",
@@ -147,8 +220,163 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 			fixture.git(f.main, { "grep", "-l", "pickman/tests/unit/miss.spec.luau", "origin/main" })
 		t.expect(has(listed, ".md")).toBe(true)
 		local second = zn(f, { "watch-net" })
-		t.expect(has(second, "nothing to do")).toBe(true)
+		t.expect(has(second, "watch-net: the suite failed; pushed defect suite-red")).toBe(true)
+		t.expect(#suiteRedOnMain(f)).toBe(1)
 	end)
+
+	it(
+		"an open ticket that is not a defect, whose own frontmatter slug is the red slug, does not stop the suite-red defect",
+		function()
+			local f = redWorld("watchmap-red-chore", {
+				["pickman/tests/unit/miss.watch.txt"] = "pickman/src/Other.luau\npickman/src/Plant.luau\n",
+				[".trackers/z-nile/issues/c0900/c0900.md"] = "---\nid: c0900\ntype: chore\ntitle: Same slug\n"
+					.. "slug: suite-red\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-12-10\n"
+					.. "status: backlog\n---\n\n# c0900\n",
+			})
+			local out = zn(f, { "watch-net" })
+			t.assert(has(out, "pushed defect suite-red"), out)
+			t.expect(#suiteRedOnMain(f)).toBe(1)
+		end
+	)
+
+	it(
+		"an open defect of another slug that quotes the red slug line does not stop the suite-red defect",
+		function()
+			local f = redWorld("watchmap-red-quote", {
+				["pickman/tests/unit/miss.watch.txt"] = "pickman/src/Other.luau\npickman/src/Plant.luau\n",
+				[".trackers/z-nile/issues/d0901/d0901.md"] = "---\nid: d0901\ntype: defect\ntitle: Quotes the line\n"
+					.. "slug: quotes-the-line\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\ncreated: 2026-12-10\n"
+					.. "status: backlog\n---\n\n# d0901\n\nThe net's defect has this line:\n\nslug: suite-red\n",
+			})
+			local out = zn(f, { "watch-net" })
+			t.assert(has(out, "pushed defect suite-red"), out)
+			t.expect(#suiteRedOnMain(f)).toBe(1)
+		end
+	)
+
+	it(
+		"a red spec whose watch file is extended while a watch-miss defect of its slug sits in done/ gets suite-red in the same commit",
+		function()
+			local f = redWorld("watchmap-red-done", {
+				["pickman/tests/unit/miss.watch.txt"] = "pickman/src/Other.luau\n",
+				[".trackers/z-nile/issues/done/d0400/d0400.md"] = "---\nid: d0400\ntype: defect\n"
+					.. "title: Watch map missed pickman/tests/unit/miss.spec.luau\n"
+					.. "slug: watch-miss-pickman-tests-unit-miss-spec-luau\nraft: \ndepends_on: []\nemergent: false\n"
+					.. "design: draft\ncreated: 2026-12-01\nstatus: done\n---\n\n# d0400\n",
+			})
+			local out = zn(f, { "watch-net" })
+			t.assert(has(out, "pushed main"), out)
+			local docs = suiteRedOnMain(f)
+			t.expect(#docs).toBe(1)
+			local names = fixture.git(f.main, { "show", "--name-only", "--pretty=format:", "origin/main" })
+			t.assert(has(names, "pickman/tests/unit/miss.watch.txt"), names)
+			t.assert(has(names, string.match(docs[1], "^origin/main:(.*)$") :: string), names)
+		end
+	)
+
+	-- c0581 R19 (final-review-001 F5): "covered" also when no landed source reaches the spec (a landed file of
+	-- another project only); F3: the defect names the command as the net ran it
+	it("a red spec no landed source reaches gets suite-red, which names the command the net ran", function()
+		local f = redWorld("watchmap-red-unreached", {
+			["pickman/tests/unit/miss.watch.txt"] = "pickman/src/Other.luau\n",
+		})
+		fixture.git(f.main, { "pull", "-q", "--rebase", "origin", "main" })
+		write(f.main, "z-nile/lib/Elsewhere.luau", "return {}\n")
+		fixture.git(f.main, { "add", "-A" })
+		fixture.git(f.main, { "commit", "-qm", "land a tooling source only" })
+		-- the last pass moves past Plant.luau, so only the tooling source has landed since
+		write(f.main, ".trackers/watch-passed", fixture.git(f.main, { "rev-parse", "HEAD~1" }) .. "\n")
+		fixture.git(f.main, { "add", "-A" })
+		fixture.git(f.main, { "commit", "-qm", "the suite passed before the tooling source" })
+		fixture.git(f.main, { "push", "-q", "origin", "HEAD:main" })
+		local out = zn(f, { "watch-net" })
+		t.assert(has(out, "watch-net: the suite failed; pushed defect suite-red"), out)
+		t.assert(not has(out, "now watches"), out)
+		local docs = suiteRedOnMain(f)
+		t.expect(#docs).toBe(1)
+		local doc = fixture.git(f.main, { "show", docs[1] })
+		t.assert(has(doc, "AC1: ZN_LUAU_SPECS=run z-nile/check.sh --full passes."), doc)
+		t.assert(has(doc, "`ZN_LUAU_SPECS=run z-nile/check.sh --full`."), doc)
+		t.assert(
+			has(
+				doc,
+				"The net ran it with ZN_LUAU_SPECS=run: without it the gate reports z-nile's unchanged suite specs SKIP while they are suspended"
+			),
+			doc
+		)
+		local id = string.match(docs[1], "/(d%d%d%d%d)/") :: string
+		local check = fixture.git(f.main, { "show", (string.gsub(docs[1], "[^/]+%.md$", "check.sh")) })
+		t.assert(
+			has(check, 'check "AC1: ZN_LUAU_SPECS=run z-nile/check.sh --full passes" true'),
+			`{id}\n{check}`
+		)
+	end)
+
+	-- c0581 (final-review-001 F2): a push that did not land leaves the first pass's commit as HEAD; the second pass
+	-- starts from the newest main, so it neither finds its own unpushed defect nor judges its own extension
+	it(
+		"a covered red whose push loses to another landing ends with one suite-red on main, from the moved counter",
+		function()
+			local f = redWorld("watchmap-red-moved", {
+				["pickman/tests/unit/miss.watch.txt"] = "pickman/src/Other.luau\npickman/src/Plant.luau\n",
+			})
+			movingMainSuite(f)
+			local out = zn(f, { "watch-net" })
+			t.assert(has(out, "watch-net: the suite failed; pushed defect suite-red"), out)
+			t.assert(not has(out, "already open"), out)
+			local docs = suiteRedOnMain(f)
+			t.expect(#docs).toBe(1)
+			t.assert(string.find(docs[1], "/d0050/", 1, true) ~= nil, docs[1])
+		end
+	)
+
+	it(
+		"a pure watch miss whose push loses to another landing ends extended on main, with no suite-red",
+		function()
+			local f = redWorld("watchmap-miss-moved", {
+				["pickman/tests/unit/miss.watch.txt"] = "pickman/src/Other.luau\n",
+			})
+			movingMainSuite(f)
+			local out = zn(f, { "watch-net" })
+			t.assert(has(out, "watch-net: pushed main"), out)
+			fixture.git(f.main, { "fetch", "-q", "origin", "main" })
+			local onMain = fixture.git(f.main, { "show", "origin/main:pickman/tests/unit/miss.watch.txt" })
+			t.assert(has(onMain, "pickman/src/Plant.luau"), onMain)
+			local listed = fixture.git(f.main, {
+				"grep",
+				"-l",
+				"slug: watch-miss-pickman-tests-unit-miss-spec-luau",
+				"origin/main",
+				"--",
+				"*.md",
+			})
+			t.assert(has(listed, "/d0050/"), listed)
+			t.expect(#suiteRedOnMain(f)).toBe(0)
+		end
+	)
+
+	it(
+		"a red whose push is rejected and whose fetch then fails stops the net without a second pass",
+		function()
+			local f = redWorld("watchmap-red-nofetch", {
+				["pickman/tests/unit/miss.watch.txt"] = "pickman/src/Other.luau\npickman/src/Plant.luau\n",
+			})
+			movingMainSuite(f)
+			-- after the suite moves main, the fixture's pushes still reach origin and its fetches cannot
+			local suite = fs.readFile(`{f.main}/z-nile/check.sh`)
+			local cut = 'git config remote.origin.pushurl "$(git config remote.origin.url)"\n'
+				.. 'git config remote.origin.url "$O/no-such-origin.git"\n'
+			write(f.main, "z-nile/check.sh", (string.gsub(suite, "\nfi\n", "\nfi\n" .. cut, 1)))
+			fixture.git(f.main, { "add", "-A" })
+			fixture.git(f.main, { "commit", "-qm", "the suite also cuts fetches" })
+			fixture.git(f.main, { "push", "-q", "origin", "HEAD:main" })
+			local r = trackerfix.tr(f, f.main, { "watch-net" })
+			local shown = `code {r.code}\n{r.stdout}\n{r.stderr}`
+			t.assert(not r.ok, shown)
+			t.assert(has(r.stderr, "watch-net: could not fetch main after the push was rejected"), shown)
+			t.assert(not has(r.stderr, "push rejected twice"), shown)
+		end
+	)
 
 	it("a green fast suite runs the slow tier, and a slow failure opens one defect", function()
 		local f = trackerfix.new("watchmap-slow", { [".trackers/next"] = NEXT })
@@ -177,6 +405,10 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 			{ cwd = f.main }
 		)
 		t.expect(listed.ok).toBe(true)
+		local slowDoc = fixture.git(f.main, { "show", string.match(listed.stdout, "^[^\n]+") :: string })
+		t.assert(has(slowDoc, "AC1: ZN_LUAU_SPECS=run z-nile/check.sh --slow passes."), slowDoc)
+		t.assert(has(slowDoc, "`ZN_LUAU_SPECS=run z-nile/check.sh --slow`."), slowDoc)
+		t.assert(has(slowDoc, "The net ran it with ZN_LUAU_SPECS=run"), slowDoc)
 		fixture.git(f.main, { "pull", "-q", "--rebase", "origin", "main" })
 		write(f.main, "pickman/src/Second.luau", "return {}\n")
 		fixture.git(f.main, { "add", "-A" })
@@ -196,6 +428,39 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 		end
 		t.expect(n).toBe(1)
 	end)
+
+	-- c0581 R14: the runner's children inherit ZN_LUAU_SPECS=run (R12), so a net started inside a spec run has it already;
+	-- this case starts the net with it empty, so only the net's own override can make it run
+	it(
+		"watch-net's full and slow runs start with ZN_LUAU_SPECS=run when the net is started without it",
+		function()
+			local f = trackerfix.new("watchmap-net-env", { [".trackers/next"] = NEXT })
+			local hold = `{f.base}/env-hold`
+			fs.writeDir(hold)
+			write(
+				f.main,
+				"z-nile/check.sh",
+				"#!/usr/bin/env bash\nH='"
+					.. hold
+					.. '\'\nm=${1#--}\nprintf \'%s\\n\' "ZN_LUAU_SPECS=${ZN_LUAU_SPECS-unset}" > "$H/env-$m"\nexit 0\n'
+			)
+			process.exec("chmod", { "+x", `{f.main}/z-nile/check.sh` })
+			fixture.git(f.main, { "add", "-A" })
+			fixture.git(f.main, { "commit", "-qm", "stub the suite" })
+			local marked = fixture.git(f.main, { "rev-parse", "HEAD" })
+			write(f.main, ".trackers/watch-passed", marked .. "\n")
+			fixture.git(f.main, { "add", "-A" })
+			fixture.git(f.main, { "commit", "-qm", "the suite passed here" })
+			write(f.main, "pickman/src/More.luau", "return {}\n")
+			fixture.git(f.main, { "add", "-A" })
+			fixture.git(f.main, { "commit", "-qm", "a source since the last pass" })
+			fixture.git(f.main, { "push", "-q", "origin", "HEAD:main" })
+			local ran = zn(f, { "watch-net" }, { ZN_LUAU_SPECS = "" })
+			t.assert(has(ran, "slow tier passed"), ran)
+			t.expect(fs.readFile(`{hold}/env-full`)).toBe("ZN_LUAU_SPECS=run\n")
+			t.expect(fs.readFile(`{hold}/env-slow`)).toBe("ZN_LUAU_SPECS=run\n")
+		end
+	)
 
 	it("a green slow tier records no defect", function()
 		local f = trackerfix.new("watchmap-slow-green", { [".trackers/next"] = NEXT })

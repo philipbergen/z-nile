@@ -1,0 +1,374 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 770b57ed5..d1799b943 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -6,9 +6,9 @@ A first-person Pac-Man clone for Roblox, built with Rojo, strict Luau, and Lune
+ 
+ **Subagents:** don't use `fork` subagents. In an interactive session, an activity (a design, a review, a layer) runs on the model `./zn model <activity> --for <id>` prints, never on whatever model this session is: on exit 0 start one plain subagent (general-purpose) for that activity, in Claude Code with its `subagent=` word as `model`, its `effort=` value and a full brief, and don't do the activity yourself (a CLI with no subagent mechanism runs it in the session, and only when the line's model is the session's own; `./zn model` is then a check; a line with `subagent=-` cannot be started as a subagent, so treat it as exit 1). The answer to a review (`design-answer`, `final-answer`), `trace` and `fix` use the writer's model, and a raft's design is the activity `raft`: ask `./zn model` for each by that name. Any other subagent uses `./zn model light`. A dispatched run is already on its model and starts subagents only as its skill says. A CLI whose table holds several models (agy) runs one per session, and z-nile reads which one from the session's own transcript (the `transcript.jsonl` that `ANTIGRAVITY_CONVERSATION_ID` names): nobody declares it. When an interactive agy session's line ends `run=dispatch`, the activity runs on another of agy's models: hand it to `./zn dispatch <step> <id> --cli agy` (the line the command printed on stderr, after doing what it names first, the commit of the worktree's draft and the claim to give back, when it names them), run it in the background, follow it with `./zn dispatch status <id>` and report how it ended; a step that stops at `questions.md`, or a dispatch refused for want of the agent's credential, goes to the person as it stands. `./zn status <id> preparing`, `status <id> prepared`, `commit` and `finish` refuse an agy session whose transcript's model is not the one the activity they record needs, and print the dispatch line to run instead. That guard is a check of the environment, not a lock: it does not cover `ZN_WORKER`, `ZN_WORKER_PID`, `ZN_CLI`, `ZN_DISPATCH` or the CLIs' session variables, which are the person's and the dispatcher's to set, never an agent's. On exit 1 don't do the activity: print the "waiting for a worker with ..." line the command gave, stop, and tell the person that a worker whose CLI has that model must take it; on exit 2 stop and show the error.
+ 
+-**Processes:** Run every probe, experiment, loop and background command you start yourself (anything that is not the gate, a check, a `./zn` command or the spec runner) through `./zn run --time <seconds> -- <command>`: it stops at its limit, when it ends and when you do. A PreToolUse hook refuses a bare `lune run` of a probe, a loop that never ends and a background job nothing bounds, and `./zn reap` stops what still leaks. A `/clear` ends the background commands of the conversation it clears (the SessionEnd hook stops its tool shells). A subagent stays open while its background commands run, and a command it started stops at its own `./zn run` limit (at most an hour) or at the session's end; the session-end reaper catches anything left. The zz-test skill's "Bounded commands" has the rest.
++**Processes:** Run every probe, experiment, loop and background command you start yourself (anything that is not the gate, a check, a `./zn` command or the spec runner) through `./zn run --time <seconds> -- <command>`: it stops at its limit, when it ends and when you do. A PreToolUse hook refuses a bare `lune run` of a probe, a loop that never ends and a background job nothing bounds, and `./zn reap` stops what still leaks. A `/clear` ends the background commands of the conversation it clears (the SessionEnd hook stops its tool shells). A subagent stays open while its background commands run, and a command it started stops at its own `./zn run` limit (at most 36 hours) or at the session's end; the session-end reaper catches anything left. The zz-test skill's "Bounded commands" has the rest.
+ 
+-**Approval monitor on wait:** Whenever an interactive agent session stops waiting for a human to run `./zn approve <id>` (never under `ZN_DISPATCH=1`, and never running `./zn approve` without `--check`), immediately launch a background `./zn run --time 1800` poll loop (or host-CLI `schedule` or `Monitor` equivalent) before ending your turn so the host CLI's task-completion notification wakes the session to resume once approved. Poll every 20 seconds with `git fetch -q origin` (plus `./zn sync` only on `main` when `origin/main` advances past `HEAD`) and `./zn approve <id> --check` for every pending issue, exiting 0 once all pass (and leaving the turn ended without foreground polling); see `z-nile/skills/zz-rules/SKILL.md` (`## Approval monitor on wait`) for the exact command and worktree placement.
++**Approval monitor on wait:** Whenever an interactive agent session stops waiting for a human to run `./zn approve <id>` (never under `ZN_DISPATCH=1`, and never running `./zn approve` without `--check`), immediately launch a background `./zn run --time 7200` poll loop (in Claude Code `Bash` with `run_in_background: true` and `timeout: 7200000`; or host-CLI `schedule` or `Monitor` equivalent) before ending your turn so the host CLI's task-completion notification wakes the session to resume once approved. Each launch is an arm of at most 7200 seconds: on exit 124 re-arm it with the first arm's deadline, until 36 hours (129600 seconds) from the first arm have passed (exit 3). Poll every 20 seconds with `git fetch -q origin` (plus `./zn sync` only on `main` when `origin/main` advances past `HEAD`) and `./zn approve <id> --check` for every pending issue, exiting 0 once all pass (and leaving the turn ended without foreground polling); see `z-nile/skills/zz-rules/SKILL.md` (`## Approval monitor on wait`) for the exact command and worktree placement.
+ 
+ **No check may ever change the real repository.** Specs, `check.sh` files and the scripts they run change only throwaway fixtures under `.cache/`. The runner enforces it. On macOS it runs specs in a jail that denies every write to the repository outside `.cache`; a run that can't be jailed (inside another sandbox) refuses to start unless that sandbox already protects the repository. Everywhere it fences git into `.cache`, refuses ref updates and pushes into the real repository, runs one suite per checkout and project home at a time, and fails any run during which the remotes, config, branch or history changed. What it can't see (unjailed runs on Linux, `check.sh` files' own commands, work handed to processes outside the jail), review must catch (zz-test skill, "Specs never touch the real repository"). If its tripwire fires, stop and report: never repair the shared git configuration yourself.
+ 
+diff --git a/z-nile/engine/boundcmd.luau b/z-nile/engine/boundcmd.luau
+index 997e0f285..6d47efbf9 100644
+--- a/z-nile/engine/boundcmd.luau
++++ b/z-nile/engine/boundcmd.luau
+@@ -664,7 +664,7 @@ function checkCommand(words: { string }, depth: number, raw: string?): Verdict
+ 			"loop",
+ 			loop,
+ 			line,
+-			`a \`{loop}\` loop has no end of its own, and a foreground call past its timeout moves to the background and runs on. Run it as \`{CTX.zn} run --time <seconds> -- bash <script>\` (up to 3600; put the loop in a script file when it has quotes in it), or use the Monitor tool, which stops it at its timeout.`
++			`a \`{loop}\` loop has no end of its own, and a foreground call past its timeout moves to the background and runs on. Run it as \`{CTX.zn} run --time <seconds> -- bash <script>\` (up to 129600; put the loop in a script file when it has quotes in it), or use the Monitor tool, which stops it at its timeout.`
+ 		)
+ 	end
+ 	if program == nil then
+@@ -701,7 +701,7 @@ function checkCommand(words: { string }, depth: number, raw: string?): Verdict
+ 			"follow",
+ 			name,
+ 			line,
+-			`\`{name}\` here follows or watches for ever, and a foreground call past its timeout moves to the background and runs on. Run it as \`{CTX.zn} run --time <seconds> -- {line}\` (up to 3600), or use the Monitor tool.`
++			`\`{name}\` here follows or watches for ever, and a foreground call past its timeout moves to the background and runs on. Run it as \`{CTX.zn} run --time <seconds> -- {line}\` (up to 129600), or use the Monitor tool.`
+ 		)
+ 	elseif detaches(name, args) then
+ 		return refuse(
+@@ -1020,7 +1020,7 @@ function boundcmd.check(command: string, ctx: Context?): Verdict
+ 			"loop",
+ 			"for",
+ 			string.sub(command, 1, 100),
+-			`a \`for ((;;))\` loop has no end of its own. Run it as \`{CTX.zn} run --time <seconds> -- bash <script>\` (up to 3600), or use the Monitor tool.`
++			`a \`for ((;;))\` loop has no end of its own. Run it as \`{CTX.zn} run --time <seconds> -- bash <script>\` (up to 129600), or use the Monitor tool.`
+ 		)
+ 	end
+ 	local v = checkText(text, 0)
+@@ -1099,7 +1099,7 @@ function boundcmd.check(command: string, ctx: Context?): Verdict
+ 					string.sub(command, 1, 100),
+ 					`a background call has no one waiting for it, and nothing stops it when you end, and every command in it must be bounded{if loose
+ 						then ` (\`{loose}\` is not)`
+-						else ""}. Start it as \`{CTX.zn} run --time <seconds> -- <command>\` (up to 3600), or run only the gate, \`{CTX.zn}\` commands and check.sh files.`
++						else ""}. Start it as \`{CTX.zn} run --time <seconds> -- <command>\` (up to 129600), or run only the gate, \`{CTX.zn}\` commands and check.sh files.`
+ 				)
+ 			end
+ 		end
+@@ -1117,7 +1117,7 @@ function boundcmd.check(command: string, ctx: Context?): Verdict
+ 					"background",
+ 					"&",
+ 					string.sub(command, 1, 100),
+-					`a job started with \`&\` has no one waiting for it when the call returns. Start it with the Bash tool's run_in_background: true, wrapped as \`{CTX.zn} run --time <seconds> -- <command>\` (up to 3600); or add a \`wait\` to the call.`
++					`a job started with \`&\` has no one waiting for it when the call returns. Start it with the Bash tool's run_in_background: true, wrapped as \`{CTX.zn} run --time <seconds> -- <command>\` (up to 129600); or add a \`wait\` to the call.`
+ 				)
+ 			end
+ 		end
+diff --git a/z-nile/go/internal/cmd/run/run.go b/z-nile/go/internal/cmd/run/run.go
+index c5e4861c1..3ed7708d3 100644
+--- a/z-nile/go/internal/cmd/run/run.go
++++ b/z-nile/go/internal/cmd/run/run.go
+@@ -22,8 +22,11 @@ import (
+ // DefaultTime is the default wall-clock limit in seconds when --time is omitted.
+ const DefaultTime = 60
+ 
+-// MaxTime is the maximum allowed --time or --cpu limit in seconds.
+-const MaxTime = 3600
++// MaxTime is the maximum allowed --time limit in seconds (36 hours).
++const MaxTime = 129600
++
++// MaxCPU is the maximum allowed --cpu limit in seconds, and the most an omitted --cpu takes from --time.
++const MaxCPU = 3600
+ 
+ // ExitUsage is the exit code returned when command-line options are invalid.
+ const ExitUsage = 2
+@@ -95,8 +98,12 @@ func ParseArgs(args []string) (ParsedArgs, error) {
+ 		raw := args[i]
+ 		i++
+ 		n, err := strconv.Atoi(raw)
+-		if err != nil || n < 1 || n > MaxTime {
+-			return ParsedArgs{}, fmt.Errorf("%s must be 1..%d seconds (got %s)", o, MaxTime, raw)
++		limit := MaxTime
++		if o == "--cpu" {
++			limit = MaxCPU
++		}
++		if err != nil || n < 1 || n > limit {
++			return ParsedArgs{}, fmt.Errorf("%s must be 1..%d seconds (got %s)", o, limit, raw)
+ 		}
+ 		if o == "--time" {
+ 			if hasTime {
+@@ -119,7 +126,7 @@ func ParseArgs(args []string) (ParsedArgs, error) {
+ 		timeVal = DefaultTime
+ 	}
+ 	if !hasCPU {
+-		cpuVal = timeVal
++		cpuVal = min(timeVal, MaxCPU)
+ 	}
+ 	cmd := make([]string, len(args)-i)
+ 	copy(cmd, args[i:])
+diff --git a/z-nile/go/internal/cmd/run/run_test.go b/z-nile/go/internal/cmd/run/run_test.go
+index 79ddce0c2..8cae42358 100644
+--- a/z-nile/go/internal/cmd/run/run_test.go
++++ b/z-nile/go/internal/cmd/run/run_test.go
+@@ -55,8 +55,8 @@ func TestParseArgs(t *testing.T) {
+ 		{[]string{"--time"}, "--time needs a whole number of seconds"},
+ 		{[]string{"--time", "abc", "--", "true"}, "--time needs a whole number of seconds"},
+ 		{[]string{"--time", "-5", "--", "true"}, "--time needs a whole number of seconds"},
+-		{[]string{"--time", "0", "--", "true"}, "--time must be 1..3600 seconds (got 0)"},
+-		{[]string{"--time", "3601", "--", "true"}, "--time must be 1..3600 seconds (got 3601)"},
++		{[]string{"--time", "0", "--", "true"}, "--time must be 1..129600 seconds (got 0)"},
++		{[]string{"--time", "129601", "--", "true"}, "--time must be 1..129600 seconds (got 129601)"},
+ 		{[]string{"--time", "5", "--time", "6", "--", "true"}, "--time given twice"},
+ 		{[]string{"--cpu"}, "--cpu needs a whole number of seconds"},
+ 		{[]string{"--cpu", "0", "--", "true"}, "--cpu must be 1..3600 seconds (got 0)"},
+@@ -78,7 +78,7 @@ func TestFormatUsageAndEffectiveCPU(t *testing.T) {
+ 	t.Parallel()
+ 
+ 	u := cmdrun.FormatUsage("no command given")
+-	want := "bounded: no command given\nusage: ./zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..3600, default 60)\n"
++	want := "bounded: no command given\nusage: ./zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..129600, default 60)\n"
+ 	if u != want {
+ 		t.Fatalf("FormatUsage = %q, want %q", u, want)
+ 	}
+diff --git a/z-nile/go/internal/proc/bounded.go b/z-nile/go/internal/proc/bounded.go
+index c4d301aa1..a19192760 100644
+--- a/z-nile/go/internal/proc/bounded.go
++++ b/z-nile/go/internal/proc/bounded.go
+@@ -20,7 +20,7 @@ const (
+ 	ExitTimeout     = 124
+ 	ExitCPULimit    = 125
+ 	DefaultTimeout  = 60 * time.Second
+-	MaxTimeout      = 3600 * time.Second
++	MaxTimeout      = 129600 * time.Second
+ 	DefaultGrace    = 2 * time.Second
+ )
+ 
+diff --git a/z-nile/lib/bounded.pl b/z-nile/lib/bounded.pl
+index abf91b4b9..06edd58d3 100644
+--- a/z-nile/lib/bounded.pl
++++ b/z-nile/lib/bounded.pl
+@@ -1,8 +1,8 @@
+ #!/usr/bin/perl
+ # The bounded runner (c0191): `./zn run [--time S] [--cpu S] [--] <command> [args...]` runs one command so that it
+ # cannot outlive its limits, its caller or its parent. See z-nile/skills/zz-test/SKILL.md, "Bounded commands".
+-#   --time S  wall-clock limit in seconds (default 60, at most 3600)
+-#   --cpu S   CPU-time limit per process in seconds (`ulimit -t`, inherited by every child; default: --time). It only ever
++#   --time S  wall-clock limit in seconds (default 60, at most 129600: 36 hours)
++#   --cpu S   CPU-time limit per process in seconds (`ulimit -t`, inherited by every child; at most 3600; default: --time, at most 3600). It only ever
+ #             lowers the limit the caller already has: a caller under a lower one keeps it (a limit cannot be raised again)
+ # The command runs in a process group of its own. A watchdog in that group waits on a pipe only this process holds
+ # open, so if this process dies, however it died, the watchdog stops the group. On the wall-clock limit, on INT, TERM
+@@ -17,7 +17,7 @@ use Cwd qw(abs_path);
+ use File::Basename qw(dirname);
+ use POSIX ':sys_wait_h';
+ 
+-my ( $DEFAULT_TIME, $MAX_TIME, $GRACE ) = ( 60, 3600, 2 );
++my ( $DEFAULT_TIME, $MAX_TIME, $MAX_CPU, $GRACE ) = ( 60, 129600, 3600, 2 );
+ my $LIB = dirname( abs_path($0) );    # z-nile/lib: cpu.sh, the one place a CPU limit is lowered
+ $SIG{CHLD} = 'DEFAULT';               # an ignored SIGCHLD (inherited) would make every waitpid fail
+ 
+@@ -49,14 +49,14 @@ while ( @ARGV && $ARGV[0] =~ /^-/ ) {
+         $time = $v;
+     }
+     else {
+-        usage("--cpu must be 1..$MAX_TIME seconds (got $v)") unless $v >= 1 && $v <= $MAX_TIME;
++        usage("--cpu must be 1..$MAX_CPU seconds (got $v)") unless $v >= 1 && $v <= $MAX_CPU;
+         usage("--cpu given twice") if defined $cpu;
+         $cpu = $v;
+     }
+ }
+ usage("no command given") unless @ARGV;
+ $time //= $DEFAULT_TIME;
+-$cpu  //= $time;
++$cpu  //= $time < $MAX_CPU ? $time : $MAX_CPU;
+ 
+ # a limit already in force can only be lowered: the effective one is the smaller, and it is said when it is the caller's
+ chomp( my $inherited = `sh -c 'ulimit -t'` );
+diff --git a/z-nile/skills/zz-rules/SKILL.md b/z-nile/skills/zz-rules/SKILL.md
+index e573eb9be..23fa33066 100644
+--- a/z-nile/skills/zz-rules/SKILL.md
++++ b/z-nile/skills/zz-rules/SKILL.md
+@@ -233,16 +233,17 @@ Tracker state is shared the moment it changes, not when a PR merges, so parallel
+ | Tier 3 | Hard stop / Ask first | product or design ambiguities in interactive mode, scope cuts or shrinking captured outcomes, irreversible external actions, missing credentials, and edits to `.models.toml`, guards, or `main` protection. |
+ 
+ ## Approval monitor on wait
+-Whenever an interactive session stops waiting on a human to run `./zn approve <id>`, launch this bounded background poll loop before ending the turn so the host CLI wakes the session once all pending approvals pass:
++Whenever an interactive session stops waiting on a human to run `./zn approve <id>`, launch this bounded background poll loop before ending the turn so the host CLI wakes the session once all pending approvals pass. One launch is an arm of at most 7200 seconds (Claude Code's limit on a background command); the arms together wait at most 129600 seconds (36 hours) from the first:
+ 
+ ```bash
+-./zn run --time 1800 -- bash -c '[ "$#" -gt 0 ] || exit 2; while true; do git fetch -q origin 2>/dev/null || true; om=$(git rev-parse -q --verify origin/main 2>/dev/null) && [ "$(git branch --show-current)" = main ] && [ "$(git rev-parse HEAD)" != "$om" ] && ./zn sync >/dev/null 2>&1; ok=1; for id in "$@"; do ./zn approve "$id" --check >/dev/null 2>&1 || ok=0; done; [ "$ok" = 1 ] && exit 0; sleep 20; done' _ <id1> [<id2> ...]
++./zn run --time 7200 -- bash -c 'case "$1" in ""|*[!0-9]*) exit 2;; esac; u=$1; shift; [ "$#" -gt 0 ] || exit 2; echo "approval monitor: until $u"; while [ "$(date +%s)" -lt "$u" ]; do git fetch -q origin 2>/dev/null || true; om=$(git rev-parse -q --verify origin/main 2>/dev/null) && [ "$(git branch --show-current)" = main ] && [ "$(git rev-parse HEAD)" != "$om" ] && ./zn sync >/dev/null 2>&1; ok=1; for id in "$@"; do ./zn approve "$id" --check >/dev/null 2>&1 || ok=0; done; [ "$ok" = 1 ] && exit 0; sleep 20; done; exit 3' _ "$(( $(date +%s) + 129600 ))" <id1> [<id2> ...]
+ ```
+ 
+ - **Interactive only; never self-approve**: never launch under `ZN_DISPATCH=1` (headless steps exit and hand back to `./zn dispatch`), never run `./zn approve` without `--check`, and never edit `approval.md`.
+ - **Placement**: run in the prep worktree (`.worktree/prep-<slug>`) when waiting on a prep branch (`z-design` step 5.5); in the raft worktree (`cd "$(./zn worktree <R-id>)"`) when waiting on an active raft's member(s) (`z-work` / `zz-execute` Phase 5 step 6); or in the main checkout (on `main`) when waiting on a prepared issue already on `origin/main` (`z-work` step 6), where `./zn sync` runs only when `origin/main` actually advances past `HEAD` (zero `buildBoard` work on idle polls, and never mutating any non-`main` worktree branch).
+-- **Host-CLI launch and equivalents**: launch the command in the background (`run_in_background: true` in Claude Code `Bash`; `WaitMsBeforeAsync: 500` in Antigravity `run_command`), print the wait/`Stops` message, and end the turn without foreground polling. Host-CLI `Monitor` (running the inner loop bounded by its timeout) or `schedule` equivalents may be used where available.
+-- **On wakeup**: on exit `0`, re-verify state (`./zn work next` or `./zn approve <id> --check`) and resume immediately. On exit `124` (`--time 1800` expired before approval) or any non-zero exit, do not assume approval: report that the monitor timed out or failed and re-launch only if approval is still owed.
++- **Host-CLI launch and equivalents**: launch the command in the background (`run_in_background: true` with `timeout: 7200000` in Claude Code `Bash`, whose background default of 600000 ms would stop the arm after 10 minutes; `WaitMsBeforeAsync: 500` in Antigravity `run_command`), print the wait/`Stops` message, and end the turn without foreground polling. Host-CLI `Monitor` (running the inner loop bounded by its timeout) or `schedule` equivalents may be used where available.
++- **The deadline**: the first arm's first output line is `approval monitor: until <epoch>`, 129600 seconds after it started. Every later arm (a re-arm) is the same command with that `<epoch>` in place of `"$(( $(date +%s) + 129600 ))"`, so the 36 hours count from the first arm, not from each re-arm: at most 18 arms of 7200 seconds.
++- **On wakeup**: on exit `0`, re-verify state (`./zn work next` or `./zn approve <id> --check`) and resume immediately. Never assume approval from any other ending. On exit `124` (the arm's `--time 7200` ran out before approval), or when the host stopped the arm at its own limit, re-arm with the same deadline if approval is still owed. On exit `3` (the 36 hours passed before approval), report that no approval came within 36 hours, do not re-arm, and end the turn: the person resumes the session. On exit `2` (no ids, or a deadline that is not a whole number) or any other non-zero exit, report that the monitor failed and re-arm with the same deadline only if approval is still owed.
+ 
+ ## Headless (under `./zn dispatch`)
+ When `ZN_DISPATCH=1` is set you run headless and unattended, with the agent's own GitHub credential, and nobody answers a question. Decide execution mechanics (ticket ordering, `depends_on` sequencing, chore splits, and review tactics) autonomously by recording each choice in `guesses.md` via `./zn guess` without halting. Never decide what you would ask the user, and never guess a ruling. For a scope change, invariant violation, or missing credential: write the questions to `$ZN_DISPATCH_DIR/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. The dispatcher stops the chain there until the user answers and runs `./zn dispatch retry <id>`. A refutation or an unclosed high is written under `## Open to the human` in the item's document and you stop without ruling on it: the dispatcher stops the chain on that unruled list until the user rules in the document and runs `./zn dispatch retry <id>`. `./zn land`, `status`, `spend` and every other `./zn` command that publishes tracker state are allowed: the dispatcher pushes that tracker state to `main` for you. Never `git push` to `main` and never merge a pull request: the dispatcher merges at its gates, your credential can't, and `z-nile/bin/git` and `gh` refuse. Record your spend as the skill of your step says. Do not pass `--time` or `--tokens`: the dispatcher records the session's wall, CPU, tokens and model. Start every review with `./zn dispatch zz-review <id> --mode <design|raft|final>` (the Dispatch section above), and give that one command a two-hour timeout (in Claude Code, the Bash tool's `timeout` of 7200000 ms): a review takes minutes, and the dispatcher keeps it alive by its heartbeat.
+diff --git a/z-nile/skills/zz-test/SKILL.md b/z-nile/skills/zz-test/SKILL.md
+index 9d257fa56..662d35d3a 100644
+--- a/z-nile/skills/zz-test/SKILL.md
++++ b/z-nile/skills/zz-test/SKILL.md
+@@ -171,8 +171,8 @@ Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it
+ ## Bounded commands
+ Run every probe, experiment, loop and background command you start yourself (anything that is not the gate, a check, a `./zn` command or the spec runner) through `./zn run --time <seconds> -- <command>`: it stops at its limit, when it ends and when you do.
+ - A `/clear` ends the background commands of the conversation it clears (the SessionEnd hook stops its tool shells).
+-- A subagent stays open while its background commands run, and a command it started stops at its own `./zn run` limit (at most an hour) or at the session's end; the session-end reaper catches anything left.
+-- `./zn run [--time S] [--cpu S] -- <command>` (`z-nile/lib/bounded.pl`, which needs `z-nile/lib/cpu.sh` beside it; started before the engine, also callable as `perl <checkout>/z-nile/lib/bounded.pl`): process group, `--time` wall-clock limit (default 60, at most 3600), `--cpu` CPU limit by `ulimit -t` (SIGXCPU; a process that ignores the signal is stopped by the wall-clock limit only; limits only ever lower), TERM then KILL, a watchdog if the runner dies, exit 124 (wall clock), 125 (CPU), 123 (the process that started it is gone), 128+n (a signal). A finished `./zn run`, gate or spec run appends one line to that checkout's `.cache/measure.tsv` and writes no tracked path. `./zn commit`, `./zn spend`, `./zn done` and `./zn land` fold the lines for the tickets they commit into `spend.d/<writer>.tsv`. A buffer that is never folded is dropped after 14 days, or when that checkout's `.cache` is deleted.
++- A subagent stays open while its background commands run, and a command it started stops at its own `./zn run` limit (at most 36 hours) or at the session's end; the session-end reaper catches anything left.
++- `./zn run [--time S] [--cpu S] -- <command>` (`z-nile/lib/bounded.pl`, which needs `z-nile/lib/cpu.sh` beside it; started before the engine, also callable as `perl <checkout>/z-nile/lib/bounded.pl`): process group, `--time` wall-clock limit (default 60, at most 129600: 36 hours), `--cpu` CPU limit by `ulimit -t` (at most 3600; an omitted `--cpu` is `--time`, at most 3600; SIGXCPU; a process that ignores the signal is stopped by the wall-clock limit only; limits only ever lower), TERM then KILL, a watchdog if the runner dies, exit 124 (wall clock), 125 (CPU), 123 (the process that started it is gone), 128+n (a signal). A finished `./zn run`, gate or spec run appends one line to that checkout's `.cache/measure.tsv` and writes no tracked path. `./zn commit`, `./zn spend`, `./zn done` and `./zn land` fold the lines for the tickets they commit into `spend.d/<writer>.tsv`. A buffer that is never folded is dropped after 14 days, or when that checkout's `.cache` is deleted.
+ - **The hook** (`scripts/hooks/pre-bash.sh`, rules in `z-nile/engine/boundcmd.luau`, entry `z-nile/guard-bash.luau`; PreToolUse on `Bash|Monitor`, 10 s timeout, 2 s of CPU) refuses by class and names the exact `<checkout>/zn run` command: a bare `lune run` of anything but the gate's tooling (`TOOLING` in `boundcmd.luau`: a new Lune entry the gate runs joins it; each registered home's `tests/run` counts without an entry, from the registry, c0244), other interpreters, inline Python only when it loops or starts a process with no `timeout=` (a Python file is refused), the `perl alarm` recipe (it leaves the tool child behind), `while`/`until` loops, follows (`tail -f`, `watch`, `gh ... watch`), detachers (`nohup`, `setsid`, `disown`, `at`, `tmux new -d`, `screen -dm`, `launchctl submit`), a `&` job without `wait`, and a background call with anything unbounded in it. It **fails open** (any error exits 0): a seatbelt that can block all work on its own bug is worse than the leak it prevents, and the reaper is the backstop. A **Monitor** command is bounded by its own timeout, so loops and follows pass there; its interpreters and detachers do not. It reads one shell line, not scripts: a script run by name (`bash probe.sh`), `npm`/`make`, other interpreters, `yes` (it ends in a pipe) and spellings a one-line scanner cannot read pass. `Bash(./zn run:*)` is in `permissions.allow` (the user's decision), so **any command wrapped in `./zn run` runs without a permission prompt**; the wrapper's limits are the safeguard, not the prompt.
+ - **The reaper** (`./zn reap`, `z-nile/engine/reap.luau`) treats a process as a leak only on an explicit yes, in one of three ways: *marked* (a non-system program whose environment carries a `ZN_BOUNDED_DEADLINE` that passed), *orphaned* (a tool program, interpreter, tool shell or `sleep`/`tail`/`gh`/`grep`/`watch` older than 60 s whose ancestors up to launchd are all of that kind), or *session end* (`--session-end`: the ending session's own tool shells, direct children of its `claude` process that source a shell snapshot, with everything below them; MCP servers and the status line are never touched). Scope: the user's processes, working in this repository's checkout and worktrees or its Claude session folders and the runner's temp folders (the session rule goes by ancestry wherever the shell went); never the reaper or its ancestors, a detached `git maintenance` or what runs below it, or an application (macOS's framework `Python` is read as `python3`). Call sites: `--auto` at the start of the gate and `./zn sync` (quiet, does nothing in a check run, never fails), SessionEnd (`scripts/hooks/session-end.sh`, skips `resume`, logs to `${XDG_STATE_HOME:-~/.local/state}/z-nile/reaped.log`), and by hand (`--dry-run` first). Its `ps` calls run with `LC_ALL=C`. macOS only.
+ - **CPU limits only lower** (`zn_lower_cpu` in `z-nile/lib/cpu.sh`): the spec runner puts `ulimit -t` of `PICKMAN_SPEC_CPU` (default 1200 s) on every spec process, `./zn` puts `ZN_ENGINE_CPU` (default 1800 s) on the engine, the hook entry gets 2 s and the session-end hook 15 s, and `./zn run --cpu` its own; a caller already under a lower limit keeps it. A limit is SIGXCPU only: a process that ignores the signal, or a loop that spends its time in system calls, is not stopped by it, so the wall-clock limit, the watchdog and the reaper are the other lines.
+diff --git a/z-nile/tests/acceptance/c0191/bounded.spec.luau b/z-nile/tests/acceptance/c0191/bounded.spec.luau
+index 6c6f8c9cf..742596c63 100644
+--- a/z-nile/tests/acceptance/c0191/bounded.spec.luau
++++ b/z-nile/tests/acceptance/c0191/bounded.spec.luau
+@@ -274,8 +274,8 @@ return t.spec("the bounded runner", function(it)
+ 		"AC1: a limit the runner cannot honour, or no command, is refused with exit 2 naming the rule",
+ 		wrap(function()
+ 			local cases: { { args: { string }, says: string } } = {
+-				{ args = { "--time", "0", "--", "true" }, says = "--time must be 1..3600" },
+-				{ args = { "--time", "3601", "--", "true" }, says = "--time must be 1..3600" },
++				{ args = { "--time", "0", "--", "true" }, says = "--time must be 1..129600" },
++				{ args = { "--time", "129601", "--", "true" }, says = "--time must be 1..129600" },
+ 				{ args = { "--time", "x", "--", "true" }, says = "--time needs a whole number" },
+ 				{ args = { "--cpu", "0", "--", "true" }, says = "--cpu must be 1..3600" },
+ 				{ args = { "--time", "5" }, says = "no command given" },
+diff --git a/z-nile/tests/acceptance/c0191/docs.spec.luau b/z-nile/tests/acceptance/c0191/docs.spec.luau
+index 712730f01..62da4cb5f 100644
+--- a/z-nile/tests/acceptance/c0191/docs.spec.luau
++++ b/z-nile/tests/acceptance/c0191/docs.spec.luau
+@@ -49,7 +49,7 @@ return t.spec("the rule and its call sites", function(it)
+ 
+ 	it("AC6: AGENTS.md and zz-test say what a subagent's command does", function()
+ 		local sentence =
+-			"A subagent stays open while its background commands run, and a command it started stops at its own `./zn run` limit (at most an hour) or at the session's end; the session-end reaper catches anything left."
++			"A subagent stays open while its background commands run, and a command it started stops at its own `./zn run` limit (at most 36 hours) or at the session's end; the session-end reaper catches anything left."
+ 		for _, rel in { "AGENTS.md", "z-nile/skills/zz-test/SKILL.md" } do
+ 			if not has(read(rel), sentence) then
+ 				error(`{rel} does not carry the subagent sentence`, 0)
+diff --git a/z-nile/tests/acceptance/c0521/cli-parity.spec.luau b/z-nile/tests/acceptance/c0521/cli-parity.spec.luau
+index d0ad6fd9c..13b5df0aa 100644
+--- a/z-nile/tests/acceptance/c0521/cli-parity.spec.luau
++++ b/z-nile/tests/acceptance/c0521/cli-parity.spec.luau
+@@ -100,7 +100,7 @@ return t.spec("c0521 AC4 CLI parity for run, gate-queue, and reap --auto", funct
+ 			-- 4. Invalid option -> exit 2 naming rule and usage
+ 			local rBad = fixture.exec(fx, "./zn", { "run", "--time", "0", "--", "true" })
+ 			t.expect(rBad.code).toBe(2)
+-			t.expect(has(rBad.stderr, "--time must be 1..3600")).toBe(true)
++			t.expect(has(rBad.stderr, "--time must be 1..129600")).toBe(true)
+ 			t.expect(has(rBad.stderr, "usage: ./zn run")).toBe(true)
+ 
+ 			-- 5. --report writes wall=... cpu=... and unmeasured run appends 14-column measure.tsv
+diff --git a/z-nile/tests/acceptance/c0521/run-cmd.spec.luau b/z-nile/tests/acceptance/c0521/run-cmd.spec.luau
+index 6379c0f62..efafb38c0 100644
+--- a/z-nile/tests/acceptance/c0521/run-cmd.spec.luau
++++ b/z-nile/tests/acceptance/c0521/run-cmd.spec.luau
+@@ -75,8 +75,8 @@ func TestC0521RunParseAndUsage(t *testing.T) {
+ 	if err != nil || pDef.TimeSec != 9 || pDef.CPUSec != 9 {
+ 		t.Fatalf("default cpu = %+v, err=%v", pDef, err)
+ 	}
+-	pMax, err := cmdrun.ParseArgs([]string{"--time", "3600", "--cpu", "3600", "--", "true"})
+-	if err != nil || pMax.TimeSec != 3600 || pMax.CPUSec != 3600 {
++	pMax, err := cmdrun.ParseArgs([]string{"--time", "129600", "--cpu", "3600", "--", "true"})
++	if err != nil || pMax.TimeSec != 129600 || pMax.CPUSec != 3600 {
+ 		t.Fatalf("max limits = %+v, err=%v", pMax, err)
+ 	}
+ 
+@@ -84,8 +84,8 @@ func TestC0521RunParseAndUsage(t *testing.T) {
+ 		args []string
+ 		want string
+ 	}{
+-		{[]string{"--time", "0", "--", "true"}, "--time must be 1..3600"},
+-		{[]string{"--time", "3601", "--", "true"}, "--time must be 1..3600"},
++		{[]string{"--time", "0", "--", "true"}, "--time must be 1..129600"},
++		{[]string{"--time", "129601", "--", "true"}, "--time must be 1..129600"},
+ 		{[]string{"--time", "abc", "--", "true"}, "--time needs a whole number"},
+ 		{[]string{"--cpu", "0", "--", "true"}, "--cpu must be 1..3600"},
+ 		{[]string{"--cpu", "3601", "--", "true"}, "--cpu must be 1..3600"},
+diff --git a/z-nile/tests/acceptance/c0560/docs.spec.luau b/z-nile/tests/acceptance/c0560/docs.spec.luau
+index 004a742b7..c61c1362a 100644
+--- a/z-nile/tests/acceptance/c0560/docs.spec.luau
++++ b/z-nile/tests/acceptance/c0560/docs.spec.luau
+@@ -38,7 +38,7 @@ return t.spec("c0560 approval monitor documentation", function(it)
+ 				"./zn approve <id>",
+ 				"ZN_DISPATCH=1",
+ 				"--check",
+-				"./zn run --time 1800",
++				"./zn run --time 7200",
+ 				"schedule",
+ 				"Monitor",
+ 				"git fetch -q origin",
+@@ -77,7 +77,7 @@ return t.spec("c0560 approval monitor documentation", function(it)
+ 			local command = cmd :: string
+ 			for _, part in
+ 				{
+-					"./zn run --time 1800 -- bash -c '",
++					"./zn run --time 7200 -- bash -c '",
+ 					"git fetch -q origin",
+ 					"./zn sync",
+ 					"./zn approve",
+diff --git a/z-nile/tests/acceptance/c0560/poll-fixture.spec.luau b/z-nile/tests/acceptance/c0560/poll-fixture.spec.luau
+index 312f49d98..00a661fb6 100644
+--- a/z-nile/tests/acceptance/c0560/poll-fixture.spec.luau
++++ b/z-nile/tests/acceptance/c0560/poll-fixture.spec.luau
+@@ -28,6 +28,9 @@ local function extractFastPollBody(): string
+ 	return (string.gsub(body :: string, "sleep 20", "sleep 1", 1))
+ end
+ 
++-- c0585: the body takes the 36-hour deadline (epoch seconds) before the ids; an hour ahead never ends these runs
++local DEADLINE = tostring(os.time() + 3600)
++
+ local function issueDoc(id: string, slug: string): string
+ 	return table.concat({
+ 		"---",
+@@ -101,7 +104,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
+ 			local rNone = fixture.exec(
+ 				f.main,
+ 				"./zn",
+-				{ "run", "--time", "2", "--", "bash", "-c", pollBody, "_", "c0010", "c0020" }
++				{ "run", "--time", "2", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0010", "c0020" }
+ 			)
+ 			t.expect(rNone.code).toBe(124)
+ 
+@@ -115,7 +118,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
+ 			local rPartial = fixture.exec(
+ 				f.main,
+ 				"./zn",
+-				{ "run", "--time", "4", "--", "bash", "-c", pollBody, "_", "c0010", "c0020" }
++				{ "run", "--time", "4", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0010", "c0020" }
+ 			)
+ 			t.expect(rPartial.code).toBe(124)
+ 			t.expect(fs.isFile(`{f.main}/.trackers/z-nile/issues/c0010/approval.md`)).toBe(true)
+@@ -129,7 +132,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
+ 			local rAll = fixture.exec(
+ 				f.main,
+ 				"./zn",
+-				{ "run", "--time", "15", "--", "bash", "-c", pollBody, "_", "c0010", "c0020" }
++				{ "run", "--time", "15", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0010", "c0020" }
+ 			)
+ 			t.expect(rAll.code).toBe(0)
+ 
+@@ -150,7 +153,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
+ 			fixture.git(f.other, { "push", "-q", "origin", "main" })
+ 
+ 			local rWtUnapp =
+-				fixture.exec(wt, "./zn", { "run", "--time", "2", "--", "bash", "-c", pollBody, "_", "c0030" })
++				fixture.exec(wt, "./zn", { "run", "--time", "2", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0030" })
+ 			t.expect(rWtUnapp.code).toBe(124)
+ 			t.expect(fixture.git(wt, { "rev-parse", "HEAD" })).toBe(wtHeadBefore)
+ 
+@@ -163,7 +166,7 @@ return t.spec("c0560 approval monitor fixture poll", function(it)
+ 			local rWtApp = fixture.exec(
+ 				wt,
+ 				"./zn",
+-				{ "run", "--time", "15", "--", "bash", "-c", pollBody, "_", "c0030" }
++				{ "run", "--time", "15", "--", "bash", "-c", pollBody, "_", DEADLINE, "c0030" }
+ 			)
+ 			t.expect(rWtApp.code).toBe(0)
+ 			t.expect(fixture.git(wt, { "rev-parse", "HEAD" })).toBe(wtHeadApproved)

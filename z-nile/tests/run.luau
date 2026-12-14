@@ -16,6 +16,8 @@
 -- z-nile/tests/slow.tsv is a committed membership list in the same line grammar, not that hint. Each result prints
 -- as its file finishes; all runners for this user share eight machine-wide worker lanes. Exits non-zero if any
 -- case fails or a spec can't load.
+-- While origin/main's z-nile/settings.toml has `[gate] luau_specs = "suspended"` (c0581), z-nile's unchanged suite specs
+-- report SKIP and pass (tests/lib/suspend.luau); ZN_LUAU_SPECS=run (any non-empty value) runs every file it is given.
 
 local fs = require("@lune/fs")
 local livebuild = require("./lib/livebuild")
@@ -25,6 +27,7 @@ local serde = require("@lune/serde")
 local slow = require("./lib/slow")
 local speccache = require("./lib/speccache")
 local stdio = require("@lune/stdio")
+local suspend = require("./lib/suspend")
 local task = require("@lune/task")
 local vacuous = require("./lib/vacuous")
 
@@ -140,71 +143,6 @@ do
 		stdio.ewrite("--slow and --exclude-slow conflict\n")
 		process.exit(2)
 	end
-end
-
--- One measurement for a spec run the gate did not already wrap. The child sees ZN_MEASURED and runs the suite.
--- The line is appended by bounded.pl; this process does not start another one, and it writes no tracked path.
-if process.env.ZN_MEASURED ~= "1" then
-	local n = 0
-	for _, a in process.args do
-		if string.sub(a, -10) == ".spec.luau" then
-			n += 1
-		end
-	end
-	local subject = if n == 0 then "suite" elseif n == 1 then "1 spec" else `{n} specs`
-	local branch = process.exec("git", { "-C", ROOT, "rev-parse", "--abbrev-ref", "HEAD" })
-	local head = process.exec("git", { "-C", ROOT, "rev-parse", "HEAD" })
-	local name = if branch.ok then string.match(branch.stdout, "%S+") or "" else ""
-	if name == "HEAD" then
-		name = ""
-	end
-	local sha = if head.ok then string.match(head.stdout, "%S+") or "" else ""
-	-- d0426: one suite at a time on the machine: the outermost run waits for the machine-wide lock before it starts
-	-- (z-nile/lib/gatequeue.pl; check.sh holds it for a whole gate and its inner runs see ZN_MEASURED and skip this block)
-	local args: { string } = {}
-	if process.env.ZN_GATE_QUEUE == "off" then
-		stdio.ewrite("gate: ZN_GATE_QUEUE=off: not queuing behind other gates on this machine\n")
-	else
-		for _, a in { `{ROOT}/z-nile/lib/gatequeue.pl`, "--mode", subject, "--checkout", ROOT, "--" } do
-			table.insert(args, a)
-		end
-		table.insert(args, "perl")
-	end
-	for _, a in
-		{
-			`{ROOT}/z-nile/lib/bounded.pl`,
-			"--time",
-			"3600",
-			"--",
-			"env",
-			"-u",
-			"ZN_VACUOUS_PARENT",
-			"ZN_MEASURED=1",
-			"lune",
-			"run",
-			RUNNER_SCRIPT,
-			"--",
-		}
-	do
-		table.insert(args, a)
-	end
-	for _, a in process.args do
-		table.insert(args, a)
-	end
-	local ran = process.exec("perl", args, {
-		-- the suite prints as it runs: without this the wrapper swallows every result line
-		stdio = "inherit",
-		env = {
-			ZN_TOP = ROOT,
-			ZN_MEASURE_BUFFER = "1",
-			ZN_MEASURE_KIND = "test",
-			ZN_MEASURE_PHASE = "test",
-			ZN_MEASURE_SUBJECT = subject,
-			ZN_MEASURE_BRANCH = name,
-			ZN_MEASURE_HEAD = sha,
-		},
-	})
-	process.exit(ran.code)
 end
 
 -- c0165: with PICKMAN_RESULTS set, this run records every file's cases and results (the orchestrator specs.luau reads
@@ -352,6 +290,220 @@ local function validateCachePath(p: string?): string?
 	return p
 end
 
+local parsed = parseArgs()
+
+-- c0581: the z-nile Luau spec suspension. While origin/main's z-nile/settings.toml has `[gate] luau_specs = "suspended"`,
+-- the outermost runner of z-nile's home reports every selected suite spec under tests/ as SKIP (tests/lib/suspend.luau
+-- says which: not the repository-guard specs, not the specs the branch added or changed, never a .trackers/ spec). It
+-- runs before the measurement wrapper and the gate queue, and hands the files left to one child runner with
+-- ZN_LUAU_SPECS=run, as every runner this one starts gets, so the partition happens once.
+local function gitRead(args: { string }): string?
+	local full = { "-C", ROOT }
+	for _, a in args do
+		table.insert(full, a)
+	end
+	local ok, r = pcall(process.exec, "git", full)
+	return if ok and r.ok then r.stdout else nil
+end
+
+-- R7: the branch's changed suite specs, as changed.files reads them; false when any of the four commands fails
+local function readChangedSpecs(): { [string]: boolean } | false
+	local base = gitRead({ "merge-base", "HEAD", "origin/main" })
+	local mergeBase = if base then string.match(base, "%S+") else nil
+	if mergeBase == nil then
+		return false
+	end
+	local lists: { string } = {}
+	for _, args in
+		{
+			{ "diff", "--name-only", "--no-renames", mergeBase, "--", "z-nile/tests" },
+			{ "diff", "--name-only", "--no-renames", "HEAD", "--", "z-nile/tests" },
+			{ "ls-files", "--others", "--exclude-standard", "--", "z-nile/tests" },
+		}
+	do
+		local out = gitRead(args)
+		if out == nil then
+			return false
+		end
+		table.insert(lists, out)
+	end
+	return suspend.changedSpecs(lists)
+end
+
+local function partitionRun()
+	local override = process.env[suspend.ENV]
+	if
+		HOME ~= "z-nile"
+		or (override ~= nil and override ~= "")
+		or parsed.reportSeconds
+		or parsed.cacheChild
+	then
+		return
+	end
+	local switch, err = suspend.parse(gitRead({ "show", `origin/main:{suspend.SETTINGS}` }))
+	if err ~= nil then
+		stdio.ewrite(`tests/run: {err}: running every selected spec\n`)
+	end
+	if switch ~= "suspended" then
+		return
+	end
+	local changed: { [string]: boolean } | false = readChangedSpecs()
+	if changed == false then
+		stdio.ewrite("tests/run: could not read which z-nile specs changed: running every selected spec\n")
+	end
+	-- a selected path that names no file runs, so it fails to load as it does unsuspended (final-review-001 F1)
+	local missing: { [string]: boolean } = {}
+	for _, file in parsed.files do
+		if not fs.isFile(file) then
+			missing[file] = true
+		end
+	end
+	local part = suspend.partition({
+		home = HOME :: string,
+		files = parsed.files,
+		switch = switch,
+		changed = changed,
+		env = override,
+		-- R5 is decided here, by the library (final-review-001 F4): a --trace-out run is never partitioned
+		traceOut = parsed.traceOut ~= nil,
+		missing = missing,
+	})
+	if #part.skip == 0 then
+		return
+	end
+	-- R8: every skipped file is named first, so the child's summary stays the last line
+	for _, file in part.skip do
+		print(suspend.skipLine(file))
+	end
+	print(`skipped {#part.skip} of {#parsed.files} spec files`)
+	local skipRecords: { FileResult } = {}
+	for _, file in part.skip do
+		table.insert(skipRecords, suspend.skipRecord(file))
+	end
+	local resultsFile = validateCachePath(process.env.PICKMAN_RESULTS)
+	local function writeAll(list: { FileResult }, jail: string)
+		local path = resultsFile :: string
+		local parent = string.match(path, "^(.*)/[^/]+$")
+		if parent then
+			fs.writeDir(parent)
+		end
+		local tmp = `{path}.{math.random(1, 1e9)}.tmp`
+		fs.writeFile(tmp, serde.encode("json" :: "json", { jail = jail, files = list }))
+		fs.move(tmp, path, true)
+	end
+	-- R9: nothing left to run ends here, before the wrapper, the gate queue, the live build, the lock and the jail
+	if #part.run == 0 then
+		if resultsFile then
+			writeAll(skipRecords, process.env.PICKMAN_TEST_JAIL or "")
+		end
+		print("0 passed, 0 failed, 0 spec files")
+		process.exit(0)
+	end
+	-- R10: the files left go to one child runner, given by name, with every argument that is not a spec path; its
+	-- output is forwarded as it comes (stdout to stdout, stderr to stderr)
+	local args: { string } = { "run", RUNNER_SCRIPT, "--" }
+	local all = process.args
+	local valueOf = false -- the previous flag takes this argument as its value
+	for _, a in all do
+		if valueOf then
+			table.insert(args, a)
+			valueOf = false
+		elseif a == "--jobs" or a == "--stage-results" or a == "--trace-out" then
+			table.insert(args, a)
+			valueOf = true
+		elseif a ~= "--" and string.sub(a, 1, 2) == "--" then
+			table.insert(args, a)
+		end
+	end
+	for _, file in part.run do
+		table.insert(args, file)
+	end
+	local child = process.exec("lune", args, { stdio = "forward", env = { [suspend.ENV] = "run" } })
+	-- R11: the child wrote the records of what it ran; the skipped files' records join them
+	if resultsFile and fs.isFile(resultsFile) then
+		local ok, doc = pcall(function()
+			return serde.decode("json" :: "json", fs.readFile(resultsFile :: string))
+		end)
+		if ok and type(doc) == "table" and type((doc :: any).files) == "table" then
+			local list = (doc :: any).files :: { FileResult }
+			for _, rec in skipRecords do
+				table.insert(list, rec)
+			end
+			local jail = (doc :: any).jail
+			writeAll(list, if type(jail) == "string" then jail else "")
+		end
+	end
+	process.exit(child.code)
+end
+partitionRun()
+
+-- One measurement for a spec run the gate did not already wrap. The child sees ZN_MEASURED and runs the suite.
+-- The line is appended by bounded.pl; this process does not start another one, and it writes no tracked path.
+if process.env.ZN_MEASURED ~= "1" then
+	local n = 0
+	for _, a in process.args do
+		if string.sub(a, -10) == ".spec.luau" then
+			n += 1
+		end
+	end
+	local subject = if n == 0 then "suite" elseif n == 1 then "1 spec" else `{n} specs`
+	local branch = process.exec("git", { "-C", ROOT, "rev-parse", "--abbrev-ref", "HEAD" })
+	local head = process.exec("git", { "-C", ROOT, "rev-parse", "HEAD" })
+	local name = if branch.ok then string.match(branch.stdout, "%S+") or "" else ""
+	if name == "HEAD" then
+		name = ""
+	end
+	local sha = if head.ok then string.match(head.stdout, "%S+") or "" else ""
+	-- d0426: one suite at a time on the machine: the outermost run waits for the machine-wide lock before it starts
+	-- (z-nile/lib/gatequeue.pl; check.sh holds it for a whole gate and its inner runs see ZN_MEASURED and skip this block)
+	local args: { string } = {}
+	if process.env.ZN_GATE_QUEUE == "off" then
+		stdio.ewrite("gate: ZN_GATE_QUEUE=off: not queuing behind other gates on this machine\n")
+	else
+		for _, a in { `{ROOT}/z-nile/lib/gatequeue.pl`, "--mode", subject, "--checkout", ROOT, "--" } do
+			table.insert(args, a)
+		end
+		table.insert(args, "perl")
+	end
+	for _, a in
+		{
+			`{ROOT}/z-nile/lib/bounded.pl`,
+			"--time",
+			"3600",
+			"--",
+			"env",
+			"-u",
+			"ZN_VACUOUS_PARENT",
+			"ZN_MEASURED=1",
+			"lune",
+			"run",
+			RUNNER_SCRIPT,
+			"--",
+		}
+	do
+		table.insert(args, a)
+	end
+	for _, a in process.args do
+		table.insert(args, a)
+	end
+	local ran = process.exec("perl", args, {
+		-- the suite prints as it runs: without this the wrapper swallows every result line
+		stdio = "inherit",
+		env = {
+			ZN_TOP = ROOT,
+			-- c0581 R12: every runner this one starts runs what it is given; the partition happened here
+			ZN_LUAU_SPECS = "run",
+			ZN_MEASURE_BUFFER = "1",
+			ZN_MEASURE_KIND = "test",
+			ZN_MEASURE_PHASE = "test",
+			ZN_MEASURE_SUBJECT = subject,
+			ZN_MEASURE_BRANCH = name,
+			ZN_MEASURE_HEAD = sha,
+		},
+	})
+	process.exit(ran.code)
+end
+
 -- the recorded durations of this home's spec files (c0154); an unreadable record is no record (path order)
 local DURATIONS = ".cache/spec-durations.tsv"
 local function recorded(): schedule.Durations
@@ -377,8 +529,6 @@ local function readVacuousState(requireAssertions: boolean): (boolean, { [string
 	end
 	return true, parsedList, nil, false
 end
-
-local parsed = parseArgs()
 
 -- Unjailed top-level spec pass cache orchestrator (f0507): computes deterministic fingerprints and serves
 -- hits from ~/.cache/zn/spec-pass/ outside the spec jail; routes misses to a single jailed --cache-child.
@@ -631,7 +781,7 @@ local function runCacheOrchestrator()
 	end
 	local child = process.exec("lune", childArgs, {
 		stdio = "forward",
-		env = { ZN_MEASURED = "1", PICKMAN_JOBS = "" },
+		env = { ZN_MEASURED = "1", PICKMAN_JOBS = "", ZN_LUAU_SPECS = "run" },
 	})
 
 	local rawStage = speccache.readStageFile(stageFile)
@@ -823,7 +973,7 @@ if guard == nil or guard == "" or not fs.isFile(`{guard}/open`) then
 	end
 	local ok, r = pcall(function()
 		return process.exec("lune", args, {
-			env = { PATH = `{dir}:{process.env.PATH or ""}`, PICKMAN_OPEN_GUARD = dir },
+			env = { PATH = `{dir}:{process.env.PATH or ""}`, PICKMAN_OPEN_GUARD = dir, ZN_LUAU_SPECS = "run" },
 			stdio = { stdout = "forward", stderr = "forward" },
 		})
 	end)
@@ -953,6 +1103,7 @@ local function runWorker(
 		-- a fixture's ./zn land must not start the net, and a worker does not measure itself
 		PICKMAN_WATCH_NET = "off",
 		ZN_MEASURED = "1",
+		ZN_LUAU_SPECS = "run",
 	}
 	if part then
 		env.PICKMAN_RESULTS = part

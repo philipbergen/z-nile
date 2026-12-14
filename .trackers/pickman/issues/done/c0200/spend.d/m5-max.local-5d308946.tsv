@@ -1,0 +1,120 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-07 02:27	1 spec	0	0	test			1.423	1.040		1.423	tokens,ai
+2026-12-14 07:16	4 specs	0	0	test			1.426	1.220		1.426	tokens,ai
+2026-12-14 07:16	1 spec	0	0	test			1.426	0.920		1.426	tokens,ai
+2026-12-14 07:16	1 spec	0	0	test			1.229	0.920		1.229	tokens,ai
+2026-12-14 07:16	1 spec	0	0	test			1.427	0.960		1.427	tokens,ai
+2026-12-14 07:16	20 specs	0	0	test			1.633	1.700		1.633	tokens,ai
+2026-12-14 07:16	1 spec	0	0	test			1.423	1.060		1.423	tokens,ai
+2026-12-14 07:16	3 runs	0	0	other			0.615	0.010			tokens,ai
+2026-12-14 07:16	c0200: switch pickman to arcade Travel	55	228	build							tokens,wall,cpu,ai
+2026-12-14 07:17	affected	0	0	test			17.291	79.500		17.291	tokens,ai
+2026-12-14 07:17	1 spec	0	0	test			1.416	1.000		1.416	tokens,ai
+2026-12-14 07:17	1 spec	0	0	test			1.433	0.950		1.433	tokens,ai
+2026-12-14 07:17	1 spec	0	0	test			1.424	0.990		1.424	tokens,ai
+2026-12-14 07:17	20 specs	0	0	test			1.627	1.760		1.627	tokens,ai
+2026-12-14 07:17	1 spec	0	0	test			1.429	1.040		1.429	tokens,ai
+2026-12-14 07:17	static	0	0	test			2.245	19.580		2.245	tokens,ai
+2026-12-14 07:17	1 spec	0	0	test			1.426	1.030		1.426	tokens,ai
+2026-12-14 07:17	1 spec	0	0	test			1.625	1.190		1.625	tokens,ai
+2026-12-14 07:18	1 spec	0	0	test			1.431	1.060		1.431	tokens,ai
+2026-12-14 07:18	1 spec	0	0	test			3.056	2.530		3.056	tokens,ai
+2026-12-14 07:18	1 spec	0	0	test			12.179	1.910		12.179	tokens,ai
+2026-12-14 07:18	270 specs	0	0	test			6.547	37.820		6.547	tokens,ai
+2026-12-14 07:18	1 spec	0	0	test			1.652	1.170		1.652	tokens,ai
+2026-12-14 07:18	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 07:18	affected	0	0	test			9.893	30.010		9.893	tokens,ai
+2026-12-14 07:18	1 spec	0	0	test			1.436	0.990		1.436	tokens,ai
+2026-12-14 07:18	1 spec	0	0	test			1.450	0.980		1.450	tokens,ai
+2026-12-14 07:18	1 spec	0	0	test			1.445	1.000		1.445	tokens,ai
+2026-12-14 07:18	20 specs	0	0	test			1.652	1.230		1.652	tokens,ai
+2026-12-14 07:19	1 spec	0	0	test			0.413	0.430		0.413	tokens,ai
+2026-12-14 07:19	1 spec	0	0	test			1.434	1.080		1.434	tokens,ai
+2026-12-14 07:19	1 spec	0	0	test			1.656	1.160		1.656	tokens,ai
+2026-12-14 07:19	1 spec	0	0	test			0.416	0.440		0.416	tokens,ai
+2026-12-14 07:19	1 spec	0	0	test			0.420	0.410		0.420	tokens,ai
+2026-12-14 07:19	R0259: addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-14 07:19	R0259: trace skeleton	0	0	deliver							tokens,wall,cpu,ai
+2026-12-14 07:20	1 spec	0	0	test			1.432	0.970		1.432	tokens,ai
+2026-12-14 07:20	1 spec	0	0	test			1.432	0.950		1.432	tokens,ai
+2026-12-14 07:20	1 spec	0	0	test			1.441	0.990		1.441	tokens,ai
+2026-12-14 07:20	20 specs	0	0	test			1.659	1.770		1.659	tokens,ai
+2026-12-14 07:20	1 spec	0	0	test			1.646	1.080		1.646	tokens,ai
+2026-12-14 07:20	affected	0	0	test			10.306	29.550		10.306	tokens,ai
+2026-12-14 07:22	affected	0	0	test			6.447	24.890		6.447	tokens,ai
+2026-12-14 07:23	1 spec	0	0	test			1.448	1.060		1.448	tokens,ai
+2026-12-14 07:23	4 runs	0	0	other			35.399	17.200			tokens,ai
+2026-12-14 07:25	R0259: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-14 07:25	1 spec	0	0	test			1.629	1.070		1.629	tokens,ai
+2026-12-14 07:25	1 spec	0	0	test			1.436	0.960		1.436	tokens,ai
+2026-12-14 07:25	2 specs	0	0	test			1.648	1.240		1.648	tokens,ai
+2026-12-14 07:26	suite	0	0	test			7.804	46.070		7.804	tokens,ai
+2026-12-14 07:40	2 specs	0	0	test			1.651	1.250		1.651	tokens,ai
+2026-12-14 07:40	suite	0	0	test			8.016	46.880		8.016	tokens,ai
+2026-12-14 07:41	R0259: final-review-001 (declared)	55	7	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-14 07:42	3 specs	0	0	test			1.435	1.630		1.435	tokens,ai
+2026-12-14 07:42	affected	0	0	test			9.888	109.760		9.888	tokens,ai
+2026-12-14 07:42	R0259: answer final-review-001 F1 and F2	8	9	code-review							tokens,wall,cpu,ai
+2026-12-14 07:42	1 spec	0	0	test			1.232	1.010		1.232	tokens,ai
+2026-12-14 07:42	R0259: restore the final-review-001 F2 fakeengine fix (6c49274f0 swept in a probe's temporary revert)	9	6	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-14 07:43	1 spec	0	0	test			1.424	1.100		1.424	tokens,ai
+2026-12-14 07:43	1 spec	0	0	test			1.431	1.030		1.431	tokens,ai
+2026-12-14 07:43	1 spec	0	0	test			1.648	1.240		1.648	tokens,ai
+2026-12-14 07:43	20 specs	0	0	test			1.842	1.850		1.842	tokens,ai
+2026-12-14 07:44	1 spec	0	0	test			4.300	1.470		4.300	tokens,ai
+2026-12-14 07:44	static	0	0	test			38.574	112.350		38.574	tokens,ai
+2026-12-14 07:45	1 spec	0	0	test			2.238	1.650		2.238	tokens,ai
+2026-12-14 07:50	suite	0	0	test			7.906	49.330		7.906	tokens,ai
+2026-12-14 07:50	1 spec	0	0	test			1.428	1.110		1.428	tokens,ai
+2026-12-14 07:50	1 spec	0	0	test			1.424	1.030		1.424	tokens,ai
+2026-12-14 07:50	1 spec	0	0	test			1.222	1.070		1.222	tokens,ai
+2026-12-14 07:51	20 specs	0	0	test			1.623	3.420		1.623	tokens,ai
+2026-12-14 07:51	1 spec	0	0	test			1.423	1.190		1.423	tokens,ai
+2026-12-14 07:51	6 runs	0	0	other			508.495	409.100			tokens,ai
+2026-12-14 07:51	R0259: final-refute-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-14 08:12	1 spec	0	0	test			1.849	1.420		1.849	tokens,ai
+2026-12-14 08:13	1 spec	0	0	test			1.432	1.040		1.432	tokens,ai
+2026-12-14 08:20	1 spec	0	0	test			1.647	1.330		1.647	tokens,ai
+2026-12-14 08:20	20 specs	0	0	test			1.877	1.910		1.877	tokens,ai
+2026-12-14 08:21	1 spec	0	0	test			1.669	1.180		1.669	tokens,ai
+2026-12-14 08:21	static	0	0	test			9.108	103.960		9.108	tokens,ai
+2026-12-14 08:24	1 spec	0	0	test			1.863	1.270		1.863	tokens,ai
+2026-12-14 08:25	1 spec	0	0	test			2.052	1.500		2.052	tokens,ai
+2026-12-14 08:25	1 spec	0	0	test			1.654	1.300		1.654	tokens,ai
+2026-12-14 08:25	1 spec	0	0	test			3.486	2.860		3.486	tokens,ai
+2026-12-14 08:26	1 spec	0	0	test			12.374	2.090		12.374	tokens,ai
+2026-12-14 08:26	272 specs	0	0	test			6.550	36.640		6.550	tokens,ai
+2026-12-14 08:26	1 spec	0	0	test			1.863	1.400		1.863	tokens,ai
+2026-12-14 08:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 08:26	1 spec	0	0	test			1.443	1.040		1.443	tokens,ai
+2026-12-14 08:28	1 spec	0	0	test			2.053	1.380		2.053	tokens,ai
+2026-12-14 08:29	1 spec	0	0	test			1.651	1.180		1.651	tokens,ai
+2026-12-14 08:30	20 specs	0	0	test			2.454	2.570		2.454	tokens,ai
+2026-12-14 08:32	1 spec	0	0	test			1.654	1.160		1.654	tokens,ai
+2026-12-14 08:32	R0259: trace at the re-finished layer	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 08:34	affected	0	0	test			22.036	123.340		22.036	tokens,ai
+2026-12-14 08:35	suite	0	0	test			2.466	6.620		2.466	tokens,ai
+2026-12-14 08:36	suite	0	0	test			0.826	0.690		0.826	tokens,ai
+2026-12-14 08:36	2 specs	0	0	test			0.613	0.500		0.613	tokens,ai
+2026-12-14 08:37	1 spec	0	0	test			1.639	1.130		1.639	tokens,ai
+2026-12-14 08:41	1 spec	0	0	test			1.433	1.000		1.433	tokens,ai
+2026-12-14 08:41	1 spec	0	0	test			1.449	1.090		1.449	tokens,ai
+2026-12-14 08:41	20 specs	0	0	test			1.649	1.160		1.649	tokens,ai
+2026-12-14 08:41	1 spec	0	0	test			0.415	0.470		0.415	tokens,ai
+2026-12-14 08:42	suite	0	0	test			6.764	42.750		6.764	tokens,ai
+2026-12-14 08:43	R0259: final-review-002	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-14 08:46	affected	0	0	test			15.263	34.980		15.263	tokens,ai
+2026-12-14 08:46	1 spec	0	0	test			1.449	1.030		1.449	tokens,ai
+2026-12-14 08:46	1 spec	0	0	test			1.426	1.030		1.426	tokens,ai
+2026-12-14 08:46	affected	0	0	test			9.079	28.380		9.079	tokens,ai
+2026-12-14 08:46	1 spec	0	0	test			0.403	0.440		0.403	tokens,ai
+2026-12-14 08:46	1 spec	0	0	test			1.445	1.080		1.445	tokens,ai
+2026-12-14 08:46	1 spec	0	0	test			0.412	0.450		0.412	tokens,ai
+2026-12-14 08:46	1 spec	0	0	test			0.413	0.450		0.413	tokens,ai
+2026-12-14 08:47	20 specs	0	0	test			1.656	1.310		1.656	tokens,ai
+2026-12-14 08:47	20 specs	0	0	test			0.421	0.470		0.421	tokens,ai
+2026-12-14 08:47	1 spec	0	0	test			0.419	0.460		0.419	tokens,ai
+2026-12-14 08:48	1 spec	0	0	test			1.450	1.140		1.450	tokens,ai
+2026-12-14 08:48	1 spec	0	0	test			1.649	1.320		1.649	tokens,ai
+2026-12-14 08:49	affected	0	0	test			23.914	159.460		23.914	tokens,ai
+2026-12-14 08:49	R0259: bind c0200	88	245	deliver							tokens,wall,cpu,ai

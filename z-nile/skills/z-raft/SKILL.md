@@ -54,6 +54,9 @@ Guess mode is z-work's (z-work skill, Guess mode): a `rafting` pick, not under `
 - Step 5: merge your own green rafting pull request. A `fix` pick repairs the raft it names the same way.
 - A ticket that depends on another is not put in its raft: it is readied alone once that one has landed, or with `./zn ready <id> --on <R-id>` on the finished raft that delivers it.
 
+## Progress display
+Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: plan, claim and group, design each raft, coherence review, land, report.
+
 ## Headless (under `./zn dispatch`)
 Read the `## Headless (under `./zn dispatch`)` section of `z-nile/skills/zz-rules/SKILL.md` and follow it before you do anything else in this step.
 

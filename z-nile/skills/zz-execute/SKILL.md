@@ -146,5 +146,8 @@ Spend: <raft spend.md totals>
 Workstreams: <issue>: <layer> | sequential   (one line per issue; only when Phase 2B was used)
 ```
 
+## Progress display
+Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: claim and start, experiments, one step per ticket's layer, whole-raft verification, final review, done, merge and clean up.
+
 ## Lessons
 Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it.

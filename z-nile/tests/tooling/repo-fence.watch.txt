@@ -1,6 +1,8 @@
+.agents/hooks.json
 .github/workflows/deploy.yml
 .gitignore
 .luaurc
+scripts/hooks/post-steps.sh
 selene.toml
 z-nile/.luaurc
 z-nile/README.html
@@ -198,6 +200,7 @@ z-nile/go/cmd/zn/front_round6_test.go
 z-nile/go/cmd/zn/front_test.go
 z-nile/go/cmd/zn/init.go
 z-nile/go/cmd/zn/init_test.go
+z-nile/go/cmd/znlive/znlive_test.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_review_test.go
 z-nile/go/internal/host/front_round3_test.go
@@ -211,6 +214,16 @@ z-nile/go/internal/host/init_review_test.go
 z-nile/go/internal/host/init_test.go
 z-nile/go/internal/host/unusual.go
 z-nile/go/internal/host/unusual_test.go
+z-nile/go/internal/live/core.go
+z-nile/go/internal/live/ops.go
+z-nile/go/internal/live/progress_test.go
+z-nile/go/internal/live/types.go
+z-nile/go/internal/livecmd/autostart.go
+z-nile/go/internal/livecmd/client.go
+z-nile/go/internal/livecmd/livecmd.go
+z-nile/go/internal/livecmd/opts.go
+z-nile/go/internal/livecmd/term.go
+z-nile/go/internal/livecmd/term_test.go
 z-nile/go/internal/web/approvals_test.go
 z-nile/lib/ac.sh
 z-nile/lib/context.luau
@@ -221,6 +234,7 @@ z-nile/lib/sh.luau
 z-nile/lib/watch.luau
 z-nile/projects.toml
 z-nile/roots.luau
+z-nile/scripts/agy-status.sh
 z-nile/scripts/check.sh
 z-nile/scripts/tracker.sh
 z-nile/selene.toml
@@ -255,6 +269,7 @@ z-nile/tests/lib/fence.luau
 z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/fxclone.luau
 z-nile/tests/lib/home.luau
+z-nile/tests/lib/live.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/netfix.luau
 z-nile/tests/lib/renamed.luau

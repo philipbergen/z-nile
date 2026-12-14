@@ -25,12 +25,12 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 	},
 	{
 		path = "tests/acceptance/d0124/adapters.spec.luau",
-		sha = "c8deae007a520d56020936e98f769cb124e9823fedc81209b13f4825721c46c4",
+		sha = "c179533050f5a50ed1e288b752c390ab8967d44d87f0fc04a2969bd2f3defc39",
 		cuts = 2,
 	},
 	{
 		path = "tests/acceptance/f0026/adapters.spec.luau",
-		sha = "34555206b46322c51223d3ecf8f7e22193b1eb1975c018fb08fa7ca11e516f1a",
+		sha = "e5bb6eee3888408d70e2ae19d38075cc2b41961652a37647e275b39c892d969e",
 		cuts = 3,
 	},
 	{
@@ -68,14 +68,14 @@ local PINS: { { path: string, sha: string, cuts: number } } = {
 	-- c0128's whole-file pin of f0026's adapters.spec, whose digest moved with the narrowing
 	{
 		path = "tests/acceptance/c0128/golden.spec.luau",
-		sha = "9ba74b18c59a619bf956f3bae5e5ac5a9fc4679df6f6c1b5f245eb153f57d178",
+		sha = "3cb2662911a280aecf7dbb2ed4938f33d90c97d2ae7adfb99f9972a453eeac39",
 		cuts = 0,
 	},
 }
 
 -- c0128's digest of f0026's adapters.spec before the narrowing, and after it (c0128's own normalisation)
 local OLD_D26 = "744eeb0f1d525ee47f52c01dd8cab3c4bcd511fd2edf28919f894712f64cbfc6"
-local NEW_D26 = "edfd74c3cd76d3eccd827af745ee6e671262c6f607232fef5a02713b4ef63074"
+local NEW_D26 = "74cf2df8cb0b8ff0c468090186df3ea97447a1be72c1074756d8cfbe5a23651f"
 
 -- the one cut every narrowed file defines, word for word
 local HELPER = [[

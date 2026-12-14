@@ -18,6 +18,15 @@ import (
 // ProvenanceRow aliases guardutil's canonical provenance table row.
 type ProvenanceRow = guardutil.ProvenanceRow
 
+// Front, Mark, SpendRef, Entry, and Derived alias guardutil's canonical provenance who derivation types.
+type (
+	Front    = guardutil.Front
+	Mark     = guardutil.Mark
+	SpendRef = guardutil.SpendRef
+	Entry    = guardutil.Entry
+	Derived  = guardutil.Derived
+)
+
 // ProvenanceEvents and ProvenancePublishedEvents re-export guardutil's canonical provenance event lists.
 var (
 	ProvenanceEvents          = guardutil.ProvenanceEvents
@@ -89,7 +98,6 @@ type ActorHint struct {
 }
 
 var (
-	provNonAlnumRe    = regexp.MustCompile(`[^a-z0-9]+`)
 	provViaRe         = regexp.MustCompile(`^dispatch:[a-z][a-z0-9-]*$`)
 	provHeaderIDRe    = regexp.MustCompile(`^# Provenance: (\S+)`)
 	provAuthorIdentRe = regexp.MustCompile(`^(.*?) <`)
@@ -97,9 +105,45 @@ var (
 
 // ProvenanceModelID normalizes model text into lowercase hyphen-separated tokens.
 func ProvenanceModelID(text string) string {
-	dashed := provNonAlnumRe.ReplaceAllString(strings.ToLower(text), "-")
-	return strings.Trim(dashed, "-")
+	return guardutil.ModelID(text)
 }
+
+// ModelID delegates to guardutil.ModelID.
+func ModelID(text string) string { return guardutil.ModelID(text) }
+
+// FromTrailer delegates to guardutil.FromTrailer.
+func FromTrailer(trailer string, people map[string]bool) string {
+	return guardutil.FromTrailer(trailer, people)
+}
+
+// AgentOf delegates to guardutil.AgentOf.
+func AgentOf(values []string, people map[string]bool) string {
+	return guardutil.AgentOf(values, people)
+}
+
+// FromCommit delegates to guardutil.FromCommit.
+func FromCommit(author string, trailers []string, people map[string]bool) string {
+	return guardutil.FromCommit(author, trailers, people)
+}
+
+// Select delegates to guardutil.Select.
+func Select(life []guardutil.Commit, people map[string]bool, fronts map[string]Front, mark Mark) Derived {
+	return guardutil.Select(life, people, fronts, mark)
+}
+
+// Merge delegates to guardutil.Merge.
+func Merge(derived Derived, rows []ProvenanceRow, worker string) []Entry {
+	return guardutil.Merge(derived, rows, worker)
+}
+
+// WorkerRow delegates to guardutil.WorkerRow.
+func WorkerRow(rows []SpendRef) *SpendRef { return guardutil.WorkerRow(rows) }
+
+// WorkerOf delegates to guardutil.WorkerOf.
+func WorkerOf(row *SpendRef) string { return guardutil.WorkerOf(row) }
+
+// FormatLine delegates to guardutil.FormatLine.
+func FormatLine(e Entry) string { return guardutil.FormatLine(e) }
 
 // ProvenanceHuman formats a human provenance actor.
 func ProvenanceHuman(name string) string {
@@ -165,8 +209,8 @@ func NowProvenanceUTC() string {
 	return time.Now().UTC().Format("2006-01-02 15:04")
 }
 
-// Who resolves the live actor and optional ZN_VIA for lifecycle recording commands, failing closed if unknown.
-func Who(ctx context.Context, dir string, env []string, opts map[string][]string) (actor, via string, err error) {
+// LiveActor resolves the actor matching lifecycle.actor (flag, ZN_ACTOR, agent markers, else git var GIT_AUTHOR_IDENT).
+func LiveActor(ctx context.Context, dir string, env []string, opts map[string][]string) (string, error) {
 	flagVal := ""
 	if vals := opts["--actor"]; len(vals) > 0 {
 		flagVal = vals[0]
@@ -183,7 +227,16 @@ func Who(ctx context.Context, dir string, env []string, opts map[string][]string
 		if why == "" {
 			why = "not an actor"
 		}
-		return "", "", CLIFail(why)
+		return "", CLIFail(why)
+	}
+	return resolved, nil
+}
+
+// Who resolves the live actor and optional ZN_VIA for lifecycle recording commands, failing closed if unknown.
+func Who(ctx context.Context, dir string, env []string, opts map[string][]string) (actor, via string, err error) {
+	resolved, err := LiveActor(ctx, dir, env, opts)
+	if err != nil {
+		return "", "", err
 	}
 	if !IsLiveActor(resolved) {
 		return "", "", CLIFail("no git identity to record: set user.name or pass --actor")

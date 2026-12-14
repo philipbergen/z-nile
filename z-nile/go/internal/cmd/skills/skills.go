@@ -32,20 +32,9 @@ var MovedSkills = map[string]string{
 	"z-run":    "z-code",
 }
 
-// RenamedSkills maps c0115 legacy skill folder names to the skill names they were renamed to.
-var RenamedSkills = map[string]string{
-	"make-issue":   "z-ticket",
-	"ticket-prep":  "z-design",
-	"ready-raft":   "z-ready",
-	"launch-raft":  "z-run",
-	"execute-raft": "zz-execute",
-	"stop-raft":    "z-stop",
-	"review":       "zz-review",
-	"tracker":      "zz-rules",
-	"metrics":      "zz-stats",
-	"testing":      "zz-test",
-	"architecture": "zz-arch",
-}
+// RenamedSkills is the c0115 rename block of z-nile/engine/skills.luau, loaded by renamed.go.
+// That block is the one place the old names stay; this map is empty when the file cannot be read.
+var RenamedSkills = map[string]string{}
 
 // Folder describes one project's skills folder path.
 type Folder struct {
@@ -740,7 +729,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	if len(flagOpts["--check"]) > 0 {
 		count, planProblems, parityProblems, err := CheckRoot(ctx, dir, opts.Env)
 		if err != nil {
-			fmt.Fprintf(stderr, "tracker skills: %s\n", err.Error())
+			fmt.Fprintf(stderr, "skills: %s\n", err.Error())
 			return 1
 		}
 		if len(planProblems) > 0 {
@@ -754,7 +743,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 	found, present, err := Load(dir)
 	if err != nil {
-		fmt.Fprintf(stderr, "tracker skills: %s\n", err.Error())
+		fmt.Fprintf(stderr, "skills: %s\n", err.Error())
 		return 1
 	}
 	list, problems := Plan(found)
@@ -772,7 +761,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 	done, refused, err := Apply(dir, list, present)
 	if err != nil {
-		fmt.Fprintf(stderr, "tracker skills: %s\n", err.Error())
+		fmt.Fprintf(stderr, "skills: %s\n", err.Error())
 		return 1
 	}
 	if len(refused) > 0 {
@@ -784,7 +773,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 	agentsDone, agentsRefused, err := ApplyAgents(dir, folders)
 	if err != nil {
-		fmt.Fprintf(stderr, "tracker skills: %s\n", err.Error())
+		fmt.Fprintf(stderr, "skills: %s\n", err.Error())
 		return 1
 	}
 	if len(agentsRefused) > 0 {

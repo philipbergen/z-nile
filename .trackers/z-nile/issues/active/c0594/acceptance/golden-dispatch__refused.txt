@@ -1,0 +1,71 @@
+$ zn dispatch
+exit 1
+--- stdout
+--- stderr
+usage: ./zn dispatch <id> | new "<description>" | <step> <id> [--mode design|raft|final] | stop|retry|status <id>
+$ zn dispatch c0999
+exit 1
+--- stdout
+stop: c0999 is not on origin/main
+--- stderr
+$ zn dispatch z-nope c0010
+exit 1
+--- stdout
+--- stderr
+tracker dispatch: unknown step z-nope (model steps: z-ticket, z-design, z-raft, z-run, zz-review)
+$ zn dispatch zz-execute c0010
+exit 1
+--- stdout
+--- stderr
+tracker dispatch: zz-execute is not a step: it is read inside one
+$ zn dispatch new
+exit 1
+--- stdout
+--- stderr
+usage: ./zn dispatch new "<description>" [--project <name>]
+$ zn dispatch vet
+exit 1
+--- stdout
+--- stderr
+dispatch vet is gone: a run accepts main as it is when it starts; ./zn dispatch retry <id> continues an item a tripwire stopped
+$ zn dispatch zz-review c0010
+exit 1
+--- stdout
+--- stderr
+tracker dispatch: dispatch: which CLI runs design-review? pass --cli <name> or set ZN_CLI
+$ zn dispatch z-design c0010 --cli nothere
+exit 1
+--- stdout
+--- stderr
+tracker dispatch: --cli nothere is not a supported CLI (claude, grok, agent, kimi, agy)
+$ zn dispatch z-design c0010 --bogus
+exit 1
+--- stdout
+--- stderr
+tracker dispatch: dispatch: which CLI runs design? pass --cli <name> or set ZN_CLI
+$ zn dispatch stop c0010
+exit 0
+--- stdout
+dispatch: c0010 (<FX>/main/.cache/dispatch/c0010): not running
+--- stderr
+$ zn dispatch retry c0010
+exit 1
+--- stdout
+next: z-design c0010
+--- stderr
+tracker dispatch: dispatch: which CLI runs design? pass --cli <name> or set ZN_CLI
+$ zn dispatch status c0010
+exit 0
+--- stdout
+trail: none
+tokens: 0
+{
+  "dir": "<FX>/main/.cache/dispatch/c0010",
+  "history": {},
+  "id": "c0010",
+  "merged": {},
+  "mode": "chain",
+  "pending": {},
+  "pushed": {}
+}
+--- stderr

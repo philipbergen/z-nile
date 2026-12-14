@@ -20,7 +20,7 @@ const (
 	ExitTimeout     = 124
 	ExitCPULimit    = 125
 	DefaultTimeout  = 60 * time.Second
-	MaxTimeout      = 3600 * time.Second
+	MaxTimeout      = 129600 * time.Second
 	DefaultGrace    = 2 * time.Second
 )
 

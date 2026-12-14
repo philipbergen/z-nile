@@ -22,18 +22,19 @@ type Cut struct {
 
 // Commit describes one file change entry along an item's git history trail.
 type Commit struct {
-	SHA      string
-	Time     int64
-	Subject  string
-	Status   string
-	Path     string
-	Order    int
-	Doc      bool
-	ID       string
-	Author   string
-	Email    string
-	Trailers []string
-	Parents  []string
+	SHA          string
+	Time         int64
+	Subject      string
+	Status       string
+	Path         string
+	Order        int
+	Doc          bool
+	ID           string
+	Author       string
+	Email        string
+	Trailers     []string
+	SideTrailers []string
+	Parents      []string
 }
 
 var (
@@ -486,6 +487,11 @@ func projectsAtRev(ctx context.Context, dir string, env []string, rev string) (p
 		return projects.Registry{}, false
 	}
 	return reg, true
+}
+
+// ReadTrailEnv reads an item's current life on git revision head using explicit env across all current and retired roots.
+func ReadTrailEnv(ctx context.Context, dir string, env []string, kind, id string, want func(name string) bool, head string, roots []string, firstParent bool) ([]Commit, []Cut, bool) {
+	return ReadTrail(ctx, dir, env, kind, id, want, head, roots, firstParent)
 }
 
 // ReadTrail reads an item's current life on git revision head across all current and retired roots.

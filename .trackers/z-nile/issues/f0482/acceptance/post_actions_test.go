@@ -324,8 +324,18 @@ func TestAC3_PostActions(t *testing.T) {
 	bareDir := filepath.Join(tmp, "origin.git")
 	mainDir := filepath.Join(tmp, "main")
 	stateDir := filepath.Join(tmp, "d")
-	sockDir := filepath.Join(tmp, "s")
-	for _, d := range []string{bareDir, mainDir, stateDir, sockDir} {
+	// A short sock dir of its own: the daemon binds <sockDir>/zl-<uid>-<12 hex>.sock (where.SocketPathIn), or a /tmp
+	// path when that is over 100 bytes, and names the path it chose in <stateDir>/socket. Its cleanup is registered
+	// before the daemon's, so it runs after the daemon stops.
+	sockDir, err := os.MkdirTemp("", "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if realSock, rerr := filepath.EvalSymlinks(sockDir); rerr == nil {
+		sockDir = realSock
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(sockDir) })
+	for _, d := range []string{bareDir, mainDir, stateDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -440,6 +450,9 @@ Fixture active raft.
 	writeFileAC3(t, filepath.Join(mainDir, ".trackers/z-nile/issues/active/c0008/check.sh"), checkBody, 0o755)
 	writeFileAC3(t, filepath.Join(mainDir, ".trackers/z-nile/issues/active/c0008/guesses.md"), guessBody, 0o644)
 
+	// The repository's own ignore rules: the prep and raft worktrees live under .worktree/ and the dispatcher's and the
+	// commands' state (.cache/dispatch/, board.html, measure.tsv) under .cache/, so neither dirties the main checkout.
+	writeFileAC3(t, filepath.Join(mainDir, ".gitignore"), ".cache/\n.worktree/\n", 0o644)
 	mustGitAC3(t, mainDir, env, "add", "-A")
 	mustGitAC3(t, mainDir, env, "commit", "-qm", "seed fixture")
 	mustGitAC3(t, mainDir, env, "push", "-qu", "origin", "main")
@@ -491,18 +504,23 @@ Fixture active raft.
 		}
 		cancel()
 	})
-	sockPath := filepath.Join(sockDir, "sock")
-	ready := false
-	for i := 0; i < 150; i++ {
-		if c, err := net.DialTimeout("unix", sockPath, 100*time.Millisecond); err == nil {
-			_ = c.Close()
-			ready = true
-			break
+	// Readiness: the daemon writes the socket pointer only once its listener is up, so read it and dial the path it names.
+	ptrPath := filepath.Join(stateDir, "socket")
+	sockPath := ""
+	for i := 0; i < 300 && sockPath == ""; i++ {
+		if raw, rerr := os.ReadFile(ptrPath); rerr == nil {
+			if p := strings.TrimSpace(string(raw)); p != "" {
+				if c, derr := net.DialTimeout("unix", p, 100*time.Millisecond); derr == nil {
+					_ = c.Close()
+					sockPath = p
+					break
+				}
+			}
 		}
 		time.Sleep(30 * time.Millisecond)
 	}
-	if !ready {
-		t.Fatalf("daemon socket not ready; stderr:\n%s", dErr.String())
+	if sockPath == "" {
+		t.Fatalf("daemon socket not ready: no dialable path named by %s; stderr:\n%s", ptrPath, dErr.String())
 	}
 
 	// Mint owner token with OwnerEnv carrying ZN_GO_BIN + git fence env

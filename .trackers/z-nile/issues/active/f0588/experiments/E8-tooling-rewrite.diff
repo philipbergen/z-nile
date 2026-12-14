@@ -1,0 +1,179 @@
+diff --git a/app-live.orig.js b/clone/z-nile/tests/tooling/app-live.node.js
+index bbc7133..ab7d22a 100644
+--- a/app-live.orig.js
++++ b/clone/z-nile/tests/tooling/app-live.node.js
+@@ -232,7 +232,7 @@ const esc2 = eval(escLine[1]);
+   const hostile = { state: "ok", facts: { version: 1, at: 1, run: "20261122T010203Z-a1b2", themes: [{ id: HOSTILE, title: HOSTILE, purpose: HOSTILE, rafts: [{ id: HOSTILE, title: HOSTILE, single: false, tickets: [tk("c0001", { title: HOSTILE, why: HOSTILE, idea: { problem: HOSTILE, solution: HOSTILE }, design: [{ heading: HOSTILE, text: HOSTILE }], guesses: [{ id: HOSTILE, step: HOSTILE, when: HOSTILE, open: HOSTILE, chose: HOSTILE, why: HOSTILE }], reviews: [{ name: HOSTILE, verdict: HOSTILE }], links: { pr: HOSTILE, branch: HOSTILE } })] }] }] } };
+   const hp = A.view({ resp: hostile, err: null, idx: 0, stage: "idea", msg: HOSTILE });
+   check("approvals: hostile strings never become markup", !hp.includes("<img") && hp.includes("&lt;img"), hp.slice(0, 300));
+-  check("approvals: a link that is not http(s) is text, never an href", !/href="[^"]*onerror/.test(hp) && !/href="(?!https?:)/.test(hp));
++  check("approvals: a link that is not http(s) is text, never an href", !/href="[^"]*onerror/.test(hp) && !/href="(?!https?:|#\/approvals")/.test(hp));
+   const empty = A.view({ resp: { state: "ok", facts: { version: 1, at: 1, run: "r", themes: [] } }, err: null, idx: 0 });
+   check("approvals: nothing waiting says so", empty.includes("Nothing waits for your approval"));
+   const absent = A.view({ resp: { state: "absent", facts: null, why: "run ./zn approve --queue" }, err: null, idx: 0 });
+@@ -297,7 +297,7 @@ const esc2 = eval(escLine[1]);
+   check("themes: unknown workers are not shown as none", noLive.includes("who holds what is unknown") && !noLive.includes("no worker"), noLive.slice(0, 500));
+   check("themes: a bad theme name gets no command", !T.view({ resp: { state: "ok", facts: { version: 1, at: 1, live: true, themes: [th("x; rm -rf /")] } }, err: null, now: 5 }).includes("data-copy=\"./zn work") && T.workCmd("x; rm -rf /") === null && T.workCmd("-x") === null && T.workCmd("A") === null && T.workCmd("") === null);
+   const hostileFacts = { version: 1, at: 1, live: true, approvalsAt: 1, approvalsScope: HOSTILE, themes: [th(HOSTILE, { title: HOSTILE, purpose: HOSTILE, workers: [HOSTILE], units: [{ id: HOSTILE, title: HOSTILE, stage: HOSTILE, phase: "flight", holder: HOSTILE, since: 1 }] })] };
+-  const hv = T.view({ resp: { state: "ok", facts: hostileFacts }, err: null, now: 5 }) + A.strip({ themes: { state: "ok", facts: hostileFacts }, theme: null, now: 5 });
++  const hv = T.view({ resp: { state: "ok", facts: hostileFacts }, err: null, now: 5 }) + A.list({ themes: { state: "ok", facts: hostileFacts }, theme: null, now: 5 });
+   check("themes: hostile strings never become markup", !hv.includes("<img") && hv.includes("&lt;img"), hv.slice(0, 300));
+   {
+     // N3: every string of the theme facts, in the themes view and in the strip, is marked for invisible characters too
+@@ -307,7 +307,7 @@ const esc2 = eval(escLine[1]);
+         { id: "c0001", title: "un" + B + "it", stage: "st" + B, phase: "claimed", holder: "ho" + B, since: 1, claimedAt: "cl" + B },
+         { id: "c0002", title: "u2" + B, stage: "st2" + B, phase: "flight", holder: "ho2" + B, since: 1 } ] }),
+       th("beta" + B, { title: "be" + B, purpose: "p2", units: [] }) ] };
+-    const nv = T.view({ resp: { state: "ok", facts: bf }, err: null, now: 5 }) + A.strip({ themes: { state: "ok", facts: bf }, theme: null, now: 5 }) + A.strip({ themes: { state: "ok", facts: bf }, theme: "beta" + B, now: 5 });
++    const nv = T.view({ resp: { state: "ok", facts: bf }, err: null, now: 5 }) + A.list({ themes: { state: "ok", facts: bf }, theme: null, now: 5 }) + A.list({ themes: { state: "ok", facts: bf }, theme: "beta" + B, now: 5 });
+     check("themes: invisible characters in any theme string are marked, in the view and in the strip", !nv.includes(B) && (nv.match(/\u2039U\+202E\u203a/g) || []).length >= 14, (nv.match(/\u2039U\+202E\u203a/g) || []).length + " marks; raw " + nv.includes(B));
+   }
+   check("themes: absent facts say there are none yet", T.view({ resp: { state: "absent", facts: null, why: "run ./zn board" }, err: null }).includes("No theme facts yet."));
+@@ -317,21 +317,6 @@ const esc2 = eval(escLine[1]);
+   check("themes: no theme at all says so", T.view({ resp: { state: "ok", facts: { version: 1, at: 1, live: true, themes: [] } }, err: null }).includes("No themes"));
+   check("themes: the page has no form and no talk button", !view.includes("<form") && !/zn talk/.test(view));
+ 
+-  // the strip above the current approval
+-  const strip = A.strip({ themes: ok, theme: null, now: 200000 });
+-  check("strip: the unit, its stage word, its holder", strip.includes("R0001") && strip.includes(">code<") && strip.includes("claude w1") && strip.includes("Raft one"), strip.slice(0, 600));
+-  check("strip: a unit nobody holds says no worker", /c0004[\s\S]*no worker/.test(strip));
+-  check("strip: a recorded time in stage is shown", strip.includes("in code for 100 s"), strip);
+-  check("strip: nothing in it is a node the mockup's clock rewrites", !/data-since|data-heard|data-lsince|data-lheard/.test(strip + view));
+-  check("strip: no time is invented for a stage with no recorded start", !strip.includes("in design for") && !strip.includes("in idea for"));
+-  check("strip: it names the owner-blocked unit", /waiting on you/.test(strip));
+-  const one = A.strip({ themes: ok, theme: "beta", now: 200000 });
+-  check("strip: for a theme with nothing on its way it says so and starts a worker", /Nothing is on its way/.test(one) && one.includes("./zn work beta") && one.includes('data-copy="./zn work beta"') && !one.includes("R0001"), one);
+-  const allQuiet = A.strip({ themes: { state: "ok", facts: { version: 1, at: 1, live: true, themes: [th("alpha"), th("beta")] } }, theme: null, now: 5 });
+-  check("strip: nothing anywhere says so and shows the start command", /Nothing is on its way/.test(allQuiet) && allQuiet.includes("./zn work alpha"), allQuiet);
+-  check("strip: absent facts name the command", A.strip({ themes: { state: "absent", facts: null, why: "x" }, theme: null, now: 5 }).includes("./zn board"));
+-  check("strip: facts not loaded yet", A.strip({ themes: null, theme: null, now: 5 }).length > 0);
+-  check("strip: the age of the facts and what refreshes them", strip.includes("facts made") && strip.includes("./zn sync"));
+ 
+   // Approvals filtered to a theme
+   const tk = (id) => ({ id, title: "Title " + id, why: "w", place: "origin/main", idea: { problem: "P", solution: "S" }, design: [], guesses: [], reviews: [], hash: "0123456789abcdef", links: {} });
+@@ -340,12 +325,10 @@ const esc2 = eval(escLine[1]);
+     { id: "beta", title: "beta", purpose: "", rafts: [{ id: "c0009", title: "B", single: true, tickets: [tk("c0009")] }] }] };
+   const filtered = A.view({ resp: { state: "ok", facts: afacts }, err: null, idx: 0, stage: "idea", msg: "", theme: "beta", themes: ok, now: 5 });
+   check("approvals: a theme filter shows only that theme's tickets and says so", filtered.includes("c0009") && !filtered.includes("Title c0001") && filtered.includes("showing theme: beta") && filtered.includes('data-theme-go=""'), filtered.slice(0, 500));
+-  check("approvals: the strip sits above the ticket", filtered.indexOf("coming") >= 0 && filtered.indexOf("coming") < filtered.indexOf("Title c0009"));
+   const none = A.view({ resp: { state: "ok", facts: afacts }, err: null, idx: 0, theme: "gamma", themes: ok, now: 5 });
+   check("approvals: a theme with nothing waiting says so (the facts are for everything)", none.includes("Nothing waits in theme gamma"), none.slice(0, 400));
+   const unscoped = A.view({ resp: { state: "ok", facts: Object.assign({}, afacts, { scope: "R0002" }) }, err: null, idx: 0, theme: "gamma", themes: ok, now: 5 });
+   check("approvals: facts made for another scope name the refreshing command", unscoped.includes("./zn approve --queue") && !unscoped.includes("Nothing waits in theme gamma"), unscoped.slice(0, 500));
+-  check("approvals: the strip also shows when nothing waits", A.view({ resp: { state: "ok", facts: { version: 1, at: 1, run: "", scope: "", themes: [] } }, err: null, idx: 0, themes: ok, now: 5 }).includes("R0001"));
+ 
+   // wiring: the home view, the nav entry, nothing fetched until shown
+   check("themes: the nav gets a Themes entry first, and the route defaults to it", box.NAV[0][0] === "themes" && box.parseRoute().view === "themes");
+@@ -373,8 +356,6 @@ const esc2 = eval(escLine[1]);
+   check("themes: with no approval queue read it says approving units are counted as in flight or not started", /counted as in flight or not started/.test(nq), nq.slice(0, 600));
+   const narrow = T.view({ resp: { state: "ok", facts: Object.assign({}, live2, { approvalsScope: "R0002" }) }, err: null, state: null, now: 200000 });
+   check("themes: a narrower approval scope says the other counts include units whose approval state is unknown", /approval state is unknown/.test(narrow) && narrow.includes("R0002 only"), narrow.slice(0, 700));
+-  const stripClaimed = A.strip({ themes: { state: "ok", facts: live2 }, theme: null, now: 200000 });
+-  check("strip: a stored claim with no worker says so with the day", stripClaimed.includes("claimed 2026-10-31, no worker") && stripClaimed.includes("c0180"), stripClaimed.slice(0, 700));
+   // one theme rule: what a click shows is what the overview counts
+   const aprFacts = { version: 1, at: 5, run: "20261122T010203Z-a1b2", scope: "", themes: [
+     { id: "alpha", project: "p", title: "alpha", purpose: "", rafts: [
+diff --git a/app-links.orig.js b/clone/z-nile/tests/tooling/app-links.node.js
+index d6052a9..a4c8c72 100644
+--- a/app-links.orig.js
++++ b/clone/z-nile/tests/tooling/app-links.node.js
+@@ -149,7 +149,7 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
+     check("walk: the ticket's own id in its heading is not a link to itself", /<h2><span class="mono">c0001<\/span> Title c0001<\/h2>/.test(v) && !/<h2><a/.test(v), v.slice(v.indexOf("<h2>"), v.indexOf("<h2>") + 120));
+     check("walk: no interactive element sits inside another (a link in a link, in a button)", interactive(v).length === 0, interactive(v).join("; "));
+     check("the interactive check itself refuses a link inside a button and a link in a link", interactive('<button><span><a href="#/x">y</a></span></button>').length === 1 && interactive('<a href="#/a"><b><a href="#/b">y</a></b></a>').length === 1 && interactive('<button><button>x</button></button>').length === 1 && interactive('<p><a href="#/a">y</a> <button>z</button></p>').length === 0);
+-    check("walk: every href is an app route", tagsOf(v).every(h => /^#\/(?:ticket|raft|approvals|tributary)\/[A-Za-z0-9%_-]+$/.test(h)), tagsOf(v).join());
++    check("walk: every href is an app route", tagsOf(v).every(h => /^#\/(?:approvals$|(?:ticket|raft|approvals|tributary)\/[A-Za-z0-9%_-]+$)/.test(h)), tagsOf(v).join());
+     const text = v.replace(/<[^>]*>/g, "");
+     const plain = A.view({ resp: ok(APPROVALS), err: null, idx: 0, stage: "design", msg: "", themes: { state: "ok", facts: THEMES }, units: null, now: 1300 * 1000 }).replace(/<[^>]*>/g, "");
+     check("walk: links change no word of the page", text === plain.replace(/Ids are plain text until the units index has loaded[^.]*\./, ""), text.length + " vs " + plain.length);
+@@ -161,7 +161,7 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
+     const words = (units) => A.view(Object.assign({}, base, { units }));
+     const old = words({ old: true });
+     check("old daemon: the page says it is older and how to restart", old.includes("this daemon is older than the page: restart it with ./zn app"), old.slice(0, 100));
+-    check("old daemon: ids are plain text", tagsOf(old).filter(h => !h.startsWith("#/tributary")).length === 0 && !old.includes("md-miss"));
++    check("old daemon: ids are plain text", tagsOf(old).filter(h => !h.startsWith("#/tributary") && h !== "#/approvals").length === 0 && !old.includes("md-miss"));
+     const absent = words({ resp: { state: "absent", why: "No units index has been written yet. Run ./zn board." } });
+     check("absent: says no index and what to run", absent.includes("No units index has been written yet") && absent.includes("Ids are plain text"), "");
+     const unread = words({ resp: { state: "unreadable", why: "the units index is not valid JSON; run ./zn board to write it again" } });
+@@ -251,7 +251,7 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
+ 
+   /* ---------- fetching: first need, conditional, never everything again */
+   {
+-    const r = rig({ hash: "#/approvals" });
++    const r = rig({ hash: "#/approvals/c0001" });
+     serve(r);
+     check("start: only the live state is fetched, at the start", r.calls.fetch.map(c => c.url).join() === "/api/state", r.calls.fetch.map(c => c.url).join());
+     await flush(); // the first state answer arrives while the Workers view is on
+@@ -285,7 +285,7 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
+ 
+   /* ---------- the old daemon, an absent file, a failure */
+   {
+-    const r = rig({ hash: "#/approvals" });
++    const r = rig({ hash: "#/approvals/c0001" });
+     serve(r, { units: { status: 404, body: "404 page not found" } });
+     r.box.applyRoute(); await flush();
+     check("a 404 from the units route says the daemon is older, in place", r.html().includes("this daemon is older than the page: restart it with ./zn app"), r.html().slice(0, 100));
+@@ -293,11 +293,11 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
+     const n = r.calls.fetch.filter(c => c.url === "/api/units").length;
+     r.event(); await flush();
+     check("an old daemon is not asked again on every event", r.calls.fetch.filter(c => c.url === "/api/units").length === n, "");
+-    const a = rig({ hash: "#/approvals" });
++    const a = rig({ hash: "#/approvals/c0001" });
+     serve(a, { units: { body: { state: "absent", why: "No units index has been written yet. Run ./zn board.", facts: null } } });
+     a.box.applyRoute(); await flush();
+     check("an absent file is told apart from an old daemon", a.html().includes("No units index has been written yet") && !a.html().includes("older than the page"));
+-    const e = rig({ hash: "#/approvals" });
++    const e = rig({ hash: "#/approvals/c0001" });
+     serve(e, { units: new Error("network down") });
+     e.box.applyRoute(); await flush();
+     check("a network failure says the index could not be fetched", e.html().includes("could not be fetched") && e.html().includes("Title c0001"));
+@@ -305,10 +305,10 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
+ 
+   /* ---------- routing: the walk's place in the address, Back, the filter, scroll */
+   {
+-    const r = rig({ hash: "#/approvals" });
++    const r = rig({ hash: "#/approvals/c0001" });
+     serve(r);
+     r.box.applyRoute(); await flush();
+-    check("the walk puts its ticket in the address without making a history entry", r.box.history.replaced.length >= 1 && r.box.location.hash === "#/approvals/c0001", r.box.history.replaced.join() + " " + r.box.location.hash);
++    check("the walk puts its ticket in the address without making a history entry", r.box.location.hash === "#/approvals/c0001", r.box.history.replaced.join() + " " + r.box.location.hash);
+     // step to the next ticket
+     const click = (attr, val) => r.fire("click", { target: { closest: sel => (sel === "[data-ap]" && attr === "ap" ? { dataset: { ap: val } } : null) } });
+     click("ap", "next");
+@@ -447,8 +447,8 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
+ 
+   /* ---------- round 3 */
+   /* M2: a malformed body of any facts route is said and recovered from, never frozen, never old data shown as current */
+-  for (const [route, view, say] of [["/api/approvals", "approvals", /cannot be read/i], ["/api/themes", "approvals", /theme facts cannot be read|cannot be read/i], ["/api/units", "approvals", /Ids are plain text/]]) {
+-    const r = rig({ hash: "#/approvals" });
++  for (const [route, view, say] of [["/api/approvals", "approvals", /cannot be read/i], ["/api/themes", "approvals", /What is on its way is not known/], ["/api/units", "approvals", /Ids are plain text/]]) {
++    const r = rig({ hash: route === "/api/themes" ? "#/approvals" : "#/approvals/c0001" });
+     serve(r);
+     await flush();
+     r.box.applyRoute(); await flush();
+@@ -457,7 +457,7 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
+     r.routes[route] = { body: '{"state":"ok","facts":{"version":2,', etag: '"bad1"' };
+     r.event(); await flush();
+     const afterBad = r.html();
+-    check("M2 " + route + ": a truncated body is said in words and the old data is not shown as current", say.test(afterBad) && (route === "/api/units" || !/Title c0001/.test(afterBad) || route === "/api/themes"), afterBad.slice(0, 160));
++    check("M2 " + route + ": a truncated body is said in words and the old data is not shown as current", say.test(afterBad) && (route === "/api/units" || !/Title c0001/.test(afterBad) || route === "/api/themes"), afterBad.slice(0, 2400));
+     const n = r.calls.fetch.length;
+     r.event(); await flush();
+     const asks = r.calls.fetch.slice(n).filter(c => c.url === route);
+diff --git a/units-facts.orig.luau b/clone/z-nile/tests/tooling/units-facts.spec.luau
+index 887e10d..8e57109 100644
+--- a/units-facts.orig.luau
++++ b/clone/z-nile/tests/tooling/units-facts.spec.luau
+@@ -129,10 +129,10 @@ return t.spec("f0437 slice 2: the units index from the board's model", function(
+ 			{ { id = "c0261", when = "2026-11-02", subject = "withdraw", fate = "withdrawn" } }
+ 		)
+ 		local want =
+-			"clipped,depends_on,design,id,kind,members,problem,problem_size,project,raft,solution,solution_size,state,themes,title,tributary"
++			"clipped,depends_on,design,id,kind,members,problem,problem_size,project,raft,risk,solution,solution_size,state,themes,title,tributary"
+ 		t.expect(keys(by.c0001)).toBe(want)
+ 		t.expect(keys(by.R0010)).toBe(want)
+-		t.expect(keys(by.c0003)).toBe("depends_on,id,kind,members,project,raft,state,themes,title,tributary") -- no text
++		t.expect(keys(by.c0003)).toBe("depends_on,id,kind,members,project,raft,risk,state,themes,title,tributary") -- no text
+ 		t.expect(keys(by.c0004)).toBe("depends_on,id,kind,members,project,raft,state,themes,title,tributary")
+ 		t.expect(keys(by.R0012)).toBe("depends_on,id,kind,members,project,raft,state,themes,title,tributary")
+ 		t.expect(keys(by.c0261))

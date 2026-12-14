@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"znile/internal/cmd/cli"
@@ -308,4 +309,18 @@ func ProjectRoot(dir string, env []string, opts map[string][]string, what string
 		where = "the checkout's root"
 	}
 	return "", CLIFailf("%s: no project holds %s: run it in a project's folder or pass --project <name> (%s)", what, where, list)
+}
+
+var sizeDigitsRe = regexp.MustCompile(`^\d+$`)
+
+// ParseSize parses a positive integer size: frontmatter estimate matching raftplan.parseSize.
+func ParseSize(value string) (int, bool) {
+	if !sizeDigitsRe.MatchString(value) {
+		return 0, false
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n <= 0 {
+		return 0, false
+	}
+	return n, true
 }

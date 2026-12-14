@@ -1,0 +1,34 @@
+# E13: experiments/E11-prototype/readme-edit.py on the worktree's z-nile/README.md (reverted after); the specs grep -rlF z-nile/README.md z-nile/tests names:
+PASS tests/acceptance/c0183/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0185/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0116/docs.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0184/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0115/readme.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0118/docs.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0117/docs.spec.luau: 9 passed, 0 failed
+PASS tests/acceptance/c0115/docs.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0264/intent.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0259/readme.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0264/roadmap-unique.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0263/provenance.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0266/docs.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/c0282/provenance.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0280/provenance-cases.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0462/vacuous.spec.luau: 9 passed, 0 failed
+PASS tests/acceptance/c0284/docs.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/c0283/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0455/docs.spec.luau: 5 passed, 0 failed
+PASS tests/acceptance/c0458/docs.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0467/slim-skills.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/c0476/agents-md.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/f0399/docs.spec.luau: 6 passed, 0 failed
+PASS tests/acceptance/f0464/docs.spec.luau: 7 passed, 0 failed
+PASS tests/tooling/ruling-wording.spec.luau: 3 passed, 0 failed
+PASS tests/tooling/skill-renames.spec.luau: 15 passed, 0 failed
+PASS tests/acceptance/c0246/paths.spec.luau: 16 passed, 0 failed
+PASS tests/acceptance/c0476/docs-adoption-3d.spec.luau: 2 passed, 0 failed
+PASS tests/acceptance/c0489/host-and-docs.spec.luau: 4 passed, 0 failed
+PASS tests/acceptance/f0475/agents-gate.spec.luau: 1 passed, 0 failed
+PASS tests/acceptance/f0490/root-project.spec.luau: 7 passed, 0 failed
+PASS tests/acceptance/c0488/treehash.spec.luau: 4 passed, 0 failed
+161 passed, 0 failed, 32 spec files

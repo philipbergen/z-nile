@@ -82,6 +82,23 @@ func Validate(r Request) (field, why string) {
 			return f.name, "must match " + idRe.String()
 		}
 	}
+	if (r.Op == "progress" || r.Op == "session") && r.Session == "" {
+		return "session", "must match " + idRe.String()
+	}
+	switch r.Status {
+	case "", "working", "waiting", "blocked", "done":
+	default:
+		return "status", "is working, waiting, blocked or done"
+	}
+	if r.DoneCount < 0 {
+		return "done-count", "must not be negative"
+	}
+	if r.Total < 0 {
+		return "total", "must not be negative"
+	}
+	if r.Total > 0 && r.DoneCount > r.Total {
+		return "done-count", "must not exceed total"
+	}
 	if r.Account != "" && !accountRe.MatchString(r.Account) {
 		return "account", "must match " + accountRe.String()
 	}
@@ -100,7 +117,8 @@ func Validate(r Request) (field, why string) {
 	}
 	texts := []struct{ name, v string }{{"reason", r.Reason}, {"ref", r.Ref}, {"action", r.Action}, {"step", r.Step},
 		{"raft", r.Raft}, {"project", r.Project}, {"tributary", r.Tributary}, {"risk", r.Risk}, {"model", r.Model},
-		{"mode", r.Mode}, {"outcome", r.Outcome}, {"page", r.Page}}
+		{"mode", r.Mode}, {"outcome", r.Outcome}, {"page", r.Page}, {"skill", r.Skill}, {"done", r.Done}, {"now", r.Now},
+		{"next", r.Next}}
 	for _, f := range texts {
 		if w := badText(f.v); w != "" {
 			return f.name, w
@@ -254,6 +272,10 @@ func (c *Core) do(r Request, start string) Reply {
 		return c.emitOp(r)
 	case "status":
 		return c.reply(Reply{"workers": len(c.workers), "claims": len(c.claims)})
+	case "progress":
+		return c.setProgress(r)
+	case "session":
+		return c.sessionOf(r.Session)
 	}
 	return c.usage("unknown op " + r.Op)
 }
@@ -456,4 +478,54 @@ func (c *Core) emitOp(r Request) Reply {
 		return c.failed(err)
 	}
 	return c.reply(Reply{"event": e})
+}
+
+// setProgress keeps the latest step summary of a session, evicting the oldest of the others when a new session would
+// exceed MaxProgress. It appends no event: progress is only the latest state. The caller holds mu.
+func (c *Core) setProgress(r Request) Reply {
+	if c.progress[r.Session] == nil && len(c.progress) >= MaxProgress {
+		var oldest *Progress
+		for _, p := range c.progress {
+			if oldest == nil || p.UpdatedAt < oldest.UpdatedAt ||
+				(p.UpdatedAt == oldest.UpdatedAt && p.Session < oldest.Session) {
+				oldest = p
+			}
+		}
+		delete(c.progress, oldest.Session)
+	}
+	c.progress[r.Session] = &Progress{Session: r.Session, Skill: r.Skill, Unit: r.Unit, Status: r.Status, Done: r.Done,
+		Now: r.Now, Next: r.Next, DoneCount: r.DoneCount, Total: r.Total, UpdatedAt: c.ms()}
+	return c.reply(Reply{})
+}
+
+// sessionOf is what one session has: its worker (the first by id that holds a claim, else the first by id), that
+// worker's claim and the session's progress; each absent one is left out. The caller holds mu.
+func (c *Core) sessionOf(session string) Reply {
+	out := Reply{}
+	var worker *Worker
+	for _, w := range c.sortedWorkers() {
+		if w.Session != session {
+			continue
+		}
+		if _, holds := c.held[w.ID]; holds {
+			worker = w
+			break
+		}
+		if worker == nil {
+			worker = w
+		}
+	}
+	if worker != nil {
+		cp := *worker
+		out["worker"] = &cp
+		if u, ok := c.held[worker.ID]; ok {
+			cl := *c.claims[u]
+			out["claim"] = &cl
+		}
+	}
+	if p := c.progress[session]; p != nil {
+		cp := *p
+		out["progress"] = &cp
+	}
+	return c.reply(out)
 }

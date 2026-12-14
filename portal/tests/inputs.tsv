@@ -10,3 +10,4 @@ tests/acceptance/f0205/place.spec.luau	portal/architecture.md
 tests/acceptance/f0208/place.spec.luau	portal/architecture.md
 tests/acceptance/f0206/place.spec.luau	portal/architecture.md
 tests/acceptance/f0206/place.spec.luau	arcade/architecture.md
+tests/acceptance/f0396/place.spec.luau	portal/architecture.md

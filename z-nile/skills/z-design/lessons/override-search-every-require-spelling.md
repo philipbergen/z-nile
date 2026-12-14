@@ -10,3 +10,5 @@ A search for the specs a change touches that uses one alias spelling of a module
 **Why:** c0261 design review 001 F1: the Override search used `engine/ledger`, and two c0084 specs (the phase list and the metrics phases) require the ledger through the older `@scripts` alias spelling; adding a ledger phase turned both red, and `affected` printing `ALL` hid it until the gate.
 
 **How to apply:** list the aliases in `.luaurc` that reach the Touched module, grep for every spelling (and the file's basename), paste the search and its list in Affected specs, make the issue's regression check use the same pattern, and run that list on the prototype.
+
+c0200 final review 001 F1: a search by module name missed a promoted spec that pins an edited spec by digest and names it only by path. After listing the specs to edit, also `grep -rlF` each one's own path in the promoted specs, and name or run every hit.

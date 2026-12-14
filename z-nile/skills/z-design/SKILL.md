@@ -104,6 +104,9 @@ A `draft` from `./zn work next`, or the user's say-so, turns guess mode on (z-wo
 - The report lists every guess.
 - A question guess mode may not answer (a scope cut) is written as an open bullet in the document and published by a tracker pull request. Then give the claim back (`./zn status <id> new`): the claim gate keeps the issue from being picked again until the person rules.
 
+## Progress display
+Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Stages: claim the issue, decide, design, write acceptance, review (if risky), commit and hand off.
+
 ## Headless (under `./zn dispatch`)
 Read the `## Headless (under `./zn dispatch`)` section of `z-nile/skills/zz-rules/SKILL.md` and follow it before you do anything else in this step.
 

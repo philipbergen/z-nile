@@ -22,6 +22,16 @@
       { "type": "command", "command": "../scripts/hooks/post-edit.sh", "timeout": 10 }
     ]
   },
+  "progress-sync": {
+    "PostToolUse": [
+      {
+        "matcher": "update_steps",
+        "hooks": [
+          { "type": "command", "command": "../scripts/hooks/post-steps.sh", "timeout": 5 }
+        ]
+      }
+    ]
+  },
   "session-reap": {
     "Stop": [
       { "type": "command", "command": "../scripts/hooks/session-end.sh", "timeout": 20 }
