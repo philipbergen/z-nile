@@ -1,7 +1,10 @@
 scripts/tracker/gate.luau
 z-nile/check.sh
+z-nile/engine/cmd/done.luau
+z-nile/engine/cmd/land.luau
 z-nile/engine/gate.luau
 z-nile/engine/main.luau
+z-nile/lib/changed.luau
 z-nile/lib/select.luau
 z-nile/specs.luau
 z-nile/templates/raft/check.sh

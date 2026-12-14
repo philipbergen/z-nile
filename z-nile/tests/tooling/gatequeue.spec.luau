@@ -518,10 +518,18 @@ return t.spec("d0426 the gate's machine-wide queue", function(it)
 			)
 			t.expect(ac.code).toBe(75)
 			t.expect(has(ac.stdout, "did not start")).toBe(true)
-			-- d0434: the restack's caller moved from main.luau to restackcmd.luau, so the callers are counted in both
+			-- d0434 + c0441: callers split into engine/cmd/*.luau and restackcmd.luau
 			local n = 0
-			for _, file in { "main", "restackcmd" } do
-				local text = fs.readFile(`{root}/z-nile/engine/{file}.luau`)
+			for _, rel in
+				{
+					"z-nile/engine/cmd/land.luau",
+					"z-nile/engine/cmd/check.luau",
+					"z-nile/engine/cmd/finish.luau",
+					"z-nile/engine/cmd/done.luau",
+					"z-nile/engine/restackcmd.luau",
+				}
+			do
+				local text = fs.readFile(`{root}/{rel}`)
 				local _, found = string.gsub(text, "sh%.exitIfNotStarted%(%)", "")
 				n += found
 			end

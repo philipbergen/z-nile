@@ -28,6 +28,7 @@ return t.spec("tracker commands that change a repository are guarded", function(
 			"board",
 			"doctor",
 			"find",
+			"go-status",
 			"guesses",
 			"list",
 			"members",

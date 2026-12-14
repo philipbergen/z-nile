@@ -1,0 +1,213 @@
+.trackers/z-nile/issues/active/c0521/acceptance/cli-parity.spec.luau
+	./zn run keeps exit codes, streams, deadline, CPU limit, timeout, report, and measure buffer
+	./zn gate-queue reports empty and live held queues
+	./zn reap --auto skips silently under repository guards
+.trackers/z-nile/issues/active/c0521/acceptance/gatequeue-cmd.spec.luau
+	z-nile/go/internal/cmd/gatequeue passes unit tests and black-box list, print-dir, lock contention, starter-exit, guard, and gatequeue.pl parity checks
+.trackers/z-nile/issues/active/c0521/acceptance/go-hygiene.spec.luau
+	z-nile/go wave-a packages pass gofmt, go vet, stdlib-only/no-CGO, exported-doc-comment, cmd/zn routing, legacy-file preservation, and reach-check
+.trackers/z-nile/issues/active/c0521/acceptance/reap-cmd.spec.luau
+	z-nile/go/internal/cmd/reap passes unit tests and black-box ps/lsof parsing, leak decision, option refusal, auto guard, and signaling parity checks
+.trackers/z-nile/issues/active/c0521/acceptance/run-cmd.spec.luau
+	z-nile/go/internal/cmd/run passes unit tests and black-box bounded runner, CPU limit, timeout, report, and measure buffer parity checks
+z-nile/tests/acceptance/f0465/approve-apply-rework.spec.luau
+	AC8: --apply runs rework on y (including multiple change rulings on one ticket), records reworked in applied.tsv, leaves unchanged on n, refuses changed contract, and preserves --ruling lesson/ask check
+z-nile/tests/acceptance/f0465/docs-and-handoff.spec.luau
+	AC9: sendback.luau exists and f0453 rework.luau stays the defect rework metric module
+	AC9: f0423.md depends on f0465, hands Design section 6, AC10-AC12, AC16 and steps 3-5 to f0465 with no stale rework.luau/AC11 refs, and updates its Non-goal
+	AC9: usage text and skills document pre-code approval, ./zn rework, <ID>/rework.md, and z-design open-rework rules
+z-nile/tests/acceptance/f0465/pre-code-ready.spec.luau
+	AC1: outside dispatch, ready refuses unapproved normal and risky tickets (raft and raftless) and leaves 0-guess tickets in approve --queue
+	AC1: outside dispatch, a guess recorded since approval causes ready to refuse normal/risky until re-approved
+	AC2: easy tickets ready with no approval and with a guess since approval outside dispatch, while ZN_DISPATCH still requires approval for easy
+z-nile/tests/acceptance/f0465/pre-code-work.spec.luau
+	AC3: normal member waits before coding when unapproved, proceeds after real layer commit despite build-time guess; easy builds unapproved
+z-nile/tests/acceptance/f0465/rework-code.spec.luau
+	AC6: code rework records finish patch-id, survives restack and sync, closes on code edit, fails --check while open/unapproved, waits for re-approval, and clears after approve
+	AC6: stopping a raft after code rework never wedges ready or pre-code approve, and salvaging/re-committing the rejected patch still triggers rework
+z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau
+	AC4: design rework writes append-only rework.md, sets new/draft (keeps preparing), offers draft even in backlog raft, and refuses ready until contract hash changes
+	AC4: active design rework naming a layer-only build guess preserves G<n> requirement into prep and keeps raft membership
+	AC5: idea rework drives end-to-end re-capture via ./zn land, updates capture, gates preparing, keeps idea precedence across multiple open entries, and stops active raft from main checkout
+z-nile/tests/acceptance/f0465/rework-guards.spec.luau
+	AC7: refuses invalid stages, missing finished layer, active outside main checkout, unknown guess, empty note, lesson/ask mismatch, --lessons, flag-value spoofing, and agent/non-terminal calls
+	AC7: Go zn wrapper tests cover rework terminal/env guards and flag-value skipping
+z-nile/tests/acceptance/f0480/go-suite.spec.luau
+	passes gofmt, go vet ./..., and go test ./internal/livecmd and ./cmd/zn
+z-nile/tests/acceptance/f0480/install.spec.luau
+	non-root zn install writes ~/.local/bin/zn with mode 0755 and checks PATH order
+	Go unit tests pin root install to /usr/local/bin/zn owned by root with mode 0755
+z-nile/tests/acceptance/f0480/path-dispatch.spec.luau
+	bare zn runs its own bundled engine rather than checkout ./zn or checkout engine
+	Go unit tests pin ZN_TOP, ZN_CWD, chdir and bundled engine invocation for bare zn
+z-nile/tests/acceptance/f0480/payload-cmds.spec.luau
+	znbuild.sh produces a 0755 executable whose zn run bounds and prints cwd
+	zn live and zn app run the embedded daemon and serve carried index.html and live.js
+z-nile/tests/acceptance/f0480/refresh-system.spec.luau
+	Go unit tests enforce zero writes to root/foreign /usr/local/bin/zn and print sudo zn install iff older
+z-nile/tests/acceptance/f0480/refresh-user.spec.luau
+	rebuilds ~/.local/bin/zn from origin/main on z-nile/ change after sync and done, and skips non-z-nile commits
+z-nile/tests/acceptance/f0480/shared-cache.spec.luau
+	unpacks separately into each HOME's ~/.cache/zn/<id> with all folders mode 0700
+	Go safety tests enforce 0700 folders and refuse foreign-owned or group/world-writable caches
+z-nile/tests/acceptance/f0480/version.spec.luau
+	records latest z-nile/ commit, ignores non-z-nile commits, and extracts nothing on version
+z-nile/tests/acceptance/f0483/go-suite.spec.luau
+	passes gofmt -l, go vet ./..., and go test -count=1 on Go packages
+	passes z-nile/tests/tooling/app-live.node.js
+z-nile/tests/acceptance/f0483/init-models.spec.luau
+	verifies CLI scanning, presets, new marks, xhigh warning, and same-family flags in Go tests
+	refuses non-TTY --models, emits engine-valid Gemini 4 Cost-Optimal & Claude presets, and marks new models NEW
+z-nile/tests/acceptance/f0483/init-modes.spec.luau
+	runs non-vacuous Go tests for wizard modes, origin-owner defaults, local init, and in-repo locate
+	preserves non-interactive walkthrough without TTY and defaults to in-repo when owning origin or local with no remotes
+z-nile/tests/acceptance/f0483/init-rerun.spec.luau
+	shows prior answers as defaults, writes nothing on no-op, and writes only changed files
+z-nile/tests/acceptance/f0483/init-test-webhook.spec.luau
+	detects project test commands, validates https webhooks, and writes notify.toml outside git
+z-nile/tests/acceptance/f0483/setup-ui.spec.luau
+	verifies #t= token capture, Setup rendering, escaping, and no storage in node
+	keeps z-nile/app/index.html identical to f0425 mockup aside from title and live.js
+z-nile/tests/acceptance/f0483/setup-web.spec.luau
+	verifies owner token minting, TTY/agent guards, and /api/setup auth in Go tests
+	gates live /api/setup and refuses `zn app --owner` without a clean human TTY
+z-nile/tests/acceptance/f0483/work-ui.spec.luau
+	runs ./zn work --ui with fake browser openers, registers the worker, and refuses --ui on subcommands
+	verifies Go unit tests for work --ui TTY/agentenv owner-token gating
+z-nile/tests/acceptance/f0486/first-install.spec.luau
+	downloaded zn-darwin-arm64 and SHA256SUMS pass shasum -a 256 -c and zn install writes 0755 ~/.local/bin/zn
+z-nile/tests/acceptance/f0486/go-suite.spec.luau
+	passes gofmt, go vet ./..., go test ./internal/release, and release/upgrade tests in ./cmd/zn
+z-nile/tests/acceptance/f0486/release.spec.luau
+	zn release builds darwin/arm64 from origin/main, writes SHA256SUMS and first-install notes, syncs commit, and creates release
+	zn release refuses outside a pickman checkout, refuses existing tags, and keeps zn release <R-id> routing to engine
+z-nile/tests/acceptance/f0486/upgrade-guards.spec.luau
+	zn upgrade skips downloads and leaves binary unchanged on identical, ahead, diverged, unknown commit, API error, and bad flags
+z-nile/tests/acceptance/f0486/upgrade-refusals.spec.luau
+	zn upgrade exits non-zero when repository has no release or binary is owned by root/another user
+z-nile/tests/acceptance/f0486/upgrade.spec.luau
+	zn upgrade compares before downloading, upgrades atomically on behind with valid SHA-256, and deletes download on mismatch
+z-nile/tests/tooling/approve-walk.spec.luau
+	sets up two stacked rafts, a raftless ticket and a draft
+	--queue writes the run for a raft and the stack under it, bottom first, and nothing outside the run folder
+	--queue also writes the facts the app's Approvals view reads, bottom of the stack first (f0437)
+	a fenced run (the live layer off) without ZN_LIVE_DIR writes no facts, and a scoped queue says its scope (f0437 review 3, 4)
+	a checkout behind origin/main is refused, and after a sync the brief carries the new guess
+	a local contract that cannot be built is named; a prep worktree's place gets only 'walk from'
+	a raft alone lists its own tickets; --walk lists one; no scope lists the project, with the draft still being worked
+	--ruling writes one row with no terminal, only into the run's rulings.tsv
+	every recording form is refused without a terminal, under ZN_DISPATCH and inside a session, with the way out
+	an agy session (ANTIGRAVITY_AGENT alone) on a terminal: --apply is refused and records nothing
+	--apply records only for a y at the terminal, with the owner's walkthrough in the row
+	any answer but y records nothing, and the ruling waits for a later --apply
+	the prompt is one line, at most 5 guesses cut to 80 characters, and a pointer to the rest
+	a change ruling asks y/N, leaves unchanged on n, and runs ./zn rework on y
+	a hand-made run is refused: no queue.tsv, or a ticket that does not wait now
+	an approval that is already there is counted as already approved, not as approved
+	an approval is refused when the design changed since it was walked, naming the part
+	refuses a CLI it cannot start interactively and names the --queue path
+	the walk form refuses a missing [roles.approve] and a CLI it cannot start interactively, naming the role
+	a CLI that exits with an error still offers --apply for the rulings it wrote, asking first
+	the walk form starts the CLI that [roles.approve] names, with the session variable, then applies
+	the repository's .models.toml names [roles.approve] as claude on claude-opus-5-5
+	--queue makes the themes facts again, with the approval time of the queue just made (f0437 round 2)
+	a facts file that cannot be written removes the old one and says so (f0437 review 2)
+z-nile/tests/tooling/easy-path.spec.luau
+	a complete short note is found and has no problem
+	a document with no Short note heading has none: not found, no problem
+	a note missing a part, with an empty part, or without a backticked path names the part
+	a Short note heading at another level and plain Problem: lines work
+	an easy ticket with the note and no design review is light
+	an easy ticket with no design review and no note, or a broken note, is not light
+	an easy ticket with a design review needs no note (the old path is unchanged), and unjudged facts pass
+	a normal or risky ticket is refused as before, note or not
+	a review that says Level: normal or risky makes the ticket not light, from either kind of review
+	easy.raised: the highest wins, easy and no line raise nothing, a bad value is a problem
+	easy.reviewTexts picks design-review and final-review files only
+	lightready.check: an easy ticket with the note, a check line and nothing else is taken
+	the final review's text says it also judges the short note and may raise the level
+	c0435 review 2 F2: every spelling of a Level line raises, and a Level line that is no level refuses
+	c0435 review 2 F3: the guard list holds the files that decide what is light, and a closer .models.toml
+	c0458 (inverts c0435 review 2 F4): ready accepts an easy member with no design review, on the light path or not
+	c0458 / f0464: the walk readies an easy ticket that is not light and has no design review
+	c0435 review 2 F5: risk: is part of the approval contract, only when it is not normal
+	c0435 review 2 F7: the note counts only under Design, and its Test path must be in check.sh
+	c0435 review 3 A: every spelling of a Level line raises, the first word counts, prose and fences do not
+	c0435 review 3 A: a Level problem refuses ready, and the light rule never falls through
+	c0435 review 3 D: a real easy ticket goes from the note to a passing trace claim derivation
+	c0435 review 3 F: the files that hold the easy path's rules are protected
+z-nile/tests/tooling/f0465-fixes.spec.luau
+	F1: unnamed work.decide, --one, queue, and activityOf handle raftless and backlog-raft open reworks
+	F1 CLI: unnamed work next and --one offer draft (never fix) for raftless and backlog-raft reworks
+	F2 & F3: sync on finished 1-layer and 2-layer rafts preserves rework/trace, rejects evil merges, and post-stop pre-code approve + WIP commits behave properly
+z-nile/tests/tooling/live-autostart.spec.luau
+	a daemon started inside ./zn run --time 5 outlives it, is no leak, and exits by itself when idle
+	ten clients writing at once with no daemon end with one daemon and ten replies
+	with no binary and no Go every op exits 3 naming SETUP.md, in well under a second
+	an older Go exits 3 naming the version, and a missing ZN_LIVE_BIN exits 3
+	a built binary keeps working when Go is gone and a source is newer
+	a missing binary is built on the first op, and rebuilt only when a Go source is newer
+	a failed rebuild is tried once per source change, says one line, and keeps the existing binary
+	out=$(./zn live register ...) returns at once: the daemon holds none of the caller's pipes
+z-nile/tests/tooling/live-cli.spec.luau
+	AC14: two claims of one unit started together, 20 times, give one exit 0 and one exit 1 naming the winner
+	AC15: a wait started before another worker's release exits 0 printing that release's seq; with nothing it exits 75
+	AC16: a killed worker's claim is released (lost) and removed, and another worker takes the unit
+	AC17: the first write op starts a daemon, a read op with none exits 3 and starts none, status names the daemon
+	AC18: an op from a second worktree of the fixture repository answers from the same daemon
+	F8: run from another repository or from /, ./zn live serves its own checkout's state, never the caller's
+	F5: a worktree whose .git file holds a relative gitdir leads to its main checkout, from / and from inside
+z-nile/tests/tooling/livecall.spec.luau
+	with no binary every function answers unavailable at once
+	a binary that exits 3, prints junk, prints JSON, or dies mid-call gives a result and no error
+	the real binary with a stopped daemon: the call ends unavailable within its budget
+	under the check fence a tracker command reaches no default state directory: no daemon, no directory
+	a poke reason is cleaned and cut to 500 bytes at a character boundary
+	an exit 1 with no JSON line is not a refusal: it is unavailable
+	an agent's markers do not stop the start of a daemon; ZN_LIVE_NO_START=1, set by a person or a wrapper, does
+	emit and poke pass sorted flags and leave empty fields out
+	with the real daemon: run, snapshot and poke answer, and the binary is found by ZN_LIVE_BIN
+	an exit code nobody defined is answered as unavailable, and a descendant holding stdout cannot block
+	a binary that cannot be started, or is a folder, still gives a result
+	emit rounds numbers to integers and ignores a field that is not an event field, saying so
+z-nile/tests/tooling/readycheck.spec.luau
+	refuses questions, a held raft, and a missing approval
+	outside dispatch an easy member may gain a guess while normal refuses until re-approved (f0465)
+	a Guessed line must name a recorded guess, and --on takes the base raft's members as done (f0399)
+	accepts a member whose approval still holds
+	proceeds exactly when reason and the publish-tree record are both nil
+	enforces rework.md missing-guess, open-rework, since-rework, and backlog code-rework rules (f0465)
+z-nile/tests/tooling/rounds-work-next.spec.luau
+	an unanswered changes review asks for its answer
+	an answered serious round below the maximum files the next round, and says what it checks
+	a refutation of a serious round below the maximum files the next round with no ruling
+	an answered round with only low findings is settled: the next action is done
+	an answered round at the maximum is settled and says so, and an approval settles
+	a review file with no verdict and no findings is malformed, not settled
+	a ruling committed on the layer is seen from the main checkout and from the raft's worktree (F2)
+	a raft with an easy and a risky member takes the risky maximum: final round 3
+	a final round settles at the code maximum, and the last-round hint names the final review (N2, N3)
+	a lower layer's older raft document never overrides the top layer's ruling (N4b)
+	a member with risk: high stops the raft and names the problem
+z-nile/tests/tooling/sendback.spec.luau
+	parses and renders single and multi-entry rework.md round-trip
+	refuses malformed rework.md texts
+	validates appendOnly and rejects rewriting prior entries or skipping entries
+	validates docGuard for design->draft and status transitions
+	reseals matching idea/design hashes and skips code entries
+	advances UTC timestamps monotonically across boundaries
+	evaluates entryOpen, state, needsIdea, maxIdeaN, and backlog/unfinished/finished layerState
+z-nile/tests/tooling/setup-custom-models.spec.luau
+	accepts custom multi-model agy, claude, agent, and multi-CLI .models.toml outputs
+z-nile/tests/tooling/waiting.spec.luau
+	rule 1: a draft design or an open rework is being worked, whatever else is true
+	rule 2: an approval.md that does not parse waits
+	rule 3: a rework newer than the approval waits, even though the approval holds
+	rule 4: a guess recorded since, or any other change, waits and names the parts
+	rule 5: no approval waits only with guesses, Lands: approved, or preCode
+	rule 6: a standing approval is clear
+	every combination of the facts gets the verdict of the first matching rule
+	a unit waits if any member waits, else is working if any is, else is clear
+	order puts the raft a stack is built on first, then layers, then ids; sorting by id alone would not
+z-nile/tests/tooling/work-ui-flags.spec.luau
+	refuses --ui on work next, queue, status, and graph with usage text

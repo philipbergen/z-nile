@@ -1,0 +1,20 @@
+$ zn approve c0011 --check
+exit 1
+--- stdout
+--- stderr
+c0011 has no approval
+$ zn approve c0010 --check
+exit 1
+--- stdout
+--- stderr
+c0010 has no approval
+$ zn approve c0999 --check
+exit 1
+--- stdout
+--- stderr
+tracker approve: no such tracker item: c0999
+$ zn approve c0011 --check  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+c0011 has no approval

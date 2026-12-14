@@ -257,10 +257,12 @@ func TestALoginThatCannotBeAskedForFailsFast(t *testing.T) {
 	f, hostDir, _, _ := hostWithEngine(t)
 	f.step(t, "list")
 	pids := stubSSH(t, f)
-	engine := f.d.child
-	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
+	origHook := f.d.onHostNative
+	f.d.onHostNative = func(dir string, env []string) {
+		if origHook != nil {
+			origHook(dir, env)
+		}
 		gitOut(t, filepath.Join(hostDir, ".trackers"), "remote", "set-url", "origin", "git@example.invalid:o/tracker.git")
-		return engine(path, argv, env, out, errw)
 	}
 	code, errOut := runWithin(t, f, pids, []string{"new", "issue", "f", "login", "--desc", "x"})
 	engineSaid := false // the engine's message (git's words span lines) up to zn's next line
@@ -273,7 +275,7 @@ func TestALoginThatCannotBeAskedForFailsFast(t *testing.T) {
 	}
 	// zn's own fetch (the origin is the ssh one now): not fatal to list, which works from main as last fetched, but
 	// its words say what to do
-	f.d.child = engine
+	f.d.onHostNative = origHook
 	code, errOut = runWithin(t, f, pids, []string{"list"})
 	if !strings.Contains(errOut, "could not be asked for here") || !strings.Contains(errOut, "ssh agent") {
 		t.Errorf("zn's own fetch: exit %d: %s", code, errOut)

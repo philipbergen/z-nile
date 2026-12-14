@@ -1,0 +1,5 @@
+- design-review-001 F1 (erred z-design): z-design/a-changed-runner-is-run-nested-in-prep
+- design-review-001 F2 (erred z-design): one-off: moving native Go command dispatch ahead of payload extraction in cmd/zn/main.go required removing the ok guard on wantsFrontDoor so host-repo refusal still applies to payload-less builds
+- design-review-001 F3 (erred z-design): one-off: missed four edge details when porting cmd/reap.luau (subdir --auto top resolution, non-git fail-closed default scope, quiet unreadable ps line skip, and agy/--session-end --under validation)
+- design-review-001 F4 (erred z-design): one-off: omitted direct-exec start-error exit code in cmd/run.Run and live waiter-list/stale-prune test coverage in cmd/gatequeue acceptance
+- design-review-001 F5 (erred zz-test, upstream z-design): one-off: invoked ./zn through bash and placed scratch files under fixture .cache/<generic> instead of the spec's own .cache/c0521-cli-parity folder

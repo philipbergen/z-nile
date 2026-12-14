@@ -1,0 +1,9 @@
+$ zn watch-check
+exit 0
+--- stdout
+--- stderr
+$ zn watch-check
+exit 1
+--- stdout
+--- stderr
+z-nile/tests/b.spec.luau has no watch file

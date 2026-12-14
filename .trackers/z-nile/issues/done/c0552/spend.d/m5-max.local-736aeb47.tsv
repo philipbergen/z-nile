@@ -1,0 +1,2 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-08 03:28	capture claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=11422 in=8640 out=2782	0	0	capture	11422	gemini-4-hydrogen-medium					wall,cpu,ai

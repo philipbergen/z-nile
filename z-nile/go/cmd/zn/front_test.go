@@ -228,7 +228,27 @@ func realEngineIn(t *testing.T, f *fake, cache string) *engineRun {
 	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) {
 		return start(path, argv, env, out, errw), nil
 	}
+	f.d.onHostNative = func(dir string, env []string) {
+		r.dir, r.env = dir, env
+	}
 	return r
+}
+
+// runHostLegacyEngine invokes runInTracker directly against the extracted payload for child-runner error tests
+// now that all host-allowed commands run natively in Go.
+func runHostLegacyEngine(t *testing.T, f *fake, eng *engineRun, args ...string) int {
+	t.Helper()
+	tr, err := locate(f.d)
+	if err != nil || tr == nil {
+		t.Fatalf("locate tracker: %v (tr=%v)", err, tr)
+	}
+	luns, _ := filepath.Glob(filepath.Join(eng.cacheDir, "zn", "*", "bin", "lune"))
+	if len(luns) != 1 {
+		t.Fatalf("expected 1 extracted lune in %s, got %v", eng.cacheDir, luns)
+	}
+	payloadDir := filepath.Dir(filepath.Dir(luns[0]))
+	argv := append([]string{luns[0], "run", filepath.Join(payloadDir, "z-nile", "engine", "main"), "--"}, args...)
+	return runInTracker(f.d, tr, payloadDir, luns[0], argv)
 }
 
 // luneMissingIsFatal says a real-engine test that finds no pinned Lune fails rather than skips: under the gate
@@ -247,9 +267,11 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 		}
 	}
 	cmd.Env = append(env, "GIT_TEMPLATE_DIR="+gitTemplate(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@x.invalid", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@x.invalid")
-	out, err := cmd.CombinedOutput()
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
+		t.Fatalf("git %v: %v\n%s%s", args, err, out, stderr.String())
 	}
 	return strings.TrimSpace(string(out))
 }
@@ -347,6 +369,14 @@ func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
 	os.WriteFile(filepath.Join(like, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
 	os.WriteFile(filepath.Join(like, "z-nile", "projects.toml"), []byte("x"), 0o644)
 	outside := resolved(t)
+	for p := outside; p != filepath.Dir(p); p = filepath.Dir(p) {
+		if _, err := os.Stat(filepath.Join(p, ".trackers")); err == nil {
+			if dir, err := filepath.EvalSymlinks("/bin"); err == nil {
+				outside = dir
+			}
+			break
+		}
+	}
 	cases := []struct {
 		name    string
 		dir     string
@@ -364,11 +394,11 @@ func TestWithNoTrackerTheEngineStartsAsBefore(t *testing.T) {
 		f.d.cwd = func() (string, error) { return c.dir, nil }
 		changed := ""
 		f.d.chdir = func(d string) error { changed = d; return nil }
-		if code := run([]string{"list", "--all"}, f.d); code != 0 || len(f.execs) != 1 {
+		if code := run([]string{"work", "--all"}, f.d); code != 0 || len(f.execs) != 1 {
 			t.Fatalf("%s: exit %d, %d execs: %s", c.name, code, len(f.execs), f.errOut.String())
 		}
 		argv := f.execs[0].argv
-		if len(argv) != 6 || argv[1] != "run" || argv[3] != "--" || argv[4] != "list" || argv[5] != "--all" {
+		if len(argv) != 6 || argv[1] != "run" || argv[3] != "--" || argv[4] != "work" || argv[5] != "--all" {
 			t.Errorf("%s: argv %q", c.name, argv)
 		}
 		if changed != c.wantTop {
@@ -417,7 +447,7 @@ func TestBareZnSetsTopCwdChdirsAndRunsBundledEngine(t *testing.T) {
 	f.d.cwd = func() (string, error) { return sub, nil }
 	changed := ""
 	f.d.chdir = func(d string) error { changed = d; return nil }
-	if code := run([]string{"list"}, f.d); code != 0 || len(f.execs) != 1 {
+	if code := run([]string{"work"}, f.d); code != 0 || len(f.execs) != 1 {
 		t.Fatalf("exit %d, %d execs: %s", code, len(f.execs), f.errOut.String())
 	}
 	if changed != repo {
@@ -478,7 +508,7 @@ func TestARefusedTrackerStopsBeforeTheEngine(t *testing.T) {
 	}
 	f.d.chdir = func(string) error { t.Error("zn changed folder"); return nil }
 	hostBefore, _ := openHost(t, hostDir).Snapshot()
-	if code := run([]string{"list"}, f.d); code != exitRefused {
+	if code := run([]string{"status"}, f.d); code != exitRefused {
 		t.Errorf("exit %d", code)
 	}
 	if len(f.execs) != 0 {

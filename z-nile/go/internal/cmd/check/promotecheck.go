@@ -1,0 +1,125 @@
+package check
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/deliveryutil"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/store"
+)
+
+// RunPromoteCheck executes `./zn promote-check <R-id|issue-id>` and returns its exit code.
+func RunPromoteCheck(ctx context.Context, env guardutil.Env, args []string) int {
+	e := env.Normalized()
+	pos, _ := cli.ParseFlags(args, nil)
+	if err := runPromoteCheck(ctx, e, pos); err != nil {
+		return stateutil.WriteErr(e.Stderr, "promote-check", err)
+	}
+	return 0
+}
+
+func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
+	if len(pos) == 0 || pos[0] == "" {
+		return stateutil.CLIFail("usage: promote-check <R-id|issue-id>")
+	}
+	tracker, err := store.OpenTracker(e.RepoRoot)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	raft, err := tracker.Get(pos[0])
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	var lintMembers []deliveryutil.CheckLintTarget
+	if raft.Kind == store.KindRaft {
+		ms, merr := tracker.Members(raft.ID)
+		if merr != nil {
+			return stateutil.EngineErr(merr)
+		}
+		lintMembers = make([]deliveryutil.CheckLintTarget, 0, len(ms))
+		for _, m := range ms {
+			lintMembers = append(lintMembers, deliveryutil.CheckLintTarget{Dir: m.Dir, ID: m.ID, Kind: m.Kind, State: m.State})
+		}
+	}
+	lintProblems, err := deliveryutil.LintCheckItem(e.RepoRoot, deliveryutil.CheckLintTarget{Dir: raft.Dir, ID: raft.ID, Kind: raft.Kind, State: raft.State}, lintMembers)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	if len(lintProblems) > 0 {
+		for _, p := range lintProblems {
+			fmt.Fprintf(e.Stderr, "check.sh lint: %s\n", p)
+		}
+		return stateutil.CLIFail("check.sh static lint failed (see above)")
+	}
+	fmt.Fprintf(e.Stdout, "=== %s: dry-run promotion of acceptance specs (type check + meta + spec-isolation)\n", raft.ID)
+	items, err := deliveryutil.PromotedItems(tracker, *raft)
+	if err != nil {
+		return stateutil.EngineErr(err)
+	}
+	copied, ok, checkErr := withPromotedCopies(ctx, e, tracker, *raft, items, func(specs []string) (bool, error) {
+		fmt.Fprintf(e.Stdout, "copied %d acceptance specs\n", len(specs))
+		resOK, _, cerr := deliveryutil.PromotedChecksAll(ctx, e, tracker, *raft, specs, false)
+		return resOK, cerr
+	})
+	_ = copied
+	if checkErr != nil {
+		return stateutil.EngineErr(checkErr)
+	}
+	if !ok {
+		return stateutil.CLIFail("promoted acceptance specs would break tests/ (see above)")
+	}
+	fmt.Fprintln(e.Stdout, "promote-check OK")
+	return nil
+}
+
+func withPromotedCopies(ctx context.Context, e guardutil.Env, tracker *store.Tracker, _ store.Item, items []store.Item, fn func([]string) (bool, error)) ([]string, bool, error) {
+	copied := make([]string, 0)
+	for _, m := range items {
+		acc := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), "acceptance")
+		destRel := deliveryutil.PromotedDir(tracker.Registry, m)
+		dest := filepath.Join(e.RepoRoot, filepath.FromSlash(destRel))
+		if guardutil.IsDir(acc) && !guardutil.IsDir(dest) {
+			if err := os.MkdirAll(dest, 0o755); err != nil {
+				return nil, false, err
+			}
+			entries, rerr := os.ReadDir(acc)
+			if rerr != nil {
+				return nil, false, rerr
+			}
+			for _, ent := range entries {
+				if ent.IsDir() {
+					continue
+				}
+				raw, ferr := os.ReadFile(filepath.Join(acc, ent.Name()))
+				if ferr != nil {
+					return nil, false, ferr
+				}
+				if werr := os.WriteFile(filepath.Join(dest, ent.Name()), raw, 0o644); werr != nil {
+					return nil, false, werr
+				}
+				if strings.HasSuffix(ent.Name(), ".spec.luau") {
+					copied = append(copied, destRel+"/"+ent.Name())
+				}
+			}
+		}
+	}
+	defer func() {
+		for _, m := range items {
+			destRel := deliveryutil.PromotedDir(tracker.Registry, m)
+			dest := filepath.Join(e.RepoRoot, filepath.FromSlash(destRel))
+			if guardutil.IsDir(dest) {
+				if _, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "ls-files", "--error-unmatch", destRel); err != nil || code != 0 {
+					_ = os.RemoveAll(dest)
+				}
+			}
+		}
+	}()
+	ok, err := fn(copied)
+	return copied, ok, err
+}

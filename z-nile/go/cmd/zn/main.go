@@ -17,6 +17,10 @@ import (
 	"syscall"
 	"time"
 
+	cmdgatequeue "znile/internal/cmd/gatequeue"
+	cmdquery "znile/internal/cmd/query"
+	cmdreap "znile/internal/cmd/reap"
+	cmdrun "znile/internal/cmd/run"
 	"znile/internal/host"
 	"znile/internal/livecmd"
 	"znile/internal/payload"
@@ -57,6 +61,7 @@ type deps struct {
 	statOwner         func(path string) (bool, int)
 	binVersionCommit  func(path string) string
 	rebuildZn         func(top, commit, out string) error
+	onHostNative      func(dir string, env []string)
 }
 
 func main() {
@@ -87,9 +92,9 @@ func versionLabel() string {
 	return build
 }
 
-// run is zn: `version`, `init`, `install`, `upgrade` and GitHub `release` run in Go, `run`, `live` and `app` use the
-// embedded runtime, and every other command goes to the engine under the extracted Lune. It returns only when something
-// failed or the (fake) exec returned.
+// run is zn: `version`, `init`, `install`, `upgrade`, GitHub `release`, `run`, `gate-queue`, and `reap` run in Go,
+// `live` and `app` use the embedded runtime, and every other command goes to the engine under the extracted Lune. It
+// returns only when something failed or the (fake) exec returned.
 func run(args []string, d deps) int {
 	if len(args) > 0 && args[0] == "init" { // answered in Go: the engine is not needed and not started
 		return runInit(args[1:], d)
@@ -102,6 +107,21 @@ func run(args []string, d deps) int {
 	}
 	if len(args) > 0 && args[0] == "release" && isGitHubReleaseArgs(args[1:]) {
 		return runRelease(args[1:], d)
+	}
+	if len(args) > 0 && args[0] == "run" {
+		var dir string
+		if d.cwd != nil {
+			if c, err := d.cwd(); err == nil {
+				dir = c
+			}
+		}
+		return cmdrun.Run(context.Background(), args[1:], cmdrun.Options{
+			Dir:    dir,
+			Env:    d.env,
+			Stdin:  d.stdin,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+		})
 	}
 	p, ok := d.embedded()
 	if len(args) == 1 && args[0] == "version" {
@@ -122,7 +142,7 @@ func run(args []string, d deps) int {
 		return 0
 	}
 	var tracker *host.Tracker
-	if ok && wantsFrontDoor(args) {
+	if (ok || (len(args) > 0 && (args[0] == "gate-queue" || args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args) || isWaveB2Cmd(args) || isWaveCCmd(args[0])))) && wantsFrontDoor(args) {
 		var err error
 		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
@@ -140,6 +160,101 @@ func run(args []string, d deps) int {
 			return exitRefused
 		}
 	}
+	if tracker == nil && len(args) > 0 && args[0] == "gate-queue" {
+		var dir string
+		if d.cwd != nil {
+			if c, err := d.cwd(); err == nil {
+				dir = c
+			}
+		}
+		uid := 0
+		if d.getuid != nil {
+			uid = d.getuid()
+		}
+		return cmdgatequeue.Run(context.Background(), args[1:], cmdgatequeue.Options{
+			Dir:    dir,
+			Env:    d.env,
+			Stdin:  d.stdin,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+			UID:    uid,
+		})
+	}
+	if tracker == nil && len(args) > 0 && args[0] == "reap" {
+		var dir string
+		if d.cwd != nil {
+			if c, err := d.cwd(); err == nil {
+				dir = c
+			}
+		}
+		uid := 0
+		if d.getuid != nil {
+			uid = d.getuid()
+		}
+		return cmdreap.Run(context.Background(), args[1:], cmdreap.Runner{
+			Dir:    dir,
+			Env:    d.env,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+			UID:    uid,
+		})
+	}
+	if tracker == nil && len(args) > 0 && cmdquery.Handles(args[0]) {
+		lowerEngineCPU(d)
+		var dir string
+		env := d.env
+		if d.cwd != nil {
+			if cwd, err := d.cwd(); err == nil {
+				dir = cwd
+				if top, rel, ok := gitRepoTop(cwd, d.env); ok {
+					dir = top
+					env = withEnv(d.env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
+				}
+			}
+		}
+		code, _ := cmdquery.Run(context.Background(), args[0], args[1:], cmdquery.Options{
+			Dir:    dir,
+			Env:    env,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+		})
+		return code
+	}
+	if tracker == nil && len(args) > 0 && isWaveA3Cmd(args[0]) {
+		lowerEngineCPU(d)
+		var dir string
+		env := appendRokitBin(d.env, d.env)
+		if d.cwd != nil {
+			if cwd, err := d.cwd(); err == nil {
+				dir = cwd
+				if top, rel, ok := gitRepoTop(cwd, env); ok {
+					dir = top
+					env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
+				}
+			}
+		}
+		return dispatchWaveA3(context.Background(), args[0], args[1:], cmdquery.Options{
+			Dir:    dir,
+			Env:    env,
+			Stdout: d.stdout,
+			Stderr: d.stderr,
+		})
+	}
+	if tracker == nil && len(args) > 0 && isWaveBCmd(args) {
+		if code, handled := dispatchWaveB(args, d, nil, ""); handled {
+			return code
+		}
+	}
+	if tracker == nil && len(args) > 0 && isWaveB2Cmd(args) {
+		if code, handled := dispatchWaveB2(args, d); handled {
+			return code
+		}
+	}
+	if tracker == nil && len(args) > 0 && isWaveCCmd(args[0]) {
+		if code, handled := dispatchWaveC(args, d, p, ok); handled {
+			return code
+		}
+	}
 	if !ok {
 		fmt.Fprintln(d.stderr, "zn: this binary has no embedded Lune and engine (it was built with a plain go build). Build it with z-nile/lib/znbuild.sh.")
 		return exitUnavailable
@@ -154,9 +269,6 @@ func run(args []string, d deps) int {
 		fmt.Fprintf(d.stderr, "zn: %v\n", err)
 		return exitRefused
 	}
-	if len(args) > 0 && args[0] == "run" {
-		return runBoundedCmd(args[1:], d, dir)
-	}
 	if len(args) > 0 && args[0] == "live" {
 		return livecmd.RunLive(args[1:], liveOpts(d, p.AppRoot(dir)))
 	}
@@ -166,40 +278,33 @@ func run(args []string, d deps) int {
 	lune := filepath.Join(dir, "bin", "lune")
 	argv := append([]string{lune, "run", filepath.Join(dir, "z-nile", "engine", "main"), "--"}, args...)
 	if tracker != nil {
+		if len(args) > 0 && cmdquery.Handles(args[0]) {
+			return runNativeInTracker(args, d, tracker, dir)
+		}
+		if len(args) > 0 && isWaveA3Cmd(args[0]) {
+			return runNativeAuditInTracker(args, d, tracker, dir)
+		}
+		if len(args) > 0 && isWaveBCmd(args) {
+			if code, handled := dispatchWaveB(args, d, tracker, dir); handled {
+				return code
+			}
+		}
 		return runInTracker(d, tracker, dir, lune, argv)
 	}
 	return runLocalEngine(args, d, dir, p.AppRoot(dir), lune, argv)
 }
 
-func runBoundedCmd(args []string, d deps, dir string) int {
-	perlPath, err := exec.LookPath("perl")
-	if err != nil {
-		perlPath = "/usr/bin/perl"
+func lowerEngineCPU(d deps) {
+	if d.lowerCPU == nil {
+		return
 	}
-	env := appendRokitBin(withLuneFirst(d.env, filepath.Join(dir, "bin")), d.env)
-	if envLookup(env, "ZN_MEASURED") == "" {
-		if d.cwd != nil {
-			if cwd, err := d.cwd(); err == nil {
-				if top, _, ok := gitRepoTop(cwd, env); ok {
-					env = withEnv(env, map[string]string{
-						"ZN_TOP":             top,
-						"ZN_MEASURE_BUFFER":  "1",
-						"ZN_MEASURE_KIND":    "run",
-						"ZN_MEASURE_PHASE":   "other",
-						"ZN_MEASURE_SUBJECT": "run",
-					})
-				}
-			}
+	lim := uint64(1800)
+	if v := envLookup(d.env, "ZN_ENGINE_CPU"); v != "" {
+		if n, err := strconv.ParseUint(v, 10, 64); err == nil {
+			lim = n
 		}
-	} else {
-		env = withoutEnv(env, "ZN_MEASURE_BUFFER")
 	}
-	argv := append([]string{perlPath, filepath.Join(dir, "z-nile", "lib", "bounded.pl")}, args...)
-	if err := d.exec(perlPath, argv, env); err != nil {
-		fmt.Fprintf(d.stderr, "zn: cannot run %s: %v\n", perlPath, err)
-		return exitRefused
-	}
-	return 0
+	d.lowerCPU(lim)
 }
 
 func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []string) int {
@@ -213,15 +318,7 @@ func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []str
 			return code
 		}
 	}
-	if d.lowerCPU != nil {
-		lim := uint64(1800)
-		if v := envLookup(d.env, "ZN_ENGINE_CPU"); v != "" {
-			if n, err := strconv.ParseUint(v, 10, 64); err == nil {
-				lim = n
-			}
-		}
-		d.lowerCPU(lim)
-	}
+	lowerEngineCPU(d)
 	env := appendRokitBin(withLuneFirst(d.env, filepath.Join(dir, "bin")), d.env)
 	if len(args) > 0 && args[0] == "work" {
 		if appArgs, wantUI, liveOff := workUIAppArgs(args[1:], d); wantUI {
@@ -442,17 +539,6 @@ func lowerCPULimit(limit uint64) {
 	}
 }
 
-func withoutEnv(env []string, key string) []string {
-	out := make([]string, 0, len(env))
-	for _, e := range env {
-		k, _, _ := strings.Cut(e, "=")
-		if k != key {
-			out = append(out, e)
-		}
-	}
-	return out
-}
-
 func cleanGitEnv(env []string) []string {
 	out := make([]string, 0, len(env))
 	for _, e := range env {
@@ -519,11 +605,15 @@ func appendRokitBin(env, srcEnv []string) []string {
 					return out
 				}
 			}
-			out[i] = "PATH=" + v + ":" + rokit
+			if v == "" {
+				out[i] = "PATH=" + rokit
+			} else {
+				out[i] = "PATH=" + v + ":" + rokit
+			}
 			return out
 		}
 	}
-	return out
+	return append(out, "PATH="+rokit)
 }
 
 // runInTracker runs the engine in a host's tracker: zn takes the tracker's lock, prepares the worktree, then runs the
@@ -561,6 +651,42 @@ func runInTracker(d deps, tracker *host.Tracker, dir, lune string, argv []string
 			code = 1
 		}
 	}
+	steps, err := tracker.Refresh(dir)
+	for _, s := range steps {
+		fmt.Fprintln(d.stderr, "zn: "+s)
+	}
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn: the command ran, but the tracker's worktree stays where it was: %v\n", err)
+	}
+	return code
+}
+
+// runNativeInTracker runs a host-allowed Wave A2 query command natively in Go under the tracker lock,
+// terminal output filter, sanitized environment, and post-run refresh without invoking Lune.
+func runNativeInTracker(args []string, d deps, tracker *host.Tracker, dir string) int {
+	lock, err := host.LockTracker(tracker.Dir, 30*time.Second)
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn: %v\n", err)
+		return exitRefused
+	}
+	defer lock.Release()
+	env, err := enterTrackerNative(d, tracker, dir, d.env)
+	if err != nil {
+		fmt.Fprintf(d.stderr, "zn: %v\n", err)
+		return exitRefused
+	}
+	if d.onHostNative != nil {
+		d.onHostNative(tracker.Work, env)
+	}
+	out, errOut := newTerminalFilter(d.stdout), newTerminalFilter(d.stderr)
+	code, _ := cmdquery.Run(context.Background(), args[0], args[1:], cmdquery.Options{
+		Dir:    tracker.Work,
+		Env:    env,
+		Stdout: out,
+		Stderr: errOut,
+	})
+	out.Flush()
+	errOut.Flush()
 	steps, err := tracker.Refresh(dir)
 	for _, s := range steps {
 		fmt.Fprintln(d.stderr, "zn: "+s)

@@ -1,0 +1,94 @@
+package guardutil
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"io"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"znile/internal/gitx"
+)
+
+// BatchBlobsTimeout bounds one streamed `git cat-file --batch` read; generous, since `metrics` reads every ledger of the tracker in one call.
+const BatchBlobsTimeout = 5 * time.Minute
+
+var batchHeaderRe = regexp.MustCompile(`^[0-9a-fA-F]+ ([a-zA-Z]+) (\d+)$`)
+
+// BatchBlobs reads the blobs named by specs (`<rev>:<path>`) in one streamed `git cat-file --batch` process run in dir
+// with env, under BatchBlobsTimeout. A spec git cannot resolve, or one that names no blob, is left out of the map. When git
+// fails after it started, the error comes back with the blobs read before the failure.
+func BatchBlobs(ctx context.Context, dir string, env []string, specs []string) (map[string]string, error) {
+	out := make(map[string]string, len(specs))
+	if len(specs) == 0 {
+		return out, nil
+	}
+	gitBin, err := gitx.LookGitInEnv(dir, env)
+	if err != nil {
+		return nil, err
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(ctx, BatchBlobsTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, gitBin, "cat-file", "--batch")
+	cmd.Dir = dir
+	if env != nil {
+		cmd.Env = env
+	}
+	stdinPipe, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	stdoutPipe, err := cmd.StdoutPipe()
+	if err != nil {
+		_ = stdinPipe.Close()
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+
+	writeDone := make(chan struct{})
+	go func() {
+		defer close(writeDone)
+		defer stdinPipe.Close()
+		_, _ = io.WriteString(stdinPipe, strings.Join(specs, "\n")+"\n")
+	}()
+
+	reader := bufio.NewReader(stdoutPipe)
+	for _, key := range specs {
+		headerLine, rerr := reader.ReadString('\n')
+		if rerr != nil {
+			break
+		}
+		m := batchHeaderRe.FindStringSubmatch(strings.TrimSuffix(headerLine, "\n"))
+		if m == nil {
+			continue // "<spec> missing" and similar one-line answers carry no body
+		}
+		size, serr := strconv.Atoi(m[2])
+		if serr != nil || size < 0 {
+			continue
+		}
+		body := make([]byte, size)
+		if _, rerr := io.ReadFull(reader, body); rerr != nil {
+			break
+		}
+		// Consume the trailing newline git cat-file --batch emits after every object body.
+		_, _ = reader.ReadByte()
+		if m[1] == "blob" {
+			out[key] = string(body)
+		}
+	}
+	_, _ = io.Copy(io.Discard, reader)
+	<-writeDone
+	if werr := cmd.Wait(); werr != nil {
+		return out, fmt.Errorf("git cat-file --batch failed: %w", werr)
+	}
+	return out, nil
+}

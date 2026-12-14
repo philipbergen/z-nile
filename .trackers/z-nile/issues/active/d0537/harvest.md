@@ -1,0 +1,3 @@
+- design-review-001 F1 (erred zz-test, upstream z-design): one-off: omitted the wrong-sha subcase listed in the test title and cloned five separate fakecli harnesses instead of sharing one
+- design-review-001 F2 (erred zz-test, upstream z-design): zz-test/pin-fail-safes-where-they-act
+- design-review-001 F3 (erred z-design): z-design/guards-name-slow-tier-specs

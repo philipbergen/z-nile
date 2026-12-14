@@ -1,0 +1,3 @@
+- final-review-001 F1 (erred z-design): one-off: d0519.md Design steps 1-2 (`acc.cliText = line` and `else quotaWait = 0`) conflicted with Captured Solution 3 and Rule 3 when non-WAITING follow-ups or >4KB stderr arrived after WAITING
+- final-review-001 F2 (erred zz-test, upstream zz-execute): one-off: quota-fail-fast.spec.luau tested WAITING->progress->silent stall instead of back-to-back WAITING pauses separated by progress, leaving `quotaWait = 0` deletion in `feedLine` unkilled
+- final-review-002 F1 (erred zz-review): one-off: round-1 recommendation used tostring(j.subtype) without nil guard for empty claude error result

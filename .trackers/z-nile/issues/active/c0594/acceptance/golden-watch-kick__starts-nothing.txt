@@ -1,0 +1,15 @@
+$ zn watch-kick
+exit 0
+--- stdout
+--- stderr
+$ zn watch-kick
+exit 1
+--- stdout
+--- stderr
+watch-net: not started: this command runs under a CPU limit of <N> s per process, the net needs <N> s: run ./zn watch-kick from a shell without a short ./zn run around it
+$ zn watch-kick
+exit 1
+--- stdout
+--- stderr
+watch-net: not started: a dispatched step cannot push the net's records to main; the dispatcher starts the net after its own merge
+--- file .cache/watch-net: absent

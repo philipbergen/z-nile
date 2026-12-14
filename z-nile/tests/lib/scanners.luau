@@ -147,6 +147,41 @@ scanners.CASES = {
 		prefix = "---\ndesign: draft\nstatus: new-a-b-c\n---\n",
 		witness = { text = "body\n", result = "ok" },
 	},
+	{
+		name = "goreach.scanStrings",
+		module = "@znile/engine/goreach",
+		call = "#m.scanStrings(text)",
+		witness = { text = 'local s = "hi"', result = "1" },
+	},
+	{
+		name = "goreach.scanRequires",
+		module = "@znile/engine/goreach",
+		call = "#m.scanRequires(text)",
+		witness = { text = "local x = req" .. 'uire("@tests/lib/t")', result = "1" },
+	},
+	{
+		name = "goreach.scanRuntimeLoads",
+		module = "@znile/engine/goreach",
+		call = "#m.scanRuntimeLoads(text)",
+		prefix = "local hostile = 1\nlocal c = { module = ",
+		witness = { text = "dynVar }", result = "1" },
+	},
+	{
+		name = "goreach.namedAliases",
+		module = "@znile/engine/goreach",
+		call = "#m.namedAliases(text)",
+		witness = {
+			text = 'local p = "@znile/engine/goreach"',
+			result = "1",
+		},
+	},
+	{
+		name = "goreach.executesZn",
+		module = "@znile/engine/goreach",
+		call = "m.executesZn(text)",
+		prefix = 'local r = fixture.exec(".", "./zn", ',
+		witness = { text = '{ "list" })', result = "true" },
+	},
 } :: { hostile.Case }
 
 -- the repository file each case's module names, by alias: `@znile/` is z-nile/, `@tests/` z-nile/tests/, `@scripts/`

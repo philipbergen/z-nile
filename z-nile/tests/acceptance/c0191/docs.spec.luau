@@ -49,7 +49,7 @@ return t.spec("the rule and its call sites", function(it)
 
 	it("AC6: AGENTS.md and zz-test say what a subagent's command does", function()
 		local sentence =
-			"A subagent stays open while its background commands run, and a command it started stops at its own `./zn run` limit (at most an hour) or at the session's end; the session-end reaper catches anything left."
+			"A subagent stays open while its background commands run, and a command it started stops at its own `./zn run` limit (at most 36 hours) or at the session's end; the session-end reaper catches anything left."
 		for _, rel in { "AGENTS.md", "z-nile/skills/zz-test/SKILL.md" } do
 			if not has(read(rel), sentence) then
 				error(`{rel} does not carry the subagent sentence`, 0)

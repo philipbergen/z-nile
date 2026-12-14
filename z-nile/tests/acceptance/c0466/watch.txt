@@ -1,5 +1,11 @@
 z-nile/engine/autospend.luau
 z-nile/engine/buffer.luau
+z-nile/engine/cmd/finish.luau
+z-nile/engine/cmd/land.luau
+z-nile/engine/cmd/model.luau
+z-nile/engine/cmd/new.luau
+z-nile/engine/cmd/spend.luau
+z-nile/engine/cmd/status.luau
 z-nile/engine/dispatcher.luau
 z-nile/engine/gate.luau
 z-nile/engine/main.luau

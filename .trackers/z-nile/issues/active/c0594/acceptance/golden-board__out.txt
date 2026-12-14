@@ -1,0 +1,367 @@
+$ zn board --out .cache/b.html
+exit 0
+--- stdout
+<FX>/main/.cache/b.html
+--- stderr
+--- board data
+{
+ "columns": {
+  "demo": {
+   "design": [],
+   "done": [],
+   "raft": [],
+   "ready": [],
+   "run": [],
+   "ticket": []
+  },
+  "z-nile": {
+   "design": [],
+   "done": [
+    {
+     "ids": [
+      "f0005"
+     ]
+    }
+   ],
+   "raft": [
+    {
+     "ids": [
+      "c0011",
+      "d0012"
+     ]
+    }
+   ],
+   "ready": [],
+   "run": [],
+   "ticket": [
+    {
+     "ids": [
+      "c0010"
+     ]
+    }
+   ]
+  }
+ },
+ "flow": {
+  "bands": [
+   {
+    "ids": [
+     "c0011",
+     "c0010"
+    ],
+    "n": 0
+   },
+   {
+    "ids": [
+     "d0012"
+    ],
+    "n": 1
+   }
+  ]
+ },
+ "history": true,
+ "home": {
+  "c0010": "c0010",
+  "c0011": "c0011",
+  "d0012": "d0012",
+  "f0005": "f0005"
+ },
+ "initialView": "flow",
+ "issues": [
+  {
+   "asks": false,
+   "band": 0,
+   "body": "# c0010: First chore\n\n## Problem\n- The first-chore is missing.\n\n## Non-goals\n- None.\n\n## Solution\n- Add the first-chore.\n\n## Design\nOne small change in `z-nile/lib/x.sh`.\n\n### Touched modules\n- `z-nile/lib/x.sh`\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- acceptance/ok.spec.luau :: holds -\u003e AC1\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: it holds\n\n### Judged\nnone\n\n### Observed\nnone\n\n## Open to the human\nnone\n",
+   "claimed": false,
+   "column": "ticket",
+   "command": "/z-design c0010",
+   "dependents": [],
+   "dependsOn": [],
+   "design": "draft",
+   "emergent": false,
+   "holders": [],
+   "id": "c0010",
+   "inFlight": false,
+   "kind": "issue",
+   "label": "chore",
+   "ownLine": "stream",
+   "project": "z-nile",
+   "provenance": [
+    {
+     "actor": "human:port (from git, first add)",
+     "at": <EPOCH>,
+     "detail": "",
+     "event": "idea",
+     "source": "git",
+     "when": "<DAY>"
+    }
+   ],
+   "questions": false,
+   "spend": {
+    "added": 0,
+    "minutes": 0,
+    "models": [],
+    "removed": 0,
+    "tokens": 0
+   },
+   "stage": "new",
+   "state": "backlog",
+   "status": "draft",
+   "themes": [
+    "stream"
+   ],
+   "title": "First chore",
+   "tributary": "stream",
+   "type": "chore",
+   "unblocks": 0,
+   "waitsOn": [],
+   "work": true
+  },
+  {
+   "asks": false,
+   "band": 0,
+   "body": "# c0011: Second chore\n\n## Problem\n- The second-chore is missing.\n\n## Non-goals\n- None.\n\n## Solution\n- Add the second-chore.\n\n## Design\nOne small change in `z-nile/lib/x.sh`.\n\n### Touched modules\n- `z-nile/lib/x.sh`\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- acceptance/ok.spec.luau :: holds -\u003e AC1\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: it holds\n\n### Judged\nnone\n\n### Observed\nnone\n\n## Open to the human\nnone\n",
+   "claimed": false,
+   "column": "raft",
+   "command": "/z-design c0011",
+   "dependents": [],
+   "dependsOn": [],
+   "design": "ready",
+   "emergent": false,
+   "holders": [],
+   "id": "c0011",
+   "inFlight": false,
+   "kind": "issue",
+   "label": "chore",
+   "ownLine": "stream",
+   "project": "z-nile",
+   "provenance": [
+    {
+     "actor": "human:port (from git, first add)",
+     "at": <EPOCH>,
+     "detail": "",
+     "event": "idea",
+     "source": "git",
+     "when": "<DAY>"
+    }
+   ],
+   "questions": false,
+   "spend": {
+    "added": 0,
+    "minutes": 0,
+    "models": [],
+    "removed": 0,
+    "tokens": 0
+   },
+   "stage": "prepared",
+   "state": "backlog",
+   "status": "ready",
+   "themes": [
+    "stream"
+   ],
+   "title": "Second chore",
+   "tributary": "stream",
+   "type": "chore",
+   "unblocks": 1,
+   "waitsOn": [],
+   "work": true
+  },
+  {
+   "asks": false,
+   "band": 1,
+   "body": "# d0012: Third defect\n\n## Problem\n- The third-defect is missing.\n\n## Non-goals\n- None.\n\n## Solution\n- Add the third-defect.\n\n## Design\nOne small change in `z-nile/lib/x.sh`.\n\n### Touched modules\n- `z-nile/lib/x.sh`\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- acceptance/ok.spec.luau :: holds -\u003e AC1\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: it holds\n\n### Judged\nnone\n\n### Observed\nnone\n\n## Open to the human\nnone\n",
+   "claimed": false,
+   "column": "raft",
+   "command": "/z-design d0012",
+   "dependents": [],
+   "dependsOn": [
+    "c0011"
+   ],
+   "design": "ready",
+   "emergent": false,
+   "holders": [],
+   "id": "d0012",
+   "inFlight": false,
+   "kind": "issue",
+   "label": "defect",
+   "ownLine": "",
+   "project": "z-nile",
+   "provenance": [
+    {
+     "actor": "human:port (from git, first add)",
+     "at": <EPOCH>,
+     "detail": "",
+     "event": "idea",
+     "source": "git",
+     "when": "<DAY>"
+    }
+   ],
+   "questions": false,
+   "spend": {
+    "added": 0,
+    "minutes": 0,
+    "models": [],
+    "removed": 0,
+    "tokens": 0
+   },
+   "stage": "prepared",
+   "state": "backlog",
+   "status": "ready",
+   "themes": [
+    "unsorted"
+   ],
+   "title": "Third defect",
+   "tributary": "unsorted",
+   "type": "defect",
+   "unblocks": 0,
+   "waitsOn": [
+    "c0011"
+   ],
+   "work": true
+  },
+  {
+   "age": 0,
+   "asks": false,
+   "body": "# f0005: Old feature\n\n## Problem\n- The old-feature is missing.\n\n## Non-goals\n- None.\n\n## Solution\n- Add the old-feature.\n\n## Design\nOne small change in `z-nile/lib/x.sh`.\n\n### Touched modules\n- `z-nile/lib/x.sh`\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- acceptance/ok.spec.luau :: holds -\u003e AC1\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: it holds\n\n### Judged\nnone\n\n### Observed\nnone\n\n## Open to the human\nnone\n",
+   "claimed": false,
+   "column": "done",
+   "dependents": [],
+   "dependsOn": [],
+   "design": "ready",
+   "doneAt": <EPOCH>,
+   "doneFrom": "history",
+   "emergent": false,
+   "holders": [],
+   "id": "f0005",
+   "inFlight": false,
+   "kind": "issue",
+   "label": "feature",
+   "ownLine": "",
+   "project": "z-nile",
+   "provenance": [
+    {
+     "actor": "human:port (from git, first add)",
+     "at": <EPOCH>,
+     "detail": "",
+     "event": "idea",
+     "source": "git",
+     "when": "<DAY>"
+    }
+   ],
+   "questions": false,
+   "spend": {
+    "added": 0,
+    "minutes": 0,
+    "models": [],
+    "removed": 0,
+    "tokens": 0
+   },
+   "stage": "done",
+   "state": "done",
+   "status": "done",
+   "themes": [
+    "earlier-work"
+   ],
+   "title": "Old feature",
+   "tributary": "earlier-work",
+   "type": "feature",
+   "unblocks": 0,
+   "waitsOn": [],
+   "work": false
+  }
+ ],
+ "problems": [],
+ "projects": [
+  {
+   "name": "z-nile",
+   "root": ".trackers/z-nile"
+  },
+  {
+   "name": "demo",
+   "root": ".trackers/demo"
+  }
+ ],
+ "rafts": [],
+ "range": "90d",
+ "ranges": [
+  {
+   "key": "30d",
+   "label": "30 days"
+  },
+  {
+   "key": "90d",
+   "label": "90 days"
+  },
+  {
+   "key": "1y",
+   "label": "1 year"
+  },
+  {
+   "key": "all",
+   "label": "All"
+  }
+ ],
+ "tributaries": {
+  "demo": [],
+  "z-nile": [
+   {
+    "done": 0,
+    "implicit": false,
+    "inFlight": 0,
+    "name": "stream",
+    "notStarted": 2,
+    "purpose": "The first stream.",
+    "waiting": 0
+   },
+   {
+    "done": 0,
+    "implicit": true,
+    "inFlight": 0,
+    "name": "unsorted",
+    "notStarted": 1,
+    "purpose": "Open units that name no tributary yet: give the unit a tributary: line.",
+    "waiting": 0
+   },
+   {
+    "done": 1,
+    "implicit": true,
+    "inFlight": 0,
+    "name": "earlier-work",
+    "notStarted": 0,
+    "purpose": "Done units that name no tributary.",
+    "waiting": 0
+   }
+  ]
+ },
+ "views": {
+  "issues": {
+   "done": [
+    "f0005"
+   ],
+   "not": [
+    "c0010",
+    "c0011",
+    "d0012"
+   ],
+   "ready": []
+  },
+  "rafts": {
+   "done": [],
+   "not": [],
+   "ready": []
+  }
+ },
+ "window": 86400,
+ "windows": [
+  3600,
+  10800,
+  21600,
+  43200,
+  86400,
+  172800,
+  259200,
+  604800,
+  1209600,
+  2592000
+ ]
+}

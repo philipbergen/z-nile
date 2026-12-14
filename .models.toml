@@ -12,9 +12,9 @@
 # Unset, or unreadable, means none: a closer file's `auto_merge = []` turns them off for its items.
 auto_merge = ["prep", "raft"]
 # a step that prints nothing for this long is killed (a CLI never waits for quota)
-stall_seconds = 300
+stall_seconds = 900
 # the same limit while a tool call runs (a full gate is quiet for minutes)
-tool_seconds = 900
+tool_seconds = 2400
 
 [fallback.kimi]
 model = "kimi-code-k3.1-pro"

@@ -12,7 +12,6 @@ z-nile/engine/closing.luau
 z-nile/engine/dispatch.luau
 z-nile/engine/dispatcher.luau
 z-nile/engine/layergit.luau
-z-nile/engine/main.luau
 z-nile/engine/modelstep.luau
 z-nile/engine/projects.luau
 z-nile/engine/publish.luau

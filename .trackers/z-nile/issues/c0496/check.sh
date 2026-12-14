@@ -7,8 +7,9 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0496"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: Root .models.toml configures [clis.agy.review] to Claude Sonnet 5.5 and Opus 5.5 while preserving writers and resolving every tier" \
+  lune run tests/run -- "$A/agy-opus-sonnet.spec.luau"
+check "AC2: .models.toml comments, zz-rules/SKILL.md, and fakecli default agy catalog reflect the Claude review lineup" \
+  lune run tests/run -- "$A/agy-opus-sonnet.spec.luau"
 
 finish

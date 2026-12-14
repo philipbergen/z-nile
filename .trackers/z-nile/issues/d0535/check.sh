@@ -9,6 +9,10 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: done gates the done tree's own changes, never main's since the fork base" lune run tests/run -- "$A/done-own-diff.spec.luau"
+check "AC2: bounded --own-status keeps a failing status 1 as the command's own" lune run tests/run -- "$A/bounded-own-status.spec.luau"
+check "AC3: the gate, the spec runner and the watch net pass --own-status" lune run tests/run -- "$A/own-status-callers.spec.luau"
+check "AC4: a failing spec run names each failing spec file before its summary" lune run tests/run -- "$A/runner-failed-recap.spec.luau"
+check "AC5: zz-test and zz-execute document the change" lune run tests/run -- "$A/docs.spec.luau"
 
 finish

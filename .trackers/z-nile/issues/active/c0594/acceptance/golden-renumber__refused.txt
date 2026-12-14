@@ -1,0 +1,30 @@
+$ zn renumber c0010
+exit 1
+--- stdout
+--- stderr
+renumber must run inside a worktree: cd "$(./zn worktree <target>)"
+$ zn renumber  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+usage: renumber <old> [<new>] (same type prefix)
+$ zn renumber c0010 f0015  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+usage: renumber <old> [<new>] (same type prefix)
+$ zn renumber c0010 c0011  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+c0011 already exists
+$ zn renumber c0999  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+no such tracker item: c0999
+$ zn renumber z-nile/lib  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+renumber: z-nile/lib is not an item directory (<root>/<issues|rafts>/[active/|done/]<id>)

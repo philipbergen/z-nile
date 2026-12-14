@@ -8,7 +8,6 @@
 --     started later.
 -- An emit is a write: with no daemon running it starts one (the event log is the point; a cold start costs about 50 ms,
 -- once). A poke is not: it wakes waiters, and with no daemon there are none, so it never starts one.
--- main.luau requires this module inside the functions that use it (it has no room for another top-level local).
 local livecall = require("./livecall")
 
 local liveemit = {}

@@ -1,5 +1,6 @@
 .github/workflows/deploy.yml
 .gitignore
+z-nile/.luaurc
 z-nile/README.html
 z-nile/check.sh
 z-nile/engine/audit.luau
@@ -8,7 +9,6 @@ z-nile/engine/compact.luau
 z-nile/engine/dispatcher.luau
 z-nile/engine/ids.luau
 z-nile/engine/light.luau
-z-nile/engine/main.luau
 z-nile/engine/modelconsent.luau
 z-nile/engine/mutants.luau
 z-nile/engine/projects.luau

@@ -11,11 +11,9 @@ end
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
--- the text of `function cmd.<name>` up to the next `\nfunction cmd.`
-local function body(text: string, name: string): string
-	local from = string.find(text, `function cmd.{name}(`, 1, true) or 1
-	local to = string.find(text, "\nfunction cmd.", from + 1, true) or #text
-	return string.sub(text, from, to)
+-- c0441 override: each command body lives in z-nile/engine/cmd/<name>.luau
+local function body(_text: string, name: string): string
+	return read(`z-nile/engine/cmd/{name}.luau`)
 end
 
 return t.spec("c0466 wiring", function(it)
@@ -31,7 +29,7 @@ return t.spec("c0466 wiring", function(it)
 		local d = read("z-nile/engine/dispatcher.luau")
 		t.expect(has(d, "autospend.filedLine(")).toBe(true)
 		t.expect(has(d, "filed.log")).toBe(true)
-		t.expect(has(read("z-nile/engine/main.luau"), "filed.log")).toBe(true)
+		t.expect(has(read("z-nile/engine/cmd/model.luau"), "filed.log")).toBe(true)
 		local a = string.find(d, "autospend.filedLine(", 1, true)
 		t.expect(a ~= nil and (string.find(d, "the review is", 1, true) :: number) < (a :: number) + 400)
 			.toBe(true)
@@ -42,7 +40,7 @@ return t.spec("c0466 wiring", function(it)
 			t.expect(has(body(main, "land"), "autospend.row(")).toBe(true)
 			t.expect(has(body(main, "status"), "autospend.row(")).toBe(true)
 			t.expect(has(read("z-nile/engine/modelcmd.luau"), "autospend.row(")).toBe(true)
-			t.expect(has(main, "spend: not recorded (main checkout")).toBe(true)
+			t.expect(has(body(main, "model"), "spend: not recorded (main checkout")).toBe(true)
 		end
 	)
 	it(

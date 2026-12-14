@@ -92,7 +92,7 @@ return t.spec("review 001 fixes", function(it)
 	end)
 
 	it("F5: every ps the reaper runs is pinned to the C locale", function()
-		local text = fs.readFile(`{ROOT}/z-nile/engine/main.luau`)
+		local text = fs.readFile(`{ROOT}/z-nile/engine/cmd/reap.luau`)
 		local count = 0
 		for line in string.gmatch(text, "[^\n]+") do
 			if string.find(line, '"ps"', 1, true) then

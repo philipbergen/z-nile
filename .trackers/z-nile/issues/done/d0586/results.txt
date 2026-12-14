@@ -1,0 +1,182 @@
+z-nile/tests/acceptance/c0115/absence.spec.luau
+	the scan finds each form, and leaves the new names, item paths and look-alikes alone
+	the same rule renames: each form gets its new name, and look-alikes stay
+	no live file names an old skill
+	no code or spec names a path through a .claude/skills link
+	the lesson-id scan finds an old id whose renamed lesson exists, and no look-alike path
+	no live file, skills and comments included, cites an old lesson id
+z-nile/tests/acceptance/c0115/docs.spec.luau
+	z-code launches and hands off; zz-execute is the protocol it hands off to
+	zz-test keeps the gate, check.sh, sequestration and the guards; pickman-test the game's tiers
+	zz-arch holds the tooling's rules and checklist; pickman-arch the game's
+	z-design reads the checklist of the issue's type
+	zz-rules states the folders, the links, the naming rule and the skills command in each list
+	every skill's lessons paragraph names the real folder
+	AGENTS.md lists every skill by its real path and starts execution with /z-code; SETUP.md too
+z-nile/tests/acceptance/c0115/layout.spec.luau
+	z-nile/skills holds exactly the z- and zz- skills (twelve since z-work), each a SKILL.md named for its folder
+	pickman/skills holds pickman-arch and pickman-test
+	no old skill folder is left, tracked or not
+	.claude/skills tracks one relative link per skill folder and nothing else
+	launch-raft became z-code and execute-raft zz-execute, two skills; .claude/README.md is gone
+	the old architecture lessons are zz-arch's
+	z-design has a feature, a defect and a chore checklist
+z-nile/tests/acceptance/c0115/lessons.spec.luau
+	lessons.load reads z-nile's and a project's skills folders, with each skill's folder and project
+	a tree with a registry and neither folder keeps reading .claude/skills, as before c0115
+	a tree with no registry refuses, never guessing the skills folders (c0114)
+	a lesson in a folder with no SKILL.md names the skill and every skills folder, not .claude/skills
+	one skill name in two folders is a problem naming both
+	sets up a tracker fixture with a z-nile and a pickman lesson and their harvest
+	--full prints each lesson's real path, and --check passes
+	a harvest entry that still names an old skill's id fails --check
+	a ledger's parsed ids all count; its notes and one-off reasons are prose; look-alikes never count
+	the script's ledger rename: parsed ids by the list, prose by the prose rule, nothing else changed
+	every part of a ledger takes a rule: each row with a renamed id is found and renamed, with a look-alike untouched
+	an id list keeps its separators and spaces byte for byte
+	no harvest.md under any root, and no lesson, names an old skill's id
+z-nile/tests/acceptance/c0115/readme.spec.luau
+	opens with a mermaid block that draws the five parts
+	every z- and zz- skill in the picture exists, or its node says planned, with its issue
+	a short account of the five parts follows the picture
+	names every skill folder and the three checklists, each of which exists
+	covers every ask of c0113, which it supersedes: a skill table, the command sequence, the state diagram
+z-nile/tests/acceptance/c0115/trusted-base.spec.luau
+	sets up a clone whose origin is a local bare repository, with a branch one commit ahead
+	an honest clone gets the merge-base and a range
+	a forged refs/remotes/origin/main is never read: forged to HEAD, or to the branch's own commit
+	a remote main that isn't fetched is red, naming the fetch
+	an unreachable origin is red
+	no merge-base (an unrelated history) is red
+	on origin's main itself the range is empty (the landed case)
+z-nile/tests/acceptance/c0120/check-paths.spec.luau
+	finds the literal paths of a check.sh, and nothing else
+	in a fixture, each check.sh is read from its home, and a vanished path is reported
+	every unfinished item's check.sh, in every project root, names only paths that exist from its home
+	the restamped check.sh files are exempt only as they are now
+z-nile/tests/acceptance/c0120/ci.spec.luau
+	pushes touching only a project root or the counter skip the gate; tracker/ is not ignored
+	the deploy job publishes from pickman/, and sets up from the root
+	deploy-beta builds a project's paths relative to the project file's folder
+z-nile/tests/acceptance/c0120/docs.spec.luau
+	the tracker skill states the roots, the homes, the retired root and the new commands
+	the testing skill states where specs live and run, each project's gate, and promotion into the home
+	the architecture and ticket-prep skills, AGENTS.md and SETUP.md name pickman's home
+	the templates run from any home and name the project's architecture map
+	the settings add no ../zn entries, and keep the scripts/tracker.sh ones a home's forwarder matches
+	the command's usage names busy
+	no document names pickman's old map or design paths
+z-nile/tests/acceptance/c0120/layout.spec.luau
+	every moved path is in its home, tracked, and gone from its old place
+	no tests/ is left at the root, and each home has its own meta spec
+	pickman's tracker items and documents are in pickman/.tracker; tracker/ holds only the tombstone
+	every promoted spec folder is in its item's project's home
+	each home's .luaurc points its aliases at its own folders; the root keeps the tooling's aliases and none into a game
+	each home carries the root's stylua.toml and selene.toml, unchanged
+	pickman's runner is z-nile's, and its t and renamed are z-nile's modules
+	each home's forwarders are one command each, executable; scripts/check.sh is the project's own gate
+z-nile/tests/acceptance/c0120/old-roots.spec.luau
+	the repository: nothing but the tombstone under tracker/, every promoted spec in its project's home
+	the repository: no tests/ at the root, and none of pickman's old places
+	./zn audit is clean of both
+	audit reports a file under the retired root, but never the tombstone
+	audit reports a promoted-spec folder outside its item's project's home, either way
+	cleans up
+z-nile/tests/acceptance/c0120/registry-home.spec.luau
+	the shipped registry: pickman at pickman/.tracker, z-nile at z-nile/.tracker, tracker retired
+	a home is never written: the key is unknown, and a root must be its project's <name>/.tracker
+	homeOf gives the home of the project whose current root holds a path, and the root otherwise
+	every project's promoted specs live in its home's tests/acceptance, once each, in registry order
+	z-nile/roots --projects prints name, home and root per project, tab-separated, in registry order
+z-nile/tests/acceptance/c0120/runner-home.spec.luau
+	sets up a copy of the runner with a root and a pickman home
+	from pickman/ it collects pickman's specs only and runs them there, with pickman's aliases
+	from z-nile/ it collects z-nile's specs only
+	from the repository root, which is no project's home, it refuses
+	a spec named relative to the home, or by its absolute path, loads from the home
+	a run from a home fences the checkout's own .cache too: in its ceiling, with its sentinel
+	a symlinked .cache in another home refuses the run before any spec (code review 004 F3)
+	from a top-level folder that is no project's home it refuses, even by the runner's absolute path
+	from a home, the runner named as ../z-nile/tests/run runs that home's specs
+	a root-relative path is not a pickman spec: from the home it names nothing
+	cleans up
+z-nile/tests/acceptance/c0371/check-paths-homes.spec.luau
+	a Touched entry still covers the path of its own work, from either convention (c0141's reading)
+	a path covered by no entry is still reported, also when it exists elsewhere in the repository
+	a command after cd to the repository root is read from the root until its group or script closes
+	the root reading goes on over the lines of its script and its file, and ends where the script or group does
+	a word in a code span is prose, all of the span, and a bare path next to it is still read
+	the message of an echo or printf is prose, in command position only, and the next command is still read
+	the quoted arguments of a search helper the check defines are text, across line continuations
+	a for list that is only matched as text is prose; one the loop opens as a file is read
+	a comment is not shell, so an apostrophe in one changes no quoting (review 002 F1)
+	a group that closes at the end of its line ends the root reading (review 002 F2)
+	a top-level cd holds for the quoted words and the scripts after it, and a script's idiom keeps its cd (review 002 F3)
+	the command that check runs, and a continued line that starts with an operator, are in command position (review 002 F4)
+	a for list is text only when the loop only matches it (review 002 F5)
+	an echo's message stops at a command substitution, and a one-word echo is a value (review 002 F6)
+	what each remaining rule must keep reading (review 002 F7)
+	a heredoc body, a $'...' string and the quotes inside $(...) change no quoting (review 003 F1)
+	directory frames follow bash: subshells, literal cds, double-quoted scripts, splices, comments in quotes, case patterns (review 003 F2)
+	a value that echo or printf prints is a path the check runs (review 003 F3)
+	rules L and H read keywords and commands, not words (review 003 F4)
+	command position reaches past assignments, timeout and a check that does not start its line (review 003 F5)
+	the grep forms and the ${NAME} use are read (review 003 F6)
+	grep's pattern is text as main reads it: an unquoted grep after git, a wrapper or an option (review 004 F1)
+	a comment line or a ` # ` tail in a heredoc body or a script hides its words, as main reads them (review 004 F3)
+	a cd that goes on after the named form is no root cd, and a label after --check is no label (review 004 F3)
+	a function that names grep in a comment or a message is no search helper (review 004 F4)
+	what the Design names stays pinned: script quotes, case bodies, a helper call that ends with its script (review 004 F5)
+	the remaining rules the Design names stay pinned (review 005 F3)
+	the live tree passes, every check.sh read
+z-nile/tests/acceptance/c0371/touched-from-home.spec.luau
+	folds a home-relative path to the checkout's top, and refuses one that climbs above it
+	reads a document's Touched entries by the document's convention, never the disk's
+	the verdict doesn't change when the item's own work creates the path (design review 002's probe)
+	in a fixture, a path the item creates is exempt from any home and through a cd; others are reported
+z-nile/tests/acceptance/c0371/uses-module.spec.luau
+	c0120's promoted spec takes its scan from the module and keeps no scanner of its own (F2)
+z-nile/tests/acceptance/c0547/audit-skills-doctor.spec.luau
+	Go audit, skills (check and write modes), and doctor (default, parity, models) pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0547/cmd-dispatch.spec.luau
+	cmd/zn dispatches all 10 Wave A3 commands natively without Lune or Perl, preserves host allowlist and native host audit, and keeps legacy Luau and commands.go clean
+z-nile/tests/acceptance/c0547/go-hygiene.spec.luau
+	z-nile/go Wave A3 packages pass gofmt, go vet, stdlib-only/no-CGO, exported-doc-comment, and live-spec watch checks
+z-nile/tests/acceptance/c0547/model-capture-busy.spec.luau
+	Go model, capture, and busy pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0547/parity-cmds.spec.luau
+	audit, skills (check and write modes), and doctor match expected outputs and exit codes under both forms
+	model, capture, and busy match expected outputs and exit codes under both forms
+	stack, check-design, lessons, and trace match expected outputs and exit codes under both forms
+z-nile/tests/acceptance/c0547/stack-checkdesign-lessons-trace.spec.luau
+	Go stack, check-design, lessons, and trace pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/tooling/live-autostart.spec.luau
+	a daemon started inside ./zn run --time 5 outlives it, is no leak, and exits by itself when idle
+	ten clients writing at once with no daemon end with one daemon and ten replies
+	with no binary and no Go every op exits 3 naming SETUP.md, in well under a second
+	an older Go exits 3 naming the version, and a missing ZN_LIVE_BIN exits 3
+	a built binary keeps working when Go is gone and a source is newer
+	a missing binary is built on the first op, and rebuilt only when a Go source is newer
+	a failed rebuild is tried once per source change, says one line, and keeps the existing binary
+	out=$(./zn live register ...) returns at once: the daemon holds none of the caller's pipes
+z-nile/tests/tooling/live-cli.spec.luau
+	AC14: two claims of one unit started together, 20 times, give one exit 0 and one exit 1 naming the winner
+	AC15: a wait started before another worker's release exits 0 printing that release's seq; with nothing it exits 75
+	AC16: a killed worker's claim is released (lost) and removed, and another worker takes the unit
+	AC17: the first write op starts a daemon, a read op with none exits 3 and starts none, status names the daemon
+	AC18: an op from a second worktree of the fixture repository answers from the same daemon
+	F8: run from another repository or from /, ./zn live serves its own checkout's state, never the caller's
+	F5: a worktree whose .git file holds a relative gitdir leads to its main checkout, from / and from inside
+z-nile/tests/tooling/livecall.spec.luau
+	with no binary every function answers unavailable at once
+	a binary that exits 3, prints junk, prints JSON, or dies mid-call gives a result and no error
+	the real binary with a stopped daemon: the call ends unavailable within its budget
+	under the check fence a tracker command reaches no default state directory: no daemon, no directory
+	a poke reason is cleaned and cut to 500 bytes at a character boundary
+	an exit 1 with no JSON line is not a refusal: it is unavailable
+	an agent's markers do not stop the start of a daemon; ZN_LIVE_NO_START=1, set by a person or a wrapper, does
+	emit and poke pass sorted flags and leave empty fields out
+	with the real daemon: run, snapshot and poke answer, and the binary is found by ZN_LIVE_BIN
+	an exit code nobody defined is answered as unavailable, and a descendant holding stdout cannot block
+	a binary that cannot be started, or is a folder, still gives a result
+	emit rounds numbers to integers and ignores a field that is not an event field, saying so

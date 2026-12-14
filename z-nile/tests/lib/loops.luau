@@ -555,11 +555,96 @@ loops.ALLOWED = {
 			why = "breaks when mkdir claims a unique folder, otherwise n raises past 1000",
 		},
 	},
+	["z-nile/engine/goreach.luau"] = {
+		{
+			loop = "while j <= n do",
+			why = "scanQuoted advances j via scan.advance by 1 or 2 on every pass or returns",
+			sweep = "goreach.scanStrings",
+		},
+		{
+			loop = "while i <= n do",
+			why = "scanStrings advances i via scan.advance past each comment, string or character",
+			sweep = "goreach.scanStrings",
+		},
+		{
+			loop = "while j <= n do",
+			why = "findMatchingParen advances j via scan.advance past each comment, string or char until depth 0",
+			sweep = "goreach.scanRequires",
+		},
+		{
+			loop = "while i <= n do",
+			why = "scanRequires advances i via scan.advance past each comment, string, require or character",
+			sweep = "goreach.scanRequires",
+		},
+		{
+			loop = "while i <= n do",
+			why = "maskCode advances i via scan.advance past each comment, string or character",
+			sweep = "goreach.scanRuntimeLoads",
+		},
+		{
+			loop = "while pos <= n do",
+			why = "scanRuntimeLoads hostile module scan breaks on no match or advances pos via scan.advance",
+			sweep = "goreach.scanRuntimeLoads",
+		},
+		{
+			loop = "while pos <= tlen do",
+			why = "namedAliases alias scan breaks on no match or advances pos via scan.advance",
+			sweep = "goreach.namedAliases",
+		},
+		{
+			loop = "while mpos <= tlen do",
+			why = "namedAliases main scan breaks on no match or advances mpos via scan.advance",
+			sweep = "goreach.namedAliases",
+		},
+		{
+			loop = "while pos <= n do",
+			why = "executesZn scan breaks on no match or advances pos via scan.advance",
+			sweep = "goreach.executesZn",
+		},
+		{
+			loop = "while #stack > 0 do",
+			why = "transitiveTouched pops one tracker item per pass and pushes only unvisited dependencies",
+		},
+		{
+			loop = "while #stack > 0 do",
+			why = "requireClosure pops one file per pass and pushes only unvisited files",
+		},
+	},
 	["z-nile/engine/ids.luau"] = {
 		{
 			loop = "while true do",
 			why = "breaks when find fails; i moves past a non-empty match",
 			sweep = "ids.rewritePaths",
+		},
+	},
+	["z-nile/engine/cmd/metrics.luau"] = {
+		{
+			loop = "while n <= #paths do",
+			why = "n grows and the local batch text cursor advances or breaks",
+			sweep = false,
+		},
+	},
+	["z-nile/engine/cmd/reap.luau"] = {
+		{
+			loop = "while at ~= nil and at.ppid > 1 and #self < 64 do",
+			why = "follows parent records with the ancestry list capped at 64",
+		},
+		{
+			loop = "repeat",
+			why = "breaks when no processes remain or the two-second deadline arrives",
+		},
+	},
+	["z-nile/engine/gitroot.luau"] = {
+		{
+			loop = "while i <= #a and i <= #b and a[i] == b[i] do",
+			why = "the common-prefix walk: i grows by 1 every pass and the lists are finite",
+		},
+	},
+	["z-nile/engine/idalloc.luau"] = {
+		{
+			loop = "while true do",
+			why = "old is `<id>@<hash>`, never empty, and at moves past each match",
+			sweep = false,
 		},
 	},
 	["z-nile/engine/main.luau"] = {
@@ -568,31 +653,11 @@ loops.ALLOWED = {
 			why = "the command line: every branch steps i by 1 or 2 or exits, and args is finite",
 			sweep = false,
 		},
-		{
-			loop = "while true do",
-			why = "old is `<id>@<hash>`, never empty, and at moves past each match",
-			sweep = false,
-		},
-		{
-			loop = "while i <= #a and i <= #b and a[i] == b[i] do",
-			why = "the common-prefix walk: i grows by 1 every pass and the lists are finite",
-		},
+	},
+	["z-nile/engine/wsplan.luau"] = {
 		{
 			loop = "while #remaining > 0 do",
 			why = "each pass removes one id from remaining, or returns on a cycle",
-		},
-		{
-			loop = "while n <= #paths do",
-			why = "n grows and the local batch text cursor advances or breaks",
-			sweep = false,
-		},
-		{
-			loop = "while at ~= nil and at.ppid > 1 and #self < 64 do",
-			why = "follows parent records with the ancestry list capped at 64",
-		},
-		{
-			loop = "repeat",
-			why = "breaks when no processes remain or the two-second deadline arrives",
 		},
 	},
 	["z-nile/engine/paths.luau"] = {
@@ -670,6 +735,11 @@ loops.ALLOWED = {
 		{
 			loop = "while true do",
 			why = "the process stderr reader breaks at EOF on a nil or empty chunk",
+			sweep = false,
+		},
+		{
+			loop = "while true do",
+			why = "the local shrinking stderr buffer breaks without a newline or consumes through it",
 			sweep = false,
 		},
 		{
@@ -764,6 +834,13 @@ loops.ALLOWED = {
 			sweep = false,
 		},
 	},
+	["z-nile/go-parity.luau"] = {
+		{
+			loop = "while i <= #args do",
+			why = "CLI argument walk steps i by 1 or 2 through finite process.args",
+			sweep = false,
+		},
+	},
 	["z-nile/lib/graph.luau"] = {
 		{
 			loop = "while i <= #a and i <= #b and a[i] == b[i] do",
@@ -790,6 +867,12 @@ loops.ALLOWED = {
 			sweep = "graph.stripComments",
 		},
 		{ loop = "while #stack > 0 do", why = "pops one file per pass and pushes only files not seen yet" },
+	},
+	["z-nile/reach-check.luau"] = {
+		{
+			loop = "while i <= #args do",
+			why = "CLI argument walk steps i by 1 or 2 through finite process.args",
+		},
 	},
 	["z-nile/specs.luau"] = {
 		{

@@ -1,0 +1,248 @@
+The promoted arcade specs' narrowed forms (c0558 Overrides; E1 15/15 on today's Places, E2 15/15 on f0550 Places+GameTable shape, 2026-12-14 America/Los_Angeles).
+Hunks: arcade/tests/acceptance/f0199/places.spec.luau, arcade/tests/acceptance/f0199/place.spec.luau.
+places.spec derives attributes from Places.NAMES; place.spec require case accepts Travel alone or Travel+GameTable.
+
+diff --git a/arcade/tests/acceptance/f0199/place.spec.luau b/arcade/tests/acceptance/f0199/place.spec.luau
+index 15d484fc5..f939097bb 100644
+--- a/arcade/tests/acceptance/f0199/place.spec.luau
++++ b/arcade/tests/acceptance/f0199/place.spec.luau
+@@ -1,8 +1,11 @@
+ --!strict
++-- Narrowed by c0558: the Places require case accepts Travel alone (today) or Travel plus the game table
++-- (f0550); nothing else. Other cases unchanged. f0550's places.spec pins the exact two-require shape.
+ -- f0199 AC3: in the built library place, Travel and Places are where every place's adapters will require them:
+ -- ModuleScripts at ReplicatedStorage.Arcade.Logic.Travel (shared, so a client screen may read its Phase type) and
+ -- ReplicatedStorage.Arcade.Places, reached by `@game/ReplicatedStorage/Arcade/...`, holding their sources. Travel is a
+--- leaf that requires nothing and names no place (arcade-arch rule 1); Places' one require resolves to Travel.
++-- leaf that requires nothing and names no place (arcade-arch rule 1); Places requires Travel, and may also require
++-- the game table once f0550 lands.
+ local fs = require("@lune/fs")
+ local place = require("@tests/lib/place")
+ local t = require("@tests/lib/t")
+@@ -64,11 +67,28 @@ return t.spec("f0199 Travel in the built place", function(it)
+ 		t.expect(place.resolveRequire(node, "@game/ReplicatedStorage/Arcade/Places")).toBe(node)
+ 	end)
+ 
+-	it("Places requires one module, and it resolves to Travel in the instance tree", function()
++	it("Places requires Travel, and may also require the game table, nothing else", function()
+ 		local node = at({ "Arcade", "Places" })
+ 		t.expect(node ~= nil).toBe(true)
++		local arcade = at({ "Arcade" })
++		local gameTable = arcade and arcade:FindFirstChild("GameTable")
++		local wanted: { [any]: string } = {
++			[travel()] = "Travel",
++		}
++		if gameTable ~= nil then
++			wanted[gameTable] = "GameTable"
++		end
++		local targets: { string } = {}
+ 		local specs = place.requireSpecs(node.Source)
+-		t.expect(#specs).toBe(1)
+-		t.expect(place.resolveRequire(node, specs[1])).toBe(travel())
++		t.expect(#specs >= 1 and #specs <= 2).toBe(true)
++		for _, spec in specs do
++			local target = place.resolveRequire(node, spec)
++			table.insert(targets, if target ~= nil and wanted[target] then wanted[target] else `other {spec}`)
++		end
++		table.sort(targets)
++		t.expect(table.find(targets, "Travel") ~= nil).toBe(true)
++		for _, name in targets do
++			t.expect(name == "Travel" or name == "GameTable").toBe(true)
++		end
+ 	end)
+ end)
+diff --git a/arcade/tests/acceptance/f0199/places.spec.luau b/arcade/tests/acceptance/f0199/places.spec.luau
+index b2e687d9f..b02d35bd5 100644
+--- a/arcade/tests/acceptance/f0199/places.spec.luau
++++ b/arcade/tests/acceptance/f0199/places.spec.luau
+@@ -1,17 +1,18 @@
+ --!strict
+--- f0199 AC2: a place learns every place's id from attributes (arcade/.tracker/architecture.md, Places and publishing):
+--- PortalPlaceId, PickmanPlaceId, SnakePlaceId, InvadersPlaceId and AsteroidsPlaceId, where 0 means not published.
+--- Places (arcade/src/shared/Places.luau, a config module outside Logic) is pure: the adapter passes the read
+--- (ServerScriptService:GetAttribute, where the publisher writes them), and every value goes through Travel's place-id
+--- check. The expected answers are written out here, never computed with Travel.destination.
++-- Narrowed by c0558: drops the five-place name/order pins that f0550 removes. Attributes and published
++-- names are derived from Places.NAMES so the same cases pass on today's five places and on f0550's
++-- Portal+Games. Surviving rules stay here: Places.read reads attributes, 0/invalid means unpublished,
++-- each answer is fresh and frozen, NAMES is frozen, an unknown name raises. f0550's places.spec takes
++-- the new shape's exact pins and Places.game.
++-- f0199 AC2: a place learns every place's id from attributes (arcade/architecture.md, Places and publishing):
++-- `<Name>PlaceId` for each of Places.NAMES, where 0 means not published. Places (arcade/src/shared/Places.luau,
++-- a config module outside Logic) is pure: the adapter passes the read (ServerScriptService:GetAttribute), and
++-- every value goes through Travel's place-id check. The expected answers are written out here, never computed
++-- with Travel.destination.
+ local Places = require("@shared/Places")
+ local Travel = require("@logic/Travel")
+ local t = require("@tests/lib/t")
+ 
+-local NAMES = { "Portal", "Pickman", "Snake", "Invaders", "Asteroids" }
+-local ATTRIBUTES =
+-	{ "PortalPlaceId", "PickmanPlaceId", "SnakePlaceId", "InvadersPlaceId", "AsteroidsPlaceId" }
+-
+ -- a read over a table of attribute values that records every name it was asked for
+ local function reader(values: { [string]: any }): ((string) -> any, { string })
+ 	local asked: { string } = {}
+@@ -30,21 +31,31 @@ local function count(places: { [any]: any }): number
+ 	return n
+ end
+ 
++local function attributesOf(names: { string }): { string }
++	local out: { string } = {}
++	for _, name in names do
++		table.insert(out, name .. "PlaceId")
++	end
++	return out
++end
++
+ return t.spec("f0199 place ids", function(it)
+-	it("the places are the portal and the four games, in that order, and the list is frozen", function()
+-		t.expect(Places.NAMES).toEqual(NAMES)
++	it("NAMES is frozen, non-empty, and starts with Portal", function()
+ 		t.expect(table.isfrozen(Places.NAMES)).toBe(true)
++		t.expect(#Places.NAMES >= 1).toBe(true)
++		t.expect(Places.NAMES[1]).toBe("Portal")
+ 	end)
+ 
+ 	it("each place's attribute is its name and PlaceId", function()
+-		for i, name in NAMES do
+-			t.expect(Places.attribute(name :: any)).toBe(ATTRIBUTES[i])
++		for _, name in Places.NAMES do
++			t.expect(Places.attribute(name :: any)).toBe(name .. "PlaceId")
+ 		end
+ 	end)
+ 
+ 	it(
+ 		"a name that is not a place raises, naming it, rather than reading an attribute nobody writes",
+ 		function()
++			-- names that are never a place on today's tree or on f0550's Portal+Games
+ 			for _, bad in { "Lobby", "Game", "portal", "", "PortalPlaceId" } do
+ 				local ok, err = pcall(Places.attribute, bad :: any)
+ 				t.expect(ok).toBe(false)
+@@ -53,44 +64,53 @@ return t.spec("f0199 place ids", function(it)
+ 		end
+ 	)
+ 
+-	it("read reads each of the five attributes once, in order, and nothing else", function()
++	it("read reads each of NAMES' attributes once, in order, and nothing else", function()
+ 		local read, asked = reader({ LobbyPlaceId = 7, GamePlaceId = 8 })
+ 		Places.read(read)
+-		t.expect(asked).toEqual(ATTRIBUTES)
++		t.expect(asked).toEqual(attributesOf(Places.NAMES))
+ 	end)
+ 
+ 	it("a published place's id comes back under its name, as a number or as digits", function()
+-		local read = reader({
+-			PortalPlaceId = 101,
+-			PickmanPlaceId = "202",
+-			SnakePlaceId = 303,
+-			InvadersPlaceId = Travel.MAX_PLACE_ID,
+-			AsteroidsPlaceId = "505",
+-		})
+-		local places = Places.read(read)
+-		t.expect(places.Portal).toBe(101)
+-		t.expect(places.Pickman).toBe(202)
+-		t.expect(places.Snake).toBe(303)
+-		t.expect(places.Invaders).toBe(Travel.MAX_PLACE_ID)
+-		t.expect(places.Asteroids).toBe(505)
+-		t.expect(count(places)).toBe(5)
++		local values: { [string]: any } = {}
++		local expected: { [string]: number } = {}
++		local goods = { 101, "202", 303, Travel.MAX_PLACE_ID, "505" }
++		for i, name in Places.NAMES do
++			local raw = goods[((i - 1) % #goods) + 1]
++			values[name .. "PlaceId"] = raw
++			expected[name] = if type(raw) == "number" then raw :: number else tonumber(raw) :: number
++		end
++		local places: any = Places.read((reader(values)))
++		for name, id in expected do
++			t.expect(places[name]).toBe(id)
++		end
++		t.expect(count(places)).toBe(#Places.NAMES)
+ 	end)
+ 
+ 	it("0 means not published, and so does a missing attribute or anything that is not a place id", function()
+-		local read = reader({
+-			PortalPlaceId = 0,
+-			PickmanPlaceId = 4242,
+-			SnakePlaceId = "0",
+-			InvadersPlaceId = 1.5,
+-			-- AsteroidsPlaceId is missing
+-		})
+-		local places = Places.read(read)
++		local values: { [string]: any } = {}
++		-- Portal unpublished; first other name (if any) published; rest missing or invalid
++		values.PortalPlaceId = 0
++		if Places.NAMES[2] ~= nil then
++			values[Places.NAMES[2] .. "PlaceId"] = 4242
++		end
++		if Places.NAMES[3] ~= nil then
++			values[Places.NAMES[3] .. "PlaceId"] = "0"
++		end
++		if Places.NAMES[4] ~= nil then
++			values[Places.NAMES[4] .. "PlaceId"] = 1.5
++		end
++		-- further names (if any) stay missing
++		local places: any = Places.read((reader(values)))
+ 		t.expect(places.Portal).toBe(nil)
+-		t.expect(places.Snake).toBe(nil)
+-		t.expect(places.Invaders).toBe(nil)
+-		t.expect(places.Asteroids).toBe(nil)
+-		t.expect(places.Pickman).toBe(4242)
+-		t.expect(count(places)).toBe(1)
++		if Places.NAMES[2] ~= nil then
++			t.expect(places[Places.NAMES[2]]).toBe(4242)
++			t.expect(count(places)).toBe(1)
++		else
++			t.expect(count(places)).toBe(0)
++		end
++		for i = 3, #Places.NAMES do
++			t.expect(places[Places.NAMES[i]]).toBe(nil)
++		end
+ 	end)
+ 
+ 	it("every value goes through the place-id check, for every place alone", function()
+@@ -122,8 +142,8 @@ return t.spec("f0199 place ids", function(it)
+ 			{ Travel.MAX_PLACE_ID, 9007199254740991 },
+ 			{ "9007199254740991", 9007199254740991 },
+ 		}
+-		for i, name in NAMES do
+-			local attribute = ATTRIBUTES[i]
++		for _, name in Places.NAMES do
++			local attribute = name .. "PlaceId"
+ 			for _, bad in bads do
+ 				local places = Places.read((reader({ [attribute] = bad })))
+ 				t.expect(`{name} {tostring(bad)}: {count(places)}`).toBe(`{name} {tostring(bad)}: 0`)
+@@ -139,7 +159,7 @@ return t.spec("f0199 place ids", function(it)
+ 
+ 	it("as checked in (every attribute 0), no place is published", function()
+ 		local values: { [string]: any } = {}
+-		for _, attribute in ATTRIBUTES do
++		for _, attribute in attributesOf(Places.NAMES) do
+ 			values[attribute] = 0
+ 		end
+ 		local places = Places.read((reader(values)))
+@@ -150,13 +170,19 @@ return t.spec("f0199 place ids", function(it)
+ 		"every read gives a fresh, frozen answer: what was read once is never changed by a later read",
+ 		function()
+ 			local first = Places.read((reader({ PortalPlaceId = 11 })))
+-			local second = Places.read((reader({ PortalPlaceId = 22, SnakePlaceId = 33 })))
++			local secondValues: { [string]: any } = { PortalPlaceId = 22 }
++			if Places.NAMES[2] ~= nil then
++				secondValues[Places.NAMES[2] .. "PlaceId"] = 33
++			end
++			local second: any = Places.read((reader(secondValues)))
+ 			t.expect(table.isfrozen(first)).toBe(true)
+ 			t.expect(table.isfrozen(second)).toBe(true)
+-			t.expect(first.Portal).toBe(11)
+-			t.expect(first.Snake).toBe(nil)
++			t.expect((first :: any).Portal).toBe(11)
+ 			t.expect(second.Portal).toBe(22)
+-			t.expect(second.Snake).toBe(33)
++			if Places.NAMES[2] ~= nil then
++				t.expect((first :: any)[Places.NAMES[2]]).toBe(nil)
++				t.expect(second[Places.NAMES[2]]).toBe(33)
++			end
+ 		end
+ 	)
+ end)

@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
-# Acceptance checks for c0517. SEQUESTERED: never edit during execution.
-# One `check "ACn: ..."` per Checked acceptance criterion, in the same order as the issue doc.
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # physical: tests/run strips the physical cwd
-source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home
-# sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/c0517 after it
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh"
+
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0517"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: lessons --stats classifies active lessons using committed harvest citations and strictly post-lesson shipped defects" lune run tests/run -- "$A/stats-report.spec.luau"
+check "AC2: lessons --stats ignores uncommitted working-tree state, enforces exclusive flags, keeps --graduate intact, and updates docs" lune run tests/run -- "$A/stats-guards.spec.luau"
 
 finish

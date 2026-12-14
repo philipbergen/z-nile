@@ -16,6 +16,8 @@
 # Each --project adds one (pickman/check.sh is `--project pickman`). A project's specs run from its home, which z-nile/roots gives
 # (`--projects`): z-nile/ for z-nile, pickman/ for pickman (the root belongs to no project).
 # Static stages run concurrently (z-nile/lib/par.sh); any failure fails the gate before the tests.
+# While origin/main's z-nile/settings.toml has [gate] luau_specs = "suspended" (c0581), z-nile's suite specs report SKIP
+# (the runner decides, tests/lib/suspend.luau); every stage before the specs, the Go ones included, runs and blocks (zz-test).
 set -euo pipefail
 # One measurement for the whole gate, appended to the checkout's cache. The inner run sees ZN_MEASURED and does
 # not measure again. A row that cannot be written does not fail the gate, and nothing under a tracked path is written.
@@ -117,6 +119,28 @@ picked() { # picked <name>: is the project in this run?
 
 [[ -n $plan ]] || ./zn reap --auto || true
 source z-nile/lib/par.sh
+# f0578: the app page's node checks, a stage of their own, so they hold whatever the Luau specs do (c0581 can suspend those).
+# Each reads z-nile/app and writes nothing. The stage is wanted when the home has the app and any of the five files: a fixture
+# copy of the tooling copies none of them, so a fixture gate has no such stage; a home with the app and only some of them fails,
+# naming each missing file. Every run's failure fails the stage (par_start runs it inside an if, where set -e does not hold).
+APP_NODE=(z-nile/tests/tooling/app-surfaces.node.js z-nile/tests/tooling/app-live.node.js z-nile/tests/tooling/app-links.node.js z-nile/tests/tooling/app-md.node.js z-nile/tests/acceptance/f0483/setup-ui.node.js)
+app_page() {
+  local f rc=0
+  for f in "${APP_NODE[@]}"; do [[ -f $f ]] || { echo "missing $f: the app page's node checks need all five"; rc=1; }; done
+  ((rc == 0)) || return 1
+  node z-nile/tests/tooling/app-surfaces.node.js z-nile/app . || rc=1
+  node z-nile/tests/tooling/app-live.node.js z-nile/app || rc=1
+  node z-nile/tests/tooling/app-links.node.js z-nile/app || rc=1
+  node z-nile/tests/tooling/app-md.node.js z-nile/app || rc=1
+  node z-nile/tests/acceptance/f0483/setup-ui.node.js z-nile/app || rc=1
+  return "$rc"
+}
+app_page_wanted() {
+  local f
+  [[ -f z-nile/app/index.html ]] || return 1
+  for f in "${APP_NODE[@]}"; do [[ -f $f ]] && return 0; done
+  return 1
+}
 gate_start=$(par_now)
 
 stage() { printf '\n== %s\n' "$1"; }
@@ -220,6 +244,8 @@ if [[ -n $plan ]]; then
   for e in ${places[@]+"${places[@]}"}; do printf 'build: %s\n' "${e#*|}"; done
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
   { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
+  { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/engine ]] && printf 'engine locals: %s\n' z-nile/engine
+  { [[ $mode == full ]] || picked z-nile; } && app_page_wanted && printf 'app page (node): %s\n' z-nile/app
   [[ -n $go_note ]] && printf '%s\n' "$go_note"
   [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
   if [[ -n $go_checks ]]; then
@@ -321,6 +347,12 @@ fi
 if [[ -d .agents ]] && { [[ $mode == full ]] || picked z-nile; }; then
   par_start "agents parity (./zn doctor --parity)" ./zn doctor --parity
 fi
+if [[ -d z-nile/engine ]] && { [[ $mode == full ]] || picked z-nile; }; then
+  par_start "engine locals (lune run z-nile/local-limit)" lune run z-nile/local-limit
+fi
+if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then
+  par_start "app page (node)" app_page
+fi
 # the live layer's Go stages, concurrent with the rest; Go's build cache is this checkout's .cache/go-build
 [[ -z $go_note ]] || echo "$go_note"
 go_in() { (cd z-nile/go && GOCACHE="$root_dir/.cache/go-build" "$@"); }
@@ -356,6 +388,10 @@ if ! lune run z-nile/watch-check; then
   echo "watch-check failed" >&2
   exit 1
 fi
+if ! lune run z-nile/reach-check ${base_args[@]+"${base_args[@]}"}; then
+  echo "reach-check failed" >&2
+  exit 1
+fi
 
 # The specs: each project's from its home (its runner, its .cache, its lock), so one project's never see another's.
 # Affected mode runs every spec the map lists, in whichever project it lives. Project narrowing stays on the
@@ -383,11 +419,29 @@ for i in "${!names[@]}"; do
     run_specs "$h" --slow
   else
     selection=$(lune run z-nile/affected -- --project "$n" ${base_args[@]+"${base_args[@]}"})
-    if [[ -z $selection ]]; then
-      echo "no specs affected"
-    elif [[ $selection == ALL ]]; then
+    if [[ $selection == ALL ]]; then
       echo "check.sh: affected printed ALL; a change never falls back to every spec" >&2
       exit 1
+    fi
+    if [[ $n == z-nile ]]; then
+      engine_touched=$(lune run z-nile/affected -- --touches z-nile/engine ${base_args[@]+"${base_args[@]}"}) || {
+        echo "check.sh: could not read whether z-nile/engine changed" >&2
+        exit 1
+      }
+      if [[ $engine_touched == yes ]]; then
+        for guard_spec in \
+          tests/tooling/repo-fence.spec.luau \
+          tests/acceptance/c0077/cache-paths.spec.luau \
+          tests/meta/architecture.spec.luau \
+          tests/meta/scanning-loops.spec.luau; do
+          if [[ -f "z-nile/$guard_spec" ]] && ! printf '%s\n' "$selection" | grep -qxF "$guard_spec"; then
+            selection="${selection:+$selection$'\n'}$guard_spec"
+          fi
+        done
+      fi
+    fi
+    if [[ -z $selection ]]; then
+      echo "no specs affected"
     else
       echo "$selection"
       # shellcheck disable=SC2086

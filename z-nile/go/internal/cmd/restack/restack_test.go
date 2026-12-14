@@ -1,0 +1,259 @@
+package restack
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"znile/internal/cmd/deliverytest"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/gittest"
+)
+
+func TestRestackPlanPure(t *testing.T) {
+	if got := Decide(Facts{HasLocal: true, HasOrigin: true, LocalExtra: true, OriginExtra: true, Foreign: true}); got.Action != "foreign" {
+		t.Fatalf("expected foreign, got %+v", got)
+	}
+	if got := Decide(Facts{HasRemote: true, HasLocal: true, HasOrigin: true, LocalExtra: true, OntoInTip: true}); got.Action != "publish" {
+		t.Fatalf("expected publish, got %+v", got)
+	}
+	if got := Decide(Facts{HasRemote: true, HasLocal: true, HasOrigin: true, OntoInTip: true}); got.Action != "skip" {
+		t.Fatalf("expected skip, got %+v", got)
+	}
+	if !Trusted("abc", "abc") || Trusted("abc", "def") || Trusted("abc", "") {
+		t.Fatal("Trusted mismatch")
+	}
+	if !Emptied(2, 1) || Emptied(2, 2) || Emptied(0, 0) {
+		t.Fatal("Emptied mismatch")
+	}
+	st := &State{
+		Raft:    "R0001",
+		Back:    "R0001/1/c0001",
+		Start:   "aaaa",
+		Orig:    []OrigBranch{{Name: "R0001/1/c0001", SHA: "1111"}},
+		Judged:  map[string]string{"R0001/1/c0001": "1111"},
+		Left:    map[string]string{"R0001/1/c0001": "2222"},
+		Pushed:  map[string]string{},
+		Pushing: map[string]string{},
+		Files:   []string{"a.txt"},
+	}
+	st.Conflict = "R0001/1/c0001"
+	st.Own = 1
+	rendered := RenderState(st)
+	parsed := ParseState(rendered)
+	if parsed == nil || parsed.Raft != "R0001" || parsed.Conflict != "R0001/1/c0001" || len(parsed.Files) != 1 || parsed.Files[0] != "a.txt" {
+		t.Fatalf("state roundtrip failed: %+v", parsed)
+	}
+}
+
+func gitRun(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command(gittest.RealGit(t), args...)
+	cmd.Dir = dir
+	cmd.Env = gittest.Env(t)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git %v failed: %v\nstdout=%s\nstderr=%s", args, err, string(out), stderr.String())
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// conflicted builds a raft whose one layer conflicts with main, in a worktree, and runs restack into the conflict.
+func conflicted(t *testing.T) (mainRepo, wt string, env []string) {
+	t.Helper()
+	mainRepo = t.TempDir()
+	gitRun(t, mainRepo, "init", "-b", "main")
+	gitRun(t, mainRepo, "config", "user.name", "test")
+	gitRun(t, mainRepo, "config", "user.email", gittest.Email)
+	if err := os.MkdirAll(filepath.Join(mainRepo, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mainRepo, "z-nile", "projects.toml"), []byte("[[project]]\nname = \"pickman\"\nroot = \".trackers/pickman\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	raftDir := filepath.Join(mainRepo, ".trackers", "pickman", "rafts", "active", "R0001")
+	issueDir := filepath.Join(mainRepo, ".trackers", "pickman", "issues", "active", "c0001")
+	if err := os.MkdirAll(raftDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(issueDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(raftDir, "R0001.md"), []byte("---\nid: R0001\nslug: sample-raft\nstatus: active\nissues: [c0001]\n---\n# R0001\n\n## Order & dependencies\n1. c0001\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(issueDir, "c0001.md"), []byte("---\nid: c0001\nslug: sample\nstatus: active\nraft: R0001\ntitle: sample\n---\n# c0001\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(issueDir, "check.sh"), []byte("#!/usr/bin/env bash\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mainRepo, "shared.txt"), []byte("base\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, mainRepo, "add", "-A")
+	gitRun(t, mainRepo, "commit", "-m", "tracker: ready R0001")
+
+	wt = filepath.Join(mainRepo, ".worktree", "R0001")
+	gitRun(t, mainRepo, "worktree", "add", "-b", "R0001/1/c0001", wt)
+	if err := os.WriteFile(filepath.Join(wt, "shared.txt"), []byte("layer change\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, wt, "add", "shared.txt")
+	gitRun(t, wt, "commit", "-m", "c0001: sample")
+
+	// Advance main with a conflicting edit.
+	if err := os.WriteFile(filepath.Join(mainRepo, "shared.txt"), []byte("main change\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, mainRepo, "add", "shared.txt")
+	gitRun(t, mainRepo, "commit", "-m", "main edit")
+
+	ctx := context.Background()
+	env = gittest.Env(t, "ZN_LIVE=off")
+
+	// Restack must stop with exit 3 on conflict.
+	var out, errBuf bytes.Buffer
+	code := Run(ctx, guardutil.Env{RepoRoot: wt, Environ: env, Stdout: &out, Stderr: &errBuf}, []string{"R0001"})
+	if code != ConflictExit {
+		t.Fatalf("expected conflict exit 3, got %d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+	if !strings.Contains(errBuf.String(), "shared.txt") {
+		t.Fatalf("expected conflict file in stderr, got %q", errBuf.String())
+	}
+
+	return mainRepo, wt, env
+}
+
+func TestRestackConflictContinueAndAbort(t *testing.T) {
+	_, wt, env := conflicted(t)
+	ctx := context.Background()
+	var out, errBuf bytes.Buffer
+	// Abort restores branch cleanly.
+	code := Run(ctx, guardutil.Env{RepoRoot: wt, Environ: env, Stdout: &out, Stderr: &errBuf}, []string{"R0001", "--abort"})
+	if code != 0 {
+		t.Fatalf("abort failed: code=%d out=%q err=%q", code, out.String(), errBuf.String())
+	}
+	if !strings.Contains(out.String(), "restack of R0001 aborted") {
+		t.Fatalf("unexpected abort output: %q", out.String())
+	}
+}
+
+func restackOn(t *testing.T, dir string, env []string, args ...string) (int, string, string) {
+	t.Helper()
+	var out, errBuf bytes.Buffer
+	code := Run(context.Background(), guardutil.Env{RepoRoot: dir, Environ: env, Stdout: &out, Stderr: &errBuf}, args)
+	return code, out.String(), errBuf.String()
+}
+
+func exists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+// F3 (final-review-001, M5): --abort never resets a branch someone moved after the restack left it.
+func TestRestackAbortRefusesABranchThatMoved(t *testing.T) {
+	mainRepo, wt, env := conflicted(t)
+	gitRun(t, mainRepo, "update-ref", "refs/heads/R0001/1/c0001", "main")
+	gd := strings.TrimSpace(gitRun(t, wt, "rev-parse", "--absolute-git-dir"))
+	before := gitRun(t, mainRepo, "for-each-ref", "--format=%(refname) %(objectname)")
+	code, out, errOut := restackOn(t, wt, env, "R0001", "--abort")
+	if code != 1 || !strings.Contains(errOut, "restack of R0001 cannot be aborted: R0001/1/c0001 moved since the restack left it. Nothing was changed.") {
+		t.Fatalf("code=%d out=%q err=%q", code, out, errOut)
+	}
+	if after := gitRun(t, mainRepo, "for-each-ref", "--format=%(refname) %(objectname)"); after != before {
+		t.Fatalf("the refusal moved refs:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+	if !exists(filepath.Join(gd, "zn-restack.state")) || !exists(filepath.Join(gd, "rebase-merge")) {
+		t.Fatal("the refusal must keep the marker and the rebase in progress")
+	}
+}
+
+// F5 (final-review-001): a step of --abort that fails stops it with the marker kept, so --abort can run again.
+func TestRestackAbortKeepsItsMarkerWhenAStepFails(t *testing.T) {
+	_, wt, env := conflicted(t)
+	gd := strings.TrimSpace(gitRun(t, wt, "rev-parse", "--absolute-git-dir"))
+	lock := filepath.Join(gd, "index.lock")
+	if err := os.WriteFile(lock, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := restackOn(t, wt, env, "R0001", "--abort")
+	if code != 1 || !strings.HasPrefix(errOut, "tracker restack: git ") || !strings.Contains(errOut, "failed (") {
+		t.Fatalf("code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !exists(filepath.Join(gd, "zn-restack.state")) {
+		t.Fatal("a failed abort removed the restack marker")
+	}
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = restackOn(t, wt, env, "R0001", "--abort")
+	if code != 0 || !strings.Contains(out, "restack of R0001 aborted") {
+		t.Fatalf("second abort: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if exists(filepath.Join(gd, "zn-restack.state")) {
+		t.Fatal("a finished abort left its marker")
+	}
+}
+
+// F2 (final-review-001): engine errors carry the "tracker restack: " prefix; a CLI refusal does not.
+func TestRestackErrorPrefixes(t *testing.T) {
+	mainRepo, wt, env := conflicted(t)
+	code, _, errOut := restackOn(t, wt, env, "R9999")
+	if code != 1 || errOut != "tracker restack: no such tracker item: R9999\n" {
+		t.Fatalf("unknown id: code=%d err=%q", code, errOut)
+	}
+	origin := filepath.Join(t.TempDir(), "origin.git")
+	gitRun(t, mainRepo, "init", "-q", "--bare", origin)
+	gitRun(t, mainRepo, "remote", "add", "origin", origin)
+	code, _, errOut = restackOn(t, mainRepo, env, "R0001")
+	if code != 1 || errOut != "restack must run inside a worktree: cd \"$(./zn worktree R0001)\" && ./zn restack R0001\n" {
+		t.Fatalf("main checkout: code=%d err=%q", code, errOut)
+	}
+}
+
+// F3 (final-review-001): a restack killed after its push leaves the push in its marker; the next restack reconciles
+// it with origin (records it as pushed) and finishes instead of reading the moved branch as someone else's.
+func TestRestackReconcilesAPushAKilledRunLeft(t *testing.T) {
+	r := deliverytest.New(t, deliverytest.Options{})
+	r.StartLayer()
+	r.Git(r.Main, "push", "-q", "-u", "origin", deliverytest.Layer)
+	r.Git(r.Main, "switch", "-q", "main")
+	r.Write("other.txt", "other\n")
+	r.Commit("another landing")
+	r.Git(r.Main, "push", "-q", "origin", "main")
+	wt := filepath.Join(filepath.Dir(r.Main), "wt")
+	r.Git(r.Main, "worktree", "add", "-q", wt, deliverytest.Layer)
+	gd := strings.TrimSpace(r.Git(wt, "rev-parse", "--absolute-git-dir"))
+	marker := filepath.Join(gd, "zn-restack.state")
+
+	killed := append(append([]string{}, r.Env...), "ZN_RESTACK_KILL=after-push")
+	if code, out, errOut := restackOn(t, wt, killed, "R0001"); code != 137 {
+		t.Fatalf("killed run: code=%d out=%q err=%q", code, out, errOut)
+	}
+	pushed := r.Git(r.Origin, "rev-parse", deliverytest.Layer)
+	if pushed != r.Git(wt, "rev-parse", deliverytest.Layer) {
+		t.Fatal("the killed run did not push the layer")
+	}
+	raw, err := os.ReadFile(marker)
+	if err != nil || !strings.Contains(string(raw), "pushing "+deliverytest.Layer+" "+pushed) {
+		t.Fatalf("the marker does not hold the unrecorded push: %q %v", raw, err)
+	}
+
+	code, out, errOut := restackOn(t, wt, r.Env, "R0001")
+	if code != 0 || !strings.Contains(out, "R0001 is already stacked") {
+		t.Fatalf("second run: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if exists(marker) {
+		t.Fatal("the finished restack left its marker")
+	}
+	if got := r.Git(r.Main, "rev-parse", "refs/zn/pushed/"+deliverytest.Layer); got != pushed {
+		t.Fatalf("the reconciled push is not recorded: refs/zn/pushed=%s, pushed %s", got, pushed)
+	}
+}

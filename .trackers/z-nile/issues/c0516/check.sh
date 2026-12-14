@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
-# Acceptance checks for c0516. SEQUESTERED: never edit during execution.
-# One `check "ACn: ..."` per Checked acceptance criterion, in the same order as the issue doc.
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # physical: tests/run strips the physical cwd
-source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home
-# sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/c0516 after it
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh"
+
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0516"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: --for ranks non-core matches by Okapi BM25 over Problem+Design, caps at default 15 / --limit K, and preserves core lessons" lune run tests/run -- "$A/bm25-ranking.spec.luau"
+check "AC2: --limit flag validation exits 2 on bad or standalone usage and docs name --limit" lune run tests/run -- "$A/bm25-flags.spec.luau"
 
 finish

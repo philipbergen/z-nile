@@ -1,0 +1,12 @@
+$ zn board --open
+exit 0
+--- stdout
+<FX>/main/.cache/board.html
+--- stderr
+--- file ../fakes/log
+open <FX>/main/.cache/board.html
+$ zn board --open -O
+exit 1
+--- stdout
+--- stderr
+board: --open and -O contradict each other (the page opens by default; -O only writes it)

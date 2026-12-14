@@ -1,4 +1,5 @@
+z-nile/engine/cmd/finish.luau
 z-nile/engine/ledger.luau
-z-nile/engine/main.luau
+z-nile/engine/recording.luau
 z-nile/engine/spend.luau
 z-nile/tests/inputs.tsv

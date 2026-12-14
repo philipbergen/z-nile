@@ -1,0 +1,12 @@
+{
+  "name": "f0550-probe-start",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$attributes": { "GamesPlaceId": 0 },
+      "Probe": { "$path": "probe/start.server.luau" }
+    },
+    "Players": { "$className": "Players", "$properties": { "CharacterAutoLoads": false } }
+  }
+}

@@ -1,0 +1,39 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-07 06:31	1 spec	0	0	test			14.983	45.760		14.983	tokens,ai
+2026-12-07 06:31	c0536: set agent markers to empty string in f0483 human env helpers	13	17	build							tokens,wall,cpu,ai
+2026-12-07 06:31	1 spec	0	0	test			0.408	0.380		0.408	tokens,ai
+2026-12-07 06:31	static	0	0	test			6.017	70.010		6.017	tokens,ai
+2026-12-07 06:32	1 spec	0	0	test			1.412	1.240		1.412	tokens,ai
+2026-12-07 06:32	1 spec	0	0	test			1.425	1.090		1.425	tokens,ai
+2026-12-07 06:32	1 spec	0	0	test			1.221	1.010		1.221	tokens,ai
+2026-12-07 06:32	1 spec	0	0	test			3.261	2.470		3.261	tokens,ai
+2026-12-07 06:32	1 spec	0	0	test			11.983	1.920		11.983	tokens,ai
+2026-12-07 06:33	6 specs	0	0	test			34.194	169.840		34.194	tokens,ai
+2026-12-07 06:33	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=1590406 in=1530233 out=60173	0	0	build	1590406	gemini-4-hydrogen-medium					wall,cpu,ai
+2026-12-07 06:34	1 spec	0	0	test			0.407	0.400		0.407	tokens,ai
+2026-12-07 06:35	5 specs	0	0	test			31.685	109.910		31.685	tokens,ai
+2026-12-07 06:35	affected	0	0	test			10.968	86.630		10.968	tokens,ai
+2026-12-07 06:35	affected	0	0	test			9.359	86.130		9.359	tokens,ai
+2026-12-07 06:35	1 spec	0	0	test			0.405	0.400		0.405	tokens,ai
+2026-12-07 06:36	2 specs	0	0	test			1.828	1.490		1.828	tokens,ai
+2026-12-07 06:39	R0260: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-07 06:47	affected	0	0	test			42.346	196.130		42.346	tokens,ai
+2026-12-07 06:47	1 spec	0	0	test			0.617	0.430		0.617	tokens,ai
+2026-12-07 06:47	2 specs	0	0	test			1.854	1.540		1.854	tokens,ai
+2026-12-07 13:55	affected	0	0	test			40.493	194.890		40.493	tokens,ai
+2026-12-07 13:55	1 spec	0	0	test			0.409	0.420		0.409	tokens,ai
+2026-12-07 13:55	2 specs	0	0	test			1.821	1.450		1.821	tokens,ai
+2026-12-07 13:55	1 spec	0	0	test			0.411	0.380		0.411	tokens,ai
+2026-12-07 13:55	static	0	0	test			5.705	78.220		5.705	tokens,ai
+2026-12-07 13:55	1 spec	0	0	test			1.222	1.040		1.222	tokens,ai
+2026-12-07 13:55	1 spec	0	0	test			1.417	1.210		1.417	tokens,ai
+2026-12-07 13:55	1 spec	0	0	test			1.425	1.090		1.425	tokens,ai
+2026-12-07 13:55	1 spec	0	0	test			3.058	2.660		3.058	tokens,ai
+2026-12-07 13:55	1 spec	0	0	test			11.567	1.560		11.567	tokens,ai
+2026-12-07 13:56	6 specs	0	0	test			32.046	110.880		32.046	tokens,ai
+2026-12-07 13:56	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=2332655 in=2268007 out=64648	0	0	build	2332655	gemini-4-hydrogen-medium					wall,cpu,ai
+2026-12-07 13:57	affected	0	0	test			40.460	196.720		40.460	tokens,ai
+2026-12-07 13:57	1 spec	0	0	test			0.405	0.410		0.405	tokens,ai
+2026-12-07 13:57	2 specs	0	0	test			1.833	1.490		1.833	tokens,ai
+2026-12-07 13:59	affected	0	0	test			40.692	197.760		40.692	tokens,ai
+2026-12-07 13:59	R0260: bind c0536	0	0	deliver	2578763	gemini-4-hydrogen-medium					wall,cpu,ai

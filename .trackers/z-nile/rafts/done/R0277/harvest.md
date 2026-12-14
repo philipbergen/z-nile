@@ -1,0 +1,12 @@
+# harvest
+- note c0581 AC4 passes without R14: R12 makes every child of the spec runner inherit ZN_LUAU_SPECS=run, so the net started inside the acceptance spec already had it; the build added a case that starts the net with the variable cleared (erred z-design): z-design/a-changed-runner-is-run-nested-in-prep
+- note c0581 R12's mutant survived AC1 and AC2 (the R10 child and the spec-pass cache serve those cases); the build added tests/tooling/runner-children-env.spec.luau with the cache off and no live browser guard (erred z-design): one-off: the same gap as design-review-003 F2 (a mutant promised a kill case that could not fail)
+- note c0581 a new `while` loop in the runner failed tests/meta/scanning-loops.spec.luau in the first affected gate; rewritten as a `for` loop (erred zz-execute): one-off: caught by the gate before any review
+- final-review-001 F1 (erred z-design, upstream zz-review): one-off: a path that names no file was the one input the suspension skipped instead of running (zz-test/no-vacuous-pass describes the vacuous pass it led to)
+- final-review-001 F2 (erred z-design, upstream zz-review): one-off: a rule asked for the defect at both repair points without reading what the second point's HEAD holds after a push that did not land
+- final-review-001 F3 (erred zz-execute, upstream z-design): one-off: the net's new defect named the gate's command without the override the net ran it with
+- final-review-001 F4 (erred zz-execute, upstream z-design): one-off: R5 was decided twice and pinned only in the library, whose input the runner held constant (as zz-test/pin-fail-safes-where-they-act warns)
+- final-review-001 F5 (erred zz-execute, upstream z-design): one-off: mutant rows were killed together, or by cases whose inputs never reached the mutated branch
+- final-review-001 F6 (erred z-design): one-off: a consequence of committing a file Go's setup reads was left unsaid
+- final-review-001 F7 (erred zz-execute): one-off: a log line marked an experiment passed without the condition it named
+- final-review-002 F1 (erred zz-review): one-off: a review recommended a defect sentence about suspended specs without checking which homes the net's failing specs can come from

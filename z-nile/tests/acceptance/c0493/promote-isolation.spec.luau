@@ -129,7 +129,8 @@ return t.spec("c0493 promote-check runs spec-isolation across projects", functio
 		local helpText = help.stdout .. help.stderr
 		t.expect(string.find(helpText, "  promote-check <R-id|issue-id>", 1, true) ~= nil).toBe(true)
 		t.expect(string.find(helpText, "type check + meta + spec-isolation?", 1, true) ~= nil).toBe(true)
-		local mainText = fs.readFile(`{TOP}/z-nile/engine/main.luau`)
+		-- c0441 override: done banner moved to z-nile/engine/cmd/done.luau
+		local mainText = fs.readFile(`{TOP}/z-nile/engine/cmd/done.luau`)
 		t.expect(
 			string.find(
 				mainText,

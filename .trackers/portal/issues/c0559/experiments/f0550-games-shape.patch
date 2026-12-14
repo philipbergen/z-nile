@@ -1,0 +1,44 @@
+diff --git a/portal/src/shared/Games.luau b/portal/src/shared/Games.luau
+index 851ffc0d3..d2d40c55e 100644
+--- a/portal/src/shared/Games.luau
++++ b/portal/src/shared/Games.luau
+@@ -1,6 +1,6 @@
+ --!strict
+ -- The portal's games (f0205), one entry each, in the carousel's order. `name` is the game's paid-play title (the
+--- arcade's Catalog), `place` its place in the arcade's Places (whose id says whether it is published), and `preview`
++-- arcade's Catalog; where it is played is the arcade's game table, f0550), and `preview`
+ -- the parts of its live 3-D preview, in studs within Card.FRAME of the centre. A new game is one entry here.
+ local Card = require("./Logic/Card")
+ 
+@@ -21,7 +21,6 @@ local ROCK, SHIP = { 140, 140, 150 }, { 235, 235, 255 }
+ local LIST: { Card.Entry } = {
+ 	{
+ 		name = "pickman",
+-		place = "Pickman",
+ 		title = "PICKMAN",
+ 		tagline = "Clear the maze from the inside. Mind the ghosts.",
+ 		preview = {
+@@ -37,7 +36,6 @@ local LIST: { Card.Entry } = {
+ 	},
+ 	{
+ 		name = "snake",
+-		place = "Snake",
+ 		title = "SNAKE",
+ 		tagline = "Eat, grow and outlast the walls.",
+ 		preview = {
+@@ -54,7 +52,6 @@ local LIST: { Card.Entry } = {
+ 	},
+ 	{
+ 		name = "invaders",
+-		place = "Invaders",
+ 		title = "INVADERS",
+ 		tagline = "Hold the line against the falling waves.",
+ 		preview = {
+@@ -70,7 +67,6 @@ local LIST: { Card.Entry } = {
+ 	},
+ 	{
+ 		name = "asteroids",
+-		place = "Asteroids",
+ 		title = "ASTEROIDS",
+ 		tagline = "Split the rocks. Dodge the saucers. Stay alive.",
+ 		preview = {

@@ -1,2 +1,4 @@
 # guesses
 - G1 (design, 2026-12-05): risk of c0515 Chose: normal Why: adds an opt-in stdlib Go eval package and CLI subcommand without altering gate behavior
+- G2 (design, 2026-12-06): c0515 CLI flags and defaults for ./zn eval Chose: --role final-review, --risk normal, --dir z-nile/evals, --parallel 4 (1..16), --timeout 120s, --format both (table + TSV) Why: gives sensible zero-flag invocation while allowing bounded concurrency and machine-readable TSV output
+- G3 (design, 2026-12-06): c0515 fixture manifest schema under z-nile/evals/<case>/case.toml Chose: strict TOML with kind (catch|clean|injection), title, roles, prompt_file, expect_verdict, expect_patterns, forbid_patterns, and {{FILE:<rel>}} inlining Why: keeps fixtures plain committed text parseable in stdlib Go with zero external TOML library

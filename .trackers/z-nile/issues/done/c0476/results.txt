@@ -1,0 +1,115 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/c0111/skill-docs.spec.luau
+	every skill ends with the same Lessons paragraph and the three roles
+	ticket-prep: search lessons before the review, harvest the one answer, confirm before prepared
+	execute-raft: streams report lessons, the lead writes and harvests each round, and confirms before done
+	review checks lessons in both modes, and a finding may name the lesson it repeats
+	the tracker, ready-raft and metrics skills, AGENTS.md and the prompt template know lessons
+z-nile/tests/acceptance/c0115/docs.spec.luau
+	z-code launches and hands off; zz-execute is the protocol it hands off to
+	zz-test keeps the gate, check.sh, sequestration and the guards; pickman-test the game's tiers
+	zz-arch holds the tooling's rules and checklist; pickman-arch the game's
+	z-design reads the checklist of the issue's type
+	zz-rules states the folders, the links, the naming rule and the skills command in each list
+	every skill's lessons paragraph names the real folder
+	AGENTS.md lists every skill by its real path and starts execution with /z-code; SETUP.md too
+z-nile/tests/acceptance/c0116/docs.spec.luau
+	z-design designs one issue, claims it alone, keeps its reviews on it, and makes no raft
+	z-raft holds the policy, the lock, the commands, the raft's design and the coherence review
+	zz-rules states the lock, the commands in every list, and who sets design:
+	zz-review, zz-stats, z-ready, the README, AGENTS.md and the usage move with it
+z-nile/tests/acceptance/c0117/docs.spec.luau
+	every model step's skill carries the same headless section, before its lessons
+	who reviews is the model ./zn model names, wherever a skill says so
+	z-idea lands without asking, and a layer is not reviewed on its own (c0458)
+	z-code ends at Ready to merge under the dispatcher
+	zz-rules has the Dispatch section and names the dispatcher in its lists
+	zz-test lists a model CLI started by a check as caught only by review
+	the README draws the dispatcher and .models.toml as built
+	AGENTS.md and the usage name the dispatcher
+	the raft's prompt template names skills and the architecture path and pastes neither
+z-nile/tests/acceptance/c0120/docs.spec.luau
+	the tracker skill states the roots, the homes, the retired root and the new commands
+	the testing skill states where specs live and run, each project's gate, and promotion into the home
+	the architecture and ticket-prep skills, AGENTS.md and SETUP.md name pickman's home
+	the templates run from any home and name the project's architecture map
+	the settings add no ../zn entries, and keep the scripts/tracker.sh ones a home's forwarder matches
+	the command's usage names busy
+	no document names pickman's old map or design paths
+z-nile/tests/acceptance/c0136/docs.spec.luau
+	every skill's Lessons section has the same paragraph naming the step, before its role bullets
+	zz-review asks for Erred and Upstream on every finding, and reviews streams and focused work
+	z-design, z-raft and zz-execute confirm unattributed entries where they confirm uncovered ones
+	zz-rules spells the step group, the new stems and the command; AGENTS.md says where a lesson goes
+z-nile/tests/acceptance/c0172/narrowed.spec.luau
+	each narrowed spec is exactly the narrowed text
+z-nile/tests/acceptance/c0184/docs.spec.luau
+	AC7: AGENTS.md and the README say every project with code has pickman's home, and name each project's skills
+	AC7: zz-rules and zz-test restate the home and the fence scan for every registered home
+z-nile/tests/acceptance/c0455/docs.spec.luau
+	zz-rules Items, z-design, z-raft and zz-execute make one-off the default entry
+	zz-rules says a from: key exempts no lesson, and names the note form, the keys and the two files
+	the lead's rule for a recurrence is in the harvest steps of z-design, z-raft and zz-execute
+	AGENTS.md and the README no longer say every finding becomes a lesson
+	the usage of ./zn lessons names --graduate, in the engine and in the help text
+z-nile/tests/tooling/live-gate.spec.luau
+	AC24: gofmt, vet and test for a change under z-nile/go, none elsewhere in z-nile, the build for both
+	AC25: zz-arch's layout and rule 2 name z-nile/go/ as the tooling's Go module, and SETUP.md names the Go toolchain
+	F10: with no Go, a change under z-nile/go and a full gate fail naming SETUP.md; another change skips
+	F10: an older Go fails with the version sentence and never downloads a toolchain
+z-nile/tests/tooling/models-skills.spec.luau
+	AGENTS.md: the Subagents paragraph names ./zn model, keeps no fork subagents, and says what each exit means
+	z-work rule 3 points every action that needs a model at ./zn model
+	z-design and z-raft start the writer and the reviewer on the model ./zn model prints
+	zz-review and zz-execute say which model the reviewer and the builder run on
+	c0458: zz-rules' Steps bullet names the review modes that remain and neither removed one
+	no skill and no AGENTS.md still names a role as the reviewer or pins the subagents to Sonnet
+z-nile/tests/tooling/root-project.spec.luau
+	projects: ROOT_TRACKER, isCatchAll, rootProject, shapeOk, parse validation, folderOf, and inDir
+	select: forces, OLD_ROOTS gating, staticProjects, affected, and scope with and without rootHome
+	watch.forSuite classifies root tests/, .trackers/__root__/, custom named homes, game homes, and tooling
+	skills.folders maps root home to skills/ and links ../../skills/<name>
+	work.scopeName resolves root project name via registry and falls back to __root__
+	light.judgeDiff protects top-level check.sh regardless of homes list
+	root prompt renders architecture.md (never ./architecture.md or .trackers/__root__/architecture.md)
+	repo-fence scans root tests/ and top-level check.sh when a root project is registered
+	treehash: blastPaths, isTrackerEntry, and blastRadius isolate .trackers/__root__ metadata vs root source edits
+	CLI new and list scope root catch-all vs named projects accurately (printing titles)
+	promote-check succeeds for a root catch-all project without tests/run.luau, tests/meta, or tests/
+	watchcmd: watch-bootstrap resolves root tests/lib/ requires, excludes root skills/ literals, and falls back to root src/
+	cleans up
+z-nile/tests/tooling/rounds-skills.spec.luau
+	z-design carries the risk paragraph and the maximums sentence
+	zz-review and zz-execute carry the round wording
+	zz-rules names the [rounds] bullet
+	the sentences a reviewer could remove unnoticed are pinned (F14)
+	none of the four still says there is only one round
+z-nile/tests/tooling/ruling-wording.spec.luau
+	no skill, README, AGENTS.md or .models.toml says the reviewer must be another model
+	zz-review keeps the clean-context rule, and says the same model is allowed and recorded
+	zz-rules describes the review sub-table and lists agy among the supported CLIs
+z-nile/tests/tooling/skill-renames.spec.luau
+	a skill is named for its stage, and the old name is a one-line alias that hands over
+	the skill planner accepts the aliases beside the renamed skills
+	an old lesson id of a renamed skill reads as the lesson that moved
+	a dispatched step keeps its stored key and reads the renamed skill
+	the model tables answer to the new skill names as to the old
+	the board shows the stage names, and AGENTS.md names the new skills
+	a lesson filed under an alias folder is refused, whatever else the tree holds
+	an old id read as the moved lesson is judged on that lesson, and an alias is not the other skill
+	a lesson id of the oldest skill name is found under the skill's newest name
+	no live file names a moved skill's lesson by its old id
+	a sourced lesson counts once for an entry naming its old and new id
+	models answers for a renamed skill through skills.MOVED, with no literal pair of names
+	an alias skill is thin and its wording does not claim to be the only place the old name stays
+	the watch file of this spec names the board and dispatcher it covers
+	dispatch reads the one table of renames
+z-nile/tests/tooling/trace-skeleton.spec.luau
+	Phase 5 step 3 commits the skeleton before the final review, then the filled table, then the check
+	zz-review and the final-mode prompt say the skeleton is already committed
+	two commits that touch trace.md are judged from the last of them

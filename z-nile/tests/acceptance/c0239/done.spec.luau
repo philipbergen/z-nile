@@ -8,10 +8,11 @@ local process = require("@lune/process")
 local t = require("@tests/lib/t")
 
 local root = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local main = fs.readFile(`{root}/z-nile/engine/main.luau`)
+-- c0441 override: done moved to z-nile/engine/cmd/done.luau
+local main = fs.readFile(`{root}/z-nile/engine/cmd/done.luau`)
 local function says(line: string)
 	if string.find(main, line, 1, true) == nil then
-		error(`z-nile/engine/main.luau does not say: {line}`)
+		error(`z-nile/engine/cmd/done.luau does not say: {line}`)
 	end
 end
 

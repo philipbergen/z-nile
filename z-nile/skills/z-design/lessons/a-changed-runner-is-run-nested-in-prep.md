@@ -2,7 +2,7 @@
 title: A change to how the net or a gate runs is tried with a spec nested inside it
 when: design
 tags: [net, gate, environment, prototype]
-check: Which promoted specs run this command nested in a fixture, and what do they inherit from the outer run (a variable, a marker path outside `.cache`, a process the reaper sees)?
+check: Which promoted specs run this command nested in a fixture, what do they inherit from the outer run (a variable like `ZN_TOP`/`ZN_MEASURE_*`, a marker path outside `.cache`, a process the reaper sees), and does the nested command explicitly reset inherited outer-run variables?
 ---
 A command that starts the suite (the net, a gate, the runner) is also run by specs inside that suite, in fixtures. State the outer run passes down by the environment reaches every one of them. No gate shows this except one that runs inside the changed command.
 

@@ -3,7 +3,6 @@ z-nile/engine/approverun.luau
 z-nile/engine/approvewalk.luau
 z-nile/engine/layergit.luau
 z-nile/engine/lightready.luau
-z-nile/engine/main.luau
 z-nile/engine/publish.luau
 z-nile/engine/readycheck.luau
 z-nile/engine/readyfacts.luau

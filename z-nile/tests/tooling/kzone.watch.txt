@@ -1,4 +1,6 @@
 z-nile/check.sh
+z-nile/engine/adapters.luau
+z-nile/engine/runner.luau
 z-nile/lib/kzone.sh
 z-nile/tests/lib/t.luau
 z-nile/tests/run.luau

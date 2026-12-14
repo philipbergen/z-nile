@@ -1,0 +1,66 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-08 04:26	1 spec	0	0	test			7.924	31.760		7.924	tokens,ai
+2026-12-08 04:28	c0520: implement internal/projects, frontmatter, fsx, and store tracker	2262	0	build							tokens,wall,cpu,ai
+2026-12-08 04:30	c0520: implement internal/proc bounded runner, timing, and flock	712	0	build							tokens,wall,cpu,ai
+2026-12-08 04:36	c0520: implement internal/gitx, internal/publish, and live watch entries	2182	0	build							tokens,wall,cpu,ai
+2026-12-08 04:43	1 spec	0	0	test			5.958	15.130		5.958	tokens,ai
+2026-12-08 04:47	1 spec	0	0	test			5.347	16.170		5.347	tokens,ai
+2026-12-08 04:48	1 spec	0	0	test			8.251	15.870		8.251	tokens,ai
+2026-12-08 04:48	1 spec	0	0	test			4.720	13.110		4.720	tokens,ai
+2026-12-08 04:48	1 spec	0	0	test			11.278	35.050		11.278	tokens,ai
+2026-12-08 05:03	1 spec	0	0	test			14.617	17.880		14.617	tokens,ai
+2026-12-08 05:04	3 runs	0	0	other			7.518	6.530			tokens,ai
+2026-12-08 05:04	c0520: separate git stdout from stderr in gitx/publish tests and rename writeFile helper	14	10	build							tokens,wall,cpu,ai
+2026-12-08 05:24	1 spec	0	0	test			5.491	14.610		5.491	tokens,ai
+2026-12-08 05:24	1 spec	0	0	test			5.495	17.020		5.495	tokens,ai
+2026-12-08 05:24	1 spec	0	0	test			8.511	16.230		8.511	tokens,ai
+2026-12-08 05:25	1 spec	0	0	test			35.469	23.260		35.469	tokens,ai
+2026-12-08 05:25	1 spec	0	0	test			12.604	37.170		12.604	tokens,ai
+2026-12-08 05:28	affected	0	0	test			95.499	697.490		95.499	tokens,ai
+2026-12-08 05:31	1 spec	0	0	test			12.388	36.160		12.388	tokens,ai
+2026-12-08 05:31	11 runs	0	0	other			11.795	9.880			tokens,ai
+2026-12-08 05:32	1 spec	0	0	test			5.076	14.370		5.076	tokens,ai
+2026-12-08 05:32	1 spec	0	0	test			5.285	16.160		5.285	tokens,ai
+2026-12-08 05:33	1 spec	0	0	test			8.540	15.520		8.540	tokens,ai
+2026-12-08 05:33	1 spec	0	0	test			24.995	19.600		24.995	tokens,ai
+2026-12-08 05:33	1 spec	0	0	test			11.179	34.810		11.179	tokens,ai
+2026-12-08 05:34	static	0	0	test			68.339	673.600		68.339	tokens,ai
+2026-12-08 05:34	1 spec	0	0	test			1.629	1.200		1.629	tokens,ai
+2026-12-08 05:34	1 spec	0	0	test			1.829	1.330		1.829	tokens,ai
+2026-12-08 05:35	1 spec	0	0	test			1.633	1.200		1.633	tokens,ai
+2026-12-08 05:35	1 spec	0	0	test			4.270	2.960		4.270	tokens,ai
+2026-12-08 05:35	1 spec	0	0	test			12.416	2.180		12.416	tokens,ai
+2026-12-08 05:35	8 specs	0	0	test			31.287	107.460		31.287	tokens,ai
+2026-12-08 05:35	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-08 05:37	affected	0	0	test			87.114	693.310		87.114	tokens,ai
+2026-12-08 05:38	1 spec	0	0	test			5.349	13.810		5.349	tokens,ai
+2026-12-08 05:38	1 spec	0	0	test			5.559	16.230		5.559	tokens,ai
+2026-12-08 05:38	1 spec	0	0	test			8.424	15.770		8.424	tokens,ai
+2026-12-08 05:39	1 spec	0	0	test			27.802	20.540		27.802	tokens,ai
+2026-12-08 05:39	1 spec	0	0	test			12.348	35.470		12.348	tokens,ai
+2026-12-08 05:39	2 specs	0	0	test			2.052	1.720		2.052	tokens,ai
+2026-12-08 05:40	R0264: final verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-08 05:49	affected	0	0	test			87.290	695.430		87.290	tokens,ai
+2026-12-08 05:49	1 spec	0	0	test			5.145	13.960		5.145	tokens,ai
+2026-12-08 05:49	1 spec	0	0	test			5.336	16.500		5.336	tokens,ai
+2026-12-08 05:49	1 spec	0	0	test			8.454	15.900		8.454	tokens,ai
+2026-12-08 05:50	1 spec	0	0	test			25.286	19.780		25.286	tokens,ai
+2026-12-08 05:50	1 spec	0	0	test			11.533	35.280		11.533	tokens,ai
+2026-12-08 05:51	affected	0	0	test			74.816	696.340		74.816	tokens,ai
+2026-12-08 05:51	1 spec	0	0	test			0.623	0.490		0.623	tokens,ai
+2026-12-08 05:51	1 spec	0	0	test			0.629	0.460		0.629	tokens,ai
+2026-12-08 05:51	1 spec	0	0	test			0.624	0.460		0.624	tokens,ai
+2026-12-08 05:51	1 spec	0	0	test			0.625	0.460		0.625	tokens,ai
+2026-12-08 05:51	1 spec	0	0	test			0.612	0.470		0.612	tokens,ai
+2026-12-08 05:51	2 specs	0	0	test			2.063	1.710		2.063	tokens,ai
+2026-12-08 05:47	1 run	0	0	other			17.640	91.980			tokens,ai
+2026-12-08 05:57	R0264: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-08 06:01	affected	0	0	test			82.277	680.220		82.277	tokens,ai
+2026-12-08 06:01	1 spec	0	0	test			4.934	13.840		4.934	tokens,ai
+2026-12-08 06:01	1 spec	0	0	test			5.136	16.150		5.136	tokens,ai
+2026-12-08 06:01	1 spec	0	0	test			8.236	15.620		8.236	tokens,ai
+2026-12-08 06:02	1 spec	0	0	test			25.130	19.600		25.130	tokens,ai
+2026-12-08 06:02	1 spec	0	0	test			11.129	34.930		11.129	tokens,ai
+2026-12-08 06:02	2 specs	0	0	test			1.634	1.580		1.634	tokens,ai
+2026-12-08 06:04	affected	0	0	test			102.633	780.120		102.633	tokens,ai
+2026-12-08 06:04	R0264: bind c0520	5160	0	deliver	39915258	gemini-4-hydrogen-medium					wall,cpu,ai

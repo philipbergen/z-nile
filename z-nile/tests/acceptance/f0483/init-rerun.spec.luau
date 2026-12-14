@@ -50,10 +50,9 @@ local function goEnv(base: string): { [string]: string }
 	env.ZN_LIVE_DIR = `{base}/live-state`
 	env.ZN_LIVE_ROOT = ""
 	env.ZN_LIVE_SOCKDIR = ""
-	local envAny = env :: any
-	envAny.ZN_DISPATCH = nil
-	envAny.CLAUDECODE = nil
-	envAny.AI_AGENT = nil
+	env.ZN_DISPATCH = ""
+	env.CLAUDECODE = ""
+	env.AI_AGENT = ""
 	return env
 end
 

@@ -85,7 +85,7 @@ return t.spec("f0480 AC1 zn embeds znlive, app assets and bounded.pl", function(
 
 		local badRun = zn.run(built.bin, work, home, { "run", "--time", "0", "--", "true" })
 		t.expect(badRun.code).toBe(2)
-		t.expect(has(badRun.stderr, "--time must be 1..3600")).toBe(true)
+		t.expect(has(badRun.stderr, "--time must be 1..129600")).toBe(true)
 		t.expect(has(badRun.stderr, "usage:")).toBe(true)
 	end)
 

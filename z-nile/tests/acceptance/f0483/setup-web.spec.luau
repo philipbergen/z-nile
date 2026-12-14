@@ -126,7 +126,7 @@ local function cleanHumanEnv(base: { [string]: string }): { [string]: string }
 			"ZN_APPROVE_SESSION",
 		}
 	do
-		env[k] = nil
+		env[k] = ""
 	end
 	return env
 end

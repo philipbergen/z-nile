@@ -77,10 +77,10 @@ return t.spec("acceptance requires of z-nile tickets (c0460)", function(it)
 		local function call(open: string, alias: string, close: string): string
 			return "local e = require" .. open .. alias .. close
 		end
-		t.expect(#foreign(call('("', "@znile/engine/x", '")'))).toBe(1)
-		t.expect(#foreign(call("('", "@znile/engine/x", "')"))).toBe(1)
-		t.expect(#foreign(call(' "', "@znile/engine/x", '"'))).toBe(1)
-		t.expect(#foreign(call(' ( "', "@scripts/y", '" )'))).toBe(1)
+		t.expect(#foreign(call('("', "@foreign/x", '")'))).toBe(1)
+		t.expect(#foreign(call("('", "@foreign/x", "')"))).toBe(1)
+		t.expect(#foreign(call(' "', "@foreign/x", '"'))).toBe(1)
+		t.expect(#foreign(call(' ( "', "@other/y", '" )'))).toBe(1)
 		t.expect(#foreign(call('("', "@tests/lib/t", '")') .. call('("', "@lune/fs", '")'))).toBe(0)
 	end)
 
