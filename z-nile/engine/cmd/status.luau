@@ -11,6 +11,8 @@ local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
 local guardLib = require("../guard")
 local guesscheck = require("../guesscheck")
+local hb = require("../heartbeatedge")
+local heartbeat = require("../heartbeat")
 local idea = require("../idea")
 local lifecycle = require("../lifecycle")
 local liveemit = require("../liveemit")
@@ -26,6 +28,7 @@ local sh = require("../../lib/sh")
 local spend = require("../spend")
 local stamps = require("../stamps")
 local statusLib = require("../status")
+local stdio = require("@lune/stdio")
 local store = require("../store")
 
 -- The record's entries whose member now hashes differently (`now`: id -> hash, nil when the member is absent), as
@@ -116,7 +119,7 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 				table.insert(targets, m)
 			end
 		end
-		local value = stamps.stamp(to)
+		local value = if to == "preparing" then boardrefresh.freshStamp(to) else stamps.stamp(to)
 		local changes: { publish.Change } = {}
 		local rafted = false -- c0116: a member that was prepared on origin (z-raft grouped it)
 		local originHashes: { [string]: string? } = {} -- c0116 (review 002 F1, 003 F1): each member's record on origin
@@ -365,7 +368,8 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 		cliLib.fail(r.reason or "publish failed")
 	end
 	if carried then
-		local value = stamps.stamp(to)
+		-- a preparing stamp is also the identity of its heartbeat branch, so the local write is drawn fresh too
+		local value = if to == "preparing" then boardrefresh.freshStamp(to) else stamps.stamp(to)
 		for _, m in moved do
 			store.setFront(store.get(m.id).doc, "status", value)
 		end
@@ -411,6 +415,7 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	if not id then
 		local listed = originLib.originPaths()
 		local roots = originLib.originRoots() :: { string }
+		local lines: { { id: string, text: string } } = {}
 		for _, p in listed do
 			-- the item's own document only: spend.md sits beside it and must not list the item twice
 			local fid, file = string.match(p, "/([fdcR]%d%d%d%d)/([^/]+)$")
@@ -424,8 +429,56 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 				local st = statusLib.effective(front, frontLib.stateOfPath(p))
 				-- c0278: a closed issue is finished, like a done one
 				if st ~= "closed" then
-					print(`{fid} {st} {front.title or ""}`)
+					table.insert(lines, {
+						id = fid,
+						text = `{fid} {st} {front.title or ""}`,
+					})
 				end
+			end
+		end
+		-- heartbeat markers (c0265): lost claims first, longest silent first; parked and unconfirmed ones tagged
+		local j = hb.judgeAll(listed)
+		if j.beatsError then
+			stdio.ewrite("status: heartbeats unreadable\n")
+		end
+		for _, p in j.problems do
+			stdio.ewrite(`status: {p}\n`)
+		end
+		local by: { [string]: heartbeat.Verdict } = {}
+		for _, v in j.verdicts do
+			by[v.id] = v
+		end
+		local firsts: { string } = {}
+		for _, v in heartbeat.order(j.verdicts) do
+			if v.kind == "lost" then
+				table.insert(firsts, v.id)
+			end
+		end
+		local function mark(l: { id: string, text: string }): string
+			local v = by[l.id]
+			if v == nil then
+				return l.text
+			elseif v.kind == "lost" then
+				return `{l.text} [lost {hb.silentMinutes(v)}m]`
+			elseif v.kind == "parked" then
+				return `{l.text} [parked]`
+			elseif v.kind == "nobeat" then
+				return `{l.text} [no beat]`
+			elseif v.kind == "stale" or v.kind == "unknown" then
+				return `{l.text} [stale?]`
+			end
+			return l.text
+		end
+		for _, first in firsts do
+			for _, l in lines do
+				if l.id == first then
+					print(mark(l))
+				end
+			end
+		end
+		for _, l in lines do
+			if table.find(firsts, l.id) == nil then
+				print(mark(l))
 			end
 		end
 		return

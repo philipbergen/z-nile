@@ -14,7 +14,7 @@ local h: fakecli.Harness
 local wt, wtB = "", "" -- wt keeps its claims; wtB makes c0085 and runs nothing after it is restamped
 local STALE = heartbeat.STALE
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
@@ -91,7 +91,7 @@ if [ "$1" = push ]; then
       fi
       if [ -f "$FAKE_DIR/restamp" ]; then
         rm -f "$FAKE_DIR/restamp"
-        o="$FAKE_OTHER"; f="$o/pickman/.tracker/issues/c0085/c0085.md"
+        o="$FAKE_OTHER"; f="$o/.trackers/pickman/issues/c0085/c0085.md"
         "$REAL_GIT" -C "$o" pull -q origin main
         sed -i.bak "s/^status: .*/status: preparing-mellow-badger-jolly/" "$f"; rm -f "$f.bak"
         "$REAL_GIT" -C "$o" add -A; "$REAL_GIT" -C "$o" -c user.name=race -c user.email=race@example.invalid commit -q -m restamp
@@ -105,7 +105,7 @@ return t.spec("c0265 real-time proofs", function(it)
 	it("sets up claims and the shim", function()
 		h = fakecli.new("c0265-race", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# architecture\n",
+			[".trackers/pickman/architecture.md"] = "# architecture\n",
 			[`{P}/c0080/c0080.md`] = issue("c0080", "new-a-b-c"),
 			[`{P}/c0085/c0085.md`] = issue("c0085", "new-a-b-c"),
 		})
@@ -128,6 +128,7 @@ return t.spec("c0265 real-time proofs", function(it)
 		wtB = (string.gsub(must(zn(h.f.main, { "worktree", "c0265-race-b" }), "worktree"), "%s+$", ""))
 		must(zn(wt, { "status", "c0080", "preparing" }), "claim c0080")
 		must(zn(wtB, { "status", "c0085", "preparing" }), "claim c0085")
+		t.expect(h.f.origin ~= "").toBe(true)
 	end)
 
 	it("beat --watch says a failed tick and keeps beating", function()

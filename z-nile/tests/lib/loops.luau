@@ -617,6 +617,12 @@ loops.ALLOWED = {
 			sweep = "ids.rewritePaths",
 		},
 	},
+	["z-nile/engine/cmd/beat.luau"] = {
+		{
+			loop = "while true do",
+			why = "beat --watch returns when heartbeat.watch says stop (restamped, or its numeric deadline) or the claim is lost",
+		},
+	},
 	["z-nile/engine/cmd/metrics.luau"] = {
 		{
 			loop = "while n <= #paths do",

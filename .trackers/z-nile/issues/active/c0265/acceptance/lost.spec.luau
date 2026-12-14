@@ -64,7 +64,7 @@ local function lineOf(text: string, id: string): string
 end
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 local GH = [[#!/bin/sh
 if [ "$1" = pr ] && [ "$2" = list ]; then
   [ -f "$FAKE_DIR/ghfail" ] && { echo "gh: fake failure" >&2; exit 1; }
@@ -97,15 +97,15 @@ return t.spec("c0265 lost work", function(it)
 	it("sets up claimable issues, a never-beaten claim, a done one, a prepared raft and the fakes", function()
 		h = fakecli.new("c0265-lost", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# architecture\n",
+			[".trackers/pickman/architecture.md"] = "# architecture\n",
 			[`{P}/c0010/c0010.md`] = issue("c0010", "new-a-b-c"),
 			[`{P}/c0020/c0020.md`] = issue("c0020", "new-a-b-c"),
 			[`{P}/c0075/c0075.md`] = issue("c0075", "new-a-b-c"),
 			[`{P}/c0030/c0030.md`] = issue("c0030", "new-a-b-c"),
 			[`{P}/c0040/c0040.md`] = issue("c0040", "prepared-quiet-copper-falcon", "R0010", "ready"),
 			[`{P}/c0040/check.sh`] = CHECK,
-			["pickman/.tracker/rafts/R0010/R0010.md"] = `---\nid: R0010\ntype: chore\ntitle: Lost\nslug: lost\nsingle: false\nissues: [c0040]\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0010\n`,
-			["pickman/.tracker/rafts/R0010/check.sh"] = CHECK,
+			[".trackers/pickman/rafts/R0010/R0010.md"] = `---\nid: R0010\ntype: chore\ntitle: Lost\nslug: lost\nsingle: false\nissues: [c0040]\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0010\n`,
+			[".trackers/pickman/rafts/R0010/check.sh"] = CHECK,
 			[`{P}/c0050/c0050.md`] = issue("c0050", "preparing-lucky-violet-heron"), -- claimed before beats existed
 			[`{P}/done/c0060/c0060.md`] = issue("c0060", "active-brisk-amber-otter"), -- keeps its claim stamp
 		})
@@ -146,7 +146,7 @@ return t.spec("c0265 lost work", function(it)
 		-- a raft recombine retired keeps the stamp it was claimed with: never a claim, whatever its silence. Added after the
 		-- seed, so it is made after the heartbeat "landed" (the seed): were it a claim it would be lost
 		trackerfix.elsewhere(h.f, {
-			["pickman/.tracker/rafts/retired/R0099/R0099.md"] = "---\nid: R0099\ntype: chore\ntitle: Gone\nslug: gone\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-quiet-copper-falcon\n---\n\n# R0099\n",
+			[".trackers/pickman/rafts/retired/R0099/R0099.md"] = "---\nid: R0099\ntype: chore\ntitle: Gone\nslug: gone\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-quiet-copper-falcon\n---\n\n# R0099\n",
 		}, "a raft recombine retired")
 		-- the done item's old claim has a beat on origin, as one that finished mid-work would
 		pushBeat("active-brisk-amber-otter", T0 - 99999)

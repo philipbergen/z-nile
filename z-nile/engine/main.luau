@@ -22,6 +22,10 @@ usage: ./zn <command> ...
   release <R-id> [--force]                      give back a rafting claim: what carries its stamp goes back to
                                                 prepared (design ready) or new (z-raft)
   raft-plan [--apply]                           no default raft (f0464): names ./zn ready <id> for each prepared, raftless issue
+  beat <id> [--watch]                           beat a claim: replace its heartbeat branch hb/<stamp> on origin (--watch: every
+                                                5 minutes, only under ./zn run --time S -- ./zn beat <id> --watch)
+  lost                                          list lost claims, longest silent first (a stale claim no pull request
+                                                names; status marks them too)
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
                                                 (--carry: edit this tree only, landed by the branch's pull request)
@@ -194,6 +198,7 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
 				or a == "--graduate"
 				or a == "--uncovered"
 				or a == "--unattributed"
+				or a == "--watch"
 				or a == "--apply"
 				or a == "--dry-run"
 				or a == "--quiet"
@@ -232,6 +237,9 @@ local DISPATCH: { [string]: () -> cli.Handler } = {
 	end,
 	audit = function()
 		return require("./cmd/audit")
+	end,
+	beat = function()
+		return require("./cmd/beat")
 	end,
 	board = function()
 		return require("./cmd/board")
@@ -301,6 +309,9 @@ local DISPATCH: { [string]: () -> cli.Handler } = {
 	end,
 	list = function()
 		return require("./cmd/list")
+	end,
+	lost = function()
+		return require("./cmd/lost")
 	end,
 	members = function()
 		return require("./cmd/members")
