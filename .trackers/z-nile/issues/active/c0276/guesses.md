@@ -1,2 +1,3 @@
 # guesses
 - G1 (build, 2026-12-14): Failing sealed board case: page opens on Flow (f0422) so Board never draws; also whether Flow cards show lost-work marks Chose: Q1 A allow sealed harness/fake-data follow-main updates for c0276+c0277; Q2 A mark Flow cards in layer 4 Why: Philip wait-only-on-approve; recommended options; neither shrinks captured outcomes; approve still owed
+- G2 (build, 2026-12-14): promote-check fails: c0276 board.spec and c0042/cli.spec both spell .cache/board.html (c0493 spec isolation, newer than the design) Chose: spell the default page as .cache/{PAGE} in the sealed c0276 spec; no assertion changed Why: allowed harness update that follows main (answered Q1 A); the two are separate fixture checkouts; the other way loosens a guard c0493 pins

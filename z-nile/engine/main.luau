@@ -1,5 +1,6 @@
 --!strict
 -- Tracker CLI. Run through ./zn at the repository root (c0114). See z-nile/skills/zz-rules/SKILL.md.
+local beathook = require("./beathook")
 local cli = require("./cli")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -106,6 +107,8 @@ usage: ./zn <command> ...
                                                 and push a missed test's files or a slow-tier defect onto main
                                                 (S: positive whole seconds, else the default; --limit lowers the time the net's rounds may use, at most and by default 3600)
   worktree <R-id|name>                          create or reuse .worktree/<R-id|name>: a raft's is detached until a layer exists, then on that layer
+  worktree <name> --takeover [--item <id>]      discard a lost claim's worktree (directory and branch renamed, marked) and continue in a numbered copy <name>-<n>;
+  worktree --takeover <id>                      by id, the worktree that holds the claim (its work is kept and listed)
   worktree-prune                                remove worktrees of rafts that are done on main
   workstreams <R-id>                            plan parallel workstreams (waves) for a raft
   promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
@@ -202,6 +205,7 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
 				or a == "--unattributed"
 				or a == "--watch"
 				or a == "--adopt"
+				or a == "--takeover"
 				or a == "--apply"
 				or a == "--dry-run"
 				or a == "--quiet"
@@ -468,6 +472,7 @@ local READ_ONLY: { [string]: boolean } = {
 	["go-status"] = true,
 }
 if not READ_ONLY[name :: string] then
+	beathook.refuseDiscarded(name :: string) -- c0277
 	guardRepoRoot()
 end
 local rest = table.move(args, 2, #args, 1, {})
@@ -492,17 +497,14 @@ local pos, opts = flags(
 if name ~= "work" and name ~= "live" and name ~= "doctor" then
 	workerlive.beat()
 end
--- c0275: automatic beats (hb.begin): every command run in a worktree keeps its claims alive, and a long one ticks.
-local hb = if READ_ONLY[name :: string] then nil else require("./heartbeatedge")
-if hb then
-	hb.begin(name :: string, false)
-end
+-- c0275: automatic beats: every command run in a worktree keeps its claims alive, and a long one ticks.
+local beatDone = if READ_ONLY[name :: string] then nil else beathook.begin(name :: string)
 local ok, err = pcall(function()
 	local handler = (loader :: () -> cli.Handler)()
 	handler(pos, opts, USAGE)
 end)
-if hb then
-	hb.finish()
+if beatDone then
+	beatDone()
 end
 if not ok then
 	cli.fail(`tracker {name}: {err}`)

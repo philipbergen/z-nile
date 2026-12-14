@@ -3,6 +3,7 @@
 local claimsLib = require("./claims")
 local cliLib = require("./cli")
 local fs = require("@lune/fs")
+local heartbeat = require("./heartbeat")
 local process = require("@lune/process")
 local sh = require("../lib/sh")
 local statusLib = require("./status")
@@ -60,6 +61,10 @@ local function writeMemory(file: string, value: string)
 	)
 	if why then
 		cliLib.fail(why)
+	end
+	-- c0277: a taker who starts in a numbered copy marks it fresh; holding claim memory ends that
+	if fs.isFile(heartbeat.FRESH) then
+		fs.removeFile(heartbeat.FRESH)
 	end
 end
 

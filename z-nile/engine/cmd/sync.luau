@@ -3,6 +3,7 @@
 local board = require("../board")
 local boardrefresh = require("../boardrefresh")
 local cliLib = require("../cli")
+local dc = require("../discardedge")
 local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
 local hb = require("../heartbeatedge")
@@ -56,6 +57,11 @@ return function(_pos: { string }, opts: cliLib.Opts, _usage: string)
 			sh.git({ "pull", "--quiet", "--ff-only" })
 			boardrefresh.sweepStale(gitroot.mainRoot(), before, sh.git({ "rev-parse", "HEAD" }))
 			buildBoard(gitroot.mainRoot())
+			-- c0277: the discarded worktrees whose work ended (a prep that merged) go
+			local swept, r = pcall(dc.sweepDiscarded, true)
+			if swept then
+				dc.sweepSay(r :: any, false)
+			end
 		else
 			originLib.mergeOrigin()
 		end

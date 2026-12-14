@@ -1,7 +1,10 @@
 --!strict
 -- Tracker CLI command `worktree-prune`, split from z-nile/engine/main.luau (c0441).
 local cliLib = require("../cli")
+local dc = require("../discardedge")
+local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
+local heartbeat = require("../heartbeat")
 local process = require("@lune/process")
 local projects = require("../projects")
 local sh = require("../../lib/sh")
@@ -35,10 +38,16 @@ return function(_pos: { string }, _opts: cliLib.Opts, _usage: string)
 	end
 	for _, w in gitroot.worktrees() do
 		local name = if string.sub(w.path, 1, #prefix) == prefix then string.sub(w.path, #prefix + 1) else nil
-		if name and not string.find(name, "/", 1, true) then
-			if not string.match(name, "^R%d%d%d%d$") then
+		-- c0277: a discarded worktree is judged by the sweep below, not by its name
+		if
+			name
+			and not string.find(name, "/", 1, true)
+			and not fs.isFile(`{w.path}/{heartbeat.DISCARDED}`)
+		then
+			local family = string.match(name, "^(R%d%d%d%d)%-%d+$") or name -- c0277: R0010-1 is R0010's copy
+			if not string.match(family, "^R%d%d%d%d$") then
 				print(`kept {w.path} (named worktree: remove it when its PR has merged)`)
-			elseif isDone(name) then
+			elseif isDone(family) then
 				-- finished: the raft is in done/ on the base branch, whatever merge strategy landed it
 				if w.path == here then
 					print(`skipped {w.path} (it is the current directory)`)
@@ -55,6 +64,19 @@ return function(_pos: { string }, _opts: cliLib.Opts, _usage: string)
 					end
 				end
 			end
+		end
+	end
+	-- c0277: discarded worktrees go when the work they were discarded for ended and nothing in them is unrecovered
+	local swept, sweep = pcall(dc.sweepDiscarded, true)
+	if swept then
+		for _, path in (sweep :: any).removed do
+			print(`removed {path}`)
+		end
+		for _, line in (sweep :: any).left do
+			print(`kept {line}`)
+		end
+		for _, line in (sweep :: any).holding do
+			print(`kept {line}`)
 		end
 	end
 	-- worktrees belong under .worktree/: flag (never move or remove) any other than the main checkout

@@ -15,7 +15,7 @@ local trackerfix = require("@tests/lib/trackerfix")
 local h: fakecli.Harness
 local T0 = os.time()
 local LATE = T0 + 3 * heartbeat.STALE
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 local GH =
 	'#!/bin/sh\nif [ "$1" = pr ] && [ "$2" = list ]; then\n  cat "$FAKE_DIR/prs.json" 2>/dev/null || echo "[]"\n  exit 0\nfi\nexit 0\n'
 
@@ -74,12 +74,12 @@ return t.spec("c0277 discarded worktrees go when their work ends", function(it)
 				[`{P}/c0010/c0010.md`] = trackerfix.stub("c0010", "c0010", "new-a-b-c"),
 				[`{P}/c0020/c0020.md`] = trackerfix.stub("c0020", "c0020", "new-a-b-c"),
 				[`{P}/c0030/c0030.md`] = trackerfix.stub("c0030", "c0030", "new-a-b-c"),
-				["pickman/.tracker/rafts/done/R0010/R0010.md"] = "---\nid: R0010\ntype: chore\nstatus: done\n---\n",
+				[".trackers/pickman/rafts/done/R0010/R0010.md"] = "---\nid: R0010\ntype: chore\nstatus: done\n---\n",
 				[`{P}/c0070/c0070.md`] = trackerfix.stub("c0070", "c0070", "new-a-b-c"),
 				[`{P}/c0071/c0071.md`] = trackerfix.stub("c0071", "c0071", "new-a-b-c"),
 				[`{P}/c0072/c0072.md`] = trackerfix.stub("c0072", "c0072", "new-a-b-c"),
 				[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-				["pickman/.tracker/architecture.md"] = "# architecture\n",
+				[".trackers/pickman/architecture.md"] = "# architecture\n",
 				[`{P}/c0040/c0040.md`] = (string.gsub(
 					string.gsub(
 						trackerfix.stub("c0040", "c0040", "prepared-quiet-copper-falcon"),
@@ -91,8 +91,8 @@ return t.spec("c0277 discarded worktrees go when their work ends", function(it)
 					1
 				)),
 				[`{P}/c0040/check.sh`] = CHECK,
-				["pickman/.tracker/rafts/R0020/R0020.md"] = "---\nid: R0020\ntype: chore\ntitle: Lost\nslug: lost\nsingle: false\nissues: [c0040]\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0020\n",
-				["pickman/.tracker/rafts/R0020/check.sh"] = CHECK,
+				[".trackers/pickman/rafts/R0020/R0020.md"] = "---\nid: R0020\ntype: chore\ntitle: Lost\nslug: lost\nsingle: false\nissues: [c0040]\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0020\n",
+				[".trackers/pickman/rafts/R0020/check.sh"] = CHECK,
 			})
 			fs.writeFile(`{h.bin}/gh`, GH)
 			process.exec("chmod", { "+x", `{h.bin}/gh` })

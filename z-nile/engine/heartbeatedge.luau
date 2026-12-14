@@ -207,6 +207,22 @@ function hb.judgeAll(paths: { string }): Judged
 	return { verdicts = heartbeat.settle(verdicts, parked), problems = problems }
 end
 
+-- The verdicts of every claim by id, and why none could be relied on (the beats, the pull requests or a malformed beat
+-- branch could not be read), for the commands that decide on one claim (a takeover, c0274; a worktree takeover, c0277).
+function hb.judgedFor(paths: { string }): ({ [string]: heartbeat.Verdict }, string?)
+	local judged: { [string]: heartbeat.Verdict } = {}
+	local j = hb.judgeAll(paths)
+	for _, v in j.verdicts do
+		judged[v.id] = v
+	end
+	local why = if j.beatsError
+		then `heartbeats unreadable: {j.beatsError}`
+		elseif j.problems[1] then j.problems[1]
+		elseif j.prsError then `pull requests unreadable: {j.prsError}`
+		else nil
+	return judged, why
+end
+
 -- c0276: the verdicts the board marks its cards with: the same reads as `status` (one fetch of main, one of the beat
 -- branches, the pull requests only when a claim is stale). Nil, and the board builds without marks, in a protected
 -- checkout (asked first, quietly: no remote is read) or without an origin; whatever cannot be read leaves the page

@@ -18,7 +18,7 @@ local h: fakecli.Harness
 local T0 = os.time()
 local STALE = heartbeat.STALE
 local LATE = T0 + 3 * STALE
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 local GH =
 	'#!/bin/sh\nif [ "$1" = pr ] && [ "$2" = list ]; then\n  [ -f "$FAKE_DIR/ghfail" ] && { echo "gh: fake failure" >&2; exit 1; }\n  cat "$FAKE_DIR/prs.json" 2>/dev/null || echo "[]"\n  exit 0\nfi\nexit 0\n'
 local NAME = "prep-hello"
