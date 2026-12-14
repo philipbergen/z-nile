@@ -21,7 +21,7 @@ end
 
 -- The rule, word for word, in every place that restates it (z-design/restated-rules-move-together)
 local RULE =
-	"Run every probe, experiment, loop and background command you start yourself (anything that is not the gate, a check, a `./zn` command or the spec runner) through `./zn run --time <seconds> -- <command>`: it stops at its limit, when it ends and when you do."
+	"Run every probe, experiment, loop and background command you start yourself (anything that is not the gate, a check, a `zn` command or the spec runner) through `zn run --time <seconds> -- <command>`: it stops at its limit, when it ends and when you do."
 
 local PLACES = {
 	"AGENTS.md",
@@ -49,7 +49,7 @@ return t.spec("the rule and its call sites", function(it)
 
 	it("AC6: AGENTS.md and zz-test say what a subagent's command does", function()
 		local sentence =
-			"A subagent stays open while its background commands run, and a command it started stops at its own `./zn run` limit (at most 36 hours) or at the session's end; the session-end reaper catches anything left."
+			"A subagent stays open while its background commands run, and a command it started stops at its own `zn run` limit (at most 36 hours) or at the session's end; the session-end reaper catches anything left."
 		for _, rel in { "AGENTS.md", "z-nile/skills/zz-test/SKILL.md" } do
 			if not has(read(rel), sentence) then
 				error(`{rel} does not carry the subagent sentence`, 0)
@@ -70,7 +70,7 @@ return t.spec("the rule and its call sites", function(it)
 		function()
 			local lesson = read("z-nile/skills/z-design/lessons/probe-free-cli-lines-in-prep.md")
 			t.expect(has(lesson, "under an alarm")).toBe(false)
-			t.expect(has(lesson, "./zn run")).toBe(true)
+			t.expect(has(lesson, "zn run")).toBe(true)
 			for _, rel in PLACES do
 				t.expect(has(read(rel), "exec @ARGV")).toBe(false)
 			end
@@ -86,13 +86,13 @@ return t.spec("the rule and its call sites", function(it)
 			local section = string.sub(text, at :: number)
 			for _, part in
 				{
-					"./zn run",
+					"zn run",
 					"--time",
 					"--cpu",
 					"z-nile/lib/bounded.pl",
 					"scripts/hooks/pre-bash.sh",
 					"z-nile/engine/boundcmd.luau",
-					"./zn reap",
+					"zn reap",
 					"scripts/hooks/session-end.sh",
 					"PICKMAN_SPEC_CPU",
 					"ulimit -t",
@@ -127,7 +127,7 @@ return t.spec("the rule and its call sites", function(it)
 	)
 
 	it(
-		"AC6: ./zn reap runs at the start of the gate, before its first stage and never in --plan mode",
+		"AC6: zn reap runs at the start of the gate, before its first stage and never in --plan mode",
 		function()
 			local gate = read("z-nile/check.sh")
 			local reap = string.find(gate, "reap --auto", 1, true)
@@ -140,7 +140,7 @@ return t.spec("the rule and its call sites", function(it)
 		end
 	)
 
-	it("AC6: ./zn sync runs the reaper, through the same --auto path, before it fetches", function()
+	it("AC6: zn sync runs the reaper, through the same --auto path, before it fetches", function()
 		-- the body of the sync command, wherever the engine keeps it: main.luau today, z-nile/engine/cmd/sync.luau after c0180
 		local body: string
 		if fs.isFile(`{ROOT}/z-nile/engine/cmd/sync.luau`) then
@@ -188,11 +188,11 @@ return t.spec("the rule and its call sites", function(it)
 			) or ""
 			t.expect(has(main1, "`reap`")).toBe(true)
 			t.expect(has(main1, "`run`")).toBe(true)
-			-- ./zn run may run, in the read-only main checkout, only a command that is allowed there itself
+			-- zn run may run, in the read-only main checkout, only a command that is allowed there itself
 			t.expect(has(main1, "only a command that is itself allowed there")).toBe(true)
 			local other = string.match(rules, "## Other commands.-## Sync and claim") or ""
-			t.expect(has(other, "./zn run")).toBe(true)
-			t.expect(has(other, "./zn reap")).toBe(true)
+			t.expect(has(other, "zn run")).toBe(true)
+			t.expect(has(other, "zn reap")).toBe(true)
 		end
 	)
 
@@ -202,11 +202,11 @@ return t.spec("the rule and its call sites", function(it)
 			local arch = read("z-nile/skills/zz-arch/SKILL.md")
 			t.expect(has(arch, "joins `TOOLING` in `z-nile/engine/boundcmd.luau`")).toBe(true)
 			local test = read("pickman/skills/pickman-test/SKILL.md")
-			t.expect(has(test, "./zn run --time")).toBe(true)
+			t.expect(has(test, "zn run --time")).toBe(true)
 			t.expect(has(test, "lune run scripts/runtime-test")).toBe(true)
 			-- the merge's final check runs scripts/cicd, which the hook refuses bare
 			t.expect(
-				has(read("z-nile/skills/zz-rules/SKILL.md"), "./zn run --time 1800 -- lune run scripts/cicd")
+				has(read("z-nile/skills/zz-rules/SKILL.md"), "zn run --time 1800 -- lune run scripts/cicd")
 			)
 				.toBe(true)
 		end

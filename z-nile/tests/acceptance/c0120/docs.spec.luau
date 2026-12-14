@@ -75,14 +75,14 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
 		at(s, "the repository root belongs to no project (c0120)", w)
 		at(
 			s,
-			"`./zn check` runs a pickman item's `check.sh` from `pickman/` and a z-nile item's from `z-nile/`",
+			"`zn check` runs a pickman item's `check.sh` from `pickman/` and a z-nile item's from `z-nile/`",
 			w
 		)
 		-- c0183 override: a new root also joins deploy.yml's ignore list (c0114's gate-cover spec requires it)
 		at(s, "Adding a project needs its registry entry and its root in that `deploy.yml` list.", w)
-		at(s, "`./zn find` and `members` print paths from the folder you run them in", w)
+		at(s, "`zn find` and `members` print paths from the folder you run them in", w)
 		at(s, "`tracker/` is a retired root (c0120)", w)
-		at(s, "`./zn audit` and the gate fail if anything else appears there", w)
+		at(s, "`zn audit` and the gate fail if anything else appears there", w)
 		at(
 			s,
 			-- c0183 override: every root, in registry order
@@ -90,8 +90,8 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
 			w
 		)
 		at(s, "a branch from before c0120 that added a file in a pickman item's folder", w)
-		at(s, "`./zn busy` lists what holds them", w)
-		at(s, "| busy | `./zn busy [<path>...]` |", w)
+		at(s, "`zn busy` lists what holds them", w)
+		at(s, "| busy | `zn busy [<path>...]` |", w)
 		at(s, "`list`, `audit`, `find`, `members`, `busy`,", w)
 		at(s, "writes the ignored `<root>/rafts/active/<R-id>/prompt.md`", w)
 	end)

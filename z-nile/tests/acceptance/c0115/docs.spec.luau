@@ -5,7 +5,7 @@
 -- check.sh, sequestration and the guards, and pickman-test the game's tiers; zz-arch holds the tooling's rules and
 -- pickman-arch the game's; z-design reads its three checklists; zz-rules states the skill folders, the links, the
 -- naming rule and the `skills` command in every list a command joins; every skill's lessons paragraph names the real
--- folder; AGENTS.md and SETUP.md name the new skills and commands; `./zn`'s usage names `skills`. Reads the real tree.
+-- folder; AGENTS.md and SETUP.md name the new skills and commands; `zn`'s usage names `skills`. Reads the real tree.
 local process = require("@lune/process")
 local projects = require("@znile/engine/projects")
 local realfs = require("@lune/fs")
@@ -71,9 +71,9 @@ return t.spec("c0115 the renamed skills say what they hold", function(it)
 	-- c0436 override: z-idea and z-code are the renamed z-ticket and z-run; the old names are aliases
 	it("z-code launches and hands off; zz-execute is the protocol it hands off to", function()
 		local run = read(`{Z}/z-code/SKILL.md`)
-		at(run, "`./zn prompt <R> --path`", "z-code")
+		at(run, "`zn prompt <R> --path`", "z-code")
 		at(run, "run `/z-ready <R>`", "z-code")
-		at(run, 'cd "$(./zn worktree <R>)"', "z-code")
+		at(run, 'cd "$(zn worktree <R>)"', "z-code")
 		at(
 			run,
 			"**Hand off.** Follow the prompt as your instructions, from its first line: it names `z-nile/skills/zz-execute/SKILL.md`",
@@ -161,12 +161,12 @@ return t.spec("c0115 the renamed skills say what they hold", function(it)
 				"- **Skills**: z-nile's skills live in `z-nile/skills/<name>/SKILL.md`, a project's own in `<project>/skills/<name>/SKILL.md`",
 				"zz-rules"
 			)
-			at(zr, "which `./zn skills` writes and `./zn skills --check` (in the gate) checks", "zz-rules")
+			at(zr, "which `zn skills` writes and `zn skills --check` (in the gate) checks", "zz-rules")
 			at(zr, "a project's skill is named `<project>-…`", "zz-rules")
-			at(zr, "| skills | `./zn skills [--check]` |", "zz-rules command table")
+			at(zr, "| skills | `zn skills [--check]` |", "zz-rules command table")
 			at(zr, "`skills --check` and `capture <id>` (they only read)", "zz-rules main-checkout list")
 			at(zr, "`compact`, `remap` and `skills` (without `--check`) refuse", "zz-rules refusal list")
-			at(zr, "- `./zn skills [--check]`\n", "zz-rules Other commands")
+			at(zr, "- `zn skills [--check]`\n", "zz-rules Other commands")
 			-- design review 013 F3: the busy row states every move's freeze, c0115's included
 			at(
 				zr,
@@ -181,7 +181,7 @@ return t.spec("c0115 the renamed skills say what they hold", function(it)
 				"zz-rules Conflicts"
 			)
 			local usage = process.exec("bash", { `{TOP}/zn` })
-			at(usage.stdout, "skills [--check]", "./zn usage")
+			at(usage.stdout, "skills [--check]", "zn usage")
 		end
 	)
 
@@ -219,7 +219,7 @@ return t.spec("c0115 the renamed skills say what they hold", function(it)
 				at(s, "never through a `.claude/skills/` link, which git can't add through", d)
 				at(
 					s,
-					"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
+					"Search with `zn lessons <terms>` when you are about to do something a lesson might cover.",
 					d
 				)
 				t.expect(string.find(s, "--full", 1, true) == nil).toBe(true)

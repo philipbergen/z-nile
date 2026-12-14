@@ -28,7 +28,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 	it("z-design designs one issue, claims it alone, keeps its reviews on it, and makes no raft", function()
 		local s = read(`{SKILLS}/z-design/SKILL.md`)
 		local w = "z-design"
-		absent(s, "./zn new raft", w)
+		absent(s, "zn new raft", w)
 		absent(s, "Form the raft", w)
 		absent(s, "spend <R-id>", w)
 		absent(s, "promote-check <R-id>", w)
@@ -38,27 +38,27 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			"z-design designs one issue to `design: ready` and status `prepared`, and does not create a raft",
 			w
 		)
-		at(s, "- **Claim it**: `./zn status <id> preparing` publishes the claim on `origin/main` at once", w)
+		at(s, "- **Claim it**: `zn status <id> preparing` publishes the claim on `origin/main` at once", w)
 		-- c0468 override: drop pins of the retired default z-raft handoff
 		at(s, "z-design makes no raft: it ends at a prepared issue with no raft", w)
 		at(s, "It writes `design-review-001.md` in the issue's folder", w)
 		-- c0466 override: spend is written automatically by the commands
-		absent(s, "`./zn spend <id> --phase design-review --note design-review-NNN`", w)
+		absent(s, "`zn spend <id> --phase design-review --note design-review-NNN`", w)
 		at(s, "to `harvest.md` in the issue's folder", w)
-		at(s, "`./zn promote-check <id>`", w)
-		at(s, "`./zn lessons --uncovered <id>`", w)
+		at(s, "`zn promote-check <id>`", w)
+		at(s, "`zn lessons --uncovered <id>`", w)
 		at(s, "- **Size and solo** (frontmatter", w)
 		at(s, "`size: <n>`", w)
 		at(s, "`solo: true` only when a recorded user decision says the issue lands as its own raft", w)
-		at(s, "**then run `./zn status <id> prepared`**", w)
+		at(s, "**then run `zn status <id> prepared`**", w)
 		at(s, "Leave `raft:` empty:", w)
 		at(
 			s,
-			"An issue already in a raft is redesigned through its raft: the claim refuses it until z-raft takes it out (`./zn unfold <R-id> <id>`).",
+			"An issue already in a raft is redesigned through its raft: the claim refuses it until z-raft takes it out (`zn unfold <R-id> <id>`).",
 			w
 		)
 		-- c0466 override: prep spend is written at status prepared
-		at(s, "The `prep` spend row is written by the commands (c0466) at `./zn status <id> prepared`.", w)
+		at(s, "The `prep` spend row is written by the commands (c0466) at `zn status <id> prepared`.", w)
 		at(s, "- **Next step**: ", w)
 	end)
 
@@ -76,14 +76,14 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			)
 			-- c0468 override: drop pins of the retired no-argument default raft policy and raft-plan --apply run line
 			at(s, "- **No argument**: ", w)
-			at(s, "`./zn raft-plan`", w)
+			at(s, "`zn raft-plan`", w)
 			at(s, "- **With arguments, it does what was asked**", w)
 			at(s, "one type, backlog only, one project, and solo issues alone", w)
 			for _, cmd in
 				{
-					"`./zn fold <R-id> <ids…>`",
-					"`./zn recombine <keeper> <other> [<ids>…]`",
-					"`./zn release <R-id>`",
+					"`zn fold <R-id> <ids…>`",
+					"`zn recombine <keeper> <other> [<ids>…]`",
+					"`zn release <R-id>`",
 				}
 			do
 				at(s, cmd, w)
@@ -93,15 +93,15 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 				"retires the other only when it ends up empty: its folder moves to `<root>/rafts/retired/<R-id>` in this branch",
 				w
 			)
-			at(s, 'makes `./zn status <R-id> prepared` refuse with "claimed by another terminal"', w)
+			at(s, 'makes `zn status <R-id> prepared` refuse with "claimed by another terminal"', w)
 			at(s, "a conflict on a member's `status:` line means the same", w)
 			at(s, "Never take your own side of a `status:` conflict.", w)
 			at(s, "whenever this rafting changed its record", w)
-			at(s, "- `./zn unfold <R-id> <ids…>` takes members out of a raft", w)
+			at(s, "- `zn unfold <R-id> <ids…>` takes members out of a raft", w)
 			at(s, "**Redesigned members.**", w)
 			at(s, "changed on origin/main since <R-id> grouped it", w)
 			at(s, "record in the raft's `grouped:` line a hash of each prepared member's design", w)
-			at(s, "`./zn status <id> new`, then claim it again", w)
+			at(s, "`zn status <id> new`, then claim it again", w)
 			at(s, "- **Theme**:", w)
 			at(s, "- **Whole-raft design**: the interfaces between the members", w)
 			at(s, "- **Order & dependencies**: the members in `depends_on` order, then by id", w)
@@ -117,7 +117,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			at(s, "a review file is never edited after it is written", w)
 			at(s, "an `unfold` alone needs none", w)
 			at(s, "the engine refuses the raft until a review quotes the new record", w)
-			at(s, "`./zn status <R-id> prepared`", w)
+			at(s, "`zn status <R-id> prepared`", w)
 			at(
 				s,
 				"A conflict on an issue's `raft:` line when you sync means another rafting PR landed first",
@@ -144,7 +144,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			"A conflict on `raft:` or `depends_on:` (they are adjacent lines) after a sync means rerun z-raft",
 			w
 		)
-		at(s, "| raft-plan | `./zn raft-plan [--apply]` |", w)
+		at(s, "| raft-plan | `zn raft-plan [--apply]` |", w)
 		at(
 			s,
 			"takes a `preparing` member only when it carries the raft's own stamp or a claim this checkout made",
@@ -156,7 +156,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			w
 		)
 		at(s, "`<root>/rafts/retired/<ID>` is a raft `recombine` retired", w)
-		at(s, "| unfold | `./zn unfold <R-id> <issue>...` |", w)
+		at(s, "| unfold | `zn unfold <R-id> <issue>...` |", w)
 		at(
 			s,
 			"`status <id> <to>`, `fold`, `unfold`, `recombine`, `release`, `raft-plan --apply`, `compact`",
@@ -165,9 +165,9 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		at(s, "A raft's `grouped:` line records a hash of each prepared member's design", w)
 		at(s, "`compact` and `renumber` re-record every entry that matched before they rewrote its ids", w)
 		at(s, "It also gives back the issue claims this checkout remembers for the raft's members", w)
-		at(s, "| fold | `./zn fold <R-id> <issue>...` |", w)
-		at(s, "| recombine | `./zn recombine <keeper> <other> [<issue>...]` |", w)
-		at(s, "| release | `./zn release <R-id> [--force]` |", w)
+		at(s, "| fold | `zn fold <R-id> <issue>...` |", w)
+		at(s, "| recombine | `zn recombine <keeper> <other> [<issue>...]` |", w)
+		at(s, "| release | `zn release <R-id> [--force]` |", w)
 		at(
 			s,
 			"`lessons`, `raft-plan` (without `--apply`), `skills --check` and `capture <id>` (they only read)",
@@ -178,7 +178,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			"`status <id> <to>`, `fold`, `unfold`, `recombine`, `release`, `raft-plan --apply`, `compact`",
 			w
 		)
-		at(s, "`./zn release <R-id> [--force]`\n", w)
+		at(s, "`zn release <R-id> [--force]`\n", w)
 		at(s, "`z-design` sets an issue's and `z-raft` a raft's", w)
 		-- c0468 override: drop pins that every raftless issue goes to z-raft and z-raft makes every raft
 		-- c0466 override: zz-rules states the commands write capture, prep, design-review and deliver
@@ -199,7 +199,7 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			"- Design mode: `design-review-NNN.md`, in the issue's folder (z-design reviews one issue)",
 			"zz-review"
 		)
-		absent(review, "in the raft's directory (`./zn metrics` counts rounds from there)", "zz-review")
+		absent(review, "in the raft's directory (`zn metrics` counts rounds from there)", "zz-review")
 		local stats = read(`{SKILLS}/zz-stats/SKILL.md`)
 		at(stats, "**design rounds per issue**", "zz-stats")
 		at(stats, "**size estimates**", "zz-stats")

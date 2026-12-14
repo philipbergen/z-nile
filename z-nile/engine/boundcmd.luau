@@ -1,10 +1,10 @@
 --!strict
 -- Which Bash commands an agent may start bare (c0191). Pure over the command text: the PreToolUse hook (z-nile/guard-bash)
 -- reads the tool call and asks `check`. A command that starts an interpreter with no time limit is refused with the
--- wrapper to use instead: `./zn run --time 60 -- <command>` (z-nile/lib/bounded.pl). This is a seatbelt, not a jail: it
+-- wrapper to use instead: `zn run --time 60 -- <command>` (z-nile/lib/bounded.pl). This is a seatbelt, not a jail: it
 -- reads one shell line the way a person does (quotes, `;`, `&&`, `||`, `|`, `&`, `$(...)`, backticks, `sh -c '...'`,
 -- `eval`, and prefix commands such as `env`, `time` and `xargs`) and refuses only what it positively recognises.
--- Anything it cannot read passes; `./zn reap` is the backstop for what slips through.
+-- Anything it cannot read passes; `zn reap` is the backstop for what slips through.
 
 local agentenv = require("./agentenv")
 local serde = require("@lune/serde")
@@ -195,7 +195,7 @@ local CTX: {
 	{
 		monitor = false,
 		background = false,
-		zn = "./zn",
+		zn = "zn",
 		checkout = nil,
 		cwd = nil,
 		dir = nil,
@@ -473,7 +473,7 @@ local function resolve(words: { string }): (string?, { string }, string?)
 	return program, table.move(words, i + 1, #words, 1, {}), loop
 end
 
--- f0423: `./zn approve` and `./zn rework` record or change on the owner's say-so, from the person's terminal. An agent
+-- f0423: `zn approve` and `zn rework` record or change on the owner's say-so, from the person's terminal. An agent
 -- may only read (`approve --check`, `--queue`), write a ruling (`approve --ruling`) and run `rework --lessons`. This is a
 -- seatbelt for the obvious forms: the real guard is the engine, which refuses every recording form while an agent
 -- marker (agentenv) or ZN_DISPATCH or ZN_APPROVE_SESSION is in its environment, and without a terminal. The hook does
@@ -565,7 +565,7 @@ function formOfWords(words: { string }, depth: number): string?
 	local name = basename(program)
 	if name == "zn" then
 		if args[1] == "run" then
-			-- `./zn run [opts] -- <command>`: the command is judged as if it were typed bare
+			-- `zn run [opts] -- <command>`: the command is judged as if it were typed bare
 			local dash = table.find(args, "--")
 			return if dash then formOfWords(table.move(args, dash + 1, #args, 1, {}), depth + 1) else nil
 		end
@@ -623,9 +623,9 @@ end
 
 local function terminalSay(sub: string): string
 	if sub == "rework" then
-		return "`./zn rework` changes a ticket on the owner's ruling and runs only from the person's own terminal. An agent may run `./zn rework <id> --lessons`."
+		return "`zn rework` changes a ticket on the owner's ruling and runs only from the person's own terminal. An agent may run `zn rework <id> --lessons`."
 	end
-	return "`./zn approve` in this form records an approval or starts a walkthrough, and only the person does that, in a terminal, even through `script`, `expect`, `unbuffer` or a here-string that feeds `y`. An agent may run `./zn approve <id> --check`, `./zn approve <scope> --queue` and `./zn approve --ruling <run> <id> approve|change ...`, then asks the person to run `./zn approve --apply <run>`."
+	return "`zn approve` in this form records an approval or starts a walkthrough, and only the person does that, in a terminal, even through `script`, `expect`, `unbuffer` or a here-string that feeds `y`. An agent may run `zn approve <id> --check`, `zn approve <scope> --queue` and `zn approve --ruling <run> <id> approve|change ...`, then asks the person to run `zn approve --apply <run>`."
 end
 
 -- A command that is the gate, the wrapper or a check: bounded by its own means
@@ -799,7 +799,7 @@ function checkCommand(words: { string }, depth: number, raw: string?): Verdict
 			"unbounded",
 			name,
 			line,
-			`\`{line}\` has no time limit, and nothing stops it when you end. Run it as \`{CTX.zn} run --time 60 -- {line}\` (the gate, \`./zn …\`, check.sh files and \`lune run tests/run\` need no wrapper).`
+			`\`{line}\` has no time limit, and nothing stops it when you end. Run it as \`{CTX.zn} run --time 60 -- {line}\` (the gate, \`zn …\`, check.sh files and \`lune run tests/run\` need no wrapper).`
 		)
 	elseif INTERPRETERS[name] then
 		if args[1] ~= nil and EXEMPT_ARG[args[1]] then
@@ -1011,7 +1011,7 @@ end
 
 function boundcmd.check(command: string, ctx: Context?): Verdict
 	local c: Context = ctx or {}
-	CTX.monitor, CTX.background, CTX.zn = c.monitor == true, c.background == true, c.zn or "./zn"
+	CTX.monitor, CTX.background, CTX.zn = c.monitor == true, c.background == true, c.zn or "zn"
 	CTX.checkout, CTX.cwd, CTX.dir, CTX.line = c.checkout, c.cwd, c.cwd, command
 	CTX.homes = c.homes
 	local text, bodies, pyBodies = boundcmd.withoutHeredocs(command)
@@ -1031,7 +1031,7 @@ function boundcmd.check(command: string, ctx: Context?): Verdict
 			"approve",
 			"env",
 			string.sub(command, 1, 100),
-			"clearing the variables that mark an agent session (`unset`, `env -u`) in a command that runs `./zn` or the engine is refused: the person's own terminal has none to clear, and only the person records an approval."
+			"clearing the variables that mark an agent session (`unset`, `env -u`) in a command that runs `zn` or the engine is refused: the person's own terminal has none to clear, and only the person records an approval."
 		)
 	end
 	-- a `python3 -` whose script is not a here-document in this line (a pipe, a variable) cannot be read

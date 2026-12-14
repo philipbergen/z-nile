@@ -50,7 +50,7 @@ local REFUSED: { { command: string, rule: string, ctx: boundcmd.Context? } } = {
 	-- more jobs started with & (a group, a brace group), in any kind of call
 	{ command = "(sleep 1)&", rule = "background" },
 	{ command = "{ sleep 1; }&", rule = "background" },
-	{ command = "./zn land 2>&1 &", rule = "background", ctx = { background = true } },
+	{ command = "zn land 2>&1 &", rule = "background", ctx = { background = true } },
 	{ command = "sleep 600 &", rule = "background", ctx = { monitor = true } },
 	-- a filter with nothing to read reads the tool shell's stdin, which never closes
 	{ command = "grep -c x", rule = "background", ctx = { background = true } },
@@ -89,7 +89,7 @@ local REFUSED: { { command: string, rule: string, ctx: boundcmd.Context? } } = {
 	{ command = "perl -e '1 while 1'", rule = "unbounded" },
 	{ command = "perl -e 'for(;;){}'", rule = "unbounded" },
 	{ command = "bash -c -- 'lune run x.luau'", rule = "unbounded" },
-	{ command = "./zn list; perl -e 'print 1'", rule = "background", ctx = { background = true } },
+	{ command = "zn list; perl -e 'print 1'", rule = "background", ctx = { background = true } },
 	{ command = "caffeinate -i", rule = "unbounded" },
 	-- the tooling that is not short or not limited: only `tests/run` is the runner's, the rest of it is wrapped
 	{ command = "lune run z-nile/engine/main -- list", rule = "unbounded" },
@@ -104,11 +104,11 @@ local REFUSED: { { command: string, rule: string, ctx: boundcmd.Context? } } = {
 	{ command = "cat <<EOF | bash\nlune run x.luau\nEOF", rule = "unbounded" },
 	{ command = "perl -E 'sleep 5 while 1'", rule = "unbounded" },
 	-- a job started with & in a foreground call, with nothing waiting for it
-	{ command = "./zn run --time 600 -- z-nile/check.sh --full > log 2>&1 &", rule = "background" },
+	{ command = "zn run --time 600 -- z-nile/check.sh --full > log 2>&1 &", rule = "background" },
 	{ command = "(sleep 1 &)", rule = "background" },
 	{ command = "sleep 100 &", rule = "background" },
 	-- background calls: later pipeline stages and redirections do not hide an unbounded command or a follow
-	{ command = "./zn list 2>&1 | perl -e '1 while 1'", rule = "unbounded", ctx = { background = true } },
+	{ command = "zn list 2>&1 | perl -e '1 while 1'", rule = "unbounded", ctx = { background = true } },
 	{ command = "make build &> log", rule = "background", ctx = { background = true } },
 	{ command = "tail -f log 2>&1", rule = "follow", ctx = { background = true } },
 	-- a background call nothing bounds
@@ -125,17 +125,17 @@ local REFUSED: { { command: string, rule: string, ctx: boundcmd.Context? } } = {
 local BACKGROUND_OK: { string } = {
 	"z-nile/check.sh --full > .cache/full.log 2>&1",
 	"cd /x/wt && z-nile/check.sh --affected 2>&1 | tail -20",
-	"./zn check c0191 2>&1 | tail -5",
-	"./zn land 2>&1",
-	"./zn land 2>&1 | tail -4",
+	"zn check c0191 2>&1 | tail -5",
+	"zn land 2>&1",
+	"zn land 2>&1 | tail -4",
 	"mkdir -p .cache && z-nile/check.sh --full > .cache/full.log 2>&1",
-	"rm -f x; [[ -f y ]] && ./zn land 2>&1",
+	"rm -f x; [[ -f y ]] && zn land 2>&1",
 	"tail -3 land.log",
 	"grep -q DONE full.log",
 	"tr a b < f",
-	'./zn land > land.log 2>&1; echo "exit=$?"; tail -3 land.log',
+	'zn land > land.log 2>&1; echo "exit=$?"; tail -3 land.log',
 	"lune run tests/run -- tests/x 2>&1 | tee .cache/log",
-	"./zn run --time 1200 -- sh -c 'until grep -q DONE full.log; do sleep 20; done'",
+	"zn run --time 1200 -- sh -c 'until grep -q DONE full.log; do sleep 20; done'",
 	-- a counted poll of gh with its jq, no command of the repository's own in it
 	'H=$(git rev-parse HEAD); for i in $(seq 1 180); do s=$(gh pr view 166 --json headRefOid 2>/dev/null); sleep 30; done; echo "timeout $s"',
 	"sleep 600 &> log",
@@ -179,7 +179,7 @@ local ALLOWED: { string } = {
 	"python3 -c 'import subprocess; subprocess.run([\"x\"], timeout=5)'",
 	"lune run --help",
 	'echo "for ((;;))" > note',
-	"./zn run --time 5 -- sh -c 'sleep 1 & sleep 2; wait'",
+	"zn run --time 5 -- sh -c 'sleep 1 & sleep 2; wait'",
 	"sleep 1 & sleep 2 & wait",
 	"git log | while read l; do echo $l; done",
 	"while IFS= read -r l; do echo $l; done < f",
@@ -194,8 +194,8 @@ local ALLOWED: { string } = {
 	"for f in a b c; do echo $f; done",
 	"",
 	"ls -la",
-	"./zn status c0191",
-	"./zn run --time 60 -- lune run p2.luau",
+	"zn status c0191",
+	"zn run --time 60 -- lune run p2.luau",
 	"/Users/x/pickman/zn run -- lune run p2.luau",
 	"perl z-nile/lib/bounded.pl --time 5 -- lune run p2.luau",
 	"cd pickman && lune run tests/run -- tests/unit/Maze",
@@ -256,12 +256,11 @@ return t.spec("the hook that refuses unbounded commands", function(it)
 	it("AC2: a refusal names the wrapper and the command to run, and the rule", function()
 		local v = boundcmd.check("cd x && lune run p2.luau check a")
 		local say = boundcmd.explain(v)
-		t.expect(string.find(say, "./zn run --time 60 -- lune run p2.luau check a", 1, true) ~= nil)
-			.toBe(true)
+		t.expect(string.find(say, "zn run --time 60 -- lune run p2.luau check a", 1, true) ~= nil).toBe(true)
 		t.expect(string.find(say, "(unbounded)", 1, true) ~= nil).toBe(true)
 		local alarm = boundcmd.explain(boundcmd.check("perl -e 'alarm shift; exec @ARGV' 5 lune run a.luau"))
 		t.expect(string.find(alarm, "orphaned", 1, true) ~= nil).toBe(true)
-		t.expect(string.find(alarm, "./zn run", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(alarm, "zn run", 1, true) ~= nil).toBe(true)
 	end)
 
 	it(
@@ -269,14 +268,14 @@ return t.spec("the hook that refuses unbounded commands", function(it)
 		function()
 			local r = hook(toolCall("lune run p2.luau check a"))
 			t.expect(r.code).toBe(2)
-			t.expect(string.find(r.stderr, "./zn run --time 60 -- lune run p2.luau check a", 1, true) ~= nil)
+			t.expect(string.find(r.stderr, "zn run --time 60 -- lune run p2.luau check a", 1, true) ~= nil)
 				.toBe(true)
 			t.expect(r.stdout).toBe("")
 		end
 	)
 
 	it("AC2: the hook entry lets an allowed command through silently", function()
-		local r = hook(toolCall("./zn run --time 5 -- lune run p2.luau"))
+		local r = hook(toolCall("zn run --time 5 -- lune run p2.luau"))
 		t.expect(r.code).toBe(0)
 		t.expect(r.stdout .. r.stderr).toBe("")
 	end)
@@ -314,7 +313,7 @@ return t.spec("the hook that refuses unbounded commands", function(it)
 			local ok = process.exec(
 				"bash",
 				{ script },
-				{ cwd = "/", stdio = { stdin = toolCall("./zn status") } }
+				{ cwd = "/", stdio = { stdin = toolCall("zn status") } }
 			)
 			t.expect(ok.code).toBe(0)
 		end
@@ -340,8 +339,8 @@ return t.spec("the hook that refuses unbounded commands", function(it)
 			local background: boundcmd.Context = { background = true }
 			for _, command in
 				{
-					"./zn run --time 600 -- sh -c 'until grep -q DONE full.log; do sleep 20; done'",
-					"cd pickman && ./zn status",
+					"zn run --time 600 -- sh -c 'until grep -q DONE full.log; do sleep 20; done'",
+					"cd pickman && zn status",
 					"z-nile/check.sh --full",
 					"bash .worktree/R0010/.trackers/z-nile/issues/c0191/check.sh",
 					"lune run tests/run -- tests/unit",
@@ -404,7 +403,7 @@ return t.spec("the hook that refuses unbounded commands", function(it)
 			t.expect(string.find(bg.stderr, "/Users/me/code/pickman/zn run --time", 1, true) ~= nil)
 				.toBe(true)
 			t.expect(call("Bash", "make build", false).code).toBe(0)
-			t.expect(call("Bash", "./zn run --time 5 -- sleep 600", true).code).toBe(0)
+			t.expect(call("Bash", "zn run --time 5 -- sleep 600", true).code).toBe(0)
 			t.expect(call("Monitor", "until grep -q DONE x.log; do sleep 5; done", nil).code).toBe(0)
 			t.expect(call("Monitor", "lune run probe.luau", nil).code).toBe(2)
 			t.expect(call("Bash", "until grep -q DONE x.log; do sleep 5; done", nil).code).toBe(2)
@@ -447,10 +446,10 @@ return t.spec("the hook that refuses unbounded commands", function(it)
 				t.expect(mode.ok).toBe(true)
 			end
 			local allow = table.concat(settings.permissions.allow, "\n")
-			-- the user's decision (2026-11-01, "Allow ./zn run"): the wrapper's prefix is allowed, so any wrapped command runs
+			-- the user's decision (2026-11-01, "Allow zn run"): the wrapper's prefix is allowed, so any wrapped command runs
 			-- without a permission prompt; the reaper, which stops real processes, stays prompted
-			t.expect(string.find(allow, "Bash(./zn run:*)", 1, true) ~= nil).toBe(true)
-			t.expect(string.find(allow, "Bash(./zn reap", 1, true) ~= nil).toBe(false)
+			t.expect(string.find(allow, "Bash(zn run:*)", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(allow, "Bash(zn reap", 1, true) ~= nil).toBe(false)
 		end
 	)
 end)

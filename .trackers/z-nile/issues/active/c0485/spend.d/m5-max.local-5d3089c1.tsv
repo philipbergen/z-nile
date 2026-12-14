@@ -1,0 +1,27 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-14 23:15	1 spec	0	0	test			4.673	18.910		4.673	tokens,ai
+2026-12-14 23:16	1 spec	0	0	test			1.631	1.140		1.631	tokens,ai
+2026-12-14 23:16	affected	0	0	test			9.993	113.790		9.993	tokens,ai
+2026-12-14 23:17	1 spec	0	0	test			1.419	1.090		1.419	tokens,ai
+2026-12-14 23:17	affected	0	0	test			9.594	115.970		9.594	tokens,ai
+2026-12-14 23:17	affected	0	0	test			30.306	131.800		30.306	tokens,ai
+2026-12-14 23:18	suite	0	0	test			1.636	1.170		1.636	tokens,ai
+2026-12-14 23:18	11 specs	0	0	test			2.043	2.430		2.043	tokens,ai
+2026-12-14 23:18	11 specs	0	0	test			2.042	2.510		2.042	tokens,ai
+2026-12-14 23:18	2 specs	0	0	test			1.625	1.270		1.625	tokens,ai
+2026-12-14 23:19	1 spec	0	0	test			1.630	1.190		1.630	tokens,ai
+2026-12-14 23:19	11 specs	0	0	test			2.244	2.560		2.244	tokens,ai
+2026-12-14 23:19	affected	0	0	test			9.600	113.610		9.600	tokens,ai
+2026-12-14 23:20	affected	0	0	test			31.342	132.410		31.342	tokens,ai
+2026-12-14 23:20	c0485: name bare zn in skills, AGENTS.md, prompt template, boundcmd and settings	878	719	build							tokens,wall,cpu,ai
+2026-12-14 23:24	1 spec	0	0	test			1.834	1.140		1.834	tokens,ai
+2026-12-14 23:24	1 run	0	0	other			2.851	1.560			tokens,ai
+2026-12-14 23:24	1 spec	0	0	test			1.628	1.130		1.628	tokens,ai
+2026-12-14 23:24	static	0	0	test			9.355	114.370		9.355	tokens,ai
+2026-12-14 23:24	1 spec	0	0	test			1.834	1.210		1.834	tokens,ai
+2026-12-14 23:24	1 spec	0	0	test			1.834	1.380		1.834	tokens,ai
+2026-12-14 23:24	1 spec	0	0	test			1.640	1.230		1.640	tokens,ai
+2026-12-14 23:25	1 spec	0	0	test			3.273	2.880		3.273	tokens,ai
+2026-12-14 23:25	1 spec	0	0	test			12.395	2.070		12.395	tokens,ai
+2026-12-14 23:25	14 specs	0	0	test			2.243	3.490		2.243	tokens,ai
+2026-12-14 23:25	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
