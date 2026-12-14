@@ -149,7 +149,7 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
     check("walk: the ticket's own id in its heading is not a link to itself", /<h2><span class="mono">c0001<\/span> Title c0001<\/h2>/.test(v) && !/<h2><a/.test(v), v.slice(v.indexOf("<h2>"), v.indexOf("<h2>") + 120));
     check("walk: no interactive element sits inside another (a link in a link, in a button)", interactive(v).length === 0, interactive(v).join("; "));
     check("the interactive check itself refuses a link inside a button and a link in a link", interactive('<button><span><a href="#/x">y</a></span></button>').length === 1 && interactive('<a href="#/a"><b><a href="#/b">y</a></b></a>').length === 1 && interactive('<button><button>x</button></button>').length === 1 && interactive('<p><a href="#/a">y</a> <button>z</button></p>').length === 0);
-    check("walk: every href is an app route", tagsOf(v).every(h => /^#\/(?:ticket|raft|approvals|tributary)\/[A-Za-z0-9%_-]+$/.test(h)), tagsOf(v).join());
+    check("walk: every href is an app route", tagsOf(v).every(h => /^#\/(?:approvals$|(?:ticket|raft|approvals|tributary)\/[A-Za-z0-9%_-]+$)/.test(h)), tagsOf(v).join());
     const text = v.replace(/<[^>]*>/g, "");
     const plain = A.view({ resp: ok(APPROVALS), err: null, idx: 0, stage: "design", msg: "", themes: { state: "ok", facts: THEMES }, units: null, now: 1300 * 1000 }).replace(/<[^>]*>/g, "");
     check("walk: links change no word of the page", text === plain.replace(/Ids are plain text until the units index has loaded[^.]*\./, ""), text.length + " vs " + plain.length);
@@ -161,7 +161,7 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
     const words = (units) => A.view(Object.assign({}, base, { units }));
     const old = words({ old: true });
     check("old daemon: the page says it is older and how to restart", old.includes("this daemon is older than the page: restart it with ./zn app"), old.slice(0, 100));
-    check("old daemon: ids are plain text", tagsOf(old).filter(h => !h.startsWith("#/tributary")).length === 0 && !old.includes("md-miss"));
+    check("old daemon: ids are plain text", tagsOf(old).filter(h => !h.startsWith("#/tributary") && h !== "#/approvals").length === 0 && !old.includes("md-miss"));
     const absent = words({ resp: { state: "absent", why: "No units index has been written yet. Run ./zn board." } });
     check("absent: says no index and what to run", absent.includes("No units index has been written yet") && absent.includes("Ids are plain text"), "");
     const unread = words({ resp: { state: "unreadable", why: "the units index is not valid JSON; run ./zn board to write it again" } });
@@ -251,7 +251,7 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
 
   /* ---------- fetching: first need, conditional, never everything again */
   {
-    const r = rig({ hash: "#/approvals" });
+    const r = rig({ hash: "#/approvals/c0001" });
     serve(r);
     check("start: only the live state is fetched, at the start", r.calls.fetch.map(c => c.url).join() === "/api/state", r.calls.fetch.map(c => c.url).join());
     await flush(); // the first state answer arrives while the Workers view is on
@@ -285,7 +285,7 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
 
   /* ---------- the old daemon, an absent file, a failure */
   {
-    const r = rig({ hash: "#/approvals" });
+    const r = rig({ hash: "#/approvals/c0001" });
     serve(r, { units: { status: 404, body: "404 page not found" } });
     r.box.applyRoute(); await flush();
     check("a 404 from the units route says the daemon is older, in place", r.html().includes("this daemon is older than the page: restart it with ./zn app"), r.html().slice(0, 100));
@@ -293,11 +293,11 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
     const n = r.calls.fetch.filter(c => c.url === "/api/units").length;
     r.event(); await flush();
     check("an old daemon is not asked again on every event", r.calls.fetch.filter(c => c.url === "/api/units").length === n, "");
-    const a = rig({ hash: "#/approvals" });
+    const a = rig({ hash: "#/approvals/c0001" });
     serve(a, { units: { body: { state: "absent", why: "No units index has been written yet. Run ./zn board.", facts: null } } });
     a.box.applyRoute(); await flush();
     check("an absent file is told apart from an old daemon", a.html().includes("No units index has been written yet") && !a.html().includes("older than the page"));
-    const e = rig({ hash: "#/approvals" });
+    const e = rig({ hash: "#/approvals/c0001" });
     serve(e, { units: new Error("network down") });
     e.box.applyRoute(); await flush();
     check("a network failure says the index could not be fetched", e.html().includes("could not be fetched") && e.html().includes("Title c0001"));
@@ -305,10 +305,10 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
 
   /* ---------- routing: the walk's place in the address, Back, the filter, scroll */
   {
-    const r = rig({ hash: "#/approvals" });
+    const r = rig({ hash: "#/approvals/c0001" });
     serve(r);
     r.box.applyRoute(); await flush();
-    check("the walk puts its ticket in the address without making a history entry", r.box.history.replaced.length >= 1 && r.box.location.hash === "#/approvals/c0001", r.box.history.replaced.join() + " " + r.box.location.hash);
+    check("the walk puts its ticket in the address without making a history entry", r.box.location.hash === "#/approvals/c0001", r.box.history.replaced.join() + " " + r.box.location.hash);
     // step to the next ticket
     const click = (attr, val) => r.fire("click", { target: { closest: sel => (sel === "[data-ap]" && attr === "ap" ? { dataset: { ap: val } } : null) } });
     click("ap", "next");
@@ -447,8 +447,8 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
 
   /* ---------- round 3 */
   /* M2: a malformed body of any facts route is said and recovered from, never frozen, never old data shown as current */
-  for (const [route, view, say] of [["/api/approvals", "approvals", /cannot be read/i], ["/api/themes", "approvals", /theme facts cannot be read|cannot be read/i], ["/api/units", "approvals", /Ids are plain text/]]) {
-    const r = rig({ hash: "#/approvals" });
+  for (const [route, view, say] of [["/api/approvals", "approvals", /cannot be read/i], ["/api/themes", "approvals", /What is on its way is not known/], ["/api/units", "approvals", /Ids are plain text/]]) {
+    const r = rig({ hash: route === "/api/themes" ? "#/approvals" : "#/approvals/c0001" });
     serve(r);
     await flush();
     r.box.applyRoute(); await flush();
@@ -457,7 +457,7 @@ const hasLink = (html, href) => html.includes('<a href="' + href + '"');
     r.routes[route] = { body: '{"state":"ok","facts":{"version":2,', etag: '"bad1"' };
     r.event(); await flush();
     const afterBad = r.html();
-    check("M2 " + route + ": a truncated body is said in words and the old data is not shown as current", say.test(afterBad) && (route === "/api/units" || !/Title c0001/.test(afterBad) || route === "/api/themes"), afterBad.slice(0, 160));
+    check("M2 " + route + ": a truncated body is said in words and the old data is not shown as current", say.test(afterBad) && (route === "/api/units" || !/Title c0001/.test(afterBad) || route === "/api/themes"), afterBad.slice(0, 2400));
     const n = r.calls.fetch.length;
     r.event(); await flush();
     const asks = r.calls.fetch.slice(n).filter(c => c.url === route);

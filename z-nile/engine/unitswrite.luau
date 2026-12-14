@@ -151,6 +151,8 @@ function unitswrite.inputsSig(
 				table.concat(i.themes, ","),
 				i.raft or "",
 				table.concat(i.dependsOn, ","),
+				i.risk or "",
+				tostring(i.since or ""),
 				serde.hash("sha256", i.body),
 			}, "\2")
 		)
@@ -167,6 +169,7 @@ function unitswrite.inputsSig(
 				table.concat(r.themes, ","),
 				table.concat(r.issues, ","),
 				table.concat(r.dependsOn, ","),
+				tostring(r.activeAt or ""),
 				serde.hash("sha256", r.body),
 			}, "\2")
 		)

@@ -18,6 +18,7 @@ local layergit = require("./layergit")
 local livecall = require("./livecall")
 local models = require("./models")
 local process = require("@lune/process")
+local projects = require("./projects")
 local rounds = require("./rounds")
 local sendback = require("./sendback")
 local serde = require("@lune/serde")
@@ -440,6 +441,13 @@ local function reviewsOf(dir: string): { approvalfacts.Review }
 	return out
 end
 
+-- A theme's `project` in the facts is the registry's name, as the theme facts and the units index name it (the app joins
+-- them on it); a root the registry does not list keeps its path.
+local function projectName(root: string): string
+	local p = projects.projectOf(projects.load(), root)
+	return if p then p.name else root
+end
+
 -- The tributary definitions of every project root among the picked tickets, in file order, each with its project (f0437).
 local function themesOf(roots: { string }): { approvalfacts.ThemeDef }
 	local out: { approvalfacts.ThemeDef } = {}
@@ -453,7 +461,7 @@ local function themesOf(roots: { string }): { approvalfacts.ThemeDef }
 			end
 		end
 		for _, tr in defs do
-			table.insert(out, { project = root, name = tr.name, purpose = tr.purpose })
+			table.insert(out, { project = projectName(root), name = tr.name, purpose = tr.purpose })
 		end
 	end
 	return out
@@ -668,7 +676,7 @@ local function gather(scope: string, ctx: Ctx, opts: { allowPlaceDiff: boolean? 
 			layerName = if found then (found :: any).name else nil
 		end
 		table.insert(out.facts, {
-			project = i.item.root,
+			project = projectName(i.item.root),
 			hash = f.copy.hash or "-",
 			id = id,
 			title = titleOf("\n" .. (doc :: string)),
@@ -817,7 +825,7 @@ local function themesAfter(root: string, ctx: Ctx)
 	end
 end
 
-type Pair = { id: string, hash: string }
+type Pair = { id: string, hash: string, project: string }
 
 local MAX_PRIOR = 8 * 1024 * 1024
 
@@ -838,7 +846,7 @@ local function pairsOfThemes(themes: any): { Pair }?
 				if type(tk) ~= "table" or type(tk.id) ~= "string" or type(tk.hash) ~= "string" then
 					return nil
 				end
-				table.insert(out, { id = tk.id, hash = tk.hash })
+				table.insert(out, { id = tk.id, hash = tk.hash, project = tostring(th.project) })
 			end
 		end
 	end
@@ -869,7 +877,7 @@ local function samePairs(a: { Pair }, b: { Pair }): boolean
 		return false
 	end
 	for i = 1, #a do
-		if a[i].id ~= b[i].id or a[i].hash ~= b[i].hash then
+		if a[i].id ~= b[i].id or a[i].hash ~= b[i].hash or a[i].project ~= b[i].project then
 			return false
 		end
 	end

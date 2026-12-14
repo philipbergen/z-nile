@@ -1,0 +1,6 @@
+- final-review-001 F1 (erred z-design): one-off: the design read two facts files' `project` field as the same value and the acceptance facts were written by hand to match it; reading each field's producer, or a real file under `.cache/live/`, shows the difference.
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: the new list branch returned before `syncWalkRoute`, leaving its applied-address memory from the last walk.
+- final-review-001 F3 (erred z-design): one-off: the design said the table's refresh could stay because the list needs the same four answers, without asking which of them causes a paint.
+- final-review-001 F4 (erred zz-execute, upstream z-design): one-off: mutants were listed per rule's main clause only, and the scenario's one claim named both the unit and the raft.
+- final-review-001 F5 (erred zz-execute): one-off: leftovers of the deleted card and of an abandoned filter were not swept before finish.
+- final-review-002 F1 (erred zz-execute): one-off: the case that looked as if it covered the claim's unit also moved its activity back, so the list was painted for that reason; a case for one field must change that field alone.

@@ -466,3 +466,29 @@ func TestThemesIdsAreShapeCheckedAndCounted(t *testing.T) {
 		t.Errorf("dropped %v", f["dropped"])
 	}
 }
+
+// f0588: the daemon passes a unit's risk and since through, and a value that is no level or a time before 0 is dropped and counted.
+func TestUnitsRiskAndSinceAreShapeChecked(t *testing.T) {
+	r := newRig(t, "", 0)
+	r.h.UnitsPath = writeUnits(t, `{"version":1,"at":1,"sig":"s","units":[
+ {"id":"c0001","kind":"ticket","title":"t","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[],"risk":"risky","since":1796292000},
+ {"id":"c0002","kind":"ticket","title":"t","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[],"risk":"spicy","since":-5},
+ {"id":"c0003","kind":"ticket","title":"t","project":"p","state":"backlog","tributary":"a","themes":[],"raft":"","members":[],"depends_on":[]}]}`)
+	got := unitsOf(t, r)["facts"].(map[string]any)
+	us := got["units"].([]any)
+	a, b, c := us[0].(map[string]any), us[1].(map[string]any), us[2].(map[string]any)
+	if a["risk"] != "risky" || a["since"] != float64(1796292000) {
+		t.Errorf("valid values: %v %v", a["risk"], a["since"])
+	}
+	for _, m := range []map[string]any{b, c} {
+		if _, has := m["risk"]; has {
+			t.Errorf("risk served for %v", m["id"])
+		}
+		if _, has := m["since"]; has {
+			t.Errorf("since served for %v", m["id"])
+		}
+	}
+	if got["dropped"] != float64(2) {
+		t.Errorf("dropped %v, want 2", got["dropped"])
+	}
+}

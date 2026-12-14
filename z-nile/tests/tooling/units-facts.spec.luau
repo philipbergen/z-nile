@@ -129,10 +129,11 @@ return t.spec("f0437 slice 2: the units index from the board's model", function(
 			{ { id = "c0261", when = "2026-11-02", subject = "withdraw", fate = "withdrawn" } }
 		)
 		local want =
-			"clipped,depends_on,design,id,kind,members,problem,problem_size,project,raft,solution,solution_size,state,themes,title,tributary"
+			"clipped,depends_on,design,id,kind,members,problem,problem_size,project,raft,risk,solution,solution_size,state,themes,title,tributary"
 		t.expect(keys(by.c0001)).toBe(want)
 		t.expect(keys(by.R0010)).toBe(want)
-		t.expect(keys(by.c0003)).toBe("depends_on,id,kind,members,project,raft,state,themes,title,tributary") -- no text
+		t.expect(keys(by.c0003))
+			.toBe("depends_on,id,kind,members,project,raft,risk,state,themes,title,tributary") -- no text
 		t.expect(keys(by.c0004)).toBe("depends_on,id,kind,members,project,raft,state,themes,title,tributary")
 		t.expect(keys(by.R0012)).toBe("depends_on,id,kind,members,project,raft,state,themes,title,tributary")
 		t.expect(keys(by.c0261))
@@ -147,6 +148,50 @@ return t.spec("f0437 slice 2: the units index from the board's model", function(
 		t.expect(#got.units).toBe(1)
 		fs.removeDir(DIR)
 	end)
+
+	it(
+		"f0588: a ticket carries its level and when its status began; a raft carries its riskiest member's and when it became active",
+		function()
+			local base = fixture()
+			local model = board.collect(base, nil, NO_FACTS)
+			local function issue(id: string): board.Issue
+				for _, i in model.issues do
+					if i.id == id then
+						return i
+					end
+				end
+				error("no issue " .. id)
+			end
+			local function raft(id: string): board.Raft
+				for _, r in model.rafts do
+					if r.id == id then
+						return r
+					end
+				end
+				error("no raft " .. id)
+			end
+			local by = unitsOf(model)
+			t.expect(by.c0001.risk).toBe("normal") -- no risk line is normal
+			t.expect(by.c0001.since).toBe(nil) -- no history: not known
+			t.expect(by.R0010.since).toBe(nil) -- not in active/
+			issue("c0002").risk = "easy"
+			issue("c0005").risk = "risky"
+			issue("c0001").since = 1796292000
+			by = unitsOf(model)
+			t.expect(by.c0001.since).toBe(1796292000)
+			t.expect(by.R0010.risk).toBe("risky") -- the highest of its members
+			issue("c0005").risk = "easy"
+			t.expect(unitsOf(model).R0010.risk).toBe("easy")
+			issue("c0005").risk = nil -- a member whose level is not known leaves the raft's unknown
+			t.expect(unitsOf(model).R0010.risk).toBe(nil)
+			raft("R0010").issues = { "c0002", "c0999" } -- a member the model lacks counts as unreadable: at least normal
+			t.expect(unitsOf(model).R0010.risk).toBe("normal")
+			raft("R0010").state = "active"
+			raft("R0010").activeAt = 1796378400
+			t.expect(unitsOf(model).R0010.since).toBe(1796378400)
+			fs.removeDir(DIR)
+		end
+	)
 
 	it("only open units carry text; a done, closed, retired or withdrawn one carries none", function()
 		local base = fixture()

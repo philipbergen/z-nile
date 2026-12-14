@@ -21,7 +21,7 @@ export type Fenced = { heading: string, lines: number }
 export type Review = { name: string, verdict: string }
 export type ThemeDef = { project: string, name: string, purpose: string }
 export type Entry = {
-	project: string, -- the tracker root of the ticket: a theme is a project's own
+	project: string, -- the registry name of the ticket's project: a theme is a project's own
 	hash: string, -- the contract hash of the queue row ("-" when the design has none)
 	id: string,
 	title: string,
