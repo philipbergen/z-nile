@@ -2,9 +2,9 @@
 title: Finish watch files are not sequestered edits
 when: build
 tags: [review, sequestration, watch]
-check: Is the only acceptance addition the watch.txt that ./zn finish generated from this layer's sources, with no spec or check.sh change?
+check: Is the only acceptance addition the watch.txt that zn finish generated from this layer's sources, with no spec or check.sh change?
 ---
-The sequestration diff permits `acceptance/watch.txt` as an addition: `./zn finish` is its only writer, and it records the layer's source files for affected selection. It is not an executor-written acceptance fixture. Any changed or added `.spec.luau` or `check.sh` remains a high finding.
+The sequestration diff permits `acceptance/watch.txt` as an addition: `zn finish` is its only writer, and it records the layer's source files for affected selection. It is not an executor-written acceptance fixture. Any changed or added `.spec.luau` or `check.sh` remains a high finding.
 
 **Why:** R0072 review-001 met the generated file on an otherwise unchanged sequestered tree; rejecting it would make every finished layer fail review.
 

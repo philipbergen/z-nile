@@ -2,7 +2,7 @@
 title: Work done on every poll of a long-lived server is counted against the CPU limit
 when: both
 tags: [servers, cpu, caches]
-check: What does one request of the long-lived process cost in CPU (measure it), how many requests does the process serve before its limit (`./zn` stops an engine at 1800 s of CPU), and is anything that only changes on a rebuild recomputed per request?
+check: What does one request of the long-lived process cost in CPU (measure it), how many requests does the process serve before its limit (`zn` stops an engine at 1800 s of CPU), and is anything that only changes on a rebuild recomputed per request?
 ---
 A server that re-encodes a multi-megabyte model on every 5-second poll spends 0.235 s of CPU per poll, so one open tab reaches the 1800 s limit in about 8 to 9 hours and the kernel kills the server.
 

@@ -37,7 +37,7 @@ end
 return t.spec("c0369 the texts", function(it)
 	it("zz-rules' approve row states the placement, the publish and the retry", function()
 		t.expect(lacks("z-nile/skills/zz-rules/SKILL.md", {
-			"| approve | `./zn approve <issue-id> [--check\\|--publish]` | one command, with a terminal on stdin, and not while `ZN_DISPATCH` is set.",
+			"| approve | `zn approve <issue-id> [--check\\|--publish]` | one command, with a terminal on stdin, and not while `ZN_DISPATCH` is set.",
 			"**It finds the design itself**, from the main checkout or any worktree",
 			"the worktree of the issue's prep branch (`prep-<slug>`), or the worktree the command is run in",
 			"with a contract of its own (not `origin/main`'s, not the one it branched from, not one `origin/main` held since) and no matching approval",
@@ -51,7 +51,7 @@ return t.spec("c0369 the texts", function(it)
 			"the main checkout is never written",
 			"is published as it is, never recorded twice",
 			"When the publish or push fails, or publishing is off, the record stays, the command fails saying it does not count yet",
-			"`./zn approve <id> --publish` retries it from anywhere",
+			"`zn approve <id> --publish` retries it from anywhere",
 			"`--check` reads the checkout it runs in",
 			"Only the prep branch, or a branch already on origin, is pushed, and never forced",
 			"a raft's layer branch is pushed, never forced.",
@@ -74,7 +74,7 @@ return t.spec("c0369 the texts", function(it)
 			.toEqual({})
 		-- zz-execute's wait (f0399's text): the person approves from anywhere, and the approval is recorded on the top layer
 		t.expect(lacks("z-nile/skills/zz-execute/SKILL.md", {
-			"runs `./zn approve <id>` for each member, from anywhere in the checkout (it records in the raft's worktree, on its top layer, and pushes that layer)",
+			"runs `zn approve <id>` for each member, from anywhere in the checkout (it records in the raft's worktree, on its top layer, and pushes that layer)",
 		})).toEqual({})
 	end)
 

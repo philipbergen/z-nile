@@ -10,4 +10,4 @@ A mutant only tests a rule while it changes the code the command runs. When a re
 
 **How to apply:** after each round that moves code, grep the mutant definitions for the functions the round stopped calling, and rewrite those mutants on the new path. For a survivor, ask first whether the code can still reach the mutated line.
 
-**Note** (c0253 revision): after a rework, check that each mutant still changes the path the assertion observes. Two of c0253's mutants were no-ops and one read the index instead of the working tree. A mutant that can make a loop never end must be bounded by the case itself (`./zn run --time`, or a fake clock), with its output sent to a file rather than a pipe, or it leaks a process and reads as a timeout.
+**Note** (c0253 revision): after a rework, check that each mutant still changes the path the assertion observes. Two of c0253's mutants were no-ops and one read the index instead of the working tree. A mutant that can make a loop never end must be bounded by the case itself (`zn run --time`, or a fake clock), with its output sent to a file rather than a pipe, or it leaks a process and reads as a timeout.

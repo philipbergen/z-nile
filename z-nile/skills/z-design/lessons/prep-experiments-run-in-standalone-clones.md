@@ -8,7 +8,7 @@ A scratch *worktree* shares refs with the real repository, so `git update-ref`, 
 
 **Why:** c0269 design review 002 F2: `experiments/mutants.sh` ran in a "scratch worktree" and its landed-state mutant ran `git update-ref refs/remotes/origin/main HEAD`; the real repository's `origin/main` pointed at a `t@example.invalid` commit for 27 seconds until a fetch restored it. Review 003 F1: the first fix (refuse unless `--git-dir` and `--git-common-dir` are `.git`) accepts `/Users/…/pickman`, the main checkout.
 
-**How to apply:** the script takes no directory. It makes a bare repository of its own (a clone of the real one, its `main` set with `update-ref` inside that clone) and a working clone of that, in `mktemp -d`; it checks the parents are not a checkout, refuses an odd path, removes the directory by a validated path when it ends, and runs through `./zn run --time`. Mutants that move a ref move the scratch clone's.
+**How to apply:** the script takes no directory. It makes a bare repository of its own (a clone of the real one, its `main` set with `update-ref` inside that clone) and a working clone of that, in `mktemp -d`; it checks the parents are not a checkout, refuses an odd path, removes the directory by a validated path when it ends, and runs through `zn run --time`. Mutants that move a ref move the scratch clone's.
 
 c0273 design review 001 F6: `E1-rojo-jsonc.sh` began with `rm -rf h1 …; mkdir -p …` relative to wherever it was started and wrote builds to `/tmp`; it now `cd`s into `<checkout>/.cache/c0273-probe/e1` first. The mutation runner restores files from the text it read instead of running `git checkout` in the prototype worktree.
 

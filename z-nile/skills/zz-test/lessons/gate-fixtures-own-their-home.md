@@ -10,7 +10,7 @@ check: Does a fixture that runs `check.sh` set its own HOME (so `$HOME/.rokit/bi
 - the real rojo canonicalized a missing `default.project.json`;
 - `specs.luau` couldn't resolve `./tests/lib/fence`;
 - the content digest moved during the gate, so the whole-gate record was never written;
-- and, once HOME was set, rokit's lune shim couldn't start under `./zn check`.
+- and, once HOME was set, rokit's lune shim couldn't start under `zn check`.
 
 **How to apply:** give the fixture `HOME=<fixture>/home` with `.lune/.typedefs/<lune version>` made, and a `bin/lune` wrapper that runs the real `lune` with the real HOME. Put `sourcemap.json` (and every other gate output) in the fixture's `.gitignore`. Copy `z-nile/tests/run.luau` and `z-nile/tests/lib` after `engine.copy`. `c0120/gate-homes.spec` is the model.
 
@@ -18,4 +18,4 @@ A nested runner inherits the outer run's guard markers. With `PICKMAN_OPEN_GUARD
 
 c0248 prep (2026-11-12): `stylua --check` gave different results on the `.tracker` acceptance specs when run from the repository root and from `z-nile/`, because each reads the config of the folder it starts in. Format and check acceptance specs from the project home, as the gate does.
 
-**Note (c0306's prep, 2026-11-14):** a fixture that sets HOME for any other reason has the same trap. c0306's sets it to seed a fake Claude session folder for `./zn spend`. Every nested `./zn` then died with "No such file or directory (os error 2)", because rokit's shim finds `lune` through `~/.rokit`. Link the real `~/.rokit` into the fixture's HOME, and set HOME only on the calls that read it.
+**Note (c0306's prep, 2026-11-14):** a fixture that sets HOME for any other reason has the same trap. c0306's sets it to seed a fake Claude session folder for `zn spend`. Every nested `zn` then died with "No such file or directory (os error 2)", because rokit's shim finds `lune` through `~/.rokit`. Link the real `~/.rokit` into the fixture's HOME, and set HOME only on the calls that read it.

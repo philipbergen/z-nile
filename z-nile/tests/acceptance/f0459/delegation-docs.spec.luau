@@ -1,6 +1,6 @@
 --!strict
 -- f0459 AC7 (design-review-001 F8, F11): the documents say, in the Design's own sentences, what an interactive agy session
--- does when `./zn model` names another of agy's models (hand the activity to `./zn dispatch <step> <id> --cli agy`), where
+-- does when `zn model` names another of agy's models (hand the activity to `zn dispatch <step> <id> --cli agy`), where
 -- its model is read from, and what the guard refuses; the sentences they replace are gone; and the daemon's refusal after a
 -- `/model` names a way out that needs no variable. Each assertion is a whole sentence (or clause) that today's files lack.
 local fs = require("@lune/fs")
@@ -37,12 +37,12 @@ return t.spec("f0459 delegation docs", function(it)
 			)
 			has(
 				text,
-				"When an interactive agy session's line ends `run=dispatch`, the activity runs on another of agy's models: hand it to `./zn dispatch <step> <id> --cli agy` (the line the command printed on stderr, after doing what it names first, the commit of the worktree's draft and the claim to give back, when it names them), run it in the background, follow it with `./zn dispatch status <id>` and report how it ended; a step that stops at `questions.md`, or a dispatch refused for want of the agent's credential, goes to the person as it stands.",
+				"When an interactive agy session's line ends `run=dispatch`, the activity runs on another of agy's models: hand it to `zn dispatch <step> <id> --cli agy` (the line the command printed on stderr, after doing what it names first, the commit of the worktree's draft and the claim to give back, when it names them), run it in the background, follow it with `zn dispatch status <id>` and report how it ended; a step that stops at `questions.md`, or a dispatch refused for want of the agent's credential, goes to the person as it stands.",
 				"AGENTS.md"
 			)
 			has(
 				text,
-				"`./zn status <id> preparing`, `status <id> prepared`, `commit` and `finish` refuse an agy session whose transcript's model is not the one the activity they record needs, and print the dispatch line to run instead. That guard is a check of the environment, not a lock:",
+				"`zn status <id> preparing`, `status <id> prepared`, `commit` and `finish` refuse an agy session whose transcript's model is not the one the activity they record needs, and print the dispatch line to run instead. That guard is a check of the environment, not a lock:",
 				"AGENTS.md"
 			)
 			absent(text, "is told which one its session runs by", "AGENTS.md")
@@ -54,7 +54,7 @@ return t.spec("f0459 delegation docs", function(it)
 		local text = read("z-nile/skills/z-work/SKILL.md")
 		has(
 			text,
-			"(a CLI whose table holds several models, agy, has this session's model read from its transcript; when the line ends `run=dispatch` the activity runs on another of agy's models, so hand it to `./zn dispatch <step> <id> --cli agy`, the line the command printed (after doing what it names first, the commit of the worktree's draft and the claim to give back, when it names them), in the background, follow it with `./zn dispatch status <id>`, and report how it ended;",
+			"(a CLI whose table holds several models, agy, has this session's model read from its transcript; when the line ends `run=dispatch` the activity runs on another of agy's models, so hand it to `zn dispatch <step> <id> --cli agy`, the line the command printed (after doing what it names first, the commit of the worktree's draft and the claim to give back, when it names them), in the background, follow it with `zn dispatch status <id>`, and report how it ended;",
 			"z-work"
 		)
 		has(
@@ -81,7 +81,7 @@ return t.spec("f0459 delegation docs", function(it)
 			)
 			has(
 				text,
-				"an interactive agy session hands one on another of its models to `./zn dispatch <step> <id> --cli agy` (`./zn model` ends its line `session=<model> run=dispatch` and names on stderr the line and, for a z-design or z-raft step whose worktree remembers the item's claim, the draft to commit and the claim to give back first, and exits 1 when no such worktree holds the claim); a commit or `finish` on a layer branch passes on the layer issue's model or the raft's, and a commit that adds a `final-review-NNN.md` passes, with `--phase code-review`, on the model the dispatcher recorded for that review;",
+				"an interactive agy session hands one on another of its models to `zn dispatch <step> <id> --cli agy` (`zn model` ends its line `session=<model> run=dispatch` and names on stderr the line and, for a z-design or z-raft step whose worktree remembers the item's claim, the draft to commit and the claim to give back first, and exits 1 when no such worktree holds the claim); a commit or `finish` on a layer branch passes on the layer issue's model or the raft's, and a commit that adds a `final-review-NNN.md` passes, with `--phase code-review`, on the model the dispatcher recorded for that review;",
 				"zz-rules"
 			)
 			has(

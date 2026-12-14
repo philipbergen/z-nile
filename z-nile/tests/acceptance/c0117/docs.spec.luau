@@ -48,20 +48,20 @@ local function sectionBody(text: string, heading: string): string
 end
 
 local HEADLESS_POINTER =
-	"Read the `## Headless (under `./zn dispatch`)` section of `z-nile/skills/zz-rules/SKILL.md` and follow it before you do anything else in this step."
+	"Read the `## Headless (under `zn dispatch`)` section of `z-nile/skills/zz-rules/SKILL.md` and follow it before you do anything else in this step."
 
 return t.spec("c0117 docs", function(it)
 	-- c0457 override: zz-rules holds the one full Headless section; the four dispatch-step skills point to it
 	it("every model step's skill carries the same headless section, before its lessons", function()
 		local rules = skill("zz-rules")
-		local rh = section(rules, "## Headless (under `./zn dispatch`)")
+		local rh = section(rules, "## Headless (under `zn dispatch`)")
 		at(rh, "write the questions to `$ZN_DISPATCH_DIR/questions.md`", "zz-rules")
-		at(rh, "./zn dispatch retry <id>", "zz-rules")
+		at(rh, "zn dispatch retry <id>", "zz-rules")
 		at(rh, "Never `git push` to `main` and never merge a pull request", "zz-rules")
 		at(rh, "the dispatcher pushes that tracker state to `main` for you", "zz-rules")
 		at(rh, "with the agent's own GitHub credential", "zz-rules")
 		at(rh, "Do not pass `--time` or `--tokens`", "zz-rules")
-		at(rh, "`./zn dispatch zz-review <id> --mode <design|raft|final>`", "zz-rules") -- c0458: no code or stream mode
+		at(rh, "`zn dispatch zz-review <id> --mode <design|raft|final>`", "zz-rules") -- c0458: no code or stream mode
 		at(rh, "give that one command a two-hour timeout", "zz-rules")
 		t.expect(
 			(string.find(rules, "## Headless", 1, true) :: number)
@@ -70,33 +70,33 @@ return t.spec("c0117 docs", function(it)
 		-- c0436 override: the skills read are z-idea and z-code (renamed from z-ticket and z-run)
 		for _, name in { "z-idea", "z-design", "z-raft", "z-code" } do
 			local text = skill(name)
-			local body = sectionBody(text, "## Headless (under `./zn dispatch`)")
+			local body = sectionBody(text, "## Headless (under `zn dispatch`)")
 			local trimmed = (string.gsub(body, "^%s+", ""):gsub("%s+$", ""))
 			t.expect(trimmed).toBe(HEADLESS_POINTER)
 			t.expect(
-				(string.find(text, "## Headless (under `./zn dispatch`)", 1, true) :: number)
+				(string.find(text, "## Headless (under `zn dispatch`)", 1, true) :: number)
 					< string.find(text, "\n## Lessons\n", 1, true) :: number
 			).toBe(true)
 		end
 	end)
 
-	it("who reviews is the model ./zn model names, wherever a skill says so", function()
+	it("who reviews is the model zn model names, wherever a skill says so", function()
 		-- c0436 override: the skills read are z-idea and z-code (renamed from z-ticket and z-run)
 		-- z-code's reviews are its protocol's, zz-execute's, since c0115
-		at(skill("z-design"), "./zn model design-review --for <id>", "z-design")
-		at(skill("z-raft"), "./zn model raft-review --for <R-id>", "z-raft")
-		at(skill("zz-execute"), "./zn model final-review --for <R-id>", "zz-execute") -- c0458: the one review
+		at(skill("z-design"), "zn model design-review --for <id>", "z-design")
+		at(skill("z-raft"), "zn model raft-review --for <R-id>", "z-raft")
+		at(skill("zz-execute"), "zn model final-review --for <R-id>", "zz-execute") -- c0458: the one review
 		at(skill("zz-review"), "design-review", "zz-review")
 		at(skill("zz-review"), "final-review", "zz-review")
-		at(skill("z-design"), "`./zn dispatch zz-review <id> --mode design`", "z-design")
-		at(skill("z-raft"), "`./zn dispatch zz-review <R-id> --mode raft`", "z-raft")
+		at(skill("z-design"), "`zn dispatch zz-review <id> --mode design`", "z-design")
+		at(skill("z-raft"), "`zn dispatch zz-review <R-id> --mode raft`", "z-raft")
 		-- c0436 override: the skills read are z-idea and z-code (renamed from z-ticket and z-run)
 		-- the run's protocol is zz-execute's since c0115 (z-code hands off to it)
-		at(skill("zz-execute"), "`./zn dispatch zz-review <R-id> --mode final`", "zz-execute")
+		at(skill("zz-execute"), "`zn dispatch zz-review <R-id> --mode final`", "zz-execute")
 		at(skill("zz-execute"), "--model <reviewer model>", "zz-execute")
 		-- c0458: the modes are design, raft and final; Stream mode is gone, and Final mode applies the Code mode checks
 		local zr = skill("zz-review")
-		at(zr, "`./zn dispatch zz-review <id> --mode design|raft|final`", "zz-review Who reviews")
+		at(zr, "`zn dispatch zz-review <id> --mode design|raft|final`", "zz-review Who reviews")
 		absent(zr, "stream reviews stay on Sonnet subagents", "zz-review Who reviews")
 		absent(zr, "## Stream mode", "zz-review")
 		at(
@@ -114,7 +114,7 @@ return t.spec("c0117 docs", function(it)
 		-- design review 009 F1, F2: the dispatcher places every dispatched review; a failed one's line is committed alone
 		at(
 			zr,
-			"Under `./zn dispatch`, in every mode, write your review to `$ZN_DISPATCH_DIR/review.md` (your own state folder) and nothing else",
+			"Under `zn dispatch`, in every mode, write your review to `$ZN_DISPATCH_DIR/review.md` (your own state folder) and nothing else",
 			"zz-review Output file"
 		)
 		at(ze, "Layers replace stream branches. There is no `ws-<issue>` branch", "zz-execute Phase 2B")
@@ -129,7 +129,7 @@ return t.spec("c0117 docs", function(it)
 		at(zr, "The names above and in Visible record are the interactive path's", "zz-review Output file")
 		at(
 			zr,
-			"Write `final-review-NNN.md` in full (under `./zn dispatch`, `$ZN_DISPATCH_DIR/review.md`, as Output file says)",
+			"Write `final-review-NNN.md` in full (under `zn dispatch`, `$ZN_DISPATCH_DIR/review.md`, as Output file says)",
 			"zz-review Visible record"
 		)
 		local step3 = string.match(
@@ -141,8 +141,8 @@ return t.spec("c0117 docs", function(it)
 			'A dispatched review that fails with "the reviewer wrote no review" still prints its `record:` line',
 			"zz-execute Phase 4 step 3"
 		)
-		at(ze, "After a fix on a lower layer, `./zn finish`", "zz-execute Phase 2B")
-		at(ze, "`./zn done` already landed the stack", "zz-execute Phase 6")
+		at(ze, "After a fix on a lower layer, `zn finish`", "zz-execute Phase 2B")
+		at(ze, "`zn done` already landed the stack", "zz-execute Phase 6")
 		for _, name in fs.readDir(`{TOP}/z-nile/skills`) do
 			if
 				fs.isDir(`{TOP}/z-nile/skills/{name}`) and fs.isFile(`{TOP}/z-nile/skills/{name}/SKILL.md`)
@@ -163,7 +163,7 @@ return t.spec("c0117 docs", function(it)
 	it("z-code ends at Ready to merge under the dispatcher", function()
 		at(
 			section(skill("zz-execute"), "## Phase 6: Merge and clean up"),
-			"Under `./zn dispatch` (headless) the run ends at Phase 5's `Ready to merge` comment",
+			"Under `zn dispatch` (headless) the run ends at Phase 5's `Ready to merge` comment",
 			-- c0436 override: the skills read are z-idea and z-code (renamed from z-ticket and z-run)
 			"z-code Phase 6"
 		)
@@ -175,7 +175,7 @@ return t.spec("c0117 docs", function(it)
 		for _, phrase in
 			{
 				"- **Steps.**",
-				"`z-ready` (`./zn ready`), `z-stop` (`./zn stop`), `raft-plan --apply`, `recombine`, `fold`, `release`, `spend`",
+				"`z-ready` (`zn ready`), `z-stop` (`zn stop`), `raft-plan --apply`, `recombine`, `fold`, `release`, `spend`",
 				"- **`.models.toml`.**",
 				"the supported CLIs are `claude`, `grok` and `agent` (Cursor)",
 				"`claude-cli`, `grok-cli` and `cursor-cli`",
@@ -203,7 +203,7 @@ return t.spec("c0117 docs", function(it)
 				'- **The tripwire** (the user\'s "Keep same user, accept detection").',
 				"before every step and after every step",
 				"and never prevents one",
-				"`./zn dispatch retry <id>`",
+				"`zn dispatch retry <id>`",
 				"--match-head-commit <head>`",
 				"never forced",
 				"stops as `cap-unknown`",
@@ -220,7 +220,7 @@ return t.spec("c0117 docs", function(it)
 				"- **Spend.**",
 				"- **The chain.**",
 				"always a human's",
-				"`./zn lessons --uncovered <id>`",
+				"`zn lessons --uncovered <id>`",
 				"- **Run state.**",
 				"- **The wrapper.**",
 				"- **Inside a check.**",
@@ -228,8 +228,8 @@ return t.spec("c0117 docs", function(it)
 		do
 			at(d, phrase, "zz-rules Dispatch")
 		end
-		at(rules, "   - `./zn dispatch` (Dispatch, below)", "zz-rules main-checkout list")
-		at(rules, "- `./zn dispatch <id>`, `./zn dispatch new", "zz-rules Other commands")
+		at(rules, "   - `zn dispatch` (Dispatch, below)", "zz-rules main-checkout list")
+		at(rules, "- `zn dispatch <id>`, `zn dispatch new", "zz-rules Other commands")
 		at(rules, "and a tenth, model, once any row of the file records the model", "zz-rules Spend")
 		at(rules, "| the dispatcher's own spend rows | `zn-dispatch` |", "zz-rules worktree table")
 	end)
@@ -253,7 +253,7 @@ return t.spec("c0117 docs", function(it)
 		local agents = read("AGENTS.md")
 		-- c0476 override: .cache/* directory inventory removed from AGENTS.md
 		at(agents, "ignored state under `.cache/`", "AGENTS.md")
-		at(agents, "`./zn dispatch <id>`", "AGENTS.md")
+		at(agents, "`zn dispatch <id>`", "AGENTS.md")
 		local usage = process.exec(`{TOP}/zn`, {}, { cwd = TOP }).stdout
 		for _, line in
 			{

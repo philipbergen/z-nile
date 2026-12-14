@@ -154,16 +154,16 @@ return t.spec("c0136 the skills send a lesson to the step that erred", function(
 			t.expect((string.find(text, "## Stream mode", 1, true))).toBe(nil)
 			local focused = section(text, "Focused mode")
 			at(focused, "focused-review-NNN.md")
-			at(focused, "`./zn done` and `metrics` ignore")
+			at(focused, "`zn done` and `metrics` ignore")
 			at(section(text, "Design mode"), "Check each lesson's `when:` against its origin")
 			at(focused, "`- note ")
-			at(text, "`./zn lessons --check-review <the file you wrote>`") -- the reviewer checks its own lines before it ends
+			at(text, "`zn lessons --check-review <the file you wrote>`") -- the reviewer checks its own lines before it ends
 			at(text, "Every finding of a design review is a mistake made in design") -- the c0140 outcome, for a design reviewer
 			at(text, "a mistake an earlier round missed names the step that made it") -- not zz-review
 			at(text, "when the mistake sits in something design wrote") -- ... and for a code reviewer: Upstream names z-design
 			at(text, "A round with no step lines at all is not finished")
 			at(focused, "(focused mode, design)")
-			at(focused, "`./zn lessons --check-review`") -- the lead checks the reviewer's text before it writes the file
+			at(focused, "`zn lessons --check-review`") -- the lead checks the reviewer's text before it writes the file
 			at(focused, "the raft's during a raft's execution") -- where the file goes
 			at(
 				section(text, "Design mode"),
@@ -184,18 +184,18 @@ return t.spec("c0136 the skills send a lesson to the step that erred", function(
 			at(design, "`when: design` or `both`")
 			at(design, "goes back to its reviewer")
 			at(design, "for the reviewer's own mistake") -- the exemption is for lessons filed under zz-review
-			at(design, "`./zn lessons --check-review")
+			at(design, "`zn lessons --check-review")
 			at(read("z-nile/skills/z-raft/SKILL.md"), "lessons --unattributed <R-id>")
-			at(read("z-nile/skills/z-raft/SKILL.md"), "`./zn lessons --check-review`")
+			at(read("z-nile/skills/z-raft/SKILL.md"), "`zn lessons --check-review`")
 			local execute = read("z-nile/skills/zz-execute/SKILL.md")
 			local p4 = section(execute, "Phase 4")
 			at(p4, "lessons --unattributed R0010")
 			at(p4, "names `Upstream: z-design`") -- a finding about something design wrote
 			at(p4, "goes back to its reviewer")
-			at(p4, "`./zn lessons --check-review")
+			at(p4, "`zn lessons --check-review")
 			before(p4, "lessons --check", "lessons --unattributed R0010")
 			local p5 = section(execute, "Phase 5")
-			t.expect(at(p5, "lessons --unattributed R0010") < at(p5, "./zn done")).toBe(true)
+			t.expect(at(p5, "lessons --unattributed R0010") < at(p5, "zn done")).toBe(true)
 			before(p5, "must pass", "lessons --unattributed R0010")
 			local p2b = section(execute, "Phase 2B")
 			at(p2b, "`- note ws-<issue> (erred <skill>): <lesson ids>`") -- a report's candidate names its step too
@@ -214,7 +214,7 @@ return t.spec("c0136 the skills send a lesson to the step that erred", function(
 			at(items, "`stream-review-<issue>-NNN`")
 			at(items, "`focused-review-NNN`")
 			at(items, "`erred none`")
-			at(items, "`./zn lessons --unattributed")
+			at(items, "`zn lessons --unattributed")
 			at(items, "refuses one that is not")
 			at(items, "`z-idea`, `z-design`, `z-raft`") -- the design steps (c0436: z-idea was z-ticket)
 			at(items, "`when: design` or `both`")
@@ -225,7 +225,7 @@ return t.spec("c0136 the skills send a lesson to the step that erred", function(
 			-- c0476 override: duplicated harvest prose removed from AGENTS.md
 			at(read("AGENTS.md"), "z-nile/skills/zz-rules/SKILL.md")
 			at(items, "step lines invalid") -- the waiver note for a review that cannot be edited
-			at(items, "`./zn lessons --check-review <path>`")
+			at(items, "`zn lessons --check-review <path>`")
 			at(items, "the raft's during a raft's execution") -- the one owner of where a focused review goes
 			at(items, "for the reviewer's own mistake")
 			at(items, "- note <stem> F<n> <text>") -- a note about a finding

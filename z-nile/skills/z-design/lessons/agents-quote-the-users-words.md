@@ -10,4 +10,4 @@ Decided, Scope decision and Ruled lines carry scope and authority. If an agent's
 
 **How to apply:** take the words from the argument that carries the user's message (`--said`) and name the option beside them; refuse every headless marker and a resolve from the session that filed the block; say in the skills when an agent may run the command.
 
-**Note (d0415 design review 001 F2):** a criterion that names a different report from the captured sentence (`dispatch status` for "a later `./zn` spend report") is a smaller outcome with no ruling. Put the captured words in the criterion and make the command they name show the result.
+**Note (d0415 design review 001 F2):** a criterion that names a different report from the captured sentence (`dispatch status` for "a later `zn` spend report") is a smaller outcome with no ruling. Put the captured words in the criterion and make the command they name show the result.

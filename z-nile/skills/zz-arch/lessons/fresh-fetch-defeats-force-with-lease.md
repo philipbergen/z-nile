@@ -6,7 +6,7 @@ check: For every `push --force-with-lease` the change keeps, which code refreshe
 ---
 `git push --force-with-lease=<branch>` with no explicit sha leases against `refs/remotes/origin/<branch>`. Any fetch of that branch moves the ref to origin's current tip, so the lease then permits overwriting exactly the commits it was meant to protect.
 
-**Why:** c0254 design review 001 F5. The design fetched `origin/<branch>` before every per-commit push. A lost lead's `./zn finish` and `restack` force-push with a lease read from that ref, so they overwrote the taker's layer. A probe with two clones of one bare origin showed the taker's commit gone from origin afterwards.
+**Why:** c0254 design review 001 F5. The design fetched `origin/<branch>` before every per-commit push. A lost lead's `zn finish` and `restack` force-push with a lease read from that ref, so they overwrote the taker's layer. A probe with two clones of one bare origin showed the taker's commit gone from origin afterwards.
 
 **How to apply:** lease against an explicit sha (`--force-with-lease=<ref>:<sha>`) recorded when this checkout last pushed or deliberately synced, or fetch into a private ref the lease never reads. Pin it with a two-clone case in which the other clone's commit survives the force-push.
 

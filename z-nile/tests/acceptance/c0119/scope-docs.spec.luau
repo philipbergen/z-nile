@@ -42,7 +42,7 @@ return t.spec("c0119 scope rules in the skills", function(it)
 	it("make-issue says the idea's outcomes are the scope prep may not narrow", function()
 		-- c0436 override: z-idea is the renamed z-ticket
 		local doc = read(`{TOP}/z-nile/skills/z-idea/SKILL.md`)
-		at(doc, "./zn idea <id> --text")
+		at(doc, "zn idea <id> --text")
 		at(doc, "never narrows, defers or drops an outcome without the user")
 		-- the capture lookup relies on make-issue's commit subject
 		at(doc, 'git commit -m "tracker: new <id> <title>"')
@@ -54,7 +54,7 @@ return t.spec("c0119 scope rules in the skills", function(it)
 		-- c0116 override: z-design makes no raft, so its step 1 claims the issue
 		t.expect(at(doc, "**Scope is what was captured.**") < at(doc, "\n## 1. Claim the issue")).toBe(true)
 		at(p, "its title, its Problem and the ideas under its Solution as they stood at capture")
-		at(p, "`./zn capture <id>` prints that version")
+		at(p, "`zn capture <id>` prints that version")
 		at(
 			p,
 			"whose subject is `tracker: new` followed by a list of ids that includes the item's id at the time"
@@ -96,7 +96,7 @@ return t.spec("c0119 scope rules in the skills", function(it)
 		local check = at(s5, "Then **check the scope**")
 		t.expect(check > five and check < at(s5, "set `design: ready`")).toBe(true)
 		local line = string.sub(s5, check, (string.find(s5, "\n", check, true) :: number) - 1)
-		at(line, "compare the issue's document with `./zn capture <id>`") -- c0116 override: one issue
+		at(line, "compare the issue's document with `zn capture <id>`") -- c0116 override: one issue
 		at(line, "every captured outcome has a Design and an acceptance criterion")
 		at(line, "goes to the user before `design: ready`")
 	end)
@@ -109,7 +109,7 @@ return t.spec("c0119 scope rules in the skills", function(it)
 		at(doc, "stop and ask the user. Their answer lands as a `Scope decision` line")
 		at(doc, "merged with the subject `tracker: scope <id> <what>`")
 		at(doc, "If they restore the captured scope instead, the raft goes back to prep.")
-		at(doc, "`./zn capture <id>`")
+		at(doc, "`zn capture <id>`")
 		at(
 			doc,
 			"a capture whose header carries any marker (`(no capture commit: …)`, `(ambiguous: …)` or `(history before … not followed: …)`) counts as not matching"
@@ -128,7 +128,7 @@ return t.spec("c0119 scope rules in the skills", function(it)
 		local ten, eleven = at(design, "\n10. **Lessons**"), at(design, "\n11. **Scope fidelity**")
 		t.expect(eleven > ten).toBe(true)
 		local item = string.sub(design, eleven)
-		at(item, "print its capture (`./zn capture <id>`)")
+		at(item, "print its capture (`zn capture <id>`)")
 		at(item, "with no `Scope decision` or `Decided with the user` line")
 		at(item, "`Scope decision (user, YYYY-MM-DD)`")
 		at(item, "every captured outcome has a Design and an acceptance criterion")
@@ -160,7 +160,7 @@ return t.spec("c0119 scope rules in the skills", function(it)
 		local doc = read(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
 		local row = string.match(doc, "\n| capture | [^\n]*") :: string
 		t.expect(row ~= nil).toBe(true)
-		at(row, "`./zn capture <id>`")
+		at(row, "`zn capture <id>`")
 		at(row, "read-only")
 		at(row, "no id change (a compaction or a `renumber`) is followed")
 		at(row, "`(no capture commit: first add)` when no commit is a capture")
