@@ -8,8 +8,11 @@ z-nile/engine/agentenv.luau
 z-nile/engine/audit.luau
 z-nile/engine/board.html
 z-nile/engine/board.luau
+z-nile/engine/cmd/board.luau
+z-nile/engine/cmd/sync.luau
 z-nile/engine/compact.luau
 z-nile/engine/depgraph.luau
+z-nile/engine/heartbeatedge.luau
 z-nile/engine/ids.luau
 z-nile/engine/livecall.luau
 z-nile/engine/liveview.luau
