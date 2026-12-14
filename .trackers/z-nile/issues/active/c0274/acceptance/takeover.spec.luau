@@ -22,7 +22,7 @@ local STALE = heartbeat.STALE
 local LATE = T0 + 3 * STALE -- when everything claimed at about T0 is stale, whatever the seconds the fixture took
 local AT = LATE + 9 * STALE
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 local RESTAMP = "preparing-sunny-heron-lynx"
 
 local function has(text: string, needle: string): boolean
@@ -129,7 +129,7 @@ if [ "$1" = push ]; then
     *:refs/heads/main*)
       if [ -f "$FAKE_DIR/race" ]; then
         rm -f "$FAKE_DIR/race"
-        o="$FAKE_OTHER"; f="$o/pickman/.tracker/issues/c0080/c0080.md"
+        o="$FAKE_OTHER"; f="$o/.trackers/pickman/issues/c0080/c0080.md"
         "$REAL_GIT" -C "$o" pull -q origin main
         sed -i.bak "s/^status: .*/status: preparing-sunny-heron-lynx/" "$f"; rm -f "$f.bak"
         "$REAL_GIT" -C "$o" add -A; "$REAL_GIT" -C "$o" -c user.name=race -c user.email=race@example.invalid commit -q -m restamp
@@ -145,7 +145,7 @@ return t.spec("c0274 take over a lost claim", function(it)
 		function()
 			h = fakecli.new("c0274-takeover", {
 				[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-				["pickman/.tracker/architecture.md"] = "# architecture\n",
+				[".trackers/pickman/architecture.md"] = "# architecture\n",
 				[`{P}/c0010/c0010.md`] = issue("c0010", "new-a-b-c"),
 				[`{P}/c0020/c0020.md`] = issue("c0020", "new-a-b-c"),
 				[`{P}/c0030/c0030.md`] = issue("c0030", "new-a-b-c"),
@@ -153,15 +153,15 @@ return t.spec("c0274 take over a lost claim", function(it)
 				[`{P}/c0080/c0080.md`] = issue("c0080", "new-a-b-c"),
 				[`{P}/c0040/c0040.md`] = issue("c0040", "prepared-quiet-copper-falcon", "R0010", "ready"),
 				[`{P}/c0040/check.sh`] = CHECK,
-				["pickman/.tracker/rafts/R0010/R0010.md"] = `---\nid: R0010\ntype: chore\ntitle: Lost\nslug: lost\nsingle: false\nissues: [c0040]\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0010\n`,
-				["pickman/.tracker/rafts/R0010/check.sh"] = CHECK,
+				[".trackers/pickman/rafts/R0010/R0010.md"] = `---\nid: R0010\ntype: chore\ntitle: Lost\nslug: lost\nsingle: false\nissues: [c0040]\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0010\n`,
+				[".trackers/pickman/rafts/R0010/check.sh"] = CHECK,
 				[`{P}/c0050/c0050.md`] = issue("c0050", "preparing-lucky-violet-heron"), -- claimed before beats existed
 				-- a raft whose member holds a claim of its own under another stamp
-				["pickman/.tracker/rafts/R0120/R0120.md"] = "---\nid: R0120\ntype: chore\ntitle: C\nslug: c\nsingle: false\nissues: [c0121]\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-aaa-bbb-ccc\n---\n\n# R0120\n",
+				[".trackers/pickman/rafts/R0120/R0120.md"] = "---\nid: R0120\ntype: chore\ntitle: C\nslug: c\nsingle: false\nissues: [c0121]\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-aaa-bbb-ccc\n---\n\n# R0120\n",
 				[`{P}/c0121/c0121.md`] = issue("c0121", "preparing-ddd-eee-fff", "R0120"),
 				-- a recombine's two rafts share one stamp
-				["pickman/.tracker/rafts/R0100/R0100.md"] = "---\nid: R0100\ntype: chore\ntitle: A\nslug: a\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-shared-stamp-pair\n---\n\n# R0100\n",
-				["pickman/.tracker/rafts/R0110/R0110.md"] = "---\nid: R0110\ntype: chore\ntitle: B\nslug: b\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-shared-stamp-pair\n---\n\n# R0110\n",
+				[".trackers/pickman/rafts/R0100/R0100.md"] = "---\nid: R0100\ntype: chore\ntitle: A\nslug: a\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-shared-stamp-pair\n---\n\n# R0100\n",
+				[".trackers/pickman/rafts/R0110/R0110.md"] = "---\nid: R0110\ntype: chore\ntitle: B\nslug: b\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-shared-stamp-pair\n---\n\n# R0110\n",
 			})
 			fs.writeFile(`{h.bin}/gh`, GH)
 			process.exec("chmod", { "+x", `{h.bin}/gh` })
@@ -204,8 +204,8 @@ return t.spec("c0274 take over a lost claim", function(it)
 			end
 			-- the old owners' branches: one beat each (the claim paths of a later layer make them too)
 			pushBeat(stampOf(`{P}/c0010/c0010.md`), T0 + 600)
-			pushBeat(stampOf(`pickman/.tracker/rafts/{raftId}/{raftId}.md`), T0 + 600)
-			pushBeat(stampOf("pickman/.tracker/rafts/active/R0010/R0010.md"), T0 + 600)
+			pushBeat(stampOf(`.trackers/pickman/rafts/{raftId}/{raftId}.md`), T0 + 600)
+			pushBeat(stampOf(".trackers/pickman/rafts/active/R0010/R0010.md"), T0 + 600)
 			pushBeat("preparing-aaa-bbb-ccc", T0 + 10)
 			pushBeat("preparing-ddd-eee-fff", T0 + 10)
 		end
@@ -308,7 +308,7 @@ return t.spec("c0274 take over a lost claim", function(it)
 	)
 
 	it("a lost rafting claim is taken over the same way, its member following", function()
-		local doc = `pickman/.tracker/rafts/{raftId}/{raftId}.md`
+		local doc = `.trackers/pickman/rafts/{raftId}/{raftId}.md`
 		local before = stampOf(doc)
 		t.expect(stampOf(`{P}/c0030/c0030.md`)).toBe(before)
 		must(zn(wt2, { "status", raftId, "preparing" }, AT), "takeover of a rafting claim")
@@ -363,17 +363,17 @@ return t.spec("c0274 take over a lost claim", function(it)
 			t.expect(memory(wt, "c0010")).toBe(old) -- the refusals never drop the memory
 			-- the old rafting claimant (wt made it with `new raft`) is refused its carried move too. The stamp check runs
 			-- before the member design check, so c0030 left at design: draft does not change the answer
-			local rdoc = `{wt5}/pickman/.tracker/rafts/{raftId}/{raftId}.md`
+			local rdoc = `{wt5}/.trackers/pickman/rafts/{raftId}/{raftId}.md`
 			ready(rdoc)
 			local oldRaft = zn(wt5, { "status", raftId, "prepared" }, AT)
 			t.expect(oldRaft.ok).toBe(false)
 			t.expect(has(oldRaft.stderr, `{raftId}'s claim was taken over`)).toBe(true)
 			-- the old owner's late give-back is refused too (it would end the taker's live claim): an issue's and a raft's
-			local rafted = stampOf(`pickman/.tracker/rafts/{raftId}/{raftId}.md`)
+			local rafted = stampOf(`.trackers/pickman/rafts/{raftId}/{raftId}.md`)
 			local giveRaft = zn(wt5, { "status", raftId, "new" }, AT)
 			t.expect(giveRaft.ok).toBe(false)
 			t.expect(has(giveRaft.stderr, `{raftId}'s claim was taken over`)).toBe(true)
-			t.expect(stampOf(`pickman/.tracker/rafts/{raftId}/{raftId}.md`)).toBe(rafted)
+			t.expect(stampOf(`.trackers/pickman/rafts/{raftId}/{raftId}.md`)).toBe(rafted)
 			-- a member of the rafting claim is the raft's, so its late moves are refused by the raft's memory: the old rafting
 			-- owner can neither give a member back nor carry it to prepared
 			local memberGive = zn(wt5, { "status", "c0030", "new" }, AT)
@@ -399,7 +399,7 @@ return t.spec("c0274 take over a lost claim", function(it)
 				t.expect(rel.ok).toBe(false)
 				t.expect(has(rel.stderr, `{raftId}'s claim was taken over`)).toBe(true)
 			end
-			t.expect(stampOf(`pickman/.tracker/rafts/{raftId}/{raftId}.md`)).toBe(rafted)
+			t.expect(stampOf(`.trackers/pickman/rafts/{raftId}/{raftId}.md`)).toBe(rafted)
 			-- and after every refused give-back the taker's branches are untouched
 			t.expect(tipOf(taken)).toBe(tipTaken)
 			t.expect(tipOf(rafted) ~= "").toBe(true)
@@ -454,7 +454,7 @@ return t.spec("c0274 take over a lost claim", function(it)
 	it(
 		"a readied raft: stop records the verdict it read, a stop and ready never re-adopts a worktree in place, and the old lead's done is refused",
 		function()
-			local doc = "pickman/.tracker/rafts/active/R0010/R0010.md"
+			local doc = ".trackers/pickman/rafts/active/R0010/R0010.md"
 			local first = stampOf(doc)
 			-- the old lead (wt4, a worktree that has taken nothing over and runs only these commands) adopts the raft, as z-run
 			-- does after ready
@@ -468,7 +468,7 @@ return t.spec("c0274 take over a lost claim", function(it)
 			fs.removeFile(`{h.fakes}/ghfail`)
 			local kept = fixture.git(
 				h.f.origin,
-				{ "log", "-1", "--format=%s", "main", "--", "pickman/.tracker/rafts/R0010/R0010.md" }
+				{ "log", "-1", "--format=%s", "main", "--", ".trackers/pickman/rafts/R0010/R0010.md" }
 			)
 			t.expect(string.sub(kept, 1, #"tracker: stop R0010")).toBe("tracker: stop R0010")
 			t.expect(string.sub(kept, -#`(claim {first})`)).toBe(`(claim {first})`)
@@ -495,7 +495,7 @@ return t.spec("c0274 take over a lost claim", function(it)
 				.toBe(true) -- a later layer may word it
 			local subject = fixture.git(
 				h.f.origin,
-				{ "log", "-1", "--format=%s", "main", "--", "pickman/.tracker/rafts/R0010/R0010.md" }
+				{ "log", "-1", "--format=%s", "main", "--", ".trackers/pickman/rafts/R0010/R0010.md" }
 			)
 			t.expect(string.sub(subject, 1, #"tracker: stop R0010")).toBe("tracker: stop R0010")
 			t.expect(has(subject, `(claim {second}, lost `)).toBe(true)
@@ -521,7 +521,8 @@ return t.spec("c0274 take over a lost claim", function(it)
 	it(
 		"a lost recombine is taken over whole: both rafts carry the new stamp, one branch, the taker owns both",
 		function()
-			local docs = { "pickman/.tracker/rafts/R0100/R0100.md", "pickman/.tracker/rafts/R0110/R0110.md" }
+			local docs =
+				{ ".trackers/pickman/rafts/R0100/R0100.md", ".trackers/pickman/rafts/R0110/R0110.md" }
 			local shared = stampOf(docs[1])
 			t.expect(stampOf(docs[2])).toBe(shared)
 			pushBeat(shared, T0 + 10)

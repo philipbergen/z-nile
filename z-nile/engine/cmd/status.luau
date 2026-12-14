@@ -92,8 +92,40 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 	local carried = false
 	local told: { [string]: any } = { unit = id } -- f0424: what the design-started / design-filed event carries
 	originLib.refuseStale()
+	-- c0274: a claim someone holds is taken over only when it is lost. The verdicts are judged here, once, before the
+	-- publish (they need the network), and only when the item is a stamped claim already; the publish re-checks the
+	-- stamp origin holds at that moment, because the push is the lock.
+	local judged: { [string]: heartbeat.Verdict } = {}
+	local judgedWhy: string? = nil
+	local takeover: { old: string }? = nil -- set by the publish when it takes a lost claim over
+	local claimValue = ""
+	local carrierRafts: { string } = {}
+	if to == "preparing" then
+		-- a failure to read anything leaves no verdict, and a claim that needs one is then refused with the reason
+		local ok, err = pcall(function()
+			local listed = hb.beatPaths() -- nil where origin/main's project roots cannot be read (a tree from before c0114)
+			local lp = if listed then frontLib.docPath(listed, id) else nil
+			local lf = if lp then frontLib.frontOf(sh.git({ "show", `origin/main:{lp}` })) else nil
+			if listed and lf and string.match(lf.status or "", "^preparing%-") then
+				local j = hb.judgeAll(listed)
+				for _, v in j.verdicts do
+					judged[v.id] = v
+				end
+				judgedWhy = if j.beatsError
+					then `heartbeats unreadable: {j.beatsError}`
+					elseif j.problems[1] then j.problems[1]
+					elseif j.prsError then `pull requests unreadable: {j.prsError}`
+					else nil
+			end
+		end)
+		if not ok then
+			judgedWhy = tostring(err)
+		end
+		originLib.refuseStale()
+	end
 	local r = boardrefresh.published(publish.commit(".", function(paths, read)
 		moved = {}
+		takeover = nil
 		local path = frontLib.docPath(paths, id)
 		local text = path and read(path)
 		if not path or not text then
@@ -108,6 +140,38 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 		}
 		local from = statusLib.effective(front, frontLib.stateOfPath(path))
 		carried = statusLib.carriedByPr(from, to)
+		-- c0274 ("refuse"): the old claimant's carried move is refused once the claim's stamp has changed. It comes
+		-- before every other check (a raft move whose member is still design: draft is refused as taken over first)
+		-- the stamp this checkout remembers for `id`: its own, else (a member of a rafting claim) the memory of the raft on
+		-- origin that carries the same stamp, because the claim is the stamp
+		local function memoryOf(): string
+			local own = stamps.stampMemory(id)
+			if own ~= "" or store.isRaftId(id) or not string.match(front.status or "", "^preparing%-") then
+				return own
+			end
+			for _, rid in originLib.idsOf(paths, "raft") do
+				local rp = frontLib.docPath(paths, rid)
+				local rt = rp and read(rp)
+				if rt and frontLib.frontOf(rt).status == front.status and stamps.stampMemory(rid) ~= "" then
+					return stamps.stampMemory(rid)
+				end
+			end
+			return ""
+		end
+		if carried then
+			local at = if from == "preparing" and statusLib.phrase(front.status) then front.status else nil
+			local held = heartbeat.holds(memoryOf(), at)
+			if held == "taken" or held == "ended" then
+				return `{heartbeat.lostText(id, at)}: this checkout's work is no longer the claim's; stop here (./zn lost lists lost work to pick up)`
+			end
+		end
+		-- the old owner's late give-back is refused too: it would end the taker's live claim. Only a checkout with proof
+		-- that it lost the claim (a remembered different stamp) is refused; one that remembers nothing gives back as today
+		if not carried and to ~= "preparing" and string.match(front.status or "", "^preparing%-") then
+			if heartbeat.holds(memoryOf(), front.status) == "taken" then
+				return `{heartbeat.lostText(id, front.status)}: this checkout's claim is gone; do not give it back (./zn lost lists lost work to pick up)`
+			end
+		end
 		-- a carried move lands with the prep PR, so it follows the member list that PR will carry
 		local list = front.issues
 		if carried and store.isRaftId(id) then
@@ -120,7 +184,9 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 			end
 		end
 		local value = if to == "preparing" then boardrefresh.freshStamp(to) else stamps.stamp(to)
+		claimValue = value
 		local changes: { publish.Change } = {}
+		local following = false
 		local rafted = false -- c0116: a member that was prepared on origin (z-raft grouped it)
 		local originHashes: { [string]: string? } = {} -- c0116 (review 002 F1, 003 F1): each member's record on origin
 		local groupedHere: { string } = {} -- c0116 (review 003 F5): prepared members this rafting grouped
@@ -161,6 +227,43 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 					nil,
 					sendback.lastApprovalWhen(read(`{tDir}/approval.md`))
 				)
+			end
+			following = false
+			if cur == "preparing" and to == "preparing" and string.match(tf.status or "", "^preparing%-") then
+				if t == id and not store.isRaftId(id) then
+					-- an issue whose stamp a raft on origin also holds is taken over through that raft
+					for _, rid in originLib.idsOf(paths, "raft") do
+						local rp = frontLib.docPath(paths, rid)
+						local rt = rp and read(rp)
+						if rt and frontLib.frontOf(rt).status == tf.status then
+							return `{t} is preparing on origin/main: cannot move to preparing; {t} holds {rid}'s claim: take it over with ./zn status {rid} preparing`
+						end
+					end
+				end
+				if t == id then
+					local v = judged[t]
+					if v and v.stamp ~= tf.status then
+						return `{t} is preparing on origin/main: cannot move to preparing; {heartbeat.lostText(
+							t,
+							tf.status
+						)} since it was judged: read it again with ./zn lost`
+					elseif v and heartbeat.canTakeOver(v.kind, v.stamp, tf.status or "") then
+						takeover = { old = tf.status :: string }
+						following = true
+					else
+						local why = heartbeat.takeoverRefusal(
+							t,
+							if v then v.kind else "unknown",
+							if v then v.silent else 0,
+							judgedWhy
+						)
+						return `{t} is preparing on origin/main: cannot move to preparing; {why}`
+					end
+				elseif takeover and tf.status == takeover.old then
+					following = true -- a member of the lost rafting claim follows it
+				elseif takeover then
+					return `{t} is preparing on origin/main under a claim of its own ({tf.status}): take it over (./zn status {t} preparing, when ./zn lost lists it) or let its owner give it back, then ./zn status {id} preparing`
+				end
 			end
 			if t ~= id and carried and store.isRaftId(id) then
 				originHashes[t] = raftplan.recordHash(t, originLib.treeFolderFiles(paths, read, tDir))
@@ -270,7 +373,8 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 			end
 			if
 				not (
-					statusLib.canMove(cur, to)
+					following
+					or statusLib.canMove(cur, to)
 					or statusLib.canClaim(cur, to, tf.status ~= nil, store.isRaftId(id))
 				)
 			then
@@ -360,9 +464,40 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 		if carried then
 			return {}
 		end
+		-- c0274: the claim is the stamp, not the raft id: every other backlog item that carries the old stamp (a
+		-- recombine's other raft, a member claimed with it) is restamped in the same commit, so there is one claim, one
+		-- branch and one swap. `release` gives back the same set
+		carrierRafts = {}
+		if takeover then
+			local restamped: { [string]: boolean } = {}
+			for _, ch in changes do
+				restamped[ch.path] = true
+			end
+			for _, cp in paths do
+				local cid, rel = publish.itemPath(cp)
+				if
+					cid
+					and rel == `{cid}.md`
+					and not restamped[cp]
+					and frontLib.stateOfPath(cp) == "backlog"
+				then
+					local ctext = read(cp)
+					if ctext and frontLib.frontOf(ctext).status == takeover.old then
+						table.insert(
+							changes,
+							{ path = cp, content = frontLib.withFront(ctext, "status", value) }
+						)
+						if store.isRaftId(cid) then
+							table.insert(carrierRafts, cid)
+						end
+					end
+				end
+			end
+		end
 		return changes
 	end, function()
-		return `tracker: {id} {to}`
+		-- c0274: the takeover is recorded in the claim commit's subject (c0263), where git log shows it
+		return if takeover then `tracker: {id} {to} (takes over {takeover.old})` else `tracker: {id} {to}`
 	end))
 	if not r.ok then
 		cliLib.fail(r.reason or "publish failed")
@@ -374,6 +509,25 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 			store.setFront(store.get(m.id).doc, "status", value)
 		end
 	else
+		-- c0274: every claim publish remembers its stamp here, and a takeover swaps the heartbeat branches, before the
+		-- merge of origin/main (which can fail and exit): both depend only on the published value. A taken-over rafting
+		-- claim makes the taker its c0116 owner too, so it can fold, unfold and release it; giving a claim back ends it
+		if to == "preparing" then
+			if takeover and store.isRaftId(id) then
+				stamps.rememberClaim(id, claimValue)
+				for _, rid in carrierRafts do
+					stamps.rememberClaim(rid, claimValue)
+				end
+			else
+				stamps.rememberStamp(id, claimValue)
+			end
+		else
+			stamps.dropStamp(id)
+		end
+		local t = takeover
+		if t then
+			hb.swapBranches(id, t.old, claimValue)
+		end
 		originLib.mergeOrigin()
 		-- c0116: an issue claimed here is remembered, so this checkout's carried raft move may take it
 		if not store.isRaftId(id) then

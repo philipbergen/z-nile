@@ -166,6 +166,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/engine/stamps.luau"] = {
 		["return `.cache/tracker-claim-{raftId}`"] = `the claim file, written with sh.writeReplacing: {RENAMED}`,
+		["return `.cache/tracker-stamp-{id}`"] = "c0274: the stamp this checkout remembers for a claim, written by claimsLib.remember as the claim file is",
 	},
 	["z-nile/engine/cmd/board.luau"] = {
 		['local out = given or ".cache/board.html"'] = `the board page, written with sh.writeReplacing: {RENAMED}`,

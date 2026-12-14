@@ -4,3 +4,27 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-11-14 19:28	c0265: stylua the readBeats line (review-003 F1)	1	0	build							tokens,wall,cpu,ai
 2026-12-14 07:42	c0265: port onto the split engine	103	1	build							tokens,wall,cpu,ai
 2026-12-14 08:41	c0265: the ported loops pass the scanning-loop rule	2	3	build							tokens,wall,cpu,ai
+2026-11-14 18:04	c0274: take over a lost claim	80	4	build							tokens,wall,cpu,ai
+2026-11-14 18:04	1 spec	0	0	test			0.825	0.550		0.825	tokens,ai
+2026-11-14 18:05	1 spec	0	0	test			31.026	24.910		31.026	tokens,ai
+2026-11-14 18:06	1 spec	0	0	test			60.422	49.240		60.422	tokens,ai
+2026-11-14 18:07	134 specs	0	0	test			69.316	162.470		69.316	tokens,ai
+2026-11-14 18:07	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-14 18:27	c0274: done drops the claim memory after the push (review-002 F1, F2, F3)	6	1	build							tokens,wall,cpu,ai
+2026-11-14 18:27	1 spec	0	0	test			0.827	0.530		0.827	tokens,ai
+2026-11-14 18:28	1 spec	0	0	test			30.805	24.420		30.805	tokens,ai
+2026-11-14 18:29	1 spec	0	0	test			57.174	46.070		57.174	tokens,ai
+2026-11-14 18:30	134 specs	0	0	test			66.149	150.260		66.149	tokens,ai
+2026-11-14 18:30	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 09:25	c0274: reflow the lengthened spec line; watch maps	1	0	build							tokens,wall,cpu,ai
+2026-12-14 09:28	1 spec	0	0	test			3.284	2.530		3.284	tokens,ai
+2026-12-14 09:28	1 spec	0	0	test			45.536	38.040		45.536	tokens,ai
+2026-12-14 09:29	1 spec	0	0	test			63.292	52.650		63.292	tokens,ai
+2026-12-14 09:31	static	0	0	test			63.502	125.080		63.502	tokens,ai
+2026-12-14 09:33	1 spec	0	0	test			7.138	3.450		7.138	tokens,ai
+2026-12-14 09:36	1 spec	0	0	test			3.722	2.880		3.722	tokens,ai
+2026-12-14 09:37	1 spec	0	0	test			3.485	2.660		3.485	tokens,ai
+2026-12-14 09:37	1 spec	0	0	test			4.518	3.660		4.518	tokens,ai
+2026-12-14 09:37	1 spec	0	0	test			12.926	2.620		12.926	tokens,ai
+2026-12-14 09:39	5 specs	0	0	test			68.883	93.280		68.883	tokens,ai
+2026-12-14 09:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

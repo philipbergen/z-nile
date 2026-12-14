@@ -213,7 +213,7 @@ function hb.claimStampOf(paths: { string }, id: string): (string?, string)
 end
 
 function hb.lostText(id: string, now: string?): string
-	return if now then `{id}'s claim was taken over (now {now})` else `{id}'s claim ended`
+	return heartbeat.lostText(id, now)
 end
 
 -- origin/main's paths for a beat: the fetch is bounded like every network call of the heartbeat. Paths, or nil and why.
@@ -323,6 +323,50 @@ function hb.beatOnce(id: string, held: string): (string?, boolean)
 		end
 	end
 	return "the beat did not land", false
+end
+
+-- c0274: after a takeover published the new stamp, creates the taker's heartbeat branch and deletes the old owner's in
+-- ONE atomic push (the user: "the take over deletes the heartbeat branch and creates a new one, this would tell the
+-- process that it lost the ownership if it comes back around"). The old owner's lease is the sha read, so a beat that
+-- landed meanwhile fails the whole push: re-read and repeat once. A failure after that is said and the takeover stands
+-- (main shows the new stamp, so the old owner's stamp-bound beat is refused anyway; the pruner deletes the old branch).
+function hb.swapBranches(id: string, old: string, new: string)
+	local last = ""
+	for _ = 1, 2 do
+		local beats, _, err = hb.readBeats()
+		if err then
+			last = err
+			break
+		end
+		local at = sh.git({ "rev-parse", "origin/main" })
+		local now = hb.hbNow()
+		local plan = heartbeat.takeoverPlan(old, new, now, beats)
+		local w = plan.write :: { ref: string, subject: string, lease: string }
+		local c = sh.run(
+			"git",
+			{ "commit-tree", sh.git({ "rev-parse", `{at}^\{tree}` }), "-p", at, "-m", w.subject }
+		)
+		if not c.ok then
+			last = sh.trim(c.stderr)
+			break
+		end
+		local sha = sh.trim(c.stdout)
+		local args = { "push", "-q", "--atomic", `--force-with-lease={w.ref}:{w.lease}` }
+		for _, d in plan.delete do
+			table.insert(args, `--force-with-lease={d.ref}:{d.lease}`)
+		end
+		table.insert(args, "origin")
+		table.insert(args, `{sha}:{w.ref}`)
+		for _, d in plan.delete do
+			table.insert(args, `:{d.ref}`)
+		end
+		local r = hb.netRun("git", args)
+		if r.ok then
+			return
+		end
+		last = sh.trim(r.stderr .. r.stdout)
+	end
+	stdio.ewrite(`takeover: {id}: the heartbeat branch swap failed ({last}); the claim stands\n`)
 end
 
 return hb

@@ -64,13 +64,13 @@ local function issue(id: string, status: string, design: string?, raft: string?)
 end
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 
 return t.spec("c0274 a checkout beats only the claim it made", function(it)
 	it("sets up claimable issues, a done item that kept a stamp and two worktrees", function()
 		h = fakecli.new("c0274-memory", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# architecture\n",
+			[".trackers/pickman/architecture.md"] = "# architecture\n",
 			[`{P}/c0010/c0010.md`] = issue("c0010", "new-a-b-c"),
 			[`{P}/c0020/c0020.md`] = issue("c0020", "new-a-b-c"),
 			[`{P}/c0030/c0030.md`] = issue("c0030", "new-a-b-c"),
@@ -79,8 +79,8 @@ return t.spec("c0274 a checkout beats only the claim it made", function(it)
 			[`{P}/c0070/c0070.md`] = issue("c0070", "new-a-b-c"),
 			[`{P}/c0040/c0040.md`] = issue("c0040", "prepared-quiet-copper-falcon", "ready", "R0010"),
 			[`{P}/c0040/check.sh`] = CHECK,
-			["pickman/.tracker/rafts/R0010/R0010.md"] = `---\nid: R0010\ntype: chore\ntitle: Mem\nslug: mem\nsingle: false\nissues: [c0040]\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0010\n`,
-			["pickman/.tracker/rafts/R0010/check.sh"] = CHECK,
+			[".trackers/pickman/rafts/R0010/R0010.md"] = `---\nid: R0010\ntype: chore\ntitle: Mem\nslug: mem\nsingle: false\nissues: [c0040]\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0010\n`,
+			[".trackers/pickman/rafts/R0010/check.sh"] = CHECK,
 			[`{P}/done/c0060/c0060.md`] = issue("c0060", "active-brisk-amber-otter"),
 		})
 		fs.writeFile(`{h.bin}/gh`, '#!/bin/sh\n[ "$1" = pr ] && [ "$2" = list ] && echo "[]"\nexit 0\n')
@@ -102,7 +102,7 @@ return t.spec("c0274 a checkout beats only the claim it made", function(it)
 			local listing = must(zn(h.f.main, { "status" }, T0), "status")
 			local rid = string.match(listing, "(R%d+) preparing")
 				or error("no rafting claim in the status list")
-			t.expect(memory(wt, rid)).toBe(stampOf(`pickman/.tracker/rafts/{rid}/{rid}.md`))
+			t.expect(memory(wt, rid)).toBe(stampOf(`.trackers/pickman/rafts/{rid}/{rid}.md`))
 			-- the other terminal and the main checkout made no claim
 			t.expect(memory(wt2, "c0010")).toBe(nil)
 			t.expect(memory(h.f.main, "c0010")).toBe(nil)
