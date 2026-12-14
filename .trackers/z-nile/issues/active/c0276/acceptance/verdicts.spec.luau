@@ -55,14 +55,14 @@ local function model(): any
 		columns = {
 			game = {
 				design = {
-					{ raft = "R0010", ids = { "c0010", "c0020", "c0030" } },
-					{ raft = nil, ids = { "c0050" } },
+					{ raft = "R0010" :: string?, ids = { "c0010", "c0020", "c0030" } },
+					{ raft = nil :: string?, ids = { "c0050" } },
 				},
 			},
 		},
 		home = {},
 		initialView = "board",
-		projects = { { name = "game", root = "game/.tracker" } },
+		projects = { { name = "game", root = ".trackers/game" } },
 		problems = {},
 	}
 end
@@ -238,16 +238,16 @@ return t.spec("c0276 board verdicts", function(it)
 			v("R0010", "lost", 900),
 		})
 		-- the chrome of a real model (stats, windows, ranges, charts) from a one-item tracker; the cards are the ones above
-		fs.writeDir(`{DIR}/game/.tracker/issues/c0099`)
+		fs.writeDir(`{DIR}/.trackers/game/issues/c0099`)
 		fs.writeDir(`{DIR}/z-nile`)
-		fs.writeFile(`{DIR}/z-nile/projects.toml`, '[[project]]\nname = "game"\nroot = "game/.tracker"\n')
+		fs.writeFile(`{DIR}/z-nile/projects.toml`, '[[project]]\nname = "game"\nroot = ".trackers/game"\n')
 		fs.writeFile(
-			`{DIR}/game/.tracker/issues/c0099/c0099.md`,
+			`{DIR}/.trackers/game/issues/c0099/c0099.md`,
 			"---\nid: c0099\ntype: chore\ntitle: x\nstatus: new-a-b-c\n---\n\n# c0099\n"
 		)
 		local real: any = board.collect(nil, DIR, { asOf = 1, refs = {}, worktrees = {}, dispatch = {} })
 		real.notes = { "heartbeats unreadable; built without lost-work marks" }
-		for _, key in { "rafts", "issues", "views", "columns", "projects" } do
+		for _, key in { "rafts", "issues", "views", "columns", "projects", "initialView" } do
 			real[key] = m[key]
 		end
 		fs.writeFile(`{DIR}/page.html`, board.render(real, fs.readFile(`{board.TOP}/{board.MARKED_PATH}`)))

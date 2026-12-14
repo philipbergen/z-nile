@@ -36,3 +36,7 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 10:16	c0275: port to the split engine; sealed-spec tracker paths (owner Q1 A); beater survives a renamed worktree	1	1	build							tokens,wall,cpu,ai
 2026-12-14 10:19	c0275: list the layer's loops for the scanning-loop guard	8	0	build							tokens,wall,cpu,ai
 2026-12-14 10:34	c0275: beater-single spec follows the split engine and the .trackers root	1	1	build							tokens,wall,cpu,ai
+2026-11-14 18:50	c0276: board shows lost work	13	1	build							tokens,wall,cpu,ai
+2026-11-14 19:32	R0100: review-003	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-11-14 19:32	c0276: review-003 F2 comment, README, deviation record	1	1	build							tokens,wall,cpu,ai
+2026-12-14 11:43	c0276: mark Flow cards, sealed spec follows the Flow opening page	8	1	build							tokens,wall,cpu,ai

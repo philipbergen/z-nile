@@ -294,6 +294,41 @@ return t.spec("board flow", function(it)
 		pageOf(dir)
 	end
 
+	-- c0276: Flow is the page's first view, so a claim that is not live is marked there too
+	it("a Flow card carries its claim's mark, a live claim none, and Flow keeps its order", function()
+		local dir = ".cache/board-unit-flow-marks"
+		flowPageFixture(dir)
+		local template = board.TEMPLATE_PATH
+		board.TEMPLATE_PATH = `{TOP}/{template}`
+		local ok, html = pcall(function()
+			local m = board.withVerdicts(board.collect(`{dir}/tracker`), {
+				{ id = "c0020", kind = "lost", silent = 2130 },
+				{ id = "R0011", kind = "nobeat", silent = 600 },
+				{ id = "R0010", kind = "live", silent = 5 },
+			})
+			return board.render(m, fs.readFile(`{TOP}/{board.MARKED_PATH}`))
+		end)
+		board.TEMPLATE_PATH = template
+		if not ok then
+			error(html, 0)
+		end
+		fs.writeFile(`{dir}/page.html`, html)
+		local flow = runPage(dir, "", {})[1].flow
+		local function cardOf(id: string): string
+			return string.match(flow, `data%-id="{id}">.-<br>`) or ""
+		end
+		t.expect(has(cardOf("c0020"), '<span class="mark m-lost">lost 35m</span>')).toBe(true)
+		t.expect(has(cardOf("R0011"), '<span class="mark m-nobeat">no beat</span>')).toBe(true)
+		t.expect(cardOf("R0010") ~= "").toBe(true)
+		t.expect(has(cardOf("R0010"), 'class="mark')).toBe(false)
+		t.expect(count(flow, 'class="mark')).toBe(2)
+		-- R0010 and c0020 share a band: lost work does not move on Flow
+		local at10 = string.find(flow, 'data-id="R0010"', 1, true) or 0
+		local at20 = string.find(flow, 'data-id="c0020"', 1, true) or 0
+		t.expect(at10 > 0 and at10 < at20).toBe(true)
+		fs.removeDir(dir)
+	end)
+
 	it("the page opens on Flow with headings, counts, badges and chips, and escapes titles", function()
 		local dir = ".cache/board-unit-flow-page"
 		flowPageFixture(dir)

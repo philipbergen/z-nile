@@ -1,6 +1,7 @@
 --!strict
 -- The work heartbeat's edge (c0265): the one place that reads and writes the heartbeat branches and asks origin who holds
 -- what. The rules are heartbeat.luau; the commands are cmd/beat.luau, cmd/lost.luau and cmd/status.luau.
+local board = require("./board")
 local cliLib = require("./cli")
 local dispatcherLib = require("./dispatcher")
 local frontLib = require("./front")
@@ -204,6 +205,61 @@ function hb.judgeAll(paths: { string }): Judged
 	end
 	local parked = heartbeat.parkedBy(prs, claims, runs)
 	return { verdicts = heartbeat.settle(verdicts, parked), problems = problems }
+end
+
+-- c0276: the verdicts the board marks its cards with: the same reads as `status` (one fetch of main, one of the beat
+-- branches, the pull requests only when a claim is stale). Nil, and the board builds without marks, in a protected
+-- checkout (asked first, quietly: no remote is read) or without an origin; whatever cannot be read leaves the page
+-- built with what is known (unreadable pull requests leave stale claims stale) and says so in one `warning: board:` line.
+function hb.boardVerdicts(fresh: boolean): ({ board.Verdict }?, { string })
+	local notes: { string } = {}
+	if guardLib.guarded(true) or not guardLib.publishing() then
+		return nil, notes
+	end
+	-- each failure is one line on stderr and one note on the page (a rebuild by an agent whose stderr nobody reads must
+	-- not leave a page that looks as if nothing is lost)
+	local function say(text: string)
+		stdio.ewrite(`warning: board: {text}\n`)
+		table.insert(notes, text)
+	end
+	-- total: whatever throws below (a document another checkout moved between two reads) is one warning, never a failed
+	-- build; the guard above stays outside it, so a protected checkout stays silent
+	local ok, verdicts = pcall(function(): { board.Verdict }?
+		if not fresh then
+			local f = hb.netRetry("git", { "fetch", "-q", "origin", "main" })
+			if not f.ok then
+				say("origin/main could not be read; built without lost-work marks")
+				return nil
+			end
+		end
+		local readable, paths = originLib.originTree()
+		if not readable or originLib.originRoots() == nil then
+			say("origin/main's projects could not be read; built without lost-work marks")
+			return nil
+		end
+		local j = hb.judgeAll(paths)
+		if j.beatsError then
+			say("heartbeats unreadable; built without lost-work marks")
+			return nil
+		end
+		for _, p in j.problems do
+			say(p)
+		end
+		if j.prsError then
+			say("pull requests unreadable; stale claims are shown unconfirmed")
+		end
+		-- the board's own record type: board.luau names no heartbeat type, and a table type with more fields is not one
+		local marks: { board.Verdict } = {}
+		for _, v in j.verdicts do
+			table.insert(marks, { id = v.id, kind = v.kind, silent = v.silent })
+		end
+		return marks
+	end)
+	if not ok then
+		say("the lost-work marks could not be read; built without them")
+		return nil, notes
+	end
+	return verdicts, notes
 end
 
 function hb.silentMinutes(v: heartbeat.Verdict): number

@@ -5,6 +5,7 @@ local boardrefresh = require("../boardrefresh")
 local cliLib = require("../cli")
 local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
+local hb = require("../heartbeatedge")
 local originLib = require("../origin")
 local reapCmd = require("./reap")
 local sh = require("../../lib/sh")
@@ -15,9 +16,12 @@ local themewrite = require("../themewrite")
 -- In-process, not a second ./zn (c0070's fallback: a second Lune process per publish cost c0053's commands spec
 -- about a third more). The page is built from every project root of root's registry with this tooling's template, as
 -- `board -O` writes it.
+-- c0276: the page carries the claims' verdicts; `true`: its one caller, the main-checkout sync, has just fetched
+-- origin/main. A protected checkout reads no remote, and a checkout with no origin reads none.
 local function buildBoard(root: string)
 	local ok, err = pcall(function()
-		local page, model = board.buildWithModel(nil, root)
+		local verdicts, notes = hb.boardVerdicts(true)
+		local page, model = board.buildWithModel(nil, root, nil, verdicts, notes)
 		fs.writeDir(`{root}/.cache`)
 		sh.writeReplacing(`{root}/.cache/board.html`, page)
 		-- f0437: the app's themes facts, from the same read, in a pcall of their own: a failure there is not the board's

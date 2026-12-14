@@ -19,7 +19,7 @@ local T0 = os.time()
 local STALE = heartbeat.STALE
 local LATE = T0 + 3 * STALE -- everything claimed at about T0 is stale then, whatever the seconds the fixture took
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
@@ -113,7 +113,7 @@ exit 0
 local SHIM = [[#!/bin/sh
 if [ "$1" = fetch ] && [ -f "$FAKE_DIR/mainfail" ]; then case "$*" in *"origin main"*) echo "fatal: fake unreachable origin" >&2; exit 128;; esac; fi
 if [ "$1" = ls-tree ] && [ -f "$FAKE_DIR/noregistry" ]; then echo "fatal: fake unreadable registry" >&2; exit 128; fi
-if [ "$1" = show ] && [ -f "$FAKE_DIR/noshow" ]; then case "$*" in *origin/main:pickman/.tracker/issues/*) echo "fatal: fake vanished document" >&2; exit 128;; esac; fi
+if [ "$1" = show ] && [ -f "$FAKE_DIR/noshow" ]; then case "$*" in *origin/main:.trackers/pickman/issues/*) echo "fatal: fake vanished document" >&2; exit 128;; esac; fi
 if [ "$1" = fetch ]; then echo f >> "$FAKE_DIR/fetchcalls"; fi
 if [ "$1" = fetch ] && [ -f "$FAKE_DIR/fetchlog" ]; then echo "$*" >> "$FAKE_DIR/fetchlog"; fi
 if [ "$1" = push ] && [ -f "$FAKE_DIR/fetchlog" ]; then echo "$*" >> "$FAKE_DIR/fetchlog"; fi
@@ -130,7 +130,7 @@ return t.spec("c0276 board shows lost work", function(it)
 	it("sets up claims of every verdict, a raft with a pull request and the fakes", function()
 		h = fakecli.new("c0276-board", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# architecture\n",
+			[".trackers/pickman/architecture.md"] = "# architecture\n",
 			[`{P}/c0010/c0010.md`] = issue("c0010", "new-a-b-c"),
 			[`{P}/c0020/c0020.md`] = issue("c0020", "new-a-b-c"),
 			[`{P}/c0030/c0030.md`] = issue("c0030", "new-a-b-c"),
@@ -140,8 +140,8 @@ return t.spec("c0276 board shows lost work", function(it)
 			[`{P}/c0050/c0050.md`] = issue("c0050", "preparing-lucky-violet-heron"),
 			[`{P}/c0090/c0090.md`] = issue("c0090", "preparing-brisk-amber-otter"),
 			-- two rafts: R0010 prepared and unclaimed, R0020 claimed by z-raft (rafting stamps the raft only)
-			["pickman/.tracker/rafts/R0010/R0010.md"] = "---\nid: R0010\ntype: chore\ntitle: Plain\nslug: plain\nsingle: false\nissues: []\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0010\n",
-			["pickman/.tracker/rafts/R0020/R0020.md"] = "---\nid: R0020\ntype: chore\ntitle: Rafting\nslug: rafting\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-lucky-brisk-heron\n---\n\n# R0020\n",
+			[".trackers/pickman/rafts/R0010/R0010.md"] = "---\nid: R0010\ntype: chore\ntitle: Plain\nslug: plain\nsingle: false\nissues: []\ndesign: ready\ncreated: 2026-10-06\nstatus: prepared-quiet-copper-falcon\n---\n\n# R0010\n",
+			[".trackers/pickman/rafts/R0020/R0020.md"] = "---\nid: R0020\ntype: chore\ntitle: Rafting\nslug: rafting\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-lucky-brisk-heron\n---\n\n# R0020\n",
 		})
 		fs.writeFile(`{h.bin}/gh`, GH)
 		process.exec("chmod", { "+x", `{h.bin}/gh` })
@@ -154,7 +154,7 @@ return t.spec("c0276 board shows lost work", function(it)
 		-- the beats, all another terminal's and all set last: c0050 is silent longest, c0010 next (against id order),
 		-- c0020 is parked by its pull request, c0030 beat a minute ago
 		pushBeat(stampOf(`{P}/c0050/c0050.md`), T0 + 100)
-		pushBeat(stampOf("pickman/.tracker/rafts/R0020/R0020.md"), T0 + 200)
+		pushBeat(stampOf(".trackers/pickman/rafts/R0020/R0020.md"), T0 + 200)
 		pushBeat(stampOf(`{P}/c0010/c0010.md`), T0 + 570)
 		pushBeat(stampOf(`{P}/c0020/c0020.md`), T0 + 60)
 		pushBeat(stampOf(`{P}/c0030/c0030.md`), LATE - 60)
@@ -214,7 +214,7 @@ return t.spec("c0276 board shows lost work", function(it)
 		for _, id in { "c0010", "c0020", "c0030", "c0050" } do
 			pushBeat(stampOf(`{P}/{id}/{id}.md`), LATE + 10)
 		end
-		pushBeat(stampOf("pickman/.tracker/rafts/R0020/R0020.md"), LATE + 10)
+		pushBeat(stampOf(".trackers/pickman/rafts/R0020/R0020.md"), LATE + 10)
 		local model = board(h.f.main, LATE + 20)
 		for _, list in { model.issues, model.rafts } do
 			for _, i in list do
@@ -226,7 +226,7 @@ return t.spec("c0276 board shows lost work", function(it)
 		pushBeat(stampOf(`{P}/c0010/c0010.md`), T0 + 570) -- back to the first cases' beats
 		pushBeat(stampOf(`{P}/c0020/c0020.md`), T0 + 60)
 		pushBeat(stampOf(`{P}/c0050/c0050.md`), T0 + 100)
-		pushBeat(stampOf("pickman/.tracker/rafts/R0020/R0020.md"), T0 + 200)
+		pushBeat(stampOf(".trackers/pickman/rafts/R0020/R0020.md"), T0 + 200)
 	end)
 
 	it("the board a main-checkout sync rebuilds carries the verdicts", function()

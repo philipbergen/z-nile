@@ -4,6 +4,7 @@ local board = require("../board")
 local cliLib = require("../cli")
 local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
+local hb = require("../heartbeatedge")
 local process = require("@lune/process")
 local sh = require("../../lib/sh")
 local stdio = require("@lune/stdio")
@@ -26,7 +27,8 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	if dir and dir ~= "" then
 		fs.writeDir(dir)
 	end
-	local page, model = board.buildWithModel()
+	local verdicts, notes = hb.boardVerdicts(false)
+	local page, model = board.buildWithModel(nil, nil, nil, verdicts, notes)
 	sh.writeReplacing(out, page)
 	-- f0437: the app's themes facts, from the same read, only when this is the main checkout: a worktree's tracker is a branch's,
 	-- never the app's. A stand-in checkout with no git has no main root, and that is no failure.

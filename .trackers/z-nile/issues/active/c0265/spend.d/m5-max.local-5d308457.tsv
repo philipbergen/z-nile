@@ -226,3 +226,25 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 10:33	1 spec	0	0	test			32.557	19.100		32.557	tokens,ai
 2026-12-14 10:33	2 runs	0	0	other			48.911	29.850			tokens,ai
 2026-12-14 10:34	c0275: beater-single spec follows the split engine and the .trackers root	1	1	build							tokens,wall,cpu,ai
+2026-11-14 18:49	1 spec	0	0	test			1.251	0.660		1.251	tokens,ai
+2026-11-14 18:49	1 spec	0	0	test			21.946	17.510		21.946	tokens,ai
+2026-11-14 18:49	14 specs	0	0	test			21.460	35.660		21.460	tokens,ai
+2026-11-14 18:49	1 run	0	0	other			45.542	54.450			tokens,ai
+2026-11-14 18:50	c0276: board shows lost work	14	1	build							tokens,wall,cpu,ai
+2026-11-14 18:52	1 run	0	0	other			81.784	141.300			tokens,ai
+2026-11-14 19:32	R0100: review-003	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-11-14 19:32	c0276: review-003 F2 comment, README, deviation record	1	1	build							tokens,wall,cpu,ai
+2026-12-14 10:56	1 spec	0	0	test			2.681	1.890		2.681	tokens,ai
+2026-12-14 10:56	1 spec	0	0	test			31.486	26.410		31.486	tokens,ai
+2026-12-14 11:37	1 spec	0	0	test			2.877	2.010		2.877	tokens,ai
+2026-12-14 11:38	1 spec	0	0	test			33.856	28.560		33.856	tokens,ai
+2026-12-14 11:39	suite	0	0	test			2.249	1.820		2.249	tokens,ai
+2026-12-14 11:40	suite	0	0	test			2.699	2.070		2.699	tokens,ai
+2026-12-14 11:40	1 spec	0	0	test			2.257	1.790		2.257	tokens,ai
+2026-12-14 11:40	1 spec	0	0	test			3.919	3.360		3.919	tokens,ai
+2026-12-14 11:41	3 specs	0	0	test			23.125	23.210		23.125	tokens,ai
+2026-12-14 11:41	1 spec	0	0	test			3.720	2.850		3.720	tokens,ai
+2026-12-14 11:42	1 spec	0	0	test			41.530	35.150		41.530	tokens,ai
+2026-12-14 11:43	static	0	0	test			71.246	135.880		71.246	tokens,ai
+2026-12-14 11:42	10 runs	0	0	other			178.970	72.600			tokens,ai
+2026-12-14 11:43	c0276: mark Flow cards, sealed spec follows the Flow opening page	8	1	build							tokens,wall,cpu,ai
