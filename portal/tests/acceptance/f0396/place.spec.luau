@@ -158,7 +158,7 @@ return t.spec("f0396 place", function(it)
 	end)
 
 	it("portal's architecture map declares Start level picker", function()
-		local md = fs.readFile(".tracker/architecture.md")
+		local md = fs.readFile("architecture.md")
 		t.expect(string.find(md, "### Start level picker (" .. renamed.id("f0396") .. ")", 1, true) ~= nil)
 			.toBe(true)
 	end)
@@ -168,6 +168,6 @@ return t.spec("f0396 place", function(it)
 		t.expect(err).toBe(nil)
 		local key = "portal/tests/" .. "acceptance/" .. renamed.id("f0396") .. "/place.spec.luau"
 		local list = (inputs :: any)[key] or {}
-		t.expect(table.find(list, "portal/.tracker/architecture.md") ~= nil).toBe(true)
+		t.expect(table.find(list, "portal/architecture.md") ~= nil).toBe(true)
 	end)
 end)
