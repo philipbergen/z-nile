@@ -547,6 +547,10 @@ loops.ALLOWED = {
 			why = "the heartbeat ends when its returned stop closure clears running",
 		},
 		{
+			loop = "while running do",
+			why = "the claim's beats (c0275) end when claimBeat's returned stop closure clears running",
+		},
+		{
 			loop = "while fs.isFile(`{dir}/answered-{n}.md`) do",
 			why = "n grows until the first absent answer file",
 		},
@@ -621,6 +625,10 @@ loops.ALLOWED = {
 		{
 			loop = "while true do",
 			why = "beat --watch returns when heartbeat.watch says stop (restamped, or its numeric deadline) or the claim is lost",
+		},
+		{
+			loop = "while slept < every do",
+			why = "slept grows by math.min(5, every - slept), positive while slept < every, since every is a positive setting",
 		},
 	},
 	["z-nile/engine/cmd/metrics.luau"] = {
@@ -713,7 +721,22 @@ loops.ALLOWED = {
 			why = "path halving up a finite union-find forest that has no cycle",
 		},
 	},
+	["z-nile/engine/heartbeatedge.luau"] = {
+		{
+			loop = "while at ~= nil and at > 1 and #chain < 24 do",
+			why = "follows parent pids, the chain it appends to capped at 24",
+			sweep = false,
+		},
+		{
+			loop = "while true do",
+			why = "the long command's ticker, cancelled by hb.finish",
+		},
+	},
 	["z-nile/engine/reap.luau"] = {
+		{
+			loop = "while at ~= nil and at.pid > 1 and seen < 64 do",
+			why = "follows parent records, seen capped at 64",
+		},
 		{
 			loop = "while at ~= 1 do",
 			why = "follows parent pids, returning false on a broken chain or after 64 steps",

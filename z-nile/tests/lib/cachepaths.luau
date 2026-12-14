@@ -230,6 +230,10 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		["local path = `{dir}/.cache/tracker-history.json`"] = `parsed git history for the current HEAD, read back on the next build and {RENAMED}`,
 		["local path = if fs.isDir(`{dir}/.cache`) then `{dir}/.cache/tracker-doneday.json` else nil"] = `the day each item reached origin/main (f0453, read by ./zn metrics only), read back while origin/main is unmoved and {RENAMED}`,
 	},
+	["z-nile/engine/heartbeatedge.luau"] = {
+		['hb.MARKS = ".cache/tracker-beats"'] = `c0275: the throttle marks, one file per claim, written with sh.writeReplacing: {RENAMED}; the folder is made with fs.writeDir (an existing folder writes nothing)`,
+		['hb.BEATER_DIR = ".cache/tracker-beater"'] = "c0275: the background beater's pid file and log, the pid file written with sh.writeReplacing (a rename), the log opened by the detached beater itself",
+	},
 	["z-nile/engine/goreach.luau"] = {
 		['if name == ".cache" or name == ".git" or name == ".worktree" then'] = "c0447: skips .cache when walking .luau files; writes nothing",
 	},

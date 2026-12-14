@@ -98,6 +98,7 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 	local judged: { [string]: heartbeat.Verdict } = {}
 	local judgedWhy: string? = nil
 	local takeover: { old: string }? = nil -- set by the publish when it takes a lost claim over
+	local givenBack: string? = nil -- c0275: the stamp of the claim a give-back ends (its heartbeat branch goes)
 	local claimValue = ""
 	local carrierRafts: { string } = {}
 	if to == "preparing" then
@@ -126,6 +127,7 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 	local r = boardrefresh.published(publish.commit(".", function(paths, read)
 		moved = {}
 		takeover = nil
+		givenBack = nil
 		local path = frontLib.docPath(paths, id)
 		local text = path and read(path)
 		if not path or not text then
@@ -168,6 +170,7 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 		-- the old owner's late give-back is refused too: it would end the taker's live claim. Only a checkout with proof
 		-- that it lost the claim (a remembered different stamp) is refused; one that remembers nothing gives back as today
 		if not carried and to ~= "preparing" and string.match(front.status or "", "^preparing%-") then
+			givenBack = front.status
 			if heartbeat.holds(memoryOf(), front.status) == "taken" then
 				return `{heartbeat.lostText(id, front.status)}: this checkout's claim is gone; do not give it back (./zn lost lists lost work to pick up)`
 			end
@@ -523,10 +526,15 @@ local function setStatus(id: string, to: string, opts: { [string]: { string } }?
 			end
 		else
 			stamps.dropStamp(id)
+			hb.ended(id, givenBack) -- c0275: the claim is given back: its mark and its heartbeat branch go
 		end
 		local t = takeover
 		if t then
 			hb.swapBranches(id, t.old, claimValue)
+		end
+		if to == "preparing" then
+			-- c0275: every claim publish gives the first beat, after the swap (a takeover's taker already has its branch)
+			hb.firstBeat(id, claimValue)
 		end
 		originLib.mergeOrigin()
 		-- c0116: an issue claimed here is remembered, so this checkout's carried raft move may take it

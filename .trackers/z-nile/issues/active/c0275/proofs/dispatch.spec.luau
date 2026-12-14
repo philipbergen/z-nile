@@ -37,7 +37,7 @@ return t.spec("c0275 the dispatcher beats", function(it)
 	it("sets up a claimed issue and the fake CLIs", function()
 		h = fakecli.new("c0275-dispatch", {
 			[".models.toml"] = MODELS,
-			["pickman/.tracker/issues/c0050/c0050.md"] = trackerfix.stub("c0050", "claimed", STAMP),
+			[".trackers/pickman/issues/c0050/c0050.md"] = trackerfix.stub("c0050", "claimed", STAMP),
 		})
 		-- the step waits (up to 30 s) until origin holds a beat dated two seconds after the step began: a dispatcher that
 		-- beats only before or after the step never satisfies it

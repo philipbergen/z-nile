@@ -5,6 +5,7 @@ local cliLib = require("../cli")
 local frontLib = require("../front")
 local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
+local hb = require("../heartbeatedge")
 local idalloc = require("../idalloc")
 local layergit = require("../layergit")
 local lightready = require("../lightready")
@@ -381,6 +382,8 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 		end
 		raft = store.get(chosen)
 		readiedNow = true
+		-- c0275: ready is a claim publish: its first beat is a ref push from the main checkout (no mark, no beater there)
+		hb.firstBeat(raft.id, frontLib.frontOf(fs.readFile(raft.doc)).status or "")
 	end
 	raft = store.get(raft.id) -- the tree is now origin/main
 	local st = statusLib.effective(frontLib.frontOf(fs.readFile(raft.doc)), raft.state)
@@ -489,6 +492,7 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 			)
 		end
 		raft = store.get(raft.id)
+		hb.firstBeat(raft.id, frontLib.frontOf(fs.readFile(raft.doc)).status or "") -- c0275, as above
 	end
 	local text = renderPrompt(raft)
 	local path = gitroot.promptPath(raft.root, raft.id)

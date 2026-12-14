@@ -261,6 +261,7 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 		cliLib.fail(`stopped on origin/main, but pulling the main checkout failed: {failed}`)
 	end
 	stamps.dropStamp(raft.id) -- the stamp memory and the c0116 claim file
+	hb.ended(raft.id, claim) -- c0275: after the verdict above was read from the branch it judged; the branch goes with the claim
 	sh.run("git", { "fetch", "--quiet", "--prune", "origin" })
 	local layers = layergit.layersOf(raft.id)
 	local branch = if #layers > 0 then layers[#layers].name else gitroot.raftBranch(raft)

@@ -78,8 +78,11 @@ end
 
 -- The stamp this checkout remembers for `id`, "" for none. A checkout that claimed before this existed holds only
 -- tracker-claim-<id> (the same stamp for the claims it made), which is read when the stamp file is absent.
-function stamps.stampMemory(id: string): string
-	for _, file in { stamps.stampFile(id), stamps.claimFile(id) } do
+-- `dir`: another checkout's folder (c0275: the dispatcher reads its step worktree's memory)
+function stamps.stampMemory(id: string, dir: string?): string
+	local base = if dir then `{dir}/` else ""
+	for _, name in { stamps.stampFile(id), stamps.claimFile(id) } do
+		local file = base .. name
 		if fs.isFile(file) then
 			return sh.trim(fs.readFile(file))
 		end

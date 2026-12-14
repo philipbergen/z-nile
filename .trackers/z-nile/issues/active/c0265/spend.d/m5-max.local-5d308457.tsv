@@ -142,3 +142,87 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 09:22	static	0	0	test			66.907	128.190		66.907	tokens,ai
 2026-12-14 09:25	static	0	0	test			68.412	136.050		68.412	tokens,ai
 2026-12-14 09:25	c0274: reflow the lengthened spec line; watch maps	1	0	build							tokens,wall,cpu,ai
+2026-11-14 18:08	static	0	0	test			4.335	38.680		4.335	tokens,ai
+2026-11-14 18:08	2 specs	0	0	test			1.441	1.080		1.441	tokens,ai
+2026-11-14 18:10	1 spec	0	0	test			79.108	63.920		79.108	tokens,ai
+2026-11-14 18:10	3 specs	0	0	test			34.422	31.880		34.422	tokens,ai
+2026-11-14 18:15	6 specs	0	0	test			210.775	457.560		210.775	tokens,ai
+2026-11-14 18:16	affected	0	0	test			82.018	172.170		82.018	tokens,ai
+2026-11-14 18:17	6 runs	0	0	other			414.104	766.580			tokens,ai
+2026-11-14 18:18	c0275: automatic heartbeats	150	7	build							tokens,wall,cpu,ai
+2026-11-14 18:23	R0100: review-002	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-11-14 22:20	1 spec	0	0	test			6.231	4.450		6.231	tokens,ai
+2026-11-14 22:20	1 spec	0	0	test			6.225	4.640		6.225	tokens,ai
+2026-11-14 22:21	1 spec	0	0	test			10.131	5.980		10.131	tokens,ai
+2026-11-14 22:21	1 spec	0	0	test			9.908	5.960		9.908	tokens,ai
+2026-11-14 22:21	1 spec	0	0	test			10.113	6.010		10.113	tokens,ai
+2026-11-14 22:22	1 spec	0	0	test			11.585	6.780		11.585	tokens,ai
+2026-11-14 22:22	1 spec	0	0	test			10.323	6.930		10.323	tokens,ai
+2026-11-14 22:22	1 spec	0	0	test			11.195	6.500		11.195	tokens,ai
+2026-11-14 22:22	1 spec	0	0	test			10.923	6.650		10.923	tokens,ai
+2026-11-14 22:23	1 spec	0	0	test			11.814	7.230		11.814	tokens,ai
+2026-11-14 22:23	1 spec	0	0	test			11.787	7.280		11.787	tokens,ai
+2026-11-14 22:23	1 spec	0	0	test			11.796	7.300		11.796	tokens,ai
+2026-11-14 22:23	2 specs	0	0	test			1.029	0.740		1.029	tokens,ai
+2026-11-14 22:24	1 spec	0	0	test			63.474	48.770		63.474	tokens,ai
+2026-11-14 22:25	3 specs	0	0	test			32.209	29.920		32.209	tokens,ai
+2026-11-14 22:25	17 runs	0	0	other			400.404	359.860			tokens,ai
+2026-11-14 22:25	c0275: review-005 and final-review F6 fixes	67	11	code-review							tokens,wall,cpu,ai
+2026-11-14 22:25	1 run	0	0	other			1.235	0.530			tokens,ai
+2026-11-14 22:26	c0275: keep the design text, record the old-engine window in the log	0	0	code-review							tokens,wall,cpu,ai
+2026-11-14 22:43	affected	0	0	test			7.666	42.760		7.666	tokens,ai
+2026-11-14 22:45	affected	0	0	test			79.967	177.310		79.967	tokens,ai
+2026-11-14 22:45	3 runs	0	0	other			260.161	431.640			tokens,ai
+2026-11-14 22:45	c0275: lint and format of the review-005 fixes	16	12	code-review							tokens,wall,cpu,ai
+2026-12-14 09:55	2 specs	0	0	test			2.257	1.860		2.257	tokens,ai
+2026-12-14 09:56	1 spec	0	0	test			49.591	26.860		49.591	tokens,ai
+2026-12-14 09:57	3 specs	0	0	test			30.892	43.560		30.892	tokens,ai
+2026-12-14 09:58	2 specs	0	0	test			2.479	1.960		2.479	tokens,ai
+2026-12-14 10:00	1 spec	0	0	test			68.596	54.990		68.596	tokens,ai
+2026-12-14 10:00	3 specs	0	0	test			36.838	38.250		36.838	tokens,ai
+2026-12-14 10:00	2 specs	0	0	test			0.819	0.700		0.819	tokens,ai
+2026-12-14 10:01	1 spec	0	0	test			33.643	17.120		33.643	tokens,ai
+2026-12-14 10:01	1 spec	0	0	test			0.827	0.710		0.827	tokens,ai
+2026-12-14 10:02	1 spec	0	0	test			33.741	17.040		33.741	tokens,ai
+2026-12-14 10:02	3 specs	0	0	test			36.084	17.910		36.084	tokens,ai
+2026-12-14 10:06	1 spec	0	0	test			36.898	18.440		36.898	tokens,ai
+2026-12-14 10:07	1 spec	0	0	test			15.323	8.530		15.323	tokens,ai
+2026-12-14 10:08	1 spec	0	0	test			63.177	24.760		63.177	tokens,ai
+2026-12-14 10:09	1 spec	0	0	test			49.796	17.180		49.796	tokens,ai
+2026-12-14 10:11	1 spec	0	0	test			71.245	31.330		71.245	tokens,ai
+2026-12-14 10:13	1 spec	0	0	test			37.836	18.800		37.836	tokens,ai
+2026-12-14 10:13	2 specs	0	0	test			2.466	1.880		2.466	tokens,ai
+2026-12-14 10:14	1 spec	0	0	test			69.685	55.160		69.685	tokens,ai
+2026-12-14 10:14	3 specs	0	0	test			17.473	19.270		17.473	tokens,ai
+2026-12-14 10:16	static	0	0	test			64.603	122.180		64.603	tokens,ai
+2026-12-14 10:13	16 runs	0	0	other			474.493	155.680			tokens,ai
+2026-12-14 10:16	c0275: port to the split engine; sealed-spec tracker paths (owner Q1 A); beater survives a renamed worktree	2	1	build							tokens,wall,cpu,ai
+2026-12-14 10:16	2 specs	0	0	test			2.464	1.830		2.464	tokens,ai
+2026-12-14 10:17	1 spec	0	0	test			69.459	55.260		69.459	tokens,ai
+2026-12-14 10:18	3 specs	0	0	test			37.950	38.470		37.950	tokens,ai
+2026-12-14 10:19	static	0	0	test			63.927	123.810		63.927	tokens,ai
+2026-12-14 10:19	1 spec	0	0	test			5.920	2.290		5.920	tokens,ai
+2026-12-14 10:19	1 spec	0	0	test			7.889	3.170		7.889	tokens,ai
+2026-12-14 10:19	2 runs	0	0	other			8.545	3.440			tokens,ai
+2026-12-14 10:19	c0275: list the layer's loops for the scanning-loop guard	8	0	build							tokens,wall,cpu,ai
+2026-12-14 10:20	2 specs	0	0	test			4.497	3.050		4.497	tokens,ai
+2026-12-14 10:21	1 spec	0	0	test			86.558	66.000		86.558	tokens,ai
+2026-12-14 10:22	3 specs	0	0	test			38.744	40.290		38.744	tokens,ai
+2026-12-14 10:25	1 spec	0	0	test			5.125	2.220		5.125	tokens,ai
+2026-12-14 10:25	1 spec	0	0	test			5.304	3.050		5.304	tokens,ai
+2026-12-14 10:25	1 run	0	0	other			0.211	0.040			tokens,ai
+2026-12-14 10:25	c0275: heartbeatedge ancestors loop is not text-swept	1	0	build							tokens,wall,cpu,ai
+2026-12-14 10:27	2 specs	0	0	test			2.652	1.980		2.652	tokens,ai
+2026-12-14 10:29	1 spec	0	0	test			72.829	58.700		72.829	tokens,ai
+2026-12-14 10:29	3 specs	0	0	test			37.419	39.510		37.419	tokens,ai
+2026-12-14 10:30	static	0	0	test			64.286	121.570		64.286	tokens,ai
+2026-12-14 10:30	1 spec	0	0	test			2.451	1.900		2.451	tokens,ai
+2026-12-14 10:31	1 spec	0	0	test			2.676	2.120		2.676	tokens,ai
+2026-12-14 10:31	1 spec	0	0	test			2.665	2.040		2.665	tokens,ai
+2026-12-14 10:31	1 spec	0	0	test			4.312	3.720		4.312	tokens,ai
+2026-12-14 10:31	1 spec	0	0	test			12.958	2.440		12.958	tokens,ai
+2026-12-14 10:32	6 specs	0	0	test			70.801	63.440		70.801	tokens,ai
+2026-12-14 10:33	1 spec	0	0	test			15.451	10.370		15.451	tokens,ai
+2026-12-14 10:33	1 spec	0	0	test			32.557	19.100		32.557	tokens,ai
+2026-12-14 10:33	2 runs	0	0	other			48.911	29.850			tokens,ai
+2026-12-14 10:34	c0275: beater-single spec follows the split engine and the .trackers root	1	1	build							tokens,wall,cpu,ai

@@ -16,7 +16,7 @@ local t = require("@tests/lib/t")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 local EVERY = heartbeat.INTERVAL
 local T0 = os.time()
 local LATE = T0 + 9000
@@ -117,7 +117,7 @@ return t.spec("c0275 automatic beats", function(it)
 	it("sets up a tracker, a prepared raft to ready and one to fold into, worktrees and the shims", function()
 		h = fakecli.new("c0275-auto", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# architecture\n",
+			[".trackers/pickman/architecture.md"] = "# architecture\n",
 			[`{P}/c0010/c0010.md`] = issue("c0010", "new-a-b-c"),
 			[`{P}/c0020/c0020.md`] = issue("c0020", "new-a-b-c"),
 			[`{P}/c0070/c0070.md`] = issue("c0070", "new-a-b-c"),
@@ -134,12 +134,12 @@ return t.spec("c0275 automatic beats", function(it)
 			[`{P}/c0089/c0089.md`] = issue("c0089", "new-a-b-c"),
 			[`{P}/c0040/c0040.md`] = issue("c0040", "prepared-quiet-copper-falcon", "ready", "R0010"),
 			[`{P}/c0040/check.sh`] = CHECK,
-			["pickman/.tracker/rafts/R0010/R0010.md"] = raftDoc("R0010", "c0040"),
-			["pickman/.tracker/rafts/R0010/check.sh"] = CHECK,
+			[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc("R0010", "c0040"),
+			[".trackers/pickman/rafts/R0010/check.sh"] = CHECK,
 			[`{P}/c0096/c0096.md`] = issue("c0096", "prepared-quiet-copper-falcon", "ready", "R0030"),
 			[`{P}/c0096/check.sh`] = CHECK,
-			["pickman/.tracker/rafts/R0030/R0030.md"] = raftDoc("R0030", "c0096"),
-			["pickman/.tracker/rafts/R0030/check.sh"] = CHECK,
+			[".trackers/pickman/rafts/R0030/R0030.md"] = raftDoc("R0030", "c0096"),
+			[".trackers/pickman/rafts/R0030/check.sh"] = CHECK,
 		})
 		fs.writeFile(`{h.bin}/gh`, '#!/bin/sh\n[ "$1" = pr ] && [ "$2" = list ] && echo "[]"\nexit 0\n')
 		process.exec("chmod", { "+x", `{h.bin}/gh` })
@@ -182,7 +182,7 @@ return t.spec("c0275 automatic beats", function(it)
 
 	it("ready beats for the raft it claims, and the main checkout writes no mark", function()
 		must(zn(h.f.main, { "ready", "R0010" }, T0, { ZN_BEATER = "1" }), "ready R0010")
-		local stamp = stampOf("pickman/.tracker/rafts/active/R0010/R0010.md")
+		local stamp = stampOf(".trackers/pickman/rafts/active/R0010/R0010.md")
 		t.expect(string.sub(stamp, 1, 7)).toBe("active-")
 		t.expect(epochsOf(stamp)).toEqual({ T0 })
 		t.expect(fs.isDir(`{h.f.main}/.cache/tracker-beats`)).toBe(false)
@@ -241,13 +241,13 @@ return t.spec("c0275 automatic beats", function(it)
 		)
 		local listing = zn(h.f.main, { "status" }, T0 + 1300).stdout
 		rid = string.match(listing, "(R%d+) preparing") or error("no new raft in the status list")
-		local stamp = stampOf(`pickman/.tracker/rafts/{rid}/{rid}.md`)
+		local stamp = stampOf(`.trackers/pickman/rafts/{rid}/{rid}.md`)
 		t.expect(string.sub(stamp, 1, 10)).toBe("preparing-")
 		t.expect(epochsOf(stamp)).toEqual({ T0 + 1300 })
 		t.expect(markOf(wt, rid)).toBe(`{stamp} {T0 + 1300} {tipOf(stamp)}`)
 		-- fold into a prepared raft claims it
 		must(zn(wt, { "fold", "R0030", "c0095" }, T0 + 1310), "fold")
-		local folded = stampOf("pickman/.tracker/rafts/R0030/R0030.md")
+		local folded = stampOf(".trackers/pickman/rafts/R0030/R0030.md")
 		t.expect(string.sub(folded, 1, 10)).toBe("preparing-")
 		t.expect(epochsOf(folded)).toEqual({ T0 + 1310 })
 		t.expect(markOf(wt, "R0030")).toBe(`{folded} {T0 + 1310} {tipOf(folded)}`)
@@ -372,7 +372,7 @@ return t.spec("c0275 automatic beats", function(it)
 	end)
 
 	it("release drops the rafting claim's branch and mark", function()
-		local stamp = stampOf(`pickman/.tracker/rafts/{rid}/{rid}.md`)
+		local stamp = stampOf(`.trackers/pickman/rafts/{rid}/{rid}.md`)
 		t.expect(tipOf(stamp) ~= "").toBe(true)
 		must(zn(wt, { "release", rid }, T0 + 6000), "release")
 		t.expect(tipOf(stamp)).toBe("")
@@ -482,7 +482,7 @@ return t.spec("c0275 automatic beats", function(it)
 	)
 
 	it("stop drops the readied raft's heartbeat branch after reading its verdict", function()
-		local stamp = stampOf("pickman/.tracker/rafts/active/R0010/R0010.md")
+		local stamp = stampOf(".trackers/pickman/rafts/active/R0010/R0010.md")
 		t.expect(tipOf(stamp) ~= "").toBe(true)
 		local r = zn(h.f.main, { "stop", "R0010" }, LATE)
 		must(r, "stop R0010")

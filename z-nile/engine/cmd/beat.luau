@@ -1,11 +1,13 @@
 --!strict
 -- Tracker CLI command `beat` (c0265).
 local cliLib = require("../cli")
+local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
 local guardLib = require("../guard")
 local hb = require("../heartbeatedge")
 local heartbeat = require("../heartbeat")
 local process = require("@lune/process")
+local sh = require("../../lib/sh")
 local stamps = require("../stamps")
 local stdio = require("@lune/stdio")
 
@@ -57,13 +59,35 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	end
 	local startStamp = current :: string
 	if not watch then
-		local msg, lost = hb.beatOnce(id, startStamp)
+		local msg, lost = hb.attempt(id, startStamp)
 		if msg then
 			cliLib.fail(if lost then msg else `beat: {id}: {msg}`)
 		end
+		-- c0275: a beat from a worktree that holds the claim (an adoption included) gives it a beater, like a claim it made
+		if named == nil and not gitroot.inMainCheckout() then
+			pcall(hb.ensureBeater, id)
+		end
+		return
+	end
+	local other = hb.otherBeater(id)
+	if other then
+		print(`beat: {id}: another beater runs (pid {other})`)
 		return
 	end
 	local every = heartbeat.setting(process.env, "ZN_BEAT_EVERY", heartbeat.INTERVAL, hb.specRun())
+	-- c0275: the session whose end ends this loop (`--session <pid>`, from the claim that started it), and the worktree it
+	-- beats from (the claim's memory is there unless this is the main checkout, which holds none)
+	local session = if opts["--session"] then tonumber(opts["--session"][1]) else nil
+	local home = sh.git({ "rev-parse", "--show-toplevel" })
+	local isMain = hb.inMain() -- asked once: the loop looks at local facts every five seconds
+	local function goneNow(): string?
+		local alive: boolean? = nil
+		if session ~= nil then
+			alive = sh.run("kill", { "-0", tostring(session) }).ok
+		end
+		local there = fs.isDir(home)
+		return heartbeat.gone(alive, there, there and (isMain or stamps.stampMemory(id, home) ~= ""))
+	end
 	while true do
 		local here, unreadable = hb.stampNow(id)
 		-- an unreadable main is a failed tick, not a restamp
@@ -72,10 +96,14 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 			if unreadable then startStamp else here,
 			os.time(),
 			deadline :: number,
-			every
+			every,
+			goneNow()
 		)
 		if act == "stop-restamped" then
 			print(hb.lostText(id, here))
+			return
+		elseif act == "stop-gone" then
+			print(`beat: {id}: stopping: {goneNow()}`)
 			return
 		elseif act == "stop-bound" then
 			print(`beat: {id}: stopping before its bound`)
@@ -84,16 +112,25 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 		if unreadable then
 			stdio.ewrite(`beat: {id}: {unreadable}\n`)
 		else
-			local ok, msg, lost = pcall(hb.beatOnce, id, startStamp)
-			if not ok then
-				stdio.ewrite(`beat: {id}: {tostring(msg)}\n`)
-			elseif msg and lost then
+			local msg, lost = hb.attempt(id, startStamp)
+			if msg and lost then
 				print(msg)
 				return
 			elseif msg then
 				stdio.ewrite(`beat: {id}: {msg}\n`)
 			end
 		end
-		require("@lune/task").wait(every)
+		-- one interval, in short steps that look only at local facts, so a session that ended stops the loop within seconds
+		local slept = 0
+		while slept < every do
+			local step = math.min(5, every - slept)
+			hb.task.wait(step)
+			slept += step
+			local reason = goneNow()
+			if reason then
+				print(`beat: {id}: stopping: {reason}`)
+				return
+			end
+		end
 	end
 end
