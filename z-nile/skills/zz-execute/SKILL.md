@@ -114,11 +114,13 @@ Stop and report if any of these happen:
 - An action would require a secret or credential you don't have.
 - A test run prints `REPOSITORY CHANGED` or refuses a fixture identity, or the shared repository's remotes, branches, worktrees or identity look wrong: stop at once, and never repair the shared git configuration yourself (zz-test skill, "Specs never touch the real repository").
 
+**Three alternatives before blocking:** Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block (a failed experiment without a fallback, a design gap, or a wrong `check.sh`/acceptance spec), enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation. If any alternative satisfies the contract without cutting scope, proceed autonomously with it (recording the choice in `Verification log` or `./zn guess` as appropriate) instead of blocking. Only when none satisfies the contract without cutting scope, escalate with those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation.
+
 To escalate:
 1. Commit whatever is green.
 2. Push.
 3. Leave the PR in **draft**, or, if it's already ready (a `BLOCKED:` stop after `done`), leave it as it is and unmerged.
-4. Post a PR comment that starts with `BLOCKED:` and covers what you tried, the evidence, and the decision you need.
+4. Post a PR comment that starts with `BLOCKED:` and covers what you tried, the evidence, the 2 to 3 concrete alternatives with plain-English trade-offs and your recommendation (for non-credential, non-tripwire blocks), and the decision you need.
 
 ## Anti-rationalization
 | Rationalization | Reality |

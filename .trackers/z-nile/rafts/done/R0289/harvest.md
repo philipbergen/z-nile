@@ -1,0 +1,1 @@
+- final-review-001 F1 (erred zz-test): one-off: substring "red" matched inside "credential" in a single spec helper; checking exact immediate-stop phrases ("red \`main\`", "stop immediately") resolved it.

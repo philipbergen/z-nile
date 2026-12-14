@@ -1,0 +1,49 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-14 15:28	1 spec	0	0	test			4.919	20.520		4.919	tokens,ai
+2026-12-14 15:28	c0528: red spec for three alternatives before blocking	78	0	build							tokens,wall,cpu,ai
+2026-12-14 15:32	affected	0	0	test			10.139	87.060		10.139	tokens,ai
+2026-12-14 15:44	affected	0	0	test			20.421	103.960		20.421	tokens,ai
+2026-12-14 15:46	7 specs	0	0	test			2.243	1.970		2.243	tokens,ai
+2026-12-14 15:46	c0528: require three alternatives before blocking	10	4	build							tokens,wall,cpu,ai
+2026-12-14 15:51	1 spec	0	0	test			1.854	1.440		1.854	tokens,ai
+2026-12-14 16:18	1 spec	0	0	test			1.824	1.460		1.824	tokens,ai
+2026-12-14 16:37	1 spec	0	0	test			0.615	0.620		0.615	tokens,ai
+2026-12-14 16:38	static	0	0	test			10.118	96.520		10.118	tokens,ai
+2026-12-14 16:38	1 spec	0	0	test			1.856	1.340		1.856	tokens,ai
+2026-12-14 16:38	1 spec	0	0	test			2.067	1.530		2.067	tokens,ai
+2026-12-14 16:38	1 spec	0	0	test			1.856	1.370		1.856	tokens,ai
+2026-12-14 16:38	1 spec	0	0	test			3.901	3.020		3.901	tokens,ai
+2026-12-14 16:38	1 spec	0	0	test			12.524	2.000		12.524	tokens,ai
+2026-12-14 16:38	3 specs	0	0	test			2.271	2.040		2.271	tokens,ai
+2026-12-14 16:39	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 16:42	affected	0	0	test			31.926	102.300		31.926	tokens,ai
+2026-12-14 16:42	1 spec	0	0	test			0.607	0.600		0.607	tokens,ai
+2026-12-14 16:42	2 specs	0	0	test			0.813	0.610		0.813	tokens,ai
+2026-12-14 16:42	R0289: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-14 16:46	affected	0	0	test			128.522	108.210		128.522	tokens,ai
+2026-12-14 16:46	1 spec	0	0	test			0.807	0.540		0.807	tokens,ai
+2026-12-14 16:49	R0289: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-14 16:50	1 spec	0	0	test			1.852	1.250		1.852	tokens,ai
+2026-12-14 16:50	R0289: tighten immediate-stop assertions in three-alternatives spec	8	4	code-review							tokens,wall,cpu,ai
+2026-12-14 16:51	R0289: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 16:51	1 spec	0	0	test			1.638	1.250		1.638	tokens,ai
+2026-12-14 16:51	static	0	0	test			9.507	86.220		9.507	tokens,ai
+2026-12-14 16:51	1 spec	0	0	test			2.668	1.780		2.668	tokens,ai
+2026-12-14 16:51	1 spec	0	0	test			2.646	2.060		2.646	tokens,ai
+2026-12-14 16:51	1 spec	0	0	test			2.467	1.910		2.467	tokens,ai
+2026-12-14 16:51	1 spec	0	0	test			5.522	4.570		5.522	tokens,ai
+2026-12-14 16:52	1 spec	0	0	test			13.088	2.710		13.088	tokens,ai
+2026-12-14 16:52	3 specs	0	0	test			3.077	2.890		3.077	tokens,ai
+2026-12-14 16:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 16:52	R0289: update trace.md after F1 fix	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 16:56	affected	0	0	test			169.297	108.300		169.297	tokens,ai
+2026-12-14 16:56	1 spec	0	0	test			0.607	0.500		0.607	tokens,ai
+2026-12-14 16:56	2 specs	0	0	test			0.615	0.460		0.615	tokens,ai
+2026-12-14 17:39	affected	0	0	test			15.218	97.980		15.218	tokens,ai
+2026-12-14 17:39	1 spec	0	0	test			0.410	0.430		0.410	tokens,ai
+2026-12-14 17:39	2 specs	0	0	test			0.419	0.440		0.419	tokens,ai
+2026-12-14 18:36	affected	0	0	test			15.438	96.930		15.438	tokens,ai
+2026-12-14 18:37	1 spec	0	0	test			0.407	0.460		0.407	tokens,ai
+2026-12-14 18:37	2 specs	0	0	test			0.405	0.450		0.405	tokens,ai
+2026-12-14 18:38	affected	0	0	test			105.202	906.090		105.202	tokens,ai
+2026-12-14 18:38	R0289: bind c0528	92	4	deliver	2711581	gemini-4-neon-medium					wall,cpu,ai
