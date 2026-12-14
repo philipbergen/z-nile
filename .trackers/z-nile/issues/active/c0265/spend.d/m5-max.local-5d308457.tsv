@@ -541,3 +541,30 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 14:00	1 spec	0	0	test			2.869	2.320		2.869	tokens,ai
 2026-12-14 14:00	1 run	0	0	other			267.927	287.800			tokens,ai
 2026-12-14 14:00	c0277: list the moved discard marker read	3	0	build							tokens,wall,cpu,ai
+2026-12-14 14:11	affected	0	0	test			214.551	319.220		214.551	tokens,ai
+2026-12-14 14:11	1 spec	0	0	test			2.700	2.170		2.700	tokens,ai
+2026-12-14 14:12	2 specs	0	0	test			26.548	40.640		26.548	tokens,ai
+2026-12-14 14:13	1 spec	0	0	test			54.069	41.230		54.069	tokens,ai
+2026-12-14 14:14	1 spec	0	0	test			87.425	26.780		87.425	tokens,ai
+2026-12-14 14:14	1 spec	0	0	test			2.870	2.190		2.870	tokens,ai
+2026-12-14 14:15	1 spec	0	0	test			57.884	46.110		57.884	tokens,ai
+2026-12-14 14:16	1 spec	0	0	test			72.747	60.220		72.747	tokens,ai
+2026-12-14 14:16	2 specs	0	0	test			2.691	2.230		2.691	tokens,ai
+2026-12-14 14:17	1 spec	0	0	test			69.702	55.970		69.702	tokens,ai
+2026-12-14 14:18	3 specs	0	0	test			38.227	39.680		38.227	tokens,ai
+2026-12-14 14:18	1 spec	0	0	test			2.697	2.270		2.697	tokens,ai
+2026-12-14 14:19	1 spec	0	0	test			30.161	25.250		30.161	tokens,ai
+2026-12-14 14:19	1 spec	0	0	test			2.675	2.180		2.675	tokens,ai
+2026-12-14 14:19	1 spec	0	0	test			45.578	37.270		45.578	tokens,ai
+2026-12-14 14:20	1 spec	0	0	test			21.067	17.120		21.067	tokens,ai
+2026-12-14 14:20	2 specs	0	0	test			39.175	27.390		39.175	tokens,ai
+2026-12-14 14:21	1 spec	0	0	test			49.996	41.600		49.996	tokens,ai
+2026-12-14 14:22	2 specs	0	0	test			38.930	38.270		38.930	tokens,ai
+2026-12-14 14:22	2 specs	0	0	test			3.072	2.750		3.072	tokens,ai
+2026-12-14 14:22	1 spec	0	0	test			1.026	0.930		1.026	tokens,ai
+2026-12-14 14:22	1 spec	0	0	test			1.031	0.920		1.031	tokens,ai
+2026-12-14 14:23	1 spec	0	0	test			20.620	17.210		20.620	tokens,ai
+2026-12-14 14:23	2 specs	0	0	test			12.811	11.180		12.811	tokens,ai
+2026-12-14 14:23	1 spec	0	0	test			1.015	0.920		1.015	tokens,ai
+2026-12-14 14:23	2 specs	0	0	test			1.031	0.930		1.031	tokens,ai
+2026-12-14 14:23	3 runs	0	0	other			1363.339	1579.640			tokens,ai
