@@ -70,6 +70,7 @@ z-nile/engine/cmd/work.luau
 z-nile/engine/cmd/workstreams.luau
 z-nile/engine/cmd/worktree-prune.luau
 z-nile/engine/cmd/worktree.luau
+z-nile/engine/dispatch.luau
 z-nile/engine/doctor.luau
 z-nile/engine/front.luau
 z-nile/engine/gitroot.luau
@@ -95,6 +96,7 @@ z-nile/engine/stack.luau
 z-nile/engine/stamps.luau
 z-nile/engine/tributaries.luau
 z-nile/engine/watchcmd.luau
+z-nile/engine/workerlive.luau
 z-nile/engine/wsplan.luau
 z-nile/go/cmd/zn/commands_test.go
 z-nile/go/cmd/zn/front.go
@@ -315,6 +317,7 @@ z-nile/go/internal/setup/setup_test.go
 z-nile/go/internal/store/tracker.go
 z-nile/go/internal/store/tracker_test.go
 z-nile/go/internal/web/approvals_test.go
+z-nile/lib/bounded.pl
 z-nile/lib/locallimit.luau
 z-nile/lib/watchrewrite.luau
 z-nile/local-limit.luau
