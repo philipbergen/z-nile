@@ -1,6 +1,6 @@
 # Trace: R0288
 
-Commit: 1f4846fc95ba9a94f5dba938aa1a3329792ff673
+Commit: 7a71f5caa8283384c1ec305d8066f0d752681518
 
 ## Claims
 
@@ -20,3 +20,7 @@ Commit: 1f4846fc95ba9a94f5dba938aa1a3329792ff673
 | z-nile/tests/acceptance/f0578/gate-checks.test.mjs | c0596:P1, c0596:AC1 |
 | z-nile/tests/acceptance/f0578/live-table.test.mjs | c0596:P1, c0596:S1 |
 | z-nile/tests/acceptance/f0578/surfaces.test.mjs | c0596:P1, c0596:S1 |
+| z-nile/tests/acceptance/f0579/colours.test.mjs | c0596:S1 |
+| z-nile/tests/acceptance/f0579/flow.test.mjs | c0596:S1 |
+| z-nile/tests/acceptance/f0579/views.test.mjs | c0596:S1 |
+| z-nile/tests/acceptance/f0580/surfaces.test.mjs | c0596:S1 |
