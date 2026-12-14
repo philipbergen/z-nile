@@ -7,6 +7,16 @@ import assert from "node:assert/strict";
 import { loadPage } from "./page-harness.mjs";
 import { PLAN } from "./facts.mjs";
 
+const stub = () => ({
+  "/api/state": { seq: 1, now: 1000, workers: [], claims: [] },
+  "/api/units": { state: "ok", facts: { version: 1, at: 1000, commit: "abc1234", sig: "s", dropped: 0, withdrawn_cut: 0, units: [] } },
+  "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
+  "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
+});
+const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+const allMock = (...ids) => ids.every(id => !LIVE.includes(id));
+
+
 const open = (hash = "#/flow") => loadPage({ protocol: "file:", hash });
 const flow = p => { const m = p.all('[data-mock-of="flow"]').filter(e => !e.classList.contains("toast")); assert.equal(m.length, 1, "Flow shows one mark"); return m[0]; };
 const q = (p, sel) => flow(p).querySelectorAll(sel);
@@ -61,6 +71,7 @@ function chainsOf(p) {
 }
 
 test("AC5: Flow draws one river per tributary, plan-order columns from Landed on, a hull per raft holding its members in layer order, and a bare card per unrafted ticket", () => {
+  if (!allMock("flow")) return;
   const p = open(), S = seed(p);
   assert.ok(txt(one(p, "h1")).includes("Flow"), "the view is headed Flow");
   const rivers = q(p, ".ws-river[data-trib]");
@@ -103,6 +114,7 @@ test("AC5: Flow draws one river per tributary, plan-order columns from Landed on
 });
 
 test("AC6: a ticket's or a raft's chain (everything upstream and downstream) lights on hover through the block's own CSS and on a click through classes, and the lines join the cards", () => {
+  if (!allMock("flow")) return;
   const p = open(), C = chainsOf(p);
   // what each card, hull and line belongs to
   for (const el of q(p, "[data-node]")) { const id = attr(el, "data-node"); assert.deepEqual(new Set(words(attr(el, "data-in"))), new Set(C.foci.filter(f => C.out[f].nodes.has(id) || C.out[f].rafts.has(id))), id + ": data-in names every chain it is in"); }
@@ -161,6 +173,7 @@ test("AC6: a ticket's or a raft's chain (everything upstream and downstream) lig
 });
 
 test("AC7: bundling: Shift-click picks open unrafted tickets and Bundle makes a raft; a card dragged onto a card makes a raft and onto a raft folds in; the rule refuses mixed projects, tributaries and types; Designs, Rafts and the reader follow", async () => {
+  if (!allMock("flow", "designs", "raftlist", "reader")) return;
   const p = open();
   shift(p, PLAN.pair[0]); shift(p, PLAN.pair[1]);
   const fl = one(p, ".ws-float");
@@ -216,6 +229,7 @@ test("AC7: bundling: Shift-click picks open unrafted tickets and Bundle makes a 
 });
 
 test("AC8: a bundled raft's member can be unfolded and the raft unbundled from the inspector; an active raft offers neither and refuses both", async () => {
+  if (!allMock("flow", "raftlist", "reader")) return;
   const [rid, ms] = PLAN.layered;
   const p = open();
   p.click('[data-mock-of="flow"] .ws-rhead[data-hv="' + rid + '"]');
@@ -247,6 +261,7 @@ test("AC8: a bundled raft's member can be unfolded and the raft unbundled from t
 });
 
 test("AC9: every card, raft and river has a time bar whose active, waiting-on-you and queued parts are proportional to its times", () => {
+  if (!allMock("flow")) return;
   const p = open(), S = seed(p);
   const check = (bar, a, o, qq, what) => {
     assert.ok(bar, what + " has a time bar");
@@ -269,6 +284,7 @@ test("AC9: every card, raft and river has a time bar whose active, waiting-on-yo
 });
 
 test("AC10: the Time, Cost and Rework lenses change each card's figure and each river's rollups, the type chips filter, zoom zooms, and every control does something", async () => {
+  if (!allMock("flow")) return;
   const p = open(), S = seed(p);
   const money = v => "$" + v.toFixed(2);
   const roll = t => { const all = S.issues.filter(i => i.trib === t.id), s = k => all.reduce((n, i) => n + (i[k] || 0), 0); return { act: s("activeMin"), own: s("ownerMin"), que: s("queueMin"), usd: s("listUsd"), rw: s("rwReviewMin") + s("rwSendbackMin") + s("rwDefectMin"), waiting: all.filter(i => i.state !== "done" && i.waitingNow === "owner").length }; };
@@ -317,10 +333,13 @@ test("AC10: the Time, Cost and Rework lenses change each card's figure and each 
   assert.equal(zoom(), "0.5", "zooming out stops at 50%");
   for (let i = 0; i < 12; i++) z.click('[data-mock-of="flow"] [data-act="zoom"][data-v="in"]');
   assert.equal(zoom(), "1.5", "zooming in stops at 150%");
-  // every control of every new view does something
+  // every control of every new view does something (skip a view a later ticket made live)
   const routes = ["#/flow", "#/ideas", "#/ideas/d0593", "#/designs", "#/raftlist", "#/designs/c0553", "#/raftlist/R0281"];
   for (const hash of routes) {
-    const base = open(hash), id = attr(base.all("#pg-body [data-mock-of]")[0], "data-mock-of");
+    const base = open(hash), marks = base.all("#pg-body [data-mock-of]");
+    if (!marks.length) continue; // surface live: no mock mark
+    const id = attr(marks[0], "data-mock-of");
+    if (LIVE.includes(id)) continue;
     const sigs = new Map();
     for (const el of base.all('#pg-body [data-mock-of="' + id + '"] [data-act]')) { const k = attr(el, "data-act") + "|" + attr(el, "data-v"); if (!sigs.has(k)) sigs.set(k, el); }
     for (const [k, el0] of sigs) {

@@ -1,0 +1,14 @@
+z-nile/app/index.html
+z-nile/app/live.js
+z-nile/tests/acceptance/f0578/facts.mjs
+z-nile/tests/acceptance/f0578/gate-checks.test.mjs
+z-nile/tests/acceptance/f0578/live-table.test.mjs
+z-nile/tests/acceptance/f0578/page-harness.mjs
+z-nile/tests/acceptance/f0578/surfaces.test.mjs
+z-nile/tests/acceptance/f0579/colours.test.mjs
+z-nile/tests/acceptance/f0579/flow.test.mjs
+z-nile/tests/acceptance/f0579/views.test.mjs
+z-nile/tests/acceptance/f0580/surfaces.test.mjs
+z-nile/tests/lib/nodecheck.luau
+z-nile/tests/lib/t.luau
+z-nile/tests/run.luau

@@ -1,7 +1,9 @@
-// f0578 acceptance: the facts the stub daemon answers with, and the surface list the design pins (f0578.md, Design, "The
-// initial surfaces"). Shared by the f0578 tests; nothing here reads or writes a file.
+// f0578 acceptance: the facts the stub daemon answers with, and f0578's own surface rows (f0578.md, Design, "The initial
+// surfaces"). The tests check these rows by membership only: every count and list of surfaces (how many, which are live,
+// which have a block, whose owners the fake tracker holds) is read from the page's SURFACES registry and live.js's table, so a
+// ticket that adds a surface changes no count here (c0596). Shared by the f0578 tests; nothing here reads or writes a file.
 
-/** The design's surfaces: id, owner (null is none) and whether f0578 leaves it live or mock. */
+/** f0578's own surfaces: id, owner (null is none) and whether f0578 leaves it live or mock. */
 export const SURFACES = [
   ["themes", "f0437", "live"],
   ["approvals", "f0437", "live"],
