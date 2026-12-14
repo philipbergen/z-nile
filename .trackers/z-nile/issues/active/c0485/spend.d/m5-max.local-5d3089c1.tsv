@@ -30,3 +30,9 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 23:26	2 specs	0	0	test			0.411	0.450		0.411	tokens,ai
 2026-12-14 23:26	2 specs	0	0	test			0.407	0.430		0.407	tokens,ai
 2026-12-14 23:26	4 runs	0	0	other			83.848	255.250			tokens,ai
+2026-12-14 23:26	affected	0	0	test			30.711	133.190		30.711	tokens,ai
+2026-12-14 23:28	affected	0	0	test			17.924	123.420		17.924	tokens,ai
+2026-12-14 23:28	1 spec	0	0	test			0.406	0.420		0.406	tokens,ai
+2026-12-14 23:34	171 specs	0	0	test			303.861	1404.930		303.861	tokens,ai
+2026-12-14 23:52	10 runs	0	0	other			2455.082	3509.310			tokens,ai
+2026-12-14 23:53	R0290: final-review-001	0	0	code-review		claude-sonnet-5-5-medium					tokens,wall,cpu,ai
