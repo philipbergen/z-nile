@@ -256,3 +256,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 11:26	1 spec	0	0	test			12.361	2.210		12.361	tokens,ai
 2026-12-14 11:26	5 specs	0	0	test			3.898	4.570		3.898	tokens,ai
 2026-12-14 11:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 11:26	1 run	0	0	other			0.211	0.010			tokens,ai
+2026-12-14 11:26	R0250: pin trace to finish tip	0	0	code-review							tokens,wall,cpu,ai
