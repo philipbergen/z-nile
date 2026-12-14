@@ -590,7 +590,10 @@ svg.edges-svg { z-index: 6; }
   font-family: var(--mono);
   font-size: 10px;
   color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
 }
+.tc-one { font-weight: 700; color: var(--text); }
 .raft-id {
   font-family: var(--mono);
   font-weight: 700;
@@ -755,6 +758,17 @@ svg.edges-svg { z-index: 6; }
 .tm-own-lbl { color: var(--tm-owner); font-weight: 700; }
 .tm-que-lbl { color: var(--text-2); }
 
+.mockmenu { position: relative; }
+.mockmenu > summary { list-style: none; border-style: dashed; }
+.mockmenu > summary::-webkit-details-marker { display: none; }
+.mockmenu-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 60;
+  display: flex; flex-direction: column; gap: 8px; align-items: stretch;
+  padding: 10px; min-width: 210px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
 /* Dependency SVG Curves */
 .dep-path {
   fill: none;
@@ -762,7 +776,7 @@ svg.edges-svg { z-index: 6; }
   stroke-width: 1.7;
   transition: opacity .15s, stroke-width .15s, stroke .15s;
 }
-.dep-path.cross { stroke: var(--edge-cross); stroke-width: 2.1; stroke-dasharray: 6 4; }
+.dep-path.cross { stroke: var(--edge-cross); stroke-width: 1.6; stroke-dasharray: 6 4; opacity: .4; }
 .dep-path.dim { opacity: 0.07; }
 .dep-path.hi-up { stroke: var(--edge-up) !important; stroke-width: 3.1 !important; stroke-dasharray: none !important; opacity: 1 !important; }
 .dep-path.hi-down { stroke: var(--edge-down) !important; stroke-width: 3.1 !important; stroke-dasharray: none !important; opacity: 1 !important; }
@@ -890,6 +904,14 @@ svg.edges-svg { z-index: 6; }
   transition: opacity .2s;
 }
 .toast.show { opacity: 1; }
+.dep-path.back { stroke-dasharray: 5 5; }
+.dep-path.dep-path.soft { stroke-width: 1.2px !important; opacity: .32 !important; }
+.tk { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:4px; vertical-align:1px; }
+.tk.a { background: var(--tm-active); } .tk.o { background: var(--tm-owner); } .tk.q { background: var(--tm-queue); }
+.river-headline { display:flex; flex-wrap:wrap; gap:4px 12px; font-family:var(--mono); font-size:11.5px; color:var(--text-2); margin:8px 0 2px; }
+.river-headline strong { font-size:15px; color:var(--text); font-weight:600; }
+.river-headline .good strong { color: var(--tm-active); } .river-headline .warn strong, .river-headline .bad strong { color: var(--tm-owner); }
+.river-headline .bad strong { color: var(--defect-ink); }
 </style>
 </head>
 <body>
@@ -925,21 +947,23 @@ svg.edges-svg { z-index: 6; }
       <h1 class="title-serif">Watershed &amp; Rafting</h1>
       <span class="sub-pill" id="summary-pill">z-nile</span>
       <button class="owner-wait-banner" id="btn-wait-heat" title="Highlight tickets spending high time waiting on your approval/ruling or stalled claims">
-        👤 <span id="owner-wait-summary">Waiting on you</span>
+        <i class="tk o"></i><span id="owner-wait-summary">Waiting on you</span>
       </button>
-    </div>
-
-    <div class="seg" id="dataset-seg" title="Switch dataset">
-      <button class="on" data-ds="znile">z-nile (Live Repo)</button>
-      <button data-ds="arcade">arcade + games (Demo)</button>
     </div>
 
     <div class="spacer"></div>
 
-    <button class="btn ok" id="btn-sim-step" title="Simulate background z-work landing the leftmost wave!">
-      ▶ Advance Wave
-    </button>
-    <button class="btn" id="btn-reset" title="Reset sandbox edits">↺ Reset</button>
+    <details class="mockmenu">
+      <summary class="btn" title="Controls that exist only in the mock">Mock controls</summary>
+      <div class="mockmenu-pop">
+        <div class="seg" id="dataset-seg" title="Switch dataset">
+          <button class="on" data-ds="znile">z-nile</button>
+          <button data-ds="arcade">arcade + games</button>
+        </div>
+        <button class="btn ok" id="btn-sim-step" title="Simulate background z-work landing the leftmost wave">▶ Advance wave</button>
+        <button class="btn" id="btn-reset" title="Reset sandbox edits">↺ Reset</button>
+      </div>
+    </details>
     <button class="btn" id="btn-theme" title="Toggle Light / Dark gold-e theme">◑ Theme</button>
     <button class="btn" id="btn-drawer" title="Toggle Inspector">▣ Inspector</button>
   </header>
@@ -956,19 +980,19 @@ svg.edges-svg { z-index: 6; }
       <span class="glyph">▲</span> Defect <span class="mono" id="cnt-d">0</span>
     </button>
 
-    <span style="font-weight:700;color:var(--text-2);margin-left:4px">Stats Lens:</span>
+    <span style="font-weight:700;color:var(--text-2);margin-left:4px">Show</span>
     <div class="seg" id="lens-seg" title="Switch which telemetry bubbles up onto cards &amp; highlights on River Cards">
-      <button class="on" data-lens="time">⏱ Active vs Wait</button>
-      <button data-lens="cost">$ List Cost &amp; Cache</button>
-      <button data-lens="rework">↻ Rework &amp; Quality</button>
+      <button class="on" data-lens="time">Time</button>
+      <button data-lens="cost">Cost</button>
+      <button data-lens="rework">Rework</button>
     </div>
 
     <div class="spacer"></div>
 
     <div class="seg" id="edge-seg">
-      <button class="on" data-em="smart" title="Show cross-tributary bridges + hovered/selected chains">Cross-Trib + Focus</button>
-      <button data-em="all" title="Show every intra- and cross-tributary dependency curve">All Edges</button>
-      <button data-em="focus" title="Show curves only on hover or click">Focus Only</button>
+      <button class="on" data-em="smart" title="Show cross-tributary bridges + hovered/selected chains">Key lines</button>
+      <button data-em="all" title="Show every intra- and cross-tributary dependency curve">All lines</button>
+      <button data-em="focus" title="Show curves only on hover or click">On hover</button>
     </div>
 
     <div class="seg" id="density-seg">
@@ -1411,9 +1435,9 @@ svg.edges-svg { z-index: 6; }
     const COL_W = isCompact ? 232 : 258;
     const COL_GAP = 38;
     const CARD_W = isCompact ? 208 : 232;
-    const CARD_H = isCompact ? 68 : 94;
+    const CARD_H = isCompact ? 76 : 94;
     const RAFT_HEAD_H = 46;
-    const RAFT_PAD = 16;
+    const RAFT_PAD = 20;
     const RAFT_SLOT_GAP = 22;
     const TOP_PAD = 60;
 
@@ -1455,7 +1479,7 @@ svg.edges-svg { z-index: 6; }
       }
 
       // Ensure River lane is tall enough to fit the rich River Stats Card (~228px) cleanly!
-      let maxColH = 232;
+      let maxColH = 178;
       for (const list of byBand.values()) {
         let h = 24;
         for (const u of list) {
@@ -1515,10 +1539,10 @@ svg.edges-svg { z-index: 6; }
       div.style.left = colX.get(b) + "px";
       div.style.width = (CARD_W + 16) + "px";
       const label =
-        b === -1 ? "Confluence · Landed" :
-        b === 0  ? "⚡ In Flight (Active)" :
-        b === 1  ? "▶ Plan Step 0 · Workable Now" :
-                   `Plan Step +${b - 1} · After ${b - 1}`;
+        b === -1 ? "Landed" :
+        b === 0  ? "In flight" :
+        b === 1  ? "Workable now" :
+                   `After ${b - 1} step${b - 1 === 1 ? "" : "s"}`;
       div.innerHTML = `<span>${escapeHtml(label)}</span><span class="bcount">${cnt}</span>`;
       bhEl.appendChild(div);
     }
@@ -1601,33 +1625,29 @@ svg.edges-svg { z-index: 6; }
         ${box.collapsed ? `
           <div class="mono" style="font-size:10.5px;color:var(--text-2);display:flex;justify-content:space-between">
             <span>${fmtUsd(st.listUsd)} list · ${st.reworkPct}% rw</span>
-            <span>⚡${fmtMin(st.actMin)} / 👤${fmtMin(st.ownMin)}</span>
+            <span><i class="tk a"></i>${fmtMin(st.actMin)} / <i class="tk o"></i>${fmtMin(st.ownMin)}</span>
           </div>
         ` : `
-          <div class="river-stats-grid">
-            <div class="rs-cell ${statsLens === "cost" ? "lens-hi" : ""}" title="CLI-reported list-price USD &amp; cost per 1k lines">
-              <span class="rs-k"><span>LIST COST</span><span>$${st.usdPerKL.toFixed(2)}/kL</span></span>
-              <span class="rs-v">${fmtUsd(st.listUsd)} <span style="font-weight:500;font-size:10px;opacity:.75">list</span></span>
-            </div>
-            <div class="rs-cell ${statsLens === "cost" ? "lens-hi" : ""}" title="Cached input tokens / total input tokens">
-              <span class="rs-k"><span>CACHE HIT</span><span>guesses</span></span>
-              <span class="rs-v good">${st.cachePct}% <span style="font-weight:500;font-size:10px;color:var(--text-2)">· ${st.guessKeptPct}% kept</span></span>
-            </div>
-            <div class="rs-cell ${statsLens === "rework" ? "lens-hi" : ""}" title="3-kind rework % against 20% target (review ${fmtMin(st.rwRev)} + send-back ${fmtMin(st.rwSb)} + defect ${fmtMin(st.rwDef)})">
-              <span class="rs-k"><span>REWORK</span><span>target &lt;20%</span></span>
-              <span class="rs-v ${rwClass}">${st.reworkPct}% <span style="font-weight:500;font-size:10px;color:var(--text-2)">(${fmtMin(st.rwTot)})</span></span>
-            </div>
-            <div class="rs-cell ${statsLens === "time" ? "lens-hi" : ""}" title="Active execution time / total elapsed wall time">
-              <span class="rs-k"><span>FLOW EFF</span><span>${st.waitingOnOwner ? `👤 ${st.waitingOnOwner} wait` : "clear"}</span></span>
-              <span class="rs-v ${effClass}">${st.flowEffPct}% <span style="font-weight:500;font-size:10px;color:var(--text-2)">· 1st-rd ${st.firstRoundShare}%</span></span>
-            </div>
+          <div class="river-headline">
+            ${statsLens === "cost" ? `
+              <span><strong>${fmtUsd(st.listUsd)}</strong> list</span>
+              <span>$${st.usdPerKL.toFixed(2)}/kL</span>
+              <span class="good">${st.cachePct}% cached</span>
+            ` : statsLens === "rework" ? `
+              <span class="${rwClass}"><strong>${st.reworkPct}%</strong> rework</span>
+              <span>target 20%</span>
+              <span>${st.firstRoundShare}% 1st round</span>
+            ` : `
+              <span class="${effClass}"><strong>${st.flowEffPct}%</strong> flow</span>
+              ${st.waitingOnOwner ? `<span class="warn"><strong>${st.waitingOnOwner}</strong> waiting on you</span>` : `<span>nothing waits on you</span>`}
+            `}
           </div>
 
           <div class="trib-time-row">
             <div class="trib-time-nums">
-              <span class="tm-act-lbl">⚡ ${fmtMin(st.actMin)}</span>
-              <span class="tm-own-lbl">👤 ${fmtMin(st.ownMin)}</span>
-              <span>⏳ ${fmtMin(st.queMin)}</span>
+              <span class="tm-act-lbl"><i class="tk a"></i>${fmtMin(st.actMin)}</span>
+              <span class="tm-own-lbl"><i class="tk o"></i>${fmtMin(st.ownMin)}</span>
+              <span><i class="tk q"></i>${fmtMin(st.queMin)}</span>
             </div>
             ${sparkBarHTML(st.actMin, st.ownMin, st.queMin)}
             <div class="trib-spark-row">
@@ -1670,45 +1690,28 @@ svg.edges-svg { z-index: 6; }
       const own = issue.ownerMin || 0;
       const que = issue.queueMin || 0;
 
+      let label;
       if (statsLens === "cost") {
-        return `
-          <div class="tc-time">
-            <div class="tc-time-row">
-              <span style="font-weight:700;color:var(--text)">${fmtUsd(issue.listUsd)} list</span>
-              <span class="tm-act-lbl">${issue.cachePct || 88}% cache · ~${issue.size || 300}L</span>
-            </div>
-            ${sparkBarHTML(act, own, que)}
-          </div>
-        `;
-      }
-      if (statsLens === "rework") {
+        label = `<span class="tc-one">${fmtUsd(issue.listUsd)} list</span>`;
+      } else if (statsLens === "rework") {
         const rw = issueReworkMin(issue);
         const rwPct = act > 0 ? Math.round((rw / act) * 100) : 0;
         const rwColor = rwPct > 20 ? "var(--defect-ink)" : rwPct > 0 ? "var(--tm-owner)" : "var(--ok)";
-        return `
-          <div class="tc-time">
-            <div class="tc-time-row">
-              <span style="font-weight:700;color:${rwColor}">↻ ${rwPct}% rework (${fmtMin(rw)})</span>
-              <span>guesses ${issue.guessesKept || 0}/${issue.guessesTotal || 0}</span>
-            </div>
-            ${sparkBarHTML(act, own, que)}
-          </div>
-        `;
+        label = `<span class="tc-one" style="color:${rwColor}">${rwPct}% rework</span>`;
+      } else if (issue.waitingNow === "owner") {
+        label = `<span class="tm-own-lbl"><i class="tk o"></i>on you ${fmtMin(own)}</span>`;
+      } else if (issue.waitingNow === "stale") {
+        label = `<span style="color:var(--defect-ink);font-weight:700">quiet ${fmtMin(que)}</span>`;
+      } else if (issue.waitingNow === "active") {
+        label = `<span class="tm-act-lbl"><i class="tk a"></i>running · ${fmtMin(act)}</span>`;
+      } else if (issue.state === "done") {
+        label = `<span class="tm-que-lbl">${fmtMin(act + own + que)} start to land</span>`;
+      } else {
+        label = `<span class="tm-que-lbl"><i class="tk q"></i>queued ${fmtMin(que)}</span>`;
       }
-
-      let rightTimeLbl = "";
-      if (issue.waitingNow === "owner") rightTimeLbl = `<span class="tm-own-lbl">👤 wait ${fmtMin(own)}</span>`;
-      else if (issue.waitingNow === "stale") rightTimeLbl = `<span style="color:var(--defect-ink);font-weight:700">⚠ quiet ${fmtMin(que)}</span>`;
-      else if (issue.waitingNow === "active") rightTimeLbl = `<span class="tm-act-lbl">● running now</span>`;
-      else if (own > 0) rightTimeLbl = `<span class="tm-que-lbl">👤 ${fmtMin(own)} · ⏳ ${fmtMin(que)}</span>`;
-      else rightTimeLbl = `<span class="tm-que-lbl">⏳ wait ${fmtMin(que)}</span>`;
-
       return `
         <div class="tc-time">
-          <div class="tc-time-row">
-            <span class="tm-act-lbl">⚡ ${fmtMin(act)}</span>
-            ${rightTimeLbl}
-          </div>
+          <div class="tc-time-row">${label}</div>
           ${sparkBarHTML(act, own, que)}
         </div>
       `;
@@ -1765,8 +1768,11 @@ svg.edges-svg { z-index: 6; }
               <span class="raft-stage ${stageCls}">${escapeHtml(r.stage === "staged" ? "staged · approve" : r.stage || "raft")}</span>
             </div>
             <div class="raft-head-row2">
-              <span class="tm-act-lbl">⚡ ${fmtMin(rAct)} · ${fmtUsd(rUsd)} list</span>
-              <span class="${rOwn > 0 ? "tm-own-lbl" : ""}">👤 ${fmtMin(rOwn)} wait</span>
+              ${statsLens === "cost"
+                ? `<span class="tc-one">${fmtUsd(rUsd)} list</span>`
+                : r.stage === "staged"
+                  ? `<span class="tm-own-lbl"><i class="tk o"></i>on you ${fmtMin(rOwn)}</span>`
+                  : `<span class="tm-act-lbl"><i class="tk a"></i>${fmtMin(rAct)} active</span>`}
             </div>
           </div>
           <div class="raft-slots"></div>
@@ -1929,6 +1935,9 @@ svg.edges-svg { z-index: 6; }
       </defs>
     `;
     let badgesHtml = "";
+    const pendingBadges = [];
+    const cls_soft = [];
+    let pathCount = 0;
 
     function anchorFor(issueId, side) {
       const r = issueRects.get(issueId);
@@ -1965,12 +1974,34 @@ svg.edges-svg { z-index: 6; }
         if (edgeMode === "focus" && !isHi) continue;
         if (edgeMode === "smart" && !isCross && !isHi) continue;
 
-        const dx = Math.max(48, Math.abs(p2.x - p1.x) * 0.48);
-        const dy = p2.y - p1.y;
-        const d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y + (isCross ? dy * 0.14 : 0)}, ${p2.x - dx} ${p2.y - (isCross ? dy * 0.14 : 0)}, ${p2.x} ${p2.y}`;
+        // Forward edges leave the right side and enter the left side with a bounded
+        // horizontal tangent, so a long edge is a flat S and never a canvas-wide sweep.
+        // A backward edge (the dependency sits in a later band than its dependent: a plan
+        // anomaly) leaves and enters vertically and is drawn dashed.
+        const rS = issueRects.get(depId), rT = issueRects.get(it.id);
+        const isBack = p2.x < p1.x + 20;
+        let d;
+        if (isBack && rS && rT) {
+          const down = (rT.y + rT.h / 2) >= (rS.y + rS.h / 2);
+          const sx = rS.x + rS.w * 0.5, sy = down ? rS.y + rS.h : rS.y;
+          const tx = rT.x + rT.w * 0.5, ty = down ? rT.y : rT.y + rT.h;
+          const same = Math.abs(ty - sy) < 30;
+          if (same) {
+            const lift = 46;
+            d = `M ${sx} ${rS.y} C ${sx} ${rS.y - lift}, ${tx} ${rT.y - lift}, ${tx} ${rT.y}`;
+          } else {
+            const k = Math.max(40, Math.abs(ty - sy) * 0.45) * (down ? 1 : -1);
+            d = `M ${sx} ${sy} C ${sx} ${sy + k}, ${tx} ${ty - k}, ${tx} ${ty}`;
+          }
+        } else {
+          const span = Math.abs(p2.x - p1.x);
+          const dx = Math.max(28, Math.min(130, span * 0.5));
+          d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`;
+        }
 
         const cls = ["dep-path"];
         if (isCross) cls.push("cross");
+        if (isBack) cls.push("back");
         if (isUp) cls.push("hi-up");
         else if (isDown) cls.push("hi-down");
         else if ((lineage && activeFocus) || focusTrib) cls.push("dim");
@@ -1978,21 +2009,28 @@ svg.edges-svg { z-index: 6; }
         const marker = isUp ? "url(#arr-up)" : isDown ? "url(#arr-down)" : isCross ? "url(#arr-cross)" : "url(#arr-intra)";
         pathsHtml += `<path class="${cls.join(" ")}" d="${d}" marker-end="${marker}"/>`;
 
-        if (isCross && isHi) {
-          const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
-          const txt = `${depId} → ${it.id}`;
-          const bw = txt.length * 6.4 + 14;
-          badgesHtml += `
-            <g transform="translate(${mx - bw / 2}, ${my - 10})">
-              <rect class="edge-badge-bg" width="${bw}" height="19" rx="9.5"/>
-              <text class="edge-badge" x="${bw / 2}" y="13" text-anchor="middle">${escapeHtml(txt)}</text>
-            </g>
-          `;
-        }
+        if (focusTrib && isHi) cls_soft.push(pathCount);
+        if (isCross && isHi && !focusTrib) pendingBadges.push({ i: pathCount, txt: `${depId} → ${it.id}` });
+        pathCount++;
       }
     }
 
-    eSvg.innerHTML = pathsHtml + badgesHtml;
+    eSvg.innerHTML = pathsHtml;
+    const drawn = eSvg.querySelectorAll("path.dep-path");
+    for (const i of cls_soft) if (drawn[i]) drawn[i].classList.add("soft");
+    for (const pb of pendingBadges) {
+      const el = drawn[pb.i];
+      if (!el) continue;
+      const pt = el.getPointAtLength(el.getTotalLength() / 2);
+      const bw = pb.txt.length * 6.4 + 14;
+      badgesHtml += `
+        <g transform="translate(${pt.x - bw / 2}, ${pt.y - 10})">
+          <rect class="edge-badge-bg" width="${bw}" height="19" rx="9.5"/>
+          <text class="edge-badge" x="${bw / 2}" y="13" text-anchor="middle">${escapeHtml(pb.txt)}</text>
+        </g>`;
+    }
+    eSvg.insertAdjacentHTML("beforeend", badgesHtml);
+
     renderInspector(activeFocus || selectedId, layout);
   }
 
@@ -2010,36 +2048,36 @@ svg.edges-svg { z-index: 6; }
         ${sparkBarHTML(act, own, que, true)}
         <div class="time-grid">
           <div class="tg-cell">
-            <span class="k">⚡ Active Work</span>
+            <span class="k"><i class="tk a"></i>Active Work</span>
             <span class="v tm-act-lbl">${fmtMin(act)}</span>
           </div>
           <div class="tg-cell">
-            <span class="k">👤 Owner Wait</span>
+            <span class="k"><i class="tk o"></i>Owner Wait</span>
             <span class="v tm-own-lbl">${fmtMin(own)}</span>
           </div>
           <div class="tg-cell">
-            <span class="k">⏳ Queue / Deps</span>
+            <span class="k"><i class="tk q"></i>Queue / Deps</span>
             <span class="v">${fmtMin(que)}</span>
           </div>
         </div>
         <div class="stage-table">
           <div class="stage-row">
-            <span>⚡ Idea + Design</span>
+            <span><i class="tk a"></i>Idea + Design</span>
             <div class="tbar"><div class="tbar-act" style="width:${Math.round((prepAct/total)*100)}%"></div></div>
             <span style="text-align:right">${fmtMin(prepAct)}</span>
           </div>
           <div class="stage-row">
-            <span>👤 Owner Rulings</span>
+            <span><i class="tk o"></i>Owner Rulings</span>
             <div class="tbar"><div class="tbar-own" style="width:${Math.round((own/total)*100)}%"></div></div>
             <span style="text-align:right" class="tm-own-lbl">${fmtMin(own)}</span>
           </div>
           <div class="stage-row">
-            <span>⚡ Code + Gate</span>
+            <span><i class="tk a"></i>Code + Gate</span>
             <div class="tbar"><div class="tbar-act" style="width:${Math.round((codeAct/total)*100)}%"></div></div>
             <span style="text-align:right">${fmtMin(codeAct)}</span>
           </div>
           <div class="stage-row">
-            <span>⏳ Upstream Wait</span>
+            <span><i class="tk q"></i>Upstream Wait</span>
             <div class="tbar"><div class="tbar-que" style="width:${Math.round((que/total)*100)}%"></div></div>
             <span style="text-align:right">${fmtMin(que)}</span>
           </div>
@@ -2125,7 +2163,7 @@ svg.edges-svg { z-index: 6; }
             <div class="dep-list">
               ${waitingItems.length ? waitingItems.map(m => `
                 <div class="dep-row" data-jump="${escapeHtml(m.id)}">
-                  <span><strong>${glyphFor(m.type)} ${escapeHtml(m.id)}</strong> · 👤 ${fmtMin(m.ownerMin)}</span>
+                  <span><strong>${glyphFor(m.type)} ${escapeHtml(m.id)}</strong> · <i class="tk o"></i>${fmtMin(m.ownerMin)}</span>
                   <button class="btn ok" style="padding:2px 8px;font-size:11px" data-approve="${escapeHtml(m.id)}">✓ Approve</button>
                 </div>
               `).join("") : `<div style="color:var(--text-2);font-size:12px">Zero tickets waiting on you in this tributary!</div>`}
@@ -2153,7 +2191,7 @@ svg.edges-svg { z-index: 6; }
       bodyEl.innerHTML = `
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <span class="sub-pill">Stage: ${escapeHtml(raft.stage)}</span>
-          <span class="sub-pill">${band === 0 ? "In Flight" : "Step +" + (band - 1)}</span>
+          <span class="sub-pill">${band === 0 ? "In flight" : band === 1 ? "Workable now" : "After " + (band - 1)}</span>
           <span class="sub-pill">${fmtUsd(rUsd)} list</span>
           <span class="sub-pill">~${totalLines} / 1500L</span>
         </div>
@@ -2165,7 +2203,7 @@ svg.edges-svg { z-index: 6; }
           <div class="dep-list">
             ${members.map((m, idx) => `
               <div class="dep-row" data-jump="${escapeHtml(m.id)}">
-                <span><strong>#${idx + 1} ${glyphFor(m.type)} ${escapeHtml(m.id)}</strong> · ${fmtUsd(m.listUsd)} · ⚡${fmtMin(m.activeMin)}</span>
+                <span><strong>#${idx + 1} ${glyphFor(m.type)} ${escapeHtml(m.id)}</strong> · ${fmtUsd(m.listUsd)} · <i class="tk a"></i>${fmtMin(m.activeMin)}</span>
                 <button class="btn" style="padding:2px 7px;font-size:11px" data-unfold="${escapeHtml(raft.id)}:${escapeHtml(m.id)}">Unfold</button>
               </div>
             `).join("")}
@@ -2175,7 +2213,7 @@ svg.edges-svg { z-index: 6; }
         <div class="d-sec">
           <h4>Quick Raft Actions</h4>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            ${raft.state !== "active" ? `<button class="btn ok" data-ready-raft="${escapeHtml(raft.id)}">⚡ Ready &amp; Launch</button>` : ""}
+            ${raft.state !== "active" ? `<button class="btn ok" data-ready-raft="${escapeHtml(raft.id)}">Ready &amp; launch</button>` : ""}
             <button class="btn" data-dissolve-raft="${escapeHtml(raft.id)}">Unbundle All Members</button>
           </div>
         </div>
@@ -2214,7 +2252,7 @@ svg.edges-svg { z-index: 6; }
       it.waitingNow === "stale"  ? `🔴 Claimed worker silent for <strong>${fmtMin(it.queueMin)}</strong>.` :
       it.waitingNow === "active" ? `🟢 Worker actively executing right now (<strong>${fmtMin(it.activeMin)}</strong>).` :
       it.waitingNow === "done"   ? `✓ Landed on origin/main.` :
-                                   `⏳ Queued behind upstream dependency (${it.deps.join(", ") || "ready"}).`;
+                                   `<i class="tk q"></i>Queued behind upstream dependency (${it.deps.join(", ") || "ready"}).`;
 
     kickerEl.textContent = `${it.type.toUpperCase()} · ${it.trib}`;
     titleEl.textContent = `${glyphFor(it.type)} ${it.id}: ${it.title}`;
@@ -2225,7 +2263,7 @@ svg.edges-svg { z-index: 6; }
         <span class="sub-pill">${fmtUsd(it.listUsd)} list</span>
         <span class="sub-pill">${it.cachePct || 88}% cache</span>
         <span class="sub-pill">↻ ${rwPct}% rework</span>
-        <span class="sub-pill">${band === -1 ? "Landed" : band === 0 ? "In Flight" : band === 1 ? "Step 0" : `Step +${band - 1}`}</span>
+        <span class="sub-pill">${band === -1 ? "Landed" : band === 0 ? "In flight" : band === 1 ? "Workable now" : `After ${band - 1}`}</span>
       </div>
 
       ${renderTimeBreakdownCard(it.activeMin || 0, it.ownerMin || 0, it.queueMin || 0, liveNote)}
@@ -2234,7 +2272,7 @@ svg.edges-svg { z-index: 6; }
         <h4>Ticket State &amp; Rafting Controls</h4>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           ${it.state !== "approved" && it.state !== "done" ? `<button class="btn ok" data-approve="${escapeHtml(it.id)}">✓ Approve (clears wait!)</button>` : ""}
-          ${it.state !== "done" ? `<button class="btn primary" data-land="${escapeHtml(it.id)}">⚡ Simulate Land</button>` : ""}
+          ${it.state !== "done" ? `<button class="btn primary" data-land="${escapeHtml(it.id)}">Simulate land</button>` : ""}
           ${holderRaft ? `<button class="btn" data-unfold="${escapeHtml(holderRaft.id)}:${escapeHtml(it.id)}">Unfold from ${escapeHtml(holderRaft.id)}</button>` : ""}
           <button class="btn" data-jump-trib="${escapeHtml(it.trib)}">↗ River Stats</button>
         </div>
@@ -2259,7 +2297,7 @@ svg.edges-svg { z-index: 6; }
             const cross = di.trib !== it.trib;
             return `
               <div class="dep-row" data-jump="${escapeHtml(di.id)}">
-                <span><strong>${glyphFor(di.type)} ${escapeHtml(di.id)}</strong> · ${fmtUsd(di.listUsd)} · ⚡${fmtMin(di.activeMin)}</span>
+                <span><strong>${glyphFor(di.type)} ${escapeHtml(di.id)}</strong> · ${fmtUsd(di.listUsd)} · <i class="tk a"></i>${fmtMin(di.activeMin)}</span>
                 <span class="mono" style="font-size:10.5px;color:var(--text-2)">${cross ? `↗ ${escapeHtml(di.trib)}` : di.state}</span>
               </div>
             `;
