@@ -1,3 +1,3 @@
 # Idea refute 001
 
-- F1: none: the finding reads "none", so no line answers it and it stays open for the human.
+- F1: none: no finding to answer (idea-review Verdict approve with Findings F1: none).
