@@ -44,3 +44,14 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-07 02:09	367 specs	0	0	test			463.375	3287.280		463.375	tokens,ai
 2026-12-07 02:09	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured; agy tokens=3521919 in=3382186 out=139733	0	0	build	3521919	gemini-4-neon-high					wall,cpu,ai
 2026-12-07 02:10	R0254: update trace Commit header	0	0	deliver							tokens,wall,cpu,ai
+2026-12-07 02:20	affected	0	0	test			465.610	3222.920		465.610	tokens,ai
+2026-12-07 02:26	1 spec	0	0	test			35.340	28.500		35.340	tokens,ai
+2026-12-07 02:27	2 specs	0	0	test			0.813	0.780		0.813	tokens,ai
+2026-12-07 02:27	2 specs	0	0	test			2.645	2.360		2.645	tokens,ai
+2026-12-07 02:36	affected	0	0	test			522.385	3695.140		522.385	tokens,ai
+2026-12-14 06:58	affected	0	0	test			34.653	134.820		34.653	tokens,ai
+2026-12-14 06:59	1 spec	0	0	test			30.345	23.460		30.345	tokens,ai
+2026-12-14 06:59	1 spec	0	0	test			0.822	0.720		0.822	tokens,ai
+2026-12-14 06:59	2 specs	0	0	test			2.480	2.300		2.480	tokens,ai
+2026-12-14 06:57	2 runs	0	0	other			0.831	0.410			tokens,ai
+2026-12-14 07:00	R0254: update trace after restack onto cmd/dispatch	0	0	deliver							tokens,wall,cpu,ai

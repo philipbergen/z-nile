@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0537 | defect |  | 373 | 10 | 0.0 | 8687650 |
 
-**Total:** +373 / -10 lines, 0.0 agent-minutes, 8687650 tokens over 57 records
-<!-- totals: added=373 removed=10 minutes=0.0 records=57 tokens=8687650 -->
+**Total:** +373 / -10 lines, 0.0 agent-minutes, 8687650 tokens over 68 records
+<!-- totals: added=373 removed=10 minutes=0.0 records=68 tokens=8687650 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
