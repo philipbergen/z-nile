@@ -42,18 +42,56 @@ function stamps.claimFile(raftId: string): string
 	return `.cache/tracker-claim-{raftId}`
 end
 
--- c0116: remembers a rafting claim (`new raft`, `fold`, `recombine`) in this checkout, so a re-run resumes it and
--- `release` gives back only a claim it finds here.
-function stamps.rememberClaim(raftId: string, value: string)
+-- c0274: the stamp of the claim THIS checkout works under, one file per item (a file of its own: tracker-claim-<id>
+-- keeps c0116's meaning, "this checkout owns the rafting claim"). Written by every claim publish and by an adoption in
+-- a worktree (never in the main checkout, which holds no work), read by the beat, the carried `prepared` and `done`
+-- to tell an old owner it lost the claim. It is dropped only by a claim-ending command run in this checkout, never by
+-- the observation that triggers a refusal (dropping it would let the old owner's next move through).
+function stamps.stampFile(id: string): string
+	return `.cache/tracker-stamp-{id}`
+end
+
+local function writeMemory(file: string, value: string)
 	-- in a host's tracker (f0428) a folder that is a link is refused: a write never goes through one
 	local why = claimsLib.remember(
-		`{(string.gsub(process.cwd, "/+$", ""))}/{stamps.claimFile(raftId)}`,
+		`{(string.gsub(process.cwd, "/+$", ""))}/{file}`,
 		value,
 		process.env.ZN_FRONT_DOOR == "1"
 	)
 	if why then
 		cliLib.fail(why)
 	end
+end
+
+function stamps.rememberStamp(id: string, value: string)
+	writeMemory(stamps.stampFile(id), value)
+end
+
+-- stampMemory falls back to the c0116 claim file, so ending the memory removes both
+function stamps.dropStamp(id: string)
+	for _, file in { stamps.stampFile(id), stamps.claimFile(id) } do
+		if fs.isFile(file) then
+			fs.removeFile(file)
+		end
+	end
+end
+
+-- The stamp this checkout remembers for `id`, "" for none. A checkout that claimed before this existed holds only
+-- tracker-claim-<id> (the same stamp for the claims it made), which is read when the stamp file is absent.
+function stamps.stampMemory(id: string): string
+	for _, file in { stamps.stampFile(id), stamps.claimFile(id) } do
+		if fs.isFile(file) then
+			return sh.trim(fs.readFile(file))
+		end
+	end
+	return ""
+end
+
+-- c0116: remembers a rafting claim (`new raft`, `fold`, `recombine`) in this checkout, so a re-run resumes it and
+-- `release` gives back only a claim it finds here.
+function stamps.rememberClaim(raftId: string, value: string)
+	writeMemory(stamps.claimFile(raftId), value)
+	stamps.rememberStamp(raftId, value)
 end
 
 -- The claim this checkout remembers for an item (a raft, or an issue z-design claimed here), or "".

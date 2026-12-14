@@ -8,7 +8,10 @@ local frontLib = require("../front")
 local fs = require("@lune/fs")
 local gateLib = require("../gate")
 local gitroot = require("../gitroot")
+local guardLib = require("../guard")
 local guesscheck = require("../guesscheck")
+local hb = require("../heartbeatedge")
+local heartbeat = require("../heartbeat")
 local layergit = require("../layergit")
 local ledger = require("../ledger")
 local lifecycle = require("../lifecycle")
@@ -26,6 +29,7 @@ local sendback = require("../sendback")
 local sessionread = require("../sessionread")
 local sh = require("../../lib/sh")
 local stack = require("../stack")
+local stamps = require("../stamps")
 local stdio = require("@lune/stdio")
 local store = require("../store")
 local treehash = require("../treehash")
@@ -67,6 +71,21 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	local raft = store.get(pos[1] or cliLib.fail("usage: done <R-id>"))
 	if raft.kind ~= "raft" or raft.state ~= "active" then
 		cliLib.fail(`{raft.id} must be an active raft`)
+	end
+	-- c0274 ("refuse"): the old lead of a readied raft that was taken over (stop, then ready) is refused. Only the work
+	-- claim (active-…) this checkout adopted counts; where origin cannot be read there is nothing to compare
+	local workStamp = stamps.stampMemory(raft.id)
+	if string.match(workStamp, "^active%-") and guardLib.publishing() and not guardLib.guarded(true) then
+		local paths = hb.beatPaths()
+		if paths then
+			local at = hb.claimStampOf(paths, raft.id)
+			local held = heartbeat.holds(workStamp, at)
+			if held == "taken" or held == "ended" then
+				cliLib.fail(
+					`{heartbeat.lostText(raft.id, at)}: this checkout's work is no longer the claim's; stop here (./zn lost lists lost work to pick up)`
+				)
+			end
+		end
 	end
 	-- c0282: every member gets a `delivered` row naming who ran done; read before anything changes
 	local actor = lifecycle.who(opts)
@@ -518,6 +537,9 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 		end
 		break
 	end
+	-- The work claim ends with the raft, after the last step that can roll back: a rolled-back done keeps its memory,
+	-- and a finished worktree is never told it was taken over.
+	stamps.dropStamp(raft.id)
 	if sh.run("git", { "branch", "-f", "main", "HEAD" }).ok then
 		sh.git({ "switch", "--quiet", "main" })
 	else

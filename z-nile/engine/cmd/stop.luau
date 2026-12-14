@@ -6,6 +6,8 @@ local cliLib = require("../cli")
 local frontLib = require("../front")
 local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
+local hb = require("../heartbeatedge")
+local heartbeat = require("../heartbeat")
 local layergit = require("../layergit")
 local lightgit = require("../lightgit")
 local mainguards = require("../mainguards")
@@ -152,6 +154,27 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 	local function stillActive(id: string, now: string): string?
 		return if now == "active" then nil else `{id} is {now} on origin/main, not active: nothing to stop`
 	end
+	-- c0274: the subject records the claim that was given back and its verdict (live or parked, lost, unjudged), so a
+	-- takeover of a lost readied raft (stop, then ready) is traceable in git log. The verdict is a record only (the user:
+	-- "Drop in-place re-adoption"): it is read before the give-back and fails closed
+	local note = heartbeat.stopNote(claim :: string, "unknown", 0)
+	-- hb.beatPaths returns the failure (originPaths would exit the process)
+	local judgedStop: hb.Judged? = nil
+	local stopPaths = hb.beatPaths()
+	if stopPaths then
+		local okCall, got = pcall(function(): hb.Judged
+			return hb.judgeAll(stopPaths)
+		end)
+		judgedStop = if okCall then got else nil
+	end
+	-- unreadable pull requests leave only the stale verdicts unsettled (a live one stays live); unreadable beats leave none
+	if judgedStop and not judgedStop.beatsError then
+		for _, v in judgedStop.verdicts do
+			if v.id == raft.id and v.stamp == claim then
+				note = heartbeat.stopNote(claim :: string, v.kind, v.silent)
+			end
+		end
+	end
 	local raised, levelProblem = lightgit.raisedOf(raft)
 	if levelProblem then
 		cliLib.fail(`stop: {raft.id}: {levelProblem}: fix the review's Level line before stopping the raft`)
@@ -209,7 +232,13 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 			end
 		end
 	elseif raft.state == "active" then
-		r = frontLib.moveOnOrigin(all, "backlog", value, `tracker: stop {raft.id} {rtitle}`, stillActive)
+		r = frontLib.moveOnOrigin(
+			all,
+			"backlog",
+			value,
+			`tracker: stop {raft.id} {rtitle} {note}`,
+			stillActive
+		)
 	else
 		-- a legacy start claimed in place (backlog, status active): a status-only give-back, no move
 		r = restampOnOrigin(all, value, `tracker: {raft.id} prepared`, stillActive)
@@ -231,9 +260,7 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 	if failed then
 		cliLib.fail(`stopped on origin/main, but pulling the main checkout failed: {failed}`)
 	end
-	if fs.isFile(stamps.claimFile(raft.id)) then
-		fs.removeFile(stamps.claimFile(raft.id))
-	end
+	stamps.dropStamp(raft.id) -- the stamp memory and the c0116 claim file
 	sh.run("git", { "fetch", "--quiet", "--prune", "origin" })
 	local layers = layergit.layersOf(raft.id)
 	local branch = if #layers > 0 then layers[#layers].name else gitroot.raftBranch(raft)

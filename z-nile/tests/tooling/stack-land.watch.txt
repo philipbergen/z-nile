@@ -17,13 +17,17 @@ z-nile/engine/checks.luau
 z-nile/engine/claims.luau
 z-nile/engine/cli.luau
 z-nile/engine/closing.luau
+z-nile/engine/cmd/beat.luau
 z-nile/engine/cmd/done.luau
 z-nile/engine/cmd/find.luau
 z-nile/engine/cmd/finish.luau
 z-nile/engine/cmd/ready.luau
+z-nile/engine/cmd/release.luau
 z-nile/engine/cmd/restack.luau
 z-nile/engine/cmd/stack.luau
 z-nile/engine/cmd/start.luau
+z-nile/engine/cmd/status.luau
+z-nile/engine/cmd/stop.luau
 z-nile/engine/cmd/trace.luau
 z-nile/engine/cmd/worktree.luau
 z-nile/engine/compact.luau
@@ -38,6 +42,8 @@ z-nile/engine/gitroot.luau
 z-nile/engine/guard.luau
 z-nile/engine/guesscheck.luau
 z-nile/engine/guesses.luau
+z-nile/engine/heartbeat.luau
+z-nile/engine/heartbeatedge.luau
 z-nile/engine/idalloc.luau
 z-nile/engine/idea.luau
 z-nile/engine/ids.luau

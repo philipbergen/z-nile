@@ -115,3 +115,30 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 08:47	1 spec	0	0	test			13.195	2.630		13.195	tokens,ai
 2026-12-14 08:48	5 specs	0	0	test			50.830	74.400		50.830	tokens,ai
 2026-12-14 08:48	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-11-14 17:44	static	0	0	test			8.169	38.330		8.169	tokens,ai
+2026-11-14 17:44	1 spec	0	0	test			1.638	1.110		1.638	tokens,ai
+2026-11-14 17:45	1 spec	0	0	test			69.720	59.070		69.720	tokens,ai
+2026-11-14 17:47	1 spec	0	0	test			126.206	103.590		126.206	tokens,ai
+2026-11-14 17:49	4 specs	0	0	test			115.321	166.250		115.321	tokens,ai
+2026-11-14 17:54	6 specs	0	0	test			283.416	694.760		283.416	tokens,ai
+2026-11-14 17:55	affected	0	0	test			78.290	205.660		78.290	tokens,ai
+2026-11-14 18:02	1 spec	0	0	test			223.666	143.070		223.666	tokens,ai
+2026-11-14 18:02	6 runs	0	0	other			793.450	1247.050			tokens,ai
+2026-11-14 18:04	c0274: take over a lost claim	79	4	build							tokens,wall,cpu,ai
+2026-11-14 18:26	suite	0	0	test			1.040	0.570		1.040	tokens,ai
+2026-11-14 18:27	1 spec	0	0	test			24.541	21.110		24.541	tokens,ai
+2026-11-14 18:27	3 runs	0	0	other			26.244	21.860			tokens,ai
+2026-11-14 18:27	c0274: done drops the claim memory after the push (review-002 F1, F2, F3)	6	1	build							tokens,wall,cpu,ai
+2026-12-14 09:07	1 spec	0	0	test			2.462	1.890		2.462	tokens,ai
+2026-12-14 09:08	1 spec	0	0	test			14.401	12.080		14.401	tokens,ai
+2026-12-14 09:10	1 spec	0	0	test			14.200	11.900		14.200	tokens,ai
+2026-12-14 09:11	1 spec	0	0	test			6.319	3.110		6.319	tokens,ai
+2026-12-14 09:13	1 spec	0	0	test			54.363	46.320		54.363	tokens,ai
+2026-12-14 09:16	1 spec	0	0	test			72.990	60.770		72.990	tokens,ai
+2026-12-14 09:10	1 run	0	0	other			0.211	0.020			tokens,ai
+2026-12-14 09:18	1 spec	0	0	test			2.689	2.080		2.689	tokens,ai
+2026-12-14 09:19	1 spec	0	0	test			40.788	34.010		40.788	tokens,ai
+2026-12-14 09:21	1 spec	0	0	test			64.047	53.430		64.047	tokens,ai
+2026-12-14 09:22	static	0	0	test			66.907	128.190		66.907	tokens,ai
+2026-12-14 09:25	static	0	0	test			68.412	136.050		68.412	tokens,ai
+2026-12-14 09:25	c0274: reflow the lengthened spec line; watch maps	1	0	build							tokens,wall,cpu,ai

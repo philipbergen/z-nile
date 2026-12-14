@@ -22,8 +22,10 @@ usage: ./zn <command> ...
   release <R-id> [--force]                      give back a rafting claim: what carries its stamp goes back to
                                                 prepared (design ready) or new (z-raft)
   raft-plan [--apply]                           no default raft (f0464): names ./zn ready <id> for each prepared, raftless issue
-  beat <id> [--watch]                           beat a claim: replace its heartbeat branch hb/<stamp> on origin (--watch: every
-                                                5 minutes, only under ./zn run --time S -- ./zn beat <id> --watch)
+  beat <id> [--watch] [--adopt] [--stamp S]     beat a claim: replace its heartbeat branch hb/<stamp> on origin (--watch: every
+                                                5 minutes, only under ./zn run --time S -- ./zn beat <id> --watch). A
+                                                checkout beats only the claim it made; --adopt takes on one it did not
+                                                (--stamp S: only while main still shows S)
   lost                                          list lost claims, longest silent first (a stale claim no pull request
                                                 names; status marks them too)
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
@@ -199,6 +201,7 @@ local function flags(args: { string }, valued: { [string]: boolean }?): ({ strin
 				or a == "--uncovered"
 				or a == "--unattributed"
 				or a == "--watch"
+				or a == "--adopt"
 				or a == "--apply"
 				or a == "--dry-run"
 				or a == "--quiet"

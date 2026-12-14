@@ -7,6 +7,7 @@ local frontLib = require("../front")
 local fs = require("@lune/fs")
 local gitroot = require("../gitroot")
 local guardLib = require("../guard")
+local heartbeat = require("../heartbeat")
 local originLib = require("../origin")
 local publish = require("../publish")
 local sh = require("../../lib/sh")
@@ -33,6 +34,13 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	if not string.match(value, "^preparing%-") then
 		cliLib.fail(
 			`{raftId} has no rafting claim on origin/main (status: {if value ~= "" then value else "none"})`
+		)
+	end
+	-- c0274: a checkout that remembers a different stamp for the raft lost the claim, and --force (the user's word that a
+	-- claim is abandoned) is not for it: it would end the taker's live claim
+	if heartbeat.holds(stamps.stampMemory(raftId), value) == "taken" then
+		cliLib.fail(
+			`{heartbeat.lostText(raftId, value)}: this checkout's claim is gone; do not give it back (./zn lost lists lost work to pick up)`
 		)
 	end
 	local mine = stamps.rememberedClaim(raftId)
@@ -104,6 +112,7 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 		if fs.isFile(stamps.claimFile(id)) then
 			fs.removeFile(stamps.claimFile(id))
 		end
+		stamps.dropStamp(id)
 	end
 	-- no merge: the branch is given up, and it may well conflict with origin/main (another rafting of its issues)
 	print(`released {table.concat(done, ", ")}`)
