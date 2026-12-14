@@ -1,0 +1,9 @@
+$ zn sync
+exit 0
+--- stdout
+synced to <SHA>
+--- stderr
+--- git log --format=%s
+main moves on
+seed
+--- git status --short

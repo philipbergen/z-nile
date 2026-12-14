@@ -1,0 +1,31 @@
+$ zn reach-check
+exit 1
+--- stdout
+--- stderr
+dual live command "version": present in both z-nile/go/cmd/zn/commands.go and z-nile/engine/main.luau
+$ zn reach-check
+exit 1
+--- stdout
+--- stderr
+dual live command "list": present in both z-nile/go/cmd/zn/commands.go and z-nile/engine/main.luau
+dual live command "version": present in both z-nile/go/cmd/zn/commands.go and z-nile/engine/main.luau
+$ zn reach-check --base HEAD~1
+exit 1
+--- stdout
+--- stderr
+dual live command "list": present in both z-nile/go/cmd/zn/commands.go and z-nile/engine/main.luau
+dual live command "version": present in both z-nile/go/cmd/zn/commands.go and z-nile/engine/main.luau
+$ zn reach-check --root z-nile
+exit 1
+--- stdout
+--- stderr
+reach-check: no z-nile/projects.toml in z-nile: the tracker refuses to guess the project roots
+$ zn reach-check --root <FX>/other
+exit 0
+--- stdout
+--- stderr
+$ zn reach-check --bogus
+exit 2
+--- stdout
+--- stderr
+reach-check: unknown argument --bogus

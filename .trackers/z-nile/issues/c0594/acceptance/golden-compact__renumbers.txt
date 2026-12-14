@@ -1,0 +1,30 @@
+$ zn compact --force  (in .worktree/job)
+exit 0
+--- stdout
+compacted 4 issues and 0 rafts; the map is in .trackers/compaction.txt
+--- stderr
+--- git log --format=%s
+tracker: compact ids
+seed
+--- git show --name-status --format= HEAD
+A	.trackers/compaction.txt
+M	.trackers/next
+R095	.trackers/z-nile/issues/c0010/c0010.md	.trackers/z-nile/issues/c0002/c0002.md
+R100	.trackers/z-nile/issues/c0010/check.sh	.trackers/z-nile/issues/c0002/check.sh
+R100	.trackers/z-nile/issues/c0011/acceptance/ok.spec.luau	.trackers/z-nile/issues/c0003/acceptance/ok.spec.luau
+R095	.trackers/z-nile/issues/c0011/c0011.md	.trackers/z-nile/issues/c0003/c0003.md
+R100	.trackers/z-nile/issues/c0011/check.sh	.trackers/z-nile/issues/c0003/check.sh
+R100	.trackers/z-nile/issues/d0012/check.sh	.trackers/z-nile/issues/d0004/check.sh
+R092	.trackers/z-nile/issues/d0012/d0012.md	.trackers/z-nile/issues/d0004/d0004.md
+R100	.trackers/z-nile/issues/done/f0005/check.sh	.trackers/z-nile/issues/done/f0001/check.sh
+R095	.trackers/z-nile/issues/done/f0005/f0005.md	.trackers/z-nile/issues/done/f0001/f0001.md
+R100	.trackers/z-nile/issues/done/f0005/spend.md	.trackers/z-nile/issues/done/f0001/spend.md
+--- file .worktree/job/.trackers/compaction.txt
+# ./zn compact, <DAY>, from origin/main <SHA>
+c0010 c0002
+c0011 c0003
+d0012 d0004
+f0005 f0001
+--- file .worktree/job/.trackers/next
+issue 5 <WORDS>
+raft 1 <WORDS>

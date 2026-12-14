@@ -1,0 +1,16 @@
+$ zn watch-kick
+exit 0
+--- stdout
+--- stderr
+$ zn watch-kick --wait 75 --start 60 --limit 90
+exit 0
+--- stdout
+watch-net: started, log at <FX>/main/.cache/watch-net/<EPOCH>-<PID>.log
+--- stderr
+--- net.exit
+0
+--- net.log
+watch-net: fast suite of every project in <FX>/main/.worktree/watch-net
+watch-net: pushed main
+watch-net: slow tier
+watch-net: slow tier passed
