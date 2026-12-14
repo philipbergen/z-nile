@@ -1,0 +1,13 @@
+artillery/.luaurc
+artillery/check.sh
+artillery/default.project.json
+artillery/selene.toml
+artillery/src/client/Main.client.luau
+artillery/src/server/Main.server.luau
+artillery/src/shared/Logic/.gitkeep
+artillery/stylua.toml
+artillery/tests/inputs.tsv
+artillery/tests/lib/place.luau
+artillery/tests/lib/renamed.luau
+artillery/tests/lib/t.luau
+artillery/tests/run.luau

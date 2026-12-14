@@ -64,8 +64,10 @@ return t.spec("c0120 the old places stay empty", function(it)
 		function()
 			local reg = projects.load(TOP)
 			t.expect(reg.retired[1]).toBe("tracker")
-			for _, p in reg.projects do
-				t.expect(table.find(reg.retired, `{p.name}/.tracker`) ~= nil).toBe(true)
+			-- c0549 override: only the projects c0489 moved had a <name>/.tracker to retire (artillery, registered
+			-- by c0549, never had one)
+			for _, name in { "pickman", "z-nile", "arcade", "portal", "snake", "invaders", "asteroids" } do
+				t.expect(table.find(reg.retired, `{name}/.tracker`) ~= nil).toBe(true)
 			end
 			t.expect(codes(audit.leftovers(TOP, audit.scan(TOP), reg))).toEqual({})
 			local r = process.exec("git", { "ls-files", "--", "tracker" }, { cwd = TOP })

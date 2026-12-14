@@ -15,6 +15,9 @@ local function refused(text: string, needle: string)
 	t.expect(string.find(err or "", needle, 1, true) ~= nil).toBe(true)
 end
 
+-- c0549 override: the projects whose <name>/.tracker root c0489 retired, frozen (a project registered later has none)
+local MOVED_BY_C0489 = { "pickman", "z-nile", "arcade", "portal", "snake", "invaders", "asteroids" }
+
 local function project(name: string, root: string): string
 	return `[[project]]\nname = "{name}"\nroot = "{root}"\n`
 end
@@ -42,8 +45,17 @@ return t.spec("c0114 the project registry", function(it)
 				table.insert(rootsInOrder, p.root)
 			end
 			t.expect(r.retired[1]).toBe("tracker")
-			for _, p in r.projects do
-				t.expect(table.find(r.retired, `{p.name}/.tracker`) ~= nil).toBe(true)
+			-- c0549 override: only the projects c0489 moved had a <name>/.tracker to retire; one registered after it
+			-- (artillery, c0549) never had one, so the rule is that frozen list, and every retired one is a project
+			for _, name in MOVED_BY_C0489 do
+				t.expect(projects.named(r, name) ~= nil).toBe(true)
+				t.expect(table.find(r.retired, `{name}/.tracker`) ~= nil).toBe(true)
+			end
+			for _, root in r.retired do
+				local name = string.match(root, "^([^/]+)/%.tracker$")
+				if name ~= nil then
+					t.expect(table.find(MOVED_BY_C0489, name) ~= nil).toBe(true)
+				end
 			end
 			t.expect(projects.roots(r)).toEqual(rootsInOrder)
 		end

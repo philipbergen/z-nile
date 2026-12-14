@@ -1,0 +1,2 @@
+--!strict
+-- artillery's server entry (c0549 scaffold, as c0184): boots the server adapters as the features arrive.
