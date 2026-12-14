@@ -86,3 +86,9 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 08:26	272 specs	0	0	test			6.550	36.640		6.550	tokens,ai
 2026-12-14 08:26	1 spec	0	0	test			1.863	1.400		1.863	tokens,ai
 2026-12-14 08:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-14 08:26	1 spec	0	0	test			1.443	1.040		1.443	tokens,ai
+2026-12-14 08:28	1 spec	0	0	test			2.053	1.380		2.053	tokens,ai
+2026-12-14 08:29	1 spec	0	0	test			1.651	1.180		1.651	tokens,ai
+2026-12-14 08:30	20 specs	0	0	test			2.454	2.570		2.454	tokens,ai
+2026-12-14 08:32	1 spec	0	0	test			1.654	1.160		1.654	tokens,ai
+2026-12-14 08:32	R0259: trace at the re-finished layer	0	0	code-review							tokens,wall,cpu,ai
