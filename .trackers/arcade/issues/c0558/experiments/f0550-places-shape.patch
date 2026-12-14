@@ -1,0 +1,101 @@
+diff --git a/arcade/src/shared/GameTable.luau b/arcade/src/shared/GameTable.luau
+new file mode 100644
+index 000000000..63c086872
+--- /dev/null
++++ b/arcade/src/shared/GameTable.luau
+@@ -0,0 +1,53 @@
++--!strict
++-- GameTable (f0550): the one editable table that maps every game to its place and the most players one server of
++-- each of its modes takes. A config module outside Logic that requires nothing, so every place, the portal's adapters
++-- and the Lune deploy scripts load it the same way. One entry per paid-play title of the Catalog, in its order.
++export type Mode = "solo" | "pair" | "arena"
++export type Seat = { mode: Mode, cap: number }
++export type Entry = { name: string, place: string, seats: { Seat } }
++
++local function seat(mode: Mode, cap: number): Seat
++	return table.freeze({ mode = mode, cap = cap })
++end
++
++local function entry(name: string, place: string, seats: { Seat }): Entry
++	return table.freeze({ name = name, place = place, seats = table.freeze(seats) })
++end
++
++local GameTable = {}
++
++GameTable.MODES = table.freeze({ "solo", "pair", "arena" } :: { Mode })
++
++GameTable.LIST = table.freeze({
++	entry("pickman", "Games", { seat("solo", 8) }),
++	entry("snake", "Games", { seat("solo", 8), seat("arena", 24) }),
++	entry("invaders", "Games", { seat("solo", 8), seat("pair", 2) }),
++	entry("asteroids", "Games", { seat("solo", 8), seat("pair", 2) }),
++})
++
++function GameTable.entry(name: any): Entry?
++	if type(name) ~= "string" then
++		return nil
++	end
++	for _, e in GameTable.LIST do
++		if e.name == name then
++			return e
++		end
++	end
++	return nil
++end
++
++function GameTable.cap(name: any, mode: any): number?
++	local e = GameTable.entry(name)
++	if e == nil then
++		return nil
++	end
++	for _, s in e.seats do
++		if s.mode == mode then
++			return s.cap
++		end
++	end
++	return nil
++end
++
++return GameTable
+diff --git a/arcade/src/shared/Places.luau b/arcade/src/shared/Places.luau
+index 41ffcee3c..c472f956f 100644
+--- a/arcade/src/shared/Places.luau
++++ b/arcade/src/shared/Places.luau
+@@ -3,19 +3,17 @@
+ -- ServerScriptService attribute `<Name>PlaceId` the publisher writes (0 means not published); the read is passed in,
+ -- so this module stays pure, and every value goes through Travel's place-id check. The one module in the library
+ -- that names the experience's places (Catalog names the games' paid play): data, never branched on.
++local GameTable = require("./GameTable")
+ local Travel = require("./Logic/Travel")
+ 
+-export type Name = "Portal" | "Pickman" | "Snake" | "Invaders" | "Asteroids"
++export type Name = "Portal" | "Games"
+ -- a published place's id under its name; a place that is not published is nil
+ export type Ids = {
+ 	Portal: number?,
+-	Pickman: number?,
+-	Snake: number?,
+-	Invaders: number?,
+-	Asteroids: number?,
++	Games: number?,
+ }
+ 
+-local NAMES: { Name } = { "Portal", "Pickman", "Snake", "Invaders", "Asteroids" }
++local NAMES: { Name } = { "Portal", "Games" }
+ 
+ local Places = {}
+ 
+@@ -47,4 +45,13 @@ function Places.read(read: (attribute: string) -> any): Ids
+ 	return table.freeze(out) :: any
+ end
+ 
++-- The id of the place the game table puts `name` in; nil for a game the table lacks or an unpublished place.
++function Places.game(ids: Ids, name: any): number?
++	local entry = GameTable.entry(name)
++	if entry == nil then
++		return nil
++	end
++	return (ids :: any)[entry.place]
++end
++
+ return Places

@@ -9,6 +9,11 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: the two narrowed f0199 specs are exactly the pinned digests and f0199's check.sh still runs them" \
+	lune run tests/run -- "$A/narrowed.spec.luau"
+check "AC2: the narrowed places.spec and place.spec pass on today's Places" \
+	lune run tests/run -- tests/acceptance/f0199/places.spec.luau tests/acceptance/f0199/place.spec.luau
+check "AC3: f0199's acceptance checks still pass" \
+	bash "$("$ZN_ROOT/zn" find f0199)/check.sh"
 
 finish
