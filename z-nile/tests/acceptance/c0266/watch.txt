@@ -333,6 +333,12 @@ z-nile/tests/acceptance/f0579/facts.mjs
 z-nile/tests/acceptance/f0579/flow.test.mjs
 z-nile/tests/acceptance/f0579/page-harness.mjs
 z-nile/tests/acceptance/f0579/views.test.mjs
+z-nile/tests/acceptance/f0580/approvals.test.mjs
+z-nile/tests/acceptance/f0580/colours.test.mjs
+z-nile/tests/acceptance/f0580/facts.mjs
+z-nile/tests/acceptance/f0580/page-harness.mjs
+z-nile/tests/acceptance/f0580/surfaces.test.mjs
+z-nile/tests/acceptance/f0580/views.test.mjs
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/renamed.luau
