@@ -1,6 +1,6 @@
 # Trace: R0287
 
-Commit: 4c064dc63cb80e33b34a1f8814e5b389bc20be6d
+Commit: 5ea47d38905d679f618e40e43bc7c90c7f89574e
 
 ## Claims
 
@@ -46,4 +46,4 @@ Commit: 4c064dc63cb80e33b34a1f8814e5b389bc20be6d
 | z-nile/projects.toml | c0549:P1, c0549:AC5, c0549:AC7, c0549:AC8 |
 | z-nile/tests/lib/speccache.luau | c0549:P1, c0549:S1 |
 
-Table unchanged after final-review-001: the commits since its layer (`4c064dc63`) are tracker documents only (verification log, review, refute, harvest, guess G11).
+After final-review-001 the layer was finished again with only tracker documents added (verification log, review, refute, harvest, guess G11), so the rows are unchanged.
