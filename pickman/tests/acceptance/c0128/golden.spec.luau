@@ -27,7 +27,7 @@ local F26 = ROOT .. renamed.id("f0026") .. "/adapters.spec.luau"
 local D24 = "7f791c55bab7441df495cc59a1ed1989ff6daa6494e0719e748ef38bd66b992b"
 -- c0380: f0026 adapters pins its three board texts up to the level (f0186 adds the revives after it); D26 is the
 -- digest of that narrowing (c0380 experiments/prototype.patch)
-local D26 = "edfd74c3cd76d3eccd827af745ee6e671262c6f607232fef5a02713b4ef63074"
+local D26 = "74cf2df8cb0b8ff0c468090186df3ea97447a1be72c1074756d8cfbe5a23651f"
 
 local function exactly24(text: string): boolean
 	return pin.digest(text) == D24

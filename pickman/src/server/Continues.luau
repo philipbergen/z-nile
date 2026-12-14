@@ -23,7 +23,7 @@ local TeleportService = game:GetService("TeleportService")
 local PaidPlay = require("@game/ReplicatedStorage/Arcade/Logic/PaidPlay")
 local Receipts = require("@game/ServerStorage/Arcade/Receipts")
 local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
-local Travel = require("@game/ReplicatedStorage/Shared/Logic/Travel")
+local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
 local Wallet = require("@game/ServerStorage/Arcade/Wallet")
 
 local Continues = {}

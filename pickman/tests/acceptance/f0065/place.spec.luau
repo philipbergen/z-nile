@@ -48,7 +48,7 @@ local function includes(list: { any }, target: any): boolean
 end
 
 local function logic(name: string): any
-	return find({ "ReplicatedStorage", "Shared", "Logic", name })
+	return find({ "ReplicatedStorage", "Arcade", "Logic", name })
 end
 
 return t.spec("f0065 the game place's way back", function(it)

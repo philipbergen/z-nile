@@ -7,6 +7,7 @@ local Maze = require("@logic/Maze")
 local PaidPlay = require("@arcade/Logic/PaidPlay")
 local Prices = require("@arcade/Prices")
 local Session = require("@logic/Session")
+local Travel = require("@arcade/Logic/Travel")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
@@ -297,6 +298,8 @@ local function world(mode: any?, shared: any?): any
 			return PaidPlay
 		elseif spec == "@game/ReplicatedStorage/Arcade/Prices" then
 			return Prices
+		elseif spec == "@game/ReplicatedStorage/Arcade/Logic/Travel" then
+			return Travel
 		end
 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
 		if name then
