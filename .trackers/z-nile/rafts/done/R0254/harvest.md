@@ -1,0 +1,3 @@
+- final-review-001 F1 (erred zz-execute): one-off: omitted the two fallback-trigger mutant rows from mutants.md even though pr-merged-fallback.spec.luau killed both
+- final-review-001 F2 (erred z-design, upstream zz-review): one-off: E1 verified the closed-pulls response schema after index catch-up rather than first-second freshness after a merge
+- final-review-001 F3 (erred none): one-off: comment wording in dispatch.luau left unchanged per reviewer recommendation to avoid an unnecessary 368-spec rerun
