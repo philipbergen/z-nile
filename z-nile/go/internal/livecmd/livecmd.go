@@ -24,6 +24,7 @@ type Options struct {
 	StdinTTY    *bool
 	StdoutTTY   *bool
 	Env         []string
+	Stdin       io.Reader
 }
 
 func (o Options) isStdinTTY() bool {
@@ -45,6 +46,13 @@ func (o Options) envList() []string {
 		return o.Env
 	}
 	return os.Environ()
+}
+
+func (o Options) in() io.Reader {
+	if o.Stdin != nil {
+		return o.Stdin
+	}
+	return os.Stdin
 }
 
 func (o Options) out() io.Writer {
@@ -77,7 +85,7 @@ const (
 	ExitTimeout     = 75
 )
 
-const usageText = "usage: znlive serve|register|beat|claim|release|gone|stop|workers|claims|wait|events|poke|emit|app|status|shutdown [flags]"
+const usageText = "usage: znlive serve|register|beat|claim|release|gone|stop|workers|claims|wait|events|poke|emit|app|progress|session|term|status|shutdown [flags]"
 
 type limits map[string]int
 
@@ -132,8 +140,10 @@ func RunLive(args []string, opts Options) int {
 	case "serve":
 		return serve(o, opts)
 	case "register", "beat", "claim", "release", "gone", "stop", "workers", "claims", "wait", "events", "poke",
-		"emit", "app", "status", "shutdown":
+		"emit", "app", "status", "shutdown", "progress", "session":
 		return client(op, kind, o, opts)
+	case "term":
+		return runTerm(o, opts)
 	}
 	fmt.Fprintf(stderr, "znlive: unknown command %q. %s\n", op, usageText)
 	return ExitUsage

@@ -111,6 +111,13 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/scripts/fsevents-meter.sh"] = {
 		['bin="${FSEVENTS_METER_CACHE:-$checkout/.cache}/bin"'] = "the folder the Swift helper is built into on first use: the .cache/bin of the checkout the meter runs in (the current worktree's own ignored folder; ./zn builds znlive into the main checkout's, the meter does not), one executable and a module cache written by swiftc. FSEVENTS_METER_CACHE (a spec's seam to a fixture folder) is refused unless it lies inside that checkout, so the helper is never built outside it (c0179)",
 	},
+	-- f0526: agy's hook and title/statusLine command only run the live layer's binary, never write under .cache
+	["scripts/hooks/post-steps.sh"] = {
+		['znlive="${ZN_LIVE_BIN:-$dir/.cache/bin/znlive}"'] = "the live layer's binary in the session's main checkout, only run (f0526): gobuild.sh builds it",
+	},
+	["z-nile/scripts/agy-status.sh"] = {
+		['[[ -n $znlive || -z $dir || ! -e $dir/.git ]] || znlive="$dir/.cache/bin/znlive"'] = "the same binary, only run (f0526)",
+	},
 	["z-nile/check.sh"] = {
 		["luau-lsp analyze --base-luaurc=.luaurc --platform=standard --ignore='**/.tracker/**' --ignore='**/.trackers/**' --ignore='**/.cache/**' \"${LUNE_DIRS[@]}\""] = "an ignore pattern for the type check; writes nothing (c0120: a home's .cache holds fixtures' copies)",
 		["mkdir -p .cache"] = "the folder itself: the runner and fence.sh refuse a .cache that isn't a plain folder",

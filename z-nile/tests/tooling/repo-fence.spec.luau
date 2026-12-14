@@ -365,6 +365,20 @@ local C0462 = renamed.id("c0462")
 ALLOWED[`z-nile/tests/acceptance/{C0462}/fixture.spec.luau`] = {
 	PICKMAN_TEST_FENCE = "runs the copied runner as a top-level run",
 }
+-- f0526: agy's update_steps hook reads the markers to stand down in a check, never to switch a guard; its spec clears
+-- them for that one hook process, to drive the path that reaches a fixture's fake znlive
+ALLOWED["scripts/hooks/post-steps.sh"] = {
+	PICKMAN_TEST_FENCE = "reads the marker to do nothing inside a check, never to switch a guard off (f0526)",
+	PICKMAN_FENCE_ = "reads PICKMAN_FENCE_SPECS to do nothing inside a check, never to switch a guard off (f0526)",
+}
+ALLOWED["z-nile/tests/tooling/agy-progress.spec.luau"] = {
+	PICKMAN_TEST_FENCE = "clears the marker for one hook or status process against a fixture, never for git or a run (f0526)",
+	PICKMAN_FENCE_ = "clears PICKMAN_FENCE_SPECS for one hook or status process against a fixture, never for git or a run (f0526)",
+}
+ALLOWED["z-nile/tests/acceptance/f0526/skills-and-hooks.spec.luau"] = {
+	PICKMAN_TEST_FENCE = "clears the marker for one hook or status process against a fixture, never for git or a run (f0526)",
+	PICKMAN_FENCE_ = "clears PICKMAN_FENCE_SPECS for one hook or status process against a fixture, never for git or a run (f0526)",
+}
 -- The guard's own hooks (and their helper .repo.sh) name what they guard.
 local EXEMPT_DIRS = { "z-nile/lib/git-hooks/" }
 local function exempt(path: string): boolean

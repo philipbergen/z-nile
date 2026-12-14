@@ -78,6 +78,7 @@ local function baseEnv(bin: string, state: string): { [string]: string }
 		CLAUDE_CODE_SESSION_ID = "",
 		KIMI_SESSION_ID = "",
 		GROK_SESSION_ID = "",
+		ANTIGRAVITY_CONVERSATION_ID = "",
 	}
 end
 

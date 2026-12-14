@@ -17,5 +17,8 @@ description: Undo z-ready, or abort a started raft. Gives the claim back, moves 
    - **Salvaging unraised siblings after a raise stop.** When a final review raised one or more tickets and `./zn stop` emptied the raft, the unraised siblings return to `prepared` with no raft while their old layer branches remain intact. Once an unraised sibling is readied alone (`./zn ready <id>`, or grouped into a named raft and readied), run `./zn salvage <R-new> --from <R-old>` inside `<R-new>`'s worktree to cherry-pick every eligible unraised sibling's finished layer commit (those not depending directly or transitively on any raised ticket) instead of rebuilding them from scratch.
 5. **Whose claim.** Stop only a raft whose claim is yours; ask the user before stopping one you did not ready.
 
+## Progress display
+Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Two steps (stop, report): `update_steps` is optional and the Status Block at the end is enough.
+
 ## Lessons
 Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it.

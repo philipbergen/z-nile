@@ -18,10 +18,11 @@ type Core struct {
 	events   []Event
 	notify   chan struct{} // closed and replaced on every event
 	workers  map[string]*Worker
-	claims   map[string]*Claim // by unit
-	held     map[string]string // worker -> unit
-	waiters  map[string]int    // worker -> open wait calls
-	lastTick time.Duration     // monotonic time of the previous Tick; valid when ticked
+	claims   map[string]*Claim    // by unit
+	held     map[string]string    // worker -> unit
+	waiters  map[string]int       // worker -> open wait calls
+	progress map[string]*Progress // by session; at most MaxProgress
+	lastTick time.Duration        // monotonic time of the previous Tick; valid when ticked
 	ticked   bool
 }
 
@@ -47,7 +48,8 @@ func New(cfg Config) *Core {
 		cfg.LostAfter = 900 * time.Second
 	}
 	return &Core{cfg: cfg, notify: make(chan struct{}), workers: map[string]*Worker{},
-		claims: map[string]*Claim{}, held: map[string]string{}, waiters: map[string]int{}}
+		claims: map[string]*Claim{}, held: map[string]string{}, waiters: map[string]int{},
+		progress: map[string]*Progress{}}
 }
 
 type nullSink struct{}
@@ -88,6 +90,10 @@ func (c *Core) Restore(snap *Snapshot, events []Event) {
 			cp := *cl
 			c.claims[cl.Unit] = &cp
 			c.held[cl.Worker] = cl.Unit
+		}
+		for _, p := range snap.Progress {
+			cp := *p
+			c.progress[p.Session] = &cp
 		}
 	}
 	for _, e := range events {
@@ -130,6 +136,11 @@ func (c *Core) Snapshot() Snapshot {
 		cp := *cl
 		s.Claims = append(s.Claims, &cp)
 	}
+	for _, p := range c.progress {
+		cp := *p
+		s.Progress = append(s.Progress, &cp)
+	}
+	sort.Slice(s.Progress, func(i, j int) bool { return s.Progress[i].Session < s.Progress[j].Session })
 	return s
 }
 
@@ -192,6 +203,9 @@ func (c *Core) apply(e Event) {
 			delete(c.held, e.Worker)
 		}
 		delete(c.workers, e.Worker)
+		if w != nil {
+			c.dropProgress(w.Session)
+		}
 	case "lost":
 		if w != nil {
 			w.State = "lost"
@@ -207,6 +221,19 @@ func (c *Core) apply(e Event) {
 			w.Stop = true
 		}
 	}
+}
+
+// dropProgress forgets a session's progress once no worker has the session. The caller holds mu.
+func (c *Core) dropProgress(session string) {
+	if session == "" {
+		return
+	}
+	for _, w := range c.workers {
+		if w.Session == session {
+			return
+		}
+	}
+	delete(c.progress, session)
 }
 
 func (c *Core) stateOf(id string) string {

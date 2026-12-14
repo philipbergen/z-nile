@@ -20,6 +20,7 @@ z-nile/go/internal/livecmd/client.go
 z-nile/go/internal/livecmd/livecmd.go
 z-nile/go/internal/livecmd/opts.go
 z-nile/go/internal/livecmd/serve.go
+z-nile/go/internal/livecmd/term.go
 z-nile/go/internal/notify/notify.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/where/procs_darwin.go

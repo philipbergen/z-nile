@@ -18,6 +18,7 @@ z-nile/go/internal/livecmd/client.go
 z-nile/go/internal/livecmd/livecmd.go
 z-nile/go/internal/livecmd/opts.go
 z-nile/go/internal/livecmd/serve.go
+z-nile/go/internal/livecmd/term.go
 z-nile/go/internal/livecmd/tty.go
 z-nile/go/internal/livecmd/tty_bsd.go
 z-nile/go/internal/livecmd/tty_linux.go
