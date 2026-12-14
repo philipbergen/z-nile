@@ -248,6 +248,23 @@ Whenever an interactive session stops waiting on a human to run `./zn approve <i
 ## Headless (under `./zn dispatch`)
 When `ZN_DISPATCH=1` is set you run headless and unattended, with the agent's own GitHub credential, and nobody answers a question. Decide execution mechanics (ticket ordering, `depends_on` sequencing, chore splits, and review tactics) autonomously by recording each choice in `guesses.md` via `./zn guess` without halting. Never decide what you would ask the user, and never guess a ruling. For a scope change, invariant violation, or missing credential: write the questions to `$ZN_DISPATCH_DIR/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. The dispatcher stops the chain there until the user answers and runs `./zn dispatch retry <id>`. A refutation or an unclosed high is written under `## Open to the human` in the item's document and you stop without ruling on it: the dispatcher stops the chain on that unruled list until the user rules in the document and runs `./zn dispatch retry <id>`. `./zn land`, `status`, `spend` and every other `./zn` command that publishes tracker state are allowed: the dispatcher pushes that tracker state to `main` for you. Never `git push` to `main` and never merge a pull request: the dispatcher merges at its gates, your credential can't, and `z-nile/bin/git` and `gh` refuse. Record your spend as the skill of your step says. Do not pass `--time` or `--tokens`: the dispatcher records the session's wall, CPU, tokens and model. Start every review with `./zn dispatch zz-review <id> --mode <design|raft|final>` (the Dispatch section above), and give that one command a two-hour timeout (in Claude Code, the Bash tool's `timeout` of 7200000 ms): a review takes minutes, and the dispatcher keeps it alive by its heartbeat.
 
+## Progress display
+Show the person where the work stands. It applies to every interactive `z-` skill (`z-work`, `z-code`, `z-idea`, `z-design`, `z-raft`, `z-ready`, `z-stop`, `z-approve`) and to `zz-execute`. Skip it in a headless run (`ZN_DISPATCH=1`) and inside a clean `zz-review` subagent. The alias skills `z-ticket` and `z-run` show nothing of their own.
+
+**Live checklist (`update_steps`).** In a run of 3 to 12 steps (optional for a one- or two-step run such as `z-ready` or `z-stop`), start `update_steps` once the target and plan are known, and update it in parallel with the first tool call of each phase, layer or `./zn work next` transition. Keep step titles short and name the unit where it helps (`Claim & start R0243`, `Implement f0526`, `Run final review`, `Land stack & clean up`).
+
+**Pause rule.** The checklist hides itself once every step is `done`. When a session pauses on the person (a `wait`, a Stops message, an approval owed, `questions.md`, a missing worker model, or a block), keep the waiting step `in_progress` (`failed` when blocked on an error) and the steps after it `pending`, so it stays on screen. Mark every step `done` only when the skill's work is complete.
+
+**Status Block.** At most 5 lines, in terminal replies only (never in a PR comment, review file or tracker document), and only when the session pauses on the person, hands an activity to a background `./zn dispatch`, or stops or completes:
+
+```markdown
+**Progress — `<skill>` | `<unit>: <short title>`**
+- **Status:** `<Working | Waiting on dispatch (<step>, <model>) | Waiting for approval | Blocked | Waiting for worker | Done>`
+- **Completed:** `<done items or phases, or none yet>`
+- **Working on:** `<current phase, ticket, layer or action>`
+- **Next:** `<the next step, or the command the person owes>`
+```
+
 ## Lessons
 Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
 

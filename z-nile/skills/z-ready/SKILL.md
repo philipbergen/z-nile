@@ -21,5 +21,8 @@ description: Ready a raft for execution, which claims it, moves it and its issue
 
 To change what every prompt contains, edit `z-nile/templates/prompt.md` or the skills. Don't hand-edit individual prompts.
 
+## Progress display
+Read the `## Progress display` section of `z-nile/skills/zz-rules/SKILL.md` and follow it. Two steps (ready, report): `update_steps` is optional and the Status Block at the end is enough.
+
 ## Lessons
 Read the `## Lessons` section of `z-nile/skills/zz-rules/SKILL.md` and follow it.

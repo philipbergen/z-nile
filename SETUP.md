@@ -35,6 +35,18 @@ z-nile/setup.sh
 3. In `pickman/` (the game's home: its Rojo projects are there), `rojo serve`, then Connect in Studio. You should see `ReplicatedStorage.Shared`, `ServerScriptService.Server` and `StarterPlayer.StarterPlayerScripts.Client`. Play prints `[pickman] server started` and `[pickman] client started`.
 4. The lobby place: in `pickman/`, `rojo serve lobby.project.json`, then Connect and Play: a black screen titled HISCORES with an UNAVAILABLE button, and `[pickman] lobby server started` and `[pickman] lobby client started`. To turn the button on, set the attribute `GamePlaceId` on `ServerScriptService` to the id of the game place (Studio refuses the teleport itself; it works in a published session).
 
+## Antigravity (`agy`) window title and status line (optional)
+A running `z-` skill shows its item, step counts and next step in the terminal's window title and in `agy`'s status line. After `./zn live build`, add to `~/.gemini/antigravity-cli/settings.json` (use this checkout's absolute path):
+
+```json
+{
+  "title": { "type": "command", "command": "/path/to/repo/z-nile/scripts/agy-status.sh title" },
+  "statusLine": { "type": "command", "command": "/path/to/repo/z-nile/scripts/agy-status.sh statusline" }
+}
+```
+
+The progress comes from the `update_steps` hook in `.agents/hooks.json` (`scripts/hooks/post-steps.sh`). Without the live layer's binary, or outside a repository, the command prints the folder and the agent's state. `ZN_LIVE=off` turns the progress off.
+
 ## Agents on this host
 - **Claude Code**: `CLAUDE.md` imports `AGENTS.md`. The hooks in `.claude/settings.json` format and lint each `.luau` edit, guard Bash/Monitor calls, and reap on SessionEnd; `.claude/skills/*` links are managed by `./zn skills`.
 - **Antigravity (`agy`)**: `.agents/skills.json` (managed by `./zn skills`), `.agents/hooks.json` (the same `scripts/hooks/` guards, `PreInvocation` lint injection, and conversation-scoped `Stop` reaping), and `.agents/agents/verifier.md` (read-only sandboxed verification subagent). Verify parity with `./zn doctor --parity` or `./zn doctor`.

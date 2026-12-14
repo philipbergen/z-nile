@@ -86,11 +86,30 @@ type Claim struct {
 	Tags
 }
 
+// Progress holds the latest live step summary for one CLI session.
+type Progress struct {
+	Session   string  `json:"session"`
+	Skill     string  `json:"skill,omitempty"`
+	Unit      string  `json:"unit,omitempty"`
+	Status    string  `json:"status,omitempty"`
+	Done      string  `json:"done,omitempty"`
+	Now       string  `json:"now,omitempty"`
+	Next      string  `json:"next,omitempty"`
+	DoneCount int     `json:"done_count,omitempty"`
+	Total     int     `json:"total,omitempty"`
+	UpdatedAt float64 `json:"updated_at"`
+}
+
+// MaxProgress bounds the sessions whose progress is kept; a new one above it evicts the oldest.
+const MaxProgress = 64
+
 // Snapshot is the state at one seq, written at exit.
 type Snapshot struct {
 	Seq     int64     `json:"seq"`
 	Workers []*Worker `json:"workers"`
 	Claims  []*Claim  `json:"claims"`
+	// Progress is each session's latest step summary, sorted by session.
+	Progress []*Progress `json:"progress,omitempty"`
 }
 
 // Request is the one request shape on the wire; fields an op does not use are ignored.
@@ -126,6 +145,14 @@ type Request struct {
 	Port    int     `json:"port,omitempty"`  // app: the TCP port to serve on, 0 for any free one
 	Page    string  `json:"page,omitempty"`  // app: the absolute path of the app page
 	Owner   bool    `json:"owner,omitempty"` // app: mint and return an owner token fragment when invoked by a clean human terminal
+	// The fields of a progress op: the session's step summary.
+	Skill     string `json:"skill,omitempty"`
+	Status    string `json:"status,omitempty"`
+	Done      string `json:"done,omitempty"`
+	Now       string `json:"now,omitempty"`
+	Next      string `json:"next,omitempty"`
+	DoneCount int    `json:"done_count,omitempty"`
+	Total     int    `json:"total,omitempty"`
 }
 
 // Reply is one JSON object: always ok and seq; a refusal adds refused and why.

@@ -25,6 +25,8 @@ type optsState struct {
 	port                                       int
 	http, owner, open, urlStderr               bool
 	visited                                    map[string]bool
+	skill, done, now, next, status             string
+	doneCount, total                           int
 }
 
 func (o *optsState) bind(fs *flag.FlagSet) {
@@ -33,10 +35,13 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 		"action": &o.action, "step": &o.step, "needs": &o.needs, "outcome": &o.outcome, "ref": &o.ref,
 		"reason": &o.reason, "kind": &o.kind, "raft": &o.raft, "project": &o.project, "tributary": &o.tributary,
 		"risk": &o.risk, "model": &o.model, "lost-after": &o.lostAfter, "idle-exit": &o.idleExit,
-		"tick-every": &o.tickEvery, "check-every": &o.checkEvery, "sock-dir": &o.sockDir, "page": &o.page} {
+		"tick-every": &o.tickEvery, "check-every": &o.checkEvery, "sock-dir": &o.sockDir, "page": &o.page,
+		"skill": &o.skill, "done": &o.done, "now": &o.now, "next": &o.next, "status": &o.status} {
 		fs.StringVar(p, name, "", name)
 	}
 	fs.IntVar(&o.pid, "pid", 0, "pid")
+	fs.IntVar(&o.doneCount, "done-count", 0, "steps done")
+	fs.IntVar(&o.total, "total", 0, "steps in all")
 	fs.IntVar(&o.round, "round", 0, "round")
 	fs.IntVar(&o.port, "port", 0, "TCP port of the app on 127.0.0.1 (0: any free one)")
 	fs.BoolVar(&o.http, "http", false, "serve: also serve the app on 127.0.0.1")
@@ -53,14 +58,15 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 }
 
 // sessionEnv are the variables a CLI exports its session id in, in the order they are tried.
-var sessionEnv = []string{"CLAUDE_CODE_SESSION_ID", "KIMI_SESSION_ID", "GROK_SESSION_ID"}
+var sessionEnv = []string{"CLAUDE_CODE_SESSION_ID", "KIMI_SESSION_ID", "GROK_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID"}
 
 // request builds the wire request. Every op but register takes its worker from ZN_WORKER when --worker is absent;
 // register never reads it (a subagent's register would otherwise take its parent's id), and takes its session from
 // the CLI's own variable when --session is absent.
 func (o *optsState) request(op, kind, dir string) live.Request {
 	w := o.worker
-	if w == "" && op != "register" {
+	// progress and session name their session, never a worker: a read must not revive one from the environment
+	if w == "" && op != "register" && op != "progress" && op != "session" {
 		w = os.Getenv("ZN_WORKER")
 	}
 	session := o.session
@@ -77,7 +83,8 @@ func (o *optsState) request(op, kind, dir string) live.Request {
 		Needs: o.needs, Tags: live.Tags{Raft: o.raft, Project: o.project, Tributary: o.tributary, Risk: o.risk,
 			Round: o.round, Model: o.model},
 		Outcome: o.outcome, Tokens: o.tokens, Seconds: o.seconds, Wall: o.wall, Ref: o.ref, Reason: o.reason, Kind: kind,
-		Follow: o.follow, Timeout: o.timeout, Port: o.port, Page: o.page, Owner: o.owner}
+		Follow: o.follow, Timeout: o.timeout, Port: o.port, Page: o.page, Owner: o.owner, Skill: o.skill, Done: o.done,
+		Now: o.now, Next: o.next, Status: o.status, DoneCount: o.doneCount, Total: o.total}
 	if o.can != "" {
 		r.Can = strings.Split(o.can, ",")
 	}
