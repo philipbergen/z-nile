@@ -634,9 +634,107 @@ async function pageCases() {
     check("withParts: the page holds the stats row the case adds a part after", page.includes(row));
     p.run('LiveApp.result.register("stats.extra", { part: () => "<p>extra</p>" });');
     p.run('LiveApp.result.register("stats", { paint() { ensurePage("stats-live"); document.getElementById("pg-body").innerHTML = \'<div class="st-root"><input data-k="st-in" id="st-in"></div>\'; globalThis.__in = document.getElementById("st-in"); } })');
-    const b = p.elOf("#pg-body"), last = b.children[b.children.length - 1];
-    check("withParts: a part the painter did not place gets its slot, appended after what it wrote", !!last && last.getAttribute("data-slot") === "stats.extra" && /extra/.test(last.innerHTML), b.innerHTML.slice(0, 200));
+    const b = p.elOf("#pg-body"), last = Array.from(b.children).find(x => x.getAttribute("data-slot") === "stats.extra");
+    check("withParts: a part the painter did not place gets its slot, appended after what it wrote", !!last && /extra/.test(last.innerHTML) && Array.from(b.children).indexOf(last) > Array.from(b.children).indexOf(p.elOf(".st-root")), b.innerHTML.slice(0, 200));
     check("withParts: what the painter wrote is the same element after it (never written again)", p.elOf("#st-in") === p.box.__in && p.box.__in.isConnected);
+  }
+  // f0580 final review 001, F1 to F3 and F6 to F8: what the sequestered acceptance specs do not pin, pinned where the gate runs it
+  {
+    const mk = (id, p) => p.all('[data-mock-of="' + id + '"]')[0];
+    const reader = (p, url) => { p.box.FileReader = function () { this.readAsText = f => { this.result = f.text; this.onload(); }; this.readAsDataURL = f => { this.result = url || "data:" + f.type + ";base64,AAAA"; this.onload(); }; }; };
+    const fileOf = (name, type, body) => ({ name, type, size: (body || "x").length, text: body || "" });
+    // F1 and F2: a file drag is stopped everywhere, taken on the area, and only data: pictures attach
+    {
+      const p = file("#/ideas"); reader(p);
+      const area = () => p.elOf('[data-mock-of="ideas.attach"] [data-files]'), figs = () => p.all('[data-mock-of="ideas.attach"] [data-att]').length;
+      const heading = p.elOf("#view h1, #view h2, #view h3");
+      check("files: dragover on the area is prevented", p.fire("dragover", area(), { dataTransfer: { types: ["Files"], files: [] } }).defaultPrevented === true);
+      check("files: a file dragged over anything else is prevented too (a missed drop must not open it)", p.fire("dragover", heading, { dataTransfer: { types: ["Files"], files: [] } }).defaultPrevented === true);
+      check("files: a text drag over a heading is left alone", p.fire("dragover", heading, { dataTransfer: { types: ["text/plain"], files: [] } }).defaultPrevented === false);
+      const n = figs();
+      check("files: a file dropped outside the area is prevented and attaches nothing", p.fire("drop", heading, { dataTransfer: { types: ["Files"], files: [fileOf("s.png", "image/png")] } }).defaultPrevented === true && figs() === n);
+      check("files: a text drop is not prevented", p.fire("drop", heading, { dataTransfer: { types: ["text/plain"], files: [] } }).defaultPrevented === false);
+      check("files: a drop on the area is prevented", p.fire("drop", area(), { dataTransfer: { types: ["Files"], files: [fileOf("a.png", "image/png")] } }).defaultPrevented === true && figs() === n + 1);
+      for (const [name, type] of [["a.gif", "image/gif"], ["a.webp", "image/webp"], ["a.jpg", "image/jpeg"]]) { p.fire("drop", area(), { dataTransfer: { types: ["Files"], files: [fileOf(name, type)] } }); check("files: " + name + " is attached", !!p.all('[data-mock-of="ideas.attach"] [data-att="' + name + '"]').length); }
+      for (const bad of ["blob:http://x/1", "https://x/y.png"]) {
+        const q = file("#/ideas"); reader(q, bad);
+        q.fire("drop", q.elOf('[data-mock-of="ideas.attach"] [data-files]'), { dataTransfer: { types: ["Files"], files: [fileOf("u.png", "image/png")] } });
+        check("files: a picture whose URL is " + bad.slice(0, 5) + " is refused, not attached", !q.all('[data-mock-of="ideas.attach"] [data-att]').length && /could not be read/.test(q.elOf('[data-mock-of="ideas.attach"]').textContent));
+      }
+    }
+    // F2: triage checks fixes, a saved view's load sets its bucket
+    {
+      const p = file("#/ticket/f0578"), t = () => mk("ticket.triage", p);
+      p.click('[data-mock-of="ticket.triage"] [data-k="tr-fixes"]'); p.type("zz9");
+      p.click('[data-mock-of="ticket.triage"] [data-act="tr-save"]');
+      check("triage: a fixes id that is not an id is named and refuses Save", /Fix the ids first: zz9/.test(t().textContent) && !/Saved: risk/.test(t().textContent), t().textContent.slice(0, 200));
+      const q = file("#/stats");
+      q.choose('[data-mock-of="stats.explorer"] #st-slice', "time"); q.choose('[data-mock-of="stats.explorer"] #st-bucket', "month");
+      q.click('[data-mock-of="stats.explorer"] [data-st-load="Rework by tributary"]');
+      const svg = () => q.elOf('[data-mock-of="stats.explorer"] svg[data-chart]').getAttribute("data-chart");
+      check("stats: loading a saved view sets every selector, its bucket too", svg().split("|")[3] === "week", svg());
+      check("stats: the chart has a legend naming first pass and rework", /First pass/.test(q.elOf('[data-mock-of="stats.explorer"] [data-legend="chart"]').textContent) && /Rework/.test(q.elOf('[data-mock-of="stats.explorer"] [data-legend="chart"]').textContent));
+    }
+    // F2: the one key, while composing, with the menu open, in a contentEditable; F3: with a passkey prompt open
+    {
+      const p = file("#/approvals"), drawer = () => p.elOf('[data-mock-of="approvals.rework"] [data-drawer]').getAttribute("data-drawer");
+      p.press("r", { isComposing: true }); check("keys: r while composing does nothing", drawer() === "closed");
+      p.click('#top [data-act="menu"]'); p.press("r"); check("keys: r with the menu open does nothing", drawer() === "closed");
+      p.press("Escape");
+      const ce = p.elOf('[data-mock-of="approvals.idea"] .pl-strip'); ce.isContentEditable = true; p.fire("keydown", ce, { key: "r" });
+      check("keys: r in a contentEditable does nothing", drawer() === "closed"); ce.isContentEditable = false;
+      p.click('[data-mock-of="approvals.passkey"] [data-act="pk-start"]');
+      check("passkey: the prompt takes focus", p.doc.activeElement.getAttribute("data-k") === "pk-touch", p.doc.activeElement.outerHTML.slice(0, 100));
+      p.press("r"); check("passkey: a key does nothing behind the open prompt", drawer() === "closed");
+      p.press("Escape");
+      check("passkey: Escape cancels the prompt and says nothing was signed", p.elOf('[data-mock-of="approvals.passkey"] [data-pk]').getAttribute("data-pk") === "cancelled" && /nothing was signed/.test(p.elOf('[data-mock-of="approvals.passkey"]').textContent));
+      check("passkey: focus goes back to the control that opened it", p.doc.activeElement.getAttribute("data-k") === "pk-start", p.doc.activeElement.outerHTML.slice(0, 100));
+      p.click('[data-mock-of="approvals.rework"] [data-act="rw-open"]');
+      check("drawer: it takes focus into its note", p.doc.activeElement.getAttribute("data-k") === "rw-note", p.doc.activeElement.outerHTML.slice(0, 100));
+      p.press("Escape");
+      check("drawer: Escape closes it and focus returns to Send back", drawer() === "closed" && p.doc.activeElement.getAttribute("data-k") === "rw-open", p.doc.activeElement.outerHTML.slice(0, 100));
+      // final review 002 F1: each inline prompt is followed by its own mark
+      {
+        const q = file("#/approvals"), K = id => '[data-mock-of="' + id + '"] ', fk = () => q.doc.activeElement.getAttribute("data-k");
+        const pk = () => q.elOf(K("approvals.passkey") + "[data-pk]").getAttribute("data-pk"), dr = () => q.elOf(K("approvals.rework") + "[data-drawer]").getAttribute("data-drawer");
+        q.click(K("approvals.rework") + '[data-act="rw-open"]');
+        q.click(K("approvals.passkey") + '[data-act="pk-start"]');
+        check("prompts: with the drawer open, the passkey prompt takes focus", fk() === "pk-touch" && dr() === "open", fk());
+        q.click(K("approvals.passkey") + '[data-act="pk-cancel"]');
+        check("prompts: cancelling the passkey with the drawer open gives focus back to its own opener", fk() === "pk-start" && dr() === "open", fk());
+        q.click(K("approvals.passkey") + '[data-act="pk-start"]');
+        q.press("Escape");
+        check("prompts: Escape with both open closes only the one opened last, focus on its opener", pk() === "cancelled" && dr() === "open" && fk() === "pk-start", pk() + " " + dr() + " " + fk());
+        q.press("Escape");
+        check("prompts: the next Escape closes the drawer, focus on Send back", dr() === "closed" && fk() === "rw-open", dr() + " " + fk());
+        q.click(K("approvals.passkey") + '[data-act="pk-start"]');
+        q.click(K("approvals.rework") + '[data-act="rw-open"]');
+        check("prompts: the drawer opened over the passkey prompt takes focus", fk() === "rw-note", fk());
+        q.click(K("approvals.rework") + '[data-act="rw-cancel"]');
+        check("prompts: cancelling the drawer with the passkey prompt open leaves focus on Send back, never the body", fk() === "rw-open" && pk() === "prompt", fk());
+        q.click(K("approvals.passkey") + '[data-act="pk-touch"]');
+        check("prompts: after Touch the key, focus is on the signed status", pk() === "signed" && q.doc.activeElement.hasAttribute("data-focus-rest"), q.doc.activeElement.outerHTML.slice(0, 80));
+        const r = file("#/approvals");
+        r.click(K("approvals.rework") + '[data-act="rw-open"]');
+        r.click(K("approvals.guesses") + '[data-k="gpick-1"]');
+        check("prompts: another act while the drawer is open does not pull focus into its note", /^gpick-/.test(r.doc.activeElement.getAttribute("data-k") || ""), r.doc.activeElement.getAttribute("data-k"));
+      }
+    }
+    // F2 and F6: the Talk note comes before the hand-over, is empty on reopening and is cut at 300; ruled takes a G<n> only
+    {
+      const p = file("#/approvals");
+      p.click('[data-mock-of="approvals.guesses"] [data-act="talk"]');
+      const order = () => { const h = p.elOf("#pop").innerHTML; return h.indexOf("data-talk-note") > 0 && h.indexOf("data-talk-note") < h.indexOf('data-k="pop-term"'); };
+      check("talk: the note comes before Open in terminal", order());
+      p.run('MOCK.act("talk", "input", { talkNote: "1", value: "x".repeat(301) }, st.route)');
+      check("talk: the note is cut at 300", /<textarea[^>]*>x{300}<\/textarea>/.test(p.json('MOCK.render("talk", st.route)')), "");
+      p.press("Escape"); p.click('[data-mock-of="approvals.guesses"] [data-act="talk"]');
+      check("talk: the note is empty when the popover opens again", /<textarea[^>]*><\/textarea>/.test(p.elOf("#pop").innerHTML), p.elOf("#pop").innerHTML.slice(0, 300));
+      p.press("Escape");
+      p.run('MOCK.tell("ruled", { tid: "d0331", g: "bogus", state: "approved" }, st.route); allMarks().forEach(redrawWhole)');
+      const ap = () => p.elOf('[data-mock-of="approvals.actions"]').textContent + p.elOf('[data-mock-of="approvals.guesses"]').textContent;
+      check("ruled: a g that is not G<n> is ignored by the strip and the guess cards (no Last ruling names it)", !/bogus/.test(ap()) && !p.all("[data-last-ruling]").length, ap().slice(0, 200));
+    }
   }
   // seen in round 2: over http, before the first state, the pill says it is loading (never "not live yet", never a made-up count)
   {

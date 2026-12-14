@@ -1307,7 +1307,12 @@
       /* the page's own list table and link class (the Tickets list's .tkw and table.tk, its id links a.lk and its title links .tl-a), so both themes and visited links keep the page's colours */
       const th = s => '<th scope="col">' + s + "</th>";
       return '<p class="tk-count">' + n + " of " + rows.length + ' surfaces are live</p><div class="tkw"><table class="tk"><thead><tr>' + th("Surface") + th("Where") + th("Owner") + th("Owner status") + th("State") + "</tr></thead><tbody>" +
-        rows.map(r => { const on = live.has(r.id); return '<tr data-surface="' + esc(r.id) + '" data-state="' + (on ? "live" : "mock") + '"><td>' + esc(r.title) + " " + mono(r.id) + "</td><td>" + (r.route ? '<a class="tl-a" href="' + esc(r.route) + '">' + esc(r.where) + "</a>" : esc(r.where)) + '</td><td class="c-id">' + (r.owner ? '<a class="lk mono" href="#/ticket/' + esc(r.owner) + '">' + esc(r.owner) + "</a>" : "none") + "</td><td>" + esc(status(r.owner)) + "</td><td>" + (on ? "live" : "mock") + "</td></tr>"; }).join("") + "</tbody></table></div>";
+        rows.map(r => { const on = live.has(r.id); return '<tr data-surface="' + esc(r.id) + '" data-state="' + (on ? "live" : "mock") + '"><td>' + esc(r.title) + " " + mono(r.id) + "</td><td>" + (r.route ? '<a class="tl-a" href="' + esc(r.route) + '">' + esc(r.where) + "</a>" : esc(r.where)) + '</td><td class="c-id">' + (r.owner ? '<a class="lk mono" href="#/ticket/' + esc(r.owner) + '">' + esc(r.owner) + "</a>" : "none") + "</td><td>" + esc(status(r.owner)) + "</td><td>" + (on ? "live" : "mock") + "</td></tr>"; }).join("") + "</tbody></table></div>" + noTicket(rows);
+    }
+    /* f0580: the surfaces no ticket owns yet, so each one is seen to need a capture */
+    function noTicket(rows) {
+      const none = rows.filter(r => !r.owner);
+      return '<h2 id="cov-none">No ticket yet</h2>' + (none.length ? '<ul class="cov-none" aria-labelledby="cov-none">' + none.map(r => '<li data-no-ticket="' + esc(r.id) + '">' + esc(r.title) + " " + mono(r.id) + ": " + esc(r.where) + "</li>").join("") + "</ul>" : "<p>Every surface has a ticket.</p>");
     }
     return { card, claims, header, body, badge, empty, UNREACHABLE, approvals, themes, detail, links, md, copyFail, waitingItems, setup, coverage };
   }
@@ -1426,7 +1431,7 @@
     const onScreen = () => { const r = st.route || { view: st.view }; return typeof g.surfaceOf === "function" ? g.surfaceOf(r) : r.kind ? r.kind : st.view; };
     const viewSurface = () => { const s = SURF[onScreen()]; return LIVE.on && s && !s.part ? s : null; };
     const REG = () => (typeof SURFACES !== "undefined" && Array.isArray(SURFACES) ? SURFACES : []);
-    const partIds = (main, place) => REG().filter(x => x.id.indexOf(main + ".") === 0 && (x.place || "body") === (place || "body")).map(x => x.id);
+    const partIds = (main, place) => REG().filter(x => (x.id.indexOf(main + ".") === 0 || String(x.also || "").split(" ").includes(main)) && (x.place || "body") === (place || "body")).map(x => x.id);
     const allParts = main => REG().filter(x => x.id.indexOf(main + ".") === 0).map(x => x.id); // the top bar's and the body's
     const badgeName = () => { const r = st.route || {}; return isDetail() ? r.kind.charAt(0).toUpperCase() + r.kind.slice(1) : label(st.view) + (r.kind === "queue" ? " queue entry" : ""); };
     function updateBadge() {
@@ -1443,7 +1448,7 @@
       const v = $("#view"), sc = v.scrollTop;
       withFocus(() => {
         $("#pg-h").innerHTML = R.header(LIVE.state);
-        $("#pg-body").innerHTML = fill('<div class="wlayout">' + R.body(LIVE.state, LIVE.err, UN.resp ? { units: UN, approvals: AP.resp, themes: TH.resp } : null) + '<div data-slot="workers.queue"></div></div>');
+        paintBody("workers", "wlayout", fill(R.body(LIVE.state, LIVE.err, UN.resp ? { units: UN, approvals: AP.resp, themes: TH.resp } : null) + '<div data-slot="workers.queue"></div>')); // f0580: the other parts (claims, spawn) follow the grid and survive repaints
       });
       v.scrollTop = sc;
     }
@@ -1468,7 +1473,7 @@
     const isLivePart = id => LIVE.on && !!SURF[id] && typeof SURF[id].part === "function";
     function paintBody(main, cls, inner) {
       const b = $("#pg-body"); if (!b) return;
-      const kids = Array.from(b.children || []), root = kids[0], parts = partIds(main);
+      const kids = Array.from(b.children || []), root = kids[0], parts = partIds(main).filter(id => String(inner).indexOf('data-slot="' + id + '"') < 0); // a slot the painter placed inside its root is its own
       const kept = !!root && root.className === cls && kids.slice(1).map(x => x.getAttribute("data-slot")).join(" ") === parts.join(" ");
       if (!kept) { b.innerHTML = fill('<div class="' + cls + '">' + inner + "</div>" + parts.map(id => '<div data-slot="' + id + '"></div>').join("")); return; }
       root.innerHTML = inner;
