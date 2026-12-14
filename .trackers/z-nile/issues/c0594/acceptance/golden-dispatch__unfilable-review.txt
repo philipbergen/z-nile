@@ -1,0 +1,111 @@
+$ zn dispatch zz-review c0010 --mode design --cli claude  (in .worktree/prep-first-chore)
+exit 1
+--- stdout
+dispatch: the writer's model could not be read (c0010 has no prep spend row with a model): same-model is not reported
+dispatch: zz-review c0010 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
+dispatch: zz-review on claude: ok (done), 123 tokens
+spend: c0010 design-review 123 tokens claude-heavy-high
+--- stderr
+dispatch: the reviewer wrote no review (<FX>/main/.cache/dispatch/c0010/review.md)
+$ zn dispatch zz-review c0010 --mode design --cli claude  (in .worktree/prep-first-chore)
+exit 0
+--- stdout
+dispatch: the writer's model could not be read (c0010 has no prep spend row with a model): same-model is not reported
+dispatch: zz-review c0010 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
+dispatch: zz-review on claude: ok (done), 123 tokens
+dispatch: the review is .trackers/z-nile/issues/c0010/design-review-001.md
+spend: c0010 design-review 123 tokens claude-heavy-high
+--- stderr
+$ zn dispatch zz-review c0010 --mode design --cli claude  (in .worktree/prep-first-chore)
+exit 1
+--- stdout
+dispatch: the writer's model could not be read (c0010 has no prep spend row with a model): same-model is not reported
+--- stderr
+dispatch: .trackers/z-nile/issues/c0010/design-review-001.md has no Verdict line and no findings: fix the file or redo the round
+$ zn dispatch zz-review c0010 --mode nope --cli claude  (in .worktree/prep-first-chore)
+exit 1
+--- stdout
+--- stderr
+tracker dispatch: zz-review has no mode nope (design, raft, final)
+$ zn dispatch zz-review c0010 --mode design --cli claude
+exit 1
+--- stdout
+dispatch: the writer's model could not be read (c0010 has no prep spend row with a model): same-model is not reported
+--- stderr
+tracker dispatch: zz-review runs in its author's worktree, not the main checkout
+--- git status --short
+?? .trackers/z-nile/issues/c0010/design-review-001.md
+--- file .cache/dispatch/c0010/state.json
+{
+  "cli": "claude",
+  "detail": ".trackers/z-nile/issues/c0010/design-review-001.md has no Verdict line and no findings: fix the file or redo the round",
+  "dir": "<FX>/main/.cache/dispatch/c0010",
+  "history": [
+    {
+      "cli": "claude",
+      "detail": "done",
+      "model": "claude-heavy-high",
+      "outcome": "ok",
+      "runtime": "claude-cli",
+      "step": "zz-review",
+      "tokens": 123
+    },
+    {
+      "cli": "",
+      "detail": "the reviewer wrote no review (<FX>/main/.cache/dispatch/c0010/review.md)",
+      "model": "",
+      "outcome": "failed",
+      "runtime": "",
+      "step": "zz-review",
+      "tokens": 0
+    },
+    {
+      "cli": "claude",
+      "detail": "done",
+      "model": "claude-heavy-high",
+      "outcome": "ok",
+      "runtime": "claude-cli",
+      "step": "zz-review",
+      "tokens": 123
+    },
+    {
+      "cli": "",
+      "detail": ".trackers/z-nile/issues/c0010/design-review-001.md has no Verdict line and no findings: fix the file or redo the round",
+      "model": "",
+      "outcome": "failed",
+      "runtime": "",
+      "step": "zz-review",
+      "tokens": 0
+    }
+  ],
+  "id": "c0010",
+  "merged": {},
+  "mode": "step",
+  "model": "claude-heavy-high",
+  "outcome": "failed",
+  "pending": {},
+  "pushed": {},
+  "reviewMode": "design",
+  "runtime": "claude-cli",
+  "startedAt": "<TIME>",
+  "step": "zz-review",
+  "tokens": 0,
+  "worktree": "<FX>/main/.worktree/prep-first-chore"
+}
+--- file .cache/dispatch/c0010/questions.md: absent
+--- origin main
+port: seed
+.trackers/demo/issues/.gitkeep
+.trackers/demo/rafts/.gitkeep
+.trackers/next
+.trackers/z-nile/issues/c0010/c0010.md
+.trackers/z-nile/issues/c0010/check.sh
+.trackers/z-nile/issues/c0011/acceptance/ok.spec.luau
+.trackers/z-nile/issues/c0011/c0011.md
+.trackers/z-nile/issues/c0011/check.sh
+.trackers/z-nile/issues/d0012/check.sh
+.trackers/z-nile/issues/d0012/d0012.md
+.trackers/z-nile/issues/done/f0005/check.sh
+.trackers/z-nile/issues/done/f0005/f0005.md
+.trackers/z-nile/issues/done/f0005/spend.md
+.trackers/z-nile/tributaries.toml

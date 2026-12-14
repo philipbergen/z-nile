@@ -1,0 +1,86 @@
+$ zn idea c0010 --text the thing is missing  (in .worktree/job)
+exit 0
+--- stdout
+idea: idea model claude-light-medium tokens 13 wall <N> cpu <N> ok
+idea: idea-challenge model claude-light-medium tokens 13 wall <N> cpu <N> ok
+idea: idea model claude-light-medium tokens 13 wall <N> cpu <N> ok
+.trackers/z-nile/issues/c0010/idea-refute-001.md
+.trackers/z-nile/issues/c0010/c0010.md
+.trackers/z-nile/issues/c0010/idea-review-001.md
+idea: calls 3
+idea: verdict revise; commit these and push them to origin/main before ./zn status c0010 preparing
+--- stderr
+idea: idea-challenge runs on the model that wrote the text (same-model=yes): another model is preferred and none is free
+--- git status --short
+M .trackers/z-nile/issues/c0010/c0010.md
+?? .trackers/z-nile/issues/c0010/idea-refute-001.md
+?? .trackers/z-nile/issues/c0010/idea-review-001.md
+--- file .worktree/job/.trackers/z-nile/issues/c0010/c0010.md
+---
+id: c0010
+type: chore
+title: First chore
+slug: first-chore
+raft: 
+depends_on: []
+emergent: false
+design: draft
+created: <DAY>
+idea: challenged
+risk: normal
+size: 40
+tributary: stream
+status: new-<WORDS>
+---
+
+# c0010: First chore
+
+## Problem
+- The first chore is missing.
+
+## Non-goals
+- A second chore.
+
+## Solution
+- Add the first chore.
+
+## Design
+One small change in `z-nile/lib/x.sh`.
+
+### Touched modules
+- `z-nile/lib/x.sh`
+
+## Regression guard
+Overrides: none
+
+## Test plan
+- acceptance/ok.spec.luau :: holds -> AC1
+Mutants: mutants.md
+
+## Acceptance criteria
+
+### Checked
+- AC1: it holds
+
+### Judged
+none
+
+### Observed
+none
+
+## Open to the human
+none
+--- file .worktree/job/.trackers/z-nile/issues/c0010/idea-review-001.md
+# Idea review 001
+
+## Findings
+
+- F1: Plainly is not checkable.
+
+## Verdict
+
+revise
+--- file .worktree/job/.trackers/z-nile/issues/c0010/idea-refute-001.md
+# Idea refute 001
+
+- F1: revised

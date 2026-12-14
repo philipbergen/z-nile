@@ -1,0 +1,68 @@
+$ zn sync  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn land  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn approve c0011  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn renumber c0010  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn compact  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn remap  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn migrate  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn work  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn idea c0010  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn watch-bootstrap  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn watch-kick  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn watch-net  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+$ zn dispatch c0010  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+refusing to run: git's repository is "<FX>/other/.git", not this checkout's own .git in "<FX>/main/.worktree/job"
+--- git log --format=%s --all
+seed
+--- git status --short

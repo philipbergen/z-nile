@@ -1,0 +1,95 @@
+$ zn approve --help
+exit 0
+--- stdout
+usage: approve <issue-id> [--check|--publish] | [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>
+--- stderr
+$ zn approve c0011 --queue
+exit 1
+--- stdout
+--- stderr
+approve: c0011 is a ticket: use ./zn approve --walk c0011 [--queue]
+$ zn approve --walk c0011 --queue
+exit 0
+--- stdout
+approval run <RUN>: 1 waiting for the owner, 0 still being worked
+  1. c0011 Second chore: no approval (1 guesses)
+brief: <FX>/main/.cache/approve/<RUN>/brief.md
+In a session, run /z-approve <RUN>; it writes rulings, then the person runs ./zn approve --apply <RUN> in a terminal.
+--- stderr
+--- file .cache/approve/<RUN>/queue.tsv
+id	place	hash	state	parts	why
+c0011	origin/main	<SHA>	waits	design=<SHA>;check.sh=<SHA>;guesses=<SHA>;ok.spec.luau=<SHA>	no approval (1 guesses)
+--- file .cache/approve/<RUN>/brief.md
+# Approval run <RUN>
+
+Scope: c0011. Explain from this brief: it holds the text of each ticket as it will be approved, and its revision. Open other files only for extra context, and say so when they differ from the brief. Read it once, then walk the owner through the tickets in this order (work that others build on comes first).
+Write each ruling with `./zn approve --ruling <RUN> <ticket> approve` or `... change --stage idea|design|code ...`; never record anything else.
+
+## Waiting for the owner (1)
+
+### 1. c0011: Second chore
+- stage: designed; waits because: no approval (1 guesses)
+- belongs to: c0011; read from: origin/main at <SHA>; document: .trackers/z-nile/issues/c0011/c0011.md; contract: <SHA>
+- Problem:
+  - The second-chore is missing.
+- Solution:
+  - Add the second-chore.
+- guesses (1), in full:
+  - G1 (design, <DAY>): Which file holds it Chose: x.sh Why: it is there
+- where the design marks a guess none
+
+## Still being worked (0)
+none
+$ zn approve --ruling <RUN> c0011 change --stage design --guess G1 --note use another file --lesson name the file --ask does every design name its file? --into z-design/name-the-file
+exit 0
+--- stdout
+ruling written for c0011 in <RUN>: change G1. Nothing is recorded until the person runs ./zn approve --apply <RUN>.
+--- stderr
+$ zn approve --ruling <RUN> c0011 approve --note fine
+exit 1
+--- stdout
+--- stderr
+c0011: an approval takes no --note, --lesson, --ask or --into; the owner approves, nothing else
+$ zn approve --ruling <RUN> c0011 change --stage nowhere --note x
+exit 1
+--- stdout
+--- stderr
+approve --ruling: the change to c0011 needs --stage idea, design or code
+$ zn approve --ruling <RUN> c0011 change --stage design
+exit 1
+--- stdout
+--- stderr
+approve --ruling: the change to c0011 needs --note with the owner's own words
+$ zn approve --ruling <RUN> c0010 approve
+exit 1
+--- stdout
+--- stderr
+approve --ruling: c0010 is not in this run's queue: ./zn approve --queue lists what was walked
+$ zn approve --ruling <RUN> c0011 maybe
+exit 1
+--- stdout
+--- stderr
+usage: approve --ruling <run> <issue-id> approve | change --stage idea|design|code [--guess G<n>|none] --note <owner's words> [--lesson <rule> --ask <question?>] [--into <skill>/<slug>]
+$ zn approve --ruling <RUN> c0011 approve --guess G9
+exit 1
+--- stdout
+--- stderr
+approve --ruling: an approval of c0011 takes no guess and no stage
+$ zn approve --ruling <RUN> c0011 approve --guess none
+exit 1
+--- stdout
+--- stderr
+approve --ruling: c0011 already has a ruling that conflicts with approve: approve and change exclude each other
+$ zn approve --ruling <RUN> c0011 approve
+exit 1
+--- stdout
+--- stderr
+<RUN>: --ruling is refused while ZN_DISPATCH is set: only a person's session writes a ruling.
+--- file .cache/approve/<RUN>/rulings.tsv
+ticket	guess	action	stage	note	lesson	ask	into
+c0011	G1	change	design	use another file	name the file	does every design name its file?	z-design/name-the-file
+$ zn approve --apply <RUN> --check
+exit 1
+--- stdout
+--- stderr
+usage: approve [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>

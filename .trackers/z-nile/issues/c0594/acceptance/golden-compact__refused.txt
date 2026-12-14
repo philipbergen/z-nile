@@ -1,0 +1,15 @@
+$ zn compact
+exit 1
+--- stdout
+--- stderr
+compact must run inside a worktree: cd "$(./zn worktree <target>)"
+$ zn compact  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+compact: the working tree is not clean
+$ zn compact  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+compact runs on a branch cut from origin/main with no commits of its own: HEAD is not origin/main

@@ -1,0 +1,19 @@
+$ zn approve --walk c0011
+exit 0
+--- stdout
+approval run <RUN>: 1 waiting for the owner, 0 still being worked
+  1. c0011 Second chore: no approval (0 guesses)
+brief: <FX>/main/.cache/approve/<RUN>/brief.md
+starting claude (claude-heavy) on run <RUN>; exit it when the walk is done, and the command asks you to confirm each ruling
+{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"cache_creation_input_tokens":20,"cache_read_input_tokens":5000,"output_tokens":3},"content":[{"type":"text","text":"ok"}]}}
+{"type":"result","subtype":"success","is_error":false,"modelUsage":{"m":{"inputTokens":100,"cacheCreationInputTokens":20,"cacheReadInputTokens":5000,"outputTokens":3}}}
+<RUN>: no rulings waiting to be applied
+--- stderr
+--- file ../fakes/log
+cli=claude mode=ok cwd=<FX>/main
+dir= zncli=claude dispatch= headless=
+token=/ ghdir= ssh=unset actor=
+session= path0=<FX>/bin
+arg=--model
+arg=claude-heavy
+arg=Use the z-approve skill for approval run <RUN>. The brief is <FX>/main/.cache/approve/<RUN>/brief.md: read it first, then walk me through the tickets.

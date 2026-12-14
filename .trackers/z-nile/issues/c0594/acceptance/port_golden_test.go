@@ -1,0 +1,996 @@
+// The golden-file proof of c0594: every command the Go port takes over runs on a fixture under .cache/ and must print,
+// exit and leave behind what the Luau original did. The goldens under testdata/port were captured once from the Luau
+// original (ZN_PORT_CAPTURE); a capture never overwrites one. This file is black-box and standard library only, so the
+// same bytes run in the ticket's acceptance folder and in z-nile/go/internal/porttest, where `go test ./...` runs it.
+//
+//	ZN_PORT_BIN      the zn binary under test (default: built once from this module)
+//	ZN_PORT_GOLDEN   the goldens' folder (default: testdata/port)
+//	ZN_PORT_KEEP     leaves a failed case's fixture in .cache/port
+//	ZN_PORT_CAPTURE  a checkout whose Luau engine writes the goldens that are missing, instead of comparing
+package porttest
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// portTop is the checkout this file lies in.
+func portTop(t testing.TB) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir, err = filepath.EvalSymlinks(dir); err != nil {
+		t.Fatal(err)
+	}
+	for d := dir; d != "/" && d != "."; d = filepath.Dir(d) {
+		if _, err := os.Stat(filepath.Join(d, "z-nile", "projects.toml")); err == nil {
+			if _, err := os.Stat(filepath.Join(d, "z-nile", "go", "go.mod")); err == nil {
+				return d
+			}
+		}
+	}
+	t.Fatalf("no checkout above %s", dir)
+	return ""
+}
+
+var (
+	portBuild    sync.Once
+	portBuilt    string
+	portBuildErr error
+)
+
+// portBin is the zn binary under test.
+func portBin(t testing.TB, top string) string {
+	t.Helper()
+	if b := os.Getenv("ZN_PORT_BIN"); b != "" {
+		return b
+	}
+	portBuild.Do(func() {
+		out := filepath.Join(top, ".cache", "port", fmt.Sprintf("zn-%d", os.Getpid()))
+		cmd := exec.Command("go", "build", "-buildvcs=false", "-o", out, "./cmd/zn")
+		cmd.Dir = filepath.Join(top, "z-nile", "go")
+		msg, err := cmd.CombinedOutput()
+		portBuilt = out
+		if err != nil {
+			portBuildErr = fmt.Errorf("go build ./cmd/zn: %w\n%s", err, msg)
+		}
+	})
+	if portBuildErr != nil {
+		t.Fatal(portBuildErr)
+	}
+	return portBuilt
+}
+
+// TestMain removes the binary portBin built.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if portBuilt != "" {
+		_ = os.Remove(portBuilt)
+	}
+	os.Exit(code)
+}
+
+// fx is one fixture: a bare origin, a main checkout and a second clone, all under <checkout>/.cache/port/<case>.
+type fx struct {
+	t      *testing.T
+	top    string // the real checkout
+	base   string // the fixture's folder
+	main   string // the fixture's main checkout
+	origin string
+	other  string
+	bin    string // the Go binary under test
+	luau   string // the checkout whose Luau engine runs instead ("" when the Go binary does)
+	lune   bool   // the Go form may start lune here (the command's job is to start it)
+	fake   string // the fake CLIs' folder: modes, script.sh, log
+	out    bytes.Buffer
+}
+
+const portStub = `#!/bin/sh
+# the fixture's zn: the Luau engine of ZN_PORT_LUAU, or the Go binary ZN_PORT_GO
+top=$(cd "$(dirname "$0")" && pwd -P)
+here=$(pwd -P)
+case "$here/" in "$top"/*) rel=${here#"$top"}; rel=${rel#/} ;; *) rel= ;; esac
+export ZN_TOP="$top" ZN_CWD="$rel"
+if [ -n "${ZN_PORT_LUAU:-}" ] && [ "${1:-}" = run ]; then shift; exec perl "$top/z-nile/lib/bounded.pl" "$@"; fi
+if [ -n "${ZN_PORT_LUAU:-}" ]; then cd "$top" && exec "$ZN_PORT_LUNE" run "$ZN_PORT_LUAU/z-nile/engine/main" -- "$@"; fi
+exec "$ZN_PORT_GO" "$@"
+`
+
+const portRegistry = `retired = []
+
+[[project]]
+name = "z-nile"
+root = ".trackers/z-nile"
+
+[[project]]
+name = "demo"
+root = ".trackers/demo"
+`
+
+const portModels = `[dispatch]
+auto_merge = ["prep"]
+stall_seconds = 60
+tool_seconds = 60
+[clis.claude]
+light = { model = "claude-light", effort = "medium" }
+heavy = { model = "claude-heavy", effort = "high" }
+[clis.grok]
+light = { model = "grok-light", effort = "high" }
+[activities.idea]
+max_tokens = 500000
+all = "light"
+[activities.idea-challenge]
+max_tokens = 500000
+all = "light"
+[activities.design]
+max_tokens = 5000
+all = "heavy"
+[activities.design-review]
+max_tokens = 500000
+all = "heavy"
+[activities.raft]
+max_tokens = 500000
+all = "heavy"
+[activities.raft-review]
+max_tokens = 500000
+all = "heavy"
+[activities.code]
+max_tokens = 500000
+all = "heavy"
+[activities.final-review]
+max_tokens = 500000
+all = "heavy"
+[activities.approve]
+max_tokens = 500000
+all = "heavy"
+[rounds]
+idea = 1
+design = { easy = 1, normal = 2, risky = 3 }
+code = { easy = 1, normal = 2, risky = 3 }
+`
+
+// portFake is the fake model CLI: it acts as <fakes>/mode says and runs <fakes>/script.sh as the step.
+const portFake = `#!/bin/sh
+if [ "$1" = models ]; then exit 0; fi
+mode=ok; [ -f "$FAKE_DIR/mode" ] && mode=$(cat "$FAKE_DIR/mode")
+name=$(basename "$0")
+{ echo "cli=$name mode=$mode cwd=$(pwd -P)"; echo "dir=${ZN_DISPATCH_DIR:-} zncli=${ZN_CLI:-} dispatch=${ZN_DISPATCH:-} headless=${ZN_HEADLESS:-}"
+echo "token=${GH_TOKEN:-}/${GITHUB_TOKEN:-} ghdir=${GH_CONFIG_DIR:-} ssh=${SSH_AUTH_SOCK-unset} actor=${ZN_ACTOR:-}"
+echo "session=${CLAUDE_CODE_SESSION_ID:-} path0=${PATH%%:*}"; for a in "$@"; do printf 'arg=%s\n' "$a"; done; } >> "$FAKE_DIR/log"
+ok() { echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"cache_creation_input_tokens":20,"cache_read_input_tokens":5000,"output_tokens":3},"content":[{"type":"text","text":"ok"}]}}'
+echo '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"m":{"inputTokens":100,"cacheCreationInputTokens":20,"cacheReadInputTokens":5000,"outputTokens":3}}}'; }
+case "$mode" in
+ok) ok ;;
+fail) echo boom >&2; exit 1 ;;
+quota) echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"five_hour","resetsAt":1}}'; sleep 20 ;;
+cap) echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":20000,"output_tokens":1}}}'; sleep 20 ;;
+script) sh "$FAKE_DIR/script.sh" >> "$FAKE_DIR/log" 2>&1; echo "script=$?" >> "$FAKE_DIR/log"; ok ;;
+prose) n=1; while [ -f "$FAKE_DIR/said-$n" ]; do n=$((n+1)); done; : > "$FAKE_DIR/said-$n"; cat "$FAKE_DIR/prose-$n" ;;
+esac
+`
+
+const portGh = `#!/bin/sh
+# GitHub for one pull request, 7, of the branch $FAKE_DIR/branch names, on the fixture's bare origin
+echo "gh $*" >> "$FAKE_DIR/log"
+o="$FAKE_DIR/../origin.git"
+if [ "$1" = api ]; then echo "[]"; exit 0; fi
+[ "$1" = pr ] && [ -f "$FAKE_DIR/branch" ] || exit 1
+head=$(git -C "$o" rev-parse -q --verify "refs/pull/7/head") || exit 1
+case "$2/$3" in view/7|view/"$(cat "$FAKE_DIR/branch")"|merge/7) ;; *) exit 1 ;; esac
+case "$2" in
+view)
+  state=OPEN; oid=null
+  if [ -f "$FAKE_DIR/merged" ]; then state=MERGED; oid="{\"oid\":\"$(cat "$FAKE_DIR/merged")\"}"; fi
+  shown=$head; [ -f "$FAKE_DIR/shown" ] && shown=$(cat "$FAKE_DIR/shown")
+  can=MERGEABLE; git -C "$o" merge-tree --write-tree refs/heads/main "$head" >/dev/null || can=CONFLICTING
+  text="{\"number\":7,\"state\":\"$state\",\"isDraft\":false,\"mergeable\":\"$can\",\"headRefOid\":\"$shown\",\"headRefName\":\"$(cat "$FAKE_DIR/branch")\",\"mergeCommit\":$oid,\"statusCheckRollup\":[{\"conclusion\":\"SUCCESS\"}]}"
+  echo "$text" ;;
+merge)
+  main=$(git -C "$o" rev-parse refs/heads/main)
+  tree=$(git -C "$o" merge-tree --write-tree refs/heads/main "$head") || exit 1
+  new=$(git -C "$o" commit-tree "$tree" -p "$main" -m "tracker: squashed 7") || exit 1
+  git -C "$o" update-ref refs/heads/main "$new" "$main" || exit 1
+  echo "$new" > "$FAKE_DIR/merged"; echo "merged 7" ;;
+esac
+`
+
+// portDoc is an issue's document; extra lines go in its frontmatter.
+func portDoc(id, title, slug, status, design string, extra ...string) string {
+	kind := map[byte]string{'f': "feature", 'd': "defect", 'c': "chore"}[id[0]]
+	front := []string{"---", "id: " + id, "type: " + kind, "title: " + title, "slug: " + slug, "raft: ", "depends_on: []",
+		"emergent: false", "design: " + design, "created: 2026-01-02", "idea: challenged", "risk: normal", "size: 40"}
+	front = append(front, extra...)
+	front = append(front, "status: "+status, "---", "")
+	return strings.Join(front, "\n") + "\n# " + id + ": " + title + `
+
+## Problem
+- The ` + slug + ` is missing.
+
+## Non-goals
+- None.
+
+## Solution
+- Add the ` + slug + `.
+
+## Design
+One small change in ` + "`z-nile/lib/x.sh`" + `.
+
+### Touched modules
+- ` + "`z-nile/lib/x.sh`" + `
+
+## Regression guard
+Overrides: none
+
+## Test plan
+- acceptance/ok.spec.luau :: holds -> AC1
+Mutants: mutants.md
+
+## Acceptance criteria
+
+### Checked
+- AC1: it holds
+
+### Judged
+none
+
+### Observed
+none
+
+## Open to the human
+none
+`
+}
+
+const portCheck = "#!/usr/bin/env bash\ncheck \"AC1: it holds\" true\nfinish\n"
+
+// portRaftDoc is a raft's document.
+func portRaftDoc(id, title, slug, status, issues string) string {
+	return "---\nid: " + id + "\ntype: chore\ntitle: " + title + "\nslug: " + slug + "\nissues: [" + issues + "]\ndesign: ready\ncreated: 2026-01-03\nstatus: " + status +
+		"\n---\n\n# " + id + ": " + title + "\n\n## Theme\nOne theme.\n\n## Order & dependencies\n1. " + issues + "\n"
+}
+
+const (
+	portItems = ".trackers/z-nile/issues/"
+	portRafts = ".trackers/z-nile/rafts/"
+)
+
+// portSeed is every fixture's first commit.
+func portSeed() map[string]string {
+	return map[string]string{
+		"zn":                              portStub,
+		".gitignore":                      ".cache/\n.worktree/\n",
+		".models.toml":                    portModels,
+		"z-nile/projects.toml":            portRegistry,
+		"z-nile/check.sh":                 "#!/usr/bin/env bash\necho \"gate $*\"\necho \"gate $*\" >> \"$FAKE_DIR/log\"\n[ ! -f \"$FAKE_DIR/gate-red\" ] || { cat \"$FAKE_DIR/gate-red\"; exit 1; }\n",
+		"z-nile/templates/issue/doc.md":   "---\nid: {{ID}}\n---\n\n# {{ID}}\n\n## Problem\n<!-- the problem -->\n",
+		"z-nile/templates/issue/check.sh": portCheck,
+		"z-nile/templates/raft/doc.md":    "---\nid: {{ID}}\n---\n\n# {{ID}}\n\n## Theme\n<!-- the theme -->\n",
+		"z-nile/templates/raft/check.sh":  "#!/usr/bin/env bash\ncheck \"RC0: the layers pass\" true\nfinish\n",
+		"z-nile/templates/prompt.md":      "Deliver {{RAFT_ID}}.\n",
+		"z-nile/lib/x.sh":                 "# x\n",
+		"z-nile/skills/z-work/SKILL.md":   "---\nname: z-work\n---\n# Work\nDo the work.\n",
+		"z-nile/tests/a.spec.luau":        "--!strict\n",
+		"z-nile/tests/a.watch.txt":        "z-nile/lib/x.sh\nz-nile/tests/a.spec.luau\n",
+		"z-nile/tests/acceptance/c0049/spec-isolation.spec.luau": "--!strict\n",
+		"z-nile/tests/acceptance/c0049/watch.txt":                "z-nile/projects.toml\nz-nile/tests/acceptance/c0049/spec-isolation.spec.luau\n",
+		"demo/src/m.luau":                           "--!strict\nreturn 1\n",
+		"demo/tests/m.spec.luau":                    "--!strict\n",
+		"demo/tests/m.watch.txt":                    "demo/src/m.luau\ndemo/tests/m.spec.luau\n",
+		".trackers/demo/issues/.gitkeep":            "",
+		".trackers/demo/rafts/.gitkeep":             "",
+		".trackers/next":                            "issue 20 amber-walrus-copper\nraft 20 brisk-otter-quiet\n",
+		".trackers/z-nile/tributaries.toml":         "[[tributary]]\nname = \"stream\"\npurpose = \"The first stream.\"\n",
+		portItems + "c0010/c0010.md":                portDoc("c0010", "First chore", "first-chore", "new-amber-walrus-copper", "draft", "tributary: stream"),
+		portItems + "c0010/check.sh":                portCheck,
+		portItems + "c0011/c0011.md":                portDoc("c0011", "Second chore", "second-chore", "prepared-quiet-lucky-otter", "ready", "tributary: stream"),
+		portItems + "c0011/check.sh":                portCheck,
+		portItems + "c0011/acceptance/ok.spec.luau": "--!strict\n",
+		portItems + "d0012/d0012.md":                strings.Replace(portDoc("d0012", "Third defect", "third-defect", "prepared-jolly-indigo-mellow", "ready"), "depends_on: []", "depends_on: [c0011]", 1),
+		portItems + "d0012/check.sh":                portCheck,
+		portItems + "done/f0005/f0005.md":           portDoc("f0005", "Old feature", "old-feature", "active-sunny-heron-crimson", "ready"),
+		portItems + "done/f0005/check.sh":           portCheck,
+		portItems + "done/f0005/spend.md":           "date\tphase\ttokens\tmodel\tminutes\tnote\n2026-01-05\tbuild\t1200\tclaude-heavy-high\t7\tbuilt\n",
+	}
+}
+
+// git runs git in dir, which must lie in the fixture, and returns its trimmed output.
+func (f *fx) git(dir string, args ...string) string {
+	f.t.Helper()
+	f.inside(dir)
+	cmd := exec.Command(portGit(f.t), args...)
+	cmd.Dir = dir
+	cmd.Env = f.env(nil)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		f.t.Fatalf("git %s in %s: %v\n%s%s", strings.Join(args, " "), dir, err, stdout.String(), stderr.String())
+	}
+	return strings.TrimSpace(stdout.String())
+}
+
+// portPath is PATH without the dispatcher's z-nile/bin wrappers, which refuse a fixture's push to its own main (the
+// same rule as internal/gittest: the real git runs only in folders inside checked).
+func portPath() []string {
+	out := []string{}
+	for _, p := range filepath.SplitList(os.Getenv("PATH")) {
+		if p != "" && !strings.HasSuffix(filepath.ToSlash(p), "z-nile/bin") {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// portGit is the first git on portPath.
+func portGit(t testing.TB) string {
+	t.Helper()
+	for _, p := range portPath() {
+		file := filepath.Join(p, "git")
+		if st, err := os.Stat(file); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+			return file
+		}
+	}
+	t.Fatal("no git on PATH")
+	return ""
+}
+
+// inside stops a case whose path has left the fixture: nothing here may touch the real repository.
+func (f *fx) inside(path string) {
+	f.t.Helper()
+	root := filepath.Join(f.top, ".cache", "port") + string(os.PathSeparator)
+	if !strings.HasPrefix(filepath.Clean(path)+string(os.PathSeparator), root) || strings.Contains(path, "..") {
+		f.t.Fatalf("%s is outside %s", path, root)
+	}
+}
+
+// write puts text in a file of the fixture ("" for a folder's path that ends in "/" is not special: parents are made).
+func (f *fx) write(path, text string) {
+	f.t.Helper()
+	f.inside(path)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		f.t.Fatal(err)
+	}
+	mode := os.FileMode(0o644)
+	if strings.HasPrefix(text, "#!") {
+		mode = 0o755
+	}
+	if err := os.WriteFile(path, []byte(text), mode); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// seed writes files into the main checkout, commits and pushes them.
+func (f *fx) seed(files map[string]string) {
+	f.t.Helper()
+	for p, text := range files {
+		f.write(filepath.Join(f.main, p), text)
+	}
+	f.git(f.main, "add", "-A")
+	f.git(f.main, "commit", "-q", "--allow-empty", "-m", "seed more")
+	f.git(f.main, "push", "-q", "origin", "main")
+}
+
+// elsewhere commits files on origin's main from the second clone.
+func (f *fx) elsewhere(files map[string]string) {
+	f.t.Helper()
+	f.git(f.other, "pull", "-q", "--ff-only")
+	for p, text := range files {
+		f.write(filepath.Join(f.other, p), text)
+	}
+	f.git(f.other, "add", "-A")
+	f.git(f.other, "commit", "-q", "-m", "main moves on")
+	f.git(f.other, "push", "-q", "origin", "HEAD:main")
+}
+
+// worktree makes .worktree/<name> on a branch of that name.
+func (f *fx) worktree(name string) string {
+	f.t.Helper()
+	dir := filepath.Join(f.main, ".worktree", name)
+	f.git(f.main, "worktree", "add", "-q", "-b", name, dir, "origin/main")
+	return dir
+}
+
+// portFence are the configuration entries the repository's fence hands to every git below it.
+var portFence = regexp.MustCompile(`^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+)$`)
+
+var portPass = []string{"LANG", "TMPDIR", "USER", "LOGNAME", "TERM"}
+
+// env is a command's whole environment: nothing of the session but the names above and the repository guards' own.
+func (f *fx) env(extra []string) []string {
+	out := []string{}
+	fenced := os.Getenv("PICKMAN_FENCE_HOOKS") != "" // z-nile/lib/fence.sh: its hooks refuse a ref update outside .cache
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		keep := strings.HasPrefix(name, "PICKMAN_FENCE_") || fenced && portFence.MatchString(name)
+		for _, p := range portPass {
+			keep = keep || name == p
+		}
+		if keep {
+			out = append(out, kv)
+		}
+	}
+	rokit := os.Getenv("ROKIT_ROOT")
+	if home, err := os.UserHomeDir(); rokit == "" && err == nil {
+		rokit = filepath.Join(home, ".rokit")
+	}
+	path := []string{filepath.Join(f.base, "bin")}
+	if f.luau == "" && !f.lune {
+		path = append([]string{filepath.Join(f.base, "decoy")}, path...)
+	}
+	path = append(path, portPath()...)
+	home := filepath.Join(f.base, "home")
+	ceiling := filepath.Join(f.top, ".cache", "port")
+	if was := os.Getenv("GIT_CEILING_DIRECTORIES"); was != "" {
+		ceiling = was + ":" + ceiling
+	}
+	out = append(out, "PATH="+strings.Join(path, ":"), "HOME="+home, "XDG_CONFIG_HOME="+home+"/.config", "ZN_CACHE="+home+"/.cache",
+		"ROKIT_ROOT="+rokit, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CEILING_DIRECTORIES="+ceiling, "GIT_TERMINAL_PROMPT=0",
+		"GIT_AUTHOR_NAME=port", "GIT_AUTHOR_EMAIL=port@example.invalid", "GIT_COMMITTER_NAME=port", "GIT_COMMITTER_EMAIL=port@example.invalid",
+		"ZN_LIVE=off", "PICKMAN_WATCH_NET=off", "FAKE_DIR="+f.fake, "ZN_AGENT_TOKEN_FILE="+filepath.Join(f.base, "token"),
+		"ZN_PORT_GO="+f.bin, "ZN_PORT_LUAU="+f.luau, "ZN_PORT_LUNE="+portLune(f.t, f.luau != "" || f.lune))
+	return append(out, extra...)
+}
+
+func portLune(t testing.TB, need bool) string {
+	if !need {
+		return ""
+	}
+	p, err := exec.LookPath("lune")
+	if err != nil {
+		t.Skip("no lune on PATH: the Luau original, or a command that starts lune, cannot run here")
+	}
+	return p
+}
+
+// step is one command of a case.
+type step struct {
+	in    string // the folder it runs in, relative to the fixture's main checkout
+	env   []string
+	stdin string
+	cpu   int  // a hard CPU limit in seconds, when above 0
+	tty   bool // at a terminal where every question is answered y (script(1), as the Luau approve specs do)
+	args  []string
+}
+
+// scripts are the commands zn never had in Luau: each ran as its own Lune script.
+var scripts = map[string]bool{"affected": true, "roots": true, "local-limit": true, "reach-check": true, "watch-check": true,
+	"watch-trace": true, "vacuous-exempt": true, "guard-bash": true, "specs": true}
+
+// zn runs one command and adds its command line, exit code and output to the record.
+func (f *fx) zn(s step) int {
+	f.t.Helper()
+	dir := filepath.Join(f.main, s.in)
+	f.inside(dir)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	name, args := filepath.Join(dir, "zn"), s.args
+	if _, err := os.Stat(name); err != nil {
+		name = filepath.Join(f.main, "zn")
+	}
+	if scripts[s.args[0]] {
+		if f.luau != "" {
+			engine := f.luau
+			if s.args[0] == "vacuous-exempt" { // it reads the checkout it lies in
+				engine = f.main
+			}
+			name = portLune(f.t, true)
+			args = append([]string{"run", filepath.Join(engine, "z-nile", s.args[0]), "--"}, s.args[1:]...)
+		} else {
+			name = f.bin
+		}
+	}
+	if s.tty {
+		line := name
+		for _, a := range args {
+			line += " '" + a + "'"
+		}
+		// an answer a second until the command ends: a question drops what was typed before it was asked
+		form := "script -q /dev/null sh -c \"$PORT_LINE\""
+		if runtime.GOOS != "darwin" {
+			form = "script -q -c \"$PORT_LINE\" /dev/null"
+		}
+		s.env = append(s.env, "PORT_LINE=stty -echo; "+line+`; echo "zn-exit=$?"`)
+		name, args = "sh", []string{"-c", "(n=0; while [ $n -lt 100 ]; do sleep 1; printf 'y\\n' || exit 0; n=$((n+1)); done) | " + form}
+	}
+	if s.cpu > 0 {
+		name, args = "sh", append([]string{"-c", fmt.Sprintf("ulimit -t %d && exec \"$@\"", s.cpu), "sh", name}, args...)
+	}
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir, cmd.Env = dir, f.env(s.env)
+	cmd.Stdin = strings.NewReader(s.stdin)
+	cmd.WaitDelay = 5 * time.Second
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		f.t.Fatalf("zn %s: %v", strings.Join(s.args, " "), err)
+	}
+	if ctx.Err() != nil {
+		f.t.Fatalf("zn %s did not end in 120 s\n%s%s", strings.Join(s.args, " "), stdout.String(), stderr.String())
+	}
+	code := cmd.ProcessState.ExitCode()
+	if s.tty { // the terminal's own echo of the answers is not the command's output
+		said := portEcho.ReplaceAllString(strings.ReplaceAll(stdout.String(), "\r", ""), "")
+		m := portExit.FindStringSubmatch(said)
+		if m == nil {
+			f.t.Fatalf("zn %s did not end at the terminal:\n%s%s", strings.Join(s.args, " "), said, stderr.String())
+		}
+		fmt.Sscanf(m[1], "%d", &code)
+		stdout.Reset()
+		stdout.WriteString(portExit.ReplaceAllString(said, ""))
+	}
+	if s.args[0] == "dispatch" { // its status prints the state file
+		text := unmeasured(stdout.Bytes())
+		stdout.Reset()
+		stdout.Write(text)
+	}
+	fmt.Fprintf(&f.out, "$ zn %s", strings.Join(s.args, " "))
+	if s.in != "" {
+		fmt.Fprintf(&f.out, "  (in %s)", s.in)
+	}
+	fmt.Fprintf(&f.out, "\nexit %d\n--- stdout\n%s--- stderr\n%s", code, portLines(stdout.String()), portLines(stderr.String()))
+	return code
+}
+
+// unmeasured drops the measured times from a state file's text, and the comma the last of them leaves behind.
+func unmeasured(text []byte) []byte {
+	return portComma.ReplaceAll(portMeasured.ReplaceAll(text, nil), []byte("$1"))
+}
+
+func portLines(s string) string {
+	if s != "" && !strings.HasSuffix(s, "\n") {
+		s += "\n"
+	}
+	return s
+}
+
+// show records the text of files in the main checkout, or that one is absent.
+func (f *fx) show(paths ...string) {
+	for _, p := range paths {
+		text, err := os.ReadFile(filepath.Join(f.main, p))
+		if err != nil {
+			fmt.Fprintf(&f.out, "--- file %s: absent\n", p)
+			continue
+		}
+		if strings.HasSuffix(p, "/state.json") {
+			text = unmeasured(text)
+		}
+		fmt.Fprintf(&f.out, "--- file %s\n%s", p, portLines(string(text)))
+	}
+}
+
+// showGit records what a git command prints in a folder of the fixture.
+func (f *fx) showGit(in string, args ...string) {
+	fmt.Fprintf(&f.out, "--- git %s\n%s", strings.Join(args, " "), portLines(f.git(filepath.Join(f.main, in), args...)))
+}
+
+// remote records origin's main: its subjects and its tree's names under .trackers.
+func (f *fx) remote() {
+	fmt.Fprintf(&f.out, "--- origin main\n%s", portLines(f.git(f.origin, "log", "--format=%an: %s", "main")))
+	fmt.Fprintf(&f.out, "%s", portLines(f.git(f.origin, "ls-tree", "-r", "--name-only", "main", "--", ".trackers")))
+}
+
+var (
+	portExit     = regexp.MustCompile(`(?m)^zn-exit=(\d+)\n?`)
+	portMeasured = regexp.MustCompile(`(?m)^ *"(wall|cpu|minutes)": .*\n`) // absent when a kill came first
+	portComma    = regexp.MustCompile(`,(\n *[}\]])`)
+	portEcho     = regexp.MustCompile(`\A[y\n]+|\^D\x08\x08`)
+)
+
+var portRules = []struct {
+	re *regexp.Regexp
+	to string
+}{
+	{regexp.MustCompile(`\b(new|preparing|prepared|active|closed)-[a-z]+-[a-z]+-[a-z]+\b`), "$1-<WORDS>"},
+	{regexp.MustCompile(`(?m)^(issue|raft) (\d+) [a-z]+-[a-z]+-[a-z]+$`), "$1 $2 <WORDS>"},
+	{regexp.MustCompile(`\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`), "<UUID>"},
+	{regexp.MustCompile(`\b\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d)?(\.\d+)?(Z|[+-]\d\d:?\d\d)?`), "<TIME>"},
+	{regexp.MustCompile(`\b20\d\d-\d\d-\d\d( \d\d:\d\d(:\d\d)?Z?)?\b`), "<DAY>"},
+	{regexp.MustCompile(`\b(wall|cpu) [\d.]+`), "$1 <N>"},
+	{regexp.MustCompile(`\b([0-9a-f]{64}|[0-9a-f]{40})\b`), "<SHA>"},
+	{regexp.MustCompile(`\b(synced to|rev|main at) [0-9a-f]{7,12}\b`), "$1 <SHA>"},
+	{regexp.MustCompile(`\b\d{10}\b`), "<EPOCH>"},
+	{regexp.MustCompile(`spend\.d/[^\s"/]+\.tsv`), "spend.d/<HOST>.tsv"},
+	{regexp.MustCompile(`\b\d{8}T\d{6}Z-[0-9a-f]+\b`), "<RUN>"},
+	{regexp.MustCompile(`(?m)^bounded: the caller's CPU limit .*\n`), ""}, // the caller's own limit, not the command's
+	{regexp.MustCompile(`<EPOCH>-\d+`), "<EPOCH>-<PID>"},
+	{regexp.MustCompile(`"pgid": \d+`), `"pgid": <PID>`},
+	{regexp.MustCompile(`\b[\d.]+ (min|s|ms)\b`), "<N> $1"},
+}
+
+// text is the case's record with the fixture's paths and every value that differs from run to run replaced.
+func (f *fx) text() string {
+	s := f.out.String()
+	for _, p := range [][2]string{{f.base, "<FX>"}, {f.luau, "<TOP>"}, {f.top, "<TOP>"}, {f.bin, "<ZN>"}} {
+		if p[0] != "" {
+			s = strings.ReplaceAll(s, p[0], p[1])
+		}
+	}
+	for _, r := range portRules {
+		s = r.re.ReplaceAllString(s, r.to)
+	}
+	return s
+}
+
+// portCase is one golden: name is <command>/<what>, and run acts on a fresh fixture.
+type portCase struct {
+	name string
+	lune bool // the command's own job starts lune, in both forms
+	run  func(f *fx)
+}
+
+func newFx(t *testing.T, c portCase, luau string) *fx {
+	t.Helper()
+	top := portTop(t)
+	form := "go"
+	if luau != "" {
+		form = "luau"
+	}
+	f := &fx{t: t, top: top, luau: luau, lune: c.lune}
+	f.base = filepath.Join(top, ".cache", "port", fmt.Sprintf("%s-%d-%s", form, os.Getpid(), strings.ReplaceAll(c.name, "/", "-")))
+	f.main, f.origin, f.other = f.base+"/main", f.base+"/origin.git", f.base+"/other"
+	f.fake = f.base + "/fakes"
+	if luau == "" {
+		f.bin = portBin(t, top)
+	}
+	f.inside(f.base)
+	if err := os.RemoveAll(f.base); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if t.Failed() && os.Getenv("ZN_PORT_KEEP") != "" {
+			return // the fixture stays for the person who asked to look at the failure
+		}
+		for i := 0; i < 20 && os.RemoveAll(f.base) != nil; i++ { // a detached child may still be closing
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+	for _, d := range []string{f.main, f.fake, f.base + "/home/.config", f.base + "/bin"} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.write(f.base+"/token", "fake-agent-token\n")
+	for _, name := range []string{"claude", "grok"} {
+		f.write(f.base+"/bin/"+name, portFake)
+	}
+	f.write(f.base+"/bin/gh", portGh)
+	f.openers()
+	f.write(f.base+"/decoy/lune", "#!/bin/sh\necho \"lune $*\" >> \"$FAKE_DIR/../fallback.log\"\nexit 97\n")
+	if perl, err := exec.LookPath("perl"); err == nil {
+		f.write(f.base+"/decoy/perl", "#!/bin/sh\ncase \"$*\" in *z-nile/lib/*.pl*) echo \"perl $*\" >> \"$FAKE_DIR/../fallback.log\"; exit 97 ;; esac\nexec "+perl+" \"$@\"\n")
+	}
+	for p, text := range portSeed() {
+		f.write(filepath.Join(f.main, p), text)
+	}
+	// the repository's own shell helpers and static files that commands read from the checkout they run in
+	for _, rel := range []string{"z-nile/lib", "z-nile/bin", "z-nile/vendor"} {
+		f.copyFiles(rel, func(name string) bool { return !strings.HasSuffix(name, ".luau") })
+	}
+	f.copyFiles("z-nile/engine", func(name string) bool { return name == "board.html" })
+	for _, tool := range []string{"git", "gh"} { // the wrappers' own rules are not this port's: z-nile/engine/wrap.luau
+		f.write(f.main+"/z-nile/bin/"+tool, "#!/bin/sh\nexec \"$ZN_REAL_"+strings.ToUpper(tool)+"\" \"$@\"\n")
+	}
+	f.git(f.main, "init", "-q", "-b", "main")
+	f.git(f.main, "config", "user.name", "port")
+	f.git(f.main, "config", "user.email", "port@example.invalid")
+	f.git(f.main, "add", "-A")
+	f.git(f.main, "commit", "-q", "-m", "seed")
+	f.git(f.base, "clone", "-q", "--bare", f.main, f.origin)
+	f.git(f.main, "remote", "add", "origin", f.origin)
+	f.git(f.main, "fetch", "-q", "origin")
+	f.git(f.main, "branch", "-q", "--set-upstream-to=origin/main", "main")
+	f.git(f.base, "clone", "-q", f.origin, f.other)
+	return f
+}
+
+// openers puts a recording open and xdg-open first on PATH: no test opens a person's browser.
+func (f *fx) openers() {
+	f.t.Helper()
+	for _, name := range []string{"open", "xdg-open"} {
+		f.write(f.base+"/bin/"+name, "#!/bin/sh\necho \"open $*\" >> \"$FAKE_DIR/log\"\n")
+	}
+}
+
+// copyFiles copies the real checkout's files under rel that keep names, into the same place in the fixture.
+func (f *fx) copyFiles(rel string, keep func(string) bool) {
+	f.t.Helper()
+	src := filepath.Join(f.top, rel)
+	err := filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) { // a later cutover may have removed it
+				return nil
+			}
+			return err
+		}
+		if d.IsDir() || !d.Type().IsRegular() || !keep(d.Name()) {
+			return nil
+		}
+		sub, err := filepath.Rel(f.top, p)
+		if err != nil {
+			return err
+		}
+		text, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		f.write(filepath.Join(f.main, sub), string(text))
+		return nil
+	})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// goldenName is the file of a case's golden.
+func goldenName(name string) string { return "golden-" + strings.ReplaceAll(name, "/", "__") + ".txt" }
+
+// TestPortGolden compares every command's record with its golden, and fails when a golden has no case or a listed
+// command has none.
+func TestPortGolden(t *testing.T) {
+	dir := os.Getenv("ZN_PORT_GOLDEN")
+	if dir == "" {
+		dir = filepath.Join("testdata", "port")
+	}
+	luau := os.Getenv("ZN_PORT_CAPTURE")
+	cases := portCases()
+	limit := make(chan struct{}, max(2, min(8, runtime.NumCPU()/2)))
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			limit <- struct{}{}
+			defer func() { <-limit }()
+			file := filepath.Join(dir, goldenName(c.name))
+			want, err := os.ReadFile(file)
+			if luau != "" && err == nil && os.Getenv("ZN_PORT_AGAIN") == "" {
+				t.Skip("captured already: a golden is captured once")
+			}
+			if luau == "" && err != nil {
+				t.Fatalf("no golden: %v", err)
+			}
+			f := newFx(t, c, luau)
+			c.run(f)
+			got := f.text()
+			if log, err := os.ReadFile(f.base + "/fallback.log"); err == nil {
+				t.Errorf("the Go form started the Luau engine or a Perl helper:\n%s", log)
+			}
+			if strings.Contains(got, "[Stack Begin]") || strings.Contains(got, "stack traceback") {
+				t.Fatalf("a crash is not an answer to match:\n%s", got)
+			}
+			if luau != "" && len(want) == 0 {
+				if err := os.WriteFile(file, []byte(got), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			if got != string(want) {
+				t.Errorf("%s differs from %s\n%s", c.name, file, portDiff(string(want), got))
+			}
+		})
+	}
+	t.Run("every command has a case and every golden a case", func(t *testing.T) {
+		if luau != "" {
+			t.Skip("the goldens are being written")
+		}
+		have := map[string]bool{}
+		files := map[string]bool{}
+		for _, c := range cases {
+			have[strings.SplitN(c.name, "/", 2)[0]] = true
+			files[goldenName(c.name)] = true
+		}
+		for _, name := range portCommands {
+			if !have[name] {
+				t.Errorf("no case runs %s", name)
+			}
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ran := map[string]bool{} // "<command> <word>" of every command line a golden records
+		for _, e := range entries {
+			if !strings.HasPrefix(e.Name(), "golden-") {
+				continue
+			}
+			if !files[e.Name()] {
+				t.Errorf("the golden %s has no case", e.Name())
+			}
+			text, err := os.ReadFile(filepath.Join(dir, e.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, line := range strings.Split(string(text), "\n") {
+				if words := strings.Fields(line); len(words) > 3 && words[0] == "$" && words[1] == "zn" {
+					for _, w := range words[3:] {
+						ran[words[2]+" "+w] = true
+					}
+				}
+			}
+		}
+		for name, words := range portWords {
+			for _, w := range strings.Fields(words) {
+				if !ran[name+" "+w] {
+					t.Errorf("no golden runs zn %s with %s", name, w)
+				}
+			}
+		}
+	})
+}
+
+// TestPortBothForms runs both forms of every read-only command on this checkout and compares them: real data, and the
+// facts no golden can hold because they depend on today. It needs the Luau original, so it runs only when asked
+// (ZN_PORT_BOTH=1, as c0594's check.sh does) and goes with the Luau engine.
+func TestPortBothForms(t *testing.T) {
+	if os.Getenv("ZN_PORT_BOTH") == "" {
+		t.Skip("ZN_PORT_BOTH is not set")
+	}
+	top := portTop(t)
+	dir := filepath.Join(top, ".cache", "port", fmt.Sprintf("both-%d", os.Getpid()))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	if os.Getenv("PICKMAN_FENCE_REAL_GIT") == "" {
+		t.Fatal("both forms run on this checkout itself: run them inside the repository's fence (a check.sh, which sources z-nile/lib/ac.sh)")
+	}
+	f := &fx{t: t, top: top, base: dir, main: top, fake: dir, bin: portBin(t, top), lune: true}
+	f.openers()
+	real := func() string { // what a read-only command must leave as it was: this checkout's files, commit and branch
+		text := ""
+		for _, args := range [][]string{{"status", "--short"}, {"rev-parse", "HEAD"}, {"rev-parse", "--abbrev-ref", "HEAD"}, {"config", "--local", "--get-regexp", "^(remote|core|user)[.]"}} {
+			cmd := exec.Command(portGit(t), args...)
+			cmd.Dir, cmd.Env = top, f.env(nil)
+			said, err := cmd.Output()
+			if err != nil {
+				t.Fatalf("git %s: %v", strings.Join(args, " "), err)
+			}
+			text += "git " + strings.Join(args, " ") + "\n" + string(said)
+		}
+		return text
+	}
+	before := real()
+	defer func() {
+		if after := real(); after != before {
+			t.Errorf("a read-only command changed this checkout\n%s", portDiff(before, after))
+		}
+		if log, err := os.ReadFile(f.fake + "/log"); err == nil {
+			t.Errorf("a run opened a browser:\n%s", log)
+		}
+	}()
+	form := func(t *testing.T, luau bool, args []string) string {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
+		defer cancel()
+		name, argv := f.bin, args
+		if luau {
+			name, argv = portLune(t, true), append([]string{"run", "z-nile/engine/main", "--"}, args...)
+			if scripts[args[0]] {
+				argv = append([]string{"run", "z-nile/" + args[0], "--"}, args[1:]...)
+			}
+		}
+		cmd := exec.CommandContext(ctx, name, argv...)
+		cmd.Dir, cmd.Env = top, f.env([]string{"ZN_TOP=" + top, "ZN_CWD="})
+		cmd.WaitDelay = 5 * time.Second
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		if err := cmd.Run(); err != nil && cmd.ProcessState == nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprintf("exit %d\n%s--- stderr\n%s", cmd.ProcessState.ExitCode(), portLines(stdout.String()), portLines(stderr.String()))
+	}
+	for _, args := range [][]string{{"go-status"}, {"roots"}, {"roots", "--projects"}, {"local-limit"}, {"reach-check"}, {"watch-check"}, {"vacuous-exempt"},
+		{"affected", "--", "z-nile/engine/board.luau", "z-nile/lib/ac.sh"}, {"affected", "--", "pickman/default.project.json", "z-nile/go/go.mod"}} {
+		t.Run(strings.ReplaceAll(strings.Join(args, " "), "/", "."), func(t *testing.T) {
+			if want, got := form(t, true, args), form(t, false, args); want != got {
+				t.Errorf("the forms differ\n%s", portDiff(want, got))
+			}
+		})
+	}
+	t.Run("board", func(t *testing.T) {
+		var want, got string
+		for i := 0; i < 2 && (i == 0 || want != got); i++ { // twice: main or the minute may move between the two
+			for _, luau := range []bool{true, false} {
+				page := filepath.Join(dir, fmt.Sprintf("board-%v.html", luau))
+				if said := form(t, luau, []string{"board", "-O", "--out", page}); !strings.HasPrefix(said, "exit 0\n") {
+					t.Fatalf("board (luau %v): %s", luau, said)
+				}
+				if luau {
+					want = portBoard(t, page, true)
+				} else {
+					got = portBoard(t, page, true)
+				}
+			}
+		}
+		if want != got {
+			t.Errorf("the forms differ\n%.4000s", portDiff(want, got))
+		}
+	})
+}
+
+// TestPortHostRefusal: in a repository that is not z-nile's own, every ported command is refused with exit 4 and
+// nothing is written (the front door's rule for a command that has no host form).
+func TestPortHostRefusal(t *testing.T) {
+	if os.Getenv("ZN_PORT_CAPTURE") != "" {
+		t.Skip("the front door's rule, not the Luau engine's")
+	}
+	f := newFx(t, portCase{name: "host"}, "")
+	host := filepath.Join(f.base, "host")
+	f.write(host+"/README.md", "a host\n")
+	f.git(host, "init", "-q", "-b", "main")
+	f.git(host, "add", "-A")
+	f.git(host, "commit", "-qm", "a host")
+	for _, name := range portCommands {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		cmd := exec.CommandContext(ctx, f.bin, name)
+		cmd.Dir, cmd.Env, cmd.WaitDelay = host, f.env(nil), time.Second
+		said, err := cmd.CombinedOutput()
+		cancel()
+		if cmd.ProcessState == nil {
+			t.Fatalf("zn %s: %v", name, err)
+		}
+		if code := cmd.ProcessState.ExitCode(); code != 4 {
+			t.Errorf("zn %s in a host repository: exit %d, want 4\n%s", name, code, said)
+		}
+		if dirt := f.git(host, "status", "--short", "--ignored"); dirt != "" {
+			t.Errorf("zn %s wrote in a host repository:\n%s", name, dirt)
+		}
+	}
+	if log, err := os.ReadFile(f.base + "/fallback.log"); err == nil {
+		t.Errorf("a refusal started lune or perl:\n%s", log)
+	}
+}
+
+// portDiff names the first lines that differ, with the whole record after them.
+func portDiff(want, got string) string {
+	w, g := strings.Split(want, "\n"), strings.Split(got, "\n")
+	var b strings.Builder
+	for i := 0; i < len(w) || i < len(g); i++ {
+		var a, c string
+		if i < len(w) {
+			a = w[i]
+		}
+		if i < len(g) {
+			c = g[i]
+		}
+		if a != c {
+			fmt.Fprintf(&b, "first difference at line %d:\n  golden: %s\n  now:    %s\n", i+1, a, c)
+			break
+		}
+	}
+	return b.String() + "--- now\n" + got
+}
+
+// portWords are the options and subcommands each command's Luau form reads: a golden runs every one.
+var portWords = map[string]string{
+	"sync": "--fetch", "land": "-m", "compact": "--force", "board": "--out --open -O", "idea": "--text --cli",
+	"approve": "--check --publish --walk --queue --ruling --stage --guess --note --lesson --ask --into --apply --help",
+	"work":    "--ui --released --gave --one next graph queue status", "watch-kick": "--wait --start --limit",
+	"watch-net": "--ready --start --limit", "dispatch": "--mode --cli --project --dry-run new stop retry status",
+	"affected": "--base --project --static --touches --own-acceptance --graph-only", "roots": "--projects --luau-dirs",
+	"local-limit": "--dir --max", "reach-check": "--root --base", "watch-trace": "--dry-run --watch",
+	"vacuous-exempt": "--write --check --gate-needed", "specs": "run scope --project --out --all --slow",
+}
+
+// portCommands are the commands c0594 ports: each needs a case.
+var portCommands = func() []string {
+	list := []string{"sync", "land", "approve", "go-status", "renumber", "compact", "remap", "migrate", "board", "work", "idea",
+		"watch-bootstrap", "watch-kick", "watch-net", "affected", "roots", "local-limit", "reach-check", "watch-check",
+		"watch-trace", "vacuous-exempt", "guard-bash", "specs", "dispatch"}
+	sort.Strings(list)
+	return list
+}()
