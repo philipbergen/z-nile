@@ -1,0 +1,2 @@
+--!strict
+-- artillery's client entry (c0549 scaffold, as c0184): boots the client adapters as the features arrive.

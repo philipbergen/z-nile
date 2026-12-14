@@ -22,7 +22,7 @@ flowchart LR
 
 z-nile takes a one-line idea to a merged, tested pull request. A person decides the idea and approves; AI workers carry everything in between. A ticket moves through seven stages: idea, design, bundle, code, review, approval, landed. Open README.html for the illustrated guide: intention, mechanics and how to use it.
 
-z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. z-nile belongs to no game.
+z-nile is the tooling that tracks, designs, gates and delivers the work of every project in this repository. A game is a project: pickman is one, in `pickman/`. The arcade adds five more (c0183): the shared library `arcade`, the start place `portal`, and the games `snake`, `invaders` and `asteroids`, each in its own folder. `artillery` is registered too, a game with its own home `artillery/` (c0549). z-nile belongs to no game.
 
 ## Intent
 z-nile exists so that people spend their time on ideas and designs, and agents carry everything after that to merge. This section is the intent, set by the user (2026-11-07, c0264); what of it is built is labelled sub-section by sub-section in How it should work.
@@ -224,10 +224,10 @@ A raft is delivered as a stack: `./zn start` opens one layer per ticket (a branc
 | `zz-test` | every step | the gate, the spec runner, `check.sh`, sequestration and the guards |
 | `zz-stats` | on demand | cost per issue and the rework rate |
 | `pickman-arch`, `pickman-test` | pickman's design and build | pickman's code structure, and its game spec tiers |
-| `arcade-arch`, `arcade-test`, `portal-arch`, `portal-test`, `snake-arch`, `snake-test`, `invaders-arch`, `invaders-test`, `asteroids-arch`, `asteroids-test` | the arcade's design and build (c0184) | each project's code structure (pickman's rules, with the changes the skill states) and its spec tiers |
+| `arcade-arch`, `arcade-test`, `portal-arch`, `portal-test`, `snake-arch`, `snake-test`, `invaders-arch`, `invaders-test`, `asteroids-arch`, `asteroids-test`, `artillery-arch`, `artillery-test` | the arcade's design and build (c0184; artillery's, c0549) | each project's code structure (pickman's rules, with the changes the skill states) and its spec tiers |
 
 ## A project's home
-A project with code has a home, `<name>/`, with its tracker root at `.trackers/<name>/`. `pickman/` and the arcade's five (`arcade/`, `portal/`, `snake/`, `invaders/` and `asteroids/`, c0184) have the same home; the gate checks it for every project of `z-nile/projects.toml` except z-nile, whose home holds the tooling:
+A project with code has a home, `<name>/`, with its tracker root at `.trackers/<name>/`. `pickman/`, the arcade's five (`arcade/`, `portal/`, `snake/`, `invaders/` and `asteroids/`, c0184) and `artillery/` (c0549) have the same home; the gate checks it for every project of `z-nile/projects.toml` except z-nile, whose home holds the tooling:
 - `check.sh`: the project's gate, `exec bash "$(dirname "$0")/../z-nile/check.sh" --project <name> "$@"`.
 - `.luaurc`, with the aliases `logic`, `shared`, `tests` and `znile` pointed at the home's own folders (`znile` at `../z-nile`), `arcade` at the library's `src/shared` (`../arcade/src/shared`, the same line in every home, the library's included), and `stylua.toml` and `selene.toml`, the root's.
 - `default.project.json`, and any other `*.project.json`: the places the home builds. Every `$path` is a folder of the home, but for the library's two (`../arcade/src/shared` and `../arcade/src/server`), which the default place maps as `ReplicatedStorage.Arcade` and `ServerStorage.Arcade` in every home (c0185). A `$path` is a string or `{"optional": "<path>"}`; any other value is reported, because the reader of the project files cannot follow it. The rule also asks Rojo itself what each project file builds, reports a file Rojo reads from outside the home and the library's two folders, a library file Rojo puts anywhere but at its node, and a project file Rojo loads from a mapped folder.
