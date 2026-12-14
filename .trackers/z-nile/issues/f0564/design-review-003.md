@@ -1,0 +1,39 @@
+# Review 003: f0564 (design mode)
+Inputs: worktree HEAD 29f264915b4a6987c3fd3711fdf3e35bd5bfc868 (origin/main 604bca0b61e3fe0665a2c195d4210c8385196f9d, capture 68f4b063fb8f649f3aae83cdef39ebf4db10f276); .trackers/z-nile/issues/f0564/{design-review-001.md,design-refute-001.md,design-review-002.md,design-refute-002.md,harvest.md,f0564.md,guesses.md,check.sh,acceptance/{ruletriage_hygiene_test.go,rule_triage_routes_test.go,app-rulings-triage.test.mjs}}. Round 2 answers F2 (`LivePrepWorktree` ancestry rule) and F4 (`ZN_SKIP_F0564_NESTED=1` recursion guard) verified closed; defects in the AC2 lines touched by Round 2 answers F3 and F1 are raised below as F1 and F2.
+
+### F1 [high] `acceptance/rule_triage_routes_test.go:1090,1117` calls `zn work next beta` on `d0004` and `f0005`, which both declare `idea: challenged` without `idea-review-001.md` and fail `IdeaDesignRefusal` unconditionally
+Where: `.trackers/z-nile/issues/f0564/acceptance/rule_triage_routes_test.go:451-514,1080-1120`; `z-nile/go/internal/cmd/stateutil/idea.go:52-73`; `z-nile/engine/workread.luau:1451`; `z-nile/engine/work.luau:956-961`
+Evidence:
+1. In answering `design-review-002` F3, `rule_triage_routes_test.go:1080-1119` moves `f0005` into `tributary: "beta"` alongside `d0004` and asserts at line `1090` that `znBin, "work", "next", "beta"` exits `0` with `strings.Contains(nOut, "d0004: draft")`, then sets `rank: 1` on `f0005` and asserts at line `1117` that `znBin, "work", "next", "beta"` exits `0` with `strings.Contains(qOut, "f0005: draft")`.
+2. In the fixture seed (`rule_triage_routes_test.go:451-514`), both `d0004Doc` (line `463`) and `f0005Doc` (line `497`) carry frontmatter `idea: challenged`, while neither `.trackers/z-nile/issues/d0004/idea-review-001.md` nor `.trackers/z-nile/issues/f0005/idea-review-001.md` is created (contrast `f0001` at line `347`, which writes `f0001/idea-review-001.md`).
+3. `stateutil.IdeaDesignRefusal` (`z-nile/go/internal/cmd/stateutil/idea.go:53-67`, matching `workread.luau:1451` / `idea.luau:designRefusal`) checks `if key != "challenged" || !hasReview || strings.TrimSpace(review) == ""` and returns `"no idea-review-001.md (the idea was not challenged): ./zn idea <id>"`. In `work.issuePick` (`work.luau:956-961`, ported in `c0594`), any non-empty `ideaBlock` skips the ticket instead of returning `"draft"`. Running `work next beta` against this exact fixture outputs:
+   `nothing: wait - beta is not landed yet: 2 units needed, 0 can be worked now, 2 wait for you`
+   `./zn idea d0004 # no idea-review-001.md (the idea was not challenged): ./zn idea d0004`
+   `./zn idea f0005 # no idea-review-001.md (the idea was not challenged): ./zn idea f0005`
+   failing line `1091` (`want d0004: draft`) and line `1118` (`want f0005: draft`) unconditionally.
+Critique: Because `acceptance/rule_triage_routes_test.go` is sequestered and pinned by SHA-256 digest in `check.sh`, the executor cannot add missing `idea-review-001.md` fixture files during execution.
+Consequences: AC2 fails unconditionally at `rule_triage_routes_test.go:1091`. Seeding `idea-review-001.md` for `d0004` and `f0005` does not alter `d0004Hash` or `f0005Hash` (which hash `<id>.md` only), leaves `open_rulings` unchanged (`d0004.md` and `f0005.md` both carry `## Open to the human\nnone`), passes `zn audit` with 0 errors/warnings, and makes `work next beta` emit `d0004: draft - ...` (and `f0005: draft - ...` once `rank: 1` is set).
+Recommendation: Seed approved `idea-review-001.md` files for `d0004` and `f0005` in `.trackers/z-nile/issues/f0564/acceptance/rule_triage_routes_test.go` (after lines `482` and `513`, before `git add -A` at line `680`):
+`writeFileAC2(t, filepath.Join(repoDir, ".trackers/z-nile/issues/d0004/idea-review-001.md"), "# Idea review 001\n\n## Findings\n\nnone\n\n## Verdict\n\napprove\n", 0o644)`
+`writeFileAC2(t, filepath.Join(repoDir, ".trackers/z-nile/issues/f0005/idea-review-001.md"), "# Idea review 001\n\n## Findings\n\nnone\n\n## Verdict\n\napprove\n", 0o644)`
+and refresh `check.sh`'s pinned SHA-256 digest for `rule_triage_routes_test.go`.
+Erred: zz-test
+Upstream: z-design
+
+### F2 [high] `acceptance/rule_triage_routes_test.go` omits `z-nile/settings.toml` (`mode = "in-repo"`) from `repoDir`, causing `zn` front-door `host.Locate` to refuse `zn trace R0001 --check`, `zn work next beta`, `zn audit`, and `zn list backlog` with exit `4`
+Where: `.trackers/z-nile/issues/f0564/acceptance/rule_triage_routes_test.go:286-312,717,850-858,983-985,1090-1119`; `z-nile/go/cmd/zn/main.go:145-162`; `z-nile/go/cmd/zn/front.go:23-32`; `z-nile/go/internal/host/front.go:198-210,221-268`; `.trackers/z-nile/issues/c0524/c0524.md:140`
+Evidence:
+1. In answering `design-review-002` F1 and F3, `design-refute-002.md:3` verified `traceDoc` via `trace.Check` in-process while line `983` executes `runCmdAC2(t, raftWT, env, "", znBin, "trace", "R0001", "--check")`, and lines `1090-1119` execute `znBin` with `"work", "next", "beta"`, `"audit"`, and `"list", "backlog"` in `repoDir` (all added after Round 1).
+2. For every `zn` command with `wantsFrontDoor(args) == true` (`board`, `rule`, `triage`, `close`, `trace`, `work`, `audit`, `list`), `cmd/zn/main.go:147` calls `host.Locate(cwd)` (`z-nile/go/internal/host/front.go:148-214`). When `<main>/.trackers` exists on disk, `locate` (`front.go:203`) treats `<main>` as an in-repo tracker **only** if `isInRepoTracker(main)` (`front.go:221-268`) returns `true`: either (1) `z-nile/go/cmd/zn/main.go` (`c0524.md:140`; today `z-nile/engine/main.luau`) is a regular file alongside tracked `z-nile/projects.toml`, or (2) `z-nile/projects.toml`, `.trackers/next`, and `z-nile/settings.toml` declaring `[tracker]\nmode = "in-repo"` are regular files (`front.go:256-268`).
+3. `rule_triage_routes_test.go:286-312` seeds tracked `.trackers/` files, `z-nile/projects.toml`, and `.trackers/next` in `repoDir`, but writes neither `z-nile/settings.toml` nor `z-nile/go/cmd/zn/main.go`. Running compiled `znBin` (`trace R0001 --check`, `audit`, or `list backlog`) in this exact fixture returns exit `4` (`exitRefused`) from `CheckHost(t.Host)` (`front.go:207`):
+   `zn: tracker: the host already tracks ".trackers/next": zn keeps .trackers, .worktree and .cache out of the host, so it cannot work here. Fix that in the host, then run the command again.`
+   (This front-door refusal also fires before `rulecmd`/`triagecmd`/`closecmd` at lines `850-857` — exiting `4` instead of `2` under `CLAUDECODE=1` — as well as at line `717` `zn board -O` and inside `znlive`'s `engineRunner` post-`c0524`.)
+Critique: Testing `trace.Check` in-process via `go test -overlay` bypassed `cmd/zn`'s front-door `host.Locate` guard, hiding that the sequestered `repoDir` fixture lacks the `z-nile/settings.toml` marker required for `znBin` subprocesses to recognize `repoDir` as an in-repo tracker.
+Consequences: Every `znBin` tracker command in `acceptance/rule_triage_routes_test.go` exits `4`. Adding `z-nile/settings.toml` (`[tracker]\nmode = "in-repo"\n`) to `repoDir` before the initial `"seed tracker"` commit at line `680` satisfies `isInRepoTracker` Branch 2 both today and post-`c0524`, does not affect `R0001`'s `ChangedSources` (since `R0001/1/f0003` branches from `origin/main` after line `682`), and makes `zn trace R0001 --check` (`ok: R0001`), `zn audit` (`audit: 0 errors, 0 warnings`), `zn list backlog`, and `zn work next beta` exit `0`.
+Recommendation: In `.trackers/z-nile/issues/f0564/acceptance/rule_triage_routes_test.go:305` (before `mustGitAC2(t, repoDir, env, "add", "-A")` at line `680`), write:
+`writeFileAC2(t, filepath.Join(repoDir, "z-nile", "settings.toml"), "[tracker]\nmode = \"in-repo\"\n", 0o644)`
+and refresh `check.sh`'s pinned SHA-256 digest for `rule_triage_routes_test.go` (together with F1).
+Erred: zz-test
+Upstream: zz-review
+
+Verdict: changes
