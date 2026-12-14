@@ -2,7 +2,7 @@
 title: A check must not pass because it found nothing
 when: both
 tags: [coverage, exit-codes]
-check: Can this check pass because it found nothing to check, and does "not found" differ from "checked and clean"? Does a baseline on a fresh or unchanged tree select an empty affected set and therefore prove nothing; what existing full or CI result establishes that baseline instead?
+check: Can this check pass because it found nothing to check, and does "not found" differ from "checked and clean"? Does a baseline on a fresh or unchanged tree select an empty affected set and therefore prove nothing; what existing full or CI result establishes that baseline instead? Does any nested `node --test` child subprocess strip `NODE_TEST_CONTEXT` and assert non-zero passed tests in its output?
 ---
 A coverage or validation check that treats "nothing found" as success passes when its input is wrong: a missing folder, a mistyped id, or a reader that skips a location. Make "not found" an error, or a different outcome from "checked, clean", and test both.
 
@@ -39,3 +39,5 @@ c0276 design review 005 F1: failure cases that all wrote the same output file re
 **Note** (c0178 design review 005 F11, 2026-11-24): AC3 compared a cold base round with a warm head round (the base's smaller CPU against the head's larger, no margin), never read the base's status (missing base results made the lost-cases list empty), pinned `BASE=5e8f5eaa4` in a sequestered file, and set no starting `.cache`. Check: if the base run fails or yields no passed set, does the check fail, and are both sides measured under the same conditions with a margin for the measured spread?
 
 **Note** (c0462): the runner now fails a case with zero assertions; review still catches greps that find nothing, `|| true`, `diff <(a) <(b)`, assertions that cannot fail, and cases that read each other's output.
+
+**Note** (f0567 design review 003 F1, 2026-12-14): spawning `node --test <child>` inside a `node --test` suite inherits `NODE_TEST_CONTEXT`, causing Node v22 to print a recursive-run warning and exit `0` with empty stdout without executing the child file. Strip `NODE_TEST_CONTEXT` from the child env and assert `/^(?:#|ℹ) pass [1-9]/m` on stdout.
