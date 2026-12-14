@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -283,16 +284,89 @@ func TestALoginThatCannotBeAskedForFailsFast(t *testing.T) {
 	assertStubsGone(t, pids)
 }
 
+// TestRunWithinWaitsForASlowRunThatHasNotPrompted: a run past withinBound that has not reached its passphrase prompt is
+// not failed for its elapsed time. Its first stub ssh sleeps 3 s and is refused without a prompt, so the run takes
+// longer than the bound.
+func TestRunWithinWaitsForASlowRunThatHasNotPrompted(t *testing.T) {
+	withinBound = time.Second
+	t.Cleanup(func() { withinBound = 30 * time.Second })
+	f, hostDir, _, _ := hostWithEngine(t)
+	f.step(t, "list")
+	pids := stubSSH(t, f)
+	stubs := filepath.Dir(pids[0])
+	defer sshOrigin(t, f, hostDir)()
+	// the first login sleeps 3 s before it is refused; the ones after it are refused at once
+	slow := "#!/bin/sh\necho $$ >> " + sq(pids[0]) + "\n" +
+		"n=$(wc -l < " + sq(pids[0]) + " | tr -d ' ')\n" +
+		"if [ \"$n\" -le 1 ]; then /bin/sleep 3; fi\n" +
+		"echo 'Permission denied (publickey).' >&2\nexit 255\n"
+	os.WriteFile(filepath.Join(stubs, "ssh"), []byte(slow), 0o755)
+	start := time.Now()
+	code, errOut := runWithin(t, f, pids, []string{"new", "issue", "f", "login", "--desc", "x"})
+	if elapsed := time.Since(start); elapsed < 3*time.Second {
+		t.Errorf("the run ended after %v, before its stub had gone past the bound", elapsed)
+	}
+	if code == 0 {
+		t.Errorf("the run succeeded with a refused login: %s", errOut)
+	}
+	if _, err := os.Stat(filepath.Join(stubs, "prompted")); err == nil {
+		t.Error("the stub reached its prompt, which this case does not do")
+	}
+	assertStubsGone(t, pids)
+}
+
+// TestWaitWithinFailsAPromptedRunQuickly: a run whose stub ssh prompts on every attempt, without asking SSH_ASKPASS
+// first, is failed once it is past the bound, with the prompt's words, and no stub is left running. Only this case
+// reaches the prompted side of the rule: the cases above never prompt.
+func TestWaitWithinFailsAPromptedRunQuickly(t *testing.T) {
+	t.Parallel()
+	f, hostDir, _, _ := hostWithEngine(t)
+	f.step(t, "list")
+	pids := stubSSH(t, f)
+	stubs := filepath.Dir(pids[0])
+	defer sshOrigin(t, f, hostDir)()
+	prompting := "#!/bin/sh\necho $$ >> " + sq(pids[0]) + "\n" + sshPromptLoop(pids[0]) +
+		"echo 'Permission denied (publickey).' >&2\nexit 255\n"
+	os.WriteFile(filepath.Join(stubs, "ssh"), []byte(prompting), 0o755)
+	_, _, decided, err := waitWithin(f, pids, []string{"new", "issue", "f", "login", "--desc", "x"}, time.Second, 20*time.Second)
+	if err == nil || !strings.Contains(err.Error(), "no one can answer") {
+		t.Errorf("a prompted run: want its prompt's failure, got %v", err)
+	}
+	if decided > 10*time.Second {
+		t.Errorf("a prompted run was failed after %v, not at its bound of 1 s", decided)
+	}
+	assertStubsGone(t, pids)
+}
+
+// sshOrigin makes the tracker's origin an ssh one for the zn runs that follow; the func it returns restores the hook.
+func sshOrigin(t *testing.T, f *fake, hostDir string) func() {
+	origHook := f.d.onHostNative
+	f.d.onHostNative = func(dir string, env []string) {
+		if origHook != nil {
+			origHook(dir, env)
+		}
+		gitOut(t, filepath.Join(hostDir, ".trackers"), "remote", "set-url", "origin", "git@example.invalid:o/tracker.git")
+	}
+	return func() { f.d.onHostNative = origHook }
+}
+
 // sshStub is an ssh that does what ssh does for a key with a passphrase: with SSH_ASKPASS_REQUIRE=force it asks
 // SSH_ASKPASS, else it prompts on /dev/tty and, when that cannot be read, prompts again (readpassphrase). It appends
 // its pid to pids. TestMain puts one in the decoy folder first on the process's PATH (zn's own git), so no test ever
-// runs a real ssh.
+// runs a real ssh. Just before its /dev/tty loop it touches `prompted` beside its pids file.
 func sshStub(pids string) string {
 	return "#!/bin/sh\necho $$ >> " + sq(pids) + "\n" +
 		"if [ \"$SSH_ASKPASS_REQUIRE\" = force ] && [ -n \"$SSH_ASKPASS\" ]; then\n" +
 		"  \"$SSH_ASKPASS\" \"Enter passphrase for key '/k': \" </dev/null >/dev/null 2>&1 || { echo 'Permission denied (publickey).' >&2; exit 255; }\nfi\n" +
-		"while :; do\n  printf \"Enter passphrase for key '/k': \" >/dev/tty 2>/dev/null\n  read -r p </dev/tty 2>/dev/null && break\n  /bin/sleep 0.2\ndone\n" +
+		sshPromptLoop(pids) +
 		"echo 'Permission denied (publickey).' >&2\nexit 255\n"
+}
+
+// sshPromptLoop is the part of a stub ssh that asks for the passphrase on /dev/tty: it touches `prompted` beside the
+// pids file first, then prompts until it can read an answer (never, with no terminal).
+func sshPromptLoop(pids string) string {
+	return "touch " + sq(filepath.Join(filepath.Dir(pids), "prompted")) + "\n" +
+		"while :; do\n  printf \"Enter passphrase for key '/k': \" >/dev/tty 2>/dev/null\n  read -r p </dev/tty 2>/dev/null && break\n  /bin/sleep 0.2\ndone\n"
 }
 
 // decoySSHPids is where the decoy folder's stub ssh records its pids (TestMain).
@@ -313,28 +387,98 @@ func stubSSH(t *testing.T, f *fake) []string {
 	return []string{pids, decoySSHPids}
 }
 
-// runWithin runs zn bounded: on the bound it kills the stub ssh processes (so the git waiting on them ends) and fails.
+// withinBound is how long a run whose stub ssh has prompted for a passphrase may go before runWithin fails it, and
+// withinOuter the longest any run may go. The outer bound is also cut to leave room for the kill pass before the
+// test binary's own timeout (withinDeadline).
+var (
+	withinBound = 30 * time.Second
+	withinOuter = 8 * time.Minute
+)
+
+// withinDeadline is the outer bound for a test: withinOuter, or less when the test binary's timeout comes sooner.
+func withinDeadline(t *testing.T) time.Duration {
+	outer := withinOuter
+	if d, ok := t.Deadline(); ok {
+		if left := time.Until(d) - 30*time.Second; left < outer {
+			outer = left
+		}
+	}
+	return outer
+}
+
+// runWithin runs zn bounded (waitWithin), and fails the test when the run was failed.
 func runWithin(t *testing.T, f *fake, pids []string, args []string) (int, string) {
 	t.Helper()
+	code, errOut, _, err := waitWithin(f, pids, args, withinBound, withinDeadline(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return code, errOut
+}
+
+// waitWithin runs zn with args. It returns an error, after killing the stub ssh processes, once the run has gone past
+// bound after its stub ssh prompted for a passphrase, or past outer whether it prompted or not.
+// It also returns how long the run had gone when it was failed (not counting the kill pass).
+func waitWithin(f *fake, pids []string, args []string, bound, outer time.Duration) (int, string, time.Duration, error) {
 	f.out.Reset()
 	f.errOut.Reset()
+	markers := make([]string, 0, len(pids))
+	for _, p := range pids {
+		m := filepath.Join(filepath.Dir(p), "prompted")
+		os.Remove(m)
+		markers = append(markers, m)
+	}
 	done := make(chan int, 1)
 	go func() { done <- run(args, f.d) }()
-	select {
-	case code := <-done:
-		return code, f.errOut.String()
-	case <-time.After(30 * time.Second):
+	start := time.Now()
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case code := <-done:
+			return code, f.errOut.String(), 0, nil
+		case <-tick.C:
+			elapsed := time.Since(start)
+			asked := false
+			for _, m := range markers {
+				if _, err := os.Stat(m); err == nil {
+					asked = true
+				}
+			}
+			if !(asked && elapsed >= bound) && elapsed < outer {
+				continue
+			}
+			killStubs(pids, done)
+			if asked {
+				return 0, f.errOut.String(), elapsed, fmt.Errorf("zn %v did not end after %v, and its stub had prompted for a passphrase: a prompt no one can answer kept it waiting", args, elapsed.Round(time.Millisecond))
+			}
+			return 0, f.errOut.String(), elapsed, fmt.Errorf("zn %v did not end within %v without a prompt", args, elapsed.Round(time.Millisecond))
+		}
+	}
+}
+
+// killStubs kills each stub ssh process once it is recorded, re-reading the pid files every 100 ms, until the run ends
+// or 30 s pass: a refused login is retried by zn, and each retry starts a stub.
+func killStubs(pids []string, done <-chan int) {
+	killed := map[int]bool{}
+	limit := time.After(30 * time.Second)
+	for {
 		for _, p := range pids {
 			b, _ := os.ReadFile(p)
 			for _, l := range strings.Fields(string(b)) {
-				if pid, _ := strconv.Atoi(l); pid > 1 {
+				if pid, _ := strconv.Atoi(l); pid > 1 && !killed[pid] {
+					killed[pid] = true
 					killPid(pid)
 				}
 			}
 		}
-		<-done
-		t.Fatalf("zn %v did not end within 30 s: a prompt no one can answer kept it waiting", args)
-		return 0, ""
+		select {
+		case <-done:
+			return
+		case <-limit:
+			return
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
 }
 
