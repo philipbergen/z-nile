@@ -100,7 +100,7 @@ return t.spec("c0521 AC4 CLI parity for run, gate-queue, and reap --auto", funct
 			-- 4. Invalid option -> exit 2 naming rule and usage
 			local rBad = fixture.exec(fx, "./zn", { "run", "--time", "0", "--", "true" })
 			t.expect(rBad.code).toBe(2)
-			t.expect(has(rBad.stderr, "--time must be 1..3600")).toBe(true)
+			t.expect(has(rBad.stderr, "--time must be 1..129600")).toBe(true)
 			t.expect(has(rBad.stderr, "usage: ./zn run")).toBe(true)
 
 			-- 5. --report writes wall=... cpu=... and unmeasured run appends 14-column measure.tsv
