@@ -125,3 +125,16 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 22:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-14 22:06	R0284: deliver notes and trace	0	0	deliver							tokens,wall,cpu,ai
 2026-12-14 22:07	R0284: guess for the at-maximum review	0	0	deliver							tokens,wall,cpu,ai
+2026-12-14 22:56	2 specs	0	0	test			2.246	1.880		2.246	tokens,ai
+2026-12-14 22:59	affected	0	0	test			84.339	900.730		84.339	tokens,ai
+2026-12-14 22:59	1 spec	0	0	test			2.067	1.790		2.067	tokens,ai
+2026-12-14 22:59	2 specs	0	0	test			0.411	0.450		0.411	tokens,ai
+2026-12-14 23:00	1 spec	0	0	test			1.859	1.740		1.859	tokens,ai
+2026-12-14 23:01	affected	0	0	test			81.116	864.660		81.116	tokens,ai
+2026-12-14 23:02	1 spec	0	0	test			0.611	0.630		0.611	tokens,ai
+2026-12-14 23:02	2 specs	0	0	test			2.033	1.820		2.033	tokens,ai
+2026-12-14 23:04	affected	0	0	test			109.604	874.560		109.604	tokens,ai
+2026-12-14 23:04	1 spec	0	0	test			0.612	0.440		0.612	tokens,ai
+2026-12-14 23:04	2 specs	0	0	test			0.407	0.440		0.407	tokens,ai
+2026-12-14 23:05	6 runs	0	0	other			643.672	2695.020			tokens,ai
+2026-12-14 23:05	R0284: refresh trace Commit after restack	0	0	code-review							tokens,wall,cpu,ai
