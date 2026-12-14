@@ -1,0 +1,2 @@
+- final-review-001 F1 (erred z-design, upstream zz-review): z-design/override-search-every-require-spelling
+- final-review-001 F2 (erred pickman-test, upstream z-design): one-off: a test fake's override was applied before asking whether the path's own table holds the name

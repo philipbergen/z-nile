@@ -37,7 +37,7 @@ local Lobby = require("@logic/Lobby")
 local Maze = require("@logic/Maze")
 local Pad = require("@logic/Pad")
 local Session = require("@logic/Session")
-local Travel = require("@logic/Travel")
+local Travel = require("@arcade/Logic/Travel")
 local View = require("@logic/View")
 local luau = require("@lune/luau")
 
@@ -69,8 +69,11 @@ function fake.signal(): Signal
 	return s
 end
 
-local LOGIC: { [string]: any } = {
+local ARCADE: { [string]: any } = {
 	Travel = Travel,
+}
+
+local LOGIC: { [string]: any } = {
 	Lobby = Lobby,
 	Flow = Flow,
 	Maze = Maze,
@@ -86,14 +89,21 @@ local LOGIC: { [string]: any } = {
 local function requirer(overrides: { [string]: any }?): (string) -> any
 	if overrides then
 		for name in overrides do
-			if LOGIC[name] == nil then
+			if LOGIC[name] == nil and ARCADE[name] == nil then
 				error(`fake engine: no Logic module "{name}" to override`, 0)
 			end
 		end
 	end
+	-- A path is served only by its own root's table, and an override replaces only a module that table holds.
+	local function serve(spec: string, root: string, modules: { [string]: any }): any
+		local name = string.match(spec, `^@game/ReplicatedStorage/{root}/Logic/(%w+)$`)
+		if name == nil or modules[name] == nil then
+			return nil
+		end
+		return (overrides and overrides[name]) or modules[name]
+	end
 	return function(spec: string): any
-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/(%w+)$")
-		local found = name and ((overrides and overrides[name]) or LOGIC[name])
+		local found = serve(spec, "Shared", LOGIC) or serve(spec, "Arcade", ARCADE)
 		if found == nil then
 			error(`fake engine: no module for require("{spec}")`, 0)
 		end

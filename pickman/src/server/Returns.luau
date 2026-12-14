@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 local TeleportService = game:GetService("TeleportService")
 
-local Travel = require("@game/ReplicatedStorage/Shared/Logic/Travel")
+local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
 
 local Returns = {}
 
