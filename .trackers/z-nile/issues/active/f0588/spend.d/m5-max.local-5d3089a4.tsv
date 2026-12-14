@@ -138,3 +138,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-14 23:04	2 specs	0	0	test			0.407	0.440		0.407	tokens,ai
 2026-12-14 23:05	6 runs	0	0	other			643.672	2695.020			tokens,ai
 2026-12-14 23:05	R0284: refresh trace Commit after restack	0	0	code-review							tokens,wall,cpu,ai
+2026-12-14 23:05	1 run	0	0	other			0.205	0.010			tokens,ai
+2026-12-14 23:05	R0284: set trace Commit to finish tip after restack	0	0	code-review							tokens,wall,cpu,ai
