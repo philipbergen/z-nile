@@ -39,13 +39,13 @@ return t.spec("f0234 wiring and records", function(it)
 	it(
 		"game-design.md records the wait at the top of a hop, and architecture.md's Hop row names it",
 		function()
-			local design = fs.readFile(".tracker/game-design.md")
+			local design = fs.readFile("game-design.md")
 			local line = string.match(design, "\n(%- %*%*Waiting at the top%*%* %(f0234[^\n]*)")
 			t.expect(line ~= nil).toBe(true)
 			for _, needle in { "READY", "free", "lands", "server" } do
 				t.expect(string.find(line :: string, needle, 1, true) ~= nil).toBe(true)
 			end
-			local arch = fs.readFile(".tracker/architecture.md")
+			local arch = fs.readFile("architecture.md")
 			local row = string.match(arch, "\n| Hop |([^\n]*)")
 			t.expect(row ~= nil).toBe(true)
 			t.expect(string.find(row :: string, "f0234", 1, true) ~= nil).toBe(true)

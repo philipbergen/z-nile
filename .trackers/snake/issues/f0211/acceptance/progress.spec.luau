@@ -1,5 +1,5 @@
 --!strict
--- f0211 acceptance: the map progression (snake/.tracker/game-design.md, "Maps"): reaching the goal length ends the
+-- f0211 acceptance: the map progression (snake/game-design.md, "Maps"): reaching the goal length ends the
 -- map with a 2 s MAP CLEAR and a 100 x k bonus, then the next map starts with one more wall, every snake back to 4
 -- segments at its spawn, and a little more speed.
 local Maps = require("@logic/Maps")

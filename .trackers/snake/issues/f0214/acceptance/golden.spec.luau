@@ -1,5 +1,5 @@
 --!strict
--- f0214 acceptance: golden apples (snake/.tracker/game-design.md, "Food"): every 20 s one appears for 6 s on a
+-- f0214 acceptance: golden apples (snake/game-design.md, "Food"): every 20 s one appears for 6 s on a
 -- free tile, +3 length and 50 x map number points, pauses during MAP CLEAR, resets on map start, and is frame-rate
 -- independent.
 local Maps = require("@logic/Maps")

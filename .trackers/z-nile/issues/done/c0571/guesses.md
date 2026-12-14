@@ -1,0 +1,4 @@
+# guesses
+- G1 (design, 2026-12-09): risk of c0571 Chose: easy Why: a mechanical path rewrite in files of waiting tickets, each proven by that ticket's own check; easily reverted
+- G2 (build, 2026-12-14): Scope of the path rewrite: the answers to Q1 (A) and Q2 (B) let the chore edit 15 sequestered files in 8 other tickets and change their assertions, against the Non-goal and Short note. Chose: Kept the owner's answers as the Scope decision in c0571.md, quoted as written; did not edit the Non-goal or Short note. Why: The owner ruled on this in answered-1.md; rewriting the record again would widen or narrow that ruling.
+- G3 (build, 2026-12-14): f0209 design line 79 and the guard spec's selection (review 001 F2, F3). Chose: Rewrote f0209's design line to the home paths; the guard spec is selected only by the full gate and the merge, not --affected. Why: f0209's own spec pins the new sentence; watch entries must be files and tests/inputs.tsv rows select nothing.

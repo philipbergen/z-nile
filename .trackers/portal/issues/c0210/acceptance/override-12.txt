@@ -146,8 +146,8 @@ return t.spec("ID every project's files live in its home", function(it)
 		"pickman's tracker items and documents are in pickman/.tracker; tracker/ holds only the tombstone",
 		function()
 			t.expect(tracked("tracker")).toEqual({ "tracker/next" })
-			t.expect(#tracked("pickman/.tracker/architecture.md")).toBe(1)
-			t.expect(#tracked("pickman/.tracker/game-design.md")).toBe(1)
+			t.expect(#tracked("pickman/architecture.md")).toBe(1)
+			t.expect(#tracked("pickman/game-design.md")).toBe(1)
 			local n = 0
 			for _, f in audit.scan(TOP) do
 				if string.sub(f.path, 1, 17) == "pickman/.tracker/" then

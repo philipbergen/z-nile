@@ -1,5 +1,5 @@
 --!strict
--- f0211 acceptance: the arena of each map (snake/.tracker/game-design.md, "Arena and view" and "Maps"): its side
+-- f0211 acceptance: the arena of each map (snake/game-design.md, "Arena and view" and "Maps"): its side
 -- for N players, its speed and goal, the spawns, and the seeded wall roll.
 local Maps = require("@logic/Maps")
 local t = require("@tests/lib/t")
