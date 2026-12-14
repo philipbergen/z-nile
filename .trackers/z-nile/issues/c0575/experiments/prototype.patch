@@ -1,0 +1,563 @@
+diff --git a/z-nile/tests/acceptance/f0399/land.spec.luau b/z-nile/tests/acceptance/f0399/land.spec.luau
+index cbd979c1b..083a41726 100644
+--- a/z-nile/tests/acceptance/f0399/land.spec.luau
++++ b/z-nile/tests/acceptance/f0399/land.spec.luau
+@@ -15,6 +15,7 @@ local fixture = require("@tests/lib/fixture")
+ local fs = require("@lune/fs")
+ local process = require("@lune/process")
+ local seal = require("@tests/lib/seal")
++local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+ local trackerfix = require("@tests/lib/trackerfix")
+ 
+@@ -66,6 +67,100 @@ esac
+ exit 0
+ ]=]
+ 
++-- c0575 override: valid explainer.html fixtures, stub open/xdg-open on PATH, and yes y | script input for f0339
++local OPENER = "#!/bin/sh\nexit 0\n"
++
++local function normalizeContract(text: string): string
++	local n = (string.gsub(text, "\r\n", "\n"))
++	n = (string.gsub(n, "\r", "\n"))
++	if n ~= "" and string.sub(n, -1) ~= "\n" then
++		n ..= "\n"
++	end
++	return n
++end
++
++local function canonCheck(text: string): string
++	local n = normalizeContract(text)
++	n = (string.gsub(n, "/issues/active/", "/issues/"))
++	n = (string.gsub(n, "/issues/done/", "/issues/"))
++	n = (string.gsub(n, "/rafts/active/", "/rafts/"))
++	n = (string.gsub(n, "/rafts/done/", "/rafts/"))
++	return n
++end
++
++local function bodyOf(text: string, heading: string): string
++	local out: { string } = {}
++	for line in string.gmatch(text .. "\n", "(.-)\n") do
++		table.insert(out, line)
++	end
++	if #out > 0 and out[#out] == "" then
++		table.remove(out)
++	end
++	local start: number? = nil
++	for i, line in out do
++		if line == "## " .. heading then
++			start = i
++			break
++		end
++	end
++	if not start then
++		return ""
++	end
++	local acc: { string } = {}
++	for i = start + 1, #out do
++		if string.sub(out[i], 1, 3) == "## " then
++			break
++		end
++		table.insert(acc, out[i])
++	end
++	return table.concat(acc, "\n")
++end
++
++local function contractHash(docText: string, checkText: string, guessesText: string?): string
++	local normDoc = normalizeContract(docText)
++	local chunks: { string } = {}
++	for _, h in { "Problem", "Solution", "Design", "Acceptance criteria", "Test plan" } do
++		table.insert(chunks, `## {h}\n{bodyOf(normDoc, h)}`)
++	end
++	local design = normalizeContract(table.concat(chunks, "\n"))
++	local check = canonCheck(checkText)
++	local parts: { string } = {
++		`design\n{#design}\n{design}`,
++		`check.sh\n{#check}\n{check}`,
++	}
++	if guessesText then
++		local g = normalizeContract(guessesText)
++		if g ~= "" then
++			table.insert(parts, `guesses\n{#g}\n{g}`)
++		end
++	end
++	local front = (string.match(normDoc, "^%-%-%-\n(.-)\n%-%-%-") or "") .. "\n"
++	local risk = string.match("\n" .. front, "\nrisk:[ ]*([^\n]-)[ ]*\n")
++	if risk ~= nil and risk ~= "" and risk ~= "normal" then
++		table.insert(parts, `risk\n{#risk}\n{risk}`)
++	end
++	return serde.hash("sha256", table.concat(parts, "\n"))
++end
++
++local function explainerPage(id: string, docText: string, checkText: string, guessesText: string?): string
++	local hash = contractHash(docText, checkText, guessesText)
++	return `<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="{hash}"><title>{id}</title></head><body>`
++		.. '<section id="idea"><p>Plain words explaining the fixture change.</p></section>'
++		.. '<section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>'
++		.. '<section id="changes"><ul><li><code>fixture</code></li></ul></section>'
++		.. '<section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>'
++		.. '<section id="choices"><div class="choice"><ul class="pros"><li>plain</li></ul><ul class="cons"><li>one more file</li></ul></div></section>'
++		.. "</body></html>\n"
++end
++
++local function writeExplainer(dir: string, issueDir: string, id: string)
++	local docText = fs.readFile(`{dir}/{issueDir}/{id}.md`)
++	local checkText = fs.readFile(`{dir}/{issueDir}/check.sh`)
++	local gPath = `{dir}/{issueDir}/guesses.md`
++	local guessesText = if fs.isFile(gPath) then fs.readFile(gPath) else nil
++	fs.writeFile(`{dir}/{issueDir}/explainer.html`, explainerPage(id, docText, checkText, guessesText))
++end
++
+ local function has(s: string, part: string): boolean
+ 	return string.find(s, part, 1, true) ~= nil
+ end
+@@ -108,7 +203,10 @@ local function build(
+ 	local bin, log = `{fx.base}/bin`, `{fx.base}/gh.log`
+ 	fs.writeDir(bin)
+ 	fs.writeFile(`{bin}/gh`, (string.gsub(GH, "@LOG@", log)))
+-	process.exec("chmod", { "+x", `{bin}/gh` })
++	for _, opener in { "open", "xdg-open" } do
++		fs.writeFile(`{bin}/{opener}`, OPENER)
++	end
++	process.exec("chmod", { "+x", `{bin}/gh`, `{bin}/open`, `{bin}/xdg-open` })
+ 	return fx, log, { PATH = `{bin}:{process.env.PATH or ""}` }
+ end
+ 
+@@ -119,9 +217,10 @@ local function seedBase(): { [string]: string }
+ 	}
+ end
+ 
+-local function itemFiles(seed: { [string]: string }, id: string, doc: string)
++local function itemFiles(seed: { [string]: string }, id: string, doc: string, guesses: string?)
+ 	seed[`{ROOT}/issues/{id}/{id}.md`] = doc
+ 	seed[`{ROOT}/issues/{id}/check.sh`] = CHECK
++	seed[`{ROOT}/issues/{id}/explainer.html`] = explainerPage(id, doc, CHECK, guesses)
+ end
+ 
+ -- an f0399 command: not built yet, so a failure is the assertion that it works
+@@ -141,7 +240,7 @@ local f: trackerfix.Fixture = nil :: any
+ local setUpA = false
+ local env: { [string]: string } = {}
+ local wtPrep, wt, wt20 = "", "", ""
+-local readied, built, refused, approvedAll = false, false, false, false
++local readied, built, refused, approvedAll, hasExplainer = false, false, false, false, false
+ local waitLine = ""
+ local DOC10 = raftDoc("R0010", "c0010, c0020, c0025")
+ 
+@@ -170,11 +269,20 @@ local function human(dir: string, args: { string }): fixture.Result
+ 	for _, name in agentenv.MARKERS do
+ 		merged[name] = ""
+ 	end
+-	local argv = { "-q", "/dev/null", "./zn" }
++	local argv = {
++		"-c",
++		'yes y | script -q /dev/null sh -c "$0" _ "$@"',
++		'./zn "$@"; echo "zn-exit=$?"',
++	}
+ 	for _, a in args do
+ 		table.insert(argv, a)
+ 	end
+-	return fixture.exec(dir, "script", argv, { env = merged })
++	local r = fixture.exec(dir, "sh", argv, { env = merged })
++	local raw = (string.gsub(r.stdout, "\r", ""))
++	local code = string.match(raw, "zn%-exit=(%d+)")
++	local cut = string.find(raw, "zn-exit=", 1, true)
++	local out = if cut then string.sub(raw, 1, cut - 1) else raw
++	return { ok = code == "0", code = tonumber(code or "1") or 1, stdout = out, stderr = r.stderr }
+ end
+ 
+ local function onOrigin(path: string): string?
+@@ -216,6 +324,7 @@ local function setupA()
+ 	itemFiles(seed, "c0070", issue("c0070", "R0040", "## Design\none\n"))
+ 	local made, _ignored, madeEnv = build("f0399-land-github.com", seed)
+ 	f, env = made, madeEnv
++	hasExplainer = tr(f.main, { "explain", "--help" }).ok
+ 	-- the seed stamps every design-ready issue; these are the ones with no approval
+ 	for _, id in { "c0020", "c0030", "c0050" } do
+ 		fs.removeFile(`{f.main}/{ROOT}/issues/{id}/approval.md`)
+@@ -291,6 +400,7 @@ return t.spec("f0399: guesses, approval at the landing, and the picks for an iss
+ 		function()
+ 			setupA()
+ 			if git(wtPrep, { "status", "--porcelain" }) ~= "" then
++				writeExplainer(wtPrep, `{ROOT}/issues/c0050`, "c0050")
+ 				commitAll(wtPrep, "c0050 guesses")
+ 			end
+ 			local one = `- G1 (design, {TODAY}): Which file holds it. Chose: Two. Why: One list.`
+@@ -421,6 +531,7 @@ return t.spec("f0399: guesses, approval at the landing, and the picks for an iss
+ 		zn(wt, { "start", "R0010" })
+ 		local doc = `{wt}/{ROOT}/issues/active/c0025/c0025.md`
+ 		fs.writeFile(doc, (string.gsub(fs.readFile(doc), "\none\n", "\ntwo\n")))
++		writeExplainer(wt, `{ROOT}/issues/active/c0025`, "c0025")
+ 		layerWork(wt, "gamma", "c0025")
+ 		local third = tr(wt, { "finish", "c0025" })
+ 		built = built and third.ok
+@@ -432,6 +543,9 @@ return t.spec("f0399: guesses, approval at the landing, and the picks for an iss
+ 		t.expect(built).toBe(true)
+ 		-- the approved member drifts: a guess recorded for it on the top layer, committed
+ 		expectOk(tr(wt, guessArgs("c0010", "build", "Retry count.", "A real second attempt.")), "guess c0010")
++		if hasExplainer then
++			writeExplainer(wt, `{ROOT}/issues/active/c0010`, "c0010")
++		end
+ 		commitAll(wt, "c0010: a guess")
+ 		seal.trace(wt, "R0010")
+ 		local tipBefore = git(f.origin, { "rev-parse", "main" })
+@@ -461,6 +575,9 @@ return t.spec("f0399: guesses, approval at the landing, and the picks for an iss
+ 		setupA()
+ 		t.expect(refused).toBe(true)
+ 		expectOk(tr(wt, guessArgs("c0025", "build", "Naming.", "Matches the file.")), "guess c0025")
++		if hasExplainer then
++			writeExplainer(wt, `{ROOT}/issues/active/c0025`, "c0025")
++		end
+ 		commitAll(wt, "c0025: a guess")
+ 		git(wt, { "push", "-q" })
+ 		local branch = git(wt, { "branch", "--show-current" })
+@@ -510,6 +627,9 @@ return t.spec("f0399: guesses, approval at the landing, and the picks for an iss
+ 				tr(wt, guessArgs("c0010", "build", "Late choice.", "Found while reviewing.")),
+ 				"guess c0010"
+ 			)
++			if hasExplainer then
++				writeExplainer(wt, `{ROOT}/issues/active/c0010`, "c0010")
++			end
+ 			commitAll(wt, "c0010: a later guess")
+ 			git(wt, { "push", "-q" })
+ 
+@@ -624,7 +744,7 @@ return t.spec("f0399: guesses, approval at the landing, and the picks for an iss
+ 	end
+ 
+ 	local function withReview(seed: { [string]: string }, id: string, doc: string, guesses: string?)
+-		itemFiles(seed, id, doc)
++		itemFiles(seed, id, doc, guesses)
+ 		seed[`{ROOT}/issues/{id}/design-review-001.md`] = REVIEW
+ 		seed[`{ROOT}/issues/{id}/design-refute-001.md`] = REFUTE
+ 		if guesses then
+diff --git a/z-nile/tests/acceptance/f0465/rework-code.spec.luau b/z-nile/tests/acceptance/f0465/rework-code.spec.luau
+index 6079dc3e1..63651527b 100644
+--- a/z-nile/tests/acceptance/f0465/rework-code.spec.luau
++++ b/z-nile/tests/acceptance/f0465/rework-code.spec.luau
+@@ -7,6 +7,7 @@
+ local fixture = require("@tests/lib/fixture")
+ local fs = require("@lune/fs")
+ local process = require("@lune/process")
++local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+ local trackerfix = require("@tests/lib/trackerfix")
+ 
+@@ -46,6 +47,92 @@ local TERMINAL: { [string]: string } = {
+ 	ANTIGRAVITY_CONVERSATION_ID = "",
+ }
+ 
++-- c0575 override: valid explainer.html fixtures, stub open/xdg-open on PATH, and yes y | script input for f0339
++local OPENER = "#!/bin/sh\nexit 0\n"
++
++local function normalizeContract(text: string): string
++	local n = (string.gsub(text, "\r\n", "\n"))
++	n = (string.gsub(n, "\r", "\n"))
++	if n ~= "" and string.sub(n, -1) ~= "\n" then
++		n ..= "\n"
++	end
++	return n
++end
++
++local function canonCheck(text: string): string
++	local n = normalizeContract(text)
++	n = (string.gsub(n, "/issues/active/", "/issues/"))
++	n = (string.gsub(n, "/issues/done/", "/issues/"))
++	n = (string.gsub(n, "/rafts/active/", "/rafts/"))
++	n = (string.gsub(n, "/rafts/done/", "/rafts/"))
++	return n
++end
++
++local function bodyOf(text: string, heading: string): string
++	local out: { string } = {}
++	for line in string.gmatch(text .. "\n", "(.-)\n") do
++		table.insert(out, line)
++	end
++	if #out > 0 and out[#out] == "" then
++		table.remove(out)
++	end
++	local start: number? = nil
++	for i, line in out do
++		if line == "## " .. heading then
++			start = i
++			break
++		end
++	end
++	if not start then
++		return ""
++	end
++	local acc: { string } = {}
++	for i = start + 1, #out do
++		if string.sub(out[i], 1, 3) == "## " then
++			break
++		end
++		table.insert(acc, out[i])
++	end
++	return table.concat(acc, "\n")
++end
++
++local function contractHash(docText: string, checkText: string, guessesText: string?): string
++	local normDoc = normalizeContract(docText)
++	local chunks: { string } = {}
++	for _, h in { "Problem", "Solution", "Design", "Acceptance criteria", "Test plan" } do
++		table.insert(chunks, `## {h}\n{bodyOf(normDoc, h)}`)
++	end
++	local design = normalizeContract(table.concat(chunks, "\n"))
++	local check = canonCheck(checkText)
++	local parts: { string } = {
++		`design\n{#design}\n{design}`,
++		`check.sh\n{#check}\n{check}`,
++	}
++	if guessesText then
++		local g = normalizeContract(guessesText)
++		if g ~= "" then
++			table.insert(parts, `guesses\n{#g}\n{g}`)
++		end
++	end
++	local front = (string.match(normDoc, "^%-%-%-\n(.-)\n%-%-%-") or "") .. "\n"
++	local risk = string.match("\n" .. front, "\nrisk:[ ]*([^\n]-)[ ]*\n")
++	if risk ~= nil and risk ~= "" and risk ~= "normal" then
++		table.insert(parts, `risk\n{#risk}\n{risk}`)
++	end
++	return serde.hash("sha256", table.concat(parts, "\n"))
++end
++
++local function explainerPage(id: string, docText: string, checkText: string, guessesText: string?): string
++	local hash = contractHash(docText, checkText, guessesText)
++	return `<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="{hash}"><title>{id}</title></head><body>`
++		.. '<section id="idea"><p>Plain words explaining the fixture change.</p></section>'
++		.. '<section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>'
++		.. '<section id="changes"><ul><li><code>fixture</code></li></ul></section>'
++		.. '<section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>'
++		.. '<section id="choices"><div class="choice"><ul class="pros"><li>plain</li></ul><ul class="cons"><li>one more file</li></ul></div></section>'
++		.. "</body></html>\n"
++end
++
+ local function has(s: string, part: string): boolean
+ 	return string.find(s, part, 1, true) ~= nil
+ end
+@@ -141,11 +228,13 @@ return t.spec("f0465 rework at code stage", function(it)
+ 		}
+ 		for _, pair in { { "c0010", "R0010" }, { "c0020", "R0010" }, { "c0030", "R0020" } } do
+ 			local id, raft = pair[1], pair[2]
+-			seed[`{ROOT}/issues/{id}/{id}.md`] = issueDoc(id, raft)
++			local doc = issueDoc(id, raft)
++			local guesses = `# guesses\n- G1 (build, {TODAY}): Open. Chose: One. Why: Simple.\n`
++			seed[`{ROOT}/issues/{id}/{id}.md`] = doc
+ 			seed[`{ROOT}/issues/{id}/check.sh`] = CHECK
+ 			seed[`{ROOT}/issues/{id}/design-review-001.md`] = REVIEW
+-			seed[`{ROOT}/issues/{id}/guesses.md`] =
+-				`# guesses\n- G1 (build, {TODAY}): Open. Chose: One. Why: Simple.\n`
++			seed[`{ROOT}/issues/{id}/guesses.md`] = guesses
++			seed[`{ROOT}/issues/{id}/explainer.html`] = explainerPage(id, doc, CHECK, guesses)
+ 		end
+ 		seed[`{ROOT}/rafts/R0010/R0010.md`] = raftDoc("R0010", "c0010, c0020")
+ 		seed[`{ROOT}/rafts/R0010/check.sh`] = CHECK
+@@ -158,7 +247,10 @@ return t.spec("f0465 rework at code stage", function(it)
+ 		bin = `{fx.base}/bin`
+ 		fs.writeDir(bin)
+ 		fs.writeFile(`{bin}/gh`, GH)
+-		process.exec("chmod", { "+x", `{bin}/gh` })
++		for _, opener in { "open", "xdg-open" } do
++			fs.writeFile(`{bin}/{opener}`, OPENER)
++		end
++		process.exec("chmod", { "+x", `{bin}/gh`, `{bin}/open`, `{bin}/xdg-open` })
+ 	end
+ 
+ 	local function envWith(): { [string]: string }
+@@ -171,6 +263,22 @@ return t.spec("f0465 rework at code stage", function(it)
+ 		return trackerfix.tr(fx, dir, args, envWith())
+ 	end
+ 	local function human(dir: string, args: { string }): fixture.Result
++		if args[1] == "approve" then
++			local argv = {
++				"-c",
++				'yes y | script -q /dev/null sh -c "$0" _ "$@"',
++				'./zn "$@"; echo "zn-exit=$?"',
++			}
++			for _, a in args do
++				table.insert(argv, a)
++			end
++			local r = fixture.exec(dir, "sh", argv, { env = envWith() })
++			local raw = (string.gsub(r.stdout, "\r", ""))
++			local code = string.match(raw, "zn%-exit=(%d+)")
++			local cut = string.find(raw, "zn-exit=", 1, true)
++			local out = if cut then string.sub(raw, 1, cut - 1) else raw
++			return { ok = code == "0", code = tonumber(code or "1") or 1, stdout = out, stderr = r.stderr }
++		end
+ 		local argv = { "-q", "/dev/null", "./zn" }
+ 		for _, a in args do
+ 			table.insert(argv, a)
+diff --git a/z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau b/z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau
+index 042e455be..a0772220d 100644
+--- a/z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau
++++ b/z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau
+@@ -6,6 +6,7 @@
+ local fixture = require("@tests/lib/fixture")
+ local fs = require("@lune/fs")
+ local process = require("@lune/process")
++local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+ local trackerfix = require("@tests/lib/trackerfix")
+ 
+@@ -47,6 +48,92 @@ local TERMINAL: { [string]: string } = {
+ 	ANTIGRAVITY_CONVERSATION_ID = "",
+ }
+ 
++-- c0575 override: valid explainer.html fixtures, stub open/xdg-open on PATH, and yes y | script input for f0339
++local OPENER = "#!/bin/sh\nexit 0\n"
++
++local function normalizeContract(text: string): string
++	local n = (string.gsub(text, "\r\n", "\n"))
++	n = (string.gsub(n, "\r", "\n"))
++	if n ~= "" and string.sub(n, -1) ~= "\n" then
++		n ..= "\n"
++	end
++	return n
++end
++
++local function canonCheck(text: string): string
++	local n = normalizeContract(text)
++	n = (string.gsub(n, "/issues/active/", "/issues/"))
++	n = (string.gsub(n, "/issues/done/", "/issues/"))
++	n = (string.gsub(n, "/rafts/active/", "/rafts/"))
++	n = (string.gsub(n, "/rafts/done/", "/rafts/"))
++	return n
++end
++
++local function bodyOf(text: string, heading: string): string
++	local out: { string } = {}
++	for line in string.gmatch(text .. "\n", "(.-)\n") do
++		table.insert(out, line)
++	end
++	if #out > 0 and out[#out] == "" then
++		table.remove(out)
++	end
++	local start: number? = nil
++	for i, line in out do
++		if line == "## " .. heading then
++			start = i
++			break
++		end
++	end
++	if not start then
++		return ""
++	end
++	local acc: { string } = {}
++	for i = start + 1, #out do
++		if string.sub(out[i], 1, 3) == "## " then
++			break
++		end
++		table.insert(acc, out[i])
++	end
++	return table.concat(acc, "\n")
++end
++
++local function contractHash(docText: string, checkText: string, guessesText: string?): string
++	local normDoc = normalizeContract(docText)
++	local chunks: { string } = {}
++	for _, h in { "Problem", "Solution", "Design", "Acceptance criteria", "Test plan" } do
++		table.insert(chunks, `## {h}\n{bodyOf(normDoc, h)}`)
++	end
++	local design = normalizeContract(table.concat(chunks, "\n"))
++	local check = canonCheck(checkText)
++	local parts: { string } = {
++		`design\n{#design}\n{design}`,
++		`check.sh\n{#check}\n{check}`,
++	}
++	if guessesText then
++		local g = normalizeContract(guessesText)
++		if g ~= "" then
++			table.insert(parts, `guesses\n{#g}\n{g}`)
++		end
++	end
++	local front = (string.match(normDoc, "^%-%-%-\n(.-)\n%-%-%-") or "") .. "\n"
++	local risk = string.match("\n" .. front, "\nrisk:[ ]*([^\n]-)[ ]*\n")
++	if risk ~= nil and risk ~= "" and risk ~= "normal" then
++		table.insert(parts, `risk\n{#risk}\n{risk}`)
++	end
++	return serde.hash("sha256", table.concat(parts, "\n"))
++end
++
++local function explainerPage(id: string, docText: string, checkText: string, guessesText: string?): string
++	local hash = contractHash(docText, checkText, guessesText)
++	return `<!doctype html><html><head><meta charset="utf-8"><meta name="zn-contract" content="{hash}"><title>{id}</title></head><body>`
++		.. '<section id="idea"><p>Plain words explaining the fixture change.</p></section>'
++		.. '<section id="before"><svg viewBox="0 0 10 10"><rect width="4" height="4"/></svg></section>'
++		.. '<section id="changes"><ul><li><code>fixture</code></li></ul></section>'
++		.. '<section id="after"><svg viewBox="0 0 10 10"><circle r="3"/></svg></section>'
++		.. '<section id="choices"><div class="choice"><ul class="pros"><li>plain</li></ul><ul class="cons"><li>one more file</li></ul></div></section>'
++		.. "</body></html>\n"
++end
++
+ local function has(s: string, part: string): boolean
+ 	return string.find(s, part, 1, true) ~= nil
+ end
+@@ -141,12 +228,14 @@ return t.spec("f0465 rework at design and idea stages", function(it)
+ 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
+ 		}
+ 		local function add(id: string, raft: string, status: string, design: string?)
+-			seed[`{ROOT}/issues/{id}/{id}.md`] = issueDoc(id, raft, status, design)
++			local doc = issueDoc(id, raft, status, design)
++			local guesses = `# guesses\n- G1 (design, {TODAY}): Open. Chose: First. Why: Simple.\n`
++			seed[`{ROOT}/issues/{id}/{id}.md`] = doc
+ 			seed[`{ROOT}/issues/{id}/check.sh`] = CHECK
+ 			seed[`{ROOT}/issues/{id}/design-review-001.md`] = REVIEW
+ 			seed[`{ROOT}/issues/{id}/idea-review-001.md`] = IDEA_REVIEW
+-			seed[`{ROOT}/issues/{id}/guesses.md`] =
+-				`# guesses\n- G1 (design, {TODAY}): Open. Chose: First. Why: Simple.\n`
++			seed[`{ROOT}/issues/{id}/guesses.md`] = guesses
++			seed[`{ROOT}/issues/{id}/explainer.html`] = explainerPage(id, doc, CHECK, guesses)
+ 		end
+ 		add("c0010", "R0010", PREPARED)
+ 		seed[`{ROOT}/rafts/R0010/R0010.md`] = raftDoc("R0010", "c0010")
+@@ -164,7 +253,10 @@ return t.spec("f0465 rework at design and idea stages", function(it)
+ 		local bin = `{fx.base}/bin`
+ 		fs.writeDir(bin)
+ 		fs.writeFile(`{bin}/gh`, GH)
+-		process.exec("chmod", { "+x", `{bin}/gh` })
++		for _, opener in { "open", "xdg-open" } do
++			fs.writeFile(`{bin}/{opener}`, OPENER)
++		end
++		process.exec("chmod", { "+x", `{bin}/gh`, `{bin}/open`, `{bin}/xdg-open` })
+ 	end
+ 
+ 	local function envWith(extra: { [string]: string }?): { [string]: string }
+@@ -184,6 +276,22 @@ return t.spec("f0465 rework at design and idea stages", function(it)
+ 	end
+ 
+ 	local function human(dir: string, args: { string }, extra: { [string]: string }?): fixture.Result
++		if args[1] == "approve" then
++			local argv = {
++				"-c",
++				'yes y | script -q /dev/null sh -c "$0" _ "$@"',
++				'./zn "$@"; echo "zn-exit=$?"',
++			}
++			for _, a in args do
++				table.insert(argv, a)
++			end
++			local r = fixture.exec(dir, "sh", argv, { env = envWith(extra) })
++			local raw = (string.gsub(r.stdout, "\r", ""))
++			local code = string.match(raw, "zn%-exit=(%d+)")
++			local cut = string.find(raw, "zn-exit=", 1, true)
++			local out = if cut then string.sub(raw, 1, cut - 1) else raw
++			return { ok = code == "0", code = tonumber(code or "1") or 1, stdout = out, stderr = r.stderr }
++		end
+ 		local argv = { "-q", "/dev/null", "./zn" }
+ 		for _, a in args do
+ 			table.insert(argv, a)
+@@ -484,6 +592,15 @@ return t.spec("f0465 rework at design and idea stages", function(it)
+ 			) .. `\n## Open to the human\n- F1: Design choice settled in guess mode. Guessed (agent, {TODAY}): G1\n`
+ 			fs.writeFile(pDoc12, updated12)
+ 			expectOk(tr(wtPrep12, { "status", "c0012", "prepared" }), "status c0012 prepared")
++			fs.writeFile(
++				`{wtPrep12}/{ROOT}/issues/c0012/explainer.html`,
++				explainerPage(
++					"c0012",
++					updated12,
++					CHECK,
++					fs.readFile(`{wtPrep12}/{ROOT}/issues/c0012/guesses.md`)
++				)
++			)
+ 			fixture.git(wtPrep12, { "add", "-A" })
+ 			fixture.git(wtPrep12, { "commit", "-qm", "tracker: prep c0012 reworked" })
+ 			fixture.git(wtPrep12, { "push", "-q", "origin", "HEAD:main" })
