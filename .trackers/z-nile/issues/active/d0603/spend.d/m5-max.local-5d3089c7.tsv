@@ -49,3 +49,13 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-15 06:23	1 spec	0	0	test			2.661	2.220		2.661	tokens,ai
 2026-12-15 06:23	2 specs	0	0	test			0.612	0.520		0.612	tokens,ai
 2026-12-15 06:24	R0296: verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-15 06:29	affected	0	0	test			100.977	857.730		100.977	tokens,ai
+2026-12-15 06:29	1 spec	0	0	test			2.660	1.780		2.660	tokens,ai
+2026-12-15 06:29	1 spec	0	0	test			0.613	0.510		0.613	tokens,ai
+2026-12-15 06:30	1 spec	0	0	test			7.544	17.100		7.544	tokens,ai
+2026-12-15 06:30	1 spec	0	0	test			7.375	23.180		7.375	tokens,ai
+2026-12-15 06:30	1 spec	0	0	test			11.708	39.630		11.708	tokens,ai
+2026-12-15 06:32	1 spec	0	0	test			2.683	2.220		2.683	tokens,ai
+2026-12-15 06:32	2 specs	0	0	test			2.267	1.900		2.267	tokens,ai
+2026-12-15 06:32	5 specs	0	0	test			9.685	9.180		9.685	tokens,ai
+2026-12-15 06:36	R0296: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
