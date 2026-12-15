@@ -35,9 +35,11 @@ return t.spec("c0557 AC6 migration ruling, watch-check, and non-goals", function
 			t.expect(string.find(doc, "modelspin", 1, true) ~= nil).toBe(true)
 			t.expect(string.find(doc, "overrides-guard", 1, true) ~= nil).toBe(true)
 
-			-- 2. Watch files track relocated graph.luau and (pre-cutover) guard-bash.luau, and watch-check passes
+			-- 2. Watch files track relocated graph.luau, testprojects.luau, and (pre-cutover) guard-bash.luau, and watch-check passes
 			local archWatch = fs.readFile(`{TOP}/z-nile/tests/meta/architecture.watch.txt`)
 			t.expect(string.find(archWatch, "z-nile/tests/lib/graph.luau", 1, true) ~= nil).toBe(true)
+			local fenceWatch = fs.readFile(`{TOP}/z-nile/tests/tooling/repo-fence.watch.txt`)
+			t.expect(string.find(fenceWatch, "z-nile/tests/lib/testprojects.luau", 1, true) ~= nil).toBe(true)
 			if fs.isFile(`{TOP}/z-nile/guard-bash.luau`) then
 				local bpWatch = fs.readFile(`{TOP}/z-nile/tests/meta/bound-every-probe.watch.txt`)
 				t.expect(string.find(bpWatch, "z-nile/guard-bash.luau", 1, true) ~= nil).toBe(true)

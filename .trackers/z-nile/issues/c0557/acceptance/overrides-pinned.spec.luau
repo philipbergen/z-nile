@@ -1,9 +1,10 @@
 --!strict
--- c0557 AC5: All 30 overridden promoted acceptance specs stay strictly within c0557's Overrides:
--- (checked against working tree + untracked files), preserve every it(...) case and assertion under
--- whole-file @tests/lib/pin verification (killing pin.joined and pin.without mutants, including
--- c0447/go-status.spec.luau and the 5 rewired non-acceptance specs), and leave zero legacy @scripts/,
--- @znile/engine/, or @znile/lib/ imports in the 29 decoupled promoted specs.
+-- c0557 AC5: All 33 overridden promoted acceptance specs stay strictly within c0557's Overrides:
+-- (checked against working tree + untracked files across all 8 project homes including artillery),
+-- preserve every it(...) case and assertion under whole-file @tests/lib/pin verification (killing
+-- pin.joined and pin.without mutants, including c0447/go-status.spec.luau, c0114/gate-cover.spec.luau,
+-- and the 6 rewired non-acceptance specs including repo-fence.spec.luau), and leave zero legacy
+-- @scripts/, @znile/engine/, or @znile/lib/ imports in the 31 decoupled promoted specs.
 local fs = require("@lune/fs")
 local pin = require("@tests/lib/pin")
 local process = require("@lune/process")
@@ -33,6 +34,22 @@ local LEGACY_SCRIPTS_GRAPH = `{REQ}("{AT}scripts/lib/graph")`
 local LEGACY_REL_SCRIPTS_GRAPH = `{REQ}("../../../scripts/lib/graph")`
 local LEGACY_PROJECTS = `{REQ}("{AT}znile/engine/projects")`
 local NEW_PROJECTS = `{REQ}("{AT}tests/lib/testprojects")`
+local LEGACY_ENG_PROJECTS_PATH = "z-nile/" .. "engine/" .. "projects.luau"
+local NEW_TEST_PROJECTS_PATH = "z-nile/tests/lib/testprojects.luau"
+local REPO_FENCE_OLD_BLOCK = table.concat({
+	`if fs.isFile(\`\{checkout\}/{LEGACY_ENG_PROJECTS_PATH}\`) then`,
+	`\tlocal okP, lib = pcall({REQ}, "{AT}znile/engine/projects")`,
+	"\tif not okP then",
+	`\t\terror(\`repo-fence: {LEGACY_ENG_PROJECTS_PATH} does not load: \{lib\}\`)`,
+	"\tend",
+}, "\n")
+local REPO_FENCE_NEW_BLOCK = table.concat({
+	"if fs.isFile(`{checkout}/z-nile/projects.toml`) then",
+	`\tlocal okP, lib = pcall({REQ}, "{AT}tests/lib/testprojects")`,
+	"\tif not okP then",
+	`\t\terror(\`repo-fence: {NEW_TEST_PROJECTS_PATH} does not load: \{lib\}\`)`,
+	"\tend",
+}, "\n")
 
 type Repl = { old: string, new: string, count: number }
 type SpecOverride = { path: string, repls: { Repl } }
@@ -42,7 +59,7 @@ local function one(path: string, old: string, new: string, count: number?): Spec
 end
 
 local PROMOTED_REWIRE: { SpecOverride } = {
-	-- 22 game/portal promoted specs
+	-- 24 game/portal promoted specs
 	one("pickman/tests/acceptance/c0002/affected-place.spec.luau", LEGACY_GAME_GRAPH, NEW_GAME_GRAPH),
 	one("pickman/tests/acceptance/c0003/execute.spec.luau", LEGACY_OPENCLOUD, NEW_OPENCLOUD),
 	one("pickman/tests/acceptance/c0003/suite.spec.luau", LEGACY_OPENCLOUD, NEW_OPENCLOUD),
@@ -65,6 +82,8 @@ local PROMOTED_REWIRE: { SpecOverride } = {
 	one("pickman/tests/acceptance/f0061/lobby-tooling.spec.luau", LEGACY_GAME_GRAPH, NEW_GAME_GRAPH),
 	one("portal/tests/acceptance/f0205/place.spec.luau", LEGACY_SELECT, NEW_SELECT),
 	one("portal/tests/acceptance/f0208/place.spec.luau", LEGACY_SELECT, NEW_SELECT),
+	one("portal/tests/acceptance/f0396/place.spec.luau", LEGACY_SELECT, NEW_SELECT),
+	one("portal/tests/acceptance/f0396/acceptance/place.spec.luau", LEGACY_SELECT, NEW_SELECT),
 	-- 7 permanent z-nile Luau guard/runner promoted specs
 	one("z-nile/tests/acceptance/c0049/spec-isolation.spec.luau", LEGACY_PROJECTS, NEW_PROJECTS),
 	one("z-nile/tests/acceptance/c0184/docs.spec.luau", LEGACY_PROJECTS, NEW_PROJECTS),
@@ -87,7 +106,23 @@ local NON_ACC_EDITS: { SpecOverride } = {
 	one("z-nile/tests/tooling/affected.spec.luau", LEGACY_REL_SCRIPTS_GRAPH, NEW_ZN_GRAPH),
 	one("z-nile/tests/tooling/game-roots.spec.luau", LEGACY_SCRIPTS_GRAPH, NEW_ZN_GRAPH),
 	one("z-nile/tests/tooling/home-rojo-failclosed.spec.luau", LEGACY_PROJECTS, NEW_PROJECTS, 2),
+	one("z-nile/tests/tooling/repo-fence.spec.luau", REPO_FENCE_OLD_BLOCK, REPO_FENCE_NEW_BLOCK),
 }
+
+local GATE_COVER_SPEC = "z-nile/tests/acceptance/c0114/gate-cover.spec.luau"
+local GATE_COVER_OLD_WRITE = table.concat({
+	"\t\t\t-- an engine that is there but fails to load is an error, never a fallback to fewer roots",
+	`\t\t\twrite(\`\{scan\}/{LEGACY_ENG_PROJECTS_PATH}\`, "--!strict\\nreturn (\\n")`,
+}, "\n")
+local GATE_COVER_NEW_WRITE = table.concat({
+	"\t\t\t-- a registry reader that is there but fails to load is an error, never a fallback to fewer roots",
+	'\t\t\twrite(`{scan}/z-nile/projects.toml`, \'[[project]]\\nname = "z-nile"\\nroot = ".trackers/z-nile"\\n\')',
+	`\t\t\twrite(\`\{scan\}/{NEW_TEST_PROJECTS_PATH}\`, "--!strict\\nreturn (\\n")`,
+}, "\n")
+local GATE_COVER_OLD_MSG =
+	`\t\t\tt.expect(has(broken.stdout .. broken.stderr, "{LEGACY_ENG_PROJECTS_PATH} does not load"))`
+local GATE_COVER_NEW_MSG =
+	`\t\t\tt.expect(has(broken.stdout .. broken.stderr, "{NEW_TEST_PROJECTS_PATH} does not load"))`
 
 local GO_STATUS_SPEC = "z-nile/tests/acceptance/c0447/go-status.spec.luau"
 local GO_STATUS_OLD_BLOCK = table.concat({
@@ -149,9 +184,9 @@ end
 
 return t.spec("c0557 AC5 overridden promoted acceptance specs pinned", function(it)
 	it(
-		"all 30 overridden promoted acceptance specs preserve cases and assertions under whole-file pin verification",
+		"all 33 overridden promoted acceptance specs preserve cases and assertions under whole-file pin verification",
 		function()
-			-- 0. When sequestered, verify every merge-base anchor up front so prep proves all 35 baseSha anchors
+			-- 0. When sequestered, verify every merge-base anchor up front so prep proves all 39 baseSha anchors
 			local baseSha = ""
 			local expectedDigests: { [string]: string } = {}
 			if IS_SEQUESTERED then
@@ -165,6 +200,15 @@ return t.spec("c0557 AC5 overridden promoted acceptance specs pinned", function(
 				for _, ov in NON_ACC_EDITS do
 					expectedDigests[ov.path] = computeRewireDigest(baseSha, ov)
 				end
+				local gcShow = process.exec("git", { "show", `{baseSha}:{GATE_COVER_SPEC}` }, { cwd = TOP })
+				t.assert(gcShow.ok, `git show {baseSha}:{GATE_COVER_SPEC} failed: {gcShow.stderr}`)
+				local expGc1, gcCount1 =
+					replaceLiteralAll(gcShow.stdout, GATE_COVER_OLD_WRITE, GATE_COVER_NEW_WRITE)
+				t.assert(gcCount1 == 1, `gate-cover.spec.luau base write block moved: count={gcCount1}`)
+				local expGc, gcCount2 = replaceLiteralAll(expGc1, GATE_COVER_OLD_MSG, GATE_COVER_NEW_MSG)
+				t.assert(gcCount2 == 1, `gate-cover.spec.luau base msg moved: count={gcCount2}`)
+				expectedDigests[GATE_COVER_SPEC] = pin.digest(expGc)
+
 				local gsShow = process.exec("git", { "show", `{baseSha}:{GO_STATUS_SPEC}` }, { cwd = TOP })
 				t.assert(gsShow.ok, `git show {baseSha}:{GO_STATUS_SPEC} failed: {gsShow.stderr}`)
 				local expGs, gsCount =
@@ -173,8 +217,11 @@ return t.spec("c0557 AC5 overridden promoted acceptance specs pinned", function(
 				expectedDigests[GO_STATUS_SPEC] = pin.digest(expGs)
 			end
 
-			-- 1. Permanent invariant: all 29 rewired promoted specs use decoupled requires and zero legacy aliases
-			local allowed: { [string]: boolean } = { [GO_STATUS_SPEC] = true }
+			-- 1. Permanent invariant: all 31 rewired promoted specs use decoupled requires and zero legacy aliases
+			local allowed: { [string]: boolean } = {
+				[GATE_COVER_SPEC] = true,
+				[GO_STATUS_SPEC] = true,
+			}
 			for _, ov in PROMOTED_REWIRE do
 				allowed[ov.path] = true
 				local full = `{TOP}/{ov.path}`
@@ -189,8 +236,14 @@ return t.spec("c0557 AC5 overridden promoted acceptance specs pinned", function(
 				t.assert(#extractCases(text) >= 1, `{ov.path} must retain its it(...) cases`)
 			end
 
-			-- Permanent invariant for c0447/go-status.spec.luau while legacy engine exists pre-cutover
+			-- Permanent invariants for c0114/gate-cover.spec.luau and c0447/go-status.spec.luau pre-cutover
 			local legacyMain = `{TOP}/z-nile/` .. `engine/` .. "main.luau"
+			if fs.isFile(`{TOP}/{GATE_COVER_SPEC}`) and fs.isFile(legacyMain) then
+				local gc = fs.readFile(`{TOP}/{GATE_COVER_SPEC}`)
+				t.expect(string.find(gc, `{NEW_TEST_PROJECTS_PATH} does not load`, 1, true) ~= nil).toBe(true)
+				t.expect(string.find(gc, `{LEGACY_ENG_PROJECTS_PATH} does not load`, 1, true) == nil)
+					.toBe(true)
+			end
 			if fs.isFile(`{TOP}/{GO_STATUS_SPEC}`) and fs.isFile(legacyMain) then
 				local gs = fs.readFile(`{TOP}/{GO_STATUS_SPEC}`)
 				t.expect(string.find(gs, "Helpers naming engine Luau", 1, true) ~= nil).toBe(true)
@@ -226,6 +279,7 @@ return t.spec("c0557 AC5 overridden promoted acceptance specs pinned", function(
 					"snake/tests/" .. "acceptance",
 					"invaders/tests/" .. "acceptance",
 					"asteroids/tests/" .. "acceptance",
+					"artillery/tests/" .. "acceptance",
 					"z-nile/tests/" .. "acceptance",
 				}
 				-- Compare working tree (committed + unstaged + untracked) against baseSha with --no-renames
@@ -261,21 +315,24 @@ return t.spec("c0557 AC5 overridden promoted acceptance specs pinned", function(
 				table.sort(undeclared)
 				t.expect(undeclared).toEqual({})
 
-				-- Whole-file anchored merge-base digest pin for all 29 rewired promoted specs
+				-- Whole-file anchored merge-base digest pin for all 31 rewired promoted specs
 				for _, ov in PROMOTED_REWIRE do
 					local headText = fs.readFile(`{TOP}/{ov.path}`)
 					t.expect(`{ov.path} digest {pin.digest(headText)}`)
 						.toBe(`{ov.path} digest {expectedDigests[ov.path]}`)
 				end
 
-				-- Whole-file anchored merge-base digest pin for the 5 rewired non-acceptance specs
+				-- Whole-file anchored merge-base digest pin for the 6 rewired non-acceptance specs
 				for _, ov in NON_ACC_EDITS do
 					local headText = fs.readFile(`{TOP}/{ov.path}`)
 					t.expect(`{ov.path} digest {pin.digest(headText)}`)
 						.toBe(`{ov.path} digest {expectedDigests[ov.path]}`)
 				end
 
-				-- Whole-file anchored merge-base digest pin for c0447/go-status.spec.luau
+				-- Whole-file anchored merge-base digest pin for c0114/gate-cover.spec.luau and c0447/go-status.spec.luau
+				local gcHead = fs.readFile(`{TOP}/{GATE_COVER_SPEC}`)
+				t.expect(`{GATE_COVER_SPEC} digest {pin.digest(gcHead)}`)
+					.toBe(`{GATE_COVER_SPEC} digest {expectedDigests[GATE_COVER_SPEC]}`)
 				local gsHead = fs.readFile(`{TOP}/{GO_STATUS_SPEC}`)
 				t.expect(`{GO_STATUS_SPEC} digest {pin.digest(gsHead)}`)
 					.toBe(`{GO_STATUS_SPEC} digest {expectedDigests[GO_STATUS_SPEC]}`)
