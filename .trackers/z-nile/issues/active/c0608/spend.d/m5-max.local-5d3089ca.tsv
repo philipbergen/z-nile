@@ -1,0 +1,27 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-15 18:20	static	0	0	test			13.652	116.320		13.652	tokens,ai
+2026-12-15 18:20	1 spec	0	0	test			2.441	1.710		2.441	tokens,ai
+2026-12-15 18:21	1 spec	0	0	test			2.042	1.600		2.042	tokens,ai
+2026-12-15 18:21	1 spec	0	0	test			2.041	1.450		2.041	tokens,ai
+2026-12-15 18:21	1 spec	0	0	test			4.272	3.180		4.272	tokens,ai
+2026-12-15 18:21	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-15 18:21	affected	0	0	test			17.536	106.570		17.536	tokens,ai
+2026-12-15 18:21	2 specs	0	0	test			2.038	1.860		2.038	tokens,ai
+2026-12-15 18:21	2 specs	0	0	test			0.411	0.430		0.411	tokens,ai
+2026-12-15 18:23	2 runs	0	0	other			0.411	0.020			tokens,ai
+2026-12-15 18:23	R0299: trace	0	0	code-review		claude-sonnet-5-5-medium					tokens,wall,cpu,ai
+2026-12-15 18:23	c0608: record negative proof re-run (review 001 F2)	0	0	code-review		claude-sonnet-5-5-medium					tokens,wall,cpu,ai
+2026-12-15 18:24	static	0	0	test			11.019	96.500		11.019	tokens,ai
+2026-12-15 18:24	1 spec	0	0	test			2.035	1.430		2.035	tokens,ai
+2026-12-15 18:24	1 spec	0	0	test			2.030	1.570		2.030	tokens,ai
+2026-12-15 18:24	1 spec	0	0	test			2.040	1.540		2.040	tokens,ai
+2026-12-15 18:24	1 spec	0	0	test			3.863	3.350		3.863	tokens,ai
+2026-12-15 18:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-15 18:25	R0299: final-refute-001	0	0	code-review		claude-sonnet-5-5-medium					tokens,wall,cpu,ai
+2026-12-15 18:25	R0299: harvest	0	0	code-review		claude-sonnet-5-5-medium					tokens,wall,cpu,ai
+2026-12-15 18:25	static	0	0	test			11.189	99.150		11.189	tokens,ai
+2026-12-15 18:25	1 spec	0	0	test			1.827	1.400		1.827	tokens,ai
+2026-12-15 18:25	1 spec	0	0	test			2.033	1.600		2.033	tokens,ai
+2026-12-15 18:25	1 spec	0	0	test			2.037	1.500		2.037	tokens,ai
+2026-12-15 18:25	1 spec	0	0	test			3.654	3.220		3.654	tokens,ai
+2026-12-15 18:25	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
