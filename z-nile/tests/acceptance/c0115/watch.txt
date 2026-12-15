@@ -29,7 +29,6 @@ z-nile/engine/cmd/find.luau
 z-nile/engine/cmd/finish.luau
 z-nile/engine/cmd/focus.luau
 z-nile/engine/cmd/fold.luau
-z-nile/engine/cmd/gate-queue.luau
 z-nile/engine/cmd/go-status.luau
 z-nile/engine/cmd/guess.luau
 z-nile/engine/cmd/guesses.luau
@@ -167,8 +166,6 @@ z-nile/go/internal/cmd/doctor/doctor.go
 z-nile/go/internal/cmd/doctor/doctor_test.go
 z-nile/go/internal/cmd/fold/fold.go
 z-nile/go/internal/cmd/fold/fold_test.go
-z-nile/go/internal/cmd/gatequeue/gatequeue.go
-z-nile/go/internal/cmd/gatequeue/gatequeue_test.go
 z-nile/go/internal/cmd/guardutil/env.go
 z-nile/go/internal/cmd/guardutil/guardutil_test.go
 z-nile/go/internal/cmd/guardutil/ids.go

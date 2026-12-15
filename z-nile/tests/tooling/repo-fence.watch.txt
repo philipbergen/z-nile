@@ -49,7 +49,6 @@ z-nile/engine/cmd/find.luau
 z-nile/engine/cmd/finish.luau
 z-nile/engine/cmd/focus.luau
 z-nile/engine/cmd/fold.luau
-z-nile/engine/cmd/gate-queue.luau
 z-nile/engine/cmd/guess.luau
 z-nile/engine/cmd/guesses.luau
 z-nile/engine/cmd/idea.luau
@@ -207,7 +206,6 @@ z-nile/go/cmd/znlive/autostart_test.go
 z-nile/go/cmd/znlive/budget_test.go
 z-nile/go/cmd/znlive/review3_test.go
 z-nile/go/cmd/znlive/znlive_test.go
-z-nile/go/internal/cmd/gatequeue/gatequeue.go
 z-nile/go/internal/cmd/reap/cmd.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_review_test.go

@@ -138,7 +138,6 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 		end
 	end
 	if not checks.runCheck(raft) then
-		sh.exitIfNotStarted()
 		cliLib.fail(`{raft.id} check.sh failed; not done`)
 	end
 	local unnamedGuess = guesscheck.guessedGap(raft)
@@ -380,7 +379,6 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 			end
 			if not gateOk then
 				rollback()
-				sh.exitIfNotStarted()
 				cliLib.fail(
 					"the affected gate fails on the done tree (rolled back); fix and retry done"
 						.. stack.restackHint(landing.id)

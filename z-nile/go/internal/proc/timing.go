@@ -1,4 +1,4 @@
-// Package proc provides bounded process-group execution, timing formatting, and exclusive flock queue locking.
+// Package proc provides bounded process-group execution, timing formatting, and exclusive flock locking.
 package proc
 
 import (

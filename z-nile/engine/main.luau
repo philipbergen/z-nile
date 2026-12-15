@@ -30,8 +30,6 @@ usage: ./zn <command> ...
   stamp <state>                                 print a fresh status stamp (diagnostics)
   run [--time S] [--cpu S] -- <command>         run a command that stops at its limits, when it ends and when you do
                                                 (the bounded runner, z-nile/lib/bounded.pl; started before this engine)
-  gate-queue                                    print who runs the gate on this machine and who waits, or "no gate is running"
-                                                (the machine-wide queue, z-nile/lib/gatequeue.pl; d0426)
   reap [--dry-run] [--min-age S] [--root DIR]... [--under PID | --session-end] [--conversation ID] [--log FILE] [--quiet] [--auto]
                                                 stop this user's leaked tool processes: orphans, commands past their
                                                 ./zn run deadline, and (at a session end) the session's own
@@ -277,9 +275,6 @@ local DISPATCH: { [string]: () -> cli.Handler } = {
 	end,
 	fold = function()
 		return require("./cmd/fold")
-	end,
-	["gate-queue"] = function()
-		return require("./cmd/gate-queue")
 	end,
 	["go-status"] = function()
 		return require("./cmd/go-status")

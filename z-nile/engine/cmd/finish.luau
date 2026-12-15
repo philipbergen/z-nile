@@ -120,7 +120,6 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 		cliLib.fail(mutantsWhy)
 	end
 	if not checks.runCheck(issue) then
-		sh.exitIfNotStarted()
 		cliLib.fail(`{id} check.sh failed; not finished`)
 	end
 	local paths = layergit.diffPaths(base)
@@ -167,12 +166,7 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 				})
 			end
 			if not stepOk then
-				stdio.ewrite(
-					preflight.label(
-						step.name,
-						if sh.lastCode == sh.NOT_STARTED then "waiting for the gate queue" else "failed"
-					) .. "\n"
-				)
+				stdio.ewrite(preflight.label(step.name, "failed") .. "\n")
 				return false
 			end
 			table.insert(greenPreflight, step.name)
@@ -181,7 +175,6 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 		if preflightFailed then
 			pcall(fs.removeFile, resultsOut)
 			pcall(fs.removeFile, scratchOut)
-			sh.exitIfNotStarted()
 			cliLib.fail(`finish: preflight {preflightFailed} failed; not finished`)
 		end
 	end
@@ -233,7 +226,6 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 					if preflightOut then
 						pcall(fs.removeFile, preflightOut :: string)
 					end
-					sh.exitIfNotStarted()
 					cliLib.fail(`{id}: a spec the watch map selects is red`)
 				end
 			end

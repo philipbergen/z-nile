@@ -336,7 +336,7 @@ func TestInitRunsNoGlobalHooks(t *testing.T) {
 	cmd := exec.Command("git", "-C", c.host, "commit", "-q", "--allow-empty", "-m", "x")
 	// d0477: no configuration entry of the environment (a check.sh's fence sets core.hooksPath through GIT_CONFIG_KEY_n)
 	// may stand in for the global config the control proves
-	cmd.Env = append(os.Environ(), "HOME="+c.home, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_COUNT=0", "GIT_CONFIG_PARAMETERS=")
+	cmd.Env = append(os.Environ(), "HOME="+c.home, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+filepath.Join(c.home, ".gitconfig"), "GIT_CONFIG_COUNT=0", "GIT_CONFIG_PARAMETERS=")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
@@ -379,7 +379,7 @@ func TestInitHostileTracker(t *testing.T) {
 		}
 		// control: a plain clone under the same config does run it
 		cmd := exec.Command("git", "clone", "-q", f.tracker, filepath.Join(f.base, "plain"))
-		cmd.Env = append(os.Environ(), "HOME="+f.home, "GIT_CONFIG_NOSYSTEM=1")
+		cmd.Env = append(os.Environ(), "HOME="+f.home, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+filepath.Join(f.home, ".gitconfig"))
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%v %s", err, out)
 		}

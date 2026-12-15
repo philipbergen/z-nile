@@ -50,7 +50,6 @@ z-nile/engine/cmd/find.luau
 z-nile/engine/cmd/finish.luau
 z-nile/engine/cmd/focus.luau
 z-nile/engine/cmd/fold.luau
-z-nile/engine/cmd/gate-queue.luau
 z-nile/engine/cmd/guess.luau
 z-nile/engine/cmd/guesses.luau
 z-nile/engine/cmd/idea.luau

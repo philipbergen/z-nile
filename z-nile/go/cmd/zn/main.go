@@ -17,7 +17,6 @@ import (
 	"syscall"
 	"time"
 
-	cmdgatequeue "znile/internal/cmd/gatequeue"
 	cmdquery "znile/internal/cmd/query"
 	cmdreap "znile/internal/cmd/reap"
 	cmdrun "znile/internal/cmd/run"
@@ -93,7 +92,7 @@ func versionLabel() string {
 	return build
 }
 
-// run is zn: `version`, `init`, `install`, `upgrade`, GitHub `release`, `run`, `gate-queue`, and `reap` run in Go,
+// run is zn: `version`, `init`, `install`, `upgrade`, GitHub `release`, `run`, and `reap` run in Go,
 // `live` and `app` use the embedded runtime, and every other command goes to the engine under the extracted Lune. It
 // returns only when something failed or the (fake) exec returned.
 func run(args []string, d deps) int {
@@ -143,7 +142,7 @@ func run(args []string, d deps) int {
 		return 0
 	}
 	var tracker *host.Tracker
-	if (ok || (len(args) > 0 && (args[0] == "gate-queue" || args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args) || isWaveB2Cmd(args) || isWaveCCmd(args[0])))) && wantsFrontDoor(args) {
+	if (ok || (len(args) > 0 && (args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args) || isWaveB2Cmd(args) || isWaveCCmd(args[0])))) && wantsFrontDoor(args) {
 		var err error
 		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
@@ -160,26 +159,6 @@ func run(args []string, d deps) int {
 			fmt.Fprintf(d.stderr, "zn: %s: not yet available in a host repository. Here zn runs new issue, list, audit, status, guesses and find (and help, version and init): use one of those, or run %s in a z-nile repository of its own\n", what, what)
 			return exitRefused
 		}
-	}
-	if tracker == nil && len(args) > 0 && args[0] == "gate-queue" {
-		var dir string
-		if d.cwd != nil {
-			if c, err := d.cwd(); err == nil {
-				dir = c
-			}
-		}
-		uid := 0
-		if d.getuid != nil {
-			uid = d.getuid()
-		}
-		return cmdgatequeue.Run(context.Background(), args[1:], cmdgatequeue.Options{
-			Dir:    dir,
-			Env:    d.env,
-			Stdin:  d.stdin,
-			Stdout: d.stdout,
-			Stderr: d.stderr,
-			UID:    uid,
-		})
 	}
 	if tracker == nil && len(args) > 0 && args[0] == "reap" {
 		var dir string

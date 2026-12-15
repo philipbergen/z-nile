@@ -50,7 +50,6 @@ z-nile/go/internal/cmd/done/done.go
 z-nile/go/internal/cmd/finish/finish.go
 z-nile/go/internal/cmd/focus/focus.go
 z-nile/go/internal/cmd/fold/fold.go
-z-nile/go/internal/cmd/gatequeue/gatequeue.go
 z-nile/go/internal/cmd/guardutil/batch.go
 z-nile/go/internal/cmd/guardutil/env.go
 z-nile/go/internal/cmd/guardutil/ids.go

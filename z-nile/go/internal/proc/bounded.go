@@ -13,7 +13,8 @@ import (
 	"time"
 )
 
-// Process exit codes and default duration limits matching bounded.pl and gatequeue.pl.
+// Process exit codes and default duration limits. ExitLockHeld is the non-blocking flock refusal (the gate queue that
+// used it was removed in c0545); the others match bounded.pl.
 const (
 	ExitLockHeld    = 75
 	ExitStarterGone = 123

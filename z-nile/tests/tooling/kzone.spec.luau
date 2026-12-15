@@ -15,7 +15,11 @@ local function guard(count: (number | boolean)?, env: { [string]: string }?): (n
 	end)
 	fs.writeDir(bin)
 	local path = "/usr/bin:/bin"
-	if count ~= false then
+	if count == false then
+		-- only what kzone.sh calls besides zprint: never /usr/bin, which holds the real zprint on macOS
+		process.exec("ln", { "-s", "/usr/bin/awk", `{bin}/awk` })
+		path = bin
+	else
 		local line = if count == nil
 			then "other.zone 1024 0K 0K 0 0 7 0K 0"
 			else `data.kalloc.1024 1024 0K 0K 0 0 {count} 0K 0`

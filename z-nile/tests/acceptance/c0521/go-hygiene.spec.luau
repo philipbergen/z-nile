@@ -1,6 +1,6 @@
 --!strict
 -- c0521 AC6: z-nile/go stays stdlib-only (no require, no CGO), passes gofmt -l, go vet ./...,
--- exported-identifier doc-comment checks (zz-arch Rule 2) across internal/cmd/{run,gatequeue,reap}
+-- exported-identifier doc-comment checks (zz-arch Rule 2) across internal/cmd/{run,reap} (c0545 removed gatequeue)
 -- and cmd/zn, passes go test ./cmd/zn (including wave_a_test.go, TestOnlyWhatIsBuiltRunsInAHost,
 -- and TestNativeGoCommands), and passes reach-check.
 -- Requires only @lune/* and @tests/lib/* (c0460). Fixtures live under .cache/c0521-go-hygiene.
@@ -67,10 +67,9 @@ func TestC0521GoHygieneAndDocComments(t *testing.T) {
 		}
 	}
 
-	// 2. Inspect internal/cmd/{run,gatequeue,reap} and cmd/zn for no-CGO, stdlib-only, and doc comments
+	// 2. Inspect internal/cmd/{run,reap} and cmd/zn for no-CGO, stdlib-only, and doc comments
 	targets := []string{
 		"internal/cmd/run",
-		"internal/cmd/gatequeue",
 		"internal/cmd/reap",
 		"cmd/zn",
 	}
@@ -140,7 +139,7 @@ func TestC0521GoHygieneAndDocComments(t *testing.T) {
 		}
 	}
 	if checkedCmdFiles < 4 {
-		t.Fatalf("expected at least 4 Go source files across internal/cmd/{run,gatequeue,reap}, found %d", checkedCmdFiles)
+		t.Fatalf("expected at least 4 Go source files across internal/cmd/{run,reap}, found %d", checkedCmdFiles)
 	}
 }
 ]==]
@@ -153,7 +152,6 @@ return t.spec("c0521 AC6 Go hygiene, cmd/zn routing tests, and reach-check", fun
 			for _, rel in
 				{
 					"z-nile/go/internal/cmd/run",
-					"z-nile/go/internal/cmd/gatequeue",
 					"z-nile/go/internal/cmd/reap",
 					"z-nile/go/cmd/zn/wave_a_test.go",
 				}

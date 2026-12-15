@@ -42,7 +42,6 @@ suspend.GUARDS = {
 	"tests/meta/architecture.spec.luau",
 	"tests/meta/scanning-loops.spec.luau",
 	"tests/acceptance/c0193/tree.spec.luau",
-	"tests/tooling/gatequeue.spec.luau",
 	"tests/acceptance/c0049/spec-isolation.spec.luau",
 	"tests/acceptance/d0603/signal-jail.spec.luau",
 } :: { string }

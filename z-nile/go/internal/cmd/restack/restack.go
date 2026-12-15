@@ -27,7 +27,7 @@ type exitCodeErr struct {
 // Error implements the error interface.
 func (e exitCodeErr) Error() string { return fmt.Sprintf("exit %d", e.code) }
 
-// Run executes `./zn restack <R-id> [--continue | --abort]` and returns its exit code (0, 1, 3, 75, or 137).
+// Run executes `./zn restack <R-id> [--continue | --abort]` and returns its exit code (0, 1, 3 or 137).
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	e := env.Normalized()
 	if err := runRestack(ctx, e, args); err != nil {
@@ -512,27 +512,14 @@ func (r *runner) walkBody(raft store.Item, state *State, continued bool) error {
 
 		issue, _ := r.tracker.Find(layer.Issue)
 		checkOK := false
-		checkCode := 1
 		if issue != nil {
 			var cerr error
-			checkOK, checkCode, cerr = deliveryutil.RunCheck(r.ctx, r.e, *issue, nil)
+			checkOK, cerr = deliveryutil.RunCheck(r.ctx, r.e, *issue, nil)
 			if cerr != nil {
 				return cerr
 			}
 		}
 		if !checkOK {
-			if checkCode == deliveryutil.ExitNotStarted {
-				state.Red = ""
-				state.RedSHA = ""
-				if err := r.writeState(state); err != nil {
-					return err
-				}
-				if err := r.switchBack(state); err != nil {
-					return err
-				}
-				fmt.Fprintf(r.e.Stderr, "restack stopped at %s: the check of %s did not start, so nothing is red and nothing was pushed for %s or the layers above it. Run ./zn restack %s again (or ./zn restack %s --continue).\n", layer.Name, layer.Issue, layer.Name, raft.ID, raft.ID)
-				return exitCodeErr{code: deliveryutil.ExitGateNotStarted(r.e.Stderr)}
-			}
 			headNow, err := r.git("rev-parse", "HEAD")
 			if err != nil {
 				return err

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestWaveARunGateQueueReapNativeWithoutPayload(t *testing.T) {
+func TestWaveARunReapNativeWithoutPayload(t *testing.T) {
 	t.Parallel()
 
 	// 1. zn run runs natively in Go without embedded payload, without extraction, and without calling lune/perl.
@@ -34,26 +34,7 @@ func TestWaveARunGateQueueReapNativeWithoutPayload(t *testing.T) {
 		t.Fatal("native zn run extracted payload cache")
 	}
 
-	// 2. zn gate-queue runs natively in Go without embedded payload, without extraction, and without calling lune/perl.
-	fGQ := newFake(t, false)
-	qdir := filepath.Join(resolved(t), "q")
-	fGQ.d.env = append(fGQ.d.env, "ZN_GATE_QUEUE_DIR="+qdir)
-	if code := run([]string{"gate-queue"}, fGQ.d); code != 0 {
-		t.Fatalf("native zn gate-queue exit=%d stdout=%q stderr=%q", code, fGQ.out.String(), fGQ.errOut.String())
-	}
-	if fGQ.out.String() != "no gate is running\n" {
-		t.Fatalf("native zn gate-queue stdout=%q", fGQ.out.String())
-	}
-	if len(fGQ.execs) != 0 {
-		t.Fatalf("native zn gate-queue called exec: %v", fGQ.execs)
-	}
-	fPD := newFake(t, false)
-	fPD.d.env = append(fPD.d.env, "ZN_GATE_QUEUE_DIR="+qdir)
-	if code := run([]string{"gate-queue", "--print-dir"}, fPD.d); code != 0 || fPD.out.String() != qdir+"\n" {
-		t.Fatalf("native zn gate-queue --print-dir = (%d, %q)", code, fPD.out.String())
-	}
-
-	// 3. zn reap runs natively in Go without embedded payload, without extraction, and without calling lune/perl.
+	// 2. zn reap runs natively in Go without embedded payload, without extraction, and without calling lune/perl.
 	fReap := newFake(t, false)
 	if code := run([]string{"reap", "--auto"}, fReap.d); code != 0 {
 		t.Fatalf("native zn reap --auto exit=%d stdout=%q stderr=%q", code, fReap.out.String(), fReap.errOut.String())
@@ -83,8 +64,6 @@ func TestWaveAHostRefusal(t *testing.T) {
 			f.d.env = fHost.d.env
 			f.d.cwd = func() (string, error) { return hostDir, nil }
 			for _, args := range [][]string{
-				{"gate-queue"},
-				{"gate-queue", "--list"},
 				{"reap"},
 				{"reap", "--auto"},
 			} {

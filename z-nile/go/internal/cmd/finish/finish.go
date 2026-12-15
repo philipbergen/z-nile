@@ -3,7 +3,6 @@ package finish
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,18 +19,10 @@ import (
 	"znile/internal/store"
 )
 
-type notStartedErr struct{}
-
-// Error implements the error interface.
-func (notStartedErr) Error() string { return "not started" }
-
-// Run executes `./zn finish <issue-id>` and returns its exit code (0, 1, or 75 when the gate queue is busy).
+// Run executes `./zn finish <issue-id>` and returns its exit code (0 or 1).
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	e := env.Normalized()
 	if err := runFinish(ctx, e, args); err != nil {
-		if errors.Is(err, notStartedErr{}) {
-			return deliveryutil.ExitGateNotStarted(e.Stderr)
-		}
 		return stateutil.WriteErr(e.Stderr, "finish", err)
 	}
 	return 0
@@ -185,14 +176,11 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.CLIFail(why.Error())
 	}
 
-	okCheck, checkCode, checkErr := deliveryutil.RunCheck(ctx, e, *issue, nil)
+	okCheck, checkErr := deliveryutil.RunCheck(ctx, e, *issue, nil)
 	if checkErr != nil {
 		return checkErr
 	}
 	if !okCheck {
-		if checkCode == deliveryutil.ExitNotStarted {
-			return notStartedErr{}
-		}
 		return stateutil.CLIFailf("%s check.sh failed; not finished", id)
 	}
 
@@ -235,15 +223,13 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		_ = tmpFile.Close()
 		for _, step := range deliveryutil.PreflightSteps() {
 			var stepOk bool
-			var stepCode int
 			switch step.Kind {
 			case "static":
-				stepOk, stepCode = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--static")
+				stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--static")
 			case "watch-check":
-				stepOk, stepCode = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", "run", "z-nile/watch-check")
+				stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", "run", "z-nile/watch-check")
 			case "zn-help":
 				_, hErr, hCode, herr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "./zn", "--help")
-				stepCode = hCode
 				stepOk = herr == nil && hCode == 0
 				if !stepOk && hErr != "" {
 					fmt.Fprint(e.Stderr, hErr)
@@ -251,21 +237,14 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 			case "spec":
 				if step.Path != "" {
 					rel := strings.TrimPrefix(step.Path, "z-nile/")
-					stepOk, stepCode = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr,
+					stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr,
 						"lune", "run", "z-nile/specs", "--", "run", "--project", "z-nile", "--out", preflightOut, "--", rel)
 				}
 			}
 			if !stepOk {
-				status := "failed"
-				if stepCode == deliveryutil.ExitNotStarted {
-					status = "waiting for the gate queue"
-				}
-				fmt.Fprintln(e.Stderr, deliveryutil.PreflightLabel(step.Name, status))
+				fmt.Fprintln(e.Stderr, deliveryutil.PreflightLabel(step.Name, "failed"))
 				_ = os.Remove(resultsAbs)
 				cleanupScratch()
-				if stepCode == deliveryutil.ExitNotStarted {
-					return notStartedErr{}
-				}
 				return stateutil.CLIFailf("finish: preflight %s failed; not finished", step.Name)
 			}
 			greenPreflight = append(greenPreflight, step.Name)
@@ -291,13 +270,10 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 			remaining, satisfied := deliveryutil.PreflightSplit(specs, greenPreflight, homePrefix)
 			if len(remaining) > 0 {
 				runArgs := append([]string{"run", "z-nile/specs", "--", "run", "--project", project.Name, "--out", resultsRel, "--"}, remaining...)
-				sOk, sCode := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", runArgs...)
+				sOk, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", runArgs...)
 				if !sOk {
 					_ = os.Remove(resultsAbs)
 					cleanupScratch()
-					if sCode == deliveryutil.ExitNotStarted {
-						return notStartedErr{}
-					}
 					return stateutil.CLIFailf("%s: a spec the watch map selects is red", id)
 				}
 			}

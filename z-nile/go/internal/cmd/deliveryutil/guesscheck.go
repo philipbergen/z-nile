@@ -59,7 +59,6 @@ var (
 		{Name: "c0193-tree", Kind: "spec", Path: "z-nile/tests/" + "acceptance/c0193/tree.spec.luau"},
 		{Name: "c0077-cache-paths", Kind: "spec", Path: "z-nile/tests/" + "acceptance/c0077/cache-paths.spec.luau"},
 		{Name: "repo-fence", Kind: "spec", Path: "z-nile/tests/tooling/repo-fence.spec.luau"},
-		{Name: "gatequeue", Kind: "spec", Path: "z-nile/tests/tooling/gatequeue.spec.luau"},
 	}
 )
 
