@@ -1,0 +1,41 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-15 03:45	1 spec	0	0	test			5.348	19.870		5.348	tokens,ai
+2026-12-15 03:45	c0604: failing spec for tests-never-fire-real-kills lesson	55	0	build							tokens,wall,cpu,ai
+2026-12-15 03:46	1 spec	0	0	test			2.476	2.000		2.476	tokens,ai
+2026-12-15 03:46	affected	0	0	test			9.723	87.580		9.723	tokens,ai
+2026-12-15 03:46	affected	0	0	test			18.747	98.570		18.747	tokens,ai
+2026-12-15 03:46	c0604: add zz-test/tests-never-fire-real-kills lesson	16	1	build							tokens,wall,cpu,ai
+2026-12-15 03:47	1 spec	0	0	test			3.699	2.470		3.699	tokens,ai
+2026-12-15 03:47	1 spec	0	0	test			2.474	2.050		2.474	tokens,ai
+2026-12-15 03:47	static	0	0	test			8.487	87.040		8.487	tokens,ai
+2026-12-15 03:47	1 spec	0	0	test			1.643	1.220		1.643	tokens,ai
+2026-12-15 03:47	1 spec	0	0	test			1.840	1.390		1.840	tokens,ai
+2026-12-15 03:47	1 spec	0	0	test			1.652	1.230		1.652	tokens,ai
+2026-12-15 03:47	1 spec	0	0	test			3.715	2.870		3.715	tokens,ai
+2026-12-15 03:48	c0604: avoid literal launchctl token in spec	1	1	build							tokens,wall,cpu,ai
+2026-12-15 03:48	1 spec	0	0	test			2.484	2.110		2.484	tokens,ai
+2026-12-15 03:48	static	0	0	test			8.912	92.340		8.912	tokens,ai
+2026-12-15 04:02	1 spec	0	0	test			2.039	1.240		2.039	tokens,ai
+2026-12-15 04:02	1 spec	0	0	test			1.839	1.390		1.839	tokens,ai
+2026-12-15 04:02	1 spec	0	0	test			1.622	1.240		1.622	tokens,ai
+2026-12-15 04:02	1 spec	0	0	test			3.255	2.850		3.255	tokens,ai
+2026-12-15 04:02	1 spec	0	0	test			12.198	2.020		12.198	tokens,ai
+2026-12-15 04:02	2 specs	0	0	test			2.658	2.370		2.658	tokens,ai
+2026-12-15 04:02	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-15 04:03	affected	0	0	test			18.709	100.760		18.709	tokens,ai
+2026-12-15 04:03	1 spec	0	0	test			0.409	0.430		0.409	tokens,ai
+2026-12-15 04:03	2 specs	0	0	test			2.033	1.670		2.033	tokens,ai
+2026-12-15 04:04	affected	0	0	test			18.771	101.730		18.771	tokens,ai
+2026-12-15 04:04	1 spec	0	0	test			0.417	0.430		0.417	tokens,ai
+2026-12-15 04:04	1 spec	0	0	test			3.489	2.870		3.489	tokens,ai
+2026-12-15 04:05	1 spec	0	0	test			1.861	1.490		1.861	tokens,ai
+2026-12-15 04:06	R0292: final-review-001	0	0	code-review		gemini-4-neon-medium					tokens,wall,cpu,ai
+2026-12-15 05:06	affected	0	0	test			21.339	123.230		21.339	tokens,ai
+2026-12-15 05:06	R0292: bind c0604	70	0	deliver	1881249	gemini-4-carbon-medium					wall,cpu,ai
+2026-12-15 04:07	affected	0	0	test			18.501	100.000		18.501	tokens,ai
+2026-12-15 04:07	1 spec	0	0	test			0.411	0.420		0.411	tokens,ai
+2026-12-15 04:07	2 specs	0	0	test			2.074	1.660		2.074	tokens,ai
+2026-12-15 05:04	affected	0	0	test			18.559	101.170		18.559	tokens,ai
+2026-12-15 05:04	1 spec	0	0	test			0.407	0.440		0.407	tokens,ai
+2026-12-15 05:04	2 specs	0	0	test			2.045	1.710		2.045	tokens,ai
+2026-12-15 05:05	affected	0	0	test			18.549	104.780		18.549	tokens,ai
