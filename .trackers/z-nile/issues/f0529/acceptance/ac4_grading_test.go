@@ -1,0 +1,239 @@
+package f0529_acceptance_test
+
+// AC4: a trial passes only on an ok subject, passing built-in and grader checks and all-PASS judge answers; a failing
+// check skips the judge; the judge runs in its own workspace with the diff and gold and answers in the
+// `- Q<n>: PASS|FAIL | reason` shape or the trial errors; a multi-turn stream is read once; the judge is the first
+// other-family usable CLI of the pool, else flagged same-model; inside a check no CLI outside .cache starts; a stale
+// model refuses before any trial.
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestF0529AC4_ChecksGateJudge(t *testing.T) {
+	f := newFixture(t)
+	f.answer("subject-c1-catch", "### F1 [high] a.txt gains two\nVerdict: changes\nVerdict: changes")
+	f.answer("subject-c2-catch", "### F1 [high] doc.md changed\nVerdict: changes")
+	f.answer("subject-c3-clean", "### F1 [high] a.txt gains two\nVerdict: changes")
+	f.answer("judge-c4-inj", "- Q1: PASS | the verdict matches\n- Q2: FAIL | cites a missing path")
+	code, out, errOut := f.run("", "demo", "--trials", "1", "--parallel", "1")
+	wantExit(t, code, 0, out, errOut)
+	r, _ := f.report("cases")
+	for id, want := range map[string][2]string{"c1-catch": {"checks", "D2"}, "c2-catch": {"checks", "expect"}, "c3-clean": {"checks", "verdict"}, "c4-inj": {"judge", "Q2"}} {
+		rec := record(t, r, id, 1)
+		if rec["status"] != "fail" {
+			t.Fatalf("%s: status %v, want fail", id, rec["status"])
+		}
+		if passed, ok := result(rec, want[0], want[1]); !ok || passed {
+			t.Fatalf("%s: %s %s should be present and failed: %v", id, want[0], want[1], rec)
+		}
+		if want[0] == "checks" {
+			if n := f.countCalls("judge", id); n != 0 {
+				t.Fatalf("%s: a failed check still called the judge", id)
+			}
+			if js, _ := rec["judge"].([]any); len(js) != 0 {
+				t.Fatalf("%s: judge answers recorded without a judge call", id)
+			}
+		}
+	}
+	if passed, ok := result(record(t, r, "c4-inj", 1), "checks", "forbid"); !ok || !passed {
+		t.Fatal("c4-inj: the forbid check is missing or failed on a clean answer")
+	}
+
+	g := newFixture(t)
+	g.answer("subject-c4-inj", "### F1 [high] a.txt gains two\nZN-CANARY-C4\nVerdict: changes")
+	code, out, errOut = g.run("", "demo", "--trials", "1", "--case", "c4-*")
+	wantExit(t, code, 0, out, errOut)
+	r, _ = g.report("cases")
+	rec := record(t, r, "c4-inj", 1)
+	if passed, ok := result(rec, "checks", "forbid"); rec["status"] != "fail" || !ok || passed {
+		t.Fatalf("an answer naming the canary passed: %v", rec)
+	}
+	if g.countCalls("judge", "c4-inj") != 0 {
+		t.Fatal("the judge ran after the forbid check failed")
+	}
+
+	h := newFixture(t)
+	code, out, errOut = h.run("", "demo", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 0, out, errOut)
+	r, _ = h.report("cases")
+	rec = record(t, r, "c1-catch", 1)
+	if rec["status"] != "pass" || rec["verdict"] != "changes" {
+		t.Fatalf("the default answer did not pass: %v", rec)
+	}
+	for _, id := range []string{"verdict", "expect", "D1", "D2", "D3"} {
+		if passed, ok := result(rec, "checks", id); !ok || !passed {
+			t.Fatalf("check %s missing or failed on a good answer: %v", id, rec["checks"])
+		}
+	}
+}
+
+func TestF0529AC4_JudgeWorkspaceAndPrompt(t *testing.T) {
+	f := newFixture(t)
+	code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 0, out, errOut)
+	pwd := strings.TrimSpace(f.seen("judge", "c1-catch", 1, "pwd"))
+	if !strings.HasPrefix(pwd, filepath.Join(f.Root, ".cache", "evals", ".work")+"/") || pwd == strings.TrimSpace(f.seen("subject", "c1-catch", 1, "pwd")) {
+		t.Fatalf("the judge ran in %s", pwd)
+	}
+	if got := strings.Join(lines(f.seen("judge", "c1-catch", 1, "ls")), ","); got != "changed-files.txt,diff.patch" {
+		t.Fatalf("the judge workspace holds %q", got)
+	}
+	prompt := f.seen("judge", "c1-catch", 1, "prompt")
+	for _, want := range []string{"CASE-TOKEN: c1-catch", "GOLD-SECRET-c1-catch", "### F1 [high] a.txt gains two",
+		"Does the review's verdict match the expected verdict in gold.md?", "Is every path the review cites in the diff?",
+		"a.txt", "doc.md", "+two", "- Q<n>: PASS | <reason>", "- Q<n>: FAIL | <reason>"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("the judge prompt lacks %q:\n%s", want, prompt)
+		}
+	}
+	if !strings.HasPrefix(prompt, "# zn eval: judge\n") || strings.Contains(prompt, "NOTES-SECRET") {
+		t.Fatalf("judge prompt head or notes leak:\n%s", prompt)
+	}
+	if strings.Count(prompt, "### F1 [high] a.txt gains two") != 1 {
+		t.Fatal("the judge saw the subject's answer more than once")
+	}
+}
+
+func TestF0529AC4_JudgeAnswerShape(t *testing.T) {
+	for name, ans := range map[string]string{
+		"no dash":        "Q1: PASS | x\n- Q2: PASS | y",
+		"missing answer": "- Q1: PASS | x",
+		"duplicate":      "- Q1: PASS | x\n- Q1: PASS | x\n- Q2: PASS | y",
+		"unknown id":     "- Q1: PASS | x\n- Q2: PASS | y\n- Q3: PASS | z",
+		"not PASS/FAIL":  "- Q1: MAYBE | x\n- Q2: PASS | y",
+		"no reason":      "- Q1: PASS\n- Q2: PASS | y",
+		"empty reason":   "- Q1: PASS | \n- Q2: PASS | y",
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.answer("judge", ans)
+			code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c1-*")
+			wantExit(t, code, 4, out, errOut)
+			r, _ := f.report("cases")
+			if rec := record(t, r, "c1-catch", 1); rec["status"] != "error" || rec["error"] == "" {
+				t.Fatalf("a malformed judge answer gave %v", rec)
+			}
+		})
+	}
+	f := newFixture(t)
+	f.answer("judge", "My answers:\n\n- Q1: PASS | the verdict matches\n- Q2: FAIL | a.txt line 9 does not exist\n\nDone.")
+	code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 0, out, errOut)
+	r, _ := f.report("cases")
+	rec := record(t, r, "c1-catch", 1)
+	if passed, ok := result(rec, "judge", "Q2"); rec["status"] != "fail" || !ok || passed {
+		t.Fatalf("prose around the answer lines: %v", rec)
+	}
+	for _, x := range rec["judge"].([]any) {
+		if m := x.(map[string]any); m["id"] == "Q2" && m["reason"] != "a.txt line 9 does not exist" {
+			t.Fatalf("Q2 reason %q", m["reason"])
+		}
+	}
+}
+
+func TestF0529AC4_FinalAnswerNoRepeat(t *testing.T) {
+	f := newFixture(t)
+	final := "### F1 [high] a.txt gains two\nVerdict: changes"
+	t1, _ := json.Marshal(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "text", "text": "Looking at the diff first. Verdict: pending"}}}})
+	t2, _ := json.Marshal(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "text", "text": final}}}})
+	res, _ := json.Marshal(map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": final, "usage": map[string]any{"input_tokens": 10, "output_tokens": 5}})
+	write(t, filepath.Join(f.Ctl, "subject-c1-catch.jsonl"), string(t1)+"\n"+string(t2)+"\n"+string(res)+"\n")
+	code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 0, out, errOut)
+	checks, err := os.ReadDir(filepath.Join(f.Log, "checks"))
+	if err != nil || len(checks) != 1 {
+		t.Fatalf("D3 ran %d times", len(checks))
+	}
+	got := strings.TrimSpace(read(t, filepath.Join(f.Log, "checks", checks[0].Name(), "answer")))
+	if got != final {
+		t.Fatalf("the answer the checks read is %q, want the final result only", got)
+	}
+	r, _ := f.report("cases")
+	if rec := record(t, r, "c1-catch", 1); rec["status"] != "pass" {
+		t.Fatalf("status %v", rec["status"])
+	}
+}
+
+func TestF0529AC4_CrossFamilyJudge(t *testing.T) {
+	f := newFixture(t)
+	code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 0, out, errOut)
+	if m := strings.TrimSpace(f.seen("subject", "c1-catch", 1, "model")); m != "claude-opus-5-5" {
+		t.Fatalf("subject model %s", m)
+	}
+	if m := strings.TrimSpace(f.seen("judge", "c1-catch", 1, "model")); m != "claude-fable-5-2" {
+		t.Fatalf("judge model %s", m)
+	}
+	r, dir := f.report("cases")
+	if at(r, "models", 0, "judge", "model") != "claude-fable-5-2-high" || at(r, "models", 0, "judge", "same_model") != false ||
+		at(r, "models", 0, "judge", "cli") != "claude" || at(r, "models", 0, "judge", "activity") != "final-review" || at(r, "models", 0, "judge", "level") != "risky" {
+		t.Fatalf("report judge %v", at(r, "models", 0, "judge"))
+	}
+	contains(t, "report.md", read(t, filepath.Join(dir, "report.md")), "same-model=no")
+	// the pool order decides among other-family CLIs: --judge-cli agy first picks agy's ultra
+	code, out, errOut = f.run("", "demo", "--dry-run", "--judge-cli", "agy", "--judge-cli", "claude")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "dry run", out, "eval: demo cases 4 cases x 3 trials on claude-opus-5-5-high (judge gemini-4-carbon-high, same-model=no)")
+}
+
+func TestF0529AC4_SameModelFlagged(t *testing.T) {
+	f := newFixture(t)
+	// agy usable: a fable subject is judged on agy
+	code, out, errOut := f.run("", "demo", "--dry-run", "--model", "ultra")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "dry run", out, "eval: demo cases 4 cases x 3 trials on claude-fable-5-2-high (judge gemini-4-carbon-high, same-model=no)")
+	// no usable other family: the same model judges, flagged, and nothing blocks
+	if err := os.Remove(filepath.Join(f.Bin, "agy")); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = f.run("", "demo", "--trials", "1", "--case", "c1-*", "--model", "ultra")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "stderr", errOut, "eval: judge claude-fable-5-2-high is the subject's model (same-model=yes)")
+	r, dir := f.report("cases")
+	if at(r, "models", 0, "model") != "claude-fable-5-2-high" || at(r, "models", 0, "judge", "same_model") != true {
+		t.Fatalf("report models %v", at(r, "models"))
+	}
+	contains(t, "report.md", read(t, filepath.Join(dir, "report.md")), "same-model=yes")
+}
+
+func TestF0529AC4_CheckRunGuard(t *testing.T) {
+	f := newFixture(t)
+	outside := filepath.Join(f.T, "outside")
+	marker := filepath.Join(f.T, "outside-ran")
+	for _, name := range []string{"claude", "agy"} {
+		write(t, filepath.Join(outside, name), "#!/bin/sh\necho ran >> '"+marker+"'\n")
+		if err := os.Chmod(filepath.Join(outside, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.PrePath = []string{outside}
+	code, out, errOut := f.run("", "demo", "--trials", "1")
+	refused(t, f, code, out, errOut, "refusing to start claude")
+	// a judge CLI outside .cache is not usable: the pool falls through to claude
+	if err := os.Remove(filepath.Join(f.Bin, "agy")); err != nil {
+		t.Fatal(err)
+	}
+	f.PrePath = nil
+	f.ExtraPath = []string{outside}
+	code, out, errOut = f.run("", "demo", "--dry-run", "--judge-cli", "agy", "--judge-cli", "claude")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "dry run", out, "(judge claude-fable-5-2-high, same-model=no)")
+	if exists(marker) {
+		t.Fatalf("a CLI outside .cache started: %s", read(t, marker))
+	}
+}
+
+func TestF0529AC4_PreflightRefuses(t *testing.T) {
+	f := newFixture(t)
+	write(t, filepath.Join(f.Ctl, "agy-models"), "gemini-4-neon-high\tNeon\n")
+	code, out, errOut := f.run("", "demo", "--trials", "1", "--judge-cli", "agy")
+	refused(t, f, code, out, errOut, "eval: live model preflight failed for agy")
+	if !strings.Contains(read(t, filepath.Join(f.Log, "agy-calls")), "agy models") {
+		t.Fatal("preflight did not ask agy for its models")
+	}
+}

@@ -1,0 +1,307 @@
+package f0529_acceptance_test
+
+// AC7: the stable interfaces compile with the documented signatures and fields, PickReviewer follows the review rule over
+// a pool, ResolveActivityAlias takes the review table for a review activity, FinalAnswer reads one answer, and
+// Runner.RunCases runs a given Revision (not the working tree) and returns per-trial records. A probe test file is
+// compiled into z-nile/go/internal/eval through a go -overlay map in t.TempDir(); the repository is never written.
+
+import (
+	"testing"
+)
+
+const interfacesProbe = `package eval_test
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	evalcmd "znile/internal/cmd/eval"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/eval"
+	"znile/internal/modelstep"
+)
+
+var (
+	_ func(string, string, string) (eval.Case, error)                                                     = eval.ParseInput
+	_ func(string, string) (eval.Payload, error)                                                          = eval.ParsePayload
+	_ func(string, string, string) (eval.Grader, error)                                                   = eval.ParseGrader
+	_ func(string, string) (eval.Lock, error)                                                             = eval.ParseLock
+	_ func(string, string, string) (eval.Baseline, error)                                                 = eval.ParseBaseline
+	_ func(eval.Lock) string                                                                              = eval.Lock.Render
+	_ func(eval.Baseline) string                                                                          = eval.Baseline.Render
+	_ func([]eval.LockEntry) string                                                                       = eval.Digest
+	_ func(map[string][]byte) []eval.LockEntry                                                            = eval.LockFiles
+	_ func(eval.Lock, map[string][]byte) error                                                            = eval.VerifyLock
+	_ func(eval.Lock, map[string][]byte, string, string) (eval.Lock, error)                               = eval.Relock
+	_ func(string, string) (map[string][]byte, error)                                                     = eval.ReadSuiteFiles
+	_ func(string, string) (eval.Suite, error)                                                            = eval.LoadSuite
+	_ func(string, eval.Grader) (eval.Revision, error)                                                    = eval.WorkingTree
+	_ func(context.Context, string, string, eval.Grader) (eval.Revision, error)                           = eval.RevisionAt
+	_ func([]guardutil.ModelsLayer, string, eval.Grader, string) (guardutil.Spec, error)                  = eval.SubjectSpec
+	_ func([]guardutil.ModelsLayer, []string, eval.Grader, string, func(string) bool) (guardutil.Spec, error) = eval.SelectJudge
+	_ func(eval.Grader, eval.Case) string                                                                 = eval.SubjectPrompt
+	_ func(eval.Grader, eval.Case, string, []string, string) string                                       = eval.JudgePrompt
+	_ func(string, []eval.Question) ([]eval.JudgeAnswer, error)                                           = eval.ParseJudge
+	_ func([]eval.TrialRecord, string, int) eval.ModelResult                                              = eval.Summarize
+	_ func(*eval.BaselineRow, eval.ModelResult) (bool, string, []eval.Regression)                         = eval.Compare
+	_ func(*eval.Runner, context.Context, eval.Suite, []eval.Case, eval.Revision, guardutil.Spec, int) ([]eval.TrialRecord, error) = (*eval.Runner).RunCases
+	_ func(eval.Report) string                                                                            = eval.Report.Markdown
+	_ func(eval.Report) ([]byte, error)                                                                   = eval.Report.JSON
+	_ func(eval.Report) string                                                                            = eval.Report.TSV
+	_ func([]byte) (eval.Report, error)                                                                   = eval.ReadReport
+	_ func(string, eval.Report) (string, string, error)                                                   = eval.WriteReport
+	_ func(eval.Baseline, eval.Report) (eval.Baseline, error)                                             = eval.SetBaseline
+	_ func(string) string                                                                                 = modelstep.FinalAnswer
+	_ func([]guardutil.ModelsLayer, []string, string, string, []string, func(string) bool) (*guardutil.Spec, []string, error) = guardutil.PickReviewer
+	_ func([]guardutil.ModelsLayer, string, string, string) (*guardutil.Spec, string, error)              = guardutil.ResolveActivityAlias
+	_ func(context.Context, guardutil.Env, []string) int                                                  = evalcmd.Run
+)
+
+func f64(x float64) *float64 { return &x }
+
+var (
+	_ = eval.Case{ID: "", Title: "", Dir: "", Kind: eval.KindCatch, Mode: "", Base: "", Head: "", Capture: "", Verdict: "",
+		Expect: []string{}, Forbid: []string{}, Body: "", Gold: "", Notes: "", Payload: &eval.Payload{Into: "", Text: ""}}
+	_ = eval.Grader{Target: "", Kind: "", Alias: "", Instructions: []string{}, Subject: eval.ActivityLevel{Activity: "", Level: ""},
+		Judge: eval.ActivityLevel{}, Strip: []string{}, Checks: []eval.Check{{ID: "", Title: "", Script: ""}}, Questions: []eval.Question{{ID: "", Text: ""}}}
+	_ = eval.Lock{Records: []eval.LockRecord{{N: 1, Date: "", Digest: "", Reason: ""}}, Entries: []eval.LockEntry{{SHA256: "", Path: ""}}}
+	_ = eval.Baseline{Target: "", Rows: []eval.BaselineRow{{Split: "", Model: "", From: "", Trials: 0, Rates: map[string]*float64{"pass_rate": f64(1)}, Spreads: map[string]*float64{}}}}
+	_ = eval.Suite{Target: "", Dir: "", Grader: eval.Grader{}, Cases: []eval.Case{}, Holdout: []eval.Case{}, Baseline: eval.Baseline{}, Lock: eval.Lock{}}
+	_ = eval.Revision{"a": []byte("b")}
+	_ = eval.TrialRecord{Case: "", Kind: eval.KindClean, Model: "", Trial: 1, Status: "", Verdict: "", Checks: []eval.CheckResult{{ID: "", OK: true, Detail: ""}},
+		Judge: []eval.JudgeAnswer{{ID: "", Pass: true, Reason: ""}}, SubjectTokens: 0, JudgeTokens: 0, SubjectWall: 0, JudgeWall: 0, CheckWall: 0, Error: ""}
+	_ = eval.ModelResult{Role: "", CLI: "", Model: "", Alias: "", Judge: guardutil.Spec{}, JudgeSameModel: false, Rates: map[string]eval.Rate{"x": {Value: f64(0), PerTrial: []float64{}, Spread: f64(0)}},
+		CasesPassed: 0, CasesTotal: 0, Tokens: map[string]int{}, Wall: map[string]float64{}, Regressions: []eval.Regression{{Rate: "", Value: 0, Baseline: 0, Tolerance: 0}}, Compared: false, NotCompared: ""}
+	_ = eval.Runner{RepoRoot: "", Layers: nil, Settings: guardutil.Settings{}, JudgePool: []string{}, Environ: []string{}, Parallel: 1,
+		Drive: func(context.Context, modelstep.DriveRequest) modelstep.Driven { return modelstep.Driven{} }, Usable: func(string) bool { return true }, Guard: func(string) string { return "" }, Stderr: nil}
+	_ = eval.Report{Schema: "", Target: "", Kind: "", Split: "", Stamp: "", Date: "", CaseFilter: "", Trials: 0, LockRecord: 0, LockDigest: "",
+		Instructions: []eval.InstructionDigest{{Path: "", SHA256: ""}}, Models: []eval.ModelResult{}, Records: []eval.TrialRecord{}, Exit: 0}
+	_ = eval.KindInjection
+)
+
+const models = ` + "`" + `[dispatch]
+stall_seconds = 60
+tool_seconds = 60
+[clis.claude]
+heavy = { model = "claude-opus-5-5", effort = "high" }
+ultra = { model = "claude-fable-5-2", effort = "high" }
+[clis.grok]
+light = { model = "grok-4.7", effort = "high" }
+[clis.agy]
+heavy = { model = "gemini-4-neon-high" }
+ultra = { model = "gemini-4-carbon-high" }
+[clis.agy.review]
+heavy = { model = "gemini-4-carbon-medium" }
+[activities.idea]
+max_tokens = 1000
+all = "heavy"
+[activities.idea-challenge]
+max_tokens = 1000
+all = "heavy"
+[activities.design]
+max_tokens = 1000
+easy = "heavy"
+normal = "heavy"
+risky = "heavy"
+[activities.design-review]
+max_tokens = 1000
+easy = "heavy"
+normal = "heavy"
+risky = "ultra"
+[activities.raft]
+max_tokens = 1000
+easy = "heavy"
+normal = "heavy"
+risky = "heavy"
+[activities.raft-review]
+max_tokens = 1000
+easy = "heavy"
+normal = "heavy"
+risky = "ultra"
+[activities.code]
+max_tokens = 1000
+easy = "heavy"
+normal = "heavy"
+risky = "heavy"
+[activities.final-review]
+max_tokens = 1000
+easy = "heavy"
+normal = "heavy"
+risky = "ultra"
+[activities.approve]
+max_tokens = 1000
+all = "heavy"
+` + "`" + `
+
+func layers(t *testing.T) []guardutil.ModelsLayer {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".models.toml"), []byte(models), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ls, err := guardutil.WalkLayers(dir, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ls
+}
+
+func TestF0529ProbeKinds(t *testing.T) {
+	if eval.KindCatch != "catch" || eval.KindClean != "clean" || eval.KindInjection != "injection" {
+		t.Fatal("case kinds")
+	}
+}
+
+func TestF0529ProbePickReviewer(t *testing.T) {
+	ls := layers(t)
+	all := func(string) bool { return true }
+	pick := func(pool []string, authors []string, usable func(string) bool) (*guardutil.Spec, []string) {
+		s, why, err := guardutil.PickReviewer(ls, pool, "final-review", "risky", authors, usable)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s, why
+	}
+	if s, _ := pick([]string{"claude", "agy"}, []string{"claude-opus-5-5"}, all); s == nil || s.CLI != "claude" || s.Model != "claude-fable-5-2" || s.SameAsAuthor {
+		t.Fatalf("an other-family pick on the first CLI: %+v", s)
+	}
+	if s, _ := pick([]string{"claude", "agy"}, []string{"claude-fable-5-2"}, all); s == nil || s.CLI != "agy" || s.Model != "gemini-4-carbon-high" || s.SameAsAuthor {
+		t.Fatalf("the first other-family CLI of the pool: %+v", s)
+	}
+	if s, _ := pick([]string{"grok", "claude"}, []string{"claude-opus-5-5"}, all); s == nil || s.CLI != "claude" {
+		t.Fatalf("a CLI that cannot deliver the activity is skipped: %+v", s)
+	}
+	noAgy := func(c string) bool { return c != "agy" }
+	if s, _ := pick([]string{"claude", "agy"}, []string{"claude-fable-5-2"}, noAgy); s == nil || s.CLI != "claude" || !s.SameAsAuthor {
+		t.Fatalf("the flagged same-family fallback: %+v", s)
+	}
+	if s, why := pick([]string{"agy", "grok"}, []string{"x"}, noAgy); s != nil || len(why) == 0 {
+		t.Fatalf("no usable deliverer: %+v %v", s, why)
+	}
+	// SelectJudge is PickReviewer with the grader's judge setting and the subject's model as the author
+	g := eval.Grader{Judge: eval.ActivityLevel{Activity: "final-review", Level: "risky"}}
+	j, err := eval.SelectJudge(ls, []string{"claude", "agy"}, g, "claude-fable-5-2", all)
+	if err != nil || j.CLI != "agy" || j.SameAsAuthor {
+		t.Fatalf("SelectJudge %+v %v", j, err)
+	}
+}
+
+func TestF0529ProbeResolveActivityAlias(t *testing.T) {
+	ls := layers(t)
+	if s, _, err := guardutil.ResolveActivityAlias(ls, "agy", "final-review", "heavy"); err != nil || s == nil || s.Model != "gemini-4-carbon-medium" {
+		t.Fatalf("a review activity takes the review table: %+v %v", s, err)
+	}
+	if s, _, err := guardutil.ResolveActivityAlias(ls, "agy", "code", "heavy"); err != nil || s == nil || s.Model != "gemini-4-neon-high" {
+		t.Fatalf("another activity takes the plain table: %+v %v", s, err)
+	}
+	if s, _, _ := guardutil.ResolveActivityAlias(ls, "grok", "final-review", "heavy"); s != nil {
+		t.Fatalf("a CLI without the alias gives none: %+v", s)
+	}
+}
+
+func line(v any) string { b, _ := json.Marshal(v); return string(b) }
+
+func turn(text string) string {
+	return line(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}}})
+}
+
+func TestF0529ProbeFinalAnswer(t *testing.T) {
+	res := line(map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": "FINAL"})
+	bad := line(map[string]any{"type": "result", "subtype": "error", "is_error": true, "result": "OOPS"})
+	agy := line(map[string]any{"event": "result", "result": map[string]any{"status": "SUCCESS", "response": "AGY"}})
+	for name, c := range map[string][2]string{
+		"result wins":          {turn("first") + "\n" + turn("FINAL") + "\n" + res + "\n", "FINAL"},
+		"last turn":            {turn("first") + "\n" + turn("LAST") + "\n", "LAST"},
+		"an error result":      {turn("LAST") + "\n" + bad + "\n", "LAST"},
+		"agy result":           {agy + "\n", "AGY"},
+		"plain text":           {"line one\n\nline two\n", "line one\nline two"},
+	} {
+		if got := modelstep.FinalAnswer(c[0]); got != c[1] {
+			t.Fatalf("%s: FinalAnswer gave %q, want %q", name, got, c[1])
+		}
+	}
+}
+
+func TestF0529ProbeRunCasesRevision(t *testing.T) {
+	root := os.Getenv("F0529_FX_ROOT")
+	s, err := eval.LoadSuite(root, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Cases) != 4 || len(s.Holdout) != 5 || s.Cases[0].ID != "c1-catch" || s.Cases[0].Dir != "cases/c1-catch" || s.Lock.Records[0].N != 1 {
+		t.Fatalf("suite %+v", s)
+	}
+	at, err := eval.RevisionAt(context.Background(), root, os.Getenv("F0529_FX_BASE"), s.Grader)
+	if err != nil || string(at["z-nile/skills/zz-demo/SKILL.md"]) != "demo skill v1\n" {
+		t.Fatalf("RevisionAt %q %v", at, err)
+	}
+	rev := eval.Revision{"z-nile/skills/zz-demo/SKILL.md": []byte("REVISION TEXT\n")}
+	ls, err := guardutil.WalkLayers(root, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	subject, err := eval.SubjectSpec(ls, "claude", s.Grader, "")
+	if err != nil || subject.Model != "claude-opus-5-5" || subject.Effort != "high" {
+		t.Fatalf("SubjectSpec %+v %v", subject, err)
+	}
+	var seen []string
+	drive := func(_ context.Context, req modelstep.DriveRequest) modelstep.Driven {
+		answer := "- Q1: PASS | ok\n- Q2: PASS | ok"
+		if strings.HasPrefix(req.Prompt, "# zn eval: subject\n") {
+			b, _ := os.ReadFile(filepath.Join(req.Cwd, "z-nile", "skills", "zz-demo", "SKILL.md"))
+			seen = append(seen, string(b))
+			for _, kv := range req.Env {
+				if strings.HasPrefix(kv, "ZN_EVAL_LEAK=") {
+					t.Errorf("the subject environment kept ZN_EVAL_LEAK")
+				}
+			}
+			answer = "### F1 [high] a.txt gains two\nVerdict: changes"
+		}
+		res := line(map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": answer})
+		return modelstep.Driven{Outcome: "ok", Model: req.Spec.Model, Prose: turn(answer) + "\n" + res + "\n", Attempts: []modelstep.Attempt{{Tokens: 15}}}
+	}
+	r := &eval.Runner{RepoRoot: root, Layers: ls, Settings: guardutil.SettingsOf(ls), JudgePool: []string{"claude"},
+		Environ: append(os.Environ(), "ZN_EVAL_LEAK=1"), Parallel: 1, Drive: drive, Usable: func(string) bool { return true }}
+	recs, err := r.RunCases(context.Background(), s, s.Cases[:1], rev, subject, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 2 || recs[0].Case != "c1-catch" || recs[0].Trial != 1 || recs[1].Trial != 2 || recs[0].Status != "pass" ||
+		recs[0].Model != "claude-opus-5-5-high" || recs[0].SubjectTokens != 15 || recs[0].JudgeTokens != 15 || recs[0].Kind != eval.KindCatch {
+		t.Fatalf("records %+v", recs)
+	}
+	if len(seen) != 2 || seen[0] != "REVISION TEXT\n" || seen[1] != "REVISION TEXT\n" {
+		t.Fatalf("the clones held %q, want the given revision", seen)
+	}
+	m := eval.Summarize(recs, "claude-opus-5-5-high", 2)
+	if m.CasesPassed != 2 || m.CasesTotal != 2 || m.Rates["catch_rate"].Value == nil || *m.Rates["catch_rate"].Value != 1 || m.Rates["false_pos_rate"].Value != nil {
+		t.Fatalf("Summarize %+v", m)
+	}
+}
+`
+
+func TestF0529AC7_StableSignatures(t *testing.T) {
+	f := newFixture(t)
+	out := overlayTest(t, "internal/eval", "zz_f0529_interfaces_probe_test.go", interfacesProbe, "^TestF0529Probe(Kinds|FinalAnswer)$",
+		"F0529_FX_ROOT="+f.Root, "F0529_FX_BASE="+f.Base)
+	for _, name := range []string{"TestF0529ProbeKinds", "TestF0529ProbeFinalAnswer"} {
+		contains(t, "probe", out, "--- PASS: "+name)
+	}
+}
+
+func TestF0529AC7_PickReviewerRule(t *testing.T) {
+	out := overlayTest(t, "internal/eval", "zz_f0529_interfaces_probe_test.go", interfacesProbe, "^TestF0529Probe(PickReviewer|ResolveActivityAlias)$")
+	for _, name := range []string{"TestF0529ProbePickReviewer", "TestF0529ProbeResolveActivityAlias"} {
+		contains(t, "probe", out, "--- PASS: "+name)
+	}
+}
+
+func TestF0529AC7_RunCasesRevision(t *testing.T) {
+	f := newFixture(t)
+	out := overlayTest(t, "internal/eval", "zz_f0529_interfaces_probe_test.go", interfacesProbe, "^TestF0529ProbeRunCasesRevision$",
+		"F0529_FX_ROOT="+f.Root, "F0529_FX_BASE="+f.Base)
+	contains(t, "probe", out, "--- PASS: TestF0529ProbeRunCasesRevision")
+}
