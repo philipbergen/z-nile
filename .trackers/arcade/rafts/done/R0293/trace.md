@@ -1,0 +1,20 @@
+# Trace: R0293
+
+Commit: 879c75990cd509b9eabc713aa637607a6f28a81d
+
+## Claims
+
+| claim | design | test | code |
+|---|---|---|---|
+| c0558:P1: The promoted arcade specs `places.spec.luau` (five per-game place names with `<Name>PlaceId` attributes) and the "Places requires one module" case in `place.spec.luau` pin the five-place shape that f0550 removes, so they fail once f0550 lands. | .trackers/arcade/issues/active/c0558/c0558.md:33 (Checklist, Overrides: what each narrowed spec keeps and drops) and .trackers/arcade/issues/active/c0558/c0558.md:45-47 (G2 drops the five-name pin, G3 lets Places also require the game table) | .trackers/arcade/issues/active/c0558/check.sh:14 (AC2 runs the narrowed f0199 places.spec, case "NAMES is frozen, non-empty, and starts with Portal", and place.spec, case "Places requires Travel, and may also require the game table, nothing else"; both also green on the f0550 shape of experiments/f0550-places-shape.patch, E2, rerun by this review with the type check) | none |
+| c0558:S1: Narrow those two specs to pass on today's code and on f0550's assumed shape, where Places reads `PortalPlaceId` and `GamesPlaceId` attributes, requires Travel and the new game table, and keeps the checks that do not depend on the game names: `Places.read` reads attributes, ids that are 0 or invalid read as unpublished, each answer is fresh and frozen, `NAMES` is frozen, and an unknown name raises. | .trackers/arcade/issues/active/c0558/c0558.md:45 (G2: every case derived from Places.NAMES; the surviving rules listed) and .trackers/arcade/issues/active/c0558/c0558.md:47 (G3: Travel always, the game table allowed, nothing else) | .trackers/arcade/issues/active/c0558/check.sh:14 (AC2 runs the narrowed places.spec cases "read reads each of NAMES' attributes once, in order, and nothing else", "0 means not published, and so does a missing attribute or anything that is not a place id", "every read gives a fresh, frozen answer: what was read once is never changed by a later read", "NAMES is frozen, non-empty, and starts with Portal", "a name that is not a place raises, naming it, rather than reading an attribute nobody writes", and place.spec's "Places requires Travel, and may also require the game table, nothing else") | none |
+| c0558:AC1: the two narrowed f0199 specs are exactly the pinned digests and f0199's check.sh still runs them | .trackers/arcade/issues/active/c0558/c0558.md:51 (G5: whole-file SHA-256 pins, item ids masked) | .trackers/arcade/issues/active/c0558/check.sh:12 (AC1 runs acceptance/narrowed.spec.luau: "both narrowed specs are still there and f0199's check.sh still runs them", "tests/acceptance/f0199/places.spec.luau is exactly the narrowed file", "tests/acceptance/f0199/place.spec.luau is exactly the narrowed file") | none |
+| c0558:AC2: the narrowed places.spec and place.spec pass on today's Places | .trackers/arcade/issues/active/c0558/c0558.md:45-47 (G2, G3) and .trackers/arcade/issues/active/c0558/c0558.md:32 (no behaviour change) | .trackers/arcade/issues/active/c0558/check.sh:14 (AC2: places.spec 9 cases and place.spec 6 cases, 15 passed) | none |
+| c0558:AC3: f0199's acceptance checks still pass | .trackers/arcade/issues/active/c0558/c0558.md:32 (travel.spec and Places' behaviour stay as today) and .trackers/arcade/issues/active/c0558/c0558.md:84 (Regression guard) | .trackers/arcade/issues/active/c0558/check.sh:16 (AC3 runs f0199's own check.sh: Travel rules, Places.read, the built place) | none |
+| c0558:AC4: none | .trackers/arcade/issues/active/c0558/c0558.md:103 (the "none" under Judged; not a criterion, the tool derives a claim from it) | .trackers/arcade/issues/active/c0558/check.sh:16 (the last check command; no line tests a "none", and this cell proves nothing) | none |
+| c0558:AC5: none | .trackers/arcade/issues/active/c0558/c0558.md:106 (the "none" under Observed; not a criterion, the tool derives a claim from it) | .trackers/arcade/issues/active/c0558/check.sh:16 (the last check command; no line tests a "none", and this cell proves nothing) | none |
+
+## Source files
+
+| file | claims |
+|---|---|

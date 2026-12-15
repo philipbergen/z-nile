@@ -1,0 +1,1 @@
+- F1: fixed 58230638d: posted the owner's Q1 answer word for word as a comment on PR #1301, citing the second approval.md row; consequences: none, no file in the diff changes and no rule is added, checked by the diff being unchanged.

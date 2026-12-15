@@ -31,7 +31,7 @@ local function count(places: { [any]: any }): number
 	return n
 end
 
-local function attributesOf(names: { string }): { string }
+local function attributesOf(names: { any }): { string }
 	local out: { string } = {}
 	for _, name in names do
 		table.insert(out, name .. "PlaceId")
@@ -73,7 +73,7 @@ return t.spec("f0199 place ids", function(it)
 	it("a published place's id comes back under its name, as a number or as digits", function()
 		local values: { [string]: any } = {}
 		local expected: { [string]: number } = {}
-		local goods = { 101, "202", 303, Travel.MAX_PLACE_ID, "505" }
+		local goods: { any } = { 101, "202", 303, Travel.MAX_PLACE_ID, "505" }
 		for i, name in Places.NAMES do
 			local raw = goods[((i - 1) % #goods) + 1]
 			values[name .. "PlaceId"] = raw
