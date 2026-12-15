@@ -1,0 +1,58 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-15 02:34	1 spec	0	0	test			18.109	29.280		18.109	tokens,ai
+2026-12-15 02:34	1 spec	0	0	test			3.051	2.010		3.051	tokens,ai
+2026-12-15 02:34	1 spec	0	0	test			3.468	2.830		3.468	tokens,ai
+2026-12-15 02:35	1 spec	0	0	test			16.686	12.720		16.686	tokens,ai
+2026-12-15 02:35	1 spec	0	0	test			3.060	2.090		3.060	tokens,ai
+2026-12-15 02:35	1 spec	0	0	test			3.465	2.880		3.465	tokens,ai
+2026-12-15 02:35	1 spec	0	0	test			3.049	2.610		3.049	tokens,ai
+2026-12-15 02:36	affected	0	0	test			29.913	120.770		29.913	tokens,ai
+2026-12-15 02:36	d0605: filter missing paths in watch-net extend and probe hooksPath in fixture	76	28	build							tokens,wall,cpu,ai
+2026-12-15 02:37	12 specs	0	0	test			64.791	135.640		64.791	tokens,ai
+2026-12-15 02:38	1 spec	0	0	test			15.727	11.720		15.727	tokens,ai
+2026-12-15 02:38	1 spec	0	0	test			16.466	12.470		16.466	tokens,ai
+2026-12-15 02:39	1 spec	0	0	test			16.565	12.560		16.565	tokens,ai
+2026-12-15 02:39	1 spec	0	0	test			16.109	11.650		16.109	tokens,ai
+2026-12-15 02:39	1 spec	0	0	test			3.292	2.150		3.292	tokens,ai
+2026-12-15 02:40	1 spec	0	0	test			2.893	2.100		2.893	tokens,ai
+2026-12-15 02:40	1 spec	0	0	test			3.079	2.160		3.079	tokens,ai
+2026-12-15 02:40	1 spec	0	0	test			3.065	2.190		3.065	tokens,ai
+2026-12-15 02:40	1 spec	0	0	test			3.089	2.160		3.089	tokens,ai
+2026-12-15 02:41	1 spec	0	0	test			3.096	2.130		3.096	tokens,ai
+2026-12-15 02:38	1 run	0	0	other			0.420	0.390			tokens,ai
+2026-12-15 02:42	1 spec	0	0	test			16.895	12.820		16.895	tokens,ai
+2026-12-15 02:42	1 spec	0	0	test			3.099	2.190		3.099	tokens,ai
+2026-12-15 02:42	1 spec	0	0	test			3.496	2.970		3.496	tokens,ai
+2026-12-15 02:42	1 spec	0	0	test			3.085	2.620		3.085	tokens,ai
+2026-12-15 02:42	static	0	0	test			9.065	102.590		9.065	tokens,ai
+2026-12-15 02:42	1 spec	0	0	test			1.857	1.340		1.857	tokens,ai
+2026-12-15 02:42	1 spec	0	0	test			1.848	1.510		1.848	tokens,ai
+2026-12-15 02:42	1 spec	0	0	test			1.846	1.360		1.846	tokens,ai
+2026-12-15 02:42	1 spec	0	0	test			3.505	2.980		3.505	tokens,ai
+2026-12-15 02:42	1 spec	0	0	test			12.363	2.240		12.363	tokens,ai
+2026-12-15 02:42	1 spec	0	0	test			3.092	2.640		3.092	tokens,ai
+2026-12-15 02:43	4 specs	0	0	test			17.269	15.060		17.269	tokens,ai
+2026-12-15 02:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-15 02:44	affected	0	0	test			31.567	107.060		31.567	tokens,ai
+2026-12-15 02:44	1 spec	0	0	test			17.048	12.900		17.048	tokens,ai
+2026-12-15 02:44	1 spec	0	0	test			3.066	2.200		3.066	tokens,ai
+2026-12-15 02:44	1 spec	0	0	test			0.620	0.470		0.620	tokens,ai
+2026-12-15 02:44	1 spec	0	0	test			0.418	0.430		0.418	tokens,ai
+2026-12-15 02:44	2 specs	0	0	test			2.258	1.870		2.258	tokens,ai
+2026-12-15 02:45	affected	0	0	test			17.790	118.150		17.790	tokens,ai
+2026-12-15 02:45	R0291: final verification log and addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-15 02:52	affected	0	0	test			32.390	125.340		32.390	tokens,ai
+2026-12-15 02:53	1 spec	0	0	test			17.133	13.100		17.133	tokens,ai
+2026-12-15 02:53	1 spec	0	0	test			3.102	2.220		3.102	tokens,ai
+2026-12-15 02:53	1 spec	0	0	test			0.623	0.480		0.623	tokens,ai
+2026-12-15 02:53	1 spec	0	0	test			0.409	0.440		0.409	tokens,ai
+2026-12-15 02:53	affected	0	0	test			16.683	99.050		16.683	tokens,ai
+2026-12-15 02:53	1 spec	0	0	test			0.621	0.490		0.621	tokens,ai
+2026-12-15 02:53	1 spec	0	0	test			0.607	0.500		0.607	tokens,ai
+2026-12-15 02:53	1 spec	0	0	test			0.627	0.510		0.627	tokens,ai
+2026-12-15 02:53	1 spec	0	0	test			0.421	0.440		0.421	tokens,ai
+2026-12-15 02:53	2 specs	0	0	test			2.046	1.910		2.046	tokens,ai
+2026-12-15 02:55	5 specs	0	0	test			64.161	74.600		64.161	tokens,ai
+2026-12-15 02:58	R0291: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-15 03:04	affected	0	0	test			35.913	137.320		35.913	tokens,ai
+2026-12-15 03:04	R0291: bind d0605	76	28	deliver	1247838	gemini-4-carbon-medium					wall,cpu,ai
