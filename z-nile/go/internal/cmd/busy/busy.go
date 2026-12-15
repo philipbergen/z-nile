@@ -321,6 +321,26 @@ func busyRefNames(ctx context.Context, dir string, env []string, current string,
 	return out, nil
 }
 
+// BusyRefs gives the branches, but main and current, that change one of within since they left origin/main, by the names people write.
+// With no within it is every project root and every project's promoted specs: what a compaction renumbers.
+func BusyRefs(ctx context.Context, dir string, env []string, current string, within []string) ([]string, error) {
+	if within == nil {
+		var err error
+		if within, err = guardedPaths(dir); err != nil {
+			return nil, err
+		}
+	}
+	names, err := busyRefNames(ctx, dir, env, current, within)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(names))
+	for _, name := range names {
+		out = append(out, shortRef(name))
+	}
+	return out, nil
+}
+
 func dirtyWorktrees(ctx context.Context, dir string, env []string, self string, paths []string) ([]string, error) {
 	listOut, stderr, code, err := cli.GitRun(ctx, dir, env, "worktree", "list", "--porcelain")
 	if err != nil || code != 0 {

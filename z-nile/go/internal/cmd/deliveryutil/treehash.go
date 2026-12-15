@@ -9,6 +9,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/projects"
+	"znile/internal/watchmap"
 )
 
 // TreeEntry represents one parsed record from git ls-tree -z --full-tree.
@@ -47,31 +48,6 @@ var (
 		"z-nile/watch-passed":    true,
 	}
 	lsTreeRecordRe = regexp.MustCompile(`^(\d+) ([A-Za-z]+) ([0-9a-fA-F]+)\t(.+)$`)
-
-	selectSharedFullRes = []*regexp.Regexp{
-		regexp.MustCompile(`^zn$`),
-		regexp.MustCompile(`^scripts/`),
-		regexp.MustCompile(`^\.luaurc$`),
-		regexp.MustCompile(`^rokit\.toml$`),
-		regexp.MustCompile(`^selene\.toml$`),
-		regexp.MustCompile(`^stylua\.toml$`),
-	}
-	selectHomeFullRes = []*regexp.Regexp{
-		regexp.MustCompile(`^tests/lib/`),
-		regexp.MustCompile(`^tests/run\.luau$`),
-		regexp.MustCompile(`^tests/meta/`),
-		regexp.MustCompile(`^scripts/`),
-		regexp.MustCompile(`^\.luaurc$`),
-		regexp.MustCompile(`^[^/]*\.project\.json$`),
-	}
-	selectOldRootsRes = []*regexp.Regexp{
-		regexp.MustCompile(`^tests/`),
-		regexp.MustCompile(`^tracker/`),
-		regexp.MustCompile(`^src/`),
-		regexp.MustCompile(`^src$`),
-		regexp.MustCompile(`^default\.project\.json$`),
-		regexp.MustCompile(`^lobby\.project\.json$`),
-	}
 )
 
 // ParseTree parses NUL- or newline-delimited git ls-tree output, failing closed on empty or malformed input.
@@ -308,142 +284,7 @@ func BlastRadius(ctx context.Context, env guardutil.Env, rev, raftProject string
 	return Digest(parsed, reg.Roots())
 }
 
-// StaticProjects computes the projects whose static stages changed paths affect (matching z-nile/lib/select.luau:staticProjects).
+// StaticProjects computes the projects whose static stages changed paths affect (watchmap.StaticProjects).
 func StaticProjects(reg projects.Registry, changed []string) (projectsList []string, all bool) {
-	type homeEntry struct {
-		name   string
-		prefix string
-	}
-	homes := make([]homeEntry, 0, len(reg.Projects))
-	rootOwners := make(map[string]string, len(reg.Projects))
-	rootHome := ""
-	if rp, ok := reg.RootProject(); ok {
-		rootHome = rp.Name
-	}
-	for _, p := range reg.Projects {
-		prefix := ""
-		if p.Home != "." {
-			prefix = p.Home + "/"
-		}
-		homes = append(homes, homeEntry{name: p.Name, prefix: prefix})
-		if p.Root != projects.Legacy {
-			rootOwners[p.Root] = p.Name
-		}
-	}
-	roots := reg.Roots()
-
-	homeOf := func(p string) *homeEntry {
-		var best *homeEntry
-		for i := range homes {
-			h := &homes[i]
-			if strings.HasPrefix(p, h.prefix) && (best == nil || len(h.prefix) > len(best.prefix)) {
-				best = h
-			}
-		}
-		return best
-	}
-	forces := func(p string) string {
-		for _, r := range roots {
-			if strings.HasPrefix(p, r+"/") {
-				return ""
-			}
-		}
-		for _, re := range selectSharedFullRes {
-			if re.MatchString(p) {
-				return "all"
-			}
-		}
-		if strings.HasPrefix(p, ".agents/") || strings.HasPrefix(p, ".claude/") {
-			return "z-nile"
-		}
-		if h := homeOf(p); h != nil && (h.prefix != "" || h.name == rootHome) {
-			rel := p[len(h.prefix):]
-			for _, re := range selectHomeFullRes {
-				if re.MatchString(rel) {
-					return h.name
-				}
-			}
-			if h.name == "z-nile" &&
-				!strings.HasPrefix(p, "z-nile/tests/") &&
-				!strings.HasPrefix(p, "z-nile/skills/") &&
-				!strings.HasSuffix(p, ".md") {
-				return h.name
-			}
-		}
-		if rootHome != "" {
-			if _, _, inRoot := projects.RootOf(p, roots); strings.HasPrefix(p, "tracker/") && !inRoot {
-				return "z-nile"
-			}
-		} else {
-			_, _, inRoot := projects.RootOf(p, roots)
-			for _, re := range selectOldRootsRes {
-				if re.MatchString(p) && !inRoot {
-					return "z-nile"
-				}
-			}
-		}
-		return ""
-	}
-	rootProject := func(p string) string {
-		r, _, okRoot := projects.RootOf(p, roots)
-		if !okRoot {
-			return ""
-		}
-		owner := rootOwners[r]
-		if owner == "" {
-			if r == projects.RootTracker && rootHome != "" {
-				owner = rootHome
-			} else if f, okF := projects.FolderOf(r); okF {
-				owner = f
-			}
-		}
-		for _, h := range homes {
-			if h.name == owner {
-				return h.name
-			}
-		}
-		return ""
-	}
-	isSharedInfra := func(p string) bool {
-		for _, re := range selectSharedFullRes {
-			if re.MatchString(p) {
-				return true
-			}
-		}
-		return strings.HasPrefix(p, ".claude/") ||
-			strings.HasPrefix(p, ".agents/") ||
-			p == ".trackers" ||
-			strings.HasPrefix(p, ".trackers/")
-	}
-	projectOf := func(p string) string {
-		if rp := rootProject(p); rp != "" {
-			return rp
-		}
-		if isSharedInfra(p) {
-			return ""
-		}
-		if h := homeOf(p); h != nil && (h.prefix != "" || h.name == rootHome) {
-			return h.name
-		}
-		return ""
-	}
-
-	seen := make(map[string]bool)
-	order := make([]string, 0)
-	add := func(name string) {
-		if name != "" && !seen[name] {
-			seen[name] = true
-			order = append(order, name)
-		}
-	}
-	for _, p := range changed {
-		f := forces(p)
-		if f == "all" {
-			return nil, true
-		}
-		add(projectOf(p))
-		add(f)
-	}
-	sort.Strings(order)
-	return order, false
+	return watchmap.StaticProjects(watchmap.BuildRules(reg), changed)
 }

@@ -1,0 +1,29 @@
+$ zn approve --queue
+exit 0
+--- stdout
+approval run <RUN>: 2 waiting for the owner, 1 still being worked
+  1. c0011 Second chore: no approval (0 guesses)
+  2. d0012 Third defect: no approval (0 guesses)
+brief: <FX>/main/.cache/approve/<RUN>/brief.md
+In a session, run /z-approve <RUN>; it writes rulings, then the person runs ./zn approve --apply <RUN> in a terminal.
+--- stderr
+$ zn approve --queue --json
+exit 1
+--- stdout
+--- stderr
+usage: approve [<R-id>] [--walk <issue-id>] [--queue] (unknown option --json)
+$ zn approve --next
+exit 1
+--- stdout
+--- stderr
+usage: approve [<R-id>] [--walk <issue-id>] [--queue] (unknown option --next)
+$ zn approve --ruling c0011 ok
+exit 1
+--- stdout
+--- stderr
+usage: approve --ruling <run> <issue-id> approve | change --stage idea|design|code [--guess G<n>|none] --note <owner's words> [--lesson <rule> --ask <question?>] [--into <skill>/<slug>]
+$ zn approve --apply S1
+exit 1
+--- stdout
+--- stderr
+S1: approve is refused without a terminal on stdin. Run ./zn approve --apply S1 yourself, in a terminal.

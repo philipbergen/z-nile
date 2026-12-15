@@ -170,7 +170,7 @@ mode=ok; [ -f "$FAKE_DIR/mode" ] && mode=$(cat "$FAKE_DIR/mode")
 name=$(basename "$0")
 { echo "cli=$name mode=$mode cwd=$(pwd -P)"; echo "dir=${ZN_DISPATCH_DIR:-} zncli=${ZN_CLI:-} dispatch=${ZN_DISPATCH:-} headless=${ZN_HEADLESS:-}"
 echo "token=${GH_TOKEN:-}/${GITHUB_TOKEN:-} ghdir=${GH_CONFIG_DIR:-} ssh=${SSH_AUTH_SOCK-unset} actor=${ZN_ACTOR:-}"
-echo "session=${CLAUDE_CODE_SESSION_ID:-} path0=${PATH%%:*}"; for a in "$@"; do printf 'arg=%s\n' "$a"; done; } >> "$FAKE_DIR/log"
+echo "session=${CLAUDE_CODE_SESSION_ID:-} path0=$(p=$PATH; case "${p%%:*}" in (*/decoy) p=${p#*:} ;; esac; echo "${p%%:*}")"; for a in "$@"; do printf 'arg=%s\n' "$a"; done; } >> "$FAKE_DIR/log"
 ok() { echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"cache_creation_input_tokens":20,"cache_read_input_tokens":5000,"output_tokens":3},"content":[{"type":"text","text":"ok"}]}}'
 echo '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"m":{"inputTokens":100,"cacheCreationInputTokens":20,"cacheReadInputTokens":5000,"outputTokens":3}}}'; }
 case "$mode" in

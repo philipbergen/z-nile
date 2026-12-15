@@ -1,5 +1,6 @@
 // Package gittest gives Go tests a git environment that the developer's own git configuration cannot reach: a fixture
-// HOME and XDG_CONFIG_HOME, no global or system config, the real git (the dispatcher's z-nile/bin wrapper is dropped
+// HOME and XDG_CONFIG_HOME, no system config and a global one that only turns background maintenance off, the real git
+// (the dispatcher's z-nile/bin wrapper is dropped
 // from PATH, as the Wave B tests do: it refuses a fixture's push to its own main), and an @example.invalid identity
 // (zz-test: fixtures commit as <name>@example.invalid). `go test ./...` runs outside the spec runner's jail, so a signing key, a hooks path or an
 // insteadOf in the person's ~/.gitconfig would otherwise change or break the tests.
@@ -7,6 +8,7 @@ package gittest
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -21,11 +23,13 @@ const (
 
 var homes sync.Map // testing.TB -> fixture home, one per test
 
-// isolated names the variables Env always sets itself, dropping any inherited value.
+// isolated names the variables Env always sets itself, dropping any inherited value, and those of a dispatched step, which no fixture may have:
+// with the run's broker a fixture's publish asks the real dispatcher to push to the real main.
 var isolated = []string{
+	"ZN_PUBLISH_BROKER", "ZN_PUBLISH_TOKEN", "ZN_DISPATCH", "ZN_DISPATCH_DIR", "ZN_AGENT_GH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
 	"HOME", "PATH", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
 	"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL",
-	"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+	"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
 }
 
 // Env returns the process environment with git isolated under a per-test fixture home, followed by extra; a name extra
@@ -58,7 +62,7 @@ func Env(t testing.TB, extra ...string) []string {
 		"PATH="+CleanPath(),
 		"HOME="+home,
 		"XDG_CONFIG_HOME="+filepath.Join(home, ".config"),
-		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_GLOBAL="+filepath.Join(home, "gitconfig"),
 		"GIT_CONFIG_SYSTEM=/dev/null",
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME="+Name,
@@ -69,6 +73,20 @@ func Env(t testing.TB, extra ...string) []string {
 	return append(out, extra...)
 }
 
+// Run runs the real git in dir and returns what it printed on stdout, trimmed; a failure ends the test. Its stderr is kept
+// apart: in the spec runner's jail Apple's git shim warns there about a cache it cannot write.
+func Run(t testing.TB, dir string, env []string, args ...string) string {
+	t.Helper()
+	var stderr strings.Builder
+	cmd := exec.Command(RealGit(t), args...)
+	cmd.Dir, cmd.Env, cmd.Stderr = dir, env, &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s%s", args, err, out, stderr.String())
+	}
+	return strings.TrimSpace(string(out))
+}
+
 // Home returns the test's fixture HOME, made once per test under t.TempDir().
 func Home(t testing.TB) string {
 	t.Helper()
@@ -77,6 +95,11 @@ func Home(t testing.TB) string {
 	}
 	h := filepath.Join(t.TempDir(), "home")
 	if err := os.MkdirAll(filepath.Join(h, ".config"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// After a commit or a fetch git starts its maintenance in the background, which may still write into a repository while
+	// the test's folder is removed.
+	if err := os.WriteFile(filepath.Join(h, "gitconfig"), []byte("[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	homes.Store(t, h)
@@ -122,4 +145,56 @@ func RealGit(t testing.TB) string {
 	}
 	t.Fatal("gittest: no git on PATH outside z-nile/bin")
 	return ""
+}
+
+// Checkouts is a throwaway repository as a tracker command meets it: a bare origin, the main checkout, and a worktree on the branch work.
+type Checkouts struct {
+	T                  testing.TB
+	Env                []string
+	Origin, Main, Work string
+}
+
+// NewCheckouts commits files in the main checkout, pushes them to origin's main and cuts the worktree from it.
+func NewCheckouts(t testing.TB, files map[string]string) *Checkouts {
+	t.Helper()
+	top, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Checkouts{T: t, Env: Env(t), Origin: filepath.Join(top, "origin.git"), Main: filepath.Join(top, "main"), Work: filepath.Join(top, "work")}
+	c.Git(top, "init", "-q", "--bare", "-b", "main", c.Origin)
+	c.Git(top, "init", "-q", "-b", "main", c.Main)
+	c.Git(c.Main, "remote", "add", "origin", c.Origin)
+	c.Commit(c.Main, "seed", files)
+	c.Git(c.Main, "push", "-q", "-u", "origin", "main")
+	c.Git(c.Main, "worktree", "add", "-q", "-b", "work", c.Work)
+	return c
+}
+
+// Git runs git in dir.
+func (c *Checkouts) Git(dir string, args ...string) string {
+	c.T.Helper()
+	return Run(c.T, dir, c.Env, args...)
+}
+
+// Write writes files under dir.
+func (c *Checkouts) Write(dir string, files map[string]string) {
+	c.T.Helper()
+	for rel, text := range files {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			c.T.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			c.T.Fatal(err)
+		}
+	}
+}
+
+// Commit writes files under dir and commits everything there.
+func (c *Checkouts) Commit(dir, subject string, files map[string]string) {
+	c.T.Helper()
+	c.Write(dir, files)
+	c.Git(dir, "add", "-A")
+	c.Git(dir, "commit", "-q", "--allow-empty", "-m", subject)
 }

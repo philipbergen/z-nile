@@ -1,0 +1,120 @@
+package dispatch
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// PromptInput is what a model step's prompt names.
+type PromptInput struct {
+	Step        string
+	ID          string // the item, "" for z-ticket
+	Mode        string // zz-review's mode
+	SkillPath   string
+	Worktree    string
+	StateDir    string // where questions.md and review.md go
+	PromptPath  string // z-run: the raft's readied prompt.md
+	Description string // z-ticket: the user's words
+	Project     string // z-ticket: the project to capture into
+	Round       int    // zz-review in design or final mode: the round it files
+	Light       bool   // ignored: the final brief is in every final review's prompt
+	Lapsed      string // a final review: why the raft, readied as light, is not light at its tip
+}
+
+// the checks of zz-review's Code mode, which every final review applies
+var codeChecks = []string{
+	"Correctness",
+	"Sequestration",
+	"Weak tests",
+	"Design adherence",
+	"Architecture rules",
+	"Performance",
+	"Judged criteria",
+	"Repository safety",
+	"Everything in the first round",
+	"Lessons",
+	"ruling line",
+	"Bounded commands",
+	"Overrides",
+	"Mutants",
+}
+
+// CodeChecks returns the names of the checks every final review applies.
+func CodeChecks() []string { return slices.Clone(codeChecks) }
+
+// FinalBrief is what a raft's one adversarial review covers; the worker's action says the same.
+func FinalBrief(id string) string {
+	return fmt.Sprintf(" This final review is the raft's one adversarial review: no per-layer code review is run. It covers the code as well as the fit to the idea. Read the diff (git diff origin/main...HEAD) and the tests, not only trace.md, apply every check of zz-review's Code checks to it (%s) and record them in final-review-NNN.md. For each ticket with no passing design-review-NNN.md (an easy ticket's short note, or a normal ticket whose designer skipped the review), judge its design with zz-review design mode's checks; and if the ticket needs more than it has, say so with a line in the review: an easy ticket that is not easy, Level: normal or Level: risky; a ticket that needs a design review, Level: risky (in a raft of several tickets name the ticket: Level: <ticket> <level>). A line below the ticket's own level raises nothing, and one at it raises only a ticket that has just a short note. Run it on a model other than the one that built it (./zn model final-review --for %s names it). Rounds follow the code maximum of the raft's highest level.",
+		strings.Join(codeChecks, ", "), id)
+}
+
+// LapsedNote tells the final review of a raft readied as light what the light rule measured at its tip.
+func LapsedNote(why string) string {
+	return fmt.Sprintf(" This raft was readied as light (./zn ready <issue> on an easy ticket) and is not light at its tip: %s. Judge whether its ticket is still easy, and raise it with a Level line if it is not.", why)
+}
+
+// LaterRule is what a review round after the first reads and may raise.
+func LaterRule(prevReview, prevRefute string) string {
+	return fmt.Sprintf("Round 1 reviewed everything: this round only checks the answers. Read %s and %s; check that each fix is real and broke nothing in the lines it touched, accept or re-raise each refutation, and raise a new finding only for a defect in those changes or one round 1 could not have seen.", prevReview, prevRefute)
+}
+
+// task is the prompt's sentence for the step itself. It names the skill's file, which every CLI reads itself, and pastes nothing of it.
+func task(in PromptInput) string {
+	check := fmt.Sprintf("Before you end, run `./zn lessons --check-review %s/review.md` and fix every problem it names.", in.StateDir)
+	switch {
+	case in.Step == "z-ticket":
+		into := ""
+		if in.Project != "" {
+			into = fmt.Sprintf(" in the %s project", in.Project)
+		}
+		return fmt.Sprintf("Read `%s` and follow it to capture this as one issue%s: \"%s\".", in.SkillPath, into, in.Description)
+	case in.Step == "z-run":
+		path := in.PromptPath
+		if path == "" {
+			path = fmt.Sprintf("./zn prompt %s --path", in.ID)
+		}
+		return fmt.Sprintf("Read `%s` and follow it for %s: its input is the raft's prompt, `%s`; read the whole file first.", in.SkillPath, in.ID, path)
+	case in.Step == review && in.Mode == "final":
+		lapsed := ""
+		if in.Lapsed != "" {
+			lapsed = LapsedNote(in.Lapsed)
+		}
+		return fmt.Sprintf("Read `%[1]s` and act as the clean adversarial reviewer of %[2]s in final mode. The skeleton is already committed as `trace.md`. Fill it, then verify with `./zn trace %[2]s --check`: a stale line names a commit that came after the table. Write your review to `%[3]s/review.md` and nothing else: the dispatcher numbers it and moves it into place as `final-review-NNN.md`.%[4]s%[5]s %[6]s",
+			in.SkillPath, in.ID, in.StateDir, FinalBrief(in.ID), lapsed, check)
+	case in.Step == review:
+		mode := in.Mode
+		if mode == "" {
+			mode = "design"
+		}
+		return fmt.Sprintf("Read `%s` and act as the clean adversarial reviewer of %s in %s mode. Write your review to `%s/review.md` and nothing else: the dispatcher numbers it and moves it into place as that mode's file (`design-review-NNN.md`). %s",
+			in.SkillPath, in.ID, mode, in.StateDir, check)
+	}
+	return fmt.Sprintf("Read `%s` and follow it for %s.", in.SkillPath, in.ID)
+}
+
+// Prompt returns the prompt of a model step.
+func Prompt(in PromptInput) string {
+	what := task(in)
+	if in.Step == review && in.Round > 1 && in.Mode != "raft" {
+		kind := "design"
+		if in.Mode == "final" {
+			kind = "final"
+		}
+		previous := func(file string) string { return fmt.Sprintf("%s-%s-%03d.md", kind, file, in.Round-1) }
+		what += fmt.Sprintf(" This is round %d, not round 1. %s", in.Round, LaterRule(previous("review"), previous("refute")))
+	}
+	item := ""
+	if in.ID != "" {
+		item = " for " + in.ID
+	}
+	return strings.Join([]string{
+		fmt.Sprintf("You are running the z-nile step %s%s, headless and unattended, under ./zn dispatch.", in.Step, item),
+		what,
+		"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
+		fmt.Sprintf("Work only in `%s`: it is your working directory. Never edit the main checkout.", in.Worktree),
+		fmt.Sprintf("Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `%s/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.", in.StateDir),
+		"Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.",
+		"Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.",
+	}, "\n") + "\n"
+}

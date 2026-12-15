@@ -510,6 +510,47 @@ func TestLocateInRepoFailClosedRefusals(t *testing.T) {
 			t.Fatalf("Locate(in-repo settings) = (%v, %v), want (nil, nil)", tr, err)
 		}
 	})
+	// c0594, the owner's answer to Q1: a registry and a counter are enough when no settings.toml says anything.
+	inRepoWithoutEngine := func(t *testing.T) *fixture {
+		f := newFixture(t)
+		os.MkdirAll(filepath.Join(f.host, ".trackers", "__root__", "issues"), 0o755)
+		os.MkdirAll(filepath.Join(f.host, "z-nile"), 0o755)
+		os.WriteFile(filepath.Join(f.host, "z-nile", "projects.toml"), []byte("retired = []\n\n[[project]]\nname = \"demo\"\nroot = \".trackers/__root__\"\n"), 0o644)
+		os.WriteFile(filepath.Join(f.host, ".trackers", "next"), []byte("issue 1 start\nraft 1 start\n"), 0o644)
+		return f
+	}
+	t.Run("registry and next without settings.toml or engine returns nil", func(t *testing.T) {
+		f := inRepoWithoutEngine(t)
+		tr, err := Locate(f.host)
+		if err != nil || tr != nil {
+			t.Fatalf("Locate(in-repo, no settings) = (%v, %v), want (nil, nil)", tr, err)
+		}
+	})
+	for name, change := range map[string]func(*fixture) error{
+		"no registry": func(f *fixture) error { return os.Remove(filepath.Join(f.host, "z-nile", "projects.toml")) },
+		"no next":     func(f *fixture) error { return os.Remove(filepath.Join(f.host, ".trackers", "next")) },
+		"a settings.toml of another mode": func(f *fixture) error {
+			return os.WriteFile(filepath.Join(f.host, "z-nile", "settings.toml"), []byte("[tracker]\nmode = \"repo\"\n"), 0o644)
+		},
+		"a settings.toml that does not parse": func(f *fixture) error {
+			return os.WriteFile(filepath.Join(f.host, "z-nile", "settings.toml"), []byte("mode in-repo\n"), 0o644)
+		},
+		"a settings.toml that is a folder": func(f *fixture) error {
+			return os.Mkdir(filepath.Join(f.host, "z-nile", "settings.toml"), 0o755)
+		},
+		"a dangling settings.toml link": func(f *fixture) error {
+			return os.Symlink(filepath.Join(f.base, "nothing"), filepath.Join(f.host, "z-nile", "settings.toml"))
+		},
+	} {
+		t.Run("without an engine, "+name+" is refused", func(t *testing.T) {
+			f := inRepoWithoutEngine(t)
+			if err := change(f); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Locate(f.host)
+			refusal(t, err, ReasonNotClone, ".trackers")
+		})
+	}
 	t.Run("symlinked settings.toml without engine is refused", func(t *testing.T) {
 		f := newFixture(t)
 		os.MkdirAll(filepath.Join(f.host, ".trackers"), 0o755)

@@ -1,0 +1,96 @@
+$ zn dispatch zz-review c0010 --mode design --cli claude  (in .worktree/prep-first-chore)
+exit 0
+--- stdout
+dispatch: the writer's model could not be read (c0010 has no prep spend row with a model): same-model is not reported
+dispatch: zz-review c0010 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
+dispatch: zz-review on claude: ok (done), 123 tokens
+dispatch: the review is .trackers/z-nile/issues/c0010/design-review-001.md
+spend: c0010 design-review 123 tokens claude-heavy-high
+--- stderr
+--- git status --short
+?? .trackers/z-nile/issues/c0010/design-review-001.md
+--- file .worktree/prep-first-chore/.trackers/z-nile/issues/c0010/design-review-001.md
+# Review
+
+| # | Severity | Finding |
+|---|---|---|
+| F1 | med | The plan is thin |
+
+Verdict: changes required
+--- file ../fakes/log
+cli=claude mode=script cwd=<FX>/main/.worktree/prep-first-chore
+dir=<FX>/main/.cache/dispatch/c0010 zncli=claude dispatch=1 headless=1
+token=fake-agent-token/fake-agent-token ghdir=<FX>/main/.cache/dispatch/c0010/gh ssh= actor=agent:claude-heavy effort high
+session= path0=<FX>/main/.worktree/prep-first-chore/z-nile/bin
+arg=-p
+arg=You are running the z-nile step zz-review for c0010, headless and unattended, under ./zn dispatch.
+Read `z-nile/skills/zz-review/SKILL.md` and act as the clean adversarial reviewer of c0010 in design mode. Write your review to `<FX>/main/.cache/dispatch/c0010/review.md` and nothing else: the dispatcher numbers it and moves it into place as that mode's file (`design-review-NNN.md`). Before you end, run `./zn lessons --check-review <FX>/main/.cache/dispatch/c0010/review.md` and fix every problem it names.
+Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+Work only in `<FX>/main/.worktree/prep-first-chore`: it is your working directory. Never edit the main checkout.
+Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+
+arg=--output-format
+arg=stream-json
+arg=--verbose
+arg=--model
+arg=claude-heavy
+arg=--permission-mode
+arg=bypassPermissions
+arg=--permission-prompts
+arg=none
+arg=--session-id
+arg=<UUID>
+arg=--settings
+arg={"sandbox":{"enabled":false}}
+arg=--effort
+arg=high
+script=0
+--- file .cache/dispatch/c0010/state.json
+{
+  "cli": "claude",
+  "detail": "done",
+  "dir": "<FX>/main/.cache/dispatch/c0010",
+  "history": [
+    {
+      "cli": "claude",
+      "detail": "done",
+      "model": "claude-heavy-high",
+      "outcome": "ok",
+      "runtime": "claude-cli",
+      "step": "zz-review",
+      "tokens": 123
+    }
+  ],
+  "id": "c0010",
+  "merged": {},
+  "mode": "step",
+  "model": "claude-heavy-high",
+  "outcome": "ok",
+  "pending": {},
+  "pushed": {},
+  "reviewMode": "design",
+  "runtime": "claude-cli",
+  "startedAt": "<TIME>",
+  "step": "zz-review",
+  "tokens": 123,
+  "worktree": "<FX>/main/.worktree/prep-first-chore"
+}
+--- file .cache/dispatch/c0010/questions.md: absent
+--- origin main
+port: seed
+.trackers/demo/issues/.gitkeep
+.trackers/demo/rafts/.gitkeep
+.trackers/next
+.trackers/z-nile/issues/c0010/c0010.md
+.trackers/z-nile/issues/c0010/check.sh
+.trackers/z-nile/issues/c0011/acceptance/ok.spec.luau
+.trackers/z-nile/issues/c0011/c0011.md
+.trackers/z-nile/issues/c0011/check.sh
+.trackers/z-nile/issues/d0012/check.sh
+.trackers/z-nile/issues/d0012/d0012.md
+.trackers/z-nile/issues/done/f0005/check.sh
+.trackers/z-nile/issues/done/f0005/f0005.md
+.trackers/z-nile/issues/done/f0005/spend.md
+.trackers/z-nile/tributaries.toml

@@ -1,0 +1,31 @@
+$ zn go-status
+exit 0
+--- stdout
+Commands (1 Go, 2 Luau):
+list  Luau
+run  Luau  (perl: bounded.pl)
+version  Go
+
+Engine Luau lines:
+z-nile/engine  10 lines (3 files)
+z-nile/lib  0 lines (0 files)
+scripts  0 lines (0 files)
+total  10 lines (3 files)
+
+Specs reaching engine Luau:
+z-nile/tests/tooling  total=1  reaching=1  naming=1  through-helper=0  clean=0
+z-nile/tests/acceptance  total=1  reaching=0  naming=0  through-helper=0  clean=1
+z-nile/tests/meta  total=0  reaching=0  naming=0  through-helper=0  clean=0
+demo/tests  total=1  reaching=0  naming=0  through-helper=0  clean=1
+.trackers/z-nile  total=1  reaching=0  naming=0  through-helper=0  clean=1
+.trackers/demo  total=0  reaching=0  naming=0  through-helper=0  clean=0
+total  total=4  reaching=1  naming=1  through-helper=0  clean=3
+
+Helpers naming engine Luau (0):
+(none)
+--- stderr
+$ zn go-status extra
+exit 1
+--- stdout
+--- stderr
+usage: ./zn go-status

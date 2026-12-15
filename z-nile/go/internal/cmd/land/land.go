@@ -1,0 +1,530 @@
+package land
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/deliveryutil"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/model"
+	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/projects"
+	"znile/internal/publish"
+	"znile/internal/store"
+)
+
+const (
+	branchPrefix   = "capture-"
+	staticGate     = "z-nile/check.sh --static"
+	defaultSubject = "tracker: capture"
+	gateNotStarted = 75 // another gate held the machine: neither a pass nor a failure
+	pushTries      = 3
+)
+
+var (
+	landedDocRe  = regexp.MustCompile(`/issues/([fdc]\d{4})/[fdc]\d{4}\.md$`)
+	approvedInRe = regexp.MustCompile(`/(?:issues/(?:active/|done/)?|tests/acceptance/)([fdc]\d{4})/`)
+)
+
+// PlannedSpend is the spend written into the tree that is about to land.
+type PlannedSpend struct {
+	Paths       []string     // the files written, which the landed commit holds
+	Restore     func() error // puts them back as they were
+	WriteBuffer func() error // takes the landed rows out of the checkout's buffer
+}
+
+// SpendPlanner records what the capture cost in the commit that lands it.
+type SpendPlanner interface {
+	PrepareCapture(ctx context.Context, env guardutil.Env, root string, homes map[string]string, landIDs []string) (*PlannedSpend, error)
+	MarkCapture(ctx context.Context, env guardutil.Env, landIDs []string)
+}
+
+// Options are what a caller replaces of the world around the command; nil is the real one.
+type Options struct {
+	Spend      SpendPlanner
+	BrokerPush func(ctx context.Context, dir, token, sha string) (pushed bool, words string)
+	WatchKick  func(ctx context.Context, env guardutil.Env) error
+	GateRunner func(ctx context.Context, env guardutil.Env, gate string) (ok bool, exitCode int)
+}
+
+type spendPlanner struct{}
+
+// PrepareCapture writes the gate's rows of the checkout's buffer and each ticket's capture row into their spend files.
+func (spendPlanner) PrepareCapture(ctx context.Context, env guardutil.Env, root string, homes map[string]string, landIDs []string) (*PlannedSpend, error) {
+	extra := make(map[string][]spendutil.Row)
+	for _, id := range landIDs {
+		row, err := model.CaptureRow(ctx, env, id)
+		if err != nil {
+			return nil, err
+		}
+		if row != nil {
+			extra[id] = []spendutil.Row{*row}
+		}
+	}
+	planned, err := spendutil.PlanFold(ctx, root, env.Environ, homes, extra, false)
+	if err != nil {
+		return nil, err
+	}
+	paths, err := spendutil.WritePlannedFiles(planned)
+	if err != nil {
+		spendutil.RestorePlanned(planned)
+		return nil, err
+	}
+	return &PlannedSpend{
+		Paths:       paths,
+		Restore:     func() error { spendutil.RestorePlanned(planned); return nil },
+		WriteBuffer: func() error { return spendutil.WritePlannedBuffer(root, planned) },
+	}, nil
+}
+
+// MarkCapture starts a new span for each landed ticket.
+func (spendPlanner) MarkCapture(ctx context.Context, env guardutil.Env, landIDs []string) {
+	for _, id := range landIDs {
+		model.AutospendMark(ctx, env, id)
+	}
+}
+
+// Run executes `zn land [-m <message>]` in env and returns the exit code.
+func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	return RunWithOptions(ctx, env, args, Options{})
+}
+
+// errNotStarted is a gate that did not run: what the caller may run again, with nothing to blame.
+var errNotStarted = errors.New("the gate did not start: another gate held the machine; run it again (./zn gate-queue shows who runs)")
+
+// RunWithOptions is Run with parts of its world replaced.
+func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, opts Options) int {
+	env = env.Normalized()
+	if env.Environ == nil {
+		env.Environ = os.Environ()
+	}
+	if opts.Spend == nil {
+		opts.Spend = spendPlanner{}
+	}
+	if opts.GateRunner == nil {
+		opts.GateRunner = func(ctx context.Context, env guardutil.Env, gate string) (bool, int) {
+			return deliveryutil.StreamCommand(ctx, env.RepoRoot, env.Environ, env.Stdout, env.Stderr, "bash", "-c", gate)
+		}
+	}
+	if opts.WatchKick == nil {
+		opts.WatchKick = func(ctx context.Context, env guardutil.Env) error {
+			Kick(ctx, env, KickOptions{}) // it says itself why no net started: the landing stands
+			return nil
+		}
+	}
+	_, flags := cli.ParseFlags(args, nil)
+	l := &lander{ctx: ctx, env: env, opts: opts}
+	if len(flags["-m"]) > 0 {
+		l.message = flags["-m"][0]
+	}
+	err := l.run()
+	if errors.Is(err, errNotStarted) {
+		fmt.Fprintln(env.Stderr, err)
+		return gateNotStarted
+	}
+	if err != nil {
+		return stateutil.WriteErr(env.Stderr, "land", err)
+	}
+	return 0
+}
+
+// lander is one landing.
+type lander struct {
+	ctx     context.Context
+	env     guardutil.Env
+	opts    Options
+	message string // what -m gave, "" for the branch's own commits
+	root    string
+	homes   map[string]string // the folder of each ticket that lands
+	ids     []string          // those tickets, in order
+	planned *PlannedSpend
+}
+
+func (l *lander) git(args ...string) (string, error) { return stateutil.MustGit(l.ctx, l.env, args...) }
+
+func (l *lander) warn(format string, args ...any) { fmt.Fprintf(l.env.Stderr, format+"\n", args...) }
+
+func (l *lander) run() error {
+	branch, _, _ := stateutil.TryGit(l.ctx, l.env, "branch", "--show-current")
+	if !strings.HasPrefix(branch, branchPrefix) {
+		return stateutil.CLIFail("land is for capture worktrees (capture-<slug>)")
+	}
+	status, err := l.git("status", "--porcelain")
+	if err != nil {
+		return err
+	}
+	if status != "" {
+		return stateutil.CLIFail("the tree is not clean: commit everything first")
+	}
+	if !stateutil.Publishing(l.ctx, l.env.RepoRoot, l.env.Environ, l.env.Stderr) {
+		return stateutil.CLIFail("land needs publishing: an origin, and PICKMAN_PUBLISH not 0")
+	}
+	if l.root, err = l.git("rev-parse", "--show-toplevel"); err != nil {
+		return err
+	}
+	if _, err := l.git("fetch", "--quiet", "origin", "main"); err != nil {
+		return err
+	}
+	// the merge, the scope and the first push all name this commit, so that a push during the gate cannot become the parent of a tree it
+	// is not in
+	base, err := l.mainCommit()
+	if err != nil {
+		return err
+	}
+	if err := l.take(base); err != nil {
+		return err
+	}
+	overridden, err := l.gate()
+	if err != nil {
+		return err
+	}
+	if err := l.findHomes(base); err != nil {
+		return err
+	}
+	if l.message == "" {
+		if l.message, err = l.branchMessage(base); err != nil {
+			return err
+		}
+	}
+	sha, err := l.push(base)
+	if err != nil {
+		return err
+	}
+	return l.landed(sha, branch, overridden)
+}
+
+func (l *lander) mainCommit() (string, error) {
+	return l.git("rev-parse", "--verify", "origin/main^{commit}")
+}
+
+// take merges base, the commit of main this land builds on, and checks that the branch may land on it.
+func (l *lander) take(base string) error {
+	if ok, why, aborted := stateutil.MergeRef(l.ctx, l.env.RepoRoot, l.env.Environ, base); !ok {
+		how := "nothing was aborted"
+		if aborted {
+			how = "merge aborted"
+		}
+		return stateutil.CLIFailf("merging origin/main failed (%s): %s\nthen run land again", how, why)
+	}
+	if err := stateutil.RefuseStale(l.ctx, l.env.RepoRoot, l.env.Environ, true); err != nil {
+		return err
+	}
+	reg, err := projects.AtEnv(l.ctx, l.env.RepoRoot, l.env.Environ, base)
+	if err != nil {
+		return stateutil.CLIFailf("cannot read the project roots at %s: %s", base, err)
+	}
+	reworks := &reworkReader{lander: l, reg: reg, known: make(map[string]*stateutil.ReworkState)}
+	if err := l.approvedDrift(base, reworks); err != nil {
+		return err
+	}
+	diff, err := l.git("diff", "--name-status", "--no-renames", base, "HEAD")
+	if err != nil {
+		return err
+	}
+	refused := CaptureScope(diff, base, ScopeReader{
+		RegistryAt: func(string) (projects.Registry, error) { return reg, nil },
+		ModeAtHead: func(path string) (string, bool) {
+			listed, _, ok := stateutil.TryGit(l.ctx, l.env, "ls-tree", "HEAD", "--", path)
+			mode, _, _ := strings.Cut(listed, " ")
+			return mode, ok
+		},
+		Show: func(rev, path string) (string, bool) {
+			text, _, code, err := cli.GitRun(l.ctx, l.env.RepoRoot, l.env.Environ, "show", rev+":"+path)
+			return text, err == nil && code == 0
+		},
+		ListAtBase: func(base, path string) (string, int, bool) {
+			listed, _, code, err := cli.GitRun(l.ctx, l.env.RepoRoot, l.env.Environ, "ls-tree", base, "--", path)
+			return listed, code, err == nil && code == 0
+		},
+		HasOpenIdeaRework: reworks.idea,
+	})
+	if reworks.err == nil && refused == "" {
+		subject := l.message
+		if subject == "" {
+			if subject, err = l.branchSubject(base); err != nil {
+				return err
+			}
+		}
+		subject, _, _ = strings.Cut(subject, "\n")
+		refused = IdeaReworkSubjectRefusal(diff, base, subject, reg.Roots(), reworks.idea)
+	}
+	if reworks.err != nil {
+		return reworks.err
+	}
+	if refused != "" {
+		return stateutil.CLIFail(refused)
+	}
+	return nil
+}
+
+// reworkReader remembers the rework state of each backlog issue at the base. err is the first state it could not read, which refuses the
+// land whatever was decided without it.
+type reworkReader struct {
+	*lander
+	reg   projects.Registry
+	known map[string]*stateutil.ReworkState
+	err   error
+}
+
+func (r *reworkReader) at(id, root, base string) *stateutil.ReworkState {
+	key := root + ":" + id
+	if st, ok := r.known[key]; ok {
+		return st
+	}
+	st, err := deliveryutil.BacklogReworkAt(r.ctx, r.env, r.reg, id, base, root)
+	if err != nil && r.err == nil {
+		r.err = err
+	}
+	r.known[key] = st
+	return st
+}
+
+// idea reports whether an idea rework of the issue is open.
+func (r *reworkReader) idea(id, root, base string) bool {
+	st := r.at(id, root, base)
+	return st != nil && st.Open && st.NeedsIdea
+}
+
+// approvedDrift refuses a land that changes what was approved of an issue. One that was never approved is let be, and so is one whose
+// rework is open, which is there to change the design.
+func (l *lander) approvedDrift(base string, reworks *reworkReader) error {
+	names, err := l.git("diff", "--name-only", base, "HEAD")
+	if err != nil {
+		return err
+	}
+	var ids []string
+	for _, p := range strings.Split(names, "\n") {
+		if m := approvedInRe.FindStringSubmatch(p); m != nil && !slices.Contains(ids, m[1]) {
+			ids = append(ids, m[1])
+		}
+	}
+	slices.Sort(ids)
+	tracker, err := store.OpenTracker(l.env.RepoRoot)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		item, err := tracker.Find(id)
+		if err != nil {
+			if strings.Contains(err.Error(), "has no ") {
+				continue // its document was deleted, which CaptureScope refuses by its path
+			}
+			return stateutil.CLIFail(err.Error())
+		}
+		if item == nil {
+			continue
+		}
+		if st := reworks.at(id, item.Root, base); st != nil && st.Open {
+			continue
+		}
+		if problem := deliveryutil.ApprovalRefusal(l.env.RepoRoot, tracker.Registry, *item, false); problem != "" {
+			return stateutil.CLIFail(problem)
+		}
+	}
+	return nil
+}
+
+// gate runs the static stages, or what PICKMAN_LAND_GATE names in their place.
+func (l *lander) gate() (overridden bool, err error) {
+	gate, note := staticGate, ""
+	if own := cli.EnvLookup(l.env.Environ, "PICKMAN_LAND_GATE"); strings.TrimSpace(own) != "" {
+		gate, note, overridden = own, " (gate overridden: PICKMAN_LAND_GATE)", true
+	}
+	if _, err := fmt.Fprintf(l.env.Stdout, "gate: %s%s\n", gate, note); err != nil {
+		return overridden, err
+	}
+	ok, code := l.opts.GateRunner(l.ctx, l.env, gate)
+	switch {
+	case ok:
+		return overridden, nil
+	case code == gateNotStarted:
+		return overridden, errNotStarted
+	}
+	return overridden, stateutil.CLIFail("the gate failed: nothing was pushed")
+}
+
+// findHomes finds the folders of the tickets whose documents land: their spend lands with them.
+func (l *lander) findHomes(base string) error {
+	names, err := l.git("diff", "--name-only", base, "HEAD")
+	if err != nil {
+		return err
+	}
+	tracker, err := store.OpenTracker(l.env.RepoRoot)
+	if err != nil {
+		return err
+	}
+	l.homes = make(map[string]string)
+	for _, p := range strings.Split(names, "\n") {
+		m := landedDocRe.FindStringSubmatch(p)
+		if m == nil {
+			continue
+		}
+		item, err := tracker.Find(m[1])
+		if err != nil {
+			return err
+		}
+		if item != nil {
+			l.homes[m[1]] = item.Dir
+		}
+	}
+	l.ids = guardutil.SortedKeys(l.homes)
+	return nil
+}
+
+func (l *lander) branchLog(base, format string) (string, error) {
+	return l.git("log", "--reverse", "--no-merges", "--format="+format, base+"..HEAD")
+}
+
+// branchSubject is the subject of the branch's first commit.
+func (l *lander) branchSubject(base string) (string, error) {
+	subjects, err := l.branchLog(base, "%s")
+	first, _, _ := strings.Cut(subjects, "\n")
+	if first == "" {
+		first = defaultSubject
+	}
+	return first, err
+}
+
+func (l *lander) branchMessage(base string) (string, error) {
+	subject, err := l.branchSubject(base)
+	if err != nil {
+		return "", err
+	}
+	bodies, err := l.branchLog(base, "%b")
+	if err != nil || bodies == "" {
+		return subject, err
+	}
+	return subject + "\n\n" + bodies, nil
+}
+
+// planSpend writes the spend into the tree. A land goes on without it.
+func (l *lander) planSpend() {
+	planned, err := l.opts.Spend.PrepareCapture(l.ctx, l.env, l.root, l.homes, l.ids)
+	if err != nil {
+		l.warn("spend: not recorded (%s)", err)
+		planned = nil
+	}
+	l.planned = planned
+}
+
+// restoreSpend takes the spend out of the tree and the index again.
+func (l *lander) restoreSpend() {
+	if l.planned == nil {
+		return
+	}
+	if err := l.planned.Restore(); err != nil {
+		l.warn("spend: the files written for this land were not put back (%s)", err)
+	}
+	if _, err := l.git("reset", "--quiet"); err != nil {
+		l.warn("%s", err)
+	}
+	l.planned = nil
+}
+
+// tree is the tree to land: the branch's, with the spend in it.
+func (l *lander) tree() (string, error) {
+	if l.planned == nil || len(l.planned.Paths) == 0 {
+		return l.git("rev-parse", "HEAD^{tree}")
+	}
+	if _, err := l.git(append([]string{"add", "--"}, l.planned.Paths...)...); err != nil {
+		return "", err
+	}
+	return l.git("write-tree")
+}
+
+// push puts one commit on top of main, never by force. When main moved meanwhile it merges it, checks the scope again and tries once
+// more, without another gate. Whatever ends it, the spend it wrote is taken back unless it landed.
+func (l *lander) push(parent string) (sha string, err error) {
+	defer func() {
+		if err != nil {
+			l.restoreSpend()
+		}
+	}()
+	for range pushTries {
+		l.planSpend()
+		tree, err := l.tree()
+		if err != nil {
+			return "", err
+		}
+		sha, err := l.git("commit-tree", tree, "-p", parent, "-m", l.message)
+		if err != nil {
+			return "", err
+		}
+		pushed, words := l.pushOne(sha)
+		if pushed {
+			return sha, nil
+		}
+		// a fetch that fails leaves main where it was, and then the push's own words are the reason
+		_, _, _ = stateutil.TryGit(l.ctx, l.env, "fetch", "--quiet", "origin", "main")
+		now, err := l.mainCommit()
+		if err != nil {
+			return "", err
+		}
+		if now == parent {
+			return "", stateutil.CLIFailf("the push failed (origin/main did not move): %s", words)
+		}
+		l.restoreSpend() // before the merge, which needs a clean tree
+		if err := l.take(now); err != nil {
+			return "", err
+		}
+		parent = now
+	}
+	return "", stateutil.CLIFailf("lost the race to main %d times: run land again", pushTries)
+}
+
+// pushOne pushes sha to main, or asks the dispatcher to: the credential of a dispatched step cannot push there.
+func (l *lander) pushOne(sha string) (bool, string) {
+	dir, token := cli.EnvLookup(l.env.Environ, "ZN_PUBLISH_BROKER"), cli.EnvLookup(l.env.Environ, "ZN_PUBLISH_TOKEN")
+	if l.opts.BrokerPush != nil {
+		return l.opts.BrokerPush(l.ctx, dir, token, sha)
+	}
+	if dir != "" {
+		ok, words, err := publish.BrokerPush(l.ctx, dir, token, sha, "", 0)
+		if err != nil {
+			return false, err.Error()
+		}
+		return ok, words
+	}
+	out, words, ok := stateutil.TryGit(l.ctx, l.env, "push", "origin", sha+":refs/heads/main")
+	return ok, stateutil.RemoteWords(l.ctx, l.env.RepoRoot, l.env.Environ, words+out)
+}
+
+// landed finishes a land that is on main: the worktree stands on the landed commit, and the watch net starts.
+func (l *lander) landed(sha, branch string, overridden bool) error {
+	if l.planned != nil {
+		if err := l.planned.WriteBuffer(); err != nil {
+			l.warn("spend: the landed rows are still in the buffer (%s)", err)
+		}
+	}
+	l.opts.Spend.MarkCapture(l.ctx, l.env, l.ids)
+	if _, err := l.git("reset", "--hard", "--quiet", sha); err != nil {
+		return stateutil.CLIFailf("%s is on main, but this worktree could not be put on it: %s", sha, err)
+	}
+	_, _, _ = stateutil.TryGit(l.ctx, l.env, "fetch", "--quiet", "origin", "main") // the land stands whether origin/main is renewed here or not
+	mainRoot, err := cli.MainRoot(l.ctx, l.env.RepoRoot, l.env.Environ)
+	if err != nil {
+		return stateutil.CLIFailf("landed %s on main, but the main checkout could not be found: %s", sha, err)
+	}
+	stateutil.DefaultEmitter().Emit(l.ctx, l.env, "merged", map[string]any{"ref": sha})
+	suffix := ""
+	if overridden {
+		suffix = " (gate overridden)"
+	}
+	root := path.Clean(l.root)
+	if _, err := fmt.Fprintf(l.env.Stdout, "landed %s on main; remove this worktree: git -C %s worktree remove %s && git -C %s branch -D %s%s\n",
+		sha, mainRoot, root, mainRoot, branch, suffix); err != nil {
+		return err
+	}
+	if err := l.opts.WatchKick(l.ctx, l.env); err != nil {
+		l.warn("watch-net: not started (%s)", err)
+	}
+	return nil
+}

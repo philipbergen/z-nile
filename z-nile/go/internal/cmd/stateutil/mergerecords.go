@@ -338,3 +338,82 @@ func MergeRef(ctx context.Context, dir string, env []string, ref string) (ok boo
 	}
 	return true, "", false
 }
+
+// SettleRemapRecords gives the tree `git merge-tree` wrote for remap with every item record settled by id over the remapped base,
+// HEAD and origin/main, whether or not git reported a conflict there and wherever it paired the files. mergeTree is the command's
+// output: the tree, a line per conflicted file, a blank line, messages. It is "" when a conflicted path is no record or a record
+// cannot be settled: the merge stops. The tree is built in the index, which is then put back to HEAD; no file changes.
+func SettleRemapRecords(ctx context.Context, dir string, env []string, mergeTree, tree, base string) (settled string, err error) {
+	unmerged := make(map[string]bool)
+	ids, _, _ := changedRecordIDs(ctx, dir, env, base, "HEAD", "origin/main")
+	lines := strings.Split(mergeTree, "\n")
+	for _, line := range lines[1:] {
+		if line == "" {
+			break
+		}
+		m := unmergedLineRe.FindStringSubmatch(line)
+		if m == nil || recordIDOf(m[1]) == "" {
+			return "", nil
+		}
+		id := recordIDOf(m[1])
+		unmerged[id] = true
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return tree, nil
+	}
+	merged := gitLinesIn(ctx, dir, env, "ls-tree", "-r", "--name-only", tree)
+	plans, problem := planRecords(ctx, dir, env, ids, "HEAD", "origin/main", base, merged, false)
+	if problem != "" {
+		return "", nil
+	}
+	for _, plan := range plans {
+		if plan.action == "keep" && unmerged[plan.id] {
+			return "", nil // git left a conflicted record that neither side changed: not ours to guess
+		}
+	}
+	git := func(args ...string) (string, error) {
+		out, stderr, code, err := cli.GitRun(ctx, dir, env, args...)
+		if code > 0 {
+			return "", fmt.Errorf("git %s: %s", args[0], strings.TrimSpace(stderr))
+		}
+		if err != nil {
+			return "", err
+		}
+		return strings.TrimSpace(out), nil
+	}
+	defer func() {
+		if _, rerr := git("reset", "--quiet", "HEAD"); rerr != nil && err == nil {
+			settled, err = "", rerr
+		}
+	}()
+	if _, err := git("read-tree", tree); err != nil {
+		return "", err
+	}
+	for _, plan := range plans {
+		target := ""
+		if plan.action == "write" {
+			target = plan.folder + "/provenance.md"
+			blob, err := gitx.HashObjectEnv(ctx, dir, env, []byte(plan.text))
+			if err != nil {
+				return "", err
+			}
+			if _, err := git("update-index", "--add", "--cacheinfo", "100644,"+blob+","+target); err != nil {
+				return "", err
+			}
+		}
+		if plan.action == "keep" {
+			continue
+		}
+		for _, p := range recordPaths(merged) {
+			if p != target && recordIDOf(p) == plan.id {
+				if _, err := git("update-index", "--force-remove", "--", p); err != nil {
+					return "", err
+				}
+			}
+		}
+	}
+	return git("write-tree")
+}

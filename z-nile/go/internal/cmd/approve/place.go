@@ -1,0 +1,612 @@
+package approve
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/deliveryutil"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/gitx"
+	"znile/internal/projects"
+	"znile/internal/store"
+)
+
+const originMain = "origin/main"
+
+// Copy is one copy of an issue: a worktree's checkout, or a commit (origin/main, a merge base).
+type Copy struct {
+	Ready        bool   // design: ready
+	Slug         string // "" when the document has none
+	State        string // the last approval row against this copy's contract: "none" | "changed" | "holds" | "bad"
+	Hash         string // the contract's hash, when HasHash
+	HasHash      bool   // false when the contract cannot be built
+	Active       bool   // the copy is in its root's issues/active/
+	Raft         string
+	Guesses      int
+	HasGuesses   bool
+	Changed      []string          // the contract parts that differ from the last approval row
+	PartHashes   map[string]string // the hash of each contract part
+	Risk         string
+	ApprovalWhen string // the time of the newest approval row
+	Reworked     bool   // a rework is open or newer than the approval, so that approving again records on the same hash
+}
+
+// Seen is a worktree the command may act in: the one on the issue's prep branch, its raft's when the issue is active, the one the
+// command runs in, and the command's own detached one of origin/main.
+type Seen struct {
+	Name    string // as printed: .worktree/<name>
+	Path    string
+	Here    bool
+	Prep    bool
+	Raft    bool
+	Scratch bool
+	Copy    Copy
+	Base    string // the contract's hash where this worktree left origin/main; "" when the issue was not ready there
+	Landed  bool   // origin/main held this contract at some commit since the worktree left it
+	Pushed  bool   // its branch is on origin at this commit
+}
+
+// Choice is the place to act in.
+type Choice struct {
+	Kind   string // "worktree" | "main" | "approved" | "pushed"
+	Path   string // the worktree, for "worktree"
+	Name   string // as printed
+	Record bool   // a new approval is recorded there; false: the one it holds is only published or pushed
+}
+
+// Tree is one line of `git worktree list`; Branch is "" for a detached one.
+type Tree struct {
+	Path   string
+	Branch string
+}
+
+func (c Copy) holds() bool { return c.State == "holds" && !c.Reworked }
+
+// own reports whether a worktree's design is its own: not origin/main's, nor the one it branched from, nor one origin/main held since.
+// A checkout that is only behind main, or whose prep merged, holds a text main had and is nobody's design to approve.
+func own(main *Copy, w Seen) bool {
+	if !w.Copy.Ready || !w.Copy.HasHash {
+		return false
+	}
+	if main != nil && main.Ready && main.HasHash && main.Hash == w.Copy.Hash {
+		return false
+	}
+	return w.Base != w.Copy.Hash && !w.Landed
+}
+
+// forMain reports whether a worktree holds an approval of the very design origin/main holds unapproved: it is published as it is.
+func forMain(main *Copy, w Seen) bool {
+	return main != nil && main.Ready && !main.holds() && w.Copy.Ready && w.Copy.holds() && w.Copy.HasHash && main.HasHash && w.Copy.Hash == main.Hash
+}
+
+func firstOf(list []Seen, record bool) *Choice {
+	rank := func(w Seen) int {
+		switch {
+		case w.Here:
+			return 3
+		case w.Prep:
+			return 2
+		case w.Raft:
+			return 1
+		}
+		return 0
+	}
+	best := list[0]
+	for _, w := range list[1:] {
+		if rank(w) > rank(best) {
+			best = w
+		}
+	}
+	return &Choice{Kind: "worktree", Path: best.Path, Name: best.Name, Record: record}
+}
+
+// chooseActive is the place of an issue in active/: its raft's worktree, and nothing else.
+func chooseActive(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice, string) {
+	at := slices.IndexFunc(seen, func(w Seen) bool { return w.Raft })
+	if at < 0 {
+		if main.holds() {
+			return &Choice{Kind: "approved", Name: originMain}, ""
+		}
+		return nil, fmt.Sprintf("%s is active in %s, and no worktree of %s is on this machine: run ./zn worktree %s, then ./zn approve %s", id, main.Raft, main.Raft, main.Raft, id)
+	}
+	w := seen[at]
+	switch {
+	case w.Copy.holds() && main.holds() && w.Copy.Hash == main.Hash:
+		return &Choice{Kind: "approved", Name: originMain}, ""
+	case w.Copy.holds() && !w.Pushed:
+		return &Choice{Kind: "worktree", Path: w.Path, Name: w.Name}, ""
+	case w.Copy.holds():
+		return &Choice{Kind: "pushed", Name: w.Name}, ""
+	case publishOnly:
+		return nil, fmt.Sprintf("%s has no recorded approval to publish. Run ./zn approve %s.", id, id)
+	case !w.Copy.Ready:
+		return nil, fmt.Sprintf("%s: nothing to approve: its copy in %s is not design: ready", id, w.Name)
+	}
+	return &Choice{Kind: "worktree", Path: w.Path, Name: w.Name, Record: true}, ""
+}
+
+// Choose returns the place an approval of id is recorded or published in, or the refusal. main is origin/main's copy, nil when it has
+// none; publishOnly is `--publish`, the retry of a recorded approval.
+func Choose(id string, main *Copy, seen []Seen, publishOnly bool) (*Choice, string) {
+	if main != nil && main.Active {
+		return chooseActive(id, main, seen, publishOnly)
+	}
+	var waiting, recorded, pushed []Seen
+	for _, w := range seen {
+		mine := own(main, w)
+		switch {
+		case mine && !w.Copy.holds():
+			waiting = append(waiting, w)
+		case forMain(main, w), mine && !w.Pushed:
+			recorded = append(recorded, w)
+		case mine:
+			pushed = append(pushed, w)
+		}
+	}
+	switch {
+	case !publishOnly && len(waiting) > 0:
+		return firstOf(waiting, true), ""
+	case len(recorded) > 0:
+		return firstOf(recorded, false), ""
+	case len(pushed) > 0:
+		// what a worktree's pull request brings replaces main's older design, which is not approved behind it
+		return &Choice{Kind: "pushed", Name: firstOf(pushed, false).Name}, ""
+	case !publishOnly && main != nil && main.Ready && !main.holds():
+		return &Choice{Kind: "main", Name: originMain, Record: true}, ""
+	case main != nil && main.Ready && main.holds():
+		return &Choice{Kind: "approved", Name: originMain}, ""
+	case publishOnly:
+		return nil, fmt.Sprintf("%s has no recorded approval to publish. Run ./zn approve %s.", id, id)
+	case main != nil && !main.Ready:
+		return nil, fmt.Sprintf("%s: nothing to approve: it is not design: ready on origin/main, and the worktree of its prep branch (prep-%s) holds no design: ready of its own.", id, main.Slug)
+	}
+	return nil, fmt.Sprintf("%s: nothing to approve: it is not on origin/main, and no worktree of its prep branch holds a design: ready of its own.", id)
+}
+
+// CopyOf judges one copy from its texts. parts is nil when the contract cannot be built; a nil approval or guesses is a file that is
+// not there.
+func CopyOf(doc string, parts map[string]string, approval, guesses *string, active bool) Copy {
+	front := cli.LenientFront(doc)
+	c := Copy{Ready: front["design"] == "ready", Slug: front["slug"], State: "none", Active: active, Raft: front["raft"], Risk: front["risk"]}
+	if parts != nil {
+		c.Hash, c.HasHash, c.PartHashes = query.HashContract(parts), true, query.PartHashes(parts)
+	}
+	if guesses != nil {
+		c.HasGuesses = true
+		if list, err := query.ParseGuesses(*guesses); err == nil {
+			c.Guesses = len(list)
+		}
+	}
+	if approval == nil {
+		return c
+	}
+	rows, err := query.ParseApproval(*approval)
+	if err != nil {
+		c.State = "bad"
+		return c
+	}
+	last := rows[len(rows)-1]
+	c.ApprovalWhen, c.Changed, c.State = last.When, []string{"design"}, "changed"
+	if parts != nil {
+		c.Changed = query.ChangedParts(last, parts)
+	}
+	if len(c.Changed) == 0 {
+		c.State = "holds"
+	}
+	return c
+}
+
+// revTree is what one commit holds: its projects and the paths of its files, sorted.
+type revTree struct {
+	reg   projects.Registry
+	paths []string
+}
+
+// reader reads copies of issues from commits and worktrees. It remembers what a revision held, so a new one is made after anything that
+// moves a ref.
+type reader struct {
+	ctx   context.Context
+	env   guardutil.Env
+	top   string // the checkout the command runs in, as git names it
+	trees []Tree // the main checkout first, which is never a place
+	revs  map[string]*revTree
+	blobs map[string]string  // <rev>:<path> -> text
+	same  map[[3]string]bool // sameCommit's answers, which are the same for every issue
+}
+
+func gitLines(out string) []string {
+	return strings.FieldsFunc(out, func(r rune) bool { return r == '\n' })
+}
+
+func newReader(ctx context.Context, env guardutil.Env) (*reader, error) {
+	r := &reader{ctx: ctx, env: env, revs: make(map[string]*revTree), blobs: make(map[string]string), same: make(map[[3]string]bool)}
+	top, err := stateutil.MustGit(ctx, env, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return nil, err
+	}
+	r.top = top
+	list, err := stateutil.MustGit(ctx, env, "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range gitx.ParseWorktreeList(list) {
+		r.trees = append(r.trees, Tree{Path: w.Path, Branch: w.Branch})
+	}
+	if len(r.trees) == 0 {
+		return nil, fmt.Errorf("git worktree list named no checkout")
+	}
+	return r, nil
+}
+
+func (r *reader) mainRoot() string { return r.trees[0].Path }
+
+// scratch is the command's own worktree of origin/main: a name ./zn worktree cannot make, so no person's is in the way.
+func (r *reader) scratch(id string) string {
+	return filepath.Join(r.mainRoot(), ".worktree", ".approve-"+id)
+}
+
+func (r *reader) git(args ...string) (string, bool) { return r.gitIn(r.env.RepoRoot, args...) }
+
+func (r *reader) gitIn(dir string, args ...string) (string, bool) {
+	out, _, code, err := cli.GitRun(r.ctx, dir, r.env.Environ, args...)
+	return out, err == nil && code == 0
+}
+
+// at returns what rev holds, nil when it is no commit with a registry of projects.
+func (r *reader) at(rev string) *revTree {
+	if t, ok := r.revs[rev]; ok {
+		return t
+	}
+	r.revs[rev] = nil
+	reg, err := projects.AtEnv(r.ctx, r.env.RepoRoot, r.env.Environ, rev)
+	if err != nil {
+		return nil
+	}
+	listed, ok := r.git("ls-tree", "-r", "-z", "--name-only", "--full-tree", rev)
+	if !ok {
+		return nil
+	}
+	t := &revTree{reg: reg, paths: strings.Split(strings.TrimSuffix(listed, "\x00"), "\x00")}
+	slices.Sort(t.paths)
+	r.revs[rev] = t
+	return t
+}
+
+func (t *revTree) under(dir string) []string {
+	from, _ := slices.BinarySearch(t.paths, dir+"/")
+	to := from
+	for to < len(t.paths) && strings.HasPrefix(t.paths[to], dir+"/") {
+		to++
+	}
+	return t.paths[from:to]
+}
+
+// folder is where a commit holds an issue and the files its copy is judged on.
+type folder struct {
+	dir      string
+	promoted string // where its promoted specs are, "" while it has its own
+	files    []string
+}
+
+func (t *revTree) folderOf(id string) *folder {
+	for _, root := range t.reg.Roots() {
+		for _, state := range []store.State{store.StateBacklog, store.StateActive, store.StateDone} {
+			dir := store.DirFor(store.KindIssue, state, id, root)
+			var files []string
+			hasDoc, hasSpec := false, false
+			for _, p := range t.under(dir) {
+				rel := p[len(dir)+1:]
+				spec := strings.HasPrefix(rel, "acceptance/")
+				if spec || slices.Contains([]string{id + ".md", "check.sh", query.ApprovalFile, query.GuessesFile}, rel) {
+					files = append(files, p)
+				}
+				hasDoc = hasDoc || rel == id+".md"
+				hasSpec = hasSpec || spec && strings.HasSuffix(rel, ".spec.luau")
+			}
+			if !hasDoc {
+				continue
+			}
+			f := &folder{dir: dir, files: files}
+			if !hasSpec {
+				f.promoted = t.reg.PromotedDir(root, id)
+				for _, p := range t.under(f.promoted) {
+					if strings.HasSuffix(p, ".spec.luau") {
+						f.files = append(f.files, p)
+					}
+				}
+			}
+			return f
+		}
+	}
+	return nil
+}
+
+// fetch reads the texts of paths at rev that were not read yet, in one git process.
+func (r *reader) fetch(rev string, paths []string) error {
+	var specs []string
+	for _, p := range paths {
+		if _, ok := r.blobs[rev+":"+p]; !ok {
+			specs = append(specs, rev+":"+p)
+		}
+	}
+	if len(specs) == 0 {
+		return nil
+	}
+	got, err := guardutil.BatchBlobs(r.ctx, r.env.RepoRoot, r.env.Environ, specs)
+	if err != nil {
+		return err
+	}
+	for _, s := range specs {
+		text, ok := got[s]
+		if !ok {
+			return fmt.Errorf("git cannot read %s", s)
+		}
+		r.blobs[s] = text
+	}
+	return nil
+}
+
+// text returns a file as rev holds it.
+func (r *reader) text(rev, path string) (text string, ok bool, err error) {
+	t := r.at(rev)
+	if t == nil {
+		return "", false, nil
+	}
+	if _, found := slices.BinarySearch(t.paths, path); !found {
+		return "", false, nil
+	}
+	if err := r.fetch(rev, []string{path}); err != nil {
+		return "", false, err
+	}
+	return r.blobs[rev+":"+path], true, nil
+}
+
+// prefetch reads the files of many issues at rev at once.
+func (r *reader) prefetch(rev string, ids []string) error {
+	t := r.at(rev)
+	if t == nil {
+		return nil
+	}
+	var paths []string
+	for _, id := range ids {
+		if f := t.folderOf(id); f != nil {
+			paths = append(paths, f.files...)
+		}
+	}
+	return r.fetch(rev, paths)
+}
+
+// atRev is the issue as a commit holds it, nil when it has none.
+func (r *reader) atRev(rev, id string) (*Copy, error) {
+	t := r.at(rev)
+	if t == nil {
+		return nil, nil
+	}
+	f := t.folderOf(id)
+	if f == nil {
+		return nil, nil
+	}
+	if err := r.fetch(rev, f.files); err != nil {
+		return nil, err
+	}
+	files, promoted := make(map[string]string), make(map[string]string)
+	for _, p := range f.files {
+		if rel, ok := strings.CutPrefix(p, f.dir+"/"); ok {
+			files[rel] = r.blobs[rev+":"+p]
+		} else {
+			promoted[strings.TrimPrefix(p, f.promoted+"/")] = r.blobs[rev+":"+p]
+		}
+	}
+	optional := func(name string) *string {
+		if text, ok := files[name]; ok {
+			return &text
+		}
+		return nil
+	}
+	doc := files[id+".md"]
+	parts, err := query.BuildContract(doc, files["check.sh"], deliveryutil.ReadyCheckSpecs(files, promoted), files[query.GuessesFile])
+	if err != nil {
+		parts = nil // a spec's name that cannot be hashed: the copy has no contract
+	}
+	c := CopyOf(doc, parts, optional(query.ApprovalFile), optional(query.GuessesFile), strings.Contains(f.dir, "/issues/active/"))
+	return &c, nil
+}
+
+// inTree is the issue as the checkout at root holds it, committed or not; nil when it has none. why says why its contract cannot be
+// built.
+func inTree(root, id string) (c *Copy, why, err error) {
+	if !guardutil.IsFile(filepath.Join(root, filepath.FromSlash(projects.File))) {
+		return nil, nil, nil
+	}
+	reg, err := projects.Load(root)
+	if err != nil {
+		return nil, nil, nil // a checkout whose registry does not read is no place
+	}
+	for _, trackerRoot := range reg.Roots() {
+		for _, state := range []store.State{store.StateBacklog, store.StateActive, store.StateDone} {
+			dir := store.DirFor(store.KindIssue, state, id, trackerRoot)
+			item := store.Item{ID: id, Kind: store.KindIssue, State: state, Dir: dir, Doc: dir + "/" + id + ".md", Root: trackerRoot}
+			doc, err := optionalFile(filepath.Join(root, filepath.FromSlash(item.Doc)))
+			if err != nil {
+				return nil, nil, err
+			}
+			if doc == nil {
+				continue
+			}
+			approval, err := optionalFile(filepath.Join(root, filepath.FromSlash(dir), query.ApprovalFile))
+			if err != nil {
+				return nil, nil, err
+			}
+			guesses, err := optionalFile(filepath.Join(root, filepath.FromSlash(dir), query.GuessesFile))
+			if err != nil {
+				return nil, nil, err
+			}
+			parts, _, why := query.CollectContract(root, reg, item)
+			copied := CopyOf(*doc, parts, approval, guesses, state == store.StateActive)
+			return &copied, why, nil
+		}
+	}
+	return nil, nil, nil
+}
+
+func optionalFile(path string) (*string, error) {
+	if !guardutil.IsFile(path) {
+		return nil, nil
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	text := string(raw)
+	return &text, nil
+}
+
+// held reports whether origin/main held the contract hash at a commit after base that changed the issue's folder.
+func (r *reader) held(base, id, hash string) (bool, error) {
+	t := r.at(originMain)
+	if t == nil {
+		return false, nil
+	}
+	args := []string{"log", "--format=%H", base + ".." + originMain, "--"}
+	for _, root := range t.reg.Roots() {
+		for _, state := range []store.State{store.StateBacklog, store.StateActive, store.StateDone} {
+			args = append(args, store.DirFor(store.KindIssue, state, id, root))
+		}
+	}
+	out, _ := r.git(args...)
+	for _, sha := range gitLines(out) {
+		at, err := r.atRev(sha, id)
+		if err != nil {
+			return false, err
+		}
+		if at != nil && at.Ready && at.HasHash && at.Hash == hash {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// topLayer is the name of a raft's top layer and a ref that reads it (the local branch, else origin's), "" when it has none.
+func (r *reader) topLayer(raft string) (name, ref string) {
+	layers := guardutil.LayersOf(r.ctx, r.env.RepoRoot, r.env.Environ, raft)
+	if len(layers) == 0 {
+		return "", ""
+	}
+	name = layers[len(layers)-1].Name
+	if _, ok := r.git("rev-parse", "-q", "--verify", "refs/heads/"+name); ok {
+		return name, name
+	}
+	return name, "origin/" + name
+}
+
+func (r *reader) sameCommit(dir, remote, local string) bool {
+	key := [3]string{dir, remote, local}
+	same, asked := r.same[key]
+	if !asked {
+		theirs, ok := r.gitIn(dir, "rev-parse", "-q", "--verify", "refs/remotes/origin/"+remote)
+		if ok {
+			mine, ok := r.gitIn(dir, "rev-parse", local)
+			same = ok && mine == theirs
+		}
+		r.same[key] = same
+	}
+	return same
+}
+
+// load returns origin/main's copy and the worktrees the command may act in.
+func (r *reader) load(id string) (main *Copy, seen []Seen, err error) {
+	if main, err = r.atRev(originMain, id); err != nil {
+		return nil, nil, err
+	}
+	slug := ""
+	if main != nil {
+		slug = main.Slug
+	}
+	if slug == "" {
+		mine, _, err := inTree(r.top, id)
+		if err != nil {
+			return nil, nil, err
+		}
+		if mine != nil {
+			slug = mine.Slug
+		}
+	}
+	raftTree := ""
+	if main != nil && main.Active && main.Raft != "" {
+		raftTree = filepath.Join(r.mainRoot(), ".worktree", main.Raft)
+	}
+	for _, tree := range r.trees[1:] {
+		w := Seen{
+			Path: tree.Path, Name: strings.TrimPrefix(tree.Path, r.mainRoot()+"/"),
+			Here: tree.Path == r.top, Prep: slug != "" && tree.Branch == "prep-"+slug,
+			Raft: raftTree != "" && tree.Path == raftTree, Scratch: tree.Path == r.scratch(id),
+		}
+		if !(w.Here || w.Prep || w.Raft || w.Scratch) || !guardutil.IsDir(tree.Path) {
+			continue
+		}
+		// a raft's worktree is judged by the raft's top layer, the one an approval is recorded on, whatever it has checked out
+		layer, ref := "", ""
+		if w.Raft {
+			layer, ref = r.topLayer(main.Raft)
+		}
+		var c *Copy
+		if ref != "" {
+			c, err = r.atRev(ref, id)
+		} else {
+			c, _, err = inTree(tree.Path, id)
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		if c == nil {
+			continue
+		}
+		w.Copy = *c
+		if layer != "" {
+			w.Pushed = r.sameCommit(tree.Path, layer, ref)
+		} else if tree.Branch != "" {
+			w.Pushed = r.sameCommit(tree.Path, tree.Branch, "HEAD")
+		}
+		if c.Ready && c.HasHash && !(main != nil && main.HasHash && main.Hash == c.Hash) {
+			if err := r.sinceMain(&w, id); err != nil {
+				return nil, nil, err
+			}
+		}
+		seen = append(seen, w)
+	}
+	return main, seen, nil
+}
+
+// sinceMain fills what a worktree's design was where it left origin/main, and whether origin/main held it since.
+func (r *reader) sinceMain(w *Seen, id string) error {
+	out, ok := r.gitIn(w.Path, "merge-base", originMain, "HEAD")
+	if !ok {
+		return nil
+	}
+	base := strings.TrimSpace(out)
+	at, err := r.atRev(base, id)
+	if err != nil {
+		return err
+	}
+	if at != nil && at.Ready && at.HasHash {
+		w.Base = at.Hash
+	}
+	if w.Base != w.Copy.Hash {
+		w.Landed, err = r.held(base, id, w.Copy.Hash)
+	}
+	return err
+}
+
+func markReworked(entries []stateutil.ReworkEntry, c *Copy, layerState, patch string) {
+	st := stateutil.EvalReworkState(entries, c.Ready, c.Hash, c.HasHash, layerState, patch, c.ApprovalWhen)
+	if st.HasSince || st.Open {
+		c.Reworked = true
+	}
+}

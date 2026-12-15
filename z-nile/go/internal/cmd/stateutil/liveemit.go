@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"znile/internal/cmd/guardutil"
+	"znile/internal/live"
 	"znile/internal/projects"
 )
 
@@ -40,6 +41,12 @@ func LiveFieldsMap(f LiveFields) map[string]any {
 // LivePoke sends a best-effort silent poke through the shared DefaultEmitter after a publish.
 func LivePoke(ctx context.Context, env guardutil.Env, reason, ref string) {
 	DefaultEmitter().Poke(ctx, env, reason, ref)
+}
+
+// LiveFactsPoke wakes the readers of a facts file that was just written. Each file has its own readers, so it is sent whatever an
+// earlier call came to.
+func LiveFactsPoke(ctx context.Context, env guardutil.Env, facts string) {
+	ask(ctx, env.Normalized(), "poke", []string{"--reason", facts}, live.Request{Op: "poke", Reason: facts}, false)
 }
 
 // LiveEmit sends a best-effort silent event through the shared DefaultEmitter (never failing or blocking a command).

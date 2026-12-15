@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -287,7 +288,7 @@ func defaultGetCPULimit() (uint64, bool) {
 	if err := syscall.Getrlimit(syscall.RLIMIT_CPU, &rl); err != nil {
 		return 0, false
 	}
-	if rl.Cur == syscall.RLIM_INFINITY {
+	if rl.Cur >= math.MaxInt64 { // RLIM_INFINITY is the largest signed value on Darwin, the largest unsigned on Linux
 		return 0, false
 	}
 	return rl.Cur, true

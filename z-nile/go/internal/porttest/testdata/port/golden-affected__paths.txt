@@ -1,0 +1,63 @@
+$ zn affected -- z-nile/lib/x.sh
+exit 0
+--- stdout
+z-nile/tests/a.spec.luau
+--- stderr
+$ zn affected -- demo/src/m.luau z-nile/projects.toml
+exit 0
+--- stdout
+demo/tests/m.spec.luau
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+--- stderr
+$ zn affected -- no/such/file
+exit 0
+--- stdout
+--- stderr
+$ zn affected --explain -- z-nile/lib/x.sh
+exit 0
+--- stdout
+z-nile/tests/a.spec.luau
+--- stderr
+$ zn affected  (in .worktree/job)
+exit 0
+--- stdout
+demo/tests/m.spec.luau
+--- stderr
+$ zn affected --static  (in .worktree/job)
+exit 0
+--- stdout
+demo
+--- stderr
+$ zn affected --graph-only  (in .worktree/job)
+exit 0
+--- stdout
+demo/tests/m.spec.luau
+--- stderr
+$ zn affected --project demo  (in .worktree/job)
+exit 0
+--- stdout
+tests/m.spec.luau
+--- stderr
+$ zn affected --project nope  (in .worktree/job)
+exit 2
+--- stdout
+--- stderr
+affected: no project nope in z-nile/projects.toml
+$ zn affected --touches demo/src  (in .worktree/job)
+exit 0
+--- stdout
+yes
+--- stderr
+$ zn affected --touches z-nile/go  (in .worktree/job)
+exit 0
+--- stdout
+no
+--- stderr
+$ zn affected --base HEAD
+exit 0
+--- stdout
+--- stderr
+$ zn affected --base nope
+exit 0
+--- stdout
+--- stderr

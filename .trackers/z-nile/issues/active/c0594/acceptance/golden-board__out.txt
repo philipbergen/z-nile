@@ -97,6 +97,8 @@ exit 0
     }
    ],
    "questions": false,
+   "risk": "normal",
+   "since": <EPOCH>,
    "spend": {
     "added": 0,
     "minutes": 0,
@@ -146,6 +148,8 @@ exit 0
     }
    ],
    "questions": false,
+   "risk": "normal",
+   "since": <EPOCH>,
    "spend": {
     "added": 0,
     "minutes": 0,
@@ -197,6 +201,8 @@ exit 0
     }
    ],
    "questions": false,
+   "risk": "normal",
+   "since": <EPOCH>,
    "spend": {
     "added": 0,
     "minutes": 0,
@@ -249,6 +255,7 @@ exit 0
     }
    ],
    "questions": false,
+   "risk": "normal",
    "spend": {
     "added": 0,
     "minutes": 0,

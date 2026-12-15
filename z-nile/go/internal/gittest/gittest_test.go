@@ -1,6 +1,7 @@
 package gittest
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -30,5 +31,30 @@ func TestEnvExtraReplacesTheInheritedValue(t *testing.T) {
 	}
 	if got := cli.EnvLookup(env, "GIT_AUTHOR_EMAIL"); got != Email {
 		t.Fatalf("GIT_AUTHOR_EMAIL = %q", got)
+	}
+}
+
+// A commit starts no maintenance of git's own: it would write into the repository while the test's folder is removed.
+func TestNoBackgroundMaintenance(t *testing.T) {
+	dir, env := t.TempDir(), Env(t)
+	Run(t, dir, env, "init", "-q", "-b", "main")
+	trace := t.TempDir() + "/trace"
+	Run(t, dir, append(env, "GIT_TRACE="+trace), "commit", "-q", "--allow-empty", "-m", "x")
+	raw, err := os.ReadFile(trace)
+	if err != nil || !strings.Contains(string(raw), "commit") || strings.Contains(string(raw), "maintenance run") {
+		t.Errorf("%v: git ran\n%s", err, raw)
+	}
+}
+
+// A test run inside a dispatched step reaches neither the run's broker, which would take its publish for the step's, nor the agent's credential.
+func TestEnvDropsTheStep(t *testing.T) {
+	names := []string{"ZN_PUBLISH_BROKER", "ZN_PUBLISH_TOKEN", "ZN_DISPATCH", "ZN_DISPATCH_DIR", "ZN_AGENT_GH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"}
+	for _, name := range names {
+		t.Setenv(name, "the-step's")
+	}
+	for _, kv := range Env(t, "ZN_DISPATCH=given") {
+		if name, value, _ := strings.Cut(kv, "="); strings.Contains(value, "the-step's") || name == "ZN_DISPATCH" && value != "given" {
+			t.Errorf("a fixture inherits %s", kv)
+		}
 	}
 }

@@ -1,0 +1,40 @@
+$ zn roots
+exit 0
+--- stdout
+.trackers/z-nile
+.trackers/demo
+--- stderr
+$ zn roots --projects
+exit 0
+--- stdout
+z-nile	z-nile	.trackers/z-nile
+demo	demo	.trackers/demo
+--- stderr
+$ zn roots --luau-dirs
+exit 0
+--- stdout
+z-nile .trackers/z-nile demo/src demo/tests .trackers/demo
+--- stderr
+$ zn roots --luau-dirs demo
+exit 0
+--- stdout
+demo/src demo/tests .trackers/demo
+--- stderr
+$ zn roots --all
+exit 0
+--- stdout
+.trackers/z-nile
+.trackers/demo
+--- stderr
+$ zn roots demo
+exit 0
+--- stdout
+.trackers/z-nile
+.trackers/demo
+--- stderr
+$ zn roots nope
+exit 0
+--- stdout
+.trackers/z-nile
+.trackers/demo
+--- stderr

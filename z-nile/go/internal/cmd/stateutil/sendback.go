@@ -407,3 +407,28 @@ func ReadOriginRework(ctx context.Context, dir string, env []string, id, ref str
 	}
 	return nil, "", nil
 }
+
+var contractHashRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// ResealRework moves the idea and design entries of a rework.md that rejected the contract oldHash to newHash, after a rewrite that
+// changed only ids. It is false when nothing changed. A code entry rejects a patch, not a contract, and stays.
+func ResealRework(text, oldHash, newHash string) (string, bool) {
+	if oldHash == "" || oldHash == newHash || !contractHashRe.MatchString(newHash) {
+		return "", false
+	}
+	entries, err := ParseRework(text)
+	if err != nil {
+		return "", false
+	}
+	changed := false
+	for i := range entries {
+		if e := &entries[i]; (e.Stage == "idea" || e.Stage == "design") && e.Rejected == oldHash {
+			e.Rejected = newHash
+			changed = true
+		}
+	}
+	if !changed {
+		return "", false
+	}
+	return RenderRework(entries), true
+}

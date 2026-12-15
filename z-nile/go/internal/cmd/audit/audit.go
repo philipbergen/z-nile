@@ -27,20 +27,10 @@ type Problem struct {
 
 var (
 	auditFrontKeyRe   = regexp.MustCompile(`^([A-Za-z0-9_]+):[ \t]*(.*?)[ \t]*$`)
+	memberWordRe      = regexp.MustCompile(`[A-Za-z0-9]+`)
 	auditRaftIDRe     = regexp.MustCompile(`^R\d{4}$`)
 	auditIssueTokenRe = regexp.MustCompile(`[fdc]\d{4}`)
 	auditAnyIDTokenRe = regexp.MustCompile(`[fdcR]\d{4}`)
-	tributaryNameRe   = regexp.MustCompile(`^(?:[a-z]|[a-z][a-z0-9-]*[a-z0-9])$`)
-	tributaryReserved = map[string]bool{
-		"backlog":      true,
-		"active":       true,
-		"done":         true,
-		"closed":       true,
-		"retired":      true,
-		"unsorted":     true,
-		"earlier-work": true,
-		"all":          true,
-	}
 )
 
 // Front parses YAML frontmatter keys matching audit.luau's lenient reader (alphanumeric and underscore keys).
@@ -661,39 +651,6 @@ func RunAudit(ctx context.Context, root string, env []string) []Problem {
 	return problems
 }
 
-func checkTributaries(list []query.Tributary) []string {
-	problems := make([]string, 0)
-	names := make(map[string]bool)
-	for _, tr := range list {
-		if tr.Name == "" {
-			problems = append(problems, "a tributary has an empty name")
-		} else if names[tr.Name] {
-			problems = append(problems, fmt.Sprintf("tributary %s is named twice", tr.Name))
-		} else if tributaryReserved[tr.Name] {
-			problems = append(problems, fmt.Sprintf("tributary %s uses a reserved word (backlog, active, done, closed, retired, unsorted, earlier-work, all)", tr.Name))
-		} else if !tributaryNameRe.MatchString(tr.Name) || strings.Contains(tr.Name, "--") {
-			problems = append(problems, fmt.Sprintf("tributary %s: a name is lowercase words joined by hyphens", tr.Name))
-		}
-		names[tr.Name] = true
-		if strings.TrimSpace(tr.Purpose) == "" {
-			problems = append(problems, fmt.Sprintf("tributary %s has no purpose", tr.Name))
-		}
-	}
-	return problems
-}
-
-func checkTributaryUnit(list []query.Tributary, what, declared string) string {
-	if declared == "" {
-		return ""
-	}
-	for _, tr := range list {
-		if tr.Name == declared {
-			return ""
-		}
-	}
-	return fmt.Sprintf("%s has tributary: %s, which %s does not define", what, declared, query.TributariesFile)
-}
-
 // RunTributaries validates every project root's tributaries.toml and every unit's tributary: line.
 func RunTributaries(root string) []Problem {
 	problems := make([]Problem, 0)
@@ -741,7 +698,7 @@ func RunTributaries(root string) []Problem {
 				continue
 			}
 			list = parsed
-			for _, msg := range checkTributaries(list) {
+			for _, msg := range query.CheckTributaries(list) {
 				add(file, msg)
 			}
 		}
@@ -758,7 +715,7 @@ func RunTributaries(root string) []Problem {
 				isUnit = !hasOwner || strings.Contains(owner.path, "/retired/")
 			}
 			if isUnit {
-				if msg := checkTributaryUnit(list, id, it.fm["tributary"]); msg != "" {
+				if msg := query.CheckTributaryUnit(list, id, it.fm["tributary"]); msg != "" {
 					add(it.path+"/"+id+".md", msg)
 				}
 			}
@@ -771,6 +728,47 @@ func RunTributaries(root string) []Problem {
 		return problems[i].Message < problems[j].Message
 	})
 	return problems
+}
+
+// Membership says where each raft of ids and the issues whose raft: line names it disagree, in order: the rule ./zn ready holds a raft to.
+func Membership(root string, ids []string) ([]string, error) {
+	reg, err := projects.Load(root)
+	if err != nil {
+		return nil, err
+	}
+	listed, members := map[string]map[string]bool{}, map[string]map[string]bool{}
+	for _, id := range ids {
+		listed[id], members[id] = map[string]bool{}, map[string]bool{}
+	}
+	for _, f := range query.ScanItems(root, reg) {
+		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f.Path), f.ID+".md"))
+		if err != nil {
+			continue
+		}
+		front := Front(string(raw))
+		if f.Kind == "raft" && listed[f.ID] != nil {
+			for _, id := range memberWordRe.FindAllString(front["issues"], -1) {
+				listed[f.ID][id] = true
+			}
+		} else if f.Kind == "issue" && members[front["raft"]] != nil {
+			members[front["raft"]][f.ID] = true
+		}
+	}
+	out := make([]string, 0)
+	for raft := range listed {
+		for id := range listed[raft] {
+			if !members[raft][id] {
+				out = append(out, fmt.Sprintf("raft %[1]s lists %[2]s, whose raft: line does not name %[1]s", raft, id))
+			}
+		}
+		for id := range members[raft] {
+			if !listed[raft][id] {
+				out = append(out, fmt.Sprintf("%s's raft: line names %s, which does not list it", id, raft))
+			}
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 // Format formats one audit problem line.

@@ -1,0 +1,6 @@
+$ zn renumber .trackers/z-nile/issues/done/c0010/ c0016  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+renumber: .trackers/z-nile/issues/done/c0010 is done (its specs are promoted under its id); renumber the copy that is not in done/: .trackers/z-nile/issues/c0010
+--- git status --short
