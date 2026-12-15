@@ -4,6 +4,7 @@ local cliLib = require("../cli")
 local fs = require("@lune/fs")
 local lessonsLib = require("../lessons")
 local process = require("@lune/process")
+local settings = require("../../lib/settings")
 local stdio = require("@lune/stdio")
 
 -- The parsed lessons of a loaded tree; a lesson that fails to parse is left out and named on stderr.
@@ -72,6 +73,23 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	local when = opts["--when"] and opts["--when"][1]
 	if opts["--when"] and (#opts["--when"] > 1 or (when ~= "design" and when ~= "build")) then
 		usage("--when is design or build")
+	end
+	local harvestFlag = if opts["--check"]
+		then "--check"
+		elseif opts["--uncovered"] then "--uncovered"
+		elseif opts["--unattributed"] then "--unattributed"
+		else nil
+	if harvestFlag and (process.env.ZN_LESSONS_HARVEST or "") == "" then
+		local gate, gateErr = settings.readOrigin(".")
+		if gateErr then
+			stdio.ewrite(`{gateErr}\n`)
+		end
+		if gate.lessons_harvest == "suspended" then
+			print(
+				`SKIP harvest ({harvestFlag}): lessons harvest is suspended (origin/main:z-nile/settings.toml)`
+			)
+			return
+		end
 	end
 	local tree = lessonsLib.load(".")
 	local sources = lessonsLib.sources(tree.items)

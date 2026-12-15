@@ -16,6 +16,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/host"
 	"znile/internal/store"
 )
 
@@ -158,22 +159,30 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.EngineErr(err)
 	}
 	issueDocText := string(issueDocRaw)
-	mutantsPath := filepath.Join(e.RepoRoot, filepath.FromSlash(issue.Dir), "mutants.md")
-	mutantsText := ""
-	hasMutants := false
-	if raw, rerr := os.ReadFile(mutantsPath); rerr == nil {
-		mutantsText = string(raw)
-		hasMutants = true
+	origGate, gateWarn := host.ReadOriginSettings(ctx, e.RepoRoot, e.Environ)
+	if gateWarn != "" {
+		fmt.Fprintf(e.Stderr, "%s\n", gateWarn)
 	}
-	if why := deliveryutil.MutantsRefusal(deliveryutil.MutantsInput{
-		TestPlan: guardutil.ExtractSection(issueDocText, "Test plan"),
-		Risk:     cli.LenientFront(issueDocText)["risk"],
-		Paths:    layerPaths,
-		HasFile:  hasMutants,
-		File:     mutantsText,
-		Name:     id,
-	}); why != nil {
-		return stateutil.CLIFail(why.Error())
+	if cli.EnvLookup(e.Environ, "ZN_MUTANTS") == "" && origGate.Mutants == host.SwitchSuspended {
+		fmt.Fprintf(e.Stdout, "note: mutants.md check suspended (origin/main:z-nile/settings.toml)\n")
+	} else {
+		mutantsPath := filepath.Join(e.RepoRoot, filepath.FromSlash(issue.Dir), "mutants.md")
+		mutantsText := ""
+		hasMutants := false
+		if raw, rerr := os.ReadFile(mutantsPath); rerr == nil {
+			mutantsText = string(raw)
+			hasMutants = true
+		}
+		if why := deliveryutil.MutantsRefusal(deliveryutil.MutantsInput{
+			TestPlan: guardutil.ExtractSection(issueDocText, "Test plan"),
+			Risk:     cli.LenientFront(issueDocText)["risk"],
+			Paths:    layerPaths,
+			HasFile:  hasMutants,
+			File:     mutantsText,
+			Name:     id,
+		}); why != nil {
+			return stateutil.CLIFail(why.Error())
+		}
 	}
 
 	okCheck, checkErr := deliveryutil.RunCheck(ctx, e, *issue, nil)

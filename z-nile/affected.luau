@@ -35,10 +35,11 @@ local base: string? = nil
 local only: string? = nil
 local staticOnly = false
 local ownAcceptance = false
-local touches: string? = nil
+local touchesList: { string } = {}
 local explicit: { string } = {}
 local i = 1
-while i <= #process.args do
+local nArgs = #process.args
+while i <= nArgs do
 	local a = process.args[i]
 	if a == "--base" then
 		base = process.args[i + 1]
@@ -46,8 +47,13 @@ while i <= #process.args do
 	elseif a == "--static" then
 		staticOnly = true
 	elseif a == "--touches" then
-		touches = process.args[i + 1]
 		i += 1
+		local val = process.args[i]
+		if not val or val == "" then
+			stdio.ewrite("affected: --touches requires a value\n")
+			process.exit(2)
+		end
+		table.insert(touchesList, val)
 	elseif a == "--own-acceptance" then
 		ownAcceptance = true
 	elseif a == "--project" then
@@ -67,12 +73,17 @@ if only and not projects.named(reg, only) then
 end
 local rules = sel.rules(reg)
 local files = if #explicit > 0 then explicit else changes.files(base)
-if touches then
-	local prefix = (string.gsub(touches, "/+$", "")) .. "/"
-	for _, f in files :: { string } do
-		if string.sub(f, 1, #prefix) == prefix then
-			print("yes")
-			process.exit(0)
+if #touchesList > 0 then
+	for _, raw in touchesList do
+		local clean = string.gsub(raw, "/+$", "")
+		if clean ~= "" then
+			local prefix = clean .. "/"
+			for _, f in files :: { string } do
+				if f == clean or string.sub(f, 1, #prefix) == prefix then
+					print("yes")
+					process.exit(0)
+				end
+			end
 		end
 	end
 	print("no")

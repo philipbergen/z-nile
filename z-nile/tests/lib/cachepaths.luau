@@ -126,8 +126,11 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['c="$(prefix "${homes[$i]}").cache"'] = "a project home's .cache folder (c0120): made with mkdir -p and its top-level links unlinked, as the root's",
 		['out="$(prefix "$h").cache/check.rbxl"'] = `a project's game place, built in the user temp folder by build_place, then {RENAMED}`,
 		['[[ $stem == default ]] || out="$(prefix "$h").cache/check-$stem.rbxl"'] = `a project's other places, built like the game place, then {RENAMED}`,
-		['go_in() { (cd z-nile/go && GOCACHE="$root_dir/.cache/go-build" "$@"); }'] = "Go's build cache for the live layer's stages (f0424): Go writes it as the gate's own process, never through a link a spec could swap in (the top-level links are unlinked first)",
+		['go_in() { (cd z-nile/go && GOCACHE=$(go_shared_cache "$root_dir/.cache/go-build") "$@"); }'] = "Go's build cache fallback for jailed specs (f0424, c0609): go_shared_cache returns the fallback without following links when jailed or shared cache is symlinked",
 		['par_start "go build (znlive)" bash z-nile/lib/gobuild.sh "$root_dir" "$root_dir/.cache/bin/znlive"'] = `the live layer's binary (f0424), built beside its name and renamed onto it by gobuild.sh (rename(2), never through a link)`,
+	},
+	["z-nile/lib/goenv.sh"] = {
+		["local base=${XDG_CACHE_HOME:-$HOME/.cache}"] = "user cache root under HOME/.cache/zn/go-build for shared GOCACHE (c0609); checked for symlinks and probed before use, else falls back",
 	},
 	["z-nile/lib/watch.luau"] = {
 		["return `{main}/.cache/watch-net`"] = "d0383: the net's files folder in the main checkout (a path the kick and the net write under; the fence guards it)",
@@ -188,6 +191,8 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['fs.writeDir(".cache")'] = "the folder itself (fs.writeDir of an existing folder writes nothing)",
 	},
 	["z-nile/engine/cmd/sync.luau"] = {
+		["fs.writeDir(`{mainRoot}/.cache`)"] = "the main checkout's folder itself before acquiring sync-board.lock (fs.writeDir of an existing folder writes nothing)",
+		["local lockPath = `{mainRoot}/.cache/sync-board.lock`"] = "c0609: opened O_RDWR|O_CREAT|O_NOFOLLOW with non-blocking flock so concurrent --board-only refreshes coalesce safely without following symlinks",
 		["fs.writeDir(`{root}/.cache`)"] = "the main checkout's folder itself (c0070's board refresh; fs.writeDir of an existing folder writes nothing)",
 		["sh.writeReplacing(`{root}/.cache/board.html`, page)"] = `the main checkout's board page (c0070's board refresh): {RENAMED}`,
 	},

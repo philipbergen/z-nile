@@ -45,7 +45,7 @@ if [[ -n $auto && -f $out.failed && "$(head -n1 "$out.failed")" == "$id" ]]; the
   exit 4
 fi
 mkdir -p "$(dirname "$out")"
-cache="$(cd "$(dirname "$out")/.." && pwd -P)/go-build"
+cache="$(go_shared_cache "$(cd "$(dirname "$out")/.." && pwd -P)/go-build")"
 tmp=$(mktemp "$out.XXXXXX")
 if ! built=$(cd "$src" && GOCACHE="$cache" go build -ldflags "-X main.build=$id" -o "$tmp" ./cmd/znlive 2>&1); then
   rm -f "$tmp"

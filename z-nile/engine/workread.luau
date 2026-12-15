@@ -26,9 +26,11 @@ local restackplan = require("./restackplan")
 local rounds = require("./rounds")
 local sendback = require("./sendback")
 local sessionread = require("./sessionread")
+local settings = require("../lib/settings")
 local sh = require("../lib/sh")
 local stack = require("./stack")
 local statusLib = require("./status")
+local stdio = require("@lune/stdio")
 local store = require("./store")
 local work = require("./work")
 
@@ -572,7 +574,8 @@ local function blockFor(
 	docs: { [string]: string },
 	under: { [string]: { string } },
 	promoted: { [string]: { [string]: string } },
-	onMembers: { string }?
+	onMembers: { string }?,
+	preCodeApproval: boolean?
 ): string
 	local front = frontText(text)
 	local status = statusLib.effective(front, at.state)
@@ -590,6 +593,7 @@ local function blockFor(
 			members = {},
 			files = {},
 			loaded = false,
+			preCodeApproval = preCodeApproval,
 		})
 		return why or ""
 	end
@@ -668,6 +672,7 @@ local function blockFor(
 		members = members,
 		files = raftFiles,
 		loaded = true,
+		preCodeApproval = preCodeApproval,
 		light = front.light == "true",
 		onMembers = onMembers,
 	})
@@ -724,7 +729,8 @@ local function activePreAndRework(
 	tips: { [number]: Tip },
 	reg: projects.Registry,
 	byId: { [string]: At },
-	docs: { [string]: string }
+	docs: { [string]: string },
+	preCodeOff: boolean?
 ): ({ [string]: string }?, { [string]: { summary: string, layer: string } }?)
 	local top = highestTip(tips)
 	local readRef = if top then (top :: Tip).sha else "origin/main"
@@ -751,33 +757,39 @@ local function activePreAndRework(
 			local level = rounds.level(mf.risk)
 			if level ~= "easy" then
 				local folder, promoted = readActiveMemberAt(readRef, fact.root, mid, reg)
-				local parts, err = contract.build(
-					folder[`{mid}.md`] or "",
-					folder["check.sh"] or "",
-					readycheck.specs(folder, promoted),
-					folder["guesses.md"]
-				)
-				local why: string? = if not parts then err else approval.shortOf(parts, folder["approval.md"])
-				if rwText then
-					local entries, perr = sendback.parse(rwText)
-					if not entries then
-						why = `{sendback.FILE} does not parse: {perr}`
-					elseif not why and parts then
-						local st = sendback.state(
-							entries,
-							mf.design == "ready",
-							contract.hash(parts),
-							"backlog",
-							nil,
-							sendback.lastApprovalWhen(folder["approval.md"])
-						)
-						if st.since ~= nil then
-							why = `reworked since approval (W{st.since})`
+				local hasApp = folder["approval.md"] ~= nil
+				if not preCodeOff or hasApp or rwText then
+					local parts, err = contract.build(
+						folder[`{mid}.md`] or "",
+						folder["check.sh"] or "",
+						readycheck.specs(folder, promoted),
+						folder["guesses.md"]
+					)
+					local why: string? = nil
+					if not preCodeOff or hasApp then
+						why = if not parts then err else approval.shortOf(parts, folder["approval.md"])
+					end
+					if rwText then
+						local entries, perr = sendback.parse(rwText)
+						if not entries then
+							why = `{sendback.FILE} does not parse: {perr}`
+						elseif not why and parts then
+							local st = sendback.state(
+								entries,
+								mf.design == "ready",
+								contract.hash(parts),
+								"backlog",
+								nil,
+								sendback.lastApprovalWhen(folder["approval.md"])
+							)
+							if st.since ~= nil then
+								why = `reworked since approval (W{st.since})`
+							end
 						end
 					end
-				end
-				if why then
-					preCode[mid] = why
+					if why then
+						preCode[mid] = why
+					end
 				end
 			end
 		elseif layer.finished and rwText then
@@ -1325,6 +1337,14 @@ function workread.collect(asked: string?): work.Input
 		promoted[dir] = bag
 	end
 	local holders = holdersOf()
+	local preCodeOn = (process.env.ZN_PRE_CODE_APPROVAL or "") ~= ""
+	if not preCodeOn then
+		local g, gerr = settings.readOrigin(".")
+		if gerr then
+			stdio.ewrite(`{gerr}\n`)
+		end
+		preCodeOn = g.pre_code_approval ~= "off"
+	end
 	-- f0421: the working tree's copy of a raft's own document counts only in a checkout of that raft's TOP layer branch;
 	-- from the main checkout (or another raft's) the main copy would shadow a ruling committed on the layer
 	local heldHere = workread.held()
@@ -1417,7 +1437,7 @@ function workread.collect(asked: string?): work.Input
 				limitsProblem
 			)
 			if at.state ~= "done" then
-				fact.block = blockFor(id, at, text, byId, docs, under, promoted)
+				fact.block = blockFor(id, at, text, byId, docs, under, promoted, nil, preCodeOn)
 			end
 			fact.stamp = frontText(text).status
 			fact.kind = frontText(text).type
@@ -1470,7 +1490,7 @@ function workread.collect(asked: string?): work.Input
 						id,
 						(snapshot :: Snapshot).paths,
 						(snapshot :: Snapshot).read,
-						{ onMembers = deps }
+						{ onMembers = deps, preCodeApproval = preCodeOn }
 					)
 					readyWhy = verdict.why
 					isLight = verdict.why == nil and verdict.light == true
@@ -1596,15 +1616,25 @@ function workread.collect(asked: string?): work.Input
 			if on then
 				for _, other in rafts do
 					if other.id == on then
-						fact.blockOn =
-							blockFor(fact.id, at, docs[at.path], byId, docs, under, promoted, other.issues)
+						fact.blockOn = blockFor(
+							fact.id,
+							at,
+							docs[at.path],
+							byId,
+							docs,
+							under,
+							promoted,
+							other.issues,
+							preCodeOn
+						)
 					end
 				end
 			end
 		end
 		-- f0465: pre-code approval and open code rework for active rafts
 		if at and fact.where == "active" then
-			local preCode, codeRw = activePreAndRework(fact, activeTips[fact.id] or {}, reg, byId, docs)
+			local preCode, codeRw =
+				activePreAndRework(fact, activeTips[fact.id] or {}, reg, byId, docs, not preCodeOn)
 			fact.preCodeUnapproved = preCode
 			fact.codeRework = codeRw
 		end

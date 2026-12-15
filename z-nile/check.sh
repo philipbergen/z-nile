@@ -134,10 +134,21 @@ app_page() {
   return "$rc"
 }
 app_page_wanted() {
-  local f
+  local f found=
   [[ -f z-nile/app/index.html ]] || return 1
-  for f in "${APP_NODE[@]}"; do [[ -f $f ]] && return 0; done
-  return 1
+  for f in "${APP_NODE[@]}"; do [[ -f $f ]] && { found=1; break; }; done
+  [[ -n $found ]] || return 1
+  [[ ${mode:-affected} == full ]] && return 0
+  local touched
+  touched=$(lune run z-nile/affected -- --touches z-nile/app \
+    --touches z-nile/tests/tooling/app-page-harness.js \
+    --touches z-nile/tests/tooling/app-surfaces.node.js \
+    --touches z-nile/tests/tooling/app-live.node.js \
+    --touches z-nile/tests/tooling/app-links.node.js \
+    --touches z-nile/tests/tooling/app-md.node.js \
+    --touches z-nile/tests/acceptance/f0483/setup-ui.node.js \
+    ${base_args[@]+"${base_args[@]}"}) || return 0
+  [[ $touched == yes ]]
 }
 gate_start=$(par_now)
 
@@ -351,17 +362,34 @@ fi
 if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then
   par_start "app page (node)" app_page
 fi
-# the live layer's Go stages, concurrent with the rest; Go's build cache is this checkout's .cache/go-build
+# the live layer's Go stages, concurrent with the rest; Go's build cache is shared outside jailed specs (c0609)
 [[ -z $go_note ]] || echo "$go_note"
-go_in() { (cd z-nile/go && GOCACHE="$root_dir/.cache/go-build" "$@"); }
+go_in() { (cd z-nile/go && GOCACHE=$(go_shared_cache "$root_dir/.cache/go-build") "$@"); }
 go_format() {
   local bad
   bad=$(cd z-nile/go && gofmt -l .) || return 1
   [[ -z $bad ]] || { printf 'gofmt: these files need formatting (gofmt -w):\n%s\n' "$bad"; return 1; }
 }
+go_test_flags() {
+  local cache_flag="-count=1"
+  if [[ ${mode:-affected} != full && -z ${ZN_GO_TEST_CACHE:-} ]]; then
+    if [[ $(lune run z-nile/settings -- --gate go_test_cache 2>/dev/null) == on ]]; then
+      cache_flag=""
+    fi
+  fi
+  if [[ -n $cache_flag ]]; then
+    printf '%s\n' "$cache_flag" "-timeout" "300s" "./..."
+  else
+    printf '%s\n' "-timeout" "300s" "./..."
+  fi
+}
 go_test_guarded() {
+  local flags=() flag
+  while IFS= read -r flag; do
+    [[ -n $flag ]] && flags+=("$flag")
+  done < <(go_test_flags)
   go_in go run ./cmd/sigguard . || return 1
-  go_in pickman_signal_jail -- go test -count=1 -timeout 300s ./...
+  go_in pickman_signal_jail -- go test "${flags[@]}"
 }
 root_dir=$(pwd -P)
 if [[ -n $go_checks ]]; then

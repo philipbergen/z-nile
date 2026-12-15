@@ -20,10 +20,10 @@ import (
 
 // options are the parsed command line; files are the changed paths named on it.
 type options struct {
-	base, only, touches string
-	hasTouches          bool
-	static, own         bool
-	files               []string
+	base, only  string
+	touches     []string
+	static, own bool
+	files       []string
 }
 
 func parse(args []string) (options, error) {
@@ -42,7 +42,7 @@ func parse(args []string) (options, error) {
 			case "--project":
 				o.only = args[i]
 			default:
-				o.touches, o.hasTouches = args[i], true
+				o.touches = append(o.touches, args[i])
 			}
 		case "--static":
 			o.static = true
@@ -85,11 +85,22 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	if len(changed) == 0 {
 		changed = watchmap.ChangedFiles(ctx, e.RepoRoot, e.Environ, o.base)
 	}
-	if o.hasTouches {
+	if len(o.touches) > 0 {
 		answer := "no"
-		for _, f := range changed {
-			if strings.HasPrefix(f, strings.TrimRight(o.touches, "/")+"/") {
-				answer = "yes"
+		for _, raw := range o.touches {
+			clean := strings.TrimRight(raw, "/")
+			if clean == "" {
+				continue
+			}
+			prefix := clean + "/"
+			for _, f := range changed {
+				if f == clean || strings.HasPrefix(f, prefix) {
+					answer = "yes"
+					break
+				}
+			}
+			if answer == "yes" {
+				break
 			}
 		}
 		fmt.Fprintln(e.Stdout, answer)

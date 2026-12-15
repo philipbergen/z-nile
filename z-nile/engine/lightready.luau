@@ -11,14 +11,17 @@
 local easy = require("./easy")
 local fs = require("@lune/fs")
 local light = require("./light")
+local process = require("@lune/process")
 local publish = require("./publish")
 local raftplan = require("./raftplan")
 local readycheck = require("./readycheck")
 local readyfacts = require("./readyfacts")
 local rounds = require("./rounds")
 local sendback = require("./sendback")
+local settings = require("../lib/settings")
 local sh = require("../lib/sh")
 local statusLib = require("./status")
+local stdio = require("@lune/stdio")
 local store = require("./store")
 
 local lightready = {}
@@ -26,6 +29,7 @@ local lightready = {}
 export type Opts = {
 	onMembers: { string }?, -- members of the raft `--on` names, taken as done (f0399)
 	dispatched: boolean?, -- ready under ./zn dispatch (every member needs an approval that holds)
+	preCodeApproval: boolean?, -- c0609: pre-resolved by caller so bulk scans warn once
 }
 
 export type Check = {
@@ -175,6 +179,18 @@ function lightready.check(id: string, paths: { string }, read: (string) -> strin
 	})
 	local isLight = rule == nil
 	local o: Opts = opts or {}
+	local preCodeOn: boolean
+	if o.preCodeApproval ~= nil then
+		preCodeOn = o.preCodeApproval
+	elseif (process.env.ZN_PRE_CODE_APPROVAL or "") ~= "" then
+		preCodeOn = true
+	else
+		local g, gerr = settings.parseGate(read(settings.FILE))
+		if gerr then
+			stdio.ewrite(`{gerr}\n`)
+		end
+		preCodeOn = g.pre_code_approval ~= "off"
+	end
 	local specs = readycheck.specs(files, {})
 	local refused = readyfacts.singleFrom(
 		{
@@ -193,6 +209,7 @@ function lightready.check(id: string, paths: { string }, read: (string) -> strin
 		{
 			light = isLight,
 			requireApproval = o.dispatched,
+			preCodeApproval = preCodeOn,
 			onMembers = o.onMembers,
 		}
 	)

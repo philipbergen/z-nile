@@ -20,6 +20,7 @@ import (
 	cmdquery "znile/internal/cmd/query"
 	cmdreap "znile/internal/cmd/reap"
 	cmdrun "znile/internal/cmd/run"
+	cmdsync "znile/internal/cmd/sync"
 	"znile/internal/host"
 	"znile/internal/livecmd"
 	"znile/internal/payload"
@@ -108,7 +109,22 @@ func run(args []string, d deps) int {
 	if len(args) > 0 && args[0] == "release" && isGitHubReleaseArgs(args[1:]) {
 		return runRelease(args[1:], d)
 	}
+	if len(args) >= 2 && args[0] == "sync" && args[1] == "--board-detach" {
+		if len(args) < 3 || args[2] == "" {
+			fmt.Fprintln(d.stderr, "sync: --board-detach requires mainRoot")
+			return 2
+		}
+		if err := cmdsync.RunDetach(args[2], d.env); err != nil {
+			fmt.Fprintf(d.stderr, "sync: %v\n", err)
+			return 1
+		}
+		return 0
+	}
 	if len(args) > 0 && args[0] == "run" {
+		runEnv, ok := waitBoardReparent(d.env)
+		if !ok {
+			return 1
+		}
 		var dir string
 		if d.cwd != nil {
 			if c, err := d.cwd(); err == nil {
@@ -117,7 +133,7 @@ func run(args []string, d deps) int {
 		}
 		return cmdrun.Run(context.Background(), args[1:], cmdrun.Options{
 			Dir:    dir,
-			Env:    d.env,
+			Env:    runEnv,
 			Stdin:  d.stdin,
 			Stdout: d.stdout,
 			Stderr: d.stderr,
@@ -900,4 +916,38 @@ func withLuneFirst(env []string, bin string, roots ...string) []string {
 		entries = []string{"/usr/bin", "/bin"}
 	}
 	return append(out, "PATH="+bin+":"+strings.Join(entries, ":"))
+}
+
+// waitBoardReparent waits for a detached `zn-sync-board` session leader to be reparented away from its short-lived
+// intermediate `--board-detach` starter and raises soft RLIMIT_CPU to the hard limit before entering `cmdrun.Run`
+// (c0609 / zz-test/detached-helpers-meet-the-reaper).
+func waitBoardReparent(environ []string) ([]string, bool) {
+	starterRaw := ""
+	clean := make([]string, 0, len(environ))
+	for _, kv := range environ {
+		if v, ok := strings.CutPrefix(kv, "_ZN_BOARD_STARTER_PID="); ok {
+			starterRaw = v
+			continue
+		}
+		clean = append(clean, kv)
+	}
+	if starterRaw == "" {
+		return environ, true
+	}
+	starter, err := strconv.Atoi(starterRaw)
+	if err != nil || starter <= 0 {
+		return clean, false
+	}
+	for i := 0; i < 50 && os.Getppid() == starter; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if os.Getppid() == starter {
+		return clean, false
+	}
+	var rl syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_CPU, &rl); err == nil && rl.Cur < rl.Max {
+		rl.Cur = rl.Max
+		_ = syscall.Setrlimit(syscall.RLIMIT_CPU, &rl)
+	}
+	return clean, true
 }
