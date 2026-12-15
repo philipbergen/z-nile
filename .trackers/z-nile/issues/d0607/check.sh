@@ -9,6 +9,9 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: with none and with all of the session's git config variables set, every Init control step runs and passes" \
+  lune run tests/run -- "$A/controls-run.spec.luau"
+check "AC2: a control step's git reads only the fixture's .gitconfig with none, each alone and all of the variables set" \
+  lune run tests/run -- "$A/control-env-each.spec.luau"
 
 finish
