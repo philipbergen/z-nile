@@ -1,0 +1,2 @@
+- note c0558's pinned narrowed places.spec fails the gate's type stage; prep ran stylua and the specs only (erred z-design): z-design/prep-specs-pass-format-and-lint
+- final-review-001 F1 (erred zz-execute): one-off: the owner's ruling lived only in ignored dispatch state; posted on the PR
