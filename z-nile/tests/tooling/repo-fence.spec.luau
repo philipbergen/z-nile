@@ -379,6 +379,14 @@ ALLOWED["z-nile/tests/acceptance/f0526/skills-and-hooks.spec.luau"] = {
 	PICKMAN_TEST_FENCE = "clears the marker for one hook or status process against a fixture, never for git or a run (f0526)",
 	PICKMAN_FENCE_ = "clears PICKMAN_FENCE_SPECS for one hook or status process against a fixture, never for git or a run (f0526)",
 }
+-- d0605: its acceptance spec drives repo-fence.spec.luau in a throwaway .cache fixture child process
+local D0605 = renamed.id("d0605")
+ALLOWED[`z-nile/tests/acceptance/{D0605}/repo-fence-hooks.spec.luau`] = {
+	GIT_CONFIG_ = "copies outer fence GIT_CONFIG_* (filtering core.hooksPath) for a .cache fixture child process only (d0605)",
+	PICKMAN_FENCE_ = "appends the throwaway .cache fixture .git dir to PICKMAN_FENCE_REAL_GIT for that child process only (d0605)",
+	hooksPath = "sets or tests core.hooksPath inside the throwaway .cache fixture checkout only (d0605)",
+	["sandbox-exec"] = "sets PICKMAN_TEST_JAIL for the throwaway .cache fixture child process only (d0605)",
+}
 -- The guard's own hooks (and their helper .repo.sh) name what they guard.
 local EXEMPT_DIRS = { "z-nile/lib/git-hooks/" }
 local function exempt(path: string): boolean
@@ -470,30 +478,40 @@ return t.spec("repository fence", function(it)
 		-- Under the jail the kernel denies every write to this repository (the next case), so no hook is set: a
 		-- fixture's own hooks run natively. Elsewhere the guard's hooks are configured for every git. Either way
 		-- the guard script refuses this repository when git calls it.
-		local configured = trim(process.exec("git", { "config", "core.hooksPath" }).stdout)
-		if env.PICKMAN_TEST_JAIL == "sandbox-exec" then
-			t.expect(configured).toBe("")
-		else
-			-- the first guard's hook folder stays in force down a chain of runs, so check what it holds
-			t.expect(fs.isFile(`{configured}/reference-transaction`)).toBe(true)
-			t.expect(fs.isFile(`{configured}/pre-push`)).toBe(true)
-		end
-		local hooks = `{checkout}/z-nile/lib/git-hooks`
-		t.expect(fs.isFile(`{hooks}/reference-transaction`)).toBe(true)
-		t.expect(fs.isFile(`{hooks}/pre-push`)).toBe(true)
-		local refused = process.exec(`{hooks}/reference-transaction`, { "prepared" }, { cwd = here })
-		t.expect(refused.ok).toBe(false)
-		t.expect(string.find(refused.stderr, "refused", 1, true) ~= nil).toBe(true)
-		-- and a fixture repository may still update its own refs
 		local fixture = `{here}/.cache/repo-fence-own`
 		if fs.isDir(fixture) then
 			fs.removeDir(fixture)
 		end
 		fs.writeDir(fixture)
-		process.exec("git", { "init", "-q" }, { cwd = fixture })
-		local own = process.exec(`{hooks}/reference-transaction`, { "prepared" }, { cwd = fixture })
-		fs.removeDir(fixture)
-		t.expect(own.ok).toBe(true)
+		local ok, err = pcall(function()
+			local init = process.exec("git", { "init", "-q" }, { cwd = fixture })
+			t.expect(init.ok).toBe(true)
+			if env.PICKMAN_TEST_JAIL == "sandbox-exec" then
+				local configured =
+					trim(process.exec("git", { "config", "core.hooksPath" }, { cwd = fixture }).stdout)
+				t.expect(configured).toBe("")
+			else
+				local configured = trim(process.exec("git", { "config", "core.hooksPath" }).stdout)
+				-- the first guard's hook folder stays in force down a chain of runs, so check what it holds
+				t.expect(fs.isFile(`{configured}/reference-transaction`)).toBe(true)
+				t.expect(fs.isFile(`{configured}/pre-push`)).toBe(true)
+			end
+			local hooks = `{checkout}/z-nile/lib/git-hooks`
+			t.expect(fs.isFile(`{hooks}/reference-transaction`)).toBe(true)
+			t.expect(fs.isFile(`{hooks}/pre-push`)).toBe(true)
+			local refused = process.exec(`{hooks}/reference-transaction`, { "prepared" }, { cwd = here })
+			t.expect(refused.ok).toBe(false)
+			t.expect(string.find(refused.stderr, "refused", 1, true) ~= nil).toBe(true)
+			-- and a fixture repository may still update its own refs
+			local own = process.exec(`{hooks}/reference-transaction`, { "prepared" }, { cwd = fixture })
+			t.expect(own.ok).toBe(true)
+		end)
+		if fs.isDir(fixture) then
+			fs.removeDir(fixture)
+		end
+		if not ok then
+			error(err, 0)
+		end
 	end)
 
 	it("on macOS this run can write nothing in the checkout outside .cache", function()
