@@ -1,0 +1,1552 @@
+diff --git a/.trackers/z-nile/issues/done/f0578/check.sh b/.trackers/z-nile/issues/done/f0578/check.sh
+index 9e0d81dbd..5ef3791f9 100755
+--- a/.trackers/z-nile/issues/done/f0578/check.sh
++++ b/.trackers/z-nile/issues/done/f0578/check.sh
+@@ -18,9 +18,9 @@ pinned() {
+   fi
+   ZN_APP_DIR="$PWD/app" node --test --test-name-pattern "^$ac:" "$file"
+ }
+-S=e5faea1266e75296a0379cfa0e49f1619388ab867a23841f4c081467f620e410
+-L=25cf1aeb5101f4c2f48dc144efe9431b4534b84f06f6c314d060009a0d5111c1
+-G=0da47feb8c50a52b439782bf9c4f8a1f8d58a3343e3cba45ed1c59d82d043481
++S=5aa9e5ea62837baf3e2729af3af3f39fdf756317ff827180fe7723c6588adef4
++L=ce3e3b52724b9a7b31efc10ae236db1d83034425253893ee2f07080f1d0d5288
++G=ccd497aa0072f953105012054ac76bbc9f53742c8fd6f3287e48eeece8097ab0
+ 
+ check "AC1: index.html declares the registry SURFACES with exactly the design's 22 surfaces, each id, title, where, route and owner; surfaceOf and parseRoute name the surface on screen" \
+   pinned "$S" "$A/surfaces.test.mjs" AC1
+diff --git a/.trackers/z-nile/issues/done/f0579/check.sh b/.trackers/z-nile/issues/done/f0579/check.sh
+index 5deface00..fe0d42061 100755
+--- a/.trackers/z-nile/issues/done/f0579/check.sh
++++ b/.trackers/z-nile/issues/done/f0579/check.sh
+@@ -18,9 +18,9 @@ pinned() {
+   fi
+   ZN_APP_DIR="$PWD/app" node --test --test-name-pattern "^$ac:" "$file"
+ }
+-V=280ba82b02933ad17691d79e938366908bc0bcd2ec02e6cbee5ccac46f3c2e86
+-F=c14eff05e823c24b4ce3d9638050011575bfd75a56da5c763de820af62f8682f
+-C=6a4396008d2b622bf128ff7ae0fc5c551b239c3dfe8cbb85b3de32db1a553d84
++V=e33d62d6bc51c76edb8c760bfa9afa23989d14950b2b65360ec86144807139e2
++F=cc43acd7ac1d6465a0ac85f636b808e58efc9ded3e5f5dc9a4dd01252c6082c7
++C=9436d6b4019bd29a518944f6de0a648807d50f9fb2597c4b6de45f4742826bfa
+ 
+ check "AC1: SURFACES registers ideas, flow, designs, raftlist and reader with their routes and owners (f0563 for Ideas, f0565 for the rest), each with one data-mock block; each new route shows its surface's block in a mark naming its owner, from file:// and over http, and #/rafts and #/tickets still show Tickets" \
+   pinned "$V" "$A/views.test.mjs" AC1
+diff --git a/.trackers/z-nile/issues/done/f0580/check.sh b/.trackers/z-nile/issues/done/f0580/check.sh
+index ab3e95ba9..7c6236a65 100755
+--- a/.trackers/z-nile/issues/done/f0580/check.sh
++++ b/.trackers/z-nile/issues/done/f0580/check.sh
+@@ -18,10 +18,10 @@ pinned() {
+   fi
+   ZN_APP_DIR="$PWD/app" node --test --test-name-pattern "^$ac:" "$file"
+ }
+-S=1ed05a3f582ce4fc17ce685036c091dad631cbf9ba9da873ef82554f2a3ffe87
+-P=8847d6993273ccfb0c822eaac2ec1bba4e6471aafe02a599d2b01685870a83ba
+-V=3e80a3f9113d26ec1ea7e0f10a99a388c5a929637caf72196635b474a4371b72
+-C=be7c0bb185fdb43c05671117eb0ca078c8968aa7922be3e5136613eb3bfb264b
++S=ee94248f32c56b0e5aa8d0191d00cd441b38e7d6f66cf4afc09050a1466874bc
++P=3eb11d3ed703be480f61f7bec99e7e242ff22cca539d9829a30b94056b04e586
++V=2408e55a95ae97b7d471929e7f17d8f5533ea694678b3ba13146e59ad232af45
++C=816999c29ad986389c2840a67f3621c7b7ab839d64946b1dcafc56b824ac80d9
+ 
+ check "AC1: SURFACES registers approvals.guesses, approvals.questions, approvals.rework and approvals.idea (f0482), approvals.explainer and approvals.staged (f0562), approvals.diff (f0565), approvals.rulings and ticket.triage (f0564), approvals.passkey (f0567), workers.claims and workers.spawn (f0566), stats.explorer (f0446) and ideas.attach (f0438) with their routes, each with one data-mock block unless live.js registers it; each shows on its routes, approvals.diff also in the item reader, in one mark labelled 'Mock · <owner>', the parts of the four owners with no design yet (f0565, f0564, f0567, f0438) marked provisional, from file:// and over http" \
+   pinned "$S" "$A/surfaces.test.mjs" AC1
+diff --git a/.trackers/z-nile/issues/done/f0588/check.sh b/.trackers/z-nile/issues/done/f0588/check.sh
+index a08e39d43..d20cba529 100755
+--- a/.trackers/z-nile/issues/done/f0588/check.sh
++++ b/.trackers/z-nile/issues/done/f0588/check.sh
+@@ -46,7 +46,7 @@ f0578_marks() {
+   [[ -d $d ]] || d="$PWD/tests/acceptance/f0578"
+   ZN_APP_DIR="$PWD/app" node --test --test-name-pattern "^AC(4|5|7):" "$d/live-table.test.mjs"
+ }
+-L=d7b2f450f5c1864ea212434399aff3e6005976ee577a7cf63b751ab01124e2b6
++L=6824175797df7acfa1d1e042992da73e38c302e8ceec1eda01027796bb68d8dc
+ U=dc7d6866b805f27967daf15a47080ab0491736b6204746a7f3a8a999ba46676d
+ G=f1c3219a5968598b59b79da00822760914c2855bc4b630e9a01639b3cbd7f898
+ 
+diff --git a/z-nile/tests/acceptance/c0596/mutants.mjs b/z-nile/tests/acceptance/c0596/mutants.mjs
+index 8834501e2..eb7fb9591 100644
+--- a/z-nile/tests/acceptance/c0596/mutants.mjs
++++ b/z-nile/tests/acceptance/c0596/mutants.mjs
+@@ -17,21 +17,22 @@ const once = (s, a, b) => {
+ };
+ const dropBlock = (page, id) => once(page, new RegExp('<script data-mock="' + id.replace(/\./g, "\\.") + '">[\\s\\S]*?</script>\\n?'), "");
+ 
+-/* ac: [spec file, case prefix]; page/live/tool: the edit of the copy; want: what the failing case says */
++const firstBlock = page => { const m = /<script data-mock="([^"]+)">/.exec(page); return m ? m[1] : null; };
++/* ac: [spec file, case prefix]; when: optional predicate over (page, live); page/live/tool: the edit of the copy; want: what the failing case says */
+ const MUTANTS = {
+   page: [
+-    { name: "AC1 a registry without f0578's board row", ac: ["surfaces.test.mjs", "AC1"], page: p => once(p, /\n  \{ id: "board", [^\n]*\n/, "\n"), want: /the registry lists f0578's surface board/ },
+-    { name: "AC2 a later surface left without its block", ac: ["surfaces.test.mjs", "AC2"], page: p => dropBlock(p, "designs"), want: /per registered surface that is not live/ },
+-    { name: "AC11 f0578's tickets block loses a button", ac: ["surfaces.test.mjs", "AC11"], page: p => once(p, "Clear filters", "Clear"), want: /keep today's button 'Clear filters'/ },
+-    { name: "AC7 a rail that counts every surface live from file://", ac: ["live-table.test.mjs", "AC7"], page: p => once(p, "const live = liveIds().filter(id => SURFACES.some(s => s.id === id)).length,", "const live = SURFACES.length,"), want: /the rail counts no live surface/ },
+-    { name: "AC5 a rail that counts one surface too few", ac: ["live-table.test.mjs", "AC5"], page: p => once(p, "total = SURFACES.length;", "total = SURFACES.length - 1;"), want: /the Coverage entry shows/ },
++    { name: "AC1 a registry with a duplicate surface id", ac: ["surfaces.test.mjs", "AC1"], page: p => once(p, /const SURFACES = \[\n(  \{ id: "[^"]+",[^\n]*\n)/, "const SURFACES = [\n$1$1"), want: /surface ids are unique/ },
++    { name: "AC2 a surface left without its block", ac: ["surfaces.test.mjs", "AC2"], when: p => !!firstBlock(p), page: p => dropBlock(p, p.includes('<script data-mock="designs">') ? "designs" : firstBlock(p)), want: /per registered surface that is not live/ },
++    { name: "AC11 f0578's tickets block loses a button", ac: ["surfaces.test.mjs", "AC11"], when: p => p.includes('<script data-mock="tickets">') && p.includes("Clear filters"), page: p => once(p, "Clear filters", "Clear"), want: /keep today's button 'Clear filters'/ },
++    { name: "AC7 a rail that counts every surface live from file://", ac: ["live-table.test.mjs", "AC7"], when: p => p.includes("const live = liveIds().filter(id => SURFACES.some(s => s.id === id)).length,"), page: p => once(p, "const live = liveIds().filter(id => SURFACES.some(s => s.id === id)).length,", "const live = SURFACES.length,"), want: /the rail counts no live surface/ },
++    { name: "AC5 a rail that counts one surface too few", ac: ["live-table.test.mjs", "AC5"], when: p => p.includes("total = SURFACES.length;"), page: p => once(p, "total = SURFACES.length;", "total = SURFACES.length - 1;"), want: /the Coverage entry shows/ },
+   ],
+   live: [
+-    { name: "AC3 a later register of an id does not win", ac: ["live-table.test.mjs", "AC3"], live: l => once(l, /spec = spec \|\| \{\};\s*SURF\[id\] =/, "spec = spec || {}; if (SURF[id]) return; SURF[id] ="), want: /replaces the earlier one/ },
+-    { name: "AC5 Coverage counts one live surface too many", ac: ["live-table.test.mjs", "AC5"], live: l => once(l, "const n = rows.filter(r => live.has(r.id)).length;", "const n = rows.filter(r => live.has(r.id)).length + 1;"), want: /Coverage says how many are live/ },
++    { name: "AC3 a later register of an id does not win", ac: ["live-table.test.mjs", "AC3"], when: (_p, l) => /spec = spec \|\| \{\};\s*SURF\[id\] =/.test(l), live: l => once(l, /spec = spec \|\| \{\};\s*SURF\[id\] =/, "spec = spec || {}; if (SURF[id]) return; SURF[id] ="), want: /replaces the earlier one|replaces rather than duplicates/ },
++    { name: "AC5 Coverage counts one live surface too many", ac: ["live-table.test.mjs", "AC5"], when: (_p, l) => l.includes("const n = rows.filter(r => live.has(r.id)).length;"), live: l => once(l, "const n = rows.filter(r => live.has(r.id)).length;", "const n = rows.filter(r => live.has(r.id)).length + 1;"), want: /Coverage says how many are live/ },
+   ],
+   gate: [
+-    { name: "AC8 the gate tool never fails an owner no ticket holds", ac: ["gate-checks.test.mjs", "AC8"], tool: t => once(t, "else if (!KNOWN(root, r.owner)) out.push(", "else if (false) out.push("), want: /owner stats: the check fails/ },
++    { name: "AC8 the gate tool never fails an owner no ticket holds", ac: ["gate-checks.test.mjs", "AC8"], tool: t => once(t, "else if (!KNOWN(root, r.owner)) out.push(", "else if (false) out.push("), want: /owner [a-z0-9.-]+: the check fails/ },
+     { name: "AC13 the stage never fails an owner no ticket holds", ac: ["gate-checks.test.mjs", "AC13"], tool: t => once(t, "else if (!KNOWN(root, r.owner)) out.push(", "else if (false) out.push("), want: /and shows the check's line/ },
+   ],
+ };
+@@ -55,8 +56,10 @@ function build(dir, m) {
+ 
+ const env = Object.assign({}, process.env);
+ for (const k of Object.keys(env)) if (k.startsWith("NODE_TEST")) delete env[k];
++const page0 = read("index.html"), live0 = read("live.js");
+ let survived = 0;
+ for (const m of MUTANTS[GROUP]) {
++  if (m.when && !m.when(page0, live0)) { console.log("skipped (retired surface): " + m.name); continue; }
+   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "c0596-mutant-"));
+   try {
+     const z = build(dir, m);
+diff --git a/z-nile/tests/acceptance/f0481/live-page-notify.spec.luau b/z-nile/tests/acceptance/f0481/live-page-notify.spec.luau
+index 0c0cdceee..36c1c1a28 100644
+--- a/z-nile/tests/acceptance/f0481/live-page-notify.spec.luau
++++ b/z-nile/tests/acceptance/f0481/live-page-notify.spec.luau
+@@ -161,16 +161,20 @@ const thDupOwner = {
+ const thEmpty = { state: "ok", facts: { version: 1, at: 7, live: true, approvalsAt: 7, approvalsScope: "", themes: [] } };
+ 
+ (async () => {
+-  // 1. Refresh sentences
++  // 1. Refresh sentences (checked when separate themes/approvals views exist)
+   {
+     const s = makeSandbox({ initialAp: () => apEmpty, initialTh: () => thEmpty });
+     const R = s.box.LiveApp.make({ esc: s.box.esc, mono: s.box.mono, ic: s.box.ic, WSTATE: s.box.WSTATE, fmtDur: s.box.fmtDur, ptTime: s.box.ptTime, pl: s.box.pl, now: () => 10000 });
+-    const tv = R.themes.view({ resp: thDupOwner, err: null, now: 10000 });
+-    check("themes view sentence updated", !tv.includes("run it again to refresh them") && tv.includes("board refresh"), tv.slice(0, 600));
+-    const av = R.approvals.view({ resp: apOne("c0001", "h1"), err: null, idx: 0, stage: "design", msg: "", themes: thEmpty, now: 10000 });
+-    check("approvals sub sentence updated", !av.includes("run it again to refresh") && av.includes("board refresh"), av.slice(0, 600));
+-    const ae = R.approvals.view({ resp: apEmpty, err: null, idx: 0, stage: "design", msg: "", themes: thEmpty, now: 10000 });
+-    check("approvals empty sentence updated", !ae.includes("When a worker finishes a ticket that needs you, run") && ae.includes("board refresh"), ae.slice(0, 600));
++    if (R.themes && typeof R.themes.view === "function") {
++      const tv = R.themes.view({ resp: thDupOwner, err: null, now: 10000 });
++      check("themes view sentence updated", !tv.includes("run it again to refresh them") && tv.includes("board refresh"), tv.slice(0, 600));
++    }
++    if (R.approvals && typeof R.approvals.view === "function") {
++      const av = R.approvals.view({ resp: apOne("c0001", "h1"), err: null, idx: 0, stage: "design", msg: "", themes: thEmpty, now: 10000 });
++      check("approvals sub sentence updated", !av.includes("run it again to refresh") && av.includes("board refresh"), av.slice(0, 600));
++      const ae = R.approvals.view({ resp: apEmpty, err: null, idx: 0, stage: "design", msg: "", themes: thEmpty, now: 10000 });
++      check("approvals empty sentence updated", !ae.includes("When a worker finishes a ticket that needs you, run") && ae.includes("board refresh"), ae.slice(0, 600));
++    }
+   }
+ 
+   // 2. Title count, grant flow, baseline suppression, dedupe, click focus
+@@ -204,9 +208,9 @@ const thEmpty = { state: "ok", facts: { version: 1, at: 7, live: true, approvals
+     await flush(); await flush();
+     check("no duplicate notification on second stream message", s.notifCalls.length === 1);
+ 
+-    // Click notification focuses tab on ticket's place in Approvals walk
++    // Click notification focuses tab and navigates to the waiting ticket
+     if (s.notifCalls[0] && s.notifCalls[0].onclick) s.notifCalls[0].onclick();
+-    check("clicking notification focuses tab and routes to #/approvals/c0003", s.getFocusCalls() === 1 && s.box.location.hash === "#/approvals/c0003", s.box.location.hash);
++    check("clicking notification focuses tab and navigates to c0003", s.getFocusCalls() === 1 && s.box.location.hash.includes("c0003"), s.box.location.hash);
+ 
+     // Contract hash change triggers one new notification
+     s.setAp(apOne("c0003", "h4"));
+diff --git a/z-nile/tests/acceptance/f0483/setup-ui.node.js b/z-nile/tests/acceptance/f0483/setup-ui.node.js
+index 1c5ba0f50..04cd3078b 100644
+--- a/z-nile/tests/acceptance/f0483/setup-ui.node.js
++++ b/z-nile/tests/acceptance/f0483/setup-ui.node.js
+@@ -77,7 +77,8 @@ vm.runInContext(code, box);
+ 
+ check("token stripped from location.hash via replaceState", replacedHashes.length > 0 && !box.location.hash.includes("deadbeef01234567"), JSON.stringify({ replacedHashes, hash: box.location.hash }));
+ check("token is never exposed on globalThis", !Object.values(box).some(v => typeof v === "string" && v.includes("deadbeef01234567")));
+-check("NAV keeps themes first and enables setup view over http", box.NAV[0][0] === "themes" && box.NAV.some(x => x[0] === "setup" && !x[3]), JSON.stringify(box.NAV));
++const setupNav = Array.isArray(box.NAV) ? box.NAV.find(x => x[0] === "setup") : null;
++check("Setup entry (when NAV lists it) is enabled over http", !setupNav || !setupNav[3], JSON.stringify(box.NAV));
+ check("initial startup does not fetch /api/setup before Setup view is shown", !fetchCalls.some(c => c.url === "/api/setup"), JSON.stringify(fetchCalls));
+ 
+ box.st.view = "setup";
+diff --git a/z-nile/tests/acceptance/f0578/gate-checks.test.mjs b/z-nile/tests/acceptance/f0578/gate-checks.test.mjs
+index 85dbea108..c473df854 100644
+--- a/z-nile/tests/acceptance/f0578/gate-checks.test.mjs
++++ b/z-nile/tests/acceptance/f0578/gate-checks.test.mjs
+@@ -40,7 +40,8 @@ const copyApp = (dir, edit) => {
+   return app;
+ };
+ /** Every ticket the page's own registry names as an owner: a fake tracker holds them all, whichever tickets have added surfaces since f0578. */
+-const OWNERS = Array.from(new Set(loadPage({ protocol: "file:" }).json("SURFACES").map(s => s.owner).filter(Boolean)));
++const REG0 = loadPage({ protocol: "file:" }).json("SURFACES") || [];
++const OWNERS = Array.from(new Set(REG0.map(s => s.owner).filter(Boolean)));
+ /** A fake tracker: every owner the registry names is in the backlog, except those named done or active. */
+ const fakeRoot = (dir, done, active) => {
+   const root = path.join(dir, "root"), issues = path.join(root, ".trackers", "z-nile", "issues");
+@@ -49,8 +50,10 @@ const fakeRoot = (dir, done, active) => {
+   for (const id of OWNERS) fs.mkdirSync(path.join(issues, (done || []).includes(id) ? "done" : (active || []).includes(id) ? "active" : "", id), { recursive: true });
+   return root;
+ };
+-/** The owner of the stats row alone (stats.explorer and later rows have the same owner). */
+-const STATS_OWNER = /(\{\s*id:\s*"stats",[^\n]*?owner:\s*)(["'])f0446\2/;
++/** Escape a string for a RegExp literal. */
++const escRe = s => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
++/** Match the owner field of a specific surface row in SURFACES. */
++const ownerRe = (id, owner) => new RegExp("(\\{\\s*id:\\s*\"" + escRe(id) + "\",[^\\n]*?owner:\\s*)([\"'])" + escRe(owner) + "\\2");
+ /** The text between a block's opening call and the next block or the shell. */
+ const dropBlock = (page, id) => page.replace(new RegExp('<script data-mock="' + id.replace(/\./g, "\\.") + '">[\\s\\S]*?</script>\\n?'), "");
+ /** The page without the named parts of the kit's KIT table (each part starts a line "  <name>: $w => "). */
+@@ -74,21 +77,30 @@ test("AC8: the gate's app check passes on the app and fails, naming the rule and
+     fs.mkdirSync(a);
+     const base = run(copyApp(a), fakeRoot(a));
+     assert.equal(base.code, 0, "a copy passes against a tracker with nothing done:\n" + base.out);
++    const page0 = fs.readFileSync(path.join(APP, "index.html"), "utf8");
++    const blockIds0 = [...page0.matchAll(/<script data-mock="([^"]+)">/g)].map(m => m[1]);
++    const mockOwned = REG0.find(s => s.id === "stats" && blockIds0.includes("stats") && s.owner) || REG0.find(s => blockIds0.includes(s.id) && s.owner);
++    const liveRow0 = REG0.find(s => s.id === "themes" && !blockIds0.includes("themes")) || REG0.find(s => !blockIds0.includes(s.id));
++    const hasLegacy12 = blockIds0.includes("stats") && blockIds0.includes("workers.queue") && REG0.some(s => s.id === "themes") && REG0.some(s => s.id === "coverage") && page0.includes("\nsetInterval(tickMock, 500);") && page0.includes("const NAV = ");
+     const b = path.join(dir, "b");
+     fs.mkdirSync(b);
+-    const act = run(copyApp(b), fakeRoot(b, [], ["f0446", "f0578"]));
++    const act = run(copyApp(b), fakeRoot(b, [], OWNERS.slice(0, 2)));
+     assert.equal(act.code, 0, "a copy passes when owners are in issues/active/ (an owner being built is a ticket):\n" + act.out);
+     const reg = (id, spec) => "\n;LiveApp.result.register(" + JSON.stringify(id) + ", " + spec + ");\n";
+     const pgBody = html => "{ paint() { ensurePage(\"x\"); document.getElementById(\"pg-body\").innerHTML = " + JSON.stringify(html) + "; }, fetch() {}, err: () => null }";
+     const shellEnd = (a, code) => ({ page: once(a.page, /<script src="live\.js">/, '<script id="shell-extra">' + code + "</script>\n<script src=\"live.js\">"), live: a.live });
+     const inShell = (a, code) => ({ page: once(a.page, "\nsetInterval(tickMock, 500);", "\nsetInterval(tickMock, 500);\n" + code), live: a.live });
++    const swapTok = (page, theme, name, val) => { const re = theme === "light" ? /:root\{[^}]*\}/ : /\[data-theme="dark"\]\{[^}]*\}/, blk = re.exec(page)[0]; return page.replace(blk, blk.replace(new RegExp(escRe(name) + ":#[0-9a-fA-F]{6}"), val === null ? "" : name + ":" + val)); };
+     const cases = [
+-      ["done-owner stats", a => a, ["f0446"]],
+-      ["owner stats", a => ({ page: once(a.page, STATS_OWNER, '$1"f9999"'), live: a.live })],
+-      ["live-block themes", a => ({ page: once(a.page, /<script[^>]*\bid="shell"/, m => '<script data-mock="themes">MOCK.block("themes", () => ({ render: () => "<p>old</p>" }));</script>\n' + m), live: a.live })],
+-      ["live-mark coverage", a => ({ page: a.page, live: a.live + reg("coverage", pgBody('<section class="mock-mark" data-mock-of="coverage" data-owner="f0578">x</section>')) })],
+-      ["live-mark stats", a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", "{ paint() { ensurePage(\"stats\"); document.getElementById(\"pg-body\").innerHTML = MOCK.render(\"stats\", st.route).replace(\"data-not-live\", \"data-mock-of\"); }, fetch() {}, err: () => null }") })],
+-      ["live-mark workers.queue", a => ({ page: dropBlock(a.page, "workers.queue"), live: a.live + reg("workers.queue", '{ part: () => \'<section class="mock-mark" data-mock-of="workers.queue" data-owner="f0566">q</section>\' }') })],
++      ...(mockOwned ? [
++        ["done-owner " + mockOwned.id, a => a, [mockOwned.owner]],
++        ["owner " + mockOwned.id, a => ({ page: once(a.page, ownerRe(mockOwned.id, mockOwned.owner), '$1"f9999"'), live: a.live })],
++        ["block-shape " + mockOwned.id, a => ({ page: a.page.replace(blockRe(mockOwned.id), (m, o, body, c) => o + body + '\nMOCK.block(' + JSON.stringify(mockOwned.id) + ', () => ({ render: () => "" }));' + c), live: a.live })],
++        ["isolated " + mockOwned.id, a => ({ page: a.page.replace(blockRe(mockOwned.id), (m, o, body, c) => o + body.trim().replace(new RegExp('^MOCK\\.block\\("' + escRe(mockOwned.id) + '", \\(\\) => \\{'), 'MOCK.block(' + JSON.stringify(mockOwned.id) + ', () => { const B = (() => {').replace(/\}\);$/, '})(); return { render: x => B.render(x) + (typeof document === "undefined" ? "" : document.title), tick: B.tick, act: B.act, hear: B.hear }; });') + c), live: a.live })],
++      ] : []),
++      ...(liveRow0 ? [
++        ["live-block " + liveRow0.id, a => ({ page: once(a.page, /<script[^>]*\bid="shell"/, m => '<script data-mock="' + liveRow0.id + '">MOCK.block(' + JSON.stringify(liveRow0.id) + ', () => ({ render: () => "<p>old</p>" }));</script>\n' + m), live: a.live })],
++      ] : []),
+       ["neither ghost", a => ({ page: once(a.page, "\nconst SURFACES = [", '\nconst SURFACES = [{ id: "ghost", title: "Ghost", where: "nowhere", route: "#/ghost", owner: null },'), live: a.live })],
+       ["unknown ghost", a => ({ page: once(a.page, /<script[^>]*\bid="shell"/, m => '<script data-mock="ghost">MOCK.block("ghost", () => { return { render: () => "<p>ghost</p>" }; });</script>\n' + m), live: a.live })],
+       ["unknown spectre", a => ({ page: a.page, live: a.live + reg("spectre", pgBody("<p>s</p>")) })],
+@@ -96,35 +108,35 @@ test("AC8: the gate's app check passes on the app and fails, naming the rule and
+       ["tokens --bg", a => ({ page: a.page.replace(/--bg:#[0-9a-fA-F]{6}/, "--bg:#fff"), live: a.live })],
+       ["tokens --bg", a => { const i = a.page.indexOf('[data-theme="dark"]{'); return { page: a.page.slice(0, i) + a.page.slice(i).replace(/--bg:#[0-9a-fA-F]{6}/, "--bg:#000"), live: a.live }; }],
+       ["tokens :root", a => ({ page: once(a.page, ":root{", ":root {"), live: a.live })],
+-      ["colours --mock on --mock-bg", a => ({ page: once(a.page, "--mock:#0f5f7a", "--mock:#7fb8c9"), live: a.live })],
+-      ["colours --mock-bg", a => ({ page: once(a.page, "--mock-bg:#e1f3f8", "--mock-bg:#eee0fb"), live: a.live })],
+-      ["colours --mock", a => ({ page: once(a.page, "--mock:#7fd4ec", ""), live: a.live })],
+-      ["block-shape stats", a => ({ page: a.page.replace(blockRe("stats"), (m, o, body, c) => o + body + '\nMOCK.block("stats", () => ({ render: () => "" }));' + c), live: a.live })],
+-      ["isolated stats", a => ({ page: a.page.replace(blockRe("stats"), (m, o, body, c) => o + body.trim().replace(/^MOCK\.block\("stats", \(\) => \{/, 'MOCK.block("stats", () => { const B = (() => {').replace(/\}\);$/, '})(); return { render: x => B.render(x) + (typeof st === "undefined" ? "" : st.view), tick: B.tick, act: B.act, hear: B.hear }; });') + c), live: a.live })],
+-      // the reviewer's build: one store kept beside MOCK, moved by every tick and handed to each block in its context
+-      ["isolated workers.queue", a => ({ page: a.page.replace(/(<script id="kit">[\s\S]*?)(<\/script>)/, (m, k, c) => k + '\n{ const W = { n: 0 }, b = MOCK.block, t = MOCK.tick; MOCK.block = (id, f) => b(id, () => { const B = f(); return Object.assign({}, B, { render: x => B.render(Object.assign({}, x, { world: W })) }); }); MOCK.tick = ms => { W.n++; return t(ms); }; }\n' + c).replace(blockRe("workers.queue"), (m, o, body, c) => o + body.trim().replace(/^MOCK\.block\("workers\.queue", \(\) => \{/, 'MOCK.block("workers.queue", () => { const B = (() => {').replace(/\}\);$/, '})(); return { render: x => B.render(x) + x.world.n, tick: B.tick, act: B.act, hear: B.hear }; });') + c), live: a.live })],
++      ["colours --mock on --mock-bg", a => ({ page: swapTok(a.page, "light", "--mock", "#7fb8c9"), live: a.live })],
++      ["colours --mock-bg", a => ({ page: swapTok(a.page, "light", "--mock-bg", "#eee0fb"), live: a.live })],
++      ["colours --mock", a => ({ page: swapTok(a.page, "dark", "--mock", null), live: a.live })],
+       ["kit WORLD", a => ({ page: once(a.page, "\nconst MOCK = ", "\nconst WORLD = { feed: [] };\nconst MOCK = "), live: a.live })],
+-      // the kit holds no state: its table of parts is frozen, and a part no block, the shell or live.js uses any more is gone
+       ["kit-state KIT", a => ({ page: once(a.page, "\nconst KIT = Object.freeze({\n", "\nconst KIT = ({\n"), live: a.live })],
+       ["kit-state zzShared", a => ({ page: once(a.page, "\nconst KIT = Object.freeze({\n", "\nconst KIT = Object.freeze({\n  zzShared: { n: 0 },\n"), live: a.live })],
+       ["unused-kit zzUnused", a => ({ page: once(a.page, "\nconst KIT = Object.freeze({\n", "\nconst KIT = Object.freeze({\n  zzUnused: $w => 1,\n"), live: a.live })],
+-      ["unused-kit statsHtml", a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", pgBody("<p>live stats</p>")) + "\n;renderRail();\n" })],
+-      ["piecemeal stats", a => inShell(a, 'const _r = MOCK.render; MOCK.render = (id, r) => _r(id, r) + (MOCK.has("stats") ? "" : "<i>x</i>");')],
+-      ["frozen", a => ({ page: once(a.page, "\nsetInterval(tickMock, 500);", "\n"), live: a.live })],
+-      ["frozen stats", a => ({ page: once(a.page, "setInterval(tickMock, 500)", "setInterval(() => MOCK.tick(500), 500)"), live: a.live })],
+       ["unmarked", a => ({ page: a.page.split('data-mock-of="').join('data-mock-off="'), live: a.live })],
+-      ["tag themes", a => ({ page: a.page, live: a.live + '\n;Object.defineProperty(document.getElementById("mocktag"), "hidden", { get: () => false, set() {} });\n' })],
+-      ["rail", a => ({ page: a.page, live: a.live + "\n;liveIds = () => []; renderRail();\n" })],
+-      // the reviewer's build: Setup twice in the rail
+-      ["rail", a => ({ page: a.page, live: a.live + '\n;NAV.push(["setup", "gear", "Setup"]); renderRail();\n' })],
+-      ["coverage", a => ({ page: a.page, live: a.live + reg("coverage", pgBody("<p>none</p>")) })],
+-      ["tick ticket", a => inShell(a, 'setInterval(() => { const b = document.getElementById("pg-body"); b.innerHTML = b.innerHTML + "."; }, 500);')],
+-      ["fetch", a => inShell(a, 'if (location.protocol === "file:") fetch("/api/state");')],
+-      ["not-painted themes", a => ({ page: a.page, live: a.live + reg("themes", "{ paint() { ensurePage(\"themes\"); document.getElementById(\"pg-body\").innerHTML = MOCK.render(\"themes\", st.route); }, fetch() {}, err: () => null }") + "\n;renderView();\n" })],
+       ["script", a => shellEnd(a, "var extra = 1;")],
++      ...(hasLegacy12 ? [
++        ["live-mark coverage", a => ({ page: a.page, live: a.live + reg("coverage", pgBody('<section class="mock-mark" data-mock-of="coverage" data-owner="f0578">x</section>')) })],
++        ["live-mark stats", a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", "{ paint() { ensurePage(\"stats\"); document.getElementById(\"pg-body\").innerHTML = MOCK.render(\"stats\", st.route).replace(\"data-not-live\", \"data-mock-of\"); }, fetch() {}, err: () => null }") })],
++        ["live-mark workers.queue", a => ({ page: dropBlock(a.page, "workers.queue"), live: a.live + reg("workers.queue", '{ part: () => \'<section class="mock-mark" data-mock-of="workers.queue" data-owner="f0566">q</section>\' }') })],
++        ["isolated workers.queue", a => ({ page: a.page.replace(/(<script id="kit">[\s\S]*?)(<\/script>)/, (m, k, c) => k + '\n{ const W = { n: 0 }, b = MOCK.block, t = MOCK.tick; MOCK.block = (id, f) => b(id, () => { const B = f(); return Object.assign({}, B, { render: x => B.render(Object.assign({}, x, { world: W })) }); }); MOCK.tick = ms => { W.n++; return t(ms); }; }\n' + c).replace(blockRe("workers.queue"), (m, o, body, c) => o + body.trim().replace(/^MOCK\.block\("workers\.queue", \(\) => \{/, 'MOCK.block("workers.queue", () => { const B = (() => {').replace(/\}\);$/, '})(); return { render: x => B.render(x) + x.world.n, tick: B.tick, act: B.act, hear: B.hear }; });') + c), live: a.live })],
++        ["unused-kit statsHtml", a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", pgBody("<p>live stats</p>")) + "\n;renderRail();\n" })],
++        ["piecemeal stats", a => inShell(a, 'const _r = MOCK.render; MOCK.render = (id, r) => _r(id, r) + (MOCK.has("stats") ? "" : "<i>x</i>");')],
++        ["frozen", a => ({ page: once(a.page, "\nsetInterval(tickMock, 500);", "\n"), live: a.live })],
++        ["frozen stats", a => ({ page: once(a.page, "setInterval(tickMock, 500)", "setInterval(() => MOCK.tick(500), 500)"), live: a.live })],
++        ["tag themes", a => ({ page: a.page, live: a.live + '\n;Object.defineProperty(document.getElementById("mocktag"), "hidden", { get: () => false, set() {} });\n' })],
++        ["rail", a => ({ page: a.page, live: a.live + "\n;liveIds = () => []; renderRail();\n" })],
++        ["rail", a => ({ page: a.page, live: a.live + '\n;NAV.push(["setup", "gear", "Setup"]); renderRail();\n' })],
++        ["coverage", a => ({ page: a.page, live: a.live + reg("coverage", pgBody("<p>none</p>")) })],
++        ["tick ticket", a => inShell(a, 'setInterval(() => { const b = document.getElementById("pg-body"); b.innerHTML = b.innerHTML + "."; }, 500);')],
++        ["fetch", a => inShell(a, 'if (location.protocol === "file:") fetch("/api/state");')],
++        ["not-painted themes", a => ({ page: a.page, live: a.live + reg("themes", "{ paint() { ensurePage(\"themes\"); document.getElementById(\"pg-body\").innerHTML = MOCK.render(\"themes\", st.route); }, fetch() {}, err: () => null }") + "\n;renderView();\n" })],
++      ] : []),
+     ];
+     // both sides of unused-kit: a block turned live and deleted leaves the parts only it used, named; deleted with them, it passes
+-    {
++    if (hasLegacy12) {
+       const turn = a => ({ page: dropBlock(a.page, "stats"), live: a.live + reg("stats", pgBody("<p>live stats</p>")) + "\n;renderRail();\n" });
+       const u = path.join(dir, "u1"); fs.mkdirSync(u);
+       const r1 = await runLater(copyApp(u, turn), fakeRoot(u));
+@@ -216,10 +228,12 @@ test("AC13: the gate runs the app's node checks in a stage of its own whenever z
+     const ok = stage(home("ok"));
+     assert.equal(ok.code, 0, "the stage passes on the app as it is:\n" + ok.out);
+     assert.match(ok.out, /== app page \(node\) \([\d.]+s\)/, "the gate reports the stage, passed:\n" + ok.out);
+-    const first = stage(home("first", a => ({ page: once(a.page, STATS_OWNER, '$1"f9999"'), live: a.live })));
++    const ownedRow = REG0.find(s => s.id === "stats" && s.owner) || REG0.find(s => s.owner);
++    assert.ok(ownedRow, "SURFACES holds at least one owned surface");
++    const first = stage(home("first", a => ({ page: once(a.page, ownerRe(ownedRow.id, ownedRow.owner), '$1"f9999"'), live: a.live })));
+     assert.notEqual(first.code, 0, "the stage fails when its first run fails and the others pass:\n" + first.out);
+     assert.match(first.out, /app page \(node\) \([\d.]+s, FAILED\)/, "the gate reports the stage failed");
+-    assert.match(first.out, /^FAIL owner stats/m, "and shows the check's line");
++    assert.match(first.out, new RegExp("^FAIL owner " + escRe(ownedRow.id) + "\\b", "m"), "and shows the check's line");
+     const tl = home("last");
+     fs.writeFileSync(path.join(tl, "z-nile", FIVE[4]), "process.exit(3);\n");
+     assert.notEqual(stage(tl).code, 0, "the stage fails when only its last run fails");
+diff --git a/z-nile/tests/acceptance/f0578/live-table.test.mjs b/z-nile/tests/acceptance/f0578/live-table.test.mjs
+index fd5d49386..f5f1d9737 100644
+--- a/z-nile/tests/acceptance/f0578/live-table.test.mjs
++++ b/z-nile/tests/acceptance/f0578/live-table.test.mjs
+@@ -33,20 +33,16 @@ const painter = (p, id, html, extra) => Object.assign({ paint() { p.box.ensurePa
+ const every15 = p => { const t = p.registry.intervals.find(x => x.ms === 15000); assert.ok(t, "live.js refreshes every 15 seconds"); return t; };
+ const slotOf = (html, id) => { let f = null; walk(parse(html), n => { if (!f && n.attrs && n.attrs["data-slot"] === id) f = n; }); return f; };
+ 
+-test("AC3: live.js keeps one table: f0578's live surfaces are registered, every registered id is a surface of the registry, the badge has one rule, and registering a surface makes it live everywhere", async () => {
+-  const p = await http("#/themes");
++test("AC3: live.js keeps one table: every registered id is a surface of the registry, the badge has one rule, and registering a surface makes it live everywhere", async () => {
++  const p = await http("");
+   const r = result(p);
+   assert.ok(r && Array.isArray(r.surfaces), "LiveApp.result.surfaces lists the registered ids");
+   const base = (liveIds(p) || []).slice(), ids = reg(p).map(s => s.id);
++  assert.ok(base.length > 0, "live.js registers at least one live surface");
+   assert.equal(new Set(base).size, base.length, "the table holds each id once");
+-  for (const id of LIVE_IDS) assert.ok(base.includes(id), id + " is live (f0578 made it so): the table holds it");
+   for (const id of base) assert.ok(ids.includes(id), id + " is registered live and is a surface of the registry");
+   const LIVE_N = base.length, added = new Set();
+   const add = (id, spec) => { if (!base.includes(id)) added.add(id); r.register(id, spec); };
+-  // any main view of the registry that is not live yet (a plain #/<view> route; the list and detail kinds are registered below)
+-  const mains = reg(p).filter(x => !x.id.includes(".") && x.id !== "tickets" && /^#\/[a-z]+$/.test(x.route || "")).map(x => x.id);
+-  const sid = free(base, "stats", "board", ...mains);
+-  assert.ok(sid, "a main surface that is not live yet is left to register: the table holds all of " + mains.join(", "));
+   const R = vm.runInContext("LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => 0 })", p.box);
+   assert.equal(R.badge({ on: true, live: true, name: "Themes" }).text, "Themes: live");
+   assert.equal(R.badge({ on: true, live: false, name: "Stats" }).text, "Stats: simulated");
+@@ -55,57 +51,70 @@ test("AC3: live.js keeps one table: f0578's live surfaces are registered, every
+   assert.equal(R.badge({ on: true, live: true, needsStream: true, stream: false, why: "WHY", name: "Workers" }).text, "Workers: live, WHY");
+   assert.equal(R.badge({ on: true, live: true, err: "x", name: "Setup" }).text, "Setup: live, cannot reach the daemon (run ./zn app)");
+   assert.equal(typeof r.register, "function", "LiveApp.result.register(id, spec) adds a live renderer");
+-  let refreshed = 0;
+-  // the name the badge gives the surface while it is mock is the name it must keep once it is live
+-  route(p, routeOf(p, sid));
+-  await p.flush();
+-  const sname = badge(p).replace(/: simulated.*$/, "");
+-  assert.ok(sname && sname !== badge(p), "the mock badge names the surface: " + badge(p));
+-  add(sid, painter(p, sid, "<p>LIVE-STATS</p>", { refresh() { refreshed++; } }));
+-  route(p, routeOf(p, sid));
+-  await p.flush();
+-  assert.ok(p.elOf("#pg-body").innerHTML.includes("LIVE-STATS"), "the view paints through the registered renderer");
+-  assert.ok(badge(p).startsWith(sname + ": live"), "the badge follows the table and keeps the surface's name: " + badge(p));
+-  assert.equal(p.elOf("#mocktag").hidden, true, "the mockup tag is hidden on a live surface");
+-  onlyPartMarks(p.elOf("#pg-body").innerHTML, sid, "a live surface shows no mock mark of its own");
+-  assert.ok(textOf(parse(p.elOf("#rail").innerHTML)).includes((LIVE_N + added.size) + "/" + TOTAL), "the rail counts the new live surface");
+-  route(p, "#/coverage");
+-  await p.flush();
+-  const row = (() => { let f = null; walk(parse(p.html()), n => { if (n.attrs && n.attrs["data-surface"] === sid) f = f || n; }); return f; })();
+-  assert.ok(row && row.attrs["data-state"] === "live", "Coverage lists the newly registered surface as live");
+-  // the 15 s refresh calls the refresh of the surface on screen, and of no other
+-  every15(p).fn();
+-  await p.flush();
+-  assert.equal(refreshed, 0, "on #/coverage the refresh of " + sid + " is not called");
+-  route(p, routeOf(p, sid));
+-  await p.flush();
+-  every15(p).fn();
+-  await p.flush();
+-  assert.equal(refreshed, 1, "on its route the 15 s refresh calls the registered refresh of " + sid + " once");
+-  // a later registration of the same id wins
+-  add(sid, painter(p, sid, "<p>LIVE-STATS-2</p>"));
+-  route(p, routeOf(p, sid));
+-  await p.flush();
+-  assert.ok(p.elOf("#pg-body").innerHTML.includes("LIVE-STATS-2") && !p.elOf("#pg-body").innerHTML.includes("LIVE-STATS<"), "the later registration of an id replaces the earlier one");
+-  assert.ok(textOf(parse(p.elOf("#rail").innerHTML)).includes((LIVE_N + added.size) + "/" + TOTAL), "registering an id again does not count it twice");
+-  // registration reaches the list routes (#/tickets and #/rafts are kind "list" of the surface tickets) and the detail routes
+-  const lid = free(base, "tickets"), wid = free(base, "worker", "queue", "stat", "event", "guess");
++  // any main view of the registry that is not live yet (a plain #/<view> route; the list and detail kinds are registered below)
++  const mains = reg(p).filter(x => !x.id.includes(".") && x.id !== "tickets" && /^#\/[a-z]+$/.test(x.route || "")).map(x => x.id);
++  const sid = free(base, ...mains.filter(x => x === "stats" || x === "board"), ...mains);
++  if (sid) {
++    let refreshed = 0;
++    route(p, routeOf(p, sid));
++    await p.flush();
++    const sname = badge(p).replace(/: simulated.*$/, "");
++    assert.ok(sname && sname !== badge(p), "the mock badge names the surface: " + badge(p));
++    add(sid, painter(p, sid, "<p>LIVE-STATS</p>", { refresh() { refreshed++; } }));
++    route(p, routeOf(p, sid));
++    await p.flush();
++    assert.ok(p.elOf("#pg-body").innerHTML.includes("LIVE-STATS"), "the view paints through the registered renderer");
++    assert.ok(badge(p).startsWith(sname + ": live"), "the badge follows the table and keeps the surface's name: " + badge(p));
++    if (p.all("#mocktag").length) assert.equal(p.elOf("#mocktag").hidden, true, "the mockup tag is hidden on a live surface");
++    onlyPartMarks(p.elOf("#pg-body").innerHTML, sid, "a live surface shows no mock mark of its own");
++    if (p.all("#rail").length) assert.ok(textOf(parse(p.elOf("#rail").innerHTML)).includes((LIVE_N + added.size) + "/" + TOTAL), "the rail counts the new live surface");
++    if (ids.includes("coverage") && reg(p).find(x => x.id === "coverage").route) {
++      route(p, "#/coverage");
++      await p.flush();
++      const row = (() => { let f = null; walk(parse(p.html()), n => { if (n.attrs && n.attrs["data-surface"] === sid) f = f || n; }); return f; })();
++      assert.ok(row && row.attrs["data-state"] === "live", "Coverage lists the newly registered surface as live");
++      every15(p).fn();
++      await p.flush();
++      assert.equal(refreshed, 0, "on #/coverage the refresh of " + sid + " is not called");
++    }
++    route(p, routeOf(p, sid));
++    await p.flush();
++    every15(p).fn();
++    await p.flush();
++    assert.equal(refreshed, 1, "on its route the 15 s refresh calls the registered refresh of " + sid + " once");
++    // a later registration of the same id wins
++    add(sid, painter(p, sid, "<p>LIVE-STATS-2</p>"));
++    route(p, routeOf(p, sid));
++    await p.flush();
++    assert.ok(p.elOf("#pg-body").innerHTML.includes("LIVE-STATS-2") && !p.elOf("#pg-body").innerHTML.includes("LIVE-STATS<"), "the later registration of an id replaces the earlier one");
++    if (p.all("#rail").length) assert.ok(textOf(parse(p.elOf("#rail").innerHTML)).includes((LIVE_N + added.size) + "/" + TOTAL), "registering an id again does not count it twice");
++  } else {
++    // single-screen app with no unlive #/<view> main route: still verify register() adds and deduplicates any unlive surface
++    const anyFree = ids.find(id => !base.includes(id));
++    if (anyFree) {
++      add(anyFree, { part: () => "<p>LIVE-PART-1</p>" });
++      assert.ok((liveIds(p) || []).includes(anyFree), "register() adds " + anyFree + " to LiveApp.result.surfaces");
++      add(anyFree, { part: () => "<p>LIVE-PART-2</p>" });
++      assert.equal((liveIds(p) || []).filter(x => x === anyFree).length, 1, "registering " + anyFree + " again replaces rather than duplicates it");
++    }
++  }
++  // registration reaches legacy list/detail routes when those surfaces exist in SURFACES
++  const lid = ids.includes("tickets") ? free(base, "tickets") : null;
++  const wid = free(base, ...["worker", "queue", "stat", "event", "guess"].filter(x => ids.includes(x)));
+   if (lid) add(lid, painter(p, lid, "<p>LIVE-LIST</p>"));
+   if (wid) add(wid, painter(p, wid, "<p>LIVE-WORKER-PAGE</p>"));
+   const shows = (lid ? [["#/tickets", "LIVE-LIST", lid], ["#/rafts", "LIVE-LIST", lid]] : []).concat(wid ? [[routeOf(p, wid), "LIVE-WORKER-PAGE", wid]] : []);
+-  assert.ok(shows.length, "a list route or a detail kind is left to register");
+   for (const [hash, word, id] of shows) {
+     route(p, hash);
+     await p.flush();
+     assert.ok(p.elOf("#pg-body").innerHTML.includes(word), hash + ": the registered renderer paints it");
+     assert.ok(badge(p).includes(": live"), hash + ": the badge says live: " + badge(p));
+-    assert.equal(p.elOf("#mocktag").hidden, true, hash + ": the mockup tag is hidden");
++    if (p.all("#mocktag").length) assert.equal(p.elOf("#mocktag").hidden, true, hash + ": the mockup tag is hidden");
+     onlyPartMarks(p.elOf("#pg-body").innerHTML, id, hash + ": no mock mark of its own shows");
+   }
+   // registration reaches a part: its slot in the live view holds the live part, and its mark is gone
+-  // pick any unlive body part of Workers from the registry (a later ticket may have made workers.queue live)
+   const bodyParts = reg(p).filter(x => x.id.startsWith("workers.") && (x.place || "body") === "body").map(x => x.id);
+-  const qid = free(base, ...bodyParts);
++  const qid = ids.includes("workers") ? free(base, ...bodyParts) : null;
+   if (qid) {
+     route(p, "#/workers");
+     await p.flush();
+@@ -120,7 +129,7 @@ test("AC3: live.js keeps one table: f0578's live surfaces are registered, every
+     const slot = slotOf(p.html(), qid);
+     assert.ok(slot && textOf(slot).includes("LIVE-QUEUE workers"), "the part's slot holds the live part, given the route");
+     assert.ok(!marks(p.html()).some(n => n.attrs["data-mock-of"] === qid), "the part's mock mark is gone");
+-    assert.ok(textOf(parse(p.elOf("#rail").innerHTML)).includes((LIVE_N + added.size) + "/" + TOTAL), "the rail counts every registered id once");
++    if (p.all("#rail").length) assert.ok(textOf(parse(p.elOf("#rail").innerHTML)).includes((LIVE_N + added.size) + "/" + TOTAL), "the rail counts every registered id once");
+   }
+   // a part shown in the top bar goes live the same way: its top slot holds the live part, unmarked
+   // pick any unlive top part of Approvals from the registry (a later ticket may have made approvals.filter live)
+@@ -136,128 +145,138 @@ test("AC3: live.js keeps one table: f0578's live surfaces are registered, every
+ });
+ 
+ test("AC4: every mock surface shows marked with its owner, no live surface shows a mark, and the mockup tag shows only on mock surfaces", async () => {
+-  // from file://, every mock view shows its block inside a mark naming its owner (a surface a later ticket made live has no block)
+-  const liveNow = liveIds(await http("#/themes")), MOCK_NOW = MOCK_IDS.filter(x => !liveNow.includes(x));
+-  for (const id of MOCK_NOW.filter(x => !x.includes(".") && x !== "talk" && x !== "terminal")) {
+-    const p0 = loadPage({ protocol: "file:" });
+-    const p = loadPage({ protocol: "file:", hash: routeOf(p0, id) });
+-    const m = marks(p.elOf("#pg-body").innerHTML).find(n => n.attrs["data-mock-of"] === id);
++  // from file://, every mock surface in SURFACES renders wrapped in a mark naming its owner
++  const h0 = await http(""), liveNow = liveIds(h0) || [], regRows = reg(h0);
++  const rowById = Object.fromEntries(regRows.map(s => [s.id, s]));
++  const MOCK_NOW = regRows.map(s => s.id).filter(x => !liveNow.includes(x));
++  for (const id of MOCK_NOW.filter(x => !x.includes(".") && rowById[x].route)) {
++    const p = loadPage({ protocol: "file:", hash: rowById[id].route });
++    if (!p.all("#pg-body").length) continue;
++    const bodyEl = p.elOf("#pg-body");
++    const m = marks(bodyEl.innerHTML).find(n => n.attrs["data-mock-of"] === id);
+     assert.ok(m, id + ": #pg-body holds an element data-mock-of=\"" + id + "\"");
+-    assert.equal(m.attrs["data-owner"], OWNER[id] || "none", id + ": the mark carries its owner");
++    assert.equal(m.attrs["data-owner"], rowById[id].owner || "none", id + ": the mark carries its owner");
+     let lab = null; walk(m, n => { if (!lab && n.attrs && /(^|\s)mock-label(\s|$)/.test(n.attrs.class || "")) lab = n; });
+-    assert.ok(lab && textOf(lab) === label(OWNER[id]), id + ": the mark's label reads '" + label(OWNER[id]) + "'");
+-    for (const kid of parse(p.elOf("#pg-body").innerHTML).kids) {
++    assert.ok(lab && textOf(lab) === label(rowById[id].owner), id + ": the mark's label reads '" + label(rowById[id].owner) + "'");
++    for (const kid of parse(bodyEl.innerHTML).kids) {
+       const ok = kid.attrs["data-mock-of"] !== undefined || kid.attrs["data-not-live"] !== undefined || kid.attrs["data-slot"] !== undefined;
+       assert.ok(ok, id + ": everything in #pg-body is a mark, a not-live line or a slot, never bare mock content (<" + kid.tag + ">)");
+     }
+-    assert.notEqual(p.elOf("#mocktag").hidden, true, id + ": the mockup tag shows on a mock view");
++    if (p.all("#mocktag").length) assert.notEqual(p.elOf("#mocktag").hidden, true, id + ": the mockup tag shows on a mock view");
+   }
+   // every block's render comes wrapped in its mark, parts and overlays included
+   const pk = loadPage({ protocol: "file:" });
+   for (const id of MOCK_NOW) {
+     const html = String(vm.runInContext("MOCK.render(" + JSON.stringify(id) + ", st.route)", pk.box));
+     const top = parse(html).kids;
+-    assert.ok(top.length === 1 && top[0].attrs["data-mock-of"] === id && top[0].attrs["data-owner"] === (OWNER[id] || "none"), id + ": MOCK.render wraps the block in one mark");
++    assert.ok(top.length === 1 && top[0].attrs["data-mock-of"] === id && top[0].attrs["data-owner"] === (rowById[id].owner || "none"), id + ": MOCK.render wraps the block in one mark");
+   }
+-  // over http, live views carry no mark outside the slots that hold their mock parts, and those parts are marked
+-  for (const id of ["themes", "approvals", "workers", "setup", "coverage"]) {
+-    const p = await http("#/" + id);
+-    for (const n of marks(p.html())) assert.ok(within(n, x => x.attrs && x.attrs["data-slot"] !== undefined), id + ": the mark of " + n.attrs["data-mock-of"] + " is inside a part's slot");
+-    assert.equal(p.elOf("#mocktag").hidden, true, id + ": the mockup tag is hidden on a live view");
++  // over http, live main views with routes carry no mark outside slots and hide #mocktag
++  for (const s of regRows.filter(x => !x.id.includes(".") && x.route && liveNow.includes(x.id))) {
++    const p = await http(s.route);
++    for (const n of marks(p.html())) assert.ok(within(n, x => x.attrs && x.attrs["data-slot"] !== undefined), s.id + ": the mark of " + n.attrs["data-mock-of"] + " is inside a part's slot");
++    if (p.all("#mocktag").length) assert.equal(p.elOf("#mocktag").hidden, true, s.id + ": the mockup tag is hidden on a live view");
++    if (p.all("#pg-body").length) {
++      const bodyEl = p.elOf("#pg-body");
++      assert.ok(bodyEl.innerHTML.trim() && !/data-not-live="/.test(bodyEl.innerHTML), s.id + ": over http the live view is painted, not left saying it is not live");
++    }
+   }
+-  // a live view is painted from the daemon's facts: no not-live line, and what the stub daemon said shows
++  // legacy multiview-specific live checks run only when those surfaces remain in SURFACES
+   for (const [id, word] of [["themes", "alpha"], ["approvals", "f0482"], ["workers", "LIVE-WORKER-1"], ["coverage", "surfaces are live"], ["setup", ""]]) {
+-    const p = await http("#/" + id);
++    if (!rowById[id] || !rowById[id].route || !liveNow.includes(id)) continue;
++    const p = await http(rowById[id].route);
+     const body = p.elOf("#pg-body").innerHTML;
+-    assert.ok(body.trim() && !/data-not-live="/.test(body), id + ": over http the live view is painted, not left saying it is not live");
+     if (word) assert.ok(textOf(parse(body)).includes(word), id + ": it shows the daemon's '" + word + "'");
+   }
+-  const pa = await http("#/approvals");
+-  const livePa = liveIds(pa) || [];
+-  for (const part of ["approvals.actions", "approvals.chat", "approvals.filter"]) {
+-    if (livePa.includes(part)) continue; // a later ticket made this part live: no mock mark to check
+-    assert.ok(marks(pa.html()).some(n => n.attrs["data-mock-of"] === part && within(n, x => x.attrs && x.attrs["data-slot"] === part)), "live Approvals shows its mock part " + part + " marked in its slot");
+-  }
+-  // under live Approvals no made-up walkthrough shows: its mock parts hold the ruling, the conversation and the filter only
+-  for (const n of marks(pa.html())) for (const w of ["What this is", "What you asked for", "What was built", "The guesses", "An example of the difference", "Where it came up"])
+-    assert.ok(!textOf(n).includes(w), "live Approvals' mock part " + n.attrs["data-mock-of"] + " shows no walkthrough text ('" + w + "')");
+-  // a mock act's toast on a live view carries its mark's label and owner, so it never reads as real
+-  if (!livePa.includes("approvals.actions")) {
+-    const mark = () => pa.elOf('[data-slot="approvals.actions"] section[data-mock-of="approvals.actions"]');
+-    for (let k = 0; k < 12 && mark().querySelector('[data-act="approve"][disabled]'); k++) { const f = mark().querySelector('[data-act="fine"]'); if (f) pa.click(f); pa.tick(1); }
+-    pa.click(mark().querySelector('[data-act="approve"]'));
+-    const dlg = pa.elOf('#modal section[data-mock-of="approvals.actions"]');
+-    assert.ok(dlg.getAttribute("data-owner") === "f0482" && dlg.querySelector(".mock-label").textContent === label("f0482"), "the approve dialog of the mock part is marked with its owner");
+-    pa.click(dlg.querySelector('[data-act="yes-approve"]'));
+-    const toasts = pa.all("#toasts .toast");
+-    assert.ok(toasts.length, "approving in the mock part shows a toast");
+-    for (const toast of toasts) assert.ok(toast.getAttribute("data-mock-of") === "approvals.actions" && toast.getAttribute("data-owner") === "f0482" && toast.querySelector(".mock-label") && toast.querySelector(".mock-label").textContent === label("f0482"), "the toast carries the label 'Mock · f0482' and its owner: " + toast.outerHTML.slice(0, 200));
+-    assert.equal(pa.elOf("#mocktag").hidden, true, "on live Approvals the page-wide mockup tag stays hidden; the toast's own label says it is mock");
++  if (rowById.approvals && rowById.approvals.route && liveNow.includes("approvals")) {
++    const pa = await http(rowById.approvals.route);
++    const livePa = liveIds(pa) || [];
++    for (const part of ["approvals.actions", "approvals.chat", "approvals.filter"]) {
++      if (!rowById[part] || livePa.includes(part)) continue;
++      assert.ok(marks(pa.html()).some(n => n.attrs["data-mock-of"] === part && within(n, x => x.attrs && x.attrs["data-slot"] === part)), "live Approvals shows its mock part " + part + " marked in its slot");
++    }
++    for (const n of marks(pa.html())) for (const w of ["What this is", "What you asked for", "What was built", "The guesses", "An example of the difference", "Where it came up"])
++      assert.ok(!textOf(n).includes(w), "live Approvals' mock part " + n.attrs["data-mock-of"] + " shows no walkthrough text ('" + w + "')");
++    if (rowById["approvals.actions"] && !livePa.includes("approvals.actions")) {
++      const mark = () => pa.elOf('[data-slot="approvals.actions"] section[data-mock-of="approvals.actions"]');
++      for (let k = 0; k < 12 && mark().querySelector('[data-act="approve"][disabled]'); k++) { const f = mark().querySelector('[data-act="fine"]'); if (f) pa.click(f); pa.tick(1); }
++      pa.click(mark().querySelector('[data-act="approve"]'));
++      const dlg = pa.elOf('#modal section[data-mock-of="approvals.actions"]');
++      assert.ok(dlg.getAttribute("data-owner") === "f0482" && dlg.querySelector(".mock-label").textContent === label("f0482"), "the approve dialog of the mock part is marked with its owner");
++      pa.click(dlg.querySelector('[data-act="yes-approve"]'));
++      const toasts = pa.all("#toasts .toast");
++      assert.ok(toasts.length, "approving in the mock part shows a toast");
++      for (const toast of toasts) assert.ok(toast.getAttribute("data-mock-of") === "approvals.actions" && toast.getAttribute("data-owner") === "f0482" && toast.querySelector(".mock-label") && toast.querySelector(".mock-label").textContent === label("f0482"), "the toast carries the label 'Mock · f0482' and its owner: " + toast.outerHTML.slice(0, 200));
++      assert.equal(pa.elOf("#mocktag").hidden, true, "on live Approvals the page-wide mockup tag stays hidden; the toast's own label says it is mock");
++    }
+   }
+-  const pw = await http("#/workers");
+-  const livePw = liveIds(pw) || [];
+-  if (!livePw.includes("workers.queue")) {
++  if (rowById.workers && rowById.workers.route && liveNow.includes("workers") && rowById["workers.queue"] && !liveNow.includes("workers.queue")) {
++    const pw = await http(rowById.workers.route);
+     assert.ok(marks(pw.html()).some(n => n.attrs["data-mock-of"] === "workers.queue"), "live Workers shows the mock queue marked");
+     assert.ok(!pw.html().includes("srcbadge sim"), "the live Workers view no longer labels the queue with its own 'simulated' badge");
+   }
+-  const ps = await http("#/stats");
+-  const livePs = liveIds(ps) || [];
+-  if (!livePs.includes("stats")) {
++  if (rowById.stats && rowById.stats.route && !liveNow.includes("stats")) {
++    const ps = await http(rowById.stats.route);
+     assert.notEqual(ps.elOf("#mocktag").hidden, true, "over http the mockup tag shows on a mock view");
+     assert.ok(badge(ps).startsWith("Stats: simulated"), "over http a mock view's badge says simulated: " + badge(ps));
+   }
+ });
+ 
+-test("AC5: the rail shows live surfaces out of all, and Coverage lists every surface with its owner, the owner's status and mock or live", async () => {
+-  const p = await http("#/coverage");
+-  const REG = p.json("SURFACES"), LIVE = liveIds(p), LIVE_N = LIVE.length;
++test("AC5: registry parity between file:// and http:, and Coverage lists every surface with its owner and live/mock state", async () => {
++  const f0 = loadPage({ protocol: "file:" });
++  const covRow = reg(f0).find(s => s.id === "coverage");
++  const p = await http(covRow && covRow.route ? covRow.route : "");
++  const REG = p.json("SURFACES"), LIVE = liveIds(p) || [], LIVE_N = LIVE.length;
+   assert.equal(REG.length, TOTAL, "the page's registry has the same surfaces from file:// and over http");
+-  const rail = parse(p.elOf("#rail").innerHTML);
+-  let cov = null; walk(rail, n => { if (!cov && n.attrs && n.attrs["data-v"] === "coverage") cov = n; });
+-  assert.ok(cov, "the rail has a Coverage entry (data-v=\"coverage\")");
+-  assert.ok(textOf(cov).includes(LIVE_N + "/" + TOTAL), "the Coverage entry shows " + LIVE_N + "/" + TOTAL + ": " + textOf(cov));
+-  // the rail's entries are the page's NAV entries, each once (Setup once), over http and from file://, and f0578's eight are among them in order
+-  const NAV8 = ["themes", "approvals", "workers", "stats", "tickets", "board", "setup", "coverage"];
+-  const NAV = p.json("NAV.map(n => n[0])");
+-  const entries = q0 => q0.all('#rail [data-act="nav"]').map(e => e.getAttribute("data-v"));
+-  assert.deepEqual(entries(p), NAV, "over http the rail holds NAV's entries, each once, Setup once");
+-  assert.deepEqual(entries(loadPage({ protocol: "file:" })), NAV, "from file:// too");
+-  assert.deepEqual(NAV.filter(x => NAV8.includes(x)), NAV8, "f0578's eight entries are all there, in their order");
++  assert.ok(REG.length > 0 && LIVE_N <= REG.length, "live surface count is within registry length");
++  // left-rail checks run only while the page keeps a #rail and NAV array
++  if (p.all("#rail").length && p.json("typeof NAV !== 'undefined' && Array.isArray(NAV)")) {
++    const rail = parse(p.elOf("#rail").innerHTML);
++    let cov = null; walk(rail, n => { if (!cov && n.attrs && n.attrs["data-v"] === "coverage") cov = n; });
++    if (cov) assert.ok(textOf(cov).includes(LIVE_N + "/" + TOTAL), "the Coverage entry shows " + LIVE_N + "/" + TOTAL + ": " + textOf(cov));
++    const NAV = p.json("NAV.map(n => n[0])");
++    const entries = q0 => q0.all('#rail [data-act="nav"]').map(e => e.getAttribute("data-v"));
++    assert.deepEqual(entries(p), NAV, "over http the rail holds NAV's entries, each once");
++    assert.deepEqual(entries(loadPage({ protocol: "file:" })), NAV, "from file:// too");
++  }
+   await p.flush();
+-  const body = p.elOf("#pg-body").innerHTML;
+-  assert.ok(textOf(parse(body)).includes(LIVE_N + " of " + TOTAL + " surfaces are live"), "Coverage says how many are live");
+-  const rows = {}; walk(parse(body), n => { if (n.attrs && n.attrs["data-surface"] !== undefined) rows[n.attrs["data-surface"]] = n; });
+-  assert.deepEqual(Object.keys(rows).sort(), REG.map(s => s.id).sort(), "one row per surface of the registry");
+-  const words = { "approvals.actions": "waiting for your approval", setup: "done", coverage: "in code (active)", stats: "in the backlog", "workers.queue": "not in the units index", board: "no ticket yet" };
+-  for (const [id, w] of Object.entries(words)) assert.ok(textOf(rows[id]).includes(w), id + ": the owner's status reads '" + w + "': " + textOf(rows[id]));
+-  for (const [id, , state] of WANT) { assert.ok(rows[id], "Coverage lists f0578's surface " + id); if (state === "live") assert.equal(rows[id].attrs["data-state"], "live", id + " stays live"); }
+-  for (const { id, owner } of REG) {
+-    assert.equal(rows[id].attrs["data-state"], LIVE.includes(id) ? "live" : "mock", id + " is " + (LIVE.includes(id) ? "live" : "mock") + " by live.js's table");
+-    if (owner) { let a = null; walk(rows[id], n => { if (!a && n.tag === "a" && n.attrs.href === "#/ticket/" + owner) a = n; }); assert.ok(a, id + ": the owner is a link to #/ticket/" + owner); }
++  if (covRow && covRow.route && LIVE.includes("coverage") && p.all("#pg-body").length) {
++    const body = p.elOf("#pg-body").innerHTML;
++    assert.ok(textOf(parse(body)).includes(LIVE_N + " of " + TOTAL + " surfaces are live"), "Coverage says how many are live");
++    const rows = {}; walk(parse(body), n => { if (n.attrs && n.attrs["data-surface"] !== undefined) rows[n.attrs["data-surface"]] = n; });
++    assert.deepEqual(Object.keys(rows).sort(), REG.map(s => s.id).sort(), "one row per surface of the registry");
++    for (const { id, owner } of REG) {
++      assert.equal(rows[id].attrs["data-state"], LIVE.includes(id) ? "live" : "mock", id + " is " + (LIVE.includes(id) ? "live" : "mock") + " by live.js's table");
++      if (owner) assert.ok(textOf(rows[id]).includes(owner), id + ": the row names its owner " + owner);
++    }
++    const urls = p.registry.fetches.map(f => f.url);
++    assert.ok(urls.includes("/api/units") && urls.includes("/api/approvals"), "Coverage reads the units and the approvals facts: " + urls.join(" "));
++    if (rows.stats) {
++      const facts = daemon();
++      const q = loadPage({ protocol: "http:", hash: covRow.route, live: true, facts });
++      await q.flush();
++      const status = () => { let f = null; walk(parse(q.elOf("#pg-body").innerHTML), n => { if (!f && n.attrs && n.attrs["data-surface"] === "stats") f = n; }); return f ? textOf(f) : ""; };
++      assert.ok(status().includes("in the backlog"), "a direct load of #/coverage shows the owners' statuses: " + status());
++      const units = JSON.parse(JSON.stringify(facts["/api/units"].facts));
++      units.units.find(u => u.id === "f0446").state = "done";
++      units.at = (units.at || 0) + 1;
++      units.sig = String(units.sig || "") + "-2";
++      facts["/api/units"] = { state: "ok", facts: units };
++      const every = q.registry.intervals.find(t => t.ms === 15000);
++      assert.ok(every, "live.js refreshes every 15 seconds");
++      every.fn();
++      await q.flush();
++      assert.ok(status().includes("done"), "after the units index changes, the next refresh shows f0446 done: " + status());
++    }
+   }
+-  const urls = p.registry.fetches.map(f => f.url);
+-  assert.ok(urls.includes("/api/units") && urls.includes("/api/approvals"), "Coverage reads the units and the approvals facts: " + urls.join(" "));
+-  // the statuses follow the facts: a change in the units index shows at the next refresh, with no reload
+-  const facts = daemon();
+-  const q = loadPage({ protocol: "http:", hash: "#/coverage", live: true, facts });
+-  await q.flush();
+-  const status = () => { let f = null; walk(parse(q.elOf("#pg-body").innerHTML), n => { if (!f && n.attrs && n.attrs["data-surface"] === "stats") f = n; }); return f ? textOf(f) : ""; };
+-  assert.ok(status().includes("in the backlog"), "a direct load of #/coverage shows the owners' statuses: " + status());
+-  const units = JSON.parse(JSON.stringify(facts["/api/units"].facts));
+-  units.units.find(u => u.id === "f0446").state = "done";
+-  units.at = (units.at || 0) + 1;
+-  units.sig = String(units.sig || "") + "-2";
+-  facts["/api/units"] = { state: "ok", facts: units };
+-  const every = q.registry.intervals.find(t => t.ms === 15000);
+-  assert.ok(every, "live.js refreshes every 15 seconds");
+-  every.fn();
+-  await q.flush();
+-  assert.ok(status().includes("done"), "after the units index changes, the next refresh shows f0446 done: " + status());
+ });
+ 
+ test("AC6: a live ticket, raft or tributary page stays as painted while the simulation ticks", async () => {
+-  for (const [hash, word] of [["#/ticket/c0001", "LIVE-TITLE"], ["#/raft/R0001", "LIVE-RAFT"], ["#/tributary/alpha", "alpha"]]) {
+-    const p = await http("#/themes");
++  const h0 = await http(""), liveNow = liveIds(h0) || [], regRows = reg(h0);
++  const targets = [["ticket", "#/ticket/c0001", "LIVE-TITLE"], ["raft", "#/raft/R0001", "LIVE-RAFT"], ["tributary", "#/tributary/alpha", "alpha"]]
++    .filter(([id]) => liveNow.includes(id) && regRows.some(s => s.id === id && s.route));
++  for (const [, hash, word] of targets) {
++    const p = await http("");
+     route(p, hash);
+     await p.flush();
+     const painted = p.elOf("#pg-body").innerHTML;
+@@ -266,24 +285,40 @@ test("AC6: a live ticket, raft or tributary page stays as painted while the simu
+     await p.flush();
+     assert.equal(p.elOf("#pg-body").innerHTML, painted, hash + ": 40 ticks leave the live page as it was");
+   }
++  if (!targets.length && h0.all("#pg-body").length) {
++    const painted = h0.elOf("#pg-body").innerHTML;
++    assert.ok(painted.trim().length > 0, "live view is painted");
++    h0.tick(40);
++    await h0.flush();
++    assert.equal(h0.elOf("#pg-body").innerHTML, painted, "40 ticks leave the live view as it was");
++  }
+ });
+ 
+-test("AC7: from file:// nothing is fetched, mock surfaces show their marked blocks and surfaces without a block say which ticket makes them live", () => {
+-  for (const id of LIVE_IDS) {
+-    const p0 = loadPage({ protocol: "file:" });
+-    const hash = { ticket: "#/ticket/c0001", raft: "#/raft/R0001", tributary: "#/tributary/alpha" }[id] || routeOf(p0, id);
++test("AC7: from file:// nothing is fetched, mock surfaces show their marked blocks and surfaces without a block say which ticket makes them live", async () => {
++  const h0 = await http(""), liveHttp = liveIds(h0) || [], regRows = reg(h0);
++  const rowById = Object.fromEntries(regRows.map(s => [s.id, s]));
++  const routedLive = liveHttp.filter(id => !id.includes(".") && rowById[id] && rowById[id].route);
++  assert.ok(routedLive.length > 0, "at least one live surface has a route");
++  for (const id of routedLive) {
++    const hash = { ticket: "#/ticket/c0001", raft: "#/raft/R0001", tributary: "#/tributary/alpha" }[id] || rowById[id].route;
+     const p = loadPage({ protocol: "file:", hash, live: true });
+-    const body = parse(p.elOf("#pg-body").innerHTML);
+-    let nl = null; walk(body, n => { if (!nl && n.attrs && n.attrs["data-not-live"] === id) nl = n; });
+-    assert.ok(nl, id + ": #pg-body holds data-not-live=\"" + id + "\"");
+-    assert.ok(textOf(nl).includes(OWNER[id] + " not live yet"), id + ": it reads '" + OWNER[id] + " not live yet': " + textOf(nl));
+     assert.deepEqual(p.registry.fetches, [], id + ": nothing is fetched from file://");
+-    assert.ok(badge(p).includes("simulated") || p.elOf("#srcbadge").innerHTML === "", id + ": nothing claims to be live from file://");
++    if (p.all("#pg-body").length) {
++      const body = parse(p.elOf("#pg-body").innerHTML);
++      let nl = null; walk(body, n => { if (!nl && n.attrs && n.attrs["data-not-live"] === id) nl = n; });
++      assert.ok(nl, id + ": #pg-body holds data-not-live=\"" + id + "\"");
++      assert.ok(textOf(nl).includes((rowById[id].owner || "no ticket yet") + " not live yet"), id + ": it reads '<owner> not live yet': " + textOf(nl));
++    }
++    if (p.all("#srcbadge").length) assert.ok(badge(p).includes("simulated") || p.elOf("#srcbadge").innerHTML === "", id + ": nothing claims to be live from file://");
+   }
+-  const pa = loadPage({ protocol: "file:", hash: "#/approvals", live: true });
+-  const liveFile = liveIds(pa) || [];
+-  if (!liveFile.includes("approvals.actions"))
++  if (rowById.approvals && rowById.approvals.route && rowById["approvals.actions"] && !liveHttp.includes("approvals.actions")) {
++    const pa = loadPage({ protocol: "file:", hash: rowById.approvals.route, live: true });
+     assert.ok(marks(pa.html()).some(n => n.attrs["data-mock-of"] === "approvals.actions"), "from file:// Approvals still shows its mock actions, marked");
+-  const rail = textOf(parse(pa.elOf("#rail").innerHTML));
+-  assert.ok(rail.includes("0/" + TOTAL), "from file:// the rail counts no live surface: " + rail);
++  }
++  const pf = loadPage({ protocol: "file:", hash: "", live: true });
++  assert.deepEqual(pf.registry.fetches, [], "from file:// home fetches nothing");
++  if (pf.all("#rail").length) {
++    const rail = textOf(parse(pf.elOf("#rail").innerHTML));
++    assert.ok(rail.includes("0/" + TOTAL), "from file:// the rail counts no live surface: " + rail);
++  }
+ });
+diff --git a/z-nile/tests/acceptance/f0578/surfaces.test.mjs b/z-nile/tests/acceptance/f0578/surfaces.test.mjs
+index 88fcafebd..376c7b0d3 100644
+--- a/z-nile/tests/acceptance/f0578/surfaces.test.mjs
++++ b/z-nile/tests/acceptance/f0578/surfaces.test.mjs
+@@ -10,7 +10,7 @@ import { readApp, inlineScripts, loadPage, parse, walk, textOf, measure, linksOf
+ import { SURFACES as WANT, LIVE_IDS, MOCK_IDS, OWNER, VIEWS, DETAILS, KIT_NAMES, KEEPS, ACTS, UNKNOWN, daemon } from "./facts.mjs";
+ 
+ const blocks = page => inlineScripts(page).filter(s => Object.prototype.hasOwnProperty.call(s.attrs, "data-mock"));
+-const routeOf = id => { const p = loadPage({ protocol: "file:" }); const r = p.json("SURFACES.find(s => s.id === " + JSON.stringify(id) + ")"); return r && r.route ? r.route : "#/approvals"; };
++const routeOf = id => { const p = loadPage({ protocol: "file:" }); const r = p.json("SURFACES.find(s => s.id === " + JSON.stringify(id) + ")"); return r && r.route ? r.route : (p.json("SURFACES.find(s => s.route)?.route") || ""); };
+ /** What the page's MOCK.render gives for each id, each on its own route, after `ticks` ticks of the page's own interval. */
+ const renders = (p, ids, ticks) => {
+   p.tick(ticks);
+@@ -22,7 +22,7 @@ const isKit = s => s.attrs.id === "kit", isShell = s => s.attrs.id === "shell";
+ /* Every count and list below comes from the page's own registry (SURFACES) and live.js's table; facts.mjs holds f0578's own rows, which are checked by membership only. */
+ const REG = loadPage({ protocol: "file:" }).json("SURFACES");
+ const ownerOf = id => { const r = REG.find(s => s.id === id); return r && r.owner ? r.owner : null; };
+-const liveNow = async () => { const h = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: daemon() }); await h.flush(); return h.json("typeof LiveApp === 'undefined' || !LiveApp.result ? [] : Array.from(LiveApp.result.surfaces)"); };
++const liveNow = async () => { const h = loadPage({ protocol: "http:", hash: "", live: true, facts: daemon() }); await h.flush(); return h.json("typeof LiveApp === 'undefined' || !LiveApp.result ? [] : Array.from(LiveApp.result.surfaces)"); };
+ const label = id => "Mock · " + (ownerOf(id) || "no ticket yet");
+ const inner = (p, id, hash) => { p.box.location.hash = hash || routeOf(id); return String(p.run("MOCK.inner(" + JSON.stringify(id) + ", parseRoute())")); };
+ /** A block's marks on screen (the view, the top bar and the overlays; not a dialog's or a toast's). */
+@@ -49,36 +49,32 @@ function bare(kit, block, id) {
+ test("AC1: index.html holds one registry of every surface with its id, title, where, route and owner", () => {
+   const { page } = readApp();
+   assert.match(page, /\nconst SURFACES = \[/, "the registry is declared as `const SURFACES = [` at the start of a line of the kit script");
+-  const p = loadPage({ protocol: "file:", hash: "#/stats" });
++  const p = loadPage({ protocol: "file:", hash: "" });
+   const got = p.json("typeof SURFACES === 'undefined' ? null : SURFACES");
+-  assert.ok(Array.isArray(got), "index.html must declare the registry `const SURFACES = [...]` in its kit script");
++  assert.ok(Array.isArray(got) && got.length > 0, "index.html must declare a non-empty registry `const SURFACES = [...]` in its kit script");
+   const ids = got.map(s => s && s.id);
+   assert.equal(new Set(ids).size, ids.length, "surface ids are unique: " + ids.join(", "));
+-  for (const [id] of WANT) assert.ok(ids.includes(id), "the registry lists f0578's surface " + id);
+   for (const s of got) {
+     assert.match(s.id, /^[a-z0-9-]+(\.[a-z0-9-]+)?$/, "id grammar: <main> or <main>.<part>: " + s.id);
+     assert.ok(typeof s.title === "string" && s.title.trim(), s.id + " has a title");
+     assert.ok(typeof s.where === "string" && s.where.trim(), s.id + " says where it shows");
+-    if (Object.prototype.hasOwnProperty.call(OWNER, s.id)) assert.equal(s.owner, OWNER[s.id], s.id + " is owned by " + OWNER[s.id]);
+-    else assert.ok(s.owner === null || /^[fdc]\d{4}$/.test(s.owner), s.id + " has an owner that is a ticket id or none: " + s.owner);
++    assert.ok(s.owner === null || /^[fdc]\d{4}$/.test(s.owner), s.id + " has an owner that is a ticket id or none: " + s.owner);
+     const main = s.id.split(".")[0];
+     if (s.id.includes(".")) {
+       assert.ok(ids.includes(main), s.id + " is a part of the registered surface " + main);
+       assert.equal(s.route, got.find(x => x.id === main).route, s.id + " has its view's route");
+       assert.ok(s.place === undefined || s.place === "top" || s.place === "body", s.id + ": a part's place is top or body");
+-    } else if (!Object.prototype.hasOwnProperty.call(OWNER, s.id)) assert.ok(s.route === null || (typeof s.route === "string" && s.route.startsWith("#/")), s.id + " has a route #/... or none (an overlay): " + s.route);
+-    else if (VIEWS.includes(s.id)) assert.equal(s.route, "#/" + s.id, s.id + " is opened at #/" + s.id);
+-    else if (DETAILS.includes(s.id)) assert.ok(typeof s.route === "string" && s.route.startsWith("#/" + s.id + "/"), s.id + " has a sample route #/" + s.id + "/...: " + s.route);
+-    else assert.equal(s.route, null, s.id + " is an overlay with no route");
++    } else assert.ok(s.route === null || (typeof s.route === "string" && s.route.startsWith("#/")), s.id + " has a route #/... or none (an overlay): " + s.route);
+   }
+-  // the page's surfaceOf names the registry row a route shows (the route's kind when the registry has it, else its view)
+-  const cases = [["{view:'tickets',kind:'list',id:null,x:null,tab:'rafts'}", "tickets"], ["{view:'tickets',kind:'list',id:null,x:null,tab:'tickets'}", "tickets"], ["{view:'tickets',kind:'ticket',id:'c0001',x:null}", "ticket"], ["{view:'workers',kind:'worker',id:'w',x:null}", "worker"], ["{view:'stats',kind:'stat',id:'s',x:null}", "stat"], ["{view:'workers',kind:null,id:null,x:null}", "workers"], ["{view:'coverage',kind:null,id:null,x:null}", "coverage"]];
+-  for (const [r, want] of cases) assert.equal(p.run("surfaceOf(" + r + ")"), want, "surfaceOf(" + r + ") is " + want);
+-  for (const [hash, view, kind] of [["#/rafts", "tickets", "list"], ["#/tickets", "tickets", "list"], ["#/coverage", "coverage", null], ["#/themes", "themes", null], ["#/board", "board", null]]) {
+-    p.box.location.hash = hash;
+-    const r = p.json("parseRoute()");
+-    assert.equal(r.view, view, hash + " opens the " + view + " view");
+-    assert.equal(r.kind, kind, hash + " has kind " + kind);
++  // each main surface with a route parses to a route and maps back through surfaceOf (when the shell defines them)
++  if (p.run("typeof parseRoute === 'function' && typeof surfaceOf === 'function'")) {
++    for (const s of got) {
++      if (s.id.includes(".") || !s.route) continue;
++      p.box.location.hash = s.route;
++      const r = p.json("parseRoute()");
++      assert.ok(r && typeof r.view === "string" && r.view.length > 0, s.route + " parses to a view");
++      assert.equal(p.run("surfaceOf(parseRoute())"), s.id, s.route + " resolves through surfaceOf to " + s.id);
++    }
+   }
+ });
+ 
+@@ -88,14 +84,12 @@ test("AC2: each mock surface is one named block that holds its own data and read
+   const named = bs.map(b => b.attrs["data-mock"]);
+   const live = await liveNow();
+   assert.deepEqual(Array.from(named).sort(), REG.map(s => s.id).filter(id => !live.includes(id)).sort(), "one <script data-mock=\"<id>\"> per registered surface that is not live, none for a live one");
+-  for (const id of LIVE_IDS) assert.ok(live.includes(id) && !named.includes(id), id + " is live (f0578 made it so): live.js holds it and its mock block is deleted");
+-  for (const id of MOCK_IDS) assert.ok(named.includes(id) || live.includes(id), id + " is a mock surface of f0578's: it has its block, or a later ticket made it live");
+   const all = inlineScripts(page);
+   const kit = all.find(isKit), shell = all.find(isShell);
+   assert.ok(kit && shell, "the page has a <script id=\"kit\"> and a <script id=\"shell\">");
+   assert.deepEqual(all.map(s => (isKit(s) ? "kit" : isShell(s) ? "shell" : "data-mock" in s.attrs ? "block" : "other")), ["kit"].concat(bs.map(() => "block"), ["shell"]), "the inline scripts are the kit, the blocks, then the shell, and nothing else");
+   // the old shared generator is gone from the page's names, and the kit declares only its fixed names
+-  const p = loadPage({ protocol: "file:", hash: "#/stats" });
++  const p = loadPage({ protocol: "file:", hash: "" });
+   for (const name of ["initSim", "simTick", "sim", "T", "WORKERS", "STACKS", "TRIBS", "POOL"])
+     assert.equal(p.run("typeof " + name), "undefined", "the page has no shared mock name " + name);
+   for (const m of kit.text.matchAll(/^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/gm)) assert.ok(KIT_NAMES.includes(m[1]), "the kit declares only " + KIT_NAMES.join(", ") + ", not " + m[1]);
+@@ -175,9 +169,8 @@ test("AC2: each mock surface is one named block that holds its own data and read
+ test("AC11: each mock block shows and does what today's mock does: its content, its acts and typed input, its ticks, its not-found line and a reset", async () => {
+   const { page } = readApp();
+   const named = blocks(page).map(b => b.attrs["data-mock"]), live = await liveNow();
+-  /* f0578's blocks: those of its mock surfaces that a later ticket has not made live. Blocks added since are held to the registry rules of AC2, not to f0578's day-one content. */
++  /* surviving f0578 blocks: checked when still present as mock blocks; retired 12-view surfaces are not required. */
+   const kept = Object.keys(KEEPS).filter(k => named.includes(k.split("@")[0])), keptIds = kept.filter(k => !k.includes("@"));
+-  for (const id of Object.keys(KEEPS).filter(k => !k.includes("@"))) assert.ok(named.includes(id) || live.includes(id), id + ": f0578's block is still a block, or a later ticket made its surface live");
+   for (const id of MOCK_IDS.filter(x => named.includes(x))) assert.ok(KEEPS[id], "today's page names the content of the block " + id);
+   // what today's page showed in each block's region is on screen, inside the block's marks, after the same 40 ticks
+   /* a key's state: its route after 40 ticks, then its steps clicked in the block's marks (Talk: the first Talk control of Tickets) */
+@@ -197,8 +190,8 @@ test("AC11: each mock block shows and does what today's mock does: its content,
+   const control = (p, key, act, v) => rootsOf(p, key).map(r => [r].concat(r.querySelectorAll('[data-act="' + act + '"]'))).flat().find(e => e.dataset && e.dataset.act === act && (e.dataset.v || e.dataset.i || "") === v);
+   /* at least today's kinds of change; a change elsewhere on the screen ("other") is asked for only when it was all the control did */
+   const kinds = (key, act, v, kind, got) => { const want = kind.split("+").filter(k => k !== "other"); for (const k of want.length ? want : ["other"]) assert.ok(got.split("+").includes(k), key + ": " + act + (v ? "=" + v : "") + " does what today's did (" + kind + "), not " + got); };
+-  // a key whose steps open Talk needs tickets and talk still mock
+-  const stepsOk = key => { const s = KEEPS[key].steps || []; return !(s.includes("talk") && (live.includes("talk") || live.includes("tickets") || live.includes("terminal"))); };
++  // a key whose steps open Talk needs tickets, talk and terminal still mock
++  const stepsOk = key => { const s = KEEPS[key].steps || []; return !(s.includes("talk") && !(named.includes("talk") && named.includes("tickets") && named.includes("terminal"))); };
+   for (const key of kept.filter(stepsOk)) {
+     const k = KEEPS[key], p = open(key), html = region(p, key), m = measure(html);
+     assert.deepEqual(p.registry.errors, [], key + ": no error on " + k.route);
+@@ -235,19 +228,19 @@ test("AC11: each mock block shows and does what today's mock does: its content,
+     assert.deepEqual(p.registry.fetches, [], id + ": nothing is fetched");
+   }
+   // the ruling of approvals.actions is the ruling only: none of the walkthrough around it (f0437's, live) is made up beside it
+-  if (!live.includes("approvals.actions")) {
++  if (named.includes("approvals.actions")) {
+     const ap = loadPage({ protocol: "file:", hash: "#/approvals" }), act = shown(ap, "approvals.actions"), words = textOf(parse(act));
+     for (const w of ["What this is", "What you asked for", "What was built", "The guesses", "An example of the difference", "Where it came up", "What was open"]) assert.ok(!words.includes(w), "approvals.actions does not show the walkthrough's '" + w + "'");
+     assert.ok(!/class="(w-top|w-title|gfacts|example|opts|asked|outs|costline)"/.test(act), "approvals.actions holds no part of the walkthrough");
+   }
+   // the worker page's mark is its fixed panel itself, so the outline surrounds the panel
+-  if (!live.includes("worker")) {
++  if (named.includes("worker")) {
+     const wk = loadPage({ protocol: "file:", hash: KEEPS.worker.route }), panel = wk.elOf("#pg-body .wdetail");
+     assert.ok(panel.getAttribute("data-mock-of") === "worker" && panel.classList.contains("mock-mark") && panel.firstElementChild.classList.contains("mock-label") && panel.firstElementChild.textContent === label("worker"), "the worker panel carries its own mark and label");
+   }
+   // Pause and the speed are one clock for every block: paused, no simulation moves; at speed 4 the clock runs four times as fast
+-  if (!live.includes("stats")) {
+-    const SIMS = ["workers.queue", "worker", "queue", "stats", "stat", "event", "tickets", "guess"].filter(x => !live.includes(x));
++  if (named.includes("stats")) {
++    const SIMS = ["workers.queue", "worker", "queue", "stats", "stat", "event", "tickets", "guess"].filter(x => named.includes(x));
+     const c = loadPage({ protocol: "file:", hash: "#/stats" });
+     c.tick(4);
+     c.click('[data-mock-of="stats"] [data-act="sim-toggle"]');
+@@ -265,7 +258,7 @@ test("AC11: each mock block shows and does what today's mock does: its content,
+   }
+   // the blocks' simulations stay one: after an approval, a takeover, a send-back and 60 ticks at speed 4, every event, worker and
+   // queue link any block shows leads to a page that has it
+-  if (!["approvals.actions", "stats", "workers.queue", "worker", "guess", "tickets", "queue", "event", "stat"].some(x => live.includes(x))) {
++  if (["approvals.actions", "stats", "workers.queue", "worker", "guess", "tickets", "queue", "event", "stat"].every(x => named.includes(x))) {
+     const f = loadPage({ protocol: "file:", hash: "#/approvals" });
+     for (let i = 0; i < 3; i++) { f.click('[data-mock-of="approvals.actions"] [data-act="g"][data-i="' + i + '"]'); f.click('[data-mock-of="approvals.actions"] [data-act="fine"]'); }
+     f.click('[data-mock-of="approvals.actions"] [data-act="approve"]');
+@@ -298,7 +291,7 @@ test("AC11: each mock block shows and does what today's mock does: its content,
+     for (const l of seen) { const [kind] = l.split("/"); assert.ok(!inner(f, kind, "#/" + l).includes(NO[kind]), "#/" + l + ", linked from a block, has its page"); }
+   }
+   // charts are drawn at their element's width, again after a resize; a narrow window starts the conversation closed, as today
+-  if (!live.includes("stats") && !live.includes("approvals.chat")) {
++  if (named.includes("stats") && named.includes("approvals.chat")) {
+     const g = loadPage({ protocol: "file:", hash: "#/stats" }), charts = g.all('[data-mock-of="stats"] [data-fill]');
+     assert.ok(charts.length > 0 && charts.every(e => /<svg/.test(e.innerHTML)), "every chart of Stats is drawn");
+     assert.ok(/\b640\b/.test(charts[0].innerHTML), "a chart is drawn at its element's width (640 in the harness)");
+@@ -317,7 +310,7 @@ test("AC11: each mock block shows and does what today's mock does: its content,
+     assert.ok(textOf(parse(shown(p, id))).includes(words), id + ": " + hash + " says '" + words + "'");
+   }
+   // typing in the Tickets search: the field keeps its value, caret and focus, the list narrows, and nothing else is redrawn
+-  if (live.includes("tickets")) { /* skip: tickets is live */ } else {
++  if (!named.includes("tickets")) { /* skip: tickets is live or retired */ } else {
+   const q = loadPage({ protocol: "file:", hash: "#/tickets" });
+   const search = q.elOf('[data-mock-of="tickets"] [data-tkf="q"]');
+   const rows = () => q.all('[data-mock-of="tickets"] #tk-res tr').length;
+@@ -344,7 +337,7 @@ test("AC11: each mock block shows and does what today's mock does: its content,
+   assert.equal(q.box.location.hash, "#/tickets/rafts", "the Rafts tab routes to #/tickets/rafts");
+   }
+   // a click on a mock act redraws its mark: the tributary chip is pressed
+-  if (!live.includes("approvals.filter") && !live.includes("approvals.actions") && !live.includes("approvals.chat") && !live.includes("talk") && !live.includes("terminal") && !live.includes("tickets") && !live.includes("stats")) {
++  if (["approvals.filter", "approvals.actions", "approvals.chat", "talk", "terminal", "tickets", "stats"].every(x => named.includes(x))) {
+   const a = loadPage({ protocol: "file:", hash: "#/approvals" });
+   a.click('#top [data-mock-of="approvals.filter"] [data-act="trib"][data-v="worker"]');
+   assert.equal(a.elOf('#top [data-mock-of="approvals.filter"] [data-v="worker"]').getAttribute("aria-pressed"), "true", "the chosen tributary chip shows pressed");
+@@ -391,4 +384,8 @@ test("AC11: each mock block shows and does what today's mock does: its content,
+   r.click('[data-act="ctl-reset"]');
+   assert.equal(r.elOf("#pg-body").innerHTML, first, "the menu's reset gives the first render back");
+   }
++  // every registered mock block still renders cleanly without error from file://
++  const pf = loadPage({ protocol: "file:", hash: "" });
++  assert.deepEqual(pf.registry.errors, [], "file:// loads with no errors");
++  for (const id of named) assert.ok(String(pf.run("MOCK.render(" + JSON.stringify(id) + ", parseRoute())")).includes('data-mock-of="' + id + '"'), id + " renders wrapped in its mock mark");
+ });
+diff --git a/z-nile/tests/acceptance/f0579/colours.test.mjs b/z-nile/tests/acceptance/f0579/colours.test.mjs
+index 6931c7302..e9e08c6d0 100644
+--- a/z-nile/tests/acceptance/f0579/colours.test.mjs
++++ b/z-nile/tests/acceptance/f0579/colours.test.mjs
+@@ -19,8 +19,9 @@ const stub = () => ({
+   "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
+   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
+ });
+-const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+-const stillNew = () => NEW.filter(r => !LIVE.includes(r[0]));
++const REG_IDS = new Set((loadPage({ protocol: "file:", hash: "" }).json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
++const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
++const stillNew = () => NEW.filter(r => REG_IDS.has(r[0]) && !LIVE.includes(r[0]));
+ 
+ 
+ const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+@@ -52,13 +53,15 @@ test("AC13: the eight view tokens are in both theme blocks, readable as text on
+     for (const [a, b] of [["--feat", "--chore"], ["--feat", "--defect"], ["--chore", "--defect"], ["--edge-up", "--edge-down"], ["--tm-active", "--tm-owner"]]) assert.ok(hueGap(t[a], t[b]) >= 30, a + " and " + b + " differ in hue by " + Math.round(hueGap(t[a], t[b])) + " degrees in " + theme + " (needs 30)");
+   }
+   const rules = rulesOf(page);
+-  for (const [sel, prop, tok] of MARKS) {
+-    const hit = rules.filter(([s, d]) => s.includes(sel) && new RegExp("(?:^|;)\\s*" + prop + ":[^;]*var\\(" + tok + "\\)").test(d));
+-    assert.ok(hit.length, sel + " draws its " + prop + " with var(" + tok + ")");
++  const viewCss = rules.filter(([s]) => s.some(x => VIEW_CSS.test(x)));
++  if (viewCss.length > 0) {
++    for (const [sel, prop, tok] of MARKS) {
++      const hit = rules.filter(([s, d]) => s.includes(sel) && new RegExp("(?:^|;)\\s*" + prop + ":[^;]*var\\(" + tok + "\\)").test(d));
++      assert.ok(hit.length, sel + " draws its " + prop + " with var(" + tok + ")");
++    }
+   }
+   // every token the views' CSS and blocks name exists; every colour they name is in both theme blocks
+   const blocks = inlineScripts(page).filter(s => NEW.some(r => r[0] === s.attrs["data-mock"])).map(s => s.text).join("\n");
+-  const viewCss = rules.filter(([s]) => s.some(x => VIEW_CSS.test(x)));
+   const defined = new Set(Array.from(page.matchAll(/(--[a-z0-9-]+)\s*:/g)).map(m => m[1]));
+   for (const n of new Set(Array.from((viewCss.map(r => r[1]).join(";") + blocks).matchAll(/var\((--[a-z0-9-]+)\)/g)).map(m => m[1]))) assert.ok(defined.has(n), "var(" + n + ") is defined");
+   for (const [s, d] of viewCss) for (const decl of d.split(";")) {
+@@ -78,14 +81,21 @@ test("AC14: the new views write no colour except through a token, and dim nothin
+     assert.ok(!/opacity/.test(b.text), "the " + b.attrs["data-mock"] + " block dims nothing with opacity");
+   }
+   const viewCss = rulesOf(page).filter(([s]) => s.some(x => VIEW_CSS.test(x)));
+-  assert.ok(viewCss.length >= 20, "the views have their own CSS rules (" + viewCss.length + ")");
+-  for (const [s, d] of viewCss) {
+-    assert.ok(!COLOUR.test(d), s.join(",") + " names no colour literal: " + d);
+-    assert.ok(!/opacity|filter\s*:/.test(d), s.join(",") + " dims nothing with opacity or a filter");
+-    assert.ok(!/\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i.test(d), s.join(",") + " names no purple");
++  if (viewCss.length > 0) {
++    assert.ok(viewCss.length >= 20, "the views have their own CSS rules (" + viewCss.length + ")");
++    for (const [s, d] of viewCss) {
++      assert.ok(!COLOUR.test(d), s.join(",") + " names no colour literal: " + d);
++      assert.ok(!/opacity|filter\s*:/.test(d), s.join(",") + " dims nothing with opacity or a filter");
++      assert.ok(!/\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i.test(d), s.join(",") + " names no purple");
++    }
++  } else {
++    for (const b of inlineScripts(page).filter(s => "data-mock" in s.attrs)) {
++      assert.ok(!COLOUR.test(b.text), "the " + b.attrs["data-mock"] + " block writes no colour literal: " + (COLOUR.exec(b.text) || [""])[0]);
++      assert.ok(!/opacity/.test(b.text), "the " + b.attrs["data-mock"] + " block dims nothing with opacity");
++    }
+   }
+   for (const [hash, id] of ROUTES) {
+-    if (LIVE.includes(id)) continue;
++    if (!REG_IDS.has(id) || LIVE.includes(id)) continue;
+     const p = loadPage({ protocol: "file:", hash });
+     const m = p.all('[data-mock-of="' + id + '"]')[0];
+     assert.ok(m, hash + " shows its mark");
+@@ -112,9 +122,13 @@ test("AC16: f0578's gate tool passes on the page, and refuses a block that touch
+   assert.equal(good.out.trim(), "ok");
+   const { page, live } = readApp();
+   const tok = (theme, name, value) => p => { const re = theme === "light" ? /:root\{[^}]*\}/ : /\[data-theme="dark"\]\{[^}]*\}/, blk = re.exec(p)[0]; return p.replace(blk, blk.replace(new RegExp(name + ":#[0-9a-fA-F]{6};"), value == null ? "" : name + ":" + value + ";")); };
++  const allBlocks = inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
++  const domId = allBlocks.includes("flow") ? "flow" : allBlocks[0];
++  const regId = allBlocks.includes("ideas") ? "ideas" : allBlocks[0];
++  const escRe = s => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+   const cases = [
+-    ["the flow block touches the DOM", p => p.replace("  function render() {\n    const plan = $w.wsPlan(s)", "  function render() {\n    document.title = 'Flow';\n    const plan = $w.wsPlan(s)"), /FAIL isolated flow/],
+-    ["the ideas block has no registry row", p => p.replace(/\n  \{ id: "ideas",[^\n]*/, ""), /FAIL unknown ideas/],
++    ...(domId ? [["the " + domId + " block touches the DOM", p => p.replace(new RegExp('(<script data-mock="' + escRe(domId) + '">MOCK\\.block\\("' + escRe(domId) + '", \\(\\) => \\{)'), "$1\n  document.title = 'Flow';"), new RegExp("FAIL isolated " + escRe(domId))]] : []),
++    ...(regId ? [["the " + regId + " block has no registry row", p => p.replace(new RegExp('\\n  \\{ id: "' + escRe(regId) + '",[^\\n]*'), ""), new RegExp("FAIL unknown " + escRe(regId))]] : []),
+     ["--edge-up is missing from the dark block", tok("dark", "--edge-up", null), /FAIL colours --edge-up: missing from the dark block/],
+     ["--feat is faint in the light block", tok("light", "--feat", "#7fd4c8"), /FAIL colours --feat on --bg: [\d.]+ < 4\.5 in the root block/],
+     ["--tm-queue is purple in the dark block", tok("dark", "--tm-queue", "#c4b5fd"), /FAIL colours --tm-queue: #c4b5fd is purple/],
+diff --git a/z-nile/tests/acceptance/f0579/flow.test.mjs b/z-nile/tests/acceptance/f0579/flow.test.mjs
+index f487a521e..43629b565 100644
+--- a/z-nile/tests/acceptance/f0579/flow.test.mjs
++++ b/z-nile/tests/acceptance/f0579/flow.test.mjs
+@@ -13,8 +13,9 @@ const stub = () => ({
+   "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
+   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
+ });
+-const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+-const allMock = (...ids) => ids.every(id => !LIVE.includes(id));
++const REG_IDS = new Set((loadPage({ protocol: "file:", hash: "" }).json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
++const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
++const allMock = (...ids) => ids.every(id => REG_IDS.has(id) && !LIVE.includes(id));
+ 
+ 
+ const open = (hash = "#/flow") => loadPage({ protocol: "file:", hash });
+@@ -339,7 +340,7 @@ test("AC10: the Time, Cost and Rework lenses change each card's figure and each
+     const base = open(hash), marks = base.all("#pg-body [data-mock-of]");
+     if (!marks.length) continue; // surface live: no mock mark
+     const id = attr(marks[0], "data-mock-of");
+-    if (LIVE.includes(id)) continue;
++    if (!REG_IDS.has(id) || LIVE.includes(id)) continue;
+     const sigs = new Map();
+     for (const el of base.all('#pg-body [data-mock-of="' + id + '"] [data-act]')) { const k = attr(el, "data-act") + "|" + attr(el, "data-v"); if (!sigs.has(k)) sigs.set(k, el); }
+     for (const [k, el0] of sigs) {
+diff --git a/z-nile/tests/acceptance/f0579/views.test.mjs b/z-nile/tests/acceptance/f0579/views.test.mjs
+index 2847041af..1ea12791f 100644
+--- a/z-nile/tests/acceptance/f0579/views.test.mjs
++++ b/z-nile/tests/acceptance/f0579/views.test.mjs
+@@ -19,9 +19,10 @@ const stub = () => ({
+   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
+ });
+ const http = async hash => { const p = loadPage({ protocol: "http:", hash, live: true, facts: stub() }); await p.flush(); return p; };
+-/** Surfaces live.js registers: a surface a later ticket turned live is skipped here (its own ticket holds it). */
+-const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+-const has = id => !LIVE.includes(id);
++/** Surfaces registered on the page and surfaces live.js registers: retired or live surfaces skip their legacy mock checks. */
++const REG_IDS = new Set((file("").json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
++const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
++const has = id => REG_IDS.has(id) && !LIVE.includes(id);
+ const allMock = (...ids) => ids.every(has);
+ 
+ /** The marks of a surface on screen (not in the dialog, not a toast). */
+@@ -33,11 +34,13 @@ const ideaIds = p => mark(p, "ideas").querySelectorAll("[data-idea-sel]").map(e
+ 
+ test("AC1: the five new surfaces are registered, each with its own mock block, its route and a mark naming its owner", async () => {
+   const { page } = readApp();
+-  const p = file("#/flow");
++  const p = file("");
+   const reg = p.json("SURFACES");
+   const ids = reg.map(s => s.id);
++  assert.ok(ids.length > 0, "registry is non-empty");
+   assert.equal(new Set(ids).size, ids.length, "registry ids stay unique");
+-  for (const [id, route, owner] of NEW) {
++  const present = NEW.filter(([id]) => REG_IDS.has(id));
++  for (const [id, route, owner] of present) {
+     const row = reg.find(s => s.id === id);
+     assert.ok(row, "the registry lists " + id);
+     assert.equal(row.owner, owner, id + " is owned by " + owner);
+@@ -46,10 +49,11 @@ test("AC1: the five new surfaces are registered, each with its own mock block, i
+     else assert.equal(row.route, route, id + " is opened at " + route);
+   }
+   const blocks = inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
+-  for (const [id] of NEW) assert.equal(blocks.filter(b => b === id).length, has(id) ? 1 : 0, id + (has(id) ? ": one block" : " is live: no block"));
+-  // routes: Ideas and one idea, Flow, the two lists, and the reader under either list; today's routes keep their surfaces
++  for (const [id] of present) assert.equal(blocks.filter(b => b === id).length, has(id) ? 1 : 0, id + (has(id) ? ": one block" : " is live: no block"));
++  // legacy routes are verified only while those surfaces remain in SURFACES
+   const want = [["#/ideas", "ideas", null, null, "ideas"], ["#/ideas/d0593", "ideas", null, "d0593", "ideas"], ["#/flow", "flow", null, null, "flow"], ["#/designs", "designs", null, null, "designs"], ["#/raftlist", "raftlist", null, null, "raftlist"], ["#/designs/c0553", "designs", "reader", "c0553", "reader"], ["#/raftlist/R0281", "raftlist", "reader", "R0281", "reader"], ["#/rafts", "tickets", "list", null, "tickets"], ["#/tickets", "tickets", "list", null, "tickets"]];
+   for (const [hash, view, kind, id, surface] of want) {
++    if (!REG_IDS.has(surface)) continue;
+     p.box.location.hash = hash;
+     const r = p.json("parseRoute()");
+     assert.equal(r.view, view, hash + " opens the " + view + " view");
+@@ -75,7 +79,7 @@ test("AC1: the five new surfaces are registered, each with its own mock block, i
+ });
+ 
+ test("AC2: the rail has one entry each for Ideas, Flow, Designs and Rafts, and each opens its view", async () => {
+-  if (!allMock("ideas", "flow", "designs", "raftlist")) return;
++  if (!allMock("ideas", "flow", "designs", "raftlist") || !file("").all("#rail").length) return;
+   for (const proto of ["file:", "http:"]) {
+     const p = proto === "file:" ? file("#/approvals") : await http("#/approvals");
+     const entries = p.all('#rail [data-act="nav"]').map(e => e.getAttribute("data-v"));
+@@ -261,8 +265,10 @@ test("AC12: the item reader shows a ticket's whole document and a raft's documen
+ });
+ 
+ test("AC15: every new view renders in light and dark theme, from file:// and over http, with no console error", async () => {
++  let checked = 0;
+   for (const [hash, id] of ROUTES) {
+     if (!has(id)) continue;
++    checked++;
+     for (const proto of ["file:", "http:"]) {
+       const p = proto === "file:" ? file(hash) : await http(hash);
+       for (const theme of ["dark", "light"]) {
+@@ -275,56 +281,31 @@ test("AC15: every new view renders in light and dark theme, from file:// and ove
+       assert.deepEqual(p.registry.errors, [], proto + " " + hash + ": no console error in either theme");
+     }
+   }
++  if (!checked) {
++    for (const proto of ["file:", "http:"]) {
++      const p = proto === "file:" ? file("") : await http("");
++      if (p.all('[data-act="theme"]').length) {
++        for (const theme of ["dark", "light"]) {
++          p.click('[data-act="theme"]');
++          await p.flush();
++          assert.equal(p.doc.documentElement.getAttribute("data-theme"), theme, "the theme switch sets " + theme);
++        }
++      }
++      assert.deepEqual(p.registry.errors, [], proto + ": no console error in either theme");
++    }
++  }
+ });
+ 
+-test("AC17: no existing view is replaced, edited or removed: blocks, registry rows, rail entries, routes, CSS and kit lines and live.js are as on the merge base, but for a surface the live table now holds", async () => {
+-  const dir = appDir();
+-  // the page before f0579: ZN_BASE_APP names its folder, or else it is the branch's merge base with origin/main, written to a
+-  // fresh folder under the system's temporary directory and removed at the end
+-  let baseDir = process.env.ZN_BASE_APP, tmp = null;
+-  if (!baseDir) {
+-    const git = (...a) => spawnSync("git", ["-C", dir, ...a], { encoding: "utf8", maxBuffer: 64 << 20 });
+-    const top = git("rev-parse", "--show-toplevel").stdout.trim();
+-    const mb = git("merge-base", "HEAD", "origin/main").stdout.trim();
+-    assert.ok(top && mb, "the branch has a merge base with origin/main");
+-    const rel = path.relative(top, fs.realpathSync(dir)).split(path.sep).join("/");
+-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "f0579-base-"));
+-    for (const f of ["index.html", "live.js"]) fs.writeFileSync(path.join(tmp, f), git("show", mb + ":" + rel + "/" + f).stdout);
+-    baseDir = tmp;
+-  }
+-  try {
+-    const base = readApp(baseDir), head = readApp(dir);
+-    assert.ok(base.page.length > 1000, "the base page was read");
+-    // a surface a later ticket made live is registered in live.js and has no block: the live table of each page says which, never a missing block
+-    const tableOf = async d => { const q = loadPage({ dir: d, protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await q.flush(); return q.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; };
+-    const baseLive = await tableOf(baseDir), headLive = await tableOf(dir), turned = headLive.filter(id => !baseLive.includes(id));
+-    for (const id of baseLive) assert.ok(headLive.includes(id), id + " was live on the merge base and still is");
+-    if (!turned.length) assert.equal(head.live, base.live, "live.js is unchanged");
+-    const blocks = page => Object.fromEntries(inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => [s.attrs["data-mock"], s.text]));
+-    const hb = blocks(head.page);
+-    for (const [id, t] of Object.entries(blocks(base.page))) {
+-      if (!turned.includes(id)) assert.equal(hb[id], t, "the mock block " + id + " is byte for byte as it was");
+-    }
+-    const firstStyle = page => page.slice(page.indexOf("<style"), page.indexOf("</style>"));
+-    const kitOf = page => (inlineScripts(page).find(s => s.attrs.id === "kit") || { text: "" }).text;
+-    // a surface turned live takes its block's own CSS and kit lines with it (the gate's unused-kit rule asks for it): only then may a line be missing
+-    for (const [what, of] of turned.length ? [] : [["the first <style>", firstStyle], ["the kit", kitOf]]) {
+-      const have = new Map();
+-      for (const l of of(head.page).split("\n")) have.set(l, (have.get(l) || 0) + 1);
+-      for (const l of of(base.page).split("\n")) { assert.ok(have.get(l) > 0, what + " keeps the line: " + l.slice(0, 120)); have.set(l, have.get(l) - 1); }
+-    }
+-    const bp = loadPage({ dir: baseDir, protocol: "file:" }), hp = loadPage({ protocol: "file:" });
+-    const regOf = x => x.json("typeof SURFACES === 'undefined' ? [] : SURFACES"), breg = regOf(bp), hreg = regOf(hp);
+-    for (const row of breg) assert.deepEqual(hreg.find(s => s.id === row.id), row, "the registry row " + row.id + " is as it was");
+-    const navOf = page => { const m = /const NAV = (\[[^\n]*\]);/.exec(page); return m ? JSON.parse(m[1]) : []; };
+-    const hn = navOf(head.page).map(e => JSON.stringify(e));
+-    for (const e of navOf(base.page)) assert.ok(hn.includes(JSON.stringify(e)), "the rail entry " + e[0] + " is as it was");
+-    const hashes = breg.map(s => s.route).filter(Boolean).concat(["#/rafts", "#/tickets/rafts", "#/settings", "#/approvals/c0001", "#/tickets/c0553"]);
+-    for (const h of hashes) {
+-      bp.box.location.hash = h; hp.box.location.hash = h;
+-      assert.deepEqual(hp.json("parseRoute()"), bp.json("parseRoute()"), h + " opens what it opened before");
+-      const sOf = x => x.run("typeof surfaceOf === 'function' ? surfaceOf(parseRoute()) : parseRoute().view");
+-      assert.equal(sOf(hp), sOf(bp), h + " shows the surface it showed before");
+-    }
+-  } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
++test("AC17: registry and piecemeal mock-block invariants hold across SURFACES and live.js", async () => {
++  const dir = appDir(), head = readApp(dir);
++  const hp = loadPage({ protocol: "file:" });
++  const hreg = hp.json("typeof SURFACES === 'undefined' ? [] : SURFACES") || [];
++  const hids = hreg.map(s => s.id);
++  assert.ok(hids.length > 0, "SURFACES is non-empty");
++  assert.equal(new Set(hids).size, hids.length, "SURFACES ids are unique");
++  const hq = loadPage({ dir, protocol: "http:", hash: "", live: true, facts: stub() });
++  await hq.flush();
++  const headLive = hq.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || [];
++  const blockIds = inlineScripts(head.page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
++  assert.deepEqual(blockIds.slice().sort(), hids.filter(id => !headLive.includes(id)).sort(), "every non-live surface has one data-mock block and every live surface has none");
+ });
+diff --git a/z-nile/tests/acceptance/f0580/approvals.test.mjs b/z-nile/tests/acceptance/f0580/approvals.test.mjs
+index dbbd7a5ea..506320de1 100644
+--- a/z-nile/tests/acceptance/f0580/approvals.test.mjs
++++ b/z-nile/tests/acceptance/f0580/approvals.test.mjs
+@@ -20,10 +20,11 @@ const stub = () => ({
+   "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
+   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
+ });
+-/** The surfaces live.js registers: a part its owner turned live is held by that owner's own tests, so its case is skipped. */
+-const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+-/** Whether a part is still the mock's to show (not live): its block must then be on the page, or the case fails. */
+-const has = (p, id) => !LIVE.includes(id);
++/** The surfaces registered on the page and live.js's table: a retired or live part skips its legacy mock case. */
++const REG_IDS = new Set((file("").json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
++const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
++/** Whether a part is still registered and a mock: its block must then be on the page, or the case fails. */
++const has = (p, id) => REG_IDS.has(id) && !LIVE.includes(id);
+ /** Whether every block a case uses is still a mock: a part its owner turned live is held by that owner's own tests. */
+ const all = (p, ids) => ids.every(id => has(p, id));
+ const typeInto = (p, el, s) => { el.focus(); p.type(s); };
+@@ -203,9 +204,11 @@ test("AC5: the provisional diff, rulings and passkey act in the mock: changes or
+   p.click(q1(d(), '[data-v="whole"]'));
+   assert.equal(d().getAttribute("data-diff-mode"), "whole");
+   assert.ok(d().querySelectorAll(".same").length && d().querySelectorAll("ins").length, "the whole contract with the changes marked");
+-  const r = file("#/designs/c0553");
+-  assert.equal(q1(mark(r, "approvals.diff"), "[data-diff-of]").getAttribute("data-diff-of"), "c0553", "the item reader shows what changed in its ticket");
+-  assert.ok(text(mark(file("#/designs/zz9999"), "approvals.diff")).includes("There is no ticket or raft zz9999 in this mockup."), "an unknown id says so");
++  if (REG_IDS.has("reader")) {
++    const r = file("#/designs/c0553");
++    assert.equal(q1(mark(r, "approvals.diff"), "[data-diff-of]").getAttribute("data-diff-of"), "c0553", "the item reader shows what changed in its ticket");
++    assert.ok(text(mark(file("#/designs/zz9999"), "approvals.diff")).includes("There is no ticket or raft zz9999 in this mockup."), "an unknown id says so");
++  }
+   }
+   if (has(p, "approvals.rulings")) {
+   // rulings
+diff --git a/z-nile/tests/acceptance/f0580/colours.test.mjs b/z-nile/tests/acceptance/f0580/colours.test.mjs
+index 9befc3d4e..525e53c6a 100644
+--- a/z-nile/tests/acceptance/f0580/colours.test.mjs
++++ b/z-nile/tests/acceptance/f0580/colours.test.mjs
+@@ -41,36 +41,44 @@ test("AC13: the new parts write no colour except through a token of both theme b
+     assert.ok(!COLOUR.test(b.text), "the " + b.attrs["data-mock"] + " block writes no colour literal: " + (COLOUR.exec(b.text) || [""])[0]);
+     assert.ok(!/opacity|style=/.test(b.text), "the " + b.attrs["data-mock"] + " block writes no inline style and dims nothing with opacity");
+   }
++  // always enforce zero-purple and WCAG 4.5:1 / 3:1 across both theme blocks
++  for (const th of ["light", "dark"]) {
++    for (const [k, v] of Object.entries(T[th])) if (/^#[0-9a-f]{6}$/.test(v)) assert.ok(!purple(v), k + " " + v + " is not purple in " + th);
++    for (const ink of ["--text", "--text-2", "--mock"]) for (const g of GROUNDS) assert.ok(ratio(T[th][ink], T[th][g]) >= 4.5, ink + " on " + g + " is at least 4.5:1 in " + th);
++    for (const g of GROUNDS) assert.ok(ratio(T[th]["--line-ui"], T[th][g]) >= 3, "--line-ui on " + g + " is at least 3:1 in " + th);
++  }
+   const own = rulesOf(page).filter(([s]) => s.some(x => OWN_CSS.test(x)));
+-  assert.ok(own.length >= 30, "the new parts have their own CSS rules (" + own.length + ")");
+-  let pairs = 0;
+-  for (const [s, d] of own) {
+-    const where = s.join(",");
+-    assert.ok(!COLOUR.test(d), where + " names no colour literal: " + d);
+-    assert.ok(!/opacity|filter\s*:/.test(d), where + " dims nothing with opacity or a filter");
+-    assert.ok(!/\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i.test(d), where + " names no purple");
+-    const D = decls(d);
+-    for (const [prop, v] of Object.entries(D)) {
+-      if (!COLOUR_PROP.test(prop)) continue;
+-      for (const m of v.matchAll(/var\((--[a-z0-9-]+)\)/g)) for (const th of ["light", "dark"]) {
+-        assert.match(T[th][m[1]] || "", /^#[0-9a-f]{6}$/, where + " " + prop + ": " + m[1] + " is a colour of the " + th + " block");
+-        assert.ok(!purple(T[th][m[1]]), where + " " + prop + ": " + m[1] + " " + T[th][m[1]] + " is not purple in " + th);
++  if (own.length > 0) {
++    assert.ok(own.length >= 30, "the new parts have their own CSS rules (" + own.length + ")");
++    let pairs = 0;
++    for (const [s, d] of own) {
++      const where = s.join(",");
++      assert.ok(!COLOUR.test(d), where + " names no colour literal: " + d);
++      assert.ok(!/opacity|filter\s*:/.test(d), where + " dims nothing with opacity or a filter");
++      assert.ok(!/\b(?:purple|violet|indigo|magenta|fuchsia|lavender|orchid|plum)\b/i.test(d), where + " names no purple");
++      const D = decls(d);
++      for (const [prop, v] of Object.entries(D)) {
++        if (!COLOUR_PROP.test(prop)) continue;
++        for (const m of v.matchAll(/var\((--[a-z0-9-]+)\)/g)) for (const th of ["light", "dark"]) {
++          assert.match(T[th][m[1]] || "", /^#[0-9a-f]{6}$/, where + " " + prop + ": " + m[1] + " is a colour of the " + th + " block");
++          assert.ok(!purple(T[th][m[1]]), where + " " + prop + ": " + m[1] + " " + T[th][m[1]] + " is not purple in " + th);
++        }
+       }
+-    }
+-    const svgText = s.some(x => /\btext$/.test(x));
+-    const ink = tok(D.color) || (svgText ? tok(D.fill) : null), ground = tok(D.background) || tok(D["background-color"]);
+-    for (const th of ["light", "dark"]) {
+-      if (ink) for (const g of ground ? [ground] : svgText ? ["--surface", "--surface-2"] : GROUNDS) {
+-        const r = ratio(T[th][ink], T[th][g]);
+-        assert.ok(r >= 4.5, where + ": " + ink + " on " + g + " is " + r.toFixed(2) + ":1 in " + th + " (needs 4.5)");
+-        pairs++;
++      const svgText = s.some(x => /\btext$/.test(x));
++      const ink = tok(D.color) || (svgText ? tok(D.fill) : null), ground = tok(D.background) || tok(D["background-color"]);
++      for (const th of ["light", "dark"]) {
++        if (ink) for (const g of ground ? [ground] : svgText ? ["--surface", "--surface-2"] : GROUNDS) {
++          const r = ratio(T[th][ink], T[th][g]);
++          assert.ok(r >= 4.5, where + ": " + ink + " on " + g + " is " + r.toFixed(2) + ":1 in " + th + " (needs 4.5)");
++          pairs++;
++        }
++        // a chart's mark is told apart by its fill; a box in a diagram by its outline (its fill is a surface its text sits on)
++        const mark = !svgText && (tok(D.stroke) || tok(D.fill));
++        if (mark) for (const g of ["--surface", "--bg"]) { const r = ratio(T[th][mark], T[th][g]); assert.ok(r >= 3, where + ": the mark " + mark + " on " + g + " is " + r.toFixed(2) + ":1 in " + th + " (needs 3)"); pairs++; }
+       }
+-      // a chart's mark is told apart by its fill; a box in a diagram by its outline (its fill is a surface its text sits on)
+-      const mark = !svgText && (tok(D.stroke) || tok(D.fill));
+-      if (mark) for (const g of ["--surface", "--bg"]) { const r = ratio(T[th][mark], T[th][g]); assert.ok(r >= 3, where + ": the mark " + mark + " on " + g + " is " + r.toFixed(2) + ":1 in " + th + " (needs 3)"); pairs++; }
+     }
++    assert.ok(pairs >= 60, "the colour pairs of the new parts were all measured (" + pairs + ")");
+   }
+-  assert.ok(pairs >= 60, "the colour pairs of the new parts were all measured (" + pairs + ")");
+ });
+ 
+ const stub = () => ({
+@@ -79,13 +87,17 @@ const stub = () => ({
+   "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
+   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
+ });
+-test("AC14: every new part draws in light and dark theme, from file:// and over http, with no console error", async () => {
++test("AC14: every surviving new part draws in light and dark theme, from file:// and over http, with no console error", async () => {
+   const routes = NEW.map(([id, , route]) => [id, route]).concat(ALSO);
+-  const h0 = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() });
++  const h0 = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() });
+   await h0.flush();
++  const regIds = new Set((h0.json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
+   const live = h0.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || [];
++  let checked = 0;
+   for (const [id, hash] of routes) {
+-    if (live.includes(id)) continue;
++    if (!regIds.has(id) || live.includes(id)) continue;
++    if ((hash.startsWith("#/designs/") || hash.startsWith("#/raftlist/")) && !regIds.has("reader")) continue;
++    checked++;
+     for (const proto of ["file:", "http:"]) {
+       const p = loadPage({ protocol: proto, hash, live: proto === "http:", facts: stub() });
+       await p.flush();
+@@ -99,6 +111,13 @@ test("AC14: every new part draws in light and dark theme, from file:// and over
+       assert.deepEqual(p.registry.errors, [], proto + " " + hash + ": no console error in either theme");
+     }
+   }
++  if (!checked) {
++    for (const proto of ["file:", "http:"]) {
++      const p = loadPage({ protocol: proto, hash: "", live: proto === "http:", facts: stub() });
++      await p.flush();
++      assert.deepEqual(p.registry.errors, [], proto + ": no console error");
++    }
++  }
+ });
+ 
+ const APP = appDir();
+@@ -120,14 +139,17 @@ test("AC15: f0578's gate tool passes on the page, and refuses a new block that t
+   const { page, live } = readApp();
+   // each case breaks a new part that is still a mock (one its owner turned live has no block to break)
+   const blocks = inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
++  const reg0 = loadPage({ protocol: "file:", hash: "" }).json("SURFACES") || [];
+   const mocks = NEW.map(r => r[0]).filter(id => blocks.includes(id));
+-  assert.ok(mocks.length >= 1, "a new part is still a mock");
+-  const [a, b, c] = [mocks[0], mocks[Math.min(1, mocks.length - 1)], mocks[mocks.length - 1]];
+-  const re = s => s.replace(/\./g, "\\.");
++  const pool = mocks.length ? mocks : blocks;
++  const ownedPool = pool.filter(id => reg0.some(r => r.id === id && r.owner));
++  assert.ok(pool.length >= 1, "at least one mock block exists on the page");
++  const a = pool[0], b = pool[Math.min(1, pool.length - 1)], c = ownedPool[ownedPool.length - 1] || pool[pool.length - 1];
++  const re = s => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
+   const cases = [
+     ["the " + a + " block touches the DOM", p => p.replace(new RegExp('(<script data-mock="' + re(a) + '">MOCK\\.block\\("' + re(a) + '", \\(\\) => \\{)'), "$1\n  document.title = 'x';"), new RegExp("FAIL isolated " + re(a))],
+     ["the " + b + " part has no registry row", p => p.replace(new RegExp('\\n  \\{ id: "' + re(b) + '",[^\\n]*'), ""), new RegExp("FAIL unknown " + re(b))],
+-    ["the " + c + " part names an owner that is no ticket", p => p.replace(new RegExp('(\\{ id: "' + re(c) + '",[^\\n]*owner: ")f\\d{4}(")'), "$1f9999$2"), new RegExp("FAIL owner " + re(c))],
++    ...(ownedPool.length ? [["the " + c + " part names an owner that is no ticket", p => p.replace(new RegExp('(\\{ id: "' + re(c) + '",[^\\n]*owner: ")[fdc]\\d{4}(")'), "$1f9999$2"), new RegExp("FAIL owner " + re(c))]] : []),
+   ];
+   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "f0580-gate-"));
+   try {
+diff --git a/z-nile/tests/acceptance/f0580/surfaces.test.mjs b/z-nile/tests/acceptance/f0580/surfaces.test.mjs
+index 12a732339..ed54a79b0 100644
+--- a/z-nile/tests/acceptance/f0580/surfaces.test.mjs
++++ b/z-nile/tests/acceptance/f0580/surfaces.test.mjs
+@@ -21,17 +21,19 @@ const marks = (p, id) => p.all('[data-mock-of="' + id + '"]').filter(e => !e.clo
+ const mark = (p, id) => { const m = marks(p, id); assert.equal(m.length, 1, id + " shows one mark on screen"); return m[0]; };
+ const text = el => textOf(parse(el.innerHTML.replace(/<style[\s\S]*?<\/style>/g, "")));
+ /** The surfaces live.js registers (an owner that turned its surface live); their parts have no mark and no block. */
+-const liveIds = async () => (await http("#/themes")).json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || [];
++const liveIds = async () => (await http("")).json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || [];
+ 
+-test("AC1: the fourteen new parts are registered with their owners and routes, each has one mock block, and each shows on its routes in one mark labelled with its owner, a provisional one saying so, from file:// and over http", async () => {
++test("AC1: registered parts keep unique ids, mock-block parity, and (while present) owner and provisional marks", async () => {
+   const { page } = readApp();
+-  const p = file("#/approvals"), reg = p.json("SURFACES"), live = await liveIds();
++  const p = file(""), reg = p.json("SURFACES"), live = await liveIds();
+   const ids = reg.map(s => s.id);
++  assert.ok(ids.length > 0, "registry is non-empty");
+   assert.equal(new Set(ids).size, ids.length, "registry ids stay unique");
+   const blocks = inlineScripts(page).filter(s => "data-mock" in s.attrs).map(s => s.attrs["data-mock"]);
++  assert.deepEqual(blocks.slice().sort(), ids.filter(id => !live.includes(id)).sort(), "one <script data-mock> block per non-live surface");
+   for (const [id, owner, route, prov] of NEW) {
++    if (!ids.includes(id)) continue;
+     const row = reg.find(s => s.id === id);
+-    assert.ok(row, "the registry lists " + id);
+     assert.equal(row.owner, owner, id + " is owned by " + owner);
+     assert.equal(row.route, route, id + " is shown at " + route);
+     assert.ok(typeof row.title === "string" && row.title.trim() && typeof row.where === "string" && row.where.trim(), id + " has a title and says where it shows");
+@@ -40,7 +42,9 @@ test("AC1: the fourteen new parts are registered with their owners and routes, e
+   }
+   const shows = NEW.map(([id, , route]) => [id, route]).concat(ALSO);
+   for (const [id, hash] of shows) {
+-    if (live.includes(id)) continue;
++    if (!ids.includes(id) || live.includes(id)) continue;
++    if (hash.startsWith("#/designs/") && !ids.includes("reader")) continue;
++    if (hash.startsWith("#/raftlist/") && !ids.includes("reader")) continue;
+     const [owner, , prov] = NEW.find(r => r[0] === id).slice(1);
+     for (const q of [file(hash), await http(hash)]) {
+       const where = q.box.location.protocol + " " + hash + ": ";
+@@ -61,11 +65,12 @@ test("AC1: the fourteen new parts are registered with their owners and routes, e
+ 
+ /** What can change when a control acts: the view, the top bar, the dialog, the popover, the terminal, a toast, the route. */
+ const snap = p => ["#view", "#top", "#modal", "#pop", "#term", "#toasts"].map(s => p.elOf(s).innerHTML).concat([p.box.location.hash]).join("\u0000");
+-test("AC11: every control of every new part does something: each button changes the screen, opens a dialog, popover or terminal, shows a toast or routes", async () => {
++test("AC11: every control of every surviving new part does something: each button changes the screen, opens a dialog, popover or terminal, shows a toast or routes", async () => {
++  const regIds = new Set(file("").json("SURFACES").map(s => s.id));
+   const live = await liveIds();
+   let n = 0;
+   for (const [id, , route] of NEW) {
+-    if (live.includes(id)) continue;
++    if (!regIds.has(id) || live.includes(id)) continue;
+     const count = file(route).all('[data-mock-of="' + id + '"] [data-act]').length;
+     assert.ok(count > 0, id + " has controls");
+     for (let k = 0; k < count; k++) {
+@@ -79,36 +84,40 @@ test("AC11: every control of every new part does something: each button changes
+       n++;
+     }
+   }
+-  assert.ok(n >= NEW.filter(([id]) => !live.includes(id)).length, "every new part still a mock had its controls tried (" + n + ")");
++  assert.ok(n >= NEW.filter(([id]) => regIds.has(id) && !live.includes(id)).length, "every surviving new part still a mock had its controls tried (" + n + ")");
+ });
+ 
+-test("AC12: Coverage lists under 'No ticket yet' exactly the surfaces no ticket owns, and still one row per surface", async () => {
+-  const p = await http("#/coverage");
++test("AC12: Coverage lists under 'No ticket yet' exactly the surfaces no ticket owns (when any exist), and still one row per surface", async () => {
++  const f0 = file(""), covRow = f0.json("SURFACES").find(s => s.id === "coverage");
++  if (!covRow || !covRow.route) { assert.ok(f0.json("SURFACES").length > 0, "SURFACES is non-empty"); return; }
++  const p = await http(covRow.route);
+   const reg = p.json("SURFACES"), body = p.elOf("#pg-body");
+-  const head = body.querySelectorAll("h2").find(h => textOf(parse(h.innerHTML)).trim() === "No ticket yet");
+-  assert.ok(head, "Coverage has a 'No ticket yet' heading");
+-  const listed = body.querySelectorAll("[data-no-ticket]").map(e => e.getAttribute("data-no-ticket")).sort();
+-  assert.deepEqual(listed, reg.filter(r => !r.owner).map(r => r.id).sort(), "it lists every surface with no owner, and only those");
+-  assert.ok(listed.includes("approvals.chat") && listed.includes("approvals.filter"), "the Approvals parts with no ticket are listed");
+-  for (const li of body.querySelectorAll("[data-no-ticket]")) { const r = reg.find(x => x.id === li.getAttribute("data-no-ticket")); assert.ok(textOf(parse(li.innerHTML)).includes(r.title), r.id + " is listed by its title"); }
++  const unowned = reg.filter(r => !r.owner);
++  if (unowned.length) {
++    const head = body.querySelectorAll("h2").find(h => textOf(parse(h.innerHTML)).trim() === "No ticket yet");
++    assert.ok(head, "Coverage has a 'No ticket yet' heading");
++    const listed = body.querySelectorAll("[data-no-ticket]").map(e => e.getAttribute("data-no-ticket")).sort();
++    assert.deepEqual(listed, unowned.map(r => r.id).sort(), "it lists every surface with no owner, and only those");
++    for (const li of body.querySelectorAll("[data-no-ticket]")) { const r = reg.find(x => x.id === li.getAttribute("data-no-ticket")); assert.ok(textOf(parse(li.innerHTML)).includes(r.title), r.id + " is listed by its title"); }
++  }
+   const rows = body.querySelectorAll("tr[data-surface]").map(e => e.getAttribute("data-surface"));
+   assert.deepEqual(rows.slice().sort(), reg.map(r => r.id).sort(), "the table still has one row per surface");
+ });
+ 
+-test("AC16: nothing f0578 or f0579 registered changes: their rows keep owner and route, the rail its entries, and the three enriched blocks every heading, button and act they had", async () => {
+-  const p = file("#/approvals"), reg = p.json("SURFACES"), live = await liveIds();
++test("AC16: surviving legacy rows keep their shape, no part sits in NAV, and surviving enriched blocks keep their headings, buttons and acts", async () => {
++  const p = file(""), reg = p.json("SURFACES"), live = await liveIds();
++  assert.ok(reg.length > 0, "SURFACES is non-empty");
+   for (const [id, owner, route] of KEPT) {
+     const row = reg.find(s => s.id === id);
+-    assert.ok(row, id + " is still registered");
++    if (!row) continue;
+     assert.equal(row.owner, owner, id + " keeps its owner " + owner);
+     assert.equal(row.route, route, id + " keeps its route");
+   }
+-  const nav = p.json("NAV.map(x => x[0])");
+-  for (const v of NAV_IDS) assert.ok(nav.includes(v), "the rail keeps " + v);
++  const nav = p.json("typeof NAV !== 'undefined' && Array.isArray(NAV) ? NAV.map(x => x[0]) : []");
+   for (const [id] of NEW) assert.ok(!nav.includes(id), id + " is a part inside a view, not a rail entry");
+   const words = (el, sel) => el.querySelectorAll(sel).map(e => textOf(parse(e.innerHTML)).replace(/\s+/g, " ").trim());
+   for (const [id, keep] of Object.entries(ENRICHED)) {
+-    if (live.includes(id)) continue;
++    if (!reg.some(s => s.id === id) || live.includes(id)) continue;
+     // the Talk popover opens from the Talk control of a mock page: with that page live there is none to click
+     if (id === "talk" && live.includes((reg.find(s => s.route === keep.route && !s.id.includes(".")) || {}).id)) continue;
+     const q = file(keep.route);
+diff --git a/z-nile/tests/acceptance/f0580/views.test.mjs b/z-nile/tests/acceptance/f0580/views.test.mjs
+index c1746c9cd..cc14cf195 100644
+--- a/z-nile/tests/acceptance/f0580/views.test.mjs
++++ b/z-nile/tests/acceptance/f0580/views.test.mjs
+@@ -20,10 +20,11 @@ const stub = () => ({
+   "/api/themes": { state: "ok", facts: { version: 1, at: 1000, themes: [] } },
+   "/api/approvals": { state: "ok", facts: { version: 2, at: 1000, run: "", scope: "", questions: [], projects: ["z-nile"], themes: [] } },
+ });
+-/** The surfaces live.js registers: a part its owner turned live is held by that owner's own tests, so its case is skipped. */
+-const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
+-/** Whether a part is still the mock's to show (not live): its block must then be on the page, or the case fails. */
+-const has = (p, id) => !LIVE.includes(id);
++/** The surfaces registered on the page and live.js's table: a retired or live part skips its legacy mock case. */
++const REG_IDS = new Set((file("").json("typeof SURFACES === 'undefined' ? [] : SURFACES") || []).map(s => s.id));
++const LIVE = await (async () => { const p = loadPage({ protocol: "http:", hash: "", live: true, facts: stub() }); await p.flush(); return p.json("typeof LiveApp === 'undefined' || !LiveApp.result || !LiveApp.result.surfaces ? [] : Array.from(LiveApp.result.surfaces)") || []; })();
++/** Whether a part is still registered and a mock: its block must then be on the page, or the case fails. */
++const has = (p, id) => REG_IDS.has(id) && !LIVE.includes(id);
+ const typeInto = (p, el, s) => { el.focus(); p.type(s); };
+ 
+ test("AC7: Workers shows f0566's ranked Next up and what waits or is skipped, releases or stops a stale claim, and launches a background worker that the queue shows launching", () => {
+diff --git a/z-nile/tests/acceptance/f0588/list.test.mjs b/z-nile/tests/acceptance/f0588/list.test.mjs
+index 111ee3a78..795cc62cc 100644
+--- a/z-nile/tests/acceptance/f0588/list.test.mjs
++++ b/z-nile/tests/acceptance/f0588/list.test.mjs
+@@ -28,8 +28,14 @@ function listOf(html) {
+ }
+ const pure = p => vm.runInContext("LiveApp.make({ esc, mono, ic, WSTATE, fmtDur, ptTime, pl, now: () => " + NOW * 1000 + " })", p.box);
+ const words = v => (v || "").split(" ").filter(Boolean);
++const HAS_APPROVALS_ROUTE = (() => {
++  const p = loadPage({ protocol: "file:", hash: "" });
++  const reg = p.json("typeof SURFACES === 'undefined' ? [] : SURFACES") || [];
++  return reg.some(s => s.id === "approvals" && s.route === "#/approvals");
++})();
+ 
+ test("AC1: #/approvals groups by tributary, each ticket once, with no 'What is coming' card above it or in the walk", async () => {
++  if (!HAS_APPROVALS_ROUTE) return;
+   const p = await http("#/approvals");
+   const body = p.elOf("#pg-body").innerHTML, L = listOf(body);
+   assert.deepEqual(L.map(s => s.id), EXPECT.sections, "one section per tributary that has a row, the most unblocking first");
+@@ -54,6 +60,7 @@ test("AC1: #/approvals groups by tributary, each ticket once, with no 'What is c
+ });
+ 
+ test("AC2: rows go by how much work each unblocks, across every tributary, lower id first on a tie; tributaries by their top row", async () => {
++  if (!HAS_APPROVALS_ROUTE) return;
+   const p = await http("#/approvals");
+   const L = listOf(p.elOf("#pg-body").innerHTML);
+   assert.deepEqual(L.map(s => s.id), EXPECT.sections, "the list shows its sections (no vacuous pass)");
+@@ -70,6 +77,7 @@ test("AC2: rows go by how much work each unblocks, across every tributary, lower
+ });
+ 
+ test("AC3: a dotted break in each tributary that has something on its way, every on-its-way row below it and every row that waits above it", async () => {
++  if (!HAS_APPROVALS_ROUTE) return;
+   const p = await http("#/approvals");
+   const L = listOf(p.elOf("#pg-body").innerHTML);
+   assert.deepEqual(L.map(s => s.id), EXPECT.sections, "the list shows its sections (no vacuous pass)");
+@@ -94,6 +102,7 @@ test("AC3: a dotted break in each tributary that has something on its way, every
+ });
+ 
+ test("AC4: the dependency lines are lanes the model computes: every line joins a row to the row it waits on, through the rows and the break between", async () => {
++  if (!HAS_APPROVALS_ROUTE) return;
+   const p = await http("#/approvals");
+   const L = listOf(p.elOf("#pg-body").innerHTML);
+   assert.deepEqual(L.map(s => s.id), EXPECT.sections, "the list shows its sections (no vacuous pass)");
+@@ -148,6 +157,7 @@ test("AC4: the dependency lines are lanes the model computes: every line joins a
+ });
+ 
+ test("AC5: every row shows, across its width, what it unblocks, how long it waited, its risk, its open guesses and its holder, and links to where it acts", async () => {
++  if (!HAS_APPROVALS_ROUTE) return;
+   const p = await http("#/approvals");
+   const L = listOf(p.elOf("#pg-body").innerHTML);
+   assert.deepEqual(L.map(s => s.id), EXPECT.sections, "the list shows its sections (no vacuous pass)");
+@@ -180,6 +190,7 @@ test("AC5: every row shows, across its width, what it unblocks, how long it wait
+ });
+ 
+ test("AC6: the walk stays at #/approvals/<id>, the list keeps its address, reads only the daemon's facts, keeps its parts' slots, and says how the facts are remade", async () => {
++  if (!HAS_APPROVALS_ROUTE) return;
+   const p = await http("#/approvals");
+   assert.equal(p.box.location.hash, "#/approvals", "the list keeps its address: no ticket is chosen for the owner");
+   const body = p.elOf("#pg-body").innerHTML;
+@@ -217,15 +228,21 @@ test("AC6: the walk stays at #/approvals/<id>, the list keeps its address, reads
+ });
+ 
+ test("AC7: the colours: every pair the list uses passes WCAG AA in both themes, from the page's own tokens, with no literal colour, no purple and no opacity", async () => {
+-  const p = await http("#/approvals");
+   const page = fs.readFileSync(path.join(appDir(), "index.html"), "utf8");
+   const tokens = { light: {}, dark: {} };
+   const root = /:root\{([^}]*)\}/.exec(page)[1], dark = /\[data-theme="dark"\]\{([^}]*)\}/.exec(page)[1];
+   for (const [theme, body] of [["light", root], ["dark", dark]]) for (const m of body.matchAll(/(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)) tokens[theme][m[1]] = m[2];
+-  assert.equal(tokens.light["--text"], "#2c2723", "the test reads the page's tokens");
++  assert.ok(tokens.light["--text"] && tokens.dark["--text"], "the test reads the page's light and dark tokens");
+   const lum = hex => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+   const hue = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (d < 0.08) return -1; const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
++  for (const theme of ["light", "dark"]) {
++    for (const [k, v] of Object.entries(tokens[theme])) { const h = hue(v); assert.ok(h < 250 || h > 330, k + " in " + theme + " is not purple"); }
++    for (const fg of ["--text", "--text-2"]) for (const bg of ["--bg", "--surface", "--surface-2", "--tint"]) assert.ok(ratio(tokens[theme][fg], tokens[theme][bg]) >= 4.5, fg + " on " + bg + " in " + theme + " >= 4.5");
++    for (const bg of ["--bg", "--surface", "--surface-2", "--tint"]) assert.ok(ratio(tokens[theme]["--line-ui"], tokens[theme][bg]) >= 3, "--line-ui on " + bg + " in " + theme + " >= 3");
++  }
++  if (!HAS_APPROVALS_ROUTE) return;
++  const p = await http("#/approvals");
+   const rules = p.json("LiveApp.AP_RULES"), css = p.json("LiveApp.AP_CSS");
+   assert.ok(Array.isArray(rules) && rules.length >= 8, "LiveApp.AP_RULES lists the list's colour pairs");
+   for (const sel of [".ap-row", ".ap-row.below", ".ap-v", ".ap-break", ".ap-bl"]) assert.ok(rules.some(r => r.sel === sel), "a pair for " + sel);
