@@ -116,6 +116,12 @@ function modelpreflight.parseCatalog(cli: string, stdout: string): ({ string }, 
 				add(id)
 			elseif cli == "agent" then
 				local id = string.match(line, "^(%S+) %- ")
+				if id == nil then
+					id = string.match(line, "^%s+[%-%*] (%S+)")
+					if id == "auto" or id == "default" then
+						id = nil
+					end
+				end
 				add(id)
 			end
 		end

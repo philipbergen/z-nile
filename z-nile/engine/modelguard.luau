@@ -1,10 +1,10 @@
 --!strict
--- f0459: the lifecycle model guard. From an interactive agy session, the four commands that record an activity (`status
--- <id> preparing`, `status <id> prepared`, `commit` and `finish`) refuse when the model the session's transcript
--- names is not the model `./zn model <activity> --for <id>` prints for that activity, or when the transcript cannot be
--- read. Every other CLI's session, a dispatched step and a terminal with no AI session run them as before. Pure: the
--- facts are gathered at the edge (modelcmd.guard) and this answers nil or the refusal. A check of the environment, not a
--- lock: the person's ZN_CLI and ZN_DISPATCH are outside it (AGENTS.md).
+-- f0459: the lifecycle model guard. From an interactive agy or agent session, the four commands that record an activity
+-- (`status <id> preparing`, `status <id> prepared`, `commit` and `finish`) refuse when the model the session file names
+-- is not the model `./zn model <activity> --for <id>` prints for that activity, or when that file cannot be read. Every
+-- other CLI's session, a dispatched step and a terminal with no AI session run them as before. Pure: the facts are
+-- gathered at the edge (modelcmd.guard) and this answers nil or the refusal. A check of the environment, not a lock:
+-- the person's ZN_CLI and ZN_DISPATCH are outside it (AGENTS.md).
 local models = require("./models")
 
 local modelguard = {}
@@ -47,14 +47,16 @@ function modelguard.target(activity: string, id: string, raft: string?): string
 	return id
 end
 
--- The command that runs `activity` for `id` headless on agy, on the model the activity needs (models.DISPATCH_STEP).
-function modelguard.dispatchLine(activity: string, id: string, raft: string?): string
+-- The command that runs `activity` for `id` headless on `cli` (agy when omitted), on the model the activity needs
+-- (models.DISPATCH_STEP).
+function modelguard.dispatchLine(activity: string, id: string, raft: string?, cli: string?): string
 	local step = models.DISPATCH_STEP[models.writerOf(activity)]
 	if step == nil then
 		error(`{activity} has no dispatch step`, 0)
 	end
+	local which = if cli ~= nil and cli ~= "" then cli else "agy"
 	local mode = if step.mode then ` --mode {step.mode}` else ""
-	return `./zn dispatch {step.step} {modelguard.target(activity, id, raft)}{mode} --cli agy`
+	return `./zn dispatch {step.step} {modelguard.target(activity, id, raft)}{mode} --cli {which}`
 end
 
 -- The command that gives back the claim a dispatched step must take itself (z-design and z-raft claim first), or nil
@@ -134,9 +136,10 @@ function modelguard.check(f: Facts): string?
 		-- agy's variable beside another CLI's: which session this is cannot be told, so it fails closed
 		return if f.clash then `{label}: {f.clash}` else nil
 	end
-	if f.cli ~= "agy" then
+	if f.cli ~= "agy" and f.cli ~= "agent" then
 		return nil
 	end
+	local who = f.cli :: string
 	local activity = modelguard.ACTIVITY[f.command]
 	if activity == nil then
 		error(`{f.command} is not a guarded command`, 0)
@@ -148,16 +151,17 @@ function modelguard.check(f: Facts): string?
 			return `{label}: a final review's file ({f.review or "final-review-NNN"}.md) is committed with --phase code-review, and no dispatched review recorded it: remove the file, then run {modelguard.dispatchLine(
 				"final-review",
 				f.id,
-				f.raft
+				f.raft,
+				who
 			)}, and commit the review with the line it prints`
 		end
 		return `{label}: a final review's file ({f.review or "final-review-NNN"}.md) is committed with --phase code-review --model {f.recorded}, the model the dispatcher recorded for it`
 	end
 	if f.expected == nil then
-		return `{label}: {f.expectedWhy or `agy cannot deliver {activity}`}`
+		return `{label}: {f.expectedWhy or `{who} cannot deliver {activity}`}`
 	end
 	if f.session == nil then
-		return `{label}: {f.sessionWhy or "this agy session's model cannot be read"}; the command records {activity} for {f.id}, which runs on {f.expected}`
+		return `{label}: {f.sessionWhy or `this {who} session's model cannot be read`}; the command records {activity} for {f.id}, which runs on {f.expected}`
 	end
 	if f.session == f.expected or (f.also ~= nil and f.session == f.also) then
 		return nil
@@ -166,11 +170,11 @@ function modelguard.check(f: Facts): string?
 		-- the review file is the dispatched reviewer's: the dispatcher recorded its model (any CLI's), and the commit names it
 		return nil
 	end
-	local line = modelguard.dispatchLine(activity, f.id, f.raft)
+	local line = modelguard.dispatchLine(activity, f.id, f.raft, who)
 	local needs = if f.also ~= nil and f.also ~= f.expected
 		then `{f.expected} (the layer's) or {f.also} (the raft's)`
 		else f.expected
-	local head = `{label}: this agy session runs {f.session}, and {activity} for {f.id} runs on {needs}`
+	local head = `{label}: this {who} session runs {f.session}, and {activity} for {f.id} runs on {needs}`
 	if f.command == "status-preparing" or f.command == "status-raft-preparing" then
 		return `{head}: nothing is claimed; run {line}, which claims it and does the {activity} on {f.expected}`
 	elseif f.command == "status-prepared" or f.command == "status-raft-prepared" then

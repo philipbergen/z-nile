@@ -270,9 +270,9 @@ function models.unsplit(family: string): string?
 	end
 	return nil
 end
--- The CLIs whose session files name the model the session runs (sessions.luau reads claude's, grok's and, f0459, agy's
--- transcript.jsonl): a model a row of any other CLI names is only declared.
-models.SESSION_READ = { claude = true, grok = true, agy = true } :: { [string]: boolean }
+-- The CLIs whose session files name the model the session runs (sessions.luau reads claude's and grok's; f0459 reads
+-- agy's transcript.jsonl; agent reads grok-session-model): a model a row of any other CLI names is only declared.
+models.SESSION_READ = { claude = true, grok = true, agy = true, agent = true } :: { [string]: boolean }
 -- f0459: the step `./zn dispatch` runs for each activity it can deliver headless, the one definition (the guard's refusal
 -- and `./zn model`'s delegation both print it). An answer uses its writer's step; idea, idea-challenge and approve have none.
 models.DISPATCH_STEP = {
@@ -286,7 +286,7 @@ models.DISPATCH_STEP = {
 -- f0459: the CLIs with no subagents whose session hands an activity on another of their models to
 -- `./zn dispatch <step> <id> --cli <cli>` (models.DISPATCH_STEP), so `./zn model`, `--can` and `work next` give it every
 -- activity it delivers on any of its models. Only a CLI whose session's model the engine reads (SESSION_READ) may be one.
-models.DELEGATES = { agy = true } :: { [string]: boolean }
+models.DELEGATES = { agy = true, agent = true } :: { [string]: boolean }
 -- an entry's id: its model, and its effort when the entry states one apart (the ledger's id, `models.id`)
 local function entryId(s: Setting): string
 	local model = s.model :: string

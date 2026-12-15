@@ -264,6 +264,31 @@ func TestSessionReadAgyAndCLIOf(t *testing.T) {
 	if why != "" || m != "gemini-4-neon-high" {
 		t.Fatalf("AgyModel = (%q, %q)", m, why)
 	}
+
+	home := filepath.Join(tmp, "home")
+	sessionDir := filepath.Join(home, ".grok", "agent-host", "sessions", "27e26b4e-1824-4d9f-ab8b-72610963018a")
+	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sessionDir, "grok-session-model"), []byte("grok-4.7\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agentEnv := map[string]string{
+		"HOME":            home,
+		"GROK_SESSION_ID": "27e26b4e-1824-4d9f-ab8b-72610963018a",
+		"ZN_CLI":          "agent",
+	}
+	am, aw := guardutil.AgentModel(agentEnv)
+	if aw != "" || am != "grok-4.7" {
+		t.Fatalf("AgentModel = (%q, %q)", am, aw)
+	}
+	if !guardutil.DelegatingSession(agentEnv) {
+		t.Fatal("DelegatingSession(agent) = false")
+	}
+	bad, badWhy := guardutil.AgentModel(map[string]string{"HOME": home, "GROK_SESSION_ID": "../x", "ZN_CLI": "agent"})
+	if bad != "" || !strings.Contains(badWhy, "not a session id") {
+		t.Fatalf("AgentModel bad id = (%q, %q)", bad, badWhy)
+	}
 }
 
 func TestModelsDefaultDispatchTimeouts(t *testing.T) {

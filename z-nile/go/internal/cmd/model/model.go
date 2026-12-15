@@ -97,10 +97,15 @@ func SessionModel(env map[string]string, layers []guardutil.ModelsLayer, cliName
 	if err != nil {
 		return "", "", err
 	}
-	if cliName != "agy" {
+	var named, why string
+	switch cliName {
+	case "agy":
+		named, why = guardutil.AgyModel(env)
+	case "agent":
+		named, why = guardutil.AgentModel(env)
+	default:
 		return "", fmt.Sprintf("%s runs more than one model (%s) and z-nile cannot read which one this session runs: give %s one model in .models.toml", cliName, strings.Join(held, ", "), cliName), nil
 	}
-	named, why := guardutil.AgyModel(env)
 	if named == "" {
 		return "", fmt.Sprintf("%s runs more than one model (%s): %s", cliName, strings.Join(held, ", "), why), nil
 	}
@@ -125,6 +130,14 @@ func Target(activity, id, raft string) string {
 
 // DispatchLine returns the `./zn dispatch ... --cli agy` hand-off command for activity.
 func DispatchLine(activity, id, raft string) (string, error) {
+	return dispatchLine(activity, id, raft, "agy")
+}
+
+// dispatchLine returns the headless hand-off for activity on cliName (agy when cliName is empty).
+func dispatchLine(activity, id, raft, cliName string) (string, error) {
+	if cliName == "" {
+		cliName = "agy"
+	}
 	step, ok := guardutil.DispatchSteps[guardutil.WriterOf(activity)]
 	if !ok {
 		return "", fmt.Errorf("%s has no dispatch step", activity)
@@ -133,7 +146,7 @@ func DispatchLine(activity, id, raft string) (string, error) {
 	if step.Mode != "" {
 		mode = " --mode " + step.Mode
 	}
-	return fmt.Sprintf("./zn dispatch %s %s%s --cli agy", step.Step, Target(activity, id, raft), mode), nil
+	return fmt.Sprintf("./zn dispatch %s %s%s --cli %s", step.Step, Target(activity, id, raft), mode, cliName), nil
 }
 
 // GiveBack returns the command that releases a preparing claim before handing off to dispatch, or "".
@@ -445,7 +458,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 	}
 	line := Line(activity, level, *spec, samePtr)
 
-	handOff := session != "" && spec.Model != session && guardutil.Delegated(cliName, activity) && guardutil.AgySession(envMap)
+	handOff := session != "" && spec.Model != session && guardutil.Delegated(cliName, activity) && guardutil.DelegatingSession(envMap)
 	note := ""
 	if handOff {
 		id := "<id>"
@@ -454,7 +467,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			id = forItem.ID
 			raft = raftOf(dir, forItem)
 		}
-		command, derr := DispatchLine(activity, id, raft)
+		command, derr := dispatchLine(activity, id, raft, cliName)
 		if derr != nil {
 			return die(2, "model: "+derr.Error())
 		}
