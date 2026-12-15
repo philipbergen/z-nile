@@ -1,0 +1,83 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-15 05:07	1 spec	0	0	test			1.231	0.870		1.231	tokens,ai
+2026-12-15 05:07	1 spec	0	0	test			1.431	0.910		1.431	tokens,ai
+2026-12-15 05:07	2 specs	0	0	test			1.434	1.030		1.434	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			1.232	0.930		1.232	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			0.406	0.430		0.406	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			0.413	0.430		0.413	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			1.228	0.900		1.228	tokens,ai
+2026-12-15 05:08	2 specs	0	0	test			1.448	1.050		1.448	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			1.243	0.960		1.243	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			0.414	0.450		0.414	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			0.421	0.440		0.421	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			1.238	0.930		1.238	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			4.731	19.460		4.731	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			0.415	0.450		0.415	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			0.414	0.450		0.414	tokens,ai
+2026-12-15 05:08	static	0	0	test			1.641	6.300		1.641	tokens,ai
+2026-12-15 05:08	static	0	0	test			1.457	6.240		1.457	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			1.237	0.900		1.237	tokens,ai
+2026-12-15 05:08	2 specs	0	0	test			1.444	1.070		1.444	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			1.234	0.960		1.234	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			0.410	0.450		0.410	tokens,ai
+2026-12-15 05:08	1 spec	0	0	test			0.421	0.450		0.421	tokens,ai
+2026-12-15 05:09	static	0	0	test			8.876	103.230		8.876	tokens,ai
+2026-12-15 05:07	1 run	0	0	other			1.632	0.970			tokens,ai
+2026-12-15 05:09	c0558: narrow place.spec; places.spec blocked on a pin that fails the type check	26	4	build							tokens,wall,cpu,ai
+2026-12-15 06:14	static	0	0	test			13.606	106.490		13.606	tokens,ai
+2026-12-15 06:14	c0558: type-only pin fix (option B)	75	49	build							tokens,wall,cpu,ai
+2026-12-15 07:09	1 spec	0	0	test			1.418	0.910		1.418	tokens,ai
+2026-12-15 07:09	2 specs	0	0	test			1.420	1.090		1.420	tokens,ai
+2026-12-15 07:09	1 spec	0	0	test			1.423	0.990		1.423	tokens,ai
+2026-12-15 07:09	1 spec	0	0	test			0.406	0.460		0.406	tokens,ai
+2026-12-15 07:09	1 spec	0	0	test			0.408	0.450		0.408	tokens,ai
+2026-12-15 07:09	static	0	0	test			10.148	104.400		10.148	tokens,ai
+2026-12-15 07:09	1 spec	0	0	test			1.831	1.320		1.831	tokens,ai
+2026-12-15 07:09	1 spec	0	0	test			2.026	1.490		2.026	tokens,ai
+2026-12-15 07:09	1 spec	0	0	test			3.628	1.990		3.628	tokens,ai
+2026-12-15 07:09	1 spec	0	0	test			4.250	3.260		4.250	tokens,ai
+2026-12-15 07:09	1 spec	0	0	test			12.218	1.950		12.218	tokens,ai
+2026-12-15 07:09	1 spec	0	0	test			2.034	1.460		2.034	tokens,ai
+2026-12-15 07:09	2 specs	0	0	test			1.630	1.120		1.630	tokens,ai
+2026-12-15 07:09	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-15 07:10	R0293: c0558 verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-15 07:10	R0293: trace skeleton	0	0	code-review							tokens,wall,cpu,ai
+2026-12-15 07:11	affected	0	0	test			13.132	18.630		13.132	tokens,ai
+2026-12-15 07:11	1 spec	0	0	test			1.443	0.930		1.443	tokens,ai
+2026-12-15 07:12	2 specs	0	0	test			0.613	0.470		0.613	tokens,ai
+2026-12-15 07:12	1 spec	0	0	test			1.439	1.030		1.439	tokens,ai
+2026-12-15 07:12	1 spec	0	0	test			0.618	0.450		0.618	tokens,ai
+2026-12-15 07:12	1 spec	0	0	test			0.610	0.460		0.610	tokens,ai
+2026-12-15 07:12	1 spec	0	0	test			1.439	1.000		1.439	tokens,ai
+2026-12-15 07:12	1 spec	0	0	test			1.825	1.440		1.825	tokens,ai
+2026-12-15 07:12	1 spec	0	0	test			0.413	0.450		0.413	tokens,ai
+2026-12-15 07:12	2 specs	0	0	test			0.412	0.450		0.412	tokens,ai
+2026-12-15 07:12	1 spec	0	0	test			0.408	0.460		0.408	tokens,ai
+2026-12-15 07:12	1 spec	0	0	test			0.615	0.460		0.615	tokens,ai
+2026-12-15 07:12	1 spec	0	0	test			0.408	0.460		0.408	tokens,ai
+2026-12-15 07:12	affected	0	0	test			18.789	113.500		18.789	tokens,ai
+2026-12-15 07:13	4 runs	0	0	other			14.576	8.110			tokens,ai
+2026-12-15 07:16	R0293: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
+2026-12-15 07:17	R0293: final-refute-001 and harvest	0	0	code-review							tokens,wall,cpu,ai
+2026-12-15 07:17	affected	0	0	test			14.025	19.130		14.025	tokens,ai
+2026-12-15 07:17	1 spec	0	0	test			1.415	1.020		1.415	tokens,ai
+2026-12-15 07:17	2 specs	0	0	test			0.612	0.480		0.612	tokens,ai
+2026-12-15 07:17	1 spec	0	0	test			1.417	1.020		1.417	tokens,ai
+2026-12-15 07:17	1 spec	0	0	test			0.610	0.480		0.610	tokens,ai
+2026-12-15 07:17	1 spec	0	0	test			0.611	0.460		0.611	tokens,ai
+2026-12-15 07:17	1 spec	0	0	test			1.423	1.050		1.423	tokens,ai
+2026-12-15 07:17	1 spec	0	0	test			2.032	1.530		2.032	tokens,ai
+2026-12-15 07:18	1 spec	0	0	test			0.607	0.490		0.607	tokens,ai
+2026-12-15 07:18	2 specs	0	0	test			0.606	0.480		0.606	tokens,ai
+2026-12-15 07:18	1 spec	0	0	test			1.217	0.550		1.217	tokens,ai
+2026-12-15 07:18	1 spec	0	0	test			0.811	0.550		0.811	tokens,ai
+2026-12-15 07:18	1 spec	0	0	test			1.015	0.570		1.015	tokens,ai
+2026-12-15 07:18	static	0	0	test			26.975	98.860		26.975	tokens,ai
+2026-12-15 07:18	1 spec	0	0	test			2.240	1.690		2.240	tokens,ai
+2026-12-15 07:18	1 spec	0	0	test			8.699	2.810		8.699	tokens,ai
+2026-12-15 07:19	1 spec	0	0	test			5.852	2.440		5.852	tokens,ai
+2026-12-15 07:19	1 spec	0	0	test			15.965	6.430		15.965	tokens,ai
+2026-12-15 07:19	1 spec	0	0	test			14.146	2.940		14.146	tokens,ai
+2026-12-15 07:19	1 spec	0	0	test			2.433	1.530		2.433	tokens,ai
+2026-12-15 07:19	2 specs	0	0	test			1.622	1.190		1.622	tokens,ai
+2026-12-15 07:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
