@@ -1,4 +1,5 @@
 --!strict
+-- Narrowed by c0559: place checks run only when Games.LIST names a place; f0550 drops per-game place.
 -- f0205 AC3: the portal's games (src/shared/Games.luau), one entry each in the carousel's order: Pickman, Snake,
 -- Invaders, Asteroids. Each entry's name and title are its paid-play title in the arcade's Catalog (so the Wallet read
 -- finds its record), its place is its name in the arcade's Places (so its id says whether it is published), its
@@ -24,24 +25,28 @@ end
 
 return t.spec("f0205 games", function(it)
 	it("four games in the carousel's order: Pickman, Snake, Invaders, Asteroids", function()
-		local names, places = {}, {}
+		local names = {}
 		for _, e in Games.LIST do
 			table.insert(names, e.name)
-			table.insert(places, e.place)
 		end
 		t.expect(table.concat(names, " ")).toBe("pickman snake invaders asteroids")
-		t.expect(table.concat(places, " ")).toBe("Pickman Snake Invaders Asteroids")
 	end)
 
 	it("each game's place is a place of the arcade's Places, and none is the portal", function()
+		-- a game's place is named here only before f0550 (after it, the game table names it): when named, it is a place
 		for _, e in Games.LIST do
-			t.expect(table.find(Places.NAMES, e.place :: any) ~= nil).toBe(true)
-			t.expect(e.place == "Portal").toBe(false)
+			if (e :: any).place ~= nil then
+				t.expect(table.find(Places.NAMES, e.place :: any) ~= nil).toBe(true)
+				t.expect(e.place == "Portal").toBe(false)
+			end
 		end
 	end)
 
 	it("each game's place is published exactly when Places.read finds its id", function()
 		for _, e in Games.LIST do
+			if (e :: any).place == nil then
+				continue
+			end
 			local ids = Places.read(function(attribute: string): any
 				return if attribute == Places.attribute(e.place :: any) then 4242 else 0
 			end)
