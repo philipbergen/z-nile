@@ -185,7 +185,7 @@ func TestAnythingElseGoesToTheEngineUnderTheExtractedLune(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-	if code := run([]string{"work", "--all"}, f.d); code != 0 {
+	if code := run([]string{"no-such-command", "--all"}, f.d); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	if len(f.execs) != 1 {
@@ -196,7 +196,7 @@ func TestAnythingElseGoesToTheEngineUnderTheExtractedLune(t *testing.T) {
 	if c.path != filepath.Join(dir, "bin", "lune") {
 		t.Fatalf("exec path %s", c.path)
 	}
-	want := []string{filepath.Join(dir, "bin", "lune"), "run", filepath.Join(dir, "z-nile", "engine", "main"), "--", "work", "--all"}
+	want := []string{filepath.Join(dir, "bin", "lune"), "run", filepath.Join(dir, "z-nile", "engine", "main"), "--", "no-such-command", "--all"}
 	if strings.Join(c.argv, "\x00") != strings.Join(want, "\x00") {
 		t.Fatalf("argv %q, want %q", c.argv, want)
 	}
@@ -221,7 +221,7 @@ func TestTheSecondRunDoesNotExtractAgain(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-	run([]string{"work"}, f.d)
+	run([]string{"no-such-command"}, f.d)
 	lune := filepath.Join(homeOf(f), "c", "zn", mustID(f), "bin", "lune")
 	first, _ := os.Stat(lune)
 	// nothing may be written beside the extracted folder on a later run: a zn that extracts again cannot succeed here
@@ -231,7 +231,7 @@ func TestTheSecondRunDoesNotExtractAgain(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Chmod(cacheDir, 0o700) })
 	f.errOut.Reset()
-	if code := run([]string{"work"}, f.d); code != 0 {
+	if code := run([]string{"no-such-command"}, f.d); code != 0 {
 		t.Fatalf("the second run needed to write: exit %d %s", code, f.errOut.String())
 	}
 	second, _ := os.Stat(lune)
@@ -243,7 +243,7 @@ func TestTheSecondRunDoesNotExtractAgain(t *testing.T) {
 func TestABuildWithoutAPayloadSaysSoAndExitsThree(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, false)
-	if code := run([]string{"work"}, f.d); code != 3 {
+	if code := run([]string{"no-such-command"}, f.d); code != 3 {
 		t.Fatalf("exit %d", code)
 	}
 	msg := f.errOut.String()
@@ -263,7 +263,7 @@ func TestAFailedExecNamesZNCache(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.err = errors.New("operation not permitted")
-	if code := run([]string{"work"}, f.d); code != 4 {
+	if code := run([]string{"no-such-command"}, f.d); code != 4 {
 		t.Fatalf("exit %d", code)
 	}
 	m := f.errOut.String()
@@ -319,11 +319,11 @@ func TestAMissingLuneIsPutBackBeforeTheEngineStarts(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-	run([]string{"work"}, f.d)
+	run([]string{"no-such-command"}, f.d)
 	lune := filepath.Join(homeOf(f), "c", "zn", mustID(f), "bin", "lune")
 	os.Remove(lune)
 	f.errOut.Reset()
-	if code := run([]string{"work"}, f.d); code != 0 {
+	if code := run([]string{"no-such-command"}, f.d); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	if b, err := os.ReadFile(lune); err != nil || string(b) != "#!/bin/sh\n" {
@@ -346,10 +346,10 @@ func TestATamperedLuneIsNeverExecuted(t *testing.T) {
 		atExec = append(atExec, b)
 		return nil
 	}
-	run([]string{"work"}, f.d)
+	run([]string{"no-such-command"}, f.d)
 	lune := filepath.Join(homeOf(f), "c", "zn", mustID(f), "bin", "lune")
 	os.WriteFile(lune, []byte("#!/bin/sh\ntouch decoy-ran\n"), 0o700)
-	if code := run([]string{"work"}, f.d); code != 0 {
+	if code := run([]string{"no-such-command"}, f.d); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	if len(atExec) != 2 || string(atExec[1]) != "#!/bin/sh\n" {
@@ -362,12 +362,12 @@ func TestAnUnsafeCacheIsRefusedWithAMessageNamingTheFolderAndNothingStarts(t *te
 	f := newFake(t, true)
 	base := filepath.Join(homeOf(f), "c")
 	f.d.env = append(f.d.env, "ZN_CACHE="+base)
-	run([]string{"work"}, f.d)
+	run([]string{"no-such-command"}, f.d)
 	cache := filepath.Join(base, "zn")
 	os.Chmod(cache, 0o777)
 	f.errOut.Reset()
 	before := len(f.execs)
-	if code := run([]string{"work"}, f.d); code != 4 {
+	if code := run([]string{"no-such-command"}, f.d); code != 4 {
 		t.Fatalf("exit %d", code)
 	}
 	if !strings.Contains(f.errOut.String(), cache) || !strings.Contains(f.errOut.String(), "ZN_CACHE") || len(f.execs) != before {
@@ -380,7 +380,7 @@ func TestARelativeXDGCacheHomeIsIgnoredAndWritesNothingBesideTheWorkingFolder(t 
 	work := resolved(t)
 	t.Chdir(work)
 	f.d.env = append(f.d.env, "XDG_CACHE_HOME=rel/cache")
-	if code := run([]string{"work"}, f.d); code != 0 {
+	if code := run([]string{"no-such-command"}, f.d); code != 0 {
 		t.Fatalf("exit %d: %s", code, f.errOut.String())
 	}
 	if _, err := os.Stat(filepath.Join(work, "rel")); err == nil {
@@ -395,7 +395,7 @@ func TestHomeUnsetIsAClearMessageAndNothingStarts(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.d.env = []string{"PATH=/usr/bin:/bin"}
-	if code := run([]string{"work"}, f.d); code != 4 {
+	if code := run([]string{"no-such-command"}, f.d); code != 4 {
 		t.Fatalf("exit %d", code)
 	}
 	m := f.errOut.String()
@@ -409,24 +409,32 @@ func TestEveryCacheRefusalExitsFour(t *testing.T) {
 	t.Parallel()
 	f := newFake(t, true)
 	f.d.env = append(f.d.env, "ZN_CACHE=relative")
-	if code := run([]string{"work"}, f.d); code != 4 {
+	if code := run([]string{"no-such-command"}, f.d); code != 4 {
 		t.Fatalf("a relative ZN_CACHE: exit %d", code)
 	}
-	if code := run([]string{"work"}, deps{embedded: f.d.embedded, exec: f.d.exec, env: []string{}, stdout: &f.out, stderr: &f.errOut}); code != 4 {
+	if code := run([]string{"no-such-command"}, deps{embedded: f.d.embedded, exec: f.d.exec, env: []string{}, stdout: &f.out, stderr: &f.errOut}); code != 4 {
 		t.Fatalf("no HOME: exit %d", code)
 	}
 	f2 := newFake(t, true)
 	f2.err = errors.New("operation not permitted")
-	if code := run([]string{"work"}, f2.d); code != 4 {
+	if code := run([]string{"no-such-command"}, f2.d); code != 4 {
 		t.Fatalf("a failed exec: exit %d", code)
 	}
 }
 
 func TestWorkUI(t *testing.T) {
 	t.Parallel()
+	repo := resolved(t)
+	gitOut(t, repo, "init", "-q", "-b", "main")
+	write(t, filepath.Join(repo, "z-nile", "skills", "z-work", "SKILL.md"), "# Work\n")
+	inRepo := func(t *testing.T) *fake {
+		f := newFake(t, true)
+		f.d.cwd = func() (string, error) { return repo, nil }
+		return f
+	}
 	// 1. Clean human TTY passes --owner, --open, --url-stderr.
 	var gotArgs []string
-	f := newFake(t, true)
+	f := inRepo(t)
 	f.d.stdinIsTTY = func() bool { return true }
 	f.d.stdoutIsTTY = func() bool { return true }
 	f.d.runApp = func(args []string, opts livecmd.Options) int {
@@ -443,7 +451,7 @@ func TestWorkUI(t *testing.T) {
 
 	// 2. Non-TTY omits --owner.
 	gotArgs = nil
-	g := newFake(t, true)
+	g := inRepo(t)
 	g.d.stdinIsTTY = func() bool { return false }
 	g.d.stdoutIsTTY = func() bool { return false }
 	g.d.runApp = func(args []string, opts livecmd.Options) int {
@@ -462,7 +470,7 @@ func TestWorkUI(t *testing.T) {
 	// 3. Agent env in TTY omits --owner.
 	for _, marker := range []string{"CLAUDECODE=1", "ZN_DISPATCH=1", "AI_AGENT=1", "ZN_WORKER=claude-1"} {
 		gotArgs = nil
-		h := newFake(t, true)
+		h := inRepo(t)
 		h.d.stdinIsTTY = func() bool { return true }
 		h.d.stdoutIsTTY = func() bool { return true }
 		h.d.env = append(append([]string(nil), h.d.env...), marker)
@@ -482,7 +490,7 @@ func TestWorkUI(t *testing.T) {
 
 	// 4. ZN_LIVE=off skips app and warns on stderr.
 	called := false
-	k := newFake(t, true)
+	k := inRepo(t)
 	k.d.stdinIsTTY = func() bool { return true }
 	k.d.stdoutIsTTY = func() bool { return true }
 	k.d.env = append(append([]string(nil), k.d.env...), "ZN_LIVE=off")
@@ -500,7 +508,7 @@ func TestWorkUI(t *testing.T) {
 	// 5. Subcommands (next, queue, status, graph) never launch runApp.
 	for _, sub := range []string{"next", "queue", "status", "graph"} {
 		called = false
-		s := newFake(t, true)
+		s := inRepo(t)
 		s.d.stdinIsTTY = func() bool { return true }
 		s.d.stdoutIsTTY = func() bool { return true }
 		s.d.runApp = func(args []string, opts livecmd.Options) int {

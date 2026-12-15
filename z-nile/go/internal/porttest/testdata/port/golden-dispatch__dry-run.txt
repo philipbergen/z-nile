@@ -1,0 +1,23 @@
+$ zn dispatch c0010 --dry-run
+exit 0
+--- stdout
+next: z-design c0010
+error: dispatch: which CLI runs design? pass --cli <name> or set ZN_CLI
+--- stderr
+$ zn dispatch c0010 --dry-run --cli claude
+exit 0
+--- stdout
+next: z-design c0010
+cli=claude runtime=claude-cli model=claude-heavy-high max_tokens=5000
+--- stderr
+$ zn dispatch c0011 --dry-run
+exit 0
+--- stdout
+next: z-ready c0011
+--- stderr
+$ zn dispatch R0013 --dry-run
+exit 0
+--- stdout
+next: z-ready R0013
+--- stderr
+--- file .cache/dispatch/c0010/state.json: absent

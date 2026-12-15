@@ -1,0 +1,55 @@
+$ zn dispatch z-design c0010 --cli claude
+exit 1
+--- stdout
+dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
+dispatch: z-design on claude: quota (claude is out of quota (rate limit rejected (five_hour, resets 1))), 0 tokens
+--- stderr
+dispatch: claude is out of quota; rerun with --cli <name> to run it on another CLI
+--- file .cache/dispatch/c0010/state.json
+{
+  "cli": "claude",
+  "detail": "claude is out of quota (rate limit rejected (five_hour, resets 1))",
+  "dir": "<FX>/main/.cache/dispatch/c0010",
+  "history": [
+    {
+      "cli": "claude",
+      "detail": "claude is out of quota (rate limit rejected (five_hour, resets 1))",
+      "model": "claude-heavy-high",
+      "outcome": "quota",
+      "runtime": "claude-cli",
+      "step": "z-design",
+      "tokens": 0
+    }
+  ],
+  "id": "c0010",
+  "merged": {},
+  "mode": "step",
+  "model": "claude-heavy-high",
+  "outcome": "quota",
+  "pending": {},
+  "pushed": {},
+  "runtime": "claude-cli",
+  "startedAt": "<TIME>",
+  "step": "z-design",
+  "tokens": 0,
+  "worktree": "<FX>/main/.worktree/prep-first-chore"
+}
+--- file .cache/dispatch/c0010/questions.md: absent
+--- origin main
+port: seed more
+port: seed
+.trackers/demo/issues/.gitkeep
+.trackers/demo/rafts/.gitkeep
+.trackers/next
+.trackers/z-nile/issues/c0010/c0010.md
+.trackers/z-nile/issues/c0010/check.sh
+.trackers/z-nile/issues/c0010/idea-review-001.md
+.trackers/z-nile/issues/c0011/acceptance/ok.spec.luau
+.trackers/z-nile/issues/c0011/c0011.md
+.trackers/z-nile/issues/c0011/check.sh
+.trackers/z-nile/issues/d0012/check.sh
+.trackers/z-nile/issues/d0012/d0012.md
+.trackers/z-nile/issues/done/f0005/check.sh
+.trackers/z-nile/issues/done/f0005/f0005.md
+.trackers/z-nile/issues/done/f0005/spend.md
+.trackers/z-nile/tributaries.toml

@@ -212,6 +212,11 @@ func TestNoGoSourceRecordsAnApproval(t *testing.T) {
 			// read-only CLI query/model-table parsers matching markdown "Verdict: approve" or the ".models.toml" activity name "approve"; never imported by the daemon
 			return nil
 		}
+		if strings.Contains(slash, "/internal/cmd/approve/") || strings.HasSuffix(slash, "/internal/boundcmd/boundcmd.go") {
+			// c0594: `./zn approve` itself, the person's own command, which refuses an agent's session and a run with no terminal; and the hook's
+			// rule that refuses an agent `./zn approve`. The daemon reaches neither: the check above keeps internal/cmd out of its packages
+			return nil
+		}
 		in := strings.Contains(slash, "/internal/web/")
 		for _, w := range banned {
 			if strings.Contains(string(b), w) && (in || w == `"approve"`) {

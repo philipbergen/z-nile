@@ -1,0 +1,385 @@
+package idea
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/doctor"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
+	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/fsx"
+	"znile/internal/modelstep"
+	"znile/internal/store"
+)
+
+var (
+	issueRe = regexp.MustCompile(`^[fdc][0-9]{4}$`)
+	roundRe = regexp.MustCompile(`^idea-(review|refute)-([0-9]+)\.md$`)
+)
+
+// stage is one run of the idea stage on one ticket.
+type stage struct {
+	ctx      context.Context
+	env      guardutil.Env
+	id       string
+	item     store.Item
+	cli      string
+	layers   []guardutil.ModelsLayer
+	legacy   bool // .models.toml still names roles: an author is then told by its exact id
+	settings guardutil.Settings
+	checking func() bool
+	calls    int
+}
+
+// Run drafts ticket <id>'s idea, has it challenged for up to [rounds] idea rounds and writes the ticket and its review files,
+// all of them or none.
+func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	e := env.Normalized()
+	if err := run(ctx, e, args); err != nil {
+		return stateutil.WriteErr(e.Stderr, "idea", err)
+	}
+	return 0
+}
+
+func run(ctx context.Context, env guardutil.Env, args []string) error {
+	pos, opts := cli.ParseFlags(args, nil)
+	if err := cli.RefuseInMainCheckout(ctx, env.RepoRoot, env.Environ, "idea", "", ""); err != nil {
+		return stateutil.CLIFail(err.Error())
+	}
+	if len(pos) == 0 || !issueRe.MatchString(pos[0]) {
+		return stateutil.CLIFail("usage: idea <id> [--text <rough>] [--cli <name>]")
+	}
+	s := &stage{ctx: ctx, env: env, id: pos[0]}
+	doc, err := s.load()
+	if err != nil {
+		return err
+	}
+	rough := doc
+	if text := opts["--text"]; len(text) > 0 {
+		rough = text[0]
+	}
+	flag := ""
+	if given := opts["--cli"]; len(given) > 0 {
+		flag = given[0]
+	}
+	if err := s.models(flag); err != nil {
+		return err
+	}
+	return s.write(doc, rough)
+}
+
+// load finds the ticket and returns its document.
+func (s *stage) load() (string, error) {
+	tracker, err := store.OpenTracker(s.env.RepoRoot)
+	if err != nil {
+		return "", err
+	}
+	item, err := tracker.Find(s.id)
+	if err != nil {
+		return "", err
+	}
+	if item == nil || item.Kind != store.KindIssue {
+		return "", stateutil.CLIFailf("idea: %s is not an issue in this checkout", s.id)
+	}
+	s.item = *item
+	text, err := os.ReadFile(s.at(item.Doc))
+	if err != nil {
+		return "", err
+	}
+	if cli.IsClosed(cli.LenientFront(string(text))) {
+		return "", stateutil.CLIFailf("idea: %s is closed (won't do): nothing to write", s.id)
+	}
+	return string(text), nil
+}
+
+func (s *stage) at(rel string) string { return filepath.Join(s.env.RepoRoot, filepath.FromSlash(rel)) }
+
+// models settles the one CLI that runs the stage: --cli, then ZN_CLI, then, where .models.toml still names roles, the idea
+// role's own. A CLI that cannot deliver an activity is an error, never a move to another.
+func (s *stage) models(flag string) error {
+	layers, err := guardutil.WalkLayers(s.env.RepoRoot, s.item.Dir)
+	if err != nil {
+		return err
+	}
+	name, problem, err := guardutil.CLIFor(layers, "idea", flag, cli.EnvLookup(s.env.Environ, "ZN_CLI"), "idea")
+	if err != nil {
+		return err
+	}
+	if name == "" {
+		return stateutil.CLIFail(problem)
+	}
+	cfg, err := guardutil.Config(layers)
+	if err != nil {
+		return err
+	}
+	s.cli, s.layers, s.legacy, s.settings = name, layers, cfg.Legacy, guardutil.SettingsOf(layers)
+	var inCheck *bool
+	s.checking = func() bool {
+		if inCheck == nil {
+			said := doctor.Checking(s.ctx, s.env.RepoRoot, s.env.Environ)
+			inCheck = &said
+		}
+		return *inCheck
+	}
+	return nil
+}
+
+func (s *stage) spec(activity, author string) (guardutil.Spec, error) {
+	spec, why, err := guardutil.ResolveActivityErr(s.layers, s.cli, activity, "normal", author, "")
+	if err != nil {
+		return guardutil.Spec{}, err
+	}
+	if spec == nil {
+		refusal, err := guardutil.Refusal(s.layers, s.cli, activity, "normal", why)
+		if err != nil {
+			return guardutil.Spec{}, err
+		}
+		return guardutil.Spec{}, stateutil.CLIFail("idea: " + refusal)
+	}
+	return *spec, nil
+}
+
+// guard refuses a real CLI inside a check run: only one under this checkout's .cache may start there.
+func (s *stage) guard(bin string) string {
+	if !s.checking() {
+		return ""
+	}
+	return doctor.OutsideCache(s.env.RepoRoot, bin, bin)
+}
+
+// preflight checks the CLI's configured models against its live catalog before the first token is spent.
+func (s *stage) preflight() error {
+	path := s.path()
+	bin := guardutil.ResolveBinInDir(s.env.RepoRoot, s.cli, path)
+	if bin == "" {
+		return nil
+	}
+	environ := modelstep.WithEnv(s.env.Environ, map[string]string{"PATH": path})
+	check, err := guardutil.PreflightCLI(s.ctx, s.cli, bin, s.layers, environ, s.guard)
+	if err != nil {
+		return err
+	}
+	if why := guardutil.FormatRefusal("idea", check); why != "" {
+		return stateutil.CLIFail(why)
+	}
+	return nil
+}
+
+func (s *stage) path() string {
+	if path := cli.EnvLookup(s.env.Environ, "PATH"); path != "" {
+		return path
+	}
+	return "/usr/bin:/bin"
+}
+
+// call makes one supervised call, records what it cost and returns the model's words and its id.
+func (s *stage) call(spec guardutil.Spec, prompt, phase string, accept func(string) bool) (string, string, error) {
+	driven := modelstep.Drive(s.ctx, modelstep.DriveRequest{
+		Spec: modelstep.ModelSpec{CLI: spec.CLI, Runtime: spec.Runtime, Model: spec.Model, Effort: spec.Effort,
+			MaxTokens: spec.MaxTokens, MaxCalls: spec.MaxCalls, MaxMinutes: spec.MaxMinutes},
+		Settings: modelstep.Settings{StallSeconds: s.settings.StallSeconds, ToolSeconds: s.settings.ToolSeconds},
+		Prompt:   prompt,
+		Cwd:      s.env.RepoRoot,
+		StateDir: filepath.Join(s.env.RepoRoot, ".cache", "idea-run", s.id, phase),
+		Path:     s.path(),
+		Env:      s.env.Environ,
+		Guard:    s.guard,
+		Accept:   func(raw string) bool { return accept(Prose(raw)) },
+	})
+	branch, head := spendutil.BranchOf(s.ctx, s.env.RepoRoot, s.env.Environ)
+	for _, a := range driven.Attempts {
+		s.calls++
+		subject := s.id + " " + a.Outcome
+		if spec.SameAsAuthor && spec.Writer != "" {
+			subject += " " + spendutil.ReviewRecNote(spec.Writer)
+		}
+		line := spendutil.BufferLine{Kind: "row", Phase: phase, Subject: subject, Wall: a.Wall, CPU: a.CPU,
+			Model: driven.Model, ID: s.id, Branch: branch, Head: head}
+		var missing []string
+		shown := map[string]string{"tokens": "unmeasured", "wall": "unmeasured", "cpu": "unmeasured"}
+		if a.CPU != nil {
+			shown["cpu"] = fmt.Sprintf("%.3f", *a.CPU)
+		} else {
+			missing = append(missing, "cpu")
+		}
+		if a.Tokens > 0 {
+			n := int64(a.Tokens)
+			line.Tokens = &n
+			shown["tokens"] = strconv.Itoa(a.Tokens)
+		} else {
+			missing = append(missing, "tokens")
+		}
+		if a.Wall != nil {
+			shown["wall"] = fmt.Sprintf("%.1f", *a.Wall)
+		} else {
+			missing = append(missing, "wall")
+		}
+		line.Unmeasured = strings.Join(missing, ",")
+		if err := spendutil.AppendBufferLine(s.env.RepoRoot, line); err != nil {
+			return "", "", err
+		}
+		note := ""
+		if a.Outcome != "ok" {
+			note = " " + a.Detail
+		}
+		fmt.Fprintf(s.env.Stdout, "idea: %s model %s tokens %s wall %s cpu %s %s%s\n",
+			phase, driven.Model, shown["tokens"], shown["wall"], shown["cpu"], a.Outcome, note)
+	}
+	if driven.Outcome != "ok" {
+		return "", "", stateutil.CLIFailf("idea: %s: %s", phase, driven.Detail)
+	}
+	return Prose(driven.Prose), driven.Model, nil
+}
+
+// file is one review or refute file of the run.
+type file struct{ path, text string }
+
+// result is what the rounds gave: the last draft, the files and what stays open.
+type result struct {
+	draft   Draft
+	files   []file
+	open    []string
+	reviews []string
+	refutes []string
+	last    int
+	verdict string
+}
+
+// write runs the draft and its rounds, then writes everything: a challenger that fails in a later round leaves the folder
+// as it was.
+func (s *stage) write(doc, rough string) error {
+	out, err := s.rounds(rough)
+	if err != nil {
+		return err
+	}
+	text, err := stateutil.WithFront(Apply(doc, out.draft, out.open), "idea", "challenged")
+	if err != nil {
+		return err
+	}
+	written := map[string]bool{}
+	for _, f := range append([]file{{s.item.Doc, text}}, out.files...) {
+		if err := fsx.ReplaceFile(s.at(f.path), []byte(f.text), 0o644); err != nil {
+			return err
+		}
+		written[f.path] = true
+	}
+	if err := s.removeStale(written, out.last); err != nil {
+		return err
+	}
+	for _, path := range append(append(out.refutes, s.item.Doc), out.reviews...) {
+		fmt.Fprintln(s.env.Stdout, path)
+	}
+	verdict := out.verdict
+	if verdict == "" {
+		verdict = "nil"
+	}
+	fmt.Fprintf(s.env.Stdout, "idea: calls %d\n", s.calls)
+	fmt.Fprintf(s.env.Stdout, "idea: verdict %s; commit these and push them to origin/main before ./zn status %s preparing\n", verdict, s.id)
+	return nil
+}
+
+// removeStale removes the files an earlier run wrote above, or beside, the rounds this one wrote.
+func (s *stage) removeStale(written map[string]bool, last int) error {
+	entries, err := os.ReadDir(s.at(s.item.Dir))
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		m := roundRe.FindStringSubmatch(entry.Name())
+		path := s.item.Dir + "/" + entry.Name()
+		if m == nil || written[path] {
+			continue
+		}
+		if n, _ := strconv.Atoi(m[2]); m[1] == "refute" || n > last {
+			if err := os.Remove(s.at(path)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// rounds drafts the idea and has it challenged: it stops at the first approval with no findings, and a round whose
+// findings were answered files the next one, up to [rounds] idea.
+func (s *stage) rounds(rough string) (result, error) {
+	var out result
+	author, err := s.spec("idea", "")
+	if err != nil {
+		return out, err
+	}
+	// refused before the draft spends a token when this CLI cannot challenge at all
+	writer := author.Model
+	if s.legacy {
+		writer = guardutil.SpecID(author)
+	}
+	challenger, err := s.spec("idea-challenge", writer)
+	if err != nil {
+		return out, err
+	}
+	if challenger.SameAsAuthor {
+		fmt.Fprintln(s.env.Stderr, "idea: idea-challenge runs on the model that wrote the text (same-model=yes): another model is preferred and none is free")
+	}
+	if err := s.preflight(); err != nil {
+		return out, err
+	}
+	var draft *Draft
+	drafted := func(text string) bool { draft, _ = ParseDraft(text); return draft != nil }
+	current, wrote, err := s.call(author, AuthorPrompt(rough), "idea", drafted)
+	if err != nil {
+		return out, err
+	}
+	out.draft = *draft
+	limit, basis := guardutil.RoundsOf(s.layers).Idea, rough
+	var latest *query.RoundInfo
+	for range limit {
+		step := query.NextRoundStep(latest, limit)
+		if step.Kind != "file" {
+			break
+		}
+		var findings []Finding
+		// a challenger never challenges its own model's text: the author is whoever wrote what it reads
+		challenger, err := s.spec("idea-challenge", wrote)
+		if err != nil {
+			return out, err
+		}
+		if _, _, err := s.call(challenger, ChallengePrompt(current), "idea-challenge", func(text string) bool {
+			findings, out.verdict = ParseReview(text)
+			return out.verdict != ""
+		}); err != nil {
+			return out, err
+		}
+		answers := map[string]string{}
+		if !query.VerdictApproves(out.verdict) || len(findings) > 0 {
+			current, wrote, err = s.call(author, AnswerPrompt(basis, findings), "idea", func(text string) bool {
+				answers = ParseAnswers(text)
+				return drafted(text)
+			})
+			if err != nil {
+				return out, err
+			}
+			out.draft, basis = *draft, current
+		}
+		name := fmt.Sprintf("idea-review-%03d", step.Number)
+		review := s.item.Dir + "/" + name + ".md"
+		out.files = append(out.files, file{review, ReviewText(findings, out.verdict, step.Number)})
+		out.reviews = append(out.reviews, review)
+		if len(findings) > 0 {
+			refute := fmt.Sprintf("%s/idea-refute-%03d.md", s.item.Dir, step.Number)
+			out.files = append(out.files, file{refute, RefuteText(findings, answers, step.Number)})
+			out.refutes = append(out.refutes, refute)
+		}
+		out.open = append(out.open, OpenLines(findings, answers, name)...)
+		out.last = step.Number
+		latest = &query.RoundInfo{Number: step.Number, File: name + ".md", Verdict: out.verdict, Responded: true,
+			Answered: true, Serious: len(findings) > 0, SeriousCount: len(findings)}
+	}
+	return out, nil
+}

@@ -189,3 +189,38 @@ func TestParseFlagsAndRunnerEdgeCases(t *testing.T) {
 		t.Fatalf("symlinked --log overwrote victim: %q", string(vb))
 	}
 }
+
+func TestAutoDefaultGuardedChecksSignalConfinementOnDarwin(t *testing.T) {
+	t.Parallel()
+
+	var sawScript string
+	var psCalled bool
+	var stderr bytes.Buffer
+	code := reap.Run(context.Background(), []string{"--auto"}, reap.Runner{
+		GOOS:   "darwin",
+		UID:    501,
+		PID:    99,
+		Home:   "/Users/me",
+		Dir:    "/fixture/repo",
+		Stderr: &stderr,
+		Exec: func(_ context.Context, _ string, _ []string, name string, args ...string) (string, string, int, error) {
+			if name == "git" {
+				return "/fixture/repo\n", "", 0, nil
+			}
+			if name == "bash" && len(args) >= 2 && args[0] == "-c" {
+				sawScript = args[1]
+				return "guarded\n", "", 0, nil
+			}
+			if name == "env" {
+				psCalled = true
+			}
+			return "", "", 0, nil
+		},
+	})
+	if code != 0 || psCalled || stderr.String() != "" {
+		t.Fatalf("auto darwin guarded = (%d, ps=%v, stderr=%q)", code, psCalled, stderr.String())
+	}
+	if !strings.Contains(sawScript, "_pickman_signal_jail_outer_confined") {
+		t.Fatalf("darwin defaultGuarded script missing signal confinement check: %q", sawScript)
+	}
+}

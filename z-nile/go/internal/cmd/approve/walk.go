@@ -1,0 +1,597 @@
+package approve
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"znile/internal/cmd/board"
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/livefacts"
+	"znile/internal/cmd/rework"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/projects"
+	"znile/internal/store"
+)
+
+const (
+	usageHelp   = "usage: approve <issue-id> [--check|--publish] | [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
+	usageForms  = "usage: approve [<R-id>] [--walk <issue-id>] [--queue] | --ruling <run> <issue-id> approve|change ... | --apply <run>"
+	usageScope  = "usage: approve [<R-id>] [--walk <issue-id>] [--queue]"
+	usageRuling = "usage: approve --ruling <run> <issue-id> approve | change --stage idea|design|code [--guess G<n>|none] --note <owner's words> [--lesson <rule> --ask <question?>] [--into <skill>/<slug>]"
+)
+
+// Options are what a test replaces of the world around the command; the zero value is the real one.
+type Options struct {
+	StdinIsTTY   func() bool   // whether a person's terminal is on stdin
+	ReadTerminal func() string // one line from the terminal, "" when it cannot be read
+	SpendTotals  SpendTotalsReader
+	RunRework    func(ctx context.Context, env guardutil.Env, args []string) int
+	LaunchCLI    func(ctx context.Context, root, model, opening, runID string) int
+}
+
+// terminal reads the person's answers from /dev/tty through one buffer, so that lines typed ahead of a question are not lost.
+type terminal struct {
+	file   *os.File
+	lines  *bufio.Reader
+	failed bool
+}
+
+func (t *terminal) read() string {
+	if t.lines == nil && !t.failed {
+		file, err := os.Open("/dev/tty")
+		if err != nil {
+			t.failed = true
+		} else {
+			t.file, t.lines = file, bufio.NewReader(file)
+		}
+	}
+	if t.failed {
+		return "" // no answer is a no
+	}
+	line, _ := t.lines.ReadString('\n')
+	return strings.TrimSpace(line)
+}
+
+func (t *terminal) close() error {
+	if t.file == nil {
+		return nil
+	}
+	return t.file.Close()
+}
+
+// command is one run of `approve`.
+type command struct {
+	ctx  context.Context
+	env  guardutil.Env
+	opts Options
+}
+
+func (c *command) say(format string, args ...any) { fmt.Fprintf(c.env.Stdout, format+"\n", args...) }
+func (c *command) warn(format string, args ...any) {
+	fmt.Fprintf(c.env.Stderr, format+"\n", args...)
+}
+
+// confirm asks a y/N question on the terminal.
+func (c *command) confirm(format string, args ...any) bool {
+	fmt.Fprintf(c.env.Stdout, format+" [y/N] ", args...)
+	answer := c.opts.ReadTerminal()
+	c.say("")
+	return answer == "y" || answer == "Y"
+}
+
+// within is the environment of a step that runs in the checkout at top, with more variables set.
+func (c *command) within(top string, vars ...string) guardutil.Env {
+	env := c.env
+	env.RepoRoot, env.RelCwd = top, ""
+	environ := stateutil.WithEnvOverride(env.Environ, "ZN_TOP", top)
+	environ = stateutil.WithEnvOverride(environ, "ZN_CWD", "")
+	for n := 0; n+1 < len(vars); n += 2 {
+		environ = stateutil.WithEnvOverride(environ, vars[n], vars[n+1])
+	}
+	env.Environ = environ
+	return env
+}
+
+// Run executes `zn approve ...` in env and returns the exit code.
+func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	return RunWithOptions(ctx, env, args, Options{})
+}
+
+// RunWithOptions is Run with parts of its world replaced.
+func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, opts Options) int {
+	env = env.Normalized()
+	if env.Environ == nil {
+		env.Environ = os.Environ()
+	}
+	if opts.StdinIsTTY == nil {
+		opts.StdinIsTTY = env.IsTTY
+	}
+	env.StdinIsTTY = opts.StdinIsTTY
+	if opts.RunRework == nil {
+		opts.RunRework = rework.Run
+	}
+	if opts.ReadTerminal == nil {
+		tty := &terminal{}
+		defer func() {
+			if err := tty.close(); err != nil {
+				fmt.Fprintf(env.Stderr, "approve: closing the terminal: %v\n", err)
+			}
+		}()
+		opts.ReadTerminal = tty.read
+	}
+	c := &command{ctx: ctx, env: env, opts: opts}
+	if opts.LaunchCLI == nil {
+		c.opts.LaunchCLI = c.launchClaude
+	}
+	return c.exit(c.run(args))
+}
+
+// exit is the exit code of a step, after saying its error.
+func (c *command) exit(code int, err error) int {
+	if err != nil {
+		return stateutil.WriteErr(c.env.Stderr, "approve", err)
+	}
+	return code
+}
+
+// RefuseAgentFor is why an approval of what ("" for none) may not start here, "" when it may: under the dispatcher, in a walkthrough or
+// an agent's session, or without a terminal, nobody can say that the owner approved.
+func RefuseAgentFor(what string, env []string, isTTY func() bool) string {
+	return refuseAgent(what, strings.TrimSpace("./zn approve "+what), env, isTTY)
+}
+
+func refuseAgent(what, hint string, env []string, isTTY func() bool) string {
+	lead := ""
+	if what != "" {
+		lead = what + ": "
+	}
+	if cli.EnvLookup(env, "ZN_DISPATCH") != "" {
+		return fmt.Sprintf("%sapprove is refused while ZN_DISPATCH is set. Run %s yourself, in a terminal.", lead, hint)
+	}
+	if session := cli.EnvLookup(env, "ZN_APPROVE_SESSION"); session != "" {
+		return fmt.Sprintf("%sapprove is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply %s in a terminal.", lead, session)
+	}
+	if marker := stateutil.FirstSetEnv(env, stateutil.AgentMarkers); marker != "" {
+		return fmt.Sprintf("%sapprove is refused inside an agent session (%s is set): only the person records an approval, in their own terminal. If this is your own terminal, open a new one that no agent CLI started.", lead, marker)
+	}
+	if !isTTY() {
+		return fmt.Sprintf("%sapprove is refused without a terminal on stdin. Run %s yourself, in a terminal.", lead, hint)
+	}
+	return ""
+}
+
+func (c *command) refuseAgent(what, hint string) error {
+	if refused := refuseAgent(what, hint, c.env.Environ, c.opts.StdinIsTTY); refused != "" {
+		return stateutil.CLIFail(refused)
+	}
+	return nil
+}
+
+func has(opts map[string][]string, names ...string) bool {
+	for _, name := range names {
+		if len(opts[name]) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// unknown returns the first option that is not one of known, "" when there is none.
+func unknown(opts map[string][]string, known ...string) string {
+	for _, k := range guardutil.SortedKeys(opts) {
+		if !slices.Contains(known, k) {
+			return k
+		}
+	}
+	return ""
+}
+
+// run hands a bare issue id to the single-ticket form and everything else to the walkthrough's.
+func (c *command) run(args []string) (int, error) {
+	pos, opts := cli.ParseFlags(args, nil)
+	if has(opts, "--help") {
+		c.say(usageHelp)
+		return 0, nil
+	}
+	walks := has(opts, "--queue", "--ruling", "--apply", "--walk") || len(pos) == 0 || !store.IsIssueID(pos[0])
+	if !walks {
+		return c.single(pos, opts)
+	}
+	ruling, apply := has(opts, "--ruling"), has(opts, "--apply")
+	if ruling && apply || (ruling || apply) && has(opts, "--check", "--publish", "--queue", "--walk") {
+		return 0, stateutil.CLIFail(usageForms)
+	}
+	switch {
+	case ruling:
+		return 0, c.ruling(pos, opts)
+	case apply:
+		if len(pos) != 1 {
+			return 0, stateutil.CLIFail("usage: approve --apply <run>")
+		}
+		if k := unknown(opts, "--apply"); k != "" {
+			return 0, stateutil.CLIFailf("usage: approve --apply <run> (unknown option %s)", k)
+		}
+		return c.apply(pos[0], "", nil)
+	case has(opts, "--check", "--publish"):
+		return 0, stateutil.CLIFail("usage: approve <issue-id> [--check|--publish] (a scope takes --queue, or no option)")
+	}
+	if k := unknown(opts, "--queue", "--walk"); k != "" {
+		return 0, stateutil.CLIFailf("%s (unknown option %s)", usageScope, k)
+	}
+	return c.walk(pos, opts)
+}
+
+// walk queues what waits in a scope and, unless only the queue was asked for, starts the person's CLI on it and applies the rulings.
+func (c *command) walk(pos []string, opts map[string][]string) (int, error) {
+	scope, scopeArgs := "", ""
+	switch {
+	case has(opts, "--walk"):
+		scope = opts["--walk"][0]
+		if len(pos) > 0 || !store.IsIssueID(scope) {
+			return 0, stateutil.CLIFail("usage: approve --walk <issue-id> [--queue]")
+		}
+		scopeArgs = "--walk " + scope
+	case len(pos) > 0:
+		scope, scopeArgs = pos[0], pos[0]
+		if store.IsIssueID(scope) {
+			return 0, stateutil.CLIFailf("approve: %s is a ticket: use ./zn approve --walk %s [--queue]", scope, scope)
+		}
+		if len(pos) > 1 || !store.IsRaftID(scope) {
+			return 0, stateutil.CLIFailf("approve: %s is not a raft or a ticket. Scopes are a raft id (R0050), --walk <issue-id> and none (the folder's project); tributaries come with the board's reader.", scope)
+		}
+	}
+	queueOnly := has(opts, "--queue")
+	if !queueOnly {
+		if err := c.refuseAgent(scope, strings.TrimSpace("./zn approve "+scopeArgs)); err != nil {
+			return 0, err
+		}
+	}
+	mainRoot, err := cli.MainRoot(c.ctx, c.env.RepoRoot, c.env.Environ)
+	if err != nil {
+		return 0, err
+	}
+	run, g, err := c.writeRun(mainRoot, scope)
+	if err != nil {
+		return 0, err
+	}
+	if run == "" {
+		c.say("nothing waits for approval in %s (%d still being worked)", scopeText(scope), g.working+g.drafts)
+		return 0, nil
+	}
+	c.printQueue(run, mainRoot, g)
+	if queueOnly {
+		c.say("In a session, run /z-approve %s; it writes rulings, then the person runs ./zn approve --apply %s in a terminal.", run, run)
+		return 0, nil
+	}
+	code, err := c.launch(run, mainRoot, scopeArgs)
+	if err != nil {
+		return 0, err
+	}
+	if code != 0 {
+		c.say("claude exited with code %d", code)
+		found, err := ReadRun(mainRoot, run)
+		if err != nil {
+			return 0, stateutil.CLIFailf("approve: %s", err)
+		}
+		if len(found.Rulings) == 0 {
+			c.say("the session wrote no rulings; nothing to apply. ./zn approve --apply %s applies any written later", run)
+			return 0, nil
+		}
+		if !c.confirm("the session ended with an error; apply the %d rulings it wrote?", len(found.Rulings)) {
+			c.say("not applied: ./zn approve --apply %s applies them later", run)
+			return 0, nil
+		}
+	}
+	return c.apply(run, mainRoot, g.rows)
+}
+
+func scopeText(scope string) string {
+	if scope == "" {
+		return "the folder's project"
+	}
+	return scope
+}
+
+// projectRoot is the tracker root an empty scope means: the project of the folder the command was started in, "" for every project.
+func (c *command) projectRoot() (string, error) {
+	reg, err := projects.Load(c.env.RepoRoot)
+	if err != nil {
+		return "", err
+	}
+	root, _, err := cli.ListedRoot(c.env.RepoRoot, c.env.Environ, nil, reg)
+	return root, err
+}
+
+// newRun makes the folder of a run for what g holds, and returns its id.
+func newRun(root, scope string, g *gathered) (string, error) {
+	now := time.Now()
+	if err := Prune(root, now, runMaxDays); err != nil {
+		return "", stateutil.CLIFailf("approve: %s", err)
+	}
+	run, err := NewRun(root, now)
+	if err != nil {
+		return "", stateutil.CLIFailf("approve: %s", err)
+	}
+	if err := WriteRun(root, run, g.rows, RenderBrief(run, scopeText(scope), g.entries, g.notes, g.drafts)); err != nil {
+		return "", stateutil.CLIFailf("approve: %s", err)
+	}
+	return run, nil
+}
+
+// writeRun gathers what waits in scope and writes its run and the facts the app shows; run is "" when nothing waits, and the facts are
+// written all the same, so that the view stops showing what no longer waits.
+func (c *command) writeRun(mainRoot, scope string) (run string, g *gathered, err error) {
+	if cli.HasOrigin(c.ctx, c.env.RepoRoot, c.env.Environ) {
+		c.fetchMain()
+	}
+	root := ""
+	if scope == "" {
+		if root, err = c.projectRoot(); err != nil {
+			return "", nil, err
+		}
+	}
+	from, err := newGatherer(c.ctx, c.env, c.opts.SpendTotals)
+	if err != nil {
+		return "", nil, err
+	}
+	if g, err = from.gather(scope, root); err != nil {
+		return "", nil, err
+	}
+	if g.waits > 0 {
+		if run, err = newRun(mainRoot, scope, g); err != nil {
+			return "", nil, err
+		}
+	}
+	c.writeFacts(mainRoot, run, scope, g)
+	c.themesAfter(mainRoot, from.top)
+	return run, g, nil
+}
+
+// fetchMain brings origin/main up to date, best effort: without the network the last known one is judged.
+func (c *command) fetchMain() {
+	_, _, _ = stateutil.TryGit(c.ctx, c.env, "fetch", "-q", "origin", "main")
+}
+
+func factsOf(run, scope string, g *gathered) livefacts.ApprovalFacts {
+	return livefacts.BuildApprovals(livefacts.ApprovalInput{At: time.Now().Unix(), Run: run, Scope: scope, Themes: g.themes, Entries: g.facts})
+}
+
+// writeFacts writes what the app's Approvals view reads and wakes its listeners. When it cannot, the earlier file is removed, so that the
+// view never shows old facts as current; the queue stands without it.
+func (c *command) writeFacts(mainRoot, run, scope string, g *gathered) {
+	dir := livefacts.LiveDir(mainRoot, c.env.Environ)
+	if dir == "" {
+		return
+	}
+	err := livefacts.WriteApprovals(dir, factsOf(run, scope, g))
+	if err == nil {
+		stateutil.LiveFactsPoke(c.ctx, c.env, "approvals")
+		return
+	}
+	if rerr := os.Remove(filepath.Join(dir, livefacts.FactsFile)); rerr != nil && !errors.Is(rerr, os.ErrNotExist) {
+		err = errors.Join(err, rerr)
+	}
+	c.warn("approval facts not written (%s): the app's Approvals view shows none until ./zn approve --queue succeeds", firstLine(err))
+}
+
+// themesAfter makes the themes facts again in the main checkout: they carry the counts of the queue just written. It fails nothing.
+func (c *command) themesAfter(mainRoot, top string) {
+	if top != mainRoot {
+		return
+	}
+	if err := board.RefreshThemesAndUnits(c.ctx, c.env, mainRoot); err != nil {
+		c.warn("warning: theme facts not refreshed (%s)", firstLine(err))
+	}
+}
+
+func firstLine(err error) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(err.Error()), "\n")
+	return line
+}
+
+// RefreshAll writes the approval facts of every project of the checkout at root, without fetching, and reports whether it wrote: facts
+// that list the same tickets with the same contracts stay as they are.
+func RefreshAll(ctx context.Context, env guardutil.Env, root string) (bool, error) {
+	env = env.Normalized()
+	if env.Environ == nil {
+		env.Environ = os.Environ()
+	}
+	env.RepoRoot = root
+	dir := livefacts.LiveDir(root, env.Environ)
+	if dir == "" {
+		return false, nil
+	}
+	from, err := newGatherer(ctx, env, nil)
+	if err != nil {
+		return false, err
+	}
+	from.anyPlace = true
+	g, err := from.gather("", "")
+	if err != nil {
+		return false, err
+	}
+	facts := factsOf("", "", g)
+	if prior, ok := livefacts.PriorApprovalPairs(filepath.Join(dir, livefacts.FactsFile)); ok && samePairs(prior, livefacts.ApprovalPairs(facts)) {
+		return false, nil
+	}
+	if _, err := livefacts.EncodeApprovals(facts); err != nil {
+		return false, err // before a run folder is made or the facts are touched
+	}
+	if g.waits > 0 {
+		if facts.Run, err = newRun(root, "", g); err != nil {
+			return false, err
+		}
+	}
+	if err := livefacts.WriteApprovals(dir, facts); err != nil {
+		return false, err
+	}
+	stateutil.LiveFactsPoke(ctx, env, "approvals")
+	return true, nil
+}
+
+// Refresh is RefreshAll for a caller that only has to know whether it failed (board.Deps).
+func Refresh(ctx context.Context, env guardutil.Env, root string) error {
+	_, err := RefreshAll(ctx, env, root)
+	return err
+}
+
+func samePairs(a, b []livefacts.ApprovalPair) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for n := range a {
+		if a[n] != b[n] {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *command) printQueue(run, root string, g *gathered) {
+	c.say("approval run %s: %d waiting for the owner, %d still being worked", run, g.waits, g.working+g.drafts)
+	n := 0
+	for at, row := range g.rows {
+		if row.State == "waits" {
+			n++
+			c.say("  %d. %s %s: %s", n, row.ID, g.entries[at].Title, row.Why)
+		}
+	}
+	c.say("brief: %s", filepath.Join(RunDir(root, run), BriefFile))
+}
+
+// ruling writes one row in a run's rulings. It records no approval.
+func (c *command) ruling(pos []string, opts map[string][]string) error {
+	run := opts["--ruling"][0]
+	if cli.EnvLookup(c.env.Environ, "ZN_DISPATCH") != "" {
+		return stateutil.CLIFailf("%s: --ruling is refused while ZN_DISPATCH is set: only a person's session writes a ruling.", run)
+	}
+	if k := unknown(opts, "--ruling", "--stage", "--guess", "--note", "--lesson", "--ask", "--into"); k != "" {
+		return stateutil.CLIFailf("%s (unknown option %s)", usageRuling, k)
+	}
+	if len(pos) != 2 || pos[1] != "approve" && pos[1] != "change" {
+		return stateutil.CLIFail(usageRuling)
+	}
+	root, err := cli.MainRoot(c.ctx, c.env.RepoRoot, c.env.Environ)
+	if err != nil {
+		return err
+	}
+	value := func(name string) string {
+		if got := opts[name]; len(got) > 0 {
+			return Cell(got[len(got)-1])
+		}
+		return "-"
+	}
+	r := Ruling{
+		Ticket: pos[0], Guess: value("--guess"), Action: pos[1], Stage: value("--stage"),
+		Note: value("--note"), Lesson: value("--lesson"), Ask: value("--ask"), Into: value("--into"),
+	}
+	if r.Guess == "none" {
+		r.Guess = "-"
+	}
+	if r.Action == "approve" && (r.Note != "-" || r.Lesson != "-" || r.Ask != "-" || r.Into != "-") {
+		return stateutil.CLIFailf("%s: an approval takes no --note, --lesson, --ask or --into; the owner approves, nothing else", r.Ticket)
+	}
+	if refused := AddRuling(root, run, r); refused != "" {
+		return stateutil.CLIFailf("approve --ruling: %s", refused)
+	}
+	guess := ""
+	if r.Guess != "-" {
+		guess = " " + r.Guess
+	}
+	c.say("ruling written for %s in %s: %s%s. Nothing is recorded until the person runs ./zn approve --apply %s.", r.Ticket, run, r.Action, guess, run)
+	return nil
+}
+
+// walkModel is the model that walks the owner through a run, and why there is none. where names the table that says so.
+func (c *command) walkModel() (spec *guardutil.Spec, where, reason string) {
+	where = "[roles.approve]"
+	layers, err := guardutil.WalkLayers(c.env.RepoRoot, ".")
+	if err != nil {
+		return nil, where, err.Error()
+	}
+	cfg, err := guardutil.Config(layers)
+	if err != nil {
+		return nil, where, err.Error()
+	}
+	if !cfg.Legacy {
+		where = "[activities.approve]"
+	}
+	name, problem, err := guardutil.CLIFor(layers, "approve", "", cli.EnvLookup(c.env.Environ, "ZN_CLI"), "approve")
+	if err != nil {
+		return nil, where, err.Error()
+	}
+	if name == "" {
+		return nil, where, problem
+	}
+	spec, why := guardutil.ResolveActivity(layers, name, "approve", "normal", "", "")
+	if spec != nil {
+		return spec, where, ""
+	}
+	reason, err = guardutil.Refusal(layers, name, "approve", "normal", why)
+	if err != nil {
+		reason = err.Error()
+	}
+	return nil, where, reason
+}
+
+// launch starts the owner's CLI on the run, at the terminal, and returns its exit code.
+func (c *command) launch(run, root, scopeArgs string) (int, error) {
+	help := fmt.Sprintf("The run is written: %s --queue prints it, and /z-approve %s in a session walks it; then ./zn approve --apply %s.",
+		strings.TrimSpace("./zn approve "+scopeArgs), run, run)
+	spec, where, reason := c.walkModel()
+	if spec == nil {
+		return 0, stateutil.CLIFailf("approve: .models.toml names no usable %s (%s). %s", where, reason, help)
+	}
+	if spec.CLI != "claude" {
+		return 0, stateutil.CLIFailf("approve: the walkthrough is started interactively only on claude, and %s names %s. %s", where, spec.CLI, help)
+	}
+	if _, err := stateutil.LookPathInEnv("claude", root, c.env.Environ); err != nil {
+		return 0, stateutil.CLIFailf("approve: claude is not on PATH. %s", help)
+	}
+	opening := fmt.Sprintf("Use the z-approve skill for approval run %s. The brief is %s: read it first, then walk me through the tickets.",
+		run, filepath.Join(RunDir(root, run), BriefFile))
+	c.say("starting claude (%s) on run %s; exit it when the walk is done, and the command asks you to confirm each ruling", spec.Model, run)
+	return c.opts.LaunchCLI(c.ctx, root, spec.Model, opening, run), nil
+}
+
+// launchClaude runs claude at the terminal with an environment of its own: nothing it sets comes back to this process, which records.
+func (c *command) launchClaude(ctx context.Context, root, model, opening, run string) int {
+	fail := func(err error) int {
+		c.warn("approve: claude could not start: %v", err)
+		return 1
+	}
+	tty, err := os.Open("/dev/tty")
+	if err != nil {
+		return fail(err)
+	}
+	defer func() { _ = tty.Close() }() // opened to read: nothing can be lost
+	environ := stateutil.WithEnvOverride(c.env.Environ, "ZN_APPROVE_SESSION", run)
+	cmd, err := stateutil.CommandInEnv(ctx, root, environ, "claude", "--model", model, opening)
+	if err != nil {
+		return fail(err)
+	}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, c.env.Stdout, c.env.Stderr
+	// a Ctrl-C at the terminal is the session's to handle; this process still has its rulings to apply
+	interrupts := make(chan os.Signal, 1)
+	signal.Notify(interrupts, os.Interrupt)
+	defer signal.Stop(interrupts)
+	err = cmd.Run()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return max(exit.ExitCode(), 1)
+	}
+	if err != nil {
+		return fail(err)
+	}
+	return 0
+}

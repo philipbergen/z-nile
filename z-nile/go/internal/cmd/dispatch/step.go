@@ -1,0 +1,775 @@
+package dispatch
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/deliveryutil"
+	"znile/internal/cmd/doctor"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
+	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/dispatch"
+	"znile/internal/modelstep"
+	"znile/internal/projects"
+	"znile/internal/store"
+)
+
+const reviewStep = "zz-review"
+
+var (
+	unfiledName = regexp.MustCompile(`^review-unfiled-([0-9]+)\.md$`)
+	identName   = regexp.MustCompile(`^(.*?) <`)
+)
+
+// pick is what one model step runs on. Spec is nil when the one CLI that runs the activity cannot deliver it, with the refusal: then nothing
+// starts and no other CLI is tried.
+type pick struct {
+	activity string
+	level    string
+	cli      string
+	spec     *guardutil.Spec
+	refusal  string
+	settings guardutil.Settings
+	author   string // the model that wrote the text, "" when it could not be read
+	same     *bool  // a review on a model that wrote the text, which is allowed and not preferred; nil when no writer is known
+	note     string
+	layers   []guardutil.ModelsLayer
+}
+
+func (p pick) describe() []string {
+	if p.spec == nil {
+		return dispatch.Describe(nil, p.refusal)
+	}
+	s := p.spec
+	return dispatch.Describe(&dispatch.ModelSpec{CLI: s.CLI, Runtime: s.Runtime, Model: s.Model, Effort: s.Effort,
+		MaxTokens: s.MaxTokens, MaxCalls: s.MaxCalls, MaxMinutes: s.MaxMinutes}, "")
+}
+
+func (d *dispatcher) getenv(name string) string { return cli.EnvLookup(d.env.Environ, name) }
+
+// personsCLI is the CLI the person chose for this run, "" for none. A nested run takes the choice its top run passed down, never ZN_CLI, which
+// names the CLI of its author's own step.
+func (d *dispatcher) personsCLI() string {
+	switch {
+	case d.cli != "":
+		return d.cli
+	case d.getenv("ZN_DISPATCH_DIR") != "":
+		return d.getenv("ZN_DISPATCH_CLI")
+	}
+	return d.getenv("ZN_CLI")
+}
+
+// writers returns the models that wrote the text activity reviews, each once, and why none is known: the models of the item's spend rows, and
+// for a final review those of its z-run in the dispatcher's own state, whose rows wait there until the item is done.
+func (d *dispatcher) writers(tracker *store.Tracker, item store.Item, activity string) ([]string, string) {
+	phase := spendutil.WriterPhase[activity]
+	if phase == "" {
+		return nil, ""
+	}
+	found, why := spendutil.SpendWriters(tracker, item, phase, d.root)
+	if phase == "build" {
+		for _, dir := range spendutil.DispatchRuns(filepath.Join(d.home, item.ID)) {
+			for _, row := range loadAt(item.ID, dir).Pending {
+				if row.Phase == "deliver" && row.ID == item.ID && row.Model != "" && !slices.Contains(found, row.Model) {
+					found = append(found, row.Model)
+				}
+			}
+		}
+	}
+	switch {
+	case len(found) > 0:
+		return found, ""
+	case strings.Contains(why, "could not be read"):
+		return nil, why
+	case phase == "build":
+		return nil, item.ID + " has no build spend row with a model and no z-run row in the dispatcher's state"
+	}
+	return nil, fmt.Sprintf("%s has no %s spend row with a model", item.ID, phase)
+}
+
+// resolve settles the one CLI that runs a step and what it runs on. The risk level is the item's own.
+func (d *dispatcher) resolve(step, id, project, mode string) (pick, error) {
+	activity := guardutil.ActivityFor(step, mode)
+	if activity == "" {
+		return pick{}, fmt.Errorf("%s is not a model step", step)
+	}
+	p := pick{activity: activity, level: "normal"}
+	var tracker *store.Tracker
+	var item *store.Item
+	dir := ""
+	if id == "" {
+		reg, err := projects.Load(d.root)
+		if err != nil {
+			return pick{}, err
+		}
+		if project == "" {
+			dir = reg.Projects[0].Home
+		} else if named, ok := reg.Named(project); ok {
+			dir = named.Home
+		} else {
+			return pick{}, fmt.Errorf("no project %s in %s", project, projects.File)
+		}
+	} else {
+		var err error
+		if tracker, item, err = d.item(id); err != nil {
+			return pick{}, err
+		}
+		if p.level, err = query.ItemRiskLevel(d.root, tracker, item); err != nil {
+			return pick{}, err
+		}
+		dir = item.Dir
+	}
+	var err error
+	if p.layers, err = d.layers(dir); err != nil {
+		return pick{}, err
+	}
+	name, problem, err := guardutil.CLIFor(p.layers, activity, d.personsCLI(), "", "dispatch")
+	if err != nil {
+		return pick{}, err
+	}
+	if name == "" {
+		return pick{}, fmt.Errorf("%s", problem)
+	}
+	p.cli, p.settings = name, guardutil.SettingsOf(p.layers)
+	var authors []string
+	if item != nil {
+		var why string
+		authors, why = d.writers(tracker, *item, activity)
+		if why != "" {
+			p.note = fmt.Sprintf("the writer's model could not be read (%s): same-model is not reported", why)
+		}
+		if len(authors) > 0 {
+			p.author = authors[0]
+		} else if activity == "final-review" { // the configuration's own code model is only a guess, so no same-model fact rests on it
+			if p.author, err = guardutil.BuilderGuess(p.layers, name, p.level); err != nil {
+				return pick{}, err
+			}
+		}
+	}
+	spec, why, err := guardutil.ResolveReview(p.layers, name, activity, p.level, authors, "")
+	if err != nil {
+		return pick{}, err
+	}
+	if p.spec = spec; spec == nil {
+		p.refusal, err = guardutil.Refusal(p.layers, name, activity, p.level, why)
+		return p, err
+	}
+	if len(authors) > 0 {
+		p.same = &spec.SameAsAuthor
+	}
+	return p, nil
+}
+
+// item finds an item in the checkout the command ran in: a review's author's worktree, which holds the text it judges.
+func (d *dispatcher) item(id string) (*store.Tracker, *store.Item, error) {
+	tracker, err := store.OpenTracker(d.root)
+	if err != nil {
+		return nil, nil, err
+	}
+	item, err := tracker.Get(id)
+	return tracker, item, err
+}
+
+// lapsed says why a raft readied as light is not light at its tip, for its final review's prompt; "" for anything else.
+func (d *dispatcher) lapsed(step, mode, id string) (string, error) {
+	if step != reviewStep || mode != "final" || !store.IsRaftID(id) {
+		return "", nil
+	}
+	tracker, raft, err := d.item(id)
+	if err != nil {
+		return "", err
+	}
+	if v := deliveryutil.LightGitOf(d.ctx, d.root, d.env.Environ, tracker, *raft); v.Claimed && !v.Light {
+		return v.Why, nil
+	}
+	return "", nil
+}
+
+// modelRun is one model step from its worktree to its spend row.
+type modelRun struct {
+	*dispatcher
+	st       *State
+	step, id string
+	opts     options
+	pick     pick
+	cwd      string // the worktree the step works in
+	stateDir string
+	item     *store.Item // a review's item, whose folder takes the review
+	round    *dispatch.RoundStep
+	attempts []Attempt
+	outcome  string
+}
+
+func (r *modelRun) refuse(outcome, name, runtime, model, why string) {
+	r.outcome = outcome
+	r.attempts = append(r.attempts, Attempt{Step: r.step, CLI: name, Runtime: runtime, Model: model, Outcome: outcome, Detail: why})
+}
+
+// fail ends the step after its CLI already ended, with a reason of its own.
+func (r *modelRun) fail(why string) {
+	r.refuse(outcomeFailed, "", "", "", why)
+	r.st.History = append(r.st.History, r.attempts[len(r.attempts)-1])
+	r.warn("dispatch: %s", why)
+}
+
+func (r *modelRun) isReview() bool { return r.step == reviewStep && r.id != "" }
+
+func (r *modelRun) reviewPrefix() string {
+	if r.opts.mode == "final" {
+		return "final-review-"
+	}
+	return "design-review-"
+}
+
+// modelStep runs a model step on the one CLI that delivers it. Whatever its outcome, no other CLI is started.
+func (d *dispatcher) modelStep(st *State, step, id string, opts options) (string, error) {
+	p, err := d.resolve(step, id, opts.project, opts.mode)
+	if err != nil {
+		return "", err
+	}
+	if p.note != "" {
+		d.say("dispatch: %s", p.note)
+	}
+	r := &modelRun{dispatcher: d, st: st, step: step, id: id, opts: opts, pick: p, stateDir: st.Dir, outcome: outcomeFailed}
+	if err := r.place(); err != nil {
+		return "", err
+	}
+	prompt, err := r.prompt()
+	if err != nil {
+		return "", err
+	}
+	if err := r.prepare(); err != nil {
+		return "", err
+	}
+	if len(r.attempts) == 0 {
+		if err := r.start(prompt); err != nil {
+			return "", err
+		}
+	}
+	st.History = append(st.History, r.attempts...)
+	target := id
+	var adoptedFrom string
+	if step == "z-ticket" && r.outcome == dispatch.OutcomeOK {
+		target, adoptedFrom = r.adopt()
+	}
+	filed := ""
+	if r.isReview() && r.outcome == dispatch.OutcomeOK {
+		filed = r.fileReview()
+	}
+	if target != "" {
+		phase, err := dispatch.PhaseOf(step, opts.mode)
+		if err != nil {
+			return "", err
+		}
+		d.record(st, target, phase, r.attempts, r.note(target, filed), step == reviewStep, r.cwd)
+	}
+	// a step that refused before its CLI started names itself too, or the chain would read no last step and run it again
+	st.Step, st.Outcome, st.Run = step, r.outcome, nil
+	st.Detail = r.attempts[len(r.attempts)-1].Detail
+	var tokens int64
+	for _, a := range r.attempts {
+		tokens += a.Tokens
+	}
+	st.Tokens = &tokens
+	if err := save(st); err != nil {
+		return "", err
+	}
+	if adoptedFrom != "" {
+		d.unlock(adoptedFrom)
+	}
+	return r.outcome, nil
+}
+
+// place settles the worktree the step works in: a review runs in its author's, any other step in its own.
+func (r *modelRun) place() (err error) {
+	switch {
+	case r.step == reviewStep:
+		r.cwd = r.root
+		inMain, merr := cli.InMainCheckout(r.ctx, r.root, r.env.Environ)
+		if merr != nil {
+			return fmt.Errorf("zz-review cannot verify worktree: %w", merr)
+		}
+		if inMain || r.cwd == r.main {
+			return fmt.Errorf("zz-review runs in its author's worktree, not the main checkout")
+		}
+		if r.id == "" {
+			return nil
+		}
+		var tracker *store.Tracker
+		if tracker, r.item, err = r.dispatcher.item(r.id); err != nil {
+			return err
+		}
+		r.round, err = r.roundStep(tracker)
+		return err
+	case r.pick.spec == nil: // nothing starts, so no worktree is made either
+		r.cwd = r.main
+		return nil
+	}
+	name := r.id
+	switch r.step {
+	case "z-ticket":
+		name = "capture-zn-" + strconv.FormatInt(r.deps.Now().Unix(), 10)
+	case "z-design":
+		_, item, err := r.dispatcher.item(r.id)
+		if err != nil {
+			return err
+		}
+		name = "prep-" + item.Slug
+	case "z-raft":
+		name = "raft-" + r.opts.forIssue
+		if r.opts.forIssue == "" {
+			name = "raft-" + strings.ToLower(r.id)
+		}
+	}
+	r.cwd, err = r.worktree(name)
+	return err
+}
+
+// roundStep says where the item's review stands under the rounds its level and the pinned main allow; nil in raft mode, which keeps one review
+// per record.
+func (r *modelRun) roundStep(tracker *store.Tracker) (*dispatch.RoundStep, error) {
+	if r.opts.mode == "raft" {
+		return nil, nil
+	}
+	kind := "design"
+	if r.opts.mode == "final" {
+		kind = "final"
+	}
+	step, _, err := query.StepFor(r.cwd, tracker, r.item, kind, func(itemDir string) (query.RoundLimits, error) {
+		layers, err := r.layers(itemDir)
+		return query.RoundLimits(guardutil.RoundsOf(layers)), err
+	})
+	if err != nil {
+		return nil, err
+	}
+	got := dispatch.RoundStep(step)
+	return &got, nil
+}
+
+func (r *modelRun) prompt() (string, error) {
+	in := dispatch.PromptInput{Step: r.step, ID: r.id, Mode: r.opts.mode, SkillPath: "z-nile/skills/" + dispatch.SkillName(r.step) + "/SKILL.md",
+		Worktree: r.cwd, StateDir: r.stateDir, Description: r.opts.description, Project: r.opts.project}
+	if r.step == "z-run" {
+		path, _, ok := r.zn(r.main, "prompt", r.id, "--path")
+		if !ok {
+			return "", fmt.Errorf("%[1]s has no readied prompt: ./zn ready %[1]s first", r.id)
+		}
+		in.PromptPath = path
+	}
+	if r.round != nil && r.round.Kind == "file" {
+		in.Round = r.round.Number
+	}
+	var err error
+	if in.Lapsed, err = r.lapsed(r.step, r.opts.mode, r.id); err != nil {
+		return "", err
+	}
+	return dispatch.Prompt(in), nil
+}
+
+// prepare makes the step's state folder and refuses what its own files already decide, before a token is spent.
+func (r *modelRun) prepare() error {
+	if err := os.MkdirAll(r.stateDir, 0o755); err != nil {
+		return err
+	}
+	if r.pick.note != "" {
+		appendLine(filepath.Join(r.stateDir, trailFile), "dispatch: "+r.pick.note)
+	}
+	if r.isReview() {
+		_ = os.Remove(r.draft()) // one an earlier run left is never this run's review
+		filing, err := r.filing()
+		if err != nil {
+			return err
+		}
+		if filing.Refusal != "" {
+			r.refuse(outcomeFailed, "", "", "", filing.Refusal)
+			r.warn("dispatch: %s", filing.Refusal)
+			return nil
+		}
+	}
+	if r.pick.spec == nil {
+		r.st.CLI = r.pick.cli
+		r.refuse("undeliverable", r.pick.cli, "", "", r.pick.refusal)
+		r.warn("dispatch: %s", r.pick.refusal)
+	}
+	return nil
+}
+
+// appendLine adds a line to a log a person reads; a log that cannot be written stops no step.
+func appendLine(path, line string) {
+	if raw, err := os.ReadFile(path); err == nil && len(raw) > 0 && raw[len(raw)-1] != '\n' {
+		line = "\n" + line
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return
+	}
+	_, _ = f.WriteString(line + "\n")
+	_ = f.Close()
+}
+
+// start runs the CLI once. Each reason it does not start names itself.
+func (r *modelRun) start(prompt string) error {
+	spec := *r.pick.spec
+	model := guardutil.SpecID(spec)
+	adapter, err := modelstep.Get(spec.Runtime)
+	if err != nil {
+		return err
+	}
+	argv := adapter.Argv(modelstep.Request{Prompt: prompt, Model: spec.Model, Effort: spec.Effort, Cwd: r.cwd, Session: r.deps.NewID()})
+	path := r.realPath()
+	refused := func(outcome, why string) {
+		r.refuse(outcome, spec.CLI, spec.Runtime, model, why)
+		r.warn("dispatch: %s", why)
+	}
+	token, err := r.agentToken()
+	if err != nil {
+		refused(outcomeFailed, err.Error())
+		return nil
+	}
+	bin := guardutil.ResolveBinInDir(r.root, argv[0], path)
+	if bin == "" {
+		refused("missing", fmt.Sprintf("%s is not installed (the %s CLI), so %s/%s on %s cannot run: install it, start a worker whose CLI has it, or set --cli", argv[0], spec.CLI, r.pick.activity, r.pick.level, model))
+		r.outcome = outcomeFailed
+		return nil
+	}
+	if doctor.Checking(r.ctx, r.root, r.env.Environ) {
+		if why := doctor.OutsideCache(r.root, argv[0], bin); why != "" {
+			refused(outcomeFailed, why)
+			return nil
+		}
+	}
+	check, err := guardutil.PreflightCLI(r.ctx, spec.CLI, bin, r.pick.layers, modelstep.WithEnv(r.env.Environ, map[string]string{"PATH": path}), nil)
+	if err != nil {
+		return err
+	}
+	if why := guardutil.FormatRefusal("dispatch", check); why != "" {
+		refused(outcomeFailed, why)
+		return nil
+	}
+	// the top run of a step serves the broker and watches main; a run a step started uses the broker it was given
+	brokerDir, brokerToken := r.getenv("ZN_PUBLISH_BROKER"), r.getenv("ZN_PUBLISH_TOKEN")
+	serving := brokerDir == ""
+	if serving {
+		brokerDir, brokerToken = filepath.Join(r.stateDir, "broker"), r.deps.NewID()
+		why, err := r.vetMain()
+		if err != nil {
+			return err
+		}
+		if why != "" {
+			refused(dispatch.OutcomeTripwire, "TRIPWIRE: "+why)
+			r.attempts[len(r.attempts)-1].Detail = why
+			return nil
+		}
+	}
+	environ, err := r.environ(spec, token, brokerDir, brokerToken, path)
+	if err != nil {
+		return err
+	}
+	began := r.deps.Now()
+	r.say("dispatch: %s %s on %s (%s, %s, max_tokens %d)", r.step, r.id, spec.CLI, spec.Runtime, model, spec.MaxTokens)
+	st := r.st
+	st.Step, st.CLI, st.Runtime, st.Model, st.Worktree, st.StartedAt, st.Outcome, st.ReviewMode = r.step, spec.CLI, spec.Runtime, model, r.cwd, r.stamp(), outcomeRunning, r.opts.mode
+	// a stop marker of an earlier run goes before the state says running: one written after is this run's
+	_ = os.Remove(filepath.Join(r.stateDir, modelstep.StopFile))
+	if err := save(st); err != nil {
+		return err
+	}
+	request := modelstep.RunRequest{
+		Argv: argv, Program: bin, Cwd: r.cwd, Env: environ, Adapter: adapter, Cap: spec.MaxTokens,
+		StallSeconds: r.pick.settings.StallSeconds, ToolSeconds: r.pick.settings.ToolSeconds, StateDir: r.stateDir,
+		OnStart: func(id modelstep.Identity) {
+			st.Run = &group{PGID: id.PGID, LockFile: id.LockFile}
+			if err := save(st); err != nil {
+				r.warn("dispatch: the run's state could not be written, so ./zn dispatch stop cannot reach it: %v", err)
+			}
+		},
+		OnLine: func(line string, tokens int) {
+			appendLine(filepath.Join(r.stateDir, trailFile), line)
+			_ = os.WriteFile(filepath.Join(r.stateDir, tokensFile), []byte(strconv.Itoa(tokens)+"\n"), 0o644) // the next line writes it again
+		},
+	}
+	if adapter.CallCapped {
+		request.MaxCalls, request.MaxSeconds = spec.MaxCalls, spec.MaxMinutes*60
+	}
+	var before snapshot
+	serve := func() {
+		serveBroker(brokerDir, brokerToken, func(sha string) (bool, string) {
+			ok, said := r.brokerPush(sha)
+			if ok {
+				st.Pushed = append(st.Pushed, sha)
+			}
+			return ok, said
+		})
+	}
+	if serving {
+		before = r.snapshot()
+		request.OnTick = serve
+	} else {
+		request.BeatFile = filepath.Join(r.stateDir, beatFile)
+	}
+	res, _ := r.deps.Drive(r.ctx, request)
+	r.holdBeat() // the review still lands and the spend is still recorded
+	outcome, detail := string(res.Outcome), res.Detail
+	if outcome == "quota" {
+		detail = fmt.Sprintf("%s is out of quota (%s)", spec.CLI, detail)
+	}
+	if serving {
+		serve()
+		why, err := r.tripwire(before)
+		if err != nil {
+			return err
+		}
+		if why != "" {
+			outcome, detail = dispatch.OutcomeTripwire, why
+			r.warn("dispatch: TRIPWIRE: %s", why)
+		}
+	}
+	r.outcome = outcome
+	r.attempts = append(r.attempts, Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: outcome, Detail: detail,
+		Tokens: int64(res.Tokens), Minutes: math.Round(r.deps.Now().Sub(began).Minutes()*10) / 10, Wall: res.Wall, CPU: res.CPU})
+	r.say("dispatch: %s on %s: %s (%s), %d tokens", r.step, spec.CLI, outcome, detail, res.Tokens)
+	if r.isReview() && outcome != dispatch.OutcomeOK { // only the attempt that ends the step well lands a review
+		_ = os.Rename(r.draft(), filepath.Join(r.stateDir, fmt.Sprintf("review-attempt-%d.md", len(r.attempts))))
+	}
+	if outcome == "quota" {
+		r.warn("dispatch: %s is out of quota; rerun with --cli <name> to run it on another CLI", r.pick.cli)
+	}
+	return nil
+}
+
+// realPath is PATH without any z-nile/bin, so that the real git and gh are found there and never the wrappers.
+func (d *dispatcher) realPath() string {
+	path := d.getenv("PATH")
+	if path == "" {
+		path = "/usr/bin:/bin"
+	}
+	var out []string
+	for _, dir := range filepath.SplitList(path) {
+		at := dir
+		if !filepath.IsAbs(at) {
+			at = filepath.Join(d.root, at)
+		}
+		if dir != "" && !guardutil.IsFile(filepath.Join(at, "..", "engine", "wrap.luau")) {
+			out = append(out, dir)
+		}
+	}
+	return strings.Join(out, string(filepath.ListSeparator))
+}
+
+// environ is a step's whole environment. A name added here goes on one of z-nile/lib/fence.sh's lists too, or a spec run would see it.
+func (r *modelRun) environ(spec guardutil.Spec, token, brokerDir, brokerToken, path string) ([]string, error) {
+	repo, err := cli.PhysicalDir(r.root)
+	if err != nil {
+		return nil, err
+	}
+	set := map[string]string{
+		"PATH":              filepath.Join(repo, "z-nile", "bin") + string(filepath.ListSeparator) + path,
+		"ZN_DISPATCH":       "1",
+		"ZN_HEADLESS":       "1",
+		"ZN_DISPATCH_DIR":   r.stateDir,
+		"ZN_DISPATCH_HOME":  r.home,
+		"ZN_REAL_GIT":       r.realTool(r.deps.Git, "git"),
+		"ZN_REAL_GH":        r.realTool(r.deps.GH, "gh"),
+		"ZN_PUBLISH_BROKER": brokerDir,
+		"ZN_PUBLISH_TOKEN":  brokerToken,
+		"ZN_DISPATCHER_PID": strconv.Itoa(os.Getpid()),
+		"ZN_CLI":            r.pick.cli, // a ./zn model or a nested dispatch in the step reads it
+		"ZN_ACTOR":          stateutil.ProvenanceAgent(spec.Model, spec.Effort),
+	}
+	// the session of the shell that started the run is not the step's: its CLI sets its own
+	for _, pair := range guardutil.SessionVars {
+		set[pair[0]] = ""
+	}
+	if chosen := r.personsCLI(); chosen != "" {
+		set["ZN_DISPATCH_CLI"] = chosen
+	}
+	own, err := agentEnv(r.env.Environ, token, filepath.Join(r.stateDir, "gh"))
+	if err != nil {
+		return nil, err
+	}
+	for _, more := range []map[string]string{own, modelstep.StepEnv[spec.Runtime]} {
+		for name, value := range more {
+			set[name] = value
+		}
+	}
+	return modelstep.WithEnv(r.env.Environ, set), nil
+}
+
+// realTool is the real git or gh, "" when PATH has none.
+func (d *dispatcher) realTool(given, name string) string {
+	if given != "" {
+		return given
+	}
+	return guardutil.ResolveBinInDir(d.root, name, d.realPath())
+}
+
+// draft is the one place a reviewer writes: the dispatcher numbers the review and moves it to the item's folder.
+func (r *modelRun) draft() string { return filepath.Join(r.stateDir, "review.md") }
+
+// filing says which round a review would be filed as now.
+func (r *modelRun) filing() (dispatch.Filing, error) {
+	in := dispatch.FilingInput{Mode: r.opts.mode, Dir: r.item.Dir, Prefix: r.reviewPrefix(), RaftID: r.id,
+		Reviews: query.FilesWith(filepath.Join(r.cwd, filepath.FromSlash(r.item.Dir)), r.reviewPrefix())}
+	if r.opts.mode == "raft" {
+		raw, err := os.ReadFile(filepath.Join(r.cwd, filepath.FromSlash(r.item.Doc)))
+		if err != nil {
+			return dispatch.Filing{}, err
+		}
+		in.Grouped = cli.LenientFront(string(raw))["grouped"]
+		return dispatch.PlanFiling(in), nil
+	}
+	tracker, _, err := r.dispatcher.item(r.id)
+	if err != nil {
+		return dispatch.Filing{}, err
+	}
+	in.Step, err = r.roundStep(tracker)
+	return dispatch.PlanFiling(in), err
+}
+
+// fileReview moves the reviewer's one file into the item's folder and returns its name without the suffix. One that cannot be filed is kept
+// under a number no run uses again, and the step fails.
+func (r *modelRun) fileReview() string {
+	if !guardutil.IsFile(r.draft()) {
+		r.fail(fmt.Sprintf("the reviewer wrote no review (%s)", r.draft()))
+		return ""
+	}
+	dir := r.item.Dir
+	filing, err := r.filing()
+	why := filing.Refusal
+	if err != nil {
+		why = fmt.Sprintf("%s could not be read (%v)", dir, err)
+	}
+	stem := fmt.Sprintf("%s%03d", r.reviewPrefix(), filing.Number)
+	if why == "" {
+		err := os.Rename(r.draft(), filepath.Join(r.cwd, filepath.FromSlash(dir), stem+".md"))
+		if err == nil {
+			line := fmt.Sprintf("dispatch: the review is %s/%s.md", dir, stem)
+			r.say("%s", line)
+			log := filepath.Join(r.home, r.id)
+			if os.MkdirAll(log, 0o755) == nil {
+				appendLine(filepath.Join(log, "filed.log"), line) // ./zn commit reads it to see who filed the review
+			}
+			return stem
+		}
+		why = fmt.Sprintf("%s/%s.md could not be written (%v)", dir, stem, err)
+	}
+	kept := filepath.Join(r.stateDir, fmt.Sprintf("review-unfiled-%d.md", nextUnfiled(r.stateDir)))
+	if err := os.Rename(r.draft(), kept); err != nil {
+		r.fail(fmt.Sprintf("%s; the review could not be kept: it stays at %s", why, r.draft()))
+	} else {
+		r.fail(fmt.Sprintf("%s; the review is kept at %s", why, kept))
+	}
+	return ""
+}
+
+func nextUnfiled(dir string) int {
+	last := 0
+	entries, _ := os.ReadDir(dir) // no folder, no review kept yet
+	for _, e := range entries {
+		if m := unfiledName.FindStringSubmatch(e.Name()); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			last = max(last, n)
+		}
+	}
+	return last + 1
+}
+
+// note is the subject of the step's spend row.
+func (r *modelRun) note(target, filed string) string {
+	note := filed
+	if note == "" {
+		note = "dispatch " + r.step
+	} else if r.opts.mode == "raft" && strings.HasPrefix(target, "R") {
+		note = spendutil.RaftSubject(target, note)
+	}
+	if spec := r.pick.spec; spec != nil && spec.SameAsAuthor && spec.Writer != "" {
+		note += " " + spendutil.ReviewRecNote(spec.Writer)
+	}
+	return note
+}
+
+// adopt gives the run the one issue its capture put on main. It acquires the new issue's lock before writing
+// its state and clears the "new" state folder out of running so the next `dispatch new` does not see a lost run.
+func (r *modelRun) adopt() (string, string) {
+	var made []string
+	for _, id := range r.issuesOnMain() {
+		if !slices.Contains(r.opts.before, id) {
+			made = append(made, id)
+		}
+	}
+	if len(made) != 1 {
+		r.refuse(outcomeFailed, "", "", "", fmt.Sprintf("z-ticket made %d issues on origin/main, not one", len(made)))
+		return r.id, ""
+	}
+	newID := made[0]
+	newDir := filepath.Join(r.home, newID)
+	wasDir := r.st.Dir
+	if refusal := r.lock(newDir); refusal != "" {
+		r.refuse(outcomeFailed, "", "", "", refusal)
+		return r.id, ""
+	}
+	if wasDir != "" && wasDir != newDir {
+		_ = os.Remove(filepath.Join(wasDir, "state.json"))
+	}
+	if existing := loadAt(newID, newDir); existing != nil {
+		if len(existing.History) > 0 {
+			r.st.History = append(existing.History, r.st.History...)
+		}
+		if len(existing.Pending) > 0 {
+			r.st.Pending = append(existing.Pending, r.st.Pending...)
+		}
+		if len(existing.Merged) > 0 {
+			r.st.Merged = append(existing.Merged, r.st.Merged...)
+		}
+		if len(existing.Pushed) > 0 {
+			r.st.Pushed = append(existing.Pushed, r.st.Pushed...)
+		}
+	}
+	r.st.ID, r.st.Dir = newID, newDir
+	if wasDir == newDir {
+		return newID, ""
+	}
+	return newID, wasDir
+}
+
+// scriptStep runs a step that is one ./zn command and no model.
+func (d *dispatcher) scriptStep(st *State, step, id string, extra []string) (string, error) {
+	argv, err := dispatch.ScriptArgv(step, id, extra)
+	if err != nil {
+		return "", err
+	}
+	def, err := dispatch.LookupStep(step)
+	if err != nil {
+		return "", err
+	}
+	dir := d.main
+	if def.Where == dispatch.WhereWorktree {
+		if dir, err = d.worktree("raft-" + strings.ToLower(id)); err != nil {
+			return "", err
+		}
+	}
+	d.say("dispatch: %s %s: %s (in %s)", step, id, strings.Join(argv, " "), dir)
+	// the rows it records name the person who started the run, and the step
+	set := map[string]string{"ZN_VIA": "dispatch:" + step}
+	if ident, ok := d.git(dir, "var", "GIT_AUTHOR_IDENT"); ok {
+		if m := identName.FindStringSubmatch(ident); m != nil && m[1] != "" {
+			set["ZN_ACTOR"] = stateutil.ProvenanceHuman(m[1])
+		}
+	}
+	code := d.runZn(dir, modelstep.WithEnv(d.env.Environ, set), d.env.Stdout, d.env.Stderr, argv[1:]...)
+	st.Step, st.CLI, st.Runtime, st.Model, st.Worktree, st.Outcome, st.Detail = step, "", "", "", dir, dispatch.OutcomeOK, "done"
+	if code != 0 {
+		st.Outcome, st.Detail = outcomeFailed, fmt.Sprintf("exit %d", code)
+	}
+	st.History = append(st.History, Attempt{Step: step, Runtime: dispatch.StepKindScript, Outcome: st.Outcome, Detail: st.Detail})
+	return st.Outcome, save(st)
+}

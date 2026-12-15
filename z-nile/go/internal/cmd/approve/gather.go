@@ -1,0 +1,733 @@
+package approve
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/deliveryutil"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/livefacts"
+	"znile/internal/cmd/query"
+	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/frontmatter"
+	"znile/internal/projects"
+	"znile/internal/store"
+)
+
+const (
+	ghLimit   = 20 * time.Second
+	markClip  = 300 // bytes of a line that marks a guess
+	markCount = 5
+)
+
+var (
+	reviewNameRe = regexp.MustCompile(`^(.*review.*-\d{3})\.md$`)
+	memberRe     = regexp.MustCompile(`[A-Za-z0-9_-]+`)
+)
+
+// standing is what is true of one ticket now: the copy an approval would record, where it is, and whether it waits.
+type standing struct {
+	copy    Copy
+	place   string
+	where   string // the worktree when the design is there, "" for origin/main
+	fact    Fact
+	verdict Verdict
+	rework  []stateutil.ReworkEntry
+}
+
+// originRework reads an issue's rework.md, which is published only to origin/main, from its backlog or its active folder.
+func (r *reader) originRework(item store.Item) ([]stateutil.ReworkEntry, error) {
+	other := store.StateActive
+	if item.State == store.StateActive {
+		other = store.StateBacklog
+	}
+	for _, dir := range []string{item.Dir, store.DirFor(store.KindIssue, other, item.ID, item.Root)} {
+		text, ok, err := r.text(originMain, dir+"/"+stateutil.ReworkFile)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		entries, err := stateutil.ParseRework(text)
+		if err != nil {
+			return nil, stateutil.CLIFailf("%s: %s on origin/main does not parse: %s", item.ID, stateutil.ReworkFile, err)
+		}
+		return entries, nil
+	}
+	return nil, nil
+}
+
+// standingOf works out where a ticket's design is and whether it waits; nil when no copy of it was found. built: its own layer exists.
+func (r *reader) standingOf(tracker *store.Tracker, item store.Item, lands, built bool) (*standing, error) {
+	main, seen, err := r.load(item.ID)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := r.originRework(item)
+	if err != nil {
+		return nil, err
+	}
+	layerState, patch := "backlog", ""
+	if len(entries) > 0 {
+		if main != nil && main.Active && main.Raft != "" {
+			layerState, patch = deliveryutil.LayerReworkState(r.ctx, r.env, tracker, main.Raft, item.ID)
+		}
+		if main != nil {
+			markReworked(entries, main, layerState, patch)
+		}
+		for n := range seen {
+			markReworked(entries, &seen[n].Copy, layerState, patch)
+		}
+	}
+	s := &standing{place: originMain, rework: entries}
+	copied, approved := main, false
+	if choice, _ := Choose(item.ID, main, seen, false); choice != nil {
+		switch choice.Kind {
+		case "worktree":
+			at := slices.IndexFunc(seen, func(w Seen) bool { return w.Path == choice.Path })
+			copied, s.place, s.where = &seen[at].Copy, choice.Name, choice.Path
+		case "approved", "pushed":
+			approved, s.place = true, choice.Name
+		}
+	}
+	if copied == nil {
+		return nil, nil
+	}
+	c := *copied
+	s.copy = c
+	level, _ := query.ParseRiskLevel(c.Risk) // an unknown risk is judged as normal
+	s.fact = Fact{Stage: "designed", Approval: "none", Changed: c.Changed, Guesses: c.Guesses, Lands: lands, PreCode: level != "easy"}
+	switch {
+	case !c.Ready:
+		s.fact.Stage = "draft"
+	case built:
+		s.fact.Stage = "built"
+	}
+	switch {
+	case approved || c.State == "holds":
+		s.fact.Approval = "holds"
+	case c.State == "bad":
+		s.fact.Approval = "bad"
+	case c.State == "changed" && len(c.Changed) == 1 && c.Changed[0] == "guesses":
+		s.fact.Approval = "guesses"
+	case c.State == "changed":
+		s.fact.Approval = "stale"
+	}
+	if approved {
+		s.fact.Changed = nil
+	}
+	if len(entries) > 0 {
+		st := stateutil.EvalReworkState(entries, c.Ready, c.Hash, c.HasHash, layerState, patch, c.ApprovalWhen)
+		s.fact.ReworkOpen = st.Open
+		if st.HasSince {
+			s.fact.ReworkSince = &st.Since
+		}
+	}
+	s.verdict = WaitingOf(s.fact)
+	return s, nil
+}
+
+// read returns a file as the place the approval records holds it.
+func (r *reader) read(s *standing, rel string) (text string, ok bool, err error) {
+	if s.where == "" {
+		return r.text(originMain, rel)
+	}
+	got, err := optionalFile(filepath.Join(s.where, filepath.FromSlash(rel)))
+	if got == nil || err != nil {
+		return "", false, err
+	}
+	return *got, true, nil
+}
+
+func (r *reader) guessesAt(s *standing, dir string) ([]query.Guess, error) {
+	text, ok, err := r.read(s, dir+"/"+query.GuessesFile)
+	if err != nil || !ok {
+		return nil, err
+	}
+	list, err := query.ParseGuesses(text)
+	if err != nil {
+		return nil, nil // its verdict already counts none, as the contract does
+	}
+	return list, nil
+}
+
+// revision is the short commit of the place.
+func (r *reader) revision(s *standing) string {
+	out, ok := "", false
+	if s.where != "" {
+		out, ok = r.gitIn(s.where, "rev-parse", "--short", "HEAD")
+	} else {
+		out, ok = r.git("rev-parse", "--short", originMain)
+	}
+	if !ok {
+		return "?"
+	}
+	return strings.TrimSpace(out)
+}
+
+func titleOf(doc string) string {
+	if title, ok := cli.LenientFront(doc)["title"]; ok {
+		return title
+	}
+	return "?"
+}
+
+// ticket is an open ticket of the checkout: its unit (its raft, else itself) and the units it waits on.
+type ticket struct {
+	item  store.Item
+	front map[string]string
+	unit  string
+	deps  []string
+}
+
+func readFront(dir, doc string) (map[string]string, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(doc)))
+	if err != nil {
+		return nil, err
+	}
+	return cli.LenientFront(string(raw)), nil
+}
+
+// universe is every open ticket of the checkout at dir.
+func universe(dir string, tracker *store.Tracker) ([]ticket, error) {
+	items, err := tracker.All(store.KindIssue)
+	if err != nil {
+		return nil, err
+	}
+	var list []ticket
+	unitOf := make(map[string]string)
+	for _, item := range items {
+		front, err := readFront(dir, item.Doc)
+		if err != nil {
+			return nil, err
+		}
+		if item.State == store.StateDone || cli.IsClosed(front) {
+			continue
+		}
+		unit := cmp.Or(front["raft"], item.ID)
+		unitOf[item.ID] = unit
+		list = append(list, ticket{item: item, front: front, unit: unit})
+	}
+	for n := range list {
+		t := &list[n]
+		for _, dep := range frontmatter.IDList(t.front["depends_on"]) {
+			unit := unitOf[dep]
+			if strings.HasPrefix(dep, "R") {
+				unit = dep
+			}
+			if unit != "" && unit != t.unit && !slices.Contains(t.deps, unit) {
+				t.deps = append(t.deps, unit)
+			}
+		}
+	}
+	return list, nil
+}
+
+// closure is start and the units it waits on, directly or not.
+func closure(start string, list []ticket) map[string]bool {
+	seen := map[string]bool{start: true}
+	for queue := []string{start}; len(queue) > 0; queue = queue[1:] {
+		for _, t := range list {
+			if t.unit != queue[0] {
+				continue
+			}
+			for _, d := range t.deps {
+				if !seen[d] {
+					seen[d] = true
+					queue = append(queue, d)
+				}
+			}
+		}
+	}
+	return seen
+}
+
+// byDependsThenID orders a raft's members by the depth of their depends_on, then by id: what is used when its Order section cannot be
+// read.
+func byDependsThenID(dir string, members []store.Item) ([]store.Item, error) {
+	deps := make(map[string][]string, len(members))
+	for _, m := range members {
+		front, err := readFront(dir, m.Doc)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range frontmatter.IDList(front["depends_on"]) {
+			if d != m.ID && slices.ContainsFunc(members, func(o store.Item) bool { return o.ID == d }) {
+				deps[m.ID] = append(deps[m.ID], d)
+			}
+		}
+	}
+	depth := make(map[string]int, len(members))
+	trail := make(map[string]bool)
+	var depthOf func(id string) int
+	depthOf = func(id string) int {
+		if depth[id] > 0 {
+			return depth[id]
+		}
+		if trail[id] {
+			return 1
+		}
+		trail[id] = true
+		best := 1
+		for _, d := range deps[id] {
+			best = max(best, depthOf(d)+1)
+		}
+		delete(trail, id)
+		depth[id] = best
+		return best
+	}
+	out := slices.Clone(members)
+	slices.SortFunc(out, func(a, b store.Item) int {
+		return cmp.Or(cmp.Compare(depthOf(a.ID), depthOf(b.ID)), cmp.Compare(a.ID, b.ID))
+	})
+	return out, nil
+}
+
+// prOf is the pull request of a layer branch, "" when GitHub is not the origin or `gh` finds none.
+func (r *reader) prOf(branch string) string {
+	url, ok := r.git("config", "--get", "remote.origin.url")
+	if !ok || !strings.Contains(url, "github.com") {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(r.ctx, ghLimit)
+	defer cancel()
+	cmd, err := stateutil.CommandInEnv(ctx, r.env.RepoRoot, r.env.Environ, "gh", "pr", "view", branch, "--json", "url", "-q", ".url")
+	if err != nil {
+		return ""
+	}
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// reviewsOf are the review files of a ticket's folder in this checkout, each with its verdict.
+func reviewsOf(dir string) ([]livefacts.ReviewFact, error) {
+	if !guardutil.IsDir(dir) {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []livefacts.ReviewFact
+	for _, e := range entries {
+		m := reviewNameRe.FindStringSubmatch(e.Name())
+		if m == nil {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, livefacts.ReviewFact{Name: m[1], Verdict: cmp.Or(query.VerdictOf(string(raw)), "none")})
+	}
+	return out, nil
+}
+
+// projectName returns the registry name for a tracker root, falling back to root when unlisted.
+func projectName(reg projects.Registry, root string) string {
+	if p, ok := reg.ProjectOf(root); ok && p.Name != "" {
+		return p.Name
+	}
+	return root
+}
+
+// themesOf are the tributaries of each tracker root, in file order. A file that does not parse defines none: the board names its problem.
+func themesOf(dir string, reg projects.Registry, roots []string) ([]livefacts.ThemeDef, error) {
+	var out []livefacts.ThemeDef
+	for _, root := range roots {
+		text, err := optionalFile(filepath.Join(dir, filepath.FromSlash(root), query.TributariesFile))
+		if err != nil {
+			return nil, err
+		}
+		if text == nil {
+			continue
+		}
+		defs, err := query.ParseTributaries(*text)
+		if err != nil {
+			continue
+		}
+		proj := projectName(reg, root)
+		for _, d := range defs {
+			out = append(out, livefacts.ThemeDef{Project: proj, Name: d.Name, Purpose: d.Purpose})
+		}
+	}
+	return out, nil
+}
+
+// SpendTotalsReader reads what a ticket has spent from its folder; ok is false when nothing can be read.
+type SpendTotalsReader func(itemDir string) (tokens int, minutes float64, ok bool)
+
+func defaultSpendTotals(itemDir string) (tokens int, minutes float64, ok bool) {
+	rows, err := spendutil.RowsIn(itemDir)
+	if err != nil {
+		return 0, 0, false
+	}
+	totals := spendutil.SumLedger(rows)
+	return int(totals.Tokens), totals.Minutes, true
+}
+
+// gathered is what waits in a scope, the bottom of a stack first, and what is still being worked after it.
+type gathered struct {
+	rows    []QueueRow
+	entries []BriefEntry
+	notes   []string
+	waits   int
+	working int
+	drafts  int
+	facts   []livefacts.ApprovalEntry
+	themes  []livefacts.ThemeDef
+}
+
+// unitLayers is what gather knows of a raft: the position of each member, its layers, and whether it lands only when approved.
+type unitLayers struct {
+	raft   store.Item
+	front  map[string]string
+	at     map[string]int
+	layers []guardutil.Layer
+	lands  bool
+}
+
+func (u *unitLayers) layerOf(id string) string {
+	if n := u.at[id]; n > 0 && n <= len(u.layers) {
+		return u.layers[n-1].Name
+	}
+	return ""
+}
+
+// gatherer reads one scope of the checkout.
+type gatherer struct {
+	*reader
+	tracker   *store.Tracker
+	spend     SpendTotalsReader
+	anyPlace  bool // do not refuse a checkout whose copy is not the one an approval records
+	templates map[string]bool
+	units     map[string]*unitLayers
+	out       gathered
+}
+
+func newGatherer(ctx context.Context, env guardutil.Env, spend SpendTotalsReader) (*gatherer, error) {
+	r, err := newReader(ctx, env)
+	if err != nil {
+		return nil, err
+	}
+	tracker, err := store.OpenTracker(env.RepoRoot)
+	if err != nil {
+		return nil, err
+	}
+	if spend == nil {
+		spend = defaultSpendTotals
+	}
+	return &gatherer{reader: r, tracker: tracker, spend: spend, units: make(map[string]*unitLayers)}, nil
+}
+
+// loadTemplates reads the comments of the issue and raft templates as origin/main holds them, never as a ticket's own worktree does, so
+// that a ticket cannot define what is hidden from the approver.
+func (g *gatherer) loadTemplates() error {
+	var texts []string
+	for _, rel := range []string{"z-nile/templates/issue/doc.md", "z-nile/templates/raft/doc.md"} {
+		text, ok, err := g.text(originMain, rel)
+		if err != nil {
+			return err
+		}
+		if ok {
+			texts = append(texts, text)
+		}
+	}
+	g.templates = livefacts.TemplateComments(texts)
+	return nil
+}
+
+// loadUnit reads the layers of t's raft, once. The raft's ticket order is its layer order.
+func (g *gatherer) loadUnit(t ticket) error {
+	if t.unit == t.item.ID || g.units[t.unit] != nil {
+		return nil
+	}
+	raft, err := g.tracker.Find(t.unit)
+	if err != nil || raft == nil {
+		return err
+	}
+	u := &unitLayers{raft: *raft, at: make(map[string]int)}
+	g.units[t.unit] = u
+	if u.front, err = readFront(g.env.RepoRoot, raft.Doc); err != nil {
+		return err
+	}
+	members, err := deliveryutil.OrderedMembers(g.env.RepoRoot, g.tracker, *raft)
+	if err != nil {
+		g.out.notes = append(g.out.notes, fmt.Sprintf("%s's Order section is inconsistent (%s): its tickets are ordered by depends_on, then by id", t.unit, err))
+		if members, err = g.tracker.Members(t.unit); err != nil {
+			return err
+		}
+		if members, err = byDependsThenID(g.env.RepoRoot, members); err != nil {
+			return err
+		}
+	}
+	for n, m := range members {
+		u.at[m.ID] = n + 1
+	}
+	u.layers = guardutil.LayersOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit)
+	u.lands = guardutil.ReadyRecordOf(g.ctx, g.env.RepoRoot, g.env.Environ, t.unit).Lands
+	return nil
+}
+
+// pick returns the open tickets of scope: a raft and what it waits on, one ticket, or the project at root ("" for every project).
+func pick(scope, root string, list []ticket) ([]ticket, error) {
+	var in func(ticket) bool
+	none := ""
+	switch {
+	case store.IsRaftID(scope):
+		units := closure(scope, list)
+		in = func(t ticket) bool { return units[t.unit] }
+		if !slices.ContainsFunc(list, func(t ticket) bool { return t.unit == scope }) {
+			return nil, stateutil.CLIFailf("approve %s: no open ticket belongs to %s in this checkout", scope, scope)
+		}
+	case scope != "":
+		in = func(t ticket) bool { return t.item.ID == scope }
+		none = fmt.Sprintf("approve --walk %s: %s is not an open ticket in this checkout", scope, scope)
+	default:
+		in = func(t ticket) bool { return root == "" || t.item.Root == root }
+	}
+	var picked []ticket
+	for _, t := range list {
+		if in(t) {
+			picked = append(picked, t)
+		}
+	}
+	if len(picked) == 0 && none != "" {
+		return nil, stateutil.CLIFail(none)
+	}
+	return picked, nil
+}
+
+// checkPlace refuses when this checkout's copy of a waiting ticket is not the copy the approval records, so that the owner is never
+// shown one design while another is approved.
+func (g *gatherer) checkPlace(id string, s *standing) error {
+	if g.anyPlace {
+		return nil
+	}
+	mine, why, err := inTree(g.top, id)
+	if err != nil || mine == nil {
+		return err
+	}
+	if !mine.HasHash {
+		return stateutil.CLIFailf("%s: this checkout's copy of the contract cannot be built: %v", id, why)
+	}
+	if mine.Hash != s.copy.Hash {
+		way := "walk from " + s.place
+		if s.where == "" {
+			way = "run ./zn sync, or " + way
+		}
+		return stateutil.CLIFailf("%s: this checkout's copy differs from %s: %s", id, s.place, way)
+	}
+	return nil
+}
+
+// gather reads what waits in scope; root is the project an empty scope means, "" for every project.
+func (g *gatherer) gather(scope, root string) (*gathered, error) {
+	list, err := universe(g.env.RepoRoot, g.tracker)
+	if err != nil {
+		return nil, err
+	}
+	picked, err := pick(scope, root, list)
+	if err != nil {
+		return nil, err
+	}
+	if err := g.loadTemplates(); err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(picked))
+	byID := make(map[string]ticket, len(picked))
+	var roots []string
+	for _, t := range picked {
+		ids = append(ids, t.item.ID)
+		byID[t.item.ID] = t
+		if !slices.Contains(roots, t.item.Root) {
+			roots = append(roots, t.item.Root)
+		}
+		if err := g.loadUnit(t); err != nil {
+			return nil, err
+		}
+	}
+	if err := g.prefetch(originMain, ids); err != nil {
+		return nil, err
+	}
+	standings := make(map[string]*standing, len(picked))
+	var placed []Placed
+	var working []string
+	for _, t := range picked {
+		id, layer, lands, built := t.item.ID, 1, false, false
+		if u := g.units[t.unit]; u != nil {
+			layer, lands = cmp.Or(u.at[id], 1), u.lands
+			built = t.item.State == store.StateActive && u.layerOf(id) != ""
+		}
+		s, err := g.standingOf(g.tracker, t.item, lands, built)
+		if err != nil {
+			return nil, err
+		}
+		if s == nil {
+			continue
+		}
+		standings[id] = s
+		switch {
+		case s.verdict.State == "waits":
+			if err := g.checkPlace(id, s); err != nil {
+				return nil, err
+			}
+			placed = append(placed, Placed{ID: id, Unit: t.unit, Layer: layer})
+		case s.verdict.State == "working" && s.fact.Stage == "draft":
+			g.out.drafts++
+		case s.verdict.State == "working":
+			working = append(working, id)
+		}
+	}
+	slices.Sort(working)
+	g.out.waits, g.out.working = len(placed), len(working)
+	bands, _ := DepGraphBands(unitsOf(picked)) // a cycle's units come last
+	for _, id := range append(WaitingOrder(placed, bands), working...) {
+		if err := g.add(byID[id], standings[id]); err != nil {
+			return nil, err
+		}
+	}
+	if g.out.themes, err = themesOf(g.env.RepoRoot, g.tracker.Registry, roots); err != nil {
+		return nil, err
+	}
+	return &g.out, nil
+}
+
+// unitsOf are the units of the picked tickets and, of what they wait on, the units in the same scope.
+func unitsOf(picked []ticket) []DepUnit {
+	at := make(map[string]int)
+	var units []DepUnit
+	for _, t := range picked {
+		if _, ok := at[t.unit]; !ok {
+			at[t.unit] = len(units)
+			units = append(units, DepUnit{ID: t.unit})
+		}
+	}
+	for _, t := range picked {
+		for _, d := range t.deps {
+			if _, ok := at[d]; ok {
+				units[at[t.unit]].WaitsOn = append(units[at[t.unit]].WaitsOn, d)
+			}
+		}
+	}
+	return units
+}
+
+// tributaryLines are the tributary lines a unit belongs to: the raft's own, the ticket's and each member's, as the themes overview
+// counts them.
+func (g *gatherer) tributaryLines(t ticket) ([]string, error) {
+	u := g.units[t.unit]
+	if u == nil {
+		return []string{"", t.front["tributary"]}, nil
+	}
+	lines := []string{u.front["tributary"], t.front["tributary"]}
+	for _, member := range memberRe.FindAllString(u.front["issues"], -1) {
+		if !store.IsIssueID(member) {
+			continue
+		}
+		m, err := g.tracker.Find(member)
+		if err != nil {
+			return nil, err
+		}
+		if m == nil {
+			continue
+		}
+		front, err := readFront(g.env.RepoRoot, m.Doc)
+		if err != nil {
+			return nil, err
+		}
+		lines = append(lines, front["tributary"])
+	}
+	return lines, nil
+}
+
+// add puts a ticket in the queue, the brief and the facts the app shows.
+func (g *gatherer) add(t ticket, s *standing) error {
+	id := t.item.ID
+	doc, ok, err := g.read(s, t.item.Doc)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return stateutil.CLIFailf("%s: its document %s is not at %s: run ./zn sync, or walk from %s", id, t.item.Doc, s.place, s.place)
+	}
+	guesses, err := g.guessesAt(s, t.item.Dir)
+	if err != nil {
+		return err
+	}
+	hash, parts := cmp.Or(s.copy.Hash, "-"), "-"
+	if cell, err := query.EncodePartHashes(s.copy.PartHashes); err == nil {
+		parts = cell // a contract that cannot be built has none
+	}
+	g.out.rows = append(g.out.rows, QueueRow{
+		ID: id, Place: s.place, Hash: hash, State: s.verdict.State, Parts: parts, Why: s.verdict.Why,
+	})
+	entry := BriefEntry{
+		ID: id, Title: titleOf(doc), Unit: t.unit, State: s.verdict.State, Why: s.verdict.Why, Stage: s.fact.Stage, Doc: t.item.Doc,
+		Place: s.place, Rev: g.revision(s), Hash: hash,
+		Problem:  strings.TrimSpace(query.ContractSection(doc, "Problem")),
+		Solution: strings.TrimSpace(query.ContractSection(doc, "Solution")),
+	}
+	fact := livefacts.ApprovalEntry{
+		Project: projectName(g.tracker.Registry, t.item.Root), Hash: hash, ID: id, Title: entry.Title, Unit: t.unit, UnitTitle: entry.Title,
+		State: s.verdict.State, Why: s.verdict.Why, Place: s.place, Sections: livefacts.Sections(doc, g.templates),
+	}
+	for _, w := range guesses {
+		entry.Guesses = append(entry.Guesses, fmt.Sprintf("%s (%s, %s): %s Chose: %s Why: %s", w.ID, w.Step, w.When, w.Open, w.Chose, w.Why))
+		fact.Guesses = append(fact.Guesses, livefacts.GuessFact{ID: w.ID, Step: w.Step, When: w.When, Open: w.Open, Chose: w.Chose, Why: w.Why})
+	}
+	for _, line := range strings.Split(doc, "\n") {
+		if len(entry.Places) < markCount && strings.Contains(line, "Guess (prep)") {
+			entry.Places = append(entry.Places, livefacts.ClipAt(line, markClip))
+		}
+	}
+	for _, e := range s.rework {
+		entry.Rework = append(entry.Rework, stateutil.FormatReworkSummary(e))
+	}
+	raftTributary := ""
+	if u := g.units[t.unit]; u != nil {
+		raftTributary = u.front["tributary"]
+		raftDoc, _, err := g.read(s, u.raft.Doc)
+		if err != nil {
+			return err
+		}
+		fact.UnitTitle = titleOf(raftDoc)
+		if s.fact.Stage == "built" {
+			entry.Layer = u.layerOf(id)
+			entry.PR = g.prOf(entry.Layer)
+			fact.Branch, fact.PR = entry.Layer, entry.PR
+		}
+	}
+	fact.Tributary = livefacts.ThemeOf(raftTributary, t.front["tributary"])
+	if fact.Lines, err = g.tributaryLines(t); err != nil {
+		return err
+	}
+	dir := filepath.Join(g.env.RepoRoot, filepath.FromSlash(t.item.Dir))
+	if fact.Reviews, err = reviewsOf(dir); err != nil {
+		return err
+	}
+	if tokens, minutes, ok := g.spend(dir); ok {
+		if n := int64(tokens); n > 0 {
+			fact.Tokens = &n
+		}
+		if minutes > 0 {
+			fact.Minutes = &minutes
+		}
+	}
+	g.out.entries = append(g.out.entries, entry)
+	g.out.facts = append(g.out.facts, fact)
+	return nil
+}

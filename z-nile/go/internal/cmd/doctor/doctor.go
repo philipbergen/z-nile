@@ -950,7 +950,9 @@ func Checking(ctx context.Context, root string, env []string) bool {
 	return !(err == nil && res.ExitCode == 0 && strings.TrimSpace(outBuf.String()) == "free")
 }
 
-func physicalCache(root string) string {
+// PhysicalCache is the real path of the .cache folder a CLI started inside a check run must lie in: the outermost one root is
+// in (a fixture is a checkout under the real one's .cache, beside the fakes), else root's own.
+func PhysicalCache(root string) string {
 	phys, err := cli.PhysicalDir(root)
 	if err != nil {
 		phys = root
@@ -960,6 +962,14 @@ func physicalCache(root string) string {
 		return cwd[:idx+len("/.cache/")]
 	}
 	return cwd + ".cache/"
+}
+
+// OutsideCache says why the CLI shown as name may not start inside a check run, or "" when its file lies in root's .cache.
+func OutsideCache(root, name, bin string) string {
+	if strings.HasPrefix(bin, PhysicalCache(root)) {
+		return ""
+	}
+	return fmt.Sprintf("refusing to start %s: inside a check run only a CLI under this checkout's .cache may start (found %s)", name, bin)
 }
 
 func collectModels(ctx context.Context, root string, env []string, guard func(string) string) Report {
@@ -1030,11 +1040,7 @@ func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts q
 			if !Checking(ctx, dir, opts.Env) {
 				return ""
 			}
-			cacheDir := physicalCache(dir)
-			if !strings.HasPrefix(bin, cacheDir) {
-				return fmt.Sprintf("refusing to start %s: inside a check run only a CLI under this checkout's .cache may start (found %s)", bin, bin)
-			}
-			return ""
+			return OutsideCache(dir, bin, bin)
 		}
 		report = collectModels(ctx, dir, opts.Env, guardFn)
 	} else {

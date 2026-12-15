@@ -1,0 +1,44 @@
+$ zn watch-trace --dry-run --watch z-nile/tests/tooling/list.watch.txt
+exit 0
+--- stdout
+ran 1 spec files
+watch-trace: 1 watch files processed, 0 would change (1 specs traced)
+--- stderr
+--- file z-nile/tests/tooling/list.watch.txt
+z-nile/engine/cmd/list.luau
+z-nile/engine/cmd/version.luau
+z-nile/engine/main.luau
+z-nile/tests/tooling/list.spec.luau
+$ zn watch-trace --watch z-nile/tests/tooling/list.watch.txt
+exit 0
+--- stdout
+ran 1 spec files
+watch-trace: 1 watch files processed, 0 updated (1 specs traced)
+--- stderr
+--- file z-nile/tests/tooling/list.watch.txt
+z-nile/engine/cmd/list.luau
+z-nile/engine/cmd/version.luau
+z-nile/engine/main.luau
+z-nile/tests/tooling/list.spec.luau
+$ zn watch-trace
+exit 1
+--- stdout
+ran 2 spec files
+--- stderr
+watch-trace: tests/run failed with exit code 1; no watch files modified
+$ zn watch-trace --watch z-nile/tests/a.watch.txt
+exit 0
+--- stdout
+ran 1 spec files
+watch-trace: 1 watch files processed, 1 updated (1 specs traced)
+--- stderr
+--- file z-nile/tests/a.watch.txt
+z-nile/engine/cmd/list.luau
+z-nile/engine/main.luau
+z-nile/lib/x.sh
+z-nile/tests/a.spec.luau
+$ zn watch-trace --bogus
+exit 2
+--- stdout
+--- stderr
+watch-trace: unknown argument: --bogus

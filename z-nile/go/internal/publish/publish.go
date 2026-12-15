@@ -72,6 +72,15 @@ func randomHex16() (string, error) {
 	return hex.EncodeToString(b[:]), nil
 }
 
+// BrokerPush asks the dispatcher that serves dir to put sha on main, and waits for its answer: whether it did, and its words. token
+// names the run; base is the main the commit was built on, "" when the caller does not say. A timeout of 0 is DefaultBrokerTimeout.
+func BrokerPush(ctx context.Context, dir, token, sha, base string, timeout time.Duration) (bool, string, error) {
+	if timeout <= 0 {
+		timeout = DefaultBrokerTimeout
+	}
+	return brokerPush(ctx, dir, token, sha, base, timeout)
+}
+
 func brokerPush(ctx context.Context, dir, token, sha, base string, timeout time.Duration) (bool, string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return false, "", fmt.Errorf("create broker dir %s: %w", dir, err)

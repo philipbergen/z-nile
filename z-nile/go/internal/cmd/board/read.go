@@ -1,0 +1,325 @@
+package board
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/livefacts"
+	"znile/internal/cmd/query"
+	"znile/internal/cmd/spendutil"
+	"znile/internal/cmd/who"
+	"znile/internal/projects"
+	"znile/internal/store"
+)
+
+// rawItem is one item folder as it was read.
+type rawItem struct {
+	id      string
+	state   string // backlog, active or done, from the directory
+	project string
+	front   map[string]string
+	body    string
+	dir     string          // relative to the checkout
+	asks    bool            // it holds questions.md
+	spend   []spendutil.Row // of its spend.md alone
+	noSpend bool            // its spend.md does not parse
+}
+
+// retiredRaft is a raft folded into another, its keeper.
+type retiredRaft struct {
+	id     string
+	dir    string
+	keeper string
+}
+
+// reader reads the tracker of one checkout.
+type reader struct {
+	ctx      context.Context
+	dir      string
+	env      []string
+	problems []string
+	projects []Project
+	rafts    []rawItem
+	issues   []rawItem
+	retired  []retiredRaft
+	dropped  []livefacts.Dropped
+	defined  map[string][]query.Tributary // by project name
+	broken   map[string]bool              // projects whose tributaries.toml does not read
+}
+
+func (r *reader) abs(rel string) string {
+	return filepath.Join(r.dir, filepath.FromSlash(rel))
+}
+
+func (r *reader) problem(format string, args ...any) {
+	r.problems = append(r.problems, fmt.Sprintf(format, args...))
+}
+
+// names returns what a folder of the checkout holds, nothing when there is no such folder.
+func (r *reader) names(rel string) ([]string, error) {
+	entries, err := os.ReadDir(r.abs(rel))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.Name())
+	}
+	return out, nil
+}
+
+// bodyOf returns a document after its frontmatter, without leading blank lines; one without frontmatter is all body.
+func bodyOf(text string) string {
+	if !strings.HasPrefix(text, "---\n") {
+		return text
+	}
+	end := strings.Index(text[3:], "\n---")
+	if end < 0 {
+		return text
+	}
+	rest := text[3+end+1:]
+	nl := strings.IndexByte(rest, '\n')
+	if nl < 0 {
+		return ""
+	}
+	return strings.TrimLeft(rest[nl:], "\n")
+}
+
+// item reads the item folder dir, false when it holds no document of its own.
+func (r *reader) item(dir, id string) (rawItem, bool, error) {
+	doc := dir + "/" + id + ".md"
+	if !guardutil.IsFile(r.abs(doc)) {
+		return rawItem{}, false, nil
+	}
+	raw, err := os.ReadFile(r.abs(doc))
+	if err != nil {
+		return rawItem{}, false, err
+	}
+	return rawItem{
+		id:    id,
+		front: cli.LenientFront(string(raw)),
+		body:  bodyOf(string(raw)),
+		dir:   dir,
+		asks:  guardutil.IsFile(r.abs(dir + "/questions.md")),
+	}, true, nil
+}
+
+// scan reads every item folder of one kind (issues or rafts) of a project.
+func (r *reader) scan(p Project, kind string, isID func(string) bool) ([]rawItem, error) {
+	out := []rawItem{}
+	for _, state := range []string{"backlog", "active", "done"} {
+		folder := p.Root + "/" + kind
+		if state != "backlog" {
+			folder += "/" + state
+		}
+		names, err := r.names(folder)
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range names {
+			if !isID(name) {
+				continue
+			}
+			item, ok, err := r.item(folder+"/"+name, name)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				item.state, item.project = state, p.Name
+				out = append(out, item)
+			}
+		}
+	}
+	return out, nil
+}
+
+func (r *reader) drop(item rawItem, kind, state, project string) {
+	r.dropped = append(r.dropped, livefacts.Dropped{
+		ID:        item.id,
+		Kind:      kind,
+		State:     state,
+		Title:     item.front["title"],
+		Project:   project,
+		Tributary: item.front["tributary"],
+	})
+}
+
+// readRetired reads the rafts of a project that were folded into another.
+func (r *reader) readRetired(p Project) error {
+	folder := p.Root + "/rafts/retired"
+	names, err := r.names(folder)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if !store.IsRaftID(name) {
+			continue
+		}
+		item, ok, err := r.item(folder+"/"+name, name)
+		if err != nil {
+			return err
+		}
+		if ok {
+			r.retired = append(r.retired, retiredRaft{id: name, dir: item.dir, keeper: item.front["retired"]})
+			r.drop(item, "raft", "retired", p.Name)
+		}
+	}
+	return nil
+}
+
+// readTributaries reads a project's tributary definitions; what is wrong with the file is a problem of the board.
+func (r *reader) readTributaries(p Project) error {
+	path := p.Root + "/" + query.TributariesFile
+	raw, err := os.ReadFile(r.abs(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	list, err := query.ParseTributaries(string(raw))
+	if err != nil {
+		r.problem("%s: %s", path, err)
+		r.broken[p.Name] = true
+		return nil
+	}
+	for _, msg := range query.CheckTributaries(list) {
+		r.problem("%s: %s", path, msg)
+	}
+	r.defined[p.Name] = list
+	return nil
+}
+
+// readSpend reads an issue's spend.md alone: the rows of spend.d count once they are folded into it.
+func (r *reader) readSpend(i *rawItem) error {
+	path := i.dir + "/spend.md"
+	if !guardutil.IsFile(r.abs(path)) {
+		return nil
+	}
+	raw, err := os.ReadFile(r.abs(path))
+	if err != nil {
+		return err
+	}
+	ledger, err := spendutil.ParseLedger(string(raw))
+	if err != nil {
+		r.problem("%s does not parse: %s", path, err)
+		i.noSpend = true
+		return nil
+	}
+	i.spend = ledger.Rows
+	return nil
+}
+
+// read reads every project of the checkout's registry. A closed issue and a retired raft are kept out of the items and listed in
+// dropped.
+func (r *reader) read() error {
+	reg, err := projects.Load(r.dir)
+	if err != nil {
+		return err
+	}
+	for _, p := range reg.Projects {
+		project := Project{Name: p.Name, Root: p.Root}
+		r.projects = append(r.projects, project)
+		rafts, err := r.scan(project, "rafts", store.IsRaftID)
+		if err != nil {
+			return err
+		}
+		r.rafts = append(r.rafts, rafts...)
+		issues, err := r.scan(project, "issues", store.IsIssueID)
+		if err != nil {
+			return err
+		}
+		for _, i := range issues {
+			if cli.IsClosed(i.front) {
+				r.drop(i, "issue", "closed", project.Name)
+				continue
+			}
+			if err := r.readSpend(&i); err != nil {
+				return err
+			}
+			r.issues = append(r.issues, i)
+		}
+		if err := r.readRetired(project); err != nil {
+			return err
+		}
+		if err := r.readTributaries(project); err != nil {
+			return err
+		}
+	}
+	byID := func(a, b rawItem) int { return strings.Compare(a.id, b.id) }
+	slices.SortStableFunc(r.rafts, byID)
+	slices.SortStableFunc(r.issues, byID)
+	slices.SortStableFunc(r.dropped, func(a, b livefacts.Dropped) int { return strings.Compare(a.ID, b.ID) })
+	return nil
+}
+
+// tributaryOf returns the tributary an item's own line places it in; a line that names no defined one is a problem, and places it in
+// `unsorted`.
+func (r *reader) tributaryOf(i rawItem) string {
+	declared := i.front["tributary"]
+	if msg := query.CheckTributaryUnit(r.defined[i.project], i.id, declared); msg != "" {
+		if !r.broken[i.project] { // a file that does not read is named once, not once per unit
+			r.problem("%s/%s.md: %s", i.dir, i.id, msg)
+		}
+		return query.TributaryUnsorted
+	}
+	return query.TributaryNameOf(declared, i.state == "done")
+}
+
+// reviewFiles returns the paths of what an item folder holds.
+func (r *reader) reviewFiles(dir string) ([]string, error) {
+	names, err := r.names(dir)
+	for i := range names {
+		names[i] = dir + "/" + names[i]
+	}
+	return names, err
+}
+
+var (
+	isoDayRe   = regexp.MustCompile(`[0-9]{4}-[0-9]{2}-[0-9]{2}`)
+	grepMetaRe = regexp.MustCompile(`[.\[\]*^$\\]`)
+)
+
+// claimedOn returns the day (from git) the item's `preparing-...` stamp was written: that of the newest commit that added the line
+// `status: <stamp>` itself, following the document when it moved; "" when git cannot say.
+func (r *reader) claimedOn(i rawItem) string {
+	stamp := i.front["status"]
+	if stamp == "" {
+		return ""
+	}
+	out := gitText(r.ctx, r.abs(i.dir), r.env, "log", "--follow", "-1", "--format=%cs",
+		"-G^status: "+grepMetaRe.ReplaceAllString(stamp, `\$0`)+"$", "--", i.id+".md")
+	return isoDayRe.FindString(out)
+}
+
+// provItems returns the items whose provenance is read. An issue whose ledger does not parse is left out: `who` refuses it too.
+func (r *reader) provItems() []provItem {
+	items := []provItem{}
+	for _, i := range r.issues {
+		if i.noSpend {
+			continue
+		}
+		rows, err := who.SpendOf(r.dir, i.dir)
+		if err != nil {
+			r.problem("%s", err)
+			continue
+		}
+		items = append(items, provItem{id: i.id, dir: i.dir, spend: rows})
+	}
+	for _, raft := range r.rafts {
+		items = append(items, provItem{id: raft.id, raft: true, dir: raft.dir})
+	}
+	return items
+}

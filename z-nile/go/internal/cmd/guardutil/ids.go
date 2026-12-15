@@ -4,19 +4,21 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"znile/internal/trackerstate"
 )
 
 // Counter and compaction-map file path constants matching z-nile/engine/ids.luau.
 const (
-	CounterFile    = ".trackers/next"
+	CounterFile    = trackerstate.Counter
 	OldCounterFile = "z-nile/next"
 	MapFile        = ".trackers/compaction.txt"
-	Tombstone      = "moved to .trackers/next (c0489): this file never parses, so a tracker engine from before the move refuses to number\n"
+	Tombstone      = trackerstate.Tombstone
 )
 
 // LegacyCounters and MapFiles list the historical counter and compaction-map paths across eras.
 var (
-	LegacyCounters = []string{"z-nile/next", "tracker/next"}
+	LegacyCounters = trackerstate.LegacyCounters()
 	MapFiles       = []string{".trackers/compaction.txt", "z-nile/compaction.txt", "tracker/compaction.txt"}
 )
 

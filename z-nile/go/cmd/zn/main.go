@@ -142,7 +142,7 @@ func run(args []string, d deps) int {
 		return 0
 	}
 	var tracker *host.Tracker
-	if (ok || (len(args) > 0 && (args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args) || isWaveB2Cmd(args) || isWaveCCmd(args[0])))) && wantsFrontDoor(args) {
+	if (ok || (len(args) > 0 && (args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args) || isWaveB2Cmd(args) || isWaveCCmd(args[0]) || isPortedCmd(args[0])))) && wantsFrontDoor(args) {
 		var err error
 		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
@@ -156,8 +156,7 @@ func run(args []string, d deps) int {
 			case what == "status": // P8(b): it edits the ticket in zn's worktree, which no tracker merge carries yet
 				what = "status <id> prepared (it edits tracked files in zn's worktree, and the tracker merge that would carry them is not built yet)"
 			}
-			fmt.Fprintf(d.stderr, "zn: %s: not yet available in a host repository. Here zn runs new issue, list, audit, status, guesses and find (and help, version and init): use one of those, or run %s in a z-nile repository of its own\n", what, what)
-			return exitRefused
+			return refuseInHost(what, d)
 		}
 	}
 	if tracker == nil && len(args) > 0 && args[0] == "reap" {
@@ -235,6 +234,11 @@ func run(args []string, d deps) int {
 			return code
 		}
 	}
+	if tracker == nil && len(args) > 0 {
+		if code, handled := dispatchPorted(args, d); handled {
+			return code
+		}
+	}
 	if !ok {
 		fmt.Fprintln(d.stderr, "zn: this binary has no embedded Lune and engine (it was built with a plain go build). Build it with z-nile/lib/znbuild.sh.")
 		return exitUnavailable
@@ -271,7 +275,7 @@ func run(args []string, d deps) int {
 		}
 		return runInTracker(d, tracker, dir, lune, argv)
 	}
-	return runLocalEngine(args, d, dir, p.AppRoot(dir), lune, argv)
+	return runLocalEngine(args, d, dir, lune, argv)
 }
 
 func lowerEngineCPU(d deps) {
@@ -287,12 +291,7 @@ func lowerEngineCPU(d deps) {
 	d.lowerCPU(lim)
 }
 
-func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []string) int {
-	if len(args) > 0 && args[0] == "approve" && approveNeedsTerminal(args[1:]) {
-		if code := checkApproveEnv(args[1:], d); code != 0 {
-			return code
-		}
-	}
+func runLocalEngine(args []string, d deps, dir, lune string, argv []string) int {
 	if len(args) > 0 && args[0] == "rework" && reworkNeedsTerminal(args[1:]) {
 		if code := checkReworkEnv(args[1:], d); code != 0 {
 			return code
@@ -300,20 +299,6 @@ func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []str
 	}
 	lowerEngineCPU(d)
 	env := appendRokitBin(withLuneFirst(d.env, filepath.Join(dir, "bin")), d.env)
-	if len(args) > 0 && args[0] == "work" {
-		if appArgs, wantUI, liveOff := workUIAppArgs(args[1:], d); wantUI {
-			if liveOff {
-				fmt.Fprintln(d.stderr, "zn work --ui: live UI disabled (ZN_LIVE=off)")
-			} else {
-				fn := d.runApp
-				if fn == nil {
-					fn = livecmd.RunApp
-				}
-				_ = fn(appArgs, liveOpts(d, appRoot))
-			}
-			env = withEnv(env, map[string]string{"ZN_WORK_UI_OPENED": "1"})
-		}
-	}
 	var top string
 	needsRepo := len(args) > 0 && args[0] != "--help" && args[0] != "-h" && args[0] != "help"
 	if needsRepo && d.cwd != nil {
@@ -352,37 +337,6 @@ func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []str
 	if err := d.exec(lune, argv, env); err != nil {
 		fmt.Fprintf(d.stderr, "zn: cannot run %s from the cache folder %s: %v (a noexec mount does this: set ZN_CACHE to a folder that allows running programs)\n", lune, dir, err)
 		return exitRefused
-	}
-	return 0
-}
-
-func approveNeedsTerminal(args []string) bool {
-	for _, a := range args {
-		switch a {
-		case "--check", "--queue", "--ruling", "--help":
-			return false
-		}
-	}
-	return true
-}
-
-func checkApproveEnv(args []string, d deps) int {
-	lead := ""
-	if len(args) > 0 && !strings.HasPrefix(args[0], "--") {
-		lead = args[0] + ": "
-	}
-	hint := strings.TrimSpace("./zn approve " + strings.Join(args, " "))
-	if envLookup(d.env, "ZN_DISPATCH") != "" {
-		fmt.Fprintf(d.stderr, "%sapprove is refused while ZN_DISPATCH is set. Run %s yourself, in a terminal.\n", lead, hint)
-		return 1
-	}
-	if sess := envLookup(d.env, "ZN_APPROVE_SESSION"); sess != "" {
-		fmt.Fprintf(d.stderr, "%sapprove is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply %s in a terminal.\n", lead, sess)
-		return 1
-	}
-	if d.stdinIsTTY != nil && !d.stdinIsTTY() {
-		fmt.Fprintf(d.stderr, "%sapprove is refused without a terminal on stdin. Run %s yourself, in a terminal.\n", lead, hint)
-		return 1
 	}
 	return 0
 }

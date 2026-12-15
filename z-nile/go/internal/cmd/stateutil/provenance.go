@@ -34,19 +34,10 @@ var (
 )
 
 // AgentMarkers lists the worker CLI environment variables from z-nile/engine/agentenv.luau in canonical order.
-var AgentMarkers = []string{
-	"CLAUDECODE",
-	"AI_AGENT",
-	"CLAUDE_CODE_SESSION_ID",
-	"CURSOR_AGENT",
-	"GROK_SESSION_ID",
-	"KIMI_SESSION_ID",
-	"KIMI_CODE_SESSION_ID",
-	"ANTIGRAVITY_AGENT",
-}
+var AgentMarkers = guardutil.AgentMarkers
 
 // AgentOwnVars lists z-nile's own session markers from z-nile/engine/agentenv.luau.
-var AgentOwnVars = []string{"ZN_DISPATCH", "ZN_APPROVE_SESSION"}
+var AgentOwnVars = guardutil.AgentOwn
 
 // AllAgentMarkers returns AgentMarkers followed by AgentOwnVars (matching agentenv.all()).
 func AllAgentMarkers() []string {
@@ -338,6 +329,26 @@ func ProvenancePublishProblem(old string, hasOld bool, next, id string, allowed 
 	for i := before; i < len(n); i++ {
 		if !slices.Contains(allowed, n[i].Event) {
 			return fmt.Sprintf("a %s row is not published here (published: %s)", n[i].Event, strings.Join(allowed, ", "))
+		}
+	}
+	return ""
+}
+
+// RaftedProblem says why one issue's record may not ride a rafting pull request: it may only gain rafted rows, each by a live actor and naming
+// the raft the pull request puts the issue in. "" means it may.
+func RaftedProblem(old string, hasOld bool, next, id, raft string) string {
+	if reason := ProvenancePublishProblem(old, hasOld, next, id, []string{"rafted"}); reason != "" {
+		return reason
+	}
+	rows, _ := ParseProvenance(next) // both parsed above
+	before, _ := ParseProvenance(old)
+	for _, row := range rows[len(before):] {
+		if !IsLiveActor(row.Actor) {
+			return "a rafted row's actor is not a live form: " + row.Actor
+		}
+		via, hasVia := strings.CutPrefix(row.Detail, RaftDetail(raft, "")+"; via=")
+		if row.Detail != RaftDetail(raft, "") && !(hasVia && provViaRe.MatchString(via)) {
+			return fmt.Sprintf("a rafted row's detail is not raft=%s[; via=dispatch:<step>]: %s", raft, row.Detail)
 		}
 	}
 	return ""

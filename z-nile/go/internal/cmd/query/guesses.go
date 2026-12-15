@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -279,6 +280,16 @@ func sortContractNames(names []string) {
 	})
 }
 
+// ContractHeads lists the five document sections the approval contract hashes, in order.
+func ContractHeads() []string {
+	return append([]string(nil), contractHeads...)
+}
+
+// ContractSection returns the body of the `## heading` section of doc (normalized), by the contract's own rule: up to the next line that starts with `## `.
+func ContractSection(doc, heading string) string {
+	return contractBodyOf(contractLinesOf(NormalizeContractText(doc)), heading)
+}
+
 // BuildContract constructs the canonical approval contract parts map matching contract.luau:build.
 func BuildContract(doc, checkSh string, specs map[string]string, guessesText string) (map[string]string, error) {
 	parts := map[string]string{
@@ -406,109 +417,112 @@ func ChangedParts(row ApprovalRow, parts map[string]string) []string {
 	if row.Hash == HashContract(parts) {
 		return []string{}
 	}
-	now := PartHashes(parts)
-	seen := make(map[string]bool, len(now)+len(row.Parts))
-	for name := range now {
-		seen[name] = true
-	}
-	for name := range row.Parts {
-		seen[name] = true
-	}
-	diff := make([]string, 0)
-	for name := range seen {
-		if now[name] != row.Parts[name] {
-			diff = append(diff, name)
-		}
-	}
-	sortContractNames(diff)
+	diff := DifferentParts(row.Parts, PartHashes(parts))
 	if len(diff) == 0 {
 		diff = append(diff, "contract")
 	}
 	return diff
 }
 
-func walkSpecs(baseDir, prefix string, out map[string]string) error {
-	if !isDir(baseDir) {
+// walkSpecs reads every *.spec.luau under dir/rel into out, keyed by its path under rel, and returns their paths under dir, sorted.
+func walkSpecs(dir, rel string, out map[string]string) ([]string, error) {
+	base := filepath.Join(dir, filepath.FromSlash(rel))
+	if !isDir(base) {
+		return nil, nil
+	}
+	var paths []string
+	var walk func(prefix string) error
+	walk = func(prefix string) error {
+		entries, err := os.ReadDir(filepath.Join(base, filepath.FromSlash(prefix)))
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			name := path.Join(prefix, e.Name())
+			full := filepath.Join(base, filepath.FromSlash(name))
+			switch {
+			case isDir(full):
+				if err := walk(name); err != nil {
+					return err
+				}
+			case isFile(full) && strings.HasSuffix(e.Name(), specSuffix):
+				raw, err := os.ReadFile(full)
+				if err != nil {
+					return err
+				}
+				out[name] = string(raw)
+				paths = append(paths, rel+"/"+name)
+			}
+		}
 		return nil
 	}
-	entries, err := os.ReadDir(baseDir)
+	err := walk("")
+	return paths, err
+}
+
+func readIfFile(path string) (text string, ok bool, err error) {
+	if !isFile(path) {
+		return "", false, nil
+	}
+	raw, err := os.ReadFile(path)
+	return string(raw), err == nil, err
+}
+
+// CollectContract reads item's contract from the checkout at dir: its parts, and the repo-relative paths of the files that make
+// them, which are returned also when the parts cannot be built.
+func CollectContract(dir string, reg projects.Registry, item store.Item) (parts map[string]string, paths []string, err error) {
+	at := func(rel string) string { return filepath.Join(dir, filepath.FromSlash(rel)) }
+	paths = []string{item.Doc}
+	doc, _, err := readIfFile(at(item.Doc))
 	if err != nil {
-		return err
+		return nil, paths, err
 	}
-	sort.Slice(entries, func(i, j int) bool {
-		return entries[i].Name() < entries[j].Name()
-	})
-	for _, e := range entries {
-		name := e.Name()
-		if name == "." || name == ".." {
-			continue
-		}
-		rel := name
-		if prefix != "" {
-			rel = prefix + "/" + name
-		}
-		full := filepath.Join(baseDir, name)
-		if isDir(full) {
-			if err := walkSpecs(full, rel, out); err != nil {
-				return err
-			}
-		} else if isFile(full) && strings.HasSuffix(name, ".spec.luau") {
-			raw, err := os.ReadFile(full)
-			if err != nil {
-				return err
-			}
-			out[rel] = string(raw)
+	checkRel := item.Dir + "/check.sh"
+	checkSh, ok, err := readIfFile(at(checkRel))
+	if err != nil {
+		return nil, paths, err
+	}
+	if ok {
+		paths = append(paths, checkRel)
+	}
+	specs := make(map[string]string)
+	found, err := walkSpecs(dir, item.Dir+"/acceptance", specs)
+	if err == nil && len(specs) == 0 {
+		found, err = walkSpecs(dir, reg.PromotedDir(item.Root, item.ID), specs)
+	}
+	paths = append(paths, found...)
+	if err != nil {
+		return nil, paths, err
+	}
+	guessRel := item.Dir + "/" + GuessesFile
+	guessText, ok, err := readIfFile(at(guessRel))
+	if err != nil {
+		return nil, paths, err
+	}
+	if ok {
+		paths = append(paths, guessRel)
+		if _, err := ParseGuesses(guessText); err != nil {
+			return nil, paths, fmt.Errorf("%s: %w", guessRel, err)
 		}
 	}
-	return nil
+	parts, err = BuildContract(doc, checkSh, specs, guessText)
+	return parts, paths, err
 }
 
 // CheckApproval evaluates item's approval.md against its on-disk contract parts.
 func CheckApproval(dir string, reg projects.Registry, item store.Item) (*ApprovalVerdict, error) {
-	itemAbs := filepath.Join(dir, filepath.FromSlash(item.Dir))
-	doc := ""
-	if raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(item.Doc))); err == nil {
-		doc = string(raw)
-	}
-	checkSh := ""
-	if raw, err := os.ReadFile(filepath.Join(itemAbs, "check.sh")); err == nil {
-		checkSh = string(raw)
-	}
-	specs := make(map[string]string)
-	if err := walkSpecs(filepath.Join(itemAbs, "acceptance"), "", specs); err != nil {
-		return nil, err
-	}
-	if len(specs) == 0 {
-		promoted := filepath.Join(dir, filepath.FromSlash(reg.PromotedDir(item.Root, item.ID)))
-		if err := walkSpecs(promoted, "", specs); err != nil {
-			return nil, err
-		}
-	}
-	guessText := ""
-	guessPath := filepath.Join(itemAbs, GuessesFile)
-	if isFile(guessPath) {
-		raw, err := os.ReadFile(guessPath)
-		if err != nil {
-			return nil, err
-		}
-		guessText = string(raw)
-		if _, perr := ParseGuesses(guessText); perr != nil {
-			return nil, fmt.Errorf("%s/%s: %s", item.Dir, GuessesFile, perr.Error())
-		}
-	}
-	parts, err := BuildContract(doc, checkSh, specs, guessText)
+	parts, _, err := CollectContract(dir, reg, item)
 	if err != nil {
 		return nil, err
 	}
-	approvalPath := filepath.Join(itemAbs, ApprovalFile)
-	if !isFile(approvalPath) {
+	rawApproval, ok, err := readIfFile(filepath.Join(dir, filepath.FromSlash(item.Dir), ApprovalFile))
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
 		return &ApprovalVerdict{State: "none", Changed: []string{}}, nil
 	}
-	rawApproval, err := os.ReadFile(approvalPath)
-	if err != nil {
-		return nil, err
-	}
-	rows, perr := ParseApproval(string(rawApproval))
+	rows, perr := ParseApproval(rawApproval)
 	if perr != nil {
 		return &ApprovalVerdict{State: "bad", Changed: []string{}, Err: perr.Error()}, nil
 	}

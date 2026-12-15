@@ -9,6 +9,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"znile/internal/dispatch"
 )
 
 // ModelsFile is the filename of the stacked model configuration file.
@@ -220,10 +222,6 @@ var (
 		"dispatch":   true,
 		"rounds":     true,
 	}
-	movedSkills = map[string]string{
-		"z-ticket": "z-idea",
-		"z-run":    "z-code",
-	}
 )
 
 // HasSubagents reports whether cli supports launching subagents on another model.
@@ -334,15 +332,6 @@ func LevelsOf(activity string) []string {
 	return riskLevels
 }
 
-func storedSkillKey(skill string) string {
-	for old, nw := range movedSkills {
-		if nw == skill {
-			return old
-		}
-	}
-	return skill
-}
-
 // ActivityFor returns the model activity corresponding to a pipeline skill and optional review mode.
 func ActivityFor(skill, mode string) string {
 	if skill == "zz-review" {
@@ -357,7 +346,7 @@ func ActivityFor(skill, mode string) string {
 			return ""
 		}
 	}
-	switch storedSkillKey(skill) {
+	switch dispatch.StepKey(skill) {
 	case "z-ticket", "idea":
 		return "idea"
 	case "idea-challenge":
@@ -2020,6 +2009,40 @@ func Waiting(layers []ModelsLayer, activity, level string) (string, error) {
 		whoStr = strings.Join(who, ", ")
 	}
 	return fmt.Sprintf("%s/%s (%s: %s)", activity, lvl, need, whoStr), nil
+}
+
+// CLIFor is the one CLI that runs activity: flag (--cli), else named (ZN_CLI), else, on a walk of the older shape, the role's own.
+// With none of them it is "" and the problem says so; who is the command that asks.
+func CLIFor(layers []ModelsLayer, activity, flag, named, who string) (cliName, problem string, err error) {
+	if flag != "" {
+		return flag, "", nil
+	}
+	if named != "" {
+		return named, "", nil
+	}
+	cfg, err := Config(layers)
+	if err != nil {
+		return "", "", err
+	}
+	if !cfg.Legacy {
+		return "", fmt.Sprintf("%s: which CLI runs %s? pass --cli <name> or set ZN_CLI", who, activity), nil
+	}
+	act, err := settingActivity(activity)
+	if err != nil {
+		return "", "", err
+	}
+	role := roleOfAct[act]
+	for _, layer := range layers {
+		if _, ok := layer.Roles[role]; !ok {
+			continue
+		}
+		r, err := ResolveRole(layers, role, "")
+		if err != nil {
+			return "", "", err
+		}
+		return r.Order[0], "", nil
+	}
+	return "", fmt.Sprintf("no %s on the walk names role %s (%s runs on it)", ModelsFile, role, activity), nil
 }
 
 // Refusal formats the refusal message when cliName cannot deliver activity at level.
