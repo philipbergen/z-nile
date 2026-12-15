@@ -715,6 +715,7 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 		local light = agy.light.model
 		local heavy = agy.heavy.model
 		local ultra = agy.ultra.model
+		local revUltra = if agy.review.ultra ~= nil then agy.review.ultra.model else ultra
 		local revLight = agy.review.light.model
 		local revHeavy = agy.review.heavy.model
 		local handoffSession = if ultra ~= heavy
@@ -727,8 +728,9 @@ return t.spec("f0421 slice 2: ./zn model", function(it)
 		fixture.git(f.main, { "pull", "-q", "origin", "main" })
 		local ok, failErr = pcall(function()
 			local ultraEnv = agyOn(ultra)
-			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, ultraEnv))).toBe(
-				`activity=final-review level=risky cli=agy alias=ultra model={ultra} effort=- context=- subagent=-`
+			local revUltraEnv = agyOn(revUltra)
+			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, revUltraEnv))).toBe(
+				`activity=final-review level=risky cli=agy alias=ultra model={revUltra} effort=- context=- subagent=-`
 			)
 			t.expect(out(zn({ "model", "ultra" }, ultraEnv)))
 				.toBe(`activity=- level=- cli=agy alias=ultra model={ultra} effort=- context=- subagent=-`)

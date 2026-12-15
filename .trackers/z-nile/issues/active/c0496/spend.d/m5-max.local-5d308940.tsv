@@ -1,0 +1,18 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-07 22:50	1 spec	0	0	test			4.294	18.910		4.294	tokens,ai
+2026-12-07 22:50	1 spec	0	0	test			5.555	4.370		5.555	tokens,ai
+2026-12-07 22:50	1 spec	0	0	test			5.753	4.800		5.753	tokens,ai
+2026-12-07 22:55	1 spec	0	0	test			9.072	8.160		9.072	tokens,ai
+2026-12-07 22:55	1 spec	0	0	test			8.677	7.310		8.677	tokens,ai
+2026-12-07 23:07	1 spec	0	0	test			33.484	31.230		33.484	tokens,ai
+2026-12-07 23:07	1 spec	0	0	test			1.455	1.060		1.455	tokens,ai
+2026-12-07 23:07	1 spec	0	0	test			1.445	1.030		1.445	tokens,ai
+2026-12-07 23:07	1 spec	0	0	test			1.436	1.090		1.436	tokens,ai
+2026-12-07 23:08	1 spec	0	0	test			10.287	9.300		10.287	tokens,ai
+2026-12-07 23:08	1 spec	0	0	test			1.651	1.080		1.651	tokens,ai
+2026-12-07 23:08	1 spec	0	0	test			1.646	1.130		1.646	tokens,ai
+2026-12-07 23:08	1 spec	0	0	test			2.871	2.370		2.871	tokens,ai
+2026-12-07 23:08	1 spec	0	0	test			1.437	1.110		1.437	tokens,ai
+2026-12-07 23:08	1 spec	0	0	test			20.639	18.870		20.639	tokens,ai
+2026-12-07 23:09	1 spec	0	0	test			11.967	10.690		11.967	tokens,ai
+2026-12-07 23:09	c0496: designed lineup change, BLOCKED (AC1 and three specs red)	33	14	build							tokens,wall,cpu,ai

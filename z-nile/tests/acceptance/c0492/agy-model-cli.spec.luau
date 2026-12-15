@@ -169,8 +169,9 @@ return t.spec("c0492 ./zn model behavioral checks", function(it)
 				.toBe(expectedLine("code", "risky", "agy", "heavy", agy.heavy))
 			t.expect(out(zn({ "model", "final-review", "--risk", "easy" }, agyOn(agy.review.light.model))))
 				.toBe(expectedLine("final-review", "easy", "agy", "light", agy.review.light))
-			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, agyOn(agy.ultra.model))))
-				.toBe(expectedLine("final-review", "risky", "agy", "ultra", agy.ultra))
+			local revUltra = agy.review.ultra or agy.ultra
+			t.expect(out(zn({ "model", "final-review", "--risk", "risky" }, agyOn(revUltra.model))))
+				.toBe(expectedLine("final-review", "risky", "agy", "ultra", revUltra))
 
 			-- non-agy CLIs match their loaded root config
 			t.expect(out(zn({ "model", "design", "--risk", "easy", "--cli", "claude" })))

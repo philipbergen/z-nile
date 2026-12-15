@@ -102,8 +102,15 @@ return t.spec("c0492 agy config and scope", function(it)
 				).toBe(true)
 				t.expect(agy[alias].effort).toBe(nil)
 			end
-			t.expect(keysOf(agy.review)).toEqual({ "heavy", "light" })
+			local validAliases: { [string]: boolean } = {}
+			for _, alias in models.ALIASES do
+				validAliases[alias] = true
+			end
 			for _, alias in { "light", "heavy" } do
+				t.expect(agy.review[alias] ~= nil).toBe(true)
+			end
+			for _, alias in keysOf(agy.review) do
+				t.expect(validAliases[alias]).toBe(true)
 				t.expect(
 					type(agy.review[alias]) == "table"
 						and type(agy.review[alias].model) == "string"

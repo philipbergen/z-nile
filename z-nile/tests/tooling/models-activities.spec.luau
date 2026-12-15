@@ -152,7 +152,7 @@ return t.spec("f0421 slice 2: aliases and models per activity (parse, config, re
 				local review = models.resolveActivity({ l }, "agy", "final-review", "normal")
 				t.expect(review ~= nil and review.model).toBe(agy.review.heavy.model)
 				local ultra = models.resolveActivity({ l }, "agy", "final-review", "risky")
-				t.expect(ultra ~= nil and ultra.model).toBe(agy.ultra.model)
+				t.expect(ultra ~= nil and ultra.model).toBe((agy.review.ultra or agy.ultra).model)
 				t.expect(models.sameModel((spec :: models.Spec).model, (review :: models.Spec).model))
 					.toBe(false)
 			else
