@@ -147,20 +147,35 @@ return t.spec("c0545 AC2 concurrent spec runs and preserved kzone guard", functi
 			t.expect(outer ~= nil and guard ~= nil and bounded ~= nil).toBe(true)
 			t.expect((outer :: number) < (guard :: number) and (guard :: number) < (bounded :: number))
 				.toBe(true)
-			-- R1: the outermost block runs the bounded gate directly after the guard, with nothing between them
-			local block = table.concat({
-				'  if [[ "$mode" != plan ]]; then',
-				'    . "$root/z-nile/lib/kzone.sh"',
-				"    kzone_guard || exit 1",
-				"  fi",
-				"  set +e",
-				'  perl "$root/z-nile/lib/bounded.pl" --time 3600 -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"',
-				"  code=$?",
-				"  set -e",
-				'  exit "$code"',
-			}, "\n")
+			-- R1: the outermost block runs the bounded gate directly after the guard, with nothing between them.
+			-- The bounded line is the pinned form, or the same form with --own-status before or after --time 3600.
+			local function outerBlock(boundedLine: string): string
+				return table.concat({
+					'  if [[ "$mode" != plan ]]; then',
+					'    . "$root/z-nile/lib/kzone.sh"',
+					"    kzone_guard || exit 1",
+					"  fi",
+					"  set +e",
+					"  " .. boundedLine,
+					"  code=$?",
+					"  set -e",
+					'  exit "$code"',
+				}, "\n")
+			end
+			local pinned =
+				'perl "$root/z-nile/lib/bounded.pl" --time 3600 -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"'
+			local ownAfter =
+				'perl "$root/z-nile/lib/bounded.pl" --time 3600 --own-status -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"'
+			local ownBefore =
+				'perl "$root/z-nile/lib/bounded.pl" --own-status --time 3600 -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"'
+			local accepted = false
+			for _, variant in { pinned, ownAfter, ownBefore } do
+				if has(checkText, outerBlock(variant)) then
+					accepted = true
+				end
+			end
 			t.assert(
-				has(checkText, block),
+				accepted,
 				"z-nile/check.sh's outermost block is not the guard followed by the direct bounded run"
 			)
 		end

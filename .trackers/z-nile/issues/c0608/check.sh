@@ -3,12 +3,8 @@
 # One `check "ACn: ..."` per Checked acceptance criterion, in the same order as the issue doc.
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" # physical: tests/run strips the physical cwd
 source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to the item's project home
-# sequestered specs: here before `./zn done`, promoted to its project's tests/acceptance/c0608 after it
-A="$HERE/acceptance"
-[[ -d $A ]] || A="$PWD/tests/acceptance/c0608"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+# The promoted spec runs from its own home (z-nile), by its repository path.
+check "AC1: the outermost block's bounded self-wrap line is exactly the pinned form, or the same form with --own-status before or after --time 3600" lune run tests/run -- "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/tests/acceptance/c0545/concurrency.spec.luau"
 
 finish
