@@ -5,10 +5,13 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gittest"
@@ -102,7 +105,7 @@ func TestMainCheckout(t *testing.T) {
 	s := newSite(t)
 	left := filepath.Join(s.main, ".trackers/z-nile/issues/c0002/prompt.md")
 	s.write(left, "ignored\n")
-	code, out, errOut, steps := s.run(s.main, errors.New("boom\nand more"))
+	code, out, errOut, steps := s.run(s.main, errors.New("boom\nand more"), "--sync-board")
 	if code != 0 || out != "synced to "+s.short+"\n" {
 		t.Fatalf("exit %d %q %q", code, out, errOut)
 	}
@@ -170,7 +173,7 @@ func TestDefaultRefresh(t *testing.T) {
 	run := func(opts Options) {
 		t.Helper()
 		opts.ReapAuto = func(context.Context, guardutil.Env) {}
-		if code := RunWithOptions(context.Background(), guardutil.Env{RepoRoot: s.main, Environ: s.env, Stdout: &said, Stderr: &warned}, nil, opts); code != 0 {
+		if code := RunWithOptions(context.Background(), guardutil.Env{RepoRoot: s.main, Environ: s.env, Stdout: &said, Stderr: &warned}, []string{"--sync-board"}, opts); code != 0 {
 			t.Fatalf("exit %d: %s", code, warned.String())
 		}
 	}
@@ -185,4 +188,119 @@ func TestDefaultRefresh(t *testing.T) {
 			t.Errorf("%s: %v (%s)", name, err, warned.String())
 		}
 	}
+}
+
+func TestBoardOnlySymlinkRefusedAndLockCoalesces(t *testing.T) {
+	s := newSite(t)
+	tree := filepath.Join(filepath.Dir(s.main), "wt")
+	s.git(s.main, "worktree", "add", "-q", "-b", "wt", tree)
+	code, _, errOut, _ := s.run(tree, nil, "--board-only")
+	if code == 0 || !strings.Contains(errOut, "main checkout") {
+		t.Fatalf("worktree --board-only = (%d, %q) want main checkout refusal", code, errOut)
+	}
+
+	// Symlink at .cache/sync-board.lock fails closed (O_NOFOLLOW) without writing through to target.
+	cacheDir := filepath.Join(s.main, ".cache")
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(filepath.Dir(s.main), "symtarget")
+	if err := os.WriteFile(target, []byte("untouched\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lockPath := filepath.Join(cacheDir, "sync-board.lock")
+	if err := os.Symlink(target, lockPath); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut, steps := s.run(s.main, nil, "--board-only")
+	if code == 0 || len(steps) != 0 {
+		t.Fatalf("symlink sync-board.lock = (%d, err=%q, steps=%v) want fail with 0 refresh steps", code, errOut, steps)
+	}
+	_ = os.Remove(lockPath)
+
+	// Exclusive lock held -> concurrent --board-only coalesces silently (exit 0, zero refresh steps).
+	lf, err := os.OpenFile(lockPath, os.O_RDWR|os.O_CREATE|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = lf.Close() }()
+	if err := syscall.Flock(int(lf.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut, steps := s.run(s.main, nil, "--board-only")
+	if code != 0 || out != "" || errOut != "" || len(steps) != 0 {
+		t.Fatalf("locked --board-only = (%d, out=%q, err=%q, steps=%v) want coalesced noop", code, out, errOut, steps)
+	}
+}
+
+func TestDetachedBoardSurvivesImmediateStarterExit(t *testing.T) {
+	s := newSite(t)
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	goDir := filepath.Clean(filepath.Join(wd, "..", "..", ".."))
+	top := ""
+	for d := goDir; ; {
+		if _, serr := os.Stat(filepath.Join(d, "z-nile", "projects.toml")); serr == nil {
+			top = d
+			break
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			t.Fatalf("could not locate z-nile/projects.toml above %s", goDir)
+		}
+		d = parent
+	}
+	bin := filepath.Join(t.TempDir(), "zn")
+	build := exec.Command("go", "build", "-buildvcs=false", "-o", bin, "./cmd/zn")
+	build.Dir = goDir
+	if out, berr := build.CombinedOutput(); berr != nil {
+		t.Fatalf("go build ./cmd/zn: %v\n%s", berr, out)
+	}
+	// Seed board template and projects.toml in s.other (ahead on origin) so `zn sync` fast-forwards s.main and renders .cache/board.html.
+	for _, rel := range []string{"z-nile/projects.toml", "z-nile/engine/board.html", "z-nile/vendor/marked.umd.js"} {
+		body, rerr := os.ReadFile(filepath.Join(top, rel))
+		if rerr != nil {
+			t.Fatalf("read %s: %v", rel, rerr)
+		}
+		s.write(filepath.Join(s.other, rel), string(body))
+	}
+	s.write(filepath.Join(s.other, "z-nile", "settings.toml"), "[tracker]\nmode = \"in-repo\"\n")
+	s.write(filepath.Join(s.other, ".trackers", "next"), "issue = 100\nraft = 10\n")
+	s.git(s.other, "add", "-A")
+	s.git(s.other, "commit", "-qm", "settings and board template")
+	s.git(s.other, "push", "-q", "origin", "main")
+	s.git(s.main, "pull", "-q", "--ff-only", "origin", "main")
+	s.write(filepath.Join(s.other, ".trackers/z-nile/issues/c0010/c0010.md"), "---\nid: c0010\ntype: chore\ntitle: Async\nslug: async\nraft: \"\"\ndepends_on: []\n---\n\n# c0010\n")
+	s.git(s.other, "add", "-A")
+	s.git(s.other, "commit", "-qm", "add c0010")
+	s.git(s.other, "push", "-q", "origin", "main")
+	boardPath := filepath.Join(s.main, ".cache", "board.html")
+	_ = os.Remove(boardPath)
+
+	// Run default `zn sync` from a short-lived starter that exits immediately; board.html must finish cleanly
+	// asynchronously after the starter exits (no exit 123 ExitStarterGone).
+	starter := exec.Command(bin, "sync")
+	starter.Dir = s.main
+	starter.Env = append(slices.Clone(s.env), "ZN_LIVE=off")
+	out, rerr := starter.CombinedOutput()
+	if rerr != nil {
+		t.Fatalf("detached zn sync failed: %v\n%s", rerr, out)
+	}
+	if !strings.Contains(string(out), "synced to ") {
+		t.Fatalf("zn sync missing synced to line: %q", out)
+	}
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) {
+		if raw, err := os.ReadFile(boardPath); err == nil && strings.Contains(string(raw), "c0010") {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	probe := exec.Command(bin, "sync", "--board-only")
+	probe.Dir = s.main
+	probe.Env = starter.Env
+	pOut, pErr := probe.CombinedOutput()
+	t.Fatalf("detached zn-sync-board did not produce %s within 8s after starter exit (starter=%q; probe err=%v out=%q)", boardPath, out, pErr, pOut)
 }

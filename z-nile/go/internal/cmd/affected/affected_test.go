@@ -104,3 +104,61 @@ func TestAffectedRefusalsAndBranches(t *testing.T) {
 		t.Errorf("legacy raft branch: exit %d out %q err %q", code, out, errOut)
 	}
 }
+
+func TestTouchesMultipleAndExactFileAndMissingValue(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	gitEnv := gittest.Env(t)
+
+	for _, tc := range []struct {
+		name string
+		args []string
+		code int
+		want string
+	}{
+		{
+			name: "dir match with multiple --touches",
+			args: []string{"--touches", "z-nile/app", "--touches", "z-nile/tests/acceptance/f0483/setup-ui.node.js", "z-nile/app/index.html"},
+			code: 0,
+			want: "yes",
+		},
+		{
+			name: "exact file match with multiple --touches",
+			args: []string{"--touches", "z-nile/app", "--touches", "z-nile/tests/acceptance/f0483/setup-ui.node.js", "z-nile/tests/acceptance/f0483/setup-ui.node.js"},
+			code: 0,
+			want: "yes",
+		},
+		{
+			name: "miss when unrelated",
+			args: []string{"--touches", "z-nile/app", "--touches", "z-nile/tests/acceptance/f0483/setup-ui.node.js", "z-nile/engine/main.luau"},
+			code: 0,
+			want: "no",
+		},
+		{
+			name: "partial prefix does not match",
+			args: []string{"--touches", "z-nile/app", "z-nile/app-other.js"},
+			code: 0,
+			want: "no",
+		},
+		{
+			name: "empty --touches skipped cleanly",
+			args: []string{"--touches", "", "z-nile/app/index.html"},
+			code: 0,
+			want: "no",
+		},
+		{
+			name: "missing --touches value exits 2",
+			args: []string{"--touches"},
+			code: 2,
+			want: "",
+		},
+	} {
+		code, out, errOut := runAffected(t, root, gitEnv, tc.args...)
+		if code != tc.code {
+			t.Errorf("%s: exit %d want %d (out=%q err=%q)", tc.name, code, tc.code, out, errOut)
+		}
+		if tc.want != "" && strings.TrimSpace(out) != tc.want {
+			t.Errorf("%s: out=%q want %q", tc.name, out, tc.want)
+		}
+	}
+}

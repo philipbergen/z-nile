@@ -1,6 +1,8 @@
 package main
 
 import (
+	"slices"
+
 	"znile/internal/cmd/approve"
 	"znile/internal/cmd/gostatus"
 	"znile/internal/cmd/land"
@@ -21,8 +23,13 @@ func dispatchWaveB3(args []string, d deps) (int, bool) {
 	if len(args) == 0 || !isWaveB3Cmd(args[0]) {
 		return 0, false
 	}
-	code := runWave(args[0], args[1:], waveB3[args[0]], d)
-	if args[0] == "sync" && code == 0 {
+	cmd := waveB3[args[0]]
+	boardOnly := args[0] == "sync" && slices.Contains(args[1:], "--board-only")
+	if boardOnly {
+		cmd.beat = false
+	}
+	code := runWave(args[0], args[1:], cmd, d)
+	if args[0] == "sync" && code == 0 && !boardOnly {
 		code = refreshAfterExit0(d, waveEnv(d).RepoRoot, "sync") // the binary follows the source it was built from
 	}
 	return code, true

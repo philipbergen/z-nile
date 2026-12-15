@@ -48,6 +48,8 @@ light.PROTECTED = {
 		"z-nile/lib/select.luau",
 		"z-nile/lib/bounded.pl",
 		"z-nile/lib/cpu.sh",
+		"z-nile/lib/settings.luau",
+		"z-nile/settings.luau",
 		"z-nile/settings.toml",
 		"z-nile/tests/run.luau",
 		"z-nile/tests/lib/fence.luau",

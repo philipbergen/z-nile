@@ -131,7 +131,7 @@ return t.spec("f0481 board refresh writes approvals.json first and skips unchang
 			fixlib.git(clone, { "push", "-q", "origin", "HEAD:main" })
 
 			fs.writeFile(log, "")
-			local s1 = fixlib.exec(f.main, "./zn", { "sync" }, { env = env })
+			local s1 = fixlib.exec(f.main, "./zn", { "sync", "--sync-board" }, { env = env })
 			t.expect(s1.ok).toBe(true)
 			local ap2Raw = fs.readFile(`{live}/approvals.json`)
 			t.expect(ap2Raw ~= ap1Raw).toBe(true)

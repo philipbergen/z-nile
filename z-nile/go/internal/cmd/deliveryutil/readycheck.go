@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
+	"znile/internal/host"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
@@ -59,6 +60,8 @@ var (
 		"z-nile/lib/select.luau":                    true,
 		"z-nile/lib/bounded.pl":                     true,
 		"z-nile/lib/cpu.sh":                         true,
+		"z-nile/lib/settings.luau":                  true,
+		"z-nile/settings.luau":                      true,
 		"z-nile/tests/run.luau":                     true,
 		"z-nile/tests/lib/fence.luau":               true,
 		"z-nile/tests/lib/speccache.luau":           true,
@@ -128,21 +131,22 @@ type ReadyMember struct {
 
 // ReadyRaft holds the texts and metadata of a raft for ReadyCheckReason.
 type ReadyRaft struct {
-	ID              string
-	Where           string
-	Status          string
-	Dir             string
-	Design          string
-	Doc             string
-	Grouped         string
-	Questions       bool
-	Listed          []string
-	Members         []ReadyMember
-	Files           map[string]string
-	Loaded          bool
-	RequireApproval bool
-	Light           bool
-	OnMembers       []string
+	ID                 string
+	Where              string
+	Status             string
+	Dir                string
+	Design             string
+	Doc                string
+	Grouped            string
+	Questions          bool
+	Listed             []string
+	Members            []ReadyMember
+	Files              map[string]string
+	Loaded             bool
+	RequireApproval    bool
+	PreCodeApprovalOff bool
+	Light              bool
+	OnMembers          []string
 }
 
 // LightMember describes one ticket for LightReason.
@@ -169,17 +173,20 @@ type LightFacts struct {
 
 // SingleReadyOpts configures single-issue readiness evaluation.
 type SingleReadyOpts struct {
-	OnMembers  []string
-	Dispatched bool
+	OnMembers    []string
+	Dispatched   bool
+	PreCodeKnown bool
+	PreCodeOff   bool
 }
 
 // SingleReadyCheck is the result of CheckSingleReady (matching lightready.Check).
 type SingleReadyCheck struct {
-	Why       string
-	Light     bool
-	LightWhy  string
-	Reviewed  bool
-	GroupedBy string
+	Why          string
+	Light        bool
+	LightWhy     string
+	Reviewed     bool
+	GroupedBy    string
+	SettingsWarn string
 }
 
 // ClaimHow controls the trailers on a `ready <issue>` claim commit message.
@@ -766,7 +773,7 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 				return fmt.Sprintf("%s: rework %s is open (%s)", m.ID, head, stateutil.FormatReworkOpenList(eval.OpenEntries)), true
 			}
 		}
-		needsApproval := r.RequireApproval || level != "easy"
+		needsApproval := !r.PreCodeApprovalOff && (r.RequireApproval || level != "easy")
 		if needsApproval {
 			if changed := ApprovalReasonOf(m.ID, m.ApprovalFile, parts, m.Approval, m.HasApproval, true); changed != "" {
 				return changed, true
@@ -954,24 +961,35 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 			rcDesignReviewNameRe.MatchString(rel) ||
 			strings.HasPrefix(rel, "design-refute-") && strings.HasSuffix(rel, ".md")
 	})
+	preCodeOff, _ := PreCodeApprovalOff(ctx, dir, env)
 	why, _ := ReadyCheckReason(ReadyRaft{
-		ID:              raft.ID,
-		Where:           string(raft.State),
-		Status:          cli.EffectiveStatus(raftFM, string(raft.State)),
-		Dir:             raft.Dir,
-		Design:          raftFM["design"],
-		Doc:             raftDoc,
-		Grouped:         raftFM["grouped"],
-		Questions:       guardutil.IsFile(filepath.Join(dir, filepath.FromSlash(raft.Dir), "questions.md")),
-		Listed:          frontmatter.IDList(raftFM["issues"]),
-		Members:         built,
-		Files:           raftFiles,
-		Loaded:          true,
-		RequireApproval: requireApproval,
-		Light:           raftFM["light"] == "true",
-		OnMembers:       onMembers,
+		ID:                 raft.ID,
+		Where:              string(raft.State),
+		Status:             cli.EffectiveStatus(raftFM, string(raft.State)),
+		Dir:                raft.Dir,
+		Design:             raftFM["design"],
+		Doc:                raftDoc,
+		Grouped:            raftFM["grouped"],
+		Questions:          guardutil.IsFile(filepath.Join(dir, filepath.FromSlash(raft.Dir), "questions.md")),
+		Listed:             frontmatter.IDList(raftFM["issues"]),
+		Members:            built,
+		Files:              raftFiles,
+		Loaded:             true,
+		RequireApproval:    requireApproval,
+		PreCodeApprovalOff: preCodeOff,
+		Light:              raftFM["light"] == "true",
+		OnMembers:          onMembers,
 	})
 	return why
+}
+
+// PreCodeApprovalOff reports whether pre_code_approval is "off" on origin/main and not overridden by ZN_PRE_CODE_APPROVAL.
+func PreCodeApprovalOff(ctx context.Context, dir string, env []string) (bool, string) {
+	if cli.EnvLookup(env, "ZN_PRE_CODE_APPROVAL") != "" {
+		return false, ""
+	}
+	sf, warn := host.ReadOriginSettings(ctx, dir, env)
+	return sf.PreCodeApproval == host.SwitchOff, warn
 }
 
 // CheckSingleReady evaluates whether `./zn ready <issue>` accepts an unrafted issue on snap (matching lightready.check).
@@ -1056,6 +1074,17 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 	if raw, rerr := os.ReadFile(filepath.Join(dir, "z-nile", "templates", "raft", "check.sh")); rerr == nil {
 		tmplCheck = string(raw)
 	}
+	preCodeOff := opts.PreCodeOff
+	settingsWarn := ""
+	if !opts.PreCodeKnown && cli.EnvLookup(env, "ZN_PRE_CODE_APPROVAL") == "" {
+		if rawSettings, okSettings, serr := read("z-nile/settings.toml"); serr == nil && okSettings {
+			if sf, perr := host.ParseSettings(rawSettings); perr != nil {
+				settingsWarn = fmt.Sprintf("origin/main:z-nile/settings.toml: %v", perr)
+			} else {
+				preCodeOff = sf.PreCodeApproval == host.SwitchOff
+			}
+		}
+	}
 	appText, hasApp := files["approval.md"]
 	refused, _ := ReadyCheckReason(ReadyRaft{
 		ID:     "R0000",
@@ -1075,17 +1104,19 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 			ApprovalFile:     folder + "/approval.md",
 			IdeaUnrecaptured: ReadyIdeaUnrecaptured(ctx, dir, env, id, text, files, specs, "origin/main"),
 		}},
-		Files:           map[string]string{"check.sh": tmplCheck},
-		Loaded:          true,
-		RequireApproval: opts.Dispatched,
-		Light:           isLight,
-		OnMembers:       opts.OnMembers,
+		Files:              map[string]string{"check.sh": tmplCheck},
+		Loaded:             true,
+		RequireApproval:    opts.Dispatched,
+		PreCodeApprovalOff: preCodeOff,
+		Light:              isLight,
+		OnMembers:          opts.OnMembers,
 	})
 	return SingleReadyCheck{
-		Why:      refused,
-		Light:    isLight,
-		LightWhy: rule,
-		Reviewed: reviewed,
+		Why:          refused,
+		Light:        isLight,
+		LightWhy:     rule,
+		Reviewed:     reviewed,
+		SettingsWarn: settingsWarn,
 	}
 }
 

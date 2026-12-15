@@ -1,8 +1,11 @@
 package host
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"os/exec"
 	"strings"
 )
 
@@ -25,10 +28,20 @@ type SettingsFile struct {
 	// LuauSpecs is "suspended" while [gate] luau_specs = "suspended" is set (c0581: z-nile's Luau suite specs are
 	// skipped by the gate), and "" otherwise. Only the owner adds or removes the line.
 	LuauSpecs string
+	// c0609: additional owner-controlled [gate] switches read from origin/main:z-nile/settings.toml.
+	GoTestCache     string
+	Mutants         string
+	LessonsHarvest  string
+	PreCodeApproval string
 }
 
-// LuauSpecsSuspended is the one value [gate] luau_specs takes.
-const LuauSpecsSuspended = "suspended"
+// Gate switch active values (c0581, c0609).
+const (
+	LuauSpecsSuspended = "suspended"
+	SwitchSuspended    = "suspended"
+	SwitchOn           = "on"
+	SwitchOff          = "off"
+)
 
 // ParseSettings parses a strict TOML subset for settings.toml and refuses unknown keys, sections, or types.
 func ParseSettings(text string) (SettingsFile, error) {
@@ -110,15 +123,16 @@ func ParseSettings(text string) (SettingsFile, error) {
 				return SettingsFile{}, err
 			}
 			out.TestCommand = s
-		case "gate.luau_specs":
+		case "gate.luau_specs", "gate.go_test_cache", "gate.mutants", "gate.lessons_harvest", "gate.pre_code_approval":
 			s, err := parseTOMLString(val, lineNo)
 			if err != nil {
 				return SettingsFile{}, err
 			}
-			if s != LuauSpecsSuspended {
-				return SettingsFile{}, fmt.Errorf("settings.toml line %d: gate.luau_specs must be %q, not %q", lineNo, LuauSpecsSuspended, s)
+			want, dst := gateSwitchField(&out, fullKey)
+			if s != want {
+				return SettingsFile{}, fmt.Errorf("settings.toml line %d: %s must be %q, not %q", lineNo, fullKey, want, s)
 			}
-			out.LuauSpecs = s
+			*dst = s
 		default:
 			return SettingsFile{}, fmt.Errorf("settings.toml line %d: unknown key %q in [%s]", lineNo, key, section)
 		}
@@ -148,13 +162,80 @@ func FormatSettings(s SettingsFile) string {
 	b.WriteString("command = ")
 	b.WriteString(formatTOMLString(s.TestCommand))
 	b.WriteByte('\n')
-	if s.LuauSpecs != "" {
-		b.WriteString("\n[gate]\n")
-		b.WriteString("luau_specs = ")
-		b.WriteString(formatTOMLString(s.LuauSpecs))
+	gateFields := []struct {
+		key string
+		val string
+	}{
+		{"luau_specs", s.LuauSpecs},
+		{"go_test_cache", s.GoTestCache},
+		{"mutants", s.Mutants},
+		{"lessons_harvest", s.LessonsHarvest},
+		{"pre_code_approval", s.PreCodeApproval},
+	}
+	wroteGate := false
+	for _, gf := range gateFields {
+		if gf.val == "" {
+			continue
+		}
+		if !wroteGate {
+			b.WriteString("\n[gate]\n")
+			wroteGate = true
+		}
+		b.WriteString(gf.key)
+		b.WriteString(" = ")
+		b.WriteString(formatTOMLString(gf.val))
 		b.WriteByte('\n')
 	}
 	return b.String()
+}
+
+func gateSwitchField(s *SettingsFile, fullKey string) (string, *string) {
+	switch fullKey {
+	case "gate.luau_specs":
+		return LuauSpecsSuspended, &s.LuauSpecs
+	case "gate.go_test_cache":
+		return SwitchOn, &s.GoTestCache
+	case "gate.mutants":
+		return SwitchSuspended, &s.Mutants
+	case "gate.lessons_harvest":
+		return SwitchSuspended, &s.LessonsHarvest
+	case "gate.pre_code_approval":
+		return SwitchOff, &s.PreCodeApproval
+	default:
+		return "", nil
+	}
+}
+
+// ReadOriginSettings reads [gate] switches strictly from origin/main:z-nile/settings.toml under root, never from
+// the working tree. Missing origin/main or missing file resolves silently to zeroed (guarded) defaults; malformed
+// TOML or invalid switch values fail closed with zeroed switches and a warning naming z-nile/settings.toml.
+func ReadOriginSettings(ctx context.Context, root string, environ []string) (SettingsFile, string) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if root == "" {
+		root = "."
+	}
+	gitPath, err := lookGit(environ)
+	if err != nil {
+		return SettingsFile{}, ""
+	}
+	cctx, cancel := context.WithTimeout(ctx, gitTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(cctx, gitPath, "-C", root, "show", "origin/main:z-nile/settings.toml")
+	if len(environ) > 0 {
+		cmd.Env = environ
+	}
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return SettingsFile{}, ""
+	}
+	parsed, err := ParseSettings(stdout.String())
+	if err != nil {
+		return SettingsFile{}, fmt.Sprintf("origin/main:z-nile/settings.toml: %v", err)
+	}
+	return parsed, ""
 }
 
 func formatTOMLString(s string) string {

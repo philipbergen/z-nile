@@ -1133,7 +1133,7 @@ local function runSlow(dir: string, head: string)
 	local slow = process.exec(
 		"bash",
 		{ "z-nile/check.sh", "--slow" },
-		{ cwd = dir, env = { ZN_LUAU_SPECS = "run" } }
+		{ cwd = dir, env = { ZN_LUAU_SPECS = "run", ZN_GO_TEST_CACHE = "off" } }
 	)
 	if slow.ok then
 		print("watch-net: slow tier passed")
@@ -1175,7 +1175,7 @@ local function runOnce(main: string, ready: string?)
 	local ran = process.exec(
 		"bash",
 		{ "z-nile/check.sh", "--full" },
-		{ cwd = dir, env = { ZN_LUAU_SPECS = "run" } }
+		{ cwd = dir, env = { ZN_LUAU_SPECS = "run", ZN_GO_TEST_CACHE = "off" } }
 	)
 	local output = ran.stdout .. "\n" .. ran.stderr
 	if ran.ok then

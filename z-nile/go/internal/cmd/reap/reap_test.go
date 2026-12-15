@@ -3,6 +3,7 @@ package reap_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -222,5 +223,61 @@ func TestAutoDefaultGuardedChecksSignalConfinementOnDarwin(t *testing.T) {
 	}
 	if !strings.Contains(sawScript, "_pickman_signal_jail_outer_confined") {
 		t.Fatalf("darwin defaultGuarded script missing signal confinement check: %q", sawScript)
+	}
+}
+
+func TestBoardRefreshShelterAndMaxAge(t *testing.T) {
+	t.Parallel()
+	const now = 1_800_000_000
+	opts := reap.Options{
+		Now:     now,
+		UID:     501,
+		Grace:   10,
+		MinAge:  60,
+		Roots:   []string{"/repo"},
+		Scratch: []string{"/repo/.cache"},
+	}
+
+	boardCmd := "zn-sync-board run --time 300 -- /repo/zn sync --board-only"
+	mkProcs := func(age int, deadlineChild string) []reap.Proc {
+		return []reap.Proc{
+			{PID: 101, PPID: 1, UID: 501, Age: age, Cwd: "/repo", Command: boardCmd},
+			{PID: 102, PPID: 101, UID: 501, Age: age, Cwd: "/repo", Command: "perl -e locker"},
+			{PID: 103, PPID: 101, UID: 501, Age: age, Cwd: "/repo", Command: "lune run z-nile/engine/main", Deadline: deadlineChild},
+		}
+	}
+
+	// Young zn-sync-board (age 120 <= BoardMaxAge): board + unmarked child are sheltered from orphan rule,
+	// while an expired ZN_BOUNDED_DEADLINE child still gets reaped.
+	young := mkProcs(120, fmt.Sprintf("%d", now-20))
+	youngTargets := reap.Decide(young, opts)
+	if len(youngTargets) != 1 || youngTargets[0].Proc.PID != 103 || !strings.Contains(youngTargets[0].Why, "deadline") {
+		t.Fatalf("young board targets=%+v want only expired deadline child 103", youngTargets)
+	}
+
+	// Expired zn-sync-board (age > BoardMaxAge): WantCwd requests pid 101's cwd and Decide reaps 101 + subtree as orphaned.
+	expired := mkProcs(reap.BoardMaxAge+1, "")
+	wantCwd := reap.WantCwd(expired, opts)
+	saw101 := false
+	for _, pid := range wantCwd {
+		if pid == 101 {
+			saw101 = true
+		}
+	}
+	if !saw101 {
+		t.Fatalf("WantCwd(%d) missing zn-sync-board pid 101: %v", reap.BoardMaxAge+1, wantCwd)
+	}
+	expTargets := reap.Decide(expired, opts)
+	if len(expTargets) != 1 || expTargets[0].Proc.PID != 101 || !strings.Contains(expTargets[0].Why, "orphaned") {
+		t.Fatalf("expired board targets=%+v want pid 101 orphaned", expTargets)
+	}
+
+	// Without --board-only, zn-sync-board is not sheltered even at age 120.
+	nonBoard := []reap.Proc{
+		{PID: 101, PPID: 1, UID: 501, Age: 120, Cwd: "/repo", Command: "zn-sync-board run --time 300 -- /repo/zn status"},
+	}
+	nonTargets := reap.Decide(nonBoard, opts)
+	if len(nonTargets) != 1 || nonTargets[0].Proc.PID != 101 || !strings.Contains(nonTargets[0].Why, "orphaned") {
+		t.Fatalf("non-board zn-sync-board targets=%+v want pid 101 orphaned", nonTargets)
 	}
 }
