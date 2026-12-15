@@ -8,6 +8,7 @@ local models = require("@znile/engine/models")
 local process = require("@lune/process")
 local sessionread = require("@znile/engine/sessionread")
 local t = require("@tests/lib/t")
+local workerlive = require("@znile/engine/workerlive")
 
 local R: any = sessionread
 local M: any = modelcmd
@@ -115,5 +116,21 @@ return t.spec("c0625 the agent session reader", function(it)
 		t.expect(models.SESSION_READ.agent).toBe(true)
 		t.expect(models.delegated("agent", "code")).toBe(true)
 		t.expect(models.delegated("agent", "approve")).toBe(false)
+	end)
+
+	it("work next's own environment can read the session file", function()
+		local env = fixture("worker", "grok-4.7\n")
+		local savedHome, savedCli, savedId = process.env.HOME, process.env.ZN_CLI, process.env.GROK_SESSION_ID
+		process.env.HOME = env.HOME
+		process.env.ZN_CLI = "agent"
+		process.env.GROK_SESSION_ID = ID
+		local _, problem, session = workerlive.canFor("agent", nil, function()
+			return layers()
+		end)
+		process.env.HOME = savedHome or ""
+		process.env.ZN_CLI = savedCli or ""
+		process.env.GROK_SESSION_ID = savedId or ""
+		t.expect(problem).toBe(nil)
+		t.expect(session).toBe("grok-4.7")
 	end)
 end)
