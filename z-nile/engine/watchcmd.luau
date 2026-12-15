@@ -657,7 +657,17 @@ local function resolveSpec(dir: string, path: string): string?
 	return nil
 end
 
-local function extend(dir: string, spec: string, sources: { string }): boolean
+local function existingPaths(dir: string, list: { string }): { string }
+	local out: { string } = {}
+	for _, p in list do
+		if fs.isFile(`{dir}/{p}`) then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+local function extend(dir: string, spec: string, sources: { string }): (boolean, { string })
 	local file = watch.fileFor(spec)
 	local abs = `{dir}/{file}`
 	local current: { string } = {}
@@ -668,16 +678,31 @@ local function extend(dir: string, spec: string, sources: { string }): boolean
 		end
 		current = parsed :: { string }
 	end
-	local paths = watch.unique(current)
-	for _, s in sources do
+	local liveCurrent = existingPaths(dir, current)
+	local liveSources = watch.unique(existingPaths(dir, sources))
+	local seenCurrent: { [string]: boolean } = {}
+	for _, p in liveCurrent do
+		seenCurrent[p] = true
+	end
+	local added: { string } = {}
+	for _, s in liveSources do
+		if not seenCurrent[s] then
+			table.insert(added, s)
+		end
+	end
+	local paths = watch.unique(liveCurrent)
+	for _, s in liveSources do
 		table.insert(paths, s)
 	end
 	paths = watch.unique(paths)
+	if #paths == 0 then
+		return false, {}
+	end
 	if watch.render(paths) == watch.render(current) then
-		return false
+		return false, {}
 	end
 	fs.writeFile(abs, watch.render(paths))
-	return true
+	return true, added
 end
 
 local function slugFor(spec: string): string
@@ -993,10 +1018,16 @@ local function applyRepairs(dir: string, output: string): (boolean, { string })
 			table.insert(covered, spec)
 			continue
 		end
-		if extend(dir, spec, sources) then
+		local extended, added = extend(dir, spec, sources)
+		if extended then
 			changed = true
-			print(`watch-net: {spec} now watches {table.concat(sources, " ")} from {commit}`)
-			if not writeDefect(dir, spec, commit, sources) then
+			if #added > 0 then
+				print(`watch-net: {spec} now watches {table.concat(added, " ")} from {commit}`)
+				if not writeDefect(dir, spec, commit, added) then
+					table.insert(covered, spec)
+				end
+			else
+				print(`watch-net: {spec} pruned missing entries from its watch file`)
 				table.insert(covered, spec)
 			end
 		else
