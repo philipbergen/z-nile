@@ -1,9 +1,10 @@
 --!strict
--- c0557 AC3: All 11 decoupled shared z-nile/tests/lib helpers, all 6 <game>/tests/lib/place.luau
--- wrappers, and all 10 permanent Luau guard/runner specs under z-nile/tests/ are decoupled from
+-- c0557 AC3: All 11 decoupled shared z-nile/tests/lib helpers, all 7 <game>/tests/lib/place.luau
+-- wrappers, and all 11 permanent Luau guard/runner specs under z-nile/tests/ are decoupled from
 -- Engine Luau; cachepaths.luau and loops.luau contain zero Engine Luau requires; and speccache,
--- deploylist, netfix, seal (verified against real `./zn approve --check` with risk/guesses/specs/canonCheck),
--- and fakecli (both spend.md and spend.d/*.tsv) preserve exact runtime behavior.
+-- deploylist, netfix, seal (idempotency plus verified against real `./zn approve --check` with
+-- risk/guesses/specs/canonCheck), and fakecli (both spend.md and spend.d/*.tsv) preserve exact
+-- runtime behavior.
 local deploylist = require("@tests/lib/deploylist")
 local fakecli = require("@tests/lib/fakecli")
 local fixture = require("@tests/lib/fixture")
@@ -102,7 +103,7 @@ return t.spec("c0557 AC3 shared helpers and permanent guard specs decoupled", fu
 			t.expect(string.find(sampleOut, AT .. "scripts/drop", 1, true) == nil).toBe(true)
 			t.expect(string.find(sampleOut, AT .. "scripts/block", 1, true) == nil).toBe(true)
 
-			-- 1. go-status reports none of the 11 decoupled shared helpers or 6 game place wrappers
+			-- 1. go-status reports none of the 11 decoupled shared helpers or 7 game place wrappers
 			local st = process.exec("bash", { `{TOP}/zn`, "go-status" }, { cwd = TOP })
 			t.assert(st.ok, `go-status failed ({st.code}):\n{st.stderr}{st.stdout}`)
 			local helperStart = string.find(st.stdout, "Helpers naming engine Luau", 1, true)
@@ -125,13 +126,14 @@ return t.spec("c0557 AC3 shared helpers and permanent guard specs decoupled", fu
 				"snake/tests/lib/place.luau:",
 				"invaders/tests/lib/place.luau:",
 				"asteroids/tests/lib/place.luau:",
+				"artillery/tests/lib/place.luau:",
 			}
 			for _, marker in mustBeClean do
 				t.expect(`{marker} still listed: {string.find(helperSection, marker, 1, true) ~= nil}`)
 					.toBe(`{marker} still listed: false`)
 			end
 
-			-- 2. Shared helpers AND the 10 permanent Luau guard/runner specs have zero forbidden imports in code
+			-- 2. Shared helpers AND the 11 permanent Luau guard/runner specs have zero forbidden imports in code
 			local checkSources = {
 				"z-nile/tests/lib/place.luau",
 				"z-nile/tests/lib/home.luau",
@@ -152,6 +154,7 @@ return t.spec("c0557 AC3 shared helpers and permanent guard specs decoupled", fu
 				"z-nile/tests/tooling/affected.spec.luau",
 				"z-nile/tests/tooling/game-roots.spec.luau",
 				"z-nile/tests/tooling/home-rojo-failclosed.spec.luau",
+				"z-nile/tests/tooling/repo-fence.spec.luau",
 			}
 			for _, rel in checkSources do
 				local codeOnly = stripLuauComments(fs.readFile(`{TOP}/{rel}`))
@@ -230,15 +233,22 @@ return t.spec("c0557 AC3 shared helpers and permanent guard specs decoupled", fu
 				[".trackers/pickman/issues/c0001/guesses.md"] = "# guesses\n- G1 (design, 2026-12-07): Which? Chose: A Why: simple\n",
 				[".trackers/pickman/issues/c0001/acceptance/a.spec.luau"] = "--!strict\nreturn {}\n",
 			})
+			-- trackerfix.new already stamped c0001; immediate seal.stamp must be idempotent (0 writes)
+			local approvalPath = `{f.main}/.trackers/pickman/issues/c0001/approval.md`
+			t.expect(seal.stamp(f.main, "fixture")).toBe(0)
+			-- Removing approval.md makes seal.stamp write 1 fresh approval; a repeat call is idempotent (0)
+			fs.removeFile(approvalPath)
 			local wrote = seal.stamp(f.main, "fixture")
 			t.expect(wrote).toBe(1)
-			local stamped = fs.readFile(`{f.main}/.trackers/pickman/issues/c0001/approval.md`)
+			t.expect(seal.stamp(f.main, "fixture")).toBe(0)
+			local stamped = fs.readFile(approvalPath)
 			t.expect(string.find(stamped, "risk=", 1, true) ~= nil).toBe(true)
 			t.expect(string.find(stamped, "guesses=", 1, true) ~= nil).toBe(true)
 			t.expect(string.find(stamped, "a.spec.luau=", 1, true) ~= nil).toBe(true)
 			local chk = trackerfix.tr(f, f.main, { "approve", "c0001", "--check" })
 			t.assert(chk.ok, `approve --check rejected seal.stamp output:\n{chk.stdout}\n{chk.stderr}`)
-			t.expect(string.find(chk.stdout, "holds", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(chk.stdout, "c0001 approved ", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(chk.stdout, " by fixture", 1, true) ~= nil).toBe(true)
 
 			-- Seed zn-dispatch with both spend.md (10-cell + 14-cell unmeasured) and spend.d/dev.tsv
 			local dispWt = `{fixture.physical(f.main) :: string}/.worktree/zn-dispatch`

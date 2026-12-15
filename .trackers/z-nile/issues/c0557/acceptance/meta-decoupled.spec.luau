@@ -196,11 +196,11 @@ return t.spec("c0557 AC4 z-nile/tests/meta decoupling", function(it)
 				end
 			end
 
-			-- 3. bound-every-probe.spec.luau exercises pre-bash.sh (exit 2 + exit 0) and graduated.tsv directly
+			-- 3. bound-every-probe.spec.luau exercises pre-bash.sh (exit 2 naming {TOP}/zn run --time + exit 0) and graduated.tsv directly
 			local bpText = fs.readFile(`{TOP}/z-nile/tests/meta/bound-every-probe.spec.luau`)
 			local bpCode = stripLuauComments(bpText)
 			t.expect(string.find(bpCode, "pre-bash.sh", 1, true) ~= nil).toBe(true)
-			t.expect(string.find(bpCode, "./zn run --time", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(bpCode, "/zn run --time", 1, true) ~= nil).toBe(true)
 			t.expect(string.find(bpCode, "toBe(2)", 1, true) ~= nil).toBe(true)
 			t.expect(string.find(bpCode, "toBe(0)", 1, true) ~= nil).toBe(true)
 			t.expect(string.find(bpCode, "graduated.tsv", 1, true) ~= nil).toBe(true)
@@ -218,13 +218,13 @@ return t.spec("c0557 AC4 z-nile/tests/meta decoupling", function(it)
 				t.expect(string.find(headNorm, retiredLine, 1, true) ~= nil).toBe(true)
 			end
 
-			-- 5. scripts/hooks/pre-bash.sh refuses bare probe (exit 2 naming ./zn run --time) and accepts wrapped
+			-- 5. scripts/hooks/pre-bash.sh refuses bare probe (exit 2 naming {TOP}/zn run --time via ZN_CHECKOUT) and accepts wrapped
 			local bare = process.exec("bash", { `{TOP}/scripts/hooks/pre-bash.sh` }, {
 				cwd = TOP,
 				stdio = { stdin = '{"tool_input":{"command":"lune run probe.luau"}}' },
 			})
 			t.expect(bare.code).toBe(2)
-			t.expect(string.find(bare.stderr, "./zn run --time", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(bare.stderr, `{TOP}/zn run --time`, 1, true) ~= nil).toBe(true)
 			local wrapped = process.exec("bash", { `{TOP}/scripts/hooks/pre-bash.sh` }, {
 				cwd = TOP,
 				stdio = { stdin = '{"tool_input":{"command":"./zn run --time 60 -- lune run probe.luau"}}' },

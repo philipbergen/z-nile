@@ -1,5 +1,5 @@
 --!strict
--- c0557 AC1: All six game and library test suites reach zero Engine Luau in `./zn go-status`,
+-- c0557 AC1: All seven game and library test suites reach zero Engine Luau in `./zn go-status`,
 -- pickman/.luaurc and .trackers/pickman/.luaurc map pickman_scripts consistently,
 -- pickman/scripts/*.luau has zero legacy alias or engine imports with deploy-beta runnable unconfigured,
 -- and reach-check passes.
@@ -105,7 +105,7 @@ end
 
 return t.spec("c0557 AC1 game and pickman_scripts decoupling", function(it)
 	it(
-		"all six game and library test suites reach zero Engine Luau, pickman_scripts alias and pickman/scripts are decoupled, and reach-check passes",
+		"all seven game and library test suites reach zero Engine Luau, pickman_scripts alias and pickman/scripts are decoupled, and reach-check passes",
 		function()
 			-- 0. Self-check comment stripper preserves `--` inside strings while stripping inline and block comments
 			local sample =
@@ -115,7 +115,7 @@ return t.spec("c0557 AC1 game and pickman_scripts decoupling", function(it)
 			t.expect(string.find(stripped, AT .. "scripts/drop", 1, true) == nil).toBe(true)
 			t.expect(string.find(stripped, AT .. "scripts/block", 1, true) == nil).toBe(true)
 
-			-- 1. All 6 non-z-nile test suites report reaching=0, naming=0, through-helper=0 in ./zn go-status
+			-- 1. All 7 non-z-nile test suites report reaching=0, naming=0, through-helper=0 in ./zn go-status
 			local st = process.exec("bash", { `{TOP}/zn`, "go-status" }, { cwd = TOP })
 			t.assert(st.ok, `go-status failed ({st.code}):\n{st.stderr}{st.stdout}`)
 			local gameTrees = {
@@ -125,6 +125,7 @@ return t.spec("c0557 AC1 game and pickman_scripts decoupling", function(it)
 				"snake/tests",
 				"invaders/tests",
 				"asteroids/tests",
+				"artillery/tests",
 			}
 			for _, tree in gameTrees do
 				local escaped = (string.gsub(tree, "%-", "%%-"))
