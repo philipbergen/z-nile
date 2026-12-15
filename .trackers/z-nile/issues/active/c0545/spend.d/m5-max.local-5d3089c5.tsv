@@ -168,3 +168,17 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-15 15:22	1 spec	0	0	test			3.459	3.130		3.459	tokens,ai
 2026-12-15 15:24	17 specs	0	0	test			94.180	284.400		94.180	tokens,ai
 2026-12-15 15:24	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-15 15:28	affected	0	0	test			215.403	880.690		215.403	tokens,ai
+2026-12-15 15:28	2 specs	0	0	test			24.186	25.580		24.186	tokens,ai
+2026-12-15 15:29	2 specs	0	0	test			25.236	16.840		25.236	tokens,ai
+2026-12-15 15:29	1 spec	0	0	test			5.280	2.550		5.280	tokens,ai
+2026-12-15 15:31	10 specs	0	0	test			156.884	195.290		156.884	tokens,ai
+2026-12-15 15:32	2 specs	0	0	test			6.697	3.760		6.697	tokens,ai
+2026-12-15 15:36	affected	0	0	test			237.371	941.740		237.371	tokens,ai
+2026-12-15 15:38	affected	0	0	test			110.896	813.580		110.896	tokens,ai
+2026-12-15 15:38	2 specs	0	0	test			0.613	0.480		0.613	tokens,ai
+2026-12-15 15:38	2 specs	0	0	test			0.616	0.490		0.616	tokens,ai
+2026-12-15 15:38	1 spec	0	0	test			0.616	0.490		0.616	tokens,ai
+2026-12-15 15:38	10 specs	0	0	test			0.407	0.460		0.407	tokens,ai
+2026-12-15 15:38	2 specs	0	0	test			0.611	0.510		0.611	tokens,ai
+2026-12-15 15:39	R0294: refresh trace Commit after re-finish	0	0	code-review							tokens,wall,cpu,ai
