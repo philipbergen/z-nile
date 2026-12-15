@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0535 | defect |  | 1292 | 128 | 0.0 | 86241 |
 
-**Total:** +1292 / -128 lines, 0.0 agent-minutes, 86241 tokens over 117 records
-<!-- totals: added=1292 removed=128 minutes=0.0 records=117 tokens=86241 -->
+**Total:** +1292 / -128 lines, 0.0 agent-minutes, 86241 tokens over 130 records
+<!-- totals: added=1292 removed=128 minutes=0.0 records=130 tokens=86241 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
