@@ -2,9 +2,11 @@
 
 ## Findings
 
-- F1: Problem 1 faults "idea-challenge and review passes", but Solution 1 adds the steelman counter-proposal to idea capture and design drafts (not review passes) and does not state whether the counter-proposal is recorded in the issue or only spoken in chat, so a reader cannot tell what satisfies the requirement.
-- F2: Requiring a steelman counter-proposal on every idea capture (including trivial/easy ones) and again on normal/risky design drafts is broader than needed unless easy captures are excluded or each stage checks a distinct question.
-- F3: Solution 2 does not name which "project design documents" are in scope or what a design/review pass must do when it reads a matching tried-and-rejected entry, leaving "support" and "read" too vague to verify as true or false.
+- F1: Problem 3 ("Agents re-propose approaches the owner has already rejected") names no ticket, design or review where this happened, so a reader has nothing to check it against. Cite at least one instance.
+- F2: Solution 1's "a premise of the ask that may be missing or wrong" can't be found false, because "may be" lets any sentence pass. It also doesn't say what the note contains when the agent finds no doubtful premise. Require either a named premise with its evidence or an explicit "none found".
+- F3: Solution 2 solves no stated Problem. Problem 1 is about questioning a premise of the ask, while naming a simpler design alternative is a separate behavior. Add the problem it solves or drop the bullet.
+- F4: Solution 3 isn't the smallest solution, and "each have an optional … section" is ambiguous: a reader can't tell whether a doc without the heading passes. Allowing the section to be added when the first rejection is recorded solves Problem 2 without putting empty sections in seven docs.
+- F5: Solutions 4 and 5 don't say which Avoid sections bind a given design. A section in one issue won't be read by a later issue's design unless a lookup scope is stated, and z-nile has no design doc in the list. As written, a rejection recorded on one z-nile ticket needn't stop the next ticket from re-proposing it, which is the failure in Problem 3.
 
 ## Verdict
 
