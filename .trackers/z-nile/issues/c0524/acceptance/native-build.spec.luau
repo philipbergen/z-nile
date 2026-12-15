@@ -96,6 +96,7 @@ return t.spec(
 				)
 				fs.writeFile(`{src}/z-nile/app/live.js`, "var c0524 = 'c0524-js';\n")
 				fs.writeFile(`{src}/z-nile/templates/issue/doc.md`, "---\nid: {{ID}}\n---\n")
+				fs.writeFile(`{src}/z-nile/templates/board.html`, "<!doctype html><title>board</title>\n")
 				fs.writeFile(`{src}/z-nile/vendor/marked.umd.js`, "// marked\n")
 
 				t.expect(process.exec("git", { "init", "-q", "-b", "main", src }).ok).toBe(true)
@@ -274,7 +275,7 @@ return t.spec(
 		)
 
 		it(
-			"Go unit tests pass for internal/assets, internal/release, internal/cmd/reachcheck, internal/cmd/replacefile, and cmd/zn native registry",
+			"Go unit tests pass for internal/assets, internal/release, internal/wrapper, internal/cmd/wrap, internal/cmd/reachcheck, internal/cmd/replacefile, internal/boundcmd, internal/dispatch, internal/trackerstate, and internal/host",
 			function()
 				local godir = `{BASE}/go-tests`
 				if fs.isDir(godir) then
@@ -302,11 +303,18 @@ return t.spec(
 					"-count=1",
 					"./internal/assets",
 					"./internal/release",
+					"./internal/wrapper",
+					"./internal/cmd/wrap",
 					"./internal/cmd/reachcheck",
 					"./internal/cmd/replacefile",
+					"./internal/boundcmd",
+					"./internal/dispatch",
+					"./internal/trackerstate",
 				}, { cwd = godir, env = goEnv })
 				t.assert(r.ok, `go test cutover packages failed ({r.code}):\n{r.stdout}\n{r.stderr}`)
 				t.expect(has(r.stdout, "internal/assets")).toBe(true)
+				t.expect(has(r.stdout, "internal/wrapper")).toBe(true)
+				t.expect(has(r.stdout, "internal/cmd/wrap")).toBe(true)
 				t.expect(has(r.stdout, "internal/cmd/reachcheck")).toBe(true)
 				t.expect(has(r.stdout, "internal/cmd/replacefile")).toBe(true)
 

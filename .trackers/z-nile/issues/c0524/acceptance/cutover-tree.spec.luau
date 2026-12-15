@@ -1,8 +1,10 @@
 --!strict
--- c0524 AC1: Zero legacy engine Luau, lib Luau, root scripts Luau, lib Perl, standalone Luau, or embedded-Lune
--- packaging files remain, and nativeGoCommands registers all live zn commands with TestNativeGoCommands passing.
+-- c0524 AC1: Zero legacy engine Luau, lib Luau, root scripts Luau, lib Perl, standalone Luau, embedded-Lune
+-- packaging, or white-box engine-only helper files remain, and nativeGoCommands registers all live zn commands
+-- with TestNativeGoCommands passing.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local renamed = require("@tests/lib/renamed")
 local t = require("@tests/lib/t")
 
 local function trim(s: string): string
@@ -42,23 +44,28 @@ end
 
 return t.spec("c0524 AC1 cutover tree and Go command registry", function(it)
 	it(
-		"no legacy engine Luau, lib Luau, root scripts Luau, lib Perl, standalone Luau, or Lune packaging files remain",
+		"no legacy engine Luau, lib Luau, root scripts Luau, lib Perl, standalone Luau, Lune packaging, or white-box helper files remain",
 		function()
 			t.expect(findWithExt("z-nile/engine", ".luau", true)).toEqual({})
 			t.expect(findWithExt("z-nile/lib", ".luau", false)).toEqual({})
 			t.expect(findWithExt("scripts", ".luau", true)).toEqual({})
 			t.expect(findWithExt("z-nile/lib", ".pl", false)).toEqual({})
 
+			t.expect(fs.isFile(`{TOP}/z-nile/engine/board.html`)).toBe(false)
+			t.expect(fs.isFile(`{TOP}/z-nile/templates/board.html`)).toBe(true)
+
 			local retiredTop = {
 				"z-nile/affected.luau",
 				"z-nile/go-parity.luau",
 				"z-nile/guard-bash.luau",
+				"z-nile/local-limit.luau",
 				"z-nile/reach-check.luau",
 				"z-nile/record.luau",
 				"z-nile/roots.luau",
 				"z-nile/specs.luau",
 				"z-nile/vacuous-exempt.luau",
 				"z-nile/watch-check.luau",
+				"z-nile/watch-trace.luau",
 			}
 			local strayTop: { string } = {}
 			for _, rel in retiredTop do
@@ -81,6 +88,19 @@ return t.spec("c0524 AC1 cutover tree and Go command registry", function(it)
 				end
 			end
 			t.expect(strayGo).toEqual({})
+
+			local retiredHelpers = {
+				"z-nile/tests/lib/modelspin.luau",
+				`z-nile/tests/{"acceptance"}/{renamed.id("c0042")}/ondisk.luau`,
+				`z-nile/tests/{"acceptance"}/{renamed.id("c0120")}/checkpaths.luau`,
+			}
+			local strayHelpers: { string } = {}
+			for _, rel in retiredHelpers do
+				if fs.isFile(`{TOP}/{rel}`) then
+					table.insert(strayHelpers, rel)
+				end
+			end
+			t.expect(strayHelpers).toEqual({})
 		end
 	)
 
@@ -103,7 +123,6 @@ return t.spec("c0524 AC1 cutover tree and Go command registry", function(it)
 				'"done"',
 				'"find"',
 				'"finish"',
-				'"gate-queue"',
 				'"go-status"',
 				'"guard-bash"',
 				'"idea"',
@@ -113,8 +132,10 @@ return t.spec("c0524 AC1 cutover tree and Go command registry", function(it)
 				'"lessons"',
 				'"list"',
 				'"live"',
+				'"local-limit"',
 				'"metrics"',
 				'"new"',
+				'"preflight"',
 				'"reach-check"',
 				'"ready"',
 				'"reap"',
@@ -137,8 +158,10 @@ return t.spec("c0524 AC1 cutover tree and Go command registry", function(it)
 				'"version"',
 				'"watch-check"',
 				'"watch-net"',
+				'"watch-trace"',
 				'"work"',
 				'"worktree"',
+				'"wrap"',
 			}
 			local missing: { string } = {}
 			for _, tok in required do
@@ -147,6 +170,7 @@ return t.spec("c0524 AC1 cutover tree and Go command registry", function(it)
 				end
 			end
 			t.expect(missing).toEqual({})
+			t.expect(has(src, '"gate-queue"')).toBe(false)
 
 			if fs.isDir(BASE) then
 				fs.removeDir(BASE)
