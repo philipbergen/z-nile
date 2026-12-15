@@ -37,6 +37,7 @@ type RunOptions struct {
 	Grace        time.Duration
 	PollInterval time.Duration
 	StarterGone  func() bool
+	Signal       SignalFunc
 }
 
 // RunResult reports the outcome and measured timing of a RunBounded invocation.
@@ -130,12 +131,14 @@ func RunBounded(ctx context.Context, name string, args []string, opts RunOptions
 		return RunResult{}, err
 	}
 	pgid := cmd.Process.Pid
+	if pgid <= 1 {
+		_ = cmd.Wait()
+		return RunResult{}, fmt.Errorf("bounded: %w: pgid %d", ErrInvalidTarget, pgid)
+	}
 
 	pipeRead, pipeWrite, err := os.Pipe()
 	if err != nil {
-		if pgid > 1 {
-			_ = syscall.Kill(-pgid, syscall.SIGKILL)
-		}
+		_ = SignalGroupWith(opts.Signal, pgid, syscall.SIGKILL)
 		_ = cmd.Wait()
 		return RunResult{}, fmt.Errorf("bounded: lifeline pipe: %w", err)
 	}
@@ -143,7 +146,7 @@ func RunBounded(ctx context.Context, name string, args []string, opts RunOptions
 	lifeline := exec.Command(
 		"sh",
 		"-c",
-		`trap '' INT TERM HUP; read -r _ <&3 || true; kill -TERM -"$1" 2>/dev/null; sleep "$2"; kill -KILL -"$1" 2>/dev/null`,
+		BoundedLifelineScript(),
 		"sh",
 		strconv.Itoa(pgid),
 		strconv.FormatFloat(grace.Seconds(), 'f', 3, 64),
@@ -153,9 +156,7 @@ func RunBounded(ctx context.Context, name string, args []string, opts RunOptions
 	if err := lifeline.Start(); err != nil {
 		_ = pipeRead.Close()
 		_ = pipeWrite.Close()
-		if pgid > 1 {
-			_ = syscall.Kill(-pgid, syscall.SIGKILL)
-		}
+		_ = SignalGroupWith(opts.Signal, pgid, syscall.SIGKILL)
 		_ = cmd.Wait()
 		return RunResult{}, fmt.Errorf("bounded: start lifeline: %w", err)
 	}
@@ -193,9 +194,7 @@ func RunBounded(ctx context.Context, name string, args []string, opts RunOptions
 			return
 		}
 		stopping = true
-		if pgid > 1 {
-			_ = syscall.Kill(-pgid, syscall.SIGTERM)
-		}
+		_ = SignalGroupWith(opts.Signal, pgid, syscall.SIGTERM)
 		graceTimer = time.NewTimer(grace)
 		graceC = graceTimer.C
 	}
@@ -224,16 +223,12 @@ func RunBounded(ctx context.Context, name string, args []string, opts RunOptions
 		case <-graceC:
 			graceC = nil
 			killed = true
-			if pgid > 1 {
-				_ = syscall.Kill(-pgid, syscall.SIGKILL)
-			}
+			_ = SignalGroupWith(opts.Signal, pgid, syscall.SIGKILL)
 		}
 	}
 
 	// Kill any lingering descendants and the in-group lifeline first, then close the pipe and reap the lifeline.
-	if pgid > 1 {
-		_ = syscall.Kill(-pgid, syscall.SIGKILL)
-	}
+	_ = SignalGroupWith(opts.Signal, pgid, syscall.SIGKILL)
 	_ = pipeWrite.Close()
 	_ = lifeline.Wait()
 

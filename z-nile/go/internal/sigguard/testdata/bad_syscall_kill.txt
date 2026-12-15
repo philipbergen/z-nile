@@ -1,0 +1,22 @@
+package bad
+
+import (
+	"os"
+	sc "syscall"
+	"znile/internal/proc"
+)
+
+var ref = sc.Kill
+
+func direct(group int) {
+	_ = sc.Kill(-group, sc.SIGKILL)
+	_, _, _ = sc.Syscall(sc.SYS_KILL, 2, 15, 0)
+	_, _, _ = sc.Syscall6(sc.SYS_KILL, 2, 15, 0, 0, 0, 0)
+	_, _, _ = sc.RawSyscall(sc.SYS_KILL, 2, 15, 0)
+	_, _, _ = sc.RawSyscall6(sc.SYS_KILL, 2, 15, 0, 0, 0, 0)
+	p, _ := os.FindProcess(-1)
+	_ = p
+	q := os.Process{Pid: -1}
+	_ = q
+	_ = proc.StopOwnGroup()
+}

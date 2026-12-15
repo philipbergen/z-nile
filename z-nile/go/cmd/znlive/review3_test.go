@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"znile/internal/proc"
 	"znile/internal/where"
 )
 
@@ -44,11 +45,11 @@ func daemonPid(t *testing.T, r *rig, dir string) int {
 
 func waitGone(t *testing.T, pid int) {
 	t.Helper()
-	for i := 0; i < 500 && syscall.Kill(pid, 0) == nil; i++ {
+	for i := 0; i < 500 && proc.ProbePID(pid) == nil; i++ {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if syscall.Kill(pid, 0) == nil {
-		syscall.Kill(pid, syscall.SIGKILL)
+	if proc.ProbePID(pid) == nil {
+		_ = proc.SignalPID(pid, syscall.SIGKILL)
 		t.Errorf("daemon %d did not exit", pid)
 	}
 }

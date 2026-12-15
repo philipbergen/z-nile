@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"znile/internal/live"
+	"znile/internal/proc"
 	"znile/internal/where"
 	"znile/internal/wire"
 )
@@ -63,7 +64,7 @@ func newRig(t *testing.T) *rig {
 				c.Process.Kill()
 				c.Wait()
 			}
-			if syscall.Kill(c.Process.Pid, 0) == nil {
+			if proc.ProbePID(c.Process.Pid) == nil {
 				t.Errorf("daemon %d is still alive", c.Process.Pid)
 			}
 		}

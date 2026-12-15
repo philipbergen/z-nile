@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"znile/internal/proc"
 )
 
 // The fifth review round of f0428 step 4 (review-004.md): each test names the finding it guards.
@@ -69,8 +71,8 @@ func endPty(t *testing.T, dir string, cmd *exec.Cmd, in io.WriteCloser) {
 	for _, f := range []string{"zn", "engine"} {
 		if pid := pidIn(t, filepath.Join(dir, f)); pid > 1 {
 			if pg, err := syscall.Getpgid(pid); err == nil && pg > 1 && pg != syscall.Getpgrp() {
-				syscall.Kill(-pg, syscall.SIGCONT)
-				syscall.Kill(-pg, syscall.SIGKILL)
+				_ = proc.SignalGroup(pg, syscall.SIGCONT)
+				_ = proc.SignalGroup(pg, syscall.SIGKILL)
 			}
 			killPid(pid)
 		}
@@ -81,14 +83,14 @@ func endPty(t *testing.T, dir string, cmd *exec.Cmd, in io.WriteCloser) {
 }
 
 func psState(pid int) string {
-	ps, err := exec.LookPath("ps")
-	if err != nil {
-		return "(no ps)"
+	info, ok := proc.Inspect(pid)
+	if !ok {
+		return ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	out, _ := exec.CommandContext(ctx, ps, "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
-	return strings.TrimSpace(string(out))
+	if info.Stopped {
+		return "T"
+	}
+	return "R"
 }
 
 // Q1: with a terminal, the engine is the terminal's foreground group: a program of the engine that prompts on
@@ -180,8 +182,11 @@ func TestTtyHelper(t *testing.T) {
 	argv, env := []string{p}, []string{"PATH=/usr/bin:/bin", "ZN_TTY_MODE=" + mode}
 	switch mode {
 	case "where": // where the terminal is while the engine runs: its foreground group, and the engine's group
+		if tmp := os.Getenv("TMPDIR"); tmp != "" {
+			env = append(env, "TMPDIR="+tmp)
+		}
 		os.WriteFile(p, []byte("#!/bin/sh\necho $$ > "+sq(dir+"/engine")+"\n"+
-			"echo $(ps -o tpgid= -p $$) $(ps -o pgid= -p $$) > "+sq(dir+"/where")+"\nexit 0\n"), 0o755)
+			"ZN_WHERE_HELPER="+sq(dir+"/where")+" exec "+helperLine("TestWhereHelper")+"\n"), 0o755)
 	case "stop":
 		os.WriteFile(p, []byte("#!/bin/sh\necho $$ > "+sq(dir+"/engine")+"\necho ready > "+sq(dir+"/ready")+"\n"+
 			"until [ -f "+sq(dir+"/go")+" ]; do /bin/sleep 0.05; done\nexit 0\n"), 0o755)
@@ -212,6 +217,21 @@ func TestTtyHelper(t *testing.T) {
 	os.Rename(filepath.Join(dir, "code.tmp"), filepath.Join(dir, "code"))
 }
 
+// TestWhereHelper prints the terminal's foreground group and its own process group via proc.Inspect (no setuid ps).
+func TestWhereHelper(t *testing.T) {
+	outPath := os.Getenv("ZN_WHERE_HELPER")
+	if outPath == "" {
+		t.Skip("run by TestTtyHelper mode where")
+	}
+	info, ok := proc.Inspect(os.Getpid())
+	if !ok {
+		t.Fatalf("proc.Inspect(%d) failed", os.Getpid())
+	}
+	if err := os.WriteFile(outPath, []byte(fmt.Sprintf("%d %d\n", info.TPGID, info.PGID)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Q1, T2: Ctrl-Z (a TSTP to zn) stops the engine and zn's whole group together (the script that started zn sees its job
 // stopped), and a CONT to that group continues them all. zn is started by a script, in a group of its own (never the
 // test's: zn stops its own group).
@@ -230,8 +250,8 @@ func TestStopAndContinueTogether(t *testing.T) {
 	defer func() { // the engine's group and zn's, continued first so stopped ones die too
 		for _, pg := range []int{pidIn(t, filepath.Join(dir, "engine")), group} {
 			if pg > 1 && pg != syscall.Getpgrp() {
-				syscall.Kill(-pg, syscall.SIGCONT)
-				syscall.Kill(-pg, syscall.SIGKILL)
+				_ = proc.SignalGroup(pg, syscall.SIGCONT)
+				_ = proc.SignalGroup(pg, syscall.SIGKILL)
 			}
 		}
 		sh.Wait()
@@ -240,7 +260,7 @@ func TestStopAndContinueTogether(t *testing.T) {
 		t.Fatal("the engine never started")
 	}
 	zn, engine := pidIn(t, filepath.Join(dir, "zn")), pidIn(t, filepath.Join(dir, "engine"))
-	syscall.Kill(zn, syscall.SIGTSTP)
+	_ = proc.SignalPID(zn, syscall.SIGTSTP)
 	for _, pid := range []int{zn, engine, group} {
 		deadline := time.Now().Add(10 * time.Second)
 		for !strings.HasPrefix(psState(pid), "T") && time.Now().Before(deadline) {
@@ -251,7 +271,7 @@ func TestStopAndContinueTogether(t *testing.T) {
 		}
 	}
 	os.WriteFile(filepath.Join(dir, "go"), nil, 0o644)
-	syscall.Kill(-group, syscall.SIGCONT)
+	_ = proc.SignalGroup(group, syscall.SIGCONT)
 	if !waitFor(t, filepath.Join(dir, "done"), 10*time.Second) || !waitFor(t, filepath.Join(dir, "after"), 10*time.Second) {
 		t.Errorf("the engine or the script did not go on after CONT (engine %s, zn %s, script %s)", psState(engine), psState(zn), psState(group))
 	}

@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"znile/internal/proc"
 )
 
 // The fourth review round of f0428 step 4 (review-003.md): each test names the finding it guards.
@@ -217,8 +219,8 @@ func TestAWaitingZnSaysTheHolderIsStopped(t *testing.T) {
 	if !exists(ready) {
 		t.Fatal("the helper never took the lock")
 	}
-	syscall.Kill(helper.Process.Pid, syscall.SIGSTOP)
-	defer syscall.Kill(helper.Process.Pid, syscall.SIGCONT)
+	_ = proc.SignalPID(helper.Process.Pid, syscall.SIGSTOP)
+	defer proc.SignalPID(helper.Process.Pid, syscall.SIGCONT)
 	waitStopped(t, helper.Process.Pid) // round 5 (Q7): ps says it is stopped before the lock is asked for
 	_, err := LockTracker(f.tracker_(), 200*time.Millisecond)
 	refusal(t, err, ReasonLock, "is stopped")

@@ -249,7 +249,7 @@ if [[ -n $plan ]]; then
   [[ -n $go_note ]] && printf '%s\n' "$go_note"
   [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
   if [[ -n $go_checks ]]; then
-    printf 'go format: gofmt -l z-nile/go\ngo vet: go vet ./... in z-nile/go\ngo test: go test ./... in z-nile/go\n'
+    printf 'go format: gofmt -l z-nile/go\ngo vet: go vet ./... in z-nile/go\ngo signal-guard: go run ./cmd/sigguard . in z-nile/go\ngo test: pickman_signal_jail -- go test ./... in z-nile/go\n'
   fi
   [[ -n $go_build ]] && printf 'go build: znlive\n'
   for i in "${!names[@]}"; do
@@ -361,13 +361,17 @@ go_format() {
   bad=$(cd z-nile/go && gofmt -l .) || return 1
   [[ -z $bad ]] || { printf 'gofmt: these files need formatting (gofmt -w):\n%s\n' "$bad"; return 1; }
 }
+go_test_guarded() {
+  go_in go run ./cmd/sigguard . || return 1
+  go_in pickman_signal_jail -- go test -count=1 -timeout 300s ./...
+}
 root_dir=$(pwd -P)
 if [[ -n $go_checks ]]; then
   par_start "go format (gofmt -l z-nile/go)" go_format
   par_start "go vet (z-nile/go)" go_in go vet ./...
   # The limit is per package and only bounds a hang. 120s failed two full gates in a row on 2026-11-23 with nothing wrong:
   # internal/host takes 100 to 140 s on a loaded machine (several gates queued, Spotlight indexing the worktrees).
-  par_start "go test (z-nile/go)" go_in go test -count=1 -timeout 300s ./...
+  par_start "go test (z-nile/go)" go_test_guarded
 fi
 if [[ -n $go_build ]]; then
   par_start "go build (znlive)" bash z-nile/lib/gobuild.sh "$root_dir" "$root_dir/.cache/bin/znlive"

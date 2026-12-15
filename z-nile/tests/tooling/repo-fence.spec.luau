@@ -387,6 +387,11 @@ ALLOWED[`z-nile/tests/acceptance/{D0605}/repo-fence-hooks.spec.luau`] = {
 	hooksPath = "sets or tests core.hooksPath inside the throwaway .cache fixture checkout only (d0605)",
 	["sandbox-exec"] = "sets PICKMAN_TEST_JAIL for the throwaway .cache fixture child process only (d0605)",
 }
+-- d0603: its acceptance spec passes PICKMAN_TEST_FENCE as a peeled arg in a .cache fixture to prove pickman_signal_jail refuses it
+local D0603 = renamed.id("d0603")
+ALLOWED[`z-nile/tests/acceptance/{D0603}/signal-jail.spec.luau`] = {
+	PICKMAN_TEST_FENCE = "passes PICKMAN_TEST_FENCE as a peeled arg in a .cache fixture to prove pickman_signal_jail refuses it (d0603)",
+}
 -- The guard's own hooks (and their helper .repo.sh) name what they guard.
 local EXEMPT_DIRS = { "z-nile/lib/git-hooks/" }
 local function exempt(path: string): boolean

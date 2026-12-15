@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"znile/internal/proc"
 )
 
 // The fourth review round of f0428 step 4 (review-003.md): each test names the finding it guards.
@@ -40,7 +42,7 @@ func pidIn(t *testing.T, p string) int {
 
 func gone(pid int) bool {
 	for i := 0; i < 100; i++ {
-		if syscall.Kill(pid, 0) != nil {
+		if proc.ProbePID(pid) != nil {
 			return true
 		}
 		time.Sleep(20 * time.Millisecond)
@@ -81,7 +83,7 @@ func runBounded(t *testing.T, path string, out, errw io.Writer, group string, wi
 	case <-time.After(within):
 		if pid := pidIn(t, group); pid > 1 { // the engine's group, never the test's own
 			if pg, err := syscall.Getpgid(pid); err == nil && pg > 1 && pg != syscall.Getpgrp() {
-				syscall.Kill(-pg, syscall.SIGKILL)
+				_ = proc.SignalGroup(pg, syscall.SIGKILL)
 			}
 			killPid(pid)
 		}
@@ -141,7 +143,7 @@ func TestRunChildForwardsSignalsToTheGroup(t *testing.T) {
 					t.Error("the engine never started")
 					return
 				}
-				syscall.Kill(os.Getpid(), sig) // as a terminal or a supervisor sends it to zn
+				_ = proc.SignalPID(os.Getpid(), sig) // as a terminal or a supervisor sends it to zn
 			})
 			if _, err := os.Stat(filepath.Join(dir, "got")); err != nil {
 				t.Errorf("%s did not reach the engine (code %d)", sig, r.code)
@@ -168,7 +170,7 @@ func TestRunChildReportsASignalAs128PlusN(t *testing.T) {
 	p = script(t, "echo $$ > '"+dir+"/group'\necho ready > '"+dir+"/ready'\nwhile :; do /bin/sleep 0.05; done\n")
 	r = runBounded(t, p, io.Discard, io.Discard, filepath.Join(dir, "group"), 15*time.Second, func() {
 		if waitFor(t, filepath.Join(dir, "ready"), 10*time.Second) {
-			syscall.Kill(os.Getpid(), syscall.SIGTERM)
+			_ = proc.SignalPID(os.Getpid(), syscall.SIGTERM)
 		}
 	})
 	if r.err != nil || r.code != 128+15 {
@@ -420,6 +422,6 @@ func TestAnEngineErrorStillRefreshes(t *testing.T) {
 // process of the user.
 func killPid(pid int) {
 	if pid > 1 {
-		syscall.Kill(pid, syscall.SIGKILL)
+		_ = proc.SignalPID(pid, syscall.SIGKILL)
 	}
 }

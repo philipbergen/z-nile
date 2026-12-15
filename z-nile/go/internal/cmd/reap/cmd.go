@@ -15,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"znile/internal/proc"
 )
 
 // ParsedFlags holds the CLI switches parsed for zn reap.
@@ -642,7 +644,7 @@ func Run(ctx context.Context, args []string, r Runner) int {
 	}
 	signalFn := r.Signal
 	if signalFn == nil {
-		signalFn = syscall.Kill
+		signalFn = proc.SignalPID
 	}
 	sleepFn := r.Sleep
 	if sleepFn == nil {

@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"znile/internal/proc"
 )
 
 // stopAutostarted ends the daemon an op started, and waits for its pid to go.
@@ -21,11 +23,11 @@ func (r *rig) stopAutostarted(dir string) {
 	}
 	pid := int(parse(r.t, out)["pid"].(float64))
 	r.zn(dir, "shutdown")
-	for i := 0; i < 300 && syscall.Kill(pid, 0) == nil; i++ {
+	for i := 0; i < 300 && proc.ProbePID(pid) == nil; i++ {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if syscall.Kill(pid, 0) == nil {
-		syscall.Kill(pid, syscall.SIGKILL)
+	if proc.ProbePID(pid) == nil {
+		_ = proc.SignalPID(pid, syscall.SIGKILL)
 		r.t.Errorf("daemon %d did not shut down", pid)
 	}
 }

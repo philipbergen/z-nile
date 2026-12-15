@@ -17,6 +17,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"znile/internal/proc"
 )
 
 // versionTimeout bounds the one probe Find may run (a test lowers it).
@@ -97,23 +99,10 @@ func executable(p string) bool {
 func Command(ctx context.Context, name string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
+	cmd.Cancel = func() error { return proc.SignalGroup(cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = time.Second
 	return cmd
 }
-
-// lifelineScript runs "$@" and, beside it, waits on fd 3: a pipe whose only write end the starting process holds. When
-// that process ends, however it ends (SIGKILL included), the pipe closes and the whole process group (the program and
-// everything it started) is killed. When the program ends first, the watcher is stopped and its status is returned.
-const lifelineScript = `exec 3<&0
-"$@" </dev/null 3<&- &
-c=$!
-{ read -r _ <&3; kill -9 0; } &
-w=$!
-wait "$c"
-s=$?
-kill "$w" 2>/dev/null
-exit "$s"`
 
 // RunLifeline runs name with args in dir and env, bounded by ctx, in a process group of its own that dies with the
 // calling process: zn's registry read never outlives zn, even when zn is killed outright.
@@ -123,7 +112,7 @@ func RunLifeline(ctx context.Context, dir string, env []string, stdout, stderr i
 		return err
 	}
 	defer w.Close()
-	cmd := Command(ctx, "/bin/sh", append([]string{"-c", lifelineScript, "lifeline", name}, args...)...)
+	cmd := Command(ctx, "/bin/sh", append([]string{"-c", proc.ChildLifelineScript(), "lifeline", name}, args...)...)
 	cmd.Dir, cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = dir, env, r, stdout, stderr
 	err = cmd.Start()
 	r.Close() // the child holds the read end; zn keeps only the write end, the lifeline itself

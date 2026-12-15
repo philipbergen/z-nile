@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"znile/internal/host"
+	"znile/internal/proc"
 )
 
 // builtInAHost is every engine command the front door lets through: the ones proven in a host.
@@ -346,11 +347,11 @@ func TestTheRegistryReadIsBounded(t *testing.T) {
 	case <-time.After(20 * time.Second):
 		t.Fatal("the read did not stop when its context ended")
 	}
-	for i := 0; i < 100 && syscall.Kill(pid, 0) == nil; i++ {
+	for i := 0; i < 100 && proc.ProbePID(pid) == nil; i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if syscall.Kill(pid, 0) == nil {
-		syscall.Kill(pid, syscall.SIGKILL)
+	if proc.ProbePID(pid) == nil {
+		_ = proc.SignalPID(pid, syscall.SIGKILL)
 		t.Errorf("the read's child (pid %d) outlived it", pid)
 	}
 }
