@@ -10,7 +10,6 @@ z-nile/go/cmd/znlive/autostart_test.go
 z-nile/go/cmd/znlive/budget_test.go
 z-nile/go/cmd/znlive/review3_test.go
 z-nile/go/cmd/znlive/znlive_test.go
-z-nile/go/internal/cmd/gatequeue/gatequeue.go
 z-nile/go/internal/cmd/reap/cmd.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_round4_test.go

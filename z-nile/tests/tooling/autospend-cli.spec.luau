@@ -718,30 +718,30 @@ return t.spec("c0466 autospend and preflight CLI", function(it)
 			t.expect(type(splitFn)).toBe("function")
 			t.expect(type(mergeFn)).toBe("function")
 			local rem, sat = splitFn(
-				{ "tests/tooling/gatequeue.spec.luau", "tests/tooling/other.spec.luau" },
-				{ "gatequeue", "repo-fence" },
+				{ "tests/tooling/repo-fence.spec.luau", "tests/tooling/other.spec.luau" },
+				{ "repo-fence", "scanning-loops" },
 				"z-nile/"
 			)
 			t.expect(#rem).toBe(1)
 			t.expect(rem[1]).toBe("tests/tooling/other.spec.luau")
 			t.expect(#sat).toBe(1)
-			t.expect(sat[1]).toBe("z-nile/tests/tooling/gatequeue.spec.luau")
+			t.expect(sat[1]).toBe("z-nile/tests/tooling/repo-fence.spec.luau")
 
 			local preflightText = table.concat({
-				"z-nile/tests/tooling/gatequeue.spec.luau",
-				"\tgatequeue guard passes",
 				"z-nile/tests/tooling/repo-fence.spec.luau",
 				"\trepo fence passes",
+				"z-nile/tests/meta/scanning-loops.spec.luau",
+				"\tloops pass",
 				"",
 			}, "\n")
 			local merged = mergeFn(preflightText, "", sat)
-			t.expect(merged).toBe("z-nile/tests/tooling/gatequeue.spec.luau\n\tgatequeue guard passes\n")
+			t.expect(merged).toBe("z-nile/tests/tooling/repo-fence.spec.luau\n\trepo fence passes\n")
 
 			local existing = "z-nile/tests/tooling/other.spec.luau\n\tother passes\n"
 			local mergedBoth = mergeFn(preflightText, existing, sat)
 			t.expect(mergedBoth).toBe(
-				"z-nile/tests/tooling/gatequeue.spec.luau\n\tgatequeue guard passes\n"
-					.. "z-nile/tests/tooling/other.spec.luau\n\tother passes\n"
+				"z-nile/tests/tooling/other.spec.luau\n\tother passes\n"
+					.. "z-nile/tests/tooling/repo-fence.spec.luau\n\trepo fence passes\n"
 			)
 		end
 	)
@@ -781,19 +781,18 @@ return t.spec("c0466 autospend and preflight CLI", function(it)
 				["z-nile/tests/acceptance/c0077/cache-paths.spec.luau"] = passSpec("cache", "cache ok"),
 				["z-nile/tests/acceptance/c0077/cache-paths.watch.txt"] = "z-nile/engine/autospend.luau\n",
 				["z-nile/tests/tooling/repo-fence.spec.luau"] = passSpec("fence", "fence ok"),
-				["z-nile/tests/tooling/repo-fence.watch.txt"] = "z-nile/engine/autospend.luau\n",
-				["z-nile/tests/tooling/gatequeue.watch.txt"] = "z-nile/engine/dummy_c0466_gatequeue.txt\n",
+				["z-nile/tests/tooling/repo-fence.watch.txt"] = "z-nile/engine/dummy_c0466_repofence.txt\n",
 				["z-nile/tests/tooling/autospend-cli.watch.txt"] = "z-nile/engine/autospend.luau\n",
 				["pickman/src/alpha.luau"] = "--!strict\nreturn { alpha = 1 }\n",
 				["pickman/tests/unit/alpha.spec.luau"] = passSpec("alpha", "alpha ok"),
 				["pickman/tests/unit/alpha.watch.txt"] = "pickman/src/alpha.luau\n",
 			})
-			local runsLog = `{h.f.base}/gatequeue-runs.log`
+			local runsLog = `{h.f.base}/repofence-runs.log`
 			local gateSpec = "--!strict\nlocal fs = "
 				.. R
 				.. '("@lune/fs")\nlocal t = '
 				.. R
-				.. '("@tests/lib/t")\nreturn t.spec("gatequeue", function(it)\n\tit("gatequeue guard passes", function()\n\t\tlocal prev = if fs.isFile("'
+				.. '("@tests/lib/t")\nreturn t.spec("repo-fence", function(it)\n\tit("repo fence passes", function()\n\t\tlocal prev = if fs.isFile("'
 				.. runsLog
 				.. '") then fs.readFile("'
 				.. runsLog
@@ -822,7 +821,7 @@ return t.spec("c0466 autospend and preflight CLI", function(it)
 			do
 				copyToMain(rel)
 			end
-			fs.writeFile(`{h.f.main}/z-nile/tests/tooling/gatequeue.spec.luau`, gateSpec)
+			fs.writeFile(`{h.f.main}/z-nile/tests/tooling/repo-fence.spec.luau`, gateSpec)
 			fixture.git(h.f.main, { "add", "-A" })
 			fixture.git(h.f.main, { "commit", "-qm", "seed test runners and guard specs" })
 			fixture.git(h.f.main, { "push", "-q", "origin", "main" })
@@ -834,9 +833,9 @@ return t.spec("c0466 autospend and preflight CLI", function(it)
 			mustOk(znIn(h, wt, { "start", "R0010" }), "start")
 
 			-- (a) Sole affected spec is a preflight guard spec: runs once and appears in results.txt
-			fs.writeFile(`{wt}/z-nile/engine/dummy_c0466_gatequeue.txt`, "change\n")
+			fs.writeFile(`{wt}/z-nile/engine/dummy_c0466_repofence.txt`, "change\n")
 			fixture.git(wt, { "add", "-A" })
-			fixture.git(wt, { "commit", "-qm", "touch gatequeue trigger" })
+			fixture.git(wt, { "commit", "-qm", "touch repo-fence trigger" })
 			mustOk(
 				znIn(h, wt, { "finish", "c0010" }, { PICKMAN_DONE_GATE = "1", PICKMAN_PREFLIGHT = "1" }),
 				"finish sole guard spec"
@@ -849,7 +848,7 @@ return t.spec("c0466 autospend and preflight CLI", function(it)
 			end
 			t.expect(runLines).toBe(1)
 			local resA = fixture.git(wt, { "show", "HEAD:.trackers/pickman/issues/active/c0010/results.txt" })
-			t.expect(resA).toBe("z-nile/tests/tooling/gatequeue.spec.luau\n\tgatequeue guard passes")
+			t.expect(resA).toBe("z-nile/tests/tooling/repo-fence.spec.luau\n\trepo fence passes")
 
 			-- (b) Game-only change (z-nile affected list is empty): no z-nile guard spec in results.txt
 			local hGame = fakecli.new("c0466-autospend-cli-preflight-game", {
@@ -878,8 +877,6 @@ return t.spec("c0466 autospend and preflight CLI", function(it)
 				["z-nile/tests/acceptance/c0077/cache-paths.watch.txt"] = "z-nile/engine/autospend.luau\n",
 				["z-nile/tests/tooling/repo-fence.spec.luau"] = passSpec("fence", "fence ok"),
 				["z-nile/tests/tooling/repo-fence.watch.txt"] = "z-nile/engine/autospend.luau\n",
-				["z-nile/tests/tooling/gatequeue.spec.luau"] = passSpec("gatequeue", "gatequeue ok"),
-				["z-nile/tests/tooling/gatequeue.watch.txt"] = "z-nile/engine/autospend.luau\n",
 				["pickman/src/alpha.luau"] = "--!strict\nreturn { alpha = 1 }\n",
 				["pickman/tests/unit/alpha.spec.luau"] = passSpec("alpha", "alpha ok"),
 				["pickman/tests/unit/alpha.watch.txt"] = "pickman/src/alpha.luau\n",

@@ -1,5 +1,6 @@
 --!strict
--- c0521 AC4: Both-form CLI parity spec for `./zn run`, `./zn gate-queue`, and `./zn reap --auto`.
+-- c0521 AC4: Both-form CLI parity spec for `./zn run` and `./zn reap --auto`.
+-- c0545 override: `./zn gate-queue` was removed with its case.
 -- Runs under `lune run z-nile/go-parity` against both Luau (`ZN_GO_BIN=""`) and Go (`ZN_GO_BIN=<built zn>`),
 -- and also passes standalone under `lune run tests/run`.
 -- Requires only @lune/* and @tests/lib/* (zero Engine Luau). Fixtures live under .cache/c0521-cli-parity.
@@ -8,7 +9,6 @@ local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
-local task = require("@lune/task")
 
 local function trim(s: string): string
 	return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
@@ -40,17 +40,7 @@ local function makeFixture(name: string): string
 	return fx
 end
 
-local function waitForFile(path: string): boolean
-	for _ = 1, 200 do
-		if fs.isFile(path) then
-			return true
-		end
-		task.wait(0.05)
-	end
-	return false
-end
-
-return t.spec("c0521 AC4 CLI parity for run, gate-queue, and reap --auto", function(it)
+return t.spec("c0521 AC4 CLI parity for run and reap --auto", function(it)
 	it(
 		"./zn run keeps exit codes, streams, deadline, CPU limit, timeout, report, and measure buffer",
 		function()
@@ -128,63 +118,6 @@ return t.spec("c0521 AC4 CLI parity for run, gate-queue, and reap --auto", funct
 			t.expect(cols[11]).toBe("tokens,ai")
 		end
 	)
-
-	it("./zn gate-queue reports empty and live held queues", function()
-		local fx = makeFixture("gatequeue")
-		fs.writeDir(SCRATCH)
-		local emptyDir = `{SCRATCH}/gq-empty`
-		local r0 = fixture.exec(fx, "./zn", { "gate-queue" }, {
-			env = { ZN_GATE_QUEUE_DIR = emptyDir },
-		})
-		t.expect(r0.code).toBe(0)
-		t.expect(r0.stdout).toBe("no gate is running\n")
-
-		local heldDir = `{SCRATCH}/gq-held`
-		fs.writeDir(`{heldDir}/waiting`)
-		local upPath = `{SCRATCH}/gq.up`
-		local relPath = `{SCRATCH}/gq.rel`
-		local donePath = `{SCRATCH}/gq.done`
-		local holderScript = table.concat({
-			"use Fcntl qw(:flock O_RDWR O_CREAT);",
-			"my ($lock, $up, $rel, $done) = @ARGV;",
-			"sysopen(my $fh, $lock, O_RDWR|O_CREAT, 0600) or die $!;",
-			"flock($fh, LOCK_EX) or die $!;",
-			"truncate($fh, 0);",
-			'syswrite($fh, "pid=$$\tcheckout=/fixture/parity\tmode=affected\tsince=" . time . "\n");',
-			'open(my $u, ">", $up) and close($u);',
-			"for (1..300) { last if -e $rel; select(undef, undef, undef, 0.05); }",
-			'open(my $d, ">", $done) and close($d);',
-		}, " ")
-		local holderPath = `{SCRATCH}/holder.pl`
-		fs.writeFile(holderPath, holderScript)
-		process.exec("sh", {
-			"-c",
-			`( perl "$1" "$2" "$3" "$4" "$5" ) </dev/null >/dev/null 2>&1 &`,
-			"sh",
-			holderPath,
-			`{heldDir}/lock`,
-			upPath,
-			relPath,
-			donePath,
-		})
-		t.assert(waitForFile(upPath), "holder did not acquire lock")
-
-		local r1 = fixture.exec(fx, "./zn", { "gate-queue" }, {
-			env = { ZN_GATE_QUEUE_DIR = heldDir },
-		})
-		fs.writeFile(relPath, "go\n")
-		t.assert(waitForFile(donePath), "holder did not exit")
-		t.expect(r1.code).toBe(0)
-		t.expect(has(r1.stdout, "running: pid ")).toBe(true)
-		t.expect(has(r1.stdout, "checkout /fixture/parity")).toBe(true)
-		t.expect(has(r1.stdout, "mode affected")).toBe(true)
-
-		local r2 = fixture.exec(fx, "./zn", { "gate-queue" }, {
-			env = { ZN_GATE_QUEUE_DIR = heldDir },
-		})
-		t.expect(r2.code).toBe(0)
-		t.expect(r2.stdout).toBe("no gate is running\n")
-	end)
 
 	it("./zn reap --auto skips silently under repository guards", function()
 		local fx = makeFixture("reap-auto")

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/gittest"
 )
@@ -93,17 +92,13 @@ func TestFinishSquashesLayerAndWritesResults(t *testing.T) {
 	}
 }
 
-func TestFinishPreservesExit75FromCheck(t *testing.T) {
+func TestFinishReadsExit75AsARedCheck(t *testing.T) {
 	root, env := setupFinishFixture(t, "#!/usr/bin/env bash\nexit 75\n")
 	ctx := context.Background()
 
 	var out, errBuf bytes.Buffer
 	code := Run(ctx, guardutil.Env{RepoRoot: root, Environ: env, Stdout: &out, Stderr: &errBuf}, []string{"c0001"})
-	if code != 75 {
-		t.Fatalf("expected exit 75, got code=%d out=%q err=%q", code, out.String(), errBuf.String())
-	}
-	// F1 (final-review-001): the not-started line sh.exitIfNotStarted prints, once.
-	if got := errBuf.String(); !strings.HasSuffix(got, deliveryutil.NotStartedMessage+"\n") || strings.Count(got, "the gate did not start") != 1 {
-		t.Fatalf("exit 75 must say the gate did not start, once: %q", got)
+	if code != 1 || !strings.Contains(errBuf.String(), "c0001 check.sh failed; not finished") {
+		t.Fatalf("expected a red check, got code=%d out=%q err=%q", code, out.String(), errBuf.String())
 	}
 }

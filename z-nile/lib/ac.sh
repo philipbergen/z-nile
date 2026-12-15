@@ -84,13 +84,7 @@ check() {
   else
     rc=$?
     _ac_failed=$((_ac_failed + 1))
-    if [[ $rc -eq 75 ]]; then
-      # d0426: the gate did not start (another gate held the machine): neither a pass nor a failure
-      _ac_unstarted=1
-      printf 'FAIL  %s (did not start: another gate held the machine; run it again)\n' "$label"
-    else
-      printf 'FAIL  %s\n' "$label"
-    fi
+    printf 'FAIL  %s\n' "$label"
     printf '%s\n' "$out" | tail -n 25 | sed 's/^/      /'
   fi
 }
@@ -106,7 +100,5 @@ finish() {
   fi
   printf -- '---- %d/%d criteria passed\n' "$((_ac_total - _ac_failed))" "$_ac_total"
   [[ $_ac_failed -eq 0 ]] && return 0
-  # d0426: a check that did not start (exit 75) makes the whole run "did not start", not a failure
-  [[ -n ${_ac_unstarted:-} ]] && return 75
   return 1
 }

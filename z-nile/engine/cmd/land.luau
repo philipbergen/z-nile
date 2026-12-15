@@ -316,7 +316,6 @@ return function(_pos: { string }, opts: cliLib.Opts, _usage: string)
 	take(base)
 	print(`gate: {gate}{if override then " (gate overridden: PICKMAN_LAND_GATE)" else ""}`)
 	if not sh.stream("bash", { "-c", gate }) then
-		sh.exitIfNotStarted()
 		cliLib.fail("the gate failed: nothing was pushed")
 	end
 	-- The gate appended its row to the cache. Fold it into the landed tree without an extra commit on the branch.

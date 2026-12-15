@@ -18,11 +18,11 @@ func RefuseListMode(env []string) error {
 	return nil
 }
 
-// RunCheck validates list mode, lints check.sh paths/sequestration, and streams bash <item.Dir>/check.sh preserving exit 75.
-func RunCheck(ctx context.Context, env guardutil.Env, item store.Item, members []store.Item) (bool, int, error) {
+// RunCheck validates list mode, lints check.sh paths/sequestration, and streams bash <item.Dir>/check.sh: true only when it exits 0.
+func RunCheck(ctx context.Context, env guardutil.Env, item store.Item, members []store.Item) (bool, error) {
 	e := env.Normalized()
 	if err := RefuseListMode(e.Environ); err != nil {
-		return false, 1, err
+		return false, err
 	}
 	var lintMembers []CheckLintTarget
 	if item.Kind == store.KindRaft {
@@ -33,21 +33,17 @@ func RunCheck(ctx context.Context, env guardutil.Env, item store.Item, members [
 	}
 	problems, err := LintCheckItem(e.RepoRoot, CheckLintTarget{Dir: item.Dir, ID: item.ID, Kind: item.Kind, State: item.State}, lintMembers)
 	if err != nil {
-		return false, 1, err
+		return false, err
 	}
 	if len(problems) > 0 {
 		for _, p := range problems {
 			fmt.Fprintf(e.Stderr, "check.sh lint: %s\n", p)
 		}
-		return false, 1, nil
+		return false, nil
 	}
 	fmt.Fprintf(e.Stdout, "\n=== %s check.sh\n", item.ID)
-	ok, code := StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", item.Dir+"/check.sh")
-	if ok {
-		return true, 0, nil
+	if ok, _ := StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", item.Dir+"/check.sh"); ok {
+		return true, nil
 	}
-	if code == ExitNotStarted {
-		return false, ExitNotStarted, nil
-	}
-	return false, 1, nil
+	return false, nil
 }

@@ -5,13 +5,14 @@ local preflight = require("@znile/engine/preflight")
 local t = require("@tests/lib/t")
 
 return t.spec("preflight", function(it)
-	it("AC5: the order is static, then watch-check, zn --help and the five guard specs", function()
+	-- c0545 override: machine-wide gatequeue guard spec removed
+	it("AC5: the order is static, then watch-check, zn --help and the four guard specs", function()
 		local names = {}
 		for _, s in preflight.steps() do
 			table.insert(names, s.name)
 		end
 		t.expect(table.concat(names, ","))
-			.toBe("static,watch-check,zn-help,scanning-loops,c0193-tree,c0077-cache-paths,repo-fence,gatequeue")
+			.toBe("static,watch-check,zn-help,scanning-loops,c0193-tree,c0077-cache-paths,repo-fence")
 	end)
 
 	it("AC5: the first failure stops the run and is named", function()
@@ -30,7 +31,7 @@ return t.spec("preflight", function(it)
 			n += 1
 			return true
 		end)).toBe(nil)
-		t.expect(n).toBe(8)
+		t.expect(n).toBe(7)
 	end)
 	it("AC5: the affected run leaves out the guard specs preflight already ran green", function()
 		local left = preflight.leftOver(

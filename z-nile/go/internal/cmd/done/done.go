@@ -4,7 +4,6 @@ package done
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,21 +23,13 @@ import (
 	"znile/internal/store"
 )
 
-type notStartedErr struct{}
-
-// Error implements the error interface.
-func (notStartedErr) Error() string { return "not started" }
-
 // reviewVerdictRe is legacy Luau's "\n[Vv]erdict:%s*(%a+)": the space class crosses a newline, as Lua's %s does.
 var reviewVerdictRe = regexp.MustCompile(`\n[Vv]erdict:\s*([A-Za-z]+)`)
 
-// Run executes `./zn done <R-id>` and returns its exit code (0, 1, or 75 when the gate queue is busy).
+// Run executes `./zn done <R-id>` and returns its exit code (0 or 1).
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	e := env.Normalized()
 	if err := runDone(ctx, e, args); err != nil {
-		if errors.Is(err, notStartedErr{}) {
-			return deliveryutil.ExitGateNotStarted(e.Stderr)
-		}
 		return stateutil.WriteErr(e.Stderr, "done", err)
 	}
 	return 0
@@ -197,14 +188,11 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		}
 	}
 
-	okCheck, checkCode, checkErr := deliveryutil.RunCheck(ctx, e, *raft, initMembers)
+	okCheck, checkErr := deliveryutil.RunCheck(ctx, e, *raft, initMembers)
 	if checkErr != nil {
 		return checkErr
 	}
 	if !okCheck {
-		if checkCode == deliveryutil.ExitNotStarted {
-			return notStartedErr{}
-		}
 		return stateutil.CLIFailf("%s check.sh failed; not done", raft.ID)
 	}
 
@@ -558,18 +546,14 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		} else {
 			fmt.Fprintln(e.Stdout, "\n=== affected gate on the done tree")
 			var gateOK bool
-			var gateCode int
 			if deliveryutil.DoneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface) {
-				gateOK, gateCode = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected", "--base", forkBase)
+				gateOK, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected", "--base", forkBase)
 			} else {
-				gateOK, gateCode = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected")
+				gateOK, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected")
 			}
 			if !gateOK {
 				if rerr := rollback(); rerr != nil {
 					return rerr
-				}
-				if gateCode == deliveryutil.ExitNotStarted {
-					return notStartedErr{}
 				}
 				return stateutil.CLIFail("the affected gate fails on the done tree (rolled back); fix and retry done" + deliveryutil.RestackHint(landing.ID))
 			}

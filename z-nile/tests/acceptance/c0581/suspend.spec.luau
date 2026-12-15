@@ -115,7 +115,6 @@ return t.spec("c0581: the suspension's pure rules", function(it)
 				"tests/meta/architecture.spec.luau",
 				"tests/meta/scanning-loops.spec.luau",
 				"tests/acceptance/c0193/tree.spec.luau",
-				"tests/tooling/gatequeue.spec.luau",
 				"tests/acceptance/c0049/spec-isolation.spec.luau",
 			}
 		do

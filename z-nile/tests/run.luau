@@ -295,7 +295,7 @@ local parsed = parseArgs()
 -- c0581: the z-nile Luau spec suspension. While origin/main's z-nile/settings.toml has `[gate] luau_specs = "suspended"`,
 -- the outermost runner of z-nile's home reports every selected suite spec under tests/ as SKIP (tests/lib/suspend.luau
 -- says which: not the repository-guard specs, not the specs the branch added or changed, never a .trackers/ spec). It
--- runs before the measurement wrapper and the gate queue, and hands the files left to one child runner with
+-- runs before the measurement wrapper, and hands the files left to one child runner with
 -- ZN_LUAU_SPECS=run, as every runner this one starts gets, so the partition happens once.
 local function gitRead(args: { string }): string?
 	local full = { "-C", ROOT }
@@ -391,7 +391,7 @@ local function partitionRun()
 		fs.writeFile(tmp, serde.encode("json" :: "json", { jail = jail, files = list }))
 		fs.move(tmp, path, true)
 	end
-	-- R9: nothing left to run ends here, before the wrapper, the gate queue, the live build, the lock and the jail
+	-- R9: nothing left to run ends here, before the wrapper, the live build, the lock and the jail
 	if #part.run == 0 then
 		if resultsFile then
 			writeAll(skipRecords, process.env.PICKMAN_TEST_JAIL or "")
@@ -454,17 +454,7 @@ if process.env.ZN_MEASURED ~= "1" then
 		name = ""
 	end
 	local sha = if head.ok then string.match(head.stdout, "%S+") or "" else ""
-	-- d0426: one suite at a time on the machine: the outermost run waits for the machine-wide lock before it starts
-	-- (z-nile/lib/gatequeue.pl; check.sh holds it for a whole gate and its inner runs see ZN_MEASURED and skip this block)
 	local args: { string } = {}
-	if process.env.ZN_GATE_QUEUE == "off" then
-		stdio.ewrite("gate: ZN_GATE_QUEUE=off: not queuing behind other gates on this machine\n")
-	else
-		for _, a in { `{ROOT}/z-nile/lib/gatequeue.pl`, "--mode", subject, "--checkout", ROOT, "--" } do
-			table.insert(args, a)
-		end
-		table.insert(args, "perl")
-	end
 	for _, a in
 		{
 			`{ROOT}/z-nile/lib/bounded.pl`,

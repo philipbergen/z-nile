@@ -1,0 +1,4 @@
+- final-review-001 F1 (erred zz-execute): one-off: three Go doc comments kept promising exit 75 after its handling went; the existing lesson zz-test/absence-scans-cover-every-form states the rule
+- final-review-001 F2 (erred zz-execute): one-off: the Go flock primitive lost its only caller with the queue and the decision to keep it was not recorded; G11 now records it
+- final-review-001 F3 (erred zz-execute): one-off: a return value that only carried exit 75 stayed in five signatures; removed
+- final-review-001 F4 (erred z-design, upstream zz-review): one-off: R3 for the Luau callers rests on a token scan by design; no row may end survived and ac.sh already turns a check's 75 into 1 before they read it, so the finding is refuted

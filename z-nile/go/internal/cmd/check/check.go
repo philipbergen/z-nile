@@ -11,7 +11,7 @@ import (
 	"znile/internal/store"
 )
 
-// Run executes `./zn check <id>` and returns its exit code (preserving 75 on lock-held).
+// Run executes `./zn check <id>` and returns its exit code (0 or 1).
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	e := env.Normalized()
 	pos, _ := cli.ParseFlags(args, nil)
@@ -33,14 +33,11 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 			return stateutil.WriteErr(e.Stderr, "check", stateutil.EngineErr(err))
 		}
 	}
-	ok, code, runErr := deliveryutil.RunCheck(ctx, e, *item, members)
+	ok, runErr := deliveryutil.RunCheck(ctx, e, *item, members)
 	if runErr != nil {
 		return stateutil.WriteErr(e.Stderr, "check", runErr)
 	}
 	if !ok {
-		if code == deliveryutil.ExitNotStarted {
-			return deliveryutil.ExitGateNotStarted(e.Stderr)
-		}
 		return 1
 	}
 	return 0

@@ -3,7 +3,8 @@
 -- Three layers in real git, under the caller's own `.cache/<name>` (a bare origin and a worktree for R0010):
 --   M0 <- A1 (R0010/1/c0010: alpha.luau, shared.luau "one") <- B1 (R0010/2/c0020: beta.luau, shared.luau "two")
 --      <- C1 (R0010/3/c0030: gamma.luau)
--- Layer n's check is red while `src/poison<n>.luau` exists and does not start (exit 75) while `src/busy<n>.luau` does.
+-- Layer n's check is red while `src/poison<n>.luau` exists; layer n's AC2 exits 75 while `src/busy<n>.luau` exists:
+-- since c0545 a red check like any other.
 -- Every case starts from that state (`reset`). One fixture per spec file: each spec runs in its own process.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")

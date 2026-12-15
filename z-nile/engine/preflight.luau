@@ -22,7 +22,6 @@ local STEPS: { Step } = {
 		path = "z-nile/tests/acceptance/c0077/cache-paths.spec.luau",
 	},
 	{ name = "repo-fence", kind = "spec", path = "z-nile/tests/tooling/repo-fence.spec.luau" },
-	{ name = "gatequeue", kind = "spec", path = "z-nile/tests/tooling/gatequeue.spec.luau" },
 }
 
 -- Ordered preflight steps run before `./zn finish` runs its own affected specs.

@@ -31,6 +31,9 @@ local RESTAMPED: { [string]: string } = {
 	-- names AGENTS.md inside a single-quoted case name, which the scan reads as a path; exempt by its exact content
 	-- until the scanner fix lands (it may drop this line)
 	["741322491128c5b42676e50b6f2b86f9e3b20bd4"] = "c0394",
+	-- c0545 override: draft backlog d0426/check.sh still names deleted gatequeue.spec.luau and gatequeue-net.spec.luau;
+	-- exempt by exact content until d0426 is designed or closed
+	["521a2936e4d039c5c5baf89ee2607a255cbe45c7"] = "d0426",
 }
 local function blob(text: string): string
 	return serde.hash("sha1", `blob {#text}\0{text}`)

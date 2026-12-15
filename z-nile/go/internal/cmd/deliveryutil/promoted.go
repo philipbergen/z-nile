@@ -70,9 +70,6 @@ func PromotedChecks(ctx context.Context, env guardutil.Env, home string, specs [
 		)
 		if !lspOK {
 			ok = false
-			if lspCode == ExitNotStarted {
-				return false, ExitNotStarted
-			}
 			exitCode = lspCode
 		}
 	}
@@ -108,9 +105,6 @@ func PromotedChecks(ctx context.Context, env guardutil.Env, home string, specs [
 		var rCode int
 		ran, rCode = StreamCommand(ctx, workDir, e.Environ, e.Stdout, e.Stderr, "lune", args...)
 		if !ran {
-			if rCode == ExitNotStarted {
-				return false, ExitNotStarted
-			}
 			if exitCode == 0 {
 				exitCode = rCode
 			}
@@ -122,9 +116,6 @@ func PromotedChecks(ctx context.Context, env guardutil.Env, home string, specs [
 		var isoCode int
 		iso, isoCode = StreamCommand(ctx, znDir, e.Environ, e.Stdout, e.Stderr, "lune", "run", "tests/run", "--", specIsolation)
 		if !iso {
-			if isoCode == ExitNotStarted {
-				return false, ExitNotStarted
-			}
 			if exitCode == 0 {
 				exitCode = isoCode
 			}
@@ -160,9 +151,6 @@ func PromotedChecksAll(ctx context.Context, env guardutil.Env, tracker *store.Tr
 			resOK, resCode := PromotedChecks(ctx, e, home, specs, runSpecs)
 			if !resOK {
 				ok = false
-				if resCode == ExitNotStarted {
-					return false, ExitNotStarted, nil
-				}
 				if exitCode == 0 {
 					exitCode = resCode
 				}
