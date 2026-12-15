@@ -2,9 +2,8 @@
 
 ## Findings
 
-- F1: Solution 1 ("capped at one page", "with optional per-project supplements") and Solution 2 ("recent owner rulings") are not cleanly falsifiable: "one page" and "recent" have no measurable unit, and it is unspecified whether per-project supplements count toward or have their own cap.
-- F2: The solution is larger than the smallest one that solves the problem: it bundles the memory file and design/execution/review readers with per-project supplements, an inline approval-rejection capture hook, and a retrospective mining command across four sources—the mining command and per-project supplements are separate work that can be deferred.
-- F3: Non-goals 2 and 3 ("not silently edit" and "not grow unbounded past roughly one page") are not real fences; they restate constraints already in the Solution rather than ruling out plausible adjacent scope.
+- F1: Solution 7 ("The other ruling paths accept the same taste rule through one shared function") can't be found true or false because it doesn't name the paths. It also widens scope beyond the problem, which only needs rejection capture and seeding, and "one shared function" is an implementation choice. Cut it, or name each path and state the observable result.
+- F2: Solution 3 doesn't say where a "candidate" rule is recorded. If it goes into the taste record, unreviewed candidates are read as binding rules and count against the 60-line cap. If it goes elsewhere, the idea names no place for it and no step that promotes it. State the destination and who makes it a rule.
 
 ## Verdict
 
