@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | c0606 | chore |  | 6 | 8 | 0.0 | 73180 |
 
-**Total:** +6 / -8 lines, 0.0 agent-minutes, 73180 tokens over 13 records
-<!-- totals: added=6 removed=8 minutes=0.0 records=13 tokens=73180 -->
+**Total:** +6 / -8 lines, 0.0 agent-minutes, 73180 tokens over 26 records
+<!-- totals: added=6 removed=8 minutes=0.0 records=26 tokens=73180 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
