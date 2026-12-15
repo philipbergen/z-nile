@@ -1,13 +1,11 @@
 package host
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -16,6 +14,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"znile/internal/proc"
 )
 
 // The front door's reader of the tracker (f0428 step 4). One resolver answers where a host's tracker is and where the
@@ -810,15 +810,13 @@ func lockTracker(dir string, wait time.Duration) (*Lock, error) {
 	return nil, refuseTracker(ReasonLock, "Wait for it, or stop it if it is stuck.", "another zn command (pid %s) is working in the tracker %s: waited %s", terminalSafe(holder), dir, wait)
 }
 
-// stoppedProcess says the process with that pid is stopped (ps reports state T), asked of ps, bounded.
+// stoppedProcess says the process with that pid is stopped (T / SSTOP), via proc.IsStopped without spawning ps.
 func stoppedProcess(pid string) bool {
-	if _, err := strconv.Atoi(pid); err != nil {
+	n, err := strconv.Atoi(pid)
+	if err != nil {
 		return false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "/bin/ps", "-o", "stat=", "-p", pid).Output()
-	return err == nil && strings.HasPrefix(strings.TrimSpace(string(out)), "T")
+	return proc.IsStopped(n)
 }
 
 // Release gives the lock back.

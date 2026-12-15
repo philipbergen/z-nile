@@ -1,0 +1,41 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-15 05:52	1 spec	0	0	test			5.076	20.970		5.076	tokens,ai
+2026-12-15 05:53	1 spec	0	0	test			2.440	1.590		2.440	tokens,ai
+2026-12-15 06:03	1 spec	0	0	test			4.464	4.460		4.464	tokens,ai
+2026-12-15 06:04	1 spec	0	0	test			4.246	14.180		4.246	tokens,ai
+2026-12-15 06:04	1 spec	0	0	test			6.912	21.960		6.912	tokens,ai
+2026-12-15 06:04	1 spec	0	0	test			10.381	38.020		10.381	tokens,ai
+2026-12-15 06:07	1 spec	0	0	test			3.267	2.640		3.267	tokens,ai
+2026-12-15 06:07	1 spec	0	0	test			3.091	2.350		3.091	tokens,ai
+2026-12-15 06:07	6 specs	0	0	test			11.657	13.970		11.657	tokens,ai
+2026-12-15 06:08	4 specs	0	0	test			10.874	9.730		10.874	tokens,ai
+2026-12-15 06:07	20 runs	0	0	other			31.526	51.220			tokens,ai
+2026-12-15 06:08	d0603: signal jail, canonical proc guard, sigguard AST gate, and docs	2612	141	build							tokens,wall,cpu,ai
+2026-12-15 06:08	1 spec	0	0	test			2.272	1.500		2.272	tokens,ai
+2026-12-15 06:08	1 spec	0	0	test			2.048	1.340		2.048	tokens,ai
+2026-12-15 06:08	1 spec	0	0	test			1.867	1.360		1.867	tokens,ai
+2026-12-15 06:08	1 spec	0	0	test			2.274	1.460		2.274	tokens,ai
+2026-12-15 06:09	1 spec	0	0	test			8.934	33.150		8.934	tokens,ai
+2026-12-15 06:09	1 spec	0	0	test			11.179	38.180		11.179	tokens,ai
+2026-12-15 06:09	1 spec	0	0	test			2.845	2.280		2.845	tokens,ai
+2026-12-15 06:10	1 spec	0	0	test			4.433	2.680		4.433	tokens,ai
+2026-12-15 06:10	1 spec	0	0	test			5.032	2.820		5.032	tokens,ai
+2026-12-15 06:10	1 spec	0	0	test			7.274	15.980		7.274	tokens,ai
+2026-12-15 06:11	1 spec	0	0	test			9.108	23.340		9.108	tokens,ai
+2026-12-15 06:11	1 spec	0	0	test			13.006	41.010		13.006	tokens,ai
+2026-12-15 06:12	1 spec	0	0	test			2.849	2.220		2.849	tokens,ai
+2026-12-15 06:09	3 runs	0	0	other			38.916	85.520			tokens,ai
+2026-12-15 06:13	1 spec	0	0	test			2.232	1.410		2.232	tokens,ai
+2026-12-15 06:13	1 spec	0	0	test			2.029	1.560		2.029	tokens,ai
+2026-12-15 06:14	1 spec	0	0	test			7.701	15.970		7.701	tokens,ai
+2026-12-15 06:14	1 spec	0	0	test			8.501	22.490		8.501	tokens,ai
+2026-12-15 06:15	1 spec	0	0	test			22.901	46.470		22.901	tokens,ai
+2026-12-15 06:16	1 spec	0	0	test			2.833	2.230		2.833	tokens,ai
+2026-12-15 06:18	static	0	0	test			92.130	862.770		92.130	tokens,ai
+2026-12-15 06:18	1 spec	0	0	test			2.431	1.750		2.431	tokens,ai
+2026-12-15 06:18	1 spec	0	0	test			2.234	1.840		2.234	tokens,ai
+2026-12-15 06:18	1 spec	0	0	test			2.233	1.710		2.233	tokens,ai
+2026-12-15 06:18	1 spec	0	0	test			4.664	3.920		4.664	tokens,ai
+2026-12-15 06:18	1 spec	0	0	test			12.588	2.300		12.588	tokens,ai
+2026-12-15 06:19	7 specs	0	0	test			12.415	76.620		12.415	tokens,ai
+2026-12-15 06:19	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

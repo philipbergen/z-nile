@@ -3,6 +3,7 @@ z-nile/.luaurc
 z-nile/check.sh
 z-nile/engine/boundcmd.luau
 z-nile/engine/reap.luau
+z-nile/go/cmd/sigguard/main.go
 z-nile/go/cmd/zn/commands.go
 z-nile/go/cmd/zn/front.go
 z-nile/go/cmd/zn/init.go
@@ -177,6 +178,11 @@ z-nile/go/internal/payload/safe.go
 z-nile/go/internal/payload/sum.go
 z-nile/go/internal/proc/bounded.go
 z-nile/go/internal/proc/flock.go
+z-nile/go/internal/proc/procinfo.go
+z-nile/go/internal/proc/procinfo_darwin.go
+z-nile/go/internal/proc/procinfo_linux.go
+z-nile/go/internal/proc/procinfo_other.go
+z-nile/go/internal/proc/signal.go
 z-nile/go/internal/proc/timing.go
 z-nile/go/internal/projects/projects.go
 z-nile/go/internal/publish/guard.go
@@ -190,6 +196,7 @@ z-nile/go/internal/setup/models.go
 z-nile/go/internal/setup/settings.go
 z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/wizard.go
+z-nile/go/internal/sigguard/sigguard.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/store/tracker.go
 z-nile/go/internal/web/approvals.go

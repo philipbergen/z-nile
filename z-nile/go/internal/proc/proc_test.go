@@ -97,8 +97,8 @@ func TestRunBoundedTimeoutStarterGoneAndContextCancel(t *testing.T) {
 	if b, rerr := os.ReadFile(pidFile); rerr == nil {
 		if gpid, perr := strconv.Atoi(strings.TrimSpace(string(b))); perr == nil && gpid > 0 {
 			time.Sleep(50 * time.Millisecond)
-			if syscall.Kill(gpid, 0) == nil {
-				_ = syscall.Kill(gpid, syscall.SIGKILL)
+			if proc.ProbePID(gpid) == nil {
+				_ = proc.SignalPID(gpid, syscall.SIGKILL)
 				t.Fatalf("grandchild %d survived", gpid)
 			}
 		}

@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"znile/internal/proc"
 )
 
 // fakeLune writes an executable "lune" in dir that leaves a marker file when it runs and prints what it is told.
@@ -147,11 +149,11 @@ func TestALifelineDiesWithItsStarter(t *testing.T) {
 	}
 	helper.Process.Kill() // the starter dies without a chance to clean up
 	helper.Wait()
-	for i := 0; i < 100 && syscall.Kill(pid, 0) == nil; i++ {
+	for i := 0; i < 100 && proc.ProbePID(pid) == nil; i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if syscall.Kill(pid, 0) == nil {
-		syscall.Kill(pid, syscall.SIGKILL)
+	if proc.ProbePID(pid) == nil {
+		_ = proc.SignalPID(pid, syscall.SIGKILL)
 		t.Error("the program outlived the process that started it")
 	}
 }
@@ -206,11 +208,11 @@ func TestCommandStopsTheWholeGroup(t *testing.T) {
 	if err := cmd.Wait(); err == nil {
 		t.Error("a stopped command succeeded")
 	}
-	for i := 0; i < 100 && syscall.Kill(pid, 0) == nil; i++ {
+	for i := 0; i < 100 && proc.ProbePID(pid) == nil; i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if syscall.Kill(pid, 0) == nil {
-		syscall.Kill(pid, syscall.SIGKILL)
+	if proc.ProbePID(pid) == nil {
+		_ = proc.SignalPID(pid, syscall.SIGKILL)
 		t.Error("the command's child outlived it")
 	}
 }

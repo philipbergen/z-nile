@@ -1,0 +1,16 @@
+package bad_test
+
+import (
+	"syscall"
+	"time"
+	"znile/internal/proc"
+)
+
+func TestNilOrReal() {
+	_ = proc.SignalGroupWith(nil, 1, syscall.SIGTERM)
+	_ = proc.SignalPIDWith(syscall.Kill, 0, syscall.SIGTERM)
+	_ = proc.KillGroupWith(proc.SignalGroup, -1, time.Millisecond)
+	_ = proc.ProbeGroupWith(proc.ProbeGroup, 1)
+	_ = proc.ProbePIDWith(nil, 0)
+	_ = proc.StopOwnGroupWith(nil)
+}

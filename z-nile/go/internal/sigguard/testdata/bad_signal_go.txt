@@ -1,0 +1,4 @@
+package proc
+
+const badZero = `pg=$$; [ "$pg" -gt 1 ] || exit 2; { read -r _ <&3; kill -KILL 0; } &`
+const badUnguarded = `read -r _ <&3; kill -TERM -"$1"`

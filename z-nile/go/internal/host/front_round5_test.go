@@ -1,14 +1,13 @@
 package host
 
 import (
-	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"znile/internal/proc"
 )
 
 // The fifth review round of f0428 step 4 (review-004.md): each test names the finding it guards.
@@ -165,14 +164,11 @@ func TestAnOldCloneStopsFetchingTags(t *testing.T) {
 	}
 }
 
-// Q7: a waiting zn names a stopped holder; the test waits until ps says the helper is stopped, never on a clock.
+// Q7: a waiting zn names a stopped holder; the test waits until proc.IsStopped says the helper is stopped, never on a clock.
 func waitStopped(t *testing.T, pid int) {
 	t.Helper()
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		out, err := exec.CommandContext(ctx, "/bin/ps", "-o", "stat=", "-p", strconv.Itoa(pid)).Output()
-		cancel()
-		if err == nil && strings.HasPrefix(strings.TrimSpace(string(out)), "T") {
+		if proc.IsStopped(pid) {
 			return
 		}
 	}

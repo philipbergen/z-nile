@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 	"znile/internal/live"
+	"znile/internal/proc"
 )
 
 // ErrNoRepo is returned when no main checkout can be found from the folder.
@@ -184,7 +185,7 @@ type OSProbe struct{}
 
 // Alive reports whether the pid exists; permission denied counts as alive.
 func (OSProbe) Alive(pid int) bool {
-	err := syscall.Kill(pid, 0)
+	err := proc.ProbePID(pid)
 	return err == nil || errors.Is(err, syscall.EPERM)
 }
 

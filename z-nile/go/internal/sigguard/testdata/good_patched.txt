@@ -1,0 +1,41 @@
+package good_test
+
+import (
+	"os"
+	"os/exec"
+	"os/signal"
+	"syscall"
+	"time"
+	"znile/internal/proc"
+)
+
+func canonSkill(n int) int { return n }
+func skillLine(n int) int  { return n }
+func writeSkillFile(n int) int { return n }
+
+func TestGood(group int, cmd *exec.Cmd) {
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, syscall.SIGTERM)
+	defer signal.Stop(ch)
+	_ = cmd.Process.Kill()
+	rec := func(target int, sig syscall.Signal) error { return nil }
+	for _, pg := range []int{1, 0, -1} {
+		_ = proc.KillGroupWith(rec, pg, time.Millisecond)
+		_ = proc.SignalGroupWith(rec, pg, syscall.SIGTERM)
+		_ = proc.SignalPIDWith(rec, pg, syscall.SIGTERM)
+		_ = proc.ProbeGroupWith(rec, pg)
+	}
+	for _, p := range []int{0, -1} {
+		_ = proc.ProbePIDWith(rec, p)
+	}
+	_ = proc.StopOwnGroupWith(rec)
+	_ = proc.SignalGroup(group, syscall.SIGKILL)
+	_ = proc.SignalPID(2, syscall.SIGTERM)
+	_ = proc.ProbePID(1)
+	_ = canonSkill(0) + skillLine(1) + writeSkillFile(-1)
+	_ = "kill -9 $$"
+	_ = "kill -KILL $$"
+	_ = `while kill -0 "$1" 2>/dev/null; do sleep 0.1; done`
+	_ = "Bring it back (fg in its terminal, or kill -CONT with its pid)"
+	_ = exec.Command("kill", "-0", "42")
+}

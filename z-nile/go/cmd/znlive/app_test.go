@@ -15,6 +15,7 @@ import (
 
 	"znile/internal/live"
 	"znile/internal/livecmd"
+	"znile/internal/proc"
 	"znile/internal/where"
 	"znile/internal/wire"
 )
@@ -196,7 +197,7 @@ func TestServeHTTPFlag(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(10 * time.Second):
-		syscall.Kill(cmd.Process.Pid, syscall.SIGKILL)
+		_ = proc.SignalPID(cmd.Process.Pid, syscall.SIGKILL)
 		t.Fatal("the daemon did not exit with an event stream open")
 	}
 }

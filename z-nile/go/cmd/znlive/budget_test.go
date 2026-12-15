@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"znile/internal/proc"
 )
 
 // f0424 review 1 finding 1: every one-shot op has a hard budget. Go ignores SIGALRM, so the budget is the client's own: a
@@ -16,10 +18,10 @@ import (
 func TestOneShotBudgetEndsAStoppedDaemonCall(t *testing.T) {
 	r := newRig(t)
 	d := r.serve(r.dir)
-	if err := syscall.Kill(d.Process.Pid, syscall.SIGSTOP); err != nil {
+	if err := proc.SignalPID(d.Process.Pid, syscall.SIGSTOP); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { syscall.Kill(d.Process.Pid, syscall.SIGCONT) })
+	t.Cleanup(func() { _ = proc.SignalPID(d.Process.Pid, syscall.SIGCONT) })
 	start := time.Now()
 	code, out, errs := r.zn(r.dir, "claims")
 	took := time.Since(start)
@@ -37,14 +39,14 @@ func TestOneShotBudgetEndsAStoppedDaemonCall(t *testing.T) {
 func TestBudgetIsSettableAndWaitIsExempt(t *testing.T) {
 	r := newRig(t)
 	d := r.serve(r.dir)
-	syscall.Kill(d.Process.Pid, syscall.SIGSTOP)
-	t.Cleanup(func() { syscall.Kill(d.Process.Pid, syscall.SIGCONT) })
+	_ = proc.SignalPID(d.Process.Pid, syscall.SIGSTOP)
+	t.Cleanup(func() { _ = proc.SignalPID(d.Process.Pid, syscall.SIGCONT) })
 	start := time.Now()
 	code, _, _ := r.znEnv(r.dir, []string{"ZN_LIVE_CALL_BUDGET=1"}, "status")
 	if took := time.Since(start); code != 3 || took > 1800*time.Millisecond {
 		t.Fatalf("budget 1 s: exit %d after %v", code, took)
 	}
-	syscall.Kill(d.Process.Pid, syscall.SIGCONT)
+	_ = proc.SignalPID(d.Process.Pid, syscall.SIGCONT)
 	if code, _, errs := r.zn(r.dir, "register", "--cli", "t", "--pid", strconv.Itoa(os.Getpid()), "--worker", "w"); code != 0 {
 		t.Fatalf("register: %d %s", code, errs)
 	}

@@ -1,0 +1,29 @@
+package bad
+
+import (
+	"syscall"
+	"time"
+	"znile/internal/proc"
+)
+
+const badConst = -1
+const badExpr = 2 - 1
+
+func TestUnsafe() {
+	_ = proc.KillGroup(1, time.Millisecond)
+	_ = proc.KillGroup(-1, time.Millisecond)
+	_ = proc.SignalPID(0, syscall.SIGTERM)
+	_ = proc.SignalGroup(badConst, syscall.SIGTERM)
+	_ = proc.ProbeGroup(badExpr)
+	_ = proc.ProbePID(0)
+	_ = proc.ProbePID(-2)
+	killPid(1)
+	signal_group(0)
+	cases := []int{1, 0, -1}
+	for _, pg := range cases {
+		_ = proc.KillGroup(pg, time.Millisecond)
+	}
+	for _, tc := range []struct{ pg int }{{pg: 1}, {pg: -1}} {
+		_ = proc.KillGroup(tc.pg, time.Millisecond)
+	}
+}

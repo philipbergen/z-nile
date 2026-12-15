@@ -1,0 +1,26 @@
+package bad
+
+import (
+	"context"
+	"fmt"
+	ex "os/exec"
+	"strconv"
+)
+
+const (
+	a = `read -r _ <&3; kill -TERM -"$1" 2>/dev/null; kill -KILL -"$1" 2>/dev/null`
+	b = "kill -TERM -- -1"
+	c = "kill -- -1"
+	d = `{ read -r _ <&3; kill -KILL 0; } &`
+	e = `{ read -r _ <&3; kill -9 0; } &`
+	f = `kill -s TERM -${pg}`
+)
+
+func dynamic(ctx context.Context, pg int, id string) {
+	_ = fmt.Sprintf("kill -TERM -%d", pg)
+	_ = "kill -TERM -" + strconv.Itoa(pg)
+	_ = ex.Command("/bin/kill", "-TERM", "-1")
+	_ = ex.CommandContext(ctx, "kill", "--", "-1")
+	_ = ex.Command("kill", "-9", "0")
+	_ = ex.Command("kill", "-TERM", "-"+id)
+}

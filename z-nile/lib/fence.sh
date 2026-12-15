@@ -300,3 +300,227 @@ pickman_checking() {
     echo free
   fi
 }
+
+# Empirically checks on macOS whether this process already runs inside an outer sandbox that confines signals to the
+# sandbox. Uses Darwin sysctl(CTL_KERN=1, KERN_PROC=14, KERN_PROC_UID=5, euid) with dynamic two-call sizing, walks up
+# the ppid chain (up to 64 steps, pid > 1), and confirms confinement only when a same-euid ancestor returns EPERM to
+# kill(0, ancestor). Never uses PID 1 or environment variables to waive confinement.
+_pickman_signal_jail_outer_confined() {
+  /usr/bin/perl -e '
+    use strict;
+    use warnings;
+    use Errno qw(EPERM ENOMEM);
+    exit 1 unless kill(0, $$);
+    my $mib = pack("iiii", 1, 14, 5, $>);
+    my $ksize = 648;
+    my ($buf, $got, $ok) = ("", 0, 0);
+    for my $try (1..3) {
+      my $len = pack("Q", 0);
+      exit 1 if syscall(202, $mib, 4, 0, $len, 0, 0) != 0;
+      my $need = unpack("Q", $len);
+      exit 1 unless $need > 0;
+      my $alloc = $need + 128 * $ksize;
+      $buf = "\0" x $alloc;
+      $len = pack("Q", $alloc);
+      if (syscall(202, $mib, 4, $buf, $len, 0, 0) == 0) {
+        $got = unpack("Q", $len);
+        $ok = 1;
+        last;
+      }
+      exit 1 unless $!{ENOMEM};
+    }
+    exit 1 unless $ok && $got >= $ksize;
+    my %ppid;
+    my $n = int($got / $ksize);
+    for (my $i = 0; $i < $n; $i++) {
+      my $off = $i * $ksize;
+      my $p = unpack("l<", substr($buf, $off + 40, 4));
+      my $pp = unpack("l<", substr($buf, $off + 560, 4));
+      $ppid{$p} = $pp if $p > 0;
+    }
+    my $cur = $$;
+    for (my $step = 0; $step < 64 && $cur > 1; $step++) {
+      my $p = $ppid{$cur};
+      last unless defined $p && $p > 1 && $p != $cur;
+      if (exists $ppid{$p} && !kill(0, $p) && $!{EPERM}) {
+        exit 0;
+      }
+      $cur = $p;
+    }
+    exit 1;
+  '
+}
+
+_pickman_signal_jail_has_code() {
+  local file=$1 needle=$2
+  [[ -f $file ]] || return 1
+  /usr/bin/perl -e '
+    my ($f, $needle) = @ARGV;
+    open(my $fh, "<", $f) or exit 1;
+    while (my $line = <$fh>) {
+      next if $line =~ /^\s*--/;
+      if (index($line, $needle) >= 0) { exit 0; }
+    }
+    exit 1;
+  ' "$file" "$needle"
+}
+
+# Runs a command inside a signal-confining sandbox (d0603):
+#   pickman_signal_jail [--require] [--] <command> [args...]
+# On macOS, enters a fresh /usr/bin/sandbox-exec signal jail (allowing file-write-setugid for setuid/setgid bit tests,
+# denying signals outside same-sandbox). If already sandboxed, confirms outer signal confinement empirically via
+# KERN_PROC_UID; otherwise refuses (exit 1). Verified `lune run tests/run` invocations delegate to tests/run's stricter
+# macOS sandbox with fence/jail override variables stripped. On non-macOS, --require refuses (exit 1); without --require,
+# runs with PICKMAN_SIGNAL_JAIL=none (backed by the static AST check).
+pickman_signal_jail() {
+  local require=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --require) require=1; shift ;;
+      --) shift; break ;;
+      -*)
+        echo "usage: pickman_signal_jail [--require] [--] <command> [args...]" >&2
+        return 2
+        ;;
+      *) break ;;
+    esac
+  done
+  if [[ $# -eq 0 ]]; then
+    echo "usage: pickman_signal_jail [--require] [--] <command> [args...]" >&2
+    return 2
+  fi
+
+  local os_name
+  os_name=$(uname -s)
+  if [[ $os_name != Darwin ]]; then
+    if (( require )); then
+      echo "signal-jail: signal confinement cannot be enforced on $os_name; refusing to start (--require)" >&2
+      return 1
+    fi
+    echo "signal-jail: not macOS ($os_name); running without signal jail (backed by static AST check)" >&2
+    PICKMAN_SIGNAL_JAIL=none "$@"
+    return $?
+  fi
+
+  # Rule R2: detect and verify `lune run tests/run` before the fresh-jail / outer-sandbox split.
+  local is_tests_run=0 runner_arg="" bad_env_reason=""
+  local -a args=("$@")
+  local idx=0 n=${#args[@]} saw_env=0
+  while (( idx < n )); do
+    local tok="${args[$idx]}"
+    if [[ $tok == env || $tok == */env ]]; then
+      saw_env=1
+      idx=$((idx + 1))
+      while (( idx < n )); do
+        local etok="${args[$idx]}"
+        if [[ $etok == -- ]]; then
+          idx=$((idx + 1))
+          break
+        elif [[ $etok == -u || $etok == -C || $etok == -S || $etok == -P ]]; then
+          bad_env_reason="refusing env flag $etok before lune run tests/run"
+          idx=$((idx + 2))
+        elif [[ $etok == -* ]]; then
+          bad_env_reason="refusing env flag $etok before lune run tests/run"
+          idx=$((idx + 1))
+        elif [[ $etok == *=* ]]; then
+          local k="${etok%%=*}"
+          if [[ $k == PICKMAN_TEST_* || $k == PICKMAN_FENCE_* ]]; then
+            bad_env_reason="refusing fence/jail variable $k before lune run tests/run"
+          fi
+          idx=$((idx + 1))
+        else
+          break
+        fi
+      done
+    elif [[ $tok == *=* && $saw_env -eq 0 ]]; then
+      local k="${tok%%=*}"
+      if [[ $k == PICKMAN_TEST_* || $k == PICKMAN_FENCE_* ]]; then
+        bad_env_reason="refusing fence/jail variable $k before lune run tests/run"
+      fi
+      idx=$((idx + 1))
+    else
+      break
+    fi
+  done
+
+  if (( idx + 1 < n )) && [[ ${args[$idx]} == lune || ${args[$idx]} == */lune ]] && [[ ${args[$((idx + 1))]} == run ]]; then
+    local ridx=$((idx + 2))
+    if (( ridx < n )) && [[ ${args[$ridx]} == -- ]]; then
+      ridx=$((ridx + 1))
+    fi
+    if (( ridx < n )); then
+      local cand="${args[$ridx]}"
+      case "$cand" in
+        tests/run|./tests/run|tests/run.luau|./tests/run.luau|*/tests/run|*/tests/run.luau)
+          is_tests_run=1
+          runner_arg="$cand"
+          ;;
+      esac
+    fi
+  fi
+
+  if (( is_tests_run )); then
+    if [[ -n $bad_env_reason ]]; then
+      echo "signal-jail: $bad_env_reason; refusing to delegate" >&2
+      return 1
+    fi
+    local runner_file="$runner_arg"
+    [[ $runner_file == *.luau ]] || runner_file="${runner_file}.luau"
+    if [[ ! -f $runner_file ]]; then
+      echo "signal-jail: runner $runner_file does not exist; refusing to delegate" >&2
+      return 1
+    fi
+    local checkout_root rphys canonical_run canonical_fence
+    checkout_root=$(cd "$_pickman_fence_lib/../.." 2>/dev/null && pwd -P) || {
+      echo "signal-jail: cannot resolve checkout root; refusing to delegate" >&2
+      return 1
+    }
+    rphys=$(/usr/bin/perl -MCwd=realpath -e 'my $p = realpath($ARGV[0]); exit 1 unless defined $p; print $p' "$runner_file" 2>/dev/null) || {
+      echo "signal-jail: cannot resolve runner path $runner_file; refusing to delegate" >&2
+      return 1
+    }
+    if [[ $rphys != "$checkout_root"/* ]]; then
+      echo "signal-jail: runner $rphys is outside checkout $checkout_root; refusing to delegate" >&2
+      return 1
+    fi
+    canonical_run=$(/usr/bin/perl -MCwd=realpath -e 'my $p = realpath($ARGV[0]); exit 1 unless defined $p; print $p' "$_pickman_fence_lib/../tests/run.luau" 2>/dev/null) || {
+      echo "signal-jail: missing canonical tests/run.luau; refusing to delegate" >&2
+      return 1
+    }
+    canonical_fence=$(/usr/bin/perl -MCwd=realpath -e 'my $p = realpath($ARGV[0]); exit 1 unless defined $p; print $p' "$_pickman_fence_lib/../tests/lib/fence.luau" 2>/dev/null) || {
+      echo "signal-jail: missing canonical tests/lib/fence.luau; refusing to delegate" >&2
+      return 1
+    }
+    if [[ $rphys != "$canonical_run" ]] && ! _pickman_signal_jail_has_code "$rphys" 'z-nile/tests/run'; then
+      echo "signal-jail: sibling runner $rphys does not forward to z-nile/tests/run; refusing to delegate" >&2
+      return 1
+    fi
+    if ! _pickman_signal_jail_has_code "$canonical_run" 'require("./lib/fence").enter()'; then
+      echo "signal-jail: $canonical_run does not call require(\"./lib/fence\").enter(); refusing to delegate" >&2
+      return 1
+    fi
+    if ! _pickman_signal_jail_has_code "$canonical_fence" '(deny signal' ||
+      ! _pickman_signal_jail_has_code "$canonical_fence" '(allow signal (target same-sandbox))'; then
+      echo "signal-jail: $canonical_fence lacks signal confinement rules; refusing to delegate" >&2
+      return 1
+    fi
+  fi
+
+  if _pickman_signal_jail_outer_confined; then
+    PICKMAN_SIGNAL_JAIL=outer-sandbox "$@"
+    return $?
+  fi
+
+  local profile='(version 1)(allow default)(allow file-write-setugid)(deny signal (with no-log))(allow signal (target same-sandbox))'
+  if [[ -x /usr/bin/sandbox-exec ]] && /usr/bin/sandbox-exec -p "$profile" /usr/bin/true >/dev/null 2>&1; then
+    if (( is_tests_run )); then
+      env -u PICKMAN_TEST_FENCE -u PICKMAN_TEST_JAIL -u PICKMAN_FENCE_SPECS PICKMAN_SIGNAL_JAIL=tests-run-sandbox "$@"
+      return $?
+    fi
+    PICKMAN_SIGNAL_JAIL=sandbox-exec /usr/bin/sandbox-exec -p "$profile" -- "$@"
+    return $?
+  fi
+
+  echo "signal-jail: signal confinement could not be enforced on macOS (/usr/bin/sandbox-exec unavailable or outer sandbox does not confine signals); refusing to start" >&2
+  return 1
+}

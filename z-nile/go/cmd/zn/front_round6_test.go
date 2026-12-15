@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"znile/internal/proc"
 )
 
 // The sixth review round of f0428 step 4 (the narrow verification of round 5): each test names the item it guards.
@@ -22,12 +24,27 @@ func sq(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 // helperLine is the shell words that run this test binary's helper test.
 func helperLine(helper string) string { return sq(os.Args[0]) + " -test.run=^" + helper + "$" }
 
-// psField is one ps(1) field of pid (tpgid, pgid, stat), or "" when the process is gone.
+// psField returns one inspected field of pid (tpgid, pgid, stat) via proc.Inspect, or "" when the process is gone.
 func psField(t *testing.T, field string, pid int) string {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	out, _ := exec.CommandContext(ctx, needProgram(t, "ps", "procps"), "-o", field+"=", "-p", strconv.Itoa(pid)).Output()
-	return strings.TrimSpace(string(out))
+	t.Helper()
+	info, ok := proc.Inspect(pid)
+	if !ok {
+		return ""
+	}
+	switch field {
+	case "pgid":
+		return strconv.Itoa(info.PGID)
+	case "tpgid":
+		return strconv.Itoa(info.TPGID)
+	case "stat":
+		if info.Stopped {
+			return "T"
+		}
+		return "R"
+	default:
+		t.Fatalf("unknown psField %q", field)
+		return ""
+	}
 }
 
 func waitState(t *testing.T, pid int, stopped bool, within time.Duration) bool {
@@ -117,7 +134,7 @@ func TestCtrlZWithATerminal(t *testing.T) {
 	if got := psField(t, "tpgid", zn); got != znGroup {
 		t.Errorf("after Ctrl-Z the terminal's group is %s, want zn's %s", got, znGroup)
 	}
-	syscall.Kill(-zn, syscall.SIGCONT) // fg: the shell continues zn's group
+	_ = proc.SignalGroup(zn, syscall.SIGCONT) // fg: the shell continues zn's group
 	if !waitState(t, engine, false, 10*time.Second) {
 		t.Fatalf("the engine is %q after CONT", psState(engine))
 	}
@@ -156,8 +173,8 @@ func TestBgAfterCtrlZLeavesTheTerminalWithTheShell(t *testing.T) {
 	if !waitState(t, engine, false, 10*time.Second) { // the shell's bg continues zn, and zn the engine
 		t.Fatalf("the engine is %q after bg (zn %s)", psState(engine), psState(zn))
 	}
-	if got, want := psField(t, "tpgid", shell), psField(t, "pgid", shell); got != want {
-		t.Errorf("after bg the terminal's group is %s, want the shell's %s (engine's %s)", got, want, psField(t, "pgid", engine))
+	if got, want := psField(t, "tpgid", shell), psField(t, "pgid", shell); got == "" || want == "" || got != want {
+		t.Errorf("after bg the terminal's group is %q, want the shell's %q (engine's %q)", got, want, psField(t, "pgid", engine))
 	}
 	os.WriteFile(filepath.Join(dir, "go"), nil, 0o644)
 	if !waitFor(t, filepath.Join(dir, "code"), 10*time.Second) {
@@ -216,7 +233,7 @@ func TestASignalAfterTheEngineEndedIsPassedOn(t *testing.T) {
 	}
 	defer func() {
 		if pg := pidIn(t, filepath.Join(dir, "group")); pg > 1 && pg != syscall.Getpgrp() {
-			syscall.Kill(-pg, syscall.SIGKILL)
+			_ = proc.SignalGroup(pg, syscall.SIGKILL)
 		}
 		helper.Process.Kill()
 		helper.Wait()
@@ -227,7 +244,7 @@ func TestASignalAfterTheEngineEndedIsPassedOn(t *testing.T) {
 	// a TSTP then stops nothing: the engine's group is orphaned once its runner ended
 	helper.Process.Signal(syscall.SIGTSTP)
 	if leftover := pidIn(t, filepath.Join(dir, "leftover")); waitState(t, leftover, true, 300*time.Millisecond) {
-		syscall.Kill(leftover, syscall.SIGCONT)
+		_ = proc.SignalPID(leftover, syscall.SIGCONT)
 		t.Error("a TSTP sent to zn after the engine ended stopped what the engine left running")
 	}
 	helper.Process.Signal(syscall.SIGTERM)
@@ -246,7 +263,7 @@ func TestLeftoverHelper(t *testing.T) {
 	p := filepath.Join(dir, "engine.sh")
 	leftover := "echo $$ > " + sq(dir+"/leftover") + "; trap 'echo got > " + sq(dir+"/term") + "; exit 0' TERM; " +
 		"while kill -0 \"$1\" 2>/dev/null; do /bin/sleep 0.02; done; echo ready > " + sq(dir+"/ready") + "; while :; do /bin/sleep 0.05; done"
-	os.WriteFile(p, []byte("#!/bin/sh\nps -o pgid= -p $$ > "+sq(dir+"/group")+"\n/bin/sh -c "+sq(leftover)+" leftover $PPID &\nexit 0\n"), 0o755)
+	os.WriteFile(p, []byte("#!/bin/sh\n/usr/bin/perl -e 'print getpgrp(), \"\\n\"' > "+sq(dir+"/group")+"\n/bin/sh -c "+sq(leftover)+" leftover $PPID &\nexit 0\n"), 0o755)
 	runChild(p, []string{p}, []string{"PATH=/usr/bin:/bin"}, io.Discard, io.Discard)
 }
 
@@ -365,7 +382,7 @@ func sshStub(pids string) string {
 // sshPromptLoop is the part of a stub ssh that asks for the passphrase on /dev/tty: it touches `prompted` beside the
 // pids file first, then prompts until it can read an answer (never, with no terminal).
 func sshPromptLoop(pids string) string {
-	return "touch " + sq(filepath.Join(filepath.Dir(pids), "prompted")) + "\n" +
+	return "trap '' TTIN TTOU\ntouch " + sq(filepath.Join(filepath.Dir(pids), "prompted")) + "\n" +
 		"while :; do\n  printf \"Enter passphrase for key '/k': \" >/dev/tty 2>/dev/null\n  read -r p </dev/tty 2>/dev/null && break\n  /bin/sleep 0.2\ndone\n"
 }
 

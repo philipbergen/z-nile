@@ -162,7 +162,7 @@ func FormatRecord(pid int, checkout, mode string, since int64) string {
 }
 
 func defaultPIDAlive(pid int) bool {
-	return pid > 0 && syscall.Kill(pid, 0) == nil
+	return pid > 0 && proc.ProbePID(pid) == nil
 }
 
 // DescribeLine parses and validates one lock or waiter record line against live PID probing.
@@ -670,7 +670,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 				}
 				sigMu.Lock()
 				if childPID > 0 {
-					_ = syscall.Kill(childPID, ss)
+					_ = proc.SignalPID(childPID, ss)
 					sigMu.Unlock()
 					continue
 				}
@@ -876,13 +876,13 @@ func Run(ctx context.Context, args []string, opts Options) int {
 			return exitCodeFromState(cmd.ProcessState)
 		case <-ticker.C:
 			if starterGone() {
-				_ = syscall.Kill(cmd.Process.Pid, syscall.SIGTERM)
+				_ = proc.SignalPID(cmd.Process.Pid, syscall.SIGTERM)
 				graceTimer := time.NewTimer(10 * time.Second)
 				select {
 				case <-waitCh:
 					graceTimer.Stop()
 				case <-graceTimer.C:
-					_ = syscall.Kill(cmd.Process.Pid, syscall.SIGKILL)
+					_ = proc.SignalPID(cmd.Process.Pid, syscall.SIGKILL)
 					<-waitCh
 				}
 				sigMu.Lock()

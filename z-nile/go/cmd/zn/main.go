@@ -24,6 +24,7 @@ import (
 	"znile/internal/host"
 	"znile/internal/livecmd"
 	"znile/internal/payload"
+	"znile/internal/proc"
 )
 
 // build is stamped by the build with -ldflags -X main.build=<id>.
@@ -708,29 +709,10 @@ var stopGroup = stopOwnGroup
 
 // stopOwnGroup stops zn's whole process group, as the terminal's Ctrl-Z would have: a pipeline or a script zn is part
 // of sees its job stopped, and the shell continues the whole job (fg, bg).
-func stopOwnGroup() { syscall.Kill(0, syscall.SIGSTOP) }
+func stopOwnGroup() { _ = proc.StopOwnGroup() }
 
 // errNotStarted marks a child that never ran (a noexec mount, a missing shell), unlike one that ran and failed.
 var errNotStarted = errors.New("the engine could not be started")
-
-// engineLifeline runs "$@" (the engine) in the shell's foreground, beside a watcher of fd 3 in the background: a pipe
-// whose only write end zn holds. When zn ends, however it ends (SIGKILL, or SIGPIPE on its output), the pipe closes and
-// the watcher kills the whole process group, the engine's git children included. The engine keeps zn's standard input
-// and default signal dispositions (a background command of a non-interactive shell would ignore INT and QUIT). A
-// watcher killed by itself leaves the engine without a lifeline (accepted, see the ticket).
-const engineLifeline = `{ read -r _ <&3; kill -KILL 0; } </dev/null >/dev/null 2>&1 &
-w=$!
-exec 3<&-
-"$@"
-s=$?
-kill "$w" 2>/dev/null
-exit "$s"`
-
-// noTerminal is the line the lifeline starts with when zn does not hand the engine a terminal (terminalOf): the
-// engine's group is then never the terminal's foreground group, so a program of it that reads or sets /dev/tty (a
-// login or passphrase prompt) fails at once, with its own words, instead of stopping the whole group. ssh's prompt
-// catches both and prompts again, so the engine's environment also turns every login prompt off (host.NoPromptEnv).
-const noTerminal = "trap '' TTIN TTOU\n"
 
 // forwarded are the signals zn passes to the engine's process group when they are sent to zn itself (kill, a
 // supervisor). With a terminal, the terminal sends Ctrl-C, Ctrl-\ and Ctrl-Z to the engine's group, its foreground
@@ -799,9 +781,8 @@ func runChild(path string, argv, env []string, stdout, stderr io.Writer) (int, e
 		return 0, fmt.Errorf("%w: %v", errNotStarted, err)
 	}
 	tty := terminalOf(childStdin)
-	lifeline := engineLifeline
+	lifeline := proc.EngineLifelineScript(tty < 0)
 	if tty < 0 {
-		lifeline = noTerminal + lifeline
 		env = withEnv(env, noPrompts())
 	}
 	cmd := exec.Command(engineShell, append([]string{"-c", lifeline, "zn-engine", path}, argv[1:]...)...)
@@ -866,7 +847,7 @@ func runChild(path string, argv, env []string, stdout, stderr io.Writer) (int, e
 			select {
 			case s := <-sigs:
 				if sig := s.(syscall.Signal); sig != syscall.SIGPIPE { // zn's output broke: the copier has closed
-					syscall.Kill(-group, sig)
+					_ = proc.SignalGroup(group, sig)
 				}
 			case <-done:
 				return
@@ -913,7 +894,7 @@ func takeBackFromFailedStart(tty, self int) {
 		if err != nil || pg == self {
 			return
 		}
-		if syscall.Kill(-pg, 0) == syscall.ESRCH {
+		if errors.Is(proc.ProbeGroup(pg), syscall.ESRCH) {
 			tcsetpgrp(tty, self)
 			return
 		}
@@ -962,7 +943,7 @@ func waitFollowingStops(pid, tty int) (syscall.WaitStatus, error) {
 		if tty >= 0 {
 			handTerminal(tty, self, pid)
 		}
-		syscall.Kill(-pid, syscall.SIGCONT)
+		_ = proc.SignalGroup(pid, syscall.SIGCONT)
 	}
 }
 
