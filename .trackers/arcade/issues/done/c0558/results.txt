@@ -1,0 +1,23 @@
+arcade/tests/acceptance/f0199/place.spec.luau
+	ReplicatedStorage.Arcade.Logic.Travel is a ModuleScript holding the feature's source
+	an adapter's @game/ReplicatedStorage/Arcade/Logic/Travel resolves to it
+	it is a leaf: it requires nothing, and ServerStorage.Arcade holds no Travel
+	Travel names no place: the place names live in Places, outside Logic
+	ReplicatedStorage.Arcade.Places is a ModuleScript holding its source, reached by @game
+	Places requires Travel, and may also require the game table, nothing else
+arcade/tests/acceptance/f0199/places.spec.luau
+	NAMES is frozen, non-empty, and starts with Portal
+	each place's attribute is its name and PlaceId
+	a name that is not a place raises, naming it, rather than reading an attribute nobody writes
+	read reads each of NAMES' attributes once, in order, and nothing else
+	a published place's id comes back under its name, as a number or as digits
+	0 means not published, and so does a missing attribute or anything that is not a place id
+	every value goes through the place-id check, for every place alone
+	as checked in (every attribute 0), no place is published
+	every read gives a fresh, frozen answer: what was read once is never changed by a later read
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	ignores the runner's lock, which specs only read
+	no two spec files in the repo share a fixture directory
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	the scanner reports a directory used by two files
+	treats board and board-unit as different directories

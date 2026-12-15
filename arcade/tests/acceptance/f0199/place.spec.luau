@@ -1,8 +1,11 @@
 --!strict
+-- Narrowed by c0558: the Places require case accepts Travel alone (today) or Travel plus the game table
+-- (f0550); nothing else. Other cases unchanged. f0550's places.spec pins the exact two-require shape.
 -- f0199 AC3: in the built library place, Travel and Places are where every place's adapters will require them:
 -- ModuleScripts at ReplicatedStorage.Arcade.Logic.Travel (shared, so a client screen may read its Phase type) and
 -- ReplicatedStorage.Arcade.Places, reached by `@game/ReplicatedStorage/Arcade/...`, holding their sources. Travel is a
--- leaf that requires nothing and names no place (arcade-arch rule 1); Places' one require resolves to Travel.
+-- leaf that requires nothing and names no place (arcade-arch rule 1); Places requires Travel, and may also require
+-- the game table once f0550 lands.
 local fs = require("@lune/fs")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
@@ -64,11 +67,28 @@ return t.spec("f0199 Travel in the built place", function(it)
 		t.expect(place.resolveRequire(node, "@game/ReplicatedStorage/Arcade/Places")).toBe(node)
 	end)
 
-	it("Places requires one module, and it resolves to Travel in the instance tree", function()
+	it("Places requires Travel, and may also require the game table, nothing else", function()
 		local node = at({ "Arcade", "Places" })
 		t.expect(node ~= nil).toBe(true)
+		local arcade = at({ "Arcade" })
+		local gameTable = arcade and arcade:FindFirstChild("GameTable")
+		local wanted: { [any]: string } = {
+			[travel()] = "Travel",
+		}
+		if gameTable ~= nil then
+			wanted[gameTable] = "GameTable"
+		end
+		local targets: { string } = {}
 		local specs = place.requireSpecs(node.Source)
-		t.expect(#specs).toBe(1)
-		t.expect(place.resolveRequire(node, specs[1])).toBe(travel())
+		t.expect(#specs >= 1 and #specs <= 2).toBe(true)
+		for _, spec in specs do
+			local target = place.resolveRequire(node, spec)
+			table.insert(targets, if target ~= nil and wanted[target] then wanted[target] else `other {spec}`)
+		end
+		table.sort(targets)
+		t.expect(table.find(targets, "Travel") ~= nil).toBe(true)
+		for _, name in targets do
+			t.expect(name == "Travel" or name == "GameTable").toBe(true)
+		end
 	end)
 end)
