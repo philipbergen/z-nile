@@ -1,5 +1,5 @@
 # f0422: the tributaries of z-nile, in order. Membership is a unit's own tributary: line (a raft, or an issue in no raft); a unit with none is unsorted (open) or earlier-work (done). ./zn audit checks the names.
-# Scheme B (Philip, 2026-12-13): four rivers — omarchy, pipeline, gate, stewardship; plus velocity (2026-12-15).
+# Scheme B (Philip, 2026-12-13): four rivers — omarchy, pipeline, gate, stewardship; plus velocity and isenberg (2026-12-15).
 
 [[tributary]]
 name = "omarchy"
@@ -20,3 +20,7 @@ purpose = "Seeing what exists (board and provenance), review/model policy, and l
 [[tributary]]
 name = "velocity"
 purpose = "Drop all non-AI overhead to seconds: suspend bootstrap ceremony brakes, finish Go cutover, cache blast-radius proofs, run persistent CoW test workers, and land via plumbing and speculative merge train"
+
+[[tributary]]
+name = "isenberg"
+purpose = "Absorb the Dangerously Good AI guide, in Go only: skill evals, steelman and avoid briefs, owner taste, wait metrics and trust streaks, the dream pass"
