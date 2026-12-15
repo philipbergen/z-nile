@@ -413,7 +413,7 @@ reap.NET_ARGV0 = "zn-watch-net-kick"
 reap.NET_DETACH = "setpgrp(0, 0); exec @ARGV or die"
 -- The net's own time limit (`./zn run --time`), the one number NET_SCRIPT spells, NET_MAX_AGE and the net's rounds use.
 reap.NET_SECONDS = 3600
-reap.NET_SCRIPT = `unset ZN_BOUNDED_DEADLINE; ulimit -St "$(ulimit -Ht)" 2>/dev/null; cd "$1" || exit 1; ( ./zn run --time {reap.NET_SECONDS} -- ./zn watch-net --ready "$3" --start "$5" --limit "$6" > "$2" 2>&1;`
+reap.NET_SCRIPT = `unset ZN_BOUNDED_DEADLINE; ulimit -St "$(ulimit -Ht)" 2>/dev/null; cd "$1" || exit 1; ( ./zn run --own-status --time {reap.NET_SECONDS} -- ./zn watch-net --ready "$3" --start "$5" --limit "$6" > "$2" 2>&1;`
 	.. ' echo $? > "$4.tmp"; mv "$4.tmp" "$4" ) > /dev/null 2>&1 & echo $!'
 reap.NET_MAX_AGE = reap.NET_SECONDS + 600
 reap.BOARD_ARGV0 = "zn-sync-board"

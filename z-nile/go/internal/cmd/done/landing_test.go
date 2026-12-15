@@ -196,3 +196,40 @@ func TestDonePostPushPRSyncOrderAndNonBlocking(t *testing.T) {
 		t.Fatalf("unexpected gh pr view call: %s", logText)
 	}
 }
+
+// d0535 R1: done's gate on the done tree runs plain `z-nile/check.sh --affected`, with no `--base`, after main gained a
+// commit in the raft's blast radius since the fork.
+func TestDoneGatesOnlyTheRaftsOwnChanges(t *testing.T) {
+	r := landable(t)
+	logPath := filepath.Join(t.TempDir(), "gate.log")
+	clone := filepath.Join(t.TempDir(), "other")
+	r.Git(r.Main, "clone", "-q", r.Origin, clone)
+	stub := "#!/usr/bin/env bash\necho \"$*\" >> " + logPath + "\nexit 0\n"
+	if err := os.MkdirAll(filepath.Join(clone, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(clone, "z-nile", "check.sh"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(clone, "pickman", "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(clone, "pickman", "src", "gained.luau"), []byte("return {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.Git(clone, "add", "-A")
+	r.Git(clone, "commit", "-q", "-m", "main gains code")
+	r.Git(clone, "push", "-q", "origin", "HEAD:main")
+	env := append(append([]string{}, r.Env...), "PICKMAN_DONE_GATE=1")
+	code, out, errOut := doneOn(t, r, env, deliverytest.Raft)
+	if code != 0 || !strings.Contains(out, "landed R0001") {
+		t.Fatalf("code=%d\nstdout=%s\nstderr=%s", code, out, errOut)
+	}
+	raw, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatalf("the gate did not run: %v\nstdout=%s", err, out)
+	}
+	if got := strings.TrimSpace(string(raw)); got != "--affected" {
+		t.Fatalf("the done gate was run with %q, want exactly --affected", got)
+	}
+}

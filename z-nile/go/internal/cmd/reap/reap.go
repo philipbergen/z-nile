@@ -19,7 +19,7 @@ const NetDetach = "setpgrp(0, 0); exec @ARGV or die"
 const NetSeconds = 3600
 
 // NetScript is the exact bash script run by watch-net kick, used to shelter young watch-net shells.
-const NetScript = `unset ZN_BOUNDED_DEADLINE; ulimit -St "$(ulimit -Ht)" 2>/dev/null; cd "$1" || exit 1; ( ./zn run --time 3600 -- ./zn watch-net --ready "$3" --start "$5" --limit "$6" > "$2" 2>&1; echo $? > "$4.tmp"; mv "$4.tmp" "$4" ) > /dev/null 2>&1 & echo $!`
+const NetScript = `unset ZN_BOUNDED_DEADLINE; ulimit -St "$(ulimit -Ht)" 2>/dev/null; cd "$1" || exit 1; ( ./zn run --own-status --time 3600 -- ./zn watch-net --ready "$3" --start "$5" --limit "$6" > "$2" 2>&1; echo $? > "$4.tmp"; mv "$4.tmp" "$4" ) > /dev/null 2>&1 & echo $!`
 
 // NetMaxAge is the maximum age in seconds during which a watch-net shell is sheltered from the orphan rule.
 const NetMaxAge = NetSeconds + 600

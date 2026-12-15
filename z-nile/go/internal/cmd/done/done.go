@@ -671,12 +671,8 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 			}
 			if !proofMatched {
 				fmt.Fprintln(e.Stdout, "\n=== affected gate on the done tree")
-				var gateOK bool
-				if deliveryutil.DoneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface) {
-					gateOK, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected", "--base", forkBase)
-				} else {
-					gateOK, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected")
-				}
+				// d0535: no --base; the selector sees the raft's own changes on the done tree.
+				gateOK, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected")
 				if !gateOK {
 					if rerr := rollback(); rerr != nil {
 						return rerr

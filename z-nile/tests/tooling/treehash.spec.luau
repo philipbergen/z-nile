@@ -1,8 +1,7 @@
 --!strict
--- Pure unit tests for z-nile/engine/treehash and stack.doneNeedsBase (c0488).
+-- Pure unit tests for z-nile/engine/treehash (c0488).
 -- Acceptance behavior through `./zn done` lives in tests/acceptance/c0488/.
 local projects = require("@znile/engine/projects")
-local stack = require("@znile/engine/stack")
 local t = require("@tests/lib/t")
 local treehash = require("@znile/engine/treehash")
 
@@ -28,7 +27,7 @@ local function hasStr(list: { string }, want: string): boolean
 	return false
 end
 
-return t.spec("treehash pure surface helpers and doneNeedsBase", function(it)
+return t.spec("treehash pure surface helpers", function(it)
 	it("parseTree parses NUL and newline records and fails closed on empty or malformed input", function()
 		local a = "100644 blob " .. string.rep("a", 40) .. "\tpickman/src/A.luau"
 		local b = "040000 tree " .. string.rep("b", 40) .. "\tpickman/src"
@@ -148,14 +147,5 @@ return t.spec("treehash pure surface helpers and doneNeedsBase", function(it)
 		t.expect(treehash.blastRadius("deadbeef", "pickman", reg, nil, function()
 			return true, "100644 blob " .. sha .. "\ta\0corrupt-line\0"
 		end)).toBe(nil)
-	end)
-
-	it("stack.doneNeedsBase fails closed on nil surface when main moved", function()
-		t.expect(stack.doneNeedsBase("aaa", "aaa", "s1", "s1")).toBe(false)
-		t.expect(stack.doneNeedsBase("aaa", "bbb", "s1", "s1")).toBe(false)
-		t.expect(stack.doneNeedsBase("aaa", "bbb", "s1", "s2")).toBe(true)
-		t.expect(stack.doneNeedsBase("aaa", "bbb", nil, "s1")).toBe(true)
-		t.expect(stack.doneNeedsBase("aaa", "bbb", "s1", nil)).toBe(true)
-		t.expect(stack.doneNeedsBase("aaa", "bbb", nil, nil)).toBe(true)
 	end)
 end)

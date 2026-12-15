@@ -438,6 +438,14 @@ local function partitionRun()
 end
 partitionRun()
 
+-- d0535: one `failed: <spec file>` line for each spec file that did not load or has a failed case, in the order given, just
+-- before the summary (a passing run prints none), so a failing run names its cause where the summary is read.
+local function printFailed(failedFiles: { string })
+	for _, file in failedFiles do
+		print(`failed: {file}`)
+	end
+end
+
 -- One measurement for a spec run the gate did not already wrap. The child sees ZN_MEASURED and runs the suite.
 -- The line is appended by bounded.pl; this process does not start another one, and it writes no tracked path.
 if process.env.ZN_MEASURED ~= "1" then
@@ -459,6 +467,7 @@ if process.env.ZN_MEASURED ~= "1" then
 	for _, a in
 		{
 			`{ROOT}/z-nile/lib/bounded.pl`,
+			"--own-status",
 			"--time",
 			"3600",
 			"--",
@@ -914,6 +923,19 @@ local function runCacheOrchestrator()
 	end
 	printSlowest(merged)
 	print(speccache.summaryLine(cachedCount, #missIndices))
+	local failedFiles: { string } = {}
+	for _, rec in merged do
+		local bad = not rec.loaded
+		for _, c in rec.cases do
+			if not c.ok then
+				bad = true
+			end
+		end
+		if bad then
+			table.insert(failedFiles, rec.file)
+		end
+	end
+	printFailed(failedFiles)
 	print(`{totalPassed} passed, {totalFailed} failed, {#files} spec files`)
 	process.exit(
 		if totalFailed == 0 and child.code == 0 then 0 else (if child.code ~= 0 then child.code else 1)
@@ -1385,6 +1407,14 @@ local function runConcurrently()
 			table.insert(slowest, string.format("%s %.1fs", bySpeed[i].file, bySpeed[i].seconds))
 		end
 		print(`slowest: {table.concat(slowest, ", ")}`)
+		local failedFiles: { string } = {}
+		for _, o in outcomes do
+			local p, f = splitOutcome(o)
+			if p == nil or f == nil or f > 0 then
+				table.insert(failedFiles, o.file)
+			end
+		end
+		printFailed(failedFiles)
 		print(`{passed} passed, {failed} failed, {#files} spec files`)
 	end
 	process.exit(if failed == 0 then 0 else 1)
@@ -1396,6 +1426,7 @@ end
 
 local passed, failed = 0, 0
 local results: { FileResult } = {}
+local failedFiles: { string } = {}
 local resultsFile = resultsPath()
 for fileIndex, file in files do
 	local normFile = fenceLib.normalize(file)
@@ -1408,6 +1439,9 @@ for fileIndex, file in files do
 		local manifestFile = if not reportSeconds then nextManifestPath(`e{fileIndex}`) else nil
 		local outcome = runWorker(file, part, fileItem, false, nil, manifestFile)
 		local p, f, lines = splitOutcome(outcome)
+		if p == nil or f == nil or f > 0 then
+			table.insert(failedFiles, file)
+		end
 		if p ~= nil and f ~= nil then
 			passed += p
 			failed += f
@@ -1457,6 +1491,7 @@ for fileIndex, file in files do
 	local ok, spec = pcall(require, modPath)
 	if not ok or type(spec) ~= "table" or type((spec :: any).cases) ~= "table" then
 		failed += 1
+		table.insert(failedFiles, file)
 		local line = `FAIL {file}: could not load spec: {spec}`
 		print(line)
 		table.insert(
@@ -1486,7 +1521,10 @@ for fileIndex, file in files do
 			passed += 1
 		else
 			failed += 1
-			fileFailed = true
+			if not fileFailed then
+				fileFailed = true
+				table.insert(failedFiles, file)
+			end
 			local line = `FAIL {file} :: {case.name}\n     {err}`
 			print(line)
 			record.detail ..= (if record.detail == "" then "" else "\n") .. line
@@ -1515,6 +1553,10 @@ if not reportSeconds then
 	copiedLine()
 end
 if not suppressSummary then
+	-- a --report-seconds worker's recap would name its file twice: its coordinator names it once, in its own summary
+	if not reportSeconds then
+		printFailed(failedFiles)
+	end
 	print(`{passed} passed, {failed} failed, {#files} spec files`)
 end
 process.exit(if failed == 0 then 0 else 1)

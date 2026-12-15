@@ -515,12 +515,9 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 			end
 			if not proofMatched then
 				print("\n=== affected gate on the done tree")
-				local gateOk: boolean
-				if stack.doneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface) then
-					gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected", "--base", forkBase })
-				else
-					gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected" })
-				end
+				-- d0535: no --base. With HEAD at mergedOnto and the merge staged, the selector sees the raft's own changes (its diff,
+				-- promotions and moves), never what main gained since the fork: those specs ran at their own done.
+				local gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected" })
 				if not gateOk then
 					rollback()
 					cliLib.fail(

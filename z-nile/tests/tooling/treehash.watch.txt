@@ -4,6 +4,7 @@ z-nile/README.html
 z-nile/check.sh
 z-nile/engine/audit.luau
 z-nile/engine/board.luau
+z-nile/engine/cmd/done.luau
 z-nile/engine/compact.luau
 z-nile/engine/dispatcher.luau
 z-nile/engine/ids.luau
@@ -13,6 +14,7 @@ z-nile/engine/modelconsent.luau
 z-nile/engine/mutants.luau
 z-nile/engine/projects.luau
 z-nile/engine/publish.luau
+z-nile/engine/reap.luau
 z-nile/engine/stack.luau
 z-nile/engine/trackerstate.luau
 z-nile/engine/treehash.luau
@@ -30,6 +32,12 @@ z-nile/go/cmd/zn/front_round6_test.go
 z-nile/go/cmd/zn/front_test.go
 z-nile/go/cmd/zn/init.go
 z-nile/go/cmd/zn/init_test.go
+z-nile/go/internal/cmd/deliveryutil/layergit_ext.go
+z-nile/go/internal/cmd/done/done.go
+z-nile/go/internal/cmd/done/landing_test.go
+z-nile/go/internal/cmd/reap/reap.go
+z-nile/go/internal/cmd/run/run.go
+z-nile/go/internal/cmd/run/run_test.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_review_test.go
 z-nile/go/internal/host/front_round3_test.go
@@ -45,6 +53,7 @@ z-nile/go/internal/host/unusual.go
 z-nile/go/internal/host/unusual_test.go
 z-nile/go/internal/web/approvals_test.go
 z-nile/lib/ac.sh
+z-nile/lib/bounded.pl
 z-nile/lib/fence.sh
 z-nile/lib/select.luau
 z-nile/lib/sh.luau

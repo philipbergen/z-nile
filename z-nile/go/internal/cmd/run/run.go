@@ -47,6 +47,7 @@ type ParsedArgs struct {
 	TimeSec    int
 	CPUSec     int
 	ReportPath string
+	OwnStatus  bool
 	Command    []string
 }
 
@@ -71,6 +72,7 @@ func ParseArgs(args []string) (ParsedArgs, error) {
 		hasCPU    bool
 		report    string
 		hasReport bool
+		ownStatus bool
 	)
 	i := 0
 	for i < len(args) && strings.HasPrefix(args[i], "-") {
@@ -89,6 +91,13 @@ func ParseArgs(args []string) (ParsedArgs, error) {
 			report = args[i]
 			hasReport = true
 			i++
+			continue
+		}
+		if o == "--own-status" {
+			if ownStatus {
+				return ParsedArgs{}, errors.New("--own-status given twice")
+			}
+			ownStatus = true
 			continue
 		}
 		if o != "--time" && o != "--cpu" {
@@ -136,6 +145,7 @@ func ParseArgs(args []string) (ParsedArgs, error) {
 		TimeSec:    timeVal,
 		CPUSec:     cpuVal,
 		ReportPath: report,
+		OwnStatus:  ownStatus,
 		Command:    cmd,
 	}, nil
 }
@@ -143,7 +153,7 @@ func ParseArgs(args []string) (ParsedArgs, error) {
 // FormatUsage renders the usage error text matching bounded.pl.
 func FormatUsage(reason string) string {
 	return fmt.Sprintf(
-		"bounded: %s\nusage: ./zn run [--time S] [--cpu S] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..%d, default %d)\n",
+		"bounded: %s\nusage: ./zn run [--time S] [--cpu S] [--own-status] [--report FILE] [--] <command> [args...] (S: whole seconds, --time 1..%d, default %d)\n",
 		reason, MaxTime, DefaultTime,
 	)
 }
@@ -166,6 +176,7 @@ type ClassifyInput struct {
 	TimeSec      int
 	EffectiveCPU int
 	CPUSeconds   float64
+	OwnStatus    bool
 }
 
 // Classification holds the final exit code and optional stderr diagnostic for a bounded command.
@@ -193,7 +204,7 @@ func ClassifyExit(in ClassifyInput) Classification {
 	}
 	xcpu := 128 + int(syscall.SIGXCPU)
 	if in.ExitCode != 0 && in.CPUSeconds >= 0.9*float64(in.EffectiveCPU) {
-		if in.ExitCode == 1 || in.ExitCode == xcpu {
+		if in.ExitCode == xcpu || (in.ExitCode == 1 && !in.OwnStatus) {
 			return Classification{
 				ExitCode: ExitCPULimit,
 				Stderr:   fmt.Sprintf("bounded: stopped at the CPU limit (--cpu %d s, used %.1f s): %s\n", in.EffectiveCPU, in.CPUSeconds, in.Command),
@@ -578,6 +589,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		TimeSec:      parsed.TimeSec,
 		EffectiveCPU: effective,
 		CPUSeconds:   res.Timing.CPU.Seconds(),
+		OwnStatus:    parsed.OwnStatus,
 	})
 	if cl.Stderr != "" {
 		_, _ = io.WriteString(stderr, cl.Stderr)
