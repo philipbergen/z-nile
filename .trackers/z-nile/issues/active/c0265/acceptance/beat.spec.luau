@@ -79,24 +79,24 @@ local function raftDoc(id: string, issues: string): string
 end
 local CHECK = 'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"\n'
 	.. 'check "AC1: ok" true\nfinish\n'
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 
 return t.spec("c0265 a beat is a branch outside main", function(it)
 	it("sets up a tracker with new issues, a prepared raft and a claimed issue with fake CLIs", function()
 		h = fakecli.new("c0265-beat", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# architecture\n",
+			[".trackers/pickman/architecture.md"] = "# architecture\n",
 			[`{P}/c0010/c0010.md`] = issue("c0010", "new-a-b-c"),
 			[`{P}/c0020/c0020.md`] = issue("c0020", "new-a-b-c"),
 			[`{P}/c0030/c0030.md`] = issue("c0030", "new-a-b-c"),
 			[`{P}/c0090/c0090.md`] = issue("c0090", "new-a-b-c"),
 			[`{P}/c0040/c0040.md`] = issue("c0040", "prepared-quiet-copper-falcon", "ready", "R0010"),
 			[`{P}/c0040/check.sh`] = CHECK,
-			["pickman/.tracker/rafts/R0010/R0010.md"] = raftDoc("R0010", "c0040"),
-			["pickman/.tracker/rafts/R0010/check.sh"] = CHECK,
+			[".trackers/pickman/rafts/R0010/R0010.md"] = raftDoc("R0010", "c0040"),
+			[".trackers/pickman/rafts/R0010/check.sh"] = CHECK,
 			[`{P}/c0050/c0050.md`] = issue("c0050", "new-a-b-c"),
 			-- a raft recombine retired keeps the stamp it was claimed with: it is never a claim
-			["pickman/.tracker/rafts/retired/R0099/R0099.md"] = "---\nid: R0099\ntype: chore\ntitle: Gone\nslug: gone\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-quiet-copper-falcon\n---\n\n# R0099\n",
+			[".trackers/pickman/rafts/retired/R0099/R0099.md"] = "---\nid: R0099\ntype: chore\ntitle: Gone\nslug: gone\nsingle: false\nissues: []\ndesign: draft\ncreated: 2026-10-06\nstatus: preparing-quiet-copper-falcon\n---\n\n# R0099\n",
 			-- a finished raft's issue keeps the claim stamp it was worked under (about 30 do on the real tracker)
 			[`{P}/done/c0060/c0060.md`] = issue("c0060", "active-brisk-amber-otter"),
 		})
@@ -120,6 +120,7 @@ return t.spec("c0265 a beat is a branch outside main", function(it)
 		-- the claims are the worktree's own: every beat below is made from the checkout that made the claim
 		must(zn(wt, { "status", "c0010", "preparing" }, T0), "claim c0010")
 		must(zn(wt, { "status", "c0050", "preparing" }, T0), "claim c0050")
+		t.expect(h.f.origin ~= "").toBe(true)
 	end)
 
 	it(

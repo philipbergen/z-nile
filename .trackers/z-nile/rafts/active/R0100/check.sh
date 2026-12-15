@@ -21,19 +21,18 @@ check "RC1: the five layers run in the Order, one wave each (c0265, c0274, c0275
 	printf "%s\n" "$out" | grep -qx "parallel: no" || exit 1
 	"$ZN_ROOT/zn" stack R0100 >/dev/null || { echo "zn stack R0100 refuses the Order section"; exit 1; }'
 
-check "RC2: each interface two members share is defined once in the engine, and main.luau declares the hb table once and keeps the boardview local" bash -c '
+check "RC2: each interface two members share is defined once in the engine, and heartbeatedge.luau declares the hb table once" bash -c '
 	cd "$ZN_ROOT/z-nile/engine" || exit 1
 	for def in "function heartbeat.takeoverPlan" "function heartbeat.markParse" "function heartbeat.discardParse" "function hb.judgedFor" "function hb.boardVerdicts"; do
-		f=heartbeat.luau; [[ $def == *"hb."* ]] && f=main.luau
+		f=heartbeat.luau; [[ $def == *"hb."* ]] && f=heartbeatedge.luau
 		n=$(grep -cF -e "$def" "$f"); [[ $n == 1 ]] || { echo "$def: $n definitions in $f"; exit 1; }
 	done
-	n=$(grep -cE "^local hb\b" main.luau); [[ $n == 1 ]] || { echo "main.luau declares the hb table $n times (a second declaration shadows the first and silently drops every function defined on it)"; exit 1; }
-	grep -qE "^local boardview\b" main.luau || { echo "main.luau lost the boardview local (c0118/metrics reads it)"; exit 1; }'
+	n=$(grep -cE "^local hb\b" heartbeatedge.luau); [[ $n == 1 ]] || { echo "heartbeatedge.luau declares the hb table $n times (a second declaration shadows the first and silently drops every function defined on it)"; exit 1; }'
 
-check "RC3: z-run, now a shim over z-work, still carries the phrases the members pin" bash -c '
-	f="$ZN_ROOT/z-nile/skills/z-run/SKILL.md"
+check "RC3: z-code, the skill z-run is now an alias of, carries the phrases the members pin" bash -c '
+	f="$ZN_ROOT/z-nile/skills/z-code/SKILL.md"
 	for p in "./zn lost" "./zn beat" "--time 3600" "--adopt" "keeps itself alive" "a lost raft" "--takeover" "you were discarded"; do
-		grep -qF -e "$p" "$f" || { echo "z-run lacks: $p"; exit 1; }
+		grep -qF -e "$p" "$f" || { echo "z-code lacks: $p"; exit 1; }
 	done'
 
 check "RC4: the raft changes nothing in pickman/ or any game, and no other raft's folder" bash -c 'cd "$ZN_ROOT" && base=$(git merge-base origin/main HEAD) || { echo "no origin/main to compare with"; exit 1; }

@@ -1,0 +1,4 @@
+# guesses
+- G1 (build, 2026-12-14): How should R0100 be delivered after main.luau split? Chose: B. Port the stack inside this raft Why: Slice 1 is finish-inflight; A stops delivery; C shrinks captured outcomes
+- G2 (build, 2026-12-14): Cross-machine heartbeat vs live layer? Chose: Yes, both Why: Tickets ask for heartbeat branches across machines; live layer is one-machine; both keep captured outcomes
+- G3 (build, 2026-12-14): Where does c0265's heartbeat edge go now that main.luau is split (c0441)? Chose: a new engine/heartbeatedge.luau with cmd/beat.luau and cmd/lost.luau; the status markers in cmd/status.luau and the fresh stamp in boardrefresh.freshStamp; main.luau holds only the usage, the dispatch rows and the --watch switch Why: today's engine keeps command code out of main.luau; behaviour and interfaces are unchanged, but the raft's RC2 still looks for the hb table in main.luau

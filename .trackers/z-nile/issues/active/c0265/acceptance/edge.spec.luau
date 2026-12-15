@@ -13,7 +13,7 @@ local trackerfix = require("@tests/lib/trackerfix")
 local h: fakecli.Harness
 local wt, wt2, wt3, wt4 = "", "", "", ""
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local P = "pickman/.tracker/issues"
+local P = ".trackers/pickman/issues"
 
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
@@ -67,7 +67,7 @@ if [ "$1" = rev-parse ] && [ -f "$FAKE_DIR/movemain" ]; then
     rm -f "$FAKE_DIR/movemain"
     real=$("$REAL_GIT" rev-parse "$2")
     o="$FAKE_OTHER"; "$REAL_GIT" -C "$o" pull -q origin main
-    echo moved >> "$o/pickman/.tracker/architecture.md"
+    echo moved >> "$o/.trackers/pickman/architecture.md"
     "$REAL_GIT" -C "$o" add -A; "$REAL_GIT" -C "$o" -c user.name=race -c user.email=race@example.invalid commit -q -m moved
     "$REAL_GIT" -C "$o" push -q origin HEAD:main
     "$REAL_GIT" fetch -q origin main
@@ -77,7 +77,7 @@ fi
 # another terminal takes $FAKE_ITEM's claim over: it restamps the item on main and, in one atomic push, deletes the old
 # owner's branch and creates its own
 takeover() {
-  o="$FAKE_OTHER"; f="$o/pickman/.tracker/issues/$FAKE_ITEM/$FAKE_ITEM.md"
+  o="$FAKE_OTHER"; f="$o/.trackers/pickman/issues/$FAKE_ITEM/$FAKE_ITEM.md"
   "$REAL_GIT" -C "$o" pull -q origin main
   sed -i.bak "s/^status: .*/status: $FAKE_NEWSTAMP/" "$f"; rm -f "$f.bak"
   "$REAL_GIT" -C "$o" add -A; "$REAL_GIT" -C "$o" -c user.name=race -c user.email=race@example.invalid commit -q -m takeover
@@ -116,7 +116,7 @@ return t.spec("c0265 beat races", function(it)
 	it("sets up claims and the shim", function()
 		h = fakecli.new("c0265-edge", {
 			[".gitignore"] = fs.readFile(`{TOP}/.gitignore`),
-			["pickman/.tracker/architecture.md"] = "# architecture\n",
+			[".trackers/pickman/architecture.md"] = "# architecture\n",
 			[`{P}/c0071/c0071.md`] = issue("c0071", "new-a-b-c"),
 			[`{P}/c0072/c0072.md`] = issue("c0072", "new-a-b-c"),
 			[`{P}/c0073/c0073.md`] = issue("c0073", "new-a-b-c"),
@@ -157,6 +157,7 @@ return t.spec("c0265 beat races", function(it)
 		wt4 = (string.gsub(must(zn(h.f.main, { "worktree", "c0265-edge4" }), "worktree"), "%s+$", ""))
 		must(zn(wt4, { "status", "c0074", "preparing" }), "claim c0074")
 		must(zn(wt4, { "beat", "c0074" }, { ZN_NOW = tostring(os.time()) }), "first beat of c0074")
+		t.expect(h.f.origin ~= "").toBe(true)
 	end)
 
 	it(

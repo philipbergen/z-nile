@@ -3,6 +3,7 @@
 local claimsLib = require("./claims")
 local cliLib = require("./cli")
 local fs = require("@lune/fs")
+local heartbeat = require("./heartbeat")
 local liveemit = require("./liveemit")
 local originLib = require("./origin")
 local projects = require("./projects")
@@ -130,7 +131,13 @@ function boardrefresh.freshStamp(state: string): string
 		if taken == nil then
 			cliLib.fail(`cannot check a claim stamp against origin/main: {err}`)
 		end
-		return taken == true
+		if taken then
+			return true
+		end
+		-- c0265: a stamp is the lease's identity, so a value with a heartbeat branch (a young ended claim) is taken too;
+		-- where the branches cannot be read the draw stands, as origin/main alone decides then
+		local remote = sh.run("git", { "ls-remote", "--heads", "origin", heartbeat.branch(v) })
+		return remote.ok and sh.trim(remote.stdout) ~= ""
 	end)
 	return value or cliLib.fail("could not draw a claim stamp that origin/main does not already carry")
 end
