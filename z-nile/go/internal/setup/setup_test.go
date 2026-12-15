@@ -271,6 +271,11 @@ func TestScanCLIsAndParsers(t *testing.T) {
 	if len(agentModels) != 1 || agentModels[0].ID != "claude-opus-5-5-high" {
 		t.Fatalf("ParseAgentModels: %+v", agentModels)
 	}
+	bulletOut := "Available models:\n  - default\n  * grok-4.7 (default)\n  - gemini-4-neon\n  - gemini-4-carbon\n"
+	bulletModels := setup.ParseAgentModels(bulletOut)
+	if len(bulletModels) != 3 || bulletModels[0].ID != "grok-4.7" || bulletModels[1].ID != "gemini-4-neon" || bulletModels[2].ID != "gemini-4-carbon" {
+		t.Fatalf("ParseAgentModels bullets: %+v", bulletModels)
+	}
 
 	look := func(name string) (string, error) {
 		if name == "agy" || name == "claude" || name == "kimi" {

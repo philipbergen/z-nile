@@ -83,9 +83,10 @@ func CheckGuard(f GuardFacts) string {
 		}
 		return ""
 	}
-	if f.CLI != "agy" {
+	if f.CLI != "agy" && f.CLI != "agent" {
 		return ""
 	}
+	who := f.CLI
 	activity, ok := guardActivities[f.Command]
 	if !ok {
 		return fmt.Sprintf("%s is not a guarded command", f.Command)
@@ -97,7 +98,7 @@ func CheckGuard(f GuardFacts) string {
 			revName = "final-review-NNN"
 		}
 		if f.Recorded == "" {
-			line, _ := DispatchLine("final-review", f.ID, f.Raft)
+			line, _ := dispatchLine("final-review", f.ID, f.Raft, who)
 			return fmt.Sprintf("%s: a final review's file (%s.md) is committed with --phase code-review, and no dispatched review recorded it: remove the file, then run %s, and commit the review with the line it prints", label, revName, line)
 		}
 		return fmt.Sprintf("%s: a final review's file (%s.md) is committed with --phase code-review --model %s, the model the dispatcher recorded for it", label, revName, f.Recorded)
@@ -105,14 +106,14 @@ func CheckGuard(f GuardFacts) string {
 	if f.Expected == "" {
 		why := f.ExpectedWhy
 		if why == "" {
-			why = fmt.Sprintf("agy cannot deliver %s", activity)
+			why = fmt.Sprintf("%s cannot deliver %s", who, activity)
 		}
 		return fmt.Sprintf("%s: %s", label, why)
 	}
 	if f.Session == "" {
 		why := f.SessionWhy
 		if why == "" {
-			why = "this agy session's model cannot be read"
+			why = fmt.Sprintf("this %s session's model cannot be read", who)
 		}
 		return fmt.Sprintf("%s: %s; the command records %s for %s, which runs on %s", label, why, activity, f.ID, f.Expected)
 	}
@@ -122,12 +123,12 @@ func CheckGuard(f GuardFacts) string {
 	if isReview && f.Recorded != "" && f.Flag == f.Recorded {
 		return ""
 	}
-	line, _ := DispatchLine(activity, f.ID, f.Raft)
+	line, _ := dispatchLine(activity, f.ID, f.Raft, who)
 	needs := f.Expected
 	if f.Also != "" && f.Also != f.Expected {
 		needs = fmt.Sprintf("%s (the layer's) or %s (the raft's)", f.Expected, f.Also)
 	}
-	head := fmt.Sprintf("%s: this agy session runs %s, and %s for %s runs on %s", label, f.Session, activity, f.ID, needs)
+	head := fmt.Sprintf("%s: this %s session runs %s, and %s for %s runs on %s", label, who, f.Session, activity, f.ID, needs)
 	switch f.Command {
 	case "status-preparing", "status-raft-preparing":
 		return fmt.Sprintf("%s: nothing is claimed; run %s, which claims it and does the %s on %s", head, line, activity, f.Expected)
@@ -193,7 +194,8 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 	if cliName == "" && clash != "" && envMap["ANTIGRAVITY_CONVERSATION_ID"] != "" {
 		agyClash = clash
 	}
-	if cliName != "agy" && agyClash == "" {
+	watched := cliName == "agy" || cliName == "agent"
+	if !watched && agyClash == "" {
 		return "", nil
 	}
 	facts := GuardFacts{
@@ -203,13 +205,13 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 		Clash:      agyClash,
 		Dispatched: false,
 	}
-	if cliName == "agy" {
+	if watched {
 		activity, ok := guardActivities[command]
 		if !ok {
-			return fmt.Sprintf("%s: the model guard cannot judge this agy session: %s is not a guarded command", command, command), nil
+			return fmt.Sprintf("%s: the model guard cannot judge this %s session: %s is not a guarded command", command, cliName, command), nil
 		}
 		guardFail := func(err error) (string, error) {
-			return fmt.Sprintf("%s: the model guard cannot judge this agy session: %s", command, err.Error()), nil
+			return fmt.Sprintf("%s: the model guard cannot judge this %s session: %s", command, cliName, err.Error()), nil
 		}
 		if _, _, code, err := cli.GitRun(ctx, env.RepoRoot, env.Environ, "rev-parse", "--verify", "-q", "origin/main"); err != nil || code != 0 {
 			return guardFail(fmt.Errorf("cannot read .models.toml from origin/main: fetch, or check the remote"))
@@ -231,12 +233,16 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 		} else {
 			facts.Raft = raftOf(env.RepoRoot, item)
 		}
-		session, sessionWhy, err := SessionModel(envMap, layers, "agy")
+		session, sessionWhy, err := SessionModel(envMap, layers, cliName)
 		if err != nil {
 			return guardFail(err)
 		}
 		if session == "" && sessionWhy == "" {
-			session, sessionWhy = guardutil.AgyModel(envMap)
+			if cliName == "agent" {
+				session, sessionWhy = guardutil.AgentModel(envMap)
+			} else {
+				session, sessionWhy = guardutil.AgyModel(envMap)
+			}
 		}
 		facts.Session = session
 		facts.SessionWhy = sessionWhy
@@ -246,7 +252,7 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 			return guardFail(err)
 		}
 		authors, _ := authorsOf(env.RepoRoot, tracker, item, activity)
-		spec, why, err := guardutil.ResolveReview(layers, "agy", activity, level, authors, "")
+		spec, why, err := guardutil.ResolveReview(layers, cliName, activity, level, authors, "")
 		if err != nil {
 			return guardFail(err)
 		}
@@ -278,7 +284,7 @@ func Guard(ctx context.Context, env guardutil.Env, command, id string, extra *Gu
 				return guardFail(lerr)
 			}
 			raftAuthors, _ := authorsOf(env.RepoRoot, tracker, raftItem, activity)
-			raftSpec, _, serr := guardutil.ResolveReview(layers, "agy", activity, raftLevel, raftAuthors, "")
+			raftSpec, _, serr := guardutil.ResolveReview(layers, cliName, activity, raftLevel, raftAuthors, "")
 			if serr != nil {
 				return guardFail(serr)
 			}
