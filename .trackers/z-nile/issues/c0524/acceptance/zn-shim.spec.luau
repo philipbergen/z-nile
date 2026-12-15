@@ -214,27 +214,34 @@ return t.spec("c0524 AC2 minimal Go-only root ./zn launcher shim", function(it)
 			t.assert(rOther.ok, `cross-repo <fx>/zn find c0001 failed ({rOther.code}): {rOther.stderr}`)
 			t.expect(has(rOther.stdout, "c0001")).toBe(true)
 
-			-- gate-queue preserves caller subdirectory cwd (never chdir(top) before executing wrapped command)
+			-- Wrapper/utility commands (`run`) preserve caller subdirectory cwd (never chdir(top)), and removed `gate-queue` exits 1 (c0545)
 			local subCwd = `{BASE}/sub-cwd`
 			fs.writeDir(subCwd)
-			local rGq = process.exec(
-				"bash",
-				{ `{fx}/zn`, "gate-queue", "--mode", "probe", "--checkout", fx, "--", "pwd", "-P" },
-				{
-					cwd = subCwd,
-					env = {
-						HOME = fakeHome,
-						ZN_GO_BIN = "",
-						ZN_PREBUILT_ZN = "",
-						ZN_GATE_QUEUE = "off",
-						GOPATH = `{BASE}/gopath`,
-						GOTOOLCHAIN = "local",
-						GOTELEMETRY = "off",
-					},
-				}
-			)
-			t.assert(rGq.ok, `gate-queue pwd failed ({rGq.code}): {rGq.stderr}`)
-			t.expect(trim(rGq.stdout)).toBe(fixture.physical(subCwd) :: string)
+			local rRun = process.exec("bash", { `{fx}/zn`, "run", "--time", "30", "--", "pwd", "-P" }, {
+				cwd = subCwd,
+				env = {
+					HOME = fakeHome,
+					ZN_GO_BIN = "",
+					ZN_PREBUILT_ZN = "",
+					GOPATH = `{BASE}/gopath`,
+					GOTOOLCHAIN = "local",
+					GOTELEMETRY = "off",
+				},
+			})
+			t.assert(rRun.ok, `run pwd failed ({rRun.code}): {rRun.stderr}`)
+			t.expect(trim(rRun.stdout)).toBe(fixture.physical(subCwd) :: string)
+
+			local rRemovedGq = fixture.exec(fx, "bash", { `{fx}/zn`, "gate-queue" }, {
+				env = {
+					HOME = fakeHome,
+					ZN_GO_BIN = "",
+					ZN_PREBUILT_ZN = "",
+					GOPATH = `{BASE}/gopath`,
+					GOTOOLCHAIN = "local",
+					GOTELEMETRY = "off",
+				},
+			})
+			t.expect(rRemovedGq.code).toBe(1)
 
 			-- Checkout ./zn live (empty op) exits 2 with usage, and ./zn live status from outside / otherRepo targets <fx>/.cache/live (R3 F1)
 			local rLiveEmpty = process.exec("bash", { `{fx}/zn`, "live" }, {
