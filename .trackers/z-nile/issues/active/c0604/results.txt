@@ -1,0 +1,10 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/tooling/lesson-tests-never-fire-real-kills.spec.luau
+	exists with cause: defect d0603, when: both, tags, and check ending in ?
+	records the d0603 incident and the injected-recorder and mutant-containment rules
+	passes ./zn lessons --check
