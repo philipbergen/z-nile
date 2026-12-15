@@ -1,0 +1,21 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-15 08:26	1 spec	0	0	test			77.303	85.070		77.303	tokens,ai
+2026-12-15 08:26	2 runs	0	0	other			60.164	0.000			tokens,ai
+2026-12-15 08:26	c0606: narrow done treehash base assertion to exactly --affected or --affected --base forkBase	4	2	build							tokens,wall,cpu,ai
+2026-12-15 08:30	1 spec	0	0	test			194.217	143.490		194.217	tokens,ai
+2026-12-15 09:02	1 spec	0	0	test			75.007	66.630		75.007	tokens,ai
+2026-12-15 09:06	1 spec	0	0	test			0.608	0.460		0.608	tokens,ai
+2026-12-15 09:06	static	0	0	test			12.970	94.010		12.970	tokens,ai
+2026-12-15 09:06	1 spec	0	0	test			2.647	1.960		2.647	tokens,ai
+2026-12-15 09:06	1 spec	0	0	test			2.856	2.210		2.856	tokens,ai
+2026-12-15 09:06	1 spec	0	0	test			2.633	1.970		2.633	tokens,ai
+2026-12-15 09:07	1 spec	0	0	test			6.120	4.610		6.120	tokens,ai
+2026-12-15 09:07	1 spec	0	0	test			13.288	2.920		13.288	tokens,ai
+2026-12-15 09:10	2 specs	0	0	test			168.104	127.670		168.104	tokens,ai
+2026-12-15 08:51	1 run	0	0	other			1453.075	0.780			tokens,ai
+2026-12-15 09:10	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-15 09:10	1 run	0	0	other			30.178	0.010			tokens,ai
+2026-12-15 09:13	1 spec	0	0	test			113.742	96.400		113.742	tokens,ai
+2026-12-15 09:14	R0298: final-review-001	0	0	code-review		claude-sonnet-5-5-medium					tokens,wall,cpu,ai
+2026-12-15 15:46	affected	0	0	test			177.057	214.910		177.057	tokens,ai
+2026-12-15 15:46	R0298: bind c0606	0	0	deliver							tokens,wall,cpu,ai
