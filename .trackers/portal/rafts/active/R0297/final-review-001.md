@@ -56,7 +56,7 @@ Upstream: none
 - **Acceptance criteria**: AC1 pins the text, AC2 runs it and AC3 runs the owners' checks. They cannot be passed by a wrong spec text, but AC2 passes on a wrong implementation of `Plays` (F1).
 - **Scope fidelity**: F2.
 - **Executability**: yes. The patch and experiment files make the build mechanical, as it was.
-- **Level**: no raise. The ticket is `normal`, and its defect is a contradiction inside an approved package, which goes to the user (F1) rather than to a mandatory design review.
+- **Level**: normal
 
 ## Evidence
 - `./zn trace R0297 --check`: `ok: R0297` (after filling the table at d9faccf43).

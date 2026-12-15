@@ -61,3 +61,5 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-15 08:27	9 runs	0	0	other			447.916	5.930			tokens,ai
 2026-12-15 08:31	R0297: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
 2026-12-15 08:31	R0297: open to the human (final-review-001 F1, F2)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-15 08:34	1 run	0	0	other			0.202	0.010			tokens,ai
+2026-12-15 08:34	R0297: fix final-review Level line to normal	0	0	code-review							tokens,wall,cpu,ai
