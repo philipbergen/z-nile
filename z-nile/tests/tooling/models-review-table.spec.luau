@@ -400,16 +400,19 @@ return t.spec("f0421 agy: a CLI's review activities may run other models than it
 			local l = { models.parse(fs.readFile(`{TOP}/.models.toml`), ".models.toml") }
 			models.config(l)
 			local agy = l[1].clis.agy
+			local agent = l[1].clis.agent
 			t.expect(models.waiting(l, "final-review", "normal"))
 				.toBe("final-review/normal (heavy: claude, agent, kimi, agy)")
 			t.expect(models.waiting(l, "final-review", "risky"))
-				.toBe("final-review/risky (ultra: claude, agy)")
-			t.expect(models.waiting(l, "design", "easy")).toBe("design/easy (xlight: claude, agy)")
-			-- c0474: what has no dispatch step waits for agy on its own model
-			t.expect(models.waiting(l, "approve", "risky"))
-				.toBe(`approve/risky (heavy: claude, agent, kimi, agy running {agy.heavy.model})`)
-			t.expect(models.waiting(l, "idea-challenge", "normal"))
-				.toBe(`idea-challenge/normal (light: claude, grok, agy running {agy.review.light.model})`)
+				.toBe("final-review/risky (ultra: claude, agent, agy)")
+			t.expect(models.waiting(l, "design", "easy")).toBe("design/easy (xlight: claude, agent, agy)")
+			-- what has no dispatch step waits for a multi-model CLI on its own model
+			t.expect(models.waiting(l, "approve", "risky")).toBe(
+				`approve/risky (heavy: claude, agent running {agent.heavy.model}, kimi, agy running {agy.heavy.model})`
+			)
+			t.expect(models.waiting(l, "idea-challenge", "normal")).toBe(
+				`idea-challenge/normal (light: claude, grok, agent running {agent.light.model}, agy running {agy.review.light.model})`
+			)
 			t.expect(table.concat(models.canList(l, "agy"), ","))
 				.toBe(table.concat(models.canList(l, "claude"), ","))
 			local handed =

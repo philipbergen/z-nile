@@ -48,8 +48,8 @@ var (
 		{"code", "final-review"},
 	}
 	CallCapped      = map[string]bool{"agent": true}
-	SessionReadCLIs = map[string]bool{"claude": true, "grok": true, "agy": true}
-	DelegatesCLIs   = map[string]bool{"agy": true}
+	SessionReadCLIs = map[string]bool{"claude": true, "grok": true, "agy": true, "agent": true}
+	DelegatesCLIs   = map[string]bool{"agy": true, "agent": true}
 	DispatchSteps   = map[string]DispatchStep{
 		"design":        {Step: "z-design", Raft: false},
 		"design-review": {Step: "zz-review", Mode: "design", Raft: false},

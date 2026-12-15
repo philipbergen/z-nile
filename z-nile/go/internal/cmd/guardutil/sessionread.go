@@ -124,6 +124,12 @@ func AgySession(env map[string]string) bool {
 	return errMsg == "" && c == "agy" && env["ZN_DISPATCH"] == ""
 }
 
+// DelegatingSession reports whether env is an interactive agy or agent session that may hand work to dispatch.
+func DelegatingSession(env map[string]string) bool {
+	c, errMsg := CLIOf("", env)
+	return errMsg == "" && (c == "agy" || c == "agent") && env["ZN_DISPATCH"] == ""
+}
+
 // AgyPath returns the safe transcript.jsonl path for env's agy conversation, or "" when invalid.
 func AgyPath(env map[string]string) string {
 	dir := env["ANTIGRAVITY_APP_DATA_DIR"]
@@ -192,6 +198,44 @@ func AgyModel(env map[string]string) (string, string) {
 	model := ParseAgyModel(string(raw))
 	if model == "" {
 		return "", fmt.Sprintf("agy's transcript.jsonl names no model yet (%s)", path)
+	}
+	return model, ""
+}
+
+var agentModelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// AgentPath returns the safe grok-session-model path for env's agent session, or "" when invalid.
+// GROK_SESSION_ID alone still names the grok CLI; this path is read only once the resolved CLI is agent.
+func AgentPath(env map[string]string) string {
+	home := env["HOME"]
+	id := env["GROK_SESSION_ID"]
+	if home == "" || id == "" || !strings.HasPrefix(home, "/") || !agyIDRe.MatchString(id) {
+		return ""
+	}
+	return strings.TrimRight(home, "/") + "/.grok/agent-host/sessions/" + id + "/grok-session-model"
+}
+
+// AgentModel reads the current model from the interactive agent session's grok-session-model file.
+func AgentModel(env map[string]string) (string, string) {
+	id := env["GROK_SESSION_ID"]
+	home := env["HOME"]
+	if id == "" {
+		return "", "GROK_SESSION_ID is not set, so no agent session file names this session's model"
+	}
+	if home == "" {
+		return "", "HOME is not set, so the agent session file cannot be found"
+	}
+	path := AgentPath(env)
+	if path == "" {
+		return "", fmt.Sprintf("GROK_SESSION_ID %s or HOME %s is not a session id and an absolute folder", id, home)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Sprintf("the agent session file cannot be read (%s)", path)
+	}
+	model := strings.TrimSpace(string(raw))
+	if !agentModelRe.MatchString(model) {
+		return "", fmt.Sprintf("the agent session file names no model yet (%s)", path)
 	}
 	return model, ""
 }

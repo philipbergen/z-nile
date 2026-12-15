@@ -45,11 +45,12 @@ return t.spec("c0474 activities, caps and deliverers", function(it)
 
 	it("AC3: deliverers change as specified and no CLI gains or loses a tier", function()
 		local l = root()
-		t.expect(models.deliverers(l, "idea", "normal")).toEqual({ "claude", "agy" })
-		t.expect(models.deliverers(l, "idea-challenge", "normal")).toEqual({ "claude", "grok", "agy" })
+		t.expect(models.deliverers(l, "idea", "normal")).toEqual({ "claude", "agent", "agy" })
+		t.expect(models.deliverers(l, "idea-challenge", "normal"))
+			.toEqual({ "claude", "grok", "agent", "agy" })
 		t.expect(models.deliverers(l, "design", "normal")).toEqual({ "claude", "agent", "kimi", "agy" })
 
-		-- no CLI gains or loses a tier
+		-- grok stays light-only and kimi stays heavy-only; agent defines every alias
 		local grok = l[1].clis.grok
 		t.expect(grok.xlight).toBe(nil)
 		t.expect(grok.light ~= nil and grok.light.model ~= "").toBe(true)
@@ -57,12 +58,20 @@ return t.spec("c0474 activities, caps and deliverers", function(it)
 		t.expect(grok.heavy).toBe(nil)
 		t.expect(grok.ultra).toBe(nil)
 
-		for _, cli in { "agent", "kimi" } do
-			local def = l[1].clis[cli]
+		do
+			local def = l[1].clis.kimi
 			t.expect(def.xlight).toBe(nil)
 			t.expect(def.light).toBe(nil)
 			t.expect(def.heavy ~= nil and def.heavy.model ~= "").toBe(true)
 			t.expect(def.ultra).toBe(nil)
+		end
+		do
+			local def = l[1].clis.agent
+			t.expect(def.xlight ~= nil and def.xlight.model ~= "").toBe(true)
+			t.expect(def.light ~= nil and def.light.model ~= "").toBe(true)
+			t.expect(def.heavy ~= nil and def.heavy.model ~= "").toBe(true)
+			t.expect(def.ultra ~= nil and def.ultra.model ~= "").toBe(true)
+			t.expect(def.review).toBe(nil)
 		end
 
 		for _, cli in { "claude", "agy" } do
