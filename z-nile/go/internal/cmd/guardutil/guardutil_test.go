@@ -264,6 +264,31 @@ func TestSessionReadAgyAndCLIOf(t *testing.T) {
 	if why != "" || m != "gemini-4-neon-high" {
 		t.Fatalf("AgyModel = (%q, %q)", m, why)
 	}
+
+	home := filepath.Join(tmp, "home")
+	sessionDir := filepath.Join(home, ".grok", "agent-host", "sessions", "27e26b4e-1824-4d9f-ab8b-72610963018a")
+	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sessionDir, "grok-session-model"), []byte("grok-4.7\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agentEnv := map[string]string{
+		"HOME":            home,
+		"GROK_SESSION_ID": "27e26b4e-1824-4d9f-ab8b-72610963018a",
+		"ZN_CLI":          "agent",
+	}
+	am, aw := guardutil.AgentModel(agentEnv)
+	if aw != "" || am != "grok-4.7" {
+		t.Fatalf("AgentModel = (%q, %q)", am, aw)
+	}
+	if !guardutil.DelegatingSession(agentEnv) {
+		t.Fatal("DelegatingSession(agent) = false")
+	}
+	bad, badWhy := guardutil.AgentModel(map[string]string{"HOME": home, "GROK_SESSION_ID": "../x", "ZN_CLI": "agent"})
+	if bad != "" || !strings.Contains(badWhy, "not a session id") {
+		t.Fatalf("AgentModel bad id = (%q, %q)", bad, badWhy)
+	}
 }
 
 func TestModelsDefaultDispatchTimeouts(t *testing.T) {
@@ -286,5 +311,128 @@ func TestModelsDefaultDispatchTimeouts(t *testing.T) {
 	overridden := guardutil.SettingsOf([]guardutil.ModelsLayer{closer})
 	if overridden.StallSeconds != 120 || overridden.ToolSeconds != 600 {
 		t.Fatalf("SettingsOf(closer) = %+v, want StallSeconds=120 ToolSeconds=600", overridden)
+	}
+}
+
+func TestFallbackSpecs(t *testing.T) {
+	const newShape = `
+[dispatch]
+stall_seconds = 120
+tool_seconds = 240
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+heavy = { model = "claude-opus-5-5", effort = "high" }
+ultra = { model = "claude-fable-5-2", effort = "high" }
+[clis.grok]
+light = { model = "grok-4.7", effort = "high" }
+[clis.agent]
+xlight = { model = "grok-4.7" }
+light = { model = "gemini-4-neon" }
+heavy = { model = "gemini-4-neon" }
+ultra = { model = "gemini-4-carbon" }
+max_calls = 200
+max_minutes = 240
+[clis.kimi]
+heavy = { model = "kimi-code-k3.1-pro" }
+[clis.agy]
+xlight = { model = "gemini-4-hydrogen-medium" }
+light = { model = "gemini-4-neon-medium" }
+heavy = { model = "gemini-4-neon-high" }
+ultra = { model = "gemini-4-carbon-high" }
+[clis.agy.review]
+light = { model = "gemini-4-neon-medium" }
+heavy = { model = "gemini-4-carbon-medium" }
+[activities.idea]
+max_tokens = 500000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 500000
+all = "light"
+[activities.design]
+max_tokens = 5000
+easy = "xlight"
+normal = "heavy"
+risky = "heavy"
+[activities.design-review]
+max_tokens = 5000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.raft]
+max_tokens = 5000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.raft-review]
+max_tokens = 5000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.code]
+max_tokens = 5000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.final-review]
+max_tokens = 5000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.approve]
+max_tokens = 5000
+all = "heavy"
+`
+	layer, err := guardutil.Parse(newShape, ".models.toml")
+	if err != nil {
+		t.Fatalf("Parse new-shape: %v", err)
+	}
+	layers := []guardutil.ModelsLayer{layer}
+
+	// Non-review activity: CLIs order skipping primary, excluding CLIs lacking alias (grok lacks heavy).
+	got, err := guardutil.FallbackSpecs(layers, "agy", "design", "normal", nil)
+	if err != nil {
+		t.Fatalf("FallbackSpecs design: %v", err)
+	}
+	if len(got) != 3 || got[0].CLI != "claude" || got[1].CLI != "agent" || got[2].CLI != "kimi" {
+		t.Fatalf("design fallbacks = %+v, want [claude, agent, kimi]", got)
+	}
+
+	// Review activity: non-same-model siblings precede same-model siblings while staying stable-ordered.
+	rev, err := guardutil.FallbackSpecs(layers, "claude", "design-review", "normal", []string{"gemini-4-neon-high"})
+	if err != nil {
+		t.Fatalf("FallbackSpecs review: %v", err)
+	}
+	if len(rev) != 3 || rev[0].CLI != "kimi" || rev[0].SameAsAuthor || rev[1].CLI != "agy" || rev[1].SameAsAuthor || rev[2].CLI != "agent" || !rev[2].SameAsAuthor {
+		t.Fatalf("review fallbacks = %+v, want [kimi(false), agy(false), agent(true)]", rev)
+	}
+
+	// Legacy shape: uses roles.<role>.fallbacks in declared order.
+	const legacy = `
+[fallback.kimi]
+model = "kimi-code-k3.1-pro"
+runtime = "kimi-cli"
+[fallback.grok]
+model = "grok-4.7"
+runtime = "grok-cli"
+[roles.design]
+model = "claude-opus-5-5"
+cli = "claude"
+runtime = "claude-cli"
+rank = 4
+max_tokens = 5000
+effort = "high"
+fallbacks = ["kimi", "grok"]
+`
+	legLayer, err := guardutil.Parse(legacy, ".models.toml")
+	if err != nil {
+		t.Fatalf("Parse legacy: %v", err)
+	}
+	legGot, err := guardutil.FallbackSpecs([]guardutil.ModelsLayer{legLayer}, "claude", "design", "normal", nil)
+	if err != nil {
+		t.Fatalf("FallbackSpecs legacy: %v", err)
+	}
+	if len(legGot) != 2 || legGot[0].CLI != "kimi" || legGot[1].CLI != "grok" {
+		t.Fatalf("legacy fallbacks = %+v, want [kimi, grok]", legGot)
 	}
 }

@@ -3,6 +3,7 @@ package reap_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -187,5 +188,154 @@ func TestParseFlagsAndRunnerEdgeCases(t *testing.T) {
 	vb, _ := os.ReadFile(victim)
 	if string(vb) != "keep\n" {
 		t.Fatalf("symlinked --log overwrote victim: %q", string(vb))
+	}
+}
+
+func TestAutoDefaultGuardedChecksSignalConfinementOnDarwin(t *testing.T) {
+	t.Parallel()
+
+	var sawScript string
+	var psCalled bool
+	var stderr bytes.Buffer
+	code := reap.Run(context.Background(), []string{"--auto"}, reap.Runner{
+		GOOS:   "darwin",
+		UID:    501,
+		PID:    99,
+		Home:   "/Users/me",
+		Dir:    "/fixture/repo",
+		Stderr: &stderr,
+		Exec: func(_ context.Context, _ string, _ []string, name string, args ...string) (string, string, int, error) {
+			if name == "git" {
+				return "/fixture/repo\n", "", 0, nil
+			}
+			if name == "bash" && len(args) >= 2 && args[0] == "-c" {
+				sawScript = args[1]
+				return "guarded\n", "", 0, nil
+			}
+			if name == "env" {
+				psCalled = true
+			}
+			return "", "", 0, nil
+		},
+	})
+	if code != 0 || psCalled || stderr.String() != "" {
+		t.Fatalf("auto darwin guarded = (%d, ps=%v, stderr=%q)", code, psCalled, stderr.String())
+	}
+	if !strings.Contains(sawScript, "_pickman_signal_jail_outer_confined") {
+		t.Fatalf("darwin defaultGuarded script missing signal confinement check: %q", sawScript)
+	}
+}
+
+func TestBoardRefreshShelterAndMaxAge(t *testing.T) {
+	t.Parallel()
+	const now = 1_800_000_000
+	opts := reap.Options{
+		Now:     now,
+		UID:     501,
+		Grace:   10,
+		MinAge:  60,
+		Roots:   []string{"/repo"},
+		Scratch: []string{"/repo/.cache"},
+	}
+
+	boardCmd := "zn-sync-board run --time 300 -- /repo/zn sync --board-only"
+	mkProcs := func(age int, deadlineChild string) []reap.Proc {
+		return []reap.Proc{
+			{PID: 101, PPID: 1, UID: 501, Age: age, Cwd: "/repo", Command: boardCmd},
+			{PID: 102, PPID: 101, UID: 501, Age: age, Cwd: "/repo", Command: "perl -e locker"},
+			{PID: 103, PPID: 101, UID: 501, Age: age, Cwd: "/repo", Command: "lune run z-nile/engine/main", Deadline: deadlineChild},
+		}
+	}
+
+	// Young zn-sync-board (age 120 <= BoardMaxAge): board + unmarked child are sheltered from orphan rule,
+	// while an expired ZN_BOUNDED_DEADLINE child still gets reaped.
+	young := mkProcs(120, fmt.Sprintf("%d", now-20))
+	youngTargets := reap.Decide(young, opts)
+	if len(youngTargets) != 1 || youngTargets[0].Proc.PID != 103 || !strings.Contains(youngTargets[0].Why, "deadline") {
+		t.Fatalf("young board targets=%+v want only expired deadline child 103", youngTargets)
+	}
+
+	// Expired zn-sync-board (age > BoardMaxAge): WantCwd requests pid 101's cwd and Decide reaps 101 + subtree as orphaned.
+	expired := mkProcs(reap.BoardMaxAge+1, "")
+	wantCwd := reap.WantCwd(expired, opts)
+	saw101 := false
+	for _, pid := range wantCwd {
+		if pid == 101 {
+			saw101 = true
+		}
+	}
+	if !saw101 {
+		t.Fatalf("WantCwd(%d) missing zn-sync-board pid 101: %v", reap.BoardMaxAge+1, wantCwd)
+	}
+	expTargets := reap.Decide(expired, opts)
+	if len(expTargets) != 1 || expTargets[0].Proc.PID != 101 || !strings.Contains(expTargets[0].Why, "orphaned") {
+		t.Fatalf("expired board targets=%+v want pid 101 orphaned", expTargets)
+	}
+
+	// Without --board-only, zn-sync-board is not sheltered even at age 120.
+	nonBoard := []reap.Proc{
+		{PID: 101, PPID: 1, UID: 501, Age: 120, Cwd: "/repo", Command: "zn-sync-board run --time 300 -- /repo/zn status"},
+	}
+	nonTargets := reap.Decide(nonBoard, opts)
+	if len(nonTargets) != 1 || nonTargets[0].Proc.PID != 101 || !strings.Contains(nonTargets[0].Why, "orphaned") {
+		t.Fatalf("non-board zn-sync-board targets=%+v want pid 101 orphaned", nonTargets)
+	}
+}
+
+func TestIsGoTestBinaryAndScopeAndMarkedDeadline(t *testing.T) {
+	t.Parallel()
+
+	for _, yes := range []string{
+		"/var/folders/x/T/go-build123/b001/stateutil.test -test.v",
+		"-/tmp/go-build99/livecmd.test live serve --dir /repo/.cache/live",
+		"/repo/.cache/go-build0/a.test",
+	} {
+		if !reap.IsGoTestBinary(yes) {
+			t.Errorf("IsGoTestBinary(%q) = false, want true", yes)
+		}
+	}
+	for _, no := range []string{
+		"",
+		"go-build123.test",
+		"/tmp/go-build123/.test",
+		"/tmp/go-build123/..test",
+		"/usr/local/bin/custom.test",
+		"/Applications/X.app/Contents/MacOS/go-build1/foo.test",
+		"vim /tmp/go-build123/b001/foo.test",
+	} {
+		if reap.IsGoTestBinary(no) {
+			t.Errorf("IsGoTestBinary(%q) = true, want false", no)
+		}
+	}
+
+	roots := []string{"/repo"}
+	scratch := []string{"/tmp/pickman-run."}
+	if !reap.GoTestCommandInScope("/repo/.cache/go-build1/a.test", roots, scratch) {
+		t.Error("expected exe inside root to be in scope")
+	}
+	if !reap.GoTestCommandInScope("/tmp/go-build1/a.test serve --dir /repo/.cache/live", roots, scratch) {
+		t.Error("expected --dir inside root to be in scope")
+	}
+	if !reap.GoTestCommandInScope("/tmp/go-build1/a.test serve --dir=/tmp/pickman-run.Ab12/live", roots, scratch) {
+		t.Error("expected --dir= inside scratch to be in scope")
+	}
+	if reap.GoTestCommandInScope("/tmp/go-build1/a.test serve --dir /other/.cache/live", roots, scratch) {
+		t.Error("expected --dir outside scope to be out of scope")
+	}
+	if reap.GoTestCommandInScope("vim --dir /repo/.cache/live", roots, scratch) {
+		t.Error("expected non-go-test binary never to match GoTestCommandInScope")
+	}
+
+	// Marked-deadline rule also selects expired go-build*/*.test binaries.
+	const now int64 = 1_800_000_000
+	opts := reap.Options{Now: now, UID: 501, Grace: 5, MinAge: 60, Roots: roots}
+	marked := []reap.Proc{
+		{PID: 501, PPID: 200, UID: 501, Age: 10, Cwd: "/", Deadline: fmt.Sprintf("%d", now-20),
+			Command: "/tmp/go-build1/pkg.test serve --dir /repo/.cache/live"},
+		{PID: 200, PPID: 1, UID: 501, Age: 100, Cwd: "/repo", Command: "/usr/local/go/bin/go test ./..."},
+	}
+	got := reap.Decide(marked, opts)
+	if len(got) != 1 || got[0].Proc.PID != 501 || !strings.Contains(got[0].Why, "deadline") {
+		t.Fatalf("marked go-test binary targets = %+v, want pid 501 past deadline", got)
 	}
 }

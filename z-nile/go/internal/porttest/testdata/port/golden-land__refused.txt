@@ -1,0 +1,25 @@
+$ zn land
+exit 1
+--- stdout
+--- stderr
+land is for capture worktrees (capture-<slug>)
+$ zn land  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+land is for capture worktrees (capture-<slug>)
+$ zn land  (in .worktree/capture-x)
+exit 1
+--- stdout
+--- stderr
+nothing to land: this branch has no change against origin/main
+$ zn land  (in .worktree/capture-x)
+exit 1
+--- stdout
+--- stderr
+the tree is not clean: commit everything first
+$ zn land extra --bogus  (in .worktree/capture-x)
+exit 1
+--- stdout
+--- stderr
+the tree is not clean: commit everything first

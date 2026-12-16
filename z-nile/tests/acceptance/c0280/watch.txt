@@ -24,3 +24,4 @@ z-nile/engine/trail.luau
 z-nile/engine/who.luau
 z-nile/lib/sh.luau
 z-nile/tests/lib/loops.luau
+z-nile/tests/lib/testprojects.luau

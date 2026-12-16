@@ -9,7 +9,25 @@
 # try again (exit 4, silent). A plain call (`./zn live build`, the gate) always builds and prints the compiler's output. Exit
 # 1: the build failed; 4: skipped for a failure already recorded.
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/goenv.sh"
+_gobuild_lib="$(dirname "${BASH_SOURCE[0]}")"
+source "$_gobuild_lib/goenv.sh"
+if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
+  if [[ ! -f "$_gobuild_lib/scratch.sh" ]]; then
+    echo "gobuild.sh: ZN_SCRATCH_DIR is set but scratch.sh is missing; refusing" >&2
+    exit 2
+  fi
+  source "$_gobuild_lib/scratch.sh"
+  _gb_here="$(cd "$1" 2>/dev/null && pwd -P || printf '%s' "$1")"
+  _gb_common="$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+  _gb_main="${_gb_common%/.git}"
+  _gb_scratch="$(zn_validate_scratch_dir "$ZN_SCRATCH_DIR" "$_gb_here" ${_gb_common:+"$_gb_common"} ${_gb_main:+"$_gb_main"})" || exit 2
+  mkdir -p "$_gb_scratch/tmp" "$_gb_scratch/go-build"
+  zn_stamp_no_index "$_gb_scratch/tmp" || exit 1
+  zn_stamp_no_index "$_gb_scratch/go-build" || exit 1
+  export GOCACHE="$_gb_scratch/go-build"
+  export GOTMPDIR="$_gb_scratch/tmp"
+  export TMPDIR="$_gb_scratch/tmp"
+fi
 src="$1/z-nile/go"
 out="$2"
 auto=""
@@ -45,7 +63,7 @@ if [[ -n $auto && -f $out.failed && "$(head -n1 "$out.failed")" == "$id" ]]; the
   exit 4
 fi
 mkdir -p "$(dirname "$out")"
-cache="$(cd "$(dirname "$out")/.." && pwd -P)/go-build"
+cache="$(go_shared_cache "$(cd "$(dirname "$out")/.." && pwd -P)/go-build")"
 tmp=$(mktemp "$out.XXXXXX")
 if ! built=$(cd "$src" && GOCACHE="$cache" go build -ldflags "-X main.build=$id" -o "$tmp" ./cmd/znlive 2>&1); then
   rm -f "$tmp"

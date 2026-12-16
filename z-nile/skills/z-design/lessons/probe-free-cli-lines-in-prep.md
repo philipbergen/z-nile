@@ -13,3 +13,5 @@ An unproven command line left for execution's Phase 1 carries a wrong guess thro
 Keep the probe free when the guess might be right (c0117 design review 006): a call that succeeds starts the paid thing (`claude --cloud` without `-p` opens a cloud session). Prefer the subcommand's own `--help`; run any real call through `./zn run`, in a scratch folder outside the repository, with flags that make the CLI refuse before it spends.
 
 **Note** (c0278 design review 001 F7): a `git grep` form left to Phase 1 (E4) took the reviewer one command, and the design's form failed it (git's ERE has no `\b`). A read-only probe against `origin/main` is run in prep and its form becomes the design.
+
+**Also** (f0533 design review 001 F13): `man launchctl` was free and states the `bootstrap`, `bootout` and `print` target forms; a design that names them should cite it in prep and say which exit codes the page leaves unstated, for the Observed check to confirm.

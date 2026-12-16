@@ -226,8 +226,6 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			`{f.base}/check-marker`,
 			`{f.base}/gh-move-once`
 		fs.writeDir(bin)
-		-- When GH_MOVE_ONCE holds a count > 0 and gh sees `pr edit ... --base main`, on the 2nd retarget (Attempt 2's
-		-- skipped-gate push) it lands a second tracker-only commit on origin/main so Attempt 2 loses and Attempt 3 lands.
 		fs.writeFile(
 			`{bin}/gh`,
 			table.concat({
@@ -236,26 +234,7 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 				'case "$1 $2" in',
 				'  "pr list") case "$*" in *number*) echo 1 ;; esac; exit 0 ;;',
 				'  "pr create") echo https://github.com/x/y/pull/1; exit 0 ;;',
-				'  "pr view") echo layerbase; exit 0 ;;',
-				'  "pr edit")',
-				'    case "$*" in',
-				'      *"--base main"*)',
-				'        if [ -n "${GH_MOVE_ONCE:-}" ] && [ -s "$GH_MOVE_ONCE" ]; then',
-				'          n=$(cat "$GH_MOVE_ONCE")',
-				'          if [ "$n" = "2" ]; then',
-				'            echo "1" > "$GH_MOVE_ONCE"',
-				'          elif [ "$n" = "1" ]; then',
-				'            rm -f "$GH_MOVE_ONCE"',
-				'            git -C "$GATE_OTHER" pull -q origin main',
-				'            echo "pass-gh-attempt2" > "$GATE_OTHER/.trackers/watch-passed"',
-				'            git -C "$GATE_OTHER" add -A',
-				'            git -C "$GATE_OTHER" commit -q -m "elsewhere: tracker move during attempt 2"',
-				'            git -C "$GATE_OTHER" push -q origin HEAD:main',
-				"          fi",
-				"        fi",
-				"        ;;",
-				"    esac",
-				"    exit 0 ;;",
+				'  "pr edit") exit 0 ;;',
 				"esac",
 				"exit 0",
 				"",
@@ -267,7 +246,21 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			`{f.origin}/hooks/update`,
 			'#!/bin/sh\nif [ "$1" = refs/heads/main ] && [ -f "'
 				.. f.base
-				.. '/reject-bind" ]; then\n  case "$(git log -1 --format=%s "$3")" in "R0040: bind"*) echo "bind rejected on purpose" >&2; exit 1 ;; esac\nfi\nexit 0\n'
+				.. '/reject-bind" ]; then\n  case "$(git log -1 --format=%s "$3")" in "R0040: bind"*) echo "bind rejected on purpose" >&2; exit 1 ;; esac\nfi\n'
+				.. 'if [ "$1" = refs/heads/main ] && [ -f "'
+				.. ghMoveOnce
+				.. '" ]; then\n  case "$(git log -1 --format=%s "$3")" in "R0010: bind"*)\n    rm -f "'
+				.. ghMoveOnce
+				.. "\"\n    perl -e 'delete $ENV{$_} for grep { /^GIT_/ && !/^GIT_(?:AUTHOR|COMMITTER|ALLOW_PROTOCOL|CONFIG_GLOBAL|TERMINAL)/ } keys %ENV; exec @ARGV' sh -c '\n"
+				.. '      git -C "$1" pull -q origin main\n'
+				.. '      echo "pass-gh-attempt2" > "$1/.trackers/watch-passed"\n'
+				.. '      git -C "$1" add -A\n'
+				.. '      git -C "$1" commit -q -m "elsewhere: tracker move during attempt 2"\n'
+				.. '      git -C "$1" push -q origin HEAD:main\n'
+				.. "    ' _ \""
+				.. f.other
+				.. '"\n    echo "moved during attempt 2" >&2\n'
+				.. "    exit 1 ;;\n  esac\nfi\nexit 0\n"
 		)
 		process.exec("chmod", { "+x", `{f.origin}/hooks/update` })
 		for _, raft in { "R0010", "R0020", "R0030", "R0031", "R0032", "R0040", "R0050", "R0060", "R0070" } do
@@ -373,8 +366,11 @@ return t.spec("c0488 done blast-radius CAS skip and conflict checks", function(i
 			t.expect(has(r.stderr, "could not push the binding commit to main (rolled back)")).toBe(true)
 			t.expect(has(r.stdout, "skipping")).toBe(false)
 			t.expect(gateRuns()).toBe(1)
-			local _, back = string.gsub(fs.readFile(ghLog), "pr edit 1 %-%-base layerbase", "")
-			t.expect(back).toBe(1)
+			local calls = if fs.isFile(ghLog) then fs.readFile(ghLog) else ""
+			local _, toMain = string.gsub(calls, "pr edit 1 %-%-base main", "")
+			local _, back = string.gsub(calls, "pr edit 1 %-%-base layerbase", "")
+			t.expect(toMain).toBe(0)
+			t.expect(back).toBe(0)
 			fs.removeFile(`{f.base}/reject-bind`)
 		end
 	)

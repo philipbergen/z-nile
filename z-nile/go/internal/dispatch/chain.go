@@ -1,0 +1,296 @@
+package dispatch
+
+import (
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// MaxActions is the most actions one chain takes before it stops.
+const MaxActions = 30
+
+const (
+	// ExitDone is the exit code of a finished item.
+	ExitDone = 0
+	// ExitFailure is the exit code of a failed step or a refused start.
+	ExitFailure = 1
+	// ExitUser is the exit code when a person is needed.
+	ExitUser = 3
+	// ExitGate is the exit code of a pull request that waits at a merge gate.
+	ExitGate = 4
+	// ExitTripwire is the exit code when main or the main checkout moved in a way the dispatcher did not make.
+	ExitTripwire = 5
+)
+
+const (
+	// ActionKindStep runs a step.
+	ActionKindStep = "step"
+	// ActionKindMerge merges a pull request.
+	ActionKindMerge = "merge"
+	// ActionKindStop stops the chain.
+	ActionKindStop = "stop"
+)
+
+const (
+	// StepFollow is the action that goes on with the raft an issue is in.
+	StepFollow = "follow"
+	// StepFlush marks the stop of a done raft, whose pending rows can now be written.
+	StepFlush = "flush"
+	// StepMergeCheck names the check after a merge in the run's history.
+	StepMergeCheck = "merge-check"
+)
+
+const (
+	// GatePrep is the gate of a design's pull request.
+	GatePrep = "prep"
+	// GateRaft is the gate of a rafting pull request.
+	GateRaft = "raft"
+	// GateRun is the gate of a raft's implementation, which is always a person's to merge.
+	GateRun = "run"
+)
+
+const (
+	// OutcomeOK is the outcome of a step that did its work.
+	OutcomeOK = "ok"
+	// OutcomeTripwire is the outcome of a run stopped by a tripwire.
+	OutcomeTripwire = "tripwire"
+)
+
+// PR is the pull request of the step that holds the item now.
+type PR struct {
+	Number     int
+	State      string
+	Draft      bool
+	Green      bool
+	Mergeable  bool
+	Head       string   // the head commit the gate checked: the merge is pinned to it
+	Judged     string   // why its head is not this gate's to merge, "" when it is
+	JudgedMain string   // the main it was judged against
+	ItemIDs    []string // the items it carries, for the comparison after the merge
+}
+
+// LastStep is the last step's outcome in the run's state.
+type LastStep struct {
+	Step    string
+	Outcome string
+}
+
+// Facts is the chain's view of an item, from origin/main, the step's worktree, the pull request and the run's state.
+type Facts struct {
+	ID          string
+	Folder      string // its folder on origin/main
+	Root        string // its project's root
+	Kind        string // issue, raft or none
+	Where       string // backlog, active, done or none
+	Status      string // its effective status on origin/main
+	Design      string
+	Raft        string
+	OwnClaim    bool   // the preparing claim is the one this checkout's dispatcher made
+	LocalRaft   string // the raft its rafting worktree puts it in, "" for none
+	PR          *PR
+	Questions   bool     // the run's state holds questions.md
+	OpenHuman   []string // unruled ids under "## Open to the human" in the step's worktree
+	Last        *LastStep
+	Uncovered   []string // the findings no lesson names
+	AutoMerge   []string // the gates the dispatcher may merge
+	Description string   // the words of `dispatch new`
+}
+
+// Action is the next thing the chain does.
+type Action struct {
+	Kind   string
+	Step   string
+	Target string // the item the step runs on
+	Gate   string
+	PR     int
+	Head   string // a merge: the head commit it is pinned to
+	Why    string
+	Code   int // a stop: its exit code
+}
+
+var (
+	lessonPath  = regexp.MustCompile(`^[^/]+/skills/[^/]+/lessons/[^/]+\.md$`)
+	reviewSteps = []string{"z-design", "z-raft", "z-run", review}
+)
+
+// IsLesson says whether path is a skill's lesson, which a prep pull request may carry.
+func IsLesson(path string) bool { return lessonPath.MatchString(path) }
+
+// PRMergedFrom says whether GitHub's list of pull requests names one merged into main whose merge commit is sha.
+func PRMergedFrom(text, sha string) bool {
+	var list []any
+	if json.Unmarshal([]byte(text), &list) != nil {
+		return false
+	}
+	return slices.ContainsFunc(list, func(item any) bool {
+		pr, _ := item.(map[string]any)
+		base, _ := pr["base"].(map[string]any)
+		_, merged := pr["merged_at"].(string)
+		return merged && pr["merge_commit_sha"] == sha && base["ref"] == "main"
+	})
+}
+
+// PRMergedPullsEndpoint lists the pull requests closed into main last: GitHub's index from a commit to its pull request lags right after a
+// merge.
+const PRMergedPullsEndpoint = "repos/{owner}/{repo}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=20"
+
+// CheckPRMerged says whether GitHub confirms sha as the merge of a pull request into main. fetch returns an endpoint's answer, false when it
+// failed; a commit nothing confirms is not one.
+func CheckPRMerged(sha string, fetch func(endpoint string) (string, bool)) bool {
+	if sha == "" {
+		return false
+	}
+	for _, endpoint := range []string{"repos/{owner}/{repo}/commits/" + sha + "/pulls", PRMergedPullsEndpoint} {
+		if body, ok := fetch(endpoint); ok && PRMergedFrom(body, sha) {
+			return true
+		}
+	}
+	return false
+}
+
+func stop(code int, format string, args ...any) Action {
+	return Action{Kind: ActionKindStop, Code: code, Why: fmt.Sprintf(format, args...)}
+}
+
+func run(step, target string) Action { return Action{Kind: ActionKindStep, Step: step, Target: target} }
+
+func gate(f Facts, name string, pr PR) Action {
+	switch pr.State {
+	case "CLOSED":
+		return stop(ExitFailure, "the %s PR #%d was closed without merging", name, pr.Number)
+	case "MERGED":
+		return stop(ExitFailure, "the %s PR #%d merged but origin/main does not show it: ./zn sync", name, pr.Number)
+	}
+	the := fmt.Sprintf("the %s PR #%d", name, pr.Number)
+	why := ""
+	switch {
+	case name == GateRun:
+		why = fmt.Sprintf("ready to merge: the run PR #%d is a human's to merge (then ./zn dispatch %s again)", pr.Number, f.ID)
+	case !slices.Contains(f.AutoMerge, name):
+		why = the + " waits for a merge (dispatch.auto_merge leaves it to a human)"
+	case pr.Draft:
+		why = the + " is a draft"
+	case !pr.Green:
+		why = the + " waits for green CI"
+	case !pr.Mergeable:
+		why = the + " is not mergeable"
+	case pr.Judged != "":
+		why = the + " waits for a human: " + pr.Judged
+	case pr.Head == "":
+		why = the + " waits for a human: its head commit is unknown"
+	default:
+		return Action{Kind: ActionKindMerge, Gate: name, PR: pr.Number, Target: f.ID, Head: pr.Head}
+	}
+	return Action{Kind: ActionKindStop, Code: ExitGate, Gate: name, PR: pr.Number, Why: why}
+}
+
+// Next returns the next thing the chain does for an item. Stops come first: questions.md, a failed step, a review step that left an
+// unharvested finding, a step that ended ok and moved nothing. Then its state decides.
+func Next(f Facts) Action {
+	if a, stopped := stopFirst(f); stopped {
+		return a
+	}
+	if f.Last != nil && f.Last.Outcome == OutcomeOK {
+		if why := movedNothing(f, f.Last.Step); why != "" {
+			return stop(ExitFailure, "%s", why)
+		}
+	}
+	switch f.Kind {
+	case "none":
+		if f.Description != "" {
+			return run("z-ticket", "")
+		}
+		return stop(ExitFailure, "%s is not on origin/main", f.ID)
+	case "issue":
+		return nextIssue(f)
+	}
+	return nextRaft(f)
+}
+
+func stopFirst(f Facts) (a Action, stopped bool) {
+	if f.Questions {
+		return stop(ExitUser, "needs the user: answer questions.md, then ./zn dispatch retry %s", f.ID), true
+	}
+	if len(f.OpenHuman) > 0 {
+		return stop(ExitUser, "needs the user: %[1]s has %[2]s under ## Open to the human with no ruling; rule on each in the document, then ./zn dispatch retry %[1]s", f.ID, strings.Join(f.OpenHuman, ", ")), true
+	}
+	if f.Last == nil {
+		return Action{}, false
+	}
+	switch last := *f.Last; {
+	case last.Outcome == OutcomeTripwire && last.Step == StepMergeCheck:
+		return stop(ExitTripwire, "a gate merge did not land on the main it was judged against (state.json names it): look at main, then run ./zn dispatch retry %s: nothing else clears it", f.ID), true
+	case last.Outcome == OutcomeTripwire:
+		return stop(ExitTripwire, "%s tripped the wire: main or the main checkout moved in a way the dispatcher did not make (state.json names it); a human looks first, then runs ./zn dispatch retry %s: nothing else clears it", last.Step, f.ID), true
+	case last.Outcome != OutcomeOK:
+		return stop(ExitFailure, "%s ended %s: ./zn dispatch retry %s", last.Step, last.Outcome, f.ID), true
+	case slices.Contains(reviewSteps, last.Step) && len(f.Uncovered) > 0:
+		return stop(ExitFailure, "%s left unharvested findings (%s): harvest them before the chain goes on", last.Step, strings.Join(f.Uncovered, "; ")), true
+	}
+	return Action{}, false
+}
+
+// movedNothing says why a step that ended ok did not move the item, "" when it did: the chain stops instead of running it again.
+func movedNothing(f Facts, done string) string {
+	issue, raft := f.Kind == "issue", f.Kind == "raft"
+	switch {
+	case done == "z-design" && issue && f.Status == "new":
+		return fmt.Sprintf("z-design ended but %s is still new on origin/main: it claimed nothing", f.ID)
+	case done == "z-design" && issue && f.Status == "preparing" && f.PR == nil:
+		return fmt.Sprintf("z-design ended without opening %s's prep PR", f.ID)
+	case done == "raft-plan" && f.LocalRaft == "":
+		return fmt.Sprintf("raft-plan put %s in no raft (see its skip line)", f.ID)
+	case done == "z-ready" && raft && f.Where == "backlog":
+		return fmt.Sprintf("z-ready ended but %s is not active on origin/main", f.ID)
+	case done == "z-ready" && issue && f.Raft == "":
+		return fmt.Sprintf("z-ready ended but %s has no raft on origin/main", f.ID)
+	case done == "z-run" && raft && f.Where == "active" && (f.PR == nil || f.PR.Draft):
+		return fmt.Sprintf("z-run ended but %s's PR is still a draft: ./zn done did not run", f.ID)
+	}
+	return ""
+}
+
+func nextIssue(f Facts) Action {
+	switch {
+	case f.Where == "done":
+		return stop(ExitDone, "%s is done", f.ID)
+	case f.Status == "closed":
+		return stop(ExitDone, "%s is closed (won't do): nothing to run", f.ID)
+	case f.Raft != "" && (f.Where == "active" || f.Status == "prepared"):
+		return run(StepFollow, f.Raft)
+	case f.Status == "new" || f.Status == "preparing" && f.OwnClaim:
+		if f.PR != nil {
+			return gate(f, GatePrep, *f.PR)
+		}
+		return run("z-design", f.ID)
+	case f.Status == "preparing":
+		return stop(ExitFailure, "%s is being prepared by another terminal", f.ID)
+	case f.Status != "prepared" || f.Design != "ready":
+		return stop(ExitFailure, "%s is %s with design: %s: nothing to run", f.ID, f.Status, f.Design)
+	case f.PR != nil:
+		return gate(f, GateRaft, *f.PR)
+	case f.LocalRaft == "":
+		return run("z-ready", f.ID)
+	case f.Last == nil || f.Last.Step != "z-raft":
+		return run("z-raft", f.LocalRaft)
+	}
+	return stop(ExitFailure, "%s is rafted but its rafting PR is not open", f.LocalRaft)
+}
+
+func nextRaft(f Facts) Action {
+	switch {
+	case f.Where == "done":
+		a := stop(ExitDone, "%s is done", f.ID)
+		a.Step = StepFlush
+		return a
+	case f.Where == "backlog" && f.Status == "prepared":
+		return run("z-ready", f.ID)
+	case f.Where == "backlog":
+		return stop(ExitFailure, "%s is %s in the backlog: z-raft prepares it first", f.ID, f.Status)
+	case f.PR != nil && f.PR.State == "OPEN" && !f.PR.Draft: // `./zn done` takes it out of draft
+		return gate(f, GateRun, *f.PR)
+	}
+	return run("z-run", f.ID)
+}

@@ -120,10 +120,11 @@ return t.spec("c0282 provenance through the dispatcher", function(it)
 		fakecli.clear(h)
 		fs.writeFile(`{h.fakes}/script.sh`, 'echo "actor=$ZN_ACTOR" >> "$FAKE_DIR/log"\n')
 		fakecli.mode(h, "claude.z-design", "scriptquota")
-		fakecli.mode(h, "grok.z-design", "script")
-		-- f0421: quota stops the run and asks for an explicit --cli <name> rerun (configurable fallthrough is f0505)
+		fakecli.mode(h, "grok.z-design", "scriptquota")
+		-- f0421 / f0612: quota stops r1 (single-CLI stop before f0612; exhausted fallback after f0612) before explicit --cli grok
 		local r1 = zn({ "dispatch", "z-design", "c0010" })
 		t.expect(r1.ok).toBe(false)
+		fakecli.mode(h, "grok.z-design", "script")
 		local r2 = zn({ "dispatch", "z-design", "c0010", "--cli", "grok" })
 		if not r2.ok then
 			error(r2.stdout .. r2.stderr .. fakecli.log(h))

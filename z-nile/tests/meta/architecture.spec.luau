@@ -3,7 +3,7 @@
 -- its engine and libraries, and the root's scripts/ (c0114's shims, which belong to no project). pickman's rules
 -- (src/, Logic, features, its architecture map) are pickman/tests/meta/architecture.spec.luau, run from pickman/.
 local fs = require("@lune/fs")
-local graph = require("../../lib/graph")
+local graph = require("@tests/lib/graph")
 local t = require("@tests/lib/t")
 
 return t.spec("architecture (tooling)", function(it)

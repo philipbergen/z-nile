@@ -5,8 +5,8 @@
 -- Without --lobby the scripts (default tests/runtime/*.luau) run in the game place, ROBLOX_BETA_GAME_PLACE_ID once
 -- it is set, else ROBLOX_BETA_PLACE_ID; with --lobby (default tests/runtime/lobby/*.luau) in the lobby, the start
 -- place (scripts/lib/beta, c0064). Not configured (no key or ids, or --lobby with no lobby): says so and succeeds.
-local Beta = require("@scripts/lib/beta")
-local OpenCloud = require("@scripts/lib/opencloud")
+local Beta = require("@pickman_scripts/lib/beta")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 

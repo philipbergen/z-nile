@@ -49,6 +49,7 @@ export type Raft = {
 	files: { [string]: string },
 	loaded: boolean,
 	requireApproval: boolean?, -- f0399: under ./zn dispatch every member needs an approval that holds
+	preCodeApproval: boolean?, -- c0609: origin/main:z-nile/settings.toml pre_code_approval; nil/true enforces pre-code approval
 	light: boolean?, -- c0435: the raft is the light path's single raft: an easy member may have no design review
 	onMembers: { string }?, -- f0399: the members of the raft this one is built on (--on), taken as done
 }
@@ -281,8 +282,10 @@ function readycheck.reason(r: Raft): (string?, boolean)
 		end
 		-- f0465: outside ./zn dispatch, normal and risky members need an approval that holds before coding;
 		-- easy members still ready with no approval and with a guess since approval (done asks). Under dispatch
-		-- (`requireApproval`), every risk level (easy included) still needs an approval that holds.
-		local needsApproval = (r.requireApproval == true) or (level ~= "easy")
+		-- (`requireApproval`), every risk level (easy included) still needs an approval that holds, unless
+		-- pre_code_approval = "off" on origin/main (c0609).
+		local preCodeOn = if r.preCodeApproval ~= nil then r.preCodeApproval else true
+		local needsApproval = preCodeOn and ((r.requireApproval == true) or (level ~= "easy"))
 		if needsApproval then
 			local changed = approval.reasonOf(m.id, m.approvalFile, parts, m.approval, true)
 			if changed then

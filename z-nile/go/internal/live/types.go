@@ -153,6 +153,25 @@ type Request struct {
 	Next      string `json:"next,omitempty"`
 	DoneCount int    `json:"done_count,omitempty"`
 	Total     int    `json:"total,omitempty"`
+	// Pool carries parameters for pool-exec and pool-drain ops.
+	Pool *PoolRequest `json:"pool,omitempty"`
+}
+
+// PoolRequest carries parameters for a pooled test execution or pool drain over the wire.
+type PoolRequest struct {
+	CheckoutRoot string   `json:"checkout_root,omitempty"`
+	Home         string   `json:"home,omitempty"`
+	Kind         string   `json:"kind,omitempty"`
+	ToolPin      string   `json:"tool_pin,omitempty"`
+	Cwd          string   `json:"cwd,omitempty"`
+	Command      []string `json:"command,omitempty"`
+	Env          []string `json:"env,omitempty"`
+	Ceilings     []string `json:"ceilings,omitempty"`
+	CPULimit     int      `json:"cpu_limit,omitempty"`
+	// CallerCPU is the client's own soft RLIMIT_CPU in seconds, -1 when it has none, 0 (omitted) when not sent.
+	CallerCPU   int64    `json:"caller_cpu,omitempty"`
+	ScratchDir  string   `json:"scratch_dir,omitempty"`
+	RealGitDirs []string `json:"real_git_dirs,omitempty"`
 }
 
 // Reply is one JSON object: always ok and seq; a refusal adds refused and why.

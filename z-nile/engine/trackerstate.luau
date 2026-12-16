@@ -135,6 +135,7 @@ local function plain(path: string): string?
 	end
 	return nil
 end
+trackerstate.plain = plain
 
 -- The item a path belongs to: `<root>/<issues|rafts>/[active/|done/|retired/]<ID>/<rel>` -> id, its folder, rel.
 function trackerstate.itemOf(path: string, roots: { string }): (string?, string?, string?)

@@ -2,10 +2,11 @@
 
 ## Findings
 
-- F1: Solution bullet 1 adds "optional blind pairwise comparison", which no Problem bullet motivates; "optional" also makes that clause unfalsifiable because both shipping and omitting it satisfy the sentence.
-- F2: The Solution is not the smallest that solves the core problem: it bundles five distinct systems into one idea (eval runner with multi-trial metrics and cross-model judge, rule/lesson ablation toggling, interactive human calibration, a hash-locked automated optimization loop, and a 15–20 case seeded review benchmark), while Problem bullets 3 and 4 merely state the absence of those specific solution mechanisms rather than independent problems.
-- F3: Solution bullets 1 and 4 rely on vague qualifiers ("about five cases", "three to six binary pass-or-fail questions", "within a cost cap") that prevent a reader from unambiguously judging them true or false.
-- F4: The Non-goals are not real scope fences: the first two ("never auto-merged without a reviewed pull request", "never modify real repository files outside scratch storage") are baseline repository safety invariants rather than excluded scope, and the third ("never uses one-to-five subjective rating scales") only restates the Solution's binary pass-or-fail choice in negative form.
+- F1: The Problem's clause "past diffs and shipped defects cannot serve as regression cases" is asserted with no reason or observation behind it, so a reader cannot find it true or false ("cannot" could mean they are unavailable, contaminated, unlabeled or merely unused), and it is the premise that justifies authoring new cases.
+- F2: The Solution is not shown to be the smallest. Injection-resistance, the per-model breakdown and the lock on the grader each add scope, but the Problem names only the lack of a repeatable pass/fail measure and never mentions prompt injection or grader drift.
+- F3: The Problem asks for a "pass/fail measure", but the Solution reports three rates and fails only on an unrecorded change to a locked case or the grader. No rate has a threshold or baseline, so a skill change that drops the catch rate to zero would still pass.
+- F4: "For a skill" does not cover all of what the Problem names. Prompts, lessons, review rubrics and model choices are listed, and nothing says how a lesson or a model choice that belongs to no single skill gets evaluated.
+- F5: The non-goal "change any tracked file outside its own evals or merge anything" is not a usable fence as written. "Its own evals" has no defined path, and building the runner and landing this ticket would themselves seem to need changes outside the evals and a merge. It should say whether it restricts the evaluation at run time or the ticket's delivery.
 
 ## Verdict
 

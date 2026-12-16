@@ -166,3 +166,47 @@ func TestOnlyWriteOpsAutostartTheDaemon(t *testing.T) {
 		t.Fatalf("ZN_LIVE_NO_START=1 must stop the autostart, got %d starts", starts)
 	}
 }
+
+func TestCheckAutostartExecutableAndDotTestLiveBin(t *testing.T) {
+	tmp := t.TempDir()
+	dotTest := filepath.Join(tmp, "pkg.test")
+	if err := os.WriteFile(dotTest, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dotTestLink := filepath.Join(tmp, "alias-live")
+	if err := os.Symlink(dotTest, dotTestLink); err != nil {
+		t.Fatal(err)
+	}
+	realBin := filepath.Join(tmp, "znlive")
+	if err := os.WriteFile(realBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := checkAutostartExecutable(realBin, true); err == nil {
+		t.Fatal("checkAutostartExecutable(inTest=true) must refuse")
+	}
+	if err := checkAutostartExecutable(dotTest, false); err == nil {
+		t.Fatal("checkAutostartExecutable(.test) must refuse")
+	}
+	if err := checkAutostartExecutable(dotTestLink, false); err == nil {
+		t.Fatal("checkAutostartExecutable(symlink->.test) must refuse")
+	}
+	if err := checkAutostartExecutable(realBin, false); err != nil {
+		t.Fatalf("checkAutostartExecutable(realBin, false) = %v, want nil", err)
+	}
+
+	// RunLiveBin must reject .test binaries and symlinks to .test binaries before executing.
+	marker := filepath.Join(tmp, "ran")
+	if err := os.WriteFile(dotTest, []byte("#!/bin/sh\necho ran > '"+marker+"'\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env := guardutil.Env{RepoRoot: tmp, Environ: []string{"PATH=" + os.Getenv("PATH"), "ZN_LIVE_CALL_BUDGET=2"}}
+	for _, bin := range []string{dotTest, dotTestLink} {
+		if code, _ := RunLiveBin(context.Background(), env, bin, "emit", []string{"landed"}); code != LiveUnavailable {
+			t.Fatalf("RunLiveBin(%s) = %d, want %d", bin, code, LiveUnavailable)
+		}
+		if _, err := os.Stat(marker); err == nil {
+			t.Fatalf("RunLiveBin(%s) executed a .test binary", bin)
+		}
+	}
+}

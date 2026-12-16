@@ -661,6 +661,32 @@ func newAutoSpendRunner(ctx context.Context, env guardutil.Env) (*autoSpendRunne
 	}, nil
 }
 
+// CaptureRow is the row a capture of id adds to its spend: what the session spent since id's last mark. It is nil when there is nothing
+// to add: the dispatcher records the step, the ticket is not open, or it has a capture row.
+func CaptureRow(ctx context.Context, env guardutil.Env, id string) (*SpendRow, error) {
+	env = env.Normalized()
+	a, err := newAutoSpendRunner(ctx, env)
+	if err != nil || a.envMap["ZN_DISPATCH"] != "" {
+		return nil, err
+	}
+	item, err := a.tracker.Find(id)
+	if err != nil || item == nil || item.State == store.StateDone {
+		return nil, err
+	}
+	rows, err := ReadSpendRows(filepath.Join(a.dir, filepath.FromSlash(item.Dir)))
+	if err != nil || autospendCovered(rows, "capture", "") {
+		return nil, err
+	}
+	lines, _ := a.readBuffer(a.topDir())
+	row := SpendRow{When: time.Now().UTC().Format("2006-01-02 15:04"), Subject: "capture", How: "measured", Phase: "capture"}
+	note := ""
+	row.Tokens, row.AI, row.Model, note, row.Unmeasured = a.readSpanFromMark(lines, id)
+	if note != "" {
+		row.Subject += " " + note
+	}
+	return &row, nil
+}
+
 // AutospendMark writes a fresh span mark for id in the checkout's measure buffer; fails soft.
 func AutospendMark(ctx context.Context, env guardutil.Env, id string) {
 	env = env.Normalized()

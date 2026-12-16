@@ -43,6 +43,12 @@ return t.spec("c0494 modelpreflight pure logic", function(it)
 				modelpreflight.parseCatalog("agent", fs.readFile(`{FIXTURES}/agent-models.txt`))
 			t.expect(agentErr).toBe(nil)
 			t.expect(#agentFix).toBe(284)
+			local bullets, bulletErr = modelpreflight.parseCatalog(
+				"agent",
+				"Available models:\n  - default\n  * grok-4.7 (default)\n  - gemini-4-neon\n  - gemini-4-carbon\n"
+			)
+			t.expect(bulletErr).toBe(nil)
+			t.expect(bullets).toEqual({ "gemini-4-carbon", "gemini-4-neon", "grok-4.7" })
 
 			local kimiIds, kimiErr = modelpreflight.parseCatalog(
 				"kimi",

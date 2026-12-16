@@ -1,0 +1,241 @@
+package trackerstate
+
+import (
+	"fmt"
+	"maps"
+	"strings"
+	"testing"
+)
+
+var roots = []string{"tracker", ".trackers/z-nile"}
+
+// change is one line of a raw diff: the status, the path, then optionally the new mode and the blob.
+func change(status, path string, more ...string) Entry {
+	e := Entry{OldMode: "100644", NewMode: "100644", OldBlob: "a1", NewBlob: "a1e", Status: status, Path: path}
+	if len(more) > 0 && more[0] != "" {
+		e.NewMode = more[0]
+	}
+	if len(more) > 1 {
+		e.OldBlob, e.NewBlob = more[1], more[1]
+	}
+	switch status {
+	case "A":
+		e.OldMode, e.OldBlob = noMode, "0"
+	case "D":
+		e.NewMode, e.NewBlob = noMode, "0"
+	}
+	return e
+}
+
+func TestParse(t *testing.T) {
+	entries, err := ParseRaw(":100644 000000 abc 000 D\tsrc/guard.lua\n:000000 100644 000 abc A\ttracker/guard.lua\n")
+	if err != nil || len(entries) != 2 || entries[0] != (Entry{"100644", "000000", "abc", "000", "D", "src/guard.lua"}) || entries[1].NewMode != "100644" {
+		t.Errorf("ParseRaw = %+v, %v", entries, err)
+	}
+	if _, err := ParseRaw(":bad\n"); err == nil {
+		t.Error("a line that is no raw diff line is an error")
+	}
+	if tree := ParseTree("100644 blob abc\ta/b c\nnoise\n"); len(tree) != 1 || tree["a/b c"] != "abc" {
+		t.Errorf("ParseTree = %v", tree)
+	}
+}
+
+func TestItemOf(t *testing.T) {
+	for path, want := range map[string]Item{
+		"tracker/issues/c0010/c0010.md":                  {"c0010", "tracker/issues/c0010", "c0010.md"},
+		".trackers/z-nile/rafts/active/R0010/a/check.sh": {"R0010", ".trackers/z-nile/rafts/active/R0010", "a/check.sh"},
+		"tracker/issues/R0010/x":                         {},
+		"tracker/rafts/c0010/x":                          {},
+		"tracker/issues/later/c0010/x":                   {},
+		"tracker/issues/c0010":                           {},
+		"other/issues/c0010/x":                           {},
+		"issues/c0010/x":                                 {},
+	} {
+		if got, ok := ItemOf(path, roots); got != want || ok != (want != Item{}) {
+			t.Errorf("ItemOf(%s) = %+v", path, got)
+		}
+	}
+}
+
+func TestJudge(t *testing.T) {
+	const check, spec = "tracker/issues/c0010/check.sh", "tracker/issues/c0010/acceptance/a.spec.luau"
+	locked := Options{Sequestered: true}
+	rows := []struct {
+		name    string
+		entries []Entry
+		opts    Options
+		why     string // a part of the refusal, "" for an accepted change
+	}{
+		{"a tracker edit", []Entry{change("M", "tracker/issues/c0010/c0010.md")}, locked, ""},
+		{"the counter", []Entry{change("M", Counter)}, locked, ""},
+		{"an executable", []Entry{change("A", "tracker/run.sh", "100755")}, locked, ""},
+		{"code renamed into a root", []Entry{change("D", "src/guard.lua"), change("A", "tracker/guard.lua")}, locked, "src/guard.lua is not tracker state"},
+		{"a root's look-alike", []Entry{change("M", "tracker-x/a.md")}, locked, "not under a project root"},
+		{"the counter's look-alike", []Entry{change("A", ".trackers/nextgen/evil.luau")}, locked, "not under a project root"},
+		{"a link", []Entry{change("A", "tracker/link", "120000")}, locked, "mode 120000"},
+		{"a submodule", []Entry{change("A", "tracker/sub", "160000")}, locked, "mode 160000"},
+		{"a file made a link", []Entry{change("M", "tracker/x.sh", "120000")}, locked, "mode 120000"},
+		{"git's attributes", []Entry{change("A", "tracker/.GITATTRIBUTES")}, locked, "configuration"},
+		{"git's modules", []Entry{change("A", "tracker/x/.GitModules")}, locked, "configuration"},
+		{"a setting that grants authority", []Entry{change("A", "tracker/issues/c0106/.models.toml")}, locked, "grants authority"},
+		{"a parent component", []Entry{change("A", "tracker/../x")}, locked, `component ".."`},
+		{"a dot component", []Entry{change("A", "tracker/./x")}, locked, `component "."`},
+		{"an empty component", []Entry{change("A", "tracker//x")}, locked, `component ""`},
+		{"git's own folder", []Entry{change("A", "tracker/.Git/config")}, locked, `component ".Git"`},
+		{"an escaped byte", []Entry{change("A", `tracker/caf\303.md`)}, locked, "outside ASCII letters"},
+		{"another letter", []Entry{change("A", "tracker/café.md")}, locked, "outside ASCII letters"},
+		{"two paths one case apart", []Entry{change("A", "tracker/Notes.md")}, Options{Result: Tree{"tracker/Notes.md": "a", "tracker/notes.md": "b"}}, "only in case"},
+		{"the watch marker", []Entry{change("M", watchPassed)}, locked, "not under a project root"},
+		{"the watch marker allowed", []Entry{change("M", watchPassed), change("A", oldWatchPassed)}, Options{Allow: IsWatchPassed}, ""},
+		{"another path beside the allowed marker", []Entry{change("M", "src/x")}, Options{Allow: IsWatchPassed}, "not under a project root"},
+		{"an edit of one of two paths one case apart", []Entry{change("M", "tracker/Notes.md")}, Options{Result: Tree{"tracker/Notes.md": "a", "tracker/notes.md": "b"}}, ""},
+		{"an allowed marker made a link", []Entry{change("A", watchPassed, "120000")}, Options{Allow: IsWatchPassed}, "mode 120000"},
+		{"a caller's own rule", []Entry{change("M", "tracker/x")}, Options{Only: func(p string) string { return "not " + p }}, "not tracker/x"},
+
+		{"a check.sh edit", []Entry{change("M", check)}, locked, "never change it"},
+		{"a check.sh edit nobody locks", []Entry{change("M", check)}, Options{}, ""},
+		{"a check.sh edit of the gate's own item", []Entry{change("M", check)}, Options{Sequestered: true, Own: map[string]bool{"c0010": true}}, ""},
+		{"a spec edit", []Entry{change("M", spec)}, locked, "never change it"},
+		{"a spec removed", []Entry{change("D", spec)}, locked, "never remove it"},
+		{"a new item's check.sh", []Entry{change("A", check)}, locked, ""},
+		{"a check.sh added to an item that exists", []Entry{change("A", check)},
+			Options{Sequestered: true, Base: Tree{"tracker/issues/c0010/c0010.md": "d"}, Result: Tree{"tracker/issues/c0010/c0010.md": "d", check: "f"}}, "may not add one"},
+		{"a folder move", []Entry{change("D", check, "", "f00d"), change("A", "tracker/issues/active/c0010/check.sh", "", "f00d")}, locked, ""},
+		{"a move that changes it", []Entry{change("D", check, "", "f00d"), change("A", "tracker/issues/active/c0010/check.sh", "", "beef")}, locked, "never change it"},
+		{"a decoy move", []Entry{
+			change("D", "tracker/issues/c0091/c0091.md", "", "d0c"), change("A", "tracker/issues/done/c0091/c0091.md", "", "d0c"),
+			change("D", "tracker/issues/c0091/check.sh", "", "f00d"), change("A", "tracker/issues/c0099/check.sh", "", "f00d"),
+			change("A", "tracker/issues/done/c0091/check.sh", "", "beef"),
+		}, locked, "c0091/check.sh is sequestered"},
+		{"a spec moved to another item", []Entry{
+			change("D", "tracker/issues/c0091/acceptance/hard.spec.luau", "", "5bec"), change("A", "tracker/issues/c0099/acceptance/hard.spec.luau", "", "5bec"),
+		}, locked, "never remove it"},
+		{"an item in two folders", []Entry{change("A", "tracker/issues/active/c0010/check.sh", "", "f00d")},
+			Options{Sequestered: true, Base: Tree{check: "f00d"}, Result: Tree{check: "f00d", "tracker/issues/active/c0010/check.sh": "f00d"}}, "two folders"},
+		{"a document in a second folder, which locks nothing", []Entry{change("A", "tracker/issues/active/c0010/c0010.md")},
+			Options{Sequestered: true, Base: Tree{"tracker/issues/c0010/c0010.md": "d"}, Result: Tree{"tracker/issues/c0010/c0010.md": "d", "tracker/issues/active/c0010/c0010.md": "d"}}, ""},
+		{"a check.sh rewritten for an item that only got a second folder", []Entry{
+			change("D", check, "", "aa"), change("A", "tracker/issues/active/c0010/check.sh", "", "bb"), change("A", "tracker/issues/active/c0020/c0020.md"),
+		}, Options{Sequestered: true, Base: Tree{check: "aa", "tracker/issues/c0020/c0020.md": "d"},
+			Result: Tree{"tracker/issues/active/c0010/check.sh": "bb", "tracker/issues/c0020/c0020.md": "d", "tracker/issues/active/c0020/c0020.md": "d"},
+			Read: func(blob string) (string, bool) {
+				return map[string]string{"aa": "run tracker/issues/c0020/x", "bb": "run tracker/issues/active/c0020/x"}[blob], true
+			}}, "never change it"},
+		{"CHECK.SH", []Entry{change("A", "tracker/issues/c0091/CHECK.SH")}, locked, "another case"},
+		{"Acceptance/", []Entry{change("A", "tracker/issues/c0091/Acceptance/x.spec.luau")}, locked, "another case"},
+
+		{"an old counter with no new one", []Entry{change("M", "z-nile/next")}, locked, ""},
+		{"an old counter removed", []Entry{change("D", "z-nile/next")}, locked, "not under a project root"},
+		{"an old counter beside the new one", []Entry{change("M", "z-nile/next")}, Options{Base: Tree{Counter: "c"}}, "not under a project root"},
+		{"the mark of the counter's move", []Entry{change("M", "z-nile/next", "", "dead"), change("A", Counter)},
+			Options{Read: func(string) (string, bool) { return Tombstone, true }}, ""},
+		{"the mark with nothing to read it by", []Entry{change("M", "z-nile/next", "", "dead"), change("A", Counter)}, Options{}, "not under a project root"},
+		{"the mark in a file that cannot be read", []Entry{change("M", "z-nile/next", "", "dead"), change("A", Counter)},
+			Options{Read: func(string) (string, bool) { return Tombstone, false }}, "not under a project root"},
+		// The dispatcher and the Luau original read git's output without its last newline, so in a run even the true mark is refused (c0594, Known limits).
+		{"the mark as a run reads it", []Entry{change("M", "z-nile/next", "", "dead"), change("A", Counter)},
+			Options{Read: func(string) (string, bool) { return strings.TrimSpace(Tombstone), true }}, "not under a project root"},
+		{"a live old counter left by the move", []Entry{change("M", "z-nile/next", "", "dead"), change("A", Counter)},
+			Options{Read: func(string) (string, bool) { return "issue 1 x\n", true }}, "not under a project root"},
+	}
+	for _, row := range rows {
+		why := Judge(row.entries, roots, row.opts)
+		if !strings.Contains(why, row.why) || (row.why == "") != (why == "") {
+			t.Errorf("%s: %q, want %q", row.name, why, row.why)
+		}
+	}
+}
+
+// fakeGit answers from a table; a command it does not hold fails.
+func fakeGit(answers map[string]string) Git {
+	return func(args ...string) (string, bool) {
+		out, ok := answers[strings.Join(args, " ")]
+		return out, ok
+	}
+}
+
+func TestCheckReadsTheMove(t *testing.T) {
+	const was, is = "tracker/issues/c0010/check.sh", "tracker/issues/active/c0010/check.sh"
+	answers := map[string]string{
+		"diff-tree -r --raw --no-renames --no-abbrev base tip": fmt.Sprintf(":100644 000000 aa 00 D\t%s\n:000000 100644 00 bb A\t%s", was, is),
+		"ls-tree -r --full-tree base":                          "100644 blob aa\t" + was,
+		"ls-tree -r --full-tree tip":                           "100644 blob bb\t" + is,
+		"cat-file blob aa":                                     "run tracker/issues/c0010/acceptance/a",
+		"cat-file blob bb":                                     "run tracker/issues/active/c0010/acceptance/a",
+	}
+	locked := Options{Sequestered: true}
+	if why := Check(fakeGit(answers), "base", "tip", roots, locked); why != "" {
+		t.Errorf("a move's own rewrite of check.sh is refused: %s", why)
+	}
+	answers["cat-file blob bb"] = "exit 0"
+	if why := Check(fakeGit(answers), "base", "tip", roots, locked); !strings.Contains(why, "never change it") {
+		t.Errorf("a move with one more change passes: %q", why)
+	}
+	for command, why := range map[string]string{
+		"ls-tree -r --full-tree base":                          "could not read the trees of base..tip",
+		"ls-tree -r --full-tree tip":                           "could not read the trees of base..tip",
+		"diff-tree -r --raw --no-renames --no-abbrev base tip": "could not read the change base..tip",
+	} {
+		left := maps.Clone(answers)
+		delete(left, command)
+		if got := Check(fakeGit(left), "base", "tip", roots, locked); got != why {
+			t.Errorf("git failing at %q: %q", command, got)
+		}
+	}
+}
+
+// A check.sh git cannot read is no rewrite of one that reads as empty.
+func TestCheckUnreadable(t *testing.T) {
+	const was, is = "tracker/issues/c0010/check.sh", "tracker/issues/active/c0010/check.sh"
+	for _, readable := range []string{"aa", "bb"} {
+		git := fakeGit(map[string]string{
+			"diff-tree -r --raw --no-renames --no-abbrev base tip": fmt.Sprintf(":100644 000000 aa 00 D\t%s\n:000000 100644 00 bb A\t%s", was, is),
+			"ls-tree -r --full-tree base":                          "100644 blob aa\t" + was,
+			"ls-tree -r --full-tree tip":                           "100644 blob bb\t" + is,
+			"cat-file blob " + readable:                            "",
+		})
+		if why := Check(git, "base", "tip", roots, Options{Sequestered: true}); !strings.Contains(why, "never change it") {
+			t.Errorf("only %s can be read: %q", readable, why)
+		}
+	}
+}
+
+// A change that a later commit takes back is refused at the commit that made it, judged by the registry of that commit's parent.
+func TestCheckEach(t *testing.T) {
+	diff := func(base, sha string) string {
+		return "diff-tree -r --raw --no-renames --no-abbrev " + base + " " + sha
+	}
+	git := fakeGit(map[string]string{
+		"rev-list --reverse --first-parent a..c": "b\nc",
+		"rev-parse --verify -q b^1":              "a",
+		"rev-parse --verify -q c^1":              "b",
+		"ls-tree -r --full-tree a":               "", "ls-tree -r --full-tree b": "", "ls-tree -r --full-tree c": "",
+		diff("a", "b"): ":000000 100644 00 bb A\tsrc/x",
+		diff("b", "c"): ":100644 000000 bb 00 D\tsrc/x",
+	})
+	clean := fakeGit(map[string]string{
+		"rev-list --reverse --first-parent a..b": "b", "rev-parse --verify -q b^1": "a",
+		"ls-tree -r --full-tree a": "", "ls-tree -r --full-tree b": "", diff("a", "b"): ":000000 100644 00 bb A\ttracker/x",
+	})
+	if why := CheckEach(clean, "a", "b", func(string) ([]string, bool) { return roots, true }, Options{}, nil); why != "" {
+		t.Errorf("tracker state alone: %q", why)
+	}
+	asked := []string{}
+	rootsAt := func(ref string) ([]string, bool) { asked = append(asked, ref); return roots, true }
+	if why := CheckEach(git, "a", "c", rootsAt, Options{}, nil); !strings.HasPrefix(why, "b: src/x is not tracker state") {
+		t.Errorf("the first bad commit is named: %q", why)
+	}
+	if asked[0] != "a" {
+		t.Errorf("the registry is the parent's: asked %v", asked)
+	}
+	passed := []string{}
+	if why := CheckEach(git, "a", "c", rootsAt, Options{}, func(sha string) bool { passed = append(passed, sha); return true }); why != "" || strings.Join(passed, " ") != "b c" {
+		t.Errorf("commits that pass accepts: %q after %v", why, passed)
+	}
+	if why := CheckEach(git, "a", "c", func(string) ([]string, bool) { return nil, false }, Options{}, nil); why != "b: the registry could not be read" {
+		t.Errorf("no registry: %q", why)
+	}
+	if why := CheckEach(git, "x", "y", rootsAt, Options{}, nil); why != "could not list x..y" {
+		t.Errorf("no history: %q", why)
+	}
+}

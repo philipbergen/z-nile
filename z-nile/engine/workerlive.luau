@@ -153,17 +153,12 @@ end
 export type Identity = { cli: string, pid: number, account: string? }
 
 local function currentEnv(): { [string]: string? }
-	return {
-		ZN_CLI = process.env.ZN_CLI,
-		CLAUDE_CODE_SESSION_ID = process.env.CLAUDE_CODE_SESSION_ID,
-		KIMI_SESSION_ID = process.env.KIMI_SESSION_ID,
-		GROK_SESSION_ID = process.env.GROK_SESSION_ID,
-		ZN_ACCOUNT = process.env.ZN_ACCOUNT,
-		ANTIGRAVITY_CONVERSATION_ID = process.env.ANTIGRAVITY_CONVERSATION_ID,
-		ANTIGRAVITY_APP_DATA_DIR = process.env.ANTIGRAVITY_APP_DATA_DIR,
-		ZN_WORKER_PID = process.env.ZN_WORKER_PID,
-		ZN_DISPATCH = process.env.ZN_DISPATCH,
-	}
+	-- The same session variables ./zn model reads, plus the worker's own. HOME has to be here: an agent session's
+	-- model is a file under it, and work next refuses the worker when that read fails.
+	local env = require("./sessionread").envNow()
+	env.ZN_ACCOUNT = process.env.ZN_ACCOUNT
+	env.ZN_WORKER_PID = process.env.ZN_WORKER_PID
+	return env
 end
 
 -- `env` and `chain` are given by a spec; a command passes neither.

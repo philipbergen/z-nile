@@ -739,13 +739,13 @@ return t.spec("f0421 step 8b: the capability filter of work next", function(it)
 			t.expect(workerlive.registerArgs({ cli = "claude", pid = 7 }, {}, nil))
 				.toEqual({ "--cli", "claude", "--pid", "7", "--mode", "session" })
 			-- review-005 F4: a row is marked by what the engine knows. A CLI outside SESSION_READ whose model no session file
-			-- named is declared; agy's is read from its transcript (f0459), so its rows are never declared
+			-- named is declared; agy's and agent's are read from their session files, so their rows are never declared
 			local modelcmd = require("@znile/engine/modelcmd")
 			local env: { [string]: string? } = agyOn(sampleAgy)
 			t.expect(modelcmd.declaredNote(sampleAgy, env)).toBe(nil)
 			t.expect(modelcmd.declaredNote("gemini-4-neon-high", env)).toBe(nil)
 			t.expect(modelcmd.declaredNote("gemini-4-neon-high", { ZN_CLI = "agy" })).toBe(nil)
-			t.expect(modelcmd.declaredNote("claude-opus-5-5-high", { ZN_CLI = "agent" })).toBe("(declared)")
+			t.expect(modelcmd.declaredNote("grok-4.7", { ZN_CLI = "agent" })).toBe(nil)
 			t.expect(modelcmd.declaredNote("kimi-code-k3.1-pro", { ZN_CLI = "kimi" })).toBe("(declared)")
 			t.expect(modelcmd.declaredNote("Kimi-Code-K3.1-Pro", { KIMI_SESSION_ID = "k" }))
 				.toBe("(declared)")

@@ -8,7 +8,7 @@
 -- keep the spec type-legal before the files exist; a missing module fails at require.
 local arch: any = require("@tests/meta/architecture.spec")
 local fs = require("@lune/fs")
-local graph = require("@znile/lib/graph")
+local graph = require("@znile/tests/lib/graph")
 local plainSpec: any = require("@tests/helper/plain/plain.spec")
 local t = require("@tests/lib/t")
 local tiers: any = require("@tests/meta/tiers")

@@ -270,9 +270,9 @@ function models.unsplit(family: string): string?
 	end
 	return nil
 end
--- The CLIs whose session files name the model the session runs (sessions.luau reads claude's, grok's and, f0459, agy's
--- transcript.jsonl): a model a row of any other CLI names is only declared.
-models.SESSION_READ = { claude = true, grok = true, agy = true } :: { [string]: boolean }
+-- The CLIs whose session files name the model the session runs (sessions.luau reads claude's and grok's; f0459 reads
+-- agy's transcript.jsonl; agent reads grok-session-model): a model a row of any other CLI names is only declared.
+models.SESSION_READ = { claude = true, grok = true, agy = true, agent = true } :: { [string]: boolean }
 -- f0459: the step `./zn dispatch` runs for each activity it can deliver headless, the one definition (the guard's refusal
 -- and `./zn model`'s delegation both print it). An answer uses its writer's step; idea, idea-challenge and approve have none.
 models.DISPATCH_STEP = {
@@ -286,7 +286,7 @@ models.DISPATCH_STEP = {
 -- f0459: the CLIs with no subagents whose session hands an activity on another of their models to
 -- `./zn dispatch <step> <id> --cli <cli>` (models.DISPATCH_STEP), so `./zn model`, `--can` and `work next` give it every
 -- activity it delivers on any of its models. Only a CLI whose session's model the engine reads (SESSION_READ) may be one.
-models.DELEGATES = { agy = true } :: { [string]: boolean }
+models.DELEGATES = { agy = true, agent = true } :: { [string]: boolean }
 -- an entry's id: its model, and its effort when the entry states one apart (the ledger's id, `models.id`)
 local function entryId(s: Setting): string
 	local model = s.model :: string
@@ -1963,8 +1963,8 @@ function models.cliFor(
 end
 
 -- The refusal for a CLI that cannot deliver `activity` at `level` (`why` is the reason resolveActivity gave): it names the
--- activity, the CLI and what the activity needs (a legacy walk: the role's model), and what the person can do. No other
--- CLI is ever tried for it.
+-- activity, the CLI and what the activity needs (a legacy walk: the role's model), and what the person can do. On verified
+-- quota only, the delivering siblings are tried in order; an undeliverable primary starts nothing.
 function models.refusal(
 	layers: { Layer },
 	cli: string,
@@ -2002,6 +2002,61 @@ function models.resolveAlias(layers: { Layer }, cli: string, alias: string): (Sp
 			`{cli} does not define {alias}: this walk has no [activities] yet, so it defines no aliases (only light, the implementation role's model)`
 	end
 	return specFor(cli, cfg.clis[cli], { alias = alias }, 1)
+end
+
+-- f0612: ordered sibling CLI candidates for quota fallback, never including `primaryCli` and never downgrading aliases.
+-- New-shape walks iterate `models.CLIS` via `resolveReview`; legacy walks iterate `resolveRole(role).order`.
+-- Review activities prefer non-same-model specs before `sameAsAuthor` specs (preserving stable order within each group).
+function models.fallbackSpecs(
+	layers: { Layer },
+	primaryCli: string,
+	activity: string,
+	level: rounds.Level?,
+	authors: { string }?
+): { Spec }
+	local cfg = models.config(layers)
+	local lvl, problem = checkedLevel(level)
+	if lvl == nil then
+		error(problem :: string, 0)
+	end
+	local act = settingActivity(activity)
+	local writerList = authors or {}
+	local cliOrder: { string }
+	if cfg.legacy then
+		local role = ROLE_OF[act]
+		local hasRole = false
+		for _, layer in layers do
+			if layer.roles[role] then
+				hasRole = true
+				break
+			end
+		end
+		if not hasRole then
+			return {}
+		end
+		cliOrder = models.resolveRole(layers, role).order
+	else
+		cliOrder = models.CLIS
+	end
+	local diff: { Spec } = {}
+	local same: { Spec } = {}
+	local isReview = REVIEW_ACTIVITY[act] == true
+	for _, cli in cliOrder do
+		if cli ~= primaryCli then
+			local spec = models.resolveReview(layers, cli, activity, lvl :: rounds.Level, writerList, nil)
+			if spec ~= nil then
+				if isReview and spec.sameAsAuthor then
+					table.insert(same, spec)
+				else
+					table.insert(diff, spec)
+				end
+			end
+		end
+	end
+	for _, spec in same do
+		table.insert(diff, spec)
+	end
+	return diff
 end
 
 return models

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/proc"
 )
 
@@ -287,7 +289,7 @@ func defaultGetCPULimit() (uint64, bool) {
 	if err := syscall.Getrlimit(syscall.RLIMIT_CPU, &rl); err != nil {
 		return 0, false
 	}
-	if rl.Cur == syscall.RLIM_INFINITY {
+	if rl.Cur >= math.MaxInt64 { // RLIM_INFINITY is the largest signed value on Darwin, the largest unsigned on Linux
 		return 0, false
 	}
 	return rl.Cur, true
@@ -301,7 +303,15 @@ func defaultGitTop(dir string, env []string) (top, branch, head string, ok bool)
 	runGit := func(cwd string, args ...string) (string, bool) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, "git", append([]string{"-C", cwd}, args...)...)
+		lookupEnv := cleanEnv
+		if lookupEnv == nil {
+			lookupEnv = os.Environ()
+		}
+		gitPath, err := gitx.LookGitInEnv(cwd, lookupEnv)
+		if err != nil {
+			return "", false
+		}
+		cmd := exec.CommandContext(ctx, gitPath, append([]string{"-C", cwd}, args...)...)
 		cmd.Env = cleanEnv
 		out, err := cmd.Output()
 		if err != nil {

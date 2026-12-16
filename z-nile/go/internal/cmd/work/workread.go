@@ -1,0 +1,1104 @@
+package work
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"znile/internal/cmd/cli"
+	"znile/internal/cmd/deliveryutil"
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/query"
+	"znile/internal/cmd/restack"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/frontmatter"
+	"znile/internal/host"
+	"znile/internal/projects"
+	"znile/internal/store"
+)
+
+const (
+	originMain   = "origin/main"
+	approvalFile = "approval.md"
+	ideaReview   = "idea-review-001.md"
+)
+
+var (
+	slotRe     = regexp.MustCompile(`^(.*)/(rafts|issues)/(active/|done/)?([A-Za-z]\d{4})/([A-Za-z]\d{4})\.md$`)
+	sideRe     = regexp.MustCompile(`^(questions\.md|trace\.md|(final-)?(review|refute)-\d+\.md)$`)
+	itemDirRe  = regexp.MustCompile(`([fdcR]\d{4})$`)
+	raftTreeRe = regexp.MustCompile(`/\.worktree/(R\d{4})$`)
+)
+
+// at is where an item's document is on origin/main.
+type at struct {
+	path  string
+	state string // backlog, active, done
+	dir   string
+}
+
+func (a at) root() string {
+	root, _, _ := strings.Cut(a.dir, "/issues/")
+	root, _, _ = strings.Cut(root, "/rafts/")
+	return root
+}
+
+func slotOf(path string) (id string, a at, ok bool) {
+	m := slotRe.FindStringSubmatch(path)
+	if m == nil || m[4] != m[5] {
+		return "", at{}, false
+	}
+	if id = m[4]; store.IsRaftID(id) != (m[2] == "rafts") || store.IsIssueID(id) != (m[2] == "issues") {
+		return "", at{}, false
+	}
+	a = at{path: path, state: cmp.Or(strings.TrimSuffix(m[3], "/"), "backlog"), dir: strings.TrimSuffix(path, "/"+id+".md")}
+	return id, a, true
+}
+
+// tip is the commit of a layer branch.
+type tip struct {
+	layer guardutil.Layer
+	sha   string
+}
+
+// refRow is a local or origin/ branch.
+type refRow struct{ sha, name string }
+
+// reader holds what origin/main has, read in a few batches.
+type reader struct {
+	ctx        context.Context
+	env        guardutil.Env
+	tracker    *store.Tracker
+	reg        projects.Registry
+	main       string // origin/main's commit
+	mainRoot   string // the main checkout, "" when git cannot say
+	names      []string
+	inTree     map[string]bool
+	byID       map[string]at
+	docs       map[string]string // a path on origin/main -> its text, "" when it has none
+	refs       []refRow
+	tips       map[string]map[int]tip       // active raft -> position -> layer
+	onLayers   map[string]map[string]string // active raft -> file of its folder -> the highest layer's text
+	promoted   map[string]map[string]string // issue folder -> promoted spec -> text
+	holders    map[string]holder
+	preCodeOff bool
+}
+
+// holder is the newest ready commit of a raft.
+type holder struct {
+	who, when string
+	lands     bool
+	on        string
+}
+
+// git runs git in the checkout; false when it failed.
+func (r *reader) git(args ...string) (string, bool) {
+	out, _, code, err := cli.GitRun(r.ctx, r.env.RepoRoot, r.env.Environ, args...)
+	return out, err == nil && code == 0
+}
+
+func (r *reader) at(rel string) string { return filepath.Join(r.env.RepoRoot, filepath.FromSlash(rel)) }
+
+// fetch reads files of origin/main into docs, those not read yet, in one batch.
+func (r *reader) fetch(paths []string) error {
+	specs := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if _, read := r.docs[p]; !read {
+			r.docs[p] = ""
+			specs = append(specs, originMain+":"+p)
+		}
+	}
+	got, err := guardutil.BatchBlobs(r.ctx, r.env.RepoRoot, r.env.Environ, specs)
+	for spec, text := range got {
+		r.docs[strings.TrimPrefix(spec, originMain+":")] = text
+	}
+	return err
+}
+
+func (r *reader) isBacklog(id string) bool {
+	return store.IsIssueID(id) && r.byID[id].state == "backlog"
+}
+
+func (r *reader) landed(id string) bool { return r.byID[id].state == "done" }
+
+// folder returns the read files of an item's folder that take accepts, by their path in it.
+func (r *reader) folder(dir string, take func(rel string) bool) map[string]string {
+	out := make(map[string]string)
+	for _, path := range r.under(dir) {
+		if rel := path[len(dir)+1:]; r.docs[path] != "" && take(rel) {
+			out[rel] = r.docs[path]
+		}
+	}
+	return out
+}
+
+// under returns the paths of origin/main in dir; names are sorted, as git lists them.
+func (r *reader) under(dir string) []string {
+	from, _ := slices.BinarySearch(r.names, dir+"/")
+	to := from
+	for to < len(r.names) && strings.HasPrefix(r.names[to], dir+"/") {
+		to++
+	}
+	return r.names[from:to]
+}
+
+// designFile says whether a file of an issue's folder is part of its design or of what its approval is judged on.
+func designFile(rel, id string) bool {
+	return stateutil.IsDesignFile(rel, id) || slices.Contains([]string{approvalFile, query.GuessesFile, guardutil.ReworkFile, ideaReview}, rel)
+}
+
+func (r *reader) design(id string, a at) map[string]string {
+	return r.folder(a.dir, func(rel string) bool { return designFile(rel, id) })
+}
+
+func newReader(ctx context.Context, env guardutil.Env) (*reader, error) {
+	tracker, err := store.OpenTracker(env.RepoRoot)
+	if err != nil {
+		return nil, err
+	}
+	reg, err := projects.Load(env.RepoRoot)
+	if err != nil {
+		return nil, err
+	}
+	r := &reader{ctx: ctx, env: env, tracker: tracker, reg: reg, inTree: make(map[string]bool), byID: make(map[string]at), docs: make(map[string]string),
+		tips: make(map[string]map[int]tip), onLayers: make(map[string]map[string]string), promoted: make(map[string]map[string]string)}
+	r.mainRoot, _ = cli.MainRoot(ctx, env.RepoRoot, env.Environ)
+	sha, ok := r.git("rev-parse", "--verify", "--quiet", originMain)
+	if r.main = strings.TrimSpace(sha); !ok || r.main == "" {
+		return r, nil
+	}
+	listed, ok := r.git("ls-tree", "-r", "--name-only", originMain)
+	if !ok {
+		return nil, fmt.Errorf("git cannot list the files of %s", originMain)
+	}
+	r.names = restack.Lines(listed)
+	slices.Sort(r.names)
+	for _, path := range r.names {
+		r.inTree[path] = true
+		if id, a, ok := slotOf(path); ok {
+			r.byID[id] = a
+		}
+	}
+	rows, _ := r.git("for-each-ref", "--format=%(objectname) %(refname:short)", "refs/heads", "refs/remotes/origin")
+	for _, line := range restack.Lines(rows) {
+		if sha, name, ok := strings.Cut(line, " "); ok {
+			r.refs = append(r.refs, refRow{sha, name})
+		}
+	}
+	return r, nil
+}
+
+// tipsOf returns the layer branches of a raft by position, a local one before origin's.
+func (r *reader) tipsOf(raft string) map[int]tip {
+	out := make(map[int]tip)
+	for _, origin := range []bool{true, false} {
+		seen := make(map[int]bool)
+		for _, row := range r.refs {
+			layer, ok := guardutil.ParseLayer(row.name)
+			if !ok || layer.Raft != raft || strings.HasPrefix(row.name, "origin/") != origin || seen[layer.Position] {
+				continue
+			}
+			seen[layer.Position] = true
+			out[layer.Position] = tip{layer: layer, sha: row.sha}
+		}
+	}
+	return out
+}
+
+func topOf(tips map[int]tip) (tip, bool) {
+	if len(tips) == 0 {
+		return tip{}, false
+	}
+	return tips[slices.Max(slices.Collect(maps.Keys(tips)))], true
+}
+
+func shasOf(tips map[int]tip) map[int]string {
+	out := make(map[int]string, len(tips))
+	for position, t := range tips {
+		out[position] = t.sha
+	}
+	return out
+}
+
+// load reads the documents the facts are made of, for the rafts in keep and every issue that is not done.
+func (r *reader) load(keep []string) error {
+	var want []string
+	for _, id := range sortedKeys(r.byID) {
+		a := r.byID[id]
+		if store.IsIssueID(id) && a.state != "done" {
+			want = append(want, a.path)
+			if rework := a.dir + "/" + guardutil.ReworkFile; r.inTree[rework] {
+				want = append(want, rework)
+			}
+		}
+	}
+	for _, id := range keep {
+		a := r.byID[id]
+		want = append(want, a.path)
+		for _, path := range r.under(a.dir) {
+			if rel := path[len(a.dir)+1:]; sideRe.MatchString(rel) {
+				want = append(want, path)
+			}
+		}
+		if a.state == "active" {
+			if err := r.loadLayers(id, a); err != nil {
+				return err
+			}
+			for _, folder := range guardutil.ModelFolders(a.dir) {
+				want = append(want, strings.TrimPrefix(folder+"/"+guardutil.ModelsFile, "./"))
+			}
+		}
+	}
+	if err := r.fetch(want); err != nil {
+		return err
+	}
+	// the design record of each backlog raft, of its members, and of each backlog issue with a rework
+	dirs := make(map[string]string)
+	for _, id := range keep {
+		a := r.byID[id]
+		if a.state != "backlog" {
+			continue
+		}
+		dirs[a.dir] = id
+		for _, member := range frontmatter.IDList(cli.LenientFront(r.docs[a.path])["issues"]) {
+			if m, ok := r.byID[member]; ok {
+				dirs[m.dir] = member
+			}
+		}
+	}
+	want = nil
+	for id, a := range r.byID {
+		if !r.isBacklog(id) {
+			continue
+		}
+		if r.inTree[a.dir+"/"+guardutil.ReworkFile] {
+			dirs[a.dir] = id
+		}
+		front := cli.LenientFront(r.docs[a.path])
+		status := cli.EffectiveStatus(front, a.state)
+		if review := a.dir + "/" + ideaReview; front["raft"] == "" && status == "new" && r.inTree[review] {
+			want = append(want, review)
+		}
+		if front["raft"] == "" && status == "prepared" && front["design"] == "ready" { // judged as ready <issue> judges it
+			for _, path := range r.under(a.dir) {
+				if designFile(path[len(a.dir)+1:], id) {
+					want = append(want, path)
+				}
+			}
+		}
+	}
+	for dir, id := range dirs {
+		for _, path := range r.under(dir) {
+			if designFile(path[len(dir)+1:], id) {
+				want = append(want, path)
+			}
+		}
+	}
+	if err := r.fetch(want); err != nil {
+		return err
+	}
+	return r.loadPromoted(dirs)
+}
+
+// loadPromoted reads the promoted specs of each issue folder that has none of its own.
+func (r *reader) loadPromoted(dirs map[string]string) error {
+	of := make(map[string]string)
+	var want []string
+	for dir, id := range dirs {
+		own := func(path string) bool {
+			return strings.HasPrefix(path, dir+"/acceptance/") && strings.HasSuffix(path, ".spec.luau") && r.docs[path] != ""
+		}
+		if !store.IsIssueID(id) || slices.ContainsFunc(r.under(dir), own) {
+			continue
+		}
+		of[dir] = r.reg.PromotedDir(r.byID[id].root(), id)
+		for _, path := range r.under(of[dir]) {
+			if strings.HasSuffix(path, ".spec.luau") {
+				want = append(want, path)
+			}
+		}
+	}
+	if err := r.fetch(want); err != nil {
+		return err
+	}
+	for dir, dest := range of {
+		r.promoted[dir] = r.folder(dest, func(rel string) bool { return strings.HasSuffix(rel, ".spec.luau") })
+	}
+	return nil
+}
+
+// loadLayers reads an active raft's layers and the files they hold of its folder, the highest layer's copy of each.
+func (r *reader) loadLayers(id string, a at) error {
+	tips := r.tipsOf(id)
+	r.tips[id] = tips
+	files := make(map[string]string)
+	r.onLayers[id] = files
+	var specs []string
+	positions := slices.Sorted(maps.Keys(tips))
+	nameOf := make(map[string]string)
+	for _, position := range positions {
+		sha := tips[position].sha
+		listed, _ := r.git("ls-tree", "-r", "--name-only", sha, "--", a.dir)
+		for _, path := range restack.Lines(listed) {
+			if name := path[strings.LastIndex(path, "/")+1:]; sideRe.MatchString(name) || name == id+".md" {
+				spec := sha + ":" + path
+				specs = append(specs, spec)
+				nameOf[spec] = name
+			}
+		}
+	}
+	got, err := guardutil.BatchBlobs(r.ctx, r.env.RepoRoot, r.env.Environ, specs)
+	if err != nil {
+		return err
+	}
+	for _, spec := range specs { // in layer order: a higher layer's copy wins
+		if got[spec] != "" {
+			files[nameOf[spec]] = got[spec]
+		}
+	}
+	return nil
+}
+
+// readHolders reads who holds each raft, since when, and the trailers of its newest ready commit.
+func (r *reader) readHolders() {
+	r.holders = make(map[string]holder)
+	log, _ := r.git("log", originMain, "--format=%x1e%s%x09%an <%ae>%x09%cI%x0a%b", "--grep=^tracker: ready")
+	for _, record := range strings.Split(log, "\x1e") {
+		head, body, _ := strings.Cut(record, "\n")
+		parts := strings.SplitN(head, "\t", 3)
+		id, ok := strings.CutPrefix(parts[0], "tracker: ready ")
+		if len(parts) != 3 || !ok || len(id) < 5 || !store.IsRaftID(id[:5]) {
+			continue
+		}
+		id = id[:5]
+		if _, newer := r.holders[id]; newer {
+			continue
+		}
+		h := holder{who: parts[1], when: parts[2]}
+		for _, line := range strings.Split(body, "\n") {
+			if line == "Lands: approved" {
+				h.lands = true
+			}
+			if on, ok := strings.CutPrefix(line, "On: "); ok && store.IsRaftID(on) && h.on == "" {
+				h.on = on
+			}
+		}
+		r.holders[id] = h
+	}
+}
+
+// layerFacts returns the layers of a raft whose branches are there, and the commit the first is judged from.
+func (r *reader) layerFacts(issues []string, tips map[int]tip, base string) []LayerFact {
+	if first, ok := tips[1]; ok {
+		base = r.mainFork(first.sha, base)
+	}
+	var out []LayerFact
+	for i, issue := range issues {
+		t, ok := tips[i+1]
+		if !ok || t.layer.Issue != issue || base == "" {
+			continue
+		}
+		fact := LayerFact{Position: i + 1, Issue: issue, Name: t.layer.Name}
+		if counted, ok := r.git("rev-list", "--count", base+".."+t.sha); ok {
+			fact.Commits, _ = strconv.Atoi(strings.TrimSpace(counted))
+		}
+		_, fact.Finished = guardutil.LayerFinishSHA(r.ctx, r.env.RepoRoot, r.env.Environ, r.tracker, t.layer, base, t.sha)
+		if fact.Commits > 0 && !fact.Finished {
+			// a layer with only `tracker: start` and `tracker: approve` has no code yet, so its pre-code approval still counts
+			logged, _ := r.git("log", "--format=%s", base+".."+t.sha)
+			subjects := restack.Lines(logged)
+			fact.OnlyStart = len(subjects) > 0 && !slices.ContainsFunc(subjects, func(s string) bool {
+				return !strings.HasPrefix(s, "tracker: start") && !strings.HasPrefix(s, "tracker: approve")
+			})
+		}
+		out = append(out, fact)
+		base = t.sha
+	}
+	return out
+}
+
+func (r *reader) mainFork(sha, main string) string {
+	fork, err := guardutil.MainFork(r.ctx, r.env.RepoRoot, r.env.Environ, sha, main)
+	if err != nil {
+		return main
+	}
+	return fork
+}
+
+// stacked says whether every layer is there, each on the one below, and, once all are finished and the raft is built on main, whether
+// the top still merges cleanly.
+func (r *reader) stacked(issues []string, layers []LayerFact, tips map[int]tip, base string, onMain bool) bool {
+	if len(layers) < len(issues) || base == "" || len(issues) == 0 {
+		return false
+	}
+	onto := base
+	if first, ok := tips[1]; ok {
+		onto = r.mainFork(first.sha, base)
+	}
+	for i, issue := range issues {
+		t, ok := tips[i+1]
+		if !ok || t.layer.Issue != issue {
+			return false
+		}
+		if _, ok := r.git("merge-base", "--is-ancestor", onto, t.sha); !ok {
+			return false
+		}
+		onto = t.sha
+	}
+	if !onMain || slices.ContainsFunc(layers, func(l LayerFact) bool { return !l.Finished }) {
+		return true
+	}
+	clean, _ := deliveryutil.CanMergeCleanly(r.ctx, r.env, base, onto)
+	return clean
+}
+
+// restackStopped reads the marker a stopped restack leaves in the raft's worktree; nil when none is open.
+func (r *reader) restackStopped(id string) *RestackStop {
+	tree := filepath.Join(r.mainRoot, ".worktree", id)
+	if r.mainRoot == "" || !guardutil.IsDir(tree) {
+		return nil
+	}
+	in := func(args ...string) (string, bool) {
+		out, _, code, err := cli.GitRun(r.ctx, tree, r.env.Environ, args...)
+		return strings.TrimSpace(out), err == nil && code == 0
+	}
+	dir, ok := in("rev-parse", "--absolute-git-dir")
+	if !ok {
+		return nil
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "zn-restack.state"))
+	if err != nil {
+		return nil
+	}
+	state := restack.ParseState(string(raw))
+	if state == nil || state.Raft != id {
+		return nil
+	}
+	if !guardutil.IsDir(filepath.Join(dir, "rebase-merge")) && !guardutil.IsDir(filepath.Join(dir, "rebase-apply")) {
+		// no rebase: one that stopped on a red check.sh leaves the restacked tip to fix, and is open while the branch is at it
+		if state.Red == "" {
+			return nil
+		}
+		if sha, ok := in("rev-parse", "--verify", "--quiet", "refs/heads/"+state.Red); !ok || sha != state.RedSHA {
+			return nil
+		}
+		return &RestackStop{Layer: state.Red, Red: true}
+	}
+	stop := &RestackStop{Layer: state.Conflict}
+	if stop.Layer == "" { // a marker written before the stop was recorded: the branch git is rebasing
+		if head, err := os.ReadFile(filepath.Join(dir, "rebase-merge", "head-name")); err == nil {
+			stop.Layer = strings.TrimPrefix(strings.TrimSpace(string(head)), "refs/heads/")
+		}
+	}
+	if unmerged, ok := in("diff", "--name-only", "--diff-filter=U"); ok {
+		stop.Files = restack.Lines(unmerged)
+	}
+	return stop
+}
+
+// reviewState is where the final review is: its state as RaftFact names it, the latest round and a note.
+func reviewState(sides map[string]string, doc string, isBacklog func(string) bool, most int) (state string, round int, note string) {
+	latest := query.LatestRound(sides, "final", doc, isBacklog)
+	step := query.NextRoundStep(latest, most)
+	switch {
+	case step.Kind == "settled":
+		if step.AtMaximum > 0 && latest != nil {
+			note = fmt.Sprintf("%s settled at the maximum (round %d of %d) with %d serious findings answered: record it as a guess (./zn guess <issue> --step build) so the owner sees it at approval.", latest.File, step.Number, step.Max, step.AtMaximum)
+		}
+		return "approved", step.Number, note
+	case step.Kind == "answer":
+		return "open", step.Number, ""
+	case step.Kind == "malformed" || step.Kind == "rule":
+		return step.Kind, step.Number, step.Reason
+	case latest == nil:
+		return "none", 0, ""
+	}
+	return "due", latest.Number, ""
+}
+
+// sides returns the review files, the questions and the trace of a raft: main's copy, then the highest layer's, then this checkout's.
+func (r *reader) sides(id string, a at) (map[string]string, error) {
+	out := r.folder(a.dir, sideRe.MatchString)
+	maps.Copy(out, r.onLayers[id])
+	entries, err := os.ReadDir(r.at(a.dir))
+	if os.IsNotExist(err) {
+		return out, nil
+	} else if err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		if e.IsDir() || !sideRe.MatchString(e.Name()) && (e.Name() != id+".md" || !r.onTopLayer(id)) {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(r.at(a.dir), e.Name()))
+		if err != nil {
+			return nil, err
+		}
+		out[e.Name()] = string(raw)
+	}
+	return out, nil
+}
+
+// onTopLayer says whether this checkout is the raft's top layer: only there does its copy of the raft's document count, since the main
+// copy would shadow a ruling committed on the layer.
+func (r *reader) onTopLayer(raft string) bool {
+	if r.held() != raft {
+		return false
+	}
+	layer, ok := guardutil.ParseLayer(r.branch())
+	if !ok {
+		return true // a raft worktree with no layer branch: nothing says it is below the top
+	}
+	top, _ := topOf(r.tips[raft])
+	return layer.Position >= top.layer.Position
+}
+
+func (r *reader) branch() string {
+	out, _ := r.git("branch", "--show-current")
+	return strings.TrimSpace(out)
+}
+
+// held is the raft this checkout is in, "" for none.
+func (r *reader) held() string {
+	if layer, ok := guardutil.ParseLayer(r.branch()); ok {
+		return layer.Raft
+	}
+	if m := raftTreeRe.FindStringSubmatch(filepath.ToSlash(r.env.RepoRoot)); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// author is this checkout's "Name <email>", "" when either is not set.
+func (r *reader) author() string {
+	name, _ := r.git("config", "--get", "user.name")
+	email, _ := r.git("config", "--get", "user.email")
+	name, email = strings.TrimSpace(name), strings.TrimSpace(email)
+	if name == "" || email == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s <%s>", name, email)
+}
+
+// raftFact makes the facts of one raft.
+func (r *reader) raftFact(id string) (RaftFact, error) {
+	a := r.byID[id]
+	text := r.docs[a.path]
+	front := cli.LenientFront(text)
+	sides, err := r.sides(id, a)
+	if err != nil {
+		return RaftFact{}, err
+	}
+	fact := RaftFact{
+		ID: id, Title: cmp.Or(front["title"], id), Where: a.state, Status: cli.EffectiveStatus(front, a.state), Root: a.root(),
+		Stamp: front["status"], Kind: front["type"], Tributary: front["tributary"], DesignReady: front["design"] == "ready", DepsMet: true,
+	}
+	listed := frontmatter.IDList(front["issues"])
+	docs := make(map[string]string, len(listed))
+	specs := make([]query.OrderMember, 0, len(listed))
+	for _, member := range listed {
+		m, ok := r.byID[member]
+		docs[member] = r.docs[m.path]
+		if ok && docs[member] == "" { // a done member is not read above
+			if raw, err := os.ReadFile(r.at(m.path)); err == nil {
+				docs[member] = string(raw)
+			}
+		}
+		specs = append(specs, query.OrderMember{ID: member, DependsOn: frontmatter.IDList(cli.LenientFront(docs[member])["depends_on"])})
+	}
+	fact.Issues = listed
+	if ordered, err := query.OrderMembers(id, guardutil.ExtractSection(text, "Order & dependencies"), specs); err == nil && len(ordered) > 0 {
+		fact.Issues = ordered
+	}
+	var layers []guardutil.ModelsLayer
+	if a.state == "active" {
+		layers, err = guardutil.WalkLayersAt(a.dir, func(rel string) (string, bool) { return r.docs[rel], r.docs[rel] != "" }, func(string) bool { return false })
+		if err != nil {
+			fact.RoundsProblem = err.Error()
+		}
+	}
+	var levels []string
+	for _, member := range fact.Issues {
+		mf := cli.LenientFront(docs[member])
+		fact.DesignReady = fact.DesignReady && mf["design"] == "ready"
+		for _, dep := range frontmatter.IDList(mf["depends_on"]) {
+			if slices.Contains(fact.Issues, dep) {
+				continue
+			}
+			if !slices.Contains(fact.Outside, dep) {
+				fact.Outside = append(fact.Outside, dep)
+			}
+			fact.DepsMet = fact.DepsMet && r.landed(dep)
+		}
+		if level, err := query.ParseRiskLevel(mf["risk"]); err == nil {
+			levels = append(levels, level)
+		} else if fact.RoundsProblem == "" {
+			fact.RoundsProblem = fmt.Sprintf("%s: %s", member, err)
+		}
+	}
+	fact.Level = query.HighestLevel(levels)
+	fact.CodeMax = guardutil.RoundsOf(layers).Code[fact.Level]
+	fact.FinalMax = fact.CodeMax
+	fact.FinalReview, fact.FinalRound, fact.FinalNote = reviewState(sides, cmp.Or(sides[id+".md"], text), r.isBacklog, fact.CodeMax)
+	fact.Questions = sides["questions.md"] != ""
+	fact.Trace = sides["trace.md"] != ""
+	fact.TraceOK = fact.Trace && fact.FinalReview == "approved"
+
+	h, readied := r.holders[id]
+	fact.Holder, fact.Since, fact.Lands, fact.On = h.who, h.when, h.lands, h.on
+	fact.OnLanded = h.on != "" && r.landed(h.on)
+	finals := deliveryutil.EasyReviewTexts(sides)
+	base := r.main
+	tips := r.tips[id]
+	if a.state == "active" {
+		if readied && h.on != "" && !fact.OnLanded { // a raft built on an unlanded raft sits on its base commit, not on main
+			base = r.baseOf(id)
+		}
+		fact.Layers = r.layerFacts(fact.Issues, tips, base)
+		fact.Stacked = r.stacked(fact.Issues, fact.Layers, tips, base, h.on == "" || fact.OnLanded)
+		fact.RestackStopped = r.restackStopped(id)
+	}
+	// only a raft whose document says `light: true` is ever light, and only an active one is judged
+	marked := front["light"] == "true" || cli.LenientFront(sides[id+".md"])["light"] == "true"
+	light := false
+	if marked {
+		fact.LightWhy = "it is not active"
+		if a.state == "active" {
+			in := deliveryutil.LightGitInput{Single: front["single"] == "true", Base: base, Tip: tips[len(fact.Issues)].sha, Finals: finals}
+			for _, member := range fact.Issues {
+				m := r.byID[member]
+				in.Members = append(in.Members, store.Item{ID: member, Dir: m.dir, Doc: m.path, Root: m.root()})
+			}
+			fact.LightWhy = deliveryutil.LightGitReason(r.ctx, r.env.RepoRoot, r.env.Environ, in)
+		}
+		light = fact.LightWhy == ""
+	}
+	fact.Light = &light
+	// a final review may raise the raft's tickets (Level: <ticket> <level>, a bare line for a raft of one)
+	ordered := make(map[string]string, len(fact.Issues))
+	for _, member := range fact.Issues {
+		ordered[member] = docs[member]
+	}
+	known, noted := deliveryutil.MemberLevels(ordered)
+	fact.Raised, fact.LevelProblem = stateutil.RaisedBy(finals, known, noted)
+	if a.state != "done" {
+		why := r.blockFor(id, nil)
+		fact.Block = &why
+	}
+	return fact, nil
+}
+
+// baseOf returns the commit of a raft's base branch, a local one first, or origin/main's when it has none.
+func (r *reader) baseOf(id string) string {
+	base := r.main
+	for _, row := range r.refs {
+		if row.name == id+"/base" {
+			return row.sha
+		}
+		if row.name == "origin/"+id+"/base" {
+			base = row.sha
+		}
+	}
+	return base
+}
+
+// blockFor returns why `ready <raft>` would refuse it, "" when it would accept. onMembers are the tickets of the raft it would be built
+// on, taken as done.
+func (r *reader) blockFor(id string, onMembers []string) string {
+	a := r.byID[id]
+	text := r.docs[a.path]
+	front := cli.LenientFront(text)
+	raft := deliveryutil.ReadyRaft{ID: id, Where: a.state, Status: cli.EffectiveStatus(front, a.state), Dir: a.dir, Design: front["design"], Doc: text,
+		Grouped: front["grouped"], Questions: r.inTree[a.dir+"/questions.md"], PreCodeApprovalOff: r.preCodeOff}
+	if raft.Where != "backlog" || raft.Status != "prepared" {
+		why, _ := deliveryutil.ReadyCheckReason(raft)
+		return why
+	}
+	var members []string
+	for _, member := range sortedKeys(r.byID) {
+		if store.IsIssueID(member) && cli.LenientFront(r.docs[r.byID[member].path])["raft"] == id {
+			members = append(members, member)
+		}
+	}
+	for _, member := range members {
+		m := r.byID[member]
+		doc := r.docs[m.path]
+		mf := cli.LenientFront(doc)
+		files := r.design(member, m)
+		specs := deliveryutil.ReadyCheckSpecs(files, r.promoted[m.dir])
+		var deps []deliveryutil.ReadyDep
+		for _, dep := range frontmatter.IDList(mf["depends_on"]) {
+			state := cmp.Or(r.byID[dep].state, "missing")
+			if slices.Contains(members, dep) {
+				state = "member"
+			}
+			deps = append(deps, deliveryutil.ReadyDep{ID: dep, State: state})
+		}
+		approval, has := files[approvalFile]
+		raft.Members = append(raft.Members, deliveryutil.ReadyMember{ID: member, Design: mf["design"], Doc: doc, Deps: deps, Files: files, Specs: specs,
+			Approval: approval, HasApproval: has, ApprovalFile: m.dir + "/" + approvalFile,
+			IdeaUnrecaptured: deliveryutil.ReadyIdeaUnrecaptured(r.ctx, r.env.RepoRoot, r.env.Environ, member, doc, files, specs, originMain)})
+	}
+	raft.Files = r.folder(a.dir, func(rel string) bool {
+		return rel == "check.sh" || strings.HasPrefix(rel, "design-") && stateutil.IsDesignFile(rel, id)
+	})
+	// the record first, as `zn ready` judges it: a member redesigned since z-raft grouped it is named for what z-raft must redo, ahead of
+	// its stale approval
+	if why := deliveryutil.ReadyCheckRecord(id, raft.Grouped, raft.Members, raft.Files); why != "" {
+		return why
+	}
+	raft.Listed = frontmatter.IDList(front["issues"])
+	raft.Loaded = true
+	raft.PreCodeApprovalOff = r.preCodeOff
+	raft.Light = front["light"] == "true"
+	raft.OnMembers = onMembers
+	why, _ := deliveryutil.ReadyCheckReason(raft)
+	return why
+}
+
+// memberCopy is an active member as a layer's tree has it.
+type memberCopy struct {
+	files map[string]string
+	parts map[string]string // nil when the contract cannot be built
+	err   error
+}
+
+func (r *reader) memberAt(ref, root, id string) memberCopy {
+	dir := root + "/issues/active/" + id
+	dest := r.reg.PromotedDir(root, id)
+	listed, _ := r.git("ls-tree", "-r", "--name-only", ref, "--", dir, dest)
+	paths := restack.Lines(listed)
+	specs := make([]string, 0, len(paths))
+	for _, path := range paths {
+		specs = append(specs, ref+":"+path)
+	}
+	c := memberCopy{files: make(map[string]string)}
+	got, err := guardutil.BatchBlobs(r.ctx, r.env.RepoRoot, r.env.Environ, specs)
+	if err != nil {
+		c.err = err
+		return c
+	}
+	promoted := make(map[string]string)
+	for _, path := range paths {
+		if rel, ok := strings.CutPrefix(path, dir+"/"); ok {
+			c.files[rel] = got[ref+":"+path]
+		} else if strings.HasSuffix(path, ".spec.luau") {
+			promoted[path[len(dest)+1:]] = got[ref+":"+path]
+		}
+	}
+	c.parts, c.err = query.BuildContract(c.files[id+".md"], c.files["check.sh"], deliveryutil.ReadyCheckSpecs(c.files, promoted), c.files[query.GuessesFile])
+	if c.err != nil {
+		c.parts = nil
+	}
+	return c
+}
+
+// standing returns in a few words why the copy's approval does not hold, "" when it does.
+func (c memberCopy) standing() string {
+	if c.err != nil {
+		return c.err.Error()
+	}
+	text, ok := c.files[approvalFile]
+	if !ok {
+		return "no approval"
+	}
+	rows, err := query.ParseApproval(text)
+	if err != nil {
+		return "approval.md does not parse: " + err.Error()
+	}
+	if changed := query.ChangedParts(rows[len(rows)-1], c.parts); len(changed) > 0 {
+		return "changed: " + strings.Join(changed, ", ")
+	}
+	return ""
+}
+
+// reworkedSince says in a few words that an approval is older than a rework, "" when it is not.
+func (c memberCopy) reworkedSince(rework string, designReady bool, layerState, patch string) string {
+	entries, err := guardutil.ParseRework(rework)
+	if err != nil {
+		return fmt.Sprintf("%s does not parse: %s", guardutil.ReworkFile, err)
+	}
+	hash := ""
+	if c.parts != nil {
+		hash = query.HashContract(c.parts)
+	}
+	st := stateutil.EvalReworkState(entries, designReady, hash, true, layerState, patch, stateutil.LastApprovalWhen(c.files[approvalFile]))
+	if !st.HasSince {
+		return ""
+	}
+	return fmt.Sprintf("reworked since approval (W%d)", st.Since)
+}
+
+// rework returns an issue's rework.md on origin/main, the only place it is published to.
+func (r *reader) rework(id string) string { return r.docs[r.byID[id].dir+"/"+guardutil.ReworkFile] }
+
+// activeApprovals fills in the pre-code approvals, the open code reworks and, once the final review is approved, the approvals that do
+// not hold in the tree that would land.
+func (r *reader) activeApprovals(fact *RaftFact) {
+	tips := r.tips[fact.ID]
+	top, built := topOf(tips)
+	ref := originMain
+	if built {
+		ref = top.sha
+	}
+	for i, id := range fact.Issues {
+		layer := layerAt(*fact, i+1, id)
+		front := cli.LenientFront(r.docs[r.byID[id].path])
+		rework := r.rework(id)
+		if layer == nil || !layer.Finished && (layer.OnlyStart || layer.Commits == 0) {
+			if level, err := query.ParseRiskLevel(front["risk"]); err == nil && level == "easy" {
+				continue
+			}
+			c := r.memberAt(ref, fact.Root, id)
+			_, hasApp := c.files[approvalFile]
+			if r.preCodeOff && !hasApp && rework == "" {
+				continue
+			}
+			why := ""
+			if !r.preCodeOff || hasApp {
+				why = c.standing()
+			}
+			if rework != "" && (why == "" || !parses(rework)) {
+				why = c.reworkedSince(rework, front["design"] == "ready", "backlog", "")
+			}
+			if why != "" {
+				if fact.PreCodeUnapproved == nil {
+					fact.PreCodeUnapproved = make(map[string]string)
+				}
+				fact.PreCodeUnapproved[id] = why
+			}
+			continue
+		}
+		entries, err := guardutil.ParseRework(rework)
+		if !layer.Finished || rework == "" || err != nil {
+			continue
+		}
+		patch, _, _ := guardutil.FinishPatchID(r.ctx, r.env.RepoRoot, r.env.Environ, fact.ID, id, shasOf(tips))
+		approval := ""
+		if built {
+			approval, _ = r.git("show", fmt.Sprintf("%s:%s/issues/active/%s/%s", top.sha, fact.Root, id, approvalFile))
+		}
+		if st := stateutil.EvalReworkState(entries, true, "", true, "finished", patch, stateutil.LastApprovalWhen(approval)); st.Open {
+			if fact.CodeRework == nil {
+				fact.CodeRework = make(map[string]CodeRework)
+			}
+			fact.CodeRework[id] = CodeRework{Summary: stateutil.FormatReworkOpenList(st.OpenEntries), Layer: layer.Name}
+		}
+	}
+	if fact.FinalReview != "approved" || !built {
+		return
+	}
+	for _, id := range fact.Issues {
+		rework := r.rework(id)
+		if !fact.Lands && rework == "" {
+			continue
+		}
+		c := r.memberAt(top.sha, fact.Root, id)
+		why := ""
+		if _, approved := c.files[approvalFile]; fact.Lands || approved && c.parts != nil {
+			why = c.standing()
+		}
+		if why == "" && rework != "" {
+			state, patch, _, _ := guardutil.LayerReworkState(r.ctx, r.env.RepoRoot, r.env.Environ, fact.ID, id, shasOf(tips))
+			why = c.reworkedSince(rework, cli.LenientFront(c.files[id+".md"])["design"] == "ready", cmp.Or(state, "backlog"), patch)
+		}
+		if why != "" {
+			fact.Unapproved = append(fact.Unapproved, fmt.Sprintf("%s (%s)", id, why))
+		}
+	}
+}
+
+func parses(rework string) bool {
+	_, err := guardutil.ParseRework(rework)
+	return err == nil
+}
+
+// issueFact makes the facts of one issue that is not done.
+func (r *reader) issueFact(id string) IssueFact {
+	a := r.byID[id]
+	body := r.docs[a.path]
+	front := cli.LenientFront(body)
+	_, added := front["waits"]
+	_, sized := stateutil.ParseSize(front["size"])
+	level, _ := query.ParseRiskLevel(front["risk"])
+	fact := IssueFact{
+		ID: id, Root: a.root(), Status: cli.EffectiveStatus(front, a.state), Raft: front["raft"], DesignReady: front["design"] == "ready",
+		Sized: sized, Deps: frontmatter.IDList(front["depends_on"]), Added: added, Level: level, Tributary: front["tributary"],
+	}
+	fact.Mine = fact.Status == "preparing" && r.mainRoot != "" && guardutil.IsDir(filepath.Join(r.mainRoot, ".worktree", "prep-"+front["slug"]))
+	fact.LightWhy = "it is in a raft"
+	if fact.Raft == "" {
+		if fact.Status == "new" {
+			review := r.docs[a.dir+"/"+ideaReview]
+			fact.DraftBlock = stateutil.IdeaDesignRefusal(body, review, review != "", id)
+		}
+		if fact.Status == "prepared" && fact.DesignReady {
+			// readied alone when `ready <issue>` accepts it, its dependencies taken as done: the one decision, so the walk never answers
+			// ready for what ready refuses
+			v := deliveryutil.CheckSingleReady(r.ctx, r.env.RepoRoot, r.env.Environ, id, r.names, r.read, deliveryutil.SingleReadyOpts{
+				OnMembers:    fact.Deps,
+				PreCodeKnown: true,
+				PreCodeOff:   r.preCodeOff,
+			})
+			fact.ReadyWhy, fact.GroupedBy, fact.DesignReviewed = v.Why, v.GroupedBy, v.Reviewed
+			fact.Light = v.Why == "" && v.Light
+			fact.LightWhy = cmp.Or(v.LightWhy, v.Why)
+		} else {
+			fact.LightWhy = fmt.Sprintf("its risk is %s, or it is not prepared and designed", cmp.Or(level, "bad"))
+		}
+	}
+	if a.state == "backlog" {
+		fact.ReworkOpen = r.reworkOpen(id, a, body, fact)
+	}
+	return fact
+}
+
+// read returns a file of origin/main, from what is loaded when it is.
+func (r *reader) read(path string) (string, bool, error) {
+	if !r.inTree[path] {
+		return "", false, nil
+	}
+	if err := r.fetch([]string{path}); err != nil {
+		return "", false, err
+	}
+	return r.docs[path], r.docs[path] != "", nil
+}
+
+func (r *reader) reworkOpen(id string, a at, body string, fact IssueFact) *ReworkOpen {
+	text := r.rework(id)
+	entries, err := guardutil.ParseRework(text)
+	if text == "" || err != nil {
+		return nil
+	}
+	files := r.design(id, a)
+	files[id+".md"] = body
+	parts, err := query.PartsOf(id, files, r.promoted[a.dir])
+	hash := ""
+	if err == nil && parts != nil {
+		hash = query.HashContract(parts)
+	}
+	st := stateutil.EvalReworkState(entries, fact.DesignReady, hash, true, "backlog", "", stateutil.LastApprovalWhen(files[approvalFile]))
+	if !st.Open {
+		return nil
+	}
+	open := &ReworkOpen{Summary: stateutil.FormatReworkOpenList(st.OpenEntries), NeedsIdea: st.NeedsIdea, IdeaRecaptured: true, MaxIdeaN: st.MaxIdeaN}
+	if st.NeedsIdea {
+		open.IdeaRecaptured, _, _ = stateutil.IdeaRecaptured(r.ctx, r.env.RepoRoot, r.env.Environ, id, entries, fact.DesignReady, hash, true, originMain)
+	}
+	var notes []string
+	for _, e := range st.OpenEntries {
+		if !st.NeedsIdea || e.Stage == "idea" {
+			notes = append(notes, e.Owner)
+		}
+	}
+	open.OwnerNotes = strings.Join(notes, "; ")
+	guesses, has := files[query.GuessesFile]
+	for _, e := range entries {
+		if e.Guess != "none" && !stateutil.GuessesHas(guesses, has, e.Guess) && !slices.Contains(open.MissingGuesses, e.Guess) {
+			open.MissingGuesses = append(open.MissingGuesses, e.Guess)
+		}
+	}
+	if len(open.MissingGuesses) > 0 && fact.Raft != "" {
+		for _, row := range r.refs {
+			if layer, ok := guardutil.ParseLayer(row.name); ok && layer.Raft == fact.Raft && layer.Issue == id {
+				open.LayerHint = layer.Name
+				break
+			}
+		}
+	}
+	return open
+}
+
+// Collect reads the facts work decides on: from origin/main, the layer branches, this checkout and its worktrees. A done raft is read
+// only when it is asked for.
+func Collect(ctx context.Context, env guardutil.Env, asked string) (Input, error) {
+	r, err := newReader(ctx, env)
+	if err != nil {
+		return Input{}, err
+	}
+	if cli.EnvLookup(env.Environ, "ZN_PRE_CODE_APPROVAL") == "" {
+		sf, warn := host.ReadOriginSettings(ctx, env.RepoRoot, env.Environ)
+		if warn != "" && env.Stderr != nil {
+			fmt.Fprintln(env.Stderr, warn)
+		}
+		r.preCodeOff = sf.PreCodeApproval == host.SwitchOff
+	}
+	in := Input{Asked: asked, Held: r.held(), Author: r.author()}
+	if r.main == "" {
+		return in, nil
+	}
+	var keep []string
+	for _, id := range sortedKeys(r.byID) {
+		if store.IsRaftID(id) && (!r.landed(id) || id == asked) {
+			keep = append(keep, id)
+		}
+	}
+	if err := r.load(keep); err != nil {
+		return Input{}, err
+	}
+	r.readHolders()
+	for _, id := range keep {
+		if r.docs[r.byID[id].path] == "" {
+			continue
+		}
+		fact, err := r.raftFact(id)
+		if err != nil {
+			return Input{}, err
+		}
+		if !r.deadSingle(fact) {
+			in.Rafts = append(in.Rafts, fact)
+		}
+	}
+	in.Issues = []IssueFact{}
+	for _, id := range sortedKeys(r.byID) {
+		if store.IsIssueID(id) && !r.landed(id) && r.docs[r.byID[id].path] != "" {
+			in.Issues = append(in.Issues, r.issueFact(id))
+		}
+	}
+	for i := range in.Rafts {
+		fact := &in.Rafts[i]
+		if fact.Where == "backlog" && fact.Status == "prepared" && !fact.DepsMet {
+			// what ready --on would say
+			if on, _ := baseFor(*fact, in.Rafts, in.Issues); on != "" {
+				why := r.blockFor(fact.ID, find(in.Rafts, on).Issues)
+				fact.BlockOn = &why
+			}
+		}
+		if fact.Where == "active" {
+			r.activeApprovals(fact)
+		}
+	}
+	in.KeeperProblem = r.keeperProblem
+	in.ClaimOf = r.rememberedRaft
+	in.Session = guardutil.SessionID(env.RepoRoot, guardutil.EnvMap(env.Environ))
+	in.Carriers, err = Carriers(r.mainRoot)
+	return in, err
+}
+
+// deadSingle says whether a single raft was emptied by a raise: nothing offers or fixes it. One with another problem stays visible.
+func (r *reader) deadSingle(fact RaftFact) bool {
+	front := cli.LenientFront(r.docs[r.byID[fact.ID].path])
+	return fact.Where == "backlog" && (front["light"] == "true" || front["single"] == "true") && len(frontmatter.IDList(front["issues"])) == 0 &&
+		blocked(fact) == fact.ID+" has no member issues"
+}
+
+func (r *reader) keeperProblem(raft RaftFact) string {
+	item, err := r.tracker.Find(raft.ID)
+	if err != nil {
+		return ""
+	}
+	if item == nil {
+		return raft.ID + " is not in this tree"
+	}
+	if _, err := deliveryutil.OrderedMembers(r.env.RepoRoot, r.tracker, *item); err != nil {
+		return err.Error()
+	}
+	return ""
+}

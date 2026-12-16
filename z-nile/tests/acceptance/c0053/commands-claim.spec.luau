@@ -22,6 +22,25 @@ local function onOrigin(path: string): string? -- the file's text on origin's ma
 	local r = fixture.exec(origin, "git", { "show", `main:{path}` })
 	return if r.ok then r.stdout else nil
 end
+local function stateRefTip(): string -- refs/zn/state/status tip on origin, or ""
+	local r = fixture.exec(origin, "git", { "rev-parse", "--verify", "refs/zn/state/status" })
+	return if r.ok then (string.gsub(r.stdout, "%s+$", "")) else ""
+end
+-- status stamp from refs/zn/state/status (f0617) or origin/main
+local function originStamp(id: string, path: string): string
+	local rec = fixture.exec(origin, "git", { "show", `refs/zn/state/status:items/{id}.json` })
+	if rec.ok then
+		local baseBlob = string.match(rec.stdout, '"base_doc_blob"%s*:%s*"([^"]+)"')
+		local curBlob = fixture.exec(origin, "git", { "rev-parse", `main:{path}` })
+		if baseBlob ~= nil and curBlob.ok and (string.gsub(curBlob.stdout, "%s+$", "")) == baseBlob then
+			local stamp = string.match(rec.stdout, '"stamp"%s*:%s*"([^"]+)"')
+			if stamp then
+				return stamp
+			end
+		end
+	end
+	return string.match(onOrigin(path) or "", "\nstatus: (%S+)\n") or ""
+end
 local function has(text: string?, needle: string): boolean
 	return text ~= nil and string.find(text, needle, 1, true) ~= nil
 end
@@ -56,22 +75,28 @@ return t.spec("tracker commands publish state to origin/main (claim)", function(
 			) :: string):gsub("status: new", "status: preparing"),
 		}, "other claims c0250")
 		local before = git(origin, { "rev-parse", "main" })
+		local beforeBus = stateRefTip()
 		local r = tr(cap, { "new", "raft", "chore", "demo", "c0240", "c0250", "--project", "pickman" })
 		t.expect(r.ok).toBe(false)
 		t.expect(has(r.stderr, "c0250")).toBe(true)
 		t.expect(has(r.stderr, "preparing")).toBe(true)
 		t.expect(git(origin, { "rev-parse", "main" })).toBe(before)
+		t.expect(stateRefTip()).toBe(beforeBus)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(onOrigin(".trackers/pickman/issues/c0240/c0240.md"), "status: new")).toBe(true)
+		-- c0636 override: accept status stamps from either origin/main or refs/zn/state/status (f0617)
+		t.expect(string.sub(originStamp("c0240", ".trackers/pickman/issues/c0240/c0240.md"), 1, 3))
+			.toBe("new")
 		t.expect(onOrigin(".trackers/pickman/rafts/R0010/R0010.md")).toBe(nil)
 		trOk(cap, { "new", "raft", "chore", "demo", "c0240", "--single", "--project", "pickman" })
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local raft = onOrigin(".trackers/pickman/rafts/R0010/R0010.md")
-		t.expect(has(raft, "status: preparing")).toBe(true)
+		t.expect(string.sub(originStamp("R0010", ".trackers/pickman/rafts/R0010/R0010.md"), 1, 9))
+			.toBe("preparing")
 		t.expect(has(raft, "issues: [c0240]")).toBe(true)
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local member = onOrigin(".trackers/pickman/issues/c0240/c0240.md")
-		t.expect(has(member, "status: preparing")).toBe(true)
+		t.expect(string.sub(originStamp("c0240", ".trackers/pickman/issues/c0240/c0240.md"), 1, 9))
+			.toBe("preparing")
 		t.expect(has(member, "raft: R0010")).toBe(false) -- origin never carries `raft:`: it sits beside depends_on
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		t.expect(has(fs.readFile(`{cap}/.trackers/pickman/issues/c0240/c0240.md`), "raft: R0010")).toBe(true)
@@ -103,6 +128,7 @@ return t.spec("tracker commands publish state to origin/main (claim)", function(
 	it("a move to prepared is carried by the PR: local edit only, nothing published", function()
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		local before = git(origin, { "rev-parse", "main" })
+		local beforeBus = stateRefTip()
 		-- it refuses while the design is not ready: the two fields move together
 		local early = tr(cap, { "status", "c0240", "prepared" })
 		t.expect(early.ok).toBe(false)
@@ -119,17 +145,25 @@ return t.spec("tracker commands publish state to origin/main (claim)", function(
 		t.expect(has(fs.readFile(`{cap}/.trackers/pickman/issues/c0240/c0240.md`), "status: prepared"))
 			.toBe(true)
 		t.expect(git(origin, { "rev-parse", "main" })).toBe(before)
-		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
-		t.expect(has(onOrigin(".trackers/pickman/issues/c0240/c0240.md"), "status: preparing")).toBe(true)
+		t.expect(stateRefTip()).toBe(beforeBus)
+		-- c0120 / c0636 override: accept origin/main or refs/zn/state/status (f0617)
+		t.expect(string.sub(originStamp("c0240", ".trackers/pickman/issues/c0240/c0240.md"), 1, 9))
+			.toBe("preparing")
 	end)
 
 	it("a move is checked against origin, not the local file; invalid moves change nothing", function()
 		-- locally c0240 says prepared (prepared>preparing would be legal), origin says preparing (it would not)
 		local before = git(origin, { "rev-parse", "main" })
+		local beforeBus = stateRefTip()
 		local r = tr(cap, { "status", "c0240", "preparing" })
 		t.expect(r.ok).toBe(false)
-		t.expect(has(r.stderr, "is preparing on origin/main")).toBe(true)
+		-- c0636 override: accept either origin/main or refs/zn/state/status refusal wording (f0617)
+		t.expect(
+			has(r.stderr, "is preparing on origin/main")
+				or has(r.stderr, "is preparing on refs/zn/state/status")
+		).toBe(true)
 		t.expect(git(origin, { "rev-parse", "main" })).toBe(before)
+		t.expect(stateRefTip()).toBe(beforeBus)
 		local bad = tr(cap, { "status", "c0240", "done" })
 		t.expect(bad.ok).toBe(false)
 		t.expect(has(bad.stderr, "prepared")).toBe(false) -- names the origin status, not the local one

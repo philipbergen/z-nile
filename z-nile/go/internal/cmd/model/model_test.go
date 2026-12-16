@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 )
 
@@ -246,5 +247,63 @@ max_tokens = 100000
 	})
 	if code != 0 || !strings.Contains(out.String(), "level=risky ") || !strings.Contains(out.String(), "alias=ultra") {
 		t.Fatalf("unlinked risky member raft: code=%d stdout=%q stderr=%q", code, out.String(), errBuf.String())
+	}
+}
+
+func TestAgentSessionModel(t *testing.T) {
+	layer, err := guardutil.Parse(`
+[clis.agent]
+xlight = { model = "grok-4.7" }
+heavy = { model = "gemini-4-neon" }
+max_calls = 200
+max_minutes = 240
+[activities.idea]
+max_tokens = 1
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 1
+all = "xlight"
+[activities.design]
+max_tokens = 1
+all = "heavy"
+[activities.design-review]
+max_tokens = 1
+all = "heavy"
+[activities.raft]
+max_tokens = 1
+all = "heavy"
+[activities.raft-review]
+max_tokens = 1
+all = "heavy"
+[activities.code]
+max_tokens = 1
+all = "heavy"
+[activities.final-review]
+max_tokens = 1
+all = "heavy"
+[activities.approve]
+max_tokens = 1
+all = "heavy"
+`, ".models.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	id := "27e26b4e-1824-4d9f-ab8b-72610963018a"
+	dir := filepath.Join(home, ".grok", "agent-host", "sessions", id)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "grok-session-model"), []byte("grok-4.7\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"HOME": home, "GROK_SESSION_ID": id, "ZN_CLI": "agent"}
+	named, why, err := SessionModel(env, []guardutil.ModelsLayer{layer}, "agent")
+	if err != nil || why != "" || named != "grok-4.7" {
+		t.Fatalf("SessionModel = (%q, %q, %v)", named, why, err)
+	}
+	line, err := dispatchLine("code", "c0557", "R0301", "agent")
+	if err != nil || line != "./zn dispatch z-code R0301 --cli agent" {
+		t.Fatalf("dispatchLine = (%q, %v)", line, err)
 	}
 }

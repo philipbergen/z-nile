@@ -1,0 +1,7 @@
+$ zn sync --fetch
+exit 0
+--- stdout
+synced to <SHA>
+--- stderr
+--- git log --format=%s
+seed

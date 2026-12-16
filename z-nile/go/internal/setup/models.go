@@ -267,7 +267,8 @@ func ParseGrokModels(out string) []ModelInfo {
 	return models
 }
 
-// ParseAgentModels parses `<id> - <label>` lines emitted by `agent models`, skipping `auto`.
+// ParseAgentModels parses `<id> - <label>` lines and grok-style `- <id>` / `* <id>` bullets from `agent models`.
+// `auto` is skipped in both shapes; `default` is skipped only on a bullet, where it is a selector rather than an id.
 func ParseAgentModels(out string) []ModelInfo {
 	var models []ModelInfo
 	seen := map[string]bool{}
@@ -285,16 +286,35 @@ func ParseAgentModels(out string) []ModelInfo {
 			continue
 		}
 		id, label, ok := strings.Cut(line, " - ")
-		if !ok {
+		if ok {
+			id = strings.TrimSpace(id)
+			label = strings.TrimSpace(label)
+			if id == "" || id == "auto" || !modelIDRe.MatchString(id) || seen[id] {
+				continue
+			}
+			seen[id] = true
+			models = append(models, makeModelInfo(id, label))
 			continue
 		}
-		id = strings.TrimSpace(id)
-		label = strings.TrimSpace(label)
-		if id == "" || id == "auto" || !modelIDRe.MatchString(id) || seen[id] {
+		var rest string
+		switch {
+		case strings.HasPrefix(line, "- "):
+			rest = strings.TrimSpace(line[2:])
+		case strings.HasPrefix(line, "* "):
+			rest = strings.TrimSpace(line[2:])
+		default:
+			continue
+		}
+		fields := strings.Fields(rest)
+		if len(fields) == 0 {
+			continue
+		}
+		id = fields[0]
+		if id == "" || id == "auto" || id == "default" || !modelIDRe.MatchString(id) || seen[id] {
 			continue
 		}
 		seen[id] = true
-		models = append(models, makeModelInfo(id, label))
+		models = append(models, makeModelInfo(id, rest))
 	}
 	return models
 }

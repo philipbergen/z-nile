@@ -64,6 +64,8 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 		"AC6: the dispatch line takes the raft for a raft's step and the issue for a design, with the review's mode",
 		function()
 			t.expect(G.dispatchLine("design", "f0459", nil)).toBe("./zn dispatch z-design f0459 --cli agy")
+			t.expect(G.dispatchLine("code", "c0010", "R0001", "agent"))
+				.toBe("./zn dispatch z-code R0001 --cli agent")
 			t.expect(G.dispatchLine("raft", "R0001", "R0001")).toBe("./zn dispatch z-raft R0001 --cli agy")
 			t.expect(G.dispatchLine("code", "c0010", "R0001")).toBe("./zn dispatch z-code R0001 --cli agy")
 			t.expect(G.dispatchLine("final-answer", "R0001", "R0001"))
@@ -322,9 +324,12 @@ return t.spec("f0459 the lifecycle model guard", function(it)
 	it(
 		"AC6: every other CLI, a dispatched step and a terminal run as before; agy's variable beside another's refuses",
 		function()
-			for _, cli in { "claude", "grok", "kimi", "agent" } do
+			for _, cli in { "claude", "grok", "kimi" } do
 				t.expect(G.check(facts({ cli = cli, session = "other", sessionWhy = "x" }))).toBe(nil)
 			end
+			local agentWhy = G.check(facts({ cli = "agent", session = "other" }))
+			t.expect(has(agentWhy, "this agent session runs other")).toBe(true)
+			t.expect(has(agentWhy, "--cli agent")).toBe(true)
 			t.expect(G.check(facts({ cli = NONE, session = NONE, sessionWhy = "x" }))).toBe(nil)
 			t.expect(G.check(facts({ dispatched = true, session = OTHER }))).toBe(nil)
 			t.expect(G.check(facts({ dispatched = true, cli = NONE, clash = "x and y are both set" })))
@@ -479,9 +484,12 @@ all = "heavy"
 			for _, activity in { "idea", "idea-challenge", "approve" } do
 				t.expect(MO.delegated("agy", activity)).toBe(false)
 			end
-			for _, cli in { "claude", "grok", "agent", "kimi" } do
+			for _, cli in { "claude", "grok", "kimi" } do
 				t.expect(MO.delegated(cli, "code")).toBe(false)
 			end
+			t.expect(MO.delegated("agent", "code")).toBe(true)
+			t.expect(MO.delegated("agent", "idea")).toBe(false)
+			t.expect(MO.delegated("agent", "approve")).toBe(false)
 		end
 	)
 end)

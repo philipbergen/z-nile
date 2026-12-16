@@ -13,6 +13,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/projects"
 	"znile/internal/publish"
+	"znile/internal/raftcheck"
 	"znile/internal/store"
 )
 
@@ -36,7 +37,7 @@ const UsageText = `usage: ./zn <command> ...
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
                                                 (--carry: edit this tree only, landed by the branch's pull request)
-  sync [--fetch]                                bring origin/main into this checkout (--fetch: update origin/main only)
+  sync [--fetch | --sync-board]                 bring origin/main into this checkout (--fetch: update origin/main only; --sync-board: wait for board refresh)
   land [-m <message>]                           in a capture worktree: merge origin/main, run the gate, push the capture to main
   stamp <state>                                 print a fresh status stamp (diagnostics)
   run [--time S] [--cpu S] -- <command>         run a command that stops at its limits, when it ends and when you do
@@ -109,7 +110,7 @@ const UsageText = `usage: ./zn <command> ...
                                                 and push a missed test's files or a slow-tier defect onto main
                                                 (S: positive whole seconds, else the default; --limit lowers the time the net's rounds may use, at most and by default 3600)
   worktree <R-id|name>                          create or reuse .worktree/<R-id|name>: a raft's is detached until a layer exists, then on that layer
-  worktree-prune                                remove worktrees of rafts that are done on main
+  worktree-prune [--all-merged]                 remove worktrees of rafts that are done on main (--all-merged: also clean merged/closed prep/capture/raft and >7d scratch worktrees)
   workstreams <R-id>                            plan parallel workstreams (waves) for a raft
   promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
   prompt <R-id> [--path]                        print a readied raft's prompt.md (--path: its path)
@@ -139,21 +140,9 @@ const UsageText = `usage: ./zn <command> ...
   doctor [--parity] [--models]                  fast read-only host and repository parity check (--parity: repo parity only; --models: live CLI model catalog preflight)`
 
 var (
-	templateVarRe  = regexp.MustCompile(`\{\{([A-Za-z0-9_]+)\}\}`)
 	fixesIDRe      = regexp.MustCompile(`^[fdcR]\d{4}$`)
 	problemComment = regexp.MustCompile(`(?s)## Problem\n<!--.*?-->`)
 )
-
-// RenderTemplate substitutes {{NAME}} placeholders in tmpl from vars, leaving unknown placeholders unchanged.
-func RenderTemplate(tmpl string, vars map[string]string) string {
-	return templateVarRe.ReplaceAllStringFunc(tmpl, func(match string) string {
-		key := match[2 : len(match)-2]
-		if v, ok := vars[key]; ok {
-			return v
-		}
-		return match
-	})
-}
 
 // RenderTemplateFile reads repo-relative template path under dir and renders it with vars.
 func RenderTemplateFile(dir, relPath string, vars map[string]string) (string, error) {
@@ -161,7 +150,7 @@ func RenderTemplateFile(dir, relPath string, vars map[string]string) (string, er
 	if err != nil {
 		return "", EngineErr(err)
 	}
-	return RenderTemplate(string(raw), vars), nil
+	return raftcheck.Render(string(raw), vars), nil
 }
 
 // ProjectNameOf returns the project name owning root in dir's registry, or root itself if unknown.

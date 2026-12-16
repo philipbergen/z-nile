@@ -16,7 +16,7 @@ func cleanTestPath() string {
 		}
 		kept = append(kept, seg)
 	}
-	return strings.Join(kept, string(os.PathListSeparator))
+	return PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator)))
 }
 
 func TestRunEnvAndPlumbingCommitEnvIsolateProcessEnv(t *testing.T) {
@@ -60,5 +60,73 @@ func TestRunEnvAndPlumbingCommitEnvIsolateProcessEnv(t *testing.T) {
 	}
 	if _, _, err := RunEnv(ctx, dir, []string{"PATH="}, nil, "status"); err == nil || !strings.Contains(err.Error(), "executable file not found") {
 		t.Fatalf("expected empty PATH lookup error, got %v", err)
+	}
+}
+
+func TestDarwinGitPureRules(t *testing.T) {
+	tmp := t.TempDir()
+	usrBin := filepath.Join(tmp, "usr", "bin")
+	cltBin := filepath.Join(tmp, "clt", "usr", "bin")
+	xcodeBin := filepath.Join(tmp, "xcode", "usr", "bin")
+	for _, d := range []string{usrBin, cltBin, xcodeBin} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mk := func(path, body string, mode os.FileMode) string {
+		if err := os.WriteFile(path, []byte(body), mode); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	shim1 := mk(filepath.Join(usrBin, "git"), "#!/bin/sh\n# libxcselect.dylib\n", 0o755)
+	shim2 := mk(filepath.Join(tmp, "shim2"), "#!/bin/sh\n# com.apple.dt.xcode_select.tool-shim\n", 0o755)
+	oversize := mk(filepath.Join(tmp, "big"), "#!/bin/sh\n# libxcselect.dylib\n"+strings.Repeat("x", maxXcrunShimBytes), 0o755)
+	nonExec := mk(filepath.Join(tmp, "noexec"), "#!/bin/sh\n# libxcselect.dylib\n", 0o644)
+	emptyFile := mk(filepath.Join(tmp, "empty"), "", 0o755)
+	nonShim := mk(filepath.Join(tmp, "plain"), "#!/bin/sh\necho git\n", 0o755)
+	cand1 := mk(filepath.Join(cltBin, "git"), "#!/bin/sh\necho clt\n", 0o755)
+	cand2 := mk(filepath.Join(xcodeBin, "git"), "#!/bin/sh\necho xcode\n", 0o755)
+
+	if !IsXcrunGitShim(shim1) || !IsXcrunGitShim(shim2) {
+		t.Fatal("expected both shim markers to match")
+	}
+	for _, no := range []string{"", tmp, oversize, nonExec, emptyFile, nonShim, cand1, filepath.Join(tmp, "missing")} {
+		if IsXcrunGitShim(no) {
+			t.Errorf("IsXcrunGitShim(%q) = true, want false", no)
+		}
+	}
+
+	cands := []string{cand1, cand2}
+	if got := preferRealGit("darwin", shim1, shim1, cands); got != cand1 {
+		t.Fatalf("preferRealGit(darwin shim) = %q, want %q", got, cand1)
+	}
+	if got := preferRealGit("darwin", shim1, shim1, []string{filepath.Join(tmp, "no/git"), cand2}); got != cand2 {
+		t.Fatalf("preferRealGit(fallback cand2) = %q, want %q", got, cand2)
+	}
+	if got := preferRealGit("linux", shim1, shim1, cands); got != shim1 {
+		t.Fatalf("preferRealGit(linux) = %q, want unchanged", got)
+	}
+	if got := preferRealGit("darwin", nonShim, nonShim, cands); got != nonShim {
+		t.Fatalf("preferRealGit(nonShim) = %q, want unchanged", got)
+	}
+	if got := preferRealGit("darwin", "/opt/homebrew/bin/git", shim1, cands); got != "/opt/homebrew/bin/git" {
+		t.Fatalf("preferRealGit(custom) = %q, want unchanged", got)
+	}
+
+	if got := preferRealGitPath("darwin", "/opt/hb:"+usrBin+":/bin", shim1, cands); got != "/opt/hb:"+cltBin+":"+usrBin+":/bin" {
+		t.Fatalf("preferRealGitPath(insert) = %q", got)
+	}
+	if got := preferRealGitPath("darwin", "/tmp/only:/bin", shim1, cands); got != "/tmp/only:/bin" {
+		t.Fatalf("preferRealGitPath(no usrBin) = %q", got)
+	}
+	if got := preferRealGitPath("darwin", xcodeBin+":"+usrBin+":/bin", shim1, cands); got != xcodeBin+":"+usrBin+":/bin" {
+		t.Fatalf("preferRealGitPath(xcode already ahead) = %q", got)
+	}
+	if got := preferRealGitPath("darwin", usrBin+":"+cltBin+":/bin", shim1, cands); got != cltBin+":"+usrBin+":/bin" {
+		t.Fatalf("preferRealGitPath(dedup after) = %q", got)
+	}
+	if got := preferRealGitPath("linux", usrBin+":/bin", shim1, cands); got != usrBin+":/bin" {
+		t.Fatalf("preferRealGitPath(linux) = %q", got)
 	}
 }

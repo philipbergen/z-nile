@@ -11,6 +11,7 @@ import (
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/proofcache"
 	"znile/internal/store"
 )
 
@@ -37,11 +38,13 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 		return stateutil.EngineErr(err)
 	}
 	var lintMembers []deliveryutil.CheckLintTarget
+	var members []store.Item
 	if raft.Kind == store.KindRaft {
 		ms, merr := tracker.Members(raft.ID)
 		if merr != nil {
 			return stateutil.EngineErr(merr)
 		}
+		members = ms
 		lintMembers = make([]deliveryutil.CheckLintTarget, 0, len(ms))
 		for _, m := range ms {
 			lintMembers = append(lintMembers, deliveryutil.CheckLintTarget{Dir: m.Dir, ID: m.ID, Kind: m.Kind, State: m.State})
@@ -56,6 +59,37 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 			fmt.Fprintf(e.Stderr, "check.sh lint: %s\n", p)
 		}
 		return stateutil.CLIFail("check.sh static lint failed (see above)")
+	}
+	pDir := proofcache.ProofDir(e.Environ)
+	hasPDir := pDir != ""
+	canCache := hasPDir && (deliveryutil.DoneGate(e.Environ) != "promoted" || cli.EnvLookup(e.Environ, "ZN_PROOF_CACHE_DIR") != "")
+	recKey := ""
+	recHead := ""
+	recBlast := ""
+	if canCache && proofcache.IsCleanTree(ctx, e.RepoRoot, e.Environ) {
+		var mDirs, mIDs []string
+		if raft.Kind == store.KindRaft {
+			mDirs = make([]string, 0, len(members))
+			mIDs = make([]string, 0, len(members))
+			for _, m := range members {
+				mDirs = append(mDirs, m.Dir)
+				mIDs = append(mIDs, m.ID)
+			}
+		}
+		if inp, okIn := proofcache.ComputePromoteInput(ctx, e.RepoRoot, e.Environ, raft.ID, string(raft.Kind), raft.Dir, mDirs, mIDs); okIn {
+			if key, okK := proofcache.PromoteCheckKey(inp); okK {
+				if _, hit := proofcache.ReadReceipt(pDir, key, proofcache.KindPromoteCheck); hit {
+					fmt.Fprintf(e.Stdout, "proof-cache: hit promote-check %s (%s)\n", raft.ID, key[:12])
+					fmt.Fprintln(e.Stdout, "promote-check OK")
+					return nil
+				}
+				if hOut, _, hCode, hErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "-q", "HEAD"); hErr == nil && hCode == 0 {
+					recKey = key
+					recHead = strings.TrimSpace(hOut)
+					recBlast = inp.BlastDigest
+				}
+			}
+		}
 	}
 	fmt.Fprintf(e.Stdout, "=== %s: dry-run promotion of acceptance specs (type check + meta + spec-isolation)\n", raft.ID)
 	items, err := deliveryutil.PromotedItems(tracker, *raft)
@@ -73,6 +107,18 @@ func runPromoteCheck(ctx context.Context, e guardutil.Env, pos []string) error {
 	}
 	if !ok {
 		return stateutil.CLIFail("promoted acceptance specs would break tests/ (see above)")
+	}
+	if recKey != "" && recHead != "" && recBlast != "" && hasPDir && proofcache.IsCleanTree(ctx, e.RepoRoot, e.Environ) {
+		if hOut, _, hCode, hErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--verify", "-q", "HEAD"); hErr == nil && hCode == 0 && strings.TrimSpace(hOut) == recHead {
+			proofcache.WriteReceipt(pDir, proofcache.Receipt{
+				Version:  proofcache.Version,
+				Key:      recKey,
+				Kind:     proofcache.KindPromoteCheck,
+				OK:       true,
+				Head:     recHead,
+				BlastSHA: recBlast,
+			})
+		}
 	}
 	fmt.Fprintln(e.Stdout, "promote-check OK")
 	return nil

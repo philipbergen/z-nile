@@ -40,7 +40,6 @@ type ReadyRecord struct {
 }
 
 var (
-	layerBranchRe   = regexp.MustCompile(`^(R[0-9]{4})/([0-9]+)/([fdc][0-9]{4})$`)
 	finishCleanRe   = regexp.MustCompile("[\t\n\r]")
 	readyOnRe       = regexp.MustCompile(`^On: (R[0-9]{4})$`)
 	commitLogRowRe  = regexp.MustCompile(`^([0-9a-fA-F]+)\t([^\t]*)\t(.*)$`)
@@ -62,20 +61,15 @@ func Branch(raftID string, position int, issueID string) string {
 
 // ParseLayer parses a local or origin/ layer branch ref into a Layer, rejecting zero-padded positions.
 func ParseLayer(ref string) (Layer, bool) {
-	bare := strings.TrimPrefix(ref, "origin/")
-	m := layerBranchRe.FindStringSubmatch(bare)
-	if m == nil {
-		return Layer{}, false
-	}
-	n, err := strconv.Atoi(m[2])
-	if err != nil || n < 1 || strconv.Itoa(n) != m[2] {
+	raft, n, issue, ok := store.ParseLayerBranch(ref)
+	if !ok {
 		return Layer{}, false
 	}
 	return Layer{
-		Raft:     m[1],
+		Raft:     raft,
 		Position: n,
-		Issue:    m[3],
-		Name:     fmt.Sprintf("%s/%s/%s", m[1], m[2], m[3]),
+		Issue:    issue,
+		Name:     fmt.Sprintf("%s/%d/%s", raft, n, issue),
 	}, true
 }
 

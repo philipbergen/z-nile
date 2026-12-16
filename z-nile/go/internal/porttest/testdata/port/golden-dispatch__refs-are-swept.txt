@@ -1,0 +1,8 @@
+$ zn dispatch z-design c0010 --cli claude
+exit 0
+--- stdout
+dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
+dispatch: z-design on claude: ok (done), 123 tokens
+spend: c0010 prep 123 tokens claude-heavy-high
+--- stderr
+--- git for-each-ref --format=%(refname) refs/zn-dispatch

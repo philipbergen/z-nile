@@ -1,0 +1,6 @@
+- design-review-001 F1 (erred z-raft, upstream z-design): z-raft/rc-pins-the-claims-it-makes
+- design-review-001 F2 (erred z-raft, upstream z-design): one-off: a count of lines taken for a count of copies in one test fixture; RC2 now counts both
+- design-review-001 F3 (erred z-raft): one-off: prototype patches drifted against main and against the lower member's layer; the Risks bullet now says how to apply them
+- design-review-001 F4 (erred z-raft): z-raft/rc-pins-the-claims-it-makes
+- design-review-001 F5 (erred z-raft): z-raft/theme-quotes-are-copied
+- design-review-001 F6 (erred z-raft): z-raft/run-sequestered-specs-on-all-prototypes-together

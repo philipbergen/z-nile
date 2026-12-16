@@ -35,6 +35,9 @@ source z-nile/lib/fence.sh || exit 1
 # jailed spec run that starts a check.sh, the jail refuses the sentinels outside its own .cache, which
 # pickman_home_fence waives by the jail's markers alone; anywhere else a refusal refuses.
 pickman_fence_all "$(pwd -P)" check || exit 1
+if [[ ${PICKMAN_FENCE_SPECS:-} != 1 && -z ${ZN_TEST_POOL:-} ]]; then
+  export ZN_TEST_POOL=on
+fi
 # The repository root, for checks that name the engine or the gate from a project's home ("$ZN_ROOT/zn").
 ZN_ROOT="$(pwd -P)"
 export ZN_ROOT
@@ -68,6 +71,31 @@ if [[ -z $_ac_home ]]; then
 fi
 cd "$_ac_home" || exit 1
 export PATH="$HOME/.rokit/bin:$PATH"
+_ac_proof_key=
+_ac_proof_head=
+_ac_proof_blast=
+if [[ -z ${AC_LIST:-} && ${ZN_PROOF_CACHE:-} != off && -f "$ZN_ROOT/z-nile/proof-cache.luau" && $_ac_rel == */check.sh && ( -z ${PICKMAN_TEST_JAIL:-} || -n ${ZN_PROOF_CACHE_DIR:-} ) ]]; then
+  _ac_pc_rc=0
+  _ac_pc_out=$(cd "$ZN_ROOT" && lune run z-nile/proof-cache -- check-item --script "$_ac_rel") || _ac_pc_rc=$?
+  # exit 3 is the check.sh lint's refusal (fatal, as without a cache); any other failure of the cache is a miss: the
+  # criteria run and nothing is recorded (R0310 final-review-001 F9)
+  if [[ $_ac_pc_rc -eq 3 ]]; then
+    exit 1
+  elif [[ $_ac_pc_rc -ne 0 ]]; then
+    printf 'proof-cache: check-item failed (exit %s): running the criteria\n' "$_ac_pc_rc" >&2
+    _ac_pc_out=
+  fi
+  read -r _ac_pc_tag _ac_pc_key _ac_pc_head _ac_pc_blast < <(printf '%s\n' "$_ac_pc_out")
+  if [[ $_ac_pc_tag == HIT && -n $_ac_pc_key ]]; then
+    # a hit runs no criterion, so it prints no `---- n/n` line (zz-test, Proof receipts)
+    printf 'proof-cache: hit item-check (%s): every criterion passed at a commit with this key; none run\n' "${_ac_pc_key:0:12}"
+    exit 0
+  elif [[ $_ac_pc_tag == MISS && -n $_ac_pc_key && -n $_ac_pc_head && -n $_ac_pc_blast ]]; then
+    _ac_proof_key=$_ac_pc_key
+    _ac_proof_head=$_ac_pc_head
+    _ac_proof_blast=$_ac_pc_blast
+  fi
+fi
 _ac_failed=0
 _ac_total=0
 
@@ -99,6 +127,11 @@ finish() {
     return 0
   fi
   printf -- '---- %d/%d criteria passed\n' "$((_ac_total - _ac_failed))" "$_ac_total"
-  [[ $_ac_failed -eq 0 ]] && return 0
+  if [[ $_ac_failed -eq 0 ]]; then
+    if [[ -n ${_ac_proof_key:-} && -n ${_ac_proof_head:-} && -n ${_ac_proof_blast:-} ]]; then
+      (cd "$ZN_ROOT" && lune run z-nile/proof-cache -- record-item --key "$_ac_proof_key" --head "$_ac_proof_head" --blast-sha "$_ac_proof_blast") >/dev/null 2>&1 || true
+    fi
+    return 0
+  fi
   return 1
 }

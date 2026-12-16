@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"znile/internal/boundcmd"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
@@ -59,20 +60,6 @@ var (
 	overridesLineRe   = regexp.MustCompile(`^Overrides\s*:\s*(.*?)\s*$`)
 	listLineRe        = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.)])\s`)
 	trailingLineNumRe = regexp.MustCompile(`:\d+$`)
-	toolingTargets    = map[string]bool{
-		"tests/run":             true,
-		"z-nile/tests/run":      true,
-		"pickman/tests/run":     true,
-		"z-nile/affected":       true,
-		"z-nile/local-limit":    true,
-		"z-nile/watch-check":    true,
-		"z-nile/reach-check":    true,
-		"z-nile/go-parity":      true,
-		"z-nile/record":         true,
-		"z-nile/roots":          true,
-		"z-nile/vacuous-exempt": true,
-		"scripts/affected":      true,
-	}
 )
 
 func isFence(line string) bool {
@@ -609,28 +596,6 @@ func StatesOf(entry string) []string {
 	return out
 }
 
-func isToolingTarget(target string, homes []string) bool {
-	t := target
-	for {
-		before := t
-		t = strings.TrimPrefix(t, "./")
-		t = strings.TrimPrefix(t, "../")
-		t = strings.TrimSuffix(t, ".luau")
-		if t == before {
-			break
-		}
-	}
-	if toolingTargets[t] {
-		return true
-	}
-	for _, home := range homes {
-		if home != "" && home != "." && home != ".." && !strings.Contains(home, "/") && t == home+"/tests/run" {
-			return true
-		}
-	}
-	return false
-}
-
 // CommandPasses reports whether a backticked command span is bounded or exempt for check (d).
 func CommandPasses(span string, homes []string) bool {
 	s := strings.TrimSpace(span)
@@ -644,7 +609,7 @@ func CommandPasses(span string, homes []string) bool {
 		return true
 	}
 	if m := luneRunTargetRe.FindStringSubmatch(s); m != nil {
-		return isToolingTarget(m[1], homes)
+		return boundcmd.IsTooling(m[1], homes)
 	}
 	return false
 }

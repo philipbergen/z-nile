@@ -1,0 +1,136 @@
+package query
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// How the last row of an approval.md stands against an issue's contract now.
+const (
+	// ApprovalHolds is the whole contract as it was approved.
+	ApprovalHolds = "holds"
+	// ApprovalGuesses is a contract that differs only in its guesses: one was recorded since the approval.
+	ApprovalGuesses = "guesses"
+	// ApprovalStale is any other difference, or a text that does not parse.
+	ApprovalStale = "stale"
+)
+
+const specSuffix = ".spec.luau"
+
+// PartsOf builds an issue's contract from the files of its folder (path relative to it -> text). Its specs are the ones under
+// acceptance/, or, when it has none there, the promoted ones.
+func PartsOf(id string, files, promoted map[string]string) (map[string]string, error) {
+	specs := make(map[string]string)
+	for rel, text := range files {
+		if name, ok := strings.CutPrefix(rel, "acceptance/"); ok && strings.HasSuffix(name, specSuffix) && name != specSuffix {
+			specs[name] = text
+		}
+	}
+	if len(specs) == 0 {
+		for rel, text := range promoted {
+			if strings.HasSuffix(rel, specSuffix) {
+				specs[rel] = text
+			}
+		}
+	}
+	if text, ok := files[GuessesFile]; ok {
+		if _, err := ParseGuesses(text); err != nil {
+			return nil, fmt.Errorf("%s: %w", GuessesFile, err)
+		}
+	}
+	return BuildContract(files[id+".md"], files["check.sh"], specs, files[GuessesFile])
+}
+
+// ApprovalStanding is how the last row of an approval.md stands against parts.
+func ApprovalStanding(text string, parts map[string]string) string {
+	rows, err := ParseApproval(text)
+	if err != nil {
+		return ApprovalStale
+	}
+	diff := ChangedParts(rows[len(rows)-1], parts)
+	switch {
+	case len(diff) == 0:
+		return ApprovalHolds
+	case len(diff) == 1 && diff[0] == "guesses":
+		return ApprovalGuesses
+	}
+	return ApprovalStale
+}
+
+// EncodePartHashes writes the hashes of a contract's parts as one cell, in contract order.
+func EncodePartHashes(hashes map[string]string) (string, error) {
+	if len(hashes) == 0 {
+		return "", errors.New("parts is empty")
+	}
+	names := sortedMapKeys(hashes)
+	sortContractNames(names)
+	cells := make([]string, 0, len(names))
+	for _, name := range names {
+		if name == "" || strings.ContainsAny(name, "=;\r\n") {
+			return "", fmt.Errorf("part name cannot be written: %q", name)
+		}
+		if !approvalHexRe.MatchString(hashes[name]) {
+			return "", fmt.Errorf("part %s has no sha256", name)
+		}
+		cells = append(cells, name+"="+hashes[name])
+	}
+	return strings.Join(cells, ";"), nil
+}
+
+// DecodePartHashes reads what EncodePartHashes wrote.
+func DecodePartHashes(cell string) (map[string]string, error) { return decodeApprovalParts(cell) }
+
+// DifferentParts names the parts whose hashes differ between was and now, in contract order.
+func DifferentParts(was, now map[string]string) []string {
+	diff := make([]string, 0)
+	for name, hash := range now {
+		if was[name] != hash {
+			diff = append(diff, name)
+		}
+	}
+	for name := range was {
+		if _, ok := now[name]; !ok {
+			diff = append(diff, name)
+		}
+	}
+	sortContractNames(diff)
+	return diff
+}
+
+// RenderApproval writes approval rows as an approval.md.
+func RenderApproval(rows []ApprovalRow) (string, error) {
+	var b strings.Builder
+	b.WriteString(approvalHeader)
+	for _, row := range rows {
+		cell, err := EncodePartHashes(row.Parts)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(&b, "%s\t%s\t%s\t%s\n", row.When, row.Who, row.Hash, cell)
+	}
+	return b.String(), nil
+}
+
+// ResealApproval records the last row of an approval.md again for parts, after a rewrite that changed only ids: when and who stay.
+// standing is how the row stood before it. A row that held gets every new hash. One that differed in its guesses keeps the hash it
+// has for them and for the whole, so the guess that was never approved still reads as a difference.
+func ResealApproval(text string, parts map[string]string, standing string) (string, error) {
+	rows, err := ParseApproval(text)
+	if err != nil {
+		return "", err
+	}
+	last := &rows[len(rows)-1]
+	hashes := PartHashes(parts)
+	if standing == ApprovalGuesses {
+		if was, ok := last.Parts["guesses"]; ok {
+			hashes["guesses"] = was
+		} else {
+			delete(hashes, "guesses")
+		}
+	} else {
+		last.Hash = HashContract(parts)
+	}
+	last.Parts = hashes
+	return RenderApproval(rows)
+}

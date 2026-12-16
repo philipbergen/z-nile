@@ -9,7 +9,7 @@
 -- scanners case that sweeps it). Indentation is tabs (stylua, the gate), so a loop ends at the first line at or
 -- above its own indent, which must be `end` (`until …` for a `repeat`); anything else is a loop whose end was not found.
 local fs = require("@lune/fs")
-local projects = require("@znile/engine/projects")
+local projects = require("./testprojects")
 
 local loops = {}
 
@@ -903,6 +903,33 @@ loops.ALLOWED = {
 			why = "the last statement steps i by 1 or 2",
 			sweep = false,
 		},
+	},
+	["z-nile/tests/lib/graph.luau"] = {
+		{
+			loop = "while i <= #a and i <= #b and a[i] == b[i] do",
+			why = "the common-prefix walk: i grows by 1 every pass and the lists are finite",
+		},
+		{
+			loop = "while true do",
+			why = "at loses its last folder each pass and the loop breaks at /",
+			sweep = false,
+		},
+		{
+			loop = 'while d ~= "." and d ~= "" and string.sub(d, 1, 2) ~= ".." do',
+			why = "dirname shortens d each pass",
+			sweep = false,
+		},
+		{
+			loop = "while i <= n do",
+			why = "every branch moves i past the token it took",
+			sweep = "testgraph.stripComments",
+		},
+		{
+			loop = "while j <= n do",
+			why = "every branch moves j by 1 or 2 or breaks",
+			sweep = "testgraph.stripComments",
+		},
+		{ loop = "while #stack > 0 do", why = "pops one file per pass and pushes only files not seen yet" },
 	},
 	["z-nile/tests/lib/hostile.luau"] = {
 		{ loop = 'while #lines > 0 and lines[#lines] == "" do', why = "pops the last line on every pass" },

@@ -1,0 +1,30 @@
+# Harvest
+
+- design-review-001 F1 (erred z-design): z-design/accepted-risks-checked-and-decided
+- design-review-001 F2 (erred z-design): z-design/accepted-risks-checked-and-decided
+- design-review-001 F3 (erred z-design): zz-arch/guards-decide-from-the-tools-resolution
+- design-review-001 F4 (erred zz-test, upstream z-design): zz-test/measure-hand-written-readers-on-the-corpus
+- design-review-001 F5 (erred z-design): z-design/accepted-risks-checked-and-decided
+- design-review-001 F6 (erred zz-test, upstream z-design): zz-test/pin-fail-safes-where-they-act
+- design-review-001 F7 (erred zz-test, upstream z-design): zz-test/guard-needs-its-own-case
+- design-review-001 F8 (erred z-design): zz-execute/a-git-confinement-checks-the-repository-git-resolves
+- design-review-001 F9 (erred z-design): one-off: the clean check and the skill folder were written for the seed suite's one-folder instructions list
+- design-review-001 F10 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-001 F11 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-001 F12 (erred z-design): zz-test/pin-fail-safes-where-they-act
+- design-review-001 F13 (erred z-design): one-off: behaviour stated in the sections was not mirrored into the rules list before the rule count was pinned
+- design-review-001 F14 (erred zz-test, upstream z-design): zz-test/dry-run-promoted-specs-under-the-guard-scan
+- design-review-001 F15 (erred z-design): z-design/skill-edits-meet-the-docs-pins
+- design-review-001 F16 (erred none): one-off: loose ends of wording, reasons and dates
+- design-review-002 F1 (erred z-design): z-design/rerun-the-sweep-after-each-round
+- design-review-002 F2 (erred z-design): zz-test/hold-on-markers-not-sleeps
+- design-review-002 F3 (erred z-design, upstream zz-review): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-002 F4 (erred z-design): z-design/experiments-assert-on-the-assertions-subject
+- design-review-002 F5 (erred z-design, upstream zz-review): zz-arch/verify-the-value-you-use
+- design-review-002 F6 (erred z-design, upstream zz-review): one-off: the safety argument listed only the barriers around the proposer's own process and not the channel it writes through the subjects
+- design-review-002 F7 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-002 F8 (erred none): one-off: loose ends of pinning, lists and names
+- design-review-003 F1 (erred z-design): z-design/run-examples-through-the-reader
+- design-review-003 F2 (erred z-design, upstream zz-review): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-003 F3 (erred z-design, upstream zz-review): zz-arch/verify-the-value-you-use
+- design-review-003 F4 (erred none): one-off: loose ends of wording, matching and order

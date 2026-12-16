@@ -415,6 +415,7 @@ z-nile/tests/acceptance/f0579/views.test.mjs
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/suspend.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/run.luau
 z-nile/tests/tooling/app-live.node.js
 z-nile/tests/tooling/app-page-harness.js

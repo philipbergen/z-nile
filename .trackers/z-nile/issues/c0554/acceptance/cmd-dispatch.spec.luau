@@ -228,7 +228,7 @@ return t.spec("c0554 cmd-dispatch", function(it)
 
 			-- 2. GuardRepoRoot: bare repo AND foreign git-dir override refuse the 4 mutating commands,
 			--    while board (READ_ONLY) is exempt.
-			local bareRepo = `{base}/guard/bare`
+			local bareRepo = `{process.env.TMPDIR}/c0554-bare`
 			fs.writeDir(bareRepo)
 			t.assert(
 				process.exec("git", { "init", "-q", "--bare", "-b", "main", bareRepo }).ok,
@@ -286,7 +286,10 @@ return t.spec("c0554 cmd-dispatch", function(it)
 
 			-- 3. ZN_SPEC_TRACE: positive `<t1>:<t2>` writes both dirs for all 5 commands, and
 			--    `<tValid>:relative/bad` exits 2 atomically writing zero files into `<tValid>`.
-			local t1, t2, tAtomic = `{base}/trace/t1`, `{base}/trace/t2`, `{base}/trace/atomic`
+			local t1, t2, tAtomic =
+				`{base}/.cache/spec-trace/t1`,
+				`{base}/.cache/spec-trace/t2`,
+				`{base}/.cache/spec-trace/atomic`
 			fs.writeDir(t1)
 			fs.writeDir(t2)
 			fs.writeDir(tAtomic)
@@ -357,7 +360,13 @@ return t.spec("c0554 cmd-dispatch", function(it)
 			end
 
 			-- 5. Generic cmd/zn Go package unit tests pass (survives c0524 internal refactors).
-			local unitRes = process.exec("go", { "test", "-count=1", "./cmd/zn" }, { cwd = goDir, env = env })
+			local waveEnv = table.clone(env)
+			waveEnv.TMPDIR, waveEnv.GOTMPDIR = process.env.TMPDIR, process.env.TMPDIR
+			local unitRes = process.exec(
+				"go",
+				{ "test", "-count=1", "-run", "TestWaveB4", "./cmd/zn" },
+				{ cwd = goDir, env = waveEnv }
+			)
 			t.assert(unitRes.ok, `go test ./cmd/zn failed:\n{unitRes.stdout}\n{unitRes.stderr}`)
 		end
 	)

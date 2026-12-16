@@ -1,0 +1,45 @@
+$ zn compact --force  (in .worktree/second)
+exit 0
+--- stdout
+compacted 4 issues and 0 rafts; the map is in .trackers/compaction.txt
+in flight: job: on each, run ./zn remap before merging origin/main
+--- stderr
+$ zn remap  (in .worktree/job)
+exit 0
+--- stdout
+c0010 -> c0002
+c0011 -> c0003
+c0017 -> c0005
+d0012 -> d0004
+f0005 -> f0001
+--- stderr
+--- git log --first-parent --format=%s
+Merge origin/main after remap
+tracker: remap ids
+own item, about c0011
+seed
+--- git log --format=%s HEAD^2
+tracker: reserve numbers for a remap
+tracker: compact ids
+seed
+--- git ls-files .trackers
+.trackers/compaction.txt
+.trackers/demo/issues/.gitkeep
+.trackers/demo/rafts/.gitkeep
+.trackers/next
+.trackers/z-nile/issues/c0002/c0002.md
+.trackers/z-nile/issues/c0002/check.sh
+.trackers/z-nile/issues/c0003/acceptance/ok.spec.luau
+.trackers/z-nile/issues/c0003/c0003.md
+.trackers/z-nile/issues/c0003/check.sh
+.trackers/z-nile/issues/c0005/c0005.md
+.trackers/z-nile/issues/c0005/check.sh
+.trackers/z-nile/issues/d0004/check.sh
+.trackers/z-nile/issues/d0004/d0004.md
+.trackers/z-nile/issues/done/f0001/check.sh
+.trackers/z-nile/issues/done/f0001/f0001.md
+.trackers/z-nile/issues/done/f0001/spend.md
+.trackers/z-nile/tributaries.toml
+--- file .worktree/job/.trackers/next
+issue 6 <WORDS>
+raft 1 <WORDS>

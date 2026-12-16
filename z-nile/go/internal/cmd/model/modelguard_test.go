@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"znile/internal/cmd/guardutil"
+	"znile/internal/gitx"
 )
 
 func testCleanPathForModel() string {
@@ -22,20 +23,20 @@ func testCleanPathForModel() string {
 		kept = append(kept, p)
 	}
 	if len(kept) == 0 {
-		return "/usr/bin:/bin"
+		return gitx.PreferRealGitPath("/usr/bin:/bin")
 	}
-	return strings.Join(kept, string(os.PathListSeparator))
+	return gitx.PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator)))
 }
 
 func testRealGitForModel(t *testing.T) string {
 	t.Helper()
 	if rg := os.Getenv("ZN_REAL_GIT"); rg != "" {
-		return rg
+		return gitx.PreferRealGit(rg)
 	}
 	for _, seg := range filepath.SplitList(testCleanPathForModel()) {
 		cand := filepath.Join(seg, "git")
 		if st, err := os.Stat(cand); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
-			return cand
+			return gitx.PreferRealGit(cand)
 		}
 	}
 	t.Fatal("git not found")
@@ -83,6 +84,10 @@ func TestCheckGuardRules(t *testing.T) {
 	msg2 := CheckGuard(GuardFacts{Command: "status-prepared", ID: "c0010", CLI: "agy", Expected: "gemini-4-pro", Session: "gemini-4-flash", Worktree: "prep-foo"})
 	if !strings.Contains(msg2, "prep-foo") || !strings.Contains(msg2, "./zn dispatch z-design c0010 --cli agy") {
 		t.Fatalf("unexpected status-prepared refusal: %q", msg2)
+	}
+	agentMsg := CheckGuard(GuardFacts{Command: "finish", ID: "c0010", Raft: "R0001", CLI: "agent", Expected: "gemini-4-neon", Session: "grok-4.7"})
+	if !strings.Contains(agentMsg, "this agent session runs grok-4.7") || !strings.Contains(agentMsg, "./zn dispatch z-code R0001 --cli agent") {
+		t.Fatalf("unexpected agent finish refusal: %q", agentMsg)
 	}
 }
 

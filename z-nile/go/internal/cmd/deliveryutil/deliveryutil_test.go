@@ -141,3 +141,15 @@ func TestMutantsOwedAndCarries(t *testing.T) {
 		t.Fatalf("expected near-miss hint, got ok=%v hint=%q", ok2, hint2)
 	}
 }
+
+func TestPreflightStepsOmitsGatequeue(t *testing.T) {
+	steps := PreflightSteps()
+	if len(steps) != 7 {
+		t.Fatalf("PreflightSteps len = %d, want 7 (c0545 deleted gatequeue.spec.luau): %v", len(steps), steps)
+	}
+	for _, s := range steps {
+		if s.Name == "gatequeue" || strings.Contains(s.Path, "gatequeue") {
+			t.Fatalf("PreflightSteps must omit deleted gatequeue step, got %+v", s)
+		}
+	}
+}

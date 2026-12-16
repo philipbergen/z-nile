@@ -9,6 +9,8 @@ var defaultBoolFlags = map[string]bool{
 	"--include-active": true,
 	"--open":           true,
 	"--fetch":          true,
+	"--sync-board":     true,
+	"--board-only":     true,
 	"--force":          true,
 	"-O":               true,
 	"--full":           true,
@@ -33,6 +35,7 @@ var defaultBoolFlags = map[string]bool{
 	"--models":         true,
 	"--ui":             true,
 	"--lessons":        true,
+	"--all-merged":     true,
 	"--help":           true,
 }
 

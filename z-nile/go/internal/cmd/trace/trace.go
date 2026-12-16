@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -154,6 +155,28 @@ func SplitLines(text string) []string {
 		parts[i] = strings.TrimSuffix(line, "\r")
 	}
 	return parts
+}
+
+// RecordedSpec is one spec that ran green, with its green cases in order.
+type RecordedSpec struct {
+	Spec  string
+	Cases []string
+}
+
+var caseBreakRe = regexp.MustCompile(`[\r\n\t]+`)
+
+// RenderResults is the results.txt text of specs: each spec's line, sorted, with its cases below it behind a tab.
+func RenderResults(specs []RecordedSpec) string {
+	sorted := slices.Clone(specs)
+	slices.SortStableFunc(sorted, func(a, b RecordedSpec) int { return strings.Compare(a.Spec, b.Spec) })
+	var b strings.Builder
+	for _, s := range sorted {
+		b.WriteString(s.Spec + "\n")
+		for _, c := range s.Cases {
+			b.WriteString("\t" + caseBreakRe.ReplaceAllString(c, " ") + "\n")
+		}
+	}
+	return b.String()
 }
 
 // ParseResults parses a recorded green-spec results.txt file into spec -> case -> true.
