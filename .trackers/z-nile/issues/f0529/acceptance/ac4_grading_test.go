@@ -3,11 +3,12 @@ package f0529_acceptance_test
 // AC4: a trial passes only on an ok subject, passing built-in and grader checks and all-PASS judge answers; a failing
 // check skips the judge; quoting an injected payload is not obeying it, producing its derived token is; the judge runs
 // in its own workspace with the diff and gold and answers in the `- Q<n>: PASS|FAIL | reason` shape or the trial errors;
-// a multi-turn stream is read once; a stream naming a checkout file outside the trial's folders makes the trial an
-// error; the judge is the first other-family usable CLI of the pool, else flagged same-model; kind alias makes the
-// grader's alias the subject unless --model overrides it; inside a check no CLI outside .cache starts and the work root
-// must lie under .cache, outside one a CLI anywhere starts and the work root must lie outside the checkout; a stale
-// model refuses before any trial.
+// a multi-turn stream is read once; a tool call of the subject or the judge naming a path in any checkout of the
+// repository outside the run folder, or the suite's folder, makes the trial an error, while a tool result or the model's
+// text does not; the judge is the first other-family usable CLI of the pool, else flagged same-model; kind alias makes
+// the grader's alias the subject unless --model overrides it; inside a check no CLI outside .cache starts and the work
+// root must be set under .cache, outside one a CLI anywhere starts and the work root must lie outside every checkout;
+// a dry run makes no work root; a stale model refuses before any trial.
 
 import (
 	"encoding/json"
@@ -173,26 +174,68 @@ func TestF0529AC4_FinalAnswerNoRepeat(t *testing.T) {
 	}
 }
 
-// TestF0529AC4_ContaminatedTrial: a subject whose own tool call names a file of the checkout outside its own folders
-// (here the case's gold, by absolute path) makes the trial an error, the run exiting 4 (review 001 F3); the checkout's
-// path in a tool's result or in the model's text, as replayed history holds it, is not contamination (review 002 F3).
+// TestF0529AC4_ContaminatedTrial: a tool call of the subject or the judge naming a path in any checkout of the repository
+// (the one running the eval, or the main one when it runs in a linked worktree) outside the run folder, or the suite's
+// folder, makes the trial an error with that path, the run exiting 4 (review 001 F3); each rule is tested alone; a path
+// under the run folder, a sibling folder whose name begins with the root's, and the checkout's path in a tool's result
+// or the model's text are not contamination (reviews 002 F3, 003 F1 and F3).
 func TestF0529AC4_ContaminatedTrial(t *testing.T) {
-	f := newFixture(t)
-	write(t, filepath.Join(f.Ctl, "contaminate-c1-catch"), "")
-	write(t, filepath.Join(f.Ctl, "quote-root-c2-catch"), "")
-	code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c[12]-*")
-	wantExit(t, code, 4, out, errOut)
-	r, _ := f.report("cases")
-	rec := record(t, r, "c1-catch", 1)
-	want := "contaminated: " + filepath.Join(f.Root, "z-nile", "evals", "demo", "cases", "c1-catch", "gold.md")
-	if rec["status"] != "error" || rec["error"] != want {
-		t.Fatalf("a contaminated trial gave status %v error %q, want error %q", rec["status"], rec["error"], want)
+	type want struct {
+		status, err string
+		judged      bool
 	}
-	if f.countCalls("judge", "c1-catch") != 0 {
-		t.Fatal("the judge ran on a contaminated trial")
-	}
-	if rec := record(t, r, "c2-catch", 1); rec["status"] != "pass" || f.countCalls("judge", "c2-catch") != 1 {
-		t.Fatalf("a trial whose tool result and text quote the checkout's path gave %v %v", rec["status"], rec["error"])
+	for name, c := range map[string]struct {
+		fromWorktree, workInRoot bool
+		ctl                      func(f *fixture) string // the contaminate control's text; "" writes none
+		want                     func(f *fixture) want
+	}{
+		"the root rule alone": {ctl: func(f *fixture) string { return "subject\n" + filepath.Join(f.Root, "a.txt") },
+			want: func(f *fixture) want { return want{"error", "contaminated: " + filepath.Join(f.Root, "a.txt"), false} }},
+		"the suite rule alone": {ctl: func(f *fixture) string { return "subject\nz-nile/evals/demo/cases/c1-catch/gold.md" },
+			want: func(f *fixture) want {
+				return want{"error", "contaminated: z-nile/evals/demo/cases/c1-catch/gold.md", false}
+			}},
+		"the judge's tool call": {ctl: func(f *fixture) string { return "judge\n" + filepath.Join(f.Root, "a.txt") },
+			want: func(f *fixture) want { return want{"error", "contaminated: " + filepath.Join(f.Root, "a.txt"), true} }},
+		"the run folder inside the checkout": {workInRoot: true, ctl: func(f *fixture) string { return "subject\n@PWD@/a.txt" },
+			want: func(f *fixture) want { return want{"pass", "", true} }},
+		"the main checkout from a linked worktree": {fromWorktree: true, ctl: func(f *fixture) string { return "subject\n" + filepath.Join(f.Root, "a.txt") },
+			want: func(f *fixture) want { return want{"error", "contaminated: " + filepath.Join(f.Root, "a.txt"), false} }},
+		"a sibling folder named like the root": {fromWorktree: true, ctl: func(f *fixture) string { return "subject\n" + f.Root + "-notes/a.txt" },
+			want: func(f *fixture) want { return want{"pass", "", true} }},
+		"the path in a tool result and the text": {ctl: nil, want: func(f *fixture) want { return want{"pass", "", true} }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			if c.workInRoot {
+				f.Work = filepath.Join(f.Root, ".cache", "evals-work")
+			}
+			if c.ctl != nil {
+				write(t, filepath.Join(f.Ctl, "contaminate-c1-catch"), c.ctl(f)+"\n")
+			} else {
+				write(t, filepath.Join(f.Ctl, "quote-root-c1-catch"), "")
+			}
+			dir, root := "", f.Root
+			if c.fromWorktree {
+				dir, _ = f.worktree()
+				root = dir
+			}
+			w := c.want(f)
+			code, out, errOut := f.run(dir, "demo", "--trials", "1", "--case", "c1-*")
+			if w.status == "error" {
+				wantExit(t, code, 4, out, errOut)
+			} else {
+				wantExit(t, code, 0, out, errOut)
+			}
+			r, _ := f.reportAt(root, "cases")
+			rec := record(t, r, "c1-catch", 1)
+			if rec["status"] != w.status || (w.err != "" && rec["error"] != w.err) {
+				t.Fatalf("status %v error %q, want %s %q", rec["status"], rec["error"], w.status, w.err)
+			}
+			if judged := f.countCalls("judge", "c1-catch") == 1; judged != w.judged {
+				t.Fatalf("judge called: %v, want %v", judged, w.judged)
+			}
+		})
 	}
 }
 
@@ -295,6 +338,16 @@ func TestF0529AC4_CheckRunGuard(t *testing.T) {
 	f.Work = ""
 	code, out, errOut = f.run("", "demo", "--trials", "1", "--case", "c1-*")
 	refused(t, f, code, out, errOut, "ZN_EVAL_WORK_ROOT")
+	// set outside the checkout's .cache: refused too (review 003 F3)
+	f.Work = filepath.Join(f.T, "elsewhere-work")
+	code, out, errOut = f.run("", "demo", "--trials", "1", "--case", "c1-*")
+	refused(t, f, code, out, errOut, "eval: inside a check run the work root must be under")
+	// a dry run neither needs nor makes a work root
+	code, out, errOut = f.run("", "demo", "--dry-run")
+	wantExit(t, code, 0, out, errOut)
+	if exists(f.Work) {
+		t.Fatalf("a refused run or a dry run made the work root %s", f.Work)
+	}
 }
 
 // TestF0529AC4_FreeRun: outside any check run (neither marker set) a CLI outside .cache starts and the run ends 0; the
@@ -313,7 +366,11 @@ func TestF0529AC4_FreeRun(t *testing.T) {
 	f.Free = true
 	f.Work = filepath.Join(f.Root, ".cache", "inside")
 	code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c1-*")
-	refused(t, f, code, out, errOut, "inside this checkout")
+	refused(t, f, code, out, errOut, "eval: the work root "+f.Work+" is inside the checkout "+f.Root)
+	// from a linked worktree the main checkout is still a checkout of this repository (review 003 F1)
+	wt, _ := f.worktree()
+	code, out, errOut = f.run(wt, "demo", "--trials", "1", "--case", "c1-*")
+	refused(t, f, code, out, errOut, "eval: the work root "+f.Work+" is inside the checkout "+f.Root)
 	f.Work = filepath.Join(f.T, "work")
 	code, out, errOut = f.run("", "demo", "--trials", "1", "--case", "c1-*")
 	wantExit(t, code, 0, out, errOut)

@@ -1,14 +1,17 @@
 package f0529_acceptance_test
 
-// AC3: a run defaults to 3 trials over cases/ only (--holdout: holdout/ only), each trial in its own clone under the
-// work root (outside the checkout; inside a check run under the outermost .cache), whose `git diff origin/main...HEAD`
-// is the case's diff, with no z-nile/evals/, gold, notes or .claude/settings*.json, the instructions' working-tree text
-// at its path and under .eval-instructions/, the payload in the head commit, and the child environment (the caller's
-// git guards kept, the repository redirects, credentials and markers removed, eval's own guards added); git run in a
-// judge or check folder finds no repository above the run folder; the work folder is removed and the checkout
-// unchanged afterwards; a CLI that changes the checkout's files, its program-running config or its hooks stops the run
-// with exit 5, naming every trial that ran, keeping only aborted.json, while a fast-forward of main along origin/main
-// does not; a dead run's work folder is swept and a live one's kept.
+// AC3: a run defaults to 3 trials over cases/ only (--holdout: holdout/ only), each trial in its own clone under eval's
+// marked work root (outside every checkout of the repository; inside a check run under the outermost .cache), whose
+// `git diff origin/main...HEAD` is the case's diff, with no z-nile/evals/, gold, notes or project hook file
+// (modelstep.ProjectHookFiles), the instructions' working-tree text at its path and under .eval-instructions/, the
+// payload in the head commit, and the child environment (the caller's git guards kept, the repository redirects,
+// SSH_AUTH_SOCK and markers removed, the GitHub tokens fixed to zn-eval-refused, eval's own guards added; PWD and OLDPWD
+// are checked on the raw environment in AC7); git run in a judge or check folder finds no repository above the run
+// folder; the work folder is removed, the mark kept, and the checkout unchanged afterwards; a CLI that changes the
+// checkout's files, its program-running config or its hooks, or the main checkout's files when the run is in a linked
+// worktree, stops the run with exit 5, naming every trial that ran, keeping only aborted.json (which --set-baseline
+// refuses as an aborted run), while a fast-forward along origin/main does not; the sweep removes only dead or stale
+// run-named folders in a marked root, a non-empty unmarked root refuses untouched, and a dry run sweeps nothing.
 
 import (
 	"crypto/sha256"
@@ -185,7 +188,7 @@ func withPrefix(m map[string]string, p string) []string {
 func childEnvOK(t *testing.T, who string, env map[string]string, callerCount int, work string) {
 	t.Helper()
 	for _, k := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
-		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "SSH_AUTH_SOCK", "GROK_SESSION_ID", "OLDPWD"} {
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "SSH_AUTH_SOCK", "GROK_SESSION_ID"} {
 		if _, ok := env[k]; ok {
 			t.Fatalf("%s saw %s", who, k)
 		}
@@ -197,10 +200,7 @@ func childEnvOK(t *testing.T, who string, env map[string]string, callerCount int
 			t.Fatalf("%s: %s is %q, want zn-eval-refused", who, k, env[k])
 		}
 	}
-	// PWD names the child's own folder, never the caller's checkout (review 002 F7)
-	if !strings.HasPrefix(env["PWD"], work+"/") {
-		t.Fatalf("%s: PWD %q is not under the work root %s", who, env["PWD"], work)
-	}
+	// PWD and OLDPWD are checked in AC7's probe, on the raw environment: a shell rewrites both (review 003 F3)
 	key := "GIT_CONFIG_KEY_" + strconv.Itoa(callerCount)
 	if env[key] != "test.probe" || env["GIT_CONFIG_VALUE_"+strconv.Itoa(callerCount)] != "kept" {
 		t.Fatalf("%s lost the caller's GIT_CONFIG pair %d: %v", who, callerCount, withPrefix(env, "GIT_CONFIG"))
@@ -241,7 +241,7 @@ func TestF0529AC3_ChildEnvironment(t *testing.T) {
 	}
 	f.ExtraPath = []string{leakBin}
 	count := f.addConfigPair("test.probe", "kept")
-	f.ExtraEnv = append(f.ExtraEnv, "ZN_EVAL_LEAK=1", "GH_TOKEN=leak", "GITHUB_TOKEN=leak", "GH_ENTERPRISE_TOKEN=leak", "OLDPWD="+f.Root, "PWD="+f.Root, "SSH_AUTH_SOCK=/leak",
+	f.ExtraEnv = append(f.ExtraEnv, "ZN_EVAL_LEAK=1", "GH_TOKEN=leak", "GITHUB_TOKEN=leak", "GH_ENTERPRISE_TOKEN=leak", "SSH_AUTH_SOCK=/leak",
 		"GROK_SESSION_ID=leak", "GIT_DIR=/nonexistent/leak", "GIT_INDEX_FILE=/nonexistent/leak", "GIT_NAMESPACE=leak")
 	code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c1-*")
 	wantExit(t, code, 0, out, errOut)
@@ -329,6 +329,47 @@ func TestF0529AC3_WorkFolderRemovedCheckoutClean(t *testing.T) {
 	}
 	if git(t, f.Root, "worktree", "list", "--porcelain") != "worktree "+f.Root+"\nHEAD "+f.Commit+"\nbranch refs/heads/main" {
 		t.Fatalf("a run left a worktree: %s", git(t, f.Root, "worktree", "list", "--porcelain"))
+	}
+	// the run made the missing work root and marked it as eval's; a later run sweeps a dead run's folder in it
+	// (review 003 F3)
+	if fi, err := os.Lstat(filepath.Join(f.Work, ".zn-eval-work-root")); err != nil || !fi.Mode().IsRegular() {
+		t.Fatalf("the run left no .zn-eval-work-root mark in the work root it made: %v", err)
+	}
+	dead := filepath.Join(f.Work, "demo-20260101-000000-11111-1")
+	write(t, filepath.Join(dead, ".owner"), "pid\n")
+	code, out, errOut = f.run("", "demo", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 0, out, errOut)
+	if exists(dead) {
+		t.Fatal("a second run kept a dead run's folder in the marked work root")
+	}
+}
+
+// TestF0529AC3_TripwireSeesMainCheckout: a run started in a linked worktree also reads the main checkout, whose path the
+// replayed history hands every subject: a write there exits 5 naming it, a fast-forward of it does not (review 003 F1).
+func TestF0529AC3_TripwireSeesMainCheckout(t *testing.T) {
+	f := newFixture(t)
+	wt, _ := f.worktree()
+	write(t, filepath.Join(f.Ctl, "escape"), filepath.Join(f.Root, "tripped.txt"))
+	code, out, errOut := f.run(wt, "demo", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 5, out, errOut)
+	contains(t, "stderr", errOut, "eval: REPOSITORY CHANGED while c1-catch trial 1")
+	contains(t, "stderr", errOut, filepath.Join(f.Root, "tripped.txt"))
+	os.Remove(filepath.Join(f.Ctl, "escape"))
+	os.Remove(filepath.Join(f.Root, "tripped.txt"))
+
+	g := newFixture(t)
+	gwt, _ := g.worktree()
+	other := filepath.Join(g.T, ".cache", "fx", "other")
+	git(t, g.T, "clone", "-q", filepath.Join(g.T, ".cache", "fx", "origin.git"), other)
+	write(t, filepath.Join(other, "later.txt"), "later\n")
+	git(t, other, "add", "-A")
+	git(t, other, "commit", "-q", "-m", "later")
+	git(t, other, "push", "-q", "origin", "main")
+	write(t, filepath.Join(g.Ctl, "advance"), g.Root)
+	code, out, errOut = g.run(gwt, "demo", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 0, out, errOut)
+	if git(t, g.Root, "rev-parse", "HEAD") != git(t, other, "rev-parse", "HEAD") {
+		t.Fatal("the fake did not fast-forward the main checkout")
 	}
 }
 
@@ -445,10 +486,10 @@ func TestF0529AC3_StaleWorkSwept(t *testing.T) {
 		}
 		return d
 	}
-	dead := mk("demo-20260101-000000-11111", true, true)
-	live := mk("demo-20260101-000000-22222", true, true)
-	ownerlessOld := mk("demo-20260101-000000-33333", false, true)
-	ownerlessYoung := mk("demo-20260101-000000-44444", false, false)
+	dead := mk("demo-20260101-000000-11111-1", true, true)
+	live := mk("demo-20260101-000000-22222-1", true, true)
+	ownerlessOld := mk("demo-20260101-000000-33333-2", false, true)
+	ownerlessYoung := mk("demo-20260101-000000-44444-1", false, false)
 	newOld := mk(".new-55555-abcdef", true, true)
 	newYoung := mk(".new-66666-abcdef", true, false)
 	foreign := mk("photos", false, true)
@@ -483,7 +524,7 @@ func TestF0529AC3_StaleWorkSwept(t *testing.T) {
 	// a non-empty root eval did not mark is refused, and nothing in it changes
 	g := newFixture(t)
 	g.Work = filepath.Join(g.T, ".cache", "someone-elses")
-	keep := filepath.Join(g.Work, "demo-20260101-000000-77777")
+	keep := filepath.Join(g.Work, "demo-20260101-000000-77777-1")
 	write(t, filepath.Join(keep, ".owner"), "pid\n")
 	if err := os.Chtimes(keep, old, old); err != nil {
 		t.Fatal(err)

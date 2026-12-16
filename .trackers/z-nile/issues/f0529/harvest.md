@@ -24,3 +24,8 @@
 - design-review-002 F5 (erred zz-review): one-off: round 1 recommended an empty GH_CONFIG_DIR without checking where gh keeps a login
 - design-review-002 F6 (erred z-design): z-design/limited-view-reviewers-start-outside-instruction-files
 - design-review-002 F7 (erred none): one-off: small loose ends (dry run and the work root, the first commit's title, PWD and OLDPWD, the aborted.json refusal's words)
+- design-review-003 F1 (erred z-design, upstream zz-review): one-off: the scan, the tripwire and the work-root rule each meant only the checkout running the eval, though the design sends runs to a linked worktree and the history names the main checkout
+- design-review-003 F2 (erred zz-test, upstream z-design): zz-test/measure-hand-written-readers-on-the-corpus
+- design-review-003 F3 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-003 F4 (erred z-design, upstream zz-review): one-off: the work root's mark, lock and sweep were given to "a run" with no owner between the command and RunCases, and the folder name was not unique per call
+- design-review-003 F5 (erred z-design): one-off: loose ends in the lines round 2's answers touched (the from pattern, E8's drift check, stale steps and comments, the path end rule, the payload's into)

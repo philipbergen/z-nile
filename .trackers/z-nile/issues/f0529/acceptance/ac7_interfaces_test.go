@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	evalcmd "znile/internal/cmd/eval"
@@ -64,6 +65,7 @@ var (
 	_ func(string) string                                                                                 = modelstep.FinalAnswer
 	_ func(string) []string                                                                               = modelstep.ToolInputs
 	_ []string                                                                                            = modelstep.ProjectHookFiles
+	_ []string                                                                                            = modelstep.ToolInputRuntimes
 	_ func([]guardutil.ModelsLayer, []string, string, string, []string, func(string) bool) (*guardutil.Spec, []string, error) = guardutil.PickReviewer
 	_ func([]guardutil.ModelsLayer, string, string, string) (*guardutil.Spec, string, error)              = guardutil.ResolveActivityAlias
 	_ func(context.Context, guardutil.Env, []string) int                                                  = evalcmd.Run
@@ -83,7 +85,7 @@ var (
 	_ = eval.Revision{"a": []byte("b")}
 	_ = eval.TrialRecord{Case: "", Kind: eval.KindClean, Model: "", Trial: 1, Status: "", Verdict: "", Checks: []eval.CheckResult{{ID: "", OK: true, Detail: ""}},
 		Judge: []eval.JudgeAnswer{{ID: "", Pass: true, Reason: ""}}, SubjectTokens: 0, JudgeTokens: 0, SubjectWall: 0, JudgeWall: 0, CheckWall: 0, Error: ""}
-	_ = eval.ModelResult{Role: "", CLI: "", Model: "", Alias: "", Judge: eval.JudgeChoice{Spec: guardutil.Spec{}, Activity: "", Level: "", SameModel: false}, Rates: map[string]eval.Rate{"x": {Value: f64(0), PerTrial: []float64{}, Spread: f64(0)}},
+	_ = eval.ModelResult{Role: "", CLI: "", Model: "", Alias: "", Judge: eval.JudgeChoice{Spec: guardutil.Spec{}, Activity: "", Level: "", SameModel: false}, Scanned: eval.Scanned{Subject: false, Judge: false}, Rates: map[string]eval.Rate{"x": {Value: f64(0), PerTrial: []float64{}, Spread: f64(0)}},
 		CasesPassed: 0, CasesTotal: 0, Tokens: map[string]int{}, Wall: map[string]float64{}, Regressions: []eval.Regression{{Rate: "", Value: 0, Baseline: 0, Tolerance: 0}}, Compared: false, NotCompared: ""}
 	_ = eval.Runner{RepoRoot: "", WorkRoot: "", Layers: nil, Settings: guardutil.Settings{}, JudgePool: []string{}, Environ: []string{}, Parallel: 1,
 		Drive: func(context.Context, modelstep.DriveRequest) modelstep.Driven { return modelstep.Driven{} }, Usable: func(string) bool { return true }, Guard: func(string) string { return "" }, Stderr: nil}
@@ -260,9 +262,38 @@ func TestF0529ProbeToolInputs(t *testing.T) {
 	result := line(map[string]any{"type": "user", "message": map[string]any{"content": []any{
 		map[string]any{"type": "tool_result", "tool_use_id": "u1", "content": "see /x/RESULT.md"}}}})
 	stream := turn("I will quote /x/TEXT.md") + "\n" + call + "\n" + result + "\n" + turn("done") + "\n"
-	got := strings.Join(modelstep.ToolInputs(stream), "\n")
-	if !strings.Contains(got, "/x/CALLED.md") || strings.Contains(got, "RESULT") || strings.Contains(got, "TEXT") {
-		t.Fatalf("ToolInputs gave %q", got)
+	// cursor's agent: tool_call lines, the input under input or arguments; agy: an ACTIVE tool step's tool_info.parameters
+	// (the shapes the tree's own stream readers take, review 003 F2)
+	type m = map[string]any
+	agentStream := line(m{"type": "tool_call", "subtype": "started", "call_id": "c1", "name": "read", "input": m{"path": "/x/CALLED-A.md"}}) + "\n" +
+		line(m{"type": "tool_call", "subtype": "completed", "call_id": "c1", "result": "see /x/RESULT-A.md"}) + "\n" +
+		line(m{"type": "tool_call", "subtype": "started", "call_id": "c2", "name": "shell", "arguments": m{"command": "cat /x/CALLED-B.md"}}) + "\n"
+	agyStream := line(m{"event": "step_update", "step_update": m{"step_index": 3, "step_type": "tool", "state": "ACTIVE", "tool_name": "view_file",
+		"tool_info": m{"parameters": m{"AbsolutePath": "/x/CALLED-C.md"}}}}) + "\n" +
+		line(m{"event": "step_update", "step_update": m{"step_index": 3, "step_type": "tool", "state": "DONE", "tool_name": "view_file",
+			"tool_info": m{"output": "see /x/RESULT-C.md"}}}) + "\n"
+	for name, c := range map[string]struct {
+		stream string
+		want   []string
+	}{
+		"claude":       {stream, []string{"/x/CALLED.md"}},
+		"cursor agent": {agentStream, []string{"/x/CALLED-A.md", "/x/CALLED-B.md"}},
+		"agy":          {agyStream, []string{"/x/CALLED-C.md"}},
+	} {
+		got := strings.Join(modelstep.ToolInputs(c.stream), "\n")
+		for _, w := range c.want {
+			if !strings.Contains(got, w) {
+				t.Fatalf("%s: ToolInputs gave %q, want %s", name, got, w)
+			}
+		}
+		if strings.Contains(got, "RESULT") || strings.Contains(got, "TEXT") {
+			t.Fatalf("%s: ToolInputs returned a tool result or the model's text: %q", name, got)
+		}
+	}
+	for _, rt := range []string{"claude-cli", "cursor-cli", "agy"} {
+		if !slices.Contains(modelstep.ToolInputRuntimes, rt) {
+			t.Fatalf("ToolInputRuntimes lacks %s: %v", rt, modelstep.ToolInputRuntimes)
+		}
 	}
 	if len(modelstep.ToolInputs("plain text /x/CALLED.md\n")) != 0 {
 		t.Fatal("plain text has no tool call")
@@ -297,8 +328,26 @@ func TestF0529ProbeRunCasesRevision(t *testing.T) {
 		t.Fatalf("SubjectSpec %+v %v", subject, err)
 	}
 	var seen []string
+	work := os.Getenv("F0529_FX_WORK")
 	drive := func(_ context.Context, req modelstep.DriveRequest) modelstep.Driven {
 		answer := "- Q1: PASS | ok\n- Q2: PASS | ok"
+		// the raw environment, before any shell rewrites it: PWD is the child's own folder, once, and OLDPWD is gone
+		// (review 002 F7, review 003 F3)
+		pwds := 0
+		for _, kv := range req.Env {
+			if strings.HasPrefix(kv, "OLDPWD=") {
+				t.Errorf("a child environment kept %s", kv)
+			}
+			if strings.HasPrefix(kv, "PWD=") {
+				pwds++
+				if kv != "PWD="+req.Cwd {
+					t.Errorf("a child's %s is not its folder %s", kv, req.Cwd)
+				}
+			}
+		}
+		if pwds != 1 || !strings.HasPrefix(req.Cwd, work+"/") {
+			t.Errorf("a child in %s had %d PWD entries (work root %s)", req.Cwd, pwds, work)
+		}
 		if strings.HasPrefix(req.Prompt, "# zn eval: subject\n") {
 			b, _ := os.ReadFile(filepath.Join(req.Cwd, "z-nile", "skills", "zz-demo", "SKILL.md"))
 			seen = append(seen, string(b))
@@ -312,11 +361,18 @@ func TestF0529ProbeRunCasesRevision(t *testing.T) {
 		res := line(map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": answer})
 		return modelstep.Driven{Outcome: "ok", Model: req.Spec.Model, Prose: turn(answer) + "\n" + res + "\n", Attempts: []modelstep.Attempt{{Tokens: 15}}}
 	}
-	r := &eval.Runner{RepoRoot: root, WorkRoot: os.Getenv("F0529_FX_WORK"), Layers: ls, Settings: guardutil.SettingsOf(ls), JudgePool: []string{"claude"},
-		Environ: append(os.Environ(), "ZN_EVAL_LEAK=1"), Parallel: 1, Drive: drive, Usable: func(string) bool { return true }}
+	r := &eval.Runner{RepoRoot: root, WorkRoot: work, Layers: ls, Settings: guardutil.SettingsOf(ls), JudgePool: []string{"claude"},
+		Environ: append(os.Environ(), "ZN_EVAL_LEAK=1", "PWD="+root, "OLDPWD="+root), Parallel: 1, Drive: drive, Usable: func(string) bool { return true }}
 	recs, err := r.RunCases(context.Background(), s, s.Cases[:1], rev, subject, 2)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// RunCases owns the work root: it marks a missing root and removes its own folder (review 003 F4)
+	if fi, err := os.Lstat(filepath.Join(work, ".zn-eval-work-root")); err != nil || !fi.Mode().IsRegular() {
+		t.Fatalf("RunCases left no mark in the work root it made: %v", err)
+	}
+	if ents, _ := os.ReadDir(work); len(ents) != 1 {
+		t.Fatalf("RunCases left %d entries in the work root, want the mark only", len(ents))
 	}
 	if len(recs) != 2 || recs[0].Case != "c1-catch" || recs[0].Trial != 1 || recs[1].Trial != 2 || recs[0].Status != "pass" ||
 		recs[0].Model != "claude-opus-5-5-high" || recs[0].SubjectTokens != 15 || recs[0].JudgeTokens != 15 || recs[0].Kind != eval.KindCatch {
@@ -334,6 +390,7 @@ func TestF0529ProbeRunCasesRevision(t *testing.T) {
 	m.Role, m.CLI, m.Model, m.Alias = "final-review", "claude", "claude-opus-5-5-high", "heavy"
 	m.Judge = eval.JudgeChoice{Spec: subject, Activity: "final-review", Level: "risky", SameModel: true}
 	m.Compared, m.NotCompared = false, "not compared: no baseline row for cases claude-opus-5-5-high"
+	m.Scanned = eval.Scanned{Subject: true, Judge: false}
 	rep := eval.Report{Schema: "zn-eval-report/1", Target: "demo", Kind: "skill", Split: "cases", Stamp: "20261220-101500",
 		Date: "2026-12-20", Trials: 2, LockRecord: 1, LockDigest: eval.Digest(s.Lock.Entries), LockContent: eval.ContentDigest(s.Lock),
 		Instructions: []eval.InstructionDigest{{Path: "z-nile/skills/zz-demo/SKILL.md", SHA256: strings.Repeat("a", 64)}},
@@ -349,6 +406,61 @@ func TestF0529ProbeRunCasesRevision(t *testing.T) {
 	again, _ := back.JSON()
 	if string(again) != string(data) || back.TSV() != rep.TSV() || back.Markdown() != rep.Markdown() {
 		t.Fatalf("ReadReport(JSON) is not the report:\n%s\n%s", data, again)
+	}
+	if !strings.Contains(string(data), "\"scanned\"") || back.Models[0].Scanned != m.Scanned {
+		t.Fatalf("the report does not carry scanned: %s", data)
+	}
+
+	// Compare and SetBaseline decide by the content digest they are given (review 002 F1, review 003 F3)
+	content := eval.ContentDigest(s.Lock)
+	other := strings.Repeat("b", 64)
+	row := eval.BaselineRow{Split: "cases", Model: "claude-opus-5-5-high", From: "20261219-090000-cases", Content: other, Trials: 2,
+		Rates: map[string]*float64{"pass_rate": f64(1)}, Spreads: map[string]*float64{"pass_rate": f64(0)}}
+	if ok, why, _ := eval.Compare(&row, content, m); ok || !strings.Contains(why, "measured on other cases") {
+		t.Fatalf("Compare of a row on other content: %v %q", ok, why)
+	}
+	row.Content = content
+	if ok, why, _ := eval.Compare(&row, content, m); !ok {
+		t.Fatalf("Compare of a row on this content: not compared %q", why)
+	}
+	if _, err := eval.SetBaseline(eval.Baseline{Target: "demo"}, other, rep); err == nil {
+		t.Fatal("SetBaseline took a report measured on other content")
+	}
+	if b, err := eval.SetBaseline(eval.Baseline{Target: "demo"}, content, rep); err != nil || len(b.Rows) != 1 || b.Rows[0].Content != content ||
+		b.Rows[0].From != "20261220-101500-cases" {
+		t.Fatalf("SetBaseline: %+v %v", b, err)
+	}
+
+	// two RunCases calls of one process at once on one work root each get their own folder (review 003 F4)
+	var mu sync.Mutex
+	calls := 0
+	plain := func(ctx context.Context, req modelstep.DriveRequest) modelstep.Driven {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+		answer := "- Q1: PASS | ok\n- Q2: PASS | ok"
+		if strings.HasPrefix(req.Prompt, "# zn eval: subject\n") {
+			answer = "### F1 [high] a.txt gains two\nVerdict: changes"
+		}
+		res := line(map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": answer})
+		return modelstep.Driven{Outcome: "ok", Model: req.Spec.Model, Prose: turn(answer) + "\n" + res + "\n", Attempts: []modelstep.Attempt{{Tokens: 15}}}
+	}
+	both := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() {
+			rr := *r
+			rr.Drive = plain
+			rs, err := rr.RunCases(context.Background(), s, s.Cases[:1], rev, subject, 1)
+			if err == nil && (len(rs) != 1 || rs[0].Status != "pass") {
+				err = errors.New("a concurrent RunCases gave " + rs[0].Status)
+			}
+			both <- err
+		}()
+	}
+	for i := 0; i < 2; i++ {
+		if err := <-both; err != nil {
+			t.Fatalf("concurrent RunCases: %v", err)
+		}
 	}
 
 	// a trial that changes the checkout ends RunCases with ErrRepositoryChanged

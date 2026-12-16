@@ -89,6 +89,9 @@ func ContentDigest(l Lock) string { panic(0) }
 // ErrRepositoryChanged is wrapped by RunCases when the tripwire fires.
 var ErrRepositoryChanged = errors.New("eval: repository changed")
 
+// Scanned says whether contamination was scanned for the subject and the judge.
+type Scanned struct{ Subject, Judge bool }
+
 // JudgeChoice is the judge picked for one subject model.
 type JudgeChoice struct {
 	Spec            guardutil.Spec
@@ -141,6 +144,7 @@ type Rate struct {
 type ModelResult struct {
 	Role, CLI, Model, Alias string
 	Judge                   JudgeChoice
+	Scanned                 Scanned
 	Rates                   map[string]Rate
 	CasesPassed, CasesTotal int
 	Tokens                  map[string]int

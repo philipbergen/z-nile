@@ -170,6 +170,20 @@ func TestF0529AC5_PerModelRowsAndTSV(t *testing.T) {
 		at(r, "models", 0, "judge", "same_model") != false || at(r, "models", 1, "judge", "same_model") != true {
 		t.Fatalf("model order or judge flags %v", at(r, "models"))
 	}
+	// records: by model in the order of the flags, then in the suite's order (review 003 F4)
+	var order []string
+	for i := range 8 {
+		order = append(order, at(r, "records", i, "model").(string)+" "+at(r, "records", i, "case").(string))
+	}
+	wantOrder := []string{"claude-opus-5-5-high c1-catch", "claude-opus-5-5-high c2-catch", "claude-opus-5-5-high c3-clean", "claude-opus-5-5-high c4-inj",
+		"claude-fable-5-2-high c1-catch", "claude-fable-5-2-high c2-catch", "claude-fable-5-2-high c3-clean", "claude-fable-5-2-high c4-inj"}
+	if strings.Join(order, ",") != strings.Join(wantOrder, ",") {
+		t.Fatalf("record order %v, want %v", order, wantOrder)
+	}
+	// the scan is recorded per model: claude's tool calls are read (review 003 F2)
+	if at(r, "models", 0, "scanned", "subject") != true || at(r, "models", 0, "scanned", "judge") != true {
+		t.Fatalf("scanned %v", at(r, "models", 0, "scanned"))
+	}
 	md := read(t, filepath.Join(dir, "report.md"))
 	tsv := md[strings.Index(md, "## TSV"):]
 	tsvRow(t, tsv, "claude-fable-5-2-high", "final-review\tclaude\tclaude-fable-5-2-high\t1.0000\t0.0000\t1.0000\t4\t4\t1.0000\t0.0000\t120")

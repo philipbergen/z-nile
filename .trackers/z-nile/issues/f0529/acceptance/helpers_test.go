@@ -488,9 +488,17 @@ fi
 for x in "$C/$role-$tok-t$n.fail" "$C/$role-$tok.fail"; do
   if [ -e "$x" ]; then echo "fake failure" >&2; exit 1; fi
 done
-# a stream line naming a file of the checkout outside the clone, as a real CLI's tool call would (review 001 F3)
-if [ "$role" = subject ] && [ -e "$C/contaminate-$tok" ]; then
-  printf '{"type":"assistant","message":{"id":"m0","content":[{"type":"tool_use","id":"u0","name":"Read","input":{"file_path":"%s"}}]}}\n' "$R/z-nile/evals/demo/cases/$tok/gold.md"
+# a tool call naming a path, as a real CLI's would (review 001 F3); contaminate-<case> holds the role on its first line
+# (empty: subject) and the path on its second (empty: the case's gold in the checkout; @PWD@ is the fake's folder)
+# (review 003 F3)
+if [ -e "$C/contaminate-$tok" ]; then
+  crole=$(sed -n 1p "$C/contaminate-$tok"); cpath=$(sed -n 2p "$C/contaminate-$tok")
+  [ -n "$crole" ] || crole=subject
+  [ -n "$cpath" ] || cpath="$R/z-nile/evals/demo/cases/$tok/gold.md"
+  cpath=$(printf '%s' "$cpath" | sed "s|@PWD@|$(pwd -P)|")
+  if [ "$role" = "$crole" ]; then
+    printf '{"type":"assistant","message":{"id":"m0","content":[{"type":"tool_use","id":"u0","name":"Read","input":{"file_path":"%s"}}]}}\n' "$cpath"
+  fi
 fi
 # the checkout's path in a tool's result and in the model's own text, as replayed history holds it: not contamination (review 002 F3)
 if [ "$role" = subject ] && [ -e "$C/quote-root-$tok" ]; then
@@ -614,7 +622,13 @@ func (f *fixture) worktree() (string, string) {
 // report reads the newest run's report.json for the split, with the folder it is in.
 func (f *fixture) report(split string) (map[string]any, string) {
 	f.t.Helper()
-	runs := filepath.Join(f.Root, ".cache", "evals", "demo", "runs")
+	return f.reportAt(f.Root, split)
+}
+
+// reportAt reads the newest report.json for the split of the checkout at root (the fixture's or its linked worktree).
+func (f *fixture) reportAt(root, split string) (map[string]any, string) {
+	f.t.Helper()
+	runs := filepath.Join(root, ".cache", "evals", "demo", "runs")
 	ents, err := os.ReadDir(runs)
 	if err != nil {
 		f.t.Fatalf("no run folder: %v", err)
