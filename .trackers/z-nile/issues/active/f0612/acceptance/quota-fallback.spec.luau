@@ -86,8 +86,22 @@ design = { easy = 1, normal = 2, risky = 3 }
 code = { easy = 1, normal = 2, risky = 3 }
 ]]
 
--- Closer .models.toml where only claude defines heavy (grok defines only light) -> zero fallback deliverers for heavy.
+-- Root .models.toml where only claude defines heavy (grok, agent, agy define only light/xlight) -> zero fallback deliverers for heavy.
 local CLAUDE_ONLY_HEAVY = [[
+[dispatch]
+auto_merge = []
+stall_seconds = 120
+tool_seconds = 240
+
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+heavy = { model = "claude-opus-5-5", effort = "high" }
+ultra = { model = "claude-fable-5-2", effort = "high" }
+
+[clis.grok]
+light = { model = "grok-4.7", effort = "high" }
+
 [clis.agent]
 xlight = { model = "grok-4.7" }
 light = { model = "grok-4.7" }
@@ -97,6 +111,51 @@ max_minutes = 240
 [clis.agy]
 xlight = { model = "gemini-4-hydrogen-medium" }
 light = { model = "gemini-4-neon-medium" }
+
+[activities.idea]
+max_tokens = 500000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 500000
+all = "light"
+[activities.design]
+max_tokens = 5000
+easy = "xlight"
+normal = "heavy"
+risky = "heavy"
+[activities.design-review]
+max_tokens = 5000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.raft]
+max_tokens = 5000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.raft-review]
+max_tokens = 5000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.code]
+max_tokens = 5000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.final-review]
+max_tokens = 5000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.approve]
+max_tokens = 5000
+all = "heavy"
+
+[rounds]
+idea = 1
+design = { easy = 1, normal = 2, risky = 3 }
+code = { easy = 1, normal = 2, risky = 3 }
 ]]
 
 local AGENT_MODELS = table.concat({
@@ -272,21 +331,24 @@ return t.spec("f0612 AC1: automatic ordered cross-CLI quota fallback in dispatch
 	)
 
 	it("quota fallback never downgrades to a CLI lacking the required alias", function()
-		local h = harness()
-		reset(h, "c0030")
-		fakecli.mode(h, "claude", "quota")
-		fakecli.mode(h, "grok", "ok")
-		fakecli.mode(h, "agent", "ok")
-		fakecli.mode(h, "agy", "ok")
-		-- c0030 is risky (design needs heavy); closer .models.toml removes heavy from agent/agy, and grok never has heavy.
-		local r = fakecli.zn(h, { "dispatch", "z-design", "c0030", "--cli", "claude" }, clearEnv(h))
+		local h3 = fakecli.new("f0612-no-downgrade", {
+			[".models.toml"] = CLAUDE_ONLY_HEAVY,
+			[".trackers/pickman/issues/c0030/c0030.md"] = issueDoc("c0030", "no-downgrade", "risky"),
+		})
+		fs.writeFile(`{h3.fakes}/agent.models`, AGENT_MODELS)
+		fakecli.mode(h3, "claude", "quota")
+		fakecli.mode(h3, "grok", "ok")
+		fakecli.mode(h3, "agent", "ok")
+		fakecli.mode(h3, "agy", "ok")
+		-- c0030 is risky (design needs heavy); root .models.toml defines heavy only on claude (grok/agent/agy only have light).
+		local r = fakecli.zn(h3, { "dispatch", "z-design", "c0030", "--cli", "claude" }, clearEnv(h3))
 		t.expect(r.ok).toBe(false)
-		local l = fakecli.log(h)
+		local l = fakecli.log(h3)
 		t.expect(count(l, "claude step=z-design mode=quota")).toBe(1)
 		t.expect(count(l, "grok step=")).toBe(0)
 		t.expect(count(l, "agent step=")).toBe(0)
 		t.expect(count(l, "agy step=")).toBe(0)
-		local st = fakecli.state(h, "c0030")
+		local st = fakecli.state(h3, "c0030")
 		t.expect(st.outcome).toBe("quota")
 		t.expect(#st.history).toBe(1)
 	end)
@@ -341,6 +403,12 @@ return t.spec("f0612 AC1: automatic ordered cross-CLI quota fallback in dispatch
 				wt = fixture.physical(`{h.f.main}/.worktree/prep-review-fb`)
 			end
 			local wtPath = wt :: string
+			fs.writeDir(`{wtPath}/.trackers/pickman/issues/c0040/spend.d`)
+			fs.writeFile(
+				`{wtPath}/.trackers/pickman/issues/c0040/spend.d/writer.tsv`,
+				"when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured\n"
+					.. "2026-12-15 10:00\tc0040\t10\t0\tbuild\t500\tgemini-4-neon-high\t1.0\t0.5\t1.0\t\t\n"
+			)
 			local finalFile = `{wtPath}/.trackers/pickman/issues/c0040/final-review-001.md`
 			if fs.isFile(finalFile) then
 				fs.removeFile(finalFile)

@@ -110,7 +110,7 @@ const UsageText = `usage: ./zn <command> ...
                                                 and push a missed test's files or a slow-tier defect onto main
                                                 (S: positive whole seconds, else the default; --limit lowers the time the net's rounds may use, at most and by default 3600)
   worktree <R-id|name>                          create or reuse .worktree/<R-id|name>: a raft's is detached until a layer exists, then on that layer
-  worktree-prune                                remove worktrees of rafts that are done on main
+  worktree-prune [--all-merged]                 remove worktrees of rafts that are done on main (--all-merged: also clean merged/closed prep/capture/raft and >7d scratch worktrees)
   workstreams <R-id>                            plan parallel workstreams (waves) for a raft
   promote-check <R-id|issue-id>                 dry-run: would promoted acceptance specs pass type check + meta + spec-isolation?
   prompt <R-id> [--path]                        print a readied raft's prompt.md (--path: its path)

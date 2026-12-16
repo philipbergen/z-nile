@@ -398,7 +398,7 @@ func TestF0612IdeaQuotaFallback(t *testing.T) {
 	agyBin := filepath.Join(bin, "agy")
 	agyScript := "#!/bin/sh\nif [ \"$1\" = models ]; then printf 'gemini-4-hydrogen-medium\\tH\\ngemini-4-neon-medium\\tN\\ngemini-4-neon-high\\tNH\\ngemini-4-carbon-high\\tCH\\n'; exit 0; fi\necho agy >> \"$CALLS\"\necho 'Error: rate limit exceeded' >&2\nexit 1\n"
 	claudeBin := filepath.Join(bin, "claude")
-	claudeScript := "#!/bin/sh\necho claude >> \"$CALLS\"\ncase \"$*\" in\n*\"Challenge this idea\"*)\n  printf '{\"type\":\"result\",\"subtype\":\"success\",\"result\":\"## Findings\\nnone\\n\\n## Verdict\\napprove\",\"usage\":{\"input_tokens\":10,\"output_tokens\":4}}\\n' ;;\n*)\n  printf '{\"type\":\"result\",\"subtype\":\"success\",\"result\":\"## Problem\\n- Slow step.\\n\\n## Solution\\n- Speed up step.\\n\\n## Non-goals\\n- Rewrite all.\",\"usage\":{\"input_tokens\":10,\"output_tokens\":4}}\\n' ;;\nesac\n"
+	claudeScript := "#!/bin/sh\necho claude >> \"$CALLS\"\ncase \"$*\" in\n*\"Challenge this idea\"*)\n  printf '{\"type\":\"result\",\"subtype\":\"success\",\"result\":\"## Findings\\\\nnone\\\\n\\\\n## Verdict\\\\napprove\",\"usage\":{\"input_tokens\":10,\"output_tokens\":4}}\\n' ;;\n*)\n  printf '{\"type\":\"result\",\"subtype\":\"success\",\"result\":\"## Problem\\\\n- Slow step.\\\\n\\\\n## Solution\\\\n- Speed up step.\\\\n\\\\n## Non-goals\\\\n- Rewrite all.\",\"usage\":{\"input_tokens\":10,\"output_tokens\":4}}\\n' ;;\nesac\n"
 	if err := os.WriteFile(agyBin, []byte(agyScript), 0o755); err != nil {
 		t.Fatal(err)
 	}

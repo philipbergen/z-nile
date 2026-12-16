@@ -159,6 +159,7 @@ z-nile/engine/runner.luau
 z-nile/engine/salvagecmd.luau
 z-nile/engine/salvageplan.luau
 z-nile/engine/scan.luau
+z-nile/engine/scratch.luau
 z-nile/engine/sendback.luau
 z-nile/engine/sessionread.luau
 z-nile/engine/sessions.luau
@@ -187,6 +188,7 @@ z-nile/engine/workcan.luau
 z-nile/engine/workerlive.luau
 z-nile/engine/workgraph.luau
 z-nile/engine/workread.luau
+z-nile/engine/worktreeprune.luau
 z-nile/engine/wrap.luau
 z-nile/engine/wrapper.luau
 z-nile/engine/wsplan.luau
@@ -206,7 +208,12 @@ z-nile/go/cmd/znlive/autostart_test.go
 z-nile/go/cmd/znlive/budget_test.go
 z-nile/go/cmd/znlive/review3_test.go
 z-nile/go/cmd/znlive/znlive_test.go
+z-nile/go/internal/cmd/cli/flags.go
 z-nile/go/internal/cmd/reap/cmd.go
+z-nile/go/internal/cmd/stateutil/render.go
+z-nile/go/internal/cmd/worktree/prune.go
+z-nile/go/internal/cmd/worktree/worktree.go
+z-nile/go/internal/cmd/worktree/worktree_test.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_review_test.go
 z-nile/go/internal/host/front_round3_test.go
@@ -242,6 +249,8 @@ z-nile/go/internal/proc/procinfo_other.go
 z-nile/go/internal/proc/signal.go
 z-nile/go/internal/proc/signal_test.go
 z-nile/go/internal/proc/testdata/signal_probe.sh
+z-nile/go/internal/scratch/scratch.go
+z-nile/go/internal/scratch/scratch_test.go
 z-nile/go/internal/sigguard/sigguard.go
 z-nile/go/internal/sigguard/sigguard_test.go
 z-nile/go/internal/sigguard/testdata/bad_nil_or_real.txt
@@ -255,7 +264,9 @@ z-nile/go/internal/where/where.go
 z-nile/lib/ac.sh
 z-nile/lib/context.luau
 z-nile/lib/fence.sh
+z-nile/lib/gobuild.sh
 z-nile/lib/graph.luau
+z-nile/lib/scratch.sh
 z-nile/lib/select.luau
 z-nile/lib/sh.luau
 z-nile/lib/watch.luau
@@ -302,6 +313,7 @@ z-nile/tests/lib/netfix.luau
 z-nile/tests/lib/renamed.luau
 z-nile/tests/lib/restackfix.luau
 z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/scratch.luau
 z-nile/tests/lib/suspend.luau
 z-nile/tests/lib/t.luau
 z-nile/tests/lib/trackerfix.luau

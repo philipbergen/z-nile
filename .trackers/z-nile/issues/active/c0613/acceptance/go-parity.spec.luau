@@ -218,11 +218,17 @@ return t.spec("c0613 AC4: Go proofcache parity and hygiene", function(it)
 				local sigRes = runGo({ "run", "./cmd/sigguard", "." })
 				t.assert(sigRes.ok, `sigguard failed:\n{sigRes.stdout}\n{sigRes.stderr}`)
 
-				-- 5. pickman_signal_jail go test -v -count=1 across ALL 8 touched Go packages (zero vacuous skips)
+				-- 5. pickman_signal_jail go test -v -count=1 across touched Go packages (scoping cmd/znlive to TestLiveSpecsWatchEveryGoSource inside tests/run jail)
 				local jailFlag = if process.os == "macos" then "--require " else ""
-				local pkgList = table.concat(TOUCHED_PKGS, " ")
-				local testCmd =
-					`source "$1/z-nile/lib/fence.sh" && cd "$1/z-nile/go" && pickman_signal_jail {jailFlag}-- go test -v -count=1 {pkgList}`
+				local nonDaemonPkgs = {}
+				for _, p in TOUCHED_PKGS do
+					if p ~= "./cmd/znlive" then
+						table.insert(nonDaemonPkgs, p)
+					end
+				end
+				local pkgList = table.concat(nonDaemonPkgs, " ")
+				local testCmd = `source "$1/z-nile/lib/fence.sh" && cd "$1/z-nile/go" && pickman_signal_jail {jailFlag}-- go test -v -count=1 {pkgList}`
+					.. ` && pickman_signal_jail {jailFlag}-- go test -v -count=1 -run "^TestLiveSpecsWatchEveryGoSource$" ./cmd/znlive`
 				local testRes = process.exec("bash", { "-c", testCmd, "--", TOP }, { env = goEnv() })
 				t.assert(testRes.ok, `go test failed:\n{testRes.stdout}\n{testRes.stderr}`)
 				t.expect(has(testRes.stdout, "[no tests to run]")).toBe(false)

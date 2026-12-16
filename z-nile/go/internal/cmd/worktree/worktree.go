@@ -11,6 +11,7 @@ import (
 	"znile/internal/cmd/deliveryutil"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
+	"znile/internal/scratch"
 	"znile/internal/store"
 )
 
@@ -123,6 +124,9 @@ func runWorktree(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 	}
 	for _, w := range entries {
 		if w.Path == path {
+			if serr := scratch.StampNoIndex(root + "/.worktree"); serr != nil {
+				return stateutil.CLIFail(serr.Error())
+			}
 			fmt.Fprintln(e.Stdout, path)
 			return nil
 		}
@@ -164,6 +168,9 @@ func runWorktree(ctx context.Context, e guardutil.Env, pos []string, opts map[st
 		if gout, stderr, code, aerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "worktree", "add", "--no-track", "-b", branch, path, base); aerr != nil || code != 0 {
 			return deliveryutil.GitFailure([]string{"worktree", "add", "--no-track", "-b", branch, path, base}, code, gout, stderr, aerr)
 		}
+	}
+	if serr := scratch.StampNoIndex(root + "/.worktree"); serr != nil {
+		return stateutil.CLIFail(serr.Error())
 	}
 	fmt.Fprintln(e.Stdout, path)
 	return nil

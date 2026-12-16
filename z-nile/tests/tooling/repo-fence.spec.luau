@@ -392,6 +392,11 @@ local D0603 = renamed.id("d0603")
 ALLOWED[`z-nile/tests/acceptance/{D0603}/signal-jail.spec.luau`] = {
 	PICKMAN_TEST_FENCE = "passes PICKMAN_TEST_FENCE as a peeled arg in a .cache fixture to prove pickman_signal_jail refuses it (d0603)",
 }
+-- c0610: its acceptance spec clears PICKMAN_TEST_FENCE so a copied runner acts as a top-level run
+local C0610 = renamed.id("c0610")
+ALLOWED[`z-nile/tests/acceptance/{C0610}/cleanup-and-scratch.spec.luau`] = {
+	PICKMAN_TEST_FENCE = "runs a copied runner as a top-level run",
+}
 -- The guard's own hooks (and their helper .repo.sh) name what they guard.
 local EXEMPT_DIRS = { "z-nile/lib/git-hooks/" }
 local function exempt(path: string): boolean
