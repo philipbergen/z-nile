@@ -1,0 +1,27 @@
+# Harvest: f0619
+
+- design-review-001 F1 (erred zz-test, upstream z-design): zz-test/no-vacuous-pass
+- design-review-001 F2 (erred z-design): z-design/moved-work-names-how-each-guard-is-carried
+- design-review-001 F3 (erred z-design): z-design/moved-work-names-how-each-guard-is-carried
+- design-review-001 F4 (erred z-design): one-off: let a named daemon's train take its repository from ZN_LIVE_ROOT instead of f0617's explicit --repo-root
+- design-review-001 F5 (erred z-design): one-off: rebuilt the done tree in the daemon instead of reusing done's bind, so spend rows, watch upkeep and trailers were missing and E2 compared against nothing
+- design-review-001 F6 (erred z-design): one-off: split a landing's push and its records across two processes with no owner for the slot once the client's wait ended
+- design-review-001 F7 (erred zz-test, upstream z-design): one-off: an acceptance spec pinned the root .models.toml value that the owner is expected to change after the merge
+- design-review-001 F8 (erred z-design): z-design/skill-edits-meet-the-docs-pins
+- design-review-001 F9 (erred z-design): one-off: assumed a daemon-side check fallback and four parallel gates without an experiment
+- design-review-001 F10 (erred zz-test, upstream z-design): zz-test/timing-margins-above-jitter
+- design-review-001 F11 (erred z-design): one-off: took interfaces from f0618, which has no design, and gave f0617's work to f0618
+- design-review-001 F12 (erred z-design): one-off: left the identity, dates and after-landing owner of the train's commit unspecified
+- design-review-002 F1 (erred z-design): z-design/late-pins-run-on-the-merged-deps-tree
+- design-review-002 F2 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-002 F3 (erred z-design): one-off: read origin's main only when the queue started and gave no rule for a main the daemon does not hold
+- design-review-002 F4 (erred z-design): z-design/results-land-on-every-path
+- design-review-002 F5 (erred z-design): one-off: added an approval rule to the train path only, so a pinned landing with the train off skipped it
+- design-review-002 F6 (erred zz-test, upstream z-design): one-off: the already-bound case started from the layer, not from where a landing leaves the worktree
+- design-review-002 F7 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-002 F8 (erred z-design): one-off: left the refusal words, flag units and root resolution the sequestered cases match out of the Design
+- design-review-002 F9 (erred zz-test, upstream z-design): zz-test/no-vacuous-pass
+- design-review-002 F10 (erred z-design): one-off: left a root .models.toml comment and a Scalability line unchecked against the new rules
+- design-review-003 F1 (erred z-design, upstream zz-review): one-off: kept the dispatcher's old <R-id>-<slug> lookup and its draft rule without following facts to its gh call, and the rig's gh answered any branch
+- design-review-003 F2 (erred z-design): z-design/results-land-on-every-path
+- design-review-003 F3 (erred z-design): one-off: three sentences (T5's Bind, step 3's count, R5's retries) lagged the round-2 fixes
