@@ -46,3 +46,12 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-16 18:15	2 specs	0	0	test			2.481	2.040		2.481	tokens,ai
 2026-12-16 18:10	4 runs	0	0	other			116.927	284.230			tokens,ai
 2026-12-16 18:20	R0300: final-review-001	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-12-16 18:25	affected	0	0	test			268.760	1799.880		268.760	tokens,ai
+2026-12-16 18:25	1 spec	0	0	test			10.088	17.950		10.088	tokens,ai
+2026-12-16 18:25	1 spec	0	0	test			3.887	14.950		3.887	tokens,ai
+2026-12-16 18:25	2 specs	0	0	test			2.055	2.010		2.055	tokens,ai
+2026-12-16 18:27	affected	0	0	test			91.617	858.720		91.617	tokens,ai
+2026-12-16 18:27	1 spec	0	0	test			0.631	0.550		0.631	tokens,ai
+2026-12-16 18:27	1 spec	0	0	test			0.627	0.570		0.627	tokens,ai
+2026-12-16 18:27	2 specs	0	0	test			0.625	0.580		0.625	tokens,ai
+2026-12-16 18:27	R0300: pin trace to finish commit	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
