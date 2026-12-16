@@ -1,16 +1,16 @@
 # Trace: R0314
 
-Commit: 4547c0817ddfb18a427e8571574bdb6dbd532c7b
+Commit: 8cf1591d619d9bdeaf635902dacab368dd79b4d2
 
 ## Claims
 
 | claim | design | test | code |
 |---|---|---|---|
-| c0636:P1: Narrow promoted acceptance specs (c0053/commands-claim, c0053/commands-prep, c0116/claims, c0116/docs, c0116/issue-design, c0116/plan-cli, c0116/recombine, c0522/new-status-close, c0552/record-spend) so status-stamp, claim, unblocked, and spend assertions accept either legacy origin/main + spend.d storage or f0617 refs/zn/state/* storage while keeping behavioral contracts pinned. | .trackers/z-nile/issues/active/c0636/c0636.md:21 (Problem: the nine specs and what they hardcode), .trackers/z-nile/issues/active/c0636/c0636.md:27 (Solution: pass under both layouts), .trackers/z-nile/issues/active/c0636/c0636.md:45-50 (Rules 1-6: the base_doc_blob-checked stamp reader, the dual-mode commit and refusal checks, the unblocked and spend readers, the Claim-it narrowing, the whole-file pin), .trackers/z-nile/issues/active/c0636/c0636.md:54-62 (Exact edits, one item per spec) | .trackers/z-nile/issues/active/c0636/check.sh:12 (check "AC1: ..." runs acceptance/narrowed.spec.luau, one case per spec, lines 947-1072: the exact narrowed text of each of the nine specs, pinned whole-file against the merge base), .trackers/z-nile/issues/active/c0636/check.sh:14 (check "AC2: ..." runs the nine narrowed specs on today's tooling, which exercises only the legacy origin/main + spend.d branch of each dual-mode check; both PASS in this review's ./zn check c0636). No test runs the refs/zn/state/* branch (prep's E2 simulated it); final-review-001 F1 shows the c0522 one cannot pass while that spec's reference leg is the legacy Luau engine | none |
-| c0636:AC1: All nine promoted status/claim/spend specs match their whole-file narrowed pins with zero undeclared promoted-spec or runtime edits. | .trackers/z-nile/issues/active/c0636/c0636.md:50 (Rule 6: merge-base anchored hunks under pin.digest, no undeclared spec, no engine/go/skills diff), .trackers/z-nile/issues/active/c0636/c0636.md:129 (AC1) | .trackers/z-nile/issues/active/c0636/check.sh:12 (check "AC1: ..." runs acceptance/narrowed.spec.luau: its nine per-spec cases, lines 947-1072, and the case at line 1093 "no undeclared promoted acceptance spec is changed and runtime engine or skill sources stay untouched"; PASS in this review's ./zn check c0636) | none |
-| c0636:AC2: The nine narrowed promoted status/claim/spend specs pass on today's tooling. | .trackers/z-nile/issues/active/c0636/c0636.md:32 (No behaviour change: AC2 runs the nine specs live), .trackers/z-nile/issues/active/c0636/c0636.md:130 (AC2) | .trackers/z-nile/issues/active/c0636/check.sh:14 (check "AC2: ..." runs z-nile/tests/acceptance/c0053/commands-claim.spec.luau, c0053/commands-prep, c0116/claims, c0116/docs, c0116/issue-design, c0116/plan-cli, c0116/recombine, c0522/new-status-close and c0552/record-spend in one runner call; PASS in this review's ./zn check c0636) | none |
-| c0636:AC3: none | .trackers/z-nile/issues/active/c0636/c0636.md:133 (the "none" under Judged; not a criterion, the tool derives a claim from it) | .trackers/z-nile/issues/active/c0636/check.sh:26 (finish, the tally of the two Checked criteria; no line tests a "none", and this cell proves nothing: vacuous) | none |
-| c0636:AC4: none | .trackers/z-nile/issues/active/c0636/c0636.md:136 (the "none" under Observed; not a criterion, the tool derives a claim from it) | .trackers/z-nile/issues/active/c0636/check.sh:26 (finish, the tally of the two Checked criteria; no line tests a "none", and this cell proves nothing: vacuous) | none |
+| c0636:P1: Narrow promoted acceptance specs (c0053/commands-claim, c0053/commands-prep, c0116/claims, c0116/docs, c0116/issue-design, c0116/plan-cli, c0116/recombine, c0522/new-status-close, c0552/record-spend) so status-stamp, claim, unblocked, and spend assertions accept either legacy origin/main + spend.d storage or f0617 refs/zn/state/* storage while keeping behavioral contracts pinned. |  |  |  |
+| c0636:AC1: All nine promoted status/claim/spend specs match their whole-file narrowed pins with zero undeclared promoted-spec or runtime edits. |  |  |  |
+| c0636:AC2: The nine narrowed promoted status/claim/spend specs pass on today's tooling. |  |  |  |
+| c0636:AC3: none |  |  |  |
+| c0636:AC4: none |  |  |  |
 
 ## Source files
 
