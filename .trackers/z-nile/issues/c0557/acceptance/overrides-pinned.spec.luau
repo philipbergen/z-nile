@@ -117,6 +117,8 @@ local GATE_COVER_OLD_WRITE = table.concat({
 local GATE_COVER_NEW_WRITE = table.concat({
 	"\t\t\t-- a registry reader that is there but fails to load is an error, never a fallback to fewer roots",
 	'\t\t\twrite(`{scan}/z-nile/projects.toml`, \'[[project]]\\nname = "z-nile"\\nroot = ".trackers/z-nile"\\n\')',
+	"\t\t\t-- the registry's reader is a stand-in naming z-nile's home, so the runner's fence reaches repo-fence",
+	"\t\t\twrite(`{scan}/z-nile/roots.luau`, 'print(\"z-nile\\\\tz-nile\\\\t.trackers/z-nile\")\\n')",
 	`\t\t\twrite(\`\{scan\}/{NEW_TEST_PROJECTS_PATH}\`, "--!strict\\nreturn (\\n")`,
 }, "\n")
 local GATE_COVER_OLD_MSG =
