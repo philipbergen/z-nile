@@ -36,4 +36,5 @@ z-nile/lib/proofcache.luau
 z-nile/proof-cache.luau
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fencerules.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/run.luau

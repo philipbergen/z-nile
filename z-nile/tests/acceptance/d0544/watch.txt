@@ -1,3 +1,4 @@
 z-nile/engine/adapters.luau
 z-nile/engine/runner.luau
 z-nile/tests/lib/loops.luau
+z-nile/tests/lib/testprojects.luau

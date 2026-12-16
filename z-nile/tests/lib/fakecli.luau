@@ -4,15 +4,261 @@
 -- `<fakes>/<cli>`, else `ok`. Each logs how it was started to `<fakes>/log`. No real CLI and no network: a spec puts
 -- the fakes first on PATH, under its own .cache folder, and the dispatcher refuses any CLI outside .cache in a check.
 -- The tracker fixture under them is @tests/lib/trackerfix's.
-local buffer = require("@znile/engine/buffer")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
-local ledger = require("@znile/engine/ledger")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local fakecli = {}
+
+export type SpendRow = {
+	when: string,
+	subject: string,
+	added: number,
+	removed: number,
+	minutes: number,
+	how: string,
+	phase: string,
+	tokens: number?,
+	model: string?,
+	wall: number?,
+	cpu: number?,
+	ai: number?,
+	test: number?,
+	unmeasured: string?,
+}
+
+local SPEND_TSV_HEADER =
+	"when\tsubject\tadded\tremoved\tphase\ttokens\tmodel\twall\tcpu\tai\ttest\tunmeasured"
+local SPEND_FLAG_ORDER = { "tokens", "wall", "cpu", "ai", "test" }
+local SPEND_PHASES: { [string]: boolean } = {
+	capture = true,
+	prep = true,
+	["design-review"] = true,
+	build = true,
+	["code-review"] = true,
+	deliver = true,
+	test = true,
+	other = true,
+	idea = true,
+	["idea-challenge"] = true,
+}
+
+local function spendTrim(s: string): string
+	return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
+end
+
+local function spendCount(s: string): number?
+	if not string.match(s, "^%d+$") then
+		return nil
+	end
+	return tonumber(s)
+end
+
+local function spendFlags(s: string?): string?
+	if not s or s == "" then
+		return nil
+	end
+	local have: { [string]: boolean } = {}
+	for part in string.gmatch(s, "[^,]+") do
+		have[part] = true
+	end
+	local out: { string } = {}
+	for _, name in SPEND_FLAG_ORDER do
+		if have[name] then
+			table.insert(out, name)
+		end
+	end
+	if #out == 0 then
+		return nil
+	end
+	return table.concat(out, ",")
+end
+
+local function spendFlagged(flags: string?, name: string): boolean
+	if not flags then
+		return false
+	end
+	return string.find("," .. flags .. ",", "," .. name .. ",", 1, true) ~= nil
+end
+
+local function parseSpendTsv(text: string): ({ SpendRow }?, string?)
+	local rows: { SpendRow } = {}
+	local first = true
+	for raw in string.gmatch(text .. "\n", "([^\n]*)\n") do
+		if raw ~= "" then
+			if first then
+				first = false
+				if raw ~= SPEND_TSV_HEADER then
+					return nil, "not a measured tsv"
+				end
+			else
+				local parts: { string } = {}
+				for part in string.gmatch(raw .. "\t", "([^\t]*)\t") do
+					table.insert(parts, part)
+				end
+				if #parts < 12 then
+					return nil, "short row"
+				end
+				local flags = spendFlags(if parts[12] ~= "" then parts[12] else nil)
+				local function numOr(name: string, s: string): number?
+					if spendFlagged(flags, name) or s == "" then
+						return nil
+					end
+					return tonumber(s)
+				end
+				table.insert(rows, {
+					when = parts[1],
+					subject = parts[2],
+					added = tonumber(parts[3]) or 0,
+					removed = tonumber(parts[4]) or 0,
+					minutes = 0,
+					how = "measured",
+					phase = parts[5],
+					tokens = numOr("tokens", parts[6]),
+					model = if parts[7] ~= "" then parts[7] else nil,
+					wall = numOr("wall", parts[8]),
+					cpu = numOr("cpu", parts[9]),
+					ai = numOr("ai", parts[10]),
+					test = numOr("test", parts[11]),
+					unmeasured = flags,
+				})
+			end
+		end
+	end
+	if first then
+		return nil, "empty"
+	end
+	return rows, nil
+end
+
+local function parseSpendMd(text: string): ({ rows: { SpendRow } }?, string?)
+	local outRows: { SpendRow } = {}
+	local logical: { string } = {}
+	local pending: string? = nil
+	for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+		if pending then
+			pending ..= " " .. line
+			if string.sub(line, -1) == "|" then
+				table.insert(logical, pending :: string)
+				pending = nil
+			end
+		elseif string.match(line, "^|%s*%d+%s*|") and string.sub(line, -1) ~= "|" then
+			pending = line
+		else
+			table.insert(logical, line)
+		end
+	end
+	if pending then
+		return nil, `not a spend row (unterminated): {pending}`
+	end
+	for _, line in logical do
+		if string.sub(line, 1, 1) ~= "|" then
+			continue
+		end
+		if string.match(line, "^|%s*#%s*|") or string.match(line, "^|%-%-%-") then
+			continue
+		end
+		if string.sub(line, -1) ~= "|" then
+			return nil, `not a spend row: {line}`
+		end
+		local c: { string } = {}
+		for cell in string.gmatch(string.sub(line, 2, -2) .. "|", "([^|]*)|") do
+			table.insert(c, spendTrim(cell))
+		end
+		if #c ~= 7 and #c ~= 9 and #c ~= 10 and #c ~= 14 then
+			return nil, `not a spend row (7, 9, 10 or 14 cells): {line}`
+		end
+		local n, added, removed = spendCount(c[1]), spendCount(c[4]), spendCount(c[5])
+		local minutes = if string.match(c[6], "^%d+%.?%d*$") then tonumber(c[6]) else nil
+		if not minutes and #c == 14 and c[6] == "" then
+			minutes = 0
+		end
+		if not n or not added or not removed or not minutes then
+			return nil, `not a spend row (numbers): {line}`
+		end
+		if not string.match(c[2], "^%d%d%d%d%-%d%d%-%d%d") then
+			return nil, `not a spend row (when): {line}`
+		end
+		local phase = if #c >= 9 then c[8] else "build"
+		if not SPEND_PHASES[phase] then
+			return nil, `unknown phase {phase}: {line}`
+		end
+		local tokens: number? = nil
+		local flags: { string } = {}
+		if #c >= 9 and c[9] ~= "" then
+			if c[9] == "unmeasured" then
+				table.insert(flags, "tokens")
+			else
+				tokens = spendCount(c[9])
+				if not tokens then
+					return nil, `not a spend row (tokens): {line}`
+				end
+			end
+		end
+		local model: string? = nil
+		if (#c == 10 or #c == 14) and c[10] ~= "" then
+			if string.match(c[10], "^[%w][%w%._%-]*$") == nil then
+				return nil, `not a spend row (model): {line}`
+			end
+			model = c[10]
+		end
+		local wall: number? = nil
+		local cpu: number? = nil
+		local ai: number? = nil
+		local test: number? = nil
+		if #c == 14 then
+			local function seconds(cell: string, name: string): (number?, string?)
+				if cell == "" then
+					return nil, nil
+				end
+				if cell == "unmeasured" then
+					table.insert(flags, name)
+					return nil, nil
+				end
+				if not string.match(cell, "^%d+%.?%d*$") then
+					return nil, `not a spend row ({name}): {line}`
+				end
+				return tonumber(cell), nil
+			end
+			local err: string? = nil
+			wall, err = seconds(c[11], "wall")
+			if err then
+				return nil, err
+			end
+			cpu, err = seconds(c[12], "cpu")
+			if err then
+				return nil, err
+			end
+			ai, err = seconds(c[13], "ai")
+			if err then
+				return nil, err
+			end
+			test, err = seconds(c[14], "test")
+			if err then
+				return nil, err
+			end
+		end
+		table.insert(outRows, {
+			when = c[2],
+			subject = c[3],
+			added = added,
+			removed = removed,
+			minutes = minutes,
+			how = c[7],
+			phase = phase,
+			tokens = tokens,
+			model = model,
+			wall = wall,
+			cpu = cpu,
+			ai = ai,
+			test = test,
+			unmeasured = if #flags > 0 then table.concat(flags, ",") else nil,
+		})
+	end
+	return { rows = outRows }, nil
+end
 
 local OK = {
 	claude = [[echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":100,"cache_creation_input_tokens":20,"cache_read_input_tokens":5000,"output_tokens":3},"content":[{"type":"text","text":"ok"}]}}'
@@ -361,20 +607,20 @@ end
 
 -- The rows of an issue's spend.md on the dispatcher's branch. `./zn spend` commits there and pushes nothing, so the
 -- row is not on origin/main until that branch lands.
-function fakecli.rows(h: Harness, id: string): { ledger.Row }?
+function fakecli.rows(h: Harness, id: string): { SpendRow }?
 	local wt = fixture.physical(`{h.f.main}/.worktree/zn-dispatch`)
 	if not wt then
 		return nil
 	end
 	local dir = `.trackers/pickman/issues/{id}`
-	local rows: { ledger.Row } = {}
+	local rows: { SpendRow } = {}
 	local function take(path: string)
 		local r = fixture.exec(wt, "git", { "show", `HEAD:{path}` })
 		if not r.ok then
 			return
 		end
 		if string.sub(path, -4) == ".tsv" then
-			local parsed = buffer.parseTsv(r.stdout .. "\n")
+			local parsed = parseSpendTsv(r.stdout .. "\n")
 			if parsed then
 				for _, row in parsed do
 					table.insert(rows, row)
@@ -382,7 +628,7 @@ function fakecli.rows(h: Harness, id: string): { ledger.Row }?
 			end
 			return
 		end
-		local parsed = ledger.parse(r.stdout .. "\n")
+		local parsed = parseSpendMd(r.stdout .. "\n")
 		if parsed then
 			for _, row in parsed.rows do
 				table.insert(rows, row)

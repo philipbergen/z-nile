@@ -38,5 +38,6 @@ z-nile/proof-cache.luau
 z-nile/reach-check.luau
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fencerules.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/run.luau
 z-nile/watch-check.luau

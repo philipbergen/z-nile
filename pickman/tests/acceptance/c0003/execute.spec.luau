@@ -1,7 +1,7 @@
 --!strict
 -- c0030 AC1: OpenCloud.execute runs a Luau script in a server of a published version through the Luau
 -- Execution API (the request shapes were proven from CI in prep), waits for it, and reports the result.
-local OpenCloud = require("@scripts/lib/opencloud")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 

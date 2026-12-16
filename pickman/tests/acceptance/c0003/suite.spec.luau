@@ -2,7 +2,7 @@
 -- c0030 AC2: OpenCloud.runSuite runs a list of runtime scripts and says what the command prints and returns:
 -- a script passes only by returning "PASS", every other outcome is a named failure, and one failure
 -- doesn't stop the rest.
-local OpenCloud = require("@scripts/lib/opencloud")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 

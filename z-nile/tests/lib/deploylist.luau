@@ -2,7 +2,7 @@
 -- c0183: deploy.yml's push paths-ignore as the registry implies it: every project root `<root>/**`, in registry
 -- order, then the counter `z-nile/next`. The one copy of that list for the specs that pin it (c0114's gate-cover,
 -- c0120's ci), so a new project needs its deploy.yml entry and no spec edit.
-local projects = require("@znile/engine/projects")
+local projects = require("./testprojects")
 
 local deploylist = {}
 

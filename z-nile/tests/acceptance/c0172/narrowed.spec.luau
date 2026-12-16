@@ -64,7 +64,7 @@ local PINNED = {
 		"z-nile",
 		"c0114",
 		"gate-cover.spec.luau",
-		"1225a8d68b910d2025a25ec653d32a0ac8b6fa8ac30a09cec053bfac0fe50d2e",
+		"615cf9cf24e846370d13739c0fda6acaead964a158f3442e4261f03dbdb4fa49",
 	},
 	{
 		"z-nile",

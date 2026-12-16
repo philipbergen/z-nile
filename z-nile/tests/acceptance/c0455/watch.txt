@@ -10,3 +10,4 @@ z-nile/lib/sh.luau
 z-nile/tests/inputs.tsv
 z-nile/tests/lib/engine.luau
 z-nile/tests/lib/loops.luau
+z-nile/tests/lib/testprojects.luau

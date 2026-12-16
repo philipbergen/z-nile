@@ -18,4 +18,5 @@ z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fence.luau
 z-nile/tests/lib/schedule.luau
 z-nile/tests/lib/slow.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/run.luau

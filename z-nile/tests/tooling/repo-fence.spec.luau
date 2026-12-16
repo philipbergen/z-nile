@@ -35,10 +35,10 @@ local ROOTS: { string } = { "tracker", ".trackers/z-nile" }
 local HOMES: { string } = { "z-nile", "pickman" }
 local HAS_ROOT_HOME = false
 -- the checkout's registry, read at its root (c0120: this spec also runs from pickman/, see `checkout`)
-if fs.isFile(`{checkout}/z-nile/engine/projects.luau`) then
-	local okP, lib = pcall(require, "@znile/engine/projects")
+if fs.isFile(`{checkout}/z-nile/projects.toml`) then
+	local okP, lib = pcall(require, "@tests/lib/testprojects")
 	if not okP then
-		error(`repo-fence: z-nile/engine/projects.luau does not load: {lib}`)
+		error(`repo-fence: z-nile/tests/lib/testprojects.luau does not load: {lib}`)
 	end
 	local reg = (lib :: any).load(checkout)
 	ROOTS = (lib :: any).roots(reg)

@@ -17,6 +17,12 @@ scanners.CASES = {
 		witness = { text = "a --c\nb", result = "a \nb" },
 	},
 	{
+		name = "testgraph.stripComments",
+		module = "@tests/lib/graph",
+		call = "m.stripComments(text)",
+		witness = { text = "a --c\nb", result = "a \nb" },
+	},
+	{
 		name = "paths.rewrite",
 		module = "@znile/engine/paths",
 		call = 'm.rewrite(text, { c0001 = ".trackers/z-nile/issues/active/c0001" })',

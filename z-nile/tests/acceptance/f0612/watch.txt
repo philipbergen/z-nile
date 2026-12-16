@@ -20,3 +20,4 @@ z-nile/go/internal/trackerstate/bindvet_test.go
 z-nile/go/internal/trackerstate/trackerstate.go
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/testprojects.luau

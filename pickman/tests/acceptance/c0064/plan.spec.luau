@@ -2,7 +2,7 @@
 -- c0064 AC1: the publish plan, as pure data. Without the game place's variable Beta publishes the game to the
 -- start place as before c0064; with it, the game goes to its own place and the lobby, which is told the game
 -- place's id, to the start place. A bad id fails, naming the variable and never the key.
-local Beta = require("@scripts/lib/beta")
+local Beta = require("@pickman_scripts/lib/beta")
 local t = require("@tests/lib/t")
 
 local BASE: { [string]: string? } = {

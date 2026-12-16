@@ -47,4 +47,6 @@ z-nile/engine/trail.luau
 z-nile/engine/tributaries.luau
 z-nile/lib/sh.luau
 z-nile/tests/lib/fxclone.luau
+z-nile/tests/lib/sealcore.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/trackerfix.luau

@@ -14,4 +14,5 @@ z-nile/go/internal/livecmd/term_test.go
 z-nile/scripts/agy-status.sh
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/live.luau
+z-nile/tests/lib/testprojects.luau
 zn

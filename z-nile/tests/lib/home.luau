@@ -5,7 +5,7 @@
 -- selects its own check, zz-test lesson specs-pin-only-their-own-project), and the promoted homes.spec, which runs it on
 -- fixture homes to prove the rule reads the registry and not a list of names.
 local fs = require("@lune/fs")
-local graph = require("../../lib/graph")
+local graph = require("./graph")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 

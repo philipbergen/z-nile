@@ -1,6 +1,6 @@
 --!strict
 -- c0490: AC8: the API key never appears in an error, after retries or in publish.
-local OpenCloud = require("@scripts/lib/opencloud")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 

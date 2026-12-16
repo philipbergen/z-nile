@@ -4,7 +4,7 @@
 -- of a module (StarterPlayer). tests/meta applies this to every require in src.
 local fs = require("@lune/fs")
 -- c0120 override: the spec runs from its project's home after the move
-local graph = require("@znile/lib/graph")
+local graph = require("@znile/tests/lib/graph")
 local t = require("@tests/lib/t")
 
 return t.spec("c0390 src alias rule", function(it)

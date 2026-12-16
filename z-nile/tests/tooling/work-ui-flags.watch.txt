@@ -92,7 +92,9 @@ z-nile/go/internal/web/web.go
 z-nile/go/internal/wire/server.go
 z-nile/go/internal/wire/wire_test.go
 z-nile/lib/sh.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau
 z-nile/tests/tooling/app-links.node.js

@@ -5,9 +5,9 @@
 -- deploy-beta and runtime-test are unchanged: this command runs them with the file's settings,
 -- and drops any ROBLOX_* values it inherited. A missing file, a lost lease, a publish failure
 -- or a runtime failure exits non-zero. The key is never printed.
-local CicdConfig = require("@scripts/lib/cicdconfig")
-local Lease = require("@scripts/lib/lease")
-local LeaseFile = require("@scripts/lib/leasefile")
+local CicdConfig = require("@pickman_scripts/lib/cicdconfig")
+local Lease = require("@pickman_scripts/lib/lease")
+local LeaseFile = require("@pickman_scripts/lib/leasefile")
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")

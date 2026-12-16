@@ -739,9 +739,13 @@ z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/live.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/restackfix.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/speccache.luau
 z-nile/tests/lib/suspend.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
+z-nile/tests/lib/testselect.luau
+z-nile/tests/lib/testwatch.luau
 z-nile/tests/run.luau
 z-nile/tests/tooling/app-links.node.js
 z-nile/tests/tooling/app-live.node.js

@@ -6,7 +6,7 @@
 -- the other way round on disk (E2). Fixtures under .cache/c0185-place (this home's): a library `arcade` and a game
 -- `snake` that maps it, built with Rojo from here (a project path is relative to the current folder).
 local fs = require("@lune/fs")
-local graph = require("@znile/lib/graph")
+local graph = require("@tests/lib/graph")
 local place = require("@tests/lib/place")
 local placespec = require("@tests/lib/placespec")
 local process = require("@lune/process")

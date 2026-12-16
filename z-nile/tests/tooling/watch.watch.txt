@@ -64,12 +64,15 @@ z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/deploylist.luau
 z-nile/tests/lib/engine.luau
 z-nile/tests/lib/fakecli.luau
+z-nile/tests/lib/graph.luau
 z-nile/tests/lib/home.luau
 z-nile/tests/lib/netfix.luau
 z-nile/tests/lib/renamed.luau
 z-nile/tests/lib/restackfix.luau
 z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau
 z-nile/watch-check.luau
