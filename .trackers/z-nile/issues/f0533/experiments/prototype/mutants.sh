@@ -38,7 +38,7 @@ m scan-allows-question internal/dream/model.go 's/\*\?\["/*["/' 'ReadOutside'
 m scan-allows-bracket internal/dream/model.go 's/\*\?\["/*?"/' 'ReadOutside'
 m scan-allows-dotdot internal/dream/model.go 's/strings\.Contains\(t, "\.\."\) \|\|/false ||/' 'ReadOutside'
 m scan-allows-cd internal/dream/model.go 's/ \|\| t == "cd"//' 'ReadOutside'
-m scan-allows-absolute-outside internal/dream/model.go 's/if !ok \{\n(\t+)return false/if !ok \&\& false {\n$1return false/' 'ReadOutside'
+m scan-allows-absolute-outside internal/dream/model.go 's/if !ok \{\n(\t+)return false\n(\t+)\}\n(\t+)inside = true/if !ok \&\& false {\n$1return false\n$2}\n$3inside = true/' 'ReadOutside'
 m scan-allows-relative-outside internal/dream/model.go 's/if !strings\.HasPrefix\(t, "docs\/"\) && !strings\.HasPrefix\(t, "\.\/docs\/"\) \{/if false {/' 'ReadOutside'
 m scan-needs-no-docs internal/dream/model.go 's/return inside\n/return inside || true\n/' 'ReadOutside'
 m scan-drops-dot-docs internal/dream/model.go 's/ && !strings\.HasPrefix\(t, "\.\/docs\/"\)//' 'ReadOutside'
@@ -50,7 +50,7 @@ m head-last-token internal/cmd/dream/eval.go 's/tok = m\[1\]\n(\t+)break/tok = m
 m head-missing-not-refused internal/cmd/dream/eval.go 's/if code != 0 \|\| head == "" \{/if (code != 0 || head == "") \&\& false {/' 'EvalCaseHeadFromTheRound'
 m keep-line-always internal/cmd/dream/eval.go 's/strings\.TrimSpace\(held\) == ""/(strings.TrimSpace(held) == "" || true)/' 'EvalCaseFromVerdictChange'
 m keep-line-never internal/cmd/dream/eval.go 's/strings\.TrimSpace\(held\) == ""/(strings.TrimSpace(held) == "" \&\& false)/' 'EvalCaseHeadFromTheRound'
-m raft-cut-ignored internal/cmd/dream/eval.go 's/if cutBy != "" \{/if false {/' 'EvalCaseHeadFromTheRound'
+m raft-cut-ignored internal/cmd/dream/eval.go 's/if cutN != nil \{\n(\t+)c\.notReady/if cutN != nil \&\& false {\n$1c.notReady/' 'EvalCaseHeadFromTheRound'
 # review 002 F6: an id renamed while not done lands at its later add
 m landing-renamed-in-backlog-cut internal/cmd/dream/dream.go 's/if newest >= 0 && by\.done\[id\] \{/if newest >= 0 {/' 'RenamedInTheBacklog'
 # review 002 F9: the orders
@@ -65,4 +65,24 @@ m window-25-hours internal/dream/dream.go 's/\* 24 \* time\.Hour\), To/* 25 * ti
 m cron-any-exit-1-is-empty internal/cmd/dream/schedule.go 's/case code == 1 && strings\.Contains\(strings\.ToLower\(errText\), "no crontab"\):/case code == 1:/' 'DocsNameDream'
 m launchd-off-ignores-bootout internal/cmd/dream/schedule.go 's/if code != 0 \{\n(\t+)\/\/ a job that is not loaded/if false {\n$1\/\/ a job that is not loaded/' 'DocsNameDream'
 m cron-any-failure-is-empty internal/cmd/dream/schedule.go 's/default:\n(\t+)return nil, "", fmt\.Errorf\("crontab -l failed \(%d\): %s", code, strings\.TrimSpace\(errText\)\)/default:\n$1out = ""/' 'DocsNameDream'
+# review 003 F1: the scan by role
+m role-path-outside internal/dream/model.go 's/if !in \{/if !in \&\& false {/' 'ReadOutside'
+m role-path-unsafe internal/dream/model.go 's/case Path:\n(\t+)if unsafeWord\(v\) \{/case Path:\n$1if unsafeWord(v) \&\& false {/' 'ReadOutside'
+m role-unsafe-tilde internal/dream/model.go 's/strings\.HasPrefix\(v, "~"\) \|\|/false ||/' 'ReadOutside'
+m role-unsafe-dollar internal/dream/model.go 's/ContainsAny\(v, "\$`"\)/ContainsAny(v, "`")/' 'ReadOutside'
+m role-unsafe-backtick internal/dream/model.go 's/ContainsAny\(v, "\$`"\)/ContainsAny(v, "\$")/' 'ReadOutside'
+m role-unsafe-walk-up internal/dream/model.go 's/if seg == "\.\." \{/if seg == ".." \&\& false {/' 'ReadOutside'
+m role-glob-absolute internal/dream/model.go 's/if unsafeWord\(v\) \|\| strings\.HasPrefix\(v, "\/"\) \{/if unsafeWord(v) {/' 'ReadOutside'
+m role-unknown-tool internal/dream/model.go 's/roles, ok := table\[c\.Name\]\n(\t+)if !ok \{/roles, ok := table[c.Name]\n$1if !ok \&\& false {/' 'ReadOutside'
+m role-unknown-key internal/dream/model.go 's/role, ok := roles\[k\]\n(\t+)if !ok \{/role, ok := roles[k]\n$1if !ok \&\& false {/' 'ReadOutside'
+m role-command-unscanned internal/dream/model.go 's/case Command:\n(\t+)if !ScanTokens\(v, runDirs\) \{/case Command:\n$1if false {/' 'ReadOutside'
+m role-pattern-as-path internal/dream/model.go 's/"pattern": Ignore, "path": Path/"pattern": Path, "path": Path/' 'ReadOutside'
+# review 003 F2: a round's add, read as a landing is
+m round-add-newest internal/cmd/dream/eval.go 's/a := adds\[len\(adds\)-1\]/a := adds[0]/' 'EvalCasesKeepToTheWindow'
+m round-renamed-always-cut internal/cmd/dream/eval.go 's/if r\.treeAt\[c\.sha\]\[raft\+"\/"\+name\] \{/if true {/' 'EvalCaseHeadFromTheRound'
+m round-add-before-the-compaction internal/cmd/dream/eval.go 's/"--is-ancestor", c\.sha, a\.sha\); code == 0 \{/"--is-ancestor", c.sha, a.sha); code == 0 || true {/' 'RenamedInTheBacklog'
+# review 003 F3: the prep before the ruling
+m guess-prep-after-ruling internal/cmd/dream/eval.go 's/time\.Unix\(ct, 0\)\.Before\(at\)/(time.Unix(ct, 0).Before(at) || true)/' 'EvalCaseFromGuessChange'
+# review 003 F4: on after a failed bootout
+m launchd-on-ignores-bootout internal/cmd/dream/schedule.go 's/if bootCode != 0 \{/if bootCode != 0 \&\& false {/' 'DocsNameDream'
 exit $fails

@@ -144,8 +144,16 @@ func (s Schedule) On(ctx context.Context) (string, error) {
 		// the old job goes first (a job not loaded answers non-zero, which is fine): a tool the runner refuses stops On
 		// before any file is written
 		svc := fmt.Sprintf("gui/%d/%s", s.UID, s.label())
-		if _, _, _, err := s.Run(ctx, "launchctl", []string{"bootout", svc}, ""); err != nil {
+		_, bootErr, bootCode, err := s.Run(ctx, "launchctl", []string{"bootout", svc}, "")
+		if err != nil {
 			return "", err
+		}
+		if bootCode != 0 {
+			// nothing loaded answers non-zero; a job print still finds was not booted out, and a bootstrap over it would
+			// fail and leave it loaded with no file
+			if _, _, pcode, perr := s.Run(ctx, "launchctl", []string{"print", svc}, ""); perr != nil || pcode == 0 {
+				return "", fmt.Errorf("launchctl bootout failed (%d): %s", bootCode, strings.TrimSpace(bootErr))
+			}
 		}
 		if err := os.MkdirAll(filepath.Dir(s.plist()), 0o755); err != nil {
 			return "", err

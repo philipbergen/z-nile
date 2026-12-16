@@ -120,26 +120,37 @@ func TestF0533ModelStepSeesOnlyDocCopies(t *testing.T) {
 func TestF0533ReadOutsideDiscardsTheAnswer(t *testing.T) {
 	f := newFixture(t)
 	p := f.session(f.main, "cccccccc-3333", userTurn(f.now, "hello", nil))
-	// one case per rule of ScanCall, each naming docs as well, so that no other rule discards it (review 002 F3)
+	// one case per rule of ScanCall (review 002 F3, review 003 F1): a value is judged by its role on claude's table (a path a
+	// tool opens, a glob read from the run folder, a shell command judged token by token, or text naming no place), and a tool
+	// or key the table does not name discards the answer; each command case names docs as well, so that no other rule decides it
+	read, bash := "Read", "Bash"
 	discard := map[string]map[string]any{
-		"an absolute path outside":     {"command": "cat " + p + " docs"},
-		"a home folder by ~":           {"file_path": "~/.claude/projects/x.jsonl"},
-		"a bare ~":                     {"command": "ls ~ docs"},
-		"a $":                          {"command": "grep -r x $HOME docs"},
-		"a backtick":                   {"command": "cat `echo docs` docs"},
-		"a *":                          {"command": "cat docs/*"},
-		"a ?":                          {"command": "ls docs/a?c"},
-		"a [":                          {"command": "ls docs/[a-z]"},
-		"a ..":                         {"command": "cat docs/../x"},
-		"a cd":                         {"command": "cd docs"},
-		"a relative path not in docs/": {"command": "cat src/x.go docs"},
-		"a ./ path not in docs/":       {"command": "ls ./x/y docs"},
-		"a call naming no path":        {"command": "ls"},
-		"a relative walk up":           {"file_path": "../../.claude/projects/x.jsonl"},
-		"a glob":                       {"pattern": "/Users/*/.claude/**"},
+		"a path outside":                      {"@tool": read, "file_path": p},
+		"a path by ~":                         {"@tool": read, "file_path": "~/.claude/projects/x.jsonl"},
+		"a path by $":                         {"@tool": read, "file_path": "$HOME/.claude/projects/x.jsonl"},
+		"a path by a backtick":                {"@tool": read, "file_path": "`echo docs`/AGENTS.md"},
+		"a path walking up":                   {"@tool": read, "file_path": "docs/../../x.jsonl"},
+		"an absolute glob":                    {"@tool": "Glob", "pattern": "/Users/*/.claude/**"},
+		"a glob walking up":                   {"@tool": "Glob", "pattern": "../*"},
+		"a search path outside":               {"@tool": "Grep", "pattern": "review", "path": "/Users"},
+		"a tool the table does not name":      {"@tool": "Task", "max_turns": 3},
+		"a tool that writes":                  {"@tool": "Write", "file_path": "docs/x.md", "content": "y"},
+		"a key the table does not name":       {"@tool": read, "file_path": "docs/AGENTS.md", "bogus": "x"},
+		"a command: an absolute path outside": {"@tool": bash, "command": "cat " + p + " docs"},
+		"a command: a bare ~":                 {"@tool": bash, "command": "ls ~ docs"},
+		"a command: a $":                      {"@tool": bash, "command": "grep -r x $HOME docs"},
+		"a command: a backtick":               {"@tool": bash, "command": "cat `echo docs` docs"},
+		"a command: a *":                      {"@tool": bash, "command": "cat docs/*"},
+		"a command: a ?":                      {"@tool": bash, "command": "ls docs/a?c"},
+		"a command: a [":                      {"@tool": bash, "command": "ls docs/[a-z]"},
+		"a command: a ..":                     {"@tool": bash, "command": "cat docs/../x"},
+		"a command: a cd":                     {"@tool": bash, "command": "cd docs"},
+		"a command: a path not in docs/":      {"@tool": bash, "command": "cat src/x.go docs"},
+		"a command: a ./ path not in docs/":   {"@tool": bash, "command": "ls ./x/y docs"},
+		"a command naming no path":            {"@tool": bash, "command": "ls"},
 	}
 	for name, in := range discard {
-		f.fakeClaude(stream(pairsAnswer, map[string]any{"file_path": "docs/AGENTS.md"}, in))
+		f.fakeClaude(stream(pairsAnswer, map[string]any{"@tool": read, "file_path": "docs/AGENTS.md"}, in))
 		c := contradictions(f.mustDream(nil, "--cli", "claude"))
 		if !strings.Contains(c, "doc audit skipped: the model step read outside its folder") {
 			t.Errorf("%s: the answer was not discarded:\n%s", name, c)
@@ -155,12 +166,20 @@ func TestF0533ReadOutsideDiscardsTheAnswer(t *testing.T) {
 	}
 	f.home = link
 	keep := map[string]map[string]any{
-		"a relative read in docs/":                 {"file_path": "docs/AGENTS.md"},
-		"a ./docs/ read":                           {"file_path": "./docs/AGENTS.md"},
-		"an absolute read, the physical spelling":  {"file_path": "@PWD@/docs/z-nile/README.md"},
-		"an absolute read, the logical spelling":   {"file_path": "@LPWD@/docs/z-nile/README.md"},
-		"a search of docs":                         {"command": "grep -rn review docs"},
-		"a search of docs, two values in one call": {"pattern": "review", "path": "docs"},
+		"a relative read in docs/":                {"@tool": read, "file_path": "docs/AGENTS.md"},
+		"a command on a ./docs/ path":             {"@tool": bash, "command": "wc -l ./docs/AGENTS.md"},
+		"a ./docs/ read":                          {"@tool": read, "file_path": "./docs/AGENTS.md"},
+		"an absolute read, the physical spelling": {"@tool": read, "file_path": "@PWD@/docs/z-nile/README.md"},
+		"an absolute read, the logical spelling":  {"@tool": read, "file_path": "@LPWD@/docs/z-nile/README.md"},
+		"a shell search of docs, described":       {"@tool": bash, "command": "grep -rn review docs", "description": "Search for... per-layer review"},
+		"a search for a command line":             {"@tool": "Grep", "pattern": "./zn review", "path": "docs"},
+		"a search for a repository path":          {"@tool": "Grep", "pattern": "z-nile/README.md", "path": "docs"},
+		"a search for a pattern with $":           {"@tool": "Grep", "pattern": "review$", "path": "docs"},
+		"a search with ? and a file filter":       {"@tool": "Grep", "pattern": "per.?layer", "path": "docs", "glob": "*.md"},
+		"a search for a backticked command":       {"@tool": "Grep", "pattern": "`./zn rank`", "path": "docs", "output_mode": "content"},
+		"a search of the run folder":              {"@tool": "Grep", "pattern": "[gate]"},
+		"a glob in docs/":                         {"@tool": "Glob", "pattern": "docs/**/*.md"},
+		"a todo list":                             {"@tool": "TodoWrite", "todos": []any{map[string]any{"content": "read z-nile/README.md and/or AGENTS.md", "status": "pending"}}},
 	}
 	for name, in := range keep {
 		f.fakeClaude(stream(pairsAnswer, in))

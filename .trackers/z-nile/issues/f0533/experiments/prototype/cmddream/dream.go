@@ -49,12 +49,21 @@ type run struct {
 	nSessions      int
 	nRework, nDocs int
 	renames        []rename // the compaction commits on R's first-parent line and the ids each renamed
+	roundAdds      map[string][]roundAdd
+	treeAt         map[string]map[string]bool
 }
 
 type rename struct {
 	sha  string
+	pos  int // R's first-parent order, 0 is R
+	at   time.Time
 	ids  map[string]bool
 	read bool
+}
+
+type roundAdd struct {
+	sha string
+	at  time.Time
 }
 
 func (r *run) git(args ...string) (string, int) {
@@ -218,7 +227,10 @@ func (r *run) landings() map[string]landing {
 			}
 		}
 		cuts = append(cuts, cut{sha, pos, ids, read && len(maps) > 0, done})
-		r.renames = append(r.renames, rename{sha, ids, read && len(maps) > 0})
+		ct, _ := r.git("log", "-1", "--format=%ct", sha)
+		var sec int64
+		fmt.Sscan(strings.TrimSpace(ct), &sec)
+		r.renames = append(r.renames, rename{sha, pos, time.Unix(sec, 0), ids, read && len(maps) > 0})
 	}
 	res := map[string]landing{}
 	for id, as := range adds {
@@ -679,7 +691,7 @@ func (r *run) audit(cliName string, docs []string) string {
 	head := fmt.Sprintf("Model: %s %s %s (light review alias), cap %d tokens, used %d\n", cliName, model, effort, limit, used)
 	bad := 0
 	for _, in := range inputs {
-		if !rules.ScanCall(in, []string{dir, pdir}) {
+		if !rules.ScanCall(in, "claude-cli", []string{dir, pdir}) {
 			bad++
 		}
 	}
@@ -709,11 +721,11 @@ func (r *run) audit(cliName string, docs []string) string {
 	return b.String()
 }
 
-// readStream is the prototype's reader of claude's stream-json: the result text, the tokens and one string per tool call
-// (its input's string values joined by spaces, as f0529's ToolInputs gives one decoded string per call).
-func readStream(s string) (string, int, []string) {
+// readStream is the prototype's reader of claude's stream-json: the result text, the tokens and each tool call with its name and
+// its input's string values by key (the build's modelstep.ToolCalls, beside f0529's ToolInputs).
+func readStream(s string) (string, int, []rules.ToolCall) {
 	result, used := "", 0
-	var inputs []string
+	var inputs []rules.ToolCall
 	for _, l := range strings.Split(s, "\n") {
 		var o struct {
 			Type    string `json:"type"`
@@ -723,6 +735,7 @@ func readStream(s string) (string, int, []string) {
 				Usage   map[string]int `json:"usage"`
 				Content []struct {
 					Type  string         `json:"type"`
+					Name  string         `json:"name"`
 					Input map[string]any `json:"input"`
 				} `json:"content"`
 			} `json:"message"`
@@ -737,14 +750,13 @@ func readStream(s string) (string, int, []string) {
 				if c.Type != "tool_use" {
 					continue
 				}
-				var vals []string
-				for _, v := range c.Input {
+				call := rules.ToolCall{Name: c.Name, Inputs: map[string]string{}}
+				for k, v := range c.Input {
 					if s, ok := v.(string); ok {
-						vals = append(vals, s)
+						call.Inputs[k] = s
 					}
 				}
-				sort.Strings(vals)
-				inputs = append(inputs, strings.Join(vals, " "))
+				inputs = append(inputs, call)
 			}
 		case "result":
 			result = o.Result

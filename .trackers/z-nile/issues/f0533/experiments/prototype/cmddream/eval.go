@@ -190,8 +190,11 @@ func (r *run) evalCases(done []item, lands map[string]landing, blobs map[string]
 			if first(verdictRe.FindStringSubmatch(rb[specs[n]])) != "approve" || first(verdictRe.FindStringSubmatch(rb[specs[n-1]])) != "changes" {
 				continue
 			}
-			add, at := r.added(raft, filepath.Base(rounds[n]))
-			if add == "" || !r.win.Has(at) {
+			add, at, cutN := r.added(raft, filepath.Base(rounds[n]))
+			if cutN != nil {
+				at = cutN.at // a cut history is reported in the window of the compaction that cut it
+			}
+			if (add == "" && cutN == nil) || !r.win.Has(at) {
 				continue
 			}
 			k := roundRe.FindStringSubmatch(rounds[n-1])[1]
@@ -202,19 +205,12 @@ func (r *run) evalCases(done []item, lands map[string]landing, blobs map[string]
 			}
 			title := strings.TrimSpace(first(titleRe.FindStringSubmatch(doc)))
 			c := evalCase{id: fmt.Sprintf("%s-r%d-%s", strings.ToLower(raft), kn, rules.Kebab(title, 3)), source: "verdict change " + raft + " round " + k, target: "zz-review"}
-			addK, _ := r.added(raft, filepath.Base(rounds[n-1]))
-			// a raft a compaction renamed at or after the commit that added round k: its rounds' adds under today's id are
-			// the compaction's own, so its history is cut
-			cutBy := ""
-			for _, rn := range r.renames {
-				if guardutil.Resets(rn.ids, rn.read, raft) {
-					if _, code := r.git("merge-base", "--is-ancestor", addK, rn.sha); code == 0 {
-						cutBy = rn.sha
-					}
-				}
+			_, _, cutK := r.added(raft, filepath.Base(rounds[n-1]))
+			if cutN == nil {
+				cutN = cutK
 			}
-			if cutBy != "" {
-				c.notReady = fmt.Sprintf("%s's history is cut at %s (an id change)", raft, cutBy[:12])
+			if cutN != nil {
+				c.notReady = fmt.Sprintf("%s's history is cut at %s (an id change)", raft, cutN.sha[:12])
 				cases = append(cases, c)
 				continue
 			}
@@ -378,16 +374,64 @@ func (r *run) evalCases(done []item, lands map[string]landing, blobs map[string]
 	return b.String()
 }
 
-// added is the oldest commit reachable from R adding <raft>/<name>, and its time.
-func (r *run) added(raft, name string) (string, time.Time) {
-	out := mustOut(r.git("log", r.rev, "--no-renames", "--diff-filter=A", "--format=%H %ct", "--", ":(glob)**/"+raft+"/"+name))
-	ls := strings.Split(strings.TrimSpace(out), "\n")
-	f := strings.Fields(ls[len(ls)-1])
-	if len(f) != 2 {
-		return "", time.Time{}
+// added is the commit that added round <name> of <raft> under today's id, read as the landing commit is (G20): from one log
+// of every round's adds over R; with C the newest compaction that renamed the raft's id, no C gives the oldest add, C's own
+// tree holding the round under today's id gives a cut history (C returned), and otherwise the oldest add after C.
+func (r *run) added(raft, name string) (string, time.Time, *rename) {
+	if r.roundAdds == nil {
+		r.roundAdds = map[string][]roundAdd{}
+		out := mustOut(r.git("log", r.rev, "--no-renames", "--diff-filter=A", "--format=@%H %ct", "--name-only", "--", ":(glob)**/final-review-*.md"))
+		var cur roundAdd
+		for _, l := range strings.Split(out, "\n") {
+			if strings.HasPrefix(l, "@") {
+				f := strings.Fields(l[1:])
+				ct, _ := strconv.ParseInt(f[1], 10, 64)
+				cur = roundAdd{f[0], time.Unix(ct, 0)}
+			} else if l != "" {
+				k := filepath.Base(filepath.Dir(l)) + "/" + filepath.Base(l)
+				r.roundAdds[k] = append(r.roundAdds[k], cur) // newest first
+			}
+		}
 	}
-	ct, _ := strconv.ParseInt(f[1], 10, 64)
-	return f[0], time.Unix(ct, 0)
+	adds := r.roundAdds[raft+"/"+name]
+	if len(adds) == 0 {
+		return "", time.Time{}, nil
+	}
+	var c *rename
+	for i := range r.renames {
+		rn := &r.renames[i]
+		if guardutil.Resets(rn.ids, rn.read, raft) && (c == nil || rn.pos < c.pos) {
+			c = rn
+		}
+	}
+	if c == nil {
+		a := adds[len(adds)-1]
+		return a.sha, a.at, nil
+	}
+	if r.treeAt == nil {
+		r.treeAt = map[string]map[string]bool{}
+	}
+	if r.treeAt[c.sha] == nil {
+		r.treeAt[c.sha] = map[string]bool{}
+		for _, p := range strings.Split(mustOut(r.git("ls-tree", "-r", "--name-only", c.sha)), "\n") {
+			if strings.HasSuffix(p, ".md") {
+				r.treeAt[c.sha][filepath.Base(filepath.Dir(p))+"/"+filepath.Base(p)] = true
+			}
+		}
+	}
+	if r.treeAt[c.sha][raft+"/"+name] {
+		return "", time.Time{}, c
+	}
+	for i := len(adds) - 1; i >= 0; i-- {
+		a := adds[i]
+		if a.sha == c.sha {
+			continue
+		}
+		if _, code := r.git("merge-base", "--is-ancestor", c.sha, a.sha); code == 0 {
+			return a.sha, a.at, nil
+		}
+	}
+	return "", time.Time{}, nil
 }
 
 func mustOut(s string, _ int) string { return s }

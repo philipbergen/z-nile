@@ -51,21 +51,29 @@ hygiene() {
       exit 1
     }
     # every named in-package case exists (a -run that matches nothing passes, so the names are listed first)
-    local listed name
-    listed=$(GOTELEMETRY=off go test -list '.*' ./internal/cmd/dream ./cmd/znlive) || exit 1
+    local listed name t
+    # shellcheck source=/dev/null
+    source "$FENCE" || exit 1
+    mkdir -p "$PWD/../.cache" && t=$(mktemp -d "$PWD/../.cache/f0533-hygiene.XXXXXX") || exit 1
+    listed=$(TMPDIR="$t" GOTELEMETRY=off pickman_signal_jail -- go test -list '.*' ./internal/cmd/dream ./cmd/znlive)
+    local lrc=$?
+    [[ $lrc -eq 0 ]] || { rm -rf "$t"; exit 1; }
     for name in TestScheduleCronFirstOn TestScheduleCronOnTwice TestScheduleCronKeepsForeignLines \
       TestScheduleCronFailedListWritesNothing TestScheduleCronQuoteInPath TestScheduleCronStatus TestScheduleLaunchdOnStatusOff \
-      TestScheduleLaunchdOffBootoutFails TestScheduleLaunchdForeignPlist TestAuditDeadline TestLiveSpecsWatchEveryGoSource; do
+      TestScheduleLaunchdOffBootoutFails TestScheduleLaunchdOnBootoutFails TestScheduleLaunchdForeignPlist TestAuditDeadline \
+      TestLiveSpecsWatchEveryGoSource; do
       grep -qx "$name" <<<"$listed" || {
         echo "go test -list does not name $name" >&2
+        rm -rf "$t"
         exit 1
       }
     done
-    # shellcheck source=/dev/null
-    source "$FENCE" || exit 1
+    local rc=0
     GOTELEMETRY=off go vet "${pkgs[@]}" &&
-      GOTELEMETRY=off pickman_signal_jail -- go test -count=1 -timeout 600s ./internal/dream ./internal/cmd/dream &&
-      GOTELEMETRY=off pickman_signal_jail -- go test -count=1 -timeout 600s -run '^TestLiveSpecsWatchEveryGoSource$' ./cmd/znlive
+      TMPDIR="$t" GOTELEMETRY=off pickman_signal_jail -- go test -count=1 -timeout 600s ./internal/dream ./internal/cmd/dream &&
+      TMPDIR="$t" GOTELEMETRY=off pickman_signal_jail -- go test -count=1 -timeout 600s -run '^TestLiveSpecsWatchEveryGoSource$' ./cmd/znlive || rc=1
+    rm -rf "$t"
+    exit $rc
   )
 }
 

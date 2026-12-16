@@ -2,6 +2,7 @@ package dream
 
 import (
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -121,8 +122,108 @@ func SplitSeed(pairs []Pair, seedLine int) ([]Pair, bool) {
 
 var tokSplit = regexp.MustCompile("[\\s'\";|&<>()]+")
 
-// ScanCall keeps one tool call's decoded input only when it stays inside the run folder (runDirs: its spellings).
-func ScanCall(input string, runDirs []string) bool {
+// Role is what one string value of a tool call's input is.
+type Role int
+
+const (
+	// Ignore: text that names no place (a search pattern, a description, a filter).
+	Ignore Role = iota
+	// Path: a file or folder the tool opens.
+	Path
+	// RelGlob: a glob read from the tool's folder.
+	RelGlob
+	// Command: a shell command line, judged token by token (ScanTokens).
+	Command
+)
+
+// ToolCall is one tool call: its tool's name and its input's string values by key.
+type ToolCall struct {
+	Name   string
+	Inputs map[string]string
+}
+
+// ToolRoles gives, per runtime, the role of each string key of each tool the audit may use. A tool or key not listed
+// discards the answer; a runtime with no table is scanned with ScanTokens over all its values.
+var ToolRoles = map[string]map[string]map[string]Role{
+	"claude-cli": {
+		"Read":      {"file_path": Path},
+		"Glob":      {"pattern": RelGlob, "path": Path},
+		"Grep":      {"pattern": Ignore, "path": Path, "glob": Ignore, "type": Ignore, "output_mode": Ignore},
+		"LS":        {"path": Path},
+		"Bash":      {"command": Command, "description": Ignore},
+		"TodoWrite": {},
+	},
+}
+
+// unsafeWord: a value that names a place through the home folder, a variable, a command substitution or a walk up.
+func unsafeWord(v string) bool {
+	if strings.HasPrefix(v, "~") || strings.ContainsAny(v, "$`") {
+		return true
+	}
+	for _, seg := range strings.Split(v, "/") {
+		if seg == ".." {
+			return true
+		}
+	}
+	return false
+}
+
+// ScanCall keeps one tool call only when every string value of its input stays inside the run folder (runDirs: its
+// spellings), judged by its role on the runtime's table.
+func ScanCall(c ToolCall, runtime string, runDirs []string) bool {
+	table, ok := ToolRoles[runtime]
+	if !ok {
+		keys := make([]string, 0, len(c.Inputs))
+		for k := range c.Inputs {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		vals := make([]string, len(keys))
+		for i, k := range keys {
+			vals[i] = c.Inputs[k]
+		}
+		return ScanTokens(strings.Join(vals, " "), runDirs)
+	}
+	roles, ok := table[c.Name]
+	if !ok {
+		return false
+	}
+	for k, v := range c.Inputs {
+		role, ok := roles[k]
+		if !ok {
+			return false
+		}
+		switch role {
+		case Path:
+			if unsafeWord(v) {
+				return false
+			}
+			if strings.HasPrefix(v, "/") {
+				in := false
+				for _, d := range runDirs {
+					if v == d || strings.HasPrefix(v, d+"/") {
+						in = true
+					}
+				}
+				if !in {
+					return false
+				}
+			}
+		case RelGlob:
+			if unsafeWord(v) || strings.HasPrefix(v, "/") {
+				return false
+			}
+		case Command:
+			if !ScanTokens(v, runDirs) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// ScanTokens keeps one command line (or a runtime's joined values) only when it stays inside the run folder.
+func ScanTokens(input string, runDirs []string) bool {
 	inside := false
 	for _, t := range tokSplit.Split(input, -1) {
 		if t == "" {

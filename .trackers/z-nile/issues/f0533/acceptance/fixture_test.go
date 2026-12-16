@@ -612,14 +612,21 @@ func (f *fixture) jobHash() string {
 }
 
 // stream is a claude stream-json answer holding text in an assistant turn and the result, with usage; each input adds a tool
-// call before it (name "Tool", the input as given; the fake replaces @PWD@ in it with its own folder's physical path and
+// call before it (the tool's name under the key "@tool", the rest the input as given; the fake replaces @PWD@ in it with its own folder's physical path and
 // @LPWD@ with its logical one, under $HOME as dream made it).
 func stream(text string, inputs ...map[string]any) string {
 	usage := map[string]any{"input_tokens": 10, "output_tokens": 5}
 	var lines []string
 	for i, in := range inputs {
+		name, _ := in["@tool"].(string)
+		input := map[string]any{}
+		for k, v := range in {
+			if k != "@tool" {
+				input[k] = v
+			}
+		}
 		b, _ := json.Marshal(map[string]any{"type": "assistant", "message": map[string]any{"id": fmt.Sprintf("m0%d", i), "usage": usage,
-			"content": []any{map[string]any{"type": "tool_use", "id": fmt.Sprintf("u%d", i), "name": "Tool", "input": in}}}})
+			"content": []any{map[string]any{"type": "tool_use", "id": fmt.Sprintf("u%d", i), "name": name, "input": input}}}})
 		lines = append(lines, string(b))
 	}
 	turn, _ := json.Marshal(map[string]any{"type": "assistant", "message": map[string]any{"id": "m1", "usage": usage,

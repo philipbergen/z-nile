@@ -14,13 +14,17 @@
 - design-review-001 F14 (erred z-design): one-off: the docs specs were named to run while Luau specs are suspended, as lesson zz-test/no-vacuous-pass (outside this step group) warns
 - design-review-001 F15 (erred z-design): z-design/open-bullets-use-finding-ids
 - design-review-002 F1 (erred zz-test, upstream z-design): zz-test/one-rule-one-function
-- design-review-002 F2 (erred z-design, upstream zz-test): zz-test/measure-hand-written-readers-on-the-corpus
+- design-review-002 F2 (erred z-design, upstream zz-review): one-off: the eval head was read from a record written with the fix (trace.md) instead of what the round says it reviewed, and the corpus run measured that a head was found, not that it was the reviewed one
 - design-review-002 F3 (erred zz-test, upstream z-design): zz-test/guard-needs-its-own-case
 - design-review-002 F4 (erred zz-test, upstream z-design): zz-test/specs-set-host-markers-explicitly
 - design-review-002 F5 (erred z-design, upstream zz-review): z-design/trace-each-outcome-through-its-consumers
-- design-review-002 F6 (erred z-design, upstream zz-test): zz-test/kill-mutants-where-the-value-is-built
+- design-review-002 F6 (erred z-design): one-off: the landing rule's third branch was stated with no fixture input that reaches it, and the Edge bullet described the fixture wrongly
 - design-review-002 F7 (erred z-design): z-design/run-the-other-rafts-specs
-- design-review-002 F8 (erred z-design, upstream zz-test): zz-test/pin-fail-safes-where-they-act
+- design-review-002 F8 (erred z-design): one-off: the cron half was left to a black-box test that runs only on Linux, and a failed crontab -l was taken for an empty table
 - design-review-002 F9 (erred zz-test, upstream zz-review): zz-test/kill-mutants-where-the-value-is-built
 - design-review-002 F10 (erred zz-test, upstream z-design): zz-test/split-checks-share-one-boundary
 - design-review-002 F11 (erred z-design): one-off: guesses kept wording a later round superseded, and three small statements (where layers come from, the fixture's PATH, off after a failed bootout) were left implied
+- design-review-003 F1 (erred z-design, upstream zz-review): one-off: the scan judged every value of a tool call as a command line because the reader it used drops the tool name and the key, so ordinary searches of the docs would discard the answer; the fix keeps both and judges each value by its role
+- design-review-003 F2 (erred z-design, upstream zz-review): one-off: "the commit that added" a round was left undefined though rounds are added again by moves and compactions, the question the landing rule already answered for items, as lesson zz-rules/item-history-spans-moves-and-compaction (outside this step group) says
+- design-review-003 F3 (erred zz-test, upstream zz-review): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-003 F4 (erred z-design): one-off: answers of round 2 left a guess stale, copied step groups by hand, added a go test outside the jail and settled off but not on after a failed bootout

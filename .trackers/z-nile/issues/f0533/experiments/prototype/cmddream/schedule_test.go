@@ -207,6 +207,21 @@ func TestScheduleLaunchdOffBootoutFails(t *testing.T) {
 	}
 }
 
+func TestScheduleLaunchdOnBootoutFails(t *testing.T) {
+	ctx := context.Background()
+	s, f := newSchedule(t, "darwin", "")
+	_, _ = s.On(ctx)
+	before, _ := os.ReadFile(s.plist())
+	f.bootCode = 5
+	s.CLI = "agy" // a rewrite would change the file
+	if _, err := s.On(ctx); err == nil || !strings.HasPrefix(err.Error(), "launchctl bootout failed (5): ") {
+		t.Errorf("on over a loaded job whose bootout fails: %v", err)
+	}
+	if after, _ := os.ReadFile(s.plist()); string(after) != string(before) || !f.loaded {
+		t.Error("on rewrote or removed the file of a job still loaded")
+	}
+}
+
 func TestScheduleLaunchdForeignPlist(t *testing.T) {
 	ctx := context.Background()
 	s, f := newSchedule(t, "darwin", "")
