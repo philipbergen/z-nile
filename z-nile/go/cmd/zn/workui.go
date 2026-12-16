@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"znile/internal/cmd/cli"
@@ -31,6 +32,21 @@ func openWorkUI(rest []string, d deps) deps {
 	return d
 }
 
+func isTestBinary(path string) bool {
+	if path == "" {
+		return false
+	}
+	if strings.HasSuffix(filepath.Base(filepath.Clean(path)), ".test") {
+		return true
+	}
+	if realPath, err := filepath.EvalSymlinks(path); err == nil {
+		if strings.HasSuffix(filepath.Base(filepath.Clean(realPath)), ".test") {
+			return true
+		}
+	}
+	return false
+}
+
 func openApp(appArgs []string, d deps) {
 	appRoot, err := workUIRoot(d)
 	if err != nil {
@@ -42,6 +58,10 @@ func openApp(appArgs []string, d deps) {
 	case d.runApp != nil:
 		d.runApp(appArgs, liveOpts(d, appRoot))
 	case bin != "":
+		if isTestBinary(bin) {
+			fmt.Fprintf(d.stderr, "zn work --ui: refusing .test ZN_LIVE_BIN %q\n", bin)
+			return
+		}
 		if appRoot != "" {
 			appArgs = append(appArgs, "--page", appPageOf(appRoot))
 		}

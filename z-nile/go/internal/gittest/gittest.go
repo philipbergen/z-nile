@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"znile/internal/gitx"
 )
 
 // Name and Email are the identity every fixture commit carries.
@@ -126,21 +128,21 @@ func CleanPath() string {
 		kept = append(kept, p)
 	}
 	if len(kept) == 0 {
-		return "/usr/bin:/bin"
+		return gitx.PreferRealGitPath("/usr/bin:/bin")
 	}
-	return strings.Join(kept, string(os.PathListSeparator))
+	return gitx.PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator)))
 }
 
 // RealGit is the git binary a fixture runs: ZN_REAL_GIT when the dispatcher names it, else the first git on CleanPath.
 func RealGit(t testing.TB) string {
 	t.Helper()
 	if g := os.Getenv("ZN_REAL_GIT"); g != "" {
-		return g
+		return gitx.PreferRealGit(g)
 	}
 	for _, seg := range filepath.SplitList(CleanPath()) {
 		p := filepath.Join(seg, "git")
 		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
-			return p
+			return gitx.PreferRealGit(p)
 		}
 	}
 	t.Fatal("gittest: no git on PATH outside z-nile/bin")

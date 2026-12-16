@@ -14,6 +14,8 @@
 # On macOS, tests/lib/fence.luau also runs specs in a jail that denies every write to the checkout outside .cache.
 # The ref guard's hooks are the git-hooks/ folder beside this file (c0120: a project's home has none of its own).
 _pickman_fence_lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd -P)"
+zn_prefer_real_git_path() { :; }
+[[ -f $_pickman_fence_lib/gitpath.sh ]] && source "$_pickman_fence_lib/gitpath.sh"
 # The fence, in four steps, each callable alone (c0120 review 002 F1); pickman_fence runs them in this order:
 #   pickman_fence_ceiling <dir>    git never looks above <dir>/.cache: environment only, cannot fail, always first
 #   pickman_fence_refusals <dir>   reads only: a .cache that isn't a plain folder, or a sentinel that is a folder,
@@ -86,6 +88,7 @@ pickman_fence_env() {
   # for that one read (every inherited override, which could redirect it, code review 001 F1, and the inherited
   # ceiling, which could hide it from a project home, code review 002 F1; the shell keeps its ceiling, which nested
   # fences accumulate). Finding none refuses, in every mode: an empty answer never means "nothing to protect".
+  zn_prefer_real_git_path
   real=$(_pickman_fence_git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || real=
   if [[ -z $real ]]; then
     echo "fence: $here is in no git repository (or git can't read it); refusing. Stop and report this." >&2
@@ -277,6 +280,7 @@ pickman_guarded() {
   # 002 F1) and the caller's own environment, which is how the caller's git will act (a GIT_DIR it set itself).
   # Guarded when either names a protected repository; exit 1 when either read fails or finds nothing (the caller
   # treats that as guarded); unguarded only when both name unprotected repositories.
+  zn_prefer_real_git_path
   local clean own c
   clean=$(cd "$1" 2>/dev/null && _pickman_fence_git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
   own=$(cd "$1" 2>/dev/null && git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1

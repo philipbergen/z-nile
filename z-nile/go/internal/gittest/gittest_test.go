@@ -2,10 +2,13 @@ package gittest
 
 import (
 	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"znile/internal/cmd/cli"
+	"znile/internal/gitx"
 )
 
 // final-review-002 F1: a name Env is given replaces the session's value, which a command would otherwise read first;
@@ -56,5 +59,24 @@ func TestEnvDropsTheStep(t *testing.T) {
 		if name, value, _ := strings.Cut(kv, "="); strings.Contains(value, "the-step's") || name == "ZN_DISPATCH" && value != "given" {
 			t.Errorf("a fixture inherits %s", kv)
 		}
+	}
+}
+
+func TestCleanPathAndRealGitPreferDarwinMachOGit(t *testing.T) {
+	if runtime.GOOS != "darwin" || !gitx.IsXcrunGitShim("/usr/bin/git") {
+		t.Skip("darwin xcrun shim only")
+	}
+	want := gitx.PreferRealGit("/usr/bin/git")
+	if want == "/usr/bin/git" {
+		t.Skip("no developer-dir git on host")
+	}
+	t.Setenv("PATH", "/usr/bin:/bin")
+	t.Setenv("ZN_REAL_GIT", "")
+	if got := RealGit(t); got != want {
+		t.Fatalf("RealGit = %q, want %q", got, want)
+	}
+	wantDir := filepath.Dir(want)
+	if cp := CleanPath(); !strings.HasPrefix(cp, wantDir+":/usr/bin") {
+		t.Fatalf("CleanPath = %q, want %s ahead of /usr/bin", cp, wantDir)
 	}
 }

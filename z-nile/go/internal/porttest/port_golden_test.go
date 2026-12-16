@@ -24,6 +24,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"znile/internal/gitx"
 )
 
 // portTop is the checkout this file lies in.
@@ -331,7 +333,11 @@ func portPath() []string {
 			out = append(out, p)
 		}
 	}
-	return out
+	rewritten := gitx.PreferRealGitPath(strings.Join(out, string(os.PathListSeparator)))
+	if rewritten == "" {
+		return out
+	}
+	return filepath.SplitList(rewritten)
 }
 
 // portGit is the first git on portPath.
@@ -340,7 +346,7 @@ func portGit(t testing.TB) string {
 	for _, p := range portPath() {
 		file := filepath.Join(p, "git")
 		if st, err := os.Stat(file); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
-			return file
+			return gitx.PreferRealGit(file)
 		}
 	}
 	t.Fatal("no git on PATH")

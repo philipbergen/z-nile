@@ -24,3 +24,5 @@ Note (c0246 round 8 review): a "the tool refused" branch keyed on a non-zero exi
 **Note** (f0421 code review 006 F3, 2026-11-24): the refusal of a changed model was pinned by a case that gave `decide` a stand-in `join`, so `register` not returning the daemon's line, or `join` dropping it, failed nothing. Two mutants of the new parser also passed. Check: does one case run a real daemon that refuses (the live spec helper's own root and state folder) and expect `none` with the daemon's line at the command?
 
 **Note (c0460):** For tickets carrying `Mutants: mutants.md`, this question applies to `mutants.md`, written against the built code in `zz-execute` Phase 2 and audited in `zz-review` Code mode.
+
+**Also** (f0533 design review 002 F8): a read-modify-write of a shared table (`crontab -l` then `crontab -`) that treats every failed read as "empty" wipes the person's other jobs on a transient error. Only the one documented empty answer (exit 1 with `no crontab`) is empty; every other failure stops before any write, and a case drives each failure at every command that writes (on, off).

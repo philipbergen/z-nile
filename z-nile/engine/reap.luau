@@ -315,6 +315,60 @@ function reap.sessionRoot(procs: { Proc }, self: { number }): number?
 	return nil
 end
 
+-- A `go test` binary built in a temporary go-build* folder (`.../go-build<id>/.../<pkg>.test`).
+function reap.isGoTestBinary(command: string): boolean
+	local first = string.match(command, "^%s*(%S+)") or ""
+	local exe = (string.gsub(first, "^%-", ""))
+	if exe == "" or string.find(exe, ".app/Contents/", 1, true) ~= nil then
+		return false
+	end
+	local segs = string.split(exe, "/")
+	if #segs < 2 then
+		return false
+	end
+	local base = segs[#segs]
+	if #base <= 5 or base == "..test" or string.sub(base, -5) ~= ".test" then
+		return false
+	end
+	for i = 1, #segs - 1 do
+		if string.sub(segs[i], 1, 8) == "go-build" then
+			return true
+		end
+	end
+	return false
+end
+
+-- Detached `cmd.Dir = "/"` go-build*/*.test autostart orphans prove repository scope via their executable path or `--dir`.
+function reap.goTestCommandInScope(command: string, roots: { string }, scratch: { string }): boolean
+	if not reap.isGoTestBinary(command) then
+		return false
+	end
+	local tokens: { string } = {}
+	for tok in string.gmatch(command, "%S+") do
+		table.insert(tokens, tok)
+	end
+	if #tokens == 0 then
+		return false
+	end
+	local exe = (string.gsub(tokens[1], "^%-", ""))
+	if inScope(exe, roots, scratch) then
+		return true
+	end
+	for i = 2, #tokens do
+		local tok = tokens[i]
+		if tok == "--dir" and i < #tokens then
+			if inScope(tokens[i + 1], roots, scratch) then
+				return true
+			end
+		elseif string.sub(tok, 1, 6) == "--dir=" then
+			if inScope(string.sub(tok, 7), roots, scratch) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Claude Code runs each Bash command in a shell that sources one of its shell snapshots (`<config>/shell-snapshots/`;
 -- the config folder is `~/.claude` unless CLAUDE_CONFIG_DIR says otherwise, so only the last folder is matched)
 function reap.isToolShell(command: string): boolean
@@ -407,14 +461,18 @@ local function underNet(p: Proc, byPid: { [number]: Proc }): boolean
 	return false
 end
 
--- Whether every ancestor up to launchd is one of CHAIN; false when one is not, or is missing from the table
+-- Whether every ancestor up to launchd is one of CHAIN (or a go-build*/*.test binary); false when one is not, or is missing from the table
 local function ownerless(p: Proc, byPid: { [number]: Proc }): boolean
 	local seen = 0
 	local at = p.ppid
 	while at ~= 1 do
 		seen += 1
 		local parent = byPid[at]
-		if parent == nil or seen > 64 or not reap.CHAIN[reap.name(parent.command)] then
+		if
+			parent == nil
+			or seen > 64
+			or not (reap.CHAIN[reap.name(parent.command)] or reap.isGoTestBinary(parent.command))
+		then
 			return false
 		end
 		at = parent.ppid
@@ -431,6 +489,7 @@ function reap.wantCwd(procs: { Proc }, opts: Options): { number }
 			if
 				p.deadline ~= nil
 				or reap.ORPHANABLE[reap.name(p.command)]
+				or reap.isGoTestBinary(p.command)
 				or reap.isToolShell(p.command)
 				or (opts.under ~= nil and p.ppid == opts.under)
 				or (opts.conversation ~= nil and p.conversation == opts.conversation)
@@ -511,6 +570,7 @@ function reap.decide(procs: { Proc }, opts: Options): { Target }
 		-- that is past its own `./zn run` deadline, or belongs to an ending session, is stopped like any other
 		local sheltered = underNet(p, byPid)
 		local scoped = inScope(p.cwd, opts.roots, opts.scratch)
+			or reap.goTestCommandInScope(p.command, opts.roots, opts.scratch)
 		-- the session's own tool shell is the session's wherever it has been (a `mktemp -d` clone, `/tmp`): ownership is
 		-- known by ancestry, and the folder scope is only a proxy for ownership when the owner is gone
 		local sessionShell = false
@@ -555,7 +615,7 @@ function reap.decide(procs: { Proc }, opts: Options): { Target }
 			scoped
 			and stamp ~= nil
 			and stamp + opts.grace < opts.now
-			and (reap.TARGETS[name] or reap.INTERPRETERS[name])
+			and (reap.TARGETS[name] or reap.INTERPRETERS[name] or reap.isGoTestBinary(p.command))
 			and (
 				string.find(p.command, ".app/Contents/", 1, true) == nil or reap.isFrameworkPython(p.command)
 			)
@@ -565,7 +625,7 @@ function reap.decide(procs: { Proc }, opts: Options): { Target }
 			why = "started by the session that is ending"
 		elseif
 			scoped
-			and (reap.ORPHANABLE[name] or reap.isToolShell(p.command))
+			and (reap.ORPHANABLE[name] or reap.isGoTestBinary(p.command) or reap.isToolShell(p.command))
 			and p.age >= opts.minAge
 			and not sheltered
 			and ownerless(p, byPid)

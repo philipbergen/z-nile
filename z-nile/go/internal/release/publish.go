@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"znile/internal/gitx"
 )
 
 // GitRunFunc executes a git command inside dir and returns stdout.
@@ -326,8 +328,16 @@ func defaultGitRunner(env []string) GitRunFunc {
 	return func(ctx context.Context, dir string, args ...string) ([]byte, error) {
 		cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
+		lookupEnv := env
+		if lookupEnv == nil {
+			lookupEnv = os.Environ()
+		}
+		gitPath, err := gitx.LookGitInEnv(dir, lookupEnv)
+		if err != nil {
+			return nil, fmt.Errorf("git %s: %w", args[0], err)
+		}
 		full := append([]string{"-C", dir}, args...)
-		cmd := exec.CommandContext(cctx, "git", full...)
+		cmd := exec.CommandContext(cctx, gitPath, full...)
 		cmd.Env = env
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout = &stdout

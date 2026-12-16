@@ -41,6 +41,7 @@ light.PROTECTED = {
 		"z-nile/guard-bash.luau",
 		"z-nile/specs.luau",
 		"z-nile/lib/fence.sh",
+		"z-nile/lib/gitpath.sh",
 		"z-nile/lib/ac.sh",
 		"z-nile/lib/locallimit.luau",
 		"z-nile/lib/watch.luau",

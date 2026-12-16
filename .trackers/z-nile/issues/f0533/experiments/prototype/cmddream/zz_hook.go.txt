@@ -1,0 +1,16 @@
+package main
+
+// f0533 prep prototype only: run.sh copies this into a scratch copy of cmd/zn, so `zn dream` reaches the prototype adapter.
+
+import (
+	"os"
+
+	protodream "znile/internal/cmd/dream"
+)
+
+func init() {
+	if len(os.Args) > 1 && os.Args[1] == "dream" {
+		wd, _ := os.Getwd()
+		os.Exit(protodream.Main(os.Args[2:], wd, os.Environ(), os.Stdout, os.Stderr))
+	}
+}
