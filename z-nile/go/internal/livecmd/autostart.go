@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -134,10 +135,16 @@ func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, e
 	args = append(args, "serve", "--dir", real, "--sock-dir", sockDir)
 	if named {
 		for _, f := range [][2]string{{"lost-after", o.lostAfter}, {"idle-exit", o.idleExit}, {"tick-every", o.tickEvery},
-			{"check-every", o.checkEvery}} {
+			{"check-every", o.checkEvery}, {"pool-idle", o.poolIdle}, {"pool-scratch", o.poolScratch}} {
 			if f[1] != "" {
 				args = append(args, "--"+f[0], f[1])
 			}
+		}
+		if o.poolMax > 0 {
+			args = append(args, "--pool-max", strconv.Itoa(o.poolMax))
+		}
+		if o.poolPerKey > 0 {
+			args = append(args, "--pool-per-key", strconv.Itoa(o.poolPerKey))
 		}
 	}
 	logPath := filepath.Join(real, "daemon.log")

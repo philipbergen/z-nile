@@ -262,6 +262,7 @@ z-nile/go/internal/livecmd/autostart.go
 z-nile/go/internal/livecmd/client.go
 z-nile/go/internal/livecmd/livecmd.go
 z-nile/go/internal/livecmd/opts.go
+z-nile/go/internal/livecmd/pool.go
 z-nile/go/internal/livecmd/serve.go
 z-nile/go/internal/livecmd/term.go
 z-nile/go/internal/livecmd/tty.go
@@ -308,6 +309,18 @@ z-nile/go/internal/slowtier/slowtier.go
 z-nile/go/internal/store/layer.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/store/tracker.go
+z-nile/go/internal/testpool/clone_darwin.go
+z-nile/go/internal/testpool/clone_other.go
+z-nile/go/internal/testpool/cpu_unix.go
+z-nile/go/internal/testpool/guardlog.go
+z-nile/go/internal/testpool/pool.go
+z-nile/go/internal/testpool/profile.go
+z-nile/go/internal/testpool/sweep_darwin.go
+z-nile/go/internal/testpool/sweep_other.go
+z-nile/go/internal/testpool/treemode_go124.go
+z-nile/go/internal/testpool/treemode_go125.go
+z-nile/go/internal/testpool/types.go
+z-nile/go/internal/testpool/worker.go
 z-nile/go/internal/trackerstate/bindvet.go
 z-nile/go/internal/trackerstate/trackerstate.go
 z-nile/go/internal/watchmap/capture.go

@@ -186,6 +186,7 @@ Rows are only ever appended. A row has nine columns: when, commit, +lines, -line
 - `./zn compact [--force]`
 - `./zn remap`
 - `./zn run [--time S] [--cpu S] -- <command>`, `./zn reap [--dry-run]`
+- `./zn live pool-exec`, `./zn live pool-status [--autostart]`, `./zn live pool-drain [--checkout DIR] [--kind spec|signal]` (macOS-only bounded pre-jailed CoW test worker pool under `znlive`, f0616; pools only `tests/run`, `go test`, and `*.test`, never general shell commands; `ZN_TEST_POOL=off` disables)
 - `./zn work [<R-id>]`, `./zn work next [--released <n>] [<R-id>]`, `./zn work queue`, `./zn work status`. With no raft, the session keeps taking the next raft `ready` would accept. From a project's folder that raft is in that project; from the checkout root it is any project. `--released` is how many rafts this session has released in a row. `queue` prints one line per raft that is not offered.
 - `./zn dispatch <id>`, `./zn dispatch new "<description>"`, `./zn dispatch <step> <id> [--mode design|raft|final]`, `./zn dispatch stop|retry|status <id>`, each with `--dry-run` (Dispatch) and a model step or `retry` with `--cli <name>`
 - `zn release [--dry-run] [--tag <name>] [--repo <owner/repo>] [--out-dir <dir>]` (or `./zn release` without `<R-id>`/`--force`): build `zn-darwin-arm64` from `origin/main`, generate `SHA256SUMS` and first-install notes, sync the commit if missing, and publish a GitHub Release to `philipbergen/z-nile`

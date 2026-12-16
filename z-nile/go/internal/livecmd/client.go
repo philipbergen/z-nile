@@ -28,19 +28,38 @@ func resolveDir(o *optsState) (dir string, named bool, err error) {
 
 // resolveDirFrom is resolveDir for a folder the caller names (term takes it from the CLI's payload).
 func resolveDirFrom(o *optsState, cwd string) (dir string, named bool, err error) {
-	// a relative ZN_LIVE_DIR would mean a different directory in every folder a command runs from
-	if env := os.Getenv("ZN_LIVE_DIR"); o.dir == "" && env != "" && !filepath.IsAbs(env) {
-		return "", false, fmt.Errorf("ZN_LIVE_DIR=%q is not absolute: name the state directory by its full path", env)
+	return resolveDirFromForOp(o, cwd, "", nil)
+}
+
+func resolveDirForOp(o *optsState, op string, env []string) (dir string, named bool, err error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", false, err
 	}
-	dir, err = where.StateDir(o.dir, os.Getenv("ZN_LIVE_DIR"), cwd)
+	return resolveDirFromForOp(o, cwd, op, env)
+}
+
+// resolveDirFromForOp resolves the live state directory for op, allowing pool ops against the default dir under ZN_BOUNDED_DEADLINE.
+func resolveDirFromForOp(o *optsState, cwd, op string, env []string) (dir string, named bool, err error) {
+	// a relative ZN_LIVE_DIR would mean a different directory in every folder a command runs from
+	liveDirEnv := envLookup(env, "ZN_LIVE_DIR")
+	if o.dir == "" && liveDirEnv != "" && !filepath.IsAbs(liveDirEnv) {
+		return "", false, fmt.Errorf("ZN_LIVE_DIR=%q is not absolute: name the state directory by its full path", liveDirEnv)
+	}
+	dir, err = where.StateDir(o.dir, liveDirEnv, cwd)
 	if err != nil {
 		return "", false, err
 	}
 	isDefault := where.IsDefaultDir(dir, cwd)
-	// a check (the spec fence, a probe under ./zn run) never reaches the real repository's live state
-	if isDefault && os.Getenv("ZN_LIVE_ALLOW_DEFAULT") != "1" {
-		for _, marker := range []string{"PICKMAN_FENCE_SPECS", "PICKMAN_TEST_FENCE", "ZN_BOUNDED_DEADLINE"} {
-			if os.Getenv(marker) != "" {
+	// a check (the spec fence, a probe under ./zn run) never reaches the real repository's live state;
+	// pool ops allow ZN_BOUNDED_DEADLINE while still refusing PICKMAN_FENCE_SPECS and PICKMAN_TEST_FENCE.
+	if isDefault && envLookup(env, "ZN_LIVE_ALLOW_DEFAULT") != "1" {
+		markers := []string{"PICKMAN_FENCE_SPECS", "PICKMAN_TEST_FENCE", "ZN_BOUNDED_DEADLINE"}
+		if op == "pool-exec" || op == "pool-status" || op == "pool-drain" {
+			markers = []string{"PICKMAN_FENCE_SPECS", "PICKMAN_TEST_FENCE"}
+		}
+		for _, marker := range markers {
+			if envLookup(env, marker) != "" {
 				return "", false, fmt.Errorf("refusing the repository's own state directory %s: %s is set, so this is a check or a probe. Name a throwaway directory with ZN_LIVE_DIR (or ZN_LIVE_ALLOW_DEFAULT=1 to mean it)", dir, marker)
 			}
 		}
@@ -64,7 +83,7 @@ func callBudget() time.Duration {
 // (a test's) may use them.
 func timingFlags(o *optsState) []string {
 	var named []string
-	for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "sock-dir"} {
+	for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "sock-dir", "pool-max", "pool-per-key", "pool-idle", "pool-scratch"} {
 		if o.visited[f] {
 			named = append(named, "--"+f)
 		}
@@ -247,7 +266,7 @@ func refusal(op, dir string, res wire.Result, stdout, stderr io.Writer) int {
 	case "storage", "probe":
 		fmt.Fprintf(stderr, "znlive %s: the live daemon cannot do that: %s. Fix the disk or permissions it names and repeat the op\n", op, why)
 		return ExitUnavailable
-	case "http":
+	case "http", "unavailable":
 		fmt.Fprintf(stderr, "znlive %s: %s\n", op, why)
 		return ExitUnavailable
 	case "closed":

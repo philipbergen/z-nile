@@ -35,6 +35,9 @@ source z-nile/lib/fence.sh || exit 1
 # jailed spec run that starts a check.sh, the jail refuses the sentinels outside its own .cache, which
 # pickman_home_fence waives by the jail's markers alone; anywhere else a refusal refuses.
 pickman_fence_all "$(pwd -P)" check || exit 1
+if [[ ${PICKMAN_FENCE_SPECS:-} != 1 && -z ${ZN_TEST_POOL:-} ]]; then
+  export ZN_TEST_POOL=on
+fi
 # The repository root, for checks that name the engine or the gate from a project's home ("$ZN_ROOT/zn").
 ZN_ROOT="$(pwd -P)"
 export ZN_ROOT
