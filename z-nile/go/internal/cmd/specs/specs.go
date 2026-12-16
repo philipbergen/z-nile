@@ -12,10 +12,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 
 	"znile/internal/cmd/guardutil"
@@ -23,6 +21,7 @@ import (
 	"znile/internal/cmd/trace"
 	"znile/internal/fsx"
 	"znile/internal/projects"
+	"znile/internal/slowtier"
 	"znile/internal/watchmap"
 )
 
@@ -167,7 +166,7 @@ func run(ctx context.Context, env guardutil.Env, args []string) (int, error) {
 	}
 	slowSet := map[string]bool{}
 	if o.project == "z-nile" {
-		if slowSet, err = loadSlow(env.RepoRoot); err != nil {
+		if slowSet, err = slowtier.Load(env.RepoRoot); err != nil {
 			return 1, err
 		}
 	}
@@ -195,36 +194,6 @@ func collect(home string) []string {
 		return nil // an unreadable folder holds nothing to collect, as in the original
 	})
 	return out
-}
-
-var durationLineRe = regexp.MustCompile(`^([0-9.]+)\t(\S+)$`)
-
-// loadSlow is the slow tier, z-nile/tests/slow.tsv: `<seconds>\t<path>` lines of which only the paths matter. A missing
-// file is an empty tier; a malformed one is refused whole.
-func loadSlow(root string) (map[string]bool, error) {
-	file := filepath.Join(root, "z-nile", "tests", "slow.tsv")
-	raw, err := os.ReadFile(file)
-	if err != nil {
-		return map[string]bool{}, nil
-	}
-	out := map[string]bool{}
-	for _, line := range strings.Split(string(raw), "\n") {
-		if line == "" {
-			continue
-		}
-		m := durationLineRe.FindStringSubmatch(line)
-		if m == nil || out[m[2]] {
-			return nil, fmt.Errorf("invalid slow-tier manifest: %s", file)
-		}
-		if _, err := strconv.ParseFloat(m[1], 64); err != nil {
-			return nil, fmt.Errorf("invalid slow-tier manifest: %s", file)
-		}
-		out[m[2]] = true
-	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("invalid slow-tier manifest: %s", file)
-	}
-	return out, nil
 }
 
 // runSpecs starts the spec runner on files and reads what it recorded for each. code is 0 only when the runner passed and

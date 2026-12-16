@@ -1130,11 +1130,15 @@ end
 local function runSlow(dir: string, head: string)
 	print("watch-net: slow tier")
 	-- c0581 R14: the net runs the whole z-nile Luau suite even while the gate suspends it
-	local slow = process.exec(
-		"bash",
-		{ "z-nile/check.sh", "--slow" },
-		{ cwd = dir, env = { ZN_LUAU_SPECS = "run", ZN_GO_TEST_CACHE = "off", ZN_STATIC_CACHE = "off" } }
-	)
+	local slow = process.exec("bash", { "z-nile/check.sh", "--slow" }, {
+		cwd = dir,
+		env = {
+			ZN_LUAU_SPECS = "run",
+			ZN_GO_TEST_CACHE = "off",
+			ZN_STATIC_CACHE = "off",
+			ZN_PROOF_CACHE = "off",
+		},
+	})
 	if slow.ok then
 		print("watch-net: slow tier passed")
 		return
@@ -1172,11 +1176,15 @@ local function runOnce(main: string, ready: string?)
 		return
 	end
 	print(`watch-net: fast suite of every project in {dir}`)
-	local ran = process.exec(
-		"bash",
-		{ "z-nile/check.sh", "--full" },
-		{ cwd = dir, env = { ZN_LUAU_SPECS = "run", ZN_GO_TEST_CACHE = "off", ZN_STATIC_CACHE = "off" } }
-	)
+	local ran = process.exec("bash", { "z-nile/check.sh", "--full" }, {
+		cwd = dir,
+		env = {
+			ZN_LUAU_SPECS = "run",
+			ZN_GO_TEST_CACHE = "off",
+			ZN_STATIC_CACHE = "off",
+			ZN_PROOF_CACHE = "off",
+		},
+	})
 	local output = ran.stdout .. "\n" .. ran.stderr
 	if ran.ok then
 		recordPass(dir, head, sources)

@@ -247,6 +247,7 @@ func (n *net) suite(ctx context.Context, mode string) (output string, code int, 
 	runEnv := stateutil.WithEnvOverride(n.env.Environ, "ZN_LUAU_SPECS", "run")
 	runEnv = stateutil.WithEnvOverride(runEnv, "ZN_GO_TEST_CACHE", "off")
 	runEnv = stateutil.WithEnvOverride(runEnv, "ZN_STATIC_CACHE", "off")
+	runEnv = stateutil.WithEnvOverride(runEnv, "ZN_PROOF_CACHE", "off")
 	res, err := proc.RunBounded(ctx, bash, []string{"z-nile/check.sh", mode}, proc.RunOptions{
 		Dir: n.wt.dir, Env: runEnv, Stdout: &out, Stderr: &said, Timeout: proc.MaxTimeout,
 	})

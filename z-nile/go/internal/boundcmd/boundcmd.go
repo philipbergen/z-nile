@@ -30,7 +30,7 @@ type Verdict struct {
 // ToolingTargets are the `lune run <target>` targets of the gate's own tooling: jailed, swept and CPU-limited by the runner.
 var ToolingTargets = setOf(
 	"tests/run", "z-nile/tests/run", "pickman/tests/run", "z-nile/affected", "z-nile/local-limit", "z-nile/watch-check",
-	"z-nile/reach-check", "z-nile/go-parity", "z-nile/record", "z-nile/roots", "z-nile/settings", "z-nile/static-cache", "z-nile/vacuous-exempt", "scripts/affected",
+	"z-nile/reach-check", "z-nile/go-parity", "z-nile/record", "z-nile/roots", "z-nile/settings", "z-nile/static-cache", "z-nile/proof-cache", "z-nile/vacuous-exempt", "scripts/affected",
 )
 
 var (

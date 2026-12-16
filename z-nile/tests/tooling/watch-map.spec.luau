@@ -432,7 +432,7 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 	-- c0581 R14: the runner's children inherit ZN_LUAU_SPECS=run (R12), so a net started inside a spec run has it already;
 	-- this case starts the net with it empty, so only the net's own override can make it run
 	it(
-		"watch-net's full and slow runs start with ZN_LUAU_SPECS=run when the net is started without it",
+		"watch-net's full and slow runs start with ZN_LUAU_SPECS=run when the net is started without it, and with ZN_PROOF_CACHE=off and ZN_STATIC_CACHE=off when it is started with both on",
 		function()
 			local f = trackerfix.new("watchmap-net-env", { [".trackers/next"] = NEXT })
 			local hold = `{f.base}/env-hold`
@@ -442,7 +442,9 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 				"z-nile/check.sh",
 				"#!/usr/bin/env bash\nH='"
 					.. hold
-					.. '\'\nm=${1#--}\nprintf \'%s\\n\' "ZN_LUAU_SPECS=${ZN_LUAU_SPECS-unset}" > "$H/env-$m"\nexit 0\n'
+					.. '\'\nm=${1#--}\nprintf \'%s\\n\' "ZN_LUAU_SPECS=${ZN_LUAU_SPECS-unset}" > "$H/env-$m"\n'
+					-- R0310 final-review-001 F6: the net's full and slow runs are uncached whatever it was started with
+					.. 'printf \'%s\\n\' "ZN_PROOF_CACHE=${ZN_PROOF_CACHE-unset} ZN_STATIC_CACHE=${ZN_STATIC_CACHE-unset}" > "$H/cache-$m"\nexit 0\n'
 			)
 			process.exec("chmod", { "+x", `{f.main}/z-nile/check.sh` })
 			fixture.git(f.main, { "add", "-A" })
@@ -455,10 +457,16 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 			fixture.git(f.main, { "add", "-A" })
 			fixture.git(f.main, { "commit", "-qm", "a source since the last pass" })
 			fixture.git(f.main, { "push", "-q", "origin", "HEAD:main" })
-			local ran = zn(f, { "watch-net" }, { ZN_LUAU_SPECS = "" })
+			local ran = zn(
+				f,
+				{ "watch-net" },
+				{ ZN_LUAU_SPECS = "", ZN_PROOF_CACHE = "on", ZN_STATIC_CACHE = "on" }
+			)
 			t.assert(has(ran, "slow tier passed"), ran)
 			t.expect(fs.readFile(`{hold}/env-full`)).toBe("ZN_LUAU_SPECS=run\n")
 			t.expect(fs.readFile(`{hold}/env-slow`)).toBe("ZN_LUAU_SPECS=run\n")
+			t.expect(fs.readFile(`{hold}/cache-full`)).toBe("ZN_PROOF_CACHE=off ZN_STATIC_CACHE=off\n")
+			t.expect(fs.readFile(`{hold}/cache-slow`)).toBe("ZN_PROOF_CACHE=off ZN_STATIC_CACHE=off\n")
 		end
 	)
 

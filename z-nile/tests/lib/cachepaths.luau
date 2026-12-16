@@ -145,6 +145,12 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/static-cache.luau"] = {
 		["local dir = staticcache.cacheDir(envMap)"] = "c0614: reads user cache dir via staticcache.cacheDir (contains substring .cache); writes only atomic receipts via staticcache.writePass",
 	},
+	["z-nile/lib/proofcache.luau"] = {
+		["return `{clean}/.cache/zn/proofs`"] = "c0613: user proof cache dir under HOME/.cache/zn/proofs; verified symlink-safe via dirSafe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
+		['local resolvedDefs = defsPath or ".cache/globalTypes.d.luau"'] = "c0613: read-only SHA-256 hash of downloaded globalTypes definitions via O_RDONLY|O_NOFOLLOW; writes nothing",
+		['if defsPath == nil or defsPath == ".cache/globalTypes.d.luau" then'] = "c0613: default globalTypes path check before linked-worktree main fallback; writes nothing",
+		["local fallback = `{mainRoot}/.cache/globalTypes.d.luau`"] = "c0613: read-only linked-worktree fallback SHA-256 hash of main checkout globalTypes definitions via O_RDONLY|O_NOFOLLOW; writes nothing",
+	},
 	["z-nile/lib/watch.luau"] = {
 		["return `{main}/.cache/watch-net`"] = "d0383: the net's files folder in the main checkout (a path the kick and the net write under; the fence guards it)",
 	},

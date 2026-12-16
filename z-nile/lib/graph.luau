@@ -502,7 +502,11 @@ end
 -- Remove Luau comments so require-like text in comments is never scanned. A small lexer: string
 -- literals ('', "", ``, [[ ]] / [=[ ]=]) are copied verbatim, so `--` or `--[[` inside a string
 -- never starts a comment; `---[[ ... --]]` toggles are line comments, as in Luau.
-function graph.stripComments(src: string): string
+-- With `blankStrings`, every string literal keeps its delimiters and loses its contents (`""`, `''`, an empty backtick
+-- pair, `[[]]` for any long bracket): a require call written inside a string, such as a Go regexp a spec embeds, is not
+-- a require (R0310 final-review-001 F5), while a require whose argument is an interpolated or long-bracket string is
+-- still seen as dynamic (final-review-002 F4).
+function graph.stripComments(src: string, blankStrings: boolean?): string
 	local out: { string } = {}
 	local i, n = 1, #src
 	local function longClose(at: number): (number?, number?)
@@ -537,12 +541,12 @@ function graph.stripComments(src: string): string
 					j += 1
 				end
 			end
-			table.insert(out, string.sub(src, i, j))
+			table.insert(out, if blankStrings then c .. c else string.sub(src, i, j))
 			i = j + 1
 		elseif c == "[" then
 			local closeEnd = longClose(i)
 			if closeEnd then
-				table.insert(out, string.sub(src, i, closeEnd))
+				table.insert(out, if blankStrings then "[[]]" else string.sub(src, i, closeEnd))
 				i = closeEnd + 1
 			else
 				table.insert(out, c)
@@ -556,6 +560,36 @@ function graph.stripComments(src: string): string
 	return table.concat(out)
 end
 
+-- The requires of one file: what each string-literal require resolves to, the specs that resolve to nothing, and
+-- whether any require call outside a string takes something other than a string literal (comments ignored; @lune
+-- builtins and interpolation lookalikes such as `require("{x}")` in strings skipped). `file` is relative to the
+-- current folder, or absolute. graph.build reads every file through it, and so does the done tree's static check
+-- (proofcache.validateDoneFast, R0310 final-review-001 F5): one reader of a file's requires.
+function graph.requiresOf(file: string, src: string, game: { GameRoot }?): ({ string }, { string }, boolean)
+	local from = if string.sub(file, 1, 1) == "/" then normalize(relative(absNormalize(file))) else file
+	local stripped = graph.stripComments(src)
+	local deps: { string } = {}
+	local unresolved: { string } = {}
+	for spec in string.gmatch(stripped, graph.REQUIRE_PATTERN) do
+		if string.sub(spec, 1, 6) ~= "@lune/" and not string.find(spec, "{", 1, true) then
+			local target = graph.resolve(from, spec, game)
+			if target then
+				table.insert(deps, target)
+			else
+				table.insert(unresolved, spec)
+			end
+		end
+	end
+	local dynamic = false
+	for arg in string.gmatch(graph.stripComments(src, true), "require%s*%(%s*([^%)\"'%s][^%)]*)%)") do
+		if arg ~= "" then
+			dynamic = true
+			break
+		end
+	end
+	return deps, unresolved, dynamic
+end
+
 -- `game` optionally injects the @game roots, passed to graph.resolve.
 function graph.build(roots: { string }, game: { GameRoot }?): Graph
 	local g: Graph = { files = {}, deps = {}, unresolved = {}, dynamic = {} }
@@ -563,24 +597,12 @@ function graph.build(roots: { string }, game: { GameRoot }?): Graph
 		graph.listLuau(root, g.files)
 	end
 	for _, file in g.files do
-		local src = graph.stripComments(fs.readFile(file))
-		local deps: { string } = {}
-		for spec in string.gmatch(src, graph.REQUIRE_PATTERN) do
-			-- skip @lune builtins and interpolation lookalikes such as `require("{x}")` in strings
-			if string.sub(spec, 1, 6) ~= "@lune/" and not string.find(spec, "{", 1, true) then
-				local target = graph.resolve(file, spec, game)
-				if target then
-					table.insert(deps, target)
-				else
-					table.insert(g.unresolved, { file = file, spec = spec })
-				end
-			end
+		local deps, unresolved, dynamic = graph.requiresOf(file, fs.readFile(file), game)
+		for _, spec in unresolved do
+			table.insert(g.unresolved, { file = file, spec = spec })
 		end
-		for arg in string.gmatch(src, "require%s*%(%s*([^%)\"'%s][^%)]*)%)") do
-			if arg ~= "" then
-				table.insert(g.dynamic, file)
-				break
-			end
+		if dynamic then
+			table.insert(g.dynamic, file)
 		end
 		g.deps[file] = deps
 	end

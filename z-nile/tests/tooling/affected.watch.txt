@@ -11,6 +11,7 @@ z-nile/engine/ids.luau
 z-nile/engine/projects.luau
 z-nile/engine/spend.luau
 z-nile/lib/ac.sh
+z-nile/lib/context.luau
 z-nile/lib/fence.sh
 z-nile/lib/graph.luau
 z-nile/lib/sh.luau
