@@ -70,12 +70,16 @@ func TestF0529AC2_SuiteShapeRefusals(t *testing.T) {
 			os.Rename(filepath.Join(f.Suite, "holdout", "h1-catch"), filepath.Join(f.Suite, "holdout", "c1-catch"))
 			edit(t, filepath.Join(f.Suite, "holdout", "c1-catch", "input.md"), "id: h1-catch", "id: c1-catch")
 		}, "c1-catch"},
+		// each baseline row below differs from a row that loads in one cell only (review 002 F4)
 		"baseline row without its content cell": {func(f *fixture) {
-			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | x |\n")
-		}, "baseline.md"},
+			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 20260101-000000-cases |\n")
+		}, "baseline.md: row 1: the content cell"},
 		"baseline row with a malformed content cell": {func(f *fixture) {
-			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | x | nothex |\n")
-		}, "baseline.md"},
+			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 20260101-000000-cases | "+strings.ToUpper(f.content())+" |\n")
+		}, "baseline.md: row 1: the content cell"},
+		"baseline row with a malformed from cell": {func(f *fixture) {
+			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | seed | "+f.content()+" |\n")
+		}, "baseline.md: row 1: the from cell"},
 		"symlinked gold": {func(f *fixture) {
 			p := filepath.Join(f.Suite, "cases", "c1-catch", "gold.md")
 			os.Remove(p)
@@ -162,7 +166,7 @@ func TestF0529AC2_LockFailsClosed(t *testing.T) {
 		"edited case, no relock": {func(f *fixture) { write(t, gold(f), "Expected verdict: approve\n") }, []string{"cases/c1-catch/gold.md", "--relock"}},
 		"edited grader":          {func(f *fixture) { edit(t, filepath.Join(f.Suite, "grader.md"), "- Q2:", "- Q2: Really:") }, []string{"grader.md"}},
 		"edited baseline": {func(f *fixture) {
-			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | x | "+f.content()+" |\n")
+			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 20260101-000000-cases | "+f.content()+" |\n")
 		}, []string{"baseline.md"}},
 		"new case, no relock": {func(f *fixture) {
 			from := filepath.Join(f.Suite, "cases", "c1-catch")

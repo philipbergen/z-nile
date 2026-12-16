@@ -17,3 +17,10 @@
 - design-review-001 F15 (erred z-design): one-off: a trip discarded every finished trial, left the work folder of a killed run forever, and gave no way to avoid the trip
 - design-review-001 F16 (erred z-design): one-off: G6 widened the captured tolerance without showing the owner the case where the two differ
 - design-review-001 F17 (erred none): one-off: small loose ends (a dead exclude sentence, the first relock, in-place record edits, the fake's counter race, G1's stale reason, two command lists)
+- design-review-002 F1 (erred z-design): one-off: the round-1 answer changed Compare and SetBaseline in the design's interface but not in the sequestered probe and E8's stubs
+- design-review-002 F2 (erred zz-arch, upstream z-design): zz-arch/read-own-facts-before-claiming
+- design-review-002 F3 (erred zz-review): one-off: round 1 recommended scanning the whole raw stream, which holds tool results full of the checkout's path from replayed history
+- design-review-002 F4 (erred z-design): one-off: the new from-cell rule was written without updating the fixtures that write from cells, so refusal cases could pass for the wrong fault
+- design-review-002 F5 (erred zz-review): one-off: round 1 recommended an empty GH_CONFIG_DIR without checking where gh keeps a login
+- design-review-002 F6 (erred z-design): z-design/limited-view-reviewers-start-outside-instruction-files
+- design-review-002 F7 (erred none): one-off: small loose ends (dry run and the work root, the first commit's title, PWD and OLDPWD, the aborted.json refusal's words)

@@ -186,7 +186,7 @@ func TestF0529AC5_PerModelRowsAndTSV(t *testing.T) {
 
 // setBaseline writes one row for (cases, claude-opus-5-5-high), measured on the suite's current cases, and relocks.
 func setBaseline(f *fixture, row string) {
-	write(f.t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 3 | "+row+" | seed | "+f.content()+" |\n")
+	write(f.t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 3 | "+row+" | 20260101-000000-cases | "+f.content()+" |\n")
 	f.lock("baseline")
 }
 

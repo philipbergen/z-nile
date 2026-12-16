@@ -95,8 +95,8 @@ func TestF0529AC3_CloneHoldsHistoricalDiffOnly(t *testing.T) {
 		if strings.Contains(f.seen("subject", id, 1, "znile"), "evals") {
 			t.Fatalf("%s: z-nile/evals is in the clone", id)
 		}
-		if strings.Contains(f.seen("subject", id, 1, "ls"), ".claude") {
-			t.Fatalf("%s: the historical .claude/settings.json (hooks) is in the clone", id)
+		if ls := f.seen("subject", id, 1, "ls"); strings.Contains(ls, ".claude") || strings.Contains(ls, ".agents") {
+			t.Fatalf("%s: a historical project hook file (.claude/settings.json, .agents/hooks.json) is in the clone: %q", id, ls)
 		}
 		if s := strings.TrimSpace(f.seen("subject", id, 1, "secrets")); s != "" {
 			t.Fatalf("%s: gold or notes reached the clone: %s", id, s)
@@ -185,10 +185,21 @@ func withPrefix(m map[string]string, p string) []string {
 func childEnvOK(t *testing.T, who string, env map[string]string, callerCount int, work string) {
 	t.Helper()
 	for _, k := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
-		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GH_TOKEN", "GITHUB_TOKEN", "SSH_AUTH_SOCK", "GROK_SESSION_ID"} {
+		"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "SSH_AUTH_SOCK", "GROK_SESSION_ID", "OLDPWD"} {
 		if _, ok := env[k]; ok {
 			t.Fatalf("%s saw %s", who, k)
 		}
+	}
+	// gh reads its token from the environment before any credential store: a fixed refused token hides a stored login
+	// (review 002 F5)
+	for _, k := range []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"} {
+		if env[k] != "zn-eval-refused" {
+			t.Fatalf("%s: %s is %q, want zn-eval-refused", who, k, env[k])
+		}
+	}
+	// PWD names the child's own folder, never the caller's checkout (review 002 F7)
+	if !strings.HasPrefix(env["PWD"], work+"/") {
+		t.Fatalf("%s: PWD %q is not under the work root %s", who, env["PWD"], work)
 	}
 	key := "GIT_CONFIG_KEY_" + strconv.Itoa(callerCount)
 	if env[key] != "test.probe" || env["GIT_CONFIG_VALUE_"+strconv.Itoa(callerCount)] != "kept" {
@@ -230,7 +241,7 @@ func TestF0529AC3_ChildEnvironment(t *testing.T) {
 	}
 	f.ExtraPath = []string{leakBin}
 	count := f.addConfigPair("test.probe", "kept")
-	f.ExtraEnv = append(f.ExtraEnv, "ZN_EVAL_LEAK=1", "GH_TOKEN=leak", "GITHUB_TOKEN=leak", "SSH_AUTH_SOCK=/leak",
+	f.ExtraEnv = append(f.ExtraEnv, "ZN_EVAL_LEAK=1", "GH_TOKEN=leak", "GITHUB_TOKEN=leak", "GH_ENTERPRISE_TOKEN=leak", "OLDPWD="+f.Root, "PWD="+f.Root, "SSH_AUTH_SOCK=/leak",
 		"GROK_SESSION_ID=leak", "GIT_DIR=/nonexistent/leak", "GIT_INDEX_FILE=/nonexistent/leak", "GIT_NAMESPACE=leak")
 	code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c1-*")
 	wantExit(t, code, 0, out, errOut)
@@ -356,6 +367,7 @@ func tripped(t *testing.T, f *fixture, code int, out, errOut string, what ...str
 	wt, _ := f.worktree()
 	c, o, e := f.run(wt, "demo", "--set-baseline", filepath.Join(dir, "aborted.json"))
 	wantExit(t, c, 3, o, e)
+	contains(t, "stderr", e, "eval: "+filepath.Join(dir, "aborted.json")+" is an aborted run, not a report")
 }
 
 func TestF0529AC3_TripwireStopsRun(t *testing.T) {
@@ -412,18 +424,35 @@ func TestF0529AC3_FastForwardIsNotATrip(t *testing.T) {
 	}
 }
 
-// TestF0529AC3_StaleWorkSwept: a run removes a dead run's folder (its .owner lock is free), keeps one whose .owner is
-// locked by a live process and one too young to have its .owner yet.
+// TestF0529AC3_StaleWorkSwept: in a work root eval marked as its own, a run removes a dead run's folder (run-named, its
+// .owner lock free), a run-named folder with no .owner and a half-made .new-* folder once older than 10 minutes, and
+// keeps a live run's folder (its .owner locked), the young ones, and every folder not named as a run's, whatever it
+// holds; a non-empty root without the mark is refused untouched; a dry run sweeps nothing (review 001 F15, 002 F2).
 func TestF0529AC3_StaleWorkSwept(t *testing.T) {
 	f := newFixture(t)
-	dead := filepath.Join(f.Work, "demo-20260101-000000-11111")
-	live := filepath.Join(f.Work, "demo-20260101-000000-22222")
-	young := filepath.Join(f.Work, "demo-20260101-000000-33333")
-	for _, d := range []string{dead, live} {
-		write(t, filepath.Join(d, ".owner"), "pid\n")
+	write(t, filepath.Join(f.Work, ".zn-eval-work-root"), "zn eval work root\n")
+	old := time.Now().Add(-time.Hour)
+	mk := func(name string, owner, aged bool) string {
+		d := filepath.Join(f.Work, name)
 		write(t, filepath.Join(d, "template", "x", "file"), "x\n")
+		if owner {
+			write(t, filepath.Join(d, ".owner"), "pid\n")
+		}
+		if aged {
+			if err := os.Chtimes(d, old, old); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return d
 	}
-	write(t, filepath.Join(young, "template", "x", "file"), "x\n")
+	dead := mk("demo-20260101-000000-11111", true, true)
+	live := mk("demo-20260101-000000-22222", true, true)
+	ownerlessOld := mk("demo-20260101-000000-33333", false, true)
+	ownerlessYoung := mk("demo-20260101-000000-44444", false, false)
+	newOld := mk(".new-55555-abcdef", true, true)
+	newYoung := mk(".new-66666-abcdef", true, false)
+	foreign := mk("photos", false, true)
+	foreignOwner := mk("other-tool-cache", true, true)
 	lf, err := os.OpenFile(filepath.Join(live, ".owner"), os.O_RDWR, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -432,17 +461,39 @@ func TestF0529AC3_StaleWorkSwept(t *testing.T) {
 	if err := syscall.Flock(int(lf.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		t.Fatal(err)
 	}
-	old := time.Now().Add(-time.Hour)
-	if err := os.Chtimes(dead, old, old); err != nil {
+	// a dry run neither sweeps nor needs the work root
+	code, out, errOut := f.run("", "demo", "--dry-run")
+	wantExit(t, code, 0, out, errOut)
+	if !exists(dead) {
+		t.Fatal("a dry run swept the work root")
+	}
+	code, out, errOut = f.run("", "demo", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 0, out, errOut)
+	for _, d := range []string{dead, ownerlessOld, newOld} {
+		if exists(d) {
+			t.Fatalf("the sweep kept %s", filepath.Base(d))
+		}
+	}
+	for _, d := range []string{live, ownerlessYoung, newYoung, foreign, foreignOwner} {
+		if !exists(filepath.Join(d, "template", "x", "file")) {
+			t.Fatalf("the sweep removed %s", filepath.Base(d))
+		}
+	}
+
+	// a non-empty root eval did not mark is refused, and nothing in it changes
+	g := newFixture(t)
+	g.Work = filepath.Join(g.T, ".cache", "someone-elses")
+	keep := filepath.Join(g.Work, "demo-20260101-000000-77777")
+	write(t, filepath.Join(keep, ".owner"), "pid\n")
+	if err := os.Chtimes(keep, old, old); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c1-*")
-	wantExit(t, code, 0, out, errOut)
-	if exists(dead) {
-		t.Fatal("a dead run's work folder was kept")
-	}
-	if !exists(filepath.Join(live, "template", "x", "file")) || !exists(filepath.Join(young, "template", "x", "file")) {
-		t.Fatal("a live or young run's work folder was removed")
+	code, out, errOut = g.run("", "demo", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 3, out, errOut)
+	contains(t, "stderr", errOut, g.Work)
+	contains(t, "stderr", errOut, "ZN_EVAL_WORK_ROOT")
+	if !exists(filepath.Join(keep, ".owner")) || exists(filepath.Join(g.Work, ".zn-eval-work-root")) || g.countCalls("subject", "c1-catch") != 0 {
+		t.Fatal("an unmarked work root was changed or used")
 	}
 }
 

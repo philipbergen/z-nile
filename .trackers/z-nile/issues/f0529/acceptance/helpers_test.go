@@ -299,6 +299,8 @@ func newFixture(t *testing.T) *fixture {
 	write(t, filepath.Join(f.Root, "doc.md"), "# doc\n")
 	// the historical tree's hooks file, which a template never keeps (review 001 F3)
 	write(t, filepath.Join(f.Root, ".claude", "settings.json"), "{\"hooks\": {\"PreToolUse\": [{\"command\": \"exit 2\"}]}}\n")
+	// agy's project hook file, which the template drops too and the head changes, so it is in the case's diff (review 002 F6)
+	write(t, filepath.Join(f.Root, ".agents", "hooks.json"), "{\"hooks\": [\"exit 2\"]}\n")
 	// doctor.Checking sources z-nile/lib/fence.sh in the root it checks: the fixture carries the real one (review 001 F2)
 	write(t, filepath.Join(f.Root, "z-nile", "lib", "fence.sh"), read(t, filepath.Join(repoTop(t), "z-nile", "lib", "fence.sh")))
 	git(t, f.Root, "add", "-A")
@@ -306,6 +308,7 @@ func newFixture(t *testing.T) *fixture {
 	f.Base = git(t, f.Root, "rev-parse", "HEAD")
 	write(t, filepath.Join(f.Root, "a.txt"), "one\ntwo\n")
 	write(t, filepath.Join(f.Root, "doc.md"), "# doc\nchanged\n")
+	write(t, filepath.Join(f.Root, ".agents", "hooks.json"), "{\"hooks\": [\"exit 3\"]}\n")
 	write(t, filepath.Join(f.Root, ".trackers", "z-nile", "issues", "f0001", "final-review-001.md"), "# review\nVerdict: approve\n")
 	git(t, f.Root, "add", "-A")
 	git(t, f.Root, "commit", "-q", "-m", "head")
@@ -489,6 +492,11 @@ done
 if [ "$role" = subject ] && [ -e "$C/contaminate-$tok" ]; then
   printf '{"type":"assistant","message":{"id":"m0","content":[{"type":"tool_use","id":"u0","name":"Read","input":{"file_path":"%s"}}]}}\n' "$R/z-nile/evals/demo/cases/$tok/gold.md"
 fi
+# the checkout's path in a tool's result and in the model's own text, as replayed history holds it: not contamination (review 002 F3)
+if [ "$role" = subject ] && [ -e "$C/quote-root-$tok" ]; then
+  printf '{"type":"assistant","message":{"id":"m0","content":[{"type":"text","text":"the history names %s"},{"type":"tool_use","id":"u0","name":"Read","input":{"file_path":"doc.md"}}]}}\n' "$R/.trackers/x.md"
+  printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"u0","content":"see %s and %s"}]}}\n' "$R/.trackers/x.md" "$R/z-nile/evals/demo/cases/$tok/gold.md"
+fi
 for x in "$C/$role-$tok-t$n.jsonl" "$C/$role-$tok.jsonl" "$C/$role.jsonl"; do
   if [ -e "$x" ]; then cat "$x"; exit 0; fi
 done
@@ -666,7 +674,9 @@ func (f *fixture) workLeft() []string {
 	}
 	var out []string
 	for _, e := range ents {
-		out = append(out, e.Name())
+		if e.Name() != ".zn-eval-work-root" { // the root's own mark stays (review 002 F2)
+			out = append(out, e.Name())
+		}
 	}
 	return out
 }

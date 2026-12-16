@@ -20,6 +20,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -52,15 +53,17 @@ var (
 	_ func(eval.Grader, eval.Case, string, []string, string) string                                       = eval.JudgePrompt
 	_ func(string, []eval.Question) ([]eval.JudgeAnswer, error)                                           = eval.ParseJudge
 	_ func([]eval.TrialRecord, string, int) eval.ModelResult                                              = eval.Summarize
-	_ func(*eval.BaselineRow, eval.ModelResult) (bool, string, []eval.Regression)                         = eval.Compare
+	_ func(*eval.BaselineRow, string, eval.ModelResult) (bool, string, []eval.Regression)                 = eval.Compare
 	_ func(*eval.Runner, context.Context, eval.Suite, []eval.Case, eval.Revision, guardutil.Spec, int) ([]eval.TrialRecord, error) = (*eval.Runner).RunCases
 	_ func(eval.Report) string                                                                            = eval.Report.Markdown
 	_ func(eval.Report) ([]byte, error)                                                                   = eval.Report.JSON
 	_ func(eval.Report) string                                                                            = eval.Report.TSV
 	_ func([]byte) (eval.Report, error)                                                                   = eval.ReadReport
 	_ func(string, eval.Report) (string, string, error)                                                   = eval.WriteReport
-	_ func(eval.Baseline, eval.Report) (eval.Baseline, error)                                             = eval.SetBaseline
+	_ func(eval.Baseline, string, eval.Report) (eval.Baseline, error)                                     = eval.SetBaseline
 	_ func(string) string                                                                                 = modelstep.FinalAnswer
+	_ func(string) []string                                                                               = modelstep.ToolInputs
+	_ []string                                                                                            = modelstep.ProjectHookFiles
 	_ func([]guardutil.ModelsLayer, []string, string, string, []string, func(string) bool) (*guardutil.Spec, []string, error) = guardutil.PickReviewer
 	_ func([]guardutil.ModelsLayer, string, string, string) (*guardutil.Spec, string, error)              = guardutil.ResolveActivityAlias
 	_ func(context.Context, guardutil.Env, []string) int                                                  = evalcmd.Run
@@ -249,6 +252,28 @@ func TestF0529ProbeFinalAnswer(t *testing.T) {
 	}
 }
 
+// ToolInputs returns the inputs of the model's own tool calls only: never a tool's result or the model's text (review
+// 002 F3); ProjectHookFiles names at least the hook and settings files of claude and agy (review 002 F6).
+func TestF0529ProbeToolInputs(t *testing.T) {
+	call := line(map[string]any{"type": "assistant", "message": map[string]any{"id": "m1", "content": []any{
+		map[string]any{"type": "tool_use", "id": "u1", "name": "Read", "input": map[string]any{"file_path": "/x/CALLED.md"}}}}})
+	result := line(map[string]any{"type": "user", "message": map[string]any{"content": []any{
+		map[string]any{"type": "tool_result", "tool_use_id": "u1", "content": "see /x/RESULT.md"}}}})
+	stream := turn("I will quote /x/TEXT.md") + "\n" + call + "\n" + result + "\n" + turn("done") + "\n"
+	got := strings.Join(modelstep.ToolInputs(stream), "\n")
+	if !strings.Contains(got, "/x/CALLED.md") || strings.Contains(got, "RESULT") || strings.Contains(got, "TEXT") {
+		t.Fatalf("ToolInputs gave %q", got)
+	}
+	if len(modelstep.ToolInputs("plain text /x/CALLED.md\n")) != 0 {
+		t.Fatal("plain text has no tool call")
+	}
+	for _, p := range []string{".claude/settings.json", ".claude/settings.local.json", ".agents/hooks.json"} {
+		if !slices.Contains(modelstep.ProjectHookFiles, p) {
+			t.Fatalf("ProjectHookFiles lacks %s: %v", p, modelstep.ProjectHookFiles)
+		}
+	}
+}
+
 func TestF0529ProbeRunCasesRevision(t *testing.T) {
 	root := os.Getenv("F0529_FX_ROOT")
 	s, err := eval.LoadSuite(context.Background(), root, "demo", os.Environ())
@@ -341,9 +366,9 @@ func TestF0529ProbeRunCasesRevision(t *testing.T) {
 
 func TestF0529AC7_StableSignatures(t *testing.T) {
 	f := newFixture(t)
-	out := overlayTest(t, "internal/eval", "zz_f0529_interfaces_probe_test.go", interfacesProbe, "^TestF0529Probe(Kinds|FinalAnswer)$",
+	out := overlayTest(t, "internal/eval", "zz_f0529_interfaces_probe_test.go", interfacesProbe, "^TestF0529Probe(Kinds|FinalAnswer|ToolInputs)$",
 		"F0529_FX_ROOT="+f.Root, "F0529_FX_BASE="+f.Base)
-	for _, name := range []string{"TestF0529ProbeKinds", "TestF0529ProbeFinalAnswer"} {
+	for _, name := range []string{"TestF0529ProbeKinds", "TestF0529ProbeFinalAnswer", "TestF0529ProbeToolInputs"} {
 		contains(t, "probe", out, "--- PASS: "+name)
 	}
 }

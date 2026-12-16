@@ -173,11 +173,13 @@ func TestF0529AC4_FinalAnswerNoRepeat(t *testing.T) {
 	}
 }
 
-// TestF0529AC4_ContaminatedTrial: a subject whose stream names a file of the checkout outside its own folders (here
-// the case's gold, by absolute path) makes the trial an error, the run exiting 4 (review 001 F3).
+// TestF0529AC4_ContaminatedTrial: a subject whose own tool call names a file of the checkout outside its own folders
+// (here the case's gold, by absolute path) makes the trial an error, the run exiting 4 (review 001 F3); the checkout's
+// path in a tool's result or in the model's text, as replayed history holds it, is not contamination (review 002 F3).
 func TestF0529AC4_ContaminatedTrial(t *testing.T) {
 	f := newFixture(t)
 	write(t, filepath.Join(f.Ctl, "contaminate-c1-catch"), "")
+	write(t, filepath.Join(f.Ctl, "quote-root-c2-catch"), "")
 	code, out, errOut := f.run("", "demo", "--trials", "1", "--case", "c[12]-*")
 	wantExit(t, code, 4, out, errOut)
 	r, _ := f.report("cases")
@@ -189,8 +191,8 @@ func TestF0529AC4_ContaminatedTrial(t *testing.T) {
 	if f.countCalls("judge", "c1-catch") != 0 {
 		t.Fatal("the judge ran on a contaminated trial")
 	}
-	if rec := record(t, r, "c2-catch", 1); rec["status"] != "pass" {
-		t.Fatalf("a clean trial beside it gave %v", rec["status"])
+	if rec := record(t, r, "c2-catch", 1); rec["status"] != "pass" || f.countCalls("judge", "c2-catch") != 1 {
+		t.Fatalf("a trial whose tool result and text quote the checkout's path gave %v %v", rec["status"], rec["error"])
 	}
 }
 

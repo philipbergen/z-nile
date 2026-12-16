@@ -155,7 +155,7 @@ type Regression struct {
 }
 
 func Summarize(records []TrialRecord, model string, trials int) ModelResult { panic(0) }
-func Compare(row *BaselineRow, m ModelResult) (compared bool, why string, regs []Regression) {
+func Compare(row *BaselineRow, content string, m ModelResult) (compared bool, why string, regs []Regression) {
 	panic(0)
 }
 
@@ -194,4 +194,4 @@ func (r Report) JSON() ([]byte, error)                                        { 
 func (r Report) TSV() string                                                  { panic(0) }
 func ReadReport(data []byte) (Report, error)                                  { panic(0) }
 func WriteReport(repoRoot string, r Report) (daily, runDir string, err error) { panic(0) }
-func SetBaseline(b Baseline, r Report) (Baseline, error)                      { panic(0) }
+func SetBaseline(b Baseline, content string, r Report) (Baseline, error)      { panic(0) }
