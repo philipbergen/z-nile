@@ -31,8 +31,6 @@ ac5_real_macos_e2e() {
 
   # Minimal throwaway git checkout outside the real repository
   git -C "$repo" init -q -b main || return 1
-  git -C "$repo" config user.name f0616-e2e || return 1
-  git -C "$repo" config user.email f0616-e2e@example.invalid || return 1
   cp "$ZN_ROOT/.luaurc" "$repo/.luaurc" || return 1
   mkdir -p "$repo/z-nile/lib" "$repo/z-nile/tests/lib" "$repo/z-nile/engine" "$repo/pickman/tests/lib"
   cp "$ZN_ROOT/z-nile/projects.toml" "$repo/z-nile/projects.toml" || return 1
@@ -111,7 +109,7 @@ return t.spec("f0616 real e2e", function(it)
 		local dpidFile = process.cwd .. ".cache/f0616-detached.pid"
 		local sp = process.exec("perl", {
 			"-e",
-			'exit if fork; setpgrp(0, 0); exit if fork; open my $f, ">", $ARGV[0] or die; print $f $$; close $f; select(undef, undef, undef, 30)',
+			'exit if fork; setpgrp(0, 0); exit if fork; open my $f, ">", $ARGV[0] or die; print $f $$; close $f; close STDIN; close STDOUT; close STDERR; select(undef, undef, undef, 30)',
 			dpidFile,
 		})
 		t.expect(sp.ok).toBe(true)
@@ -136,7 +134,7 @@ return t.spec("f0616 sigkill hold", function(it)
 		local dpidFile = process.cwd .. ".cache/f0616-sigkill-detached.pid"
 		local sp = process.exec("perl", {
 			"-e",
-			'exit if fork; setpgrp(0, 0); exit if fork; open my $f, ">", $ARGV[0] or die; print $f $$; close $f; select(undef, undef, undef, 30)',
+			'exit if fork; setpgrp(0, 0); exit if fork; open my $f, ">", $ARGV[0] or die; print $f $$; close $f; close STDIN; close STDOUT; close STDERR; select(undef, undef, undef, 30)',
 			dpidFile,
 		})
 		t.expect(sp.ok).toBe(true)
@@ -144,7 +142,7 @@ return t.spec("f0616 sigkill hold", function(it)
 	end)
 end)
 EOF
-  git -C "$repo" add -A && git -C "$repo" commit -q -m "seed" || return 1
+  git -C "$repo" add -A && git -C "$repo" -c user.name=f0616-e2e -c user.email=f0616-e2e@example.invalid commit -q -m "seed" || return 1
 
   # Start throwaway znlive daemon
   "$znlive_bin" serve --dir "$state_dir" --idle-exit 60s --pool-max 4 --pool-per-key 2 --pool-idle 30s --pool-scratch "$scratch_dir" >/dev/null 2>"$tmp/daemon.log" &
