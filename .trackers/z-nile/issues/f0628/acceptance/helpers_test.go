@@ -230,6 +230,7 @@ type fixture struct {
 	Log, Ctl, Suite    string
 	Base, Head         string
 	ExtraEnv           []string
+	CancelAt           int // > 0: the calibrate probe cancels the command's context when asked for answer CancelAt+1
 }
 
 // caseSpec is one fixture case.
@@ -914,6 +915,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	cmdeval "znile/internal/cmd/eval"
 	"znile/internal/cmd/guardutil"
@@ -936,23 +938,41 @@ type snap struct {
 }
 
 type answerReader struct {
-	lines  []string
-	served int
-	after  int
-	path   string
-	buf    []byte
-	out    *lockedBuf
-	snaps  []snap
+	mu       sync.Mutex
+	lines    []string
+	served   int
+	after    int
+	path     string
+	buf      []byte
+	out      *lockedBuf
+	snaps    []snap
+	cancelAt int    // > 0: when asked for line cancelAt+1, cancel the command's context and never return
+	cancel   func() // the command's context's cancel
+}
+
+func (r *answerReader) state() (int, []snap) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.served, append([]snap(nil), r.snaps...)
 }
 
 func (r *answerReader) Read(p []byte) (int, error) {
+	r.mu.Lock()
 	if len(r.buf) == 0 {
+		o := r.out.String()
+		sn := snap{Blocks: strings.Count(o, "--- output "),
+			Verdict: strings.Contains(o, "eval: disagree ") || strings.Contains(o, "eval: agreement ")}
+		if r.cancelAt > 0 && r.served == r.cancelAt {
+			r.snaps = append(r.snaps, sn)
+			r.mu.Unlock()
+			r.cancel()
+			select {} // a read that never returns, as a terminal's would not
+		}
 		if r.served >= len(r.lines) {
+			r.mu.Unlock()
 			return 0, io.EOF
 		}
-		o := r.out.String()
-		r.snaps = append(r.snaps, snap{Blocks: strings.Count(o, "--- output "),
-			Verdict: strings.Contains(o, "eval: disagree ") || strings.Contains(o, "eval: agreement ")})
+		r.snaps = append(r.snaps, sn)
 		if r.after > 0 && r.served == r.after && r.path != "" {
 			f, err := os.OpenFile(r.path, os.O_APPEND|os.O_WRONLY, 0o644)
 			if err == nil {
@@ -965,6 +985,7 @@ func (r *answerReader) Read(p []byte) (int, error) {
 	}
 	n := copy(p, r.buf)
 	r.buf = r.buf[n:]
+	r.mu.Unlock()
 	return n, nil
 }
 
@@ -976,13 +997,41 @@ func TestF0628ProbeCalibrate(t *testing.T) {
 		}
 	}
 	after, _ := strconv.Atoi(os.Getenv("F0628_EDIT_AFTER"))
+	cancelAt, _ := strconv.Atoi(os.Getenv("F0628_CANCEL_AT"))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	out := &lockedBuf{}
-	in := &answerReader{lines: answers, after: after, path: os.Getenv("F0628_EDIT_PATH"), out: out}
+	in := &answerReader{lines: answers, after: after, path: os.Getenv("F0628_EDIT_PATH"), out: out, cancelAt: cancelAt, cancel: cancel}
 	tty := os.Getenv("F0628_TTY") != "no"
 	var errb lockedBuf
-	code := cmdeval.Run(context.Background(), guardutil.Env{RepoRoot: os.Getenv("F0628_ROOT"), Environ: env, Stdin: in,
-		Stdout: out, Stderr: &errb, StdinIsTTY: func() bool { return tty }}, args)
-	b, _ := json.Marshal(map[string]any{"code": code, "stdout": out.String(), "stderr": errb.String(), "served": in.served, "snaps": in.snaps})
+	done := make(chan int, 1)
+	go func() {
+		done <- cmdeval.Run(ctx, guardutil.Env{RepoRoot: os.Getenv("F0628_ROOT"), Environ: env, Stdin: in,
+			Stdout: out, Stderr: &errb, StdinIsTTY: func() bool { return tty }}, args)
+	}()
+	late := make(chan struct{})
+	go func() {
+		<-ctx.Done()
+		time.Sleep(30 * time.Second)
+		close(late)
+	}()
+	var code int
+	select {
+	case code = <-done:
+	case <-late:
+		t.Fatal("cmd/eval.Run did not return within 30 seconds of its context ending")
+	case <-time.After(20 * time.Minute):
+		t.Fatal("cmd/eval.Run did not return")
+	}
+	if cancelAt > 0 {
+		select {
+		case <-ctx.Done():
+		default:
+			t.Fatal("the cancel point was never reached")
+		}
+	}
+	served, snaps := in.state()
+	b, _ := json.Marshal(map[string]any{"code": code, "stdout": out.String(), "stderr": errb.String(), "served": served, "snaps": snaps})
 	if err := os.WriteFile(os.Getenv("F0628_OUT"), b, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -1028,7 +1077,7 @@ func (f *fixture) calibrate(root string, args, answers []string, noTTY bool, edi
 	}()
 	runProbe(f.t, bin, cwd, "^TestF0628ProbeCalibrate$", "F0628_ENV="+string(envJSON), "F0628_ARGS="+string(argsJSON),
 		"F0628_ANSWERS="+string(ansJSON), "F0628_ROOT="+root, "F0628_OUT="+outFile, "F0628_TTY="+tty,
-		"F0628_EDIT_AFTER="+strconv.Itoa(editAfter), "F0628_EDIT_PATH="+editPath)
+		"F0628_EDIT_AFTER="+strconv.Itoa(editAfter), "F0628_EDIT_PATH="+editPath, "F0628_CANCEL_AT="+strconv.Itoa(f.CancelAt))
 	var r calResult
 	if err := json.Unmarshal([]byte(read(f.t, outFile)), &r); err != nil {
 		f.t.Fatalf("probe output: %v", err)
@@ -1065,4 +1114,28 @@ func tsvCells(t *testing.T, out, header string) map[string][]string {
 		rows[cells[0]+" "+cells[1]] = cells
 	}
 	return rows
+}
+
+// addTuningCases adds catch cases with the given ids to cases/ on the fixture's base and head, relocks and commits, so a
+// split has 10 or more cases (review 002 F1). Call it before f.worktree().
+func (f *fixture) addTuningCases(ids ...string) {
+	for _, id := range ids {
+		f.writeCase(caseSpec{split: "cases", id: id, kind: "catch", verdict: "changes", expect: []string{"two"}}, f.Base, f.Head)
+	}
+	f.lock("add tuning cases")
+	f.commitAll(f.Root, "more tuning cases")
+	git(f.t, f.Root, "push", "-q", "origin", "HEAD:main")
+	git(f.t, f.Root, "fetch", "-q", "origin")
+}
+
+// noEvalFiles asserts that no regular file exists under root's .cache/evals/demo (a tripped ablation or pairwise run
+// writes nothing: no report, no aborted.json, in no folder; review 002 F4).
+func noEvalFiles(t *testing.T, root string) {
+	t.Helper()
+	_ = filepath.WalkDir(filepath.Join(root, ".cache", "evals", "demo"), func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			t.Errorf("a tripped run wrote %s", p)
+		}
+		return nil
+	})
 }

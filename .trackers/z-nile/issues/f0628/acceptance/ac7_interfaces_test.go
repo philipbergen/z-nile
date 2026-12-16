@@ -225,6 +225,17 @@ func TestF0628ProbePure(t *testing.T) {
 		!strings.Contains(pp, "Better: tie | ") || strings.Count(pp, "d") > 16384+200 {
 		t.Fatalf("PairPrompt:\n%.2000s", pp)
 	}
+	// the prompt's own words hold no grade word or side name, letter case ignored; copied texts are kept as they are
+	// (review 002 F5: real reviews say pass and fail)
+	for _, w := range []string{"pass", "fail", "side a", "side b"} {
+		if strings.Contains(strings.ToLower(pp), w) {
+			t.Fatalf("PairPrompt's own words hold %q:\n%.2000s", w, pp)
+		}
+	}
+	pr := eval.PairPrompt(gq, eval.Case{ID: "c1", Body: "THE TASK", Gold: "THE GOLD"}, "Q1: PASS, side a fails", "Q1: FAIL", []string{"a.txt"}, "")
+	if !strings.Contains(pr, "## Output 1\nQ1: PASS, side a fails") || !strings.Contains(pr, "## Output 2\nQ1: FAIL") {
+		t.Fatalf("PairPrompt changed an output it copies:\n%.2000s", pr)
+	}
 	// ReadReport takes neither new schema
 	for _, schema := range []string{"zn-eval-ablate/1", "zn-eval-ab/1"} {
 		if _, err := eval.ReadReport([]byte("{\"schema\": \"" + schema + "\", \"target\": \"demo\"}")); err == nil {

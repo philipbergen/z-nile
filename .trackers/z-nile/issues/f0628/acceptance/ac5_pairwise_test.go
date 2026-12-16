@@ -229,10 +229,10 @@ func TestF0628AC5_PairJudgeTrips(t *testing.T) {
 	wantExit(t, code, 5, out, errOut)
 	contains(t, "stderr", errOut, "eval: REPOSITORY CHANGED while pair c1-catch trial 1")
 	contains(t, "stderr", errOut, "tripped.txt")
+	contains(t, "stderr", errOut, "; nothing written; run evals in a worktree nothing else edits (./zn worktree)")
+	lacks(t, "stderr", errOut, "aborted.json")
 	_ = os.Remove(filepath.Join(f.Root, "tripped.txt"))
-	if m, _ := filepath.Glob(filepath.Join(f.Root, ".cache", "evals", "demo", "ab", "*", "report.json")); len(m) != 0 {
-		t.Fatalf("a tripped pairwise run wrote a report: %v", m)
-	}
+	noEvalFiles(t, f.Root)
 }
 
 func TestF0628AC5_RefRefusals(t *testing.T) {
@@ -325,10 +325,10 @@ func TestF0628AC5_SubjectTripWritesNothing(t *testing.T) {
 	code, out, errOut := f.run("", "demo", "--ab", "qa-low", "qa-high", "--trials", "1", "--case", "c1-*", "--seed", "s1")
 	wantExit(t, code, 5, out, errOut)
 	contains(t, "stderr", errOut, "eval: REPOSITORY CHANGED while c1-catch trial 1")
+	contains(t, "stderr", errOut, "; nothing written; run evals in a worktree nothing else edits (./zn worktree)")
+	lacks(t, "stderr", errOut, "aborted.json")
 	_ = os.Remove(filepath.Join(f.Root, "tripped.txt"))
-	if m, _ := filepath.Glob(filepath.Join(f.Root, ".cache", "evals", "demo", "ab", "*", "*")); len(m) != 0 {
-		t.Fatalf("a tripped pairwise run wrote %v", m)
-	}
+	noEvalFiles(t, f.Root)
 	if n := len(f.calls("pair")); n != 0 {
 		t.Fatalf("the pairwise run judged pairs after the trip: %d", n)
 	}
@@ -346,4 +346,15 @@ func TestF0628AC5_RefWithoutInstructions(t *testing.T) {
 	git(t, f.Root, "checkout", "-q", "main")
 	code, out, errOut := f.run("", "demo", "--ab", "qa-none", "qa-high")
 	refused(t, f, f.Root, code, out, errOut, "z-nile/skills/zz-demo")
+}
+
+// TestF0628AC5_CalibrationLineFromTheWorkingTree: pairwise compares the record with the working tree, which matches it,
+// and with neither ref, which do not (review 002 F2).
+func TestF0628AC5_CalibrationLineFromTheWorkingTree(t *testing.T) {
+	f := newFixture(t)
+	f.variants()
+	f.writeRecord(f.Root, nineOfTen())
+	code, out, errOut := f.run("", "demo", "--ab", "qa-low", "qa-high", "--dry-run", "--seed", "s1")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "dry run", out, "eval: claude-opus-5-5-high: judge calibrated: 90% agreement with the owner (9/10, 2026-12-01)\n")
 }

@@ -16,3 +16,10 @@
 - design-review-001 F14 (erred z-design): one-off: the guard-scan dry run of zz-test/dry-run-promoted-specs-under-the-guard-scan was planned for the end of prep and not yet recorded at the draft
 - design-review-001 F15 (erred z-design): one-off: three judgement calls were made in the Design without a recorded guess
 - design-review-001 F16 (erred none): one-off: hardening notes on the record's authorship and the blocked read
+- design-review-002 F1 (erred z-design, upstream zz-review): one-off: the answer to a slack finding added slack only to the split that already had cases left over, and no case exercised the larger-split branch
+- design-review-002 F2 (erred zz-test, upstream z-design): zz-test/kill-mutants-where-the-value-is-built
+- design-review-002 F3 (erred zz-review): one-off: an experiment was asked for that the executor is refused by the rule it tests
+- design-review-002 F4 (erred zz-test, upstream z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-002 F5 (erred zz-review): one-off: "in any case" meant letter case and was read as every circumstance
+- design-review-002 F6 (erred z-design): one-off: four sentences left a key, a form, an assumption and an owner open
+- design-review-002 F7 (erred z-design): one-off: guesses were not rewritten when the answers changed what they describe

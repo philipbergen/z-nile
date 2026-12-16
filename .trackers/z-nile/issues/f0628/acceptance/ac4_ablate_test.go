@@ -367,11 +367,25 @@ func TestF0628AC4_SubjectTripWritesNothing(t *testing.T) {
 	code, out, errOut := f.run("", "demo", "--ablate", "lessons", "--trials", "1", "--case", "c1-*")
 	wantExit(t, code, 5, out, errOut)
 	contains(t, "stderr", errOut, "eval: REPOSITORY CHANGED while c1-catch trial 1")
+	contains(t, "stderr", errOut, "; nothing written; run evals in a worktree nothing else edits (./zn worktree)")
+	lacks(t, "stderr", errOut, "aborted.json")
 	_ = os.Remove(filepath.Join(f.Root, "tripped.txt"))
-	if m, _ := filepath.Glob(filepath.Join(f.Root, ".cache", "evals", "demo", "ablate", "*", "*")); len(m) != 0 {
-		t.Fatalf("a tripped ablation wrote %v", m)
-	}
+	noEvalFiles(t, f.Root)
 	if n := len(f.calls("subject")); n != 1 {
 		t.Fatalf("the ablation went on after the trip: %d subject calls", n)
 	}
+}
+
+// TestF0628AC4_CalibrationLineFromTheWorkingTree: the ablation's calibration line compares the record with the
+// working tree (the baseline side), not the ablated revision (review 002 F2).
+func TestF0628AC4_CalibrationLineFromTheWorkingTree(t *testing.T) {
+	f := newFixture(t)
+	f.writeRecord(f.Root, nineOfTen())
+	code, out, errOut := f.run("", "demo", "--ablate", "lessons", "--dry-run")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "dry run", out, "eval: claude-opus-5-5-high: judge calibrated: 90% agreement with the owner (9/10, 2026-12-01)\n")
+	edit(t, filepath.Join(f.Root, "z-nile", "skills", "zz-demo", "SKILL.md"), "KEEP-TEXT", "KEEP-TEXT!")
+	code, out, errOut = f.run("", "demo", "--ablate", "lessons", "--dry-run")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "dry run", out, "eval: claude-opus-5-5-high: judge not calibrated (stale: z-nile/skills/zz-demo/SKILL.md changed)\n")
 }

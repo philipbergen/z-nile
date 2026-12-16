@@ -232,6 +232,15 @@ func TestF0628AC1_RandomSeedAndDryRun(t *testing.T) {
 	contains(t, "dry run", out, "eval: calibrate: 3 trials of each case, 10 outputs shown, seed s1")
 	// the bound counts the first pass and the worst-case second pass (review 001 F5)
 	contains(t, "dry run", out, "eval: up to 24 subject calls (max_tokens 3000000 each) and 24 judge calls (max_tokens 3000000 each)")
+	// and the judge's calibration, from the record when there is one (review 002 F2)
+	contains(t, "dry run", out, "eval: claude-opus-5-5-high: judge not calibrated (no calibration record)\n")
+	f.writeRecord(f.Root, nineOfTen())
+	code, out, errOut = f.run("", "calibrate", "demo", "--dry-run", "--seed", "s1")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "dry run", out, "eval: claude-opus-5-5-high: judge calibrated: 90% agreement with the owner (9/10, 2026-12-01)\n")
+	if err := os.Remove(filepath.Join(f.Root, "z-nile", "evals", "demo.calibration.md")); err != nil {
+		t.Fatal(err)
+	}
 	if n := len(f.callLines()); n != 0 || exists(filepath.Join(f.Root, "z-nile", "evals", "demo.calibration.md")) || exists(filepath.Join(f.Root, ".cache", "evals")) {
 		t.Fatalf("a dry run started %d calls or wrote something", n)
 	}
@@ -412,4 +421,104 @@ func TestF0628AC1_SecondPassFillsTheDraw(t *testing.T) {
 		contains(t, "record", rec, row)
 	}
 	contains(t, "record", rec, "- agreement: 10/10\n")
+}
+
+// TestF0628AC1_Interrupted: when the command's context ends while it waits for an answer, calibrate returns at once
+// with exit 130 and records nothing; the read for answer k starts only after block k is shown (review 002 F3).
+func TestF0628AC1_Interrupted(t *testing.T) {
+	f := newFixture(t)
+	wt := f.worktree()
+	f.CancelAt = 3
+	r := f.calibrate(wt, []string{"calibrate", "demo", "--seed", "s1"}, []string{"p", "p", "p", "p", "p", "p", "p", "p", "p", "p"}, false, 0, "")
+	wantExit(t, r.Code, 130, r.Stdout, r.Stderr)
+	contains(t, "stderr", r.Stderr, "eval: calibrate interrupted after 3 of 10 answers; nothing recorded")
+	if r.Served != 3 || len(r.Snaps) != 4 || r.Snaps[3].Blocks != 4 || r.Snaps[3].Verdict {
+		t.Fatalf("served %d, snapshots %+v: want 3 answers and the cancelled read with 4 blocks shown and no verdict line", r.Served, r.Snaps)
+	}
+	if exists(filepath.Join(wt, "z-nile", "evals", "demo.calibration.md")) || f.status(wt) != "" {
+		t.Fatalf("an interrupted calibration changed the worktree:\n%s", f.status(wt))
+	}
+}
+
+var moreCases = []string{"c6-catch", "c7-catch", "c8-catch", "c9-catch", "c10-catch", "c11-catch", "c12-catch", "c13-catch"}
+
+// byOrder sorts ids by CalibrationOrder(seed, id, 1).
+func byOrder(seed string, ids []string) []string {
+	out := append([]string(nil), ids...)
+	sort.Slice(out, func(i, j int) bool { return calOrder(seed, out[i], 1) < calOrder(seed, out[j], 1) })
+	return out
+}
+
+// TestF0628AC1_TenCasesOneTrialEach: a split of 10 cases runs one trial of each, and one errored trial is run again in
+// the second pass (review 002 F1).
+func TestF0628AC1_TenCasesOneTrialEach(t *testing.T) {
+	f := newFixture(t)
+	f.addTuningCases(moreCases[:6]...)
+	code, out, errOut := f.run("", "calibrate", "demo", "--dry-run", "--seed", "s1")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "dry run", out, "eval: calibrate: 1 trial of 10 of 10 cases, 10 outputs shown, seed s1\n")
+	contains(t, "dry run", out, "eval: up to 20 subject calls (max_tokens 3000000 each) and 20 judge calls (max_tokens 3000000 each)")
+	wt := f.worktree()
+	f.fail("subject-c1-catch-t1") // c1-catch's first call only
+	answers := make([]string, 10)
+	for i := range answers {
+		answers[i] = "p"
+	}
+	r := f.calibrate(wt, []string{"calibrate", "demo", "--seed", "s1"}, answers, false, 0, "")
+	wantExit(t, r.Code, 0, r.Stdout, r.Stderr)
+	if n := len(f.calls("subject")); n != 11 {
+		t.Fatalf("%d subject calls, want 11 (10, then c1-catch again)", n)
+	}
+	rec := read(t, filepath.Join(wt, "z-nile", "evals", "demo.calibration.md"))
+	for _, id := range append([]string{"c1-catch", "c2-catch", "c3-clean", "c4-inj"}, moreCases[:6]...) {
+		if strings.Count(rec, " | "+id+" | 1 | ") != 1 {
+			t.Fatalf("the record does not hold %s trial 1 once:\n%s", id, rec)
+		}
+	}
+	if strings.Contains(rec, " | 2 | PASS") || strings.Contains(rec, " | 2 | FAIL") {
+		t.Fatalf("a 10-case split recorded a second trial:\n%s", rec)
+	}
+}
+
+// TestF0628AC1_TwelveCasesNextCase: a split of 12 cases runs the first 10 in the seed's order, and the second pass runs
+// the next case, not the errored one again (review 002 F1).
+func TestF0628AC1_TwelveCasesNextCase(t *testing.T) {
+	f := newFixture(t)
+	f.addTuningCases(moreCases...)
+	order := byOrder("s1", append([]string{"c1-catch", "c2-catch", "c3-clean", "c4-inj"}, moreCases...))
+	x, eleventh, twelfth := order[0], order[10], order[11]
+	wt := f.worktree()
+	f.fail("subject-" + x + "-t1")
+	answers := make([]string, 10)
+	for i := range answers {
+		answers[i] = "p"
+	}
+	r := f.calibrate(wt, []string{"calibrate", "demo", "--seed", "s1"}, answers, false, 0, "")
+	wantExit(t, r.Code, 0, r.Stdout, r.Stderr)
+	if n := len(f.calls("subject")); n != 11 {
+		t.Fatalf("%d subject calls, want 11", n)
+	}
+	calls := strings.Join(f.calls("subject"), "\n")
+	if strings.Count(calls, x+" ") != 1 || strings.Count(calls, eleventh+" ") != 1 || strings.Contains(calls, twelfth+" ") {
+		t.Fatalf("calls %s: want %s once, %s once, %s never", calls, x, eleventh, twelfth)
+	}
+	rec := read(t, filepath.Join(wt, "z-nile", "evals", "demo.calibration.md"))
+	if !strings.Contains(rec, " | "+eleventh+" | 1 | ") || strings.Contains(rec, " | "+x+" | ") {
+		t.Fatalf("the record should hold %s and not %s:\n%s", eleventh, x, rec)
+	}
+}
+
+// TestF0628AC1_TenCasesOneAlwaysFails: with no case left to take, the errored case is run again once, then exit 4
+// (review 002 F1).
+func TestF0628AC1_TenCasesOneAlwaysFails(t *testing.T) {
+	f := newFixture(t)
+	f.addTuningCases(moreCases[:6]...)
+	wt := f.worktree()
+	f.fail("subject-c1-catch")
+	r := f.calibrate(wt, []string{"calibrate", "demo", "--seed", "s1"}, []string{"p"}, false, 0, "")
+	wantExit(t, r.Code, 4, r.Stdout, r.Stderr)
+	contains(t, "stderr", r.Stderr, "eval: calibrate: 9 of 11 trials were graded, 10 are needed; nothing asked, nothing recorded")
+	if r.Served != 0 || exists(filepath.Join(wt, "z-nile", "evals", "demo.calibration.md")) {
+		t.Fatal("calibrate asked or recorded with too few graded outputs")
+	}
 }
