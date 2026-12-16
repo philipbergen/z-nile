@@ -7,8 +7,9 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0611"
 
-# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
-# `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: hooks route to native Go zn hook subcommands with zero lune, perl, or git rev-parse" lune run tests/run -- "$A/hooks-routing.spec.luau"
+check "AC2: zn list drops whole-tree audit, spawns zero git locally, and finishes under 15 ms" lune run tests/run -- "$A/fast-list.spec.luau"
+check "AC3: host.Locate and LocalGitPlaces resolve local repos and worktrees with zero git spawns" lune run tests/run -- "$A/fast-locate.spec.luau"
+check "AC4: Go quality gates, cachepaths, restated docs, and narrowed Overrides specs pass" lune run tests/run -- "$A/go-and-docs.spec.luau"
 
 finish
