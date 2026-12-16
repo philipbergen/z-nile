@@ -7,6 +7,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
+local trackerfix = require("@tests/lib/trackerfix")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 local HERE = fixture.physical(".") :: string
@@ -20,7 +21,23 @@ local function hasXhigh(text: string): boolean
 	return string.find(string.lower(text), "xhigh", 1, true) ~= nil
 end
 
+local modelRepo: string? = nil
+
+local function ensureModelRepo(): string
+	if modelRepo ~= nil then
+		return modelRepo
+	end
+	local f = trackerfix.new("f0612-model-cmd")
+	fs.writeFile(`{f.main}/.models.toml`, fs.readFile(`{TOP}/.models.toml`))
+	fixture.git(f.main, { "add", ".models.toml" })
+	fixture.git(f.main, { "commit", "-q", "-m", "seed candidate .models.toml" })
+	fixture.git(f.main, { "push", "-q", "origin", "main" })
+	modelRepo = f.main
+	return f.main
+end
+
 local function znModel(args: { string }, extra: { [string]: string }?): (boolean, string, string)
+	local repo = ensureModelRepo()
 	local argv = { "model" }
 	for _, a in args do
 		table.insert(argv, a)
@@ -46,7 +63,7 @@ local function znModel(args: { string }, extra: { [string]: string }?): (boolean
 		end
 	end
 	local r = process.exec(`{TOP}/zn`, argv, {
-		cwd = TOP,
+		cwd = repo,
 		env = env,
 	})
 	return r.ok, r.stdout, r.stderr

@@ -300,7 +300,7 @@ local function validBindShell(opts: {
 	local raftActiveDir = if opts.nonActiveBacklog
 		then `.trackers/pickman/rafts/{opts.raftId}`
 		else `.trackers/pickman/rafts/active/{opts.raftId}`
-	table.insert(lines, `printf '# Trace\\n\\nCommit: {trSha}\\n' > "{raftActiveDir}/trace.md"`)
+	table.insert(lines, `printf '# Trace\\n\\nCommit: %s\\n' "{trSha}" > "{raftActiveDir}/trace.md"`)
 	table.insert(
 		lines,
 		`printf '# Final review 001\\n\\n## Findings\\nnone\\n\\n## Verdict\\nVerdict: {revVerdict}\\n' > "{raftActiveDir}/final-review-001.md"`
