@@ -23,3 +23,5 @@
 - design-review-002 F5 (erred zz-review): one-off: "in any case" meant letter case and was read as every circumstance
 - design-review-002 F6 (erred z-design): one-off: four sentences left a key, a form, an assumption and an owner open
 - design-review-002 F7 (erred z-design): one-off: guesses were not rewritten when the answers changed what they describe
+- design-review-003 F1 (erred zz-test, upstream z-design): one-off: a substring check was described in the Design as a rule on words and names
+- design-review-003 F2 (erred z-design, upstream zz-review): one-off: a borrowed line was paraphrased in two places instead of quoted once, and a third mode sharing it was not named
