@@ -9,6 +9,9 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-# check "AC1: <statement>" lune run tests/run -- "$A/<name>.spec.luau"
+check "AC1: c0117/dispatch-cli.spec.luau and c0282/dispatch.spec.luau match the whole-file narrowed pins with zero undeclared promoted-spec or runtime edits" \
+	lune run tests/run -- "$A/narrowed.spec.luau"
+check "AC2: the narrowed c0117/dispatch-cli.spec.luau and c0282/dispatch.spec.luau pass on today's dispatcher" \
+	lune run tests/run -- tests/acceptance/c0117/dispatch-cli.spec.luau tests/acceptance/c0282/dispatch.spec.luau
 
 finish
