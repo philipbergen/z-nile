@@ -132,6 +132,18 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/lib/goenv.sh"] = {
 		["local base=${XDG_CACHE_HOME:-$HOME/.cache}"] = "user cache root under HOME/.cache/zn/go-build for shared GOCACHE (c0609); checked for symlinks and probed before use, else falls back",
 	},
+	["z-nile/lib/staticcache.luau"] = {
+		['return path == ".cache"'] = "c0614: exclusion predicate matching .cache; writes nothing",
+		['or string.sub(path, 1, 7) == ".cache/"'] = "c0614: exclusion predicate matching .cache/ prefix; writes nothing",
+		['or string.sub(path, -7) == "/.cache"'] = "c0614: exclusion predicate matching /.cache suffix; writes nothing",
+		['or string.find(path, "/.cache/", 1, true) ~= nil'] = "c0614: exclusion predicate matching /.cache/ component; writes nothing",
+		["return `{clean}/.cache/zn/static-pass`"] = "c0614: user cache dir under HOME/.cache/zn/static-pass; verified symlink-safe via dirSafe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
+		["function staticcache.cacheDir(env: { [string]: string }): string?"] = "c0614: function name cacheDir after staticcache. contains substring .cache; returns user cache path",
+		['local resolvedDefs = defsPath or ".cache/globalTypes.d.luau"'] = "c0614: read-only SHA-256 hash of downloaded globalTypes definitions via O_RDONLY|O_NOFOLLOW; writes nothing",
+	},
+	["z-nile/static-cache.luau"] = {
+		["local dir = staticcache.cacheDir(envMap)"] = "c0614: reads user cache dir via staticcache.cacheDir (contains substring .cache); writes only atomic receipts via staticcache.writePass",
+	},
 	["z-nile/lib/watch.luau"] = {
 		["return `{main}/.cache/watch-net`"] = "d0383: the net's files folder in the main checkout (a path the kick and the net write under; the fence guards it)",
 	},
