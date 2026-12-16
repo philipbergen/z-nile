@@ -3,6 +3,7 @@ package eval
 
 import (
 	"context"
+	"errors"
 	"io"
 
 	"znile/internal/cmd/guardutil"
@@ -52,6 +53,7 @@ type Lock struct {
 }
 type BaselineRow struct {
 	Split, Model, From string
+	Content            string
 	Trials             int
 	Rates, Spreads     map[string]*float64
 }
@@ -67,19 +69,32 @@ type Suite struct {
 	Lock           Lock
 }
 
-func ParseInput(text, id, path string) (Case, error)                               { panic(0) }
-func ParsePayload(text, path string) (Payload, error)                              { panic(0) }
-func ParseGrader(text, target, path string) (Grader, error)                        { panic(0) }
-func ParseLock(text, path string) (Lock, error)                                    { panic(0) }
-func ParseBaseline(text, target, path string) (Baseline, error)                    { panic(0) }
-func (l Lock) Render() string                                                      { panic(0) }
-func (b Baseline) Render() string                                                  { panic(0) }
-func Digest(entries []LockEntry) string                                            { panic(0) }
-func LockFiles(files map[string][]byte) []LockEntry                                { panic(0) }
-func VerifyLock(l Lock, files map[string][]byte) error                             { panic(0) }
-func Relock(prev Lock, files map[string][]byte, date, reason string) (Lock, error) { panic(0) }
-func ReadSuiteFiles(repoRoot, target string) (map[string][]byte, error)            { panic(0) }
-func LoadSuite(repoRoot, target string) (Suite, error)                             { panic(0) }
+func ParseInput(text, id, path string) (Case, error)                                      { panic(0) }
+func ParsePayload(text, path string) (Payload, error)                                     { panic(0) }
+func ParseGrader(text, target, path string) (Grader, error)                               { panic(0) }
+func ParseLock(text, path string) (Lock, error)                                           { panic(0) }
+func ParseBaseline(text, target, path string) (Baseline, error)                           { panic(0) }
+func (l Lock) Render() string                                                             { panic(0) }
+func (b Baseline) Render() string                                                         { panic(0) }
+func Digest(entries []LockEntry) string                                                   { panic(0) }
+func LockFiles(files map[string][]byte) []LockEntry                                       { panic(0) }
+func VerifyLock(l Lock, files map[string][]byte) error                                    { panic(0) }
+func Relock(prev Lock, files map[string][]byte, date, reason string) (Lock, error)        { panic(0) }
+func ReadSuiteFiles(repoRoot, target string) (map[string][]byte, error)                   { panic(0) }
+func LoadSuite(ctx context.Context, repoRoot, target string, env []string) (Suite, error) { panic(0) }
+
+// ContentDigest is the digest of the lock's entries without baseline.md.
+func ContentDigest(l Lock) string { panic(0) }
+
+// ErrRepositoryChanged is wrapped by RunCases when the tripwire fires.
+var ErrRepositoryChanged = errors.New("eval: repository changed")
+
+// JudgeChoice is the judge picked for one subject model.
+type JudgeChoice struct {
+	Spec            guardutil.Spec
+	Activity, Level string
+	SameModel       bool
+}
 
 type Revision map[string][]byte
 
@@ -125,8 +140,7 @@ type Rate struct {
 }
 type ModelResult struct {
 	Role, CLI, Model, Alias string
-	Judge                   guardutil.Spec
-	JudgeSameModel          bool
+	Judge                   JudgeChoice
 	Rates                   map[string]Rate
 	CasesPassed, CasesTotal int
 	Tokens                  map[string]int
@@ -147,6 +161,7 @@ func Compare(row *BaselineRow, m ModelResult) (compared bool, why string, regs [
 
 type Runner struct {
 	RepoRoot  string
+	WorkRoot  string
 	Layers    []guardutil.ModelsLayer
 	Settings  guardutil.Settings
 	JudgePool []string
@@ -166,7 +181,7 @@ type Report struct {
 	Schema, Target, Kind, Split, Stamp, Date, CaseFilter string
 	Trials                                               int
 	LockRecord                                           int
-	LockDigest                                           string
+	LockDigest, LockContent                              string
 	Instructions                                         []InstructionDigest
 	Models                                               []ModelResult
 	Records                                              []TrialRecord

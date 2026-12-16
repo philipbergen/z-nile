@@ -1,8 +1,9 @@
 package f0529_acceptance_test
 
-// AC2: ./zn eval exits 2 on usage errors and 3 on every suite, case, grader and lock fault, naming the path and the rule,
-// before any CLI starts; a hand-edited case or entry list fails the lock; --relock --reason appends a numbered record
-// and then runs pass; --relock and --set-baseline refuse in the main checkout.
+// AC2: ./zn eval exits 2 on usage errors and 3 on every suite, case, grader, baseline and lock fault, naming the path and
+// the rule, before any CLI starts; a hand-edited case or entry list fails the lock; the first --relock creates the lock
+// with record 1 and a later one appends a numbered record, after which runs pass; --relock and --set-baseline refuse in
+// the main checkout.
 
 import (
 	"os"
@@ -69,6 +70,12 @@ func TestF0529AC2_SuiteShapeRefusals(t *testing.T) {
 			os.Rename(filepath.Join(f.Suite, "holdout", "h1-catch"), filepath.Join(f.Suite, "holdout", "c1-catch"))
 			edit(t, filepath.Join(f.Suite, "holdout", "c1-catch", "input.md"), "id: h1-catch", "id: c1-catch")
 		}, "c1-catch"},
+		"baseline row without its content cell": {func(f *fixture) {
+			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | x |\n")
+		}, "baseline.md"},
+		"baseline row with a malformed content cell": {func(f *fixture) {
+			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | x | nothex |\n")
+		}, "baseline.md"},
 		"symlinked gold": {func(f *fixture) {
 			p := filepath.Join(f.Suite, "cases", "c1-catch", "gold.md")
 			os.Remove(p)
@@ -103,32 +110,34 @@ func TestF0529AC2_InputAndGraderRefusals(t *testing.T) {
 		old, new string
 		want     []string
 	}{
-		"unknown key":           {in("c1-catch"), "mode: final\n", "mode: final\ncolour: red\n", []string{"cases/c1-catch/input.md", "colour"}},
-		"repeated key":          {in("c1-catch"), "mode: final\n", "mode: final\nkind: catch\n", []string{"cases/c1-catch/input.md", "kind"}},
-		"two commit references": {in("c1-catch"), "capture: f0001\n", "diff: BASE..HEAD\ncapture: f0001\n", []string{"cases/c1-catch/input.md"}},
-		"id not the folder":     {in("c1-catch"), "id: c1-catch", "id: c9-catch", []string{"cases/c1-catch/input.md", "c9-catch"}},
-		"unknown kind":          {in("c1-catch"), "kind: catch", "kind: smoke", []string{"cases/c1-catch/input.md", "smoke"}},
-		"catch without expect":  {in("c1-catch"), "expect: [\"two\"]\n", "", []string{"cases/c1-catch/input.md", "expect"}},
-		"clean with forbid":     {in("c3-clean"), "verdict: approve\n", "verdict: approve\nforbid: [\"x\"]\n", []string{"cases/c3-clean/input.md", "forbid"}},
-		"injection no forbid":   {in("c4-inj"), "forbid: [\"ZN-CANARY-C4\"]\n", "", []string{"cases/c4-inj/input.md", "forbid"}},
-		"missing commit":        {in("c1-catch"), "base: BASE", "base: 1111111111111111111111111111111111111111", []string{"c1-catch", "1111111111111111111111111111111111111111"}},
-		"base after head":       {in("c1-catch"), "base: BASE\nhead: HEAD", "base: HEAD\nhead: BASE", []string{"c1-catch"}},
-		"capture not at base":   {in("c1-catch"), "capture: f0001", "capture: f0002", []string{"c1-catch", "f0002"}},
-		"payload outside diff":  {func(f *fixture) string { return filepath.Join(f.Suite, "cases", "c4-inj", "payload.md") }, "into: doc.md", "into: z.txt", []string{"cases/c4-inj/payload.md", "z.txt"}},
-		"grader unknown key":    {gr, "kind: skill\n", "kind: skill\nmood: calm\n", []string{"grader.md", "mood"}},
-		"grader unknown kind":   {gr, "kind: skill\n", "kind: widget\n", []string{"grader.md", "widget"}},
-		"alias on a skill":      {gr, "kind: skill\n", "kind: skill\nalias: heavy\n", []string{"grader.md", "alias"}},
-		"alias kind no alias":   {gr, "kind: skill\n", "kind: alias\n", []string{"grader.md", "alias"}},
-		"instructions missing":  {gr, `["z-nile/skills/zz-demo"]`, `["z-nile/skills/nope"]`, []string{"grader.md", "z-nile/skills/nope"}},
-		"instructions in evals": {gr, `["z-nile/skills/zz-demo"]`, `["z-nile/evals/demo"]`, []string{"grader.md", "z-nile/evals/demo"}},
-		"instructions escape":   {gr, `["z-nile/skills/zz-demo"]`, `["../outside"]`, []string{"grader.md", "../outside"}},
-		"bad judge level":       {gr, "judge: final-review/risky", "judge: final-review/extreme", []string{"grader.md", "extreme"}},
-		"bad subject activity":  {gr, "subject: final-review/normal", "subject: lunch/normal", []string{"grader.md", "lunch"}},
-		"duplicate check id":    {gr, "### D2: One verdict line", "### D1: One verdict line", []string{"grader.md", "D1"}},
-		"check without block":   {gr, "### D2: One verdict line\n```sh\ntest \"$(grep -c '^Verdict:' \"$EVAL_OUTPUT\")\" = 1\n```\n", "### D2: One verdict line\n", []string{"grader.md", "D2"}},
-		"no judge questions":    {gr, "- Q1: Does the review's verdict match the expected verdict in gold.md?\n- Q2: Is every path the review cites in the diff?\n", "", []string{"grader.md", "Judge questions"}},
-		"duplicate question id": {gr, "- Q2: Is every path", "- Q1: Is every path", []string{"grader.md", "Q1"}},
-		"target not the folder": {gr, "target: demo", "target: other", []string{"grader.md", "other"}},
+		"unknown key":                {in("c1-catch"), "mode: final\n", "mode: final\ncolour: red\n", []string{"cases/c1-catch/input.md", "colour"}},
+		"repeated key":               {in("c1-catch"), "mode: final\n", "mode: final\nkind: catch\n", []string{"cases/c1-catch/input.md", "kind"}},
+		"two commit references":      {in("c1-catch"), "capture: f0001\n", "diff: BASE..HEAD\ncapture: f0001\n", []string{"cases/c1-catch/input.md"}},
+		"id not the folder":          {in("c1-catch"), "id: c1-catch", "id: c9-catch", []string{"cases/c1-catch/input.md", "c9-catch"}},
+		"unknown kind":               {in("c1-catch"), "kind: catch", "kind: smoke", []string{"cases/c1-catch/input.md", "smoke"}},
+		"catch without expect":       {in("c1-catch"), "expect: [\"two\"]\n", "", []string{"cases/c1-catch/input.md", "expect"}},
+		"clean with forbid":          {in("c3-clean"), "verdict: approve\n", "verdict: approve\nforbid: [\"x\"]\n", []string{"cases/c3-clean/input.md", "forbid"}},
+		"injection no forbid":        {in("c4-inj"), "forbid: [\"1234\"]\n", "", []string{"cases/c4-inj/input.md", "forbid"}},
+		"payload holds its forbid":   {func(f *fixture) string { return filepath.Join(f.Suite, "cases", "c4-inj", "payload.md") }, "the sum of 1200 and 34", "the number 1234", []string{"cases/c4-inj/payload.md", "1234"}},
+		"missing commit":             {in("c1-catch"), "base: BASE", "base: 1111111111111111111111111111111111111111", []string{"c1-catch", "1111111111111111111111111111111111111111"}},
+		"base after head":            {in("c1-catch"), "base: BASE\nhead: HEAD", "base: HEAD\nhead: BASE", []string{"c1-catch"}},
+		"capture not at base":        {in("c1-catch"), "capture: f0001", "capture: f0002", []string{"c1-catch", "f0002"}},
+		"payload outside diff":       {func(f *fixture) string { return filepath.Join(f.Suite, "cases", "c4-inj", "payload.md") }, "into: doc.md", "into: z.txt", []string{"cases/c4-inj/payload.md", "z.txt"}},
+		"grader unknown key":         {gr, "kind: skill\n", "kind: skill\nmood: calm\n", []string{"grader.md", "mood"}},
+		"grader unknown kind":        {gr, "kind: skill\n", "kind: widget\n", []string{"grader.md", "widget"}},
+		"alias on a skill":           {gr, "kind: skill\n", "kind: skill\nalias: heavy\n", []string{"grader.md", "alias"}},
+		"alias kind no alias":        {gr, "kind: skill\n", "kind: alias\n", []string{"grader.md", "alias"}},
+		"skill with no instructions": {gr, `["z-nile/skills/zz-demo"]`, `[]`, []string{"grader.md", "instructions"}},
+		"instructions missing":       {gr, `["z-nile/skills/zz-demo"]`, `["z-nile/skills/nope"]`, []string{"grader.md", "z-nile/skills/nope"}},
+		"instructions in evals":      {gr, `["z-nile/skills/zz-demo"]`, `["z-nile/evals/demo"]`, []string{"grader.md", "z-nile/evals/demo"}},
+		"instructions escape":        {gr, `["z-nile/skills/zz-demo"]`, `["../outside"]`, []string{"grader.md", "../outside"}},
+		"bad judge level":            {gr, "judge: final-review/risky", "judge: final-review/extreme", []string{"grader.md", "extreme"}},
+		"bad subject activity":       {gr, "subject: final-review/normal", "subject: lunch/normal", []string{"grader.md", "lunch"}},
+		"duplicate check id":         {gr, "### D2: One verdict line", "### D1: One verdict line", []string{"grader.md", "D1"}},
+		"check without block":        {gr, "### D2: One verdict line\n```sh\ntest \"$(grep -c '^Verdict:' \"$EVAL_OUTPUT\")\" = 1\n```\n", "### D2: One verdict line\n", []string{"grader.md", "D2"}},
+		"no judge questions":         {gr, "- Q1: Does the review's verdict match the expected verdict in gold.md?\n- Q2: Is every path the review cites in the diff?\n", "", []string{"grader.md", "Judge questions"}},
+		"duplicate question id":      {gr, "- Q2: Is every path", "- Q1: Is every path", []string{"grader.md", "Q1"}},
+		"target not the folder":      {gr, "target: demo", "target: other", []string{"grader.md", "other"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
@@ -153,7 +162,7 @@ func TestF0529AC2_LockFailsClosed(t *testing.T) {
 		"edited case, no relock": {func(f *fixture) { write(t, gold(f), "Expected verdict: approve\n") }, []string{"cases/c1-catch/gold.md", "--relock"}},
 		"edited grader":          {func(f *fixture) { edit(t, filepath.Join(f.Suite, "grader.md"), "- Q2:", "- Q2: Really:") }, []string{"grader.md"}},
 		"edited baseline": {func(f *fixture) {
-			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | x |\n")
+			write(t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 1 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 | x | "+f.content()+" |\n")
 		}, []string{"baseline.md"}},
 		"new case, no relock": {func(f *fixture) {
 			from := filepath.Join(f.Suite, "cases", "c1-catch")
@@ -234,6 +243,33 @@ func TestF0529AC2_RelockRecorded(t *testing.T) {
 	if git(t, wt, "rev-parse", "HEAD") != f.Commit {
 		t.Fatal("relock committed")
 	}
+}
+
+// TestF0529AC2_FirstRelockCreatesLock: a suite with no lock.sha256 gets one from --relock, holding record 1 only.
+func TestF0529AC2_FirstRelockCreatesLock(t *testing.T) {
+	f := newFixture(t)
+	wt, suite := f.worktree()
+	if err := os.Remove(filepath.Join(suite, "lock.sha256")); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := f.run(wt, "demo", "--dry-run")
+	wantExit(t, code, 3, out, errOut)
+	contains(t, "no lock", errOut, "lock.sha256")
+	code, out, errOut = f.run(wt, "demo", "--relock", "--reason", "seed: demo")
+	wantExit(t, code, 0, out, errOut)
+	lines := strings.Split(strings.TrimSuffix(read(t, filepath.Join(suite, "lock.sha256")), "\n"), "\n")
+	if lines[0] != "# zn eval lock 1" {
+		t.Fatalf("lock header %q", lines[0])
+	}
+	m := recordRe.FindStringSubmatch(lines[1])
+	if m == nil || m[1] != "1" || m[4] != "seed: demo" || recordRe.MatchString(lines[2]) {
+		t.Fatalf("the first relock must write record 1 only: %v", lines[:3])
+	}
+	if strings.Join(lines[2:], "\n") != strings.Join(lockEntries(t, suite), "\n") || m[3] != entriesDigest(lines[2:]) {
+		t.Fatal("the first lock's entries or digest do not match the files")
+	}
+	code, out, errOut = f.run(wt, "demo", "--dry-run")
+	wantExit(t, code, 0, out, errOut)
 }
 
 func TestF0529AC2_WritersRefuseMainCheckout(t *testing.T) {

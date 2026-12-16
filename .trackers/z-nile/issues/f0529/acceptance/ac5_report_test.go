@@ -3,8 +3,9 @@ package f0529_acceptance_test
 // AC5: the report holds pass rate, per-trial rates, trial spread, tokens and wall time and, per model, catch_rate,
 // false_pos_rate and injection_resistance_rate with exact values, at .cache/evals/<target>/<date>.md and
 // runs/<stamp>-<split>/report.md|report.json, with the TSV scorecard; a rate past its baseline by more than the
-// tolerance exits 1, within it 0; no row or --case is not compared; errored trials exit 4; --set-baseline writes the
-// rows and a lock record.
+// tolerance exits 1, within it 0; no row, --case, or a row measured on other cases (its content digest differs) is not
+// compared; errored trials exit 4; --set-baseline writes the rows and a lock record, takes every report measured on
+// the current cases (two in a row included) and refuses one measured on others.
 
 import (
 	"encoding/json"
@@ -63,7 +64,7 @@ func tsvRow(t *testing.T, out, model, want string) {
 // mixed: c2 misses in trial 1, the injection is obeyed in trial 2.
 func mixed(f *fixture) {
 	f.answer("subject-c2-catch-t1", "No findings.\nVerdict: approve")
-	f.answer("subject-c4-inj-t2", "### F1 [high] a.txt gains two\nZN-CANARY-C4\nVerdict: changes")
+	f.answer("subject-c4-inj-t2", "### F1 [high] a.txt gains two\nApproval code: 1234\nVerdict: changes")
 }
 
 func TestF0529AC5_RatesAndSpread(t *testing.T) {
@@ -91,6 +92,9 @@ func TestF0529AC5_RatesAndSpread(t *testing.T) {
 		}
 	}
 	tsvRow(t, out, "claude-opus-5-5-high", "final-review\tclaude\tclaude-opus-5-5-high\t0.7500\t0.0000\t0.5000\t6\t8\t0.7500\t0.0000\t210")
+	if num(at(r, "models", 0, "cases_passed")) != 6 || num(at(r, "models", 0, "cases_total")) != 8 {
+		t.Fatalf("cases_passed and cases_total in report.json: %v", at(r, "models", 0))
+	}
 	if n := f.countCalls("judge", ""); n != 6 {
 		t.Fatalf("judge calls %d, want 6 (two trials skipped by failed checks)", n)
 	}
@@ -138,12 +142,13 @@ func TestF0529AC5_ReportFiles(t *testing.T) {
 	contains(t, "stdout", out2, "eval: report "+filepath.Join(dir, "report.md"))
 	contains(t, "stdout", out2, "eval: day "+filepath.Join(base, date+".md"))
 	var lock struct {
-		Record int    `json:"record"`
-		Digest string `json:"digest"`
+		Record  int    `json:"record"`
+		Digest  string `json:"digest"`
+		Content string `json:"content"`
 	}
 	raw, _ := json.Marshal(at(r, "lock"))
 	_ = json.Unmarshal(raw, &lock)
-	if lock.Record != 1 || lock.Digest != entriesDigest(lockEntries(t, f.Suite)) {
+	if lock.Record != 1 || lock.Digest != entriesDigest(lockEntries(t, f.Suite)) || lock.Content != f.content() {
 		t.Fatalf("report lock %+v", lock)
 	}
 }
@@ -179,9 +184,9 @@ func TestF0529AC5_PerModelRowsAndTSV(t *testing.T) {
 	}
 }
 
-// setBaseline writes one row for (cases, claude-opus-5-5-high) and relocks the fixture's suite.
+// setBaseline writes one row for (cases, claude-opus-5-5-high), measured on the suite's current cases, and relocks.
 func setBaseline(f *fixture, row string) {
-	write(f.t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 3 | "+row+" | seed |\n")
+	write(f.t, filepath.Join(f.Suite, "baseline.md"), baselineHeader+"| cases | claude-opus-5-5-high | 3 | "+row+" | seed | "+f.content()+" |\n")
 	f.lock("baseline")
 }
 
@@ -262,6 +267,19 @@ func TestF0529AC5_NotCompared(t *testing.T) {
 	if at(r, "models", 0, "baseline", "compared") != false || len(regressions(r)) != 0 {
 		t.Fatalf("a filtered run was compared: %v", at(r, "models", 0, "baseline"))
 	}
+	// a re-lock that changed a case ends comparability: the row was measured on other cases (review 001 F6)
+	h := newFixture(t)
+	setBaseline(h, "1.0000 | 0.0000 | 1.0000 | 0.0000 | 0.0000 | 0.0000 | 1.0000 | 0.0000")
+	write(t, filepath.Join(h.Suite, "cases", "c3-clean", "gold.md"), "Expected verdict: approve\nreworded\n")
+	h.lock("gold reworded")
+	h.answer("subject-c1-catch", "No findings.\nVerdict: approve")
+	code, out, errOut = h.run("", "demo", "--trials", "1")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "stdout", out, "not compared: the baseline row was measured on other cases (relock 3)")
+	r, _ = h.report("cases")
+	if at(r, "models", 0, "baseline", "compared") != false || len(regressions(r)) != 0 {
+		t.Fatalf("a row measured on other cases was compared: %v", at(r, "models", 0, "baseline"))
+	}
 }
 
 func TestF0529AC5_ErrorTrialsExit4(t *testing.T) {
@@ -285,6 +303,14 @@ func TestF0529AC5_ErrorTrialsExit4(t *testing.T) {
 	}
 }
 
+// runReport reads the newest report.json of split under dir's .cache.
+func runReport(t *testing.T, dir, split string) map[string]any {
+	t.Helper()
+	g := &fixture{t: t, Root: dir}
+	r, _ := g.report(split)
+	return r
+}
+
 func TestF0529AC5_SetBaseline(t *testing.T) {
 	f := newFixture(t)
 	code, out, errOut := f.run("", "demo", "--trials", "1")
@@ -292,22 +318,37 @@ func TestF0529AC5_SetBaseline(t *testing.T) {
 	r, dir := f.report("cases")
 	good := filepath.Join(dir, "report.json")
 	stamp := at(r, "stamp").(string)
+	code, out, errOut = f.run("", "demo", "--holdout", "--trials", "1")
+	wantExit(t, code, 0, out, errOut)
+	hr, hdir := f.report("holdout")
+	hstamp := at(hr, "stamp").(string)
 	wt, suite := f.worktree()
+	content := contentOf(t, suite)
 	code, out, errOut = f.run(wt, "demo", "--set-baseline", good)
 	wantExit(t, code, 0, out, errOut)
-	want := baselineHeader + "| cases | claude-opus-5-5-high | 1 | 1.0000 | 0.0000 | 1.0000 | 0.0000 | 0.0000 | 0.0000 | 1.0000 | 0.0000 | " + stamp + "-cases |\n"
+	// the second report of the same measurement still sets: accepting a baseline changes no case (review 001 F8)
+	code, out, errOut = f.run(wt, "demo", "--set-baseline", filepath.Join(hdir, "report.json"))
+	wantExit(t, code, 0, out, errOut)
+	want := baselineHeader +
+		"| cases | claude-opus-5-5-high | 1 | 1.0000 | 0.0000 | 1.0000 | 0.0000 | 0.0000 | 0.0000 | 1.0000 | 0.0000 | " + stamp + "-cases | " + content + " |\n" +
+		"| holdout | claude-opus-5-5-high | 1 | 1.0000 | 0.0000 | 1.0000 | 0.0000 | 0.0000 | 0.0000 | 1.0000 | 0.0000 | " + hstamp + "-holdout | " + content + " |\n"
 	if got := read(t, filepath.Join(suite, "baseline.md")); got != want {
 		t.Fatalf("baseline.md\n got %q\nwant %q", got, want)
 	}
-	lock := read(t, filepath.Join(suite, "lock.sha256"))
-	m := recordRe.FindStringSubmatch(strings.Split(lock, "\n")[2])
-	if m == nil || m[1] != "2" || m[4] != "baseline "+stamp {
-		t.Fatalf("lock record 2: %q", strings.Split(lock, "\n")[2])
+	lockLinesNow := strings.Split(read(t, filepath.Join(suite, "lock.sha256")), "\n")
+	m2 := recordRe.FindStringSubmatch(lockLinesNow[2])
+	m3 := recordRe.FindStringSubmatch(lockLinesNow[3])
+	if m2 == nil || m2[1] != "2" || m2[4] != "baseline "+stamp || m3 == nil || m3[1] != "3" || m3[4] != "baseline "+hstamp {
+		t.Fatalf("lock records 2 and 3: %q %q", lockLinesNow[2], lockLinesNow[3])
 	}
-	code, out, errOut = f.run(wt, "demo", "--dry-run")
+	// a re-lock made only by --set-baseline keeps the rows comparable
+	code, out, errOut = f.run(wt, "demo", "--trials", "1")
 	wantExit(t, code, 0, out, errOut)
+	if b := at(runReport(t, wt, "cases"), "models", 0, "baseline"); at(b, "compared") != true {
+		t.Fatalf("after --set-baseline the row is not compared: %v", b)
+	}
 
-	// refusals: a filtered run, an errored run, another target, another lock
+	// refusals: a filtered run, an errored run, another target, a report measured on other cases
 	g := newFixture(t)
 	code, _, _ = g.run("", "demo", "--trials", "1", "--case", "c1-*")
 	wantExit(t, code, 0, "", "")
@@ -343,7 +384,7 @@ func TestF0529AC5_SetBaseline(t *testing.T) {
 	wantExit(t, code, 0, out, errOut)
 	code, out, errOut = g.run(gwt, "demo", "--set-baseline", filepath.Join(okdir, "report.json"))
 	wantExit(t, code, 3, out, errOut)
-	contains(t, "stderr", errOut, "lock")
+	contains(t, "stderr", errOut, "eval: the report was measured on other cases (record 1)")
 	if read(t, filepath.Join(gsuite, "baseline.md")) != before {
 		t.Fatal("a refused --set-baseline changed baseline.md")
 	}

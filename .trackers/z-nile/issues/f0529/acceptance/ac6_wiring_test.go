@@ -2,7 +2,9 @@ package f0529_acceptance_test
 
 // AC6: eval is registered (sorted in nativeGoCommands, --help exits 0 with the usage), zz-rules and zz-arch document it,
 // compaction leaves z-nile/evals/ unchanged, the Go packages pass gofmt, go vet and their tests with every exported
-// identifier documented, and no Luau file belongs to the eval.
+// identifier documented, every behavioural rule R1-R18 has its package test (TestRule<n>_...) the gate's go test runs,
+// and no Luau file belongs to the eval. The compaction probe's own text names no real item: its ids are far above the
+// counter and its acceptance path is spelled in two parts (zz-test, "Survive a compaction").
 
 import (
 	"go/ast"
@@ -14,6 +16,7 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -64,7 +67,7 @@ func TestF0529AC6_CommandRegistered(t *testing.T) {
 	f := newFixture(t)
 	code, stdout, errOut := f.run("", "--help")
 	wantExit(t, code, 0, stdout, errOut)
-	for _, flag := range []string{"usage: zn eval <target>", "--trials", "--model", "--holdout", "--cli", "--judge-cli", "--case", "--parallel", "--dry-run", "--relock", "--reason", "--set-baseline"} {
+	for _, flag := range []string{"usage: zn eval <target>", "--trials", "--model", "--holdout", "--cli", "--judge-cli", "--case", "--parallel", "--dry-run", "--relock", "--reason", "--set-baseline", "ZN_EVAL_WORK_ROOT", "a worktree nothing else edits"} {
 		contains(t, "eval --help", stdout, flag)
 	}
 }
@@ -78,6 +81,7 @@ func TestF0529AC6_Docs(t *testing.T) {
 		"--set-baseline <report.json>",
 		".cache/evals/<target>/<date>.md",
 		"`./zn eval` runs in the main checkout",
+		"a worktree nothing else edits",
 	} {
 		contains(t, "zz-rules SKILL.md", rules, want)
 	}
@@ -118,16 +122,17 @@ func TestF0529ProbeCompactLeavesEvals(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	text := "capture: f0101\nsee tests/acceptance/f0101/x.spec.luau and d0102\n"
+	// ids far above the counter, and the acceptance path in two parts, so no compaction of the real tracker rewrites them
+	text := "capture: f9101\nsee tests/" + "acceptance/f9101/x.spec.luau and d9102\n"
 	run("init", "-q", "-b", "main")
 	put("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
-	put(".trackers/z-nile/issues/f0101/f0101.md", "---\nid: f0101\n---\n")
+	put(".trackers/z-nile/issues/f9101/f9101.md", "---\nid: f9101\n---\n")
 	put("z-nile/evals/demo/cases/c1/input.md", text)
 	put("z-nile/evals/demo/cases/c1/notes.md", text)
 	put("z-nile/other.md", text)
 	run("add", "-A")
 	run("commit", "-q", "-m", "fixture")
-	if err := idutil.Apply(context.Background(), root, os.Environ(), map[string]string{"f0101": "f0001", "d0102": "d0002"}, nil); err != nil {
+	if err := idutil.Apply(context.Background(), root, os.Environ(), map[string]string{"f9101": "f9001", "d9102": "d9002"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, rel := range []string{"z-nile/evals/demo/cases/c1/input.md", "z-nile/evals/demo/cases/c1/notes.md"} {
@@ -184,8 +189,16 @@ func TestF0529AC6_GoOnly(t *testing.T) {
 			}
 		}
 	}
-	goIn(t, "vet", "./internal/eval/...", "./internal/cmd/eval/...", "./internal/modelstep/...", "./internal/cmd/guardutil/...", "./internal/cmd/idutil/...")
-	goIn(t, "test", "-count=1", "./internal/eval/...", "./internal/cmd/eval/...", "./internal/modelstep/...", "./internal/cmd/guardutil/...", "./internal/cmd/idutil/...")
+	pkgs := []string{"./internal/eval/...", "./internal/cmd/eval/...", "./internal/modelstep/...", "./internal/cmd/guardutil/...", "./internal/cmd/idutil/..."}
+	goIn(t, append([]string{"vet"}, pkgs...)...)
+	goIn(t, append([]string{"test", "-count=1"}, pkgs...)...)
+	// each behavioural rule has a package test the gate's jailed `go test ./...` runs after done (review 001 F12)
+	listed := goIn(t, append([]string{"test", "-count=1", "-list", "^TestRule[0-9]+_"}, pkgs...)...)
+	for n := 1; n <= 18; n++ {
+		if !regexp.MustCompile(`(?m)^TestRule` + strconv.Itoa(n) + `_`).MatchString(listed) {
+			t.Errorf("no package test TestRule%d_... for rule R%d", n, n)
+		}
+	}
 	for _, line := range strings.Split(read(t, filepath.Join(root, "go.mod")), "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "require") {
 			t.Fatalf("go.mod must stay standard library only: %s", line)
