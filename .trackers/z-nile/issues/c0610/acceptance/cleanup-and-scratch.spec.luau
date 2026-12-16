@@ -118,16 +118,17 @@ local function writeStubGateTools(repo: string, goLog: string?)
 		`{repo}/bin/curl`,
 		'#!/bin/sh\no=; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done; echo "-- defs" > "$o"\n'
 	)
-	if goLog then
-		writeExec(
-			`{repo}/bin/go`,
-			`#!/bin/sh\nif [ "$1" = version ]; then echo "go version go1.24.0 darwin/arm64"; exit 0; fi\n`
-				.. `if [ "$1" = env ] && [ "$2" = GOVERSION ]; then echo "go1.24.0"; exit 0; fi\n`
-				.. `printf "GOCACHE=%s GOTMPDIR=%s TMPDIR=%s\\n" "$GOCACHE" "$GOTMPDIR" "$TMPDIR" >> "{goLog}"\n`
-				.. 'if [ "$1" = build ]; then o=; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done; [ -n "$o" ] && echo bin > "$o"; fi\n'
-				.. "exit 0\n"
-		)
-	end
+	local logLine = if goLog
+		then `printf "GOCACHE=%s GOTMPDIR=%s TMPDIR=%s\\n" "$GOCACHE" "$GOTMPDIR" "$TMPDIR" >> "{goLog}"\n`
+		else ""
+	writeExec(
+		`{repo}/bin/go`,
+		`#!/bin/sh\nif [ "$1" = version ]; then echo "go version go1.24.0 darwin/arm64"; exit 0; fi\n`
+			.. `if [ "$1" = env ] && [ "$2" = GOVERSION ]; then echo "go1.24.0"; exit 0; fi\n`
+			.. logLine
+			.. 'if [ "$1" = build ]; then o=; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done; [ -n "$o" ] && echo bin > "$o"; fi\n'
+			.. "exit 0\n"
+	)
 	writeExec(
 		`{repo}/bin/lune`,
 		'#!/bin/sh\nif [ "$1" = --version ]; then echo "lune 0.10.5"; exit 0; fi\n'
