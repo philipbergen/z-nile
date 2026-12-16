@@ -83,6 +83,7 @@ var (
 		"z-nile/engine/spectrace.luau":              true,
 		"z-nile/engine/boundcmd.luau":               true,
 		"z-nile/engine/trackerstate.luau":           true,
+		"z-nile/engine/bindvet.luau":                true,
 		"z-nile/engine/broker.luau":                 true,
 		"z-nile/engine/closing.luau":                true,
 		"z-nile/engine/paths.luau":                  true,

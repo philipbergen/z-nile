@@ -198,7 +198,13 @@ func (d *dispatcher) vetMain() (string, error) {
 		return fmt.Sprintf("origin's main was rewritten during this run: %s is no longer in it", mark), nil
 	case mark != "" && mark != fresh:
 		opts := trackerstate.Options{Sequestered: true, Allow: trackerstate.IsWatchPassed}
-		if why := trackerstate.CheckEach(d.inMain, mark, fresh, d.rootsAt, opts, d.prMerged); why != "" {
+		pass := func(sha string) bool {
+			if ok, _ := trackerstate.VetBindCommit(d.inMain, sha, d.registryAt); ok {
+				return true
+			}
+			return d.prMerged(sha)
+		}
+		if why := trackerstate.CheckEach(d.inMain, mark, fresh, d.rootsAt, opts, pass); why != "" {
 			return fmt.Sprintf("main has %s, which arrived during this run and is not tracker state or a pull request's merge into main", why), nil
 		}
 	}

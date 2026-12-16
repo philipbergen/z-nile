@@ -182,6 +182,13 @@ scanners.CASES = {
 		prefix = 'local r = fixture.exec(".", "./zn", ',
 		witness = { text = '{ "list" })', result = "true" },
 	},
+	{
+		name = "bindvet.parseMessage",
+		module = "@znile/engine/bindvet",
+		call = '(m.parseMessage(text) and "ok" or "nil")',
+		prefix = "R0311: bind f0612\n\nVerdict: approve\nTrace: .trackers/z-nile/rafts/done/R0311/",
+		witness = { text = "trace.md\n", result = "ok" },
+	},
 } :: { hostile.Case }
 
 -- the repository file each case's module names, by alias: `@znile/` is z-nile/, `@tests/` z-nile/tests/, `@scripts/`
@@ -254,6 +261,10 @@ scanners.EXCEPT = {
 		U = "git status porcelain unmerged flag compared in snapshot, never in parseInputs (delegates to select.parseInputs)",
 		["*"] = "inputs.tsv wildcard rule compared in classify/extraDigest and select.parseInputs after line split; fixed gmatch advances every line",
 		["0"] = "git ls-files --stage number compared in readStageEntries, never in parseInputs",
+	},
+	["bindvet.parseMessage"] = {
+		A = "git diff-tree raw status flag checked in judgeDelta, never in parseMessage (no character-scanning loop)",
+		D = "git diff-tree raw status flag checked in judgeDelta, never in parseMessage (no character-scanning loop)",
 	},
 } :: { [string]: { [string]: string } }
 

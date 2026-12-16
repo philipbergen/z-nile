@@ -31,8 +31,8 @@ var (
 	identName   = regexp.MustCompile(`^(.*?) <`)
 )
 
-// pick is what one model step runs on. Spec is nil when the one CLI that runs the activity cannot deliver it, with the refusal: then nothing
-// starts and no other CLI is tried.
+// pick is what one model step runs on. Spec is nil when the primary CLI cannot deliver it, with the refusal (nothing starts);
+// on verified quota only, the delivering siblings are tried in order.
 type pick struct {
 	activity string
 	level    string
@@ -41,7 +41,8 @@ type pick struct {
 	refusal  string
 	settings guardutil.Settings
 	author   string // the model that wrote the text, "" when it could not be read
-	same     *bool  // a review on a model that wrote the text, which is allowed and not preferred; nil when no writer is known
+	authors  []string
+	same     *bool // a review on a model that wrote the text, which is allowed and not preferred; nil when no writer is known
 	note     string
 	layers   []guardutil.ModelsLayer
 }
@@ -145,6 +146,7 @@ func (d *dispatcher) resolve(step, id, project, mode string) (pick, error) {
 	if item != nil {
 		var why string
 		authors, why = d.writers(tracker, *item, activity)
+		p.authors = authors
 		if why != "" {
 			p.note = fmt.Sprintf("the writer's model could not be read (%s): same-model is not reported", why)
 		}
@@ -198,21 +200,29 @@ func (d *dispatcher) lapsed(step, mode, id string) (string, error) {
 // modelRun is one model step from its worktree to its spend row.
 type modelRun struct {
 	*dispatcher
-	st       *State
-	step, id string
-	opts     options
-	pick     pick
-	cwd      string // the worktree the step works in
-	stateDir string
-	item     *store.Item // a review's item, whose folder takes the review
-	round    *dispatch.RoundStep
-	attempts []Attempt
-	outcome  string
+	st                 *State
+	step, id           string
+	opts               options
+	pick               pick
+	cwd                string // the worktree the step works in
+	stateDir           string
+	item               *store.Item // a review's item, whose folder takes the review
+	round              *dispatch.RoundStep
+	attempts           []Attempt
+	attemptSpecs       []*guardutil.Spec
+	activeSpec         *guardutil.Spec
+	primaryQuotaDetail string
+	outcome            string
+}
+
+func (r *modelRun) addAttempt(a Attempt, spec *guardutil.Spec) {
+	r.attempts = append(r.attempts, a)
+	r.attemptSpecs = append(r.attemptSpecs, spec)
 }
 
 func (r *modelRun) refuse(outcome, name, runtime, model, why string) {
 	r.outcome = outcome
-	r.attempts = append(r.attempts, Attempt{Step: r.step, CLI: name, Runtime: runtime, Model: model, Outcome: outcome, Detail: why})
+	r.addAttempt(Attempt{Step: r.step, CLI: name, Runtime: runtime, Model: model, Outcome: outcome, Detail: why}, nil)
 }
 
 // fail ends the step after its CLI already ended, with a reason of its own.
@@ -231,7 +241,7 @@ func (r *modelRun) reviewPrefix() string {
 	return "design-review-"
 }
 
-// modelStep runs a model step on the one CLI that delivers it. Whatever its outcome, no other CLI is started.
+// modelStep runs a model step on its primary CLI; on verified quota only, the delivering siblings are tried in order.
 func (d *dispatcher) modelStep(st *State, step, id string, opts options) (string, error) {
 	p, err := d.resolve(step, id, opts.project, opts.mode)
 	if err != nil {
@@ -240,7 +250,7 @@ func (d *dispatcher) modelStep(st *State, step, id string, opts options) (string
 	if p.note != "" {
 		d.say("dispatch: %s", p.note)
 	}
-	r := &modelRun{dispatcher: d, st: st, step: step, id: id, opts: opts, pick: p, stateDir: st.Dir, outcome: outcomeFailed}
+	r := &modelRun{dispatcher: d, st: st, step: step, id: id, opts: opts, pick: p, stateDir: st.Dir, activeSpec: p.spec, outcome: outcomeFailed}
 	if err := r.place(); err != nil {
 		return "", err
 	}
@@ -271,11 +281,16 @@ func (d *dispatcher) modelStep(st *State, step, id string, opts options) (string
 		if err != nil {
 			return "", err
 		}
-		d.record(st, target, phase, r.attempts, r.note(target, filed), step == reviewStep, r.cwd)
+		note, attemptNotes := r.notesFor(target, filed)
+		d.recordWithNotes(st, target, phase, r.attempts, note, attemptNotes, step == reviewStep, r.cwd)
 	}
 	// a step that refused before its CLI started names itself too, or the chain would read no last step and run it again
 	st.Step, st.Outcome, st.Run = step, r.outcome, nil
-	st.Detail = r.attempts[len(r.attempts)-1].Detail
+	if r.outcome == "quota" && r.primaryQuotaDetail != "" {
+		st.Detail = r.primaryQuotaDetail
+	} else {
+		st.Detail = r.attempts[len(r.attempts)-1].Detail
+	}
 	var tokens int64
 	for _, a := range r.attempts {
 		tokens += a.Tokens
@@ -417,43 +432,14 @@ func appendLine(path, line string) {
 	_ = f.Close()
 }
 
-// start runs the CLI once. Each reason it does not start names itself.
+// start runs the primary CLI and, on verified quota only, falls back across ordered sibling CLIs that deliver the same alias.
 func (r *modelRun) start(prompt string) error {
-	spec := *r.pick.spec
-	model := guardutil.SpecID(spec)
-	adapter, err := modelstep.Get(spec.Runtime)
-	if err != nil {
-		return err
-	}
-	argv := adapter.Argv(modelstep.Request{Prompt: prompt, Model: spec.Model, Effort: spec.Effort, Cwd: r.cwd, Session: r.deps.NewID()})
 	path := r.realPath()
-	refused := func(outcome, why string) {
-		r.refuse(outcome, spec.CLI, spec.Runtime, model, why)
-		r.warn("dispatch: %s", why)
-	}
 	token, err := r.agentToken()
 	if err != nil {
-		refused(outcomeFailed, err.Error())
-		return nil
-	}
-	bin := guardutil.ResolveBinInDir(r.root, argv[0], path)
-	if bin == "" {
-		refused("missing", fmt.Sprintf("%s is not installed (the %s CLI), so %s/%s on %s cannot run: install it, start a worker whose CLI has it, or set --cli", argv[0], spec.CLI, r.pick.activity, r.pick.level, model))
-		r.outcome = outcomeFailed
-		return nil
-	}
-	if doctor.Checking(r.ctx, r.root, r.env.Environ) {
-		if why := doctor.OutsideCache(r.root, argv[0], bin); why != "" {
-			refused(outcomeFailed, why)
-			return nil
-		}
-	}
-	check, err := guardutil.PreflightCLI(r.ctx, spec.CLI, bin, r.pick.layers, modelstep.WithEnv(r.env.Environ, map[string]string{"PATH": path}), nil)
-	if err != nil {
-		return err
-	}
-	if why := guardutil.FormatRefusal("dispatch", check); why != "" {
-		refused(outcomeFailed, why)
+		spec := *r.pick.spec
+		r.refuse(outcomeFailed, spec.CLI, spec.Runtime, guardutil.SpecID(spec), err.Error())
+		r.warn("dispatch: %s", err.Error())
 		return nil
 	}
 	// the top run of a step serves the broker and watches main; a run a step started uses the broker it was given
@@ -461,87 +447,173 @@ func (r *modelRun) start(prompt string) error {
 	serving := brokerDir == ""
 	if serving {
 		brokerDir, brokerToken = filepath.Join(r.stateDir, "broker"), r.deps.NewID()
-		why, err := r.vetMain()
-		if err != nil {
-			return err
-		}
-		if why != "" {
-			refused(dispatch.OutcomeTripwire, "TRIPWIRE: "+why)
-			r.attempts[len(r.attempts)-1].Detail = why
-			return nil
-		}
 	}
-	environ, err := r.environ(spec, token, brokerDir, brokerToken, path)
+	cfg, err := guardutil.Config(r.pick.layers)
 	if err != nil {
 		return err
 	}
-	began := r.deps.Now()
-	r.say("dispatch: %s %s on %s (%s, %s, max_tokens %d)", r.step, r.id, spec.CLI, spec.Runtime, model, spec.MaxTokens)
-	st := r.st
-	st.Step, st.CLI, st.Runtime, st.Model, st.Worktree, st.StartedAt, st.Outcome, st.ReviewMode = r.step, spec.CLI, spec.Runtime, model, r.cwd, r.stamp(), outcomeRunning, r.opts.mode
-	// a stop marker of an earlier run goes before the state says running: one written after is this run's
-	_ = os.Remove(filepath.Join(r.stateDir, modelstep.StopFile))
-	if err := save(st); err != nil {
+	runOne := func(spec guardutil.Spec, isFallback bool) (string, string, error) {
+		specCopy := spec
+		model := guardutil.SpecID(spec)
+		adapter, err := modelstep.Get(spec.Runtime)
+		if err != nil {
+			return "", "", err
+		}
+		argv := adapter.Argv(modelstep.Request{Prompt: prompt, Model: spec.Model, Effort: spec.Effort, Cwd: r.cwd, Session: r.deps.NewID()})
+		bin := guardutil.ResolveBinInDir(r.root, argv[0], path)
+		if bin == "" {
+			why := fmt.Sprintf("%s is not installed (the %s CLI), so %s/%s on %s cannot run: install it, start a worker whose CLI has it, or set --cli", argv[0], spec.CLI, r.pick.activity, r.pick.level, model)
+			r.addAttempt(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: "missing", Detail: why}, &specCopy)
+			if isFallback {
+				return "skip", why, nil
+			}
+			r.outcome = outcomeFailed
+			r.warn("dispatch: %s", why)
+			return "stop", why, nil
+		}
+		if doctor.Checking(r.ctx, r.root, r.env.Environ) {
+			if why := doctor.OutsideCache(r.root, argv[0], bin); why != "" {
+				r.outcome = outcomeFailed
+				r.addAttempt(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: outcomeFailed, Detail: why}, &specCopy)
+				r.warn("dispatch: %s", why)
+				return "stop", why, nil
+			}
+		}
+		check, err := guardutil.PreflightCLI(r.ctx, spec.CLI, bin, r.pick.layers, modelstep.WithEnv(r.env.Environ, map[string]string{"PATH": path}), nil)
+		if err != nil {
+			return "", "", err
+		}
+		if why := guardutil.FormatRefusal("dispatch", check); why != "" {
+			r.addAttempt(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: outcomeFailed, Detail: why}, &specCopy)
+			if isFallback {
+				r.say("dispatch: %s", why)
+				appendLine(filepath.Join(r.stateDir, trailFile), "dispatch: "+why)
+				return "skip", why, nil
+			}
+			r.outcome = outcomeFailed
+			r.warn("dispatch: %s", why)
+			return "stop", why, nil
+		}
+		if serving {
+			why, err := r.vetMain()
+			if err != nil {
+				return "", "", err
+			}
+			if why != "" {
+				r.outcome = dispatch.OutcomeTripwire
+				r.addAttempt(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: dispatch.OutcomeTripwire, Detail: why}, &specCopy)
+				r.warn("dispatch: TRIPWIRE: %s", why)
+				return "stop", why, nil
+			}
+		}
+		environ, err := r.environ(spec, cfg.Legacy, token, brokerDir, brokerToken, path)
+		if err != nil {
+			return "", "", err
+		}
+		began := r.deps.Now()
+		r.say("dispatch: %s %s on %s (%s, %s, max_tokens %d)", r.step, r.id, spec.CLI, spec.Runtime, model, spec.MaxTokens)
+		st := r.st
+		st.Step, st.CLI, st.Runtime, st.Model, st.Worktree, st.StartedAt, st.Outcome, st.ReviewMode = r.step, spec.CLI, spec.Runtime, model, r.cwd, r.stamp(), outcomeRunning, r.opts.mode
+		// a stop marker of an earlier run goes before the state says running: one written after is this run's
+		_ = os.Remove(filepath.Join(r.stateDir, modelstep.StopFile))
+		if err := save(st); err != nil {
+			return "", "", err
+		}
+		request := modelstep.RunRequest{
+			Argv: argv, Program: bin, Cwd: r.cwd, Env: environ, Adapter: adapter, Cap: spec.MaxTokens,
+			StallSeconds: r.pick.settings.StallSeconds, ToolSeconds: r.pick.settings.ToolSeconds, StateDir: r.stateDir,
+			OnStart: func(id modelstep.Identity) {
+				st.Run = &group{PGID: id.PGID, LockFile: id.LockFile}
+				if err := save(st); err != nil {
+					r.warn("dispatch: the run's state could not be written, so ./zn dispatch stop cannot reach it: %v", err)
+				}
+			},
+			OnLine: func(line string, tokens int) {
+				appendLine(filepath.Join(r.stateDir, trailFile), line)
+				_ = os.WriteFile(filepath.Join(r.stateDir, tokensFile), []byte(strconv.Itoa(tokens)+"\n"), 0o644) // the next line writes it again
+			},
+		}
+		if adapter.CallCapped {
+			request.MaxCalls, request.MaxSeconds = spec.MaxCalls, spec.MaxMinutes*60
+		}
+		var before snapshot
+		serve := func() {
+			serveBroker(brokerDir, brokerToken, func(sha string) (bool, string) {
+				ok, said := r.brokerPush(sha)
+				if ok {
+					st.Pushed = append(st.Pushed, sha)
+				}
+				return ok, said
+			})
+		}
+		if serving {
+			before = r.snapshot()
+			request.OnTick = serve
+		} else {
+			request.BeatFile = filepath.Join(r.stateDir, beatFile)
+		}
+		res, _ := r.deps.Drive(r.ctx, request)
+		r.holdBeat() // the review still lands and the spend is still recorded
+		outcome, detail := string(res.Outcome), res.Detail
+		if outcome == "quota" {
+			detail = fmt.Sprintf("%s is out of quota (%s)", spec.CLI, detail)
+		}
+		if serving {
+			serve()
+			why, err := r.tripwire(before)
+			if err != nil {
+				return "", "", err
+			}
+			if why != "" {
+				outcome, detail = dispatch.OutcomeTripwire, why
+				r.warn("dispatch: TRIPWIRE: %s", why)
+			}
+		}
+		r.outcome = outcome
+		r.activeSpec = &specCopy
+		r.addAttempt(Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: outcome, Detail: detail,
+			Tokens: int64(res.Tokens), Minutes: math.Round(r.deps.Now().Sub(began).Minutes()*10) / 10, Wall: res.Wall, CPU: res.CPU}, &specCopy)
+		r.say("dispatch: %s on %s: %s (%s), %d tokens", r.step, spec.CLI, outcome, detail, res.Tokens)
+		if r.isReview() && outcome != dispatch.OutcomeOK { // only the attempt that ends the step well lands a review
+			_ = os.Rename(r.draft(), filepath.Join(r.stateDir, fmt.Sprintf("review-attempt-%d.md", len(r.attempts))))
+		}
+		return outcome, detail, nil
+	}
+	primary := *r.pick.spec
+	primaryOutcome, primaryDetail, err := runOne(primary, false)
+	if err != nil {
 		return err
 	}
-	request := modelstep.RunRequest{
-		Argv: argv, Program: bin, Cwd: r.cwd, Env: environ, Adapter: adapter, Cap: spec.MaxTokens,
-		StallSeconds: r.pick.settings.StallSeconds, ToolSeconds: r.pick.settings.ToolSeconds, StateDir: r.stateDir,
-		OnStart: func(id modelstep.Identity) {
-			st.Run = &group{PGID: id.PGID, LockFile: id.LockFile}
-			if err := save(st); err != nil {
-				r.warn("dispatch: the run's state could not be written, so ./zn dispatch stop cannot reach it: %v", err)
-			}
-		},
-		OnLine: func(line string, tokens int) {
-			appendLine(filepath.Join(r.stateDir, trailFile), line)
-			_ = os.WriteFile(filepath.Join(r.stateDir, tokensFile), []byte(strconv.Itoa(tokens)+"\n"), 0o644) // the next line writes it again
-		},
-	}
-	if adapter.CallCapped {
-		request.MaxCalls, request.MaxSeconds = spec.MaxCalls, spec.MaxMinutes*60
-	}
-	var before snapshot
-	serve := func() {
-		serveBroker(brokerDir, brokerToken, func(sha string) (bool, string) {
-			ok, said := r.brokerPush(sha)
-			if ok {
-				st.Pushed = append(st.Pushed, sha)
-			}
-			return ok, said
-		})
-	}
-	if serving {
-		before = r.snapshot()
-		request.OnTick = serve
-	} else {
-		request.BeatFile = filepath.Join(r.stateDir, beatFile)
-	}
-	res, _ := r.deps.Drive(r.ctx, request)
-	r.holdBeat() // the review still lands and the spend is still recorded
-	outcome, detail := string(res.Outcome), res.Detail
-	if outcome == "quota" {
-		detail = fmt.Sprintf("%s is out of quota (%s)", spec.CLI, detail)
-	}
-	if serving {
-		serve()
-		why, err := r.tripwire(before)
+	if primaryOutcome == "quota" {
+		r.primaryQuotaDetail = primaryDetail
+		prevCLI := primary.CLI
+		fallbacks, err := guardutil.FallbackSpecs(r.pick.layers, r.pick.cli, r.pick.activity, r.pick.level, r.pick.authors)
 		if err != nil {
 			return err
 		}
-		if why != "" {
-			outcome, detail = dispatch.OutcomeTripwire, why
-			r.warn("dispatch: TRIPWIRE: %s", why)
+		for _, fb := range fallbacks {
+			msg := fmt.Sprintf("dispatch: %s hit quota; falling back to %s (%s, %s)", prevCLI, fb.CLI, fb.Runtime, guardutil.SpecID(fb))
+			r.say("%s", msg)
+			appendLine(filepath.Join(r.stateDir, trailFile), msg)
+			fbOutcome, _, err := runOne(fb, true)
+			if err != nil {
+				return err
+			}
+			if fbOutcome == dispatch.OutcomeOK {
+				r.outcome = dispatch.OutcomeOK
+				break
+			}
+			if fbOutcome == "quota" {
+				r.outcome = "quota"
+				prevCLI = fb.CLI
+				continue
+			}
+			if fbOutcome != "skip" {
+				break
+			}
 		}
 	}
-	r.outcome = outcome
-	r.attempts = append(r.attempts, Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: outcome, Detail: detail,
-		Tokens: int64(res.Tokens), Minutes: math.Round(r.deps.Now().Sub(began).Minutes()*10) / 10, Wall: res.Wall, CPU: res.CPU})
-	r.say("dispatch: %s on %s: %s (%s), %d tokens", r.step, spec.CLI, outcome, detail, res.Tokens)
-	if r.isReview() && outcome != dispatch.OutcomeOK { // only the attempt that ends the step well lands a review
-		_ = os.Rename(r.draft(), filepath.Join(r.stateDir, fmt.Sprintf("review-attempt-%d.md", len(r.attempts))))
-	}
-	if outcome == "quota" {
+	if r.outcome == "quota" {
 		r.warn("dispatch: %s is out of quota; rerun with --cli <name> to run it on another CLI", r.pick.cli)
 	}
 	return nil
@@ -567,7 +639,7 @@ func (d *dispatcher) realPath() string {
 }
 
 // environ is a step's whole environment. A name added here goes on one of z-nile/lib/fence.sh's lists too, or a spec run would see it.
-func (r *modelRun) environ(spec guardutil.Spec, token, brokerDir, brokerToken, path string) ([]string, error) {
+func (r *modelRun) environ(spec guardutil.Spec, legacy bool, token, brokerDir, brokerToken, path string) ([]string, error) {
 	repo, err := cli.PhysicalDir(r.root)
 	if err != nil {
 		return nil, err
@@ -583,15 +655,15 @@ func (r *modelRun) environ(spec guardutil.Spec, token, brokerDir, brokerToken, p
 		"ZN_PUBLISH_BROKER": brokerDir,
 		"ZN_PUBLISH_TOKEN":  brokerToken,
 		"ZN_DISPATCHER_PID": strconv.Itoa(os.Getpid()),
-		"ZN_CLI":            r.pick.cli, // a ./zn model or a nested dispatch in the step reads it
+		"ZN_CLI":            spec.CLI, // a ./zn model or a nested dispatch in the step reads it
 		"ZN_ACTOR":          stateutil.ProvenanceAgent(spec.Model, spec.Effort),
 	}
 	// the session of the shell that started the run is not the step's: its CLI sets its own
 	for _, pair := range guardutil.SessionVars {
 		set[pair[0]] = ""
 	}
-	if chosen := r.personsCLI(); chosen != "" {
-		set["ZN_DISPATCH_CLI"] = chosen
+	if r.personsCLI() != "" || !legacy {
+		set["ZN_DISPATCH_CLI"] = spec.CLI
 	}
 	own, err := agentEnv(r.env.Environ, token, filepath.Join(r.stateDir, "gh"))
 	if err != nil {
@@ -684,18 +756,29 @@ func nextUnfiled(dir string) int {
 	return last + 1
 }
 
-// note is the subject of the step's spend row.
-func (r *modelRun) note(target, filed string) string {
-	note := filed
-	if note == "" {
-		note = "dispatch " + r.step
+// notesFor returns the winning spend-row subject and per-attempt subjects using each attempt's own same-model status.
+func (r *modelRun) notesFor(target, filed string) (string, []string) {
+	base := filed
+	if base == "" {
+		base = "dispatch " + r.step
 	} else if r.opts.mode == "raft" && strings.HasPrefix(target, "R") {
-		note = spendutil.RaftSubject(target, note)
+		base = spendutil.RaftSubject(target, base)
 	}
-	if spec := r.pick.spec; spec != nil && spec.SameAsAuthor && spec.Writer != "" {
-		note += " " + spendutil.ReviewRecNote(spec.Writer)
+	forSpec := func(spec *guardutil.Spec) string {
+		if len(r.pick.authors) > 0 && spec != nil && spec.SameAsAuthor && spec.Writer != "" {
+			return base + " " + spendutil.ReviewRecNote(spec.Writer)
+		}
+		return base
 	}
-	return note
+	perAttempt := make([]string, len(r.attempts))
+	for i := range r.attempts {
+		var sp *guardutil.Spec
+		if i < len(r.attemptSpecs) {
+			sp = r.attemptSpecs[i]
+		}
+		perAttempt[i] = forSpec(sp)
+	}
+	return forSpec(r.activeSpec), perAttempt
 }
 
 // adopt gives the run the one issue its capture put on main. It acquires the new issue's lock before writing

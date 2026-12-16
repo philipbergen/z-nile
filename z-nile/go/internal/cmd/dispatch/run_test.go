@@ -658,14 +658,14 @@ func TestSpendRows(t *testing.T) {
 		t.Errorf("pending %+v, said %q", st.Pending, said)
 	}
 
-	// a final review's goes in the author's own buffer
+	// a final review's goes in the author's own buffer (one row per token-spending attempt)
 	tree := r.author("job")
-	d.record(st, "c0011", "code-review", append(attempts, Attempt{Tokens: 25, Model: "n"}), "final-review-001", true, tree)
+	d.record(st, "c0011", "code-review", append(attempts, Attempt{Tokens: 25, Model: "n", Outcome: "ok"}), "final-review-001", true, tree)
 	if out := d.env.Stdout.(*strings.Builder).String(); !strings.Contains(out, `record: ./zn commit -m "c0011: final-review-001" --phase code-review --model n`) {
 		t.Errorf("it said %q", out)
 	}
 	held := r.read(spendutil.BufferFile(tree))
-	if !strings.Contains(held, "final-review-001") || !strings.Contains(held, "75") || len(st.Pending) != 2 {
+	if !strings.Contains(held, "final-review-001") || !strings.Contains(held, "\t50\tm") || !strings.Contains(held, "\t25\tn") || len(st.Pending) != 2 {
 		t.Errorf("the author's buffer: %q", held)
 	}
 }
@@ -756,5 +756,108 @@ func TestLoadAt(t *testing.T) {
 	}
 	if got := loadAt("c0010", dir); got.Outcome != "" || got.ID != "c0010" {
 		t.Errorf("no state: %+v", got)
+	}
+}
+
+func TestDispatchQuotaFallback(t *testing.T) {
+	t.Parallel()
+	const multi = `
+[dispatch]
+auto_merge = []
+stall_seconds = 60
+tool_seconds = 60
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+heavy = { model = "claude-opus-5-5", effort = "high" }
+ultra = { model = "claude-fable-5-2", effort = "high" }
+[clis.grok]
+light = { model = "grok-4.7", effort = "high" }
+[clis.agy]
+xlight = { model = "gemini-4-hydrogen-medium" }
+light = { model = "gemini-4-neon-medium" }
+heavy = { model = "gemini-4-neon-high" }
+ultra = { model = "gemini-4-carbon-high" }
+[activities.idea]
+max_tokens = 5000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 5000
+all = "light"
+[activities.design]
+max_tokens = 5000
+all = "heavy"
+[activities.design-review]
+max_tokens = 5000
+all = "heavy"
+[activities.raft]
+max_tokens = 5000
+all = "heavy"
+[activities.raft-review]
+max_tokens = 5000
+all = "heavy"
+[activities.code]
+max_tokens = 5000
+all = "light"
+[activities.final-review]
+max_tokens = 5000
+all = "heavy"
+[activities.approve]
+max_tokens = 5000
+all = "heavy"
+`
+	r := newRig(t, map[string]string{".models.toml": multi})
+	agyBin := filepath.Join(r.main, ".cache", "bin", "agy")
+	r.write(agyBin, "#!/bin/sh\nif [ \"$1\" = models ]; then printf 'gemini-4-hydrogen-medium\\tH\\ngemini-4-neon-medium\\tN\\ngemini-4-neon-high\\tNH\\ngemini-4-carbon-high\\tCH\\n'; exit 0; fi\nexit 0\n")
+	if err := os.Chmod(agyBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var tried []string
+	r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+		tried = append(tried, req.Argv[0])
+		if req.Argv[0] == "agy" {
+			return ended("quota", "rate limit", 12)
+		}
+		return ended("ok", "done", 99)
+	}
+	r.expect(r.run("z-design", "c0010", "--cli", "agy"), 0, "falling back to claude")
+	if len(tried) != 2 || tried[0] != "agy" || tried[1] != "claude" {
+		t.Fatalf("tried = %v, want [agy claude]", tried)
+	}
+	st := r.state("c0010")
+	if st.Outcome != "ok" || st.CLI != "claude" || len(st.History) != 2 {
+		t.Fatalf("unexpected state: %+v", st)
+	}
+
+	// Exhaustion across all delivering CLIs ends quota with primary's message.
+	tried = nil
+	r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+		tried = append(tried, req.Argv[0])
+		return ended("quota", "rate limit", 5)
+	}
+	r.expect(r.run("z-design", "c0010", "--cli", "agy"), 1, "agy is out of quota; rerun with --cli <name> to run it on another CLI")
+	if len(tried) != 2 || tried[0] != "agy" || tried[1] != "claude" {
+		t.Fatalf("exhaustion tried = %v, want [agy claude]", tried)
+	}
+	st = r.state("c0010")
+	if st.Outcome != "quota" || !strings.HasPrefix(st.Detail, "agy is out of quota") {
+		t.Fatalf("exhaustion state = %+v", st)
+	}
+
+	// Non-quota outcomes stalled and stopped must never trigger fallback to claude.
+	for _, nonQuota := range []modelstep.RunOutcome{"stalled", "stopped"} {
+		tried = nil
+		outcome := nonQuota
+		r.drive = func(req modelstep.RunRequest) modelstep.RunResult {
+			tried = append(tried, req.Argv[0])
+			return ended(outcome, "halt", 5)
+		}
+		r.expect(r.run("z-design", "c0010", "--cli", "agy"), 1)
+		if len(tried) != 1 || tried[0] != "agy" {
+			t.Fatalf("%s triggered fallback: tried=%v, want [agy]", nonQuota, tried)
+		}
+		if got := r.state("c0010").Outcome; got != string(nonQuota) {
+			t.Fatalf("%s state outcome = %q, want %q", nonQuota, got, nonQuota)
+		}
 	}
 }

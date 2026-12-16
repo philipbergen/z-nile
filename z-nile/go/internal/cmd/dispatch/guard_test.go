@@ -10,6 +10,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/gittest"
 	"znile/internal/modelstep"
+	"znile/internal/trackerstate"
 )
 
 func TestVetMain(t *testing.T) {
@@ -292,4 +293,193 @@ func TestBroker(t *testing.T) {
 	r.write(r.other+"/demo/src/m.luau", "return 1\n")
 	r.git(r.other, "commit", "-qam", "undone")
 	ask("code a later commit undoes", "commit by commit", false, r.git(r.other, "rev-parse", "HEAD"))
+}
+
+func TestVetMainBindCommit(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, map[string]string{
+		".trackers/demo/rafts/active/R0091/R0091.md":  "---\nid: R0091\ntype: chore\ntitle: bind-guard\nslug: bind-guard\nissues: [c0091]\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/issues/active/c0091/c0091.md": "---\nid: c0091\ntype: chore\ntitle: Bind guard item\nslug: bind-guard-item\nraft: R0091\nstatus: active-a-b-c\n---\n",
+	})
+	d := r.dispatcher()
+	expectWhy(t, "initial main", need[string](t, "vetMain")(d.vetMain()), "")
+
+	// Valid sibling bind merge commit with post-finish sync merge.
+	r.git(r.other, "fetch", "-q", "origin", "main")
+	r.git(r.other, "checkout", "-q", "-B", "layer-r0091", "FETCH_HEAD")
+	r.write(filepath.Join(r.other, "demo/src/ok.luau"), "return 1\n")
+	r.git(r.other, "add", "-A")
+	r.git(r.other, "commit", "-q", "-m", "c0091: Bind guard item")
+	finSHA := r.git(r.other, "rev-parse", "HEAD")
+	r.write(filepath.Join(r.other, ".trackers/demo/rafts/active/R0091/trace.md"), "# Trace\n\nCommit: "+finSHA+"\n")
+	r.write(filepath.Join(r.other, ".trackers/demo/rafts/active/R0091/final-review-001.md"), "# Final\n\nVerdict: approve\n")
+	r.git(r.other, "add", "-A")
+	r.git(r.other, "commit", "-q", "-m", "R0091: trace and review")
+	topSHA := r.git(r.other, "rev-parse", "HEAD")
+
+	r.git(r.other, "checkout", "-q", "-B", "main", "FETCH_HEAD")
+	r.git(r.other, "merge", "-q", "--no-ff", "--no-commit", topSHA)
+	if err := os.MkdirAll(filepath.Join(r.other, ".trackers/demo/issues/done"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(r.other, ".trackers/demo/rafts/done"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.git(r.other, "mv", ".trackers/demo/issues/active/c0091", ".trackers/demo/issues/done/c0091")
+	r.git(r.other, "mv", ".trackers/demo/rafts/active/R0091", ".trackers/demo/rafts/done/R0091")
+	r.git(r.other, "add", "-A")
+	r.git(r.other, "commit", "-q", "-m", "R0091: bind c0091\n\nVerdict: approve\nTrace: .trackers/demo/rafts/done/R0091/trace.md\n")
+	r.git(r.other, "push", "-q", "origin", "HEAD:main")
+	expectWhy(t, "valid sibling bind", need[string](t, "vetMain")(d.vetMain()), "")
+
+	// 1-parent direct push with bind subject still trips.
+	r.write(filepath.Join(r.other, "demo/src/rogue.luau"), "return 2\n")
+	r.git(r.other, "add", "-A")
+	r.git(r.other, "commit", "-q", "-m", "R0091: bind c0091\n\nVerdict: approve\nTrace: .trackers/demo/rafts/done/R0091/trace.md\n")
+	r.git(r.other, "push", "-q", "origin", "HEAD:main")
+	expectWhy(t, "forged 1-parent bind", need[string](t, "vetMain")(d.vetMain()), "is not tracker state")
+}
+
+func TestVetMainBindMultiOrderAndEmergent(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, map[string]string{
+		".trackers/demo/rafts/active/R0092/R0092.md":  "---\nid: R0092\ntype: chore\ntitle: order-raft\nslug: order-raft\nissues: [c0092, c0093]\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/issues/active/c0092/c0092.md": "---\nid: c0092\ntype: chore\ntitle: Order first\nslug: order-first\nraft: R0092\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/issues/active/c0093/c0093.md": "---\nid: c0093\ntype: chore\ntitle: Order second\nslug: order-second\nraft: R0092\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/rafts/active/R0093/R0093.md":  "---\nid: R0093\ntype: chore\ntitle: em-after\nslug: em-after\nissues: [c0094]\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/issues/active/c0094/c0094.md": "---\nid: c0094\ntype: chore\ntitle: Base after\nslug: base-after\nraft: R0093\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/rafts/active/R0094/R0094.md":  "---\nid: R0094\ntype: chore\ntitle: em-before\nslug: em-before\nissues: [c0095]\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/issues/active/c0095/c0095.md": "---\nid: c0095\ntype: chore\ntitle: Base before\nslug: base-before\nraft: R0094\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/rafts/active/R0095/R0095.md":  "---\nid: R0095\ntype: chore\ntitle: foreign-raft\nslug: foreign-raft\nissues: [c0096]\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/issues/active/c0096/c0096.md": "---\nid: c0096\ntype: chore\ntitle: Own item\nslug: own-item\nraft: R0095\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/issues/active/c0097/c0097.md": "---\nid: c0097\ntype: chore\ntitle: Foreign item\nslug: foreign-item\nraft: R0099\nemergent: true\nstatus: active-a-b-c\n---\n",
+	})
+	d := r.dispatcher()
+	expectWhy(t, "initial main", need[string](t, "vetMain")(d.vetMain()), "")
+
+	type member struct {
+		id, title, src string
+		createDoc      string
+	}
+	pushBind := func(raftID string, members []member) {
+		t.Helper()
+		r.git(r.other, "fetch", "-q", "origin", "main")
+		r.git(r.other, "checkout", "-q", "-B", "layer-"+raftID, "FETCH_HEAD")
+		var ids []string
+		for _, m := range members {
+			ids = append(ids, m.id)
+			if m.createDoc != "" {
+				r.write(filepath.Join(r.other, ".trackers/demo/issues/active/"+m.id+"/"+m.id+".md"), m.createDoc)
+			}
+			r.write(filepath.Join(r.other, m.src), "return 1\n")
+			r.git(r.other, "add", "-A")
+			r.git(r.other, "commit", "-q", "-m", m.id+": "+m.title)
+		}
+		finSHA := r.git(r.other, "rev-parse", "HEAD")
+		r.write(filepath.Join(r.other, ".trackers/demo/rafts/active/"+raftID+"/trace.md"), "# Trace\n\nCommit: "+finSHA+"\n")
+		r.write(filepath.Join(r.other, ".trackers/demo/rafts/active/"+raftID+"/final-review-001.md"), "# Final\n\nVerdict: approve\n")
+		r.git(r.other, "add", "-A")
+		r.git(r.other, "commit", "-q", "-m", raftID+": trace and review")
+		topSHA := r.git(r.other, "rev-parse", "HEAD")
+
+		r.git(r.other, "checkout", "-q", "-B", "main", "FETCH_HEAD")
+		r.git(r.other, "merge", "-q", "--no-ff", "--no-commit", topSHA)
+		if err := os.MkdirAll(filepath.Join(r.other, ".trackers/demo/issues/done"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(r.other, ".trackers/demo/rafts/done"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range members {
+			r.git(r.other, "mv", ".trackers/demo/issues/active/"+m.id, ".trackers/demo/issues/done/"+m.id)
+		}
+		r.git(r.other, "mv", ".trackers/demo/rafts/active/"+raftID, ".trackers/demo/rafts/done/"+raftID)
+		r.git(r.other, "add", "-A")
+		msg := raftID + ": bind " + strings.Join(ids, ", ") + "\n\nVerdict: approve\nTrace: .trackers/demo/rafts/done/" + raftID + "/trace.md\n"
+		r.git(r.other, "commit", "-q", "-m", msg)
+		r.git(r.other, "push", "-q", "origin", "HEAD:main")
+	}
+
+	// 1. Multi-issue bind whose subject order differs from raft issues: [c0092, c0093].
+	pushBind("R0092", []member{
+		{id: "c0093", title: "Order second", src: "demo/src/o2.luau"},
+		{id: "c0092", title: "Order first", src: "demo/src/o1.luau"},
+	})
+	expectWhy(t, "subject order differs from issues:", need[string](t, "vetMain")(d.vetMain()), "")
+
+	// 2. Emergent member absent from issues: placed AFTER the listed member.
+	pushBind("R0093", []member{
+		{id: "c0094", title: "Base after", src: "demo/src/ea1.luau"},
+		{id: "d0094", title: "Emergent after", src: "demo/src/ea2.luau",
+			createDoc: "---\nid: d0094\ntype: defect\ntitle: Emergent after\nslug: em-a\nraft: R0093\nemergent: true\nstatus: active-a-b-c\n---\n"},
+	})
+	expectWhy(t, "emergent member after listed", need[string](t, "vetMain")(d.vetMain()), "")
+
+	// 3. Emergent member absent from issues: placed BEFORE the listed member.
+	pushBind("R0094", []member{
+		{id: "d0095", title: "Emergent before", src: "demo/src/eb1.luau",
+			createDoc: "---\nid: d0095\ntype: defect\ntitle: Emergent before\nslug: em-b\nraft: R0094\nemergent: true\nstatus: active-a-b-c\n---\n"},
+		{id: "c0095", title: "Base before", src: "demo/src/eb2.luau"},
+	})
+	expectWhy(t, "emergent member before listed", need[string](t, "vetMain")(d.vetMain()), "")
+
+	// 4. Subject id whose P2 document names another raft must be rejected.
+	pushBind("R0095", []member{
+		{id: "c0096", title: "Own item", src: "demo/src/f1.luau"},
+		{id: "c0097", title: "Foreign item", src: "demo/src/f2.luau"},
+	})
+	expectWhy(t, "member naming another raft", need[string](t, "vetMain")(d.vetMain()), "is not tracker state")
+}
+
+func TestBrokerRefusesValidBindCommit(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, map[string]string{
+		".trackers/demo/rafts/active/R0091/R0091.md":  "---\nid: R0091\ntype: chore\ntitle: bind-broker\nslug: bind-broker\nissues: [c0091]\nstatus: active-a-b-c\n---\n",
+		".trackers/demo/issues/active/c0091/c0091.md": "---\nid: c0091\ntype: chore\ntitle: Bind broker item\nslug: bind-broker-item\nraft: R0091\nstatus: active-a-b-c\n---\n",
+	})
+	d := r.dispatcher()
+	beforeMain := r.git(r.origin, "rev-parse", "main")
+
+	// Build a verifier-valid 2-parent bind commit in r.other without pushing it to origin.
+	r.git(r.other, "fetch", "-q", "origin", "main")
+	r.git(r.other, "checkout", "-q", "-B", "layer-r0091", "FETCH_HEAD")
+	r.write(filepath.Join(r.other, "demo/src/broker_bind.luau"), "return 1\n")
+	r.git(r.other, "add", "-A")
+	r.git(r.other, "commit", "-q", "-m", "c0091: Bind broker item")
+	finSHA := r.git(r.other, "rev-parse", "HEAD")
+	r.write(filepath.Join(r.other, ".trackers/demo/rafts/active/R0091/trace.md"), "# Trace\n\nCommit: "+finSHA+"\n")
+	r.write(filepath.Join(r.other, ".trackers/demo/rafts/active/R0091/final-review-001.md"), "# Final\n\nVerdict: approve\n")
+	r.git(r.other, "add", "-A")
+	r.git(r.other, "commit", "-q", "-m", "R0091: trace and review")
+	topSHA := r.git(r.other, "rev-parse", "HEAD")
+
+	r.git(r.other, "checkout", "-q", "-B", "main", "FETCH_HEAD")
+	r.git(r.other, "merge", "-q", "--no-ff", "--no-commit", topSHA)
+	if err := os.MkdirAll(filepath.Join(r.other, ".trackers/demo/issues/done"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(r.other, ".trackers/demo/rafts/done"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.git(r.other, "mv", ".trackers/demo/issues/active/c0091", ".trackers/demo/issues/done/c0091")
+	r.git(r.other, "mv", ".trackers/demo/rafts/active/R0091", ".trackers/demo/rafts/done/R0091")
+	r.git(r.other, "add", "-A")
+	r.git(r.other, "commit", "-q", "-m", "R0091: bind c0091\n\nVerdict: approve\nTrace: .trackers/demo/rafts/done/R0091/trace.md\n")
+	bindSHA := r.git(r.other, "rev-parse", "HEAD")
+
+	// Fetch bindSHA into r.main and prove VetBindCommit accepts it while brokerPush still refuses it.
+	r.git(r.main, "fetch", "-q", r.other, bindSHA)
+	if okBind, why := trackerstate.VetBindCommit(d.inMain, bindSHA, d.registryAt); !okBind {
+		t.Fatalf("expected bind commit to be verifier-valid, got: %s", why)
+	}
+	okPush, said := d.brokerPush(bindSHA)
+	if okPush {
+		t.Fatalf("brokerPush accepted a valid bind commit: %s", said)
+	}
+	if !strings.Contains(said, "pushes only tracker state to main") {
+		t.Errorf("unexpected broker refusal: %q", said)
+	}
+	if afterMain := r.git(r.origin, "rev-parse", "main"); afterMain != beforeMain {
+		t.Fatalf("origin/main moved from %s to %s", beforeMain, afterMain)
+	}
 }

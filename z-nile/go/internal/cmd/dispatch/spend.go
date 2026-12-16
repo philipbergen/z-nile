@@ -158,8 +158,12 @@ func (d *dispatcher) publishMeasured(row Row) (err error) {
 // record writes what a step's attempts spent: in the item's ledger now when it may take a row, else as pending for the run that can. An author's
 // rows hold no minutes, because the author's skill records its own; a reviewer's hold the attempt's, because no skill does.
 func (d *dispatcher) record(st *State, id, phase string, attempts []Attempt, note string, reviewer bool, cwd string) {
+	d.recordWithNotes(st, id, phase, attempts, note, nil, reviewer, cwd)
+}
+
+func (d *dispatcher) recordWithNotes(st *State, id, phase string, attempts []Attempt, note string, attemptNotes []string, reviewer bool, cwd string) {
 	if phase == "code-review" {
-		d.recordFinalReview(id, attempts, note, cwd)
+		d.recordFinalReview(id, attempts, note, attemptNotes, cwd)
 		return
 	}
 	var members []string
@@ -196,33 +200,50 @@ func (d *dispatcher) record(st *State, id, phase string, attempts []Attempt, not
 	}
 }
 
-// recordFinalReview puts a final review's spend in the author's measure buffer, which their next commit folds, and prints that commit. The
-// model is the last that spent a token. The dispatcher's own worktree is left alone.
-func (d *dispatcher) recordFinalReview(id string, attempts []Attempt, note, cwd string) {
-	row := Row{ID: id, Phase: "code-review", Note: note}
-	add := func(sum, more *float64) *float64 {
-		if more == nil {
-			return sum
+// recordFinalReview puts one code-review row per token-spending attempt (plus an unmeasured-tokens row if the winning ok attempt spent 0) in the
+// author's measure buffer and prints the commit command using the winning ok attempt's model (or the last token-spending attempt's model).
+func (d *dispatcher) recordFinalReview(id string, attempts []Attempt, note string, attemptNotes []string, cwd string) {
+	okIdx := -1
+	okModel := ""
+	lastTokenModel := ""
+	for i, a := range attempts {
+		if a.Outcome == dispatch.OutcomeOK && a.Model != "" {
+			okIdx = i
+			okModel = a.Model
 		}
-		total := *more
-		if sum != nil {
-			total += *sum
-		}
-		return &total
-	}
-	for _, a := range attempts {
-		row.Tokens += a.Tokens
-		row.Wall, row.CPU = add(row.Wall, a.Wall), add(row.CPU, a.CPU)
-		if a.Tokens > 0 {
-			row.Model = a.Model
+		if a.Tokens > 0 && a.Model != "" {
+			lastTokenModel = a.Model
 		}
 	}
-	if row.Model == "" {
+	winningModel := okModel
+	if winningModel == "" {
+		winningModel = lastTokenModel
+	}
+	if winningModel == "" {
 		return
 	}
-	d.say(`record: ./zn commit -m "%s: %s" --phase code-review --model %s`, id, note, row.Model)
-	if err := d.buffer(cwd, row); err != nil {
-		d.warn("dispatch: the final review's row could not be buffered in %s: %v", cwd, err)
+	d.say(`record: ./zn commit -m "%s: %s" --phase code-review --model %s`, id, note, winningModel)
+	noteAt := func(i int) string {
+		if i < len(attemptNotes) && attemptNotes[i] != "" {
+			return attemptNotes[i]
+		}
+		return note
+	}
+	for i, a := range attempts {
+		if a.Tokens <= 0 || a.Model == "" {
+			continue
+		}
+		row := Row{ID: id, Phase: "code-review", Tokens: a.Tokens, Model: a.Model, Note: noteAt(i), Wall: a.Wall, CPU: a.CPU}
+		if err := d.buffer(cwd, row); err != nil {
+			d.warn("dispatch: the final review's row could not be buffered in %s: %v", cwd, err)
+		}
+	}
+	if okIdx >= 0 && attempts[okIdx].Tokens == 0 {
+		a := attempts[okIdx]
+		row := Row{ID: id, Phase: "code-review", Tokens: 0, Model: a.Model, Note: noteAt(okIdx), Wall: a.Wall, CPU: a.CPU}
+		if err := d.buffer(cwd, row); err != nil {
+			d.warn("dispatch: the final review's row could not be buffered in %s: %v", cwd, err)
+		}
 	}
 }
 

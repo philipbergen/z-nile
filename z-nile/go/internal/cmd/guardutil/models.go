@@ -2104,3 +2104,60 @@ func ResolveAlias(layers []ModelsLayer, cliName, alias string) (*Spec, string, e
 	sp, why := specFor(cliName, defPtr, Setting{Alias: alias}, 1, false)
 	return sp, why, nil
 }
+
+// FallbackSpecs returns ordered sibling CLI candidates for quota fallback without primaryCLI or alias downgrades.
+func FallbackSpecs(layers []ModelsLayer, primaryCLI, activity, level string, authors []string) ([]Spec, error) {
+	cfg, err := Config(layers)
+	if err != nil {
+		return nil, err
+	}
+	lvl, prob := checkedLevel(level)
+	if lvl == "" {
+		return nil, fmt.Errorf("%s", prob)
+	}
+	act, err := settingActivity(activity)
+	if err != nil {
+		return nil, err
+	}
+	var cliOrder []string
+	if cfg.Legacy {
+		role := roleOfAct[act]
+		hasRole := false
+		for _, layer := range layers {
+			if _, ok := layer.Roles[role]; ok {
+				hasRole = true
+				break
+			}
+		}
+		if !hasRole {
+			return []Spec{}, nil
+		}
+		r, rerr := ResolveRole(layers, role, "")
+		if rerr != nil {
+			return nil, rerr
+		}
+		cliOrder = r.Order
+	} else {
+		cliOrder = CLIs
+	}
+	diff := make([]Spec, 0, len(cliOrder))
+	same := make([]Spec, 0, len(cliOrder))
+	isReview := reviewAct[act]
+	for _, cliName := range cliOrder {
+		if cliName == primaryCLI {
+			continue
+		}
+		sp, _, rerr := ResolveReview(layers, cliName, activity, lvl, authors, "")
+		if rerr != nil {
+			return nil, rerr
+		}
+		if sp != nil {
+			if isReview && sp.SameAsAuthor {
+				same = append(same, *sp)
+			} else {
+				diff = append(diff, *sp)
+			}
+		}
+	}
+	return append(diff, same...), nil
+}
