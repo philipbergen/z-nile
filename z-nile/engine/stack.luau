@@ -26,9 +26,10 @@
 --             "<raft>: bind <id>, <id>\n\nVerdict: <word>\nTrace: <trace-path>\n"
 --             <word> is the final review file's Verdict line. No review file, and a review with no
 --             Verdict line, both refuse: a verdict nobody wrote is not recorded.
---             gh pr view <n> --json baseRefName -q .baseRefName, then gh pr edit <n> --base main,
---             then git push origin HEAD:refs/heads/main. A failed push runs
---             gh pr edit <n> --base <the base just read> so the pull request is left where it was.
+--             git push origin HEAD:refs/heads/main runs first with zero pre-push gh calls; on a rejected
+--             push, the tree rolls back without touching PR bases. Strictly post-push, a batched
+--             GraphQL read query (falling back to concurrent gh pr list) and concurrent gh pr edit <n> --base main
+--             reconcile non-main layer PRs, warning on stderr without rolling back a landed push.
 --             The merge is onto main's tip as fetched. A push rejected because main gained commits since is
 --             tried again from the merge (the gate included), at most DONE_ATTEMPTS times (d0331); a push that
 --             reported failure and reached origin has landed.
