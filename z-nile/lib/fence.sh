@@ -405,13 +405,72 @@ _pickman_signal_jail_has_code() {
   ' "$file" "$needle"
 }
 
+_pickman_signal_jail_sandbox_exec() {
+  [[ -x /usr/bin/sandbox-exec ]] || return 127
+  /usr/bin/sandbox-exec "$@"
+}
+
+_pickman_signal_jail_resolve_main() {
+  local start=$1
+  if [[ -n ${ZN_LIVE_ROOT:-} ]]; then
+    printf '%s\n' "${ZN_LIVE_ROOT%/}"
+    return 0
+  fi
+  local cur="${start%/}" step=0
+  while (( step < 64 )) && [[ -n $cur ]]; do
+    if [[ -d $cur/.git ]]; then
+      printf '%s\n' "$cur"
+      return 0
+    elif [[ -f $cur/.git ]]; then
+      local gd cd_val common
+      gd=$(sed -n 's/^gitdir:[[:space:]]*//p' "$cur/.git" | head -n 1)
+      [[ -n $gd ]] || return 1
+      [[ $gd == /* ]] || gd="$cur/$gd"
+      [[ -f $gd/commondir ]] || return 1
+      cd_val=$(tr -d '\r\n' <"$gd/commondir")
+      [[ -n $cd_val ]] || return 1
+      [[ $cd_val == /* ]] || cd_val="$gd/$cd_val"
+      common=$(cd "$cd_val" 2>/dev/null && pwd -P) || return 1
+      printf '%s\n' "${common%/*}"
+      return 0
+    fi
+    local up="${cur%/*}"
+    [[ $up != "$cur" ]] || break
+    cur="$up"
+    step=$((step + 1))
+  done
+  return 1
+}
+
+_pickman_signal_jail_find_znlive() {
+  local checkout_root=$1
+  if [[ -n ${ZN_LIVE_BIN:-} ]]; then
+    [[ -x $ZN_LIVE_BIN ]] || return 1
+    printf '%s\n' "$ZN_LIVE_BIN"
+    return 0
+  fi
+  local main
+  main=$(_pickman_signal_jail_resolve_main "$checkout_root") || return 1
+  [[ -n $main && -d $main/z-nile/go/internal/testpool ]] || return 1
+  local bin="$main/.cache/bin/znlive"
+  if [[ -f $main/z-nile/lib/gobuild.sh && -f $main/z-nile/go/go.mod ]]; then
+    if [[ ! -x $bin || ! -f $bin.id ]] || [[ -n $(find "$main/z-nile/go" \( -name '*.go' -o -name go.mod \) ! -name '*_test.go' -newer "$bin.id" -print -quit 2>/dev/null) ]]; then
+      bash "$main/z-nile/lib/gobuild.sh" "$main" "$bin" --auto >/dev/null 2>&1 || true
+    fi
+  fi
+  [[ -x $bin ]] || return 1
+  printf '%s\n' "$bin"
+  return 0
+}
+
 # Runs a command inside a signal-confining sandbox (d0603):
 #   pickman_signal_jail [--require] [--] <command> [args...]
-# On macOS, enters a fresh /usr/bin/sandbox-exec signal jail (allowing file-write-setugid for setuid/setgid bit tests,
-# denying signals outside same-sandbox). If already sandboxed, confirms outer signal confinement empirically via
-# KERN_PROC_UID; otherwise refuses (exit 1). Verified `lune run tests/run` invocations delegate to tests/run's stricter
-# macOS sandbox with fence/jail override variables stripped. On non-macOS, --require refuses (exit 1); without --require,
-# runs with PICKMAN_SIGNAL_JAIL=none (backed by the static AST check).
+# On macOS, enters a pre-jailed znlive test worker pool (f0616) for go test / *.test and lune run tests/run preflight
+# when available, or falls back to a fresh /usr/bin/sandbox-exec signal jail (allowing file-write-setugid for
+# setuid/setgid bit tests, denying signals outside same-sandbox). If already sandboxed, confirms outer signal
+# confinement empirically via KERN_PROC_UID; otherwise refuses (exit 1). Verified `lune run tests/run` invocations
+# delegate to tests/run's stricter macOS sandbox with fence/jail override variables stripped. On non-macOS, --require
+# refuses (exit 1); without --require, runs with PICKMAN_SIGNAL_JAIL=none (backed by the static AST check).
 pickman_signal_jail() {
   local require=0
   while [[ $# -gt 0 ]]; do
@@ -499,6 +558,7 @@ pickman_signal_jail() {
     fi
   fi
 
+  local checkout_root=""
   if (( is_tests_run )); then
     if [[ -n $bad_env_reason ]]; then
       echo "signal-jail: $bad_env_reason; refusing to delegate" >&2
@@ -510,7 +570,7 @@ pickman_signal_jail() {
       echo "signal-jail: runner $runner_file does not exist; refusing to delegate" >&2
       return 1
     fi
-    local checkout_root rphys canonical_run canonical_fence
+    local rphys canonical_run canonical_fence
     checkout_root=$(cd "$_pickman_fence_lib/../.." 2>/dev/null && pwd -P) || {
       echo "signal-jail: cannot resolve checkout root; refusing to delegate" >&2
       return 1
@@ -551,13 +611,62 @@ pickman_signal_jail() {
     return $?
   fi
 
+  # Pre-jailed znlive test worker pool fast path (f0616): macOS unjailed only, never general shell commands.
+  [[ -n $checkout_root ]] || checkout_root=$(cd "$_pickman_fence_lib/../.." 2>/dev/null && pwd -P) || checkout_root=""
+  local pool_eligible=1
+  if [[ ${ZN_TEST_POOL:-} == off ]]; then
+    pool_eligible=0
+  elif [[ ${ZN_LIVE:-} == off && ${ZN_TEST_POOL:-} != on ]]; then
+    pool_eligible=0
+  elif [[ -z ${ZN_LIVE_DIR:-} ]] && [[ ${PICKMAN_FENCE_SPECS:-} == 1 || -n ${PICKMAN_TEST_FENCE:-} || $checkout_root == */.cache/* || $checkout_root == */.cache ]]; then
+    pool_eligible=0
+  fi
+
+  if (( pool_eligible )) && [[ -n $checkout_root ]]; then
+    local pool_bin=""
+    if pool_bin=$(_pickman_signal_jail_find_znlive "$checkout_root"); then
+      if (( is_tests_run )); then
+        local ps_out=""
+        if ps_out=$("$pool_bin" pool-status --autostart 2>/dev/null) &&
+          [[ $ps_out == *'"can_sandbox":true'* || $ps_out == *'"can_sandbox": true'* ]]; then
+          env -u PICKMAN_TEST_FENCE -u PICKMAN_TEST_JAIL -u PICKMAN_FENCE_SPECS PICKMAN_SIGNAL_JAIL=tests-run-sandbox "$@"
+          return $?
+        fi
+      else
+        local is_signal_test=0
+        local base0="${args[0]##*/}"
+        if [[ $base0 == go && $n -ge 2 && ${args[1]} == test ]]; then
+          is_signal_test=1
+        elif [[ $base0 == *.test && $base0 != .test ]]; then
+          is_signal_test=1
+        fi
+        if (( is_signal_test )); then
+          local sf=""
+          if sf=$(mktemp "${TMPDIR:-/tmp}/pickman-pool-sf.XXXXXX" 2>/dev/null); then
+            rm -f "$sf"
+            local prc=0
+            "$pool_bin" pool-exec --kind signal --checkout "$checkout_root" --cwd "$(pwd -P)" --status-file "$sf" -- "$@" || prc=$?
+            if [[ -f $sf ]] && grep -q '"ran"[[:space:]]*:[[:space:]]*true' "$sf" 2>/dev/null; then
+              rm -f "$sf"
+              return "$prc"
+            fi
+            rm -f "$sf"
+            if (( prc != 2 && prc != 3 )); then
+              return "$prc"
+            fi
+          fi
+        fi
+      fi
+    fi
+  fi
+
   local profile='(version 1)(allow default)(allow file-write-setugid)(deny signal (with no-log))(allow signal (target same-sandbox))'
-  if [[ -x /usr/bin/sandbox-exec ]] && /usr/bin/sandbox-exec -p "$profile" /usr/bin/true >/dev/null 2>&1; then
+  if _pickman_signal_jail_sandbox_exec -p "$profile" /usr/bin/true >/dev/null 2>&1; then
     if (( is_tests_run )); then
       env -u PICKMAN_TEST_FENCE -u PICKMAN_TEST_JAIL -u PICKMAN_FENCE_SPECS PICKMAN_SIGNAL_JAIL=tests-run-sandbox "$@"
       return $?
     fi
-    PICKMAN_SIGNAL_JAIL=sandbox-exec /usr/bin/sandbox-exec -p "$profile" -- "$@"
+    PICKMAN_SIGNAL_JAIL=sandbox-exec _pickman_signal_jail_sandbox_exec -p "$profile" -- "$@"
     return $?
   fi
 

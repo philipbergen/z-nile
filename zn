@@ -110,7 +110,7 @@ if [[ ${1:-} == live ]]; then
     exit $?
     ;;
   "")
-    echo "usage: ./zn live <op> [flags]; ops: build register beat claim release gone stop workers claims wait events poke emit app progress session term status shutdown serve" >&2
+    echo "usage: ./zn live <op> [flags]; ops: build register beat claim release gone stop workers claims wait events poke emit app progress session term status shutdown serve pool-exec pool-status pool-drain" >&2
     exit 2
     ;;
   *)

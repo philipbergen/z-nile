@@ -58,6 +58,7 @@ light.PROTECTED = {
 		"z-nile/proof-cache.luau",
 		"z-nile/tests/run.luau",
 		"z-nile/tests/lib/fence.luau",
+		"z-nile/tests/lib/testpool.luau",
 		"z-nile/tests/lib/speccache.luau",
 		"z-nile/tests/lib/seal.luau",
 		"z-nile/tests/lib/suspend.luau",

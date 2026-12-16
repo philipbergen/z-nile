@@ -172,6 +172,8 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['_pickman_fence_stamp_cache "$here/.cache" "$jail" || return 1'] = "c0610: inline symlink-safe atomic .metadata_never_index + macOS backup-exclusion xattr on .cache",
 		['mkdir -p "$here/.cache/gh-none" || return 1'] = "an empty folder for gh's configuration; mkdir -p over a link writes nothing through it",
 		['export GH_CONFIG_DIR="$here/.cache/gh-none" GIT_TERMINAL_PROMPT=0'] = "a path in an environment variable; gh reads no configuration there in a spec run",
+		['local bin="$main/.cache/bin/znlive"'] = "f0616: read-only path to the live layer binary in the main checkout for pickman_signal_jail; gobuild.sh builds it atomically",
+		["elif [[ -z ${ZN_LIVE_DIR:-} ]] && [[ ${PICKMAN_FENCE_SPECS:-} == 1 || -n ${PICKMAN_TEST_FENCE:-} || $checkout_root == */.cache/* || $checkout_root == */.cache ]]; then"] = "f0616: skips the shared pool under spec fence or .cache unless ZN_LIVE_DIR is explicitly set; writes nothing",
 	},
 	["z-nile/engine/main.luau"] = {
 		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",

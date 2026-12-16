@@ -27,6 +27,8 @@ type optsState struct {
 	visited                                    map[string]bool
 	skill, done, now, next, status             string
 	doneCount, total                           int
+	poolMax, poolPerKey                        int
+	poolIdle, poolScratch                      string
 }
 
 func (o *optsState) bind(fs *flag.FlagSet) {
@@ -36,9 +38,12 @@ func (o *optsState) bind(fs *flag.FlagSet) {
 		"reason": &o.reason, "kind": &o.kind, "raft": &o.raft, "project": &o.project, "tributary": &o.tributary,
 		"risk": &o.risk, "model": &o.model, "lost-after": &o.lostAfter, "idle-exit": &o.idleExit,
 		"tick-every": &o.tickEvery, "check-every": &o.checkEvery, "sock-dir": &o.sockDir, "page": &o.page,
-		"skill": &o.skill, "done": &o.done, "now": &o.now, "next": &o.next, "status": &o.status} {
+		"skill": &o.skill, "done": &o.done, "now": &o.now, "next": &o.next, "status": &o.status,
+		"pool-idle": &o.poolIdle, "pool-scratch": &o.poolScratch} {
 		fs.StringVar(p, name, "", name)
 	}
+	fs.IntVar(&o.poolMax, "pool-max", 0, "serve: max warm test pool workers (named --dir only)")
+	fs.IntVar(&o.poolPerKey, "pool-per-key", 0, "serve: max warm test pool workers per key (named --dir only)")
 	fs.IntVar(&o.pid, "pid", 0, "pid")
 	fs.IntVar(&o.doneCount, "done-count", 0, "steps done")
 	fs.IntVar(&o.total, "total", 0, "steps in all")

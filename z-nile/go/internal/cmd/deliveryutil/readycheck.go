@@ -69,6 +69,7 @@ var (
 		"z-nile/proof-cache.luau":                   true,
 		"z-nile/tests/run.luau":                     true,
 		"z-nile/tests/lib/fence.luau":               true,
+		"z-nile/tests/lib/testpool.luau":            true,
 		"z-nile/tests/lib/speccache.luau":           true,
 		"z-nile/tests/lib/seal.luau":                true,
 		"z-nile/tests/lib/fencerules.luau":          true,
