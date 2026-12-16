@@ -86,7 +86,7 @@ return t.spec("f0615 AC2: z-nile/check.sh Go reverse-dependency narrowing", func
 			writeFile(`{goDir}/go.mod`, "module znile\n\ngo 1.24.0\n")
 			writeFile(`{goDir}/cmd/znlive/main.go`, "package main\n\nfunc main() {}\n")
 
-			-- Copy real sigguard, goaffected, and minimal dependencies of cmd/goaffected (watchmap + projects + gitx).
+			-- Copy real sigguard, goaffected, and minimal dependencies of cmd/goaffected (watchmap + projects + gitx + fsx).
 			for _, pkg in
 				{
 					"internal/sigguard",
@@ -96,6 +96,7 @@ return t.spec("f0615 AC2: z-nile/check.sh Go reverse-dependency narrowing", func
 					"internal/watchmap",
 					"internal/projects",
 					"internal/gitx",
+					"internal/fsx",
 				}
 			do
 				copyTree(`{TOP}/z-nile/go/{pkg}`, `{goDir}/{pkg}`)
@@ -108,6 +109,7 @@ return t.spec("f0615 AC2: z-nile/check.sh Go reverse-dependency narrowing", func
 					"internal/watchmap",
 					"internal/projects",
 					"internal/gitx",
+					"internal/fsx",
 				}
 			do
 				for _, entry in fs.readDir(`{goDir}/{pkg}`) do
@@ -151,6 +153,7 @@ return t.spec("f0615 AC2: z-nile/check.sh Go reverse-dependency narrowing", func
 			writeFile(`{cacheDir}/globalTypes.d.luau`, "-- stub\n")
 			local env: { [string]: string } = {
 				HOME = `{cacheDir}/home`,
+				ROKIT_ROOT = process.env.ROKIT_ROOT or `{process.env.HOME or ""}/.rokit`,
 				GOCACHE = `{cacheDir}/go-build`,
 				GOPATH = `{cacheDir}/gopath`,
 				GOFLAGS = "-modcacherw",
