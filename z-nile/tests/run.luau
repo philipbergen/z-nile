@@ -484,6 +484,9 @@ if process.env.ZN_MEASURED ~= "1" then
 			ZN_TOP = ROOT,
 			-- c0581 R12: every runner this one starts runs what it is given; the partition happened here
 			ZN_LUAU_SPECS = "run",
+			-- R0310 final-review-001 F1: the net's cache switches are the outer gate's, never a spec's (see the worker env)
+			ZN_PROOF_CACHE = "on",
+			ZN_STATIC_CACHE = "on",
 			ZN_MEASURE_BUFFER = "1",
 			ZN_MEASURE_KIND = "test",
 			ZN_MEASURE_PHASE = "test",
@@ -772,7 +775,13 @@ local function runCacheOrchestrator()
 	end
 	local child = process.exec("lune", childArgs, {
 		stdio = "forward",
-		env = { ZN_MEASURED = "1", PICKMAN_JOBS = "", ZN_LUAU_SPECS = "run" },
+		env = {
+			ZN_MEASURED = "1",
+			PICKMAN_JOBS = "",
+			ZN_LUAU_SPECS = "run",
+			ZN_PROOF_CACHE = "on",
+			ZN_STATIC_CACHE = "on",
+		},
 	})
 
 	local rawStage = speccache.readStageFile(stageFile)
@@ -966,7 +975,13 @@ if guard == nil or guard == "" or not fs.isFile(`{guard}/open`) then
 	end
 	local ok, r = pcall(function()
 		return process.exec("lune", args, {
-			env = { PATH = `{dir}:{process.env.PATH or ""}`, PICKMAN_OPEN_GUARD = dir, ZN_LUAU_SPECS = "run" },
+			env = {
+				PATH = `{dir}:{process.env.PATH or ""}`,
+				PICKMAN_OPEN_GUARD = dir,
+				ZN_LUAU_SPECS = "run",
+				ZN_PROOF_CACHE = "on",
+				ZN_STATIC_CACHE = "on",
+			},
 			stdio = { stdout = "forward", stderr = "forward" },
 		})
 	end)
@@ -1098,6 +1113,11 @@ local function runWorker(
 		PICKMAN_WATCH_NET = "off",
 		ZN_MEASURED = "1",
 		ZN_LUAU_SPECS = "run",
+		-- R0310 final-review-001 F1: the watch net runs the gate with ZN_PROOF_CACHE=off and ZN_STATIC_CACHE=off so the
+		-- outer gate is uncached; a spec's fixture gate must not inherit that, or a spec that proves the cache sees none.
+		-- A Lune child cannot have a variable taken away, so each is set to its default; a case that wants it off sets it.
+		ZN_PROOF_CACHE = "on",
+		ZN_STATIC_CACHE = "on",
 	}
 	if part then
 		env.PICKMAN_RESULTS = part

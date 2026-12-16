@@ -20,6 +20,7 @@ local pathsLib = require("../paths")
 local process = require("@lune/process")
 local projects = require("../projects")
 local promotedLib = require("../promoted")
+local proofcache = require("../../lib/proofcache")
 local prsync = require("../prsync")
 local recording = require("../recording")
 local selLib = require("../../lib/select")
@@ -256,6 +257,63 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 		return treehash.blastRadius(rev, rName, revReg, extra)
 	end
 	local forkSurface = surfaceAt(forkBase)
+	-- c0613: precompute landGateKey (full default staticProjects) and landPromoteKey while HEAD == land is clean
+	local doneEnv: { [string]: string } = {}
+	for k, v in process.env do
+		if type(v) == "string" then
+			doneEnv[k] = v
+		end
+	end
+	local proofDir = proofcache.proofDir(doneEnv)
+	local canProofCache = proofDir ~= nil and gateLib.doneGate(doneEnv) ~= "promoted"
+	local landReg = projects.load(".")
+	local landRules = selLib.rules(landReg)
+	local landRaftProj = projects.projectOf(landReg, landing.root)
+	local landRaftProjName = if landRaftProj then landRaftProj.name else ""
+	local landRaftHome = if landRaftProj then landRaftProj.home else "."
+	local landExtra: { string } | string = if treehash.touchesUnowned(raftDiff, landReg)
+		then "ALL"
+		else selLib.staticProjects(landRules, raftDiff)
+	local landPicked: { string } = {}
+	if landExtra == "ALL" then
+		for _, p in landReg.projects do
+			table.insert(landPicked, p.name)
+		end
+	else
+		landPicked = table.clone(landExtra :: { string })
+		if #landPicked == 0 and landRaftProjName ~= "" then
+			table.insert(landPicked, landRaftProjName)
+		end
+	end
+	local landGateKey: string? = nil
+	local landPromoteKey: string? = nil
+	local hasPromotedSpecs = false
+	if canProofCache and proofcache.isCleanTree(".") then
+		local gIn = proofcache.computeGateInputAtRev(".", land, raftDiff, landPicked, forkBase, nil, doneEnv)
+		if gIn ~= nil then
+			landGateKey = proofcache.gateKey(gIn)
+		end
+		local landMembers = store.members(landing.id)
+		local mDirs: { string } = {}
+		local mIds: { string } = {}
+		for _, m in landMembers do
+			table.insert(mDirs, m.dir)
+			table.insert(mIds, m.id)
+			local acc = `{m.dir}/acceptance`
+			if fs.isDir(acc) then
+				for _, name in fs.readDir(acc) do
+					if string.sub(name, -10) == ".spec.luau" then
+						hasPromotedSpecs = true
+						break
+					end
+				end
+			end
+		end
+		local pIn = proofcache.computePromoteInput(".", landing.id, "raft", landing.dir, mDirs, mIds, doneEnv)
+		if pIn ~= nil then
+			landPromoteKey = proofcache.promoteCheckKey(pIn)
+		end
+	end
 	local testedSurface: string? = nil
 	local lostRows: { [string]: { ledger.Row } } = {}
 	for attempt = 1, stack.DONE_ATTEMPTS do
@@ -281,10 +339,15 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 		-- Promote sequestered acceptance specs into the permanent suite, then prove they still pass
 		-- there (type check + structural meta spec + spec-isolation + the specs themselves). Roll back on failure.
 		local promoted: { string } = {}
-		for _, m in store.members(raft.id) do
+		local members = store.members(raft.id)
+		local activeDirById: { [string]: string } = {}
+		local promotedDirById: { [string]: string } = {}
+		for _, m in members do
+			activeDirById[m.id] = m.dir
 			local acc = `{m.dir}/acceptance`
 			if fs.isDir(acc) and #fs.readDir(acc) > 0 then
 				local dest = promotedLib.promotedDir(m)
+				promotedDirById[m.id] = dest
 				fs.writeDir(string.match(dest, "^(.*)/[^/]+$") :: string)
 				sh.git({ "mv", acc, dest })
 				for _, name in fs.readDir(dest) do
@@ -292,11 +355,12 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 						table.insert(promoted, `{dest}/{name}`)
 					end
 				end
+			else
+				promotedDirById[m.id] = ""
 			end
 		end
 		-- Move everything to done/ now, so the gate sees the final tree. A rollback (git reset --hard HEAD) undoes
 		-- both the promotion and the moves, since nothing is committed yet.
-		local members = store.members(raft.id)
 		local movedDirs: { string } = {}
 		for _, m in members do
 			table.insert(movedDirs, store.dirFor(m.kind, "done", m.id, m.root))
@@ -371,19 +435,99 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 				end
 			end
 		else
-			print("\n=== affected gate on the done tree")
-			local gateOk: boolean
-			if stack.doneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface) then
-				gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected", "--base", forkBase })
-			else
-				gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected" })
-			end
-			if not gateOk then
-				rollback()
-				cliLib.fail(
-					"the affected gate fails on the done tree (rolled back); fix and retry done"
-						.. stack.restackHint(landing.id)
+			local proofMatched = false
+			if
+				canProofCache
+				and proofDir ~= nil
+				and forkSurface ~= nil
+				and curSurface ~= nil
+				and curSurface == forkSurface
+				and landGateKey ~= nil
+				and proofcache.readReceipt(proofDir :: string, landGateKey :: string, "gate-affected") ~= nil
+				and (
+					not hasPromotedSpecs
+					or (
+						landPromoteKey ~= nil
+						and proofcache.readReceipt(
+								proofDir :: string,
+								landPromoteKey :: string,
+								"promote-check"
+							)
+							~= nil
+					)
 				)
+			then
+				local doneMemberInfos: { proofcache.DoneMemberInfo } = {}
+				for _, m in members do
+					table.insert(doneMemberInfos, {
+						id = m.id,
+						doneDir = doneDirs[m.id],
+						activeDir = activeDirById[m.id],
+						promotedDir = promotedDirById[m.id] or "",
+					})
+				end
+				if
+					proofcache.verifyStagedDoneTree(
+						".",
+						land,
+						landRaftProjName,
+						landReg,
+						landExtra,
+						doneMemberInfos
+					)
+				then
+					-- the done tree's own rules, evaluated in a child from this tree (R0310 final-review-001 F3, F5)
+					local valOk, valSaid = proofcache.validateDoneInTree(".", {
+						root = ".",
+						project = landRaftProjName,
+						home = landRaftHome,
+						checkResults = true,
+						raft = {
+							id = landing.id,
+							doneDir = doneDirs[landing.id],
+							activeDir = landing.dir,
+						},
+						members = doneMemberInfos,
+					})
+					if not valOk then
+						rollback()
+						cliLib.fail(
+							`done fast validation failed (rolled back); ZN_PROOF_CACHE=off ./zn done {landing.id} runs the gate instead:\n{valSaid}`
+						)
+					end
+					-- a receipt's key leaves the tracker's non-Luau files out, and the gate's tracker stages read them:
+					-- they run on the done tree as the gate would (R0310 final-review-001 F2, F7); this path is taken only when
+					-- main's surface did not move, where the gate would take no --base (final-review-002 F5)
+					for _, stageArgs in proofcache.trackerStageArgs(nil) do
+						if not sh.stream("lune", stageArgs) then
+							rollback()
+							cliLib.fail(
+								`{string.sub(stageArgs[2], 8)} fails on the done tree (rolled back); fix and retry done`
+									.. stack.restackHint(landing.id)
+							)
+						end
+					end
+					print(
+						`done: {landing.id} proof receipt matched ({string.sub(landGateKey :: string, 1, 12)}); verified done/ paths and promoted acceptance specs without re-running gate`
+					)
+					proofMatched = true
+				end
+			end
+			if not proofMatched then
+				print("\n=== affected gate on the done tree")
+				local gateOk: boolean
+				if stack.doneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface) then
+					gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected", "--base", forkBase })
+				else
+					gateOk = sh.stream("bash", { "z-nile/check.sh", "--affected" })
+				end
+				if not gateOk then
+					rollback()
+					cliLib.fail(
+						"the affected gate fails on the done tree (rolled back); fix and retry done"
+							.. stack.restackHint(landing.id)
+					)
+				end
 			end
 		end
 		if not skipGate and curSurface ~= nil then

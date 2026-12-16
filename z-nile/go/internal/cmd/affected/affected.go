@@ -5,16 +5,11 @@ package affected
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
-	"regexp"
-	"sort"
 	"strings"
 
-	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/projects"
-	"znile/internal/store"
 	"znile/internal/watchmap"
 )
 
@@ -132,100 +127,8 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	return 0
 }
 
-var raftBranch = regexp.MustCompile(`^(R\d{4})-`)
-
 // currentSpecs is the acceptance specs of the ticket this layer branch is for (every member's on an old raft branch), when
-// the change includes a source file. A ticket whose watch files exist gives them only when one names a changed path.
+// the change includes a source file: watchmap.CurrentSpecs, the one reader the proof receipts' keys read too.
 func currentSpecs(ctx context.Context, e guardutil.Env, reg projects.Registry, changed []string) []string {
-	if len(watchmap.SourceOf(changed)) == 0 {
-		return nil
-	}
-	out, _, code, err := cli.GitRun(ctx, e.RepoRoot, e.Environ, "rev-parse", "--abbrev-ref", "HEAD")
-	if err != nil || code != 0 {
-		return nil
-	}
-	branch := strings.TrimSpace(out)
-	tracker := store.NewTracker(e.RepoRoot, reg)
-	specs := []string{}
-	if layer, ok := guardutil.ParseLayer(branch); ok {
-		item, err := tracker.Find(layer.Issue)
-		if err != nil || item == nil {
-			return nil
-		}
-		dirs := foldersOf(reg, *item)
-		any, hit := false, false
-		for _, dir := range dirs {
-			saw, named := watches(e.RepoRoot, dir, changed)
-			any, hit = any || saw, hit || named
-		}
-		if any && !hit {
-			return nil
-		}
-		for _, dir := range dirs {
-			specs = append(specs, specsIn(e.RepoRoot, dir)...)
-		}
-		return specs
-	}
-	m := raftBranch.FindStringSubmatch(branch)
-	if m == nil {
-		return nil
-	}
-	if raft, err := tracker.Find(m[1]); err != nil || raft == nil || raft.Kind != store.KindRaft {
-		return nil
-	}
-	members, err := tracker.Members(m[1])
-	if err != nil {
-		return nil
-	}
-	for _, item := range members {
-		for _, dir := range foldersOf(reg, item) {
-			specs = append(specs, specsIn(e.RepoRoot, dir)...)
-		}
-	}
-	return specs
-}
-
-func foldersOf(reg projects.Registry, item store.Item) []string {
-	return []string{reg.PromotedDir(item.Root, item.ID), item.Dir + "/acceptance"}
-}
-
-func namesIn(root, dir string) []string {
-	entries, err := os.ReadDir(filepath.Join(root, dir))
-	names := []string{}
-	for _, entry := range entries {
-		names = append(names, entry.Name())
-	}
-	if err != nil {
-		return nil // no such folder holds no file
-	}
-	sort.Strings(names)
-	return names
-}
-
-func specsIn(root, dir string) []string {
-	out := []string{}
-	for _, name := range namesIn(root, dir) {
-		if strings.HasSuffix(name, ".spec.luau") {
-			out = append(out, dir+"/"+name)
-		}
-	}
-	return out
-}
-
-// watches reports whether dir holds a watch file, and whether one names a changed path.
-func watches(root, dir string, changed []string) (any, hit bool) {
-	for _, name := range namesIn(root, dir) {
-		if !watchmap.IsWatch(name) {
-			continue
-		}
-		any = true
-		raw, err := os.ReadFile(filepath.Join(root, dir, name))
-		if err != nil {
-			continue
-		}
-		for _, f := range changed {
-			hit = hit || strings.Contains("\n"+string(raw), "\n"+f+"\n")
-		}
-	}
-	return any, hit
+	return watchmap.CurrentSpecs(ctx, e.RepoRoot, e.Environ, reg, changed)
 }

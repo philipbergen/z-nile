@@ -290,6 +290,9 @@ z-nile/go/internal/proc/procinfo_other.go
 z-nile/go/internal/proc/signal.go
 z-nile/go/internal/proc/timing.go
 z-nile/go/internal/projects/projects.go
+z-nile/go/internal/proofcache/donevalidate.go
+z-nile/go/internal/proofcache/proofcache.go
+z-nile/go/internal/proofcache/stages.go
 z-nile/go/internal/publish/guard.go
 z-nile/go/internal/publish/publish.go
 z-nile/go/internal/publish/redact.go
@@ -304,12 +307,15 @@ z-nile/go/internal/setup/settings.go
 z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/wizard.go
 z-nile/go/internal/sigguard/sigguard.go
+z-nile/go/internal/slowtier/slowtier.go
+z-nile/go/internal/store/layer.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/store/tracker.go
 z-nile/go/internal/trackerstate/trackerstate.go
 z-nile/go/internal/watchmap/capture.go
 z-nile/go/internal/watchmap/context.go
 z-nile/go/internal/watchmap/cpulimit.go
+z-nile/go/internal/watchmap/current.go
 z-nile/go/internal/watchmap/git.go
 z-nile/go/internal/watchmap/graph.go
 z-nile/go/internal/watchmap/procstart_darwin.go

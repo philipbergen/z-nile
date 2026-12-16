@@ -331,6 +331,21 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
   fi
 fi
 defs=.cache/globalTypes.d.luau
+picked_names=()
+for i in "${!names[@]}"; do
+  picked "${names[$i]}" && picked_names+=("${names[$i]}")
+done
+picked_csv=$(IFS=,; printf '%s' "${picked_names[*]-}")
+proof_cache_active() {
+  [[ -n $in_git_repo && -f z-nile/proof-cache.luau && $mode == affected && ${ZN_PROOF_CACHE:-} != off && -n $picked_csv ]]
+}
+proof_cache_query() {
+  local gc=0 ap=0
+  [[ -n ${go_checks:-} ]] && gc=1
+  if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then ap=1; fi
+  lune run z-nile/proof-cache -- check-gate --projects "$picked_csv" \
+    ${base_args[@]+"${base_args[@]}"} --defs "$defs" --go-checks "$gc" --app-page "$ap" 2>/dev/null || echo SKIP
+}
 if [[ -n $plan ]]; then
   printf 'format: %s\n' "${STYLUA_TARGETS[*]-}"
   printf 'lint: %s\n' "${SELENE_TARGETS[*]-}"
@@ -385,6 +400,13 @@ if [[ -n $plan ]]; then
       printf 'scratch: %s (no_log: no)\n' "$scratch_phys"
     fi
   fi
+  if proof_cache_active; then
+    pc_plan=$(proof_cache_query)
+    read -r pc_plan_tag pc_plan_key _ < <(printf '%s\n' "$pc_plan")
+    if [[ $pc_plan_tag == HIT && -n $pc_plan_key ]]; then
+      printf 'proof-cache: HIT %s\n' "${pc_plan_key:0:12}"
+    fi
+  fi
   [[ -z $go_fail ]] || exit 1 # the gate itself would fail here
   exit 0
 fi
@@ -419,12 +441,43 @@ mkdir -p .cache
 find .cache -mindepth 1 -maxdepth 1 -type l -exec rm -f {} +
 zn_stamp_no_index .cache || exit 1
 pickman_fence_all "$(pwd -P)" strict || exit 1
-if [[ ! -s $defs || -L $defs ]]; then
+if [[ ${#srcs[@]} -gt 0 && ( ! -s $defs || -L $defs ) ]]; then
   t=$(mktemp "${TMPDIR:-/tmp}/globalTypes.XXXXXX")
   curl -fsSL -o "$t" https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.None.d.luau ||
     { rm -f "$t"; echo "check.sh: could not download the Luau global types (globalTypes.d.luau)" >&2; exit 1; }
   perl z-nile/lib/replace-file.pl "$defs" "$t" || { rm -f "$t"; exit 1; }
   rm -f "$t"
+fi
+# The gate's tracker stages, between its static stages and its specs: watch-check (every watch file names a path and
+# parses) and reach-check (each item's Touched modules against its status, design and depends_on). They read tracker
+# files no proof key covers, so they run on a receipt hit too. This is the one list: finish and done run the same
+# stages from proofcache.TRACKER_STAGES, and proof-cache.spec holds the two to each other (R0310 final-review-001 F7).
+gate_tracker_stages() { # gate_tracker_stages [--base REF]
+  if ! lune run z-nile/watch-check; then
+    echo "watch-check failed" >&2
+    return 1
+  fi
+  if ! lune run z-nile/reach-check "$@"; then
+    echo "reach-check failed" >&2
+    return 1
+  fi
+}
+proof_record_key= proof_record_head= proof_record_blast=
+if proof_cache_active; then
+  pc_res=$(proof_cache_query)
+  read -r pc_tag pc_key pc_head pc_blast < <(printf '%s\n' "$pc_res")
+  if [[ $pc_tag == HIT && -n $pc_key ]]; then
+    printf 'proof-cache: hit gate-affected (%s)\n' "${pc_key:0:12}"
+    # the key leaves out the tracker's non-Luau files, which the tracker stages read: a hit still runs them (R0310 F2)
+    gate_tracker_stages ${base_args[@]+"${base_args[@]}"} || exit 1
+    printf '\ngate wall time: %ss\n' "$(par_elapsed "$gate_start" "$(par_now)")"
+    printf '\nGATE PASSED (%s)\n' "$mode"
+    exit 0
+  elif [[ $pc_tag == MISS && -n $pc_key && -n $pc_head && -n $pc_blast ]]; then
+    proof_record_key=$pc_key
+    proof_record_head=$pc_head
+    proof_record_blast=$pc_blast
+  fi
 fi
 
 # The static report is a temp file. Every selected spec runs (or hits ~/.cache/zn/spec-pass/ unless ZN_SPEC_CACHE=off).
@@ -605,14 +658,7 @@ fi
 [[ $mode == affected ]] || rm -f "$report"
 
 # A watch file that names a missing path, or that does not parse, fails the gate in every mode that runs specs.
-if ! lune run z-nile/watch-check; then
-  echo "watch-check failed" >&2
-  exit 1
-fi
-if ! lune run z-nile/reach-check ${base_args[@]+"${base_args[@]}"}; then
-  echo "reach-check failed" >&2
-  exit 1
-fi
+gate_tracker_stages ${base_args[@]+"${base_args[@]}"} || exit 1
 
 # The specs: each project's from its home (its runner, its .cache, its lock), so one project's never see another's.
 # Affected mode runs every spec the map lists, in whichever project it lives. Project narrowing stays on the
@@ -678,6 +724,10 @@ for i in "${!names[@]}"; do
   c="$(prefix "${homes[$i]}").cache"
   [[ -d $c ]] && zn_sweep_cache_fixtures "$c"
 done
+
+if [[ -n ${proof_record_key:-} && -n ${proof_record_head:-} && -n ${proof_record_blast:-} ]] && proof_cache_active; then
+  lune run z-nile/proof-cache -- record-gate --key "$proof_record_key" --head "$proof_record_head" --blast-sha "$proof_record_blast" >/dev/null 2>&1 || true
+fi
 
 printf '\ngate wall time: %ss\n' "$(par_elapsed "$gate_start" "$(par_now)")"
 printf '\nGATE PASSED (%s)\n' "$mode"

@@ -36,7 +36,9 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	f := &fixture{t: t, main: filepath.Join(base, "main"), out: &bytes.Buffer{}, said: &bytes.Buffer{}}
-	f.env = guardutil.Env{RepoRoot: f.main, Environ: gittest.Env(t, "PICKMAN_WATCH_NET=", "ZN_DISPATCH=", "ZN_PUBLISH_BROKER="), Stdout: f.out, Stderr: f.said}
+	// the fake gate below exits 9 unless the net set ZN_LUAU_SPECS=run, ZN_PROOF_CACHE=off and ZN_STATIC_CACHE=off over
+	// the outer values here (R0310 final-review-001 F6): every full and slow run of every test pins the export
+	f.env = guardutil.Env{RepoRoot: f.main, Environ: gittest.Env(t, "PICKMAN_WATCH_NET=", "ZN_DISPATCH=", "ZN_PUBLISH_BROKER=", "ZN_PROOF_CACHE=on", "ZN_STATIC_CACHE=on"), Stdout: f.out, Stderr: f.said}
 	f.git(base, "init", "-q", "--bare", "-b", "main", "origin.git")
 	f.git(base, "clone", "-q", "origin.git", "main")
 	for rel, text := range map[string]string{
@@ -47,7 +49,7 @@ func newFixture(t *testing.T) *fixture {
 		"z-nile/tests/a.spec.luau":               "",
 		"z-nile/tests/a.watch.txt":               "z-nile/lib/old.luau\n",
 		"z-nile/lib/old.luau":                    "",
-		"z-nile/check.sh":                        "#!/bin/bash\n[ \"$ZN_LUAU_SPECS\" = run ] || exit 9\nfile=\"" + base + "/${1#--}\"\ntail -n +2 \"$file\"\nexit \"$(head -n 1 \"$file\")\"\n",
+		"z-nile/check.sh":                        "#!/bin/bash\n[ \"$ZN_LUAU_SPECS\" = run ] || exit 9\n[ \"$ZN_PROOF_CACHE\" = off ] && [ \"$ZN_STATIC_CACHE\" = off ] || exit 9\nfile=\"" + base + "/${1#--}\"\ntail -n +2 \"$file\"\nexit \"$(head -n 1 \"$file\")\"\n",
 	} {
 		f.write(rel, text)
 	}
