@@ -32,11 +32,12 @@ var SessionCLIs = map[string]bool{
 
 // Targets names core tooling executables eligible for the marked-deadline rule.
 var Targets = map[string]bool{
-	"lune": true,
-	"git":  true,
-	"sh":   true,
-	"bash": true,
-	"perl": true,
+	"lune":          true,
+	"git":           true,
+	"sh":            true,
+	"bash":          true,
+	"perl":          true,
+	"zn-sync-board": true,
 }
 
 // Interpreters names runtime interpreters eligible for the marked-deadline rule.
@@ -53,52 +54,54 @@ var Interpreters = map[string]bool{
 
 // Orphanable names programs eligible for the ownerless-orphan rule.
 var Orphanable = map[string]bool{
-	"lune":       true,
-	"git":        true,
-	"sh":         true,
-	"bash":       true,
-	"perl":       true,
-	"node":       true,
-	"python":     true,
-	"python3":    true,
-	"ruby":       true,
-	"deno":       true,
-	"bun":        true,
-	"luau":       true,
-	"rojo":       true,
-	"sleep":      true,
-	"tail":       true,
-	"gh":         true,
-	"grep":       true,
-	"ugrep":      true,
-	"bfs":        true,
-	"watch":      true,
-	"yes":        true,
-	"caffeinate": true,
+	"lune":          true,
+	"git":           true,
+	"sh":            true,
+	"bash":          true,
+	"perl":          true,
+	"node":          true,
+	"python":        true,
+	"python3":       true,
+	"ruby":          true,
+	"deno":          true,
+	"bun":           true,
+	"luau":          true,
+	"rojo":          true,
+	"sleep":         true,
+	"tail":          true,
+	"gh":            true,
+	"grep":          true,
+	"ugrep":         true,
+	"bfs":           true,
+	"watch":         true,
+	"yes":           true,
+	"caffeinate":    true,
+	"zn-sync-board": true,
 }
 
 // Chain names intermediate process names allowed between an ownerless orphan and launchd (pid 1).
 var Chain = map[string]bool{
-	"ugrep":        true,
-	"bfs":          true,
-	"sleep":        true,
-	"tail":         true,
-	"gh":           true,
-	"grep":         true,
-	"watch":        true,
-	"yes":          true,
-	"caffeinate":   true,
-	"node":         true,
-	"python":       true,
-	"python3":      true,
-	"lune":         true,
-	"git":          true,
-	"sh":           true,
-	"bash":         true,
-	"zsh":          true,
-	"perl":         true,
-	"env":          true,
-	"sandbox-exec": true,
+	"ugrep":         true,
+	"bfs":           true,
+	"sleep":         true,
+	"tail":          true,
+	"gh":            true,
+	"grep":          true,
+	"watch":         true,
+	"yes":           true,
+	"caffeinate":    true,
+	"node":          true,
+	"python":        true,
+	"python3":       true,
+	"lune":          true,
+	"git":           true,
+	"sh":            true,
+	"bash":          true,
+	"zsh":           true,
+	"perl":          true,
+	"env":           true,
+	"sandbox-exec":  true,
+	"zn-sync-board": true,
 }
 
 // Proc represents one parsed process entry from BSD ps plus optional cwd and marker metadata.
@@ -377,6 +380,21 @@ func IsNet(p Proc) bool {
 	return strings.HasPrefix(m[1], prefix)
 }
 
+// Detached `./zn sync` board-refresh shelter constants (c0609).
+const (
+	BoardArgv0   = "zn-sync-board"
+	BoardSeconds = 300
+	BoardMaxAge  = BoardSeconds + 60
+)
+
+// IsBoardRefresh reports whether p is a young detached `zn-sync-board` process spawned by `zn sync`.
+func IsBoardRefresh(p Proc) bool {
+	return Name(p.Command) == BoardArgv0 &&
+		p.Age <= BoardMaxAge &&
+		(strings.Contains(p.Command, "bounded.pl") || strings.Contains(p.Command, "run --time")) &&
+		strings.Contains(p.Command, "--board-only")
+}
+
 func under(path, root string) bool {
 	r := strings.TrimRight(root, "/")
 	return path == r || strings.HasPrefix(path, r+"/")
@@ -438,7 +456,7 @@ func underLegitGit(p Proc, byPid map[int]Proc) bool {
 func underNet(p Proc, byPid map[int]Proc) bool {
 	at := p
 	for i := 0; i < 64; i++ {
-		if IsNet(at) {
+		if IsNet(at) || IsBoardRefresh(at) {
 			return true
 		}
 		if at.PPID <= 1 {
@@ -543,7 +561,7 @@ func Decide(procs []Proc, opts Options) []Target {
 
 	var targets []Target
 	for _, p := range procs {
-		if p.PID <= 1 || p.UID != opts.UID || selfSet[p.PID] || underLegitGit(p, byPid) || IsNet(p) {
+		if p.PID <= 1 || p.UID != opts.UID || selfSet[p.PID] || underLegitGit(p, byPid) || IsNet(p) || IsBoardRefresh(p) {
 			continue
 		}
 		sheltered := underNet(p, byPid)

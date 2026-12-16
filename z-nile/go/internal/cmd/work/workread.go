@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/restack"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
+	"znile/internal/host"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -72,21 +73,22 @@ type refRow struct{ sha, name string }
 
 // reader holds what origin/main has, read in a few batches.
 type reader struct {
-	ctx      context.Context
-	env      guardutil.Env
-	tracker  *store.Tracker
-	reg      projects.Registry
-	main     string // origin/main's commit
-	mainRoot string // the main checkout, "" when git cannot say
-	names    []string
-	inTree   map[string]bool
-	byID     map[string]at
-	docs     map[string]string // a path on origin/main -> its text, "" when it has none
-	refs     []refRow
-	tips     map[string]map[int]tip       // active raft -> position -> layer
-	onLayers map[string]map[string]string // active raft -> file of its folder -> the highest layer's text
-	promoted map[string]map[string]string // issue folder -> promoted spec -> text
-	holders  map[string]holder
+	ctx        context.Context
+	env        guardutil.Env
+	tracker    *store.Tracker
+	reg        projects.Registry
+	main       string // origin/main's commit
+	mainRoot   string // the main checkout, "" when git cannot say
+	names      []string
+	inTree     map[string]bool
+	byID       map[string]at
+	docs       map[string]string // a path on origin/main -> its text, "" when it has none
+	refs       []refRow
+	tips       map[string]map[int]tip       // active raft -> position -> layer
+	onLayers   map[string]map[string]string // active raft -> file of its folder -> the highest layer's text
+	promoted   map[string]map[string]string // issue folder -> promoted spec -> text
+	holders    map[string]holder
+	preCodeOff bool
 }
 
 // holder is the newest ready commit of a raft.
@@ -714,7 +716,7 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 	text := r.docs[a.path]
 	front := cli.LenientFront(text)
 	raft := deliveryutil.ReadyRaft{ID: id, Where: a.state, Status: cli.EffectiveStatus(front, a.state), Dir: a.dir, Design: front["design"], Doc: text,
-		Grouped: front["grouped"], Questions: r.inTree[a.dir+"/questions.md"]}
+		Grouped: front["grouped"], Questions: r.inTree[a.dir+"/questions.md"], PreCodeApprovalOff: r.preCodeOff}
 	if raft.Where != "backlog" || raft.Status != "prepared" {
 		why, _ := deliveryutil.ReadyCheckReason(raft)
 		return why
@@ -754,6 +756,7 @@ func (r *reader) blockFor(id string, onMembers []string) string {
 	}
 	raft.Listed = frontmatter.IDList(front["issues"])
 	raft.Loaded = true
+	raft.PreCodeApprovalOff = r.preCodeOff
 	raft.Light = front["light"] == "true"
 	raft.OnMembers = onMembers
 	why, _ := deliveryutil.ReadyCheckReason(raft)
@@ -854,7 +857,14 @@ func (r *reader) activeApprovals(fact *RaftFact) {
 				continue
 			}
 			c := r.memberAt(ref, fact.Root, id)
-			why := c.standing()
+			_, hasApp := c.files[approvalFile]
+			if r.preCodeOff && !hasApp && rework == "" {
+				continue
+			}
+			why := ""
+			if !r.preCodeOff || hasApp {
+				why = c.standing()
+			}
 			if rework != "" && (why == "" || !parses(rework)) {
 				why = c.reworkedSince(rework, front["design"] == "ready", "backlog", "")
 			}
@@ -932,7 +942,11 @@ func (r *reader) issueFact(id string) IssueFact {
 		if fact.Status == "prepared" && fact.DesignReady {
 			// readied alone when `ready <issue>` accepts it, its dependencies taken as done: the one decision, so the walk never answers
 			// ready for what ready refuses
-			v := deliveryutil.CheckSingleReady(r.ctx, r.env.RepoRoot, r.env.Environ, id, r.names, r.read, deliveryutil.SingleReadyOpts{OnMembers: fact.Deps})
+			v := deliveryutil.CheckSingleReady(r.ctx, r.env.RepoRoot, r.env.Environ, id, r.names, r.read, deliveryutil.SingleReadyOpts{
+				OnMembers:    fact.Deps,
+				PreCodeKnown: true,
+				PreCodeOff:   r.preCodeOff,
+			})
 			fact.ReadyWhy, fact.GroupedBy, fact.DesignReviewed = v.Why, v.GroupedBy, v.Reviewed
 			fact.Light = v.Why == "" && v.Light
 			fact.LightWhy = cmp.Or(v.LightWhy, v.Why)
@@ -1008,6 +1022,13 @@ func Collect(ctx context.Context, env guardutil.Env, asked string) (Input, error
 	r, err := newReader(ctx, env)
 	if err != nil {
 		return Input{}, err
+	}
+	if cli.EnvLookup(env.Environ, "ZN_PRE_CODE_APPROVAL") == "" {
+		sf, warn := host.ReadOriginSettings(ctx, env.RepoRoot, env.Environ)
+		if warn != "" && env.Stderr != nil {
+			fmt.Fprintln(env.Stderr, warn)
+		}
+		r.preCodeOff = sf.PreCodeApproval == host.SwitchOff
 	}
 	in := Input{Asked: asked, Held: r.held(), Author: r.author()}
 	if r.main == "" {

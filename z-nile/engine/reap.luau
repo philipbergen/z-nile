@@ -54,7 +54,8 @@ export type Target = { proc: Proc, why: string, tree: { Proc } }
 
 reap.SESSION_CLIS = { claude = true, agy = true } :: { [string]: boolean }
 
-reap.TARGETS = { lune = true, git = true, sh = true, bash = true, perl = true } :: { [string]: boolean }
+reap.TARGETS =
+	{ lune = true, git = true, sh = true, bash = true, perl = true, ["zn-sync-board"] = true } :: { [string]: boolean }
 reap.INTERPRETERS = {
 	node = true,
 	python = true,
@@ -88,6 +89,7 @@ reap.ORPHANABLE = {
 	watch = true,
 	yes = true,
 	caffeinate = true,
+	["zn-sync-board"] = true,
 } :: { [string]: boolean }
 reap.CHAIN = {
 	ugrep = true,
@@ -110,6 +112,7 @@ reap.CHAIN = {
 	perl = true,
 	env = true,
 	["sandbox-exec"] = true,
+	["zn-sync-board"] = true,
 } :: { [string]: boolean }
 
 -- `[[dd-]hh:]mm:ss[.cc]` to seconds; nil when it is not one
@@ -359,6 +362,9 @@ reap.NET_SECONDS = 3600
 reap.NET_SCRIPT = `unset ZN_BOUNDED_DEADLINE; ulimit -St "$(ulimit -Ht)" 2>/dev/null; cd "$1" || exit 1; ( ./zn run --time {reap.NET_SECONDS} -- ./zn watch-net --ready "$3" --start "$5" --limit "$6" > "$2" 2>&1;`
 	.. ' echo $? > "$4.tmp"; mv "$4.tmp" "$4" ) > /dev/null 2>&1 & echo $!'
 reap.NET_MAX_AGE = reap.NET_SECONDS + 600
+reap.BOARD_ARGV0 = "zn-sync-board"
+reap.BOARD_SECONDS = 300
+reap.BOARD_MAX_AGE = reap.BOARD_SECONDS + 60
 
 function reap.isNet(p: Proc): boolean
 	if reap.name(p.command) ~= "bash" or p.age > reap.NET_MAX_AGE then
@@ -369,14 +375,28 @@ function reap.isNet(p: Proc): boolean
 	return string.sub(rest, 1, #prefix) == prefix
 end
 
--- The net's shell, or any ancestor of the process up to launchd is one
+-- c0609: detached `./zn sync` board refresh (`zn-sync-board z-nile/lib/bounded.pl --time 300 ... --board-only` or
+-- Go `zn-sync-board run --time 300 -- ... --board-only`). Sheltered only under BOARD_MAX_AGE from orphan checks.
+function reap.isBoardRefresh(p: Proc): boolean
+	return reap.name(p.command) == reap.BOARD_ARGV0
+		and p.age <= reap.BOARD_MAX_AGE
+		and (string.find(p.command, "bounded.pl", 1, true) ~= nil or string.find(
+			p.command,
+			"run --time",
+			1,
+			true
+		) ~= nil)
+		and string.find(p.command, "--board-only", 1, true) ~= nil
+end
+
+-- The net's shell (or detached board refresh), or any ancestor up to launchd
 local function underNet(p: Proc, byPid: { [number]: Proc }): boolean
 	local at: Proc? = p
 	for _ = 1, 64 do
 		if at == nil then
 			return false
 		end
-		if reap.isNet(at) then
+		if reap.isNet(at) or reap.isBoardRefresh(at) then
 			return true
 		end
 		if at.ppid <= 1 then
@@ -482,6 +502,7 @@ function reap.decide(procs: { Proc }, opts: Options): { Target }
 			or table.find(opts.self, p.pid)
 			or underLegitGit(p, byPid)
 			or reap.isNet(p)
+			or reap.isBoardRefresh(p)
 		then
 			continue
 		end

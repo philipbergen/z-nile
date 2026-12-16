@@ -58,8 +58,8 @@ end
 local LISTS: { [string]: boolean } = { agent = true, agy = true, grok = true }
 
 -- The model this session runs, or nil, and the one plain line when it must be known and cannot be (or is not the CLI's).
--- A CLI with one model, or with subagents, needs nothing. agy's is read from its live transcript (f0459), so a /model
--- change is seen at the next command; no variable names it.
+-- A CLI with one model, or with subagents, needs nothing. agy's is read from its live transcript (f0459) and agent's
+-- from grok-session-model, so a /model change is seen at the next command; no variable names it.
 function modelcmd.sessionModel(
 	env: { [string]: string? },
 	layers: { models.Layer },
@@ -69,12 +69,17 @@ function modelcmd.sessionModel(
 		return nil, nil
 	end
 	local held = models.modelsOf(layers, cli)
-	if cli ~= "agy" then
+	local named: string? = nil
+	local why: string? = nil
+	if cli == "agy" then
+		named, why = sessionread.agyModel(env)
+	elseif cli == "agent" then
+		named, why = sessionread.agentModel(env)
+	else
 		-- final-review-001 F2: the engine reads no session model for this CLI, so the way out is the table
 		return nil,
 			`{cli} runs more than one model ({table.concat(held, ", ")}) and z-nile cannot read which one this session runs: give {cli} one model in .models.toml`
 	end
-	local named, why = sessionread.agyModel(env)
 	if named == nil then
 		return nil, `{cli} runs more than one model ({table.concat(held, ", ")}): {why}`
 	end
@@ -251,7 +256,7 @@ end
 -- --for` takes for it. Gathers the facts (the environment, the transcript's model, the model the activity needs as
 -- `./zn model` resolves it from origin/main's .models.toml at the item's level, and for a review's file the model the
 -- dispatcher recorded for it) and exits 1 with the refusal when modelguard.check gives one. Nothing else is read for a
--- session that is not agy's.
+-- session that is not agy's or agent's.
 function modelcmd.guard(
 	command: string,
 	id: string,
@@ -265,12 +270,14 @@ function modelcmd.guard(
 			and (env.ANTIGRAVITY_CONVERSATION_ID or "") ~= ""
 		then clash
 		else nil
-	if dispatched or (cli ~= "agy" and agyClash == nil) then
+	local watched = cli == "agy" or cli == "agent"
+	if dispatched or (not watched and agyClash == nil) then
 		return
 	end
 	local facts: modelguard.Facts =
 		{ command = command, id = id, cli = cli, clash = agyClash, dispatched = false }
-	if cli == "agy" then
+	if watched then
+		local who = cli :: string
 		local activity = modelguard.ACTIVITY[command]
 		local ok, err = pcall(function()
 			if not sh.run("git", { "rev-parse", "--verify", "-q", "origin/main" }).ok then
@@ -279,15 +286,20 @@ function modelcmd.guard(
 			local item = store.get(id)
 			local layers = modelcmd.layersAt(item.dir)
 			facts.raft = (extra and extra.raft) or modelcmd.raftOf(item)
-			facts.session, facts.sessionWhy = modelcmd.sessionModel(env, layers, "agy")
+			facts.session, facts.sessionWhy = modelcmd.sessionModel(env, layers, who)
 			if facts.session == nil and facts.sessionWhy == nil then
-				-- final-review-001 F2: a table that gives agy one model needs no session model to pick an answer, but the
-				-- guard still judges the session's own: the transcript's model, or why it cannot be read
-				facts.session, facts.sessionWhy = sessionread.agyModel(env)
+				-- a table that gives this CLI one model needs no session model to pick an answer, but the guard still
+				-- judges the session's own: the file's model, or why it cannot be read. Call each reader on its own
+				-- branch: luau-lsp will not call a union of the two function types.
+				if who == "agent" then
+					facts.session, facts.sessionWhy = sessionread.agentModel(env)
+				else
+					facts.session, facts.sessionWhy = sessionread.agyModel(env)
+				end
 			end
 			local authors = modelcmd.authorsOf(item, activity)
 			local spec, why =
-				modelcmd.expected(layers, "agy", activity, roundscmd.levelOf(item, "."), authors, nil)
+				modelcmd.expected(layers, who, activity, roundscmd.levelOf(item, "."), authors, nil)
 			facts.expected = if spec then spec.model else nil
 			facts.expectedWhy = why
 			facts.phase = extra and extra.phase
@@ -307,7 +319,7 @@ function modelcmd.guard(
 				local raftItem = store.get(facts.raft :: string)
 				local raftSpec = modelcmd.expected(
 					layers,
-					"agy",
+					who,
 					activity,
 					roundscmd.levelOf(raftItem, "."),
 					modelcmd.authorsOf(raftItem, activity),
@@ -326,7 +338,7 @@ function modelcmd.guard(
 			end
 		end)
 		if not ok then
-			die(1, `{command}: the model guard cannot judge this agy session: {err}`)
+			die(1, `{command}: the model guard cannot judge this {cli} session: {err}`)
 		end
 	end
 	local why = modelguard.check(facts)
@@ -450,13 +462,13 @@ function modelcmd.run(pos: { string }, opts: { [string]: { string } }, spendIO: 
 		local handOff = session ~= nil
 			and spec2.model ~= session
 			and models.delegated(cli, activity)
-			and modelcmd.agySession(envNow())
+			and sessionread.delegatingSession(envNow())
 		local note: string? = nil
 		if handOff then
 			-- built before anything is printed: a line that cannot be built prints no run=dispatch (design-review-002 F1)
 			local id = if forItem ~= nil then forItem.id else "<id>"
 			local raft = if forItem then modelcmd.raftOf(forItem) else nil
-			local command = modelguard.dispatchLine(activity, id, raft)
+			local command = modelguard.dispatchLine(activity, id, raft, cli)
 			local stepFor = modelguard.target(activity, id, raft)
 			-- design-review-002 F4, design-review-003 F1, F2: a step that claims first is handed only a claim it can take
 			local first, blocked = nil, nil

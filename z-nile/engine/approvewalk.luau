@@ -22,6 +22,7 @@ local projects = require("./projects")
 local rounds = require("./rounds")
 local sendback = require("./sendback")
 local serde = require("@lune/serde")
+local settings = require("../lib/settings")
 local sh = require("../lib/sh")
 local spend = require("./spend")
 local stdio = require("@lune/stdio")
@@ -38,6 +39,7 @@ export type Ctx = {
 	worktrees: () -> { approveplace.Tree },
 	projectRoot: () -> string?, -- the folder's project root, for no scope (read only when it is asked for)
 	refreshThemes: ((root: string) -> ())?, -- f0437: made again after the approval facts, in a pcall: it never fails the queue
+	preCodeOff: boolean?, -- c0609: cached origin/main pre_code_approval switch for this command invocation
 }
 
 local RULING_OPTS = {
@@ -134,6 +136,22 @@ local function originReworkText(item: store.Item): string?
 	return nil
 end
 
+local function originPreCodeOff(ctx: Ctx, mainRoot: string): boolean
+	if ctx.preCodeOff ~= nil then
+		return ctx.preCodeOff
+	end
+	local off = false
+	if (process.env.ZN_PRE_CODE_APPROVAL or "") == "" then
+		local g, gerr = settings.readOrigin(mainRoot)
+		if gerr then
+			stdio.ewrite(`{gerr}\n`)
+		end
+		off = g.pre_code_approval == "off"
+	end
+	ctx.preCodeOff = off
+	return off
+end
+
 -- `built`: this ticket's own layer exists (the caller knows its position in the raft).
 local function factOf(item: store.Item, lands: boolean, ctx: Ctx, built: boolean): Facts?
 	local id = item.id
@@ -223,6 +241,7 @@ local function factOf(item: store.Item, lands: boolean, ctx: Ctx, built: boolean
 		)
 		else nil
 	local level = rounds.level(c.risk)
+	local preCodeOff = originPreCodeOff(ctx, trees[1].path)
 	local fact: waiting.Fact = {
 		stage = if not c.ready then "draft" elseif built then "built" else "designed",
 		approval = standing,
@@ -231,7 +250,7 @@ local function factOf(item: store.Item, lands: boolean, ctx: Ctx, built: boolean
 		lands = lands,
 		reworkOpen = if rwState then rwState.open else false,
 		reworkSince = if rwState then rwState.since else nil,
-		preCode = level ~= "easy",
+		preCode = (level ~= "easy") and not preCodeOff,
 	}
 	return {
 		copy = c,

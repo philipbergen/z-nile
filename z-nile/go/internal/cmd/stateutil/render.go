@@ -37,7 +37,7 @@ const UsageText = `usage: ./zn <command> ...
   status [<id>] [<to>]                          list statuses on origin/main, show one, or move one (new|preparing|prepared; ready claims active)
   close <issue> --reason "<why>" [--carry]      close an issue as won't do: publish its closed status and wont_do: reason
                                                 (--carry: edit this tree only, landed by the branch's pull request)
-  sync [--fetch]                                bring origin/main into this checkout (--fetch: update origin/main only)
+  sync [--fetch | --sync-board]                 bring origin/main into this checkout (--fetch: update origin/main only; --sync-board: wait for board refresh)
   land [-m <message>]                           in a capture worktree: merge origin/main, run the gate, push the capture to main
   stamp <state>                                 print a fresh status stamp (diagnostics)
   run [--time S] [--cpu S] -- <command>         run a command that stops at its limits, when it ends and when you do

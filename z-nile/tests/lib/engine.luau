@@ -14,6 +14,7 @@ engine.STATE = {
 	next = true,
 	["compaction.txt"] = true,
 	["watch-passed"] = true,
+	["settings.toml"] = true,
 	tests = true,
 	[".cache"] = true,
 }
@@ -28,6 +29,7 @@ engine.PATHSPECS = {
 	":(exclude)z-nile/next",
 	":(exclude)z-nile/compaction.txt",
 	":(exclude)z-nile/watch-passed",
+	":(exclude)z-nile/settings.toml",
 	-- c0455: the real ledger and legacy list name the real lessons; a fixture seeds its own
 	":(exclude)z-nile/skills/graduated.tsv",
 	":(exclude)z-nile/skills/legacy-lessons.txt",
@@ -168,6 +170,9 @@ function engine.empty(dir: string)
 		end
 	end
 	-- the fixtures' roots, laid out (a clone's tracker/ holds only the old counter's tombstone since c0120)
+	if fs.isFile(`{dir}/z-nile/settings.toml`) then
+		fs.removeFile(`{dir}/z-nile/settings.toml`)
+	end
 	if fs.isDir(`{dir}/z-nile`) then
 		engine.roots(dir)
 		stripMutants(dir)

@@ -212,13 +212,14 @@ type revTree struct {
 // reader reads copies of issues from commits and worktrees. It remembers what a revision held, so a new one is made after anything that
 // moves a ref.
 type reader struct {
-	ctx   context.Context
-	env   guardutil.Env
-	top   string // the checkout the command runs in, as git names it
-	trees []Tree // the main checkout first, which is never a place
-	revs  map[string]*revTree
-	blobs map[string]string  // <rev>:<path> -> text
-	same  map[[3]string]bool // sameCommit's answers, which are the same for every issue
+	ctx        context.Context
+	env        guardutil.Env
+	top        string // the checkout the command runs in, as git names it
+	trees      []Tree // the main checkout first, which is never a place
+	revs       map[string]*revTree
+	blobs      map[string]string  // <rev>:<path> -> text
+	same       map[[3]string]bool // sameCommit's answers, which are the same for every issue
+	preCodeOff bool
 }
 
 func gitLines(out string) []string {
@@ -227,6 +228,11 @@ func gitLines(out string) []string {
 
 func newReader(ctx context.Context, env guardutil.Env) (*reader, error) {
 	r := &reader{ctx: ctx, env: env, revs: make(map[string]*revTree), blobs: make(map[string]string), same: make(map[[3]string]bool)}
+	preOff, warn := deliveryutil.PreCodeApprovalOff(ctx, env.RepoRoot, env.Environ)
+	if warn != "" && env.Stderr != nil {
+		fmt.Fprintln(env.Stderr, warn)
+	}
+	r.preCodeOff = preOff
 	top, err := stateutil.MustGit(ctx, env, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return nil, err

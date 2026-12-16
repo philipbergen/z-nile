@@ -84,6 +84,10 @@ func TestCheckGuardRules(t *testing.T) {
 	if !strings.Contains(msg2, "prep-foo") || !strings.Contains(msg2, "./zn dispatch z-design c0010 --cli agy") {
 		t.Fatalf("unexpected status-prepared refusal: %q", msg2)
 	}
+	agentMsg := CheckGuard(GuardFacts{Command: "finish", ID: "c0010", Raft: "R0001", CLI: "agent", Expected: "gemini-4-neon", Session: "grok-4.7"})
+	if !strings.Contains(agentMsg, "this agent session runs grok-4.7") || !strings.Contains(agentMsg, "./zn dispatch z-code R0001 --cli agent") {
+		t.Fatalf("unexpected agent finish refusal: %q", agentMsg)
+	}
 }
 
 func TestPrepStatsUncommittedAndUntracked(t *testing.T) {

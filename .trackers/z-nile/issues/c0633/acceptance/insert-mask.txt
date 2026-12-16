@@ -1,0 +1,45 @@
+// portQuestionsCases are the cases whose record holds the dispatch prompt's questions.md instruction (c0633).
+var portQuestionsCases = map[string]bool{
+	"dispatch/chain-design": true, "dispatch/design-step": true, "dispatch/files-a-review": true, "dispatch/new": true,
+	"dispatch/new-in-a-project": true,
+}
+
+// The span c0633 masks, on one line of the record: from the sentence that names questions.md up to the sentence that
+// starts portQuestionsTo. A sentence added inside it keeps the golden; every byte outside it stays pinned.
+const (
+	portQuestionsFrom = "When a decision still needs the user"
+	portQuestionsTo   = "A review that leaves a refutation"
+	portQuestionsMask = "<QUESTIONS> "
+)
+
+// portQuestionsMust are what the span must still say: where the questions go, c0528's 2 to 3 alternatives with a
+// recommendation, and the stop.
+var portQuestionsMust = []string{"/questions.md`", "2 to 3 concrete alternatives", "recommendation", ", and stop."}
+
+// portQuestions replaces the questions.md span of a record of portQuestionsCases with portQuestionsMask, and returns
+// any other case's record as it is.
+func portQuestions(name, got string) (string, error) {
+	if !portQuestionsCases[name] {
+		return got, nil
+	}
+	for _, anchor := range []string{portQuestionsFrom, portQuestionsTo} {
+		if n := strings.Count(got, anchor); n != 1 {
+			return "", fmt.Errorf("%s: the questions.md span's anchor %q is in the record %d times, want once", name, anchor, n)
+		}
+	}
+	from, to := strings.Index(got, portQuestionsFrom), strings.Index(got, portQuestionsTo)
+	if to < from {
+		return "", fmt.Errorf("%s: the questions.md span's end %q comes before its start %q", name, portQuestionsTo, portQuestionsFrom)
+	}
+	span := got[from:to]
+	if strings.Contains(span, "\n") {
+		return "", fmt.Errorf("%s: the questions.md span runs over more than one line:\n%s", name, span)
+	}
+	for _, must := range portQuestionsMust {
+		if !strings.Contains(span, must) {
+			return "", fmt.Errorf("%s: the questions.md span no longer says %q:\n%s", name, must, span)
+		}
+	}
+	return got[:from] + portQuestionsMask + got[to:], nil
+}
+

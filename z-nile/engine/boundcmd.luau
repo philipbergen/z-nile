@@ -45,6 +45,7 @@ local TOOLING: { [string]: boolean } = {
 	["z-nile/go-parity"] = true,
 	["z-nile/record"] = true,
 	["z-nile/roots"] = true,
+	["z-nile/settings"] = true,
 	["z-nile/vacuous-exempt"] = true,
 	["scripts/affected"] = true,
 }

@@ -5,7 +5,7 @@
 -- branch added or changed; every other path (a ticket's .trackers/**/acceptance/ and experiments/ specs) runs. Only the
 -- owner removes the line. ZN_LUAU_SPECS (any non-empty value) runs everything it is given. The runner reads git; this
 -- module reads nothing.
-local serde = require("@lune/serde")
+local settings = require("../../lib/settings")
 
 local suspend = {}
 
@@ -46,44 +46,11 @@ suspend.GUARDS = {
 	"tests/acceptance/d0603/signal-jail.spec.luau",
 } :: { string }
 
-local function problem(rule: string): (Switch, string?)
-	return "on", `{suspend.SETTINGS}: {rule}`
-end
-
 -- R2: only `[gate] luau_specs = "suspended"`, exactly, suspends. No text, no [gate] or an empty [gate] is "on" with no
 -- error; anything else is "on" with an error naming the file.
 function suspend.parse(text: string?): (Switch, string?)
-	if text == nil then
-		return "on", nil
-	end
-	local ok, doc = pcall(serde.decode, "toml" :: "toml", text)
-	if not ok then
-		return problem(`does not read as TOML ({tostring(doc)})`)
-	end
-	if type(doc) ~= "table" then
-		return problem("does not read as a TOML table")
-	end
-	local gate = (doc :: any).gate
-	if gate == nil then
-		return "on", nil
-	end
-	if type(gate) ~= "table" then
-		return problem("gate must be a [gate] section")
-	end
-	local keys = 0
-	for key, value in gate do
-		keys += 1
-		if key ~= "luau_specs" then
-			return problem(`[gate] has the unknown key {tostring(key)} (only luau_specs = "suspended")`)
-		end
-		if value ~= "suspended" then
-			return problem(`[gate] luau_specs must be "suspended", not {tostring(value)}`)
-		end
-	end
-	if keys == 0 then
-		return "on", nil
-	end
-	return "suspended", nil
+	local gate, err = settings.parseGate(text)
+	return gate.luau_specs, err
 end
 
 -- R7: the branch's changed suite specs, from the three git lists changed.files reads (its commits since the merge

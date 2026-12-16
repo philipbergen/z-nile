@@ -106,7 +106,7 @@ func (r *reader) standingOf(tracker *store.Tracker, item store.Item, lands, buil
 	c := *copied
 	s.copy = c
 	level, _ := query.ParseRiskLevel(c.Risk) // an unknown risk is judged as normal
-	s.fact = Fact{Stage: "designed", Approval: "none", Changed: c.Changed, Guesses: c.Guesses, Lands: lands, PreCode: level != "easy"}
+	s.fact = Fact{Stage: "designed", Approval: "none", Changed: c.Changed, Guesses: c.Guesses, Lands: lands, PreCode: level != "easy" && !r.preCodeOff}
 	switch {
 	case !c.Ready:
 		s.fact.Stage = "draft"

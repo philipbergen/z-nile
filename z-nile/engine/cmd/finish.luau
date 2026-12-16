@@ -18,6 +18,7 @@ local preflight = require("../preflight")
 local process = require("@lune/process")
 local projects = require("../projects")
 local sessionread = require("../sessionread")
+local settings = require("../../lib/settings")
 local sh = require("../../lib/sh")
 local stack = require("../stack")
 local stdio = require("@lune/stdio")
@@ -108,16 +109,24 @@ return function(pos: { string }, _opts: cliLib.Opts, _usage: string)
 	end
 	local layerPaths = layergit.diffPaths(base)
 	local issueDocText = fs.readFile(issue.doc)
-	local mutantsFile = `{issue.dir}/mutants.md`
-	local mutantsWhy = mutantsLib.refusal({
-		testPlan = contract.section(issueDocText, "Test plan"),
-		risk = store.frontOf(issueDocText).risk,
-		paths = layerPaths,
-		file = if fs.isFile(mutantsFile) then fs.readFile(mutantsFile) else nil,
-		name = id,
-	})
-	if mutantsWhy then
-		cliLib.fail(mutantsWhy)
+	local gate, gateErr = settings.readOrigin(".")
+	if gateErr then
+		stdio.ewrite(`{gateErr}\n`)
+	end
+	if (process.env.ZN_MUTANTS or "") == "" and gate.mutants == "suspended" then
+		print("note: mutants.md check suspended (origin/main:z-nile/settings.toml)")
+	else
+		local mutantsFile = `{issue.dir}/mutants.md`
+		local mutantsWhy = mutantsLib.refusal({
+			testPlan = contract.section(issueDocText, "Test plan"),
+			risk = store.frontOf(issueDocText).risk,
+			paths = layerPaths,
+			file = if fs.isFile(mutantsFile) then fs.readFile(mutantsFile) else nil,
+			name = id,
+		})
+		if mutantsWhy then
+			cliLib.fail(mutantsWhy)
+		end
 	end
 	if not checks.runCheck(issue) then
 		cliLib.fail(`{id} check.sh failed; not finished`)
