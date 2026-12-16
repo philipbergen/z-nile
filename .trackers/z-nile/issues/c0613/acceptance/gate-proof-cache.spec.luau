@@ -364,9 +364,11 @@ return t.spec("c0613 AC1: gate-affected content-addressed proof receipts", funct
 			t.assert(#currentFiles > 0, "expected recovered receipt")
 			local targetPath = `{proofDir}/decoy.txt`
 			fs.writeFile(targetPath, '{"version":1,"ok":true}')
-			local symPath = `{proofDir}/{currentFiles[1]}`
-			fs.removeFile(symPath)
-			t.assert(process.exec("ln", { "-s", targetPath, symPath }).ok, "create receipt symlink")
+			for _, name in currentFiles do
+				local symPath = `{proofDir}/{name}`
+				fs.removeFile(symPath)
+				t.assert(process.exec("ln", { "-s", targetPath, symPath }).ok, "create receipt symlink")
+			end
 			fs.writeFile(log, "")
 			local symRun = fixture.exec(repo, "bash", { "z-nile/check.sh", "--affected" }, { env = env })
 			t.assert(symRun.ok, `symlink recovery failed: {symRun.stdout}{symRun.stderr}`)
