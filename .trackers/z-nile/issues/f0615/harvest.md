@@ -1,0 +1,10 @@
+- design-review-001 F1 (erred z-design): one-off: the gate spec's body was written to a hand-copied package list and never run against a prototype; z-design's experiments step already asks for the prototype run, which E12 now records
+- design-review-001 F2 (erred z-design): z-design/run-a-rule-over-the-whole-input
+- design-review-001 F3 (erred z-design): one-off: a fallback sentence told the executor to edit a sequestered list; zz-test already forbids it, and the guard is now module-wide in a package test with no list
+- design-review-001 F4 (erred z-design): one-off: the central unknown (which processes start) was stated, not counted; E11 counted them and the owner split the ticket (answer D)
+- design-review-001 F5 (erred z-design): one-off: G6 narrowed "stays under 12s" to a structural proxy; the owner's split moved the outcome to f0643, whose capture names it
+- design-review-001 F6 (erred z-design): one-off: the new template helper did not reuse the folder pattern, sweep and freeze of host's existing templates (c0179)
+- design-review-001 F7 (erred zz-test, upstream z-design): zz-test/specs-never-burn-real-resources
+- design-review-001 F8 (erred zz-test, upstream z-design): one-off: the draft pinned today's real import graph where zz-test's Spec layout (the graduated rule "pin the rule, not today's set") asks for a fixture the spec owns
+- design-review-001 F9 (erred z-design): one-off: two experiment records left out their bounded commands and one timed a sibling command; both re-run and recorded
+- design-review-001 F10 (erred z-design): one-off: three small gaps between what was timed or promised and what the gate does; fixed in AC5, AC6 and section 6
