@@ -185,7 +185,9 @@ EOF
   (cd "$repo/pickman" && env "${run_env[@]}" F0616_EXPECT_VAL=V2 bash -c 'source "$1" && pickman_signal_jail --require -- lune run tests/run -- "$2"' _ "$repo/z-nile/lib/fence.sh" "$e2e_spec") || return 1
 
   # Run consecutive ZN_SPEC_CACHE-enabled invocations (cold populate, 100% warm hit, partial hit) without spawning extra workers
+  mkdir -p "$tmp/cache-home"
   local cache_env=(
+    "HOME=$tmp/cache-home" "ROKIT_ROOT=${ROKIT_ROOT:-$HOME/.rokit}"
     "ZN_LIVE=" "ZN_LIVE_BIN=$znlive_bin" "ZN_LIVE_DIR=$state_dir"
     "ZN_TEST_POOL=on" "F0616_ZNLIVE_PID=$srv_pid" "F0616_ZNLIVE_SOCK=$zsock"
   )
