@@ -10,3 +10,6 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-16 23:46	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-16 23:46	affected	0	0	test			5.579	6.330		5.579	tokens,ai
 2026-12-16 23:46	2 specs	0	0	test			2.243	1.310		2.243	tokens,ai
+2026-12-16 23:48	affected	0	0	test			5.577	6.630		5.577	tokens,ai
+2026-12-16 23:47	1 run	0	0	other			3.687	26.010			tokens,ai
+2026-12-16 23:49	R0320: final-review-001	0	0	code-review		claude-sonnet-5-5-medium					tokens,wall,cpu,ai
