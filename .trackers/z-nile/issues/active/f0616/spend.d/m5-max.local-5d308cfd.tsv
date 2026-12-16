@@ -366,3 +366,11 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-16 10:15	2 runs	0	0	other			0.405	0.100			tokens,ai
 2026-12-16 10:15	R0313: trace for the re-finished layer (round 3)	0	0	code-review							tokens,wall,cpu,ai
 2026-12-16 10:16	R0313: guess for the settled final review	0	0	code-review							tokens,wall,cpu,ai
+2026-12-16 14:33	1 spec	0	0	test			9.649	44.820		9.649	tokens,ai
+2026-12-16 14:34	1 spec	0	0	test			6.747	32.250		6.747	tokens,ai
+2026-12-16 14:34	1 spec	0	0	test			7.386	32.310		7.386	tokens,ai
+2026-12-16 14:34	1 spec	0	0	test			3.303	1.790		3.303	tokens,ai
+2026-12-16 14:34	1 spec	0	0	test			1.648	1.370		1.648	tokens,ai
+2026-12-16 14:34	2 specs	0	0	test			3.690	3.280		3.690	tokens,ai
+2026-12-16 14:38	affected	0	0	test			237.829	1429.850		237.829	tokens,ai
+2026-12-16 14:38	2 specs	0	0	test			2.442	2.310		2.442	tokens,ai
