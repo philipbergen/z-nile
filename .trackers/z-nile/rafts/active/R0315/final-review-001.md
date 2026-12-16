@@ -37,7 +37,8 @@ Upstream: none
 - Regressions, architecture, executability: the Overrides line is complete, no source is touched, and every edit is written out as anchored hunks an agent can apply without asking.
 - Repository safety and bounded commands: as above.
 - Guesses G1-G8: each has evidence. None drops a captured outcome. G8 keeps the main-checkout placed-run refusal that f0618 also keeps.
-- Level: no change. The ticket touches no guard, gate or data move, and needs no design review.
+- Level: normal
+- The level above is unchanged: the ticket touches no guard, gate or data move, and needs no design review.
 
 ## Judged criteria (final mode)
 - none: c0638 has no Judged criterion.
