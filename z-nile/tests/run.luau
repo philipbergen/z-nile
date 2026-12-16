@@ -23,6 +23,7 @@ local fs = require("@lune/fs")
 local livebuild = require("./lib/livebuild")
 local process = require("@lune/process")
 local schedule = require("./lib/schedule")
+local scratch = require("./lib/scratch")
 local serde = require("@lune/serde")
 local slow = require("./lib/slow")
 local speccache = require("./lib/speccache")
@@ -951,6 +952,8 @@ if guard == nil or guard == "" or not fs.isFile(`{guard}/open`) then
 		process.exit(1)
 	end
 	local dir = (string.gsub(made.stdout, "%s+$", ""))
+	local me = fenceLib.myPid()
+	scratch.writeOwner(dir, me, fenceLib.startOf(me))
 	for _, name in { "open", "xdg-open" } do
 		fs.writeFile(`{dir}/{name}`, `#!/bin/sh\necho "{name} $*" >> "{dir}/opened.log"\n`)
 		process.exec("chmod", { "+x", `{dir}/{name}` })
@@ -1076,7 +1079,8 @@ local function runWorker(
 	part: string?,
 	exemptParent: string?,
 	useLane: boolean,
-	traceDir: string?
+	traceDir: string?,
+	manifestFile: string?
 ): Outcome
 	local started = os.clock()
 	local wargs = workerArgs(file)
@@ -1106,6 +1110,9 @@ local function runWorker(
 		env.ZN_SPEC_TRACE = if inherited ~= nil and inherited ~= ""
 			then `{traceDir}:{inherited}`
 			else traceDir
+	end
+	if manifestFile then
+		env.ZN_FIXTURE_MANIFEST = manifestFile
 	end
 	local ok, r = pcall(process.exec, command, args, { env = env })
 	return {
@@ -1187,10 +1194,18 @@ local function collectWorkerTrace(dir: string): { string }
 	return cmds
 end
 
+local function nextManifestPath(tag: string): string
+	local tmpBase = (string.gsub(process.env.TMPDIR or "", "/+$", ""))
+	if tmpBase == "" then
+		tmpBase = "/tmp"
+	end
+	return `{tmpBase}/zn-manifest-{tag}-{math.random(1, 1e9)}.txt`
+end
+
 local function runConcurrently()
 	local outcomes: { Outcome } = {}
 	local passed, failed = 0, 0
-	local function report(o: Outcome)
+	local function report(o: Outcome, manifestFile: string?)
 		local p, f, lines = splitOutcome(o)
 		if p ~= nil and f ~= nil then
 			passed += p
@@ -1199,6 +1214,11 @@ local function runConcurrently()
 				print(table.concat(lines, "\n"))
 			end
 			print(`{if f == 0 then "PASS" else "FAIL"} {o.file}: {p} passed, {f} failed`)
+			if f == 0 and o.code == 0 then
+				scratch.cleanupSpecFixtures(`{HERE}/.cache`, o.file, manifestFile)
+			elseif manifestFile then
+				pcall(fs.removeFile, manifestFile)
+			end
 		else
 			failed += 1
 			local all = {}
@@ -1208,6 +1228,9 @@ local function runConcurrently()
 			local tail = table.concat(all, "\n", math.max(1, #all - 24), #all)
 			print(`FAIL {o.file}: worker exited with code {o.code}` .. if tail ~= "" then `\n{tail}` else "")
 			o.stderr = ""
+			if manifestFile then
+				pcall(fs.removeFile, manifestFile)
+			end
 		end
 		if o.stderr ~= "" then
 			stdio.ewrite(o.stderr)
@@ -1247,12 +1270,13 @@ local function runConcurrently()
 					workerTraceDir = `{physTraceRoot}/{index}-{math.random(1, 1e9)}`
 					fs.writeDir(workerTraceDir :: string)
 				end
-				local outcome = runWorker(file, part, exemptParent, true, workerTraceDir)
+				local manifestFile = nextManifestPath(`w{index}`)
+				local outcome = runWorker(file, part, exemptParent, true, workerTraceDir, manifestFile)
 				if workerTraceDir ~= nil then
 					tracedByIndex[index] = collectWorkerTrace(workerTraceDir :: string)
 				end
 				outcomes[index] = outcome
-				report(outcome)
+				report(outcome, manifestFile)
 			end
 			running -= 1
 		end)
@@ -1361,13 +1385,21 @@ for fileIndex, file in files do
 		-- Exempt files run in a child worker with ZN_VACUOUS_PARENT in the OS environment so nested runner
 		-- invocations inherit it (Lune's process.env mutations are not inherited by child processes).
 		local part = if resultsFile then `{resultsFile}.exempt-{fileIndex}` else nil
-		local outcome = runWorker(file, part, fileItem, false)
+		local manifestFile = if not reportSeconds then nextManifestPath(`e{fileIndex}`) else nil
+		local outcome = runWorker(file, part, fileItem, false, nil, manifestFile)
 		local p, f, lines = splitOutcome(outcome)
 		if p ~= nil and f ~= nil then
 			passed += p
 			failed += f
 			if #lines > 0 then
 				print(table.concat(lines, "\n"))
+			end
+			if not reportSeconds then
+				if f == 0 and outcome.code == 0 then
+					scratch.cleanupSpecFixtures(`{HERE}/.cache`, file, manifestFile)
+				elseif manifestFile then
+					pcall(fs.removeFile, manifestFile)
+				end
 			end
 		else
 			failed += 1
@@ -1380,6 +1412,9 @@ for fileIndex, file in files do
 				`FAIL {file}: worker exited with code {outcome.code}` .. if tail ~= "" then `\n{tail}` else ""
 			)
 			outcome.stderr = ""
+			if manifestFile then
+				pcall(fs.removeFile, manifestFile)
+			end
 		end
 		if outcome.stderr ~= "" then
 			stdio.ewrite(outcome.stderr)
@@ -1388,6 +1423,12 @@ for fileIndex, file in files do
 			table.insert(results, readWorkerPart(part, file, outcome.code, outcome.seconds))
 		end
 		continue
+	end
+	-- Rotate per-file manifest for serial runs so a later passing spec never cleans an earlier failing spec's fixtures.
+	local serialManifest: string? = nil
+	if not reportSeconds then
+		serialManifest = nextManifestPath(`s{fileIndex}`)
+		process.env.ZN_FIXTURE_MANIFEST = serialManifest
 	end
 	-- require paths are relative to this file (z-nile/tests/run.luau); a spec path is relative to the folder the run
 	-- started in (a project's home, c0120)
@@ -1402,9 +1443,14 @@ for fileIndex, file in files do
 			results,
 			{ file = file, loaded = false, cases = {}, detail = line, seconds = os.clock() - started }
 		)
+		if serialManifest then
+			process.env.ZN_FIXTURE_MANIFEST = ""
+			pcall(fs.removeFile, serialManifest)
+		end
 		continue
 	end
 	local record: FileResult = { file = file, loaded = true, cases = {}, detail = "", seconds = 0 }
+	local fileFailed = false
 	for _, case in (spec :: Spec).cases do
 		t.reset()
 		local err: any = nil
@@ -1420,9 +1466,18 @@ for fileIndex, file in files do
 			passed += 1
 		else
 			failed += 1
+			fileFailed = true
 			local line = `FAIL {file} :: {case.name}\n     {err}`
 			print(line)
 			record.detail ..= (if record.detail == "" then "" else "\n") .. line
+		end
+	end
+	if serialManifest then
+		process.env.ZN_FIXTURE_MANIFEST = ""
+		if not fileFailed then
+			scratch.cleanupSpecFixtures(`{HERE}/.cache`, file, serialManifest)
+		else
+			pcall(fs.removeFile, serialManifest)
 		end
 	end
 	record.seconds = os.clock() - started

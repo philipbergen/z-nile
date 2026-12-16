@@ -29,8 +29,23 @@ if [[ -z "${ZN_MEASURED:-}" ]]; then
       --full|--slow|--static|--plan) mode="${a#--}" ;;
     esac
   done
+  if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
+    if [[ -f "$root/z-nile/lib/scratch.sh" ]]; then
+      source "$root/z-nile/lib/scratch.sh"
+      _zn_common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+      _zn_main=${_zn_common%/.git}
+      zn_validate_scratch_dir "$ZN_SCRATCH_DIR" "$root" ${_zn_common:+"$_zn_common"} ${_zn_main:+"$_zn_main"} >/dev/null || exit 2
+    else
+      echo "check.sh: ZN_SCRATCH_DIR is set but z-nile/lib/scratch.sh is missing; refusing" >&2
+      exit 2
+    fi
+  fi
   export ZN_TOP="$root"
-  export ZN_MEASURE_BUFFER=1
+  if [[ "$mode" == plan ]]; then
+    unset ZN_MEASURE_BUFFER ZN_RUN_RECORD
+  else
+    export ZN_MEASURE_BUFFER=1
+  fi
   export ZN_MEASURE_KIND=test
   export ZN_MEASURE_PHASE=test
   export ZN_MEASURE_SUBJECT="$mode"
@@ -70,6 +85,24 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 if [[ $mode == slow && ${#wanted[@]} -eq 0 ]]; then wanted=(z-nile); fi
+
+if [[ -f z-nile/lib/scratch.sh ]]; then
+  source z-nile/lib/scratch.sh
+elif [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
+  echo "check.sh: ZN_SCRATCH_DIR is set but z-nile/lib/scratch.sh is missing; refusing" >&2
+  exit 2
+else
+  zn_stamp_no_index() { return 0; }
+  zn_sweep_cache_fixtures() { return 0; }
+  zn_sweep_tmpdir() { return 0; }
+fi
+scratch_phys=
+if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
+  _zn_here=$(pwd -P)
+  _zn_common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+  _zn_main=${_zn_common%/.git}
+  scratch_phys=$(zn_validate_scratch_dir "$ZN_SCRATCH_DIR" "$_zn_here" ${_zn_common:+"$_zn_common"} ${_zn_main:+"$_zn_main"}) || exit 2
+fi
 
 # The projects: name, home and root, one per line, from the registry's reader for the shell (z-nile/roots, c0114). A
 # tree without it predates c0114: its one project lives at the root, with its places there.
@@ -337,8 +370,24 @@ if [[ -n $plan ]]; then
     picked "${names[$i]}" || continue
     [[ -d $(prefix "${homes[$i]}")tests ]] && printf 'specs: %s, from %s\n' "${names[$i]}" "${homes[$i]}"
   done
+  if [[ -n $scratch_phys ]]; then
+    if zn_scratch_has_no_log "$scratch_phys"; then
+      printf 'scratch: %s (no_log: yes)\n' "$scratch_phys"
+    else
+      printf 'scratch: %s (no_log: no)\n' "$scratch_phys"
+    fi
+  fi
   [[ -z $go_fail ]] || exit 1 # the gate itself would fail here
   exit 0
+fi
+
+if [[ -n $scratch_phys ]]; then
+  mkdir -p "$scratch_phys/tmp" "$scratch_phys/go-build"
+  zn_stamp_no_index "$scratch_phys/tmp" || exit 1
+  zn_stamp_no_index "$scratch_phys/go-build" || exit 1
+  export GOCACHE="$scratch_phys/go-build"
+  export GOTMPDIR="$scratch_phys/tmp"
+  export TMPDIR="$scratch_phys/tmp"
 fi
 
 if [[ -n $go_fail ]]; then
@@ -354,11 +403,13 @@ for i in "${!names[@]}"; do
   # one, never following it, before anything here writes there. Writes under .cache then go through replace-file.pl,
   # which renames a fresh file into place, so a link swapped in later is replaced instead of written through.
   find "$c" -mindepth 1 -maxdepth 1 -type l -exec rm -f {} +
+  zn_stamp_no_index "$c" || exit 1
 done
 # the root's .cache is no project's home (c0120) but holds the board and the gate's downloads; it and every home's
 # get the fence's sentinel, so git finds no repository there (design review 005 F2)
 mkdir -p .cache
 find .cache -mindepth 1 -maxdepth 1 -type l -exec rm -f {} +
+zn_stamp_no_index .cache || exit 1
 pickman_fence_all "$(pwd -P)" strict || exit 1
 if [[ ! -s $defs || -L $defs ]]; then
   t=$(mktemp "${TMPDIR:-/tmp}/globalTypes.XXXXXX")
@@ -370,7 +421,7 @@ fi
 
 # The static report is a temp file. Every selected spec runs (or hits ~/.cache/zn/spec-pass/ unless ZN_SPEC_CACHE=off).
 report=
-trap '[[ -n ${report:-} ]] && rm -f "$report"' EXIT
+trap '[[ -n ${report:-} ]] && rm -f "$report"; zn_sweep_tmpdir "${TMPDIR:-/tmp}"' EXIT
 
 build_place() { # $1 the output file, then the build command. rojo writes through a symlink at its output path,
   # so it builds in a fresh folder outside and the result is renamed in (replace-file.pl); the folder always goes
@@ -610,6 +661,14 @@ for i in "${!names[@]}"; do
       run_specs "$h" --exclude-slow $selection
     fi
   fi
+done
+
+for i in "${!names[@]}"; do
+  if [[ $mode != affected ]]; then
+    picked "${names[$i]}" || continue
+  fi
+  c="$(prefix "${homes[$i]}").cache"
+  [[ -d $c ]] && zn_sweep_cache_fixtures "$c"
 done
 
 printf '\ngate wall time: %ss\n' "$(par_elapsed "$gate_start" "$(par_now)")"

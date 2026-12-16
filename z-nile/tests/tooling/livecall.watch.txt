@@ -296,6 +296,7 @@ z-nile/go/internal/raftcheck/raftcheck.go
 z-nile/go/internal/release/publish.go
 z-nile/go/internal/release/sums.go
 z-nile/go/internal/release/upgrade.go
+z-nile/go/internal/scratch/scratch.go
 z-nile/go/internal/setup/detect.go
 z-nile/go/internal/setup/models.go
 z-nile/go/internal/setup/settings.go

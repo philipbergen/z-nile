@@ -134,8 +134,43 @@ pickman_fence_env() {
   return 0
 }
 
+# Inline symlink-safe .metadata_never_index + macOS backup-exclusion xattr stamper (c0610).
+# Kept inline so fixtures copying fence.sh alone never gain an extra file dependency.
+_pickman_fence_stamp_cache() {
+  local dir=$1 jail=${2:-${PICKMAN_TEST_JAIL:-}}
+  [[ -n $dir && ! -L $dir && -d $dir ]] || return 1
+  local marker="$dir/.metadata_never_index"
+  if [[ ! -L $marker && -d $marker ]]; then
+    return 1
+  fi
+  if [[ -L $marker || ! -f $marker ]]; then
+    local fresh
+    fresh=$(mktemp "$dir/.noindex.XXXXXX" 2>/dev/null) || return 1
+    perl -e 'rename $ARGV[0], $ARGV[1] or die "rename: $!\n"' "$fresh" "$marker" 2>/dev/null || { rm -f "$fresh"; return 1; }
+  fi
+  if [[ $(uname -s) == Darwin ]]; then
+    local attr="com.apple.metadata:com_apple_backup_excludeItem"
+    local hex="62706c69737430305f1011636f6d2e6170706c652e6261636b75706408000000000000010100000000000000010000000000000000000000000000001c"
+    if ! xattr -s -p "$attr" "$dir" >/dev/null 2>&1; then
+      local err
+      if ! err=$(xattr -s -wx "$attr" "$hex" "$dir" 2>&1); then
+        case "$err" in
+          *"Operation not supported"*|*"not supported"*) return 0 ;;
+        esac
+        if [[ $jail == sandbox-exec && ${PICKMAN_FENCE_SPECS:-} == 1 ]]; then
+          case "$err" in
+            *"Operation not permitted"*) return 0 ;;
+          esac
+        fi
+        return 1
+      fi
+    fi
+  fi
+  return 0
+}
+
 pickman_fence_sentinel() {
-  local here=$1
+  local here=$1 jail=${2:-${PICKMAN_TEST_JAIL:-}}
   mkdir -p "$here/.cache" || return 1
   # the sentinel is rewritten every time: a spec could have repointed it at the real .git (review 002 F7). A
   # symlink there is unlinked (never followed); a folder there was refused by pickman_fence_refusals
@@ -147,6 +182,7 @@ pickman_fence_sentinel() {
   fresh=$(mktemp "$here/.cache/.sentinel.XXXXXX") || return 1 # created exclusively, before any spec runs
   printf 'gitdir: /nonexistent/pickman-fence\n' >"$fresh" || { rm -f "$fresh"; return 1; }
   perl -e 'rename $ARGV[0], $ARGV[1] or die "rename: $!\n"' "$fresh" "$sentinel" || { rm -f "$fresh"; return 1; }
+  _pickman_fence_stamp_cache "$here/.cache" "$jail" || return 1
   if [[ ${PICKMAN_FENCE_SPECS:-} == 1 ]]; then
     mkdir -p "$here/.cache/gh-none" || return 1
   fi
@@ -180,7 +216,7 @@ pickman_fence() {
   pickman_fence_ceiling "$here"
   pickman_fence_refusals "$here" || return 1
   pickman_fence_env "$@" || return 1
-  pickman_fence_sentinel "$here" || return 1
+  pickman_fence_sentinel "$here" "${3:-}" || return 1
 }
 
 # Answers whether the repository holding <dir> is one these guards protect (a check is running there): prints exactly
