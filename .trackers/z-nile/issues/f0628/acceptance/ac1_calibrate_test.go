@@ -72,6 +72,20 @@ func TestF0628AC1_CalibrateFlowAndRecord(t *testing.T) {
 	if r.Served != 11 {
 		t.Fatalf("calibrate read %d answers, want 11", r.Served)
 	}
+	// one at a time: answer k was read with exactly k blocks shown (the retry after "maybe" with the first), and no
+	// verdict line was out before the tenth answer (review 001 F4)
+	if len(r.Snaps) != 11 {
+		t.Fatalf("%d snapshots, want 11", len(r.Snaps))
+	}
+	for i, sn := range r.Snaps {
+		want := i
+		if i == 0 {
+			want = 1
+		}
+		if sn.Blocks != want || sn.Verdict {
+			t.Fatalf("answer line %d was read with %d blocks shown (want %d) and a verdict line out: %v", i+1, sn.Blocks, want, sn.Verdict)
+		}
+	}
 	// the run: 3 trials of each tuning case, no holdout case
 	if got := len(f.calls("subject")); got != 12 {
 		t.Fatalf("subject calls %d, want 12 (4 cases x 3 trials): %v", got, f.calls("subject"))
@@ -216,6 +230,8 @@ func TestF0628AC1_RandomSeedAndDryRun(t *testing.T) {
 	code, out, errOut := f.run("", "calibrate", "demo", "--dry-run", "--seed", "s1")
 	wantExit(t, code, 0, out, errOut)
 	contains(t, "dry run", out, "eval: calibrate: 3 trials of each case, 10 outputs shown, seed s1")
+	// the bound counts the first pass and the worst-case second pass (review 001 F5)
+	contains(t, "dry run", out, "eval: up to 24 subject calls (max_tokens 3000000 each) and 24 judge calls (max_tokens 3000000 each)")
 	if n := len(f.callLines()); n != 0 || exists(filepath.Join(f.Root, "z-nile", "evals", "demo.calibration.md")) || exists(filepath.Join(f.Root, ".cache", "evals")) {
 		t.Fatalf("a dry run started %d calls or wrote something", n)
 	}
@@ -250,7 +266,11 @@ func TestF0628AC1_TooFewGraded(t *testing.T) {
 	f.fail("subject-c2-catch")
 	r := f.calibrate(wt, []string{"calibrate", "demo", "--seed", "s1"}, []string{"p", "p", "p"}, false, 0, "")
 	wantExit(t, r.Code, 4, r.Stdout, r.Stderr)
-	contains(t, "stderr", r.Stderr, "eval: calibrate: 6 of 12 trials were graded, 10 are needed; nothing asked, nothing recorded")
+	// the second pass reran c1 and c2 (3 trials each), which failed again: 6 of 18
+	contains(t, "stderr", r.Stderr, "eval: calibrate: 6 of 18 trials were graded, 10 are needed; nothing asked, nothing recorded")
+	if n := len(f.calls("subject")); n != 18 {
+		t.Fatalf("%d subject calls, want 18 (12, then c1 and c2 again)", n)
+	}
 	if r.Served != 0 || strings.Contains(r.Stdout, "--- output ") {
 		t.Fatalf("calibrate asked with too few graded outputs (read %d answers)", r.Served)
 	}
@@ -321,10 +341,75 @@ func TestF0628AC1_ReplacesTheRecord(t *testing.T) {
 	if got == old || !strings.Contains(got, "- seed: s2\n") || !strings.Contains(got, "- agreement: 10/10\n") {
 		t.Fatalf("the record was not replaced:\n%s", got)
 	}
+	// the owner is told what is replaced before the first question (review 001 F7)
+	line := "eval: this replaces the calibration of 2026-12-01 (judge " + judgeID + ", split cases, 9/10)\n"
+	i, j := strings.Index(r.Stdout, line), strings.Index(r.Stdout, "--- output 1 of 10:")
+	if i < 0 || j < 0 || i > j {
+		t.Fatalf("no replace line before the first output:\n%s", r.Stdout)
+	}
 	if st := f.status(wt); st != "M z-nile/evals/demo.calibration.md" {
 		t.Fatalf("calibrate changed more than its record:\n%s", st)
 	}
 	if _, err := os.Stat(filepath.Join(wt, "z-nile", "evals", "demo", "lock.sha256")); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// TestF0628AC1_BuiltinCheckIdsRecorded: a trial failed by f0529's built-in checks is recorded with their ids, and the
+// record calibrate writes is one its own reader takes (review 001 F2).
+func TestF0628AC1_BuiltinCheckIdsRecorded(t *testing.T) {
+	f := newFixture(t)
+	wt := f.worktree()
+	// c1-catch answers with the wrong verdict and no "two": the verdict and expect checks fail and the judge is skipped
+	f.answer("subject-c1-catch", "No findings.\nVerdict: approve")
+	shown := drawn("s1", []string{"c1-catch", "c2-catch", "c3-clean", "c4-inj"}, 3)
+	answers := make([]string, 10)
+	for i := range answers {
+		answers[i] = "p"
+	}
+	r := f.calibrate(wt, []string{"calibrate", "demo", "--seed", "s1"}, answers, false, 0, "")
+	wantExit(t, r.Code, 0, r.Stdout, r.Stderr)
+	rec := read(t, filepath.Join(wt, "z-nile", "evals", "demo.calibration.md"))
+	agree := 0
+	for k, key := range shown {
+		if key.id != "c1-catch" {
+			agree++
+			continue
+		}
+		contains(t, "record", rec, fmt.Sprintf("| %d | c1-catch | %d | PASS | FAIL | verdict,expect |\n", k+1, key.trial))
+		contains(t, "stdout", r.Stdout, fmt.Sprintf("eval: disagree c1-catch trial %d: owner PASS, grader FAIL (verdict; expect)\n", key.trial))
+	}
+	if agree == 10 {
+		t.Fatal("the draw shows no c1-catch output; the test proves nothing")
+	}
+	contains(t, "stdout", r.Stdout, fmt.Sprintf("eval: agreement %d/10 (%d%%)\n", agree, agree*10))
+	if n := len(f.calls("judge")); n != 9 {
+		t.Fatalf("%d judge calls, want 9 (c1-catch's three trials skip the judge)", n)
+	}
+	// the next run reads the record calibrate wrote
+	code, out, errOut := f.run(wt, "demo", "--dry-run")
+	wantExit(t, code, 0, out, errOut)
+	contains(t, "dry run", out, fmt.Sprintf("eval: claude-opus-5-5-high: judge calibrated: %d%% agreement with the owner (%d/10, ", agree*10, agree))
+}
+
+// TestF0628AC1_SecondPassFillsTheDraw: a split with no slack (5 holdout cases x 2 trials) where one trial errors once
+// still reaches ten questions through one bounded second pass (review 001 F5).
+func TestF0628AC1_SecondPassFillsTheDraw(t *testing.T) {
+	f := newFixture(t)
+	wt := f.worktree()
+	f.fail("subject-h1-catch-t1") // the first h1-catch call only
+	answers := make([]string, 10)
+	for i := range answers {
+		answers[i] = "p"
+	}
+	r := f.calibrate(wt, []string{"calibrate", "demo", "--holdout", "--seed", "s1"}, answers, false, 0, "")
+	wantExit(t, r.Code, 0, r.Stdout, r.Stderr)
+	if n, h1 := len(f.calls("subject")), strings.Count(strings.Join(f.calls("subject"), "\n"), "h1-catch "); n != 12 || h1 != 4 {
+		t.Fatalf("%d subject calls (%d of h1-catch), want 12 and 4: the first pass, then h1-catch again", n, h1)
+	}
+	rec := read(t, filepath.Join(wt, "z-nile", "evals", "demo.calibration.md"))
+	for _, row := range []string{" | h1-catch | 1 | ", " | h1-catch | 2 | "} {
+		contains(t, "record", rec, row)
+	}
+	contains(t, "record", rec, "- agreement: 10/10\n")
 }

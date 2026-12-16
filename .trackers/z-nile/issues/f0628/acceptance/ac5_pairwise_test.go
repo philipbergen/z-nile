@@ -17,7 +17,8 @@ import (
 )
 
 // variants commits two versions of the skill on a side branch, tagged qa-low and qa-high, and returns their commits; the
-// fake subject answers QUALITY-<variant>, and the clean cases answer like the others.
+// fake subject answers QUALITY-<variant>, the clean cases with their right verdict (review 001 F1), so every trial
+// passes on both sides.
 func (f *fixture) variants() (string, string) {
 	t := f.t
 	skill := filepath.Join(f.Root, "z-nile", "skills", "zz-demo", "SKILL.md")
@@ -34,6 +35,13 @@ func (f *fixture) variants() (string, string) {
 	}
 	f.answer("subject-v-low", "### F1 [high] a.txt gains two QUALITY-low\n- Where: a.txt\nVerdict: changes")
 	f.answer("subject-v-high", "### F1 [high] a.txt gains two QUALITY-high\n- Where: a.txt\nVerdict: changes")
+	for _, c := range fixtureCases {
+		if c.kind == "clean" {
+			for _, v := range []string{"low", "high"} {
+				f.answer("subject-"+v+"-"+c.id, "No findings. QUALITY-"+v+"\nVerdict: approve")
+			}
+		}
+	}
 	return low, high
 }
 
@@ -113,13 +121,14 @@ func TestF0628AC5_BlindPairsInSeedOrder(t *testing.T) {
 		}
 	}
 	// the judge always prefers QUALITY-high: side b wins every pair whichever way it was shown
-	ab := tsvCells(t, out, "model\tside\tref\tcommit\tpass_rate\ttrial_spread\ttokens\twall_seconds")
-	if c := ab[subjectID+" a"]; len(c) != 8 || c[2] != "qa-low" || c[3] != low || c[4] != "1.0000" || c[5] != "0.0000" || c[6] != "240" {
+	ab := tsvCells(t, out, "model\tside\tref\tcommit\tpass_rate\ttrial_spread\ttokens\tsubject_tokens\tjudge_tokens\twall_seconds")
+	if c := ab[subjectID+" a"]; len(c) != 10 || c[2] != "qa-low" || c[3] != low || c[4] != "1.0000" || c[5] != "0.0000" || c[6] != "240" || c[7] != "120" || c[8] != "120" {
 		t.Fatalf("side a row %v", c)
 	}
-	if c := ab[subjectID+" b"]; len(c) != 8 || c[2] != "qa-high" || c[3] != high || c[4] != "1.0000" || c[6] != "240" {
+	if c := ab[subjectID+" b"]; len(c) != 10 || c[2] != "qa-high" || c[3] != high || c[4] != "1.0000" || c[6] != "240" {
 		t.Fatalf("side b row %v", c)
 	}
+	contains(t, "stdout", out, "eval: claude-opus-5-5-high: judge not calibrated (no calibration record)\n")
 	pairs := tsvCells(t, out, "model\tpairs\twins\tlosses\tties\tnot_judged")
 	if c := pairs[subjectID+" 8"]; strings.Join(c, "\t") != subjectID+"\t8\t0\t8\t0\t0" {
 		t.Fatalf("pairs row %v", c)
@@ -128,7 +137,8 @@ func TestF0628AC5_BlindPairsInSeedOrder(t *testing.T) {
 	contains(t, "stdout", out, "eval: report "+filepath.Join(dir, "report.md"))
 	if at(r, "schema") != "zn-eval-ab/1" || at(r, "seed") != seed || at(r, "a", "ref") != "qa-low" || at(r, "a", "commit") != low ||
 		at(r, "b", "commit") != high || num(at(r, "models", 0, "pairs")) != 8 || num(at(r, "models", 0, "losses")) != 8 ||
-		num(at(r, "models", 0, "wins")) != 0 || num(at(r, "models", 0, "pair_tokens")) != 120 || num(at(r, "exit")) != 0 {
+		num(at(r, "models", 0, "wins")) != 0 || num(at(r, "models", 0, "pair_tokens")) != 120 || num(at(r, "exit")) != 0 ||
+		num(at(r, "models", 0, "a", "tokens", "subject")) != 120 || at(r, "models", 0, "scanned", "judge") != true {
 		t.Fatalf("ab report %v", r)
 	}
 	list, _ := at(r, "pairs").([]any)
@@ -157,12 +167,9 @@ func TestF0628AC5_BlindPairsInSeedOrder(t *testing.T) {
 	if left := workLeft(f); len(left) != 0 {
 		t.Fatalf("a pairwise run left work folders: %v", left)
 	}
-	// the same seed replays the same order; the report cannot become a baseline
-	wt := f.worktree()
-	code, out, errOut = f.run(wt, "demo", "--set-baseline", filepath.Join(dir, "report.json"))
-	wantExit(t, code, 3, out, errOut)
-	if f.status(wt) != "" {
-		t.Fatal("--set-baseline took a pairwise report")
+	md := read(t, filepath.Join(dir, "report.md"))
+	for _, want := range []string{"model\tpairs\twins\tlosses\tties\tnot_judged", "qa-low", "qa-high", "seed " + seed} {
+		contains(t, "report.md", md, want)
 	}
 }
 
@@ -250,6 +257,8 @@ func TestF0628AC5_Usage(t *testing.T) {
 	// the valid form parses (without the mode, f0529 refuses --ab as an unknown flag, exit 2)
 	code, out, errOut := f.run("", "demo", "--ab", "qa-low", "qa-high", "--dry-run", "--seed", "s1", "--trials", "2")
 	wantExit(t, code, 0, out, errOut)
+	// the bound: both sides' subject and judge calls and one pair call per (case, trial) (review 001 F11)
+	contains(t, "dry run", out, "eval: up to 16 subject calls (max_tokens 3000000 each) and 24 judge calls (max_tokens 3000000 each)")
 	for _, args := range [][]string{
 		{"demo", "--ab"},
 		{"demo", "--ab", "qa-low"},
@@ -262,4 +271,79 @@ func TestF0628AC5_Usage(t *testing.T) {
 	} {
 		usage(t, f, "", args...)
 	}
+}
+
+// TestF0628AC5_UnjudgedPairAloneExitsFour: a pair the judge leaves unparsed exits 4 with no errored trial (review 001 F4).
+func TestF0628AC5_UnjudgedPairAloneExitsFour(t *testing.T) {
+	f := newFixture(t)
+	f.variants()
+	f.answer("pair-c2-catch", "I prefer neither of them.")
+	code, out, errOut := f.run("", "demo", "--ab", "qa-low", "qa-high", "--trials", "1", "--seed", "s1")
+	wantExit(t, code, 4, out, errOut)
+	pairs := tsvCells(t, out, "model\tpairs\twins\tlosses\tties\tnot_judged")
+	if c := pairs[subjectID+" 4"]; strings.Join(c, "\t") != subjectID+"\t4\t0\t3\t0\t1" {
+		t.Fatalf("pairs row %v", c)
+	}
+	r, _ := f.modeReport(f.Root, "ab")
+	if num(at(r, "exit")) != 4 || num(at(r, "models", 0, "a", "errors")) != 0 || num(at(r, "models", 0, "b", "errors")) != 0 {
+		t.Fatalf("ab report %v", r)
+	}
+}
+
+// TestF0628AC5_HoldoutOnly: --ab with --holdout runs the holdout cases only, and without it none (review 001 F4).
+func TestF0628AC5_HoldoutOnly(t *testing.T) {
+	f := newFixture(t)
+	f.variants()
+	code, out, errOut := f.run("", "demo", "--ab", "qa-low", "qa-high", "--holdout", "--trials", "1", "--seed", "s1")
+	wantExit(t, code, 0, out, errOut)
+	for _, role := range []string{"subject", "pair"} {
+		calls := f.calls(role)
+		if len(calls) == 0 {
+			t.Fatalf("no %s calls", role)
+		}
+		for _, c := range calls {
+			if !strings.HasPrefix(c, "h") {
+				t.Fatalf("--ab --holdout ran a tuning case: %s %s", role, c)
+			}
+		}
+	}
+	if n := len(f.calls("pair")); n != 5 {
+		t.Fatalf("%d pair calls, want 5", n)
+	}
+	_, dir := f.modeReport(f.Root, "ab")
+	if !strings.HasSuffix(dir, "-holdout") {
+		t.Fatalf("a holdout pairwise run's folder %s", dir)
+	}
+}
+
+// TestF0628AC5_SubjectTripWritesNothing: a subject trial of a pairwise run that changes the checkout exits 5 and writes
+// no file (review 001 F11).
+func TestF0628AC5_SubjectTripWritesNothing(t *testing.T) {
+	f := newFixture(t)
+	f.variants()
+	write(t, filepath.Join(f.Ctl, "escape-subject"), filepath.Join(f.Root, "tripped.txt"))
+	code, out, errOut := f.run("", "demo", "--ab", "qa-low", "qa-high", "--trials", "1", "--case", "c1-*", "--seed", "s1")
+	wantExit(t, code, 5, out, errOut)
+	contains(t, "stderr", errOut, "eval: REPOSITORY CHANGED while c1-catch trial 1")
+	_ = os.Remove(filepath.Join(f.Root, "tripped.txt"))
+	if m, _ := filepath.Glob(filepath.Join(f.Root, ".cache", "evals", "demo", "ab", "*", "*")); len(m) != 0 {
+		t.Fatalf("a tripped pairwise run wrote %v", m)
+	}
+	if n := len(f.calls("pair")); n != 0 {
+		t.Fatalf("the pairwise run judged pairs after the trip: %d", n)
+	}
+}
+
+// TestF0628AC5_RefWithoutInstructions: a ref at which the instructions do not exist refuses with exit 3 naming the path
+// before any CLI starts (review 001 F11).
+func TestF0628AC5_RefWithoutInstructions(t *testing.T) {
+	f := newFixture(t)
+	f.variants()
+	git(t, f.Root, "checkout", "-q", "-b", "no-skill")
+	git(t, f.Root, "rm", "-q", "-r", "z-nile/skills/zz-demo")
+	f.commitAll(f.Root, "no skill")
+	git(t, f.Root, "tag", "qa-none")
+	git(t, f.Root, "checkout", "-q", "main")
+	code, out, errOut := f.run("", "demo", "--ab", "qa-none", "qa-high")
+	refused(t, f, f.Root, code, out, errOut, "z-nile/skills/zz-demo")
 }

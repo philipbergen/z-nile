@@ -3,7 +3,7 @@ package f0628_acceptance_test
 // AC6: the three modes are wired and documented: `zn eval --help` names them; zz-rules' command table and main-checkout
 // sentence and zz-arch's layout name calibrate, --ablate, --ab and the calibration record while keeping every string
 // f0529 pins; the packages are gofmt-clean and vet-clean, carry a TestRuleC<n>_ test for each of the design's rules
-// C1-C15, and hold Go only.
+// C1-C19, and hold Go only.
 
 import (
 	"os"
@@ -42,7 +42,8 @@ func TestF0628AC6_Docs(t *testing.T) {
 		"`./zn eval <target> [--trials N] [--model <alias>]... [--holdout]", "--relock --reason", "--set-baseline <report.json>", ".cache/evals/<target>/<date>.md"} {
 		contains(t, "zz-rules eval row", row, want)
 	}
-	for _, want := range []string{"`./zn eval` runs in the main checkout", "a worktree nothing else edits", "`./zn eval calibrate` refuses there"} {
+	for _, want := range []string{"`./zn eval` runs in the main checkout", "a worktree nothing else edits", "`./zn eval calibrate` refuses there",
+		"no agent writes or edits `z-nile/evals/<target>.calibration.md`"} {
 		contains(t, "zz-rules", rules, want)
 	}
 	arch := read(t, filepath.Join(top, "z-nile", "skills", "zz-arch", "SKILL.md"))
@@ -80,7 +81,7 @@ func TestF0628AC6_RuleTests(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?m)^TestRuleC([0-9]+)_\w+$`).FindAllStringSubmatch(out, -1) {
 		seen[m[1]] = true
 	}
-	for n := 1; n <= 15; n++ {
+	for n := 1; n <= 19; n++ {
 		if !seen[strconv.Itoa(n)] {
 			t.Fatalf("no TestRuleC%d_ test in internal/eval or internal/cmd/eval:\n%s", n, out)
 		}

@@ -444,7 +444,8 @@ func (f *fixture) addSkillCase() {
 
 // fakes writes the fake claude (subject, judge and pairwise judge by the prompt's first line) and agy (catalog only).
 // Subject answer, first that exists: subject-nodrop when the overlaid SKILL.md lacks DROP-TEXT, subject-nolessons when
-// the overlaid skill has no lesson, subject-<variant>-<case>-t<n>, subject-<case>-t<n>, subject-<case>,
+// the overlaid skill has no lesson, subject-<variant>-<case>-t<n>, subject-<variant>-<case>, subject-<case>-t<n>,
+// subject-<case>,
 // subject-v-<variant>, subject. The pairwise judge prefers the output holding QUALITY-high, else answers a tie, unless
 // pair-<case> holds its answer. contaminate-<role>-<case> makes that role's stream name the checkout's gold in a tool call.
 func (f *fixture) fakes() {
@@ -485,6 +486,7 @@ if [ "$role" = subject ]; then
   git ls-tree -r --name-only origin/main -- z-nile/skills/zz-demo/lessons > "$d/base-lessons" 2>&1
   git ls-tree -r --name-only HEAD -- z-nile/skills/zz-demo/lessons > "$d/head-lessons" 2>&1
 fi
+if [ "$role" = subject ] && [ -e "$C/escape-subject" ]; then echo escaped > "$(cat "$C/escape-subject")"; fi
 if [ "$role" = pair ]; then
   ls -A > "$d/ls"
   if [ -e "$C/escape-pair" ]; then echo escaped > "$(cat "$C/escape-pair")"; fi
@@ -498,7 +500,7 @@ fi
 if [ "$role" = subject ]; then
   if [ -e "$C/subject-nodrop.jsonl" ] && ! grep -q DROP-TEXT .eval-instructions/z-nile/skills/zz-demo/SKILL.md 2>/dev/null; then cat "$C/subject-nodrop.jsonl"; exit 0; fi
   if [ -e "$C/subject-nolessons.jsonl" ] && [ ! -s "$d/eval-lessons" ]; then cat "$C/subject-nolessons.jsonl"; exit 0; fi
-  for x in "$C/subject-$v-$tok-t$n.jsonl" "$C/subject-$tok-t$n.jsonl" "$C/subject-$tok.jsonl"; do
+  for x in "$C/subject-$v-$tok-t$n.jsonl" "$C/subject-$v-$tok.jsonl" "$C/subject-$tok-t$n.jsonl" "$C/subject-$tok.jsonl"; do
     if [ -e "$x" ]; then cat "$x"; exit 0; fi
   done
   for x in "$C/subject-v-$v.jsonl" "$C/subject.jsonl"; do
@@ -881,13 +883,12 @@ func probeBinary(t *testing.T, pkg, name, src string) string {
 	return bin
 }
 
-// runProbe runs one test of a probe binary with env, in its package folder, and returns its output; a failing probe
-// fails the test with that output.
-func runProbe(t *testing.T, bin, pkg, run string, env ...string) string {
+// runProbe runs one test of a probe binary with env in dir, a folder of the test's own fixture (never the package
+// folder in the checkout: review 001 F3), and returns its output; a failing probe fails the test with that output.
+func runProbe(t *testing.T, bin, dir, run string, env ...string) string {
 	t.Helper()
-	root, _ := goModuleRoot()
 	cmd := exec.Command(bin, "-test.v", "-test.count=1", "-test.run", run)
-	cmd.Dir = filepath.Join(root, filepath.FromSlash(pkg))
+	cmd.Dir = dir
 	cmd.Env = cleanEnv(append([]string{"CGO_ENABLED=0"}, env...)...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -910,11 +911,29 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"strings"
+	"sync"
 	"testing"
 
 	cmdeval "znile/internal/cmd/eval"
 	"znile/internal/cmd/guardutil"
 )
+
+// lockedBuf is the command's stdout, read by the answer reader while the command writes it.
+type lockedBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuf) Write(p []byte) (int, error) { l.mu.Lock(); defer l.mu.Unlock(); return l.b.Write(p) }
+
+func (l *lockedBuf) String() string { l.mu.Lock(); defer l.mu.Unlock(); return l.b.String() }
+
+// snap is what stdout held when an answer line was served: the blocks shown and whether a verdict line was out.
+type snap struct {
+	Blocks  int
+	Verdict bool
+}
 
 type answerReader struct {
 	lines  []string
@@ -922,6 +941,8 @@ type answerReader struct {
 	after  int
 	path   string
 	buf    []byte
+	out    *lockedBuf
+	snaps  []snap
 }
 
 func (r *answerReader) Read(p []byte) (int, error) {
@@ -929,6 +950,9 @@ func (r *answerReader) Read(p []byte) (int, error) {
 		if r.served >= len(r.lines) {
 			return 0, io.EOF
 		}
+		o := r.out.String()
+		r.snaps = append(r.snaps, snap{Blocks: strings.Count(o, "--- output "),
+			Verdict: strings.Contains(o, "eval: disagree ") || strings.Contains(o, "eval: agreement ")})
 		if r.after > 0 && r.served == r.after && r.path != "" {
 			f, err := os.OpenFile(r.path, os.O_APPEND|os.O_WRONLY, 0o644)
 			if err == nil {
@@ -952,12 +976,13 @@ func TestF0628ProbeCalibrate(t *testing.T) {
 		}
 	}
 	after, _ := strconv.Atoi(os.Getenv("F0628_EDIT_AFTER"))
-	in := &answerReader{lines: answers, after: after, path: os.Getenv("F0628_EDIT_PATH")}
+	out := &lockedBuf{}
+	in := &answerReader{lines: answers, after: after, path: os.Getenv("F0628_EDIT_PATH"), out: out}
 	tty := os.Getenv("F0628_TTY") != "no"
-	var out, errb bytes.Buffer
+	var errb lockedBuf
 	code := cmdeval.Run(context.Background(), guardutil.Env{RepoRoot: os.Getenv("F0628_ROOT"), Environ: env, Stdin: in,
-		Stdout: &out, Stderr: &errb, StdinIsTTY: func() bool { return tty }}, args)
-	b, _ := json.Marshal(map[string]any{"code": code, "stdout": out.String(), "stderr": errb.String(), "served": in.served})
+		Stdout: out, Stderr: &errb, StdinIsTTY: func() bool { return tty }}, args)
+	b, _ := json.Marshal(map[string]any{"code": code, "stdout": out.String(), "stderr": errb.String(), "served": in.served, "snaps": in.snaps})
 	if err := os.WriteFile(os.Getenv("F0628_OUT"), b, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -970,6 +995,10 @@ type calResult struct {
 	Stdout string `json:"stdout"`
 	Stderr string `json:"stderr"`
 	Served int    `json:"served"`
+	Snaps  []struct {
+		Blocks  int
+		Verdict bool
+	} `json:"snaps"` // per served answer line: output blocks shown and whether a verdict line was out (review 001 F4)
 }
 
 // calibrate runs cmd/eval.Run in-process in root with args and the owner's answers, a terminal on stdin unless noTTY,
@@ -988,7 +1017,16 @@ func (f *fixture) calibrate(root string, args, answers []string, noTTY bool, edi
 	if noTTY {
 		tty = "no"
 	}
-	runProbe(f.t, bin, "internal/cmd/eval", "^TestF0628ProbeCalibrate$", "F0628_ENV="+string(envJSON), "F0628_ARGS="+string(argsJSON),
+	cwd := filepath.Join(f.T, ".cache", fmt.Sprintf("probe-cwd-%d", nextProbe()))
+	if err := os.MkdirAll(cwd, 0o755); err != nil {
+		f.t.Fatal(err)
+	}
+	defer func() {
+		if ents, _ := os.ReadDir(cwd); len(ents) != 0 {
+			f.t.Fatalf("calibrate wrote %d entries in its working folder %s", len(ents), cwd)
+		}
+	}()
+	runProbe(f.t, bin, cwd, "^TestF0628ProbeCalibrate$", "F0628_ENV="+string(envJSON), "F0628_ARGS="+string(argsJSON),
 		"F0628_ANSWERS="+string(ansJSON), "F0628_ROOT="+root, "F0628_OUT="+outFile, "F0628_TTY="+tty,
 		"F0628_EDIT_AFTER="+strconv.Itoa(editAfter), "F0628_EDIT_PATH="+editPath)
 	var r calResult

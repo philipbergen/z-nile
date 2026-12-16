@@ -75,8 +75,16 @@ func TestF0628AC4_SectionAblation(t *testing.T) {
 			t.Fatalf("row %s: %v, want %v", k, c, w)
 		}
 	}
-	if c := rows[subjectID+" tokens"]; len(c) != 4 || c[2] != "240" || !regexp.MustCompile(`^[0-9]+$`).MatchString(c[3]) {
-		t.Fatalf("tokens row %v, want baseline 240 (8 subject and 8 judge calls of 15)", c)
+	// the ablated trials fail D1 and skip the judge: the subject's own cost is the same on both sides (review 001 F6)
+	for k, w := range map[string][2]string{"tokens": {"240", "120"}, "subject_tokens": {"120", "120"}, "judge_tokens": {"120", "0"}} {
+		if c := rows[subjectID+" "+k]; len(c) != 4 || c[2] != w[0] || c[3] != w[1] {
+			t.Fatalf("%s row %v, want %v", k, c, w)
+		}
+	}
+	for _, k := range []string{"subject_wall_seconds", "judge_wall_seconds"} {
+		if c := rows[subjectID+" "+k]; len(c) != 4 || !regexp.MustCompile(`^[0-9]+\.[0-9]$`).MatchString(c[2]) {
+			t.Fatalf("%s row %v", k, c)
+		}
 	}
 	if c := rows[subjectID+" wall_seconds"]; len(c) != 4 || !regexp.MustCompile(`^[0-9]+\.[0-9]$`).MatchString(c[2]) || !regexp.MustCompile(`^[0-9]+\.[0-9]$`).MatchString(c[3]) {
 		t.Fatalf("wall row %v", c)
@@ -94,7 +102,9 @@ func TestF0628AC4_SectionAblation(t *testing.T) {
 		at(r, "ablate", "paths", 0) != "z-nile/skills/zz-demo/SKILL.md" || num(at(r, "trials")) != 2 || at(r, "split") != "cases" ||
 		at(r, "models", 0, "model") != subjectID || at(r, "models", 0, "judge") != judgeID ||
 		num(at(r, "models", 0, "baseline", "pass_rate")) != 1 || num(at(r, "models", 0, "ablated", "pass_rate")) != 0 ||
-		num(at(r, "models", 0, "baseline", "tokens")) != 240 || num(at(r, "exit")) != 0 {
+		num(at(r, "models", 0, "baseline", "tokens", "total")) != 240 || num(at(r, "models", 0, "ablated", "tokens", "subject")) != 120 ||
+		num(at(r, "models", 0, "ablated", "tokens", "judge")) != 0 || at(r, "models", 0, "scanned", "subject") != true ||
+		at(r, "models", 0, "scanned", "judge") != true || num(at(r, "exit")) != 0 {
 		t.Fatalf("ablate report: %v", r)
 	}
 	if exists(filepath.Join(wt, ".cache", "evals", "demo", "runs")) {
@@ -103,14 +113,8 @@ func TestF0628AC4_SectionAblation(t *testing.T) {
 	if m, _ := filepath.Glob(filepath.Join(wt, ".cache", "evals", "demo", "*.md")); len(m) != 0 {
 		t.Fatalf("an ablation wrote the day's file: %v", m)
 	}
-	// the ablation report can never become a baseline
-	baseline := read(t, filepath.Join(wt, "z-nile", "evals", "demo", "baseline.md"))
-	lock := read(t, filepath.Join(wt, "z-nile", "evals", "demo", "lock.sha256"))
-	code, out, errOut = f.run(wt, "demo", "--set-baseline", filepath.Join(dir, "report.json"))
-	wantExit(t, code, 3, out, errOut)
-	if read(t, filepath.Join(wt, "z-nile", "evals", "demo", "baseline.md")) != baseline || read(t, filepath.Join(wt, "z-nile", "evals", "demo", "lock.sha256")) != lock {
-		t.Fatal("--set-baseline took an ablation report")
-	}
+	// the judge's calibration is shown in every mode (review 001 F8); that ReadReport refuses this schema is AC7's
+	contains(t, "stdout", out, "eval: claude-opus-5-5-high: judge not calibrated (no calibration record)\n")
 	if st := f.status(wt); st != "" {
 		t.Fatalf("an ablation changed tracked files:\n%s", st)
 	}
@@ -188,8 +192,9 @@ func TestF0628AC4_LessonsOff(t *testing.T) {
 		t.Fatalf("lessons off changed SKILL.md: %q", got)
 	}
 	r, _ := f.modeReport(f.Root, "ablate")
+	// the lessons-off answer fails verdict and expect on c1-catch: the two sides differ (review 001 F1)
 	if at(r, "ablate", "what") != "lessons" || at(r, "ablate", "heading") != "" || at(r, "ablate", "paths", 2) != "z-nile/skills/zz-demo/lessons/" ||
-		num(at(r, "models", 0, "ablated", "pass_rate")) != 1 {
+		num(at(r, "models", 0, "baseline", "pass_rate")) != 1 || num(at(r, "models", 0, "ablated", "pass_rate")) != 0 {
 		t.Fatalf("lessons report: %v", at(r, "ablate"))
 	}
 }
@@ -218,6 +223,11 @@ func TestF0628AC4_HistoryWins(t *testing.T) {
 	r, _ := f.modeReport(f.Root, "ablate")
 	if at(r, "history_wins", 0, "case") != "c5-skill" || at(r, "history_wins", 0, "path") != "z-nile/skills/zz-demo/lessons/one.md" {
 		t.Fatalf("history_wins %v", at(r, "history_wins"))
+	}
+	_, dir := f.modeReport(f.Root, "ablate")
+	md := read(t, filepath.Join(dir, "report.md"))
+	for _, want := range []string{"model\tmeasure\tbaseline\tablated", "eval: c5-skill: its change edits z-nile/skills/zz-demo/lessons/one.md", "lessons"} {
+		contains(t, "report.md", md, want)
 	}
 	// a section of a SKILL.md the case's change edits: the clone keeps history's SKILL.md, the note names it
 	code, out, errOut = f.run("", "demo", "--ablate", "## Drop me", "--trials", "1", "--case", "c5-*")
@@ -293,9 +303,18 @@ func TestF0628AC4_HoldoutAndModels(t *testing.T) {
 func TestF0628AC4_Usage(t *testing.T) {
 	f := newFixture(t)
 	// the valid forms parse (without the mode, f0529 refuses --ablate as an unknown flag, exit 2)
-	for _, args := range [][]string{{"demo", "--ablate", "lessons", "--dry-run"}, {"demo", "--ablate", "## Keep me", "--dry-run", "--trials", "2"}} {
-		code, out, errOut := f.run("", args...)
+	// and the bound counts both sides (review 001 F11)
+	for _, c := range []struct {
+		args  []string
+		bound string
+	}{
+		{[]string{"demo", "--ablate", "lessons", "--dry-run"}, "eval: up to 24 subject calls (max_tokens 3000000 each) and 24 judge calls (max_tokens 3000000 each)"},
+		{[]string{"demo", "--ablate", "## Keep me", "--dry-run", "--trials", "2"}, "eval: up to 16 subject calls (max_tokens 3000000 each) and 16 judge calls (max_tokens 3000000 each)"},
+	} {
+		code, out, errOut := f.run("", c.args...)
 		wantExit(t, code, 0, out, errOut)
+		contains(t, "dry run", out, c.bound)
+		contains(t, "dry run", out, "eval: claude-opus-5-5-high: judge not calibrated (no calibration record)")
 	}
 	for _, args := range [][]string{
 		{"demo", "--ablate"},
@@ -312,5 +331,47 @@ func TestF0628AC4_Usage(t *testing.T) {
 	}
 	if exists(filepath.Join(f.Root, ".cache", "evals")) {
 		t.Fatal(fmt.Sprintf("a usage error wrote %s", filepath.Join(f.Root, ".cache", "evals")))
+	}
+}
+
+// TestF0628AC4_SymlinkedReportFolderRefusesFirst: a symbolic link at the mode's report folder refuses before any trial
+// (review 001 F11).
+func TestF0628AC4_SymlinkedReportFolderRefusesFirst(t *testing.T) {
+	f := newFixture(t)
+	elsewhere := filepath.Join(f.T, ".cache", "elsewhere")
+	if err := os.MkdirAll(elsewhere, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(f.Root, ".cache", "evals", "demo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, filepath.Join(f.Root, ".cache", "evals", "demo", "ablate")); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := f.run("", "demo", "--ablate", "lessons", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 3, out, errOut)
+	contains(t, "stderr", errOut, ".cache/evals/demo/ablate")
+	if n := len(f.callLines()); n != 0 {
+		t.Fatalf("a symlinked report folder refused after %d CLI calls", n)
+	}
+	if ents, _ := os.ReadDir(elsewhere); len(ents) != 0 {
+		t.Fatal("eval wrote through the symbolic link")
+	}
+}
+
+// TestF0628AC4_SubjectTripWritesNothing: a subject trial of an ablation that changes the checkout exits 5 and writes no
+// file (review 001 F11).
+func TestF0628AC4_SubjectTripWritesNothing(t *testing.T) {
+	f := newFixture(t)
+	write(t, filepath.Join(f.Ctl, "escape-subject"), filepath.Join(f.Root, "tripped.txt"))
+	code, out, errOut := f.run("", "demo", "--ablate", "lessons", "--trials", "1", "--case", "c1-*")
+	wantExit(t, code, 5, out, errOut)
+	contains(t, "stderr", errOut, "eval: REPOSITORY CHANGED while c1-catch trial 1")
+	_ = os.Remove(filepath.Join(f.Root, "tripped.txt"))
+	if m, _ := filepath.Glob(filepath.Join(f.Root, ".cache", "evals", "demo", "ablate", "*", "*")); len(m) != 0 {
+		t.Fatalf("a tripped ablation wrote %v", m)
+	}
+	if n := len(f.calls("subject")); n != 1 {
+		t.Fatalf("the ablation went on after the trip: %d subject calls", n)
 	}
 }

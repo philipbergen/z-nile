@@ -21,10 +21,14 @@ type Measured struct {
 	Result  ModelResult
 }
 
-func (m Measured) PassRate() *float64 { panic(0) }
-func (m Measured) Spread() *float64   { panic(0) }
-func (m Measured) Tokens() int        { panic(0) }
-func (m Measured) Wall() float64      { panic(0) }
+func (m Measured) PassRate() *float64   { panic(0) }
+func (m Measured) Spread() *float64     { panic(0) }
+func (m Measured) Tokens() int          { panic(0) }
+func (m Measured) Wall() float64        { panic(0) }
+func (m Measured) SubjectTokens() int   { panic(0) }
+func (m Measured) JudgeTokens() int     { panic(0) }
+func (m Measured) SubjectWall() float64 { panic(0) }
+func (m Measured) JudgeWall() float64   { panic(0) }
 func (r *Runner) Measure(ctx context.Context, s Suite, cases []Case, rev Revision, subject guardutil.Spec, trials int) (Measured, error) {
 	panic(0)
 }

@@ -8,6 +8,7 @@ package f0628_acceptance_test
 // z-nile/go/internal/eval through a go -overlay map in a temporary folder; the repository is never written.
 
 import (
+	"os"
 	"testing"
 )
 
@@ -48,6 +49,10 @@ var (
 	_ func(eval.Measured) *float64                                                                        = eval.Measured.PassRate
 	_ func(eval.Measured) *float64                                                                        = eval.Measured.Spread
 	_ func(eval.Measured) int                                                                             = eval.Measured.Tokens
+	_ func(eval.Measured) int                                                                             = eval.Measured.SubjectTokens
+	_ func(eval.Measured) int                                                                             = eval.Measured.JudgeTokens
+	_ func(eval.Measured) float64                                                                         = eval.Measured.SubjectWall
+	_ func(eval.Measured) float64                                                                         = eval.Measured.JudgeWall
 	_ func(eval.Measured) float64                                                                         = eval.Measured.Wall
 	_ func(string, string, int) bool                                                                      = eval.PairOrder
 	_ func(eval.Grader, eval.Case, string, string, []string, string) string                               = eval.PairPrompt
@@ -118,10 +123,23 @@ func TestF0628ProbePure(t *testing.T) {
 	if _, _, err := eval.WithoutLessons(eval.Revision{"s/SKILL.md": []byte(skill)}, g); err == nil {
 		t.Fatal("WithoutLessons of a skill with no lessons")
 	}
-	// RevisionEntries leaves removal entries out and sorts
+	// RevisionEntries leaves removal keys (ending in "/") out and sorts
 	es := eval.RevisionEntries(off)
 	if len(es) != 2 || es[0].Path != "s/SKILL.md" || es[1].Path != "s/notes.txt" || es[0].SHA256 != sum(skill) {
 		t.Fatalf("RevisionEntries %+v", es)
+	}
+	// an empty file is a file, nil or not: only a key ending in "/" removes (review 001 F9)
+	emp := eval.RevisionEntries(eval.Revision{"s/a.md": []byte{}, "s/b.md": nil})
+	if len(emp) != 2 || emp[0].SHA256 != sum("") || emp[1].SHA256 != sum("") {
+		t.Fatalf("empty files in RevisionEntries: %+v", emp)
+	}
+	// a section that is the whole file leaves the file, empty
+	whole, _, err := eval.RemoveSection(eval.Revision{"s/one.md": []byte("# Only\nX\n")}, "# Only")
+	if err != nil {
+		t.Fatalf("whole-file section: %v", err)
+	}
+	if _, ok := whole["s/one.md"]; !ok || len(whole["s/one.md"]) != 0 || len(eval.RevisionEntries(whole)) != 1 {
+		t.Fatalf("a whole-file section did not leave an empty file: %q", whole)
 	}
 	// the record: Render and ParseCalibration agree, Agreement counts, Stale names changes in order
 	c := eval.Calibration{Target: "demo", Date: "2026-12-20", Stamp: "20261220-101500", Split: "cases", Seed: "s1",
@@ -131,16 +149,20 @@ func TestF0628ProbePure(t *testing.T) {
 		if i == 3 {
 			row.Grader, row.Failed = "FAIL", []string{"D1", "Q2"}
 		}
+		if i == 4 {
+			row.Grader, row.Failed = "FAIL", []string{"verdict", "expect"} // f0529's built-in check ids (review 001 F2)
+		}
 		c.Rows = append(c.Rows, row)
 	}
 	text := c.Render()
 	if !strings.HasPrefix(text, "# Calibration: demo\n\n- format: zn-eval-calibration/1\n- date: 2026-12-20\n") ||
-		!strings.Contains(text, "- agreement: 9/10\n") || !strings.Contains(text, "| 3 | c1-catch | 3 | PASS | FAIL | D1,Q2 |\n") ||
+		!strings.Contains(text, "- agreement: 8/10\n") || !strings.Contains(text, "| 3 | c1-catch | 3 | PASS | FAIL | D1,Q2 |\n") ||
+		!strings.Contains(text, "| 4 | c1-catch | 4 | PASS | FAIL | verdict,expect |\n") ||
 		!strings.Contains(text, "| 1 | c1-catch | 1 | PASS | PASS | - |\n") {
 		t.Fatalf("Render:\n%s", text)
 	}
 	back, err := eval.ParseCalibration(text, "demo", "z-nile/evals/demo.calibration.md")
-	if err != nil || back.Render() != text || back.Agreement() != 9 {
+	if err != nil || back.Render() != text || back.Agreement() != 8 {
 		t.Fatalf("ParseCalibration: %v", err)
 	}
 	if _, err := eval.ParseCalibration(strings.Replace(text, "- seed: s1\n", "- seed: s1 \n", 1), "demo", "p.md"); err == nil || !strings.Contains(err.Error(), "p.md") {
@@ -158,7 +180,7 @@ func TestF0628ProbePure(t *testing.T) {
 	if got != "grader.md changed; judge claude-fable-5-2-high -> gemini-4-carbon-high; s/SKILL.md changed; s/new.md added; s/notes.txt removed" {
 		t.Fatalf("Stale: %s", got)
 	}
-	if l := eval.CalibrationLine("m", &back, nil, strings.Repeat("a", 64), "claude-fable-5-2-high", rev); l != "eval: m: judge calibrated: 90% agreement with the owner (9/10, 2026-12-20)" {
+	if l := eval.CalibrationLine("m", &back, nil, strings.Repeat("a", 64), "claude-fable-5-2-high", rev); l != "eval: m: judge calibrated: 80% agreement with the owner (8/10, 2026-12-20)" {
 		t.Fatalf("CalibrationLine fresh: %q", l)
 	}
 	if l := eval.CalibrationLine("m", nil, nil, "", "", rev); l != "eval: m: judge not calibrated (no calibration record)" {
@@ -221,6 +243,7 @@ func TestF0628ProbeMeasureKeepJudgePairs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wt = wt.With("z-nile/skills/zz-demo/empty.md", nil)
 	off, _, err := eval.WithoutLessons(wt, s.Grader)
 	if err != nil {
 		t.Fatal(err)
@@ -240,6 +263,9 @@ func TestF0628ProbeMeasureKeepJudgePairs(t *testing.T) {
 		answer := "- Q1: PASS | ok\n- Q2: PASS | ok"
 		switch {
 		case strings.HasPrefix(req.Prompt, "# zn eval: subject\n"):
+			if fi, err := os.Stat(filepath.Join(req.Cwd, "z-nile", "skills", "zz-demo", "empty.md")); err != nil || fi.Size() != 0 {
+				t.Errorf("an empty instruction file (nil in the revision) is not an empty file in the clone: %v", err)
+			}
 			ents, _ := os.ReadDir(filepath.Join(req.Cwd, "z-nile", "skills", "zz-demo", "lessons"))
 			names := []string{}
 			for _, e := range ents {
@@ -273,7 +299,8 @@ func TestF0628ProbeMeasureKeepJudgePairs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Model != "claude-opus-5-5-high" || m.Trials != 2 || len(m.Records) != 2 || *m.PassRate() != 1 || *m.Spread() != 0 || m.Tokens() != 60 || m.Wall() < 0 {
+	if m.Model != "claude-opus-5-5-high" || m.Trials != 2 || len(m.Records) != 2 || *m.PassRate() != 1 || *m.Spread() != 0 || m.Tokens() != 60 ||
+		m.SubjectTokens() != 30 || m.JudgeTokens() != 30 || m.Wall() < 0 || m.SubjectWall() < 0 || m.JudgeWall() < 0 {
 		t.Fatalf("Measure %+v", m)
 	}
 	want := eval.Summarize(m.Records, "claude-opus-5-5-high", 2)
@@ -350,11 +377,18 @@ func TestF0628ProbeMeasureKeepJudgePairs(t *testing.T) {
 
 func TestF0628AC7_StableSignaturesAndPureRules(t *testing.T) {
 	bin := probeBinary(t, "internal/eval", "zz_f0628_interfaces_probe_test.go", interfacesProbe)
-	runProbe(t, bin, "internal/eval", "^TestF0628ProbePure$")
+	runProbe(t, bin, t.TempDir(), "^TestF0628ProbePure$")
 }
 
 func TestF0628AC7_MeasureKeepJudgePairs(t *testing.T) {
 	f := newFixture(t)
 	bin := probeBinary(t, "internal/eval", "zz_f0628_interfaces_probe_test.go", interfacesProbe)
-	runProbe(t, bin, "internal/eval", "^TestF0628ProbeMeasureKeepJudgePairs$", "F0628_FX_ROOT="+f.Root, "F0628_FX_WORK="+f.Work)
+	cwd := t.TempDir()
+	runProbe(t, bin, cwd, "^TestF0628ProbeMeasureKeepJudgePairs$", "F0628_FX_ROOT="+f.Root, "F0628_FX_WORK="+f.Work)
+	if ents, _ := os.ReadDir(cwd); len(ents) != 0 {
+		t.Fatalf("the probe wrote %d entries in its working folder", len(ents))
+	}
+	if st := f.status(f.Root); st != "" {
+		t.Fatalf("the probe changed the fixture checkout:\n%s", st)
+	}
 }
