@@ -45,14 +45,16 @@ return t.spec("c0474 activities, caps and deliverers", function(it)
 
 	it("AC3: deliverers change as specified and no CLI gains or loses a tier", function()
 		local l = root()
-		t.expect(models.deliverers(l, "idea", "normal")).toEqual({ "claude", "agent", "agy" })
+		-- c0640: grok gains xlight, so it delivers idea (xlight) alongside claude/agent/agy
+		t.expect(models.deliverers(l, "idea", "normal")).toEqual({ "claude", "grok", "agent", "agy" })
 		t.expect(models.deliverers(l, "idea-challenge", "normal"))
 			.toEqual({ "claude", "grok", "agent", "agy" })
 		t.expect(models.deliverers(l, "design", "normal")).toEqual({ "claude", "agent", "kimi", "agy" })
 
-		-- grok stays light-only and kimi stays heavy-only; agent defines every alias
+		-- c0640: grok has xlight+light; kimi stays heavy-only; agent defines every alias
 		local grok = l[1].clis.grok
-		t.expect(grok.xlight).toBe(nil)
+		t.expect(grok.xlight ~= nil and grok.xlight.model ~= "").toBe(true)
+		t.expect(grok.xlight.model).toBe(l[1].clis.agent.xlight.model)
 		t.expect(grok.light ~= nil and grok.light.model ~= "").toBe(true)
 		t.expect(models.resolveAlias(l, "grok", "light") ~= nil).toBe(true)
 		t.expect(grok.heavy).toBe(nil)
