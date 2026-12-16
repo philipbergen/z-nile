@@ -8,3 +8,10 @@
 - design-review-001 F8 (erred zz-test, upstream z-design): one-off: the draft pinned today's real import graph where zz-test's Spec layout (the graduated rule "pin the rule, not today's set") asks for a fixture the spec owns
 - design-review-001 F9 (erred z-design): one-off: two experiment records left out their bounded commands and one timed a sibling command; both re-run and recorded
 - design-review-001 F10 (erred z-design): one-off: three small gaps between what was timed or promised and what the gate does; fixed in AC5, AC6 and section 6
+- design-review-002 F1 (erred z-design): one-off: the injected test's -run pattern and the stand-in TB's limits were never run against any Template; E17 now runs them on a prototype
+- design-review-002 F2 (erred zz-review): zz-review/run-the-evidence-you-cite
+- design-review-002 F3 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-002 F4 (erred z-design, upstream zz-review): one-off: the completeness rule and its survey keyed on ".." spellings and missed helpers that walk up from the working folder; the rule now covers walk-up starts
+- design-review-002 F5 (erred z-design): one-off: a module-wide parallel pass had no race run; step 6 now runs one
+- design-review-002 F6 (erred z-design): one-off: a check.sh wrote through a fixed name at the top of .cache; it now removes the name and creates it exclusively
+- design-review-002 F7 (erred z-design): one-off: the fallback swallowed the selector's error; the gate now names it on stderr

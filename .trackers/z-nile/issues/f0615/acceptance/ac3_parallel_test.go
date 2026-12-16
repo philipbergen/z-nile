@@ -97,7 +97,7 @@ func TestF0615AC3_TemplateBehaves(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(mod, "internal", "gittest", "f0615_template_test.go"), string(src))
-	r := run(t, mod, nil, "go", "test", "-count=1", "-v", "-run", "^TestF0615Template", "./internal/gittest")
+	r := run(t, mod, nil, "go", "test", "-count=1", "-v", "-run", "^TestF0615(Template|CleanTemplates)", "./internal/gittest")
 	if r.code != 0 {
 		t.Fatalf("gittest.Template does not behave as R9 states (or does not exist yet), exit %d:\n%s", r.code, r.all())
 	}
@@ -105,7 +105,8 @@ func TestF0615AC3_TemplateBehaves(t *testing.T) {
 		"TestF0615TemplateBuildsOncePerKeyAndCopiesIndependently",
 		"TestF0615TemplateFailuresReachEveryCaller",
 		"TestF0615CleanTemplatesRemovesItsFolders",
-		"TestF0615TemplateSweepsKilledRunsAndFreezesItsTree",
+		"TestF0615TemplateSweepsKilledRuns",
+		"TestF0615TemplateRefusesAnUnlistedAbsolutePath",
 	} {
 		if !strings.Contains(r.stdout, "--- PASS: "+name) {
 			t.Errorf("%s must run and pass:\n%s", name, r.stdout)

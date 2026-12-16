@@ -146,10 +146,15 @@ func TestF0615AC2_TheGateNarrowsGoTests(t *testing.T) {
 	want("--full", gate(t, main, "--full", "--plan"), "go test: pickman_signal_jail -- go test ./... in z-nile/go")
 	restore(t, main)
 
-	// 6. a selector that fails (go list -deps exits 1) keeps the old rule: ./... for a change under z-nile/go
+	// 6. a selector that fails (go list -deps exits 1) keeps the old rule: ./... for a change under z-nile/go, and says so
 	write(t, filepath.Join(main, fix, "broken", "broken.go"), "this is not Go: go list cannot read its package clause\n")
 	stage(t, main)
-	want("a failing selector", gate(t, main, "--affected", "--plan"), "go test: pickman_signal_jail -- go test ./... in z-nile/go")
+	r := gate(t, main, "--affected", "--plan")
+	want("a failing selector", r, "go test: pickman_signal_jail -- go test ./... in z-nile/go")
+	if n := strings.Count(r.stderr, "check.sh: goaffected failed ("); n != 1 ||
+		!strings.Contains(r.stderr, "go list -deps") || !strings.Contains(r.stderr, "): testing ./... when z-nile/go changed") {
+		t.Errorf("a failing selector: stderr must say once that goaffected failed, with its first error line (naming go list -deps), got:\n%s", r.stderr)
+	}
 	restore(t, main)
 
 	// 7. no selector: the old rule, both ways
@@ -160,7 +165,11 @@ func TestF0615AC2_TheGateNarrowsGoTests(t *testing.T) {
 	must(t, main, gitEnv, gitBin(), "push", "-q", "origin", "main")
 	edit(t, filepath.Join(main, fix, "leaf", "leaf.go"), "\n// edited\n")
 	stage(t, main)
-	want("no selector, a change under z-nile/go", gate(t, main, "--affected", "--plan"), "go test: pickman_signal_jail -- go test ./... in z-nile/go")
+	r = gate(t, main, "--affected", "--plan")
+	want("no selector, a change under z-nile/go", r, "go test: pickman_signal_jail -- go test ./... in z-nile/go")
+	if strings.Contains(r.all(), "goaffected failed") {
+		t.Errorf("an absent selector is not a failure and prints nothing about it, got:\n%s", r.all())
+	}
 	restore(t, main)
 	write(t, filepath.Join(main, "z-nile", "f0615-notes.md"), "unrelated\n")
 	stage(t, main)

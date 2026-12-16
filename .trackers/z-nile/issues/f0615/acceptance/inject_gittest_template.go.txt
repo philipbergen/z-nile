@@ -3,6 +3,7 @@
 package gittest
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -13,7 +14,8 @@ import (
 	"time"
 )
 
-// recordingTB stands in for a test whose failure we want to observe instead of suffer.
+// recordingTB stands in for a test whose failure we want to observe instead of suffer. R9: Template calls only Helper,
+// TempDir and Fatalf (or Fatal) on the testing.TB it is given, so these are the only methods that must not reach the real test.
 type recordingTB struct {
 	testing.TB
 	mu     sync.Mutex
@@ -36,7 +38,7 @@ func (r *recordingTB) TempDir() string {
 func (r *recordingTB) Fatalf(format string, args ...any) {
 	r.mu.Lock()
 	r.failed = true
-	r.msg = format
+	r.msg = fmt.Sprintf(format, args...)
 	r.mu.Unlock()
 	runtime.Goexit()
 }
@@ -46,12 +48,18 @@ func (r *recordingTB) Fatal(args ...any) { r.Fatalf("fatal") }
 func (r *recordingTB) Errorf(format string, args ...any) {
 	r.mu.Lock()
 	r.failed = true
-	r.msg = format
+	r.msg = fmt.Sprintf(format, args...)
 	r.mu.Unlock()
 }
 
 // inGoroutine runs f with a recordingTB and reports whether it failed.
 func inGoroutine(t *testing.T, f func(tb testing.TB) string) (failed bool, out string) {
+	failed, out, _ = inGoroutineMsg(t, f)
+	return failed, out
+}
+
+// inGoroutineMsg is inGoroutine that also gives the failure's message.
+func inGoroutineMsg(t *testing.T, f func(tb testing.TB) string) (failed bool, out, msg string) {
 	rec := &recordingTB{TB: t, dir: t.TempDir()}
 	done := make(chan struct{})
 	go func() {
@@ -59,7 +67,7 @@ func inGoroutine(t *testing.T, f func(tb testing.TB) string) (failed bool, out s
 		out = f(rec)
 	}()
 	<-done
-	return rec.failed, out
+	return rec.failed, out, rec.msg
 }
 
 func TestF0615TemplateBuildsOncePerKeyAndCopiesIndependently(t *testing.T) {
@@ -194,16 +202,17 @@ func init() {
 	}
 }
 
-func TestF0615TemplateSweepsKilledRunsAndFreezesItsTree(t *testing.T) {
+// Runs after TestF0615CleanTemplatesRemovesItsFolders: Template may be called after CleanTemplates (R9).
+func TestF0615TemplateSweepsKilledRuns(t *testing.T) {
 	defer os.RemoveAll(sweepFresh)
 	ok := func(tb testing.TB, dir string) {
 		if err := os.WriteFile(filepath.Join(dir, "seed"), []byte("x"), 0o644); err != nil {
 			tb.Fatal(err)
 		}
 	}
-	_, c := inGoroutine(t, func(tb testing.TB) string { return Template(tb, "f0615-frozen", nil, ok) })
+	_, c := inGoroutine(t, func(tb testing.TB) string { return Template(tb, "f0615-sweep", nil, ok) })
 	if c == "" {
-		t.Fatal("no copy")
+		t.Fatal("Template after CleanTemplates must build the key again and give a copy")
 	}
 	if _, err := os.Stat(sweepOld); !os.IsNotExist(err) {
 		t.Errorf("a template folder two hours old must be swept on the binary's first Template call: %s still there (%v)", sweepOld, err)
@@ -211,30 +220,68 @@ func TestF0615TemplateSweepsKilledRunsAndFreezesItsTree(t *testing.T) {
 	if _, err := os.Stat(sweepFresh); err != nil {
 		t.Errorf("a fresh template folder belongs to another run and must be kept: %v", err)
 	}
-	entries, _ := os.ReadDir(os.TempDir())
-	found := false
-	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), "zn-template-gittest-f0615-frozen-") {
-			continue
+	CleanTemplates()
+}
+
+// A build that leaves the template's absolute folder in a file the caller does not list for rewriting would let a copy's
+// git reach the shared template (an origin URL, an alternates file, a worktree pointer). R9: the key fails, naming the
+// file; reflogs and object stores ("logs" and "objects" path segments) are not read. Listed, the same file is rewritten,
+// in the folder's plain and symlink-resolved forms, and the copy is writable.
+func TestF0615TemplateRefusesAnUnlistedAbsolutePath(t *testing.T) {
+	leaky := func(tb testing.TB, dir string) {
+		real, err := filepath.EvalSymlinks(dir)
+		if err != nil {
+			tb.Fatal(err)
 		}
-		found = true
-		probe := filepath.Join(os.TempDir(), e.Name(), "f0615-write-probe")
-		if err := os.WriteFile(probe, []byte("x"), 0o644); err == nil {
-			os.Remove(probe)
-			t.Errorf("the built template %s must be frozen: a write into it succeeded", e.Name())
+		for rel, body := range map[string]string{
+			"repo/.git/config":                  "url = " + dir + "/origin.git\n",
+			"repo/.git/objects/info/alternates": dir + "/origin.git/objects\n",
+			"repo/.git/logs/HEAD":               "clone: from " + dir + "/origin.git\n",
+			"repo/.git/pointer":                 "gitdir: " + real + "/origin.git\n",
+		} {
+			p := filepath.Join(dir, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				tb.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+				tb.Fatal(err)
+			}
 		}
 	}
-	if !found {
-		t.Fatalf("no template folder named zn-template-gittest-f0615-frozen-* under %s", os.TempDir())
+	for i := 0; i < 2; i++ {
+		failed, _, msg := inGoroutineMsg(t, func(tb testing.TB) string {
+			return Template(tb, "f0615-leaky", []string{"repo/.git/config"}, leaky)
+		})
+		if !failed || (i == 0 && !strings.Contains(msg, "repo/.git/pointer")) {
+			t.Errorf("caller %d: a file holding the template's folder that rewrite does not list must fail the key (the builder's message naming it); failed %v, message %q", i, failed, msg)
+		}
+		if strings.Contains(msg, "alternates") || strings.Contains(msg, "logs/HEAD") {
+			t.Errorf("caller %d: files under objects and logs are not read, yet the message names one: %q", i, msg)
+		}
 	}
-	if err := os.WriteFile(filepath.Join(c, "seed"), []byte("y"), 0o644); err != nil {
-		t.Errorf("the caller's copy must be writable: %v", err)
+	failed, c, msg := inGoroutineMsg(t, func(tb testing.TB) string {
+		return Template(tb, "f0615-listed", []string{"repo/.git/config", "repo/.git/pointer"}, leaky)
+	})
+	if failed || c == "" {
+		t.Fatalf("with every such file listed the key must build: %q", msg)
+	}
+	realCopy, err := filepath.EvalSymlinks(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(c, "repo", ".git", "pointer")); string(got) != "gitdir: "+realCopy+"/origin.git\n" {
+		t.Errorf("the resolved form of the template's folder must become the copy's resolved folder, got %q", got)
+	}
+	if got, _ := os.ReadFile(filepath.Join(c, "repo", ".git", "config")); string(got) != "url = "+c+"/origin.git\n" {
+		t.Errorf("the plain form of the template's folder must become the copy's folder, got %q", got)
+	}
+	for _, rel := range []string{"repo/.git/config", "repo/new-file"} {
+		if err := os.WriteFile(filepath.Join(c, filepath.FromSlash(rel)), []byte("y"), 0o644); err != nil {
+			t.Errorf("the caller's copy must be writable (%s): %v", rel, err)
+		}
+	}
+	if fi, err := os.Stat(filepath.Join(c, "repo", ".git")); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Errorf("the copy keeps the folder modes the build made (0755), got %v %v", fi, err)
 	}
 	CleanTemplates()
-	entries, _ = os.ReadDir(os.TempDir())
-	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), "zn-template-gittest-f0615-frozen-") {
-			t.Errorf("CleanTemplates must release and remove the frozen template %s", e.Name())
-		}
-	}
 }

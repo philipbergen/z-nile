@@ -171,10 +171,14 @@ func TestF0615AC1_AnUnwatchedOutsideReadIsNamed(t *testing.T) {
 		{"an annotation naming a row that does not list the package", "\t// affected: z-nile/check.sh\n\tb, _ := os.ReadFile(\"../../../check.sh\")\n\t_ = b\n", true},
 		{"a build of another package with no edge", "\t_ = exec.Command(\"go\", \"build\", \"./cmd/zn\")\n", true},
 		{"a read that stays local", "\t// affected: local (the fixture's own parent folder)\n\tb, _ := os.ReadFile(\"../x\")\n\t_ = b\n", false},
+		// review 002 F4: a helper that walks up from the working folder to the checkout reads outside with no ".." literal
+		{"an unannotated walk up from os.Getwd to z-nile/check.sh", "\twd, _ := os.Getwd()\n\tfor d := wd; d != filepath.Dir(d); d = filepath.Dir(d) {\n\t\tif _, err := os.Stat(filepath.Join(d, \"z-nile\", \"check.sh\")); err == nil {\n\t\t\tbreak\n\t\t}\n\t}\n", true},
+		{"an unannotated walk-up start through filepath.Abs", "\td, _ := filepath.Abs(\".\")\n\t_ = d\n", true},
+		{"an annotated walk-up start", "\t// affected: local (the probe reads nothing outside its package)\n\twd, _ := os.Getwd()\n\t_ = wd\n", false},
 	}
 	for _, c := range cases {
 		mod := copyModule(t)
-		src := "package f0615probe\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\t\"testing\"\n)\n\nvar _ = exec.Command\nvar _ = os.ReadFile\n\nfunc TestProbe(t *testing.T) {\n\tt.Parallel()\n" + c.body + "}\n"
+		src := "package f0615probe\n\nimport (\n\t\"os\"\n\t\"os/exec\"\n\t\"path/filepath\"\n\t\"testing\"\n)\n\nvar _ = exec.Command\nvar _ = os.ReadFile\nvar _ = filepath.Join\n\nfunc TestProbe(t *testing.T) {\n\tt.Parallel()\n" + c.body + "}\n"
 		write(t, filepath.Join(mod, "internal", "f0615probe", "probe.go"), "// Package f0615probe is an injected probe.\npackage f0615probe\n")
 		write(t, filepath.Join(mod, "internal", "f0615probe", "probe_test.go"), src)
 		r := run(t, mod, nil, "go", "test", "-count=1", "-run", "^TestOutsideReadsAreWatched$", "-v", "./internal/modtest")

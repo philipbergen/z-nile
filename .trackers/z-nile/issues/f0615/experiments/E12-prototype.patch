@@ -1,8 +1,8 @@
 diff --git a/z-nile/check.sh b/z-nile/check.sh
-index 061995e34..cabd09369 100755
+index 061995e34..6d5355d8f 100755
 --- a/z-nile/check.sh
 +++ b/z-nile/check.sh
-@@ -302,11 +302,26 @@ fi
+@@ -302,11 +302,39 @@ fi
  # a gate that needs the first three fails with one line naming SETUP.md; any other gate skips the stages with one line
  # and passes, and the live layer is unavailable on this machine.
  go_checks= go_build= go_note= go_fail=
@@ -15,10 +15,23 @@ index 061995e34..cabd09369 100755
 +  go_why=$(go_status) || true
    if [[ $mode == full ]]; then
      go_checks=1
-+  elif [[ -z $go_why && -f z-nile/go/go.mod && -d z-nile/go/cmd/goaffected ]] &&
-+    go_sel=$(go_in go run ./cmd/goaffected --repo-root "$root_dir" ${base_args[@]+"${base_args[@]}"} 2>/dev/null); then
++  else
 +    # f0615: test only the packages the change affects (go list -deps reverse closure); when the selector is absent or
-+    # fails, the branch below keeps the old rule: the whole module, when the change touches z-nile/go
++    # fails, the old rule below: the whole module, when the change touches z-nile/go (a failure is named on stderr)
++    go_sel_ok=
++    if [[ -z $go_why && -f z-nile/go/go.mod && -d z-nile/go/cmd/goaffected ]]; then
++      go_sel_err=$(mktemp "${TMPDIR:-/tmp}/zn-goaffected.XXXXXX")
++      if go_sel=$(go_in go run ./cmd/goaffected --repo-root "$root_dir" ${base_args[@]+"${base_args[@]}"} 2>"$go_sel_err"); then
++        go_sel_ok=1
++      else
++        echo "check.sh: goaffected failed ($(grep -m1 . "$go_sel_err")): testing ./... when z-nile/go changed" >&2
++      fi
++      rm -f "$go_sel_err"
++    fi
++  fi
++  if [[ $mode == full ]]; then
++    :
++  elif [[ -n $go_sel_ok ]]; then
 +    if [[ -n $go_sel ]]; then
 +      go_checks=1
 +      go_test_pkgs=()
@@ -29,7 +42,7 @@ index 061995e34..cabd09369 100755
    else
      touched=$(lune run z-nile/affected -- --touches z-nile/go ${base_args[@]+"${base_args[@]}"}) || {
        echo "check.sh: could not read whether z-nile/go changed" >&2
-@@ -314,7 +329,6 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
+@@ -314,7 +342,6 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
      }
      [[ $touched == yes ]] && go_checks=1
    fi
@@ -37,7 +50,7 @@ index 061995e34..cabd09369 100755
    if [[ -n $go_why ]]; then
      if [[ -n $go_checks ]]; then
        if [[ $go_why == absent ]]; then
-@@ -386,7 +400,8 @@ if [[ -n $plan ]]; then
+@@ -386,7 +413,8 @@ if [[ -n $plan ]]; then
    [[ -n $go_note ]] && printf '%s\n' "$go_note"
    [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
    if [[ -n $go_checks ]]; then
@@ -47,7 +60,7 @@ index 061995e34..cabd09369 100755
    fi
    [[ -n $go_build ]] && printf 'go build: znlive\n'
    for i in "${!names[@]}"; do
-@@ -600,7 +615,6 @@ if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then
+@@ -600,7 +628,6 @@ if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then
  fi
  # the live layer's Go stages, concurrent with the rest; Go's build cache is shared outside jailed specs (c0609)
  [[ -z $go_note ]] || echo "$go_note"
@@ -55,7 +68,7 @@ index 061995e34..cabd09369 100755
  go_format() {
    local bad
    bad=$(cd z-nile/go && gofmt -l .) || return 1
-@@ -614,20 +628,19 @@ go_test_flags() {
+@@ -614,20 +641,19 @@ go_test_flags() {
      fi
    fi
    if [[ -n $cache_flag ]]; then
@@ -129,6 +142,173 @@ index 000000000..cd8102a19
 +	for _, p := range r.Packages {
 +		fmt.Println(p)
 +	}
++}
+diff --git a/z-nile/go/internal/gittest/template.go b/z-nile/go/internal/gittest/template.go
+new file mode 100644
+index 000000000..2204cfe51
+--- /dev/null
++++ b/z-nile/go/internal/gittest/template.go
+@@ -0,0 +1,161 @@
++package gittest
++
++import (
++	"bytes"
++	"fmt"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"regexp"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"znile/internal/fxtree"
++)
++
++// tmpl is one key's template: built once, by the first caller.
++type tmpl struct {
++	once sync.Once
++	dir  string
++	err  string
++}
++
++var (
++	templates sync.Map // key -> *tmpl
++	sweepOnce sync.Once
++	madeMu    sync.Mutex
++	made      []string
++	unsafeKey = regexp.MustCompile(`[^A-Za-z0-9._-]`)
++)
++
++// Template returns a fresh copy, under t.TempDir(), of the tree build makes. The tree is built once per test binary for
++// each key: the first caller builds it in a folder of its own, outside any test's TempDir. Every caller, the first too,
++// gets an independent copy (fxtree.Copy). In each file named in rewrite (slash paths relative to the tree), the template's
++// absolute folder is replaced by the copy's, in both its plain and its symlink-resolved form. A failed build fails every
++// caller, naming the key. Template calls only Helper, TempDir and Fatalf (or Fatal) on t.
++func Template(t testing.TB, key string, rewrite []string, build func(t testing.TB, dir string)) string {
++	t.Helper()
++	if key == "" || build == nil {
++		t.Fatalf("gittest: Template needs a key and a build")
++		return ""
++	}
++	sweepOnce.Do(func() { fxtree.Sweep(os.TempDir(), time.Hour) })
++	v, _ := templates.LoadOrStore(key, &tmpl{})
++	tp := v.(*tmpl)
++	tp.once.Do(func() {
++		tp.err = "gittest: template " + key + " could not be built: see the first test that built it"
++		dir, err := os.MkdirTemp("", "zn-template-gittest-"+unsafeKey.ReplaceAllString(key, "_")+"-")
++		if err != nil {
++			tp.err = "gittest: template " + key + ": " + err.Error()
++			return
++		}
++		madeMu.Lock()
++		made = append(made, dir)
++		madeMu.Unlock()
++		build(t, dir) // a Fatalf here ends this goroutine: tp.err keeps the generic message
++		if leak := unlisted(dir, rewrite); leak != "" {
++			tp.err = fmt.Sprintf("gittest: template %s: %s holds the template's folder; name it in rewrite", key, leak)
++			t.Fatalf("%s", tp.err)
++			return
++		}
++		tp.dir, tp.err = dir, ""
++	})
++	if tp.err != "" {
++		t.Fatalf("%s", tp.err)
++		return ""
++	}
++	dst := filepath.Join(t.TempDir(), "tpl")
++	if err := fxtree.Copy(tp.dir, dst); err != nil {
++		t.Fatalf("gittest: template %s: copy: %v", key, err)
++		return ""
++	}
++	forms := pathForms(tp.dir, dst)
++	for _, rel := range rewrite {
++		p := filepath.Join(dst, filepath.FromSlash(rel))
++		b, err := os.ReadFile(p)
++		if err != nil {
++			t.Fatalf("gittest: template %s: rewrite path %s: %v", key, rel, err)
++			return ""
++		}
++		for _, f := range forms {
++			b = bytes.ReplaceAll(b, []byte(f[0]), []byte(f[1]))
++		}
++		if err := os.WriteFile(p, b, 0o644); err != nil {
++			t.Fatalf("gittest: template %s: rewrite %s: %v", key, rel, err)
++			return ""
++		}
++	}
++	return dst
++}
++
++// pathForms gives the (template, copy) pairs to replace: the symlink-resolved form first, so the plain form never
++// matches inside it.
++func pathForms(tpl, dst string) [][2]string {
++	out := [][2]string{}
++	rt, e1 := filepath.EvalSymlinks(tpl)
++	rd, e2 := filepath.EvalSymlinks(dst)
++	if e1 == nil && e2 == nil && rt != tpl {
++		out = append(out, [2]string{rt, rd})
++	}
++	return append(out, [2]string{tpl, dst})
++}
++
++// unlisted names the first regular file (slash path) of the tree at dir, outside any objects or logs folder, that holds
++// dir in either form and is not in rewrite; "" when there is none.
++func unlisted(dir string, rewrite []string) string {
++	listed := map[string]bool{}
++	for _, r := range rewrite {
++		listed[r] = true
++	}
++	forms := []string{dir}
++	if r, err := filepath.EvalSymlinks(dir); err == nil && r != dir {
++		forms = append(forms, r)
++	}
++	found := ""
++	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
++		if err != nil || found != "" {
++			return nil
++		}
++		if d.IsDir() && (d.Name() == "objects" || d.Name() == "logs") {
++			return filepath.SkipDir
++		}
++		if !d.Type().IsRegular() {
++			return nil
++		}
++		rel, _ := filepath.Rel(dir, p)
++		rel = filepath.ToSlash(rel)
++		if listed[rel] {
++			return nil
++		}
++		b, err := os.ReadFile(p)
++		if err != nil {
++			return nil
++		}
++		for _, f := range forms {
++			if strings.Contains(string(b), f) {
++				found = rel
++				return nil
++			}
++		}
++		return nil
++	})
++	return found
++}
++
++// CleanTemplates removes every template this test binary built (fxtree.Release). A package that uses Template calls it
++// from TestMain after m.Run. A later Template call builds its key again.
++func CleanTemplates() {
++	madeMu.Lock()
++	dirs := made
++	made = nil
++	madeMu.Unlock()
++	for _, d := range dirs {
++		fxtree.Release(d)
++	}
++	templates.Range(func(k, _ any) bool {
++		templates.Delete(k)
++		return true
++	})
 +}
 diff --git a/z-nile/go/internal/goaffected/goaffected.go b/z-nile/go/internal/goaffected/goaffected.go
 new file mode 100644
@@ -393,16 +573,183 @@ index 000000000..2dd05fa5d
 @@ -0,0 +1,2 @@
 +// Package modtest holds the module-wide checks (f0615 prototype stub).
 +package modtest
-diff --git a/z-nile/go/internal/modtest/stub_test.go b/z-nile/go/internal/modtest/stub_test.go
+diff --git a/z-nile/go/internal/modtest/rules_test.go b/z-nile/go/internal/modtest/rules_test.go
 new file mode 100644
-index 000000000..5eb75ea3d
+index 000000000..0a4dd9704
 --- /dev/null
-+++ b/z-nile/go/internal/modtest/stub_test.go
-@@ -0,0 +1,7 @@
++++ b/z-nile/go/internal/modtest/rules_test.go
+@@ -0,0 +1,174 @@
 +package modtest
 +
-+import "testing"
++import (
++	"go/ast"
++	"go/parser"
++	"go/token"
++	"io/fs"
++	"path/filepath"
++	"sort"
++	"strings"
++	"testing"
++)
 +
-+func TestStub(t *testing.T) {
++// testFiles parses every _test.go file of the module outside testdata, keyed by its module-relative slash path.
++func testFiles(t *testing.T) (*token.FileSet, map[string]*ast.File) {
++	t.Helper()
++	root, err := filepath.Abs("../..") // affected: local (the module this package checks; internal/modtest is always run)
++	if err != nil {
++		t.Fatal(err)
++	}
++	fset := token.NewFileSet()
++	files := map[string]*ast.File{}
++	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
++		if err != nil {
++			return nil
++		}
++		if d.IsDir() && (d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".")) {
++			return filepath.SkipDir
++		}
++		if d.IsDir() || !strings.HasSuffix(p, "_test.go") {
++			return nil
++		}
++		f, err := parser.ParseFile(fset, p, nil, parser.ParseComments)
++		if err != nil {
++			t.Errorf("%s: %v", p, err)
++			return nil
++		}
++		rel, _ := filepath.Rel(root, p)
++		files[filepath.ToSlash(rel)] = f
++		return nil
++	})
++	return fset, files
++}
++
++func serialReason(text string) bool {
++	for _, l := range strings.Split(text, "\n") {
++		l = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "//"))
++		if r, ok := strings.CutPrefix(l, "serial:"); ok && strings.TrimSpace(r) != "" {
++			return true
++		}
++	}
++	return false
++}
++
++func callsParallel(body *ast.BlockStmt) bool {
++	if body == nil {
++		return false
++	}
++	for _, s := range body.List {
++		if es, ok := s.(*ast.ExprStmt); ok {
++			if c, ok := es.X.(*ast.CallExpr); ok {
++				if sel, ok := c.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Parallel" && len(c.Args) == 0 {
++					return true
++				}
++			}
++		}
++	}
++	return false
++}
++
++func TestEveryTestIsParallelOrSaysWhy(t *testing.T) {
 +	t.Parallel()
++	fset, files := testFiles(t)
++	var errs []string
++	for rel, f := range files {
++		comments := map[int]string{} // end line -> comment text
++		for _, cg := range f.Comments {
++			comments[fset.Position(cg.End()).Line] = cg.Text()
++		}
++		for _, decl := range f.Decls {
++			fn, ok := decl.(*ast.FuncDecl)
++			if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Test") || fn.Name.Name == "TestMain" {
++				continue
++			}
++			if fn.Type.Params == nil || len(fn.Type.Params.List) != 1 {
++				continue
++			}
++			doc := ""
++			if fn.Doc != nil {
++				for _, c := range fn.Doc.List {
++					doc += c.Text + "\n"
++				}
++			}
++			if !callsParallel(fn.Body) && !serialReason(doc) {
++				errs = append(errs, rel+": "+fn.Name.Name+` neither calls t.Parallel() nor carries a "// serial: <reason>" line`)
++			}
++			ast.Inspect(fn.Body, func(n ast.Node) bool {
++				c, ok := n.(*ast.CallExpr)
++				if !ok || len(c.Args) != 2 {
++					return true
++				}
++				sel, ok := c.Fun.(*ast.SelectorExpr)
++				if !ok || sel.Sel.Name != "Run" {
++					return true
++				}
++				line := fset.Position(c.Pos()).Line
++				if serialReason(comments[line-1]) {
++					return true
++				}
++				if lit, ok := c.Args[1].(*ast.FuncLit); ok && callsParallel(lit.Body) {
++					return true
++				}
++				name := "?"
++				if bl, ok := c.Args[0].(*ast.BasicLit); ok {
++					name = bl.Value
++				}
++				errs = append(errs, rel+":"+itoa(line)+": "+fn.Name.Name+"'s subtest "+name+` neither calls t.Parallel() nor has a "// serial: <reason>" line just above it`)
++				return true
++			})
++		}
++	}
++	sort.Strings(errs)
++	for _, e := range errs {
++		t.Error(e)
++	}
++}
++
++func itoa(n int) string {
++	if n == 0 {
++		return "0"
++	}
++	s := ""
++	for ; n > 0; n /= 10 {
++		s = string(rune('0'+n%10)) + s
++	}
++	return s
++}
++
++func TestTemplateUsersCleanUp(t *testing.T) {
++	t.Parallel()
++	_, files := testFiles(t)
++	uses, cleans := map[string]bool{}, map[string]bool{}
++	for rel, f := range files {
++		pkg := filepath.ToSlash(filepath.Dir(rel))
++		ast.Inspect(f, func(n ast.Node) bool {
++			if fn, ok := n.(*ast.FuncDecl); ok && fn.Name.Name == "TestMain" && fn.Recv == nil {
++				ast.Inspect(fn.Body, func(m ast.Node) bool {
++					if c, ok := m.(*ast.CallExpr); ok {
++						if sel, ok := c.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "CleanTemplates" {
++							cleans[pkg] = true
++						}
++					}
++					return true
++				})
++			}
++			if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "Template" {
++				if id, ok := sel.X.(*ast.Ident); ok && id.Name == "gittest" {
++					uses[pkg] = true
++				}
++			}
++			return true
++		})
++	}
++	var errs []string
++	for pkg := range uses {
++		if !cleans[pkg] {
++			errs = append(errs, pkg+": calls gittest.Template but has no TestMain that calls gittest.CleanTemplates")
++		}
++	}
++	sort.Strings(errs)
++	for _, e := range errs {
++		t.Error(e)
++	}
 +}

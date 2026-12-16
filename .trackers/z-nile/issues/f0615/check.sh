@@ -74,7 +74,14 @@ leaf_and_checkpoint() {
   out=$(cd "$g" && GOCACHE="$cache" GOTELEMETRY=off pickman_signal_jail -- go run ./cmd/gobudget --cpu --attempts 1 2>&1)
   rc=$?
   printf '%s\n' "$out"
-  printf '%s\n' "$out" >"$ZN_ROOT/.cache/f0615-gobudget.txt" # for the Verification log: check prints only failures
+  # for the Verification log (check prints only failures). A name at the top of .cache may be a link a spec swapped in:
+  # remove the name (never a link's target), then create it exclusively, so a write never goes through a link (F6).
+  report="$ZN_ROOT/.cache/f0615-gobudget.txt"
+  rm -f "$report"
+  if ! (set -C && printf '%s\n' "$out" >"$report"); then
+    echo "FAIL: could not create $report exclusively"
+    return 1
+  fi
   if ((rc == 2)) || grep -q ': FAILED' <<<"$out" || ! grep -q '^gobudget: attempt 1:' <<<"$out" ||
     ! grep -q '^gobudget: slowest by CPU:' <<<"$out"; then
     echo "FAIL: the gobudget checkpoint must run every package green and print its full report (exit $rc)"
@@ -86,8 +93,8 @@ ac1() { blackbox 1 ac1_goaffected_test.go && suites ./internal/goaffected ./inte
 ac3() { blackbox 3 ac3_parallel_test.go && suites ./internal/gittest ./internal/modtest; }
 ac6() { blackbox 6 ac6_gobudget_test.go && suites ./internal/gobudget; }
 
-check "AC1: goaffected selects the exact reverse-dependency closure, scopes tests and testdata, adds watched rows and the always-run package, fails closed, and modtest names an unwatched outside read" ac1
-check "AC2: check.sh narrows the Go test stage in --affected/--static, runs it for a watched-file-only change and not for an unrelated one, keeps ./... in --full, and keeps the old rule when the selector fails or is absent" blackbox 2 ac2_gate_test.go
+check "AC1: goaffected selects the exact reverse-dependency closure, scopes tests and testdata, adds watched rows and the always-run package, fails closed, and modtest names an unwatched outside read or walk-up" ac1
+check "AC2: check.sh narrows the Go test stage in --affected/--static, runs it for a watched-file-only change and not for an unrelated one, keeps ./... in --full, and keeps the old rule when the selector fails (saying so) or is absent" blackbox 2 ac2_gate_test.go
 check "AC3: every test in z-nile/go is parallel or says why, Template users clean up, gittest.Template behaves, and the campaign's one-time facts hold" ac3
 check "AC4: z-nile/go is gofmt-, vet- and sigguard-clean and stdlib-only, the new packages document every exported name, and zz-test and zz-arch say it" blackbox 4 ac4_docs_hygiene_test.go
 check "AC5: the single-leaf affected Go run finishes under 3s as the gate runs it, and one gobudget --cpu attempt over the whole uncached module is all green and reported" leaf_and_checkpoint
