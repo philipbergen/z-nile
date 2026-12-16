@@ -4,8 +4,8 @@
 |---|---|---|---|---|---|---|
 | d0607 | defect |  | 499 | 6 | 0.0 | 59820 |
 
-**Total:** +499 / -6 lines, 0.0 agent-minutes, 59820 tokens over 33 records
-<!-- totals: added=499 removed=6 minutes=0.0 records=33 tokens=59820 -->
+**Total:** +499 / -6 lines, 0.0 agent-minutes, 59820 tokens over 65 records
+<!-- totals: added=499 removed=6 minutes=0.0 records=65 tokens=59820 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
