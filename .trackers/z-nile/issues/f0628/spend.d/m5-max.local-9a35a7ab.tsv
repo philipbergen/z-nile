@@ -1,0 +1,15 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-16 02:03	2 specs	0	0	test			4.085	5.680		4.085	tokens,ai
+2026-12-16 02:36	1 spec	0	0	test			34.486	4.800		34.486	tokens,ai
+2026-12-16 02:37	2 specs	0	0	test			3.697	3.620		3.697	tokens,ai
+2026-12-16 02:36	18 runs	0	0	other			740.431	33.850			tokens,ai
+2026-12-16 02:37	design-refute-001 claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	design-review							tokens,wall,cpu,ai
+2026-12-16 02:56	1 spec	0	0	test			3.862	3.260		3.862	tokens,ai
+2026-12-16 02:57	2 specs	0	0	test			3.246	3.030		3.246	tokens,ai
+2026-12-16 02:56	4 runs	0	0	other			6.718	11.100			tokens,ai
+2026-12-16 02:57	design-refute-002 claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	design-review							tokens,wall,cpu,ai
+2026-12-16 03:06	4 runs	0	0	other			16.813	11.020			tokens,ai
+2026-12-16 03:08	design-review-003 claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	design-review							tokens,wall,cpu,ai
+2026-12-16 03:08	design-refute-003 claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	design-review							tokens,wall,cpu,ai
+2026-12-16 03:08	prep claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	3428	5	prep							tokens,wall,cpu,ai
+2026-12-16 03:08	prep	3428	5	prep							tokens,ai
