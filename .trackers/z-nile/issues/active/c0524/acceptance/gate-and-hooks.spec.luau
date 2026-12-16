@@ -197,4 +197,65 @@ return t.spec("c0524 AC6 gate, runner, libs, bin wrappers, and hooks wired to Go
 			t.expect(has(r.stdout, "engine locals:")).toBe(false)
 		end
 	)
+
+	it(
+		"the runner's suspension switch, the gate's settings, proof-cache and static-cache stages, and the bound-probe lists run without z-nile/lib or standalone Luau scripts",
+		function()
+			-- W2 (G10): the spec runner keeps the c0581 switch, read by the moved pure reader in z-nile/tests/lib.
+			local suspendText = activeText("z-nile/tests/lib/suspend.luau")
+			t.expect(has(suspendText, "req" .. 'uire("./testsettings")')).toBe(true)
+			t.expect(has(suspendText, "lib/settings")).toBe(false)
+			t.expect(fs.isFile(`{TOP}/z-nile/tests/lib/testsettings.luau`)).toBe(true)
+			t.expect(has(activeText("z-nile/tests/lib/testsettings.luau"), "@znile/")).toBe(false)
+
+			-- G8: the gate and ac.sh run the Go forms of the c0609, c0613 and c0614 scripts
+			local retiredRuns = {
+				"lune run z-nile/settings",
+				"lune run z-nile/proof-cache",
+				"lune run z-nile/static-cache",
+				"z-nile/proof-cache.luau",
+				"z-nile/static-cache.luau",
+				"z-nile/settings.luau",
+			}
+			local bad: { string } = {}
+			for _, rel in { "z-nile/check.sh", "z-nile/lib/ac.sh" } do
+				local code = activeText(rel)
+				for _, pat in retiredRuns do
+					if has(code, pat) then
+						table.insert(bad, `{rel}: {pat}`)
+					end
+				end
+			end
+			t.expect(bad).toEqual({})
+			local checkSh = activeText("z-nile/check.sh")
+			t.expect(has(checkSh, "zn settings --gate go_test_cache")).toBe(true)
+			t.expect(has(checkSh, "zn proof-cache")).toBe(true)
+			t.expect(has(checkSh, "zn static-cache")).toBe(true)
+			t.expect(has(activeText("z-nile/lib/ac.sh"), 'zn" proof-cache')).toBe(true)
+
+			-- the Go forms answer from the real checkout, read-only
+			local s = process.exec(`{TOP}/zn`, { "settings", "--gate", "luau_specs" }, { cwd = TOP })
+			t.assert(s.ok, `./zn settings --gate luau_specs failed ({s.code}):\n{s.stderr}`)
+			local v = string.gsub(s.stdout, "%s+$", "")
+			t.expect(v == "on" or v == "suspended").toBe(true)
+			local bogus = process.exec(`{TOP}/zn`, { "settings", "--gate", "bogus" }, { cwd = TOP })
+			t.expect(bogus.code).toBe(2)
+			t.expect(has(bogus.stderr, "unknown [gate] switch: bogus")).toBe(true)
+			local pc = process.exec(`{TOP}/zn`, { "proof-cache", "no-such-sub" }, { cwd = TOP })
+			t.expect(pc.code).toBe(2)
+			local sc = process.exec(`{TOP}/zn`, { "static-cache", "no-such-sub" }, { cwd = TOP })
+			t.expect(sc.code).toBe(2)
+
+			-- the fence's exemptions and the bound-probe list name no deleted engine or lib file
+			for _, rel in
+				{ "z-nile/tests/lib/fencerules.luau", "z-nile/tests/meta/bound-every-probe.spec.luau" }
+			do
+				local code = activeText(rel)
+				t.expect(`{rel} names z-nile/engine/: {tostring(has(code, "z-nile/engine/"))}`)
+					.toBe(`{rel} names z-nile/engine/: false`)
+				t.expect(`{rel} names z-nile/lib/bounded.pl: {tostring(has(code, "z-nile/lib/bounded.pl"))}`)
+					.toBe(`{rel} names z-nile/lib/bounded.pl: false`)
+			end
+		end
+	)
 end)

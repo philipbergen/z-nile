@@ -59,10 +59,13 @@ return t.spec("c0524 AC1 cutover tree and Go command registry", function(it)
 				"z-nile/go-parity.luau",
 				"z-nile/guard-bash.luau",
 				"z-nile/local-limit.luau",
+				"z-nile/proof-cache.luau",
 				"z-nile/reach-check.luau",
 				"z-nile/record.luau",
 				"z-nile/roots.luau",
+				"z-nile/settings.luau",
 				"z-nile/specs.luau",
+				"z-nile/static-cache.luau",
 				"z-nile/vacuous-exempt.luau",
 				"z-nile/watch-check.luau",
 				"z-nile/watch-trace.luau",
@@ -136,6 +139,7 @@ return t.spec("c0524 AC1 cutover tree and Go command registry", function(it)
 				'"metrics"',
 				'"new"',
 				'"preflight"',
+				'"proof-cache"',
 				'"reach-check"',
 				'"ready"',
 				'"reap"',
@@ -146,9 +150,11 @@ return t.spec("c0524 AC1 cutover tree and Go command registry", function(it)
 				'"roots"',
 				'"run"',
 				'"salvage"',
+				'"settings"',
 				'"skills"',
 				'"specs"',
 				'"start"',
+				'"static-cache"',
 				'"status"',
 				'"stop"',
 				'"sync"',
@@ -197,6 +203,71 @@ return t.spec("c0524 AC1 cutover tree and Go command registry", function(it)
 			)
 			t.assert(r.ok, `TestNativeGoCommands failed ({r.code}):\n{r.stdout}\n{r.stderr}`)
 			t.expect(has(r.stdout, "--- PASS: TestNativeGoCommands")).toBe(true)
+		end
+	)
+
+	it(
+		"non-test Go code starts no retired Luau script and the done-tree check runs from the test harness",
+		function()
+			-- W2 (G9, G11): every Go call-out that ran `lune run z-nile/<script>` runs the Go form in process; the one
+			-- Luau call left is the done-tree static check, which lives with its rules in z-nile/tests/.
+			local retired = {
+				"affected",
+				"go-parity",
+				"guard-bash",
+				"local-limit",
+				"proof-cache",
+				"reach-check",
+				"record",
+				"roots",
+				"settings",
+				"specs",
+				"static-cache",
+				"vacuous-exempt",
+				"watch-check",
+				"watch-trace",
+			}
+			local goFiles: { string } = {}
+			local function walk(rel: string)
+				local full = `{TOP}/{rel}`
+				if not fs.isDir(full) then
+					return
+				end
+				for _, name in fs.readDir(full) do
+					local child = `{rel}/{name}`
+					if fs.isDir(`{TOP}/{child}`) then
+						if name ~= "testdata" then
+							walk(child)
+						end
+					elseif string.sub(name, -3) == ".go" and string.sub(name, -8) ~= "_test.go" then
+						table.insert(goFiles, child)
+					end
+				end
+			end
+			walk("z-nile/go")
+			table.sort(goFiles)
+			t.assert(#goFiles > 0, "expected non-test Go files under z-nile/go")
+			local hits: { string } = {}
+			for _, rel in goFiles do
+				local text = fs.readFile(`{TOP}/{rel}`)
+				for line in string.gmatch(text, "[^\n]+") do
+					if string.match(line, "^%s*//") then
+						continue
+					end
+					if has(line, '"run", "z-nile/" +') then
+						table.insert(hits, `{rel}: dynamic lune run z-nile/<stage>`)
+					end
+					for _, name in retired do
+						if has(line, `"z-nile/{name}"`) then
+							table.insert(hits, `{rel}: z-nile/{name}`)
+						end
+					end
+				end
+			end
+			t.expect(hits).toEqual({})
+			t.expect(fs.isFile(`{TOP}/z-nile/tests/validate-done.luau`)).toBe(true)
+			local dv = fs.readFile(`{TOP}/z-nile/go/internal/proofcache/donevalidate.go`)
+			t.expect(has(dv, '"z-nile/tests/validate-done"')).toBe(true)
 		end
 	)
 end)
