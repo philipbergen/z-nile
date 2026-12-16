@@ -2,7 +2,8 @@
 -- c0557 AC2: New pure Luau test-runner modules z-nile/tests/lib/{graph,testprojects,testwatch,testselect,sealcore}.luau
 -- exist, are --!strict with zero Engine Luau imports in code, pass positive and fail-closed refusal boundary tests,
 -- register z-nile/tests/lib/graph.luau (both stripComments loops with testgraph.stripComments) in loops.luau and
--- scanners.luau, and add zero while/repeat loops in testprojects, testwatch, testselect, and sealcore.
+-- scanners.luau, and add zero while/repeat loops in testprojects, testwatch, testselect, and sealcore; while
+-- z-nile/lib/graph.luau exists, z-nile/tests/lib/graph.luau is byte-identical to it (W3).
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local loops = require("@tests/lib/loops")
@@ -64,6 +65,15 @@ return t.spec("c0557 AC2 new pure Luau test-runner modules", function(it)
 				if rel ~= "z-nile/tests/lib/graph.luau" then
 					t.expect(`{rel} loops: {#loops.find(text)}`).toBe(`{rel} loops: 0`)
 				end
+			end
+
+			-- 0b. W3 (R0301 final-review-001 F3): while z-nile/lib/graph.luau exists, the relocated copy is byte-identical
+			-- to it, so the game suites keep every fix the original has. c0524 retires the tie when it deletes the original.
+			local graphOriginal = `{TOP}/z-nile/lib/graph.luau`
+			if fs.isFile(graphOriginal) then
+				local same = fs.readFile(`{TOP}/z-nile/tests/lib/graph.luau`) == fs.readFile(graphOriginal)
+				t.expect(`z-nile/tests/lib/graph.luau equals z-nile/lib/graph.luau: {same}`)
+					.toBe("z-nile/tests/lib/graph.luau equals z-nile/lib/graph.luau: true")
 			end
 
 			-- 1. graph.luau registered in loops.ALLOWED (both stripComments loops with sweep) and scanners.CASES
