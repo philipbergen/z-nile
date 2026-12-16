@@ -35,6 +35,7 @@ var defaultBoolFlags = map[string]bool{
 	"--models":         true,
 	"--ui":             true,
 	"--lessons":        true,
+	"--all-merged":     true,
 	"--help":           true,
 }
 

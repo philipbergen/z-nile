@@ -14,6 +14,10 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local stdio = require("@lune/stdio")
 local task = require("@lune/task")
+local okScratch, scratchMod = pcall(function(): any
+	return require("./scratch")
+end)
+local scratch: any = if okScratch then scratchMod else nil
 
 local fence = {}
 
@@ -939,6 +943,13 @@ local function runPreflightGuards(root: string, here: string, cache: string): (n
 			process.exec("rm", { "-f", `{cache}/{name}` })
 		end
 	end
+	if scratch then
+		local stampOk, stampErr = scratch.stampNoIndex(cache)
+		if not stampOk then
+			stdio.ewrite(`tests/run: cannot stamp {cache}: {stampErr or "unknown error"}\n`)
+			process.exit(1)
+		end
+	end
 	-- The checkout's own .cache and every project home's (c0120 design review 005 F2, code review 004 F3), from the one
 	-- owner of that set, fence.sh's pickman_fence_all (code review 005 F2): ceiling, refusals and sentinel now, while
 	-- unjailed (the jail lets the run write only its home's .cache); the ceiling again inside the jail's shell, from
@@ -986,19 +997,58 @@ function fence.preflightGuards(root: string)
 	runPreflightGuards(root, here, `{here}/.cache`)
 end
 
+local function resolveScratchBase(here: string): string
+	local raw = process.env.ZN_SCRATCH_DIR
+	if raw ~= nil and raw ~= "" then
+		if not scratch then
+			stdio.ewrite("tests/run: ZN_SCRATCH_DIR is set but tests/lib/scratch.luau is missing; refusing\n")
+			process.exit(2)
+		end
+		local roots: { string } = { here, ROOT }
+		local top = git({ "rev-parse", "--show-toplevel" })
+		if top and top ~= "" then
+			table.insert(roots, top)
+		end
+		local common = git({ "rev-parse", "--path-format=absolute", "--git-common-dir" })
+		if common and common ~= "" then
+			table.insert(roots, common)
+			table.insert(roots, (string.gsub(common, "/%.git$", "")))
+		end
+		local phys, err = scratch.validateScratchDir(raw, roots)
+		if not phys then
+			stdio.ewrite(`tests/run: {err}\n`)
+			process.exit(2)
+		end
+		local tmpDir = `{phys :: string}/tmp`
+		fs.writeDir(tmpDir)
+		local ok, sErr = scratch.stampNoIndex(tmpDir)
+		if not ok then
+			stdio.ewrite(`tests/run: cannot stamp {tmpDir}: {sErr or "unknown error"}\n`)
+			process.exit(2)
+		end
+		return tmpDir
+	end
+	local base = (string.gsub(process.env.TMPDIR or "", "/+$", ""))
+	return if base == "" then "/tmp" else base
+end
+
 -- Runs the exact host jail / outer-sandbox safety probe of `fence.enter()` and returns the live `jailMode` string
 -- for `PICKMAN_RESULTS.jail` (f0507). Exits 1 if macOS is inside an unsafe outer sandbox.
 function fence.preflightJail(here: string, cache: string): string
+	local tmpBase = resolveScratchBase(here)
 	if process.os ~= "macos" then
 		return "none (not macOS: environment guards only)"
 	end
-	local base = (string.gsub(process.env.TMPDIR or "", "/+$", ""))
-	local made = process.exec("mktemp", { "-d", `{if base == "" then "/tmp" else base}/pickman-run.XXXXXX` })
+	local made = process.exec("mktemp", { "-d", `{tmpBase}/pickman-run.XXXXXX` })
 	if not made.ok then
 		stdio.ewrite(`tests/run: could not make the run's temp folder: {made.stderr}\n`)
 		process.exit(1)
 	end
 	local runTemp = resolved((string.gsub(made.stdout, "%s+$", "")))
+	local me = myPid()
+	if scratch then
+		scratch.writeOwner(runTemp, me, fence.startOf(me))
+	end
 	local _, jailed = jail(here, cache, runTemp)
 	pcall(fs.removeDir, runTemp)
 	return jailed
@@ -1015,19 +1065,23 @@ function fence.enter()
 		end
 		return
 	end
+	local tmpBase = resolveScratchBase(here)
 	local cache = `{here}/.cache`
 	local cpuLimit, ceilings = runPreflightGuards(ROOT, here, cache)
 	process.env.PICKMAN_WORKER_LANES = workerLanes()
 	-- decide the jail first: a run that must refuse does so before it takes the lock
 	-- the run's own temp folder, outside the checkout (a spec's `mktemp -d` must land outside .cache) and fresh,
 	-- so nothing outside the jail runs from it; removed when the run ends
-	local base = (string.gsub(process.env.TMPDIR or "", "/+$", ""))
-	local made = process.exec("mktemp", { "-d", `{if base == "" then "/tmp" else base}/pickman-run.XXXXXX` })
+	local made = process.exec("mktemp", { "-d", `{tmpBase}/pickman-run.XXXXXX` })
 	if not made.ok then
 		stdio.ewrite(`tests/run: could not make the run's temp folder: {made.stderr}\n`)
 		process.exit(1)
 	end
 	local runTemp = resolved((string.gsub(made.stdout, "%s+$", "")))
+	local me = myPid()
+	if scratch then
+		scratch.writeOwner(runTemp, me, fence.startOf(me))
+	end
 	if process.os == "macos" then
 		-- macOS mktemp ignores TMPDIR without a template and uses the user temp folder, which the jail closes
 		fs.writeDir(`{runTemp}/bin`)
@@ -1050,7 +1104,7 @@ function fence.enter()
 	local before = snapshot(cache)
 	local argv = {
 		"-c",
-		"unset PICKMAN_REAP_SWEPT PICKMAN_REAP_CACHE "
+		"unset PICKMAN_REAP_SWEPT PICKMAN_REAP_CACHE ZN_SCRATCH_DIR "
 			.. table.concat(fence.STEP_VARS, " ")
 			.. " "
 			.. table.concat(fence.CLI_VARS, " ")
@@ -1101,10 +1155,16 @@ function fence.enter()
 		end
 	end
 	local after = snapshot(cache)
-	pcall(fs.removeDir, lock)
-	pcall(fs.removeDir, runTemp)
 	local code = r.code
 	local changed = changes(before, after)
+	if code == 0 and #changed == 0 and scratch then
+		scratch.sweepCacheFixtures(cache)
+	end
+	pcall(fs.removeDir, lock)
+	pcall(fs.removeDir, runTemp)
+	if scratch then
+		scratch.sweepTmpDir(tmpBase, runTemp)
+	end
 	if #changed > 0 then
 		for _, name in fs.readDir(cache) do
 			if string.match(name, "^spec%-cache%-stage%-.*%.json$") ~= nil then
