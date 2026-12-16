@@ -1,0 +1,1 @@
+- note E3 mutant script piped into head was killed before it restored the file, leaving mutant M2 in one copy of port_golden_test.go (erred z-design): one-off: E3-mutants.sh now restores the file in an EXIT trap, and AC1 and AC2 caught the leftover mutant

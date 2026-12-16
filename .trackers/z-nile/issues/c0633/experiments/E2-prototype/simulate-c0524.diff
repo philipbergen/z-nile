@@ -1,0 +1,143 @@
+diff --git a/z-nile/go/internal/dispatch/prompt.go b/z-nile/go/internal/dispatch/prompt.go
+index fd55e9614..c24220dac 100644
+--- a/z-nile/go/internal/dispatch/prompt.go
++++ b/z-nile/go/internal/dispatch/prompt.go
+@@ -113,7 +113,7 @@ func Prompt(in PromptInput) string {
+ 		what,
+ 		"Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.",
+ 		fmt.Sprintf("Work only in `%s`: it is your working directory. Never edit the main checkout.", in.Worktree),
+-		fmt.Sprintf("Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `%s/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.", in.StateDir),
++		fmt.Sprintf("Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `%s/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.", in.StateDir),
+ 		"Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.",
+ 		"Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.",
+ 	}, "\n") + "\n"
+diff --git a/z-nile/go/internal/porttest/testdata/port/golden-dispatch__chain-design.txt b/z-nile/go/internal/porttest/testdata/port/golden-dispatch__chain-design.txt
+index 74c629edd..9b3d6ca2d 100644
+--- a/z-nile/go/internal/porttest/testdata/port/golden-dispatch__chain-design.txt
++++ b/z-nile/go/internal/porttest/testdata/port/golden-dispatch__chain-design.txt
+@@ -22,7 +22,7 @@ arg=You are running the z-nile step z-design for c0010, headless and unattended,
+ Read `z-nile/skills/z-design/SKILL.md` and follow it for c0010.
+ Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+ Work only in `<FX>/main/.worktree/prep-first-chore`: it is your working directory. Never edit the main checkout.
+-Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
++Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+ Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+ Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+ 
+diff --git a/z-nile/go/internal/porttest/testdata/port/golden-dispatch__design-step.txt b/z-nile/go/internal/porttest/testdata/port/golden-dispatch__design-step.txt
+index 03c5bbc87..69155c034 100644
+--- a/z-nile/go/internal/porttest/testdata/port/golden-dispatch__design-step.txt
++++ b/z-nile/go/internal/porttest/testdata/port/golden-dispatch__design-step.txt
+@@ -15,7 +15,7 @@ arg=You are running the z-nile step z-design for c0010, headless and unattended,
+ Read `z-nile/skills/z-design/SKILL.md` and follow it for c0010.
+ Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+ Work only in `<FX>/main/.worktree/prep-first-chore`: it is your working directory. Never edit the main checkout.
+-Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
++Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+ Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+ Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+ 
+diff --git a/z-nile/go/internal/porttest/testdata/port/golden-dispatch__files-a-review.txt b/z-nile/go/internal/porttest/testdata/port/golden-dispatch__files-a-review.txt
+index d9de9119a..497d3ab05 100644
+--- a/z-nile/go/internal/porttest/testdata/port/golden-dispatch__files-a-review.txt
++++ b/z-nile/go/internal/porttest/testdata/port/golden-dispatch__files-a-review.txt
+@@ -27,7 +27,7 @@ arg=You are running the z-nile step zz-review for c0010, headless and unattended
+ Read `z-nile/skills/zz-review/SKILL.md` and act as the clean adversarial reviewer of c0010 in design mode. Write your review to `<FX>/main/.cache/dispatch/c0010/review.md` and nothing else: the dispatcher numbers it and moves it into place as that mode's file (`design-review-NNN.md`). Before you end, run `./zn lessons --check-review <FX>/main/.cache/dispatch/c0010/review.md` and fix every problem it names.
+ Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+ Work only in `<FX>/main/.worktree/prep-first-chore`: it is your working directory. Never edit the main checkout.
+-Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
++Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+ Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+ Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+ 
+diff --git a/z-nile/go/internal/porttest/testdata/port/golden-dispatch__new-in-a-project.txt b/z-nile/go/internal/porttest/testdata/port/golden-dispatch__new-in-a-project.txt
+index a6be2b9c1..37ae5e793 100644
+--- a/z-nile/go/internal/porttest/testdata/port/golden-dispatch__new-in-a-project.txt
++++ b/z-nile/go/internal/porttest/testdata/port/golden-dispatch__new-in-a-project.txt
+@@ -22,7 +22,7 @@ arg=You are running the z-nile step z-ticket, headless and unattended, under ./z
+ Read `z-nile/skills/z-idea/SKILL.md` and follow it to capture this as one issue in the demo project: "a small thing".
+ Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+ Work only in `<FX>/main/.worktree/capture-zn-<EPOCH>`: it is your working directory. Never edit the main checkout.
+-Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/new/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
++Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/new/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+ Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+ Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+ 
+diff --git a/z-nile/go/internal/porttest/testdata/port/golden-dispatch__new.txt b/z-nile/go/internal/porttest/testdata/port/golden-dispatch__new.txt
+index 49162fc81..92fc9ea0b 100644
+--- a/z-nile/go/internal/porttest/testdata/port/golden-dispatch__new.txt
++++ b/z-nile/go/internal/porttest/testdata/port/golden-dispatch__new.txt
+@@ -16,7 +16,7 @@ arg=You are running the z-nile step z-ticket, headless and unattended, under ./z
+ Read `z-nile/skills/z-idea/SKILL.md` and follow it to capture this as one issue: "a small thing".
+ Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+ Work only in `<FX>/main/.worktree/capture-zn-<EPOCH>`: it is your working directory. Never edit the main checkout.
+-Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/new/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
++Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/new/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+ Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+ Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+ 
+diff --git a/z-nile/tests/acceptance/c0594/golden-dispatch__chain-design.txt b/z-nile/tests/acceptance/c0594/golden-dispatch__chain-design.txt
+index 74c629edd..9b3d6ca2d 100644
+--- a/z-nile/tests/acceptance/c0594/golden-dispatch__chain-design.txt
++++ b/z-nile/tests/acceptance/c0594/golden-dispatch__chain-design.txt
+@@ -22,7 +22,7 @@ arg=You are running the z-nile step z-design for c0010, headless and unattended,
+ Read `z-nile/skills/z-design/SKILL.md` and follow it for c0010.
+ Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+ Work only in `<FX>/main/.worktree/prep-first-chore`: it is your working directory. Never edit the main checkout.
+-Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
++Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+ Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+ Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+ 
+diff --git a/z-nile/tests/acceptance/c0594/golden-dispatch__design-step.txt b/z-nile/tests/acceptance/c0594/golden-dispatch__design-step.txt
+index 03c5bbc87..69155c034 100644
+--- a/z-nile/tests/acceptance/c0594/golden-dispatch__design-step.txt
++++ b/z-nile/tests/acceptance/c0594/golden-dispatch__design-step.txt
+@@ -15,7 +15,7 @@ arg=You are running the z-nile step z-design for c0010, headless and unattended,
+ Read `z-nile/skills/z-design/SKILL.md` and follow it for c0010.
+ Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+ Work only in `<FX>/main/.worktree/prep-first-chore`: it is your working directory. Never edit the main checkout.
+-Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
++Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+ Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+ Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+ 
+diff --git a/z-nile/tests/acceptance/c0594/golden-dispatch__files-a-review.txt b/z-nile/tests/acceptance/c0594/golden-dispatch__files-a-review.txt
+index d9de9119a..497d3ab05 100644
+--- a/z-nile/tests/acceptance/c0594/golden-dispatch__files-a-review.txt
++++ b/z-nile/tests/acceptance/c0594/golden-dispatch__files-a-review.txt
+@@ -27,7 +27,7 @@ arg=You are running the z-nile step zz-review for c0010, headless and unattended
+ Read `z-nile/skills/zz-review/SKILL.md` and act as the clean adversarial reviewer of c0010 in design mode. Write your review to `<FX>/main/.cache/dispatch/c0010/review.md` and nothing else: the dispatcher numbers it and moves it into place as that mode's file (`design-review-NNN.md`). Before you end, run `./zn lessons --check-review <FX>/main/.cache/dispatch/c0010/review.md` and fix every problem it names.
+ Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+ Work only in `<FX>/main/.worktree/prep-first-chore`: it is your working directory. Never edit the main checkout.
+-Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
++Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/c0010/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+ Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+ Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+ 
+diff --git a/z-nile/tests/acceptance/c0594/golden-dispatch__new-in-a-project.txt b/z-nile/tests/acceptance/c0594/golden-dispatch__new-in-a-project.txt
+index a6be2b9c1..37ae5e793 100644
+--- a/z-nile/tests/acceptance/c0594/golden-dispatch__new-in-a-project.txt
++++ b/z-nile/tests/acceptance/c0594/golden-dispatch__new-in-a-project.txt
+@@ -22,7 +22,7 @@ arg=You are running the z-nile step z-ticket, headless and unattended, under ./z
+ Read `z-nile/skills/z-idea/SKILL.md` and follow it to capture this as one issue in the demo project: "a small thing".
+ Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+ Work only in `<FX>/main/.worktree/capture-zn-<EPOCH>`: it is your working directory. Never edit the main checkout.
+-Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/new/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
++Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/new/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+ Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+ Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+ 
+diff --git a/z-nile/tests/acceptance/c0594/golden-dispatch__new.txt b/z-nile/tests/acceptance/c0594/golden-dispatch__new.txt
+index 49162fc81..92fc9ea0b 100644
+--- a/z-nile/tests/acceptance/c0594/golden-dispatch__new.txt
++++ b/z-nile/tests/acceptance/c0594/golden-dispatch__new.txt
+@@ -16,7 +16,7 @@ arg=You are running the z-nile step z-ticket, headless and unattended, under ./z
+ Read `z-nile/skills/z-idea/SKILL.md` and follow it to capture this as one issue: "a small thing".
+ Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.
+ Work only in `<FX>/main/.worktree/capture-zn-<EPOCH>`: it is your working directory. Never edit the main checkout.
+-Nobody will answer a question. When a decision needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/new/questions.md`, one `## Q<n>` heading per question with the options and what each costs, and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
++Nobody will answer a question. Missing credentials, `REPOSITORY CHANGED` tripwires, and red `main` stop immediately. Before any other block, enumerate 2 to 3 concrete alternatives with plain-English trade-offs and a recommendation; proceed autonomously if one satisfies the contract without cutting scope. When a decision still needs the user (a scope change, a missing credential), write `<FX>/main/.cache/dispatch/new/questions.md`, one `## Q<n>` heading per question with the options and what each costs (including those 2 to 3 concrete alternatives, plain-English trade-offs, and your recommendation for non-credential, non-tripwire blocks), and stop. A review that leaves a refutation or an unclosed high is not a guess: write `## Open to the human` in the item's document, one bullet per finding (`- F2: <finding>. Answer: <your answer>. Decision: <what the human must decide>`; for a review after round 1 of its kind, name its file: `- final-review-002 F2: ...`), do not rule on it yourself, and stop.
+ Never merge a pull request and never push to main yourself: the dispatcher merges at its gates, and `git` and `gh` refuse.
+ Do not pass --time or --tokens. The dispatcher records this session's wall, CPU, tokens and model.
+ 
