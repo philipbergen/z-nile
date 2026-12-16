@@ -8,11 +8,12 @@ import (
 	"testing"
 )
 
-// plainGit runs git the way the user would, with their global config (the control for "the program would have run").
+// plainGit runs git the way the user would, with their global config (the control for "the program would have run"):
+// controlEnv (d0607) makes the fixture's .gitconfig the only config, whatever the session carries.
 func (f *initFixture) plainGit(t *testing.T, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", args...)
-	cmd.Env = append(os.Environ(), "HOME="+f.home, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+filepath.Join(f.home, ".gitconfig"))
+	cmd.Env = controlEnv(t, f.home)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
