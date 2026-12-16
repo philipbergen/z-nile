@@ -19,6 +19,37 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 
+local function readSpendFiles(wtDir: string, issueDir: string, id: string): { string }
+	local spendDir = `{issueDir}/spend.d`
+	if fs.isDir(spendDir) then
+		local names = fs.readDir(spendDir)
+		table.sort(names)
+		local out: { string } = {}
+		for _, name in names do
+			table.insert(out, fs.readFile(`{spendDir}/{name}`))
+		end
+		return out
+	end
+	local listed =
+		fixture.exec(wtDir, "git", { "ls-tree", "-r", "--name-only", "refs/zn/state/spend", `items/{id}` })
+	if not listed.ok then
+		return {}
+	end
+	local paths: { string } = {}
+	for line in string.gmatch(listed.stdout, "[^\n]+") do
+		table.insert(paths, line)
+	end
+	table.sort(paths)
+	local out: { string } = {}
+	for _, p in paths do
+		local shown = fixture.exec(wtDir, "git", { "show", `refs/zn/state/spend:{p}` })
+		if shown.ok then
+			table.insert(out, shown.stdout)
+		end
+	end
+	return out
+end
+
 local function goEnv(base: string): { [string]: string }
 	local home = `{base}/home`
 	fs.writeDir(home)
@@ -269,12 +300,10 @@ return t.spec("c0552 AC2: Go spendutil, record, and spend commands", function(it
 			t.expect(has(spent.stdout, "c0010 prep +2/-0 measured")).toBe(true)
 			-- Origin must NOT have moved
 			t.expect(trim(fixture.git(origin, { "rev-parse", "main" }))).toBe(originBefore)
-			-- spend.d/*.tsv created and committed with folded test + prep rows
-			local spendDir = `{wtDir}/.trackers/z-nile/issues/c0010/spend.d`
-			t.expect(fs.isDir(spendDir)).toBe(true)
-			local files = fs.readDir(spendDir)
+			-- c0636 override: accept spend rows in spend.d/*.tsv or refs/zn/state/spend:items/c0010/*.tsv (f0617)
+			local files = readSpendFiles(wtDir, `{wtDir}/.trackers/z-nile/issues/c0010`, "c0010")
 			t.expect(#files).toBe(1)
-			local tsv = fs.readFile(`{spendDir}/{files[1]}`)
+			local tsv = files[1]
 			t.expect(
 				has(
 					tsv,
@@ -304,11 +333,10 @@ return t.spec("c0552 AC2: Go spendutil, record, and spend commands", function(it
 			t.expect(raftSpent.ok).toBe(true)
 			t.expect(has(raftSpent.stdout, "c0010 design-review +0/-0 measured")).toBe(true)
 			t.expect(has(raftSpent.stdout, "c0011 design-review +0/-0 measured")).toBe(true)
-			local c11Dir = `{wtDir}/.trackers/z-nile/issues/c0011/spend.d`
-			t.expect(fs.isDir(c11Dir)).toBe(true)
-			local c11Files = fs.readDir(c11Dir)
+			-- c0636 override: accept raft-shared spend row in spend.d/*.tsv or refs/zn/state/spend (f0617)
+			local c11Files = readSpendFiles(wtDir, `{wtDir}/.trackers/z-nile/issues/c0011`, "c0011")
 			t.expect(#c11Files).toBe(1)
-			t.expect(has(fs.readFile(`{c11Dir}/{c11Files[1]}`), "R0010 design-review-001")).toBe(true)
+			t.expect(has(c11Files[1], "R0010 design-review-001")).toBe(true)
 		end
 	)
 end)

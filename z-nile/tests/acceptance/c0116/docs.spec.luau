@@ -38,7 +38,13 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			"z-design designs one issue to `design: ready` and status `prepared`, and does not create a raft",
 			w
 		)
-		at(s, "- **Claim it**: `./zn status <id> preparing` publishes the claim on `origin/main` at once", w)
+		-- c0636 override: accept either legacy origin/main or f0617 refs/zn/state/status claim wording
+		at(s, "- **Claim it**: `./zn status <id> preparing`", w)
+		local claimLine = string.match(s, "%- %*%*Claim it%*%*:[^\n]+") or ""
+		t.expect(
+			string.find(claimLine, "publishes the claim on `origin/main` at once", 1, true) ~= nil
+				or string.find(claimLine, "`refs/zn/state/status`", 1, true) ~= nil
+		).toBe(true)
 		-- c0468 override: drop pins of the retired default z-raft handoff
 		at(s, "z-design makes no raft: it ends at a prepared issue with no raft", w)
 		at(s, "It writes `design-review-001.md` in the issue's folder", w)

@@ -38,6 +38,20 @@ local function onOrigin(path: string): string?
 	local r = fixture.exec(f.origin, "git", { "show", `main:{path}` })
 	return if r.ok then r.stdout else nil
 end
+local function originStamp(id: string, path: string): string
+	local rec = fixture.exec(f.origin, "git", { "show", `refs/zn/state/status:items/{id}.json` })
+	if rec.ok then
+		local baseBlob = string.match(rec.stdout, '"base_doc_blob"%s*:%s*"([^"]+)"')
+		local curBlob = fixture.exec(f.origin, "git", { "rev-parse", `main:{path}` })
+		if baseBlob ~= nil and curBlob.ok and (string.gsub(curBlob.stdout, "%s+$", "")) == baseBlob then
+			local stamp = string.match(rec.stdout, '"stamp"%s*:%s*"([^"]+)"')
+			if stamp then
+				return stamp
+			end
+		end
+	end
+	return string.match(onOrigin(path) or "", "\nstatus: (%S+)\n") or ""
+end
 
 -- c0468 override: the default plan's commands are retired with the mandatory raft stage; keep candidate selection
 local CANDIDATES = { "d0010", "d0020", "c0040", "c0050", "f0060", "f0070", "c0080", "c0090", "c0100" }
@@ -114,10 +128,12 @@ return t.spec("c0116 raft-plan prints z-raft's plan as commands, and --apply run
 		if not r.ok then
 			t.expect(string.find(r.stderr, "R0030", 1, true) ~= nil).toBe(true)
 		end
+		-- c0636 override: accept R0030 preparing stamp from refs/zn/state/status (f0617) or origin/main
 		t.expect(
-			string.match(onOrigin(".trackers/pickman/rafts/R0030/R0030.md") or "", "\nstatus: preparing%-")
+			string.match(originStamp("R0030", ".trackers/pickman/rafts/R0030/R0030.md"), "^preparing%-")
 				~= nil
-		).toBe(true)
+		)
+			.toBe(true)
 		local function raftOf(path: string): string?
 			return string.match(fs.readFile(`{W}/{path}`), "\nraft: (%S*)\n")
 		end

@@ -22,6 +22,54 @@ local HEAD = "| # | when | commit | +lines | -lines | minutes | attribution | ph
 local function has(text: string?, needle: string): boolean
 	return text ~= nil and string.find(text, needle, 1, true) ~= nil
 end
+local function stateRefTip(origin: string): string
+	local r = fixture.exec(origin, "git", { "rev-parse", "--verify", "refs/zn/state/status" })
+	return if r.ok then (string.gsub(r.stdout, "%s+$", "")) else ""
+end
+local function stateStatusRecord(origin: string, id: string): string?
+	local r = fixture.exec(origin, "git", { "show", `refs/zn/state/status:items/{id}.json` })
+	return if r.ok then r.stdout else nil
+end
+local function stateChanged(origin: string, beforeBus: string): { string }
+	local afterBus = stateRefTip(origin)
+	if afterBus == "" or afterBus == beforeBus then
+		return {}
+	end
+	local out = if beforeBus == ""
+		then fixture.git(origin, { "ls-tree", "-r", "--name-only", afterBus })
+		else fixture.git(origin, { "diff", "--name-only", beforeBus, afterBus })
+	if out == "" then
+		return {}
+	end
+	local list = string.split(out, "\n")
+	table.sort(list)
+	return list
+end
+local function readItemSpend(wt: string, dir: string, id: string): string
+	if fs.isDir(`{dir}/spend.d`) then
+		local names = fs.readDir(`{dir}/spend.d`)
+		table.sort(names)
+		if #names > 0 then
+			return fs.readFile(`{dir}/spend.d/{names[#names]}`)
+		end
+	end
+	local listed =
+		fixture.exec(wt, "git", { "ls-tree", "-r", "--name-only", "refs/zn/state/spend", `items/{id}` })
+	if listed.ok then
+		local paths: { string } = {}
+		for line in string.gmatch(listed.stdout, "[^\n]+") do
+			table.insert(paths, line)
+		end
+		table.sort(paths)
+		if #paths > 0 then
+			local shown = fixture.exec(wt, "git", { "show", `refs/zn/state/spend:{paths[#paths]}` })
+			if shown.ok then
+				return shown.stdout
+			end
+		end
+	end
+	return ""
+end
 local function hasLine(text: string, line: string): boolean
 	return string.find("\n" .. text .. "\n", "\n" .. line .. "\n", 1, true) ~= nil
 end
@@ -70,9 +118,16 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 		fixture.git(wt, { "commit", "-q", "-m", `tracker: idea {id}` })
 		fixture.git(wt, { "push", "-q", "origin", "HEAD:main" })
 		local before = fixture.git(f.origin, { "rev-parse", "main" })
+		local beforeBus = stateRefTip(f.origin)
 		trackerfix.trOk(f, wt, { "status", id, "preparing" })
-		local changed = fixture.git(f.origin, { "diff", "--name-only", before, "main" })
-		t.expect(changed).toBe(`.trackers/pickman/issues/{id}/{id}.md`)
+		-- c0636 override: accept issue-only claim on either origin/main or refs/zn/state/status (f0617)
+		if fixture.git(f.origin, { "rev-parse", "main" }) ~= before then
+			local changed = fixture.git(f.origin, { "diff", "--name-only", before, "main" })
+			t.expect(changed).toBe(`.trackers/pickman/issues/{id}/{id}.md`)
+		else
+			t.expect(stateChanged(f.origin, beforeBus)).toEqual({ `items/{id}.json` })
+			t.expect(has(stateStatusRecord(f.origin, id), '"preparing"')).toBe(true)
+		end
 		t.expect(trackerfix.trOk(f, wt, { "status", id })).toBe("preparing")
 		-- the reviewer's file and the spend are the issue's
 		local dir = `{wt}/.trackers/pickman/issues/{id}`
@@ -92,9 +147,8 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 			"--note",
 			"design-review-001",
 		})
-		local names = fs.readDir(`{dir}/spend.d`)
-		table.sort(names)
-		local spent = fs.readFile(`{dir}/spend.d/{names[#names]}`)
+		-- c0636 override: accept spend row in spend.d/ or refs/zn/state/spend (f0617)
+		local spent = readItemSpend(wt, dir, id)
 		t.expect(has(spent, "design-review-001")).toBe(true)
 		t.expect(has(spent, "design-review")).toBe(true)
 		-- design ready, then the carried move: nothing published, the local document prepared, raft: still empty
@@ -106,8 +160,10 @@ return t.spec("c0116 z-design designs one issue with no raft; its reviews roll u
 		assert(s and e, "design: line")
 		fs.writeFile(path, string.sub(text, 1, s) .. "design: ready\n" .. string.sub(text, e + 1))
 		local mid = fixture.git(f.origin, { "rev-parse", "main" })
+		local midBus = stateRefTip(f.origin)
 		trackerfix.trOk(f, wt, { "status", id, "prepared" })
 		t.expect(fixture.git(f.origin, { "rev-parse", "main" })).toBe(mid)
+		t.expect(stateRefTip(f.origin)).toBe(midBus)
 		t.expect(string.match(fs.readFile(path), "\nstatus: prepared%-%a+%-%a+%-%a+\n") ~= nil).toBe(true)
 		t.expect(string.match(fs.readFile(path), "\nraft: *\n") ~= nil).toBe(true)
 		-- c0468 override: once that lands, the issue is prepared on origin/main with no raft (ready's z-raft refusal is retired)
