@@ -62,7 +62,7 @@ local function znModel(args: { string }, extra: { [string]: string }?): (boolean
 			env[k] = v
 		end
 	end
-	local r = process.exec(`{TOP}/zn`, argv, {
+	local r = process.exec(`{repo}/zn`, argv, {
 		cwd = repo,
 		env = env,
 	})
