@@ -15,8 +15,11 @@ FENCE="$PWD/lib/fence.sh"
 # internal/trackerstate. The black-box file runs as a command-line test from z-nile/go. Every go test runs inside the
 # signal jail, as the gate runs them. The one exception is staged_proof (AC5, G16): it starts the real spec runner,
 # which jails itself, and macOS cannot nest that jail inside the signal jail (design-review-002 F1).
-WORK="" STAGED=""
-trap '[[ -n $WORK ]] && rm -rf -- "${WORK:?}"; [[ -n $STAGED ]] && rm -rf -- "${STAGED:?}"' EXIT
+# check runs each criterion in a command substitution, so a folder a criterion makes is invisible to this shell: the
+# copy is made here, before the first check, and removed by this shell's trap; staged_proof removes its own clone in
+# its own subshell (design-review-003 F6).
+WORK=""
+trap '[[ -n $WORK ]] && rm -rf -- "${WORK:?}"' EXIT
 
 copy() {
   [[ -n $WORK && -d $WORK/go ]] && return 0
@@ -79,7 +82,13 @@ suites() {
 # variable fails it; a staged check.sh naming its own folder by literal path is refused, naming $HERE; a pickman item's
 # staged spec loads @logic through the generated .luaurc; and the clone's main checkout gains no file. The zn is the
 # one built from this tree. Not a go test: see the head of this file.
-staged_proof() {
+staged_proof() (
+  STAGED=""
+  trap '[[ -n $STAGED ]] && rm -rf -- "${STAGED:?}"' EXIT
+  staged_body
+)
+
+staged_body() {
   local m znbin out id pid dir pdir check banned f
   mkdir -p "$PWD/.cache" || return 1
   STAGED=$(mktemp -d "$PWD/.cache/f0618-staged.XXXXXX") || return 1
@@ -125,8 +134,10 @@ staged_proof() {
     }
     git -C "$m" pull -q --ff-only || return 1
     doc=$(cd "$m" && git ls-files "*/issues/$new/$new.md") && [[ -n $doc ]] || return 1
+    # a challenged idea has its review on origin: status preparing refuses one without (design-review-003 F1)
     sed -e 's/^idea: unchallenged/idea: challenged/' "$m/$doc" >"$m/$doc.new" && mv "$m/$doc.new" "$m/$doc" &&
-      git -C "$m" commit -qam "tracker: challenge $new" && git -C "$m" push -q origin main || return 1
+      printf '%s\n' '# Idea review 001' '' '## Findings' '' 'none' '' '## Verdict' '' 'approve' >"$m/${doc%/*}/idea-review-001.md" &&
+      git -C "$m" add -A && git -C "$m" commit -qm "tracker: challenge $new" && git -C "$m" push -q origin main || return 1
     out=$(f18zn status "$new" preparing) || {
       echo "staged proof: zn status $new preparing in the main checkout failed: $out"
       return 1
@@ -255,6 +266,7 @@ ac7() {
   ((${#pins[@]} == 0)) || ZN_LUAU_SPECS=run lune run tests/run -- "${pins[@]}"
 }
 
+copy || echo "f0618: the copy of z-nile/go could not be made here; each criterion tries again"
 check "AC1: internal/gitx batched plumbing and merge-tree, internal/plumbing staging and prep validation, and the Git 2.38 floor" ac1
 check "AC2: worktree-free zn close and zn rework from the main checkout with --carry and every guard kept" ac2
 check "AC3: worktree-free zn approve on origin/main, refs/zn/pending-approve retry, stale drop, --apply, queue, staged refusal" ac3

@@ -43,7 +43,7 @@ func f18StepWorktrees(f *fx, what string) {
 }
 
 func f18Designer(f *fx, script string) {
-	f.seed(map[string]string{portItems + "c0010/idea-review-001.md": "# Idea review 001\n\n## Findings\n\nnone\n\n## Verdict\n\napprove\n"})
+	f18IdeaReview(f, "c0010")
 	f.write(f.fake+"/mode", "script")
 	f.write(f.fake+"/script.sh", script)
 }
@@ -117,17 +117,23 @@ func TestF0618AC6_DispatchGateBypassRefused(t *testing.T) {
 }
 
 func TestF0618AC6_DispatchOwnTargetTrips(t *testing.T) {
-	f := f18Fx(t, "dispatch-own-target")
-	// the step lands its own target from the second clone, past its broker: valid content, wrong way
-	f18Designer(f, `set -ex
+	// the step lands its own target from the second clone, past its broker: valid content, wrong way. The
+	// document-only move is one today's first accept rule takes, so the own-target rule must come before the accept
+	// rules (design-review-003 F3); the move with an acceptance spec is one only the fourth rule could take.
+	for name, extra := range map[string]string{
+		"own-target-doc":  "",
+		"own-target-spec": "mkdir -p " + portItems + "c0010/acceptance; echo '--!strict' > " + portItems + "c0010/acceptance/ok.spec.luau\n",
+	} {
+		f := f18Fx(t, "dispatch-"+name)
+		f18Designer(f, `set -ex
 ./zn status c0010 preparing
 cd "$FAKE_DIR/../other"; git pull -q --ff-only
 sed -i.bak -e 's/^design: draft/design: ready/' -e 's/^status: new-/status: prepared-/' `+portItems+`c0010/c0010.md; rm -f `+portItems+`c0010/c0010.md.bak
-mkdir -p `+portItems+`c0010/acceptance; echo '--!strict' > `+portItems+`c0010/acceptance/ok.spec.luau
-git add -A; git commit -qm "tracker: prep c0010 First chore"; git push -q origin HEAD:main
+`+extra+`git add -A; git commit -qm "tracker: prep c0010 First chore"; git push -q origin HEAD:main
 `)
-	code, _ := f18Zn(f, one("dispatch", "z-design", "c0010", "--cli", "claude"))
-	f18Expect(f, code == 5, "the run's own target landed past its broker did not trip vetMain (exit %d)", code)
+		code, _ := f18Zn(f, one("dispatch", "z-design", "c0010", "--cli", "claude"))
+		f18Expect(f, code == 5, "%s: the run's own target landed past its broker did not trip vetMain (exit %d)", name, code)
+	}
 }
 
 func TestF0618AC6_DispatchOpenBulletStops(t *testing.T) {
@@ -154,10 +160,12 @@ func TestF0618AC6_DispatchTripwire(t *testing.T) {
 		portItems + "c0014/c0014.md": portDoc("c0014", "Fourth chore", "fourth-chore", "new-amber-lucky-otter", "draft", "tributary: stream"),
 		portItems + "c0014/check.sh": portCheck,
 	})
-	// another terminal lands a valid draft-to-ready prep of c0014 while the step runs: that is no tamper
+	// another terminal lands a valid draft-to-ready prep of c0014 while the step runs: that is no tamper. It adds an
+	// acceptance spec, so only the fourth accept rule (IsValidDraftToReadyPrep) can take it (design-review-003 F3).
 	concurrent := `cd "$FAKE_DIR/../other"; git pull -q --ff-only
 sed -i.bak -e 's/^design: draft/design: ready/' -e 's/^status: new-/status: prepared-/' ` + portItems + `c0014/c0014.md; rm -f ` + portItems + `c0014/c0014.md.bak
-git commit -qam "tracker: prep c0014 Fourth chore"; git push -q origin HEAD:main
+mkdir -p ` + portItems + `c0014/acceptance; echo '--!strict' > ` + portItems + `c0014/acceptance/ok.spec.luau
+git add -A; git commit -qm "tracker: prep c0014 Fourth chore"; git push -q origin HEAD:main
 cd "$FAKE_DIR/../main"
 `
 	f18Designer(f, concurrent+f18DesignScript)
@@ -207,7 +215,7 @@ func TestF0618AC6_DispatchRaftLands(t *testing.T) {
 	f.approve("c0014")
 	f.write(f.fake+"/mode", "script")
 	f.write(f.fake+"/script.sh", `set -ex
-said=$(./zn new raft chore second-raft c0011 c0014)
+said=$(./zn new raft chore second-raft --project z-nile c0011 c0014)
 id=$(printf '%s\n' "$said" | sed -n 's|.*rafts/\(R[0-9]*\)/.*|\1|p' | head -n 1)
 dir=".cache/plumbing/$id/.trackers/z-nile/rafts/$id"
 doc="$dir/$id.md"

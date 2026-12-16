@@ -129,6 +129,11 @@ func TestF0618AC4_IdeaReworkSubject(t *testing.T) {
 
 func TestF0618AC4_CaptureScopeRefusals(t *testing.T) {
 	f := f18Fx(t, "capture-refused")
+	// a draft issue nothing depends on, in no raft, which zn close takes (design-review-003 F2)
+	f.seed(map[string]string{
+		portItems + "c0014/c0014.md": portDoc("c0014", "Fourth chore", "fourth-chore", "new-amber-lucky-otter", "draft", "tributary: stream"),
+		portItems + "c0014/check.sh": portCheck,
+	})
 	id := f18Capture(f)
 	before := f.git(f.origin, "rev-parse", "main")
 	f.write(f.main+"/.cache/plumbing/"+id+"/z-nile/lib/x.sh", "# not a capture's\n")
@@ -156,14 +161,26 @@ func TestF0618AC4_CaptureScopeRefusals(t *testing.T) {
 	}
 
 	// a dependency closed on origin after the stage was cut: read from the merged tree, not the stage's base
-	code, _ = f18Zn(f, one("close", "c0011", "--reason", "not wanted any more"))
-	f18Expect(f, code == 0, "zn close c0011 in the main checkout: exit %d", code)
+	code, _ = f18Zn(f, one("close", "c0014", "--reason", "not wanted any more"))
+	f18Expect(f, code == 0, "zn close c0014 in the main checkout: exit %d", code)
 	before = f.git(f.origin, "rev-parse", "main")
 	doc := f.main + "/.cache/plumbing/" + id + "/" + portItems + id + "/" + id + ".md"
-	f.write(doc, strings.Replace(f.read(doc), "depends_on: []", "depends_on: [c0011]", 1))
-	f18Expect(f, strings.Contains(f.read(doc), "depends_on: [c0011]"), "the staged document has no depends_on: [] line to edit:\n%s", f.read(doc))
+	text := f.read(doc)
+	if strings.Contains(text, "\ndepends_on:") {
+		lines := strings.Split(text, "\n")
+		for i, l := range lines {
+			if strings.HasPrefix(l, "depends_on:") {
+				lines[i] = "depends_on: [c0014]"
+			}
+		}
+		text = strings.Join(lines, "\n")
+	} else {
+		text = strings.Replace(text, "\nid: "+id+"\n", "\nid: "+id+"\ndepends_on: [c0014]\n", 1)
+	}
+	f.write(doc, text)
+	f18Expect(f, strings.Contains(f.read(doc), "\ndepends_on: [c0014]\n"), "the staged document took no depends_on: [c0014] line:\n%s", f.read(doc))
 	code, printed = f18Zn(f, one("land", "--capture", id))
-	f18Expect(f, code != 0 && strings.Contains(printed, "c0011") && strings.Contains(printed, "closed"), "a capture added a closed dependency, or the refusal does not name it")
+	f18Expect(f, code != 0 && strings.Contains(printed, "c0014") && strings.Contains(printed, "closed"), "a capture added a closed dependency, or the refusal does not name it")
 	f18Expect(f, f.git(f.origin, "rev-parse", "main") == before, "a refused capture moved origin's main")
 
 	// a stage variable naming this issue's stage, given to a command about another item

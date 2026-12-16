@@ -19,3 +19,9 @@
 - design-review-002 F8 (erred z-design, upstream zz-review): zz-test/guards-move-with-the-working-directory
 - design-review-002 F9 (erred z-design): zz-test/a-test-must-fail-with-the-feature-deleted
 - design-review-002 F10 (erred none): one-off: the golden list's search also returns six land goldens that stay; one sentence says so
+- design-review-003 F1 (erred z-design, upstream zz-review): z-design/fixtures-keep-what-commands-need
+- design-review-003 F2 (erred z-design): z-design/fixtures-keep-what-commands-need
+- design-review-003 F3 (erred z-design, upstream zz-review): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-003 F4 (erred z-design): one-off: one sentence in 4.5 kept the old reading of a raft's stage after section 2 changed
+- design-review-003 F5 (erred none): one-off: the bound was right and its composition unstated; section 2 lists it now
+- design-review-003 F6 (erred z-design): one-off: an exit trap at top level cannot see a variable set inside check's command substitution

@@ -3,8 +3,9 @@
 // For kind prep: a prep that also changes a source file, a prep of another draft item than the request names, a
 // request whose id is not the step's target, a prep that edits a ready item's check.sh, and auto_merge read from
 // origin's main although the candidate commit adds the kind; for kind raft: a member changed beyond its raft: line; and
-// a request with another run's token never reaches the broker. Each answers ok: false with its reason and leaves
-// origin's main where it was.
+// a request with another run's token never reaches the broker; and a plain request (no kind) for a commit that moves a
+// backlog issue to design: ready is refused, since only brokerLand lands a prep (design-review-003 F3). Each answers
+// ok: false with its reason and leaves origin's main where it was.
 // SEQUESTERED: check.sh runs it inside a copy of z-nile/go, in internal/cmd/dispatch.
 package dispatch
 
@@ -109,5 +110,24 @@ func TestF0618AC6_BrokerToken(t *testing.T) {
 	serveBroker(dir, "run", answer)
 	if len(asked) != 1 || asked[0].Kind != "prep" || asked[0].ID != "c0010" || asked[0].Base != sha {
 		t.Fatalf("this run's prep request reached the broker as %+v", asked)
+	}
+}
+
+func TestF0618AC6_BrokerPlainRefusesAPrep(t *testing.T) {
+	r := newRig(t, nil)
+	d := r.dispatcher()
+	// a document-only draft-to-ready move: tracker state by today's rule, but a prep, which only brokerLand lands
+	sha := r.change("origin/main", map[string]string{items + "c0010/c0010.md": issueDoc("c0010", "prepared-amber-lucky-otter", "", "ready")})
+	r.git(r.main, "fetch", "-q", r.other, sha)
+	before := r.git(r.origin, "rev-parse", "main")
+	ok, said := d.brokerPush(sha)
+	if ok {
+		t.Errorf("a plain broker request landed a draft-to-ready move of c0010: %q", said)
+	}
+	if !strings.Contains(said, "c0010") {
+		t.Errorf("the plain request's refusal does not name c0010: %q", said)
+	}
+	if after := r.git(r.origin, "rev-parse", "main"); after != before {
+		t.Errorf("a refused plain request moved origin's main to %s", after)
 	}
 }

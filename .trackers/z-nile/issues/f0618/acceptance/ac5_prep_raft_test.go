@@ -24,6 +24,7 @@ func f18Stage(f *fx, id string) string { return f.main + "/.cache/plumbing/" + i
 // f18Prepared claims id from the main checkout, stages it, makes its design ready and records it prepared.
 func f18Prepared(f *fx, id string) string {
 	f.t.Helper()
+	f18IdeaReview(f, id)
 	code, _ := f18Zn(f, one("status", id, "preparing"))
 	f18Expect(f, code == 0, "zn status %s preparing in the main checkout: exit %d", id, code)
 	code, _ = f18Zn(f, one("stage", id, "--kind", "prep"))
@@ -188,7 +189,7 @@ func f18Covered(f *fx, id string) {
 func f18Raft(f *fx, slug string, ids ...string) string {
 	f.t.Helper()
 	nextBefore, _ := f18Show(f, "main", ".trackers/next")
-	code, said := f18Zn(f, one(append([]string{"new", "raft", "chore", slug}, ids...)...))
+	code, said := f18Zn(f, one(append([]string{"new", "raft", "chore", slug, "--project", "z-nile"}, ids...)...))
 	f18Expect(f, code == 0, "zn new raft in the main checkout: exit %d", code)
 	m := f18RaftID.FindStringSubmatch(said)
 	f18Expect(f, m != nil, "zn new raft named no document")

@@ -97,6 +97,7 @@ func TestF0618AC3_ApproveApply(t *testing.T) {
 func TestF0618AC3_ApproveStagedPrep(t *testing.T) {
 	f := f18Fx(t, "approve-staged")
 	f.engine()
+	f18IdeaReview(f, "c0010")
 	code, _ := f18Zn(f, one("status", "c0010", "preparing"))
 	f18Expect(f, code == 0, "zn status c0010 preparing in the main checkout: exit %d", code)
 	code, _ = f18Zn(f, one("stage", "c0010", "--kind", "prep"))

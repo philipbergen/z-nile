@@ -435,8 +435,9 @@ func f18PackAndMerge(t *testing.T, repo, mainSHA string, n int, trace string) (t
 
 // TestF0618AC1_PackAndMergeBudget: a ten-file pack and its merge onto a moved main take under 150 ms at the median of
 // five runs (the "main moved" commit is built before the clock starts), and the number of git processes of one pack and
-// merge is the same for two files as for ten, and at most nine (cat-file --batch, hash-object, mktree --batch, the
-// verifying diff-tree, commit-tree, the ref update, merge-tree, commit-tree, and one read of the stage's base), design-review-002 F5.
+// merge is the same for two files as for ten, and at most nine: the eight section 2 lists (one cat-file --batch for the
+// base snapshot and tree, hash-object, mktree --batch, the verifying diff-tree, commit-tree, the ref update, merge-tree,
+// commit-tree) and one spare for a separate ls-tree of the base folder (design-review-002 F5, design-review-003 F5).
 func TestF0618AC1_PackAndMergeBudget(t *testing.T) {
 	ctx := context.Background()
 	repo, base, baseTree := f18Repo(t)
