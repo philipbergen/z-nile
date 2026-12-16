@@ -44,14 +44,18 @@ local function git(args: { string }): string
 	return must(fixture.exec(work, "git", args, { env = ID }), "git " .. table.concat(args, " "))
 end
 
-local function tr(args: { string }, env: { [string]: string }?): Result
+local function trAt(dir: string, args: { string }, env: { [string]: string }?): Result
 	local merged = table.clone(ID)
 	if env then
 		for k, v in env do
 			merged[k] = v
 		end
 	end
-	return fixture.exec(work, "bash", { "scripts/tracker.sh", table.unpack(args) }, { env = merged })
+	return fixture.exec(dir, "bash", { "scripts/tracker.sh", table.unpack(args) }, { env = merged })
+end
+
+local function tr(args: { string }, env: { [string]: string }?): Result
+	return trAt(work, args, env)
 end
 
 local function read(path: string): string
@@ -134,6 +138,23 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 		-- c0120 override: pickman's items live in pickman/.tracker (the fixtures' final layout)
 		write(".trackers/pickman/issues/f0010/check.sh", TRIVIAL_CHECK)
 		write(".trackers/pickman/rafts/R0010/check.sh", TRIVIAL_CHECK)
+		-- Second raft R0020 prepared on main before origin is added, for post-push warning case
+		must(tr({ "new", "issue", "f", "beta", "--project", "pickman" }), "new issue f0020")
+		must(
+			tr({ "new", "raft", "feature", "demo2", "f0020", "--single", "--project", "pickman" }),
+			"new raft R0020"
+		)
+		for _, doc in { ".trackers/pickman/issues/f0020/f0020.md", ".trackers/pickman/rafts/R0020/R0020.md" } do
+			edit(doc, "design: draft", "design: ready")
+		end
+		edit(
+			".trackers/pickman/issues/f0020/f0020.md",
+			"### Touched modules\n",
+			"### Touched modules\n- `notes/beta`\n"
+		)
+		fs.writeDir(`{work}/.trackers/pickman/issues/f0020/acceptance`)
+		write(".trackers/pickman/issues/f0020/check.sh", TRIVIAL_CHECK)
+		write(".trackers/pickman/rafts/R0020/check.sh", TRIVIAL_CHECK)
 		seal.prep(work)
 		git({ "add", "-A" })
 		git({ "commit", "-qm", "prep ready" })
@@ -148,6 +169,7 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 		fs.writeDir(bare)
 		must(process.exec("git", { "init", "-q", "--bare", bare }), "init bare")
 		git({ "remote", "add", "origin", bare })
+		git({ "push", "-q", "origin", "main:main" })
 		git({ "push", "-q", "-u", "origin", "R0010/1/f0010" })
 		t.expect(git({ "rev-parse", "HEAD" })).toBe(git({ "rev-parse", "origin/R0010/1/f0010" }))
 	end)
@@ -163,7 +185,7 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 				'  "pr list") echo 1 ;;',
 				'  "pr edit")',
 				'    if [ -n "$GH_FAIL_READY" ]; then echo "gh: boom" >&2; exit 1; fi',
-				'    git --git-dir="$GH_BARE" rev-parse "refs/heads/$GH_BRANCH" > "$GH_READY_HEAD" ;;',
+				'    git --git-dir="$GH_BARE" rev-parse "refs/heads/main" > "$GH_READY_HEAD" ;;',
 				'  "pr view") echo "body" ;;',
 				"esac",
 				"exit 0",
@@ -231,26 +253,8 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 		must(tr({ "commit", "-m", "drop the failing spec", "--time", "1" }), "commit")
 	end)
 
-	it("rolls back and stays active when the layer pull request cannot be retargeted", function()
+	it("pushes the done commit before retargeting the PR", function()
 		installGh()
-		must(tr({ "finish", "f0010" }), "finish")
-		seal.trace(work, "R0010")
-		local before = git({ "rev-parse", "HEAD" })
-		local r = done(true)
-		t.expect(r.ok).toBe(false)
-		t.expect(string.find(r.stderr, "retarget", 1, true) ~= nil).toBe(true)
-		t.expect(git({ "rev-parse", "HEAD" })).toBe(before)
-		t.expect(git({ "status", "--porcelain" })).toBe("")
-		-- c0120 override: the items are pickman's, in pickman/.tracker; its promoted specs in pickman/tests/acceptance
-		t.expect(fs.isDir(`{work}/.trackers/pickman/rafts/active/R0010`)).toBe(true)
-		t.expect(fs.isDir(`{work}/.trackers/pickman/issues/active/f0010`)).toBe(true)
-		t.expect(fs.isFile(`{work}/.trackers/pickman/issues/active/f0010/acceptance/alpha.spec.luau`))
-			.toBe(true)
-		t.expect(fs.isDir(`{work}/pickman/tests/acceptance/f0010`)).toBe(false) -- the promotion was undone
-		t.expect(git({ "rev-parse", "origin/R0010/1/f0010" })).toBe(before) -- nothing was pushed
-	end)
-
-	it("marks the PR ready while origin still has the previous head, then pushes the done commit", function()
 		-- this raft has nothing to promote: the ready call must not depend on a promotion happening
 		-- c0120 override: the items are pickman's, in pickman/.tracker; its promoted specs in pickman/tests/acceptance
 		fs.removeFile(`{work}/.trackers/pickman/issues/active/f0010/acceptance/alpha.spec.luau`)
@@ -267,11 +271,42 @@ return t.spec("c0070 done marks the PR ready before the final push", function(it
 		t.expect(git({ "log", "-1", "--format=%s" })).toBe("R0010: bind f0010")
 		-- c0120 override: pickman's files live in pickman/ (its home)
 		t.expect(fs.isFile(`{work}/pickman/tests/acceptance/f0010/alpha.spec.luau`)).toBe(false)
-		-- gh was asked to retarget the layer onto main before the binding commit was pushed
+		-- gh was asked to retarget the layer onto main AFTER the binding commit was pushed to origin/main
 		local log = fs.readFile(`{base}/gh.log`)
 		t.expect(string.find(log, "pr edit 1 --base main", 1, true) ~= nil).toBe(true)
+		t.expect((string.find(log, "pr view", 1, true))).toBe(nil)
 		local atEdit = (string.gsub(fs.readFile(`{base}/ready-head`), "%s+$", ""))
-		t.expect(atEdit).toBe(before)
+		t.expect(atEdit).toBe(after)
+		t.expect(must(fixture.exec(bare, "git", { "rev-parse", "refs/heads/main" }), "origin main"))
+			.toBe(after)
+	end)
+
+	it("warns without rolling back when post-push PR retarget fails", function()
+		installGh()
+		local ghEnv = {
+			PATH = `{bin}:{process.env.PATH or ""}`,
+			GH_LOG = `{base}/gh.log`,
+			GH_BARE = bare,
+			GH_BRANCH = "R0020/1/f0020",
+			GH_READY_HEAD = `{base}/ready-head`,
+			GH_FAIL_READY = "1",
+		}
+		local wt2 = must(tr({ "worktree", "R0020" }), "worktree R0020")
+		must(trAt(wt2, { "start", "R0020" }, ghEnv), "start R0020")
+		fs.writeFile(
+			`{wt2}/.trackers/pickman/rafts/active/R0020/final-review-001.md`,
+			"# Final Review 001\n\nVerdict: approve\n"
+		)
+		must(trAt(wt2, { "commit", "-m", "review 001", "--time", "1" }, ghEnv), "commit")
+		must(trAt(wt2, { "finish", "f0020" }, ghEnv), "finish")
+		seal.trace(wt2, "R0020")
+		local r = trAt(wt2, { "done", "R0020" }, ghEnv)
+		t.expect(r.ok).toBe(true)
+		t.expect(string.find(r.stdout, "landed R0020", 1, true) ~= nil).toBe(true)
+		t.expect(string.find(r.stderr, "warning:", 1, true) ~= nil).toBe(true)
+		local after = must(fixture.exec(wt2, "git", { "rev-parse", "HEAD" }, { env = ID }), "rev-parse")
+		t.expect(must(fixture.exec(wt2, "git", { "log", "-1", "--format=%s" }, { env = ID }), "log"))
+			.toBe("R0020: bind f0020")
 		t.expect(must(fixture.exec(bare, "git", { "rev-parse", "refs/heads/main" }), "origin main"))
 			.toBe(after)
 	end)

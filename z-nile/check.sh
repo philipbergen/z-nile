@@ -164,12 +164,23 @@ prefix() { [[ $1 == . ]] && echo "" || echo "$1/"; }
 #   builds:          every p/*.project.json, into p/.cache/check.rbxl (default) or p/.cache/check-<stem>.rbxl
 LUAU_DIRS=()
 LUNE_DIRS=()
+lune_homes=()
+lune_home_dirs=()
+add_lune_home() {
+  local lh=$1 existing
+  for existing in ${lune_homes[@]+"${lune_homes[@]}"}; do
+    [[ $existing == "$lh" ]] && return 0
+  done
+  lune_homes+=("$lh")
+}
 add_lune_dir() {
-  local d=$1 existing
+  local lh=$1 d=$2 existing
+  add_lune_home "$lh"
   for existing in ${LUNE_DIRS[@]+"${LUNE_DIRS[@]}"}; do
     [[ $existing == "$d" ]] && return 0
   done
   LUNE_DIRS+=("$d")
+  lune_home_dirs+=("$lh|$d")
 }
 places=() # "<home>|<project file>"
 srcs=()   # "<home>"
@@ -177,16 +188,16 @@ for i in "${!names[@]}"; do
   picked "${names[$i]}" || continue
   h=${homes[$i]} p=$(prefix "${homes[$i]}")
   if [[ $h == . || -d ${p}src ]]; then
-    for d in "${p}tests" "${p}scripts"; do [[ -d $d ]] && add_lune_dir "$d"; done
+    for d in "${p}tests" "${p}scripts"; do [[ -d $d ]] && add_lune_dir "$h" "$d"; done
   else
-    add_lune_dir "$h"
+    add_lune_dir "$h" "$h"
   fi
-  if [[ $h == . && ${roots[$i]} == tracker && -d ${names[$i]} ]]; then add_lune_dir "${names[$i]}"; fi
-  if [[ ${names[$i]} == z-nile && -d scripts ]]; then add_lune_dir scripts; fi
+  if [[ $h == . && ${roots[$i]} == tracker && -d ${names[$i]} ]]; then add_lune_dir "$h" "${names[$i]}"; fi
+  if [[ ${names[$i]} == z-nile && -d scripts ]]; then add_lune_dir "$h" scripts; fi
   if [[ -d ${p}src && ( $h != . || -f default.project.json ) ]]; then
     srcs+=("$h")
   elif [[ $h == . && -d src ]]; then
-    add_lune_dir src
+    add_lune_dir "$h" src
   fi
   for f in "${p}"*.project.json; do [[ -f $f ]] && places+=("$h|$f"); done
 done
@@ -197,6 +208,39 @@ if [[ -f z-nile/roots.luau ]]; then
 else
   for d in src tests scripts tracker; do [[ -d $d ]] && LUAU_DIRS+=("$d"); done
 fi
+
+in_git_repo=
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 && in_git_repo=1
+
+STYLUA_TARGETS=(${LUAU_DIRS[@]+"${LUAU_DIRS[@]}"})
+SELENE_TARGETS=(${LUAU_DIRS[@]+"${LUAU_DIRS[@]}"})
+if [[ -n $in_git_repo && ${#LUAU_DIRS[@]} -gt 0 && -f z-nile/static-cache.luau && ( $mode == affected || $mode == static ) ]]; then
+  if luau_plan_out=$(lune run z-nile/static-cache -- luau-targets --mode "$mode" ${base_args[@]+"${base_args[@]}"} --dirs "${LUAU_DIRS[@]}" 2>/dev/null) && [[ -n $luau_plan_out ]]; then
+    STYLUA_TARGETS=()
+    SELENE_TARGETS=()
+    while IFS=$'\t' read -r sc_tool sc_kind sc_target; do
+      [[ -n $sc_tool ]] || continue
+      if [[ ( $sc_kind == full || $sc_kind == files ) && -n $sc_target ]]; then
+        if [[ $sc_tool == stylua ]]; then
+          STYLUA_TARGETS+=("$sc_target")
+        elif [[ $sc_tool == selene ]]; then
+          SELENE_TARGETS+=("$sc_target")
+        fi
+      fi
+    done < <(printf '%s\n' "$luau_plan_out")
+  fi
+fi
+
+static_cache_active() {
+  [[ -n $in_git_repo && -f z-nile/static-cache.luau && ( $mode == affected || $mode == static ) && ${ZN_STATIC_CACHE:-} != off ]]
+}
+static_cache_query() {
+  local kind=$1 home=$2 proj=${3:-} defs_p=${4:-}
+  local cmd=(lune run z-nile/static-cache -- check --kind "$kind" --home "$home")
+  [[ -n $proj ]] && cmd+=(--project-file "$proj")
+  [[ -n $defs_p ]] && cmd+=(--defs "$defs_p")
+  "${cmd[@]}" 2>/dev/null || echo MISS
+}
 
 source z-nile/lib/fence.sh
 # The root's .cache and every home's get the fence's refusals before anything here writes there (the builds write
@@ -245,12 +289,40 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
     go_checks= go_build=
   fi
 fi
+defs=.cache/globalTypes.d.luau
 if [[ -n $plan ]]; then
-  printf 'format: %s\n' "${LUAU_DIRS[*]-}"
-  printf 'lint: %s\n' "${LUAU_DIRS[*]-}"
-  for h in ${srcs[@]+"${srcs[@]}"}; do printf 'types (Roblox): %ssrc, from %s\n' "$(prefix "$h")" "$h"; done
-  printf 'types (Lune): %s\n' "${LUNE_DIRS[*]-}"
-  for e in ${places[@]+"${places[@]}"}; do printf 'build: %s\n' "${e#*|}"; done
+  printf 'format: %s\n' "${STYLUA_TARGETS[*]-}"
+  printf 'lint: %s\n' "${SELENE_TARGETS[*]-}"
+  for h in ${srcs[@]+"${srcs[@]}"}; do
+    if static_cache_active && [[ -s $defs && ! -L $defs ]] && [[ $(static_cache_query roblox "$h" "" "$defs") == HIT\ * ]]; then
+      printf 'types (Roblox): %ssrc, from %s (cached)\n' "$(prefix "$h")" "$h"
+    else
+      printf 'types (Roblox): %ssrc, from %s\n' "$(prefix "$h")" "$h"
+    fi
+  done
+  lune_all_cached=
+  if [[ ${#lune_homes[@]} -gt 0 ]] && static_cache_active; then
+    lune_all_cached=1
+    for lh in "${lune_homes[@]}"; do
+      if [[ $(static_cache_query lune "$lh") != HIT\ * ]]; then
+        lune_all_cached=
+        break
+      fi
+    done
+  fi
+  if [[ -n $lune_all_cached ]]; then
+    printf 'types (Lune): %s (cached)\n' "${LUNE_DIRS[*]-}"
+  else
+    printf 'types (Lune): %s\n' "${LUNE_DIRS[*]-}"
+  fi
+  for e in ${places[@]+"${places[@]}"}; do
+    h=${e%%|*} f=${e#*|}
+    if static_cache_active && [[ $(static_cache_query build "$h" "$f") == HIT\ * ]]; then
+      printf 'build: %s (cached)\n' "$f"
+    else
+      printf 'build: %s\n' "$f"
+    fi
+  done
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
   { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/engine ]] && printf 'engine locals: %s\n' z-nile/engine
@@ -288,7 +360,6 @@ done
 mkdir -p .cache
 find .cache -mindepth 1 -maxdepth 1 -type l -exec rm -f {} +
 pickman_fence_all "$(pwd -P)" strict || exit 1
-defs=.cache/globalTypes.d.luau
 if [[ ! -s $defs || -L $defs ]]; then
   t=$(mktemp "${TMPDIR:-/tmp}/globalTypes.XXXXXX")
   curl -fsSL -o "$t" https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.None.d.luau ||
@@ -311,8 +382,59 @@ build_place() { # $1 the output file, then the build command. rojo writes throug
   rm -rf "$d"
   return $rc
 }
+run_srcs=()
+run_places=()
+pending_cache_records=()
+if static_cache_active; then
+  for h in ${srcs[@]+"${srcs[@]}"}; do
+    sc_res=$(static_cache_query roblox "$h" "" "$defs")
+    if [[ $sc_res == HIT\ * ]]; then
+      :
+    elif [[ $sc_res == MISS\ * ]]; then
+      run_srcs+=("$h")
+      pending_cache_records+=("roblox|$h||${sc_res#MISS }")
+    else
+      run_srcs+=("$h")
+    fi
+  done
+  run_lune_dirs=()
+  lune_cached_homes=()
+  for lh in ${lune_homes[@]+"${lune_homes[@]}"}; do
+    sc_res=$(static_cache_query lune "$lh")
+    if [[ $sc_res == HIT\ * ]]; then
+      lune_cached_homes+=("$lh")
+    elif [[ $sc_res == MISS\ * ]]; then
+      pending_cache_records+=("lune|$lh||${sc_res#MISS }")
+    fi
+  done
+  for entry in ${lune_home_dirs[@]+"${lune_home_dirs[@]}"}; do
+    lh=${entry%%|*} ld=${entry#*|}
+    is_cached=
+    for ch in ${lune_cached_homes[@]+"${lune_cached_homes[@]}"}; do
+      [[ $ch == "$lh" ]] && { is_cached=1; break; }
+    done
+    [[ -n $is_cached ]] || run_lune_dirs+=("$ld")
+  done
+  LUNE_DIRS=(${run_lune_dirs[@]+"${run_lune_dirs[@]}"})
+  for e in ${places[@]+"${places[@]}"}; do
+    h=${e%%|*} f=${e#*|}
+    sc_res=$(static_cache_query build "$h" "$f")
+    if [[ $sc_res == HIT\ * ]]; then
+      :
+    elif [[ $sc_res == MISS\ * ]]; then
+      run_places+=("$e")
+      pending_cache_records+=("build|$h|$f|${sc_res#MISS }")
+    else
+      run_places+=("$e")
+    fi
+  done
+else
+  run_srcs=(${srcs[@]+"${srcs[@]}"})
+  run_places=(${places[@]+"${places[@]}"})
+fi
+
 # a sourcemap's paths are relative to its project file, so a home's src types are read from that home
-for h in ${srcs[@]+"${srcs[@]}"}; do
+for h in ${run_srcs[@]+"${run_srcs[@]}"}; do
   (cd "$h" && rojo sourcemap default.project.json -o sourcemap.json)
 done
 roblox_types() { # roblox_types <home>: src with the Roblox definitions, from the home
@@ -330,18 +452,20 @@ lune_version=$(lune --version | awk '{print $2}')
 # the static stages run concurrently; each is reported (timed) whether or not it passes
 # .tracker/**/acceptance specs are not type-checked here: they target code that may not exist yet. They are checked
 # once `./zn done` promotes them into their project's tests/acceptance/.
-if [[ ${#LUAU_DIRS[@]} -gt 0 ]]; then
-  par_start "format (stylua --check)" stylua --check "${LUAU_DIRS[@]}"
-  par_start "lint (selene)" selene --quiet "${LUAU_DIRS[@]}"
+if [[ ${#STYLUA_TARGETS[@]} -gt 0 ]]; then
+  par_start "format (stylua --check)" stylua --check "${STYLUA_TARGETS[@]}"
 fi
-for h in ${srcs[@]+"${srcs[@]}"}; do
+if [[ ${#SELENE_TARGETS[@]} -gt 0 ]]; then
+  par_start "lint (selene)" selene --quiet "${SELENE_TARGETS[@]}"
+fi
+for h in ${run_srcs[@]+"${run_srcs[@]}"}; do
   par_start "types (luau-lsp analyze, $(prefix "$h")src with Roblox definitions)" roblox_types "$h"
 done
 if [[ ${#LUNE_DIRS[@]} -gt 0 ]]; then
   par_start "types (luau-lsp analyze, ${LUNE_DIRS[*]} with Lune definitions)" \
     luau-lsp analyze --base-luaurc=.luaurc --platform=standard --ignore='**/.tracker/**' --ignore='**/.trackers/**' --ignore='**/.cache/**' "${LUNE_DIRS[@]}"
 fi
-for e in ${places[@]+"${places[@]}"}; do
+for e in ${run_places[@]+"${run_places[@]}"}; do
   h=${e%%|*} f=${e#*|}
   stem=$(basename "$f" .project.json)
   out="$(prefix "$h").cache/check.rbxl"
@@ -405,6 +529,14 @@ fi
 report=$(mktemp "${TMPDIR:-/tmp}/gate-report.XXXXXX")
 par_wait >"$report" || { cat "$report"; exit 1; }
 cat "$report"
+if static_cache_active && [[ ${#pending_cache_records[@]} -gt 0 ]]; then
+  for rec in "${pending_cache_records[@]}"; do
+    IFS='|' read -r rc_kind rc_home rc_proj rc_key <<< "$rec"
+    rc_args=(lune run z-nile/static-cache -- record --kind "$rc_kind" --home "$rc_home" --key "$rc_key")
+    [[ -n $rc_proj ]] && rc_args+=(--project-file "$rc_proj")
+    "${rc_args[@]}" >/dev/null 2>&1 || true
+  done
+fi
 # A capture (`./zn land`) checks the static stages of the projects it touched and stops. It does not run specs.
 if [[ $mode == static ]]; then
   printf '\ngate wall time: %ss\n' "$(par_elapsed "$gate_start" "$(par_now)")"

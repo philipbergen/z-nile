@@ -220,15 +220,18 @@ return t.spec("d0331 done lands on a main that moves", function(it)
 					{ "ls-tree", "-d", "--name-only", "origin/main", ".trackers/pickman/rafts/active/R0020" }
 				)
 			).toBe(".trackers/pickman/rafts/active/R0020")
-			local calls = fs.readFile(ghLog)
+			local calls = if fs.isFile(ghLog) then fs.readFile(ghLog) else ""
 			local _, toMain = string.gsub(calls, "pr edit 1 %-%-base main", "")
 			local _, back = string.gsub(calls, "pr edit 1 %-%-base layerbase", "")
-			t.expect(toMain).toBe(9)
-			t.expect(back).toBe(9)
-			-- and the same command lands it once main holds still
+			t.expect(toMain).toBe(0)
+			t.expect(back).toBe(0)
+			-- and the same command lands it once main holds still, running 1 post-push edit
 			local again = done(wt, "R0020", 0, 0)
 			t.expect(has(must(again, "done R0020 again"), "landed R0020")).toBe(true)
 			t.expect(gateRuns()).toBe(1)
+			local postCalls = fs.readFile(ghLog)
+			local _, postToMain = string.gsub(postCalls, "pr edit 1 %-%-base main", "")
+			t.expect(postToMain).toBe(1)
 		end
 	)
 
@@ -272,8 +275,11 @@ return t.spec("d0331 done lands on a main that moves", function(it)
 			t.expect(has(r.stderr, "attempts")).toBe(false)
 			t.expect(has(r.stdout, "running the gate again")).toBe(false)
 			t.expect(gateRuns()).toBe(1)
-			local _, back = string.gsub(fs.readFile(ghLog), "pr edit 1 %-%-base layerbase", "")
-			t.expect(back).toBe(1)
+			local calls = if fs.isFile(ghLog) then fs.readFile(ghLog) else ""
+			local _, toMain = string.gsub(calls, "pr edit 1 %-%-base main", "")
+			local _, back = string.gsub(calls, "pr edit 1 %-%-base layerbase", "")
+			t.expect(toMain).toBe(0)
+			t.expect(back).toBe(0)
 			t.expect(git(wt, { "rev-parse", "HEAD" })).toBe(top)
 		end
 	)

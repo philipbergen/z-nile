@@ -90,6 +90,7 @@ z-nile/go/internal/cmd/dispatch/state.go
 z-nile/go/internal/cmd/dispatch/step.go
 z-nile/go/internal/cmd/doctor/doctor.go
 z-nile/go/internal/cmd/done/done.go
+z-nile/go/internal/cmd/done/prsync.go
 z-nile/go/internal/cmd/finish/finish.go
 z-nile/go/internal/cmd/focus/focus.go
 z-nile/go/internal/cmd/fold/fold.go
