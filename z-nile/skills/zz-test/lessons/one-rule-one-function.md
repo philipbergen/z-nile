@@ -15,3 +15,5 @@ Round 004 F1 found the gap that reader left: `parseHarvest` skips every line tha
 **How to apply:** put the rule in one pure function in the module that owns the format (here `skills.oldLessonIds` in `z-nile/engine/skills.luau`), and have the script and every spec call it. Where a copy can't be avoided, give every copy the same planted cases, look-alikes included, and add a mutant row per copy.
 
 R0050 code review 004 F1: "which command gives back this active issue" was decided twice, by audit (no raft folder means missing) and by `stop <issue>` (anything `store.find` finds is live). In the states between them, each refusal named a command whose own rule then refused the item. That made three rounds on one mechanism; one function (`audit.raftHolds`), called by both, ended it.
+
+**Also** (f0533 design review 002 F1): a prototype that read `.models.toml` with a regex accepted a fixture text the tree's reader (`guardutil.WalkAt`/`Config`) refuses for a missing activity table, so every model-step test would have failed at the build's first real read. A fixture of a format is checked by that format's reader in prep, and a test feeds it a text the reader refuses.

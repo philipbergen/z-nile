@@ -60,7 +60,8 @@ func TestF0533ContradictionPairsAndSeed(t *testing.T) {
 
 func TestF0533SeedMissed(t *testing.T) {
 	f := newFixture(t)
-	f.write(f.main, ".models.toml", strings.Replace(fixtureModels, "max_tokens = 3000000", "max_tokens = 800000", 1), 0o644)
+	f.write(f.main, ".models.toml", strings.Replace(fixtureModels, "[activities.design-review]\nmax_tokens = 3000000",
+		"[activities.design-review]\nmax_tokens = 800000", 1), 0o644)
 	f.commitPush("a lower cap")
 	f.fakeClaude(stream("NONE"))
 	c := contradictions(f.mustDream(nil, "--cli", "claude"))
@@ -119,14 +120,23 @@ func TestF0533ModelStepSeesOnlyDocCopies(t *testing.T) {
 func TestF0533ReadOutsideDiscardsTheAnswer(t *testing.T) {
 	f := newFixture(t)
 	p := f.session(f.main, "cccccccc-3333", userTurn(f.now, "hello", nil))
+	// one case per rule of ScanCall, each naming docs as well, so that no other rule discards it (review 002 F3)
 	discard := map[string]map[string]any{
-		"an absolute path outside":  {"file_path": p},
-		"a home folder by ~":        {"file_path": "~/.claude/projects/x.jsonl"},
-		"a bare ~":                  {"command": "ls ~ docs"},
-		"a home folder by $HOME":    {"command": "cat $HOME/.claude/projects/x.jsonl"},
-		"a cd and a relative walk":  {"command": "cd && grep -r x .claude"},
-		"a relative path not docs/": {"file_path": "../../.claude/projects/x.jsonl"},
-		"a glob":                    {"pattern": "/Users/*/.claude/**"},
+		"an absolute path outside":     {"command": "cat " + p + " docs"},
+		"a home folder by ~":           {"file_path": "~/.claude/projects/x.jsonl"},
+		"a bare ~":                     {"command": "ls ~ docs"},
+		"a $":                          {"command": "grep -r x $HOME docs"},
+		"a backtick":                   {"command": "cat `echo docs` docs"},
+		"a *":                          {"command": "cat docs/*"},
+		"a ?":                          {"command": "ls docs/a?c"},
+		"a [":                          {"command": "ls docs/[a-z]"},
+		"a ..":                         {"command": "cat docs/../x"},
+		"a cd":                         {"command": "cd docs"},
+		"a relative path not in docs/": {"command": "cat src/x.go docs"},
+		"a ./ path not in docs/":       {"command": "ls ./x/y docs"},
+		"a call naming no path":        {"command": "ls"},
+		"a relative walk up":           {"file_path": "../../.claude/projects/x.jsonl"},
+		"a glob":                       {"pattern": "/Users/*/.claude/**"},
 	}
 	for name, in := range discard {
 		f.fakeClaude(stream(pairsAnswer, map[string]any{"file_path": "docs/AGENTS.md"}, in))
@@ -138,10 +148,19 @@ func TestF0533ReadOutsideDiscardsTheAnswer(t *testing.T) {
 			t.Errorf("%s: the discarded answer's text was printed:\n%s", name, c)
 		}
 	}
+	// the home is reached through a link, so the run folder's logical and physical spellings differ
+	link := filepath.Join(f.tmp, "home-link")
+	if err := os.Symlink(f.home, link); err != nil {
+		t.Fatal(err)
+	}
+	f.home = link
 	keep := map[string]map[string]any{
-		"a relative read in docs/":    {"file_path": "docs/AGENTS.md"},
-		"an absolute read in the run": {"file_path": "@PWD@/docs/z-nile/README.md"},
-		"a search of docs":            {"command": "grep -rn review docs"},
+		"a relative read in docs/":                 {"file_path": "docs/AGENTS.md"},
+		"a ./docs/ read":                           {"file_path": "./docs/AGENTS.md"},
+		"an absolute read, the physical spelling":  {"file_path": "@PWD@/docs/z-nile/README.md"},
+		"an absolute read, the logical spelling":   {"file_path": "@LPWD@/docs/z-nile/README.md"},
+		"a search of docs":                         {"command": "grep -rn review docs"},
+		"a search of docs, two values in one call": {"pattern": "review", "path": "docs"},
 	}
 	for name, in := range keep {
 		f.fakeClaude(stream(pairsAnswer, in))
@@ -152,6 +171,28 @@ func TestF0533ReadOutsideDiscardsTheAnswer(t *testing.T) {
 		if !strings.Contains(deadRefs(report), "z-nile/gone.sh") {
 			t.Errorf("%s: the model-free part is missing", name)
 		}
+	}
+}
+
+// A .models.toml at R that the tree's reader refuses skips the audit with the reader's words; the model never starts and the
+// rest of the report prints (review 002 F1).
+func TestF0533RefusedModelsSkipTheAudit(t *testing.T) {
+	f := newFixture(t)
+	i := strings.Index(fixtureModels, "[activities.idea]\n")
+	j := strings.Index(fixtureModels, "[activities.idea-challenge]\n")
+	f.write(f.main, ".models.toml", fixtureModels[:i]+fixtureModels[j:], 0o644)
+	f.commitPush("drop the idea activity")
+	f.fakeClaude(stream(pairsAnswer))
+	report := f.mustDream(nil, "--cli", "claude")
+	c := contradictions(report)
+	if !strings.Contains(c, "doc audit skipped: .models.toml at ") || !strings.Contains(c, "activities.idea") {
+		t.Errorf("a refused .models.toml does not skip the audit with the reader's words:\n%s", c)
+	}
+	if len(f.claudeCalls()) != 0 || strings.Contains(c, "Model: ") {
+		t.Error("a model step ran on a refused .models.toml")
+	}
+	if !strings.Contains(deadRefs(report), "z-nile/gone.sh") {
+		t.Error("the model-free part is missing")
 	}
 }
 

@@ -68,6 +68,12 @@ func TestF0533TasteFromRulingChanges(t *testing.T) {
 	// one ticket's entry and one session make two sources
 	f.seedItem("f0115", false, "", map[string]string{"rework.md": reworkText([3]string{isoUTC(now.Add(-4 * time.Hour)), "G1", "wrong folder"})})
 	f.session(f.main, "dddddddd-4444", userTurn(now.Add(-5*time.Hour), "Wrong folder", nil))
+	// two older candidates whose newest occurrences are at one time: they follow the newer ones and sort by their text, so
+	// neither the text order alone nor the time order alone gives the order the report prints
+	f.seedItem("f0116", false, "", map[string]string{"rework.md": reworkText([3]string{isoUTC(now.Add(-6 * time.Hour)), "G1", "instead keep both"})})
+	f.seedItem("f0117", false, "", map[string]string{"rework.md": reworkText([3]string{isoUTC(now.Add(-8 * time.Hour)), "G1", "Instead keep both"})})
+	f.seedItem("f0118", false, "", map[string]string{"rework.md": reworkText([3]string{isoUTC(now.Add(-6 * time.Hour)), "G1", "no, add a note"})})
+	f.seedItem("f0119", false, "", map[string]string{"rework.md": reworkText([3]string{isoUTC(now.Add(-7 * time.Hour)), "G1", "No, add a note"})})
 	f.commitPush("rework entries")
 	sec := section(f.mustDream(nil), "Taste candidates")
 	for _, want := range []string{
@@ -76,6 +82,12 @@ func TestF0533TasteFromRulingChanges(t *testing.T) {
 	} {
 		if !strings.Contains(sec, want) {
 			t.Errorf("Taste candidates lacks %q:\n%s", want, sec)
+		}
+	}
+	order := []string{": don't add a FLAG\n", ": wrong folder\n", ": instead keep both\n", ": no, add a note\n"}
+	for i := 1; i < len(order); i++ {
+		if a, b := strings.Index(sec, order[i-1]), strings.Index(sec, order[i]); a < 0 || b < 0 || a > b {
+			t.Errorf("Taste candidates are not newest first, then by text (%q before %q):\n%s", order[i-1], order[i], sec)
 		}
 	}
 	for _, never := range []string{"f0112", "f0113", "f0114"} {

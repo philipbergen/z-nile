@@ -14,7 +14,8 @@ import (
 
 type evalFixture struct {
 	*fixture
-	landC0101, base, head, prep string
+	landC0101, base, head, fix, prep    string
+	gone, land0121, base0121, landC0111 string
 }
 
 // defectDoc is a defect's document whose body names the file the defect is in.
@@ -33,6 +34,10 @@ func newEvalFixture(t *testing.T) *evalFixture {
 	f.seedItem("d0105", false, "", nil)
 	f.seedItem("c0099", false, "", nil)
 	f.seedItem("c0098", false, "", nil)
+	// c0111 (done four days ago) and c0112 (in the backlog): the compaction renames c0111 to c0113 and gives c0112 the freed id
+	f.seedItem("c0111", false, "", nil)
+	f.seedItem("c0112", false, "", nil)
+	f.write(f.main, itemDir("d0114", false)+"/d0114.md", defectDoc("d0114", "c0111", "z-nile/k.go"), 0o644)
 	f.write(f.main, itemDir("d0106", false)+"/d0106.md", defectDoc("d0106", "c0107", "z-nile/a.go"), 0o644)
 	f.write(f.main, itemDir("d0119", false)+"/d0119.md", defectDoc("d0119", "c0099", "z-nile/a.go"), 0o644)
 	f.commitPushAt("backlog", now.Add(-6*24*time.Hour))
@@ -42,28 +47,45 @@ func newEvalFixture(t *testing.T) *evalFixture {
 	f.landC0101 = f.commitPushAt("c0101: land", now.Add(-5*24*time.Hour))
 	f.moveToDone("c0099")
 	f.moveToDone("c0098")
+	f.moveToDone("c0111")
+	f.write(f.main, itemDir("c0111", true)+"/harvest.md", "- review-001 F1 (erred zz-demo): one-off: renamed before it landed\n", 0o644)
 	f.write(f.main, "z-nile/a.go", "package a\n\n// v2b\n", 0o644)
-	f.commitPushAt("c0099 and c0098: land", now.Add(-4*24*time.Hour))
+	f.write(f.main, "z-nile/k.go", "package k\n\n// old\n", 0o644)
+	f.commitPushAt("c0099, c0098 and c0111: land", now.Add(-4*24*time.Hour))
+	// R0108: a raft whose changes round is answered by approve four days ago, reviewing c0101's landing; the compaction renames
+	// it to R0109 while it is done, so the commits that add its rounds under the new id are the compaction's: its history is cut
+	f.seedItem("R0108", true, "issues: [c0101]", map[string]string{
+		"final-review-001.md": "# final review 001\nInputs: HEAD " + f.landC0101[:12] + "\n\n### F1 [high] x\nWhere: `z-nile/a.go:1`\n\nVerdict: changes\n",
+		"final-review-002.md": "# final review 002\n\nVerdict: approve\n",
+	})
+	f.commitPushAt("R0108: final reviews, done", now.Add(-4*24*time.Hour+time.Minute))
 	f.moveToDone("d0116")
 	f.write(f.main, "z-nile/a.go", "package a\n\n// v2c\n", 0o644)
 	f.write(f.main, "z-nile/w.txt", "v2c\n", 0o644)
 	f.commitPushAt("d0116: land", now.Add(-3*24*time.Hour))
-	// R0117: a changes round answered by approve three days ago (its trace.md is missing, so it is not ready, but it is a case
+	// R0117: a changes round answered by approve three days ago (its Inputs: line names no commit, so it is not ready, but it is a case
 	// of the 7d window and not of the 1d one)
 	f.seedItem("R0117", false, "issues: [c0118]", map[string]string{
-		"final-review-001.md": "# final review 001\n\n### F1 [high] x\nWhere: `z-nile/a.go:1`\n\nVerdict: changes\n",
+		"final-review-001.md": "# final review 001\nInputs: the branch head, after sync\n\n### F1 [high] x\nWhere: `z-nile/a.go:1`\n\nVerdict: changes\n",
 		"final-review-002.md": "# final review 002\n\nVerdict: approve\n",
 	})
 	f.commitPushAt("R0117: final reviews", now.Add(-3*24*time.Hour+time.Minute))
 	f.moveTree("z-nile/.tracker/issues/done/c0101", itemDir("c0101", true))
 	f.commitPushAt("tracker: move the root", now.Add(-100*time.Minute))
-	// a compaction inside the window, by its map: c0099 becomes c0107, and c0098 takes the freed id c0099 (a reused id whose
-	// done document is rewritten in place, not added), so the histories of c0107 and of today's c0099 are both cut
+	// a compaction inside the window, by its map: c0099 becomes c0107, and c0098 takes the freed id c0099 (both done, so the
+	// histories of c0107 and of today's c0099 are both cut); c0111 (done) becomes c0113 (cut) and c0112, in the backlog, takes
+	// c0111, so today's c0111 lands at its own later add, not at the older item's; R0108 (done) becomes R0109 (cut)
 	f.moveTree(itemDir("c0099", true), itemDir("c0107", true))
 	f.must(f.main, "git", "mv", itemDir("c0107", true)+"/c0099.md", itemDir("c0107", true)+"/c0107.md")
 	f.moveTree(itemDir("c0098", true), itemDir("c0099", true))
 	f.must(f.main, "git", "mv", itemDir("c0099", true)+"/c0098.md", itemDir("c0099", true)+"/c0099.md")
-	f.write(f.main, ".trackers/compaction.txt", "# compact, demo\nc0098 c0099\nc0099 c0107\n", 0o644)
+	f.moveTree(itemDir("c0111", true), itemDir("c0113", true))
+	f.must(f.main, "git", "mv", itemDir("c0113", true)+"/c0111.md", itemDir("c0113", true)+"/c0113.md")
+	f.moveTree(itemDir("c0112", false), itemDir("c0111", false))
+	f.must(f.main, "git", "mv", itemDir("c0111", false)+"/c0112.md", itemDir("c0111", false)+"/c0111.md")
+	f.moveTree(itemDir("R0108", true), itemDir("R0109", true))
+	f.must(f.main, "git", "mv", itemDir("R0109", true)+"/R0108.md", itemDir("R0109", true)+"/R0109.md")
+	f.write(f.main, ".trackers/compaction.txt", "# compact, demo\nc0098 c0099\nc0099 c0107\nc0111 c0113\nc0112 c0111\nR0108 R0109\n", 0o644)
 	f.commitPushAt("tracker: compact ids", now.Add(-95*time.Minute))
 	// c0107's folder moves out and back after the compaction: two more adds, neither a landing of a history that is cut
 	f.moveTree(itemDir("c0107", true), "z-nile/.tracker/issues/done/c0107")
@@ -75,13 +97,22 @@ func newEvalFixture(t *testing.T) *evalFixture {
 	f.write(f.main, "z-nile/w.txt", "v3\n", 0o644)
 	f.write(f.main, "z-nile/c.go", "package c\n", 0o644)
 	f.commitPushAt("d0102: land", now.Add(-90*time.Minute))
+	// today's c0111 lands after the compaction, changing k.go; d0114 fixes it
+	f.moveToDone("c0111")
+	f.write(f.main, itemDir("c0111", true)+"/harvest.md", "- review-001 F1 (erred zz-demo): one-off: renamed before it landed\n", 0o644)
+	f.write(f.main, "z-nile/k.go", "package k\n\n// new\n", 0o644)
+	f.landC0111 = f.commitPushAt("c0111: land", now.Add(-88*time.Minute))
+	f.moveToDone("d0114")
+	f.write(f.main, "z-nile/k.go", "package k\n\n// fixed\n", 0o644)
+	f.commitPushAt("d0114: land", now.Add(-87*time.Minute))
 	f.moveToDone("d0105")
 	f.moveToDone("d0106")
 	f.moveToDone("d0119")
 	f.commitPushAt("d0105, d0106 and d0119: land", now.Add(-85*time.Minute))
 
-	// R0103: a layer changes b.go, d.go and low.go; its first final review asks for changes (a high, a medium and a low
-	// finding), the second approves; it lands by a merge
+	// R0103: a layer changes b.go, d.go and low.go; its first final review, of that commit, asks for changes (a high, two
+	// medium and a low finding); a fix commit then adds e.go, and trace.md names the fix when the round is added; the second
+	// round approves; it lands by a merge
 	f.base = f.must(f.main, "git", "rev-parse", "HEAD")
 	f.must(f.main, "git", "checkout", "-q", "-b", "layer")
 	for _, n := range []string{"b", "d", "low"} {
@@ -90,11 +121,17 @@ func newEvalFixture(t *testing.T) *evalFixture {
 	f.must(f.main, "git", "add", "-A")
 	f.mustEnv(f.main, gitDate(now.Add(-80*time.Minute)), "git", "commit", "-q", "-m", "c0104: the change")
 	f.head = f.must(f.main, "git", "rev-parse", "HEAD")
+	f.write(f.main, "z-nile/e.go", "package e\n", 0o644)
+	f.must(f.main, "git", "add", "-A")
+	f.mustEnv(f.main, gitDate(now.Add(-77*time.Minute)), "git", "commit", "-q", "-m", "c0104: the fix")
+	f.fix = f.must(f.main, "git", "rev-parse", "HEAD")
 	f.seedItem("R0103", false, "issues: [c0104]", map[string]string{
-		"trace.md": "# trace\nCommit: " + f.head + "\n",
-		"final-review-001.md": "# final review 001\n\n### F1 [high] b is wrong\nWhere: `z-nile/not-in-diff.go:2`; `z-nile/b.go:1`\n\n" +
+		"trace.md": "# trace\nCommit: " + f.fix + "\n",
+		"final-review-001.md": "# final review 001\nInputs: HEAD " + f.head[:12] + " (fix " + f.fix[:9] + ", base " + f.base[:9] + "); `git diff origin/main...HEAD`\n\n" +
+			"### F1 [high] b is wrong\nWhere: `z-nile/not-in-diff.go:2`; `z-nile/b.go:1`\n\n" +
 			"### F2 [low] a nit in low\nWhere: `z-nile/low.go:3`\n\n" +
-			"### F3 [medium] d drops a case\nWhere: z-nile/d.go:4, z-nile/gone.go:9\n\nVerdict: changes\n",
+			"### F3 [medium] d drops a case\nWhere: z-nile/d.go:4, z-nile/gone.go:9\n\n" +
+			"### F4 [medium] e is missing\nWhere: `z-nile/e.go:1`\n\nVerdict: changes\n",
 	})
 	f.must(f.main, "git", "add", "-A")
 	f.mustEnv(f.main, gitDate(now.Add(-75*time.Minute)), "git", "commit", "-q", "-m", "R0103: final review 001")
@@ -106,6 +143,29 @@ func newEvalFixture(t *testing.T) *evalFixture {
 	f.must(f.main, "git", "checkout", "-q", "main")
 	f.mustEnv(f.main, gitDate(now.Add(-60*time.Minute)), "git", "merge", "-q", "--no-ff", "-m", "R0103: bind c0104", "layer")
 	f.must(f.main, "git", "push", "-q", "origin", "HEAD:main")
+
+	// R0121: its round 1 reviewed a commit of a branch since deleted (no ref holds it); R0123's round 1 names first a commit this
+	// repository does not hold, then one it holds
+	f.base0121 = f.must(f.main, "git", "rev-parse", "HEAD")
+	f.must(f.main, "git", "checkout", "-q", "-b", "gone")
+	f.write(f.main, "z-nile/g.go", "package g\n", 0o644)
+	f.must(f.main, "git", "add", "-A")
+	f.mustEnv(f.main, gitDate(now.Add(-58*time.Minute)), "git", "commit", "-q", "-m", "c0122: the change")
+	f.gone = f.must(f.main, "git", "rev-parse", "HEAD")
+	f.must(f.main, "git", "checkout", "-q", "main")
+	f.must(f.main, "git", "branch", "-q", "-D", "gone")
+	f.seedItem("R0121", false, "issues: [c0122]", map[string]string{
+		"final-review-001.md": "# final review 001\nInputs: HEAD " + f.gone + "\n\n### F1 [high] g breaks\nWhere: `z-nile/g.go:1`\n\nVerdict: changes\n",
+		"final-review-002.md": "# final review 002\n\nVerdict: approve\n",
+	})
+	f.seedItem("R0123", false, "issues: [c0124]", map[string]string{
+		"final-review-001.md": "# final review 001\nInputs: HEAD 0123abc45678 (origin/main " + f.base0121[:9] + ")\n\n### F1 [high] h breaks\nWhere: `z-nile/a.go:1`\n\nVerdict: changes\n",
+		"final-review-002.md": "# final review 002\n\nVerdict: approve\n",
+	})
+	f.commitPushAt("R0121 and R0123: final reviews", now.Add(-57*time.Minute))
+	f.moveToDone("R0121")
+	f.moveToDone("R0123")
+	f.land0121 = f.commitPushAt("R0121 and R0123: done", now.Add(-56*time.Minute))
 
 	// f0120: its design merged three hours ago; the owner changed guess G2 an hour ago
 	f.seedItem("f0120", false, "", map[string]string{"guesses.md": "# guesses\n- G1 (design, 2026-12-01): first Chose: a Why: b\n- G2 (design, 2026-12-01): which folder Chose: c Why: d\n"})
@@ -181,10 +241,48 @@ func TestF0533EvalCaseFromVerdictChange(t *testing.T) {
 		"z-nile/evals/zz-review/cases/r0103-r1-demo-r0103/input.md", "    kind: catch\n", "    mode: final\n",
 		"    base: "+f.base+"\n", "    head: "+f.head+"\n", "    verdict: changes\n", "    expect: [\"b.go\", \"d.go\"]\n",
 		"Must catch: ", "b is wrong", "d drops a case")
-	for _, never := range []string{"not-in-diff.go", "low.go", "gone.go", "a nit in low"} {
+	for _, never := range []string{"not-in-diff.go", "low.go", "gone.go", "a nit in low", "e.go", f.fix, "Keep: "} {
 		if strings.Contains(c, never) {
-			t.Errorf("the case names %s (outside the replayed change, or a low finding's):\n%s", never, c)
+			t.Errorf("the case names %s (outside the replayed change, a low finding's, the fix trace.md names, or a keep line "+
+				"for a head a ref holds):\n%s", never, c)
 		}
+	}
+}
+
+// The head is the commit round k's Inputs: line names first; a head no ref holds gets a keep line; a first commit the
+// repository lacks, a line naming no commit and a raft a compaction renamed are not ready.
+func TestF0533EvalCaseHeadFromTheRound(t *testing.T) {
+	f := newEvalFixture(t)
+	refsBefore := f.refs()
+	sec := section(f.mustDream(nil), "Eval cases")
+	c := evalCase("\n## Eval cases\n"+sec, "r0121-r1-demo-r0121")
+	wantAll(t, "the case of a head no ref holds", c,
+		"    head: "+f.gone+"\n", "    base: "+f.base0121+"\n", "    expect: [\"g.go\"]\n",
+		"Keep: no ref holds "+f.gone+"; before filing the case run `git update-ref refs/z-nile/evals/r0121-r1-demo-r0121 "+f.gone+"`")
+	for id, why := range map[string]string{
+		"r0123-r1-demo-r0123": "not ready: 0123abc45678 is not in this repository",
+		"r0117-r1-demo-r0117": "not ready: round 001 of R0117 names no commit",
+		"r0109-r1-demo-r0108": "not ready: R0109's history is cut at ",
+	} {
+		e := evalCase("\n## Eval cases\n"+sec, id)
+		if !strings.Contains(e, why) || strings.Contains(e, "kind: catch") {
+			t.Errorf("%s is not %q:\n%s", id, why, sec)
+		}
+	}
+	if f.refs() != refsBefore {
+		t.Error("zn dream wrote a ref")
+	}
+}
+
+// An id a compaction gave to an item still in the backlog lands at its own add after the compaction: a ready defect case
+// with that commit, and a lesson candidate new by that date (the older item under the same id was done and is cut).
+func TestF0533RenamedInTheBacklogLandsLater(t *testing.T) {
+	f := newEvalFixture(t)
+	report := f.mustDream(nil, "--since", "1d")
+	wantAll(t, "the defect of an item renamed in the backlog", evalCase(report, "d0114-demo-d0114"),
+		"    commit: "+f.landC0111+"\n", "    capture: c0111\n", "    expect: [\"k.go\"]\n")
+	if lessons := section(report, "Lesson candidates"); !strings.Contains(lessons, "zz-demo/renamed-before-it-landed (2 items, new)") {
+		t.Errorf("an item renamed in the backlog and landed inside the window is not new:\n%s", lessons)
 	}
 }
 

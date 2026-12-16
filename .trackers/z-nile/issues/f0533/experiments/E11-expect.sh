@@ -2,7 +2,8 @@
 # f0533 E11: the eval-case derivations of the Design, run read-only on origin/main over E4's week: per defect with fixes:,
 # X's landing (the oldest first-parent commit adding **/done/X/X.md), the paths both landings changed outside tracker folders,
 # and those whose base name the defect's document names; per raft with a changes round answered by approve, head, base and the
-# base names of the high and medium findings' Where: paths that the replayed change touched.
+# base names of the high and medium findings' Where: paths that the replayed change touched. The head is the commit round k's
+# Inputs: line names first (review 002 F2), and the line says when no ref holds it.
 # Usage, from the checkout's top: ./zn run --time 300 -- bash .trackers/z-nile/issues/f0533/experiments/E11-expect.sh
 set -uo pipefail
 R=origin/main
@@ -36,10 +37,12 @@ for r in R0203 R0250 R0259 R0269 R0272 R0273 R0277 R0278 R0279; do
   done
   if [[ -z $k ]]; then echo "$r: no changes round answered by approve"; continue; fi
   add=$(git log $R --no-renames --diff-filter=A --format=%H -- ":(glob)**/$r/$(basename $k)" | tail -1)
-  tr=$(git ls-tree -r --name-only "$add" | grep -E "/$r/trace\.md$" | head -1)
-  head=$(git show "$add:$tr" 2>/dev/null | sed -n 's/^Commit: *\([0-9a-f]\{40\}\).*/\1/p' | head -1)
+  # the head: the first word of 7 to 40 hex characters holding a digit on round k's Inputs: line (what the round reviewed)
+  tok=$(git show "$R:$k" | grep -m1 '^Inputs:' | grep -oE '(^|[^0-9A-Za-z_])[0-9a-f]{7,40}($|[^0-9A-Za-z_])' | grep -oE '[0-9a-f]{7,40}' | grep -m1 '[0-9]')
+  [[ -z $tok ]] && { echo "$r $(basename $k): not ready: round names no commit"; continue; }
+  head=$(git rev-parse --verify --quiet "$tok^{commit}") || { echo "$r $(basename $k): not ready: $tok is not in this repository"; continue; }
   land=$(landing "$r")
-  [[ -z $head ]] && { echo "$r $(basename $k): not ready: no Commit: in trace.md"; continue; }
+  keep=""; [[ -z $(git for-each-ref --count=1 --contains "$head" --format='%(refname)') ]] && keep=" (no ref holds it: keep line)"
   base=$(git merge-base "$head" "$land^1")
   diffb=$(git diff --name-only "$base" "$head" | grep -vE '(^|/)\.trackers?/' | sed 's#.*/##' | sort -u)
   exp=""
@@ -51,5 +54,5 @@ for r in R0203 R0250 R0259 R0269 R0272 R0273 R0277 R0278 R0279; do
       done
     done < <(git show "$R:$k" | awk -v s="$sev" '$0 ~ "^### F[0-9]+ \\[" s "\\]" {on=1;next} /^### /{on=0} on && /^Where:/')
   done
-  echo "$r $(basename $k): head ${head:0:9} base ${base:0:9}; expect: ${exp:-(none: not ready)} [$(echo $exp | wc -w | tr -d ' ')]"
+  echo "$r $(basename $k): head ${head:0:9}$keep base ${base:0:9}; expect: ${exp:-(none: not ready)} [$(echo $exp | wc -w | tr -d ' ')]"
 done

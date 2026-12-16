@@ -15,6 +15,7 @@ import (
 
 type evalCase struct {
 	id, source, target, notReady string
+	keep                         string
 	input, gold, notes           string
 }
 
@@ -22,7 +23,8 @@ var (
 	titleRe   = regexp.MustCompile(`(?m)^title:\s*(.*)$`)
 	fixesRe   = regexp.MustCompile(`(?m)^fixes:\s*\[([^\]]*)\]`)
 	verdictRe = regexp.MustCompile(`(?m)^Verdict:\s*([a-z]+)`)
-	commitRe  = regexp.MustCompile(`(?m)^Commit:\s*([0-9a-f]{40})`)
+	inputsRe  = regexp.MustCompile(`(?m)^Inputs:(.*)$`)
+	hexRe     = regexp.MustCompile(`(?:^|[^0-9A-Za-z_])([0-9a-f]{7,40})(?:$|[^0-9A-Za-z_])`)
 	findingRe = regexp.MustCompile(`^### F[0-9]+ \[(high|medium|low)\]`)
 	whereTok  = regexp.MustCompile(`[A-Za-z0-9_./-]+\.[A-Za-z0-9]+`)
 	roundRe   = regexp.MustCompile(`/final-review-([0-9]{3})\.md$`)
@@ -201,19 +203,43 @@ func (r *run) evalCases(done []item, lands map[string]landing, blobs map[string]
 			title := strings.TrimSpace(first(titleRe.FindStringSubmatch(doc)))
 			c := evalCase{id: fmt.Sprintf("%s-r%d-%s", strings.ToLower(raft), kn, rules.Kebab(title, 3)), source: "verdict change " + raft + " round " + k, target: "zz-review"}
 			addK, _ := r.added(raft, filepath.Base(rounds[n-1]))
-			trace := ""
-			if addK != "" {
-				for _, p := range strings.Split(mustOut(r.git("ls-tree", "-r", "--name-only", addK)), "\n") {
-					if strings.HasSuffix(p, "/"+raft+"/trace.md") {
-						trace, _ = r.git("show", addK+":"+p)
+			// a raft a compaction renamed at or after the commit that added round k: its rounds' adds under today's id are
+			// the compaction's own, so its history is cut
+			cutBy := ""
+			for _, rn := range r.renames {
+				if guardutil.Resets(rn.ids, rn.read, raft) {
+					if _, code := r.git("merge-base", "--is-ancestor", addK, rn.sha); code == 0 {
+						cutBy = rn.sha
 					}
 				}
 			}
-			head := first(commitRe.FindStringSubmatch(trace))
-			if head == "" {
-				c.notReady = "no Commit: in " + raft + "'s trace.md when round " + k + " was added"
+			if cutBy != "" {
+				c.notReady = fmt.Sprintf("%s's history is cut at %s (an id change)", raft, cutBy[:12])
 				cases = append(cases, c)
 				continue
+			}
+			// the head: the first commit-like word of round k's Inputs: line, which names what the round reviewed
+			tok := ""
+			for _, m := range hexRe.FindAllStringSubmatch(first(inputsRe.FindStringSubmatch(rb[specs[n-1]])), -1) {
+				if strings.ContainsAny(m[1], "0123456789") {
+					tok = m[1]
+					break
+				}
+			}
+			if tok == "" {
+				c.notReady = fmt.Sprintf("round %s of %s names no commit", k, raft)
+				cases = append(cases, c)
+				continue
+			}
+			head, code := r.git("rev-parse", "--verify", "--quiet", tok+"^{commit}")
+			head = strings.TrimSpace(head)
+			if code != 0 || head == "" {
+				c.notReady = tok + " is not in this repository"
+				cases = append(cases, c)
+				continue
+			}
+			if held, _ := r.git("for-each-ref", "--count=1", "--contains", head, "--format=%(refname)"); strings.TrimSpace(held) == "" {
+				c.keep = fmt.Sprintf("Keep: no ref holds %s; before filing the case run `git update-ref refs/z-nile/evals/%s %s`\n", head, c.id, head)
 			}
 			baseOf := r.rev
 			if l, ok := lands[raft]; ok && !l.cut {
@@ -338,6 +364,7 @@ func (r *run) evalCases(done []item, lands map[string]landing, blobs map[string]
 			continue
 		}
 		dir := "z-nile/evals/" + c.target + "/cases/" + c.id + "/"
+		b.WriteString(c.keep)
 		if !r.dirs["z-nile/evals/"+c.target] {
 			fmt.Fprintf(&b, "Suite `z-nile/evals/%s/` is not on %s yet.\n", c.target, r.revName)
 		}

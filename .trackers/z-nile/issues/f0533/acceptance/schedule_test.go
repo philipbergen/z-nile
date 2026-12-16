@@ -1,8 +1,10 @@
 package f0533_acceptance_test
 
 // AC8: zn dream schedule on|status|off through fake launchctl (macOS) or crontab (Linux) and a temporary HOME. No test here can
-// reach a real launchctl or crontab: the fakes come first on PATH, and the refusal case puts a link to /usr/bin/false (or
-// /bin/false) first, which does nothing whatever dream does with it.
+// reach a real launchctl or crontab: the fixture's PATH is only its stubs folder and its tools folder, and the tools folder
+// holds no scheduler (noRealTools fails the test if it did); the refusal case puts in the stubs folder a link to
+// /usr/bin/false (or /bin/false), which does nothing whatever dream does with it. The launchd and cron rules on every machine
+// are the in-package tests' (TestScheduleCron*, TestScheduleLaunchd*), against a fake Runner.
 
 import (
 	"fmt"

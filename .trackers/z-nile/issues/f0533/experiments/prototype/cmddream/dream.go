@@ -48,6 +48,13 @@ type run struct {
 	nDone, nOneOff int
 	nSessions      int
 	nRework, nDocs int
+	renames        []rename // the compaction commits on R's first-parent line and the ids each renamed
+}
+
+type rename struct {
+	sha  string
+	ids  map[string]bool
+	read bool
 }
 
 func (r *run) git(args ...string) (string, int) {
@@ -68,7 +75,7 @@ func Main(args []string, dir string, environ []string, stdout, stderr io.Writer)
 			cliName = args[i+1]
 			i++
 		case args[i] == "schedule":
-			return Schedule(ctx, args[i+1:], dir, environ, stdout, stderr)
+			return ScheduleMain(ctx, args[i+1:], dir, environ, stdout, stderr)
 		default:
 			fmt.Fprintln(stderr, "usage: zn dream [--since 1d|7d] [--cli <name>] | zn dream schedule on [--cli <name>]|off|status")
 			return 2
@@ -211,6 +218,7 @@ func (r *run) landings() map[string]landing {
 			}
 		}
 		cuts = append(cuts, cut{sha, pos, ids, read && len(maps) > 0, done})
+		r.renames = append(r.renames, rename{sha, ids, read && len(maps) > 0})
 	}
 	res := map[string]landing{}
 	for id, as := range adds {
@@ -575,21 +583,31 @@ func (r *run) audit(cliName string, docs []string) string {
 	if cliName != "claude" {
 		return skip(cliName + " tool calls cannot be checked, so the step could read outside its folder")
 	}
-	models, _ := r.git("show", r.rev+":.models.toml")
-	model, effort := "", ""
-	if m := regexp.MustCompile(`(?ms)^\[clis\.` + cliName + `\]\n.*?^light = \{ model = "([^"]+)", effort = "([^"]+)" \}`).FindStringSubmatch(models); m != nil {
-		model, effort = m[1], m[2]
-	}
-	if model == "" {
-		return skip("no light alias for " + cliName + " in .models.toml")
-	}
-	limit := rules.AuditMaxTokens
-	if m := regexp.MustCompile(`(?ms)^\[activities\.design-review\]\n.*?^max_tokens = ([0-9]+)`).FindStringSubmatch(models); m != nil {
-		var n int
-		fmt.Sscan(m[1], &n)
-		if n < limit {
-			limit = n
+	// layers: the .models.toml files at R, read and validated by the tree's one reader (guardutil.WalkAt over R's blobs);
+	// the build resolves the model with f0529's ResolveActivityAlias, which the prototype stands in for with ResolveAlias
+	// (the fixture has no review table, where the two agree)
+	cfg, err := guardutil.WalkAt(".", func(rel string) (string, bool) {
+		if !r.tree[rel] {
+			return "", false
 		}
+		t, code := r.git("show", r.rev+":"+rel)
+		return t, code == 0
+	}, nil)
+	if err != nil {
+		return skip(".models.toml at " + r.rev[:12] + ": " + err.Error())
+	}
+	spec, _, err := guardutil.ResolveAlias(cfg.Layers, cliName, "light")
+	if err != nil || spec == nil {
+		why := "no light alias for " + cliName
+		if err != nil {
+			why = err.Error()
+		}
+		return skip(why)
+	}
+	model, effort := spec.Model, spec.Effort
+	limit := rules.AuditMaxTokens
+	if a, ok := cfg.Activities["design-review"]; ok && a.MaxTokens > 0 && a.MaxTokens < limit {
+		limit = a.MaxTokens
 	}
 	home := envGet(r.environ, "HOME")
 	work := filepath.Join(home, ".cache", "zn", "dream-work")

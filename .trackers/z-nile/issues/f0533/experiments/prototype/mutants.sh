@@ -30,4 +30,39 @@ m landing-newest-not-oldest internal/cmd/dream/dream.go 's/if newest < 0 \|\| or
 m landing-ignores-the-map internal/cmd/dream/dream.go 's/if guardutil\.Resets\(c\.ids, c\.read, id\)/if false/' 'EvalCaseNotReady'
 m landing-renamed-done-not-cut internal/cmd/dream/dream.go 's/if newest >= 0 && by\.done\[id\] \{/if false {/' 'EvalCaseNotReady'
 m schedule-any-plist-is-ours internal/cmd/dream/schedule.go 's/return strings\.Contains\(text, "<key>Label<\/key><string>"/return true || strings.Contains(text, "<key>Label<\/key><string>"/' 'ScheduleLeavesAForeignJob'
+# review 002 F3: one mutant per ScanCall rule, each killed by its own case
+m scan-allows-dollar internal/dream/model.go 's/ContainsAny\(t, "\$/ContainsAny(t, "/' 'ReadOutside'
+m scan-allows-backtick internal/dream/model.go 's/ContainsAny\(t, "\$`/ContainsAny(t, "\$/' 'ReadOutside'
+m scan-allows-star internal/dream/model.go 's/`\*\?\[/`?[/' 'ReadOutside'
+m scan-allows-question internal/dream/model.go 's/\*\?\["/*["/' 'ReadOutside'
+m scan-allows-bracket internal/dream/model.go 's/\*\?\["/*?"/' 'ReadOutside'
+m scan-allows-dotdot internal/dream/model.go 's/strings\.Contains\(t, "\.\."\) \|\|/false ||/' 'ReadOutside'
+m scan-allows-cd internal/dream/model.go 's/ \|\| t == "cd"//' 'ReadOutside'
+m scan-allows-absolute-outside internal/dream/model.go 's/if !ok \{\n(\t+)return false/if !ok \&\& false {\n$1return false/' 'ReadOutside'
+m scan-allows-relative-outside internal/dream/model.go 's/if !strings\.HasPrefix\(t, "docs\/"\) && !strings\.HasPrefix\(t, "\.\/docs\/"\) \{/if false {/' 'ReadOutside'
+m scan-needs-no-docs internal/dream/model.go 's/return inside\n/return inside || true\n/' 'ReadOutside'
+m scan-drops-dot-docs internal/dream/model.go 's/ && !strings\.HasPrefix\(t, "\.\/docs\/"\)//' 'ReadOutside'
+m scan-physical-spelling-only internal/cmd/dream/dream.go 's/\[\]string\{dir, pdir\}/[]string{pdir}/' 'ReadOutside'
+# review 002 F1: the models reader's refusal
+m models-refusal-ignored internal/cmd/dream/dream.go 's/if err != nil \{\n(\t+)return skip\("\.models\.toml at "/if false {\n$1return skip(".models.toml at "/' 'RefusedModels'
+# review 002 F2: the head of a verdict change
+m head-last-token internal/cmd/dream/eval.go 's/tok = m\[1\]\n(\t+)break/tok = m[1]/' 'EvalCaseFromVerdictChange'
+m head-missing-not-refused internal/cmd/dream/eval.go 's/if code != 0 \|\| head == "" \{/if (code != 0 || head == "") \&\& false {/' 'EvalCaseHeadFromTheRound'
+m keep-line-always internal/cmd/dream/eval.go 's/strings\.TrimSpace\(held\) == ""/(strings.TrimSpace(held) == "" || true)/' 'EvalCaseFromVerdictChange'
+m keep-line-never internal/cmd/dream/eval.go 's/strings\.TrimSpace\(held\) == ""/(strings.TrimSpace(held) == "" \&\& false)/' 'EvalCaseHeadFromTheRound'
+m raft-cut-ignored internal/cmd/dream/eval.go 's/if cutBy != "" \{/if false {/' 'EvalCaseHeadFromTheRound'
+# review 002 F6: an id renamed while not done lands at its later add
+m landing-renamed-in-backlog-cut internal/cmd/dream/dream.go 's/if newest >= 0 && by\.done\[id\] \{/if newest >= 0 {/' 'RenamedInTheBacklog'
+# review 002 F9: the orders
+m lessons-new-not-first internal/dream/lessons.go 's/return out\[i\]\.New\n/return !out[i].New\n/' 'NewInTheWindowComesFirst'
+m lessons-fewer-first internal/dream/lessons.go 's/return out\[i\]\.Items > out\[j\]\.Items/return out[i].Items < out[j].Items/' 'NewInTheWindowComesFirst'
+m lessons-key-reversed internal/dream/lessons.go 's/return out\[i\]\.Key < out\[j\]\.Key/return out[i].Key > out[j].Key/' 'NewInTheWindowComesFirst'
+m taste-oldest-first internal/dream/taste.go 's/return all\[i\]\.at\.After\(all\[j\]\.at\)/return all[i].at.Before(all[j].at)/' 'TasteFromRulingChanges'
+m taste-text-reversed internal/dream/taste.go 's/return all\[i\]\.key < all\[j\]\.key/return all[i].key > all[j].key/' 'TasteFromRulingChanges'
+# review 002 F10: the window's length
+m window-25-hours internal/dream/dream.go 's/\* 24 \* time\.Hour\), To/* 25 * time.Hour), To/' 'Window'
+# review 002 F8 and F11: the schedule's rules, in-package against the fake Runner
+m cron-any-exit-1-is-empty internal/cmd/dream/schedule.go 's/case code == 1 && strings\.Contains\(strings\.ToLower\(errText\), "no crontab"\):/case code == 1:/' 'DocsNameDream'
+m launchd-off-ignores-bootout internal/cmd/dream/schedule.go 's/if code != 0 \{\n(\t+)\/\/ a job that is not loaded/if false {\n$1\/\/ a job that is not loaded/' 'DocsNameDream'
+m cron-any-failure-is-empty internal/cmd/dream/schedule.go 's/default:\n(\t+)return nil, "", fmt\.Errorf\("crontab -l failed \(%d\): %s", code, strings\.TrimSpace\(errText\)\)/default:\n$1out = ""/' 'DocsNameDream'
 exit $fails

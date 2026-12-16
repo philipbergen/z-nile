@@ -42,6 +42,25 @@ hygiene() {
       echo "internal/dream imports a z-nile package other than internal/taste" >&2
       exit 1
     fi
+    # a system tool or model CLI is named by its bare name only, never by an absolute path
+    local abs
+    abs=$(find internal/dream internal/cmd/dream -name '*.go' ! -name '*_test.go' -exec grep -HnE '"/[^"]*/(launchctl|crontab|claude|agy|agent|cursor-agent|grok|kimi)"' {} + || true)
+    [[ -z $abs ]] || {
+      echo "an absolute path to a scheduler or model CLI in the packages' sources:" >&2
+      echo "$abs" >&2
+      exit 1
+    }
+    # every named in-package case exists (a -run that matches nothing passes, so the names are listed first)
+    local listed name
+    listed=$(GOTELEMETRY=off go test -list '.*' ./internal/cmd/dream ./cmd/znlive) || exit 1
+    for name in TestScheduleCronFirstOn TestScheduleCronOnTwice TestScheduleCronKeepsForeignLines \
+      TestScheduleCronFailedListWritesNothing TestScheduleCronQuoteInPath TestScheduleCronStatus TestScheduleLaunchdOnStatusOff \
+      TestScheduleLaunchdOffBootoutFails TestScheduleLaunchdForeignPlist TestAuditDeadline TestLiveSpecsWatchEveryGoSource; do
+      grep -qx "$name" <<<"$listed" || {
+        echo "go test -list does not name $name" >&2
+        exit 1
+      }
+    done
     # shellcheck source=/dev/null
     source "$FENCE" || exit 1
     GOTELEMETRY=off go vet "${pkgs[@]}" &&
@@ -58,15 +77,15 @@ check "AC3: Taste candidates from two or more Claude sessions or tickets with gu
   accept "$A/fixture_test.go" "$A/taste_test.go"
 check "AC4: Doc audit lists dead paths and unknown ./zn subcommands with doc and line, skipping fenced, planned, placeholder and extensionless spans, and marks a tool-named file may not exist yet" \
   accept "$A/fixture_test.go" "$A/audit_test.go"
-check "AC5: the model step's pairs print quoted with their places and diff, the seed is found or missed, on the light review alias with its cap" \
-  accept "$A/fixture_test.go" "$A/taste_test.go" "$A/audit_test.go" "$A/model_test.go" -run 'TestF0533(ContradictionPairsAndSeed|SeedMissed)$'
-check "AC6: the model step sees only doc copies outside the checkout, a tool call outside its folder discards the answer, and no CLI prints doc audit skipped" \
+check "AC5: the model step's pairs print quoted with their places and diff, the seed is found or missed, on the light review alias with its cap, and a refused .models.toml skips it" \
+  accept "$A/fixture_test.go" "$A/taste_test.go" "$A/audit_test.go" "$A/model_test.go" -run 'TestF0533(ContradictionPairsAndSeed|SeedMissed|RefusedModelsSkipTheAudit)$'
+check "AC6: the model step sees only doc copies outside the checkout, a tool call breaking any scan rule discards the answer, and no CLI prints doc audit skipped" \
   accept "$A/fixture_test.go" "$A/taste_test.go" "$A/audit_test.go" "$A/model_test.go" -run 'TestF0533(ModelStepSeesOnlyDocCopies|ReadOutsideDiscardsTheAnswer|NoCLISkipsTheAudit)$'
-check "AC7: Eval cases proposes f0529 cases (input.md, gold.md, notes.md) from defects, verdict changes and guess changes in the window, or not ready, and writes no suite file" \
+check "AC7: Eval cases proposes f0529 cases (input.md, gold.md, notes.md) from defects, verdict changes (head from the round's Inputs line, with a keep line) and guess changes in the window, or not ready, and writes no suite file or ref" \
   accept "$A/fixture_test.go" "$A/evalcases_test.go"
 check "AC8: dream schedule on, status and off install, report and remove one nightly job through fakes, leave a foreign job, and refuse a real tool in a check run" \
   accept "$A/fixture_test.go" "$A/schedule_test.go"
-check "AC9: no .luau in acceptance, internal/dream's own files are pure, gofmt, go vet, the packages' tests and the live watch files pass" \
+check "AC9: no .luau in acceptance, internal/dream's own files are pure, no absolute tool path, gofmt, go vet, the named package tests listed and passing, and the live watch test listed and passing" \
   hygiene
 check "AC10: zz-rules allows ./zn dream in the main checkout and has its row, and the README Roadmap has the f0533 row" \
   accept "$A/fixture_test.go" "$A/docs_test.go"

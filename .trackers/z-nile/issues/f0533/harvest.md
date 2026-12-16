@@ -13,3 +13,14 @@
 - design-review-001 F13 (erred z-design): z-design/probe-free-cli-lines-in-prep
 - design-review-001 F14 (erred z-design): one-off: the docs specs were named to run while Luau specs are suspended, as lesson zz-test/no-vacuous-pass (outside this step group) warns
 - design-review-001 F15 (erred z-design): z-design/open-bullets-use-finding-ids
+- design-review-002 F1 (erred zz-test, upstream z-design): zz-test/one-rule-one-function
+- design-review-002 F2 (erred z-design, upstream zz-test): zz-test/measure-hand-written-readers-on-the-corpus
+- design-review-002 F3 (erred zz-test, upstream z-design): zz-test/guard-needs-its-own-case
+- design-review-002 F4 (erred zz-test, upstream z-design): zz-test/specs-set-host-markers-explicitly
+- design-review-002 F5 (erred z-design, upstream zz-review): z-design/trace-each-outcome-through-its-consumers
+- design-review-002 F6 (erred z-design, upstream zz-test): zz-test/kill-mutants-where-the-value-is-built
+- design-review-002 F7 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-002 F8 (erred z-design, upstream zz-test): zz-test/pin-fail-safes-where-they-act
+- design-review-002 F9 (erred zz-test, upstream zz-review): zz-test/kill-mutants-where-the-value-is-built
+- design-review-002 F10 (erred zz-test, upstream z-design): zz-test/split-checks-share-one-boundary
+- design-review-002 F11 (erred z-design): one-off: guesses kept wording a later round superseded, and three small statements (where layers come from, the fixture's PATH, off after a failed bootout) were left implied

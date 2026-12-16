@@ -180,6 +180,20 @@ func (f *fixture) run(dir string, extra []string, name string, args ...string) (
 	defer cancel()
 	if name == "zn" {
 		name = f.zn
+	} else if !strings.Contains(name, "/") {
+		// exec.Command looks a bare name up on the test's own PATH, where a dispatched step puts z-nile/bin's git wrapper
+		// first; the fixture's commands are found on the fixture's PATH only (review 002 F4)
+		found := ""
+		for _, d := range []string{f.stubs, f.tools} {
+			if st, err := os.Stat(filepath.Join(d, name)); err == nil && !st.IsDir() {
+				found = filepath.Join(d, name)
+				break
+			}
+		}
+		if found == "" {
+			f.t.Fatalf("%s is not on the fixture's PATH (%s, %s)", name, f.stubs, f.tools)
+		}
+		name = found
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
@@ -231,7 +245,8 @@ const (
 	issueCheck = "#!/usr/bin/env bash\nHERE=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd -P)\"\n" +
 		"source \"$(git -C \"$HERE\" rev-parse --show-toplevel)/z-nile/lib/ac.sh\"\ncheck \"AC1: demo holds\" true\nfinish\n"
 
-	// fixtureModels names claude's aliases and the design-review activity the audit's light review alias is read for.
+	// fixtureModels is f0529's fixture text, which every .models.toml reader accepts (all activity tables); the audit reads
+	// design-review's max_tokens and claude's light alias from it.
 	fixtureModels = `[dispatch]
 auto_merge = []
 stall_seconds = 60
@@ -243,11 +258,49 @@ light = { model = "claude-sonnet-5-5", effort = "medium" }
 heavy = { model = "claude-opus-5-5", effort = "high" }
 ultra = { model = "claude-fable-5-2", effort = "high" }
 
+[clis.agy]
+heavy = { model = "gemini-4-neon-high" }
+ultra = { model = "gemini-4-carbon-high" }
+
+[activities.idea]
+max_tokens = 500000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 500000
+all = "light"
+[activities.design]
+max_tokens = 3000000
+easy = "xlight"
+normal = "heavy"
+risky = "heavy"
 [activities.design-review]
 max_tokens = 3000000
 easy = "light"
 normal = "heavy"
 risky = "ultra"
+[activities.raft]
+max_tokens = 3000000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.raft-review]
+max_tokens = 3000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.code]
+max_tokens = 12000000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.final-review]
+max_tokens = 3000000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.approve]
+max_tokens = 3000000
+all = "heavy"
 `
 
 	// The instruction docs. AGENTS.md:2 names an unknown subcommand, :3 a dead path; :5 is fenced, :7 planned, :8 holds a
@@ -287,12 +340,28 @@ func newFixture(t *testing.T) *fixture {
 			t.Fatal(err)
 		}
 	}
+	// the plain tools come from the caller's PATH without z-nile/bin, whose git wrapper needs the dispatcher's ZN_REAL_GIT
+	var lookup []string
+	for _, d := range filepath.SplitList(os.Getenv("PATH")) {
+		if d != "" && !strings.HasSuffix(filepath.ToSlash(filepath.Clean(d)), "/z-nile/bin") {
+			lookup = append(lookup, d)
+		}
+	}
 	for _, name := range systemTools {
-		if p, err := exec.LookPath(name); err == nil {
+		for _, d := range lookup {
+			p := filepath.Join(d, name)
+			st, err := os.Stat(p)
+			if err != nil || st.IsDir() || st.Mode()&0o111 == 0 {
+				continue
+			}
 			if real, err := filepath.EvalSymlinks(p); err == nil && !strings.Contains(real, string(os.PathSeparator)+".cache"+string(os.PathSeparator)) {
 				_ = os.Symlink(p, filepath.Join(f.tools, name))
 			}
+			break
 		}
+	}
+	if _, err := os.Lstat(filepath.Join(f.tools, "git")); err != nil {
+		t.Fatal("no git on PATH outside z-nile/bin to link into the fixture's tools")
 	}
 	f.noRealTools()
 	for _, name := range []string{"open", "xdg-open"} {
@@ -331,16 +400,13 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
-// noRealTools fails the test when a scheduler or a model CLI resolves through the fixture's PATH to anything but a fake in
-// the stubs folder.
+// noRealTools keeps systemTools honest: it fails the test when a scheduler or a model CLI is linked into the tools folder,
+// the only place on the fixture's PATH besides the fakes.
 func (f *fixture) noRealTools() {
 	f.t.Helper()
 	for _, name := range forbiddenTools {
-		for _, dir := range []string{f.stubs, f.tools} {
-			p := filepath.Join(dir, name)
-			if _, err := os.Lstat(p); err == nil && dir != f.stubs {
-				f.t.Fatalf("%s resolves to %s through the fixture's PATH: only a fake in the stubs folder may", name, p)
-			}
+		if _, err := os.Lstat(filepath.Join(f.tools, name)); err == nil {
+			f.t.Fatalf("%s is linked into the fixture's tools: only a fake in the stubs folder may answer to it", name)
 		}
 	}
 }
@@ -546,7 +612,8 @@ func (f *fixture) jobHash() string {
 }
 
 // stream is a claude stream-json answer holding text in an assistant turn and the result, with usage; each input adds a tool
-// call before it (name "Tool", the input as given; the fake replaces @PWD@ in it with its own folder).
+// call before it (name "Tool", the input as given; the fake replaces @PWD@ in it with its own folder's physical path and
+// @LPWD@ with its logical one, under $HOME as dream made it).
 func stream(text string, inputs ...map[string]any) string {
 	usage := map[string]any{"input_tokens": 10, "output_tokens": 5}
 	var lines []string
@@ -582,7 +649,7 @@ d="$L/claude-$n"
 pwd -P > "$d/pwd"; echo "$model" > "$d/model"; printf '%s' "$prompt" > "$d/prompt"
 find . -type f | LC_ALL=C sort > "$d/files"
 sed -n 3p docs/z-nile/README.md > "$d/readme3" 2>/dev/null
-sed "s|@PWD@|$(pwd -P)|g" "$C/answer.jsonl"
+sed -e "s|@PWD@|$(pwd -P)|g" -e "s|@LPWD@|$HOME/.cache/zn/dream-work/$(basename "$(pwd -P)")|g" "$C/answer.jsonl"
 `
 	f.write(f.stubs, "claude", script, 0o755)
 }

@@ -2,7 +2,7 @@
 # f0533 E12 (design-review-001 F1): run the sequestered acceptance against the prototype adapter. Copies z-nile/go and
 # z-nile/lib/fence.sh into a scratch folder under this checkout's z-nile/.cache, adds the prototype's internal/dream, a stub of
 # f0531's taste.CandidateLine, the prototype adapter as internal/cmd/dream and a hook that sends `zn dream` to it, then runs
-# every acceptance file from the copy, in the signal jail, with TMPDIR inside .cache. Reads the checkout; writes only .cache.
+# the packages' own tests and every acceptance file from the copy, in the signal jail, with TMPDIR inside .cache. Reads the checkout; writes only .cache.
 # Usage, from the checkout's top: ./zn run --time 1500 -- bash .trackers/z-nile/issues/f0533/experiments/prototype/accept.sh [go test flags]
 # A mutant: MUT_FILE=<path under the copied z-nile/go> MUT_EXPR=<perl -0 substitution>; it must change the file.
 set -euo pipefail
@@ -28,4 +28,11 @@ export GOTELEMETRY=off GOTOOLCHAIN=local
 # shellcheck source=/dev/null
 source "$T/z-nile/lib/fence.sh"
 cd "$G"
+# the packages' own tests first (the schedule's launchd and cron cases against a fake Runner), then the acceptance
+set +e
+TMPDIR="$W/tmp" pickman_signal_jail -- go test -count=1 -timeout 300s -v ./internal/dream ./internal/cmd/dream >"$W/inpkg.log" 2>&1
+rc=$?
+set -e
+grep -E '^(--- |ok|FAIL)' "$W/inpkg.log" || true
+[[ $rc -eq 0 ]] || { tail -30 "$W/inpkg.log"; echo "--- FAIL: the packages' own tests"; exit 1; }
 TMPDIR="$W/tmp" ZN_ROOT="$W" pickman_signal_jail -- go test -count=1 -timeout 1200s -v "$@" "$A"/*.go

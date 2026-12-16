@@ -22,6 +22,8 @@ func TestF0533WindowEndsAndDays(t *testing.T) {
 		"f0135": {isoUTC(now.Add(-time.Hour)), "G1", "no, three days"},
 		"f0136": {isoUTC(now.Add(-24 * time.Hour)), "G1", "no, one day exactly"},
 		"f0137": {isoUTC(now.Add(-time.Hour)), "G1", "no, one day exactly"},
+		"f0138": {isoUTC(now.Add(-24*time.Hour - time.Second)), "G1", "no, a day and a second"},
+		"f0139": {isoUTC(now.Add(-time.Hour)), "G1", "no, a day and a second"},
 	}
 	for id, e := range entries {
 		f.seedItem(id, false, "", map[string]string{"rework.md": reworkText(e)})
@@ -55,7 +57,7 @@ func TestF0533WindowEndsAndDays(t *testing.T) {
 		t.Error("the default window is not 7d")
 	}
 	taste := section(def, "Taste candidates")
-	for _, want := range []string{"boundary in", "three days", "one day exactly", "a three-day session"} {
+	for _, want := range []string{"boundary in", "three days", "one day exactly", "a day and a second", "a three-day session"} {
 		if !strings.Contains(taste, want) {
 			t.Errorf("under 7d Taste candidates lacks %q:\n%s", want, taste)
 		}
@@ -74,7 +76,7 @@ func TestF0533WindowEndsAndDays(t *testing.T) {
 	if !strings.Contains(taste, "one day exactly") {
 		t.Errorf("under 1d an entry exactly 24 hours old is not in the window:\n%s", taste)
 	}
-	for _, never := range []string{"boundary in", "three days", "boundary out", "a three-day session"} {
+	for _, never := range []string{"boundary in", "three days", "boundary out", "a day and a second", "a three-day session"} {
 		if strings.Contains(taste, never) {
 			t.Errorf("under 1d Taste candidates holds %q:\n%s", never, taste)
 		}
