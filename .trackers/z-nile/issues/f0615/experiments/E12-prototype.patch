@@ -145,10 +145,10 @@ index 000000000..cd8102a19
 +}
 diff --git a/z-nile/go/internal/gittest/template.go b/z-nile/go/internal/gittest/template.go
 new file mode 100644
-index 000000000..2204cfe51
+index 000000000..2ead4844c
 --- /dev/null
 +++ b/z-nile/go/internal/gittest/template.go
-@@ -0,0 +1,161 @@
+@@ -0,0 +1,167 @@
 +package gittest
 +
 +import (
@@ -158,6 +158,7 @@ index 000000000..2204cfe51
 +	"os"
 +	"path/filepath"
 +	"regexp"
++	"sort"
 +	"strings"
 +	"sync"
 +	"testing"
@@ -206,8 +207,8 @@ index 000000000..2204cfe51
 +		made = append(made, dir)
 +		madeMu.Unlock()
 +		build(t, dir) // a Fatalf here ends this goroutine: tp.err keeps the generic message
-+		if leak := unlisted(dir, rewrite); leak != "" {
-+			tp.err = fmt.Sprintf("gittest: template %s: %s holds the template's folder; name it in rewrite", key, leak)
++		if leak := unlisted(dir, rewrite); len(leak) > 0 {
++			tp.err = fmt.Sprintf("gittest: template %s: %s hold the template's folder; name each file in rewrite (a link cannot be rewritten)", key, strings.Join(leak, ", "))
 +			t.Fatalf("%s", tp.err)
 +			return
 +		}
@@ -253,9 +254,9 @@ index 000000000..2204cfe51
 +	return append(out, [2]string{tpl, dst})
 +}
 +
-+// unlisted names the first regular file (slash path) of the tree at dir, outside any objects or logs folder, that holds
-+// dir in either form and is not in rewrite; "" when there is none.
-+func unlisted(dir string, rewrite []string) string {
++// unlisted names every regular file (slash path) of the tree at dir, outside any objects or logs folder, that holds dir
++// in either form and is not in rewrite, and every symlink whose target holds it, sorted.
++func unlisted(dir string, rewrite []string) []string {
 +	listed := map[string]bool{}
 +	for _, r := range rewrite {
 +		listed[r] = true
@@ -264,34 +265,39 @@ index 000000000..2204cfe51
 +	if r, err := filepath.EvalSymlinks(dir); err == nil && r != dir {
 +		forms = append(forms, r)
 +	}
-+	found := ""
++	holds := func(b string) bool {
++		for _, f := range forms {
++			if strings.Contains(b, f) {
++				return true
++			}
++		}
++		return false
++	}
++	var found []string
 +	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-+		if err != nil || found != "" {
++		if err != nil {
 +			return nil
 +		}
 +		if d.IsDir() && (d.Name() == "objects" || d.Name() == "logs") {
 +			return filepath.SkipDir
 +		}
-+		if !d.Type().IsRegular() {
-+			return nil
-+		}
 +		rel, _ := filepath.Rel(dir, p)
 +		rel = filepath.ToSlash(rel)
-+		if listed[rel] {
-+			return nil
-+		}
-+		b, err := os.ReadFile(p)
-+		if err != nil {
-+			return nil
-+		}
-+		for _, f := range forms {
-+			if strings.Contains(string(b), f) {
-+				found = rel
-+				return nil
++		if d.Type()&fs.ModeSymlink != 0 {
++			if target, err := os.Readlink(p); err == nil && holds(target) {
++				found = append(found, rel)
 +			}
++			return nil
++		}
++		if !d.Type().IsRegular() || listed[rel] {
++			return nil
++		}
++		if b, err := os.ReadFile(p); err == nil && holds(string(b)) {
++			found = append(found, rel)
 +		}
 +		return nil
 +	})
++	sort.Strings(found)
 +	return found
 +}
 +

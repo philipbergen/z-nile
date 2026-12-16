@@ -15,3 +15,6 @@
 - design-review-002 F5 (erred z-design): one-off: a module-wide parallel pass had no race run; step 6 now runs one
 - design-review-002 F6 (erred z-design): one-off: a check.sh wrote through a fixed name at the top of .cache; it now removes the name and creates it exclusively
 - design-review-002 F7 (erred z-design): one-off: the fallback swallowed the selector's error; the gate now names it on stderr
+- design-review-003 F1 (erred z-design, upstream zz-review): z-design/late-pins-run-on-the-merged-deps-tree
+- design-review-003 F2 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-003 F3 (erred z-design): one-off: the guard was written without running the one build the plan names through it; the rewrite list and the message now follow newRig's real files

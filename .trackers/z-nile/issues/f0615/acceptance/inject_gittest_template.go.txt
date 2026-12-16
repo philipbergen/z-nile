@@ -285,3 +285,24 @@ func TestF0615TemplateRefusesAnUnlistedAbsolutePath(t *testing.T) {
 	}
 	CleanTemplates()
 }
+
+// A symlink whose target holds the template's folder reaches the template as a file holding it does (R9, review 003
+// F3): the key fails, and one message names every such file and link.
+func TestF0615TemplateRefusesALinkIntoTheTemplate(t *testing.T) {
+	linky := func(tb testing.TB, dir string) {
+		if err := os.MkdirAll(filepath.Join(dir, "repo"), 0o755); err != nil {
+			tb.Fatal(err)
+		}
+		if err := os.Symlink(filepath.Join(dir, "origin.git"), filepath.Join(dir, "repo", "origin-link")); err != nil {
+			tb.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "repo", "FETCH_HEAD"), []byte("abc\t\tbranch 'main' of "+dir+"/origin.git\n"), 0o644); err != nil {
+			tb.Fatal(err)
+		}
+	}
+	failed, _, msg := inGoroutineMsg(t, func(tb testing.TB) string { return Template(tb, "f0615-linky", nil, linky) })
+	if !failed || !strings.Contains(msg, "repo/origin-link") || !strings.Contains(msg, "repo/FETCH_HEAD") {
+		t.Errorf("a link into the template and a file holding its folder must both be named in the one failure; failed %v, message %q", failed, msg)
+	}
+	CleanTemplates()
+}

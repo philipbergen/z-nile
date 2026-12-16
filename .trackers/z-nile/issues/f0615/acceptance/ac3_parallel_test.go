@@ -2,7 +2,8 @@
 // top-level test and t.Run subtest in z-nile/go calls t.Parallel() or carries a `// serial: <reason>` line, and every
 // package whose tests use gittest.Template cleans its templates in TestMain. The real module keeps both; an injected
 // violation is named. gittest.Template behaves as R9 states. The campaign's one-time facts (porttest's once-built
-// template, dispatch's newRig on gittest.Template, payload's shared payload) hold at delivery.
+// template and parallel tests, delivered by c0644 in both copies of its files; dispatch's newRig on gittest.Template)
+// hold at delivery.
 package f0615
 
 import (
@@ -107,6 +108,7 @@ func TestF0615AC3_TemplateBehaves(t *testing.T) {
 		"TestF0615CleanTemplatesRemovesItsFolders",
 		"TestF0615TemplateSweepsKilledRuns",
 		"TestF0615TemplateRefusesAnUnlistedAbsolutePath",
+		"TestF0615TemplateRefusesALinkIntoTheTemplate",
 	} {
 		if !strings.Contains(r.stdout, "--- PASS: "+name) {
 			t.Errorf("%s must run and pass:\n%s", name, r.stdout)
@@ -234,17 +236,20 @@ func TestF0615AC3_CampaignFacts(t *testing.T) {
 		}
 	}
 
-	_, pay := parsePkg(t, "internal/payload")
-	shared := false
-	for _, f := range pay {
-		ast.Inspect(f, func(n ast.Node) bool {
-			if id, ok := n.(*ast.Ident); ok && id.Name == "sharedPayload" {
-				shared = true
-			}
-			return true
-		})
-	}
-	if !shared {
-		t.Errorf("internal/payload's tests must share the read-only fixture payload as sharedPayload, built once")
+	// porttest's three files and their promoted copy stay byte for byte alike: f0615 changes neither (c0644 does, R7)
+	for _, f := range []string{"port_golden_test.go", "port_cases_test.go", "port_cases_run_test.go"} {
+		mod, err := os.ReadFile(filepath.Join(goDir(t), "internal", "porttest", f))
+		if err != nil {
+			t.Errorf("read internal/porttest/%s: %v", f, err)
+			continue
+		}
+		cp, err := os.ReadFile(filepath.Join(top(t), "z-nile", "tests", "acceptance", "c0594", f))
+		if err != nil {
+			t.Errorf("read z-nile/tests/acceptance/c0594/%s: %v", f, err)
+			continue
+		}
+		if string(mod) != string(cp) {
+			t.Errorf("internal/porttest/%s differs from its promoted copy z-nile/tests/acceptance/c0594/%s: only a chore changes them, both at once", f, f)
+		}
 	}
 }
