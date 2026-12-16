@@ -37,5 +37,6 @@ z-nile/proof-cache.luau
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fencerules.luau
 z-nile/tests/lib/slow.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/run.luau
 z-nile/tests/tooling/repo-fence.spec.luau

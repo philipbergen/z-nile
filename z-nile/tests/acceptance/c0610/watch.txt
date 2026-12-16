@@ -17,5 +17,7 @@ z-nile/lib/scratch.sh
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fence.luau
 z-nile/tests/lib/scratch.luau
+z-nile/tests/lib/sealcore.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau

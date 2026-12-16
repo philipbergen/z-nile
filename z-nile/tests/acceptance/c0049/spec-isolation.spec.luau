@@ -11,7 +11,7 @@ local cachepaths = require("@tests/lib/cachepaths")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 -- c0120 override: the spec runs from its project's home after the move
-local projects = require("@znile/engine/projects")
+local projects = require("@tests/lib/testprojects")
 local t = require("@tests/lib/t")
 
 local PATTERN = "%." .. "cache/([%w_%-]+)" -- built by concatenation so this file never matches itself

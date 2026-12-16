@@ -1,6 +1,6 @@
 --!strict
 -- c0490: AC2: a transient failure creating or polling a task, or publishing, is retried.
-local OpenCloud = require("@scripts/lib/opencloud")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 

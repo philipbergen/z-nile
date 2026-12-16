@@ -134,4 +134,6 @@ z-nile/lib/watch.luau
 z-nile/lib/watchrewrite.luau
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fxclone.luau
+z-nile/tests/lib/sealcore.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/trackerfix.luau

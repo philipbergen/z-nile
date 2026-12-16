@@ -6,7 +6,7 @@
 -- spells them. The graph is seen from z-nile/, as the selector's callers see a home (paths into another home start with
 -- ../ only from inside a home; here the fixture lies below the current folder).
 local fs = require("@lune/fs")
-local graph = require("@znile/lib/graph")
+local graph = require("@tests/lib/graph")
 local t = require("@tests/lib/t")
 
 local base = ".cache/c0185-graph"

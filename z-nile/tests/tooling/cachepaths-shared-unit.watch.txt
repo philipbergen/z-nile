@@ -1,3 +1,4 @@
 z-nile/affected.luau
 z-nile/lib/select.luau
 z-nile/tests/lib/cachepaths.luau
+z-nile/tests/lib/testprojects.luau

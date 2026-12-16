@@ -7,7 +7,7 @@
 -- line needs a reviewer to add it here. The list covers scripts/ and z-nile/ (its .tracker/ documents aside) only: a
 -- write through a listed variable, or a write from the runner (tests/lib), is review's to catch (zz-test skill).
 local fs = require("@lune/fs")
-local projects = require("@znile/engine/projects")
+local projects = require("./testprojects")
 
 local cachepaths = {}
 

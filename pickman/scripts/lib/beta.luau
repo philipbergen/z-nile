@@ -2,7 +2,7 @@
 -- What the Beta publish does, as pure data (c0064): which places get which build, and the copy of a Rojo
 -- project with place ids written into it. scripts/deploy-beta and scripts/runtime-test act on the plan; this
 -- file decides it and is tested without Rojo or a network.
-local OpenCloud = require("@scripts/lib/opencloud")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local serde = require("@lune/serde")
 
 export type Place = "game" | "lobby"

@@ -1,6 +1,6 @@
 --!strict
 -- c0490: AC5: the pause between transient retries, and AC6: it does not eat the task timeout.
-local OpenCloud = require("@scripts/lib/opencloud")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 

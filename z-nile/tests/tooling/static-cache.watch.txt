@@ -15,3 +15,4 @@ z-nile/go/internal/cmd/watchcmd/net.go
 z-nile/lib/staticcache.luau
 z-nile/static-cache.luau
 z-nile/tests/lib/cachepaths.luau
+z-nile/tests/lib/testprojects.luau

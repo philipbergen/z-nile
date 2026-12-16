@@ -34,4 +34,5 @@ z-nile/lib/fence.sh
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fence.luau
 z-nile/tests/lib/testpool.luau
+z-nile/tests/lib/testprojects.luau
 zn

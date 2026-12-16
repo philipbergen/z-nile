@@ -6,3 +6,6 @@ z-nile/go/internal/cmd/deliveryutil/recording.go
 z-nile/lib/watch.luau
 z-nile/projects.toml
 z-nile/tests/lib/speccache.luau
+z-nile/tests/lib/testprojects.luau
+z-nile/tests/lib/testselect.luau
+z-nile/tests/lib/testwatch.luau

@@ -35,5 +35,6 @@ z-nile/local-limit.luau
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/run.luau
 z-nile/watch-trace.luau
