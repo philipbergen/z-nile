@@ -1,2 +1,3 @@
 # guesses
 - G1 (design, 2026-12-16): risk of c0645 Chose: easy Why: Wire final-review to agy's gemini-4-carbon in .models.toml; config/role alias change, no new CLI or adapter.
+- G2 (design, 2026-12-16): Which CLI runs final review: the Solution says the claude-path pins and claude preset rows should match agy's gemini-4-carbon ids Chose: Final review runs on agy (cli agy, carbon-medium at easy and normal, carbon-high at risky): [roles.final-review] becomes cli agy, and the three claude-preset final-review rows in models.go become CLI agy with carbon ids Why: A claude CLI cannot run a gemini id, and a binding row carries its own CLI, so moving the row to agy is the only way to make final review resolve to carbon without a new CLI or touching shared aliases (Non-goals)
