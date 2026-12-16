@@ -1,0 +1,11 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/c0282/dispatch.spec.luau
+	sets up a tracker, a prepared pair for the rafting gate, and the fake CLIs
+	each attempt's ZN_ACTOR is its own spec: model, version and effort, one spelling
+	the rafting gate merges a rafted row in provenance.md beside raft:, and refuses any other row or file
+	a script step records the user who started the pipeline and the step it ran under
