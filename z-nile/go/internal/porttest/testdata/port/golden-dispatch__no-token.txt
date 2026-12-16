@@ -1,0 +1,6 @@
+$ zn dispatch z-design c0010 --cli claude  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+dispatch: no agent credential in /nonexistent/token (ZN_AGENT_TOKEN_FILE): store the agent's token first (zz-rules, Dispatch, the agent credential)
+--- file ../fakes/log: absent

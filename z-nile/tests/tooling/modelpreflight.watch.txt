@@ -8,4 +8,6 @@ z-nile/tests/fixtures/models/agy-models.txt
 z-nile/tests/fixtures/models/grok-models.txt
 z-nile/tests/lib/fakecli.luau
 z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau

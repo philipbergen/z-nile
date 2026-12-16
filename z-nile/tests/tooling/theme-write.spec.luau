@@ -243,7 +243,12 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 			),
 		})
 		local live = `{f.base}/livestate`
-		local r = fixlib.exec(f.main, "./zn", { "sync" }, { env = { ZN_LIVE = "off", ZN_LIVE_DIR = live } })
+		local r = fixlib.exec(
+			f.main,
+			"./zn",
+			{ "sync", "--sync-board" },
+			{ env = { ZN_LIVE = "off", ZN_LIVE_DIR = live } }
+		)
 		t.expect(r.ok).toBe(true)
 		t.expect(fs.isFile(`{live}/themes.json`)).toBe(true)
 		fs.removeDir(f.base)
@@ -529,7 +534,7 @@ return t.spec("f0437 theme facts from the board's model, and the one writer", fu
 			fixlib.git(clone, { "commit", "-q", "-m", "update c0001" })
 			fixlib.git(clone, { "push", "-q", "origin", "HEAD:main" })
 			fs.writeFile(log, "")
-			local s1 = fixlib.exec(f.main, "./zn", { "sync" }, { env = env })
+			local s1 = fixlib.exec(f.main, "./zn", { "sync", "--sync-board" }, { env = env })
 			t.expect(s1.ok).toBe(true)
 			t.expect(fs.readFile(`{live}/approvals.json`) ~= ap1Raw).toBe(true)
 			t.expect(string.find(fs.readFile(log), "poke --reason approvals", 1, true) ~= nil).toBe(true)

@@ -165,6 +165,46 @@ function sessionread.agyModel(env: { [string]: string? }): (string?, string?)
 	return model, nil
 end
 
+-- The session file of the Cursor `agent` CLI `env` names, or nil when it names none it may read. Pure. The id must be a
+-- plain id and HOME absolute, so a hostile variable cannot walk out of the folder. GROK_SESSION_ID alone still names the
+-- grok CLI (sessionread.SESSION_VARS); this file is read only once the resolved CLI is agent.
+function sessionread.agentPath(env: { [string]: string? }): string?
+	local homeDir, id = env.HOME, env.GROK_SESSION_ID
+	if
+		homeDir == nil
+		or id == nil
+		or string.sub(homeDir, 1, 1) ~= "/"
+		or string.match(id, "^[%w%-]+$") == nil
+	then
+		return nil
+	end
+	return `{(string.gsub(homeDir, "/+$", ""))}/.grok/agent-host/sessions/{id}/grok-session-model`
+end
+
+-- The model the agent session `env` names runs now (one line in grok-session-model, read at each call), or nil and why not.
+function sessionread.agentModel(env: { [string]: string? }): (string?, string?)
+	local id, homeDir = env.GROK_SESSION_ID or "", env.HOME or ""
+	if id == "" then
+		return nil, "GROK_SESSION_ID is not set, so no agent session file names this session's model"
+	end
+	if homeDir == "" then
+		return nil, "HOME is not set, so the agent session file cannot be found"
+	end
+	local path = sessionread.agentPath(env)
+	if path == nil then
+		return nil, `GROK_SESSION_ID {id} or HOME {homeDir} is not a session id and an absolute folder`
+	end
+	local body = text(path :: string)
+	if body == nil then
+		return nil, `the agent session file cannot be read ({path})`
+	end
+	local model = string.match(body, "^%s*([%w][%w%._%-]*)%s*$")
+	if model == nil or model == "" then
+		return nil, `the agent session file names no model yet ({path})`
+	end
+	return model, nil
+end
+
 -- The session variables that name a CLI, the one definition (the spec runner clears them, tests/lib/fence.luau CLI_VARS).
 sessionread.SESSION_VARS = {
 	{ "CLAUDE_CODE_SESSION_ID", "claude" },
@@ -206,11 +246,19 @@ function sessionread.agySession(env: { [string]: string? }): boolean
 	return sessionread.cliOf(nil, env) == "agy" and (env.ZN_DISPATCH or "") == ""
 end
 
+-- Whether this command runs in an interactive session of a CLI that hands another of its models to ./zn dispatch
+-- (agy or agent) and no dispatch step started it.
+function sessionread.delegatingSession(env: { [string]: string? }): boolean
+	local cli = sessionread.cliOf(nil, env)
+	return (cli == "agy" or cli == "agent") and (env.ZN_DISPATCH or "") == ""
+end
+
 -- The variables the command reads: the CLI's, the session's and whether a dispatched step runs it.
 function sessionread.envNow(): { [string]: string? }
 	return {
 		ZN_CLI = process.env.ZN_CLI,
 		ZN_DISPATCH = process.env.ZN_DISPATCH,
+		HOME = process.env.HOME,
 		CLAUDE_CODE_SESSION_ID = process.env.CLAUDE_CODE_SESSION_ID,
 		KIMI_SESSION_ID = process.env.KIMI_SESSION_ID,
 		GROK_SESSION_ID = process.env.GROK_SESSION_ID,

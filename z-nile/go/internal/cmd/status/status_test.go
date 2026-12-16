@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"znile/internal/cmd/guardutil"
+	"znile/internal/gitx"
 )
 
 func testCleanPath() string {
@@ -22,20 +23,20 @@ func testCleanPath() string {
 		kept = append(kept, p)
 	}
 	if len(kept) == 0 {
-		return "/usr/bin:/bin"
+		return gitx.PreferRealGitPath("/usr/bin:/bin")
 	}
-	return strings.Join(kept, string(os.PathListSeparator))
+	return gitx.PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator)))
 }
 
 func testRealGit(t *testing.T) string {
 	t.Helper()
 	if rg := os.Getenv("ZN_REAL_GIT"); rg != "" {
-		return rg
+		return gitx.PreferRealGit(rg)
 	}
 	for _, seg := range filepath.SplitList(testCleanPath()) {
 		cand := filepath.Join(seg, "git")
 		if st, err := os.Stat(cand); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
-			return cand
+			return gitx.PreferRealGit(cand)
 		}
 	}
 	t.Fatal("git not found")

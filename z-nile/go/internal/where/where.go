@@ -101,6 +101,12 @@ func Prepare(dir string) (string, error) {
 // directory's real path; /tmp when the first is over 100 bytes.
 func SocketPath(realDir string) string { return SocketPathIn(os.TempDir(), realDir) }
 
+// SocketFitsIn reports whether a daemon's socket can live in the folder dir, that is whether SocketPathIn keeps it there
+// instead of falling back to /tmp.
+func SocketFitsIn(dir string) bool {
+	return filepath.Dir(SocketPathIn(dir, "")) == filepath.Clean(dir)
+}
+
 // SocketPathIn is the socket's path in the folder dir (the same /tmp fallback for a path over 100 bytes).
 func SocketPathIn(dir, realDir string) string {
 	sum := sha256.Sum256([]byte(realDir))

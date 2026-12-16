@@ -34,6 +34,8 @@ z-nile/lib/ac.sh
 z-nile/lib/kzone.sh
 z-nile/lib/sh.luau
 z-nile/tests/lib/restackfix.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/suspend.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/run.luau

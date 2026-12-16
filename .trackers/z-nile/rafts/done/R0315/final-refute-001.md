@@ -1,0 +1,2 @@
+# Refute 001: R0315 (final mode)
+- F1: deferred f0618: true as stated. The narrowed taken-path approve case accepts f0618's shape but does not prove that approve made no worktree, and AC3's simulated engine still makes a transient one under `.cache` (`proofs/sim.sh`). c0638's captured outcome is only that these specs accept either layout, and the case text and AC3 are pinned during execution. f0618 owns Rule 4.1: its own acceptance spec must observe, during the command and not only after it, that `zn approve` on `origin/main` makes no worktree.

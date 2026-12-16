@@ -14,6 +14,14 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local stdio = require("@lune/stdio")
 local task = require("@lune/task")
+local okScratch, scratchMod = pcall(function(): any
+	return require("./scratch")
+end)
+local scratch: any = if okScratch then scratchMod else nil
+local okTestpool, testpoolMod = pcall(function(): any
+	return require("./testpool")
+end)
+local testpool: any = if okTestpool then testpoolMod else nil
 
 local fence = {}
 
@@ -546,6 +554,20 @@ end
 -- and the person's home (tools such as the runner itself, shell start-up files, settings, launch agents, all run
 -- later without the jail) are denied. No IP networking except loopback: a spec's `-c protocol.allow=always` reaches
 -- nothing, while local test servers still work (review 001 F1 and F2, review 002 F2 and F3).
+-- The shared live daemon's socket folders: the user's temp folder (where.StableDir, `getconf DARWIN_USER_TEMP_DIR`)
+-- and /tmp, its fallback for a long path. A spec's own named daemons keep their sockets in the run's TMPDIR, below
+-- the temp folder, so a rule anchored at these folders' own entries leaves them alone.
+local function daemonSocketDirs(): { string }
+	local dirs: { string } = { "/tmp", "/private/tmp" }
+	local r = process.exec("getconf", { "DARWIN_USER_TEMP_DIR" })
+	local temp = if r.ok then (string.gsub(trim(r.stdout), "/+$", "")) else ""
+	if temp ~= "" then
+		table.insert(dirs, temp)
+		table.insert(dirs, resolved(temp))
+	end
+	return dirs
+end
+
 local function profile(cache: string, runTemp: string): string
 	local rules = {
 		"(version 1)",
@@ -570,6 +592,12 @@ local function profile(cache: string, runTemp: string): string
 			rules,
 			`(deny file-write-create (require-all (vnode-type SYMLINK) (regex #"^{pattern}/[^/]+$")))`
 		)
+	end
+	-- no connection to the shared live daemon's socket: its pool-exec runs a command outside this jail (the daemon's
+	-- challenge refuses a jailed caller too; this keeps the two jails alike, f0616 final-review-001 F2)
+	for _, dir in daemonSocketDirs() do
+		local pattern = string.gsub(dir, "[%.%[%]%*%^%$%(%)%+%?{}|\\]", "\\%0")
+		table.insert(rules, `(deny network-outbound (regex #"^{pattern}/zl-[0-9]+-[0-9a-f]+\\.sock$"))`)
 	end
 	-- no signal leaves the jail: a spec can signal (and probe with kill -0) only processes of its own sandbox, never
 	-- the runner's top process, the launcher or its watchdog; the sweeper relies on it (c0078, c0076). Later rules win;
@@ -939,6 +967,13 @@ local function runPreflightGuards(root: string, here: string, cache: string): (n
 			process.exec("rm", { "-f", `{cache}/{name}` })
 		end
 	end
+	if scratch then
+		local stampOk, stampErr = scratch.stampNoIndex(cache)
+		if not stampOk then
+			stdio.ewrite(`tests/run: cannot stamp {cache}: {stampErr or "unknown error"}\n`)
+			process.exit(1)
+		end
+	end
 	-- The checkout's own .cache and every project home's (c0120 design review 005 F2, code review 004 F3), from the one
 	-- owner of that set, fence.sh's pickman_fence_all (code review 005 F2): ceiling, refusals and sentinel now, while
 	-- unjailed (the jail lets the run write only its home's .cache); the ceiling again inside the jail's shell, from
@@ -986,19 +1021,94 @@ function fence.preflightGuards(root: string)
 	runPreflightGuards(root, here, `{here}/.cache`)
 end
 
+local function resolveScratchBase(here: string): string
+	local raw = process.env.ZN_SCRATCH_DIR
+	if raw ~= nil and raw ~= "" then
+		if not scratch then
+			stdio.ewrite("tests/run: ZN_SCRATCH_DIR is set but tests/lib/scratch.luau is missing; refusing\n")
+			process.exit(2)
+		end
+		local roots: { string } = { here, ROOT }
+		local top = git({ "rev-parse", "--show-toplevel" })
+		if top and top ~= "" then
+			table.insert(roots, top)
+		end
+		local common = git({ "rev-parse", "--path-format=absolute", "--git-common-dir" })
+		if common and common ~= "" then
+			table.insert(roots, common)
+			table.insert(roots, (string.gsub(common, "/%.git$", "")))
+		end
+		local phys, err = scratch.validateScratchDir(raw, roots)
+		if not phys then
+			stdio.ewrite(`tests/run: {err}\n`)
+			process.exit(2)
+		end
+		local tmpDir = `{phys :: string}/tmp`
+		fs.writeDir(tmpDir)
+		local ok, sErr = scratch.stampNoIndex(tmpDir)
+		if not ok then
+			stdio.ewrite(`tests/run: cannot stamp {tmpDir}: {sErr or "unknown error"}\n`)
+			process.exit(2)
+		end
+		return tmpDir
+	end
+	local base = (string.gsub(process.env.TMPDIR or "", "/+$", ""))
+	return if base == "" then "/tmp" else base
+end
+
 -- Runs the exact host jail / outer-sandbox safety probe of `fence.enter()` and returns the live `jailMode` string
 -- for `PICKMAN_RESULTS.jail` (f0507). Exits 1 if macOS is inside an unsafe outer sandbox.
+local function currentEnvTable(): { [string]: string }
+	local out: { [string]: string } = {}
+	for k, v in process.env do
+		if type(k) == "string" and type(v) == "string" then
+			out[k] = v
+		end
+	end
+	return out
+end
+
+local function isOuterConfined(): boolean
+	if process.os ~= "macos" then
+		return false
+	end
+	local fenceSh = `{ROOT}/z-nile/lib/fence.sh`
+	if not fs.isFile(fenceSh) then
+		return false
+	end
+	local ok, r = pcall(process.exec, "bash", {
+		"-c",
+		'. "$1" && _pickman_signal_jail_outer_confined',
+		"_",
+		fenceSh,
+	})
+	return ok and r.ok
+end
+
 function fence.preflightJail(here: string, cache: string): string
+	local tmpBase = resolveScratchBase(here)
 	if process.os ~= "macos" then
 		return "none (not macOS: environment guards only)"
 	end
-	local base = (string.gsub(process.env.TMPDIR or "", "/+$", ""))
-	local made = process.exec("mktemp", { "-d", `{if base == "" then "/tmp" else base}/pickman-run.XXXXXX` })
+	if testpool then
+		local envMap = currentEnvTable()
+		local bin = testpool.findBinary(ROOT, envMap, guarded(here))
+		if bin ~= nil and not isOuterConfined() then
+			if testpool.canSandbox(bin, envMap) then
+				return "sandbox-exec"
+			end
+		end
+	end
+	local made = process.exec("mktemp", { "-d", `{tmpBase}/pickman-run.XXXXXX` })
 	if not made.ok then
 		stdio.ewrite(`tests/run: could not make the run's temp folder: {made.stderr}\n`)
 		process.exit(1)
 	end
 	local runTemp = resolved((string.gsub(made.stdout, "%s+$", "")))
+	local me = myPid()
+	if scratch then
+		scratch.writeOwner(runTemp, me, fence.startOf(me))
+	end
 	local _, jailed = jail(here, cache, runTemp)
 	pcall(fs.removeDir, runTemp)
 	return jailed
@@ -1015,19 +1125,111 @@ function fence.enter()
 		end
 		return
 	end
+	local tmpBase = resolveScratchBase(here)
 	local cache = `{here}/.cache`
 	local cpuLimit, ceilings = runPreflightGuards(ROOT, here, cache)
-	process.env.PICKMAN_WORKER_LANES = workerLanes()
+	local lanes = workerLanes()
+	process.env.PICKMAN_WORKER_LANES = lanes
+
+	-- Pre-jailed macOS znlive worker pool path (f0616): avoids per-invocation sandbox-exec, perl REAPER/SWEEPER,
+	-- bash pickman_fence, and browser-guard re-exec while preserving every fence, c0610, and tripwire invariant.
+	if process.os == "macos" and testpool then
+		local envMap = currentEnvTable()
+		local bin = testpool.findBinary(ROOT, envMap, false)
+		if bin ~= nil and not isOuterConfined() then
+			local lock = `{cache}/tests-run.lock`
+			takeLock(lock)
+			local before = snapshot(cache)
+			local homeRel = if here == ROOT
+				then "."
+				elseif string.sub(here, 1, #ROOT + 1) == ROOT .. "/" then string.sub(here, #ROOT + 2)
+				else ""
+			local runner = if fs.isFile("tests/run.luau") then "tests/run" else "z-nile/tests/run"
+			local cmd: { string } = { "lune", "run", runner, "--" }
+			for _, a in process.args do
+				if a ~= "--" then
+					table.insert(cmd, a)
+				end
+			end
+			local ceilList: { string } = {}
+			for entry in string.gmatch(ceilings, "[^:]+") do
+				table.insert(ceilList, entry)
+			end
+			local realGitDirs: { string } = {}
+			local common = git({ "rev-parse", "--path-format=absolute", "--git-common-dir" })
+			if common and common ~= "" then
+				table.insert(realGitDirs, common)
+			end
+			for rg in string.gmatch(process.env.PICKMAN_FENCE_REAL_GIT or "", "[^:]+") do
+				table.insert(realGitDirs, rg)
+			end
+			local luneVerRes = process.exec("lune", { "--version" })
+			local luneVer = if luneVerRes.ok then trim(luneVerRes.stdout) else ""
+			local pin = testpool.toolPin(ROOT, bin, luneVer, process.env.ZN_SCRATCH_DIR or "")
+			local poolEnv = currentEnvTable()
+			poolEnv.PICKMAN_WORKER_LANES = lanes
+			poolEnv.PATH = fence.stepPath(process.env.PATH or "")
+			local mode, code = testpool.exec({
+				bin = bin,
+				checkoutRoot = ROOT,
+				home = homeRel,
+				cwd = here,
+				toolPin = pin,
+				cpuLimit = cpuLimit,
+				ceilings = ceilList,
+				realGitDirs = realGitDirs,
+				scratchDir = process.env.ZN_SCRATCH_DIR or "",
+				statusDir = tmpBase,
+				command = cmd,
+				env = poolEnv,
+			})
+			if mode == "ran" then
+				for _, name in fs.readDir(cache) do
+					if process.exec("test", { "-L", `{cache}/{name}` }).ok then
+						process.exec("rm", { "-f", `{cache}/{name}` })
+					end
+				end
+				local after = snapshot(cache)
+				local changed = changes(before, after)
+				if code == 0 and #changed == 0 and scratch then
+					scratch.sweepCacheFixtures(cache)
+				end
+				pcall(fs.removeDir, lock)
+				if scratch then
+					scratch.sweepTmpDir(tmpBase, nil)
+				end
+				if #changed > 0 then
+					for _, name in fs.readDir(cache) do
+						if string.match(name, "^spec%-cache%-stage%-.*%.json$") ~= nil then
+							pcall(fs.removeFile, `{cache}/{name}`)
+						end
+					end
+					stdio.ewrite(
+						`\nREPOSITORY CHANGED during the test run: a check must never touch the real repository (zz-test skill).\n{table.concat(
+							changed,
+							"\n"
+						)}\nStop and report this; do not repair the repository yourself.\n`
+					)
+					code = if code == 0 then 1 else code
+				end
+				process.exit(code)
+			end
+			pcall(fs.removeDir, lock)
+		end
+	end
 	-- decide the jail first: a run that must refuse does so before it takes the lock
 	-- the run's own temp folder, outside the checkout (a spec's `mktemp -d` must land outside .cache) and fresh,
 	-- so nothing outside the jail runs from it; removed when the run ends
-	local base = (string.gsub(process.env.TMPDIR or "", "/+$", ""))
-	local made = process.exec("mktemp", { "-d", `{if base == "" then "/tmp" else base}/pickman-run.XXXXXX` })
+	local made = process.exec("mktemp", { "-d", `{tmpBase}/pickman-run.XXXXXX` })
 	if not made.ok then
 		stdio.ewrite(`tests/run: could not make the run's temp folder: {made.stderr}\n`)
 		process.exit(1)
 	end
 	local runTemp = resolved((string.gsub(made.stdout, "%s+$", "")))
+	local me = myPid()
+	if scratch then
+		scratch.writeOwner(runTemp, me, fence.startOf(me))
+	end
 	if process.os == "macos" then
 		-- macOS mktemp ignores TMPDIR without a template and uses the user temp folder, which the jail closes
 		fs.writeDir(`{runTemp}/bin`)
@@ -1050,7 +1252,7 @@ function fence.enter()
 	local before = snapshot(cache)
 	local argv = {
 		"-c",
-		"unset PICKMAN_REAP_SWEPT PICKMAN_REAP_CACHE "
+		"unset PICKMAN_REAP_SWEPT PICKMAN_REAP_CACHE ZN_SCRATCH_DIR "
 			.. table.concat(fence.STEP_VARS, " ")
 			.. " "
 			.. table.concat(fence.CLI_VARS, " ")
@@ -1101,10 +1303,16 @@ function fence.enter()
 		end
 	end
 	local after = snapshot(cache)
-	pcall(fs.removeDir, lock)
-	pcall(fs.removeDir, runTemp)
 	local code = r.code
 	local changed = changes(before, after)
+	if code == 0 and #changed == 0 and scratch then
+		scratch.sweepCacheFixtures(cache)
+	end
+	pcall(fs.removeDir, lock)
+	pcall(fs.removeDir, runTemp)
+	if scratch then
+		scratch.sweepTmpDir(tmpBase, runTemp)
+	end
 	if #changed > 0 then
 		for _, name in fs.readDir(cache) do
 			if string.match(name, "^spec%-cache%-stage%-.*%.json$") ~= nil then

@@ -38,7 +38,13 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			"z-design designs one issue to `design: ready` and status `prepared`, and does not create a raft",
 			w
 		)
-		at(s, "- **Claim it**: `./zn status <id> preparing` publishes the claim on `origin/main` at once", w)
+		-- c0636 override: accept either legacy origin/main or f0617 refs/zn/state/status claim wording
+		at(s, "- **Claim it**: `./zn status <id> preparing`", w)
+		local claimLine = string.match(s, "%- %*%*Claim it%*%*:[^\n]+") or ""
+		t.expect(
+			string.find(claimLine, "publishes the claim on `origin/main` at once", 1, true) ~= nil
+				or string.find(claimLine, "`refs/zn/state/status`", 1, true) ~= nil
+		).toBe(true)
 		-- c0468 override: drop pins of the retired default z-raft handoff
 		at(s, "z-design makes no raft: it ends at a prepared issue with no raft", w)
 		at(s, "It writes `design-review-001.md` in the issue's folder", w)
@@ -88,9 +94,10 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			do
 				at(s, cmd, w)
 			end
+			-- c0638 override: where the rafting is made (a branch today, f0618's plumbing after) is not pinned
 			at(
 				s,
-				"retires the other only when it ends up empty: its folder moves to `<root>/rafts/retired/<R-id>` in this branch",
+				"retires the other only when it ends up empty: its folder moves to `<root>/rafts/retired/<R-id>`",
 				w
 			)
 			at(s, 'makes `./zn status <R-id> prepared` refuse with "claimed by another terminal"', w)
@@ -118,22 +125,16 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 			at(s, "an `unfold` alone needs none", w)
 			at(s, "the engine refuses the raft until a review quotes the new record", w)
 			at(s, "`./zn status <R-id> prepared`", w)
-			at(
-				s,
-				"A conflict on an issue's `raft:` line when you sync means another rafting PR landed first",
-				w
-			)
+			-- c0638 override: how the other rafting landed (a pull request today) is not pinned
+			at(s, "A conflict on an issue's `raft:` line when you sync means another rafting", w)
 		end
 	)
 
 	it("zz-rules states the lock, the commands in every list, and who sets design:", function()
 		local s = read(`{SKILLS}/zz-rules/SKILL.md`)
 		local w = "zz-rules"
-		at(
-			s,
-			"- **Rafting** (z-raft). An issue's raft is its own `raft:` line, edited only in the rafting PR",
-			w
-		)
+		-- c0638 override: what edits it (the rafting pull request today) is not pinned, only that one thing does
+		at(s, "- **Rafting** (z-raft). An issue's raft is its own `raft:` line, edited only ", w)
 		at(
 			s,
 			"A raft move (`status <R-id> preparing|new`) never restamps a member that is `prepared` on `origin/main`",
@@ -184,7 +185,8 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		-- c0466 override: zz-rules states the commands write capture, prep, design-review and deliver
 		at(s, "written by the commands (c0466)", w)
 		at(s, "from z-design, on the issue; z-raft's coherence review, on the raft", w)
-		at(s, "| rafting (z-raft) | `raft-<slug>` |", w)
+		-- c0638 override: the rafting's branch name (none after f0618) is not pinned
+		at(s, "| rafting (z-raft) | ", w)
 		absent(s, "made by z-design in its prep worktree", w)
 		absent(s, "goes back to z-design", w)
 	end)
@@ -209,7 +211,8 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		local readme = read("z-nile/README.md")
 		at(readme, 'zraft["z-raft"]', "the README")
 		absent(readme, "z-raft (c0116, planned)", "the README")
-		at(readme, "3. **z-raft**, in `raft-<slug>`", "the README")
+		-- c0638 override: where z-raft works (`raft-<slug>` today) is not pinned
+		at(readme, "3. **z-raft**", "the README")
 		-- c0476 override: 17-row skill table removed from AGENTS.md; z-raft stays named
 		at(read("AGENTS.md"), "`z-raft`", "AGENTS.md")
 		local main = read("z-nile/engine/main.luau")

@@ -79,70 +79,112 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	end
 	local function run(
 		spec: models.Spec,
+		activity: string,
+		author: string?,
 		prompt: string,
 		phase: string,
 		accept: (string) -> boolean
 	): (string, string)
-		local okDrive, drivenOrErr = pcall(function()
-			return modelstep.drive({
-				spec = spec,
-				settings = settings,
-				prompt = prompt,
-				cwd = process.cwd,
-				stateDir = `.cache/idea-run/{id}/{phase}`,
-				path = process.env.PATH or "/usr/bin:/bin",
-				guard = guard,
-				accept = function(raw)
-					return accept(idea.prose(raw))
-				end,
-			})
-		end)
-		if not okDrive then
-			cliLib.fail(tostring(drivenOrErr))
+		local runPath = process.env.PATH or "/usr/bin:/bin"
+		local function driveAndRecord(callSpec: models.Spec, stateDir: string): modelstep.Driven
+			local okDrive, drivenOrErr = pcall(function()
+				return modelstep.drive({
+					spec = callSpec,
+					settings = settings,
+					prompt = prompt,
+					cwd = process.cwd,
+					stateDir = stateDir,
+					path = runPath,
+					guard = guard,
+					accept = function(raw)
+						return accept(idea.prose(raw))
+					end,
+				})
+			end)
+			if not okDrive then
+				cliLib.fail(tostring(drivenOrErr))
+			end
+			local driven = drivenOrErr :: modelstep.Driven
+			local branch, head = costrow.branchOf(".")
+			for _, a in driven.attempts do
+				calls += 1
+				local missing: { string } = {}
+				if not a.cpu then
+					table.insert(missing, "cpu")
+				end
+				if a.tokens <= 0 then
+					table.insert(missing, "tokens")
+				end
+				if not a.wall then
+					table.insert(missing, "wall")
+				end
+				costrow.append(".", {
+					ms = 0,
+					kind = "row",
+					phase = phase,
+					subject = if a.spec.sameAsAuthor and a.spec.writer ~= nil
+						then `{id} {a.outcome} {reviewrec.note(a.spec.writer :: string)}`
+						else `{id} {a.outcome}`,
+					wall = a.wall,
+					cpu = a.cpu,
+					tokens = if a.tokens > 0 then a.tokens else nil,
+					model = models.id(a.spec),
+					unmeasured = if #missing > 0 then table.concat(missing, ",") else nil,
+					id = id,
+					branch = branch,
+					head = head,
+				})
+				local shown = if a.tokens > 0 then tostring(a.tokens) else "unmeasured"
+				local cpuShown = if a.cpu then string.format("%.3f", a.cpu) else "unmeasured"
+				local wallShown = if a.wall then string.format("%.1f", a.wall) else "unmeasured"
+				local note = if a.outcome == "ok" then "" else ` {a.detail}`
+				print(
+					`idea: {phase} model {models.id(a.spec)} tokens {shown} wall {wallShown} cpu {cpuShown} {a.outcome}{note}`
+				)
+			end
+			return driven
 		end
-		local driven = drivenOrErr :: modelstep.Driven
-		local branch, head = costrow.branchOf(".")
-		for _, a in driven.attempts do
-			calls += 1
-			local missing: { string } = {}
-			if not a.cpu then
-				table.insert(missing, "cpu")
-			end
-			if a.tokens <= 0 then
-				table.insert(missing, "tokens")
-			end
-			if not a.wall then
-				table.insert(missing, "wall")
-			end
-			costrow.append(".", {
-				ms = 0,
-				kind = "row",
-				phase = phase,
-				subject = if a.spec.sameAsAuthor and a.spec.writer ~= nil
-					then `{id} {a.outcome} {reviewrec.note(a.spec.writer :: string)}`
-					else `{id} {a.outcome}`,
-				wall = a.wall,
-				cpu = a.cpu,
-				tokens = if a.tokens > 0 then a.tokens else nil,
-				model = models.id(a.spec),
-				unmeasured = if #missing > 0 then table.concat(missing, ",") else nil,
-				id = id,
-				branch = branch,
-				head = head,
-			})
-			local shown = if a.tokens > 0 then tostring(a.tokens) else "unmeasured"
-			local cpuShown = if a.cpu then string.format("%.3f", a.cpu) else "unmeasured"
-			local wallShown = if a.wall then string.format("%.1f", a.wall) else "unmeasured"
-			local note = if a.outcome == "ok" then "" else ` {a.detail}`
-			print(
-				`idea: {phase} model {models.id(a.spec)} tokens {shown} wall {wallShown} cpu {cpuShown} {a.outcome}{note}`
-			)
+		local primaryDir = `.cache/idea-run/{id}/{phase}`
+		local driven = driveAndRecord(spec, primaryDir)
+		if driven.outcome == "ok" then
+			return idea.prose(driven.prose), driven.model
 		end
-		if driven.outcome ~= "ok" then
+		if driven.outcome ~= "quota" then
 			cliLib.fail(`idea: {phase}: {driven.detail}`)
 			return "", ""
 		end
-		return idea.prose(driven.prose), driven.model
+		local lastDetail = driven.detail
+		local prevCli = spec.cli
+		local authors: { string } = if author ~= nil and author ~= "" then { author } else {}
+		for _, fb in models.fallbackSpecs(layers, ideaCli, activity, "normal", authors) do
+			stdio.ewrite(`idea: {prevCli} hit quota; falling back to {fb.cli} ({models.id(fb)})\n`)
+			local fbBin = modelpreflight.resolveBin(fb.cli, runPath)
+			if fbBin == nil then
+				continue
+			end
+			local guardWhy = guard(fbBin)
+			if guardWhy ~= nil then
+				cliLib.fail(`idea: {phase}: {guardWhy}`)
+				return "", ""
+			end
+			local fbCheck = modelpreflight.preflightCli(fb.cli, fbBin, layers, runPath, guard)
+			if modelpreflight.formatRefusal("idea", fbCheck) ~= nil then
+				continue
+			end
+			local fbDir = `.cache/idea-run/{id}/{phase}-{fb.cli}`
+			local fbDriven = driveAndRecord(fb, fbDir)
+			if fbDriven.outcome == "ok" then
+				return idea.prose(fbDriven.prose), fbDriven.model
+			end
+			if fbDriven.outcome ~= "quota" then
+				cliLib.fail(`idea: {phase}: {fbDriven.detail}`)
+				return "", ""
+			end
+			lastDetail = fbDriven.detail
+			prevCli = fb.cli
+		end
+		cliLib.fail(`idea: {phase}: {lastDetail}`)
+		return "", ""
 	end
 	local drafted: idea.Draft? = nil
 	local ideaSpec = specFor("idea", nil)
@@ -163,7 +205,7 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 			cliLib.fail(preflightWhy)
 		end
 	end
-	local prose, wrote = run(ideaSpec, idea.authorPrompt(rough), "idea", function(text)
+	local prose, wrote = run(ideaSpec, "idea", nil, idea.authorPrompt(rough), "idea", function(text)
 		drafted = idea.parseDraft(text)
 		return drafted ~= nil
 	end)
@@ -193,16 +235,25 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 		verdict = nil
 		answers = {}
 		-- a challenger never challenges its own model's text: the author is whoever wrote what it reads
-		run(specFor("idea-challenge", wrote), idea.challengePrompt(current), "idea-challenge", function(text)
-			local found, said = idea.parseReview(text)
-			findings = found
-			verdict = said
-			return said == "approve" or said == "revise"
-		end)
+		run(
+			specFor("idea-challenge", wrote),
+			"idea-challenge",
+			wrote,
+			idea.challengePrompt(current),
+			"idea-challenge",
+			function(text)
+				local found, said = idea.parseReview(text)
+				findings = found
+				verdict = said
+				return said == "approve" or said == "revise"
+			end
+		)
 		if not (verdict == "approve" and #findings == 0) then
 			local revised: idea.Draft? = nil
 			local revisedProse, reviserModel = run(
 				ideaSpec,
+				"idea",
+				nil,
 				idea.answerPrompt(basis, findings),
 				"idea",
 				function(text)

@@ -1,0 +1,6 @@
+- design-review-001 F1 (erred z-raft, upstream z-design): one-off: two members each said they add the same type to one package with different field names; the raft settled it by build order in prose only, now recorded as f0533 G27 with the rule for every way out of the raft
+- design-review-001 F2 (erred z-raft): zz-test/no-vacuous-pass
+- design-review-001 F3 (erred z-raft, upstream z-design): one-off: a later member's premise ("Drive takes no tool restriction") was undone by an earlier member's addition, and the raft kept it for a reason that did not hold; now recorded as f0533 G28 with its real cost and RC10
+- design-review-001 F4 (erred z-raft, upstream z-design): z-raft/rc-pins-the-claims-it-makes
+- design-review-001 F5 (erred z-raft): zz-test/no-vacuous-pass
+- design-review-001 F6 (erred z-raft): one-off: a risk said no RC held the watch lists while RC0 ran a member's AC9 that lists and runs the test; reworded and checked before ready

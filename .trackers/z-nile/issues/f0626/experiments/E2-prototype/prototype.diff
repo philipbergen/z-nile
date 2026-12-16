@@ -1,0 +1,635 @@
+diff -ruN cmpa/internal/cmd/metrics/sections.go cmpb/internal/cmd/metrics/sections.go
+--- cmpa/internal/cmd/metrics/sections.go	2026-12-15 15:13:32
++++ cmpb/internal/cmd/metrics/sections.go	2026-12-15 15:13:32
+@@ -37,6 +37,7 @@
+ 
+ var sections = []section{
+ 	{"lead time", printLeadTime},
++	{"trust streaks", printTrustStreaks},
+ }
+ 
+ func (m *metricsRunner) printSections(issues []store.Item) error {
+diff -ruN cmpa/internal/cmd/metrics/trust.go cmpb/internal/cmd/metrics/trust.go
+--- cmpa/internal/cmd/metrics/trust.go	1969-12-31 16:00:00
++++ cmpb/internal/cmd/metrics/trust.go	2026-12-15 15:13:32
+@@ -0,0 +1,57 @@
++package metrics
++
++import (
++	"fmt"
++	"strings"
++	"time"
++
++	"znile/internal/cmd/trustfacts"
++	"znile/internal/trust"
++)
++
++// printTrustStreaks prints, for each trust category, the current and longest streak of owner approvals with no change ruling, the
++// date of the last reset and whether the category reached trust.ReadyAt; it reads only committed approval.md, guesses.md and
++// rework.md files and changes no trust setting.
++func printTrustStreaks(r *report) error {
++	e := r.m.e
++	ts, err := trustfacts.Collect(e.RepoRoot, r.issues)
++	if err != nil {
++		return err
++	}
++	fmt.Fprintf(e.Stdout, "\nTrust streaks (owner rulings in time order: a streak counts approvals with no change ruling since the category's last reset; %d in a row marks it ready for lighter-touch review; no trust setting is changed).\n", trust.ReadyAt)
++	fmt.Fprintln(e.Stdout, "| category | current streak | longest streak | last reset | lighter-touch review |")
++	fmt.Fprintln(e.Stdout, "|---|---|---|---|---|")
++	for _, s := range trust.Streaks(trust.Events(ts)) {
++		last := "never"
++		if s.HasReset {
++			last = time.Unix(s.LastReset, 0).UTC().Format("2006-01-02")
++		}
++		ready := "-"
++		if s.Ready() {
++			ready = "ready"
++		}
++		fmt.Fprintf(e.Stdout, "| %s | %d | %d | %s | %s |\n", s.Category, s.Current, s.Longest, last, ready)
++	}
++	c := trust.Count(ts)
++	fmt.Fprintf(e.Stdout, "Rulings read: %d approvals and %d reworks (%d naming a guess) on %d tickets.\n", c.Approvals, c.Changes, c.GuessChanges, c.Tickets)
++	var parts []string
++	for _, p := range []struct {
++		n    int
++		what string
++	}{
++		{c.GuessesUnread, "tickets whose guesses.md does not parse (their guesses)"},
++		{c.Unmatched, "approvals whose guesses hash matches no version of guesses.md (the guesses they approved)"},
++		{c.UnknownRisk, "tickets whose risk is not easy, normal or risky (their whole-ticket streak)"},
++	} {
++		if p.n > 0 {
++			parts = append(parts, fmt.Sprintf("%d %s", p.n, p.what))
++		}
++	}
++	if len(parts) > 0 {
++		fmt.Fprintf(e.Stdout, "Not counted: %s.\n", strings.Join(parts, "; "))
++	}
++	if c.UnknownGuess > 0 {
++		fmt.Fprintf(e.Stdout, "Read as reworks of the whole ticket: %d changes naming a guess its guesses.md does not hold.\n", c.UnknownGuess)
++	}
++	return nil
++}
+diff -ruN cmpa/internal/cmd/rulings/rulings.go cmpb/internal/cmd/rulings/rulings.go
+--- cmpa/internal/cmd/rulings/rulings.go	2026-12-15 15:13:32
++++ cmpb/internal/cmd/rulings/rulings.go	2026-12-15 15:13:32
+@@ -1,5 +1,5 @@
+ // Package rulings is the one reader of a tracker item's recorded rulings: the owner's decisions with their times, as ./zn metrics'
+-// sections read them (f0532's lead time; f0626 adds the kinds its trust streaks need here, beside Approval).
++// sections read them (f0532's lead time reads approval.md; f0626's trust streaks also read rework.md's change rulings).
+ package rulings
+ 
+ import (
+@@ -8,8 +8,11 @@
+ 	"os"
+ 	"path/filepath"
+ 	"sort"
++	"strconv"
++	"strings"
+ 	"time"
+ 
++	"znile/internal/cmd/guardutil"
+ 	"znile/internal/cmd/query"
+ )
+ 
+@@ -19,16 +22,35 @@
+ // Approval is a row of approval.md: the owner approved the item's contract.
+ const Approval Kind = "approval"
+ 
+-// Ruling is one recorded ruling: when, in which file and which of its rows (1-based), what kind, and who gave it.
++// Change is an entry of rework.md that names a guess (`./zn rework --guess G<n>`): the owner changed that guess.
++const Change Kind = "change"
++
++// Rework is an entry of rework.md that names no guess (`--guess none`): the owner sent the whole ticket back.
++const Rework Kind = "rework"
++
++// Ruling is one recorded ruling: when, in which file and which of its rows (1-based; a rework.md entry's W number), what kind, who
++// gave it (an approval's who; empty for rework.md, whose entries are the owner's), the guess a change names (G<Guess>, 0
++// otherwise), a rework entry's stage, and an approval row's guesses part hash (empty when the row has none).
+ type Ruling struct {
+-	At   int64
+-	File string
+-	Row  int
+-	Kind Kind
+-	Who  string
++	At          int64
++	File        string
++	Row         int
++	Kind        Kind
++	Who         string
++	Guess       int
++	Stage       string
++	GuessesHash string
+ }
+ 
+-// Parse reads the rulings in the text of the file named file, which is one of the item files Load reads.
++func utc(file string, row int, when string) (int64, error) {
++	at, err := time.Parse("2006-01-02T15:04:05Z", when)
++	if err != nil {
++		return 0, fmt.Errorf("%s row %d: when %q is not a UTC time", file, row, when)
++	}
++	return at.Unix(), nil
++}
++
++// Parse reads the rulings in the text of the file named file, approval.md or rework.md, in the file's order.
+ func Parse(file, text string) ([]Ruling, error) {
+ 	switch file {
+ 	case query.ApprovalFile:
+@@ -38,25 +60,53 @@
+ 		}
+ 		out := make([]Ruling, 0, len(rows))
+ 		for i, row := range rows {
+-			at, err := time.Parse("2006-01-02T15:04:05Z", row.When)
++			at, err := utc(file, i+1, row.When)
+ 			if err != nil {
+-				return nil, fmt.Errorf("%s row %d: when %q is not a UTC time", file, i+1, row.When)
++				return nil, err
+ 			}
+-			out = append(out, Ruling{At: at.Unix(), File: file, Row: i + 1, Kind: Approval, Who: row.Who})
++			out = append(out, Ruling{At: at, File: file, Row: i + 1, Kind: Approval, Who: row.Who, GuessesHash: row.Parts["guesses"]})
+ 		}
+ 		return out, nil
++	case guardutil.ReworkFile:
++		entries, err := guardutil.ParseRework(text)
++		if err != nil {
++			return nil, fmt.Errorf("%s: %w", file, err)
++		}
++		out := make([]Ruling, 0, len(entries))
++		for _, e := range entries {
++			at, err := utc(file, e.N, e.When)
++			if err != nil {
++				return nil, err
++			}
++			r := Ruling{At: at, File: file, Row: e.N, Kind: Rework, Stage: e.Stage}
++			if n, ok := strings.CutPrefix(e.Guess, "G"); ok {
++				g, err := strconv.Atoi(n)
++				if err != nil || g < 1 {
++					return nil, fmt.Errorf("%s W%d: guess %q is not G<n>", file, e.N, e.Guess)
++				}
++				r.Kind, r.Guess = Change, g
++			}
++			out = append(out, r)
++		}
++		return out, nil
+ 	}
+ 	return nil, fmt.Errorf("%s holds no rulings this reader knows", file)
+ }
+ 
+-// Files are the item files Load reads, in order.
++// Files are the item files Load reads: approval.md only (f0532's lead time reads approvals; its acceptance pins this list).
+ var Files = []string{query.ApprovalFile}
+ 
+-// Load reads every ruling in the item folder dir, ordered by time, then file, then row. A file that is not there holds none; one
+-// that does not parse is an error naming it.
+-func Load(dir string) ([]Ruling, error) {
++// TrustFiles are the item files the trust streaks read: the approvals and the rework records.
++var TrustFiles = []string{query.ApprovalFile, guardutil.ReworkFile}
++
++// Load reads every ruling of Files in the item folder dir, as LoadFiles does.
++func Load(dir string) ([]Ruling, error) { return LoadFiles(dir, Files) }
++
++// LoadFiles reads every ruling in the named files of the item folder dir, ordered by time, then file, then row. A file that is not
++// there holds none; one that does not parse is an error naming the folder and the file.
++func LoadFiles(dir string, files []string) ([]Ruling, error) {
+ 	var out []Ruling
+-	for _, name := range Files {
++	for _, name := range files {
+ 		raw, err := os.ReadFile(filepath.Join(dir, name))
+ 		if errors.Is(err, os.ErrNotExist) {
+ 			continue
+diff -ruN cmpa/internal/cmd/trustfacts/trustfacts.go cmpb/internal/cmd/trustfacts/trustfacts.go
+--- cmpa/internal/cmd/trustfacts/trustfacts.go	1969-12-31 16:00:00
++++ cmpb/internal/cmd/trustfacts/trustfacts.go	2026-12-15 15:13:32
+@@ -0,0 +1,104 @@
++// Package trustfacts reads what the trust streaks count from an item's folder (its risk, guesses.md and the rulings of
++// approval.md and rework.md) into internal/trust's plain values. It decides nothing: every rule is trust's.
++package trustfacts
++
++import (
++	"errors"
++	"fmt"
++	"os"
++	"path/filepath"
++	"strings"
++
++	"znile/internal/cmd/cli"
++	"znile/internal/cmd/query"
++	"znile/internal/cmd/rulings"
++	"znile/internal/fsx"
++	"znile/internal/store"
++	"znile/internal/trust"
++)
++
++// Covered says how many guesses (G1..k) an approval row approved: the k whose version of guessesText (its header and first k
++// guesses; guesses.md is append-only) hashes, as ./zn approve hashes the guesses part, to hash. An empty hash (a row with no
++// guesses part) approved none; a hash no version matches gives -1.
++func Covered(guessesText, hash string) int {
++	if hash == "" {
++		return 0
++	}
++	if guessesText == "" {
++		return -1
++	}
++	lines := strings.Split(strings.TrimRight(query.NormalizeContractText(guessesText), "\n"), "\n")
++	for k := len(lines) - 1; k >= 0; k-- {
++		if fsx.SHA256Bytes([]byte(query.NormalizeContractText(strings.Join(lines[:k+1], "\n")))) == hash {
++			return k
++		}
++	}
++	return -1
++}
++
++// Ticket reads the issue item's folder under root. It is false, with no error, when the folder holds no ruling. A guesses.md that
++// does not parse marks the ticket GuessesUnread; an approval.md or rework.md that does not parse is an error naming it.
++func Ticket(root string, item store.Item) (trust.Ticket, bool, error) {
++	dir := filepath.Join(root, filepath.FromSlash(item.Dir))
++	rs, err := rulings.LoadFiles(dir, rulings.TrustFiles)
++	if err != nil {
++		return trust.Ticket{}, false, err
++	}
++	if len(rs) == 0 {
++		return trust.Ticket{}, false, nil
++	}
++	t := trust.Ticket{ID: item.ID}
++	doc, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(item.Doc)))
++	if err != nil {
++		return trust.Ticket{}, false, fmt.Errorf("%s: %w", item.ID, err)
++	}
++	t.Risk = cli.LenientFront(query.NormalizeContractText(string(doc)))["risk"]
++	guessesText := ""
++	raw, err := os.ReadFile(filepath.Join(dir, query.GuessesFile))
++	switch {
++	case errors.Is(err, os.ErrNotExist):
++	case err != nil:
++		return trust.Ticket{}, false, err
++	default:
++		gs, perr := query.ParseGuesses(string(raw))
++		if perr != nil {
++			t.GuessesUnread = true
++			break
++		}
++		guessesText = string(raw)
++		for i, g := range gs {
++			t.Guesses = append(t.Guesses, trust.Guess{N: i + 1, Step: g.Step, Open: g.Open})
++		}
++	}
++	for _, r := range rs {
++		switch r.Kind {
++		case rulings.Approval:
++			covers := 0
++			if !t.GuessesUnread {
++				covers = Covered(guessesText, r.GuessesHash)
++			}
++			t.Approvals = append(t.Approvals, trust.Approval{At: r.At, File: r.File, Row: r.Row, Covers: covers})
++		case rulings.Change, rulings.Rework:
++			t.Changes = append(t.Changes, trust.Change{At: r.At, File: r.File, Row: r.Row, Guess: r.Guess})
++		}
++	}
++	return t, true, nil
++}
++
++// Collect reads every issue among items, in their order, keeping those with at least one ruling.
++func Collect(root string, items []store.Item) ([]trust.Ticket, error) {
++	var out []trust.Ticket
++	for _, it := range items {
++		if it.Kind != store.KindIssue {
++			continue
++		}
++		t, ok, err := Ticket(root, it)
++		if err != nil {
++			return nil, err
++		}
++		if ok {
++			out = append(out, t)
++		}
++	}
++	return out, nil
++}
+diff -ruN cmpa/internal/trust/trust.go cmpb/internal/trust/trust.go
+--- cmpa/internal/trust/trust.go	1969-12-31 16:00:00
++++ cmpb/internal/trust/trust.go	2026-12-15 15:13:32
+@@ -0,0 +1,324 @@
++// Package trust is the one definition of the owner's trust streaks: which category a guess or a ticket belongs to, when a guess
++// counts as approved unchanged (shared with f0446's stats explorer), and how approvals and change rulings, put in one total order,
++// make each category's current and longest streak. It reads nothing: the reading edge is internal/cmd/trustfacts.
++package trust
++
++import (
++	"slices"
++	"strings"
++)
++
++// Category is a group of owner rulings that keeps its own streak.
++type Category int
++
++// The categories, in print order.
++const (
++	RiskProposals Category = iota
++	DesignGuesses
++	RaftGuesses
++	BuildGuesses
++	EasyTickets
++	NormalTickets
++	RiskyTickets
++)
++
++// Categories lists every category in print order.
++var Categories = [...]Category{RiskProposals, DesignGuesses, RaftGuesses, BuildGuesses, EasyTickets, NormalTickets, RiskyTickets}
++
++// String names the category as the report prints it.
++func (c Category) String() string {
++	switch c {
++	case RiskProposals:
++		return "risk proposals"
++	case DesignGuesses:
++		return "design guesses"
++	case RaftGuesses:
++		return "raft guesses"
++	case BuildGuesses:
++		return "build guesses"
++	case EasyTickets:
++		return "easy tickets"
++	case NormalTickets:
++		return "normal tickets"
++	case RiskyTickets:
++		return "risky tickets"
++	}
++	return "unknown"
++}
++
++// ReadyAt is the current streak at which a category is marked ready for lighter-touch review.
++const ReadyAt = 10
++
++// RiskPrefix opens the Open text of a guess that proposes a ticket's risk (`./zn guess <id> --open "risk of <id>"`).
++const RiskPrefix = "risk of "
++
++// Guess is one guess of a ticket's guesses.md: its number (G<N>), step and what was open.
++type Guess struct {
++	N    int
++	Step string
++	Open string
++}
++
++// GuessCategory is the category of a guess: risk proposals when its Open text starts with RiskPrefix, else its step's.
++func GuessCategory(g Guess) (Category, bool) {
++	if strings.HasPrefix(g.Open, RiskPrefix) {
++		return RiskProposals, true
++	}
++	switch g.Step {
++	case "design":
++		return DesignGuesses, true
++	case "raft":
++		return RaftGuesses, true
++	case "build":
++		return BuildGuesses, true
++	}
++	return 0, false
++}
++
++// TicketCategory is the whole-ticket category of a ticket's risk; an empty risk is normal, the default.
++func TicketCategory(risk string) (Category, bool) {
++	switch risk {
++	case "easy":
++		return EasyTickets, true
++	case "", "normal":
++		return NormalTickets, true
++	case "risky":
++		return RiskyTickets, true
++	}
++	return 0, false
++}
++
++// Approval is one approval.md row: when, its file and row, and how many guesses it approved (G1..Covers; -1 when its guesses
++// hash matches no version of the ticket's guesses.md).
++type Approval struct {
++	At     int64
++	File   string
++	Row    int
++	Covers int
++}
++
++// Change is one rework.md entry: when, its file and entry number, and the guess it names (0 for a rework of the whole ticket).
++type Change struct {
++	At    int64
++	File  string
++	Row   int
++	Guess int
++}
++
++// Ticket is what one issue's committed rulings say: its id and risk, its guesses (none when GuessesUnread), its approvals and its
++// changes.
++type Ticket struct {
++	ID            string
++	Risk          string
++	Guesses       []Guess
++	GuessesUnread bool
++	Approvals     []Approval
++	Changes       []Change
++}
++
++func byOrder(at1 int64, f1 string, r1 int, at2 int64, f2 string, r2 int) int {
++	switch {
++	case at1 != at2:
++		return cmpInt64(at1, at2)
++	case f1 != f2:
++		return strings.Compare(f1, f2)
++	}
++	return r1 - r2
++}
++
++func cmpInt64(a, b int64) int {
++	switch {
++	case a < b:
++		return -1
++	case a > b:
++		return 1
++	}
++	return 0
++}
++
++// ApprovedUnchanged says whether guess G<n> of t was approved unchanged, and by which approval: it is the first approval in time,
++// file and row order whose Covers is at least n, and no change of t names G<n>. A guess of a ticket whose guesses.md does not
++// parse, or that t does not hold, never is. f0446's stats explorer counts unchanged guesses with this function.
++func ApprovedUnchanged(t Ticket, n int) (Approval, bool) {
++	if t.GuessesUnread || n < 1 || n > len(t.Guesses) {
++		return Approval{}, false
++	}
++	for _, c := range t.Changes {
++		if c.Guess == n {
++			return Approval{}, false
++		}
++	}
++	var first *Approval
++	for i := range t.Approvals {
++		a := &t.Approvals[i]
++		if a.Covers < n {
++			continue
++		}
++		if first == nil || byOrder(a.At, a.File, a.Row, first.At, first.File, first.Row) < 0 {
++			first = a
++		}
++	}
++	if first == nil {
++		return Approval{}, false
++	}
++	return *first, true
++}
++
++// Kind is what an event does to its category's streak.
++type Kind int
++
++// The event kinds.
++const (
++	Approved Kind = iota
++	Reset
++)
++
++// Event is one step of one category's streak, at a ruling's time, file (<id>/<name>) and row.
++type Event struct {
++	At       int64
++	File     string
++	Row      int
++	Kind     Kind
++	Category Category
++}
++
++// Events turns the tickets' rulings into one stream in time, file (<id>/<name>) and row order. Each approval is one Approved event
++// in its ticket's whole-ticket category, and each guess approved unchanged one in the guess's category, at the approval that
++// approved it. A change naming a guess the ticket holds resets that guess's category and the ticket's whole-ticket category; any
++// other change (one naming no guess, a guess guesses.md does not hold, or on a ticket whose guesses.md does not parse) resets
++// the whole-ticket category and the category of each of the ticket's guesses, each once. A ticket whose risk is not easy, normal
++// or risky has no whole-ticket events.
++func Events(ts []Ticket) []Event {
++	var out []Event
++	for _, t := range ts {
++		tc, tok := TicketCategory(t.Risk)
++		file := func(name string) string { return t.ID + "/" + name }
++		for _, a := range t.Approvals {
++			if tok {
++				out = append(out, Event{At: a.At, File: file(a.File), Row: a.Row, Kind: Approved, Category: tc})
++			}
++		}
++		for _, g := range t.Guesses {
++			gc, gok := GuessCategory(g)
++			if !gok {
++				continue
++			}
++			if a, ok := ApprovedUnchanged(t, g.N); ok {
++				out = append(out, Event{At: a.At, File: file(a.File), Row: a.Row, Kind: Approved, Category: gc})
++			}
++		}
++		for _, c := range t.Changes {
++			reset := map[Category]bool{}
++			if tok {
++				reset[tc] = true
++			}
++			if !t.GuessesUnread && c.Guess >= 1 && c.Guess <= len(t.Guesses) {
++				if gc, ok := GuessCategory(t.Guesses[c.Guess-1]); ok {
++					reset[gc] = true
++				}
++			} else {
++				for _, g := range t.Guesses {
++					if gc, ok := GuessCategory(g); ok {
++						reset[gc] = true
++					}
++				}
++			}
++			for _, cat := range Categories {
++				if reset[cat] {
++					out = append(out, Event{At: c.At, File: file(c.File), Row: c.Row, Kind: Reset, Category: cat})
++				}
++			}
++		}
++	}
++	slices.SortStableFunc(out, func(a, b Event) int {
++		if d := byOrder(a.At, a.File, a.Row, b.At, b.File, b.Row); d != 0 {
++			return d
++		}
++		return int(a.Category) - int(b.Category)
++	})
++	return out
++}
++
++// Streak is one category's record: its current and longest run of Approved events with no Reset between them, and the time of
++// its last reset (HasReset false when it never had one).
++type Streak struct {
++	Category  Category
++	Current   int
++	Longest   int
++	LastReset int64
++	HasReset  bool
++}
++
++// Ready says whether the category's current streak reaches ReadyAt.
++func (s Streak) Ready() bool { return s.Current >= ReadyAt }
++
++// Streaks walks events in their order and returns one Streak per category, in Categories' order: an Approved event adds one to the
++// current streak (and raises the longest to it), a Reset sets the current streak to 0 and the last reset to its time.
++func Streaks(events []Event) []Streak {
++	out := make([]Streak, len(Categories))
++	for i, c := range Categories {
++		out[i].Category = c
++	}
++	for _, e := range events {
++		if int(e.Category) < 0 || int(e.Category) >= len(out) {
++			continue
++		}
++		s := &out[e.Category]
++		switch e.Kind {
++		case Approved:
++			s.Current++
++			if s.Current > s.Longest {
++				s.Longest = s.Current
++			}
++		case Reset:
++			s.Current, s.LastReset, s.HasReset = 0, e.At, true
++		}
++	}
++	return out
++}
++
++// Counts are what the report says it read and what it could not count.
++type Counts struct {
++	Tickets       int // tickets with at least one ruling
++	Approvals     int // approval rows
++	Changes       int // rework entries
++	GuessChanges  int // rework entries that name a guess
++	GuessesUnread int // tickets whose guesses.md does not parse: their guesses are not counted
++	Unmatched     int // approvals whose guesses hash matches no version of guesses.md: the guesses they approved are not counted
++	UnknownRisk   int // tickets whose risk is not easy, normal or risky: their whole-ticket events are not counted
++	UnknownGuess  int // changes naming a guess guesses.md does not hold (or on a ticket whose guesses.md does not parse): read as reworks of the whole ticket
++}
++
++// Count adds up ts for the report's closing lines.
++func Count(ts []Ticket) Counts {
++	var c Counts
++	for _, t := range ts {
++		if len(t.Approvals) == 0 && len(t.Changes) == 0 {
++			continue
++		}
++		c.Tickets++
++		c.Approvals += len(t.Approvals)
++		c.Changes += len(t.Changes)
++		if t.GuessesUnread {
++			c.GuessesUnread++
++		}
++		if _, ok := TicketCategory(t.Risk); !ok {
++			c.UnknownRisk++
++		}
++		for _, a := range t.Approvals {
++			if a.Covers < 0 {
++				c.Unmatched++
++			}
++		}
++		for _, ch := range t.Changes {
++			if ch.Guess == 0 {
++				continue
++			}
++			c.GuessChanges++
++			if t.GuessesUnread || ch.Guess > len(t.Guesses) {
++				c.UnknownGuess++
++			}
++		}
++	}
++	return c
++}

@@ -1,0 +1,44 @@
+$ zn approve c0013
+exit 0
+--- stdout
+c0013: approving in origin/main
+approved c0013 <SHA> in a worktree of origin/main
+published c0013 to origin/main: it counts now
+--- stderr
+$ zn ready R0013
+exit 0
+--- stdout
+readied R0013
+prompt for R0013 (c0013): 15 chars -> <FX>/main/.trackers/z-nile/rafts/active/R0013/prompt.md
+parallel: no
+--- stderr
+$ zn dispatch zz-review R0013 --mode raft --cli claude  (in .worktree/R0013/1/c0013)
+exit 0
+--- stdout
+dispatch: the writer's model could not be read (R0013 has no prep spend row with a model): same-model is not reported
+dispatch: zz-review R0013 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
+dispatch: zz-review on claude: ok (done), 123 tokens
+dispatch: the review is .trackers/z-nile/rafts/active/R0013/design-review-001.md
+--- stderr
+dispatch: UNRECORDED spend: R0013 design-review 123 tokens, <N> min, claude-heavy-high, note "R0013 design-review-001" (never written: R0013 is active on origin/main, and a design-review row waits for backlog); ./zn dispatch status R0013 lists it
+$ zn dispatch zz-review R0013 --mode final --cli claude  (in .worktree/R0013/1/c0013)
+exit 0
+--- stdout
+dispatch: the writer's model could not be read (R0013 has no build spend row with a model and no z-run row in the dispatcher's state): same-model is not reported
+dispatch: zz-review R0013 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
+dispatch: zz-review on claude: ok (done), 123 tokens
+dispatch: the review is .trackers/z-nile/rafts/active/R0013/final-review-001.md
+record: ./zn commit -m "R0013: final-review-001" --phase code-review --model claude-heavy-high
+--- stderr
+--- git status --short
+?? .trackers/z-nile/rafts/active/R0013/design-review-001.md
+?? .trackers/z-nile/rafts/active/R0013/final-review-001.md
+--- from cli=
+cli=claude mode=script cwd=<FX>/main/.worktree/R0013/1/c0013
+dir=<FX>/main/.cache/dispatch/R0013 zncli=claude dispatch=1 headless=1
+token=fake-agent-token/fake-agent-token ghdir=<FX>/main/.cache/dispatch/R0013/gh ssh= actor=agent:claude-heavy effort high
+session= path0=<FX>/main/.worktree/R0013/1/c0013/z-nile/bin
+arg=-p
+arg=You are running the z-nile step zz-review for R0013, headless and unattended, under ./zn dispatch.
+Read `z-nile/skills/zz-review/SKILL.md` and act as the clean adversarial reviewer of R0013 in raft mode. Write your review to `<FX>/main/.cache/dispatch/R0013/review.md` and nothing else: the dispatcher numbers it and moves it into place as that mode's file (`design-review-NNN.md`). Before you end, run `./zn lessons --check-review <FX>/main/.cache/dispatch/R0013/review.md` and fix every problem it names.
+Search with `./zn lessons <terms>` when you are about to do something a lesson might cover.

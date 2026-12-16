@@ -1,6 +1,6 @@
 --!strict
 -- c0490: AC4: retrying is bounded per request and, for a task, in total pause time.
-local OpenCloud = require("@scripts/lib/opencloud")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 

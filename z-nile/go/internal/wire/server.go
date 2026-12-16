@@ -4,10 +4,15 @@ package wire
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -17,8 +22,11 @@ import (
 	"znile/internal/web"
 )
 
+// ioTimeout bounds every read and write of a request and its reply, except a pool-exec's streamed output (a var so a
+// test can shorten it).
+var ioTimeout = 5 * time.Second
+
 const (
-	ioTimeout   = 5 * time.Second
 	drainLimit  = 6 * time.Second // how long a stopping daemon waits for in-flight requests
 	maxRequest  = 1 << 20
 	defaultWait = 540
@@ -43,6 +51,18 @@ type Server struct {
 	OwnerToken func() (string, error)
 	// ExtraOpen counts open connections of other kinds (the app's), so they keep the daemon from idling out.
 	ExtraOpen func() int
+	// PoolExec runs one pooled test command and streams stdout/stderr chunks until completion.
+	PoolExec func(ctx context.Context, req live.PoolRequest, onStream func(stream string, data []byte) error) (live.Reply, error)
+	// PoolStatus returns the current test worker pool metrics and live worker list.
+	PoolStatus func() live.Reply
+	// PoolDrain recycles matching idle test workers and returns the count drained.
+	PoolDrain func(checkout, kind string) live.Reply
+	// PoolChallengeDir, when set, is a folder only the daemon and the user's unjailed processes can write (next to the
+	// daemon's socket, never inside a spec jail's .cache or TMPDIR). Before pool-exec or pool-drain runs anything, the
+	// daemon names a fresh file there and goes on only once the caller has created it: a write-jailed caller cannot, so
+	// it cannot leave its jail by asking the daemon to run a command (final-review-001 F2). The real daemon sets it;
+	// empty turns the challenge off (a test's bare server).
+	PoolChallengeDir string
 
 	open  atomic.Int64
 	mu    sync.Mutex
@@ -149,6 +169,61 @@ func send(c net.Conn, v any) error {
 	return err
 }
 
+// sendStream writes one line of a pool-exec's streamed output with no write deadline: a reader that pauses (a pager,
+// a terminal in scroll-lock) blocks the run as a pipe would, instead of killing it. A client that hangs up still
+// cancels the run through the connection's close, and the request's own limit bounds the rest (final-review-001 F5).
+func sendStream(c net.Conn, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	c.SetWriteDeadline(time.Time{})
+	_, err = c.Write(append(b, '\n'))
+	return err
+}
+
+// poolChallenge asks the caller to prove it can write outside a spec jail (PoolChallengeDir); it refuses and returns
+// false when the caller cannot, hangs up, or takes longer than ioTimeout.
+func (s *Server) poolChallenge(ctx context.Context, c net.Conn) bool {
+	if s.PoolChallengeDir == "" {
+		return true
+	}
+	var nonce [16]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		s.refuse(c, "unavailable", "cannot make a challenge: "+err.Error())
+		return false
+	}
+	path := filepath.Join(s.PoolChallengeDir, hex.EncodeToString(nonce[:]))
+	if err := send(c, map[string]string{"challenge": path}); err != nil {
+		return false
+	}
+	deadline := time.Now().Add(ioTimeout)
+	wait := time.Millisecond
+	for {
+		if st, err := os.Lstat(path); err == nil {
+			_ = os.Remove(path)
+			sys, ok := st.Sys().(*syscall.Stat_t)
+			if st.Mode().IsRegular() && ok && int(sys.Uid) == os.Getuid() {
+				return true
+			}
+			s.refuse(c, "unavailable", "the challenge file is not a plain file of this user")
+			return false
+		}
+		if time.Now().After(deadline) {
+			s.refuse(c, "unavailable", "the caller did not answer the daemon's challenge: a write-jailed process may not run commands through the pool")
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(wait):
+		}
+		if wait < 20*time.Millisecond {
+			wait *= 2
+		}
+	}
+}
+
 func (s *Server) refuse(c net.Conn, word, why string) {
 	send(c, live.Reply{"ok": false, "refused": word, "why": why, "seq": s.Core.Seq()})
 }
@@ -195,12 +270,49 @@ func (s *Server) handle(ctx context.Context, c net.Conn) {
 			io.Copy(io.Discard, c)
 			cancel()
 		}()
+	case "pool-exec", "pool-drain":
+		go func() { // owner: this handler; ends when the connection closes
+			io.Copy(io.Discard, c)
+			cancel()
+		}()
 	}
 	switch r.Op {
 	case "wait":
 		s.wait(cctx, c, r)
 	case "events":
 		s.events(cctx, c, r)
+	case "pool-exec":
+		s.poolExec(cctx, c, r)
+	case "pool-status":
+		if s.PoolStatus == nil {
+			s.refuse(c, "unavailable", "this daemon has no test worker pool")
+			return
+		}
+		rep := s.PoolStatus()
+		if rep["seq"] == nil {
+			rep["seq"] = s.Core.Seq()
+		}
+		send(c, rep)
+	case "pool-drain":
+		if s.PoolDrain == nil {
+			s.refuse(c, "unavailable", "this daemon has no test worker pool")
+			return
+		}
+		if !s.poolChallenge(cctx, c) {
+			return
+		}
+		checkout, kind := "", r.Kind
+		if r.Pool != nil {
+			checkout = r.Pool.CheckoutRoot
+			if r.Pool.Kind != "" {
+				kind = r.Pool.Kind
+			}
+		}
+		rep := s.PoolDrain(checkout, kind)
+		if rep["seq"] == nil {
+			rep["seq"] = s.Core.Seq()
+		}
+		send(c, rep)
 	case "app":
 		if rep := s.Core.Check(r); rep != nil {
 			send(c, rep)
@@ -261,6 +373,66 @@ func timeout(r live.Request) time.Duration {
 		t = maxWait
 	}
 	return time.Duration(t * float64(time.Second))
+}
+
+// poolTimeout is a pool-exec's limit: the caller's --timeout as it is, or none (0) when it sends none. The caller's own
+// limit is the one that matters (its ZN_BOUNDED_DEADLINE), and a run whose caller hangs up is stopped by the hang-up
+// (final-review-001 F6).
+func poolTimeout(r live.Request) time.Duration {
+	if r.Timeout <= 0 {
+		return 0
+	}
+	return time.Duration(r.Timeout * float64(time.Second))
+}
+
+func (s *Server) poolExec(ctx context.Context, c net.Conn, r live.Request) {
+	if s.PoolExec == nil {
+		s.refuse(c, "unavailable", "this daemon has no test worker pool")
+		return
+	}
+	if r.Pool == nil {
+		s.refuse(c, "usage", "pool-exec requires a pool payload")
+		return
+	}
+	if !s.poolChallenge(ctx, c) {
+		return
+	}
+	// accepted: from here on the run may have started, so a client that loses the connection knows it must not run
+	// the command again as if it never ran (final-review-001 F7)
+	if err := send(c, map[string]bool{"accepted": true}); err != nil {
+		return
+	}
+	pctx, cancel := ctx, context.CancelFunc(func() {})
+	if d := poolTimeout(r); d > 0 {
+		pctx, cancel = context.WithTimeout(ctx, d)
+	}
+	defer cancel()
+	var writeMu sync.Mutex
+	rep, err := s.PoolExec(pctx, *r.Pool, func(stream string, data []byte) error {
+		if len(data) == 0 {
+			return nil
+		}
+		writeMu.Lock()
+		defer writeMu.Unlock()
+		return sendStream(c, map[string]string{
+			"stream":   stream,
+			"data_b64": base64.StdEncoding.EncodeToString(data),
+		})
+	})
+	writeMu.Lock()
+	defer writeMu.Unlock()
+	if err != nil {
+		s.refuse(c, "unavailable", err.Error())
+		return
+	}
+	if rep == nil {
+		s.refuse(c, "unavailable", "pool-exec returned no reply")
+		return
+	}
+	if rep["seq"] == nil {
+		rep["seq"] = s.Core.Seq()
+	}
+	_ = send(c, rep)
 }
 
 func (s *Server) wait(ctx context.Context, c net.Conn, r live.Request) {

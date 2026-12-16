@@ -18,6 +18,7 @@ import (
 	"znile/internal/live"
 	"znile/internal/notify"
 	"znile/internal/store"
+	"znile/internal/testpool"
 	"znile/internal/where"
 	"znile/internal/wire"
 )
@@ -59,7 +60,8 @@ func serve(o *optsState, opts Options) int {
 	idleExit, e2 := durationOpt(o, o.idleExit, "ZN_LIVE_IDLE_EXIT", defaultIdleExit)
 	tickEvery, e3 := durationOpt(o, o.tickEvery, "", defaultTick)
 	checkEvery, e4 := durationOpt(o, o.checkEvery, "", defaultCheck)
-	if err := errors.Join(e1, e2, e3, e4); err != nil {
+	poolIdle, e5 := durationOpt(o, o.poolIdle, "", testpool.DefaultIdleTimeout)
+	if err := errors.Join(e1, e2, e3, e4, e5); err != nil {
 		return fail(ExitUsage, "%v", err)
 	}
 	checkEvery = min(checkEvery, maxCheck)
@@ -68,7 +70,7 @@ func serve(o *optsState, opts Options) int {
 		return fail(ExitUnavailable, "cannot find the state directory (%v). Run it inside the repository, or pass --dir", err)
 	}
 	if !named {
-		for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every"} {
+		for _, f := range []string{"lost-after", "idle-exit", "tick-every", "check-every", "pool-max", "pool-per-key", "pool-idle", "pool-scratch"} {
 			if o.visited[f] {
 				return fail(ExitUsage, "--%s configures the shared daemon and is for tests: use it only with a throwaway --dir", f)
 			}
@@ -126,11 +128,48 @@ func serve(o *optsState, opts Options) int {
 	if setupRoot == "" {
 		setupRoot = os.Getenv("ZN_LIVE_ROOT")
 	}
+	workerBin, _ := os.Executable()
+	pool, err := testpool.New(testpool.Config{
+		MainCheckout: root,
+		StateDir:     real,
+		SockPath:     sock,
+		BuildID:      build,
+		WorkerBin:    workerBin,
+		ExecPrefix:   opts.ServePrefix,
+		ScratchRoot:  o.poolScratch,
+		MaxWorkers:   o.poolMax,
+		MaxPerKey:    o.poolPerKey,
+		IdleTimeout:  poolIdle,
+	})
+	if err != nil {
+		ln.Close()
+		st.Close()
+		os.Remove(sock)
+		return fail(ExitUnavailable, "cannot initialise test worker pool: %v", err)
+	}
+	// the pool's challenge folder sits beside the socket, where no spec jail may write (final-review-001 F2); without
+	// one the daemon serves no pool-exec at all rather than run commands for callers it cannot tell apart
+	chal, chalErr := poolChallengeDir(sock)
+	if chalErr != nil {
+		fmt.Fprintf(stderr, "znlive serve: no test worker pool: %v\n", chalErr)
+	} else {
+		defer os.RemoveAll(chal)
+	}
 	app := &appd{ctx: ctx, core: core, dir: real, root: root, setupRoot: setupRoot, appRoot: opts.AppRoot, stderr: stderr}
 	srv := &wire.Server{Core: core, Dir: real, Build: build, SockPath: sock, PID: os.Getpid(), Started: time.Now(),
-		Repaired: st.Repaired, Skipped: st.Skipped, Shutdown: stop, App: app.ensure, OwnerToken: app.ownerToken, ExtraOpen: app.open}
+		Repaired: st.Repaired, Skipped: st.Skipped, Shutdown: stop, App: app.ensure, OwnerToken: app.ownerToken,
+		ExtraOpen:        func() int { return app.open() + pool.BusyCount() },
+		PoolExec:         WirePoolExec(pool),
+		PoolStatus:       WirePoolStatus(pool),
+		PoolDrain:        WirePoolDrain(pool),
+		PoolChallengeDir: chal,
+	}
+	if chalErr != nil {
+		srv.PoolExec, srv.PoolDrain = nil, nil
+	}
 	if o.http {
 		if _, err := app.ensure(o.port, o.page); err != nil {
+			_ = pool.Close()
 			ln.Close()
 			st.Close()
 			os.Remove(sock)
@@ -159,8 +198,9 @@ func serve(o *optsState, opts Options) int {
 	<-done
 	<-notifyDone
 	app.close()
+	perr := pool.Close()
 	code := ExitOK
-	if err := errors.Join(serr, st.WriteSnapshot(core.Snapshot()), st.Close()); err != nil {
+	if err := errors.Join(serr, perr, st.WriteSnapshot(core.Snapshot()), st.Close()); err != nil {
 		fmt.Fprintf(stderr, "znlive serve: %v\n", err)
 		code = ExitUnavailable
 	}
@@ -302,4 +342,24 @@ func runNotifier(ctx context.Context, core *live.Core, n *notify.Notifier, since
 			n.Sync(ctx)
 		}
 	}
+}
+
+// poolChallengeDir makes <socket without .sock>.chal, a folder of this user's own (0700) beside the daemon's socket:
+// the user's temp folder for the shared daemon, which no spec jail opens (a jail opens its own .cache and its run's
+// TMPDIR below the temp folder, never the folder itself).
+func poolChallengeDir(sock string) (string, error) {
+	d := strings.TrimSuffix(sock, ".sock") + ".chal"
+	_ = os.RemoveAll(d) // stale from a crash: the flock proves no live daemon owns it
+	if err := os.Mkdir(d, 0o700); err != nil {
+		return "", err
+	}
+	st, err := os.Lstat(d)
+	if err != nil {
+		return "", err
+	}
+	sys, ok := st.Sys().(*syscall.Stat_t)
+	if !st.IsDir() || !ok || int(sys.Uid) != os.Getuid() || st.Mode().Perm()&0o077 != 0 {
+		return "", fmt.Errorf("%s is not a private folder of this user", d)
+	}
+	return d, nil
 }

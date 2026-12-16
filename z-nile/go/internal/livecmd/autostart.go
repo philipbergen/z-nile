@@ -7,8 +7,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
+	"testing"
 	"time"
 
 	"znile/internal/where"
@@ -63,6 +65,51 @@ func openLog(dir string) (*os.File, error) {
 // go: an upgrade drains for up to 6 s, so ten seconds cover it with room.
 const drainWait = 10 * time.Second
 
+func isTestBinary(path string) bool {
+	if path == "" {
+		return false
+	}
+	if strings.HasSuffix(filepath.Base(filepath.Clean(path)), ".test") {
+		return true
+	}
+	if realPath, err := filepath.EvalSymlinks(path); err == nil {
+		if strings.HasSuffix(filepath.Base(filepath.Clean(realPath)), ".test") {
+			return true
+		}
+	}
+	return false
+}
+
+func envLookup(env []string, key string) string {
+	if env == nil {
+		return os.Getenv(key)
+	}
+	prefix := key + "="
+	for _, kv := range env {
+		if strings.HasPrefix(kv, prefix) {
+			return kv[len(prefix):]
+		}
+	}
+	return ""
+}
+
+func resolveAutostartTarget(self string, inTest bool, env []string, servePrefix []string) (bin string, prefix []string, err error) {
+	if liveBin := envLookup(env, "ZN_LIVE_BIN"); liveBin != "" {
+		if isTestBinary(liveBin) {
+			return "", nil, fmt.Errorf("refusing live daemon autostart from .test ZN_LIVE_BIN %q", liveBin)
+		}
+		st, statErr := os.Stat(liveBin)
+		if statErr != nil || !st.Mode().IsRegular() || st.Mode()&0o111 == 0 {
+			return "", nil, fmt.Errorf("ZN_LIVE_BIN %q is not an executable regular file", liveBin)
+		}
+		return liveBin, nil, nil
+	}
+	if inTest || isTestBinary(self) {
+		return "", nil, fmt.Errorf("refusing live daemon autostart from test binary %q without ZN_LIVE_BIN", self)
+	}
+	return self, servePrefix, nil
+}
+
 // autostart returns a connection to this state directory's daemon, starting one when none answers. There is no start lock:
 // the daemon's own instance lock (<state>/lock) lets exactly one `serve` live, and every loser exits at once. A client runs
 // `serve` in a new session with stdin and stdout closed, stderr in daemon.log and the allowlisted environment, then
@@ -75,18 +122,29 @@ func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, e
 	if err != nil {
 		return nil, err
 	}
-	sockDir, err := where.SocketDir(named, os.Getenv("ZN_LIVE_SOCKDIR"))
+	env := opts.envList()
+	bin, prefix, err := resolveAutostartTarget(self, testing.Testing(), env, opts.ServePrefix)
+	if err != nil {
+		return nil, err
+	}
+	sockDir, err := where.SocketDir(named, envLookup(env, "ZN_LIVE_SOCKDIR"))
 	if err != nil {
 		return nil, fmt.Errorf("no folder for the socket: %w", err)
 	}
-	args := append([]string{}, opts.ServePrefix...)
+	args := append([]string{}, prefix...)
 	args = append(args, "serve", "--dir", real, "--sock-dir", sockDir)
 	if named {
 		for _, f := range [][2]string{{"lost-after", o.lostAfter}, {"idle-exit", o.idleExit}, {"tick-every", o.tickEvery},
-			{"check-every", o.checkEvery}} {
+			{"check-every", o.checkEvery}, {"pool-idle", o.poolIdle}, {"pool-scratch", o.poolScratch}} {
 			if f[1] != "" {
 				args = append(args, "--"+f[0], f[1])
 			}
+		}
+		if o.poolMax > 0 {
+			args = append(args, "--pool-max", strconv.Itoa(o.poolMax))
+		}
+		if o.poolPerKey > 0 {
+			args = append(args, "--pool-per-key", strconv.Itoa(o.poolPerKey))
 		}
 	}
 	logPath := filepath.Join(real, "daemon.log")
@@ -95,8 +153,8 @@ func autostart(real string, o *optsState, named bool, opts Options) (net.Conn, e
 		if err != nil {
 			return nil, fmt.Errorf("cannot open the daemon log: %w", err)
 		}
-		cmd := exec.Command(self, args...)
-		cmd.Env = daemonEnv(os.Environ())
+		cmd := exec.Command(bin, args...)
+		cmd.Env = daemonEnv(env)
 		cmd.Stderr = logf
 		cmd.Dir = "/"
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}

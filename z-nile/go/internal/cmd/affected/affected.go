@@ -1,0 +1,134 @@
+// Package affected is `zn affected`: which specs, or which projects' static stages, a change reaches. It ports
+// z-nile/affected.luau.
+package affected
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"znile/internal/cmd/guardutil"
+	"znile/internal/projects"
+	"znile/internal/watchmap"
+)
+
+// options are the parsed command line; files are the changed paths named on it.
+type options struct {
+	base, only  string
+	touches     []string
+	static, own bool
+	files       []string
+}
+
+func parse(args []string) (options, error) {
+	var o options
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch a {
+		case "--base", "--touches", "--project":
+			i++
+			if i >= len(args) {
+				return o, fmt.Errorf("%s requires a value", a)
+			}
+			switch a {
+			case "--base":
+				o.base = args[i]
+			case "--project":
+				o.only = args[i]
+			default:
+				o.touches = append(o.touches, args[i])
+			}
+		case "--static":
+			o.static = true
+		case "--own-acceptance":
+			o.own = true
+		case "--", "--graph-only": // the require graph is no longer read; older callers still pass the flag
+		default:
+			o.files = append(o.files, a)
+		}
+	}
+	return o, nil
+}
+
+// Run prints what a change reaches: 0, or 2 when the command line, the registry or a watch file is not sound.
+func Run(ctx context.Context, env guardutil.Env, args []string) int {
+	e := env.Normalized()
+	fail := func(format string, a ...any) int {
+		fmt.Fprintf(e.Stderr, "affected: "+format+"\n", a...)
+		return 2
+	}
+	o, err := parse(args)
+	if err != nil {
+		return fail("%v", err)
+	}
+	reg, err := projects.Load(e.RepoRoot)
+	if err != nil {
+		return fail("%v", err)
+	}
+	prefix := ""
+	if o.only != "" {
+		p, ok := reg.Named(o.only)
+		if !ok {
+			return fail("no project %s in %s", o.only, projects.File)
+		}
+		if p.Home != "." {
+			prefix = p.Home + "/"
+		}
+	}
+	changed := o.files
+	if len(changed) == 0 {
+		changed = watchmap.ChangedFiles(ctx, e.RepoRoot, e.Environ, o.base)
+	}
+	if len(o.touches) > 0 {
+		answer := "no"
+		for _, raw := range o.touches {
+			clean := strings.TrimRight(raw, "/")
+			if clean == "" {
+				continue
+			}
+			prefix := clean + "/"
+			for _, f := range changed {
+				if f == clean || strings.HasPrefix(f, prefix) {
+					answer = "yes"
+					break
+				}
+			}
+			if answer == "yes" {
+				break
+			}
+		}
+		fmt.Fprintln(e.Stdout, answer)
+		return 0
+	}
+	if o.static {
+		names, all := watchmap.StaticProjects(watchmap.BuildRules(reg), changed)
+		if all {
+			names = []string{"ALL"}
+		}
+		for _, name := range names {
+			fmt.Fprintln(e.Stdout, name)
+		}
+		return 0
+	}
+	facts, problems := watchmap.BuildContext(e.RepoRoot, reg)
+	if facts == nil {
+		return fail("%s", strings.Join(problems, "\n"))
+	}
+	facts.Current = currentSpecs(ctx, e, reg, changed)
+	if o.own {
+		facts.Own = facts.Current
+	}
+	for _, spec := range watchmap.Affected(*facts, changed, o.only) {
+		if guardutil.IsFile(filepath.Join(e.RepoRoot, prefix+spec)) { // a deleted spec is a changed path with nothing to run
+			fmt.Fprintln(e.Stdout, spec)
+		}
+	}
+	return 0
+}
+
+// currentSpecs is the acceptance specs of the ticket this layer branch is for (every member's on an old raft branch), when
+// the change includes a source file: watchmap.CurrentSpecs, the one reader the proof receipts' keys read too.
+func currentSpecs(ctx context.Context, e guardutil.Env, reg projects.Registry, changed []string) []string {
+	return watchmap.CurrentSpecs(ctx, e.RepoRoot, e.Environ, reg, changed)
+}

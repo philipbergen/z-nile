@@ -3,7 +3,7 @@
 -- pickman/ like every pickman spec. The tooling's own rules are in the root's tests/meta/architecture.spec.luau.
 local crosshome = require("@znile/tests/lib/crosshome")
 local fs = require("@lune/fs")
-local graph = require("@znile/lib/graph")
+local graph = require("@znile/tests/lib/graph")
 local t = require("@tests/lib/t")
 local tiers = require("@tests/meta/tiers")
 

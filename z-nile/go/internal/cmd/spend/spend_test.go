@@ -13,6 +13,7 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/spendutil"
+	"znile/internal/gitx"
 )
 
 func cleanTestPath() string {
@@ -25,9 +26,9 @@ func cleanTestPath() string {
 		kept = append(kept, p)
 	}
 	if len(kept) == 0 {
-		return "/usr/bin:/bin"
+		return gitx.PreferRealGitPath("/usr/bin:/bin")
 	}
-	return strings.Join(kept, string(os.PathListSeparator))
+	return gitx.PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator)))
 }
 
 func cleanTestEnv(t *testing.T, extra ...string) []string {
@@ -66,6 +67,7 @@ func runGit(t *testing.T, dir string, env []string, args ...string) string {
 			t.Fatal(err)
 		}
 	}
+	gitBin = gitx.PreferRealGit(gitBin)
 	cmd := exec.Command(gitBin, args...)
 	cmd.Dir = dir
 	cmd.Env = env

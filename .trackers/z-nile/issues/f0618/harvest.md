@@ -1,0 +1,27 @@
+# Harvest: f0618
+
+- design-review-001 F1 (erred z-design): zz-arch/one-definition-of-tracker-state
+- design-review-001 F2 (erred z-design): zz-test/guards-move-with-the-working-directory
+- design-review-001 F3 (erred z-design): z-design/a-ported-design-re-derives-its-predicates
+- design-review-001 F4 (erred z-design): z-design/every-state-a-placed-command-meets
+- design-review-001 F5 (erred z-design): z-design/results-land-on-every-path
+- design-review-001 F6 (erred z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-001 F7 (erred z-design): z-design/skill-edits-meet-the-docs-pins
+- design-review-001 F8 (erred z-design): z-design/accepted-risks-checked-and-decided
+- note round 1's probes were modules of their own importing znile/internal/*, which Go refuses (E5) (erred zz-test, upstream z-design): one-off: an in-package probe runs inside a copy of the module it reaches into; f0617's prepared specs share the shape
+- design-review-002 F1 (erred z-design): zz-test/jail-reach-proved-by-a-real-run
+- design-review-002 F2 (erred z-design, upstream zz-review): zz-test/guards-move-with-the-working-directory
+- design-review-002 F3 (erred z-design): zz-test/guard-needs-its-own-case
+- design-review-002 F4 (erred z-design): zz-test/pin-fail-safes-where-they-act
+- design-review-002 F5 (erred z-design): zz-test/timing-margins-above-jitter
+- design-review-002 F6 (erred z-design, upstream zz-review): z-design/accepted-risks-checked-and-decided
+- design-review-002 F7 (erred z-design): one-off: section 2 and section 4.6 stated what a raft's stage holds on disk two ways; it is stated once now
+- design-review-002 F8 (erred z-design, upstream zz-review): zz-test/guards-move-with-the-working-directory
+- design-review-002 F9 (erred z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-002 F10 (erred none): one-off: the golden list's search also returns six land goldens that stay; one sentence says so
+- design-review-003 F1 (erred z-design, upstream zz-review): z-design/fixtures-keep-what-commands-need
+- design-review-003 F2 (erred z-design): z-design/fixtures-keep-what-commands-need
+- design-review-003 F3 (erred z-design, upstream zz-review): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-003 F4 (erred z-design): one-off: one sentence in 4.5 kept the old reading of a raft's stage after section 2 changed
+- design-review-003 F5 (erred none): one-off: the bound was right and its composition unstated; section 2 lists it now
+- design-review-003 F6 (erred z-design): one-off: an exit trap at top level cannot see a variable set inside check's command substitution

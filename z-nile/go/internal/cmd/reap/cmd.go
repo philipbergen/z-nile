@@ -232,6 +232,7 @@ func resolveVerifiedTop(
 
 func defaultGuarded(
 	ctx context.Context,
+	goos string,
 	dir string,
 	env []string,
 	execFn func(context.Context, string, []string, string, ...string) (string, string, int, error),
@@ -241,13 +242,17 @@ func defaultGuarded(
 		return true
 	}
 	guardEnv := setEnv(env, "PWD", top)
+	script := `[ -f z-nile/lib/fence.sh ] || exit 3; source z-nile/lib/fence.sh && pickman_guarded "$PWD"`
+	if goos == "darwin" {
+		script = `[ -f z-nile/lib/fence.sh ] || exit 3; source z-nile/lib/fence.sh || exit 3; ans=$(pickman_guarded "$PWD") || { echo guarded; exit 0; }; [ "$ans" = unguarded ] || { echo guarded; exit 0; }; if type _pickman_signal_jail_outer_confined >/dev/null 2>&1 && _pickman_signal_jail_outer_confined; then echo guarded; else echo unguarded; fi`
+	}
 	out, _, code, err := execFn(
 		ctx,
 		top,
 		guardEnv,
 		"bash",
 		"-c",
-		`[ -f z-nile/lib/fence.sh ] || exit 3; source z-nile/lib/fence.sh && pickman_guarded "$PWD"`,
+		script,
 	)
 	if err != nil || code != 0 {
 		return true
@@ -657,7 +662,7 @@ func Run(ctx context.Context, args []string, r Runner) int {
 		if r.Guarded != nil {
 			guarded = r.Guarded(ctx, dir, env)
 		} else {
-			guarded = defaultGuarded(ctx, dir, env, execFn)
+			guarded = defaultGuarded(ctx, goos, dir, env, execFn)
 		}
 		if guarded {
 			return 0

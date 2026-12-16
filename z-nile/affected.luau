@@ -26,19 +26,17 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local projects = require("./engine/projects")
 local sel = require("./lib/select")
-local stack = require("./engine/stack")
 local stdio = require("@lune/stdio")
-local store = require("./engine/store")
-local watch = require("./lib/watch")
 
 local base: string? = nil
 local only: string? = nil
 local staticOnly = false
 local ownAcceptance = false
-local touches: string? = nil
+local touchesList: { string } = {}
 local explicit: { string } = {}
 local i = 1
-while i <= #process.args do
+local nArgs = #process.args
+while i <= nArgs do
 	local a = process.args[i]
 	if a == "--base" then
 		base = process.args[i + 1]
@@ -46,8 +44,13 @@ while i <= #process.args do
 	elseif a == "--static" then
 		staticOnly = true
 	elseif a == "--touches" then
-		touches = process.args[i + 1]
 		i += 1
+		local val = process.args[i]
+		if not val or val == "" then
+			stdio.ewrite("affected: --touches requires a value\n")
+			process.exit(2)
+		end
+		table.insert(touchesList, val)
 	elseif a == "--own-acceptance" then
 		ownAcceptance = true
 	elseif a == "--project" then
@@ -67,12 +70,17 @@ if only and not projects.named(reg, only) then
 end
 local rules = sel.rules(reg)
 local files = if #explicit > 0 then explicit else changes.files(base)
-if touches then
-	local prefix = (string.gsub(touches, "/+$", "")) .. "/"
-	for _, f in files :: { string } do
-		if string.sub(f, 1, #prefix) == prefix then
-			print("yes")
-			process.exit(0)
+if #touchesList > 0 then
+	for _, raw in touchesList do
+		local clean = string.gsub(raw, "/+$", "")
+		if clean ~= "" then
+			local prefix = clean .. "/"
+			for _, f in files :: { string } do
+				if f == clean or string.sub(f, 1, #prefix) == prefix then
+					print("yes")
+					process.exit(0)
+				end
+			end
 		end
 	end
 	print("no")
@@ -90,101 +98,13 @@ if staticOnly then
 	process.exit(0)
 end
 
-local function trim(s: string): string
-	return (string.gsub(s, "^%s+", ""):gsub("%s+$", ""))
-end
-
--- Acceptance specs of the raft this branch is for, and only when the change includes a source file.
--- A tracker file, a skill or a lesson adds none, so those changes select nothing on their own.
-local function currentSpecs(changed: { string }): { string }
-	local source = false
-	for _, f in changed do
-		if watch.isSource(f) then
-			source = true
-			break
-		end
-	end
-	if not source then
-		return {}
-	end
-	local branch = process.exec("git", { "rev-parse", "--abbrev-ref", "HEAD" })
-	if not branch.ok then
-		return {}
-	end
-	local name = trim(branch.stdout)
-	local out: { string } = {}
-	local function addDir(dir: string)
-		if not fs.isDir(dir) then
-			return
-		end
-		for _, specName in fs.readDir(dir) do
-			if string.sub(specName, -10) == ".spec.luau" then
-				table.insert(out, `{dir}/{specName}`)
-			end
-		end
-	end
-	-- A watch file that exists decides. No watch file yet means the ticket is still being written.
-	local function watches(dir: string): (boolean, boolean)
-		if not fs.isDir(dir) then
-			return false, false
-		end
-		local any = false
-		local hit = false
-		for _, specName in fs.readDir(dir) do
-			if specName == "watch.txt" or string.sub(specName, -10) == ".watch.txt" then
-				any = true
-				local text = fs.readFile(`{dir}/{specName}`)
-				for _, f in changed do
-					if string.find("\n" .. text, "\n" .. f .. "\n", 1, true) then
-						hit = true
-					end
-				end
-			end
-		end
-		return any, hit
-	end
-	local layer = stack.parse(name)
-	if layer then
-		local m = store.find(layer.issue)
-		if not m then
-			return {}
-		end
-		local dirs = { projects.promotedDir(reg, m.root, m.id), `{m.dir}/acceptance` }
-		local any, hit = false, false
-		for _, dir in dirs do
-			local saw, named = watches(dir)
-			any = any or saw
-			hit = hit or named
-		end
-		if not any or hit then
-			for _, dir in dirs do
-				addDir(dir)
-			end
-		end
-		return out
-	end
-	local raftId = string.match(name, "^(R%d%d%d%d)%-")
-	if not raftId then
-		return {}
-	end
-	local raft = store.find(raftId)
-	if not raft or raft.kind ~= "raft" then
-		return {}
-	end
-	for _, m in store.members(raftId) do
-		addDir(projects.promotedDir(reg, m.root, m.id))
-		addDir(`{m.dir}/acceptance`)
-	end
-	return out
-end
-
 local built, why = context.build(reg)
 if built == nil then
 	stdio.ewrite(`affected: {why}\n`)
 	process.exit(2)
 end
 local ctx = built :: sel.Context
-ctx.current = currentSpecs(files)
+ctx.current = context.currentSpecs(".", reg, files)
 if ownAcceptance then
 	ctx.own = ctx.current
 end

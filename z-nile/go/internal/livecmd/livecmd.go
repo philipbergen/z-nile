@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"znile/internal/testpool"
 )
 
 // Options configures a livecmd invocation with build provenance, extracted app root, and optional I/O overrides.
@@ -85,7 +87,7 @@ const (
 	ExitTimeout     = 75
 )
 
-const usageText = "usage: znlive serve|register|beat|claim|release|gone|stop|workers|claims|wait|events|poke|emit|app|progress|session|term|status|shutdown [flags]"
+const usageText = "usage: znlive serve|register|beat|claim|release|gone|stop|workers|claims|wait|events|poke|emit|app|progress|session|term|status|shutdown|pool-exec|pool-status|pool-drain [flags]"
 
 type limits map[string]int
 
@@ -119,6 +121,18 @@ func RunLive(args []string, opts Options) int {
 		return ExitUsage
 	}
 	op, rest := args[0], args[1:]
+	switch op {
+	case "test-worker":
+		return testpool.RunWorker(rest, opts.in(), opts.out(), opts.err())
+	case "test-exec":
+		return testpool.RunExec(rest, opts.err())
+	case "pool-exec":
+		return runPoolExec(rest, opts)
+	case "pool-status":
+		return runPoolStatus(rest, opts)
+	case "pool-drain":
+		return runPoolDrain(rest, opts)
+	}
 	kind := ""
 	if op == "emit" && len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
 		kind, rest = rest[0], rest[1:]

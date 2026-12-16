@@ -31,10 +31,12 @@ z-nile/tests/acceptance/c0302/layer.sh
 z-nile/tests/acceptance/c0302/narrow.py
 z-nile/tests/acceptance/c0386/narrow.py
 z-nile/tests/inputs.tsv
+z-nile/tests/lib/graph.luau
 z-nile/tests/lib/home.luau
 z-nile/tests/lib/hostile.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/scanners.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/slow.tsv
 zn

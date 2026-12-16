@@ -6,11 +6,14 @@ local contract = require("./contract")
 local fs = require("@lune/fs")
 local idea = require("./idea")
 local openlist = require("./openlist")
+local process = require("@lune/process")
 local projects = require("./projects")
 local raftplan = require("./raftplan")
 local readycheck = require("./readycheck")
 local sendback = require("./sendback")
+local settings = require("../lib/settings")
 local statusLib = require("./status")
+local stdio = require("@lune/stdio")
 local store = require("./store")
 local trail = require("./trail")
 
@@ -185,6 +188,7 @@ end
 export type SingleOpts = {
 	light: boolean?,
 	requireApproval: boolean?,
+	preCodeApproval: boolean?,
 	onMembers: { string }?,
 }
 
@@ -218,6 +222,7 @@ function readyfacts.singleFrom(
 		files = { ["check.sh"] = checkText },
 		loaded = true,
 		requireApproval = o.requireApproval == true,
+		preCodeApproval = o.preCodeApproval,
 		light = o.light == true,
 		onMembers = o.onMembers,
 	})
@@ -259,6 +264,13 @@ function readyfacts.reason(
 		files = files,
 		loaded = true,
 		requireApproval = requireApproval,
+		preCodeApproval = (process.env.ZN_PRE_CODE_APPROVAL or "") ~= "" or (function(): boolean
+			local g, gerr = settings.readOrigin(".")
+			if gerr then
+				stdio.ewrite(`{gerr}\n`)
+			end
+			return g.pre_code_approval ~= "off"
+		end)(),
 		light = front.light == "true",
 		onMembers = onMembers,
 	})

@@ -1,0 +1,2 @@
+- final-review-001 F1 (erred none): one-off: the trace skeleton was printed to stdout with `./zn trace` and committed without writing `trace.md`, so the skeleton commit left it out and `./zn trace --check` failed; fixed by writing the table, re-finishing the layer and setting the header to the top commit
+- final-review-001 F2 (erred none): one-off: the Verification log's negative proof was cited as made in prep without being re-run in this layer; re-run on throwaway copies and recorded

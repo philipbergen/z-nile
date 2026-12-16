@@ -74,6 +74,17 @@ local function home(): string
 	return root
 end
 
+local function recordManifest(base: string)
+	local manifest = process.env.ZN_FIXTURE_MANIFEST
+	if manifest == nil or manifest == "" then
+		return
+	end
+	pcall(function()
+		local old = if fs.isFile(manifest) then fs.readFile(manifest) else ""
+		fs.writeFile(manifest, old .. base .. "\n")
+	end)
+end
+
 -- Builds `base` (which must not exist yet) as today's fixture: a seed commit (the tooling, with the skills' lessons unless
 -- `noLessons`, empty tracker folders, and `seed`'s extra files), a bare origin made from it, and two clones of the origin.
 -- With `pack`, the seed's objects are packed first, so every repository holds one pack.
@@ -128,6 +139,7 @@ function trackerfix.build(name: string, seed: { [string]: string }?, opts: { noL
 		fs.removeDir(base)
 	end
 	fs.writeDir(base)
+	recordManifest(base)
 	buildAt(base, name, seed, (opts and opts.noLessons) == true, false)
 	return { base = base, origin = `{base}/origin.git`, main = `{base}/main`, other = `{base}/other` }
 end
@@ -390,6 +402,7 @@ function trackerfix.new(name: string, seed: { [string]: string }?, opts: { noLes
 	local tpl = trackerfix.template((opts and opts.noLessons) == true)
 	local parent = string.match(base, "^(.*)/[^/]+$") :: string
 	fs.writeDir(parent)
+	recordManifest(base)
 	local how, reason = fxclone.tree(tpl, base, { simulate = trackerfix.SIMULATE })
 	if how == "copy" and reason and process.os == "macos" then
 		-- one line at the end of the run says so (z-nile/tests/run.luau): a silent copy would hide a lost saving

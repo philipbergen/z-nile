@@ -2,7 +2,8 @@
 -- c0581 R12: every runner process the spec runner starts gets ZN_LUAU_SPECS=run, so the suspension's partition happens
 -- once, in the outermost runner, and a spec's own nested runner runs what it is given. A copy of the runner in a fresh
 -- repository under $TMPDIR (f0507's pattern) with no origin (so nothing is suspended) and the spec-pass cache off runs
--- specs that assert the variable: in one process, in workers, and under the measurement wrapper.
+-- specs that assert the variable: in one process, in workers, and under the measurement wrapper. The outer run starts with
+-- ZN_PROOF_CACHE=off and ZN_STATIC_CACHE=off (the watch net's export) and each spec sees both on (R0310 final-review-001 F1).
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -61,6 +62,12 @@ local function envSpec(name: string): string
 		`return t.spec("{name}", function(it)`,
 		`\tit("{name} sees ZN_LUAU_SPECS=run", function()`,
 		'\t\tt.expect(process.env.ZN_LUAU_SPECS).toBe("run")',
+		"\tend)",
+		-- R0310 final-review-001 F1: the outer run below starts with the watch net's cache switches off; a spec sees
+		-- each at its default, so a fixture gate it starts can write and read its own receipts
+		`\tit("{name} sees ZN_PROOF_CACHE=on and ZN_STATIC_CACHE=on under an outer run with both off", function()`,
+		'\t\tt.expect(process.env.ZN_PROOF_CACHE).toBe("on")',
+		'\t\tt.expect(process.env.ZN_STATIC_CACHE).toBe("on")',
 		"\tend)",
 		"end)",
 		"",
@@ -130,6 +137,9 @@ local function run(w: World, args: { string }, extra: { [string]: string }?)
 		ZN_SPEC_CACHE = "off",
 		PICKMAN_RESULTS = "",
 		PICKMAN_JOBS = "",
+		-- the watch net's export (watchcmd.luau, net.go): every spec must still see both switches on
+		ZN_PROOF_CACHE = "off",
+		ZN_STATIC_CACHE = "off",
 	}
 	if extra then
 		for k, v in extra do
@@ -147,11 +157,11 @@ return t.spec("c0581: every runner the spec runner starts gets ZN_LUAU_SPECS=run
 		"a spec run in one process, in workers and under the measurement wrapper sees ZN_LUAU_SPECS=run",
 		function()
 			local r, shown = run(w, { "tests/one.spec.luau" })
-			t.assert(r.ok and string.find(r.stdout, "1 passed, 0 failed", 1, true) ~= nil, shown)
-			r, shown = run(w, { "--jobs", "2", "tests/one.spec.luau", "tests/two.spec.luau" })
 			t.assert(r.ok and string.find(r.stdout, "2 passed, 0 failed", 1, true) ~= nil, shown)
+			r, shown = run(w, { "--jobs", "2", "tests/one.spec.luau", "tests/two.spec.luau" })
+			t.assert(r.ok and string.find(r.stdout, "4 passed, 0 failed", 1, true) ~= nil, shown)
 			r, shown = run(w, { "tests/one.spec.luau" }, { ZN_MEASURED = "", ZN_GATE_QUEUE = "off" })
-			t.assert(r.ok and string.find(r.stdout, "1 passed, 0 failed", 1, true) ~= nil, shown)
+			t.assert(r.ok and string.find(r.stdout, "2 passed, 0 failed", 1, true) ~= nil, shown)
 		end
 	)
 
@@ -170,16 +180,16 @@ return t.spec("c0581: every runner the spec runner starts gets ZN_LUAU_SPECS=run
 				{ "tests/one.spec.luau" },
 				{ PICKMAN_OPEN_GUARD = guard, ZN_SPEC_CACHE = "" }
 			)
-			t.assert(r.ok and string.find(r.stdout, "1 passed, 0 failed", 1, true) ~= nil, shown)
+			t.assert(r.ok and string.find(r.stdout, "2 passed, 0 failed", 1, true) ~= nil, shown)
 			t.assert(string.find(r.stdout, "spec-cache: 0 cached, 1 executed", 1, true) ~= nil, shown)
 			r, shown = run(w, { "--jobs", "2", "tests/one.spec.luau", "tests/two.spec.luau" }, live)
-			t.assert(r.ok and string.find(r.stdout, "2 passed, 0 failed", 1, true) ~= nil, shown)
+			t.assert(r.ok and string.find(r.stdout, "4 passed, 0 failed", 1, true) ~= nil, shown)
 			r, shown = run(
 				w,
 				{ "tests/one.spec.luau" },
 				{ PICKMAN_OPEN_GUARD = guard, ZN_MEASURED = "", ZN_GATE_QUEUE = "off" }
 			)
-			t.assert(r.ok and string.find(r.stdout, "1 passed, 0 failed", 1, true) ~= nil, shown)
+			t.assert(r.ok and string.find(r.stdout, "2 passed, 0 failed", 1, true) ~= nil, shown)
 		end
 	)
 end)

@@ -6,6 +6,7 @@
     "arcade": "../arcade/src/shared",
     "tests": "./tests",
     "scripts": "./scripts",
+    "pickman_scripts": "./scripts",
     "znile": "../z-nile"
   }
 }

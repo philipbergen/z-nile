@@ -5,14 +5,9 @@
 -- refuses without a terminal, and the engine never approves by itself. The caller commits the files (a seed commit, or its own). This writes nothing
 -- for an issue that is not design: ready, has an unruled open-list bullet, or has no check.sh.
 
-local approval = require("@znile/engine/approval")
-local contract = require("@znile/engine/contract")
+local core = require("./sealcore")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
-local openlist = require("@znile/engine/openlist")
-local paths = require("@znile/engine/paths")
-local store = require("@znile/engine/store")
-local trace = require("@znile/engine/trace")
 
 local seal = {}
 
@@ -45,14 +40,17 @@ end
 
 local function ensureSections(doc: string, id: string): string
 	local updated = doc
-	if #trace.extractOutcomes(trace.extractSection(updated, { "Problem", "Idea" })) == 0 then
+	if #core.traceExtractOutcomes(core.traceExtractSection(updated, { "Problem", "Idea" })) == 0 then
 		if string.find(updated, "\n## Problem\n", 1, true) then
 			updated = (string.gsub(updated, "\n## Problem\n", `\n## Problem\n{id} problem.\n`, 1))
 		else
 			updated ..= `\n## Problem\n{id} problem.\n`
 		end
 	end
-	if #trace.extractOutcomes(trace.extractSection(updated, { "Solution", "Outcomes", "Outcome" })) == 0 then
+	if
+		#core.traceExtractOutcomes(core.traceExtractSection(updated, { "Solution", "Outcomes", "Outcome" }))
+		== 0
+	then
 		if string.find(updated, "\n## Solution\n", 1, true) then
 			updated = (string.gsub(updated, "\n## Solution\n", `\n## Solution\n{id} solution.\n`, 1))
 		else
@@ -60,8 +58,9 @@ local function ensureSections(doc: string, id: string): string
 		end
 	end
 	if
-		#trace.extractAcs(trace.extractSection(updated, { "Acceptance criteria", "Acceptance Criteria" }))
-		== 0
+		#core.traceExtractAcs(
+			core.traceExtractSection(updated, { "Acceptance criteria", "Acceptance Criteria" })
+		) == 0
 	then
 		if string.find(updated, "\n## Acceptance criteria\n", 1, true) then
 			updated = (
@@ -102,7 +101,7 @@ end
 
 -- Approval files for backlog issues in `dir` that ready would ask for. Returns how many it wrote.
 function seal.stamp(dir: string, who: string?): number
-	local name = contract.who(who or "fixture")
+	local name = core.contractWho(who or "fixture")
 	if name == "" then
 		return 0
 	end
@@ -116,9 +115,9 @@ function seal.stamp(dir: string, who: string?): number
 		then
 			continue
 		end
-		local id = string.match(docRel, "([fdc]%d%d%d%d)/%.md$") :: string
+		local id = string.match(docRel, "([fdc]%d%d%d%d)%.md$") :: string
 		local itemDir = string.match(docRel, "^(.*)/[^/]+$") :: string
-		local root = paths.rootOf(itemDir)
+		local root = core.pathsRootOf(itemDir)
 		if not root then
 			continue
 		end
@@ -126,14 +125,14 @@ function seal.stamp(dir: string, who: string?): number
 		if string.match(doc, "\ndesign: ready\n") == nil then
 			continue
 		end
-		if #openlist.pending(doc) > 0 then
+		if #core.openlistPending(doc) > 0 then
 			continue
 		end
 		local checkRel = `{itemDir}/check.sh`
 		if not fs.isFile(`{dir}/{checkRel}`) or not hasCheck(fs.readFile(`{dir}/{checkRel}`)) then
 			continue
 		end
-		local item: store.Item = {
+		local item: core.Item = {
 			id = id,
 			kind = "issue",
 			state = "backlog",
@@ -142,15 +141,15 @@ function seal.stamp(dir: string, who: string?): number
 			slug = "",
 			root = root,
 		}
-		local found = approval.verdict(dir, item)
+		local found = core.approvalVerdict(dir, item)
 		if found and found.state == "holds" then
 			continue
 		end
-		local text = approval.append(dir, item, name, when)
+		local text = core.approvalAppend(dir, item, name, when)
 		if not text then
 			continue
 		end
-		fs.writeFile(`{dir}/{approval.file(item)}`, text)
+		fs.writeFile(`{dir}/{core.approvalFile(item)}`, text)
 		wrote += 1
 	end
 	return wrote
@@ -163,7 +162,7 @@ function seal.trace(dir: string, raftId: string)
 	if not skelRes.ok then
 		error(`seal.trace {raftId} failed: {skelRes.stderr}{skelRes.stdout}`, 2)
 	end
-	local parsed, err = trace.parse(skelRes.stdout)
+	local parsed, err = core.traceParse(skelRes.stdout)
 	if not parsed or err ~= nil then
 		error(`seal.trace parse {raftId} failed: {err or "nil"}`, 2)
 	end

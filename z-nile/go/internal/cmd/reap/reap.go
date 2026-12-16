@@ -32,11 +32,12 @@ var SessionCLIs = map[string]bool{
 
 // Targets names core tooling executables eligible for the marked-deadline rule.
 var Targets = map[string]bool{
-	"lune": true,
-	"git":  true,
-	"sh":   true,
-	"bash": true,
-	"perl": true,
+	"lune":          true,
+	"git":           true,
+	"sh":            true,
+	"bash":          true,
+	"perl":          true,
+	"zn-sync-board": true,
 }
 
 // Interpreters names runtime interpreters eligible for the marked-deadline rule.
@@ -53,52 +54,54 @@ var Interpreters = map[string]bool{
 
 // Orphanable names programs eligible for the ownerless-orphan rule.
 var Orphanable = map[string]bool{
-	"lune":       true,
-	"git":        true,
-	"sh":         true,
-	"bash":       true,
-	"perl":       true,
-	"node":       true,
-	"python":     true,
-	"python3":    true,
-	"ruby":       true,
-	"deno":       true,
-	"bun":        true,
-	"luau":       true,
-	"rojo":       true,
-	"sleep":      true,
-	"tail":       true,
-	"gh":         true,
-	"grep":       true,
-	"ugrep":      true,
-	"bfs":        true,
-	"watch":      true,
-	"yes":        true,
-	"caffeinate": true,
+	"lune":          true,
+	"git":           true,
+	"sh":            true,
+	"bash":          true,
+	"perl":          true,
+	"node":          true,
+	"python":        true,
+	"python3":       true,
+	"ruby":          true,
+	"deno":          true,
+	"bun":           true,
+	"luau":          true,
+	"rojo":          true,
+	"sleep":         true,
+	"tail":          true,
+	"gh":            true,
+	"grep":          true,
+	"ugrep":         true,
+	"bfs":           true,
+	"watch":         true,
+	"yes":           true,
+	"caffeinate":    true,
+	"zn-sync-board": true,
 }
 
 // Chain names intermediate process names allowed between an ownerless orphan and launchd (pid 1).
 var Chain = map[string]bool{
-	"ugrep":        true,
-	"bfs":          true,
-	"sleep":        true,
-	"tail":         true,
-	"gh":           true,
-	"grep":         true,
-	"watch":        true,
-	"yes":          true,
-	"caffeinate":   true,
-	"node":         true,
-	"python":       true,
-	"python3":      true,
-	"lune":         true,
-	"git":          true,
-	"sh":           true,
-	"bash":         true,
-	"zsh":          true,
-	"perl":         true,
-	"env":          true,
-	"sandbox-exec": true,
+	"ugrep":         true,
+	"bfs":           true,
+	"sleep":         true,
+	"tail":          true,
+	"gh":            true,
+	"grep":          true,
+	"watch":         true,
+	"yes":           true,
+	"caffeinate":    true,
+	"node":          true,
+	"python":        true,
+	"python3":       true,
+	"lune":          true,
+	"git":           true,
+	"sh":            true,
+	"bash":          true,
+	"zsh":           true,
+	"perl":          true,
+	"env":           true,
+	"sandbox-exec":  true,
+	"zn-sync-board": true,
 }
 
 // Proc represents one parsed process entry from BSD ps plus optional cwd and marker metadata.
@@ -350,6 +353,56 @@ func SessionRoot(procs []Proc, self []int) (int, bool) {
 	return 0, false
 }
 
+// IsGoTestBinary reports whether command invokes a temporary `go-build*/*.test` binary outside macOS `.app/Contents/`.
+func IsGoTestBinary(command string) bool {
+	exe := strings.TrimPrefix(firstWord(command), "-")
+	if exe == "" || strings.Contains(exe, ".app/Contents/") {
+		return false
+	}
+	segs := strings.Split(exe, "/")
+	if len(segs) < 2 {
+		return false
+	}
+	base := segs[len(segs)-1]
+	if len(base) <= 5 || base == "..test" || !strings.HasSuffix(base, ".test") {
+		return false
+	}
+	for _, seg := range segs[:len(segs)-1] {
+		if strings.HasPrefix(seg, "go-build") {
+			return true
+		}
+	}
+	return false
+}
+
+// GoTestCommandInScope reports whether a `go-build*/*.test` command's executable path or `--dir` argument lies inside roots or scratch.
+func GoTestCommandInScope(command string, roots, scratch []string) bool {
+	if !IsGoTestBinary(command) {
+		return false
+	}
+	tokens := strings.Fields(command)
+	if len(tokens) == 0 {
+		return false
+	}
+	exe := strings.TrimPrefix(tokens[0], "-")
+	if inScope(exe, roots, scratch) {
+		return true
+	}
+	for i := 1; i < len(tokens); i++ {
+		tok := tokens[i]
+		if tok == "--dir" && i+1 < len(tokens) {
+			if inScope(tokens[i+1], roots, scratch) {
+				return true
+			}
+		} else if arg, ok := strings.CutPrefix(tok, "--dir="); ok {
+			if inScope(arg, roots, scratch) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // IsToolShell reports whether command is a Claude Code shell-snapshot tool shell.
 func IsToolShell(command string) bool {
 	return strings.Contains(command, "/shell-snapshots/")
@@ -375,6 +428,21 @@ func IsNet(p Proc) bool {
 	}
 	prefix := "-c " + NetScript + " " + NetArgv0 + " /"
 	return strings.HasPrefix(m[1], prefix)
+}
+
+// Detached `./zn sync` board-refresh shelter constants (c0609).
+const (
+	BoardArgv0   = "zn-sync-board"
+	BoardSeconds = 300
+	BoardMaxAge  = BoardSeconds + 60
+)
+
+// IsBoardRefresh reports whether p is a young detached `zn-sync-board` process spawned by `zn sync`.
+func IsBoardRefresh(p Proc) bool {
+	return Name(p.Command) == BoardArgv0 &&
+		p.Age <= BoardMaxAge &&
+		(strings.Contains(p.Command, "bounded.pl") || strings.Contains(p.Command, "run --time")) &&
+		strings.Contains(p.Command, "--board-only")
 }
 
 func under(path, root string) bool {
@@ -438,7 +506,7 @@ func underLegitGit(p Proc, byPid map[int]Proc) bool {
 func underNet(p Proc, byPid map[int]Proc) bool {
 	at := p
 	for i := 0; i < 64; i++ {
-		if IsNet(at) {
+		if IsNet(at) || IsBoardRefresh(at) {
 			return true
 		}
 		if at.PPID <= 1 {
@@ -457,7 +525,7 @@ func ownerless(p Proc, byPid map[int]Proc) bool {
 	at := p.PPID
 	for seen := 1; at != 1; seen++ {
 		parent, ok := byPid[at]
-		if !ok || seen > 64 || !Chain[Name(parent.Command)] {
+		if !ok || seen > 64 || !(Chain[Name(parent.Command)] || IsGoTestBinary(parent.Command)) {
 			return false
 		}
 		at = parent.PPID
@@ -514,6 +582,7 @@ func WantCwd(procs []Proc, opts Options) []int {
 		if p.UID == opts.UID && !selfSet[p.PID] {
 			if p.Deadline != "" ||
 				Orphanable[Name(p.Command)] ||
+				IsGoTestBinary(p.Command) ||
 				IsToolShell(p.Command) ||
 				(opts.HasUnder && p.PPID == opts.Under) ||
 				(opts.Conversation != "" && p.Conversation == opts.Conversation) {
@@ -543,11 +612,11 @@ func Decide(procs []Proc, opts Options) []Target {
 
 	var targets []Target
 	for _, p := range procs {
-		if p.PID <= 1 || p.UID != opts.UID || selfSet[p.PID] || underLegitGit(p, byPid) || IsNet(p) {
+		if p.PID <= 1 || p.UID != opts.UID || selfSet[p.PID] || underLegitGit(p, byPid) || IsNet(p) || IsBoardRefresh(p) {
 			continue
 		}
 		sheltered := underNet(p, byPid)
-		scoped := inScope(p.Cwd, opts.Roots, opts.Scratch)
+		scoped := inScope(p.Cwd, opts.Roots, opts.Scratch) || GoTestCommandInScope(p.Command, opts.Roots, opts.Scratch)
 		sessionShell := false
 		if opts.HasUnder && p.PPID == opts.Under {
 			if underIsAgy {
@@ -593,13 +662,13 @@ func Decide(procs []Proc, opts Options) []Target {
 		if scoped &&
 			hasStamp &&
 			stamp+int64(opts.Grace) < opts.Now &&
-			(Targets[name] || Interpreters[name]) &&
+			(Targets[name] || Interpreters[name] || IsGoTestBinary(p.Command)) &&
 			(!strings.Contains(p.Command, ".app/Contents/") || IsFrameworkPython(p.Command)) {
 			why = fmt.Sprintf("past its ./zn run deadline by %ds", opts.Now-stamp)
 		} else if sessionShell {
 			why = "started by the session that is ending"
 		} else if scoped &&
-			(Orphanable[name] || IsToolShell(p.Command)) &&
+			(Orphanable[name] || IsGoTestBinary(p.Command) || IsToolShell(p.Command)) &&
 			p.Age >= opts.MinAge &&
 			!sheltered &&
 			ownerless(p, byPid) {

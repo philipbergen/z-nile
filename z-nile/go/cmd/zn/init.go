@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/setup"
 )
@@ -187,7 +188,11 @@ func lookPathInEnv(env []string, name string) (string, error) {
 	}
 	pathVal := envLookup(env, "PATH")
 	if pathVal == "" {
-		return exec.LookPath(name)
+		p, err := exec.LookPath(name)
+		if err == nil && name == "git" {
+			return gitx.PreferRealGit(p), nil
+		}
+		return p, err
 	}
 	for _, dir := range filepath.SplitList(pathVal) {
 		if dir == "" {
@@ -196,6 +201,9 @@ func lookPathInEnv(env []string, name string) (string, error) {
 		cand := filepath.Join(dir, name)
 		st, err := os.Stat(cand)
 		if err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+			if name == "git" {
+				return gitx.PreferRealGit(cand), nil
+			}
 			return cand, nil
 		}
 	}

@@ -1,5 +1,5 @@
 --!strict
-local graph = require("@scripts/lib/graph")
+local graph = require("@tests/lib/graph")
 local t = require("@tests/lib/t")
 
 return t.spec("graph.gameRoots", function(it)

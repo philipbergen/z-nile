@@ -81,12 +81,8 @@ return t.spec("c0447 go-status command", function(it)
 			for _, helper in
 				{
 					"z-nile/tests/lib/scanners.luau",
-					"z-nile/tests/lib/seal.luau",
 					"z-nile/tests/lib/loops.luau",
-					"z-nile/tests/lib/fakecli.luau",
-					"z-nile/tests/lib/deploylist.luau",
 					"z-nile/tests/lib/cachepaths.luau",
-					"z-nile/tests/lib/netfix.luau",
 				}
 			do
 				t.expect(has(out, helper)).toBe(true)

@@ -75,32 +75,48 @@ func liveSocketPath(realDir string, environ []string) string {
 }
 
 func buildBeatRequest(environ []string) (live.Request, bool) {
-	if assigned := cli.EnvLookup(environ, "ZN_WORKER"); assigned != "" && len(assigned) <= 128 && assignedWorkerRe.MatchString(assigned) {
+	if assigned := AssignedWorker(environ); assigned != "" {
 		return live.Request{Op: "beat", Worker: assigned}, true
 	}
-	if cli.EnvLookup(environ, "ZN_DISPATCH") != "" {
+	cliName, pid, _ := WorkerIdentity(environ)
+	if pid == 0 {
 		return live.Request{}, false
-	}
-	envMap := EnvMap(environ)
-	cliName, errMsg := CLIOf("", envMap)
-	if errMsg != "" || cliName == "" || !workerLabelRe.MatchString(cliName) {
-		return live.Request{}, false
-	}
-	var pid int
-	if raw := envMap["ZN_WORKER_PID"]; raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 2 {
-			return live.Request{}, false
-		}
-		pid = n
-	} else {
-		p, refused := pickWorkerPID(ancestorChain(), cliName)
-		if refused != "" || p < 2 {
-			return live.Request{}, false
-		}
-		pid = p
 	}
 	return live.Request{Op: "beat", CLI: cliName, PID: pid}, true
+}
+
+// WorkerIdentity returns the CLI this session is and the pid of its process: the nearest ancestor that is the CLI, or ZN_WORKER_PID, the
+// owner's word for one terminal. pid is 0 when the session is not a worker (a step of ./zn dispatch, no CLI named, no process to watch);
+// shared then names the process several terminals share, when that is why.
+func WorkerIdentity(environ []string) (cliName string, pid int, shared string) {
+	if cli.EnvLookup(environ, "ZN_DISPATCH") != "" {
+		return "", 0, ""
+	}
+	cliName, problem := CLIOf("", EnvMap(environ))
+	if problem != "" || !workerLabelRe.MatchString(cliName) {
+		return "", 0, ""
+	}
+	if raw := cli.EnvLookup(environ, "ZN_WORKER_PID"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 2 {
+			return cliName, 0, ""
+		}
+		return cliName, n, ""
+	}
+	pid, shared = pickWorkerPID(ancestorChain(), cliName)
+	if shared != "" || pid < 2 {
+		return cliName, 0, shared
+	}
+	return cliName, pid, ""
+}
+
+// AssignedWorker returns the worker id a dispatching worker handed this session (ZN_WORKER), "" when it is none or not a plain id.
+func AssignedWorker(environ []string) string {
+	id := cli.EnvLookup(environ, "ZN_WORKER")
+	if len(id) > 128 || !assignedWorkerRe.MatchString(id) {
+		return ""
+	}
+	return id
 }
 
 type procEntry struct {

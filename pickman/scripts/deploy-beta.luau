@@ -5,11 +5,18 @@
 -- configured it says so and succeeds, so a fork or a fresh clone isn't red. Every place is built before any
 -- is published. Prints `version=N` (the game place) and, with the lobby, `lobby_version=N`, and under GitHub
 -- Actions appends them to $GITHUB_OUTPUT, only once every publish succeeded.
-local Beta = require("@scripts/lib/beta")
-local OpenCloud = require("@scripts/lib/opencloud")
+local Beta = require("@pickman_scripts/lib/beta")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
-local sh = require("@znile/lib/sh")
+
+local function mustMktemp(): string
+	local r = process.exec("mktemp", { "-d" })
+	if not r.ok then
+		error(`mktemp -d failed ({r.code}): {r.stderr}{r.stdout}`, 2)
+	end
+	return (string.gsub(r.stdout, "%s+$", ""))
+end
 
 local okPlan, planned = pcall(Beta.plan, process.env)
 if not okPlan then
@@ -30,7 +37,7 @@ end
 
 -- built outside the checkout: rojo writes through a symlink at its output path (R0210 review 006 F1), and the
 -- project copies must not be left in the checkout
-local tmp = sh.must("mktemp", { "-d" })
+local tmp = mustMktemp()
 -- same trim as Beta.project: Lune's cwd ends in `/`, and `{root}/{file}` would be `//`
 local root = process.cwd
 if #root > 1 and string.sub(root, -1) == "/" then

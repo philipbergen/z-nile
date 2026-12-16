@@ -34,15 +34,19 @@ type State struct {
 	HasModelsTOML   bool   `json:"has_models_toml"`
 	ExistingModels  string `json:"-"`
 	TestCommand     string `json:"test_command"`
-	// LuauSpecs carries the loaded file's [gate] luau_specs (c0581) into the file the plan writes; the setup screen
-	// neither shows nor edits it.
-	LuauSpecs  string            `json:"-"`
-	WebhookURL string            `json:"webhook_url"`
-	Preset     string            `json:"preset"`
-	CLIs       []CLIStatus       `json:"clis"`
-	SeenModels SeenModels        `json:"-"`
-	Bindings   []ActivityBinding `json:"bindings,omitempty"`
-	Warnings   Warnings          `json:"warnings"`
+	// Gate switches carry the loaded file's [gate] settings (c0581, c0609) into the file the plan writes; the setup
+	// screen neither shows nor edits them.
+	LuauSpecs       string            `json:"-"`
+	GoTestCache     string            `json:"-"`
+	Mutants         string            `json:"-"`
+	LessonsHarvest  string            `json:"-"`
+	PreCodeApproval string            `json:"-"`
+	WebhookURL      string            `json:"webhook_url"`
+	Preset          string            `json:"preset"`
+	CLIs            []CLIStatus       `json:"clis"`
+	SeenModels      SeenModels        `json:"-"`
+	Bindings        []ActivityBinding `json:"bindings,omitempty"`
+	Warnings        Warnings          `json:"warnings"`
 }
 
 // Warnings holds model cost and same-family review alerts.
@@ -343,6 +347,10 @@ func buildStateWithOrigin(root, liveDir string, scanned []CLIStatus, hasRemote, 
 		st.Gitignore = loadedSettings.Gitignore
 		st.TestCommand = loadedSettings.TestCommand
 		st.LuauSpecs = loadedSettings.LuauSpecs
+		st.GoTestCache = loadedSettings.GoTestCache
+		st.Mutants = loadedSettings.Mutants
+		st.LessonsHarvest = loadedSettings.LessonsHarvest
+		st.PreCodeApproval = loadedSettings.PreCodeApproval
 	} else {
 		if st.HasProjectsTOML && !dirExists(filepath.Join(root, ".trackers", ".git")) {
 			st.Mode = ModeInRepo
@@ -529,9 +537,20 @@ func PlanApply(cur State, upd Update) (ApplyPlan, error) {
 		default:
 			return plan, fmt.Errorf("unknown tracker mode %q", mode)
 		}
-		// c0581: [gate] luau_specs lives in z-nile/settings.toml (the in-repo mode) alone; another mode would delete it
-		if cur.LuauSpecs != "" && mode != ModeInRepo {
-			return plan, fmt.Errorf("z-nile/settings.toml has [gate] luau_specs = %q: only the owner removes it, so the tracker mode stays %s until they do", cur.LuauSpecs, ModeInRepo)
+		// c0581, c0609: [gate] switches live in z-nile/settings.toml (the in-repo mode) alone; another mode would delete them.
+		for _, sw := range []struct {
+			name string
+			val  string
+		}{
+			{"luau_specs", cur.LuauSpecs},
+			{"go_test_cache", cur.GoTestCache},
+			{"mutants", cur.Mutants},
+			{"lessons_harvest", cur.LessonsHarvest},
+			{"pre_code_approval", cur.PreCodeApproval},
+		} {
+			if sw.val != "" && mode != ModeInRepo {
+				return plan, fmt.Errorf("z-nile/settings.toml has [gate] %s = %q: only the owner removes it, so the tracker mode stays %s until they do", sw.name, sw.val, ModeInRepo)
+			}
 		}
 		project := strings.TrimSpace(upd.Project)
 		if project == "" {
@@ -551,11 +570,15 @@ func PlanApply(cur State, upd Update) (ApplyPlan, error) {
 		}
 
 		sf := SettingsFile{
-			Mode:        mode,
-			Project:     project,
-			Gitignore:   upd.Gitignore,
-			TestCommand: strings.TrimSpace(upd.TestCommand),
-			LuauSpecs:   cur.LuauSpecs,
+			Mode:            mode,
+			Project:         project,
+			Gitignore:       upd.Gitignore,
+			TestCommand:     strings.TrimSpace(upd.TestCommand),
+			LuauSpecs:       cur.LuauSpecs,
+			GoTestCache:     cur.GoTestCache,
+			Mutants:         cur.Mutants,
+			LessonsHarvest:  cur.LessonsHarvest,
+			PreCodeApproval: cur.PreCodeApproval,
 		}
 		settingsBody := FormatSettings(sf)
 		plan.SettingsBody = settingsBody

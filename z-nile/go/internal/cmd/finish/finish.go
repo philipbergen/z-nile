@@ -16,6 +16,10 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/fsx"
+	"znile/internal/host"
+	"znile/internal/projects"
+	"znile/internal/proofcache"
+	"znile/internal/slowtier"
 	"znile/internal/store"
 )
 
@@ -158,22 +162,30 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 		return stateutil.EngineErr(err)
 	}
 	issueDocText := string(issueDocRaw)
-	mutantsPath := filepath.Join(e.RepoRoot, filepath.FromSlash(issue.Dir), "mutants.md")
-	mutantsText := ""
-	hasMutants := false
-	if raw, rerr := os.ReadFile(mutantsPath); rerr == nil {
-		mutantsText = string(raw)
-		hasMutants = true
+	origGate, gateWarn := host.ReadOriginSettings(ctx, e.RepoRoot, e.Environ)
+	if gateWarn != "" {
+		fmt.Fprintf(e.Stderr, "%s\n", gateWarn)
 	}
-	if why := deliveryutil.MutantsRefusal(deliveryutil.MutantsInput{
-		TestPlan: guardutil.ExtractSection(issueDocText, "Test plan"),
-		Risk:     cli.LenientFront(issueDocText)["risk"],
-		Paths:    layerPaths,
-		HasFile:  hasMutants,
-		File:     mutantsText,
-		Name:     id,
-	}); why != nil {
-		return stateutil.CLIFail(why.Error())
+	if cli.EnvLookup(e.Environ, "ZN_MUTANTS") == "" && origGate.Mutants == host.SwitchSuspended {
+		fmt.Fprintf(e.Stdout, "note: mutants.md check suspended (origin/main:z-nile/settings.toml)\n")
+	} else {
+		mutantsPath := filepath.Join(e.RepoRoot, filepath.FromSlash(issue.Dir), "mutants.md")
+		mutantsText := ""
+		hasMutants := false
+		if raw, rerr := os.ReadFile(mutantsPath); rerr == nil {
+			mutantsText = string(raw)
+			hasMutants = true
+		}
+		if why := deliveryutil.MutantsRefusal(deliveryutil.MutantsInput{
+			TestPlan: guardutil.ExtractSection(issueDocText, "Test plan"),
+			Risk:     cli.LenientFront(issueDocText)["risk"],
+			Paths:    layerPaths,
+			HasFile:  hasMutants,
+			File:     mutantsText,
+			Name:     id,
+		}); why != nil {
+			return stateutil.CLIFail(why.Error())
+		}
 	}
 
 	okCheck, checkErr := deliveryutil.RunCheck(ctx, e, *issue, nil)
@@ -191,101 +203,163 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 	if len(paths) == 0 {
 		return stateutil.CLIFailf("%s: nothing to finish", id)
 	}
+	pDir := proofcache.ProofDir(e.Environ)
+	hasPDir := pDir != ""
+	preflightOn := deliveryutil.PreflightGate(e.Environ) != "promoted"
+	specsOn := deliveryutil.DoneGate(e.Environ) != "promoted"
+	canCache := hasPDir && preflightOn && specsOn
+	preFinishKey := ""
+	preGateKey := ""
+	issueProjName := ""
+	if p, okP := tracker.Registry.ProjectOf(issue.Root); okP {
+		issueProjName = p.Name
+	}
+	if canCache && proofcache.IsCleanTree(ctx, e.RepoRoot, e.Environ) {
+		if fIn, okF := proofcache.ComputeFinishInput(ctx, e.RepoRoot, e.Environ, id, issue.Dir, base); okF {
+			if fk, okK := proofcache.FinishKey(fIn); okK {
+				preFinishKey = fk
+			}
+		}
+		mbMain := paths
+		if mainTip != "" {
+			if mp, mErr := deliveryutil.DiffPaths(ctx, e, mainTip); mErr == nil {
+				mbMain = mp
+			}
+		}
+		gPicked := pickedForGate(tracker.Registry, mbMain, issueProjName)
+		if gIn, okG := proofcache.ComputeGateInput(ctx, e.RepoRoot, e.Environ, gPicked, "", ""); okG {
+			if gk, okK := proofcache.GateKey(gIn); okK {
+				preGateKey = gk
+			}
+		}
+	}
 	if err := deliveryutil.WatchCapture(ctx, e, id, issue.Dir+"/acceptance", paths); err != nil {
 		return err
 	}
+	cleanAfterWatch := canCache && proofcache.IsCleanExcept(ctx, e.RepoRoot, e.Environ, []string{issue.Dir + "/acceptance/watch.txt"})
 
 	resultsRel := issue.Dir + "/results.txt"
 	resultsAbs := filepath.Join(e.RepoRoot, filepath.FromSlash(resultsRel))
-	if err := fsx.ReplaceFile(resultsAbs, nil, 0o644); err != nil {
-		return stateutil.EngineErr(err)
-	}
-
 	envMap := guardutil.EnvMap(e.Environ)
-	greenPreflight := make([]string, 0)
-	preflightOut := ""
-	cleanupScratch := func() {
-		if preflightOut != "" {
-			_ = os.Remove(preflightOut)
-		}
-	}
-	if deliveryutil.PreflightGate(e.Environ) != "promoted" {
-		tmpBase := strings.TrimRight(envMap["TMPDIR"], "/")
-		if tmpBase == "" {
-			tmpBase = "/tmp"
-		}
-		tmpFile, terr := os.CreateTemp(tmpBase, "zn-preflight-results.*")
-		if terr != nil {
-			_ = os.Remove(resultsAbs)
-			return stateutil.EngineErr(terr)
-		}
-		preflightOut = tmpFile.Name()
-		_ = tmpFile.Close()
-		for _, step := range deliveryutil.PreflightSteps() {
-			var stepOk bool
-			switch step.Kind {
-			case "static":
-				stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--static")
-			case "watch-check":
-				stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", "run", "z-nile/watch-check")
-			case "zn-help":
-				_, hErr, hCode, herr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "./zn", "--help")
-				stepOk = herr == nil && hCode == 0
-				if !stepOk && hErr != "" {
-					fmt.Fprint(e.Stderr, hErr)
-				}
-			case "spec":
-				if step.Path != "" {
-					rel := strings.TrimPrefix(step.Path, "z-nile/")
-					stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr,
-						"lune", "run", "z-nile/specs", "--", "run", "--project", "z-nile", "--out", preflightOut, "--", rel)
-				}
-			}
-			if !stepOk {
-				fmt.Fprintln(e.Stderr, deliveryutil.PreflightLabel(step.Name, "failed"))
-				_ = os.Remove(resultsAbs)
-				cleanupScratch()
-				return stateutil.CLIFailf("finish: preflight %s failed; not finished", step.Name)
-			}
-			greenPreflight = append(greenPreflight, step.Name)
+
+	var finishHitReceipt proofcache.Receipt
+	hasFinishHit := false
+	if cleanAfterWatch && preFinishKey != "" && hasPDir {
+		if rec, okR := proofcache.ReadReceipt(pDir, preFinishKey, proofcache.KindFinish); okR {
+			finishHitReceipt = rec
+			hasFinishHit = true
 		}
 	}
 
-	if deliveryutil.DoneGate(e.Environ) == "promoted" {
-		fmt.Fprintln(e.Stdout, "finish: inside a spec run, so the affected specs are skipped")
+	if hasFinishHit {
+		if err := fsx.ReplaceFile(resultsAbs, []byte(finishHitReceipt.ResultsText), 0o644); err != nil {
+			return stateutil.EngineErr(err)
+		}
+		fmt.Fprintf(e.Stdout, "proof-cache: hit finish %s (%s); skipping preflight and affected specs\n", id, preFinishKey[:12])
 	} else {
-		for _, project := range tracker.Registry.Projects {
-			argv := append([]string{"run", "z-nile/affected", "--", "--project", project.Name, "--own-acceptance"}, paths...)
-			lOut, lErr, lCode, lerr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "lune", argv...)
-			if lerr != nil || lCode != 0 {
+		gateHit := false
+		if cleanAfterWatch && preGateKey != "" && hasPDir {
+			if _, okR := proofcache.ReadReceipt(pDir, preGateKey, proofcache.KindGateAffected); okR {
+				gateHit = true
+			}
+		}
+		if err := fsx.ReplaceFile(resultsAbs, nil, 0o644); err != nil {
+			return stateutil.EngineErr(err)
+		}
+		greenPreflight := make([]string, 0)
+		preflightOut := ""
+		cleanupScratch := func() {
+			if preflightOut != "" {
+				_ = os.Remove(preflightOut)
+			}
+		}
+		if preflightOn {
+			tmpBase := strings.TrimRight(envMap["TMPDIR"], "/")
+			if tmpBase == "" {
+				tmpBase = "/tmp"
+			}
+			tmpFile, terr := os.CreateTemp(tmpBase, "zn-preflight-results.*")
+			if terr != nil {
 				_ = os.Remove(resultsAbs)
-				cleanupScratch()
-				return stateutil.CLIFailf("affected failed: %s", lErr)
+				return stateutil.EngineErr(terr)
 			}
-			specs := nonEmptyLines(lOut)
-			homePrefix := ""
-			if project.Home != "." && project.Home != "" {
-				homePrefix = project.Home + "/"
-			}
-			remaining, satisfied := deliveryutil.PreflightSplit(specs, greenPreflight, homePrefix)
-			if len(remaining) > 0 {
-				runArgs := append([]string{"run", "z-nile/specs", "--", "run", "--project", project.Name, "--out", resultsRel, "--"}, remaining...)
-				sOk, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", runArgs...)
-				if !sOk {
+			preflightOut = tmpFile.Name()
+			_ = tmpFile.Close()
+			for _, step := range deliveryutil.PreflightSteps() {
+				var stepOk bool
+				switch step.Kind {
+				case "static":
+					if gateHit {
+						fmt.Fprintf(e.Stdout, "proof-cache: hit gate-affected (%s); skipping preflight static and watch-check\n", preGateKey[:12])
+						stepOk = true
+					} else {
+						stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--static")
+					}
+				case "watch-check":
+					if gateHit {
+						stepOk = true
+					} else {
+						stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", "run", "z-nile/watch-check")
+					}
+				case "zn-help":
+					_, hErr, hCode, herr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "./zn", "--help")
+					stepOk = herr == nil && hCode == 0
+					if !stepOk && hErr != "" {
+						fmt.Fprint(e.Stderr, hErr)
+					}
+				case "spec":
+					if step.Path != "" {
+						rel := strings.TrimPrefix(step.Path, "z-nile/")
+						stepOk, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr,
+							"lune", "run", "z-nile/specs", "--", "run", "--project", "z-nile", "--out", preflightOut, "--", rel)
+					}
+				}
+				if !stepOk {
+					fmt.Fprintln(e.Stderr, deliveryutil.PreflightLabel(step.Name, "failed"))
 					_ = os.Remove(resultsAbs)
 					cleanupScratch()
-					return stateutil.CLIFailf("%s: a spec the watch map selects is red", id)
+					return stateutil.CLIFailf("finish: preflight %s failed; not finished", step.Name)
 				}
-			}
-			if len(satisfied) > 0 && preflightOut != "" && guardutil.IsFile(preflightOut) {
-				scratchRaw, _ := os.ReadFile(preflightOut)
-				curRaw, _ := os.ReadFile(resultsAbs)
-				merged := deliveryutil.PreflightMergeResults(string(scratchRaw), string(curRaw), satisfied)
-				_ = fsx.ReplaceFile(resultsAbs, []byte(merged), 0o644)
+				greenPreflight = append(greenPreflight, step.Name)
 			}
 		}
+
+		if !specsOn {
+			fmt.Fprintln(e.Stdout, "finish: inside a spec run, so the affected specs are skipped")
+		} else {
+			for _, project := range tracker.Registry.Projects {
+				argv := append([]string{"run", "z-nile/affected", "--", "--project", project.Name, "--own-acceptance"}, paths...)
+				lOut, lErr, lCode, lerr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "lune", argv...)
+				if lerr != nil || lCode != 0 {
+					_ = os.Remove(resultsAbs)
+					cleanupScratch()
+					return stateutil.CLIFailf("affected failed: %s", lErr)
+				}
+				specs := nonEmptyLines(lOut)
+				homePrefix := ""
+				if project.Home != "." && project.Home != "" {
+					homePrefix = project.Home + "/"
+				}
+				remaining, satisfied := deliveryutil.PreflightSplit(specs, greenPreflight, homePrefix)
+				if len(remaining) > 0 {
+					runArgs := append([]string{"run", "z-nile/specs", "--", "run", "--project", project.Name, "--out", resultsRel, "--"}, remaining...)
+					sOk, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", runArgs...)
+					if !sOk {
+						_ = os.Remove(resultsAbs)
+						cleanupScratch()
+						return stateutil.CLIFailf("%s: a spec the watch map selects is red", id)
+					}
+				}
+				if len(satisfied) > 0 && preflightOut != "" && guardutil.IsFile(preflightOut) {
+					scratchRaw, _ := os.ReadFile(preflightOut)
+					curRaw, _ := os.ReadFile(resultsAbs)
+					merged := deliveryutil.PreflightMergeResults(string(scratchRaw), string(curRaw), satisfied)
+					_ = fsx.ReplaceFile(resultsAbs, []byte(merged), 0o644)
+				}
+			}
+		}
+		cleanupScratch()
 	}
-	cleanupScratch()
 
 	saved, err := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD")
 	if err != nil {
@@ -347,6 +421,61 @@ func runFinish(ctx context.Context, e guardutil.Env, args []string) error {
 	if gout, cErr, cCode, cerr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "commit", "--quiet", "-m", message); cerr != nil || cCode != 0 {
 		return deliveryutil.GitFailure([]string{"commit", "--quiet", "-m", message}, cCode, gout, cErr, cerr)
 	}
+	if finishHead, hErr := deliveryutil.Git(ctx, e.RepoRoot, e.Environ, "rev-parse", "HEAD"); hErr == nil && canCache && hasPDir && proofcache.IsCleanTree(ctx, e.RepoRoot, e.Environ) {
+		finalResults := ""
+		if raw, rErr := os.ReadFile(resultsAbs); rErr == nil {
+			finalResults = string(raw)
+		}
+		if postFIn, okF := proofcache.ComputeFinishInput(ctx, e.RepoRoot, e.Environ, id, issue.Dir, base); okF {
+			if postFKey, okK := proofcache.FinishKey(postFIn); okK {
+				proofcache.WriteReceipt(pDir, proofcache.Receipt{
+					Version:     proofcache.Version,
+					Key:         postFKey,
+					Kind:        proofcache.KindFinish,
+					OK:          true,
+					Head:        finishHead,
+					BlastSHA:    postFIn.BlastDigest,
+					ResultsText: finalResults,
+				})
+			}
+		}
+		if postIIn, okI := proofcache.ComputeItemInput(ctx, e.RepoRoot, e.Environ, id, "issue", issue.Dir, nil, nil); okI {
+			if postIKey, okK := proofcache.ItemCheckKey(postIIn); okK {
+				proofcache.WriteReceipt(pDir, proofcache.Receipt{
+					Version:  proofcache.Version,
+					Key:      postIKey,
+					Kind:     proofcache.KindItemCheck,
+					OK:       true,
+					Head:     finishHead,
+					BlastSHA: postIIn.BlastDigest,
+				})
+			}
+		}
+		mbRef := mainTip
+		if mbRef == "" {
+			mbRef = "main"
+		}
+		if mbOut, _, mbCode, mbErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge-base", "HEAD", mbRef); mbErr == nil && mbCode == 0 {
+			mbSha := strings.TrimSpace(mbOut)
+			if mbSha != "" && base == mbSha {
+				if postDiff, dErr := deliveryutil.DiffPaths(ctx, e, mbSha); dErr == nil {
+					postPicked := pickedForGate(tracker.Registry, postDiff, issueProjName)
+					if postGIn, okG := proofcache.ComputeGateInput(ctx, e.RepoRoot, e.Environ, postPicked, "", ""); okG {
+						if postGKey, okK := proofcache.GateKey(postGIn); okK && gateReceiptEarned(ctx, e, postGIn, tracker.Registry, finalResults) {
+							proofcache.WriteReceipt(pDir, proofcache.Receipt{
+								Version:  proofcache.Version,
+								Key:      postGKey,
+								Kind:     proofcache.KindGateAffected,
+								OK:       true,
+								Head:     finishHead,
+								BlastSHA: postGIn.BlastDigest,
+							})
+						}
+					}
+				}
+			}
+		}
+	}
 
 	if hasOrigin {
 		if !guardutil.Owns(branch, raft.ID) {
@@ -406,4 +535,55 @@ func nonEmptyLines(text string) []string {
 		}
 	}
 	return out
+}
+
+func pickedForGate(reg projects.Registry, diffFiles []string, fallbackProject string) []string {
+	sp, all := deliveryutil.StaticProjects(reg, diffFiles)
+	if all {
+		out := make([]string, 0, len(reg.Projects))
+		for _, p := range reg.Projects {
+			out = append(out, p.Name)
+		}
+		return out
+	}
+	if len(sp) == 0 && fallbackProject != "" {
+		return []string{fallbackProject}
+	}
+	return sp
+}
+
+// firstOf is the first n of list, with a count of the rest when it is longer.
+func firstOf(list []string, n int) []string {
+	if len(list) <= n {
+		return list
+	}
+	return append(append([]string(nil), list[:n]...), fmt.Sprintf("and %d more", len(list)-n))
+}
+
+// gateReceiptEarned: a gate receipt from finish stands for the affected gate. Finish ran its static stages in
+// preflight, so what is left is the gate's tracker stages (the one list, proofcache.TrackerStages) and every spec the
+// gate would select, each in results.txt as passed (R0310 final-review-001 F7). A spec the gate selects and finish did
+// not run writes no receipt, and done then runs the gate. Mirrors finish.luau.
+func gateReceiptEarned(ctx context.Context, e guardutil.Env, gateInput proofcache.GateKeyInput, reg projects.Registry, resultsText string) bool {
+	homes := map[string]string{}
+	for _, p := range reg.Projects {
+		homes[p.Name] = p.Home
+	}
+	tier, err := slowtier.Load(e.RepoRoot)
+	if err != nil {
+		fmt.Fprintf(e.Stdout, "proof-cache: no gate receipt: %v\n", err)
+		return false
+	}
+	missing := proofcache.SpecsMissingFromResults(gateInput.SelectedSpecs, homes, map[string]map[string]bool{"z-nile": tier}, resultsText)
+	if len(missing) > 0 {
+		fmt.Fprintf(e.Stdout, "proof-cache: no gate receipt: the gate runs %d specs finish did not pass (%s)\n", len(missing), strings.Join(firstOf(missing, 5), ", "))
+		return false
+	}
+	for _, args := range proofcache.TrackerStageArgs("") {
+		if _, _, code, err := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "lune", args...); err != nil || code != 0 {
+			fmt.Fprintf(e.Stdout, "proof-cache: no gate receipt: %s fails\n", args[1])
+			return false
+		}
+	}
+	return true
 }

@@ -19,6 +19,7 @@ import (
 	"znile/internal/cmd/stateutil"
 	"znile/internal/cmd/trace"
 	"znile/internal/projects"
+	"znile/internal/proofcache"
 	"znile/internal/publish"
 	"znile/internal/store"
 )
@@ -346,7 +347,71 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		return deliveryutil.BlastRadius(ctx, e, rev, rName, revReg, extra)
 	}
 
-	forkSurface, _ := surfaceAt(forkBase)
+	forkSurface, hasForkSurface := surfaceAt(forkBase)
+	pDir := proofcache.ProofDir(e.Environ)
+	hasPDir := pDir != ""
+	canProofCache := hasPDir && deliveryutil.DoneGate(e.Environ) != "promoted"
+	landReg := tracker.Registry
+	landRaftProjName := ""
+	landRaftHome := "."
+	if p, okP := landReg.ProjectOf(landing.Root); okP {
+		landRaftProjName = p.Name
+		landRaftHome = p.Home
+	}
+	var landExtra any
+	landPicked := make([]string, 0)
+	if deliveryutil.TouchesUnowned(raftDiff, landReg) {
+		landExtra = "ALL"
+		for _, p := range landReg.Projects {
+			landPicked = append(landPicked, p.Name)
+		}
+	} else {
+		sp, all := deliveryutil.StaticProjects(landReg, raftDiff)
+		if all {
+			landExtra = "ALL"
+			for _, p := range landReg.Projects {
+				landPicked = append(landPicked, p.Name)
+			}
+		} else {
+			landExtra = sp
+			landPicked = append(landPicked, sp...)
+			if len(landPicked) == 0 && landRaftProjName != "" {
+				landPicked = append(landPicked, landRaftProjName)
+			}
+		}
+	}
+	landGateKey := ""
+	landPromoteKey := ""
+	hasPromotedSpecs := false
+	if canProofCache && proofcache.IsCleanTree(ctx, e.RepoRoot, e.Environ) {
+		if gIn, okG := proofcache.ComputeGateInputAtRev(ctx, e.RepoRoot, e.Environ, land, raftDiff, landPicked, forkBase, ""); okG {
+			if gk, okK := proofcache.GateKey(gIn); okK {
+				landGateKey = gk
+			}
+		}
+		if landMembers, lmErr := tracker.Members(landing.ID); lmErr == nil {
+			mDirs := make([]string, 0, len(landMembers))
+			mIDs := make([]string, 0, len(landMembers))
+			for _, m := range landMembers {
+				mDirs = append(mDirs, m.Dir)
+				mIDs = append(mIDs, m.ID)
+				accAbs := filepath.Join(e.RepoRoot, filepath.FromSlash(m.Dir), "acceptance")
+				if ents, rerr := os.ReadDir(accAbs); rerr == nil {
+					for _, ent := range ents {
+						if !ent.IsDir() && strings.HasSuffix(ent.Name(), ".spec.luau") {
+							hasPromotedSpecs = true
+							break
+						}
+					}
+				}
+			}
+			if pIn, okP := proofcache.ComputePromoteInput(ctx, e.RepoRoot, e.Environ, landing.ID, "raft", landing.Dir, mDirs, mIDs); okP {
+				if pk, okK := proofcache.PromoteCheckKey(pIn); okK {
+					landPromoteKey = pk
+				}
+			}
+		}
+	}
 	testedSurface := ""
 	hasTestedSurface := false
 	var lostRows map[string][]model.SpendRow
@@ -404,12 +469,16 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 
 		// Promote sequestered acceptance specs.
 		promoted := make([]string, 0)
+		activeDirByID := make(map[string]string, len(members))
+		promotedDirByID := make(map[string]string, len(members))
 		for _, m := range members {
+			activeDirByID[m.ID] = m.Dir
 			accRel := m.Dir + "/acceptance"
 			accAbs := filepath.Join(e.RepoRoot, filepath.FromSlash(accRel))
 			entries, rerr := os.ReadDir(accAbs)
 			if rerr == nil && len(entries) > 0 {
 				destRel := deliveryutil.PromotedDir(workTracker.Registry, m)
+				promotedDirByID[m.ID] = destRel
 				destAbs := filepath.Join(e.RepoRoot, filepath.FromSlash(destRel))
 				if mkErr := os.MkdirAll(filepath.Dir(destAbs), 0o755); mkErr != nil {
 					_, _, _, _ = cli.GitRun(ctx, e.RepoRoot, e.Environ, "merge", "--abort")
@@ -432,6 +501,8 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 						}
 					}
 				}
+			} else {
+				promotedDirByID[m.ID] = ""
 			}
 		}
 
@@ -544,18 +615,74 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				}
 			}
 		} else {
-			fmt.Fprintln(e.Stdout, "\n=== affected gate on the done tree")
-			var gateOK bool
-			if deliveryutil.DoneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface) {
-				gateOK, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected", "--base", forkBase)
-			} else {
-				gateOK, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected")
+			proofMatched := false
+			promoteOK := !hasPromotedSpecs
+			if !promoteOK && landPromoteKey != "" && hasPDir {
+				_, promoteOK = proofcache.ReadReceipt(pDir, landPromoteKey, proofcache.KindPromoteCheck)
 			}
-			if !gateOK {
-				if rerr := rollback(); rerr != nil {
-					return rerr
+			gateRecOK := false
+			if landGateKey != "" && hasPDir {
+				_, gateRecOK = proofcache.ReadReceipt(pDir, landGateKey, proofcache.KindGateAffected)
+			}
+			if canProofCache && hasPDir && hasForkSurface && hasCurSurface && curSurface == forkSurface && gateRecOK && promoteOK {
+				doneMemberInfos := make([]proofcache.DoneMemberInfo, 0, len(members))
+				for _, m := range members {
+					doneMemberInfos = append(doneMemberInfos, proofcache.DoneMemberInfo{
+						ID:          m.ID,
+						DoneDir:     doneDirs[m.ID],
+						ActiveDir:   activeDirByID[m.ID],
+						PromotedDir: promotedDirByID[m.ID],
+					})
 				}
-				return stateutil.CLIFail("the affected gate fails on the done tree (rolled back); fix and retry done" + deliveryutil.RestackHint(landing.ID))
+				if proofcache.VerifyStagedDoneTree(ctx, e.RepoRoot, e.Environ, land, landRaftProjName, landReg, landExtra, doneMemberInfos) {
+					// the done tree's own rules, evaluated by the Luau check from this tree (R0310 final-review-001 F3, F5)
+					valOK, valSaid := proofcache.ValidateDoneInTree(ctx, e.RepoRoot, e.Environ, proofcache.DoneValidateInput{
+						Root:         ".",
+						Project:      landRaftProjName,
+						Home:         landRaftHome,
+						CheckResults: true,
+						Raft: proofcache.DoneRaftInfo{
+							ID:        landing.ID,
+							DoneDir:   doneDirs[landing.ID],
+							ActiveDir: landing.Dir,
+						},
+						Members: doneMemberInfos,
+					}, nil)
+					if !valOK {
+						if rerr := rollback(); rerr != nil {
+							return rerr
+						}
+						return stateutil.CLIFailf("done fast validation failed (rolled back); ZN_PROOF_CACHE=off ./zn done %s runs the gate instead:\n%s", landing.ID, valSaid)
+					}
+					// a receipt's key leaves the tracker's non-Luau files out, and the gate's tracker stages read them: they
+					// run on the done tree as the gate would (R0310 final-review-001 F2, F7); this path is taken only when main's
+					// surface did not move, where the gate would take no --base (final-review-002 F5)
+					for _, stageArgs := range proofcache.TrackerStageArgs("") {
+						if ok, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", stageArgs...); !ok {
+							if rerr := rollback(); rerr != nil {
+								return rerr
+							}
+							return stateutil.CLIFailf("%s fails on the done tree (rolled back); fix and retry done%s", strings.TrimPrefix(stageArgs[1], "z-nile/"), deliveryutil.RestackHint(landing.ID))
+						}
+					}
+					fmt.Fprintf(e.Stdout, "done: %s proof receipt matched (%s); verified done/ paths and promoted acceptance specs without re-running gate\n", landing.ID, landGateKey[:12])
+					proofMatched = true
+				}
+			}
+			if !proofMatched {
+				fmt.Fprintln(e.Stdout, "\n=== affected gate on the done tree")
+				var gateOK bool
+				if deliveryutil.DoneNeedsBase(forkBase, mergedOnto, forkSurface, curSurface) {
+					gateOK, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected", "--base", forkBase)
+				} else {
+					gateOK, _ = deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "bash", "z-nile/check.sh", "--affected")
+				}
+				if !gateOK {
+					if rerr := rollback(); rerr != nil {
+						return rerr
+					}
+					return stateutil.CLIFail("the affected gate fails on the done tree (rolled back); fix and retry done" + deliveryutil.RestackHint(landing.ID))
+				}
 			}
 		}
 		if !skipGate && hasCurSurface {
@@ -591,65 +718,6 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		attemptRows = rows
 		bound = true
 
-		type prRetarget struct {
-			number string
-			base   string
-			layer  string
-		}
-		retargeted := make([]prRetarget, 0)
-		lostBases := make([]string, 0)
-		restoreBases := func() []string {
-			unrestored := make([]string, 0)
-			for _, row := range retargeted {
-				if row.base != "main" {
-					_, _, bCode, bErr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "gh", "pr", "edit", row.number, "--base", row.base)
-					if bErr != nil || bCode != 0 {
-						unrestored = append(unrestored, row.layer)
-						lostBases = append(lostBases, fmt.Sprintf("gh pr edit %s --base %s", row.number, row.base))
-					}
-				}
-			}
-			return unrestored
-		}
-
-		if deliveryutil.OnGitHub(ctx, e.RepoRoot, e.Environ) {
-			for _, layer := range layers {
-				lOut, _, lCode, lErr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ,
-					"gh", "pr", "list", "--head", layer.Name, "--state", "open", "--json", "number", "-q", ".[0].number")
-				number := ""
-				if lErr == nil && lCode == 0 {
-					number = strings.TrimSpace(lOut)
-				}
-				if number != "" && number != "null" {
-					vOut, _, vCode, vErr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ,
-						"gh", "pr", "view", number, "--json", "baseRefName", "-q", ".baseRefName")
-					oldBase := ""
-					if vErr == nil && vCode == 0 {
-						oldBase = strings.TrimSpace(vOut)
-					}
-					if oldBase == "" {
-						if rerr := rollback(); rerr != nil {
-							return rerr
-						}
-						return stateutil.CLIFailf("could not read the pull request base for %s (rolled back)", layer.Name)
-					}
-					_, _, eCode, eErr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "gh", "pr", "edit", number, "--base", "main")
-					if eErr != nil || eCode != 0 {
-						unrestored := restoreBases()
-						if rerr := rollback(); rerr != nil {
-							return rerr
-						}
-						extra := ""
-						if len(unrestored) > 0 {
-							extra = "; could not put back " + strings.Join(unrestored, ", ")
-						}
-						return stateutil.CLIFailf("could not retarget the pull request for %s (rolled back)%s", layer.Name, extra)
-					}
-					retargeted = append(retargeted, prRetarget{number: number, base: oldBase, layer: layer.Name})
-				}
-			}
-		}
-
 		if hasOrigin {
 			_, pErr, pCode, perr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "push", "--quiet", "origin", "HEAD:refs/heads/main")
 			if perr != nil || pCode != 0 {
@@ -665,15 +733,10 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				if now == headNow {
 					fmt.Fprintln(e.Stdout, deliveryutil.DonePushLanded(landing.ID))
 				} else {
-					unrestored := restoreBases()
 					if rerr := rollback(); rerr != nil {
 						return rerr
 					}
-					extra := ""
-					if len(unrestored) > 0 {
-						extra = "; could not put back " + strings.Join(unrestored, ", ")
-					}
-					next := deliveryutil.DoneRetry(now != mergedOnto, attempt, len(unrestored) == 0)
+					next := deliveryutil.DoneRetry(now != mergedOnto, attempt, true)
 					switch next {
 					case "again":
 						lostRows = attemptRows
@@ -685,17 +748,31 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 						}
 						continue
 					case "lost":
-						return stateutil.CLIFail(deliveryutil.DoneLost(landing.ID, lostBases))
+						return stateutil.CLIFail(deliveryutil.DoneLost(landing.ID, nil))
 					case "moved":
 						return stateutil.CLIFail(deliveryutil.DoneMoved(landing.ID))
 					default:
-						return stateutil.CLIFailf("could not push the binding commit to main (rolled back)%s: %s", extra, strings.TrimSpace(pErr))
+						return stateutil.CLIFailf("could not push the binding commit to main (rolled back): %s", strings.TrimSpace(pErr))
 					}
 				}
 			}
 		}
 		raft = &curRaft
 		break
+	}
+
+	if hasOrigin && deliveryutil.OnGitHub(ctx, e.RepoRoot, e.Environ) {
+		remoteURL, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "config", "--get", "remote.origin.url")
+		layerNames := make([]string, 0, len(layers))
+		for _, layer := range layers {
+			layerNames = append(layerNames, layer.Name)
+		}
+		report := ReconcilePRs(ctx, strings.TrimSpace(remoteURL), layerNames, func(callCtx context.Context, ghArgs ...string) (string, string, int, error) {
+			return deliveryutil.CaptureCommand(callCtx, e.RepoRoot, e.Environ, "gh", ghArgs...)
+		})
+		for _, w := range report.Warnings {
+			fmt.Fprintln(e.Stderr, w)
+		}
 	}
 
 	if _, _, bfCode, bfErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "branch", "-f", "main", "HEAD"); bfErr == nil && bfCode == 0 {

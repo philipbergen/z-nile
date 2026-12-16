@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/frontmatter"
+	"znile/internal/host"
 	"znile/internal/projects"
 	"znile/internal/publish"
 	"znile/internal/store"
@@ -52,6 +53,7 @@ var (
 		"z-nile/guard-bash.luau":                    true,
 		"z-nile/specs.luau":                         true,
 		"z-nile/lib/fence.sh":                       true,
+		"z-nile/lib/gitpath.sh":                     true,
 		"z-nile/lib/ac.sh":                          true,
 		"z-nile/lib/locallimit.luau":                true,
 		"z-nile/lib/watch.luau":                     true,
@@ -59,10 +61,18 @@ var (
 		"z-nile/lib/select.luau":                    true,
 		"z-nile/lib/bounded.pl":                     true,
 		"z-nile/lib/cpu.sh":                         true,
+		"z-nile/lib/settings.luau":                  true,
+		"z-nile/lib/staticcache.luau":               true,
+		"z-nile/lib/proofcache.luau":                true,
+		"z-nile/settings.luau":                      true,
+		"z-nile/static-cache.luau":                  true,
+		"z-nile/proof-cache.luau":                   true,
 		"z-nile/tests/run.luau":                     true,
 		"z-nile/tests/lib/fence.luau":               true,
+		"z-nile/tests/lib/testpool.luau":            true,
 		"z-nile/tests/lib/speccache.luau":           true,
 		"z-nile/tests/lib/seal.luau":                true,
+		"z-nile/tests/lib/fencerules.luau":          true,
 		"z-nile/tests/tooling/repo-fence.spec.luau": true,
 		"z-nile/engine/doctor.luau":                 true,
 		"z-nile/engine/easy.luau":                   true,
@@ -77,6 +87,7 @@ var (
 		"z-nile/engine/spectrace.luau":              true,
 		"z-nile/engine/boundcmd.luau":               true,
 		"z-nile/engine/trackerstate.luau":           true,
+		"z-nile/engine/bindvet.luau":                true,
 		"z-nile/engine/broker.luau":                 true,
 		"z-nile/engine/closing.luau":                true,
 		"z-nile/engine/paths.luau":                  true,
@@ -128,21 +139,22 @@ type ReadyMember struct {
 
 // ReadyRaft holds the texts and metadata of a raft for ReadyCheckReason.
 type ReadyRaft struct {
-	ID              string
-	Where           string
-	Status          string
-	Dir             string
-	Design          string
-	Doc             string
-	Grouped         string
-	Questions       bool
-	Listed          []string
-	Members         []ReadyMember
-	Files           map[string]string
-	Loaded          bool
-	RequireApproval bool
-	Light           bool
-	OnMembers       []string
+	ID                 string
+	Where              string
+	Status             string
+	Dir                string
+	Design             string
+	Doc                string
+	Grouped            string
+	Questions          bool
+	Listed             []string
+	Members            []ReadyMember
+	Files              map[string]string
+	Loaded             bool
+	RequireApproval    bool
+	PreCodeApprovalOff bool
+	Light              bool
+	OnMembers          []string
 }
 
 // LightMember describes one ticket for LightReason.
@@ -169,17 +181,20 @@ type LightFacts struct {
 
 // SingleReadyOpts configures single-issue readiness evaluation.
 type SingleReadyOpts struct {
-	OnMembers  []string
-	Dispatched bool
+	OnMembers    []string
+	Dispatched   bool
+	PreCodeKnown bool
+	PreCodeOff   bool
 }
 
 // SingleReadyCheck is the result of CheckSingleReady (matching lightready.Check).
 type SingleReadyCheck struct {
-	Why       string
-	Light     bool
-	LightWhy  string
-	Reviewed  bool
-	GroupedBy string
+	Why          string
+	Light        bool
+	LightWhy     string
+	Reviewed     bool
+	GroupedBy    string
+	SettingsWarn string
 }
 
 // ClaimHow controls the trailers on a `ready <issue>` claim commit message.
@@ -766,7 +781,7 @@ func ReadyCheckReason(r ReadyRaft) (string, bool) {
 				return fmt.Sprintf("%s: rework %s is open (%s)", m.ID, head, stateutil.FormatReworkOpenList(eval.OpenEntries)), true
 			}
 		}
-		needsApproval := r.RequireApproval || level != "easy"
+		needsApproval := !r.PreCodeApprovalOff && (r.RequireApproval || level != "easy")
 		if needsApproval {
 			if changed := ApprovalReasonOf(m.ID, m.ApprovalFile, parts, m.Approval, m.HasApproval, true); changed != "" {
 				return changed, true
@@ -954,24 +969,35 @@ func ReadyFactsReason(ctx context.Context, dir string, env []string, tracker *st
 			rcDesignReviewNameRe.MatchString(rel) ||
 			strings.HasPrefix(rel, "design-refute-") && strings.HasSuffix(rel, ".md")
 	})
+	preCodeOff, _ := PreCodeApprovalOff(ctx, dir, env)
 	why, _ := ReadyCheckReason(ReadyRaft{
-		ID:              raft.ID,
-		Where:           string(raft.State),
-		Status:          cli.EffectiveStatus(raftFM, string(raft.State)),
-		Dir:             raft.Dir,
-		Design:          raftFM["design"],
-		Doc:             raftDoc,
-		Grouped:         raftFM["grouped"],
-		Questions:       guardutil.IsFile(filepath.Join(dir, filepath.FromSlash(raft.Dir), "questions.md")),
-		Listed:          frontmatter.IDList(raftFM["issues"]),
-		Members:         built,
-		Files:           raftFiles,
-		Loaded:          true,
-		RequireApproval: requireApproval,
-		Light:           raftFM["light"] == "true",
-		OnMembers:       onMembers,
+		ID:                 raft.ID,
+		Where:              string(raft.State),
+		Status:             cli.EffectiveStatus(raftFM, string(raft.State)),
+		Dir:                raft.Dir,
+		Design:             raftFM["design"],
+		Doc:                raftDoc,
+		Grouped:            raftFM["grouped"],
+		Questions:          guardutil.IsFile(filepath.Join(dir, filepath.FromSlash(raft.Dir), "questions.md")),
+		Listed:             frontmatter.IDList(raftFM["issues"]),
+		Members:            built,
+		Files:              raftFiles,
+		Loaded:             true,
+		RequireApproval:    requireApproval,
+		PreCodeApprovalOff: preCodeOff,
+		Light:              raftFM["light"] == "true",
+		OnMembers:          onMembers,
 	})
 	return why
+}
+
+// PreCodeApprovalOff reports whether pre_code_approval is "off" on origin/main and not overridden by ZN_PRE_CODE_APPROVAL.
+func PreCodeApprovalOff(ctx context.Context, dir string, env []string) (bool, string) {
+	if cli.EnvLookup(env, "ZN_PRE_CODE_APPROVAL") != "" {
+		return false, ""
+	}
+	sf, warn := host.ReadOriginSettings(ctx, dir, env)
+	return sf.PreCodeApproval == host.SwitchOff, warn
 }
 
 // CheckSingleReady evaluates whether `./zn ready <issue>` accepts an unrafted issue on snap (matching lightready.check).
@@ -1056,6 +1082,17 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 	if raw, rerr := os.ReadFile(filepath.Join(dir, "z-nile", "templates", "raft", "check.sh")); rerr == nil {
 		tmplCheck = string(raw)
 	}
+	preCodeOff := opts.PreCodeOff
+	settingsWarn := ""
+	if !opts.PreCodeKnown && cli.EnvLookup(env, "ZN_PRE_CODE_APPROVAL") == "" {
+		if rawSettings, okSettings, serr := read("z-nile/settings.toml"); serr == nil && okSettings {
+			if sf, perr := host.ParseSettings(rawSettings); perr != nil {
+				settingsWarn = fmt.Sprintf("origin/main:z-nile/settings.toml: %v", perr)
+			} else {
+				preCodeOff = sf.PreCodeApproval == host.SwitchOff
+			}
+		}
+	}
 	appText, hasApp := files["approval.md"]
 	refused, _ := ReadyCheckReason(ReadyRaft{
 		ID:     "R0000",
@@ -1075,17 +1112,19 @@ func CheckSingleReady(ctx context.Context, dir string, env []string, id string, 
 			ApprovalFile:     folder + "/approval.md",
 			IdeaUnrecaptured: ReadyIdeaUnrecaptured(ctx, dir, env, id, text, files, specs, "origin/main"),
 		}},
-		Files:           map[string]string{"check.sh": tmplCheck},
-		Loaded:          true,
-		RequireApproval: opts.Dispatched,
-		Light:           isLight,
-		OnMembers:       opts.OnMembers,
+		Files:              map[string]string{"check.sh": tmplCheck},
+		Loaded:             true,
+		RequireApproval:    opts.Dispatched,
+		PreCodeApprovalOff: preCodeOff,
+		Light:              isLight,
+		OnMembers:          opts.OnMembers,
 	})
 	return SingleReadyCheck{
-		Why:      refused,
-		Light:    isLight,
-		LightWhy: rule,
-		Reviewed: reviewed,
+		Why:          refused,
+		Light:        isLight,
+		LightWhy:     rule,
+		Reviewed:     reviewed,
+		SettingsWarn: settingsWarn,
 	}
 }
 
@@ -1108,17 +1147,134 @@ func SingleReadyClaimMessage(raftID, issueID string, how ClaimHow) string {
 	return subject + "\n\n" + strings.Join(trailers, "\n")
 }
 
+// MemberLevels returns the risk level of each ticket whose document has a good one, and the tickets with an easy short note: what a
+// review's Level lines are judged with.
+func MemberLevels(docs map[string]string) (levels map[string]string, noted map[string]bool) {
+	levels, noted = make(map[string]string), make(map[string]bool)
+	for id, doc := range docs {
+		if level, err := query.ParseRiskLevel(cli.LenientFront(doc)["risk"]); err == nil {
+			levels[id] = level
+		}
+		if checkdesign.HasEasyShortNote(doc) {
+			noted[id] = true
+		}
+	}
+	return levels, noted
+}
+
+// LightGitInput is what the one light rule reads of a raft whose document says `light: true`.
+type LightGitInput struct {
+	Single  bool
+	Members []store.Item
+	Base    string   // the commit the layer was cut from
+	Tip     string   // the top layer's tip; "" when it is not built, so the diff is not judged
+	Finals  []string // the texts of the raft's final reviews
+}
+
+// LightGitReason returns why a raft marked light is not light, "" when the one rule says it is. Everything is read from git.
+func LightGitReason(ctx context.Context, dir string, env []string, in LightGitInput) string {
+	if !in.Single {
+		return "it is not a single raft"
+	}
+	if len(in.Members) != 1 {
+		return "its raft has more than one ticket"
+	}
+	m := in.Members[0]
+	origDoc, hasOrig := gitShow(ctx, dir, env, "origin/main", m.Doc)
+	tipDoc, hasTip := "", false
+	if in.Tip != "" {
+		tipDoc, hasTip = gitShow(ctx, dir, env, in.Tip, m.Doc)
+	}
+	if !hasOrig && !hasTip {
+		return fmt.Sprintf("%s's document cannot be read", m.ID)
+	}
+	docForDeps := origDoc
+	if !hasOrig {
+		docForDeps = tipDoc
+	}
+	depsMet := true
+	for _, dep := range frontmatter.IDList(cli.LenientFront(docForDeps)["depends_on"]) {
+		if _, _, code, err := cli.GitRun(ctx, dir, env, "cat-file", "-e", fmt.Sprintf("origin/main:%s/issues/done/%s/%s.md", m.Root, dep, dep)); err != nil || code != 0 {
+			depsMet = false
+		}
+	}
+	hasChanged, changed, diffWhy := false, 0, ""
+	if in.Tip != "" && in.Base != "" {
+		diffOut, _, code, err := cli.GitRun(ctx, dir, env, "diff", "--numstat", "--no-renames", in.Base+"..."+in.Tip)
+		if err != nil || code != 0 {
+			return "its diff cannot be read"
+		}
+		var homes []string
+		if regText, ok := gitShow(ctx, dir, env, "origin/main", projects.File); ok {
+			if reg, err := projects.Parse(regText); err == nil {
+				for _, p := range reg.Projects {
+					if h := strings.TrimRight(p.Home, "/"); h != "" && h != "." {
+						homes = append(homes, h)
+					}
+				}
+			}
+		}
+		changed, diffWhy = LightJudgeDiff(diffOut, homes)
+		hasChanged = true
+	}
+	reviewFiles := make(map[string]string)
+	if listed, _, code, err := cli.GitRun(ctx, dir, env, "ls-tree", "--name-only", "origin/main", m.Dir+"/"); err == nil && code == 0 {
+		for _, p := range strings.Split(listed, "\n") {
+			if name := filepath.Base(p); rcDesignReviewNameRe.MatchString(name) {
+				if content, ok := gitShow(ctx, dir, env, "origin/main", p); ok {
+					reviewFiles[name] = content
+				}
+			}
+		}
+	}
+	reviews := append(EasyReviewTexts(reviewFiles), in.Finals...)
+	chkText, hasChk := gitShow(ctx, dir, env, "origin/main", m.Dir+"/check.sh")
+	copies := make([]string, 0, 2)
+	if hasTip {
+		copies = append(copies, tipDoc)
+	}
+	if hasOrig {
+		copies = append(copies, origDoc)
+	}
+	for _, text := range copies {
+		f := cli.LenientFront(text)
+		why := LightReason(LightFacts{
+			Members: []LightMember{{
+				Risk:        f["risk"],
+				Doc:         text,
+				DesignReady: f["design"] == "ready",
+				Check:       chkText,
+				HasCheck:    hasChk,
+			}},
+			DepsMet:        depsMet,
+			HasDesignRev:   true,
+			DesignReviewed: EasyHasDesignReview(reviewFiles),
+			HasReviews:     true,
+			Reviews:        reviews,
+			HasChanged:     hasChanged,
+			Changed:        changed,
+			DiffWhy:        diffWhy,
+		})
+		if why != "" {
+			return why
+		}
+	}
+	return ""
+}
+
+// gitShow returns a file of a revision; false when it is not there.
+func gitShow(ctx context.Context, dir string, env []string, ref, path string) (string, bool) {
+	out, _, code, err := cli.GitRun(ctx, dir, env, "show", ref+":"+path)
+	if err != nil || code != 0 {
+		return "", false
+	}
+	return out, true
+}
+
 // LightGitOf evaluates light-path status and final-review Level raises for raft in dir (matching lightgit.of).
 func LightGitOf(ctx context.Context, dir string, env []string, tracker *store.Tracker, raft store.Item) LightGitVerdict {
-	show := func(ref, path string) (string, bool) {
-		out, _, code, err := cli.GitRun(ctx, dir, env, "show", ref+":"+path)
-		if err != nil || code != 0 {
-			return "", false
-		}
-		return out, true
-	}
 	diskDoc, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(raft.Doc)))
-	originRaftDoc, hasOriginRaft := show("origin/main", raft.Doc)
+	originRaftDoc, hasOriginRaft := gitShow(ctx, dir, env, "origin/main", raft.Doc)
 	claimed := (hasOriginRaft && cli.LenientFront(originRaftDoc)["light"] == "true") || cli.LenientFront(string(diskDoc))["light"] == "true"
 	front := cli.LenientFront(string(diskDoc))
 
@@ -1146,125 +1302,21 @@ func LightGitOf(ctx context.Context, dir string, env []string, tracker *store.Tr
 		}
 	}
 
-	why := ""
-	if !claimed {
-		why = "its raft document does not say light: true"
-	} else if front["single"] != "true" {
-		why = "it is not a single raft"
-	} else if len(members) != 1 {
-		why = "its raft has more than one ticket"
-	} else {
-		m := members[0]
-		origDoc, hasOrig := show("origin/main", m.Doc)
-		tipDoc, hasTip := "", false
-		if tip != "" {
-			tipDoc, hasTip = show(tip, m.Doc)
-		}
-		if !hasOrig && !hasTip {
-			why = fmt.Sprintf("%s's document cannot be read", m.ID)
-		} else {
-			docForDeps := origDoc
-			if !hasOrig {
-				docForDeps = tipDoc
-			}
-			rootPrefix := m.Root
-			depsMet := true
-			for _, dep := range frontmatter.IDList(cli.LenientFront(docForDeps)["depends_on"]) {
-				if _, _, code, err := cli.GitRun(ctx, dir, env, "cat-file", "-e", fmt.Sprintf("origin/main:%s/issues/done/%s/%s.md", rootPrefix, dep, dep)); err != nil || code != 0 {
-					depsMet = false
-				}
-			}
-			hasChanged, changed, diffWhy := false, 0, ""
-			if tip != "" && base != "" {
-				diffOut, _, dCode, dErr := cli.GitRun(ctx, dir, env, "diff", "--numstat", "--no-renames", base+"..."+tip)
-				if dErr != nil || dCode != 0 {
-					why = "its diff cannot be read"
-				} else {
-					homes := make([]string, 0)
-					if regText, okReg := show("origin/main", projects.File); okReg {
-						if reg, perr := projects.Parse(regText); perr == nil {
-							for _, p := range reg.Projects {
-								h := strings.TrimRight(p.Home, "/")
-								if h != "" && h != "." {
-									homes = append(homes, h)
-								}
-							}
-						}
-					}
-					changed, diffWhy = LightJudgeDiff(diffOut, homes)
-					hasChanged = true
-				}
-			}
-			if why == "" {
-				folder := m.Dir
-				reviewFiles := make(map[string]string)
-				if listed, _, lCode, lErr := cli.GitRun(ctx, dir, env, "ls-tree", "--name-only", "origin/main", folder+"/"); lErr == nil && lCode == 0 {
-					for _, p := range strings.Split(listed, "\n") {
-						if p == "" {
-							continue
-						}
-						name := filepath.Base(p)
-						if rcDesignReviewNameRe.MatchString(name) {
-							if content, okC := show("origin/main", p); okC {
-								reviewFiles[name] = content
-							}
-						}
-					}
-				}
-				reviews := append(EasyReviewTexts(reviewFiles), finals...)
-				chkText, hasChk := show("origin/main", folder+"/check.sh")
-				copies := make([]string, 0, 2)
-				if hasTip {
-					copies = append(copies, tipDoc)
-				}
-				if hasOrig {
-					copies = append(copies, origDoc)
-				}
-				for _, text := range copies {
-					f := cli.LenientFront(text)
-					w := LightReason(LightFacts{
-						Members: []LightMember{{
-							Risk:        f["risk"],
-							Doc:         text,
-							DesignReady: f["design"] == "ready",
-							Check:       chkText,
-							HasCheck:    hasChk,
-						}},
-						DepsMet:        depsMet,
-						HasDesignRev:   true,
-						DesignReviewed: EasyHasDesignReview(reviewFiles),
-						HasReviews:     true,
-						Reviews:        reviews,
-						HasChanged:     hasChanged,
-						Changed:        changed,
-						DiffWhy:        diffWhy,
-					})
-					if w != "" {
-						why = w
-						break
-					}
-				}
-			}
-		}
+	why := "its raft document does not say light: true"
+	if claimed {
+		why = LightGitReason(ctx, dir, env, LightGitInput{Single: front["single"] == "true", Members: members, Base: base, Tip: tip, Finals: finals})
 	}
 
-	levels := make(map[string]string)
-	noted := make(map[string]bool)
+	docs := make(map[string]string)
 	for _, id := range frontmatter.IDList(front["issues"]) {
-		doc := ""
-		if found, ferr := tracker.Find(id); ferr == nil && found != nil {
-			if raw, rerr := os.ReadFile(filepath.Join(dir, filepath.FromSlash(found.Doc))); rerr == nil {
-				doc = string(raw)
+		docs[id] = ""
+		if found, err := tracker.Find(id); err == nil && found != nil {
+			if raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(found.Doc))); err == nil {
+				docs[id] = string(raw)
 			}
 		}
-		lvl, lerr := query.ParseRiskLevel(cli.LenientFront(doc)["risk"])
-		if lerr == nil {
-			levels[id] = lvl
-		}
-		if checkdesign.HasEasyShortNote(doc) {
-			noted[id] = true
-		}
 	}
+	levels, noted := MemberLevels(docs)
 	by, levelProblem := stateutil.RaisedBy(finals, levels, noted)
 	var raised map[string]string
 	if levelProblem == "" && len(by) > 0 {

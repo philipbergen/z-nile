@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/setup"
 )
@@ -35,7 +36,7 @@ func TestMain(m *testing.M) {
 		}
 		kept = append(kept, entry)
 	}
-	os.Setenv("PATH", strings.Join(kept, string(os.PathListSeparator)))
+	os.Setenv("PATH", gitx.PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator))))
 	os.Setenv("HOME", home)
 	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	code := m.Run()
@@ -270,6 +271,11 @@ func TestScanCLIsAndParsers(t *testing.T) {
 	agentModels := setup.ParseAgentModels(agentOut)
 	if len(agentModels) != 1 || agentModels[0].ID != "claude-opus-5-5-high" {
 		t.Fatalf("ParseAgentModels: %+v", agentModels)
+	}
+	bulletOut := "Available models:\n  - default\n  * grok-4.7 (default)\n  - gemini-4-neon\n  - gemini-4-carbon\n"
+	bulletModels := setup.ParseAgentModels(bulletOut)
+	if len(bulletModels) != 3 || bulletModels[0].ID != "grok-4.7" || bulletModels[1].ID != "gemini-4-neon" || bulletModels[2].ID != "gemini-4-carbon" {
+		t.Fatalf("ParseAgentModels bullets: %+v", bulletModels)
 	}
 
 	look := func(name string) (string, error) {

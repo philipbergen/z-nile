@@ -17,3 +17,5 @@ R0050 code review 003 F2: `unfold`'s refusal of a done issue in its dead-raft br
 **Also (f0428 review 001 F6 and review 002 N2, 2026-11-21):** option-like names (starting with `-`) were "refused" only because git errored, not because the guard refused them, and two checks called redundant were each the only guard for a real case. Assert the guard's own refusal text and that the state is unchanged, not merely that some error occurred.
 
 **Note (c0460):** For tickets carrying `Mutants: mutants.md`, this question applies to `mutants.md`, written against the built code in `zz-execute` Phase 2 and audited in `zz-review` Code mode.
+
+**Also** (f0533 design review 002 F3): a scan with several discard rules and one keep rule ("names docs") needs one case per discard rule whose input also satisfies the keep rule and breaks no other rule; f0533's cases each broke two rules (`~/.claude/…` is both a `~` and a path outside `docs/`), so removing any one rule left every case red for the other reason.

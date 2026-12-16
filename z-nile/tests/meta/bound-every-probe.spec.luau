@@ -3,14 +3,16 @@
 -- row in z-nile/skills/graduated.tsv says where it went). It holds in the gate what the lesson said: the hook's logic
 -- refuses a bare probe and names the wrapper, lets the wrapped one through, AGENTS.md still carries the rule sentence,
 -- every file that enforces it exists, and the lesson is retired through the ledger, not deleted without a trace.
--- Run from z-nile/, as every spec in tests/ is.
-local boundcmd = require("@znile/engine/boundcmd")
+-- Run from z-nile/, as every spec in tests/ is. c0557: it runs the hook itself (scripts/hooks/pre-bash.sh, which
+-- names the wrapper by the checkout's path) and reads the ledger as the tab-separated file it is, so it needs no engine
+-- module and holds under the Go engine as it does under the Luau one.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local lessons = require("@znile/engine/lessons")
+-- the retired lessons' ledger: one tab-separated row per lesson, its id first
+local LEDGER_PATH = "z-nile/skills/graduated.tsv"
 -- the files that enforce the rule (the retired lesson's Enforced by line named them)
 local ENFORCING = {
 	"AGENTS.md",
@@ -41,14 +43,23 @@ local function sentence(agents: string): string?
 	return if to then string.sub(agents, from, to) else nil
 end
 
+-- the hook as Claude Code calls it: the tool call's JSON on stdin, exit 2 refuses with the reason on stderr
+local function hook(command: string): process.ExecResult
+	return process.exec("bash", { `{TOP}/scripts/hooks/pre-bash.sh` }, {
+		cwd = TOP,
+		stdio = { stdin = `\{"tool_input":\{"command":"{command}"\}\}` },
+	})
+end
+
 return t.spec("zz-review/bound-every-probe", function(it)
 	it(
 		"[zz-review/bound-every-probe] a bare probe is refused and the wrapped one passes, AGENTS.md carries the rule, the enforcing files exist, and the lesson is retired through the ledger",
 		function()
-			local bare = boundcmd.check("lune run probe.luau")
-			t.expect(bare.ok).toBe(false)
-			t.expect(has(bare.say or "", "./zn run --time")).toBe(true)
-			t.expect(boundcmd.check("./zn run --time 60 -- lune run probe.luau").ok).toBe(true)
+			local bare = hook("lune run probe.luau")
+			t.expect(bare.code).toBe(2)
+			t.expect(has(bare.stderr, `{TOP}/zn run --time`)).toBe(true)
+			local wrapped = hook("./zn run --time 60 -- lune run probe.luau")
+			t.expect(wrapped.code).toBe(0)
 
 			local rule = sentence(read("AGENTS.md"))
 			t.expect(rule ~= nil).toBe(true) -- AGENTS.md without the rule is a failure, never a pass
@@ -57,10 +68,9 @@ return t.spec("zz-review/bound-every-probe", function(it)
 				t.expect(`{path} {fs.isFile(`{TOP}/{path}`)}`).toBe(`{path} true`)
 			end
 			-- the lesson is retired through the ledger and its file is gone
-			local rows = lessons.parseLedger(read(lessons.LEDGER_PATH))
 			local retired = false
-			for _, row in rows do
-				retired = retired or row.id == "zz-review/bound-every-probe"
+			for line in string.gmatch(read(LEDGER_PATH), "[^\n]+") do
+				retired = retired or string.sub(line, 1, 28) == "zz-review/bound-every-probe\t"
 			end
 			t.expect(retired).toBe(true)
 			t.expect(fs.isFile(`{TOP}/z-nile/skills/zz-review/lessons/bound-every-probe.md`)).toBe(false)

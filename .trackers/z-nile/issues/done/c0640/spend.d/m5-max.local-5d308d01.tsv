@@ -1,0 +1,37 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-16 17:05	1 spec	0	0	test			2.270	3.670		2.270	tokens,ai
+2026-12-16 17:05	c0640: red grok-xlight spec	29	0	build							tokens,wall,cpu,ai
+2026-12-16 17:05	3 specs	0	0	test			1.637	1.240		1.637	tokens,ai
+2026-12-16 17:05	1 spec	0	0	test			1.446	1.130		1.446	tokens,ai
+2026-12-16 17:05	affected	0	0	test			2.690	4.740		2.690	tokens,ai
+2026-12-16 17:05	c0640: add grok xlight matching agent	14	5	build							tokens,wall,cpu,ai
+2026-12-16 17:05	affected	0	0	test			12.285	16.830		12.285	tokens,ai
+2026-12-16 17:05	1 spec	0	0	test			0.415	0.420		0.415	tokens,ai
+2026-12-16 17:06	1 spec	0	0	test			1.452	1.160		1.452	tokens,ai
+2026-12-16 17:06	1 spec	0	0	test			1.650	1.170		1.650	tokens,ai
+2026-12-16 17:06	1 spec	0	0	test			1.454	1.170		1.454	tokens,ai
+2026-12-16 17:06	1 spec	0	0	test			3.496	1.170		3.496	tokens,ai
+2026-12-16 17:06	4 specs	0	0	test			1.862	1.310		1.862	tokens,ai
+2026-12-16 17:06	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-16 17:06	affected	0	0	test			4.788	5.720		4.788	tokens,ai
+2026-12-16 17:06	2 specs	0	0	test			1.863	1.130		1.863	tokens,ai
+2026-12-16 17:06	affected	0	0	test			5.019	6.320		5.019	tokens,ai
+2026-12-16 17:07	affected	0	0	test			5.373	6.380		5.373	tokens,ai
+2026-12-16 17:07	3 specs	0	0	test			0.413	0.450		0.413	tokens,ai
+2026-12-16 17:08	1 spec	0	0	test			1.444	1.220		1.444	tokens,ai
+2026-12-16 17:07	1 run	0	0	other			0.614	0.570			tokens,ai
+2026-12-16 17:08	R0317: final-review-001	1	2	code-review		claude-sonnet-5-5-medium					tokens,wall,cpu,ai
+2026-12-16 17:08	1 spec	0	0	test			1.448	1.110		1.448	tokens,ai
+2026-12-16 17:08	static	0	0	test			1.872	3.680		1.872	tokens,ai
+2026-12-16 17:08	1 spec	0	0	test			1.449	1.170		1.449	tokens,ai
+2026-12-16 17:08	1 spec	0	0	test			1.633	1.170		1.633	tokens,ai
+2026-12-16 17:08	1 spec	0	0	test			1.451	1.160		1.451	tokens,ai
+2026-12-16 17:08	1 spec	0	0	test			3.110	1.170		3.110	tokens,ai
+2026-12-16 17:08	4 specs	0	0	test			1.873	1.300		1.873	tokens,ai
+2026-12-16 17:08	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-16 17:08	R0317: pin trace to finish commit	0	0	code-review		claude-sonnet-5-5-medium					tokens,wall,cpu,ai
+2026-12-16 17:09	affected	0	0	test			4.769	5.780		4.769	tokens,ai
+2026-12-16 17:09	2 specs	0	0	test			1.839	1.170		1.839	tokens,ai
+2026-12-16 17:34	affected	0	0	test			11.426	14.970		11.426	tokens,ai
+2026-12-16 17:34	1 run	0	0	other			1459.308	19.800			tokens,ai
+2026-12-16 17:34	R0317: bind c0640	34	1	deliver							tokens,wall,cpu,ai

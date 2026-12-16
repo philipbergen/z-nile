@@ -235,7 +235,50 @@ test("AC13: the gate runs the app's node checks in a stage of its own whenever z
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
-  // the stage is in the plan the gate prints
-  const plan = spawnSync("bash", [path.join(HOME, "check.sh"), "--plan"], { cwd: ROOT, encoding: "utf8", timeout: 60000 });
-  assert.ok(/app page \(node\)/.test((plan.stdout || "") + (plan.stderr || "")), "./z-nile/check.sh --plan lists the app page (node) stage:\n" + plan.stdout + plan.stderr);
+  // the stage is in the full plan the gate prints, and is narrowed out of an affected plan when clean
+  const plan = spawnSync("bash", [path.join(HOME, "check.sh"), "--full", "--plan"], { cwd: ROOT, encoding: "utf8", timeout: 60000 });
+  assert.ok(/app page \(node\)/.test((plan.stdout || "") + (plan.stderr || "")), "./z-nile/check.sh --full --plan lists the app page (node) stage:\n" + plan.stdout + plan.stderr);
+  const cleanDir = scratch();
+  try {
+    const cleanRepo = path.join(cleanDir, "repo");
+    fs.mkdirSync(path.join(cleanRepo, "z-nile"), { recursive: true });
+    for (const rel of [
+      "z-nile/check.sh", "z-nile/affected.luau", "z-nile/roots.luau", "z-nile/settings.luau",
+      "z-nile/lib/par.sh", "z-nile/lib/fence.sh", "z-nile/lib/goenv.sh", "z-nile/lib/changed.luau",
+      "z-nile/lib/bounded.pl", "z-nile/lib/cpu.sh", "z-nile/lib/measure.pl",
+      "z-nile/lib/context.luau", "z-nile/lib/graph.luau", "z-nile/lib/select.luau", "z-nile/lib/watch.luau",
+      "z-nile/lib/sh.luau", "z-nile/lib/settings.luau", "z-nile/engine/projects.luau",
+      "z-nile/engine/stack.luau", "z-nile/engine/status.luau", "z-nile/engine/store.luau",
+    ]) {
+      const dst = path.join(cleanRepo, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, rel), dst);
+    }
+    fs.writeFileSync(path.join(cleanRepo, "z-nile/projects.toml"), '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n');
+    fs.mkdirSync(path.join(cleanRepo, ".trackers/z-nile/issues"), { recursive: true });
+    fs.writeFileSync(path.join(cleanRepo, ".trackers/z-nile/issues/.gitkeep"), "");
+    copyApp(path.join(cleanRepo, "z-nile"));
+    for (const f of ["tests/tooling/app-surfaces.node.js", "tests/tooling/app-live.node.js", "tests/tooling/app-links.node.js", "tests/tooling/app-md.node.js", "tests/acceptance/f0483/setup-ui.node.js", "tests/tooling/app-page-harness.js"]) {
+      const dst = path.join(cleanRepo, "z-nile", f);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(HOME, f), dst);
+    }
+    fs.writeFileSync(path.join(cleanRepo, "z-nile/other.luau"), "--!strict\nreturn 1\n");
+    for (const args of [
+      ["init", "-q", "-b", "main"],
+      ["config", "user.name", "f0578"],
+      ["config", "user.email", "f0578@example.invalid"],
+      ["add", "-A"],
+      ["commit", "-q", "-m", "seed"],
+    ]) {
+      const g = spawnSync("git", args, { cwd: cleanRepo, encoding: "utf8" });
+      assert.equal(g.status, 0, "git setup failed: " + g.stderr);
+    }
+    fs.writeFileSync(path.join(cleanRepo, "z-nile/other.luau"), "--!strict\nreturn 2\n");
+    const affPlan = spawnSync("bash", ["z-nile/check.sh", "--affected", "--plan"], { cwd: cleanRepo, encoding: "utf8", timeout: 60000 });
+    assert.equal(affPlan.status, 0, "./z-nile/check.sh --affected --plan failed:\n" + affPlan.stdout + affPlan.stderr);
+    assert.ok(!/app page \(node\)/.test((affPlan.stdout || "") + (affPlan.stderr || "")), "./z-nile/check.sh --affected --plan omits app page (node) when clean:\n" + affPlan.stdout + affPlan.stderr);
+  } finally {
+    fs.rmSync(cleanDir, { recursive: true, force: true });
+  }
 });

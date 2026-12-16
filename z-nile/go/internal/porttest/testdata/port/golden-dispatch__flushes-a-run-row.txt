@@ -1,0 +1,149 @@
+$ zn approve c0013
+exit 0
+--- stdout
+c0013: approving in origin/main
+approved c0013 <SHA> in a worktree of origin/main
+published c0013 to origin/main: it counts now
+--- stderr
+$ zn dispatch R0013 --cli claude
+exit 1
+--- stdout
+next: z-ready R0013
+dispatch: z-ready R0013: ./zn ready R0013 (in <FX>/main)
+readied R0013
+prompt for R0013 (c0013): 15 chars -> <FX>/main/.trackers/z-nile/rafts/active/R0013/prompt.md
+parallel: no
+next: z-run R0013
+dispatch: z-run R0013 on claude (claude-cli, claude-heavy-high, max_tokens 500000)
+dispatch: z-run on claude: ok (done), 123 tokens
+stop: z-run ended but R0013's PR is still a draft: ./zn done did not run
+--- stderr
+$ zn dispatch status R0013
+exit 0
+--- stdout
+trail: 1 lines, last 1
+  ok
+tokens: 123
+{
+  "cli": "claude",
+  "detail": "done",
+  "dir": "<FX>/main/.cache/dispatch/R0013",
+  "history": [
+    {
+      "cli": "",
+      "detail": "done",
+      "model": "",
+      "outcome": "ok",
+      "runtime": "script",
+      "step": "z-ready",
+      "tokens": 0
+    },
+    {
+      "cli": "claude",
+      "detail": "done",
+      "model": "claude-heavy-high",
+      "outcome": "ok",
+      "runtime": "claude-cli",
+      "step": "z-run",
+      "tokens": 123
+    }
+  ],
+  "id": "R0013",
+  "merged": {},
+  "mode": "chain",
+  "model": "claude-heavy-high",
+  "outcome": "ok",
+  "pending": [
+    {
+      "id": "R0013",
+      "members": [
+        "c0013"
+      ],
+      "model": "claude-heavy-high",
+      "note": "dispatch z-run",
+      "phase": "deliver",
+      "tokens": 123
+    }
+  ],
+  "pushed": {},
+  "runtime": "claude-cli",
+  "startedAt": "<TIME>",
+  "step": "z-run",
+  "tokens": 123,
+  "worktree": "<FX>/main/.worktree/R0013"
+}
+unrecorded spend (written once R0013 is done on origin/main: a deliver row waits for done): R0013 deliver 123 tokens, <N> min, claude-heavy-high, note "dispatch z-run" [<FX>/main/.cache/dispatch/R0013/state.json]
+--- stderr
+$ zn dispatch R0013 --cli claude
+exit 0
+--- stdout
+spend: R0013 deliver 123 tokens claude-heavy-high (pending, now written)
+stop: R0013 is done
+--- stderr
+--- file .cache/dispatch/R0013/state.json
+{
+  "cli": "claude",
+  "detail": "done",
+  "dir": "<FX>/main/.cache/dispatch/R0013",
+  "history": [
+    {
+      "cli": "",
+      "detail": "done",
+      "model": "",
+      "outcome": "ok",
+      "runtime": "script",
+      "step": "z-ready",
+      "tokens": 0
+    },
+    {
+      "cli": "claude",
+      "detail": "done",
+      "model": "claude-heavy-high",
+      "outcome": "ok",
+      "runtime": "claude-cli",
+      "step": "z-run",
+      "tokens": 123
+    }
+  ],
+  "id": "R0013",
+  "merged": {},
+  "mode": "chain",
+  "model": "claude-heavy-high",
+  "outcome": "ok",
+  "pending": {},
+  "pushed": {},
+  "runtime": "claude-cli",
+  "startedAt": "<TIME>",
+  "step": "z-run",
+  "tokens": 123,
+  "worktree": "<FX>/main/.worktree/R0013"
+}
+--- origin main
+port: tracker: done R0013
+port: tracker: ready R0013 Ready raft
+port: tracker: approve c0013
+port: seed more
+port: seed
+.trackers/demo/issues/.gitkeep
+.trackers/demo/rafts/.gitkeep
+.trackers/next
+.trackers/z-nile/issues/c0010/c0010.md
+.trackers/z-nile/issues/c0010/check.sh
+.trackers/z-nile/issues/c0011/acceptance/ok.spec.luau
+.trackers/z-nile/issues/c0011/c0011.md
+.trackers/z-nile/issues/c0011/check.sh
+.trackers/z-nile/issues/d0012/check.sh
+.trackers/z-nile/issues/d0012/d0012.md
+.trackers/z-nile/issues/done/.gitkeep
+.trackers/z-nile/issues/done/c0013/acceptance/ok.spec.luau
+.trackers/z-nile/issues/done/c0013/approval.md
+.trackers/z-nile/issues/done/c0013/c0013.md
+.trackers/z-nile/issues/done/c0013/check.sh
+.trackers/z-nile/issues/done/c0013/provenance.md
+.trackers/z-nile/issues/done/f0005/check.sh
+.trackers/z-nile/issues/done/f0005/f0005.md
+.trackers/z-nile/issues/done/f0005/spend.md
+.trackers/z-nile/rafts/done/.gitkeep
+.trackers/z-nile/rafts/done/R0013/R0013.md
+.trackers/z-nile/rafts/done/R0013/check.sh
+.trackers/z-nile/tributaries.toml

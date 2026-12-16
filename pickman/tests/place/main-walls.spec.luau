@@ -10,7 +10,7 @@
 -- affected selector picks this spec whenever src/ changes, with comments and string literals removed, so a call
 -- inside `--[[ ]]` or a `[[ ]]` string is not counted. Blocks are read by indentation (one tab per block, as stylua
 -- writes it); a refactor that moves the calls into a helper called every frame updates this case.
-local graph = require("@znile/lib/graph")
+local graph = require("@znile/tests/lib/graph")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 

@@ -1,0 +1,55 @@
+< {"cwd":"/","tool_input":{"command":"ls -la","run_in_background":false},"tool_name":"Bash"}
+$ zn guard-bash
+exit 0
+--- stdout
+--- stderr
+< {"cwd":"/","tool_input":{"command":"lune run probe","run_in_background":false},"tool_name":"Bash"}
+$ zn guard-bash
+exit 2
+--- stdout
+--- stderr
+refused by z-nile (unbounded): `lune run probe` has no time limit, and nothing stops it when you end. Run it as `<FX>/main/zn run --time 60 -- lune run probe` (the gate, `./zn …`, check.sh files and `lune run tests/run` need no wrapper).
+< {"cwd":"/","tool_input":{"command":"while true; do date; done","run_in_background":false},"tool_name":"Bash"}
+$ zn guard-bash
+exit 2
+--- stdout
+--- stderr
+refused by z-nile (loop): a `while` loop has no end of its own, and a foreground call past its timeout moves to the background and runs on. Run it as `<FX>/main/zn run --time <seconds> -- bash <script>` (up to 3600; put the loop in a script file when it has quotes in it), or use the Monitor tool, which stops it at its timeout.
+< {"cwd":"/","tool_input":{"command":"sleep 900 \u0026","run_in_background":false},"tool_name":"Bash"}
+$ zn guard-bash
+exit 2
+--- stdout
+--- stderr
+refused by z-nile (background): a job started with `&` has no one waiting for it when the call returns. Start it with the Bash tool's run_in_background: true, wrapped as `<FX>/main/zn run --time <seconds> -- <command>` (up to 3600); or add a `wait` to the call.
+< {"cwd":"/","tool_input":{"command":"make watch","run_in_background":true},"tool_name":"Bash"}
+$ zn guard-bash
+exit 2
+--- stdout
+--- stderr
+refused by z-nile (background): a background call has no one waiting for it, and nothing stops it when you end, and every command in it must be bounded (`make` is not). Start it as `<FX>/main/zn run --time <seconds> -- <command>` (up to 3600), or run only the gate, `<FX>/main/zn` commands and check.sh files.
+< {"cwd":"/","tool_input":{"command":"./zn run --time 60 -- lune run probe","run_in_background":true},"tool_name":"Bash"}
+$ zn guard-bash
+exit 0
+--- stdout
+--- stderr
+< {"cwd":"/","tool_input":{"command":"tail -f log","run_in_background":false},"tool_name":"Bash"}
+$ zn guard-bash
+exit 2
+--- stdout
+--- stderr
+refused by z-nile (follow): `tail` here follows or watches for ever, and a foreground call past its timeout moves to the background and runs on. Run it as `<FX>/main/zn run --time <seconds> -- tail -f log` (up to 3600), or use the Monitor tool.
+< {"cwd":"/","tool_input":{"command":"bash z-nile/check.sh --affected","run_in_background":false},"tool_name":"Bash"}
+$ zn guard-bash
+exit 0
+--- stdout
+--- stderr
+< not json
+$ zn guard-bash
+exit 0
+--- stdout
+--- stderr
+< {}
+$ zn guard-bash
+exit 0
+--- stdout
+--- stderr

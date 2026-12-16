@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"znile/internal/gitx"
 )
 
 // Marker is the file whose presence says an extracted folder is complete.
@@ -156,7 +158,11 @@ func Pack(root string, paths []string, w io.Writer) (dirty bool, err error) {
 }
 
 func gitOut(root string, args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
+	gitPath, err := gitx.LookGitInEnv(root, os.Environ())
+	if err != nil {
+		return "", fmt.Errorf("git %s: %w", strings.Join(args, " "), err)
+	}
+	cmd := exec.Command(gitPath, append([]string{"-C", root}, args...)...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

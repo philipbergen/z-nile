@@ -1,0 +1,164 @@
+package affected
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"znile/internal/cmd/guardutil"
+	"znile/internal/gittest"
+)
+
+func put(t *testing.T, root, rel, text string) {
+	t.Helper()
+	p := filepath.Join(root, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func runAffected(t *testing.T, root string, gitEnv []string, args ...string) (int, string, string) {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	code := Run(context.Background(), guardutil.Env{RepoRoot: root, Environ: gitEnv, Stdout: &out, Stderr: &errOut}, args)
+	return code, out.String(), errOut.String()
+}
+
+func TestAffectedRefusalsAndBranches(t *testing.T) {
+	t.Parallel()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	gitEnv := gittest.Env(t)
+
+	// Missing flag values exit 2.
+	for _, flag := range []string{"--base", "--touches", "--project"} {
+		code, _, errOut := runAffected(t, root, gitEnv, flag)
+		if code != 2 || !strings.Contains(errOut, flag+" requires a value") {
+			t.Errorf("%s: exit %d stderr %q", flag, code, errOut)
+		}
+	}
+
+	// Missing/broken projects.toml exits 2.
+	if code, _, errOut := runAffected(t, root, gitEnv, "z-nile/lib/a.luau"); code != 2 || errOut == "" {
+		t.Errorf("missing projects.toml: exit %d stderr %q", code, errOut)
+	}
+
+	// Seed a git repo with one project and a broken watch file.
+	put(t, root, "z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	put(t, root, "z-nile/lib/a.luau", "return 1\n")
+	put(t, root, "z-nile/lib/b.luau", "return 2\n")
+	put(t, root, "z-nile/tests/tooling/a.spec.luau", "return {}\n")
+	put(t, root, "z-nile/tests/tooling/a.watch.txt", "z-nile/lib/does-not-exist.luau\n")
+	gittest.Run(t, root, gitEnv, "init", "-q", "-b", "main")
+	gittest.Run(t, root, gitEnv, "add", "-A")
+	gittest.Run(t, root, gitEnv, "commit", "-qm", "seed")
+
+	// Broken watch file fails closed with exit 2.
+	if code, _, errOut := runAffected(t, root, gitEnv, "z-nile/lib/a.luau"); code != 2 || !strings.Contains(errOut, "does-not-exist.luau") {
+		t.Errorf("broken watch: exit %d stderr %q", code, errOut)
+	}
+
+	// Unknown project exits 2.
+	if code, _, errOut := runAffected(t, root, gitEnv, "--project", "nope", "z-nile/lib/a.luau"); code != 2 || !strings.Contains(errOut, "no project nope") {
+		t.Errorf("unknown project: exit %d stderr %q", code, errOut)
+	}
+
+	// Fix watch file and test deleted spec filtering.
+	put(t, root, "z-nile/tests/tooling/a.watch.txt", "z-nile/lib/a.luau\n")
+	code, out, errOut := runAffected(t, root, gitEnv, "z-nile/tests/tooling/deleted.spec.luau")
+	if code != 0 || strings.Contains(out, "deleted.spec.luau") || errOut != "" {
+		t.Errorf("deleted spec: exit %d out %q err %q", code, out, errOut)
+	}
+
+	// Layer branch R0001/1/c0001: watch file present suppresses acceptance spec when changed path is not named,
+	// and includes it when changed path is named.
+	put(t, root, ".trackers/z-nile/rafts/active/R0001/R0001.md", "---\nid: R0001\ntype: chore\ntitle: R\nslug: r\nissues: [c0001]\n---\n")
+	put(t, root, ".trackers/z-nile/issues/active/c0001/c0001.md", "---\nid: c0001\ntype: chore\ntitle: C\nslug: c\nraft: R0001\n---\n")
+	put(t, root, ".trackers/z-nile/issues/active/c0001/acceptance/ac.spec.luau", "return {}\n")
+	put(t, root, ".trackers/z-nile/issues/active/c0001/acceptance/watch.txt", "z-nile/lib/a.luau\n")
+	gittest.Run(t, root, gitEnv, "add", "-A")
+	gittest.Run(t, root, gitEnv, "commit", "-qm", "add active raft")
+
+	gittest.Run(t, root, gitEnv, "checkout", "-q", "-b", "R0001/1/c0001")
+	code, out, errOut = runAffected(t, root, gitEnv, "--own-acceptance", "z-nile/lib/b.luau")
+	if code != 0 || strings.Contains(out, "ac.spec.luau") || errOut != "" {
+		t.Errorf("layer watch miss: exit %d out %q err %q", code, out, errOut)
+	}
+	code, out, errOut = runAffected(t, root, gitEnv, "--own-acceptance", "z-nile/lib/a.luau")
+	if code != 0 || !strings.Contains(out, "ac.spec.luau") || errOut != "" {
+		t.Errorf("layer watch hit: exit %d out %q err %q", code, out, errOut)
+	}
+
+	// Legacy R0001-slug raft branch selects member acceptance specs whenever a source file changes.
+	gittest.Run(t, root, gitEnv, "checkout", "-q", "-b", "R0001-legacy")
+	code, out, errOut = runAffected(t, root, gitEnv, "--own-acceptance", "z-nile/lib/b.luau")
+	if code != 0 || !strings.Contains(out, "ac.spec.luau") || errOut != "" {
+		t.Errorf("legacy raft branch: exit %d out %q err %q", code, out, errOut)
+	}
+}
+
+func TestTouchesMultipleAndExactFileAndMissingValue(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	gitEnv := gittest.Env(t)
+
+	for _, tc := range []struct {
+		name string
+		args []string
+		code int
+		want string
+	}{
+		{
+			name: "dir match with multiple --touches",
+			args: []string{"--touches", "z-nile/app", "--touches", "z-nile/tests/acceptance/f0483/setup-ui.node.js", "z-nile/app/index.html"},
+			code: 0,
+			want: "yes",
+		},
+		{
+			name: "exact file match with multiple --touches",
+			args: []string{"--touches", "z-nile/app", "--touches", "z-nile/tests/acceptance/f0483/setup-ui.node.js", "z-nile/tests/acceptance/f0483/setup-ui.node.js"},
+			code: 0,
+			want: "yes",
+		},
+		{
+			name: "miss when unrelated",
+			args: []string{"--touches", "z-nile/app", "--touches", "z-nile/tests/acceptance/f0483/setup-ui.node.js", "z-nile/engine/main.luau"},
+			code: 0,
+			want: "no",
+		},
+		{
+			name: "partial prefix does not match",
+			args: []string{"--touches", "z-nile/app", "z-nile/app-other.js"},
+			code: 0,
+			want: "no",
+		},
+		{
+			name: "empty --touches skipped cleanly",
+			args: []string{"--touches", "", "z-nile/app/index.html"},
+			code: 0,
+			want: "no",
+		},
+		{
+			name: "missing --touches value exits 2",
+			args: []string{"--touches"},
+			code: 2,
+			want: "",
+		},
+	} {
+		code, out, errOut := runAffected(t, root, gitEnv, tc.args...)
+		if code != tc.code {
+			t.Errorf("%s: exit %d want %d (out=%q err=%q)", tc.name, code, tc.code, out, errOut)
+		}
+		if tc.want != "" && strings.TrimSpace(out) != tc.want {
+			t.Errorf("%s: out=%q want %q", tc.name, out, tc.want)
+		}
+	}
+}

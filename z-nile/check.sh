@@ -23,14 +23,33 @@ set -euo pipefail
 # not measure again. A row that cannot be written does not fail the gate, and nothing under a tracked path is written.
 if [[ -z "${ZN_MEASURED:-}" ]]; then
   root="$(cd "$(dirname "$0")/.." && pwd -P)"
+  if [[ -f "$root/z-nile/lib/gitpath.sh" ]]; then
+    source "$root/z-nile/lib/gitpath.sh"
+    zn_prefer_real_git_path
+  fi
   mode=affected
   for a in "$@"; do
     case "$a" in
       --full|--slow|--static|--plan) mode="${a#--}" ;;
     esac
   done
+  if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
+    if [[ -f "$root/z-nile/lib/scratch.sh" ]]; then
+      source "$root/z-nile/lib/scratch.sh"
+      _zn_common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+      _zn_main=${_zn_common%/.git}
+      zn_validate_scratch_dir "$ZN_SCRATCH_DIR" "$root" ${_zn_common:+"$_zn_common"} ${_zn_main:+"$_zn_main"} >/dev/null || exit 2
+    else
+      echo "check.sh: ZN_SCRATCH_DIR is set but z-nile/lib/scratch.sh is missing; refusing" >&2
+      exit 2
+    fi
+  fi
   export ZN_TOP="$root"
-  export ZN_MEASURE_BUFFER=1
+  if [[ "$mode" == plan ]]; then
+    unset ZN_MEASURE_BUFFER ZN_RUN_RECORD
+  else
+    export ZN_MEASURE_BUFFER=1
+  fi
   export ZN_MEASURE_KIND=test
   export ZN_MEASURE_PHASE=test
   export ZN_MEASURE_SUBJECT="$mode"
@@ -51,6 +70,10 @@ if [[ -z "${ZN_MEASURED:-}" ]]; then
 fi
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.rokit/bin:$PATH"
+if [[ -f z-nile/lib/gitpath.sh ]]; then
+  source z-nile/lib/gitpath.sh
+  zn_prefer_real_git_path
+fi
 
 mode=affected
 plan=
@@ -70,6 +93,24 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 if [[ $mode == slow && ${#wanted[@]} -eq 0 ]]; then wanted=(z-nile); fi
+
+if [[ -f z-nile/lib/scratch.sh ]]; then
+  source z-nile/lib/scratch.sh
+elif [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
+  echo "check.sh: ZN_SCRATCH_DIR is set but z-nile/lib/scratch.sh is missing; refusing" >&2
+  exit 2
+else
+  zn_stamp_no_index() { return 0; }
+  zn_sweep_cache_fixtures() { return 0; }
+  zn_sweep_tmpdir() { return 0; }
+fi
+scratch_phys=
+if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
+  _zn_here=$(pwd -P)
+  _zn_common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+  _zn_main=${_zn_common%/.git}
+  scratch_phys=$(zn_validate_scratch_dir "$ZN_SCRATCH_DIR" "$_zn_here" ${_zn_common:+"$_zn_common"} ${_zn_main:+"$_zn_main"}) || exit 2
+fi
 
 # The projects: name, home and root, one per line, from the registry's reader for the shell (z-nile/roots, c0114). A
 # tree without it predates c0114: its one project lives at the root, with its places there.
@@ -134,10 +175,21 @@ app_page() {
   return "$rc"
 }
 app_page_wanted() {
-  local f
+  local f found=
   [[ -f z-nile/app/index.html ]] || return 1
-  for f in "${APP_NODE[@]}"; do [[ -f $f ]] && return 0; done
-  return 1
+  for f in "${APP_NODE[@]}"; do [[ -f $f ]] && { found=1; break; }; done
+  [[ -n $found ]] || return 1
+  [[ ${mode:-affected} == full ]] && return 0
+  local touched
+  touched=$(lune run z-nile/affected -- --touches z-nile/app \
+    --touches z-nile/tests/tooling/app-page-harness.js \
+    --touches z-nile/tests/tooling/app-surfaces.node.js \
+    --touches z-nile/tests/tooling/app-live.node.js \
+    --touches z-nile/tests/tooling/app-links.node.js \
+    --touches z-nile/tests/tooling/app-md.node.js \
+    --touches z-nile/tests/acceptance/f0483/setup-ui.node.js \
+    ${base_args[@]+"${base_args[@]}"}) || return 0
+  [[ $touched == yes ]]
 }
 gate_start=$(par_now)
 
@@ -153,12 +205,23 @@ prefix() { [[ $1 == . ]] && echo "" || echo "$1/"; }
 #   builds:          every p/*.project.json, into p/.cache/check.rbxl (default) or p/.cache/check-<stem>.rbxl
 LUAU_DIRS=()
 LUNE_DIRS=()
+lune_homes=()
+lune_home_dirs=()
+add_lune_home() {
+  local lh=$1 existing
+  for existing in ${lune_homes[@]+"${lune_homes[@]}"}; do
+    [[ $existing == "$lh" ]] && return 0
+  done
+  lune_homes+=("$lh")
+}
 add_lune_dir() {
-  local d=$1 existing
+  local lh=$1 d=$2 existing
+  add_lune_home "$lh"
   for existing in ${LUNE_DIRS[@]+"${LUNE_DIRS[@]}"}; do
     [[ $existing == "$d" ]] && return 0
   done
   LUNE_DIRS+=("$d")
+  lune_home_dirs+=("$lh|$d")
 }
 places=() # "<home>|<project file>"
 srcs=()   # "<home>"
@@ -166,16 +229,16 @@ for i in "${!names[@]}"; do
   picked "${names[$i]}" || continue
   h=${homes[$i]} p=$(prefix "${homes[$i]}")
   if [[ $h == . || -d ${p}src ]]; then
-    for d in "${p}tests" "${p}scripts"; do [[ -d $d ]] && add_lune_dir "$d"; done
+    for d in "${p}tests" "${p}scripts"; do [[ -d $d ]] && add_lune_dir "$h" "$d"; done
   else
-    add_lune_dir "$h"
+    add_lune_dir "$h" "$h"
   fi
-  if [[ $h == . && ${roots[$i]} == tracker && -d ${names[$i]} ]]; then add_lune_dir "${names[$i]}"; fi
-  if [[ ${names[$i]} == z-nile && -d scripts ]]; then add_lune_dir scripts; fi
+  if [[ $h == . && ${roots[$i]} == tracker && -d ${names[$i]} ]]; then add_lune_dir "$h" "${names[$i]}"; fi
+  if [[ ${names[$i]} == z-nile && -d scripts ]]; then add_lune_dir "$h" scripts; fi
   if [[ -d ${p}src && ( $h != . || -f default.project.json ) ]]; then
     srcs+=("$h")
   elif [[ $h == . && -d src ]]; then
-    add_lune_dir src
+    add_lune_dir "$h" src
   fi
   for f in "${p}"*.project.json; do [[ -f $f ]] && places+=("$h|$f"); done
 done
@@ -186,6 +249,39 @@ if [[ -f z-nile/roots.luau ]]; then
 else
   for d in src tests scripts tracker; do [[ -d $d ]] && LUAU_DIRS+=("$d"); done
 fi
+
+in_git_repo=
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 && in_git_repo=1
+
+STYLUA_TARGETS=(${LUAU_DIRS[@]+"${LUAU_DIRS[@]}"})
+SELENE_TARGETS=(${LUAU_DIRS[@]+"${LUAU_DIRS[@]}"})
+if [[ -n $in_git_repo && ${#LUAU_DIRS[@]} -gt 0 && -f z-nile/static-cache.luau && ( $mode == affected || $mode == static ) ]]; then
+  if luau_plan_out=$(lune run z-nile/static-cache -- luau-targets --mode "$mode" ${base_args[@]+"${base_args[@]}"} --dirs "${LUAU_DIRS[@]}" 2>/dev/null) && [[ -n $luau_plan_out ]]; then
+    STYLUA_TARGETS=()
+    SELENE_TARGETS=()
+    while IFS=$'\t' read -r sc_tool sc_kind sc_target; do
+      [[ -n $sc_tool ]] || continue
+      if [[ ( $sc_kind == full || $sc_kind == files ) && -n $sc_target ]]; then
+        if [[ $sc_tool == stylua ]]; then
+          STYLUA_TARGETS+=("$sc_target")
+        elif [[ $sc_tool == selene ]]; then
+          SELENE_TARGETS+=("$sc_target")
+        fi
+      fi
+    done < <(printf '%s\n' "$luau_plan_out")
+  fi
+fi
+
+static_cache_active() {
+  [[ -n $in_git_repo && -f z-nile/static-cache.luau && ( $mode == affected || $mode == static ) && ${ZN_STATIC_CACHE:-} != off ]]
+}
+static_cache_query() {
+  local kind=$1 home=$2 proj=${3:-} defs_p=${4:-}
+  local cmd=(lune run z-nile/static-cache -- check --kind "$kind" --home "$home")
+  [[ -n $proj ]] && cmd+=(--project-file "$proj")
+  [[ -n $defs_p ]] && cmd+=(--defs "$defs_p")
+  "${cmd[@]}" 2>/dev/null || echo MISS
+}
 
 source z-nile/lib/fence.sh
 # The root's .cache and every home's get the fence's refusals before anything here writes there (the builds write
@@ -234,12 +330,55 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
     go_checks= go_build=
   fi
 fi
+defs=.cache/globalTypes.d.luau
+picked_names=()
+for i in "${!names[@]}"; do
+  picked "${names[$i]}" && picked_names+=("${names[$i]}")
+done
+picked_csv=$(IFS=,; printf '%s' "${picked_names[*]-}")
+proof_cache_active() {
+  [[ -n $in_git_repo && -f z-nile/proof-cache.luau && $mode == affected && ${ZN_PROOF_CACHE:-} != off && -n $picked_csv ]]
+}
+proof_cache_query() {
+  local gc=0 ap=0
+  [[ -n ${go_checks:-} ]] && gc=1
+  if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then ap=1; fi
+  lune run z-nile/proof-cache -- check-gate --projects "$picked_csv" \
+    ${base_args[@]+"${base_args[@]}"} --defs "$defs" --go-checks "$gc" --app-page "$ap" 2>/dev/null || echo SKIP
+}
 if [[ -n $plan ]]; then
-  printf 'format: %s\n' "${LUAU_DIRS[*]-}"
-  printf 'lint: %s\n' "${LUAU_DIRS[*]-}"
-  for h in ${srcs[@]+"${srcs[@]}"}; do printf 'types (Roblox): %ssrc, from %s\n' "$(prefix "$h")" "$h"; done
-  printf 'types (Lune): %s\n' "${LUNE_DIRS[*]-}"
-  for e in ${places[@]+"${places[@]}"}; do printf 'build: %s\n' "${e#*|}"; done
+  printf 'format: %s\n' "${STYLUA_TARGETS[*]-}"
+  printf 'lint: %s\n' "${SELENE_TARGETS[*]-}"
+  for h in ${srcs[@]+"${srcs[@]}"}; do
+    if static_cache_active && [[ -s $defs && ! -L $defs ]] && [[ $(static_cache_query roblox "$h" "" "$defs") == HIT\ * ]]; then
+      printf 'types (Roblox): %ssrc, from %s (cached)\n' "$(prefix "$h")" "$h"
+    else
+      printf 'types (Roblox): %ssrc, from %s\n' "$(prefix "$h")" "$h"
+    fi
+  done
+  lune_all_cached=
+  if [[ ${#lune_homes[@]} -gt 0 ]] && static_cache_active; then
+    lune_all_cached=1
+    for lh in "${lune_homes[@]}"; do
+      if [[ $(static_cache_query lune "$lh") != HIT\ * ]]; then
+        lune_all_cached=
+        break
+      fi
+    done
+  fi
+  if [[ -n $lune_all_cached ]]; then
+    printf 'types (Lune): %s (cached)\n' "${LUNE_DIRS[*]-}"
+  else
+    printf 'types (Lune): %s\n' "${LUNE_DIRS[*]-}"
+  fi
+  for e in ${places[@]+"${places[@]}"}; do
+    h=${e%%|*} f=${e#*|}
+    if static_cache_active && [[ $(static_cache_query build "$h" "$f") == HIT\ * ]]; then
+      printf 'build: %s (cached)\n' "$f"
+    else
+      printf 'build: %s\n' "$f"
+    fi
+  done
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
   { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/engine ]] && printf 'engine locals: %s\n' z-nile/engine
@@ -254,8 +393,31 @@ if [[ -n $plan ]]; then
     picked "${names[$i]}" || continue
     [[ -d $(prefix "${homes[$i]}")tests ]] && printf 'specs: %s, from %s\n' "${names[$i]}" "${homes[$i]}"
   done
+  if [[ -n $scratch_phys ]]; then
+    if zn_scratch_has_no_log "$scratch_phys"; then
+      printf 'scratch: %s (no_log: yes)\n' "$scratch_phys"
+    else
+      printf 'scratch: %s (no_log: no)\n' "$scratch_phys"
+    fi
+  fi
+  if proof_cache_active; then
+    pc_plan=$(proof_cache_query)
+    read -r pc_plan_tag pc_plan_key _ < <(printf '%s\n' "$pc_plan")
+    if [[ $pc_plan_tag == HIT && -n $pc_plan_key ]]; then
+      printf 'proof-cache: HIT %s\n' "${pc_plan_key:0:12}"
+    fi
+  fi
   [[ -z $go_fail ]] || exit 1 # the gate itself would fail here
   exit 0
+fi
+
+if [[ -n $scratch_phys ]]; then
+  mkdir -p "$scratch_phys/tmp" "$scratch_phys/go-build"
+  zn_stamp_no_index "$scratch_phys/tmp" || exit 1
+  zn_stamp_no_index "$scratch_phys/go-build" || exit 1
+  export GOCACHE="$scratch_phys/go-build"
+  export GOTMPDIR="$scratch_phys/tmp"
+  export TMPDIR="$scratch_phys/tmp"
 fi
 
 if [[ -n $go_fail ]]; then
@@ -271,24 +433,56 @@ for i in "${!names[@]}"; do
   # one, never following it, before anything here writes there. Writes under .cache then go through replace-file.pl,
   # which renames a fresh file into place, so a link swapped in later is replaced instead of written through.
   find "$c" -mindepth 1 -maxdepth 1 -type l -exec rm -f {} +
+  zn_stamp_no_index "$c" || exit 1
 done
 # the root's .cache is no project's home (c0120) but holds the board and the gate's downloads; it and every home's
 # get the fence's sentinel, so git finds no repository there (design review 005 F2)
 mkdir -p .cache
 find .cache -mindepth 1 -maxdepth 1 -type l -exec rm -f {} +
+zn_stamp_no_index .cache || exit 1
 pickman_fence_all "$(pwd -P)" strict || exit 1
-defs=.cache/globalTypes.d.luau
-if [[ ! -s $defs || -L $defs ]]; then
+if [[ ${#srcs[@]} -gt 0 && ( ! -s $defs || -L $defs ) ]]; then
   t=$(mktemp "${TMPDIR:-/tmp}/globalTypes.XXXXXX")
   curl -fsSL -o "$t" https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.None.d.luau ||
     { rm -f "$t"; echo "check.sh: could not download the Luau global types (globalTypes.d.luau)" >&2; exit 1; }
   perl z-nile/lib/replace-file.pl "$defs" "$t" || { rm -f "$t"; exit 1; }
   rm -f "$t"
 fi
+# The gate's tracker stages, between its static stages and its specs: watch-check (every watch file names a path and
+# parses) and reach-check (each item's Touched modules against its status, design and depends_on). They read tracker
+# files no proof key covers, so they run on a receipt hit too. This is the one list: finish and done run the same
+# stages from proofcache.TRACKER_STAGES, and proof-cache.spec holds the two to each other (R0310 final-review-001 F7).
+gate_tracker_stages() { # gate_tracker_stages [--base REF]
+  if ! lune run z-nile/watch-check; then
+    echo "watch-check failed" >&2
+    return 1
+  fi
+  if ! lune run z-nile/reach-check "$@"; then
+    echo "reach-check failed" >&2
+    return 1
+  fi
+}
+proof_record_key= proof_record_head= proof_record_blast=
+if proof_cache_active; then
+  pc_res=$(proof_cache_query)
+  read -r pc_tag pc_key pc_head pc_blast < <(printf '%s\n' "$pc_res")
+  if [[ $pc_tag == HIT && -n $pc_key ]]; then
+    printf 'proof-cache: hit gate-affected (%s)\n' "${pc_key:0:12}"
+    # the key leaves out the tracker's non-Luau files, which the tracker stages read: a hit still runs them (R0310 F2)
+    gate_tracker_stages ${base_args[@]+"${base_args[@]}"} || exit 1
+    printf '\ngate wall time: %ss\n' "$(par_elapsed "$gate_start" "$(par_now)")"
+    printf '\nGATE PASSED (%s)\n' "$mode"
+    exit 0
+  elif [[ $pc_tag == MISS && -n $pc_key && -n $pc_head && -n $pc_blast ]]; then
+    proof_record_key=$pc_key
+    proof_record_head=$pc_head
+    proof_record_blast=$pc_blast
+  fi
+fi
 
 # The static report is a temp file. Every selected spec runs (or hits ~/.cache/zn/spec-pass/ unless ZN_SPEC_CACHE=off).
 report=
-trap '[[ -n ${report:-} ]] && rm -f "$report"' EXIT
+trap '[[ -n ${report:-} ]] && rm -f "$report"; zn_sweep_tmpdir "${TMPDIR:-/tmp}"' EXIT
 
 build_place() { # $1 the output file, then the build command. rojo writes through a symlink at its output path,
   # so it builds in a fresh folder outside and the result is renamed in (replace-file.pl); the folder always goes
@@ -300,8 +494,59 @@ build_place() { # $1 the output file, then the build command. rojo writes throug
   rm -rf "$d"
   return $rc
 }
+run_srcs=()
+run_places=()
+pending_cache_records=()
+if static_cache_active; then
+  for h in ${srcs[@]+"${srcs[@]}"}; do
+    sc_res=$(static_cache_query roblox "$h" "" "$defs")
+    if [[ $sc_res == HIT\ * ]]; then
+      :
+    elif [[ $sc_res == MISS\ * ]]; then
+      run_srcs+=("$h")
+      pending_cache_records+=("roblox|$h||${sc_res#MISS }")
+    else
+      run_srcs+=("$h")
+    fi
+  done
+  run_lune_dirs=()
+  lune_cached_homes=()
+  for lh in ${lune_homes[@]+"${lune_homes[@]}"}; do
+    sc_res=$(static_cache_query lune "$lh")
+    if [[ $sc_res == HIT\ * ]]; then
+      lune_cached_homes+=("$lh")
+    elif [[ $sc_res == MISS\ * ]]; then
+      pending_cache_records+=("lune|$lh||${sc_res#MISS }")
+    fi
+  done
+  for entry in ${lune_home_dirs[@]+"${lune_home_dirs[@]}"}; do
+    lh=${entry%%|*} ld=${entry#*|}
+    is_cached=
+    for ch in ${lune_cached_homes[@]+"${lune_cached_homes[@]}"}; do
+      [[ $ch == "$lh" ]] && { is_cached=1; break; }
+    done
+    [[ -n $is_cached ]] || run_lune_dirs+=("$ld")
+  done
+  LUNE_DIRS=(${run_lune_dirs[@]+"${run_lune_dirs[@]}"})
+  for e in ${places[@]+"${places[@]}"}; do
+    h=${e%%|*} f=${e#*|}
+    sc_res=$(static_cache_query build "$h" "$f")
+    if [[ $sc_res == HIT\ * ]]; then
+      :
+    elif [[ $sc_res == MISS\ * ]]; then
+      run_places+=("$e")
+      pending_cache_records+=("build|$h|$f|${sc_res#MISS }")
+    else
+      run_places+=("$e")
+    fi
+  done
+else
+  run_srcs=(${srcs[@]+"${srcs[@]}"})
+  run_places=(${places[@]+"${places[@]}"})
+fi
+
 # a sourcemap's paths are relative to its project file, so a home's src types are read from that home
-for h in ${srcs[@]+"${srcs[@]}"}; do
+for h in ${run_srcs[@]+"${run_srcs[@]}"}; do
   (cd "$h" && rojo sourcemap default.project.json -o sourcemap.json)
 done
 roblox_types() { # roblox_types <home>: src with the Roblox definitions, from the home
@@ -319,18 +564,20 @@ lune_version=$(lune --version | awk '{print $2}')
 # the static stages run concurrently; each is reported (timed) whether or not it passes
 # .tracker/**/acceptance specs are not type-checked here: they target code that may not exist yet. They are checked
 # once `./zn done` promotes them into their project's tests/acceptance/.
-if [[ ${#LUAU_DIRS[@]} -gt 0 ]]; then
-  par_start "format (stylua --check)" stylua --check "${LUAU_DIRS[@]}"
-  par_start "lint (selene)" selene --quiet "${LUAU_DIRS[@]}"
+if [[ ${#STYLUA_TARGETS[@]} -gt 0 ]]; then
+  par_start "format (stylua --check)" stylua --check "${STYLUA_TARGETS[@]}"
 fi
-for h in ${srcs[@]+"${srcs[@]}"}; do
+if [[ ${#SELENE_TARGETS[@]} -gt 0 ]]; then
+  par_start "lint (selene)" selene --quiet "${SELENE_TARGETS[@]}"
+fi
+for h in ${run_srcs[@]+"${run_srcs[@]}"}; do
   par_start "types (luau-lsp analyze, $(prefix "$h")src with Roblox definitions)" roblox_types "$h"
 done
 if [[ ${#LUNE_DIRS[@]} -gt 0 ]]; then
   par_start "types (luau-lsp analyze, ${LUNE_DIRS[*]} with Lune definitions)" \
     luau-lsp analyze --base-luaurc=.luaurc --platform=standard --ignore='**/.tracker/**' --ignore='**/.trackers/**' --ignore='**/.cache/**' "${LUNE_DIRS[@]}"
 fi
-for e in ${places[@]+"${places[@]}"}; do
+for e in ${run_places[@]+"${run_places[@]}"}; do
   h=${e%%|*} f=${e#*|}
   stem=$(basename "$f" .project.json)
   out="$(prefix "$h").cache/check.rbxl"
@@ -351,17 +598,34 @@ fi
 if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then
   par_start "app page (node)" app_page
 fi
-# the live layer's Go stages, concurrent with the rest; Go's build cache is this checkout's .cache/go-build
+# the live layer's Go stages, concurrent with the rest; Go's build cache is shared outside jailed specs (c0609)
 [[ -z $go_note ]] || echo "$go_note"
-go_in() { (cd z-nile/go && GOCACHE="$root_dir/.cache/go-build" "$@"); }
+go_in() { (cd z-nile/go && GOCACHE=$(go_shared_cache "$root_dir/.cache/go-build") "$@"); }
 go_format() {
   local bad
   bad=$(cd z-nile/go && gofmt -l .) || return 1
   [[ -z $bad ]] || { printf 'gofmt: these files need formatting (gofmt -w):\n%s\n' "$bad"; return 1; }
 }
+go_test_flags() {
+  local cache_flag="-count=1"
+  if [[ ${mode:-affected} != full && -z ${ZN_GO_TEST_CACHE:-} ]]; then
+    if [[ $(lune run z-nile/settings -- --gate go_test_cache 2>/dev/null) == on ]]; then
+      cache_flag=""
+    fi
+  fi
+  if [[ -n $cache_flag ]]; then
+    printf '%s\n' "$cache_flag" "-timeout" "300s" "./..."
+  else
+    printf '%s\n' "-timeout" "300s" "./..."
+  fi
+}
 go_test_guarded() {
+  local flags=() flag
+  while IFS= read -r flag; do
+    [[ -n $flag ]] && flags+=("$flag")
+  done < <(go_test_flags)
   go_in go run ./cmd/sigguard . || return 1
-  go_in pickman_signal_jail -- go test -count=1 -timeout 300s ./...
+  go_in pickman_signal_jail -- go test "${flags[@]}"
 }
 root_dir=$(pwd -P)
 if [[ -n $go_checks ]]; then
@@ -377,6 +641,14 @@ fi
 report=$(mktemp "${TMPDIR:-/tmp}/gate-report.XXXXXX")
 par_wait >"$report" || { cat "$report"; exit 1; }
 cat "$report"
+if static_cache_active && [[ ${#pending_cache_records[@]} -gt 0 ]]; then
+  for rec in "${pending_cache_records[@]}"; do
+    IFS='|' read -r rc_kind rc_home rc_proj rc_key <<< "$rec"
+    rc_args=(lune run z-nile/static-cache -- record --kind "$rc_kind" --home "$rc_home" --key "$rc_key")
+    [[ -n $rc_proj ]] && rc_args+=(--project-file "$rc_proj")
+    "${rc_args[@]}" >/dev/null 2>&1 || true
+  done
+fi
 # A capture (`./zn land`) checks the static stages of the projects it touched and stops. It does not run specs.
 if [[ $mode == static ]]; then
   printf '\ngate wall time: %ss\n' "$(par_elapsed "$gate_start" "$(par_now)")"
@@ -386,14 +658,7 @@ fi
 [[ $mode == affected ]] || rm -f "$report"
 
 # A watch file that names a missing path, or that does not parse, fails the gate in every mode that runs specs.
-if ! lune run z-nile/watch-check; then
-  echo "watch-check failed" >&2
-  exit 1
-fi
-if ! lune run z-nile/reach-check ${base_args[@]+"${base_args[@]}"}; then
-  echo "reach-check failed" >&2
-  exit 1
-fi
+gate_tracker_stages ${base_args[@]+"${base_args[@]}"} || exit 1
 
 # The specs: each project's from its home (its runner, its .cache, its lock), so one project's never see another's.
 # Affected mode runs every spec the map lists, in whichever project it lives. Project narrowing stays on the
@@ -451,6 +716,18 @@ for i in "${!names[@]}"; do
     fi
   fi
 done
+
+for i in "${!names[@]}"; do
+  if [[ $mode != affected ]]; then
+    picked "${names[$i]}" || continue
+  fi
+  c="$(prefix "${homes[$i]}").cache"
+  [[ -d $c ]] && zn_sweep_cache_fixtures "$c"
+done
+
+if [[ -n ${proof_record_key:-} && -n ${proof_record_head:-} && -n ${proof_record_blast:-} ]] && proof_cache_active; then
+  lune run z-nile/proof-cache -- record-gate --key "$proof_record_key" --head "$proof_record_head" --blast-sha "$proof_record_blast" >/dev/null 2>&1 || true
+fi
 
 printf '\ngate wall time: %ss\n' "$(par_elapsed "$gate_start" "$(par_now)")"
 printf '\nGATE PASSED (%s)\n' "$mode"

@@ -171,15 +171,18 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 			t.expect(has(out, `z-nile/engine/planted.luau names {hooks}`)).toBe(true)
 			t.expect(has(out, ".trackers/z-nile/issues/c0001/check.sh names --no-" .. "verify")).toBe(true)
 			t.expect(has(out, "acceptance/x.spec.luau")).toBe(false)
-			-- an engine that is there but fails to load is an error, never a fallback to fewer roots
-			write(`{scan}/z-nile/engine/projects.luau`, "--!strict\nreturn (\n")
+			-- a registry reader that is there but fails to load is an error, never a fallback to fewer roots
+			write(`{scan}/z-nile/projects.toml`, '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n')
+			-- the registry's reader is a stand-in naming z-nile's home, so the runner's fence reaches repo-fence
+			write(`{scan}/z-nile/roots.luau`, 'print("z-nile\\tz-nile\\t.trackers/z-nile")\n')
+			write(`{scan}/z-nile/tests/lib/testprojects.luau`, "--!strict\nreturn (\n")
 			local broken = process.exec(
 				"lune",
 				{ "run", "tests/run", "--", "tests/tooling/repo-fence.spec.luau" },
 				{ cwd = `{scan}/z-nile`, env = { PICKMAN_TEST_FENCE = "" } } -- c0120 override: from z-nile/
 			)
 			t.expect(broken.ok).toBe(false)
-			t.expect(has(broken.stdout .. broken.stderr, "z-nile/engine/projects.luau does not load"))
+			t.expect(has(broken.stdout .. broken.stderr, "z-nile/tests/lib/testprojects.luau does not load"))
 				.toBe(true)
 		end
 	)

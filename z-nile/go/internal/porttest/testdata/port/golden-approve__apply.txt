@@ -1,0 +1,52 @@
+$ zn approve --queue
+exit 0
+--- stdout
+approval run <RUN>: 2 waiting for the owner, 1 still being worked
+  1. c0011 Second chore: no approval (0 guesses)
+  2. d0012 Third defect: no approval (0 guesses)
+brief: <FX>/main/.cache/approve/<RUN>/brief.md
+In a session, run /z-approve <RUN>; it writes rulings, then the person runs ./zn approve --apply <RUN> in a terminal.
+--- stderr
+$ zn approve --ruling <RUN> c0011 approve
+exit 0
+--- stdout
+ruling written for c0011 in <RUN>: approve. Nothing is recorded until the person runs ./zn approve --apply <RUN>.
+--- stderr
+$ zn approve --apply <RUN>
+exit 0
+--- stdout
+c0011: Second chore; waits because: no approval (0 guesses); 0 guess(es); will be recorded in origin/main, unchanged since the walkthrough <DAY>
+  contract 13d8eaa5f135: the app shows the same; if they differ, answer n
+Approve c0011 (Second chore)? [y/N] 
+c0011: approving in origin/main
+approved c0011 <SHA> in a worktree of origin/main
+published c0011 to origin/main: it counts now
+<RUN>: 1 approved, 0 already approved, 0 reworked, 0 left waiting, 0 refused
+--- stderr
+--- file .cache/approve/<RUN>/applied.tsv
+ticket	guess	outcome	when
+c0011	-	recorded	<TIME>
+$ zn approve --apply <RUN>
+exit 0
+--- stdout
+<RUN>: no rulings waiting to be applied
+--- stderr
+--- origin main
+port: tracker: approve c0011
+port: seed
+.trackers/demo/issues/.gitkeep
+.trackers/demo/rafts/.gitkeep
+.trackers/next
+.trackers/z-nile/issues/c0010/c0010.md
+.trackers/z-nile/issues/c0010/check.sh
+.trackers/z-nile/issues/c0011/acceptance/ok.spec.luau
+.trackers/z-nile/issues/c0011/approval.md
+.trackers/z-nile/issues/c0011/c0011.md
+.trackers/z-nile/issues/c0011/check.sh
+.trackers/z-nile/issues/c0011/provenance.md
+.trackers/z-nile/issues/d0012/check.sh
+.trackers/z-nile/issues/d0012/d0012.md
+.trackers/z-nile/issues/done/f0005/check.sh
+.trackers/z-nile/issues/done/f0005/f0005.md
+.trackers/z-nile/issues/done/f0005/spend.md
+.trackers/z-nile/tributaries.toml

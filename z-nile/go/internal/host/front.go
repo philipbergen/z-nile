@@ -216,8 +216,9 @@ func locate(cwd string) (*Tracker, error) {
 // isInRepoTracker reports whether main is an in-repo z-nile repository storing its own unified .trackers/ directory
 // rather than a host repository holding an external .trackers clone. Fails closed on every check: .trackers must be a
 // real directory (not a symlink, not indexed as 120000) without a .git entry, and either (1) z-nile/engine/main.luau is
-// a real regular file with z-nile/projects.toml tracked (or regular when HEAD is unborn), or (2) z-nile/projects.toml,
-// .trackers/next, and z-nile/settings.toml are real regular files and z-nile/settings.toml declares mode = "in-repo".
+// a real regular file with z-nile/projects.toml tracked (or regular when HEAD is unborn), or (2) z-nile/projects.toml
+// and .trackers/next are real regular files and z-nile/settings.toml either does not exist or is a real regular file
+// that declares mode = "in-repo".
 func isInRepoTracker(main string) bool {
 	trDir := filepath.Join(main, trackerFolder)
 	st, err := os.Lstat(trDir)
@@ -255,8 +256,13 @@ func isInRepoTracker(main string) bool {
 	}
 	settingsPath := filepath.Join(main, "z-nile", "settings.toml")
 	if !isRegularNoSymlink(filepath.Join(main, registryPath)) ||
-		!isRegularNoSymlink(filepath.Join(trDir, "next")) ||
-		!isRegularNoSymlink(settingsPath) {
+		!isRegularNoSymlink(filepath.Join(trDir, "next")) {
+		return false
+	}
+	if _, err := os.Lstat(settingsPath); errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	if !isRegularNoSymlink(settingsPath) {
 		return false
 	}
 	b, ok := readRegularCapped(settingsPath, 64<<10)

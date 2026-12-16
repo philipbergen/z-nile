@@ -102,10 +102,14 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			}{body: shown, ok: ok}
 			return shown, ok, nil
 		}
-		return deliveryutil.CheckSingleReady(ctx, e.RepoRoot, e.Environ, item.ID, paths, read, deliveryutil.SingleReadyOpts{
+		v := deliveryutil.CheckSingleReady(ctx, e.RepoRoot, e.Environ, item.ID, paths, read, deliveryutil.SingleReadyOpts{
 			OnMembers:  onMembers,
 			Dispatched: dispatched,
 		})
+		if v.SettingsWarn != "" {
+			fmt.Fprintln(e.Stderr, v.SettingsWarn)
+		}
+		return v
 	}
 
 	if target.Kind == store.KindIssue {
@@ -191,6 +195,9 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 				OnMembers:  onMembers,
 				Dispatched: dispatched,
 			})
+			if verdict.SettingsWarn != "" {
+				fmt.Fprintln(e.Stderr, verdict.SettingsWarn)
+			}
 			if verdict.Why != "" {
 				return nil, fmt.Errorf("%s has no raft, and ready does not ready it alone on origin/main: %s", issue.ID, verdict.Why)
 			}
@@ -418,6 +425,9 @@ func runReady(ctx context.Context, e guardutil.Env, pos []string, opts map[strin
 			if omErr != nil {
 				return omErr
 			}
+		}
+		if _, warn := deliveryutil.PreCodeApprovalOff(ctx, e.RepoRoot, e.Environ); warn != "" {
+			fmt.Fprintln(e.Stderr, warn)
 		}
 		if refused := deliveryutil.ReadyFactsReason(ctx, e.RepoRoot, e.Environ, tracker, *raft, members, dispatched, onMembers); refused != "" {
 			return stateutil.CLIFail(refused)

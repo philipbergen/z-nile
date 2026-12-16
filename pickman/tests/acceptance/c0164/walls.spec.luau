@@ -13,7 +13,7 @@ local views: any = require("@tests/acceptance/f0126/views.spec")
 
 local VIEWS = "tests/acceptance/f0126/views.spec.luau"
 local WALLS = "tests/place/main-walls.spec.luau"
-local WALLS_SHA = "07aa01f0259a6d0dde154bcd74ddca57b51abd367ca5cc78f7ff403262aaaaed"
+local WALLS_SHA = "62c230cca653e82bd9aa4891fafefe643b686d7b332c9de6ca8d01ee5175e1cb"
 local SHA = "1d86569120dd8c67e398c256736534ba9e87ef9ca8bbae81680ebdfaab094dcd"
 local CASE =
 	"Main turns the walls and the radar green while the ghosts are edible, and blue again after, every frame"

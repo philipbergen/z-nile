@@ -1,0 +1,15 @@
+$ zn watch-net
+exit 0
+--- stdout
+watch-net: fast suite of every project in <FX>/main/.worktree/watch-net
+watch-net: pushed main
+watch-net: slow tier
+watch-net: slow tier passed
+--- stderr
+$ zn watch-net --ready .cache/ready.txt --start 60 --limit 90
+exit 0
+--- stdout
+watch-net: nothing to do
+--- stderr
+--- file .cache/ready.txt
+ready

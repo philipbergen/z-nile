@@ -5,7 +5,7 @@
 -- resolveRequire resolves them on the instance tree (what Roblox does). Specs that require a home's re-export are
 -- selected for every change to that home's place inputs (graph.placeInputs, graph.PLACE_LIB).
 local fs = require("@lune/fs")
-local graph = require("../../lib/graph")
+local graph = require("./graph")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")

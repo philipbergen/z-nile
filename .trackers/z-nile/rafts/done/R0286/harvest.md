@@ -1,0 +1,28 @@
+- final-review-001 F1 (erred zz-execute, upstream z-design): one-off: the owner's answers to the build's questions stay in the dispatcher's ignored folder, so the repository held only a guess for six changed sequestered files; the document quotes both answers with their headings now, and the new approval is the owner's
+- final-review-001 F2 (erred zz-execute, upstream z-design): one-off: R20 was proved by a mutant of the repository guard alone, and the CPU limit beside it was switched off without a word; a test goes through all four wave tables now
+- final-review-001 F3 (erred zz-execute, upstream z-design): one-off: one mutant per rule id let a rule that lists several refusals pass with one of them tested; each condition of those files is a mutant of its own now, and the ones that survived got a case or a reason
+- final-review-001 F4 (erred z-design, upstream zz-review): one-off: goldens captured from a form that stays live go stale with it; the migration plan gives the ticket of the switch the commit range and a fresh comparison (G18)
+- final-review-001 F5 (erred zz-execute): one-off: the log did not say that the ticket it waited for was closed; it does now
+- final-review-001 F6 (erred none): one-off: the Luau original has the same comparison and fails closed; a test shows it and the ticket of the switch decides it
+- final-review-001 F7 (erred z-design): one-off: the checklist promised more than both forms do; the log corrects it and a test pins the behaviour
+- focused-review-001 F1 (erred zz-execute, upstream zz-review): one-off: f0588 landed on main after golden capture, changing approvals.json project keys and units.json risk/since; ported in full to Go board, approve, and livefacts (G19)
+- focused-review-001 F2 (erred zz-execute, upstream zz-review): zz-execute/go-test-fixtures-isolate-git-and-the-session
+- focused-review-001 F3 (erred zz-arch, upstream zz-review): one-off: land/scope.go frontKeyRe omitted hyphens accepted by frontmatter.Parse and skipped non-key lines; aligned key regex and failed closed on malformed closed frontmatter
+- focused-review-001 F4 (erred zz-execute, upstream zz-review): zz-execute/new-paths-keep-the-old-guards
+- focused-review-002 F1 (erred zz-execute, upstream z-design): one-off: f0588 added risk and since to board.luau after golden capture; ported full f0588 parity and recaptured golden-board__out.txt under answered-4.md Option B (G19)
+- focused-review-002 F2 (erred zz-test, upstream zz-review): one-off: remap provenance settlement had only Lune parity coverage and no Go test; added Go tests and a killed mutant row for SettleRemapRecords
+- focused-review-002 F3 (erred zz-execute, upstream zz-review): one-off: stateutil.ResealRework accepted uppercase hex rejected by ParseRework; restricted contractHashRe to lowercase hex and expanded TestResealRework
+- focused-review-002 F4 (erred zz-test): one-off: workerlive beat: true was untested across wave tables and compact/remap tests checked only command-name substrings; added TestPortedWorkerLiveBeat and exact refusal assertions
+- focused-review-003 F1 (erred zz-execute, upstream zz-test): zz-test/tests-never-fire-real-kills
+- focused-review-003 F2 (erred zz-execute): one-off: watchcmd/net.go lacked d0605 deleted-file filtering and stale-entry pruning landed on main after capture; ported d0605 parity with unit tests
+- focused-review-003 F3 (erred zz-execute, upstream zz-review): one-off: affected, roots, watchcheck, and vacuousexempt lacked Go package tests for c0555:R7 and c0555:R9 clauses; added all four test files and killed clause mutant rows
+- focused-review-003 F4 (erred zz-execute): one-off: watchcmd/bootstrap.go marked shared-pin-only specs as filled from path literals instead of later commits; gated fromLiteral on non-empty literal matches
+- focused-review-004 F1 (erred zz-execute): one-off: cmd/dispatch routed Deps.Kill through modelstep.KillGroup instead of proc.KillGroup and stubbed SameRun in tests; routed directly to proc.KillGroup and exercised real modelstep.SameRun with held flock files
+- focused-review-004 F2 (erred zz-execute): one-off: dispatch gate.go split git diff --name-only with strings.Fields, splitting whitespace paths; switched raftingJudge.changed and afterMerge to NUL-delimited git diff -z
+- focused-review-004 F3 (erred zz-execute, upstream z-design): one-off: dispatch new adopt() wrote target state before acquiring its lock and left new/state.json running; acquired lock first, cleared new/state.json, and tested 1-issue, locked, and 2-issue paths
+- focused-review-004 F4 (erred zz-execute): one-off: locallimit omitted a directory check before WatchList, accepting a .luau file as --dir; added guardutil.IsDir check and unit tests
+- focused-review-004 F5 (erred zz-arch): one-off: cmddispatch.Run compared raw env.RepoRoot against canonical main root for zz-review; canonicalized d.root and checked cli.InMainCheckout failing closed on error
+- final-review-002 F1 (erred zz-execute, upstream z-design): zz-execute/a-finished-check-is-never-patched-on-a-guess
+- final-review-002 F2 (erred zz-execute): zz-execute/refute-claims-appear-in-the-diff
+- final-review-003 F1 (erred zz-execute, upstream z-design): zz-execute/a-finished-check-is-never-patched-on-a-guess
+- final-review-003 F2 (erred none): one-off: c0545 (e689a1f5e, Remove gate queue) landed on origin/main after Round 2 creating 5 merge conflicts and deleting gatequeue.spec.luau; restacked onto e689a1f5e, filtered gatequeue from deliveryutil.PreflightSteps() with TestPreflightStepsOmitsGatequeue, and documented the remaining exit-75 shims for c0524 in z-nile/go-migration.md

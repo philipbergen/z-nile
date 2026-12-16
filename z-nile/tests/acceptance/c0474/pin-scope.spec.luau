@@ -85,12 +85,21 @@ return t.spec("c0474 pin scope and frozen snapshot", function(it)
 			end
 			t.expect(rootLayer.clis.claude.ultra.effort).toBe("high")
 			t.expect(rootLayer.clis.claude.ultra.context).toBe(1000000)
-			t.expect(rootLayer.clis.grok.xlight).toBe(nil)
+			-- c0640: grok's xlight matches agent's (still no heavy/ultra)
+			t.expect(rootLayer.clis.grok.xlight ~= nil and rootLayer.clis.grok.xlight.model ~= "").toBe(true)
+			t.expect(rootLayer.clis.grok.xlight.model).toBe(rootLayer.clis.agent.xlight.model)
 			t.expect(rootLayer.clis.grok.light ~= nil and rootLayer.clis.grok.light.model ~= "").toBe(true)
 			t.expect(rootLayer.clis.grok.heavy).toBe(nil)
 			t.expect(rootLayer.clis.grok.ultra).toBe(nil)
-			for _, cli in { "agent", "kimi" } do
-				local def = rootLayer.clis[cli]
+			for _, alias in models.ALIASES do
+				local entry = (rootLayer.clis.agent :: any)[alias]
+				t.expect(entry ~= nil and entry.model ~= "").toBe(true)
+				t.expect(entry.effort == "xhigh").toBe(false)
+				t.expect(hasXhigh(entry.model)).toBe(false)
+			end
+			t.expect(rootLayer.clis.agent.review).toBe(nil)
+			do
+				local def = rootLayer.clis.kimi
 				t.expect(def.xlight).toBe(nil)
 				t.expect(def.light).toBe(nil)
 				t.expect(def.heavy ~= nil and def.heavy.model ~= "").toBe(true)

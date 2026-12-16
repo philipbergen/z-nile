@@ -1,0 +1,1276 @@
+diff -ruN cmpa/internal/cmd/dispatch/chain.go cmpb/internal/cmd/dispatch/chain.go
+--- cmpa/internal/cmd/dispatch/chain.go	2026-12-15 14:55:13
++++ cmpb/internal/cmd/dispatch/chain.go	2026-12-15 14:55:13
+@@ -271,6 +271,8 @@
+ 	}
+ 	st.Step, st.Outcome, st.Detail = dispatch.StepMergeCheck, dispatch.OutcomeTripwire, why
+ 	st.History = append(st.History, Attempt{Step: st.Step, Outcome: st.Outcome, Detail: why})
++	now := d.deps.Now()
++	d.logAttempt(st.Dir, st.History[len(st.History)-1], now, now)
+ 	d.say("stop: %s", why)
+ 	return dispatch.ExitTripwire, save(st)
+ }
+diff -ruN cmpa/internal/cmd/dispatch/step.go cmpb/internal/cmd/dispatch/step.go
+--- cmpa/internal/cmd/dispatch/step.go	2026-12-15 14:55:13
++++ cmpb/internal/cmd/dispatch/step.go	2026-12-15 14:55:13
+@@ -212,6 +212,8 @@
+ func (r *modelRun) refuse(outcome, name, runtime, model, why string) {
+ 	r.outcome = outcome
+ 	r.attempts = append(r.attempts, Attempt{Step: r.step, CLI: name, Runtime: runtime, Model: model, Outcome: outcome, Detail: why})
++	now := r.deps.Now()
++	r.logAttempt(r.stateDir, r.attempts[len(r.attempts)-1], now, now)
+ }
+ 
+ // fail ends the step after its CLI already ended, with a reason of its own.
+@@ -536,6 +538,7 @@
+ 	r.outcome = outcome
+ 	r.attempts = append(r.attempts, Attempt{Step: r.step, CLI: spec.CLI, Runtime: spec.Runtime, Model: model, Outcome: outcome, Detail: detail,
+ 		Tokens: int64(res.Tokens), Minutes: math.Round(r.deps.Now().Sub(began).Minutes()*10) / 10, Wall: res.Wall, CPU: res.CPU})
++	r.logAttempt(r.stateDir, r.attempts[len(r.attempts)-1], began, r.deps.Now())
+ 	r.say("dispatch: %s on %s: %s (%s), %d tokens", r.step, spec.CLI, outcome, detail, res.Tokens)
+ 	if r.isReview() && outcome != dispatch.OutcomeOK { // only the attempt that ends the step well lands a review
+ 		_ = os.Rename(r.draft(), filepath.Join(r.stateDir, fmt.Sprintf("review-attempt-%d.md", len(r.attempts))))
+@@ -765,11 +768,13 @@
+ 			set["ZN_ACTOR"] = stateutil.ProvenanceHuman(m[1])
+ 		}
+ 	}
++	began := d.deps.Now()
+ 	code := d.runZn(dir, modelstep.WithEnv(d.env.Environ, set), d.env.Stdout, d.env.Stderr, argv[1:]...)
+ 	st.Step, st.CLI, st.Runtime, st.Model, st.Worktree, st.Outcome, st.Detail = step, "", "", "", dir, dispatch.OutcomeOK, "done"
+ 	if code != 0 {
+ 		st.Outcome, st.Detail = outcomeFailed, fmt.Sprintf("exit %d", code)
+ 	}
+ 	st.History = append(st.History, Attempt{Step: step, Runtime: dispatch.StepKindScript, Outcome: st.Outcome, Detail: st.Detail})
++	d.logAttempt(st.Dir, st.History[len(st.History)-1], began, d.deps.Now())
+ 	return st.Outcome, save(st)
+ }
+diff -ruN cmpa/internal/cmd/dispatch/times.go cmpb/internal/cmd/dispatch/times.go
+--- cmpa/internal/cmd/dispatch/times.go	1969-12-31 16:00:00
++++ cmpb/internal/cmd/dispatch/times.go	2026-12-15 14:55:13
+@@ -0,0 +1,129 @@
++package dispatch
++
++import (
++	"errors"
++	"fmt"
++	"os"
++	"path/filepath"
++	"strings"
++	"time"
++
++	"znile/internal/fsx"
++)
++
++const (
++	// AttemptsFile is the log of a run folder's attempts with their times, beside its state.json.
++	AttemptsFile = "attempts.tsv"
++	// SinceFile, in the dispatch home, holds the moment this machine began logging every attempt.
++	SinceFile = "attempts-since"
++
++	attemptsHeader = "step\toutcome\tstarted\tended\tquestions"
++	timeLayout     = "2006-01-02T15:04:05Z"
++)
++
++// AttemptTime is one row of an attempts.tsv: an attempt's step, outcome, start and end, and whether it left questions.md.
++type AttemptTime struct {
++	Step      string
++	Outcome   string
++	Started   time.Time
++	Ended     time.Time
++	Questions bool
++}
++
++// ParseAttemptTimes reads the text of an attempts.tsv; a header, field, time or flag out of shape is an error naming the line.
++func ParseAttemptTimes(text string) ([]AttemptTime, error) {
++	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
++	if len(lines) == 0 || lines[0] != attemptsHeader {
++		return nil, errors.New("line 1 is not the header " + strings.ReplaceAll(attemptsHeader, "\t", " "))
++	}
++	out := make([]AttemptTime, 0, len(lines)-1)
++	for i, line := range lines[1:] {
++		n := i + 2
++		f := strings.Split(line, "\t")
++		if len(f) != 5 {
++			return nil, fmt.Errorf("line %d has %d fields, not 5", n, len(f))
++		}
++		if f[0] == "" || f[1] == "" {
++			return nil, fmt.Errorf("line %d has no step or no outcome", n)
++		}
++		started, err1 := time.Parse(timeLayout, f[2])
++		ended, err2 := time.Parse(timeLayout, f[3])
++		if err1 != nil || err2 != nil || f[2] != started.Format(timeLayout) || f[3] != ended.Format(timeLayout) {
++			return nil, fmt.Errorf("line %d: started and ended must be UTC times as 2006-01-02T15:04:05Z", n)
++		}
++		if ended.Before(started) {
++			return nil, fmt.Errorf("line %d ends before it starts", n)
++		}
++		if f[4] != "yes" && f[4] != "no" {
++			return nil, fmt.Errorf("line %d: questions must be yes or no, not %q", n, f[4])
++		}
++		out = append(out, AttemptTime{Step: f[0], Outcome: f[1], Started: started, Ended: ended, Questions: f[4] == "yes"})
++	}
++	return out, nil
++}
++
++// ReadAttemptTimes reads dir's attempts.tsv; a folder without one has none.
++func ReadAttemptTimes(dir string) ([]AttemptTime, error) {
++	raw, err := os.ReadFile(filepath.Join(dir, AttemptsFile))
++	if errors.Is(err, os.ErrNotExist) {
++		return nil, nil
++	}
++	if err != nil {
++		return nil, err
++	}
++	out, err := ParseAttemptTimes(string(raw))
++	if err != nil {
++		return nil, fmt.Errorf("%s: %w", filepath.Join(dir, AttemptsFile), err)
++	}
++	return out, nil
++}
++
++// LoggedSince reads home's since marker: false when this machine has not logged an attempt yet.
++func LoggedSince(home string) (time.Time, bool, error) {
++	path := filepath.Join(home, SinceFile)
++	raw, err := os.ReadFile(path)
++	if errors.Is(err, os.ErrNotExist) {
++		return time.Time{}, false, nil
++	}
++	if err != nil {
++		return time.Time{}, false, err
++	}
++	text := strings.TrimSuffix(string(raw), "\n")
++	at, perr := time.Parse(timeLayout, text)
++	if perr != nil || at.Format(timeLayout) != text {
++		return time.Time{}, false, fmt.Errorf("%s does not hold one UTC time as 2006-01-02T15:04:05Z", path)
++	}
++	return at, true, nil
++}
++
++// logAttempt appends a to dir's attempts.tsv, by rename, and writes home's since marker first when it has none.
++func (d *dispatcher) logAttempt(dir string, a Attempt, started, ended time.Time) {
++	if _, ok, err := LoggedSince(d.home); err == nil && !ok {
++		if err := os.MkdirAll(d.home, 0o755); err == nil {
++			_ = fsx.ReplaceFile(filepath.Join(d.home, SinceFile), []byte(started.UTC().Truncate(time.Second).Format(timeLayout)+"\n"), 0o644)
++		}
++	}
++	path := filepath.Join(dir, AttemptsFile)
++	text := attemptsHeader + "\n"
++	if raw, err := os.ReadFile(path); err == nil {
++		text = string(raw)
++	}
++	q := "no"
++	if fsxIsFile(filepath.Join(dir, questionsFile)) {
++		q = "yes"
++	}
++	text += fmt.Sprintf("%s\t%s\t%s\t%s\t%s\n", a.Step, a.Outcome, started.UTC().Truncate(time.Second).Format(timeLayout),
++		ended.UTC().Truncate(time.Second).Format(timeLayout), q)
++	if err := os.MkdirAll(dir, 0o755); err != nil {
++		d.warn("dispatch: the attempt's times could not be logged: %v", err)
++		return
++	}
++	if err := fsx.ReplaceFile(path, []byte(text), 0o644); err != nil {
++		d.warn("dispatch: the attempt's times could not be logged: %v", err)
++	}
++}
++
++func fsxIsFile(p string) bool {
++	info, err := os.Stat(p)
++	return err == nil && info.Mode().IsRegular()
++}
+diff -ruN cmpa/internal/cmd/leadfacts/leadfacts.go cmpb/internal/cmd/leadfacts/leadfacts.go
+--- cmpa/internal/cmd/leadfacts/leadfacts.go	1969-12-31 16:00:00
++++ cmpb/internal/cmd/leadfacts/leadfacts.go	2026-12-15 14:55:13
+@@ -0,0 +1,319 @@
++// Package leadfacts reads the facts internal/leadtime splits a ticket's lead time with: the history's windows, the owner's rulings,
++// the document's Open-to-the-human versions, the spend rows and this machine's dispatch logs. It is the edge; leadtime stays pure.
++package leadfacts
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"os"
++	"path/filepath"
++	"regexp"
++	"strconv"
++	"strings"
++	"time"
++
++	"znile/internal/cmd/cli"
++	"znile/internal/cmd/dispatch"
++	"znile/internal/cmd/guardutil"
++	"znile/internal/cmd/rulings"
++	"znile/internal/cmd/spendutil"
++	"znile/internal/leadtime"
++	"znile/internal/store"
++)
++
++// Input is where the facts are read: the checkout, its environment, its tracker, its history on HEAD (spendutil.HistoryRead) and
++// the dispatch home of its main checkout ("" when there is none).
++type Input struct {
++	Ctx          context.Context
++	Root         string
++	Env          []string
++	Tracker      *store.Tracker
++	History      *spendutil.ParsedHistory
++	DispatchHome string
++}
++
++// Skip is a closed ticket with no lead time, and why.
++type Skip struct {
++	ID  string
++	Why string
++}
++
++// Why a closed ticket has no lead time.
++const (
++	NoStart  = "no first commit of its document in the history"
++	NoEnd    = "no closing commit in the history"
++	Backward = "it closes before its first commit"
++)
++
++// Facts are the tickets read, the closed tickets skipped, and how many spend rows inside the tickets gave no span.
++type Facts struct {
++	Tickets []leadtime.Ticket
++	Skipped []Skip
++	NoSpan  int
++}
++
++// Window is the closed lead-time window of a done item: from the commit that first added its document in its current life to its
++// closing commit; false with the reason when the history has no such window.
++func Window(in Input, item store.Item) (leadtime.Window, string) {
++	w := leadtime.Window{ID: item.ID, Project: projectOf(in, item)}
++	if in.History == nil {
++		return w, NoStart
++	}
++	start, ok := in.History.FirstAt[item.ID]
++	if !ok {
++		return w, NoStart
++	}
++	end, ok := in.History.DoneAt[item.ID]
++	if !ok {
++		return w, NoEnd
++	}
++	w.Start, w.End = int64(start), int64(end)
++	if w.End < w.Start {
++		return w, Backward
++	}
++	return w, ""
++}
++
++func projectOf(in Input, item store.Item) string {
++	if p, ok := in.Tracker.Registry.ProjectOf(item.Root); ok {
++		return p.Name
++	}
++	return item.Root
++}
++
++// Collect reads the lead-time facts of the done items among items, in their order.
++func Collect(in Input, items []store.Item) (Facts, error) {
++	var out Facts
++	for _, item := range items {
++		if item.Kind != store.KindIssue || item.State != store.StateDone {
++			continue
++		}
++		w, why := Window(in, item)
++		if why != "" {
++			out.Skipped = append(out.Skipped, Skip{ID: item.ID, Why: why})
++			continue
++		}
++		t, noSpan, err := Ticket(in, item, w)
++		if err != nil {
++			return out, err
++		}
++		out.Tickets = append(out.Tickets, t)
++		out.NoSpan += noSpan
++	}
++	return out, nil
++}
++
++// Ticket reads every span of item inside w, open or closed, and its quota availability; it also gives how many of its spend rows
++// gave no span.
++func Ticket(in Input, item store.Item, w leadtime.Window) (leadtime.Ticket, int, error) {
++	t := leadtime.Ticket{Window: w}
++	abs := filepath.Join(in.Root, filepath.FromSlash(item.Dir))
++	rs, err := rulings.Load(abs)
++	if err != nil {
++		return t, 0, err
++	}
++	var approvals []int64
++	for _, r := range rs {
++		if r.Kind == rulings.Approval {
++			approvals = append(approvals, r.At)
++		}
++	}
++	var prepared []int64
++	if in.History != nil {
++		for _, sp := range in.History.Spells[item.ID] {
++			if strings.SplitN(sp.State, "-", 2)[0] == "prepared" {
++				if at, ok := spendutil.ParseISOSeconds(sp.From); ok {
++					prepared = append(prepared, int64(at))
++				}
++			}
++		}
++	}
++	t.Spans = append(t.Spans, leadtime.ApprovalSpans(prepared, approvals)...)
++
++	versions, err := docVersions(in, item)
++	if err != nil {
++		return t, 0, err
++	}
++	t.Spans = append(t.Spans, leadtime.OpenSpans(versions, approvals, w.End)...)
++
++	rows, err := spendutil.RowsIn(abs)
++	if err != nil {
++		return t, 0, err
++	}
++	noSpan := 0
++	for _, r := range rows {
++		s, ok := leadtime.SpendSpan(SpendRow(r))
++		if !ok {
++			noSpan++
++			continue
++		}
++		t.Spans = append(t.Spans, s)
++	}
++
++	d, err := readDispatch(in, item)
++	if err != nil {
++		return t, 0, err
++	}
++	spans, q := leadtime.DispatchSpans(d, w)
++	t.Spans = append(t.Spans, spans...)
++	t.Quota = q
++	return t, noSpan, nil
++}
++
++var runsRe = regexp.MustCompile(`^(\d+) runs\b`)
++
++// SpendRow is the lead time's view of one spend row: its end, its measured wall (none when its unmeasured cell names wall), typed
++// minutes only for a row with no measured cell at all, whether its tokens or AI were not read, and how many runs it sums.
++func SpendRow(r spendutil.Row) leadtime.SpendRow {
++	out := leadtime.SpendRow{Phase: r.Phase, Runs: 1}
++	if at, err := time.Parse("2006-01-02 15:04", r.When); err == nil {
++		out.End = at.Unix()
++	} else {
++		out.Runs = 0 // a row with no time has no span
++		return out
++	}
++	flags := "," + strings.ReplaceAll(r.Unmeasured, " ", "") + ","
++	if r.Wall != nil && !strings.Contains(flags, ",wall,") {
++		out.Wall = r.Wall
++	}
++	measured := r.Wall != nil || r.CPU != nil || r.AI != nil || r.Test != nil || r.Unmeasured != ""
++	if !measured {
++		out.Typed = r.Minutes
++	}
++	out.Unread = strings.Contains(flags, ",tokens,") || strings.Contains(flags, ",ai,")
++	if m := runsRe.FindStringSubmatch(r.Subject); m != nil {
++		if n, err := strconv.Atoi(m[1]); err == nil && n > 1 {
++			out.Runs = n
++		}
++	}
++	return out
++}
++
++// docVersions reads every committed text of item's document on HEAD, in any folder, when its current text has an Open-to-the-human
++// bullet; none otherwise.
++func docVersions(in Input, item store.Item) ([]leadtime.DocVersion, error) {
++	raw, err := os.ReadFile(filepath.Join(in.Root, filepath.FromSlash(item.Doc)))
++	if err != nil {
++		return nil, err
++	}
++	if total, _ := leadtime.Bullets(string(raw)); total == 0 {
++		return nil, nil
++	}
++	out, _, code, err := cli.GitRun(in.Ctx, in.Root, in.Env, "log", "--format=@@C %cI %H", "--name-only", "--no-renames", "--",
++		":(glob)"+item.Root+"/issues/**/"+item.ID+".md")
++	if err != nil || code != 0 {
++		return nil, fmt.Errorf("%s: the history of its document could not be read", item.ID)
++	}
++	type ref struct {
++		at   int64
++		spec string
++	}
++	var refs []ref
++	var at int64
++	var sha string
++	for _, line := range strings.Split(out, "\n") {
++		if rest, ok := strings.CutPrefix(line, "@@C "); ok {
++			when, h, _ := strings.Cut(rest, " ")
++			s, _ := spendutil.ParseISOSeconds(when)
++			at, sha = int64(s), h
++			continue
++		}
++		if line = strings.TrimSpace(line); line != "" && sha != "" {
++			refs = append(refs, ref{at, sha + ":" + line})
++		}
++	}
++	specs := make([]string, 0, len(refs))
++	for _, r := range refs {
++		specs = append(specs, r.spec)
++	}
++	blobs, err := guardutil.BatchBlobs(in.Ctx, in.Root, in.Env, specs)
++	if err != nil {
++		return nil, err
++	}
++	vs := make([]leadtime.DocVersion, 0, len(refs))
++	for _, r := range refs {
++		if text, ok := blobs[r.spec]; ok { // a commit that deleted the file has no text there
++			vs = append(vs, leadtime.DocVersion{At: r.at, Text: text})
++		}
++	}
++	return vs, nil
++}
++
++// readDispatch reads the run folders of item and of its raft, and the runs they dispatched, under the dispatch home.
++func readDispatch(in Input, item store.Item) (leadtime.Dispatch, error) {
++	var d leadtime.Dispatch
++	if in.DispatchHome == "" {
++		return d, nil
++	}
++	since, ok, err := dispatch.LoggedSince(in.DispatchHome)
++	switch {
++	case err != nil:
++		d.Unreadable = true
++	case ok:
++		d.Since = since.Unix()
++	}
++	ids := []string{item.ID}
++	if fm, ferr := in.Tracker.ReadFront(item.Doc); ferr == nil {
++		if raft, _ := fm.Get("raft"); raft != "" {
++			ids = append(ids, raft)
++		}
++	}
++	for _, id := range ids {
++		for _, dir := range runs(filepath.Join(in.DispatchHome, id)) {
++			hasState := guardutil.IsFile(filepath.Join(dir, "state.json"))
++			hasLog := guardutil.IsFile(filepath.Join(dir, dispatch.AttemptsFile))
++			if !hasState && !hasLog {
++				continue
++			}
++			d.Found = true
++			if !hasLog {
++				if attempted(filepath.Join(dir, "state.json")) {
++					d.Unlogged = true
++				}
++				continue
++			}
++			rows, rerr := dispatch.ReadAttemptTimes(dir)
++			if rerr != nil {
++				d.Unreadable = true
++				continue
++			}
++			for _, r := range rows {
++				d.Attempts = append(d.Attempts, leadtime.Attempt{Start: r.Started.Unix(), End: r.Ended.Unix(), Outcome: r.Outcome, Questions: r.Questions})
++			}
++		}
++	}
++	return d, nil
++}
++
++// runs is dir and every folder under it that holds a run's state, a parent before its children.
++func runs(dir string) []string {
++	out := []string{dir}
++	entries, err := os.ReadDir(dir)
++	if err != nil {
++		return out
++	}
++	for _, e := range entries {
++		child := filepath.Join(dir, e.Name())
++		if e.IsDir() && guardutil.IsFile(filepath.Join(child, "state.json")) {
++			out = append(out, runs(child)...)
++		}
++	}
++	return out
++}
++
++// attempted says whether a state.json records an attempt; one that does not parse is taken to.
++func attempted(path string) bool {
++	raw, err := os.ReadFile(path)
++	if err != nil {
++		return !errors.Is(err, os.ErrNotExist)
++	}
++	var st struct {
++		History []json.RawMessage `json:"history"`
++	}
++	if json.Unmarshal(raw, &st) != nil {
++		return true
++	}
++	return len(st.History) > 0
++}
+diff -ruN cmpa/internal/cmd/metrics/metrics.go cmpb/internal/cmd/metrics/metrics.go
+--- cmpa/internal/cmd/metrics/metrics.go	2026-12-15 14:55:13
++++ cmpb/internal/cmd/metrics/metrics.go	2026-12-15 14:55:13
+@@ -909,6 +909,10 @@
+ 		fmt.Fprintln(e.Stdout, line)
+ 	}
+ 
++	if err := m.printSections(allIssues); err != nil {
++		return err
++	}
++
+ 	if mainRoot, merr := cli.MainRoot(ctx, e.RepoRoot, e.Environ); merr == nil && mainRoot != "" {
+ 		unrecorded := spendutil.PendingReport(spendutil.DispatchHomeAt(mainRoot), "")
+ 		if len(unrecorded) > 0 {
+diff -ruN cmpa/internal/cmd/metrics/sections.go cmpb/internal/cmd/metrics/sections.go
+--- cmpa/internal/cmd/metrics/sections.go	1969-12-31 16:00:00
++++ cmpb/internal/cmd/metrics/sections.go	2026-12-15 14:55:13
+@@ -0,0 +1,136 @@
++package metrics
++
++import (
++	"fmt"
++	"strings"
++
++	"znile/internal/cmd/cli"
++	"znile/internal/cmd/leadfacts"
++	"znile/internal/cmd/spendutil"
++	"znile/internal/leadtime"
++	"znile/internal/store"
++)
++
++// report is what every registered section reads: the run's environment and tracker, every issue, and the history on HEAD, read once.
++type report struct {
++	m       *metricsRunner
++	issues  []store.Item
++	hist    *spendutil.ParsedHistory
++	histed  bool
++	mainDir string
++}
++
++// history reads the tracker history on HEAD the first time a section asks; nil when the checkout has none.
++func (r *report) history() *spendutil.ParsedHistory {
++	if !r.histed {
++		r.hist, r.histed = spendutil.HistoryRead(r.m.ctx, r.m.e.RepoRoot, r.m.e.Environ), true
++	}
++	return r.hist
++}
++
++// section is one report section that ./zn metrics prints after the rework lines, in this list's order. A new one (f0626's trust
++// streaks) is one more entry here and one print function.
++type section struct {
++	name  string
++	print func(*report) error
++}
++
++var sections = []section{
++	{"lead time", printLeadTime},
++}
++
++func (m *metricsRunner) printSections(issues []store.Item) error {
++	r := &report{m: m, issues: issues}
++	if mainRoot, err := cli.MainRoot(m.ctx, m.e.RepoRoot, m.e.Environ); err == nil {
++		r.mainDir = mainRoot
++	}
++	for _, s := range sections {
++		if err := s.print(r); err != nil {
++			return fmt.Errorf("%s: %w", s.name, err)
++		}
++	}
++	return nil
++}
++
++// printLeadTime prints the lead time of the done tickets split into leadtime's buckets, a row per project and one for all.
++func printLeadTime(r *report) error {
++	e := r.m.e
++	fmt.Fprintln(e.Stdout, "\nLead time by bucket (done tickets, first commit to closing commit; each share is of the summed lead time of the row's tickets).")
++	hist := r.history()
++	if hist == nil {
++		fmt.Fprintln(e.Stdout, "  no readable git history here: no lead time")
++		return nil
++	}
++	in := leadfacts.Input{Ctx: r.m.ctx, Root: e.RepoRoot, Env: e.Environ, Tracker: r.m.tr, History: hist}
++	if r.mainDir != "" {
++		in.DispatchHome = spendutil.DispatchHomeAt(r.mainDir)
++	}
++	facts, err := leadfacts.Collect(in, r.issues)
++	if err != nil {
++		return err
++	}
++	byProject := map[string][]leadtime.Split{}
++	var all []leadtime.Split
++	quota := map[leadtime.Quota]int{}
++	for _, t := range facts.Tickets {
++		s, err := leadtime.SplitTicket(t)
++		if err != nil {
++			return err
++		}
++		byProject[s.Project] = append(byProject[s.Project], s)
++		all = append(all, s)
++		quota[s.Quota]++
++	}
++	head := []string{"project", "tickets", "lead hours"}
++	for _, b := range leadtime.Buckets {
++		head = append(head, b.String())
++	}
++	head = append(head, "bottleneck")
++	fmt.Fprintf(e.Stdout, "| %s |\n|%s\n", strings.Join(head, " | "), strings.Repeat("---|", len(head)))
++	for _, p := range r.m.tr.Registry.Projects {
++		fmt.Fprintln(e.Stdout, leadRow(leadtime.Summarize(p.Name, byProject[p.Name])))
++	}
++	fmt.Fprintln(e.Stdout, leadRow(leadtime.Summarize("all", all)))
++	if len(facts.Skipped) > 0 {
++		why := map[string]int{}
++		var order []string
++		for _, s := range facts.Skipped {
++			if why[s.Why] == 0 {
++				order = append(order, s.Why)
++			}
++			why[s.Why]++
++		}
++		parts := make([]string, 0, len(order))
++		for _, w := range order {
++			parts = append(parts, fmt.Sprintf("%d %s", why[w], w))
++		}
++		fmt.Fprintf(e.Stdout, "Not counted: %d done tickets with no lead time (%s).\n", len(facts.Skipped), strings.Join(parts, "; "))
++	}
++	parts := make([]string, 0, len(leadtime.Qualities))
++	for _, q := range leadtime.Qualities {
++		parts = append(parts, fmt.Sprintf("%d %s", quota[q], q))
++	}
++	fmt.Fprintf(e.Stdout, "Quota wait of the counted tickets (this machine's dispatch logs only): %s.\n", strings.Join(parts, ", "))
++	fmt.Fprintf(e.Stdout, "Spend rows with no time span (a sum of several runs, or no measured wall and no typed minutes): %d.\n", facts.NoSpan)
++	return nil
++}
++
++func leadRow(s leadtime.Summary) string {
++	cells := []string{s.Group, fmt.Sprint(s.Tickets), fmt.Sprintf("%.1f", float64(s.Lead)/3600)}
++	for _, b := range leadtime.Buckets {
++		if v, ok := s.Share(b); ok {
++			cells = append(cells, fmt.Sprintf("%.1f%%", v))
++		} else {
++			cells = append(cells, "-")
++		}
++	}
++	switch b, ok := s.Bottleneck(); {
++	case ok:
++		cells = append(cells, b.String())
++	case s.Lead <= 0:
++		cells = append(cells, "none: no lead time")
++	default:
++		cells = append(cells, fmt.Sprintf("none: quota wait unavailable for %d of %d tickets", s.Unavailable, s.Tickets))
++	}
++	return "| " + strings.Join(cells, " | ") + " |"
++}
+diff -ruN cmpa/internal/cmd/rulings/rulings.go cmpb/internal/cmd/rulings/rulings.go
+--- cmpa/internal/cmd/rulings/rulings.go	1969-12-31 16:00:00
++++ cmpb/internal/cmd/rulings/rulings.go	2026-12-15 14:55:13
+@@ -0,0 +1,84 @@
++// Package rulings is the one reader of a tracker item's recorded rulings: the owner's decisions with their times, as ./zn metrics'
++// sections read them (f0532's lead time; f0626 adds the kinds its trust streaks need here, beside Approval).
++package rulings
++
++import (
++	"errors"
++	"fmt"
++	"os"
++	"path/filepath"
++	"sort"
++	"time"
++
++	"znile/internal/cmd/query"
++)
++
++// Kind names what a ruling decided.
++type Kind string
++
++// Approval is a row of approval.md: the owner approved the item's contract.
++const Approval Kind = "approval"
++
++// Ruling is one recorded ruling: when, in which file and which of its rows (1-based), what kind, and who gave it.
++type Ruling struct {
++	At   int64
++	File string
++	Row  int
++	Kind Kind
++	Who  string
++}
++
++// Parse reads the rulings in the text of the file named file, which is one of the item files Load reads.
++func Parse(file, text string) ([]Ruling, error) {
++	switch file {
++	case query.ApprovalFile:
++		rows, err := query.ParseApproval(text)
++		if err != nil {
++			return nil, fmt.Errorf("%s: %w", file, err)
++		}
++		out := make([]Ruling, 0, len(rows))
++		for i, row := range rows {
++			at, err := time.Parse("2006-01-02T15:04:05Z", row.When)
++			if err != nil {
++				return nil, fmt.Errorf("%s row %d: when %q is not a UTC time", file, i+1, row.When)
++			}
++			out = append(out, Ruling{At: at.Unix(), File: file, Row: i + 1, Kind: Approval, Who: row.Who})
++		}
++		return out, nil
++	}
++	return nil, fmt.Errorf("%s holds no rulings this reader knows", file)
++}
++
++// Files are the item files Load reads, in order.
++var Files = []string{query.ApprovalFile}
++
++// Load reads every ruling in the item folder dir, ordered by time, then file, then row. A file that is not there holds none; one
++// that does not parse is an error naming it.
++func Load(dir string) ([]Ruling, error) {
++	var out []Ruling
++	for _, name := range Files {
++		raw, err := os.ReadFile(filepath.Join(dir, name))
++		if errors.Is(err, os.ErrNotExist) {
++			continue
++		}
++		if err != nil {
++			return nil, err
++		}
++		got, err := Parse(name, string(raw))
++		if err != nil {
++			return nil, fmt.Errorf("%s: %w", dir, err)
++		}
++		out = append(out, got...)
++	}
++	sort.SliceStable(out, func(i, j int) bool {
++		a, b := out[i], out[j]
++		if a.At != b.At {
++			return a.At < b.At
++		}
++		if a.File != b.File {
++			return a.File < b.File
++		}
++		return a.Row < b.Row
++	})
++	return out, nil
++}
+diff -ruN cmpa/internal/cmd/spendutil/history.go cmpb/internal/cmd/spendutil/history.go
+--- cmpa/internal/cmd/spendutil/history.go	2026-12-15 14:55:13
++++ cmpb/internal/cmd/spendutil/history.go	2026-12-15 14:55:13
+@@ -30,6 +30,7 @@
+ 	Spells   map[string][]Spell
+ 	Today    string
+ 	DoneAt   map[string]float64
++	FirstAt  map[string]float64 // the commit that first added the item's document in its current life; none for a life a compaction cut
+ 	DoneDay  map[string]string
+ 	ActiveAt map[string]float64
+ 	Warnings []string
+@@ -167,6 +168,8 @@
+ 		spells   []Spell
+ 		closed   string
+ 		doneAt   *float64
++		firstAt  *float64
++		firstCut bool
+ 		doneDay  string
+ 		activeAt *float64
+ 		dLoc     string
+@@ -304,12 +307,17 @@
+ 			loc = ""
+ 		}
+ 		if cut {
++			it.firstAt, it.firstCut = nil, true
+ 			it.doneAt = nil
+ 			it.doneDay = ""
+ 			it.activeAt = nil
+ 			it.dLoc = loc
+ 			return
+ 		}
++		if add != nil && it.firstAt == nil && !it.firstCut {
++			s := ISOSeconds(at)
++			it.firstAt = &s
++		}
+ 		if loc == "done" && it.dLoc != "done" && it.doneAt == nil {
+ 			s := ISOSeconds(at)
+ 			it.doneAt = &s
+@@ -482,6 +490,7 @@
+ 		Spells:   make(map[string][]Spell),
+ 		Today:    today,
+ 		DoneAt:   make(map[string]float64),
++		FirstAt:  make(map[string]float64),
+ 		DoneDay:  make(map[string]string),
+ 		ActiveAt: make(map[string]float64),
+ 		Warnings: warnings,
+@@ -490,6 +499,9 @@
+ 		if it.doneAt != nil {
+ 			res.DoneAt[id] = *it.doneAt
+ 		}
++		if it.firstAt != nil {
++			res.FirstAt[id] = *it.firstAt
++		}
+ 		if it.doneDay != "" {
+ 			res.DoneDay[id] = it.doneDay
+ 		}
+@@ -595,6 +607,7 @@
+ 	Spells   map[string]histSpellList `json:"spells"`
+ 	Today    string                   `json:"today"`
+ 	DoneAt   map[string]float64       `json:"doneAt"`
++	FirstAt  map[string]float64       `json:"firstAt"`
+ 	ActiveAt map[string]float64       `json:"activeAt"`
+ 	Warnings histTextList             `json:"warnings"`
+ }
+@@ -648,6 +661,7 @@
+ 		Spells:   make(map[string][]Spell, len(p.Spells)),
+ 		Today:    p.Today,
+ 		DoneAt:   p.DoneAt,
++		FirstAt:  p.FirstAt,
+ 		ActiveAt: p.ActiveAt,
+ 		Warnings: p.Warnings,
+ 	}
+@@ -663,6 +677,7 @@
+ 		Spells:   make(map[string]histSpellList, len(parsed.Spells)),
+ 		Today:    parsed.Today,
+ 		DoneAt:   parsed.DoneAt,
++		FirstAt:  parsed.FirstAt,
+ 		ActiveAt: parsed.ActiveAt,
+ 		Warnings: append([]string{}, parsed.Warnings...),
+ 	}}
+@@ -699,7 +714,7 @@
+ 		return nil
+ 	}
+ 	roots := reg.AllRoots()
+-	key := "v7 " + strings.TrimSpace(headOut) + " " + strings.Join(roots, ",")
++	key := "v8 " + strings.TrimSpace(headOut) + " " + strings.Join(roots, ",")
+ 	cachePath := ""
+ 	if guardutil.IsDir(filepath.Join(dir, ".cache")) {
+ 		cachePath = filepath.Join(dir, ".cache", "tracker-history.json")
+diff -ruN cmpa/internal/leadtime/leadtime.go cmpb/internal/leadtime/leadtime.go
+--- cmpa/internal/leadtime/leadtime.go	1969-12-31 16:00:00
++++ cmpb/internal/leadtime/leadtime.go	2026-12-15 14:55:13
+@@ -0,0 +1,439 @@
++// Package leadtime is the one definition of a ticket's lead time and of the buckets it is split into, shared by ./zn metrics (f0532),
++// the stats explorer (f0446) and the flow view (f0565). It is pure: it reads no file, runs no process and asks no clock.
++package leadtime
++
++import (
++	"fmt"
++	"slices"
++	"sort"
++	"strings"
++)
++
++// Bucket is one of the six parts a ticket's lead time is split into.
++type Bucket int
++
++const (
++	// HumanWait is time waiting on the owner: an approval, a dispatch question, an unruled Open-to-the-human bullet.
++	HumanWait Bucket = iota
++	// QuotaWait is time waiting on a CLI's quota or cap, from the dispatcher's logged attempts.
++	QuotaWait
++	// MeasuredActive is time inside a spend row whose wall time was measured.
++	MeasuredActive
++	// UnmeasuredActive is time inside a spend row whose time was typed, or whose session was not read (d0328).
++	UnmeasuredActive
++	// QuotaUnavailable is the rest of a ticket whose dispatch record is missing or incomplete.
++	QuotaUnavailable
++	// Unclassified is the rest of a ticket whose dispatch record is complete.
++	Unclassified
++)
++
++// Buckets lists every bucket in precedence and print order.
++var Buckets = [...]Bucket{HumanWait, QuotaWait, MeasuredActive, UnmeasuredActive, QuotaUnavailable, Unclassified}
++
++var bucketNames = [...]string{"human wait", "quota wait", "measured active", "unmeasured active", "quota wait unavailable", "unclassified"}
++var bucketKeys = [...]string{"human_wait", "quota_wait", "measured_active", "unmeasured_active", "quota_unavailable", "unclassified"}
++
++// String is the bucket's name as reports print it.
++func (b Bucket) String() string {
++	if b < 0 || int(b) >= len(bucketNames) {
++		return fmt.Sprintf("bucket(%d)", int(b))
++	}
++	return bucketNames[b]
++}
++
++// Key is the bucket's name as JSON keys and flags spell it.
++func (b Bucket) Key() string {
++	if b < 0 || int(b) >= len(bucketKeys) {
++		return fmt.Sprintf("bucket_%d", int(b))
++	}
++	return bucketKeys[b]
++}
++
++// Span is a half-open interval [From, To) of Unix seconds that one source puts in one measured bucket.
++type Span struct {
++	From, To int64
++	Bucket   Bucket
++	Source   string
++}
++
++// Quota says whether a ticket's quota wait was measured, and if not, why.
++type Quota int
++
++const (
++	// QuotaComplete means every attempt of the ticket was logged with its times and every wait it opened was closed.
++	QuotaComplete Quota = iota
++	// QuotaMissing means neither the ticket nor its raft has a run folder under the dispatch home.
++	QuotaMissing
++	// QuotaUnreadable means an attempts.tsv or the since marker did not parse.
++	QuotaUnreadable
++	// QuotaUntimed means this machine began logging every attempt after the ticket's window started, or never did, or a run folder
++	// records attempts with no log of their times.
++	QuotaUntimed
++	// QuotaUnclosed means a wait an attempt opened has no later attempt to close it.
++	QuotaUnclosed
++)
++
++var quotaNames = [...]string{"complete", "no dispatch state", "unreadable", "attempts without times", "a wait with no end"}
++
++// String is the availability as reports print it.
++func (q Quota) String() string {
++	if q < 0 || int(q) >= len(quotaNames) {
++		return fmt.Sprintf("quota(%d)", int(q))
++	}
++	return quotaNames[q]
++}
++
++// Qualities lists every availability in print order.
++var Qualities = [...]Quota{QuotaComplete, QuotaMissing, QuotaUnreadable, QuotaUntimed, QuotaUnclosed}
++
++// Window is the part of a ticket's life that is split: [Start, End) in Unix seconds. Open is true when End is now rather than a closing
++// commit, as for an open ticket's card (f0565): a wait still running at End is then measured to End.
++type Window struct {
++	ID      string
++	Project string
++	Start   int64
++	End     int64
++	Open    bool
++}
++
++// Ticket is a window with every span its sources gave and its quota availability.
++type Ticket struct {
++	Window
++	Spans []Span
++	Quota Quota
++}
++
++// Split is a ticket's window divided among the buckets; its Seconds sum to Lead.
++type Split struct {
++	ID      string
++	Project string
++	Lead    int64
++	Seconds [len(Buckets)]int64
++	Quota   Quota
++}
++
++// SplitTicket gives every second of the window to exactly one bucket: the first of HumanWait, QuotaWait, MeasuredActive and
++// UnmeasuredActive whose span covers it, else QuotaUnavailable when the ticket's quota availability is not complete, else Unclassified.
++func SplitTicket(t Ticket) (Split, error) {
++	out := Split{ID: t.ID, Project: t.Project, Quota: t.Quota}
++	if t.End < t.Start {
++		return out, fmt.Errorf("%s: its window ends (%d) before it starts (%d)", t.ID, t.End, t.Start)
++	}
++	type edge struct {
++		at    int64
++		b     Bucket
++		delta int
++	}
++	edges := make([]edge, 0, 2*len(t.Spans))
++	for _, s := range t.Spans {
++		if s.To < s.From {
++			return out, fmt.Errorf("%s: a %s span from %s ends (%d) before it starts (%d)", t.ID, s.Bucket, s.Source, s.To, s.From)
++		}
++		if s.Bucket < HumanWait || s.Bucket > UnmeasuredActive {
++			return out, fmt.Errorf("%s: a span from %s is in %s, which only the rest of a window fills", t.ID, s.Source, s.Bucket)
++		}
++		from, to := max(s.From, t.Start), min(s.To, t.End)
++		if to <= from {
++			continue
++		}
++		edges = append(edges, edge{from, s.Bucket, 1}, edge{to, s.Bucket, -1})
++	}
++	sort.Slice(edges, func(i, j int) bool { return edges[i].at < edges[j].at })
++	rest := Unclassified
++	if t.Quota != QuotaComplete {
++		rest = QuotaUnavailable
++	}
++	var open [UnmeasuredActive + 1]int
++	at := t.Start
++	for i := 0; i <= len(edges); i++ {
++		next := t.End
++		if i < len(edges) {
++			next = edges[i].at
++		}
++		if next > at {
++			b := rest
++			for _, c := range []Bucket{HumanWait, QuotaWait, MeasuredActive, UnmeasuredActive} {
++				if open[c] > 0 {
++					b = c
++					break
++				}
++			}
++			out.Seconds[b] += next - at
++			at = next
++		}
++		if i < len(edges) {
++			open[edges[i].b] += edges[i].delta
++		}
++	}
++	out.Lead = t.End - t.Start
++	return out, nil
++}
++
++// Summary sums the splits of one group of tickets (a project, or all).
++type Summary struct {
++	Group       string
++	Tickets     int
++	Lead        int64
++	Seconds     [len(Buckets)]int64
++	Unavailable int // tickets whose quota availability is not complete
++}
++
++// Summarize sums splits into one group's summary.
++func Summarize(group string, splits []Split) Summary {
++	s := Summary{Group: group}
++	for _, sp := range splits {
++		s.Tickets++
++		s.Lead += sp.Lead
++		for i, v := range sp.Seconds {
++			s.Seconds[i] += v
++		}
++		if sp.Quota != QuotaComplete {
++			s.Unavailable++
++		}
++	}
++	return s
++}
++
++// Share is the bucket's percent of the group's summed lead time; false when that is 0.
++func (s Summary) Share(b Bucket) (float64, bool) {
++	if s.Lead <= 0 || b < 0 || int(b) >= len(s.Seconds) {
++		return 0, false
++	}
++	return 100 * float64(s.Seconds[b]) / float64(s.Lead), true
++}
++
++// Bottleneck is the group's largest bucket, a tie going to the earlier bucket; false when the group has no lead time or any of its
++// tickets has its quota wait unavailable.
++func (s Summary) Bottleneck() (Bucket, bool) {
++	if s.Lead <= 0 || s.Unavailable > 0 {
++		return 0, false
++	}
++	best := Buckets[0]
++	for _, b := range Buckets[1:] {
++		if s.Seconds[b] > s.Seconds[best] {
++			best = b
++		}
++	}
++	return best, true
++}
++
++// ApprovalSpans gives one HumanWait span per approval: from the start of the latest prepared spell that began after the previous
++// approval and at or before this one, to the approval. An approval with no such spell gives none.
++func ApprovalSpans(prepared, approvals []int64) []Span {
++	ps := slices.Sorted(slices.Values(prepared))
++	as := slices.Sorted(slices.Values(approvals))
++	var out []Span
++	prev, have := int64(0), false
++	for _, a := range as {
++		start, found := int64(0), false
++		for _, p := range ps {
++			if (!have || p > prev) && p <= a && (!found || p > start) {
++				start, found = p, true
++			}
++		}
++		if found && start < a {
++			out = append(out, Span{From: start, To: a, Bucket: HumanWait, Source: "approval"})
++		}
++		prev, have = a, true
++	}
++	return out
++}
++
++// DocVersion is one committed text of a ticket's document and the time of its commit.
++type DocVersion struct {
++	At   int64
++	Text string
++}
++
++// Bullets counts the bullets of the document's "## Open to the human" section, and those still waiting: a bullet whose text holds
++// neither "Ruled (user, " nor "Guessed (agent, ".
++func Bullets(doc string) (total, waiting int) {
++	in := false
++	cur, have := "", false
++	flush := func() {
++		if have {
++			total++
++			if !strings.Contains(cur, "Ruled (user, ") && !strings.Contains(cur, "Guessed (agent, ") {
++				waiting++
++			}
++		}
++		cur, have = "", false
++	}
++	for _, line := range strings.Split(doc, "\n") {
++		trimmed := strings.TrimRight(line, " \t\r")
++		if strings.HasPrefix(trimmed, "## ") {
++			flush()
++			in = trimmed == "## Open to the human"
++			continue
++		}
++		if !in {
++			continue
++		}
++		if strings.HasPrefix(trimmed, "- ") {
++			flush()
++			cur, have = trimmed, true
++			continue
++		}
++		if have {
++			cur += "\n" + trimmed
++		}
++	}
++	flush()
++	return total, waiting
++}
++
++// OpenSpans gives the HumanWait spans of a document's Open-to-the-human section over its versions: a span opens at a version with more
++// waiting bullets than the version before (the first counts from none) when no span is open, and closes at the first later version
++// with no waiting bullet or at the first approval after it opened, whichever is earlier; one still open after the last version
++// closes at end.
++func OpenSpans(versions []DocVersion, approvals []int64, end int64) []Span {
++	vs := slices.Clone(versions)
++	sort.SliceStable(vs, func(i, j int) bool { return vs[i].At < vs[j].At })
++	as := slices.Sorted(slices.Values(approvals))
++	var out []Span
++	isOpen, from, prevWaiting := false, int64(0), 0
++	closeBy := func(at int64) int64 {
++		for _, a := range as {
++			if a > from && a < at {
++				return a
++			}
++		}
++		return at
++	}
++	for _, v := range vs {
++		_, waiting := Bullets(v.Text)
++		if isOpen {
++			if c := closeBy(v.At); c < v.At {
++				out = append(out, Span{From: from, To: c, Bucket: HumanWait, Source: "open-to-human"})
++				isOpen = false
++			} else if waiting == 0 {
++				out = append(out, Span{From: from, To: v.At, Bucket: HumanWait, Source: "open-to-human"})
++				isOpen = false
++			}
++		}
++		if !isOpen && waiting > prevWaiting {
++			isOpen, from = true, v.At
++		}
++		prevWaiting = waiting
++	}
++	if isOpen {
++		if c := closeBy(end); c > from {
++			out = append(out, Span{From: from, To: c, Bucket: HumanWait, Source: "open-to-human"})
++		}
++	}
++	return out
++}
++
++// Attempt is one logged dispatch attempt: its start and end in Unix seconds, its outcome and whether it left questions.md.
++type Attempt struct {
++	Start, End int64
++	Outcome    string
++	Questions  bool
++}
++
++// Dispatch is what the dispatch home holds for one ticket: its run folders and its raft's, every logged attempt in them, and since
++// when this machine logs every attempt.
++type Dispatch struct {
++	Found      bool
++	Unreadable bool
++	Unlogged   bool // a run folder records attempts but has no attempts log
++	Since      int64
++	Attempts   []Attempt
++}
++
++// QuotaOutcomes are the attempt outcomes that open a quota wait: the CLI's own quota, and its caps.
++var QuotaOutcomes = []string{"quota", "cap", "cap-unknown"}
++
++// DispatchSpans gives the waits the logged attempts show and the ticket's quota availability. An attempt whose outcome is a quota
++// outcome opens a QuotaWait, and one that left questions a HumanWait, from its end to the start of the first attempt that starts at
++// or after that end; with no such attempt the wait runs to the window's end when the window is open, and is unclosed otherwise. No span
++// is given unless the ticket has a run folder, every log was read, and the machine logged every attempt from the window's start.
++func DispatchSpans(d Dispatch, w Window) ([]Span, Quota) {
++	switch {
++	case !d.Found:
++		return nil, QuotaMissing
++	case d.Unreadable:
++		return nil, QuotaUnreadable
++	case d.Unlogged || d.Since <= 0 || d.Since > w.Start:
++		return nil, QuotaUntimed
++	}
++	as := slices.Clone(d.Attempts)
++	sort.SliceStable(as, func(i, j int) bool {
++		if as[i].Start != as[j].Start {
++			return as[i].Start < as[j].Start
++		}
++		return as[i].End < as[j].End
++	})
++	quota := QuotaComplete
++	var out []Span
++	for i, a := range as {
++		var kinds []Span
++		if slices.Contains(QuotaOutcomes, a.Outcome) {
++			kinds = append(kinds, Span{Bucket: QuotaWait, Source: a.Outcome})
++		}
++		if a.Questions {
++			kinds = append(kinds, Span{Bucket: HumanWait, Source: "question"})
++		}
++		if len(kinds) == 0 {
++			continue
++		}
++		to, closed := int64(0), false
++		for j, b := range as {
++			if j != i && b.Start >= a.End {
++				to, closed = b.Start, true
++				break
++			}
++		}
++		if !closed {
++			if !w.Open {
++				quota = QuotaUnclosed
++				continue
++			}
++			to = w.End
++		}
++		for _, k := range kinds {
++			if to > a.End {
++				k.From, k.To = a.End, to
++				out = append(out, k)
++			}
++		}
++	}
++	return out, quota
++}
++
++// SpendRow is one spend row as the lead time reads it.
++type SpendRow struct {
++	End    int64    // the row's when, read as UTC
++	Wall   *float64 // measured wall seconds; nil when the row has none or names wall unmeasured
++	Typed  float64  // typed minutes of a row with no measured cell (an old spend.md row); 0 otherwise
++	Phase  string   // the row's phase
++	Unread bool     // its unmeasured cell names tokens or ai
++	Runs   int      // how many runs the row sums: 1 for a plain row
++}
++
++// SpendSpan gives a spend row's span: [End - Wall, End) when its wall was measured and it is not the sum of several runs, in
++// MeasuredActive when its phase is test or other or its tokens and AI were read, in UnmeasuredActive otherwise; [End - Typed minutes,
++// End) in UnmeasuredActive for a typed row; none for any other row.
++func SpendSpan(r SpendRow) (Span, bool) {
++	switch {
++	case r.Runs > 1:
++		return Span{}, false
++	case r.Wall != nil:
++		secs := int64(*r.Wall + 0.5)
++		if secs <= 0 {
++			return Span{}, false
++		}
++		b := MeasuredActive
++		if r.Unread && r.Phase != "test" && r.Phase != "other" {
++			b = UnmeasuredActive
++		}
++		return Span{From: r.End - secs, To: r.End, Bucket: b, Source: "spend"}, true
++	case r.Typed > 0:
++		secs := int64(r.Typed*60 + 0.5)
++		if secs <= 0 {
++			return Span{}, false
++		}
++		return Span{From: r.End - secs, To: r.End, Bucket: UnmeasuredActive, Source: "spend"}, true
++	}
++	return Span{}, false
++}

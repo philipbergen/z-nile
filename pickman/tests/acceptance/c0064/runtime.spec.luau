@@ -3,7 +3,7 @@
 -- the deploy builds and fail in any other place, run here headlessly against the built places; and
 -- scripts/runtime-test runs the game's scripts in the game place and, with --lobby, the lobby's in the start
 -- place, against a local fake of Roblox's Luau Execution API.
-local Beta = require("@scripts/lib/beta")
+local Beta = require("@pickman_scripts/lib/beta")
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local net = require("@lune/net")

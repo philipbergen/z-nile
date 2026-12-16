@@ -5,7 +5,7 @@
 local fs = require("@lune/fs")
 local home = require("@tests/lib/home")
 local process = require("@lune/process")
-local projects = require("@znile/engine/projects")
+local projects = require("@tests/lib/testprojects")
 local t = require("@tests/lib/t")
 
 local BASE = ".cache/c0246-failclosed"
@@ -64,7 +64,7 @@ return t.spec("c0246 the home rule fails closed on what Rojo prints", function(i
 		t.expect(process.exec("chmod", { "+x", `{BASE}/bin/rojo` }).ok).toBe(true)
 		put(
 			"probe.luau",
-			`--!nolint\nlocal home = require("@tests/lib/home")\nlocal projects = require("@znile/engine/projects")\nlocal reg = projects.parse('[[project]]\\nname = "pong"\\nroot = "pong/.tracker"\\n')\nfor _, line in home.problems("{BASE}", reg :: any) do\n\tprint(line)\nend\n`
+			`--!nolint\nlocal home = require("@tests/lib/home")\nlocal projects = require("@tests/lib/testprojects")\nlocal reg = projects.parse('[[project]]\\nname = "pong"\\nroot = "pong/.tracker"\\n')\nfor _, line in home.problems("{BASE}", reg :: any) do\n\tprint(line)\nend\n`
 		)
 		local here = (string.gsub(process.exec("pwd").stdout, "%s+$", ""))
 		local res = process.exec("lune", { "run", `{BASE}/probe.luau` }, {

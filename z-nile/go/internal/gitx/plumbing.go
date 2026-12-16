@@ -90,9 +90,9 @@ func LookGitInEnv(dir string, env []string) (string, error) {
 		st, err := os.Stat(cand)
 		if err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
 			if abs, absErr := filepath.Abs(cand); absErr == nil {
-				return abs, nil
+				return PreferRealGit(abs), nil
 			}
-			return cand, nil
+			return PreferRealGit(cand), nil
 		}
 	}
 	return "", &exec.Error{Name: "git", Err: exec.ErrNotFound}
@@ -100,19 +100,20 @@ func LookGitInEnv(dir string, env []string) (string, error) {
 
 // RunEnv executes git with args in dir using env (when non-nil) and optional stdin, returning stdout, stderr, and any error.
 func RunEnv(ctx context.Context, dir string, env []string, stdin []byte, args ...string) (stdout, stderr string, err error) {
-	var cmd *exec.Cmd
+	lookupEnv := env
+	if lookupEnv == nil {
+		lookupEnv = os.Environ()
+	}
+	gitPath, lookErr := LookGitInEnv(dir, lookupEnv)
+	if lookErr != nil {
+		return "", "", lookErr
+	}
+	cmd := exec.CommandContext(ctx, gitPath, args...)
+	if len(cmd.Args) > 0 {
+		cmd.Args[0] = "git"
+	}
 	if env != nil {
-		gitPath, lookErr := LookGitInEnv(dir, env)
-		if lookErr != nil {
-			return "", "", lookErr
-		}
-		cmd = exec.CommandContext(ctx, gitPath, args...)
-		if len(cmd.Args) > 0 {
-			cmd.Args[0] = "git"
-		}
 		cmd.Env = env
-	} else {
-		cmd = exec.CommandContext(ctx, "git", args...)
 	}
 	cmd.Dir = dir
 	if stdin != nil {

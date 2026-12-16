@@ -89,7 +89,7 @@ type Result struct {
 	End string
 }
 
-// Call sends one request and reads until the daemon's reply or end line. patience bounds the whole read. An event
+// Call sends one request and reads until the daemon's reply or end line. patience bounds the whole read (0: no bound). An event
 // line (one with no "ok" key) goes to onLine as it arrives, so a follow prints while it runs; onLine may be nil.
 func Call(conn net.Conn, r live.Request, patience time.Duration, onLine func([]byte) error) (Result, error) {
 	var res Result
@@ -102,7 +102,9 @@ func Call(conn net.Conn, r live.Request, patience time.Duration, onLine func([]b
 	if _, err := conn.Write(append(b, '\n')); err != nil {
 		return res, ErrLost
 	}
-	conn.SetReadDeadline(time.Now().Add(patience))
+	if patience > 0 {
+		conn.SetReadDeadline(time.Now().Add(patience))
+	}
 	br := bufio.NewReaderSize(conn, 1<<16)
 	for {
 		line, err := br.ReadBytes('\n')
@@ -139,9 +141,15 @@ func Call(conn net.Conn, r live.Request, patience time.Duration, onLine func([]b
 	}
 }
 
-// Patience is how long a call waits for its answer: a wait or a follow can take its whole timeout, anything else
-// a few seconds.
+// Patience is how long a call waits for its answer: a wait, a follow, or a pool-exec can take its whole timeout (a
+// pool-exec with no timeout waits as long as it runs: 0, no read deadline), anything else a few seconds.
 func Patience(r live.Request) time.Duration {
+	if r.Op == "pool-exec" {
+		if d := poolTimeout(r); d > 0 {
+			return d + ioTimeout
+		}
+		return 0
+	}
 	if r.Op == "wait" || (r.Op == "events" && r.Follow) {
 		return timeout(r) + ioTimeout
 	}

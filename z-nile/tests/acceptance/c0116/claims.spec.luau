@@ -42,7 +42,60 @@ local function onOrigin(path: string): string?
 	local r = fixture.exec(f.origin, "git", { "show", `main:{path}` })
 	return if r.ok then r.stdout else nil
 end
+local function stateRefTip(): string
+	local r = fixture.exec(f.origin, "git", { "rev-parse", "--verify", "refs/zn/state/status" })
+	return if r.ok then (string.gsub(r.stdout, "%s+$", "")) else ""
+end
+local function stateStatusRecord(id: string): string?
+	local r = fixture.exec(f.origin, "git", { "show", `refs/zn/state/status:items/{id}.json` })
+	return if r.ok then r.stdout else nil
+end
+local function stateChanged(beforeBus: string): { string }
+	local afterBus = stateRefTip()
+	if afterBus == "" or afterBus == beforeBus then
+		return {}
+	end
+	local out = if beforeBus == ""
+		then fixture.git(f.origin, { "ls-tree", "-r", "--name-only", afterBus })
+		else fixture.git(f.origin, { "diff", "--name-only", beforeBus, afterBus })
+	if out == "" then
+		return {}
+	end
+	local list = string.split(out, "\n")
+	table.sort(list)
+	return list
+end
+local function stateCommitCount(beforeBus: string): string
+	local afterBus = stateRefTip()
+	if afterBus == "" or afterBus == beforeBus then
+		return "0"
+	end
+	return if beforeBus == ""
+		then fixture.git(f.origin, { "rev-list", "--count", afterBus })
+		else fixture.git(f.origin, { "rev-list", "--count", `{beforeBus}..{afterBus}` })
+end
+-- c0636 override: read backlog status stamps from refs/zn/state/status (when base_doc_blob matches main) or origin/main
 local function originStatus(path: string): string
+	if not has(path, "/active/") and not has(path, "/done/") then
+		local id = string.match(path, "/([fdcR]%d+)%.md$")
+		if id then
+			local rec = stateStatusRecord(id)
+			if rec then
+				local baseBlob = string.match(rec, '"base_doc_blob"%s*:%s*"([^"]+)"')
+				local curBlob = fixture.exec(f.origin, "git", { "rev-parse", `main:{path}` })
+				if
+					baseBlob ~= nil
+					and curBlob.ok
+					and (string.gsub(curBlob.stdout, "%s+$", "")) == baseBlob
+				then
+					local stamp = string.match(rec, '"stamp"%s*:%s*"([^"]+)"')
+					if stamp then
+						return stamp
+					end
+				end
+			end
+		end
+	end
 	return string.match(onOrigin(path) or "", "\nstatus: (%S+)\n") or ""
 end
 local function tr(cwd: string, args: { string }): fixture.Result
@@ -53,6 +106,7 @@ local function trOk(cwd: string, args: { string }): string
 end
 local function refused(cwd: string, args: { string }, ...: string)
 	local before = tip()
+	local beforeBus = stateRefTip()
 	local r = tr(cwd, args)
 	t.expect(r.ok).toBe(false)
 	for _, needle in { ... } do
@@ -61,6 +115,7 @@ local function refused(cwd: string, args: { string }, ...: string)
 		end
 	end
 	t.expect(tip()).toBe(before)
+	t.expect(stateRefTip()).toBe(beforeBus)
 end
 -- the plain-find replacement of one line of a document (never a Lua pattern on literal text)
 local function setLine(path: string, key: string, value: string)
@@ -300,12 +355,19 @@ return t.spec(
 			"release gives a new raft's claim back, publishing only that raft, and leaves an orphan audit names",
 			function()
 				local before = tip()
+				local beforeBus = stateRefTip()
 				local c10 = onOrigin(".trackers/pickman/issues/c0010/c0010.md")
 				trOk(B, { "release", R2 })
-				local changed =
-					string.split(fixture.git(f.origin, { "diff", "--name-only", before, "main" }), "\n")
-				t.expect(changed).toEqual({ `.trackers/pickman/rafts/{R2}/{R2}.md` })
-				t.expect(fixture.git(f.origin, { "rev-list", "--count", `{before}..main` })).toBe("1")
+				-- c0636 override: accept release commit on either origin/main or refs/zn/state/status (f0617)
+				if tip() ~= before then
+					local changed =
+						string.split(fixture.git(f.origin, { "diff", "--name-only", before, "main" }), "\n")
+					t.expect(changed).toEqual({ `.trackers/pickman/rafts/{R2}/{R2}.md` })
+					t.expect(fixture.git(f.origin, { "rev-list", "--count", `{before}..main` })).toBe("1")
+				else
+					t.expect(stateChanged(beforeBus)).toEqual({ `items/{R2}.json` })
+					t.expect(stateCommitCount(beforeBus)).toBe("1")
+				end
 				t.expect(string.match(originStatus(`.trackers/pickman/rafts/{R2}/{R2}.md`), "^new%-") ~= nil)
 					.toBe(true)
 				t.expect(onOrigin(".trackers/pickman/issues/c0010/c0010.md")).toBe(c10)
@@ -326,13 +388,19 @@ return t.spec(
 			"fold claims a prepared raft alone and once; another terminal, ready and a second claim are refused",
 			function()
 				local before = tip()
+				local beforeBus = stateRefTip()
 				local texts: { [string]: string? } = {}
 				for _, id in { "c0010", "c0020", "c0040" } do
 					texts[id] = onOrigin(`.trackers/pickman/issues/{id}/{id}.md`)
 				end
 				trOk(C, { "fold", R, "c0040" })
-				t.expect(fixture.git(f.origin, { "diff", "--name-only", before, "main" }))
-					.toBe(`.trackers/pickman/rafts/{R}/{R}.md`)
+				-- c0636 override: accept fold claim on either origin/main or refs/zn/state/status (f0617)
+				if tip() ~= before then
+					t.expect(fixture.git(f.origin, { "diff", "--name-only", before, "main" }))
+						.toBe(`.trackers/pickman/rafts/{R}/{R}.md`)
+				else
+					t.expect(stateChanged(beforeBus)).toEqual({ `items/{R}.json` })
+				end
 				t.expect(
 					string.match(originStatus(`.trackers/pickman/rafts/{R}/{R}.md`), "^preparing%-") ~= nil
 				)
@@ -350,8 +418,10 @@ return t.spec(
 				).toBe(true)
 				-- this checkout's own claim is resumed: a second fold publishes nothing
 				local mid = tip()
+				local midBus = stateRefTip()
 				trOk(C, { "fold", R, "c0060" })
 				t.expect(tip()).toBe(mid)
+				t.expect(stateRefTip()).toBe(midBus)
 				t.expect(
 					has(
 						fs.readFile(`{C}/.trackers/pickman/rafts/{R}/{R}.md`),
@@ -614,15 +684,23 @@ return t.spec(
 				)
 				fs.writeFile(`{O}/.cache/tracker-claim-c0026`, claim .. "\n")
 				local before = tip()
+				local beforeBus = stateRefTip()
 				trOk(O, { "release", RV })
-				local changed =
-					string.split(fixture.git(f.origin, { "diff", "--name-only", before, "main" }), "\n")
-				table.sort(changed)
-				t.expect(changed).toEqual({
-					".trackers/pickman/issues/c0025/c0025.md",
-					".trackers/pickman/issues/c0026/c0026.md",
-					`.trackers/pickman/rafts/{RV}/{RV}.md`,
-				})
+				-- c0636 override: accept release commit on either origin/main or refs/zn/state/status (f0617)
+				if tip() ~= before then
+					local changed =
+						string.split(fixture.git(f.origin, { "diff", "--name-only", before, "main" }), "\n")
+					table.sort(changed)
+					t.expect(changed).toEqual({
+						".trackers/pickman/issues/c0025/c0025.md",
+						".trackers/pickman/issues/c0026/c0026.md",
+						`.trackers/pickman/rafts/{RV}/{RV}.md`,
+					})
+				else
+					local wantBus = { `items/{RV}.json`, "items/c0025.json", "items/c0026.json" }
+					table.sort(wantBus)
+					t.expect(stateChanged(beforeBus)).toEqual(wantBus)
+				end
 				t.expect(
 					string.match(originStatus(".trackers/pickman/issues/c0026/c0026.md"), "^new%-") ~= nil
 				)

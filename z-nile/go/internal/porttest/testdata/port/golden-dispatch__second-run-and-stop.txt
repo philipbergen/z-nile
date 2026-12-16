@@ -1,0 +1,64 @@
+$ zn dispatch z-design c0010 --cli claude
+exit 1
+--- stdout
+dispatch: z-design c0010 on claude (claude-cli, claude-heavy-high, max_tokens 5000)
+dispatch: z-design on claude: stopped (stopped by ./zn dispatch stop), 0 tokens
+--- stderr
+--- from : exit
+z-design c0010 --cli claude: exit 1
+stop: <FX>/main/.cache/dispatch/c0010 is being dispatched by another live ./zn dispatch: wait for it, or ./zn dispatch stop
+c0010 --cli claude: exit 1
+stop: <FX>/main/.cache/dispatch/c0010 is being dispatched by another live ./zn dispatch: wait for it, or ./zn dispatch stop
+retry c0010 --cli claude: exit 1
+stop: <FX>/main/.cache/dispatch/c0010 is being dispatched by another live ./zn dispatch: wait for it, or ./zn dispatch stop
+--- file .cache/dispatch/c0010/state.json
+{
+  "cli": "claude",
+  "detail": "stopped by ./zn dispatch stop",
+  "dir": "<FX>/main/.cache/dispatch/c0010",
+  "history": [
+    {
+      "cli": "claude",
+      "detail": "stopped by ./zn dispatch stop",
+      "model": "claude-heavy-high",
+      "outcome": "stopped",
+      "runtime": "claude-cli",
+      "step": "z-design",
+      "tokens": 0
+    }
+  ],
+  "id": "c0010",
+  "merged": {},
+  "mode": "step",
+  "model": "claude-heavy-high",
+  "outcome": "stopped",
+  "pending": {},
+  "pushed": {},
+  "runtime": "claude-cli",
+  "startedAt": "<TIME>",
+  "step": "z-design",
+  "tokens": 0,
+  "worktree": "<FX>/main/.worktree/prep-first-chore"
+}
+--- file .cache/dispatch/c0010/questions.md: absent
+--- origin main
+port: seed
+.trackers/demo/issues/.gitkeep
+.trackers/demo/rafts/.gitkeep
+.trackers/next
+.trackers/z-nile/issues/c0010/c0010.md
+.trackers/z-nile/issues/c0010/check.sh
+.trackers/z-nile/issues/c0011/acceptance/ok.spec.luau
+.trackers/z-nile/issues/c0011/c0011.md
+.trackers/z-nile/issues/c0011/check.sh
+.trackers/z-nile/issues/d0012/check.sh
+.trackers/z-nile/issues/d0012/d0012.md
+.trackers/z-nile/issues/done/f0005/check.sh
+.trackers/z-nile/issues/done/f0005/f0005.md
+.trackers/z-nile/issues/done/f0005/spend.md
+.trackers/z-nile/tributaries.toml
+$ zn dispatch stop c0010
+exit 0
+--- stdout
+dispatch: c0010 (<FX>/main/.cache/dispatch/c0010): not running
+--- stderr

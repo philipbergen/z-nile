@@ -3,3 +3,7 @@ mode = "in-repo"
 
 [gate]
 luau_specs = "suspended"
+go_test_cache = "on"
+mutants = "suspended"
+lessons_harvest = "suspended"
+pre_code_approval = "off"

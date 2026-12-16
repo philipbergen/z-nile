@@ -1,7 +1,7 @@
 --!strict
 -- c0140 AC2: publishing is configured from the environment: no key or ids means "not configured" (a
 -- green skip, never a half-made request), and the ids must be plain digits because they go in a URL.
-local OpenCloud = require("@scripts/lib/opencloud")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local t = require("@tests/lib/t")
 
 local FULL: { [string]: string? } =

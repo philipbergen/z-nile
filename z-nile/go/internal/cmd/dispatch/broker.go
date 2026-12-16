@@ -1,0 +1,75 @@
+package dispatch
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"znile/internal/trackerstate"
+)
+
+// serveBroker answers every request in dir with push. An agent's credential cannot push to main, so a step hands the tracker's own commits to
+// the dispatcher that runs it: a request is a file bound to the run by its token, and the answer is a file beside it. Claiming one is a rename,
+// which only one server wins. A failure is an answer, never a dead dispatcher.
+func serveBroker(dir, token string, push func(sha string) (bool, string)) {
+	entries, _ := os.ReadDir(dir) // no folder yet, no request yet
+	for _, e := range entries {
+		name, isRequest := strings.CutSuffix(e.Name(), ".req")
+		stem := filepath.Join(dir, name)
+		if !isRequest || os.Rename(stem+".req", stem+".taken") != nil {
+			continue
+		}
+		var answer struct {
+			OK      bool   `json:"ok"`
+			Message string `json:"message"`
+		}
+		answer.OK, answer.Message = answerRequest(stem+".taken", token, push)
+		_ = os.Remove(stem + ".taken")
+		raw, err := json.Marshal(answer)
+		if err == nil && os.WriteFile(stem+".rtmp", raw, 0o600) == nil {
+			_ = os.Rename(stem+".rtmp", stem+".res") // the client waits for this name and gives up by itself
+		}
+	}
+}
+
+func answerRequest(file, token string, push func(sha string) (bool, string)) (ok bool, message string) {
+	var request struct {
+		Token string `json:"token"`
+		SHA   string `json:"sha"`
+	}
+	raw, err := os.ReadFile(file)
+	switch {
+	case err != nil || json.Unmarshal(raw, &request) != nil:
+		return false, "the request does not parse"
+	case token == "" || request.Token != token:
+		return false, "the request is not this dispatcher's (its run token differs)"
+	case !fullSHA.MatchString(request.SHA):
+		return false, "the request does not parse"
+	}
+	return push(request.SHA)
+}
+
+// brokerPush puts sha on main with the person's credential: only a fast-forward of a main fetched now, only tracker state, judged commit by
+// commit as the tripwire does, and never forced.
+func (d *dispatcher) brokerPush(sha string) (bool, string) {
+	origin := d.pinOrigin()
+	fresh, _, err := d.fetchInto(d.main, origin.fetch, "refs/heads/main", "broker")
+	if err != nil {
+		return false, "the broker failed: " + err.Error()
+	}
+	if fresh == "" {
+		return false, "the dispatcher could not fetch origin's main (after retries: the network?)"
+	}
+	if !d.isAncestor(fresh, sha) {
+		return false, fmt.Sprintf("%s is not a fast-forward of main (%s): rebuild it on main and ask again", sha, fresh)
+	}
+	if why := trackerstate.CheckEach(d.inMain, fresh, sha, d.rootsAt, trackerstate.Options{Sequestered: true}, nil); why != "" {
+		return false, "the dispatcher pushes only tracker state to main, commit by commit (squash it and ask again): " + why
+	}
+	if _, said, ok := d.gitRaw(d.main, "push", "-q", origin.push, sha+":refs/heads/main"); !ok {
+		return false, strings.TrimRight(said, " \t\r\n")
+	}
+	return true, "pushed"
+}

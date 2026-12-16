@@ -6,6 +6,7 @@ pickman/check.sh
 pickman/default.project.json
 pickman/lobby.project.json
 pickman/scripts/check.sh
+pickman/scripts/cicd.luau
 pickman/scripts/deploy-beta.luau
 pickman/scripts/lib/beta.luau
 pickman/scripts/lib/opencloud.luau

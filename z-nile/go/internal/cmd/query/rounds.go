@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -441,10 +442,7 @@ func Unanswered(p JudgedReview) string {
 	if open := Unresponded(p); open != "" {
 		return open
 	}
-	verdict := ""
-	if vm := verdictLineRe.FindStringSubmatch("\n" + p.Review); vm != nil {
-		verdict = vm[1]
-	}
+	verdict := VerdictOf(p.Review)
 	findings := ParseFindings(p.Review)
 	if gap := OpenProblem(p.Review, p.Refute, p.Doc, p.ReviewName); gap != "" {
 		return fmt.Sprintf("%s %s", p.ReviewName, gap)
@@ -538,10 +536,7 @@ func LatestRound(files map[string]string, kind, doc string, isBacklog func(strin
 
 	review := files[bestName]
 	refuteName := fmt.Sprintf("%s%03d.md", refutePrefix, best)
-	verdict := ""
-	if vm := verdictLineRe.FindStringSubmatch("\n" + review); vm != nil {
-		verdict = vm[1]
-	}
+	verdict := VerdictOf(review)
 	findings := ParseFindings(review)
 	seriousCount := 0
 	for _, f := range findings {
@@ -577,6 +572,14 @@ func LatestRound(files map[string]string, kind, doc string, isBacklog func(strin
 		Malformed:    malformed,
 		Open:         open,
 	}
+}
+
+// VerdictOf returns the word of a review's Verdict line, "" when it has none.
+func VerdictOf(review string) string {
+	if m := verdictLineRe.FindStringSubmatch("\n" + review); m != nil {
+		return m[1]
+	}
+	return ""
 }
 
 // VerdictApproves reports whether a review's Verdict word approves: exactly "approve", as legacy Luau compares it.
@@ -726,6 +729,52 @@ func ItemRiskLevel(dir string, tracker *store.Tracker, item *store.Item) (string
 	return LevelForMembers(risks, unreadable)
 }
 
+// StepFor returns the step that item's reviews of a kind stand at, and the latest round, with the item's files read under dir. limitsOf gives
+// the rounds allowed in the item's folder. A bad risk: is an error.
+func StepFor(dir string, tracker *store.Tracker, item *store.Item, kind string, limitsOf func(itemDir string) (RoundLimits, error)) (RoundStep, *RoundInfo, error) {
+	level, err := ItemRiskLevel(dir, tracker, item)
+	if err != nil {
+		return RoundStep{}, nil, err
+	}
+	limits, err := limitsOf(item.Dir)
+	if err != nil {
+		return RoundStep{}, nil, err
+	}
+	most := limits.Code[level]
+	if kind == "design" {
+		most = limits.Design[level]
+	}
+	doc := ""
+	if raw, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(item.Doc))); err == nil {
+		doc = string(raw)
+	}
+	files := make(map[string]string)
+	for _, prefix := range roundKinds[kind] {
+		maps.Copy(files, FilesWith(filepath.Join(dir, filepath.FromSlash(item.Dir)), prefix))
+	}
+	latest := LatestRound(files, kind, doc, func(issueID string) bool {
+		found, err := tracker.Find(issueID)
+		return err == nil && found != nil && found.Kind == store.KindIssue && found.State == store.StateBacklog
+	})
+	return NextRoundStep(latest, most), latest, nil
+}
+
+// FilesWith returns the files of dir whose names start with prefix, name -> text.
+func FilesWith(dir, prefix string) map[string]string {
+	out := make(map[string]string)
+	entries, _ := os.ReadDir(dir) // no folder, no files
+	for _, e := range entries {
+		path := filepath.Join(dir, e.Name())
+		if !strings.HasPrefix(e.Name(), prefix) || !isFile(path) {
+			continue
+		}
+		if raw, err := os.ReadFile(path); err == nil {
+			out[e.Name()] = string(raw)
+		}
+	}
+	return out
+}
+
 // RunRounds prints the current review-round status line for an issue or raft using origin/main .models.toml limits.
 func RunRounds(ctx context.Context, pos []string, flagOpts map[string][]string, opts Options) error {
 	opts = opts.normalized()
@@ -750,63 +799,19 @@ func RunRounds(ctx context.Context, pos []string, flagOpts map[string][]string, 
 	} else if ok && len(vals) > 0 && vals[0] == "" {
 		kind = ""
 	}
-	prefixes, validKind := roundKinds[kind]
-	if !validKind {
+	if _, validKind := roundKinds[kind]; !validKind {
 		return engineErr(fmt.Errorf("rounds: --kind is design, code or final, not %s", kind))
 	}
 
-	level, err := ItemRiskLevel(opts.Dir, tracker, item)
-	if err != nil {
-		return engineErr(err)
-	}
-	limits, err := WalkModelsRoundsAt(item.Dir, func(rel string) (string, bool) {
-		out, _, code, rerr := cli.GitRun(ctx, opts.Dir, opts.Env, "show", "origin/main:"+rel)
-		if rerr != nil || code != 0 {
-			return "", false
-		}
-		return out, true
+	step, latest, err := StepFor(opts.Dir, tracker, item, kind, func(itemDir string) (RoundLimits, error) {
+		return WalkModelsRoundsAt(itemDir, func(rel string) (string, bool) {
+			out, _, code, rerr := cli.GitRun(ctx, opts.Dir, opts.Env, "show", "origin/main:"+rel)
+			return out, rerr == nil && code == 0
+		})
 	})
 	if err != nil {
 		return engineErr(err)
 	}
-
-	maxRounds := limits.Code[level]
-	if kind == "design" {
-		maxRounds = limits.Design[level]
-	}
-
-	doc := ""
-	docPath := filepath.Join(opts.Dir, filepath.FromSlash(item.Doc))
-	if isFile(docPath) {
-		if raw, rerr := os.ReadFile(docPath); rerr == nil {
-			doc = string(raw)
-		}
-	}
-
-	files := make(map[string]string)
-	itemDirAbs := filepath.Join(opts.Dir, filepath.FromSlash(item.Dir))
-	if isDir(itemDirAbs) {
-		if entries, rerr := os.ReadDir(itemDirAbs); rerr == nil {
-			for _, e := range entries {
-				name := e.Name()
-				if strings.HasPrefix(name, prefixes[0]) || strings.HasPrefix(name, prefixes[1]) {
-					full := filepath.Join(itemDirAbs, name)
-					if isFile(full) {
-						if raw, ferr := os.ReadFile(full); ferr == nil {
-							files[name] = string(raw)
-						}
-					}
-				}
-			}
-		}
-	}
-
-	isBacklog := func(issueID string) bool {
-		found, ferr := tracker.Find(issueID)
-		return ferr == nil && found != nil && found.Kind == store.KindIssue && found.State == store.StateBacklog
-	}
-	latest := LatestRound(files, kind, doc, isBacklog)
-	step := NextRoundStep(latest, maxRounds)
 	line := strings.TrimRight(FormatRoundLine(id, kind, step, latest), " \t\r\n")
 	fmt.Fprintln(opts.Stdout, line)
 	return nil

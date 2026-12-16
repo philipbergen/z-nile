@@ -12,6 +12,7 @@ import (
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/dispatch"
 	"znile/internal/fsx"
 	"znile/internal/projects"
 	"znile/internal/store"
@@ -20,8 +21,6 @@ import (
 var (
 	designReviewNameRe = regexp.MustCompile(`^design-review-\d+\.md$`)
 	designRefuteNameRe = regexp.MustCompile(`^design-refute-\d+\.md$`)
-	groupedEntryRe     = regexp.MustCompile(`^([fdc]\d{4})@([0-9a-fA-F]+)$`)
-	groupedLineRe      = regexp.MustCompile(`\nGrouped: (\[[^\n]*\])`)
 )
 
 // DesignHash computes the 12-hex SHA-256 prefix of a document with status:, raft:, and tributary: frontmatter lines omitted.
@@ -74,30 +73,11 @@ func RecordHash(id string, files map[string]string) string {
 	return fsx.SHA256Bytes([]byte(strings.Join(parts, "\x00")))[:12]
 }
 
-// ParseGrouped parses a raft's grouped: frontmatter list into an id -> hash map, refusing malformed or duplicate entries.
+// ParseGrouped reads a raft's grouped: list as id -> hash, with the problem of the first bad entry ("" for none).
 func ParseGrouped(value string) (map[string]string, string) {
-	out := make(map[string]string)
-	if value == "" {
-		return out, ""
-	}
-	if !strings.HasPrefix(value, "[") || !strings.HasSuffix(value, "]") {
-		return out, fmt.Sprintf("grouped: is not a list: %s", value)
-	}
-	inner := value[1 : len(value)-1]
-	for _, entry := range strings.Split(inner, ",") {
-		e := strings.TrimSpace(entry)
-		if e == "" {
-			continue
-		}
-		m := groupedEntryRe.FindStringSubmatch(e)
-		if m == nil {
-			return out, fmt.Sprintf("grouped: entry is not <id>@<hash>: %s", e)
-		}
-		id, hash := m[1], m[2]
-		if _, dup := out[id]; dup {
-			return out, fmt.Sprintf("grouped: names %s twice", id)
-		}
-		out[id] = hash
+	out, err := dispatch.ParseGrouped(value)
+	if err != nil {
+		return out, err.Error()
 	}
 	return out, ""
 }
@@ -112,40 +92,9 @@ func RenderGrouped(m map[string]string) string {
 	return "[" + strings.Join(parts, ", ") + "]"
 }
 
-// CoveringReview returns the first sorted design-review-NNN.md filename whose Grouped: line covers every entry in m.
-func CoveringReview(reviews map[string]string, m map[string]string) string {
-	if len(m) == 0 {
-		return ""
-	}
-	names := make([]string, 0, len(reviews))
-	for name := range reviews {
-		if designReviewNameRe.MatchString(name) {
-			names = append(names, name)
-		}
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		matches := groupedLineRe.FindAllStringSubmatch("\n"+reviews[name], -1)
-		for _, match := range matches {
-			q, _ := ParseGrouped(match[1])
-			all := true
-			for id, h := range m {
-				if q[id] != h {
-					all = false
-					break
-				}
-			}
-			if all {
-				return name
-			}
-		}
-	}
-	return ""
-}
-
 // ReviewCovers reports whether reviews covers every entry in m (vacuously true when m is empty).
 func ReviewCovers(reviews map[string]string, m map[string]string) bool {
-	return len(m) == 0 || CoveringReview(reviews, m) != ""
+	return len(m) == 0 || dispatch.CoveringReview(reviews, m) != ""
 }
 
 // Regrouped returns sorted "<id> (<recorded> → <now>)" entries for every grouped member whose hash changed.

@@ -1,0 +1,3 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-16 02:04	R0306 design-review-001	0	0	design-review							tokens,wall,cpu,ai
+2026-12-16 02:04	R0306 design-refute-001	0	0	design-review							tokens,wall,cpu,ai

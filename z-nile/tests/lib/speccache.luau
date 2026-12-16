@@ -4,7 +4,7 @@
 -- batch I/O under ~/.cache/zn/spec-pass/ outside the spec jail.
 --
 -- Top-level requires stay within @lune/* and ./ (z-nile/tests/lib/*) so partial-copy runner fixtures
--- never fail at load time. External modules (@znile/engine/projects, @znile/lib/watch, @znile/lib/select)
+-- never fail at load time. Optional sibling helpers (./testprojects, ./testwatch, ./testselect)
 -- load lazily inside functions after fs.isFile + pcall(require, ...), failing closed when absent.
 -- Zero while/repeat loops (zz-arch rule 9).
 
@@ -136,26 +136,26 @@ local TRACKER_TOKENS: { string } = {
 }
 
 local function loadSelect(): any?
-	if not fs.isFile(`{REPO_ROOT}/z-nile/lib/select.luau`) then
+	if not fs.isFile(`{REPO_ROOT}/z-nile/tests/lib/testselect.luau`) then
 		return nil
 	end
-	local ok, mod = pcall(require, "@znile/lib/select")
+	local ok, mod = pcall(require, "./testselect")
 	return if ok then mod else nil
 end
 
 local function loadProjects(): any?
-	if not fs.isFile(`{REPO_ROOT}/z-nile/engine/projects.luau`) then
+	if not fs.isFile(`{REPO_ROOT}/z-nile/tests/lib/testprojects.luau`) then
 		return nil
 	end
-	local ok, mod = pcall(require, "@znile/engine/projects")
+	local ok, mod = pcall(require, "./testprojects")
 	return if ok then mod else nil
 end
 
 local function loadWatch(): any?
-	if not fs.isFile(`{REPO_ROOT}/z-nile/lib/watch.luau`) then
+	if not fs.isFile(`{REPO_ROOT}/z-nile/tests/lib/testwatch.luau`) then
 		return nil
 	end
-	local ok, mod = pcall(require, "@znile/lib/watch")
+	local ok, mod = pcall(require, "./testwatch")
 	return if ok then mod else nil
 end
 
@@ -727,9 +727,9 @@ function speccache.luneVersion(): string?
 	return if v ~= "" then v else nil
 end
 
--- Lazily resolves and parses a spec's watch file via @znile/lib/watch. Returns `(true, paths)` when parsed,
+-- Lazily resolves and parses a spec's watch file via ./testwatch. Returns `(true, paths)` when parsed,
 -- `(true, nil)` when no watch file exists, or `(false, nil)` when a watch file exists but fails to parse or
--- watch.luau is absent (fail closed).
+-- testwatch.luau is absent (fail closed).
 function speccache.readWatch(root: string, repoRelSpec: string): (boolean, { string }?)
 	local wMod = loadWatch()
 	if wMod == nil then
