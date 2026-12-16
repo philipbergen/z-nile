@@ -44,7 +44,7 @@ hygiene() {
     fi
     # a system tool or model CLI is named by its bare name only, never by an absolute path
     local abs
-    abs=$(find internal/dream internal/cmd/dream -name '*.go' ! -name '*_test.go' -exec grep -HnE '"/[^"]*/(launchctl|crontab|claude|agy|agent|cursor-agent|grok|kimi)"' {} + || true)
+    abs=$(find internal/dream internal/cmd/dream -name '*.go' ! -name '*_test.go' -exec grep -HnE '"/[^"]*/(launch[c]tl|crontab|claude|agy|agent|cursor-agent|grok|kimi)"' {} + || true)
     [[ -z $abs ]] || {
       echo "an absolute path to a scheduler or model CLI in the packages' sources:" >&2
       echo "$abs" >&2
