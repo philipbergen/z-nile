@@ -5,9 +5,11 @@ package gitx_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -41,6 +43,9 @@ func f18Write(t *testing.T, path, text string, mode os.FileMode) {
 
 const f18Doc = "---\nid: c0010\ntype: chore\ntitle: First\nslug: first\nraft: \ndepends_on: []\nemergent: false\ndesign: draft\nrisk: normal\ncreated: 2026-12-15\nidea: challenged\nstatus: new-amber-otter-lynx\n---\n\n# c0010\n\n## Problem\nInitial.\n"
 
+// f18Luaurc is the tracker root's alias file: its values are relative to the root.
+const f18Luaurc = "{\n  \"languageMode\": \"strict\",\n  \"aliases\": {\n    \"tests\": \"../../z-nile/tests\",\n    \"logic\": \"../../pickman/src/shared/Logic\"\n  }\n}\n"
+
 // f18Repo is a bare origin and its clone holding one backlog issue, c0010, on main.
 func f18Repo(t *testing.T) (repo, base, baseTree string) {
 	t.Helper()
@@ -53,6 +58,7 @@ func f18Repo(t *testing.T) (repo, base, baseTree string) {
 	f18Git(t, repo, "config", "user.email", "plumbing@example.invalid")
 	f18Write(t, filepath.Join(repo, ".gitignore"), ".cache/\n.worktree/\n", 0o644)
 	f18Write(t, filepath.Join(repo, "z-nile/projects.toml"), "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n", 0o644)
+	f18Write(t, filepath.Join(repo, ".trackers/z-nile/.luaurc"), f18Luaurc, 0o644)
 	f18Write(t, filepath.Join(repo, ".trackers/z-nile/issues/c0010/c0010.md"), f18Doc, 0o644)
 	f18Write(t, filepath.Join(repo, ".trackers/z-nile/issues/c0010/check.sh"), "#!/usr/bin/env bash\nexit 0\n", 0o755)
 	f18Write(t, filepath.Join(repo, ".trackers/z-nile/issues/c0011/c0011.md"), strings.ReplaceAll(f18Doc, "c0010", "c0011"), 0o644)
@@ -91,7 +97,6 @@ func TestF0618AC1_GitxBatchedPlumbing(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		changes = append(changes, gitx.TreeChange{Path: ".trackers/z-nile/issues/c0010/acceptance/s" + string(rune('a'+i)) + ".spec.luau", Content: []byte("--!strict\n"), Mode: "100644"})
 	}
-	start := time.Now()
 	treeA, err := gitx.BuildTreeEnv(ctx, repo, nil, baseTree, changes)
 	if err != nil {
 		t.Fatalf("BuildTreeEnv: %v", err)
@@ -99,9 +104,6 @@ func TestF0618AC1_GitxBatchedPlumbing(t *testing.T) {
 	commitA, err := gitx.CommitTreeParentsEnv(ctx, repo, nil, treeA, []string{base}, "commit A", "Plumbing", "plumbing@example.invalid")
 	if err != nil {
 		t.Fatalf("CommitTreeParentsEnv: %v", err)
-	}
-	if took := time.Since(start); took >= 150*time.Millisecond {
-		t.Fatalf("batched BuildTreeEnv + CommitTreeParentsEnv of ten files took %v (budget 150 ms)", took)
 	}
 	if got := f18Git(t, repo, "ls-tree", "-r", "--name-only", treeA, ".trackers/z-nile/issues/c0010/acceptance"); strings.Count(got, "\n")+1 != 10 {
 		t.Fatalf("tree A holds:\n%s", got)
@@ -177,6 +179,26 @@ func TestF0618AC1_GitVersionFloor(t *testing.T) {
 			t.Fatalf("ParseGitVersion(%q) = %d.%d %v", text, major, minor, ok)
 		}
 	}
+	// doctor's own check on both sides of the floor (design-review-002 F9)
+	gitCheck := func(version string) doctor.CheckResult {
+		in := doctor.Input{Bins: map[string]string{"git": "/usr/bin/git"}, GitVersion: version}
+		for _, c := range doctor.Evaluate(in).Checks {
+			if c.Name == "prereq:git" {
+				return c
+			}
+		}
+		t.Fatalf("doctor.Evaluate has no prereq:git check for %q", version)
+		return doctor.CheckResult{}
+	}
+	if c := gitCheck("git version 2.34.1"); c.Status != "fail" || !strings.Contains(c.Detail, "2.34") || !strings.Contains(c.Detail, "2.38") || !strings.Contains(c.Detail, "SETUP.md") {
+		t.Fatalf("doctor on git 2.34.1: %+v, want a failure naming 2.34, 2.38 and SETUP.md", c)
+	}
+	if c := gitCheck("git version 2.38.0"); c.Status != "ok" {
+		t.Fatalf("doctor on git 2.38.0: %+v, want ok", c)
+	}
+	if c := gitCheck(""); c.Status != "ok" {
+		t.Fatalf("doctor with no git version read: %+v, want ok as today", c)
+	}
 }
 
 func TestF0618AC1_StageLifecycle(t *testing.T) {
@@ -193,6 +215,23 @@ func TestF0618AC1_StageLifecycle(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(stageDir, ".trackers/z-nile/issues/c0011")); !os.IsNotExist(err) {
 		t.Fatal("OpenStage extracted another item")
+	}
+	// the generated tracker-root .luaurc: every relative alias made absolute against <main>/<root> (design-review-002 F2)
+	var rc struct {
+		LanguageMode string            `json:"languageMode"`
+		Aliases      map[string]string `json:"aliases"`
+	}
+	if b, err := os.ReadFile(filepath.Join(stageDir, ".trackers/z-nile/.luaurc")); err != nil || json.Unmarshal(b, &rc) != nil {
+		t.Fatalf("the stage has no generated .trackers/z-nile/.luaurc: %v", err)
+	}
+	for alias, rel := range map[string]string{"tests": "z-nile/tests", "logic": "pickman/src/shared/Logic"} {
+		want, _ := filepath.EvalSymlinks(repo)
+		if got := rc.Aliases[alias]; !filepath.IsAbs(got) || filepath.Clean(strings.Replace(got, repo, want, 1)) != filepath.Join(want, rel) {
+			t.Fatalf("the generated .luaurc's %s is %q, want %s", alias, got, filepath.Join(repo, rel))
+		}
+	}
+	if rc.LanguageMode != "strict" {
+		t.Fatalf("the generated .luaurc lost languageMode: %+v", rc)
 	}
 	staged := filepath.Join(stageDir, ".trackers/z-nile/issues/c0010")
 	f18Write(t, filepath.Join(staged, "notes.md"), "staged note\n", 0o644)
@@ -211,9 +250,8 @@ func TestF0618AC1_StageLifecycle(t *testing.T) {
 		t.Fatalf("FindStage: %+v %v %v", found, ok, err)
 	}
 
-	start := time.Now()
 	stageSHA, stageBase, changed, err := plumbing.PackStageCommit(ctx, repo, nil, stageDir, "tracker: prep c0010 First", "Plumbing", "plumbing@example.invalid")
-	if err != nil || stageBase != base || len(changed) != 2 {
+	if err != nil || stageBase != base || len(changed) != 2 { // notes.md and guesses.md: never the generated .luaurc
 		t.Fatalf("PackStageCommit: %s %s %v %v", stageSHA, stageBase, changed, err)
 	}
 	if ref := f18Git(t, repo, "rev-parse", "refs/zn/stage/c0010"); ref != stageSHA {
@@ -226,9 +264,6 @@ func TestF0618AC1_StageLifecycle(t *testing.T) {
 	if err != nil || len(conflicts) != 0 {
 		t.Fatalf("MergeOntoMain: %v %v", conflicts, err)
 	}
-	if took := time.Since(start); took >= 150*time.Millisecond {
-		t.Fatalf("pack and merge took %v (budget 150 ms)", took)
-	}
 	if parent := f18Git(t, repo, "rev-parse", merged+"^"); parent != mainSHA {
 		t.Fatalf("the landing commit's parent is %s, want main %s", parent, mainSHA)
 	}
@@ -237,6 +272,17 @@ func TestF0618AC1_StageLifecycle(t *testing.T) {
 		if !strings.Contains(names, want) {
 			t.Fatalf("landing tree lacks %s:\n%s", want, names)
 		}
+	}
+	if strings.Contains(names, ".luaurc") && strings.Contains(f18Git(t, repo, "diff", "--name-only", mainSHA, merged), ".luaurc") {
+		t.Fatal("the generated .luaurc was packed")
+	}
+	// a .luaurc an agent writes into the item's folder is config: refused, not packed
+	f18Write(t, filepath.Join(staged, ".luaurc"), f18Luaurc, 0o644)
+	if _, _, _, err := plumbing.PackStageCommit(ctx, repo, nil, stageDir, "x", "Plumbing", "plumbing@example.invalid"); err == nil || !strings.Contains(err.Error(), ".luaurc") {
+		t.Fatalf("PackStageCommit took a .luaurc written into the item's folder: %v", err)
+	}
+	if err := os.Remove(filepath.Join(staged, ".luaurc")); err != nil {
+		t.Fatal(err)
 	}
 	// the same file changed on both sides: the conflict is named and nothing is committed
 	f18Write(t, filepath.Join(staged, "c0010.md"), "staged edit\n", 0o644)
@@ -333,5 +379,95 @@ func TestF0618AC1_PrepPathsAndEntries(t *testing.T) {
 		if err := plumbing.ValidatePrepEntries(append([]trackerstate.Entry{entry("M", folder+"/c0010.md", "100644")}, entries...), roots, id, folder); err == nil {
 			t.Fatalf("ValidatePrepEntries took %s", name)
 		}
+	}
+}
+
+// f18Starts counts the git processes a trace2 event file records.
+func f18Starts(t *testing.T, path string) int {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	return strings.Count(string(b), `"event":"start"`)
+}
+
+// f18PackAndMerge stages n files of c0010 in a fresh stage, then packs it and lands it onto mainSHA, returning the time
+// of the pack and the merge alone and the git processes they started (counted through GIT_TRACE2_EVENT on env).
+func f18PackAndMerge(t *testing.T, repo, mainSHA string, n int, trace string) (time.Duration, int) {
+	t.Helper()
+	ctx := context.Background()
+	if _, _, found, _ := plumbing.FindStage(repo, "c0010"); found {
+		if err := plumbing.DropStage(ctx, repo, nil, "c0010"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, stageDir, err := plumbing.OpenStage(ctx, repo, nil, plumbing.KindPrep, "c0010")
+	if err != nil {
+		t.Fatalf("OpenStage: %v", err)
+	}
+	for i := 0; i < n; i++ {
+		f18Write(t, filepath.Join(stageDir, ".trackers/z-nile/issues/c0010/acceptance", "s"+string(rune('a'+i))+".spec.luau"), "--!strict\n", 0o644)
+	}
+	env := os.Environ()
+	if trace != "" {
+		_ = os.Remove(trace)
+		env = append(env, "GIT_TRACE2_EVENT="+trace)
+	}
+	start := time.Now()
+	stageSHA, stageBase, _, err := plumbing.PackStageCommit(ctx, repo, env, stageDir, "tracker: prep c0010 First", "Plumbing", "plumbing@example.invalid")
+	if err != nil {
+		t.Fatalf("PackStageCommit: %v", err)
+	}
+	merged, _, conflicts, err := plumbing.MergeOntoMain(ctx, repo, env, stageBase, mainSHA, stageSHA, "tracker: prep c0010 First", "Plumbing", "plumbing@example.invalid")
+	took := time.Since(start)
+	if err != nil || len(conflicts) != 0 || merged == "" {
+		t.Fatalf("MergeOntoMain: %q %v %v", merged, conflicts, err)
+	}
+	if got := f18Git(t, repo, "ls-tree", "-r", "--name-only", merged, ".trackers/z-nile/issues/c0010/acceptance"); n > 0 && strings.Count(got, "\n")+1 != n {
+		t.Fatalf("the landing tree holds:\n%s", got)
+	}
+	if trace == "" {
+		return took, 0
+	}
+	return took, f18Starts(t, trace)
+}
+
+// TestF0618AC1_PackAndMergeBudget: a ten-file pack and its merge onto a moved main take under 150 ms at the median of
+// five runs (the "main moved" commit is built before the clock starts), and the number of git processes of one pack and
+// merge is the same for two files as for ten, and at most nine (cat-file --batch, hash-object, mktree --batch, the
+// verifying diff-tree, commit-tree, the ref update, merge-tree, commit-tree, and one read of the stage's base), design-review-002 F5.
+func TestF0618AC1_PackAndMergeBudget(t *testing.T) {
+	ctx := context.Background()
+	repo, base, baseTree := f18Repo(t)
+	head := f18Git(t, repo, "rev-parse", "HEAD")
+	treeB, err := gitx.BuildTreeEnv(ctx, repo, nil, baseTree, []gitx.TreeChange{{Path: ".trackers/z-nile/issues/c0011/notes.md", Content: []byte("B\n"), Mode: "100644"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mainSHA, err := gitx.CommitTreeEnv(ctx, repo, nil, treeB, base, "main moves on", "Plumbing", "plumbing@example.invalid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var times []time.Duration
+	for i := 0; i < 5; i++ {
+		took, _ := f18PackAndMerge(t, repo, mainSHA, 10, "")
+		times = append(times, took)
+	}
+	sort.Slice(times, func(i, j int) bool { return times[i] < times[j] })
+	if times[2] >= 150*time.Millisecond {
+		t.Fatalf("a ten-file pack and merge took %v at the median of five (%v); the budget is 150 ms", times[2], times)
+	}
+	trace := filepath.Join(t.TempDir(), "trace2.json")
+	_, two := f18PackAndMerge(t, repo, mainSHA, 2, trace)
+	_, ten := f18PackAndMerge(t, repo, mainSHA, 10, trace)
+	if two == 0 || two != ten || ten > 9 {
+		t.Fatalf("a pack and merge started %d git processes for two files and %d for ten: want the same, at most nine", two, ten)
+	}
+	if got := f18Git(t, repo, "rev-parse", "HEAD"); got != head {
+		t.Fatal("HEAD moved")
+	}
+	if st := f18Git(t, repo, "status", "--porcelain"); st != "" {
+		t.Fatalf("checkout dirtied: %q", st)
 	}
 }

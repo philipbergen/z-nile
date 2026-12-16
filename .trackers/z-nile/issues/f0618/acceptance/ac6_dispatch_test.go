@@ -2,8 +2,13 @@
 // stage and no .worktree/ step checkout; the broker lands a validated prep (kind prep) or raft (kind raft) on
 // origin/main with no pull request when origin/main's auto_merge allows it, so the chain goes on to z-ready; with
 // auto_merge = [] the step stops at the human gate (exit 4) with the stage kept and the human's ./zn land --prep
-// named; the broker refuses a staged source file; vetMain still trips (exit 5) on a tampered ready item's check.sh
-// and passes a concurrent valid draft-to-ready prep; and a retry keeps what the stage holds.
+// named, and a step that unsets the broker variables to land itself is refused; zn land refuses a staged source file
+// under dispatch (the client's refusal: the broker's own refusals are pinned in internal/cmd/dispatch by
+// ac6_broker_test.go, and the tripwire's accept rule in internal/trackerstate by ac6_trackerstate_test.go); vetMain
+// still trips (exit 5) on a tampered ready item's check.sh and on the run's own target landed by any way but its
+// broker, and passes a concurrent valid draft-to-ready prep of another item; a risky staged design is reviewed by the
+// risky reviewer's model; a staged unruled open bullet ends the chain at exit 3; and a retry keeps what the stage
+// holds (design-review-002 F3, F6, F9).
 // SEQUESTERED: check.sh runs it inside a copy of z-nile/go, in internal/porttest, with porttest_helpers_test.go.
 package porttest
 
@@ -74,17 +79,73 @@ func TestF0618AC6_DispatchHumanGate(t *testing.T) {
 	f18Expect(f, strings.Contains(doc, "design: ready"), "the human's land did not land the prep")
 }
 
-func TestF0618AC6_DispatchBrokerRefuses(t *testing.T) {
+// f18AfterLand is what the step's script printed from its zn land on.
+func f18AfterLand(f *fx) string {
+	f.t.Helper()
+	log := f.read(f.fake + "/log")
+	at := strings.Index(log, "+ ./zn land --prep c0010")
+	if at < 0 {
+		at = strings.Index(log, "+ env -u ZN_PUBLISH_BROKER -u ZN_PUBLISH_TOKEN ./zn land --prep c0010")
+	}
+	f18Expect(f, at >= 0, "the step's script never ran its zn land:\n%s", log)
+	return log[at:]
+}
+
+func TestF0618AC6_DispatchClientRefuses(t *testing.T) {
 	f := f18Fx(t, "dispatch-refused")
-	f18Designer(f, strings.Replace(f18DesignScript, "./zn land --prep", "echo '# not a prep' > \"$ZN_STAGE_DIR/z-nile/lib/x.sh\"\n./zn land --prep", 1))
+	f18Designer(f, strings.Replace(f18DesignScript, "./zn land --prep", "mkdir -p \"$ZN_STAGE_DIR/z-nile/lib\"; echo '# not a prep' > \"$ZN_STAGE_DIR/z-nile/lib/x.sh\"\n./zn land --prep", 1))
 	before := f.git(f.origin, "rev-parse", "main")
 	code, _ := f18Zn(f, one("dispatch", "c0010", "--cli", "claude"))
 	f18Expect(f, code != 0 && code != 5, "a staged source file: the chain ended %d (want a refusal, not success and not the tripwire)", code)
+	f18Expect(f, strings.Contains(f18AfterLand(f), "z-nile/lib/x.sh"), "zn land --prep's refusal under dispatch does not name z-nile/lib/x.sh")
 	doc, _ := f18Show(f, "main", portItems+"c0010/c0010.md")
 	f18Expect(f, strings.Contains(doc, "design: draft"), "the broker landed a prep that carried a source file")
 	x, _ := f18Show(f, "main", "z-nile/lib/x.sh")
 	f18Expect(f, x == "# x\n", "the staged source file reached origin's main")
 	f18Expect(f, f.git(f.origin, "log", "-1", "--format=%s", "main") != "tracker: prep c0010 First chore", "the refused prep reached origin (main was %s)", before)
+}
+
+func TestF0618AC6_DispatchGateBypassRefused(t *testing.T) {
+	f := f18Fx(t, "dispatch-bypass")
+	f.seed(map[string]string{".models.toml": strings.Replace(portModels, `auto_merge = ["prep"]`, `auto_merge = []`, 1)})
+	f18Designer(f, strings.Replace(f18DesignScript, "./zn land --prep", "env -u ZN_PUBLISH_BROKER -u ZN_PUBLISH_TOKEN ./zn land --prep", 1))
+	code, _ := f18Zn(f, one("dispatch", "c0010", "--cli", "claude"))
+	f18Expect(f, code != 0, "a step that unset the broker variables landed its own prep past auto_merge = []")
+	f18Expect(f, strings.Contains(f18AfterLand(f), "inside a dispatched step a land goes through the run's broker"), "the land with no broker inside a step was not refused for that")
+	doc, _ := f18Show(f, "main", portItems+"c0010/c0010.md")
+	f18Expect(f, strings.Contains(doc, "design: draft"), "the prep reached origin's main past auto_merge = []")
+}
+
+func TestF0618AC6_DispatchOwnTargetTrips(t *testing.T) {
+	f := f18Fx(t, "dispatch-own-target")
+	// the step lands its own target from the second clone, past its broker: valid content, wrong way
+	f18Designer(f, `set -ex
+./zn status c0010 preparing
+cd "$FAKE_DIR/../other"; git pull -q --ff-only
+sed -i.bak -e 's/^design: draft/design: ready/' -e 's/^status: new-/status: prepared-/' `+portItems+`c0010/c0010.md; rm -f `+portItems+`c0010/c0010.md.bak
+mkdir -p `+portItems+`c0010/acceptance; echo '--!strict' > `+portItems+`c0010/acceptance/ok.spec.luau
+git add -A; git commit -qm "tracker: prep c0010 First chore"; git push -q origin HEAD:main
+`)
+	code, _ := f18Zn(f, one("dispatch", "z-design", "c0010", "--cli", "claude"))
+	f18Expect(f, code == 5, "the run's own target landed past its broker did not trip vetMain (exit %d)", code)
+}
+
+func TestF0618AC6_DispatchOpenBulletStops(t *testing.T) {
+	f := f18Fx(t, "dispatch-open-bullet")
+	f18Designer(f, `set -ex
+./zn status c0010 preparing
+d="$ZN_STAGE_DIR/`+portItems+`c0010"
+awk 'p && /^none$/ { print "- F1: the file is wrong. Answer: it is right. Decision: which file."; p = 0; next } { print } /^## Open to the human$/ { p = 1 }' "$d/c0010.md" > "$d/c0010.md.new"
+mv "$d/c0010.md.new" "$d/c0010.md"
+grep -q '^- F1: the file is wrong' "$d/c0010.md"
+`)
+	code, _ := f18Zn(f, one("dispatch", "z-design", "c0010", "--cli", "claude"))
+	log := f.read(f.fake + "/log")
+	f18Expect(f, strings.Contains(log, "script=0"), "the script could not stage the open bullet:\n%s", log)
+	f18Expect(f, code == 3, "a staged unruled open bullet ended the chain %d, not 3", code)
+	_, err := os.Stat(f.main + "/.cache/plumbing/c0010/" + portItems + "c0010/c0010.md")
+	f18Expect(f, err == nil, "the stop dropped the stage")
+	f18StepWorktrees(f, "the open bullet's stop")
 }
 
 func TestF0618AC6_DispatchTripwire(t *testing.T) {
@@ -178,6 +239,10 @@ echo "raft=$id"
 
 func TestF0618AC6_DispatchNestedDesignReview(t *testing.T) {
 	f := f18Fx(t, "dispatch-review")
+	// a risky design review has a model of its own, so the log tells the staged risk apart from origin's normal
+	models := strings.Replace(portModels, "[activities.design-review]\nmax_tokens = 500000\nall = \"heavy\"", "[activities.design-review]\nmax_tokens = 500000\neasy = \"heavy\"\nnormal = \"heavy\"\nrisky = \"light\"", 1)
+	f18Expect(f, models != portModels, "portModels has no [activities.design-review] all = \"heavy\" block to split")
+	f.seed(map[string]string{".models.toml": models})
 	f18Designer(f, `if [ -f "$FAKE_DIR/nested" ]; then cp "$FAKE_DIR/review.md" "$ZN_DISPATCH_DIR/review.md"; exit 0; fi
 touch "$FAKE_DIR/nested"
 ./zn status c0010 preparing
@@ -193,6 +258,7 @@ sed -i.bak -e 's/^risk: normal/risk: risky/' -e 's/^design: draft/design: review
 	f18Expect(f, !strings.Contains(second, "author's worktree"), "the nested review refused the main checkout:\n%s", second)
 	_, err := os.Stat(f.main + "/.cache/plumbing/c0010/" + portItems + "c0010/design-review-001.md")
 	f18Expect(f, err == nil, "the nested review was not filed into the stage")
+	f18Expect(f, strings.Contains(second, "claude-light"), "the nested review of the staged risky design did not run on the risky reviewer's model (claude-light):\n%s", second)
 	f18StepWorktrees(f, "the nested review")
 }
 

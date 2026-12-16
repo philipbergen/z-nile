@@ -8,4 +8,14 @@
 - design-review-001 F6 (erred z-design): zz-test/a-test-must-fail-with-the-feature-deleted
 - design-review-001 F7 (erred z-design): z-design/skill-edits-meet-the-docs-pins
 - design-review-001 F8 (erred z-design): z-design/accepted-risks-checked-and-decided
-- note (erred z-design): zz-test/probes-of-internal-run-inside-the-module (round 1's probes were modules of their own importing znile/internal/*, which Go refuses: E5; f0617's prepared specs share the shape)
+- note round 1's probes were modules of their own importing znile/internal/*, which Go refuses (E5) (erred zz-test, upstream z-design): one-off: an in-package probe runs inside a copy of the module it reaches into; f0617's prepared specs share the shape
+- design-review-002 F1 (erred z-design): zz-test/jail-reach-proved-by-a-real-run
+- design-review-002 F2 (erred z-design, upstream zz-review): zz-test/guards-move-with-the-working-directory
+- design-review-002 F3 (erred z-design): zz-test/guard-needs-its-own-case
+- design-review-002 F4 (erred z-design): zz-test/pin-fail-safes-where-they-act
+- design-review-002 F5 (erred z-design): zz-test/timing-margins-above-jitter
+- design-review-002 F6 (erred z-design, upstream zz-review): z-design/accepted-risks-checked-and-decided
+- design-review-002 F7 (erred z-design): one-off: section 2 and section 4.6 stated what a raft's stage holds on disk two ways; it is stated once now
+- design-review-002 F8 (erred z-design, upstream zz-review): zz-test/guards-move-with-the-working-directory
+- design-review-002 F9 (erred z-design): zz-test/a-test-must-fail-with-the-feature-deleted
+- design-review-002 F10 (erred none): one-off: the golden list's search also returns six land goldens that stay; one sentence says so

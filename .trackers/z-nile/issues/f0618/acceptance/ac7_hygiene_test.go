@@ -148,7 +148,11 @@ func f0618Tables(t *testing.T, what string, entry *regexp.Regexp, rels ...string
 
 func TestF0618AC7_GuardTables(t *testing.T) {
 	f0618Tables(t, "the cache sweep keeps the stage", regexp.MustCompile(`(?m)^\s*tests-run\.lock\|[^\n]*\|plumbing[|)]`), "z-nile/lib/scratch.sh")
-	f0618Tables(t, "the preserved cache folders", regexp.MustCompile(`\bplumbing = true|"plumbing"`), "z-nile/tests/lib/scratch.luau", "z-nile/go/internal/scratch/scratch.go")
+	// z-nile/go/internal/scratch/scratch.go is the Spotlight stamper, not a sweep list (design-review-002 F8)
+	f0618Tables(t, "the preserved cache folders", regexp.MustCompile(`\bplumbing = true|"plumbing"`), "z-nile/tests/lib/scratch.luau")
 	f0618Tables(t, "the step variables a spec never sees", regexp.MustCompile(`(?s)STEP_VARS.*"ZN_STAGE_DIR".*"ZN_STAGE_ROOT"|(?s)STEP_VARS.*"ZN_STAGE_ROOT".*"ZN_STAGE_DIR"`), "z-nile/tests/lib/fence.luau", "z-nile/go/internal/fence/fence.go")
+	// the Go suites' own scrub: a fixture test a dispatched step starts never inherits the run's stage
+	f0618Tables(t, "the variables no Go fixture inherits", regexp.MustCompile(`(?s)var isolated = \[\]string\{[^}]*"ZN_STAGE_DIR"[^}]*\}`), "z-nile/go/internal/gittest/gittest.go")
+	f0618Tables(t, "the variables no Go fixture inherits", regexp.MustCompile(`(?s)var isolated = \[\]string\{[^}]*"ZN_STAGE_ROOT"[^}]*\}`), "z-nile/go/internal/gittest/gittest.go")
 	f0618Tables(t, "the cache-path allow list", regexp.MustCompile(`"z-nile/lib/ac\.sh"[^\n]*(\n[^\n]*){0,4}\.cache/plumbing/`), "z-nile/tests/lib/cachepaths.luau", "z-nile/go/internal/cachepaths/cachepaths.go")
 }
