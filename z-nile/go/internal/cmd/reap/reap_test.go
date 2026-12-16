@@ -281,3 +281,61 @@ func TestBoardRefreshShelterAndMaxAge(t *testing.T) {
 		t.Fatalf("non-board zn-sync-board targets=%+v want pid 101 orphaned", nonTargets)
 	}
 }
+
+func TestIsGoTestBinaryAndScopeAndMarkedDeadline(t *testing.T) {
+	t.Parallel()
+
+	for _, yes := range []string{
+		"/var/folders/x/T/go-build123/b001/stateutil.test -test.v",
+		"-/tmp/go-build99/livecmd.test live serve --dir /repo/.cache/live",
+		"/repo/.cache/go-build0/a.test",
+	} {
+		if !reap.IsGoTestBinary(yes) {
+			t.Errorf("IsGoTestBinary(%q) = false, want true", yes)
+		}
+	}
+	for _, no := range []string{
+		"",
+		"go-build123.test",
+		"/tmp/go-build123/.test",
+		"/tmp/go-build123/..test",
+		"/usr/local/bin/custom.test",
+		"/Applications/X.app/Contents/MacOS/go-build1/foo.test",
+		"vim /tmp/go-build123/b001/foo.test",
+	} {
+		if reap.IsGoTestBinary(no) {
+			t.Errorf("IsGoTestBinary(%q) = true, want false", no)
+		}
+	}
+
+	roots := []string{"/repo"}
+	scratch := []string{"/tmp/pickman-run."}
+	if !reap.GoTestCommandInScope("/repo/.cache/go-build1/a.test", roots, scratch) {
+		t.Error("expected exe inside root to be in scope")
+	}
+	if !reap.GoTestCommandInScope("/tmp/go-build1/a.test serve --dir /repo/.cache/live", roots, scratch) {
+		t.Error("expected --dir inside root to be in scope")
+	}
+	if !reap.GoTestCommandInScope("/tmp/go-build1/a.test serve --dir=/tmp/pickman-run.Ab12/live", roots, scratch) {
+		t.Error("expected --dir= inside scratch to be in scope")
+	}
+	if reap.GoTestCommandInScope("/tmp/go-build1/a.test serve --dir /other/.cache/live", roots, scratch) {
+		t.Error("expected --dir outside scope to be out of scope")
+	}
+	if reap.GoTestCommandInScope("vim --dir /repo/.cache/live", roots, scratch) {
+		t.Error("expected non-go-test binary never to match GoTestCommandInScope")
+	}
+
+	// Marked-deadline rule also selects expired go-build*/*.test binaries.
+	const now int64 = 1_800_000_000
+	opts := reap.Options{Now: now, UID: 501, Grace: 5, MinAge: 60, Roots: roots}
+	marked := []reap.Proc{
+		{PID: 501, PPID: 200, UID: 501, Age: 10, Cwd: "/", Deadline: fmt.Sprintf("%d", now-20),
+			Command: "/tmp/go-build1/pkg.test serve --dir /repo/.cache/live"},
+		{PID: 200, PPID: 1, UID: 501, Age: 100, Cwd: "/repo", Command: "/usr/local/go/bin/go test ./..."},
+	}
+	got := reap.Decide(marked, opts)
+	if len(got) != 1 || got[0].Proc.PID != 501 || !strings.Contains(got[0].Why, "deadline") {
+		t.Fatalf("marked go-test binary targets = %+v, want pid 501 past deadline", got)
+	}
+}

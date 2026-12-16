@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"znile/internal/fsx"
+	"znile/internal/gitx"
 	"znile/internal/projects"
 )
 
@@ -52,38 +53,6 @@ func PhysicalDir(dir string) (string, error) {
 	return filepath.EvalSymlinks(abs)
 }
 
-// lookGitInEnv resolves "git" strictly against env's PATH (or "/usr/bin:/bin" if env omits PATH),
-// resolving empty or relative PATH segments against dir and never consulting os.Getenv("PATH").
-func lookGitInEnv(dir string, env []string) (string, error) {
-	pathVal := "/usr/bin:/bin"
-	for _, kv := range env {
-		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
-			pathVal = v
-		}
-	}
-	if pathVal == "" {
-		return "", &exec.Error{Name: "git", Err: exec.ErrNotFound}
-	}
-	for _, seg := range filepath.SplitList(pathVal) {
-		base := seg
-		if base == "" {
-			base = "."
-		}
-		if !filepath.IsAbs(base) && dir != "" {
-			base = filepath.Join(dir, base)
-		}
-		cand := filepath.Join(base, "git")
-		st, err := os.Stat(cand)
-		if err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
-			if abs, absErr := filepath.Abs(cand); absErr == nil {
-				return abs, nil
-			}
-			return cand, nil
-		}
-	}
-	return "", &exec.Error{Name: "git", Err: exec.ErrNotFound}
-}
-
 // GitRun executes git in dir with env under ctx (defaulting to a 30s timeout) and returns raw outputs and exit code.
 func GitRun(ctx context.Context, dir string, env []string, args ...string) (stdout, stderr string, exitCode int, err error) {
 	if ctx == nil {
@@ -94,19 +63,20 @@ func GitRun(ctx context.Context, dir string, env []string, args ...string) (stdo
 		ctx, cancel = context.WithTimeout(ctx, defaultGitTimeout)
 		defer cancel()
 	}
-	var cmd *exec.Cmd
+	lookupEnv := env
+	if lookupEnv == nil {
+		lookupEnv = os.Environ()
+	}
+	gitPath, lookErr := gitx.LookGitInEnv(dir, lookupEnv)
+	if lookErr != nil {
+		return "", "", -1, lookErr
+	}
+	cmd := exec.CommandContext(ctx, gitPath, args...)
+	if len(cmd.Args) > 0 {
+		cmd.Args[0] = "git"
+	}
 	if env != nil {
-		gitPath, lookErr := lookGitInEnv(dir, env)
-		if lookErr != nil {
-			return "", "", -1, lookErr
-		}
-		cmd = exec.CommandContext(ctx, gitPath, args...)
-		if len(cmd.Args) > 0 {
-			cmd.Args[0] = "git"
-		}
 		cmd.Env = env
-	} else {
-		cmd = exec.CommandContext(ctx, "git", args...)
 	}
 	if dir != "" {
 		cmd.Dir = dir

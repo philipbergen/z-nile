@@ -353,6 +353,56 @@ func SessionRoot(procs []Proc, self []int) (int, bool) {
 	return 0, false
 }
 
+// IsGoTestBinary reports whether command invokes a temporary `go-build*/*.test` binary outside macOS `.app/Contents/`.
+func IsGoTestBinary(command string) bool {
+	exe := strings.TrimPrefix(firstWord(command), "-")
+	if exe == "" || strings.Contains(exe, ".app/Contents/") {
+		return false
+	}
+	segs := strings.Split(exe, "/")
+	if len(segs) < 2 {
+		return false
+	}
+	base := segs[len(segs)-1]
+	if len(base) <= 5 || base == "..test" || !strings.HasSuffix(base, ".test") {
+		return false
+	}
+	for _, seg := range segs[:len(segs)-1] {
+		if strings.HasPrefix(seg, "go-build") {
+			return true
+		}
+	}
+	return false
+}
+
+// GoTestCommandInScope reports whether a `go-build*/*.test` command's executable path or `--dir` argument lies inside roots or scratch.
+func GoTestCommandInScope(command string, roots, scratch []string) bool {
+	if !IsGoTestBinary(command) {
+		return false
+	}
+	tokens := strings.Fields(command)
+	if len(tokens) == 0 {
+		return false
+	}
+	exe := strings.TrimPrefix(tokens[0], "-")
+	if inScope(exe, roots, scratch) {
+		return true
+	}
+	for i := 1; i < len(tokens); i++ {
+		tok := tokens[i]
+		if tok == "--dir" && i+1 < len(tokens) {
+			if inScope(tokens[i+1], roots, scratch) {
+				return true
+			}
+		} else if arg, ok := strings.CutPrefix(tok, "--dir="); ok {
+			if inScope(arg, roots, scratch) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // IsToolShell reports whether command is a Claude Code shell-snapshot tool shell.
 func IsToolShell(command string) bool {
 	return strings.Contains(command, "/shell-snapshots/")
@@ -475,7 +525,7 @@ func ownerless(p Proc, byPid map[int]Proc) bool {
 	at := p.PPID
 	for seen := 1; at != 1; seen++ {
 		parent, ok := byPid[at]
-		if !ok || seen > 64 || !Chain[Name(parent.Command)] {
+		if !ok || seen > 64 || !(Chain[Name(parent.Command)] || IsGoTestBinary(parent.Command)) {
 			return false
 		}
 		at = parent.PPID
@@ -532,6 +582,7 @@ func WantCwd(procs []Proc, opts Options) []int {
 		if p.UID == opts.UID && !selfSet[p.PID] {
 			if p.Deadline != "" ||
 				Orphanable[Name(p.Command)] ||
+				IsGoTestBinary(p.Command) ||
 				IsToolShell(p.Command) ||
 				(opts.HasUnder && p.PPID == opts.Under) ||
 				(opts.Conversation != "" && p.Conversation == opts.Conversation) {
@@ -565,7 +616,7 @@ func Decide(procs []Proc, opts Options) []Target {
 			continue
 		}
 		sheltered := underNet(p, byPid)
-		scoped := inScope(p.Cwd, opts.Roots, opts.Scratch)
+		scoped := inScope(p.Cwd, opts.Roots, opts.Scratch) || GoTestCommandInScope(p.Command, opts.Roots, opts.Scratch)
 		sessionShell := false
 		if opts.HasUnder && p.PPID == opts.Under {
 			if underIsAgy {
@@ -611,13 +662,13 @@ func Decide(procs []Proc, opts Options) []Target {
 		if scoped &&
 			hasStamp &&
 			stamp+int64(opts.Grace) < opts.Now &&
-			(Targets[name] || Interpreters[name]) &&
+			(Targets[name] || Interpreters[name] || IsGoTestBinary(p.Command)) &&
 			(!strings.Contains(p.Command, ".app/Contents/") || IsFrameworkPython(p.Command)) {
 			why = fmt.Sprintf("past its ./zn run deadline by %ds", opts.Now-stamp)
 		} else if sessionShell {
 			why = "started by the session that is ending"
 		} else if scoped &&
-			(Orphanable[name] || IsToolShell(p.Command)) &&
+			(Orphanable[name] || IsGoTestBinary(p.Command) || IsToolShell(p.Command)) &&
 			p.Age >= opts.MinAge &&
 			!sheltered &&
 			ownerless(p, byPid) {

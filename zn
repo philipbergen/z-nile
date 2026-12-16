@@ -3,6 +3,15 @@
 # The directory it is run from gives the project (a command's --project overrides it): ZN_CWD is that directory
 # relative to the checkout, and ZN_TOP the checkout, so the engine trusts ZN_CWD only when it runs in ZN_TOP.
 set -euo pipefail
+case ${BASH_SOURCE[0]} in
+*/*) _zn_boot_dir=${BASH_SOURCE[0]%/*} ;;
+*) _zn_boot_dir=. ;;
+esac
+if [[ -f $_zn_boot_dir/z-nile/lib/gitpath.sh ]]; then
+  source "$_zn_boot_dir/z-nile/lib/gitpath.sh"
+  zn_prefer_real_git_path
+fi
+unset _zn_boot_dir
 # Both-form parity switch (c0447): fail closed unless ZN_GO_BIN is an executable regular file.
 if [[ -n ${ZN_GO_BIN:-} ]]; then
   if [[ ! -f $ZN_GO_BIN || ! -x $ZN_GO_BIN ]]; then

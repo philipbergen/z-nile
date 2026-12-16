@@ -21,6 +21,7 @@ import (
 	cmdreap "znile/internal/cmd/reap"
 	cmdrun "znile/internal/cmd/run"
 	cmdsync "znile/internal/cmd/sync"
+	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/livecmd"
 	"znile/internal/payload"
@@ -512,8 +513,17 @@ func gitRepoTop(cwd string, env []string) (top string, rel string, ok bool) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", realCwd, "rev-parse", "--path-format=absolute", "--show-toplevel")
-	cmd.Env = cleanGitEnv(env)
+	cleanEnv := cleanGitEnv(env)
+	lookupEnv := cleanEnv
+	if lookupEnv == nil {
+		lookupEnv = os.Environ()
+	}
+	gitPath, err := gitx.LookGitInEnv(realCwd, lookupEnv)
+	if err != nil {
+		return "", "", false
+	}
+	cmd := exec.CommandContext(ctx, gitPath, "-C", realCwd, "rev-parse", "--path-format=absolute", "--show-toplevel")
+	cmd.Env = cleanEnv
 	out, err := cmd.Output()
 	if err != nil {
 		return "", "", false
@@ -563,7 +573,7 @@ func appendRokitBin(env, srcEnv []string) []string {
 			return out
 		}
 	}
-	return append(out, "PATH="+rokit)
+	return append(out, "PATH="+gitx.PreferRealGitPath("/usr/bin:/bin")+string(os.PathListSeparator)+rokit)
 }
 
 // runInTracker runs the engine in a host's tracker: zn takes the tracker's lock, prepares the worktree, then runs the

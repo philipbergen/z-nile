@@ -23,6 +23,10 @@ set -euo pipefail
 # not measure again. A row that cannot be written does not fail the gate, and nothing under a tracked path is written.
 if [[ -z "${ZN_MEASURED:-}" ]]; then
   root="$(cd "$(dirname "$0")/.." && pwd -P)"
+  if [[ -f "$root/z-nile/lib/gitpath.sh" ]]; then
+    source "$root/z-nile/lib/gitpath.sh"
+    zn_prefer_real_git_path
+  fi
   mode=affected
   for a in "$@"; do
     case "$a" in
@@ -51,6 +55,10 @@ if [[ -z "${ZN_MEASURED:-}" ]]; then
 fi
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.rokit/bin:$PATH"
+if [[ -f z-nile/lib/gitpath.sh ]]; then
+  source z-nile/lib/gitpath.sh
+  zn_prefer_real_git_path
+fi
 
 mode=affected
 plan=

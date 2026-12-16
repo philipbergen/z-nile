@@ -6,6 +6,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"znile/internal/gitx"
 )
 
 // LookPathInEnv resolves a bare executable name strictly against env's PATH and dir, never consulting os.Getenv("PATH") when env is non-nil.
@@ -24,7 +26,11 @@ func LookPathInEnv(name, dir string, env []string) (string, error) {
 		return "", &exec.Error{Name: name, Err: exec.ErrNotFound}
 	}
 	if env == nil {
-		return exec.LookPath(name)
+		p, err := exec.LookPath(name)
+		if err == nil && name == "git" {
+			return gitx.PreferRealGit(p), nil
+		}
+		return p, err
 	}
 	pathVal := "/usr/bin:/bin"
 	for _, kv := range env {
@@ -46,10 +52,14 @@ func LookPathInEnv(name, dir string, env []string) (string, error) {
 		cand := filepath.Join(base, name)
 		st, err := os.Stat(cand)
 		if err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
+			resolved := cand
 			if abs, absErr := filepath.Abs(cand); absErr == nil {
-				return abs, nil
+				resolved = abs
 			}
-			return cand, nil
+			if name == "git" {
+				resolved = gitx.PreferRealGit(resolved)
+			}
+			return resolved, nil
 		}
 	}
 	return "", &exec.Error{Name: name, Err: exec.ErrNotFound}

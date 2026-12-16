@@ -18,6 +18,7 @@ import (
 	"znile/internal/cmd/spendutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/dispatch"
+	"znile/internal/gitx"
 	"znile/internal/modelstep"
 	"znile/internal/projects"
 	"znile/internal/store"
@@ -562,7 +563,7 @@ func (d *dispatcher) realPath() string {
 			out = append(out, dir)
 		}
 	}
-	return strings.Join(out, string(filepath.ListSeparator))
+	return gitx.PreferRealGitPath(strings.Join(out, string(filepath.ListSeparator)))
 }
 
 // environ is a step's whole environment. A name added here goes on one of z-nile/lib/fence.sh's lists too, or a spec run would see it.

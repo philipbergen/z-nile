@@ -26,6 +26,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"znile/internal/gitx"
 )
 
 // gitTimeout bounds every git call.
@@ -197,7 +199,7 @@ func lookGit(env []string) (string, error) {
 			for _, d := range strings.Split(v, ":") {
 				p := filepath.Join(d, "git")
 				if st, err := os.Stat(p); filepath.IsAbs(d) && err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
-					return p, nil
+					return gitx.PreferRealGit(p), nil
 				}
 			}
 		}

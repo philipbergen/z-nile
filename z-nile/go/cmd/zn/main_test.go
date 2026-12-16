@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"znile/internal/fxtree"
+	"znile/internal/gitx"
 	"znile/internal/livecmd"
 	"znile/internal/payload"
 )
@@ -107,7 +108,7 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, err, err2)
 		os.Exit(2)
 	}
-	os.Setenv("PATH", decoy+":/usr/bin:/bin")
+	os.Setenv("PATH", gitx.PreferRealGitPath(decoy+":/usr/bin:/bin"))
 	os.Setenv("HOME", home)
 	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	// the engine run in-process never gets the terminal go test may have been started from, and no test stops its
@@ -600,5 +601,29 @@ func TestReworkEnvGuards(t *testing.T) {
 	f5.d.stdinIsTTY = func() bool { return false }
 	if code := run([]string{"rework", "--help"}, f5.d); code != 0 || len(f5.execs) != 0 || !strings.Contains(f5.out.String(), "usage: rework") {
 		t.Fatalf("--help exit %d execs %d out %q err %q", code, len(f5.execs), f5.out.String(), f5.errOut.String())
+	}
+}
+
+func TestWorkUIOpenAppRefusesDotTestLiveBin(t *testing.T) {
+	tmp := t.TempDir()
+	marker := filepath.Join(tmp, "ran")
+	dotTest := filepath.Join(tmp, "fake.test")
+	if err := os.WriteFile(dotTest, []byte("#!/bin/sh\necho ran > '"+marker+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(tmp, "alias-bin")
+	if err := os.Symlink(dotTest, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, bin := range []string{dotTest, link} {
+		f := newFake(t, false)
+		f.d.env = append(f.d.env, "ZN_LIVE_BIN="+bin)
+		openApp([]string{"--open"}, f.d)
+		if !strings.Contains(f.errOut.String(), "refusing .test ZN_LIVE_BIN") {
+			t.Fatalf("openApp(%s): stderr = %q, want refusal", bin, f.errOut.String())
+		}
+		if _, err := os.Stat(marker); err == nil {
+			t.Fatalf("openApp(%s) executed a .test binary", bin)
+		}
 	}
 }

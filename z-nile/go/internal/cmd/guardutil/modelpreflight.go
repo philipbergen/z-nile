@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"znile/internal/gitx"
 	"znile/internal/proc"
 )
 
@@ -531,16 +532,20 @@ func ResolveBinInDir(baseDir, name, pathEnv string) string {
 		if err != nil || st.IsDir() || st.Mode()&0o111 == 0 {
 			continue
 		}
+		resolved := cand
 		if realPath, err := filepath.EvalSymlinks(cand); err == nil && realPath != "" {
 			if abs, aerr := filepath.Abs(realPath); aerr == nil {
-				return abs
+				resolved = abs
+			} else {
+				resolved = realPath
 			}
-			return realPath
+		} else if abs, aerr := filepath.Abs(cand); aerr == nil {
+			resolved = abs
 		}
-		if abs, aerr := filepath.Abs(cand); aerr == nil {
-			return abs
+		if name == "git" {
+			return gitx.PreferRealGit(resolved)
 		}
-		return cand
+		return resolved
 	}
 	return ""
 }

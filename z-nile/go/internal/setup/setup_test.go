@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/setup"
 )
@@ -35,7 +36,7 @@ func TestMain(m *testing.M) {
 		}
 		kept = append(kept, entry)
 	}
-	os.Setenv("PATH", strings.Join(kept, string(os.PathListSeparator)))
+	os.Setenv("PATH", gitx.PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator))))
 	os.Setenv("HOME", home)
 	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	code := m.Run()

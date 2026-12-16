@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"znile/internal/fxtree"
+	"znile/internal/gitx"
 )
 
 // frontFixture is a host with `zn init` done, so its tracker is a clone of a bare tracker, plus a stand-in for the
@@ -128,7 +129,7 @@ func TestMain(m *testing.M) {
 		}
 		keptPath = append(keptPath, entry)
 	}
-	os.Setenv("PATH", strings.Join(keptPath, string(os.PathListSeparator)))
+	os.Setenv("PATH", gitx.PreferRealGitPath(strings.Join(keptPath, string(os.PathListSeparator))))
 	os.Setenv("HOME", home)
 	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	code := m.Run()
