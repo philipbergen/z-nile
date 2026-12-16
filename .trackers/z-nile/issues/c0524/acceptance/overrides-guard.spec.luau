@@ -113,6 +113,41 @@ local ALLOWED_OVERRIDES: { [string]: boolean } = {
 	[ov("f0486", "znlib.luau")] = true,
 	[ov("f0490", "root-project.spec.luau")] = true,
 	[ov("f0507", "runner.spec.luau")] = true,
+	-- W2 (2026-12-16, G11): parity, text-pin and fixture specs that landed or changed after the W1 prep
+	[ov("c0081", "publish-guard.spec.luau")] = true,
+	[ov("c0494", "lineup-invariants.spec.luau")] = true,
+	[ov("c0520", "projects.spec.luau")] = true,
+	[ov("c0521", "go-hygiene.spec.luau")] = true,
+	[ov("c0521", "reap-parity.luau")] = true,
+	[ov("c0522", "guess-and-rework.spec.luau")] = true,
+	[ov("c0522", "new-status-close.spec.luau")] = true,
+	[ov("c0522", "parity-cmds.spec.luau")] = true,
+	[ov("c0522", "raft-lifecycle-cmds.spec.luau")] = true,
+	[ov("c0523", "commit-finish-restack-salvage-done.spec.luau")] = true,
+	[ov("c0523", "parity-cmds.spec.luau")] = true,
+	[ov("c0523", "ready-stop-start.spec.luau")] = true,
+	[ov("c0523", "worktree-focus-check.spec.luau")] = true,
+	[ov("c0547", "audit-skills-doctor.spec.luau")] = true,
+	[ov("c0547", "model-capture-busy.spec.luau")] = true,
+	[ov("c0547", "parity-cmds.spec.luau")] = true,
+	[ov("c0547", "stack-checkdesign-lessons-trace.spec.luau")] = true,
+	[ov("c0552", "parity-cmds.spec.luau")] = true,
+	[ov("c0609", "docs-and-guards.spec.luau")] = true,
+	[ov("c0609", "gate-app-gocache.spec.luau")] = true,
+	[ov("c0609", "settings-luau.spec.luau")] = true,
+	[ov("c0609", "sync-async.spec.luau")] = true,
+	[ov("c0610", "docs-and-guards.spec.luau")] = true,
+	[ov("c0610", "worktree-prune-all-merged.spec.luau")] = true,
+	[ov("c0613", "check-and-finish-reuse.spec.luau")] = true,
+	[ov("c0613", "done-proof-reuse.spec.luau")] = true,
+	[ov("c0613", "go-parity.spec.luau")] = true,
+	[ov("c0613", "guards-and-docs.spec.luau")] = true,
+	[ov("c0614", "guards-and-docs.spec.luau")] = true,
+	[ov("d0634", "dispatch-gitpath.spec.luau")] = true,
+	[ov("d0634", "reap-gotest.spec.luau")] = true,
+	[ov("d0634", "shell-gitpath.spec.luau")] = true,
+	[ov("f0612", "bind-vet.spec.luau")] = true,
+	[ov("f0616", "docs-and-guards.spec.luau")] = true,
 }
 
 -- Non-white-box files allowed to retire whole files or individual cases per ### Spec replacements in c0524.md.
@@ -134,7 +169,99 @@ local RETIREMENT_FILES: { [string]: boolean } = {
 	[ov("d0603", "proc-guard.spec.luau")] = true,
 }
 
-local function isQ3CWhiteBox(baseText: string): boolean
+-- W2 (2026-12-16): the white-box retirement covers z-nile/tests/tooling/ too (go-migration.md, Owner Ruling #3).
+local TOOLING_PREFIX = "z-nile/" .. "tests/" .. "tooling/"
+-- The surviving tooling specs c0524 rewires onto Go zn (Design section 7 and W2 section 10); any other change to a
+-- tooling spec is a deletion of a white-box spec.
+local SURVIVING_TOOLING: { [string]: boolean } = {}
+for _, name in
+	{
+		"boundcmd-cap",
+		"cachepaths-shared-unit",
+		"fence-every-home",
+		"finish-deleted",
+		"gate-engine-guards",
+		"gate-proof-tracker",
+		"kzone",
+		"live-gate",
+		"luau-suspend-callers",
+		"migrate-odd",
+		"own-acceptance-callers",
+		"repo-fence",
+		"runner-children-env",
+		"runner-suspended-edges",
+		"settings",
+		"speccache-regressions",
+		"stack-fix",
+		"stack-land",
+		"trace-out-cache",
+		"tracker-guarded",
+		"watch-map",
+		"watchcmd-multi",
+	}
+do
+	SURVIVING_TOOLING[`{TOOLING_PREFIX}{name}.spec.luau`] = true
+end
+
+-- The shared test helpers c0524 may change, and how (W2): loops and scanners only lose entries for deleted files and
+-- modules, modelspin goes, testsettings arrives (moved from z-nile/lib/settings.luau).
+local LIB_PREFIX = "z-nile/" .. "tests/" .. "lib/"
+local LIB_CHANGED: { [string]: boolean } = {}
+for _, name in
+	{
+		"cachepaths",
+		"fence",
+		"fencerules",
+		"homespec",
+		"hostile",
+		"loops",
+		"scanners",
+		"speccache",
+		"suspend",
+	}
+do
+	LIB_CHANGED[`{LIB_PREFIX}{name}.luau`] = true
+end
+local LIB_DELETED: { [string]: boolean } = { [`{LIB_PREFIX}modelspin.luau`] = true }
+local LIB_ADDED: { [string]: boolean } =
+	{ [`{LIB_PREFIX}testsettings.luau`] = true, [`{LIB_PREFIX}donecheck.luau`] = true }
+
+-- the require targets of a Luau text's code lines (comments skipped)
+local function requiresOf(text: string): { string }
+	local out: { string } = {}
+	for line in string.gmatch(text, "[^\n]+") do
+		if string.match(line, "^%s*%-%-") == nil then
+			for target in string.gmatch(line, REQ_PAT) do
+				table.insert(out, target)
+			end
+		end
+	end
+	return out
+end
+
+-- a relative require resolved against the requiring file's folder, `..` collapsed (nil when it climbs out of the tree)
+local function resolveRelative(fromRel: string, target: string): string?
+	if string.sub(target, 1, 2) ~= "./" and string.sub(target, 1, 3) ~= "../" then
+		return nil
+	end
+	local parts: { string } = {}
+	for seg in string.gmatch(string.match(fromRel, "^(.*)/[^/]+$") or "", "[^/]+") do
+		table.insert(parts, seg)
+	end
+	for seg in string.gmatch(target, "[^/]+") do
+		if seg == ".." then
+			if #parts == 0 then
+				return nil
+			end
+			table.remove(parts)
+		elseif seg ~= "." then
+			table.insert(parts, seg)
+		end
+	end
+	return table.concat(parts, "/")
+end
+
+local function isQ3CWhiteBox(baseText: string, rel: string?): boolean
 	local enginePrefix = "@" .. "znile/engine/"
 	local libPrefix = "@" .. "znile/lib/"
 	local scriptsPrefix = "@" .. "scripts/"
@@ -151,6 +278,17 @@ local function isQ3CWhiteBox(baseText: string): boolean
 				or string.find(target, "modelspin", 1, true) ~= nil
 				or string.find(target, "ondisk", 1, true) ~= nil
 				or string.find(target, "c0120/checkpaths", 1, true) ~= nil
+			then
+				return true
+			end
+			local resolved = if rel then resolveRelative(rel, target) else nil
+			if
+				resolved
+				and (
+					string.sub(resolved, 1, #"z-nile/engine/") == "z-nile/engine/"
+					or string.sub(resolved, 1, #"z-nile/lib/") == "z-nile/lib/"
+					or string.sub(resolved, 1, #"scripts/") == "scripts/"
+				)
 			then
 				return true
 			end
@@ -223,6 +361,12 @@ local FORBIDDEN_PATTERNS = {
 	"lune run z-nile/go-parity",
 	"lune run z-nile/local-limit",
 	"lune run z-nile/watch-trace",
+	'"run", "z-nile/settings"',
+	'"run", "z-nile/proof-cache"',
+	'"run", "z-nile/static-cache"',
+	"lune run z-nile/settings",
+	"lune run z-nile/proof-cache",
+	"lune run z-nile/static-cache",
 }
 
 return t.spec("c0524 AC8 narrowed and Q3C-retired promoted acceptance spec guard", function(it)
@@ -233,6 +377,8 @@ return t.spec("c0524 AC8 narrowed and Q3C-retired promoted acceptance spec guard
 			local ownDir = `{ACC_PREFIX}{renamed.id("c0524")}`
 			local allFiles: { string } = {}
 			walkLuau(string.sub(ACC_PREFIX, 1, -2), ownDir, allFiles)
+			-- W2: the surviving tooling specs are held to the same patterns
+			walkLuau(string.sub(TOOLING_PREFIX, 1, -2), ownDir, allFiles)
 			table.sort(allFiles)
 			t.assert(#allFiles > 0, "expected promoted acceptance specs to exist")
 
@@ -282,7 +428,9 @@ return t.spec("c0524 AC8 narrowed and Q3C-retired promoted acceptance spec guard
 					if status == "D" then
 						-- Deletions are allowed only for Q3C white-box Engine Luau specs/helpers or explicit RETIREMENT_FILES
 						local show = process.exec("git", { "show", `{baseSha}:{rel}` }, { cwd = TOP })
-						if not RETIREMENT_FILES[rel] and not (show.ok and isQ3CWhiteBox(show.stdout)) then
+						if
+							not RETIREMENT_FILES[rel] and not (show.ok and isQ3CWhiteBox(show.stdout, rel))
+						then
 							table.insert(badDeletes, rel)
 						end
 						continue
@@ -321,6 +469,159 @@ return t.spec("c0524 AC8 narrowed and Q3C-retired promoted acceptance spec guard
 				t.expect(droppedCases).toEqual({})
 				t.expect(commentedOut).toEqual({})
 			end
+		end
+	)
+
+	it(
+		"white-box tooling retirement and the shared test helpers loops, scanners, modelspin, ondisk and checkpaths stay within c0524's coverage",
+		function()
+			-- 1. Permanent: no surviving spec or helper under z-nile/tests requires a retired white-box helper or a deleted
+			-- engine/lib module, and the scanning-loop list and the hostile sweep name only files and modules that exist.
+			local live: { string } = {}
+			walkLuau("z-nile/tests", "", live)
+			table.sort(live)
+			local reaching: { string } = {}
+			for _, rel in live do
+				if string.sub(rel, -5) == ".luau" then
+					for _, target in requiresOf(fs.readFile(`{TOP}/{rel}`)) do
+						local resolved = resolveRelative(rel, target)
+						if
+							string.find(target, "modelspin", 1, true)
+							or string.find(target, "ondisk", 1, true)
+							or string.find(target, "c0120/checkpaths", 1, true)
+							or string.sub(target, 1, #"@znile/engine/") == "@znile/engine/"
+							or string.sub(target, 1, #"@znile/lib/") == "@znile/lib/"
+							or (
+								resolved ~= nil
+								and (
+									string.sub(resolved, 1, 14) == "z-nile/engine/"
+									or string.sub(resolved, 1, 11) == "z-nile/lib/"
+								)
+							)
+						then
+							table.insert(reaching, `{rel}: {target}`)
+						end
+					end
+				end
+			end
+			t.expect(reaching).toEqual({})
+			for _, rel in
+				{
+					`{LIB_PREFIX}modelspin.luau`,
+					`{ACC_PREFIX}{renamed.id("c0042")}/ondisk.luau`,
+					`{ACC_PREFIX}{renamed.id("c0120")}/checkpaths.luau`,
+				}
+			do
+				t.expect(`{rel} exists: {fs.isFile(`{TOP}/{rel}`)}`).toBe(`{rel} exists: false`)
+			end
+			local loopsText = fs.readFile(`{TOP}/{LIB_PREFIX}loops.luau`)
+			local staleLoops: { string } = {}
+			for key in string.gmatch(loopsText, '\n\t%["([^"]+%.luau)"%]%s*=%s*{') do
+				if not fs.isFile(`{TOP}/{key}`) then
+					table.insert(staleLoops, key)
+				end
+			end
+			t.expect(staleLoops).toEqual({})
+			local scannersText = fs.readFile(`{TOP}/{LIB_PREFIX}scanners.luau`)
+			t.expect(string.find(scannersText, 'module = "@znile/', 1, true) == nil).toBe(true)
+
+			-- 2. Sequestered: the branch's changes to z-nile/tests/tooling and z-nile/tests/lib stay within the coverage.
+			if not IS_SEQUESTERED then
+				return
+			end
+			local mb = process.exec("git", { "merge-base", "origin/main", "HEAD" }, { cwd = TOP })
+			t.assert(mb.ok, `git merge-base origin/main HEAD failed: {mb.stderr}`)
+			local baseSha = trim(mb.stdout)
+			local diff = process.exec(
+				"git",
+				{ "diff", "--name-status", "--no-renames", baseSha, "HEAD", "--", TOOLING_PREFIX, LIB_PREFIX },
+				{ cwd = TOP }
+			)
+			t.assert(diff.ok, `git diff failed: {diff.stderr}`)
+			local outside: { string } = {}
+			local dropped: { string } = {}
+			for line in string.gmatch(diff.stdout, "[^\n]+") do
+				local status, rel = string.match(line, "^(%S+)\t(.+)$")
+				if not status or not rel then
+					continue
+				end
+				local inTooling = string.sub(rel, 1, #TOOLING_PREFIX) == TOOLING_PREFIX
+				if inTooling then
+					if string.sub(rel, -10) == ".watch.txt" then
+						continue
+					end
+					if status == "D" then
+						local show = process.exec("git", { "show", `{baseSha}:{rel}` }, { cwd = TOP })
+						if not (show.ok and isQ3CWhiteBox(show.stdout, rel)) then
+							table.insert(outside, `{rel}: deleted but not white-box`)
+						end
+					elseif not SURVIVING_TOOLING[rel] then
+						table.insert(outside, `{rel}: {status} outside the surviving tooling list`)
+					elseif status == "M" then
+						local show = process.exec("git", { "show", `{baseSha}:{rel}` }, { cwd = TOP })
+						if show.ok then
+							local headCases: { [string]: boolean } = {}
+							for _, name in extractCases(fs.readFile(`{TOP}/{rel}`)) do
+								headCases[name] = true
+							end
+							for _, name in extractCases(show.stdout) do
+								if not headCases[name] then
+									table.insert(dropped, `{rel}: dropped case "{name}"`)
+								end
+							end
+						end
+					end
+				else
+					local ok = (status == "M" and LIB_CHANGED[rel])
+						or (status == "D" and LIB_DELETED[rel])
+						or (status == "A" and LIB_ADDED[rel])
+					if not ok then
+						table.insert(outside, `{rel}: {status} outside the helper coverage`)
+					end
+				end
+			end
+			t.expect(outside).toEqual({})
+			t.expect(dropped).toEqual({})
+
+			-- loops and scanners only lose the entries of deleted files and modules
+			local function keysOf(text: string, pat: string): { [string]: boolean }
+				local out: { [string]: boolean } = {}
+				for k in string.gmatch(text, pat) do
+					out[k] = true
+				end
+				return out
+			end
+			local baseLoops = process.exec(
+				"git",
+				{ "show", `{baseSha}:{LIB_PREFIX}loops.luau` },
+				{ cwd = TOP }
+			)
+			t.assert(baseLoops.ok, "git show loops.luau at the merge base failed")
+			local headLoopKeys = keysOf(loopsText, '\n\t%["([^"]+)"%]%s*=%s*{')
+			local wrongLoops: { string } = {}
+			for key in keysOf(baseLoops.stdout, '\n\t%["([^"]+)"%]%s*=%s*{') do
+				if not headLoopKeys[key] and fs.isFile(`{TOP}/{key}`) then
+					table.insert(wrongLoops, key)
+				end
+			end
+			table.sort(wrongLoops)
+			t.expect(wrongLoops).toEqual({})
+			local baseScanners = process.exec(
+				"git",
+				{ "show", `{baseSha}:{LIB_PREFIX}scanners.luau` },
+				{ cwd = TOP }
+			)
+			t.assert(baseScanners.ok, "git show scanners.luau at the merge base failed")
+			local headNames = keysOf(scannersText, 'name = "([^"]+)"')
+			local wrongCases: { string } = {}
+			for name, module in string.gmatch(baseScanners.stdout, 'name = "([^"]+)",%s*module = "([^"]+)"') do
+				local mod: string = module or ""
+				if not headNames[name] and string.sub(mod, 1, 7) ~= "@znile/" then
+					table.insert(wrongCases, `{name} ({mod})`)
+				end
+			end
+			table.sort(wrongCases)
+			t.expect(wrongCases).toEqual({})
 		end
 	)
 end)
