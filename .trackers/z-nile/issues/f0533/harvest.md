@@ -1,0 +1,15 @@
+- design-review-001 F1 (erred zz-test, upstream z-design): one-off: the sequestered tests were written against a prototype of the rules only, so no test had run past its `zn dream` call; E12's prototype adapter now runs every one to its end
+- design-review-001 F2 (erred zz-test, upstream z-design): zz-test/tests-never-fire-real-kills
+- design-review-001 F3 (erred z-design): one-off: the landing was taken from a path log that ignored compactions; now read with the tracker's own map readers, as lesson zz-rules/item-history-spans-moves-and-compaction (outside this step group) says
+- design-review-001 F4 (erred z-design): one-off: the proposed case was shaped from f0529's input.md alone, not its whole case folder and id pattern
+- design-review-001 F5 (erred z-design): one-off: the expect derivations were not run on E4's week; E11 now measures them, as lesson zz-test/measure-hand-written-readers-on-the-corpus (outside this step group) says
+- design-review-001 F6 (erred zz-test, upstream z-design): one-off: no test fixed the clock or put a subject between the 1d and 7d edges
+- design-review-001 F7 (erred z-design): one-off: the scan was designed as a deny list of absolute paths over inputs that carry no tool name
+- design-review-001 F8 (erred z-design): one-off: the one real model call moved to Phase 1 without a stop rule after this session refused it
+- design-review-001 F9 (erred z-design): one-off: "two tickets" was counted by item id, so a raft and its member, or two entries of one ticket, counted twice
+- design-review-001 F10 (erred z-design): one-off: E5's dead paths were accepted without judging each one
+- design-review-001 F11 (erred zz-test, upstream z-design): one-off: check.sh's go test lines were not wrapped in the signal jail f0529's use
+- design-review-001 F12 (erred z-design): one-off: the guard-scan dry run was recorded as covering Go files the scan never reads; the gap is added to lesson zz-test/dry-run-promoted-specs-under-the-guard-scan (outside this step group)
+- design-review-001 F13 (erred z-design): z-design/probe-free-cli-lines-in-prep
+- design-review-001 F14 (erred z-design): one-off: the docs specs were named to run while Luau specs are suspended, as lesson zz-test/no-vacuous-pass (outside this step group) warns
+- design-review-001 F15 (erred z-design): z-design/open-bullets-use-finding-ids
