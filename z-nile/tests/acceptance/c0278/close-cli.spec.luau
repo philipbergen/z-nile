@@ -113,6 +113,8 @@ return t.spec("c0278 ./zn close", function(it)
 					"moot: seeded closed"
 				),
 				[`{ISSUES}/c0650/c0650.md`] = issue("c0650", "new-amber-otter-lynx", "draft"),
+				-- c0638: c0660 is closed only by a close run in the main checkout (f0618's worktree-free close)
+				[`{ISSUES}/c0660/c0660.md`] = issue("c0660", "new-amber-otter-lynx", "draft"),
 				[`{ISSUES}/c0550/design-review-001.md`] = "# Design review 001\n\ndepends_on: [c0650]\n",
 			}
 			for _, p in
@@ -231,16 +233,57 @@ return t.spec("c0278 ./zn close", function(it)
 		end
 	)
 
-	it("close refuses in the main checkout and, without --carry, without an origin", function()
-		refused(f.main, { "close", "c0590", "--reason", REASON }, nil, "must run inside a worktree")
-		refused(
-			W,
-			{ "close", "c0590", "--reason", REASON },
-			{ PICKMAN_PUBLISH = "0" },
-			"needs an origin remote",
-			"--carry"
-		)
-	end)
+	it(
+		"close --carry refuses in the main checkout; a published close there refuses or publishes without a worktree; without --carry, without an origin, it refuses",
+		function()
+			-- c0638 override: f0618 may publish a close from the main checkout (tracker plumbing, no worktree); --carry,
+			-- which writes this tree, never runs there
+			local function clean(): string
+				return fixture.git(f.main, { "status", "--porcelain", "--untracked-files=all" })
+			end
+			local head, status, trees =
+				fixture.git(f.main, { "rev-parse", "HEAD" }),
+				clean(),
+				fixture.git(f.main, { "worktree", "list" })
+			refused(
+				f.main,
+				{ "close", "c0660", "--carry", "--reason", REASON },
+				nil,
+				"must run inside a worktree"
+			)
+			local doc = `{ISSUES}/c0660/c0660.md`
+			local before, oldTip = onOrigin(doc) :: string, tip()
+			local r = tr(f.main, { "close", "c0660", "--reason", REASON })
+			if r.ok then
+				t.expect(has(r.stdout, "closed c0660 on origin/main")).toBe(true)
+				t.expect(fixture.git(f.origin, { "rev-parse", "main^" })).toBe(oldTip)
+				t.expect(
+					fixture.git(
+						f.origin,
+						{ "diff-tree", "-r", "--no-renames", "--name-status", "main^", "main" }
+					)
+				).toBe(`M\t{doc}`)
+				t.expect(fixture.git(f.origin, { "log", "-1", "--format=%s", "main" }))
+					.toBe("tracker: close c0660 won't do")
+				local after = onOrigin(doc) :: string
+				t.expect(after).toBe(closedAs(before, statusOf(after), REASON))
+			else
+				t.expect(has(r.stderr .. r.stdout, "must run inside a worktree")).toBe(true)
+				t.expect(tip()).toBe(oldTip)
+			end
+			-- either way the main checkout is not written and no worktree is made
+			t.expect(fixture.git(f.main, { "rev-parse", "HEAD" })).toBe(head)
+			t.expect(clean()).toBe(status)
+			t.expect(fixture.git(f.main, { "worktree", "list" })).toBe(trees)
+			refused(
+				W,
+				{ "close", "c0590", "--reason", REASON },
+				{ PICKMAN_PUBLISH = "0" },
+				"needs an origin remote",
+				"--carry"
+			)
+		end
+	)
 
 	it(
 		"close --carry edits only this tree's document, the same bytes but the stamp, and publishes nothing",

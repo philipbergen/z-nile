@@ -3,6 +3,9 @@
 -- records the approval in a detached worktree of origin/main it makes and removes, and publishes it in the same
 -- command; the refusals come first; a failed publish or publishing off keeps the record and names
 -- `./zn approve <id> --publish`, which finds it from anywhere. The fixture is .cache/c0369-approve-main.
+-- c0638 override: f0618 may record a merged design with no worktree (tracker plumbing): then no
+-- .worktree/.approve-<id> is made, and a record it could not publish is kept as a commit under a ref outside
+-- refs/heads/, refs/remotes/ and refs/tags/ instead; every case accepts either, and pins the same contract.
 -- Approving goes through `script`, which allocates a terminal; the spec process itself has none, and the exit code is
 -- echoed inside `script`, whose own code is not ./zn's. Every ready design carries an explainer page that names its
 -- contract, the opener is a stub first on PATH and `yes y |` answers at the terminal, so every case passes with or
@@ -156,6 +159,43 @@ return t.spec("c0369 one approve from anywhere records and publishes", function(
 	local function rowsOnMain(): number
 		return lines(onMain(`{ISSUE}/approval.md`)) - 2 -- less the title and the header
 	end
+	-- c0638: the commit a ref outside refs/heads/, refs/remotes/ and refs/tags/ holds whose subject is
+	-- `tracker: approve <id>` and which origin's main does not have (f0618's kept record), or nil
+	local function heldRecord(): string?
+		local refs = fixture.git(f.main, { "for-each-ref", "--format=%(objectname) %(refname)" })
+		for found, name in string.gmatch(refs, "(%x+) (%S+)") do
+			local sha: string, ref: string = found or "", name or ""
+			local branchy = string.match(ref, "^refs/heads/")
+				or string.match(ref, "^refs/remotes/")
+				or string.match(ref, "^refs/tags/")
+			if
+				not branchy
+				and fixture.git(f.main, { "log", "-1", "--format=%s", sha }) == `tracker: approve {ID}`
+				and not fixture.exec(f.origin, "git", { "merge-base", "--is-ancestor", sha, "main" }).ok
+			then
+				return sha
+			end
+		end
+		return nil
+	end
+	-- c0638: the approval.md of the record a failed publish kept: in the command's worktree (today), or in a ref
+	-- (f0618); the second value says it was the worktree
+	local function kept(): (string, boolean)
+		if fs.isDir(scratch) then
+			t.expect(fixture.git(scratch, { "log", "-1", "--format=%s" })).toBe(`tracker: approve {ID}`)
+			return fs.readFile(`{scratch}/{ISSUE}/approval.md`), true
+		end
+		local sha = heldRecord()
+		if sha == nil then
+			error(`the failed publish kept no record: no .worktree/.approve-{ID} and no ref holds one`, 2)
+		end
+		return fixture.git(f.main, { "show", `{sha}:{ISSUE}/approval.md` }), false
+	end
+	-- c0638: nothing of the command's own is left: neither its worktree nor a kept record
+	local function noneKept()
+		t.expect(fs.isDir(scratch)).toBe(false)
+		t.expect(heldRecord()).toBe(nil)
+	end
 
 	it("sets up a design that merged to main with no approval", function()
 		f = trackerfix.new(MAIN_NAME, seed())
@@ -211,16 +251,28 @@ return t.spec("c0369 one approve from anywhere records and publishes", function(
 		t.expect(fs.isDir(scratch)).toBe(false)
 	end)
 
-	it("refuses when its own worktree's path is taken by something else, naming the path", function()
-		fixture.git(f.main, { "worktree", "add", "-q", "-b", "taken", scratch, "HEAD" })
-		local commits = count()
-		local r = approve(f.main)
-		t.expect(r.ok).toBe(false)
-		t.expect(has(say(r), `.worktree/.approve-{ID} is in the way`)).toBe(true)
-		t.expect(count()).toBe(commits)
-		t.expect(fixture.git(scratch, { "log", "-1", "--format=%s" })).toBe("design: Hash the contract.")
-		fixture.git(f.main, { "worktree", "remove", scratch })
-	end)
+	it(
+		"refuses when its own worktree's path is taken by something else, naming the path, or, making no worktree, leaves that path alone",
+		function()
+			fixture.git(f.main, { "worktree", "add", "-q", "-b", "taken", scratch, "HEAD" })
+			local commits = count()
+			local tipBefore = fixture.git(f.origin, { "rev-parse", "main" })
+			local r = approve(f.main)
+			if r.ok then
+				-- c0638 override: f0618 makes no worktree, so nothing is in its way and it published; the fixture's origin
+				-- is set back so the cases below start from a design with no approval
+				t.expect(has(say(r), `published {ID} to origin/main: it counts now`)).toBe(true)
+				t.expect(count()).toBe(commits + 1)
+				fixture.git(f.origin, { "update-ref", "refs/heads/main", tipBefore })
+			else
+				t.expect(has(say(r), `.worktree/.approve-{ID} is in the way`)).toBe(true)
+				t.expect(count()).toBe(commits)
+			end
+			t.expect(fixture.git(scratch, { "log", "-1", "--format=%s" })).toBe("design: Hash the contract.")
+			t.expect(fixture.git(scratch, { "status", "--porcelain" })).toBe("")
+			fixture.git(f.main, { "worktree", "remove", scratch })
+		end
+	)
 
 	it(
 		"from the main checkout records and publishes a merged design in one command, and writes no checkout",
@@ -228,7 +280,8 @@ return t.spec("c0369 one approve from anywhere records and publishes", function(
 			local commits = count()
 			local head = fixture.git(f.main, { "rev-parse", "HEAD" })
 			local out = must(approve(f.main))
-			local hash = string.match(out, `approved {ID} (%x+) in a worktree of origin/main`)
+			-- c0638 override: where it records is said before (`approving in origin/main`), not in this line
+			local hash = string.match(out, `approved {ID} (%x+)`)
 			if not hash then
 				error(out)
 			end
@@ -281,18 +334,23 @@ return t.spec("c0369 one approve from anywhere records and publishes", function(
 		t.expect(has(say(off), "but it does not count yet: publishing is off")).toBe(true)
 		t.expect(has(say(off), `Retry: ./zn approve {ID} --publish`)).toBe(true)
 		t.expect(count()).toBe(commits)
-		t.expect(fs.isDir(scratch)).toBe(true) -- the command's worktree is kept after a failure
-		t.expect(fixture.git(scratch, { "log", "-1", "--format=%s" })).toBe(`tracker: approve {ID}`)
-		local kept = fs.readFile(`{scratch}/{ISSUE}/approval.md`)
+		local record, inWorktree = kept() -- the record is kept after a failure (c0638: in the worktree or a ref)
 		-- the plain command, asked again, publishes what was recorded and records nothing new
 		local out = must(approve(f.main))
-		t.expect(has(out, `{ID}: publishing from .worktree/.approve-{ID}`)).toBe(true)
+		t.expect(
+			has(
+				out,
+				if inWorktree
+					then `{ID}: publishing from .worktree/.approve-{ID}`
+					else `{ID}: publishing from `
+			)
+		).toBe(true)
 		t.expect(has(out, `approved {ID} `)).toBe(false)
 		t.expect(has(out, `published {ID} to origin/main: it counts now`)).toBe(true)
 		t.expect(count()).toBe(commits + 1)
-		t.expect(onMain(`{ISSUE}/approval.md`)).toBe((string.gsub(kept, "%s+$", "")))
+		t.expect(onMain(`{ISSUE}/approval.md`)).toBe((string.gsub(record, "%s+$", "")))
 		t.expect(rowsOnMain()).toBe(3)
-		t.expect(fs.isDir(scratch)).toBe(false)
+		noneKept()
 	end)
 
 	it(
@@ -304,23 +362,20 @@ return t.spec("c0369 one approve from anywhere records and publishes", function(
 			local failed = approve(f.main)
 			refuse(f.origin, false)
 			t.expect(failed.ok).toBe(false)
-			t.expect(
-				has(say(failed), `{ID}: approved in a worktree of origin/main, but it does not count yet: `)
-			)
-				.toBe(true)
+			-- c0638 override: where it was approved is not pinned (a worktree of origin/main, or none)
+			t.expect(has(say(failed), `{ID}: approved in `)).toBe(true)
+			t.expect(has(say(failed), `, but it does not count yet: `)).toBe(true)
 			t.expect(has(say(failed), `Retry: ./zn approve {ID} --publish`)).toBe(true)
 			t.expect(count()).toBe(commits)
-			-- the record stays, committed, in the command's worktree
-			t.expect(fs.isDir(scratch)).toBe(true) -- the command's worktree is kept after a failure
-			t.expect(fixture.git(scratch, { "log", "-1", "--format=%s" })).toBe(`tracker: approve {ID}`)
-			local kept = fs.readFile(`{scratch}/{ISSUE}/approval.md`)
-			t.expect(lines(kept)).toBe(6)
+			-- the record stays, committed, in the command's worktree (c0638: or in a ref)
+			local record = kept()
+			t.expect(lines(record)).toBe(6)
 			local out = must(approve(other, { "--publish" }))
 			t.expect(has(out, `published {ID} to origin/main: it counts now`)).toBe(true)
 			t.expect(count()).toBe(commits + 1)
 			-- the row published is the one recorded at the first attempt
-			t.expect(onMain(`{ISSUE}/approval.md`)).toBe((string.gsub(kept, "%s+$", "")))
-			t.expect(fs.isDir(scratch)).toBe(false)
+			t.expect(onMain(`{ISSUE}/approval.md`)).toBe((string.gsub(record, "%s+$", "")))
+			noneKept()
 			local again = must(approve(f.main, { "--publish" }))
 			t.expect(has(again, `{ID} is already approved on origin/main`)).toBe(true)
 		end
@@ -334,8 +389,7 @@ return t.spec("c0369 one approve from anywhere records and publishes", function(
 			local failed = approve(f.main)
 			refuse(f.origin, false)
 			t.expect(failed.ok).toBe(false)
-			t.expect(fs.isDir(scratch)).toBe(true) -- the command's worktree is kept after a failure
-			t.expect(fixture.git(scratch, { "log", "-1", "--format=%s" })).toBe(`tracker: approve {ID}`)
+			kept() -- the record is kept after a failure (c0638: in the command's worktree or a ref)
 			redesign("A sixth design.")
 			-- the retry has nothing: the record is of a design that is nobody's now
 			local commits = count()
@@ -344,12 +398,12 @@ return t.spec("c0369 one approve from anywhere records and publishes", function(
 			t.expect(has(say(retry), `{ID} has no recorded approval to publish. Run ./zn approve {ID}.`))
 				.toBe(true)
 			t.expect(count()).toBe(commits)
-			-- the plain command approves main's design in the same worktree, moved to origin/main
+			-- the plain command approves main's design (in the same worktree, moved to origin/main, or with none)
 			local out = must(approve(f.main))
 			t.expect(before(out, `approved {ID} `, `published {ID} to origin/main: it counts now`)).toBe(true)
 			t.expect(count()).toBe(commits + 1)
 			t.expect(rowsOnMain()).toBe(5) -- the fifth design's row was never published
-			t.expect(fs.isDir(scratch)).toBe(false)
+			noneKept()
 			fixture.git(f.main, { "pull", "-q", "origin", "main" })
 			t.expect(fixture.exec(f.main, "./zn", { "approve", ID, "--check" }).ok).toBe(true)
 		end

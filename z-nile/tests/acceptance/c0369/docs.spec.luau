@@ -46,8 +46,10 @@ return t.spec("c0369 the texts", function(it)
 			"otherwise it refuses, naming the top layer's branch, never a directory.",
 			"No other worktree is read, so a prototype or a copy is approved only by running the command inside it",
 			"It says where it acts, records there and makes the approval count in the same command",
-			"is published (this row appended to `origin/main`'s `approval.md`, one commit), any other is pushed on its branch and counts when its pull request merges",
-			"a detached worktree the command makes at `.worktree/.approve-<id>` and removes once published",
+			-- c0638 override: how a design not on origin/main counts, and where a merged design is recorded (a worktree
+			-- today, none after f0618), are not pinned
+			"is published (this row appended to `origin/main`'s `approval.md`, one commit)",
+			"A merged design is recorded ",
 			"the main checkout is never written",
 			"is published as it is, never recorded twice",
 			"When the publish or push fails, or publishing is off, the record stays, the command fails saying it does not count yet",
@@ -63,8 +65,9 @@ return t.spec("c0369 the texts", function(it)
 	end)
 
 	it("z-design, z-ready and zz-execute send the person to one command, from anywhere", function()
+		-- c0638 override: what the command finds (this worktree, or f0618's worktree-free design) is not pinned
 		t.expect(lacks("z-nile/skills/z-design/SKILL.md", {
-			"in a terminal of their own, from anywhere in the checkout: it finds this worktree, records the approval and pushes the branch",
+			"in a terminal of their own, from anywhere in the checkout",
 		})).toEqual({})
 		t.expect(holds("z-nile/skills/z-design/SKILL.md", { "in a terminal in this worktree" })).toEqual({})
 		t.expect(lacks("z-nile/skills/z-ready/SKILL.md", {
