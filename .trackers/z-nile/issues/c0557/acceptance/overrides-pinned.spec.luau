@@ -1,13 +1,15 @@
 --!strict
--- c0557 AC5: All 33 overridden promoted acceptance specs stay strictly within c0557's Overrides:
+-- c0557 AC5: All 34 overridden promoted acceptance specs stay strictly within c0557's Overrides:
 -- (checked against working tree + untracked files across all 8 project homes including artillery),
 -- preserve every it(...) case and assertion under whole-file @tests/lib/pin verification (killing
 -- pin.joined and pin.without mutants, including c0447/go-status.spec.luau, c0114/gate-cover.spec.luau,
--- and the 6 rewired non-acceptance specs including repo-fence.spec.luau), and leave zero legacy
--- @scripts/, @znile/engine/, or @znile/lib/ imports in the 31 decoupled promoted specs.
+-- c0172/narrowed.spec.luau (W3: only its gate-cover row's digest follows gate-cover's new text), and the 6
+-- rewired non-acceptance specs including repo-fence.spec.luau), and leave zero legacy @scripts/,
+-- @znile/engine/, or @znile/lib/ imports in the 31 decoupled promoted specs.
 local fs = require("@lune/fs")
 local pin = require("@tests/lib/pin")
 local process = require("@lune/process")
+local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 
 local function trim(s: string): string
@@ -126,6 +128,15 @@ local GATE_COVER_OLD_MSG =
 local GATE_COVER_NEW_MSG =
 	`\t\t\tt.expect(has(broken.stdout .. broken.stderr, "{NEW_TEST_PROJECTS_PATH} does not load"))`
 
+-- W3 (R0301 final-review-001 F1): c0172/narrowed.spec.luau pins gate-cover's whole text by the SHA-256 of its exact
+-- text (item ids masked, CRLF made LF; c0172's own `exact`), so gate-cover's edit changes that one row and no other.
+local NARROWED_SPEC = "z-nile/tests/acceptance/c0172/narrowed.spec.luau"
+local function c0172Digest(text: string): string
+	local exact = string.gsub(text, "\r\n", "\n")
+	exact = string.gsub(exact, "%f[%w_][fdcR]%d+%f[^%w_]", "ID")
+	return serde.hash("sha256", exact)
+end
+
 local GO_STATUS_SPEC = "z-nile/tests/acceptance/c0447/go-status.spec.luau"
 local GO_STATUS_OLD_BLOCK = table.concat({
 	'\t\t\t\t\t"z-nile/tests/lib/scanners.luau",',
@@ -186,9 +197,9 @@ end
 
 return t.spec("c0557 AC5 overridden promoted acceptance specs pinned", function(it)
 	it(
-		"all 33 overridden promoted acceptance specs preserve cases and assertions under whole-file pin verification",
+		"all 34 overridden promoted acceptance specs preserve cases and assertions under whole-file pin verification",
 		function()
-			-- 0. When sequestered, verify every merge-base anchor up front so prep proves all 39 baseSha anchors
+			-- 0. When sequestered, verify every merge-base anchor up front so prep proves all 40 baseSha anchors
 			local baseSha = ""
 			local expectedDigests: { [string]: string } = {}
 			if IS_SEQUESTERED then
@@ -211,6 +222,22 @@ return t.spec("c0557 AC5 overridden promoted acceptance specs pinned", function(
 				t.assert(gcCount2 == 1, `gate-cover.spec.luau base msg moved: count={gcCount2}`)
 				expectedDigests[GATE_COVER_SPEC] = pin.digest(expGc)
 
+				-- c0172/narrowed: the base text with only gate-cover's row changed, from the digest of gate-cover's base
+				-- text to the digest of gate-cover's text as it stands (whatever whitespace the build gave it)
+				local nShow = process.exec("git", { "show", `{baseSha}:{NARROWED_SPEC}` }, { cwd = TOP })
+				t.assert(nShow.ok, `git show {baseSha}:{NARROWED_SPEC} failed: {nShow.stderr}`)
+				local gcNow = fs.readFile(`{TOP}/{GATE_COVER_SPEC}`)
+				local expN, nCount = replaceLiteralAll(
+					nShow.stdout,
+					`"{c0172Digest(gcShow.stdout)}"`,
+					`"{c0172Digest(gcNow)}"`
+				)
+				t.assert(
+					nCount == 1,
+					`c0172/narrowed.spec.luau base row for gate-cover moved: count={nCount}`
+				)
+				expectedDigests[NARROWED_SPEC] = pin.digest(expN)
+
 				local gsShow = process.exec("git", { "show", `{baseSha}:{GO_STATUS_SPEC}` }, { cwd = TOP })
 				t.assert(gsShow.ok, `git show {baseSha}:{GO_STATUS_SPEC} failed: {gsShow.stderr}`)
 				local expGs, gsCount =
@@ -223,6 +250,7 @@ return t.spec("c0557 AC5 overridden promoted acceptance specs pinned", function(
 			local allowed: { [string]: boolean } = {
 				[GATE_COVER_SPEC] = true,
 				[GO_STATUS_SPEC] = true,
+				[NARROWED_SPEC] = true,
 			}
 			for _, ov in PROMOTED_REWIRE do
 				allowed[ov.path] = true
@@ -338,6 +366,15 @@ return t.spec("c0557 AC5 overridden promoted acceptance specs pinned", function(
 				local gsHead = fs.readFile(`{TOP}/{GO_STATUS_SPEC}`)
 				t.expect(`{GO_STATUS_SPEC} digest {pin.digest(gsHead)}`)
 					.toBe(`{GO_STATUS_SPEC} digest {expectedDigests[GO_STATUS_SPEC]}`)
+
+				-- Whole-file anchored merge-base digest pin for c0172/narrowed.spec.luau (W3), and its gate-cover row
+				-- names the digest of gate-cover's exact text, so c0172's own case passes
+				local nHead = fs.readFile(`{TOP}/{NARROWED_SPEC}`)
+				t.expect(`{NARROWED_SPEC} digest {pin.digest(nHead)}`)
+					.toBe(`{NARROWED_SPEC} digest {expectedDigests[NARROWED_SPEC]}`)
+				local gcRow = `"{c0172Digest(gcHead)}"`
+				t.expect(`{NARROWED_SPEC} names {gcRow}: {string.find(nHead, gcRow, 1, true) ~= nil}`)
+					.toBe(`{NARROWED_SPEC} names {gcRow}: true`)
 
 				-- Mutant kill checks: pin.joined and pin.without must fail the whole-file digest on both
 				-- a rewired game spec and narrowed c0447/go-status.spec.luau
