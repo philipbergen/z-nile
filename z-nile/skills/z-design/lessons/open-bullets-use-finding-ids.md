@@ -10,3 +10,5 @@ The gate that refuses `./zn approve`, `./zn status <id> prepared` and `./zn read
 **Why:** c0264's re-prep listed seven decisions as `- R1` to `- R7` bullets; the reviewer found the gate would let the issue be approved with all of them unruled.
 
 **How to apply:** write each decision as `- F<n>: <the point>. Answer: ... Decision: ...` (nest sub-points inside one bullet), and when the user rules, add the `Decided with the user (date)` line to the Problem.
+
+**Also** (f0533 design review 001 F15): an experiment's finding written as a bare bullet under Open to the human (no `F<n>`) reads as a note the gate never sees; put a finding in its Unknowns entry and keep the open list for rulings.

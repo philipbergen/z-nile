@@ -13,3 +13,5 @@ On 2026-12-14 (`d0603`), `TestDriveKillsGroup` called real `KillGroup(1)` and `K
 **How to apply:**
 - Prove destructive or machine-wide guards (`kill`, `pkill`, `launchctl`, `rm` outside the fixture) through an injected recording function (or fixture-local target) rather than real syscalls, asserting both that the guard refuses bad inputs and never invokes the recorder.
 - Never run mutants against uncontained code that can signal or delete outside its fixture; run signal-using tests and mutant checks inside a signal-confining sandbox or with real signaling replaced by a recorder.
+
+**Also** (f0533 design review 001 F2): a black-box test that puts fake `launchctl`, `crontab` or a model CLI first on `PATH` still leaves the real ones behind it, so a wrong build or a mutant that resolves the name another way reaches the real tool. Give the built binary a `PATH` of only the fixture's fakes and links to the plain tools it needs, and fail the test when a forbidden name resolves anywhere else; keep mutants of tool resolution and refusal in-package against a recording fake runner.
