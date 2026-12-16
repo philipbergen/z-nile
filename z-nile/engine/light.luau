@@ -76,6 +76,7 @@ light.PROTECTED = {
 		"z-nile/engine/spectrace.luau",
 		"z-nile/engine/boundcmd.luau",
 		"z-nile/engine/trackerstate.luau",
+		"z-nile/engine/bindvet.luau",
 		"z-nile/engine/broker.luau",
 		"z-nile/engine/closing.luau",
 		"z-nile/engine/paths.luau",

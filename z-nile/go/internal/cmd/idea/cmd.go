@@ -180,63 +180,113 @@ func (s *stage) path() string {
 	return "/usr/bin:/bin"
 }
 
-// call makes one supervised call, records what it cost and returns the model's words and its id.
-func (s *stage) call(spec guardutil.Spec, prompt, phase string, accept func(string) bool) (string, string, error) {
-	driven := modelstep.Drive(s.ctx, modelstep.DriveRequest{
-		Spec: modelstep.ModelSpec{CLI: spec.CLI, Runtime: spec.Runtime, Model: spec.Model, Effort: spec.Effort,
-			MaxTokens: spec.MaxTokens, MaxCalls: spec.MaxCalls, MaxMinutes: spec.MaxMinutes},
-		Settings: modelstep.Settings{StallSeconds: s.settings.StallSeconds, ToolSeconds: s.settings.ToolSeconds},
-		Prompt:   prompt,
-		Cwd:      s.env.RepoRoot,
-		StateDir: filepath.Join(s.env.RepoRoot, ".cache", "idea-run", s.id, phase),
-		Path:     s.path(),
-		Env:      s.env.Environ,
-		Guard:    s.guard,
-		Accept:   func(raw string) bool { return accept(Prose(raw)) },
-	})
-	branch, head := spendutil.BranchOf(s.ctx, s.env.RepoRoot, s.env.Environ)
-	for _, a := range driven.Attempts {
-		s.calls++
-		subject := s.id + " " + a.Outcome
-		if spec.SameAsAuthor && spec.Writer != "" {
-			subject += " " + spendutil.ReviewRecNote(spec.Writer)
+// call makes one supervised call (with ordered cross-CLI quota fallback on verified quota), records what it cost, and returns prose and model id.
+func (s *stage) call(spec guardutil.Spec, activity, author, prompt, phase string, accept func(string) bool) (string, string, error) {
+	runPath := s.path()
+	driveAndRecord := func(callSpec guardutil.Spec, stateDir string) (modelstep.Driven, error) {
+		driven := modelstep.Drive(s.ctx, modelstep.DriveRequest{
+			Spec: modelstep.ModelSpec{CLI: callSpec.CLI, Runtime: callSpec.Runtime, Model: callSpec.Model, Effort: callSpec.Effort,
+				MaxTokens: callSpec.MaxTokens, MaxCalls: callSpec.MaxCalls, MaxMinutes: callSpec.MaxMinutes},
+			Settings: modelstep.Settings{StallSeconds: s.settings.StallSeconds, ToolSeconds: s.settings.ToolSeconds},
+			Prompt:   prompt,
+			Cwd:      s.env.RepoRoot,
+			StateDir: stateDir,
+			Path:     runPath,
+			Env:      s.env.Environ,
+			Guard:    s.guard,
+			Accept:   func(raw string) bool { return accept(Prose(raw)) },
+		})
+		branch, head := spendutil.BranchOf(s.ctx, s.env.RepoRoot, s.env.Environ)
+		for _, a := range driven.Attempts {
+			s.calls++
+			subject := s.id + " " + a.Outcome
+			if callSpec.SameAsAuthor && callSpec.Writer != "" {
+				subject += " " + spendutil.ReviewRecNote(callSpec.Writer)
+			}
+			line := spendutil.BufferLine{Kind: "row", Phase: phase, Subject: subject, Wall: a.Wall, CPU: a.CPU,
+				Model: driven.Model, ID: s.id, Branch: branch, Head: head}
+			var missing []string
+			shown := map[string]string{"tokens": "unmeasured", "wall": "unmeasured", "cpu": "unmeasured"}
+			if a.CPU != nil {
+				shown["cpu"] = fmt.Sprintf("%.3f", *a.CPU)
+			} else {
+				missing = append(missing, "cpu")
+			}
+			if a.Tokens > 0 {
+				n := int64(a.Tokens)
+				line.Tokens = &n
+				shown["tokens"] = strconv.Itoa(a.Tokens)
+			} else {
+				missing = append(missing, "tokens")
+			}
+			if a.Wall != nil {
+				shown["wall"] = fmt.Sprintf("%.1f", *a.Wall)
+			} else {
+				missing = append(missing, "wall")
+			}
+			line.Unmeasured = strings.Join(missing, ",")
+			if err := spendutil.AppendBufferLine(s.env.RepoRoot, line); err != nil {
+				return driven, err
+			}
+			note := ""
+			if a.Outcome != "ok" {
+				note = " " + a.Detail
+			}
+			fmt.Fprintf(s.env.Stdout, "idea: %s model %s tokens %s wall %s cpu %s %s%s\n",
+				phase, driven.Model, shown["tokens"], shown["wall"], shown["cpu"], a.Outcome, note)
 		}
-		line := spendutil.BufferLine{Kind: "row", Phase: phase, Subject: subject, Wall: a.Wall, CPU: a.CPU,
-			Model: driven.Model, ID: s.id, Branch: branch, Head: head}
-		var missing []string
-		shown := map[string]string{"tokens": "unmeasured", "wall": "unmeasured", "cpu": "unmeasured"}
-		if a.CPU != nil {
-			shown["cpu"] = fmt.Sprintf("%.3f", *a.CPU)
-		} else {
-			missing = append(missing, "cpu")
-		}
-		if a.Tokens > 0 {
-			n := int64(a.Tokens)
-			line.Tokens = &n
-			shown["tokens"] = strconv.Itoa(a.Tokens)
-		} else {
-			missing = append(missing, "tokens")
-		}
-		if a.Wall != nil {
-			shown["wall"] = fmt.Sprintf("%.1f", *a.Wall)
-		} else {
-			missing = append(missing, "wall")
-		}
-		line.Unmeasured = strings.Join(missing, ",")
-		if err := spendutil.AppendBufferLine(s.env.RepoRoot, line); err != nil {
-			return "", "", err
-		}
-		note := ""
-		if a.Outcome != "ok" {
-			note = " " + a.Detail
-		}
-		fmt.Fprintf(s.env.Stdout, "idea: %s model %s tokens %s wall %s cpu %s %s%s\n",
-			phase, driven.Model, shown["tokens"], shown["wall"], shown["cpu"], a.Outcome, note)
+		return driven, nil
 	}
-	if driven.Outcome != "ok" {
+	driven, err := driveAndRecord(spec, filepath.Join(s.env.RepoRoot, ".cache", "idea-run", s.id, phase))
+	if err != nil {
+		return "", "", err
+	}
+	if driven.Outcome == "ok" {
+		return Prose(driven.Prose), driven.Model, nil
+	}
+	if driven.Outcome != "quota" {
 		return "", "", stateutil.CLIFailf("idea: %s: %s", phase, driven.Detail)
 	}
-	return Prose(driven.Prose), driven.Model, nil
+	lastDetail := driven.Detail
+	prevCLI := spec.CLI
+	var authors []string
+	if author != "" {
+		authors = []string{author}
+	}
+	fallbacks, err := guardutil.FallbackSpecs(s.layers, s.cli, activity, "normal", authors)
+	if err != nil {
+		return "", "", err
+	}
+	for _, fb := range fallbacks {
+		fmt.Fprintf(s.env.Stderr, "idea: %s hit quota; falling back to %s (%s)\n", prevCLI, fb.CLI, guardutil.SpecID(fb))
+		fbBin := guardutil.ResolveBinInDir(s.env.RepoRoot, fb.CLI, runPath)
+		if fbBin == "" {
+			continue
+		}
+		if why := s.guard(fbBin); why != "" {
+			return "", "", stateutil.CLIFailf("idea: %s: %s", phase, why)
+		}
+		fbCheck, perr := guardutil.PreflightCLI(s.ctx, fb.CLI, fbBin, s.layers, modelstep.WithEnv(s.env.Environ, map[string]string{"PATH": runPath}), s.guard)
+		if perr != nil {
+			return "", "", perr
+		}
+		if guardutil.FormatRefusal("idea", fbCheck) != "" {
+			continue
+		}
+		fbDriven, derr := driveAndRecord(fb, filepath.Join(s.env.RepoRoot, ".cache", "idea-run", s.id, phase+"-"+fb.CLI))
+		if derr != nil {
+			return "", "", derr
+		}
+		if fbDriven.Outcome == "ok" {
+			return Prose(fbDriven.Prose), fbDriven.Model, nil
+		}
+		if fbDriven.Outcome != "quota" {
+			return "", "", stateutil.CLIFailf("idea: %s: %s", phase, fbDriven.Detail)
+		}
+		lastDetail = fbDriven.Detail
+		prevCLI = fb.CLI
+	}
+	return "", "", stateutil.CLIFailf("idea: %s: %s", phase, lastDetail)
 }
 
 // file is one review or refute file of the run.
@@ -332,7 +382,7 @@ func (s *stage) rounds(rough string) (result, error) {
 	}
 	var draft *Draft
 	drafted := func(text string) bool { draft, _ = ParseDraft(text); return draft != nil }
-	current, wrote, err := s.call(author, AuthorPrompt(rough), "idea", drafted)
+	current, wrote, err := s.call(author, "idea", "", AuthorPrompt(rough), "idea", drafted)
 	if err != nil {
 		return out, err
 	}
@@ -350,7 +400,7 @@ func (s *stage) rounds(rough string) (result, error) {
 		if err != nil {
 			return out, err
 		}
-		if _, _, err := s.call(challenger, ChallengePrompt(current), "idea-challenge", func(text string) bool {
+		if _, _, err := s.call(challenger, "idea-challenge", wrote, ChallengePrompt(current), "idea-challenge", func(text string) bool {
 			findings, out.verdict = ParseReview(text)
 			return out.verdict != ""
 		}); err != nil {
@@ -358,7 +408,7 @@ func (s *stage) rounds(rough string) (result, error) {
 		}
 		answers := map[string]string{}
 		if !query.VerdictApproves(out.verdict) || len(findings) > 0 {
-			current, wrote, err = s.call(author, AnswerPrompt(basis, findings), "idea", func(text string) bool {
+			current, wrote, err = s.call(author, "idea", "", AnswerPrompt(basis, findings), "idea", func(text string) bool {
 				answers = ParseAnswers(text)
 				return drafted(text)
 			})

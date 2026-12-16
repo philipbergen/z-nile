@@ -136,6 +136,9 @@ func ItemOf(path string, roots []string) (Item, bool) {
 	return Item{}, false
 }
 
+// NotPlain says why path is not plain, "" when it is.
+func NotPlain(path string) string { return notPlain(path) }
+
 // notPlain says why path is not plain, "" when it is.
 func notPlain(path string) string {
 	if odd.MatchString(path) {

@@ -15,6 +15,7 @@
 local adapters = require("./adapters")
 local audit = require("./audit")
 local autospend = require("./autospend")
+local bindvet = require("./bindvet")
 local broker = require("./broker")
 local buffer = require("./buffer")
 local costrow = require("./costrow")
@@ -637,54 +638,66 @@ local function record(
 	attempts: { Attempt },
 	note: string,
 	reviewer: boolean,
-	cwd: string
+	cwd: string,
+	attemptNotes: { string }?
 )
 	if phase == "code-review" then
-		local model = nil :: string?
-		local tokens = 0
-		local wall, cpu = 0, 0
-		local sawWall, sawCpu = false, false
-		for _, a in attempts do
-			tokens += a.tokens
-			if a.tokens > 0 then
-				model = a.model
+		local okIdx: number? = nil
+		local okModel: string? = nil
+		local lastTokenModel: string? = nil
+		for i, a in attempts do
+			if a.outcome == "ok" and a.model ~= "" then
+				okIdx = i
+				okModel = a.model
 			end
-			if a.wall then
-				wall += a.wall
-				sawWall = true
-			end
-			if a.cpu then
-				cpu += a.cpu
-				sawCpu = true
+			if a.tokens > 0 and a.model ~= "" then
+				lastTokenModel = a.model
 			end
 		end
-		if model then
-			print(`record: ./zn commit -m "{id}: {note}" --phase code-review --model {model}`)
-			local flags: { string } = {}
-			if not sawWall then
-				table.insert(flags, "wall")
-				table.insert(flags, "ai")
-			end
-			if not sawCpu then
-				table.insert(flags, "cpu")
-			end
+		local winningModel = okModel or lastTokenModel
+		if winningModel then
+			print(`record: ./zn commit -m "{id}: {note}" --phase code-review --model {winningModel}`)
 			-- In the author's measure buffer. Their commit folds it. The dispatch branch is left alone.
 			local branch, head = costrow.branchOf(cwd)
-			costrow.append(cwd, {
-				ms = 0,
-				kind = "row",
-				phase = phase,
-				subject = note,
-				tokens = tokens,
-				model = model,
-				wall = if sawWall then wall else nil,
-				cpu = if sawCpu then cpu else nil,
-				ai = if sawWall then wall else nil,
-				unmeasured = if #flags > 0 then table.concat(flags, ",") else nil,
-				id = id,
-				branch = branch,
-				head = head,
-			})
+			local function appendCodeReview(a: Attempt, subj: string)
+				local flags: { string } = {}
+				if not a.wall then
+					table.insert(flags, "wall")
+					table.insert(flags, "ai")
+				end
+				if not a.cpu then
+					table.insert(flags, "cpu")
+				end
+				if a.tokens == 0 then
+					table.insert(flags, "tokens")
+				end
+				costrow.append(cwd, {
+					ms = 0,
+					kind = "row",
+					phase = phase,
+					subject = subj,
+					tokens = a.tokens,
+					model = a.model,
+					wall = a.wall,
+					cpu = a.cpu,
+					ai = a.wall,
+					unmeasured = if #flags > 0 then table.concat(flags, ",") else nil,
+					id = id,
+					branch = branch,
+					head = head,
+				})
+			end
+			for i, a in attempts do
+				if a.tokens > 0 and a.model ~= "" then
+					local subj = if attemptNotes and attemptNotes[i] then attemptNotes[i] else note
+					appendCodeReview(a, subj)
+				end
+			end
+			if okIdx ~= nil and attempts[okIdx].tokens == 0 then
+				local a = attempts[okIdx]
+				local subj = if attemptNotes and attemptNotes[okIdx] then attemptNotes[okIdx] else note
+				appendCodeReview(a, subj)
+			end
 		end
 		return
 	end
@@ -963,18 +976,18 @@ function dispatcher.vetMain(ctx: Ctx): string?
 	if not isAncestor(root, mark, fresh :: string) then
 		return `origin's main was rewritten during this run: {mark} is no longer in it`
 	end
-	local why = trackerstate.checkEach(
-		function(a: { string }): (boolean, string)
-			return git(root, a)
-		end,
-		mark,
-		fresh :: string,
-		function(ref: string): { string }?
-			return rootsAt(ctx, ref)
-		end,
-		{ sequestered = true, allow = trackerstate.isWatchPassed },
-		ctx.prMerged
-	)
+	local function gitFn(a: { string }): (boolean, string)
+		return git(root, a)
+	end
+	local function regAt(ref: string): projects.Registry?
+		return projects.at(ref, root)
+	end
+	local why = trackerstate.checkEach(gitFn, mark, fresh :: string, function(ref: string): { string }?
+		return rootsAt(ctx, ref)
+	end, { sequestered = true, allow = trackerstate.isWatchPassed }, function(sha: string): boolean
+		local okBind = bindvet.vet(gitFn, sha, regAt)
+		return okBind or ctx.prMerged(sha)
+	end)
 	if why then
 		return `main has {why}, which arrived during this run and is not tracker state or a pull request's merge into main`
 	end
@@ -1033,8 +1046,8 @@ function dispatcher.tripwire(ctx: Ctx, _st: State, before: Snapshot): string?
 	return nil
 end
 
--- f0421 step 6: what one model step runs on. `spec` is what the one CLI that runs the activity resolved, or nil with
--- `refusal` when that CLI cannot deliver it (then nothing starts and no other CLI is tried). `author` is the model that
+-- f0421 step 6 + f0612: what one model step runs on. `spec` is what the primary CLI resolved, or nil with
+-- `refusal` when that CLI cannot deliver it (then nothing starts; on verified quota only, the delivering siblings are tried in order). `author` is the model that
 -- wrote the text, when it could be read; `note` says so when it could not.
 export type Pick = {
 	activity: string,
@@ -1044,6 +1057,7 @@ export type Pick = {
 	refusal: string?,
 	settings: models.Settings,
 	author: string?,
+	authors: { string },
 	sameModel: boolean?, -- the review runs on a model that wrote the text (allowed, not preferred); nil when no writer is known
 	note: string?,
 	layers: { models.Layer },
@@ -1178,14 +1192,15 @@ function dispatcher.resolve(skill: string, id: string, project: string?, mode: s
 		refusal = if spec == nil then models.refusal(layers, cli :: string, activity, level, why) else nil,
 		settings = models.settings(layers),
 		author = authors[1] or guessed,
+		authors = authors,
 		sameModel = if #authors > 0 and spec ~= nil then spec.sameAsAuthor == true else nil,
 		note = note,
 		layers = layers,
 	}
 end
 
--- Runs one model step on the one CLI that runs it (f0421 step 6): a failure, a missing CLI or quota ends the step, and no
--- other CLI is started. A CLI that cannot deliver the activity starts nothing and ends the step `undeliverable`. Returns the outcome.
+-- Runs one model step on its primary CLI (f0421 step 6 + f0612): on verified quota only, the delivering siblings are tried in order;
+-- non-quota failures, a missing primary CLI or a tripwire end the step. A CLI that cannot deliver the activity starts nothing and ends `undeliverable`. Returns the outcome.
 -- A nested step beats for its whole process, not only while its CLI runs (code review 002, the stall cases: a review
 -- whose CLI was done still had its review to land and its spend to record, and its author stalled at the silence).
 -- The runner enforces the CLI's own limits; outside it the beat lasts NESTED_BEAT seconds from the process's start and
@@ -1286,8 +1301,15 @@ function dispatcher.modelStep(
 		lapsed = dispatcher.lapsedFinal(step, mode, id),
 	})
 	local attempts: { Attempt } = {}
+	local attemptSpecs: { models.Spec? } = {}
+	local activeSpec: models.Spec? = picked.spec
+	local primaryQuotaDetail: string? = nil
+	local function addAttempt(a: Attempt, spec: models.Spec?)
+		table.insert(attempts, a)
+		attemptSpecs[#attempts] = spec
+	end
 	local function refused(spec: models.Spec, why: string)
-		table.insert(attempts, {
+		addAttempt({
 			step = step,
 			cli = spec.cli,
 			runtime = spec.runtime,
@@ -1296,11 +1318,11 @@ function dispatcher.modelStep(
 			detail = why,
 			tokens = 0,
 			minutes = 0,
-		})
+		}, spec)
 		stdio.ewrite(`dispatch: {why}\n`)
 	end
-	local function skipped(spec: models.Spec, why: string)
-		table.insert(attempts, {
+	local function skipped(spec: models.Spec, why: string, quiet: boolean?)
+		addAttempt({
 			step = step,
 			cli = spec.cli,
 			runtime = spec.runtime,
@@ -1309,8 +1331,10 @@ function dispatcher.modelStep(
 			detail = why,
 			tokens = 0,
 			minutes = 0,
-		})
-		stdio.ewrite(`dispatch: {why}\n`)
+		}, spec)
+		if not quiet then
+			stdio.ewrite(`dispatch: {why}\n`)
+		end
 	end
 	local basePath = dispatcher.realPath()
 	local repo = trim(process.exec("pwd", { "-P" }).stdout)
@@ -1322,36 +1346,49 @@ function dispatcher.modelStep(
 	local brokerToken = if serving
 		then string.lower(trim(process.exec("uuidgen", {}).stdout))
 		else (process.env.ZN_PUBLISH_TOKEN or "")
+	local dispatcherPid = trim(process.exec("sh", { "-c", "echo $PPID" }).stdout)
+	local realGit = resolveBin("git", basePath) or ""
+	local realGh = resolveBin("gh", basePath) or ""
+	local chosen = dispatcher.explicitCli()
+	local isLegacy = models.config(picked.layers).legacy
 	-- a variable added here goes on fence.STEP_VARS (unset for every spec run) or fence.STEP_HANDLED (d0298)
-	local env: { [string]: string } = {
+	local baseEnv: { [string]: string } = {
 		PATH = `{repo}/z-nile/bin:{basePath}`,
 		ZN_DISPATCH = "1",
 		ZN_HEADLESS = "1",
 		ZN_DISPATCH_DIR = stateDir,
 		ZN_DISPATCH_HOME = dispatcher.home(ctx),
-		ZN_REAL_GIT = resolveBin("git", basePath) or "",
-		ZN_REAL_GH = resolveBin("gh", basePath) or "",
+		ZN_REAL_GIT = realGit,
+		ZN_REAL_GH = realGh,
 		ZN_PUBLISH_BROKER = brokerDir,
 		ZN_PUBLISH_TOKEN = brokerToken,
 		-- this dispatcher's pid (the step's lifeline is the supervisor's stdin; this only names it)
-		ZN_DISPATCHER_PID = trim(process.exec("sh", { "-c", "echo $PPID" }).stdout),
-		-- the CLI that runs this step: a `./zn model` or a nested dispatch in it reads it (f0421 step 6)
-		ZN_CLI = picked.cli,
+		ZN_DISPATCHER_PID = dispatcherPid,
 	}
 	-- f0459: no session's variable reaches a step from the shell that started it (an agy session's conversation would
 	-- otherwise be read as the step's): the CLI that runs the step sets its own for what it starts
 	for _, pair in require("./modelcmd").SESSION_VARS do
-		env[pair[1]] = ""
-	end
-	-- the choice the person made for this run (--cli, or ZN_CLI) goes down to a review the step starts
-	local chosen = dispatcher.explicitCli()
-	if chosen then
-		env.ZN_DISPATCH_CLI = chosen
+		baseEnv[pair[1]] = ""
 	end
 	if token then
 		for k, v in cred.agentEnv(process.env, token :: string, `{stateDir}/gh`) do
-			env[k] = v
+			baseEnv[k] = v
 		end
+	end
+	local function envForSpec(spec: models.Spec): { [string]: string }
+		local stepEnv = table.clone(baseEnv)
+		local extra: { [string]: string } = adapters.STEP_ENV[spec.runtime] or {}
+		for k, v in extra do
+			stepEnv[k] = v
+		end
+		-- the CLI that runs this attempt: a `./zn model` or a nested dispatch in it reads it (f0421 step 6, f0612)
+		stepEnv.ZN_CLI = spec.cli
+		if chosen ~= nil or not isLegacy then
+			stepEnv.ZN_DISPATCH_CLI = spec.cli
+		end
+		-- c0282: the actor a row recorded by this attempt names is this attempt's own spec, one spelling per model
+		stepEnv.ZN_ACTOR = provenance.agent(spec.model, spec.effort)
+		return stepEnv
 	end
 	-- where a dispatched review lands: the item's folder and the mode's file name
 	type Landing = { dir: string, prefix: string, note: string }
@@ -1362,14 +1399,17 @@ function dispatcher.modelStep(
 	end
 	local outcome = "failed"
 	fs.writeDir(stateDir)
-	if picked.note then
-		-- the trail (./zn dispatch status) carries what the person would otherwise miss on stdout
+	local function appendTrail(line: string)
 		local trailFile = `{stateDir}/trail.log`
 		local earlier = if fs.isFile(trailFile) then fs.readFile(trailFile) else ""
 		if earlier ~= "" and string.sub(earlier, -1) ~= "\n" then
 			earlier ..= "\n"
 		end
-		pcall(fs.writeFile, trailFile, `{earlier}dispatch: {picked.note}\n`)
+		pcall(fs.writeFile, trailFile, `{earlier}{line}\n`)
+	end
+	if picked.note then
+		-- the trail (./zn dispatch status) carries what the person would otherwise miss on stdout
+		appendTrail(`dispatch: {picked.note}`)
 	end
 	local landing = `{stateDir}/review.md`
 	if land then
@@ -1396,7 +1436,7 @@ function dispatcher.modelStep(
 		local refusal = filingNow(land :: Landing).refusal
 		if refusal then
 			outcome = "failed"
-			table.insert(attempts, {
+			addAttempt({
 				step = step :: string,
 				cli = "",
 				runtime = "",
@@ -1405,7 +1445,7 @@ function dispatcher.modelStep(
 				detail = refusal,
 				tokens = 0,
 				minutes = 0,
-			})
+			}, nil)
 			stdio.ewrite(`dispatch: {refusal}\n`)
 			tries = {}
 		end
@@ -1413,7 +1453,7 @@ function dispatcher.modelStep(
 	if picked.spec == nil and #attempts == 0 then
 		outcome = "undeliverable"
 		st.cli = picked.cli
-		table.insert(attempts, {
+		addAttempt({
 			step = step,
 			cli = picked.cli,
 			runtime = "",
@@ -1422,10 +1462,10 @@ function dispatcher.modelStep(
 			detail = picked.refusal :: string,
 			tokens = 0,
 			minutes = 0,
-		})
+		}, nil)
 		stdio.ewrite(`dispatch: {picked.refusal}\n`)
 	end
-	for _, spec in tries do
+	local function runAttempt(spec: models.Spec, isFallback: boolean): (string, string)
 		local adapter = adapters.get(spec.runtime)
 		local argv = adapter.argv({
 			prompt = prompt,
@@ -1438,39 +1478,55 @@ function dispatcher.modelStep(
 		if not token then
 			outcome = "failed"
 			refused(spec, where)
-			break
+			return "stop", where
 		end
 		if not bin then
-			-- no other CLI is tried for it (f0421 step 6): the step ends, naming the activity, the CLI and the model
-			outcome = "failed"
-			skipped(
-				spec,
+			local why =
 				`{argv[1]} is not installed (the {spec.cli} CLI), so {picked.activity}/{picked.level} on {models.id(
 					spec
 				)} cannot run: install it, start a worker whose CLI has it, or set --cli`
-			)
-			break
+			if isFallback then
+				skipped(spec, why, true)
+				return "skip", why
+			end
+			outcome = "failed"
+			skipped(spec, why, false)
+			return "stop", why
 		end
 		if ctx.checking() and string.sub(bin :: string, 1, #physicalCache()) ~= physicalCache() then
-			outcome = "failed"
-			refused(
-				spec,
+			local why =
 				`refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`
-			)
-			break
+			outcome = "failed"
+			refused(spec, why)
+			return "stop", why
 		end
 		local preflight = modelpreflight.preflightCli(spec.cli, bin :: string, picked.layers, basePath)
 		local preflightWhy = modelpreflight.formatRefusal("dispatch", preflight)
 		if preflightWhy ~= nil then
+			if isFallback then
+				addAttempt({
+					step = step,
+					cli = spec.cli,
+					runtime = spec.runtime,
+					model = models.id(spec),
+					outcome = "failed",
+					detail = preflightWhy,
+					tokens = 0,
+					minutes = 0,
+				}, spec)
+				print(`dispatch: {preflightWhy}`)
+				appendTrail(`dispatch: {preflightWhy}`)
+				return "skip", preflightWhy
+			end
 			outcome = "failed"
 			refused(spec, preflightWhy)
-			break
+			return "stop", preflightWhy
 		end
 		-- main is judged since the commit this process started from, before every step
 		local unvetted = if serving then dispatcher.vetMain(ctx) else nil
 		if unvetted then
 			outcome = "tripwire"
-			table.insert(attempts, {
+			addAttempt({
 				step = step,
 				cli = spec.cli,
 				runtime = spec.runtime,
@@ -1479,18 +1535,12 @@ function dispatcher.modelStep(
 				detail = unvetted :: string,
 				tokens = 0,
 				minutes = 0,
-			})
+			}, spec)
 			stdio.ewrite(`dispatch: TRIPWIRE: {unvetted}\n`)
-			break
+			return "stop", unvetted :: string
 		end
 		local program = bin :: string -- run under the CLI's own name, argv[1] (d0439: the reaper's session rule reads it)
-		local extra: { [string]: string } = adapters.STEP_ENV[spec.runtime] or {}
-		for k, v in extra do
-			env[k] = v
-		end
-		-- c0282: the actor a row recorded by this attempt names is this attempt's own spec (including an explicit
-		-- `--cli <name>` rerun after a quota stop per f0421), one spelling per model; it wins over the session hint
-		env.ZN_ACTOR = provenance.agent(spec.model, spec.effort)
+		local attemptEnv = envForSpec(spec)
 		local t0 = os.time()
 		print(
 			`dispatch: {step} {id} on {spec.cli} ({spec.runtime}, {models.id(spec)}, max_tokens {spec.maxTokens})`
@@ -1525,7 +1575,7 @@ function dispatcher.modelStep(
 			argv = argv,
 			program = program,
 			cwd = cwd,
-			env = env,
+			env = attemptEnv,
 			stdin = nil, -- every runtime takes its prompt on the command line
 			adapter = adapter,
 			cap = spec.maxTokens,
@@ -1562,7 +1612,7 @@ function dispatcher.modelStep(
 				stdio.ewrite(`dispatch: TRIPWIRE: {tripped}\n`)
 			end
 		end
-		table.insert(attempts, {
+		addAttempt({
 			step = step,
 			cli = spec.cli,
 			runtime = spec.runtime,
@@ -1573,7 +1623,8 @@ function dispatcher.modelStep(
 			minutes = minutesSince(t0),
 			wall = result.wall,
 			cpu = result.cpu,
-		})
+		}, spec)
+		activeSpec = spec
 		print(`dispatch: {step} on {spec.cli}: {outcomeNow} ({detail}), {result.tokens} tokens`)
 		outcome = outcomeNow
 		-- a failed attempt's review is moved aside, so only the attempt that ends the step can land one
@@ -1582,7 +1633,38 @@ function dispatcher.modelStep(
 			pcall(fs.removeFile, aside)
 			fs.move(landing, aside)
 		end
-		break -- one try: whatever its outcome, no other CLI is started
+		return outcomeNow, detail
+	end
+	if #tries > 0 then
+		local primary = tries[1]
+		local primaryOutcome, primaryDetail = runAttempt(primary, false)
+		if primaryOutcome == "quota" then
+			primaryQuotaDetail = primaryDetail
+			local prevCli = primary.cli
+			local fallbacks = models.fallbackSpecs(
+				picked.layers,
+				picked.cli,
+				picked.activity,
+				picked.level :: rounds.Level,
+				picked.authors
+			)
+			for _, fb in fallbacks do
+				local msg =
+					`dispatch: {prevCli} hit quota; falling back to {fb.cli} ({fb.runtime}, {models.id(fb)})`
+				print(msg)
+				appendTrail(msg)
+				local fbOutcome = runAttempt(fb, true)
+				if fbOutcome == "ok" then
+					outcome = "ok"
+					break
+				elseif fbOutcome == "quota" then
+					outcome = "quota"
+					prevCli = fb.cli
+				elseif fbOutcome ~= "skip" then
+					break
+				end
+			end
+		end
 	end
 	if outcome == "quota" then
 		-- the quota seam: the step ends with this reason; f0420's `work run` releases the work with it and pauses
@@ -1619,7 +1701,7 @@ function dispatcher.modelStep(
 				tokens = 0,
 				minutes = 0,
 			}
-			table.insert(attempts, why)
+			addAttempt(why, nil)
 		else
 			target = made[1]
 			st.id = target
@@ -1675,7 +1757,7 @@ function dispatcher.modelStep(
 					tokens = 0,
 					minutes = 0,
 				}
-				table.insert(attempts, why)
+				addAttempt(why, nil)
 				table.insert(st.history, why)
 				stdio.ewrite(`dispatch: {why.detail}\n`)
 			end
@@ -1691,26 +1773,46 @@ function dispatcher.modelStep(
 				tokens = 0,
 				minutes = 0,
 			}
-			table.insert(attempts, why)
+			addAttempt(why, nil)
 			table.insert(st.history, why)
 			stdio.ewrite(`dispatch: {why.detail}\n`)
 		end
 	end
-	local note = reviewNote or `dispatch {step}`
+	local baseNote = reviewNote or `dispatch {step}`
 	if reviewNote and mode == "raft" and string.sub(target, 1, 1) == "R" then
-		note = autospend.raftSubject(target, reviewNote)
+		baseNote = autospend.raftSubject(target, reviewNote)
 	end
-	if picked.sameModel == true and picked.spec ~= nil and picked.spec.writer ~= nil then
-		note = `{note} {reviewrec.note(picked.spec.writer :: string)}`
+	local function noteFor(spec: models.Spec?): string
+		if #picked.authors > 0 and spec ~= nil and spec.sameAsAuthor == true and spec.writer ~= nil then
+			return `{baseNote} {reviewrec.note(spec.writer :: string)}`
+		end
+		return baseNote
+	end
+	local note = noteFor(activeSpec)
+	local attemptNotes: { string } = {}
+	for i = 1, #attempts do
+		attemptNotes[i] = noteFor(attemptSpecs[i])
 	end
 	if target ~= "" then
-		record(ctx, st, target, dispatch.phaseOf(step, mode), attempts, note, step == "zz-review", cwd)
+		record(
+			ctx,
+			st,
+			target,
+			dispatch.phaseOf(step, mode),
+			attempts,
+			note,
+			step == "zz-review",
+			cwd,
+			attemptNotes
+		)
 	end
 	-- a step that refuses before any CLI is tried (no credential) still has to name itself, or the chain
 	-- reads no last step and runs it again
 	st.step = step
 	st.outcome = outcome
-	st.detail = attempts[#attempts] and attempts[#attempts].detail or ""
+	st.detail = if outcome == "quota" and primaryQuotaDetail ~= nil
+		then primaryQuotaDetail
+		else (attempts[#attempts] and attempts[#attempts].detail or "")
 	st.tokens = 0
 	for _, a in attempts do
 		st.tokens = (st.tokens :: number) + a.tokens

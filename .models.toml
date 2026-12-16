@@ -117,7 +117,7 @@ heavy = { model = "claude-opus-5-5", effort = "high" }
 ultra = { model = "claude-fable-5-2", effort = "high", context = 1000000 }
 [clis.grok]
 light = { model = "grok-4.7", effort = "high" }
-# agent (Cursor) runs xlight and light on grok-4.7, heavy on gemini-4-neon, and ultra on gemini-4-carbon.
+# agent (Cursor) runs xlight on grok-4.7, light and heavy on gemini-4-neon, and ultra on gemini-4-carbon.
 # `agent models` prints those ids, with no effort suffix and no review sub-table. A session runs one of them.
 # z-nile reads it from $HOME/.grok/agent-host/sessions/$GROK_SESSION_ID/grok-session-model when the resolved CLI is
 # agent (`ZN_CLI` or `--cli`; GROK_SESSION_ID alone is still the grok CLI). An interactive agent session hands an
@@ -125,14 +125,14 @@ light = { model = "grok-4.7", effort = "high" }
 # have no dispatch step, so they wait for a session already on that model.
 [clis.agent]
 xlight = { model = "grok-4.7" }
-light = { model = "grok-4.7" }
+light = { model = "gemini-4-neon" }
 heavy = { model = "gemini-4-neon" }
 ultra = { model = "gemini-4-carbon" }
 max_calls = 200
 max_minutes = 240
 [clis.kimi]
 heavy = { model = "kimi-code-k3.1-pro" }
-# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), light on Gemini 4 Hydrogen (high), heavy on Gemini 4 Neon (high), and
+# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), light on Gemini 4 Neon (medium), heavy on Gemini 4 Neon (high), and
 # ultra on Gemini 4 Carbon (high), and reviews with Gemini 4 Neon medium (review.light) and Gemini 4 Carbon medium (review.heavy),
 # with zero extra-high (xhigh) anywhere: its ids carry the effort, so none is set.
 # A CLI may add a `review` sub-table of the same aliases: design-review, raft-review, final-review and idea-challenge
@@ -148,7 +148,7 @@ heavy = { model = "kimi-code-k3.1-pro" }
 # <id>` says `same-model=yes` when it happens, and the review's record carries it.
 [clis.agy]
 xlight = { model = "gemini-4-hydrogen-medium" }
-light = { model = "gemini-4-hydrogen-high" }
+light = { model = "gemini-4-neon-medium" }
 heavy = { model = "gemini-4-neon-high" }
 ultra = { model = "gemini-4-carbon-high" }
 [clis.agy.review]

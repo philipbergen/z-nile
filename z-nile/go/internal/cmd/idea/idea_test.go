@@ -346,3 +346,156 @@ func TestSpendRows(t *testing.T) {
 		}
 	}
 }
+
+func TestIdeaQuotaFallback(t *testing.T) {
+	env, out, _ := fixture(t)
+	const multi = `[dispatch]
+stall_seconds = 60
+tool_seconds = 60
+[rounds]
+idea = 1
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+[clis.agy]
+xlight = { model = "gemini-4-hydrogen-medium" }
+light = { model = "gemini-4-neon-medium" }
+[activities.idea]
+max_tokens = 1000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 1000
+all = "light"
+[activities.design]
+max_tokens = 1000
+all = "light"
+[activities.design-review]
+max_tokens = 1000
+all = "light"
+[activities.raft]
+max_tokens = 1000
+all = "light"
+[activities.raft-review]
+max_tokens = 1000
+all = "light"
+[activities.code]
+max_tokens = 1000
+all = "light"
+[activities.final-review]
+max_tokens = 1000
+all = "light"
+[activities.approve]
+max_tokens = 1000
+all = "light"
+`
+	if err := os.WriteFile(filepath.Join(env.RepoRoot, ".models.toml"), []byte(multi), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agyStub := "#!/bin/sh\nif [ \"$1\" = models ]; then printf 'gemini-4-hydrogen-medium\\tH\\ngemini-4-neon-medium\\tN\\n'; exit 0; fi\necho agy >> \"$CALLS\"\necho 'Error: rate limit exceeded' >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(env.RepoRoot, ".cache/bin/agy"), []byte(agyStub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env.Environ = modelstep.WithEnv(env.Environ, map[string]string{"ZN_CLI": "agy", "APPROVES": "1"})
+	if code := Run(context.Background(), env, []string{"c0001"}); code != 0 {
+		t.Fatalf("idea quota fallback exited %d: %s", code, out.String())
+	}
+	calls, err := os.ReadFile(filepath.Join(env.RepoRoot, "calls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(calls), "agy") || !strings.Contains(string(calls), "author") {
+		t.Fatalf("expected agy then claude author fallback, got:\n%s", string(calls))
+	}
+}
+
+func TestIdeaChallengeFallbackPrefersNonSameModel(t *testing.T) {
+	env, out, _ := fixture(t)
+	// agy drafts on claude-sonnet-5-5-medium; on challenge quota, siblings in CLIS order are
+	// claude (claude-sonnet-5-5, SAME family as author) and grok (grok-4.7, DIFFERENT family).
+	// Rule 1.2 must pick grok before claude.
+	const multi = `[dispatch]
+stall_seconds = 60
+tool_seconds = 60
+[rounds]
+idea = 1
+[clis.claude]
+xlight = { model = "claude-haiku-5-5", effort = "low" }
+light = { model = "claude-sonnet-5-5", effort = "medium" }
+[clis.grok]
+light = { model = "grok-4.7", effort = "high" }
+[clis.agy]
+xlight = { model = "claude-sonnet-5-5-medium" }
+light = { model = "gemini-4-neon-medium" }
+[activities.idea]
+max_tokens = 1000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 1000
+all = "light"
+[activities.design]
+max_tokens = 1000
+all = "light"
+[activities.design-review]
+max_tokens = 1000
+all = "light"
+[activities.raft]
+max_tokens = 1000
+all = "light"
+[activities.raft-review]
+max_tokens = 1000
+all = "light"
+[activities.code]
+max_tokens = 1000
+all = "light"
+[activities.final-review]
+max_tokens = 1000
+all = "light"
+[activities.approve]
+max_tokens = 1000
+all = "light"
+`
+	if err := os.WriteFile(filepath.Join(env.RepoRoot, ".models.toml"), []byte(multi), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agyStub := `#!/bin/sh
+if [ "$1" = models ]; then printf 'claude-sonnet-5-5-medium\tS\ngemini-4-neon-medium\tN\n'; exit 0; fi
+case "$*" in
+*"Challenge this idea"*)
+  echo agy-challenge >> "$CALLS"
+  echo 'Error: rate limit exceeded' >&2
+  exit 1 ;;
+*)
+  echo agy-draft >> "$CALLS"
+  printf '{"event":"result","result":{"status":"SUCCESS","response":"## Problem\\n- The gate is slow.\\n\\n## Solution\\n- Make the gate fast.\\n\\n## Non-goals\\n- A new gate.","usage":{"input_tokens":10,"output_tokens":4,"total_tokens":14}}}\n' ;;
+esac
+`
+	grokStub := `#!/bin/sh
+if [ "$1" = models ]; then printf 'Available models:\n  - grok-4.7\n'; exit 0; fi
+echo grok-challenge >> "$CALLS"
+printf '## Findings\nnone\n\n## Verdict\napprove\n'
+printf '{"type":"result","subtype":"success","is_error":false,"usage":{"inputTokens":8,"outputTokens":3}}\n'
+`
+	if err := os.WriteFile(filepath.Join(env.RepoRoot, ".cache/bin/agy"), []byte(agyStub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(env.RepoRoot, ".cache/bin/grok"), []byte(grokStub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	env.Environ = modelstep.WithEnv(env.Environ, map[string]string{"ZN_CLI": "agy", "APPROVES": "1"})
+	if code := Run(context.Background(), env, []string{"c0001"}); code != 0 {
+		t.Fatalf("idea challenge non-same-model fallback exited %d: %s", code, out.String())
+	}
+	calls, err := os.ReadFile(filepath.Join(env.RepoRoot, "calls"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(calls)
+	if !strings.Contains(got, "agy-draft") || !strings.Contains(got, "agy-challenge") || !strings.Contains(got, "grok-challenge") {
+		t.Fatalf("expected agy-draft -> agy-challenge -> grok-challenge, got:\n%s", got)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(got), "\n") {
+		if line == "challenge" || line == "author" {
+			t.Fatalf("same-model claude was called before non-same-model grok:\n%s", got)
+		}
+	}
+}

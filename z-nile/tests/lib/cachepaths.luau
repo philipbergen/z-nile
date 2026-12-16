@@ -205,7 +205,8 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['local at = string.find(cwd, "/.cache/", 1, true)'] = "a prefix compared with a CLI's real path (only a fake under .cache starts inside a check); nothing is written",
 		['return if at then string.sub(cwd, 1, at + 7) else cwd .. ".cache/"'] = "the same prefix; nothing is written",
 		["return `refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`"] = "a message",
-		["stateDir = `.cache/idea-run/{id}/{phase}`,"] = "the idea stage's supervisor state for one attempt (pid, stdin, stop, measure); gitignored under this checkout's .cache, written by the runner the same way a dispatch step's state dir is",
+		["local primaryDir = `.cache/idea-run/{id}/{phase}`"] = "the idea stage's supervisor state for the primary attempt (pid, stdin, stop, measure); gitignored under this checkout's .cache, written by the runner the same way a dispatch step's state dir is",
+		["local fbDir = `.cache/idea-run/{id}/{phase}-{fb.cli}`"] = "f0612: isolated supervisor state for a quota-fallback idea attempt under this checkout's .cache",
 	},
 	["z-nile/engine/cmd/start.luau"] = {
 		['fs.writeDir(".cache")'] = "the folder itself (fs.writeDir of an existing folder writes nothing)",
