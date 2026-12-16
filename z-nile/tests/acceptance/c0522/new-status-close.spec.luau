@@ -300,11 +300,27 @@ return t.spec("c0522 AC1: Go stateutil, newcmd, status, and closecmd", function(
 				t.expect(normDynamic(rg.stderr)).toBe(normDynamic(rl.stderr))
 			end
 
-			-- Verify resulting origin/main and local tracker state match
-			local provL = fixture.git(bareL, { "show", "main:.trackers/z-nile/issues/c0010/provenance.md" })
-			local provG = fixture.git(bareG, { "show", "main:.trackers/z-nile/issues/c0010/provenance.md" })
-			t.expect(has(provG, "| unblocked |")).toBe(true)
-			t.expect(normDynamic(provG)).toBe(normDynamic(provL))
+			-- Verify resulting origin/main (or refs/zn/state/status under f0617) and local tracker state match
+			-- c0636 override: accept unblocked event in either main:provenance.md or refs/zn/state/status:items/c0010.json
+			local provResL =
+				fixture.exec(bareL, "git", { "show", "main:.trackers/z-nile/issues/c0010/provenance.md" })
+			local provResG =
+				fixture.exec(bareG, "git", { "show", "main:.trackers/z-nile/issues/c0010/provenance.md" })
+			if provResG.ok then
+				t.expect(provResL.ok).toBe(true)
+				t.expect(has(provResG.stdout, "| unblocked |")).toBe(true)
+				t.expect(normDynamic(provResG.stdout)).toBe(normDynamic(provResL.stdout))
+			else
+				local busL = fixture.exec(bareL, "git", { "show", "refs/zn/state/status:items/c0010.json" })
+				local busG = fixture.exec(bareG, "git", { "show", "refs/zn/state/status:items/c0010.json" })
+				t.expect(busL.ok).toBe(true)
+				t.expect(busG.ok).toBe(true)
+				t.expect(has(busL.stdout, '"unblocked"')).toBe(true)
+				t.expect(has(busG.stdout, '"unblocked"')).toBe(true)
+				local whoG = fixture.exec(wtG, goBin, { "who", "c0010" }, { env = cleanEnv() })
+				t.expect(whoG.ok).toBe(true)
+				t.expect(has(whoG.stdout, "unblocked")).toBe(true)
+			end
 
 			local closedL = fixture.git(bareL, { "show", "main:.trackers/z-nile/issues/c0010/c0010.md" })
 			local closedG = fixture.git(bareG, { "show", "main:.trackers/z-nile/issues/c0010/c0010.md" })
