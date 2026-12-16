@@ -112,11 +112,50 @@ max_minutes = 240
 xlight = { model = "gemini-4-hydrogen-medium" }
 light = { model = "gemini-4-neon-medium" }
 
+[activities.idea]
+max_tokens = 500000
+all = "xlight"
+[activities.idea-challenge]
+max_tokens = 500000
+all = "light"
 [activities.design]
 max_tokens = 5000
 easy = "xlight"
 normal = "heavy"
 risky = "heavy"
+[activities.design-review]
+max_tokens = 5000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.raft]
+max_tokens = 5000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.raft-review]
+max_tokens = 5000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.code]
+max_tokens = 5000
+easy = "xlight"
+normal = "light"
+risky = "heavy"
+[activities.final-review]
+max_tokens = 5000
+easy = "light"
+normal = "heavy"
+risky = "ultra"
+[activities.approve]
+max_tokens = 5000
+all = "heavy"
+
+[rounds]
+idea = 1
+design = { easy = 1, normal = 2, risky = 3 }
+code = { easy = 1, normal = 2, risky = 3 }
 ]]
 
 local AGENT_MODELS = table.concat({
