@@ -1,6 +1,7 @@
 --!strict
 -- f0615 AC4: z-nile/go passes gofmt, go vet, sigguard, stdlib-only go.mod, and exported doc-comment
--- checks on internal/goaffected, and zz-test / zz-arch document Go reverse-dependency affected selection.
+-- checks on internal/goaffected, internal/gobudget and gittest's template.go, and zz-test / zz-arch document Go
+-- reverse-dependency affected selection and the 12-second gobudget budget.
 -- Requires only @lune/* and @tests/lib/* (c0460). Fixtures live under .cache/f0615-hygiene.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -67,7 +68,7 @@ func TestF0615HygieneAndDocComments(t *testing.T) {
 
 	fset := token.NewFileSet()
 	checked := 0
-	for _, relDir := range []string{"internal/goaffected", "cmd/goaffected"} {
+	for _, relDir := range []string{"internal/goaffected", "cmd/goaffected", "internal/gobudget", "cmd/gobudget", "internal/gittest"} {
 		dir := filepath.Join(goRoot, relDir)
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -76,6 +77,9 @@ func TestF0615HygieneAndDocComments(t *testing.T) {
 		for _, e := range entries {
 			if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") {
 				continue
+			}
+			if relDir == "internal/gittest" && e.Name() != "template.go" {
+				continue // only the file f0615 adds to gittest
 			}
 			full := filepath.Join(dir, e.Name())
 			file, err := parser.ParseFile(fset, full, nil, parser.ParseComments)
@@ -91,7 +95,7 @@ func TestF0615HygieneAndDocComments(t *testing.T) {
 					t.Errorf("%s imports non-stdlib %q", full, p)
 				}
 			}
-			if strings.HasSuffix(e.Name(), "_test.go") || relDir == "cmd/goaffected" {
+			if strings.HasSuffix(e.Name(), "_test.go") || strings.HasPrefix(relDir, "cmd/") {
 				continue
 			}
 			checked++
@@ -123,15 +127,15 @@ func TestF0615HygieneAndDocComments(t *testing.T) {
 			}
 		}
 	}
-	if checked < 1 {
-		t.Fatalf("expected at least 1 non-test Go file in internal/goaffected, found %d", checked)
+	if checked < 3 {
+		t.Fatalf("expected non-test Go files in internal/goaffected, internal/gobudget and internal/gittest/template.go, found %d", checked)
 	}
 }
 ]==]
 
 return t.spec("f0615 AC4: Go hygiene, doc comments, and skill docs", function(it)
 	it(
-		"z-nile/go passes gofmt, go vet, sigguard, stdlib-only go.mod, and exported doc comments on internal/goaffected, and zz-test and zz-arch document Go reverse-dependency affected selection",
+		"z-nile/go passes gofmt, go vet, sigguard, stdlib-only go.mod, and exported doc comments on internal/goaffected, cmd/goaffected, internal/gobudget, cmd/gobudget and gittest's template.go; zz-test documents Go reverse-dependency affected selection and the 12-second gobudget budget; zz-arch names the four new package paths",
 		function()
 			t.assert(
 				fs.isFile(`{TOP}/z-nile/go/internal/goaffected/goaffected.go`),
@@ -175,6 +179,19 @@ return t.spec("f0615 AC4: Go hygiene, doc comments, and skill docs", function(it
 			local zzTest = fs.readFile(`{TOP}/z-nile/skills/zz-test/SKILL.md`)
 			t.assert(has(zzTest, "goaffected"), "zz-test SKILL.md does not document cmd/goaffected")
 			t.assert(has(zzTest, "go list -deps"), "zz-test SKILL.md does not mention go list -deps")
+			t.assert(has(zzTest, "cmd/gobudget"), "zz-test SKILL.md does not document cmd/gobudget")
+			t.assert(
+				has(zzTest, "12 seconds"),
+				"zz-test SKILL.md does not state the 12 seconds Go suite budget"
+			)
+			t.assert(
+				has(zzTest, "gittest.Template"),
+				"zz-test SKILL.md does not name gittest.Template among the levers"
+			)
+			t.assert(
+				has(zzTest, "// serial:"),
+				"zz-test SKILL.md does not document the `// serial: <reason>` rule"
+			)
 
 			local zzArch = fs.readFile(`{TOP}/z-nile/skills/zz-arch/SKILL.md`)
 			t.assert(has(zzArch, "cmd/goaffected"), "zz-arch SKILL.md does not mention cmd/goaffected")
@@ -182,6 +199,8 @@ return t.spec("f0615 AC4: Go hygiene, doc comments, and skill docs", function(it
 				has(zzArch, "internal/goaffected"),
 				"zz-arch SKILL.md does not mention internal/goaffected"
 			)
+			t.assert(has(zzArch, "cmd/gobudget"), "zz-arch SKILL.md does not mention cmd/gobudget")
+			t.assert(has(zzArch, "internal/gobudget"), "zz-arch SKILL.md does not mention internal/gobudget")
 		end
 	)
 end)
