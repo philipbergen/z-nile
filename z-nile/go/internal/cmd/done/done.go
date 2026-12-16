@@ -591,65 +591,6 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 		attemptRows = rows
 		bound = true
 
-		type prRetarget struct {
-			number string
-			base   string
-			layer  string
-		}
-		retargeted := make([]prRetarget, 0)
-		lostBases := make([]string, 0)
-		restoreBases := func() []string {
-			unrestored := make([]string, 0)
-			for _, row := range retargeted {
-				if row.base != "main" {
-					_, _, bCode, bErr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "gh", "pr", "edit", row.number, "--base", row.base)
-					if bErr != nil || bCode != 0 {
-						unrestored = append(unrestored, row.layer)
-						lostBases = append(lostBases, fmt.Sprintf("gh pr edit %s --base %s", row.number, row.base))
-					}
-				}
-			}
-			return unrestored
-		}
-
-		if deliveryutil.OnGitHub(ctx, e.RepoRoot, e.Environ) {
-			for _, layer := range layers {
-				lOut, _, lCode, lErr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ,
-					"gh", "pr", "list", "--head", layer.Name, "--state", "open", "--json", "number", "-q", ".[0].number")
-				number := ""
-				if lErr == nil && lCode == 0 {
-					number = strings.TrimSpace(lOut)
-				}
-				if number != "" && number != "null" {
-					vOut, _, vCode, vErr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ,
-						"gh", "pr", "view", number, "--json", "baseRefName", "-q", ".baseRefName")
-					oldBase := ""
-					if vErr == nil && vCode == 0 {
-						oldBase = strings.TrimSpace(vOut)
-					}
-					if oldBase == "" {
-						if rerr := rollback(); rerr != nil {
-							return rerr
-						}
-						return stateutil.CLIFailf("could not read the pull request base for %s (rolled back)", layer.Name)
-					}
-					_, _, eCode, eErr := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "gh", "pr", "edit", number, "--base", "main")
-					if eErr != nil || eCode != 0 {
-						unrestored := restoreBases()
-						if rerr := rollback(); rerr != nil {
-							return rerr
-						}
-						extra := ""
-						if len(unrestored) > 0 {
-							extra = "; could not put back " + strings.Join(unrestored, ", ")
-						}
-						return stateutil.CLIFailf("could not retarget the pull request for %s (rolled back)%s", layer.Name, extra)
-					}
-					retargeted = append(retargeted, prRetarget{number: number, base: oldBase, layer: layer.Name})
-				}
-			}
-		}
-
 		if hasOrigin {
 			_, pErr, pCode, perr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "push", "--quiet", "origin", "HEAD:refs/heads/main")
 			if perr != nil || pCode != 0 {
@@ -665,15 +606,10 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 				if now == headNow {
 					fmt.Fprintln(e.Stdout, deliveryutil.DonePushLanded(landing.ID))
 				} else {
-					unrestored := restoreBases()
 					if rerr := rollback(); rerr != nil {
 						return rerr
 					}
-					extra := ""
-					if len(unrestored) > 0 {
-						extra = "; could not put back " + strings.Join(unrestored, ", ")
-					}
-					next := deliveryutil.DoneRetry(now != mergedOnto, attempt, len(unrestored) == 0)
+					next := deliveryutil.DoneRetry(now != mergedOnto, attempt, true)
 					switch next {
 					case "again":
 						lostRows = attemptRows
@@ -685,17 +621,31 @@ func runDone(ctx context.Context, e guardutil.Env, args []string) error {
 						}
 						continue
 					case "lost":
-						return stateutil.CLIFail(deliveryutil.DoneLost(landing.ID, lostBases))
+						return stateutil.CLIFail(deliveryutil.DoneLost(landing.ID, nil))
 					case "moved":
 						return stateutil.CLIFail(deliveryutil.DoneMoved(landing.ID))
 					default:
-						return stateutil.CLIFailf("could not push the binding commit to main (rolled back)%s: %s", extra, strings.TrimSpace(pErr))
+						return stateutil.CLIFailf("could not push the binding commit to main (rolled back): %s", strings.TrimSpace(pErr))
 					}
 				}
 			}
 		}
 		raft = &curRaft
 		break
+	}
+
+	if hasOrigin && deliveryutil.OnGitHub(ctx, e.RepoRoot, e.Environ) {
+		remoteURL, _, _, _ := cli.GitRun(ctx, e.RepoRoot, e.Environ, "config", "--get", "remote.origin.url")
+		layerNames := make([]string, 0, len(layers))
+		for _, layer := range layers {
+			layerNames = append(layerNames, layer.Name)
+		}
+		report := ReconcilePRs(ctx, strings.TrimSpace(remoteURL), layerNames, func(callCtx context.Context, ghArgs ...string) (string, string, int, error) {
+			return deliveryutil.CaptureCommand(callCtx, e.RepoRoot, e.Environ, "gh", ghArgs...)
+		})
+		for _, w := range report.Warnings {
+			fmt.Fprintln(e.Stderr, w)
+		}
 	}
 
 	if _, _, bfCode, bfErr := cli.GitRun(ctx, e.RepoRoot, e.Environ, "branch", "-f", "main", "HEAD"); bfErr == nil && bfCode == 0 {

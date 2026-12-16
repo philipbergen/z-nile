@@ -186,21 +186,22 @@ return t.spec("d0331 done and a push that is not what it seems", function(it)
 	)
 
 	it(
-		"AC13: main moved and the pull request base cannot be put back: done stops at once, naming the command that puts it back",
+		"AC13: main moved across all retries: done makes zero pre-push gh calls and leaves the layer clean",
 		function()
 			local wt = built("R0020", "c0020", "pickman/src/two.luau", "two\n")
 			local top = git(wt, { "rev-parse", "HEAD" })
-			fs.writeFile(`{f.base}/keep-base`, "")
-			local r = done(wt, "R0020", 5, 0)
+			fs.writeFile(ghLog, "")
+			local r = done(wt, "R0020", 10, 0)
 			t.expect(r.ok).toBe(false)
 			t.expect(
 				has(
 					r.stderr,
-					"a pull request base could not be put back (rolled back). Put it back with: gh pr edit 1 --base layerbase. Then run ./zn done R0020 again"
+					"main gained commits during each of 9 attempts (rolled back): run ./zn done R0020 again"
 				)
 			).toBe(true)
-			t.expect(has(r.stderr, "each of 9 attempts")).toBe(false)
-			t.expect(gateRuns()).toBe(1)
+			local calls = if fs.isFile(ghLog) then fs.readFile(ghLog) else ""
+			t.expect((string.gsub(calls, "%s+$", ""))).toBe("")
+			t.expect(gateRuns()).toBe(9)
 			t.expect(git(wt, { "branch", "--show-current" })).toBe("R0020/1/c0020")
 			t.expect(git(wt, { "rev-parse", "HEAD" })).toBe(top)
 			t.expect(git(wt, { "status", "--porcelain" })).toBe("")
