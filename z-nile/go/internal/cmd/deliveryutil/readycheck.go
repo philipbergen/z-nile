@@ -53,6 +53,7 @@ var (
 		"z-nile/guard-bash.luau":                    true,
 		"z-nile/specs.luau":                         true,
 		"z-nile/lib/fence.sh":                       true,
+		"z-nile/lib/gitpath.sh":                     true,
 		"z-nile/lib/ac.sh":                          true,
 		"z-nile/lib/locallimit.luau":                true,
 		"z-nile/lib/watch.luau":                     true,

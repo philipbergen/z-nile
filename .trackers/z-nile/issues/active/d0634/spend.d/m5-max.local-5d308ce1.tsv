@@ -1,0 +1,42 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-16 03:15	1 spec	0	0	test			6.337	29.680		6.337	tokens,ai
+2026-12-16 03:15	1 spec	0	0	test			5.146	26.630		5.146	tokens,ai
+2026-12-16 03:16	1 spec	0	0	test			4.111	13.650		4.111	tokens,ai
+2026-12-16 03:16	1 spec	0	0	test			1.852	1.300		1.852	tokens,ai
+2026-12-16 03:16	1 spec	0	0	test			11.737	35.260		11.737	tokens,ai
+2026-12-16 03:16	1 spec	0	0	test			6.327	37.190		6.327	tokens,ai
+2026-12-16 03:17	2 specs	0	0	test			8.535	57.230		8.535	tokens,ai
+2026-12-16 03:17	1 run	0	0	other			16.447	22.660			tokens,ai
+2026-12-16 03:17	d0634: guard live daemon autostart against go test binaries	198	4	build							tokens,wall,cpu,ai
+2026-12-16 03:18	4 specs	0	0	test			5.281	28.190		5.281	tokens,ai
+2026-12-16 03:18	1 run	0	0	other			0.610	0.580			tokens,ai
+2026-12-16 03:18	d0634: include orphaned go-build*/*.test binaries in reap	177	8	build							tokens,wall,cpu,ai
+2026-12-16 03:21	7 specs	0	0	test			76.926	81.210		76.926	tokens,ai
+2026-12-16 03:21	d0634: add z-nile/lib/gitpath.sh and wire shell entry points	172	0	build							tokens,wall,cpu,ai
+2026-12-16 03:22	3 specs	0	0	test			12.999	35.880		12.999	tokens,ai
+2026-12-16 03:22	d0634: prefer real Mach-O git in Luau dispatcher	116	2	build							tokens,wall,cpu,ai
+2026-12-16 03:28	2 specs	0	0	test			16.593	81.340		16.593	tokens,ai
+2026-12-16 03:28	1 run	0	0	other			82.809	638.240			tokens,ai
+2026-12-16 03:28	d0634: prefer real Mach-O git in Go gitx, callers, and test helpers	549	159	build							tokens,wall,cpu,ai
+2026-12-16 03:29	1 spec	0	0	test			6.142	28.040		6.142	tokens,ai
+2026-12-16 03:29	1 spec	0	0	test			23.879	29.620		23.879	tokens,ai
+2026-12-16 03:29	1 spec	0	0	test			15.641	16.610		15.641	tokens,ai
+2026-12-16 03:29	1 spec	0	0	test			5.161	2.490		5.161	tokens,ai
+2026-12-16 03:30	1 spec	0	0	test			30.359	47.070		30.359	tokens,ai
+2026-12-16 03:30	1 spec	0	0	test			11.048	45.950		11.048	tokens,ai
+2026-12-16 03:33	affected	0	0	test			182.328	1652.650		182.328	tokens,ai
+2026-12-16 03:34	d0634: add darwingit.go to live spec watch files	3	0	build							tokens,wall,cpu,ai
+2026-12-16 03:36	affected	0	0	test			111.137	157.870		111.137	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			12.652	32.970		12.652	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			10.453	32.510		10.453	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			5.132	15.250		5.132	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			4.721	2.030		4.721	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			14.830	38.430		14.830	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			7.802	41.770		7.802	tokens,ai
+2026-12-16 03:42	static	0	0	test			292.527	1468.720		292.527	tokens,ai
+2026-12-16 03:42	1 spec	0	0	test			1.846	1.480		1.846	tokens,ai
+2026-12-16 03:42	1 spec	0	0	test			2.068	1.750		2.068	tokens,ai
+2026-12-16 03:42	1 spec	0	0	test			1.854	1.410		1.854	tokens,ai
+2026-12-16 03:42	1 spec	0	0	test			3.102	2.720		3.102	tokens,ai
+2026-12-16 03:43	9 specs	0	0	test			21.977	155.450		21.977	tokens,ai
+2026-12-16 03:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

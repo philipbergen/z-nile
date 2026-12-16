@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+
+	"znile/internal/gitx"
 )
 
 // fixture is a host clone with an upstream (origin) that has moved on since the clone, and a fork remote. Every path
@@ -37,11 +39,16 @@ func run(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout) // bounded, like every process a test starts
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-	cmd.Env = append(readEnv(os.Environ(), ""),
+	env := append(readEnv(os.Environ(), ""),
 		"GIT_TEMPLATE_DIR="+fixtureGitTemplate(), // c0179: a fixture repository starts with two files of its template, not fourteen
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid",
 		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid")
+	gitPath, lookErr := gitx.LookGitInEnv(dir, env)
+	if lookErr != nil {
+		t.Fatalf("look git: %v", lookErr)
+	}
+	cmd := exec.CommandContext(ctx, gitPath, append([]string{"-C", dir}, args...)...)
+	cmd.Env = env
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git -C %s %s: %v\n%s", dir, strings.Join(args, " "), err, out)

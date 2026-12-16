@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"testing"
 	"time"
 
 	"znile/internal/cmd/cli"
@@ -204,9 +205,34 @@ func LiveCallBudget(env []string) time.Duration {
 	return liveOneShot
 }
 
+func isTestBinary(path string) bool {
+	if path == "" {
+		return false
+	}
+	if strings.HasSuffix(filepath.Base(filepath.Clean(path)), ".test") {
+		return true
+	}
+	if realPath, err := filepath.EvalSymlinks(path); err == nil {
+		if strings.HasSuffix(filepath.Base(filepath.Clean(realPath)), ".test") {
+			return true
+		}
+	}
+	return false
+}
+
+func checkAutostartExecutable(self string, inTest bool) error {
+	if inTest || isTestBinary(self) {
+		return fmt.Errorf("refusing live daemon autostart from test binary %q without ZN_LIVE_BIN", self)
+	}
+	return nil
+}
+
 // RunLiveBin runs one op of the live binary bin under the call budget and returns its exit code and its first line of JSON; any failure is
 // LiveUnavailable.
 func RunLiveBin(ctx context.Context, env guardutil.Env, bin, op string, args []string) (int, live.Reply) {
+	if isTestBinary(bin) {
+		return LiveUnavailable, nil
+	}
 	if !guardutil.IsFile(bin) {
 		return LiveUnavailable, nil
 	}
@@ -321,6 +347,9 @@ var startLiveDaemon = autostartLiveDaemon
 func autostartLiveDaemon(realDir string, named bool, env []string, budget time.Duration) (net.Conn, error) {
 	self, err := os.Executable()
 	if err != nil {
+		return nil, err
+	}
+	if err := checkAutostartExecutable(self, testing.Testing()); err != nil {
 		return nil, err
 	}
 	sockDir, err := where.SocketDir(named, cli.EnvLookup(env, "ZN_LIVE_SOCKDIR"))

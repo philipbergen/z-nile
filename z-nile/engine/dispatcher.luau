@@ -252,6 +252,116 @@ local function worktree(ctx: Ctx, name: string): string
 	return lines[#lines]
 end
 
+local DARWIN_REAL_GIT_CANDIDATES = {
+	"/Library/Developer/CommandLineTools/usr/bin/git",
+	"/Applications/Xcode.app/Contents/Developer/usr/bin/git",
+}
+
+local function normalizePathSeg(seg: string): string
+	if seg == "" then
+		return ""
+	end
+	local stripped = (string.gsub(seg, "/+$", ""))
+	return if stripped == "" then "/" else stripped
+end
+
+local function isXcrunGitShim(path: string): boolean
+	if path == "" or not fs.isFile(path) then
+		return false
+	end
+	if not process.exec("test", { "-x", path }).ok then
+		return false
+	end
+	local wc = process.exec("wc", { "-c", path })
+	if not wc.ok then
+		return false
+	end
+	local szStr = string.match(wc.stdout, "^%s*(%d+)")
+	local sz = if szStr then tonumber(szStr) else nil
+	if sz == nil or sz < 1 or sz > 1048576 then
+		return false
+	end
+	local ok, raw = pcall(fs.readFile, path)
+	if not ok or type(raw) ~= "string" then
+		return false
+	end
+	return string.find(raw, "libxcselect.dylib", 1, true) ~= nil
+		or string.find(raw, "com.apple.dt.xcode_select.tool-shim", 1, true) ~= nil
+end
+
+local function isRealNonShimGit(path: string): boolean
+	return fs.isFile(path) and process.exec("test", { "-x", path }).ok and not isXcrunGitShim(path)
+end
+
+local darwinGitChecked = false
+local darwinGitCached: string? = nil
+
+local function realDarwinGit(): string?
+	if process.os ~= "macos" then
+		return nil
+	end
+	if darwinGitChecked then
+		return darwinGitCached
+	end
+	darwinGitChecked = true
+	if not isXcrunGitShim("/usr/bin/git") then
+		darwinGitCached = nil
+		return nil
+	end
+	for _, cand in DARWIN_REAL_GIT_CANDIDATES do
+		if isRealNonShimGit(cand) then
+			darwinGitCached = cand
+			return cand
+		end
+	end
+	darwinGitCached = nil
+	return nil
+end
+
+local function preferRealGitPath(path: string): string
+	if process.os ~= "macos" or path == "" then
+		return path
+	end
+	local segs = string.split(path, ":")
+	local usrIdx: number? = nil
+	for i = 1, #segs do
+		if normalizePathSeg(segs[i]) == "/usr/bin" then
+			usrIdx = i
+			break
+		end
+	end
+	if usrIdx == nil then
+		return path
+	end
+	for _, cand in DARWIN_REAL_GIT_CANDIDATES do
+		local cdir = normalizePathSeg(string.match(cand, "^(.*)/[^/]+$") or "/")
+		for i = 1, (usrIdx :: number) - 1 do
+			if normalizePathSeg(segs[i]) == cdir and isRealNonShimGit(cand) then
+				return path
+			end
+		end
+	end
+	local realGit = realDarwinGit()
+	if realGit == nil then
+		return path
+	end
+	local chosenDir = normalizePathSeg(string.match(realGit, "^(.*)/[^/]+$") or "/")
+	local out: { string } = {}
+	for i = 1, #segs do
+		if i == usrIdx then
+			table.insert(out, chosenDir)
+			table.insert(out, segs[i])
+		elseif i > (usrIdx :: number) then
+			if normalizePathSeg(segs[i]) ~= chosenDir then
+				table.insert(out, segs[i])
+			end
+		else
+			table.insert(out, segs[i])
+		end
+	end
+	return table.concat(out, ":")
+end
+
 -- The caller's PATH without any z-nile/bin (a folder beside an engine with wrap.luau): the real tools resolve there,
 -- never the shims, whatever the environment says (c0117 review 001 F5).
 function dispatcher.realPath(): string
@@ -261,7 +371,7 @@ function dispatcher.realPath(): string
 			table.insert(out, entry)
 		end
 	end
-	return table.concat(out, ":")
+	return preferRealGitPath(table.concat(out, ":"))
 end
 
 -- The physical path of the program `name` on `path`, or nil.
@@ -271,7 +381,11 @@ local function resolveBin(name: string, path: string): string?
 		return nil
 	end
 	local real = process.exec("perl", { "-MCwd", "-e", "print Cwd::realpath($ARGV[0])", trim(r.stdout) })
-	return if real.ok and real.stdout ~= "" then real.stdout else trim(r.stdout)
+	local resolved = if real.ok and real.stdout ~= "" then real.stdout else trim(r.stdout)
+	if name == "git" and resolved == "/usr/bin/git" then
+		return realDarwinGit() or resolved
+	end
+	return resolved
 end
 
 -- Where a CLI that may start inside a check lives, physically.

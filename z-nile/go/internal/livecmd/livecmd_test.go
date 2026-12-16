@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/live"
 	"znile/internal/setup"
@@ -42,7 +43,7 @@ func TestMain(m *testing.M) {
 		}
 		kept = append(kept, entry)
 	}
-	os.Setenv("PATH", strings.Join(kept, string(os.PathListSeparator)))
+	os.Setenv("PATH", gitx.PreferRealGitPath(strings.Join(kept, string(os.PathListSeparator))))
 	os.Setenv("HOME", home)
 	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	code := m.Run()
@@ -427,5 +428,55 @@ func TestOpenURLOutsideCallBudgetAndBounded(t *testing.T) {
 	}
 	if !strings.Contains(errb.String(), "cannot open a browser; open http://127.0.0.1:45678/") {
 		t.Fatalf("expected fallback message, got %q", errb.String())
+	}
+}
+
+func TestResolveAutostartTarget(t *testing.T) {
+	tmp := t.TempDir()
+	realBin := filepath.Join(tmp, "znlive")
+	if err := os.WriteFile(realBin, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	nonExec := filepath.Join(tmp, "noexec")
+	if err := os.WriteFile(nonExec, []byte("#!/bin/sh\nexit 0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dotTest := filepath.Join(tmp, "livecmd.test")
+	if err := os.WriteFile(dotTest, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dotTestLink := filepath.Join(tmp, "alias-bin")
+	if err := os.Symlink(dotTest, dotTestLink); err != nil {
+		t.Fatal(err)
+	}
+
+	// Production non-test binary keeps self and ServePrefix.
+	bin, prefix, err := resolveAutostartTarget(realBin, false, []string{"PATH=/usr/bin:/bin"}, []string{"live"})
+	if err != nil || bin != realBin || len(prefix) != 1 || prefix[0] != "live" {
+		t.Fatalf("prod self: (%q, %v, %v)", bin, prefix, err)
+	}
+
+	// inTest=true or .test self without ZN_LIVE_BIN refuses.
+	if _, _, err := resolveAutostartTarget(realBin, true, []string{"PATH=/usr/bin:/bin"}, []string{"live"}); err == nil {
+		t.Fatal("inTest=true without ZN_LIVE_BIN must refuse")
+	}
+	if _, _, err := resolveAutostartTarget(dotTest, false, []string{"PATH=/usr/bin:/bin"}, []string{"live"}); err == nil {
+		t.Fatal(".test self without ZN_LIVE_BIN must refuse")
+	}
+	if _, _, err := resolveAutostartTarget(dotTestLink, false, []string{"PATH=/usr/bin:/bin"}, []string{"live"}); err == nil {
+		t.Fatal("symlink->.test self without ZN_LIVE_BIN must refuse")
+	}
+
+	// Explicit non-.test ZN_LIVE_BIN is allowed with nil ServePrefix.
+	bin, prefix, err = resolveAutostartTarget(dotTest, true, []string{"ZN_LIVE_BIN=" + realBin}, []string{"live"})
+	if err != nil || bin != realBin || prefix != nil {
+		t.Fatalf("explicit non-.test ZN_LIVE_BIN: (%q, %v, %v)", bin, prefix, err)
+	}
+
+	// .test, symlink->.test, missing, and non-executable ZN_LIVE_BIN are all refused.
+	for _, bad := range []string{dotTest, dotTestLink, nonExec, filepath.Join(tmp, "missing")} {
+		if _, _, err := resolveAutostartTarget(realBin, false, []string{"ZN_LIVE_BIN=" + bad}, []string{"live"}); err == nil {
+			t.Fatalf("bad ZN_LIVE_BIN=%s must be refused", bad)
+		}
 	}
 }

@@ -245,6 +245,7 @@ z-nile/go/internal/fxtree/flags_other.go
 z-nile/go/internal/fxtree/sweep.go
 z-nile/go/internal/fxtree/tree.go
 z-nile/go/internal/gittest/gittest.go
+z-nile/go/internal/gitx/darwingit.go
 z-nile/go/internal/gitx/plumbing.go
 z-nile/go/internal/gitx/worktree.go
 z-nile/go/internal/host/front.go
