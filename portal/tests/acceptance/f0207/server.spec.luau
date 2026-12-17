@@ -1,4 +1,5 @@
 --!strict
+-- Narrowed by c0561: GetAttribute stub also answers GamesPlaceId and GamesHosted.
 -- f0207 AC2: portal server adapter (ServerScriptService.Server.Cards) free-game countdown behavior on a stub server.
 -- Sends per-player relative `wait` seconds computed from `PaidPlay.status(record, os.time()).nextFree - os.time()`,
 -- recomputes `wait` as server `os.time()` advances across sends, flips to `free = true` once `os.time() >= nextFree`,
@@ -94,6 +95,20 @@ local function world(attributes: { [string]: any }): any
 		},
 		ServerScriptService = {
 			GetAttribute = function(_: any, name: string): any
+				-- the shared game place (f0550, c0561): the games with a per-game id are the hosted ones
+				if name == "GamesPlaceId" then
+					return 200
+				elseif name == "GamesHosted" then
+					local names = {}
+					for _, n in { "pickman", "snake", "invaders", "asteroids" } do
+						local id =
+							attributes[string.upper(string.sub(n, 1, 1)) .. string.sub(n, 2) .. "PlaceId"]
+						if type(id) == "number" and id > 0 then
+							table.insert(names, n)
+						end
+					end
+					return table.concat(names, ",")
+				end
 				return attributes[name]
 			end,
 		},

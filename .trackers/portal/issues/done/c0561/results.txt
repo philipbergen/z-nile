@@ -1,0 +1,23 @@
+portal/tests/acceptance/f0207/server.spec.luau
+	sends remaining wait from PaidPlay.status and recomputes as server time advances
+	flips to free when server time reaches nextFree and clears wait on failure
+	preserves nextFree on a first busy read and clears it on a second busy or down read
+	isolates per-player countdowns
+portal/tests/acceptance/f0396/acceptance/server.spec.luau
+	reads stored best on join and sets PickmanBest attribute
+	start is idempotent and degrades gracefully when DataStore is unavailable
+	choose validates against stored best and bounds wait to CHOOSE_WAIT
+	Plays writes Pickman start level before teleport, across purchase too, and never for other games
+	Plays aborts Pickman teleport if player leaves while PickmanBests.choose yields
+portal/tests/acceptance/f0396/server.spec.luau
+	reads stored best on join and sets PickmanBest attribute
+	start is idempotent and degrades gracefully when DataStore is unavailable
+	choose validates against stored best and bounds wait to CHOOSE_WAIT
+	Plays writes Pickman start level before teleport, across purchase too, and never for other games
+	Plays aborts Pickman teleport if player leaves while PickmanBests.choose yields
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	ignores the runner's lock, which specs only read
+	no two spec files in the repo share a fixture directory
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	the scanner reports a directory used by two files
+	treats board and board-unit as different directories

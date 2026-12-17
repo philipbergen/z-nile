@@ -1,8 +1,10 @@
 --!strict
+-- Narrowed by c0561: MemoryStore hash-map stand-in, GamesPlaceId/GamesHosted in IDS, destination helper via Games.LIST.
 -- f0396 AC2: Server adapters PickmanBests and Plays run from real source on stub servers.
 -- PickmanBests reads stored best on join into PickmanBest attribute, writes validated choices via UpdateAsync with a
 -- bounded wait, and degrades gracefully when DataStores fail. Plays forwards the client's level to PickmanBests.choose
 -- before Pickman teleports (immediate and post-purchase), never for other games, and puts nothing in TeleportData.
+local Games = require("@shared/Games")
 local PaidPlay = require("@arcade/Logic/PaidPlay")
 local StartLevel = require("@logic/StartLevel")
 local luau = require("@lune/luau")
@@ -21,7 +23,23 @@ local IDS = {
 	SnakePlaceId = 102,
 	InvadersPlaceId = 103,
 	AsteroidsPlaceId = 104,
+	GamesPlaceId = 200,
+	GamesHosted = "pickman,snake,invaders,asteroids",
 }
+
+-- c0561: the place a title's play goes to is the entry's own place when Games.LIST names one (before f0550), and
+-- the shared game place GamesPlaceId when it names none (f0550); never the one where the other is due
+local function destination(name: string): number
+	for _, e in Games.LIST do
+		if e.name == name then
+			local own = (e :: any).place
+			local id = if own ~= nil then (IDS :: any)[own .. "PlaceId"] else IDS.GamesPlaceId
+			assert(type(id) == "number", `no expected place id for {name}`)
+			return id
+		end
+	end
+	error(`no Games entry {name}`)
+end
 
 local function standin(): any
 	local s: any
@@ -277,7 +295,23 @@ local function playsWorld(): any
 			end,
 		},
 		TeleportService = teleport,
-		MemoryStoreService = standin(),
+		MemoryStoreService = {
+			GetHashMap = function(): any
+				local data = {}
+				return {
+					UpdateAsync = function(_: any, key: string, fn: (any) -> any): any
+						data[key] = fn(data[key])
+						return data[key]
+					end,
+					SetAsync = function(_: any, key: string, value: any)
+						data[key] = value
+					end,
+					GetAsync = function(_: any, key: string): any
+						return data[key]
+					end,
+				}
+			end,
+		},
 		HttpService = {
 			GenerateGUID = function(): string
 				return "g-1"
@@ -483,7 +517,7 @@ return t.spec("f0396 server", function(it)
 			t.expect(w.choices[1].player).toBe(p)
 			t.expect(w.choices[1].requested).toBe(4)
 			t.expect(#w.teleports).toBe(1)
-			t.expect(w.teleports[1].place).toBe(101)
+			t.expect(w.teleports[1].place).toBe(destination("pickman"))
 			t.expect(w.teleports[1].options.teleportDataSet).toBe(false)
 
 			-- across a purchase grant: slot.level is preserved
@@ -504,7 +538,7 @@ return t.spec("f0396 server", function(it)
 			w.answer(r, "snake", FREE)
 			t.expect(#w.choices).toBe(2)
 			t.expect(#w.teleports).toBe(3)
-			t.expect(w.teleports[3].place).toBe(102)
+			t.expect(w.teleports[3].place).toBe(destination("snake"))
 			t.expect(#w.errors).toBe(0)
 		end
 	)
