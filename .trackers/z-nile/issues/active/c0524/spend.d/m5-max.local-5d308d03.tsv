@@ -441,3 +441,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-17 21:46	1 spec	0	0	test			10.825	3.361		10.825	tokens,ai
 2026-12-17 21:52	149 specs	0	0	test			321.612	8.088		321.612	tokens,ai
 2026-12-17 21:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-17 21:52	R0319: trace.md follows the finished layer 97ba7e0de	0	0	deliver							tokens,wall,cpu,ai
