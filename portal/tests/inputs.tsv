@@ -11,3 +11,7 @@ tests/acceptance/f0208/place.spec.luau	portal/architecture.md
 tests/acceptance/f0206/place.spec.luau	portal/architecture.md
 tests/acceptance/f0206/place.spec.luau	arcade/architecture.md
 tests/acceptance/f0396/place.spec.luau	portal/architecture.md
+tests/acceptance/f0550/docs.spec.luau	arcade/architecture.md
+tests/acceptance/f0550/docs.spec.luau	portal/architecture.md
+tests/acceptance/f0550/docs.spec.luau	portal/game-design.md
+tests/acceptance/f0550/docs.spec.luau	portal/skills/portal-arch/SKILL.md

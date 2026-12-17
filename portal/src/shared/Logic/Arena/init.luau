@@ -16,14 +16,30 @@ local function whole(n: any): boolean
 	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge and n == math.floor(n)
 end
 
--- The stored arena when it still takes players at `now`: a well-formed record with fewer than CAP sent, opened less
--- than OPEN_SECONDS before `now`, and no more than SKEW_SECONDS after it (another server's clock ahead of this one's
--- counts as now). Anything else is nil.
-function Arena.open(raw: any, now: number): Record?
+local function limitOf(cap: any): number
+	if whole(cap) and cap >= 1 then
+		return cap
+	end
+	return Arena.CAP
+end
+
+-- The MemoryStore hash map key for a pool: an arena keeps its title (f0208); every other mode is "<title>:<mode>".
+function Arena.key(name: string, mode: string): string
+	if mode == "arena" then
+		return name
+	end
+	return `{name}:{mode}`
+end
+
+-- The stored pool when it still takes players at `now`: a well-formed record with fewer than `cap` (Arena.CAP when
+-- omitted or not a whole number >= 1) sent, opened less than OPEN_SECONDS before `now`, and no more than SKEW_SECONDS
+-- after it (another server's clock ahead of this one's counts as now). Anything else is nil.
+function Arena.open(raw: any, now: number, cap: number?): Record?
+	local limit = limitOf(cap)
 	if type(raw) ~= "table" or type(raw.id) ~= "string" or raw.id == "" then
 		return nil
 	end
-	if not whole(raw.count) or raw.count < 0 or raw.count >= Arena.CAP or not whole(raw.opened) then
+	if not whole(raw.count) or raw.count < 0 or raw.count >= limit or not whole(raw.opened) then
 		return nil
 	end
 	if raw.opened > now + Arena.SKEW_SECONDS or now - raw.opened >= Arena.OPEN_SECONDS then
@@ -32,10 +48,10 @@ function Arena.open(raw: any, now: number): Record?
 	return { id = raw.id, count = raw.count, opened = raw.opened }
 end
 
--- The record after one more player joins: the open arena with one more sent, else a new arena `fresh` opened `now`
+-- The record after one more player joins: the open pool with one more sent, else a new server `fresh` opened `now`
 -- with this player. The caller sends the player to the answer's id.
-function Arena.join(raw: any, fresh: string, now: number): Record
-	local r = Arena.open(raw, now)
+function Arena.join(raw: any, fresh: string, now: number, cap: number?): Record
+	local r = Arena.open(raw, now, cap)
 	if r ~= nil then
 		return { id = r.id, count = r.count + 1, opened = r.opened }
 	end

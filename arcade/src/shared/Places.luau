@@ -1,21 +1,19 @@
 --!strict
--- Places (f0199): the experience's places and the one read of their ids. Every place learns every place's id from a
--- ServerScriptService attribute `<Name>PlaceId` the publisher writes (0 means not published); the read is passed in,
--- so this module stays pure, and every value goes through Travel's place-id check. The one module in the library
--- that names the experience's places (Catalog names the games' paid play): data, never branched on.
+-- Places (f0199, f0550): the experience's two places (Portal and Games) and the one read of their ids. Every place
+-- learns both ids from ServerScriptService attributes (`PortalPlaceId`, `GamesPlaceId`; 0 means not published); the
+-- read is passed in, so this module stays pure, and every value goes through Travel's place-id check. `Places.game`
+-- resolves a game's destination place through GameTable.
+local GameTable = require("./GameTable")
 local Travel = require("./Logic/Travel")
 
-export type Name = "Portal" | "Pickman" | "Snake" | "Invaders" | "Asteroids"
+export type Name = "Portal" | "Games"
 -- a published place's id under its name; a place that is not published is nil
 export type Ids = {
 	Portal: number?,
-	Pickman: number?,
-	Snake: number?,
-	Invaders: number?,
-	Asteroids: number?,
+	Games: number?,
 }
 
-local NAMES: { Name } = { "Portal", "Pickman", "Snake", "Invaders", "Asteroids" }
+local NAMES: { Name } = { "Portal", "Games" }
 
 local Places = {}
 
@@ -45,6 +43,15 @@ function Places.read(read: (attribute: string) -> any): Ids
 		end
 	end
 	return table.freeze(out) :: any
+end
+
+-- The published place id for the game named `name` (through GameTable), or nil if unknown or unpublished.
+function Places.game(ids: Ids, name: any): number?
+	local entry = GameTable.entry(name)
+	if entry == nil then
+		return nil
+	end
+	return (ids :: any)[entry.place]
 end
 
 return Places

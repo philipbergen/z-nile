@@ -1,0 +1,29 @@
+{
+  "name": "games",
+  "tree": {
+    "$className": "DataModel",
+    "Players": {
+      "$properties": { "CharacterAutoLoads": false }
+    },
+    "ReplicatedStorage": {
+      "Arcade": { "$path": "../arcade/src/shared" },
+      "Games": { "$className": "Folder" }
+    },
+    "ServerStorage": {
+      "Arcade": { "$path": "../arcade/src/server" },
+      "Games": { "$className": "Folder" }
+    },
+    "ServerScriptService": {
+      "$attributes": {
+        "PortalPlaceId": 0,
+        "GamesPlaceId": 0
+      },
+      "Host": { "$path": "src/games/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Dispatch": { "$path": "src/games/client" }
+      }
+    }
+  }
+}
