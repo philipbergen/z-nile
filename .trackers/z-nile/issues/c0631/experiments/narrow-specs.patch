@@ -11,7 +11,7 @@ index 9e0d81dbd..5ef3791f9 100755
 -G=0da47feb8c50a52b439782bf9c4f8a1f8d58a3343e3cba45ed1c59d82d043481
 +S=5aa9e5ea62837baf3e2729af3af3f39fdf756317ff827180fe7723c6588adef4
 +L=ce3e3b52724b9a7b31efc10ae236db1d83034425253893ee2f07080f1d0d5288
-+G=ccd497aa0072f953105012054ac76bbc9f53742c8fd6f3287e48eeece8097ab0
++G=f13bc622bccf1d68acdaedda3c537c24b51a713939b8c35ac089293039d2ba99
  
  check "AC1: index.html declares the registry SURFACES with exactly the design's 22 surfaces, each id, title, where, route and owner; surfaceOf and parseRoute name the surface on screen" \
    pinned "$S" "$A/surfaces.test.mjs" AC1
