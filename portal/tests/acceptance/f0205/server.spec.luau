@@ -1,4 +1,5 @@
 --!strict
+-- Narrowed by c0559: GetAttribute stub also answers GamesPlaceId and GamesHosted.
 -- f0205 AC4: the portal's server adapter (ServerScriptService.Server.Cards), run from its real source on a stub
 -- server. It reads which games are published once, from the place-id attributes through the arcade's Places; on a
 -- player's ask it answers that player at once (published, and the free state it knows), then reads each published
@@ -8,6 +9,7 @@
 local Card = require("@logic/Card")
 local Games = require("@shared/Games")
 local PaidPlay = require("@arcade/Logic/PaidPlay")
+local Travel = require("@arcade/Logic/Travel")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
@@ -103,6 +105,21 @@ local function world(attributes: { [string]: any }): any
 		},
 		ServerScriptService = {
 			GetAttribute = function(_: any, name: string): any
+				-- the shared game place (f0550, c0559): the games whose own id is a place id are the hosted ones
+				if name == "GamesPlaceId" then
+					return 200
+				elseif name == "GamesHosted" then
+					local names = {}
+					for _, e in Games.LIST do
+						local attr = string.upper(string.sub(e.name, 1, 1))
+							.. string.sub(e.name, 2)
+							.. "PlaceId"
+						if Travel.destination(attributes[attr]) ~= nil then
+							table.insert(names, e.name)
+						end
+					end
+					return table.concat(names, ",")
+				end
 				return attributes[name]
 			end,
 		},

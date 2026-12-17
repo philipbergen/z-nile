@@ -1,0 +1,97 @@
+portal/tests/acceptance/f0205/games.spec.luau
+	four games in the carousel's order: Pickman, Snake, Invaders, Asteroids
+	each game's place is a place of the arcade's Places, and none is the portal
+	each game's place is published exactly when Places.read finds its id
+	each game's name and title are its paid-play title in the arcade's Catalog, in the same order
+	each tagline is one short line
+	the taglines and titles are each the game's own
+	each preview is a scene of 1 to 24 parts, each a known shape with a positive size and an RGB colour
+	every part of every preview lies within FRAME of the centre on each axis, so the camera frames it
+	the list, every entry and every preview are frozen
+portal/tests/acceptance/f0205/server.spec.luau
+	an ask is answered at once, to that player, before any read comes back
+	which games are published comes from the place-id attributes, read through Places
+	with no place-id attribute at all, every card is coming soon and nothing is read
+	the attributes are read once, at start: a later change does not count
+	an ask reads each published game's record through the Wallet, by player and name, and no other
+	a record whose free start is due shows FREE GAME READY when its read comes back
+	each read is answered as it comes back: one more answer per read
+	the free state is PaidPlay's status at os.time(): due a full hour after the last free start
+	a read that failed shows the sale, never a free game
+	a busy read (another read of the record under way) keeps what was known
+	a busy read is read again once, after the Wallet's WAIT_SECONDS, and not before
+	a second busy read in a row is a failure: the sale, then the down back-off
+	a failed read is read again after RETRY_SECONDS, doubling up to READ_SECONDS, while it fails
+	one retry at a time per game: an ask's read that comes back replaces the retry waiting
+	a player who leaves stops the retries, and a retry's answer goes to the asker only
+	asks closer than ASK_GAP are answered together: a burst gets one answer at once and one at its end
+	an ask while a game's read is under way starts no second read of it, and is answered at once
+	an ask after the reads came back reads again, and the new answer replaces the old
+	answers go to the player who asked, and each player has their own reads and free states
+	a player who leaves while a read is under way hears nothing more, and a rejoin starts afresh
+	an ask from a player who already left reads nothing and answers nothing
+	what the client sends with its ask is ignored
+	no place id leaves the server: nothing in any answer is an id
+	start is once per server: a second start adds no second answer
+portal/tests/acceptance/f0208/server.spec.luau
+	installs Receipts once, with a grant and a close handler, and Invites once
+	PLAY with a free start due checks the record, then teleports to the title's place at once
+	PLAY with a held play teleports at once; nothing is charged here
+	the free state is PaidPlay's at os.time(): a free start taken under an hour ago is not due
+	with nothing held it opens the 1 R$ play product of that title, and teleports on its grant
+	a grant of another title, a revive, or one with no purchase open starts nothing; it stays held
+	a purchase screen closed not bought ends the purchase: idle, no teleport, and a later grant starts nothing
+	a screen closed bought before its receipt keeps the purchase open; the grant then teleports
+	a receipt before the screen's close teleports, and the close changes nothing
+	a bought screen whose receipt is not here within RECEIPT_SECONDS ends the purchase; the late grant is held
+	a purchase screen that cannot open ends in failed
+	a read that failed writes the portal's pass for that title, then teleports
+	a read that failed lets the player go in closed mode too
+	in closed mode nothing is sold: store unavailable, no prompt; a free start or a held play still goes
+	a busy read is read again BUSY_SECONDS later, with no second read meanwhile
+	a check still busy after CHECK_SECONDS (a slow store) writes the pass, then teleports
+	the destinations are the place-id attributes, read once; an unpublished title plays nothing
+	what the client sends is checked: an unknown title or a mode the title lacks plays nothing
+	one play at a time: a press while checking, buying or going starts nothing more
+	a teleport that errors fails; a press during Travel's cool-down does nothing, one after it plays again
+	TeleportInitFailed fails the start
+	a start that has not left 15 s after the call fails, told once the heartbeat sees it
+	a player who leaves during the check, or with a purchase open, is told, asked and sent nothing
+	a press from a player who already left reads nothing
+	nothing rides in TeleportData: the call takes the place, the players and options only
+	statuses go to the player they are about
+	ARENA joins the shared arena on record: its reserved server, one more sent, kept OPEN_SECONDS
+	a full or closed arena makes the next ARENA player open a new one
+	the arena's last transform call decides: another server's arena written meanwhile is joined
+	an arena record that cannot be written fails the start; nothing is sent
+	ARENA bought teleports to the arena on its grant
+	2 PLAYERS alone waits on the card, teleports nothing, and every player hears one is waiting
+	a second player's 2 PLAYERS on that title sends both in one teleport to a fresh reserved server
+	players waiting on different titles are not paired
+	a 2 PLAYERS purchase waits on its grant, then joins the line
+	a 2 PLAYERS player whose read failed has their pass written, then waits
+	CANCEL leaves the line: idle, nobody waiting, and the next player waits instead of going
+	a waiting player who leaves leaves the line
+	another play while waiting leaves the line first, then checks the new play
+	a party teleport that errors is tried once more, then fails both; neither is left waiting
+	INVITE while waiting records the invite once per wait and tells the client to prompt each time
+	CANCEL or INVITE with no wait does nothing
+	a client looping 2 PLAYERS, INVITE and CANCEL for a minute causes at most WRITES writes and 61 broadcasts
+	the write budget comes back WRITE_SPAN after the writes
+	an invite is withdrawn when the wait ends: a cancel, a pair, another play or a leave
+	a player who leaves during the arena write is sent nothing; their rejoin plays at once
+	during the arena write a second grant and every press do nothing: one write, one teleport
+	an arena write not back within WRITE_SECONDS fails the start; its late answer starts nothing
+	during the pass write a press does nothing; a pass write not back within WRITE_SECONDS still goes
+	a later purchase stays open when an earlier purchase's receipt wait ends
+	every failure rests the title COOL_SECONDS: a press then is dropped; then the card is idle again
+	a teleport that raises is tried once more RETRY_SECONDS later, and a second try that works goes
+	a pair whose partner leaves before the second try is not tried again; the one left fails
+	a purchase whose screen never reports closing ends BUY_SECONDS after it opened; its grant is then held
+	the grant starts its own play with no read of the record (a read in flight may still hold the old one)
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	ignores the runner's lock, which specs only read
+	no two spec files in the repo share a fixture directory
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	the scanner reports a directory used by two files
+	treats board and board-unit as different directories
