@@ -55,10 +55,21 @@ func setupWaveBRepo(t *testing.T) (repo, bare string) {
 	if err := os.WriteFile(filepath.Join(repo, ".trackers", "z-nile", "rafts", ".gitkeep"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// Copy real templates and fence.sh from the repository checkout.
+	// Copy real templates and fence.sh from the repository checkout (walking upward when z-nile/go is copied into .cache).
 	srcRoot, err := filepath.Abs("../../..")
 	if err != nil {
 		t.Fatal(err)
+	}
+	for cur := srcRoot; ; {
+		if _, serr := os.Stat(filepath.Join(cur, "templates", "issue", "doc.md")); serr == nil {
+			srcRoot = cur
+			break
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
 	}
 	for _, rel := range []string{"issue/doc.md", "issue/check.sh", "raft/doc.md", "raft/check.sh"} {
 		raw, err := os.ReadFile(filepath.Join(srcRoot, "templates", rel))

@@ -130,10 +130,7 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/scripts/fsevents-meter.sh"] = {
 		['bin="${FSEVENTS_METER_CACHE:-$checkout/.cache}/bin"'] = "the folder the Swift helper is built into on first use: the .cache/bin of the checkout the meter runs in (the current worktree's own ignored folder; ./zn builds znlive into the main checkout's, the meter does not), one executable and a module cache written by swiftc. FSEVENTS_METER_CACHE (a spec's seam to a fixture folder) is refused unless it lies inside that checkout, so the helper is never built outside it (c0179)",
 	},
-	-- f0526: agy's hook and title/statusLine command only run the live layer's binary, never write under .cache
-	["scripts/hooks/post-steps.sh"] = {
-		['znlive="${ZN_LIVE_BIN:-$dir/.cache/bin/znlive}"'] = "the live layer's binary in the session's main checkout, only run (f0526): gobuild.sh builds it",
-	},
+	-- f0526: agy's title/statusLine command only runs the live layer's binary, never writes under .cache (post-steps moved to Go hook/poststeps.go in c0611)
 	["z-nile/scripts/agy-status.sh"] = {
 		['[[ -n $znlive || -z $dir || ! -e $dir/.git ]] || znlive="$dir/.cache/bin/znlive"'] = "the same binary, only run (f0526)",
 	},
@@ -233,6 +230,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	},
 	["z-nile/go/internal/cmd/gostatus/load.go"] = {
 		['if name == ".cache" || name == ".git" || name == ".worktree" {'] = "skips .cache when walking the tree; writes nothing",
+	},
+	["z-nile/go/internal/cmd/hook/poststeps.go"] = {
+		['znlive = filepath.Join(mainDir, ".cache", "bin", "znlive")'] = "f0526/c0611: the live layer's binary in the session's main checkout, only run, never written: gobuild.sh builds it",
 	},
 	["z-nile/go/internal/cmd/idea/cmd.go"] = {
 		['driven, err := driveAndRecord(spec, filepath.Join(s.env.RepoRoot, ".cache", "idea-run", s.id, phase))'] = "the idea stage's supervisor state for the primary attempt (pid, stdin, stop, measure); gitignored under this checkout's .cache, written by the runner the same way a dispatch step's state dir is",

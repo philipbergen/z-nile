@@ -588,3 +588,63 @@ func TestCheckDataAllowsRootCatchAll(t *testing.T) {
 		t.Fatal("checkData accepted symlink inside .trackers/__root__")
 	}
 }
+
+func TestLocateNoGitSpawn(t *testing.T) {
+	// Not parallel: modifies PATH via t.Setenv to intercept any git subprocess spawn.
+	root := realTemp(t)
+	plainDir := filepath.Join(root, "plain")
+	repoDir := filepath.Join(root, "repo")
+	inRepoDir := filepath.Join(root, "inrepo")
+	wtDir := filepath.Join(root, "inrepo-wt")
+	for _, d := range []string{plainDir, repoDir, inRepoDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(t, repoDir, "init", "-q", "-b", "main")
+	run(t, repoDir, "commit", "-q", "--allow-empty", "-m", "seed")
+
+	run(t, inRepoDir, "init", "-q", "-b", "main")
+	if err := os.MkdirAll(filepath.Join(inRepoDir, ".trackers"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(inRepoDir, "z-nile"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(inRepoDir, "z-nile", "projects.toml"), []byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(inRepoDir, "z-nile", "settings.toml"), []byte("[tracker]\nmode = \"in-repo\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(inRepoDir, ".trackers", "next"), []byte("issue 1 alpha-bravo-charlie\nraft 1 delta-echo-foxtrot\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, inRepoDir, "add", "-A")
+	run(t, inRepoDir, "commit", "-q", "-m", "seed in-repo")
+	run(t, inRepoDir, "worktree", "add", "-q", "--detach", wtDir)
+
+	stubDir := filepath.Join(root, "gitstub")
+	gitLog := filepath.Join(root, "git.log")
+	if err := os.MkdirAll(stubDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stubScript := "#!/bin/sh\nprintf 'GIT:%s\\n' \"$*\" >> '" + gitLog + "'\nexit 99\n"
+	if err := os.WriteFile(filepath.Join(stubDir, "git"), []byte(stubScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	for _, dir := range []string{plainDir, repoDir, inRepoDir, wtDir} {
+		tr, err := Locate(dir)
+		if err != nil {
+			t.Errorf("Locate(%q) returned error %v, want nil", dir, err)
+		}
+		if tr != nil {
+			t.Errorf("Locate(%q) returned tracker %+v, want nil", dir, tr)
+		}
+	}
+	if data, err := os.ReadFile(gitLog); err == nil {
+		t.Fatalf("Locate spawned git subprocesses:\n%s", string(data))
+	}
+}

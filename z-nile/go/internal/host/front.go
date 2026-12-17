@@ -154,6 +154,21 @@ func locate(cwd string) (*Tracker, error) {
 	if st, err := os.Stat(real); err != nil || !st.IsDir() {
 		return nil, nil
 	}
+	if _, common, ok := LocalGitPlaces(real); ok {
+		if filepath.Base(common) == ".git" {
+			main := filepath.Dir(common)
+			if filepath.Base(main) != trackerFolder {
+				if !exists(filepath.Join(main, trackerFolder)) {
+					return nil, nil
+				}
+				if isInRepoTracker(main) {
+					return nil, nil
+				}
+			}
+		}
+	} else if !hasTrackerOrGitAncestor(real) {
+		return nil, nil
+	}
 	top, common, ok := gitPlaces(real)
 	if !ok {
 		for p := real; p != filepath.Dir(p); p = filepath.Dir(p) {
@@ -221,6 +236,11 @@ func isInRepoTracker(main string) bool {
 	if exists(filepath.Join(trDir, ".git")) {
 		return false
 	}
+	// Fast pure-filesystem in-repo proof (0 git spawns): z-nile/, z-nile/projects.toml, and .trackers/next are plain
+	// non-symlink entries, and z-nile/settings.toml either does not exist or declares mode = "in-repo".
+	if isInRepoFilesystem(main, trDir) {
+		return true
+	}
 	r := readRepo(main)
 	_, headErr := r.git("rev-parse", "--verify", "--quiet", "HEAD")
 	hasHead := headErr == nil
@@ -242,16 +262,20 @@ func isInRepoTracker(main string) bool {
 			return true
 		}
 	}
+	return false
+}
+
+func isInRepoFilesystem(main, trDir string) bool {
 	zDir := filepath.Join(main, "z-nile")
 	zSt, err := os.Lstat(zDir)
 	if err != nil || zSt.Mode()&fs.ModeSymlink != 0 || !zSt.IsDir() {
 		return false
 	}
-	settingsPath := filepath.Join(main, "z-nile", "settings.toml")
 	if !isRegularNoSymlink(filepath.Join(main, registryPath)) ||
 		!isRegularNoSymlink(filepath.Join(trDir, "next")) {
 		return false
 	}
+	settingsPath := filepath.Join(main, "z-nile", "settings.toml")
 	if _, err := os.Lstat(settingsPath); errors.Is(err, fs.ErrNotExist) {
 		return true
 	}

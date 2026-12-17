@@ -457,3 +457,21 @@ func TestWorkUIOpenAppRefusesDotTestLiveBin(t *testing.T) {
 		}
 	}
 }
+
+func TestRunHookDispatchesBeforeFrontDoor(t *testing.T) {
+	if wantsFrontDoor([]string{"hook", "pre-bash"}) {
+		t.Fatal("wantsFrontDoor(hook) = true, want false")
+	}
+
+	f := newFake(t, false)
+	f.d.stdin = strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"lune run probe.luau"}}`)
+	code := run([]string{"hook", "pre-bash"}, f.d)
+	if code != 2 || !strings.Contains(f.errOut.String(), "run --time") {
+		t.Fatalf("hook pre-bash = (%d, %q, %q)", code, f.out.String(), f.errOut.String())
+	}
+
+	f2 := newFake(t, false)
+	if code := run([]string{"hook", "unknown"}, f2.d); code != 2 || !strings.Contains(f2.errOut.String(), "usage: zn hook") {
+		t.Fatalf("hook unknown = (%d, %q, %q)", code, f2.out.String(), f2.errOut.String())
+	}
+}

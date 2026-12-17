@@ -1,0 +1,69 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-17 22:07	1 run	0	0	other			58.430	340.592			tokens,ai
+2026-12-17 22:15	1 spec	0	0	test			22.236	3.769		22.236	tokens,ai
+2026-12-17 22:15	1 spec	0	0	test			12.229	2.074		12.229	tokens,ai
+2026-12-17 22:15	1 spec	0	0	test			10.487	2.156		10.487	tokens,ai
+2026-12-17 22:17	1 spec	0	0	test			91.675	3.153		91.675	tokens,ai
+2026-12-17 22:19	1 spec	0	0	test			90.262	3.309		90.262	tokens,ai
+2026-12-17 22:20	5 specs	0	0	test			54.959	3.112		54.959	tokens,ai
+2026-12-17 22:20	9 runs	0	0	other			49.911	36.818			tokens,ai
+2026-12-17 22:21	c0611: native Go hooks, fast zn list, and pure-Go LocalGitPlaces	2084	406	build							tokens,wall,cpu,ai
+2026-12-17 22:21	1 spec	0	0	test			16.390	1.747		16.390	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			11.781	1.875		11.781	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			6.644	1.777		6.644	tokens,ai
+2026-12-17 22:22	1 spec	0	0	test			44.046	1.690		44.046	tokens,ai
+2026-12-17 22:23	1 spec	0	0	test			15.780	1.695		15.780	tokens,ai
+2026-12-17 22:23	1 spec	0	0	test			11.020	1.748		11.020	tokens,ai
+2026-12-17 22:23	1 spec	0	0	test			6.671	1.780		6.671	tokens,ai
+2026-12-17 22:24	1 spec	0	0	test			39.542	1.744		39.542	tokens,ai
+2026-12-17 22:26	static	0	0	test			139.054	26.020		139.054	tokens,ai
+2026-12-17 22:26	c0611: update gostatus_test command count to 85	2	2	build							tokens,wall,cpu,ai
+2026-12-17 22:27	1 spec	0	0	test			16.736	1.713		16.736	tokens,ai
+2026-12-17 22:27	1 spec	0	0	test			11.336	1.802		11.336	tokens,ai
+2026-12-17 22:27	1 spec	0	0	test			6.664	1.731		6.664	tokens,ai
+2026-12-17 22:28	1 spec	0	0	test			41.972	1.759		41.972	tokens,ai
+2026-12-17 22:29	static	0	0	test			94.380	18.093		94.380	tokens,ai
+2026-12-17 22:29	c0611: sort live-cli.watch.txt	1	1	build							tokens,wall,cpu,ai
+2026-12-17 22:30	1 spec	0	0	test			18.029	1.840		18.029	tokens,ai
+2026-12-17 22:30	1 spec	0	0	test			15.766	2.729		15.766	tokens,ai
+2026-12-17 22:30	1 spec	0	0	test			9.683	2.795		9.683	tokens,ai
+2026-12-17 22:31	1 spec	0	0	test			42.678	1.918		42.678	tokens,ai
+2026-12-17 22:32	static	0	0	test			45.309	17.188		45.309	tokens,ai
+2026-12-17 22:32	1 spec	0	0	test			2.124	1.697		2.124	tokens,ai
+2026-12-17 22:32	1 spec	0	0	test			2.237	1.692		2.237	tokens,ai
+2026-12-17 22:32	1 spec	0	0	test			2.172	1.715		2.172	tokens,ai
+2026-12-17 22:32	1 spec	0	0	test			3.716	1.701		3.716	tokens,ai
+2026-12-17 22:38	108 specs	0	0	test			364.054	1.925		364.054	tokens,ai
+2026-12-17 22:40	1 spec	0	0	test			114.300	10.795		114.300	tokens,ai
+2026-12-17 22:41	1 run	0	0	other			5.373	9.868			tokens,ai
+2026-12-17 22:41	c0611: reduce syscalls and channel overhead in zn list	34	28	build							tokens,wall,cpu,ai
+2026-12-17 22:42	1 spec	0	0	test			63.650	4.509		63.650	tokens,ai
+2026-12-17 22:43	1 spec	0	0	test			59.835	3.807		59.835	tokens,ai
+2026-12-17 22:43	1 spec	0	0	test			23.632	3.746		23.632	tokens,ai
+2026-12-17 22:44	1 spec	0	0	test			58.785	4.203		58.785	tokens,ai
+2026-12-17 22:46	3 specs	0	0	test			20.605	2.604		20.605	tokens,ai
+2026-12-17 22:45	3 runs	0	0	other			3.063	3.043			tokens,ai
+2026-12-17 22:46	c0611: zero-alloc byte frontmatter parser in zn list	121	24	build							tokens,wall,cpu,ai
+2026-12-17 22:46	1 spec	0	0	test			15.765	1.670		15.765	tokens,ai
+2026-12-17 22:46	1 spec	0	0	test			10.962	1.672		10.962	tokens,ai
+2026-12-17 22:47	1 spec	0	0	test			6.426	1.697		6.426	tokens,ai
+2026-12-17 22:47	1 spec	0	0	test			38.909	1.700		38.909	tokens,ai
+2026-12-17 22:51	static	0	0	test			198.409	20.874		198.409	tokens,ai
+2026-12-17 22:51	1 spec	0	0	test			2.319	1.839		2.319	tokens,ai
+2026-12-17 22:51	1 spec	0	0	test			2.372	1.817		2.372	tokens,ai
+2026-12-17 22:51	1 spec	0	0	test			2.280	1.781		2.280	tokens,ai
+2026-12-17 22:51	1 spec	0	0	test			4.247	1.786		4.247	tokens,ai
+2026-12-17 22:55	108 specs	0	0	test			281.939	3.082		281.939	tokens,ai
+2026-12-17 23:02	static	0	0	test			345.069	18.272		345.069	tokens,ai
+2026-12-17 23:02	1 spec	0	0	test			0.554	0.517		0.554	tokens,ai
+2026-12-17 23:02	1 spec	0	0	test			0.455	0.496		0.455	tokens,ai
+2026-12-17 23:02	1 spec	0	0	test			0.451	0.496		0.451	tokens,ai
+2026-12-17 23:02	1 spec	0	0	test			0.454	0.501		0.454	tokens,ai
+2026-12-17 23:02	108 specs	0	0	test			11.498	1.891		11.498	tokens,ai
+2026-12-17 23:03	static	0	0	test			45.686	16.112		45.686	tokens,ai
+2026-12-17 23:03	1 spec	0	0	test			0.549	0.533		0.549	tokens,ai
+2026-12-17 23:03	1 spec	0	0	test			0.458	0.501		0.458	tokens,ai
+2026-12-17 23:03	1 spec	0	0	test			0.464	0.512		0.464	tokens,ai
+2026-12-17 23:03	1 spec	0	0	test			0.451	0.498		0.451	tokens,ai
+2026-12-17 23:04	108 specs	0	0	test			16.338	5.196		16.338	tokens,ai
+2026-12-17 23:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

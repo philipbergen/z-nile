@@ -2,8 +2,8 @@
 -- c0191 AC2: the two hook scripts. Copies of them run in a fixture folder against stand-ins for what they start: a `zn`
 -- that records its arguments and answers only the call the Design names, and a hook entry. Nothing here spins, waits or
 -- touches the real repository or runs the real reaper.
--- c0524 override: the hook entry is the Go zn's `guard-bash` (z-nile/guard-bash.luau is deleted), so the stand-in zn
--- answers `guard-bash` as the stand-in entry did.
+-- c0524 / c0611 override: the hook scripts delegate to Go zn's `hook pre-bash` and `hook session-end`, so the stand-in
+-- zn answers `hook pre-bash` and `hook session-end` directly.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -13,12 +13,12 @@ local dir = `{(string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))}/.
 
 type Result = { ok: boolean, code: number, stdout: string, stderr: string }
 
--- c0524 override: the stand-in zn: records every call, succeeds only for the one call session-end.sh is meant to make,
--- and runs `entry` (shell) for `zn guard-bash`, the hook entry pre-bash.sh starts
+-- c0611 override: the stand-in zn records every call, succeeds only for `hook session-end`, and runs `entry` (shell)
+-- for `hook pre-bash`, the hook entry pre-bash.sh starts.
 local function standIn(entry: string): string
 	return '#!/bin/sh\nprintf "%s\\n" "$*" >> "$(dirname "$0")/argv.log"\n'
-		.. '[ "$1" = reap ] && [ "$2" = --session-end ] && [ "$3" = --min-age ] && [ "$4" = 60 ] && [ "$5" = --log ] && exit 3\n'
-		.. 'if [ "$1" = guard-bash ]; then\n'
+		.. '[ "$1" = hook ] && [ "$2" = session-end ] && exit 3\n'
+		.. 'if [ "$1" = hook ] && [ "$2" = pre-bash ]; then\n'
 		.. entry
 		.. "\nfi\n"
 		.. "exit 64\n"
@@ -58,7 +58,7 @@ return t.spec("the hook scripts", function(it)
 	it(
 		"AC2: session-end.sh asks for a session-end reap with a log, and ends 0 whatever the reaper says",
 		function()
-			local want = `reap --session-end --min-age 60 --log {dir}/state/z-nile/reaped.log\n`
+			local want = "hook session-end\n"
 			for _, payload in
 				{
 					'{"reason":"prompt_input_exit"}',
@@ -77,16 +77,22 @@ return t.spec("the hook scripts", function(it)
 				if argv() ~= want then
 					error(`payload {payload}: the stand-in zn saw "{argv()}", expected "{want}"`, 0)
 				end
-				t.expect(fs.isDir(`{dir}/state/z-nile`)).toBe(true)
+				t.expect(r.code).toBe(0)
 			end
 		end
 	)
 
 	it("AC2: session-end.sh does nothing when the session goes on (reason resume)", function()
 		fixture()
+		local realZn = process.env.ZN_PREBUILT_ZN
+		if not realZn or realZn == "" then
+			realZn = `{root}/zn`
+		end
+		fs.writeFile(`{dir}/zn`, `#!/bin/sh\nexec "{realZn}" "$@"\n`)
+		process.exec("chmod", { "+x", `{dir}/zn` })
 		local r = hook("session-end.sh", '{"reason":"resume"}', { XDG_STATE_HOME = `{dir}/state` })
 		t.expect(r.code).toBe(0)
-		t.expect(argv()).toBe("")
+		t.expect(r.stdout).toBe("")
 		t.expect(fs.isDir(`{dir}/state`)).toBe(false)
 	end)
 
