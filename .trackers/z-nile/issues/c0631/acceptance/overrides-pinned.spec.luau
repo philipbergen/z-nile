@@ -101,8 +101,8 @@ local PINNED: { PinEntry } = {
 	{
 		id = "f0578",
 		file = "gate-checks.test.mjs",
-		baseDigest = "3749693689e6278ee0ccc21cc9ad771429eae8447249079de5ed96160854fc09",
-		newDigest = "21530d6dbf35984b70fdbb494cd8de30c0e958de12f53fb91b09ec62484d6f42",
+		baseDigest = "b756ae6a7f95e8cad1755560b63c7c80f04178135194c85b166a0477073667d8",
+		newDigest = "258ddf8b47d308e720693788ef3e84f013cfd672ea807f64619f56fd74382621",
 		comment = "/** A block's script, by the tag the design gives it. */",
 		kept = 'assert.match(page, /\\.mock-mark\\{[^}]*var\\(--mock\\)/, "the mark is drawn in --mock");',
 		absent = "const STATS_OWNER = /",
