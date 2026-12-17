@@ -81,3 +81,25 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-17 21:25	1 spec	0	0	test			0.612	0.540		0.612	tokens,ai
 2026-12-17 21:26	R0297: address final-review-001 F1, F2, F3 in c0559.md	0	0	code-review							tokens,wall,cpu,ai
 2026-12-17 21:26	R0297: final-refute-001 and trace update	0	0	code-review							tokens,wall,cpu,ai
+2026-12-17 21:27	affected	0	0	test			15.447	19.790		15.447	tokens,ai
+2026-12-17 21:30	1 spec	0	0	test			1.009	0.840		1.009	tokens,ai
+2026-12-17 21:30	3 specs	0	0	test			0.609	0.490		0.609	tokens,ai
+2026-12-17 21:30	1 spec	0	0	test			0.408	0.470		0.408	tokens,ai
+2026-12-17 21:30	1 spec	0	0	test			0.607	0.480		0.607	tokens,ai
+2026-12-17 21:30	1 spec	0	0	test			0.612	0.500		0.612	tokens,ai
+2026-12-17 21:30	1 spec	0	0	test			0.614	0.500		0.614	tokens,ai
+2026-12-17 21:30	1 spec	0	0	test			0.602	0.510		0.602	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			1.218	0.910		1.218	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			1.015	0.890		1.015	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			0.609	0.490		0.609	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			0.611	0.500		0.611	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			0.410	0.480		0.410	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			0.606	0.480		0.606	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			0.408	0.480		0.408	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			1.211	0.860		1.211	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			0.611	0.440		0.611	tokens,ai
+2026-12-17 21:31	affected	0	0	test			5.491	6.030		5.491	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			1.014	0.830		1.014	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			1.626	1.210		1.626	tokens,ai
+2026-12-17 21:31	affected	0	0	test			5.078	5.360		5.078	tokens,ai
+2026-12-17 21:34	R0297: final-review-002	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
