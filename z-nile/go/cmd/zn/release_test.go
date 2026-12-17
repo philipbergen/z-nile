@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"fmt"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -279,9 +277,6 @@ func TestReleaseWrapperScript(t *testing.T) {
 	if !hasLune {
 		t.Skip("pinned lune not found; skipping ./zn release --dry-run build subcase")
 	}
-	if !luneIsDarwinPin(luneBin) {
-		t.Skip("this machine's Lune is not the darwin-aarch64 binary lune.sum pins; zn release --dry-run embeds that binary")
-	}
 
 	subDir := filepath.Join(repo, "sub")
 	if err := os.MkdirAll(subDir, 0o755); err != nil {
@@ -323,12 +318,6 @@ func TestUpgradeCommandWithoutPayloadOrCheckout(t *testing.T) {
 	if code := run([]string{"upgrade"}, f.d); code != exitRefused {
 		t.Fatalf("upgrade with empty znileCommit exit %d, want %d: %s", code, exitRefused, f.errOut.String())
 	}
-	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
-		if !strings.Contains(f.errOut.String(), "unsupported platform "+runtime.GOOS+"/"+runtime.GOARCH) {
-			t.Fatalf("expected the platform refusal, got %q", f.errOut.String())
-		}
-		return
-	}
 	if !strings.Contains(f.errOut.String(), "zn install") {
 		t.Fatalf("expected zn install hint, got %q", f.errOut.String())
 	}
@@ -359,36 +348,9 @@ func TestUpgradeCommandSucceedsWithMockServer(t *testing.T) {
 	if code != exitRefused {
 		t.Fatalf("exit %d, want %d: %s", code, exitRefused, f.errOut.String())
 	}
-	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
-		if !strings.Contains(f.errOut.String(), "unsupported platform "+runtime.GOOS+"/"+runtime.GOARCH) {
-			t.Fatalf("expected the platform refusal, got %q", f.errOut.String())
-		}
-		return
-	}
 	if !strings.Contains(strings.ToLower(f.errOut.String()), "no release") {
 		t.Fatalf("expected no release message, got %q", f.errOut.String())
 	}
-}
-
-// luneIsDarwinPin reports whether path is the darwin-aarch64 binary cmd/zn/lune.sum pins. zn release
-// embeds that binary; a Linux Lune that matches the zip pin is a different file.
-func luneIsDarwinPin(path string) bool {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	got := fmt.Sprintf("%x", sha256.Sum256(b))
-	text, err := os.ReadFile("lune.sum")
-	if err != nil {
-		return false
-	}
-	for _, line := range strings.Split(string(text), "\n") {
-		f := strings.Fields(line)
-		if len(f) == 4 && f[0] == "bin" && f[1] == "darwin-aarch64" {
-			return got == f[2]
-		}
-	}
-	return false
 }
 
 func TestResolveBuildLunePrefersEmbeddedOverPath(t *testing.T) {

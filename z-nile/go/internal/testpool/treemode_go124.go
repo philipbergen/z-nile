@@ -1,4 +1,4 @@
-//go:build !go1.25 && !linux
+//go:build !go1.25
 
 package testpool
 

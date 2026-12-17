@@ -6,7 +6,6 @@ z-nile/go/internal/publish/publish_test.go
 z-nile/go/internal/testpool/cpu_unix.go
 z-nile/go/internal/testpool/pool_review_test.go
 z-nile/go/internal/testpool/treemode_go124.go
-z-nile/go/internal/testpool/treemode_linux.go
 z-nile/go/internal/testpool/worker.go
 z-nile/tests/acceptance/c0596/mutants.mjs
 z-nile/tests/acceptance/f0483/setup-ui.node.js

@@ -207,7 +207,7 @@ func TestCommitCASRetryMoveNoopAndBroker(t *testing.T) {
 	bare := filepath.Join(tmp, "origin.git")
 	work := filepath.Join(tmp, "work")
 	peer := filepath.Join(tmp, "peer")
-	runGit(t, tmp, "init", "-q", "--bare", "-b", "main", bare)
+	runGit(t, tmp, "init", "-q", "--bare", bare)
 	runGit(t, tmp, "init", "-q", "-b", "main", work)
 
 	doc := "---\nid: c0010\ntype: chore\nslug: test\nstatus: new-a-b-c\n---\n\n# c0010\n"
