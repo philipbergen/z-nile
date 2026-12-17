@@ -7,9 +7,21 @@ source "$(git -C "$HERE" rev-parse --show-toplevel)/z-nile/lib/ac.sh" # cds to t
 A="$HERE/acceptance"
 [[ -d $A ]] || A="$PWD/tests/acceptance/c0611"
 
-check "AC1: hooks route to native Go zn hook subcommands with zero lune, perl, or git rev-parse" lune run tests/run -- "$A/hooks-routing.spec.luau"
-check "AC2: zn list drops whole-tree audit, spawns zero git locally, and finishes under 15 ms" lune run tests/run -- "$A/fast-list.spec.luau"
-check "AC3: host.Locate and LocalGitPlaces resolve local repos and worktrees with zero git spawns" lune run tests/run -- "$A/fast-locate.spec.luau"
-check "AC4: Go quality gates, cachepaths, restated docs, and narrowed Overrides specs pass" lune run tests/run -- "$A/go-and-docs.spec.luau"
+# Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
+# `./zn find` and other cheap reads; everything else goes inside `check`.
+check "AC1: the hook wrappers run the built zn hook (else the shim) with no lune, perl or git, fail as designed, and zn hook keeps every Claude and agy behaviour with no git for normal repositories and no spec reaching the real reaper" \
+	lune run tests/run -- "$A/hooks-routing.spec.luau"
+check "AC2: zn list makes no audit call, spawns no git in-repo, keeps its filters and errors, parses with cli.FrontBlock only, and serves unchanged documents from its stat-validated cache" \
+	lune run tests/run -- "$A/fast-list.spec.luau"
+check "AC3: LocalGitPlaces, Locate, gitRepoTop and gitCommonDir spawn no git on found or no repository, ask git when they cannot judge, and isInRepoTracker keeps every f0428 refusal through the index reader" \
+	lune run tests/run -- "$A/fast-locate.spec.luau"
+# the promoted c0191 and c0524 specs c0611 narrows, found by id (compaction may renumber c0524)
+check "AC4: Go quality gates, restated docs and cache list, and the narrowed promoted c0191 and c0524 specs exist and pass" \
+	bash -c 'lune run tests/run -- "$1/go-and-docs.spec.luau" &&
+		c0191="$(basename "$("$ZN_ROOT/zn" find c0191)")" && c0524="$(basename "$("$ZN_ROOT/zn" find c0524)")" &&
+		[[ -n $c0191 && -n $c0524 ]] &&
+		lune run tests/run -- "tests/acceptance/$c0191/hooks.spec.luau" "tests/acceptance/$c0524/gate-and-hooks.spec.luau"' _ "$A"
+check "AC5: zn list on the real checkout finishes in under 15 ms warm median, through ZN_LAUNCHER_TOP and through the front door (check.sh only)" \
+	lune run "$A/list-timing.luau" -- "$ZN_ROOT"
 
 finish
