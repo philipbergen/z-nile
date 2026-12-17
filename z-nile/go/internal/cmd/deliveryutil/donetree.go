@@ -67,27 +67,45 @@ func readRegular(abs string, max int64) (readState, string) {
 	return readOK, string(raw)
 }
 
-// exists is Luau's fs.isDir or fs.isFile: something a stat (through symlinks) finds.
-func exists(abs string) bool {
-	_, err := os.Stat(abs)
-	return err == nil
+// pathExists reports whether abs exists on disk (including dangling symlinks) or cannot be lstat'd (fail-closed).
+func pathExists(abs string) bool {
+	_, err := os.Lstat(abs)
+	return !errors.Is(err, fs.ErrNotExist)
 }
 
-// collectSpecs adds every *.spec.luau under root/relDir, read as readRegular reads it, to out (keyed root-relative).
-func collectSpecs(root, relDir string, out map[string]string) {
+// collectSpecs adds every *.spec.luau under root/relDir, read as readRegular reads it, to out (keyed root-relative),
+// never following symlinks and reporting unreadable directories via add.
+func collectSpecs(root, relDir string, out map[string]string, add func(string)) {
 	abs := filepath.Join(root, filepath.FromSlash(relDir))
-	if st, err := os.Stat(abs); err != nil || !st.IsDir() {
+	st, err := os.Lstat(abs)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return
+		}
+		add(relDir + ": unreadable tests directory: " + err.Error())
+		return
+	}
+	if st.Mode()&fs.ModeSymlink != 0 || !st.IsDir() {
 		return
 	}
 	entries, err := os.ReadDir(abs)
 	if err != nil {
+		add(relDir + ": unreadable tests directory: " + err.Error())
 		return
 	}
 	for _, e := range entries {
 		rel := relDir + "/" + e.Name()
 		childAbs := filepath.Join(root, filepath.FromSlash(rel))
-		if st, err := os.Stat(childAbs); err == nil && st.IsDir() {
-			collectSpecs(root, rel, out)
+		cst, lerr := os.Lstat(childAbs)
+		if lerr != nil {
+			add(rel + ": unreadable tests entry: " + lerr.Error())
+			continue
+		}
+		if cst.Mode()&fs.ModeSymlink != 0 {
+			continue
+		}
+		if cst.IsDir() {
+			collectSpecs(root, rel, out, add)
 		} else if strings.HasSuffix(e.Name(), ".spec.luau") {
 			if state, text := readRegular(childAbs, 1<<20); state == readOK {
 				out[rel] = text
@@ -124,10 +142,11 @@ func orNil(v string) string {
 // harness's rule owners from dir. It reports whether the tree passed and its problems, one per line, sorted; a check
 // that cannot ask the rule owners fails closed. run nil means proofcache.RunLune.
 func ValidateDoneTree(ctx context.Context, dir string, environ []string, input proofcache.DoneValidateInput, run proofcache.LuneRunner) (bool, string) {
-	root := input.Root
-	if root == "" {
-		root = "."
+	ruleRoot := input.Root
+	if ruleRoot == "" {
+		ruleRoot = "."
 	}
+	root := ruleRoot
 	if !filepath.IsAbs(root) {
 		root = filepath.Join(dir, filepath.FromSlash(root))
 	}
@@ -137,7 +156,7 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 
 	// 1. the moved raft's done/ folder and frontmatter
 	raftDocRel := input.Raft.DoneDir + "/" + input.Raft.ID + ".md"
-	if exists(abs(input.Raft.ActiveDir)) {
+	if pathExists(abs(input.Raft.ActiveDir)) {
 		add(input.Raft.ActiveDir + ": active raft directory still exists")
 	}
 	raftListed := map[string]bool{}
@@ -152,8 +171,12 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 		if d := field(fm, "design"); d != "ready" {
 			add(raftDocRel + ": raft design must be ready (got " + orNil(d) + ")")
 		}
-		for _, id := range frontmatter.IDList(field(fm, "issues")) {
-			raftListed[id] = true
+		if ids, err := frontmatter.ParseIDList(field(fm, "issues")); err != nil {
+			add(raftDocRel + ": invalid issues: " + err.Error())
+		} else {
+			for _, id := range ids {
+				raftListed[id] = true
+			}
 		}
 	}
 
@@ -164,7 +187,7 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 	for _, m := range input.Members {
 		movedIDs = append(movedIDs, m.ID)
 		lintMembers = append(lintMembers, CheckLintTarget{Dir: m.DoneDir, ID: m.ID, Kind: store.KindIssue, State: store.StateActive})
-		if exists(abs(m.ActiveDir)) {
+		if pathExists(abs(m.ActiveDir)) {
 			add(m.ActiveDir + ": active member directory still exists")
 		}
 		mDocRel := m.DoneDir + "/" + m.ID + ".md"
@@ -209,7 +232,7 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 
 	// what the rule owners are asked about, one entry per text, and what each answer is applied to
 	reg, regErr := projects.Load(root)
-	ruleIn := proofcache.DoneRuleInput{Root: input.Root, Roots: []string{}}
+	ruleIn := proofcache.DoneRuleInput{Root: ruleRoot, Roots: []string{}}
 	if regErr == nil {
 		ruleIn.Roots = reg.Roots()
 	}
@@ -264,7 +287,7 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 			}
 			if !seen[relTests] {
 				seen[relTests] = true
-				collectSpecs(root, relTests, allSpecs)
+				collectSpecs(root, relTests, allSpecs, add)
 			}
 		}
 	} else {
@@ -272,7 +295,7 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 		if input.Home == "." {
 			relTests = "tests"
 		}
-		collectSpecs(root, relTests, allSpecs)
+		collectSpecs(root, relTests, allSpecs, add)
 	}
 
 	type promotedFile struct {
@@ -287,12 +310,25 @@ func ValidateDoneTree(ctx context.Context, dir string, environ []string, input p
 	}
 	dirs := []promotedDir{}
 	for _, m := range input.Members {
-		if m.PromotedDir == "" || !exists(abs(m.PromotedDir)) {
+		if m.PromotedDir == "" {
+			continue
+		}
+		st, err := os.Lstat(abs(m.PromotedDir))
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			add(m.PromotedDir + ": unreadable promoted directory: " + err.Error())
+			continue
+		}
+		if st.Mode()&fs.ModeSymlink != 0 || !st.IsDir() {
+			add(m.PromotedDir + ": non-directory or symlinked promoted directory")
 			continue
 		}
 		pd := promotedDir{member: m}
 		entries, err := os.ReadDir(abs(m.PromotedDir))
 		if err != nil {
+			add(m.PromotedDir + ": unreadable promoted directory: " + err.Error())
 			continue
 		}
 		names := make([]string, 0, len(entries))

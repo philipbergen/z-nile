@@ -52,7 +52,7 @@ if jsonPath == nil or jsonPath == "" or not fs.isFile(jsonPath :: string) then
 	failUsage("validate-done requires existing --json <path>")
 end
 local okDec, payload = pcall(serde.decode, "json" :: "json", fs.readFile(jsonPath :: string))
-if not okDec or type(payload) ~= "table" or type(payload.root) ~= "string" then
+if not okDec or type(payload) ~= "table" or type(payload.root) ~= "string" or payload.root == "" then
 	failUsage("validate-done --json is not a valid rule input")
 end
 

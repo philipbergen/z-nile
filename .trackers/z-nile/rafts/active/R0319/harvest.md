@@ -12,3 +12,7 @@
 - final-review-001 F10 (erred none): one-off: refuted; the CPU-limit classification of exit 1 is the Rokit shim's signature and predates the raft
 - final-review-002 F1 (erred zz-execute): one-off: the runs behind a round's fixes were reported in the refute file but not logged in the Verification log
 - final-review-002 F2 (erred zz-test): one-off: a narrowed marker check let several rows share one marker
+- focused-review-001 F1 (erred zz-arch): one-off: ValidateDoneTree used lenient substring IDList instead of strict bracketed ParseIDList for raft issues:
+- focused-review-001 F2 (erred zz-arch): one-off: ValidateDoneTree used os.Stat and skipped os.ReadDir errors on promoted and tests directories instead of failing closed with os.Lstat
+- focused-review-001 F3 (erred zz-execute): one-off: ValidateDoneTree defaulted empty input.Root to "." for Go reads while forwarding "" to validate-done.luau
+- focused-review-001 F4 (erred zz-test): one-off: c0500/watch.txt was not updated with the Go test files and lineup.luau pinned by narrowed c0500/isolated-pins.spec.luau

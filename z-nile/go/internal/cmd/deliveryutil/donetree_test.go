@@ -173,6 +173,15 @@ func TestValidateDoneTreeRefusals(t *testing.T) {
 		{"active raft folder left", func(t *testing.T, root string, _ *proofcache.DoneValidateInput) {
 			dtWrite(t, root, ".trackers/z-nile/rafts/active/R0090/R0090.md", "x")
 		}, ".trackers/z-nile/rafts/active/R0090: active raft directory still exists"},
+		{"active raft dangling symlink left", func(t *testing.T, root string, _ *proofcache.DoneValidateInput) {
+			p := filepath.Join(root, ".trackers/z-nile/rafts/active/R0090")
+			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join(root, "does-not-exist"), p); err != nil {
+				t.Fatal(err)
+			}
+		}, ".trackers/z-nile/rafts/active/R0090: active raft directory still exists"},
 		{"active member folder left", func(t *testing.T, root string, _ *proofcache.DoneValidateInput) {
 			dtWrite(t, root, ".trackers/z-nile/issues/active/c0090/x", "x")
 		}, ".trackers/z-nile/issues/active/c0090: active member directory still exists"},
@@ -196,6 +205,31 @@ func TestValidateDoneTreeRefusals(t *testing.T) {
 		{"raft lists an issue no member is", func(t *testing.T, root string, _ *proofcache.DoneValidateInput) {
 			dtWrite(t, root, ".trackers/z-nile/rafts/done/R0090/R0090.md", strings.Replace(dtRaftDoc("R0090", "c0090"), "[c0090]", "[c0090, c0099]", 1))
 		}, "issues: lists c0099, which is missing from moved non-emergent members"},
+		{"raft issues contains malformed token", func(t *testing.T, root string, _ *proofcache.DoneValidateInput) {
+			dtWrite(t, root, ".trackers/z-nile/rafts/done/R0090/R0090.md", strings.Replace(dtRaftDoc("R0090", "c0090"), "[c0090]", "[c0090, bogus]", 1))
+		}, ".trackers/z-nile/rafts/done/R0090/R0090.md: invalid issues:"},
+		{"raft issues contains over-long id", func(t *testing.T, root string, _ *proofcache.DoneValidateInput) {
+			dtWrite(t, root, ".trackers/z-nile/rafts/done/R0090/R0090.md", strings.Replace(dtRaftDoc("R0090", "c0090"), "[c0090]", "[c00901]", 1))
+		}, ".trackers/z-nile/rafts/done/R0090/R0090.md: invalid issues:"},
+		{"raft issues unbracketed", func(t *testing.T, root string, _ *proofcache.DoneValidateInput) {
+			dtWrite(t, root, ".trackers/z-nile/rafts/done/R0090/R0090.md", strings.Replace(dtRaftDoc("R0090", "c0090"), "[c0090]", "c0090", 1))
+		}, ".trackers/z-nile/rafts/done/R0090/R0090.md: invalid issues:"},
+		{"promoted dir is symlink", func(t *testing.T, root string, _ *proofcache.DoneValidateInput) {
+			p := filepath.Join(root, "z-nile/tests/acceptance/c0090")
+			if err := os.Rename(p, p+".real"); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(p+".real", p); err != nil {
+				t.Fatal(err)
+			}
+		}, "z-nile/tests/acceptance/c0090: non-directory or symlinked promoted directory"},
+		{"promoted dir is regular file", func(t *testing.T, root string, _ *proofcache.DoneValidateInput) {
+			p := filepath.Join(root, "z-nile/tests/acceptance/c0090")
+			if err := os.RemoveAll(p); err != nil {
+				t.Fatal(err)
+			}
+			dtWrite(t, root, "z-nile/tests/acceptance/c0090", "not a dir\n")
+		}, "z-nile/tests/acceptance/c0090: non-directory or symlinked promoted directory"},
 		{"member document missing", func(t *testing.T, root string, _ *proofcache.DoneValidateInput) {
 			os.Remove(filepath.Join(root, issueDoc))
 		}, issueDoc + ": missing or non-regular done issue document"},
@@ -317,6 +351,55 @@ func TestValidateDoneTreeAllowedShapes(t *testing.T) {
 	}
 	if l.asked.Root != "." {
 		t.Errorf("the rule owners were given root %q, want the caller's \".\"", l.asked.Root)
+	}
+
+	// an empty root defaults to "." for both Go reads and the rule owners (focused-review-001 F3)
+	root, in = dtTree(t)
+	in.Root = ""
+	l = &dtLune{}
+	if ok, said := ValidateDoneTree(context.Background(), root, nil, in, l.run(0, "", nil)); !ok {
+		t.Errorf("empty root under the done tree failed: %s", said)
+	}
+	if l.asked.Root != "." {
+		t.Errorf("empty root passed %q to rule owners, want \".\"", l.asked.Root)
+	}
+
+	// a symlink cycle under tests/ is not followed by collectSpecs (focused-review-001 F2)
+	root, in = dtTree(t)
+	if err := os.Symlink(filepath.Join(root, "z-nile/tests"), filepath.Join(root, "z-nile/tests/loop")); err != nil {
+		t.Fatal(err)
+	}
+	if ok, said, _ := dtValidate(t, in); !ok {
+		t.Errorf("symlink cycle in tests/ failed: %s", said)
+	}
+}
+
+func TestValidateDoneTreeUnreadableDirsFailClosed(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root bypasses chmod 000")
+	}
+	t.Parallel()
+	root, in := dtTree(t)
+	p := filepath.Join(root, "z-nile/tests/acceptance/c0090")
+	if err := os.Chmod(p, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(p, 0o755) })
+	if ok, said, _ := dtValidate(t, in); ok || !strings.Contains(said, "z-nile/tests/acceptance/c0090: unreadable promoted directory") {
+		t.Errorf("unreadable PromotedDir: ok=%v, said=%q", ok, said)
+	}
+
+	root2, in2 := dtTree(t)
+	sub := filepath.Join(root2, "z-nile/tests/tooling/locked")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(sub, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(sub, 0o755) })
+	if ok, said, _ := dtValidate(t, in2); ok || !strings.Contains(said, "z-nile/tests/tooling/locked: unreadable tests directory") {
+		t.Errorf("unreadable tests subdir: ok=%v, said=%q", ok, said)
 	}
 }
 
