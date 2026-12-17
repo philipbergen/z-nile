@@ -217,10 +217,9 @@ return t.spec("c0546 AC5: Go hygiene, cmd/zn routing, legacy preservation, and r
 			t.expect(string.find(cmdZnRes.stdout, "--- PASS: TestNativeGoCommands", 1, true) ~= nil)
 				.toBe(true)
 
-			-- Verify c0447 reach-check passes
-			local reachFile = `{top}/z-nile/reach-check.luau`
-			t.expect(fs.isFile(reachFile)).toBe(true)
-			local reachRes = process.exec("lune", { "run", reachFile }, { cwd = top })
+			-- Verify c0447 reach-check passes (c0524 override: the Go ./zn reach-check replaced z-nile/reach-check.luau)
+			t.expect(fs.isFile(`{top}/zn`)).toBe(true)
+			local reachRes = process.exec(`{top}/zn`, { "reach-check" }, { cwd = top })
 			if not reachRes.ok then
 				error(`reach-check failed ({reachRes.code}):\n{reachRes.stdout}\n{reachRes.stderr}`, 2)
 			end

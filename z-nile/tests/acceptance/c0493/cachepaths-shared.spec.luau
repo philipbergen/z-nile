@@ -59,8 +59,9 @@ local function makeFixture(name: string, specs: { [string]: string }): string
 		`z-nile/{ISO_REL}`,
 		"z-nile/.luaurc",
 		"z-nile/lib",
-		"z-nile/engine/projects.luau",
-		"z-nile/roots.luau",
+		-- c0524 override: the registry reader is the Go zn behind the copied shim (z-nile/engine/projects.luau and
+		-- z-nile/roots.luau are deleted); the shim runs the ZN_PREBUILT_ZN the outer runner hands down
+		"zn",
 		".luaurc",
 		"rokit.toml",
 		".gitignore",
@@ -207,6 +208,22 @@ return t.spec("c0493 cachepaths-derived SHARED_BY_DESIGN", function(it)
 				},
 			})
 			t.expect(reasonOnly["only-in-reason"]).toBe(nil)
+			-- c0524 override: a Go file's reviewed line names its folder as filepath.Join's own argument; a folder counts,
+			-- a file (measure.tsv) and a TOP_FILES entry (tracker-focus) never do
+			local goDerived = (fn :: (any) -> { [string]: boolean })({
+				["z-nile/go/internal/cmd/custom/custom.go"] = {
+					['liveDir := filepath.Join(".cache", "live")'] = "a runtime folder as the call's last argument",
+					['p := filepath.Join(root, ".cache", "go-nested", id)'] = "a runtime folder with a path after it",
+					['bufPath := filepath.Join(top, ".cache", "measure.tsv")'] = "a top-level file with an extension",
+					['focus := filepath.Join(root, ".cache", "tracker-focus")'] = "a listed TOP_FILES entry",
+					['pre := filepath.Join(root, ".cache", "spec-results-"+id)'] = "a dynamic prefix",
+				},
+			})
+			t.expect(goDerived["live"]).toBe(true)
+			t.expect(goDerived["go-nested"]).toBe(true)
+			for _, denied in { "measure", "measure.tsv", "tracker-focus", "spec-results-", "spec-results" } do
+				t.expect({ name = denied, got = goDerived[denied] }).toEqual({ name = denied, got = nil })
+			end
 		end
 	)
 

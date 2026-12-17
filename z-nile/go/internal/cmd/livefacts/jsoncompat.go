@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
+	"unicode/utf8"
 
 	"znile/internal/cmd/cli"
 )
@@ -41,8 +43,13 @@ func UnmarshalArrayOrEmptyObject[T any](raw []byte) ([]T, error) {
 	return out, nil
 }
 
-// encodeFacts writes v as one line of JSON with `<`, `>` and `&` left as they are.
+// encodeFacts writes v as one line of JSON with `<`, `>` and `&` left as they are. A string that is not valid UTF-8 is an
+// error, as it was to the Luau encoder: encoding/json would write U+FFFD in its place, and the caller keeps the earlier
+// file on an error (R0319 final-review-001 F2).
 func encodeFacts(v any) ([]byte, error) {
+	if path, ok := firstInvalidUTF8(reflect.ValueOf(v), "facts"); !ok {
+		return nil, fmt.Errorf("%s is not valid UTF-8", path)
+	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -50,6 +57,50 @@ func encodeFacts(v any) ([]byte, error) {
 		return nil, err
 	}
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
+}
+
+// firstInvalidUTF8 walks v's strings, map keys and raw JSON bytes, and names the first that is not valid UTF-8 (false).
+func firstInvalidUTF8(v reflect.Value, path string) (string, bool) {
+	switch v.Kind() {
+	case reflect.String:
+		return path, utf8.ValidString(v.String())
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			return "", true
+		}
+		return firstInvalidUTF8(v.Elem(), path)
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if f := v.Type().Field(i); f.IsExported() {
+				if at, ok := firstInvalidUTF8(v.Field(i), path+"."+f.Name); !ok {
+					return at, false
+				}
+			}
+		}
+	case reflect.Slice, reflect.Array:
+		if v.Type().Elem().Kind() == reflect.Uint8 { // json.RawMessage and []byte
+			if v.Kind() == reflect.Slice && !utf8.Valid(v.Bytes()) {
+				return path, false
+			}
+			return "", true
+		}
+		for i := range v.Len() {
+			if at, ok := firstInvalidUTF8(v.Index(i), fmt.Sprintf("%s[%d]", path, i)); !ok {
+				return at, false
+			}
+		}
+	case reflect.Map:
+		iter := v.MapRange()
+		for iter.Next() {
+			if at, ok := firstInvalidUTF8(iter.Key(), path+" key"); !ok {
+				return at, false
+			}
+			if at, ok := firstInvalidUTF8(iter.Value(), fmt.Sprintf("%s[%v]", path, iter.Key())); !ok {
+				return at, false
+			}
+		}
+	}
+	return "", true
 }
 
 // list returns a copy of in that is never nil, so it encodes as [] and not null.

@@ -123,17 +123,16 @@ func TestProofCacheVerifyStagedDoneTree(t *testing.T) {
 	}
 }
 
-func TestProofCacheValidateDoneInTree(t *testing.T) {
+func TestProofCacheDoneRulesInTree(t *testing.T) {
 	t.Parallel()
-	input := DoneValidateInput{
-		Root: ".", Project: "z-nile", Home: "z-nile", CheckResults: true,
-		Raft:    DoneRaftInfo{ID: "R0001", DoneDir: ".trackers/z-nile/rafts/done/R0001", ActiveDir: ".trackers/z-nile/rafts/active/R0001"},
-		Members: []DoneMemberInfo{{ID: "c0001", DoneDir: "d", ActiveDir: "a", PromotedDir: "p"}},
+	input := DoneRuleInput{
+		Root: ".", Roots: []string{".trackers/z-nile"},
+		Files: []DoneRuleFile{{Path: "z-nile/tests/acceptance/c0001/x.spec.luau", Text: "--!strict\n", Fence: true, Requires: true}},
 	}
 	var gotDir string
 	var gotArgs []string
-	var gotInput DoneValidateInput
-	fake := func(code int, said string, startErr error) LuneRunner {
+	var gotInput DoneRuleInput
+	fake := func(code int, stdout, said string, startErr error) LuneRunner {
 		return func(_ context.Context, dir string, _ []string, args ...string) (string, string, int, error) {
 			gotDir, gotArgs = dir, append([]string(nil), args...)
 			raw, err := os.ReadFile(args[len(args)-1])
@@ -143,32 +142,46 @@ func TestProofCacheValidateDoneInTree(t *testing.T) {
 			if err := json.Unmarshal(raw, &gotInput); err != nil {
 				t.Fatalf("the input file is not JSON: %v", err)
 			}
-			return "", said, code, startErr
+			return stdout, said, code, startErr
 		}
 	}
 
-	ok, said := ValidateDoneInTree(context.Background(), "/the/done/tree", nil, input, fake(0, "", nil))
-	if !ok || said != "" {
-		t.Fatalf("a passing check said ok=%v %q", ok, said)
+	// Lune writes an empty table as {}: an empty list either way
+	facts, err := DoneRulesInTree(context.Background(), "/the/done/tree", nil, input,
+		fake(0, `{"files":[{"fence":{},"unresolved":["./x"],"dynamic":true}],"sharedCacheDirs":["a","b"]}`, "", nil))
+	if err != nil {
+		t.Fatalf("a passing run failed: %v", err)
 	}
-	if gotDir != "/the/done/tree" || strings.Join(gotArgs[:5], " ") != "run z-nile/proof-cache -- validate-done --json" {
+	if len(facts.Files) != 1 || len(facts.Files[0].Fence) != 0 || strings.Join(facts.Files[0].Unresolved, ",") != "./x" ||
+		!facts.Files[0].Dynamic || strings.Join(facts.SharedCacheDirs, ",") != "a,b" {
+		t.Errorf("decoded %+v", facts)
+	}
+	// the harness's CLI beside the rules it reads (c0524 G9, G22), the input file its one argument after --json
+	if gotDir != "/the/done/tree" || len(gotArgs) != 4 || strings.Join(gotArgs[:3], " ") != "run z-nile/tests/validate-done --json" {
 		t.Errorf("ran %v in %q", gotArgs, gotDir)
 	}
-	if gotInput.Raft.ID != "R0001" || len(gotInput.Members) != 1 || gotInput.Members[0].PromotedDir != "p" || !gotInput.CheckResults {
-		t.Errorf("the check was given %+v", gotInput)
+	if gotInput.Root != "." || len(gotInput.Files) != 1 || gotInput.Files[0].Text != "--!strict\n" || !gotInput.Files[0].Requires {
+		t.Errorf("the rule owners were given %+v", gotInput)
 	}
 	if _, err := os.Stat(gotArgs[len(gotArgs)-1]); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the input file is left behind: %v", err)
 	}
 
-	ok, said = ValidateDoneInTree(context.Background(), ".", nil, input, fake(1, "z-nile/tests/acceptance/c0001/x.spec.luau: repo-fence banned token GIT_DIR\n", nil))
-	if ok || !strings.Contains(said, "repo-fence banned token") {
-		t.Errorf("a refusing check said ok=%v %q", ok, said)
+	// no files: Lune writes the empty verdict list as {}
+	if facts, err := DoneRulesInTree(context.Background(), ".", nil, DoneRuleInput{Root: "."}, fake(0, `{"files":{},"sharedCacheDirs":{}}`, "", nil)); err != nil || len(facts.Files) != 0 {
+		t.Errorf("an empty answer: %+v %v", facts, err)
 	}
 
-	ok, said = ValidateDoneInTree(context.Background(), ".", nil, input, fake(0, "", errors.New("lune: not found")))
-	if ok || !strings.Contains(said, "could not run") {
-		t.Errorf("a check that could not start said ok=%v %q: it must fail closed", ok, said)
+	for name, run := range map[string]LuneRunner{
+		"refused":           fake(2, "", "validate-done: usage", nil),
+		"cannot start":      fake(0, "", "", errors.New("lune: not found")),
+		"not json":          fake(0, "fence", "", nil),
+		"too few verdicts":  fake(0, `{"files":[],"sharedCacheDirs":[]}`, "", nil),
+		"a list not a list": fake(0, `{"files":[{"fence":{"a":1}}],"sharedCacheDirs":[]}`, "", nil),
+	} {
+		if _, err := DoneRulesInTree(context.Background(), ".", nil, input, run); err == nil || !strings.Contains(err.Error(), "validate-done") {
+			t.Errorf("%s: err %v, want a failure naming validate-done: it must fail closed", name, err)
+		}
 	}
 }
 
@@ -177,18 +190,16 @@ func TestProofCacheValidateDoneInTree(t *testing.T) {
 // keys; and checks that Go's finish input selects the layer's own specs, as Luau's does.
 func TestProofCacheGateInputParity(t *testing.T) {
 	t.Parallel()
-	lune, err := exec.LookPath("lune")
-	if err != nil {
-		t.Skip("no lune on PATH: the Luau side of the parity cannot run here")
-	}
+	// The Luau half (z-nile/proof-cache.luau) runs only where it still exists: since c0524 the tree has none, and the Go
+	// half's selection and finish checks below run alone (the key's Luau parity is pinned in internal/cmd/proofcache).
 	top, err := filepath.Abs("../../../..")
 	if err != nil {
 		t.Fatal(err)
 	}
 	cli := filepath.Join(top, "z-nile", "proof-cache.luau")
-	if _, err := os.Stat(cli); err != nil {
-		t.Skipf("no z-nile/proof-cache.luau at %s", cli)
-	}
+	lune, lerr := exec.LookPath("lune")
+	_, serr := os.Stat(cli)
+	withLuau := lerr == nil && serr == nil
 	rokit, err := os.ReadFile(filepath.Join(top, "rokit.toml"))
 	if err != nil {
 		t.Skipf("no rokit.toml at %s: the tool pins cannot resolve", top)
@@ -232,20 +243,23 @@ func TestProofCacheGateInputParity(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	cmd := exec.CommandContext(ctx, lune, "run", cli, "--", "check-gate", "--projects", "z-nile", "--go-checks", "0", "--app-page", "0")
-	cmd.Dir, cmd.Env = c.Work, env
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("check-gate: %v\n%s%s", err, out, stderr.String())
-	}
-	fields := strings.Fields(string(out))
-	if strings.Contains(stderr.String(), "tool version pins") {
-		t.Skipf("the toolchain is not installed here: %s", stderr.String())
-	}
-	if len(fields) < 2 || fields[0] != "MISS" {
-		t.Fatalf("check-gate said %q (stderr %q)", out, stderr.String())
+	var fields []string
+	if withLuau {
+		cmd := exec.CommandContext(ctx, lune, "run", cli, "--", "check-gate", "--projects", "z-nile", "--go-checks", "0", "--app-page", "0")
+		cmd.Dir, cmd.Env = c.Work, env
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("check-gate: %v\n%s%s", err, out, stderr.String())
+		}
+		fields = strings.Fields(string(out))
+		if strings.Contains(stderr.String(), "tool version pins") {
+			t.Skipf("the toolchain is not installed here: %s", stderr.String())
+		}
+		if len(fields) < 2 || fields[0] != "MISS" {
+			t.Fatalf("check-gate said %q (stderr %q)", out, stderr.String())
+		}
 	}
 
 	in, ok := ComputeGateInput(ctx, c.Work, env, []string{"z-nile"}, "", "")
@@ -284,7 +298,7 @@ func TestProofCacheGateInputParity(t *testing.T) {
 	if !ok {
 		t.Fatal("Go could not key the gate input")
 	}
-	if key != fields[1] {
+	if withLuau && key != fields[1] {
 		raw, _ := json.MarshalIndent(in, "", "  ")
 		t.Errorf("Luau key %s, Go key %s; Go's input:\n%s", fields[1], key, raw)
 	}

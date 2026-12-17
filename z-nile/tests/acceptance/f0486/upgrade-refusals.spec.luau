@@ -33,7 +33,7 @@ return t.spec("f0486 AC5 zn upgrade refuses missing release and foreign-owned bi
 			zn.copyTooling(repo)
 			engine.empty(repo)
 			zn.commit(repo, "seed")
-			local built = zn.build("refusals", zn.hostLuneArgs(), repo, home)
+			local built = zn.build("refusals", {}, repo, home)
 			if not built.ok then
 				error(`build failed: {built.stderr}`, 2)
 			end

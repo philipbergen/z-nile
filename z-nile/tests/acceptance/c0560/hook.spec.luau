@@ -1,6 +1,6 @@
 --!strict
 -- c0560 AC2: The exact poll command extracted from z-nile/skills/zz-rules/SKILL.md passes the real
--- PreToolUse hook (`z-nile/guard-bash`) for Claude Code background Bash, Antigravity background
+-- PreToolUse hook (`./zn guard-bash`, the Go form of `z-nile/guard-bash` since c0524) for Claude Code background Bash, Antigravity background
 -- run_command, and Claude Code Monitor, while an unwrapped while-loop is refused.
 -- Requires only @tests/lib/* and @lune/*.
 local fs = require("@lune/fs")
@@ -28,7 +28,7 @@ end
 
 local function runHook(payload: { [string]: any }): process.ExecResult
 	local json = serde.encode("json", payload)
-	return process.exec("lune", { "run", `{TOP}/z-nile/guard-bash` }, {
+	return process.exec(`{TOP}/zn`, { "guard-bash" }, {
 		cwd = TOP,
 		env = { ZN_CHECKOUT = TOP },
 		stdio = { stdin = json },

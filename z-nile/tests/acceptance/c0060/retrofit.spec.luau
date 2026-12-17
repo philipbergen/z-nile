@@ -6,11 +6,10 @@
 local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
 
+-- c0524 (the Go cutover) retired three of the twelve as white-box tests of the deleted Luau engine: c0001/tracker-lifecycle,
+-- c0006/clone and c0007/changed. The nine left keep the rule.
 local SPECS = {
-	"tests/acceptance/c0001/tracker-lifecycle.spec.luau",
 	"tests/acceptance/c0005/worktree.spec.luau",
-	"tests/acceptance/c0006/clone.spec.luau",
-	"tests/acceptance/c0007/changed.spec.luau",
 	"tests/acceptance/c0008/done-order.spec.luau",
 	"tests/acceptance/c0034/locator.spec.luau",
 	"tests/acceptance/c0038/deferred.spec.luau",

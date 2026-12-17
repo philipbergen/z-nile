@@ -98,15 +98,15 @@ func dispatchWaveA3(ctx context.Context, name string, args []string, opts cmdque
 }
 
 // runNativeAuditInTracker runs host-allowed `audit` natively in Go under the tracker lock,
-// terminal output filter, sanitized environment, and post-run refresh without invoking Lune.
-func runNativeAuditInTracker(args []string, d deps, tracker *host.Tracker, dir string) int {
+// terminal output filter, sanitized environment, and post-run refresh.
+func runNativeAuditInTracker(args []string, d deps, tracker *host.Tracker) int {
 	lock, err := host.LockTracker(tracker.Dir, 30*time.Second)
 	if err != nil {
 		fmt.Fprintf(d.stderr, "zn: %v\n", err)
 		return exitRefused
 	}
 	defer lock.Release()
-	env, err := enterTrackerNative(d, tracker, dir, d.env)
+	env, err := enterTrackerNative(d, tracker, d.env)
 	if err != nil {
 		fmt.Fprintf(d.stderr, "zn: %v\n", err)
 		return exitRefused
@@ -123,12 +123,6 @@ func runNativeAuditInTracker(args []string, d deps, tracker *host.Tracker, dir s
 	})
 	out.Flush()
 	errOut.Flush()
-	steps, err := tracker.Refresh(dir)
-	for _, s := range steps {
-		fmt.Fprintln(d.stderr, "zn: "+s)
-	}
-	if err != nil {
-		fmt.Fprintf(d.stderr, "zn: the command ran, but the tracker's worktree stays where it was: %v\n", err)
-	}
+	refreshTracker(d, tracker)
 	return code
 }

@@ -26,9 +26,10 @@ func TestAtEnvIsolatesProcessGitDir(t *testing.T) {
 	dir := t.TempDir()
 	other := t.TempDir()
 
+	cleanEnv := []string{"PATH=" + cleanTestPath(), "HOME=" + t.TempDir()}
 	runGit := func(cwd string, args ...string) {
 		t.Helper()
-		cmd, err := gitCmdEnv(ctx, cwd, nil, args...)
+		cmd, err := gitCmdEnv(ctx, cwd, cleanEnv, args...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +49,6 @@ func TestAtEnvIsolatesProcessGitDir(t *testing.T) {
 	runGit(dir, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "seed")
 
 	t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
-	cleanEnv := []string{"PATH=" + cleanTestPath(), "HOME=" + t.TempDir()}
 	reg, err := AtEnv(ctx, dir, cleanEnv, "HEAD")
 	if err != nil {
 		t.Fatalf("AtEnv failed under hostile GIT_DIR: %v", err)

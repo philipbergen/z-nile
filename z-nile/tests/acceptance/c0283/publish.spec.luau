@@ -3,15 +3,16 @@
 -- `provenance.md` only in the same commit that appends the matching `approval.md` row (or replaces an
 -- unreadable `approval.md` with one row), and refuses every mismatched, duplicate, rewritten, active,
 -- done, or lone `approved` row naming the file. `provenance.PUBLISHED` stays unwidened.
--- Requires only @tests/lib/* and @lune/* (c0460): drives `publish.commit` via a generated Lune helper
--- inside `.cache/c0283-publish`.
+-- Requires only @tests/lib/* and @lune/* (c0460). c0524 override: the Luau engine is deleted, so the rule is driven in its
+-- Go form: a generated Go driver, built from z-nile/go with an -overlay (nothing is written into the module) into
+-- `.cache/c0283-publish`, runs Go `publish.Commit` with the guard `./zn approve` publishes with
+-- (`approve.ApprovedPublishProblem` for an issue's record beside its approval.md, the default guard otherwise), and
+-- prints `stateutil.ProvenancePublishedEvents` (provenance.PUBLISHED's Go form).
 local engine = require("@tests/lib/engine")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
-
-local REQ = "req" .. "uire"
 
 local function trim(s: string): string
 	return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
@@ -21,7 +22,7 @@ local HERE = trim(process.exec("pwd", { "-P" }).stdout)
 local BASE = `{HERE}/.cache/c0283-publish`
 local ORIGIN = `{BASE}/origin.git`
 local WORK = `{BASE}/work`
-local DRIVER = `{BASE}/driver.luau`
+local DRIVER = `{BASE}/driver`
 
 local ISSUE = ".trackers/pickman/issues/c0010"
 local ACTIVE = ".trackers/pickman/issues/active/c0020"
@@ -77,24 +78,132 @@ end
 local ANN = { who = "Ann Lee", hash = HASH }
 local BOB = { who = "Bob", hash = OTHER }
 
-local DRIVER_SRC = table.concat({
-	"--!strict",
-	`local fs = {REQ}("@lune/fs")`,
-	`local process = {REQ}("@lune/process")`,
-	`local serde = {REQ}("@lune/serde")`,
-	`local publish = {REQ}("../../engine/publish")`,
-	`local provenance = {REQ}("../../engine/provenance")`,
-	"local req = serde.decode('json', fs.readFile(process.args[1]))",
-	"if req.mode == 'published' then",
-	"	print(serde.encode('json', { published = provenance.PUBLISHED }))",
-	"else",
-	"	local r = publish.commit(req.cwd, function()",
-	"		return req.changes",
-	"	end, req.message or 'tracker: approve c0010')",
-	"	print(serde.encode('json', { ok = r.ok, reason = r.reason }))",
-	"end",
-	"",
-}, "\n")
+local DRIVER_GO = [==[
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+
+	"znile/internal/cmd/approve"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/publish"
+)
+
+type request struct {
+	Mode    string           `json:"mode"`
+	Cwd     string           `json:"cwd"`
+	Message string           `json:"message"`
+	Changes []publish.Change `json:"changes"`
+}
+
+func say(v any) {
+	out, _ := json.Marshal(v)
+	fmt.Println(string(out))
+}
+
+func main() {
+	raw, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+	var req request
+	if err := json.Unmarshal(raw, &req); err != nil {
+		panic(err)
+	}
+	if req.Mode == "published" {
+		say(map[string]any{"published": stateutil.ProvenancePublishedEvents})
+		return
+	}
+	// what each approval.md this publish writes was on origin/main, read again by each attempt (as approve's publish does)
+	type was struct {
+		text string
+		has  bool
+	}
+	beside := map[string]string{}
+	before := map[string]was{}
+	build := func(snap publish.Snapshot) ([]publish.Change, error) {
+		for _, c := range req.Changes {
+			if strings.HasSuffix(c.Path, "/approval.md") {
+				text, ok, err := snap.Read(c.Path)
+				if err != nil {
+					return nil, err
+				}
+				dir := strings.TrimSuffix(c.Path, "/approval.md")
+				beside[dir] = c.Content
+				before[dir] = was{text, ok}
+			}
+		}
+		return req.Changes, nil
+	}
+	guard := stateutil.GuardOptions(nil)
+	if anyApproval(req.Changes) {
+		// approve's guard: an approved row only for a backlog issue, beside its approval.md
+		guard.ValidateProvenance = func(path, id, existing string, hasExisting bool, content string, active bool) error {
+			dir := strings.TrimSuffix(path, "/provenance.md")
+			now, ok := beside[dir]
+			if active || !ok {
+				return errors.New("an approved row is published only for a backlog issue, beside its approval.md")
+			}
+			w := before[dir]
+			return approve.ApprovedPublishProblem(existing, hasExisting, content, id, w.text, w.has, now)
+		}
+	}
+	message := req.Message
+	if message == "" {
+		message = "tracker: approve c0010"
+	}
+	_, err = publish.Commit(context.Background(), req.Cwd, build, func() string { return message }, publish.Options{Guard: guard})
+	if err != nil {
+		say(map[string]any{"ok": false, "reason": err.Error()})
+		return
+	}
+	say(map[string]any{"ok": true})
+}
+
+func anyApproval(changes []publish.Change) bool {
+	for _, c := range changes {
+		if strings.HasSuffix(c.Path, "/approval.md") {
+			return true
+		}
+	}
+	return false
+}
+]==]
+
+local TOP = trim(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout)
+local GODIR = `{TOP}/z-nile/go`
+
+-- builds the driver from z-nile/go with the source overlaid at cmd/c0283driver (the module is only read)
+local function buildDriver()
+	fs.writeFile(`{BASE}/driver.go`, DRIVER_GO)
+	fs.writeFile(
+		`{BASE}/overlay.json`,
+		serde.encode("json", { Replace = { [`{GODIR}/cmd/c0283driver/main.go`] = `{BASE}/driver.go` } })
+	)
+	fs.writeDir(`{BASE}/gotmp`)
+	if not fs.isDir(`{HERE}/.cache/go-build`) then
+		fs.writeDir(`{HERE}/.cache/go-build`)
+	end
+	local env = (table.clone(process.env) :: any) :: { [string]: string }
+	env.GOCACHE = `{HERE}/.cache/go-build`
+	env.GOTMPDIR = `{BASE}/gotmp`
+	env.GOFLAGS = "-buildvcs=false"
+	env.GOTELEMETRY = "off"
+	env.CGO_ENABLED = "0"
+	local r = process.exec(
+		"go",
+		{ "build", "-overlay", `{BASE}/overlay.json`, "-o", DRIVER, "./cmd/c0283driver" },
+		{ cwd = GODIR, env = env }
+	)
+	if not r.ok then
+		error(`go build of the c0283 driver failed ({r.code}): {r.stderr}{r.stdout}`, 2)
+	end
+end
 
 type Change = { path: string, content: string }
 type PubResult = { ok: boolean, reason: string? }
@@ -102,7 +211,7 @@ type PubResult = { ok: boolean, reason: string? }
 local function runDriver(payload: any): any
 	local reqFile = `{BASE}/req.json`
 	fs.writeFile(reqFile, serde.encode("json", payload))
-	local r = process.exec("lune", { "run", DRIVER, reqFile }, { cwd = HERE })
+	local r = process.exec(DRIVER, { reqFile }, { cwd = HERE })
 	if not r.ok then
 		error(`driver failed ({r.code}): {r.stderr}{r.stdout}`, 2)
 	end
@@ -145,7 +254,7 @@ return t.spec("c0283 publish validator matching-pair rule", function(it)
 		git(BASE, { "clone", "-q", "--bare", `{BASE}/seed`, ORIGIN })
 		git(BASE, { "clone", "-q", ORIGIN, WORK })
 		identity(WORK)
-		fs.writeFile(DRIVER, DRIVER_SRC)
+		buildDriver()
 		t.expect(fs.isFile(DRIVER)).toBe(true)
 	end)
 

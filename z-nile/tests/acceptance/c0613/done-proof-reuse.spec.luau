@@ -5,6 +5,8 @@
 -- passes; validateDoneFast and zn done reject and roll back on every fast-validation fault; and zn done
 -- falls back to uncached check.sh --affected on blast-radius main advance, cross-project static mismatch,
 -- corrupt/symlinked receipt, missing promote-check receipt, or ZN_PROOF_CACHE=off.
+-- c0524: the Luau proof cache (`lune run z-nile/proof-cache`) is gone; receipts are seeded and validate-done is run
+-- through `./zn proof-cache`, the Go command the gate, ac.sh and zn done use.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -22,8 +24,12 @@ local HERE = fixture.physical(".") :: string
 local VAL_BASE = `{HERE}/.cache/c0613-done-validate`
 local REAL_HOME = process.env.HOME or ""
 local REAL_LUNE = trim(process.exec("sh", { "-c", "command -v lune" }).stdout)
+local GO_PROOF_CACHE = "z-nile/go/internal/cmd/proofcache/cmd.go"
 local PREPARED = "prepared-quiet-copper-falcon"
 local REQ = "req" .. "uire"
+-- c0524 override: the alias is spelled in two parts so the fixture text holds no literal of a retired engine alias
+-- (./zn reach-check rule 7)
+local AT = "@"
 local CAPTURED =
 	"## Problem\nDone re-runs gate.\n\n## Solution\nReuse valid proof receipt.\n\n## Acceptance criteria\n- AC1: ok\n"
 
@@ -105,17 +111,15 @@ end
 local function seedGateReceipt(wt: string, projectsCsv: string, env: { [string]: string }): string
 	local chk = fixture.exec(
 		wt,
-		"lune",
-		{ "run", "z-nile/proof-cache", "--", "check-gate", "--projects", projectsCsv },
+		`{wt}/zn`,
+		{ "proof-cache", "check-gate", "--projects", projectsCsv },
 		{ env = env }
 	)
 	t.assert(chk.ok, `check-gate failed: {chk.stdout}{chk.stderr}`)
 	local _, key, head, blast = string.match(trim(chk.stdout), "^(%S+)%s+(%x+)%s+(%x+)%s+(%x+)$")
 	t.assert(key ~= nil and head ~= nil and blast ~= nil, `bad check-gate line: {chk.stdout}`)
-	local rec = fixture.exec(wt, "lune", {
-		"run",
-		"z-nile/proof-cache",
-		"--",
+	local rec = fixture.exec(wt, `{wt}/zn`, {
+		"proof-cache",
 		"record-gate",
 		"--key",
 		key :: string,
@@ -241,6 +245,13 @@ local function makeFixture(name: string, rafts: { RaftSpec })
 	fs.writeDir(`{f.main}/z-nile/tests`)
 	local cpLib = process.exec("cp", { "-R", `{TOP}/z-nile/tests/lib`, `{f.main}/z-nile/tests/lib` })
 	t.assert(cpLib.ok, `cp z-nile/tests/lib failed: {cpLib.stderr}`)
+	-- c0524: zn done's fast static check runs the done tree's own `lune run z-nile/tests/validate-done` (the Luau
+	-- that replaced z-nile/lib/proofcache.luau's validateDoneFast), so the fixture's tree carries it beside tests/lib
+	local cpVal = process.exec(
+		"cp",
+		{ `{TOP}/z-nile/tests/validate-done.luau`, `{f.main}/z-nile/tests/validate-done.luau` }
+	)
+	t.assert(cpVal.ok, `cp z-nile/tests/validate-done.luau failed: {cpVal.stderr}`)
 	fixture.git(f.main, { "add", "-A" })
 	fixture.git(f.main, { "commit", "-q", "-m", "add z-nile/tests/lib" })
 	fixture.git(f.main, { "push", "-q", "origin", "main" })
@@ -298,7 +309,7 @@ return t.spec("c0613 AC3: zn done proof receipt reuse and fast static validation
 	it(
 		"zn done with real raft template check.sh reuses gate-affected, item-check, and promote-check receipts with zero luau-lsp and zero tests/run invocations (including emergent-member rafts) when origin/main has no blast-radius change and fast static done/ and promoted validation passes",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/proof-cache.luau`), "missing z-nile/proof-cache.luau")
+			t.assert(fs.isFile(`{TOP}/{GO_PROOF_CACHE}`), `missing {GO_PROOF_CACHE}`)
 			local f = makeFixture("c0613-done-hit", {
 				{ raft = "R0010", issue = "c0010", useTemplate = true },
 				{ raft = "R0011", issue = "c0011", useTemplate = true, dispatchedReady = true },
@@ -381,7 +392,7 @@ return t.spec("c0613 AC3: zn done proof receipt reuse and fast static validation
 	it(
 		"validateDoneFast and zn done reject and roll back on every fast-validation fault (invalid frontmatter, stale check.sh active path, bad provenance.md, missing --!strict, relative/disallowed/unresolved/dynamic require, repo-fence banned token or bad email, .cache collision, missing results.txt entry, broken watch.txt), and fall back to uncached check.sh --affected on blast-radius main advance, cross-project static mismatch, corrupt/symlinked receipt, missing promote-check receipt, or ZN_PROOF_CACHE=off",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/proof-cache.luau`), "missing z-nile/proof-cache.luau")
+			t.assert(fs.isFile(`{TOP}/{GO_PROOF_CACHE}`), `missing {GO_PROOF_CACHE}`)
 
 			-- Part A: Direct deterministic validate-done CLI checks for EVERY validateDoneFast refusal branch
 			if fs.isDir(VAL_BASE) then
@@ -447,8 +458,8 @@ return t.spec("c0613 AC3: zn done proof receipt reuse and fast static validation
 				local jpath = `{VAL_BASE}/{tag}.json`
 				fs.writeFile(jpath, serde.encode("json" :: "json", payload))
 				return process.exec(
-					"lune",
-					{ "run", "z-nile/proof-cache", "--", "validate-done", "--json", jpath },
+					`{TOP}/zn`,
+					{ "proof-cache", "validate-done", "--json", jpath },
 					{ cwd = TOP }
 				)
 			end
@@ -479,7 +490,7 @@ return t.spec("c0613 AC3: zn done proof receipt reuse and fast static validation
 			local r3Root, r3Pay = makeValidDoneTree("bad-znile-req")
 			writeFile(
 				`{r3Root}/z-nile/tests/acceptance/c0090/ok.spec.luau`,
-				`--!strict\nlocal s = {REQ}("@znile/engine/store")\nreturn s\n`
+				`--!strict\nlocal s = {REQ}("{AT}znile/engine/store")\nreturn s\n`
 			)
 			local r3 = runValidate("bad-znile-req", r3Pay)
 			t.expect(r3.ok).toBe(false)

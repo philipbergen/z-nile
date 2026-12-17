@@ -76,7 +76,8 @@ return t.spec("c0118 board docs", function(it)
 	it(
 		"the board spec declares both tracker folders of every registered project, the registry and the map",
 		function()
-			local reg = process.exec("lune", { "run", "z-nile/roots", "--", "--projects" }, { cwd = TOP })
+			-- c0524 override: the registry's reader is the Go zn (z-nile/roots.luau is deleted)
+			local reg = process.exec(`{TOP}/zn`, { "roots", "--projects" }, { cwd = TOP })
 			t.expect(reg.ok).toBe(true)
 			local have: { [string]: boolean } = {}
 			for line in string.gmatch(fs.readFile(`{TOP}/z-nile/tests/inputs.tsv`), "[^\n]+") do

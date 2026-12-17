@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,8 +12,8 @@ func TestWaveA3(t *testing.T) {
 
 	repo := resolved(t)
 	gitOut(t, repo, "init", "-q", "-b", "main")
-	os.MkdirAll(filepath.Join(repo, "z-nile", "engine"), 0o755)
-	os.WriteFile(filepath.Join(repo, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+	os.MkdirAll(filepath.Join(repo, "z-nile", "go", "cmd", "zn"), 0o755)
+	os.WriteFile(filepath.Join(repo, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
 	os.MkdirAll(filepath.Join(repo, "z-nile", "skills", "zz-demo"), 0o755)
 	os.WriteFile(filepath.Join(repo, "z-nile", "projects.toml"),
 		[]byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644)
@@ -141,11 +140,6 @@ status: prepared-amber-otter-lynx
 	for _, tc := range cases {
 		f := newFake(t, false)
 		f.d.cwd = func() (string, error) { return repo, nil }
-		childCalled := false
-		f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) {
-			childCalled = true
-			return 0, nil
-		}
 		var lowered []uint64
 		f.d.lowerCPU = func(lim uint64) { lowered = append(lowered, lim) }
 
@@ -159,7 +153,7 @@ status: prepared-amber-otter-lynx
 		if tc.wantErr != "" && !strings.Contains(f.errOut.String(), tc.wantErr) {
 			t.Errorf("%v: stderr=%q missing %q", tc.args, f.errOut.String(), tc.wantErr)
 		}
-		if len(f.execs) != 0 || childCalled {
+		if len(f.execs) != 0 {
 			t.Errorf("%v: unexpectedly invoked exec/child", tc.args)
 		}
 		if len(lowered) != 1 || lowered[0] != 1800 {
@@ -175,10 +169,10 @@ func TestWaveA3GuardRepoRoot(t *testing.T) {
 	gitOut(t, outer, "init", "-q", "-b", "main")
 	nested := resolved(t)
 	gitOut(t, nested, "init", "-q", "-b", "main")
-	if err := os.MkdirAll(filepath.Join(nested, "z-nile", "engine"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(nested, "z-nile", "go", "cmd", "zn"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(nested, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+	os.WriteFile(filepath.Join(nested, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
 	os.WriteFile(filepath.Join(nested, "z-nile", "projects.toml"),
 		[]byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644)
 
@@ -259,8 +253,8 @@ func TestWaveA3AppendRokitBinForDoctor(t *testing.T) {
 
 	repo := resolved(t)
 	gitOut(t, repo, "init", "-q", "-b", "main")
-	os.MkdirAll(filepath.Join(repo, "z-nile", "engine"), 0o755)
-	os.WriteFile(filepath.Join(repo, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+	os.MkdirAll(filepath.Join(repo, "z-nile", "go", "cmd", "zn"), 0o755)
+	os.WriteFile(filepath.Join(repo, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
 	os.WriteFile(filepath.Join(repo, "z-nile", "projects.toml"),
 		[]byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644)
 	os.WriteFile(filepath.Join(repo, "rokit.toml"),

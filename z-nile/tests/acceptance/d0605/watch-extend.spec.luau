@@ -2,6 +2,7 @@
 -- d0605 AC2: watch-net's extend filters current and sources by fs.isFile against the watch-net worktree,
 -- never writes or retains deleted files, reports only newly added live paths, refuses to write an empty
 -- watch file, and keeps watch-check green.
+-- c0524: watch-check is the Go `./zn watch-check` (z-nile/watch-check.luau is gone), run as the fixture's own ./zn.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -124,7 +125,7 @@ return t.spec("d0605 watch-net extend filters missing paths", function(it)
 			local watchText = fs.readFile(`{f.other}/pickman/tests/unit/miss.watch.txt`)
 			t.expect(watchText).toBe("pickman/src/Live.luau\npickman/src/Other.luau\n")
 
-			local wc = fixture.exec(f.other, "lune", { "run", "z-nile/watch-check" })
+			local wc = fixture.exec(f.other, `{f.other}/zn`, { "watch-check" })
 			t.assert(wc.ok, `watch-check failed after watch-net: {wc.stderr}{wc.stdout}`)
 
 			local misses = watchMissDocsOnMain(f)
@@ -164,7 +165,7 @@ return t.spec("d0605 watch-net extend filters missing paths", function(it)
 			local watchText = fs.readFile(`{f.other}/pickman/tests/unit/miss.watch.txt`)
 			t.expect(watchText).toBe("pickman/src/Other.luau\n")
 
-			local wc = fixture.exec(f.other, "lune", { "run", "z-nile/watch-check" })
+			local wc = fixture.exec(f.other, `{f.other}/zn`, { "watch-check" })
 			t.assert(wc.ok, `watch-check failed after prune: {wc.stderr}{wc.stdout}`)
 			t.expect(#watchMissDocsOnMain(f)).toBe(0)
 			t.expect(#suiteRedOnMain(f)).toBe(1)
@@ -190,7 +191,7 @@ return t.spec("d0605 watch-net extend filters missing paths", function(it)
 			local watchText = fs.readFile(`{f.other}/pickman/tests/unit/miss.watch.txt`)
 			t.expect(watchText).toBe("pickman/src/Other.luau\n")
 
-			local wc = fixture.exec(f.other, "lune", { "run", "z-nile/watch-check" })
+			local wc = fixture.exec(f.other, `{f.other}/zn`, { "watch-check" })
 			t.assert(wc.ok, `watch-check failed: {wc.stderr}{wc.stdout}`)
 			t.expect(#watchMissDocsOnMain(f)).toBe(0)
 			t.expect(#suiteRedOnMain(f)).toBe(1)

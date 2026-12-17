@@ -115,7 +115,7 @@ return t.spec("finish captures no deleted path (d0410)", function(it)
 			t.expect(fs.readFile(`{l.dir}/acceptance/watch.txt`)).toBe(MAZE .. "\n")
 			t.expect(fs.readFile(`{l.f.main}/pickman/tests/unit/keep.watch.txt`))
 				.toBe(KEEP .. "\n" .. MAZE .. "\n")
-			local checked = fixture.exec(l.f.main, "lune", { "run", "z-nile/watch-check" })
+			local checked = fixture.exec(l.f.main, `{l.f.main}/zn`, { "watch-check" })
 			if not checked.ok then
 				error(`watch-check failed ({checked.code}): {checked.stderr}{checked.stdout}`, 0)
 			end

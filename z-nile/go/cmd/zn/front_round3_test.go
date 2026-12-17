@@ -1,14 +1,11 @@
 package main
 
 import (
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"znile/internal/host"
 )
@@ -212,28 +209,6 @@ func TestARelativeGlobalHooksPathRunsNoTrackedHook(t *testing.T) {
 	}
 }
 
-// N5: the lock is zn's alone: a program the engine leaves running does not hold it once zn has returned.
-func TestTheEnginesChildrenDoNotHoldTheLock(t *testing.T) {
-	t.Parallel()
-	f, hostDir, _, eng := hostWithEngine(t)
-	f.step(t, "list")
-	linger := func() {
-		cmd := exec.Command("/bin/sh", "-c", "/bin/sleep 4 >/dev/null 2>&1 &")
-		cmd.Run()
-	}
-	f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { linger(); return 0, nil }
-	f.d.exec = func(path string, argv, env []string) error { linger(); return nil }
-	if code := runHostLegacyEngine(t, f, eng, "status"); code != 0 {
-		t.Fatalf("exit %d: %s", code, f.errOut.String())
-	}
-	l, err := host.LockTracker(filepath.Join(hostDir, ".trackers"), 300*time.Millisecond)
-	if err != nil {
-		t.Errorf("a program the engine left running holds the lock: %v", err)
-	} else {
-		l.Release()
-	}
-}
-
 // N4(d): the way out a refusal gives works through zn itself: after the bad push is removed upstream, the next command
 // runs.
 func TestTheWayOutWorksThroughZn(t *testing.T) {
@@ -290,17 +265,6 @@ func TestTrackerTextIsEscapedForTheTerminal(t *testing.T) {
 	}
 	if !strings.Contains(out, `\x1b`) {
 		t.Errorf("the title is not shown escaped: %q", out)
-	}
-}
-
-// N10(b): under the gate a real-engine test that finds no pinned Lune fails instead of skipping.
-func TestAMissingLuneFailsUnderTheGate(t *testing.T) {
-	t.Parallel()
-	if !luneMissingIsFatal(func(k string) string { return map[string]string{"ZN_MEASURED": "1"}[k] }) {
-		t.Error("under the gate a missing Lune is skipped")
-	}
-	if luneMissingIsFatal(func(string) string { return "" }) {
-		t.Error("outside the gate a missing Lune fails")
 	}
 }
 

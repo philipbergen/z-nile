@@ -16,7 +16,9 @@ local function exact(rel: string): string
 	return text
 end
 
--- project, the item id the file was filed under, the file name, the digest of the narrowed text
+-- project, the item id the file was filed under, the file name, the digest of the narrowed text. c0524 (the Go cutover)
+-- retired three of them as white-box tests of the deleted Luau engine (c0073/board-stats, c0107/keep, c0120/docs: their
+-- rows are gone) and narrowed two again onto Go (c0114/gate-cover, c0114/layout: re-pinned to that text)
 local PINNED = {
 	{
 		"z-nile",
@@ -50,35 +52,17 @@ local PINNED = {
 	},
 	{
 		"z-nile",
-		"c0073",
-		"board-stats.spec.luau",
-		"3b9025758da801a150aeb69f440372731a1b6930956992cd0d8ffad11d9c57fc",
-	},
-	{
-		"z-nile",
-		"c0107",
-		"keep.spec.luau",
-		"9711d49620ba326c5c850f955eef8463704cf6409d214eae13162fec0f9a8972",
-	},
-	{
-		"z-nile",
 		"c0114",
 		"gate-cover.spec.luau",
-		"615cf9cf24e846370d13739c0fda6acaead964a158f3442e4261f03dbdb4fa49",
+		"2b037e91384d916cf2cda025a9e4102c19f745258950cd7dd568b67c11d8f40d",
 	},
 	{
 		"z-nile",
 		"c0114",
 		"layout.spec.luau",
-		"f5546c3b184c38a7cd19a6dff104f6d6f6fdd67e913f9b50de0d5d00e739cfd3",
+		"2aa90a366f303f5b0c9bdfb868559906e2864562fb0614fb108f7898914a4921",
 	},
 	{ "z-nile", "c0120", "ci.spec.luau", "1711d589ef60d2776edacb0a097a5acc02e7baa192a2afc9f7ae2361b5fb0015" },
-	{
-		"z-nile",
-		"c0120",
-		"docs.spec.luau",
-		"fad0a0cef5ecbf2cc39ee563482554637fd3bedce239af4009167f02ee7104c3",
-	},
 	{
 		"pickman",
 		"c0003",

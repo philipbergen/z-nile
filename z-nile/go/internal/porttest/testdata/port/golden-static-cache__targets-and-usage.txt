@@ -1,0 +1,167 @@
+$ zn static-cache
+exit 2
+--- stdout
+--- stderr
+static-cache: missing subcommand
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache nope
+exit 2
+--- stdout
+--- stderr
+static-cache: unknown subcommand nope
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache luau-targets
+exit 2
+--- stdout
+--- stderr
+static-cache: luau-targets requires --mode and --dirs
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache luau-targets --mode affected
+exit 2
+--- stdout
+--- stderr
+static-cache: luau-targets requires --mode and --dirs
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache luau-targets --mode
+exit 2
+--- stdout
+--- stderr
+static-cache: missing value for --mode
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache luau-targets --x
+exit 2
+--- stdout
+--- stderr
+static-cache: unknown flag --x
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache check
+exit 2
+--- stdout
+--- stderr
+static-cache: --kind must be roblox, build, or lune
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache check --kind nope --home x
+exit 2
+--- stdout
+--- stderr
+static-cache: --kind must be roblox, build, or lune
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache check --kind build
+exit 2
+--- stdout
+--- stderr
+static-cache: missing --home
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache check --kind build --home 
+exit 2
+--- stdout
+--- stderr
+static-cache: missing --home
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache record --kind lune --home demo
+exit 2
+--- stdout
+--- stderr
+static-cache: record requires 64-hex --key
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache record --kind lune --home demo --key AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+exit 2
+--- stdout
+--- stderr
+static-cache: record requires 64-hex --key
+usage:
+  zn static-cache luau-targets --mode <mode> [--base <ref>] --dirs <d1>...
+  zn static-cache check --kind <roblox|build|lune> --home <h> [--project-file <f>] [--defs <path>]
+  zn static-cache record --kind <roblox|build|lune> --home <h> [--project-file <f>] --key <hex64>
+$ zn static-cache check --kind lune --home demo
+exit 0
+--- stdout
+MISS
+--- stderr
+$ zn static-cache record --kind lune --home demo --key <SHA>
+exit 0
+--- stdout
+--- stderr
+--- dir <FX>/pass: absent
+$ zn static-cache luau-targets --mode affected --dirs demo/src demo/tests
+exit 0
+--- stdout
+stylua	empty
+selene	empty
+--- stderr
+$ zn static-cache luau-targets --mode full --dirs demo/src demo/tests
+exit 0
+--- stdout
+stylua	full	demo/src
+stylua	full	demo/tests
+selene	full	demo/src
+selene	full	demo/tests
+--- stderr
+$ zn static-cache check --kind lune --home demo
+exit 0
+--- stdout
+MISS <SHA>
+--- stderr
+$ zn static-cache luau-targets --mode affected --dirs demo/src demo/tests
+exit 0
+--- stdout
+stylua	files	demo/src/m.luau
+stylua	files	demo/src/n.luau
+selene	files	demo/src/m.luau
+selene	files	demo/src/n.luau
+--- stderr
+$ zn static-cache luau-targets --mode affected --base HEAD --dirs demo/src
+exit 0
+--- stdout
+stylua	files	demo/src/m.luau
+stylua	files	demo/src/n.luau
+selene	files	demo/src/m.luau
+selene	files	demo/src/n.luau
+--- stderr
+$ zn static-cache check --kind lune --home demo
+exit 0
+--- stdout
+MISS <SHA>
+--- stderr
+$ zn static-cache record --kind lune --home demo --key <SHA>
+exit 0
+--- stdout
+--- stderr
+$ zn static-cache check --kind lune --home demo
+exit 0
+--- stdout
+HIT <SHA>
+--- stderr

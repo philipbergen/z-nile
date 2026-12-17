@@ -1,3 +1,9 @@
-z-nile/engine/dispatcher.luau
-z-nile/engine/trackerstate.luau
-z-nile/engine/watchcmd.luau
+z-nile/go/internal/cmd/dispatch/gitguard.go
+z-nile/go/internal/cmd/watchcmd/bootstrap.go
+z-nile/go/internal/cmd/watchcmd/defect.go
+z-nile/go/internal/cmd/watchcmd/git.go
+z-nile/go/internal/cmd/watchcmd/kick.go
+z-nile/go/internal/cmd/watchcmd/lock.go
+z-nile/go/internal/cmd/watchcmd/net.go
+z-nile/go/internal/cmd/watchcmd/nopass.go
+z-nile/go/internal/trackerstate/trackerstate.go

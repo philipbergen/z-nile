@@ -1,6 +1,8 @@
 --!strict
 -- f0472 AC5: salvage appears in USAGE, stays out of READ_ONLY and the main-checkout allowed list, enforces
 -- refuseInMainCheckout, and is documented in zz-rules, z-stop and zz-execute.
+-- c0524: main.luau is gone; the Go zn's USAGE is stateutil.UsageText, its READ_ONLY (the commands the repository
+-- guard exempts) for this wave is waveCExemptRepoRoot in cmd/zn/wave_c.go, and salvage is internal/cmd/salvage.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -17,18 +19,19 @@ end
 
 return t.spec("f0472 docs and wiring", function(it)
 	it("main.luau lists salvage in USAGE, keeps it out of READ_ONLY, and guards the main checkout", function()
-		local main = read("z-nile/engine/main.luau")
-		local usage = string.match(main, "local USAGE = %[%[(.-)%]%]")
+		local render = read("z-nile/go/internal/cmd/stateutil/render.go")
+		local usage = string.match(render, "const UsageText = `(.-)`")
 		t.expect(usage ~= nil).toBe(true)
 		t.expect(has(usage, "\n  salvage <R-id> --from <stopped-R-id>")).toBe(true)
 
-		local readOnly = string.match(main, "local READ_ONLY: { %[string%]: boolean } = {(.-)\n}")
+		local waveC = read("z-nile/go/cmd/zn/wave_c.go")
+		local readOnly = string.match(waveC, "func waveCExemptRepoRoot%(name string%) bool {(.-)\n}")
 		t.expect(readOnly ~= nil).toBe(true)
 		t.expect(has(readOnly, "salvage")).toBe(false)
 
-		-- c0441 override: salvage moved to z-nile/engine/cmd/salvage.luau
-		local salvage = read("z-nile/engine/cmd/salvage.luau")
-		t.expect(has(salvage, 'refuseInMainCheckout("salvage"')).toBe(true)
+		-- c0441 override: salvage moved to its own command file (c0524: the Go internal/cmd/salvage)
+		local salvage = read("z-nile/go/internal/cmd/salvage/salvage.go")
+		t.expect(has(salvage, 'cli.RefuseInMainCheckout(ctx, e.RepoRoot, e.Environ, "salvage"')).toBe(true)
 	end)
 
 	it(

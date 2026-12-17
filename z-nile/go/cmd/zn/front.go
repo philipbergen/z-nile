@@ -1,31 +1,30 @@
 package main
 
 import (
-	"bytes"
-	"context"
 	"fmt"
 	"io"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"znile/internal/host"
-	"znile/internal/lunepin"
 	"znile/internal/projects"
 )
 
 // The front door's wiring for a host with a tracker (f0428 step 4): the resolver and the preparation are in
-// internal/host; this file decides when they apply and what the engine is started with.
+// internal/host; this file decides when they apply and what a command runs with there.
 
-// wantsFrontDoor is false for the commands that read nothing of a tracker: no command, help, version, init, install, upgrade, run, live, and app.
+// wantsFrontDoor is false for the commands that read nothing of a tracker: no command, help, version, init, install,
+// upgrade, run, replace-file, wrap, reap, live and app; and the gate's own settings, proof-cache and static-cache, which
+// read the checkout they run in (c0524), and outside z-nile are refused by runWave.
 func wantsFrontDoor(args []string) bool {
 	if len(args) == 0 {
 		return false
 	}
 	switch args[0] {
-	case "--help", "-h", "help", "version", "init", "install", "upgrade", "run", "live", "app":
+	case "--help", "-h", "help", "version", "init", "install", "upgrade", "run", "replace-file", "wrap", "reap", "live", "app",
+		"settings", "proof-cache", "static-cache":
 		return false
 	}
 	return true
@@ -33,8 +32,8 @@ func wantsFrontDoor(args []string) bool {
 
 // allowedInAHost says whether a command is one of the few proven in a host repository (f0428 step 4). Everything else is
 // refused there, by default: a command not named here runs nothing from a tracker, because nothing is let through that
-// nobody read. The engine commands named here were read for what they execute (see the ticket): git, chmod, and bash on
-// z-nile/lib/fence.sh through the linked engine, and nothing from the tracker's own files.
+// nobody read. The commands named here were read for what they execute (see the ticket): git, and nothing from the
+// tracker's own files.
 func allowedInAHost(args []string) bool {
 	switch args[0] {
 	case "list", "audit", "guesses", "find":
@@ -53,7 +52,7 @@ func allowedInAHost(args []string) bool {
 }
 
 // locate asks the one resolver where the tracker is, from the folder zn runs in. A nil tracker means none applies and
-// the engine starts as it always did.
+// the command runs in the checkout it was asked of.
 func locate(d deps) (*host.Tracker, error) {
 	if d.cwd == nil {
 		return nil, nil
@@ -63,32 +62,6 @@ func locate(d deps) (*host.Tracker, error) {
 		return nil, nil
 	}
 	return host.Locate(cwd)
-}
-
-// projectsTimeout bounds the registry read (a test lowers it).
-var projectsTimeout = time.Minute
-
-// projectHomes are the project folders of the tracker's registry, asked of the engine's own reader (the registry has one
-// reader, z-nile/engine/projects.luau, reached through z-nile/roots) in the payload, named by its absolute path, so no
-// file of the tracker's is ever run for it. The read is bounded and stopped with everything it started.
-func projectHomes(ctx context.Context, payloadDir, work string, env []string) ([]string, error) {
-	ctx, cancel := context.WithTimeout(ctx, projectsTimeout)
-	defer cancel()
-	var out, errOut bytes.Buffer
-	// with a lifeline: the read dies with zn, even when zn is killed outright
-	if err := lunepin.RunLifeline(ctx, work, env, &out, &errOut, filepath.Join(payloadDir, "bin", "lune"), "run", filepath.Join(payloadDir, "z-nile", "roots"), "--", "--projects"); err != nil {
-		if ctx.Err() != nil {
-			return nil, fmt.Errorf("reading the tracker's registry %s took longer than %s. Run the command again; if it stops again, remove the folder %s and zn extracts its engine anew", filepath.Join(work, "z-nile", "projects.toml"), projectsTimeout, payloadDir)
-		}
-		return nil, fmt.Errorf("the tracker's registry %s cannot be read: %s. Fix it in the tracker's main (commit and push), then run the command again", filepath.Join(work, "z-nile", "projects.toml"), host.TerminalSafe(strings.TrimSpace(errOut.String())))
-	}
-	var homes []string
-	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
-		if f := strings.Split(line, "\t"); len(f) == 3 {
-			homes = append(homes, f[1])
-		}
-	}
-	return homes, nil
 }
 
 // projectFor picks the project of the folder zn runs in: the project whose folder in the tracker worktree holds it
@@ -211,51 +184,7 @@ func gitPins(hooksDir string) map[string]string {
 	return set
 }
 
-// enterTracker prepares the tracker's worktree, then moves zn into it and says so in the environment the engine reads:
-// ZN_TOP is the worktree, ZN_CWD the project's folder in it, ZN_LIVE=off keeps the engine from starting a live daemon
-// binary found in the tracker, ZN_ABSOLUTE_PATHS=1 makes it print absolute paths (the caller sits in the host), and
-// ZN_FRONT_DOOR=1 tells it a front door judges every commit it checks out (it merges nothing it published); the git
-// pins (gitPins) come last.
-func enterTracker(d deps, tr *host.Tracker, dir string, env []string) ([]string, error) {
-	steps, err := tr.Prepare(dir)
-	for _, s := range steps {
-		fmt.Fprintln(d.stderr, "zn: "+s)
-	}
-	if err != nil {
-		return nil, err
-	}
-	env = engineEnv(env)
-	luneEnv := withLuneFirst(env, filepath.Join(dir, "bin"))
-	homes, err := projectHomes(context.Background(), dir, tr.Work, luneEnv)
-	if err != nil {
-		return nil, err
-	}
-	cwd := tr.Host
-	if d.cwd != nil {
-		if c, err := d.cwd(); err == nil {
-			cwd = c
-		}
-	}
-	if d.chdir == nil {
-		return nil, fmt.Errorf("zn cannot change to the folder %s", tr.Work)
-	}
-	if err := d.chdir(tr.Work); err != nil {
-		return nil, err
-	}
-	set := gitPins(tr.HooksDir())
-	if !host.Prompts { // no terminal: no login prompt (runChild decides again, the same way, for the engine it starts)
-		for k, v := range noPrompts() {
-			set[k] = v
-		}
-	}
-	for k, v := range map[string]string{"ZN_TOP": tr.Work, "ZN_CWD": projectFor(homes, cwd, tr.Work), "ZN_LIVE": "off",
-		"ZN_ABSOLUTE_PATHS": "1", "ZN_FRONT_DOOR": "1"} {
-		set[k] = v
-	}
-	return withEnv(env, set), nil
-}
-
-// cleanHostPath sanitizes PATH via host.CleanPath (defaulting to /usr/bin:/bin when empty) without prepending Lune.
+// cleanHostPath sanitizes PATH via host.CleanPath (defaulting to /usr/bin:/bin when empty).
 func cleanHostPath(env []string, roots ...string) []string {
 	out := make([]string, 0, len(env)+1)
 	cleaned := ""
@@ -272,9 +201,12 @@ func cleanHostPath(env []string, roots ...string) []string {
 	return append(out, "PATH="+cleaned)
 }
 
-// enterTrackerNative prepares the tracker's worktree and constructs the sanitized environment for native Go query commands.
-func enterTrackerNative(d deps, tr *host.Tracker, dir string, env []string) ([]string, error) {
-	steps, err := tr.Prepare(dir)
+// enterTrackerNative prepares the tracker's worktree and builds the environment a command gets there: the allowlist of
+// engineEnv with a clean PATH; ZN_TOP the worktree and ZN_CWD the project's folder in it; ZN_LIVE=off, so no live daemon
+// binary found in the tracker starts; ZN_ABSOLUTE_PATHS=1, as the caller sits in the host; ZN_FRONT_DOOR=1, as a front
+// door judges every commit it checks out; and the git pins (gitPins) last.
+func enterTrackerNative(d deps, tr *host.Tracker, env []string) ([]string, error) {
+	steps, err := tr.Prepare()
 	for _, s := range steps {
 		fmt.Fprintln(d.stderr, "zn: "+s)
 	}

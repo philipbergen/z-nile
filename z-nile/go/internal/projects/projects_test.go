@@ -3,13 +3,13 @@ package projects_test
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"znile/internal/gittest"
 	"znile/internal/projects"
 )
 
@@ -237,11 +237,7 @@ func TestLoadAndAt(t *testing.T) {
 	}
 	runGit := func(args ...string) {
 		t.Helper()
-		cmd := exec.Command("git", args...)
-		cmd.Dir = dir
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
+		gittest.Run(t, dir, gittest.Env(t), args...)
 	}
 	runGit("init", "-q", "-b", "main")
 	if err := os.MkdirAll(filepath.Join(dir, "z-nile"), 0o755); err != nil {

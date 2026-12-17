@@ -1,5 +1,4 @@
 .github/workflows/deploy.yml
-z-nile/engine/projects.luau
 z-nile/projects.toml
 z-nile/tests/lib/deploylist.luau
 z-nile/tests/lib/fixture.luau

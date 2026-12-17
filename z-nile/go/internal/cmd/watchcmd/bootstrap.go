@@ -234,24 +234,34 @@ func mentions(text, pin string) bool {
 	}
 }
 
-// fallback is the first source of the spec's own project that its suite may watch, "" when there is none.
+// fallback is the first source of the spec's own project that its suite may watch, "" when there is none: a Luau source, else
+// (c0524: z-nile's own home holds no Luau after the cutover) a Go source of the home's go/ module, its tests left out.
 func (b *bootstrap) fallback(ctx context.Context, spec string) (string, error) {
 	prefix := ""
 	if !strings.HasPrefix(spec, "tests/") {
 		prefix = strings.SplitN(spec, "/", 2)[0] + "/"
 	}
-	listed, err := b.must(ctx, "ls-files", "--", prefix+"src", prefix+"*.luau", prefix+"lib", prefix+"engine")
-	if err != nil {
-		return "", err
+	tiers := []struct {
+		paths []string
+		keep  func(string) bool
+	}{
+		{[]string{prefix + "src", prefix + "*.luau", prefix + "lib", prefix + "engine"}, func(p string) bool { return strings.HasSuffix(p, ".luau") }},
+		{[]string{prefix + "go"}, func(p string) bool { return strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") }},
 	}
-	var candidates []string
-	for _, p := range linesOf(listed) {
-		if watchmap.IsSource(p) && strings.HasSuffix(p, ".luau") && b.isFile(p) {
-			candidates = append(candidates, p)
+	for _, tier := range tiers {
+		listed, err := b.must(ctx, append([]string{"ls-files", "--"}, tier.paths...)...)
+		if err != nil {
+			return "", err
 		}
-	}
-	if fit := watchmap.ForSuite(spec, candidates, b.reg); len(fit) > 0 {
-		return fit[0], nil
+		var candidates []string
+		for _, p := range linesOf(listed) {
+			if watchmap.IsSource(p) && tier.keep(p) && b.isFile(p) {
+				candidates = append(candidates, p)
+			}
+		}
+		if fit := watchmap.ForSuite(spec, candidates, b.reg); len(fit) > 0 {
+			return fit[0], nil
+		}
 	}
 	return "", nil
 }

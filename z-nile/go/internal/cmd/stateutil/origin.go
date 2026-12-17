@@ -87,6 +87,16 @@ func OriginIDs(ctx context.Context, dir string, env []string, kind store.Kind, p
 	return IDsOf(paths, kind)
 }
 
+// OriginMainIDs returns every item ID of kind on origin/main as it is, never fetching, and refuses when origin/main cannot be read:
+// unlike OriginIDs (for `new`), renumber must not guess.
+func OriginMainIDs(ctx context.Context, dir string, env []string, kind store.Kind) ([]string, error) {
+	paths, ok := OriginTree(ctx, dir, env)
+	if !ok {
+		return nil, CLIFail("cannot read origin/main (run `git fetch origin main`), or pass <new> explicitly")
+	}
+	return IDsOf(paths, kind), nil
+}
+
 // OriginPaths fetches origin/main (redacting stderr in host front-door mode) and returns origin/main's tree paths and roots.
 func OriginPaths(ctx context.Context, dir string, env []string) (paths, roots []string, err error) {
 	_, stderr, code, rerr := cli.GitRun(ctx, dir, env, "fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main")

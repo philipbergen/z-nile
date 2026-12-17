@@ -5,6 +5,7 @@ z-nile/go/cmd/zn/commands.go
 z-nile/go/cmd/zn/front.go
 z-nile/go/cmd/zn/init.go
 z-nile/go/cmd/zn/install.go
+z-nile/go/cmd/zn/live_launcher.go
 z-nile/go/cmd/zn/main.go
 z-nile/go/cmd/zn/release.go
 z-nile/go/cmd/zn/tty.go
@@ -18,10 +19,14 @@ z-nile/go/cmd/zn/wave_b4.go
 z-nile/go/cmd/zn/wave_c.go
 z-nile/go/cmd/zn/wave_d1.go
 z-nile/go/cmd/zn/wave_d2.go
+z-nile/go/cmd/zn/wave_d4.go
 z-nile/go/cmd/zn/workui.go
 z-nile/go/cmd/znlive/main.go
-z-nile/go/cmd/znpack/main.go
 z-nile/go/go.mod
+z-nile/go/internal/assets/assets.go
+z-nile/go/internal/assets/assets_embed.go
+z-nile/go/internal/assets/assets_none.go
+z-nile/go/internal/assets/extract.go
 z-nile/go/internal/boundcmd/boundcmd.go
 z-nile/go/internal/boundcmd/hook.go
 z-nile/go/internal/boundcmd/markers.go
@@ -64,6 +69,7 @@ z-nile/go/internal/cmd/compact/compact.go
 z-nile/go/internal/cmd/deliverytest/deliverytest.go
 z-nile/go/internal/cmd/deliveryutil/checkpaths.go
 z-nile/go/internal/cmd/deliveryutil/checks.go
+z-nile/go/internal/cmd/deliveryutil/donetree.go
 z-nile/go/internal/cmd/deliveryutil/exec.go
 z-nile/go/internal/cmd/deliveryutil/guesscheck.go
 z-nile/go/internal/cmd/deliveryutil/layergit_ext.go
@@ -75,6 +81,7 @@ z-nile/go/internal/cmd/deliveryutil/publishguards.go
 z-nile/go/internal/cmd/deliveryutil/readycheck.go
 z-nile/go/internal/cmd/deliveryutil/recording.go
 z-nile/go/internal/cmd/deliveryutil/session_model.go
+z-nile/go/internal/cmd/deliveryutil/stages.go
 z-nile/go/internal/cmd/deliveryutil/treehash.go
 z-nile/go/internal/cmd/dispatch/broker.go
 z-nile/go/internal/cmd/dispatch/chain.go
@@ -137,6 +144,7 @@ z-nile/go/internal/cmd/model/model.go
 z-nile/go/internal/cmd/model/modelguard.go
 z-nile/go/internal/cmd/newcmd/newcmd.go
 z-nile/go/internal/cmd/preflight/preflight.go
+z-nile/go/internal/cmd/proofcache/cmd.go
 z-nile/go/internal/cmd/provenance/provenance.go
 z-nile/go/internal/cmd/query/approval.go
 z-nile/go/internal/cmd/query/find.go
@@ -159,6 +167,7 @@ z-nile/go/internal/cmd/record/record.go
 z-nile/go/internal/cmd/release/release.go
 z-nile/go/internal/cmd/remap/remap.go
 z-nile/go/internal/cmd/renumber/renumber.go
+z-nile/go/internal/cmd/replacefile/replacefile.go
 z-nile/go/internal/cmd/restack/plan.go
 z-nile/go/internal/cmd/restack/restack.go
 z-nile/go/internal/cmd/rework/rework.go
@@ -167,6 +176,7 @@ z-nile/go/internal/cmd/run/measure.go
 z-nile/go/internal/cmd/run/run.go
 z-nile/go/internal/cmd/salvage/plan.go
 z-nile/go/internal/cmd/salvage/salvage.go
+z-nile/go/internal/cmd/settings/settings.go
 z-nile/go/internal/cmd/skills/renamed.go
 z-nile/go/internal/cmd/skills/skills.go
 z-nile/go/internal/cmd/specs/specs.go
@@ -199,6 +209,7 @@ z-nile/go/internal/cmd/stateutil/raftplan.go
 z-nile/go/internal/cmd/stateutil/render.go
 z-nile/go/internal/cmd/stateutil/sendback.go
 z-nile/go/internal/cmd/stateutil/stophelper.go
+z-nile/go/internal/cmd/staticcache/staticcache.go
 z-nile/go/internal/cmd/status/status.go
 z-nile/go/internal/cmd/stop/stop.go
 z-nile/go/internal/cmd/sync/sync.go
@@ -228,6 +239,7 @@ z-nile/go/internal/cmd/work/workread.go
 z-nile/go/internal/cmd/work/workwalk.go
 z-nile/go/internal/cmd/worktree/prune.go
 z-nile/go/internal/cmd/worktree/worktree.go
+z-nile/go/internal/cmd/wrap/wrap.go
 z-nile/go/internal/dispatch/chain.go
 z-nile/go/internal/dispatch/filing.go
 z-nile/go/internal/dispatch/prompt.go
@@ -268,17 +280,11 @@ z-nile/go/internal/livecmd/term.go
 z-nile/go/internal/livecmd/tty.go
 z-nile/go/internal/livecmd/tty_bsd.go
 z-nile/go/internal/livecmd/tty_linux.go
-z-nile/go/internal/lunepin/lunepin.go
 z-nile/go/internal/modelstep/adapters.go
 z-nile/go/internal/modelstep/kimisession.go
 z-nile/go/internal/modelstep/modelstep.go
 z-nile/go/internal/modelstep/runner.go
 z-nile/go/internal/notify/notify.go
-z-nile/go/internal/payload/embed_off.go
-z-nile/go/internal/payload/embed_on.go
-z-nile/go/internal/payload/payload.go
-z-nile/go/internal/payload/safe.go
-z-nile/go/internal/payload/sum.go
 z-nile/go/internal/proc/bounded.go
 z-nile/go/internal/proc/flock.go
 z-nile/go/internal/proc/procinfo.go
@@ -288,6 +294,7 @@ z-nile/go/internal/proc/procinfo_other.go
 z-nile/go/internal/proc/signal.go
 z-nile/go/internal/proc/timing.go
 z-nile/go/internal/projects/projects.go
+z-nile/go/internal/proofcache/cli_support.go
 z-nile/go/internal/proofcache/donevalidate.go
 z-nile/go/internal/proofcache/proofcache.go
 z-nile/go/internal/proofcache/stages.go
@@ -306,6 +313,7 @@ z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/wizard.go
 z-nile/go/internal/sigguard/sigguard.go
 z-nile/go/internal/slowtier/slowtier.go
+z-nile/go/internal/staticcache/staticcache.go
 z-nile/go/internal/store/layer.go
 z-nile/go/internal/store/store.go
 z-nile/go/internal/store/tracker.go
@@ -348,6 +356,7 @@ z-nile/go/internal/where/procs_other.go
 z-nile/go/internal/where/where.go
 z-nile/go/internal/wire/client.go
 z-nile/go/internal/wire/server.go
+z-nile/go/internal/wrapper/wrapper.go
 z-nile/lib/gobuild.sh
 z-nile/lib/goenv.sh
 z-nile/tests/lib/fixture.luau

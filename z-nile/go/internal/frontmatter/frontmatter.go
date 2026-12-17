@@ -9,8 +9,9 @@ import (
 )
 
 var (
-	keyRe    = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]*$`)
-	idListRe = regexp.MustCompile(`[fdcR][0-9]{4}`)
+	keyRe     = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]*$`)
+	idListRe  = regexp.MustCompile(`[fdcR][0-9]{4}`)
+	idExactRe = regexp.MustCompile(`^[fdcR][0-9]{4}$`)
 )
 
 type rawLine struct {
@@ -211,6 +212,33 @@ func IDList(value string) []string {
 		return []string{}
 	}
 	return matches
+}
+
+// ParseIDList parses a bracketed list of exact tracker item IDs ([fdcR]NNNN), refusing unbracketed values, empty items, malformed tokens, and duplicate IDs.
+func ParseIDList(value string) ([]string, error) {
+	trimmed := strings.TrimSpace(value)
+	if !strings.HasPrefix(trimmed, "[") || !strings.HasSuffix(trimmed, "]") {
+		return nil, fmt.Errorf("expected bracketed ID list [...], got %q", value)
+	}
+	inner := strings.TrimSpace(trimmed[1 : len(trimmed)-1])
+	if inner == "" {
+		return []string{}, nil
+	}
+	parts := strings.Split(inner, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]bool, len(parts))
+	for _, part := range parts {
+		tok := strings.TrimSpace(part)
+		if !idExactRe.MatchString(tok) {
+			return nil, fmt.Errorf("invalid tracker ID %q in list %q", tok, value)
+		}
+		if seen[tok] {
+			return nil, fmt.Errorf("duplicate tracker ID %q in list %q", tok, value)
+		}
+		seen[tok] = true
+		out = append(out, tok)
+	}
+	return out, nil
 }
 
 // FormatIDList formats ids as a bracketed comma-separated list.

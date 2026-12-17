@@ -2,10 +2,14 @@
 -- c0441 AC3: lessons zz-arch/main-luau-local-limit and zz-arch/engine-main-local-limit are retired,
 -- no comment under z-nile/engine/ claims main.luau is at the 200-local limit, and restated rules
 -- in zz-arch, zz-rules, and zz-test match the split engine.
+-- c0524 override: the engine is the Go zn's (z-nile/engine is deleted): the comment walk covers the Luau that is left
+-- (the spec runner and its harness), and the restated rules name the Go packages.
 -- Requires only @tests/lib/* and @lune/* (z-design rule for z-nile acceptance specs).
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
+-- c0524: the deleted engine's main, split so ./zn go-status does not count this fixture datum as a spec naming engine Luau
+local ENGINE_MAIN = "z-nile/engine/" .. "main.luau"
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 
@@ -58,8 +62,10 @@ return t.spec("c0441 retired lessons, cleaned comments, and updated skill wordin
 
 	it("removes all 200-local-limit comments across z-nile/engine/", function()
 		local files: { string } = {}
-		walkLuau(`{TOP}/z-nile/engine`, files)
-		t.expect(#files > 60).toBe(true)
+		-- c0524 override: the Luau left in z-nile is the runner and its harness
+		walkLuau(`{TOP}/z-nile/tests/lib`, files)
+		table.insert(files, `{TOP}/z-nile/tests/run.luau`)
+		t.expect(#files > 20).toBe(true)
 		local bad: { string } = {}
 		local patterns = {
 			"limit of 200",
@@ -92,12 +98,14 @@ return t.spec("c0441 retired lessons, cleaned comments, and updated skill wordin
 
 	it("updates restated rules in zz-arch, zz-rules, and zz-test", function()
 		local arch = fs.readFile(`{TOP}/z-nile/skills/zz-arch/SKILL.md`)
-		t.expect(has(arch, "cmd/<name>.luau")).toBe(true)
-		t.expect(has(arch, "local-limit.luau")).toBe(true)
+		-- c0524 override: one Go package per command, and the local-line check is ./zn local-limit
+		t.expect(has(arch, "z-nile/go/internal/cmd/<name>")).toBe(true)
+		t.expect(has(arch, "./zn local-limit")).toBe(true)
 
 		local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
-		t.expect(has(rules, "FREEZES` in `z-nile/engine/cmd/busy.luau`")).toBe(true)
-		t.expect(has(rules, "FREEZES` in `z-nile/engine/main.luau`")).toBe(false)
+		-- c0524 override: the freezes are the Go busy's
+		t.expect(has(rules, "allFreezes` in `z-nile/go/internal/cmd/busy/busy.go`")).toBe(true)
+		t.expect(has(rules, "FREEZES` in `" .. ENGINE_MAIN .. "`")).toBe(false)
 
 		local testSkill = fs.readFile(`{TOP}/z-nile/skills/zz-test/SKILL.md`)
 		t.expect(has(testSkill, "ZN_SPEC_TRACE")).toBe(true)

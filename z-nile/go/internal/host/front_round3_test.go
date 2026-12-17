@@ -14,12 +14,12 @@ import (
 func TestTheWayOutWorksFromAFreshLocate(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
-	if _, err := f.located(t).Prepare(f.payload); err != nil {
+	if _, err := f.located(t).Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	f.pushFrom(t, map[string]*string{"AGENTS.md": str("x")}, nil)
 	tr := f.located(t) // a fresh Locate: the bad push is not on disk
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonCodeInTracker, "AGENTS.md")
 	if _, err := Locate(f.host); err != nil {
 		t.Fatalf("after the refusal, Locate refuses what Prepare fetched: %v", err)
@@ -29,21 +29,8 @@ func TestTheWayOutWorksFromAFreshLocate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a fresh Locate after the fix: %v", err)
 	}
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Errorf("a fresh Prepare after the fix: %v", err)
-	}
-	// the same for a tracked negation
-	f.pushFrom(t, map[string]*string{".gitignore": str(".cache/\nprompt.md\n.worktree/\n!/z-nile/engine\n")}, nil)
-	if tr, err = Locate(f.host); err == nil {
-		_, err = tr.Prepare(f.payload)
-	}
-	refusal(t, err, ReasonNotIgnored, "z-nile/engine")
-	f.pushFrom(t, map[string]*string{".gitignore": str(".cache/\nprompt.md\n.worktree/\n")}, nil)
-	if tr, err = Locate(f.host); err == nil {
-		_, err = tr.Prepare(f.payload)
-	}
-	if err != nil {
-		t.Errorf("after removing the negation: %v", err)
 	}
 }
 
@@ -54,7 +41,7 @@ func TestPrepareJudgesTheFetchedMain(t *testing.T) {
 		f := newFrontFixture(t)
 		f.pushFrom(t, map[string]*string{registryPath: nil}, nil)
 		tr := f.located(t)
-		_, err := tr.Prepare(f.payload)
+		_, err := tr.Prepare()
 		refusal(t, err, ReasonNoRegistry, registryPath)
 		if _, err := os.Lstat(f.standing()); err == nil {
 			t.Error("a worktree was made for a main with no registry")
@@ -65,7 +52,7 @@ func TestPrepareJudgesTheFetchedMain(t *testing.T) {
 		run(t, f.tracker_(), "update-ref", "-d", "refs/remotes/origin/main")
 		run(t, f.tracker_(), "config", "remote.origin.url", filepath.Join(f.base, "gone.git"))
 		tr := f.located(t)
-		_, err := tr.Prepare(f.payload)
+		_, err := tr.Prepare()
 		refusal(t, err, ReasonNotClone, "origin/main")
 	})
 }
@@ -76,12 +63,12 @@ func TestATrackerPathIsPrintedSafely(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	bad := "x\x1b[2J$(touch pwned)\nq/CLAUDE.md"
 	f.pushFrom(t, map[string]*string{bad: str("x")}, nil)
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonCodeInTracker, "CLAUDE.md")
 	msg := err.Error()
 	if strings.ContainsAny(msg, "\x1b\n\r") {
@@ -121,7 +108,7 @@ func TestAttributesThatRunAProgramAreRefused(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct{ path, text, want string }{
@@ -134,13 +121,13 @@ func TestAttributesThatRunAProgramAreRefused(t *testing.T) {
 		t.Run(c.path+" "+c.want, func(t *testing.T) {
 			head := run(t, f.standing(), "rev-parse", "HEAD")
 			f.pushFrom(t, map[string]*string{c.path: str(c.text)}, nil)
-			_, err := tr.Prepare(f.payload)
+			_, err := tr.Prepare()
 			refusal(t, err, ReasonAttributes, c.want)
 			if got := run(t, f.standing(), "rev-parse", "HEAD"); got != head {
 				t.Errorf("the worktree moved to %s", got)
 			}
 			f.pushFrom(t, map[string]*string{c.path: nil}, nil)
-			if _, err := tr.Prepare(f.payload); err != nil {
+			if _, err := tr.Prepare(); err != nil {
 				t.Errorf("after removing it: %v", err)
 			}
 		})
@@ -157,11 +144,11 @@ func TestTheStandingCheckoutRunsNoUserFilter(t *testing.T) {
 	os.WriteFile(attrs, []byte("* filter=evil\n"), 0o644)
 	f.globalConfig(t, "[core]\n\tattributesFile = "+attrs+"\n[filter \"evil\"]\n\tsmudge = \"sh -c 'touch "+marker+"; cat'\"\n\tclean = cat\n")
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil { // makes the worktree
+	if _, err := tr.Prepare(); err != nil { // makes the worktree
 		t.Fatal(err)
 	}
 	f.pushFrom(t, map[string]*string{"second.txt": str("2")}, nil)
-	if _, err := tr.Prepare(f.payload); err != nil { // moves it
+	if _, err := tr.Prepare(); err != nil { // moves it
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err == nil {
@@ -179,7 +166,7 @@ func TestAPlainFolderIsNotTheStandingWorktree(t *testing.T) {
 	head, branch := run(t, f.tracker_(), "rev-parse", "HEAD"), run(t, f.tracker_(), "symbolic-ref", "-q", "HEAD")
 	f.pushFrom(t, map[string]*string{"second.txt": str("2")}, nil)
 	before := tree(t, f.tracker_())
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonWorktree, f.standing())
 	if got := run(t, f.tracker_(), "rev-parse", "HEAD"); got != head {
 		t.Errorf("the tracker's own HEAD moved to %s", got)
@@ -219,7 +206,7 @@ func TestTheJudgedCommitIsTheOneCheckedOut(t *testing.T) {
 		run(t, f.tracker_(), "update-ref", "refs/remotes/origin/main", bad)
 	}
 	defer func() { afterJudged = nil }()
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	if !ran {
@@ -276,11 +263,11 @@ func TestAWorktreeConfigSwitchedOnByAnyBooleanIsJudged(t *testing.T) {
 			f := newFrontFixture(t)
 			tr := f.located(t)
 			run(t, f.tracker_(), "config", "extensions.worktreeConfig", v)
-			if _, err := tr.Prepare(f.payload); err != nil {
+			if _, err := tr.Prepare(); err != nil {
 				t.Fatal(err)
 			}
 			run(t, f.standing(), "config", "--worktree", "core.hooksPath", filepath.Join(f.standing(), "upstream"))
-			if _, err := tr.Prepare(f.payload); err == nil || !strings.Contains(err.Error(), "core.hookspath") {
+			if _, err := tr.Prepare(); err == nil || !strings.Contains(err.Error(), "core.hookspath") {
 				t.Errorf("a hooksPath in the worktree's config with worktreeConfig=%s: %v", v, err)
 			}
 		})
@@ -368,5 +355,5 @@ func TestLookAlikesAndNestedNamesAreRefused(t *testing.T) {
 	root := realTemp(t)
 	os.MkdirAll(filepath.Join(root, "z-nile"), 0o755)
 	os.WriteFile(filepath.Join(root, "ＡGENTS.md"), nil, 0o644)
-	refusal(t, checkFiles(root, false), ReasonCodeInTracker, "GENTS.md")
+	refusal(t, checkFiles(root), ReasonCodeInTracker, "GENTS.md")
 }

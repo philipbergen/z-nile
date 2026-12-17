@@ -339,3 +339,21 @@ func TestIsGoTestBinaryAndScopeAndMarkedDeadline(t *testing.T) {
 		t.Fatalf("marked go-test binary targets = %+v, want pid 501 past deadline", got)
 	}
 }
+
+// TestMarkedDeadlineCoversZn pins that a zn process past its ./zn run deadline is reaped like the Lune and Perl
+// engine it replaced (c0524), while an unmarked or ownerless zn is left alone.
+func TestMarkedDeadlineCoversZn(t *testing.T) {
+	t.Parallel()
+	const now int64 = 1_800_000_000
+	opts := reap.Options{Now: now, UID: 501, Grace: 5, MinAge: 60, Roots: []string{"/repo"}}
+	procs := []reap.Proc{
+		{PID: 300, PPID: 299, UID: 501, Age: 10, Cwd: "/repo", Command: "/repo/.cache/bin/zn affected --static",
+			Deadline: fmt.Sprintf("%d", now-20)},
+		{PID: 299, PPID: 1, UID: 501, Age: 100, Cwd: "/elsewhere", Command: "launcher"},
+		{PID: 400, PPID: 1, UID: 501, Age: 1000, Cwd: "/repo", Command: "/repo/.cache/bin/zn dispatch R0001"},
+	}
+	got := reap.Decide(procs, opts)
+	if len(got) != 1 || got[0].Proc.PID != 300 || !strings.Contains(got[0].Why, "deadline") {
+		t.Fatalf("targets = %+v, want only zn pid 300 past its deadline", got)
+	}
+}

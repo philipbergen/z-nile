@@ -4,6 +4,9 @@
 -- lifeline exit-2 guards, Inspect/IsStopped, and ParseLinuxProcStat; and bounded.go, lunepin.go,
 -- cmd/zn/main.go, internal/host/front.go, and cmd/zn/front_round{5,6}_test.go route through proc.
 -- Requires only @lune/* and @tests/lib/* (c0460).
+-- c0524 (Spec replacements): internal/lunepin, the Lune child (runChild/EngineLifelineScript in cmd/zn/main.go) and
+-- cmd/zn/front_round{5,6}_test.go are gone with the embedded Lune; the bounded.go, main.go no-kill and host/front.go
+-- pins stay, and no host or cmd/zn Go test shells out to ps (process inspection stays in internal/proc).
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -260,33 +263,29 @@ return t.spec("d0603 AC3 canonical internal/proc signal guard", function(it)
 			t.expect(has(bounded, "SignalGroupWith")).toBe(true)
 			t.expect(has(bounded, "BoundedLifelineScript")).toBe(true)
 
-			local lunepin = fs.readFile(`{TOP}/z-nile/go/internal/lunepin/lunepin.go`)
-			t.expect(has(lunepin, "syscall.Kill")).toBe(false)
-			t.expect(has(lunepin, "kill -9 0")).toBe(false)
-			t.expect(has(lunepin, "proc.SignalGroup")).toBe(true)
-			t.expect(has(lunepin, "proc.ChildLifelineScript")).toBe(true)
-
 			local mainGo = fs.readFile(`{TOP}/z-nile/go/cmd/zn/main.go`)
 			t.expect(has(mainGo, "syscall.Kill")).toBe(false)
 			t.expect(has(mainGo, "kill -KILL 0")).toBe(false)
-			t.expect(has(mainGo, "proc.StopOwnGroup")).toBe(true)
-			t.expect(has(mainGo, "proc.SignalGroup")).toBe(true)
-			t.expect(has(mainGo, "proc.ProbeGroup")).toBe(true)
-			t.expect(has(mainGo, "proc.EngineLifelineScript")).toBe(true)
+			t.expect(has(mainGo, "kill -9 0")).toBe(false)
 
 			local hostFront = fs.readFile(`{TOP}/z-nile/go/internal/host/front.go`)
 			t.expect(has(hostFront, "proc.IsStopped")).toBe(true)
 			t.expect(has(hostFront, '"/bin/ps"')).toBe(false)
 
-			local round5 = fs.readFile(`{TOP}/z-nile/go/cmd/zn/front_round5_test.go`)
-			t.expect(has(round5, 'exec.LookPath("ps")')).toBe(false)
-			t.expect(has(round5, "ps -o tpgid=")).toBe(false)
-			t.expect(has(round5, "proc.Inspect")).toBe(true)
-
-			local round6 = fs.readFile(`{TOP}/z-nile/go/cmd/zn/front_round6_test.go`)
-			t.expect(has(round6, 'needProgram(t, "ps"')).toBe(false)
-			t.expect(has(round6, "ps -o pgid=")).toBe(false)
-			t.expect(has(round6, "proc.Inspect")).toBe(true)
+			-- the front-door tests (front_round{5,6}_test.go went with the Lune child) never shell out to ps
+			for _, dir in { "z-nile/go/cmd/zn", "z-nile/go/internal/host" } do
+				for _, name in fs.readDir(`{TOP}/{dir}`) do
+					if string.sub(name, -8) == "_test.go" then
+						local text = fs.readFile(`{TOP}/{dir}/{name}`)
+						for _, banned in
+							{ 'exec.LookPath("ps")', 'needProgram(t, "ps"', "ps -o tpgid=", "ps -o pgid=" }
+						do
+							t.expect({ file = `{dir}/{name}`, uses = banned, found = has(text, banned) })
+								.toEqual({ file = `{dir}/{name}`, uses = banned, found = false })
+						end
+					end
+				end
+			end
 		end
 	)
 end)

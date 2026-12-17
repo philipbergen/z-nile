@@ -1,15 +1,13 @@
 package host
 
 import (
-	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
-	"znile/internal/lunepin"
+	"znile/internal/projects"
 )
 
 const registryTOML = "retired = []\n[[project]]\nname = \"mine\"\nroot = \".trackers/mine\"\n"
@@ -502,44 +500,10 @@ func TestInitMoreRefusalsAndModes(t *testing.T) {
 	})
 }
 
-// repoRoot is the repository that holds this module, found by walking up to the engine's registry reader.
-func repoRoot(t *testing.T) string {
-	t.Helper()
-	d, _ := filepath.Abs(".")
-	for ; d != filepath.Dir(d); d = filepath.Dir(d) {
-		if _, err := os.Stat(filepath.Join(d, "z-nile", "engine", "projects.luau")); err == nil {
-			return d
-		}
-	}
-	t.Skip("no engine beside the module")
-	return ""
-}
-
-// The engine's own registry reader (z-nile/engine/projects.luau) reads the registry init generates, for the names the
-// derivation produces. It runs lune on a script under the repository's own .cache and reads the file from a temp
-// folder; no network.
+// The registry reader (internal/projects, the one reader of z-nile/projects.toml) reads the registry init generates,
+// for the names the derivation produces.
 func TestInitRegistryIsReadByTheEngine(t *testing.T) {
 	t.Parallel()
-	root := repoRoot(t)
-	sum, err := os.ReadFile(filepath.Join(root, "z-nile", "go", "cmd", "zn", "lune.sum"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	lune, ok := lunepin.Find(string(sum), os.Getenv("PATH"), realHome)
-	if !ok {
-		t.Skip("no Lune that matches cmd/zn/lune.sum was found: the test will not run an unverified binary")
-	}
-	work, err := os.MkdirTemp(filepath.Join(root, ".cache"), "init-registry-")
-	if err != nil {
-		t.Skipf("no .cache to work in: %v", err)
-	}
-	defer os.RemoveAll(work)
-	script := filepath.Join(work, "read.luau")
-	body := "--!strict\nlocal fs = require(\"@lune/fs\")\nlocal process = require(\"@lune/process\")\nlocal projects = require(\"@znile/engine/projects\")\n" +
-		"local reg, err = projects.parse(fs.readFile(process.args[1]))\nif not reg then error(err) end\nprint(reg.projects[1].name .. \" \" .. reg.projects[1].root .. \" \" .. reg.projects[1].home)\n"
-	if err := os.WriteFile(script, []byte(body), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	for _, name := range []string{"omarchy", "p-1password-cli", "a-b-c"} {
 		var reg string
 		for _, f := range trackerSkeleton(name) {
@@ -547,18 +511,16 @@ func TestInitRegistryIsReadByTheEngine(t *testing.T) {
 				reg = f.body
 			}
 		}
-		file := filepath.Join(work, name+".toml")
-		os.WriteFile(file, []byte(reg), 0o644)
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		cmd := lunepin.Command(ctx, lune, "run", script, file)
-		cmd.Dir = root
-		out, err := cmd.CombinedOutput()
-		cancel()
+		parsed, err := projects.Parse(reg)
 		if err != nil {
-			t.Fatalf("%s: the engine refused the generated registry: %v\n%s", name, err, out)
+			t.Fatalf("%s: the reader refused the generated registry: %v", name, err)
 		}
-		if want := name + " .trackers/" + name + " " + name; strings.TrimSpace(string(out)) != want {
-			t.Errorf("%s: the engine read %q, want %q", name, out, want)
+		if len(parsed.Projects) == 0 {
+			t.Fatalf("%s: the generated registry names no project", name)
+		}
+		p := parsed.Projects[0]
+		if got, want := p.Name+" "+p.Root+" "+p.Home, name+" .trackers/"+name+" "+name; got != want {
+			t.Errorf("%s: the reader read %q, want %q", name, got, want)
 		}
 	}
 }

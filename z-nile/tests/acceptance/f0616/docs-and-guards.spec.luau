@@ -22,7 +22,8 @@ return t.spec("f0616 AC6 docs, usage, and light-path protection", function(it)
 	it(
 		"AC6: zn usage, livecmd usage, zz-test and zz-rules skills document the test worker pool, and light.PROTECTED protects testpool.luau in both Luau and Go",
 		function()
-			local znText = fs.readFile(`{TOP}/zn`)
+			-- c0524: ./zn is a shim that runs the Go zn; its `zn live` usage line is liveUsage in the Go launcher
+			local znText = fs.readFile(`{TOP}/z-nile/go/cmd/zn/live_launcher.go`)
 			for _, token in { "pool-exec", "pool-status", "pool-drain" } do
 				t.assert(has(znText, token), `zn live usage missing {token}`)
 			end
@@ -42,12 +43,7 @@ return t.spec("f0616 AC6 docs, usage, and light-path protection", function(it)
 				t.assert(has(zzRules, token), `zz-rules/SKILL.md missing {token}`)
 			end
 
-			local lightLuau = fs.readFile(`{TOP}/z-nile/engine/light.luau`)
-			t.assert(
-				has(lightLuau, '"z-nile/tests/lib/testpool.luau"'),
-				"z-nile/engine/light.luau missing z-nile/tests/lib/testpool.luau in light.PROTECTED.files"
-			)
-
+			-- c0524: light.luau is gone; the Go readycheck.go is the one light.PROTECTED list
 			local readyGo = fs.readFile(`{TOP}/z-nile/go/internal/cmd/deliveryutil/readycheck.go`)
 			t.assert(
 				has(readyGo, '"z-nile/tests/lib/testpool.luau"'),

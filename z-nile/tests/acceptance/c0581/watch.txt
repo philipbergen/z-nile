@@ -1,6 +1,4 @@
 z-nile/check.sh
-z-nile/engine/light.luau
-z-nile/engine/watchcmd.luau
 z-nile/go/internal/host/settings.go
 z-nile/go/internal/setup/setup.go
 z-nile/go/internal/setup/setup_test.go

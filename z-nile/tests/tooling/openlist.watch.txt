@@ -1,8 +1,0 @@
-z-nile/engine/dispatch.luau
-z-nile/engine/dispatcher.luau
-z-nile/engine/openlist.luau
-z-nile/engine/skills.luau
-z-nile/tests/lib/fakecli.luau
-z-nile/tests/lib/sealcore.luau
-z-nile/tests/lib/t.luau
-z-nile/tests/lib/testprojects.luau

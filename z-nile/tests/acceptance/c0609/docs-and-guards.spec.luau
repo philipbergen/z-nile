@@ -1,5 +1,8 @@
 --!strict
 -- c0609 AC6: protected files, boundcmd TOOLING, engine.STATE fixture isolation, and restated skills/usage docs.
+-- c0524 narrowed it to the Go engine: the Luau engine (light.luau, boundcmd.luau, main.luau) and the standalone
+-- z-nile/settings script are gone, the settings reader the runner keeps is z-nile/tests/lib/testsettings.luau, and
+-- the gate reads its switches through `./zn settings`, the Go zn under the protected z-nile/go/ folder.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -18,22 +21,31 @@ return t.spec("c0609 AC6: guards, fixture isolation, and restated docs", functio
 	it(
 		"protected files, TOOLING allowlist, and engine.copy fixture isolation cover the new settings reader",
 		function()
-			-- Luau & Go light.PROTECTED lists include the new settings reader and CLI entry.
-			local lightLuau = read("z-nile/engine/light.luau")
+			-- the Go light.PROTECTED lists hold the runner's settings reader and the folder of the Go settings command
 			local lightGo = read("z-nile/go/internal/cmd/deliveryutil/readycheck.go")
-			for _, p in { '"z-nile/lib/settings.luau"', '"z-nile/settings.luau"' } do
-				t.assert(has(lightLuau, p), `light.luau missing {p}`)
-				t.assert(has(lightGo, p), `deliveryutil/readycheck.go missing {p}`)
-			end
-
-			-- Luau & Go boundcmd TOOLING lists include z-nile/settings.
 			t.assert(
-				has(read("z-nile/engine/boundcmd.luau"), '"z-nile/settings"'),
-				"boundcmd.luau missing z-nile/settings"
+				has(lightGo, '"z-nile/tests/lib/testsettings.luau"'),
+				"deliveryutil/readycheck.go missing z-nile/tests/lib/testsettings.luau"
+			)
+			t.assert(has(lightGo, '"z-nile/go/"'), "deliveryutil/readycheck.go does not protect z-nile/go/")
+			t.assert(
+				fs.isFile(`{TOP}/z-nile/go/internal/cmd/settings/settings.go`),
+				"no Go settings command (z-nile/go/internal/cmd/settings/settings.go)"
+			)
+
+			-- boundcmd's TOOLING lists `lune run` targets; the settings reader is now `./zn settings`, bounded by zn
+			-- itself, so it is no `lune run` target any more and the Go list keeps the runner it does start
+			local tooling = string.match(
+				read("z-nile/go/internal/boundcmd/boundcmd.go"),
+				"var ToolingTargets = setOf%((.-)%)"
+			) or ""
+			t.assert(
+				has(tooling, '"z-nile/tests/run"'),
+				"boundcmd.go ToolingTargets missing z-nile/tests/run"
 			)
 			t.assert(
-				has(read("z-nile/go/internal/boundcmd/boundcmd.go"), '"z-nile/settings"'),
-				"boundcmd.go missing z-nile/settings"
+				not has(tooling, '"z-nile/settings"'),
+				"boundcmd.go still lists the retired z-nile/settings script"
 			)
 
 			-- engine.luau excludes settings.toml from copied/emptied fixtures so future owner switches never break suite fixtures.
@@ -71,9 +83,7 @@ return t.spec("c0609 AC6: guards, fixture isolation, and restated docs", functio
 				"zz-execute/SKILL.md missing mutants/lessons_harvest switches"
 			)
 
-			local mainUsage = read("z-nile/engine/main.luau")
 			local goUsage = read("z-nile/go/internal/cmd/stateutil/render.go")
-			t.assert(has(mainUsage, "--sync-board"), "main.luau usage missing --sync-board")
 			t.assert(has(goUsage, "--sync-board"), "stateutil/render.go usage missing --sync-board")
 		end
 	)

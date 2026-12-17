@@ -132,9 +132,11 @@ func TestJudge(t *testing.T) {
 		{"the mark with nothing to read it by", []Entry{change("M", "z-nile/next", "", "dead"), change("A", Counter)}, Options{}, "not under a project root"},
 		{"the mark in a file that cannot be read", []Entry{change("M", "z-nile/next", "", "dead"), change("A", Counter)},
 			Options{Read: func(string) (string, bool) { return Tombstone, false }}, "not under a project root"},
-		// The dispatcher and the Luau original read git's output without its last newline, so in a run even the true mark is refused (c0594, Known limits).
+		// A run reads git.s output without its last newline: the mark is still the mark (c0524, go-migration.md item 5).
 		{"the mark as a run reads it", []Entry{change("M", "z-nile/next", "", "dead"), change("A", Counter)},
-			Options{Read: func(string) (string, bool) { return strings.TrimSpace(Tombstone), true }}, "not under a project root"},
+			Options{Read: func(string) (string, bool) { return strings.TrimSpace(Tombstone), true }}, ""},
+		{"the mark with more trimmed than its last newline", []Entry{change("M", "z-nile/next", "", "dead"), change("A", Counter)},
+			Options{Read: func(string) (string, bool) { return strings.TrimSpace(Tombstone)[1:], true }}, "not under a project root"},
 		{"a live old counter left by the move", []Entry{change("M", "z-nile/next", "", "dead"), change("A", Counter)},
 			Options{Read: func(string) (string, bool) { return "issue 1 x\n", true }}, "not under a project root"},
 	}

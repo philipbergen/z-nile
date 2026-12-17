@@ -99,6 +99,12 @@ local REPO_TOKENS: { string } = {
 	"z-nile/go-parity",
 	"go-status",
 	"z-nile/vacuous-exempt",
+	-- c0524: the Go forms of the whole-repository commands
+	"reach-check",
+	"watch-check",
+	'"affected"',
+	"zn affected",
+	'"vacuous-exempt"',
 }
 
 local TRACKER_TOKENS: { string } = {
@@ -196,14 +202,17 @@ local function isUnderTrackerRoot(path: string, trackerRoots: { string }): boole
 		or string.sub(path, 1, 8) == "tracker/"
 end
 
+-- the files every spec runs on, whatever its home: the runner and its helpers, the gate's shell library (its *.sh
+-- files and the fence's git hooks), the registry, and the Go zn every fixture's ./zn runs (c0524: the root launcher
+-- and its sources; the registry's reader is `zn roots`)
 local function isSharedHarness(path: string): boolean
 	return path == "z-nile/tests/run.luau"
 		or string.sub(path, 1, 17) == "z-nile/tests/lib/"
 		or path == "z-nile/tests/vacuous-exempt.txt"
 		or string.sub(path, 1, 11) == "z-nile/lib/"
 		or path == "z-nile/projects.toml"
-		or path == "z-nile/engine/projects.luau"
-		or path == "z-nile/roots.luau"
+		or path == "zn"
+		or string.sub(path, 1, 10) == "z-nile/go/"
 end
 
 function speccache.isDisabled(envValue: string?): boolean

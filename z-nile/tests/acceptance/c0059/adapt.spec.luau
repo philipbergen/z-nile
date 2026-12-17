@@ -27,8 +27,8 @@ local function c0510Specs(): { string }
 		end
 	end
 	table.sort(out)
-	-- c0120 override: the tooling's files live in z-nile/ (its home)
-	table.insert(out, "z-nile/tests/acceptance/c0053/publish.spec.luau")
+	-- c0524 override: c0053/publish.spec.luau, a white-box spec of the Luau engine's publish module, is deleted with
+	-- that engine (its fence allowance in tests/lib/fencerules.luau with it); the commands specs remain c0510's
 	return out
 end
 local C0510 = c0510Specs()
@@ -116,13 +116,12 @@ return t.spec("c0650 R0200 lives by the guards", function(it)
 			"z-nile/.luaurc",
 			"zn",
 			"scripts",
-			"z-nile/engine",
+			-- c0524 override: z-nile/engine and z-nile/roots.luau are deleted; the registry's reader the fence needs is
+			-- the Go ./zn (copied above), which runs the spec runner's prebuilt binary (ZN_PREBUILT_ZN)
 			"z-nile/lib",
 			"z-nile/templates",
 			"z-nile/vendor",
 			"z-nile/projects.toml",
-			-- c0120 override: the registry's reader, which the fence needs to name the homes (it refuses without it)
-			"z-nile/roots.luau",
 			"z-nile/tests/tooling/repo-fence.spec.luau",
 			".luaurc",
 		})
@@ -131,7 +130,7 @@ return t.spec("c0650 R0200 lives by the guards", function(it)
 		copyInto(work, {
 			"zn",
 			"scripts",
-			"z-nile/engine",
+			-- c0524 override: z-nile/engine is deleted (the tracker commands are the Go ./zn)
 			"z-nile/lib",
 			"z-nile/templates",
 			"z-nile/vendor",

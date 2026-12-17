@@ -362,8 +362,8 @@ func TestLandRefusals(t *testing.T) {
 	before := s.git(s.main, "rev-parse", "origin/main")
 	code, out := s.run([]string{"PICKMAN_PUBLISH=0"}, nil)
 	s.want(code, 1, out, "land needs publishing")
-	code, out = s.run([]string{"PICKMAN_LAND_GATE=exit 75"}, nil)
-	s.want(code, 75, out, "the gate did not start")
+	code, out = s.run([]string{"PICKMAN_LAND_GATE=exit 75"}, nil) // c0545: no gate queue, so 75 is a failure like any other
+	s.want(code, 1, out, "the gate failed: nothing was pushed")
 	code, out = s.run([]string{"PICKMAN_LAND_GATE=exit 3"}, nil)
 	s.want(code, 1, out, "the gate failed: nothing was pushed")
 

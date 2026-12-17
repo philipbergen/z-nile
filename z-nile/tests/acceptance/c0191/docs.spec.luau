@@ -89,9 +89,10 @@ return t.spec("the rule and its call sites", function(it)
 					"./zn run",
 					"--time",
 					"--cpu",
-					"z-nile/lib/bounded.pl",
+					-- c0524 override: the runner and the hook's rules are the Go zn's (bounded.pl and boundcmd.luau are deleted)
+					"z-nile/go/internal/cmd/run",
 					"scripts/hooks/pre-bash.sh",
-					"z-nile/engine/boundcmd.luau",
+					"z-nile/go/internal/boundcmd",
 					"./zn reap",
 					"scripts/hooks/session-end.sh",
 					"PICKMAN_SPEC_CPU",
@@ -141,46 +142,44 @@ return t.spec("the rule and its call sites", function(it)
 	)
 
 	it("AC6: ./zn sync runs the reaper, through the same --auto path, before it fetches", function()
-		-- the body of the sync command, wherever the engine keeps it: main.luau today, z-nile/engine/cmd/sync.luau after c0180
-		local body: string
-		if fs.isFile(`{ROOT}/z-nile/engine/cmd/sync.luau`) then
-			body = read("z-nile/engine/cmd/sync.luau")
-		else
-			local main = read("z-nile/engine/main.luau")
-			local at = string.find(main, "function cmd.sync(", 1, true)
-			t.expect(at ~= nil).toBe(true)
-			body = string.sub(main, at :: number, string.find(main, "\nend\n", at :: number, true) or #main)
+		-- c0524 override: the sync command is the Go zn's (z-nile/engine is deleted): internal/cmd/sync/sync.go
+		local function goCode(text: string): string
+			return (string.gsub(text, "//[^\n]*", "")) -- a commented call is no call
 		end
-		body = string.gsub(body, "%-%-[^\n]*", "") -- a commented call is no call
-		local call = string.find(body, "reapAuto()", 1, true) or string.find(body, "reap --auto", 1, true)
-		local fetch = string.find(body, "fetch", 1, true)
+		local body = goCode(read("z-nile/go/internal/cmd/sync/sync.go"))
+		local call = string.find(body, "opts.ReapAuto(ctx, env)", 1, true)
+		local fetch = string.find(body, '"fetch"', 1, true)
 		t.expect(call ~= nil and fetch ~= nil and (call :: number) < (fetch :: number)).toBe(true)
-		-- and the call is the --auto one: defined somewhere in the engine, asking the guards quietly
+		-- and the call is the --auto one: the reaper's, asking the guards quietly
+		t.expect(has(body, '[]string{"--auto"}')).toBe(true)
 		local engine = ""
-		local function walk(rel: string)
-			for _, name in fs.readDir(`{ROOT}/{rel}`) do
-				if fs.isDir(`{ROOT}/{rel}/{name}`) then
-					walk(`{rel}/{name}`)
-				elseif string.match(name, "%.luau$") then
-					engine ..= fs.readFile(`{ROOT}/{rel}/{name}`) .. "\n"
-				end
+		for _, name in fs.readDir(`{ROOT}/z-nile/go/internal/cmd/reap`) do
+			if string.match(name, "%.go$") and not string.match(name, "_test%.go$") then
+				engine ..= goCode(read(`z-nile/go/internal/cmd/reap/{name}`)) .. "\n"
 			end
 		end
-		walk("z-nile/engine")
-		t.expect(has(engine, '["--auto"]')).toBe(true)
-		t.expect(has(engine, "guarded(true)")).toBe(true)
+		t.expect(has(engine, 'case "--auto":')).toBe(true)
+		t.expect(has(engine, "guarded = defaultGuarded(")).toBe(true)
 		-- the reaper takes its scope from the pure function the spec exercises, not from a copy of it
-		t.expect(has(engine, "reapLib.scope(")).toBe(true)
+		t.expect(has(engine, "BuildScope(")).toBe(true)
 	end)
 
 	it(
 		"AC6: the usage text and the lists of commands allowed in the main checkout name both commands",
 		function()
-			local main = read("z-nile/engine/main.luau")
+			-- c0524 override: the usage is the Go zn's (z-nile/engine/main.luau is deleted)
+			local main = read("z-nile/go/cmd/zn/main.go")
 			t.expect(has(main, "  run [--time S] [--cpu S] -- <command>")).toBe(true)
 			t.expect(has(main, "  reap [--dry-run]")).toBe(true)
 			-- not in READ_ONLY: it runs the repository guard like every command that is not read-only (tracker-guarded.spec)
-			t.expect(has(main, "\treap = true,")).toBe(false)
+			-- c0524 override: no Go command table registers reap as read-only
+			local tables = ""
+			for _, name in fs.readDir(`{ROOT}/z-nile/go/cmd/zn`) do
+				if string.match(name, "%.go$") and not string.match(name, "_test%.go$") then
+					tables ..= read(`z-nile/go/cmd/zn/{name}`) .. "\n"
+				end
+			end
+			t.expect(string.match(tables, '"reap":%s*{[^\n]*readOnly: true')).toBe(nil)
 			local rules = read("z-nile/skills/zz-rules/SKILL.md")
 			local main1 = string.match(
 				rules,
@@ -200,7 +199,9 @@ return t.spec("the rule and its call sites", function(it)
 		"AC6: a Lune entry the gate runs joins the hook's list, and agents are told to wrap what the hook refuses",
 		function()
 			local arch = read("z-nile/skills/zz-arch/SKILL.md")
-			t.expect(has(arch, "joins `TOOLING` in `z-nile/engine/boundcmd.luau`")).toBe(true)
+			-- c0524 override: the hook's list is the Go zn's (boundcmd.luau is deleted)
+			t.expect(has(arch, "joins `ToolingTargets` in `z-nile/go/internal/boundcmd/boundcmd.go`"))
+				.toBe(true)
 			local test = read("pickman/skills/pickman-test/SKILL.md")
 			t.expect(has(test, "./zn run --time")).toBe(true)
 			t.expect(has(test, "lune run scripts/runtime-test")).toBe(true)
@@ -215,12 +216,13 @@ return t.spec("the rule and its call sites", function(it)
 	it("AC6: zz-arch's layout lists the new files, and zz-test's hooks list names both hooks", function()
 		local arch = read("z-nile/skills/zz-arch/SKILL.md")
 		for _, part in
+			-- c0524 override: the runner, the reaper, the hook's rules and its entry are the Go zn's
 			{
-				"z-nile/lib/bounded.pl",
+				"z-nile/go/internal/cmd/run",
 				"z-nile/lib/cpu.sh",
-				"z-nile/engine/reap.luau",
-				"z-nile/engine/boundcmd.luau",
-				"z-nile/guard-bash.luau",
+				"z-nile/go/internal/cmd/reap",
+				"z-nile/go/internal/boundcmd",
+				"z-nile/go/internal/cmd/guardbash",
 			}
 		do
 			if not has(arch, part) then

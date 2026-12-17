@@ -25,7 +25,7 @@ func TestRunStepsStopsAtTheFirstFailure(t *testing.T) {
 }
 
 func TestMergeResults(t *testing.T) {
-	const guard = "z-nile/tests/tooling/gatequeue.spec.luau"
+	const guard = "z-nile/tests/tooling/repo-fence.spec.luau"
 	pre := guard + "\n\tb\n\ta\nz-nile/tests/other.spec.luau\n\tx\n"
 	for name, c := range map[string]struct {
 		res, want string
@@ -78,7 +78,7 @@ func TestRunStartsEveryStepInOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	if len(lines) != 7 || lines[0] != "static --static" || lines[1] != "zn --help" || lines[2] != "lune run tests/run -- tests/meta/scanning-loops.spec.luau" {
+	if len(lines) != 6 || lines[0] != "static --static" || lines[1] != "zn --help" || lines[2] != "lune run tests/run -- tests/meta/scanning-loops.spec.luau" {
 		t.Errorf("started %q", lines)
 	}
 }
@@ -88,10 +88,10 @@ func TestRunNamesTheStepThatFailed(t *testing.T) {
 		set, why string
 		code     int
 	}{
-		"a red gate":          {"GATE=3", "preflight static: failed\n", 1},
-		"a gate that waits":   {"GATE=75", "preflight static: waiting for the gate queue\n", 75},
-		"a red guard spec":    {"LUNE=1", "preflight scanning-loops: failed\n", 1},
-		"a runner that waits": {"LUNE=75", "preflight scanning-loops: waiting for the gate queue\n", 75},
+		"a red gate":             {"GATE=3", "preflight static: failed\n", 1},
+		"a gate that exits 75":   {"GATE=75", "preflight static: failed\n", 1}, // c0545: no gate queue, 75 is a failure like any other
+		"a red guard spec":       {"LUNE=1", "preflight scanning-loops: failed\n", 1},
+		"a runner that exits 75": {"LUNE=75", "preflight scanning-loops: failed\n", 1},
 	} {
 		env, errOut, _ := fixture(t, c.set)
 		if code := Run(context.Background(), env, nil); code != c.code || errOut.String() != c.why {

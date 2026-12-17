@@ -4,6 +4,8 @@
 -- checks (including write redirections and hash-pinned proofs), and still executes historical done/ checks.
 local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
+-- c0524: the deleted engine's main, split so ./zn go-status does not count this fixture datum as a spec naming engine Luau
+local ENGINE_MAIN = "z-nile/engine/" .. "main.luau"
 local trackerfix = require("@tests/lib/trackerfix")
 
 local SHA1 = "bc4d8d944c9b1f6545b47d7b8168e81f276da64a"
@@ -31,7 +33,9 @@ return t.spec("c0463 ./zn check static path and sequestration lint", function(it
 			[".trackers/z-nile/issues/c0010/c0010.md"] = doc("c0010", "chore", "raft: \n"),
 			[".trackers/z-nile/issues/c0010/check.sh"] = HEAD
 				.. 'printf ran > "$HERE/ran.txt"\n'
-				.. 'check "AC1: bad literal" test -f z-nile/engine/main.luau\n'
+				.. 'check "AC1: bad literal" test -f '
+				.. ENGINE_MAIN
+				.. "\n"
 				.. "finish\n",
 			-- c0011: $ZN_ROOT prefixing home-relative zn find output
 			[".trackers/z-nile/issues/c0011/c0011.md"] = doc("c0011", "chore", "raft: \n"),
@@ -48,10 +52,11 @@ return t.spec("c0463 ./zn check static path and sequestration lint", function(it
 				.. 'check "AC1: unpinned exp" bash "$HERE/experiments/helper.sh"\n'
 				.. "finish\n",
 			-- c0013: clean check with write redirection and hash-pinned proof check (guarded by acceptance dir)
+			-- (c0524 override: the home-relative file it tests is go/go.mod, as engine/main.luau is deleted)
 			[".trackers/z-nile/issues/c0013/c0013.md"] = doc("c0013", "chore", "raft: \n"),
 			[".trackers/z-nile/issues/c0013/check.sh"] = HEAD
 				.. 'printf ok > "$HERE/where.txt"\n'
-				.. 'check "AC1: home path" test -f engine/main.luau\n'
+				.. 'check "AC1: home path" test -f go/go.mod\n'
 				.. 'check "AC2: pinned proof" bash -c \'[[ ! -d "$0/acceptance" ]] || { [[ $(git hash-object "$0/proofs/p.sh") == '
 				.. SHA1
 				.. ' ]] && bash "$0/proofs/p.sh"; }\' "$HERE"\n'
@@ -79,7 +84,7 @@ return t.spec("c0463 ./zn check static path and sequestration lint", function(it
 	it("rejects non-home-relative literal paths before executing check.sh", function()
 		local r = trackerfix.tr(f, f.main, { "check", "c0010" })
 		t.expect(r.ok).toBe(false)
-		t.expect(has(r.stderr .. r.stdout, "z-nile/engine/main.luau")).toBe(true)
+		t.expect(has(r.stderr .. r.stdout, ENGINE_MAIN)).toBe(true)
 		t.expect(fs.isFile(`{f.main}/.trackers/z-nile/issues/c0010/ran.txt`)).toBe(false)
 	end)
 

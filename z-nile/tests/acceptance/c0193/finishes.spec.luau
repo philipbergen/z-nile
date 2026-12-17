@@ -34,9 +34,16 @@ end
 return m
 ]]
 
--- the same scanner with the fail-closed step
+-- the same scanner with the fail-closed step (c0524 override: the engine's scan.advance is deleted with the Luau
+-- engine, so the step is written inline, with the same rule: a pass that does not move the position raises)
 local CLOSED = [[
-local scan = ]] .. "re" .. [[quire("@znile/engine/scan")
+local scan = {}
+function scan.advance(from, to)
+	if not (to > from) then
+		error(`scanner did not advance: from {from} to {to}`, 2)
+	end
+	return to
+end
 local m = {}
 local function stop(text, i)
 	local j = i
@@ -178,7 +185,7 @@ return t.spec("c0193 hostile.finishes", function(it)
 					{
 						name = "graph.stripComments",
 						call = "m.stripComments(text)",
-						module = "@znile/lib/graph",
+						module = "@tests/lib/graph",
 						witness = { text = "a --c\nb", result = "a \nb" },
 					}
 				)
@@ -241,7 +248,7 @@ return t.spec("c0193 hostile.finishes", function(it)
 		t.expect(has(r.message, "no such thing")).toBe(true)
 		local typo = hostile.finishes(
 			"c0193-typo",
-			cases({ name = "typo", call = "m.stripCommentz(text)", module = "@znile/lib/graph" }),
+			cases({ name = "typo", call = "m.stripCommentz(text)", module = "@tests/lib/graph" }),
 			{ "a", "b" }
 		)
 		t.expect(typo.ok).toBe(false)
@@ -276,7 +283,7 @@ return t.spec("c0193 hostile.finishes", function(it)
 			cases({
 				name = "raises",
 				call = "m.stripCommentz(text)",
-				module = "@znile/lib/graph",
+				module = "@tests/lib/graph",
 				witness = { text = "a", result = "a" },
 			}),
 			{ "a", "b" }
@@ -361,7 +368,7 @@ return t.spec("c0193 hostile.finishes", function(it)
 		t.expect(function()
 			hostile.finishes(
 				"c0193-both",
-				cases({ name = "x", call = "m.f(text)", module = "@znile/engine/scan", source = FINE }),
+				cases({ name = "x", call = "m.f(text)", module = "@tests/lib/graph", source = FINE }),
 				{ "a" }
 			)
 		end).toThrow("exactly one of module and source")

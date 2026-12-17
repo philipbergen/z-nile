@@ -31,7 +31,9 @@ local function present(path: string): boolean
 end
 
 return t.spec("the measured slow-tier manifest", function(it)
-	it("names 104 existing z-nile specs with their recorded seconds", function()
+	-- c0524: the cutover deleted the Luau tooling specs the Go port replaced, and their 39 rows left slow.tsv with them:
+	-- 65 rows are left, and the 25th slowest of them is 50.881 s (it was 84.722 s among the 104)
+	it("names 65 existing z-nile specs with their recorded seconds", function()
 		local tiers = slow.load(root)
 		local count = 0
 		for path, seconds in tiers do
@@ -40,7 +42,7 @@ return t.spec("the measured slow-tier manifest", function(it)
 			t.expect(present(path)).toBe(true)
 			t.expect(seconds > 0).toBe(true)
 		end
-		t.expect(count).toBe(104)
+		t.expect(count).toBe(65)
 	end)
 
 	it("has at least the 25 slowest recorded specs", function()
@@ -52,7 +54,7 @@ return t.spec("the measured slow-tier manifest", function(it)
 		table.sort(durations, function(a, b)
 			return a > b
 		end)
-		t.expect(durations[25] >= 84.722).toBe(true)
+		t.expect(durations[25] >= 50.881).toBe(true)
 	end)
 
 	it("keep drops the slow tier or keeps only it", function()

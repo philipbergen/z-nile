@@ -24,13 +24,13 @@ func cleanTestPath() string {
 func TestRedactAndRemoteWords(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	if _, _, err := gitx.Run(ctx, dir, nil, "init", "-q", "-b", "main"); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := gitx.Run(ctx, dir, nil, "remote", "add", "origin", "https://alice@example.invalid/org/tracker.git"); err != nil {
-		t.Fatal(err)
-	}
 	baseEnv := []string{"PATH=" + cleanTestPath(), "HOME=" + t.TempDir()}
+	if _, _, err := gitx.RunEnv(ctx, dir, baseEnv, nil, "init", "-q", "-b", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := gitx.RunEnv(ctx, dir, baseEnv, nil, "remote", "add", "origin", "https://alice@example.invalid/org/tracker.git"); err != nil {
+		t.Fatal(err)
+	}
 
 	raw := "fatal: Authentication failed for 'https://alice@example.invalid/org/tracker.git/' (also https://example.invalid/org/tracker)"
 	// Without ZN_FRONT_DOOR=1, text stays untouched.
@@ -62,13 +62,14 @@ func TestCommitEnvIgnoresProcessBrokerEnv(t *testing.T) {
 	root := t.TempDir()
 	bare := filepath.Join(root, "origin.git")
 	work := filepath.Join(root, "work")
-	if _, _, err := gitx.Run(ctx, root, nil, "init", "-q", "--bare", "-b", "main", bare); err != nil {
+	cleanEnv := []string{"PATH=" + cleanTestPath(), "HOME=" + t.TempDir()}
+	if _, _, err := gitx.RunEnv(ctx, root, cleanEnv, nil, "init", "-q", "--bare", "-b", "main", bare); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := gitx.Run(ctx, root, nil, "init", "-q", "-b", "main", work); err != nil {
+	if _, _, err := gitx.RunEnv(ctx, root, cleanEnv, nil, "init", "-q", "-b", "main", work); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := gitx.Run(ctx, work, nil, "remote", "add", "origin", bare); err != nil {
+	if _, _, err := gitx.RunEnv(ctx, work, cleanEnv, nil, "remote", "add", "origin", bare); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(work, "z-nile"), 0o755); err != nil {
@@ -83,13 +84,12 @@ func TestCommitEnvIgnoresProcessBrokerEnv(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(work, ".trackers", "next"), []byte("issue 10 alpha-beta\nraft 10 gamma-delta\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := gitx.Run(ctx, work, nil, "add", "-A"); err != nil {
+	if _, _, err := gitx.RunEnv(ctx, work, cleanEnv, nil, "add", "-A"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := gitx.Run(ctx, work, nil, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "seed"); err != nil {
+	if _, _, err := gitx.RunEnv(ctx, work, cleanEnv, nil, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-qm", "seed"); err != nil {
 		t.Fatal(err)
 	}
-	cleanEnv := []string{"PATH=" + cleanTestPath(), "HOME=" + t.TempDir()}
 	if _, _, err := gitx.RunEnv(ctx, work, cleanEnv, nil, "push", "-q", "-u", "origin", "main"); err != nil {
 		t.Fatal(err)
 	}

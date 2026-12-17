@@ -170,14 +170,26 @@ func TestRegisterAntigravitySessionEnv(t *testing.T) {
 }
 
 // fakeDaemon answers every request on a socket the state directory points at with reply; an empty reply never answers.
-func fakeDaemon(t *testing.T, state, reply string) {
+// socketDir is a short folder of the test's own temp folder (TMPDIR, which the spec runner's jail lets a test write;
+// /tmp it does not), removed after the test. A socket path is limited to about 100 bytes: t.TempDir()'s names are too
+// long for it, and only a TMPDIR too long even for this falls back to /tmp.
+func socketDir(t *testing.T) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("/tmp", "zt-") // a socket path is limited to about 100 bytes
+	base := os.TempDir()
+	if len(filepath.Join(base, "zt-0123456789", "s")) > 100 {
+		base = "/tmp"
+	}
+	dir, err := os.MkdirTemp(base, "zt-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	sock := filepath.Join(dir, "s")
+	return dir
+}
+
+func fakeDaemon(t *testing.T, state, reply string) {
+	t.Helper()
+	sock := filepath.Join(socketDir(t), "s")
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
@@ -237,11 +249,7 @@ func TestTermAsksARunningDaemon(t *testing.T) {
 		t.Fatalf("a silent daemon was waited for %v", d)
 	}
 	// a socket nobody answers on while a daemon holds the lock is dialled again and again: term gives up at its own budget
-	stale, err := os.MkdirTemp("/tmp", "zt-")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(stale) })
+	stale := socketDir(t)
 	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: filepath.Join(stale, "s"), Net: "unix"})
 	if err != nil {
 		t.Fatal(err)

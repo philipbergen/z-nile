@@ -169,9 +169,8 @@ local function buildEnv(tag: string): { tmp: string, repo: string, fakeHome: str
 			"z-nile/tests/lib",
 			"z-nile/tests/vacuous-exempt.txt",
 			"z-nile/lib",
-			"z-nile/engine/projects.luau",
+			"zn",
 			"z-nile/projects.toml",
-			"z-nile/roots.luau",
 			"z-nile/.luaurc",
 			"pickman/tests/run.luau",
 			"pickman/tests/lib/t.luau",
@@ -186,6 +185,8 @@ local function buildEnv(tag: string): { tmp: string, repo: string, fakeHome: str
 	do
 		copyTree(TOP, repo, rel)
 	end
+	-- the registry's reader (Go ./zn roots, c0524): the fence refuses a registry whose ./zn does not run
+	t.assert(process.exec("chmod", { "+x", `{repo}/zn` }).ok, "chmod +x zn")
 	if fs.isDir(`{repo}/z-nile/lib/git-hooks`) then
 		process.exec("chmod", { "-R", "+x", `{repo}/z-nile/lib/git-hooks` })
 	end
@@ -291,7 +292,7 @@ return t.spec("f0507 speccache final-review regressions", function(it)
 				speccache.classify(
 					"z-nile",
 					"tests/acceptance/c0489/layout-and-treehash.spec.luau",
-					'process.exec("lune", { "run", "z-nile/affected" })',
+					'process.exec("./zn", { "affected", "--static" })',
 					nil,
 					nil,
 					homes
@@ -313,7 +314,7 @@ return t.spec("f0507 speccache final-review regressions", function(it)
 				speccache.classify(
 					"z-nile",
 					"tests/tooling/only-znile.spec.luau",
-					'local p = "z-nile/engine/store.luau"',
+					'local p = "z-nile/go/internal/store/store.go"',
 					nil,
 					nil,
 					homes
@@ -387,7 +388,7 @@ return t.spec("f0507 speccache final-review regressions", function(it)
 					~= fp(tPickRun, "z-nile", "tests/acceptance/c0462/fixture.spec.luau", fixText)
 			).toBe(true)
 
-			local affText = 'lune("z-nile/affected")'
+			local affText = 'zn("affected")'
 			t.expect(
 				fp(t0, "z-nile", "tests/acceptance/c0489/layout-and-treehash.spec.luau", affText)
 					~= fp(

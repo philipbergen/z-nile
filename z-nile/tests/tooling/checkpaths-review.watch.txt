@@ -1,2 +1,0 @@
-z-nile/engine/checkpaths.luau
-z-nile/tests/inputs.tsv

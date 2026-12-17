@@ -1,5 +1,7 @@
 --!strict
--- c0609 AC1: origin/main:z-nile/settings.toml reader in Luau (`z-nile/lib/settings.luau` via `lune run z-nile/settings`).
+-- c0609 AC1: origin/main:z-nile/settings.toml reader, first in Luau (`lune run z-nile/settings`), since c0524 the Go
+-- `./zn settings --gate <key>` the gate calls (the Luau reader and its script are gone; the fixture gets the checkout's
+-- ./zn shim, which runs the outer runner's prebuilt Go zn).
 -- Tests all five [gate] switches strictly from origin/main, fail-closed parsing on bad TOML/keys/values,
 -- and immunity to working-tree edits.
 local fixture = require("@tests/lib/fixture")
@@ -10,6 +12,7 @@ local t = require("@tests/lib/t")
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 local HERE = fixture.physical(".") :: string
 local BASE = `{HERE}/.cache/c0609-settings-luau`
+local GO_SETTINGS = "z-nile/go/internal/cmd/settings/settings.go"
 
 local function trim(s: string): string
 	return (string.gsub(string.gsub(s, "^%s+", ""), "%s+$", ""))
@@ -38,11 +41,8 @@ local function makeRepo(name: string): (string, string)
 	fixture.git(repo, { "config", "user.name", "c0609-settings" })
 	fixture.git(repo, { "config", "user.email", "c0609-settings@example.invalid" })
 	fixture.git(repo, { "remote", "add", "origin", origin })
-	for _, rel in { "z-nile/settings.luau", "z-nile/lib/settings.luau", "z-nile/lib/sh.luau" } do
-		if fs.isFile(`{TOP}/{rel}`) then
-			writeFile(`{repo}/{rel}`, fs.readFile(`{TOP}/{rel}`))
-		end
-	end
+	writeFile(`{repo}/zn`, fs.readFile(`{TOP}/zn`))
+	t.assert(process.exec("chmod", { "+x", `{repo}/zn` }).ok, "chmod the fixture's ./zn")
 	writeFile(`{repo}/README.md`, "seed\n")
 	fixture.git(repo, { "add", "-A" })
 	fixture.git(repo, { "commit", "-q", "-m", "seed" })
@@ -65,19 +65,14 @@ local function commitOriginSettings(repo: string, text: string?)
 end
 
 local function queryGate(repo: string, key: string, env: { [string]: string }?): (boolean, string, string)
-	local r = fixture.exec(
-		repo,
-		"lune",
-		{ "run", "z-nile/settings", "--", "--gate", key },
-		if env then { env = env } else nil
-	)
+	local r =
+		fixture.exec(repo, `{repo}/zn`, { "settings", "--gate", key }, if env then { env = env } else nil)
 	return r.ok, trim(r.stdout), r.stderr
 end
 
 return t.spec("c0609 AC1: Luau origin/main settings.toml reader", function(it)
 	it("reads all five [gate] switches from origin/main and ignores working-tree edits", function()
-		t.assert(fs.isFile(`{TOP}/z-nile/lib/settings.luau`), "missing z-nile/lib/settings.luau")
-		t.assert(fs.isFile(`{TOP}/z-nile/settings.luau`), "missing z-nile/settings.luau")
+		t.assert(fs.isFile(`{TOP}/{GO_SETTINGS}`), `missing {GO_SETTINGS}`)
 		local repo = makeRepo("all-five")
 		local allOn = table.concat({
 			"[tracker]",
@@ -131,7 +126,7 @@ return t.spec("c0609 AC1: Luau origin/main settings.toml reader", function(it)
 	it(
 		"fails closed on invalid value, type, unknown key, or malformed TOML naming z-nile/settings.toml",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/settings.luau`), "missing z-nile/settings.luau")
+			t.assert(fs.isFile(`{TOP}/{GO_SETTINGS}`), `missing {GO_SETTINGS}`)
 			local repo = makeRepo("invalid")
 			local badCases = {
 				'[tracker]\nmode = "in-repo"\n[gate]\ngo_test_cache = "yes"\n',
@@ -155,7 +150,7 @@ return t.spec("c0609 AC1: Luau origin/main settings.toml reader", function(it)
 	)
 
 	it("defaults every switch to guarded when settings.toml or [gate] is absent", function()
-		t.assert(fs.isFile(`{TOP}/z-nile/settings.luau`), "missing z-nile/settings.luau")
+		t.assert(fs.isFile(`{TOP}/{GO_SETTINGS}`), `missing {GO_SETTINGS}`)
 		local repo = makeRepo("absent")
 		commitOriginSettings(repo, '[tracker]\nmode = "in-repo"\n')
 		local defaults: { [string]: string } = {
@@ -171,7 +166,7 @@ return t.spec("c0609 AC1: Luau origin/main settings.toml reader", function(it)
 			t.expect({ key = key, val = out, err = trim(err) }).toEqual({ key = key, val = want, err = "" })
 		end
 		-- Unknown --gate key is a usage error (exit 2).
-		local badFlag = fixture.exec(repo, "lune", { "run", "z-nile/settings", "--", "--gate", "bogus" })
+		local badFlag = fixture.exec(repo, `{repo}/zn`, { "settings", "--gate", "bogus" })
 		t.expect(badFlag.code).toBe(2)
 	end)
 end)

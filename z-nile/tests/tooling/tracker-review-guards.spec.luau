@@ -96,18 +96,59 @@ return t.spec("tracker guards after review 001", function(it)
 
 	it("local ids are numbered above the ids handed in from origin", function()
 		-- the store reads the tracker of the folder it runs in, and this spec runs from z-nile/ (c0120), which holds no
-		-- registry: the numbers are taken by a child run at the checkout's top (a script under this home's .cache)
-		fs.writeDir(base)
-		local script = `{base}/next-number.luau`
+		-- registry: the numbers are taken by a child run at the checkout's top (a program under this home's .cache).
+		-- c0524 override: the Luau store is deleted, so the child is the rule's Go form, store.Tracker.NextNumber, built
+		-- from z-nile/go with an -overlay (nothing is written into the module)
+		fs.writeDir(`{base}/gotmp`)
+		local here = (string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))
+		local godir = `{root}/z-nile/go`
 		fs.writeFile(
-			script,
+			`{base}/next-number.go`,
 			table.concat({
-				`local store = {"req" .. "uire"}("@znile/engine/store")`,
-				'print(store.nextNumber("issue"), store.nextNumber("issue", { "c9980" }), store.nextNumber("issue", {}))',
+				"package main",
+				"",
+				'import (\n\t"fmt"\n\t"os"\n\n\t"znile/internal/store"\n)',
+				"",
+				"func main() {",
+				'\ttr, err := store.OpenTracker(".")',
+				"\tif err != nil {",
+				"\t\tfmt.Fprintln(os.Stderr, err)",
+				"\t\tos.Exit(1)",
+				"\t}",
+				"\tmine, e1 := tr.NextNumber(store.KindIssue, nil)",
+				'\tabove, e2 := tr.NextNumber(store.KindIssue, []string{"c9980"})',
+				"\tnone, e3 := tr.NextNumber(store.KindIssue, []string{})",
+				"\tif e1 != nil || e2 != nil || e3 != nil {",
+				"\t\tfmt.Fprintln(os.Stderr, e1, e2, e3)",
+				"\t\tos.Exit(1)",
+				"\t}",
+				"\tfmt.Println(mine, above, none)",
+				"}",
 				"",
 			}, "\n")
 		)
-		local r = process.exec("lune", { "run", script }, { cwd = root })
+		fs.writeFile(
+			`{base}/overlay.json`,
+			`\{"Replace":\{"{godir}/cmd/trackerreviewnext/main.go":"{base}/next-number.go"}}`
+		)
+		local env = (table.clone(process.env) :: any) :: { [string]: string }
+		env.GOCACHE = `{here}/.cache/go-build`
+		env.GOTMPDIR = `{base}/gotmp`
+		env.GOFLAGS = "-buildvcs=false"
+		env.GOTELEMETRY = "off"
+		env.CGO_ENABLED = "0"
+		local built = process.exec("go", {
+			"build",
+			"-overlay",
+			`{base}/overlay.json`,
+			"-o",
+			`{base}/next-number`,
+			"./cmd/trackerreviewnext",
+		}, { cwd = godir, env = env })
+		if not built.ok then
+			error(`go build of the numbering probe failed: {built.stderr}{built.stdout}`)
+		end
+		local r = process.exec(`{base}/next-number`, {}, { cwd = root })
 		if not r.ok then
 			error(`numbering failed: {r.stderr}`)
 		end

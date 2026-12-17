@@ -1,0 +1,472 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-16 20:55	38 runs	0	0	other			27.489	83.040			tokens,ai
+2026-12-16 20:55	c0524: c0594 handoffs (boundcmd 129600, c0528 prompt, vacuous-exempt advice, Tombstone, c0545 shims)	1140	631	build							tokens,wall,cpu,ai
+2026-12-16 21:01	1 spec	0	0	test			2.232	2.690		2.232	tokens,ai
+2026-12-16 21:01	1 spec	0	0	test			11.972	1.230		11.972	tokens,ai
+2026-12-16 21:02	1 spec	0	0	test			2.030	1.220		2.030	tokens,ai
+2026-12-16 21:42	390 runs	0	0	other			2415.418	2698.790			tokens,ai
+2026-12-16 21:42	c0524: Go-only zn (assets, wrap, replace-file, reach-check, settings/proof-cache/static-cache), shim, gate rewiring, docs	14388	10960	build							tokens,wall,cpu,ai
+2026-12-16 21:53	1 spec	0	0	test			4.312	2.394		4.312	tokens,ai
+2026-12-16 21:53	1 spec	0	0	test			15.514	1.811		15.514	tokens,ai
+2026-12-16 21:54	1 spec	0	0	test			18.934	2.606		18.934	tokens,ai
+2026-12-16 21:54	1 spec	0	0	test			9.373	2.848		9.373	tokens,ai
+2026-12-16 21:54	1 spec	0	0	test			7.006	2.386		7.006	tokens,ai
+2026-12-16 21:54	1 spec	0	0	test			19.549	2.414		19.549	tokens,ai
+2026-12-16 21:55	1 spec	0	0	test			46.225	1.689		46.225	tokens,ai
+2026-12-16 21:55	1 spec	0	0	test			20.572	1.700		20.572	tokens,ai
+2026-12-16 21:55	1 spec	0	0	test			2.085	1.692		2.085	tokens,ai
+2026-12-16 21:55	1 spec	0	0	test			2.061	1.686		2.061	tokens,ai
+2026-12-16 21:55	1 spec	0	0	test			6.668	1.689		6.668	tokens,ai
+2026-12-16 21:56	1 spec	0	0	test			6.244	3.853		6.244	tokens,ai
+2026-12-16 21:56	1 spec	0	0	test			13.055	1.825		13.055	tokens,ai
+2026-12-16 21:56	1 spec	0	0	test			11.959	1.772		11.959	tokens,ai
+2026-12-16 21:56	1 spec	0	0	test			4.759	1.649		4.759	tokens,ai
+2026-12-16 21:56	1 spec	0	0	test			3.446	1.650		3.446	tokens,ai
+2026-12-16 21:56	1 spec	0	0	test			2.034	1.656		2.034	tokens,ai
+2026-12-16 21:56	1 spec	0	0	test			2.055	1.669		2.055	tokens,ai
+2026-12-16 21:56	1 spec	0	0	test			2.038	1.668		2.038	tokens,ai
+2026-12-16 21:56	1 spec	0	0	test			6.506	1.645		6.506	tokens,ai
+2026-12-16 21:57	1 spec	0	0	test			11.178	1.659		11.178	tokens,ai
+2026-12-16 21:57	1 spec	0	0	test			9.715	2.401		9.715	tokens,ai
+2026-12-16 21:57	1 spec	0	0	test			16.323	2.251		16.323	tokens,ai
+2026-12-16 21:57	1 spec	0	0	test			15.238	1.829		15.238	tokens,ai
+2026-12-16 21:58	1 spec	0	0	test			23.775	2.277		23.775	tokens,ai
+2026-12-16 21:58	1 spec	0	0	test			9.565	1.933		9.565	tokens,ai
+2026-12-16 21:58	1 spec	0	0	test			12.562	2.029		12.562	tokens,ai
+2026-12-16 21:58	1 spec	0	0	test			13.205	1.694		13.205	tokens,ai
+2026-12-16 21:58	1 spec	0	0	test			12.542	2.149		12.542	tokens,ai
+2026-12-16 21:59	1 spec	0	0	test			19.061	2.968		19.061	tokens,ai
+2026-12-16 21:59	1 spec	0	0	test			13.534	2.096		13.534	tokens,ai
+2026-12-16 21:59	1 spec	0	0	test			15.711	2.660		15.711	tokens,ai
+2026-12-16 21:59	1 spec	0	0	test			12.202	2.801		12.202	tokens,ai
+2026-12-16 22:00	1 spec	0	0	test			11.795	2.442		11.795	tokens,ai
+2026-12-16 22:00	1 spec	0	0	test			13.256	2.360		13.256	tokens,ai
+2026-12-16 22:00	1 spec	0	0	test			21.638	2.035		21.638	tokens,ai
+2026-12-16 22:00	1 spec	0	0	test			18.996	3.304		18.996	tokens,ai
+2026-12-16 22:01	1 spec	0	0	test			39.821	2.110		39.821	tokens,ai
+2026-12-16 22:01	1 spec	0	0	test			44.337	3.834		44.337	tokens,ai
+2026-12-16 22:01	1 spec	0	0	test			15.153	2.774		15.153	tokens,ai
+2026-12-16 22:03	1 spec	0	0	test			20.007	2.448		20.007	tokens,ai
+2026-12-16 22:05	1 spec	0	0	test			6.281	2.790		6.281	tokens,ai
+2026-12-16 22:05	1 spec	0	0	test			2.537	1.896		2.537	tokens,ai
+2026-12-16 22:08	1 spec	0	0	test			19.634	1.565		19.634	tokens,ai
+2026-12-16 22:10	1 spec	0	0	test			48.970	1.722		48.970	tokens,ai
+2026-12-16 22:10	1 spec	0	0	test			3.861	1.889		3.861	tokens,ai
+2026-12-16 22:10	1 spec	0	0	test			4.407	1.821		4.407	tokens,ai
+2026-12-16 22:10	1 spec	0	0	test			3.977	1.714		3.977	tokens,ai
+2026-12-16 22:11	1 spec	0	0	test			6.220	3.717		6.220	tokens,ai
+2026-12-16 22:12	1 spec	0	0	test			6.727	1.598		6.727	tokens,ai
+2026-12-16 22:12	1 spec	0	0	test			6.938	1.603		6.938	tokens,ai
+2026-12-16 22:13	1 spec	0	0	test			9.224	1.777		9.224	tokens,ai
+2026-12-16 22:13	1 spec	0	0	test			12.722	1.680		12.722	tokens,ai
+2026-12-16 22:13	1 spec	0	0	test			7.826	2.163		7.826	tokens,ai
+2026-12-16 22:13	1 spec	0	0	test			2.925	1.864		2.925	tokens,ai
+2026-12-16 22:13	1 spec	0	0	test			8.283	1.710		8.283	tokens,ai
+2026-12-16 22:14	1 spec	0	0	test			21.708	2.477		21.708	tokens,ai
+2026-12-16 22:14	1 spec	0	0	test			2.478	2.528		2.478	tokens,ai
+2026-12-16 22:14	1 spec	0	0	test			49.722	1.784		49.722	tokens,ai
+2026-12-16 22:15	1 spec	0	0	test			12.272	1.725		12.272	tokens,ai
+2026-12-16 22:28	1 spec	0	0	test			1.466	1.199		1.466	tokens,ai
+2026-12-16 22:28	1 spec	0	0	test			2.193	2.317		2.193	tokens,ai
+2026-12-16 22:28	1 spec	0	0	test			6.998	1.746		6.998	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			11.617	1.791		11.617	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			1.916	1.616		1.916	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			3.389	1.569		3.389	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			2.704	1.585		2.704	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			8.549	1.631		8.549	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			1.868	1.582		1.868	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			8.689	1.747		8.689	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			11.812	1.843		11.812	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			2.060	1.621		2.060	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			2.163	1.616		2.163	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			1.930	1.644		1.930	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			5.816	1.674		5.816	tokens,ai
+2026-12-16 22:29	1 spec	0	0	test			5.915	1.992		5.915	tokens,ai
+2026-12-16 22:30	1 spec	0	0	test			12.655	1.525		12.655	tokens,ai
+2026-12-16 22:30	1 spec	0	0	test			13.104	2.596		13.104	tokens,ai
+2026-12-16 22:30	1 spec	0	0	test			6.018	1.817		6.018	tokens,ai
+2026-12-16 22:30	1 spec	0	0	test			5.808	1.662		5.808	tokens,ai
+2026-12-16 22:30	1 spec	0	0	test			4.638	1.644		4.638	tokens,ai
+2026-12-16 22:30	1 spec	0	0	test			4.965	1.690		4.965	tokens,ai
+2026-12-16 22:30	1 spec	0	0	test			5.738	1.776		5.738	tokens,ai
+2026-12-16 22:30	1 spec	0	0	test			11.400	1.703		11.400	tokens,ai
+2026-12-16 22:30	1 spec	0	0	test			5.649	2.047		5.649	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			5.552	1.849		5.552	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			1.894	1.633		1.894	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			2.520	1.679		2.520	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			6.329	1.782		6.329	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			2.437	1.647		2.437	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			1.878	1.654		1.878	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			1.890	1.664		1.890	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			1.953	1.722		1.953	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			4.134	1.689		4.134	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			6.372	1.765		6.372	tokens,ai
+2026-12-16 22:31	1 spec	0	0	test			30.885	1.634		30.885	tokens,ai
+2026-12-16 22:32	1 spec	0	0	test			4.850	2.478		4.850	tokens,ai
+2026-12-16 22:32	1 spec	0	0	test			7.983	1.915		7.983	tokens,ai
+2026-12-16 22:32	1 spec	0	0	test			11.819	1.791		11.819	tokens,ai
+2026-12-16 22:32	1 spec	0	0	test			8.447	1.788		8.447	tokens,ai
+2026-12-16 22:32	1 spec	0	0	test			2.289	1.624		2.289	tokens,ai
+2026-12-16 22:33	1 spec	0	0	test			4.200	2.315		4.200	tokens,ai
+2026-12-16 22:33	1 spec	0	0	test			3.923	1.703		3.923	tokens,ai
+2026-12-16 22:33	1 spec	0	0	test			5.697	2.162		5.697	tokens,ai
+2026-12-16 22:34	1 spec	0	0	test			3.283	1.639		3.283	tokens,ai
+2026-12-16 22:35	1 spec	0	0	test			5.720	1.598		5.720	tokens,ai
+2026-12-16 22:35	1 spec	0	0	test			4.823	1.532		4.823	tokens,ai
+2026-12-16 22:35	1 spec	0	0	test			2.031	1.666		2.031	tokens,ai
+2026-12-16 22:35	1 spec	0	0	test			2.232	1.819		2.232	tokens,ai
+2026-12-16 22:35	1 spec	0	0	test			4.416	1.583		4.416	tokens,ai
+2026-12-16 22:37	1 spec	0	0	test			6.022	2.407		6.022	tokens,ai
+2026-12-16 22:37	1 spec	0	0	test			6.156	1.583		6.156	tokens,ai
+2026-12-16 22:37	1 spec	0	0	test			11.428	1.576		11.428	tokens,ai
+2026-12-16 22:37	1 spec	0	0	test			2.237	1.962		2.237	tokens,ai
+2026-12-16 22:37	1 spec	0	0	test			2.488	1.650		2.488	tokens,ai
+2026-12-16 22:38	1 spec	0	0	test			4.874	1.675		4.874	tokens,ai
+2026-12-16 22:38	1 spec	0	0	test			8.047	1.797		8.047	tokens,ai
+2026-12-16 22:38	1 spec	0	0	test			5.939	1.594		5.939	tokens,ai
+2026-12-16 22:38	2 specs	0	0	test			11.402	1.575		11.402	tokens,ai
+2026-12-16 22:38	191 runs	0	0	other			3418.311	1622.555			tokens,ai
+2026-12-16 22:38	c0524: delete the Luau and Perl engine, narrow the remaining overrides, Go parity fixes (renumber, legacy counter, light protected files, login tests, reap), ZN_RUN_ROW, watch files	1318	180662	build							tokens,wall,cpu,ai
+2026-12-16 22:38	1 run	0	0	other			3.660	1.538			tokens,ai
+2026-12-16 22:41	affected	0	0	test			143.295	22.387		143.295	tokens,ai
+2026-12-16 22:57	3 runs	0	0	other			19.119	22.975			tokens,ai
+2026-12-16 22:57	c0524: gate fixes (retire c0120/check-paths with its checkpaths helper, live watch test, board test template source, z-work skill copy), vacuous-exempt retired ids, verification log	24	178	build							tokens,wall,cpu,ai
+2026-12-16 22:58	affected	0	0	test			84.819	17.519		84.819	tokens,ai
+2026-12-16 23:21	129 specs	0	0	test			227.911	1.782		227.911	tokens,ai
+2026-12-16 23:44	1 spec	0	0	test			18.564	1.971		18.564	tokens,ai
+2026-12-16 23:45	1 spec	0	0	test			12.013	1.947		12.013	tokens,ai
+2026-12-16 23:47	1 spec	0	0	test			11.560	2.404		11.560	tokens,ai
+2026-12-16 23:48	1 spec	0	0	test			7.543	5.292		7.543	tokens,ai
+2026-12-16 23:48	1 spec	0	0	test			2.099	1.760		2.099	tokens,ai
+2026-12-16 23:48	1 spec	0	0	test			3.403	1.676		3.403	tokens,ai
+2026-12-16 23:48	11 runs	0	0	other			329.972	72.585			tokens,ai
+2026-12-16 23:48	c0524: watch-bootstrap falls back to the home's Go sources, loops roots without scripts/, fence rules and live watch list after the deletion	55	22	build							tokens,wall,cpu,ai
+2026-12-16 23:48	1 run	0	0	other			2.594	1.184			tokens,ai
+2026-12-17 00:21	1 spec	0	0	test			9.636	1.955		9.636	tokens,ai
+2026-12-17 00:23	1 spec	0	0	test			4.624	1.768		4.624	tokens,ai
+2026-12-17 00:24	1 spec	0	0	test			2.267	1.714		2.267	tokens,ai
+2026-12-17 00:24	1 spec	0	0	test			2.880	1.714		2.880	tokens,ai
+2026-12-17 00:24	1 spec	0	0	test			2.060	1.721		2.060	tokens,ai
+2026-12-17 00:24	1 spec	0	0	test			6.171	1.695		6.171	tokens,ai
+2026-12-17 00:25	1 spec	0	0	test			6.495	1.872		6.495	tokens,ai
+2026-12-17 00:30	1 spec	0	0	test			5.014	1.630		5.014	tokens,ai
+2026-12-17 00:31	1 spec	0	0	test			2.761	1.669		2.761	tokens,ai
+2026-12-17 00:32	1 spec	0	0	test			11.974	1.663		11.974	tokens,ai
+2026-12-17 00:32	1 spec	0	0	test			2.462	1.672		2.462	tokens,ai
+2026-12-17 00:32	1 spec	0	0	test			3.553	1.945		3.553	tokens,ai
+2026-12-17 00:33	3 specs	0	0	test			34.364	1.617		34.364	tokens,ai
+2026-12-17 00:33	2 specs	0	0	test			5.057	1.734		5.057	tokens,ai
+2026-12-17 00:33	1 spec	0	0	test			8.148	1.550		8.148	tokens,ai
+2026-12-17 00:34	1 spec	0	0	test			7.633	2.191		7.633	tokens,ai
+2026-12-17 00:34	1 spec	0	0	test			30.025	1.564		30.025	tokens,ai
+2026-12-17 00:35	1 spec	0	0	test			30.444	1.541		30.444	tokens,ai
+2026-12-17 00:36	1 spec	0	0	test			31.319	1.554		31.319	tokens,ai
+2026-12-17 00:37	1 spec	0	0	test			31.467	1.527		31.467	tokens,ai
+2026-12-17 00:39	1 spec	0	0	test			32.420	1.541		32.420	tokens,ai
+2026-12-17 00:41	15 specs	0	0	test			41.771	1.733		41.771	tokens,ai
+2026-12-17 00:43	6 specs	0	0	test			8.324	1.709		8.324	tokens,ai
+2026-12-17 00:43	5 runs	0	0	other			6.797	20.552			tokens,ai
+2026-12-17 00:44	c0524: narrow the eleven specs that reached the deleted engine onto Go (owner ruling Q1 A), AC8 list, renames and check-paths retirement (Q2 A), split engine-main fixture literals for go-status, watch files	1674	165	build							tokens,wall,cpu,ai
+2026-12-17 00:44	1 spec	0	0	test			4.267	1.530		4.267	tokens,ai
+2026-12-17 00:44	1 spec	0	0	test			4.088	1.235		4.088	tokens,ai
+2026-12-17 00:45	1 spec	0	0	test			4.284	1.524		4.284	tokens,ai
+2026-12-17 00:47	affected	0	0	test			88.163	17.157		88.163	tokens,ai
+2026-12-17 00:57	static	0	0	test			45.435	15.873		45.435	tokens,ai
+2026-12-17 00:57	c0524: env copies typed through any, as the d0603 specs do (luau-lsp strict)	5	5	build							tokens,wall,cpu,ai
+2026-12-17 01:01	affected	0	0	test			264.175	18.850		264.175	tokens,ai
+2026-12-17 01:23	1 spec	0	0	test			12.720	4.765		12.720	tokens,ai
+2026-12-17 01:23	1 spec	0	0	test			6.249	1.537		6.249	tokens,ai
+2026-12-17 01:23	1 spec	0	0	test			2.235	1.675		2.235	tokens,ai
+2026-12-17 01:23	1 spec	0	0	test			1.928	1.546		1.928	tokens,ai
+2026-12-17 01:23	1 spec	0	0	test			20.374	1.555		20.374	tokens,ai
+2026-12-17 01:23	9 specs	0	0	test			5.478	1.640		5.478	tokens,ai
+2026-12-17 01:23	1 spec	0	0	test			1.465	1.203		1.465	tokens,ai
+2026-12-17 01:23	1 spec	0	0	test			1.442	1.218		1.442	tokens,ai
+2026-12-17 01:23	1 spec	0	0	test			6.955	1.637		6.955	tokens,ai
+2026-12-17 01:25	1 spec	0	0	test			4.816	1.697		4.816	tokens,ai
+2026-12-17 01:29	118 specs	0	0	test			194.481	1.982		194.481	tokens,ai
+2026-12-17 01:48	1 spec	0	0	test			6.286	3.122		6.286	tokens,ai
+2026-12-17 01:48	1 spec	0	0	test			6.427	3.226		6.427	tokens,ai
+2026-12-17 01:49	1 spec	0	0	test			21.657	6.809		21.657	tokens,ai
+2026-12-17 02:25	1 spec	0	0	test			10.257	1.620		10.257	tokens,ai
+2026-12-17 02:26	1 spec	0	0	test			9.909	1.543		9.909	tokens,ai
+2026-12-17 02:26	1 spec	0	0	test			9.723	1.565		9.723	tokens,ai
+2026-12-17 02:27	1 spec	0	0	test			10.153	1.565		10.153	tokens,ai
+2026-12-17 02:27	1 spec	0	0	test			10.080	1.562		10.080	tokens,ai
+2026-12-17 02:28	1 spec	0	0	test			12.402	1.582		12.402	tokens,ai
+2026-12-17 02:28	3 specs	0	0	test			17.668	1.839		17.668	tokens,ai
+2026-12-17 02:30	11 runs	0	0	other			297.924	2879.974			tokens,ai
+2026-12-17 02:31	c0524: owner rulings Q5 (AC7 runs in a complete isolated z-nile tree: home files beside go/, rokit tools in the isolated HOME; board and porttest read and write only inside it; CPU-limit steps keep an inherited lower limit) and Q6 A (artillery board rows, f0490 AC4 probe and full plan, livecmd sockets in TMPDIR), verification log	106	40	build							tokens,wall,cpu,ai
+2026-12-17 02:31	1 spec	0	0	test			8.014	1.669		8.014	tokens,ai
+2026-12-17 02:31	1 spec	0	0	test			10.922	1.673		10.922	tokens,ai
+2026-12-17 02:31	1 spec	0	0	test			2.219	1.624		2.219	tokens,ai
+2026-12-17 02:32	1 spec	0	0	test			2.104	1.692		2.104	tokens,ai
+2026-12-17 02:32	1 spec	0	0	test			21.134	1.690		21.134	tokens,ai
+2026-12-17 02:32	9 specs	0	0	test			5.594	1.660		5.594	tokens,ai
+2026-12-17 02:32	1 spec	0	0	test			1.546	1.266		1.546	tokens,ai
+2026-12-17 02:32	1 spec	0	0	test			1.497	1.268		1.497	tokens,ai
+2026-12-17 02:32	1 spec	0	0	test			7.021	1.708		7.021	tokens,ai
+2026-12-17 02:34	1 spec	0	0	test			4.820	1.725		4.820	tokens,ai
+2026-12-17 02:38	118 specs	0	0	test			218.476	5.219		218.476	tokens,ai
+2026-12-17 02:40	static	0	0	test			140.015	33.275		140.015	tokens,ai
+2026-12-17 02:40	1 spec	0	0	test			1.994	1.654		1.994	tokens,ai
+2026-12-17 02:40	1 spec	0	0	test			2.077	1.637		2.077	tokens,ai
+2026-12-17 02:40	1 spec	0	0	test			2.054	1.693		2.054	tokens,ai
+2026-12-17 02:40	1 spec	0	0	test			3.468	1.703		3.468	tokens,ai
+2026-12-17 02:44	137 specs	0	0	test			227.940	5.186		227.940	tokens,ai
+2026-12-17 02:45	1 run	0	0	other			0.014	0.013			tokens,ai
+2026-12-17 02:46	c0524: Go zn specs takes a suspended spec's skip record (Lune encodes its empty cases as {}), as the Luau original did; verification log	3876	0	build							tokens,wall,cpu,ai
+2026-12-17 02:46	1 spec	0	0	test			8.246	2.405		8.246	tokens,ai
+2026-12-17 02:46	1 spec	0	0	test			10.934	1.667		10.934	tokens,ai
+2026-12-17 02:46	1 spec	0	0	test			2.285	1.686		2.285	tokens,ai
+2026-12-17 02:46	1 spec	0	0	test			2.090	1.685		2.090	tokens,ai
+2026-12-17 02:47	1 spec	0	0	test			21.427	1.680		21.427	tokens,ai
+2026-12-17 02:47	9 specs	0	0	test			5.635	1.733		5.635	tokens,ai
+2026-12-17 02:47	1 spec	0	0	test			1.528	1.263		1.528	tokens,ai
+2026-12-17 02:47	1 spec	0	0	test			1.456	1.242		1.456	tokens,ai
+2026-12-17 02:47	1 spec	0	0	test			6.834	1.628		6.834	tokens,ai
+2026-12-17 02:49	1 spec	0	0	test			4.875	1.763		4.875	tokens,ai
+2026-12-17 02:52	118 specs	0	0	test			218.106	5.279		218.106	tokens,ai
+2026-12-17 02:54	static	0	0	test			85.634	19.088		85.634	tokens,ai
+2026-12-17 02:54	1 spec	0	0	test			1.984	1.649		1.984	tokens,ai
+2026-12-17 02:54	1 spec	0	0	test			2.047	1.626		2.047	tokens,ai
+2026-12-17 02:54	1 spec	0	0	test			1.970	1.622		1.970	tokens,ai
+2026-12-17 02:54	1 spec	0	0	test			3.316	1.608		3.316	tokens,ai
+2026-12-17 02:58	137 specs	0	0	test			214.933	4.425		214.933	tokens,ai
+2026-12-17 02:58	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-17 02:58	R0319: verification log after finish, addressed during execution	0	0	deliver							tokens,wall,cpu,ai
+2026-12-17 02:59	affected	0	0	test			1.705	2.559		1.705	tokens,ai
+2026-12-17 03:03	affected	0	0	test			209.705	15.486		209.705	tokens,ai
+2026-12-17 03:04	1 spec	0	0	test			7.874	1.694		7.874	tokens,ai
+2026-12-17 03:04	1 spec	0	0	test			10.800	1.690		10.800	tokens,ai
+2026-12-17 03:04	1 spec	0	0	test			2.316	1.689		2.316	tokens,ai
+2026-12-17 03:04	1 spec	0	0	test			2.131	1.689		2.131	tokens,ai
+2026-12-17 03:04	1 spec	0	0	test			20.687	1.681		20.687	tokens,ai
+2026-12-17 03:04	9 specs	0	0	test			5.462	1.692		5.462	tokens,ai
+2026-12-17 03:04	1 spec	0	0	test			1.584	1.265		1.584	tokens,ai
+2026-12-17 03:04	1 spec	0	0	test			1.532	1.260		1.532	tokens,ai
+2026-12-17 03:04	1 spec	0	0	test			6.932	1.685		6.932	tokens,ai
+2026-12-17 03:06	1 spec	0	0	test			5.044	1.803		5.044	tokens,ai
+2026-12-17 03:10	118 specs	0	0	test			206.090	4.692		206.090	tokens,ai
+2026-12-17 03:16	affected	0	0	test			299.683	19.381		299.683	tokens,ai
+2026-12-17 03:17	4 specs	0	0	test			8.283	1.755		8.283	tokens,ai
+2026-12-17 03:22	8 runs	0	0	other			52.391	131.921			tokens,ai
+2026-12-17 03:23	R0319: final-review-001	0	0	code-review		claude-fable-5-2-high					tokens,wall,cpu,ai
+2026-12-17 03:24	R0319 final-review-001 F3: gittest.Env drops the session's gate switches and cache folders; round trips hold with them exported	33	3	code-review							tokens,wall,cpu,ai
+2026-12-17 03:25	1 spec	0	0	test			10.272	3.979		10.272	tokens,ai
+2026-12-17 03:25	1 run	0	0	other			10.387	4.073			tokens,ai
+2026-12-17 03:25	R0319 final-review-001 F2: the facts encoders refuse a string that is not UTF-8 (the earlier file stays), as the Luau encoder did	84	1	code-review							tokens,wall,cpu,ai
+2026-12-17 03:26	R0319 final-review-001 F5: reach-check fails closed on a symlink or an unreadable folder under the folders it walks	49	8	code-review							tokens,wall,cpu,ai
+2026-12-17 03:28	R0319 final-review-001 F7 (light path protects the engine's build scripts), F9 (one board template path, README and fence comment restated), F8 (build guesses G13-G19, E9 deviations in the log)	30	22	code-review							tokens,wall,cpu,ai
+2026-12-17 03:28	15 specs	0	0	test			2.815	2.298		2.815	tokens,ai
+2026-12-17 03:32	3 specs	0	0	test			17.517	1.602		17.517	tokens,ai
+2026-12-17 03:35	3 specs	0	0	test			122.068	1.634		122.068	tokens,ai
+2026-12-17 03:37	1 spec	0	0	test			127.228	1.753		127.228	tokens,ai
+2026-12-17 03:38	3 specs	0	0	test			23.630	1.871		23.630	tokens,ai
+2026-12-17 03:39	1 spec	0	0	test			2.466	1.690		2.466	tokens,ai
+2026-12-17 03:42	3 specs	0	0	test			6.246	1.604		6.246	tokens,ai
+2026-12-17 03:43	16 specs	0	0	test			15.187	1.619		15.187	tokens,ai
+2026-12-17 03:45	14 specs	0	0	test			23.778	1.768		23.778	tokens,ai
+2026-12-17 03:47	23 specs	0	0	test			81.892	1.838		81.892	tokens,ai
+2026-12-17 03:47	15 runs	0	0	other			428.609	39.297			tokens,ai
+2026-12-17 03:47	R0319 final-review-001 F1: the promoted specs outside Q1's eleven that read deleted files are narrowed onto Go keeping every case (c0060, c0172, c0302, c0322, c0447, c0474, c0500 x3 on one Go lineup driver, c0613, c0614 x2, tooling/slow-tier), four pins of retired files retire (c0266, c0283, c0371, c0572), check.sh keys its static cache on ./zn; AC8 lists, Overrides and G20 follow	980	1207	code-review							tokens,wall,cpu,ai
+2026-12-17 03:48	R0319 final-review-001 F4: every owner ruling behind the sequestered changes copied into c0524.md word for word, and the unruled ones listed one by one for approval	0	0	code-review							tokens,wall,cpu,ai
+2026-12-17 03:49	R0319: final-refute-001 (F1-F5, F7-F9 fixed; F6, F10 refuted), harvest of review 001, G21	0	0	code-review							tokens,wall,cpu,ai
+2026-12-17 03:49	1 spec	0	0	test			7.500	1.572		7.500	tokens,ai
+2026-12-17 03:50	1 spec	0	0	test			10.456	1.604		10.456	tokens,ai
+2026-12-17 03:50	1 spec	0	0	test			2.164	1.607		2.164	tokens,ai
+2026-12-17 03:50	1 spec	0	0	test			1.952	1.588		1.952	tokens,ai
+2026-12-17 03:50	1 spec	0	0	test			20.372	1.590		20.372	tokens,ai
+2026-12-17 03:50	9 specs	0	0	test			5.948	1.620		5.948	tokens,ai
+2026-12-17 03:50	1 spec	0	0	test			1.498	1.229		1.498	tokens,ai
+2026-12-17 03:50	1 spec	0	0	test			1.415	1.208		1.415	tokens,ai
+2026-12-17 03:50	1 spec	0	0	test			6.728	1.615		6.728	tokens,ai
+2026-12-17 03:52	1 spec	0	0	test			4.918	1.731		4.918	tokens,ai
+2026-12-17 03:52	1 spec	0	0	test			4.824	1.718		4.824	tokens,ai
+2026-12-17 03:53	3 runs	0	0	other			183.665	1433.436			tokens,ai
+2026-12-17 03:53	R0319 final-review-001 F1: c0322/expectation names the Luau case its Go test replaces, so AC8 sees the case kept	1	0	code-review							tokens,wall,cpu,ai
+2026-12-17 03:53	1 spec	0	0	test			4.750	1.682		4.750	tokens,ai
+2026-12-17 03:53	1 spec	0	0	test			7.903	1.681		7.903	tokens,ai
+2026-12-17 03:53	1 spec	0	0	test			10.525	1.705		10.525	tokens,ai
+2026-12-17 03:53	1 spec	0	0	test			2.358	1.698		2.358	tokens,ai
+2026-12-17 03:53	1 spec	0	0	test			2.051	1.663		2.051	tokens,ai
+2026-12-17 03:54	1 spec	0	0	test			19.920	1.602		19.920	tokens,ai
+2026-12-17 03:54	9 specs	0	0	test			5.229	1.614		5.229	tokens,ai
+2026-12-17 03:54	1 spec	0	0	test			1.436	1.193		1.436	tokens,ai
+2026-12-17 03:54	1 spec	0	0	test			1.385	1.186		1.385	tokens,ai
+2026-12-17 03:54	1 spec	0	0	test			6.571	1.612		6.571	tokens,ai
+2026-12-17 03:56	1 spec	0	0	test			0.513	0.488		0.513	tokens,ai
+2026-12-17 03:59	129 specs	0	0	test			223.826	5.386		223.826	tokens,ai
+2026-12-17 04:03	static	0	0	test			211.022	22.178		211.022	tokens,ai
+2026-12-17 04:03	1 spec	0	0	test			1.958	1.618		1.958	tokens,ai
+2026-12-17 04:03	1 spec	0	0	test			2.016	1.611		2.016	tokens,ai
+2026-12-17 04:03	1 spec	0	0	test			1.953	1.605		1.953	tokens,ai
+2026-12-17 04:03	1 spec	0	0	test			3.347	1.590		3.347	tokens,ai
+2026-12-17 04:07	149 specs	0	0	test			232.026	5.082		232.026	tokens,ai
+2026-12-17 03:53	2 runs	0	0	other			6.418	2.824			tokens,ai
+2026-12-17 04:07	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-17 04:07	1 run	0	0	other			849.183	1438.181			tokens,ai
+2026-12-17 04:08	R0319: trace.md follows the finished layer a0ac1e0c2 (six files from the round-1 fixes, AC7's note)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-17 04:08	R0319: final-refute-001 states each fix's consequences on its answer line	0	0	code-review							tokens,wall,cpu,ai
+2026-12-17 04:21	affected	0	0	test			699.018	22.193		699.018	tokens,ai
+2026-12-17 04:22	2 specs	0	0	test			16.566	5.330		16.566	tokens,ai
+2026-12-17 04:23	1 spec	0	0	test			8.002	1.665		8.002	tokens,ai
+2026-12-17 04:23	1 spec	0	0	test			6.520	1.635		6.520	tokens,ai
+2026-12-17 04:23	1 spec	0	0	test			2.541	1.852		2.541	tokens,ai
+2026-12-17 04:23	1 spec	0	0	test			2.262	1.766		2.262	tokens,ai
+2026-12-17 04:23	1 spec	0	0	test			21.387	1.676		21.387	tokens,ai
+2026-12-17 04:23	9 specs	0	0	test			5.800	1.985		5.800	tokens,ai
+2026-12-17 04:23	1 spec	0	0	test			1.627	1.276		1.627	tokens,ai
+2026-12-17 04:23	1 spec	0	0	test			1.526	1.232		1.526	tokens,ai
+2026-12-17 04:23	1 spec	0	0	test			7.075	1.655		7.075	tokens,ai
+2026-12-17 04:25	1 spec	0	0	test			5.609	1.929		5.609	tokens,ai
+2026-12-17 04:25	129 specs	0	0	test			0.527	0.565		0.527	tokens,ai
+2026-12-17 04:25	1 spec	0	0	test			0.442	0.480		0.442	tokens,ai
+2026-12-17 04:26	1 spec	0	0	test			11.565	1.945		11.565	tokens,ai
+2026-12-17 04:26	1 spec	0	0	test			0.543	0.496		0.543	tokens,ai
+2026-12-17 04:26	1 spec	0	0	test			0.447	0.479		0.447	tokens,ai
+2026-12-17 04:26	1 spec	0	0	test			0.454	0.481		0.454	tokens,ai
+2026-12-17 04:26	9 specs	0	0	test			0.509	0.537		0.509	tokens,ai
+2026-12-17 04:26	1 spec	0	0	test			0.435	0.474		0.435	tokens,ai
+2026-12-17 04:26	1 spec	0	0	test			0.438	0.479		0.438	tokens,ai
+2026-12-17 04:26	1 spec	0	0	test			0.434	0.470		0.434	tokens,ai
+2026-12-17 04:28	1 spec	0	0	test			0.543	0.494		0.543	tokens,ai
+2026-12-17 04:28	129 specs	0	0	test			0.518	0.560		0.518	tokens,ai
+2026-12-17 04:28	1 run	0	0	other			4.596	29.382			tokens,ai
+2026-12-17 04:32	R0319: final-review-002	0	0	code-review		claude-fable-5-2-high					tokens,wall,cpu,ai
+2026-12-17 04:32	1 spec	0	0	test			4.030	1.608		4.030	tokens,ai
+2026-12-17 04:32	1 run	0	0	other			4.144	1.697			tokens,ai
+2026-12-17 04:33	R0319 final-review-002 F1, F2: the runs behind round 1's fixes in the Verification log; c0500/isolated-pins gives each row its own marker	37	10	code-review							tokens,wall,cpu,ai
+2026-12-17 04:33	R0319: final-refute-002 (F1, F2 fixed), harvest of review 002, Open to the human (round 1 F4, F6, F10)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-17 04:33	1 spec	0	0	test			7.888	1.569		7.888	tokens,ai
+2026-12-17 04:34	1 spec	0	0	test			11.264	1.597		11.264	tokens,ai
+2026-12-17 04:34	1 spec	0	0	test			2.306	1.656		2.306	tokens,ai
+2026-12-17 04:34	1 spec	0	0	test			2.019	1.602		2.019	tokens,ai
+2026-12-17 04:34	1 spec	0	0	test			20.951	1.613		20.951	tokens,ai
+2026-12-17 04:34	9 specs	0	0	test			5.354	1.635		5.354	tokens,ai
+2026-12-17 04:34	1 spec	0	0	test			1.489	1.200		1.489	tokens,ai
+2026-12-17 04:34	1 spec	0	0	test			1.447	1.192		1.447	tokens,ai
+2026-12-17 04:34	1 spec	0	0	test			6.907	1.619		6.907	tokens,ai
+2026-12-17 04:36	1 spec	0	0	test			5.101	1.738		5.101	tokens,ai
+2026-12-17 04:40	129 specs	0	0	test			212.215	4.605		212.215	tokens,ai
+2026-12-17 04:41	static	0	0	test			48.243	16.421		48.243	tokens,ai
+2026-12-17 04:41	1 spec	0	0	test			1.929	1.587		1.929	tokens,ai
+2026-12-17 04:41	1 spec	0	0	test			1.954	1.548		1.954	tokens,ai
+2026-12-17 04:41	1 spec	0	0	test			1.896	1.550		1.896	tokens,ai
+2026-12-17 04:41	1 spec	0	0	test			3.321	1.543		3.321	tokens,ai
+2026-12-17 04:44	149 specs	0	0	test			222.213	4.482		222.213	tokens,ai
+2026-12-17 04:44	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-17 04:44	1 run	0	0	other			677.634	1433.571			tokens,ai
+2026-12-17 04:45	R0319: trace.md follows the finished layer 47a60487c	0	0	code-review							tokens,wall,cpu,ai
+2026-12-17 06:29	1 run	0	0	other			6169.600	19.857			tokens,ai
+2026-12-17 20:13	9 specs	0	0	test			61.319	2.375		61.319	tokens,ai
+2026-12-17 20:14	4 specs	0	0	test			8.157	1.591		8.157	tokens,ai
+2026-12-17 20:14	1 spec	0	0	test			7.528	1.603		7.528	tokens,ai
+2026-12-17 20:14	1 spec	0	0	test			9.760	3.640		9.760	tokens,ai
+2026-12-17 20:16	9 runs	0	0	other			45.628	40.591			tokens,ai
+2026-12-17 20:17	c0524: carry out owner rulings on F6 (Go done-tree check) and F10 (f0647)	1022	2921	build							tokens,wall,cpu,ai
+2026-12-17 20:18	1 spec	0	0	test			14.179	1.611		14.179	tokens,ai
+2026-12-17 20:18	1 spec	0	0	test			16.209	1.614		16.209	tokens,ai
+2026-12-17 20:18	1 spec	0	0	test			7.711	1.591		7.711	tokens,ai
+2026-12-17 20:18	1 spec	0	0	test			7.419	1.608		7.419	tokens,ai
+2026-12-17 20:18	1 spec	0	0	test			26.474	1.760		26.474	tokens,ai
+2026-12-17 20:19	9 specs	0	0	test			10.660	1.608		10.660	tokens,ai
+2026-12-17 20:19	1 spec	0	0	test			12.633	1.768		12.633	tokens,ai
+2026-12-17 20:19	1 spec	0	0	test			10.024	1.643		10.024	tokens,ai
+2026-12-17 20:31	1 spec	0	0	test			8.174	1.695		8.174	tokens,ai
+2026-12-17 20:31	1 spec	0	0	test			10.441	1.556		10.441	tokens,ai
+2026-12-17 20:31	1 spec	0	0	test			2.132	1.562		2.132	tokens,ai
+2026-12-17 20:31	1 spec	0	0	test			1.983	1.558		1.983	tokens,ai
+2026-12-17 20:32	1 spec	0	0	test			20.452	1.585		20.452	tokens,ai
+2026-12-17 20:32	9 specs	0	0	test			5.168	1.599		5.168	tokens,ai
+2026-12-17 20:32	1 spec	0	0	test			1.502	1.191		1.502	tokens,ai
+2026-12-17 20:32	1 spec	0	0	test			1.454	1.189		1.454	tokens,ai
+2026-12-17 20:32	1 spec	0	0	test			6.938	1.605		6.938	tokens,ai
+2026-12-17 20:38	1 spec	0	0	test			5.319	1.743		5.319	tokens,ai
+2026-12-17 20:42	129 specs	0	0	test			236.762	2.000		236.762	tokens,ai
+2026-12-17 20:43	129 specs	0	0	test			21.344	1.958		21.344	tokens,ai
+2026-12-17 20:46	1 spec	0	0	test			26.221	4.498		26.221	tokens,ai
+2026-12-17 20:45	3 runs	0	0	other			18.954	2.207			tokens,ai
+2026-12-17 20:46	c0524: watch donetree.go in live-cli and isolate git PATH in publish/gitx/projects tests	23	36	build							tokens,wall,cpu,ai
+2026-12-17 20:47	1 spec	0	0	test			7.882	1.577		7.882	tokens,ai
+2026-12-17 20:47	1 spec	0	0	test			10.682	1.562		10.682	tokens,ai
+2026-12-17 20:47	1 spec	0	0	test			2.328	1.624		2.328	tokens,ai
+2026-12-17 20:47	1 spec	0	0	test			2.100	1.659		2.100	tokens,ai
+2026-12-17 20:47	1 spec	0	0	test			20.732	1.638		20.732	tokens,ai
+2026-12-17 20:47	9 specs	0	0	test			5.146	1.596		5.146	tokens,ai
+2026-12-17 20:47	1 spec	0	0	test			1.508	1.191		1.508	tokens,ai
+2026-12-17 20:47	1 spec	0	0	test			1.451	1.192		1.451	tokens,ai
+2026-12-17 20:47	1 spec	0	0	test			6.841	1.594		6.841	tokens,ai
+2026-12-17 20:53	1 spec	0	0	test			5.560	1.745		5.560	tokens,ai
+2026-12-17 20:57	129 specs	0	0	test			231.573	5.887		231.573	tokens,ai
+2026-12-17 21:06	3 runs	0	0	other			461.285	1379.728			tokens,ai
+2026-12-17 21:06	c0524: isolate git PATH in approve, gitx, and projects atenv tests	7	3	build							tokens,wall,cpu,ai
+2026-12-17 21:06	1 spec	0	0	test			8.452	1.638		8.452	tokens,ai
+2026-12-17 21:07	1 spec	0	0	test			11.049	1.661		11.049	tokens,ai
+2026-12-17 21:07	1 spec	0	0	test			2.424	1.661		2.424	tokens,ai
+2026-12-17 21:07	1 spec	0	0	test			2.142	1.658		2.142	tokens,ai
+2026-12-17 21:07	1 spec	0	0	test			22.841	1.671		22.841	tokens,ai
+2026-12-17 21:07	9 specs	0	0	test			5.975	1.800		5.975	tokens,ai
+2026-12-17 21:07	1 spec	0	0	test			1.710	1.332		1.710	tokens,ai
+2026-12-17 21:07	1 spec	0	0	test			1.738	1.384		1.738	tokens,ai
+2026-12-17 21:07	1 spec	0	0	test			8.262	1.858		8.262	tokens,ai
+2026-12-17 21:10	1 spec	0	0	test			5.217	1.744		5.217	tokens,ai
+2026-12-17 21:14	129 specs	0	0	test			274.925	5.184		274.925	tokens,ai
+2026-12-17 21:18	static	0	0	test			220.730	19.769		220.730	tokens,ai
+2026-12-17 21:18	1 spec	0	0	test			2.139	1.836		2.139	tokens,ai
+2026-12-17 21:18	1 spec	0	0	test			2.242	1.707		2.242	tokens,ai
+2026-12-17 21:18	1 spec	0	0	test			2.091	1.637		2.091	tokens,ai
+2026-12-17 21:18	1 spec	0	0	test			3.611	1.665		3.611	tokens,ai
+2026-12-17 21:23	149 specs	0	0	test			312.643	8.178		312.643	tokens,ai
+2026-12-17 21:23	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-17 21:25	R0319: trace.md follows the finished layer c260a8cb3	0	0	deliver							tokens,wall,cpu,ai
+2026-12-17 21:25	2 specs	0	0	test			2.418	1.652		2.418	tokens,ai
+2026-12-17 21:30	1 spec	0	0	test			4.971	1.595		4.971	tokens,ai
+2026-12-17 21:30	2 specs	0	0	test			2.579	1.727		2.579	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			7.858	1.565		7.858	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			10.798	1.693		10.798	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			2.230	1.593		2.230	tokens,ai
+2026-12-17 21:31	1 spec	0	0	test			2.051	1.604		2.051	tokens,ai
+2026-12-17 21:32	1 spec	0	0	test			21.175	1.583		21.175	tokens,ai
+2026-12-17 21:32	9 specs	0	0	test			5.347	1.623		5.347	tokens,ai
+2026-12-17 21:32	1 spec	0	0	test			1.544	1.208		1.544	tokens,ai
+2026-12-17 21:32	1 spec	0	0	test			1.493	1.209		1.493	tokens,ai
+2026-12-17 21:32	1 spec	0	0	test			6.920	1.608		6.920	tokens,ai
+2026-12-17 21:34	1 spec	0	0	test			5.547	1.873		5.547	tokens,ai
+2026-12-17 21:41	129 specs	0	0	test			406.702	8.312		406.702	tokens,ai
+2026-12-17 21:46	static	0	0	test			296.780	19.735		296.780	tokens,ai
+2026-12-17 21:46	1 spec	0	0	test			4.096	3.300		4.096	tokens,ai
+2026-12-17 21:46	1 spec	0	0	test			4.358	3.105		4.358	tokens,ai
+2026-12-17 21:46	1 spec	0	0	test			4.219	3.098		4.219	tokens,ai
+2026-12-17 21:46	1 spec	0	0	test			10.825	3.361		10.825	tokens,ai
+2026-12-17 21:52	149 specs	0	0	test			321.612	8.088		321.612	tokens,ai
+2026-12-17 21:52	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-17 21:52	R0319: trace.md follows the finished layer 97ba7e0de	0	0	deliver							tokens,wall,cpu,ai
+2026-12-17 21:52	2 specs	0	0	test			2.533	1.737		2.533	tokens,ai
+2026-12-17 22:04	2 specs	0	0	test			53.449	2.471		53.449	tokens,ai
+2026-12-17 22:03	7 runs	0	0	other			33.190	18.612			tokens,ai
+2026-12-17 22:05	c0524: address focused-review-001 F1-F4	218	23	build							tokens,wall,cpu,ai
+2026-12-17 22:05	1 spec	0	0	test			8.527	1.630		8.527	tokens,ai
+2026-12-17 22:05	1 spec	0	0	test			11.223	1.937		11.223	tokens,ai
+2026-12-17 22:05	1 spec	0	0	test			2.433	1.746		2.433	tokens,ai
+2026-12-17 22:05	1 spec	0	0	test			2.463	1.825		2.463	tokens,ai
+2026-12-17 22:06	1 spec	0	0	test			34.116	2.029		34.116	tokens,ai
+2026-12-17 22:06	9 specs	0	0	test			19.626	3.306		19.626	tokens,ai
+2026-12-17 22:06	1 spec	0	0	test			5.317	2.872		5.317	tokens,ai
+2026-12-17 22:06	1 spec	0	0	test			3.020	2.165		3.020	tokens,ai
+2026-12-17 22:07	1 spec	0	0	test			22.010	3.542		22.010	tokens,ai
+2026-12-17 22:09	1 spec	0	0	test			5.105	1.732		5.105	tokens,ai
+2026-12-17 22:13	129 specs	0	0	test			240.286	5.911		240.286	tokens,ai
+2026-12-17 22:15	static	0	0	test			137.738	23.585		137.738	tokens,ai
+2026-12-17 22:15	1 spec	0	0	test			2.666	2.007		2.666	tokens,ai
+2026-12-17 22:15	1 spec	0	0	test			3.462	2.276		3.462	tokens,ai
+2026-12-17 22:15	1 spec	0	0	test			3.406	2.309		3.406	tokens,ai
+2026-12-17 22:15	1 spec	0	0	test			4.009	1.942		4.009	tokens,ai
+2026-12-17 22:20	149 specs	0	0	test			306.402	5.317		306.402	tokens,ai
+2026-12-17 22:20	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-17 22:21	R0319: trace.md follows the finished layer d320716a2	0	0	deliver							tokens,wall,cpu,ai
+2026-12-17 22:21	2 specs	0	0	test			3.762	2.239		3.762	tokens,ai
+2026-12-17 22:23	3 runs	0	0	other			8.397	2.552			tokens,ai
+2026-12-17 22:25	R0319: focused-review-002 (approve)	0	0	code-review							tokens,wall,cpu,ai
+2026-12-17 22:25	R0319: record focused-review-002 in trace.md	0	0	deliver							tokens,wall,cpu,ai
+2026-12-17 22:26	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

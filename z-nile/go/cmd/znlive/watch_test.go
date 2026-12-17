@@ -43,7 +43,8 @@ func unwatched(watch string, sources []string) string {
 	return strings.Join(missing, ", ")
 }
 
-// F9: every live spec's watch file names every non-test Go source and go.mod, so a change to the Go module selects them.
+// F9: every live spec's watch file names every non-test Go source and go.mod, so a change to the Go module selects them
+// (c0524 retired live-autostart and livecall, white-box specs of the deleted engine).
 // This runs in the Go stage whenever z-nile/go is touched (a Luau spec's own watch file could not name a file not yet written).
 func TestLiveSpecsWatchEveryGoSource(t *testing.T) {
 	goRoot, err := filepath.Abs("../..")
@@ -58,7 +59,7 @@ func TestLiveSpecsWatchEveryGoSource(t *testing.T) {
 	if err != nil || len(sources) < 10 {
 		t.Fatalf("the Go sources: %d %v", len(sources), err)
 	}
-	for _, name := range []string{"live-cli", "live-autostart", "livecall"} {
+	for _, name := range []string{"live-cli"} {
 		b, err := os.ReadFile(filepath.Join(specs, name+".watch.txt"))
 		if err != nil {
 			t.Fatal(err)

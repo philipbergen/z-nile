@@ -74,7 +74,7 @@ return t.spec("f0486 AC4 zn upgrade refuses non-behind compare outcomes and forc
 			zn.copyTooling(repo)
 			engine.empty(repo)
 			zn.commit(repo, "seed")
-			local built = zn.build("guards", zn.hostLuneArgs(), repo, home)
+			local built = zn.build("guards", {}, repo, home)
 			if not built.ok then
 				error(`build failed: {built.stderr}`, 2)
 			end

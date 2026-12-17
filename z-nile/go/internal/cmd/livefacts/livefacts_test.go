@@ -1,6 +1,7 @@
 package livefacts
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -385,5 +386,36 @@ func TestLiveDir(t *testing.T) {
 		if got := LiveDir("/r", c.env); got != c.want {
 			t.Errorf("LiveDir(%v) = %q, want %q", c.env, got, c.want)
 		}
+	}
+}
+
+// A string that is not valid UTF-8 (a title holding byte 255) is refused, never written as U+FFFD, and the earlier file
+// stays byte for byte: the caller warns and keeps it (R0319 final-review-001 F2, f0481/refresh-approvals step 5).
+func TestFactsRefuseInvalidUTF8(t *testing.T) {
+	bad := "Second waiting \xff"
+	if _, err := EncodeApprovals(ApprovalFacts{Version: FactsVersion, Scope: bad, Themes: []ApprovalTheme{}}); err == nil {
+		t.Error("approvals: a title with byte 255 encoded")
+	}
+	if _, err := EncodeThemeFacts(ThemeFacts{Version: 1, Themes: []ThemeFact{{ID: "a", Title: bad}}}); err == nil {
+		t.Error("themes: a title with byte 255 encoded")
+	}
+	if _, err := EncodeUnits(UnitsFacts{Version: UnitsVersion, Units: []UnitFact{{ID: "c0001", Title: bad, Themes: []string{}}}}); err == nil {
+		t.Error("units: a title with byte 255 encoded")
+	}
+	dir := t.TempDir()
+	prior := []byte(`{"version":1,"at":1,"run":"","scope":"R0002","themes":[]}`)
+	if err := os.WriteFile(filepath.Join(dir, FactsFile), prior, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteApprovals(dir, ApprovalFacts{Version: FactsVersion, Scope: "", Themes: []ApprovalTheme{}, Run: bad}); err == nil {
+		t.Error("WriteApprovals wrote facts holding byte 255")
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, FactsFile)); err != nil || !bytes.Equal(got, prior) {
+		t.Errorf("the earlier approvals.json changed: %q, %v", got, err)
+	}
+	// text that is UTF-8, however far from ASCII, still encodes as itself
+	text, err := EncodeUnits(UnitsFacts{Version: UnitsVersion, Units: []UnitFact{{ID: "c0001", Title: "café — ok", Themes: []string{}}}})
+	if err != nil || !strings.Contains(string(text), "café — ok") {
+		t.Errorf("a UTF-8 title: %s, %v", text, err)
 	}
 }

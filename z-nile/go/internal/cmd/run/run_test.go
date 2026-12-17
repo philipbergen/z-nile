@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -248,6 +249,60 @@ func TestRunPathHygieneFocusAndStartErrors(t *testing.T) {
 	cols := strings.Split(strings.TrimSuffix(string(mb), "\n"), "\t")
 	if len(cols) != 14 || cols[11] != "c0521" || cols[12] != "R0265/1/c0521" || cols[13] != "deadbeef" {
 		t.Fatalf("focus measure cols = %q", cols)
+	}
+
+	// The one row a caller asks of its own zn run (ZN_RUN_ROW: the gate's kind test and its subject) is written with the
+	// run's own branch and head, "-" asks for none (--plan), and the variable never reaches the command, so a zn run below
+	// (a spec's fixture ./zn run) is measured as a plain zn run however the ZN_MEASURE_* labels above it read (c0521).
+	gateRoot := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(gateRoot, ".cache"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gateTop := func(string, []string) (string, string, string, bool) { return gateRoot, "", "cafef00d", true }
+	var childEnv []string
+	capture := func(_ context.Context, _ string, _ []string, opts proc.RunOptions) (proc.RunResult, error) {
+		childEnv = opts.Env
+		return proc.RunResult{ExitCode: 0, Timing: proc.Timing{Wall: 50 * time.Millisecond}}, nil
+	}
+	ambient := []string{"ZN_MEASURED=", "ZN_MEASURE_BUFFER=1", "ZN_MEASURE_KIND=test", "ZN_MEASURE_PHASE=test",
+		"ZN_MEASURE_SUBJECT=affected", "ZN_MEASURE_ID=c0524"}
+	runWith := func(env []string) {
+		t.Helper()
+		if c := cmdrun.Run(context.Background(), []string{"--time", "5", "--", "true"}, cmdrun.Options{
+			Dir: gateRoot, Env: env, GitTop: gateTop, Runner: capture,
+		}); c != 0 {
+			t.Fatalf("run code=%d", c)
+		}
+		if slices.ContainsFunc(childEnv, func(e string) bool { return strings.HasPrefix(e, cmdrun.OwnRowVar+"=") }) {
+			t.Fatalf("%s reached the command: %q", cmdrun.OwnRowVar, childEnv)
+		}
+	}
+	measurePath := filepath.Join(gateRoot, ".cache", "measure.tsv")
+	runWith(append(slices.Clone(ambient), cmdrun.OwnRowVar+"=-"))
+	if _, err := os.Stat(measurePath); !os.IsNotExist(err) {
+		t.Fatalf("a run asked for no row got one (%v)", err)
+	}
+	runWith(append(slices.Clone(ambient), cmdrun.OwnRowVar+"=test\ttest\taffected"))
+	gb, err := os.ReadFile(measurePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(gb), "\ttest\ttest\taffected\t") || !strings.HasSuffix(string(gb), "\tc0524\t\tcafef00d\n") {
+		t.Fatalf("gate row = %q", gb)
+	}
+	if !slices.Contains(childEnv, "ZN_MEASURE_KIND=test") || !slices.Contains(childEnv, "ZN_MEASURE_SUBJECT=affected") {
+		t.Fatalf("the gate's command lacks its labels: %q", childEnv)
+	}
+	if err := os.Remove(measurePath); err != nil {
+		t.Fatal(err)
+	}
+	runWith(ambient)
+	ib, err := os.ReadFile(measurePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cols := strings.Split(strings.TrimSuffix(string(ib), "\n"), "\t"); len(cols) < 4 || cols[1] != "run" || cols[2] != "other" || cols[3] != "run" {
+		t.Fatalf("a run under ambient labels = %q, want a plain run row", ib)
 	}
 
 	// Runner start error -> 127 on ErrNotFound, 126 on other error

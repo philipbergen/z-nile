@@ -90,9 +90,8 @@ local function build(): World
 			"z-nile/tests/run.luau",
 			"z-nile/tests/lib",
 			"z-nile/lib",
-			"z-nile/engine/projects.luau",
+			"zn",
 			"z-nile/projects.toml",
-			"z-nile/roots.luau",
 			"z-nile/.luaurc",
 			".luaurc",
 			"rokit.toml",
@@ -101,6 +100,8 @@ local function build(): World
 	do
 		copyTree(TOP, repo, rel)
 	end
+	-- the registry's reader (Go ./zn roots, c0524): the fence refuses a registry whose ./zn does not run
+	t.assert(process.exec("chmod", { "+x", `{repo}/zn` }).ok, "chmod +x zn")
 	-- the copy runs unjailed inside this spec's jail (f0507's pattern): its one fence.enter() line goes
 	local runPath = `{repo}/z-nile/tests/run.luau`
 	local stripped, count = string.gsub(fs.readFile(runPath), REQ .. '%("%./lib/fence"%)%.enter%(%)\n', "")
@@ -137,7 +138,7 @@ local function run(w: World, args: { string }, extra: { [string]: string }?)
 		ZN_SPEC_CACHE = "off",
 		PICKMAN_RESULTS = "",
 		PICKMAN_JOBS = "",
-		-- the watch net's export (watchcmd.luau, net.go): every spec must still see both switches on
+		-- the watch net's export (net.go): every spec must still see both switches on
 		ZN_PROOF_CACHE = "off",
 		ZN_STATIC_CACHE = "off",
 	}

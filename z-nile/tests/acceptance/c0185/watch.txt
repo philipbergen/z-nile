@@ -1,10 +1,6 @@
 selene.toml
 stylua.toml
-z-nile/affected.luau
 z-nile/check.sh
-z-nile/engine/projects.luau
-z-nile/lib/graph.luau
-z-nile/lib/watch.luau
 z-nile/tests/lib/crosshome.luau
 z-nile/tests/lib/graph.luau
 z-nile/tests/lib/home.luau

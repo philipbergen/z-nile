@@ -1,8 +1,8 @@
 --!strict
 -- c0523 AC4: cmd/zn dispatches all 13 Wave C delivery lifecycle commands natively without Lune or Perl,
 -- enforces GuardRepoRoot (12 guarded commands vs exempt promote-check) and ZN_SPEC_TRACE (R1),
--- invokes refreshAfterExit0 on done exit 0 and prepends embedded lune only for the 6 Lune-spawning
--- commands (F1/R13), preserves host-repo front-door refusal (exit 4 on all 13 commands, R13),
+-- invokes refreshAfterExit0 on done exit 0 and extracts nothing to the cache (F1/R13; c0524: the embedded Lune
+-- and its payload are gone), preserves host-repo front-door refusal (exit 4 on all 13 commands, R13),
 -- and keeps legacy Luau and commands.go clean (G1).
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -13,49 +13,26 @@ local DISPATCH_ACCEPTANCE_GO = [==[
 package main
 
 import (
-	"archive/tar"
-	"bytes"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"znile/internal/payload"
 )
 
-func packWaveCHostPayload(t *testing.T) payload.Payload {
+// childStarts counts every child engine start from here on: a replacement of zn (f.execs) and each call the decoy
+// lune and perl first on the test process's PATH (TestMain) log to decoyCalls.
+func childStarts(t *testing.T, f *fake) func() int {
 	t.Helper()
-	var b bytes.Buffer
-	tw := tar.NewWriter(&b)
-	files := []string{
-		"z-nile/engine/main.luau",
-		"z-nile/lib/placeholder.txt",
-		"z-nile/vendor/placeholder.txt",
-		"z-nile/templates/placeholder.txt",
-		"z-nile/roots.luau",
-		"z-nile/affected.luau",
-	}
-	for _, name := range files {
-		body := "-- placeholder\n"
-		if err := tw.WriteHeader(&tar.Header{
-			Name:     name,
-			Mode:     0o644,
-			Size:     int64(len(body)),
-			Typeflag: tar.TypeReg,
-		}); err != nil {
-			t.Fatal(err)
+	before, _ := os.ReadFile(decoyCalls)
+	execs := len(f.execs)
+	return func() int {
+		after, _ := os.ReadFile(decoyCalls)
+		n := len(f.execs) - execs
+		if len(after) > len(before) {
+			n += strings.Count(string(after[len(before):]), "\n")
 		}
-		if _, err := tw.Write([]byte(body)); err != nil {
-			t.Fatal(err)
-		}
+		return n
 	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	lune := []byte("#!/bin/sh\nexit 97\n")
-	tarBytes := b.Bytes()
-	return payload.Payload{Lune: lune, Tar: tarBytes, ID: payload.ID(lune, tarBytes)}
 }
 
 func TestC0523DispatchAcceptance(t *testing.T) {
@@ -87,27 +64,23 @@ func TestC0523DispatchAcceptance(t *testing.T) {
 		}
 		for _, name := range guarded {
 			f := newFake(t, false)
-			starts := 0
-			f.d.exec = func(string, []string, []string) error { starts++; return nil }
-			f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { starts++; return 0, nil }
 			f.d.cwd = func() (string, error) { return bareRepo, nil }
 			f.d.env = append(f.d.env, "ZN_LIVE=off")
+			starts := childStarts(t, f)
 			code := run([]string{name}, f.d)
-			if code != 1 || !strings.Contains(f.errOut.String(), "refusing to run:") || starts != 0 {
-				t.Errorf("guarded %s in bare repo: code=%d starts=%d stderr=%q", name, code, starts, f.errOut.String())
+			if n := starts(); code != 1 || !strings.Contains(f.errOut.String(), "refusing to run:") || n != 0 {
+				t.Errorf("guarded %s in bare repo: code=%d starts=%d stderr=%q", name, code, n, f.errOut.String())
 			}
 		}
 
 		// promote-check is READ_ONLY (exempt from GuardRepoRoot) and returns usage error directly.
 		f := newFake(t, false)
-		starts := 0
-		f.d.exec = func(string, []string, []string) error { starts++; return nil }
-		f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { starts++; return 0, nil }
 		f.d.cwd = func() (string, error) { return bareRepo, nil }
 		f.d.env = append(f.d.env, "ZN_LIVE=off")
+		starts := childStarts(t, f)
 		code := run([]string{"promote-check"}, f.d)
-		if code != 1 || !strings.Contains(f.errOut.String(), "usage: promote-check") || starts != 0 {
-			t.Errorf("READ_ONLY promote-check in bare repo: code=%d starts=%d stderr=%q", code, starts, f.errOut.String())
+		if n := starts(); code != 1 || !strings.Contains(f.errOut.String(), "usage: promote-check") || n != 0 {
+			t.Errorf("READ_ONLY promote-check in bare repo: code=%d starts=%d stderr=%q", code, n, f.errOut.String())
 		}
 	})
 
@@ -115,18 +88,16 @@ func TestC0523DispatchAcceptance(t *testing.T) {
 		repo := resolved(t)
 		gitOut(t, repo, "init", "-q", "-b", "main")
 		f := newFake(t, false)
-		starts := 0
-		f.d.exec = func(string, []string, []string) error { starts++; return nil }
-		f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { starts++; return 0, nil }
 		f.d.cwd = func() (string, error) { return repo, nil }
 		f.d.env = append(f.d.env, "ZN_LIVE=off", "ZN_SPEC_TRACE=/tmp/not-a-valid-spec-trace")
+		starts := childStarts(t, f)
 		code := run([]string{"focus"}, f.d)
-		if code != 2 || !strings.Contains(f.errOut.String(), "ZN_SPEC_TRACE") || starts != 0 {
-			t.Errorf("focus with invalid ZN_SPEC_TRACE: code=%d starts=%d stderr=%q", code, starts, f.errOut.String())
+		if n := starts(); code != 2 || !strings.Contains(f.errOut.String(), "ZN_SPEC_TRACE") || n != 0 {
+			t.Errorf("focus with invalid ZN_SPEC_TRACE: code=%d starts=%d stderr=%q", code, n, f.errOut.String())
 		}
 	})
 
-	t.Run("R13_PureGo_commands_skip_payload_extraction_when_embedded", func(t *testing.T) {
+	t.Run("R13_PureGo_commands_extract_nothing_when_standalone", func(t *testing.T) {
 		repo := resolved(t)
 		gitOut(t, repo, "init", "-q", "-b", "main")
 		if err := os.MkdirAll(filepath.Join(repo, "z-nile"), 0o755); err != nil {
@@ -140,36 +111,32 @@ func TestC0523DispatchAcceptance(t *testing.T) {
 			t.Fatal(err)
 		}
 		cacheDir := filepath.Join(resolved(t), "empty-cache")
-		pay := packWaveCHostPayload(t)
 		pureGoCmds := []string{"worktree", "worktree-prune", "focus", "ready", "stop", "start", "commit"}
 		for _, name := range pureGoCmds {
-			f := newFake(t, false)
-			f.d.embedded = func() (payload.Payload, bool) { return pay, true }
+			f := newFake(t, true) // c0524: a standalone zn, the one that carries assets (the embedded payload's successor)
 			f.d.cwd = func() (string, error) { return repo, nil }
 			f.d.env = append(f.d.env, "ZN_LIVE=off", "ZN_CACHE="+cacheDir)
 			_ = run([]string{name}, f.d)
 			if _, err := os.Stat(filepath.Join(cacheDir, "zn")); err == nil {
-				t.Errorf("pure-Go command %s extracted embedded payload into %s", name, cacheDir)
+				t.Errorf("pure-Go command %s extracted into %s", name, cacheDir)
 			}
 		}
 	})
 
 	t.Run("R13_HostRefusal_with_and_without_payload", func(t *testing.T) {
+		// c0524: the payload is gone; the pass "with" it is a standalone zn, the one that carries assets.
 		for _, emb := range []bool{false, true} {
 			f, _, _ := initedHost(t)
 			if emb {
-				p := packWaveCHostPayload(t)
-				f.d.embedded = func() (payload.Payload, bool) { return p, true }
+				f.d.hasAssets = func() bool { return true }
 			}
-			starts := 0
-			f.d.exec = func(string, []string, []string) error { starts++; return nil }
-			f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { starts++; return 0, nil }
+			starts := childStarts(t, f)
 			for _, name := range allCmds {
 				f.out.Reset()
 				f.errOut.Reset()
 				code := run([]string{name}, f.d)
-				if code != exitRefused || starts != 0 || !strings.Contains(f.errOut.String(), "not yet available in a host repository") {
-					t.Errorf("embedded=%v host %s: code=%d starts=%d stderr=%q", emb, name, code, starts, f.errOut.String())
+				if n := starts(); code != exitRefused || n != 0 || !strings.Contains(f.errOut.String(), "not yet available in a host repository") {
+					t.Errorf("standalone=%v host %s: code=%d starts=%d stderr=%q", emb, name, code, n, f.errOut.String())
 				}
 			}
 		}
@@ -226,12 +193,13 @@ return t.spec("c0523 cmd-dispatch", function(it)
 			)
 			t.assert(unitRes.ok, `go test ./cmd/zn failed:\n{unitRes.stdout}\n{unitRes.stderr}`)
 
-			-- Explicitly verify TestWaveCGuardRepoRoot, TestWaveCDoneRefresh, and TestWaveCEmbeddedLunePath ran and passed.
+			-- Explicitly verify TestWaveCGuardRepoRoot, TestWaveCDoneRefresh, and TestWaveCExtractsNothing (c0524: it
+			-- replaced TestWaveCEmbeddedLunePath with the embedded Lune) ran and passed.
 			for _, testName in
 				{
 					"TestWaveCGuardRepoRoot",
 					"TestWaveCDoneRefresh",
-					"TestWaveCEmbeddedLunePath",
+					"TestWaveCExtractsNothing",
 				}
 			do
 				local res = process.exec(
@@ -257,8 +225,8 @@ return t.spec("c0523 cmd-dispatch", function(it)
 			)
 			t.assert(accRes.ok, `TestC0523DispatchAcceptance failed:\n{accRes.stdout}\n{accRes.stderr}`)
 
-			-- Build a payload-less zn binary and verify all 13 commands run natively via fixture.exec (never exit 3 / "no embedded Lune").
-			local goBin = `{base}/zn-nopayload`
+			-- Build the native zn binary and verify all 13 commands run natively via fixture.exec (never exit 3 / "no embedded Lune").
+			local goBin = `{base}/zn-native`
 			local buildRes = process.exec(
 				"go",
 				{ "build", "-o", goBin, "./cmd/zn" },
@@ -298,7 +266,7 @@ return t.spec("c0523 cmd-dispatch", function(it)
 				local r = fixture.exec(repo, goBin, { name }, { env = env })
 				t.assert(
 					r.code ~= 3 and string.find(r.stderr, "no embedded Lune", 1, true) == nil,
-					`payload-less Go zn fell back to embedded Lune for {name}: code={r.code} stderr={r.stderr}`
+					`Go zn fell back to embedded Lune for {name}: code={r.code} stderr={r.stderr}`
 				)
 			end
 		end

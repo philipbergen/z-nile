@@ -13,7 +13,8 @@ end
 
 local TOP = trim(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout)
 
-local PIN_FINISHES = "f7a59d28b940b5fb87620e0020d84dfd5cb616cef4fa78bdfc19281fa3c2a89c"
+-- c0524 narrowed c0193/finishes onto Go (owner ruling Q1, every case kept): pinned to that text
+local PIN_FINISHES = "46eeb9e65605e4e3c38e3b732a1b957a5244ed45e7acdfe4fe008ad8c10725a8"
 local PIN_REQUIRES = "1489dc693119171f893391a4641f0357efca6f1cc0bbc5dc7f8980ba633aa829"
 
 return t.spec("c0447 narrowed promoted spec pins", function(it)

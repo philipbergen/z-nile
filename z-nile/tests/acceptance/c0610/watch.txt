@@ -1,9 +1,4 @@
 z-nile/check.sh
-z-nile/engine/cmd/worktree-prune.luau
-z-nile/engine/cmd/worktree.luau
-z-nile/engine/main.luau
-z-nile/engine/scratch.luau
-z-nile/engine/worktreeprune.luau
 z-nile/go/internal/cmd/cli/flags.go
 z-nile/go/internal/cmd/stateutil/render.go
 z-nile/go/internal/cmd/worktree/prune.go

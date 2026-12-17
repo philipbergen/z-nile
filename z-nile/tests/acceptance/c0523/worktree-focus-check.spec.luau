@@ -1,6 +1,9 @@
 --!strict
 -- c0523 AC1: Go deliveryutil, worktree, worktree-prune, focus, check, and promote-check
 -- pass unit tests and match legacy Luau byte-for-byte via a payload-less native Go zn binary.
+-- c0524 (G11): the Luau form is gone. The legacy Luau leg is the output it printed on this fixture at the cutover's
+-- merge base (captured by E9 in the runner's jail, where the proof cache is off), pinned below as literals in the
+-- order the cases run, with the fixture's root masked as <REPO> as before.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -43,7 +46,7 @@ end
 local function copyTooling(top: string, dst: string)
 	process.exec("cp", { `{top}/zn`, `{dst}/zn` })
 	fs.writeDir(`{dst}/z-nile`)
-	for _, sub in { "engine", "lib", "templates", "roots.luau" } do
+	for _, sub in { "lib", "templates" } do
 		local src = `{top}/z-nile/{sub}`
 		if fs.isDir(src) or fs.isFile(src) then
 			process.exec("cp", { "-R", src, `{dst}/z-nile/{sub}` })
@@ -79,6 +82,9 @@ local function seedFixture(top: string, base: string, label: string): string
 	fs.writeDir(`{repo}/.trackers/z-nile/issues/c0002`)
 	fs.writeDir(`{repo}/.trackers/z-nile/issues/c0005/acceptance`)
 	fs.writeDir(`{repo}/.trackers/z-nile/rafts/done/R0009`)
+	-- c0524: with z-nile/engine/main.luau gone from the copy, the in-repo tracker's counter file is what tells zn this
+	-- is z-nile's own repository and not a host tracking its .trackers
+	fs.writeFile(`{repo}/.trackers/next`, "issue 10 alpha-bravo-charlie\nraft 10 delta-echo-foxtrot\n")
 
 	fs.writeFile(
 		`{repo}/.trackers/z-nile/issues/c0001/c0001.md`,
@@ -141,6 +147,109 @@ local function freshDir(rel: string): string
 	return fixture.physical(rel) or error(`missing dir {rel}`)
 end
 
+type Out = { code: number, stdout: string, stderr: string }
+
+-- The legacy Luau form's exit code and normPaths'd stdout and stderr per case, then for worktree-prune (E9). luau-lsp's
+-- lines for the .luaurc files above the fixture name where the checkout lives, so dropOuterConfigs drops them.
+local LUAU_CASES: { Out } = {
+	{
+		code = 1,
+		stderr = "usage: worktree <R-id|name>\n",
+		stdout = "",
+	},
+	{
+		code = 1,
+		stderr = "give a raft id or a name\n",
+		stdout = "",
+	},
+	{
+		code = 1,
+		stderr = "invalid worktree name: Bad_Name\n",
+		stdout = "",
+	},
+	{
+		code = 1,
+		stderr = "R0009 is done\n",
+		stdout = "",
+	},
+	{
+		code = 0,
+		stderr = "",
+		stdout = "<REPO>/.worktree/demo-wt\n",
+	},
+	{
+		code = 0,
+		stderr = "",
+		stdout = "<REPO>/.worktree/demo-wt\n",
+	},
+	{
+		code = 1,
+		stderr = "usage: focus <issue-id>\n",
+		stdout = "",
+	},
+	{
+		code = 0,
+		stderr = "",
+		stdout = "focus: c0001\n",
+	},
+	{
+		code = 1,
+		stderr = "usage: check <id>\n",
+		stdout = "",
+	},
+	{
+		code = 1,
+		stderr = "AC_LIST is set: checks would only be listed, not run; unset it\n",
+		stdout = "",
+	},
+	{
+		code = 0,
+		stderr = "",
+		stdout = "\n=== c0001 check.sh\nPASS  AC1: ok\n---- 1/1 criteria passed\n",
+	},
+	{
+		code = 1,
+		stderr = "check.sh lint: .trackers/z-nile/issues/c0002/check.sh: non-home-relative or missing path: z-nile/no-such-file.luau (from z-nile)\n",
+		stdout = "",
+	},
+	{
+		code = 1,
+		stderr = "usage: promote-check <R-id|issue-id>\n",
+		stdout = "",
+	},
+	{
+		code = 1,
+		stderr = "check.sh lint: .trackers/z-nile/issues/c0002/check.sh: non-home-relative or missing path: z-nile/no-such-file.luau (from z-nile)\ncheck.sh static lint failed (see above)\n",
+		stdout = "",
+	},
+	{
+		code = 0,
+		stderr = "[WARN] No definitions file provided by client\n[INFO] Loading Luau configuration from <REPO>/.luaurc\n[INFO] Loading Luau configuration from <REPO>/z-nile/.luaurc\n",
+		stdout = "=== c0001: dry-run promotion of acceptance specs (type check + meta + spec-isolation)\ncopied 1 acceptance specs\nok\npromote-check OK\n",
+	},
+	{
+		code = 1,
+		stderr = "[WARN] No definitions file provided by client\n[INFO] Loading Luau configuration from <REPO>/.luaurc\n[INFO] Loading Luau configuration from <REPO>/z-nile/.luaurc\nz-nile/tests/acceptance/c0005/broken.spec.luau(2,1): TypeError: Expected this to be 'number', but got 'string'\npromoted acceptance specs would break tests/ (see above)\n",
+		stdout = "=== c0005: dry-run promotion of acceptance specs (type check + meta + spec-isolation)\ncopied 1 acceptance specs\nok\n",
+	},
+}
+local LUAU_PRUNE: Out = {
+	code = 0,
+	stderr = "",
+	stdout = "kept <REPO>/.worktree/demo-wt (named worktree: remove it when its PR has merged)\nremoved <REPO>/.worktree/R0009\n",
+}
+
+-- drops luau-lsp's "[INFO] Loading Luau configuration from /..." lines (the .luaurc files outside the fixture)
+local function dropOuterConfigs(s: string): string
+	local out: { string } = {}
+	for line in string.gmatch(s, "[^\n]*\n?") do
+		if line ~= "" and string.find(line, "[INFO] Loading Luau configuration from /", 1, true) ~= 1 then
+			table.insert(out, line)
+		end
+	end
+	return table.concat(out)
+end
+
 return t.spec("c0523 worktree-focus-check", function(it)
 	it(
 		"Go worktree, worktree-prune, focus, check, and promote-check pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn",
@@ -168,7 +277,6 @@ return t.spec("c0523 worktree-focus-check", function(it)
 			)
 			t.assert(buildRes.ok, `go build ./cmd/zn failed:\n{buildRes.stdout}\n{buildRes.stderr}`)
 
-			local repoL = seedFixture(top, base, "luau")
 			local repoG = seedFixture(top, base, "go")
 
 			local cases: { { args: { string }, extra: { [string]: string }? } } = {
@@ -189,20 +297,18 @@ return t.spec("c0523 worktree-focus-check", function(it)
 				{ args = { "promote-check", "c0001" } },
 				{ args = { "promote-check", "c0005" } },
 			}
-			for _, c in cases do
-				local envL = { ZN_LIVE = "off", AC_LIST = "" }
+			for i, c in cases do
 				local envG = { ZN_LIVE = "off", AC_LIST = "" }
 				if c.extra then
 					for k, v in c.extra do
-						envL[k] = v
 						envG[k] = v
 					end
 				end
-				local rL = fixture.exec(repoL, "./zn", c.args, { env = envL })
+				local rL = LUAU_CASES[i]
 				local rG = fixture.exec(repoG, goBin, c.args, { env = envG })
 				t.expect(rG.code).toBe(rL.code)
-				t.expect(normPaths(rG.stdout, repoG)).toBe(normPaths(rL.stdout, repoL))
-				t.expect(normPaths(rG.stderr, repoG)).toBe(normPaths(rL.stderr, repoL))
+				t.expect(normPaths(rG.stdout, repoG)).toBe(rL.stdout)
+				t.expect(dropOuterConfigs(normPaths(rG.stderr, repoG))).toBe(rL.stderr)
 			end
 
 			-- Verify promote-check cleaned up transient copies for both pass (c0001) and fail (c0005).
@@ -215,18 +321,14 @@ return t.spec("c0523 worktree-focus-check", function(it)
 
 			-- worktree-prune parity on done raft worktree R0009 + named demo-wt
 			fixture.git(
-				repoL,
-				{ "worktree", "add", "--quiet", "--detach", `{repoL}/.worktree/R0009`, "origin/main" }
-			)
-			fixture.git(
 				repoG,
 				{ "worktree", "add", "--quiet", "--detach", `{repoG}/.worktree/R0009`, "origin/main" }
 			)
-			local pL = fixture.exec(repoL, "./zn", { "worktree-prune" }, { env = { ZN_LIVE = "off" } })
+			local pL = LUAU_PRUNE
 			local pG = fixture.exec(repoG, goBin, { "worktree-prune" }, { env = { ZN_LIVE = "off" } })
 			t.expect(pG.code).toBe(pL.code)
-			t.expect(normPaths(pG.stdout, repoG)).toBe(normPaths(pL.stdout, repoL))
-			t.expect(normPaths(pG.stderr, repoG)).toBe(normPaths(pL.stderr, repoL))
+			t.expect(normPaths(pG.stdout, repoG)).toBe(pL.stdout)
+			t.expect(normPaths(pG.stderr, repoG)).toBe(pL.stderr)
 			local dotCache = ".cache"
 			t.expect(trim(fs.readFile(`{repoG}/{dotCache}/tracker-focus`))).toBe("c0001")
 		end

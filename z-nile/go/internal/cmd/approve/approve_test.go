@@ -720,7 +720,7 @@ func TestWalkForms(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\nexit 9\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	s.env = stateutil.WithEnvOverride(mine, "PATH", bin+":"+os.Getenv("PATH"))
+	s.env = stateutil.WithEnvOverride(mine, "PATH", bin+":"+gittest.CleanPath())
 	code, out = launched("n", claude, 0, true)
 	s.want(code, 0, out, "starting claude (claude-x) on run", "1 left waiting")
 	code, out = launched("y", claude, 3, false)

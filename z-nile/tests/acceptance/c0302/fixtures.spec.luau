@@ -139,15 +139,14 @@ local function specs(dir: string, out: { string })
 	end
 end
 
--- the seven this issue fixed, by full path (a compaction rewrites `tests/acceptance/<id>` paths, not a bare id)
+-- the seven this issue fixed, by full path (a compaction rewrites `tests/acceptance/<id>` paths, not a bare id); c0524
+-- (the Go cutover) retired three of them as white-box tests of the deleted Luau engine (c0001/tracker-lifecycle,
+-- c0074/done-gate, c0120/promote-home), and the four left keep the scan honest
 local FIXED = {
-	"z-nile/tests/acceptance/c0001/tracker-lifecycle.spec.luau",
 	"z-nile/tests/acceptance/c0008/done-order.spec.luau",
 	"z-nile/tests/acceptance/c0038/deferred.spec.luau",
 	"z-nile/tests/acceptance/c0050/start-depends.spec.luau",
-	"z-nile/tests/acceptance/c0074/done-gate.spec.luau",
 	"z-nile/tests/acceptance/c0080/consequences.spec.luau",
-	"z-nile/tests/acceptance/c0120/promote-home.spec.luau",
 }
 
 local CLONE = "\t\t" .. CLONES[1] .. "root, dir)\n"

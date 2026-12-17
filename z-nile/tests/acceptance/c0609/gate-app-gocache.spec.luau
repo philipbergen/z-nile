@@ -2,6 +2,8 @@
 -- c0609 AC3: narrowed app_page (node) stage in --affected/--static, shared GOCACHE across worktrees
 -- (with spec-jail and symlink fail-closed fallback), and go_test_cache = "on" strictly from origin/main
 -- while keeping -count=1 and pickman_signal_jail active in --full and watch-net.
+-- c0524: the gate reaches z-nile through ./zn alone (affected, roots, settings, static-cache), so the fixture gets the
+-- checkout's ./zn shim, which runs the outer runner's prebuilt Go zn (ZN_PREBUILT_ZN), and no Luau engine files.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -42,31 +44,20 @@ local function makeGateRepo(name: string): (string, string)
 	fixture.git(repo, { "remote", "add", "origin", origin })
 	for _, rel in
 		{
+			"zn",
 			"z-nile/check.sh",
-			"z-nile/affected.luau",
-			"z-nile/roots.luau",
-			"z-nile/settings.luau",
 			"z-nile/lib/par.sh",
 			"z-nile/lib/fence.sh",
 			"z-nile/lib/goenv.sh",
 			"z-nile/lib/gobuild.sh",
-			"z-nile/lib/changed.luau",
-			"z-nile/lib/context.luau",
-			"z-nile/lib/graph.luau",
-			"z-nile/lib/select.luau",
-			"z-nile/lib/watch.luau",
-			"z-nile/lib/sh.luau",
-			"z-nile/lib/settings.luau",
-			"z-nile/engine/projects.luau",
-			"z-nile/engine/stack.luau",
-			"z-nile/engine/status.luau",
-			"z-nile/engine/store.luau",
+			"z-nile/lib/gitpath.sh",
 		}
 	do
 		if fs.isFile(`{TOP}/{rel}`) then
 			writeFile(`{repo}/{rel}`, fs.readFile(`{TOP}/{rel}`))
 		end
 	end
+	t.assert(process.exec("chmod", { "+x", `{repo}/zn` }).ok, "chmod the fixture's ./zn")
 	writeFile(`{repo}/z-nile/projects.toml`, '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n')
 	writeFile(`{repo}/z-nile/app/index.html`, "<html></html>\n")
 	for _, nodeFile in
@@ -219,7 +210,6 @@ return t.spec("c0609 AC3: narrowed app_page stage, shared GOCACHE, and go_test_c
 			t.expect(has(flagsFor("full", "unset ZN_GO_TEST_CACHE"), "-count=1")).toBe(true)
 			t.expect(has(flagsFor("affected", "export ZN_GO_TEST_CACHE=off"), "-count=1")).toBe(true)
 
-			t.expect(has(fs.readFile(`{TOP}/z-nile/engine/watchcmd.luau`), "ZN_GO_TEST_CACHE")).toBe(true)
 			t.expect(has(fs.readFile(`{TOP}/z-nile/go/internal/cmd/watchcmd/net.go`), "ZN_GO_TEST_CACHE"))
 				.toBe(true)
 		end

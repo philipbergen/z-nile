@@ -470,8 +470,7 @@ footer { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--li
     <ul>
       <li><code>.trackers/&lt;project&gt;/</code><span>The tickets and rafts of each project: <code>issues/</code> and <code>rafts/</code>, with <code>active/</code> and <code>done/</code> beside them. z-nile's own are in <code>.trackers/z-nile/</code>, with <code>tributaries.toml</code>.</span></li>
       <li><code>z-nile/skills/</code><span>The rules each step follows, as <code>SKILL.md</code> plus a <code>lessons/</code> folder. Each project's own skills are in <code>&lt;project&gt;/skills/</code>.</span></li>
-      <li><code>z-nile/engine/</code><span>The code behind <code>./zn</code>. Strict Luau on Lune.</span></li>
-      <li><code>z-nile/go/</code><span>The live layer daemon, in Go.</span></li>
+      <li><code>z-nile/go/</code><span>The code behind <code>./zn</code>, and the live layer daemon: Go, standard library only. <code>./zn</code> builds it on first use.</span></li>
       <li><code>z-nile/tests/</code><span>The tooling's own specs. Promoted tests of each ticket are in <code>tests/acceptance/&lt;id&gt;/</code>.</span></li>
       <li><code>z-nile/check.sh</code><span>The gate. Each project has a <code>check.sh</code> that calls it.</span></li>
       <li><code>.models.toml</code><span>Which model and CLI does each activity, plus the fallback CLIs.</span></li>

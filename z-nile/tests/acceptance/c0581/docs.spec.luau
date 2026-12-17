@@ -19,6 +19,13 @@ local function read(rel: string): string
 	return fs.readFile(`{TOP}/{rel}`)
 end
 
+-- A Go file's text with its string concatenations joined, so a path it builds as "tests/" + "acceptance/..." or
+-- from preflight's promoted prefix reads whole (c0524: the Luau engine files these pins read are now Go).
+local function goText(rel: string): string
+	local text = string.gsub(read(rel), '" %+ "', "")
+	return (string.gsub(text, 'promoted %+ "', '"z-nile/tests/acceptance/'))
+end
+
 local function plan(args: { string }): string
 	local argv = { `{TOP}/z-nile/check.sh` }
 	for _, a in args do
@@ -54,15 +61,16 @@ return t.spec("c0581: the switch, the gate's stages and the texts", function(it)
 	end)
 
 	it("AC6: the switch and its reader are files that protect the repository", function()
-		local text = read("z-nile/engine/light.luau")
-		local files = string.match(text, "light%.PROTECTED = {%s*files = (%b{})") or ""
+		-- c0524: the light path's protected files are Go's lightProtectedFiles (light.luau's PROTECTED.files before)
+		local text = read("z-nile/go/internal/cmd/deliveryutil/readycheck.go")
+		local files = string.match(text, "lightProtectedFiles = map%[string%]bool(%b{})") or ""
 		t.assert(
 			has(files, '"z-nile/settings.toml"'),
-			"light.PROTECTED.files does not list z-nile/settings.toml"
+			"lightProtectedFiles does not list z-nile/settings.toml"
 		)
 		t.assert(
 			has(files, '"z-nile/tests/lib/suspend.luau"'),
-			"light.PROTECTED.files does not list z-nile/tests/lib/suspend.luau"
+			"lightProtectedFiles does not list z-nile/tests/lib/suspend.luau"
 		)
 	end)
 
@@ -73,7 +81,13 @@ return t.spec("c0581: the switch, the gate's stages and the texts", function(it)
 			local named: { string } = {}
 			local loop = string.match(read("z-nile/check.sh"), "for guard_spec in(.-); do") or ""
 			t.assert(loop ~= "", "z-nile/check.sh has no guard_spec loop")
-			for _, text in { loop, read("z-nile/engine/preflight.luau"), read("z-nile/engine/promoted.luau") } do
+			for _, text in
+				{
+					loop,
+					goText("z-nile/go/internal/cmd/preflight/preflight.go"),
+					goText("z-nile/go/internal/cmd/deliveryutil/promoted.go"),
+				}
+			do
 				for path in string.gmatch(text, "tests/[%w_/%-%.]-%.spec%.luau") do
 					table.insert(named, path)
 				end
@@ -109,14 +123,16 @@ return t.spec("c0581: the switch, the gate's stages and the texts", function(it)
 
 	it("AC6: zz-test's go-parity row says it passes without running while suspended", function()
 		local text = read("z-nile/skills/zz-test/SKILL.md")
+		-- c0524: the both-form parity runner is retired with the Luau engine, so there is nothing left to run while
+		-- suspended: the row that names it now says it is gone, beside the Go reach-check that replaced it
 		local row = ""
 		for line in string.gmatch(text, "[^\n]+") do
-			if has(line, "go-parity") and has(line, "suspended") then
+			if has(line, "`z-nile/go-parity`") and has(line, "are gone") then
 				row = line
 			end
 		end
-		t.assert(row ~= "", "no zz-test line names go-parity and the suspension")
-		t.assert(has(row, "go test"), `the go-parity line does not name the Go tests: {row}`)
+		t.assert(row ~= "", "no zz-test line names go-parity as retired")
+		t.assert(has(row, "`./zn reach-check"), `the go-parity line does not name the Go reach-check: {row}`)
 	end)
 
 	it("AC6: adding or removing the switch is a Tier 3 stop in the Autonomy Matrix", function()

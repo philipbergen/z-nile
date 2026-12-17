@@ -1,9 +1,10 @@
 --!strict
--- c0441 (final review 001 F1): the gate runs `lune run z-nile/local-limit` as a stage whenever z-nile is in the run,
--- a red count fails the gate, and an affected run whose change touches z-nile/engine adds the four whole-engine guard
--- specs to z-nile's selection, once each. The real z-nile/check.sh runs in a fixture copy (with its two sourced
--- helpers) under .cache/c0441-gate-guards, with stand-in tools on PATH that log their arguments: the stand-in lune
--- answers the registry, the selector and the runner from the case's variables, so no spec and no real tool runs.
+-- c0441 (final review 001 F1), on Go zn since c0524: an affected run whose change touches z-nile/go (the tooling's
+-- code since the Luau engine went, c0524 G7) adds the four whole-repo guard specs to z-nile's selection, once each, and
+-- the gate runs no engine-locals stage any more (the engine it counted is gone, G7). The real z-nile/check.sh runs in a
+-- fixture copy (with its two sourced helpers) under .cache/c0441-gate-guards, with stand-ins that log their arguments:
+-- the stand-in ./zn answers the registry and the selector from the case's variables, and the stand-in lune is the
+-- runner, so no spec and no real tool runs.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -28,23 +29,31 @@ local function write(path: string, text: string)
 	fs.writeFile(path, text)
 end
 
--- the stand-in lune: every call is logged as `<cwd>|<args>`; the registry has z-nile (home z-nile/) and other
--- (home other/); the selector answers STUB_SELECTION (one path per line) and STUB_TOUCHES; local-limit exits
--- STUB_LIMIT_EXIT; every other call (watch-check, the runner) exits 0
+-- the stand-in ./zn: every call is logged as `<cwd>|zn <args>`; the registry has z-nile (home z-nile/) and other
+-- (home other/); the selector answers STUB_SELECTION (one path per line) and, for `--touches z-nile/go`,
+-- STUB_TOUCHES; local-limit exits STUB_LIMIT_EXIT (a red count, were the gate to ask); every other call (watch-check,
+-- reach-check, reap) exits 0
+local ZN = table.concat({
+	"#!/bin/sh",
+	'printf "%s|zn %s\\n" "$(pwd -P)" "$*" >> "$STUB_LOG"',
+	'if [ "$1" = roots ] && [ "$2" = --projects ]; then',
+	'  printf "z-nile\\tz-nile\\t.trackers/z-nile\\nother\\tother\\t.trackers/other\\n"; exit 0',
+	"fi",
+	'if [ "$1" = roots ] && [ "$2" = --luau-dirs ]; then echo "z-nile"; exit 0; fi',
+	'if [ "$1" = affected ] && [ "$2" = --touches ] && [ "$3" = z-nile/go ]; then echo "$STUB_TOUCHES"; exit 0; fi',
+	'if [ "$1" = affected ] && [ "$2" = --touches ]; then echo no; exit 0; fi',
+	'if [ "$1" = affected ] && [ "$2" = --project ] && [ "$3" = z-nile ]; then',
+	'  [ -n "$STUB_SELECTION" ] && printf "%s\\n" "$STUB_SELECTION"; exit 0',
+	"fi",
+	'if [ "$1" = local-limit ]; then exit "${STUB_LIMIT_EXIT:-0}"; fi',
+	"exit 0",
+}, "\n") .. "\n"
+
+-- the stand-in lune, the runner: every call is logged as `<cwd>|<args>` and exits 0
 local LUNE = table.concat({
 	"#!/bin/sh",
 	'printf "%s|%s\\n" "$(pwd -P)" "$*" >> "$STUB_LOG"',
 	'if [ "$1" = --version ]; then echo "lune 0.10.5"; exit 0; fi',
-	'if [ "$2" = z-nile/roots ] && [ "$4" = --projects ]; then',
-	'  printf "z-nile\\tz-nile\\t.trackers/z-nile\\nother\\tother\\t.trackers/other\\n"; exit 0',
-	"fi",
-	'if [ "$2" = z-nile/roots ] && [ "$4" = --luau-dirs ]; then echo "z-nile"; exit 0; fi',
-	'if [ "$2" = z-nile/affected ] && [ "$4" = --touches ]; then echo "$STUB_TOUCHES"; exit 0; fi',
-	'if [ "$2" = z-nile/affected ] && [ "$4" = --project ] && [ "$5" = z-nile ]; then',
-	'  [ -n "$STUB_SELECTION" ] && printf "%s\\n" "$STUB_SELECTION"; exit 0',
-	"fi",
-	'if [ "$2" = z-nile/affected ]; then exit 0; fi',
-	'if [ "$2" = z-nile/local-limit ]; then exit "${STUB_LIMIT_EXIT:-0}"; fi',
 	"exit 0",
 }, "\n") .. "\n"
 
@@ -58,15 +67,15 @@ local function tree(name: string): string
 	write(`{dir}/z-nile/check.sh`, fs.readFile(`{root}/z-nile/check.sh`))
 	write(`{dir}/z-nile/lib/par.sh`, fs.readFile(`{root}/z-nile/lib/par.sh`))
 	write(`{dir}/z-nile/lib/fence.sh`, fs.readFile(`{root}/z-nile/lib/fence.sh`))
-	write(`{dir}/z-nile/roots.luau`, "-- stand-in: the stand-in lune answers for it\n")
-	fs.writeDir(`{dir}/z-nile/engine`)
+	-- the gate reads a registry through ./zn when there is one: the stand-in ./zn answers for it
+	write(`{dir}/z-nile/projects.toml`, "# stand-in: the stand-in ./zn answers for it\n")
 	fs.writeDir(`{dir}/other/tests`)
 	for _, g in GUARDS do
 		write(`{dir}/z-nile/{g}`, "-- stand-in guard spec\n")
 	end
 	write(`{dir}/{DEFS}`, "-- defs\n")
 	fs.writeDir(`{dir}/home/.lune/.typedefs/0.10.5`)
-	write(`{dir}/zn`, "#!/bin/sh\nexit 0\n")
+	write(`{dir}/zn`, ZN)
 	write(`{dir}/bin/lune`, LUNE)
 	for _, tool in { "stylua", "selene", "luau-lsp" } do
 		write(`{dir}/bin/{tool}`, "#!/bin/sh\nexit 0\n")
@@ -151,9 +160,9 @@ local function sorted(list: { string }): { string }
 	return out
 end
 
-return t.spec("c0441 the gate runs the engine local limit and adds the whole-engine guards", function(it)
+return t.spec("c0441 the gate runs no engine-locals stage and adds the whole-repo guards", function(it)
 	it(
-		"runs lune run z-nile/local-limit when z-nile is in the run, and not when only another project is",
+		"runs no engine-locals stage (c0524 G7), whether z-nile is in the run or only another project is",
 		function()
 			local dir = tree("limit")
 			local r = gate(dir, { "--static", "--project", "z-nile" }, {})
@@ -161,22 +170,24 @@ return t.spec("c0441 the gate runs the engine local limit and adds the whole-eng
 				print(r.out)
 			end
 			t.expect(r.ok).toBe(true)
-			t.expect(#called(r, "run z-nile/local-limit")).toBe(1)
-			t.expect(string.find(r.out, "engine locals (lune run z-nile/local-limit)", 1, true) ~= nil)
-				.toBe(true)
+			-- the gate ran: it read the registry through the stand-in ./zn
+			t.expect(#called(r, "zn roots --projects") > 0).toBe(true)
+			t.expect(#called(r, "zn local-limit")).toBe(0)
+			t.expect((string.find(r.out, "engine locals", 1, true))).toBe(nil)
 
 			local other = gate(dir, { "--static", "--project", "other" }, {})
 			t.expect(other.ok).toBe(true)
-			t.expect(#called(other, "run z-nile/local-limit")).toBe(0)
+			t.expect(#called(other, "zn local-limit")).toBe(0)
+			t.expect((string.find(other.out, "engine locals", 1, true))).toBe(nil)
 		end
 	)
 
-	it("fails the gate when the local-limit count is red", function()
+	it("a red local-limit count cannot fail the gate: the gate never asks for one", function()
 		local dir = tree("red")
 		local r = gate(dir, { "--static", "--project", "z-nile" }, { STUB_LIMIT_EXIT = "1" })
-		t.expect(r.ok).toBe(false)
-		t.expect(#called(r, "run z-nile/local-limit")).toBe(1)
-		t.expect((string.find(r.out, "GATE PASSED", 1, true))).toBe(nil)
+		t.expect(r.ok).toBe(true)
+		t.expect(#called(r, "zn local-limit")).toBe(0)
+		t.expect(string.find(r.out, "GATE PASSED", 1, true) ~= nil).toBe(true)
 	end)
 
 	it("an affected run that touches z-nile/engine adds the four guard specs, each once", function()
@@ -186,7 +197,9 @@ return t.spec("c0441 the gate runs the engine local limit and adds the whole-eng
 			STUB_SELECTION = "tests/tooling/a.spec.luau\ntests/meta/architecture.spec.luau",
 		})
 		t.expect(r.ok).toBe(true)
-		t.expect(#called(r, "run z-nile/affected -- --touches z-nile/engine")).toBe(1)
+		-- c0524: the tooling's code is z-nile/go, which the selector is asked about (the case keeps its c0441 name)
+		t.expect(#called(r, "zn affected --touches z-nile/go")).toBe(1)
+		t.expect(#called(r, "zn affected --touches z-nile/engine")).toBe(0)
 		local want = table.clone(GUARDS)
 		table.insert(want, "tests/tooling/a.spec.luau")
 		t.expect(ran(r)).toEqual(sorted(want))

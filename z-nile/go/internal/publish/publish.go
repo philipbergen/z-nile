@@ -147,6 +147,44 @@ func firstLine(s string) string {
 	return s
 }
 
+// legacyCounter returns, for a base with no .trackers/next, the first legacy counter on it that parses and its text (c0489): this publish
+// moves the counter. It returns "" when the base has the live counter, or no legacy counter that parses.
+func legacyCounter(ctx context.Context, cwd string, env []string, base string, onOrigin map[string]string) (file, text string, err error) {
+	if _, live := onOrigin[CounterFile]; live {
+		return "", "", nil
+	}
+	for _, legacy := range LegacyCounters() {
+		if _, _, cerr := gitx.RunEnv(ctx, cwd, env, nil, "cat-file", "-e", base+":"+legacy); cerr != nil {
+			continue
+		}
+		out, stderr, rerr := gitx.RunEnv(ctx, cwd, env, nil, "show", base+":"+legacy)
+		if rerr != nil {
+			return "", "", fmt.Errorf("git show %s:%s: %s (%w)", base, legacy, strings.TrimSpace(stderr), rerr)
+		}
+		if _, ok := parseCounters(out); ok {
+			return legacy, out, nil
+		}
+	}
+	return "", "", nil
+}
+
+// MoveCounter adds the counter's move to a publish's changes when oldFile (a legacy counter holding oldText) is set: .trackers/next takes
+// the legacy counter's values unless the publish raised them already, and oldFile becomes the Tombstone, in the one commit and lease push.
+func MoveCounter(changes []Change, oldFile, oldText string) []Change {
+	if oldFile == "" {
+		return changes
+	}
+	raised := false
+	for _, c := range changes {
+		raised = raised || c.Path == CounterFile
+	}
+	out := append([]Change(nil), changes...)
+	if !raised {
+		out = append(out, Change{Path: CounterFile, Content: oldText})
+	}
+	return append(out, Change{Path: oldFile, Content: Tombstone})
+}
+
 // Commit runs the origin/main CAS fetch-build-validate-mktree-push loop for tracker-only commits.
 func Commit(ctx context.Context, cwd string, build BuildFunc, message func() string, opts Options) (Result, error) {
 	if build == nil {
@@ -262,22 +300,36 @@ func Commit(ctx context.Context, cwd string, build BuildFunc, message func() str
 			return out, true, nil
 		}
 
+		oldFile, oldText, err := legacyCounter(ctx, cwd, opts.Env, base, onOrigin)
+		if err != nil {
+			return Result{Attempts: attempt}, err
+		}
+		buildRead := read
+		if oldFile != "" { // while it moves the counter, this publish reads the legacy counter as .trackers/next
+			buildRead = func(p string) (string, bool, error) {
+				if p == CounterFile {
+					return oldText, true, nil
+				}
+				return read(p)
+			}
+		}
+
 		changes, err := build(Snapshot{
 			Base:    base,
 			Roots:   roots,
 			Counter: CounterFile,
 			Paths:   paths,
-			Read:    read,
+			Read:    buildRead,
 		})
 		if err != nil {
 			return Result{Attempts: attempt}, err
 		}
-		if len(changes) == 0 {
-			return Result{SHA: "", Attempts: attempt}, nil
-		}
-
 		if err := ValidateChanges(changes, onOrigin, read, roots, CounterFile, opts.Guard); err != nil {
 			return Result{Attempts: attempt}, err
+		}
+		changes = MoveCounter(changes, oldFile, oldText)
+		if len(changes) == 0 {
+			return Result{SHA: "", Attempts: attempt}, nil
 		}
 
 		treeOut, treeErr, err := gitx.RunEnv(ctx, cwd, opts.Env, nil, "rev-parse", "--verify", base+"^{tree}")

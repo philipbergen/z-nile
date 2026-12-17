@@ -1,7 +1,5 @@
 selene.toml
 stylua.toml
-z-nile/engine/projects.luau
-z-nile/lib/graph.luau
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/deploylist.luau
 z-nile/tests/lib/fakecli.luau

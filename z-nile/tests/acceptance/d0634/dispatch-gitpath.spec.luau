@@ -1,5 +1,5 @@
 --!strict
--- d0634 AC5: `z-nile/engine/dispatcher.luau` and Go `internal/cmd/dispatch` resolve `ZN_REAL_GIT`
+-- d0634 AC5: the dispatcher (Luau `dispatcher.luau` until c0524, now Go) and Go `internal/cmd/dispatch` resolve `ZN_REAL_GIT`
 -- and step `PATH` to prefer the real Mach-O developer-dir `git` ahead of `/usr/bin/git` on Darwin
 -- while keeping `z-nile/bin` first and preserving any earlier `git` on PATH.
 -- Requires only @tests/lib/* and @lune/* (c0460). Fixture under .cache/d0634-dispatch-gitpath.
@@ -228,20 +228,17 @@ return t.spec("d0634 AC5: dispatcher prefers real Mach-O git ahead of /usr/bin/g
 				[[echo '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"m":{"inputTokens":10,"cacheCreationInputTokens":0,"cacheReadInputTokens":0,"outputTokens":2}}}']],
 			}, "\n") .. "\n")
 
-			-- 1. Invoke engine directly via lune (so zn's own PATH rewrite does not mask dispatcher.luau's own rule).
-			local r1 = process.exec(
-				"lune",
-				{ "run", `{f.main}/z-nile/engine/main`, "--", "dispatch", "z-design", "c0010" },
-				{
-					cwd = f.main,
-					env = {
-						PATH = pathWithoutDevGit({ fakeDir }),
-						ZN_AGENT_TOKEN_FILE = tokenFile,
-						ZN_TOP = f.main,
-						ZN_CWD = "",
-					},
-				}
-			)
+			-- 1. Invoke the fixture's ./zn (c0524: the Luau engine is gone and ./zn is the Go-only launcher, which rewrites
+			-- no PATH, so the dispatcher's own rule is what is tested).
+			local r1 = process.exec(`{f.main}/zn`, { "dispatch", "z-design", "c0010" }, {
+				cwd = f.main,
+				env = {
+					PATH = pathWithoutDevGit({ fakeDir }),
+					ZN_AGENT_TOKEN_FILE = tokenFile,
+					ZN_TOP = f.main,
+					ZN_CWD = "",
+				},
+			})
 			t.expect(fs.isFile(logFile)).toBe(true)
 			local logged = fs.readFile(logFile)
 			local gotRealGit = string.match(logged, "ZN_REAL_GIT=([^\n]*)") or ""
@@ -261,19 +258,15 @@ return t.spec("d0634 AC5: dispatcher prefers real Mach-O git ahead of /usr/bin/g
 			local customGit = `{customBin}/git`
 			makeExec(customGit, `#!/bin/sh\nexec '{devGit}' "$@"\n`)
 			fs.removeFile(logFile)
-			process.exec(
-				"lune",
-				{ "run", `{f.main}/z-nile/engine/main`, "--", "dispatch", "z-design", "c0010" },
-				{
-					cwd = f.main,
-					env = {
-						PATH = pathWithoutDevGit({ fakeDir, customBin }),
-						ZN_AGENT_TOKEN_FILE = tokenFile,
-						ZN_TOP = f.main,
-						ZN_CWD = "",
-					},
-				}
-			)
+			process.exec(`{f.main}/zn`, { "dispatch", "z-design", "c0010" }, {
+				cwd = f.main,
+				env = {
+					PATH = pathWithoutDevGit({ fakeDir, customBin }),
+					ZN_AGENT_TOKEN_FILE = tokenFile,
+					ZN_TOP = f.main,
+					ZN_CWD = "",
+				},
+			})
 			t.expect(fs.isFile(logFile)).toBe(true)
 			local logged2 = fs.readFile(logFile)
 			local gotRealGit2 = string.match(logged2, "ZN_REAL_GIT=([^\n]*)") or ""

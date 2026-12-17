@@ -77,9 +77,12 @@ return t.spec("c0193 the tooling's loops", function(it)
 		"has a case for every scanner file that a landed sibling brought (raftcheck, boundcmd), once it exists",
 		function()
 			-- raftcheck.luau (PR #125) and boundcmd.luau (c0191) read quoted, escaped text: the incident's own class
+			-- c0524 override: both are Go now (z-nile/engine is deleted) and tested there, and so is the done-tree check
+			-- (owner ruling on R0319 final-review-001 F6); the Luau file that reads git's quoted text since is the spec
+			-- cache's readers
 			local files = loops.files()
 			local swept = scanners.files()
-			for _, file in { "z-nile/engine/raftcheck.luau", "z-nile/engine/boundcmd.luau" } do
+			for _, file in { "z-nile/tests/lib/speccache.luau" } do
 				if files[file] then
 					local found = false
 					for _, f in swept do
@@ -96,21 +99,19 @@ return t.spec("c0193 the tooling's loops", function(it)
 		function()
 			-- raftcheck.luau reads the RC lines of a raft's check.sh: the loop that spun on an unquoted backslash. Whichever
 			-- of that PR and c0193 lands second adds its case to tests/lib/scanners.luau
+			-- c0524 override: raftcheck is Go now (z-nile/engine is deleted), and so is the check.sh lint and the done-tree
+			-- check that read a check.sh's lines in Luau (owner ruling on R0319 final-review-001 F6): no covered file reads
+			-- them, so none is listed, and no case sweeps a reader that is gone
 			local files = loops.files()
-			if files["z-nile/engine/raftcheck.luau"] then
-				-- raftcheck.judge returns early unless the text starts with the raft template's RC0 head, so the case
-				-- puts that head and the opening of an RC line before every hostile text (its prefix), and a witness
-				-- proves the call reaches word(): the head and a valid RC line give no problem
-				local case: any = nil
-				for _, c in scanners.CASES do
-					if c.name == "raftcheck.judge" then
-						case = c
-					end
+			t.expect(files["z-nile/tests/lib/donecheck.luau"] == nil).toBe(true)
+			t.expect(loops.ALLOWED["z-nile/tests/lib/donecheck.luau"] == nil).toBe(true)
+			local stale: { string } = {}
+			for _, c in scanners.CASES do
+				if c.name == "raftcheck.judge" or c.name == "donecheck.lintText" then
+					table.insert(stale, c.name)
 				end
-				t.expect(case ~= nil).toBe(true)
-				t.expect(case.witness ~= nil).toBe(true)
-				t.expect(string.sub(case.prefix or "", -#'check "RC1: ') == 'check "RC1: ').toBe(true)
 			end
+			t.expect(stale).toEqual({})
 		end
 	)
 end)

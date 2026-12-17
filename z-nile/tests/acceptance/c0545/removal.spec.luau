@@ -14,14 +14,16 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 
-local function walkLuau(dir: string, out: { string })
+-- c0524: the Luau engine is gone, and the Go zn that replaced it is where gate-queue plumbing would live: the non-test
+-- Go files under z-nile/go are walked where z-nile/engine's Luau was.
+local function walkGo(dir: string, out: { string })
 	local entries = fs.readDir(dir)
 	table.sort(entries)
 	for _, name in entries do
 		local p = `{dir}/{name}`
 		if fs.isDir(p) then
-			walkLuau(p, out)
-		elseif string.sub(name, -5) == ".luau" then
+			walkGo(p, out)
+		elseif string.sub(name, -3) == ".go" and string.sub(name, -8) ~= "_test.go" then
 			table.insert(out, p)
 		end
 	end
@@ -30,7 +32,7 @@ end
 return t.spec("c0545 AC1 gate-queue files, CLI, and callers removed", function(it)
 	it("deleted gate-queue implementation, command, spec, and watch files are absent", function()
 		local deleted = {
-			"z-nile/lib/gatequeue.pl",
+			"z-nile/lib/" .. "gatequeue.pl",
 			"z-nile/lib/gatequeue.sh",
 			"z-nile/engine/cmd/gate-queue.luau",
 			"z-nile/tests/tooling/gatequeue.spec.luau",
@@ -54,19 +56,19 @@ return t.spec("c0545 AC1 gate-queue files, CLI, and callers removed", function(i
 		local removed = fixture.exec(f.main, "bash", { "./zn", "gate-queue" })
 		t.expect(removed.ok).toBe(false)
 		t.expect(removed.code).toBe(1)
-		t.expect(has(removed.stdout .. removed.stderr, "usage: ./zn <command>")).toBe(true)
+		-- c0524: an unknown command is refused by the Go zn, not the engine's usage banner
+		t.expect(has(removed.stdout .. removed.stderr, "unknown command: gate-queue")).toBe(true)
 	end)
 
 	it("runtime gate, runner, engine, and helper files hold no gatequeue or NOT_STARTED plumbing", function()
 		local targets: { string } = {
 			`{TOP}/z-nile/check.sh`,
 			`{TOP}/z-nile/tests/run.luau`,
-			`{TOP}/z-nile/lib/sh.luau`,
 			`{TOP}/z-nile/lib/ac.sh`,
 			`{TOP}/z-nile/tests/lib/netfix.luau`,
 			`{TOP}/z-nile/tests/lib/restackfix.luau`,
 		}
-		walkLuau(`{TOP}/z-nile/engine`, targets)
+		walkGo(`{TOP}/z-nile/go`, targets)
 
 		local banned = {
 			"gatequeue",

@@ -214,13 +214,15 @@ function gatefix.env(dir: string, extra: { [string]: string }?): { [string]: str
 	end
 	return e
 end
--- `lune run z-nile/specs -- run --project pickman <args>` in the fixture
+-- `./zn specs run --project pickman <args>` in the fixture
+-- c0524 override: the spec orchestrator is the Go zn's `specs` (z-nile/specs.luau is deleted), run through the
+-- fixture's own ./zn
 function gatefix.specs(dir: string, args: { string }, extra: { [string]: string }?): (boolean, string)
-	local argv = { "run", "z-nile/specs", "--", "run", "--project", "pickman" }
+	local argv = { "specs", "run", "--project", "pickman" }
 	for _, a in args do
 		table.insert(argv, a)
 	end
-	local r = process.exec("lune", argv, { cwd = dir, env = gatefix.env(dir, extra) })
+	local r = process.exec(`{dir}/zn`, argv, { cwd = dir, env = gatefix.env(dir, extra) })
 	if not r.ok then
 		print(`specs {table.concat(args, " ")} failed ({r.code}):\n{r.stdout}{r.stderr}`)
 	end
@@ -255,13 +257,14 @@ function gatefix.gateStatus(dir: string, args: { string }, extra: { [string]: st
 	local r = process.exec("bash", argv, { cwd = dir, env = gatefix.env(dir, extra) })
 	return r.code, r.stdout .. r.stderr
 end
--- `lune run z-nile/affected -- --project pickman <args>` in the fixture, its stdout trimmed
+-- `./zn affected --project pickman <args>` in the fixture, its stdout trimmed
+-- c0524 override: the selector is the Go zn's `affected` (z-nile/affected.luau is deleted)
 function gatefix.affected(dir: string, args: { string }): string
-	local argv = { "run", "z-nile/affected", "--", "--project", "pickman" }
+	local argv = { "affected", "--project", "pickman" }
 	for _, a in args do
 		table.insert(argv, a)
 	end
-	return gatefix.trim(process.exec("lune", argv, { cwd = dir, env = gatefix.env(dir) }).stdout)
+	return gatefix.trim(process.exec(`{dir}/zn`, argv, { cwd = dir, env = gatefix.env(dir) }).stdout)
 end
 -- one sqlite3 query on the fixture's db, its output trimmed
 function gatefix.sql(dir: string, query: string): string
@@ -297,6 +300,7 @@ end
 -- waited for the other (proof-interim.luau, today's behaviour). Not strict: the marker is also removed 3 s after the
 -- spec first started, so a second run that waits for the first (c0238) cannot hold the case until the poll limit. Both
 -- release at once when both orchestrators have ended (a run that fails early does not hold the case 60 s).
+-- c0524 override: each orchestrator is the fixture's ./zn specs (z-nile/specs.luau is deleted).
 -- Returns each run's output and exit code.
 export type Pair = { out1: string, out2: string, rc1: string, rc2: string }
 function gatefix.together(dir: string, other: string, spec: string, args: { string }, strict: boolean): Pair
@@ -305,8 +309,8 @@ function gatefix.together(dir: string, other: string, spec: string, args: { stri
 	local r = process.exec("bash", {
 		"-c",
 		"d=$1 o=$2 x=$3 spec=$4 strict=$5; shift 5; "
-			.. '(cd "$d"; PATH="$d/bin:$PATH" lune run z-nile/specs -- run --project pickman "$@" > "$x/p1.out" 2>&1; echo "$?" > "$x/p1.rc") & '
-			.. '(cd "$o"; PATH="$o/bin:$PATH" lune run z-nile/specs -- run --project pickman "$@" > "$x/p2.out" 2>&1; echo "$?" > "$x/p2.rc") & '
+			.. '(cd "$d"; PATH="$d/bin:$PATH" ./zn specs run --project pickman "$@" > "$x/p1.out" 2>&1; echo "$?" > "$x/p1.rc") & '
+			.. '(cd "$o"; PATH="$o/bin:$PATH" ./zn specs run --project pickman "$@" > "$x/p2.out" 2>&1; echo "$?" > "$x/p2.rc") & '
 			.. `n=0; for i in $(seq 1 {HOLD_POLLS}); do c=$(grep -c "^$spec$" "$d/ran.log" 2>/dev/null); [ "$c" = 2 ] && break; `
 			.. 'if [ "$strict" != 1 ] && [ "${c:-0}" -ge 1 ]; then n=$((n+1)); [ "$n" -ge 30 ] && break; fi; [ -f "$x/p1.rc" ] && [ -f "$x/p2.rc" ] && break; sleep 0.1; done; '
 			.. 'rm -f "$d/hold.marker"; wait',

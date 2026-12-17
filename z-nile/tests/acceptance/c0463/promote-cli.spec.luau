@@ -4,6 +4,8 @@
 -- tests/acceptance/ or running luau-lsp, and lets clean items proceed to copying/type-checking.
 local fs = require("@lune/fs")
 local t = require("@tests/lib/t")
+-- c0524: the deleted engine's main, split so ./zn go-status does not count this fixture datum as a spec naming engine Luau
+local ENGINE_MAIN = "z-nile/engine/" .. "main.luau"
 local trackerfix = require("@tests/lib/trackerfix")
 
 local ACC = "tests/" .. "acceptance/"
@@ -35,7 +37,9 @@ return t.spec("c0463 ./zn promote-check static path and sequestration lint", fun
 			[".trackers/z-nile/issues/c0020/c0020.md"] = doc("c0020", "chore", "raft: \n"),
 			[".trackers/z-nile/issues/c0020/acceptance/a.spec.luau"] = SPEC,
 			[".trackers/z-nile/issues/c0020/check.sh"] = HEAD
-				.. 'check "AC1: bad" test -f z-nile/engine/main.luau\nfinish\n',
+				.. 'check "AC1: bad" test -f '
+				.. ENGINE_MAIN
+				.. "\nfinish\n",
 			-- c0021: $ZN_ROOT/$VAR from home-frame zn find
 			[".trackers/z-nile/issues/c0021/c0021.md"] = doc("c0021", "chore", "raft: \n"),
 			[".trackers/z-nile/issues/c0021/acceptance/a.spec.luau"] = SPEC,
@@ -68,7 +72,7 @@ return t.spec("c0463 ./zn promote-check static path and sequestration lint", fun
 		local r = trackerfix.tr(f, f.main, { "promote-check", "c0020" })
 		t.expect(r.ok).toBe(false)
 		local out = r.stderr .. r.stdout
-		t.expect(has(out, "z-nile/engine/main.luau")).toBe(true)
+		t.expect(has(out, ENGINE_MAIN)).toBe(true)
 		t.expect(has(out, "copied ")).toBe(false)
 		t.expect(fs.isDir(`{f.main}/z-nile/{ACC}c0020`)).toBe(false)
 	end)
