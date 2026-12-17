@@ -13,7 +13,6 @@ export type Built = {
 	stderr: string,
 	stdout: string,
 	bin: string,
-	godir: string,
 }
 
 local function trim(s: string): string
@@ -40,25 +39,11 @@ function zn.fresh(name: string): string
 	return dir
 end
 
--- This machine's names: Go's goos and goarch, and lune.sum's platform key.
-function zn.host(): (string, string, string)
+-- This machine's names: Go's goos and goarch (c0524: zn embeds no Lune, so there is no Lune platform key or build flag).
+function zn.host(): (string, string)
 	local goos = if process.os == "macos" then "darwin" else process.os
 	local goarch = if process.arch == "aarch64" then "arm64" else "amd64"
-	return goos, goarch, `{goos}-{if goarch == "arm64" then "aarch64" else "x86_64"}`
-end
-
--- The Lune args for the host build.
-function zn.hostLuneArgs(): { string }
-	local zip = process.env.ZN_TEST_LUNE_ZIP
-	if zip and zip ~= "" then
-		return { "--lune-zip", zip }
-	end
-	local _, _, platform = zn.host()
-	local home = process.env.HOME
-	if platform == "darwin-aarch64" and home then
-		return { "--lune", `{home}/.rokit/tool-storage/lune-org/lune/0.10.5/lune` }
-	end
-	return {}
+	return goos, goarch
 end
 
 -- Go must be installed; otherwise specs fail clearly instead of skipping.
@@ -92,19 +77,13 @@ function zn.goEnv(homeDir: string): { [string]: string }
 	}
 end
 
--- Builds zn into .cache/f0486-build/<label>/zn using znbuild.sh on a copy of z-nile/go.
+-- Builds zn into .cache/f0486-build/<label>/zn using znbuild.sh, which builds in its own temporary copy of
+-- z-nile/go (c0524: no Lune; `args` are extra znbuild.sh flags).
 function zn.build(label: string, args: { string }, checkoutOverride: string?, homeOverride: string?): Built
 	local here = zn.checkout()
 	local checkout = checkoutOverride or here
 	local dir = zn.fresh(`f0486-build/{label}`)
-	local godir = `{dir}/go`
-	local cp = process.exec("cp", { "-R", `{here}/z-nile/go`, godir })
-	if not cp.ok then
-		error(`cp of z-nile/go failed: {cp.stderr}`, 2)
-	end
-	process.exec("rm", { "-rf", `{godir}/internal/payload/embedded` })
-	local argv =
-		{ `{checkout}/z-nile/lib/znbuild.sh`, "--out", `{dir}/zn`, "--go-dir", godir, "--checkout", checkout }
+	local argv = { `{checkout}/z-nile/lib/znbuild.sh`, "--out", `{dir}/zn`, "--checkout", checkout }
 	for _, a in args do
 		table.insert(argv, a)
 	end
@@ -126,7 +105,6 @@ function zn.build(label: string, args: { string }, checkoutOverride: string?, ho
 		stderr = r.stderr,
 		stdout = r.stdout,
 		bin = `{dir}/zn`,
-		godir = godir,
 	}
 end
 
@@ -231,6 +209,9 @@ function zn.run(
 		ZN_LIVE_DIR = "",
 		ZN_LIVE_ROOT = "",
 		ZN_LIVE_SOCKDIR = "",
+		-- c0524: the runner hands its prebuilt zn down; the zn under test is the built one
+		ZN_PREBUILT_ZN = "",
+		ZN_GO_BIN = "",
 		GIT_OPTIONAL_LOCKS = "0",
 	}
 	if extra then

@@ -1,4 +1,0 @@
-z-nile/check.sh
-z-nile/engine/dispatch.luau
-z-nile/tests/lib/t.luau
-z-nile/tests/run.luau

@@ -19,6 +19,11 @@ process.exec("git", { "init", "-q" }, { cwd = base })
 fs.writeDir(`{base}/z-nile`)
 process.exec("cp", { "-R", `{root}/z-nile/templates`, `{base}/z-nile/templates` })
 engine.registry(base) -- c0114: a tree without the registry refuses
+-- c0524 override: the Go zn takes a repository for an in-repo z-nile checkout (and not a host of an external .trackers
+-- clone) when it holds the engine's entry point beside the registry; a .trackers/next counter would do too, but `new`
+-- spaces by 10 only with no counter
+fs.writeDir(`{base}/z-nile/go/cmd/zn`)
+fs.writeFile(`{base}/z-nile/go/cmd/zn/main.go`, fs.readFile(`{root}/z-nile/go/cmd/zn/main.go`))
 -- c0120 override: pickman's items live in pickman/.tracker (tracker/ is retired), here and below
 fs.writeDir(`{base}/pickman/.tracker`)
 
@@ -28,15 +33,32 @@ local function put(id: string)
 	fs.writeFile(`{base}/.trackers/pickman/issues/{id}/{id}.md`, `---\nid: {id}\ntitle: T\nslug: s\n---\n`)
 end
 
+-- c0524 override: the engine is the Go zn (z-nile/engine/main.luau is deleted). The binary runs itself, with no
+-- launcher, so it resolves the fixture as its checkout from the folder it runs in (the ./zn shim would name its own):
+-- ZN_GO_BIN, else the runner's ZN_PREBUILT_ZN, else this checkout's .cache/bin/zn, which its ./zn builds.
+local function znBin(): string
+	for _, name in { "ZN_GO_BIN", "ZN_PREBUILT_ZN" } do
+		local v = process.env[name]
+		if v ~= nil and v ~= "" then
+			return v
+		end
+	end
+	local bin = `{root}/.cache/bin/zn`
+	if not fs.isFile(bin) then
+		process.exec("bash", { `{root}/zn`, "version" }, { cwd = root })
+	end
+	return bin
+end
+
 local function new(args: { string }): process.ExecResult
-	local all = { "run", `{root}/z-nile/engine/main`, "--", "new" }
+	local all = { "new" }
 	for _, a in args do
 		table.insert(all, a)
 	end
 	-- c0114: at a checkout's root the project is named
 	table.insert(all, "--project")
 	table.insert(all, "pickman")
-	return process.exec("lune", all, { cwd = base })
+	return process.exec(znBin(), all, { cwd = base, env = { ZN_LAUNCHER_TOP = "" } })
 end
 
 return t.spec("new keeps multiple-of-10 spacing", function(it)

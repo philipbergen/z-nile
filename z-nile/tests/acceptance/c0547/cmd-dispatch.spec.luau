@@ -68,49 +68,26 @@ local DISPATCH_ACCEPTANCE_GO = [==[
 package main
 
 import (
-	"archive/tar"
-	"bytes"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"znile/internal/payload"
 )
 
-func packWaveA3HostPayload(t *testing.T) payload.Payload {
+// childStarts counts every child engine start from here on: a replacement of zn (f.execs) and each call the decoy
+// lune and perl first on the test process's PATH (TestMain) log to decoyCalls.
+func childStarts(t *testing.T, f *fake) func() int {
 	t.Helper()
-	var b bytes.Buffer
-	tw := tar.NewWriter(&b)
-	files := []string{
-		"z-nile/engine/main.luau",
-		"z-nile/lib/placeholder.txt",
-		"z-nile/vendor/placeholder.txt",
-		"z-nile/templates/placeholder.txt",
-		"z-nile/roots.luau",
-		"z-nile/affected.luau",
-	}
-	for _, name := range files {
-		body := "-- placeholder\n"
-		if err := tw.WriteHeader(&tar.Header{
-			Name:     name,
-			Mode:     0o644,
-			Size:     int64(len(body)),
-			Typeflag: tar.TypeReg,
-		}); err != nil {
-			t.Fatal(err)
+	before, _ := os.ReadFile(decoyCalls)
+	execs := len(f.execs)
+	return func() int {
+		after, _ := os.ReadFile(decoyCalls)
+		n := len(f.execs) - execs
+		if len(after) > len(before) {
+			n += strings.Count(string(after[len(before):]), "\n")
 		}
-		if _, err := tw.Write([]byte(body)); err != nil {
-			t.Fatal(err)
-		}
+		return n
 	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	lune := []byte("#!/bin/sh\nexit 97\n")
-	tarBytes := b.Bytes()
-	return payload.Payload{Lune: lune, Tar: tarBytes, ID: payload.ID(lune, tarBytes)}
 }
 
 func TestC0547DispatchAcceptance(t *testing.T) {
@@ -151,14 +128,12 @@ func TestC0547DispatchAcceptance(t *testing.T) {
 		}
 		for _, args := range guardedCmds {
 			f := newFake(t, false)
-			starts := 0
-			f.d.exec = func(path string, argv, env []string) error { starts++; return nil }
-			f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { starts++; return 0, nil }
 			f.d.cwd = func() (string, error) { return bareRepo, nil }
 			f.d.env = append(f.d.env, "ZN_LIVE=off")
+			starts := childStarts(t, f)
 			code := run(args, f.d)
-			if code != 1 || !strings.Contains(f.errOut.String(), "refusing to run:") || starts != 0 {
-				t.Errorf("guarded %v in bare repo: code=%d starts=%d stderr=%q", args, code, starts, f.errOut.String())
+			if n := starts(); code != 1 || !strings.Contains(f.errOut.String(), "refusing to run:") || n != 0 {
+				t.Errorf("guarded %v in bare repo: code=%d starts=%d stderr=%q", args, code, n, f.errOut.String())
 			}
 		}
 
@@ -170,14 +145,12 @@ func TestC0547DispatchAcceptance(t *testing.T) {
 		}
 		for _, args := range readOnlyCmds {
 			f := newFake(t, false)
-			starts := 0
-			f.d.exec = func(path string, argv, env []string) error { starts++; return nil }
-			f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { starts++; return 0, nil }
 			f.d.cwd = func() (string, error) { return bareRepo, nil }
 			f.d.env = append(f.d.env, "ZN_LIVE=off")
+			starts := childStarts(t, f)
 			_ = run(args, f.d)
-			if strings.Contains(f.errOut.String(), "refusing to run:") || starts != 0 {
-				t.Errorf("READ_ONLY %v should skip GuardRepoRoot and child engine: starts=%d stderr=%q", args, starts, f.errOut.String())
+			if n := starts(); strings.Contains(f.errOut.String(), "refusing to run:") || n != 0 {
+				t.Errorf("READ_ONLY %v should skip GuardRepoRoot and child engine: starts=%d stderr=%q", args, n, f.errOut.String())
 			}
 		}
 	})
@@ -194,48 +167,43 @@ func TestC0547DispatchAcceptance(t *testing.T) {
 			{"lessons", "--check"},
 			{"trace", "R0001"},
 		}
+		// c0524: the payload is gone; the pass "with" it is a standalone zn, the one that carries assets.
 		for _, emb := range []bool{false, true} {
 			f, _, _ := initedHost(t)
 			if emb {
-				p := packWaveA3HostPayload(t)
-				f.d.embedded = func() (payload.Payload, bool) { return p, true }
+				f.d.hasAssets = func() bool { return true }
 			}
-			starts := 0
-			f.d.exec = func(path string, argv, env []string) error { starts++; return nil }
-			f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { starts++; return 0, nil }
+			starts := childStarts(t, f)
 			for _, args := range disallowed {
 				f.out.Reset()
 				f.errOut.Reset()
 				code := run(args, f.d)
-				if code != exitRefused || !strings.Contains(f.errOut.String(), "not yet available in a host repository") || starts != 0 {
-					t.Errorf("embedded=%v host %v: code=%d starts=%d stderr=%q", emb, args, code, starts, f.errOut.String())
+				if n := starts(); code != exitRefused || !strings.Contains(f.errOut.String(), "not yet available in a host repository") || n != 0 {
+					t.Errorf("standalone=%v host %v: code=%d starts=%d stderr=%q", emb, args, code, n, f.errOut.String())
 				}
 			}
 		}
 	})
 
 	t.Run("Host_front_door_native_audit", func(t *testing.T) {
-		// Without embedded payload, host audit falls through to exitUnavailable (3) with zero child starts.
+		// A checkout's zn (no assets; c0524: once "without embedded payload", which fell through to exit 3 for want of an
+		// engine): host audit runs natively in Go too, with zero child engine starts.
 		fNo, _, _ := initedHost(t)
-		startsNo := 0
-		fNo.d.exec = func(path string, argv, env []string) error { startsNo++; return nil }
-		fNo.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { startsNo++; return 0, nil }
-		if code := run([]string{"audit"}, fNo.d); code != exitUnavailable || startsNo != 0 {
-			t.Fatalf("host audit without payload: code=%d want=%d starts=%d stderr=%q", code, exitUnavailable, startsNo, fNo.errOut.String())
+		startsNo := childStarts(t, fNo)
+		if code := run([]string{"audit"}, fNo.d); code != 0 || !strings.Contains(fNo.out.String(), "audit: 0 errors") || startsNo() != 0 {
+			t.Fatalf("host audit from a checkout's zn: code=%d starts=%d stdout=%q stderr=%q", code, startsNo(), fNo.out.String(), fNo.errOut.String())
 		}
 
-		// With embedded payload, host audit executes natively in Go with zero child engine starts.
+		// A standalone zn (c0524: once "with embedded payload"): host audit executes natively in Go with zero child
+		// engine starts.
 		f, hostDir, bare := initedHost(t)
-		p := packWaveA3HostPayload(t)
-		f.d.embedded = func() (payload.Payload, bool) { return p, true }
-		starts := 0
-		f.d.exec = func(path string, argv, env []string) error { starts++; return nil }
-		f.d.child = func(path string, argv, env []string, out, errw io.Writer) (int, error) { starts++; return 0, nil }
+		f.d.hasAssets = func() bool { return true }
+		starts := childStarts(t, f)
 
 		f.out.Reset()
 		f.errOut.Reset()
-		if code := run([]string{"audit"}, f.d); code != 0 || !strings.Contains(f.out.String(), "audit: 0 errors") || starts != 0 {
-			t.Fatalf("clean host audit: code=%d starts=%d stdout=%q stderr=%q", code, starts, f.out.String(), f.errOut.String())
+		if code, n := run([]string{"audit"}, f.d), starts(); code != 0 || !strings.Contains(f.out.String(), "audit: 0 errors") || n != 0 {
+			t.Fatalf("clean host audit: code=%d starts=%d stdout=%q stderr=%q", code, n, f.out.String(), f.errOut.String())
 		}
 
 		// Push a broken ticket and verify native Go host audit exits 1 with absolute path in tracker worktree.
@@ -253,8 +221,8 @@ func TestC0547DispatchAcceptance(t *testing.T) {
 
 		f.out.Reset()
 		f.errOut.Reset()
-		if code := run([]string{"audit"}, f.d); code != 1 || starts != 0 {
-			t.Fatalf("broken host audit: code=%d starts=%d stdout=%q stderr=%q", code, starts, f.out.String(), f.errOut.String())
+		if code, n := run([]string{"audit"}, f.d), starts(); code != 1 || n != 0 {
+			t.Fatalf("broken host audit: code=%d starts=%d stdout=%q stderr=%q", code, n, f.out.String(), f.errOut.String())
 		}
 		wantPath := filepath.Join(hostDir, ".trackers", ".worktree", "zn", ".trackers", "up", "issues", "f0009")
 		if !strings.Contains(f.out.String(), wantPath) {
@@ -457,7 +425,7 @@ return t.spec(
 				t.expect(string.find(accRes.stdout, "--- PASS: TestC0547DispatchAcceptance ", 1, true) ~= nil)
 					.toBe(true)
 
-				-- 3. Build payload-less Go zn and prove all 10 Wave A3 commands execute with decoy lune/perl (exit 97) on PATH
+				-- 3. Build the native Go zn and prove all 10 Wave A3 commands execute with decoy lune/perl (exit 97) on PATH
 				local goBin = `{base}/zn-native`
 				local buildRes = process.exec(
 					"go",

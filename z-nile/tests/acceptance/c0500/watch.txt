@@ -1,3 +1,9 @@
+.models.toml
+z-nile/go/internal/cmd/guardutil/models.go
+z-nile/go/internal/cmd/model/model.go
+z-nile/tests/fixtures/models/models-pin-agy-ultra.expected.txt
+z-nile/tests/fixtures/models/models-pin.expected.txt
+z-nile/tests/fixtures/models/root-5e8f5eaa4.models.toml
 z-nile/tests/lib/engine.luau
 z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/renamed.luau

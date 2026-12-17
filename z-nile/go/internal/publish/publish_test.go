@@ -12,20 +12,13 @@ import (
 	"time"
 
 	"znile/internal/frontmatter"
+	"znile/internal/gittest"
 	"znile/internal/publish"
 )
 
 func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("git %v in %s: %v\nstdout: %s\nstderr: %s", args, dir, err, out, stderr.String())
-	}
-	return strings.TrimSpace(string(out))
+	return gittest.Run(t, dir, gittest.Env(t), args...)
 }
 
 func writePubFile(t *testing.T, dir, rel, content string) {
@@ -207,7 +200,7 @@ func TestCommitCASRetryMoveNoopAndBroker(t *testing.T) {
 	bare := filepath.Join(tmp, "origin.git")
 	work := filepath.Join(tmp, "work")
 	peer := filepath.Join(tmp, "peer")
-	runGit(t, tmp, "init", "-q", "--bare", bare)
+	runGit(t, tmp, "init", "-q", "--bare", "-b", "main", bare)
 	runGit(t, tmp, "init", "-q", "-b", "main", work)
 
 	doc := "---\nid: c0010\ntype: chore\nslug: test\nstatus: new-a-b-c\n---\n\n# c0010\n"
@@ -222,6 +215,8 @@ func TestCommitCASRetryMoveNoopAndBroker(t *testing.T) {
 	runGit(t, work, "push", "-qu", "origin", "main")
 	runGit(t, tmp, "clone", "-q", bare, peer)
 
+	env := gittest.Env(t)
+	realGit := gittest.RealGit(t)
 	// CAS conflict and retry
 	raced := false
 	res, err := publish.Commit(ctx, work, func(snap publish.Snapshot) ([]publish.Change, error) {
@@ -238,6 +233,7 @@ func TestCommitCASRetryMoveNoopAndBroker(t *testing.T) {
 		AuthorName:  "test",
 		AuthorEmail: "test@example.invalid",
 		RetryDelay:  5 * time.Millisecond,
+		Env:         env,
 		BeforePush: func(attempt int, _, _ string) {
 			if attempt == 1 && !raced {
 				raced = true
@@ -279,8 +275,9 @@ func TestCommitCASRetryMoveNoopAndBroker(t *testing.T) {
 				_ = os.Remove(reqPath)
 				okPush := req.Token == "secret" && req.SHA != "" && req.Base != ""
 				if okPush {
-					cmd := exec.Command("git", "push", "-q", "origin", req.SHA+":refs/heads/main")
+					cmd := exec.Command(realGit, "push", "-q", "origin", req.SHA+":refs/heads/main")
 					cmd.Dir = work
+					cmd.Env = env
 					if cmd.Run() != nil {
 						okPush = false
 					}
@@ -302,6 +299,7 @@ func TestCommitCASRetryMoveNoopAndBroker(t *testing.T) {
 		BrokerDir:     bdir,
 		BrokerToken:   "secret",
 		BrokerTimeout: 10 * time.Second,
+		Env:           env,
 	})
 	if err != nil || bres.SHA == "" {
 		t.Fatalf("broker Commit = %+v, %v", bres, err)

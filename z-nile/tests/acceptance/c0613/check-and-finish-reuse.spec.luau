@@ -6,6 +6,8 @@
 -- restoring results.txt on tracker-only reruns, writes atomic finish, item-check, and single-layer
 -- gate-affected receipts on clean pass (never forging gate-affected on multi-layer Layer 2+ stacks),
 -- and bypasses on ZN_PROOF_CACHE=off.
+-- c0524: the Luau proof cache (z-nile/lib/proofcache.luau, `lune run z-nile/proof-cache`) is gone; the fixture's
+-- receipts are read and seeded through its own `./zn proof-cache` (the Go command the gate and ac.sh call).
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -22,6 +24,7 @@ local CAPTURED =
 	"## Problem\nRedundant checks run.\n\n## Solution\nReuse proof receipts.\n\n## Acceptance criteria\n- AC1: ok\n"
 local REQ = "req" .. "uire"
 local ACC_SEG = "tests/" .. "acceptance/"
+local GO_PROOF_CACHE = "z-nile/go/internal/cmd/proofcache/cmd.go"
 
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
@@ -100,7 +103,7 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 	it(
 		"zn check (issue and raft) and ac.sh reuse valid item-check receipts across tracker-only commits while running checkpaths lint and invalidating on check.sh, acceptance, dirty tree, or blast-radius edits",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/lib/proofcache.luau`), "missing z-nile/lib/proofcache.luau")
+			t.assert(fs.isFile(`{TOP}/{GO_PROOF_CACHE}`), `missing {GO_PROOF_CACHE}`)
 			local issueCheckSh = table.concat({
 				"#!/usr/bin/env bash",
 				'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"',
@@ -232,7 +235,7 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 	it(
 		"zn finish reuses gate-affected receipt in preflight while still running preflight guard specs, reuses finish receipt restoring results.txt on tracker-only reruns, writes atomic finish, item-check, and single-layer gate-affected receipts on clean pass (never forging gate-affected on multi-layer Layer 2+ stacks), and bypasses on ZN_PROOF_CACHE=off",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/proof-cache.luau`), "missing z-nile/proof-cache.luau")
+			t.assert(fs.isFile(`{TOP}/{GO_PROOF_CACHE}`), `missing {GO_PROOF_CACHE}`)
 			local checkSh = table.concat({
 				"#!/usr/bin/env bash",
 				'source "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/z-nile/lib/ac.sh"',
@@ -331,12 +334,7 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 
 			-- 1. Seed a matching pre-finish gate-affected receipt and verify zn finish preflight reuses it
 			-- to skip `check.sh --static` and `watch-check` while STILL running all 4 preflight guard specs
-			local chk = fixture.exec(
-				wt,
-				"lune",
-				{ "run", "z-nile/proof-cache", "--", "check-gate", "--projects", "pickman" },
-				{ env = env }
-			)
+			local chk = trackerfix.tr(f, wt, { "proof-cache", "check-gate", "--projects", "pickman" }, env)
 			t.assert(chk.ok, `proof-cache check-gate failed: {chk.stdout}{chk.stderr}`)
 			local kindTag, gateKey, gateHead, gateBlast =
 				string.match(trim(chk.stdout), "^(%S+)%s+(%x+)%s+(%x+)%s+(%x+)$")
@@ -345,10 +343,8 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 				gateKey ~= nil and gateHead ~= nil and gateBlast ~= nil,
 				`bad check-gate output: {chk.stdout}`
 			)
-			local rec = fixture.exec(wt, "lune", {
-				"run",
-				"z-nile/proof-cache",
-				"--",
+			local rec = trackerfix.tr(f, wt, {
+				"proof-cache",
 				"record-gate",
 				"--key",
 				gateKey :: string,
@@ -356,7 +352,7 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 				gateHead :: string,
 				"--blast-sha",
 				gateBlast :: string,
-			}, { env = env })
+			}, env)
 			t.assert(rec.ok, `proof-cache record-gate failed: {rec.stdout}{rec.stderr}`)
 
 			fs.writeFile(finishLog, "")
@@ -375,12 +371,8 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 
 			-- 2. Without any manual post-commit seeding, verify zn finish itself wrote both post-commit
 			-- gate-affected and item-check receipts at the finished HEAD
-			local postGate = fixture.exec(
-				wt,
-				"lune",
-				{ "run", "z-nile/proof-cache", "--", "check-gate", "--projects", "pickman" },
-				{ env = env }
-			)
+			local postGate =
+				trackerfix.tr(f, wt, { "proof-cache", "check-gate", "--projects", "pickman" }, env)
 			t.assert(postGate.ok, `post-finish check-gate failed: {postGate.stdout}{postGate.stderr}`)
 			t.expect(string.sub(trim(postGate.stdout), 1, 4)).toBe("HIT ")
 
@@ -423,12 +415,8 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 			fixture.git(wt2, { "commit", "-q", "-m", "L1 edit a.luau" })
 			local f1 = trackerfix.tr(f, wt2, { "finish", "c0025" }, env)
 			t.assert(f1.ok, `L1 finish failed: {f1.stdout}{f1.stderr}`)
-			local l1Gate = fixture.exec(
-				wt2,
-				"lune",
-				{ "run", "z-nile/proof-cache", "--", "check-gate", "--projects", "pickman" },
-				{ env = env }
-			)
+			local l1Gate =
+				trackerfix.tr(f, wt2, { "proof-cache", "check-gate", "--projects", "pickman" }, env)
 			t.assert(l1Gate.ok, `L1 post-finish check-gate failed: {l1Gate.stdout}{l1Gate.stderr}`)
 			-- Non-vacuous: no pre-seeded receipt existed for a.luau == "return 10", so HIT proves zn finish wrote it
 			t.expect(string.sub(trim(l1Gate.stdout), 1, 4)).toBe("HIT ")
@@ -440,12 +428,8 @@ return t.spec("c0613 AC2: zn check and zn finish proof receipt reuse", function(
 			fixture.git(wt2, { "commit", "-q", "-m", "L2 edit b.luau breaking a.spec" })
 			local f2 = trackerfix.tr(f, wt2, { "finish", "c0026" }, env)
 			t.assert(f2.ok, `L2 finish failed: {f2.stdout}{f2.stderr}`)
-			local l2Gate = fixture.exec(
-				wt2,
-				"lune",
-				{ "run", "z-nile/proof-cache", "--", "check-gate", "--projects", "pickman" },
-				{ env = env }
-			)
+			local l2Gate =
+				trackerfix.tr(f, wt2, { "proof-cache", "check-gate", "--projects", "pickman" }, env)
 			t.assert(l2Gate.ok, `L2 check-gate failed: {l2Gate.stdout}{l2Gate.stderr}`)
 			-- Must be MISS (never forged HIT) because Layer 2 diffed only against Layer 1, not origin/main
 			t.expect(string.sub(trim(l2Gate.stdout), 1, 5)).toBe("MISS ")

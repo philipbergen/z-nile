@@ -13,7 +13,7 @@ import (
 var waveB3 = map[string]waveCommand{
 	"approve":   {run: approve.Run, beat: true},
 	"go-status": {run: gostatus.Run, readOnly: true},
-	"land":      {run: land.Run, beat: true, lune: true}, // its gate starts Lune
+	"land":      {run: land.Run, beat: true},
 	"sync":      {run: sync.Run, beat: true},
 }
 

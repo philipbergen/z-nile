@@ -33,5 +33,5 @@ func TestWaveB4HostRefusal(t *testing.T) {
 
 func TestWaveB4PureGoNoPayloadExtract(t *testing.T) {
 	t.Parallel()
-	checkExtracts(t, setupWaveCRepo(t), append([][]string{waveB4Board}, waveB4Guarded...), false)
+	checkExtracts(t, setupWaveCRepo(t), append([][]string{waveB4Board}, waveB4Guarded...))
 }

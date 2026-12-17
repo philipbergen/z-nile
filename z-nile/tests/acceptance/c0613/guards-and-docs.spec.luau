@@ -2,6 +2,8 @@
 -- c0613 AC5: proof-cache is registered in boundcmd TOOLING (Luau and Go), light.PROTECTED.files
 -- (Luau and Go), cachepaths.ALLOWED, watch-net ZN_PROOF_CACHE=off (Luau and Go), live-*.watch.txt,
 -- and zz-test/zz-rules skills document proof receipts while keeping c0581/docs.spec.luau green.
+-- c0524: the Luau engine and the z-nile/proof-cache script are gone; the gate calls the Go `./zn proof-cache`, which zn
+-- bounds itself (no `lune run` TOOLING target), under the protected z-nile/go/ folder, and the watch-net is Go's.
 local cachepaths = require("@tests/lib/cachepaths")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -21,23 +23,21 @@ return t.spec("c0613 AC5: guards, allowlists, watch files, and skills docs", fun
 	it(
 		"proof-cache is registered in boundcmd TOOLING, light.PROTECTED.files (Luau and Go), cachepaths.ALLOWED, watch-net ZN_PROOF_CACHE=off (Luau and Go), live watch files, and zz-test/zz-rules skills document proof receipts",
 		function()
-			-- 1. boundcmd TOOLING (Luau and Go)
-			t.expect(has(fs.readFile(`{TOP}/z-nile/engine/boundcmd.luau`), '"z-nile/proof-cache"')).toBe(true)
-			t.expect(
-				has(fs.readFile(`{TOP}/z-nile/go/internal/boundcmd/boundcmd.go`), '"z-nile/proof-cache"')
-			)
-				.toBe(true)
+			-- 1. boundcmd TOOLING: the proof cache is `./zn proof-cache`, no `lune run` target any more
+			local tooling = string.match(
+				fs.readFile(`{TOP}/z-nile/go/internal/boundcmd/boundcmd.go`),
+				"var ToolingTargets = setOf%((.-)%)"
+			) or ""
+			t.expect(has(tooling, '"z-nile/tests/run"')).toBe(true)
+			t.expect(has(tooling, '"z-nile/proof-cache"')).toBe(false)
+			t.expect(fs.isFile(`{TOP}/z-nile/go/internal/cmd/proofcache/cmd.go`)).toBe(true)
 
-			-- 2. light.PROTECTED.files (Luau and Go)
-			local luauLight = fs.readFile(`{TOP}/z-nile/engine/light.luau`)
+			-- 2. light.PROTECTED: the proof cache's Go code is under the protected z-nile/go/ folder
 			local goLight = fs.readFile(`{TOP}/z-nile/go/internal/cmd/deliveryutil/readycheck.go`)
-			for _, f in { '"z-nile/lib/proofcache.luau"', '"z-nile/proof-cache.luau"' } do
-				t.expect(has(luauLight, f)).toBe(true)
-				t.expect(has(goLight, f)).toBe(true)
-			end
+			t.expect(has(goLight, '"z-nile/go/"')).toBe(true)
+			t.expect(fs.isFile(`{TOP}/z-nile/go/internal/proofcache/proofcache.go`)).toBe(true)
 
-			-- 3. watch-net ZN_PROOF_CACHE=off (Luau and Go)
-			t.expect(has(fs.readFile(`{TOP}/z-nile/engine/watchcmd.luau`), "ZN_PROOF_CACHE")).toBe(true)
+			-- 3. watch-net ZN_PROOF_CACHE=off (Go)
 			t.expect(has(fs.readFile(`{TOP}/z-nile/go/internal/cmd/watchcmd/net.go`), "ZN_PROOF_CACHE"))
 				.toBe(true)
 
@@ -46,11 +46,10 @@ return t.spec("c0613 AC5: guards, allowlists, watch files, and skills docs", fun
 			t.expect(#problems).toBe(0)
 
 			-- 5. live-*.watch.txt include new Go source files
+			-- c0524 override: live-autostart and livecall were white-box specs of the deleted engine, retired with it
 			for _, wf in
 				{
 					"z-nile/tests/tooling/live-cli.watch.txt",
-					"z-nile/tests/tooling/live-autostart.watch.txt",
-					"z-nile/tests/tooling/livecall.watch.txt",
 				}
 			do
 				local wtext = fs.readFile(`{TOP}/{wf}`)

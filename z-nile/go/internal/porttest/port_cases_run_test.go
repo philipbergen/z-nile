@@ -2,14 +2,16 @@ package porttest
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
 )
 
-// portEngine is a small engine for the commands that read one: reach-check, go-status and local-limit.
+// portEngine is a small engine for the commands that read one: go-status and watch-trace, and reach-check, which refuses it.
 var portEngine = map[string]string{
 	"z-nile/engine/main.luau":             "--!strict\nlocal DISPATCH: { [string]: any } = {\n\tlist = require(\"./cmd/list\"),\n\tversion = require(\"./cmd/version\"),\n}\nreturn DISPATCH\n",
 	"z-nile/engine/cmd/list.luau":         "--!strict\nreturn function() end\n",
@@ -107,10 +109,11 @@ func scriptCases() []portCase {
 			f.zn(one("local-limit", "--max", "x"))
 			f.zn(one("local-limit", "--bogus"))
 		}},
-		{name: "reach-check/sound-and-dual", run: func(f *fx) {
-			f.seed(portEngine)
+		{name: "reach-check/sound-and-dual", run: func(f *fx) { // c0524: the permanent cutover gate (the dual-command check went with the engine)
 			f.zn(one("reach-check"))
-			f.seed(map[string]string{"z-nile/go/cmd/zn/commands.go": "package main\n\nvar nativeGoCommands = []string{\n\t\"version\",\n\t\"list\",\n}\n"})
+			f.seed(portEngine)
+			f.seed(map[string]string{"z-nile/lib/old.pl": "1;\n", "z-nile/roots.luau": "return {}\n", "scripts/old.luau": "return {}\n",
+				"demo/tests/n.spec.luau": "--!strict\nlocal cli = require(\"@znile/engine/cli\")\nreturn cli\n"})
 			f.zn(one("reach-check"))
 			f.zn(one("reach-check", "--base", "HEAD~1"))
 			f.zn(one("reach-check", "--root", "z-nile"))
@@ -592,6 +595,121 @@ git commit -qam "main moves on"; git push -q origin HEAD:refs/heads/aside
 			f.showGit(".worktree/prep-first-chore", "status", "--short")
 			f.show(".worktree/prep-first-chore/"+portItems+"c0010/design-review-001.md", "../fakes/log")
 			state(f, "c0010")
+		}},
+	}
+}
+
+// portSettings is an origin/main z-nile/settings.toml that relaxes two [gate] switches and leaves the rest guarded.
+const portSettings = "[tracker]\nmode = \"in-repo\"\n\n[gate]\nluau_specs = \"suspended\"\ngo_test_cache = \"on\"\n"
+
+// portParityGate is a gate-affected key input (internal/cmd/proofcache pins its key).
+const portParityGate = `{"kind":"gate-affected","pickedProjects":["z-nile","demo"],"blastDigest":"` + "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" + `","trackerLuauSha":"` +
+	"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" + `","luauScopeSha":"` + "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" +
+	`","baseEngineSha":"` + "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" + `","toolPins":{"os":"darwin","lune":"lune 0.10.5","stylua":"stylua 2.5.2",` +
+	`"selene":"selene 0.31.0","luauLsp":"1.70.1","rojo":"Rojo 7.7.1","goVersion":"go version go1.27.4 darwin/arm64","nodeVersion":"v22.0.0","rokitSha":"` +
+	"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" + `","globalTypesSha":"` + "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd" +
+	`"},"gateState":{"luauSpecs":"suspended","goTestCache":"on","mutants":"suspended","lessonsHarvest":"suspended","preCodeApproval":"off",` +
+	`"envOverrides":{"ZN_LUAU_SPECS":"","ZN_GO_TEST_CACHE":"","ZN_MUTANTS":"","ZN_LESSONS_HARVEST":"","ZN_PRE_CODE_APPROVAL":""}},` +
+	`"selectedSpecs":["z-nile:tests/a.spec.luau","demo:tests/m.spec.luau"],"goChecks":true,"appPageWanted":false}`
+
+// portVerdict is the last "<MISS|HIT> <key>[ <head> <blast>]" line a cache command printed.
+var portVerdict = regexp.MustCompile(`(?m)^(?:MISS|HIT) ([0-9a-f]{64})(?: ([0-9a-f]{40}) ([0-9a-f]{64}))?$`)
+
+// verdict is the fields of the last verdict line in the record so far, or nil.
+func (f *fx) verdict() []string {
+	all := portVerdict.FindAllStringSubmatch(f.out.String(), -1)
+	if len(all) == 0 {
+		f.t.Fatalf("no verdict line in:\n%s", f.out.String())
+	}
+	return all[len(all)-1][1:]
+}
+
+// showDir records the names in a folder of the fixture, or that it is absent.
+func (f *fx) showDir(dir string) {
+	names, err := os.ReadDir(dir)
+	if err != nil {
+		fmt.Fprintf(&f.out, "--- dir %s: absent\n", dir)
+		return
+	}
+	fmt.Fprintf(&f.out, "--- dir %s\n", dir)
+	for _, n := range names {
+		fmt.Fprintln(&f.out, n.Name())
+	}
+}
+
+// cacheCases are the gate's own tooling that c0524 moved into zn: settings, proof-cache and static-cache. Their goldens
+// were captured from the Luau forms (z-nile/{settings,proof-cache,static-cache}.luau, E9); each usage line reads
+// `zn <command> ...` where the Luau form printed `lune run z-nile/<command> -- ...`.
+func cacheCases() []portCase {
+	return []portCase{
+		{name: "settings/gate-keys", run: func(f *fx) {
+			keys := []string{"luau_specs", "go_test_cache", "mutants", "lessons_harvest", "pre_code_approval"}
+			for _, k := range keys { // no settings.toml on origin/main: the guarded defaults
+				f.zn(one("settings", "--gate", k))
+			}
+			f.seed(map[string]string{"z-nile/settings.toml": portSettings})
+			for _, k := range keys {
+				f.zn(one("settings", "--gate", k))
+			}
+			for _, args := range [][]string{{"settings"}, {"settings", "--gate"}, {"settings", "--gate", ""}, {"settings", "--gate", "mutants", "--gate", "luau_specs"},
+				{"settings", "--gate", "nope"}, {"settings", "--gate", "mutants", "--x"}, {"settings", "mutants"}} {
+				f.zn(step{args: args})
+			}
+		}},
+		{name: "proof-cache/keys-and-usage", lune: true, run: func(f *fx) { // the item key reads lune's version
+			proofs := f.base + "/proofs"
+			env := []string{"ZN_PROOF_CACHE_DIR=" + proofs}
+			for _, args := range [][]string{{"proof-cache"}, {"proof-cache", "nope"}, {"proof-cache", "check-gate"}, {"proof-cache", "check-gate", "--projects", " , ,"},
+				{"proof-cache", "check-gate", "--projects", "z-nile", "--go-checks", "2"}, {"proof-cache", "check-gate", "--projects", "z-nile", "--app-page"},
+				{"proof-cache", "record-gate"}, {"proof-cache", "record-gate", "--key", "abc", "--head", "def", "--blast-sha", "123"}, {"proof-cache", "record-item", "--nope"},
+				{"proof-cache", "check-item"}, {"proof-cache", "check-item", "--script", ""}, {"proof-cache", "validate-done"},
+				{"proof-cache", "validate-done", "--json", "no-such.json"}, {"proof-cache", "parity-key"}, {"proof-cache", "parity-key", "--json", "no-such.json"}} {
+				f.zn(step{env: env, args: args})
+			}
+			f.write(f.base+"/pk/bad.json", "{bad\n")
+			f.write(f.base+"/pk/unknown.json", `{"kind":"nope"}`+"\n")
+			f.write(f.base+"/pk/gate.json", portParityGate+"\n")
+			for _, name := range []string{"bad", "unknown", "gate"} {
+				f.zn(step{env: env, args: []string{"proof-cache", "parity-key", "--json", f.base + "/pk/" + name + ".json"}})
+			}
+			off := append([]string{"ZN_PROOF_CACHE=off"}, env...)
+			f.zn(step{env: off, args: []string{"proof-cache", "check-gate", "--projects", "z-nile"}})
+			f.zn(step{env: off, args: []string{"proof-cache", "check-item", "--script", portItems + "c0010/check.sh"}})
+			head := f.git(f.main, "rev-parse", "HEAD")
+			key, blast := strings.Repeat("a", 64), strings.Repeat("b", 64)
+			f.zn(step{env: off, args: []string{"proof-cache", "record-gate", "--key", key, "--head", head, "--blast-sha", blast}})
+			f.showDir(proofs)
+			f.zn(step{env: env, args: []string{"proof-cache", "record-gate", "--key", key, "--head", head, "--blast-sha", blast}})
+			f.showDir(proofs)
+			f.zn(step{env: env, args: []string{"proof-cache", "check-item", "--script", portItems + "c0010/check.sh"}})
+			got := f.verdict()
+			f.zn(step{env: env, args: []string{"proof-cache", "record-item", "--key", got[0], "--head", got[1], "--blast-sha", got[2]}})
+			f.zn(step{env: env, args: []string{"proof-cache", "check-item", "--script", portItems + "c0010/check.sh"}})
+		}},
+		{name: "static-cache/targets-and-usage", lune: true, run: func(f *fx) { // check reads lune's version
+			env := []string{"ZN_STATIC_CACHE_DIR=" + f.base + "/pass"}
+			for _, args := range [][]string{{"static-cache"}, {"static-cache", "nope"}, {"static-cache", "luau-targets"}, {"static-cache", "luau-targets", "--mode", "affected"},
+				{"static-cache", "luau-targets", "--mode"}, {"static-cache", "luau-targets", "--x"}, {"static-cache", "check"}, {"static-cache", "check", "--kind", "nope", "--home", "x"},
+				{"static-cache", "check", "--kind", "build"}, {"static-cache", "check", "--kind", "build", "--home", ""}, {"static-cache", "record", "--kind", "lune", "--home", "demo"},
+				{"static-cache", "record", "--kind", "lune", "--home", "demo", "--key", strings.Repeat("A", 64)}} {
+				f.zn(step{env: env, args: args})
+			}
+			off := append([]string{"ZN_STATIC_CACHE=off"}, env...)
+			f.zn(step{env: off, args: []string{"static-cache", "check", "--kind", "lune", "--home", "demo"}})
+			f.zn(step{env: off, args: []string{"static-cache", "record", "--kind", "lune", "--home", "demo", "--key", strings.Repeat("a", 64)}})
+			f.showDir(f.base + "/pass")
+			dirs := []string{"--dirs", "demo/src", "demo/tests"}
+			f.zn(step{env: env, args: append([]string{"static-cache", "luau-targets", "--mode", "affected"}, dirs...)})
+			f.zn(step{env: env, args: append([]string{"static-cache", "luau-targets", "--mode", "full"}, dirs...)})
+			f.zn(step{env: env, args: []string{"static-cache", "check", "--kind", "lune", "--home", "demo"}})
+			f.write(f.main+"/demo/src/m.luau", "--!strict\nreturn 10\n")
+			f.write(f.main+"/demo/src/n.luau", "--!strict\nreturn 30\n")
+			f.zn(step{env: env, args: append([]string{"static-cache", "luau-targets", "--mode", "affected"}, dirs...)})
+			f.zn(step{env: env, args: []string{"static-cache", "luau-targets", "--mode", "affected", "--base", "HEAD", "--dirs", "demo/src"}})
+			f.zn(step{env: env, args: []string{"static-cache", "check", "--kind", "lune", "--home", "demo"}})
+			got := f.verdict()
+			f.zn(step{env: env, args: []string{"static-cache", "record", "--kind", "lune", "--home", "demo", "--key", got[0]}})
+			f.zn(step{env: env, args: []string{"static-cache", "check", "--kind", "lune", "--home", "demo"}})
 		}},
 	}
 }

@@ -18,6 +18,8 @@ end
 -- comment wraps is still one sentence
 local function flat(path: string): string
 	local text = fs.readFile(`{TOP}/{path}`)
+	-- c0524 override: Go's comment marks (`//`) fold too: the trail module is Go
+	text = string.gsub(text, "\n%s*//%s*", " ")
 	return (string.gsub(string.gsub(text, "\n%-%-%s*", " "), "\n", " "))
 end
 
@@ -66,7 +68,8 @@ return t.spec(
 		end)
 
 		it("the trail module's header says it too", function()
-			local header = flat("z-nile/engine/trail.luau")
+			-- c0524 override: the trail module is the Go zn's (z-nile/engine/trail.luau is deleted); its functions have Go names
+			local header = flat("z-nile/go/internal/cmd/guardutil/trail.go")
 			t.expect(
 				has(
 					header,
@@ -75,16 +78,15 @@ return t.spec(
 			).toBe(true)
 			t.expect(has(header, "only rewrites its document in place")).toBe(true)
 			-- the comment on `read`, the fifth place the rule is stated
-			t.expect(has(header, "and renamed its id, or whose map does not parse or can't be read (`since`"))
+			t.expect(has(header, "and renamed its id, or whose map does not parse or can't be read (`Since`"))
 				.toBe(true)
 			t.expect(has(header, "starts nothing (c0138)")).toBe(true)
 			t.expect(
 				has(
 					header,
-					"pure over texts except `cuts`, `renames` and `read`, which run git and only read"
+					"pure over texts except the functions that take a context.Context, which run git and only read"
 				)
-			)
-				.toBe(true)
+			).toBe(true)
 			t.expect(has(header, "item's document also starts its life, and `read` returns a note"))
 				.toBe(false)
 		end)

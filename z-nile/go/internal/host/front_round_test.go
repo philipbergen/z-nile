@@ -31,7 +31,7 @@ func (f *frontFixture) refusedThenCleared(t *testing.T, tr *Tracker, files map[s
 	t.Helper()
 	before, head := hostTree(t, f.host), run(t, f.standing(), "rev-parse", "HEAD")
 	f.pushFrom(t, files, links)
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonCodeInTracker, want)
 	if !strings.Contains(err.Error(), "a tracker is data") {
 		t.Errorf("no reason in %q", err)
@@ -48,7 +48,7 @@ func (f *frontFixture) refusedThenCleared(t *testing.T, tr *Tracker, files map[s
 		gone[p] = nil
 	}
 	f.pushFrom(t, gone, nil)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Errorf("after removing %s: %v", want, err)
 	}
 }
@@ -71,7 +71,7 @@ func TestTheTrackerTreeIsDataOnly(t *testing.T) {
 	}
 	f := newFrontFixture(t) // one fixture: each case is pushed, refused, and taken out again
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range cases {
@@ -97,7 +97,7 @@ func TestTheTrackerTreeIsDataOnly(t *testing.T) {
 			run(t, other, "update-index", "--add", "--cacheinfo", c.mode+","+obj+","+c.path)
 			run(t, other, "commit", "-q", "-m", "entry")
 			run(t, other, "push", "-q", "origin", "main")
-			_, err := tr.Prepare(f.payload)
+			_, err := tr.Prepare()
 			refusal(t, err, ReasonCodeInTracker, c.path)
 		})
 	}
@@ -105,7 +105,7 @@ func TestTheTrackerTreeIsDataOnly(t *testing.T) {
 		f := newFrontFixture(t)
 		tr := f.located(t)
 		f.pushFrom(t, map[string]*string{"z-nile/compaction.txt": str(""), ".trackers/upstream/issues/f0001/f0001.md": str("# x\n")}, nil)
-		if _, err := tr.Prepare(f.payload); err != nil {
+		if _, err := tr.Prepare(); err != nil {
 			t.Error(err)
 		}
 	})
@@ -145,29 +145,28 @@ func TestEachTreeEntryIsDataOrRefused(t *testing.T) {
 func TestEachFileOnDiskIsDataOrRefused(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		work  bool
 		make  func(root string)
 		named string
 	}{
-		{false, func(r string) { os.WriteFile(filepath.Join(r, "AGENTS.md"), nil, 0o644) }, "AGENTS.md"},
-		{true, func(r string) { os.WriteFile(filepath.Join(r, "agents.md"), nil, 0o644) }, "agents.md"},
-		{true, func(r string) { os.MkdirAll(filepath.Join(r, ".claude"), 0o755) }, ".claude"},
-		{true, func(r string) { os.WriteFile(filepath.Join(r, ".luaurc"), nil, 0o644) }, ".luaurc"},
-		{true, func(r string) { os.WriteFile(filepath.Join(r, "zn"), nil, 0o755) }, "zn"},
-		{true, func(r string) { os.RemoveAll(filepath.Join(r, ".cache")); os.Symlink(r, filepath.Join(r, ".cache")) }, ".cache"},
-		{false, func(r string) {
+		{func(r string) { os.WriteFile(filepath.Join(r, "AGENTS.md"), nil, 0o644) }, "AGENTS.md"},
+		{func(r string) { os.WriteFile(filepath.Join(r, "agents.md"), nil, 0o644) }, "agents.md"},
+		{func(r string) { os.MkdirAll(filepath.Join(r, ".claude"), 0o755) }, ".claude"},
+		{func(r string) { os.WriteFile(filepath.Join(r, ".luaurc"), nil, 0o644) }, ".luaurc"},
+		{func(r string) { os.WriteFile(filepath.Join(r, "zn"), nil, 0o755) }, "zn"},
+		{func(r string) { os.RemoveAll(filepath.Join(r, ".cache")); os.Symlink(r, filepath.Join(r, ".cache")) }, ".cache"},
+		{func(r string) {
 			os.RemoveAll(filepath.Join(r, ".worktree"))
 			os.WriteFile(filepath.Join(r, ".worktree"), nil, 0o644)
 		}, ".worktree"},
-		{true, func(r string) { os.WriteFile(filepath.Join(r, "z-nile", ".luaurc"), nil, 0o644) }, "z-nile/.luaurc"},
-		{true, func(r string) { os.MkdirAll(filepath.Join(r, "z-nile", "bin"), 0o755) }, "z-nile/bin"},
-		{true, func(r string) { os.WriteFile(filepath.Join(r, "z-nile", "engine"), nil, 0o644) }, "z-nile/engine"},
-		{false, func(r string) { os.Symlink(r, filepath.Join(r, "z-nile", "engine")) }, "z-nile/engine"},
-		{true, func(r string) {
+		{func(r string) { os.WriteFile(filepath.Join(r, "z-nile", ".luaurc"), nil, 0o644) }, "z-nile/.luaurc"},
+		{func(r string) { os.MkdirAll(filepath.Join(r, "z-nile", "bin"), 0o755) }, "z-nile/bin"},
+		{func(r string) { os.WriteFile(filepath.Join(r, "z-nile", "engine"), nil, 0o644) }, "z-nile/engine"},
+		{func(r string) { os.Symlink(r, filepath.Join(r, "z-nile", "engine")) }, "z-nile/engine"},
+		{func(r string) {
 			os.Remove(filepath.Join(r, "z-nile", "projects.toml"))
 			os.Symlink(r, filepath.Join(r, "z-nile", "projects.toml"))
 		}, "z-nile/projects.toml"},
-		{true, func(r string) { os.RemoveAll(filepath.Join(r, "z-nile")); os.Symlink(r, filepath.Join(r, "z-nile")) }, "z-nile"},
+		{func(r string) { os.RemoveAll(filepath.Join(r, "z-nile")); os.Symlink(r, filepath.Join(r, "z-nile")) }, "z-nile"},
 	} {
 		root := realTemp(t)
 		os.MkdirAll(filepath.Join(root, "z-nile"), 0o755)
@@ -176,14 +175,11 @@ func TestEachFileOnDiskIsDataOrRefused(t *testing.T) {
 		os.MkdirAll(filepath.Join(root, ".cache", "nohooks"), 0o755)
 		os.MkdirAll(filepath.Join(root, ".worktree", "zn"), 0o755)
 		os.MkdirAll(filepath.Join(root, ".trackers", "upstream"), 0o755)
-		if err := checkFiles(root, c.work); err != nil {
+		if err := checkFiles(root); err != nil {
 			t.Fatalf("a clean checkout: %v", err)
 		}
-		if c.work {
-			os.Symlink(root, filepath.Join(root, "z-nile", "lib")) // a link of zn's is fine in the worktree
-		}
 		c.make(root)
-		refusal(t, checkFiles(root, c.work), ReasonCodeInTracker, filepath.Join(root, c.named))
+		refusal(t, checkFiles(root), ReasonCodeInTracker, filepath.Join(root, c.named))
 	}
 }
 
@@ -218,7 +214,7 @@ func TestAnIgnoredFileAtAPathZnOwnsIsRefused(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t) // one fixture: each file is made, refused, and removed again
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct{ where, path, named string }{
@@ -235,12 +231,12 @@ func TestAnIgnoredFileAtAPathZnOwnsIsRefused(t *testing.T) {
 			os.WriteFile(p, []byte("x"), 0o755)
 			tr2, err := Locate(f.host)
 			if err == nil {
-				_, err = tr2.Prepare(f.payload)
+				_, err = tr2.Prepare()
 			}
 			refusal(t, err, ReasonCodeInTracker, filepath.Join(root, c.named))
 			os.RemoveAll(filepath.Join(root, c.named)) // the way out
 			if tr2, err = Locate(f.host); err == nil {
-				_, err = tr2.Prepare(f.payload)
+				_, err = tr2.Prepare()
 			}
 			if err != nil {
 				t.Errorf("after removing it: %v", err)
@@ -260,20 +256,20 @@ func TestNoComponentZnWritesThroughIsALink(t *testing.T) {
 		f.exclude(t, "/.worktree")
 		os.Symlink(inside, filepath.Join(f.tracker_(), ".worktree"))
 		before := tree(t, inside)
-		_, err := tr.Prepare(f.payload)
+		_, err := tr.Prepare()
 		refusal(t, err, ReasonWorktree, filepath.Join(f.tracker_(), ".worktree"))
 		sameTree(t, "the link's target", before, tree(t, inside))
 	})
 	t.Run("the standing worktree's .cache", func(t *testing.T) {
 		f := newFrontFixture(t)
 		tr := f.located(t)
-		if _, err := tr.Prepare(f.payload); err != nil {
+		if _, err := tr.Prepare(); err != nil {
 			t.Fatal(err)
 		}
 		f.exclude(t, "/.cache")
 		os.RemoveAll(filepath.Join(f.standing(), ".cache"))
 		os.Symlink(f.host, filepath.Join(f.standing(), ".cache"))
-		_, err := tr.Prepare(f.payload)
+		_, err := tr.Prepare()
 		refusal(t, err, ReasonWorktree, filepath.Join(f.standing(), ".cache"))
 	})
 	t.Run(".git/info", func(t *testing.T) {
@@ -284,7 +280,7 @@ func TestNoComponentZnWritesThroughIsALink(t *testing.T) {
 		os.Rename(info, filepath.Join(elsewhere, "info"))
 		os.Symlink(filepath.Join(elsewhere, "info"), info)
 		before := tree(t, elsewhere)
-		if _, err := tr.Prepare(f.payload); err == nil {
+		if _, err := tr.Prepare(); err == nil {
 			t.Error("a linked .git/info was written through")
 		}
 		sameTree(t, "the link's target", before, tree(t, elsewhere))
@@ -311,14 +307,14 @@ func TestAPushAddressInTheWorktreesOwnConfigIsRefused(t *testing.T) {
 	f := newFrontFixture(t)
 	tr := f.located(t)
 	run(t, f.tracker_(), "config", "extensions.worktreeConfig", "true")
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	other := filepath.Join(f.base, "elsewhere-secret.git")
 	os.MkdirAll(other, 0o755)
 	run(t, other, "init", "-q", "--bare")
 	run(t, f.standing(), "config", "--worktree", "remote.origin.pushurl", other)
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonAddress, "origin")
 	if strings.Contains(err.Error(), "elsewhere-secret") {
 		t.Errorf("the address is shown: %v", err)
@@ -326,7 +322,7 @@ func TestAPushAddressInTheWorktreesOwnConfigIsRefused(t *testing.T) {
 	// a program-running key in that config is refused too
 	run(t, f.standing(), "config", "--worktree", "--unset", "remote.origin.pushurl")
 	run(t, f.standing(), "config", "--worktree", "core.hooksPath", filepath.Join(f.standing(), "upstream"))
-	if _, err := tr.Prepare(f.payload); err == nil || !strings.Contains(err.Error(), "core.hookspath") {
+	if _, err := tr.Prepare(); err == nil || !strings.Contains(err.Error(), "core.hookspath") {
 		t.Errorf("a hooksPath in the worktree's config: %v", err)
 	}
 }
@@ -420,7 +416,7 @@ func TestRefusalsUseAbsolutePathsAndSayWhatToDo(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
 	tr := f.located(t)
-	steps, err := tr.Prepare(f.payload)
+	steps, err := tr.Prepare()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +427,7 @@ func TestRefusalsUseAbsolutePathsAndSayWhatToDo(t *testing.T) {
 	run(t, f.standing(), "add", "mine.md")
 	run(t, f.standing(), "commit", "-q", "-m", "mine")
 	f.pushFrom(t, map[string]*string{"second.txt": str("2")}, nil)
-	_, err = tr.Prepare(f.payload)
+	_, err = tr.Prepare()
 	refusal(t, err, ReasonWorktree, "git -C "+f.standing()+" push")
 }
 

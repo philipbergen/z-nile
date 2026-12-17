@@ -7,15 +7,15 @@ import (
 // TrackerStages are the gate's stages between its static stages and its specs, in its order: the z-nile/ CLIs
 // `gate_tracker_stages` in z-nile/check.sh runs (R0310 final-review-001 F2, F7). They read the tracker (every watch
 // file; each item's status, design, depends_on and Touched modules), which no key covers, so finish runs them before
-// it writes a gate receipt and done runs them on a receipt hit. Mirrors proofcache.TRACKER_STAGES; TestProofCacheTrackerStages
-// holds this list to the gate's function.
+// it writes a gate receipt and done runs them on a receipt hit. TestProofCacheTrackerStages holds this list to the
+// gate's function.
 var TrackerStages = []string{"watch-check", "reach-check"}
 
-// TrackerStageArgs is the `lune` argument list of each tracker stage; base goes to reach-check, as the gate's --base does.
-func TrackerStageArgs(base string) [][]string {
+// TrackerStageCommands is the zn argv of each tracker stage; base goes to reach-check, as the gate's --base does.
+func TrackerStageCommands(base string) [][]string {
 	out := make([][]string, 0, len(TrackerStages))
 	for _, stage := range TrackerStages {
-		args := []string{"run", "z-nile/" + stage}
+		args := []string{stage}
 		if stage == "reach-check" && base != "" {
 			args = append(args, "--base", base)
 		}

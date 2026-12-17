@@ -25,7 +25,6 @@ import (
 
 const (
 	maxRounds     = 4
-	exitNotRun    = 75 // what the gate ends with when another one held the machine
 	netBranch     = "watch-net"
 	firstRunDepth = 30 // how many commits a net with no recorded pass looks back over
 	rebasedOnMain = "origin/main"
@@ -284,9 +283,6 @@ func (n *net) round(ctx context.Context) error {
 		return err
 	}
 	switch code {
-	case exitNotRun:
-		fmt.Fprintln(n.out, "watch-net: the gate did not start (another gate held the machine); nothing recorded; the next kick runs it")
-		return nil
 	case 0:
 		if err := n.recordPass(ctx, head); err != nil {
 			return err
@@ -355,9 +351,6 @@ func (n *net) slowTier(ctx context.Context, head string) error {
 		return err
 	}
 	switch code {
-	case exitNotRun:
-		fmt.Fprintln(n.out, "watch-net: the slow tier did not start (another gate held the machine); the next kick runs it")
-		return nil
 	case 0:
 		fmt.Fprintln(n.out, "watch-net: slow tier passed")
 		return nil

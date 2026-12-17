@@ -739,17 +739,14 @@ func runAffectedSpecs(ctx context.Context, e guardutil.Env, tracker *store.Track
 		return true, "", nil
 	}
 	for _, project := range tracker.Registry.Projects {
-		argv := append([]string{"run", "z-nile/affected", "--", "--project", project.Name, "--own-acceptance"}, paths...)
-		out, errOut, code, err := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "lune", argv...)
-		if err != nil || code != 0 {
+		out, errOut, ok := deliveryutil.OwnAcceptanceSpecs(ctx, e, project.Name, paths)
+		if !ok {
 			_ = os.Remove(resultsAbs)
 			return false, fmt.Sprintf("affected failed: %s", errOut), nil
 		}
 		specs := splitNonEmpty(out)
 		if len(specs) > 0 {
-			runArgs := append([]string{"run", "z-nile/specs", "--", "run", "--project", project.Name, "--out", resultsRel, "--"}, specs...)
-			ok, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", runArgs...)
-			if !ok {
+			if !deliveryutil.RunSpecs(ctx, e, append([]string{"--project", project.Name, "--out", resultsRel, "--"}, specs...)) {
 				_ = os.Remove(resultsAbs)
 				return false, fmt.Sprintf("%s: a spec the watch map selects is red", issue.ID), nil
 			}

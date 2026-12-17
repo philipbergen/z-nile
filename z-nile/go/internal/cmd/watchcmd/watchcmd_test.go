@@ -183,17 +183,15 @@ func TestNetSlowTierRed(t *testing.T) {
 	f.has(f.net(0), "defect slow-tier-red is already open")
 }
 
-func TestNetGateHeld(t *testing.T) {
+// TestNetGateExit75 is a gate that ends 75: since c0545 removed the gate queue it is a failure like any other, never "did not start".
+func TestNetGateExit75(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	f.gate("full", exitNotRun, "")
-	f.has(f.net(0), "the gate did not start")
+	f.gate("full", 75, "boom\n")
+	f.has(f.net(1), "boom", "the suite failed and named no spec")
 	if f.git(f.main, "log", "-1", "--format=%s", "origin/main") != "seed" {
-		t.Error("a gate that did not start was recorded")
+		t.Error("a failed gate was recorded as a pass")
 	}
-	f.gate("full", 0, "")
-	f.gate("slow", exitNotRun, "")
-	f.has(f.net(0), "the slow tier did not start")
 }
 
 func TestNetFailureThatNamesNoSpec(t *testing.T) {
@@ -494,4 +492,23 @@ func TestMentions(t *testing.T) {
 			t.Errorf("mentions(%q) = %v", text, got)
 		}
 	}
+}
+
+// TestBootstrapFallsBackToGo pins c0524's second tier: a z-nile spec that nothing names a source for, in a home with no Luau source
+// left, is bound to a Go source of z-nile/go, never to one of its tests.
+func TestBootstrapFallsBackToGo(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.git(f.main, "rm", "-q", "z-nile/lib/old.luau")
+	f.write("z-nile/tests/a.watch.txt", "z-nile/check.sh\n")
+	f.write("z-nile/go/a/a_test.go", "package a\n")
+	f.write("z-nile/go/b/b.go", "package b\n")
+	f.land("only Go")
+	f.write("z-nile/tests/tooling/z.spec.luau", "return {}\n")
+	f.land("a spec with no source of its own")
+	f.out.Reset()
+	if code := RunBootstrap(context.Background(), f.env, nil); code != 0 {
+		t.Fatalf("exit %d: %s%s", code, f.out, f.said)
+	}
+	f.has(f.out.String(), "z-nile/tests/tooling/z.spec.luau -> z-nile/go/b/b.go", "still empty 0\n")
 }

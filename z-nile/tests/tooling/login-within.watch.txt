@@ -1,1 +1,12 @@
-z-nile/go/cmd/zn/front_round6_test.go
+z-nile/go/cmd/zn/front.go
+z-nile/go/cmd/zn/front_review_test.go
+z-nile/go/cmd/zn/front_test.go
+z-nile/go/cmd/zn/init_test.go
+z-nile/go/cmd/zn/login_within_test.go
+z-nile/go/cmd/zn/main.go
+z-nile/go/cmd/zn/main_test.go
+z-nile/go/cmd/zn/wave_b.go
+z-nile/go/internal/host/front.go
+z-nile/go/internal/host/host.go
+z-nile/go/internal/publish/publish.go
+z-nile/go/internal/publish/redact.go

@@ -20,7 +20,7 @@ const (
 
 // portCases are the goldens, by command.
 func portCases() []portCase {
-	all := [][]portCase{trackerCases(), landCases(), boardCases(), scriptCases(), workCases(), watchCases(), dispatchCases(), guardCases()}
+	all := [][]portCase{trackerCases(), landCases(), boardCases(), scriptCases(), workCases(), watchCases(), dispatchCases(), guardCases(), cacheCases()}
 	out := []portCase{}
 	for _, cs := range all {
 		out = append(out, cs...)

@@ -43,7 +43,9 @@ local function assertStamped(dir: string, label: string)
 	end
 end
 
-local function copyTooling(top: string, dst: string)
+-- c0524 override: `withGo` copies z-nile/go too, the Luau engine's Go form, which is what tells the Go zn a fixture is a
+-- z-nile checkout (an in-repo tracker), as engine/ did; the gate's fixture goes without it, as it went without Go before
+local function copyTooling(top: string, dst: string, withGo: boolean?)
 	t.assert(process.exec("cp", { `{top}/zn`, `{dst}/zn` }).ok, "cp zn")
 	if fs.isFile(`{top}/.luaurc`) then
 		t.assert(process.exec("cp", { `{top}/.luaurc`, `{dst}/.luaurc` }).ok, "cp .luaurc")
@@ -58,9 +60,12 @@ local function copyTooling(top: string, dst: string)
 			"settings.luau",
 			"settings.toml",
 			"lib",
-			"engine",
+			if withGo then "go" else "",
 		}
 	do
+		if sub == "" then
+			continue
+		end
 		local src = `{top}/z-nile/{sub}`
 		if fs.isDir(src) or fs.isFile(src) then
 			t.assert(process.exec("cp", { "-R", src, `{dst}/z-nile/{sub}` }).ok, `cp {sub}`)
@@ -68,7 +73,7 @@ local function copyTooling(top: string, dst: string)
 	end
 end
 
-local function seedRepo(name: string): string
+local function seedRepo(name: string, withGo: boolean?): string
 	local bare = `{BASE}/{name}.git`
 	local repo = `{BASE}/{name}`
 	fs.writeDir(bare)
@@ -77,7 +82,7 @@ local function seedRepo(name: string): string
 	t.assert(process.exec("git", { "init", "-q", "-b", "main", repo }).ok, "init repo")
 	fixture.git(repo, { "config", "user.name", "c0610" })
 	fixture.git(repo, { "config", "user.email", "c0610@example.invalid" })
-	copyTooling(TOP, repo)
+	copyTooling(TOP, repo, withGo)
 	engine.registry(repo)
 	engine.roots(repo)
 	fs.writeFile(`{repo}/.gitignore`, ".cache/\n.worktree/\n")
@@ -98,7 +103,7 @@ return t.spec("c0610 metadata_never_index and backup exclude xattr stamping", fu
 			fs.writeDir(BASE)
 
 			-- Luau ./zn worktree
-			local repoL = seedRepo("wt-luau")
+			local repoL = seedRepo("wt-luau", true)
 			local rL = fixture.exec(repoL, "./zn", { "worktree", "demo-stamp" }, {
 				env = { ZN_LIVE = "off", PICKMAN_PUBLISH = "0" },
 			})
@@ -131,7 +136,7 @@ return t.spec("c0610 metadata_never_index and backup exclude xattr stamping", fu
 			})
 			t.assert(build.ok, `go build ./cmd/zn failed: {build.stderr}{build.stdout}`)
 
-			local repoG = seedRepo("wt-go")
+			local repoG = seedRepo("wt-go", true)
 			local rG = fixture.exec(repoG, goBin, { "worktree", "demo-stamp" }, {
 				env = { ZN_LIVE = "off", PICKMAN_PUBLISH = "0" },
 			})

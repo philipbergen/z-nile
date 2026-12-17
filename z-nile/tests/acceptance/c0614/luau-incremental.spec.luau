@@ -133,7 +133,11 @@ return t.spec("c0614 AC1: changed-blob incremental stylua and selene checks", fu
 	it(
 		"check.sh --affected and --static scope stylua and selene to changed-blob .luau files and skip them when zero .luau files changed",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/static-cache.luau`), "missing z-nile/static-cache.luau")
+			-- c0524: the static cache is Go (z-nile/go/internal/cmd/staticcache); z-nile/static-cache.luau is gone
+			t.assert(
+				fs.isFile(`{TOP}/z-nile/go/internal/cmd/staticcache/staticcache.go`),
+				"missing the Go static cache"
+			)
 			local repo, env, log = makeRepo("scope")
 
 			-- 1. Single changed .luau file in pickman/src/shared/a.luau + untracked hidden .trackers spec
@@ -199,7 +203,11 @@ return t.spec("c0614 AC1: changed-blob incremental stylua and selene checks", fu
 	it(
 		"check.sh falls back to full project directories when stylua.toml, selene.toml, or --full is active",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/static-cache.luau`), "missing z-nile/static-cache.luau")
+			-- c0524: the static cache is Go (z-nile/go/internal/cmd/staticcache); z-nile/static-cache.luau is gone
+			t.assert(
+				fs.isFile(`{TOP}/z-nile/go/internal/cmd/staticcache/staticcache.go`),
+				"missing the Go static cache"
+			)
 			local repo, env, log = makeRepo("fallback")
 			writeFile(`{repo}/pickman/src/shared/a.luau`, "--!strict\nreturn { a = 9 }\n")
 

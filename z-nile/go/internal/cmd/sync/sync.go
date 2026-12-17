@@ -155,17 +155,6 @@ func RunDetach(mainRoot string, environ []string) error {
 	return cmd.Start()
 }
 
-func isShebangScript(path string) bool {
-	f, err := os.Open(path)
-	if err != nil {
-		return false
-	}
-	defer func() { _ = f.Close() }()
-	var buf [2]byte
-	n, _ := f.Read(buf[:])
-	return n == 2 && buf[0] == '#' && buf[1] == '!'
-}
-
 func spawnBoardDetach(_ context.Context, env guardutil.Env, mainRoot string) error {
 	exe, err := os.Executable()
 	if err == nil && !strings.HasSuffix(exe, ".test") {
@@ -179,21 +168,7 @@ func spawnBoardDetach(_ context.Context, env guardutil.Env, mainRoot string) err
 	if info, serr := os.Stat(znBin); serr != nil || info.IsDir() {
 		return nil
 	}
-	if !isShebangScript(znBin) {
-		cmd := exec.Command(znBin, "sync", "--board-detach", mainRoot)
-		cmd.Dir = mainRoot
-		cmd.Env = cleanDetachEnv(env.Environ, 0)
-		return cmd.Run()
-	}
-	if _, serr := os.Stat(filepath.Join(mainRoot, "z-nile", "lib", "bounded.pl")); serr != nil {
-		return nil
-	}
-	perl, lerr := stateutil.LookPathInEnv("perl", mainRoot, env.Environ)
-	if lerr != nil {
-		return lerr
-	}
-	detach := `use POSIX qw(setsid _exit); my ($root, $zn) = @ARGV; chdir($root) or _exit(1); delete $ENV{ZN_BOUNDED_DEADLINE}; my $pid = fork(); die $! unless defined $pid; exit 0 if $pid > 0; setsid(); open(STDIN, "<", "/dev/null"); open(STDOUT, ">", "/dev/null"); open(STDERR, ">&STDOUT"); my $mid_pid = $$; my $mid = fork(); _exit(1) unless defined $mid; if ($mid > 0) { _exit(0); } my $t0 = 0; while (getppid() == $mid_pid && $t0 < 50) { select(undef, undef, undef, 0.02); $t0++; } _exit(1) if getppid() == $mid_pid; exec { "bash" } "bash", "-c", 'ulimit -St "$(ulimit -Ht)" 2>/dev/null; exec -a zn-sync-board perl z-nile/lib/bounded.pl --time 300 -- "$1" sync --board-only', "_", $zn; _exit(1);`
-	cmd := exec.Command(perl, "-e", detach, mainRoot, znBin)
+	cmd := exec.Command(znBin, "sync", "--board-detach", mainRoot)
 	cmd.Dir = mainRoot
 	cmd.Env = cleanDetachEnv(env.Environ, 0)
 	return cmd.Run()

@@ -256,6 +256,8 @@ tests/tooling/board.spec.luau	.trackers/invaders/issues/
 tests/tooling/board.spec.luau	.trackers/invaders/rafts/
 tests/tooling/board.spec.luau	.trackers/asteroids/issues/
 tests/tooling/board.spec.luau	.trackers/asteroids/rafts/
+tests/tooling/board.spec.luau	.trackers/artillery/issues/
+tests/tooling/board.spec.luau	.trackers/artillery/rafts/
 tests/tooling/board.spec.luau	z-nile/projects.toml
 tests/tooling/board.spec.luau	.trackers/compaction.txt
 tests/tooling/fence-inherited-env.spec.luau	.gitignore
@@ -294,16 +296,16 @@ tests/acceptance/c0239/docs.spec.luau	z-nile/skills/zz-review/SKILL.md
 tests/acceptance/c0239/docs.spec.luau	z-nile/templates/prompt.md
 tests/acceptance/c0239/docs.spec.luau	z-nile/templates/raft/check.sh
 tests/acceptance/c0239/docs.spec.luau	SETUP.md
-tests/acceptance/c0239/done.spec.luau	z-nile/engine/main.luau
-tests/acceptance/c0239/land.spec.luau	z-nile/engine/main.luau
+tests/acceptance/c0239/land.spec.luau	z-nile/go/internal/cmd/land/land.go
 tests/acceptance/c0269/titles.spec.luau	z-nile/tests/
 tests/acceptance/c0371/check-paths-homes.spec.luau	*
 # The selector does not read these lines (c0310). They do not select the meta case.
 tests/meta/bound-every-probe.spec.luau	AGENTS.md
 tests/meta/bound-every-probe.spec.luau	z-nile/skills/graduated.tsv
 tests/meta/bound-every-probe.spec.luau	z-nile/tests/acceptance/c0191/docs.spec.luau
-tests/meta/bound-every-probe.spec.luau	z-nile/lib/bounded.pl
+tests/meta/bound-every-probe.spec.luau	z-nile/go/internal/cmd/run/run.go
 tests/meta/bound-every-probe.spec.luau	scripts/hooks/pre-bash.sh
-tests/meta/bound-every-probe.spec.luau	z-nile/engine/reap.luau
+tests/meta/bound-every-probe.spec.luau	z-nile/go/internal/cmd/reap/reap.go
+tests/meta/bound-every-probe.spec.luau	z-nile/go/internal/boundcmd/boundcmd.go
 tests/acceptance/c0322/wiring.spec.luau	z-nile/engine/main.luau
 tests/acceptance/c0322/expectation.spec.luau	z-nile/tests/acceptance/c0084/commit-phase.spec.luau

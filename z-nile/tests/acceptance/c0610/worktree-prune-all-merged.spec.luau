@@ -3,6 +3,8 @@
 -- behavior without flags, prunes merged/closed prep-/capture-/raft- worktrees and clean >7d scratch
 -- worktrees with no open PR under --all-merged, and refuses dirty, unpushed, open-PR, fresh,
 -- standing, current, and gh-error worktrees (fail closed).
+-- c0524: the Luau engine is gone, so the scenario runs once, on the Go zn, and the Luau side is LUAU below: what the
+-- Luau ./zn printed and left at the merge base (6cf6759c3) on the same scenario, its fixture path as <REPO>.
 local engine = require("@tests/lib/engine")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -79,21 +81,78 @@ local function makeFakeGh(fakebin: string, prsFile: string, ghFailFile: string)
 	writeExec(`{fakebin}/gh`, script)
 end
 
-local function copyTooling(top: string, dst: string)
-	t.assert(process.exec("cp", { `{top}/zn`, `{dst}/zn` }).ok, "cp zn")
-	if fs.isFile(`{top}/.luaurc`) then
-		t.assert(process.exec("cp", { `{top}/.luaurc`, `{dst}/.luaurc` }).ok, "cp .luaurc")
-	end
-	fs.writeDir(`{dst}/z-nile`)
-	for _, sub in { ".luaurc", "roots.luau", "settings.luau", "settings.toml", "lib", "engine" } do
-		local src = `{top}/z-nile/{sub}`
-		if fs.isDir(src) or fs.isFile(src) then
-			t.assert(process.exec("cp", { "-R", src, `{dst}/z-nile/{sub}` }).ok, `cp {sub}`)
-		end
-	end
-end
+-- The Luau ./zn's results on the scenario at the merge base (captured once; see the header).
+local LUAU = {
+	all = {
+		code = 0,
+		ok = true,
+		stderr = "",
+		stdout = "kept <REPO>/.worktree/capture-reset-back (active worktree)\nkept <REPO>/.worktree/fresh-scratch (active worktree)\nremoved <REPO>/.worktree/old-scratch (stale scratch >7d)\nkept <REPO>/.worktree/prep-detached-unpushed (unpushed commits)\nkept <REPO>/.worktree/prep-dirty (dirty working tree)\nkept <REPO>/.worktree/prep-fresh (active worktree)\nkept <REPO>/.worktree/prep-open (open PR)\nkept <REPO>/.worktree/prep-synced (active worktree)\nkept <REPO>/.worktree/prep-unpushed (unpushed commits)\nkept <REPO>/.worktree/watch-net (standing worktree)\nkept <REPO>/.worktree/zn-dispatch (standing worktree)\n",
+	},
+	bad = {
+		{
+			args = "worktree-prune --bogus",
+			code = 1,
+			stderr = "usage: worktree-prune [--all-merged]\n",
+			stdout = "",
+		},
+		{
+			args = "worktree-prune extra",
+			code = 1,
+			stderr = "usage: worktree-prune [--all-merged]\n",
+			stdout = "",
+		},
+		{
+			args = "worktree-prune --all-merged extra",
+			code = 1,
+			stderr = "usage: worktree-prune [--all-merged]\n",
+			stdout = "",
+		},
+	},
+	branch = {
+		["capture-landed"] = "",
+		["old-scratch"] = "",
+		["prep-merged"] = "",
+		["raft-closed"] = "",
+	},
+	cur = {
+		code = 0,
+		ok = true,
+		stderr = "",
+		stdout = "removed <REPO>/.worktree/capture-landed (merged)\nkept <REPO>/.worktree/capture-reset-back (active worktree)\nkept <REPO>/.worktree/fresh-scratch (active worktree)\nremoved <REPO>/.worktree/old-detached (stale scratch >7d)\nskipped <REPO>/.worktree/old-scratch (it is the current directory)\nkept <REPO>/.worktree/prep-detached-unpushed (unpushed commits)\nkept <REPO>/.worktree/prep-dirty (dirty working tree)\nkept <REPO>/.worktree/prep-fresh (active worktree)\nremoved <REPO>/.worktree/prep-merged (merged)\nkept <REPO>/.worktree/prep-open (open PR)\nkept <REPO>/.worktree/prep-synced (active worktree)\nkept <REPO>/.worktree/prep-unpushed (unpushed commits)\nremoved <REPO>/.worktree/raft-closed (closed PR)\nkept <REPO>/.worktree/watch-net (standing worktree)\nkept <REPO>/.worktree/zn-dispatch (standing worktree)\n",
+	},
+	default = {
+		code = 0,
+		stderr = "",
+		stdout = "kept <REPO>/.worktree/capture-landed (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/capture-reset-back (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/fresh-scratch (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/old-detached (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/old-scratch (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/prep-detached-unpushed (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/prep-dirty (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/prep-fresh (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/prep-merged (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/prep-open (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/prep-synced (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/prep-unpushed (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/raft-closed (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/watch-net (named worktree: remove it when its PR has merged)\nkept <REPO>/.worktree/zn-dispatch (named worktree: remove it when its PR has merged)\n",
+	},
+	fail = {
+		code = 0,
+		stderr = "",
+		stdout = "kept <REPO>/.worktree/capture-landed (could not verify PR state)\nkept <REPO>/.worktree/capture-reset-back (could not verify PR state)\nkept <REPO>/.worktree/fresh-scratch (could not verify PR state)\nkept <REPO>/.worktree/old-detached (could not verify PR state)\nkept <REPO>/.worktree/old-scratch (could not verify PR state)\nkept <REPO>/.worktree/prep-detached-unpushed (could not verify PR state)\nkept <REPO>/.worktree/prep-dirty (dirty working tree)\nkept <REPO>/.worktree/prep-fresh (could not verify PR state)\nkept <REPO>/.worktree/prep-merged (could not verify PR state)\nkept <REPO>/.worktree/prep-open (could not verify PR state)\nkept <REPO>/.worktree/prep-synced (could not verify PR state)\nkept <REPO>/.worktree/prep-unpushed (could not verify PR state)\nkept <REPO>/.worktree/raft-closed (could not verify PR state)\nkept <REPO>/.worktree/watch-net (standing worktree)\nkept <REPO>/.worktree/zn-dispatch (standing worktree)\n",
+	},
+	protected = {
+		["capture-reset-back"] = true,
+		["fresh-scratch"] = true,
+		["prep-detached-unpushed"] = true,
+		["prep-dirty"] = true,
+		["prep-fresh"] = true,
+		["prep-open"] = true,
+		["prep-synced"] = true,
+		["prep-unpushed"] = true,
+		["watch-net"] = true,
+		["zn-dispatch"] = true,
+	},
+	removed = {
+		["capture-landed"] = false,
+		["old-detached"] = false,
+		["old-scratch"] = false,
+		["prep-merged"] = false,
+		["raft-closed"] = false,
+	},
+}
 
-local function seedPruneFixture(label: string, withLuau: boolean): PruneFixture
+local function seedPruneFixture(label: string): PruneFixture
 	local bare = `{BASE}/{label}.git`
 	local repo = `{BASE}/{label}`
 	local fakebin = `{BASE}/{label}-bin`
@@ -107,10 +166,13 @@ local function seedPruneFixture(label: string, withLuau: boolean): PruneFixture
 	t.assert(process.exec("git", { "init", "-q", "-b", "main", repo }).ok, "init repo")
 	fixture.git(repo, { "config", "user.name", "c0610" })
 	fixture.git(repo, { "config", "user.email", "c0610@example.invalid" })
-	-- Keep only registry/settings/tracker roots tracked so 15 git worktrees check out ~5 tiny files instead of
-	-- duplicating z-nile/engine across every worktree; place Luau engine files gitignored in repo root only.
+	-- Keep only registry/settings/tracker roots tracked so 15 git worktrees check out ~5 tiny files; the copied ./zn
+	-- stays gitignored in the repo root only.
 	engine.registry(repo)
 	engine.roots(repo)
+	-- c0524: with no engine copied, the in-repo tracker's counter file is what tells zn this is z-nile's own repository
+	-- and not a host tracking its .trackers
+	fs.writeFile(`{repo}/.trackers/next`, "issue 10 alpha-bravo-charlie\nraft 10 delta-echo-foxtrot\n")
 	if fs.isFile(`{TOP}/z-nile/settings.toml`) then
 		t.assert(
 			process.exec("cp", { `{TOP}/z-nile/settings.toml`, `{repo}/z-nile/settings.toml` }).ok,
@@ -123,12 +185,6 @@ local function seedPruneFixture(label: string, withLuau: boolean): PruneFixture
 			".cache/",
 			".worktree/",
 			"/zn",
-			"/.luaurc",
-			"/z-nile/.luaurc",
-			"/z-nile/roots.luau",
-			"/z-nile/settings.luau",
-			"/z-nile/lib/",
-			"/z-nile/engine/",
 			"",
 		}, "\n")
 	)
@@ -136,13 +192,7 @@ local function seedPruneFixture(label: string, withLuau: boolean): PruneFixture
 	fixture.git(repo, { "commit", "-qm", "seed" }, {
 		env = { GIT_COMMITTER_DATE = "2020-01-01T00:00:00Z", GIT_AUTHOR_DATE = "2020-01-01T00:00:00Z" },
 	})
-	if withLuau then
-		copyTooling(TOP, repo)
-	else
-		t.assert(process.exec("cp", { `{TOP}/zn`, `{repo}/zn` }).ok, "cp zn")
-		fs.writeDir(`{repo}/z-nile/engine`)
-		fs.writeFile(`{repo}/z-nile/engine/main.luau`, "--!strict\n")
-	end
+	t.assert(process.exec("cp", { `{TOP}/zn`, `{repo}/zn` }).ok, "cp zn")
 	fixture.git(repo, { "remote", "add", "origin", "https://github.com/example/pickman.git" })
 	fixture.git(repo, { "remote", "set-url", "--push", "origin", bare })
 	-- Fetch from bare via local push/fetch setup: use local bare for fetch too while keeping github remote check.
@@ -354,41 +404,38 @@ return t.spec("c0610 worktree-prune --all-merged", function(it)
 			fs.writeDir(BASE)
 			local goBin = buildGoZn()
 
-			local fxL = seedPruneFixture("luau-ac3", true)
-			local fxG = seedPruneFixture("go-ac3", false)
-			populateScenario(fxL)
+			local fxG = seedPruneFixture("go-ac3")
 			populateScenario(fxG)
 
 			-- 1. Reject unknown flags and extra positional args (including after boolean --all-merged) BEFORE removing anything.
-			for _, badArgs in
+			for i, badArgs in
 				{
 					{ "worktree-prune", "--bogus" },
 					{ "worktree-prune", "extra" },
 					{ "worktree-prune", "--all-merged", "extra" },
 				}
 			do
-				local badL = runPrune(fxL, "./zn", fxL.repo, badArgs, false)
+				local badL = LUAU.bad[i]
+				t.expect(badL.args).toBe(table.concat(badArgs, " "))
 				local badG = runPrune(fxG, goBin, fxG.repo, badArgs, false)
 				t.expect(badL.code).toBe(1)
 				t.expect(badG.code).toBe(1)
 				t.assert(has(badL.stderr, "usage: worktree-prune [--all-merged]"), badL.stderr)
 				t.assert(has(badG.stderr, "usage: worktree-prune [--all-merged]"), badG.stderr)
-				t.expect(fs.isDir(`{fxL.repo}/.worktree/prep-merged`)).toBe(true)
 				t.expect(fs.isDir(`{fxG.repo}/.worktree/prep-merged`)).toBe(true)
 			end
 
 			-- 2. Default worktree-prune (no --all-merged) keeps all named worktrees.
-			local dL = runPrune(fxL, "./zn", fxL.repo, { "worktree-prune" }, true)
+			local dL = LUAU.default
 			local dG = runPrune(fxG, goBin, fxG.repo, { "worktree-prune" }, true)
 			t.expect(dL.code).toBe(0)
 			t.expect(dG.code).toBe(0)
-			t.expect(fs.isDir(`{fxL.repo}/.worktree/prep-merged`)).toBe(true)
+			t.assert(has(dL.stdout, "kept <REPO>/.worktree/prep-merged "), dL.stdout)
 			t.expect(fs.isDir(`{fxG.repo}/.worktree/prep-merged`)).toBe(true)
 
 			-- 3. Fail closed when gh fails on GitHub origin: nothing (including capture-landed and old-scratch) is deleted.
-			fs.writeFile(fxL.ghFailFile, "1")
 			fs.writeFile(fxG.ghFailFile, "1")
-			local failL = runPrune(fxL, "./zn", fxL.repo, { "worktree-prune", "--all-merged" }, true)
+			local failL = LUAU.fail
 			local failG = runPrune(fxG, goBin, fxG.repo, { "worktree-prune", "--all-merged" }, true)
 			t.expect(failL.code).toBe(0)
 			t.expect(failG.code).toBe(0)
@@ -397,21 +444,14 @@ return t.spec("c0610 worktree-prune --all-merged", function(it)
 			for _, kept in
 				{ "prep-merged", "raft-closed", "capture-landed", "old-scratch", "old-detached", "prep-open" }
 			do
-				t.expect(fs.isDir(`{fxL.repo}/.worktree/{kept}`)).toBe(true)
+				t.assert(has(failL.stdout, `kept <REPO>/.worktree/{kept} `), failL.stdout)
 				t.expect(fs.isDir(`{fxG.repo}/.worktree/{kept}`)).toBe(true)
 			end
-			fs.removeFile(fxL.ghFailFile)
 			fs.removeFile(fxG.ghFailFile)
 
 			-- 4. Invoking --all-merged from inside an eligible worktree (old-scratch) skips it while removing
 			-- the other 4 eligible worktrees (and deleting their branches) with byte-for-byte Luau/Go parity.
-			local curL = runPrune(
-				fxL,
-				`{fxL.repo}/zn`,
-				`{fxL.repo}/.worktree/old-scratch`,
-				{ "worktree-prune", "--all-merged" },
-				true
-			)
+			local curL = LUAU.cur
 			local curG = runPrune(
 				fxG,
 				goBin,
@@ -421,7 +461,6 @@ return t.spec("c0610 worktree-prune --all-merged", function(it)
 			)
 			t.assert(curL.ok, `luau cur --all-merged failed: {curL.stderr}{curL.stdout}`)
 			t.assert(curG.ok, `go cur --all-merged failed: {curG.stderr}{curG.stdout}`)
-			t.expect(fs.isDir(`{fxL.repo}/.worktree/old-scratch`)).toBe(true)
 			t.expect(fs.isDir(`{fxG.repo}/.worktree/old-scratch`)).toBe(true)
 			t.assert(has(curL.stdout, "skipped") and has(curL.stdout, "current directory"), curL.stdout)
 			t.assert(has(curG.stdout, "skipped") and has(curG.stdout, "current directory"), curG.stdout)
@@ -430,26 +469,26 @@ return t.spec("c0610 worktree-prune --all-merged", function(it)
 				local esc = string.gsub(r, "([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
 				return (string.gsub(s, esc, "<REPO>"))
 			end
-			t.expect(norm(curG.stdout, fxG.repo)).toBe(norm(curL.stdout, fxL.repo))
-			t.expect(norm(curG.stderr, fxG.repo)).toBe(norm(curL.stderr, fxL.repo))
+			t.expect(norm(curG.stdout, fxG.repo)).toBe(curL.stdout)
+			t.expect(norm(curG.stderr, fxG.repo)).toBe(curL.stderr)
 
 			-- 5. Running --all-merged from the main checkout now removes old-scratch too (and deletes its branch).
-			local pL = runPrune(fxL, "./zn", fxL.repo, { "worktree-prune", "--all-merged" }, true)
+			local pL = LUAU.all
 			local pG = runPrune(fxG, goBin, fxG.repo, { "worktree-prune", "--all-merged" }, true)
 			t.assert(pL.ok, `luau --all-merged failed: {pL.stderr}{pL.stdout}`)
 			t.assert(pG.ok, `go --all-merged failed: {pG.stderr}{pG.stdout}`)
-			t.expect(norm(pG.stdout, fxG.repo)).toBe(norm(pL.stdout, fxL.repo))
-			t.expect(norm(pG.stderr, fxG.repo)).toBe(norm(pL.stderr, fxL.repo))
+			t.expect(norm(pG.stdout, fxG.repo)).toBe(pL.stdout)
+			t.expect(norm(pG.stderr, fxG.repo)).toBe(pL.stderr)
 
 			for _, removed in
 				{ "prep-merged", "raft-closed", "capture-landed", "old-scratch", "old-detached" }
 			do
-				t.expect({ form = "luau", wt = removed, exists = fs.isDir(`{fxL.repo}/.worktree/{removed}`) })
+				t.expect({ form = "luau", wt = removed, exists = LUAU.removed[removed] })
 					.toEqual({ form = "luau", wt = removed, exists = false })
 				t.expect({ form = "go", wt = removed, exists = fs.isDir(`{fxG.repo}/.worktree/{removed}`) })
 					.toEqual({ form = "go", wt = removed, exists = false })
 				if removed ~= "old-detached" then
-					t.expect(trim(fixture.git(fxL.repo, { "branch", "--list", removed }))).toBe("")
+					t.expect(LUAU.branch[removed]).toBe("")
 					t.expect(trim(fixture.git(fxG.repo, { "branch", "--list", removed }))).toBe("")
 				end
 			end
@@ -472,7 +511,7 @@ return t.spec("c0610 worktree-prune --all-merged", function(it)
 				t.expect({
 					form = "luau",
 					wt = protected,
-					exists = fs.isDir(`{fxL.repo}/.worktree/{protected}`),
+					exists = LUAU.protected[protected],
 				}).toEqual({ form = "luau", wt = protected, exists = true })
 				t.expect({
 					form = "go",

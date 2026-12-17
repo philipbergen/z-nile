@@ -1,9 +1,7 @@
 .agents/skills.json
 .github/workflows/deploy.yml
-z-nile/engine/checkpaths.luau
 z-nile/go/internal/cmd/deliveryutil/checkpaths.go
 z-nile/go/internal/cmd/deliveryutil/recording.go
-z-nile/lib/watch.luau
 z-nile/projects.toml
 z-nile/tests/lib/speccache.luau
 z-nile/tests/lib/testprojects.luau

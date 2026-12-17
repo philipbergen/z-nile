@@ -82,21 +82,49 @@ local function stubbed(name: string): string
 		`{dir}/bin/curl`,
 		'#!/bin/sh\no=; while [ $# -gt 0 ]; do [ "$1" = -o ] && o=$2; shift; done; echo "-- defs" > "$o"\n'
 	)
-	-- lune: a spec run is logged; z-nile/roots (the registry's reader for the shell, which AC1 pins) answers as it would
-	-- for this fixture's registry and folders
+	-- lune: a spec run is logged
+	-- c0524 override: z-nile/roots and z-nile/affected are the Go zn's `roots` and `affected` (the Lune scripts are
+	-- deleted); the gate's ./zn runs the stub `zn` below through ZN_GO_BIN (see `gate`)
 	write(
 		`{dir}/bin/lune`,
-		'#!/bin/sh\nif [ "$1" = --version ]; then echo "lune 0.10.5"; exit 0; fi\n'
-			.. 'if [ "$2" = z-nile/roots ] && [ "$4" = --projects ]; then\n'
+		'#!/bin/sh\nif [ "$1" = --version ]; then echo "lune 0.10.5"; exit 0; fi\n' .. log .. "exit 0\n"
+	)
+	-- c0524 override: zn: `roots` (the registry's reader for the shell, which AC1 pins) answers as it would for this
+	-- fixture's registry and folders, `affected` selects nothing, `run` runs its command (the gate's outer bound) and
+	-- `replace-file` replaces the file; every other command is logged, as the old Lune stub logged them
+	write(
+		`{dir}/bin/zn`,
+		"#!/bin/sh\n"
+			.. 'if [ "$1" = roots ] && [ "$2" = --projects ]; then\n'
 			.. '  printf "pickman\\tpickman\\tpickman/.tracker\\nz-nile\\tz-nile\\tz-nile/.tracker\\n"; exit 0\nfi\n'
-			.. 'if [ "$2" = z-nile/affected ]; then exit 0; fi\n'
-			.. 'if [ "$2" = z-nile/roots ] && [ "$4" = --luau-dirs ]; then\n'
-			.. '  if [ "$5" = pickman ]; then echo "pickman/src pickman/tests pickman/.tracker"; exit 0; fi\n'
+			.. 'if [ "$1" = affected ]; then exit 0; fi\n'
+			.. 'if [ "$1" = roots ] && [ "$2" = --luau-dirs ]; then\n'
+			.. '  if [ "$3" = pickman ]; then echo "pickman/src pickman/tests pickman/.tracker"; exit 0; fi\n'
 			.. '  echo "pickman/src pickman/tests pickman/.tracker z-nile scripts z-nile/.tracker"; exit 0\nfi\n'
+			.. 'if [ "$1" = run ]; then\n'
+			.. '  while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done\n'
+			.. '  shift; exec "$@"\nfi\n'
+			.. 'if [ "$1" = replace-file ]; then\n'
+			.. '  shift; [ "$1" = -- ] && shift\n'
+			.. '  if [ $# -eq 2 ]; then cat "$2" > "$1.stub-new"; else cat > "$1.stub-new"; fi && mv "$1.stub-new" "$1"; exit $?\nfi\n'
 			.. log
 			.. "exit 0\n"
 	)
-	for _, tool in { "stylua", "selene", "luau-lsp", "rojo", "curl", "lune" } do
+	process.exec("chmod", { "+x", `{dir}/bin/zn` })
+	-- c0524 override: the Go stages run on the copied z-nile/go in a full gate (the Luau engine they replace had no
+	-- stage of its own): go and gofmt are stubbed and logged like the other tools, so the case checks where each stage
+	-- runs and not the Go tooling's own tests; `go env GOVERSION` names a usable Go and `go build -o <out>` writes <out>
+	write(
+		`{dir}/bin/go`,
+		"#!/bin/sh\n"
+			.. 'if [ "$1" = env ] && [ "$2" = GOVERSION ]; then echo go1.25.0; exit 0; fi\n'
+			.. log
+			.. 'o=; for a; do [ "$prev" = -o ] && o=$a; prev=$a; done\n'
+			.. '[ -n "$o" ] && echo "built" > "$o"\n'
+			.. "exit 0\n"
+	)
+	write(`{dir}/bin/gofmt`, "#!/bin/sh\n" .. log .. "exit 0\n")
+	for _, tool in { "stylua", "selene", "luau-lsp", "rojo", "curl", "lune", "go", "gofmt" } do
 		process.exec("chmod", { "+x", `{dir}/bin/{tool}` })
 	end
 	return dir
@@ -112,6 +140,8 @@ local function gate(dir: string, args: { string }): (boolean, string, string)
 			PATH = `{dir}/bin:{process.env.PATH or ""}`,
 			HOME = `{dir}/home`,
 			STUB_LOG = `{dir}/calls.log`,
+			-- c0524 override: the fixture's ./zn runs the stub zn
+			ZN_GO_BIN = `{dir}/bin/zn`,
 		},
 	})
 	local log = if fs.isFile(`{dir}/calls.log`) then fs.readFile(`{dir}/calls.log`) else ""

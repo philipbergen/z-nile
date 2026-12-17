@@ -1,10 +1,4 @@
 .models.toml
-z-nile/engine/bindvet.luau
-z-nile/engine/cmd/idea.luau
-z-nile/engine/dispatcher.luau
-z-nile/engine/light.luau
-z-nile/engine/models.luau
-z-nile/engine/trackerstate.luau
 z-nile/go/internal/cmd/deliveryutil/readycheck.go
 z-nile/go/internal/cmd/dispatch/gitguard.go
 z-nile/go/internal/cmd/dispatch/guard_test.go

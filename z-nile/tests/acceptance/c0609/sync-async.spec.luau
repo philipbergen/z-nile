@@ -110,8 +110,9 @@ return t.spec("c0609 AC5: detached async sync board refresh and --sync-board", f
 			t.expect(fs.isFile(`{f.main}/{BOARD_REL}`)).toBe(true)
 			t.expect(has(fs.readFile(`{f.main}/{BOARD_REL}`), "c0911")).toBe(true)
 
-			-- Verify Luau sync.luau does not call buildBoard synchronously on default sync (uses detached spawn).
-			local syncSrc = fs.readFile(`{TOP}/z-nile/engine/cmd/sync.luau`)
+			-- Verify sync does not build the board synchronously on default sync (uses detached spawn). c0524: the Luau
+			-- sync.luau is gone, so the Go sync.go carries the switch, the board-only refresh and the reap shelter name.
+			local syncSrc = fs.readFile(`{TOP}/z-nile/go/internal/cmd/sync/sync.go`)
 			t.expect(has(syncSrc, "--sync-board")).toBe(true)
 			t.expect(has(syncSrc, "--board-only")).toBe(true)
 			t.expect(has(syncSrc, "zn-sync-board")).toBe(true)
@@ -158,9 +159,9 @@ return t.spec("c0609 AC5: detached async sync board refresh and --sync-board", f
 	)
 
 	it("reap shelters zn-sync-board under its max age while still enforcing bounded.pl deadlines", function()
-		local reapLuau = fs.readFile(`{TOP}/z-nile/engine/reap.luau`)
+		-- c0524: the Luau reap.luau is gone; the Go reap is the one reaper, and its deadlines are `zn run`'s
 		local reapGo = fs.readFile(`{TOP}/z-nile/go/internal/cmd/reap/reap.go`)
-		t.expect(has(reapLuau, "zn-sync-board")).toBe(true)
 		t.expect(has(reapGo, "zn-sync-board")).toBe(true)
+		t.expect(has(reapGo, "run --time")).toBe(true)
 	end)
 end)

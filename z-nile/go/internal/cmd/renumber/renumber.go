@@ -175,7 +175,9 @@ func itemAt(root string, reg projects.Registry, arg string) (store.Item, error) 
 	return store.Item{ID: id, Kind: kind, State: state, Dir: dir, Doc: dir + "/" + id + ".md", Root: itemRoot}, nil
 }
 
-// nextNumber reserves the next number of kind on origin/main, or, with nothing to publish to, takes the one above every id it knows.
+// nextNumber reserves the next number of kind on origin/main, or, with nothing to publish to, takes the counter's next free number (with
+// no counter, the one above every id of kind) in the local tree and on origin/main as last fetched. It refuses when origin/main cannot be
+// read there: a number not checked against it could collide again.
 func nextNumber(ctx context.Context, env guardutil.Env, reg projects.Registry, tracker *store.Tracker, kind store.Kind) (int, error) {
 	root, environ := env.RepoRoot, env.Environ
 	space := "issue"
@@ -191,9 +193,15 @@ func nextNumber(ctx context.Context, env guardutil.Env, reg projects.Registry, t
 		if err != nil || found {
 			return n, err
 		}
-	} else if c, ok := stateutil.LocalCounters(root); ok {
-		used := append(stateutil.LocalIDs(root, reg, space), stateutil.OriginIDs(ctx, root, environ, kind, publishing)...)
-		return stateutil.NextFreeID(space, c, used), nil
 	}
-	return tracker.NextAbove(kind, stateutil.OriginIDs(ctx, root, environ, kind, publishing))
+	origin, err := stateutil.OriginMainIDs(ctx, root, environ, kind)
+	if err != nil {
+		return 0, err
+	}
+	if !publishing {
+		if c, ok := stateutil.LocalCounters(root); ok {
+			return stateutil.NextFreeID(space, c, append(stateutil.LocalIDs(root, reg, space), origin...)), nil
+		}
+	}
+	return tracker.NextAbove(kind, origin)
 }

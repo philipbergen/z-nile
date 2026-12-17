@@ -1,20 +1,29 @@
 $ zn reach-check
-exit 1
+exit 0
 --- stdout
 --- stderr
-dual live command "version": present in both z-nile/go/cmd/zn/commands.go and z-nile/engine/main.luau
 $ zn reach-check
 exit 1
 --- stdout
 --- stderr
-dual live command "list": present in both z-nile/go/cmd/zn/commands.go and z-nile/engine/main.luau
-dual live command "version": present in both z-nile/go/cmd/zn/commands.go and z-nile/engine/main.luau
+demo/tests/n.spec.luau: names the retired engine alias @znile/engine/
+scripts/old.luau: root scripts Luau is retired (the engine is Go)
+z-nile/engine/cmd/list.luau: engine Luau is retired (the engine is Go)
+z-nile/engine/cmd/version.luau: engine Luau is retired (the engine is Go)
+z-nile/engine/main.luau: engine Luau is retired (the engine is Go)
+z-nile/lib/old.pl: z-nile/lib Perl is retired (the engine is Go)
+z-nile/roots.luau: a retired standalone script (zn roots is its Go form)
 $ zn reach-check --base HEAD~1
 exit 1
 --- stdout
 --- stderr
-dual live command "list": present in both z-nile/go/cmd/zn/commands.go and z-nile/engine/main.luau
-dual live command "version": present in both z-nile/go/cmd/zn/commands.go and z-nile/engine/main.luau
+demo/tests/n.spec.luau: names the retired engine alias @znile/engine/
+scripts/old.luau: root scripts Luau is retired (the engine is Go)
+z-nile/engine/cmd/list.luau: engine Luau is retired (the engine is Go)
+z-nile/engine/cmd/version.luau: engine Luau is retired (the engine is Go)
+z-nile/engine/main.luau: engine Luau is retired (the engine is Go)
+z-nile/lib/old.pl: z-nile/lib Perl is retired (the engine is Go)
+z-nile/roots.luau: a retired standalone script (zn roots is its Go form)
 $ zn reach-check --root z-nile
 exit 1
 --- stdout
@@ -29,3 +38,4 @@ exit 2
 --- stdout
 --- stderr
 reach-check: unknown argument --bogus
+usage: zn reach-check [--root <dir>] [--base <ref>]

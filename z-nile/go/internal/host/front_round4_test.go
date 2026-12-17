@@ -48,7 +48,7 @@ func TestAnotherRefNamedOriginMainIsRefused(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	other := filepath.Join(f.base, "shadow")
@@ -60,10 +60,10 @@ func TestAnotherRefNamedOriginMainIsRefused(t *testing.T) {
 	for _, ref := range []string{"refs/tags/origin/main", "refs/heads/origin/main", "refs/origin/main"} {
 		t.Run(ref, func(t *testing.T) {
 			run(t, f.tracker_(), "update-ref", ref, sha)
-			_, err := tr.Prepare(f.payload)
+			_, err := tr.Prepare()
 			refusal(t, err, ReasonShortName, ref)
 			run(t, f.tracker_(), "update-ref", "-d", ref)
-			if _, err := tr.Prepare(f.payload); err != nil {
+			if _, err := tr.Prepare(); err != nil {
 				t.Errorf("after removing %s: %v", ref, err)
 			}
 		})
@@ -71,7 +71,7 @@ func TestAnotherRefNamedOriginMainIsRefused(t *testing.T) {
 	t.Run("a tag at the judged commit itself", func(t *testing.T) {
 		judged := run(t, f.tracker_(), "rev-parse", "refs/remotes/origin/main")
 		run(t, f.tracker_(), "update-ref", "refs/tags/origin/main", judged)
-		_, err := tr.Prepare(f.payload)
+		_, err := tr.Prepare()
 		refusal(t, err, ReasonShortName, "refs/tags/origin/main")
 		run(t, f.tracker_(), "update-ref", "-d", "refs/tags/origin/main")
 	})
@@ -79,10 +79,10 @@ func TestAnotherRefNamedOriginMainIsRefused(t *testing.T) {
 		p := filepath.Join(f.tracker_(), ".git", "origin", "main")
 		os.MkdirAll(filepath.Dir(p), 0o755)
 		os.WriteFile(p, []byte(sha+"\n"), 0o644)
-		_, err := tr.Prepare(f.payload)
+		_, err := tr.Prepare()
 		refusal(t, err, ReasonShortName, p)
 		os.RemoveAll(filepath.Dir(p))
-		if _, err := tr.Prepare(f.payload); err != nil {
+		if _, err := tr.Prepare(); err != nil {
 			t.Errorf("after removing it: %v", err)
 		}
 	})
@@ -124,11 +124,11 @@ func TestAProgramAttributeIsRefusedEvenInAComment(t *testing.T) {
 	// and end to end, through the tracker
 	f := newFrontFixture(t)
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	f.pushFrom(t, map[string]*string{".gitattributes": str("\f#* filter=lfs\n")}, nil)
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonAttributes, "filter")
 }
 
@@ -149,7 +149,7 @@ func TestATopLevelNameIsPlainASCII(t *testing.T) {
 	root := realTemp(t)
 	os.MkdirAll(filepath.Join(root, "z-nile"), 0o755)
 	os.WriteFile(filepath.Join(root, ".conﬁg.luau"), nil, 0o644)
-	refusal(t, checkFiles(root, false), ReasonCodeInTracker, "g.luau")
+	refusal(t, checkFiles(root), ReasonCodeInTracker, "g.luau")
 }
 
 // P7: bidi and invisible line characters are escaped for the terminal and for the shell; an emoji joiner is not.
@@ -176,16 +176,16 @@ func TestARewoundMainMovesTheWorktree(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	before := run(t, f.tracker, "rev-parse", "main")
 	f.pushFrom(t, map[string]*string{"spam.txt": str("spam")}, nil)
-	if _, err := tr.Prepare(f.payload); err != nil { // the worktree moves to the spam commit
+	if _, err := tr.Prepare(); err != nil { // the worktree moves to the spam commit
 		t.Fatal(err)
 	}
 	run(t, f.tracker, "update-ref", "refs/heads/main", before) // the owner rewinds main upstream
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatalf("after the rewind: %v", err)
 	}
 	if got := run(t, f.standing(), "rev-parse", "HEAD"); got != before {
@@ -197,7 +197,7 @@ func TestARewoundMainMovesTheWorktree(t *testing.T) {
 	run(t, f.standing(), "commit", "-q", "-m", "mine")
 	mine := run(t, f.standing(), "rev-parse", "HEAD")
 	f.pushFrom(t, map[string]*string{"later.txt": str("2")}, nil)
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonWorktree, mine[:7])
 }
 

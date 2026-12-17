@@ -22,7 +22,12 @@ const (
 	DefaultRemote        = "origin"
 	DefaultBranch        = "main"
 	DefaultBrokerTimeout = 600 * time.Second
+	// Tombstone is what a move of the counter leaves at its old place, so an engine from before the move refuses to number.
+	Tombstone = "moved to .trackers/next (c0489): this file never parses, so a tracker engine from before the move refuses to number\n"
 )
+
+// LegacyCounters returns the places the counter had before .trackers/next, newest first.
+func LegacyCounters() []string { return []string{"z-nile/next", "tracker/next"} }
 
 // Change describes one file write or whole-directory move entry in a tracker publish.
 type Change struct {
@@ -145,7 +150,7 @@ func Allowed(p string, roots []string, counter string) bool {
 	if p == counter {
 		return true
 	}
-	if p == CounterFile || p == "z-nile/next" || p == "tracker/next" {
+	if p == CounterFile || containsStr(LegacyCounters(), p) {
 		return false
 	}
 	if strings.Contains(p, "..") || strings.HasPrefix(p, "/") {

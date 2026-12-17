@@ -55,12 +55,9 @@ func runWaveBCmd(ctx context.Context, name string, args []string, env guardutil.
 	return 1
 }
 
-func dispatchWaveB(args []string, d deps, tracker *host.Tracker, payloadDir string) (int, bool) {
+func dispatchWaveB(args []string, d deps) (int, bool) {
 	if !isWaveBCmd(args) {
 		return 0, false
-	}
-	if tracker != nil {
-		return runNativeWaveBInTracker(args, d, tracker, payloadDir), true
 	}
 	name := args[0]
 	rest := args[1:]
@@ -88,18 +85,9 @@ func dispatchWaveB(args []string, d deps, tracker *host.Tracker, payloadDir stri
 	lowerEngineCPU(d)
 	env := appendRokitBin(d.env, d.env)
 	var dir, rel string
-	if d.cwd != nil {
-		if cwd, err := d.cwd(); err == nil {
-			dir = cwd
-			if top, r, ok := gitRepoTop(cwd, env); ok {
-				dir = top
-				rel = r
-				env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
-			}
-		}
-	} else if cwd, err := os.Getwd(); err == nil {
+	if cwd := callerCwd(d); cwd != "" {
 		dir = cwd
-		if top, r, ok := gitRepoTop(cwd, env); ok {
+		if top, r, ok := d.repoTop(cwd, env); ok {
 			dir = top
 			rel = r
 			env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})
@@ -124,14 +112,16 @@ func dispatchWaveB(args []string, d deps, tracker *host.Tracker, payloadDir stri
 	return runWaveBCmd(ctx, name, rest, gEnv), true
 }
 
-func runNativeWaveBInTracker(args []string, d deps, tracker *host.Tracker, payloadDir string) int {
+// runNativeWaveBInTracker runs host-allowed `status` and `new issue` natively in Go under the tracker lock, terminal
+// output filter, sanitized environment, and post-run refresh.
+func runNativeWaveBInTracker(args []string, d deps, tracker *host.Tracker) int {
 	lock, err := host.LockTracker(tracker.Dir, 30*time.Second)
 	if err != nil {
 		fmt.Fprintf(d.stderr, "zn: %v\n", err)
 		return exitRefused
 	}
 	defer lock.Release()
-	env, err := enterTrackerNative(d, tracker, payloadDir, d.env)
+	env, err := enterTrackerNative(d, tracker, d.env)
 	if err != nil {
 		fmt.Fprintf(d.stderr, "zn: %v\n", err)
 		return exitRefused
@@ -169,12 +159,6 @@ func runNativeWaveBInTracker(args []string, d deps, tracker *host.Tracker, paylo
 	}
 	out.Flush()
 	errOut.Flush()
-	steps, err := tracker.Refresh(payloadDir)
-	for _, s := range steps {
-		fmt.Fprintln(d.stderr, "zn: "+s)
-	}
-	if err != nil {
-		fmt.Fprintf(d.stderr, "zn: the command ran, but the tracker's worktree stays where it was: %v\n", err)
-	}
+	refreshTracker(d, tracker)
 	return code
 }

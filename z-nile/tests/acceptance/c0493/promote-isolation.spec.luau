@@ -130,7 +130,8 @@ return t.spec("c0493 promote-check runs spec-isolation across projects", functio
 		t.expect(string.find(helpText, "  promote-check <R-id|issue-id>", 1, true) ~= nil).toBe(true)
 		t.expect(string.find(helpText, "type check + meta + spec-isolation?", 1, true) ~= nil).toBe(true)
 		-- c0441 override: done banner moved to z-nile/engine/cmd/done.luau
-		local mainText = fs.readFile(`{TOP}/z-nile/engine/cmd/done.luau`)
+		-- c0524 override: and to the Go done command, z-nile/go/internal/cmd/done/done.go (the Luau engine is deleted)
+		local mainText = fs.readFile(`{TOP}/z-nile/go/internal/cmd/done/done.go`)
 		t.expect(
 			string.find(
 				mainText,

@@ -213,8 +213,9 @@ func ProofDir(environ []string) string {
 	if IsDisabled(envLookup(environ, "ZN_PROOF_CACHE")) {
 		return ""
 	}
-	if explicit := strings.TrimRight(strings.TrimSpace(envLookup(environ, "ZN_PROOF_CACHE_DIR")), "/"); explicit != "" {
-		return explicit
+	// an explicit dir of only blanks or slashes names none: the cache is off, never the fallback (as the Luau proofDir)
+	if explicit := envLookup(environ, "ZN_PROOF_CACHE_DIR"); explicit != "" {
+		return strings.TrimRight(strings.TrimSpace(explicit), "/")
 	}
 	if envLookup(environ, "PICKMAN_TEST_JAIL") != "" {
 		return ""
@@ -1164,6 +1165,8 @@ func computeLuauScopeSHA(ctx context.Context, root string, environ []string, rev
 	return sha256Hex(strings.Join(lines, "\n")), true
 }
 
+// computeBaseEngineSHA keys the merge base's list of Go tooling files (z-nile/go, c0524): the whole-repo guard specs rerun
+// when it changes, as the gate reruns them when z-nile/go is touched.
 func computeBaseEngineSHA(ctx context.Context, root string, environ []string, rev string, picked []string, baseRef string) (string, bool) {
 	hasZn := false
 	for _, p := range picked {
@@ -1179,7 +1182,7 @@ func computeBaseEngineSHA(ctx context.Context, root string, environ []string, re
 	if !ok {
 		return "", false
 	}
-	out, _, code, err := gitRun(ctx, root, environ, "ls-tree", "-r", "-z", mb, "--", "z-nile/engine")
+	out, _, code, err := gitRun(ctx, root, environ, "ls-tree", "-r", "-z", mb, "--", "z-nile/go")
 	if err != nil || code != 0 {
 		return "", false
 	}
@@ -1189,12 +1192,12 @@ func computeBaseEngineSHA(ctx context.Context, root string, environ []string, re
 	}
 	paths := make([]string, 0)
 	for _, e := range ents {
-		if strings.HasSuffix(e.name, ".luau") {
+		if strings.HasSuffix(e.name, ".go") {
 			paths = append(paths, e.name)
 		}
 	}
 	sort.Strings(paths)
-	return sha256Hex("zn-base-engine-v1\n" + strings.Join(paths, "\n")), true
+	return sha256Hex("zn-base-engine-v2\n" + strings.Join(paths, "\n")), true
 }
 
 func computeBlastDigest(ctx context.Context, root string, environ []string, rev string, reg projects.Registry, projNames, changedFiles []string) (string, []string, bool) {
@@ -1254,7 +1257,7 @@ func selectSpecsFor(ctx context.Context, root string, environ []string, reg proj
 	if ownAcceptance {
 		built.Own = built.Current
 	}
-	engineTouched := includeEngineGuards && touchesAny(changedFiles, []string{"z-nile/engine"})
+	engineTouched := includeEngineGuards && touchesAny(changedFiles, []string{"z-nile/go"})
 	seen := make(map[string]bool)
 	out := make([]string, 0)
 	add := func(pName, spec string) {
@@ -1316,71 +1319,8 @@ func appPageWantedAt(root string, picked, changedFiles []string) bool {
 
 // ComputeGateInputAtRev builds GateKeyInput for rev and changedFiles, returning ok=false on any failure.
 func ComputeGateInputAtRev(ctx context.Context, root string, environ []string, rev string, changedFiles, picked []string, baseRef, defsPath string) (GateKeyInput, bool) {
-	reg, err := projects.Load(root)
-	if err != nil {
-		return GateKeyInput{}, false
-	}
-	pickedUniq := sortedUnique(picked)
-	if len(pickedUniq) == 0 {
-		return GateKeyInput{}, false
-	}
-	selectedSpecs, ok := selectSpecsFor(ctx, root, environ, reg, changedFiles, reg.Projects, false, true)
-	if !ok {
-		return GateKeyInput{}, false
-	}
-	blastProjs := append([]string(nil), pickedUniq...)
-	for _, tag := range selectedSpecs {
-		if idx := strings.IndexByte(tag, ':'); idx > 0 {
-			blastProjs = append(blastProjs, tag[:idx])
-		}
-	}
-	blastDigest, trackerRoots, ok := computeBlastDigest(ctx, root, environ, rev, reg, blastProjs, changedFiles)
-	if !ok {
-		return GateKeyInput{}, false
-	}
-	trackerLuauSHA, ok := computeTrackerLuauSHA(ctx, root, environ, rev, trackerRoots)
-	if !ok {
-		return GateKeyInput{}, false
-	}
-	luauScopeSHA, ok := computeLuauScopeSHA(ctx, root, environ, rev, changedFiles, pickedUniq, reg, baseRef)
-	if !ok {
-		return GateKeyInput{}, false
-	}
-	baseEngineSHA, ok := computeBaseEngineSHA(ctx, root, environ, rev, pickedUniq, baseRef)
-	if !ok {
-		return GateKeyInput{}, false
-	}
-	goChecks := false
-	for _, p := range pickedUniq {
-		if p == "z-nile" {
-			if st, err := os.Stat(filepath.Join(root, "z-nile", "go")); err == nil && st.IsDir() && touchesAny(changedFiles, []string{"z-nile/go"}) {
-				goChecks = true
-			}
-			break
-		}
-	}
-	appWanted := appPageWantedAt(root, pickedUniq, changedFiles)
-	needRoblox := hasRobloxSrc(root, reg, pickedUniq)
-	tp, ok := readToolPins(ctx, root, environ, rev, needRoblox, goChecks, appWanted, defsPath)
-	if !ok {
-		return GateKeyInput{}, false
-	}
-	gs, ok := readGateState(ctx, root, environ)
-	if !ok {
-		return GateKeyInput{}, false
-	}
-	return GateKeyInput{
-		PickedProjects: pickedUniq,
-		BlastDigest:    blastDigest,
-		TrackerLuauSHA: trackerLuauSHA,
-		LuauScopeSHA:   luauScopeSHA,
-		BaseEngineSHA:  baseEngineSHA,
-		ToolPins:       tp,
-		GateState:      gs,
-		SelectedSpecs:  selectedSpecs,
-		GoChecks:       goChecks,
-		AppPageWanted:  appWanted,
-	}, true
+	in, why := computeGateInputAtRevWhy(ctx, root, environ, rev, changedFiles, picked, baseRef, defsPath, GateInputOpts{})
+	return in, why == ""
 }
 
 // ComputeGateInput builds GateKeyInput for HEAD.
@@ -1397,7 +1337,7 @@ func changedFilesSince(ctx context.Context, root string, environ []string, baseR
 	if !ok {
 		return nil
 	}
-	out, _, code, err := gitRun(ctx, root, environ, "diff", "--name-only", mb+"..HEAD")
+	out, _, code, err := gitRun(ctx, root, environ, "diff", "--name-only", "--no-renames", mb+"..HEAD")
 	if err != nil || code != 0 {
 		return nil
 	}

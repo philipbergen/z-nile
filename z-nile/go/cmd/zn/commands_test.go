@@ -1,72 +1,97 @@
 package main
 
 import (
-	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	cmdquery "znile/internal/cmd/query"
 )
 
+// decoyCalls is the log the decoy lune and perl first on the test process's PATH (TestMain) append each call to.
+var decoyCalls string
+
+// utilities are the commands run answers before the front door, in the caller's folder.
+var utilities = []string{"app", "init", "install", "live", "replace-file", "run", "upgrade", "version", "wrap"}
+
+// dispatches says run has a Go runner for the command.
+func dispatches(name string) bool {
+	return slices.Contains(utilities, name) || name == "reap" || cmdquery.Handles(name) || isWaveA3Cmd(name) ||
+		isWaveBCmd([]string{name}) || isWaveB2Cmd([]string{name}) || isWaveCCmd(name) || isPortedCmd(name)
+}
+
+// c0524: nativeGoCommands is every live command, sorted and unique; each has a Go runner; each runs in Go with no Lune
+// and no Perl started; replace-file --help writes nothing and wrap with no tool exits 2.
 func TestNativeGoCommands(t *testing.T) {
-	if len(nativeGoCommands) == 0 {
-		t.Fatal("nativeGoCommands must not be empty")
+	if len(nativeGoCommands) != 84 {
+		t.Errorf("nativeGoCommands has %d commands, want 84", len(nativeGoCommands))
 	}
-	seen := make(map[string]bool, len(nativeGoCommands))
 	for i, name := range nativeGoCommands {
 		if name == "" {
 			t.Fatalf("nativeGoCommands[%d] is empty", i)
 		}
-		if seen[name] {
-			t.Fatalf("nativeGoCommands contains duplicate %q", name)
-		}
-		seen[name] = true
 		if i > 0 && nativeGoCommands[i-1] >= name {
-			t.Fatalf("nativeGoCommands not strictly sorted at %d: %q >= %q", i, nativeGoCommands[i-1], name)
+			t.Fatalf("nativeGoCommands not strictly sorted (or a duplicate) at %d: %q >= %q", i, nativeGoCommands[i-1], name)
+		}
+		if !dispatches(name) {
+			t.Errorf("%s has no Go runner", name)
+		}
+	}
+	for _, gone := range []string{"gate-queue", "help"} {
+		if slices.Contains(nativeGoCommands, gone) {
+			t.Errorf("nativeGoCommands names %s", gone)
+		}
+	}
+	for _, want := range []string{"local-limit", "preflight", "proof-cache", "reach-check", "replace-file", "settings", "static-cache", "watch-trace", "wrap"} {
+		if !slices.Contains(nativeGoCommands, want) {
+			t.Errorf("nativeGoCommands lacks %s", want)
 		}
 	}
 
-	probeArgs := map[string][]string{
+	probe := map[string][]string{
 		"app":     {"app", "--unknown-flag"},
 		"init":    {"init", "--unknown-flag"},
 		"install": {"install", "--unknown-flag"},
 		"live":    {"live"},
-		"upgrade": {"upgrade", "--help"},
+		"run":     {"run"},
+		"wrap":    {"wrap"},
 		"version": {"version"},
 	}
-
+	before, _ := os.ReadFile(decoyCalls)
 	for _, name := range nativeGoCommands {
-		args, ok := probeArgs[name]
+		args, ok := probe[name]
 		if !ok {
 			args = []string{name, "--help"}
 		}
-		f := newFake(t, true)
-		f.d.env = append(slices.Clone(f.d.env), "ZN_LIVE=off")
-		childCalled := false
-		f.d.child = func(path string, argv, env []string, _, _ io.Writer) (int, error) {
-			childCalled = true
-			return 0, nil
+		f := newFake(t, false)
+		dir := resolved(t) // in no repository: nothing a command may write is anyone's
+		f.d.cwd = func() (string, error) { return dir, nil }
+		f.d.stdin = strings.NewReader("")
+		f.d.env = append(f.d.env, "ZN_LIVE=off", "ZN_CACHE="+filepath.Join(dir, "cache"))
+		code := run(args, f.d)
+		if len(f.execs) != 0 {
+			t.Errorf("%s replaced zn with %v", name, f.execs)
 		}
-		_ = run(args, f.d)
-		if childCalled {
-			t.Fatalf("native Go command %q unexpectedly invoked child engine process", name)
+		if strings.HasPrefix(f.errOut.String(), "unknown command") {
+			t.Errorf("%s: %s", name, f.errOut.String())
 		}
-		for _, call := range f.execs {
-			if strings.Contains(call.path, "lune") || strings.Contains(call.path, "perl") {
-				t.Fatalf("native Go command %q unexpectedly invoked %q (argv=%v)", name, call.path, call.argv)
+		switch name {
+		case "replace-file":
+			if code != 0 || !strings.HasPrefix(f.out.String(), "usage: zn replace-file") {
+				t.Errorf("replace-file --help: exit %d: %q", code, f.out.String())
+			}
+			if ents, _ := os.ReadDir(dir); len(ents) != 0 {
+				t.Errorf("replace-file --help wrote %v", ents)
+			}
+		case "wrap":
+			if code != 2 || !strings.Contains(f.errOut.String(), "usage: zn wrap") {
+				t.Errorf("wrap with no tool: exit %d: %q", code, f.errOut.String())
 			}
 		}
-		if len(f.execs) != 0 {
-			t.Fatalf("native Go command %q unexpectedly called exec: %v", name, f.execs)
-		}
 	}
-
-	// Negative control: a Luau command still dispatches through embedded Lune, not Go.
-	fLuau := newFake(t, true)
-	plain := resolved(t)
-	gitOut(t, plain, "init", "-q", "-b", "main")
-	fLuau.d.cwd = func() (string, error) { return plain, nil }
-	_ = run([]string{"no-such-command"}, fLuau.d)
-	if len(fLuau.execs) == 0 || !strings.Contains(fLuau.execs[0].path, "lune") {
-		t.Fatalf("expected Luau command 'work' to invoke embedded lune, got execs=%v", fLuau.execs)
+	if after, _ := os.ReadFile(decoyCalls); len(after) != len(before) {
+		t.Errorf("a command started Lune or Perl:\n%s", after[len(before):])
 	}
 }

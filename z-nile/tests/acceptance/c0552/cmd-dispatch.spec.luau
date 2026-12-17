@@ -1,7 +1,8 @@
 --!strict
 -- c0552 AC4: cmd/zn dispatches provenance, who, record, spend, and metrics natively without Lune
 -- or Perl (verified under decoy lune/perl on PATH), enforces GuardRepoRoot (exempting READ_ONLY
--- metrics) and ZN_SPEC_TRACE, refuses all 5 in host repos (with and without payload), and keeps
+-- metrics) and ZN_SPEC_TRACE, refuses all 5 in host repos (from a standalone and a checkout's zn, the
+-- with- and without-payload runs before c0524), and keeps
 -- legacy Luau and commands.go clean (G1/G2).
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -44,64 +45,37 @@ local DISPATCH_ACCEPTANCE_GO = [==[
 package main
 
 import (
-	"archive/tar"
 	"bytes"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"znile/internal/payload"
 )
 
-func packWaveB2HostPayload(t *testing.T) payload.Payload {
+// childStarts counts every child engine start from here on: a replacement of zn (f.execs) and each call the decoy
+// lune and perl first on the test process's PATH (TestMain) log to decoyCalls.
+func childStarts(t *testing.T, f *fake) func() int {
 	t.Helper()
-	var b bytes.Buffer
-	tw := tar.NewWriter(&b)
-	files := []string{
-		"z-nile/engine/main.luau",
-		"z-nile/lib/placeholder.txt",
-		"z-nile/vendor/placeholder.txt",
-		"z-nile/templates/placeholder.txt",
-		"z-nile/roots.luau",
-		"z-nile/affected.luau",
-	}
-	for _, name := range files {
-		body := "-- placeholder\n"
-		if err := tw.WriteHeader(&tar.Header{
-			Name:     name,
-			Mode:     0o644,
-			Size:     int64(len(body)),
-			Typeflag: tar.TypeReg,
-		}); err != nil {
-			t.Fatal(err)
+	before, _ := os.ReadFile(decoyCalls)
+	execs := len(f.execs)
+	return func() int {
+		after, _ := os.ReadFile(decoyCalls)
+		n := len(f.execs) - execs
+		if len(after) > len(before) {
+			n += strings.Count(string(after[len(before):]), "\n")
 		}
-		if _, err := tw.Write([]byte(body)); err != nil {
-			t.Fatal(err)
-		}
+		return n
 	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	lune := []byte("#!/bin/sh\nexit 97\n")
-	tarBytes := b.Bytes()
-	return payload.Payload{Lune: lune, Tar: tarBytes, ID: payload.ID(lune, tarBytes)}
 }
 
 func TestC0552DispatchAcceptance(t *testing.T) {
 	t.Run("R1_host_refuses_all_five_with_and_without_payload", func(t *testing.T) {
 		for _, withPayload := range []bool{true, false} {
 			f, _, _ := initedHost(t)
-			if withPayload {
-				p := packWaveB2HostPayload(t)
-				f.d.embedded = func() (payload.Payload, bool) { return p, true }
-			} else {
-				f.d.embedded = func() (payload.Payload, bool) { return payload.Payload{}, false }
-			}
-			starts := 0
-			f.d.exec = func(string, []string, []string) error { starts++; return nil }
-			f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { starts++; return 0, nil }
+			// c0524: the payload is gone; "with" it is a standalone zn (the one that carries assets), "without" a checkout's.
+			withAssets := withPayload
+			f.d.hasAssets = func() bool { return withAssets }
+			starts := childStarts(t, f)
 
 			for _, args := range [][]string{
 				{"provenance", "record", "f0001", "confirmed"},
@@ -116,8 +90,8 @@ func TestC0552DispatchAcceptance(t *testing.T) {
 					t.Errorf("withPayload=%v host %v: exit %d, want %d (stderr=%q)", withPayload, args, code, exitRefused, f.errOut.String())
 				}
 			}
-			if starts != 0 {
-				t.Fatalf("withPayload=%v host refusals started child engine %d times", withPayload, starts)
+			if n := starts(); n != 0 {
+				t.Fatalf("withPayload=%v host refusals started child engine %d times", withPayload, n)
 			}
 		}
 	})
@@ -147,11 +121,11 @@ func TestC0552DispatchAcceptance(t *testing.T) {
 		} {
 			var out, errOut bytes.Buffer
 			d := deps{
-				embedded: func() (payload.Payload, bool) { return payload.Payload{}, false },
-				env:      append(os.Environ(), "ZN_LIVE=off"),
-				stdout:   &out,
-				stderr:   &errOut,
-				cwd:      func() (string, error) { return bareRepo, nil },
+				hasAssets: func() bool { return false },
+				env:       append(os.Environ(), "ZN_LIVE=off"),
+				stdout:    &out,
+				stderr:    &errOut,
+				cwd:       func() (string, error) { return bareRepo, nil },
 			}
 			code := run(args, d)
 			if code != 1 || !strings.Contains(errOut.String(), "refusing to run:") {
@@ -173,11 +147,11 @@ func TestC0552DispatchAcceptance(t *testing.T) {
 		}
 		var out, errOut bytes.Buffer
 		d := deps{
-			embedded: func() (payload.Payload, bool) { return payload.Payload{}, false },
-			env:      append(os.Environ(), "ZN_LIVE=off"),
-			stdout:   &out,
-			stderr:   &errOut,
-			cwd:      func() (string, error) { return sandbox, nil },
+			hasAssets: func() bool { return false },
+			env:       append(os.Environ(), "ZN_LIVE=off"),
+			stdout:    &out,
+			stderr:    &errOut,
+			cwd:       func() (string, error) { return sandbox, nil },
 		}
 		if code := run([]string{"metrics"}, d); code != 0 {
 			t.Errorf("metrics in .git-less sandbox: exit=%d stderr=%q, want 0", code, errOut.String())
@@ -208,7 +182,7 @@ return t.spec("c0552 AC4: cmd/zn Wave B2 native dispatch, guards, and host refus
 				"-v",
 				"-count=1",
 				"-run",
-				"^(TestWaveB2|TestNativeGoCommands|TestWithNoTrackerTheEngineStartsAsBefore|TestAnythingElseGoesToTheEngineUnderTheExtractedLune|TestWorkUI)",
+				"^(TestWaveB2|TestNativeGoCommands|TestWithNoTrackerACommandRunsAtTheTop|TestWorkUI)",
 				"./cmd/zn",
 			}, { cwd = goDir, env = env })
 			t.expect(wt.ok).toBe(true)
@@ -233,7 +207,7 @@ return t.spec("c0552 AC4: cmd/zn Wave B2 native dispatch, guards, and host refus
 			}, { cwd = scratchGo, env = env })
 			t.expect(acc.ok).toBe(true)
 
-			-- 4. Payload-less binary under decoy lune (exit 97) & decoy perl (exit 98) first on PATH
+			-- 4. The native binary under decoy lune (exit 97) & decoy perl (exit 98) first on PATH
 			local goBin = `{base}/zn-go`
 			local build = process.exec("go", { "build", "-o", goBin, "./cmd/zn" }, { cwd = goDir, env = env })
 			t.expect(build.ok).toBe(true)

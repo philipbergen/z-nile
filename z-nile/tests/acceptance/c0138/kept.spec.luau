@@ -1,8 +1,9 @@
 --!strict
 -- c0138 AC2: `trail.read` starts a new life at a commit that changed the compaction map and an item's document
 -- only for an item that commit renames, read from the map as the commit leaves it. Fixture under .cache/c0138-kept
--- (tests/lib/trackerfix): `./zn capture <id>` and a small Lune script that calls `trail.read` with a review filter run
--- in it. Another terminal (the fixture's `other` clone) pushes every commit; the commands only read.
+-- (tests/lib/trackerfix): `./zn capture <id>` runs in it (c0524: the Lune scripts that called the Luau `trail.read`
+-- and `trail.renames` are retired with the Luau engine). Another terminal (the fixture's `other` clone) pushes every
+-- commit; the commands only read.
 --
 -- The fixture, in commit order (design review 004 F5): items c0010 (a kept item with a first review), c0300, c0020 (done),
 -- c0500, the raft R0010, c0090, c0011, c0012, c0070; an old compaction in the retired map's file (tracker/compaction.txt,
@@ -234,62 +235,8 @@ return t.spec("c0138 a compaction starts a new life only for the ids its map ren
 		t.expect(has(head, "not followed")).toBe(false)
 	end)
 
-	it("finds a kept item's first review across the compaction", function()
-		-- trail.read with a review filter, as a first-review lookup would call it
-		local script = table.concat({
-			"local trail = req" .. 'uire("./z-nile/engine/trail")',
-			"local commits, notes = trail.read('issues', 'c0010', function(name)",
-			"\treturn string.match(name, '^design%-review%-%d+%.md$') ~= nil",
-			"end, 'HEAD')",
-			"for _, c in commits or {} do",
-			"\tprint(c.sha .. ' ' .. c.status)",
-			"end",
-			"print('notes ' .. #notes)",
-			"",
-		}, "\n")
-		fixture.git(f.main, { "pull", "-q", "origin", "main" })
-		fs.writeFile(`{f.main}/first-review.luau`, script)
-		local r = fixture.exec(f.main, "lune", { "run", "first-review.luau" })
-		t.expect(r.code).toBe(0)
-		t.expect(r.stdout).toBe(`{SHA.compact} M\n{SHA.broken} M\n{SHA.prep} A\nnotes 0\n`)
-	end)
-
-	it(
-		"reads the ids a compaction commit renames from the map it leaves, and a commit that changed no map as unreadable",
-		function()
-			-- trail.renames on four of the fixture's commits: the compaction, the commit that repeats its pairs under a new
-			-- header, a prep commit that changed no map, and the old compaction in the retired file
-			local script = table.concat({
-				"local trail = req" .. 'uire("./z-nile/engine/trail")',
-				"local process = req" .. 'uire("@lune/process")',
-				"for _, sha in process.args do",
-				"\tlocal got = trail.renames(sha)",
-				"\tlocal names = {}",
-				"\tfor id in got or {} do",
-				"\t\ttable.insert(names, id)",
-				"\tend",
-				"\ttable.sort(names)",
-				"\tprint(if got then table.concat(names, ' ') else 'nil')",
-				"end",
-				"",
-			}, "\n")
-			fs.writeFile(`{f.main}/renames.luau`, script)
-			local r = fixture.exec(
-				f.main,
-				"lune",
-				{ "run", "renames.luau", SHA.compact, SHA.again, SHA.prep, SHA.legacy, SHA.compact2 }
-			)
-			t.expect(r.code).toBe(0)
-			-- the compaction's map names c0020 c0004 c0300 c0030 c0500 (c0010 c0010 agrees); the repeat adds c0090 c0009;
-			-- the old compaction's map is the retired file's, and does not mix into the later ones; the second compaction's map
-			-- keeps every id (a whole map of pairs whose sides agree), so it renames nothing: an empty line, not nil
-			t.expect(r.stdout)
-				.toBe(
-					"c0004 c0020 c0030 c0300 c0500\nc0004 c0009 c0020 c0030 c0090 c0300 c0500\nnil\nc0070 c0700\n\n"
-				)
-		end
-	)
-
+	-- c0524 override: the two cases that ran z-nile/engine/trail.luau through a Lune script (the first-review lookup and
+	-- trail.renames) are retired with the Luau engine; the Go trail (internal/cmd/guardutil/trail.go) has its own tests
 	it("starts a new life at a renumbered id's arrival, and marks it", function()
 		local head, out = capture("c0004")
 		t.expect(has(head, `capture {SHA.compact} {P}/issues/done/c0004/c0004.md`)).toBe(true)

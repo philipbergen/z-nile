@@ -11,6 +11,24 @@ import (
 	"znile/internal/projects"
 )
 
+// An item's trail (c0111, c0119): the commits that touched an item's files under its current id, read with
+// --no-renames so a similar file of another item never stands in for it. Identity is never inferred, and an id change
+// is never followed (the user's decision on R0042 design review 013):
+//   - an item's life starts the last time its document went from absent in all of the id's folders to present (a reused
+//     number is a new life; a move or a rename in one folder is not);
+//   - a commit that changed the compaction map (tracker/compaction.txt, z-nile/compaction.txt since c0114) and the
+//     item's document also starts its life when the map as that commit leaves it names the item's id on either side of a
+//     pair whose sides differ (or does not parse or can't be read), or when the item first appears there, and ReadTrail
+//     returns the cut so capture marks that the history before it is not followed. A compaction that keeps an id and
+//     only rewrites its document in place (compact rewrites every kept document that names a renumbered id) starts
+//     nothing (c0138). Moving the map (c0114) is not a compaction.
+//
+// ReadTrail's life is the item's commits on head under its id, newest first: its last life, where a life starts at the
+// item's last appearance (Life) or at a later commit that changed a compaction map and its document and renamed its id,
+// or whose map does not parse or can't be read (`Since`; Renamed, Resets). An item's folders are its three state
+// folders under every project root that ever held items (c0114). Everything here is pure over texts except the
+// functions that take a context.Context, which run git and only read.
+
 // TrailFormat is the git log --format argument used by every trail reader.
 const TrailFormat = "--format=@@%H %ct %s%n@A%an%n@E%ae%n@P%P%n@T%(trailers:key=Co-Authored-By,valueonly,unfold,separator=%x1f)"
 

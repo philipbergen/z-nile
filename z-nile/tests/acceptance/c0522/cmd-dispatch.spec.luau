@@ -55,9 +55,6 @@ local DISPATCH_ACCEPTANCE_GO = [==[
 package main
 
 import (
-	"archive/tar"
-	"bytes"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,65 +62,22 @@ import (
 	"testing"
 
 	"znile/internal/host"
-	"znile/internal/payload"
 )
 
-func packWaveBHostPayload(t *testing.T) payload.Payload {
+// childStarts counts every child engine start from here on: a replacement of zn (f.execs) and each call the decoy
+// lune and perl first on the test process's PATH (TestMain) log to decoyCalls.
+func childStarts(t *testing.T, f *fake) func() int {
 	t.Helper()
-	root := engineRoot(t)
-	var b bytes.Buffer
-	tw := tar.NewWriter(&b)
-	realFiles := []struct {
-		rel  string
-		mode int64
-	}{
-		{"z-nile/lib/fence.sh", 0o755},
-		{"z-nile/templates/issue/doc.md", 0o644},
-		{"z-nile/templates/issue/check.sh", 0o755},
-	}
-	for _, rf := range realFiles {
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rf.rel)))
-		if err != nil {
-			t.Fatalf("read %s: %v", rf.rel, err)
+	before, _ := os.ReadFile(decoyCalls)
+	execs := len(f.execs)
+	return func() int {
+		after, _ := os.ReadFile(decoyCalls)
+		n := len(f.execs) - execs
+		if len(after) > len(before) {
+			n += strings.Count(string(after[len(before):]), "\n")
 		}
-		if err := tw.WriteHeader(&tar.Header{
-			Name:     rf.rel,
-			Mode:     rf.mode,
-			Size:     int64(len(data)),
-			Typeflag: tar.TypeReg,
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tw.Write(data); err != nil {
-			t.Fatal(err)
-		}
+		return n
 	}
-	placeholders := []string{
-		"z-nile/engine/main.luau",
-		"z-nile/vendor/placeholder.txt",
-		"z-nile/roots.luau",
-		"z-nile/affected.luau",
-	}
-	for _, name := range placeholders {
-		body := "-- placeholder\n"
-		if err := tw.WriteHeader(&tar.Header{
-			Name:     name,
-			Mode:     0o644,
-			Size:     int64(len(body)),
-			Typeflag: tar.TypeReg,
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tw.Write([]byte(body)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	lune := []byte("#!/bin/sh\nexit 97\n")
-	tarBytes := b.Bytes()
-	return payload.Payload{Lune: lune, Tar: tarBytes, ID: payload.ID(lune, tarBytes)}
 }
 
 func waveBHost(t *testing.T) (f *fake, hostDir, bare string) {
@@ -142,11 +96,8 @@ func waveBHost(t *testing.T) (f *fake, hostDir, bare string) {
 func TestC0522DispatchAcceptance(t *testing.T) {
 	t.Run("R12_host_allows_native_new_issue_and_status_refuses_others", func(t *testing.T) {
 		f, hostDir, _ := waveBHost(t)
-		p := packWaveBHostPayload(t)
-		f.d.embedded = func() (payload.Payload, bool) { return p, true }
-		starts := 0
-		f.d.exec = func(string, []string, []string) error { starts++; return nil }
-		f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { starts++; return 0, nil }
+		f.d.hasAssets = func() bool { return true } // c0524: a standalone zn, the embedded payload's successor
+		starts := childStarts(t, f)
 
 		for _, args := range [][]string{
 			{"new", "raft", "chore", "x", "c0001"},
@@ -165,8 +116,8 @@ func TestC0522DispatchAcceptance(t *testing.T) {
 				t.Errorf("host %v: exit %d, want %d (stderr=%q)", args, code, exitRefused, f.errOut.String())
 			}
 		}
-		if starts != 0 {
-			t.Fatalf("refused host commands started child engine %d times", starts)
+		if n := starts(); n != 0 {
+			t.Fatalf("refused host commands started child engine %d times", n)
 		}
 
 		// Native host new issue + status with zero child engine starts
@@ -188,18 +139,15 @@ func TestC0522DispatchAcceptance(t *testing.T) {
 		if got := strings.TrimSpace(f.out.String()); got != "new" {
 			t.Errorf("host status f0001 = %q, want %q", got, "new")
 		}
-		if starts != 0 {
-			t.Fatalf("native host new issue/status started child engine %d times", starts)
+		if n := starts(); n != 0 {
+			t.Fatalf("native host new issue/status started child engine %d times", n)
 		}
 	})
 
 	t.Run("R12_host_native_ignores_process_git_and_broker_env", func(t *testing.T) {
 		f, hostDir, bare := waveBHost(t)
-		p := packWaveBHostPayload(t)
-		f.d.embedded = func() (payload.Payload, bool) { return p, true }
-		starts := 0
-		f.d.exec = func(string, []string, []string) error { starts++; return nil }
-		f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { starts++; return 0, nil }
+		f.d.hasAssets = func() bool { return true } // c0524: a standalone zn, the embedded payload's successor
+		starts := childStarts(t, f)
 
 		hostSnap, err := openHost(t, hostDir).Snapshot()
 		if err != nil {
@@ -264,8 +212,8 @@ func TestC0522DispatchAcceptance(t *testing.T) {
 			}
 		})
 
-		if starts != 0 {
-			t.Fatalf("native host commands started child engine %d times", starts)
+		if n := starts(); n != 0 {
+			t.Fatalf("native host commands started child engine %d times", n)
 		}
 		after, err := openHost(t, hostDir).Snapshot()
 		if err != nil {
@@ -323,14 +271,12 @@ func TestC0522DispatchAcceptance(t *testing.T) {
 		foreignGit := "GIT_" + "DIR=" + filepath.Join(otherDir, ".git")
 		for _, args := range all9 {
 			f := newFake(t, false)
-			starts := 0
-			f.d.exec = func(string, []string, []string) error { starts++; return nil }
-			f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { starts++; return 0, nil }
+			starts := childStarts(t, f)
 			f.d.cwd = func() (string, error) { return subDir, nil }
 			f.d.env = append(f.d.env, "ZN_LIVE=off", foreignGit)
 			code := run(args, f.d)
-			if code != 1 || !strings.Contains(f.errOut.String(), "refusing to run: git's repository") || starts != 0 {
-				t.Errorf("GuardRepoRoot %v: code=%d starts=%d stderr=%q", args, code, starts, f.errOut.String())
+			if n := starts(); code != 1 || !strings.Contains(f.errOut.String(), "refusing to run: git's repository") || n != 0 {
+				t.Errorf("GuardRepoRoot %v: code=%d starts=%d stderr=%q", args, code, n, f.errOut.String())
 			}
 		}
 	})
@@ -363,12 +309,13 @@ return t.spec("c0522 AC4: cmd/zn Wave B native dispatch and host front-door", fu
 			local goDir = `{top}/z-nile/go`
 
 			-- 1. Jailed ./cmd/zn unit test suite (including TestWaveB, TestWaveBGuardRepoRoot, and updated host security tests;
-			-- skipping only the 7 setuid /bin/ps tests — full unskipped suite runs in check.sh outside the jail)
+			-- skipping only the setuid /bin/ps tests — full unskipped suite runs in check.sh outside the jail; c0524: the
+			-- engine-group ones went with the Lune engine, and reap's host dry run lists processes with ps)
 			local allZn = runGoTest(goDir, env, {
 				"-v",
 				"-count=1",
 				"-skip",
-				"^(TestStopAndContinueTogether|TestCtrlZWithATerminal|TestBgAfterCtrlZLeavesTheTerminalWithTheShell|TestASignalAfterTheEngineEndedIsPassedOn|TestZnInTheBackgroundLeavesTheTerminal|TestOutputToAPipeKeepsTheTerminal|TestATerminalThatIsNotZnsOwnRunsTheEngine)$",
+				"^(TestWaveAReapRunsInAHost)$",
 				"./cmd/zn",
 			})
 			t.expect(allZn.ok).toBe(true)
@@ -387,7 +334,7 @@ return t.spec("c0522 AC4: cmd/zn Wave B native dispatch and host front-door", fu
 			})
 			t.expect(acc.ok).toBe(true)
 
-			-- 4. Payload-less native binary enforces ZN_SPEC_TRACE fail-closed (exit 2) and writes valid trace
+			-- 4. The native binary enforces ZN_SPEC_TRACE fail-closed (exit 2) and writes valid trace
 			local goBin = `{base}/zn-go`
 			local build = process.exec("go", { "build", "-o", goBin, "./cmd/zn" }, { cwd = goDir, env = env })
 			t.expect(build.ok).toBe(true)

@@ -1,6 +1,4 @@
 z-nile/app/live.js
-z-nile/engine/approvewalk.luau
-z-nile/engine/themewrite.luau
 z-nile/go/internal/livecmd/notify_test.go
 z-nile/go/internal/livecmd/serve.go
 z-nile/go/internal/notify/notify.go

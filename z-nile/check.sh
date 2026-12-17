@@ -13,12 +13,24 @@
 # With no --project an affected or full run starts from every project of z-nile/projects.toml.
 # An affected run and `--static` then keep only the projects whose files changed.
 # `./zn done` runs the affected gate; `./zn land` runs `--static` (`./zn done`, `./zn land`).
-# Each --project adds one (pickman/check.sh is `--project pickman`). A project's specs run from its home, which z-nile/roots gives
+# Each --project adds one (pickman/check.sh is `--project pickman`). A project's specs run from its home, which ./zn roots gives
 # (`--projects`): z-nile/ for z-nile, pickman/ for pickman (the root belongs to no project).
 # Static stages run concurrently (z-nile/lib/par.sh); any failure fails the gate before the tests.
 # While origin/main's z-nile/settings.toml has [gate] luau_specs = "suspended" (c0581), z-nile's suite specs report SKIP
 # (the runner decides, tests/lib/suspend.luau); every stage before the specs, the Go ones included, runs and blocks (zz-test).
 set -euo pipefail
+# ./zn is the Go binary (c0524): a built <root>/.cache/bin/zn, ZN_GO_BIN or ZN_PREBUILT_ZN, else a usable Go to build one.
+# Without any of them the gate fails here with one line naming SETUP.md, before it calls ./zn at all.
+zn_usable() { # zn_usable <root>
+  local f
+  for f in "$1/.cache/bin/zn" "${ZN_GO_BIN:-}" "${ZN_PREBUILT_ZN:-}"; do
+    [[ -n $f && -f $f && -x $f ]] && return 0
+  done
+  [[ -f "$1/z-nile/lib/goenv.sh" ]] || return 1
+  # shellcheck source=/dev/null
+  source "$1/z-nile/lib/goenv.sh"
+  [[ -z $(go_status) ]]
+}
 # One measurement for the whole gate, appended to the checkout's cache. The inner run sees ZN_MEASURED and does
 # not measure again. A row that cannot be written does not fail the gate, and nothing under a tracked path is written.
 if [[ -z "${ZN_MEASURED:-}" ]]; then
@@ -45,10 +57,13 @@ if [[ -z "${ZN_MEASURED:-}" ]]; then
     fi
   fi
   export ZN_TOP="$root"
+  # ZN_RUN_ROW is the one row the bounded run below writes for the gate (c0524: ./zn run resets ZN_MEASURE_* itself)
   if [[ "$mode" == plan ]]; then
     unset ZN_MEASURE_BUFFER ZN_RUN_RECORD
+    export ZN_RUN_ROW=-
   else
     export ZN_MEASURE_BUFFER=1
+    export ZN_RUN_ROW=$'test\ttest\t'"$mode"
   fi
   export ZN_MEASURE_KIND=test
   export ZN_MEASURE_PHASE=test
@@ -57,13 +72,17 @@ if [[ -z "${ZN_MEASURED:-}" ]]; then
   ZN_MEASURE_HEAD="$(git -C "$root" rev-parse HEAD 2>/dev/null || true)"
   if [[ "$ZN_MEASURE_BRANCH" == "HEAD" ]]; then ZN_MEASURE_BRANCH=""; fi
   export ZN_MEASURE_BRANCH ZN_MEASURE_HEAD
+  zn_usable "$root" || {
+    echo "check.sh: ./zn needs Go 1.24 or newer to build (SETUP.md), or a built .cache/bin/zn" >&2
+    exit 1
+  }
   # d0426: spec runs leak kernel memory until a reboot; say so, or refuse, before starting (not for --plan, which runs nothing)
   if [[ "$mode" != plan ]]; then
     . "$root/z-nile/lib/kzone.sh"
     kzone_guard || exit 1
   fi
   set +e
-  perl "$root/z-nile/lib/bounded.pl" --time 3600 -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"
+  "$root/zn" run --time 3600 -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"
   code=$?
   set -e
   exit "$code"
@@ -112,11 +131,11 @@ if [[ -n ${ZN_SCRATCH_DIR:-} ]]; then
   scratch_phys=$(zn_validate_scratch_dir "$ZN_SCRATCH_DIR" "$_zn_here" ${_zn_common:+"$_zn_common"} ${_zn_main:+"$_zn_main"}) || exit 2
 fi
 
-# The projects: name, home and root, one per line, from the registry's reader for the shell (z-nile/roots, c0114). A
-# tree without it predates c0114: its one project lives at the root, with its places there.
-if [[ -f z-nile/roots.luau ]]; then
-  registry=$(lune run z-nile/roots -- --projects) ||
-    { echo "check.sh: z-nile/projects.toml does not parse (lune run z-nile/roots)" >&2; exit 1; }
+# The projects: name, home and root, one per line, from the registry's reader for the shell (./zn roots, c0114). A
+# tree without the registry predates c0114: its one project lives at the root, with its places there.
+if [[ -f z-nile/projects.toml ]]; then
+  registry=$(./zn roots --projects) ||
+    { echo "check.sh: z-nile/projects.toml does not parse (./zn roots)" >&2; exit 1; }
 else
   registry=$'pickman\t.\ttracker'
 fi
@@ -136,7 +155,7 @@ narrow= # set: an empty wanted list means no project, not every project
 # An affected or static run with no --project keeps the projects whose files changed. A path that forces every
 # project (zn, scripts/, the root configs) keeps them all. --full and an explicit --project are not narrowed.
 if [[ $mode == affected || $mode == static ]] && [[ ${#wanted[@]} -eq 0 ]]; then
-  static_out=$(lune run z-nile/affected -- --static ${base_args[@]+"${base_args[@]}"}) || {
+  static_out=$(./zn affected --static ${base_args[@]+"${base_args[@]}"}) || {
     echo "check.sh: could not read which projects changed" >&2
     exit 1
   }
@@ -181,7 +200,7 @@ app_page_wanted() {
   [[ -n $found ]] || return 1
   [[ ${mode:-affected} == full ]] && return 0
   local touched
-  touched=$(lune run z-nile/affected -- --touches z-nile/app \
+  touched=$(./zn affected --touches z-nile/app \
     --touches z-nile/tests/tooling/app-page-harness.js \
     --touches z-nile/tests/tooling/app-surfaces.node.js \
     --touches z-nile/tests/tooling/app-live.node.js \
@@ -243,9 +262,9 @@ for i in "${!names[@]}"; do
   for f in "${p}"*.project.json; do [[ -f $f ]] && places+=("$h|$f"); done
 done
 
-if [[ -f z-nile/roots.luau ]]; then
+if [[ -f z-nile/projects.toml ]]; then
   # shellcheck disable=SC2207
-  LUAU_DIRS=($(lune run z-nile/roots -- --luau-dirs ${wanted[@]+"${wanted[@]}"})) || exit 1
+  LUAU_DIRS=($(./zn roots --luau-dirs ${wanted[@]+"${wanted[@]}"})) || exit 1
 else
   for d in src tests scripts tracker; do [[ -d $d ]] && LUAU_DIRS+=("$d"); done
 fi
@@ -255,8 +274,8 @@ git rev-parse --is-inside-work-tree >/dev/null 2>&1 && in_git_repo=1
 
 STYLUA_TARGETS=(${LUAU_DIRS[@]+"${LUAU_DIRS[@]}"})
 SELENE_TARGETS=(${LUAU_DIRS[@]+"${LUAU_DIRS[@]}"})
-if [[ -n $in_git_repo && ${#LUAU_DIRS[@]} -gt 0 && -f z-nile/static-cache.luau && ( $mode == affected || $mode == static ) ]]; then
-  if luau_plan_out=$(lune run z-nile/static-cache -- luau-targets --mode "$mode" ${base_args[@]+"${base_args[@]}"} --dirs "${LUAU_DIRS[@]}" 2>/dev/null) && [[ -n $luau_plan_out ]]; then
+if [[ -n $in_git_repo && ${#LUAU_DIRS[@]} -gt 0 && -x ./zn && ( $mode == affected || $mode == static ) ]]; then
+  if luau_plan_out=$(./zn static-cache luau-targets --mode "$mode" ${base_args[@]+"${base_args[@]}"} --dirs "${LUAU_DIRS[@]}" 2>/dev/null) && [[ -n $luau_plan_out ]]; then
     STYLUA_TARGETS=()
     SELENE_TARGETS=()
     while IFS=$'\t' read -r sc_tool sc_kind sc_target; do
@@ -273,11 +292,11 @@ if [[ -n $in_git_repo && ${#LUAU_DIRS[@]} -gt 0 && -f z-nile/static-cache.luau &
 fi
 
 static_cache_active() {
-  [[ -n $in_git_repo && -f z-nile/static-cache.luau && ( $mode == affected || $mode == static ) && ${ZN_STATIC_CACHE:-} != off ]]
+  [[ -n $in_git_repo && -x ./zn && ( $mode == affected || $mode == static ) && ${ZN_STATIC_CACHE:-} != off ]]
 }
 static_cache_query() {
   local kind=$1 home=$2 proj=${3:-} defs_p=${4:-}
-  local cmd=(lune run z-nile/static-cache -- check --kind "$kind" --home "$home")
+  local cmd=(./zn static-cache check --kind "$kind" --home "$home")
   [[ -n $proj ]] && cmd+=(--project-file "$proj")
   [[ -n $defs_p ]] && cmd+=(--defs "$defs_p")
   "${cmd[@]}" 2>/dev/null || echo MISS
@@ -308,7 +327,7 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
   if [[ $mode == full ]]; then
     go_checks=1
   else
-    touched=$(lune run z-nile/affected -- --touches z-nile/go ${base_args[@]+"${base_args[@]}"}) || {
+    touched=$(./zn affected --touches z-nile/go ${base_args[@]+"${base_args[@]}"}) || {
       echo "check.sh: could not read whether z-nile/go changed" >&2
       exit 1
     }
@@ -337,13 +356,13 @@ for i in "${!names[@]}"; do
 done
 picked_csv=$(IFS=,; printf '%s' "${picked_names[*]-}")
 proof_cache_active() {
-  [[ -n $in_git_repo && -f z-nile/proof-cache.luau && $mode == affected && ${ZN_PROOF_CACHE:-} != off && -n $picked_csv ]]
+  [[ -n $in_git_repo && -x ./zn && $mode == affected && ${ZN_PROOF_CACHE:-} != off && -n $picked_csv ]]
 }
 proof_cache_query() {
   local gc=0 ap=0
   [[ -n ${go_checks:-} ]] && gc=1
   if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then ap=1; fi
-  lune run z-nile/proof-cache -- check-gate --projects "$picked_csv" \
+  ./zn proof-cache check-gate --projects "$picked_csv" \
     ${base_args[@]+"${base_args[@]}"} --defs "$defs" --go-checks "$gc" --app-page "$ap" 2>/dev/null || echo SKIP
 }
 if [[ -n $plan ]]; then
@@ -381,7 +400,6 @@ if [[ -n $plan ]]; then
   done
   { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/skills ]] && printf 'skills: %s\n' .claude/skills
   { [[ $mode == full ]] || picked z-nile; } && [[ -d .agents ]] && printf 'agents parity: %s\n' .agents
-  { [[ $mode == full ]] || picked z-nile; } && [[ -d z-nile/engine ]] && printf 'engine locals: %s\n' z-nile/engine
   { [[ $mode == full ]] || picked z-nile; } && app_page_wanted && printf 'app page (node): %s\n' z-nile/app
   [[ -n $go_note ]] && printf '%s\n' "$go_note"
   [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
@@ -389,6 +407,7 @@ if [[ -n $plan ]]; then
     printf 'go format: gofmt -l z-nile/go\ngo vet: go vet ./... in z-nile/go\ngo signal-guard: go run ./cmd/sigguard . in z-nile/go\ngo test: pickman_signal_jail -- go test ./... in z-nile/go\n'
   fi
   [[ -n $go_build ]] && printf 'go build: znlive\n'
+  [[ -n $go_build && -d z-nile/go/cmd/zn ]] && printf 'go build: zn\n'
   for i in "${!names[@]}"; do
     picked "${names[$i]}" || continue
     [[ -d $(prefix "${homes[$i]}")tests ]] && printf 'specs: %s, from %s\n' "${names[$i]}" "${homes[$i]}"
@@ -430,7 +449,7 @@ for i in "${!names[@]}"; do
   c="$(prefix "${homes[$i]}").cache"
   mkdir -p "$c"
   # A spec may have swapped a symlink in at the top of .cache (the jail can't refuse a swap, c0077 E1): unlink every
-  # one, never following it, before anything here writes there. Writes under .cache then go through replace-file.pl,
+  # one, never following it, before anything here writes there. Writes under .cache then go through ./zn replace-file,
   # which renames a fresh file into place, so a link swapped in later is replaced instead of written through.
   find "$c" -mindepth 1 -maxdepth 1 -type l -exec rm -f {} +
   zn_stamp_no_index "$c" || exit 1
@@ -445,19 +464,19 @@ if [[ ${#srcs[@]} -gt 0 && ( ! -s $defs || -L $defs ) ]]; then
   t=$(mktemp "${TMPDIR:-/tmp}/globalTypes.XXXXXX")
   curl -fsSL -o "$t" https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.None.d.luau ||
     { rm -f "$t"; echo "check.sh: could not download the Luau global types (globalTypes.d.luau)" >&2; exit 1; }
-  perl z-nile/lib/replace-file.pl "$defs" "$t" || { rm -f "$t"; exit 1; }
+  ./zn replace-file "$defs" "$t" || { rm -f "$t"; exit 1; }
   rm -f "$t"
 fi
 # The gate's tracker stages, between its static stages and its specs: watch-check (every watch file names a path and
-# parses) and reach-check (each item's Touched modules against its status, design and depends_on). They read tracker
-# files no proof key covers, so they run on a receipt hit too. This is the one list: finish and done run the same
-# stages from proofcache.TRACKER_STAGES, and proof-cache.spec holds the two to each other (R0310 final-review-001 F7).
+# parses) and reach-check (no legacy engine Luau, lib Perl or Lune packaging came back, c0524). watch-check reads
+# tracker files no proof key covers, so both run on a receipt hit too. This is the one list: finish and done run the same
+# stages from proofcache.TrackerStages, and TestProofCacheTrackerStages holds the two to each other (R0310 F7).
 gate_tracker_stages() { # gate_tracker_stages [--base REF]
-  if ! lune run z-nile/watch-check; then
+  if ! ./zn watch-check; then
     echo "watch-check failed" >&2
     return 1
   fi
-  if ! lune run z-nile/reach-check "$@"; then
+  if ! ./zn reach-check "$@"; then
     echo "reach-check failed" >&2
     return 1
   fi
@@ -485,11 +504,11 @@ report=
 trap '[[ -n ${report:-} ]] && rm -f "$report"; zn_sweep_tmpdir "${TMPDIR:-/tmp}"' EXIT
 
 build_place() { # $1 the output file, then the build command. rojo writes through a symlink at its output path,
-  # so it builds in a fresh folder outside and the result is renamed in (replace-file.pl); the folder always goes
+  # so it builds in a fresh folder outside and the result is renamed in (./zn replace-file); the folder always goes
   local out=$1 d rc
   shift
   d=$(mktemp -d "${TMPDIR:-/tmp}/check-build.XXXXXX") || return 1
-  "$@" -o "$d/$(basename "$out")" && perl z-nile/lib/replace-file.pl "$out" "$d/$(basename "$out")"
+  "$@" -o "$d/$(basename "$out")" && ./zn replace-file "$out" "$d/$(basename "$out")"
   rc=$?
   rm -rf "$d"
   return $rc
@@ -592,9 +611,6 @@ fi
 if [[ -d .agents ]] && { [[ $mode == full ]] || picked z-nile; }; then
   par_start "agents parity (./zn doctor --parity)" ./zn doctor --parity
 fi
-if [[ -d z-nile/engine ]] && { [[ $mode == full ]] || picked z-nile; }; then
-  par_start "engine locals (lune run z-nile/local-limit)" lune run z-nile/local-limit
-fi
 if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then
   par_start "app page (node)" app_page
 fi
@@ -609,7 +625,7 @@ go_format() {
 go_test_flags() {
   local cache_flag="-count=1"
   if [[ ${mode:-affected} != full && -z ${ZN_GO_TEST_CACHE:-} ]]; then
-    if [[ $(lune run z-nile/settings -- --gate go_test_cache 2>/dev/null) == on ]]; then
+    if [[ $(./zn settings --gate go_test_cache 2>/dev/null) == on ]]; then
       cache_flag=""
     fi
   fi
@@ -638,13 +654,16 @@ fi
 if [[ -n $go_build ]]; then
   par_start "go build (znlive)" bash z-nile/lib/gobuild.sh "$root_dir" "$root_dir/.cache/bin/znlive"
 fi
+if [[ -n $go_build && -d z-nile/go/cmd/zn ]]; then
+  par_start "go build (zn)" bash z-nile/lib/gobuild.sh "$root_dir" "$root_dir/.cache/bin/zn" --cmd zn
+fi
 report=$(mktemp "${TMPDIR:-/tmp}/gate-report.XXXXXX")
 par_wait >"$report" || { cat "$report"; exit 1; }
 cat "$report"
 if static_cache_active && [[ ${#pending_cache_records[@]} -gt 0 ]]; then
   for rec in "${pending_cache_records[@]}"; do
     IFS='|' read -r rc_kind rc_home rc_proj rc_key <<< "$rec"
-    rc_args=(lune run z-nile/static-cache -- record --kind "$rc_kind" --home "$rc_home" --key "$rc_key")
+    rc_args=(./zn static-cache record --kind "$rc_kind" --home "$rc_home" --key "$rc_key")
     [[ -n $rc_proj ]] && rc_args+=(--project-file "$rc_proj")
     "${rc_args[@]}" >/dev/null 2>&1 || true
   done
@@ -685,14 +704,15 @@ for i in "${!names[@]}"; do
   elif [[ $mode == slow ]]; then
     run_specs "$h" --slow
   else
-    selection=$(lune run z-nile/affected -- --project "$n" ${base_args[@]+"${base_args[@]}"})
+    selection=$(./zn affected --project "$n" ${base_args[@]+"${base_args[@]}"})
     if [[ $selection == ALL ]]; then
       echo "check.sh: affected printed ALL; a change never falls back to every spec" >&2
       exit 1
     fi
     if [[ $n == z-nile ]]; then
-      engine_touched=$(lune run z-nile/affected -- --touches z-nile/engine ${base_args[@]+"${base_args[@]}"}) || {
-        echo "check.sh: could not read whether z-nile/engine changed" >&2
+      # the whole-repo guard specs scan the Go tooling's files: a change to z-nile/go reruns them (c0524 G7)
+      engine_touched=$(./zn affected --touches z-nile/go ${base_args[@]+"${base_args[@]}"}) || {
+        echo "check.sh: could not read whether z-nile/go changed" >&2
         exit 1
       }
       if [[ $engine_touched == yes ]]; then
@@ -726,7 +746,7 @@ for i in "${!names[@]}"; do
 done
 
 if [[ -n ${proof_record_key:-} && -n ${proof_record_head:-} && -n ${proof_record_blast:-} ]] && proof_cache_active; then
-  lune run z-nile/proof-cache -- record-gate --key "$proof_record_key" --head "$proof_record_head" --blast-sha "$proof_record_blast" >/dev/null 2>&1 || true
+  ./zn proof-cache record-gate --key "$proof_record_key" --head "$proof_record_head" --blast-sha "$proof_record_blast" >/dev/null 2>&1 || true
 fi
 
 printf '\ngate wall time: %ss\n' "$(par_elapsed "$gate_start" "$(par_now)")"

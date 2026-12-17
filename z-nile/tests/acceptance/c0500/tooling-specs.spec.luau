@@ -3,9 +3,15 @@
 -- models-activities, review-record) pass on the real root .models.toml, pass when every configured
 -- model string in root .models.toml is swapped to another valid non-xhigh lineup, and still fail
 -- when their structural invariants are violated (while c0474/review-table-checks stays green).
+-- c0524 override: the six were white-box Luau over the engine's models code and were deleted with it. Each now runs
+-- in its Go form: a check of the c0500 lineup driver (./lineup) holding the spec's cases that read the root
+-- .models.toml (for model-cmd, review-record and work-can, the cases this spec once picked by name); their cases on
+-- synthetic tables are Go unit tests of guardutil and model.
+-- c0474/review-table-checks still runs as Luau.
 local engine = require("@tests/lib/engine")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
+local lineup = require("./lineup")
 local process = require("@lune/process")
 local renamed = require("@tests/lib/renamed")
 local t = require("@tests/lib/t")
@@ -23,6 +29,16 @@ local TOOL_SPECS: { string } = {
 	"tests/tooling/models-activities.spec.luau",
 	"tests/tooling/review-record.spec.luau",
 }
+-- the lineup driver's check that is each tooling spec's Go form
+local CHECK: { [string]: string } = {
+	["tests/tooling/models-pin.spec.luau"] = "models-pin",
+	["tests/tooling/models-review-table.spec.luau"] = "models-review-table",
+	["tests/tooling/work-can.spec.luau"] = "work-can",
+	["tests/tooling/model-cmd.spec.luau"] = "model-cmd",
+	["tests/tooling/models-activities.spec.luau"] = "models-activities",
+	["tests/tooling/review-record.spec.luau"] = "review-record",
+}
+local DRIVER = `{BASE}-go/driver`
 
 local REVIEW_TABLE_CHECKS = `{ACC}/{renamed.id("c0474")}/review-table-checks.spec.luau`
 
@@ -100,9 +116,9 @@ local function buildFixtureRepo(): string
 	cp(`{TOP}/z-nile/tests/lib`, `{repo}/z-nile/tests/lib`)
 	cp(`{TOP}/z-nile/tests/fixtures/models`, `{repo}/z-nile/tests/fixtures/models`)
 	fs.writeFile(`{repo}/z-nile/run_spec.luau`, makeRunnerScript())
-	local allCopy = table.clone(TOOL_SPECS)
-	table.insert(allCopy, REVIEW_TABLE_CHECKS)
-	for _, rel in allCopy do
+	lineup.build(TOP, HERE, `{BASE}-go`)
+	-- review-table-checks reads the lineup driver's source (c0524)
+	for _, rel in { REVIEW_TABLE_CHECKS, `{ACC}/c0500/lineup.luau` } do
 		local dir = string.match(`{repo}/z-nile/{rel}`, "^(.*)/[^/]+$") :: string
 		fs.writeDir(dir)
 		fs.writeFile(`{repo}/z-nile/{rel}`, fs.readFile(`{TOP}/z-nile/{rel}`))
@@ -121,30 +137,15 @@ local function commitModels(repo: string, content: string)
 	fixture.git(repo, { "update-ref", "refs/remotes/origin/main", "HEAD" })
 end
 
-local ROOT_FILTERS: { [string]: { string } } = {
-	["tests/tooling/model-cmd.spec.luau"] = { "legacy walk", "live root" },
-	["tests/tooling/review-record.spec.luau"] = { "a dispatched review" },
-	["tests/tooling/work-can.spec.luau"] = {
-		"the repository's own table",
-		"filtered by the model its transcript names",
-		"sent at registration",
-		"refuses the registration's model",
-		"with a real daemon",
-		"origin/main",
-	},
-}
-
 local function runSpec(repo: string, rel: string, failFast: boolean?): fixture.Result
+	local check = CHECK[rel]
+	if check then
+		local d = process.exec(DRIVER, { check, repo, `{BASE}/scratch` }, { cwd = repo })
+		return { ok = d.ok, code = d.code, stdout = d.stdout, stderr = d.stderr }
+	end
 	local args = { "run", "run_spec.luau", "--", `./{rel}` }
 	if failFast then
 		table.insert(args, "--fail-fast")
-	end
-	local filters = ROOT_FILTERS[rel]
-	if filters then
-		for _, pat in filters do
-			table.insert(args, "--match")
-			table.insert(args, pat)
-		end
 	end
 	local r = process.exec("lune", args, { cwd = `{repo}/z-nile` })
 	return { ok = r.ok, code = r.code, stdout = r.stdout, stderr = r.stderr }

@@ -1,10 +1,14 @@
 package main
 
 import (
-	"io"
+	"bytes"
+	"context"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -16,19 +20,14 @@ func TestWaveARunReapNativeWithoutPayload(t *testing.T) {
 	work := resolved(t)
 	fRun.d.cwd = func() (string, error) { return work, nil }
 	fRun.d.env = append(fRun.d.env, "ZN_MEASURED=1")
-	childCalled := false
-	fRun.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) {
-		childCalled = true
-		return 0, nil
-	}
 	if code := run([]string{"run", "--time", "10", "--", "sh", "-c", "echo wave-a-ok"}, fRun.d); code != 0 {
 		t.Fatalf("native zn run exit=%d stdout=%q stderr=%q", code, fRun.out.String(), fRun.errOut.String())
 	}
 	if fRun.out.String() != "wave-a-ok\n" {
 		t.Fatalf("native zn run stdout=%q", fRun.out.String())
 	}
-	if len(fRun.execs) != 0 || childCalled {
-		t.Fatalf("native zn run invoked exec/child: execs=%v child=%v", fRun.execs, childCalled)
+	if len(fRun.execs) != 0 {
+		t.Fatalf("native zn run invoked exec: execs=%v", fRun.execs)
 	}
 	if _, err := os.Stat(filepath.Join(homeOf(fRun), ".cache")); err == nil {
 		t.Fatal("native zn run extracted payload cache")
@@ -50,36 +49,62 @@ func TestWaveARunReapNativeWithoutPayload(t *testing.T) {
 	}
 }
 
-func TestWaveAHostRefusal(t *testing.T) {
+// TestWaveAReapRunsInAHost: reap passes no front door (c0524): in a host it runs as anywhere else, standalone or a
+// checkout's, and starts nothing. Only dry runs: a test never reaps for real.
+func TestWaveAReapRunsInAHost(t *testing.T) {
 	t.Parallel()
-
-	for _, embedded := range []bool{true, false} {
-		name := "without-payload"
-		if embedded {
-			name = "with-payload"
+	for _, standalone := range []bool{true, false} {
+		fHost, hostDir, _ := initedHost(t)
+		f := newFake(t, standalone)
+		f.d.env = fHost.d.env
+		f.d.cwd = func() (string, error) { return hostDir, nil }
+		f.d.reapExec, f.d.reapSignal = reapStandIns(t)
+		for _, args := range [][]string{{"reap", "--dry-run"}, {"reap", "--dry-run", "--auto"}} {
+			f.out.Reset()
+			f.errOut.Reset()
+			if code := run(args, f.d); code != 0 || strings.Contains(f.errOut.String(), "host repository") || len(f.execs) != 0 {
+				t.Errorf("standalone=%v %v: exit %d, execs %v, stderr %q", standalone, args, code, f.execs, f.errOut.String())
+			}
 		}
-		t.Run(name, func(t *testing.T) {
-			fHost, hostDir, _ := initedHost(t)
-			f := newFake(t, embedded)
-			f.d.env = fHost.d.env
-			f.d.cwd = func() (string, error) { return hostDir, nil }
-			for _, args := range [][]string{
-				{"reap"},
-				{"reap", "--auto"},
-			} {
-				f.out.Reset()
-				f.errOut.Reset()
-				code := run(args, f.d)
-				if code != exitRefused {
-					t.Errorf("embedded=%v args=%v: exit=%d, want %d (stdout=%q stderr=%q)", embedded, args, code, exitRefused, f.out.String(), f.errOut.String())
-				}
-				if !strings.Contains(f.errOut.String(), "not yet available in a host repository") {
-					t.Errorf("embedded=%v args=%v: stderr=%q missing host refusal", embedded, args, f.errOut.String())
-				}
-				if len(f.execs) != 0 {
-					t.Errorf("embedded=%v args=%v: unexpectedly invoked exec %v", embedded, args, f.execs)
+	}
+}
+
+// reapStandIns are reap's process listing and signals for a test: git and getconf run for real, every ps and lsof
+// answers an empty listing (a sandbox may forbid ps, and a test never reads the machine's processes), and a signal
+// fails the test without being sent.
+func reapStandIns(t *testing.T) (func(context.Context, string, []string, string, ...string) (string, string, int, error), func(int, syscall.Signal) error) {
+	t.Helper()
+	execFn := func(ctx context.Context, dir string, env []string, name string, args ...string) (string, string, int, error) {
+		prog := name
+		if name == "env" {
+			for _, a := range args {
+				if !strings.Contains(a, "=") {
+					prog = a
+					break
 				}
 			}
-		})
+		}
+		if prog == "ps" || prog == "lsof" {
+			return "", "", 0, nil
+		}
+		cmd := exec.CommandContext(ctx, name, args...)
+		cmd.Dir = dir
+		cmd.Env = env
+		var out, errOut bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &out, &errOut
+		err := cmd.Run()
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			return out.String(), errOut.String(), exitErr.ExitCode(), nil
+		}
+		if err != nil {
+			return out.String(), errOut.String(), 1, err
+		}
+		return out.String(), errOut.String(), 0, nil
 	}
+	signalFn := func(pid int, sig syscall.Signal) error {
+		t.Errorf("reap sent signal %v to pid %d in a test", sig, pid)
+		return errors.New("no signals in a test")
+	}
+	return execFn, signalFn
 }

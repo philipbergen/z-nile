@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -13,7 +12,6 @@ import (
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/stateutil"
 	"znile/internal/livecmd"
-	"znile/internal/payload"
 )
 
 // openWorkUI opens the live app when `work` was given --ui, or says that the live layer is off. The command then starts with
@@ -57,6 +55,16 @@ func openApp(appArgs []string, d deps) {
 	switch {
 	case d.runApp != nil:
 		d.runApp(appArgs, liveOpts(d, appRoot))
+	case bin == "" && d.shimTop != "":
+		// a checkout's zn opens the app as the shell launcher did: through the checkout's own ./zn app
+		ctx, cancel := context.WithTimeout(context.Background(), stateutil.LiveCallBudget(d.env))
+		defer cancel()
+		cmd := exec.CommandContext(ctx, filepath.Join(d.shimTop, "zn"), append([]string{"app"}, appArgs...)...)
+		cmd.Env, cmd.Stdout, cmd.Stderr = d.env, d.stdout, d.stderr
+		cmd.WaitDelay = time.Second
+		if err := cmd.Run(); err != nil {
+			fmt.Fprintf(d.stderr, "zn work --ui: the app did not open: %v\n", err)
+		}
 	case bin != "":
 		if isTestBinary(bin) {
 			fmt.Fprintf(d.stderr, "zn work --ui: refusing .test ZN_LIVE_BIN %q\n", bin)
@@ -84,16 +92,12 @@ func appPageOf(root string) string { return filepath.Join(root, "z-nile", "app",
 // the live binary was built in, then the app this binary carries. "" when none has it.
 func workUIRoot(d deps) (string, error) {
 	var roots []string
-	getwd := d.cwd
-	if getwd == nil {
-		getwd = os.Getwd
-	}
-	if cwd, err := getwd(); err == nil {
-		if top, _, ok := gitRepoTop(cwd, d.env); ok {
+	if cwd := callerCwd(d); cwd != "" {
+		if top, _, ok := d.repoTop(cwd, d.env); ok {
 			roots = append(roots, top)
 		}
 	}
-	roots = append(roots, cli.EnvLookup(d.env, "ZN_LIVE_ROOT"), cli.EnvLookup(d.env, "ZN_LAUNCHER_TOP"))
+	roots = append(roots, cli.EnvLookup(d.env, "ZN_LIVE_ROOT"), d.shimTop)
 	if bin := cli.EnvLookup(d.env, "ZN_LIVE_BIN"); bin != "" {
 		if dir := filepath.Dir(bin); filepath.Base(dir) == "bin" && filepath.Base(filepath.Dir(dir)) == ".cache" {
 			roots = append(roots, filepath.Dir(filepath.Dir(dir)))
@@ -104,17 +108,8 @@ func workUIRoot(d deps) (string, error) {
 			return root, nil
 		}
 	}
-	p, ok := d.embedded()
-	if !ok {
+	if !d.hasAssets() {
 		return "", nil
 	}
-	cache, err := payload.CacheFolder(d.env)
-	if err != nil {
-		return "", err
-	}
-	dir, _, err := payload.ExtractNotify(cache, p, d.stderr)
-	if err != nil {
-		return "", err
-	}
-	return p.AppRoot(dir), nil
+	return extractedApp(d)
 }

@@ -1,7 +1,4 @@
 z-nile/check.sh
-z-nile/engine/dispatcher.luau
-z-nile/engine/light.luau
-z-nile/engine/reap.luau
 z-nile/go/cmd/zn/init.go
 z-nile/go/cmd/zn/install.go
 z-nile/go/cmd/zn/main.go
@@ -44,7 +41,6 @@ z-nile/go/internal/host/host.go
 z-nile/go/internal/host/host_test.go
 z-nile/go/internal/livecmd/autostart.go
 z-nile/go/internal/livecmd/livecmd_test.go
-z-nile/go/internal/payload/payload.go
 z-nile/go/internal/porttest/port_golden_test.go
 z-nile/go/internal/projects/atenv_test.go
 z-nile/go/internal/projects/projects.go

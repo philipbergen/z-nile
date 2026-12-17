@@ -238,6 +238,7 @@ z-nile/go/internal/porttest/testdata/port/golden-land__red-gate.txt
 z-nile/go/internal/porttest/testdata/port/golden-land__refused.txt
 z-nile/go/internal/porttest/testdata/port/golden-local-limit__over-and-under.txt
 z-nile/go/internal/porttest/testdata/port/golden-migrate__legacy.txt
+z-nile/go/internal/porttest/testdata/port/golden-proof-cache__keys-and-usage.txt
 z-nile/go/internal/porttest/testdata/port/golden-reach-check__sound-and-dual.txt
 z-nile/go/internal/porttest/testdata/port/golden-remap__after-compaction.txt
 z-nile/go/internal/porttest/testdata/port/golden-remap__nothing-compacted.txt
@@ -246,7 +247,9 @@ z-nile/go/internal/porttest/testdata/port/golden-renumber__given.txt
 z-nile/go/internal/porttest/testdata/port/golden-renumber__next.txt
 z-nile/go/internal/porttest/testdata/port/golden-renumber__refused.txt
 z-nile/go/internal/porttest/testdata/port/golden-roots__lists.txt
+z-nile/go/internal/porttest/testdata/port/golden-settings__gate-keys.txt
 z-nile/go/internal/porttest/testdata/port/golden-specs__scope-and-run.txt
+z-nile/go/internal/porttest/testdata/port/golden-static-cache__targets-and-usage.txt
 z-nile/go/internal/porttest/testdata/port/golden-sync__behind.txt
 z-nile/go/internal/porttest/testdata/port/golden-sync__fetch-only.txt
 z-nile/go/internal/porttest/testdata/port/golden-sync__in-a-worktree.txt

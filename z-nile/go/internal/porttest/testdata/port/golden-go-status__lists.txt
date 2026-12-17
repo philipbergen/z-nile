@@ -1,9 +1,8 @@
 $ zn go-status
 exit 0
 --- stdout
-Commands (1 Go, 2 Luau):
+Commands (1 Go, 1 Luau):
 list  Luau
-run  Luau  (perl: bounded.pl)
 version  Go
 
 Engine Luau lines:

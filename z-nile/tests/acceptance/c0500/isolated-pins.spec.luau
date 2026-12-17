@@ -2,9 +2,14 @@
 -- c0500 AC3: an independent second full-lineup swap editing ONLY root .models.toml (leaving
 -- models-pin-agy-ultra.expected.txt and zz-rules/SKILL.md untouched) keeps all 12 specs green,
 -- and the specs that carry synthetic/frozen exact-string coverage retain those isolated fixtures.
+-- c0524 override: eleven of the twelve were Luau over the engine's models code and were deleted with it. Each runs in
+-- its Go form, a check of the c0500 lineup driver (./lineup); c0492/docs-wording still runs as Luau. The isolated
+-- fixtures they carried are where the Go forms keep them: the frozen pair and its pins in the driver, the synthetic
+-- tables in the Go unit tests of guardutil.
 local engine = require("@tests/lib/engine")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
+local lineup = require("./lineup")
 local process = require("@lune/process")
 local renamed = require("@tests/lib/renamed")
 local t = require("@tests/lib/t")
@@ -28,6 +33,21 @@ local ALL_TWELVE: { string } = {
 	"tests/tooling/models-activities.spec.luau",
 	"tests/tooling/review-record.spec.luau",
 }
+-- the lineup driver's check that is each deleted spec's Go form, by its index in ALL_TWELVE (docs-wording, 4, has none)
+local CHECK: { [number]: string } = {
+	[1] = "pin-scope",
+	[2] = "agy-model-cli",
+	[3] = "pin-fixture",
+	[5] = "activities-caps",
+	[6] = "models",
+	[7] = "models-pin",
+	[8] = "models-review-table",
+	[9] = "work-can",
+	[10] = "model-cmd",
+	[11] = "models-activities",
+	[12] = "review-record",
+}
+local DRIVER = `{BASE}-go/driver`
 
 local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
@@ -103,7 +123,11 @@ local function buildFixtureRepo(): string
 	cp(`{TOP}/z-nile/tests/lib`, `{repo}/z-nile/tests/lib`)
 	cp(`{TOP}/z-nile/tests/fixtures/models`, `{repo}/z-nile/tests/fixtures/models`)
 	fs.writeFile(`{repo}/z-nile/run_spec.luau`, makeRunnerScript())
-	for _, rel in ALL_TWELVE do
+	lineup.build(TOP, HERE, `{BASE}-go`)
+	for i, rel in ALL_TWELVE do
+		if CHECK[i] then
+			continue
+		end
 		local dir = string.match(`{repo}/z-nile/{rel}`, "^(.*)/[^/]+$") :: string
 		fs.writeDir(dir)
 		fs.writeFile(`{repo}/z-nile/{rel}`, fs.readFile(`{TOP}/z-nile/{rel}`))
@@ -147,27 +171,18 @@ return t.spec("c0500 AC3: single-file .models.toml swap and preserved isolated f
 			fixture.git(repo, { "add", ".models.toml" })
 			fixture.git(repo, { "commit", "-q", "-m", "second lineup swap" })
 			fixture.git(repo, { "update-ref", "refs/remotes/origin/main", "HEAD" })
-			local rootFilters: { [string]: { string } } = {
-				["tests/tooling/model-cmd.spec.luau"] = { "legacy walk", "live root" },
-				["tests/tooling/review-record.spec.luau"] = { "a dispatched review" },
-				["tests/tooling/work-can.spec.luau"] = {
-					"the repository's own table",
-					"filtered by the model its transcript names",
-					"sent at registration",
-					"refuses the registration's model",
-					"with a real daemon",
-					"origin/main",
-				},
-			}
-			for _, rel in ALL_TWELVE do
-				local args = { "run", "run_spec.luau", "--", `./{rel}` }
-				local filters = rootFilters[rel]
-				if filters then
-					for _, pat in filters do
-						table.insert(args, "--match")
-						table.insert(args, pat)
+			for i, rel in ALL_TWELVE do
+				local check = CHECK[i]
+				if check then
+					local d = process.exec(DRIVER, { check, repo, `{BASE}/scratch` }, { cwd = repo })
+					if not d.ok then
+						error(
+							`{rel} ({check}) failed on second independent .models.toml swap:\n{d.stderr}{d.stdout}`
+						)
 					end
+					continue
 				end
+				local args = { "run", "run_spec.luau", "--", `./{rel}` }
 				local r = process.exec("lune", args, { cwd = `{repo}/z-nile` })
 				if not r.ok then
 					error(`{rel} failed on second independent .models.toml swap:\n{r.stderr}{r.stdout}`)
@@ -179,20 +194,57 @@ return t.spec("c0500 AC3: single-file .models.toml swap and preserved isolated f
 	it(
 		"AC3: specs with frozen snapshot or synthetic fixture exact-string coverage retain those isolated fixtures",
 		function()
-			local expectedMarkers: { { rel: string, marker: string } } = {
-				{ rel = ALL_TWELVE[1], marker = "root-5e8f5eaa4.models.toml" },
-				{ rel = ALL_TWELVE[3], marker = "root-5e8f5eaa4.models.toml" },
-				{ rel = ALL_TWELVE[6], marker = "local ROOT = [[" },
-				{ rel = ALL_TWELVE[7], marker = "root-5e8f5eaa4.models.toml" },
-				{ rel = ALL_TWELVE[8], marker = "local BEFORE = {" },
-				{ rel = ALL_TWELVE[9], marker = "local CONFIG = [[" },
-				{ rel = ALL_TWELVE[10], marker = "local SEED = CLIS .. ACTIVITIES" },
-				{ rel = ALL_TWELVE[11], marker = "local SEED = CLIS .. ACTIVITIES" },
-				{ rel = ALL_TWELVE[12], marker = "local AGY_MODELS = [[" },
+			-- c0524: each deleted spec's isolated fixture is where its Go form keeps it, one marker of its own each. The
+			-- frozen pair is pinned by the driver's checks; the synthetic tables are the Go unit tests' own, which never
+			-- read the root file.
+			local DRIVER_SRC = "tests/acceptance/c0500/lineup.luau"
+			local GUARD_TEST = "go/internal/cmd/guardutil/guardutil_test.go"
+			local MODEL_TEST = "go/internal/cmd/model/model_test.go"
+			local WORK_TEST = "go/internal/cmd/work/work_test.go"
+			local expectedMarkers: { { rel: string, file: string, marker: string } } = {
+				{ rel = ALL_TWELVE[1], file = DRIVER_SRC, marker = "func pinScope(repo string) {" },
+				{ rel = ALL_TWELVE[3], file = DRIVER_SRC, marker = "func pinFixture(repo string) {" },
+				-- the legacy roles-and-fallbacks table c0117/models' synthetic cases read
+				{ rel = ALL_TWELVE[6], file = GUARD_TEST, marker = "const legacy = `" },
+				{
+					rel = ALL_TWELVE[7],
+					file = DRIVER_SRC,
+					marker = "func modelsPin(repo string) { pinScope(repo) }",
+				},
+				-- the review table and consent checks over an inline table
+				{
+					rel = ALL_TWELVE[8],
+					file = GUARD_TEST,
+					marker = "func TestModelsAndConsentAndPreflight(t *testing.T) {",
+				},
+				-- work's decisions replayed over recorded inputs (testdata/decisions.jsonl)
+				{
+					rel = ALL_TWELVE[9],
+					file = WORK_TEST,
+					marker = "func TestRecordedDecisions(t *testing.T) {",
+				},
+				-- ./zn model's line and --can over an inline .models.toml in a fixture repository
+				{
+					rel = ALL_TWELVE[10],
+					file = MODEL_TEST,
+					marker = "func TestModelLineAndCan(t *testing.T) {",
+				},
+				-- the [clis] and [activities] shape
+				{ rel = ALL_TWELVE[11], file = GUARD_TEST, marker = "const newShape = `" },
+				-- the models an agy session's transcript names
+				{
+					rel = ALL_TWELVE[12],
+					file = GUARD_TEST,
+					marker = "func TestSessionReadAgyAndCLIOf(t *testing.T) {",
+				},
 			}
 			for _, item in expectedMarkers do
-				local text = fs.readFile(`{TOP}/z-nile/{item.rel}`)
+				local text = fs.readFile(`{TOP}/z-nile/{item.file}`)
 				t.expect(`{item.rel}:{has(text, item.marker)}`).toBe(`{item.rel}:true`)
+			end
+			for _, file in { GUARD_TEST, MODEL_TEST, WORK_TEST } do
+				local text = fs.readFile(`{TOP}/z-nile/{file}`)
+				t.expect(`{file}:{has(text, "../.models.toml")}`).toBe(`{file}:false`)
 			end
 		end
 	)

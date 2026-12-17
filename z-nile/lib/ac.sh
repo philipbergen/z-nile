@@ -43,7 +43,7 @@ ZN_ROOT="$(pwd -P)"
 export ZN_ROOT
 # Run from the check.sh's project home (c0120): the folder z-nile/projects.toml gives the project whose root holds
 # it, so the paths a sequestered check.sh names (src/..., tests/..., git pathspecs) resolve where it was written for.
-# z-nile/roots reads the registry for the shell (c0114). A check.sh under a .tracker/ folder whose project can't be
+# ./zn roots reads the registry for the shell (c0114). A check.sh under a .tracker/ folder whose project can't be
 # read fails closed: run from the wrong folder, a guard like `git diff --quiet -- src/server` passes vacuously.
 # The fence above covers the root and every home (c0120 review 001 F1, code review 005 F2), because the
 # check.sh's own fixtures go in the home's .cache: git must find no repository there or below it. In fence.sh's
@@ -53,7 +53,7 @@ export ZN_ROOT
 # pickman_home_fence decides, by the jail's markers, never by the failure.
 _ac_rel=${_ac_script#"$ZN_ROOT/"}
 _ac_home=
-if _ac_projects=$(lune run z-nile/roots -- --projects); then
+if _ac_projects=$("$ZN_ROOT/zn" roots --projects); then
   # process substitution, not a here-string: bash writes a here-string to a temp file, which a jail may refuse
   while IFS=$'\t' read -r _ac_name _ac_h _ac_root; do
     if [[ -n $_ac_root && $_ac_rel == "$_ac_root/"* ]]; then
@@ -64,7 +64,7 @@ if _ac_projects=$(lune run z-nile/roots -- --projects); then
 fi
 if [[ -z $_ac_home ]]; then
   if [[ $_ac_rel == .tracker/* || $_ac_rel == */.tracker/* || $_ac_rel == .trackers/* ]]; then
-    echo "ac.sh: $_ac_rel is under no project root that z-nile/roots lists: refusing to guess its home" >&2
+    echo "ac.sh: $_ac_rel is under no project root that ./zn roots lists: refusing to guess its home" >&2
     exit 1
   fi
   _ac_home=.
@@ -74,9 +74,9 @@ export PATH="$HOME/.rokit/bin:$PATH"
 _ac_proof_key=
 _ac_proof_head=
 _ac_proof_blast=
-if [[ -z ${AC_LIST:-} && ${ZN_PROOF_CACHE:-} != off && -f "$ZN_ROOT/z-nile/proof-cache.luau" && $_ac_rel == */check.sh && ( -z ${PICKMAN_TEST_JAIL:-} || -n ${ZN_PROOF_CACHE_DIR:-} ) ]]; then
+if [[ -z ${AC_LIST:-} && ${ZN_PROOF_CACHE:-} != off && -x "$ZN_ROOT/zn" && $_ac_rel == */check.sh && ( -z ${PICKMAN_TEST_JAIL:-} || -n ${ZN_PROOF_CACHE_DIR:-} ) ]]; then
   _ac_pc_rc=0
-  _ac_pc_out=$(cd "$ZN_ROOT" && lune run z-nile/proof-cache -- check-item --script "$_ac_rel") || _ac_pc_rc=$?
+  _ac_pc_out=$(cd "$ZN_ROOT" && "$ZN_ROOT/zn" proof-cache check-item --script "$_ac_rel") || _ac_pc_rc=$?
   # exit 3 is the check.sh lint's refusal (fatal, as without a cache); any other failure of the cache is a miss: the
   # criteria run and nothing is recorded (R0310 final-review-001 F9)
   if [[ $_ac_pc_rc -eq 3 ]]; then
@@ -129,7 +129,7 @@ finish() {
   printf -- '---- %d/%d criteria passed\n' "$((_ac_total - _ac_failed))" "$_ac_total"
   if [[ $_ac_failed -eq 0 ]]; then
     if [[ -n ${_ac_proof_key:-} && -n ${_ac_proof_head:-} && -n ${_ac_proof_blast:-} ]]; then
-      (cd "$ZN_ROOT" && lune run z-nile/proof-cache -- record-item --key "$_ac_proof_key" --head "$_ac_proof_head" --blast-sha "$_ac_proof_blast") >/dev/null 2>&1 || true
+      (cd "$ZN_ROOT" && "$ZN_ROOT/zn" proof-cache record-item --key "$_ac_proof_key" --head "$_ac_proof_head" --blast-sha "$_ac_proof_blast") >/dev/null 2>&1 || true
     fi
     return 0
   fi

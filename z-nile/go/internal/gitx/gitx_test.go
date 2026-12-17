@@ -3,26 +3,18 @@ package gitx_test
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"znile/internal/gittest"
 	"znile/internal/gitx"
 )
 
 func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	var stderr strings.Builder
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("git %v: %v\nstdout: %s\nstderr: %s", args, err, out, stderr.String())
-	}
-	return strings.TrimSpace(string(out))
+	return gittest.Run(t, dir, gittest.Env(t), args...)
 }
 
 func TestPlumbingCommitAndRefCAS(t *testing.T) {
@@ -53,6 +45,7 @@ func TestPlumbingCommitAndRefCAS(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	env := gittest.Env(t)
 	sha, err := gitx.PlumbingCommit(ctx, repo, []gitx.TreeChange{
 		{Path: "dir/new.txt", Content: []byte("hello\n")},
 		{Path: "dir/exec.sh", Content: []byte("#!/bin/sh\n"), Mode: "100755"},
@@ -64,6 +57,7 @@ func TestPlumbingCommitAndRefCAS(t *testing.T) {
 		AuthorEmail: "tester@example.invalid",
 		UpdateRef:   "refs/zn/test",
 		OldRefOID:   gitx.ZeroOID,
+		Env:         env,
 	})
 	if err != nil {
 		t.Fatalf("PlumbingCommit: %v", err)
@@ -92,6 +86,7 @@ func TestPlumbingCommitAndRefCAS(t *testing.T) {
 		Message:     "orphan",
 		AuthorName:  "tester",
 		AuthorEmail: "tester@example.invalid",
+		Env:         env,
 	})
 	if err != nil || orphan == "" {
 		t.Fatalf("orphan failed: %q %v", orphan, err)
@@ -114,6 +109,7 @@ func TestPlumbingCommitAndRefCAS(t *testing.T) {
 			Message:     "bad",
 			AuthorName:  "tester",
 			AuthorEmail: "tester@example.invalid",
+			Env:         env,
 		}); err == nil {
 			t.Errorf("badChanges[%d] succeeded, want error", i)
 		}

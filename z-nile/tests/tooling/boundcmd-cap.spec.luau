@@ -41,7 +41,8 @@ return t.spec("the hook's refusals quote the runner's time cap", function(it)
 				cwd = TOP,
 				tool_input = { command = case.command, run_in_background = case.background },
 			})
-			local r = process.exec("lune", { "run", `{TOP}/z-nile/guard-bash` }, {
+			-- the hook's judge, Go `zn guard-bash` (c0524), fed the tool call as the hook feeds it
+			local r = process.exec(`{TOP}/zn`, { "guard-bash" }, {
 				cwd = TOP,
 				env = { ZN_CHECKOUT = TOP },
 				stdio = { stdin = payload },

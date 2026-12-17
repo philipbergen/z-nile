@@ -237,9 +237,9 @@ return t.spec("d0634 AC3: reap includes orphaned go-build*/*.test binaries", fun
 				"/fixture/in",
 			}, {
 				cwd = TOP,
+				-- c0524: ./zn is the Go-only launcher, so this leg now runs the Go reap the Luau reap was ported to
 				env = {
 					PATH = `{binDir}:{process.env.PATH or "/usr/bin:/bin"}`,
-					ZN_GO_BIN = "",
 				},
 			})
 			t.expect(res.ok).toBe(true)

@@ -1,9 +1,9 @@
 --!strict
 -- The repository fence's rules (tests/tooling/repo-fence.spec.luau, zz-test "Specs never touch the real repository"):
 -- the banned names, the reviewed allow list, the exempt files and the two scanners. One reader, evaluated, never
--- parsed: the fence spec requires it, and so does `lune run z-nile/proof-cache -- validate-done`, the static check
--- `./zn done` runs when a proof receipt lets it skip the gate (c0613, R0310 final-review-001 F3, F5). A change
--- to a rule here is reviewed as a change to the fence (zz-review skill, Repository safety).
+-- parsed: the fence spec requires it, and so does `lune run z-nile/tests/validate-done`, which `./zn done`'s Go check
+-- of the done tree asks about the texts it read when a proof receipt lets it skip the gate (c0613, c0524 G9, G22,
+-- R0310 F3, F5). A change to a rule here is reviewed as a change to the fence (zz-review skill, Repository safety).
 -- Self-contained with renamed.luau: c0640's fence spec copies tests/lib without scripts/.
 local renamed = require("./renamed")
 
@@ -85,6 +85,10 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		GIT_COMMON_DIR = "refused",
 		GIT_OBJECT_DIRECTORY = "refused",
 	},
+	-- c0524: the Go zn's repository guard is asked of the binary itself, with git sent to a second .cache fixture
+	["z-nile/tests/tooling/tracker-guarded.spec.luau"] = {
+		GIT_DIR = "sends one zn process in a .cache fixture to a second .cache fixture repository, to prove the guard refuses it",
+	},
 	["z-nile/tests/acceptance/c0060/fixture.spec.luau"] = {
 		GIT_DIR = "proves the helper refuses it",
 		GIT_WORK_TREE = "proves the helper refuses it",
@@ -97,28 +101,17 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/tests/tooling/lock-start-ids.spec.luau"] = {
 		PICKMAN_TEST_FENCE = "runs a copied runner as a top-level run",
 	},
-	-- review 004 F1: its runner case clears the marker so a copied runner acts as a top-level run
-	["z-nile/tests/tooling/fence-cache-entry.spec.luau"] = {
-		PICKMAN_TEST_FENCE = "runs a copied runner as a top-level run",
-	},
-	-- c0191: the reaper lists the jail's launcher as a tool process that owns the processes below it
-	["z-nile/engine/reap.luau"] = {
-		["sandbox-exec"] = "a name in the list of tool processes the reaper treats as ownerless; it never runs it",
-	},
-	-- R0079 review 001 F3: the hook refuses `launchctl submit` as a detacher; it only reads the word
-	["z-nile/engine/boundcmd.luau"] = {
-		launchctl = "a name the hook refuses in its submit, bootstrap and load forms; it never runs it",
-	},
-	["z-nile/tests/tooling/bounded-review.spec.luau"] = {
-		launchctl = "a command line the hook's case feeds to the scanner as text; never run",
-	},
-	-- c0191: the proof script (run by check.sh before done only) clears the marker so a copied runner acts as a top-level run
-	["z-nile/tests/acceptance/c0191/proof-limits.luau"] = {
-		PICKMAN_TEST_FENCE = "runs a copied runner as a top-level run",
-	},
 	-- c0191: clears the marker so a copied runner acts as a top-level run
 	["z-nile/tests/acceptance/c0191/runner-cpu.spec.luau"] = {
 		PICKMAN_TEST_FENCE = "runs a copied runner as a top-level run",
+	},
+	-- c0114: its nested gate run clears the marker so the copied runner acts as a top-level run
+	["z-nile/tests/acceptance/c0114/gate-cover.spec.luau"] = {
+		PICKMAN_TEST_FENCE = "runs the copied gate as a top-level run",
+	},
+	-- c0184: its fence-scan case runs a copied runner with the marker cleared, so the copy acts as a top-level run
+	["z-nile/tests/acceptance/c0184/generic.spec.luau"] = {
+		PICKMAN_TEST_FENCE = "runs the copied runner as a top-level run",
 	},
 	-- c0650: its spec proves the scan refuses these names
 	["z-nile/tests/acceptance/c0059/adapt.spec.luau"] = {
@@ -133,33 +126,9 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		GIT_INDEX_FILE = "fixture hook",
 		GIT_WORK_TREE = "fixture hook",
 	},
-	-- f0420: the light path's table of protected files names the credential module's path; neither file calls it or sets a git setting
-	["z-nile/engine/light.luau"] = {
-		["credential."] = "names z-nile/engine/credential.luau in light.PROTECTED, a list of paths; it requires and calls nothing",
-	},
-	["z-nile/tests/tooling/light-path.spec.luau"] = {
-		["credential."] = "names the same path to check light.PROTECTED; it calls nothing",
-	},
-	-- c0117: the agent's credential replaces the user's in a dispatched step's environment (appended git config, an
-	-- empty gh configuration, a credential helper that answers with the agent's token)
-	["z-nile/engine/credential.luau"] = {
-		GIT_CONFIG_ = "appends the agent's credential helper after the guards' own entries",
-		GH_CONFIG_DIR = "an empty gh configuration folder of the step's own",
-		["credential."] = "resets git's credential helpers to the agent's token only",
-	},
-	-- d0298: the spec that proves a spec run carries none of a dispatched step's environment reads the gh configuration
-	-- folder a spec run gets, and lists the step's variables from the agent's credential module; it sets neither
-	["z-nile/tests/acceptance/d0298/stepenv.spec.luau"] = {
-		GH_CONFIG_DIR = "reads a spec run's gh configuration folder to prove it is fence.sh's empty one",
-		["credential."] = "calls and reads credential.agentEnv to list a dispatched step's variables",
-	},
 	-- c0117: the fake CLIs log the step's gh configuration folder, to prove the agent's credential replaced the user's
 	["z-nile/tests/lib/fakecli.luau"] = {
 		GH_CONFIG_DIR = "logged by a fake CLI to prove the step's own, empty gh configuration",
-	},
-	-- c0117: its refusal case sets the spec-run marker explicitly (review 001 F15), never to switch a guard
-	["z-nile/tests/acceptance/c0117/dispatch-cli.spec.luau"] = {
-		PICKMAN_FENCE_ = "sets the spec-run marker the dispatcher's check reads",
 	},
 	-- c0077: the reviewed list of .cache lines quotes fence.sh lines that name these
 	["z-nile/tests/lib/cachepaths.luau"] = {
@@ -167,16 +136,6 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		GH_CONFIG_DIR = "quotes a fence.sh line in the reviewed .cache list",
 		PICKMAN_TEST_FENCE = "quotes a fence.sh line in the reviewed .cache list (the jail waiver, c0114)",
 		PICKMAN_FENCE_ = "quotes pickman_fence_all's sentinel line in the reviewed .cache list (c0120 code review 005 F2)",
-	},
-	["z-nile/tests/acceptance/c0053/publish.spec.luau"] = {
-		GIT_DIR = "fixture hook",
-		GIT_INDEX_FILE = "fixture hook",
-		GIT_WORK_TREE = "fixture hook",
-	},
-	-- c0074: doneGate reads PICKMAN_FENCE_SPECS to skip done's gate inside a spec run, never to switch a guard; its
-	-- spec names it only as a table key passed to that pure function, never in a process's environment
-	["z-nile/engine/gate.luau"] = {
-		PICKMAN_FENCE_ = "doneGate reads PICKMAN_FENCE_SPECS to skip done's gate inside a spec run, never to switch a guard (c0074)",
 	},
 	-- c0120: its fixture check.sh files print the git guards they see, and one fence call in a fixture gets an empty
 	-- hook folder and no jail marker, to prove a refused home fence leaves the inherited guards whole; its fixture
@@ -219,9 +178,6 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/check.sh"] = {
 		PICKMAN_FENCE_ = "calls pickman_fence_all for the root's and every home's .cache, never switching a guard",
 	},
-	["z-nile/tests/acceptance/c0074/done-gate.spec.luau"] = {
-		PICKMAN_FENCE_ = "names PICKMAN_FENCE_SPECS only as a table key passed to the pure doneGate, never in a process's environment (c0074)",
-	},
 	-- c0076, c0078: the jail's own specs read the run's lock (through the marker, to find the top process outside the
 	-- jail) and test whether they run jailed (PICKMAN_TEST_JAIL == "sandbox-exec"); neither sets either
 	["z-nile/tests/acceptance/c0076/sweeper.spec.luau"] = {
@@ -231,14 +187,6 @@ local ALLOWED: { [string]: { [string]: string } } = {
 	["z-nile/tests/tooling/sweeper-interlock.spec.luau"] = {
 		PICKMAN_TEST_FENCE = "reads the run's lock to find the top process, outside the jail",
 		["sandbox-exec"] = "tests whether it runs jailed, and clears that for one sweeper",
-	},
-	-- c0114: its nested gate run clears the marker so the copied runner acts as a top-level run
-	["z-nile/tests/acceptance/c0114/gate-cover.spec.luau"] = {
-		PICKMAN_TEST_FENCE = "runs the copied gate as a top-level run",
-	},
-	-- c0184: its fence-scan case runs a copied runner with the marker cleared, so the copy acts as a top-level run
-	["z-nile/tests/acceptance/c0184/generic.spec.luau"] = {
-		PICKMAN_TEST_FENCE = "runs the copied runner as a top-level run",
 	},
 	-- c0114: one fence call in a fixture gets the hook folder cleared and the jail marker unset or set, to prove the
 	-- fence refuses a checkout with no hooks outside the jail; this run's own environment is never changed
@@ -308,10 +256,6 @@ end
 local F0490 = renamed.id("f0490")
 ALLOWED[`z-nile/tests/acceptance/{F0490}/root-project.spec.luau`] = {
 	PICKMAN_TEST_FENCE = "runs the copied runner as a top-level run",
-}
--- c0463: sequestration.spec quotes a check.sh write-redirection fixture line naming GIT_CEILING_DIRECTORIES as text input; it never sets or reads it.
-ALLOWED["z-nile/tests/acceptance/" .. renamed.id("c0463") .. "/sequestration.spec.luau"] = {
-	GIT_CEILING_DIRECTORIES = "quotes a check.sh write-redirection fixture line for sequestrationProblems, never setting or reading it (c0463)",
 }
 -- c0462: its fixture spec clears PICKMAN_TEST_FENCE so the copied runner acts as a top-level run
 local C0462 = renamed.id("c0462")

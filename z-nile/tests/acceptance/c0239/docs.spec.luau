@@ -119,9 +119,10 @@ return t.spec("c0239 gate by step wording", function(it)
 			says(ex, "the local full gate, `z-nile/check.sh --full`, in a clone of the exact head")
 			-- a red merge gate (user decision, 2026-11-04): BLOCKED, the failing specs, a graph-miss chore for a spec the
 			-- affected selection of the PR's changes does not list, and stop with the PR ready and unmerged
+			-- c0524 override: the selector is the Go zn's `./zn affected` (z-nile/affected.luau is deleted)
 			says(
 				ex,
-				"If the merge's gate fails, post a `BLOCKED:` comment naming the failing specs and stop with the PR ready and unmerged; in the raft worktree at the PR head, for each failing spec that `lune run z-nile/affected -- --base $(git merge-base origin/main HEAD)` does not list, file a watch-miss chore (zz-test, Watch miss) and say so in the comment, unless the spec also fails on `origin/main` (then it is a red `main`: say that instead)."
+				"If the merge's gate fails, post a `BLOCKED:` comment naming the failing specs and stop with the PR ready and unmerged; in the raft worktree at the PR head, for each failing spec that `./zn affected --base $(git merge-base origin/main HEAD)` does not list, file a watch-miss chore (zz-test, Watch miss) and say so in the comment, unless the spec also fails on `origin/main` (then it is a red `main`: say that instead)."
 			)
 			local rules = "z-nile/skills/zz-rules/SKILL.md"
 			says(rules, "A pull request that changes only tooling")
@@ -157,7 +158,7 @@ return t.spec("c0239 gate by step wording", function(it)
 		do
 			declared("docs.spec.luau", path)
 		end
-		declared("done.spec.luau", "z-nile/engine/main.luau")
-		declared("land.spec.luau", "z-nile/engine/main.luau")
+		-- c0524 override: done.spec read z-nile/engine/main.luau and is retired with it; land.spec reads the Go land
+		declared("land.spec.luau", "z-nile/go/internal/cmd/land/land.go")
 	end)
 end)

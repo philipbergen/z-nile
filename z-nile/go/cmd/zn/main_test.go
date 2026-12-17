@@ -1,9 +1,7 @@
 package main
 
 import (
-	"archive/tar"
 	"bytes"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,19 +10,19 @@ import (
 	"testing"
 	"time"
 
+	"znile/internal/cmd/stateutil"
 	"znile/internal/fxtree"
 	"znile/internal/gitx"
 	"znile/internal/livecmd"
-	"znile/internal/payload"
 )
 
-// fake is a run with a payload, a recording exec and a controlled environment.
+// fake is a run with a recording replaceWith (the live launcher's exec) and a controlled environment.
 type fake struct {
 	d      deps
 	out    bytes.Buffer
 	errOut bytes.Buffer
 	execs  []execCall
-	err    error // what the fake exec returns
+	err    error // what the fake replaceWith returns
 }
 
 type execCall struct {
@@ -33,22 +31,24 @@ type execCall struct {
 	env  []string
 }
 
-func newFake(t *testing.T, embedded bool) *fake {
+// newFake is a run of a standalone zn (one that carries its assets) or of a checkout's.
+func newFake(t *testing.T, standalone bool) *fake {
 	f := &fake{}
-	// The test process's own PATH holds a decoy lune first (TestMain), so a zn that looked `lune` up there would be
-	// caught on every machine, with or without a real Lune installed.
-	lune := []byte("#!/bin/sh\n")
-	tarBytes := packTree(t)
-	p := payload.Payload{Lune: lune, Tar: tarBytes, ID: payload.ID(lune, tarBytes)}
 	f.d = deps{
-		embedded: func() (payload.Payload, bool) { return p, embedded },
-		exec: func(path string, argv, env []string) error {
+		hasAssets: func() bool { return standalone },
+		extractApp: func(cacheRoot string, _ int) (string, error) { // a test binary carries no app: a stand-in
+			root := filepath.Join(cacheRoot, "zn", "test")
+			if err := os.MkdirAll(filepath.Join(root, "z-nile", "app"), 0o700); err != nil {
+				return "", err
+			}
+			return root, os.WriteFile(appPageOf(root), []byte("<html></html>\n"), 0o600)
+		},
+		replaceWith: func(path string, argv, env []string) error {
 			f.execs = append(f.execs, execCall{path, argv, env})
 			return f.err
 		},
 		env:    []string{"HOME=" + resolved(t), "PATH=/usr/bin:/bin"},
 		cwd:    func() (string, error) { return resolved(t), nil },
-		chdir:  func(string) error { return nil },
 		stdout: &f.out,
 		stderr: &f.errOut,
 	}
@@ -84,18 +84,23 @@ func gitTemplate() string {
 }
 
 // TestMain gives every test of this package one environment, set before any test runs, so the tests can run in
-// parallel without setting a variable: PATH with a decoy lune first (a zn that looked `lune` up on PATH would run it
-// and fail) and a stub ssh (no test reaches a network), and a HOME whose git config holds an identity and nothing else (zn init commits as the user). The PATH and
-// HOME the binary started with stay in startPath and startHome, where findLune looks for the pinned Lune.
+// parallel without setting a variable: PATH with a decoy lune and perl first (each logs its calls to decoyCalls, so a
+// test sees zn never ran them) and a stub ssh (no test reaches a network), and a HOME whose git config holds an
+// identity and nothing else (zn init commits as the user). The PATH the binary started with stays in startPath.
 func TestMain(m *testing.M) {
+	startPath = os.Getenv("PATH")
 	fxtree.Sweep(os.TempDir(), time.Hour) // the templates of killed runs, which never released them (c0179)
 	decoy, err := os.MkdirTemp("", "zn-decoy-")
 	if err == nil {
-		err = os.WriteFile(filepath.Join(decoy, "lune"), []byte("#!/bin/sh\nexit 97\n"), 0o755)
+		decoyCalls = filepath.Join(decoy, "calls.log")
+		err = os.WriteFile(filepath.Join(decoy, "lune"), []byte("#!/bin/sh\necho \"lune $*\" >> '"+decoyCalls+"'\nexit 97\n"), 0o755)
 	}
-	if err == nil { // and an ssh that never reaches a network (sshStub)
-		decoySSHPids = filepath.Join(decoy, "ssh-pids")
-		err = os.WriteFile(filepath.Join(decoy, "ssh"), []byte(sshStub(decoySSHPids)), 0o755)
+	if err == nil {
+		err = os.WriteFile(filepath.Join(decoy, "perl"), []byte("#!/bin/sh\necho \"perl $*\" >> '"+decoyCalls+"'\nexec /usr/bin/perl \"$@\"\n"), 0o755)
+	}
+	if err == nil { // and an ssh that never reaches a network: it refuses, as a key nobody can unlock would (decoySSH)
+		decoySSHPids = filepath.Join(decoy, "pids")
+		err = os.WriteFile(filepath.Join(decoy, "ssh"), []byte(decoySSH(decoy)), 0o755)
 	}
 	home, err2 := os.MkdirTemp("", "zn-home-")
 	if err2 == nil {
@@ -111,22 +116,12 @@ func TestMain(m *testing.M) {
 	os.Setenv("PATH", gitx.PreferRealGitPath(decoy+":/usr/bin:/bin"))
 	os.Setenv("HOME", home)
 	os.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
-	// the engine run in-process never gets the terminal go test may have been started from, and no test stops its
-	// own process group (a helper process that tests stopping sets both back)
-	if null, err := os.Open(os.DevNull); err == nil {
-		childStdin = null
-	}
-	stopGroup = func() { panic("a test in this process would have stopped its own process group") }
+	// a test binary carries no templates (no -tags zn_assets): a host's tracker gets this checkout's
+	stateutil.Templates = checkoutTemplate
 	code := m.Run()
-	if engineTemplate.dir != "" && engineTemplate.err == nil { // the cache the real-engine tests share is read-only
-		if d, err := treeDigest(filepath.Join(engineTemplate.dir, "cache")); err != nil || d != engineTemplate.digest {
-			fmt.Fprintf(os.Stderr, "FAIL: a test changed the extracted engine cache the real-engine tests share (%v)\n", err)
-			code = 1
-		}
-	}
-	for _, d := range []string{engineTemplate.dir, hostTemplate.dir, initedTemplate.dir, gitTemplatePath} {
+	for _, d := range []string{hostTemplate.dir, initedTemplate.dir, gitTemplatePath} {
 		if d != "" {
-			fxtree.Release(d) // the engine cache is frozen: read-only folders and immutable files
+			fxtree.Release(d)
 		}
 	}
 	os.RemoveAll(decoy)
@@ -144,33 +139,37 @@ func resolved(t *testing.T) string {
 	return d
 }
 
-func packTree(t *testing.T) []byte {
-	var b bytes.Buffer
-	tw := tar.NewWriter(&b)
-	body := "print(1)\n"
-	if err := tw.WriteHeader(&tar.Header{Name: "z-nile/engine/main.luau", Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+// startPath is the PATH the test binary started with (TestMain), where a test that builds zn finds go.
+var startPath string
+
+// checkoutRoot is the checkout this module is in: the first folder up from here holding z-nile/go/cmd/zn/main.go.
+func checkoutRoot(t *testing.T) string {
+	t.Helper()
+	d, err := filepath.Abs(".")
+	if err != nil {
 		t.Fatal(err)
 	}
-	tw.Write([]byte(body))
-	tw.Close()
-	return b.Bytes()
+	for ; d != filepath.Dir(d); d = filepath.Dir(d) {
+		if _, err := os.Stat(filepath.Join(d, "z-nile", "go", "cmd", "zn", "main.go")); err == nil {
+			return d
+		}
+	}
+	t.Fatal("no checkout holds this module")
+	return ""
 }
 
-func TestVersionRunsInGoWithoutExtracting(t *testing.T) {
-	t.Parallel()
-	f := newFake(t, true)
-	if code := run([]string{"version"}, f.d); code != 0 {
-		t.Fatalf("exit %d: %s", code, f.errOut.String())
+// checkoutTemplate reads z-nile/templates/<rel> of the checkout this module is in.
+func checkoutTemplate(rel string) ([]byte, bool) {
+	d, err := filepath.Abs(".")
+	if err != nil {
+		return nil, false
 	}
-	if !strings.HasPrefix(f.out.String(), "zn ") || !strings.Contains(f.out.String(), "payload ") {
-		t.Fatalf("version printed %q", f.out.String())
+	for ; d != filepath.Dir(d); d = filepath.Dir(d) {
+		if b, err := os.ReadFile(filepath.Join(d, "z-nile", "templates", filepath.FromSlash(rel))); err == nil {
+			return b, true
+		}
 	}
-	if len(f.execs) != 0 {
-		t.Fatal("version started the engine")
-	}
-	if _, err := os.Stat(filepath.Join(homeOf(f), ".cache")); err == nil {
-		t.Fatal("version extracted the payload")
-	}
+	return nil, false
 }
 
 func homeOf(f *fake) string {
@@ -182,244 +181,75 @@ func homeOf(f *fake) string {
 	return ""
 }
 
-func TestAnythingElseGoesToTheEngineUnderTheExtractedLune(t *testing.T) {
+// c0524: version runs in Go, names the platform and "native", and writes nothing, in a standalone zn and a checkout's.
+func TestVersionRunsInGoWithoutExtracting(t *testing.T) {
 	t.Parallel()
-	f := newFake(t, true)
-	f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-	if code := run([]string{"no-such-command", "--all"}, f.d); code != 0 {
-		t.Fatalf("exit %d: %s", code, f.errOut.String())
-	}
-	if len(f.execs) != 1 {
-		t.Fatalf("%d execs", len(f.execs))
-	}
-	c := f.execs[0]
-	dir := filepath.Join(homeOf(f), "c", "zn", mustID(f))
-	if c.path != filepath.Join(dir, "bin", "lune") {
-		t.Fatalf("exec path %s", c.path)
-	}
-	want := []string{filepath.Join(dir, "bin", "lune"), "run", filepath.Join(dir, "z-nile", "engine", "main"), "--", "no-such-command", "--all"}
-	if strings.Join(c.argv, "\x00") != strings.Join(want, "\x00") {
-		t.Fatalf("argv %q, want %q", c.argv, want)
-	}
-	// lune comes first on PATH, so the engine's own `lune` spawns find it when the machine has none
-	var path string
-	for _, e := range c.env {
-		if v, ok := strings.CutPrefix(e, "PATH="); ok {
-			path = v
+	for _, standalone := range []bool{true, false} {
+		f := newFake(t, standalone)
+		if code := run([]string{"version"}, f.d); code != 0 {
+			t.Fatalf("exit %d: %s", code, f.errOut.String())
+		}
+		if got, want := f.out.String(), versionLine()+"\n"; got != want || !strings.HasPrefix(got, "zn ") || !strings.Contains(got, " native") || strings.Contains(got, "lune") {
+			t.Fatalf("version printed %q, want %q", got, want)
+		}
+		if len(f.execs) != 0 {
+			t.Fatal("version started a program")
+		}
+		if _, err := os.Stat(filepath.Join(homeOf(f), ".cache")); err == nil {
+			t.Fatal("version wrote a cache")
+		}
+		if code := run([]string{"version", "--x"}, f.d); code != 2 {
+			t.Errorf("version with an argument: exit %d", code)
 		}
 	}
-	if path != filepath.Join(dir, "bin")+":/usr/bin:/bin" {
-		t.Fatalf("PATH %q", path)
+}
+
+// c0524: a stamped build names its z-nile commit; an unstamped one does not.
+func TestVersionLineNamesTheCommit(t *testing.T) {
+	line := versionLine()
+	if znileCommit == "" && strings.Contains(line, "z-nile") {
+		t.Errorf("an unstamped build: %q", line)
+	}
+	if !strings.HasSuffix(strings.SplitN(line, " z-nile ", 2)[0], " native") {
+		t.Errorf("%q does not end its platform with native", line)
 	}
 }
 
-func mustID(f *fake) string {
-	p, _ := f.d.embedded()
-	return p.ID
-}
-
-func TestTheSecondRunDoesNotExtractAgain(t *testing.T) {
+// c0524: bare zn, -h, --help and help print the usage on stdout and exit 0; it names the new commands and never the
+// removed gate-queue.
+func TestHelpPrintsTheUsage(t *testing.T) {
 	t.Parallel()
-	f := newFake(t, true)
-	f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-	run([]string{"no-such-command"}, f.d)
-	lune := filepath.Join(homeOf(f), "c", "zn", mustID(f), "bin", "lune")
-	first, _ := os.Stat(lune)
-	// nothing may be written beside the extracted folder on a later run: a zn that extracts again cannot succeed here
-	cacheDir := filepath.Join(homeOf(f), "c", "zn")
-	if err := os.Chmod(cacheDir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.Chmod(cacheDir, 0o700) })
-	f.errOut.Reset()
-	if code := run([]string{"no-such-command"}, f.d); code != 0 {
-		t.Fatalf("the second run needed to write: exit %d %s", code, f.errOut.String())
-	}
-	second, _ := os.Stat(lune)
-	if !os.SameFile(first, second) || !first.ModTime().Equal(second.ModTime()) || len(f.execs) != 2 {
-		t.Fatal("the second run extracted again, or did not start the engine")
-	}
-}
-
-func TestABuildWithoutAPayloadSaysSoAndExitsThree(t *testing.T) {
-	t.Parallel()
-	f := newFake(t, false)
-	if code := run([]string{"no-such-command"}, f.d); code != 3 {
-		t.Fatalf("exit %d", code)
-	}
-	msg := f.errOut.String()
-	if !strings.Contains(msg, "no embedded Lune") || !strings.Contains(msg, "znbuild.sh") {
-		t.Fatalf("message %q", msg)
-	}
-	if len(f.execs) != 0 {
-		t.Fatal("it started something")
-	}
-	// version still works: it needs no engine
-	if code := run([]string{"version"}, f.d); code != 0 || !strings.Contains(f.out.String(), "payload none") {
-		t.Fatalf("version of a bare build: %d %q", code, f.out.String())
-	}
-}
-
-func TestAFailedExecNamesZNCache(t *testing.T) {
-	t.Parallel()
-	f := newFake(t, true)
-	f.err = errors.New("operation not permitted")
-	if code := run([]string{"no-such-command"}, f.d); code != 4 {
-		t.Fatalf("exit %d", code)
-	}
-	m := f.errOut.String()
-	folder := filepath.Join(homeOf(f), ".cache", "zn", mustID(f))
-	if !strings.Contains(m, "ZN_CACHE") || !strings.Contains(m, folder) || !strings.Contains(m, "noexec") {
-		t.Fatalf("message %q lacks the folder %s, noexec or ZN_CACHE", m, folder)
-	}
-}
-
-// F10: an unset or empty PATH becomes <dir>/bin plus the system default, never the extracted folder alone, and an empty
-// entry (which means the current folder) never appears.
-func TestPathEdgeCases(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		env  []string
-		want string
-	}{
-		{[]string{"HOME=/h"}, "/b:/usr/bin:/bin"},
-		{[]string{"PATH="}, "/b:/usr/bin:/bin"},
-		{[]string{"PATH=:/x::/y:"}, "/b:/x:/y"},
-	}
-	for _, c := range cases {
-		var got string
-		for _, e := range withLuneFirst(c.env, "/b") {
-			if v, ok := strings.CutPrefix(e, "PATH="); ok {
-				got = v
+	for _, args := range [][]string{nil, {"-h"}, {"--help"}, {"help"}} {
+		f := newFake(t, false)
+		if code := run(args, f.d); code != 0 || f.errOut.Len() != 0 {
+			t.Fatalf("%q: exit %d: %s", args, code, f.errOut.String())
+		}
+		out := f.out.String()
+		if !strings.HasPrefix(out, "usage: ./zn <command>") {
+			t.Fatalf("%q printed %q", args, out)
+		}
+		for _, name := range []string{"reach-check", "replace-file", "wrap", "settings", "proof-cache", "static-cache", "local-limit", "watch-trace"} {
+			if !strings.Contains(out, "\n  "+name+" ") {
+				t.Errorf("%q: the usage does not name %s", args, name)
 			}
 		}
-		if got != c.want {
-			t.Errorf("%v: PATH %q, want %q", c.env, got, c.want)
+		if strings.Contains(out, "gate-queue") {
+			t.Errorf("%q: the usage names gate-queue", args)
 		}
 	}
 }
 
-// F5: version names the embedded Lune's digest and the kind of pin that was checked, and marks a dirty build.
-func TestVersionNamesTheLuneAndMarksADirtyBuild(t *testing.T) {
+// c0524: an unknown command, the removed gate-queue among them, is refused on stderr with exit 1 and a hint.
+func TestAnUnknownCommandIsRefused(t *testing.T) {
 	t.Parallel()
-	f := newFake(t, true)
-	p, _ := f.d.embedded()
-	p.Kind, p.Dirty = "bin", true
-	f.d.embedded = func() (payload.Payload, bool) { return p, true }
-	if code := run([]string{"version"}, f.d); code != 0 {
-		t.Fatal(code)
-	}
-	out := f.out.String()
-	if !strings.Contains(out, "payload "+p.ID+"-dirty") || !strings.Contains(out, "lune "+p.LuneSum()+" (bin pin)") {
-		t.Fatalf("version printed %q", out)
-	}
-}
-
-// f0427 step 2: a deleted lune is put back before the engine starts, never blamed on a noexec mount.
-func TestAMissingLuneIsPutBackBeforeTheEngineStarts(t *testing.T) {
-	t.Parallel()
-	f := newFake(t, true)
-	f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-	run([]string{"no-such-command"}, f.d)
-	lune := filepath.Join(homeOf(f), "c", "zn", mustID(f), "bin", "lune")
-	os.Remove(lune)
-	f.errOut.Reset()
-	if code := run([]string{"no-such-command"}, f.d); code != 0 {
-		t.Fatalf("exit %d: %s", code, f.errOut.String())
-	}
-	if b, err := os.ReadFile(lune); err != nil || string(b) != "#!/bin/sh\n" {
-		t.Fatalf("the lune was not put back: %v %q", err, b)
-	}
-}
-
-// f0427 step 2 (F14): a changed lune is never the program that runs. The fake exec reads the file it is asked to run at
-// the moment of the call: the mutant that executes first and re-extracts afterwards, or not at all, shows the decoy.
-func TestATamperedLuneIsNeverExecuted(t *testing.T) {
-	t.Parallel()
-	f := newFake(t, true)
-	f.d.env = append(f.d.env, "ZN_CACHE="+filepath.Join(homeOf(f), "c"))
-	var atExec [][]byte
-	f.d.exec = func(path string, argv, env []string) error {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return err
+	for _, name := range []string{"gate-queue", "no-such-command"} {
+		f := newFake(t, true)
+		if code := run([]string{name, "--all"}, f.d); code != 1 {
+			t.Errorf("%s: exit %d", name, code)
 		}
-		atExec = append(atExec, b)
-		return nil
-	}
-	run([]string{"no-such-command"}, f.d)
-	lune := filepath.Join(homeOf(f), "c", "zn", mustID(f), "bin", "lune")
-	os.WriteFile(lune, []byte("#!/bin/sh\ntouch decoy-ran\n"), 0o700)
-	if code := run([]string{"no-such-command"}, f.d); code != 0 {
-		t.Fatalf("exit %d: %s", code, f.errOut.String())
-	}
-	if len(atExec) != 2 || string(atExec[1]) != "#!/bin/sh\n" {
-		t.Fatalf("the second run started %q", atExec)
-	}
-}
-
-func TestAnUnsafeCacheIsRefusedWithAMessageNamingTheFolderAndNothingStarts(t *testing.T) {
-	t.Parallel()
-	f := newFake(t, true)
-	base := filepath.Join(homeOf(f), "c")
-	f.d.env = append(f.d.env, "ZN_CACHE="+base)
-	run([]string{"no-such-command"}, f.d)
-	cache := filepath.Join(base, "zn")
-	os.Chmod(cache, 0o777)
-	f.errOut.Reset()
-	before := len(f.execs)
-	if code := run([]string{"no-such-command"}, f.d); code != 4 {
-		t.Fatalf("exit %d", code)
-	}
-	if !strings.Contains(f.errOut.String(), cache) || !strings.Contains(f.errOut.String(), "ZN_CACHE") || len(f.execs) != before {
-		t.Fatalf("message %q, execs %d -> %d", f.errOut.String(), before, len(f.execs))
-	}
-}
-
-func TestARelativeXDGCacheHomeIsIgnoredAndWritesNothingBesideTheWorkingFolder(t *testing.T) {
-	f := newFake(t, true)
-	work := resolved(t)
-	t.Chdir(work)
-	f.d.env = append(f.d.env, "XDG_CACHE_HOME=rel/cache")
-	if code := run([]string{"no-such-command"}, f.d); code != 0 {
-		t.Fatalf("exit %d: %s", code, f.errOut.String())
-	}
-	if _, err := os.Stat(filepath.Join(work, "rel")); err == nil {
-		t.Fatal("the relative XDG_CACHE_HOME was used")
-	}
-	if _, err := os.Stat(filepath.Join(homeOf(f), ".cache", "zn", mustID(f), "bin", "lune")); err != nil {
-		t.Fatalf("the payload is not under HOME/.cache: %v", err)
-	}
-}
-
-func TestHomeUnsetIsAClearMessageAndNothingStarts(t *testing.T) {
-	t.Parallel()
-	f := newFake(t, true)
-	f.d.env = []string{"PATH=/usr/bin:/bin"}
-	if code := run([]string{"no-such-command"}, f.d); code != 4 {
-		t.Fatalf("exit %d", code)
-	}
-	m := f.errOut.String()
-	if !strings.Contains(m, "HOME") || !strings.Contains(m, "ZN_CACHE") || len(f.execs) != 0 {
-		t.Fatalf("message %q execs %d", m, len(f.execs))
-	}
-}
-
-// F5: zn's own refusals exit 4, a code the engine does not use (it uses 1 constantly, and 3 is "no payload").
-func TestEveryCacheRefusalExitsFour(t *testing.T) {
-	t.Parallel()
-	f := newFake(t, true)
-	f.d.env = append(f.d.env, "ZN_CACHE=relative")
-	if code := run([]string{"no-such-command"}, f.d); code != 4 {
-		t.Fatalf("a relative ZN_CACHE: exit %d", code)
-	}
-	if code := run([]string{"no-such-command"}, deps{embedded: f.d.embedded, exec: f.d.exec, env: []string{}, stdout: &f.out, stderr: &f.errOut}); code != 4 {
-		t.Fatalf("no HOME: exit %d", code)
-	}
-	f2 := newFake(t, true)
-	f2.err = errors.New("operation not permitted")
-	if code := run([]string{"no-such-command"}, f2.d); code != 4 {
-		t.Fatalf("a failed exec: exit %d", code)
+		if want := "unknown command: " + name + "\n"; !strings.HasPrefix(f.errOut.String(), want) || !strings.Contains(f.errOut.String(), "--help") || f.out.Len() != 0 {
+			t.Errorf("%s: stdout %q stderr %q", name, f.out.String(), f.errOut.String())
+		}
 	}
 }
 

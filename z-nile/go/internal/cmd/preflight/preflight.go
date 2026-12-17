@@ -22,9 +22,6 @@ type Step struct {
 	Name, Kind, Path string
 }
 
-// notStarted is the gate's and the runner's exit code when they wait for a lock: nothing ran.
-const notStarted = 75
-
 const promoted = "z-nile/tests/" + "acceptance/"
 
 var order = []Step{
@@ -35,7 +32,6 @@ var order = []Step{
 	{Name: "c0193-tree", Kind: "spec", Path: promoted + "c0193/tree.spec.luau"},
 	{Name: "c0077-cache-paths", Kind: "spec", Path: promoted + "c0077/cache-paths.spec.luau"},
 	{Name: "repo-fence", Kind: "spec", Path: "z-nile/tests/tooling/repo-fence.spec.luau"},
-	{Name: "gatequeue", Kind: "spec", Path: "z-nile/tests/tooling/gatequeue.spec.luau"},
 }
 
 // Steps is a copy of the ordered steps.
@@ -108,7 +104,7 @@ func Label(name, why string) string { return "preflight " + name + ": " + why }
 func Skip(doneGate string) bool { return doneGate == "promoted" }
 
 // Run is `zn preflight [--list]`: it prints the steps, or runs them from the top and stops at the first that fails. It
-// exits 75 when that step only waits for a lock, and 2 on a bad command line.
+// exits 1 when a step fails and 2 on a bad command line.
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	e := env.Normalized()
 	if len(args) == 1 && args[0] == "--list" {
@@ -126,13 +122,8 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 		code = runStep(ctx, e, step)
 		return code == 0
 	}); failed != "" {
-		why := "failed"
-		if code == notStarted {
-			why = "waiting for the gate queue"
-		} else {
-			code = 1
-		}
-		fmt.Fprintln(e.Stderr, Label(failed, why))
+		code = 1
+		fmt.Fprintln(e.Stderr, Label(failed, "failed"))
 	}
 	return code
 }

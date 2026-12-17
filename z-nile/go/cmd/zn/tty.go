@@ -25,13 +25,3 @@ func tcgetpgrp(fd int) (int, error) {
 	}
 	return int(pg), nil
 }
-
-// tcsetpgrp makes pg the foreground process group of the terminal fd. The caller ignores SIGTTOU around it: a process
-// in a background group that sets the foreground group is otherwise stopped by it.
-func tcsetpgrp(fd, pg int) error {
-	p := int32(pg)
-	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), uintptr(syscall.TIOCSPGRP), uintptr(unsafe.Pointer(&p))); e != 0 {
-		return e
-	}
-	return nil
-}

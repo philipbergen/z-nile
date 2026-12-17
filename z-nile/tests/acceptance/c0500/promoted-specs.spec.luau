@@ -4,9 +4,16 @@
 -- root .models.toml, pass when every configured model string in root .models.toml (and optional
 -- prose comments / regenerated models-pin-agy-ultra.expected.txt) is swapped to another valid
 -- non-xhigh lineup, and still fail when their structural invariants are violated.
+-- c0524 override: five of the six (c0474/pin-scope, c0492/agy-model-cli, c0492/pin-fixture, c0474/activities-caps,
+-- c0117/models) required the Luau engine and were retired with it. Each now runs in its Go form: a check of the Go
+-- driver in ./lineup, built from z-nile/go with an -overlay (nothing is written into the module), that holds that spec's
+-- invariants over the fixture's root .models.toml through Go guardutil, with modelspin's pin rendered by the same
+-- queries in Go (it reproduces the frozen models-pin.expected.txt line for line). c0492/docs-wording still runs as Luau.
+-- The retired specs' cases on synthetic tables alone never read the root file, so no model swap reaches them.
 local engine = require("@tests/lib/engine")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
+local lineup = require("./lineup")
 local process = require("@lune/process")
 local renamed = require("@tests/lib/renamed")
 local t = require("@tests/lib/t")
@@ -16,16 +23,23 @@ local HERE = (string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))
 local BASE = `{HERE}/.cache/c0500-promoted`
 local ACC = "tests/" .. "acceptance"
 
-type Entry = { id: string, file: string }
+-- `check` names the Go driver's check that is the spec's Go form; an entry with none runs as the Luau spec it is
+type Entry = { id: string, file: string, check: string? }
 
 local SPECS: { Entry } = {
-	{ id = "c0474", file = "pin-scope.spec.luau" },
-	{ id = "c0492", file = "agy-model-cli.spec.luau" },
-	{ id = "c0492", file = "pin-fixture.spec.luau" },
+	{ id = "c0474", file = "pin-scope.spec.luau", check = "pin-scope" },
+	{ id = "c0492", file = "agy-model-cli.spec.luau", check = "agy-model-cli" },
+	{ id = "c0492", file = "pin-fixture.spec.luau", check = "pin-fixture" },
 	{ id = "c0492", file = "docs-wording.spec.luau" },
-	{ id = "c0474", file = "activities-caps.spec.luau" },
-	{ id = "c0117", file = "models.spec.luau" },
+	{ id = "c0474", file = "activities-caps.spec.luau", check = "activities-caps" },
+	{ id = "c0117", file = "models.spec.luau", check = "models" },
 }
+
+local DRIVER = `{BASE}-go/driver`
+
+local function buildDriver()
+	lineup.build(TOP, HERE, `{BASE}-go`)
+end
 
 local function relPath(entry: Entry): string
 	return `{ACC}/{renamed.id(entry.id)}/{entry.file}`
@@ -58,21 +72,6 @@ local function makeRunnerScript(): string
 	}, "\n")
 end
 
-local function makeRegenScript(): string
-	local req = "req" .. "uire"
-	return table.concat({
-		"--!strict",
-		`local fs = {req}("@lune/fs")`,
-		`local models = {req}("@znile/engine/models")`,
-		`local modelspin = {req}("@tests/lib/modelspin")`,
-		`local process = {req}("@lune/process")`,
-		'local top = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))',
-		'local layers = { models.parse(fs.readFile(top .. "/.models.toml"), ".models.toml") }',
-		'fs.writeFile("tests/fixtures/models/models-pin-agy-ultra.expected.txt", table.concat(modelspin.lines(layers), "\\n") .. "\\n")',
-		"",
-	}, "\n")
-end
-
 local function cp(from: string, to: string)
 	local r = process.exec("cp", { "-R", from, to })
 	assert(r.ok, r.stderr)
@@ -95,8 +94,11 @@ local function buildFixtureRepo(): string
 	cp(`{TOP}/z-nile/tests/lib`, `{repo}/z-nile/tests/lib`)
 	cp(`{TOP}/z-nile/tests/fixtures/models`, `{repo}/z-nile/tests/fixtures/models`)
 	fs.writeFile(`{repo}/z-nile/run_spec.luau`, makeRunnerScript())
-	fs.writeFile(`{repo}/z-nile/regen_pin.luau`, makeRegenScript())
+	buildDriver()
 	for _, entry in SPECS do
+		if entry.check then
+			continue
+		end
 		local rel = relPath(entry)
 		local dir = string.match(`{repo}/z-nile/{rel}`, "^(.*)/[^/]+$") :: string
 		fs.writeDir(dir)
@@ -117,6 +119,10 @@ local function commitModels(repo: string, content: string)
 end
 
 local function runSpec(repo: string, entry: Entry, failFast: boolean?): fixture.Result
+	if entry.check then
+		local d = process.exec(DRIVER, { entry.check :: string, repo, `{BASE}/scratch` }, { cwd = repo })
+		return { ok = d.ok, code = d.code, stdout = d.stdout, stderr = d.stderr }
+	end
 	local rel = relPath(entry)
 	local args = { "run", "run_spec.luau", "--", `./{rel}` }
 	if failFast then
@@ -207,7 +213,7 @@ return t.spec("c0500 AC1: promoted acceptance specs are invariant to root model 
 				)
 			)
 			fs.writeFile(`{repo}/z-nile/skills/zz-rules/SKILL.md`, swappedRules)
-			local regen = process.exec("lune", { "run", "regen_pin.luau" }, { cwd = `{repo}/z-nile` })
+			local regen = process.exec(DRIVER, { "regen", repo }, { cwd = repo })
 			assert(regen.ok, regen.stderr)
 			for _, idx in { 1, 3, 4 } do
 				local entry = SPECS[idx]

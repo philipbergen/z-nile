@@ -1,16 +1,13 @@
 --!strict
--- c0191 AC1 (the suite's half): the bounded runner (`./zn run`, z-nile/lib/bounded.pl) keeps a command's status and
--- output, hands every process its limits and the deadline, refuses a limit it cannot honour, and classifies how a
--- command ended (wall-clock limit: 124; CPU limit: 125; its own status near the limit: a note). Nothing here burns CPU,
--- waits for a limit or leaves a process running: the limits' outcomes are observed through stand-ins.
---   - a stand-in clock (`clock.pl`, a perl driver that overrides `time` for the runner and its watchdog with the real
---     time plus the number in the file `FAKE_SKEW` names, read at each call) lets a command pass the runner's deadline
---     by writing 100 to that file: the runner sees its wall-clock limit end on its next poll, a fifth of a second
---     later, and stops the one blocked `sleep` it started (nothing waits for a real limit);
---   - a stand-in `times` (`FAKE_CPU`, in the same driver) gives the CPU the command and its children "used", so the
---     runner's classification of a command that ended with status 1, 152 or its own is observed with no CPU spent.
--- The real-limit proofs (a spinner stopped by `--cpu` and by the wall clock, the whole group, the watchdog, the signals,
--- the departed parent) are `proof-bounded.luau`, which only `check.sh` runs, before `./zn done`, and `./zn done` never promotes.
+-- c0191 AC1 (the suite's half): the bounded runner (`./zn run`) keeps a command's status and output, hands every
+-- process its limits and the deadline, refuses a limit it cannot honour, and stops a command at its wall-clock limit
+-- (124). Nothing here burns CPU or leaves a process running.
+-- c0524 override: the runner is the Go zn's `run` (z-nile/lib/bounded.pl is deleted). The perl stand-in clock and CPU
+-- meter drove bounded.pl's own `time` and `times` and cannot drive Go, so the cases that only they could observe (the
+-- CPU-limit classification of status 1 and 152, a copy without cpu.sh, the shared-CPU note, and the limit a lower
+-- inherited one stops) are retired: the Go classification is z-nile/go/internal/cmd/run's TestClassifyExit. The
+-- wall-clock case waits one real second instead of moving a stand-in clock. The real-limit proofs (a spinner stopped
+-- by `--cpu` and by the wall clock, the whole group, the watchdog) are the Go run and proc packages' tests.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -18,23 +15,8 @@ local t = require("@tests/lib/t")
 type Result = { ok: boolean, code: number, stdout: string, stderr: string }
 
 local ROOT = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
-local BOUNDED = `{ROOT}/z-nile/lib/bounded.pl`
 local ZN = `{ROOT}/zn`
 local WORK = `{(string.gsub(process.exec("pwd", { "-P" }).stdout, "%s+$", ""))}/.cache/bounded-run`
-
--- the stand-in clock and CPU meter: a driver that loads the runner under overridden `time` and `times`
-local DRIVER = [=[
-BEGIN {
-	*CORE::GLOBAL::time = sub () {
-		my $s = 0;
-		if ( $ENV{FAKE_SKEW} && open my $f, '<', $ENV{FAKE_SKEW} ) { $s = <$f> + 0; close $f }
-		CORE::time() + $s;
-	};
-	*CORE::GLOBAL::times = sub () { defined $ENV{FAKE_CPU} ? ( 0, 0, $ENV{FAKE_CPU} + 0, 0 ) : CORE::times() };
-}
-$0 = shift @ARGV;
-do $0 or die "clock: $@ $!";
-]=]
 
 local pidFiles: { string } = {}
 
@@ -43,7 +25,6 @@ local function reset()
 		fs.removeDir(WORK)
 	end
 	fs.writeDir(WORK)
-	fs.writeFile(`{WORK}/clock.pl`, DRIVER)
 	pidFiles = {}
 end
 
@@ -70,21 +51,13 @@ local function cleanup()
 	end
 end
 
+-- c0524 override: the runner is ./zn run
 local function bounded(args: { string }): Result
-	local argv = { BOUNDED }
+	local argv = { "run" }
 	for _, a in args do
 		table.insert(argv, a)
 	end
-	return process.exec("perl", argv, { cwd = WORK })
-end
-
--- the same runner under the stand-in clock and CPU meter; `env` sets FAKE_SKEW and FAKE_CPU
-local function standIn(args: { string }, env: { [string]: string }): Result
-	local argv = { `{WORK}/clock.pl`, BOUNDED }
-	for _, a in args do
-		table.insert(argv, a)
-	end
-	return process.exec("perl", argv, { cwd = WORK, env = env })
+	return process.exec(ZN, argv, { cwd = WORK })
 end
 
 -- every case starts from an empty work folder and stops its own leftovers, whatever its outcome
@@ -104,15 +77,13 @@ return t.spec("the bounded runner", function(it)
 		"AC1: a command past --time is stopped, with exit 124 and a message naming the limit (stand-in clock)",
 		wrap(function()
 			local started = os.time()
-			local r = standIn(
-				{ "--time", "60", "--", "sh", "-c", "echo $$ > pid; echo 100 > skew; exec sleep 61.1" },
-				{ FAKE_SKEW = `{WORK}/skew` }
-			)
-			-- the stop takes a fifth of a second and the command's sleep is 61.1 s: a runner that only flags the limit
-			-- and signals nothing returns when the sleep ends, so this loose bound tells them apart without waiting
+			-- c0524 override: a real one-second limit (no stand-in clock drives the Go runner)
+			local r = bounded({ "--time", "1", "--", "sh", "-c", "echo $$ > pid; exec sleep 61.1" })
+			-- the command's sleep is 61.1 s: a runner that only flags the limit and signals nothing returns when the
+			-- sleep ends, so this loose bound tells them apart
 			t.expect(os.time() - started < 10).toBe(true)
 			t.expect(r.code).toBe(124)
-			t.expect(string.find(r.stderr, "wall-clock limit (--time 60 s)", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(r.stderr, "wall-clock limit (--time 1 s)", 1, true) ~= nil).toBe(true)
 			local pid = readPid("pid")
 			t.expect(pid ~= "").toBe(true) -- the command did start
 			t.expect(alive(pid)).toBe(false)
@@ -122,7 +93,7 @@ return t.spec("the bounded runner", function(it)
 	it(
 		"AC1: a command that ends before its limit is not called stopped, though the clock is not moved",
 		wrap(function()
-			local r = standIn({ "--time", "60", "--", "sh", "-c", "exit 0" }, { FAKE_SKEW = `{WORK}/skew` })
+			local r = bounded({ "--time", "60", "--", "sh", "-c", "exit 0" })
 			t.expect(r.code).toBe(0)
 			t.expect(r.stderr).toBe("")
 		end)
@@ -135,33 +106,6 @@ return t.spec("the bounded runner", function(it)
 			t.expect(r.code).toBe(7)
 			t.expect(r.stdout).toBe("out\n")
 			t.expect(r.stderr).toBe("err\n")
-		end)
-	)
-
-	it(
-		"AC1: a command that ended with status 1 or 152 having used its CPU allowance exits 125, naming the limit",
-		wrap(function()
-			for _, status in { "1", "152" } do
-				local r = standIn(
-					{ "--time", "60", "--cpu", "1", "--", "sh", "-c", `exit {status}` },
-					{ FAKE_CPU = "1" }
-				)
-				if r.code ~= 125 then
-					error(`exit {status}: expected 125, got {r.code}: {r.stderr}`, 0)
-				end
-				t.expect(string.find(r.stderr, "CPU limit (--cpu 1 s", 1, true) ~= nil).toBe(true)
-			end
-			-- the same status with half the allowance used is the command's own
-			for _, status in { "1", "152" } do
-				local half = standIn(
-					{ "--time", "60", "--cpu", "1", "--", "sh", "-c", `exit {status}` },
-					{ FAKE_CPU = "0.5" }
-				)
-				if half.code ~= tonumber(status) then
-					error(`exit {status} at half the allowance: expected {status}, got {half.code}`, 0)
-				end
-				t.expect(string.find(half.stderr, "stopped at the CPU limit", 1, true) ~= nil).toBe(false)
-			end
 		end)
 	)
 
@@ -198,21 +142,10 @@ return t.spec("the bounded runner", function(it)
 		wrap(function()
 			local r = process.exec(
 				"perl",
-				{ "-e", '$SIG{CHLD} = "IGNORE"; exec @ARGV', "perl", BOUNDED, "--", "sh", "-c", "exit 7" },
+				{ "-e", '$SIG{CHLD} = "IGNORE"; exec @ARGV', ZN, "run", "--", "sh", "-c", "exit 7" },
 				{ cwd = WORK }
 			)
 			t.expect(r.code).toBe(7)
-		end)
-	)
-
-	it(
-		"AC1: a runner copied without cpu.sh says so and exits 2, instead of failing every command",
-		wrap(function()
-			fs.writeDir(`{WORK}/alone`)
-			fs.writeFile(`{WORK}/alone/bounded.pl`, fs.readFile(BOUNDED))
-			local r = process.exec("perl", { `{WORK}/alone/bounded.pl`, "--", "true" }, { cwd = WORK })
-			t.expect(r.code).toBe(2)
-			t.expect(string.find(r.stderr, "cpu.sh is missing", 1, true) ~= nil).toBe(true)
 		end)
 	)
 
@@ -229,7 +162,7 @@ return t.spec("the bounded runner", function(it)
 		wrap(function()
 			local r = process.exec("sh", {
 				"-c",
-				`ulimit -t 20; exec perl {BOUNDED} --time 30 --cpu 50 -- sh -c 'ulimit -t'`,
+				`ulimit -t 20; exec {ZN} run --time 30 --cpu 50 -- sh -c 'ulimit -t'`,
 			}, { cwd = WORK })
 			t.expect(r.code).toBe(0)
 			t.expect(r.stdout).toBe("20\n")
@@ -239,34 +172,12 @@ return t.spec("the bounded runner", function(it)
 				.toBe(true)
 			local lower = process.exec("sh", {
 				"-c",
-				`ulimit -t 20; exec perl {BOUNDED} --time 30 --cpu 5 -- sh -c 'ulimit -t'`,
+				`ulimit -t 20; exec {ZN} run --time 30 --cpu 5 -- sh -c 'ulimit -t'`,
 			}, { cwd = WORK })
 			t.expect(lower.stdout).toBe("5\n")
 			t.expect(lower.stderr).toBe("")
-			-- and what the lower limit stops is reported against that limit, not the larger one that was asked for
-			-- (stand-in meter: the command "used" the 2 s of the caller's limit)
-			local stopped = process.exec("sh", {
-				"-c",
-				`ulimit -t 2; exec perl {WORK}/clock.pl {BOUNDED} --time 30 --cpu 50 -- sh -c 'exit 1'`,
-			}, { cwd = WORK, env = { FAKE_CPU = "2" } })
-			t.expect(stopped.code).toBe(125)
-			t.expect(string.find(stopped.stderr, "stopped at the CPU limit (--cpu 2 s", 1, true) ~= nil)
-				.toBe(true)
-		end)
-	)
-
-	it(
-		"AC1: a failing command whose children together used most of the CPU limit keeps its own exit status",
-		wrap(function()
-			-- the meter says 4.8 s in all against a limit of 5 s per process: no single process came near it
-			local r = standIn(
-				{ "--time", "60", "--cpu", "5", "--", "sh", "-c", "exit 3" },
-				{ FAKE_CPU = "4.8" }
-			)
-			t.expect(r.code).toBe(3)
-			t.expect(string.find(r.stderr, "note: the command and its children used", 1, true) ~= nil)
-				.toBe(true)
-			t.expect(string.find(r.stderr, "stopped at the CPU limit", 1, true) ~= nil).toBe(false)
+			-- c0524 override: what the lower limit stops, reported against that limit, was observed through the stand-in
+			-- meter, which cannot drive the Go runner (TestClassifyExit holds it)
 		end)
 	)
 

@@ -136,21 +136,29 @@ return t.spec("f0464 the skills say a ticket is readied alone", function(it)
 				)
 					.toBe(true)
 			end
-			-- c0441 override: done moved to z-nile/engine/cmd/done.luau
-			for _, rel in { "z-nile/engine/light.luau", "z-nile/engine/cmd/done.luau" } do
+			-- c0441 override: done moved to its own command file; c0524: the engine is the Go zn, whose light check
+			-- (light.luau's) is deliveryutil/readycheck.go and whose done is internal/cmd/done/done.go
+			for _, rel in
+				{
+					"z-nile/go/internal/cmd/deliveryutil/readycheck.go",
+					"z-nile/go/internal/cmd/done/done.go",
+				}
+			do
 				t.expect(has(read(rel), "z-raft and ready")).toBe(false)
 				t.expect(has(read(rel), "then ./zn ready <id> (it readies the ticket alone)")).toBe(true)
 			end
 			-- review 003 F1: the walk's release answer for a raised raft and zz-rules' route for the raised ticket
-			local walk = read("z-nile/engine/work.luau")
+			local walk = read("z-nile/go/internal/cmd/work/work.go")
 			t.expect(has(walk, "rafted again")).toBe(false)
 			t.expect(has(walk, "are readied again, each alone (./zn ready <id>)")).toBe(true)
 			t.expect(has(rules, "z-design in full, z-raft")).toBe(false)
 			t.expect(has(rules, "z-design in full, then `./zn ready <id>`")).toBe(true)
 			t.expect(
-				has(read("z-nile/engine/main.luau"), "print z-raft's plan for every prepared, raftless issue")
-			)
-				.toBe(false)
+				has(
+					read("z-nile/go/internal/cmd/stateutil/render.go"),
+					"print z-raft's plan for every prepared, raftless issue"
+				)
+			).toBe(false)
 		end
 	)
 

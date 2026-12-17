@@ -25,10 +25,14 @@ const (
 
 var homes sync.Map // testing.TB -> fixture home, one per test
 
-// isolated names the variables Env always sets itself, dropping any inherited value, and those of a dispatched step, which no fixture may have:
-// with the run's broker a fixture's publish asks the real dispatcher to push to the real main.
+// isolated names the variables Env always sets itself, dropping any inherited value, those of a dispatched step, which no fixture may have
+// (with the run's broker a fixture's publish asks the real dispatcher to push to the real main), and the gate's switches and cache
+// folders: the watch net and `ZN_PROOF_CACHE=off ./zn done` export them, and a test that wants one sets it itself (R0319
+// final-review-001 F3).
 var isolated = []string{
 	"ZN_PUBLISH_BROKER", "ZN_PUBLISH_TOKEN", "ZN_DISPATCH", "ZN_DISPATCH_DIR", "ZN_AGENT_GH_TOKEN", "GH_TOKEN", "GITHUB_TOKEN",
+	"ZN_PROOF_CACHE", "ZN_PROOF_CACHE_DIR", "ZN_STATIC_CACHE", "ZN_STATIC_CACHE_DIR", "ZN_GO_TEST_CACHE", "ZN_LUAU_SPECS",
+	"ZN_MUTANTS", "ZN_LESSONS_HARVEST", "ZN_PRE_CODE_APPROVAL",
 	"HOME", "PATH", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
 	"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL",
 	"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",

@@ -34,11 +34,18 @@ run_ac7() {
   local d rc=0
   mkdir -p "$PWD/.cache"
   d=$(mktemp -d "$PWD/.cache/c0524-gotest.XXXXXX") || return 1
-  cp -R "$ZN_ROOT/z-nile/go" "$d/go" && mkdir -p "$d/home" "$d/gopath" "$d/go-build" || { rm -rf "$d"; return 1; }
+  # owner ruling Q5 (2026-12-16): the module's tests open z-nile files beside go/, so the copy carries them at the
+  # same relative places (whole folders: porttest's fixtures copy lib/, bin/, vendor/ and tests/lib/), and the
+  # isolated HOME holds a copy of the rokit toolchain (its tools only, never auth.toml), never the real HOME
+  local z="$ZN_ROOT/z-nile" rk="$HOME/.rokit"
+  cp -R "$z/go" "$d/go" && mkdir -p "$d/home/.rokit" "$d/gopath" "$d/go-build" "$d/tests" &&
+    cp -R "$z/templates" "$z/lib" "$z/bin" "$z/vendor" "$z/check.sh" "$d/" &&
+    cp -R "$z/tests/fixtures" "$z/tests/lib" "$d/tests/" &&
+    cp -R "$rk/bin" "$rk/tool-storage" "$rk/rokit.toml" "$d/home/.rokit/" || { rm -rf "$d"; return 1; }
   (
     source "$ZN_ROOT/z-nile/lib/goenv.sh"
     cd "$d/go"
-    HOME="$d/home" GOPATH="$d/gopath" GOCACHE="$d/go-build" GOTELEMETRY=off ZN_MEASURED=1 \
+    PATH="$d/home/.rokit/bin:$PATH" HOME="$d/home" GOPATH="$d/gopath" GOCACHE="$d/go-build" GOTELEMETRY=off ZN_MEASURED=1 \
       "$ZN_ROOT/zn" run --time 360 -- bash -c \
       'source "$1" && go run ./cmd/sigguard . && pickman_signal_jail -- go test -count=1 -timeout 300s ./...' \
       _ "$ZN_ROOT/z-nile/lib/fence.sh"

@@ -75,16 +75,52 @@ func TestNoNumberLeft(t *testing.T) {
 	}
 }
 
-// The next number is the counter's own for the kind, also with no origin to reserve it on.
+// The next number is the counter's own for the kind. With no origin to reserve it on, it is still read against origin/main as last fetched,
+// and with no origin/main at all renumber refuses rather than guess (c0052).
 func TestNextNumber(t *testing.T) {
 	t.Parallel()
 	c := repository(t, nil)
 	if code, said := renumberIn(c, "R0007"); code != 0 || !strings.Contains(said, "R0007 -> R0040") {
 		t.Errorf("a raft: exit %d, %q", code, said)
 	}
+	offline := *c
+	offline.Env = append(append([]string(nil), c.Env...), "PICKMAN_PUBLISH=0")
+	if code, said := renumberIn(&offline, "c0010"); code != 0 || !strings.Contains(said, "c0010 -> c0030") {
+		t.Errorf("offline: exit %d, %q", code, said)
+	}
 	c.Git(c.Work, "remote", "remove", "origin")
-	if code, said := renumberIn(c, "c0010"); code != 0 || !strings.Contains(said, "c0010 -> c0030") {
+	if code, said := renumberIn(c, "c0030"); code != 1 || !strings.Contains(said, "cannot read origin/main") || !guardutil.IsDir(filepath.Join(c.Work, tracker, "issues/c0030")) {
 		t.Errorf("with no origin: exit %d, %q", code, said)
+	}
+}
+
+// With nothing to publish to and no counter, the next number is one above the highest of its kind in the local tree and on origin/main as
+// last fetched (never fetched now, and never a local main): rafts in their own space, f, d and c in one. With no origin/main it refuses.
+func TestNextAboveOriginMain(t *testing.T) {
+	t.Parallel()
+	c := repository(t, nil)
+	c.Commit(c.Main, "ahead", map[string]string{tracker + "issues/done/d0150/d0150.md": issue("d0150"),
+		tracker + "rafts/active/R0090/R0090.md": "---\nid: R0090\ntitle: raft\nslug: raft\nissues: []\n---\n"})
+	c.Git(c.Main, "rm", "-q", ".trackers/next")
+	c.Commit(c.Main, "no counter", nil)
+	c.Git(c.Main, "push", "-q", "origin", "main")
+	c.Git(c.Work, "fetch", "-q", "origin")
+	c.Commit(c.Main, "a local main ahead of origin", map[string]string{tracker + "issues/c0900/c0900.md": issue("c0900")})
+	if err := os.Remove(filepath.Join(c.Work, ".trackers/next")); err != nil {
+		t.Fatal(err)
+	}
+	offline := *c
+	offline.Env = append(append([]string(nil), c.Env...), "PICKMAN_PUBLISH=0")
+	if code, said := renumberIn(&offline, "c0010"); code != 0 || said != "c0010 -> c0151\n" {
+		t.Errorf("an issue: exit %d, %q", code, said)
+	}
+	if code, said := renumberIn(&offline, "R0007"); code != 0 || said != "R0007 -> R0091\n" {
+		t.Errorf("a raft: exit %d, %q", code, said)
+	}
+	c.Git(c.Work, "update-ref", "-d", "refs/remotes/origin/main")
+	if code, said := renumberIn(&offline, "c0151"); code != 1 || !strings.Contains(said, "cannot read origin/main") ||
+		!guardutil.IsFile(filepath.Join(c.Work, tracker, "issues/c0151/c0151.md")) {
+		t.Errorf("no origin/main: exit %d, %q", code, said)
 	}
 }
 

@@ -13,13 +13,14 @@ local t = require("@tests/lib/t")
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
 -- the retired lessons' ledger: one tab-separated row per lesson, its id first
 local LEDGER_PATH = "z-nile/skills/graduated.tsv"
--- the files that enforce the rule (the retired lesson's Enforced by line named them)
+-- the files that enforce the rule (the retired lesson's Enforced by line named them; c0524: the Go files that took
+-- the roles of the bounded runner, the reaper and the hook's scanner when the Luau and Perl engine was retired)
 local ENFORCING = {
 	"AGENTS.md",
-	"z-nile/lib/bounded.pl",
+	"z-nile/go/internal/cmd/run/run.go",
 	"scripts/hooks/pre-bash.sh",
-	"z-nile/engine/reap.luau",
-	"z-nile/engine/boundcmd.luau",
+	"z-nile/go/internal/cmd/reap/reap.go",
+	"z-nile/go/internal/boundcmd/boundcmd.go",
 	"z-nile/tests/acceptance/c0191/docs.spec.luau",
 }
 

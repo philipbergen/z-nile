@@ -1,15 +1,10 @@
 package main
 
 import (
-	"archive/tar"
-	"bytes"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"znile/internal/payload"
 )
 
 func TestWaveA2QueryCommandsNativeWithoutPayload(t *testing.T) {
@@ -17,8 +12,8 @@ func TestWaveA2QueryCommandsNativeWithoutPayload(t *testing.T) {
 
 	repo := resolved(t)
 	gitOut(t, repo, "init", "-q", "-b", "main")
-	os.MkdirAll(filepath.Join(repo, "z-nile", "engine"), 0o755)
-	os.WriteFile(filepath.Join(repo, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644)
+	os.MkdirAll(filepath.Join(repo, "z-nile", "go", "cmd", "zn"), 0o755)
+	os.WriteFile(filepath.Join(repo, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644)
 	os.WriteFile(filepath.Join(repo, "z-nile", "projects.toml"),
 		[]byte("retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n"), 0o644)
 	os.MkdirAll(filepath.Join(repo, ".trackers", "z-nile", "issues", "c0010"), 0o755)
@@ -50,11 +45,6 @@ func TestWaveA2QueryCommandsNativeWithoutPayload(t *testing.T) {
 	for _, tc := range cases {
 		f := newFake(t, false)
 		f.d.cwd = func() (string, error) { return repo, nil }
-		childCalled := false
-		f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) {
-			childCalled = true
-			return 0, nil
-		}
 		var lowered []uint64
 		f.d.lowerCPU = func(lim uint64) { lowered = append(lowered, lim) }
 
@@ -68,8 +58,8 @@ func TestWaveA2QueryCommandsNativeWithoutPayload(t *testing.T) {
 		if tc.wantErr != "" && !strings.Contains(f.errOut.String(), tc.wantErr) {
 			t.Errorf("%v: stderr=%q missing %q", tc.args, f.errOut.String(), tc.wantErr)
 		}
-		if len(f.execs) != 0 || childCalled {
-			t.Errorf("%v: unexpectedly invoked exec/child: execs=%v child=%v", tc.args, f.execs, childCalled)
+		if len(f.execs) != 0 {
+			t.Errorf("%v: unexpectedly invoked exec: execs=%v", tc.args, f.execs)
 		}
 		if _, err := os.Stat(filepath.Join(homeOf(f), ".cache")); err == nil {
 			t.Errorf("%v: extracted payload cache", tc.args)
@@ -93,7 +83,7 @@ func TestWaveA2QueryCommandsNativeWithoutPayload(t *testing.T) {
 func TestWaveA2HostRefusalAndNativeHostExecution(t *testing.T) {
 	t.Parallel()
 
-	// 1. Disallowed Wave A2 commands are refused with exitRefused (4) in a host repository with and without payload.
+	// 1. Disallowed Wave A2 commands are refused with exitRefused (4) in a host repository, standalone or a checkout's.
 	for _, embedded := range []bool{true, false} {
 		fHost, hostDir, _ := initedHost(t)
 		f := newFake(t, embedded)
@@ -122,46 +112,15 @@ func TestWaveA2HostRefusalAndNativeHostExecution(t *testing.T) {
 		}
 	}
 
-	// 2. Host-allowed find, list, guesses run natively in Go inside runNativeInTracker without calling d.child or lune.
+	// 2. Host-allowed find, list, guesses run natively in Go inside runNativeInTracker without starting anything.
 	fHost, hostDir, bare := initedHost(t)
 	pushToTracker(t, bare, map[string]*string{
 		".trackers/up/issues/f0001/f0001.md": text("---\nid: f0001\ntype: feature\ntitle: Native host\nslug: native-host\nraft:\ndepends_on: []\ndesign: draft\n---\n\n# f0001\n"),
 	}, nil)
 
-	// Build a minimal fake payload in memory (no real Lune or git ls-files needed; decoy lune exits 99 if executed).
-	var tarBuf bytes.Buffer
-	tw := tar.NewWriter(&tarBuf)
-	for _, name := range []string{
-		"z-nile/engine/.keep",
-		"z-nile/lib/.keep",
-		"z-nile/vendor/.keep",
-		"z-nile/templates/.keep",
-		"z-nile/roots.luau",
-		"z-nile/affected.luau",
-	} {
-		body := []byte("-- stub\n")
-		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body))}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := tw.Write(body); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := tw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	decoyLune := []byte("#!/bin/sh\nexit 99\n")
-	fakePayload := payload.New(decoyLune, tarBuf.Bytes(), "kind bin\n")
-
 	f := newFake(t, true)
-	f.d.embedded = func() (payload.Payload, bool) { return fakePayload, true }
 	f.d.env = fHost.d.env
 	f.d.cwd = func() (string, error) { return hostDir, nil }
-	childCalls := 0
-	f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) {
-		childCalls++
-		return 0, nil
-	}
 	for _, tc := range []struct {
 		args    []string
 		wantSub string
@@ -177,9 +136,6 @@ func TestWaveA2HostRefusalAndNativeHostExecution(t *testing.T) {
 		}
 		if !strings.Contains(f.out.String(), tc.wantSub) {
 			t.Fatalf("host native %v: stdout=%q missing %q", tc.args, f.out.String(), tc.wantSub)
-		}
-		if childCalls != 0 {
-			t.Fatalf("host native %v invoked d.child (%d times)", tc.args, childCalls)
 		}
 	}
 

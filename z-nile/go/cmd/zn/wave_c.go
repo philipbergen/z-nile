@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	cmdcheck "znile/internal/cmd/check"
 	"znile/internal/cmd/cli"
@@ -19,21 +18,12 @@ import (
 	cmdstart "znile/internal/cmd/start"
 	cmdstop "znile/internal/cmd/stop"
 	cmdworktree "znile/internal/cmd/worktree"
-	"znile/internal/payload"
 )
 
 func isWaveCCmd(name string) bool {
 	switch name {
 	case "worktree", "worktree-prune", "focus", "check", "promote-check",
 		"ready", "stop", "start", "commit", "finish", "restack", "salvage", "done":
-		return true
-	}
-	return false
-}
-
-func needsEmbeddedLune(name string) bool {
-	switch name {
-	case "check", "promote-check", "finish", "restack", "salvage", "done":
 		return true
 	}
 	return false
@@ -75,7 +65,7 @@ func runWaveCCmd(ctx context.Context, name string, args []string, env guardutil.
 	return 1
 }
 
-func dispatchWaveC(args []string, d deps, p payload.Payload, hasPayload bool) (int, bool) {
+func dispatchWaveC(args []string, d deps) (int, bool) {
 	if len(args) == 0 || !isWaveCCmd(args[0]) {
 		return 0, false
 	}
@@ -100,19 +90,9 @@ func dispatchWaveC(args []string, d deps, p payload.Payload, hasPayload bool) (i
 	lowerEngineCPU(d)
 	env := d.env
 	var dir, rel, top string
-	if d.cwd != nil {
-		if cwd, err := d.cwd(); err == nil {
-			dir = cwd
-			if t, r, ok := gitRepoTop(cwd, env); ok {
-				top = t
-				dir = t
-				rel = r
-				env = withEnv(env, map[string]string{"ZN_TOP": t, "ZN_CWD": r})
-			}
-		}
-	} else if cwd, err := os.Getwd(); err == nil {
+	if cwd := callerCwd(d); cwd != "" {
 		dir = cwd
-		if t, r, ok := gitRepoTop(cwd, env); ok {
+		if t, r, ok := d.repoTop(cwd, env); ok {
 			top = t
 			dir = t
 			rel = r
@@ -125,19 +105,6 @@ func dispatchWaveC(args []string, d deps, p payload.Payload, hasPayload bool) (i
 			fmt.Fprintln(stderr, err.Error())
 			return 1, true
 		}
-	}
-	if needsEmbeddedLune(name) && hasPayload {
-		cache, err := payload.CacheFolder(d.env)
-		if err != nil {
-			fmt.Fprintf(stderr, "zn: %v\n", err)
-			return exitRefused, true
-		}
-		payloadDir, _, err := payload.ExtractNotify(cache, p, stderr)
-		if err != nil {
-			fmt.Fprintf(stderr, "zn: %v\n", err)
-			return exitRefused, true
-		}
-		env = withLuneFirst(env, filepath.Join(payloadDir, "bin"))
 	}
 	env = appendRokitBin(env, d.env)
 	gEnv := guardutil.Env{

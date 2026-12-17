@@ -53,7 +53,7 @@ return t.spec("f0486 AC2 first install from release assets works without a check
 			local c1 = zn.commit(repo, "seed release commit")
 			fixture.git(repo, { "push", "-qu", "origin", "main" })
 
-			local built = zn.build("first-install", zn.hostLuneArgs(), repo, buildHome)
+			local built = zn.build("first-install", {}, repo, buildHome)
 			if not built.ok then
 				error(`znbuild.sh failed ({built.code}): {built.stderr}`, 2)
 			end

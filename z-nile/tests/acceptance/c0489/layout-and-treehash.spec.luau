@@ -528,21 +528,23 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 	it(
 		"AC8: CLI inDir, roots, affected selector, and sequestered game aliases work under .trackers/<project>/",
 		function()
-			local rRoots = process.exec("lune", { "run", "z-nile/roots", "--", "--projects" }, { cwd = TOP })
+			-- c0524 override: the registry reader and the affected-spec selector are the Go zn's (z-nile/roots.luau and
+			-- z-nile/affected.luau are deleted)
+			local rRoots = process.exec(`{TOP}/zn`, { "roots", "--projects" }, { cwd = TOP })
 			t.expect(rRoots.ok).toBe(true)
 			t.expect(has(rRoots.stdout, "pickman\tpickman\t.trackers/pickman")).toBe(true)
 			t.expect(has(rRoots.stdout, "z-nile\tz-nile\t.trackers/z-nile")).toBe(true)
 			-- affected maps .trackers/pickman/... to static project pickman without selecting specs
 			local rAff = process.exec(
-				"lune",
-				{ "run", "z-nile/affected", "--", "--static", ".trackers/pickman/issues/c0001/c0001.md" },
+				`{TOP}/zn`,
+				{ "affected", "--static", ".trackers/pickman/issues/c0001/c0001.md" },
 				{ cwd = TOP }
 			)
 			t.expect(rAff.ok).toBe(true)
 			t.expect(trim(rAff.stdout)).toBe("pickman")
 			local rSpecs = process.exec(
-				"lune",
-				{ "run", "z-nile/affected", "--", ".trackers/pickman/issues/c0001/c0001.md" },
+				`{TOP}/zn`,
+				{ "affected", ".trackers/pickman/issues/c0001/c0001.md" },
 				{ cwd = TOP }
 			)
 			t.expect(rSpecs.ok).toBe(true)
@@ -592,10 +594,8 @@ return t.spec("unified .trackers/ layout, treehash invariance, and lazy cutover"
 			t.expect(has(aliasRun.stdout, "ALIASES_OK")).toBe(true)
 			-- --own-acceptance selects sequestered .trackers/pickman spec home-relatively on a layer branch
 			fixture.git(f.main, { "checkout", "-q", "-b", "R0010/1/c0010" })
-			local ownAff = process.exec("lune", {
-				"run",
-				"z-nile/affected",
-				"--",
+			local ownAff = process.exec(`{f.main}/zn`, {
+				"affected",
 				"--project",
 				"pickman",
 				"--own-acceptance",
