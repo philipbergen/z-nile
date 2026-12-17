@@ -1,0 +1,553 @@
+.trackers/z-nile/issues/active/c0611/acceptance/fast-list.spec.luau
+	compiled Go zn list finishes in under 15 ms warm median on a 250-item fixture with zero git spawns
+	query package has zero audit.RunAudit calls and Go zn list runs with zero git spawns while preserving filters, CheckItemCodes, and shared-number warnings
+.trackers/z-nile/issues/active/c0611/acceptance/fast-locate.spec.luau
+	host.LocalGitPlaces and host.Locate resolve local repos, worktrees, and in-repo trackers with zero git spawns while keeping f0428 refusals
+.trackers/z-nile/issues/active/c0611/acceptance/go-and-docs.spec.luau
+	cachepaths, cmd/zn usage, skills, and narrowed Overrides specs reflect Go hook routing cleanly
+	z-nile/go passes gofmt, go vet, sigguard, stdlib-only, doc-comment, approval-guard, native-command, and package unit tests
+.trackers/z-nile/issues/active/c0611/acceptance/hooks-routing.spec.luau
+	all four scripts/hooks wrappers route to Go zn hook with zero lune, perl, or git rev-parse and nativeGoCommands/wantsFrontDoor register hook
+	zn hook post-steps and session-end parse JSON in Go, forward znlive progress without git, and preserve Claude and Agy stop semantics
+	zn hook pre-bash and post-edit enforce bounded-command and worktree-scoped Luau lint rules with zero git spawns
+z-nile/tests/acceptance/c0001/ci-workflow.spec.luau
+z-nile/tests/acceptance/c0043/format.spec.luau
+z-nile/tests/acceptance/c0043/review-skill.spec.luau
+z-nile/tests/acceptance/c0043/table.spec.luau
+z-nile/tests/acceptance/c0043/ticket-prep.spec.luau
+z-nile/tests/acceptance/c0044/guard.spec.luau
+z-nile/tests/acceptance/c0047/override-check.spec.luau
+	ready-raft's readiness check refuses a raft whose issue depends on an unfinished item
+	the Override check sits in step 3, before the Test plan bullet
+	the design-mode review attacks an unnamed override as high
+	the issue template's Regression guard has a visible Overrides line, outside the comment
+	ticket-prep step 3 has an Override check naming the selector, the promoted specs and the chore route
+z-nile/tests/acceptance/c0048/board-docs.spec.luau
+z-nile/tests/acceptance/c0048/board-workflow.spec.luau
+z-nile/tests/acceptance/c0049/par-stages.spec.luau
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	ignores the runner's lock, which specs only read
+	no two spec files in the repo share a fixture directory
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	the scanner reports a directory used by two files
+	treats board and board-unit as different directories
+z-nile/tests/acceptance/c0052/new-spacing.spec.luau
+	after 0120 comes 0130, not 0121
+	cleanup
+	the next issue is the next multiple of 10 above the highest, even when that is not a multiple
+z-nile/tests/acceptance/c0052/skill-doc.spec.luau
+z-nile/tests/acceptance/c0055/setup-run.spec.luau
+z-nile/tests/acceptance/c0060/fixture.spec.luau
+z-nile/tests/acceptance/c0060/retrofit.spec.luau
+	every listed spec exists
+	no listed spec runs git or tracker.sh outside the fixture helper
+	the scan catches raw git, computed commands, raw tracker.sh, shell strings and process aliases
+z-nile/tests/acceptance/c0077/cache-paths.spec.luau
+	a commented mention is not flagged, and a listed one passes
+	a listed line that is gone is reported
+	a new .cache mention in a Luau or a shell file is flagged
+	every .cache line in scripts/ and z-nile/ is on the reviewed list, and every listed line exists
+z-nile/tests/acceptance/c0077/replace-file.spec.luau
+	a missing folder fails and leaves no temporary file
+	a real directory at the path is refused, nothing is written and no temporary file is left
+	a source that can't be read fails after the temporary file is made, and leaves none
+	after the command ends the launcher unlinks links at the top of the cache it was given, and nothing else
+	cleans up
+	content comes from stdin, or from a source file when one is given, and the file is mode 0644
+	over a link to a directory, the path becomes a regular file and the directory is unchanged
+	over a link to a file, the path becomes a regular file and the linked file is unchanged
+	sets up
+	sh.writeReplacing over a link to a directory leaves the directory unchanged
+	the build lands as a regular file over a link to a directory, and leaves no build folder behind
+	the gate removes links at the top of .cache before it writes there
+	the gate stops with a message when the definitions download fails, leaving no temporary file
+	the launcher unlinks them even when the command was killed by a signal
+z-nile/tests/acceptance/c0078/jail-signals.spec.luau
+z-nile/tests/acceptance/c0081/publish-guard.spec.luau
+	engine refuses a stale tree right before every publish.commit but remap's
+	the finder sees a call or an alias in any other function, and ignores comments
+z-nile/tests/acceptance/c0081/skill-doc.spec.luau
+z-nile/tests/acceptance/c0084/metrics-phases.spec.luau
+z-nile/tests/acceptance/c0114/layout.spec.luau
+	./zn runs the engine from the repository root, passing on the directory it was run from
+	each forwarder is one command that runs the moved file
+	nothing of the build is left at its old path, and exactly one counter file is live
+	the engine, the build, the templates, the counter and the map are under z-nile/
+	the forwarders give the same output and exit code as the moved files
+	the znile alias names z-nile/
+z-nile/tests/acceptance/c0115/trusted-base.spec.luau
+z-nile/tests/acceptance/c0117/docs.spec.luau
+z-nile/tests/acceptance/c0118/docs.spec.luau
+	the README draws the built board and names the served one as planned
+	the board row describes tabs, columns, bands, the done window, the card and both charts
+	the board spec declares both tracker folders of every registered project, the registry and the map
+	the old row's words stay: the views, Stats and -O
+z-nile/tests/acceptance/c0118/metrics.spec.luau
+	metrics' codeRounds counts through boardview.rounds and keeps no pattern of its own
+	metrics' designRoundsIn counts through boardview.rounds and keeps no pattern of its own
+	the body finder reads a nested function to its own end
+	the reading sees through comments and every spelling of a round-file pattern (design review 007 F2)
+z-nile/tests/acceptance/c0119/scope-docs.spec.luau
+z-nile/tests/acceptance/c0120/ci.spec.luau
+z-nile/tests/acceptance/c0120/runner-home.spec.luau
+z-nile/tests/acceptance/c0127/rules.spec.luau
+z-nile/tests/acceptance/c0127/skill.spec.luau
+z-nile/tests/acceptance/c0131/accept.spec.luau
+z-nile/tests/acceptance/c0131/refuse.spec.luau
+z-nile/tests/acceptance/c0165/results.spec.luau
+z-nile/tests/acceptance/c0184/docs.spec.luau
+z-nile/tests/acceptance/c0184/generic.spec.luau
+	AC4: the repository-fence scan reads a third registered home's specs, scripts and check.sh
+	AC4: the reviewed .cache list covers scripts/, z-nile/ and every other registered home's scripts/
+z-nile/tests/acceptance/c0184/homes.spec.luau
+z-nile/tests/acceptance/c0191/docs.spec.luau
+	AC6: ./zn reap runs at the start of the gate, before its first stage and never in --plan mode
+	AC6: ./zn sync runs the reaper, through the same --auto path, before it fetches
+	AC6: AGENTS.md and zz-test say what a subagent's command does
+	AC6: AGENTS.md, zz-test and zz-execute say plainly that a /clear ends the cleared conversation's background commands
+	AC6: a Lune entry the gate runs joins the hook's list, and agents are told to wrap what the hook refuses
+	AC6: every place that restates the rule says it in the same words
+	AC6: the old recipe is gone: no skill or lesson tells anyone to run a command under an alarm
+	AC6: the usage text and the lists of commands allowed in the main checkout name both commands
+	AC6: zz-arch's layout lists the new files, and zz-test's hooks list names both hooks
+	AC6: zz-review checks that probes and experiments were bounded in design mode and in code mode
+	AC6: zz-test names the runner, the hook, the reaper and the spec runner's CPU limit under one heading
+z-nile/tests/acceptance/c0191/hooks.spec.luau
+	AC2: an entry that the CPU limit stopped (status 1 or 152) does not refuse the call: only status 2 does
+	AC2: pre-bash.sh runs the entry from its own checkout, with 2 seconds of CPU, and names the checkout
+	AC2: session-end.sh asks for a session-end reap with a log, and ends 0 whatever the reaper says
+	AC2: session-end.sh does nothing when the session goes on (reason resume)
+	AC2: session-end.sh runs the reaper with at most 15 seconds of CPU
+z-nile/tests/acceptance/c0263/remap-shapes.spec.luau
+z-nile/tests/acceptance/c0266/docs.spec.luau
+z-nile/tests/acceptance/c0441/lessons-and-docs.spec.luau
+	removes all 200-local-limit comments across z-nile/engine/
+	retires both local-limit lessons in graduated.tsv and excludes both from ./zn lessons
+	updates restated rules in zz-arch, zz-rules, and zz-test
+z-nile/tests/acceptance/c0441/spec-trace.spec.luau
+z-nile/tests/acceptance/c0447/docs-and-gate.spec.luau
+	z-nile/check.sh runs z-nile/reach-check and boundcmd.luau lists reach-check and go-parity as tooling
+	z-nile/go-migration.md records definitions, switch rules, replacement ledger, and ordered waves
+	zz-arch, zz-test and zz-rules restate the reach check, parity runner and go-status command
+z-nile/tests/acceptance/c0447/go-parity.spec.luau
+	cleans up
+	tests/run bypasses the spec-pass cache when ZN_GO_BIN is set instead of reusing a Luau pass
+	zn fails closed when ZN_GO_BIN is missing or a directory and execs it when an executable file
+z-nile/tests/acceptance/c0447/go-status.spec.luau
+	prints commands (Luau/Go), engine Luau line counts, per-tree spec counts, and naming helpers on the real repo
+	reflects real file, helper, spec and command changes in a fixture rather than printing fixed numbers
+z-nile/tests/acceptance/c0447/overrides.spec.luau
+	pins z-nile/tests/acceptance/c0193/finishes.spec.luau whole after replacing its synthetic missing alias
+	pins z-nile/tests/acceptance/c0460/requires.spec.luau whole after replacing its synthetic foreign aliases
+z-nile/tests/acceptance/c0447/reach-check.spec.luau
+	cleans up
+	fails for a deleted @scripts/ module required only by a game project spec
+	fails for a deleted module named only as a string in a helper
+	fails for a deleted module reached only by a .trackers/**/done/ spec
+	fails for a deleted module reached only by an open tracker acceptance spec
+	fails for a deleted module reached through a multi-hop helper chain or sibling non-tests/lib helper
+	fails for a deleted module required only by a game project spec
+	fails on untraceable run-time loads in a spec or helper
+	fails when a command has both a live Luau and a live Go implementation
+	passes on a clean fixture including existing game @scripts/ targets, existing done/ targets, and closed backlog items
+	passes on the real repository
+z-nile/tests/acceptance/c0489/host-and-docs.spec.luau
+z-nile/tests/acceptance/c0489/layout-and-treehash.spec.luau
+	AC1: real repository uses .trackers/<project>/ roots, retired <project>/.tracker, and home docs
+	AC2: git rev-parse REV:<project> is invariant to tracker writes and scoped done skips sibling tracker moves
+	AC3: lazy counter and watch-passed cutover migrate cleanly and broker rejects watch-passed and post-cutover old counter
+	AC8: CLI inDir, roots, affected selector, and sequestered game aliases work under .trackers/<project>/
+z-nile/tests/acceptance/c0493/cachepaths-shared.spec.luau
+	AC1: cachepaths.SHARED_BY_DESIGN, EXTERNAL_DIRS, and TOP_FILES match runtime folders and backing files
+	AC1: cachepaths.sharedDirs derives folders purely from allowed and rejects files, % formats, and _/- prefixes
+	AC1: spec-isolation uses cachepaths.SHARED_BY_DESIGN in code and exempts runtime folders (incl. zn) but not fixtures
+z-nile/tests/acceptance/c0493/promote-isolation.spec.luau
+	AC3: fails on a pickman acceptance spec that collides across projects and cleans up
+	AC3: fails on a z-nile acceptance spec that collides on a non-exempt cache dir and cleans up
+	AC3: passes on a pickman acceptance spec with a unique cache dir and cleans up
+	AC3: passes on a z-nile acceptance spec using an exempt runtime folder and cleans up
+	AC3: usage text and promote-check banner state type check + meta + spec-isolation
+	cleans up
+	sets up a clone with an existing spec owning a cache folder and four prepared issues
+z-nile/tests/acceptance/c0493/select-isolation.spec.luau
+	AC4: does not select spec-isolation for sequestered specs or non-spec changes, and updates scope
+	AC4: selects spec-isolation for modified or added specs in any project and respects --project
+	AC4: zz-test/SKILL.md restates the updated affected, promotion, and SHARED_BY_DESIGN rules and drops stale text
+	cleans up
+	sets up a fixture with pickman and z-nile specs including spec-isolation
+z-nile/tests/acceptance/c0520/frontmatter-store.spec.luau
+z-nile/tests/acceptance/c0520/gitx-publish.spec.luau
+z-nile/tests/acceptance/c0520/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0520/proc-fsx.spec.luau
+z-nile/tests/acceptance/c0520/projects.spec.luau
+	z-nile/go/internal/projects passes its own unit tests and black-box parity suite against z-nile/engine/projects.luau and live z-nile/projects.toml
+z-nile/tests/acceptance/c0521/cli-parity.spec.luau
+z-nile/tests/acceptance/c0521/go-hygiene.spec.luau
+	z-nile/go wave-a packages pass gofmt, go vet, stdlib-only/no-CGO, exported-doc-comment, cmd/zn routing, legacy-file preservation, and reach-check
+z-nile/tests/acceptance/c0521/reap-cmd.spec.luau
+z-nile/tests/acceptance/c0521/run-cmd.spec.luau
+z-nile/tests/acceptance/c0522/cmd-dispatch.spec.luau
+	cmd/zn dispatches all 9 Wave B commands natively without Lune or Perl, preserves host allowlist and native host new/status, and keeps legacy Luau and commands.go clean
+z-nile/tests/acceptance/c0522/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0522/guess-and-rework.spec.luau
+	Go guess and rework pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0522/new-status-close.spec.luau
+	Go stateutil, newcmd, status, and closecmd pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0522/parity-cmds.spec.luau
+	fold, unfold, recombine, and release match expected outputs, exit codes, and tracker state under both forms
+	guess and rework match expected outputs, exit codes, and tracker state under both forms
+	new, status, and close match expected outputs, exit codes, and tracker state under both forms
+z-nile/tests/acceptance/c0522/raft-lifecycle-cmds.spec.luau
+	Go fold, unfold, recombine, and release pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0523/cmd-dispatch.spec.luau
+	cmd/zn dispatches all 13 Wave C commands natively without Lune or Perl, enforces GuardRepoRoot and ZN_SPEC_TRACE, preserves done refresh and embedded-lune PATH and host-repo refusal, and keeps legacy Luau and commands.go clean
+z-nile/tests/acceptance/c0523/commit-finish-restack-salvage-done.spec.luau
+	Go commit, finish, restack, salvage, and done pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0523/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0523/parity-cmds.spec.luau
+	commit, finish, restack, salvage, and done match expected outputs and exit codes under both forms
+	ready, stop, and start match expected outputs and exit codes under both forms
+	worktree, worktree-prune, focus, check, and promote-check match expected outputs and exit codes under both forms
+z-nile/tests/acceptance/c0523/ready-stop-start.spec.luau
+	Go ready, stop, and start pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0523/worktree-focus-check.spec.luau
+	Go worktree, worktree-prune, focus, check, and promote-check pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0545/concurrency.spec.luau
+	two outermost tests/run invocations in separate checkouts overlap without taking a lock
+	z-nile/check.sh keeps kzone.sh refusal at 10,000,000 before bounded.pl and skips it for --plan
+z-nile/tests/acceptance/c0545/docs.spec.luau
+z-nile/tests/acceptance/c0545/removal.spec.luau
+	./zn --help omits gate-queue and ./zn gate-queue is refused as unknown (exit 1)
+	deleted gate-queue implementation, command, spec, and watch files are absent
+	runtime gate, runner, engine, and helper files hold no gatequeue or NOT_STARTED plumbing
+	z-nile/lib/ac.sh treats an exit-75 check command as a normal failure (exit 1, not 75)
+z-nile/tests/acceptance/c0545/watchnet.spec.luau
+z-nile/tests/acceptance/c0546/cli-and-basic-cmds.spec.luau
+z-nile/tests/acceptance/c0546/cli-parity.spec.luau
+z-nile/tests/acceptance/c0546/go-hygiene.spec.luau
+	z-nile/go wave-a2 packages pass gofmt, go vet, stdlib-only/no-CGO, exported-doc-comment, cmd/zn routing, legacy-file preservation, and reach-check
+z-nile/tests/acceptance/c0546/guesses-and-rounds.spec.luau
+z-nile/tests/acceptance/c0546/list-and-workstreams.spec.luau
+z-nile/tests/acceptance/c0547/audit-skills-doctor.spec.luau
+	Go audit, skills (check and write modes), and doctor (default, parity, models) pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0547/cmd-dispatch.spec.luau
+	cmd/zn dispatches all 10 Wave A3 commands natively without Lune or Perl, preserves host allowlist and native host audit, and keeps legacy Luau and commands.go clean
+z-nile/tests/acceptance/c0547/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0547/model-capture-busy.spec.luau
+	Go model, capture, and busy pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0547/parity-cmds.spec.luau
+	audit, skills (check and write modes), and doctor match expected outputs and exit codes under both forms
+	model, capture, and busy match expected outputs and exit codes under both forms
+	stack, check-design, lessons, and trace match expected outputs and exit codes under both forms
+z-nile/tests/acceptance/c0547/stack-checkdesign-lessons-trace.spec.luau
+	Go stack, check-design, lessons, and trace pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn
+z-nile/tests/acceptance/c0552/cmd-dispatch.spec.luau
+	cmd/zn dispatches provenance, who, record, spend, and metrics natively with zero Lune/Perl execution, enforces GuardRepoRoot and ZN_SPEC_TRACE, refuses all 5 in host repos, and preserves legacy Luau and commands.go
+z-nile/tests/acceptance/c0552/go-hygiene.spec.luau
+z-nile/tests/acceptance/c0552/metrics.spec.luau
+z-nile/tests/acceptance/c0552/parity-cmds.spec.luau
+	./zn provenance, who, record, spend, and metrics match identically across Luau and Go via c0447 go-parity
+z-nile/tests/acceptance/c0552/provenance-who.spec.luau
+z-nile/tests/acceptance/c0552/record-spend.spec.luau
+z-nile/tests/acceptance/c0557/docs-and-non-goals.spec.luau
+z-nile/tests/acceptance/c0557/game-decouple.spec.luau
+z-nile/tests/acceptance/c0557/helpers-decoupled.spec.luau
+z-nile/tests/acceptance/c0557/meta-decoupled.spec.luau
+z-nile/tests/acceptance/c0557/overrides-pinned.spec.luau
+z-nile/tests/acceptance/c0557/testlib-modules.spec.luau
+z-nile/tests/acceptance/c0585/docs.spec.luau
+z-nile/tests/acceptance/c0585/go-runner.spec.luau
+z-nile/tests/acceptance/c0585/monitor.spec.luau
+z-nile/tests/acceptance/c0585/runner.spec.luau
+	--cpu keeps its cap of 3600
+	--time 129600 is accepted and hands the command a deadline 36 hours out
+	--time 129601 is refused with exit 2 naming 1..129600
+	an omitted --cpu takes --time only up to 3600
+	the PreToolUse hook's refusals name the new limit
+z-nile/tests/acceptance/c0609/ceremony-switches.spec.luau
+z-nile/tests/acceptance/c0609/docs-and-guards.spec.luau
+	protected files, TOOLING allowlist, and engine.copy fixture isolation cover the new settings reader
+	skills and usage document the four switches, narrowed app_page, shared GOCACHE, async sync --sync-board, and conditional z-idea G1 risk guess
+z-nile/tests/acceptance/c0609/gate-app-gocache.spec.luau
+	affected and static plans include app page (node) only when z-nile/app or its node test files changed, while full always includes it
+	affected go test drops -count=1 only when origin/main sets go_test_cache = on, while full, watch-net, and ZN_GO_TEST_CACHE=off keep -count=1 and signal-jail
+	go_shared_cache shares a warm GOCACHE across worktrees outside jailed specs, refuses symlinks, and falls back inside PICKMAN_TEST_JAIL
+z-nile/tests/acceptance/c0609/settings-go.spec.luau
+z-nile/tests/acceptance/c0609/settings-luau.spec.luau
+	defaults every switch to guarded when settings.toml or [gate] is absent
+	fails closed on invalid value, type, unknown key, or malformed TOML naming z-nile/settings.toml
+	reads all five [gate] switches from origin/main and ignores working-tree edits
+z-nile/tests/acceptance/c0609/sync-async.spec.luau
+	reap shelters zn-sync-board under its max age while still enforcing bounded.pl deadlines
+	sync --board-only coalesces via O_NOFOLLOW lock, refuses in a worktree, and Go sync package tests pass for async and --sync-board
+	sync in main checkout returns immediately via detached board refresh and --sync-board rebuilds board.html synchronously
+z-nile/tests/acceptance/c0610/cleanup-and-scratch.spec.luau
+	AC5: tests/run and check.sh delete passing spec fixture dirs while preserving failing fixtures and runtime dirs
+	AC6: tests/run and check.sh sweep dead-owner and stale leaked pickman/zn dirs in TMPDIR without deleting live runs or shared lanes
+	AC7: ZN_SCRATCH_DIR routes check.sh and tests/run scratch I/O, reports APFS no_log in --plan, and fails closed on invalid paths
+z-nile/tests/acceptance/c0610/docs-and-guards.spec.luau
+	AC8: scratch and stamping helpers never invoke sudo or tmutil
+	AC8: usage text and skills document --all-merged, stamping, cleanup, and ZN_SCRATCH_DIR
+z-nile/tests/acceptance/c0610/stamping.spec.luau
+	AC2: check.sh and fence.sh stamp .cache directories symlink-safely and refuse symlinked targets
+	AC2: zn worktree (Luau and Go) stamps .worktree with .metadata_never_index and backup xattr
+z-nile/tests/acceptance/c0610/vscode-excludes.spec.luau
+z-nile/tests/acceptance/c0610/worktree-prune-all-merged.spec.luau
+	AC3: default worktree-prune keeps named worktrees while --all-merged prunes eligible worktrees, enforces all safety invariants, rejects bad flags, and matches Luau/Go
+z-nile/tests/acceptance/c0613/check-and-finish-reuse.spec.luau
+	zn check (issue and raft) and ac.sh reuse valid item-check receipts across tracker-only commits while running checkpaths lint and invalidating on check.sh, acceptance, dirty tree, or blast-radius edits
+	zn finish reuses gate-affected receipt in preflight while still running preflight guard specs, reuses finish receipt restoring results.txt on tracker-only reruns, writes atomic finish, item-check, and single-layer gate-affected receipts on clean pass (never forging gate-affected on multi-layer Layer 2+ stacks), and bypasses on ZN_PROOF_CACHE=off
+z-nile/tests/acceptance/c0613/done-proof-reuse.spec.luau
+	validateDoneFast and zn done reject and roll back on every fast-validation fault (invalid frontmatter, stale check.sh active path, bad provenance.md, missing --!strict, relative/disallowed/unresolved/dynamic require, repo-fence banned token or bad email, .cache collision, missing results.txt entry, broken watch.txt), and fall back to uncached check.sh --affected on blast-radius main advance, cross-project static mismatch, corrupt/symlinked receipt, missing promote-check receipt, or ZN_PROOF_CACHE=off
+	zn done with real raft template check.sh reuses gate-affected, item-check, and promote-check receipts with zero luau-lsp and zero tests/run invocations (including emergent-member rafts) when origin/main has no blast-radius change and fast static done/ and promoted validation passes
+z-nile/tests/acceptance/c0613/gate-proof-cache.spec.luau
+	check.sh --affected never caches dirty working trees or failures, --static never reads or writes gate receipts, --base receipts do not poison default --affected, and receipts invalidate on blast-radius edit, sequestered luau edit, tool version change, origin/main settings.toml change, selected spec change, corrupt, oversized, or symlinked receipt/dir, --full, and ZN_PROOF_CACHE=off
+	check.sh --affected writes atomic proof receipt on clean committed tree, hits warm cache in fresh worktrees without pre-existing globalTypes.d.luau, and reuses receipts across tracker-only commits and --project review checks without invoking compilers or specs
+z-nile/tests/acceptance/c0613/go-parity.spec.luau
+	Go internal/proofcache matches Luau SHA-256 keys byte-for-byte across all 4 receipt kinds (gate-affected, item-check, finish, promote-check), passes unit tests for atomic receipt I/O, dirty rejection, and done validation, and all 8 touched Go packages pass gofmt, go vet, sigguard, and pickman_signal_jail go test -v -count=1 with non-vacuous per-package PASS assertions
+z-nile/tests/acceptance/c0613/guards-and-docs.spec.luau
+	proof-cache is registered in boundcmd TOOLING, light.PROTECTED.files (Luau and Go), cachepaths.ALLOWED, watch-net ZN_PROOF_CACHE=off (Luau and Go), live watch files, and zz-test/zz-rules skills document proof receipts
+z-nile/tests/acceptance/c0614/done-pr-batch-go.spec.luau
+z-nile/tests/acceptance/c0614/done-pr-batch-luau.spec.luau
+z-nile/tests/acceptance/c0614/guards-and-docs.spec.luau
+	static-cache is registered in boundcmd TOOLING, light.PROTECTED.files (Luau and Go), cachepaths.ALLOWED, watch-net ZN_STATIC_CACHE=off, and skills document the new behavior
+z-nile/tests/acceptance/c0614/home-static-cache.spec.luau
+	check.sh --static and --affected cache passing rojo sourcemap, rojo build, and luau-lsp analyze per home and never cache failures
+	home cache invalidates on home edit, shared arcade change, .luaurc change, tool version pin change, corrupt or symlinked receipt, --full, and ZN_STATIC_CACHE=off
+z-nile/tests/acceptance/c0614/luau-incremental.spec.luau
+	check.sh --affected and --static scope stylua and selene to changed-blob .luau files and skip them when zero .luau files changed
+	check.sh falls back to full project directories when stylua.toml, selene.toml, or --full is active
+z-nile/tests/acceptance/d0383/watch-net-kick.spec.luau
+z-nile/tests/acceptance/d0603/docs-and-lesson.spec.luau
+z-nile/tests/acceptance/d0603/gate-wiring.spec.luau
+z-nile/tests/acceptance/d0603/proc-guard.spec.luau
+	bounded.go, lunepin.go, cmd/zn/main.go, internal/host/front.go, and cmd/zn/front_round{5,6}_test.go route signals, lifelines, and process inspection through internal/proc
+	sequestered Go behavioral probe proves <=1/<=0 refusals with 0 SignalFunc calls, KillGroup ESRCH/grace, StopOwnGroupWith, lifeline exit-2 guards, Inspect/IsStopped, and ParseLinuxProcStat
+z-nile/tests/acceptance/d0603/sigguard-ast.spec.luau
+z-nile/tests/acceptance/d0603/signal-jail.spec.luau
+	detects outer signal-confining sandbox when already jailed
+	enforces --require refusal on non-macOS and allows unjailed fallback without --require
+	enforces lune run tests/run delegation guards for fence.luau, run.luau enter(), sibling-home forwarding, env flags, and PICKMAN_TEST_FENCE while allowing intact bare, env-prefixed, and sibling-home runs
+	rejects invalid flags and missing command with exit 2
+z-nile/tests/acceptance/d0634/dispatch-gitpath.spec.luau
+	AC5: Go internal/cmd/dispatch resolves real Mach-O git ahead of /usr/bin/git on Darwin
+	AC5: Luau dispatcher sets ZN_REAL_GIT to real Mach-O git and places developer-dir ahead of /usr/bin while preserving earlier custom git
+z-nile/tests/acceptance/d0634/go-gitpath.spec.luau
+z-nile/tests/acceptance/d0634/livecmd-autostart.spec.luau
+z-nile/tests/acceptance/d0634/reap-gotest.spec.luau
+	AC3: Go internal/cmd/reap matches Luau orphan-table and chain behavior for go-build*/*.test binaries
+	AC3: Luau ./zn reap --dry-run flags orphaned go-build*/*.test binaries and spares live, young, non-go-build, arg-only, and out-of-scope processes
+z-nile/tests/acceptance/d0634/shell-gitpath.spec.luau
+	AC4: ./zn, z-nile/lib/fence.sh, and z-nile/check.sh resolve real Mach-O git ahead of /usr/bin/git on Darwin while preserving earlier git
+	AC4: z-nile/lib/gitpath.sh inserts real developer-dir git before /usr/bin and preserves earlier entries, missing /usr/bin, non-shim, and non-Darwin
+z-nile/tests/acceptance/d0634/stateutil-autostart.spec.luau
+z-nile/tests/acceptance/f0399/docs.spec.luau
+z-nile/tests/acceptance/f0399/on.spec.luau
+z-nile/tests/acceptance/f0459/delegation-docs.spec.luau
+z-nile/tests/acceptance/f0465/approve-apply-rework.spec.luau
+z-nile/tests/acceptance/f0465/docs-and-handoff.spec.luau
+	AC9: f0423.md depends on f0465, hands Design section 6, AC10-AC12, AC16 and steps 3-5 to f0465 with no stale rework.luau/AC11 refs, and updates its Non-goal
+	AC9: sendback.luau exists and f0453 rework.luau stays the defect rework metric module
+	AC9: usage text and skills document pre-code approval, ./zn rework, <ID>/rework.md, and z-design open-rework rules
+z-nile/tests/acceptance/f0465/pre-code-ready.spec.luau
+z-nile/tests/acceptance/f0465/pre-code-work.spec.luau
+z-nile/tests/acceptance/f0465/rework-code.spec.luau
+z-nile/tests/acceptance/f0465/rework-design-idea.spec.luau
+z-nile/tests/acceptance/f0465/rework-guards.spec.luau
+z-nile/tests/acceptance/f0475/doctor-cli.spec.luau
+	zn doctor is READ_ONLY, offline, read-only, matches skills --check, and finishes under one second
+z-nile/tests/acceptance/f0475/setup-doctor.spec.luau
+z-nile/tests/acceptance/f0480/go-suite.spec.luau
+	passes gofmt, go vet ./..., and go test ./internal/livecmd and ./cmd/zn
+z-nile/tests/acceptance/f0480/install.spec.luau
+	Go unit tests pin root install to /usr/local/bin/zn owned by root with mode 0755
+	non-root zn install writes ~/.local/bin/zn with mode 0755 and checks PATH order
+z-nile/tests/acceptance/f0480/path-dispatch.spec.luau
+	Go unit tests pin ZN_TOP, ZN_CWD, chdir and bundled engine invocation for bare zn
+	bare zn runs its own bundled engine rather than checkout ./zn or checkout engine
+z-nile/tests/acceptance/f0480/payload-cmds.spec.luau
+	zn live and zn app run the embedded daemon and serve carried index.html and live.js
+	znbuild.sh produces a 0755 executable whose zn run bounds and prints cwd
+z-nile/tests/acceptance/f0480/refresh-system.spec.luau
+z-nile/tests/acceptance/f0480/refresh-user.spec.luau
+	rebuilds ~/.local/bin/zn from origin/main on z-nile/ change after sync and done, and skips non-z-nile commits
+z-nile/tests/acceptance/f0480/shared-cache.spec.luau
+	Go safety tests enforce 0700 folders and refuse foreign-owned or group/world-writable caches
+	unpacks separately into each HOME's ~/.cache/zn/<id> with all folders mode 0700
+z-nile/tests/acceptance/f0480/version.spec.luau
+	records latest z-nile/ commit, ignores non-z-nile commits, and extracts nothing on version
+z-nile/tests/acceptance/f0483/go-suite.spec.luau
+	passes gofmt -l, go vet ./..., and go test -count=1 on Go packages
+	passes z-nile/tests/tooling/app-live.node.js
+z-nile/tests/acceptance/f0483/init-models.spec.luau
+z-nile/tests/acceptance/f0483/init-modes.spec.luau
+z-nile/tests/acceptance/f0483/init-rerun.spec.luau
+z-nile/tests/acceptance/f0483/init-test-webhook.spec.luau
+z-nile/tests/acceptance/f0483/setup-web.spec.luau
+z-nile/tests/acceptance/f0483/work-ui.spec.luau
+z-nile/tests/acceptance/f0486/first-install.spec.luau
+	downloaded zn-darwin-arm64 and SHA256SUMS pass shasum -a 256 -c and zn install writes 0755 ~/.local/bin/zn
+z-nile/tests/acceptance/f0486/go-suite.spec.luau
+z-nile/tests/acceptance/f0486/release.spec.luau
+	zn release builds darwin/arm64 from origin/main, writes SHA256SUMS and first-install notes, syncs commit, and creates release
+	zn release refuses outside a pickman checkout, refuses existing tags, and keeps zn release <R-id> routing to engine
+z-nile/tests/acceptance/f0486/upgrade-guards.spec.luau
+	zn upgrade skips downloads and leaves binary unchanged on identical, ahead, diverged, unknown commit, API error, and bad flags
+z-nile/tests/acceptance/f0486/upgrade-refusals.spec.luau
+	zn upgrade exits non-zero when repository has no release or binary is owned by root/another user
+z-nile/tests/acceptance/f0486/upgrade.spec.luau
+	zn upgrade compares before downloading, upgrades atomically on behind with valid SHA-256, and deletes download on mismatch
+z-nile/tests/acceptance/f0490/root-project.spec.luau
+	AC1: registry accepts single .trackers/__root__ and rejects duplicates, home key, or z-nile root
+	AC2: CLI directory fallback resolves catch-all root outside named homes while root list shows all
+	AC3: static ownership, watch-check, watch-bootstrap, and affected selection isolate root vs named homes
+	AC4: top-level runner, specs.luau, stubbed check.sh, and ac.sh work at repo root without tests/run.luau or default.project.json, and refuse when unregistered
+	AC5: root project skills live at skills/, link into .claude/skills and .agents/skills.json
+	AC7: real repository registers no root project and docs describe optional .trackers/__root__
+	cleans up
+z-nile/tests/acceptance/f0526/skills-and-hooks.spec.luau
+z-nile/tests/acceptance/f0526/znlive-progress.spec.luau
+z-nile/tests/acceptance/f0612/bind-vet.spec.luau
+	dispatched git wrapper still refuses agent push of a bind commit and bindvet.luau is light-protected
+	vetMain accepts a real ./zn done Rxxxx bind commit pushed by a sibling worker
+	vetMain accepts a valid Rxxxx bind commit carrying a post-finish sync merge of main
+	vetMain accepts a valid multi-issue Rxxxx bind merge commit with promoted acceptance specs
+	vetMain accepts a valid single-issue Rxxxx bind merge commit pushed during a dispatched step
+	vetMain trips with exit 5 on 1-parent direct push with bind subject or unvetted source commit
+	vetMain trips with exit 5 on bind merge for non-active raft, missing finish ancestor, or mismatched verdict/trace
+	vetMain trips with exit 5 on bind merge smuggling extra source edits, tampered promoted acceptance spec, post-finish acceptance edit, or rogue side merge
+z-nile/tests/acceptance/f0612/go-parity.spec.luau
+z-nile/tests/acceptance/f0612/idea-fallback.spec.luau
+z-nile/tests/acceptance/f0612/model-defaults.spec.luau
+z-nile/tests/acceptance/f0612/quota-fallback.spec.luau
+z-nile/tests/acceptance/f0616/cow-scratch-isolation.spec.luau
+z-nile/tests/acceptance/f0616/docs-and-guards.spec.luau
+	AC6: zn usage, livecmd usage, zz-test and zz-rules skills document the test worker pool, and light.PROTECTED protects testpool.luau in both Luau and Go
+z-nile/tests/acceptance/f0616/pool-lifecycle.spec.luau
+z-nile/tests/acceptance/f0616/recycling-and-invariants.spec.luau
+z-nile/tests/acceptance/f0616/runner-and-signal-jail.spec.luau
+z-nile/tests/meta/architecture.spec.luau
+	every Luau file is --!strict
+	every require under tests/ resolves
+z-nile/tests/meta/bound-every-probe.spec.luau
+	[zz-review/bound-every-probe] a bare probe is refused and the wrapped one passes, AGENTS.md carries the rule, the enforcing files exist, and the lesson is retired through the ledger
+z-nile/tests/tooling/affected.spec.luau
+z-nile/tests/tooling/agy-progress.spec.luau
+z-nile/tests/tooling/app-copy.spec.luau
+z-nile/tests/tooling/audit-spec-left.spec.luau
+z-nile/tests/tooling/boundcmd-cap.spec.luau
+	a follower
+	a for ((;;)) loop
+	a job started with &
+	a while loop
+	an unbounded background call
+z-nile/tests/tooling/cachepaths-shared-unit.spec.luau
+	rejects trailing-hyphen prefixes even when followed by a valid delimiter
+z-nile/tests/tooling/fence-inherited-env.spec.luau
+z-nile/tests/tooling/fence-leftovers.spec.luau
+z-nile/tests/tooling/finish-deleted.spec.luau
+	a layer that deletes a source lists it in neither the ticket's watch.txt nor a changed spec's
+	a layer that deletes a spec writes no watch file for it and does not make its folder again
+	a layer with no deletion captures what it always did
+z-nile/tests/tooling/fixture-elsewhere.spec.luau
+z-nile/tests/tooling/game-roots.spec.luau
+z-nile/tests/tooling/gate-engine-guards.spec.luau
+	a red local-limit count cannot fail the gate: the gate never asks for one
+	an affected run that leaves z-nile/engine alone keeps the selection as it is
+	an affected run that touches z-nile/engine adds the four guard specs, each once
+	an affected run that touches z-nile/engine with nothing selected runs the four guard specs
+	cleans up
+	runs no engine-locals stage (c0524 G7), whether z-nile is in the run or only another project is
+z-nile/tests/tooling/gate-home-cache.spec.luau
+z-nile/tests/tooling/gate-proof-tracker.spec.luau
+	a receipt hit still runs reach-check: a tracker-only commit that turns it red fails the gate
+z-nile/tests/tooling/home-rojo-failclosed.spec.luau
+z-nile/tests/tooling/kzone.spec.luau
+	is run by the gate before anything starts, only by the outermost gate, and not for --plan
+	refuses at the refuse level, saying to reboot
+	says nothing and passes below the warning level
+	says nothing and passes where the count cannot be read
+	takes the levels from ZN_KZONE_WARN and ZN_KZONE_REFUSE, and ignores a level that is not a number
+	warns once, with the count and both levels, at the warning level, and still passes
+z-nile/tests/tooling/live-cli.spec.luau
+z-nile/tests/tooling/live-events.spec.luau
+z-nile/tests/tooling/live-gate.spec.luau
+z-nile/tests/tooling/lock-start-ids.spec.luau
+z-nile/tests/tooling/login-within.spec.luau
+z-nile/tests/tooling/luau-suspend-callers.spec.luau
+	go-parity and a ticket's check.sh partition like any run: neither names ZN_LUAU_SPECS
+z-nile/tests/tooling/metrics-rounds.spec.luau
+z-nile/tests/tooling/migrate-odd.spec.luau
+	a document without frontmatter is reported and left alone; the others still convert
+	an empty slug line is filled from the old filename
+z-nile/tests/tooling/models-skills.spec.luau
+z-nile/tests/tooling/own-acceptance-callers.spec.luau
+	the files a gate, hook or forwarder runs from never use the flag
+	the scan counts the flag in code and in strings, and not in comments
+z-nile/tests/tooling/raft-plan-deps.spec.luau
+z-nile/tests/tooling/repo-fence.spec.luau
+	every allow-list key names a file, or an unfinished item's spec where done will promote it
+	every caller of the fence outside fence.sh takes its folders from pickman_fence_all
+	every fixture commits as <name>@example.invalid
+	every git this run starts refuses ref updates in this repository
+	git finds no repository in .cache, nor in a folder below it that has none
+	no spec, check.sh or script switches a guard off or points git elsewhere
+	on macOS this run can write nothing in the checkout outside .cache
+	specs have no GitHub credentials and push only into fixtures
+	this run is guarded for this checkout
+	when jailed, a spec can't signal the run's top process
+z-nile/tests/tooling/restack-guard.spec.luau
+z-nile/tests/tooling/rounds-dispatch.spec.luau
+z-nile/tests/tooling/rounds-idea.spec.luau
+z-nile/tests/tooling/rounds-skills.spec.luau
+z-nile/tests/tooling/rounds-work-next.spec.luau
+z-nile/tests/tooling/ruling-wording.spec.luau
+z-nile/tests/tooling/run-guard-relaunch.spec.luau
+z-nile/tests/tooling/run-lane-error.spec.luau
+z-nile/tests/tooling/run-record-merge.spec.luau
+z-nile/tests/tooling/runner-children-env.spec.luau
+	a spec run in one process, in workers and under the measurement wrapper sees ZN_LUAU_SPECS=run
+	with a live browser guard, the cache child, each worker and the measured child see ZN_LUAU_SPECS=run
+z-nile/tests/tooling/runner-suspended-edges.spec.luau
+	a --trace-out run is never partitioned: it runs an unchanged suite spec
+	a missing tests/ path alone fails with a FAIL line and no SKIP line
+	a missing tests/ path beside an unchanged spec fails, and the unchanged spec still skips
+	a selected path that names no file is never skipped, and an absent list changes nothing
+	the child runner is given the parent's flags: --require-assertions fails a case that asserts nothing
+z-nile/tests/tooling/salvage.spec.luau
+z-nile/tests/tooling/settings.spec.luau
+	Luau async sync builds board.html after starter exit and --board-only enforces O_NOFOLLOW lock
+	affected supports multiple --touches flags, exact files, and exits 2 on missing value
+	emits malformed origin/main:z-nile/settings.toml warning on stderr where work next, approve, and ready act
+	parses empty or partial [gate] tables to guarded defaults plus enabled switches
+	pins the three narrowed promoted specs whole against comment-join and deleted assertions
+	reap shelters young zn-sync-board trees from orphans while enforcing deadlines and BOARD_MAX_AGE
+	resets all switches to guarded defaults on any non-table [gate] or invalid switch value
+z-nile/tests/tooling/slow-tier.spec.luau
+	has at least the 25 slowest recorded specs
+	keep drops the slow tier or keeps only it
+	names 65 existing z-nile specs with their recorded seconds
+	refuses --slow together with --exclude-slow before taking the suite lock
+z-nile/tests/tooling/speccache-regressions.spec.luau
+	F1: spec-pinning and cross-home z-nile specs invalidate on target .spec.luau and cross-home changes while plain project siblings stay cached
+	F2: browser-guard failure alongside a failing sibling spec writes zero cache entries and never turns subsequent runs green
+	F3: non-normalized CLI spec paths honor inputs.tsv ref:/star rules, share cache keys with canonical paths, and update spec-durations.tsv
+	F4: partial-hit runs enforce fence.preflightGuards before emitting any cached PASS line
+z-nile/tests/tooling/sweeper-interlock.spec.luau
+z-nile/tests/tooling/trace-out-cache.spec.luau
+	a cached passing spec runs again under --trace-out and is written to the trace
+z-nile/tests/tooling/tracker-guarded.spec.luau
+	READ_ONLY is exactly the read-only set
+	ready, stop, land and prompt are not read-only
+z-nile/tests/tooling/tracker-review-guards.spec.luau
+	--desc reaches the stub when nothing is published
+	a writing command refuses when git's directory is not this checkout's own
+	cleans up
+	local ids are numbered above the ids handed in from origin
+	sets up a tracker repository and another repository beside it
+z-nile/tests/tooling/tributary-source.spec.luau
+z-nile/tests/tooling/watchcmd-multi.spec.luau
+	a two-command layer adds both touched modules; a layer over the bound adds only the referenced one
+z-nile/tests/tooling/work-theme-cli.spec.luau
+z-nile/tests/tooling/work-ui-flags.spec.luau
+z-nile/tests/tooling/work-walk-cli.spec.luau

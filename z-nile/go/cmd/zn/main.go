@@ -19,6 +19,7 @@ import (
 	"znile/internal/assets"
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	cmdhook "znile/internal/cmd/hook"
 	cmdquery "znile/internal/cmd/query"
 	cmdreap "znile/internal/cmd/reap"
 	"znile/internal/cmd/replacefile"
@@ -174,6 +175,8 @@ const usage = `usage: ./zn <command> ...
   specs run|scope ...                           the spec runner's selection and scope (the gate's)
   preflight [--list]                            the checks a delivery runs before its first step
   guard-bash                                    judge one tool call on standard input (the pre-bash hook)
+  hook <pre-bash|post-edit|post-steps|session-end>
+                                                run an agent hook natively in Go (zero lune/perl/git rev-parse)
   vacuous-exempt [-- [--write | --check | --gate-needed <old> <new>]]
                                                 the items exempt from the vacuous-spec rule
   local-limit                                   the local CPU and memory limits the gate's stages run under
@@ -304,6 +307,8 @@ func run(args []string, d deps) int {
 		return replacefile.Run(args[1:], d.stdin, d.stdout, d.stderr)
 	case "wrap":
 		return runWrap(args[1:], d)
+	case "hook":
+		return runHook(args[1:], d)
 	case "live", "app":
 		return runLive(args, d)
 	case "release":
@@ -485,9 +490,12 @@ func sameRepoWorktree(cwd, top string, env []string) string {
 
 // gitCommonDir is git's common directory of the repository at dir, absolute and physical, or "".
 func gitCommonDir(dir string, env []string) string {
+	cleanEnv := cleanGitEnv(env)
+	if _, common, ok := host.LocalGitPlacesWithEnv(dir, cleanEnv); ok {
+		return common
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cleanEnv := cleanGitEnv(env)
 	lookupEnv := cleanEnv
 	if lookupEnv == nil {
 		lookupEnv = os.Environ()
@@ -568,6 +576,27 @@ func runWrap(args []string, d deps) int {
 	return cmdwrap.Run(context.Background(), guardutil.Env{
 		RelCwd:     callerCwd(d),
 		Environ:    d.env,
+		Stdin:      d.stdin,
+		Stdout:     d.stdout,
+		Stderr:     d.stderr,
+		StdinIsTTY: d.stdinIsTTY,
+	}, args)
+}
+
+// runHook is `zn hook <pre-bash|post-edit|post-steps|session-end>`: runs directly in the caller's folder before
+// front-door discovery, chdir, or CPU-limit changes, spawning zero git subprocesses.
+func runHook(args []string, d deps) int {
+	if err := cli.RecordSpecTrace(cli.EnvLookup(d.env, "ZN_SPEC_TRACE"), "hook"); err != nil {
+		fmt.Fprintln(d.stderr, err.Error())
+		return 2
+	}
+	env := d.env
+	if d.shimTop != "" && envLookup(env, "ZN_CHECKOUT") == "" {
+		env = withEnv(env, map[string]string{"ZN_LAUNCHER_TOP": d.shimTop})
+	}
+	return cmdhook.Run(context.Background(), guardutil.Env{
+		RelCwd:     callerCwd(d),
+		Environ:    env,
 		Stdin:      d.stdin,
 		Stdout:     d.stdout,
 		Stderr:     d.stderr,
@@ -772,9 +801,18 @@ func gitRepoTop(cwd string, env []string) (top string, rel string, ok bool) {
 	if r, err := filepath.EvalSymlinks(cwd); err == nil {
 		realCwd = r
 	}
+	cleanEnv := cleanGitEnv(env)
+	if localTop, _, ok := host.LocalGitPlacesWithEnv(realCwd, cleanEnv); ok {
+		r, err := filepath.Rel(localTop, realCwd)
+		if err == nil && !strings.HasPrefix(r, "..") {
+			if r == "." {
+				r = ""
+			}
+			return localTop, filepath.ToSlash(r), true
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cleanEnv := cleanGitEnv(env)
 	lookupEnv := cleanEnv
 	if lookupEnv == nil {
 		lookupEnv = os.Environ()

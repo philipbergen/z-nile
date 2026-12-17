@@ -119,6 +119,10 @@ z-nile/go/internal/cmd/guardutil/trail.go
 z-nile/go/internal/cmd/guardutil/tty_bsd.go
 z-nile/go/internal/cmd/guardutil/tty_linux.go
 z-nile/go/internal/cmd/guess/guess.go
+z-nile/go/internal/cmd/hook/hook.go
+z-nile/go/internal/cmd/hook/postedit.go
+z-nile/go/internal/cmd/hook/poststeps.go
+z-nile/go/internal/cmd/hook/sessionend.go
 z-nile/go/internal/cmd/idea/cmd.go
 z-nile/go/internal/cmd/idea/idea.go
 z-nile/go/internal/cmd/idutil/apply.go
@@ -258,6 +262,7 @@ z-nile/go/internal/gitx/darwingit.go
 z-nile/go/internal/gitx/plumbing.go
 z-nile/go/internal/gitx/worktree.go
 z-nile/go/internal/host/front.go
+z-nile/go/internal/host/gitplaces.go
 z-nile/go/internal/host/host.go
 z-nile/go/internal/host/init.go
 z-nile/go/internal/host/remote.go

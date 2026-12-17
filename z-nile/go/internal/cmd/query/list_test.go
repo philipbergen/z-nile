@@ -143,3 +143,42 @@ func TestListCommandAndItemCodes(t *testing.T) {
 		t.Fatalf("list abs error = (%d, %q)", c, e)
 	}
 }
+
+func TestListLargeFrontmatterAndParallelScan(t *testing.T) {
+	dir := t.TempDir()
+	physDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFileQ(t, filepath.Join(physDir, "z-nile", "projects.toml"),
+		"retired = []\n\n[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	writeFileQ(t, filepath.Join(physDir, ".trackers", "z-nile", "tributaries.toml"),
+		"[[tributary]]\nname = \"velocity\"\npurpose = \"Speed\"\n")
+
+	// Seed 24 items (> 16 to exercise the bounded parallel worker path), including one with > 2 KB frontmatter.
+	for i := 1; i <= 24; i++ {
+		id := "c" + strings.Repeat("0", 4-len(string(rune('0'+i/10))+string(rune('0'+i%10))))
+		if i < 10 {
+			id = "c000" + string(rune('0'+i))
+		} else {
+			id = "c00" + string(rune('0'+i/10)) + string(rune('0'+i%10))
+		}
+		extra := ""
+		if i == 1 {
+			extra = "padding: " + strings.Repeat("x", 2400) + "\n"
+		}
+		writeFileQ(t, filepath.Join(physDir, ".trackers", "z-nile", "issues", id, id+".md"),
+			"---\nid: "+id+"\ntype: chore\n"+extra+"title: Task "+id+"\nslug: task-"+id+"\ntributary: velocity\n---\n# body\n")
+	}
+
+	c, o, e, _ := execQueryQ(physDir, nil, "list", "backlog", "velocity")
+	if c != 0 {
+		t.Fatalf("list backlog velocity failed (%d): %q", c, e)
+	}
+	if !strings.Contains(o, "c0001  backlog  chore") || !strings.Contains(o, "Task c0001") {
+		t.Fatalf("large frontmatter item missing from list output:\n%s", o)
+	}
+	if !strings.Contains(o, "c0024  backlog  chore") {
+		t.Fatalf("24th item missing from parallel scan output:\n%s", o)
+	}
+}
