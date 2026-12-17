@@ -68,3 +68,16 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-17 23:04	108 specs	0	0	test			16.338	5.196		16.338	tokens,ai
 2026-12-17 23:04	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
 2026-12-17 23:04	c0611: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-17 23:14	affected	0	0	test			555.160	24.233		555.160	tokens,ai
+2026-12-17 23:14	2 specs	0	0	test			2.534	1.783		2.534	tokens,ai
+2026-12-17 23:19	affected	0	0	test			236.755	19.226		236.755	tokens,ai
+2026-12-17 23:19	1 spec	0	0	test			17.089	1.822		17.089	tokens,ai
+2026-12-17 23:19	1 spec	0	0	test			11.916	1.847		11.916	tokens,ai
+2026-12-17 23:19	1 spec	0	0	test			14.405	2.307		14.405	tokens,ai
+2026-12-17 23:21	1 spec	0	0	test			69.168	2.701		69.168	tokens,ai
+2026-12-17 23:21	2 specs	0	0	test			56.833	2.940		56.833	tokens,ai
+2026-12-17 23:23	8 specs	0	0	test			73.270	3.362		73.270	tokens,ai
+2026-12-17 23:24	7 specs	0	0	test			26.181	2.772		26.181	tokens,ai
+2026-12-17 23:24	1 spec	0	0	test			3.899	2.326		3.899	tokens,ai
+2026-12-17 23:24	5 runs	0	0	other			10.828	6.633			tokens,ai
+2026-12-17 23:28	R0322: final-review-001	0	0	code-review		claude-opus-5-5-high					tokens,wall,cpu,ai
