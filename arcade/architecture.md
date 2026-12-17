@@ -14,7 +14,7 @@ Decisions taken with the user (2026-10-31):
 |---|---|
 | Invaders | Pure Space Invaders (no splitting rocks). Project `invaders/`. |
 | Asteroids | A third new game: first-person Asteroids. Project `asteroids/`. It is 2-player too, because the original request asked for 2-player asteroids. |
-| Experience | One Roblox experience. The portal is the start place and replaces Pickman's lobby place, which retires. Pickman, Snake, Invaders and Asteroids are places in it. |
+| Experience | One Roblox experience. The portal is the start place and replaces Pickman's lobby place, which retires. Pickman, Snake, Invaders and Asteroids are places in it. (superseded 2026-12-08: one shared game place, f0550) |
 | Revives | Every board, Pickman's included, shows revives used. Pickman's f0145 "lives spent" becomes revives (captured as a scope change to f0145, which another session is preparing; f0145 itself is not edited here). |
 | Free game | One free game per hour **per game** per player. |
 
@@ -35,7 +35,7 @@ This repo only takes work through its tracker (AGENTS.md: no code without an iss
   5. The Pad and Touch cores (generic folds only; each game keeps its key map).
   6. First-person Look.
   - The Session clock and intent limiter move only when Snake needs them.
-- **Pickman migrates one feature at a time:** an arcade issue copies the feature and its specs, then a pickman issue switches the adapters and deletes the old copy. A raft never spans two projects.
+- **Pickman migrates one feature at a time:** an arcade issue copies the feature and its specs, then a pickman issue switches the adapters and deletes the old copy. A raft never spans two projects (one exception: f0550, a portal ticket that adds GameTable, Hosted and Host, decided with the owner 2026-12-08).
 - **Gate and selector, all in z-nile:**
   - `graph.affectedSpecs` re-runs a home's place specs when anything under any `$path` of its project files changes, another home's folders included (c0185; the old rule named `src/` and `lobby.project.json`).
   - `z-nile/affected.luau` matches every `*.project.json`.
@@ -51,7 +51,7 @@ This repo only takes work through its tracker (AGENTS.md: no code without an iss
 - `pickman/scripts/lib/beta.luau` and `deploy-beta.luau` handle exactly two places today. They become a manifest, `portal/experience.json`: one entry per place, with its project file and its env var.
   - `ROBLOX_BETA_PLACE_ID` is the portal (start place).
   - The games use `ROBLOX_BETA_PICKMAN_PLACE_ID` (the old `…_GAME_PLACE_ID` is still accepted), `…_SNAKE_…`, `…_INVADERS_…` and `…_ASTEROIDS_…`.
-- Every place gets every place id as an attribute (`PortalPlaceId`, `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId`, `AsteroidsPlaceId`; 0 means not published, and the portal shows that card as "coming soon"). `LobbyPlaceId` becomes `PortalPlaceId`.
+- Every place gets the experience's place ids as `ServerScriptService` attributes: `PortalPlaceId` and `GamesPlaceId` (0 means not published; superseded per-game attributes `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId`, `AsteroidsPlaceId` are no longer read). `src/shared/GameTable.luau` is the one table that maps every game to its place and mode caps. `LobbyPlaceId` becomes `PortalPlaceId`.
   - The attributes are on `ServerScriptService` (where `Beta.project` writes them today), so they stay on the server. A place reads them with arcade's `Places.read(read)` (`src/shared/Places.luau`, a config module outside Logic, so the Travel feature names no game), its adapter passing `ServerScriptService:GetAttribute`; the names are `Places.attribute(name)` for each of `Places.NAMES` (f0199).
 - The deploy scripts and the runtime-test runner (`--place <name>`) move to `portal/scripts/`. f0169 (live publish) builds on that.
 
@@ -78,7 +78,15 @@ The cost model every game shares (f0145's, per game: one free start per rolling 
 
 ### Travel and Places (f0199)
 - `src/shared/Logic/Travel` (the leaf, the copied rules): pickman's Travel, byte for byte (the teleport request, its timeout, cool-down and place-id check), so every place teleports by the same rules. Until c0200 switches pickman and deletes its copy, a change to either copy is made to both.
-- `src/shared/Places.luau` (the place list and the attribute read, the one place in the library that names the experience's places; `src/server/Catalog.luau` names the games' paid-play entries): `Places.read(read)` reads `PortalPlaceId`, `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId` and `AsteroidsPlaceId` through the read a place's adapter passes in, each value through `Travel.destination`; a place that is not published is absent from the answer.
+- `src/shared/Places.luau` (the place list and the attribute read, the one place in the library that names the experience's places; `src/server/Catalog.luau` names the games' paid-play entries): `Places.read(read)` reads `PortalPlaceId` and `GamesPlaceId` (superseded: `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId` and `AsteroidsPlaceId`) through the read a place's adapter passes in, each value through `Travel.destination`; a place that is not published is absent from the answer, and `Places.game(ids, name)` looks up the game's place through `src/shared/GameTable.luau`.
+
+### The shared game place (f0550)
+Every game runs in one shared game place (`portal/games.project.json`). The portal never sends a player to a public server of it: every play goes into a reserved server (from a pool for solo/arena, or a fresh id for a pair), writes a server-only record `{ title, mode, cap }` under that server's id in the MemoryStore hash map `ArcadeServers`, and only then teleports. TeleportData is never trusted.
+- `src/shared/GameTable.luau` (outside Logic, requires nothing): the one table that maps every game to its place (`Games`) and server mode caps.
+- `src/shared/Hosted.luau` (outside Logic, requires only `GameTable`): computes which games `portal/games.project.json` mounts under both `ServerStorage.Games` and `ReplicatedStorage.Games`, encodes/parses the portal's `GamesHosted` attribute on `ServerScriptService`, and holds the player-facing refusal texts.
+- `src/shared/Logic/Host` (a pure leaf): record validation against the hosted lineup, arrival queueing while reading and starting, admission up to the cap, and permanent refusal on missing/unusable records or failed/timed-out starts.
+- `src/server/Host.luau` (server-only adapter): reads the record at boot by `game.PrivateServerId` from `ArcadeServers`, sets `ReplicatedStorage`'s `ArcadeGame` attribute, starts the game once, marks admitted players with `ArcadeAdmitted`, and sends refused players back to the portal (or kicks them).
+- **Contract to join the shared place**: mount the game's server entry at `ServerStorage.Games.<name>` and client entry at `ReplicatedStorage.Games.<name>` with one loader entry in each `Main`; its server `start(context)` returns promptly (within `START_SECONDS`) and admits nobody itself, checking `context.admitted` and listening via `context.onAdmit`.
 
 ## Input and look cores (f0203)
 Four leaf features in `src/shared/Logic/`, with no dependency on each other or on any game: **Rng** (a seeded Park-Miller generator; the generator is plain data, a `Stream` of multiplier, mix and offset picks its sequence, and `Rng.draw` hands game Logic a `(n) -> number` it can take as a parameter without requiring arcade), **Pad** (the gamepad's generic folds: the stick's sector fold with hysteresis in tilt and angle, `"both"` or `"horizontal"` axes, the look stick's rate in radians, and the driving controller), **Touch** (a fold over finger events into named-button presses and releases, swipes and look steps, with each screen half used for swipes, looking or nothing) and **Look** (free look, the arrows' look and spring-back, the eased turn, and snapshot blending, in radians: yaw positive left, pitch positive up). Each takes its tuning as a parameter (`Pad.tune`, `Look.tune`; the defaults are pickman's accepted values, f0146 and f0104).
@@ -96,5 +104,5 @@ Four leaf features in `src/shared/Logic/`, with no dependency on each other or o
 One `Consumer -> Provider` per line.
 
 ```deps
-# PaidPlay and Travel are leaves
+# PaidPlay, Travel and Host are leaves
 ```

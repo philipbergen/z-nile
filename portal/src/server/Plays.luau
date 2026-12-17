@@ -10,7 +10,10 @@
 -- One player's MemoryStore writes are bounded in number (Play.spend) and each in time (Play.WRITE_SECONDS); the
 -- waiting counts go to everyone at most once a second; every failure rests the title's buttons COOL_SECONDS.
 local Arena = require("@game/ReplicatedStorage/Shared/Logic/Arena")
+local GameTable = require("@game/ReplicatedStorage/Arcade/GameTable")
 local Games = require("@game/ReplicatedStorage/Shared/Games")
+local Host = require("@game/ReplicatedStorage/Arcade/Logic/Host")
+local Hosted = require("@game/ReplicatedStorage/Arcade/Hosted")
 local Invites = require("./Invites")
 local Modes = require("@game/ReplicatedStorage/Shared/Modes")
 local PaidPlay = require("@game/ReplicatedStorage/Arcade/Logic/PaidPlay")
@@ -80,10 +83,11 @@ function Plays.start()
 	local ids = Places.read(function(attribute: string): any
 		return ServerScriptService:GetAttribute(attribute)
 	end)
+	local hosted = Hosted.parse(ServerScriptService:GetAttribute(Hosted.ATTRIBUTE))
 	local destination: { [string]: number } = {}
 	for _, entry in Games.LIST do
-		local id = (ids :: any)[entry.place]
-		if id ~= nil and Modes[entry.name] ~= nil then
+		local id = Places.game(ids, entry.name)
+		if id ~= nil and hosted[entry.name] and Modes[entry.name] ~= nil then
 			destination[entry.name] = id
 		end
 	end
@@ -95,6 +99,7 @@ function Plays.start()
 	local dirty = false -- the waiting counts changed since they were last sent
 	local serial = 0
 	local arenas: any = nil
+	local servers: any = nil
 
 	local function idOf(player: any): string
 		return tostring(player.UserId)
@@ -211,63 +216,119 @@ function Plays.start()
 		end
 	end
 
-	-- the player is entitled: go alone, to the title's shared arena, or to its waiting line. The slot says going
-	-- before anything yields, so a press or a second grant meanwhile does nothing.
+	-- writes the server-only host record under `serverId` in ArcadeServers, bounded by WRITE_SECONDS
+	local function writeRecord(serverId: string, name: string, mode: Host.Mode, cap: number): boolean
+		local done, ok = within(Play.WRITE_SECONDS, function()
+			if servers == nil then
+				servers = MemoryStoreService:GetHashMap(Host.MAP)
+			end
+			servers:SetAsync(serverId, Host.record(name, mode, cap), Host.RECORD_SECONDS)
+		end)
+		return done and ok
+	end
+
+	-- the player is entitled: pick the reserved server (pool for solo/arena, fresh id for pair), write its record
+	-- in ArcadeServers, then teleport. The slot says going before anything yields, so presses meanwhile do nothing.
 	local function proceed(player: any, flight: number)
 		local slot = slots[player]
-		if not current(player, flight) or slot.name == nil then
+		if not current(player, flight) or slot.name == nil or slot.mode == nil then
 			return
 		end
 		local name = slot.name :: string
+		local mode = slot.mode :: Play.Mode
 		set(player, "going")
-		if slot.mode == "solo" then
-			if name == StartLevel.TITLE then
+		if mode == "solo" or mode == "arena" then
+			if mode == "solo" and name == StartLevel.TITLE then
 				PickmanBests.choose(player, slot.level)
 				if not current(player, flight) then
 					return
 				end
 			end
-			go({ player }, name, nil)
-		elseif slot.mode == "arena" then
-			if not spend(player) then
+			local cap = GameTable.cap(name, mode)
+			if cap == nil or not spend(player) then
 				fail(player)
 				return
 			end
 			local fresh = HttpService:GenerateGUID(false)
 			local last: Arena.Record? = nil
-			local _, ok = within(Play.WRITE_SECONDS, function()
+			local key = Arena.key(name, mode)
+			local poolDone, poolOk = within(Play.WRITE_SECONDS, function()
 				if arenas == nil then
 					arenas = MemoryStoreService:GetHashMap(Arena.MAP)
 				end
-				arenas:UpdateAsync(name, function(raw: any): any
-					last = Arena.join(raw, fresh, os.time())
+				arenas:UpdateAsync(key, function(raw: any): any
+					last = Arena.join(raw, fresh, os.time(), cap)
 					return last
 				end, Arena.OPEN_SECONDS)
 			end)
 			if not current(player, flight) then
 				return
 			end
-			if not ok or last == nil then -- failed, or not back within WRITE_SECONDS
+			if not poolDone or not poolOk or last == nil then -- failed, or not back within WRITE_SECONDS
 				fail(player)
 				return
 			end
-			go({ player }, name, (last :: Arena.Record).id)
+			if not spend(player) then
+				fail(player)
+				return
+			end
+			local serverId = (last :: Arena.Record).id
+			local recOk = writeRecord(serverId, name, mode :: Host.Mode, cap)
+			if not current(player, flight) then
+				return
+			end
+			if not recOk then
+				fail(player)
+				return
+			end
+			go({ player }, name, serverId)
 		else
-			local pair
-			queue, pair = Pairing.join(queue, name, idOf(player))
-			dirty = true
+			local nextQueue, pair = Pairing.join(queue, name, idOf(player))
 			if pair == nil then
+				queue = nextQueue
+				dirty = true
 				set(player, "waiting")
 				return
 			end
 			local first = Players:GetPlayerByUserId(tonumber(pair[1]) :: number)
-			withdraw(player)
 			if first == nil or slots[first] == nil then
+				queue = nextQueue
+				dirty = true
+				withdraw(player)
 				fail(player)
 				return
 			end
+			local cap = GameTable.cap(name, "pair")
+			if cap == nil or not spend(player) then
+				fail(player)
+				return
+			end
+			queue = nextQueue
+			dirty = true
+			withdraw(player)
 			withdraw(first)
-			go({ first, player }, name, HttpService:GenerateGUID(false))
+			local firstFlight = slots[first].flight
+			set(first, "going")
+			set(player, "going")
+			local serverId = HttpService:GenerateGUID(false)
+			local recOk = writeRecord(serverId, name, "pair", cap)
+			local firstOk = current(first, firstFlight)
+			local secondOk = current(player, flight)
+			if not firstOk or not secondOk then
+				if firstOk then
+					fail(first)
+				end
+				if secondOk then
+					fail(player)
+				end
+				return
+			end
+			if not recOk then
+				fail(first)
+				fail(player)
+				return
+			end
+			go({ first, player }, name, serverId)
 		end
 	end
 
@@ -393,7 +454,7 @@ function Plays.start()
 			return
 		end
 		local title = intent.name :: string
-		if destination[title] == nil then
+		if destination[title] == nil or GameTable.cap(title, intent.mode) == nil then
 			return
 		end
 		if slot ~= nil and (slot.phase == "checking" or slot.phase == "buying" or slot.phase == "going") then

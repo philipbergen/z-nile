@@ -6,7 +6,7 @@
 export type Shape = "Ball" | "Block" | "Cylinder"
 -- one part of a preview scene, in studs around the scene's centre; colour in 0..255
 export type Part = { shape: Shape, size: { number }, at: { number }, color: { number } }
-export type Entry = { name: string, place: string, title: string, tagline: string, preview: { Part } }
+export type Entry = { name: string, place: string?, title: string, tagline: string, preview: { Part } }
 -- a title's state for one player: is its place published, is its free start due (nil: not known yet), and remaining wait seconds
 export type State = { published: boolean, free: boolean?, wait: number? }
 export type Kind = "none" | "sale" | "free" | "soon"
@@ -156,9 +156,9 @@ function Card.badge(state: State?, prices: Prices, words: Words): Badge
 	return { kind = "none", struck = "", text = "", timer = "" }
 end
 
--- Whether the entry's place is published: its place has an id in `ids` (Places.read's answer).
-function Card.published(entry: Entry, ids: { [string]: number? }): boolean
-	return ids[entry.place] ~= nil
+-- Whether the entry's place is published and hosted: `hosted` defaults to true when omitted (f0205's calls).
+function Card.published(entry: { place: string? }, ids: { [string]: number? }, hosted: boolean?): boolean
+	return hosted ~= false and entry.place ~= nil and ids[entry.place] ~= nil
 end
 
 -- What the server sends one player: each entry's state by name. A place that is not published has no free state;

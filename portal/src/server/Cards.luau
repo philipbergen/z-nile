@@ -10,7 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Card = require("@game/ReplicatedStorage/Shared/Logic/Card")
+local GameTable = require("@game/ReplicatedStorage/Arcade/GameTable")
 local Games = require("@game/ReplicatedStorage/Shared/Games")
+local Hosted = require("@game/ReplicatedStorage/Arcade/Hosted")
 local PaidPlay = require("@game/ReplicatedStorage/Arcade/Logic/PaidPlay")
 local Places = require("@game/ReplicatedStorage/Arcade/Places")
 local Wallet = require("@game/ServerStorage/Arcade/Wallet")
@@ -35,9 +37,13 @@ function Cards.start()
 	local ids = Places.read(function(attribute: string): any
 		return ServerScriptService:GetAttribute(attribute)
 	end)
+	local hosted = Hosted.parse(ServerScriptService:GetAttribute(Hosted.ATTRIBUTE))
 	local published: { [string]: boolean } = {}
 	for _, entry in Games.LIST do
-		published[entry.name] = Card.published(entry, ids :: any)
+		local row = GameTable.entry(entry.name)
+		published[entry.name] = if row ~= nil
+			then Card.published({ place = row.place }, ids :: any, hosted[entry.name] == true)
+			else false
 	end
 	local waits: Card.Waits =
 		{ busy = Wallet.WAIT_SECONDS, down = Wallet.RETRY_SECONDS, most = Wallet.READ_SECONDS }

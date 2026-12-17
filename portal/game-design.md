@@ -11,6 +11,7 @@ The source of truth for this project's product decisions, from the user's reques
   - play buttons: PLAY, plus ARENA on Snake and 2 PLAYERS on Invaders and Asteroids;
   - **the game's hiscores** with tabs All-time / Today / This week. A row shows rank, name, score, the game's progress figure (Pickman level, Snake map, Invaders wave, Asteroids wave) and **revives used** ("—" for none). Below them, the "your best" line.
 - **Purchase:** PLAY with no free game prompts the 1 R$ play product. The server grants exactly once (ProcessReceipt) and records an entitlement that the game place consumes on arrival. TeleportData is never trusted. The revive product is bought in each game place. Playtests show the same screens and charge nothing (f0145).
+- **Decided with the owner (2026-12-08):** every game is played in one shared game place; the portal sends each player into a reserved server of it and writes a server-only record of the game, mode and cap, and the game server runs only that game and refuses anyone over the cap or without a record. TeleportData is never trusted. A card is playable only when the shared game place contains its game, else it says coming soon (`.trackers/arcade/plan.md`, Target design).
 
 
 ## Open item for the user (not blocking the captures)

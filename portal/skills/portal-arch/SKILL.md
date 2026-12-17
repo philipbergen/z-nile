@@ -11,13 +11,15 @@ The portal is the arcade's start place, in its home `portal/`: every path in thi
 ## The rules are pickman's
 Read `pickman/skills/pickman-arch/SKILL.md` first. Its Layout rows, Rules 1 to 8 and Design checklist are the portal's too, as written, with the changes below. The portal keeps no copy of them: a change to a rule is made there once and applies here, and a rule that must differ for the portal is stated in this skill instead. Pickman's examples (its maze, ghosts and lobby) are pickman's.
 
-## Layout (Rojo: `default.project.json` is the start place)
+## Layout (Rojo: `default.project.json` is the start place, `games.project.json` the shared game place)
 | path | Roblox location | contains |
 |---|---|---|
 | `src/shared/Logic/<Feature>/` | ReplicatedStorage.Shared.Logic | **pure logic**: what a card shows, the carousel's position, the badge for a game's state |
 | `src/shared/` (outside Logic) | ReplicatedStorage.Shared | shared adapters: types, remotes, config tables (the badge text is one config table). ModuleScripts only |
 | `src/server/` | ServerScriptService.Server | server adapters: reading the boards, granting a play, the teleport. `Main.server.luau` boots them |
 | `src/client/` | StarterPlayerScripts.Client | client adapters: the carousel, the cards, input. `Main.client.luau` boots them |
+| `src/games/server/` | ServerScriptService.Host | the shared place's one server script, which starts the arcade's Host |
+| `src/games/client/` | StarterPlayerScripts.Dispatch | the client dispatcher, which starts the hosted game's client entry |
 
 `tests/meta/architecture.spec.luau` enforces the structural rules here: it runs pickman's meta spec from this home, so it reads `portal/src` and `portal/architecture.md`.
 
