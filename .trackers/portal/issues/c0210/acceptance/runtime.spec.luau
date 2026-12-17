@@ -1,7 +1,7 @@
 --!strict
 -- c0210 AC5: scripts/runtime-test -- [--place <name>] <version> [files...] over a fixture experience (a manifest under
 -- .cache/c0210-runtime), against a local fake of Roblox's Luau Execution API that passes a script with "PASS-ME" in it.
-local Experience = require("@scripts/lib/experience")
+local Experience = require("@portal_scripts/lib/experience")
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
@@ -61,21 +61,24 @@ end
 local MANIFEST = [[
 {
   "places": [
-    { "name": "Pickman", "env": ["ROBLOX_BETA_PICKMAN_PLACE_ID", "ROBLOX_BETA_GAME_PLACE_ID"], "build": "pickman", "output": "version" },
-    { "name": "Snake", "env": ["ROBLOX_BETA_SNAKE_PLACE_ID"], "build": "snake", "output": "snake_version" },
-    { "name": "Invaders", "env": ["ROBLOX_BETA_INVADERS_PLACE_ID"], "build": "invaders", "output": "invaders_version" },
-    { "name": "Asteroids", "env": ["ROBLOX_BETA_ASTEROIDS_PLACE_ID"], "build": "asteroids", "output": "asteroids_version" },
-    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "start", "output": "lobby_version" }
+    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "start", "output": "lobby_version" },
+    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "games", "output": "version" }
   ],
   "builds": {
-    "pickman": { "project": "p.project.json", "runtime": "../suites/pickman" },
-    "snake": { "project": "s.project.json" },
-    "invaders": { "project": "i.project.json" },
-    "asteroids": { "project": "a.project.json" },
+    "games": { "project": "g.project.json", "runtime": "../suites/games" },
     "start": { "project": "default.project.json", "runtime": "start-suite" }
   }
 }
 ]]
+
+-- the same experience with no runtime folders
+local BARE = (
+	string.gsub(
+		string.gsub(MANIFEST, ', "runtime": "start%-suite"', ""),
+		', "runtime": "%.%./suites/games"',
+		""
+	)
+)
 
 -- c0210 design review 001 F2: Lune's `env` adds to what the child inherits, so every variable the manifest names is
 -- given, "" unless the case sets it: a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
@@ -124,12 +127,14 @@ end
 
 return t.spec("c0210 scripts/runtime-test --place", function(it)
 	fs.writeDir(`{work}/experience/start-suite`)
-	fs.writeDir(`{work}/suites/pickman`)
+	fs.writeDir(`{work}/bare`)
+	fs.writeDir(`{work}/suites/games`)
 	fs.writeFile(`{work}/experience/experience.json`, MANIFEST)
+	fs.writeFile(`{work}/bare/experience.json`, BARE)
 	fs.writeFile(`{work}/experience/start-suite/a.luau`, 'return "PASS-ME start"')
 	fs.writeFile(`{work}/experience/start-suite/notes.txt`, "not a script")
-	fs.writeFile(`{work}/suites/pickman/b.luau`, 'return "PASS-ME pickman b"')
-	fs.writeFile(`{work}/suites/pickman/a.luau`, 'return "PASS-ME pickman a"')
+	fs.writeFile(`{work}/suites/games/b.luau`, 'return "PASS-ME games b"')
+	fs.writeFile(`{work}/suites/games/a.luau`, 'return "PASS-ME games a"')
 	fs.writeFile(`{work}/one.luau`, 'return "PASS-ME one"')
 
 	it(
@@ -143,13 +148,11 @@ return t.spec("c0210 scripts/runtime-test --place", function(it)
 			end
 			table.sort(names)
 			t.expect(names).toEqual({
-				"ROBLOX_BETA_ASTEROIDS_PLACE_ID",
+				"ROBLOX_BETA_GAMES_PLACE_ID",
 				"ROBLOX_BETA_GAME_PLACE_ID",
-				"ROBLOX_BETA_INVADERS_PLACE_ID",
-				"ROBLOX_BETA_PICKMAN_PLACE_ID",
 				"ROBLOX_BETA_PLACE_ID",
-				"ROBLOX_BETA_SNAKE_PLACE_ID",
 			})
+			t.expect(BARE ~= MANIFEST and not has(BARE, "runtime")).toBe(true)
 		end
 	)
 
@@ -159,8 +162,8 @@ return t.spec("c0210 scripts/runtime-test --place", function(it)
 			{
 				{ "--place" },
 				{ "--place", "7" },
-				{ "--place", "Snake" },
-				{ "--place", "Snake", "0" },
+				{ "--place", "Games" },
+				{ "--place", "Games", "0" },
 				{ "1.5" },
 				{},
 			}
@@ -172,13 +175,19 @@ return t.spec("c0210 scripts/runtime-test --place", function(it)
 		end
 	end)
 
-	it("a name that is no place of the manifest: exit 2, naming it", function()
-		local r = run({ "--place", "Pong", "5" }, {})
-		t.expect(r.code).toBe(2)
-		t.expect(has(r.stdout, "Pong is not a place of experience.json")).toBe(true)
-		local lobby = run({ "--lobby", "5" }, {})
-		t.expect(lobby.code).toBe(2)
-	end)
+	it(
+		"a name that is no place of the manifest: exit 2, naming it, and the old names and --lobby are gone",
+		function()
+			local r = run({ "--place", "Pong", "5" }, {})
+			t.expect(r.code).toBe(2)
+			t.expect(has(r.stdout, "Pong is not a place of experience.json")).toBe(true)
+			local pickman = run({ "--place", "Pickman", "5" }, { ROBLOX_BETA_GAME_PLACE_ID = "333" })
+			t.expect(pickman.code).toBe(2)
+			t.expect(has(pickman.stdout, "Pickman is not a place of experience.json")).toBe(true)
+			local lobby = run({ "--lobby", "5" }, {})
+			t.expect(lobby.code).toBe(2)
+		end
+	)
 
 	it("not configured: a warning and success", function()
 		local r = run({ "--place", "Portal", "5" }, { ROBLOX_API_KEY = "" })
@@ -188,10 +197,10 @@ return t.spec("c0210 scripts/runtime-test --place", function(it)
 
 	it("a place whose variable is unset: a warning and success, nothing sent", function()
 		local port, seen, stop = serve()
-		local r = run({ "--place", "Snake", "5" }, {}, port)
+		local r = run({ "--place", "Games", "5" }, {}, port)
 		stop()
 		t.expect(r.ok).toBe(true)
-		t.expect(has(r.stdout, "::warning::runtime tests of the Snake place are not configured")).toBe(true)
+		t.expect(has(r.stdout, "::warning::runtime tests of the Games place are not configured")).toBe(true)
 		t.expect(#seen).toBe(0)
 	end)
 
@@ -199,10 +208,15 @@ return t.spec("c0210 scripts/runtime-test --place", function(it)
 		"a published place with no runtime folder and no files: a warning and success, nothing sent",
 		function()
 			local port, seen, stop = serve()
-			local r = run({ "--place", "Snake", "5" }, { ROBLOX_BETA_SNAKE_PLACE_ID = "444" }, port)
+			local r = run(
+				{ "--place", "Games", "5" },
+				{ ROBLOX_BETA_GAMES_PLACE_ID = "333" },
+				port,
+				`{work}/bare`
+			)
 			stop()
 			t.expect(r.ok).toBe(true)
-			t.expect(has(r.stdout, "::warning::the Snake place has no runtime scripts")).toBe(true)
+			t.expect(has(r.stdout, "::warning::the Games place has no runtime scripts")).toBe(true)
 			t.expect(#seen).toBe(0)
 		end
 	)
@@ -210,13 +224,14 @@ return t.spec("c0210 scripts/runtime-test --place", function(it)
 	it("the files given run at that place's id and version", function()
 		local port, seen, stop = serve()
 		local r = run(
-			{ "--place", "Snake", "9", `{work}/one.luau` },
-			{ ROBLOX_BETA_SNAKE_PLACE_ID = "444" },
-			port
+			{ "--place", "Games", "9", `{work}/one.luau` },
+			{ ROBLOX_BETA_GAMES_PLACE_ID = "333" },
+			port,
+			`{work}/bare`
 		)
 		stop()
 		t.expect(r.ok).toBe(true)
-		t.expect(tasks(seen, "444", "9")).toBe(1)
+		t.expect(tasks(seen, "333", "9")).toBe(1)
 		t.expect(has(r.stdout, "1 passed, 0 failed, 1 runtime scripts")).toBe(true)
 		t.expect(has(r.stdout .. r.stderr, KEY)).toBe(false)
 	end)
@@ -231,19 +246,19 @@ return t.spec("c0210 scripts/runtime-test --place", function(it)
 			t.expect(tasks(seen, "222", "5")).toBe(1)
 			t.expect(has(r.stdout, "PASS start-suite/a.luau")).toBe(true)
 			local port2, seen2, stop2 = serve()
-			local p = run({ "--place", "Pickman", "6" }, { ROBLOX_BETA_GAME_PLACE_ID = "333" }, port2)
+			local p = run({ "--place", "Games", "6" }, { ROBLOX_BETA_GAME_PLACE_ID = "333" }, port2)
 			stop2()
 			t.expect(p.ok).toBe(true)
 			t.expect(tasks(seen2, "333", "6")).toBe(2)
-			local a = string.find(p.stdout, "PASS ../suites/pickman/a.luau", 1, true)
-			local b = string.find(p.stdout, "PASS ../suites/pickman/b.luau", 1, true)
+			local a = string.find(p.stdout, "PASS ../suites/games/a.luau", 1, true)
+			local b = string.find(p.stdout, "PASS ../suites/games/b.luau", 1, true)
 			t.expect(a ~= nil and b ~= nil and (a :: number) < (b :: number)).toBe(true)
 		end
 	)
 
-	it("without --place it is Pickman's place", function()
+	it("without --place it is the shared game place", function()
 		local port, seen, stop = serve()
-		local r = run({ "6" }, { ROBLOX_BETA_PICKMAN_PLACE_ID = "333" }, port)
+		local r = run({ "6" }, { ROBLOX_BETA_GAMES_PLACE_ID = "333" }, port)
 		stop()
 		t.expect(r.ok).toBe(true)
 		t.expect(tasks(seen, "333", "6")).toBe(2)
@@ -261,11 +276,11 @@ return t.spec("c0210 scripts/runtime-test --place", function(it)
 
 	it("a bad id or a missing manifest fails before anything is sent", function()
 		local port, seen, stop = serve()
-		local bad = run({ "--place", "Portal", "5" }, { ROBLOX_BETA_SNAKE_PLACE_ID = "x" }, port)
+		local bad = run({ "--place", "Portal", "5" }, { ROBLOX_BETA_GAMES_PLACE_ID = "x" }, port)
 		local missing = run({ "--place", "Portal", "5" }, {}, port, work)
 		stop()
 		t.expect(bad.ok).toBe(false)
-		t.expect(has(bad.stdout, "ROBLOX_BETA_SNAKE_PLACE_ID")).toBe(true)
+		t.expect(has(bad.stdout, "ROBLOX_BETA_GAMES_PLACE_ID")).toBe(true)
 		t.expect(missing.ok).toBe(false)
 		t.expect(has(missing.stdout, "experience.json is missing")).toBe(true)
 		t.expect(#seen).toBe(0)

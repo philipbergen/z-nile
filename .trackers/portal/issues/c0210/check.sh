@@ -9,35 +9,39 @@ A="$HERE/acceptance"
 
 # Work outside `check` is limited to running a spec through `tests/run` (which AC_LIST=1 list mode refuses),
 # `./zn members` and other cheap reads; everything else goes inside `check`.
-check "AC1: portal/experience.json lists every place of arcade's Places once, each with the variable the architecture names (Pickman's new one, then ROBLOX_BETA_GAME_PLACE_ID), its own home's default project, Pickman's outputs kept; its one reader refuses every ambiguous or unsafe manifest (a repeated key anywhere, any backslash escape, one project under two builds), naming the rule" \
+check "AC1: portal/experience.json lists arcade's two places once each, Games reading ROBLOX_BETA_GAME_PLACE_ID (the variable Beta has) then ROBLOX_BETA_GAMES_PLACE_ID and publishing portal/games.project.json, Portal reading ROBLOX_BETA_PLACE_ID alone, the outputs version and lobby_version kept; its one reader refuses every ambiguous or unsafe manifest (a repeated key anywhere, any backslash escape, one project under two builds, a reserved attribute), naming the rule" \
 	lune run tests/run -- "$A/manifest.spec.luau"
-check "AC2: the plan: not configured is no plan; a place whose variable is unset or empty is skipped and told 0; the games in the manifest's order, the start place last; every published place told every place id, paid play's test mode with every product id 0, and its build's extra ids; the old variable still Pickman's; bad ids, disagreeing variables and two places with one id refused, naming the variables and never the key" \
+check "AC2: the plan: not configured is no plan; a place whose variable is unset or empty is skipped by name and told 0; the game place first, the start place last; every published place told both place ids, GamesHosted (the game table's games its place's project mounts), paid play's test mode with every product id 0 and its build's extra ids; the old variable still the game place's; bad ids, disagreeing variables and two places with one id refused, naming the variables and never the key" \
 	lune run tests/run -- "$A/plan.spec.luau"
-check "AC3: deploy-beta over a fixture experience: every place whose variable is set built, then published games first and the start place last, each built place carrying its attributes; an unset place not built; a build failure or a bad id stops every publish; a refused publish names what went out and writes no version; a missing or broken manifest fails; not configured skips green" \
+check "AC3: deploy-beta over a fixture experience: every place whose variable is set built, then published game place first and start place last, each built place carrying its attributes, GamesHosted included; an unset place not built; a build failure or a bad id stops every publish; a refused publish names what went out and writes no version; a missing or broken manifest fails; not configured skips green" \
 	lune run tests/run -- "$A/deploy.spec.luau"
-check "AC4: with the checked-in manifest and the real projects, Pickman's game goes first to its id from pickman's project, told every place id and no GamePlaceId, its version as version, and --place Pickman runs its runtime scripts there" \
-	lune run tests/run -- "$A/pickman.spec.luau"
-check "AC5: runtime-test --place <name>: usage and unknown names exit 2; not configured, an unpublished place and a place with no runtime folder skip green; given files run at that place's id; with none, its build's runtime folder in order; Pickman without --place; a failing script, a bad id or a missing manifest fail" \
+check "AC4: with the checked-in manifest and the real projects, the shared game place goes first to its id from portal/games.project.json, told both place ids, GamesHosted and no GamePlaceId, its version as version, and --place Games (and runtime-test without --place) runs its runtime scripts there" \
+	lune run tests/run -- "$A/games.spec.luau"
+check "AC5: runtime-test --place <name>: usage and unknown names (the old Pickman and --lobby included) exit 2; not configured, an unpublished place and a place with no runtime folder skip green; given files run at that place's id; with none, its build's runtime folder in order; the game place without --place; a failing script, a bad id or a missing manifest fail" \
 	lune run tests/run -- "$A/runtime.spec.luau"
-check "AC6: deploy.yml runs lune run scripts/deploy-beta from portal/ with exactly the key, the universe and every variable of the manifest, and still comments Pickman's version" \
+check "AC6: deploy.yml runs lune run scripts/deploy-beta from portal/ with exactly the key, the universe and every variable of the manifest, and still comments the game place's version" \
 	lune run tests/run -- "$A/workflow.spec.luau"
-check "AC7: the deploy scripts are in portal/scripts and pickman/scripts keeps only its forwarders; @scripts reaches them from portal and pickman; zz-rules, SETUP.md and pickman-test say portal/ and --place" \
+check "AC7: the deploy is in portal/scripts and pickman/scripts keeps no Luau; every require there resolves; @portal_scripts and @pickman_scripts reach it from portal and pickman; zz-rules, SETUP.md, pickman-test, portal-test and the architecture say portal/, the two places and --place" \
 	lune run tests/run -- "$A/layout.spec.luau"
 check "AC8: every build of the checked-in manifest builds with the real Rojo from portal/ with every attribute the plan gives it, typed, and the checked-in project files unchanged" \
 	lune run tests/run -- "$A/build.spec.luau"
-# the Overrides' promoted specs, each from its own home (pickman's and z-nile's), with c0193's loops lint, whose helper
-# this issue points at portal/scripts
+# the Overrides' promoted specs, each from its own home (pickman's and z-nile's); z-nile's Luau suite is suspended
+# (zz-test, c0581), so its unchanged specs run only with ZN_LUAU_SPECS=run (z-design lesson guards-name-slow-tier-specs)
 overrides() {
 	local p="$ZN_ROOT/pickman/tests/acceptance" z="$ZN_ROOT/z-nile/tests/acceptance"
-	(cd "$ZN_ROOT/pickman" && lune run tests/run -- "$p"/c0003/*.spec.luau "$p"/c0015/*.spec.luau "$p"/c0051/*.spec.luau "$p"/c0064/*.spec.luau) || return 1
-	(cd "$ZN_ROOT/z-nile" && lune run tests/run -- "$z"/c0120/ci.spec.luau "$z"/c0120/layout.spec.luau "$z"/c0120/docs.spec.luau "$z"/c0172/*.spec.luau "$z"/c0193/tree.spec.luau "$z"/c0194/callers.spec.luau "$z"/c0194/docs.spec.luau) || return 1
+	(cd "$ZN_ROOT/pickman" && lune run tests/run -- "$p"/c0003/*.spec.luau "$p"/c0015/*.spec.luau "$p"/c0051/*.spec.luau \
+		"$p"/c0064/*.spec.luau "$p"/f0169/*.spec.luau) || return 1
+	(cd "$ZN_ROOT/z-nile" && ZN_LUAU_SPECS=run lune run tests/run -- "$z"/c0120/ci.spec.luau "$z"/c0120/layout.spec.luau \
+		"$z"/c0120/docs.spec.luau "$z"/c0120/graph-homes.spec.luau "$z"/c0172/*.spec.luau "$z"/c0193/tree.spec.luau \
+		"$z"/c0194/callers.spec.luau "$z"/c0557/game-decouple.spec.luau "$z"/c0557/overrides-pinned.spec.luau) || return 1
 }
-check "AC9: the deploy area's promoted specs, as this issue changes them (its Overrides), c0193's loops lint and c0194's callers and docs pass from their homes" overrides
-check "AC10: until f0187, Pickman's game place is told LobbyPlaceId, the start place's id (f0187's chore removes this check)" \
+check "AC9: the deploy area's promoted specs, as this issue changes them (its Overrides), f0169's and c0194's included, c0193's loops lint and c0557's decoupling pass from their homes" overrides
+check "AC10: until f0187, the shared game place is told LobbyPlaceId, the start place's id (f0187's chore removes this check)" \
 	lune run tests/run -- "$A/way-back.spec.luau"
-check "AC11: until f0209, the start place publishes pickman's lobby after the game, told GamePlaceId, the output exactly version and lobby_version, and --place Portal runs the lobby's runtime scripts there (f0209's chore removes this check)" \
+check "AC11: until f0209, the start place publishes pickman's lobby after the game place, told GamePlaceId, the output exactly version and lobby_version, and --place Portal runs the lobby's runtime scripts there (f0209's chore removes this check)" \
 	lune run tests/run -- "$A/lobby-start.spec.luau"
-check "AC12: every promoted spec this issue rewrites is exactly its reviewed golden, every other file of those promoted folders exactly as reviewed, and none added or removed (watch files aside)" \
-	lune run tests/run -- "$A/overrides.spec.luau"
+echo "AC12 reads origin's main from: $(git ls-remote --get-url origin)" # the URL it will resolve (a redirect is detected here, not prevented)
+check "AC12: each test file this issue overrides is the merge base's file plus the reviewed hunks (overrides.patch) and nothing else, and no other test file changes but watch files and the game place's runtime scripts (fails closed)" \
+	bash "$A/overrides.sh"
 
 finish

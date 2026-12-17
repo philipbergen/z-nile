@@ -1,15 +1,15 @@
 diff --git a/.github/workflows/deploy.yml b/.github/workflows/deploy.yml
-index 346aaa9da..d2a3c0901 100644
+index c441c7e77b..bd616c325c 100644
 --- a/.github/workflows/deploy.yml
 +++ b/.github/workflows/deploy.yml
 @@ -1,5 +1,5 @@
  name: deploy
 -# Publishes the place to Pickman (Beta). It does not run the gate or the runtime tests:
-+# Publishes the experience's places to Pickman (Beta), from portal/experience.json (c0210). It does not run the gate or the runtime tests:
++# Publishes the experience's places (portal/experience.json, c0210) to Pickman (Beta). It does not run the gate or the runtime tests:
  # those are local (z-nile/check.sh --full). A merge does not wait for this workflow.
  on:
    push:
-@@ -32,13 +32,17 @@ jobs:
+@@ -32,12 +32,13 @@ jobs:
          env:
            GH_TOKEN: ${{ github.token }}
        - id: deploy
@@ -20,19 +20,15 @@ index 346aaa9da..d2a3c0901 100644
            ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
            ROBLOX_BETA_UNIVERSE_ID: ${{ vars.ROBLOX_BETA_UNIVERSE_ID }}
            ROBLOX_BETA_PLACE_ID: ${{ vars.ROBLOX_BETA_PLACE_ID }}
++          ROBLOX_BETA_GAMES_PLACE_ID: ${{ vars.ROBLOX_BETA_GAMES_PLACE_ID }}
            ROBLOX_BETA_GAME_PLACE_ID: ${{ vars.ROBLOX_BETA_GAME_PLACE_ID }}
-+          ROBLOX_BETA_PICKMAN_PLACE_ID: ${{ vars.ROBLOX_BETA_PICKMAN_PLACE_ID }}
-+          ROBLOX_BETA_SNAKE_PLACE_ID: ${{ vars.ROBLOX_BETA_SNAKE_PLACE_ID }}
-+          ROBLOX_BETA_INVADERS_PLACE_ID: ${{ vars.ROBLOX_BETA_INVADERS_PLACE_ID }}
-+          ROBLOX_BETA_ASTEROIDS_PLACE_ID: ${{ vars.ROBLOX_BETA_ASTEROIDS_PLACE_ID }}
        - if: steps.deploy.outputs.version != '' && github.event_name == 'pull_request'
          run: |
-           gh pr comment "$PR" --edit-last --create-if-none \
 diff --git a/SETUP.md b/SETUP.md
-index 6cc0fcc7c..0a6943c6d 100644
+index 8bbb137cb2..d381444212 100644
 --- a/SETUP.md
 +++ b/SETUP.md
-@@ -51,18 +51,18 @@ Verification is local. A game pull request's merge runs `z-nile/check.sh --full`
+@@ -66,21 +66,22 @@ Verification is local. A game pull request's merge runs `z-nile/check.sh --full`
  | lifecycle specs fail with "No such file or directory", or git reports missing objects | the checkout is in a cloud-synced folder (iCloud Drive, Dropbox, OneDrive): move it to a plain directory such as ~/code/pickman |
  
  ## Beta publishing (Pickman Beta)
@@ -45,34 +41,40 @@ index 6cc0fcc7c..0a6943c6d 100644
 -  1. Creator Dashboard, Pickman (Beta), Places: create a new place (for example "Pickman Game") and copy its place id (the digits in its URL). Leave the existing place as the start place: it becomes the lobby.
 -  2. GitHub, Settings, Secrets and variables, Actions, Variables: add the repository variable `ROBLOX_BETA_GAME_PLACE_ID` with that id.
 -  3. Check the key: `ROBLOX_API_KEY` must cover the new place too (`universe-places` write and `luau-execution-sessions` read and write for the experience, not for one place). A key limited to the old place fails the game publish with HTTP 403.
--  4. A pull request that is ready for review publishes both places. The job does not run the runtime suites. Its log names both versions.
-+- **Every place** (c0210): `portal/experience.json` lists the experience's places (the start place, Pickman, Snake, Invaders and Asteroids), each with the repo variable that holds its Beta place id and the build it publishes: `ROBLOX_BETA_PLACE_ID` the start place (pickman's lobby, `pickman/lobby.project.json`, until the portal replaces it), `ROBLOX_BETA_PICKMAN_PLACE_ID` Pickman's game (`pickman/default.project.json`; the old `ROBLOX_BETA_GAME_PLACE_ID` is still read, and the two may not name different ids), `ROBLOX_BETA_SNAKE_PLACE_ID`, `ROBLOX_BETA_INVADERS_PLACE_ID` and `ROBLOX_BETA_ASTEROIDS_PLACE_ID` each game's `default.project.json`. A place whose variable is unset or empty is not published, and the deploy says so; it is published from the moment its variable is set. Every place it publishes is told every place's id on `ServerScriptService` (`PortalPlaceId`, `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId`, `AsteroidsPlaceId`; 0 for a place not published), paid play's test mode (`PaidPlay` = `test`, each product id 0), and the ids pickman's two places read (`LobbyPlaceId` on the game, the start place's id; `GamePlaceId` on the lobby, Pickman's id), in a copy of each project built outside the checkout (the checked-in values stay 0). A variable that is not a place id, two places with one id, or Pickman's two variables with different ids stop the deploy before anything is built. Every place is built before any is published; the games are published first, then the start place.
-+- **Adding a place** (once, by the owner of the experience; nothing in the repo can do it):
-+  1. Creator Dashboard, Pickman (Beta), Places: create a new place (for example "Snake") and copy its place id (the digits in its URL). Leave the existing place as the start place.
-+  2. GitHub, Settings, Secrets and variables, Actions, Variables: add the repository variable the manifest names for it (for example `ROBLOX_BETA_SNAKE_PLACE_ID`) with that id.
-+  3. Check the key: `ROBLOX_API_KEY` must cover the new place too (`universe-places` write and `luau-execution-sessions` read and write for the experience, not for one place). A key limited to the old places fails the new publish with HTTP 403.
-+  4. The next pull request that is ready for review publishes it. The job does not run the runtime suites. Its log names every version.
++- **Two places** (c0210, f0550): `portal/experience.json` lists the experience's two places, each with the repo variables that hold its Beta place id and the build it publishes: `ROBLOX_BETA_PLACE_ID` the start place (pickman's lobby, `pickman/lobby.project.json`, until the portal replaces it), and `ROBLOX_BETA_GAME_PLACE_ID` the shared game place, where every game is played (`portal/games.project.json`; the variable keeps its name, and `ROBLOX_BETA_GAMES_PLACE_ID` is read too: the two may not name different ids). A place whose variable is unset or empty is not published, and the deploy says so; it is published from the moment its variable is set. Every place it publishes is told on `ServerScriptService` both places' ids (`PortalPlaceId`, `GamesPlaceId`; 0 for a place not published), the games the shared place hosts (`GamesHosted`: each game of arcade's game table whose two entries `portal/games.project.json` mounts, empty while the game place is not published), paid play's test mode (`PaidPlay` = `test`, each product id 0), and the ids pickman's two places read until the portal replaces them (`LobbyPlaceId` on the game place, the start place's id; `GamePlaceId` on the lobby, the game place's id), in a copy of each project built outside the checkout (the checked-in values stay 0). A variable that is not a place id, the two places with one id, or the game place's two variables with different ids stop the deploy before anything is built. Both places are built before either is published; the game place is published first, then the start place.
++- **Setting up the game place** (once, by the owner of the experience; nothing in the repo can do it, and Beta already has it: it is the place `ROBLOX_BETA_GAME_PLACE_ID` names):
++  1. Creator Dashboard, Pickman (Beta), Places: create a new place (for example "Games") and copy its place id (the digits in its URL). Leave the existing place as the start place.
++  2. GitHub, Settings, Secrets and variables, Actions, Variables: add the repository variable `ROBLOX_BETA_GAME_PLACE_ID` with that id (`ROBLOX_BETA_GAMES_PLACE_ID` is read too; both may stay, with the same id).
++  3. Check the key: `ROBLOX_API_KEY` must cover the new place too (`universe-places` write and `luau-execution-sessions` read and write for the experience, not for one place). A key limited to the old place fails the game place's publish with HTTP 403.
+   4. A pull request that is ready for review publishes both places. The job does not run the runtime suites. Its log names both versions.
++- A new game needs no new place: it is mounted in `portal/games.project.json` and is hosted from the next publish.
  - If any of the three is missing the job skips with a warning instead of failing. Forks never get the secret, and the secret is only in the environment of the steps that need it.
  - Publishes happen one at a time (`beta-deploy`, and a running publish is not cancelled). The comment names the pull request's commit.
  - The job has a 20-minute timeout, because it holds the shared `beta-deploy` lock.
  - The job installs only the tools (`z-nile/setup.sh --tools`).
 -- By hand: export the three settings (and `ROBLOX_BETA_GAME_PLACE_ID` for both places) and run `lune run scripts/deploy-beta` in `pickman/` (the job runs its steps there too). That publishes to Beta.
 -- A merge of a pull request that changes a game runs `lune run scripts/cicd` from `pickman/`. A tooling pull request does not. It reads `~/.config/pickman/cicd.toml`, reserves the CICD places, publishes them, and runs both runtime suites. A missing file or a failed suite stops the merge. The command is not part of the gate. By hand, after a version exists: `lune run scripts/runtime-test -- <version>` for the game place (`tests/runtime/`), and `lune run scripts/runtime-test -- --lobby <lobby version>` for the lobby (`tests/runtime/lobby`). They skip with a warning when the settings are missing. The comment's version is the game place's.
-+- By hand: export the three settings (and each place's variable) and run `lune run scripts/deploy-beta` in `portal/` (the job runs its steps there too). That publishes to Beta.
-+- A merge of a pull request that changes a game runs `lune run scripts/cicd` from `portal/`. A tooling pull request does not. It reads `~/.config/pickman/cicd.toml`, reserves the CICD places, publishes them (Pickman's game and the start place), and runs both runtime suites. A missing file or a failed suite stops the merge. The command is not part of the gate. By hand, after a version exists: `lune run scripts/runtime-test -- --place Pickman <version>` for the game place (`pickman/tests/runtime/`), and `lune run scripts/runtime-test -- --place Portal <lobby version>` for the start place (pickman's lobby, `pickman/tests/runtime/lobby`), from `portal/`. They skip with a warning when the settings are missing or the place is not published. The comment's version is the game place's.
-diff --git a/arcade/.tracker/architecture.md b/arcade/.tracker/architecture.md
-index 1186ea72b..fca94c7f4 100644
---- a/arcade/.tracker/architecture.md
-+++ b/arcade/.tracker/architecture.md
-@@ -48,12 +48,12 @@ This repo only takes work through its tracker (AGENTS.md: no code without an iss
++- By hand: export the three settings (and the game place's variable) and run `lune run scripts/deploy-beta` in `portal/` (the job runs its steps there too). That publishes to Beta.
++- A merge of a pull request that changes a game runs `lune run scripts/cicd` from `portal/`. A tooling pull request does not. It reads `~/.config/pickman/cicd.toml`, reserves the CICD places, publishes them (the shared game place and the start place), and runs both runtime suites. A missing file or a failed suite stops the merge. The command is not part of the gate. By hand, after a version exists: `lune run scripts/runtime-test -- --place Games <version>` for the shared game place (`portal/tests/runtime/games/`), and `lune run scripts/runtime-test -- --place Portal <lobby version>` for the start place (pickman's lobby, `pickman/tests/runtime/lobby`), from `portal/`. They skip with a warning when the settings are missing or the place is not published. The comment's version is the game place's.
+ 
+ ## Adding z-nile to another repository
+ For zero-copy CLI onboarding in an existing repository, build and install `zn` once from a `z-nile` checkout (`./zn install`) and run `zn init` in the target repo. To vendor `z-nile/` directly in-repo with its own projects and git history:
+diff --git a/arcade/architecture.md b/arcade/architecture.md
+index a5310651b2..8de0057552 100644
+--- a/arcade/architecture.md
++++ b/arcade/architecture.md
+@@ -48,12 +48,13 @@ This repo only takes work through its tracker (AGENTS.md: no code without an iss
    - `.github/workflows/deploy.yml` paths-ignore (otherwise every new tracker push triggers a deploy)
  
  **Places and publishing.**
 -- `pickman/scripts/lib/beta.luau` and `deploy-beta.luau` handle exactly two places today. They become a manifest, `portal/experience.json`: one entry per place, with its project file and its env var.
-+- One manifest, `portal/experience.json` (c0210), lists every place: its env var, the build it publishes (a project file, its runtime scripts' folder, any extra id attributes) and its version's name; `portal/scripts/lib/experience.luau` is its one reader and `portal/scripts/lib/beta.luau` the plan. A place whose env var is unset is not published.
-   - `ROBLOX_BETA_PLACE_ID` is the portal (start place).
-   - The games use `ROBLOX_BETA_PICKMAN_PLACE_ID` (the old `…_GAME_PLACE_ID` is still accepted), `…_SNAKE_…`, `…_INVADERS_…` and `…_ASTEROIDS_…`.
- - Every place gets every place id as an attribute (`PortalPlaceId`, `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId`, `AsteroidsPlaceId`; 0 means not published, and the portal shows that card as "coming soon"). `LobbyPlaceId` becomes `PortalPlaceId`.
+-  - `ROBLOX_BETA_PLACE_ID` is the portal (start place).
+-  - The games use `ROBLOX_BETA_PICKMAN_PLACE_ID` (the old `…_GAME_PLACE_ID` is still accepted), `…_SNAKE_…`, `…_INVADERS_…` and `…_ASTEROIDS_…`.
++- One manifest, `portal/experience.json` (c0210), lists the experience's two places: its env vars, the build it publishes (a project file, its runtime scripts' folder, any extra id attributes) and its version's name; `portal/scripts/lib/experience.luau` is its one reader and `portal/scripts/lib/beta.luau` the plan. A place whose env var is unset is not published.
++  - `ROBLOX_BETA_PLACE_ID` is the portal (start place); until f0209 it publishes pickman's lobby.
++  - The shared game place uses `ROBLOX_BETA_GAME_PLACE_ID` (its name kept; `…_GAMES_…` is accepted too) and publishes `portal/games.project.json`. The per-game variables (`…_PICKMAN_…`, `…_SNAKE_…`, `…_INVADERS_…`, `…_ASTEROIDS_…`) are superseded (f0550): no place reads them.
++  - The publisher writes `GamesHosted` (arcade's `Hosted`) beside the place ids: each game of the game table whose place is published and whose two entries that place's project mounts.
+ - Every place gets the experience's place ids as `ServerScriptService` attributes: `PortalPlaceId` and `GamesPlaceId` (0 means not published; superseded per-game attributes `PickmanPlaceId`, `SnakePlaceId`, `InvadersPlaceId`, `AsteroidsPlaceId` are no longer read). `src/shared/GameTable.luau` is the one table that maps every game to its place and mode caps. `LobbyPlaceId` becomes `PortalPlaceId`.
    - The attributes are on `ServerScriptService` (where `Beta.project` writes them today), so they stay on the server. A place reads them with arcade's `Places.read(read)` (`src/shared/Places.luau`, a config module outside Logic, so the Travel feature names no game), its adapter passing `ServerScriptService:GetAttribute`; the names are `Places.attribute(name)` for each of `Places.NAMES` (f0199).
 -- The deploy scripts and the runtime-test runner (`--place <name>`) move to `portal/scripts/`. f0169 (live publish) builds on that.
 +- The deploy scripts and the runtime-test runner (`--place <name>`) live in `portal/scripts/` (c0210). f0169 (live publish) builds on that.
@@ -80,21 +82,21 @@ index 1186ea72b..fca94c7f4 100644
  **Unknowns that prep must settle with experiments:**
  - **E1:** whether `rojo build`, `rojo serve`, `rojo sourcemap` and `luau-lsp` accept a `$path` outside the home.
 diff --git a/pickman/.luaurc b/pickman/.luaurc
-index 423fc9468..5556b1c0a 100644
+index cfe913ba71..d799cf6274 100644
 --- a/pickman/.luaurc
 +++ b/pickman/.luaurc
-@@ -5,7 +5,7 @@
-     "shared": "./src/shared",
+@@ -6,7 +6,7 @@
      "arcade": "../arcade/src/shared",
      "tests": "./tests",
--    "scripts": "./scripts",
-+    "scripts": "../portal/scripts",
+     "scripts": "./scripts",
+-    "pickman_scripts": "./scripts",
++    "pickman_scripts": "../portal/scripts",
      "znile": "../z-nile"
    }
  }
 diff --git a/pickman/scripts/lib/beta.luau b/pickman/scripts/lib/beta.luau
 deleted file mode 100644
-index d86f6c981..000000000
+index 844e85561f..0000000000
 --- a/pickman/scripts/lib/beta.luau
 +++ /dev/null
 @@ -1,149 +0,0 @@
@@ -102,7 +104,7 @@ index d86f6c981..000000000
 --- What the Beta publish does, as pure data (c0064): which places get which build, and the copy of a Rojo
 --- project with place ids written into it. scripts/deploy-beta and scripts/runtime-test act on the plan; this
 --- file decides it and is tested without Rojo or a network.
--local OpenCloud = require("@scripts/lib/opencloud")
+-local OpenCloud = require("@pickman_scripts/lib/opencloud")
 -local serde = require("@lune/serde")
 -
 -export type Place = "game" | "lobby"
@@ -249,7 +251,7 @@ index d86f6c981..000000000
 -return Beta
 diff --git a/pickman/scripts/runtime-test.luau b/pickman/scripts/runtime-test.luau
 deleted file mode 100644
-index 76509e835..000000000
+index c706044371..0000000000
 --- a/pickman/scripts/runtime-test.luau
 +++ /dev/null
 @@ -1,73 +0,0 @@
@@ -260,8 +262,8 @@ index 76509e835..000000000
 --- Without --lobby the scripts (default tests/runtime/*.luau) run in the game place, ROBLOX_BETA_GAME_PLACE_ID once
 --- it is set, else ROBLOX_BETA_PLACE_ID; with --lobby (default tests/runtime/lobby/*.luau) in the lobby, the start
 --- place (scripts/lib/beta, c0064). Not configured (no key or ids, or --lobby with no lobby): says so and succeeds.
--local Beta = require("@scripts/lib/beta")
--local OpenCloud = require("@scripts/lib/opencloud")
+-local Beta = require("@pickman_scripts/lib/beta")
+-local OpenCloud = require("@pickman_scripts/lib/opencloud")
 -local fs = require("@lune/fs")
 -local process = require("@lune/process")
 -
@@ -327,7 +329,7 @@ index 76509e835..000000000
 -print(`{suite.passed} passed, {suite.failed} failed, {#scripts} runtime scripts`)
 -process.exit(if suite.failed == 0 then 0 else 1)
 diff --git a/pickman/skills/pickman-test/SKILL.md b/pickman/skills/pickman-test/SKILL.md
-index 9f74e760d..893f73ec5 100644
+index 86afa4bc72..4f08739b9b 100644
 --- a/pickman/skills/pickman-test/SKILL.md
 +++ b/pickman/skills/pickman-test/SKILL.md
 @@ -8,7 +8,7 @@ description: How pickman's game is tested - its spec tiers (unit, helper, contra
@@ -335,7 +337,7 @@ index 9f74e760d..893f73ec5 100644
  
  ## Running pickman's specs
 -Pickman's specs run from its home, `pickman/`: `cd pickman && lune run tests/run -- tests/unit/Maze`, or `pickman/check.sh` for pickman's whole gate (zz-test skill, Running tests). Every path below is relative to `pickman/`, where `pickman/.luaurc` points `@tests`, `@logic`, `@shared` and `@scripts` at pickman's own folders. `sim`, `place`, `fakeengine` and `plain` are pickman's helpers; the assertions (`@tests/lib/t`) and `renamed` are shared, re-exported from `pickman/tests/lib/`, and so is `place` (the Rojo-built place, `z-nile/tests/lib/place.luau`, c0185). `@arcade` is the library's `src/shared` (`../arcade/src/shared`).
-+Pickman's specs run from its home, `pickman/`: `cd pickman && lune run tests/run -- tests/unit/Maze`, or `pickman/check.sh` for pickman's whole gate (zz-test skill, Running tests). Every path below is relative to `pickman/`, where `pickman/.luaurc` points `@tests`, `@logic` and `@shared` at pickman's own folders, and `@scripts` at portal's `scripts/` (c0210), where the deploy lives. `sim`, `place`, `fakeengine` and `plain` are pickman's helpers; the assertions (`@tests/lib/t`) and `renamed` are shared, re-exported from `pickman/tests/lib/`, and so is `place` (the Rojo-built place, `z-nile/tests/lib/place.luau`, c0185). `@arcade` is the library's `src/shared` (`../arcade/src/shared`).
++Pickman's specs run from its home, `pickman/`: `cd pickman && lune run tests/run -- tests/unit/Maze`, or `pickman/check.sh` for pickman's whole gate (zz-test skill, Running tests). Every path below is relative to `pickman/`, where `pickman/.luaurc` points `@tests`, `@logic`, `@shared` and `@scripts` at pickman's own folders, and `@pickman_scripts` at portal's `scripts/` (c0210), where the deploy lives. `sim`, `place`, `fakeengine` and `plain` are pickman's helpers; the assertions (`@tests/lib/t`) and `renamed` are shared, re-exported from `pickman/tests/lib/`, and so is `place` (the Rojo-built place, `z-nile/tests/lib/place.luau`, c0185). `@arcade` is the library's `src/shared` (`../arcade/src/shared`).
  
  ## Spec tiers
  | dir | tier | may require |
@@ -344,53 +346,27 @@ index 9f74e760d..893f73ec5 100644
  | `tests/integration/` | a few headless cross-feature checks that don't step time (see Simulations) | several features |
  | `tests/scenario/` | story-style simulations through `@tests/lib/sim` | Logic features, `@tests/lib/sim`, `@tests/lib/t`, `@tests/fixtures/...`. Never adapters (they use Roblox globals) |
 -| `tests/runtime/` | scripts that run inside a real Roblox server of a published place, through Open Cloud's Luau Execution API (`./zn run --time 600 -- lune run scripts/runtime-test -- <version>`, because the PreToolUse hook refuses a bare `lune run` of it; `tests/runtime/lobby/` holds the lobby's, run with `--lobby <version>` once both places are published (c0064)). A merge runs `lune run scripts/cicd` from `pickman/`, which publishes the CICD places and runs both suites. Each returns `"PASS"`, requires nothing, and is strict Luau | nothing (Roblox globals only, via `getfenv()`) |
-+| `tests/runtime/` | scripts that run inside a real Roblox server of a published place, through Open Cloud's Luau Execution API (from `portal/`, the deploy's home since c0210: `./zn run --time 600 -- lune run scripts/runtime-test -- --place Pickman <version>`, because the PreToolUse hook refuses a bare `lune run` of it; `tests/runtime/lobby/` holds the lobby's, run with `--place Portal <version>` while the start place publishes the lobby (c0064, c0210); `portal/experience.json` names each place's runtime folder). A merge runs `lune run scripts/cicd` from `portal/`, which publishes the CICD places and runs both suites. Each returns `"PASS"`, requires nothing, and is strict Luau | nothing (Roblox globals only, via `getfenv()`) |
++| `tests/runtime/` | scripts that run inside a real Roblox server of a published place, through Open Cloud's Luau Execution API (from `portal/`, the deploy's home since c0210, through `./zn run --time 600 -- lune run scripts/runtime-test -- --place <name> <version>`, because the PreToolUse hook refuses a bare `lune run` of it; `portal/experience.json` names each place's runtime folder: `tests/runtime/lobby/` holds the lobby's, run with `--place Portal <version>` while the start place publishes the lobby (c0064, c0210), and the shared game place's are portal's `tests/runtime/games/`, run with `--place Games <version>`; `tests/runtime/structure.luau` checks pickman's own place, which Beta no longer publishes). A merge runs `lune run scripts/cicd` from `portal/`, which publishes the CICD places and runs both suites. Each returns `"PASS"`, requires nothing, and is strict Luau | nothing (Roblox globals only, via `getfenv()`) |
  | `tests/place/` | the Rojo-built DataModel, loaded headlessly via `@tests/lib/place` (structure, script classes, require resolution as Roblox does it). Selected for every change to what the place is built from: a project file of the home and every folder it maps, the library's included (c0185). `place.load()` is the game place, `place.load("lobby.project.json")` the lobby; each is built once per process | `@tests/lib/place` |
  
  A spec file looks like this:
-diff --git a/pickman/tests/acceptance/c0002/watch.txt b/pickman/tests/acceptance/c0002/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0002/watch.txt
-+++ b/pickman/tests/acceptance/c0002/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
 diff --git a/pickman/tests/acceptance/c0003/runner-e2e.spec.luau b/pickman/tests/acceptance/c0003/runner-e2e.spec.luau
-index 4dc502632..362e90559 100644
+index 4dc502632c..b8646280cf 100644
 --- a/pickman/tests/acceptance/c0003/runner-e2e.spec.luau
 +++ b/pickman/tests/acceptance/c0003/runner-e2e.spec.luau
-@@ -9,10 +9,53 @@ local t = require("@tests/lib/t")
+@@ -9,10 +9,43 @@ local t = require("@tests/lib/t")
  
  -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
  local root = (string.gsub(process.cwd, "/+$", ""))
 -local script = `{root}/scripts/runtime-test`
-+-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @scripts alias points there too)
++-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @pickman_scripts alias points there too)
 +local script = `{root}/../portal/scripts/runtime-test`
 +
 +-- c0210 override (design review 001 F2): Lune's `env` adds to what the child inherits, so every place variable of the
 +-- manifest a case does not set is given as "", and a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
 +local PLACE_VARS = {
-+	"ROBLOX_BETA_PICKMAN_PLACE_ID",
++	"ROBLOX_BETA_GAMES_PLACE_ID",
 +	"ROBLOX_BETA_GAME_PLACE_ID",
-+	"ROBLOX_BETA_SNAKE_PLACE_ID",
-+	"ROBLOX_BETA_INVADERS_PLACE_ID",
-+	"ROBLOX_BETA_ASTEROIDS_PLACE_ID",
 +}
 +local function hermetic(env: { [string]: string }): { [string]: string }
 +	local out: { [string]: string } = {}
@@ -406,37 +382,30 @@ index 4dc502632..362e90559 100644
  local KEY = "KEY-NOT-IN-OUTPUT"
  
 +-- c0210 override: the deploy scripts read experience.json from the current folder (CI runs them from portal/): a fixture
-+-- manifest of the five places, whose start place (Portal, ROBLOX_BETA_PLACE_ID) builds the fixture's default.project.json
++-- manifest of the two places, whose start place (Portal, ROBLOX_BETA_PLACE_ID) builds the fixture's default.project.json
 +local function manifest(): string
-+	local places = {}
-+	for _, p in
-+		{
-+			{ "Pickman", "ROBLOX_BETA_PICKMAN_PLACE_ID", "pickman" },
-+			{ "Snake", "ROBLOX_BETA_SNAKE_PLACE_ID", "snake" },
-+			{ "Invaders", "ROBLOX_BETA_INVADERS_PLACE_ID", "invaders" },
-+			{ "Asteroids", "ROBLOX_BETA_ASTEROIDS_PLACE_ID", "asteroids" },
-+			{ "Portal", "ROBLOX_BETA_PLACE_ID", "portal" },
-+		}
-+	do
-+		table.insert(places, { name = p[1], env = { p[2] }, build = p[3], output = p[3] .. "_version" })
-+	end
-+	local builds = {}
-+	for _, key in { "pickman", "snake", "invaders", "asteroids", "portal" } do
-+		builds[key] = { project = if key == "portal" then "default.project.json" else `{key}.project.json` }
-+	end
-+	return serde.encode("json" :: "json", { places = places, builds = builds })
++	return serde.encode("json" :: "json", {
++		places = {
++			{ name = "Games", env = { "ROBLOX_BETA_GAMES_PLACE_ID" }, build = "games", output = "version" },
++			{ name = "Portal", env = { "ROBLOX_BETA_PLACE_ID" }, build = "portal", output = "lobby_version" },
++		},
++		builds = {
++			games = { project = "games.project.json" },
++			portal = { project = "default.project.json" },
++		},
++	})
 +end
 +
  -- a fake: creating a task answers with a path, and polling it completes at once with PASS when the script
  -- text has "PASS-ME" in it, else with "nope"
  local function serve(): (number, { string }, () -> ())
-@@ -59,24 +102,37 @@ local function serve(): (number, { string }, () -> ())
+@@ -59,24 +92,37 @@ local function serve(): (number, { string }, () -> ())
  	error("no free port")
  end
  
 -local function run(port: number, args: { string }, cwd: string?)
 +-- c0210 override: runs with the place named (Portal: the start place, whose variable is ROBLOX_BETA_PLACE_ID) in `work`,
-+-- where the fixture manifest is; `extra` env and `cwd` let a case run the real manifest's Pickman place from portal/
++-- where the fixture manifest is; `extra` env and `cwd` let a case run the real manifest's shared game place from portal/
 +local function run(port: number, args: { string }, cwd: string?, extra: { [string]: string }?)
  	local argv = { "run", script, "--" }
 +	if extra == nil then
@@ -444,7 +413,7 @@ index 4dc502632..362e90559 100644
 +		table.insert(argv, "Portal")
 +	else
 +		table.insert(argv, "--place")
-+		table.insert(argv, "Pickman")
++		table.insert(argv, "Games")
 +	end
  	for _, a in args do
  		table.insert(argv, a)
@@ -478,7 +447,7 @@ index 4dc502632..362e90559 100644
  	fs.writeFile(`{work}/good.luau`, 'return "PASS-ME"')
  	fs.writeFile(`{work}/bad.luau`, 'return "something else"')
  
-@@ -100,13 +156,24 @@ return t.spec("c0030 scripts/runtime-test end to end", function(it)
+@@ -100,13 +146,24 @@ return t.spec("c0030 scripts/runtime-test end to end", function(it)
  		t.expect(string.find(r.stdout, "2 passed, 1 failed", 1, true) ~= nil).toBe(true)
  	end)
  
@@ -490,20 +459,20 @@ index 4dc502632..362e90559 100644
 -		t.expect(string.find(r.stdout, "FAIL tests/runtime/structure.luau", 1, true) ~= nil).toBe(true)
 -	end)
 +	it(
-+		"with no files it runs everything under the place's runtime folder (Pickman's tests/runtime)",
++		"with no files it runs everything under the place's runtime folder (the shared game place's)",
 +		function()
 +			local port, _, stop = serve()
-+			-- c0210 override: run from portal/ (the real experience.json) as CI does; Pickman gets the id the fake knows and
-+			-- the start place another (two places with one id are refused); the scripts are named relative to the manifest
++			-- c0210 override: run from portal/ (the real experience.json) as CI does; the game place gets the id the fake knows
++			-- and the start place another (two places with one id are refused); the scripts are named relative to the manifest
 +			local r = run(
 +				port,
 +				{ "5" },
 +				`{root}/../portal`,
-+				{ ROBLOX_BETA_PICKMAN_PLACE_ID = "222", ROBLOX_BETA_PLACE_ID = "333" }
++				{ ROBLOX_BETA_GAMES_PLACE_ID = "222", ROBLOX_BETA_PLACE_ID = "333" }
 +			)
 +			stop()
 +			-- the checked-in structure script has no PASS-ME marker, so against this fake it fails, by name
-+			t.expect(string.find(r.stdout, "FAIL ../pickman/tests/runtime/structure.luau", 1, true) ~= nil)
++			t.expect(string.find(r.stdout, "FAIL tests/runtime/games/structure.luau", 1, true) ~= nil)
 +				.toBe(true)
 +		end
 +	)
@@ -511,25 +480,22 @@ index 4dc502632..362e90559 100644
  	it("the version is part of the request: a different one is not found", function()
  		local port, _, stop = serve()
 diff --git a/pickman/tests/acceptance/c0003/runner.spec.luau b/pickman/tests/acceptance/c0003/runner.spec.luau
-index e32ab3697..5df9e9ac7 100644
+index e32ab36978..6d01bf62dd 100644
 --- a/pickman/tests/acceptance/c0003/runner.spec.luau
 +++ b/pickman/tests/acceptance/c0003/runner.spec.luau
-@@ -6,7 +6,28 @@ local t = require("@tests/lib/t")
+@@ -6,7 +6,25 @@ local t = require("@tests/lib/t")
  
  -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
  local root = (string.gsub(process.cwd, "/+$", ""))
 -local script = `{root}/scripts/runtime-test`
-+-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @scripts alias points there too)
++-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @pickman_scripts alias points there too)
 +local script = `{root}/../portal/scripts/runtime-test`
 +
 +-- c0210 override (design review 001 F2): Lune's `env` adds to what the child inherits, so every place variable of the
 +-- manifest a case does not set is given as "", and a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
 +local PLACE_VARS = {
-+	"ROBLOX_BETA_PICKMAN_PLACE_ID",
++	"ROBLOX_BETA_GAMES_PLACE_ID",
 +	"ROBLOX_BETA_GAME_PLACE_ID",
-+	"ROBLOX_BETA_SNAKE_PLACE_ID",
-+	"ROBLOX_BETA_INVADERS_PLACE_ID",
-+	"ROBLOX_BETA_ASTEROIDS_PLACE_ID",
 +}
 +local function hermetic(env: { [string]: string }): { [string]: string }
 +	local out: { [string]: string } = {}
@@ -544,7 +510,7 @@ index e32ab3697..5df9e9ac7 100644
  
  local NONE = { ROBLOX_API_KEY = "", ROBLOX_BETA_UNIVERSE_ID = "", ROBLOX_BETA_PLACE_ID = "" }
  
-@@ -15,7 +36,7 @@ local function run(args: { string }, env: { [string]: string })
+@@ -15,7 +33,7 @@ local function run(args: { string }, env: { [string]: string })
  	for _, a in args do
  		table.insert(argv, a)
  	end
@@ -553,72 +519,23 @@ index e32ab3697..5df9e9ac7 100644
  end
  
  return t.spec("c0030 scripts/runtime-test", function(it)
-diff --git a/pickman/tests/acceptance/c0003/watch.txt b/pickman/tests/acceptance/c0003/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0003/watch.txt
-+++ b/pickman/tests/acceptance/c0003/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/c0010/watch.txt b/pickman/tests/acceptance/c0010/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0010/watch.txt
-+++ b/pickman/tests/acceptance/c0010/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
 diff --git a/pickman/tests/acceptance/c0015/deploy-cli.spec.luau b/pickman/tests/acceptance/c0015/deploy-cli.spec.luau
-index c45977918..5850b371f 100644
+index c459779183..744492786d 100644
 --- a/pickman/tests/acceptance/c0015/deploy-cli.spec.luau
 +++ b/pickman/tests/acceptance/c0015/deploy-cli.spec.luau
-@@ -7,11 +7,32 @@ local t = require("@tests/lib/t")
+@@ -7,11 +7,29 @@ local t = require("@tests/lib/t")
  
  -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
  local root = (string.gsub(process.cwd, "/+$", ""))
 -local script = `{root}/scripts/deploy-beta`
-+-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @scripts alias points there too)
++-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @pickman_scripts alias points there too)
 +local script = `{root}/../portal/scripts/deploy-beta`
 +
 +-- c0210 override (design review 001 F2): Lune's `env` adds to what the child inherits, so every place variable of the
 +-- manifest a case does not set is given as "", and a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
 +local PLACE_VARS = {
-+	"ROBLOX_BETA_PICKMAN_PLACE_ID",
++	"ROBLOX_BETA_GAMES_PLACE_ID",
 +	"ROBLOX_BETA_GAME_PLACE_ID",
-+	"ROBLOX_BETA_SNAKE_PLACE_ID",
-+	"ROBLOX_BETA_INVADERS_PLACE_ID",
-+	"ROBLOX_BETA_ASTEROIDS_PLACE_ID",
 +}
 +local function hermetic(env: { [string]: string }): { [string]: string }
 +	local out: { [string]: string } = {}
@@ -638,7 +555,7 @@ index c45977918..5850b371f 100644
  end
  
  return t.spec("c0140 scripts/deploy-beta", function(it)
-@@ -44,6 +65,19 @@ return t.spec("c0140 scripts/deploy-beta", function(it)
+@@ -44,6 +62,14 @@ return t.spec("c0140 scripts/deploy-beta", function(it)
  
  	it("when the build fails it fails, reports it, and never reaches the API", function()
  		-- configured, but there is no Rojo project in `work`; a valid key would otherwise be sent
@@ -646,23 +563,18 @@ index c45977918..5850b371f 100644
 +		-- is not there; the failure is still the build's, reported before any request
 +		fs.writeFile(
 +			`{work}/experience.json`,
-+			'{"places":[{"name":"Pickman","env":["ROBLOX_BETA_PICKMAN_PLACE_ID"],"build":"pickman","output":"version"},'
-+				.. '{"name":"Snake","env":["ROBLOX_BETA_SNAKE_PLACE_ID"],"build":"snake","output":"snake_version"},'
-+				.. '{"name":"Invaders","env":["ROBLOX_BETA_INVADERS_PLACE_ID"],"build":"invaders","output":"invaders_version"},'
-+				.. '{"name":"Asteroids","env":["ROBLOX_BETA_ASTEROIDS_PLACE_ID"],"build":"asteroids","output":"asteroids_version"},'
++			'{"places":[{"name":"Games","env":["ROBLOX_BETA_GAMES_PLACE_ID"],"build":"games","output":"version"},'
 +				.. '{"name":"Portal","env":["ROBLOX_BETA_PLACE_ID"],"build":"portal","output":"lobby_version"}],'
-+				.. '"builds":{"pickman":{"project":"pickman.project.json"},"snake":{"project":"snake.project.json"},'
-+				.. '"invaders":{"project":"invaders.project.json"},"asteroids":{"project":"asteroids.project.json"},'
-+				.. '"portal":{"project":"default.project.json"}}}'
++				.. '"builds":{"games":{"project":"games.project.json"},"portal":{"project":"default.project.json"}}}'
 +		)
  		local r = run({
  			ROBLOX_API_KEY = "KEY-NOT-IN-OUTPUT",
  			ROBLOX_BETA_UNIVERSE_ID = "1",
 diff --git a/pickman/tests/acceptance/c0015/deploy-e2e.spec.luau b/pickman/tests/acceptance/c0015/deploy-e2e.spec.luau
-index d3da011ad..312225b6e 100644
+index d3da011ad7..186f359723 100644
 --- a/pickman/tests/acceptance/c0015/deploy-e2e.spec.luau
 +++ b/pickman/tests/acceptance/c0015/deploy-e2e.spec.luau
-@@ -5,14 +5,64 @@
+@@ -5,14 +5,54 @@
  local fs = require("@lune/fs")
  local net = require("@lune/net")
  local process = require("@lune/process")
@@ -672,17 +584,14 @@ index d3da011ad..312225b6e 100644
  -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
  local root = (string.gsub(process.cwd, "/+$", ""))
 -local script = `{root}/scripts/deploy-beta`
-+-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @scripts alias points there too)
++-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @pickman_scripts alias points there too)
 +local script = `{root}/../portal/scripts/deploy-beta`
 +
 +-- c0210 override (design review 001 F2): Lune's `env` adds to what the child inherits, so every place variable of the
 +-- manifest a case does not set is given as "", and a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
 +local PLACE_VARS = {
-+	"ROBLOX_BETA_PICKMAN_PLACE_ID",
++	"ROBLOX_BETA_GAMES_PLACE_ID",
 +	"ROBLOX_BETA_GAME_PLACE_ID",
-+	"ROBLOX_BETA_SNAKE_PLACE_ID",
-+	"ROBLOX_BETA_INVADERS_PLACE_ID",
-+	"ROBLOX_BETA_ASTEROIDS_PLACE_ID",
 +}
 +local function hermetic(env: { [string]: string }): { [string]: string }
 +	local out: { [string]: string } = {}
@@ -698,37 +607,30 @@ index d3da011ad..312225b6e 100644
  local KEY = "KEY-NOT-IN-OUTPUT"
  
 +-- c0210 override: the deploy scripts read experience.json from the current folder (CI runs them from portal/): a fixture
-+-- manifest of the five places, whose start place (Portal, ROBLOX_BETA_PLACE_ID) builds the fixture's default.project.json
-+-- and reports it as `version` (so the one publish below is the old one)
++-- manifest of the two places, whose start place (Portal, ROBLOX_BETA_PLACE_ID) builds the fixture's default.project.json
++-- and reports it as `version` (so the one publish below is the old one); the game place's variable is unset
 +local function manifest(): string
-+	local places = {}
-+	for _, p in
-+		{
-+			{ "Pickman", "ROBLOX_BETA_PICKMAN_PLACE_ID", "pickman" },
-+			{ "Snake", "ROBLOX_BETA_SNAKE_PLACE_ID", "snake" },
-+			{ "Invaders", "ROBLOX_BETA_INVADERS_PLACE_ID", "invaders" },
-+			{ "Asteroids", "ROBLOX_BETA_ASTEROIDS_PLACE_ID", "asteroids" },
-+			{ "Portal", "ROBLOX_BETA_PLACE_ID", "portal" },
-+		}
-+	do
-+		table.insert(places, {
-+			name = p[1],
-+			env = { p[2] },
-+			build = p[3],
-+			output = if p[1] == "Portal" then "version" else p[3] .. "_version",
-+		})
-+	end
-+	local builds = {}
-+	for _, key in { "pickman", "snake", "invaders", "asteroids", "portal" } do
-+		builds[key] = { project = if key == "portal" then "default.project.json" else `{key}.project.json` }
-+	end
-+	return serde.encode("json" :: "json", { places = places, builds = builds })
++	return serde.encode("json" :: "json", {
++		places = {
++			{
++				name = "Games",
++				env = { "ROBLOX_BETA_GAMES_PLACE_ID" },
++				build = "games",
++				output = "games_version",
++			},
++			{ name = "Portal", env = { "ROBLOX_BETA_PLACE_ID" }, build = "portal", output = "version" },
++		},
++		builds = {
++			games = { project = "games.project.json" },
++			portal = { project = "default.project.json" },
++		},
++	})
 +end
 +
  type Seen = {
  	method: string,
  	path: string,
-@@ -64,7 +114,7 @@ local function run(port: number, extra: { [string]: string }?)
+@@ -64,7 +104,7 @@ local function run(port: number, extra: { [string]: string }?)
  			env[k] = v
  		end
  	end
@@ -737,7 +639,7 @@ index d3da011ad..312225b6e 100644
  end
  
  return t.spec("c0140 scripts/deploy-beta end to end", function(it)
-@@ -73,6 +123,7 @@ return t.spec("c0140 scripts/deploy-beta end to end", function(it)
+@@ -73,6 +113,7 @@ return t.spec("c0140 scripts/deploy-beta end to end", function(it)
  		`{work}/default.project.json`,
  		'{"name":"fixture","tree":{"$className":"DataModel","ReplicatedStorage":{"$className":"ReplicatedStorage"}}}'
  	)
@@ -745,31 +647,8 @@ index d3da011ad..312225b6e 100644
  	local out = `{work}/github-output`
  
  	it("builds the place and publishes it with the right request, then reports the version", function()
-diff --git a/pickman/tests/acceptance/c0015/watch.txt b/pickman/tests/acceptance/c0015/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0015/watch.txt
-+++ b/pickman/tests/acceptance/c0015/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
 diff --git a/pickman/tests/acceptance/c0015/workflow.spec.luau b/pickman/tests/acceptance/c0015/workflow.spec.luau
-index 09adc5435..a289ff80f 100644
+index 43546917e5..141a05fc55 100644
 --- a/pickman/tests/acceptance/c0015/workflow.spec.luau
 +++ b/pickman/tests/acceptance/c0015/workflow.spec.luau
 @@ -57,7 +57,8 @@ local function has(s: any, needle: string): boolean
@@ -791,84 +670,15 @@ index 09adc5435..a289ff80f 100644
  		t.expect(keysOf(steps[4])).toEqual({ "env", "if", "run" })
  		t.expect(steps[4].env).toEqual({
  			GH_TOKEN = "${{ github.token }}",
-diff --git a/pickman/tests/acceptance/c0041/watch.txt b/pickman/tests/acceptance/c0041/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0041/watch.txt
-+++ b/pickman/tests/acceptance/c0041/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/c0051/watch.txt b/pickman/tests/acceptance/c0051/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0051/watch.txt
-+++ b/pickman/tests/acceptance/c0051/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/c0063/watch.txt b/pickman/tests/acceptance/c0063/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0063/watch.txt
-+++ b/pickman/tests/acceptance/c0063/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
 diff --git a/pickman/tests/acceptance/c0064/deploy.spec.luau b/pickman/tests/acceptance/c0064/deploy.spec.luau
-index 038b975dd..e0dbb8e79 100644
+index 038b975dd9..1ac31247c4 100644
 --- a/pickman/tests/acceptance/c0064/deploy.spec.luau
 +++ b/pickman/tests/acceptance/c0064/deploy.spec.luau
 @@ -1,5 +1,6 @@
  --!strict
 --- c0064 AC3 (end to end): scripts/deploy-beta with two places, against a local fake of Roblox, with the real
 +-- c0064 AC3 (end to end): scripts/deploy-beta with two places (c0210: now portal/scripts/deploy-beta, run from a
-+-- fixture checkout whose experience.json lists pickman's two places and the other games), against a local fake of Roblox, with the real
++-- fixture checkout whose experience.json lists the two places, the game and the lobby), against a local fake of Roblox, with the real
  -- Rojo on a fixture with a game and a lobby project. What reaches the fake (which place, in which order, and the
  -- built place itself), what the command prints and what it appends to $GITHUB_OUTPUT is checked.
  local fs = require("@lune/fs")
@@ -882,40 +692,30 @@ index 038b975dd..e0dbb8e79 100644
  local work = `{root}/.cache/c0064-deploy`
  local KEY = "KEY-NOT-IN-OUTPUT"
  local GAME_PATH = "/universes/v1/111/places/333/versions"
-@@ -57,6 +59,11 @@ local function run(dir: string, port: number, game: string?, output: string?)
+@@ -57,6 +59,8 @@ local function run(dir: string, port: number, game: string?, output: string?)
  			ROBLOX_BETA_UNIVERSE_ID = "111",
  			ROBLOX_BETA_PLACE_ID = "222",
  			ROBLOX_BETA_GAME_PLACE_ID = game or "",
 +			-- c0210 override (design review 001 F2): every other place variable blank, so the caller's shell never reaches it
-+			ROBLOX_BETA_PICKMAN_PLACE_ID = "",
-+			ROBLOX_BETA_SNAKE_PLACE_ID = "",
-+			ROBLOX_BETA_INVADERS_PLACE_ID = "",
-+			ROBLOX_BETA_ASTEROIDS_PLACE_ID = "",
++			ROBLOX_BETA_GAMES_PLACE_ID = "",
  			OPENCLOUD_BASE = `http://127.0.0.1:{port}`,
  			GITHUB_OUTPUT = output or "",
  		},
-@@ -67,11 +74,34 @@ local function has(s: string, needle: string): boolean
+@@ -67,11 +71,27 @@ local function has(s: string, needle: string): boolean
  	return string.find(s, needle, 1, true) ~= nil
  end
  
-+-- c0210 override: the fixture's manifest, laid out like portal/experience.json: pickman's two places as c0064 made
-+-- them (the game, told LobbyPlaceId: Portal; the start place's lobby, told GamePlaceId: Pickman) and the other three
-+-- games, whose project files need not exist because a place whose variable is unset is not built
++-- c0210 override: the fixture's manifest, laid out like portal/experience.json: the two places as c0064 made them (the
++-- game, at the game place, told LobbyPlaceId: Portal; the start place's lobby, told GamePlaceId: Games)
 +local MANIFEST = [[
 +{
 +  "places": [
-+    { "name": "Pickman", "env": ["ROBLOX_BETA_PICKMAN_PLACE_ID", "ROBLOX_BETA_GAME_PLACE_ID"], "build": "game", "output": "version" },
-+    { "name": "Snake", "env": ["ROBLOX_BETA_SNAKE_PLACE_ID"], "build": "snake", "output": "snake_version" },
-+    { "name": "Invaders", "env": ["ROBLOX_BETA_INVADERS_PLACE_ID"], "build": "invaders", "output": "invaders_version" },
-+    { "name": "Asteroids", "env": ["ROBLOX_BETA_ASTEROIDS_PLACE_ID"], "build": "asteroids", "output": "asteroids_version" },
++    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "game", "output": "version" },
 +    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "lobby", "output": "lobby_version" }
 +  ],
 +  "builds": {
 +    "game": { "project": "default.project.json", "runtime": "tests/runtime", "attributes": { "LobbyPlaceId": "Portal" } },
-+    "lobby": { "project": "lobby.project.json", "runtime": "tests/runtime/lobby", "attributes": { "GamePlaceId": "Pickman" } },
-+    "snake": { "project": "s.project.json" },
-+    "invaders": { "project": "i.project.json" },
-+    "asteroids": { "project": "a.project.json" }
++    "lobby": { "project": "lobby.project.json", "runtime": "tests/runtime/lobby", "attributes": { "GamePlaceId": "Games" } }
 +  }
 +}
 +]]
@@ -929,38 +729,37 @@ index 038b975dd..e0dbb8e79 100644
  	fs.writeFile(`{dir}/game/Main.server.luau`, 'print("game")')
  	fs.writeFile(`{dir}/lobby/Main.server.luau`, 'print("lobby")')
  	fs.writeFile(
-@@ -118,10 +148,18 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
+@@ -118,10 +138,17 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
  		t.expect(game:FindFirstChild("Server") ~= nil).toBe(true)
  		t.expect(game:GetAttribute("GamePlaceId")).toBe(nil)
  		t.expect(game:GetAttribute("LobbyPlaceId")).toBe(222) -- the way back (f0065)
 +		-- c0210 override: every published place is told every place's id (0: not published) and paid play's test mode
 +		for _, place in { game, lobby } do
-+			t.expect(place:GetAttribute("PickmanPlaceId")).toBe(333)
++			t.expect(place:GetAttribute("GamesPlaceId")).toBe(333)
 +			t.expect(place:GetAttribute("PortalPlaceId")).toBe(222)
-+			t.expect(place:GetAttribute("SnakePlaceId")).toBe(0)
 +			t.expect(place:GetAttribute("PaidPlay")).toBe("test")
 +		end
  		t.expect(lobby:FindFirstChild("Lobby") ~= nil).toBe(true)
  		t.expect(lobby:FindFirstChild("Server")).toBe(nil)
  		t.expect(lobby:GetAttribute("GamePlaceId")).toBe(333)
  		t.expect(has(r.stdout, "version=41")).toBe(true)
-+		t.expect(has(r.stdout, "published the Pickman place (333): version 41")).toBe(true) -- c0210 override: the printed line names the place
++		t.expect(has(r.stdout, "published the Games place (333): version 41")).toBe(true) -- c0210 override: the printed line names the place
  		t.expect(has(r.stdout, "lobby_version=42")).toBe(true)
  		t.expect(fs.readFile(out)).toBe("existing=1\nversion=41\nlobby_version=42\n")
  		t.expect(has(r.stdout .. r.stderr, KEY)).toBe(false)
-@@ -132,8 +170,10 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
+@@ -132,8 +159,10 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
  	end)
  
  	it(
 -		"without the game place's id: the game to the start place as before, a warning, and no lobby",
-+		"without the game place's id: the lobby alone to the start place, told GamePlaceId 0, and a line naming ROBLOX_BETA_PICKMAN_PLACE_ID",
++		"without the game place's id: the lobby alone to the start place, told GamePlaceId 0, and a line naming ROBLOX_BETA_GAME_PLACE_ID",
  		function()
 +			-- c0210 override: was "the game to the start place as before, a warning, and no lobby"; the single-place
-+			-- mode is gone: the start place publishes its own build and Pickman's game is skipped
++			-- mode is gone: the start place publishes its own build and the game place is skipped
  			fs.writeFile(out, "")
  			local port, seen, stop = serve({ [LOBBY_PATH] = { status = 200, body = '{"versionNumber":7}' } })
  			local r = run(good, port, nil, out)
-@@ -141,12 +181,15 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
+@@ -141,12 +170,15 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
  			t.expect(r.ok).toBe(true)
  			t.expect(#seen).toBe(1)
  			t.expect(seen[1].path).toBe(LOBBY_PATH) -- the start place
@@ -974,8 +773,8 @@ index 038b975dd..e0dbb8e79 100644
 +			t.expect(only:FindFirstChild("Lobby") ~= nil).toBe(true) -- its own build, the lobby
 +			t.expect(only:FindFirstChild("Server")).toBe(nil) -- not the game
 +			t.expect(only:GetAttribute("GamePlaceId")).toBe(0) -- no game place to go to
-+			t.expect(only:GetAttribute("PickmanPlaceId")).toBe(0)
-+			t.expect(has(r.stdout, "the Pickman place is not published: set ROBLOX_BETA_PICKMAN_PLACE_ID"))
++			t.expect(only:GetAttribute("GamesPlaceId")).toBe(0)
++			t.expect(has(r.stdout, "the Games place is not published: set ROBLOX_BETA_GAME_PLACE_ID"))
 +				.toBe(true)
 +			t.expect(has(r.stdout, "::warning::")).toBe(false)
 +			t.expect(fs.readFile(out)).toBe("lobby_version=7\n")
@@ -983,10 +782,16 @@ index 038b975dd..e0dbb8e79 100644
  	)
  
 diff --git a/pickman/tests/acceptance/c0064/docs.spec.luau b/pickman/tests/acceptance/c0064/docs.spec.luau
-index af34ea6b6..af536bae4 100644
+index af34ea6b6e..ef112943b6 100644
 --- a/pickman/tests/acceptance/c0064/docs.spec.luau
 +++ b/pickman/tests/acceptance/c0064/docs.spec.luau
-@@ -33,7 +33,7 @@ return t.spec("c0064 docs for two places", function(it)
+@@ -28,12 +28,12 @@ return t.spec("c0064 docs for two places", function(it)
+ 			for _, needle in
+ 				{
+ 					"ROBLOX_BETA_GAME_PLACE_ID",
+-					"default.project.json",
++					"games.project.json", -- c0210 override: was `default.project.json` (the game place publishes the shared place)
+ 					"lobby.project.json",
  					"GamePlaceId",
  					"start place",
  					"tests/runtime/lobby",
@@ -995,25 +800,7 @@ index af34ea6b6..af536bae4 100644
  				}
  			do
  				t.expect(has(s, needle)).toBe(true)
-@@ -41,12 +41,15 @@ return t.spec("c0064 docs for two places", function(it)
- 		end
- 	)
- 
-+	-- c0210 override: the owner's steps are now "Adding a place" (any place of the manifest, SETUP.md's example is
-+	-- Snake), so step 2 names "the repository variable the manifest names for it", not the game place's variable
- 	it(
--		"the owner's one-time steps are a numbered list: create the place, set the variable, check the key",
-+		"the owner's one-time steps (Adding a place) are a numbered list: create the place, set the variable, check the key",
- 		function()
- 			local s = beta()
-+			t.expect(has(s, "**Adding a place**")).toBe(true)
- 			local create = string.find(s, "\n%s*1%. [^\n]*Creator Dashboard[^\n]*place id")
--			local variable = string.find(s, "\n%s*2%. [^\n]*ROBLOX_BETA_GAME_PLACE_ID")
-+			local variable = string.find(s, "\n%s*2%. [^\n]*repository variable the manifest names for it")
- 			local key = string.find(s, "\n%s*3%. [^\n]*ROBLOX_API_KEY")
- 			t.expect(create ~= nil and variable ~= nil and key ~= nil).toBe(true)
- 			t.expect((create :: number) < (variable :: number) and (variable :: number) < (key :: number))
-@@ -54,17 +57,23 @@ return t.spec("c0064 docs for two places", function(it)
+@@ -54,17 +54,23 @@ return t.spec("c0064 docs for two places", function(it)
  		end
  	)
  
@@ -1042,38 +829,32 @@ index af34ea6b6..af536bae4 100644
  	end)
  end)
 diff --git a/pickman/tests/acceptance/c0064/plan.spec.luau b/pickman/tests/acceptance/c0064/plan.spec.luau
-index 08e9837f2..53a74768d 100644
+index 12aeffd0c7..28f80fb26f 100644
 --- a/pickman/tests/acceptance/c0064/plan.spec.luau
 +++ b/pickman/tests/acceptance/c0064/plan.spec.luau
-@@ -1,10 +1,33 @@
+@@ -1,10 +1,27 @@
  --!strict
 --- c0064 AC1: the publish plan, as pure data. Without the game place's variable Beta publishes the game to the
 --- start place as before c0064; with it, the game goes to its own place and the lobby, which is told the game
 --- place's id, to the start place. A bad id fails, naming the variable and never the key.
-+-- c0064 AC1: the publish plan, as pure data. c0210 override: the places come from a manifest (here the two places of
-+-- pickman as c0064 made them: the game and, at the start place, the lobby). Without the game place's variable the
++-- c0064 AC1: the publish plan, as pure data. c0210 override: the places come from a manifest (here the two places as
++-- c0064 made them: the game, at the game place, and, at the start place, the lobby). Without the game place's variable the
 +-- game is not published and the lobby alone goes to the start place (c0210: a place whose variable is unset is
 +-- skipped); with it, the game goes to its own place and the lobby, which is told the game place's id, to the start
 +-- place. A bad id fails, naming the variable and never the key.
- local Beta = require("@scripts/lib/beta")
-+local Experience = require("@scripts/lib/experience")
+ local Beta = require("@pickman_scripts/lib/beta")
++local Experience = require("@pickman_scripts/lib/experience")
  local t = require("@tests/lib/t")
  
 +local MANIFEST = [[
 +{
 +  "places": [
-+    { "name": "Pickman", "env": ["ROBLOX_BETA_PICKMAN_PLACE_ID", "ROBLOX_BETA_GAME_PLACE_ID"], "build": "game", "output": "version" },
-+    { "name": "Snake", "env": ["ROBLOX_BETA_SNAKE_PLACE_ID"], "build": "snake", "output": "snake_version" },
-+    { "name": "Invaders", "env": ["ROBLOX_BETA_INVADERS_PLACE_ID"], "build": "invaders", "output": "invaders_version" },
-+    { "name": "Asteroids", "env": ["ROBLOX_BETA_ASTEROIDS_PLACE_ID"], "build": "asteroids", "output": "asteroids_version" },
++    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "game", "output": "version" },
 +    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "lobby", "output": "lobby_version" }
 +  ],
 +  "builds": {
 +    "game": { "project": "default.project.json", "runtime": "tests/runtime", "attributes": { "LobbyPlaceId": "Portal" } },
-+    "lobby": { "project": "lobby.project.json", "runtime": "tests/runtime/lobby", "attributes": { "GamePlaceId": "Pickman" } },
-+    "snake": { "project": "s.project.json" },
-+    "invaders": { "project": "i.project.json" },
-+    "asteroids": { "project": "a.project.json" }
++    "lobby": { "project": "lobby.project.json", "runtime": "tests/runtime/lobby", "attributes": { "GamePlaceId": "Games" } }
 +  }
 +}
 +]]
@@ -1082,12 +863,12 @@ index 08e9837f2..53a74768d 100644
  local BASE: { [string]: string? } = {
  	ROBLOX_API_KEY = "KEY-NOT-IN-OUTPUT",
  	ROBLOX_BETA_UNIVERSE_ID = "10768553777",
-@@ -18,23 +41,24 @@ local function env(game: string?): { [string]: string? }
+@@ -18,23 +35,24 @@ local function env(game: string?): { [string]: string? }
  end
  
  local function plan(game: string?): Beta.Plan
 -	local p = Beta.plan(env(game))
-+	local p = Beta.plan(env(game), manifest)
++	local p = Beta.plan(env(game), manifest, {})
  	assert(p, "configured, so a plan")
  	return p
  end
@@ -1097,7 +878,7 @@ index 08e9837f2..53a74768d 100644
 -	t.expect(target.place).toBe("game")
 +-- the game target; it is told the lobby's id as LobbyPlaceId (f0065's attribute), never a GamePlaceId
 +local function expectGame(target: Beta.Target, placeId: string, lobby: number)
-+	t.expect(target.name).toBe("Pickman")
++	t.expect(target.name).toBe("Games")
  	t.expect(target.project).toBe("default.project.json")
  	t.expect(target.placeId).toBe(placeId)
  	t.expect(target.output).toBe("version")
@@ -1109,16 +890,16 @@ index 08e9837f2..53a74768d 100644
  
  local function throws(game: string, needle: string)
 -	local ok, err = pcall(Beta.plan, env(game))
-+	local ok, err = pcall(Beta.plan, env(game), manifest)
++	local ok, err = pcall(Beta.plan, env(game), manifest, {})
  	t.expect(ok).toBe(false)
  	t.expect(string.find(tostring(err), needle, 1, true) ~= nil).toBe(true)
  	t.expect((string.find(tostring(err), "KEY-NOT-IN-OUTPUT", 1, true))).toBe(nil)
-@@ -42,56 +66,57 @@ end
+@@ -42,56 +60,57 @@ end
  
  return t.spec("c0064 Beta.plan", function(it)
  	it("names the game place's variable", function()
 -		t.expect(Beta.GAME_PLACE_VAR).toBe("ROBLOX_BETA_GAME_PLACE_ID")
-+		t.expect(manifest.places[1].env[2]).toBe("ROBLOX_BETA_GAME_PLACE_ID")
++		t.expect(manifest.places[1].env[1]).toBe("ROBLOX_BETA_GAME_PLACE_ID")
  	end)
  
  	it("not configured is nil, whatever the game place's variable says", function()
@@ -1126,10 +907,10 @@ index 08e9837f2..53a74768d 100644
  			local e = env("4815162342")
  			e[name] = ""
 -			t.expect(Beta.plan(e)).toBe(nil)
-+			t.expect(Beta.plan(e, manifest)).toBe(nil)
++			t.expect(Beta.plan(e, manifest, {})).toBe(nil)
  			e[name] = nil
 -			t.expect(Beta.plan(e)).toBe(nil)
-+			t.expect(Beta.plan(e, manifest)).toBe(nil)
++			t.expect(Beta.plan(e, manifest, {})).toBe(nil)
  		end
  	end)
  
@@ -1150,7 +931,7 @@ index 08e9837f2..53a74768d 100644
 +				t.expect(p.targets[1].name).toBe("Portal")
 +				t.expect(p.targets[1].project).toBe("lobby.project.json")
 +				t.expect(p.targets[1].attributes.GamePlaceId).toBe(0) -- no game place to go to
-+				t.expect(string.find(p.skipped[1], "ROBLOX_BETA_PICKMAN_PLACE_ID", 1, true) ~= nil).toBe(true)
++				t.expect(string.find(p.skipped[1], "ROBLOX_BETA_GAME_PLACE_ID", 1, true) ~= nil).toBe(true)
 +			end
  		end
 -	end)
@@ -1192,16 +973,16 @@ index 08e9837f2..53a74768d 100644
  			t.expect(lobby.attributes.GamePlaceId).toBe(tonumber(game))
  			t.expect(type(lobby.attributes.GamePlaceId)).toBe("number")
 -			t.expect((Beta.target(plan(game), "game") :: Beta.Target).placeId).toBe(game)
-+			t.expect((Beta.target(plan(game), "Pickman") :: Beta.Target).placeId).toBe(game)
++			t.expect((Beta.target(plan(game), "Games") :: Beta.Target).placeId).toBe(game)
  		end
  	end)
  
-@@ -110,21 +135,21 @@ return t.spec("c0064 Beta.plan", function(it)
+@@ -110,21 +129,21 @@ return t.spec("c0064 Beta.plan", function(it)
  	it("a bad start place id still fails as before, naming its variable", function()
  		local e = env("4815162342")
  		e.ROBLOX_BETA_PLACE_ID = "12a"
 -		local ok, err = pcall(Beta.plan, e)
-+		local ok, err = pcall(Beta.plan, e, manifest)
++		local ok, err = pcall(Beta.plan, e, manifest, {})
  		t.expect(ok).toBe(false)
  		t.expect(string.find(tostring(err), "ROBLOX_BETA_PLACE_ID", 1, true) ~= nil).toBe(true)
  	end)
@@ -1210,21 +991,21 @@ index 08e9837f2..53a74768d 100644
 -		t.expect((Beta.target(plan(nil), "game") :: Beta.Target).placeId).toBe("82331952549326")
 -		t.expect(Beta.target(plan(nil), "lobby")).toBe(nil)
 -		t.expect((Beta.target(plan("4815162342"), "lobby") :: Beta.Target).placeId).toBe("82331952549326")
-+		t.expect(Beta.target(plan(nil), "Pickman")).toBe(nil)
++		t.expect(Beta.target(plan(nil), "Games")).toBe(nil)
 +		t.expect((Beta.target(plan(nil), "Portal") :: Beta.Target).placeId).toBe("82331952549326")
-+		t.expect((Beta.target(plan("4815162342"), "Pickman") :: Beta.Target).placeId).toBe("4815162342")
++		t.expect((Beta.target(plan("4815162342"), "Games") :: Beta.Target).placeId).toBe("4815162342")
  	end)
  
  	it("never changes the environment it reads", function()
  		local e = env("4815162342")
  		local before = table.clone(e)
 -		Beta.plan(e)
-+		Beta.plan(e, manifest)
++		Beta.plan(e, manifest, {})
  		t.expect(e).toEqual(before)
  	end)
  end)
 diff --git a/pickman/tests/acceptance/c0064/runtime.spec.luau b/pickman/tests/acceptance/c0064/runtime.spec.luau
-index c76423ec0..290fff4f6 100644
+index 5bb8740871..da638f91f2 100644
 --- a/pickman/tests/acceptance/c0064/runtime.spec.luau
 +++ b/pickman/tests/acceptance/c0064/runtime.spec.luau
 @@ -1,8 +1,8 @@
@@ -1235,10 +1016,10 @@ index c76423ec0..290fff4f6 100644
 --- place, against a local fake of Roblox's Luau Execution API.
 +-- portal/scripts/runtime-test (c0210: moved from pickman/scripts) runs the game's scripts in the game place and, with
 +-- --place Portal, the lobby's in the start place, against a local fake of Roblox's Luau Execution API.
- local Beta = require("@scripts/lib/beta")
+ local Beta = require("@pickman_scripts/lib/beta")
  local fs = require("@lune/fs")
  local luau = require("@lune/luau")
-@@ -14,10 +14,33 @@ local t = require("@tests/lib/t")
+@@ -14,10 +14,26 @@ local t = require("@tests/lib/t")
  
  -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
  local root = (string.gsub(process.cwd, "/+$", ""))
@@ -1249,23 +1030,16 @@ index c76423ec0..290fff4f6 100644
  local KEY = "KEY-NOT-IN-OUTPUT"
  
 +-- c0210 override: the fixture manifest sits in `work` (the script's cwd) and points back at pickman's real project
-+-- files and runtime folders (`work` is {root}/.cache/c0064-runtime, so root is ../../); the other games are not built
-+-- or run by this spec
++-- files and runtime folders (`work` is {root}/.cache/c0064-runtime, so root is ../../)
 +local MANIFEST = [[
 +{
 +  "places": [
-+    { "name": "Pickman", "env": ["ROBLOX_BETA_PICKMAN_PLACE_ID", "ROBLOX_BETA_GAME_PLACE_ID"], "build": "game", "output": "version" },
-+    { "name": "Snake", "env": ["ROBLOX_BETA_SNAKE_PLACE_ID"], "build": "snake", "output": "snake_version" },
-+    { "name": "Invaders", "env": ["ROBLOX_BETA_INVADERS_PLACE_ID"], "build": "invaders", "output": "invaders_version" },
-+    { "name": "Asteroids", "env": ["ROBLOX_BETA_ASTEROIDS_PLACE_ID"], "build": "asteroids", "output": "asteroids_version" },
++    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "game", "output": "version" },
 +    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "lobby", "output": "lobby_version" }
 +  ],
 +  "builds": {
 +    "game": { "project": "../../default.project.json", "runtime": "../../tests/runtime", "attributes": { "LobbyPlaceId": "Portal" } },
-+    "lobby": { "project": "../../lobby.project.json", "runtime": "../../tests/runtime/lobby", "attributes": { "GamePlaceId": "Pickman" } },
-+    "snake": { "project": "../../../snake/default.project.json" },
-+    "invaders": { "project": "../../../invaders/default.project.json" },
-+    "asteroids": { "project": "../../../asteroids/default.project.json" }
++    "lobby": { "project": "../../lobby.project.json", "runtime": "../../tests/runtime/lobby", "attributes": { "GamePlaceId": "Games" } }
 +  }
 +}
 +]]
@@ -1273,7 +1047,7 @@ index c76423ec0..290fff4f6 100644
  local function has(s: string, needle: string): boolean
  	return string.find(s, needle, 1, true) ~= nil
  end
-@@ -115,12 +138,17 @@ local function run(port: number, args: { string }, game: string?)
+@@ -115,12 +131,14 @@ local function run(port: number, args: { string }, game: string?)
  		table.insert(argv, a)
  	end
  	return process.exec("lune", argv, {
@@ -1285,14 +1059,11 @@ index c76423ec0..290fff4f6 100644
  			ROBLOX_BETA_PLACE_ID = "222",
  			ROBLOX_BETA_GAME_PLACE_ID = game or "",
 +			-- c0210 override (design review 001 F2): every other place variable blank, so the caller's shell never reaches it
-+			ROBLOX_BETA_PICKMAN_PLACE_ID = "",
-+			ROBLOX_BETA_SNAKE_PLACE_ID = "",
-+			ROBLOX_BETA_INVADERS_PLACE_ID = "",
-+			ROBLOX_BETA_ASTEROIDS_PLACE_ID = "",
++			ROBLOX_BETA_GAMES_PLACE_ID = "",
  			OPENCLOUD_BASE = `http://127.0.0.1:{port}`,
  		},
  	})
-@@ -128,6 +156,7 @@ end
+@@ -128,6 +146,7 @@ end
  
  return t.spec("c0064 runtime tests per place", function(it)
  	fs.writeDir(work)
@@ -1300,7 +1071,7 @@ index c76423ec0..290fff4f6 100644
  	fs.writeFile(`{work}/good.luau`, 'return "PASS-ME"')
  	fs.writeFile(
  		`{work}/lobby.project.json`,
-@@ -229,10 +258,10 @@ return t.spec("c0064 runtime tests per place", function(it)
+@@ -229,10 +248,10 @@ return t.spec("c0064 runtime tests per place", function(it)
  	)
  
  	it(
@@ -1313,7 +1084,7 @@ index c76423ec0..290fff4f6 100644
  			stop()
  			local sent = posts(calls)
  			t.expect(#sent).toBe(#lobbyScripts())
-@@ -250,37 +279,54 @@ return t.spec("c0064 runtime tests per place", function(it)
+@@ -250,37 +269,54 @@ return t.spec("c0064 runtime tests per place", function(it)
  		end
  	)
  
@@ -1331,7 +1102,7 @@ index c76423ec0..290fff4f6 100644
  
 -	it("without the game place's id: the game's scripts run in the start place, as before", function()
 +	-- c0210 override: was "without the game place's id: the game's scripts run in the start place, as before"; the
-+	-- single-place mode is gone: Pickman's place is not published, so its scripts are skipped
++	-- single-place mode is gone: the game place is not published, so its scripts are skipped
 +	it("without the game place's id: the game's scripts are skipped with a warning, nothing sent", function()
  		local port, calls, stop = serve()
  		local r = run(port, { "5", `{work}/good.luau` })
@@ -1378,46 +1149,20 @@ index c76423ec0..290fff4f6 100644
  			local r = run(1, args, "333")
  			t.expect(r.code).toBe(2)
  			t.expect(has(r.stdout, "usage")).toBe(true)
-diff --git a/pickman/tests/acceptance/c0064/watch.txt b/pickman/tests/acceptance/c0064/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0064/watch.txt
-+++ b/pickman/tests/acceptance/c0064/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
 diff --git a/pickman/tests/acceptance/c0064/workflow.spec.luau b/pickman/tests/acceptance/c0064/workflow.spec.luau
-index ba4f3bc7c..6ab527f91 100644
+index ba4f3bc7c0..a00d1b3d7e 100644
 --- a/pickman/tests/acceptance/c0064/workflow.spec.luau
 +++ b/pickman/tests/acceptance/c0064/workflow.spec.luau
-@@ -13,6 +13,11 @@ local KEY = "${{ secrets.ROBLOX_API_KEY }}"
+@@ -13,6 +13,8 @@ local KEY = "${{ secrets.ROBLOX_API_KEY }}"
  local UNIVERSE = "${{ vars.ROBLOX_BETA_UNIVERSE_ID }}"
  local PLACE = "${{ vars.ROBLOX_BETA_PLACE_ID }}"
  local GAME = "${{ vars.ROBLOX_BETA_GAME_PLACE_ID }}"
-+-- c0210 override: the manifest's other variables (portal/experience.json), each from `vars`
-+local PICKMAN = "${{ vars.ROBLOX_BETA_PICKMAN_PLACE_ID }}"
-+local SNAKE = "${{ vars.ROBLOX_BETA_SNAKE_PLACE_ID }}"
-+local INVADERS = "${{ vars.ROBLOX_BETA_INVADERS_PLACE_ID }}"
-+local ASTEROIDS = "${{ vars.ROBLOX_BETA_ASTEROIDS_PLACE_ID }}"
++-- c0210 override: the manifest's other variable (portal/experience.json), from `vars`
++local GAMES = "${{ vars.ROBLOX_BETA_GAMES_PLACE_ID }}"
  
  local function has(s: any, needle: string): boolean
  	return type(s) == "string" and string.find(s, needle, 1, true) ~= nil
-@@ -40,17 +45,27 @@ local function stepWith(needle: string): any
+@@ -40,17 +42,24 @@ local function stepWith(needle: string): any
  end
  
  return t.spec("c0064 deploy job with two places", function(it)
@@ -1446,1576 +1191,128 @@ index ba4f3bc7c..6ab527f91 100644
 +				ROBLOX_BETA_UNIVERSE_ID = UNIVERSE,
 +				ROBLOX_BETA_PLACE_ID = PLACE,
 +				ROBLOX_BETA_GAME_PLACE_ID = GAME,
-+				ROBLOX_BETA_PICKMAN_PLACE_ID = PICKMAN,
-+				ROBLOX_BETA_SNAKE_PLACE_ID = SNAKE,
-+				ROBLOX_BETA_INVADERS_PLACE_ID = INVADERS,
-+				ROBLOX_BETA_ASTEROIDS_PLACE_ID = ASTEROIDS,
++				ROBLOX_BETA_GAMES_PLACE_ID = GAMES,
 +			})
 +		end
 +	)
  
  	it("the comment step is present and gets no Roblox setting", function()
  		local step = stepWith("gh pr comment")
-diff --git a/pickman/tests/acceptance/c0103/watch.txt b/pickman/tests/acceptance/c0103/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0103/watch.txt
-+++ b/pickman/tests/acceptance/c0103/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/c0106/watch.txt b/pickman/tests/acceptance/c0106/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0106/watch.txt
-+++ b/pickman/tests/acceptance/c0106/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/c0129/watch.txt b/pickman/tests/acceptance/c0129/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/c0129/watch.txt
-+++ b/pickman/tests/acceptance/c0129/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/d0105/watch.txt b/pickman/tests/acceptance/d0105/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/d0105/watch.txt
-+++ b/pickman/tests/acceptance/d0105/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0011/watch.txt b/pickman/tests/acceptance/f0011/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0011/watch.txt
-+++ b/pickman/tests/acceptance/f0011/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0012/watch.txt b/pickman/tests/acceptance/f0012/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0012/watch.txt
-+++ b/pickman/tests/acceptance/f0012/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0013/watch.txt b/pickman/tests/acceptance/f0013/watch.txt
-index 02ac18104..efa247fbd 100644
---- a/pickman/tests/acceptance/f0013/watch.txt
-+++ b/pickman/tests/acceptance/f0013/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -64,3 +60,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0014/watch.txt b/pickman/tests/acceptance/f0014/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0014/watch.txt
-+++ b/pickman/tests/acceptance/f0014/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0016/watch.txt b/pickman/tests/acceptance/f0016/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0016/watch.txt
-+++ b/pickman/tests/acceptance/f0016/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0017/watch.txt b/pickman/tests/acceptance/f0017/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0017/watch.txt
-+++ b/pickman/tests/acceptance/f0017/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0018/watch.txt b/pickman/tests/acceptance/f0018/watch.txt
-index 02ac18104..efa247fbd 100644
---- a/pickman/tests/acceptance/f0018/watch.txt
-+++ b/pickman/tests/acceptance/f0018/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -64,3 +60,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0019/watch.txt b/pickman/tests/acceptance/f0019/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0019/watch.txt
-+++ b/pickman/tests/acceptance/f0019/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0020/watch.txt b/pickman/tests/acceptance/f0020/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0020/watch.txt
-+++ b/pickman/tests/acceptance/f0020/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0021/watch.txt b/pickman/tests/acceptance/f0021/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0021/watch.txt
-+++ b/pickman/tests/acceptance/f0021/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0022/watch.txt b/pickman/tests/acceptance/f0022/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0022/watch.txt
-+++ b/pickman/tests/acceptance/f0022/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0023/watch.txt b/pickman/tests/acceptance/f0023/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0023/watch.txt
-+++ b/pickman/tests/acceptance/f0023/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0024/watch.txt b/pickman/tests/acceptance/f0024/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0024/watch.txt
-+++ b/pickman/tests/acceptance/f0024/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0025/watch.txt b/pickman/tests/acceptance/f0025/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0025/watch.txt
-+++ b/pickman/tests/acceptance/f0025/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0026/watch.txt b/pickman/tests/acceptance/f0026/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0026/watch.txt
-+++ b/pickman/tests/acceptance/f0026/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0027/watch.txt b/pickman/tests/acceptance/f0027/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0027/watch.txt
-+++ b/pickman/tests/acceptance/f0027/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0028/watch.txt b/pickman/tests/acceptance/f0028/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0028/watch.txt
-+++ b/pickman/tests/acceptance/f0028/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0029/watch.txt b/pickman/tests/acceptance/f0029/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0029/watch.txt
-+++ b/pickman/tests/acceptance/f0029/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0030/watch.txt b/pickman/tests/acceptance/f0030/watch.txt
-index 02ac18104..efa247fbd 100644
---- a/pickman/tests/acceptance/f0030/watch.txt
-+++ b/pickman/tests/acceptance/f0030/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -64,3 +60,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0031/watch.txt b/pickman/tests/acceptance/f0031/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0031/watch.txt
-+++ b/pickman/tests/acceptance/f0031/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0032/watch.txt b/pickman/tests/acceptance/f0032/watch.txt
-index 02ac18104..efa247fbd 100644
---- a/pickman/tests/acceptance/f0032/watch.txt
-+++ b/pickman/tests/acceptance/f0032/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -64,3 +60,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0033/watch.txt b/pickman/tests/acceptance/f0033/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0033/watch.txt
-+++ b/pickman/tests/acceptance/f0033/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0054/watch.txt b/pickman/tests/acceptance/f0054/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0054/watch.txt
-+++ b/pickman/tests/acceptance/f0054/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0061/watch.txt b/pickman/tests/acceptance/f0061/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0061/watch.txt
-+++ b/pickman/tests/acceptance/f0061/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0065/watch.txt b/pickman/tests/acceptance/f0065/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0065/watch.txt
-+++ b/pickman/tests/acceptance/f0065/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0100/watch.txt b/pickman/tests/acceptance/f0100/watch.txt
-index 02ac18104..efa247fbd 100644
---- a/pickman/tests/acceptance/f0100/watch.txt
-+++ b/pickman/tests/acceptance/f0100/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -64,3 +60,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0101/watch.txt b/pickman/tests/acceptance/f0101/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0101/watch.txt
-+++ b/pickman/tests/acceptance/f0101/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0102/watch.txt b/pickman/tests/acceptance/f0102/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0102/watch.txt
-+++ b/pickman/tests/acceptance/f0102/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/acceptance/f0104/watch.txt b/pickman/tests/acceptance/f0104/watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/acceptance/f0104/watch.txt
-+++ b/pickman/tests/acceptance/f0104/watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/meta/architecture.watch.txt b/pickman/tests/meta/architecture.watch.txt
-index 03a6eeceb..c3e50b77a 100644
---- a/pickman/tests/meta/architecture.watch.txt
-+++ b/pickman/tests/meta/architecture.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -64,3 +60,7 @@ pickman/tests/meta/tiers.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/meta/fence.watch.txt b/pickman/tests/meta/fence.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/meta/fence.watch.txt
-+++ b/pickman/tests/meta/fence.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/place/flow-rank-prompt.watch.txt b/pickman/tests/place/flow-rank-prompt.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/place/flow-rank-prompt.watch.txt
-+++ b/pickman/tests/place/flow-rank-prompt.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/place/hud-shots.watch.txt b/pickman/tests/place/hud-shots.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/place/hud-shots.watch.txt
-+++ b/pickman/tests/place/hud-shots.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/place/resolver.watch.txt b/pickman/tests/place/resolver.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/place/resolver.watch.txt
-+++ b/pickman/tests/place/resolver.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/place/structure.watch.txt b/pickman/tests/place/structure.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/place/structure.watch.txt
-+++ b/pickman/tests/place/structure.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/place/touch-adapters.watch.txt b/pickman/tests/place/touch-adapters.watch.txt
-index ee5b34c1b..799fae6ab 100644
---- a/pickman/tests/place/touch-adapters.watch.txt
-+++ b/pickman/tests/place/touch-adapters.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -64,3 +60,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/scenario/harness.watch.txt b/pickman/tests/scenario/harness.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/scenario/harness.watch.txt
-+++ b/pickman/tests/scenario/harness.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/scenario/session-walk.watch.txt b/pickman/tests/scenario/session-walk.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/scenario/session-walk.watch.txt
-+++ b/pickman/tests/scenario/session-walk.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Awareness/awareness.watch.txt b/pickman/tests/unit/Awareness/awareness.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Awareness/awareness.watch.txt
-+++ b/pickman/tests/unit/Awareness/awareness.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Blaster/blaster.watch.txt b/pickman/tests/unit/Blaster/blaster.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Blaster/blaster.watch.txt
-+++ b/pickman/tests/unit/Blaster/blaster.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Flow/flow.watch.txt b/pickman/tests/unit/Flow/flow.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Flow/flow.watch.txt
-+++ b/pickman/tests/unit/Flow/flow.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Flow/rank.watch.txt b/pickman/tests/unit/Flow/rank.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Flow/rank.watch.txt
-+++ b/pickman/tests/unit/Flow/rank.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Game/game.watch.txt b/pickman/tests/unit/Game/game.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Game/game.watch.txt
-+++ b/pickman/tests/unit/Game/game.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Ghosts/ghosts.watch.txt b/pickman/tests/unit/Ghosts/ghosts.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Ghosts/ghosts.watch.txt
-+++ b/pickman/tests/unit/Ghosts/ghosts.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Hiscores/hiscores.watch.txt b/pickman/tests/unit/Hiscores/hiscores.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Hiscores/hiscores.watch.txt
-+++ b/pickman/tests/unit/Hiscores/hiscores.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Hiscores/read.watch.txt b/pickman/tests/unit/Hiscores/read.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Hiscores/read.watch.txt
-+++ b/pickman/tests/unit/Hiscores/read.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Hiscores/run.watch.txt b/pickman/tests/unit/Hiscores/run.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Hiscores/run.watch.txt
-+++ b/pickman/tests/unit/Hiscores/run.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Hop/hop.watch.txt b/pickman/tests/unit/Hop/hop.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Hop/hop.watch.txt
-+++ b/pickman/tests/unit/Hop/hop.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Hud/hud.watch.txt b/pickman/tests/unit/Hud/hud.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Hud/hud.watch.txt
-+++ b/pickman/tests/unit/Hud/hud.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Levels/levels.watch.txt b/pickman/tests/unit/Levels/levels.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Levels/levels.watch.txt
-+++ b/pickman/tests/unit/Levels/levels.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Lobby/boards.watch.txt b/pickman/tests/unit/Lobby/boards.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Lobby/boards.watch.txt
-+++ b/pickman/tests/unit/Lobby/boards.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Lobby/layout.watch.txt b/pickman/tests/unit/Lobby/layout.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Lobby/layout.watch.txt
-+++ b/pickman/tests/unit/Lobby/layout.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Lobby/lobby.watch.txt b/pickman/tests/unit/Lobby/lobby.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Lobby/lobby.watch.txt
-+++ b/pickman/tests/unit/Lobby/lobby.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Maze/maze.watch.txt b/pickman/tests/unit/Maze/maze.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Maze/maze.watch.txt
-+++ b/pickman/tests/unit/Maze/maze.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Movement/movement.watch.txt b/pickman/tests/unit/Movement/movement.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Movement/movement.watch.txt
-+++ b/pickman/tests/unit/Movement/movement.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Pellets/pellets.watch.txt b/pickman/tests/unit/Pellets/pellets.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Pellets/pellets.watch.txt
-+++ b/pickman/tests/unit/Pellets/pellets.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Session/session.watch.txt b/pickman/tests/unit/Session/session.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Session/session.watch.txt
-+++ b/pickman/tests/unit/Session/session.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Touch/touch.watch.txt b/pickman/tests/unit/Touch/touch.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Touch/touch.watch.txt
-+++ b/pickman/tests/unit/Touch/touch.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/Travel/travel.watch.txt b/pickman/tests/unit/Travel/travel.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/Travel/travel.watch.txt
-+++ b/pickman/tests/unit/Travel/travel.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/View/view.watch.txt b/pickman/tests/unit/View/view.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/View/view.watch.txt
-+++ b/pickman/tests/unit/View/view.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
-diff --git a/pickman/tests/unit/smoke.watch.txt b/pickman/tests/unit/smoke.watch.txt
-index cb8e211cf..0b38838e9 100644
---- a/pickman/tests/unit/smoke.watch.txt
-+++ b/pickman/tests/unit/smoke.watch.txt
-@@ -3,10 +3,6 @@ pickman/check.sh
- pickman/default.project.json
- pickman/lobby.project.json
- pickman/scripts/check.sh
--pickman/scripts/deploy-beta.luau
--pickman/scripts/lib/beta.luau
--pickman/scripts/lib/opencloud.luau
--pickman/scripts/runtime-test.luau
- pickman/scripts/tracker.sh
- pickman/selene.toml
- pickman/src/client/BlastView.luau
-@@ -63,3 +59,7 @@ pickman/tests/lib/t.luau
- pickman/tests/run.luau
- pickman/tests/runtime/lobby/structure.luau
- pickman/tests/runtime/structure.luau
-+portal/scripts/deploy-beta.luau
-+portal/scripts/lib/beta.luau
-+portal/scripts/lib/opencloud.luau
-+portal/scripts/runtime-test.luau
+diff --git a/pickman/tests/acceptance/f0169/live.spec.luau b/pickman/tests/acceptance/f0169/live.spec.luau
+index 634c785e84..39acf1c04f 100644
+--- a/pickman/tests/acceptance/f0169/live.spec.luau
++++ b/pickman/tests/acceptance/f0169/live.spec.luau
+@@ -3,8 +3,8 @@
+ -- ContinueProductId), fail-closed validation (including > 2^53-1, non-digits, API key redaction),
+ -- Live.deploy & Live.runtime drivers (build-all-first, tmp cleanup, GITHUB_OUTPUT, runtime dir selection),
+ -- and Beta staying in test mode.
+-local Beta = require("@scripts/lib/beta")
+-local Live = require("@scripts/lib/live")
++local Beta = require("@pickman_scripts/lib/beta")
++local Live = require("@pickman_scripts/lib/live")
+ local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+ 
+@@ -298,18 +298,25 @@ return t.spec("f0169 live paid play publish plan and drivers", function(it)
+ 		end
+ 	)
+ 
+-	it("leaves Beta.plan in test mode with no PaidPlay attribute", function()
++	-- c0210 override: Beta.plan reads the experience's manifest, and Beta's test mode is written out as PaidPlay "test" with
++	-- every product id 0 (the owner's two-place plan, 2026-12-08), so the case checks test mode, never live
++	it("leaves Beta.plan in test mode, never live", function()
++		local fs = require("@lune/fs")
++		local Experience = require("@pickman_scripts/lib/experience")
++		local manifest = Experience.parse(fs.readFile("../portal/experience.json"))
++		t.expect(manifest ~= nil).toBe(true)
+ 		local betaPlan = Beta.plan({
+ 			ROBLOX_API_KEY = "beta-key",
+ 			ROBLOX_BETA_UNIVERSE_ID = "8001",
+ 			ROBLOX_BETA_PLACE_ID = "8002",
+ 			ROBLOX_BETA_GAME_PLACE_ID = "8003",
+-		})
++		}, manifest :: any, {})
+ 		t.expect(betaPlan ~= nil).toBe(true)
++		t.expect(#(betaPlan :: Beta.Plan).targets).toBe(2)
+ 		for _, target in (betaPlan :: Beta.Plan).targets do
+-			t.expect((target.attributes :: any).PaidPlay).toBe(nil)
+-			t.expect((target.attributes :: any).PlayProductId).toBe(nil)
+-			t.expect((target.attributes :: any).ContinueProductId).toBe(nil)
++			t.expect((target.attributes :: any).PaidPlay).toBe("test")
++			t.expect((target.attributes :: any).PlayProductId).toBe(0)
++			t.expect((target.attributes :: any).ContinueProductId).toBe(0)
+ 		end
+ 	end)
+ end)
 diff --git a/portal/.luaurc b/portal/.luaurc
-index ac84d2248..5eeef316a 100644
+index ac84d22486..3b0f96fbb6 100644
 --- a/portal/.luaurc
 +++ b/portal/.luaurc
 @@ -5,6 +5,7 @@
      "shared": "./src/shared",
      "arcade": "../arcade/src/shared",
      "tests": "./tests",
--    "znile": "../z-nile"
-+    "znile": "../z-nile",
-+    "scripts": "./scripts"
++    "portal_scripts": "./scripts",
+     "znile": "../z-nile"
    }
  }
 diff --git a/portal/experience.json b/portal/experience.json
 new file mode 100644
-index 000000000..a258172ca
+index 0000000000..381855c7eb
 --- /dev/null
 +++ b/portal/experience.json
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,19 @@
 +{
 +  "places": [
-+    { "name": "Pickman", "env": ["ROBLOX_BETA_PICKMAN_PLACE_ID", "ROBLOX_BETA_GAME_PLACE_ID"], "build": "pickman", "output": "version" },
-+    { "name": "Snake", "env": ["ROBLOX_BETA_SNAKE_PLACE_ID"], "build": "snake", "output": "snake_version" },
-+    { "name": "Invaders", "env": ["ROBLOX_BETA_INVADERS_PLACE_ID"], "build": "invaders", "output": "invaders_version" },
-+    { "name": "Asteroids", "env": ["ROBLOX_BETA_ASTEROIDS_PLACE_ID"], "build": "asteroids", "output": "asteroids_version" },
++    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "games", "output": "version" },
 +    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "lobby", "output": "lobby_version" }
 +  ],
 +  "builds": {
-+    "pickman": {
-+      "project": "../pickman/default.project.json",
-+      "runtime": "../pickman/tests/runtime",
++    "games": {
++      "project": "games.project.json",
++      "runtime": "tests/runtime/games",
 +      "attributes": { "LobbyPlaceId": "Portal" }
 +    },
 +    "lobby": {
 +      "project": "../pickman/lobby.project.json",
 +      "runtime": "../pickman/tests/runtime/lobby",
-+      "attributes": { "GamePlaceId": "Pickman" }
++      "attributes": { "GamePlaceId": "Games" }
 +    },
-+    "portal": { "project": "default.project.json" },
-+    "snake": { "project": "../snake/default.project.json" },
-+    "invaders": { "project": "../invaders/default.project.json" },
-+    "asteroids": { "project": "../asteroids/default.project.json" }
++    "portal": { "project": "default.project.json" }
 +  }
 +}
 diff --git a/pickman/scripts/cicd.luau b/portal/scripts/cicd.luau
-similarity index 94%
+similarity index 92%
 rename from pickman/scripts/cicd.luau
 rename to portal/scripts/cicd.luau
-index 4b26456a7..4d21954b7 100644
+index 9f42eea7a7..e3d721d4f1 100644
 --- a/pickman/scripts/cicd.luau
 +++ b/portal/scripts/cicd.luau
-@@ -1,5 +1,6 @@
+@@ -1,13 +1,14 @@
  --!strict
 --- Reserves the CICD places, publishes them, and runs both runtime suites (c0172).
 +-- Reserves the CICD places, publishes them, and runs both runtime suites (c0172). Run from portal/ (c0210): the places
-+-- are Pickman's (places.cicd_game) and the start place (places.cicd); every other place of experience.json is skipped.
++-- are the shared game place (places.cicd_game) and the start place (places.cicd).
  -- Usage: lune run scripts/cicd -- [--config path] [--lease-file path] [status|release]
  -- The default config is ~/.config/pickman/cicd.toml and the default token file is beside it.
  -- deploy-beta and runtime-test are unchanged: this command runs them with the file's settings,
+ -- and drops any ROBLOX_* values it inherited. A missing file, a lost lease, a publish failure
+ -- or a runtime failure exits non-zero. The key is never printed.
+-local CicdConfig = require("@pickman_scripts/lib/cicdconfig")
+-local Lease = require("@pickman_scripts/lib/lease")
+-local LeaseFile = require("@pickman_scripts/lib/leasefile")
++local CicdConfig = require("@portal_scripts/lib/cicdconfig")
++local Lease = require("@portal_scripts/lib/lease")
++local LeaseFile = require("@portal_scripts/lib/leasefile")
+ local fs = require("@lune/fs")
+ local net = require("@lune/net")
+ local process = require("@lune/process")
 @@ -222,7 +223,7 @@ local function renewOrStop()
  end
  
  renewOrStop()
 -local game = runChild("scripts/runtime-test", { gameVersion :: string })
-+local game = runChild("scripts/runtime-test", { "--place", "Pickman", gameVersion :: string })
++local game = runChild("scripts/runtime-test", { "--place", "Games", gameVersion :: string })
  print(game.stdout)
  if game.stderr ~= "" then
  	print(game.stderr)
@@ -3029,13 +1326,13 @@ index 4b26456a7..4d21954b7 100644
  if lobby.stderr ~= "" then
  	print(lobby.stderr)
 diff --git a/pickman/scripts/deploy-beta.luau b/portal/scripts/deploy-beta.luau
-similarity index 58%
+similarity index 52%
 rename from pickman/scripts/deploy-beta.luau
 rename to portal/scripts/deploy-beta.luau
-index b4a321ee2..9a0dbdc05 100644
+index 53e841c161..5ab0315d86 100644
 --- a/pickman/scripts/deploy-beta.luau
 +++ b/portal/scripts/deploy-beta.luau
-@@ -1,31 +1,53 @@
+@@ -1,12 +1,16 @@
  --!strict
 --- Builds the places with Rojo and publishes them to the Pickman Beta experience (c0064: the plan is
 --- scripts/lib/beta). Configured by the environment (ROBLOX_API_KEY, ROBLOX_BETA_UNIVERSE_ID, ROBLOX_BETA_PLACE_ID,
@@ -3043,19 +1340,26 @@ index b4a321ee2..9a0dbdc05 100644
 --- configured it says so and succeeds, so a fork or a fresh clone isn't red. Every place is built before any
 --- is published. Prints `version=N` (the game place) and, with the lobby, `lobby_version=N`, and under GitHub
 --- Actions appends them to $GITHUB_OUTPUT, only once every publish succeeded.
+-local Beta = require("@pickman_scripts/lib/beta")
+-local OpenCloud = require("@pickman_scripts/lib/opencloud")
 +-- Builds the experience's places with Rojo and publishes them to the Beta experience (c0064, c0210: the plan is
 +-- scripts/lib/beta, the places are experience.json, read from the current folder). Configured by the environment
 +-- (ROBLOX_API_KEY, ROBLOX_BETA_UNIVERSE_ID, ROBLOX_BETA_PLACE_ID for the start place, and each place's variable in the
 +-- manifest); when it isn't configured it says so and succeeds, so a fork or a fresh clone isn't red. A place whose
-+-- variable is unset is not published. Every place is built before any is published; the games are published first,
-+-- then the start place. Prints `<output>=N` for each place (`version` is Pickman's, `lobby_version` the start place's),
++-- variable is unset is not published. Every place is built before any is published; the shared game place (f0550) is
++-- published first,
++-- then the start place. Prints `<output>=N` for each place (`version` is the shared game place's, `lobby_version` the
++-- start place's),
 +-- and under GitHub Actions appends them to $GITHUB_OUTPUT, only once every publish succeeded.
- local Beta = require("@scripts/lib/beta")
-+local Experience = require("@scripts/lib/experience")
- local OpenCloud = require("@scripts/lib/opencloud")
++local Beta = require("@portal_scripts/lib/beta")
++local Experience = require("@portal_scripts/lib/experience")
++local OpenCloud = require("@portal_scripts/lib/opencloud")
  local fs = require("@lune/fs")
  local process = require("@lune/process")
- local tmpTrees = require("@znile/lib/tmp")
+ 
+@@ -18,31 +22,51 @@ local function mustMktemp(): string
+ 	return (string.gsub(r.stdout, "%s+$", ""))
+ end
  
 -local okPlan, planned = pcall(Beta.plan, process.env)
 -if not okPlan then
@@ -3087,7 +1391,12 @@ index b4a321ee2..9a0dbdc05 100644
 +	print(manifestErr)
 +	process.exit(1)
 +end
-+local okPlan, planned = pcall(Beta.plan, process.env, manifest :: Experience.Manifest)
++local function readProject(project: string): string?
++	local path = `{root}/{project}`
++	return if fs.isFile(path) then fs.readFile(path) else nil
++end
++local mounts = Beta.mounts(manifest :: Experience.Manifest, readProject)
++local okPlan, planned = pcall(Beta.plan, process.env, manifest :: Experience.Manifest, mounts)
 +if not okPlan then
 +	print(tostring(planned))
 +	process.exit(1)
@@ -3101,11 +1410,9 @@ index b4a321ee2..9a0dbdc05 100644
 +	print(line)
  end
  
- -- built in a fresh folder under .cache/.tmp, not at a fixed name: rojo writes through a symlink at its output path (R0210 review 006 F1), and the
-@@ -35,11 +57,6 @@ if not tmp then
- 	print(`deploy-beta: no temporary folder: {tmpWhy}`)
- 	process.exit(1)
- end
+ -- built outside the checkout: rojo writes through a symlink at its output path (R0210 review 006 F1), and the
+ -- project copies must not be left in the checkout
+ local tmp = mustMktemp()
 --- same trim as Beta.project: Lune's cwd ends in `/`, and `{root}/{file}` would be `//`
 -local root = process.cwd
 -if #root > 1 and string.sub(root, -1) == "/" then
@@ -3114,7 +1421,7 @@ index b4a321ee2..9a0dbdc05 100644
  local files: { string } = {}
  for _, target in plan.targets do
  	local source = `{root}/{target.project}`
-@@ -47,16 +64,16 @@ for _, target in plan.targets do
+@@ -50,16 +74,16 @@ for _, target in plan.targets do
  		print(`rojo build failed ({target.project}): the project file is missing`)
  		process.exit(1)
  	end
@@ -3134,7 +1441,7 @@ index b4a321ee2..9a0dbdc05 100644
  	local built = process.exec("rojo", { "build", projectCopy, "-o", out })
  	if not built.ok then
  		print(`rojo build failed ({target.project}):\n{built.stderr}{built.stdout}`)
-@@ -77,7 +94,7 @@ for i, target in plan.targets do
+@@ -80,7 +104,7 @@ for i, target in plan.targets do
  		end
  		process.exit(1)
  	end
@@ -3145,18 +1452,22 @@ index b4a321ee2..9a0dbdc05 100644
  for _, line in lines do
 diff --git a/portal/scripts/lib/beta.luau b/portal/scripts/lib/beta.luau
 new file mode 100644
-index 000000000..3b54a4269
+index 0000000000..4fad9983ea
 --- /dev/null
 +++ b/portal/scripts/lib/beta.luau
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,240 @@
 +--!strict
 +-- What the Beta publish does, as pure data (c0064, c0210): which places of the experience get which build, with which
 +-- attributes, in which order, and the copy of a Rojo project with those attributes written into it. The places come
 +-- from the manifest (portal/experience.json, scripts/lib/experience) and the ids from the environment: a place whose
-+-- variable is unset or empty is not published, and its id attribute is 0. scripts/deploy-beta, scripts/runtime-test
-+-- and scripts/cicd act on the plan; this file decides it and is tested without Rojo or a network.
++-- variable is unset or empty is not published, and its id attribute is 0. Which games are playable (GamesHosted, f0550)
++-- comes from the game table and what each published place's project mounts (Hosted.mounted, read by the caller).
++-- scripts/deploy-beta, scripts/runtime-test and scripts/cicd act on the plan; this file decides it and is tested
++-- without Rojo or a network.
 +local Catalog = require("../../../arcade/src/server/Catalog")
 +local Experience = require("./experience")
++local GameTable = require("@arcade/GameTable")
++local Hosted = require("@arcade/Hosted")
 +local OpenCloud = require("./opencloud")
 +local Places = require("@arcade/Places")
 +local serde = require("@lune/serde")
@@ -3207,13 +1518,43 @@ index 000000000..3b54a4269
 +	return found, from
 +end
 +
-+-- The attributes every published place is told: each place's id (0: not published), paid play's test mode and every
-+-- catalog product id (0: none).
-+function Beta.attributes(ids: { [string]: number }): { [string]: Value }
++-- The games that are playable: each game of the game table whose place is published and whose project mounts it.
++-- `mounts` maps a place's name to Hosted.mounted of its build's project; `ids` holds the published places' ids.
++function Beta.hosted(ids: { [string]: number }, mounts: { [string]: { string } }): { string }
++	local out: { string } = {}
++	for _, entry in GameTable.LIST do
++		local mounted = mounts[entry.place]
++		if ids[entry.place] ~= nil and mounted ~= nil and table.find(mounted, entry.name) then
++			table.insert(out, entry.name)
++		end
++	end
++	return out
++end
++
++-- What each place's build's project mounts (Hosted.mounted), through `read` (a project path relative to the manifest's
++-- folder -> its text, or nil when there is no such file). A project that is missing or is not JSON mounts nothing: the
++-- build of a published place then fails on it, naming it.
++function Beta.mounts(
++	manifest: Experience.Manifest,
++	read: (project: string) -> string?
++): { [string]: { string } }
++	local out: { [string]: { string } } = {}
++	for _, place in manifest.places do
++		local text = read(manifest.builds[place.build].project)
++		local ok, project = pcall(serde.decode, "json" :: "json", text or "")
++		out[place.name] = if text ~= nil and ok then Hosted.mounted(project) else {}
++	end
++	return out
++end
++
++-- The attributes every published place is told: each place's id (0: not published), the playable games (Hosted's
++-- encoding: "" when none), paid play's test mode and every catalog product id (0: none).
++function Beta.attributes(ids: { [string]: number }, hosted: { string }): { [string]: Value }
 +	local out: { [string]: Value } = {}
 +	for _, name in Places.NAMES do
 +		out[Places.attribute(name :: Places.Name)] = ids[name] or 0
 +	end
++	out[Hosted.ATTRIBUTE] = Hosted.encode(hosted)
 +	out[Experience.PAID_PLAY] = Beta.PAID_PLAY_MODE
 +	for _, entry in Catalog do
 +		out[entry.play] = 0
@@ -3225,8 +1566,13 @@ index 000000000..3b54a4269
 +-- The publish plan from the environment and the manifest, or nil when publishing is not configured
 +-- (OpenCloud.configFromEnv: the key, the universe and the start place's id). Raises, naming the variable and never the
 +-- key, on an id that is not a place id, on two variables of one place that disagree, and on two places with one id.
-+-- The games come first in the manifest's order, then the start place.
-+function Beta.plan(env: { [string]: string? }, manifest: Experience.Manifest): Plan?
++-- The other places come first in the manifest's order, then the start place. `mounts` (a place's name -> the games its
++-- build's project mounts, Hosted.mounted) decides GamesHosted; a place it does not name mounts nothing.
++function Beta.plan(
++	env: { [string]: string? },
++	manifest: Experience.Manifest,
++	mounts: { [string]: { string } }
++): Plan?
 +	if OpenCloud.configFromEnv(env) == nil then
 +		return nil
 +	end
@@ -3252,8 +1598,8 @@ index 000000000..3b54a4269
 +			from[place.name] = var
 +		end
 +	end
-+	local shared = Beta.attributes(ids)
-+	local games: { Target } = {}
++	local shared = Beta.attributes(ids, Beta.hosted(ids, mounts))
++	local targets: { Target } = {}
 +	local start: Target? = nil
 +	for _, place in manifest.places do
 +		local id = digits[place.name]
@@ -3276,13 +1622,13 @@ index 000000000..3b54a4269
 +			if from[place.name] == Beta.START_VAR then
 +				start = target
 +			else
-+				table.insert(games, target)
++				table.insert(targets, target)
 +			end
 +		end
 +	end
 +	assert(start, "unreachable: configFromEnv needs the start place's variable, and the manifest names it")
-+	table.insert(games, start)
-+	return { targets = games, skipped = skipped }
++	table.insert(targets, start)
++	return { targets = targets, skipped = skipped }
 +end
 +
 +-- The target of one place (by its name), or nil when the plan does not publish it.
@@ -3356,16 +1702,18 @@ rename from pickman/scripts/lib/cicdconfig.luau
 rename to portal/scripts/lib/cicdconfig.luau
 diff --git a/portal/scripts/lib/experience.luau b/portal/scripts/lib/experience.luau
 new file mode 100644
-index 000000000..30a5f8ae9
+index 0000000000..650ec1c6b2
 --- /dev/null
 +++ b/portal/scripts/lib/experience.luau
-@@ -0,0 +1,288 @@
+@@ -0,0 +1,292 @@
 +--!strict
 +-- The experience's manifest, portal/experience.json (c0210): every place of the experience, the variable that holds its
 +-- Beta place id, the build it publishes and the name of its version in the deploy's output; and every build: its Rojo
 +-- project file, its runtime scripts' folder and the extra id attributes it is told. The one reader of the format.
++-- The places are arcade's Places.NAMES (f0550: the start place, Portal, and the shared game place, Games).
 +-- Pure: it takes the file's text and returns the manifest or the first problem, naming the rule.
 +local Catalog = require("../../../arcade/src/server/Catalog")
++local Hosted = require("@arcade/Hosted")
 +local Places = require("@arcade/Places")
 +local serde = require("@lune/serde")
 +
@@ -3469,12 +1817,14 @@ index 000000000..30a5f8ae9
 +	return (if dir and string.sub(dir, 1, 1) == "/" then "/" else "") .. table.concat(parts, "/")
 +end
 +
-+-- every attribute the publish writes itself: each place's id and paid play's (f0201's Catalog)
++-- every attribute the publish writes itself: each place's id, the hosted games (f0550's Hosted) and paid play's
++-- (f0201's Catalog)
 +function Experience.reserved(): { string }
 +	local out: { string } = {}
 +	for _, name in Places.NAMES do
 +		table.insert(out, Places.attribute(name :: Places.Name))
 +	end
++	table.insert(out, Hosted.ATTRIBUTE)
 +	table.insert(out, Experience.PAID_PLAY)
 +	for _, entry in Catalog do
 +		table.insert(out, entry.play)
@@ -3662,20 +2012,21 @@ rename from pickman/scripts/lib/opencloud.luau
 rename to portal/scripts/lib/opencloud.luau
 diff --git a/portal/scripts/runtime-test.luau b/portal/scripts/runtime-test.luau
 new file mode 100644
-index 000000000..04c66f5e2
+index 0000000000..da40cf756b
 --- /dev/null
 +++ b/portal/scripts/runtime-test.luau
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,122 @@
 +--!strict
 +-- Runs a place's runtime scripts in a real Roblox server of a published version, through Open Cloud's Luau Execution
 +-- API. A script passes when it returns "PASS"; anything else, or an error, fails.
 +-- Usage: lune run scripts/runtime-test -- [--place <name>] <version> [script files...]
-+-- The place is a name of experience.json (read from the current folder; Pickman when --place is not given), published
++-- The place is a name of experience.json (read from the current folder; Games, the shared game place, when --place is
++-- not given), published
 +-- to the id its variable holds (scripts/lib/beta, c0210); the default scripts are its build's runtime folder's
 +-- *.luau. Not configured (no key or ids, or the place not published): says so and succeeds.
-+local Beta = require("@scripts/lib/beta")
-+local Experience = require("@scripts/lib/experience")
-+local OpenCloud = require("@scripts/lib/opencloud")
++local Beta = require("@portal_scripts/lib/beta")
++local Experience = require("@portal_scripts/lib/experience")
++local OpenCloud = require("@portal_scripts/lib/opencloud")
 +local fs = require("@lune/fs")
 +local process = require("@lune/process")
 +
@@ -3689,7 +2040,7 @@ index 000000000..04c66f5e2
 +	end
 +end
 +
-+local place = "Pickman"
++local place = "Games"
 +if args[1] == "--place" then
 +	if args[2] == nil then
 +		print(USAGE)
@@ -3738,7 +2089,12 @@ index 000000000..04c66f5e2
 +	print(USAGE)
 +	process.exit(2)
 +end
-+local okPlan, planned = pcall(Beta.plan, process.env, manifest :: Experience.Manifest)
++local function readProject(project: string): string?
++	local path = `{root}/{project}`
++	return if fs.isFile(path) then fs.readFile(path) else nil
++end
++local mounts = Beta.mounts(manifest :: Experience.Manifest, readProject)
++local okPlan, planned = pcall(Beta.plan, process.env, manifest :: Experience.Manifest, mounts)
 +if not okPlan then
 +	print(tostring(planned))
 +	process.exit(1)
@@ -3783,45 +2139,90 @@ index 000000000..04c66f5e2
 +print(`{suite.passed} passed, {suite.failed} failed, {#scripts} runtime scripts`)
 +process.exit(if suite.failed == 0 then 0 else 1)
 diff --git a/portal/skills/portal-test/SKILL.md b/portal/skills/portal-test/SKILL.md
-index 505226b73..729499172 100644
+index a3d605d7bf..474364afac 100644
 --- a/portal/skills/portal-test/SKILL.md
 +++ b/portal/skills/portal-test/SKILL.md
-@@ -14,6 +14,7 @@ Specs run from portal's home, `portal/`: `cd portal && lune run tests/run -- tes
+@@ -9,12 +9,13 @@ description: How portal's start place is tested - from portal's home, with pickm
+ This is portal's half of testing. The gate, the runner, `check.sh` files, sequestration, the affected-spec selector and the repository guards are z-nile's, in the zz-test skill, and bind here too. The spec tiers, the shape of a spec and the simulation harness are pickman's, in `pickman/skills/pickman-test/SKILL.md`: read it.
+ 
+ ## Running portal's specs
+-Specs run from portal's home, `portal/`: `cd portal && lune run tests/run -- tests/unit/Foo`, or `portal/check.sh` for portal's whole gate. Every path in pickman-test is relative to the project's home, so for portal it is relative to `portal/`, where `portal/.luaurc` points `@tests`, `@logic` and `@shared` at portal's own folders and `@arcade` at the library's `src/shared` (`../arcade/src/shared`). The assertions (`@tests/lib/t`) and `renamed` are the shared ones, re-exported from `portal/tests/lib/`.
++Specs run from portal's home, `portal/`: `cd portal && lune run tests/run -- tests/unit/Foo`, or `portal/check.sh` for portal's whole gate. Every path in pickman-test is relative to the project's home, so for portal it is relative to `portal/`, where `portal/.luaurc` points `@tests`, `@logic`, `@shared` and `@portal_scripts` at portal's own folders and `@arcade` at the library's `src/shared` (`../arcade/src/shared`). The assertions (`@tests/lib/t`) and `renamed` are the shared ones, re-exported from `portal/tests/lib/`.
+ 
  ## What portal has
  - `tests/meta/architecture.spec.luau` runs pickman's structural rules from this home (the pickman-arch rules, on `portal/src`).
  - `tests/meta/fence.spec.luau` proves the run is guarded and jailed to `portal/.cache`, as pickman's does.
-+- `scripts/` is the experience's Beta publish (c0210): `experience.json` is its manifest, `scripts/lib/experience` its reader and `scripts/lib/beta` the plan; `deploy-beta`, `runtime-test --place <name>` and `cicd` run from this home. Their promoted specs are this home's and pickman's (pickman's `.luaurc` points `@scripts` here).
  - `tests/meta/home.spec.luau` checks this home against the home rule (z-nile/README.md, A project's home), so a missing file or a wrong setting fails its gate.
++- `scripts/` is the experience's Beta publish (c0210): `experience.json` is its manifest (the two places, Portal and Games), `scripts/lib/experience` its reader and `scripts/lib/beta` the plan; `deploy-beta`, `runtime-test --place <name>` and `cicd` run from this home. Their promoted specs are this home's and pickman's (pickman's `.luaurc` points `@pickman_scripts` here). `tests/runtime/games/` holds the shared game place's runtime scripts (pickman-test, the runtime row).
  - A tier folder (`tests/unit/<Feature>`, `contract`, `scenario`, `place`) appears with its first spec. The helpers `sim` and `fakeengine` are pickman's (`pickman/tests/lib/`): a portal spec never requires another home's helper. One that needs a helper asks for its move into the shared harness (`z-nile/tests/lib/`), as c0185 did for `place` (`tests/lib/place.luau` re-exports it, and `tests/place/library.spec.luau` is this home's place tier).
  
+ ## Lessons
+diff --git a/portal/tests/runtime/games/structure.luau b/portal/tests/runtime/games/structure.luau
+new file mode 100644
+index 0000000000..74b0d7b9be
+--- /dev/null
++++ b/portal/tests/runtime/games/structure.luau
+@@ -0,0 +1,32 @@
++--!strict
++-- Runs inside a real Roblox server of the published shared game place (c0210, f0550), through Open Cloud's Luau
++-- Execution API, not under Lune. Returns "PASS"; anything else, or an error, fails.
++local game: any = (getfenv() :: any).game -- Roblox's global; the Lune type definitions don't declare it
++
++local sss = game:GetService("ServerScriptService")
++local host = sss:FindFirstChild("Host")
++assert(host and host:FindFirstChild("Main"), "ServerScriptService.Host.Main is missing")
++local scripts = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts")
++assert(scripts and scripts:FindFirstChild("Dispatch"), "StarterPlayerScripts.Dispatch is missing")
++local clientGames = game:GetService("ReplicatedStorage"):FindFirstChild("Games")
++local serverGames = game:GetService("ServerStorage"):FindFirstChild("Games")
++assert(serverGames and clientGames, "ServerStorage.Games and ReplicatedStorage.Games must both exist")
++for _, name in { "PortalPlaceId", "GamesPlaceId" } do
++	assert(type(sss:GetAttribute(name)) == "number", "ServerScriptService." .. name .. " must be a number")
++end
++assert(sss:GetAttribute("GamesPlaceId") == game.PlaceId, "GamesPlaceId must be this place's own id")
++assert(sss:GetAttribute("PaidPlay") == "test", "PaidPlay must be test on Beta")
++local hosted = sss:GetAttribute("GamesHosted")
++assert(type(hosted) == "string", "ServerScriptService.GamesHosted must be a string")
++for name in string.gmatch(hosted, "[^,]+") do
++	assert(
++		serverGames:FindFirstChild(name),
++		"GamesHosted names " .. name .. ", which ServerStorage.Games lacks"
++	)
++	assert(
++		clientGames:FindFirstChild(name),
++		"GamesHosted names " .. name .. ", which ReplicatedStorage.Games lacks"
++	)
++end
++assert(game:GetService("Players").CharacterAutoLoads == false, "CharacterAutoLoads must be false")
++return "PASS"
 diff --git a/z-nile/skills/zz-rules/SKILL.md b/z-nile/skills/zz-rules/SKILL.md
-index bdf9de14f..5b117973c 100644
+index ae88be6d2d..385cabf64f 100644
 --- a/z-nile/skills/zz-rules/SKILL.md
 +++ b/z-nile/skills/zz-rules/SKILL.md
-@@ -116,7 +116,7 @@ One procedure for every change: a raft, a capture, a prep or an edit.
+@@ -126,7 +126,7 @@ One procedure for every change: a raft, a capture, a prep or an edit.
  The agent that delivered the change merges its own PR once the evidence is in. Don't wait for a human. Merge only when **all** of these hold:
- 1. **For a raft**, `./zn done` succeeded: the one code review is answered and the raft's `check.sh` passed. The PR is ready, not draft, and has no unresolved `BLOCKED:` comment. The review is already on the PR as a comment (zz-execute Phase 4). A refuted finding, a high finding that was not fixed, or a failed Judged criterion stays open until the raft document's `## Open to the human` records `Ruled (user, YYYY-MM-DD):` for it; `./zn done` refuses before that. A medium or low finding that is fixed, or deferred to a backlog issue, does not block (zz-execute Phase 4 step 6).
- 2. The gate depends on what the pull request changes. A pull request that changes only tooling (no path under a game home — `pickman`, `arcade`, `portal`, `snake`, `invaders`, `asteroids` — outside `<home>/.tracker/`) is gated by `z-nile/check.sh --affected` on the branch: no clean clone and no Roblox publish. A pull request that changes a game keeps the clean-clone full gate, run by you, in a clone under the checkout's `.cache/.tmp/` (the system temp folder is never used). `dir=$(./zn tmp new gate)` makes the folder: never a bare `mktemp -d` or a path of your own, because the clone must not see any configuration above it (Lune and luau-lsp merge every `.luaurc` up the path, Rokit every `rokit.toml`, and CI checks the branch out alone). Then `git clone --no-hardlinks --no-checkout` of this checkout into `$dir`, `git remote remove origin`, and `git checkout --detach` the exact head. `./zn tmp verify "$dir"` must print `isolated`: the folder's own `.luaurc` keeps every alias of the folders above out of the clone, and no `rokit.toml` above names a tool the clone's own lacks; any other answer is a stop (`./zn tmp rm "$dir"`, then post `BLOCKED:` with it). `$dir` does not survive between Bash calls: run the clone, the gate and the removal in one script, or note `$dir` in the PR comment; a tree left behind is swept after a day. Spawn `z-nile/check.sh --full` there with `PICKMAN_FENCE_REAL_GIT` set to the real repository's git directory appended to whatever the process inherited (`${PICKMAN_FENCE_REAL_GIT:+$PICKMAN_FENCE_REAL_GIT:}` plus `git rev-parse --path-format=absolute --git-common-dir` of this checkout). That is the local full gate. That is the verification. A merge does not read GitHub Actions. `./zn done`'s gate in the raft worktree is the raft's own gate and is not this check. A red full gate here is BLOCKED: zz-execute Phase 6 step 1 says what to post and file.
+ 1. **For a raft**, `./zn done` succeeded: the one review (the final review) is answered and the raft's `check.sh` passed. The PR is ready, not draft, and has no unresolved `BLOCKED:` comment. The review is already on the PR as a comment (zz-execute Phase 4). A refuted finding, a high finding that was not fixed, or a failed Judged criterion stays open until the raft document's `## Open to the human` records `Ruled (user, YYYY-MM-DD):` for it; `./zn done` refuses before that. A medium or low finding that is fixed, or deferred to a backlog issue, does not block (zz-execute Phase 4 step 6).
+ 2. The gate depends on what the pull request changes. A pull request that changes only tooling (no path under a game home — `pickman`, `arcade`, `portal`, `snake`, `invaders`, `asteroids`) is gated by `z-nile/check.sh --affected` on the branch: no clean clone and no Roblox publish. A pull request that changes a game keeps the clean-clone full gate, run by you, outside this repo. `dir=$(mktemp -d)` only when that directory's parent directories are not a checkout of this repo; if `$TMPDIR` is inside this checkout, stop. Then `git clone --no-hardlinks --no-checkout` of this checkout into `$dir`, `git remote remove origin`, and `git checkout --detach` the exact head. Spawn `z-nile/check.sh --full` there with `PICKMAN_FENCE_REAL_GIT` set to the real repository's git directory appended to whatever the process inherited (`${PICKMAN_FENCE_REAL_GIT:+$PICKMAN_FENCE_REAL_GIT:}` plus `git rev-parse --path-format=absolute --git-common-dir` of this checkout). That is the local full gate. That is the verification. A merge does not read GitHub Actions. `./zn done`'s gate in the raft worktree is the raft's own gate and is not this check. A red full gate here is BLOCKED: zz-execute Phase 6 step 1 says what to post and file.
 -3. When the pull request changes a game: In `$dir/pickman`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes. Run it as `../zn run --time 1800 -- lune run scripts/cicd` from `$dir/pickman`, where the clone's `zn` is `../zn` (a bare `lune run` of it is refused by the PreToolUse hook: it runs the minutes-long runtime suites). It reads `~/.config/pickman/cicd.toml`, reserves the CICD places, publishes them, and runs both runtime suites. A missing file, a lease held by someone else, a publish failure, or a runtime failure stops the merge. This command is not part of `z-nile/check.sh --full`. A tooling pull request does not run it.
 +3. When the pull request changes a game: In `$dir/portal`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes. Run it as `../zn run --time 1800 -- lune run scripts/cicd` from `$dir/portal`, where the clone's `zn` is `../zn` (a bare `lune run` of it is refused by the PreToolUse hook: it runs the minutes-long runtime suites). It reads `~/.config/pickman/cicd.toml`, reserves the CICD places, publishes them, and runs both runtime suites. A missing file, a lease held by someone else, a publish failure, or a runtime failure stops the merge. This command is not part of `z-nile/check.sh --full`. A tooling pull request does not run it.
- 4. `gh pr view <pr> --json mergeable,mergeStateStatus` shows `MERGEABLE` and `CLEAN` (`UNKNOWN` is GitHub still computing it right after `done`: re-poll for up to a minute before deciding); any other state (`BEHIND`, `BLOCKED`, `UNSTABLE`, `DIRTY`) is not mergeable. `done` is preceded by a merge of `origin/main` (zz-execute Phase 5), so this should hold. If `main` moved since, and the merge is a clean one, merge `origin/main` in with plain `git` (`./zn commit` needs an active raft, and `done` has moved it). A re-run is required only when `git diff --name-only <the main you gated> <the main you merged>` names a path that selects a spec for this pull request (`lune run z-nile/affected --` those paths). Commits that touch only tracker documents (a project root, or `z-nile/next`) select none and need no re-run. When a re-run is required, a tooling pull request reruns `z-nile/check.sh --affected` on the branch, and a game pull request must rerun `z-nile/check.sh --full` in that clone and `lune run scripts/cicd` (wrapped as in step 3); then push, and repeat this step. If it conflicts, or it needs anything beyond renumbering colliding IDs (`renumber` per Conflicts), post `BLOCKED:` and stop: a finished PR gets no unreviewed code changes.
+ 4. `gh pr view <pr> --json mergeable,mergeStateStatus` shows `MERGEABLE` and `CLEAN` (`UNKNOWN` is GitHub still computing it right after `done`: re-poll for up to a minute before deciding); any other state (`BEHIND`, `BLOCKED`, `UNSTABLE`, `DIRTY`) is not mergeable. `done` is preceded by a merge of `origin/main` (zz-execute Phase 5), so this should hold. If `main` moved since, and the merge is a clean one, merge `origin/main` in with `./zn sync` (`./zn commit` needs an active raft, and `done` has moved it). A re-run is required only when `git diff --name-only <the main you gated> <the main you merged>` names a path that selects a spec for this pull request (`lune run z-nile/affected --` those paths). Commits that touch only tracker documents (a project root, or `.trackers/next`) select none and need no re-run. When a re-run is required, a tooling pull request reruns `z-nile/check.sh --affected` on the branch, and a game pull request must rerun `z-nile/check.sh --full` in that clone and `lune run scripts/cicd` (wrapped as in step 3); then push, and repeat this step. If it conflicts, or it needs anything beyond renumbering colliding IDs (`renumber` per Conflicts), post `BLOCKED:` and stop: a finished PR gets no unreviewed code changes.
  5. The human hasn't said to hold.
  
 diff --git a/z-nile/skills/zz-test/SKILL.md b/z-nile/skills/zz-test/SKILL.md
-index 7b1256111..af5f093d8 100644
+index 03ab02f110..7f1767df29 100644
 --- a/z-nile/skills/zz-test/SKILL.md
 +++ b/z-nile/skills/zz-test/SKILL.md
-@@ -32,7 +32,7 @@ description: How z-nile tests and gates every project - the gate and its modes,
+@@ -46,7 +46,7 @@ description: How z-nile tests and gates every project - the gate and its modes,
  | a red merge gate | BLOCKED: failing specs named, a watch-miss chore for each spec the affected selection did not list |
  
  ## Spec layout (`*.spec.luau`)
--Each project's specs live under its home and run from it (c0120): z-nile's (the tooling's) under `z-nile/tests/`, pickman's (the game's) under `pickman/tests/`, with each home's `.luaurc` pointing `@tests` at its own `tests/` (and pickman's `@logic`, `@shared` and `@scripts` at pickman's folders). There is no `tests/` at the root. The rows below are relative to the home. The runner, `z-nile/tests/run.luau`, is shared: `pickman/tests/run.luau` runs it from `pickman/`, so a pickman spec's paths, fixtures (`pickman/.cache`) and jail are pickman's, and a z-nile spec's are `z-nile/`'s (`z-nile/.cache`). A spec that needs the repository's other files reads them from the checkout's top (`git rev-parse --show-toplevel`), and writes only under its home's `.cache`. The assertions (`z-nile/tests/lib/t`) and `renamed` are shared too (`pickman/tests/lib/` re-exports them); `sim`, `place`, `fakeengine` and `plain` are pickman's; `place` re-exports the shared harness's (`z-nile/tests/lib/place.luau`, c0185), which reads its script roots from the project file, as every home's `tests/lib/place.luau` does. A project's own tiers (pickman's `tests/unit`, `helper`, `contract`, `integration`, `scenario`, `place` and `runtime`, its `sim`, `place`, `fakeengine` and `plain` helpers) are in that project's own skill: `pickman-test` for pickman. The rows below are those every project has. Every project with a home except z-nile has the same `tests/run.luau`, `tests/lib/t.luau` and `renamed.luau`, `tests/meta/architecture.spec.luau`, `fence.spec.luau` and `home.spec.luau` (z-nile/README.md, A project's home), and the same place tier: `tests/lib/place.luau` and `tests/place/library.spec.luau`, which build the home's place and judge it. A spec that loads the place requires it as `@tests/lib/place`, never the shared file, so the selector knows which home's place it loads.
-+Each project's specs live under its home and run from it (c0120): z-nile's (the tooling's) under `z-nile/tests/`, pickman's (the game's) under `pickman/tests/`, with each home's `.luaurc` pointing `@tests` at its own `tests/` (and pickman's `@logic` and `@shared` at pickman's folders, and `@scripts` at portal's `scripts/` (c0210), where the deploy lives). There is no `tests/` at the root. The rows below are relative to the home. The runner, `z-nile/tests/run.luau`, is shared: `pickman/tests/run.luau` runs it from `pickman/`, so a pickman spec's paths, fixtures (`pickman/.cache`) and jail are pickman's, and a z-nile spec's are `z-nile/`'s (`z-nile/.cache`). A spec that needs the repository's other files reads them from the checkout's top (`git rev-parse --show-toplevel`), and writes only under its home's `.cache`. The assertions (`z-nile/tests/lib/t`) and `renamed` are shared too (`pickman/tests/lib/` re-exports them); `sim`, `place`, `fakeengine` and `plain` are pickman's; `place` re-exports the shared harness's (`z-nile/tests/lib/place.luau`, c0185), which reads its script roots from the project file, as every home's `tests/lib/place.luau` does. A project's own tiers (pickman's `tests/unit`, `helper`, `contract`, `integration`, `scenario`, `place` and `runtime`, its `sim`, `place`, `fakeengine` and `plain` helpers) are in that project's own skill: `pickman-test` for pickman. The rows below are those every project has. Every project with a home except z-nile has the same `tests/run.luau`, `tests/lib/t.luau` and `renamed.luau`, `tests/meta/architecture.spec.luau`, `fence.spec.luau` and `home.spec.luau` (z-nile/README.md, A project's home), and the same place tier: `tests/lib/place.luau` and `tests/place/library.spec.luau`, which build the home's place and judge it. A spec that loads the place requires it as `@tests/lib/place`, never the shared file, so the selector knows which home's place it loads.
+-Each project's specs live under its home and run from it (c0120): z-nile's (the tooling's) under `z-nile/tests/`, pickman's (the game's) under `pickman/tests/`, with each home's `.luaurc` pointing `@tests` at its own `tests/` (and pickman's `@logic`, `@shared` and `@scripts` at pickman's folders). There is no `tests/` at the root. The rows below are relative to the home. The runner, `z-nile/tests/run.luau`, is shared: `pickman/tests/run.luau` runs it from `pickman/`, so a pickman spec's paths, fixtures (`pickman/.cache`) and jail are pickman's, and a z-nile spec's are `z-nile/`'s (`z-nile/.cache`). A spec that needs the repository's other files reads them from the checkout's top (`git rev-parse --show-toplevel`), and writes only under its home's `.cache`. The assertions (`z-nile/tests/lib/t`), `renamed` and `pin` (the whole-file pin rule: `pin.digest` keeps every line break, `pin.joined` and `pin.without` build the comment-join and deleted-assertion mutants) are shared too (`pickman/tests/lib/` re-exports them); `sim`, `place`, `fakeengine` and `plain` are pickman's; `place` re-exports the shared harness's (`z-nile/tests/lib/place.luau`, c0185), which reads its script roots from the project file, as every home's `tests/lib/place.luau` does. A project's own tiers (pickman's `tests/unit`, `helper`, `contract`, `integration`, `scenario`, `place` and `runtime`, its `sim`, `place`, `fakeengine` and `plain` helpers) are in that project's own skill: `pickman-test` for pickman. The rows below are those every project has. Every project with a home except z-nile has the same `tests/run.luau`, `tests/lib/t.luau` and `renamed.luau`, `tests/meta/architecture.spec.luau`, `fence.spec.luau` and `home.spec.luau` (z-nile/README.md, A project's home), and the same place tier: `tests/lib/place.luau` and `tests/place/library.spec.luau`, which build the home's place and judge it. A spec that loads the place requires it as `@tests/lib/place`, never the shared file, so the selector knows which home's place it loads.
++Each project's specs live under its home and run from it (c0120): z-nile's (the tooling's) under `z-nile/tests/`, pickman's (the game's) under `pickman/tests/`, with each home's `.luaurc` pointing `@tests` at its own `tests/` (and pickman's `@logic`, `@shared` and `@scripts` at pickman's folders, and `@pickman_scripts` at portal's `scripts/` (c0210), where the deploy lives). There is no `tests/` at the root. The rows below are relative to the home. The runner, `z-nile/tests/run.luau`, is shared: `pickman/tests/run.luau` runs it from `pickman/`, so a pickman spec's paths, fixtures (`pickman/.cache`) and jail are pickman's, and a z-nile spec's are `z-nile/`'s (`z-nile/.cache`). A spec that needs the repository's other files reads them from the checkout's top (`git rev-parse --show-toplevel`), and writes only under its home's `.cache`. The assertions (`z-nile/tests/lib/t`), `renamed` and `pin` (the whole-file pin rule: `pin.digest` keeps every line break, `pin.joined` and `pin.without` build the comment-join and deleted-assertion mutants) are shared too (`pickman/tests/lib/` re-exports them); `sim`, `place`, `fakeengine` and `plain` are pickman's; `place` re-exports the shared harness's (`z-nile/tests/lib/place.luau`, c0185), which reads its script roots from the project file, as every home's `tests/lib/place.luau` does. A project's own tiers (pickman's `tests/unit`, `helper`, `contract`, `integration`, `scenario`, `place` and `runtime`, its `sim`, `place`, `fakeengine` and `plain` helpers) are in that project's own skill: `pickman-test` for pickman. The rows below are those every project has. Every project with a home except z-nile has the same `tests/run.luau`, `tests/lib/t.luau` and `renamed.luau`, `tests/meta/architecture.spec.luau`, `fence.spec.luau` and `home.spec.luau` (z-nile/README.md, A project's home), and the same place tier: `tests/lib/place.luau` and `tests/place/library.spec.luau`, which build the home's place and judge it. A spec that loads the place requires it as `@tests/lib/place`, never the shared file, so the selector knows which home's place it loads.
  | dir | tier | may require |
  |---|---|---|
  | `tests/tooling/` (z-nile's) | the tooling's scripts (`z-nile/`, the root's `scripts/`) | scripts |
 diff --git a/z-nile/tests/acceptance/c0120/ci.spec.luau b/z-nile/tests/acceptance/c0120/ci.spec.luau
-index 386d26b3e..8ec2febd8 100644
+index 386d26b3ed..8ec2febd89 100644
 --- a/z-nile/tests/acceptance/c0120/ci.spec.luau
 +++ b/z-nile/tests/acceptance/c0120/ci.spec.luau
 @@ -1,7 +1,7 @@
@@ -3852,10 +2253,10 @@ index 386d26b3e..8ec2febd8 100644
  		t.expect(has(text, "pcall(Beta.project, fs.readFile(source), dir, target.attributes)")).toBe(true)
  	end)
 diff --git a/z-nile/tests/acceptance/c0120/docs.spec.luau b/z-nile/tests/acceptance/c0120/docs.spec.luau
-index 73449c191..92f769057 100644
+index 459da8c21b..760196b069 100644
 --- a/z-nile/tests/acceptance/c0120/docs.spec.luau
 +++ b/z-nile/tests/acceptance/c0120/docs.spec.luau
-@@ -162,7 +162,8 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
+@@ -161,7 +161,8 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
  			"In `pickman/` (the game's home: its Rojo projects are there), `rojo serve`",
  			"SETUP.md"
  		)
@@ -3866,7 +2267,7 @@ index 73449c191..92f769057 100644
  
  	it("the templates run from any home and name the project's architecture map", function()
 diff --git a/z-nile/tests/acceptance/c0120/layout.spec.luau b/z-nile/tests/acceptance/c0120/layout.spec.luau
-index 2f89042c9..b14c555b2 100644
+index 5dbf8e8aa8..75dae822b8 100644
 --- a/z-nile/tests/acceptance/c0120/layout.spec.luau
 +++ b/z-nile/tests/acceptance/c0120/layout.spec.luau
 @@ -31,10 +31,21 @@ local PICKMAN = {
@@ -3914,17 +2315,18 @@ index 2f89042c9..b14c555b2 100644
  		t.expect(table.concat(bad, "\n")).toBe("")
  	end)
  
-@@ -165,7 +188,7 @@ return t.spec("c0120 every project's files live in its home", function(it)
- 			t.expect(cfg.aliases.tests).toBe("./tests")
+@@ -167,6 +190,9 @@ return t.spec("c0120 every project's files live in its home", function(it)
  			t.expect(cfg.aliases.logic).toBe("./src/shared/Logic")
  			t.expect(cfg.aliases.shared).toBe("./src/shared")
--			t.expect(cfg.aliases.scripts).toBe("./scripts")
-+			t.expect(cfg.aliases.scripts).toBe("../portal/scripts") -- c0210 override: was "./scripts"; the deploy scripts live in portal/
+ 			t.expect(cfg.aliases.scripts).toBe("./scripts")
++			-- c0210 override: the deploy scripts live in portal/, reached from pickman by @pickman_scripts
++			t.expect(cfg.aliases.pickman_scripts).toBe("../portal/scripts")
++			t.expect(json("portal/.luaurc").aliases.portal_scripts).toBe("./scripts")
  			t.expect(cfg.languageMode).toBe("strict")
  			local z = json("z-nile/.luaurc")
  			t.expect(z.aliases.tests).toBe("./tests")
 diff --git a/z-nile/tests/acceptance/c0172/cicd.spec.luau b/z-nile/tests/acceptance/c0172/cicd.spec.luau
-index 0de8fb546..f17587d7a 100644
+index 0de8fb546b..f17587d7a7 100644
 --- a/z-nile/tests/acceptance/c0172/cicd.spec.luau
 +++ b/z-nile/tests/acceptance/c0172/cicd.spec.luau
 @@ -1,6 +1,7 @@
@@ -3985,10 +2387,10 @@ index 0de8fb546..f17587d7a 100644
  		t.expect(again.ok).toBe(true)
  		t.expect(has(output(again), "HTTP 204")).toBe(false)
 diff --git a/z-nile/tests/acceptance/c0172/merge.spec.luau b/z-nile/tests/acceptance/c0172/merge.spec.luau
-index f5c15e935..b59c64726 100644
+index 84359c23bb..1f70eddd73 100644
 --- a/z-nile/tests/acceptance/c0172/merge.spec.luau
 +++ b/z-nile/tests/acceptance/c0172/merge.spec.luau
-@@ -155,10 +155,11 @@ return t.spec("c0172 local merge", function(it)
+@@ -161,10 +161,11 @@ return t.spec("c0172 local merge", function(it)
  
  	it("a merge runs the local cicd command and the runtime tier is not run by CI", function()
  		local rules = read("z-nile/skills/zz-rules/SKILL.md")
@@ -4001,7 +2403,7 @@ index f5c15e935..b59c64726 100644
  			)
  		).toBe(true)
  		local mergingAt = string.find(rules, "## Merging\n", 1, true) :: number
-@@ -169,7 +170,7 @@ return t.spec("c0172 local merge", function(it)
+@@ -175,7 +176,7 @@ return t.spec("c0172 local merge", function(it)
  		t.expect(
  			has(
  				step3,
@@ -4011,21 +2413,22 @@ index f5c15e935..b59c64726 100644
  		).toBe(true)
  		local rerun = ""
 diff --git a/z-nile/tests/acceptance/c0172/narrowed.spec.luau b/z-nile/tests/acceptance/c0172/narrowed.spec.luau
-index 1ca2732fb..6a04527ca 100644
+index 4b9eda994b..f42d7622c2 100644
 --- a/z-nile/tests/acceptance/c0172/narrowed.spec.luau
 +++ b/z-nile/tests/acceptance/c0172/narrowed.spec.luau
-@@ -17,6 +17,8 @@ local function exact(rel: string): string
+@@ -16,7 +16,8 @@ local function exact(rel: string): string
+ 	return text
  end
  
- -- project, the item id the file was filed under, the file name, the digest of the narrowed text
-+-- c0210 override: c0120's ci and docs, c0015's and c0064's workflow specs changed with the deploy's move to portal/;
-+-- their digests are of the texts c0210 left
+--- project, the item id the file was filed under, the file name, the digest of the narrowed text
++-- project, the item id the file was filed under, the file name, the digest of the narrowed text (c0210 override: the
++-- rows of c0120 ci and docs, c0015 workflow and c0064 workflow follow c0210's narrowed texts)
  local PINNED = {
  	{
  		"z-nile",
-@@ -72,12 +74,12 @@ local PINNED = {
+@@ -72,12 +73,12 @@ local PINNED = {
  		"layout.spec.luau",
- 		"5bb6e547200f9b07cd8df0a45e8cd4219e7d570933f3d5c2325a97b2f620c0d4",
+ 		"f5546c3b184c38a7cd19a6dff104f6d6f6fdd67e913f9b50de0d5d00e739cfd3",
  	},
 -	{ "z-nile", "c0120", "ci.spec.luau", "1711d589ef60d2776edacb0a097a5acc02e7baa192a2afc9f7ae2361b5fb0015" },
 +	{ "z-nile", "c0120", "ci.spec.luau", "f4df95f1fe03ec59a2aac7c29831eac213ea056c577f589b419954ac0b0ab387" },
@@ -4033,47 +2436,94 @@ index 1ca2732fb..6a04527ca 100644
  		"z-nile",
  		"c0120",
  		"docs.spec.luau",
--		"b7292c462c91fcb3273c73defa54c1e03687cf3c722e67d8d6890eb51ed36fa4",
-+		"503f4c5de0d64149e043fb62b7595bd6e5889938db14ef8a905c75065c29b4ac",
+-		"fad0a0cef5ecbf2cc39ee563482554637fd3bedce239af4009167f02ee7104c3",
++		"5aea7d47fa4f870bd714c064722eb15e5962cef5657b8f312a49fba7090734f4",
  	},
  	{
  		"pickman",
-@@ -95,13 +97,13 @@ local PINNED = {
+@@ -95,13 +96,13 @@ local PINNED = {
  		"pickman",
  		"c0015",
  		"workflow.spec.luau",
--		"8107ba9fb712fad54191c941a1842833082f90e83684858f11a9b463b176fc8f",
-+		"9af99f4153aed9734c77330e4730f41f609c1986058e2d35df5489120e57c50d",
+-		"6af316f71036b851b527265b8327d23fe9111bd0c3e7eae773f5fd75c63fc370",
++		"19669446bbf7a8b0a704b599b3e5fb4370ef729c7abc2045b38606062fc49381",
  	},
  	{
  		"pickman",
  		"c0064",
  		"workflow.spec.luau",
 -		"866a9a28c2a6e8d44a9761551a5925ef6c8f1505433444ed9203b74e58133144",
-+		"9d4608147dbc279d1a0fa3005b4438e2f24b942153c3354dcb2950bf5f0613fe",
++		"0a24557b1a1e0c9d35c11f26ff96dffcee53d845efe93b031ac05356b90078d7",
  	},
  }
  
 diff --git a/z-nile/tests/acceptance/c0194/callers.spec.luau b/z-nile/tests/acceptance/c0194/callers.spec.luau
-index a9a0981d1..1c191402f 100644
+index bed25b25f2..7a8cca8437 100644
 --- a/z-nile/tests/acceptance/c0194/callers.spec.luau
 +++ b/z-nile/tests/acceptance/c0194/callers.spec.luau
-@@ -127,7 +127,8 @@ local function scan(): { string }
+@@ -133,7 +133,8 @@ local function scan(): { string }
  			end
  		end
  	end
 -	for _, d in { "z-nile", "scripts", "pickman/scripts" } do
-+	-- c0210 override: the deploy scripts moved from pickman/scripts to portal/scripts
-+	for _, d in { "z-nile", "scripts", "portal/scripts" } do
++	-- c0210 override: the deploy scripts moved to portal/scripts
++	for _, d in { "z-nile", "scripts", "pickman/scripts", "portal/scripts" } do
  		walk(d)
  	end
  	table.sort(out)
+diff --git a/z-nile/tests/acceptance/c0557/game-decouple.spec.luau b/z-nile/tests/acceptance/c0557/game-decouple.spec.luau
+index 7ec79a029f..18324a85eb 100644
+--- a/z-nile/tests/acceptance/c0557/game-decouple.spec.luau
++++ b/z-nile/tests/acceptance/c0557/game-decouple.spec.luau
+@@ -143,16 +143,18 @@ return t.spec("c0557 AC1 game and pickman_scripts decoupling", function(it)
+ 			local pickCfg = serde.decode("json" :: "json", fs.readFile(`{TOP}/pickman/.luaurc`)) :: any
+ 			local trCfg =
+ 				serde.decode("json" :: "json", fs.readFile(`{TOP}/.trackers/pickman/.luaurc`)) :: any
+-			t.expect(pickCfg.aliases.pickman_scripts).toBe("./scripts")
+-			t.expect(trCfg.aliases.pickman_scripts).toBe("../../pickman/scripts")
++			-- c0210 override: the deploy scripts moved to portal/scripts, and pickman_scripts follows them
++			t.expect(pickCfg.aliases.pickman_scripts).toBe("../portal/scripts")
++			t.expect(trCfg.aliases.pickman_scripts).toBe("../../portal/scripts")
+ 			t.expect(pickCfg.aliases.scripts).toBe("./scripts")
+ 			t.expect(trCfg.aliases.scripts).toBe("../../pickman/scripts")
+ 
+-			-- 3. pickman/scripts/*.luau has zero legacy @scripts/ or @znile/{engine,lib}/ imports in code
++			-- 3. portal/scripts/*.luau (c0210 override: was pickman/scripts) has zero legacy @scripts/ or @znile/{engine,lib}/
++			-- imports in code
+ 			local scriptFiles: { string } = {}
+-			listLuau(`{TOP}/pickman/scripts`, scriptFiles)
++			listLuau(`{TOP}/portal/scripts`, scriptFiles)
+ 			table.sort(scriptFiles)
+-			t.assert(#scriptFiles >= 4, "expected pickman/scripts/*.luau files")
++			t.assert(#scriptFiles >= 4, "expected portal/scripts/*.luau files")
+ 			local badScripts: { string } = {}
+ 			for _, full in scriptFiles do
+ 				local body = stripLuauComments(fs.readFile(full))
+@@ -164,14 +166,16 @@ return t.spec("c0557 AC1 game and pickman_scripts decoupling", function(it)
+ 			end
+ 			t.expect(table.concat(badScripts, "\n")).toBe("")
+ 
+-			-- 4. pickman/scripts/deploy-beta.luau runs cleanly when unconfigured (no @znile/lib/sh error)
++			-- 4. portal/scripts/deploy-beta.luau (c0210 override: was pickman/scripts) runs cleanly when unconfigured (no
++			-- @znile/lib/sh error)
+ 			local deploy = process.exec("lune", { "run", "scripts/deploy-beta" }, {
+-				cwd = `{TOP}/pickman`,
++				cwd = `{TOP}/portal`,
+ 				env = {
+ 					ROBLOX_API_KEY = "",
+ 					ROBLOX_BETA_UNIVERSE_ID = "",
+ 					ROBLOX_BETA_PLACE_ID = "",
+ 					ROBLOX_BETA_GAME_PLACE_ID = "",
++					ROBLOX_BETA_GAMES_PLACE_ID = "",
+ 				},
+ 			})
+ 			t.assert(
 diff --git a/z-nile/tests/inputs.tsv b/z-nile/tests/inputs.tsv
-index c3025fb63..0225cee21 100644
+index 16d6d4764b..d98f72303f 100644
 --- a/z-nile/tests/inputs.tsv
 +++ b/z-nile/tests/inputs.tsv
-@@ -165,7 +165,7 @@ tests/acceptance/c0119/scope-lessons.spec.luau	z-nile/.tracker/issues/
- tests/acceptance/c0119/scope-lessons.spec.luau	z-nile/.tracker/rafts/
+@@ -166,7 +166,7 @@ tests/acceptance/c0119/scope-lessons.spec.luau	.trackers/z-nile/issues/
+ tests/acceptance/c0119/scope-lessons.spec.luau	.trackers/z-nile/rafts/
  tests/acceptance/c0120/check-paths.spec.luau	*
  tests/acceptance/c0120/ci.spec.luau	.github/workflows/check.yml
 -tests/acceptance/c0120/ci.spec.luau	pickman/scripts/deploy-beta.luau
@@ -4081,11 +2531,23 @@ index c3025fb63..0225cee21 100644
  tests/acceptance/c0120/docs.spec.luau	*
  tests/acceptance/c0120/finished.spec.luau	*
  tests/acceptance/c0120/gate-homes.spec.luau	pickman/check.sh
+@@ -199,6 +199,11 @@ tests/acceptance/c0172/cicd.spec.luau	pickman/lobby.project.json
+ tests/acceptance/c0172/cicd.spec.luau	pickman/scripts/
+ tests/acceptance/c0172/cicd.spec.luau	pickman/src/
+ tests/acceptance/c0172/cicd.spec.luau	pickman/tests/runtime/
++tests/acceptance/c0172/cicd.spec.luau	portal/.luaurc
++tests/acceptance/c0172/cicd.spec.luau	portal/experience.json
++tests/acceptance/c0172/cicd.spec.luau	portal/games.project.json
++tests/acceptance/c0172/cicd.spec.luau	portal/scripts/
++tests/acceptance/c0172/cicd.spec.luau	portal/tests/runtime/
+ tests/acceptance/c0172/deploy.spec.luau	.github/workflows/
+ tests/acceptance/c0172/merge.spec.luau	SETUP.md
+ tests/acceptance/c0172/merge.spec.luau	pickman/skills/pickman-test/SKILL.md
 diff --git a/z-nile/tests/lib/loops.luau b/z-nile/tests/lib/loops.luau
-index 7f1085475..c030c04c8 100644
+index 4bc9dd6395..3be412b867 100644
 --- a/z-nile/tests/lib/loops.luau
 +++ b/z-nile/tests/lib/loops.luau
-@@ -291,7 +291,7 @@ end
+@@ -292,7 +292,7 @@ end
  loops.TOP = string.match(debug.info(1, "s"), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") or "."
  -- the folders whose .luau files the lint covers, and the ones inside them it skips: tracker documents (every project
  -- root of the registry), promoted specs (never edited) and fixtures, vendored code, and every .cache
@@ -4094,7 +2556,7 @@ index 7f1085475..c030c04c8 100644
  loops.SKIP =
  	{ ["z-nile/tests/acceptance"] = true, ["z-nile/tests/fixtures"] = true, ["z-nile/vendor"] = true } :: {
  		[string]: boolean,
-@@ -328,13 +328,13 @@ end
+@@ -329,13 +329,13 @@ end
  -- header as written, why the loop ends or advances, and for a loop that reads text the scanners case that sweeps it
  -- (tests/lib/scanners.luau) or false with the reason none is needed. A reviewer reads every new entry.
  loops.ALLOWED = {
@@ -4110,7 +2572,7 @@ index 7f1085475..c030c04c8 100644
  		{
  			loop = "while true do",
  			why = "redact returns early on an empty key, so each pass cuts rest past a non-empty match",
-@@ -350,7 +350,7 @@ loops.ALLOWED = {
+@@ -351,7 +351,7 @@ loops.ALLOWED = {
  			why = "the request loop returns unless the answer is transient, and attempt reaches 5",
  		},
  	},

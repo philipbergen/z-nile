@@ -1,0 +1,1243 @@
+diff --git a/pickman/tests/acceptance/c0003/runner-e2e.spec.luau b/pickman/tests/acceptance/c0003/runner-e2e.spec.luau
+index 4dc502632..b8646280c 100644
+--- a/pickman/tests/acceptance/c0003/runner-e2e.spec.luau
++++ b/pickman/tests/acceptance/c0003/runner-e2e.spec.luau
+@@ -9,10 +9,43 @@ local t = require("@tests/lib/t")
+ 
+ -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
+ local root = (string.gsub(process.cwd, "/+$", ""))
+-local script = `{root}/scripts/runtime-test`
++-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @pickman_scripts alias points there too)
++local script = `{root}/../portal/scripts/runtime-test`
++
++-- c0210 override (design review 001 F2): Lune's `env` adds to what the child inherits, so every place variable of the
++-- manifest a case does not set is given as "", and a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
++local PLACE_VARS = {
++	"ROBLOX_BETA_GAMES_PLACE_ID",
++	"ROBLOX_BETA_GAME_PLACE_ID",
++}
++local function hermetic(env: { [string]: string }): { [string]: string }
++	local out: { [string]: string } = {}
++	for _, var in PLACE_VARS do
++		out[var] = ""
++	end
++	for k, v in env do
++		out[k] = v
++	end
++	return out
++end
+ local work = `{root}/.cache/runner-e2e`
+ local KEY = "KEY-NOT-IN-OUTPUT"
+ 
++-- c0210 override: the deploy scripts read experience.json from the current folder (CI runs them from portal/): a fixture
++-- manifest of the two places, whose start place (Portal, ROBLOX_BETA_PLACE_ID) builds the fixture's default.project.json
++local function manifest(): string
++	return serde.encode("json" :: "json", {
++		places = {
++			{ name = "Games", env = { "ROBLOX_BETA_GAMES_PLACE_ID" }, build = "games", output = "version" },
++			{ name = "Portal", env = { "ROBLOX_BETA_PLACE_ID" }, build = "portal", output = "lobby_version" },
++		},
++		builds = {
++			games = { project = "games.project.json" },
++			portal = { project = "default.project.json" },
++		},
++	})
++end
++
+ -- a fake: creating a task answers with a path, and polling it completes at once with PASS when the script
+ -- text has "PASS-ME" in it, else with "nope"
+ local function serve(): (number, { string }, () -> ())
+@@ -59,24 +92,37 @@ local function serve(): (number, { string }, () -> ())
+ 	error("no free port")
+ end
+ 
+-local function run(port: number, args: { string }, cwd: string?)
++-- c0210 override: runs with the place named (Portal: the start place, whose variable is ROBLOX_BETA_PLACE_ID) in `work`,
++-- where the fixture manifest is; `extra` env and `cwd` let a case run the real manifest's shared game place from portal/
++local function run(port: number, args: { string }, cwd: string?, extra: { [string]: string }?)
+ 	local argv = { "run", script, "--" }
++	if extra == nil then
++		table.insert(argv, "--place")
++		table.insert(argv, "Portal")
++	else
++		table.insert(argv, "--place")
++		table.insert(argv, "Games")
++	end
+ 	for _, a in args do
+ 		table.insert(argv, a)
+ 	end
+-	return process.exec("lune", argv, {
+-		cwd = cwd or work,
+-		env = {
+-			ROBLOX_API_KEY = KEY,
+-			ROBLOX_BETA_UNIVERSE_ID = "111",
+-			ROBLOX_BETA_PLACE_ID = "222",
+-			OPENCLOUD_BASE = `http://127.0.0.1:{port}`,
+-		},
+-	})
++	local env: { [string]: string } = {
++		ROBLOX_API_KEY = KEY,
++		ROBLOX_BETA_UNIVERSE_ID = "111",
++		ROBLOX_BETA_PLACE_ID = "222",
++		OPENCLOUD_BASE = `http://127.0.0.1:{port}`,
++	}
++	if extra then
++		for k, v in extra do
++			env[k] = v
++		end
++	end
++	return process.exec("lune", argv, { cwd = cwd or work, env = hermetic(env) })
+ end
+ 
+ return t.spec("c0030 scripts/runtime-test end to end", function(it)
+ 	fs.writeDir(work)
++	fs.writeFile(`{work}/experience.json`, manifest()) -- c0210 override
+ 	fs.writeFile(`{work}/good.luau`, 'return "PASS-ME"')
+ 	fs.writeFile(`{work}/bad.luau`, 'return "something else"')
+ 
+@@ -100,13 +146,24 @@ return t.spec("c0030 scripts/runtime-test end to end", function(it)
+ 		t.expect(string.find(r.stdout, "2 passed, 1 failed", 1, true) ~= nil).toBe(true)
+ 	end)
+ 
+-	it("with no files it runs everything under tests/runtime", function()
+-		local port, _, stop = serve()
+-		local r = run(port, { "5" }, root)
+-		stop()
+-		-- the checked-in structure script has no PASS-ME marker, so against this fake it fails, by name
+-		t.expect(string.find(r.stdout, "FAIL tests/runtime/structure.luau", 1, true) ~= nil).toBe(true)
+-	end)
++	it(
++		"with no files it runs everything under the place's runtime folder (the shared game place's)",
++		function()
++			local port, _, stop = serve()
++			-- c0210 override: run from portal/ (the real experience.json) as CI does; the game place gets the id the fake knows
++			-- and the start place another (two places with one id are refused); the scripts are named relative to the manifest
++			local r = run(
++				port,
++				{ "5" },
++				`{root}/../portal`,
++				{ ROBLOX_BETA_GAMES_PLACE_ID = "222", ROBLOX_BETA_PLACE_ID = "333" }
++			)
++			stop()
++			-- the checked-in structure script has no PASS-ME marker, so against this fake it fails, by name
++			t.expect(string.find(r.stdout, "FAIL tests/runtime/games/structure.luau", 1, true) ~= nil)
++				.toBe(true)
++		end
++	)
+ 
+ 	it("the version is part of the request: a different one is not found", function()
+ 		local port, _, stop = serve()
+diff --git a/pickman/tests/acceptance/c0003/runner.spec.luau b/pickman/tests/acceptance/c0003/runner.spec.luau
+index e32ab3697..6d01bf62d 100644
+--- a/pickman/tests/acceptance/c0003/runner.spec.luau
++++ b/pickman/tests/acceptance/c0003/runner.spec.luau
+@@ -6,7 +6,25 @@ local t = require("@tests/lib/t")
+ 
+ -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
+ local root = (string.gsub(process.cwd, "/+$", ""))
+-local script = `{root}/scripts/runtime-test`
++-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @pickman_scripts alias points there too)
++local script = `{root}/../portal/scripts/runtime-test`
++
++-- c0210 override (design review 001 F2): Lune's `env` adds to what the child inherits, so every place variable of the
++-- manifest a case does not set is given as "", and a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
++local PLACE_VARS = {
++	"ROBLOX_BETA_GAMES_PLACE_ID",
++	"ROBLOX_BETA_GAME_PLACE_ID",
++}
++local function hermetic(env: { [string]: string }): { [string]: string }
++	local out: { [string]: string } = {}
++	for _, var in PLACE_VARS do
++		out[var] = ""
++	end
++	for k, v in env do
++		out[k] = v
++	end
++	return out
++end
+ 
+ local NONE = { ROBLOX_API_KEY = "", ROBLOX_BETA_UNIVERSE_ID = "", ROBLOX_BETA_PLACE_ID = "" }
+ 
+@@ -15,7 +33,7 @@ local function run(args: { string }, env: { [string]: string })
+ 	for _, a in args do
+ 		table.insert(argv, a)
+ 	end
+-	return process.exec("lune", argv, { env = env, cwd = root })
++	return process.exec("lune", argv, { env = hermetic(env), cwd = root })
+ end
+ 
+ return t.spec("c0030 scripts/runtime-test", function(it)
+diff --git a/pickman/tests/acceptance/c0015/deploy-cli.spec.luau b/pickman/tests/acceptance/c0015/deploy-cli.spec.luau
+index c45977918..744492786 100644
+--- a/pickman/tests/acceptance/c0015/deploy-cli.spec.luau
++++ b/pickman/tests/acceptance/c0015/deploy-cli.spec.luau
+@@ -7,11 +7,29 @@ local t = require("@tests/lib/t")
+ 
+ -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
+ local root = (string.gsub(process.cwd, "/+$", ""))
+-local script = `{root}/scripts/deploy-beta`
++-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @pickman_scripts alias points there too)
++local script = `{root}/../portal/scripts/deploy-beta`
++
++-- c0210 override (design review 001 F2): Lune's `env` adds to what the child inherits, so every place variable of the
++-- manifest a case does not set is given as "", and a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
++local PLACE_VARS = {
++	"ROBLOX_BETA_GAMES_PLACE_ID",
++	"ROBLOX_BETA_GAME_PLACE_ID",
++}
++local function hermetic(env: { [string]: string }): { [string]: string }
++	local out: { [string]: string } = {}
++	for _, var in PLACE_VARS do
++		out[var] = ""
++	end
++	for k, v in env do
++		out[k] = v
++	end
++	return out
++end
+ local work = `{root}/.cache/deploy-cli`
+ 
+ local function run(env: { [string]: string }, cwd: string?)
+-	return process.exec("lune", { "run", script }, { env = env, cwd = cwd or root })
++	return process.exec("lune", { "run", script }, { env = hermetic(env), cwd = cwd or root })
+ end
+ 
+ return t.spec("c0140 scripts/deploy-beta", function(it)
+@@ -44,6 +62,14 @@ return t.spec("c0140 scripts/deploy-beta", function(it)
+ 
+ 	it("when the build fails it fails, reports it, and never reaches the API", function()
+ 		-- configured, but there is no Rojo project in `work`; a valid key would otherwise be sent
++		-- c0210 override: the manifest is read first, so `work` gets one whose start place (Portal) builds a project file that
++		-- is not there; the failure is still the build's, reported before any request
++		fs.writeFile(
++			`{work}/experience.json`,
++			'{"places":[{"name":"Games","env":["ROBLOX_BETA_GAMES_PLACE_ID"],"build":"games","output":"version"},'
++				.. '{"name":"Portal","env":["ROBLOX_BETA_PLACE_ID"],"build":"portal","output":"lobby_version"}],'
++				.. '"builds":{"games":{"project":"games.project.json"},"portal":{"project":"default.project.json"}}}'
++		)
+ 		local r = run({
+ 			ROBLOX_API_KEY = "KEY-NOT-IN-OUTPUT",
+ 			ROBLOX_BETA_UNIVERSE_ID = "1",
+diff --git a/pickman/tests/acceptance/c0015/deploy-e2e.spec.luau b/pickman/tests/acceptance/c0015/deploy-e2e.spec.luau
+index d3da011ad..186f35972 100644
+--- a/pickman/tests/acceptance/c0015/deploy-e2e.spec.luau
++++ b/pickman/tests/acceptance/c0015/deploy-e2e.spec.luau
+@@ -5,14 +5,54 @@
+ local fs = require("@lune/fs")
+ local net = require("@lune/net")
+ local process = require("@lune/process")
++local serde = require("@lune/serde")
+ local t = require("@tests/lib/t")
+ 
+ -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
+ local root = (string.gsub(process.cwd, "/+$", ""))
+-local script = `{root}/scripts/deploy-beta`
++-- c0210 override: the deploy scripts moved to portal/scripts (pickman's @pickman_scripts alias points there too)
++local script = `{root}/../portal/scripts/deploy-beta`
++
++-- c0210 override (design review 001 F2): Lune's `env` adds to what the child inherits, so every place variable of the
++-- manifest a case does not set is given as "", and a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
++local PLACE_VARS = {
++	"ROBLOX_BETA_GAMES_PLACE_ID",
++	"ROBLOX_BETA_GAME_PLACE_ID",
++}
++local function hermetic(env: { [string]: string }): { [string]: string }
++	local out: { [string]: string } = {}
++	for _, var in PLACE_VARS do
++		out[var] = ""
++	end
++	for k, v in env do
++		out[k] = v
++	end
++	return out
++end
+ local work = `{root}/.cache/deploy-e2e`
+ local KEY = "KEY-NOT-IN-OUTPUT"
+ 
++-- c0210 override: the deploy scripts read experience.json from the current folder (CI runs them from portal/): a fixture
++-- manifest of the two places, whose start place (Portal, ROBLOX_BETA_PLACE_ID) builds the fixture's default.project.json
++-- and reports it as `version` (so the one publish below is the old one); the game place's variable is unset
++local function manifest(): string
++	return serde.encode("json" :: "json", {
++		places = {
++			{
++				name = "Games",
++				env = { "ROBLOX_BETA_GAMES_PLACE_ID" },
++				build = "games",
++				output = "games_version",
++			},
++			{ name = "Portal", env = { "ROBLOX_BETA_PLACE_ID" }, build = "portal", output = "version" },
++		},
++		builds = {
++			games = { project = "games.project.json" },
++			portal = { project = "default.project.json" },
++		},
++	})
++end
++
+ type Seen = {
+ 	method: string,
+ 	path: string,
+@@ -64,7 +104,7 @@ local function run(port: number, extra: { [string]: string }?)
+ 			env[k] = v
+ 		end
+ 	end
+-	return process.exec("lune", { "run", script }, { env = env, cwd = work })
++	return process.exec("lune", { "run", script }, { env = hermetic(env), cwd = work })
+ end
+ 
+ return t.spec("c0140 scripts/deploy-beta end to end", function(it)
+@@ -73,6 +113,7 @@ return t.spec("c0140 scripts/deploy-beta end to end", function(it)
+ 		`{work}/default.project.json`,
+ 		'{"name":"fixture","tree":{"$className":"DataModel","ReplicatedStorage":{"$className":"ReplicatedStorage"}}}'
+ 	)
++	fs.writeFile(`{work}/experience.json`, manifest()) -- c0210 override
+ 	local out = `{work}/github-output`
+ 
+ 	it("builds the place and publishes it with the right request, then reports the version", function()
+diff --git a/pickman/tests/acceptance/c0015/workflow.spec.luau b/pickman/tests/acceptance/c0015/workflow.spec.luau
+index 43546917e..141a05fc5 100644
+--- a/pickman/tests/acceptance/c0015/workflow.spec.luau
++++ b/pickman/tests/acceptance/c0015/workflow.spec.luau
+@@ -57,7 +57,8 @@ local function has(s: any, needle: string): boolean
+ end
+ 
+ return t.spec("c0140 deploy job", function(it)
+-	it("the first four steps have exactly the keys designed, and the deploy runs from pickman/", function()
++	-- c0210 override: the deploy runs from portal/ (the experience's manifest is there), not pickman/
++	it("the first four steps have exactly the keys designed, and the deploy runs from portal/", function()
+ 		local steps: any = deploy.steps
+ 		t.expect(#steps >= 4).toBe(true)
+ 		t.expect(keysOf(steps[1])).toEqual({ "uses" })
+@@ -66,7 +67,7 @@ return t.spec("c0140 deploy job", function(it)
+ 		t.expect(steps[2].run).toBe("z-nile/setup.sh --tools")
+ 		t.expect(steps[2].env).toEqual({ GH_TOKEN = "${{ github.token }}" })
+ 		t.expect(keysOf(steps[3])).toEqual({ "env", "id", "run", "working-directory" })
+-		t.expect(steps[3]["working-directory"]).toBe("pickman")
++		t.expect(steps[3]["working-directory"]).toBe("portal")
+ 		t.expect(keysOf(steps[4])).toEqual({ "env", "if", "run" })
+ 		t.expect(steps[4].env).toEqual({
+ 			GH_TOKEN = "${{ github.token }}",
+diff --git a/pickman/tests/acceptance/c0064/deploy.spec.luau b/pickman/tests/acceptance/c0064/deploy.spec.luau
+index 038b975dd..1ac31247c 100644
+--- a/pickman/tests/acceptance/c0064/deploy.spec.luau
++++ b/pickman/tests/acceptance/c0064/deploy.spec.luau
+@@ -1,5 +1,6 @@
+ --!strict
+--- c0064 AC3 (end to end): scripts/deploy-beta with two places, against a local fake of Roblox, with the real
++-- c0064 AC3 (end to end): scripts/deploy-beta with two places (c0210: now portal/scripts/deploy-beta, run from a
++-- fixture checkout whose experience.json lists the two places, the game and the lobby), against a local fake of Roblox, with the real
+ -- Rojo on a fixture with a game and a lobby project. What reaches the fake (which place, in which order, and the
+ -- built place itself), what the command prints and what it appends to $GITHUB_OUTPUT is checked.
+ local fs = require("@lune/fs")
+@@ -10,7 +11,8 @@ local t = require("@tests/lib/t")
+ 
+ -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
+ local root = (string.gsub(process.cwd, "/+$", ""))
+-local script = `{root}/scripts/deploy-beta`
++-- c0210 override: the script moved to portal/scripts (it reads experience.json from its current directory)
++local script = `{root}/../portal/scripts/deploy-beta`
+ local work = `{root}/.cache/c0064-deploy`
+ local KEY = "KEY-NOT-IN-OUTPUT"
+ local GAME_PATH = "/universes/v1/111/places/333/versions"
+@@ -57,6 +59,8 @@ local function run(dir: string, port: number, game: string?, output: string?)
+ 			ROBLOX_BETA_UNIVERSE_ID = "111",
+ 			ROBLOX_BETA_PLACE_ID = "222",
+ 			ROBLOX_BETA_GAME_PLACE_ID = game or "",
++			-- c0210 override (design review 001 F2): every other place variable blank, so the caller's shell never reaches it
++			ROBLOX_BETA_GAMES_PLACE_ID = "",
+ 			OPENCLOUD_BASE = `http://127.0.0.1:{port}`,
+ 			GITHUB_OUTPUT = output or "",
+ 		},
+@@ -67,11 +71,27 @@ local function has(s: string, needle: string): boolean
+ 	return string.find(s, needle, 1, true) ~= nil
+ end
+ 
++-- c0210 override: the fixture's manifest, laid out like portal/experience.json: the two places as c0064 made them (the
++-- game, at the game place, told LobbyPlaceId: Portal; the start place's lobby, told GamePlaceId: Games)
++local MANIFEST = [[
++{
++  "places": [
++    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "game", "output": "version" },
++    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "lobby", "output": "lobby_version" }
++  ],
++  "builds": {
++    "game": { "project": "default.project.json", "runtime": "tests/runtime", "attributes": { "LobbyPlaceId": "Portal" } },
++    "lobby": { "project": "lobby.project.json", "runtime": "tests/runtime/lobby", "attributes": { "GamePlaceId": "Games" } }
++  }
++}
++]]
++
+ -- a fixture checkout: a game project and a lobby project, each with a script folder (relative $paths)
+ local function fixture(name: string, lobby: string?): string
+ 	local dir = `{work}/{name}`
+ 	fs.writeDir(`{dir}/game`)
+ 	fs.writeDir(`{dir}/lobby`)
++	fs.writeFile(`{dir}/experience.json`, MANIFEST) -- c0210 override
+ 	fs.writeFile(`{dir}/game/Main.server.luau`, 'print("game")')
+ 	fs.writeFile(`{dir}/lobby/Main.server.luau`, 'print("lobby")')
+ 	fs.writeFile(
+@@ -118,10 +138,17 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
+ 		t.expect(game:FindFirstChild("Server") ~= nil).toBe(true)
+ 		t.expect(game:GetAttribute("GamePlaceId")).toBe(nil)
+ 		t.expect(game:GetAttribute("LobbyPlaceId")).toBe(222) -- the way back (f0065)
++		-- c0210 override: every published place is told every place's id (0: not published) and paid play's test mode
++		for _, place in { game, lobby } do
++			t.expect(place:GetAttribute("GamesPlaceId")).toBe(333)
++			t.expect(place:GetAttribute("PortalPlaceId")).toBe(222)
++			t.expect(place:GetAttribute("PaidPlay")).toBe("test")
++		end
+ 		t.expect(lobby:FindFirstChild("Lobby") ~= nil).toBe(true)
+ 		t.expect(lobby:FindFirstChild("Server")).toBe(nil)
+ 		t.expect(lobby:GetAttribute("GamePlaceId")).toBe(333)
+ 		t.expect(has(r.stdout, "version=41")).toBe(true)
++		t.expect(has(r.stdout, "published the Games place (333): version 41")).toBe(true) -- c0210 override: the printed line names the place
+ 		t.expect(has(r.stdout, "lobby_version=42")).toBe(true)
+ 		t.expect(fs.readFile(out)).toBe("existing=1\nversion=41\nlobby_version=42\n")
+ 		t.expect(has(r.stdout .. r.stderr, KEY)).toBe(false)
+@@ -132,8 +159,10 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
+ 	end)
+ 
+ 	it(
+-		"without the game place's id: the game to the start place as before, a warning, and no lobby",
++		"without the game place's id: the lobby alone to the start place, told GamePlaceId 0, and a line naming ROBLOX_BETA_GAME_PLACE_ID",
+ 		function()
++			-- c0210 override: was "the game to the start place as before, a warning, and no lobby"; the single-place
++			-- mode is gone: the start place publishes its own build and the game place is skipped
+ 			fs.writeFile(out, "")
+ 			local port, seen, stop = serve({ [LOBBY_PATH] = { status = 200, body = '{"versionNumber":7}' } })
+ 			local r = run(good, port, nil, out)
+@@ -141,12 +170,15 @@ return t.spec("c0064 scripts/deploy-beta with two places", function(it)
+ 			t.expect(r.ok).toBe(true)
+ 			t.expect(#seen).toBe(1)
+ 			t.expect(seen[1].path).toBe(LOBBY_PATH) -- the start place
+-			local legacy = sss(seen[1].body)
+-			t.expect(legacy:FindFirstChild("Server") ~= nil).toBe(true) -- carrying the game
+-			t.expect(legacy:GetAttribute("LobbyPlaceId")).toBe(nil) -- no lobby to go back to
+-			t.expect(has(r.stdout, "::warning::")).toBe(true)
+-			t.expect(has(r.stdout, "ROBLOX_BETA_GAME_PLACE_ID")).toBe(true)
+-			t.expect(fs.readFile(out)).toBe("version=7\n")
++			local only = sss(seen[1].body)
++			t.expect(only:FindFirstChild("Lobby") ~= nil).toBe(true) -- its own build, the lobby
++			t.expect(only:FindFirstChild("Server")).toBe(nil) -- not the game
++			t.expect(only:GetAttribute("GamePlaceId")).toBe(0) -- no game place to go to
++			t.expect(only:GetAttribute("GamesPlaceId")).toBe(0)
++			t.expect(has(r.stdout, "the Games place is not published: set ROBLOX_BETA_GAME_PLACE_ID"))
++				.toBe(true)
++			t.expect(has(r.stdout, "::warning::")).toBe(false)
++			t.expect(fs.readFile(out)).toBe("lobby_version=7\n")
+ 		end
+ 	)
+ 
+diff --git a/pickman/tests/acceptance/c0064/docs.spec.luau b/pickman/tests/acceptance/c0064/docs.spec.luau
+index af34ea6b6..ef112943b 100644
+--- a/pickman/tests/acceptance/c0064/docs.spec.luau
++++ b/pickman/tests/acceptance/c0064/docs.spec.luau
+@@ -28,12 +28,12 @@ return t.spec("c0064 docs for two places", function(it)
+ 			for _, needle in
+ 				{
+ 					"ROBLOX_BETA_GAME_PLACE_ID",
+-					"default.project.json",
++					"games.project.json", -- c0210 override: was `default.project.json` (the game place publishes the shared place)
+ 					"lobby.project.json",
+ 					"GamePlaceId",
+ 					"start place",
+ 					"tests/runtime/lobby",
+-					"runtime-test -- --lobby",
++					"runtime-test -- --place Portal", -- c0210 override: was `runtime-test -- --lobby` (--lobby is gone)
+ 				}
+ 			do
+ 				t.expect(has(s, needle)).toBe(true)
+@@ -54,17 +54,23 @@ return t.spec("c0064 docs for two places", function(it)
+ 		end
+ 	)
+ 
++	-- c0210 override: was "without the variable the game still publishes to the start place and the lobby is not
++	-- live"; the single-place mode is gone: a place whose variable is unset is not published, and the deploy says so
+ 	it(
+-		"says that without the variable the game still publishes to the start place and the lobby is not live",
++		"says that a place whose variable is unset or empty is not published, and the deploy says so",
+ 		function()
+ 			local s = beta()
+-			t.expect(has(s, "Without it")).toBe(true)
+-			t.expect(has(s, "the lobby is not live")).toBe(true)
++			t.expect(
++				has(s, "A place whose variable is unset or empty is not published, and the deploy says so")
++			)
++				.toBe(true)
++			t.expect(has(s, "Without it")).toBe(false)
++			t.expect(has(s, "the lobby is not live")).toBe(false)
+ 		end
+ 	)
+ 
+ 	it("the testing skill's runtime tier names the lobby's scripts", function()
+ 		t.expect(has(testing, "tests/runtime/lobby/")).toBe(true)
+-		t.expect(has(testing, "--lobby")).toBe(true)
++		t.expect(has(testing, "--place Portal")).toBe(true) -- c0210 override: was "--lobby" (gone)
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/c0064/plan.spec.luau b/pickman/tests/acceptance/c0064/plan.spec.luau
+index 12aeffd0c..28f80fb26 100644
+--- a/pickman/tests/acceptance/c0064/plan.spec.luau
++++ b/pickman/tests/acceptance/c0064/plan.spec.luau
+@@ -1,10 +1,27 @@
+ --!strict
+--- c0064 AC1: the publish plan, as pure data. Without the game place's variable Beta publishes the game to the
+--- start place as before c0064; with it, the game goes to its own place and the lobby, which is told the game
+--- place's id, to the start place. A bad id fails, naming the variable and never the key.
++-- c0064 AC1: the publish plan, as pure data. c0210 override: the places come from a manifest (here the two places as
++-- c0064 made them: the game, at the game place, and, at the start place, the lobby). Without the game place's variable the
++-- game is not published and the lobby alone goes to the start place (c0210: a place whose variable is unset is
++-- skipped); with it, the game goes to its own place and the lobby, which is told the game place's id, to the start
++-- place. A bad id fails, naming the variable and never the key.
+ local Beta = require("@pickman_scripts/lib/beta")
++local Experience = require("@pickman_scripts/lib/experience")
+ local t = require("@tests/lib/t")
+ 
++local MANIFEST = [[
++{
++  "places": [
++    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "game", "output": "version" },
++    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "lobby", "output": "lobby_version" }
++  ],
++  "builds": {
++    "game": { "project": "default.project.json", "runtime": "tests/runtime", "attributes": { "LobbyPlaceId": "Portal" } },
++    "lobby": { "project": "lobby.project.json", "runtime": "tests/runtime/lobby", "attributes": { "GamePlaceId": "Games" } }
++  }
++}
++]]
++local manifest = Experience.parse(MANIFEST) :: Experience.Manifest
++
+ local BASE: { [string]: string? } = {
+ 	ROBLOX_API_KEY = "KEY-NOT-IN-OUTPUT",
+ 	ROBLOX_BETA_UNIVERSE_ID = "10768553777",
+@@ -18,23 +35,24 @@ local function env(game: string?): { [string]: string? }
+ end
+ 
+ local function plan(game: string?): Beta.Plan
+-	local p = Beta.plan(env(game))
++	local p = Beta.plan(env(game), manifest, {})
+ 	assert(p, "configured, so a plan")
+ 	return p
+ end
+ 
+--- the game target; in split mode it is told the lobby's id as LobbyPlaceId (f0065's attribute), never a GamePlaceId
+-local function expectGame(target: Beta.Target, placeId: string, attributes: { [string]: number })
+-	t.expect(target.place).toBe("game")
++-- the game target; it is told the lobby's id as LobbyPlaceId (f0065's attribute), never a GamePlaceId
++local function expectGame(target: Beta.Target, placeId: string, lobby: number)
++	t.expect(target.name).toBe("Games")
+ 	t.expect(target.project).toBe("default.project.json")
+ 	t.expect(target.placeId).toBe(placeId)
+ 	t.expect(target.output).toBe("version")
+ 	t.expect(target.runtime).toBe("tests/runtime")
+-	t.expect(target.attributes).toEqual(attributes)
++	t.expect(target.attributes.LobbyPlaceId).toBe(lobby)
++	t.expect(target.attributes.GamePlaceId).toBe(nil)
+ end
+ 
+ local function throws(game: string, needle: string)
+-	local ok, err = pcall(Beta.plan, env(game))
++	local ok, err = pcall(Beta.plan, env(game), manifest, {})
+ 	t.expect(ok).toBe(false)
+ 	t.expect(string.find(tostring(err), needle, 1, true) ~= nil).toBe(true)
+ 	t.expect((string.find(tostring(err), "KEY-NOT-IN-OUTPUT", 1, true))).toBe(nil)
+@@ -42,56 +60,57 @@ end
+ 
+ return t.spec("c0064 Beta.plan", function(it)
+ 	it("names the game place's variable", function()
+-		t.expect(Beta.GAME_PLACE_VAR).toBe("ROBLOX_BETA_GAME_PLACE_ID")
++		t.expect(manifest.places[1].env[1]).toBe("ROBLOX_BETA_GAME_PLACE_ID")
+ 	end)
+ 
+ 	it("not configured is nil, whatever the game place's variable says", function()
+ 		for _, name in { "ROBLOX_API_KEY", "ROBLOX_BETA_UNIVERSE_ID", "ROBLOX_BETA_PLACE_ID" } do
+ 			local e = env("4815162342")
+ 			e[name] = ""
+-			t.expect(Beta.plan(e)).toBe(nil)
++			t.expect(Beta.plan(e, manifest, {})).toBe(nil)
+ 			e[name] = nil
+-			t.expect(Beta.plan(e)).toBe(nil)
++			t.expect(Beta.plan(e, manifest, {})).toBe(nil)
+ 		end
+ 	end)
+ 
+-	it("without the game place's id: only the game, to the start place, as before, with a notice", function()
+-		for _, game in { "UNSET", "" } do -- a nil in a table literal is skipped, so a sentinel stands for unset
+-			local p = plan(if game == "UNSET" then nil else game)
+-			t.expect(p.split).toBe(false)
+-			t.expect(#p.targets).toBe(1)
+-			expectGame(p.targets[1], "82331952549326", {}) -- no lobby to go back to
+-			t.expect(string.find(p.notice or "", "ROBLOX_BETA_GAME_PLACE_ID", 1, true) ~= nil).toBe(true)
+-			t.expect(string.find(p.notice or "", "lobby", 1, true) ~= nil).toBe(true)
++	it(
++		"without the game place's id: the game is not published, and the lobby alone goes to the start place (c0210)",
++		function()
++			for _, game in { "UNSET", "" } do -- a nil in a table literal is skipped, so a sentinel stands for unset
++				local p = plan(if game == "UNSET" then nil else game)
++				t.expect(#p.targets).toBe(1)
++				t.expect(p.targets[1].name).toBe("Portal")
++				t.expect(p.targets[1].project).toBe("lobby.project.json")
++				t.expect(p.targets[1].attributes.GamePlaceId).toBe(0) -- no game place to go to
++				t.expect(string.find(p.skipped[1], "ROBLOX_BETA_GAME_PLACE_ID", 1, true) ~= nil).toBe(true)
++			end
+ 		end
+-	end)
++	)
+ 
+ 	it(
+ 		"with the game place's id: the game to it first, then the lobby to the start place, told the id",
+ 		function()
+ 			local p = plan("4815162342")
+-			t.expect(p.split).toBe(true)
+-			t.expect(p.notice).toBe(nil)
+ 			t.expect(#p.targets).toBe(2)
+-			expectGame(p.targets[1], "4815162342", { LobbyPlaceId = 82331952549326 })
+-			t.expect(p.targets[2]).toEqual({
+-				place = "lobby",
+-				project = "lobby.project.json",
+-				placeId = "82331952549326",
+-				attributes = { GamePlaceId = 4815162342 },
+-				output = "lobby_version",
+-				runtime = "tests/runtime/lobby",
+-			})
++			expectGame(p.targets[1], "4815162342", 82331952549326)
++			local lobby = p.targets[2]
++			t.expect(lobby.name).toBe("Portal")
++			t.expect(lobby.project).toBe("lobby.project.json")
++			t.expect(lobby.placeId).toBe("82331952549326")
++			t.expect(lobby.attributes.GamePlaceId).toBe(4815162342)
++			t.expect(lobby.attributes.LobbyPlaceId).toBe(nil)
++			t.expect(lobby.output).toBe("lobby_version")
++			t.expect(lobby.runtime).toBe("tests/runtime/lobby")
+ 		end
+ 	)
+ 
+ 	it("the lobby is told exactly the id it is given, as a number, up to 2^53-1", function()
+ 		for _, game in { "1", "7", "123456789012345", "9007199254740991" } do
+-			local lobby = Beta.target(plan(game), "lobby")
++			local lobby = Beta.target(plan(game), "Portal")
+ 			assert(lobby, "split, so a lobby")
+ 			t.expect(lobby.attributes.GamePlaceId).toBe(tonumber(game))
+ 			t.expect(type(lobby.attributes.GamePlaceId)).toBe("number")
+-			t.expect((Beta.target(plan(game), "game") :: Beta.Target).placeId).toBe(game)
++			t.expect((Beta.target(plan(game), "Games") :: Beta.Target).placeId).toBe(game)
+ 		end
+ 	end)
+ 
+@@ -110,21 +129,21 @@ return t.spec("c0064 Beta.plan", function(it)
+ 	it("a bad start place id still fails as before, naming its variable", function()
+ 		local e = env("4815162342")
+ 		e.ROBLOX_BETA_PLACE_ID = "12a"
+-		local ok, err = pcall(Beta.plan, e)
++		local ok, err = pcall(Beta.plan, e, manifest, {})
+ 		t.expect(ok).toBe(false)
+ 		t.expect(string.find(tostring(err), "ROBLOX_BETA_PLACE_ID", 1, true) ~= nil).toBe(true)
+ 	end)
+ 
+ 	it("target finds a place in the plan, and nil for one it does not publish", function()
+-		t.expect((Beta.target(plan(nil), "game") :: Beta.Target).placeId).toBe("82331952549326")
+-		t.expect(Beta.target(plan(nil), "lobby")).toBe(nil)
+-		t.expect((Beta.target(plan("4815162342"), "lobby") :: Beta.Target).placeId).toBe("82331952549326")
++		t.expect(Beta.target(plan(nil), "Games")).toBe(nil)
++		t.expect((Beta.target(plan(nil), "Portal") :: Beta.Target).placeId).toBe("82331952549326")
++		t.expect((Beta.target(plan("4815162342"), "Games") :: Beta.Target).placeId).toBe("4815162342")
+ 	end)
+ 
+ 	it("never changes the environment it reads", function()
+ 		local e = env("4815162342")
+ 		local before = table.clone(e)
+-		Beta.plan(e)
++		Beta.plan(e, manifest, {})
+ 		t.expect(e).toEqual(before)
+ 	end)
+ end)
+diff --git a/pickman/tests/acceptance/c0064/runtime.spec.luau b/pickman/tests/acceptance/c0064/runtime.spec.luau
+index 5bb874087..da638f91f 100644
+--- a/pickman/tests/acceptance/c0064/runtime.spec.luau
++++ b/pickman/tests/acceptance/c0064/runtime.spec.luau
+@@ -1,8 +1,8 @@
+ --!strict
+ -- c0064 AC4: the runtime tests per place. The lobby's runtime scripts (tests/runtime/lobby) pass in the lobby
+ -- the deploy builds and fail in any other place, run here headlessly against the built places; and
+--- scripts/runtime-test runs the game's scripts in the game place and, with --lobby, the lobby's in the start
+--- place, against a local fake of Roblox's Luau Execution API.
++-- portal/scripts/runtime-test (c0210: moved from pickman/scripts) runs the game's scripts in the game place and, with
++-- --place Portal, the lobby's in the start place, against a local fake of Roblox's Luau Execution API.
+ local Beta = require("@pickman_scripts/lib/beta")
+ local fs = require("@lune/fs")
+ local luau = require("@lune/luau")
+@@ -14,10 +14,26 @@ local t = require("@tests/lib/t")
+ 
+ -- c0120 override: pickman's home, where its specs run (its scripts, project files and .cache are there)
+ local root = (string.gsub(process.cwd, "/+$", ""))
+-local script = `{root}/scripts/runtime-test`
++-- c0210 override: the script moved to portal/scripts; it reads experience.json from its current directory
++local script = `{root}/../portal/scripts/runtime-test`
+ local work = `{root}/.cache/c0064-runtime`
+ local KEY = "KEY-NOT-IN-OUTPUT"
+ 
++-- c0210 override: the fixture manifest sits in `work` (the script's cwd) and points back at pickman's real project
++-- files and runtime folders (`work` is {root}/.cache/c0064-runtime, so root is ../../)
++local MANIFEST = [[
++{
++  "places": [
++    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "game", "output": "version" },
++    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "lobby", "output": "lobby_version" }
++  ],
++  "builds": {
++    "game": { "project": "../../default.project.json", "runtime": "../../tests/runtime", "attributes": { "LobbyPlaceId": "Portal" } },
++    "lobby": { "project": "../../lobby.project.json", "runtime": "../../tests/runtime/lobby", "attributes": { "GamePlaceId": "Games" } }
++  }
++}
++]]
++
+ local function has(s: string, needle: string): boolean
+ 	return string.find(s, needle, 1, true) ~= nil
+ end
+@@ -115,12 +131,14 @@ local function run(port: number, args: { string }, game: string?)
+ 		table.insert(argv, a)
+ 	end
+ 	return process.exec("lune", argv, {
+-		cwd = root,
++		cwd = work, -- c0210 override: was root; the manifest is read from the current folder
+ 		env = {
+ 			ROBLOX_API_KEY = KEY,
+ 			ROBLOX_BETA_UNIVERSE_ID = "111",
+ 			ROBLOX_BETA_PLACE_ID = "222",
+ 			ROBLOX_BETA_GAME_PLACE_ID = game or "",
++			-- c0210 override (design review 001 F2): every other place variable blank, so the caller's shell never reaches it
++			ROBLOX_BETA_GAMES_PLACE_ID = "",
+ 			OPENCLOUD_BASE = `http://127.0.0.1:{port}`,
+ 		},
+ 	})
+@@ -128,6 +146,7 @@ end
+ 
+ return t.spec("c0064 runtime tests per place", function(it)
+ 	fs.writeDir(work)
++	fs.writeFile(`{work}/experience.json`, MANIFEST) -- c0210 override
+ 	fs.writeFile(`{work}/good.luau`, 'return "PASS-ME"')
+ 	fs.writeFile(
+ 		`{work}/lobby.project.json`,
+@@ -229,10 +248,10 @@ return t.spec("c0064 runtime tests per place", function(it)
+ 	)
+ 
+ 	it(
+-		"with --lobby: the lobby's scripts run in the start place, by default all of tests/runtime/lobby",
++		"with --place Portal: the lobby's scripts run in the start place, by default all of tests/runtime/lobby", -- c0210 override: was --lobby
+ 		function()
+ 			local port, calls, stop = serve()
+-			local r = run(port, { "--lobby", "7" }, "333")
++			local r = run(port, { "--place", "Portal", "7" }, "333")
+ 			stop()
+ 			local sent = posts(calls)
+ 			t.expect(#sent).toBe(#lobbyScripts())
+@@ -250,37 +269,54 @@ return t.spec("c0064 runtime tests per place", function(it)
+ 		end
+ 	)
+ 
+-	it("with --lobby and given files: those run in the start place, and pass", function()
++	it("with --place Portal and given files: those run in the start place, and pass", function()
++		-- c0210 override: was --lobby
+ 		local port, calls, stop = serve()
+-		local r = run(port, { "--lobby", "7", `{work}/good.luau` }, "333")
++		local r = run(port, { "--place", "Portal", "7", `{work}/good.luau` }, "333")
+ 		stop()
+ 		t.expect(r.ok).toBe(true)
+ 		t.expect(posts(calls)[1].place).toBe("222")
+ 		t.expect(has(r.stdout, "1 passed, 0 failed")).toBe(true)
+ 	end)
+ 
+-	it("without the game place's id: the game's scripts run in the start place, as before", function()
++	-- c0210 override: was "without the game place's id: the game's scripts run in the start place, as before"; the
++	-- single-place mode is gone: the game place is not published, so its scripts are skipped
++	it("without the game place's id: the game's scripts are skipped with a warning, nothing sent", function()
+ 		local port, calls, stop = serve()
+ 		local r = run(port, { "5", `{work}/good.luau` })
+ 		stop()
+ 		t.expect(r.ok).toBe(true)
+-		t.expect(posts(calls)[1].place).toBe("222")
++		t.expect(has(r.stdout, "::warning::")).toBe(true)
++		t.expect(#calls).toBe(0)
+ 	end)
+ 
++	-- c0210 override: was "without the game place's id, --lobby has no lobby to test: a warning, success, nothing
++	-- sent"; the start place now publishes the lobby alone, so its scripts run
+ 	it(
+-		"without the game place's id, --lobby has no lobby to test: a warning, success, nothing sent",
++		"without the game place's id, --place Portal still runs the lobby's scripts in the start place",
+ 		function()
+ 			local port, calls, stop = serve()
+-			local r = run(port, { "--lobby", "7" })
++			local r = run(port, { "--place", "Portal", "7", `{work}/good.luau` })
+ 			stop()
+ 			t.expect(r.ok).toBe(true)
+-			t.expect(has(r.stdout, "::warning::")).toBe(true)
+-			t.expect(#calls).toBe(0)
++			t.expect(#posts(calls)).toBe(1)
++			t.expect(posts(calls)[1].place).toBe("222")
++			t.expect(has(r.stdout, "1 passed, 0 failed")).toBe(true)
+ 		end
+ 	)
+ 
+-	it("--lobby needs a version: usage and exit 2", function()
+-		for _, args in { { "--lobby" }, { "--lobby", "abc" }, { "--lobby", "0" }, { "--lobby", "1.5" } } do
++	-- c0210 override: was "--lobby needs a version"; also a name the manifest does not list is usage, exit 2
++	it("--place needs a place of the manifest and a version: usage and exit 2", function()
++		for _, args in
++			{
++				{ "--place" },
++				{ "--place", "Portal" },
++				{ "--place", "Portal", "abc" },
++				{ "--place", "Portal", "0" },
++				{ "--place", "Portal", "1.5" },
++				{ "--place", "Nowhere", "7" },
++			}
++		do
+ 			local r = run(1, args, "333")
+ 			t.expect(r.code).toBe(2)
+ 			t.expect(has(r.stdout, "usage")).toBe(true)
+diff --git a/pickman/tests/acceptance/c0064/workflow.spec.luau b/pickman/tests/acceptance/c0064/workflow.spec.luau
+index ba4f3bc7c..a00d1b3d7 100644
+--- a/pickman/tests/acceptance/c0064/workflow.spec.luau
++++ b/pickman/tests/acceptance/c0064/workflow.spec.luau
+@@ -13,6 +13,8 @@ local KEY = "${{ secrets.ROBLOX_API_KEY }}"
+ local UNIVERSE = "${{ vars.ROBLOX_BETA_UNIVERSE_ID }}"
+ local PLACE = "${{ vars.ROBLOX_BETA_PLACE_ID }}"
+ local GAME = "${{ vars.ROBLOX_BETA_GAME_PLACE_ID }}"
++-- c0210 override: the manifest's other variable (portal/experience.json), from `vars`
++local GAMES = "${{ vars.ROBLOX_BETA_GAMES_PLACE_ID }}"
+ 
+ local function has(s: any, needle: string): boolean
+ 	return type(s) == "string" and string.find(s, needle, 1, true) ~= nil
+@@ -40,17 +42,24 @@ local function stepWith(needle: string): any
+ end
+ 
+ return t.spec("c0064 deploy job with two places", function(it)
+-	it("the deploy gets the game place's variable beside the three it had, and nothing else", function()
+-		local publish = stepWith("lune run scripts/deploy-beta")
+-		t.expect(publish ~= nil).toBe(true)
+-		t.expect(publish.run).toBe("lune run scripts/deploy-beta")
+-		t.expect(publish.env).toEqual({
+-			ROBLOX_API_KEY = KEY,
+-			ROBLOX_BETA_UNIVERSE_ID = UNIVERSE,
+-			ROBLOX_BETA_PLACE_ID = PLACE,
+-			ROBLOX_BETA_GAME_PLACE_ID = GAME,
+-		})
+-	end)
++	-- c0210 override: the deploy runs from portal/ (the manifest's folder) and gets the key, the universe and every
++	-- variable of the manifest, and nothing else
++	it(
++		"the deploy runs from portal/ and gets the key, the universe and every variable of the manifest, and nothing else",
++		function()
++			local publish = stepWith("lune run scripts/deploy-beta")
++			t.expect(publish ~= nil).toBe(true)
++			t.expect(publish.run).toBe("lune run scripts/deploy-beta")
++			t.expect(publish["working-directory"]).toBe("portal")
++			t.expect(publish.env).toEqual({
++				ROBLOX_API_KEY = KEY,
++				ROBLOX_BETA_UNIVERSE_ID = UNIVERSE,
++				ROBLOX_BETA_PLACE_ID = PLACE,
++				ROBLOX_BETA_GAME_PLACE_ID = GAME,
++				ROBLOX_BETA_GAMES_PLACE_ID = GAMES,
++			})
++		end
++	)
+ 
+ 	it("the comment step is present and gets no Roblox setting", function()
+ 		local step = stepWith("gh pr comment")
+diff --git a/z-nile/tests/acceptance/c0120/ci.spec.luau b/z-nile/tests/acceptance/c0120/ci.spec.luau
+index 386d26b3e..8ec2febd8 100644
+--- a/z-nile/tests/acceptance/c0120/ci.spec.luau
++++ b/z-nile/tests/acceptance/c0120/ci.spec.luau
+@@ -1,7 +1,7 @@
+ --!strict
+ -- c0120 AC12: CI follows the homes. A push touching only a project root (pickman/.tracker, z-nile/.tracker) or the
+ -- counter skips the deploy (c0172: deploy.yml carries the ignore list). deploy-beta builds a project's "$path"s
+--- relative to the project file's own folder, and its step runs from pickman/. These specs run from z-nile/: the
++-- relative to the project file's own folder, and its step runs from portal/ (c0210). These specs run from z-nile/: the
+ -- repository is read from its top. Fixtures under .cache/c0120-ci.
+ local deploylist = require("@tests/lib/deploylist")
+ local fs = require("@lune/fs")
+@@ -29,13 +29,14 @@ return t.spec("c0120 CI follows the homes", function(it)
+ 		t.expect(wf["on"].push["paths-ignore"]).toEqual(deploylist.ignored(TOP)) -- c0183 override: every registered root, then the counter
+ 	end)
+ 
+-	it("the deploy job publishes from pickman/, and sets up from the root", function()
+-		t.expect(step("deploy", "lune run scripts/deploy-beta")["working-directory"]).toBe("pickman")
++	-- c0210 override: the deploy scripts moved to portal/scripts, so the deploy job publishes from portal/ (was pickman/)
++	it("the deploy job publishes from portal/, and sets up from the root", function()
++		t.expect(step("deploy", "lune run scripts/deploy-beta")["working-directory"]).toBe("portal")
+ 		t.expect(step("deploy", "z-nile/setup.sh --tools")["working-directory"]).toBe(nil)
+ 	end)
+ 
+ 	it("deploy-beta builds a project's paths relative to the project file's folder", function()
+-		local text = fs.readFile(`{TOP}/pickman/scripts/deploy-beta.luau`)
++		local text = fs.readFile(`{TOP}/portal/scripts/deploy-beta.luau`) -- c0210 override: moved from pickman/scripts
+ 		t.expect(has(text, 'local dir = string.match(source, "^(.*)/[^/]+$") or root')).toBe(true)
+ 		t.expect(has(text, "pcall(Beta.project, fs.readFile(source), dir, target.attributes)")).toBe(true)
+ 	end)
+diff --git a/z-nile/tests/acceptance/c0120/docs.spec.luau b/z-nile/tests/acceptance/c0120/docs.spec.luau
+index 459da8c21..760196b06 100644
+--- a/z-nile/tests/acceptance/c0120/docs.spec.luau
++++ b/z-nile/tests/acceptance/c0120/docs.spec.luau
+@@ -161,7 +161,8 @@ return t.spec("c0120 the documents say where pickman lives", function(it)
+ 			"In `pickman/` (the game's home: its Rojo projects are there), `rojo serve`",
+ 			"SETUP.md"
+ 		)
+-		at(read("SETUP.md"), "run `lune run scripts/deploy-beta` in `pickman/`", "SETUP.md")
++		-- c0210 override: the deploy scripts moved to portal/scripts, so SETUP.md runs deploy-beta in portal/ (was pickman/)
++		at(read("SETUP.md"), "run `lune run scripts/deploy-beta` in `portal/`", "SETUP.md")
+ 	end)
+ 
+ 	it("the templates run from any home and name the project's architecture map", function()
+diff --git a/z-nile/tests/acceptance/c0120/layout.spec.luau b/z-nile/tests/acceptance/c0120/layout.spec.luau
+index 5dbf8e8aa..75dae822b 100644
+--- a/z-nile/tests/acceptance/c0120/layout.spec.luau
++++ b/z-nile/tests/acceptance/c0120/layout.spec.luau
+@@ -31,10 +31,21 @@ local PICKMAN = {
+ 	"tests/lib/sim.luau",
+ 	"tests/lib/fakeengine.luau",
+ 	"tests/meta/architecture.spec.luau",
+-	"scripts/deploy-beta.luau",
+-	"scripts/runtime-test.luau",
+-	"scripts/lib/beta.luau",
+-	"scripts/lib/opencloud.luau",
++	-- c0210 override: the four deploy scripts (deploy-beta, runtime-test, lib/beta, lib/opencloud) were pinned here; c0210
++	-- moved them on to portal/scripts (see PORTAL_SCRIPTS)
++}
++-- c0210 override: scripts that left pickman's home for portal/scripts (the experience's deploy home); each is also gone
++-- from the root and from pickman/scripts
++local PORTAL_SCRIPTS = {
++	"deploy-beta.luau",
++	"runtime-test.luau",
++	"cicd.luau",
++	"lib/beta.luau",
++	"lib/opencloud.luau",
++	"lib/cicdconfig.luau",
++	"lib/lease.luau",
++	"lib/leasefile.luau",
++	"lib/experience.luau",
+ }
+ -- old place -> z-nile/<old place>: the tooling's specs, runner, harness and fixtures
+ local ZNILE = {
+@@ -109,6 +120,18 @@ return t.spec("c0120 every project's files live in its home", function(it)
+ 				end
+ 			end
+ 		end
++		-- c0210 override: the deploy scripts are tracked in portal/scripts, and gone from the root and pickman/scripts
++		for _, p in PORTAL_SCRIPTS do
++			if #tracked(`portal/scripts/{p}`) == 0 then
++				table.insert(bad, `portal/scripts/{p} is not tracked`)
++			end
++			if exists(`scripts/{p}`) or #tracked(`scripts/{p}`) > 0 then
++				table.insert(bad, `scripts/{p} is still at the root`)
++			end
++			if exists(`pickman/scripts/{p}`) or #tracked(`pickman/scripts/{p}`) > 0 then
++				table.insert(bad, `pickman/scripts/{p} is still in pickman/scripts`)
++			end
++		end
+ 		t.expect(table.concat(bad, "\n")).toBe("")
+ 	end)
+ 
+@@ -167,6 +190,9 @@ return t.spec("c0120 every project's files live in its home", function(it)
+ 			t.expect(cfg.aliases.logic).toBe("./src/shared/Logic")
+ 			t.expect(cfg.aliases.shared).toBe("./src/shared")
+ 			t.expect(cfg.aliases.scripts).toBe("./scripts")
++			-- c0210 override: the deploy scripts live in portal/, reached from pickman by @pickman_scripts
++			t.expect(cfg.aliases.pickman_scripts).toBe("../portal/scripts")
++			t.expect(json("portal/.luaurc").aliases.portal_scripts).toBe("./scripts")
+ 			t.expect(cfg.languageMode).toBe("strict")
+ 			local z = json("z-nile/.luaurc")
+ 			t.expect(z.aliases.tests).toBe("./tests")
+diff --git a/z-nile/tests/acceptance/c0172/cicd.spec.luau b/z-nile/tests/acceptance/c0172/cicd.spec.luau
+index 0de8fb546..f17587d7a 100644
+--- a/z-nile/tests/acceptance/c0172/cicd.spec.luau
++++ b/z-nile/tests/acceptance/c0172/cicd.spec.luau
+@@ -1,6 +1,7 @@
+ --!strict
+ -- c0172: the local CICD command reserves the places, publishes them, and runs both runtime suites.
+ -- The Open Cloud here is a loopback fake. Nothing in this file reads ~/.config or the real key.
++-- c0210 override: the scripts live in portal/scripts and run from portal/ (they were pickman/scripts).
+ -- The modules are loaded from the checkout root so the same requires work in the issue folder and,
+ -- after promotion, in tests/acceptance/c0172.
+ local fs = require("@lune/fs")
+@@ -19,13 +20,13 @@ local function loadModule(rel: string): any
+ 	return chunk()
+ end
+ 
+-local CicdConfig = loadModule("pickman/scripts/lib/cicdconfig.luau")
+-local Lease = loadModule("pickman/scripts/lib/lease.luau")
+-local LeaseFile = loadModule("pickman/scripts/lib/leasefile.luau")
++local CicdConfig = loadModule("portal/scripts/lib/cicdconfig.luau")
++local Lease = loadModule("portal/scripts/lib/lease.luau")
++local LeaseFile = loadModule("portal/scripts/lib/leasefile.luau")
+ 
+-local PICKMAN = `{TOP}/pickman`
++local PORTAL = `{TOP}/portal` -- c0210 override: was PICKMAN = {TOP}/pickman
+ local root = (string.gsub(process.cwd, "/+$", ""))
+-local script = `{PICKMAN}/scripts/cicd`
++local script = `{PORTAL}/scripts/cicd`
+ local work = `{root}/.cache/cicd-spec`
+ local KEY = "KEY-NOT-IN-OUTPUT"
+ local INHERITED = "INHERITED-KEY-NOT-IN-OUTPUT"
+@@ -250,7 +251,7 @@ local function run(port: number?, commandArgs: { string }, env: { [string]: stri
+ 			childEnv[key] = value
+ 		end
+ 	end
+-	return process.exec("lune", argv, { cwd = PICKMAN, env = childEnv })
++	return process.exec("lune", argv, { cwd = PORTAL, env = childEnv })
+ end
+ 
+ local function output(result: any): string
+@@ -261,9 +262,10 @@ local function joined(calls: { string }): string
+ 	return table.concat(calls, "\n")
+ end
+ 
++-- c0210 override: the runtime scripts are pickman's (the places' builds name them), counted from the checkout top
+ local function countLuau(rel: string): number
+ 	local n = 0
+-	for _, name in fs.readDir(`{PICKMAN}/{rel}`) do
++	for _, name in fs.readDir(`{TOP}/{rel}`) do
+ 		if string.sub(name, -5) == ".luau" then
+ 			n += 1
+ 		end
+@@ -520,7 +522,7 @@ return t.spec("c0172 scripts/cicd", function(it)
+ 		stop()
+ 		local text = output(result)
+ 		local log = joined(first)
+-		local files = countLuau("tests/runtime") + countLuau("tests/runtime/lobby")
++		local files = countLuau("pickman/tests/runtime") + countLuau("pickman/tests/runtime/lobby")
+ 		t.expect(result.ok).toBe(true)
+ 		t.expect(again.ok).toBe(true)
+ 		t.expect(has(output(again), "HTTP 204")).toBe(false)
+diff --git a/z-nile/tests/acceptance/c0172/merge.spec.luau b/z-nile/tests/acceptance/c0172/merge.spec.luau
+index 84359c23b..1f70eddd7 100644
+--- a/z-nile/tests/acceptance/c0172/merge.spec.luau
++++ b/z-nile/tests/acceptance/c0172/merge.spec.luau
+@@ -161,10 +161,11 @@ return t.spec("c0172 local merge", function(it)
+ 
+ 	it("a merge runs the local cicd command and the runtime tier is not run by CI", function()
+ 		local rules = read("z-nile/skills/zz-rules/SKILL.md")
++		-- c0210 override: cicd runs from portal/ (was pickman/) in both needles below
+ 		t.expect(
+ 			has(
+ 				rules,
+-				"In `$dir/pickman`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes."
++				"In `$dir/portal`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes."
+ 			)
+ 		).toBe(true)
+ 		local mergingAt = string.find(rules, "## Merging\n", 1, true) :: number
+@@ -175,7 +176,7 @@ return t.spec("c0172 local merge", function(it)
+ 		t.expect(
+ 			has(
+ 				step3,
+-				"In `$dir/pickman`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes."
++				"In `$dir/portal`, on the detached head from step 2 (`git checkout --detach`), `lune run scripts/cicd` passes."
+ 			)
+ 		).toBe(true)
+ 		local rerun = ""
+diff --git a/z-nile/tests/acceptance/c0172/narrowed.spec.luau b/z-nile/tests/acceptance/c0172/narrowed.spec.luau
+index 4b9eda994..f42d7622c 100644
+--- a/z-nile/tests/acceptance/c0172/narrowed.spec.luau
++++ b/z-nile/tests/acceptance/c0172/narrowed.spec.luau
+@@ -16,7 +16,8 @@ local function exact(rel: string): string
+ 	return text
+ end
+ 
+--- project, the item id the file was filed under, the file name, the digest of the narrowed text
++-- project, the item id the file was filed under, the file name, the digest of the narrowed text (c0210 override: the
++-- rows of c0120 ci and docs, c0015 workflow and c0064 workflow follow c0210's narrowed texts)
+ local PINNED = {
+ 	{
+ 		"z-nile",
+@@ -72,12 +73,12 @@ local PINNED = {
+ 		"layout.spec.luau",
+ 		"f5546c3b184c38a7cd19a6dff104f6d6f6fdd67e913f9b50de0d5d00e739cfd3",
+ 	},
+-	{ "z-nile", "c0120", "ci.spec.luau", "1711d589ef60d2776edacb0a097a5acc02e7baa192a2afc9f7ae2361b5fb0015" },
++	{ "z-nile", "c0120", "ci.spec.luau", "f4df95f1fe03ec59a2aac7c29831eac213ea056c577f589b419954ac0b0ab387" },
+ 	{
+ 		"z-nile",
+ 		"c0120",
+ 		"docs.spec.luau",
+-		"fad0a0cef5ecbf2cc39ee563482554637fd3bedce239af4009167f02ee7104c3",
++		"5aea7d47fa4f870bd714c064722eb15e5962cef5657b8f312a49fba7090734f4",
+ 	},
+ 	{
+ 		"pickman",
+@@ -95,13 +96,13 @@ local PINNED = {
+ 		"pickman",
+ 		"c0015",
+ 		"workflow.spec.luau",
+-		"6af316f71036b851b527265b8327d23fe9111bd0c3e7eae773f5fd75c63fc370",
++		"19669446bbf7a8b0a704b599b3e5fb4370ef729c7abc2045b38606062fc49381",
+ 	},
+ 	{
+ 		"pickman",
+ 		"c0064",
+ 		"workflow.spec.luau",
+-		"866a9a28c2a6e8d44a9761551a5925ef6c8f1505433444ed9203b74e58133144",
++		"0a24557b1a1e0c9d35c11f26ff96dffcee53d845efe93b031ac05356b90078d7",
+ 	},
+ }
+ 
+diff --git a/z-nile/tests/acceptance/c0557/game-decouple.spec.luau b/z-nile/tests/acceptance/c0557/game-decouple.spec.luau
+index 7ec79a029..18324a85e 100644
+--- a/z-nile/tests/acceptance/c0557/game-decouple.spec.luau
++++ b/z-nile/tests/acceptance/c0557/game-decouple.spec.luau
+@@ -143,16 +143,18 @@ return t.spec("c0557 AC1 game and pickman_scripts decoupling", function(it)
+ 			local pickCfg = serde.decode("json" :: "json", fs.readFile(`{TOP}/pickman/.luaurc`)) :: any
+ 			local trCfg =
+ 				serde.decode("json" :: "json", fs.readFile(`{TOP}/.trackers/pickman/.luaurc`)) :: any
+-			t.expect(pickCfg.aliases.pickman_scripts).toBe("./scripts")
+-			t.expect(trCfg.aliases.pickman_scripts).toBe("../../pickman/scripts")
++			-- c0210 override: the deploy scripts moved to portal/scripts, and pickman_scripts follows them
++			t.expect(pickCfg.aliases.pickman_scripts).toBe("../portal/scripts")
++			t.expect(trCfg.aliases.pickman_scripts).toBe("../../portal/scripts")
+ 			t.expect(pickCfg.aliases.scripts).toBe("./scripts")
+ 			t.expect(trCfg.aliases.scripts).toBe("../../pickman/scripts")
+ 
+-			-- 3. pickman/scripts/*.luau has zero legacy @scripts/ or @znile/{engine,lib}/ imports in code
++			-- 3. portal/scripts/*.luau (c0210 override: was pickman/scripts) has zero legacy @scripts/ or @znile/{engine,lib}/
++			-- imports in code
+ 			local scriptFiles: { string } = {}
+-			listLuau(`{TOP}/pickman/scripts`, scriptFiles)
++			listLuau(`{TOP}/portal/scripts`, scriptFiles)
+ 			table.sort(scriptFiles)
+-			t.assert(#scriptFiles >= 4, "expected pickman/scripts/*.luau files")
++			t.assert(#scriptFiles >= 4, "expected portal/scripts/*.luau files")
+ 			local badScripts: { string } = {}
+ 			for _, full in scriptFiles do
+ 				local body = stripLuauComments(fs.readFile(full))
+@@ -164,14 +166,16 @@ return t.spec("c0557 AC1 game and pickman_scripts decoupling", function(it)
+ 			end
+ 			t.expect(table.concat(badScripts, "\n")).toBe("")
+ 
+-			-- 4. pickman/scripts/deploy-beta.luau runs cleanly when unconfigured (no @znile/lib/sh error)
++			-- 4. portal/scripts/deploy-beta.luau (c0210 override: was pickman/scripts) runs cleanly when unconfigured (no
++			-- @znile/lib/sh error)
+ 			local deploy = process.exec("lune", { "run", "scripts/deploy-beta" }, {
+-				cwd = `{TOP}/pickman`,
++				cwd = `{TOP}/portal`,
+ 				env = {
+ 					ROBLOX_API_KEY = "",
+ 					ROBLOX_BETA_UNIVERSE_ID = "",
+ 					ROBLOX_BETA_PLACE_ID = "",
+ 					ROBLOX_BETA_GAME_PLACE_ID = "",
++					ROBLOX_BETA_GAMES_PLACE_ID = "",
+ 				},
+ 			})
+ 			t.assert(
+diff --git a/z-nile/tests/inputs.tsv b/z-nile/tests/inputs.tsv
+index 16d6d4764..d98f72303 100644
+--- a/z-nile/tests/inputs.tsv
++++ b/z-nile/tests/inputs.tsv
+@@ -166,7 +166,7 @@ tests/acceptance/c0119/scope-lessons.spec.luau	.trackers/z-nile/issues/
+ tests/acceptance/c0119/scope-lessons.spec.luau	.trackers/z-nile/rafts/
+ tests/acceptance/c0120/check-paths.spec.luau	*
+ tests/acceptance/c0120/ci.spec.luau	.github/workflows/check.yml
+-tests/acceptance/c0120/ci.spec.luau	pickman/scripts/deploy-beta.luau
++tests/acceptance/c0120/ci.spec.luau	portal/scripts/deploy-beta.luau
+ tests/acceptance/c0120/docs.spec.luau	*
+ tests/acceptance/c0120/finished.spec.luau	*
+ tests/acceptance/c0120/gate-homes.spec.luau	pickman/check.sh
+@@ -199,6 +199,11 @@ tests/acceptance/c0172/cicd.spec.luau	pickman/lobby.project.json
+ tests/acceptance/c0172/cicd.spec.luau	pickman/scripts/
+ tests/acceptance/c0172/cicd.spec.luau	pickman/src/
+ tests/acceptance/c0172/cicd.spec.luau	pickman/tests/runtime/
++tests/acceptance/c0172/cicd.spec.luau	portal/.luaurc
++tests/acceptance/c0172/cicd.spec.luau	portal/experience.json
++tests/acceptance/c0172/cicd.spec.luau	portal/games.project.json
++tests/acceptance/c0172/cicd.spec.luau	portal/scripts/
++tests/acceptance/c0172/cicd.spec.luau	portal/tests/runtime/
+ tests/acceptance/c0172/deploy.spec.luau	.github/workflows/
+ tests/acceptance/c0172/merge.spec.luau	SETUP.md
+ tests/acceptance/c0172/merge.spec.luau	pickman/skills/pickman-test/SKILL.md
+diff --git a/z-nile/tests/lib/loops.luau b/z-nile/tests/lib/loops.luau
+index 4bc9dd639..3be412b86 100644
+--- a/z-nile/tests/lib/loops.luau
++++ b/z-nile/tests/lib/loops.luau
+@@ -292,7 +292,7 @@ end
+ loops.TOP = string.match(debug.info(1, "s"), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") or "."
+ -- the folders whose .luau files the lint covers, and the ones inside them it skips: tracker documents (every project
+ -- root of the registry), promoted specs (never edited) and fixtures, vendored code, and every .cache
+-loops.ROOTS = { "z-nile", "scripts", "pickman/scripts" }
++loops.ROOTS = { "z-nile", "scripts", "portal/scripts" }
+ loops.SKIP =
+ 	{ ["z-nile/tests/acceptance"] = true, ["z-nile/tests/fixtures"] = true, ["z-nile/vendor"] = true } :: {
+ 		[string]: boolean,
+@@ -329,13 +329,13 @@ end
+ -- header as written, why the loop ends or advances, and for a loop that reads text the scanners case that sweeps it
+ -- (tests/lib/scanners.luau) or false with the reason none is needed. A reviewer reads every new entry.
+ loops.ALLOWED = {
+-	["pickman/scripts/cicd.luau"] = {
++	["portal/scripts/cicd.luau"] = {
+ 		{
+ 			loop = "while index <= #args do",
+ 			why = "every branch steps index by 1 or 2, or exits the process",
+ 		},
+ 	},
+-	["pickman/scripts/lib/lease.luau"] = {
++	["portal/scripts/lib/lease.luau"] = {
+ 		{
+ 			loop = "while true do",
+ 			why = "redact returns early on an empty key, so each pass cuts rest past a non-empty match",
+@@ -351,7 +351,7 @@ loops.ALLOWED = {
+ 			why = "the request loop returns unless the answer is transient, and attempt reaches 5",
+ 		},
+ 	},
+-	["pickman/scripts/lib/opencloud.luau"] = {
++	["portal/scripts/lib/opencloud.luau"] = {
+ 		{
+ 			loop = "while true do",
+ 			why = "returns unless transient, and attempt and the spent seconds grow each retry",
+diff --git a/pickman/tests/acceptance/f0169/live.spec.luau b/pickman/tests/acceptance/f0169/live.spec.luau
+index 1d0ebfd47..39acf1c04 100644
+--- a/pickman/tests/acceptance/f0169/live.spec.luau
++++ b/pickman/tests/acceptance/f0169/live.spec.luau
+@@ -298,18 +298,25 @@ return t.spec("f0169 live paid play publish plan and drivers", function(it)
+ 		end
+ 	)
+ 
+-	it("leaves Beta.plan in test mode with no PaidPlay attribute", function()
++	-- c0210 override: Beta.plan reads the experience's manifest, and Beta's test mode is written out as PaidPlay "test" with
++	-- every product id 0 (the owner's two-place plan, 2026-12-08), so the case checks test mode, never live
++	it("leaves Beta.plan in test mode, never live", function()
++		local fs = require("@lune/fs")
++		local Experience = require("@pickman_scripts/lib/experience")
++		local manifest = Experience.parse(fs.readFile("../portal/experience.json"))
++		t.expect(manifest ~= nil).toBe(true)
+ 		local betaPlan = Beta.plan({
+ 			ROBLOX_API_KEY = "beta-key",
+ 			ROBLOX_BETA_UNIVERSE_ID = "8001",
+ 			ROBLOX_BETA_PLACE_ID = "8002",
+ 			ROBLOX_BETA_GAME_PLACE_ID = "8003",
+-		})
++		}, manifest :: any, {})
+ 		t.expect(betaPlan ~= nil).toBe(true)
++		t.expect(#(betaPlan :: Beta.Plan).targets).toBe(2)
+ 		for _, target in (betaPlan :: Beta.Plan).targets do
+-			t.expect((target.attributes :: any).PaidPlay).toBe(nil)
+-			t.expect((target.attributes :: any).PlayProductId).toBe(nil)
+-			t.expect((target.attributes :: any).ContinueProductId).toBe(nil)
++			t.expect((target.attributes :: any).PaidPlay).toBe("test")
++			t.expect((target.attributes :: any).PlayProductId).toBe(0)
++			t.expect((target.attributes :: any).ContinueProductId).toBe(0)
+ 		end
+ 	end)
+ end)
+diff --git a/z-nile/tests/acceptance/c0194/callers.spec.luau b/z-nile/tests/acceptance/c0194/callers.spec.luau
+index bed25b25f..7a8cca843 100644
+--- a/z-nile/tests/acceptance/c0194/callers.spec.luau
++++ b/z-nile/tests/acceptance/c0194/callers.spec.luau
+@@ -133,7 +133,8 @@ local function scan(): { string }
+ 			end
+ 		end
+ 	end
+-	for _, d in { "z-nile", "scripts", "pickman/scripts" } do
++	-- c0210 override: the deploy scripts moved to portal/scripts
++	for _, d in { "z-nile", "scripts", "pickman/scripts", "portal/scripts" } do
+ 		walk(d)
+ 	end
+ 	table.sort(out)

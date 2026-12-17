@@ -1,8 +1,9 @@
 --!strict
--- c0210 AC3 (end to end): scripts/deploy-beta over a fixture experience (a manifest and five tiny projects under
--- .cache/c0210-deploy), against a local fake of Roblox, with the real Rojo. What reaches the fake (which places, in
--- which order, and each built place), what the command prints and what it appends to $GITHUB_OUTPUT is checked.
-local Experience = require("@scripts/lib/experience")
+-- c0210 AC3 (end to end): scripts/deploy-beta over a fixture experience (a manifest, the start place's project and a
+-- shared game place's project that mounts pickman, under .cache/c0210-deploy), against a local fake of Roblox, with the
+-- real Rojo. What reaches the fake (which places, in which order, and each built place), what the command prints and
+-- what it appends to $GITHUB_OUTPUT is checked.
+local Experience = require("@portal_scripts/lib/experience")
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
@@ -52,21 +53,18 @@ end
 local MANIFEST = [[
 {
   "places": [
-    { "name": "Pickman", "env": ["ROBLOX_BETA_PICKMAN_PLACE_ID", "ROBLOX_BETA_GAME_PLACE_ID"], "build": "pickman", "output": "version" },
-    { "name": "Snake", "env": ["ROBLOX_BETA_SNAKE_PLACE_ID"], "build": "snake", "output": "snake_version" },
-    { "name": "Invaders", "env": ["ROBLOX_BETA_INVADERS_PLACE_ID"], "build": "invaders", "output": "invaders_version" },
-    { "name": "Asteroids", "env": ["ROBLOX_BETA_ASTEROIDS_PLACE_ID"], "build": "asteroids", "output": "asteroids_version" },
-    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "start", "output": "lobby_version" }
+    { "name": "Portal", "env": ["ROBLOX_BETA_PLACE_ID"], "build": "start", "output": "lobby_version" },
+    { "name": "Games", "env": ["ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID"], "build": "games", "output": "version" }
   ],
   "builds": {
-    "pickman": { "project": "../homes/pickman/default.project.json", "attributes": { "LobbyPlaceId": "Portal" } },
-    "snake": { "project": "../homes/snake/default.project.json" },
-    "invaders": { "project": "../homes/invaders/default.project.json" },
-    "asteroids": { "project": "../homes/asteroids/BROKEN.project.json" },
-    "start": { "project": "default.project.json", "attributes": { "GamePlaceId": "Pickman" } }
+    "games": { "project": "../homes/games/games.project.json", "attributes": { "LobbyPlaceId": "Portal" } },
+    "start": { "project": "default.project.json", "attributes": { "GamePlaceId": "Games" } }
   }
 }
 ]]
+
+-- the same experience whose game place's project does not build
+local BROKEN = (string.gsub(MANIFEST, "games/games%.project%.json", "games/BROKEN.project.json", 1))
 
 -- c0210 design review 001 F2: Lune's `env` adds to what the child inherits, so every variable the manifest names is
 -- given, "" unless the case sets it: a caller's exported ROBLOX_BETA_*_PLACE_ID never reaches the command
@@ -91,20 +89,33 @@ local function project(dir: string, folder: string, attributes: string?)
 	)
 end
 
+-- a shared game place (f0550's shape): Host in ServerScriptService, pickman mounted under both Games folders, snake
+-- under the server's alone (so it is not hosted)
+local function games(dir: string)
+	for _, folder in { "host", "pickman/server", "pickman/client", "snake/server" } do
+		fs.writeDir(`{dir}/{folder}`)
+		fs.writeFile(`{dir}/{folder}/init.luau`, `return "{folder}"`)
+	end
+	fs.writeFile(
+		`{dir}/games.project.json`,
+		'{"name":"games","tree":{"$className":"DataModel",'
+			.. '"ServerScriptService":{"$attributes":{"PortalPlaceId":0,"GamesPlaceId":0},"Host":{"$path":"host"}},'
+			.. '"ServerStorage":{"Games":{"$className":"Folder","pickman":{"$path":"pickman/server"},"snake":{"$path":"snake/server"}}},'
+			.. '"ReplicatedStorage":{"Games":{"$className":"Folder","pickman":{"$path":"pickman/client"}}}}}'
+	)
+	fs.writeFile(
+		`{dir}/BROKEN.project.json`,
+		'{"name":"a","tree":{"$className":"DataModel","X":{"$path":"missing"}}}'
+	)
+end
+
 -- the fixture: <work>/<name>/start (the manifest and the start place's project, the folder the command runs in) and
--- <work>/<name>/homes/<game> (each game's project, reached by "../"); Asteroids' project does not build
+-- <work>/<name>/homes/games (the shared game place's project, reached by "../")
 local function fixture(name: string, manifest: string?): string
 	local base = `{work}/{name}`
 	local start = `{base}/start`
 	project(start, "Start", '{"GamePlaceId":0}')
-	project(`{base}/homes/pickman`, "Pickman", '{"LobbyPlaceId":0}')
-	project(`{base}/homes/snake`, "Snake")
-	project(`{base}/homes/invaders`, "Invaders")
-	fs.writeDir(`{base}/homes/asteroids`)
-	fs.writeFile(
-		`{base}/homes/asteroids/BROKEN.project.json`,
-		'{"name":"a","tree":{"$className":"DataModel","X":{"$path":"missing"}}}'
-	)
+	games(`{base}/homes/games`)
 	if manifest ~= "" then
 		fs.writeFile(`{start}/experience.json`, manifest or MANIFEST)
 	end
@@ -128,9 +139,9 @@ local function has(s: string, needle: string): boolean
 	return string.find(s, needle, 1, true) ~= nil
 end
 
-local function sss(body: string): any
+local function place(body: string): any
 	t.expect(string.sub(body, 1, 8)).toBe("<roblox!")
-	return roblox.deserializePlace(body):GetService("ServerScriptService")
+	return roblox.deserializePlace(body)
 end
 
 local function listing(dir: string): { string }
@@ -142,6 +153,7 @@ end
 return t.spec("c0210 scripts/deploy-beta over the experience's manifest", function(it)
 	fs.writeDir(work)
 	local good = fixture("good")
+	local broken = fixture("broken", BROKEN)
 	local out = `{work}/github-output`
 
 	it(
@@ -155,56 +167,48 @@ return t.spec("c0210 scripts/deploy-beta over the experience's manifest", functi
 			end
 			table.sort(names)
 			t.expect(names).toEqual({
-				"ROBLOX_BETA_ASTEROIDS_PLACE_ID",
+				"ROBLOX_BETA_GAMES_PLACE_ID",
 				"ROBLOX_BETA_GAME_PLACE_ID",
-				"ROBLOX_BETA_INVADERS_PLACE_ID",
-				"ROBLOX_BETA_PICKMAN_PLACE_ID",
 				"ROBLOX_BETA_PLACE_ID",
-				"ROBLOX_BETA_SNAKE_PLACE_ID",
 			})
 		end
 	)
 
 	it(
-		"publishes every place whose variable is set, the games first and the start place last, each told every id",
+		"publishes the game place first and the start place last, each told both ids, GamesHosted and test mode",
 		function()
 			fs.writeFile(out, "existing=1\n")
 			local before = listing(good)
 			local port, seen, stop = serve()
-			local r = run(
-				good,
-				port,
-				{ ROBLOX_BETA_SNAKE_PLACE_ID = "444", ROBLOX_BETA_PICKMAN_PLACE_ID = "333" },
-				out
-			)
+			local r = run(good, port, { ROBLOX_BETA_GAMES_PLACE_ID = "333" }, out)
 			stop()
 			t.expect(r.ok).toBe(true)
-			t.expect(#seen).toBe(3)
+			t.expect(#seen).toBe(2)
 			t.expect(seen[1].path).toBe(path("333"))
-			t.expect(seen[2].path).toBe(path("444"))
-			t.expect(seen[3].path).toBe(path("222"))
-			local pickman, snake, start = sss(seen[1].body), sss(seen[2].body), sss(seen[3].body)
-			t.expect(pickman:FindFirstChild("Pickman") ~= nil).toBe(true)
-			t.expect(snake:FindFirstChild("Snake") ~= nil).toBe(true)
-			t.expect(start:FindFirstChild("Start") ~= nil).toBe(true)
-			for _, place in { pickman, snake, start } do
-				t.expect(place:GetAttribute("PortalPlaceId")).toBe(222)
-				t.expect(place:GetAttribute("PickmanPlaceId")).toBe(333)
-				t.expect(place:GetAttribute("SnakePlaceId")).toBe(444)
-				t.expect(place:GetAttribute("InvadersPlaceId")).toBe(0)
-				t.expect(place:GetAttribute("AsteroidsPlaceId")).toBe(0)
-				t.expect(place:GetAttribute("PaidPlay")).toBe("test")
-				t.expect(place:GetAttribute("PlayProductId")).toBe(0)
-				t.expect(place:GetAttribute("SnakeReviveProductId")).toBe(0)
-			end
-			t.expect(pickman:GetAttribute("LobbyPlaceId")).toBe(222)
-			t.expect(start:GetAttribute("GamePlaceId")).toBe(333)
-			t.expect(snake:GetAttribute("GamePlaceId")).toBe(nil)
-			t.expect(has(r.stdout, "the Invaders place is not published: set ROBLOX_BETA_INVADERS_PLACE_ID"))
+			t.expect(seen[2].path).toBe(path("222"))
+			local gamePlace, startPlace = place(seen[1].body), place(seen[2].body)
+			local game, start =
+				gamePlace:GetService("ServerScriptService"), startPlace:GetService("ServerScriptService")
+			t.expect(game:FindFirstChild("Host") ~= nil).toBe(true)
+			t.expect(
+				gamePlace:GetService("ServerStorage"):FindFirstChild("Games"):FindFirstChild("pickman") ~= nil
+			)
 				.toBe(true)
-			t.expect(has(r.stdout, "published the Snake place (444): version 1444")).toBe(true)
-			t.expect(fs.readFile(out))
-				.toBe("existing=1\nversion=1333\nsnake_version=1444\nlobby_version=1222\n")
+			t.expect(start:FindFirstChild("Start") ~= nil).toBe(true)
+			for _, sss in { game, start } do
+				t.expect(sss:GetAttribute("PortalPlaceId")).toBe(222)
+				t.expect(sss:GetAttribute("GamesPlaceId")).toBe(333)
+				t.expect(sss:GetAttribute("GamesHosted")).toBe("pickman")
+				t.expect(sss:GetAttribute("PaidPlay")).toBe("test")
+				t.expect(sss:GetAttribute("PlayProductId")).toBe(0)
+				t.expect(sss:GetAttribute("SnakeReviveProductId")).toBe(0)
+			end
+			t.expect(game:GetAttribute("LobbyPlaceId")).toBe(222)
+			t.expect(game:GetAttribute("GamePlaceId")).toBe(nil)
+			t.expect(start:GetAttribute("GamePlaceId")).toBe(333)
+			t.expect(has(r.stdout, "published the Games place (333): version 1333")).toBe(true)
+			t.expect(has(r.stdout, "published the Portal place (222): version 1222")).toBe(true)
+			t.expect(fs.readFile(out)).toBe("existing=1\nversion=1333\nlobby_version=1222\n")
 			t.expect(has(r.stdout .. r.stderr, KEY)).toBe(false)
 			t.expect(listing(good)).toEqual(before) -- no project copy or build left beside the manifest
 			t.expect(fs.readFile(`{good}/default.project.json`)).toBe(
@@ -214,10 +218,30 @@ return t.spec("c0210 scripts/deploy-beta over the experience's manifest", functi
 	)
 
 	it(
-		"a place not published is not built: an Asteroids project that cannot build stops nothing while unset",
+		"with the game place unset only the start place goes out, told GamesPlaceId 0 and nothing hosted",
 		function()
 			local port, seen, stop = serve()
 			local r = run(good, port, {})
+			stop()
+			t.expect(r.ok).toBe(true)
+			t.expect(#seen).toBe(1)
+			t.expect(seen[1].path).toBe(path("222"))
+			local start = place(seen[1].body):GetService("ServerScriptService")
+			t.expect(start:GetAttribute("GamesPlaceId")).toBe(0)
+			t.expect(start:GetAttribute("GamesHosted")).toBe("")
+			t.expect(start:GetAttribute("GamePlaceId")).toBe(0)
+			t.expect(has(r.stdout, "the Games place is not published: set ROBLOX_BETA_GAME_PLACE_ID"))
+				.toBe(true)
+			t.expect(has(r.stdout, "lobby_version=1222")).toBe(true)
+			t.expect(has(r.stdout, "\nversion=")).toBe(false)
+		end
+	)
+
+	it(
+		"a place not published is not built: a game place project that cannot build stops nothing while unset",
+		function()
+			local port, seen, stop = serve()
+			local r = run(broken, port, {})
 			stop()
 			t.expect(r.ok).toBe(true)
 			t.expect(#seen).toBe(1)
@@ -227,12 +251,7 @@ return t.spec("c0210 scripts/deploy-beta over the experience's manifest", functi
 
 	it("one place that does not build stops every publish, naming its project", function()
 		local port, seen, stop = serve()
-		local r = run(
-			good,
-			port,
-			{ ROBLOX_BETA_PICKMAN_PLACE_ID = "333", ROBLOX_BETA_ASTEROIDS_PLACE_ID = "666" },
-			out
-		)
+		local r = run(broken, port, { ROBLOX_BETA_GAMES_PLACE_ID = "333" }, out)
 		stop()
 		fs.writeFile(out, "")
 		t.expect(r.ok).toBe(false)
@@ -243,13 +262,12 @@ return t.spec("c0210 scripts/deploy-beta over the experience's manifest", functi
 
 	it("a refused publish stops the rest, says which went out, and writes no version", function()
 		fs.writeFile(out, "")
-		local port, seen, stop = serve("444")
-		local r =
-			run(good, port, { ROBLOX_BETA_SNAKE_PLACE_ID = "444", ROBLOX_BETA_PICKMAN_PLACE_ID = "333" }, out)
+		local port, seen, stop = serve("222")
+		local r = run(good, port, { ROBLOX_BETA_GAMES_PLACE_ID = "333" }, out)
 		stop()
 		t.expect(r.ok).toBe(false)
-		t.expect(#seen).toBe(2) -- the start place is not sent
-		t.expect(has(r.stdout, "Forbidden for 444")).toBe(true)
+		t.expect(#seen).toBe(2)
+		t.expect(has(r.stdout, "Forbidden for 222")).toBe(true)
 		t.expect(has(r.stdout, "published before the failure: version=1333")).toBe(true)
 		t.expect(has(r.stdout, "lobby_version=")).toBe(false)
 		t.expect(fs.readFile(out)).toBe("")
@@ -257,9 +275,9 @@ return t.spec("c0210 scripts/deploy-beta over the experience's manifest", functi
 
 	it("bad ids stop it before anything is built or sent, naming the variable, never the key", function()
 		local bad: { { [string]: string } } = {
-			{ ROBLOX_BETA_SNAKE_PLACE_ID = "12a" },
-			{ ROBLOX_BETA_SNAKE_PLACE_ID = "333", ROBLOX_BETA_PICKMAN_PLACE_ID = "333" },
-			{ ROBLOX_BETA_GAME_PLACE_ID = "333", ROBLOX_BETA_PICKMAN_PLACE_ID = "334" },
+			{ ROBLOX_BETA_GAMES_PLACE_ID = "12a" },
+			{ ROBLOX_BETA_GAMES_PLACE_ID = "222" },
+			{ ROBLOX_BETA_GAME_PLACE_ID = "333", ROBLOX_BETA_GAMES_PLACE_ID = "334" },
 		}
 		for _, extra in bad do
 			local port, seen, stop = serve()
@@ -267,7 +285,7 @@ return t.spec("c0210 scripts/deploy-beta over the experience's manifest", functi
 			stop()
 			t.expect(r.ok).toBe(false)
 			t.expect(#seen).toBe(0)
-			t.expect(has(r.stdout .. r.stderr, "ROBLOX_BETA_")).toBe(true)
+			t.expect(has(r.stdout .. r.stderr, "ROBLOX_BETA_GAME")).toBe(true)
 			t.expect(has(r.stdout .. r.stderr, KEY)).toBe(false)
 		end
 	end)
@@ -276,11 +294,11 @@ return t.spec("c0210 scripts/deploy-beta over the experience's manifest", functi
 		local none = fixture("none", "")
 		local port, seen, stop = serve()
 		local r = run(none, port, {})
-		local broken = fixture("broken", (string.gsub(MANIFEST, '"Snake"', '"Pong"', 1)))
-		local b = run(broken, port, {})
+		local wrong = fixture("wrong", (string.gsub(MANIFEST, '"Games"', '"Pong"', 1)))
+		local b = run(wrong, port, {})
 		stop()
 		t.expect(r.ok).toBe(false)
-		t.expect(has(r.stdout, "experience.json")).toBe(true)
+		t.expect(has(r.stdout, "experience.json is missing")).toBe(true)
 		t.expect(b.ok).toBe(false)
 		t.expect(has(b.stdout, "experience.json: place 2: name must be one of Places.NAMES")).toBe(true)
 		t.expect(#seen).toBe(0)
