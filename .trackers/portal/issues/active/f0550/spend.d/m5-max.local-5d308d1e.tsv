@@ -68,3 +68,31 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-17 22:13	1 spec	0	0	test			1.210	0.920		1.210	tokens,ai
 2026-12-17 22:13	1 spec	0	0	test			3.659	1.780		3.659	tokens,ai
 2026-12-17 22:14	R0323: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-17 22:20	affected	0	0	test			5.354	5.940		5.354	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.838	1.030		1.838	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.445	1.030		1.445	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.230	0.960		1.230	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.243	0.890		1.243	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.229	0.910		1.229	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.432	1.060		1.432	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.429	1.020		1.429	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.224	0.970		1.224	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.446	1.040		1.446	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.224	0.990		1.224	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.423	1.010		1.423	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.229	0.900		1.229	tokens,ai
+2026-12-17 22:21	1 spec	0	0	test			1.017	0.850		1.017	tokens,ai
+2026-12-17 22:21	4 specs	0	0	test			1.847	1.220		1.847	tokens,ai
+2026-12-17 22:21	7 specs	0	0	test			1.435	1.090		1.435	tokens,ai
+2026-12-17 22:22	5 specs	0	0	test			3.039	1.480		3.039	tokens,ai
+2026-12-17 22:22	1 spec	0	0	test			2.669	1.580		2.669	tokens,ai
+2026-12-17 22:22	1 spec	0	0	test			3.268	1.940		3.268	tokens,ai
+2026-12-17 22:22	1 spec	0	0	test			2.241	1.470		2.241	tokens,ai
+2026-12-17 22:22	1 spec	0	0	test			1.844	1.370		1.844	tokens,ai
+2026-12-17 22:22	3 specs	0	0	test			1.239	0.970		1.239	tokens,ai
+2026-12-17 22:22	16 specs	0	0	test			1.237	0.520		1.237	tokens,ai
+2026-12-17 22:22	3 specs	0	0	test			0.831	0.510		0.831	tokens,ai
+2026-12-17 22:22	1 spec	0	0	test			1.439	1.000		1.439	tokens,ai
+2026-12-17 22:23	1 spec	0	0	test			2.682	1.610		2.682	tokens,ai
+2026-12-17 22:23	1 spec	0	0	test			4.515	1.420		4.515	tokens,ai
+2026-12-17 22:28	R0323: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
