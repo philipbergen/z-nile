@@ -122,3 +122,11 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-17 14:18	1 spec	0	0	test			8.320	1.310		8.320	tokens,ai
 2026-12-17 14:18	5 runs	0	0	other			70.862	46.260			tokens,ai
 2026-12-17 14:22	R0295: wire c0606/c0608 into d0535 depends_on and Overrides	0	0	code-review							tokens,wall,cpu,ai
+2026-12-17 14:25	affected	0	0	test			149.478	24.430		149.478	tokens,ai
+2026-12-17 14:25	3 specs	0	0	test			50.061	1.430		50.061	tokens,ai
+2026-12-17 14:27	affected	0	0	test			55.527	19.710		55.527	tokens,ai
+2026-12-17 14:28	13 specs	0	0	test			49.003	1.450		49.003	tokens,ai
+2026-12-17 14:30	1 spec	0	0	test			12.407	0.870		12.407	tokens,ai
+2026-12-17 14:37	8 specs	0	0	test			57.130	1.290		57.130	tokens,ai
+2026-12-17 14:33	9 runs	0	0	other			361.667	67.060			tokens,ai
+2026-12-17 14:37	R0295: final-review-002	0	0	code-review							tokens,wall,cpu,ai
