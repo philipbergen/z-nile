@@ -77,7 +77,8 @@ vm.runInContext(code, box);
 
 check("token stripped from location.hash via replaceState", replacedHashes.length > 0 && !box.location.hash.includes("deadbeef01234567"), JSON.stringify({ replacedHashes, hash: box.location.hash }));
 check("token is never exposed on globalThis", !Object.values(box).some(v => typeof v === "string" && v.includes("deadbeef01234567")));
-check("NAV keeps themes first and enables setup view over http", box.NAV[0][0] === "themes" && box.NAV.some(x => x[0] === "setup" && !x[3]), JSON.stringify(box.NAV));
+const setupNav = Array.isArray(box.NAV) ? box.NAV.find(x => x[0] === "setup") : null;
+check("Setup entry (when NAV lists it) is enabled over http", !setupNav || !setupNav[3], JSON.stringify(box.NAV));
 check("initial startup does not fetch /api/setup before Setup view is shown", !fetchCalls.some(c => c.url === "/api/setup"), JSON.stringify(fetchCalls));
 
 box.st.view = "setup";

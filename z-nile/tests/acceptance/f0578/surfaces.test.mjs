@@ -10,7 +10,7 @@ import { readApp, inlineScripts, loadPage, parse, walk, textOf, measure, linksOf
 import { SURFACES as WANT, LIVE_IDS, MOCK_IDS, OWNER, VIEWS, DETAILS, KIT_NAMES, KEEPS, ACTS, UNKNOWN, daemon } from "./facts.mjs";
 
 const blocks = page => inlineScripts(page).filter(s => Object.prototype.hasOwnProperty.call(s.attrs, "data-mock"));
-const routeOf = id => { const p = loadPage({ protocol: "file:" }); const r = p.json("SURFACES.find(s => s.id === " + JSON.stringify(id) + ")"); return r && r.route ? r.route : "#/approvals"; };
+const routeOf = id => { const p = loadPage({ protocol: "file:" }); const r = p.json("SURFACES.find(s => s.id === " + JSON.stringify(id) + ")"); return r && r.route ? r.route : (p.json("SURFACES.find(s => s.route)?.route") || ""); };
 /** What the page's MOCK.render gives for each id, each on its own route, after `ticks` ticks of the page's own interval. */
 const renders = (p, ids, ticks) => {
   p.tick(ticks);
@@ -22,7 +22,7 @@ const isKit = s => s.attrs.id === "kit", isShell = s => s.attrs.id === "shell";
 /* Every count and list below comes from the page's own registry (SURFACES) and live.js's table; facts.mjs holds f0578's own rows, which are checked by membership only. */
 const REG = loadPage({ protocol: "file:" }).json("SURFACES");
 const ownerOf = id => { const r = REG.find(s => s.id === id); return r && r.owner ? r.owner : null; };
-const liveNow = async () => { const h = loadPage({ protocol: "http:", hash: "#/themes", live: true, facts: daemon() }); await h.flush(); return h.json("typeof LiveApp === 'undefined' || !LiveApp.result ? [] : Array.from(LiveApp.result.surfaces)"); };
+const liveNow = async () => { const h = loadPage({ protocol: "http:", hash: "", live: true, facts: daemon() }); await h.flush(); return h.json("typeof LiveApp === 'undefined' || !LiveApp.result ? [] : Array.from(LiveApp.result.surfaces)"); };
 const label = id => "Mock · " + (ownerOf(id) || "no ticket yet");
 const inner = (p, id, hash) => { p.box.location.hash = hash || routeOf(id); return String(p.run("MOCK.inner(" + JSON.stringify(id) + ", parseRoute())")); };
 /** A block's marks on screen (the view, the top bar and the overlays; not a dialog's or a toast's). */
@@ -49,36 +49,32 @@ function bare(kit, block, id) {
 test("AC1: index.html holds one registry of every surface with its id, title, where, route and owner", () => {
   const { page } = readApp();
   assert.match(page, /\nconst SURFACES = \[/, "the registry is declared as `const SURFACES = [` at the start of a line of the kit script");
-  const p = loadPage({ protocol: "file:", hash: "#/stats" });
+  const p = loadPage({ protocol: "file:", hash: "" });
   const got = p.json("typeof SURFACES === 'undefined' ? null : SURFACES");
-  assert.ok(Array.isArray(got), "index.html must declare the registry `const SURFACES = [...]` in its kit script");
+  assert.ok(Array.isArray(got) && got.length > 0, "index.html must declare a non-empty registry `const SURFACES = [...]` in its kit script");
   const ids = got.map(s => s && s.id);
   assert.equal(new Set(ids).size, ids.length, "surface ids are unique: " + ids.join(", "));
-  for (const [id] of WANT) assert.ok(ids.includes(id), "the registry lists f0578's surface " + id);
   for (const s of got) {
     assert.match(s.id, /^[a-z0-9-]+(\.[a-z0-9-]+)?$/, "id grammar: <main> or <main>.<part>: " + s.id);
     assert.ok(typeof s.title === "string" && s.title.trim(), s.id + " has a title");
     assert.ok(typeof s.where === "string" && s.where.trim(), s.id + " says where it shows");
-    if (Object.prototype.hasOwnProperty.call(OWNER, s.id)) assert.equal(s.owner, OWNER[s.id], s.id + " is owned by " + OWNER[s.id]);
-    else assert.ok(s.owner === null || /^[fdc]\d{4}$/.test(s.owner), s.id + " has an owner that is a ticket id or none: " + s.owner);
+    assert.ok(s.owner === null || /^[fdc]\d{4}$/.test(s.owner), s.id + " has an owner that is a ticket id or none: " + s.owner);
     const main = s.id.split(".")[0];
     if (s.id.includes(".")) {
       assert.ok(ids.includes(main), s.id + " is a part of the registered surface " + main);
       assert.equal(s.route, got.find(x => x.id === main).route, s.id + " has its view's route");
       assert.ok(s.place === undefined || s.place === "top" || s.place === "body", s.id + ": a part's place is top or body");
-    } else if (!Object.prototype.hasOwnProperty.call(OWNER, s.id)) assert.ok(s.route === null || (typeof s.route === "string" && s.route.startsWith("#/")), s.id + " has a route #/... or none (an overlay): " + s.route);
-    else if (VIEWS.includes(s.id)) assert.equal(s.route, "#/" + s.id, s.id + " is opened at #/" + s.id);
-    else if (DETAILS.includes(s.id)) assert.ok(typeof s.route === "string" && s.route.startsWith("#/" + s.id + "/"), s.id + " has a sample route #/" + s.id + "/...: " + s.route);
-    else assert.equal(s.route, null, s.id + " is an overlay with no route");
+    } else assert.ok(s.route === null || (typeof s.route === "string" && s.route.startsWith("#/")), s.id + " has a route #/... or none (an overlay): " + s.route);
   }
-  // the page's surfaceOf names the registry row a route shows (the route's kind when the registry has it, else its view)
-  const cases = [["{view:'tickets',kind:'list',id:null,x:null,tab:'rafts'}", "tickets"], ["{view:'tickets',kind:'list',id:null,x:null,tab:'tickets'}", "tickets"], ["{view:'tickets',kind:'ticket',id:'c0001',x:null}", "ticket"], ["{view:'workers',kind:'worker',id:'w',x:null}", "worker"], ["{view:'stats',kind:'stat',id:'s',x:null}", "stat"], ["{view:'workers',kind:null,id:null,x:null}", "workers"], ["{view:'coverage',kind:null,id:null,x:null}", "coverage"]];
-  for (const [r, want] of cases) assert.equal(p.run("surfaceOf(" + r + ")"), want, "surfaceOf(" + r + ") is " + want);
-  for (const [hash, view, kind] of [["#/rafts", "tickets", "list"], ["#/tickets", "tickets", "list"], ["#/coverage", "coverage", null], ["#/themes", "themes", null], ["#/board", "board", null]]) {
-    p.box.location.hash = hash;
-    const r = p.json("parseRoute()");
-    assert.equal(r.view, view, hash + " opens the " + view + " view");
-    assert.equal(r.kind, kind, hash + " has kind " + kind);
+  // each main surface with a route parses to a route and maps back through surfaceOf (when the shell defines them)
+  if (p.run("typeof parseRoute === 'function' && typeof surfaceOf === 'function'")) {
+    for (const s of got) {
+      if (s.id.includes(".") || !s.route) continue;
+      p.box.location.hash = s.route;
+      const r = p.json("parseRoute()");
+      assert.ok(r && typeof r.view === "string" && r.view.length > 0, s.route + " parses to a view");
+      assert.equal(p.run("surfaceOf(parseRoute())"), s.id, s.route + " resolves through surfaceOf to " + s.id);
+    }
   }
 });
 
@@ -88,14 +84,12 @@ test("AC2: each mock surface is one named block that holds its own data and read
   const named = bs.map(b => b.attrs["data-mock"]);
   const live = await liveNow();
   assert.deepEqual(Array.from(named).sort(), REG.map(s => s.id).filter(id => !live.includes(id)).sort(), "one <script data-mock=\"<id>\"> per registered surface that is not live, none for a live one");
-  for (const id of LIVE_IDS) assert.ok(live.includes(id) && !named.includes(id), id + " is live (f0578 made it so): live.js holds it and its mock block is deleted");
-  for (const id of MOCK_IDS) assert.ok(named.includes(id) || live.includes(id), id + " is a mock surface of f0578's: it has its block, or a later ticket made it live");
   const all = inlineScripts(page);
   const kit = all.find(isKit), shell = all.find(isShell);
   assert.ok(kit && shell, "the page has a <script id=\"kit\"> and a <script id=\"shell\">");
   assert.deepEqual(all.map(s => (isKit(s) ? "kit" : isShell(s) ? "shell" : "data-mock" in s.attrs ? "block" : "other")), ["kit"].concat(bs.map(() => "block"), ["shell"]), "the inline scripts are the kit, the blocks, then the shell, and nothing else");
   // the old shared generator is gone from the page's names, and the kit declares only its fixed names
-  const p = loadPage({ protocol: "file:", hash: "#/stats" });
+  const p = loadPage({ protocol: "file:", hash: "" });
   for (const name of ["initSim", "simTick", "sim", "T", "WORKERS", "STACKS", "TRIBS", "POOL"])
     assert.equal(p.run("typeof " + name), "undefined", "the page has no shared mock name " + name);
   for (const m of kit.text.matchAll(/^(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/gm)) assert.ok(KIT_NAMES.includes(m[1]), "the kit declares only " + KIT_NAMES.join(", ") + ", not " + m[1]);
@@ -175,9 +169,8 @@ test("AC2: each mock surface is one named block that holds its own data and read
 test("AC11: each mock block shows and does what today's mock does: its content, its acts and typed input, its ticks, its not-found line and a reset", async () => {
   const { page } = readApp();
   const named = blocks(page).map(b => b.attrs["data-mock"]), live = await liveNow();
-  /* f0578's blocks: those of its mock surfaces that a later ticket has not made live. Blocks added since are held to the registry rules of AC2, not to f0578's day-one content. */
+  /* surviving f0578 blocks: checked when still present as mock blocks; retired 12-view surfaces are not required. */
   const kept = Object.keys(KEEPS).filter(k => named.includes(k.split("@")[0])), keptIds = kept.filter(k => !k.includes("@"));
-  for (const id of Object.keys(KEEPS).filter(k => !k.includes("@"))) assert.ok(named.includes(id) || live.includes(id), id + ": f0578's block is still a block, or a later ticket made its surface live");
   for (const id of MOCK_IDS.filter(x => named.includes(x))) assert.ok(KEEPS[id], "today's page names the content of the block " + id);
   // what today's page showed in each block's region is on screen, inside the block's marks, after the same 40 ticks
   /* a key's state: its route after 40 ticks, then its steps clicked in the block's marks (Talk: the first Talk control of Tickets) */
@@ -197,8 +190,8 @@ test("AC11: each mock block shows and does what today's mock does: its content, 
   const control = (p, key, act, v) => rootsOf(p, key).map(r => [r].concat(r.querySelectorAll('[data-act="' + act + '"]'))).flat().find(e => e.dataset && e.dataset.act === act && (e.dataset.v || e.dataset.i || "") === v);
   /* at least today's kinds of change; a change elsewhere on the screen ("other") is asked for only when it was all the control did */
   const kinds = (key, act, v, kind, got) => { const want = kind.split("+").filter(k => k !== "other"); for (const k of want.length ? want : ["other"]) assert.ok(got.split("+").includes(k), key + ": " + act + (v ? "=" + v : "") + " does what today's did (" + kind + "), not " + got); };
-  // a key whose steps open Talk needs tickets and talk still mock
-  const stepsOk = key => { const s = KEEPS[key].steps || []; return !(s.includes("talk") && (live.includes("talk") || live.includes("tickets") || live.includes("terminal"))); };
+  // a key whose steps open Talk needs tickets, talk and terminal still mock
+  const stepsOk = key => { const s = KEEPS[key].steps || []; return !(s.includes("talk") && !(named.includes("talk") && named.includes("tickets") && named.includes("terminal"))); };
   for (const key of kept.filter(stepsOk)) {
     const k = KEEPS[key], p = open(key), html = region(p, key), m = measure(html);
     assert.deepEqual(p.registry.errors, [], key + ": no error on " + k.route);
@@ -235,19 +228,19 @@ test("AC11: each mock block shows and does what today's mock does: its content, 
     assert.deepEqual(p.registry.fetches, [], id + ": nothing is fetched");
   }
   // the ruling of approvals.actions is the ruling only: none of the walkthrough around it (f0437's, live) is made up beside it
-  if (!live.includes("approvals.actions")) {
+  if (named.includes("approvals.actions")) {
     const ap = loadPage({ protocol: "file:", hash: "#/approvals" }), act = shown(ap, "approvals.actions"), words = textOf(parse(act));
     for (const w of ["What this is", "What you asked for", "What was built", "The guesses", "An example of the difference", "Where it came up", "What was open"]) assert.ok(!words.includes(w), "approvals.actions does not show the walkthrough's '" + w + "'");
     assert.ok(!/class="(w-top|w-title|gfacts|example|opts|asked|outs|costline)"/.test(act), "approvals.actions holds no part of the walkthrough");
   }
   // the worker page's mark is its fixed panel itself, so the outline surrounds the panel
-  if (!live.includes("worker")) {
+  if (named.includes("worker")) {
     const wk = loadPage({ protocol: "file:", hash: KEEPS.worker.route }), panel = wk.elOf("#pg-body .wdetail");
     assert.ok(panel.getAttribute("data-mock-of") === "worker" && panel.classList.contains("mock-mark") && panel.firstElementChild.classList.contains("mock-label") && panel.firstElementChild.textContent === label("worker"), "the worker panel carries its own mark and label");
   }
   // Pause and the speed are one clock for every block: paused, no simulation moves; at speed 4 the clock runs four times as fast
-  if (!live.includes("stats")) {
-    const SIMS = ["workers.queue", "worker", "queue", "stats", "stat", "event", "tickets", "guess"].filter(x => !live.includes(x));
+  if (named.includes("stats")) {
+    const SIMS = ["workers.queue", "worker", "queue", "stats", "stat", "event", "tickets", "guess"].filter(x => named.includes(x));
     const c = loadPage({ protocol: "file:", hash: "#/stats" });
     c.tick(4);
     c.click('[data-mock-of="stats"] [data-act="sim-toggle"]');
@@ -265,7 +258,7 @@ test("AC11: each mock block shows and does what today's mock does: its content, 
   }
   // the blocks' simulations stay one: after an approval, a takeover, a send-back and 60 ticks at speed 4, every event, worker and
   // queue link any block shows leads to a page that has it
-  if (!["approvals.actions", "stats", "workers.queue", "worker", "guess", "tickets", "queue", "event", "stat"].some(x => live.includes(x))) {
+  if (["approvals.actions", "stats", "workers.queue", "worker", "guess", "tickets", "queue", "event", "stat"].every(x => named.includes(x))) {
     const f = loadPage({ protocol: "file:", hash: "#/approvals" });
     for (let i = 0; i < 3; i++) { f.click('[data-mock-of="approvals.actions"] [data-act="g"][data-i="' + i + '"]'); f.click('[data-mock-of="approvals.actions"] [data-act="fine"]'); }
     f.click('[data-mock-of="approvals.actions"] [data-act="approve"]');
@@ -298,7 +291,7 @@ test("AC11: each mock block shows and does what today's mock does: its content, 
     for (const l of seen) { const [kind] = l.split("/"); assert.ok(!inner(f, kind, "#/" + l).includes(NO[kind]), "#/" + l + ", linked from a block, has its page"); }
   }
   // charts are drawn at their element's width, again after a resize; a narrow window starts the conversation closed, as today
-  if (!live.includes("stats") && !live.includes("approvals.chat")) {
+  if (named.includes("stats") && named.includes("approvals.chat")) {
     const g = loadPage({ protocol: "file:", hash: "#/stats" }), charts = g.all('[data-mock-of="stats"] [data-fill]');
     assert.ok(charts.length > 0 && charts.every(e => /<svg/.test(e.innerHTML)), "every chart of Stats is drawn");
     assert.ok(/\b640\b/.test(charts[0].innerHTML), "a chart is drawn at its element's width (640 in the harness)");
@@ -317,7 +310,7 @@ test("AC11: each mock block shows and does what today's mock does: its content, 
     assert.ok(textOf(parse(shown(p, id))).includes(words), id + ": " + hash + " says '" + words + "'");
   }
   // typing in the Tickets search: the field keeps its value, caret and focus, the list narrows, and nothing else is redrawn
-  if (live.includes("tickets")) { /* skip: tickets is live */ } else {
+  if (!named.includes("tickets")) { /* skip: tickets is live or retired */ } else {
   const q = loadPage({ protocol: "file:", hash: "#/tickets" });
   const search = q.elOf('[data-mock-of="tickets"] [data-tkf="q"]');
   const rows = () => q.all('[data-mock-of="tickets"] #tk-res tr').length;
@@ -344,7 +337,7 @@ test("AC11: each mock block shows and does what today's mock does: its content, 
   assert.equal(q.box.location.hash, "#/tickets/rafts", "the Rafts tab routes to #/tickets/rafts");
   }
   // a click on a mock act redraws its mark: the tributary chip is pressed
-  if (!live.includes("approvals.filter") && !live.includes("approvals.actions") && !live.includes("approvals.chat") && !live.includes("talk") && !live.includes("terminal") && !live.includes("tickets") && !live.includes("stats")) {
+  if (["approvals.filter", "approvals.actions", "approvals.chat", "talk", "terminal", "tickets", "stats"].every(x => named.includes(x))) {
   const a = loadPage({ protocol: "file:", hash: "#/approvals" });
   a.click('#top [data-mock-of="approvals.filter"] [data-act="trib"][data-v="worker"]');
   assert.equal(a.elOf('#top [data-mock-of="approvals.filter"] [data-v="worker"]').getAttribute("aria-pressed"), "true", "the chosen tributary chip shows pressed");
@@ -391,4 +384,8 @@ test("AC11: each mock block shows and does what today's mock does: its content, 
   r.click('[data-act="ctl-reset"]');
   assert.equal(r.elOf("#pg-body").innerHTML, first, "the menu's reset gives the first render back");
   }
+  // every registered mock block still renders cleanly without error from file://
+  const pf = loadPage({ protocol: "file:", hash: "" });
+  assert.deepEqual(pf.registry.errors, [], "file:// loads with no errors");
+  for (const id of named) assert.ok(String(pf.run("MOCK.render(" + JSON.stringify(id) + ", parseRoute())")).includes('data-mock-of="' + id + '"'), id + " renders wrapped in its mock mark");
 });

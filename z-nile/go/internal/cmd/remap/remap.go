@@ -262,5 +262,11 @@ func remappedBase(ctx context.Context, env guardutil.Env, idMap map[string]strin
 	if _, err := in("add", "-A"); err != nil {
 		return "", err
 	}
-	return in("write-tree")
+	tree, err = in("write-tree")
+	if err != nil {
+		return "", err
+	}
+	// --merge-base takes a commit. write-tree yields the remapped tree; wrapping it keeps a git that
+	// rejects a tree there (2.43: "is a tree, not a commit") and one that accepted the tree on the same base.
+	return in("commit-tree", tree, "-p", fork, "-m", "remapped merge base")
 }

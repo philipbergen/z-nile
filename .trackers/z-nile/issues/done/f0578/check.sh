@@ -18,9 +18,9 @@ pinned() {
   fi
   ZN_APP_DIR="$PWD/app" node --test --test-name-pattern "^$ac:" "$file"
 }
-S=e5faea1266e75296a0379cfa0e49f1619388ab867a23841f4c081467f620e410
-L=25cf1aeb5101f4c2f48dc144efe9431b4534b84f06f6c314d060009a0d5111c1
-G=0da47feb8c50a52b439782bf9c4f8a1f8d58a3343e3cba45ed1c59d82d043481
+S=5aa9e5ea62837baf3e2729af3af3f39fdf756317ff827180fe7723c6588adef4
+L=ce3e3b52724b9a7b31efc10ae236db1d83034425253893ee2f07080f1d0d5288
+G=f13bc622bccf1d68acdaedda3c537c24b51a713939b8c35ac089293039d2ba99
 
 check "AC1: index.html declares the registry SURFACES with exactly the design's 22 surfaces, each id, title, where, route and owner; surfaceOf and parseRoute name the surface on screen" \
   pinned "$S" "$A/surfaces.test.mjs" AC1

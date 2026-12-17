@@ -180,7 +180,7 @@ ok) ok ;;
 fail) echo boom >&2; exit 1 ;;
 quota) echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"five_hour","resetsAt":1}}'; sleep 20 ;;
 cap) echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":20000,"output_tokens":1}}}'; sleep 20 ;;
-script) sh "$FAKE_DIR/script.sh" >> "$FAKE_DIR/log" 2>&1; echo "script=$?" >> "$FAKE_DIR/log"; ok ;;
+script) bash "$FAKE_DIR/script.sh" >> "$FAKE_DIR/log" 2>&1; echo "script=$?" >> "$FAKE_DIR/log"; ok ;;
 prose) n=1; while [ -f "$FAKE_DIR/said-$n" ]; do n=$((n+1)); done; : > "$FAKE_DIR/said-$n"; cat "$FAKE_DIR/prose-$n" ;;
 esac
 `

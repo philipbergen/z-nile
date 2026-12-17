@@ -319,6 +319,7 @@ z-nile/go/internal/testpool/sweep_darwin.go
 z-nile/go/internal/testpool/sweep_other.go
 z-nile/go/internal/testpool/treemode_go124.go
 z-nile/go/internal/testpool/treemode_go125.go
+z-nile/go/internal/testpool/treemode_linux.go
 z-nile/go/internal/testpool/types.go
 z-nile/go/internal/testpool/worker.go
 z-nile/go/internal/trackerstate/bindvet.go

@@ -1,0 +1,5 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-16 15:06	1 spec	0	0	test			4.060	6.610		4.060	tokens,ai
+2026-12-16 15:06	1 spec	0	0	test			2.837	2.640		2.837	tokens,ai
+2026-12-16 15:06	2 specs	0	0	test			2.637	2.760		2.637	tokens,ai
+2026-12-16 15:09	R0316: questions — c0631 pin digests stale after c0609	481	379	build							tokens,wall,cpu,ai

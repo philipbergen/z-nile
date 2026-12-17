@@ -1,0 +1,27 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-17 05:17	1 spec	0	0	test			1.603	1.600		1.603	tokens,ai
+2026-12-17 05:17	1 spec	0	0	test			3.004	3.270		3.004	tokens,ai
+2026-12-17 05:17	2 specs	0	0	test			3.205	3.960		3.205	tokens,ai
+2026-12-17 05:23	static	0	0	test			14.621	22.240		14.621	tokens,ai
+2026-12-17 05:26	c0631: compare RLIMIT_CPU with math.MaxInt64 so znlive builds on Linux	9	5	build							tokens,wall,cpu,ai
+2026-12-17 05:26	1 spec	0	0	test			1.802	2.120		1.802	tokens,ai
+2026-12-17 05:26	1 spec	0	0	test			2.803	2.830		2.803	tokens,ai
+2026-12-17 05:26	2 specs	0	0	test			3.004	3.660		3.004	tokens,ai
+2026-12-17 05:33	static	0	0	test			70.734	215.790		70.734	tokens,ai
+2026-12-17 05:34	c0631: compare the test CPU cap with math.MaxInt64	2	1	build							tokens,wall,cpu,ai
+2026-12-17 05:34	1 spec	0	0	test			1.201	1.250		1.201	tokens,ai
+2026-12-17 05:34	1 spec	0	0	test			2.803	2.870		2.803	tokens,ai
+2026-12-17 05:34	2 specs	0	0	test			3.204	3.860		3.204	tokens,ai
+2026-12-17 05:41	static	0	0	test			46.892	130.370		46.892	tokens,ai
+2026-12-17 06:45	10 runs	0	0	other			37.292	109.600			tokens,ai
+2026-12-17 06:47	c0631: make the Go suite pass on Linux	113	5	build							tokens,wall,cpu,ai
+2026-12-17 06:47	1 spec	0	0	test			2.003	2.200		2.003	tokens,ai
+2026-12-17 06:47	1 spec	0	0	test			3.004	3.110		3.004	tokens,ai
+2026-12-17 06:47	2 specs	0	0	test			3.404	4.390		3.404	tokens,ai
+2026-12-17 06:54	static	0	0	test			49.490	140.030		49.490	tokens,ai
+2026-12-17 06:54	1 spec	0	0	test			1.402	1.290		1.402	tokens,ai
+2026-12-17 06:54	1 spec	0	0	test			1.602	1.570		1.602	tokens,ai
+2026-12-17 06:54	1 spec	0	0	test			1.402	1.350		1.402	tokens,ai
+2026-12-17 06:54	1 spec	0	0	test			3.404	3.300		3.404	tokens,ai
+2026-12-17 06:54	4 specs	0	0	test			3.205	4.010		3.205	tokens,ai
+2026-12-17 06:54	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

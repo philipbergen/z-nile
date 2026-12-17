@@ -37,6 +37,13 @@ func newFake(t *testing.T, embedded bool) *fake {
 	f := &fake{}
 	// The test process's own PATH holds a decoy lune first (TestMain), so a zn that looked `lune` up there would be
 	// caught on every machine, with or without a real Lune installed.
+	// HOME holds the same identity TestMain gives the process. A host whose name has no dot (this Linux VM is
+	// "cursor") cannot invent an email, and git commit-tree then refuses. An explicit config keeps Mac, where the
+	// name does have a dot, on the same identity.
+	home := resolved(t)
+	if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = T\n\temail = t@users.noreply.github.com\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	lune := []byte("#!/bin/sh\n")
 	tarBytes := packTree(t)
 	p := payload.Payload{Lune: lune, Tar: tarBytes, ID: payload.ID(lune, tarBytes)}
@@ -46,7 +53,7 @@ func newFake(t *testing.T, embedded bool) *fake {
 			f.execs = append(f.execs, execCall{path, argv, env})
 			return f.err
 		},
-		env:    []string{"HOME=" + resolved(t), "PATH=/usr/bin:/bin"},
+		env:    []string{"HOME=" + home, "PATH=/usr/bin:/bin"},
 		cwd:    func() (string, error) { return resolved(t), nil },
 		chdir:  func(string) error { return nil },
 		stdout: &f.out,

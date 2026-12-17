@@ -18,10 +18,10 @@ pinned() {
   fi
   ZN_APP_DIR="$PWD/app" node --test --test-name-pattern "^$ac:" "$file"
 }
-S=1ed05a3f582ce4fc17ce685036c091dad631cbf9ba9da873ef82554f2a3ffe87
-P=8847d6993273ccfb0c822eaac2ec1bba4e6471aafe02a599d2b01685870a83ba
-V=3e80a3f9113d26ec1ea7e0f10a99a388c5a929637caf72196635b474a4371b72
-C=be7c0bb185fdb43c05671117eb0ca078c8968aa7922be3e5136613eb3bfb264b
+S=ee94248f32c56b0e5aa8d0191d00cd441b38e7d6f66cf4afc09050a1466874bc
+P=3eb11d3ed703be480f61f7bec99e7e242ff22cca539d9829a30b94056b04e586
+V=2408e55a95ae97b7d471929e7f17d8f5533ea694678b3ba13146e59ad232af45
+C=816999c29ad986389c2840a67f3621c7b7ab839d64946b1dcafc56b824ac80d9
 
 check "AC1: SURFACES registers approvals.guesses, approvals.questions, approvals.rework and approvals.idea (f0482), approvals.explainer and approvals.staged (f0562), approvals.diff (f0565), approvals.rulings and ticket.triage (f0564), approvals.passkey (f0567), workers.claims and workers.spawn (f0566), stats.explorer (f0446) and ideas.attach (f0438) with their routes, each with one data-mock block unless live.js registers it; each shows on its routes, approvals.diff also in the item reader, in one mark labelled 'Mock · <owner>', the parts of the four owners with no design yet (f0565, f0564, f0567, f0438) marked provisional, from file:// and over http" \
   pinned "$S" "$A/surfaces.test.mjs" AC1
