@@ -1,6 +1,6 @@
 --!strict
 -- c0490: AC7: publish retries 409 (retrySeconds) and 429/5xx (transientSeconds) within one MAX_ATTEMPTS budget.
-local OpenCloud = require("@scripts/lib/opencloud")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local t = require("@tests/lib/t")
 
 local KEY = "SECRET-KEY-0123456789"

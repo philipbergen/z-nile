@@ -35,7 +35,7 @@ func setupCheckRepo(t *testing.T, script string) string {
 	return dir
 }
 
-func TestCheckRunsAndPreservesExit75AndRefusesACList(t *testing.T) {
+func TestCheckRunsReadsExit75AsRedAndRefusesACList(t *testing.T) {
 	dir := setupCheckRepo(t, "#!/usr/bin/env bash\necho ok\nexit 0\n")
 	var out, errBuf bytes.Buffer
 	env := guardutil.Env{RepoRoot: dir, Environ: gittest.Env(t), Stdout: &out, Stderr: &errBuf}
@@ -52,15 +52,11 @@ func TestCheckRunsAndPreservesExit75AndRefusesACList(t *testing.T) {
 		t.Fatalf("expected exit 1 with AC_LIST=1, got %d", code)
 	}
 
-	// Exit 75 preserved.
+	// c0545: a check that exits 75 is red like any other.
 	dir75 := setupCheckRepo(t, "#!/usr/bin/env bash\nexit 75\n")
 	errBuf.Reset()
 	env75 := guardutil.Env{RepoRoot: dir75, Environ: gittest.Env(t), Stdout: &out, Stderr: &errBuf}
-	if code := Run(context.Background(), env75, []string{"c0001"}); code != deliveryutil.ExitNotStarted {
-		t.Fatalf("expected exit 75 preserved, got %d", code)
-	}
-	// F1 (final-review-001): the not-started line sh.exitIfNotStarted prints, once.
-	if got := errBuf.String(); !strings.HasSuffix(got, deliveryutil.NotStartedMessage+"\n") || strings.Count(got, "the gate did not start") != 1 {
-		t.Fatalf("exit 75 must say the gate did not start, once: %q", got)
+	if code := Run(context.Background(), env75, []string{"c0001"}); code != 1 {
+		t.Fatalf("expected a plain failure (1), got %d (%s)", code, errBuf.String())
 	}
 }

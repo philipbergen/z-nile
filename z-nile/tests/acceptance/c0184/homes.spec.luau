@@ -8,7 +8,7 @@
 local fs = require("@lune/fs")
 local home = require("@tests/lib/home")
 local process = require("@lune/process")
-local projects = require("@znile/engine/projects")
+local projects = require("@tests/lib/testprojects")
 local t = require("@tests/lib/t")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))

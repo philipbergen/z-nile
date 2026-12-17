@@ -1,0 +1,72 @@
+$ zn migrate
+exit 1
+--- stdout
+--- stderr
+migrate must run inside a worktree: cd "$(./zn worktree <target>)"
+$ zn migrate  (in .worktree/job)
+exit 1
+--- stdout
+.trackers/z-nile/issues/c0013/c0013-legacy-name.md -> .trackers/z-nile/issues/c0013/c0013.md
+--- stderr
+.trackers/z-nile/issues/c0014/c0014-bare.md: no frontmatter; add one (id, title, slug) by hand
+--- git status --short
+RM .trackers/z-nile/issues/c0013/c0013-legacy-name.md -> .trackers/z-nile/issues/c0013/c0013.md
+--- file .worktree/job/.trackers/z-nile/issues/c0013/c0013.md
+---
+id: c0013
+type: chore
+title: Legacy
+raft: 
+depends_on: []
+emergent: false
+design: draft
+created: <DAY>
+idea: challenged
+risk: normal
+size: 40
+status: new-<WORDS>
+slug: legacy-name
+---
+
+# c0013: Legacy
+
+## Problem
+- The  is missing.
+
+## Non-goals
+- None.
+
+## Solution
+- Add the .
+
+## Design
+One small change in `z-nile/lib/x.sh`.
+
+### Touched modules
+- `z-nile/lib/x.sh`
+
+## Regression guard
+Overrides: none
+
+## Test plan
+- acceptance/ok.spec.luau :: holds -> AC1
+Mutants: mutants.md
+
+## Acceptance criteria
+
+### Checked
+- AC1: it holds
+
+### Judged
+none
+
+### Observed
+none
+
+## Open to the human
+none
+$ zn migrate  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+.trackers/z-nile/issues/c0014/c0014-bare.md: no frontmatter; add one (id, title, slug) by hand

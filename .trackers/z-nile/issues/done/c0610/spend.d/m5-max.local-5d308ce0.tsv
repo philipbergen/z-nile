@@ -1,0 +1,90 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-16 02:48	1 spec	0	0	test			4.656	4.770		4.656	tokens,ai
+2026-12-16 02:48	1 spec	0	0	test			7.488	4.540		7.488	tokens,ai
+2026-12-16 02:49	1 spec	0	0	test			31.182	45.660		31.182	tokens,ai
+2026-12-16 02:49	1 spec	0	0	test			23.695	57.140		23.695	tokens,ai
+2026-12-16 02:49	1 spec	0	0	test			1.829	1.360		1.829	tokens,ai
+2026-12-16 02:50	2 specs	0	0	test			3.655	3.270		3.655	tokens,ai
+2026-12-16 02:58	1 spec	0	0	test			9.952	7.170		9.952	tokens,ai
+2026-12-16 02:58	1 spec	0	0	test			7.718	12.340		7.718	tokens,ai
+2026-12-16 02:58	1 spec	0	0	test			10.523	9.700		10.523	tokens,ai
+2026-12-16 03:02	1 spec	0	0	test			205.490	1289.470		205.490	tokens,ai
+2026-12-16 03:02	1 spec	0	0	test			3.485	2.600		3.485	tokens,ai
+2026-12-16 03:02	2 specs	0	0	test			3.504	3.310		3.504	tokens,ai
+2026-12-16 03:06	1 spec	0	0	test			182.646	1237.400		182.646	tokens,ai
+2026-12-16 03:06	2 specs	0	0	test			2.447	2.100		2.447	tokens,ai
+2026-12-16 03:06	2 specs	0	0	test			2.263	2.060		2.263	tokens,ai
+2026-12-16 03:09	static	0	0	test			158.012	1552.420		158.012	tokens,ai
+2026-12-16 03:11	affected	0	0	test			60.478	187.010		60.478	tokens,ai
+2026-12-16 03:14	18 specs	0	0	test			181.763	1475.820		181.763	tokens,ai
+2026-12-16 03:15	1 spec	0	0	test			7.159	6.350		7.159	tokens,ai
+2026-12-16 03:15	4 runs	0	0	other			33.566	172.250			tokens,ai
+2026-12-16 03:15	c0610: implement watcher excludes, stamping, fixture/TMPDIR cleanup, worktree-prune --all-merged, and ZN_SCRATCH_DIR	2483	34	build							tokens,wall,cpu,ai
+2026-12-16 03:22	1 spec	0	0	test			2.280	2.250		2.280	tokens,ai
+2026-12-16 03:22	1 spec	0	0	test			6.820	8.790		6.820	tokens,ai
+2026-12-16 03:22	1 spec	0	0	test			9.887	9.050		9.887	tokens,ai
+2026-12-16 03:23	1 spec	0	0	test			41.108	90.140		41.108	tokens,ai
+2026-12-16 03:23	1 spec	0	0	test			1.650	1.340		1.650	tokens,ai
+2026-12-16 03:23	2 specs	0	0	test			3.288	3.000		3.288	tokens,ai
+2026-12-16 03:23	1 spec	0	0	test			1.856	1.300		1.856	tokens,ai
+2026-12-16 03:24	1 spec	0	0	test			5.748	5.350		5.748	tokens,ai
+2026-12-16 03:24	1 spec	0	0	test			9.434	8.840		9.434	tokens,ai
+2026-12-16 03:24	1 spec	0	0	test			39.465	87.440		39.465	tokens,ai
+2026-12-16 03:24	1 spec	0	0	test			1.656	1.330		1.656	tokens,ai
+2026-12-16 03:24	2 specs	0	0	test			3.303	3.000		3.303	tokens,ai
+2026-12-16 03:28	22 specs	0	0	test			210.012	1572.550		210.012	tokens,ai
+2026-12-16 03:33	affected	0	0	test			243.814	1333.210		243.814	tokens,ai
+2026-12-16 03:33	2 specs	0	0	test			2.476	2.170		2.476	tokens,ai
+2026-12-16 03:20	2 runs	0	0	other			7.322	4.700			tokens,ai
+2026-12-16 03:33	c0610: restore zz-test skill docs and record verification log	2	0	build							tokens,wall,cpu,ai
+2026-12-16 03:33	1 spec	0	0	test			1.845	1.310		1.845	tokens,ai
+2026-12-16 03:33	1 spec	0	0	test			6.186	5.490		6.186	tokens,ai
+2026-12-16 03:34	1 spec	0	0	test			10.891	10.050		10.891	tokens,ai
+2026-12-16 03:34	1 spec	0	0	test			45.127	94.350		45.127	tokens,ai
+2026-12-16 03:34	1 spec	0	0	test			1.862	1.420		1.862	tokens,ai
+2026-12-16 03:34	2 specs	0	0	test			3.294	3.160		3.294	tokens,ai
+2026-12-16 03:41	static	0	0	test			377.909	1611.520		377.909	tokens,ai
+2026-12-16 03:41	1 spec	0	0	test			2.050	1.520		2.050	tokens,ai
+2026-12-16 03:41	1 spec	0	0	test			2.064	1.740		2.064	tokens,ai
+2026-12-16 03:41	1 spec	0	0	test			1.850	1.550		1.850	tokens,ai
+2026-12-16 03:41	1 spec	0	0	test			3.300	2.900		3.300	tokens,ai
+2026-12-16 03:42	8 specs	0	0	test			51.124	116.080		51.124	tokens,ai
+2026-12-16 03:42	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-16 03:48	affected	0	0	test			322.381	709.890		322.381	tokens,ai
+2026-12-16 03:48	1 spec	0	0	test			1.851	1.410		1.851	tokens,ai
+2026-12-16 03:48	1 spec	0	0	test			5.960	5.580		5.960	tokens,ai
+2026-12-16 03:48	1 spec	0	0	test			10.276	9.610		10.276	tokens,ai
+2026-12-16 03:49	1 spec	0	0	test			44.969	91.820		44.969	tokens,ai
+2026-12-16 03:49	1 spec	0	0	test			1.652	1.400		1.652	tokens,ai
+2026-12-16 03:49	2 specs	0	0	test			0.616	0.540		0.616	tokens,ai
+2026-12-16 03:49	2 specs	0	0	test			2.265	2.120		2.265	tokens,ai
+2026-12-16 03:49	R0307: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-16 03:57	1 spec	0	0	test			3.059	2.170		3.059	tokens,ai
+2026-12-16 03:58	1 spec	0	0	test			13.062	10.660		13.062	tokens,ai
+2026-12-16 03:58	1 spec	0	0	test			22.950	20.810		22.950	tokens,ai
+2026-12-16 03:59	1 spec	0	0	test			61.267	112.670		61.267	tokens,ai
+2026-12-16 03:59	1 spec	0	0	test			2.058	1.570		2.058	tokens,ai
+2026-12-16 03:59	2 specs	0	0	test			4.693	4.040		4.693	tokens,ai
+2026-12-16 04:04	affected	0	0	test			288.197	1549.450		288.197	tokens,ai
+2026-12-16 04:04	2 specs	0	0	test			2.282	2.110		2.282	tokens,ai
+2026-12-16 04:05	11 specs	0	0	test			34.019	157.130		34.019	tokens,ai
+2026-12-16 04:09	R0307: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-16 05:38	affected	0	0	test			350.901	1235.170		350.901	tokens,ai
+2026-12-16 05:38	1 spec	0	0	test			1.644	1.330		1.644	tokens,ai
+2026-12-16 05:38	1 spec	0	0	test			14.983	12.800		14.983	tokens,ai
+2026-12-16 05:38	1 spec	0	0	test			13.447	11.990		13.447	tokens,ai
+2026-12-16 05:39	1 spec	0	0	test			42.837	80.400		42.837	tokens,ai
+2026-12-16 05:39	1 spec	0	0	test			2.641	1.800		2.641	tokens,ai
+2026-12-16 05:39	2 specs	0	0	test			0.614	0.560		0.614	tokens,ai
+2026-12-16 05:39	2 specs	0	0	test			8.330	2.960		8.330	tokens,ai
+2026-12-16 05:40	affected	0	0	test			58.175	83.170		58.175	tokens,ai
+2026-12-16 05:40	1 spec	0	0	test			0.408	0.510		0.408	tokens,ai
+2026-12-16 05:40	1 spec	0	0	test			0.611	0.660		0.611	tokens,ai
+2026-12-16 05:41	1 spec	0	0	test			2.653	1.380		2.653	tokens,ai
+2026-12-16 05:41	1 spec	0	0	test			1.622	1.090		1.622	tokens,ai
+2026-12-16 05:41	1 spec	0	0	test			1.840	1.170		1.840	tokens,ai
+2026-12-16 05:41	2 specs	0	0	test			2.044	1.170		2.044	tokens,ai
+2026-12-16 05:41	2 specs	0	0	test			34.157	4.940		34.157	tokens,ai
+2026-12-16 05:48	affected	0	0	test			355.267	1219.610		355.267	tokens,ai
+2026-12-16 04:58	2 runs	0	0	other			2866.684	41.860			tokens,ai
+2026-12-16 05:48	R0307: bind c0610	2495	34	deliver	6775290	gemini-4-carbon-medium					wall,cpu,ai

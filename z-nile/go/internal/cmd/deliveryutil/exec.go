@@ -7,17 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"strings"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/stateutil"
-	"znile/internal/proc"
 )
-
-// ExitNotStarted is the gate-queue exit code when a check or gate did not start.
-const ExitNotStarted = proc.ExitLockHeld
 
 // LookPathInEnv delegates to stateutil.LookPathInEnv: a bare name resolves strictly against env's PATH and dir.
 func LookPathInEnv(name, dir string, env []string) (string, error) {
@@ -93,18 +88,6 @@ func GitLines(ctx context.Context, dir string, env []string, args ...string) ([]
 		}
 	}
 	return lines, nil
-}
-
-// NotStartedMessage is the line legacy Luau's sh.exitIfNotStarted writes to stderr before it exits 75.
-const NotStartedMessage = "the gate did not start: another gate held the machine; run it again (./zn gate-queue shows who runs)"
-
-// ExitGateNotStarted writes NotStartedMessage to stderr and returns ExitNotStarted, as sh.exitIfNotStarted does.
-func ExitGateNotStarted(stderr io.Writer) int {
-	if stderr == nil {
-		stderr = os.Stderr
-	}
-	_, _ = io.WriteString(stderr, NotStartedMessage+"\n")
-	return ExitNotStarted
 }
 
 // GitFailure formats a failed git run as legacy Luau's sh.git raises it: "git <args> failed (<code>):\n<stderr><stdout>".

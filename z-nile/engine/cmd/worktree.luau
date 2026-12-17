@@ -3,6 +3,7 @@
 local cliLib = require("../cli")
 local gitroot = require("../gitroot")
 local layergit = require("../layergit")
+local scratch = require("../scratch")
 local sh = require("../../lib/sh")
 local stdio = require("@lune/stdio")
 local store = require("../store")
@@ -52,6 +53,10 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	end
 	for _, w in gitroot.worktrees() do
 		if w.path == path then
+			local ok, err = scratch.stampNoIndex(`{root}/.worktree`)
+			if not ok then
+				cliLib.fail(err or `cannot stamp {root}/.worktree`)
+			end
 			print(path)
 			return
 		elseif branch and w.branch == branch then
@@ -80,6 +85,10 @@ return function(pos: { string }, opts: cliLib.Opts, _usage: string)
 	else
 		-- --no-track: a bare `git push` must not target origin/main before start or landing sets the upstream
 		sh.git({ "worktree", "add", "--no-track", "-b", branch :: string, path, base })
+	end
+	local ok, err = scratch.stampNoIndex(`{root}/.worktree`)
+	if not ok then
+		cliLib.fail(err or `cannot stamp {root}/.worktree`)
 	end
 	print(path)
 end

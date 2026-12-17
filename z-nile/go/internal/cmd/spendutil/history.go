@@ -3,6 +3,7 @@ package spendutil
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -82,10 +83,11 @@ func histDaysFromCivil(y, m, d int64) int64 {
 	return era*146097 + doe - 719468
 }
 
-func histSeconds(ts string) float64 {
+// ParseISOSeconds returns the absolute seconds of an ISO timestamp, by the offset written on it; ok is false when ts is not a timestamp.
+func ParseISOSeconds(ts string) (float64, bool) {
 	m := histTSRe.FindStringSubmatch(ts)
 	if m == nil {
-		return 0
+		return 0, false
 	}
 	y, _ := strconv.ParseInt(m[1], 10, 64)
 	mo, _ := strconv.ParseInt(m[2], 10, 64)
@@ -117,7 +119,13 @@ func histSeconds(ts string) float64 {
 		}
 	}
 	days := histDaysFromCivil(y, mo, d)
-	return float64(days*86400+hh*3600+mi*60+ss-offset) + frac
+	return float64(days*86400+hh*3600+mi*60+ss-offset) + frac, true
+}
+
+// ISOSeconds returns the absolute seconds of an ISO timestamp, by the offset written on it; 0 when ts is none.
+func ISOSeconds(ts string) float64 {
+	s, _ := ParseISOSeconds(ts)
+	return s
 }
 
 func classifyHistoryPath(p string, roots []string) (id, area string) {
@@ -303,11 +311,11 @@ func ParseHistory(logText string, roots []string, readMap func(sha, path string)
 			return
 		}
 		if loc == "done" && it.dLoc != "done" && it.doneAt == nil {
-			s := histSeconds(at)
+			s := ISOSeconds(at)
 			it.doneAt = &s
 			it.doneDay = on
 		} else if loc == "active" && it.dLoc != "active" {
-			s := histSeconds(at)
+			s := ISOSeconds(at)
 			it.activeAt = &s
 		}
 		it.dLoc = loc
@@ -579,4 +587,138 @@ func HistoryDoneDays(ctx context.Context, root string, env []string) map[string]
 		}
 	}
 	return days
+}
+
+// histParsedFile is ParsedHistory as the cache file holds it: the keys the Luau engine writes, with `{}` read as an empty list.
+type histParsedFile struct {
+	Closed   map[string]string        `json:"closed"`
+	Spells   map[string]histSpellList `json:"spells"`
+	Today    string                   `json:"today"`
+	DoneAt   map[string]float64       `json:"doneAt"`
+	ActiveAt map[string]float64       `json:"activeAt"`
+	Warnings histTextList             `json:"warnings"`
+}
+
+type histCacheFile struct {
+	SHA    string          `json:"sha"`
+	Parsed *histParsedFile `json:"parsed"`
+}
+
+type histSpellList []Spell
+
+// UnmarshalJSON reads a list, or the empty object Luau's encoder writes for an empty one.
+func (l *histSpellList) UnmarshalJSON(b []byte) error {
+	return unmarshalLuauList(b, (*[]Spell)(l))
+}
+
+type histTextList []string
+
+// UnmarshalJSON reads a list, or the empty object Luau's encoder writes for an empty one.
+func (l *histTextList) UnmarshalJSON(b []byte) error {
+	return unmarshalLuauList(b, (*[]string)(l))
+}
+
+func unmarshalLuauList[T any](b []byte, into *[]T) error {
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(b, &obj) == nil {
+		if len(obj) != 0 {
+			return errors.New("a list was written as a non-empty object")
+		}
+		*into = []T{}
+		return nil
+	}
+	return json.Unmarshal(b, into)
+}
+
+func loadHistoryCache(path, key string) *ParsedHistory {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var cached histCacheFile
+	if json.Unmarshal(raw, &cached) != nil || cached.SHA != key || cached.Parsed == nil {
+		return nil
+	}
+	p := cached.Parsed
+	if p.Closed == nil || p.Spells == nil {
+		return nil
+	}
+	out := &ParsedHistory{
+		Closed:   p.Closed,
+		Spells:   make(map[string][]Spell, len(p.Spells)),
+		Today:    p.Today,
+		DoneAt:   p.DoneAt,
+		ActiveAt: p.ActiveAt,
+		Warnings: p.Warnings,
+	}
+	for id, spells := range p.Spells {
+		out.Spells[id] = spells
+	}
+	return out
+}
+
+func storeHistoryCache(path, key string, parsed *ParsedHistory) error {
+	file := histCacheFile{SHA: key, Parsed: &histParsedFile{
+		Closed:   parsed.Closed,
+		Spells:   make(map[string]histSpellList, len(parsed.Spells)),
+		Today:    parsed.Today,
+		DoneAt:   parsed.DoneAt,
+		ActiveAt: parsed.ActiveAt,
+		Warnings: append([]string{}, parsed.Warnings...),
+	}}
+	for id, spells := range parsed.Spells {
+		file.Parsed.Spells[id] = append([]Spell{}, spells...)
+	}
+	payload, err := json.Marshal(file)
+	if err != nil {
+		return err
+	}
+	return fsx.ReplaceFile(path, payload, 0o644)
+}
+
+// HistoryRead returns the item history of the checkout dir on HEAD, cached in .cache/tracker-history.json by HEAD and the roots read
+// (the file and key history.luau uses). It is nil when dir has no git, is not the top of its own repository, or that repository is
+// shallow. DoneDay is left out: the day of this log is a branch's, and HistoryDoneDays reads the day an item reached main.
+func HistoryRead(ctx context.Context, dir string, env []string) *ParsedHistory {
+	if dir == "" {
+		dir = "."
+	}
+	if !AtTop(ctx, dir, env) {
+		return nil
+	}
+	shallow, _, code, err := cli.GitRun(ctx, dir, env, "rev-parse", "--is-shallow-repository")
+	if err != nil || code != 0 || strings.TrimSpace(shallow) == "true" {
+		return nil
+	}
+	headOut, _, code, err := cli.GitRun(ctx, dir, env, "rev-parse", "HEAD")
+	if err != nil || code != 0 {
+		return nil
+	}
+	reg, err := projects.Load(dir)
+	if err != nil {
+		return nil
+	}
+	roots := reg.AllRoots()
+	key := "v7 " + strings.TrimSpace(headOut) + " " + strings.Join(roots, ",")
+	cachePath := ""
+	if guardutil.IsDir(filepath.Join(dir, ".cache")) {
+		cachePath = filepath.Join(dir, ".cache", "tracker-history.json")
+		if hit := loadHistoryCache(cachePath, key); hit != nil {
+			return hit
+		}
+	}
+	logOut, _, code, err := cli.GitRun(ctx, dir, env, HistoryLogArgs(roots, "")...)
+	if err != nil || code != 0 {
+		return nil
+	}
+	parsed := ParseHistory(strings.TrimSpace(logOut), roots, func(sha, path string) (string, bool) {
+		out, _, code, err := cli.GitRun(ctx, dir, env, "show", sha+":"+path)
+		return out, err == nil && code == 0
+	})
+	parsed.DoneDay = nil
+	if cachePath != "" {
+		// a cache that cannot be written costs the next read its time and nothing else
+		_ = storeHistoryCache(cachePath, key, &parsed)
+	}
+	return &parsed
 }

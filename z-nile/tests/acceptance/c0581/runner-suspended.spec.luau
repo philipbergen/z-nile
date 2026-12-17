@@ -340,14 +340,22 @@ return t.spec("c0581: the runner under the suspension", function(it)
 		t.expect(#doc.files[1].cases).toBe(0)
 	end)
 
-	it("AC2: a run that skips every file ends before the machine's gate queue", function()
-		local outer = { ZN_MEASURED = "", ZN_GATE_QUEUE = "off" }
+	-- c0545 override: the gate queue is gone, so the measured wrapper is observed by the row bounded.pl appends
+	it("AC2: a run that skips every file ends before the measured wrapper", function()
+		local outer = { ZN_MEASURED = "" }
+		local rowFile = "measure.tsv"
+		local measure = `{w.repo}/.cache/{rowFile}`
+		local function rows(): number
+			return if fs.isFile(measure) then #string.split(fs.readFile(measure), "\n") else 0
+		end
+		local before = rows()
 		local r = run(w, { "tests/old.spec.luau" }, outer)
 		t.assert(r.code == 0 and skipped(r, "old"), show(r))
-		t.assert(not has(r.stderr, "ZN_GATE_QUEUE=off"), show(r))
+		t.expect(rows()).toBe(before)
 		-- a run with something left to run goes through the measured wrapper as before
 		r = run(w, { `../{PROBE}`, "tests/old.spec.luau" }, outer)
-		t.assert(r.code == 0 and skipped(r, "old") and has(r.stderr, "ZN_GATE_QUEUE=off"), show(r))
+		t.assert(r.code == 0 and skipped(r, "old"), show(r))
+		t.assert(rows() > before, show(r))
 	end)
 
 	it("AC2: ZN_LUAU_SPECS=run runs every spec it is given", function()

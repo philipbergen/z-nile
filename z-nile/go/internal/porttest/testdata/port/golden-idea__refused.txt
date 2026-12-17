@@ -1,0 +1,20 @@
+$ zn idea c0010
+exit 1
+--- stdout
+--- stderr
+idea must run inside a worktree: cd "$(./zn worktree <target>)"
+$ zn idea  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+usage: idea <id> [--text <rough>] [--cli <name>]
+$ zn idea c0999  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+idea: c0999 is not an issue in this checkout
+$ zn idea c0010 --cli nothere  (in .worktree/job)
+exit 1
+--- stdout
+--- stderr
+idea: nothere cannot deliver idea/normal (light): nothere is not a supported CLI (claude, grok, agent, kimi, agy); start a worker whose CLI has light (claude, grok), or set --cli

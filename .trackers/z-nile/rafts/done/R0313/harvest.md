@@ -1,0 +1,22 @@
+# Harvest: R0313
+
+- final-review-001 F1 (erred z-design, upstream zz-review): one-off: the pooled scratch root left no room for a nested daemon's socket path; fixed with a short private root
+- final-review-001 F2 (erred z-design, upstream zz-review): one-off: the pool daemon ran work for a jailed client outside its jail; the challenge now proves the client can write beside the socket (repeats zz-arch/guards-decide-from-the-tools-resolution, filed under neither step)
+- final-review-001 F3 (erred z-design, upstream zz-review): one-off: a caller's CPU limit did not reach the pooled child; the client now sends it and the daemon refuses a higher one
+- final-review-001 F4 (erred z-design, upstream zz-review): one-off: a per-request TMPDIR broke Go's test cache for the signal kind; the caller's temp folders are kept
+- final-review-001 F5 (erred zz-execute, upstream z-design): one-off: a write deadline on streamed output killed runs whose reader paused
+- final-review-001 F6 (erred z-design, upstream zz-review): one-off: the daemon clamped the caller's timeout to a default cap
+- final-review-001 F7 (erred z-design, upstream zz-review): one-off: a client that lost the daemon after the run started ran it again; the accepted line now marks the start
+- final-review-001 F8 (erred z-design, upstream zz-review): one-off: the pool key lacked the cache folder the worker's jail is built for
+- final-review-001 F9 (erred zz-test, upstream z-design): zz-test/tests-never-fire-real-kills
+- final-review-001 F10 (erred z-design, upstream zz-review): one-off: the Problem's two outcomes were never measured; now in the Verification log
+- final-review-001 F11 (erred zz-execute): one-off: small points in the pool's teardown and tree removal
+- final-review-002 F1 (erred zz-execute, upstream z-design): one-off: round 1's fix shortened the default root but left the ZN_SCRATCH_DIR layout longer than the direct path; now compared, not shortened
+- final-review-002 F2 (erred zz-execute): zz-test/pin-fail-safes-where-they-act
+- final-review-002 F3 (erred zz-test): zz-test/guard-needs-its-own-case
+- final-review-002 F4 (erred zz-test): one-off: a layout test wrote into the live daemon's shared root; the parent is now injected
+- final-review-002 F5 (erred zz-execute): one-off: build choices and owner decisions were left in the refute instead of guesses and the settling review
+- final-review-002 F6 (erred zz-execute): one-off: small points in the lines round 1's answers touched
+- final-review-003 F1 (erred zz-execute): one-off: round 2's answer described a fallback for a worker that dies at its start that the code never had, and left the socket-room refusal uncounted
+- final-review-003 F2 (erred zz-test): zz-test/pin-fail-safes-where-they-act
+- final-review-003 F3 (erred zz-execute, upstream zz-review): one-off: the mode fallback opened each folder before changing its mode, so an unreadable folder defeated it

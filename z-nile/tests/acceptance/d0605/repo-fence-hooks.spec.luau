@@ -45,7 +45,7 @@ local function copyTree(dest: string, rels: { string })
 	end
 end
 
--- Builds a throwaway fixture checkout holding repo-fence.spec.luau, its test helpers, git-hooks,
+-- Builds a throwaway fixture checkout holding repo-fence.spec.luau, the test helpers folder, git-hooks,
 -- and a tiny driver script that either runs one named case or prints all case names.
 local function makeRepo(name: string): string
 	local repo = `{BASE}/{name}`
@@ -55,8 +55,9 @@ local function makeRepo(name: string): string
 	fs.writeDir(repo)
 	copyTree(repo, {
 		"z-nile/tests/tooling/repo-fence.spec.luau",
-		"z-nile/tests/lib/t.luau",
-		"z-nile/tests/lib/renamed.luau",
+		-- the helpers folder, not each helper the spec requires (R0310 final-review-002 F1: its rules moved to
+		-- tests/lib/fencerules.luau, and the next helper it requires needs no edit here)
+		"z-nile/tests/lib",
 		"z-nile/lib/git-hooks",
 		"z-nile/.luaurc",
 		".luaurc",
@@ -274,11 +275,12 @@ return t.spec("d0605 repo-fence probes hooksPath inside its fixture when jailed"
 			`expected compacted promoted spec ({movedId}) to pass banned-name scan via renamed.id("d0605"): {compactedOk.stderr}{compactedOk.stdout}`
 		)
 
-		-- repo-fence.spec.luau must register d0605 through renamed.id("d0605"), never a hardcoded id path.
-		local repoFenceSrc = fs.readFile(`{TOP}/z-nile/tests/tooling/repo-fence.spec.luau`)
+		-- the fence's rules must register d0605 through renamed.id("d0605"), never a hardcoded id path; they live in
+		-- tests/lib/fencerules.luau, which repo-fence.spec.luau reads, since R0310 (final-review-002 F1)
+		local repoFenceSrc = fs.readFile(`{TOP}/z-nile/tests/lib/fencerules.luau`)
 		t.assert(
 			string.find(repoFenceSrc, 'renamed.id("d0605")', 1, true) ~= nil,
-			'repo-fence.spec.luau must key d0605 ALLOWED via renamed.id("d0605")'
+			'tests/lib/fencerules.luau must key d0605 ALLOWED via renamed.id("d0605")'
 		)
 		t.expect(
 			(

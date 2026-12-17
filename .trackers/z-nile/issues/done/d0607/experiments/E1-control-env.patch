@@ -1,0 +1,176 @@
+diff --git a/z-nile/go/internal/host/control_env_test.go b/z-nile/go/internal/host/control_env_test.go
+new file mode 100644
+index 000000000..1f84a0459
+--- /dev/null
++++ b/z-nile/go/internal/host/control_env_test.go
+@@ -0,0 +1,125 @@
++package host
++
++import (
++	"os"
++	"os/exec"
++	"path/filepath"
++	"sort"
++	"strings"
++	"testing"
++
++	"znile/internal/gittest"
++)
++
++// controlEnv is the environment of a control step (d0607): git reads the fixture home's .gitconfig and no other
++// config, the file Init's writes read as the user's global config. gittest.Env drops every inherited git setting (the
++// session's GIT_CONFIG_GLOBAL, GIT_CONFIG_SYSTEM, GIT_CONFIG_NOSYSTEM, GIT_CONFIG_COUNT, GIT_CONFIG_PARAMETERS and
++// XDG_CONFIG_HOME among them), and a name given here replaces its value there (exec keeps the last value of a name).
++func controlEnv(t testing.TB, home string) []string {
++	t.Helper()
++	return gittest.Env(t, "HOME="+home, "XDG_CONFIG_HOME="+filepath.Join(home, ".config"),
++		"GIT_CONFIG_GLOBAL="+filepath.Join(home, ".gitconfig"))
++}
++
++// hostileConfig is a git config that would stop every control step: its filter writes no marker, its hooks are nowhere.
++const hostileConfig = "[core]\n\thooksPath = /dev/null\n[filter \"evil\"]\n\tsmudge = cat\n\trequired = false\n"
++
++// gitConfigVars are the session's git config variables d0607 names, by the subtest that sets each alone, with a hostile
++// value under dir (written there); "count" also sets the two entries it counts.
++func gitConfigVars(t *testing.T, dir string) map[string][]string {
++	t.Helper()
++	bad := filepath.Join(dir, "hostile.gitconfig")
++	if err := os.MkdirAll(filepath.Join(dir, "xdg", "git"), 0o755); err != nil {
++		t.Fatal(err)
++	}
++	for _, p := range []string{bad, filepath.Join(dir, "xdg", "git", "config")} {
++		if err := os.WriteFile(p, []byte(hostileConfig), 0o644); err != nil {
++			t.Fatal(err)
++		}
++	}
++	return map[string][]string{
++		"global":   {"GIT_CONFIG_GLOBAL=" + bad},
++		"system":   {"GIT_CONFIG_SYSTEM=" + bad},
++		"nosystem": {"GIT_CONFIG_NOSYSTEM=0"},
++		"count": {"GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=filter.evil.smudge", "GIT_CONFIG_VALUE_0=cat",
++			"GIT_CONFIG_KEY_1=core.hooksPath", "GIT_CONFIG_VALUE_1=/dev/null"},
++		"xdg": {"XDG_CONFIG_HOME=" + filepath.Join(dir, "xdg")},
++	}
++}
++
++// inherit makes the test's environment carry exactly set of the session's git config variables: every one of them
++// is unset first (restored when the test ends), then set is given.
++func inherit(t *testing.T, set []string) {
++	t.Helper()
++	for _, n := range []string{"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_COUNT",
++		"GIT_CONFIG_PARAMETERS", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0", "GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1",
++		"XDG_CONFIG_HOME"} {
++		t.Setenv(n, "")
++		os.Unsetenv(n)
++	}
++	for _, kv := range set {
++		k, v, _ := strings.Cut(kv, "=")
++		t.Setenv(k, v)
++	}
++}
++
++// cases are none set, each set alone, and all set at once.
++func gitConfigCases(t *testing.T) map[string][]string {
++	t.Helper()
++	vars := gitConfigVars(t, realTemp(t))
++	cases := map[string][]string{"none": nil}
++	var names []string
++	for name := range vars {
++		names = append(names, name)
++	}
++	sort.Strings(names)
++	for _, name := range names {
++		cases[name] = vars[name]
++		cases["all"] = append(cases["all"], vars[name]...)
++	}
++	return cases
++}
++
++// d0607: a control step's git reads the fixture home's .gitconfig and no other config, whichever of the session's git
++// config variables are set.
++func TestControlEnvReadsOnlyTheFixtureConfig(t *testing.T) {
++	for name, set := range gitConfigCases(t) {
++		t.Run(name, func(t *testing.T) {
++			inherit(t, set)
++			home := realTemp(t)
++			own := filepath.Join(home, ".gitconfig")
++			if err := os.WriteFile(own, []byte("[zz]\n\tmine = fixture\n"), 0o644); err != nil {
++				t.Fatal(err)
++			}
++			cmd := exec.Command("git", "config", "--list", "--show-origin")
++			cmd.Dir = home
++			cmd.Env = controlEnv(t, home)
++			out, err := cmd.CombinedOutput()
++			if err != nil {
++				t.Fatalf("%v %s", err, out)
++			}
++			if !strings.Contains(string(out), "zz.mine=fixture") {
++				t.Errorf("the fixture's config was not read:\n%s", out)
++			}
++			for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
++				if !strings.HasPrefix(l, "file:"+own+"\t") {
++					t.Errorf("git read config from outside the fixture's file: %s", l)
++				}
++			}
++		})
++	}
++}
++
++// d0607: the control steps of the Init tests run their program with none of the session's git config variables set
++// and with all of them set to hostile values, so those tests prove what they claim in any session.
++func TestInitControlsUnderInheritedGitConfig(t *testing.T) {
++	cases := gitConfigCases(t)
++	for _, name := range []string{"none", "all"} {
++		t.Run(name, func(t *testing.T) {
++			inherit(t, cases[name])
++			t.Run("TestInitCheckoutIsOfTheScannedCommit", TestInitCheckoutIsOfTheScannedCommit)
++			t.Run("TestInitRunsNoGlobalHooks", TestInitRunsNoGlobalHooks)
++			t.Run("TestInitHostileTracker", TestInitHostileTracker)
++		})
++	}
++}
+diff --git a/z-nile/go/internal/host/init_answers_test.go b/z-nile/go/internal/host/init_answers_test.go
+index a14622e19..a9d5694a2 100644
+--- a/z-nile/go/internal/host/init_answers_test.go
++++ b/z-nile/go/internal/host/init_answers_test.go
+@@ -8,11 +8,12 @@ import (
+ 	"testing"
+ )
+ 
+-// plainGit runs git the way the user would, with their global config (the control for "the program would have run").
++// plainGit runs git the way the user would, with their global config (the control for "the program would have run"):
++// in controlEnv, whatever git config variables the session carries (d0607).
+ func (f *initFixture) plainGit(t *testing.T, args ...string) {
+ 	t.Helper()
+ 	cmd := exec.Command("git", args...)
+-	cmd.Env = append(os.Environ(), "HOME="+f.home, "GIT_CONFIG_NOSYSTEM=1")
++	cmd.Env = controlEnv(t, f.home)
+ 	if out, err := cmd.CombinedOutput(); err != nil {
+ 		t.Fatalf("git %v: %v\n%s", args, err, out)
+ 	}
+diff --git a/z-nile/go/internal/host/init_review_test.go b/z-nile/go/internal/host/init_review_test.go
+index 471c5bd25..935a83641 100644
+--- a/z-nile/go/internal/host/init_review_test.go
++++ b/z-nile/go/internal/host/init_review_test.go
+@@ -334,9 +334,9 @@ func TestInitRunsNoGlobalHooks(t *testing.T) {
+ 	script(t, hooks, "post-commit", marker, "")
+ 	c.globalConfig(t, "[core]\n\thooksPath = "+hooks+"\n")
+ 	cmd := exec.Command("git", "-C", c.host, "commit", "-q", "--allow-empty", "-m", "x")
+-	// d0477: no configuration entry of the environment (a check.sh's fence sets core.hooksPath through GIT_CONFIG_KEY_n)
+-	// may stand in for the global config the control proves
+-	cmd.Env = append(os.Environ(), "HOME="+c.home, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_COUNT=0", "GIT_CONFIG_PARAMETERS=")
++	// d0477, d0607: no configuration entry of the environment (a check.sh's fence sets core.hooksPath through
++	// GIT_CONFIG_KEY_n, a session its own GIT_CONFIG_GLOBAL) may stand in for the global config the control proves
++	cmd.Env = controlEnv(t, c.home)
+ 	if out, err := cmd.CombinedOutput(); err != nil {
+ 		t.Fatalf("%v %s", err, out)
+ 	}
+@@ -379,7 +379,7 @@ func TestInitHostileTracker(t *testing.T) {
+ 		}
+ 		// control: a plain clone under the same config does run it
+ 		cmd := exec.Command("git", "clone", "-q", f.tracker, filepath.Join(f.base, "plain"))
+-		cmd.Env = append(os.Environ(), "HOME="+f.home, "GIT_CONFIG_NOSYSTEM=1")
++		cmd.Env = controlEnv(t, f.home)
+ 		if out, err := cmd.CombinedOutput(); err != nil {
+ 			t.Fatalf("%v %s", err, out)
+ 		}

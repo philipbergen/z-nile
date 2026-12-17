@@ -240,13 +240,15 @@ return t.spec("c0488 treehash behavioral blast-radius scoping", function(it)
 		t.expect(has(out0, "skipping the gate (attempt 2 of 9)")).toBe(true)
 		t.expect(gateRuns()).toBe(1)
 
-		-- architecture.md -> must re-gate (2 gates, --base forkBase)
+		-- architecture.md -> must re-gate (2 gates; the second is exactly --affected, with or without --base forkBase)
 		local wt1 = built(".trackers/pickman", "R0011", "c0011", { ["pickman/src/a11.luau"] = "a11\n" })
 		local fb1 = git(wt1, { "merge-base", "origin/main", "HEAD" })
 		local out1 = must(runDone(wt1, "R0011", 1, "arch"), "done R0011")
 		t.expect(has(out1, "running the gate again (attempt 2 of 9)")).toBe(true)
 		t.expect(gateRuns()).toBe(2)
-		t.expect(has(gateLogText(), `--affected --base {fb1}`)).toBe(true)
+		-- The second gate run is exactly --affected (d0535) or exactly --affected --base forkBase.
+		local secondGate = string.split(gateLogText(), "\n")[2]
+		t.expect(secondGate == "gate: --affected" or secondGate == `gate: --affected --base {fb1}`).toBe(true)
 
 		-- game-design.md -> must re-gate
 		local wt2 = built(".trackers/pickman", "R0012", "c0012", { ["pickman/src/a12.luau"] = "a12\n" })

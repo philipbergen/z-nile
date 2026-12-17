@@ -1,7 +1,7 @@
 --!strict
 -- c0390 AC1: graph maps Roblox's @game alias to files through the Rojo project's $path nodes.
 -- c0120 override: the spec runs from its project's home after the move
-local graph = require("@znile/lib/graph")
+local graph = require("@znile/tests/lib/graph")
 local t = require("@tests/lib/t")
 
 -- c0120 override: this spec runs from pickman/; the graph fixture is z-nile's, z-nile/tests/fixtures/graph, so ../z-nile/ in front.

@@ -51,7 +51,9 @@ z-nile/tests/lib/fakecli.luau
 z-nile/tests/lib/fence.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/modelspin.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
 z-nile/tests/vacuous-exempt.txt

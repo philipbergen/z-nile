@@ -47,7 +47,6 @@ z-nile/engine/cmd/find.luau
 z-nile/engine/cmd/finish.luau
 z-nile/engine/cmd/focus.luau
 z-nile/engine/cmd/fold.luau
-z-nile/engine/cmd/gate-queue.luau
 z-nile/engine/cmd/guess.luau
 z-nile/engine/cmd/guesses.luau
 z-nile/engine/cmd/idea.luau
@@ -220,6 +219,8 @@ z-nile/tests/lib/fence.luau
 z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/fxclone.luau
 z-nile/tests/lib/renamed.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau

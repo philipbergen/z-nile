@@ -1,0 +1,22 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-15 07:12	d0607 ok	0	0	idea	19792	claude-haiku-5-5-low	6.361	1.300			
+2026-12-15 07:12	d0607 ok	0	0	idea-challenge	19109	claude-sonnet-5-5-medium	4.116	1.220			
+2026-12-15 07:12	d0607 ok	0	0	idea	20919	claude-haiku-5-5-low	9.247	1.260			
+2026-12-15 08:16	1 spec	0	0	test			74.447	48.870		74.447	tokens,ai
+2026-12-15 08:17	1 spec	0	0	test			61.684	26.320		61.684	tokens,ai
+2026-12-15 08:18	1 spec	0	0	test			15.040	19.480		15.040	tokens,ai
+2026-12-15 08:19	1 spec	0	0	test			17.791	23.310		17.791	tokens,ai
+2026-12-15 08:19	1 spec	0	0	test			15.485	23.600		15.485	tokens,ai
+2026-12-15 08:20	1 spec	0	0	test			15.077	22.600		15.077	tokens,ai
+2026-12-15 08:20	1 spec	0	0	test			7.331	19.070		7.331	tokens,ai
+2026-12-15 08:26	1 spec	0	0	test			4.329	3.380		4.329	tokens,ai
+2026-12-15 08:27	1 spec	0	0	test			3.478	2.900		3.478	tokens,ai
+2026-12-15 08:30	1 spec	0	0	test			3.902	14.760		3.902	tokens,ai
+2026-12-15 08:30	1 spec	0	0	test			5.091	16.350		5.091	tokens,ai
+2026-12-15 08:30	2 specs	0	0	test			3.488	2.930		3.488	tokens,ai
+2026-12-15 08:30	1 spec	0	0	test			5.511	17.060		5.511	tokens,ai
+2026-12-15 08:31	1 spec	0	0	test			5.929	17.290		5.929	tokens,ai
+2026-12-15 08:31	1 spec	0	0	test			12.656	21.530		12.656	tokens,ai
+2026-12-15 08:31	1 spec	0	0	test			4.301	16.040		4.301	tokens,ai
+2026-12-15 08:33	31 runs	0	0	other			232.546	413.320			tokens,ai
+2026-12-15 08:34	prep lines; measure in dispatch row	343	1	prep							tokens,wall,cpu,ai

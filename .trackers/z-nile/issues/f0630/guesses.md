@@ -1,0 +1,3 @@
+# guesses
+- G1 (design, 2026-12-15): risk of f0630 Chose: risky Why: Replaces z-nile/app/index.html 12-view mockup and live.js view shell with the single-screen God View Control Center while keeping all SURFACES piecemeal mock-to-live, contrast, zero-purple, and XSS gates active
+- G2 (design, 2026-12-15): design-review-003 (max round 3 of 3) raised F1 [high] (AC3 post-c0524 fixture metadata/go runtime/GOCACHE) and F2 [medium] (AC12 mLive/mLinks install-time and loadPage coverage) Chose: Fixed both F1 and F2 in acceptance/godview.test.mjs and check.sh without running a 4th round past the cap Why: z-design step 5.4 caps risky design reviews at 3 rounds and records max-round settled serious fixes as a guess for owner approval

@@ -5,7 +5,6 @@
 -- `hold/started` and waits (at most 20 s) for `hold/release` before it records `end`. A started net therefore ends by
 -- itself, with exit 0, changes nothing on the fixture's origin, and a spec holds a run open on a marker file, never on a sleep.
 -- Everything lives under the checkout's .cache/, which is where the runner's jail lets a spec write.
-local cpulimit = require("@znile/lib/cpulimit")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -17,6 +16,17 @@ export type World = { f: trackerfix.Fixture, main: string, raft: string, hold: s
 export type Setup = { standing: boolean?, rafts: number? }
 
 netfix.ON = { PICKMAN_WATCH_NET = "on" }
+netfix.SPEC_DEFAULT = 1200
+
+function netfix.cpuLimitOk(hard: string, floor: number): boolean
+	if hard == "unlimited" then
+		return true
+	end
+	if not string.match(hard, "^%d+$") then
+		return false
+	end
+	return (tonumber(hard) :: number) >= floor
+end
 
 function netfix.has(s: string, part: string): boolean
 	return string.find(s, part, 1, true) ~= nil
@@ -50,9 +60,9 @@ end
 function netfix.world(name: string, setup: Setup?): World
 	-- the kick refuses a net under a CPU limit below the floor: say why here, not as `expected 0, got 1` in the spec
 	local hard = netfix.trim(process.exec("sh", { "-c", "ulimit -Ht" }).stdout)
-	if not cpulimit.ok(hard, cpulimit.SPEC_DEFAULT) then
+	if not netfix.cpuLimitOk(hard, netfix.SPEC_DEFAULT) then
 		error(
-			`the watch-net specs need a CPU limit of at least {cpulimit.SPEC_DEFAULT} s per process (this one has {hard}): run them under ./zn run --cpu 1800 or without one`,
+			`the watch-net specs need a CPU limit of at least {netfix.SPEC_DEFAULT} s per process (this one has {hard}): run them under ./zn run --cpu 1800 or without one`,
 			2
 		)
 	end

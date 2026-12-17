@@ -1,0 +1,4 @@
+# Design refute 003
+
+- F1: fixed: the Design (pairwise prompt paragraph) and C10 say the blind rule is checked on substrings with letter case ignored, so the prompt's own words hold none of `pass`, `fail`, `side a`, `side b` anywhere ("side by side", "side and", "failure", "bypass" included), and that AC7 and `TestRuleC10_` check the same four; the spec is kept as it is; consequences: none.
+- F2: fixed: the trip line is written once, f0529's text through ` ran: <what>` then `; nothing written; run evals in a worktree nothing else edits (./zn worktree)`, with the pair judge's form `… while pair <case> trial <t> (<model>) ran: <what>; nothing written; …`; calibrate's trip prints the same line and writes nothing (no record, no `aborted.json`), in section 2 and Edge cases; the specs already accept the line with ` ran`; consequences: none.

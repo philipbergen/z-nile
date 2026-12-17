@@ -1,0 +1,82 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-16 03:15	1 spec	0	0	test			6.337	29.680		6.337	tokens,ai
+2026-12-16 03:15	1 spec	0	0	test			5.146	26.630		5.146	tokens,ai
+2026-12-16 03:16	1 spec	0	0	test			4.111	13.650		4.111	tokens,ai
+2026-12-16 03:16	1 spec	0	0	test			1.852	1.300		1.852	tokens,ai
+2026-12-16 03:16	1 spec	0	0	test			11.737	35.260		11.737	tokens,ai
+2026-12-16 03:16	1 spec	0	0	test			6.327	37.190		6.327	tokens,ai
+2026-12-16 03:17	2 specs	0	0	test			8.535	57.230		8.535	tokens,ai
+2026-12-16 03:17	1 run	0	0	other			16.447	22.660			tokens,ai
+2026-12-16 03:17	d0634: guard live daemon autostart against go test binaries	198	4	build							tokens,wall,cpu,ai
+2026-12-16 03:18	4 specs	0	0	test			5.281	28.190		5.281	tokens,ai
+2026-12-16 03:18	1 run	0	0	other			0.610	0.580			tokens,ai
+2026-12-16 03:18	d0634: include orphaned go-build*/*.test binaries in reap	177	8	build							tokens,wall,cpu,ai
+2026-12-16 03:21	7 specs	0	0	test			76.926	81.210		76.926	tokens,ai
+2026-12-16 03:21	d0634: add z-nile/lib/gitpath.sh and wire shell entry points	172	0	build							tokens,wall,cpu,ai
+2026-12-16 03:22	3 specs	0	0	test			12.999	35.880		12.999	tokens,ai
+2026-12-16 03:22	d0634: prefer real Mach-O git in Luau dispatcher	116	2	build							tokens,wall,cpu,ai
+2026-12-16 03:28	2 specs	0	0	test			16.593	81.340		16.593	tokens,ai
+2026-12-16 03:28	1 run	0	0	other			82.809	638.240			tokens,ai
+2026-12-16 03:28	d0634: prefer real Mach-O git in Go gitx, callers, and test helpers	549	159	build							tokens,wall,cpu,ai
+2026-12-16 03:29	1 spec	0	0	test			6.142	28.040		6.142	tokens,ai
+2026-12-16 03:29	1 spec	0	0	test			23.879	29.620		23.879	tokens,ai
+2026-12-16 03:29	1 spec	0	0	test			15.641	16.610		15.641	tokens,ai
+2026-12-16 03:29	1 spec	0	0	test			5.161	2.490		5.161	tokens,ai
+2026-12-16 03:30	1 spec	0	0	test			30.359	47.070		30.359	tokens,ai
+2026-12-16 03:30	1 spec	0	0	test			11.048	45.950		11.048	tokens,ai
+2026-12-16 03:33	affected	0	0	test			182.328	1652.650		182.328	tokens,ai
+2026-12-16 03:34	d0634: add darwingit.go to live spec watch files	3	0	build							tokens,wall,cpu,ai
+2026-12-16 03:36	affected	0	0	test			111.137	157.870		111.137	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			12.652	32.970		12.652	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			10.453	32.510		10.453	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			5.132	15.250		5.132	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			4.721	2.030		4.721	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			14.830	38.430		14.830	tokens,ai
+2026-12-16 03:37	1 spec	0	0	test			7.802	41.770		7.802	tokens,ai
+2026-12-16 03:42	static	0	0	test			292.527	1468.720		292.527	tokens,ai
+2026-12-16 03:42	1 spec	0	0	test			1.846	1.480		1.846	tokens,ai
+2026-12-16 03:42	1 spec	0	0	test			2.068	1.750		2.068	tokens,ai
+2026-12-16 03:42	1 spec	0	0	test			1.854	1.410		1.854	tokens,ai
+2026-12-16 03:42	1 spec	0	0	test			3.102	2.720		3.102	tokens,ai
+2026-12-16 03:43	9 specs	0	0	test			21.977	155.450		21.977	tokens,ai
+2026-12-16 03:43	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-16 03:48	affected	0	0	test			306.710	714.690		306.710	tokens,ai
+2026-12-16 03:48	1 spec	0	0	test			6.374	28.080		6.374	tokens,ai
+2026-12-16 03:48	1 spec	0	0	test			6.572	28.270		6.572	tokens,ai
+2026-12-16 03:49	1 spec	0	0	test			4.726	14.520		4.726	tokens,ai
+2026-12-16 03:49	1 spec	0	0	test			4.518	1.820		4.518	tokens,ai
+2026-12-16 03:49	1 spec	0	0	test			15.793	38.200		15.793	tokens,ai
+2026-12-16 03:49	1 spec	0	0	test			7.153	40.900		7.153	tokens,ai
+2026-12-16 03:49	2 specs	0	0	test			2.057	2.000		2.057	tokens,ai
+2026-12-16 03:50	R0308: final verification log	0	0	deliver							tokens,wall,cpu,ai
+2026-12-16 03:56	plan	0	0	test			3.298	3.670		3.298	tokens,ai
+2026-12-16 04:02	affected	0	0	test			346.332	1542.340		346.332	tokens,ai
+2026-12-16 04:02	1 spec	0	0	test			7.177	28.850		7.177	tokens,ai
+2026-12-16 04:02	1 spec	0	0	test			11.430	31.770		11.430	tokens,ai
+2026-12-16 04:02	1 spec	0	0	test			7.348	16.750		7.348	tokens,ai
+2026-12-16 04:02	1 spec	0	0	test			6.344	3.170		6.344	tokens,ai
+2026-12-16 04:03	1 spec	0	0	test			18.268	40.900		18.268	tokens,ai
+2026-12-16 04:03	1 spec	0	0	test			7.176	41.120		7.176	tokens,ai
+2026-12-16 04:03	2 specs	0	0	test			2.696	2.450		2.696	tokens,ai
+2026-12-16 04:02	1 run	0	0	other			0.202	0.110			tokens,ai
+2026-12-16 04:07	R0308: final-review-001	0	0	code-review		gemini-4-carbon-high					tokens,wall,cpu,ai
+2026-12-16 05:08	affected	0	0	test			258.422	1483.650		258.422	tokens,ai
+2026-12-16 05:08	1 spec	0	0	test			5.681	27.830		5.681	tokens,ai
+2026-12-16 05:08	1 spec	0	0	test			7.702	29.590		7.702	tokens,ai
+2026-12-16 05:08	1 spec	0	0	test			4.854	14.620		4.854	tokens,ai
+2026-12-16 05:08	1 spec	0	0	test			4.653	2.070		4.653	tokens,ai
+2026-12-16 05:08	1 spec	0	0	test			13.199	36.220		13.199	tokens,ai
+2026-12-16 05:08	1 spec	0	0	test			6.501	39.440		6.501	tokens,ai
+2026-12-16 05:08	2 specs	0	0	test			2.036	2.010		2.036	tokens,ai
+2026-12-16 05:13	affected	0	0	test			259.270	1663.680		259.270	tokens,ai
+2026-12-16 05:22	affected	0	0	test			376.012	726.760		376.012	tokens,ai
+2026-12-16 05:22	1 spec	0	0	test			0.807	0.770		0.807	tokens,ai
+2026-12-16 05:22	1 spec	0	0	test			1.018	0.860		1.018	tokens,ai
+2026-12-16 05:22	1 spec	0	0	test			0.610	0.620		0.610	tokens,ai
+2026-12-16 05:22	1 spec	0	0	test			0.813	0.800		0.813	tokens,ai
+2026-12-16 05:22	1 spec	0	0	test			0.803	0.740		0.803	tokens,ai
+2026-12-16 05:22	1 spec	0	0	test			0.608	0.600		0.608	tokens,ai
+2026-12-16 05:22	2 specs	0	0	test			0.813	0.800		0.813	tokens,ai
+2026-12-16 05:30	affected	0	0	test			482.629	786.590		482.629	tokens,ai
+2026-12-16 04:58	2 runs	0	0	other			2990.228	44.030			tokens,ai
+2026-12-16 05:30	R0308: bind d0634	1215	173	deliver	6713728	gemini-4-carbon-medium					wall,cpu,ai

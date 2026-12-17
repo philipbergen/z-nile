@@ -1,0 +1,42 @@
+$ zn specs run --project z-nile --out out.tsv -- tests/a.spec.luau
+exit 0
+--- stdout
+ran 1 spec files
+--- stderr
+--- file out.tsv
+z-nile/tests/a.spec.luau
+	holds
+$ zn specs run --project z-nile -- tests/red.spec.luau
+exit 1
+--- stdout
+ran 1 spec files
+--- stderr
+$ zn specs run --project z-nile --all
+exit 1
+--- stdout
+ran 3 spec files
+--- stderr
+$ zn specs run --project z-nile --slow
+exit 0
+--- stdout
+--- stderr
+$ zn specs run --project nope
+exit 2
+--- stdout
+--- stderr
+specs: no project nope in z-nile/projects.toml
+$ zn specs run
+exit 2
+--- stdout
+--- stderr
+specs: run needs --project <name>
+$ zn specs nope
+exit 2
+--- stdout
+--- stderr
+specs: usage: specs run|scope (see the file's header)
+$ zn specs scope  (in .worktree/job)
+exit 0
+--- stdout
+demo
+--- stderr

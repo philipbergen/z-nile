@@ -64,8 +64,11 @@ z-nile/projects.toml
 z-nile/roots.luau
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fxclone.luau
+z-nile/tests/lib/graph.luau
 z-nile/tests/lib/home.luau
 z-nile/tests/lib/homespec.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau

@@ -3,7 +3,7 @@
 -- anywhere, the place ids are written on ServerScriptService, and nothing else changes: the real lobby
 -- project, copied with the game place's id and built from a folder outside the checkout's root, is the
 -- checked-in lobby with only that attribute changed.
-local Beta = require("@scripts/lib/beta")
+local Beta = require("@pickman_scripts/lib/beta")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")

@@ -1,0 +1,761 @@
+diff --git a/z-nile/check.sh b/z-nile/check.sh
+index 061995e34..6d5355d8f 100755
+--- a/z-nile/check.sh
++++ b/z-nile/check.sh
+@@ -302,11 +302,39 @@ fi
+ # a gate that needs the first three fails with one line naming SETUP.md; any other gate skips the stages with one line
+ # and passes, and the live layer is unavailable on this machine.
+ go_checks= go_build= go_note= go_fail=
++go_test_pkgs=(./...)
++root_dir=$(pwd -P)
++go_in() { (cd z-nile/go && GOCACHE=$(go_shared_cache "$root_dir/.cache/go-build") "$@"); }
+ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
+   source z-nile/lib/goenv.sh
+   go_build=1
++  go_why=$(go_status) || true
+   if [[ $mode == full ]]; then
+     go_checks=1
++  else
++    # f0615: test only the packages the change affects (go list -deps reverse closure); when the selector is absent or
++    # fails, the old rule below: the whole module, when the change touches z-nile/go (a failure is named on stderr)
++    go_sel_ok=
++    if [[ -z $go_why && -f z-nile/go/go.mod && -d z-nile/go/cmd/goaffected ]]; then
++      go_sel_err=$(mktemp "${TMPDIR:-/tmp}/zn-goaffected.XXXXXX")
++      if go_sel=$(go_in go run ./cmd/goaffected --repo-root "$root_dir" ${base_args[@]+"${base_args[@]}"} 2>"$go_sel_err"); then
++        go_sel_ok=1
++      else
++        echo "check.sh: goaffected failed ($(grep -m1 . "$go_sel_err")): testing ./... when z-nile/go changed" >&2
++      fi
++      rm -f "$go_sel_err"
++    fi
++  fi
++  if [[ $mode == full ]]; then
++    :
++  elif [[ -n $go_sel_ok ]]; then
++    if [[ -n $go_sel ]]; then
++      go_checks=1
++      go_test_pkgs=()
++      while IFS= read -r go_pkg; do
++        [[ -n $go_pkg ]] && go_test_pkgs+=("$go_pkg")
++      done <<<"$go_sel"
++    fi
+   else
+     touched=$(lune run z-nile/affected -- --touches z-nile/go ${base_args[@]+"${base_args[@]}"}) || {
+       echo "check.sh: could not read whether z-nile/go changed" >&2
+@@ -314,7 +342,6 @@ if [[ -d z-nile/go && $mode != slow ]] && picked z-nile; then
+     }
+     [[ $touched == yes ]] && go_checks=1
+   fi
+-  go_why=$(go_status) || true
+   if [[ -n $go_why ]]; then
+     if [[ -n $go_checks ]]; then
+       if [[ $go_why == absent ]]; then
+@@ -386,7 +413,8 @@ if [[ -n $plan ]]; then
+   [[ -n $go_note ]] && printf '%s\n' "$go_note"
+   [[ -n $go_fail ]] && printf '%s\n' "$go_fail"
+   if [[ -n $go_checks ]]; then
+-    printf 'go format: gofmt -l z-nile/go\ngo vet: go vet ./... in z-nile/go\ngo signal-guard: go run ./cmd/sigguard . in z-nile/go\ngo test: pickman_signal_jail -- go test ./... in z-nile/go\n'
++    printf 'go format: gofmt -l z-nile/go\ngo vet: go vet ./... in z-nile/go\ngo signal-guard: go run ./cmd/sigguard . in z-nile/go\n'
++    printf 'go test: pickman_signal_jail -- go test %s in z-nile/go\n' "${go_test_pkgs[*]}"
+   fi
+   [[ -n $go_build ]] && printf 'go build: znlive\n'
+   for i in "${!names[@]}"; do
+@@ -600,7 +628,6 @@ if { [[ $mode == full ]] || picked z-nile; } && app_page_wanted; then
+ fi
+ # the live layer's Go stages, concurrent with the rest; Go's build cache is shared outside jailed specs (c0609)
+ [[ -z $go_note ]] || echo "$go_note"
+-go_in() { (cd z-nile/go && GOCACHE=$(go_shared_cache "$root_dir/.cache/go-build") "$@"); }
+ go_format() {
+   local bad
+   bad=$(cd z-nile/go && gofmt -l .) || return 1
+@@ -614,20 +641,19 @@ go_test_flags() {
+     fi
+   fi
+   if [[ -n $cache_flag ]]; then
+-    printf '%s\n' "$cache_flag" "-timeout" "300s" "./..."
++    printf '%s\n' "$cache_flag" "-timeout" "300s" "${@:-./...}"
+   else
+-    printf '%s\n' "-timeout" "300s" "./..."
++    printf '%s\n' "-timeout" "300s" "${@:-./...}"
+   fi
+ }
+ go_test_guarded() {
+   local flags=() flag
+   while IFS= read -r flag; do
+     [[ -n $flag ]] && flags+=("$flag")
+-  done < <(go_test_flags)
++  done < <(go_test_flags "${go_test_pkgs[@]}")
+   go_in go run ./cmd/sigguard . || return 1
+   go_in pickman_signal_jail -- go test "${flags[@]}"
+ }
+-root_dir=$(pwd -P)
+ if [[ -n $go_checks ]]; then
+   par_start "go format (gofmt -l z-nile/go)" go_format
+   par_start "go vet (z-nile/go)" go_in go vet ./...
+diff --git a/z-nile/go/cmd/goaffected/main.go b/z-nile/go/cmd/goaffected/main.go
+new file mode 100644
+index 000000000..cd8102a19
+--- /dev/null
++++ b/z-nile/go/cmd/goaffected/main.go
+@@ -0,0 +1,45 @@
++// Command goaffected prints the Go packages a change affects (f0615 prep prototype, throwaway).
++package main
++
++import (
++	"context"
++	"flag"
++	"fmt"
++	"os"
++	"path/filepath"
++
++	"znile/internal/goaffected"
++	"znile/internal/watchmap"
++)
++
++func main() {
++	fs := flag.NewFlagSet("goaffected", flag.ContinueOnError)
++	base := fs.String("base", "", "base ref")
++	root := fs.String("repo-root", ".", "repository root")
++	goDir := fs.String("go-dir", "", "module dir")
++	prefix := fs.String("go-prefix", "z-nile/go", "module prefix")
++	if err := fs.Parse(os.Args[1:]); err != nil {
++		os.Exit(2)
++	}
++	if *goDir == "" {
++		*goDir = filepath.Join(*root, *prefix)
++	}
++	ctx := context.Background()
++	changed := fs.Args()
++	if len(changed) == 0 {
++		changed = watchmap.ChangedFiles(ctx, *root, os.Environ(), *base)
++	}
++	g, err := goaffected.LoadGraph(ctx, *goDir, os.Environ())
++	if err != nil {
++		fmt.Fprintln(os.Stderr, "goaffected:", err)
++		os.Exit(1)
++	}
++	r := goaffected.Select(g, *prefix, changed)
++	if r.All {
++		fmt.Println("./...")
++		return
++	}
++	for _, p := range r.Packages {
++		fmt.Println(p)
++	}
++}
+diff --git a/z-nile/go/internal/gittest/template.go b/z-nile/go/internal/gittest/template.go
+new file mode 100644
+index 000000000..2ead4844c
+--- /dev/null
++++ b/z-nile/go/internal/gittest/template.go
+@@ -0,0 +1,167 @@
++package gittest
++
++import (
++	"bytes"
++	"fmt"
++	"io/fs"
++	"os"
++	"path/filepath"
++	"regexp"
++	"sort"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"znile/internal/fxtree"
++)
++
++// tmpl is one key's template: built once, by the first caller.
++type tmpl struct {
++	once sync.Once
++	dir  string
++	err  string
++}
++
++var (
++	templates sync.Map // key -> *tmpl
++	sweepOnce sync.Once
++	madeMu    sync.Mutex
++	made      []string
++	unsafeKey = regexp.MustCompile(`[^A-Za-z0-9._-]`)
++)
++
++// Template returns a fresh copy, under t.TempDir(), of the tree build makes. The tree is built once per test binary for
++// each key: the first caller builds it in a folder of its own, outside any test's TempDir. Every caller, the first too,
++// gets an independent copy (fxtree.Copy). In each file named in rewrite (slash paths relative to the tree), the template's
++// absolute folder is replaced by the copy's, in both its plain and its symlink-resolved form. A failed build fails every
++// caller, naming the key. Template calls only Helper, TempDir and Fatalf (or Fatal) on t.
++func Template(t testing.TB, key string, rewrite []string, build func(t testing.TB, dir string)) string {
++	t.Helper()
++	if key == "" || build == nil {
++		t.Fatalf("gittest: Template needs a key and a build")
++		return ""
++	}
++	sweepOnce.Do(func() { fxtree.Sweep(os.TempDir(), time.Hour) })
++	v, _ := templates.LoadOrStore(key, &tmpl{})
++	tp := v.(*tmpl)
++	tp.once.Do(func() {
++		tp.err = "gittest: template " + key + " could not be built: see the first test that built it"
++		dir, err := os.MkdirTemp("", "zn-template-gittest-"+unsafeKey.ReplaceAllString(key, "_")+"-")
++		if err != nil {
++			tp.err = "gittest: template " + key + ": " + err.Error()
++			return
++		}
++		madeMu.Lock()
++		made = append(made, dir)
++		madeMu.Unlock()
++		build(t, dir) // a Fatalf here ends this goroutine: tp.err keeps the generic message
++		if leak := unlisted(dir, rewrite); len(leak) > 0 {
++			tp.err = fmt.Sprintf("gittest: template %s: %s hold the template's folder; name each file in rewrite (a link cannot be rewritten)", key, strings.Join(leak, ", "))
++			t.Fatalf("%s", tp.err)
++			return
++		}
++		tp.dir, tp.err = dir, ""
++	})
++	if tp.err != "" {
++		t.Fatalf("%s", tp.err)
++		return ""
++	}
++	dst := filepath.Join(t.TempDir(), "tpl")
++	if err := fxtree.Copy(tp.dir, dst); err != nil {
++		t.Fatalf("gittest: template %s: copy: %v", key, err)
++		return ""
++	}
++	forms := pathForms(tp.dir, dst)
++	for _, rel := range rewrite {
++		p := filepath.Join(dst, filepath.FromSlash(rel))
++		b, err := os.ReadFile(p)
++		if err != nil {
++			t.Fatalf("gittest: template %s: rewrite path %s: %v", key, rel, err)
++			return ""
++		}
++		for _, f := range forms {
++			b = bytes.ReplaceAll(b, []byte(f[0]), []byte(f[1]))
++		}
++		if err := os.WriteFile(p, b, 0o644); err != nil {
++			t.Fatalf("gittest: template %s: rewrite %s: %v", key, rel, err)
++			return ""
++		}
++	}
++	return dst
++}
++
++// pathForms gives the (template, copy) pairs to replace: the symlink-resolved form first, so the plain form never
++// matches inside it.
++func pathForms(tpl, dst string) [][2]string {
++	out := [][2]string{}
++	rt, e1 := filepath.EvalSymlinks(tpl)
++	rd, e2 := filepath.EvalSymlinks(dst)
++	if e1 == nil && e2 == nil && rt != tpl {
++		out = append(out, [2]string{rt, rd})
++	}
++	return append(out, [2]string{tpl, dst})
++}
++
++// unlisted names every regular file (slash path) of the tree at dir, outside any objects or logs folder, that holds dir
++// in either form and is not in rewrite, and every symlink whose target holds it, sorted.
++func unlisted(dir string, rewrite []string) []string {
++	listed := map[string]bool{}
++	for _, r := range rewrite {
++		listed[r] = true
++	}
++	forms := []string{dir}
++	if r, err := filepath.EvalSymlinks(dir); err == nil && r != dir {
++		forms = append(forms, r)
++	}
++	holds := func(b string) bool {
++		for _, f := range forms {
++			if strings.Contains(b, f) {
++				return true
++			}
++		}
++		return false
++	}
++	var found []string
++	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
++		if err != nil {
++			return nil
++		}
++		if d.IsDir() && (d.Name() == "objects" || d.Name() == "logs") {
++			return filepath.SkipDir
++		}
++		rel, _ := filepath.Rel(dir, p)
++		rel = filepath.ToSlash(rel)
++		if d.Type()&fs.ModeSymlink != 0 {
++			if target, err := os.Readlink(p); err == nil && holds(target) {
++				found = append(found, rel)
++			}
++			return nil
++		}
++		if !d.Type().IsRegular() || listed[rel] {
++			return nil
++		}
++		if b, err := os.ReadFile(p); err == nil && holds(string(b)) {
++			found = append(found, rel)
++		}
++		return nil
++	})
++	sort.Strings(found)
++	return found
++}
++
++// CleanTemplates removes every template this test binary built (fxtree.Release). A package that uses Template calls it
++// from TestMain after m.Run. A later Template call builds its key again.
++func CleanTemplates() {
++	madeMu.Lock()
++	dirs := made
++	made = nil
++	madeMu.Unlock()
++	for _, d := range dirs {
++		fxtree.Release(d)
++	}
++	templates.Range(func(k, _ any) bool {
++		templates.Delete(k)
++		return true
++	})
++}
+diff --git a/z-nile/go/internal/goaffected/goaffected.go b/z-nile/go/internal/goaffected/goaffected.go
+new file mode 100644
+index 000000000..3d2330281
+--- /dev/null
++++ b/z-nile/go/internal/goaffected/goaffected.go
+@@ -0,0 +1,249 @@
++// Package goaffected selects the Go packages a change affects (f0615 prep prototype, throwaway).
++package goaffected
++
++import (
++	"bytes"
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"io"
++	"os/exec"
++	"path"
++	"path/filepath"
++	"sort"
++	"strings"
++)
++
++// Package is one module package from go list -deps -json.
++type Package struct {
++	ImportPath   string
++	RelDir       string
++	Imports      []string
++	TestImports  []string
++	XTestImports []string
++	Deps         []string
++}
++
++// Graph is the module's packages.
++type Graph struct {
++	Module   string
++	Packages map[string]Package
++	DirToPkg map[string]string
++}
++
++// WatchedScript maps a repo-relative prefix to module-relative package dirs.
++type WatchedScript struct {
++	Prefix   string
++	Packages []string
++}
++
++// Result is the selection.
++type Result struct {
++	All      bool
++	Packages []string
++}
++
++// WatchedScripts returns the table.
++func WatchedScripts() []WatchedScript {
++	return []WatchedScript{
++		{"zn", []string{"cmd/zn", "internal/porttest"}},
++		{"z-nile/lib/fence.sh", []string{"internal/proc"}},
++		{"z-nile/lib/gobuild.sh", []string{"cmd/znlive"}},
++		{"z-nile/lib/goenv.sh", []string{"cmd/znlive"}},
++		{"z-nile/lib/znbuild.sh", []string{"internal/release"}},
++		{"z-nile/lib", []string{"cmd/zn", "internal/porttest", "internal/proofcache"}},
++		{"z-nile/bin", []string{"internal/porttest"}},
++		{"z-nile/vendor", []string{"cmd/zn", "internal/porttest", "internal/cmd/board", "internal/cmd/sync"}},
++		{"z-nile/templates", []string{"internal/raftcheck", "cmd/zn", "internal/porttest"}},
++		{"z-nile/engine", []string{"internal/porttest", "internal/proofcache", "internal/cmd/board", "internal/cmd/sync"}},
++		{"z-nile/check.sh", []string{"internal/proofcache"}},
++		{"z-nile/projects.toml", []string{"internal/cmd/sync"}},
++		{"z-nile/proof-cache.luau", []string{"internal/proofcache"}},
++		{"z-nile/tests/lib", []string{"internal/testpool", "internal/proofcache"}},
++		{"z-nile/tests/fixtures/inside-code-cases.json", []string{"internal/cmd/livefacts"}},
++		{"z-nile/tests/tooling", []string{"cmd/znlive", "internal/modtest"}},
++		{"z-nile/skills/z-work/SKILL.md", []string{"internal/cmd/work"}},
++		{"rokit.toml", []string{"internal/cmd/check", "internal/proofcache"}},
++		{"z-nile/go/cmd/zn/lune.sum", []string{"cmd/zn", "internal/host"}},
++	}
++}
++
++// RuntimeEdges returns edges go list cannot see.
++func RuntimeEdges() map[string][]string {
++	return map[string][]string{"cmd/zn": {"internal/porttest", "internal/cmd/sync"}}
++}
++
++// AlwaysOn returns module-relative dirs selected by any non-test Go source change.
++func AlwaysOn() []string { return []string{"internal/modtest"} }
++
++type listed struct {
++	ImportPath, Dir, Module string
++	Standard                bool
++	Imports, TestImports    []string
++	XTestImports, Deps      []string
++	Error                   *struct{ Err string }
++	DepsErrors              []struct{ Err string }
++	ModuleInfo              *struct{ Path, Dir string } `json:"Module"`
++}
++
++// ParseGoList decodes go list -deps -json output.
++func ParseGoList(r io.Reader, moduleDir string) (Graph, error) {
++	g := Graph{Packages: map[string]Package{}, DirToPkg: map[string]string{}}
++	dec := json.NewDecoder(r)
++	for {
++		var p listed
++		if err := dec.Decode(&p); errors.Is(err, io.EOF) {
++			break
++		} else if err != nil {
++			return g, err
++		}
++		if p.Standard || p.ModuleInfo == nil {
++			continue
++		}
++		if p.Error != nil || len(p.DepsErrors) > 0 {
++			return g, fmt.Errorf("go list -deps: package %s does not load", p.ImportPath)
++		}
++		g.Module = p.ModuleInfo.Path
++		if moduleDir == "" || p.ModuleInfo.Dir != "" {
++			moduleDir = p.ModuleInfo.Dir
++		}
++		rel, err := filepath.Rel(moduleDir, p.Dir)
++		if err != nil || strings.HasPrefix(rel, "..") {
++			continue
++		}
++		rel = filepath.ToSlash(rel)
++		if rel == "." {
++			rel = ""
++		}
++		g.Packages[p.ImportPath] = Package{p.ImportPath, rel, p.Imports, p.TestImports, p.XTestImports, p.Deps}
++		g.DirToPkg[rel] = p.ImportPath
++	}
++	return g, nil
++}
++
++// LoadGraph runs go list -deps -test=false -json ./... in goDir.
++func LoadGraph(ctx context.Context, goDir string, environ []string) (Graph, error) {
++	cmd := exec.CommandContext(ctx, "go", "list", "-deps", "-json", "./...")
++	cmd.Dir = goDir
++	cmd.Env = append(environ, "GOTOOLCHAIN=local")
++	var out, errb bytes.Buffer
++	cmd.Stdout, cmd.Stderr = &out, &errb
++	if err := cmd.Run(); err != nil {
++		return Graph{}, fmt.Errorf("go list -deps: %v: %s", err, errb.String())
++	}
++	abs, _ := filepath.Abs(goDir)
++	real, err := filepath.EvalSymlinks(abs)
++	if err == nil {
++		abs = real
++	}
++	return ParseGoList(&out, abs)
++}
++
++// Select computes the selection.
++func Select(g Graph, goPrefix string, changed []string) Result {
++	seeds, direct := map[string]bool{}, map[string]bool{}
++	byDir := func(d string) (string, bool) { ip, ok := g.DirToPkg[d]; return ip, ok }
++	always := false
++	for _, f := range changed {
++		if rel, ok := strings.CutPrefix(f, goPrefix+"/"); ok {
++			if rel == "go.mod" || rel == "go.sum" || (!strings.Contains(rel, "/") && strings.HasSuffix(rel, ".go")) {
++				return Result{All: true}
++			}
++			d := path.Dir(rel)
++			ip, found := "", false
++			if strings.HasSuffix(rel, ".go") {
++				if d == "." {
++					d = ""
++				}
++				if ip, found = byDir(d); !found {
++					return Result{All: true}
++				}
++			}
++			for !found {
++				if d == "." {
++					d = ""
++				}
++				if ip, found = byDir(d); found || d == "" {
++					break
++				}
++				d = path.Dir(d)
++			}
++			if !found {
++				return Result{All: true}
++			}
++			isTest := strings.HasSuffix(rel, "_test.go") || strings.Contains("/"+rel+"/", "/testdata/")
++			if isTest {
++				direct[ip] = true
++			} else {
++				seeds[ip] = true
++			}
++			if strings.HasSuffix(rel, ".go") {
++				always = true
++			}
++		}
++		for _, ws := range WatchedScripts() {
++			if f == ws.Prefix || strings.HasPrefix(f, ws.Prefix+"/") {
++				for _, d := range ws.Packages {
++					if ip, ok := byDir(d); ok {
++						seeds[ip] = true
++					}
++				}
++			}
++		}
++	}
++	if always {
++		for _, d := range AlwaysOn() {
++			if ip, ok := byDir(d); ok {
++				direct[ip] = true
++			}
++		}
++	}
++	rev := map[string][]string{}
++	for ip, p := range g.Packages {
++		for _, lists := range [][]string{p.Deps, p.Imports, p.TestImports, p.XTestImports} {
++			for _, d := range lists {
++				if _, ok := g.Packages[d]; ok && d != ip {
++					rev[d] = append(rev[d], ip)
++				}
++			}
++		}
++	}
++	for src, dsts := range RuntimeEdges() {
++		if s, ok := byDir(src); ok {
++			for _, dst := range dsts {
++				if d, ok := byDir(dst); ok {
++					rev[s] = append(rev[s], d)
++				}
++			}
++		}
++	}
++	seen := map[string]bool{}
++	queue := []string{}
++	for s := range seeds {
++		queue = append(queue, s)
++	}
++	for len(queue) > 0 {
++		c := queue[0]
++		queue = queue[1:]
++		if seen[c] {
++			continue
++		}
++		seen[c] = true
++		queue = append(queue, rev[c]...)
++	}
++	for d := range direct {
++		seen[d] = true
++	}
++	var out []string
++	for ip := range seen {
++		rel := g.Packages[ip].RelDir
++		if rel == "" {
++			out = append(out, ".")
++		} else {
++			out = append(out, "./"+rel)
++		}
++	}
++	sort.Strings(out)
++	return Result{Packages: out}
++}
+diff --git a/z-nile/go/internal/modtest/doc.go b/z-nile/go/internal/modtest/doc.go
+new file mode 100644
+index 000000000..2dd05fa5d
+--- /dev/null
++++ b/z-nile/go/internal/modtest/doc.go
+@@ -0,0 +1,2 @@
++// Package modtest holds the module-wide checks (f0615 prototype stub).
++package modtest
+diff --git a/z-nile/go/internal/modtest/rules_test.go b/z-nile/go/internal/modtest/rules_test.go
+new file mode 100644
+index 000000000..0a4dd9704
+--- /dev/null
++++ b/z-nile/go/internal/modtest/rules_test.go
+@@ -0,0 +1,174 @@
++package modtest
++
++import (
++	"go/ast"
++	"go/parser"
++	"go/token"
++	"io/fs"
++	"path/filepath"
++	"sort"
++	"strings"
++	"testing"
++)
++
++// testFiles parses every _test.go file of the module outside testdata, keyed by its module-relative slash path.
++func testFiles(t *testing.T) (*token.FileSet, map[string]*ast.File) {
++	t.Helper()
++	root, err := filepath.Abs("../..") // affected: local (the module this package checks; internal/modtest is always run)
++	if err != nil {
++		t.Fatal(err)
++	}
++	fset := token.NewFileSet()
++	files := map[string]*ast.File{}
++	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
++		if err != nil {
++			return nil
++		}
++		if d.IsDir() && (d.Name() == "testdata" || strings.HasPrefix(d.Name(), ".")) {
++			return filepath.SkipDir
++		}
++		if d.IsDir() || !strings.HasSuffix(p, "_test.go") {
++			return nil
++		}
++		f, err := parser.ParseFile(fset, p, nil, parser.ParseComments)
++		if err != nil {
++			t.Errorf("%s: %v", p, err)
++			return nil
++		}
++		rel, _ := filepath.Rel(root, p)
++		files[filepath.ToSlash(rel)] = f
++		return nil
++	})
++	return fset, files
++}
++
++func serialReason(text string) bool {
++	for _, l := range strings.Split(text, "\n") {
++		l = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(l), "//"))
++		if r, ok := strings.CutPrefix(l, "serial:"); ok && strings.TrimSpace(r) != "" {
++			return true
++		}
++	}
++	return false
++}
++
++func callsParallel(body *ast.BlockStmt) bool {
++	if body == nil {
++		return false
++	}
++	for _, s := range body.List {
++		if es, ok := s.(*ast.ExprStmt); ok {
++			if c, ok := es.X.(*ast.CallExpr); ok {
++				if sel, ok := c.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Parallel" && len(c.Args) == 0 {
++					return true
++				}
++			}
++		}
++	}
++	return false
++}
++
++func TestEveryTestIsParallelOrSaysWhy(t *testing.T) {
++	t.Parallel()
++	fset, files := testFiles(t)
++	var errs []string
++	for rel, f := range files {
++		comments := map[int]string{} // end line -> comment text
++		for _, cg := range f.Comments {
++			comments[fset.Position(cg.End()).Line] = cg.Text()
++		}
++		for _, decl := range f.Decls {
++			fn, ok := decl.(*ast.FuncDecl)
++			if !ok || fn.Recv != nil || !strings.HasPrefix(fn.Name.Name, "Test") || fn.Name.Name == "TestMain" {
++				continue
++			}
++			if fn.Type.Params == nil || len(fn.Type.Params.List) != 1 {
++				continue
++			}
++			doc := ""
++			if fn.Doc != nil {
++				for _, c := range fn.Doc.List {
++					doc += c.Text + "\n"
++				}
++			}
++			if !callsParallel(fn.Body) && !serialReason(doc) {
++				errs = append(errs, rel+": "+fn.Name.Name+` neither calls t.Parallel() nor carries a "// serial: <reason>" line`)
++			}
++			ast.Inspect(fn.Body, func(n ast.Node) bool {
++				c, ok := n.(*ast.CallExpr)
++				if !ok || len(c.Args) != 2 {
++					return true
++				}
++				sel, ok := c.Fun.(*ast.SelectorExpr)
++				if !ok || sel.Sel.Name != "Run" {
++					return true
++				}
++				line := fset.Position(c.Pos()).Line
++				if serialReason(comments[line-1]) {
++					return true
++				}
++				if lit, ok := c.Args[1].(*ast.FuncLit); ok && callsParallel(lit.Body) {
++					return true
++				}
++				name := "?"
++				if bl, ok := c.Args[0].(*ast.BasicLit); ok {
++					name = bl.Value
++				}
++				errs = append(errs, rel+":"+itoa(line)+": "+fn.Name.Name+"'s subtest "+name+` neither calls t.Parallel() nor has a "// serial: <reason>" line just above it`)
++				return true
++			})
++		}
++	}
++	sort.Strings(errs)
++	for _, e := range errs {
++		t.Error(e)
++	}
++}
++
++func itoa(n int) string {
++	if n == 0 {
++		return "0"
++	}
++	s := ""
++	for ; n > 0; n /= 10 {
++		s = string(rune('0'+n%10)) + s
++	}
++	return s
++}
++
++func TestTemplateUsersCleanUp(t *testing.T) {
++	t.Parallel()
++	_, files := testFiles(t)
++	uses, cleans := map[string]bool{}, map[string]bool{}
++	for rel, f := range files {
++		pkg := filepath.ToSlash(filepath.Dir(rel))
++		ast.Inspect(f, func(n ast.Node) bool {
++			if fn, ok := n.(*ast.FuncDecl); ok && fn.Name.Name == "TestMain" && fn.Recv == nil {
++				ast.Inspect(fn.Body, func(m ast.Node) bool {
++					if c, ok := m.(*ast.CallExpr); ok {
++						if sel, ok := c.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "CleanTemplates" {
++							cleans[pkg] = true
++						}
++					}
++					return true
++				})
++			}
++			if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "Template" {
++				if id, ok := sel.X.(*ast.Ident); ok && id.Name == "gittest" {
++					uses[pkg] = true
++				}
++			}
++			return true
++		})
++	}
++	var errs []string
++	for pkg := range uses {
++		if !cleans[pkg] {
++			errs = append(errs, pkg+": calls gittest.Template but has no TestMain that calls gittest.CleanTemplates")
++		}
++	}
++	sort.Strings(errs)
++	for _, e := range errs {
++		t.Error(e)
++	}
++}

@@ -14,6 +14,7 @@ import (
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
+	"znile/internal/dispatch"
 	"znile/internal/fsx"
 	"znile/internal/projects"
 )
@@ -27,10 +28,7 @@ const (
 )
 
 // MovedSkills maps c0436 alias skill names to their canonical stage skill names.
-var MovedSkills = map[string]string{
-	"z-ticket": "z-idea",
-	"z-run":    "z-code",
-}
+var MovedSkills = dispatch.MovedSkills()
 
 // RenamedSkills is the c0115 rename block of z-nile/engine/skills.luau, loaded by renamed.go.
 // That block is the one place the old names stay; this map is empty when the file cannot be read.

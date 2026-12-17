@@ -12,9 +12,11 @@ import (
 	"strconv"
 	"strings"
 
+	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/skills"
+	"znile/internal/host"
 	"znile/internal/projects"
 )
 
@@ -1591,7 +1593,7 @@ func Load(root string) (Tree, error) {
 }
 
 // Run executes `./zn lessons` and returns its exit code (0 ok, 1 check/gap failure, 2 usage error).
-func Run(_ context.Context, pos []string, flagOpts map[string][]string, opts query.Options) int {
+func Run(ctx context.Context, pos []string, flagOpts map[string][]string, opts query.Options) int {
 	dir := opts.Dir
 	if dir == "" {
 		dir = "."
@@ -1640,6 +1642,26 @@ func Run(_ context.Context, pos []string, flagOpts map[string][]string, opts que
 		when = vals[0]
 		if len(vals) > 1 || (when != "design" && when != "build") {
 			return usage("--when is design or build")
+		}
+	}
+
+	harvestFlag := ""
+	switch {
+	case len(flagOpts["--check"]) > 0:
+		harvestFlag = "--check"
+	case len(flagOpts["--uncovered"]) > 0:
+		harvestFlag = "--uncovered"
+	case len(flagOpts["--unattributed"]) > 0:
+		harvestFlag = "--unattributed"
+	}
+	if harvestFlag != "" && cli.EnvLookup(opts.Env, "ZN_LESSONS_HARVEST") == "" {
+		origGate, gateWarn := host.ReadOriginSettings(ctx, dir, opts.Env)
+		if gateWarn != "" {
+			fmt.Fprintf(stderr, "%s\n", gateWarn)
+		}
+		if origGate.LessonsHarvest == host.SwitchSuspended {
+			fmt.Fprintf(stdout, "SKIP harvest (%s): lessons harvest is suspended (origin/main:z-nile/settings.toml)\n", harvestFlag)
+			return 0
 		}
 	}
 

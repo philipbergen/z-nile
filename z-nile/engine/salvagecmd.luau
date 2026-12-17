@@ -302,12 +302,12 @@ local function stripExcludedPaths(fromId: string, issueId: string, roots: { stri
 	end
 end
 
-local function runAffectedSpecs(issue: store.Item, paths: { string }): (boolean, number, string?)
+local function runAffectedSpecs(issue: store.Item, paths: { string }): (boolean, string?)
 	local resultsOut = `{issue.dir}/results.txt`
 	sh.writeReplacing(resultsOut, "")
 	if gateLib.doneGate(process.env) == "promoted" then
 		print(`salvage: inside a spec run, so affected specs are skipped for {issue.id}`)
-		return true, 0, nil
+		return true, nil
 	end
 	local reg = projects.load(".")
 	for _, project in reg.projects do
@@ -318,7 +318,7 @@ local function runAffectedSpecs(issue: store.Item, paths: { string }): (boolean,
 		local listed = sh.run("lune", argv)
 		if not listed.ok then
 			pcall(fs.removeFile, resultsOut)
-			return false, 1, `affected failed: {listed.stderr}`
+			return false, `affected failed: {listed.stderr}`
 		end
 		local specs = splitLines(listed.stdout)
 		if #specs > 0 then
@@ -337,13 +337,12 @@ local function runAffectedSpecs(issue: store.Item, paths: { string }): (boolean,
 				table.insert(run, spec)
 			end
 			if not sh.stream("lune", run) then
-				local code = sh.lastCode
 				pcall(fs.removeFile, resultsOut)
-				return false, code, `{issue.id}: a spec the watch map selects is red`
+				return false, `{issue.id}: a spec the watch map selects is red`
 			end
 		end
 	end
-	return true, 0, nil
+	return true, nil
 end
 
 function salvagecmd.run(toRaft: store.Item, fromId: string, deps: Deps)
@@ -484,11 +483,7 @@ function salvagecmd.run(toRaft: store.Item, fromId: string, deps: Deps)
 			deps.fail(drift)
 		end
 		if not deps.runCheck(issue) then
-			local code = sh.lastCode
 			rollbackLayer()
-			if code == sh.NOT_STARTED then
-				sh.exitIfNotStarted()
-			end
 			deps.fail(`{issue.id} check.sh failed; rolled back {step.branch}`)
 		end
 
@@ -500,12 +495,9 @@ function salvagecmd.run(toRaft: store.Item, fromId: string, deps: Deps)
 		end
 		watchcmd.capture({ id = issue.id, dest = `{issue.dir}/acceptance` }, paths)
 
-		local specOk, specCode, specErr = runAffectedSpecs(issue, paths)
+		local specOk, specErr = runAffectedSpecs(issue, paths)
 		if not specOk then
 			rollbackLayer()
-			if specCode == sh.NOT_STARTED then
-				sh.exitIfNotStarted()
-			end
 			deps.fail(specErr :: string)
 		end
 

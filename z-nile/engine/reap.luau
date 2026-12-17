@@ -54,7 +54,8 @@ export type Target = { proc: Proc, why: string, tree: { Proc } }
 
 reap.SESSION_CLIS = { claude = true, agy = true } :: { [string]: boolean }
 
-reap.TARGETS = { lune = true, git = true, sh = true, bash = true, perl = true } :: { [string]: boolean }
+reap.TARGETS =
+	{ lune = true, git = true, sh = true, bash = true, perl = true, ["zn-sync-board"] = true } :: { [string]: boolean }
 reap.INTERPRETERS = {
 	node = true,
 	python = true,
@@ -88,6 +89,7 @@ reap.ORPHANABLE = {
 	watch = true,
 	yes = true,
 	caffeinate = true,
+	["zn-sync-board"] = true,
 } :: { [string]: boolean }
 reap.CHAIN = {
 	ugrep = true,
@@ -110,6 +112,7 @@ reap.CHAIN = {
 	perl = true,
 	env = true,
 	["sandbox-exec"] = true,
+	["zn-sync-board"] = true,
 } :: { [string]: boolean }
 
 -- `[[dd-]hh:]mm:ss[.cc]` to seconds; nil when it is not one
@@ -312,6 +315,60 @@ function reap.sessionRoot(procs: { Proc }, self: { number }): number?
 	return nil
 end
 
+-- A `go test` binary built in a temporary go-build* folder (`.../go-build<id>/.../<pkg>.test`).
+function reap.isGoTestBinary(command: string): boolean
+	local first = string.match(command, "^%s*(%S+)") or ""
+	local exe = (string.gsub(first, "^%-", ""))
+	if exe == "" or string.find(exe, ".app/Contents/", 1, true) ~= nil then
+		return false
+	end
+	local segs = string.split(exe, "/")
+	if #segs < 2 then
+		return false
+	end
+	local base = segs[#segs]
+	if #base <= 5 or base == "..test" or string.sub(base, -5) ~= ".test" then
+		return false
+	end
+	for i = 1, #segs - 1 do
+		if string.sub(segs[i], 1, 8) == "go-build" then
+			return true
+		end
+	end
+	return false
+end
+
+-- Detached `cmd.Dir = "/"` go-build*/*.test autostart orphans prove repository scope via their executable path or `--dir`.
+function reap.goTestCommandInScope(command: string, roots: { string }, scratch: { string }): boolean
+	if not reap.isGoTestBinary(command) then
+		return false
+	end
+	local tokens: { string } = {}
+	for tok in string.gmatch(command, "%S+") do
+		table.insert(tokens, tok)
+	end
+	if #tokens == 0 then
+		return false
+	end
+	local exe = (string.gsub(tokens[1], "^%-", ""))
+	if inScope(exe, roots, scratch) then
+		return true
+	end
+	for i = 2, #tokens do
+		local tok = tokens[i]
+		if tok == "--dir" and i < #tokens then
+			if inScope(tokens[i + 1], roots, scratch) then
+				return true
+			end
+		elseif string.sub(tok, 1, 6) == "--dir=" then
+			if inScope(string.sub(tok, 7), roots, scratch) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Claude Code runs each Bash command in a shell that sources one of its shell snapshots (`<config>/shell-snapshots/`;
 -- the config folder is `~/.claude` unless CLAUDE_CONFIG_DIR says otherwise, so only the last folder is matched)
 function reap.isToolShell(command: string): boolean
@@ -359,6 +416,9 @@ reap.NET_SECONDS = 3600
 reap.NET_SCRIPT = `unset ZN_BOUNDED_DEADLINE; ulimit -St "$(ulimit -Ht)" 2>/dev/null; cd "$1" || exit 1; ( ./zn run --time {reap.NET_SECONDS} -- ./zn watch-net --ready "$3" --start "$5" --limit "$6" > "$2" 2>&1;`
 	.. ' echo $? > "$4.tmp"; mv "$4.tmp" "$4" ) > /dev/null 2>&1 & echo $!'
 reap.NET_MAX_AGE = reap.NET_SECONDS + 600
+reap.BOARD_ARGV0 = "zn-sync-board"
+reap.BOARD_SECONDS = 300
+reap.BOARD_MAX_AGE = reap.BOARD_SECONDS + 60
 
 function reap.isNet(p: Proc): boolean
 	if reap.name(p.command) ~= "bash" or p.age > reap.NET_MAX_AGE then
@@ -369,14 +429,28 @@ function reap.isNet(p: Proc): boolean
 	return string.sub(rest, 1, #prefix) == prefix
 end
 
--- The net's shell, or any ancestor of the process up to launchd is one
+-- c0609: detached `./zn sync` board refresh (`zn-sync-board z-nile/lib/bounded.pl --time 300 ... --board-only` or
+-- Go `zn-sync-board run --time 300 -- ... --board-only`). Sheltered only under BOARD_MAX_AGE from orphan checks.
+function reap.isBoardRefresh(p: Proc): boolean
+	return reap.name(p.command) == reap.BOARD_ARGV0
+		and p.age <= reap.BOARD_MAX_AGE
+		and (string.find(p.command, "bounded.pl", 1, true) ~= nil or string.find(
+			p.command,
+			"run --time",
+			1,
+			true
+		) ~= nil)
+		and string.find(p.command, "--board-only", 1, true) ~= nil
+end
+
+-- The net's shell (or detached board refresh), or any ancestor up to launchd
 local function underNet(p: Proc, byPid: { [number]: Proc }): boolean
 	local at: Proc? = p
 	for _ = 1, 64 do
 		if at == nil then
 			return false
 		end
-		if reap.isNet(at) then
+		if reap.isNet(at) or reap.isBoardRefresh(at) then
 			return true
 		end
 		if at.ppid <= 1 then
@@ -387,14 +461,18 @@ local function underNet(p: Proc, byPid: { [number]: Proc }): boolean
 	return false
 end
 
--- Whether every ancestor up to launchd is one of CHAIN; false when one is not, or is missing from the table
+-- Whether every ancestor up to launchd is one of CHAIN (or a go-build*/*.test binary); false when one is not, or is missing from the table
 local function ownerless(p: Proc, byPid: { [number]: Proc }): boolean
 	local seen = 0
 	local at = p.ppid
 	while at ~= 1 do
 		seen += 1
 		local parent = byPid[at]
-		if parent == nil or seen > 64 or not reap.CHAIN[reap.name(parent.command)] then
+		if
+			parent == nil
+			or seen > 64
+			or not (reap.CHAIN[reap.name(parent.command)] or reap.isGoTestBinary(parent.command))
+		then
 			return false
 		end
 		at = parent.ppid
@@ -411,6 +489,7 @@ function reap.wantCwd(procs: { Proc }, opts: Options): { number }
 			if
 				p.deadline ~= nil
 				or reap.ORPHANABLE[reap.name(p.command)]
+				or reap.isGoTestBinary(p.command)
 				or reap.isToolShell(p.command)
 				or (opts.under ~= nil and p.ppid == opts.under)
 				or (opts.conversation ~= nil and p.conversation == opts.conversation)
@@ -482,6 +561,7 @@ function reap.decide(procs: { Proc }, opts: Options): { Target }
 			or table.find(opts.self, p.pid)
 			or underLegitGit(p, byPid)
 			or reap.isNet(p)
+			or reap.isBoardRefresh(p)
 		then
 			continue
 		end
@@ -490,6 +570,7 @@ function reap.decide(procs: { Proc }, opts: Options): { Target }
 		-- that is past its own `./zn run` deadline, or belongs to an ending session, is stopped like any other
 		local sheltered = underNet(p, byPid)
 		local scoped = inScope(p.cwd, opts.roots, opts.scratch)
+			or reap.goTestCommandInScope(p.command, opts.roots, opts.scratch)
 		-- the session's own tool shell is the session's wherever it has been (a `mktemp -d` clone, `/tmp`): ownership is
 		-- known by ancestry, and the folder scope is only a proxy for ownership when the owner is gone
 		local sessionShell = false
@@ -534,7 +615,7 @@ function reap.decide(procs: { Proc }, opts: Options): { Target }
 			scoped
 			and stamp ~= nil
 			and stamp + opts.grace < opts.now
-			and (reap.TARGETS[name] or reap.INTERPRETERS[name])
+			and (reap.TARGETS[name] or reap.INTERPRETERS[name] or reap.isGoTestBinary(p.command))
 			and (
 				string.find(p.command, ".app/Contents/", 1, true) == nil or reap.isFrameworkPython(p.command)
 			)
@@ -544,7 +625,7 @@ function reap.decide(procs: { Proc }, opts: Options): { Target }
 			why = "started by the session that is ending"
 		elseif
 			scoped
-			and (reap.ORPHANABLE[name] or reap.isToolShell(p.command))
+			and (reap.ORPHANABLE[name] or reap.isGoTestBinary(p.command) or reap.isToolShell(p.command))
 			and p.age >= opts.minAge
 			and not sheltered
 			and ownerless(p, byPid)

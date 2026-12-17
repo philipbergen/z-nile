@@ -1,0 +1,11 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/c0488/treehash.spec.luau
+	sets up multi-project fixture for treehash acceptance checks
+	AC1: tracker metadata skips re-gating while docs, compaction, and symlinks re-gate
+	AC2: project blast-radius scoping (game, arcade, z-nile, unowned root file, new project)
+	AC2: zero while/repeat loops in treehash.luau (Rule 9)

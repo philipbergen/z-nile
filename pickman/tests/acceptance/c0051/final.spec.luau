@@ -1,6 +1,6 @@
 --!strict
 -- c0490: AC3: a failure that is not transient is raised at once.
-local OpenCloud = require("@scripts/lib/opencloud")
+local OpenCloud = require("@pickman_scripts/lib/opencloud")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 

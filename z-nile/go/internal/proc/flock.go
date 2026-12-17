@@ -13,10 +13,10 @@ import (
 	"time"
 )
 
-// ErrLockHeld indicates another process currently holds the queue lock.
+// ErrLockHeld indicates another process currently holds the lock.
 var ErrLockHeld = errors.New("lock held by another process")
 
-// ErrStarterGone indicates the starter process exited while waiting for the queue lock.
+// ErrStarterGone indicates the starter process exited while waiting for the lock.
 var ErrStarterGone = errors.New("starter process is gone")
 
 // LockError reports a lock acquisition refusal with its exit code and holder metadata.
@@ -47,7 +47,7 @@ type LockOptions struct {
 	StarterGone  func() bool
 }
 
-// QueueLock represents a held exclusive flock on a queue lock file.
+// QueueLock represents a held exclusive flock on a lock file (the name is from the gate queue c0545 removed).
 type QueueLock struct {
 	mu   sync.Mutex
 	file *os.File

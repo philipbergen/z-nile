@@ -155,6 +155,8 @@ z-nile/tests/lib/netfix.luau
 z-nile/tests/lib/pin.luau
 z-nile/tests/lib/scanners.luau
 z-nile/tests/lib/seal.luau
+z-nile/tests/lib/sealcore.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/slow.tsv
 zn

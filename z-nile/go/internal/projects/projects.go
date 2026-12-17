@@ -631,20 +631,21 @@ func Load(dir string) (Registry, error) {
 }
 
 func gitCmdEnv(ctx context.Context, cwd string, env []string, args ...string) (*exec.Cmd, error) {
-	if env != nil {
-		gitPath, err := gitx.LookGitInEnv(cwd, env)
-		if err != nil {
-			return nil, err
-		}
-		cmd := exec.CommandContext(ctx, gitPath, args...)
-		if len(cmd.Args) > 0 {
-			cmd.Args[0] = "git"
-		}
-		cmd.Env = env
-		cmd.Dir = cwd
-		return cmd, nil
+	lookupEnv := env
+	if lookupEnv == nil {
+		lookupEnv = os.Environ()
 	}
-	cmd := exec.CommandContext(ctx, "git", args...)
+	gitPath, err := gitx.LookGitInEnv(cwd, lookupEnv)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, gitPath, args...)
+	if len(cmd.Args) > 0 {
+		cmd.Args[0] = "git"
+	}
+	if env != nil {
+		cmd.Env = env
+	}
 	cmd.Dir = cwd
 	return cmd, nil
 }

@@ -31,7 +31,6 @@ z-nile/engine/cmd/find.luau
 z-nile/engine/cmd/finish.luau
 z-nile/engine/cmd/focus.luau
 z-nile/engine/cmd/fold.luau
-z-nile/engine/cmd/gate-queue.luau
 z-nile/engine/cmd/go-status.luau
 z-nile/engine/cmd/guess.luau
 z-nile/engine/cmd/guesses.luau
@@ -148,8 +147,6 @@ z-nile/go/internal/cmd/doctor/doctor.go
 z-nile/go/internal/cmd/doctor/doctor_test.go
 z-nile/go/internal/cmd/fold/fold.go
 z-nile/go/internal/cmd/fold/fold_test.go
-z-nile/go/internal/cmd/gatequeue/gatequeue.go
-z-nile/go/internal/cmd/gatequeue/gatequeue_test.go
 z-nile/go/internal/cmd/guardutil/env.go
 z-nile/go/internal/cmd/guardutil/guardutil_test.go
 z-nile/go/internal/cmd/guardutil/ids.go
@@ -285,7 +282,9 @@ z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/fxclone.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/renamed.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau
 z-nile/watch-trace.luau

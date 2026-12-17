@@ -9,7 +9,7 @@
 local fs = require("@lune/fs")
 local place = require("@tests/lib/place")
 local renamed = require("@tests/lib/renamed")
-local sel = require("@znile/lib/select")
+local sel = require("@znile/tests/lib/testselect")
 local t = require("@tests/lib/t")
 
 local game = place.load()

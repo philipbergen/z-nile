@@ -17,10 +17,11 @@ import (
 	"syscall"
 	"time"
 
-	cmdgatequeue "znile/internal/cmd/gatequeue"
 	cmdquery "znile/internal/cmd/query"
 	cmdreap "znile/internal/cmd/reap"
 	cmdrun "znile/internal/cmd/run"
+	cmdsync "znile/internal/cmd/sync"
+	"znile/internal/gitx"
 	"znile/internal/host"
 	"znile/internal/livecmd"
 	"znile/internal/payload"
@@ -93,7 +94,7 @@ func versionLabel() string {
 	return build
 }
 
-// run is zn: `version`, `init`, `install`, `upgrade`, GitHub `release`, `run`, `gate-queue`, and `reap` run in Go,
+// run is zn: `version`, `init`, `install`, `upgrade`, GitHub `release`, `run`, and `reap` run in Go,
 // `live` and `app` use the embedded runtime, and every other command goes to the engine under the extracted Lune. It
 // returns only when something failed or the (fake) exec returned.
 func run(args []string, d deps) int {
@@ -109,7 +110,22 @@ func run(args []string, d deps) int {
 	if len(args) > 0 && args[0] == "release" && isGitHubReleaseArgs(args[1:]) {
 		return runRelease(args[1:], d)
 	}
+	if len(args) >= 2 && args[0] == "sync" && args[1] == "--board-detach" {
+		if len(args) < 3 || args[2] == "" {
+			fmt.Fprintln(d.stderr, "sync: --board-detach requires mainRoot")
+			return 2
+		}
+		if err := cmdsync.RunDetach(args[2], d.env); err != nil {
+			fmt.Fprintf(d.stderr, "sync: %v\n", err)
+			return 1
+		}
+		return 0
+	}
 	if len(args) > 0 && args[0] == "run" {
+		runEnv, ok := waitBoardReparent(d.env)
+		if !ok {
+			return 1
+		}
 		var dir string
 		if d.cwd != nil {
 			if c, err := d.cwd(); err == nil {
@@ -118,7 +134,7 @@ func run(args []string, d deps) int {
 		}
 		return cmdrun.Run(context.Background(), args[1:], cmdrun.Options{
 			Dir:    dir,
-			Env:    d.env,
+			Env:    runEnv,
 			Stdin:  d.stdin,
 			Stdout: d.stdout,
 			Stderr: d.stderr,
@@ -143,7 +159,7 @@ func run(args []string, d deps) int {
 		return 0
 	}
 	var tracker *host.Tracker
-	if (ok || (len(args) > 0 && (args[0] == "gate-queue" || args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args) || isWaveB2Cmd(args) || isWaveCCmd(args[0])))) && wantsFrontDoor(args) {
+	if (ok || (len(args) > 0 && (args[0] == "reap" || cmdquery.Handles(args[0]) || isWaveA3Cmd(args[0]) || isWaveBCmd(args) || isWaveB2Cmd(args) || isWaveCCmd(args[0]) || isPortedCmd(args[0])))) && wantsFrontDoor(args) {
 		var err error
 		if tracker, err = locate(d); err != nil { // refused before the engine, the cache or any git write
 			fmt.Fprintf(d.stderr, "zn: %v\n", err)
@@ -157,29 +173,8 @@ func run(args []string, d deps) int {
 			case what == "status": // P8(b): it edits the ticket in zn's worktree, which no tracker merge carries yet
 				what = "status <id> prepared (it edits tracked files in zn's worktree, and the tracker merge that would carry them is not built yet)"
 			}
-			fmt.Fprintf(d.stderr, "zn: %s: not yet available in a host repository. Here zn runs new issue, list, audit, status, guesses and find (and help, version and init): use one of those, or run %s in a z-nile repository of its own\n", what, what)
-			return exitRefused
+			return refuseInHost(what, d)
 		}
-	}
-	if tracker == nil && len(args) > 0 && args[0] == "gate-queue" {
-		var dir string
-		if d.cwd != nil {
-			if c, err := d.cwd(); err == nil {
-				dir = c
-			}
-		}
-		uid := 0
-		if d.getuid != nil {
-			uid = d.getuid()
-		}
-		return cmdgatequeue.Run(context.Background(), args[1:], cmdgatequeue.Options{
-			Dir:    dir,
-			Env:    d.env,
-			Stdin:  d.stdin,
-			Stdout: d.stdout,
-			Stderr: d.stderr,
-			UID:    uid,
-		})
 	}
 	if tracker == nil && len(args) > 0 && args[0] == "reap" {
 		var dir string
@@ -256,6 +251,11 @@ func run(args []string, d deps) int {
 			return code
 		}
 	}
+	if tracker == nil && len(args) > 0 {
+		if code, handled := dispatchPorted(args, d); handled {
+			return code
+		}
+	}
 	if !ok {
 		fmt.Fprintln(d.stderr, "zn: this binary has no embedded Lune and engine (it was built with a plain go build). Build it with z-nile/lib/znbuild.sh.")
 		return exitUnavailable
@@ -292,7 +292,7 @@ func run(args []string, d deps) int {
 		}
 		return runInTracker(d, tracker, dir, lune, argv)
 	}
-	return runLocalEngine(args, d, dir, p.AppRoot(dir), lune, argv)
+	return runLocalEngine(args, d, dir, lune, argv)
 }
 
 func lowerEngineCPU(d deps) {
@@ -308,12 +308,7 @@ func lowerEngineCPU(d deps) {
 	d.lowerCPU(lim)
 }
 
-func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []string) int {
-	if len(args) > 0 && args[0] == "approve" && approveNeedsTerminal(args[1:]) {
-		if code := checkApproveEnv(args[1:], d); code != 0 {
-			return code
-		}
-	}
+func runLocalEngine(args []string, d deps, dir, lune string, argv []string) int {
 	if len(args) > 0 && args[0] == "rework" && reworkNeedsTerminal(args[1:]) {
 		if code := checkReworkEnv(args[1:], d); code != 0 {
 			return code
@@ -321,20 +316,6 @@ func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []str
 	}
 	lowerEngineCPU(d)
 	env := appendRokitBin(withLuneFirst(d.env, filepath.Join(dir, "bin")), d.env)
-	if len(args) > 0 && args[0] == "work" {
-		if appArgs, wantUI, liveOff := workUIAppArgs(args[1:], d); wantUI {
-			if liveOff {
-				fmt.Fprintln(d.stderr, "zn work --ui: live UI disabled (ZN_LIVE=off)")
-			} else {
-				fn := d.runApp
-				if fn == nil {
-					fn = livecmd.RunApp
-				}
-				_ = fn(appArgs, liveOpts(d, appRoot))
-			}
-			env = withEnv(env, map[string]string{"ZN_WORK_UI_OPENED": "1"})
-		}
-	}
 	var top string
 	needsRepo := len(args) > 0 && args[0] != "--help" && args[0] != "-h" && args[0] != "help"
 	if needsRepo && d.cwd != nil {
@@ -373,37 +354,6 @@ func runLocalEngine(args []string, d deps, dir, appRoot, lune string, argv []str
 	if err := d.exec(lune, argv, env); err != nil {
 		fmt.Fprintf(d.stderr, "zn: cannot run %s from the cache folder %s: %v (a noexec mount does this: set ZN_CACHE to a folder that allows running programs)\n", lune, dir, err)
 		return exitRefused
-	}
-	return 0
-}
-
-func approveNeedsTerminal(args []string) bool {
-	for _, a := range args {
-		switch a {
-		case "--check", "--queue", "--ruling", "--help":
-			return false
-		}
-	}
-	return true
-}
-
-func checkApproveEnv(args []string, d deps) int {
-	lead := ""
-	if len(args) > 0 && !strings.HasPrefix(args[0], "--") {
-		lead = args[0] + ": "
-	}
-	hint := strings.TrimSpace("./zn approve " + strings.Join(args, " "))
-	if envLookup(d.env, "ZN_DISPATCH") != "" {
-		fmt.Fprintf(d.stderr, "%sapprove is refused while ZN_DISPATCH is set. Run %s yourself, in a terminal.\n", lead, hint)
-		return 1
-	}
-	if sess := envLookup(d.env, "ZN_APPROVE_SESSION"); sess != "" {
-		fmt.Fprintf(d.stderr, "%sapprove is refused inside a walkthrough session (ZN_APPROVE_SESSION is set): an agent never records an approval. Write rulings with ./zn approve --ruling, then ask the person to run ./zn approve --apply %s in a terminal.\n", lead, sess)
-		return 1
-	}
-	if d.stdinIsTTY != nil && !d.stdinIsTTY() {
-		fmt.Fprintf(d.stderr, "%sapprove is refused without a terminal on stdin. Run %s yourself, in a terminal.\n", lead, hint)
-		return 1
 	}
 	return 0
 }
@@ -563,8 +513,17 @@ func gitRepoTop(cwd string, env []string) (top string, rel string, ok bool) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", realCwd, "rev-parse", "--path-format=absolute", "--show-toplevel")
-	cmd.Env = cleanGitEnv(env)
+	cleanEnv := cleanGitEnv(env)
+	lookupEnv := cleanEnv
+	if lookupEnv == nil {
+		lookupEnv = os.Environ()
+	}
+	gitPath, err := gitx.LookGitInEnv(realCwd, lookupEnv)
+	if err != nil {
+		return "", "", false
+	}
+	cmd := exec.CommandContext(ctx, gitPath, "-C", realCwd, "rev-parse", "--path-format=absolute", "--show-toplevel")
+	cmd.Env = cleanEnv
 	out, err := cmd.Output()
 	if err != nil {
 		return "", "", false
@@ -614,7 +573,7 @@ func appendRokitBin(env, srcEnv []string) []string {
 			return out
 		}
 	}
-	return append(out, "PATH="+rokit)
+	return append(out, "PATH="+gitx.PreferRealGitPath("/usr/bin:/bin")+string(os.PathListSeparator)+rokit)
 }
 
 // runInTracker runs the engine in a host's tracker: zn takes the tracker's lock, prepares the worktree, then runs the
@@ -967,4 +926,38 @@ func withLuneFirst(env []string, bin string, roots ...string) []string {
 		entries = []string{"/usr/bin", "/bin"}
 	}
 	return append(out, "PATH="+bin+":"+strings.Join(entries, ":"))
+}
+
+// waitBoardReparent waits for a detached `zn-sync-board` session leader to be reparented away from its short-lived
+// intermediate `--board-detach` starter and raises soft RLIMIT_CPU to the hard limit before entering `cmdrun.Run`
+// (c0609 / zz-test/detached-helpers-meet-the-reaper).
+func waitBoardReparent(environ []string) ([]string, bool) {
+	starterRaw := ""
+	clean := make([]string, 0, len(environ))
+	for _, kv := range environ {
+		if v, ok := strings.CutPrefix(kv, "_ZN_BOARD_STARTER_PID="); ok {
+			starterRaw = v
+			continue
+		}
+		clean = append(clean, kv)
+	}
+	if starterRaw == "" {
+		return environ, true
+	}
+	starter, err := strconv.Atoi(starterRaw)
+	if err != nil || starter <= 0 {
+		return clean, false
+	}
+	for i := 0; i < 50 && os.Getppid() == starter; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if os.Getppid() == starter {
+		return clean, false
+	}
+	var rl syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_CPU, &rl); err == nil && rl.Cur < rl.Max {
+		rl.Cur = rl.Max
+		_ = syscall.Setrlimit(syscall.RLIMIT_CPU, &rl)
+	}
+	return clean, true
 }

@@ -7,7 +7,7 @@
 -- line needs a reviewer to add it here. The list covers scripts/ and z-nile/ (its .tracker/ documents aside) only: a
 -- write through a listed variable, or a write from the runner (tests/lib), is review's to catch (zz-test skill).
 local fs = require("@lune/fs")
-local projects = require("@znile/engine/projects")
+local projects = require("./testprojects")
 
 local cachepaths = {}
 
@@ -122,12 +122,34 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		["luau-lsp analyze --base-luaurc=.luaurc --platform=standard --ignore='**/.tracker/**' --ignore='**/.trackers/**' --ignore='**/.cache/**' \"${LUNE_DIRS[@]}\""] = "an ignore pattern for the type check; writes nothing (c0120: a home's .cache holds fixtures' copies)",
 		["mkdir -p .cache"] = "the folder itself: the runner and fence.sh refuse a .cache that isn't a plain folder",
 		["find .cache -mindepth 1 -maxdepth 1 -type l -exec rm -f {} +"] = "unlinks top-level links, never follows one",
+		["zn_stamp_no_index .cache || exit 1"] = "c0610: symlink-safe atomic .metadata_never_index + macOS backup-exclusion xattr on .cache (refuses symlinks and directories)",
 		["defs=.cache/globalTypes.d.luau"] = `downloaded to the user temp folder, then {RENAMED}`,
 		['c="$(prefix "${homes[$i]}").cache"'] = "a project home's .cache folder (c0120): made with mkdir -p and its top-level links unlinked, as the root's",
 		['out="$(prefix "$h").cache/check.rbxl"'] = `a project's game place, built in the user temp folder by build_place, then {RENAMED}`,
 		['[[ $stem == default ]] || out="$(prefix "$h").cache/check-$stem.rbxl"'] = `a project's other places, built like the game place, then {RENAMED}`,
-		['go_in() { (cd z-nile/go && GOCACHE="$root_dir/.cache/go-build" "$@"); }'] = "Go's build cache for the live layer's stages (f0424): Go writes it as the gate's own process, never through a link a spec could swap in (the top-level links are unlinked first)",
+		['go_in() { (cd z-nile/go && GOCACHE=$(go_shared_cache "$root_dir/.cache/go-build") "$@"); }'] = "Go's build cache fallback for jailed specs (f0424, c0609): go_shared_cache returns the fallback without following links when jailed or shared cache is symlinked",
 		['par_start "go build (znlive)" bash z-nile/lib/gobuild.sh "$root_dir" "$root_dir/.cache/bin/znlive"'] = `the live layer's binary (f0424), built beside its name and renamed onto it by gobuild.sh (rename(2), never through a link)`,
+	},
+	["z-nile/lib/goenv.sh"] = {
+		["local base=${XDG_CACHE_HOME:-$HOME/.cache}"] = "user cache root under HOME/.cache/zn/go-build for shared GOCACHE (c0609); checked for symlinks and probed before use, else falls back",
+	},
+	["z-nile/lib/staticcache.luau"] = {
+		['return path == ".cache"'] = "c0614: exclusion predicate matching .cache; writes nothing",
+		['or string.sub(path, 1, 7) == ".cache/"'] = "c0614: exclusion predicate matching .cache/ prefix; writes nothing",
+		['or string.sub(path, -7) == "/.cache"'] = "c0614: exclusion predicate matching /.cache suffix; writes nothing",
+		['or string.find(path, "/.cache/", 1, true) ~= nil'] = "c0614: exclusion predicate matching /.cache/ component; writes nothing",
+		["return `{clean}/.cache/zn/static-pass`"] = "c0614: user cache dir under HOME/.cache/zn/static-pass; verified symlink-safe via dirSafe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
+		["function staticcache.cacheDir(env: { [string]: string }): string?"] = "c0614: function name cacheDir after staticcache. contains substring .cache; returns user cache path",
+		['local resolvedDefs = defsPath or ".cache/globalTypes.d.luau"'] = "c0614: read-only SHA-256 hash of downloaded globalTypes definitions via O_RDONLY|O_NOFOLLOW; writes nothing",
+	},
+	["z-nile/static-cache.luau"] = {
+		["local dir = staticcache.cacheDir(envMap)"] = "c0614: reads user cache dir via staticcache.cacheDir (contains substring .cache); writes only atomic receipts via staticcache.writePass",
+	},
+	["z-nile/lib/proofcache.luau"] = {
+		["return `{clean}/.cache/zn/proofs`"] = "c0613: user proof cache dir under HOME/.cache/zn/proofs; verified symlink-safe via dirSafe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
+		['local resolvedDefs = defsPath or ".cache/globalTypes.d.luau"'] = "c0613: read-only SHA-256 hash of downloaded globalTypes definitions via O_RDONLY|O_NOFOLLOW; writes nothing",
+		['if defsPath == nil or defsPath == ".cache/globalTypes.d.luau" then'] = "c0613: default globalTypes path check before linked-worktree main fallback; writes nothing",
+		["local fallback = `{mainRoot}/.cache/globalTypes.d.luau`"] = "c0613: read-only linked-worktree fallback SHA-256 hash of main checkout globalTypes definitions via O_RDONLY|O_NOFOLLOW; writes nothing",
 	},
 	["z-nile/lib/watch.luau"] = {
 		["return `{main}/.cache/watch-net`"] = "d0383: the net's files folder in the main checkout (a path the kick and the net write under; the fence guards it)",
@@ -147,8 +169,11 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['$here == "$PICKMAN_TEST_FENCE"/.cache/* ]]; then'] = "a read: compares two paths (the jail waiver, c0114)",
 		['local sentinel="$here/.cache/.git"'] = "a link there is unlinked, a folder refused; the sentinel is renamed in (rename(2), inline)",
 		['fresh=$(mktemp "$here/.cache/.sentinel.XXXXXX") || return 1 # created exclusively, before any spec runs'] = "mktemp creates a fresh file exclusively, never through a link",
+		['_pickman_fence_stamp_cache "$here/.cache" "$jail" || return 1'] = "c0610: inline symlink-safe atomic .metadata_never_index + macOS backup-exclusion xattr on .cache",
 		['mkdir -p "$here/.cache/gh-none" || return 1'] = "an empty folder for gh's configuration; mkdir -p over a link writes nothing through it",
 		['export GH_CONFIG_DIR="$here/.cache/gh-none" GIT_TERMINAL_PROMPT=0'] = "a path in an environment variable; gh reads no configuration there in a spec run",
+		['local bin="$main/.cache/bin/znlive"'] = "f0616: read-only path to the live layer binary in the main checkout for pickman_signal_jail; gobuild.sh builds it atomically",
+		["elif [[ -z ${ZN_LIVE_DIR:-} ]] && [[ ${PICKMAN_FENCE_SPECS:-} == 1 || -n ${PICKMAN_TEST_FENCE:-} || $checkout_root == */.cache/* || $checkout_root == */.cache ]]; then"] = "f0616: skips the shared pool under spec fence or .cache unless ZN_LIVE_DIR is explicitly set; writes nothing",
 	},
 	["z-nile/engine/main.luau"] = {
 		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",
@@ -182,12 +207,15 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['local at = string.find(cwd, "/.cache/", 1, true)'] = "a prefix compared with a CLI's real path (only a fake under .cache starts inside a check); nothing is written",
 		['return if at then string.sub(cwd, 1, at + 7) else cwd .. ".cache/"'] = "the same prefix; nothing is written",
 		["return `refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`"] = "a message",
-		["stateDir = `.cache/idea-run/{id}/{phase}`,"] = "the idea stage's supervisor state for one attempt (pid, stdin, stop, measure); gitignored under this checkout's .cache, written by the runner the same way a dispatch step's state dir is",
+		["local primaryDir = `.cache/idea-run/{id}/{phase}`"] = "the idea stage's supervisor state for the primary attempt (pid, stdin, stop, measure); gitignored under this checkout's .cache, written by the runner the same way a dispatch step's state dir is",
+		["local fbDir = `.cache/idea-run/{id}/{phase}-{fb.cli}`"] = "f0612: isolated supervisor state for a quota-fallback idea attempt under this checkout's .cache",
 	},
 	["z-nile/engine/cmd/start.luau"] = {
 		['fs.writeDir(".cache")'] = "the folder itself (fs.writeDir of an existing folder writes nothing)",
 	},
 	["z-nile/engine/cmd/sync.luau"] = {
+		["fs.writeDir(`{mainRoot}/.cache`)"] = "the main checkout's folder itself before acquiring sync-board.lock (fs.writeDir of an existing folder writes nothing)",
+		["local lockPath = `{mainRoot}/.cache/sync-board.lock`"] = "c0609: opened O_RDWR|O_CREAT|O_NOFOLLOW with non-blocking flock so concurrent --board-only refreshes coalesce safely without following symlinks",
 		["fs.writeDir(`{root}/.cache`)"] = "the main checkout's folder itself (c0070's board refresh; fs.writeDir of an existing folder writes nothing)",
 		["sh.writeReplacing(`{root}/.cache/board.html`, page)"] = `the main checkout's board page (c0070's board refresh): {RENAMED}`,
 	},

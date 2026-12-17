@@ -1,0 +1,2 @@
+# guesses
+- G1 (design, 2026-12-16): Design review settled at maximum round 3 (design-review-003 F1 [high] fixed after round 3 with no round 4 re-review) Chose: Accept the empirically verified fix for design-review-003 F1 (isolated fxHome in acceptance/shell-gitpath.spec.luau) and proceed to prepared at the 3-round risky design cap Why: z-design step 5.4 forbids starting a reviewer past the maximum; the fix was empirically verified in a standalone clone via Lune with real outer HOME intact (LUNE_HOME_ISOLATION_OK) and the E4 promoted guard scan passed 15/15

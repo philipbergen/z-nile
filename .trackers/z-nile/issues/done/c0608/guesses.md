@@ -1,0 +1,4 @@
+# guesses
+- G1 (design, 2026-12-15): risk of c0608 Chose: easy Why: Widens one promoted assertion only; green before and after like c0606
+- G2 (design, 2026-12-15): Where the --own-status flag sits in the accepted self-wrap line (R0295's d0535 writes it before --time 3600; the captured Solution named only after) Chose: Accept both positions: the pinned line, the flag after --time 3600, or the flag before it Why: d0535's line puts the flag before --time 3600; accepting only the after-form would turn c0545 red when d0535 lands
+- G3 (design, 2026-12-15): Whether the captured outcome that check.sh's self-wrap passes --own-status stays in this chore Chose: It stays in d0535 (R0295); this chore is assertion-only, as the user ruled on R0295 F2 (idea-refute-001) Why: The user's ruling is recorded in idea-refute-001; the Problem carries it as a Scope decision line

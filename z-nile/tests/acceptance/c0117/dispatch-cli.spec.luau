@@ -88,19 +88,23 @@ local function zn(args: { string }, extra: { [string]: string }?): fixture.Resul
 	return fakecli.zn(h, args, extra)
 end
 -- `./zn` from a worktree of the fixture (a review runs in its author's worktree, never the main checkout)
-local function znIn(dir: string, args: { string }): fixture.Result
+local function znIn(dir: string, args: { string }, extra: { [string]: string }?): fixture.Result
 	local argv = { "scripts/tracker.sh" }
 	for _, a in args do
 		table.insert(argv, a)
 	end
-	return fixture.exec(dir, "bash", argv, {
-		env = {
-			FAKE_DIR = h.fakes,
-			PATH = `{h.bin}:{process.env.PATH}`,
-			ZN_AGENT_TOKEN_FILE = h.token,
-			GH_TOKEN = "the-users-token",
-		},
-	})
+	local env: { [string]: string } = {
+		FAKE_DIR = h.fakes,
+		PATH = `{h.bin}:{process.env.PATH}`,
+		ZN_AGENT_TOKEN_FILE = h.token,
+		GH_TOKEN = "the-users-token",
+	}
+	if extra then
+		for k, v in extra do
+			env[k] = v
+		end
+	end
+	return fixture.exec(dir, "bash", argv, { env = env })
 end
 -- a fake reviewer: three seconds of work (so its wall minutes are over 0), then the review file
 -- a fake reviewer under the dispatcher: three seconds of work (so its wall minutes are over 0), then its review in
@@ -321,14 +325,21 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 			fakecli.clear(h)
 			mode("claude.zz-review", "scriptquota")
 			reviewer()
-			local spent = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "final" })
+			local beforeHist = #state("c0010").history
+			fs.move(`{h.bin}/grok`, `{h.bin}/grok.off`)
+			local spent = znIn(
+				wt,
+				{ "dispatch", "zz-review", "c0010", "--mode", "final" },
+				{ PATH = `{h.bin}:/usr/bin:/bin` }
+			)
+			fs.move(`{h.bin}/grok.off`, `{h.bin}/grok`)
 			t.expect(spent.ok).toBe(false)
 			local spentLines = recordLines(spent.stdout)
 			t.expect(#spentLines).toBe(1)
 			t.expect(has(spentLines[1], "--model claude-opus-5-5-xhigh")).toBe(true)
 			local after = state("c0010").history
-			t.expect(after[#after].tokens).toBe(42)
-			t.expect(after[#after].outcome).toBe("quota")
+			t.expect(after[beforeHist + 1].tokens).toBe(42)
+			t.expect(after[beforeHist + 1].outcome).toBe("quota")
 			t.expect(reviewNames(`{wt}/.trackers/pickman/issues/c0010`, "final-review-")).toEqual({})
 		end
 	)
@@ -480,7 +491,13 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 		mode("grok.zz-review", "script")
 		writesReview()
 		local wt = fixture.physical(`{h.f.main}/.worktree/prep-first-thing`) :: string
-		local r = znIn(wt, { "dispatch", "zz-review", "c0010", "--mode", "final" })
+		fs.move(`{h.bin}/grok`, `{h.bin}/grok.off`)
+		local r = znIn(
+			wt,
+			{ "dispatch", "zz-review", "c0010", "--mode", "final" },
+			{ PATH = `{h.bin}:/usr/bin:/bin` }
+		)
+		fs.move(`{h.bin}/grok.off`, `{h.bin}/grok`)
 		local files = reviewNames(`{wt}/.trackers/pickman/issues/c0010`, "final-review-")
 		t.expect(r.ok).toBe(false)
 		t.expect(state("c0010").outcome).toBe("quota")
@@ -557,13 +574,17 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 	it("a CLI on quota ends the step with outcome quota and starts no other CLI", function()
 		fakecli.clear(h)
 		mode("claude", "quota")
-		local q = zn({ "dispatch", "z-design", "c0020" })
+		fs.move(`{h.bin}/grok`, `{h.bin}/grok.off`)
+		fs.move(`{h.bin}/agent`, `{h.bin}/agent.off`)
+		local q = zn({ "dispatch", "z-design", "c0020" }, { PATH = `{h.bin}:/usr/bin:/bin` })
+		fs.move(`{h.bin}/grok.off`, `{h.bin}/grok`)
+		fs.move(`{h.bin}/agent.off`, `{h.bin}/agent`)
 		t.expect(q.ok).toBe(false)
 		t.expect(count(log(), "claude step=z-design mode=quota")).toBe(1)
 		t.expect(count(log(), "grok step=")).toBe(0)
 		local qs = state("c0020")
 		t.expect(qs.outcome).toBe("quota")
-		t.expect(string.sub(qs.history[#qs.history].detail, 1, 22)).toBe("claude is out of quota")
+		t.expect(string.sub(qs.history[1].detail, 1, 22)).toBe("claude is out of quota")
 		-- --cli runs it on grok, and the row records grok
 		fakecli.clear(h)
 		local r = zn({ "dispatch", "z-design", "c0020", "--cli", "grok" })
@@ -624,11 +645,17 @@ return t.spec("c0117 ./zn dispatch runs one step with fake CLIs", function(it)
 		function()
 			fakecli.clear(h)
 			mode("claude", "wait")
-			t.expect(zn({ "dispatch", "z-design", "c0040" }).ok).toBe(false)
+			local beforeHist = #state("c0040").history
+			fs.move(`{h.bin}/grok`, `{h.bin}/grok.off`)
+			fs.move(`{h.bin}/agent`, `{h.bin}/agent.off`)
+			local q = zn({ "dispatch", "z-design", "c0040" }, { PATH = `{h.bin}:/usr/bin:/bin` })
+			fs.move(`{h.bin}/grok.off`, `{h.bin}/grok`)
+			fs.move(`{h.bin}/agent.off`, `{h.bin}/agent`)
+			t.expect(q.ok).toBe(false)
 			t.expect(count(log(), "grok step=")).toBe(0)
 			local s = state("c0040")
 			t.expect(s.outcome).toBe("quota")
-			t.expect(s.history[#s.history].outcome).toBe("quota")
+			t.expect(s.history[beforeHist + 1].outcome).toBe("quota")
 			for _, m in { "prose", "stall" } do
 				fakecli.clear(h)
 				mode("claude", m)

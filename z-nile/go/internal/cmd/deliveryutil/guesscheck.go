@@ -6,14 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/preflight"
 	"znile/internal/cmd/query"
 	"znile/internal/cmd/stateutil"
-	"znile/internal/cmd/trace"
 	"znile/internal/projects"
 	"znile/internal/store"
 )
@@ -41,26 +40,12 @@ type MutantsInput struct {
 	Name     string
 }
 
-// PreflightStep describes one ordered preflight step for ./zn finish.
-type PreflightStep struct {
-	Name string
-	Kind string
-	Path string
-}
+// PreflightStep is one ordered preflight step for ./zn finish.
+type PreflightStep = preflight.Step
 
 var (
 	mutantListPrefixRe = regexp.MustCompile(`^-\s+`)
 	mutantSepCellRe    = regexp.MustCompile(`^:?-+?:?$`)
-	preflightOrder     = []PreflightStep{
-		{Name: "static", Kind: "static"},
-		{Name: "watch-check", Kind: "watch-check"},
-		{Name: "zn-help", Kind: "zn-help"},
-		{Name: "scanning-loops", Kind: "spec", Path: "z-nile/tests/meta/scanning-loops.spec.luau"},
-		{Name: "c0193-tree", Kind: "spec", Path: "z-nile/tests/" + "acceptance/c0193/tree.spec.luau"},
-		{Name: "c0077-cache-paths", Kind: "spec", Path: "z-nile/tests/" + "acceptance/c0077/cache-paths.spec.luau"},
-		{Name: "repo-fence", Kind: "spec", Path: "z-nile/tests/tooling/repo-fence.spec.luau"},
-		{Name: "gatequeue", Kind: "spec", Path: "z-nile/tests/tooling/gatequeue.spec.luau"},
-	}
 )
 
 // GuessedGap delegates to stateutil.GuessedGap checking Guessed bullets in item's document against guesses.md.
@@ -262,6 +247,64 @@ func ReworkStateFor(ctx context.Context, env guardutil.Env, tracker *store.Track
 		layerState, finishPatchID = LayerReworkState(ctx, e, tracker, fm["raft"], issue.ID)
 	}
 	return stateutil.EvalReworkState(entries, fm["design"] == "ready", hash, hasHash, layerState, finishPatchID, approvalWhen), nil
+}
+
+// filesAt reads every file under dir as the commit rev holds it, by its path in dir. A file it lists and cannot read is an error.
+func filesAt(ctx context.Context, env guardutil.Env, rev, dir string) (map[string]string, error) {
+	listed, words, ok := stateutil.TryGit(ctx, env, "ls-tree", "-r", "-z", "--name-only", "--full-tree", rev, "--", dir+"/")
+	if !ok {
+		return nil, stateutil.CLIFailf("cannot list %s at %s: %s", dir, rev, words)
+	}
+	var specs []string
+	for _, p := range strings.Split(listed, "\x00") {
+		if p != "" {
+			specs = append(specs, rev+":"+p)
+		}
+	}
+	blobs, err := guardutil.BatchBlobs(ctx, env.RepoRoot, env.Environ, specs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(specs))
+	for _, s := range specs {
+		text, ok := blobs[s]
+		if !ok {
+			return nil, stateutil.CLIFailf("cannot read %s", s)
+		}
+		out[strings.TrimPrefix(s, rev+":"+dir+"/")] = text
+	}
+	return out, nil
+}
+
+// BacklogReworkAt is the rework state of the backlog issue id under root as the commit rev holds it, nil when it has no rework there.
+func BacklogReworkAt(ctx context.Context, env guardutil.Env, reg projects.Registry, id, rev, root string) (*stateutil.ReworkState, error) {
+	e := env.Normalized()
+	files, err := filesAt(ctx, e, rev, store.DirFor(store.KindIssue, store.StateBacklog, id, root))
+	if err != nil {
+		return nil, err
+	}
+	text, has := files[stateutil.ReworkFile]
+	doc, hasDoc := files[id+".md"]
+	if !has || !hasDoc {
+		return nil, nil
+	}
+	entries, err := stateutil.ParseRework(text)
+	if err != nil {
+		return nil, stateutil.CLIFailf("%s: %s does not parse: %s", id, stateutil.ReworkFile, err)
+	}
+	promoted := make(map[string]string)
+	if specs := ReadyCheckSpecs(files, nil); len(specs) == 0 {
+		if promoted, err = filesAt(ctx, e, rev, reg.PromotedDir(root, id)); err != nil {
+			return nil, err
+		}
+	}
+	hash, hasHash := "", false
+	if parts, err := query.PartsOf(id, files, promoted); err == nil {
+		hash, hasHash = query.HashContract(parts), true
+	}
+	ready := cli.LenientFront(doc)["design"] == "ready"
+	st := stateutil.EvalReworkState(entries, ready, hash, hasHash, "backlog", "", stateutil.LastApprovalWhen(files[query.ApprovalFile]))
+	return &st, nil
 }
 
 func collectContractParts(dir string, reg projects.Registry, issue store.Item) (map[string]string, bool) {
@@ -520,84 +563,32 @@ func PreflightGate(env []string) string {
 	return "affected"
 }
 
-// PreflightSteps returns a copy of the ordered preflight steps run by ./zn finish.
+// PreflightSteps returns the ordered preflight steps run by ./zn finish; internal/cmd/preflight owns them,
+// filtering out gatequeue after c0545 deleted z-nile/tests/tooling/gatequeue.spec.luau.
 func PreflightSteps() []PreflightStep {
-	out := make([]PreflightStep, len(preflightOrder))
-	copy(out, preflightOrder)
+	all := preflight.Steps()
+	out := make([]PreflightStep, 0, len(all))
+	for _, step := range all {
+		if step.Name == "gatequeue" {
+			continue
+		}
+		out = append(out, step)
+	}
 	return out
 }
 
-// PreflightSplit partitions specs into (remaining, satisfied) based on guard specs already green in preflight.
+// PreflightSplit delegates to preflight.Split: specs without the guard specs already green in preflight, and those.
 func PreflightSplit(specs, green []string, prefix string) (remaining, satisfied []string) {
-	greenSet := make(map[string]bool, len(green))
-	for _, g := range green {
-		greenSet[g] = true
-	}
-	covered := make(map[string]bool)
-	for _, step := range preflightOrder {
-		if step.Kind == "spec" && step.Path != "" && greenSet[step.Name] {
-			covered[step.Path] = true
-		}
-	}
-	for _, spec := range specs {
-		if covered[spec] {
-			satisfied = append(satisfied, spec)
-		} else if covered[prefix+spec] {
-			satisfied = append(satisfied, prefix+spec)
-		} else {
-			remaining = append(remaining, spec)
-		}
-	}
-	return remaining, satisfied
+	return preflight.Split(specs, green, prefix)
 }
 
-// PreflightMergeResults merges green preflight spec cases for satisfied into resultsText.
+// PreflightMergeResults delegates to preflight.MergeResults: resText with the green preflight cases of satisfied added.
 func PreflightMergeResults(preText, resText string, satisfied []string) string {
-	if len(satisfied) == 0 {
-		return resText
-	}
-	preMap, perr := trace.ParseResults(preText)
-	if perr != "" || preMap == nil {
-		return resText
-	}
-	resMap, _ := trace.ParseResults(resText)
-	merged := make(map[string]map[string]bool)
-	for spec, cases := range resMap {
-		merged[spec] = cases
-	}
-	for _, spec := range satisfied {
-		if entry, ok := preMap[spec]; ok && merged[spec] == nil {
-			merged[spec] = entry
-		}
-	}
-	specs := make([]string, 0, len(merged))
-	for spec := range merged {
-		specs = append(specs, spec)
-	}
-	sort.Strings(specs)
-	var b strings.Builder
-	for _, spec := range specs {
-		b.WriteString("SPEC ")
-		b.WriteString(spec)
-		b.WriteByte('\n')
-		cases := make([]string, 0, len(merged[spec]))
-		for c := range merged[spec] {
-			cases = append(cases, c)
-		}
-		sort.Strings(cases)
-		for _, c := range cases {
-			b.WriteString("CASE ")
-			b.WriteString(c)
-			b.WriteByte('\n')
-		}
-	}
-	return b.String()
+	return preflight.MergeResults(preText, resText, satisfied)
 }
 
-// PreflightLabel formats a preflight step status/refusal line under its step name.
-func PreflightLabel(name, why string) string {
-	return fmt.Sprintf("preflight %s: %s", name, why)
-}
+// PreflightLabel delegates to preflight.Label.
+func PreflightLabel(name, why string) string { return preflight.Label(name, why) }
 
 // LifecycleWho delegates to stateutil.Who to resolve the live provenance actor and optional ZN_VIA.
 func LifecycleWho(ctx context.Context, env guardutil.Env, opts map[string][]string) (actor, via string, err error) {

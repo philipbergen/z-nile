@@ -5,10 +5,10 @@
 -- name what is skipped. Shapes come from serde.decode, so they are the ones a project file really decodes to. Fixtures
 -- under .cache/c0246-paths (this home's .cache).
 local fs = require("@lune/fs")
-local graph = require("@znile/lib/graph")
+local graph = require("@tests/lib/graph")
 local home = require("@tests/lib/home")
 local process = require("@lune/process")
-local projects = require("@znile/engine/projects")
+local projects = require("@tests/lib/testprojects")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 
@@ -433,7 +433,7 @@ return t.spec("c0246 the home rule reports a $path it cannot read", function(it)
 		t.expect(process.exec("chmod", { "+x", `{BASE}/bin/rojo` }).ok).toBe(true)
 		put(
 			"probe.luau",
-			`--!nolint\nlocal home = require("@tests/lib/home")\nlocal projects = require("@znile/engine/projects")\nlocal reg = projects.parse('[[project]]\\nname = "pong"\\nroot = "pong/.tracker"\\n')\nfor _, line in home.problems("{BASE}", reg :: any) do\n\tprint(line)\nend\n`
+			`--!nolint\nlocal home = require("@tests/lib/home")\nlocal projects = require("@tests/lib/testprojects")\nlocal reg = projects.parse('[[project]]\\nname = "pong"\\nroot = "pong/.tracker"\\n')\nfor _, line in home.problems("{BASE}", reg :: any) do\n\tprint(line)\nend\n`
 		)
 		local here = (string.gsub(process.exec("pwd").stdout, "%s+$", ""))
 		local res = process.exec("lune", { "run", `{BASE}/probe.luau` }, {

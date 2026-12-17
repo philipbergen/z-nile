@@ -75,8 +75,12 @@ z-nile/tests/lib/fxclone.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/renamed.luau
 z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/speccache.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
+z-nile/tests/lib/testselect.luau
+z-nile/tests/lib/testwatch.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/run.luau
 zn

@@ -1,0 +1,814 @@
+package approve
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"znile/internal/cmd/guardutil"
+	"znile/internal/cmd/livefacts"
+	"znile/internal/cmd/query"
+	"znile/internal/cmd/stateutil"
+	"znile/internal/gittest"
+)
+
+func TestWaitingOf(t *testing.T) {
+	since := 3
+	for _, c := range []struct {
+		name string
+		fact Fact
+		want Verdict
+	}{
+		{"a draft is worked on, whatever else holds", Fact{Stage: "draft", Approval: "bad", ReworkOpen: true}, Verdict{"working", "its design is not ready"}},
+		{"an open rework comes before a bad approval", Fact{Stage: "built", Approval: "bad", ReworkOpen: true, ReworkSince: &since}, Verdict{"working", "a rework is open"}},
+		{"bad comes before reworked", Fact{Stage: "designed", Approval: "bad", ReworkSince: &since}, Verdict{"waits", "approval.md does not parse"}},
+		{"reworked after an approval that holds", Fact{Stage: "designed", Approval: "holds", ReworkSince: &since}, Verdict{"waits", "reworked since approval (W3)"}},
+		{"guesses", Fact{Stage: "designed", Approval: "guesses", Changed: []string{"guesses"}}, Verdict{"waits", "changed: guesses"}},
+		{"stale", Fact{Stage: "designed", Approval: "stale", Changed: []string{"design", "check.sh"}}, Verdict{"waits", "changed: design, check.sh"}},
+		{"stale with no part named", Fact{Stage: "designed", Approval: "stale"}, Verdict{"waits", "changed: design"}},
+		{"guesses to rule on", Fact{Stage: "designed", Approval: "none", Guesses: 2}, Verdict{"waits", "no approval (2 guesses)"}},
+		{"lands approved", Fact{Stage: "designed", Approval: "none", Lands: true}, Verdict{"waits", "no approval (0 guesses)"}},
+		{"asked before the code", Fact{Stage: "designed", Approval: "none", PreCode: true}, Verdict{"waits", "no approval (0 guesses)"}},
+		{"nothing asks", Fact{Stage: "designed", Approval: "none"}, Verdict{"clear", "nothing to approve"}},
+		{"approved", Fact{Stage: "built", Approval: "holds", Guesses: 2, Lands: true, PreCode: true}, Verdict{"clear", "nothing to approve"}},
+	} {
+		if got := WaitingOf(c.fact); got != c.want {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+	waits, works, clear := Verdict{State: "waits"}, Verdict{State: "working"}, Verdict{State: "clear"}
+	for want, of := range map[string][]Verdict{"waits": {clear, works, waits}, "working": {works, clear}, "clear": {clear}} {
+		if got := WaitingUnit(of); got != want {
+			t.Errorf("WaitingUnit(%v) = %s, want %s", of, got, want)
+		}
+	}
+}
+
+func TestWaitingOrder(t *testing.T) {
+	bands, _ := DepGraphBands([]DepUnit{{ID: "R0001", WaitsOn: []string{"R0002"}}, {ID: "R0002"}, {ID: "c0009"}})
+	got := WaitingOrder([]Placed{
+		{"c0001", "R0001", 1}, {"c0004", "R0002", 2}, {"c0005", "R0002", 1}, {"c0009", "c0009", 1}, {"c0003", "R0002", 2},
+	}, bands)
+	if want := []string{"c0005", "c0003", "c0004", "c0009", "c0001"}; !slices.Equal(got, want) {
+		t.Errorf("order = %v, want %v", got, want)
+	}
+}
+
+func TestChoose(t *testing.T) {
+	ready := Copy{Ready: true, HasHash: true, Hash: "new", State: "none", Slug: "x"}
+	with := func(c Copy, edit func(*Copy)) Copy { edit(&c); return c }
+	approved := with(ready, func(c *Copy) { c.State = "holds" })
+	reworked := with(approved, func(c *Copy) { c.Reworked = true })
+	mainOld := with(ready, func(c *Copy) { c.Hash = "old" })
+	mainNew := ready
+	mainHolds := with(mainOld, func(c *Copy) { c.State = "holds" })
+	draft := Copy{Slug: "x", HasHash: true, Hash: "old"}
+	active := with(ready, func(c *Copy) { c.Active, c.Raft = true, "R0001" })
+	activeHolds := with(active, func(c *Copy) { c.State = "holds" })
+	prep := func(c Copy) Seen { return Seen{Name: ".worktree/p", Path: "/p", Prep: true, Copy: c} }
+	raft := func(c Copy, pushed bool) Seen {
+		return Seen{Name: ".worktree/R0001", Path: "/r", Raft: true, Pushed: pushed, Copy: c}
+	}
+	edit := func(w Seen, f func(*Seen)) Seen { f(&w); return w }
+	record := func(path, name string) Choice { return Choice{Kind: "worktree", Path: path, Name: name, Record: true} }
+	for _, c := range []struct {
+		name    string
+		main    *Copy
+		seen    []Seen
+		publish bool
+		want    Choice
+		refused string
+	}{
+		{name: "main's own", main: &mainOld, want: Choice{Kind: "main", Name: originMain, Record: true}},
+		{name: "main's, approved", main: &mainHolds, want: Choice{Kind: "approved", Name: originMain}},
+		{name: "a worktree's own design before main's", main: &mainOld, seen: []Seen{prep(ready)}, want: record("/p", ".worktree/p")},
+		{name: "here before prep", seen: []Seen{prep(ready), {Name: "h", Path: "/h", Here: true, Copy: ready}}, want: record("/h", "h")},
+		{name: "prep before any other", seen: []Seen{{Name: "s", Path: "/s", Copy: ready}, prep(ready)}, want: record("/p", ".worktree/p")},
+		{name: "the same text as main", main: &mainNew, seen: []Seen{prep(ready)}, want: Choice{Kind: "main", Name: originMain, Record: true}},
+		{name: "only behind main", main: &mainOld, seen: []Seen{edit(prep(ready), func(w *Seen) { w.Base = "new" })}, want: Choice{Kind: "main", Name: originMain, Record: true}},
+		{name: "landed since", main: &mainOld, seen: []Seen{edit(prep(ready), func(w *Seen) { w.Landed = true })}, want: Choice{Kind: "main", Name: originMain, Record: true}},
+		{name: "recorded, not pushed", main: &mainOld, seen: []Seen{prep(approved)}, want: Choice{Kind: "worktree", Path: "/p", Name: ".worktree/p"}},
+		{name: "recorded and pushed", main: &mainOld, seen: []Seen{edit(prep(approved), func(w *Seen) { w.Pushed = true })}, want: Choice{Kind: "pushed", Name: ".worktree/p"}},
+		{name: "recorded for main's own design", main: &mainNew, seen: []Seen{edit(prep(approved), func(w *Seen) { w.Pushed = true })}, want: Choice{Kind: "worktree", Path: "/p", Name: ".worktree/p"}},
+		{name: "reworked since", main: &mainOld, seen: []Seen{prep(reworked)}, want: record("/p", ".worktree/p")},
+		{name: "publish takes the recorded one", main: &mainOld, seen: []Seen{{Name: "h", Path: "/h", Here: true, Copy: ready}, prep(approved)}, publish: true, want: Choice{Kind: "worktree", Path: "/p", Name: ".worktree/p"}},
+		{name: "publish with none recorded", main: &mainOld, seen: []Seen{prep(ready)}, publish: true, refused: "has no recorded approval to publish"},
+		{name: "a draft on main", main: &draft, refused: "it is not design: ready on origin/main, and the worktree of its prep branch (prep-x)"},
+		{name: "nowhere", refused: "it is not on origin/main"},
+		{name: "a contract that cannot be built is nobody's", seen: []Seen{prep(with(ready, func(c *Copy) { c.HasHash = false }))}, refused: "it is not on origin/main"},
+		{name: "active, no worktree", main: &active, refused: "no worktree of R0001 is on this machine"},
+		{name: "active, approved on main", main: &activeHolds, want: Choice{Kind: "approved", Name: originMain}},
+		{name: "active, only the raft's counts", main: &active, seen: []Seen{prep(ready), raft(ready, false)}, want: record("/r", ".worktree/R0001")},
+		{name: "active, recorded", main: &active, seen: []Seen{raft(approved, false)}, want: Choice{Kind: "worktree", Path: "/r", Name: ".worktree/R0001"}},
+		{name: "active, pushed", main: &active, seen: []Seen{raft(approved, true)}, want: Choice{Kind: "pushed", Name: ".worktree/R0001"}},
+		{name: "active, the same approval on main", main: &activeHolds, seen: []Seen{raft(approved, false)}, want: Choice{Kind: "approved", Name: originMain}},
+		{name: "active, nothing to publish", main: &active, seen: []Seen{raft(ready, false)}, publish: true, refused: "has no recorded approval to publish"},
+		{name: "active, not ready", main: &active, seen: []Seen{raft(draft, false)}, refused: "its copy in .worktree/R0001 is not design: ready"},
+	} {
+		got, refused := Choose("c0001", c.main, c.seen, c.publish)
+		switch {
+		case c.refused != "":
+			if got != nil || !strings.Contains(refused, c.refused) {
+				t.Errorf("%s: %+v %q, want a refusal with %q", c.name, got, refused, c.refused)
+			}
+		case got == nil || *got != c.want || refused != "":
+			t.Errorf("%s: %+v %q, want %+v", c.name, got, refused, c.want)
+		}
+	}
+}
+
+func TestCopyOf(t *testing.T) {
+	doc := "---\nslug: s\nraft: R0001\ndesign: ready\nrisk: easy\n---\n"
+	parts := map[string]string{"design": "a", "check.sh": "b"}
+	row := func(p map[string]string) *string {
+		text, err := query.RenderApproval([]query.ApprovalRow{{When: "2026-01-01T00:00:00Z", Who: "Ann", Hash: query.HashContract(p), Parts: query.PartHashes(p)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &text
+	}
+	bad := "rubbish\n"
+	for _, c := range []struct {
+		name     string
+		parts    map[string]string
+		approval *string
+		state    string
+		changed  []string
+	}{
+		{"never approved", parts, nil, "none", nil},
+		{"approved", parts, row(parts), "holds", nil},
+		{"one part differs", parts, row(map[string]string{"design": "a", "check.sh": "other"}), "changed", []string{"check.sh"}},
+		{"no contract", nil, row(parts), "changed", []string{"design"}},
+		{"bad", parts, &bad, "bad", nil},
+	} {
+		got := CopyOf(doc, c.parts, c.approval, nil, true)
+		if got.State != c.state || !slices.Equal(got.Changed, c.changed) || got.HasHash != (c.parts != nil) {
+			t.Errorf("%s: %+v, want %s %v", c.name, got, c.state, c.changed)
+		}
+		if !got.Ready || !got.Active || got.Slug != "s" || got.Raft != "R0001" || got.Risk != "easy" || got.HasGuesses {
+			t.Errorf("%s: read %+v", c.name, got)
+		}
+	}
+}
+
+func TestRulingRefusal(t *testing.T) {
+	queue := []QueueRow{{ID: "c0001", State: "waits"}, {ID: "c0002", State: "working"}}
+	rule := func(edit func(*Ruling)) Ruling {
+		r := Ruling{"c0001", "-", "change", "design", "his words", "-", "-", "-"}
+		edit(&r)
+		return r
+	}
+	yes := rule(func(r *Ruling) { r.Action, r.Stage, r.Note = "approve", "-", "-" })
+	change := rule(func(*Ruling) {})
+	for _, c := range []struct {
+		name  string
+		given []Ruling
+		r     Ruling
+		want  string
+	}{
+		{"approve", nil, yes, ""},
+		{"change", nil, change, ""},
+		{"a lesson with its question", nil, rule(func(r *Ruling) { r.Lesson, r.Ask = "rule", "why?" }), ""},
+		{"another guess of the ticket", []Ruling{change}, rule(func(r *Ruling) { r.Guess = "G2" }), ""},
+		{"no ticket", nil, rule(func(r *Ruling) { r.Ticket = "R0001" }), "is not a ticket id"},
+		{"not queued", nil, rule(func(r *Ruling) { r.Ticket = "c0003" }), "not in this run's queue"},
+		{"not waiting", nil, rule(func(r *Ruling) { r.Ticket = "c0002" }), "does not wait for approval in this run (working)"},
+		{"unknown action", nil, rule(func(r *Ruling) { r.Action = "skip" }), "must be approve or change"},
+		{"unknown guess", nil, rule(func(r *Ruling) { r.Guess = "g1" }), "is not a guess id"},
+		{"an approval of one guess", nil, rule(func(r *Ruling) { r.Action, r.Stage, r.Guess = "approve", "-", "G1" }), "takes no guess and no stage"},
+		{"an approval with a stage", nil, rule(func(r *Ruling) { r.Action = "approve" }), "takes no guess and no stage"},
+		{"unknown stage", nil, rule(func(r *Ruling) { r.Stage = "test" }), "needs --stage"},
+		{"no words", nil, rule(func(r *Ruling) { r.Note = "-" }), "needs --note"},
+		{"a lesson alone", nil, rule(func(r *Ruling) { r.Lesson = "rule" }), "--lesson and --ask together"},
+		{"an ask that asks nothing", nil, rule(func(r *Ruling) { r.Lesson, r.Ask = "rule", "why" }), "must be a question"},
+		{"twice", []Ruling{change}, change, "already has a ruling in this run"},
+		{"approve after change", []Ruling{change}, yes, "conflicts with approve"},
+		{"change after approve", []Ruling{yes}, change, "conflicts with change"},
+	} {
+		got := RulingRefusal(queue, c.given, c.r)
+		if c.want == "" && got != "" || c.want != "" && !strings.Contains(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestRunStore(t *testing.T) {
+	root, now := t.TempDir(), time.Date(2026, 11, 2, 3, 4, 5, 0, time.UTC)
+	if got := RunID(now, 0xab); got != "20261102T030405Z-00ab" || !ValidRun(got) {
+		t.Errorf("RunID = %s", got)
+	}
+	for _, bad := range []string{"", "../x", "20261102T030405Z-00ab/..", "20261102T030405Z-00abc"} {
+		if RunDir(root, bad) != "" {
+			t.Errorf("%q has a folder", bad)
+		}
+	}
+	run, err := NewRun(root, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := []QueueRow{{"c0001", originMain, "abc", "waits", "design=1", "tab\there\nand a line"}, {"c0002", originMain, "-", "working", "", ""}}
+	if err := WriteRun(root, run, queue, "the brief"); err != nil {
+		t.Fatal(err)
+	}
+	ruling := Ruling{"c0001", "G1", "change", "code", "a\tb", "-", "-", "-"}
+	if refused := AddRuling(root, run, ruling); refused != "" {
+		t.Fatal(refused)
+	}
+	if refused := AddRuling(root, run, ruling); refused == "" {
+		t.Error("the same ruling was written twice")
+	}
+	got, err := ReadRun(root, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Queue[0].Why != "tab here and a line" || got.Queue[1].Parts != "-" || len(got.Rulings) != 1 || got.Rulings[0].Note != "a b" {
+		t.Errorf("read back %+v", got)
+	}
+
+	// an old run goes only once everything in it was applied
+	later := now.Add(15 * 24 * time.Hour)
+	prune := func(at time.Time) bool {
+		t.Helper()
+		if err := Prune(root, at, runMaxDays); err != nil {
+			t.Fatal(err)
+		}
+		_, err := os.Stat(RunDir(root, run))
+		return err == nil
+	}
+	if !Unapplied(*got) || !prune(later) {
+		t.Error("a run with a ruling to apply was removed")
+	}
+	if err := AddApplied(root, run, Applied{"c0001", "G1", "reworked", "2026-11-02T03:04:05Z"}); err != nil {
+		t.Fatal(err)
+	}
+	if !prune(now.Add(13 * 24 * time.Hour)) {
+		t.Error("a young run was removed")
+	}
+	if prune(later) {
+		t.Error("an old run with nothing to apply was kept")
+	}
+	if _, err := ReadRun(root, run); err == nil {
+		t.Error("a run that is gone was read")
+	}
+
+	for name, text := range map[string]string{
+		"head": "id\n", "columns": queueHead + "\nc0001\n", "id": queueHead + "\nx\ta\tb\twaits\t-\t-\n", "verdict": queueHead + "\nc0001\ta\tb\tmaybe\t-\t-\n",
+		"twice": RenderQueue([]QueueRow{queue[0], queue[0]}),
+	} {
+		if _, err := ParseQueue(text); err == nil {
+			t.Errorf("a queue with a bad %s was read", name)
+		}
+	}
+	if _, err := ParseRulings(rulingsHead + "\nc0001\t-\tskip\t-\t-\t-\t-\t-\n"); err == nil {
+		t.Error("an unknown action was read")
+	}
+	if _, err := ParseApplied(appliedHead + "\nc0001\t-\tdone\t-\n"); err == nil {
+		t.Error("an unknown outcome was read")
+	}
+}
+
+func TestRenderBrief(t *testing.T) {
+	got := RenderBrief("RUN", "everything", []BriefEntry{
+		{ID: "c0002", Title: "Two", State: "working", Why: "a rework is open"},
+		{ID: "c0001", Title: "One", Unit: "R0001", State: "waits", Why: "no approval", Stage: "built", Doc: "d.md", Place: "P", Rev: "abc", Hash: "h",
+			Problem: "line\nnext", Guesses: []string{"G1 x"}, Layer: "R0001/1/c0001", PR: "url"},
+	}, []string{"odd"}, 2)
+	for _, want := range []string{
+		"# Approval run RUN\n\nScope: everything.", "Note: odd\n\n## Waiting for the owner (1)\n\n### 1. c0001: One\n- stage: built; waits because: no approval\n",
+		"- belongs to: R0001; read from: P at abc; document: d.md; contract: h\n- built on layer: R0001/1/c0001, pull request url\n- Problem:\n  line\n  next\n- Solution:\n  (none written)\n",
+		"- guesses (1), in full:\n  - G1 x\n- where the design marks a guess none\n\n## Still being worked (3)\n- 2 tickets are still being designed\n- c0002: Two (a rework is open)\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the brief lacks %q:\n%s", want, got)
+		}
+	}
+	if empty := RenderBrief("RUN", "x", nil, nil, 0); !strings.HasSuffix(empty, "## Still being worked (0)\nnone\n") {
+		t.Errorf("an empty brief ends %q", empty)
+	}
+}
+
+func TestUnappliedRulings(t *testing.T) {
+	r := func(ticket, guess, action, stage string) Ruling {
+		return Ruling{Ticket: ticket, Guess: guess, Action: action, Stage: stage}
+	}
+	got := unappliedRulings(RunRecord{
+		Rulings: []Ruling{
+			r("c0001", "G1", "change", "design"), r("c0002", "-", "approve", "-"), r("c0001", "G2", "change", "idea"),
+			r("c0001", "G3", "change", "code"), r("c0003", "-", "approve", "-"), r("c0002", "-", "approve", "-"),
+		},
+		Applied: []Applied{{Ticket: "c0003", Guess: "-"}},
+	})
+	var names []string
+	for _, x := range got {
+		names = append(names, x.Ticket+x.Guess)
+	}
+	if want := []string{"c0001G3", "c0001G1", "c0001G2", "c0002-"}; !slices.Equal(names, want) {
+		t.Errorf("order = %v, want %v", names, want)
+	}
+}
+
+func TestRefuseAgentFor(t *testing.T) {
+	yes, no := func() bool { return true }, func() bool { return false }
+	for _, c := range []struct {
+		env  []string
+		tty  func() bool
+		want string
+	}{
+		{[]string{}, yes, ""},
+		{[]string{}, no, "c0001: approve is refused without a terminal on stdin. Run ./zn approve c0001 yourself"},
+		{[]string{"ZN_DISPATCH=1", "CLAUDECODE=1"}, yes, "while ZN_DISPATCH is set"},
+		{[]string{"ZN_APPROVE_SESSION=RUN", "CLAUDECODE=1"}, yes, "./zn approve --apply RUN in a terminal"},
+		{[]string{"CLAUDECODE=1"}, yes, "(CLAUDECODE is set)"},
+	} {
+		got := RefuseAgentFor("c0001", c.env, c.tty)
+		if c.want == "" && got != "" || !strings.Contains(got, c.want) {
+			t.Errorf("%v: %q, want %q", c.env, got, c.want)
+		}
+	}
+}
+
+func TestApprovedPublishProblem(t *testing.T) {
+	approval := func(rows ...query.ApprovalRow) string {
+		text, err := query.RenderApproval(rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return text
+	}
+	hash := strings.Repeat("ab", 32)
+	first := query.ApprovalRow{When: "2026-12-01T00:00:00Z", Who: "Ann", Hash: strings.Repeat("cd", 32), Parts: map[string]string{"design": hash}}
+	row := query.ApprovalRow{When: "2026-12-02T00:00:00Z", Who: "Ann", Hash: hash, Parts: map[string]string{"design": hash}}
+	moved := first
+	moved.Who = "Bob"
+	const head = "# Provenance: c0001\n\n| when | event | actor | detail |\n|---|---|---|---|\n"
+	const old = head + "| 2026-12-01 00:00 | confirmed | human:Ann | - |\n"
+	line := func(actor, design string) string {
+		return "| 2026-12-02 00:00 | approved | " + actor + " | design=" + design + " |\n"
+	}
+	good := line("human:Ann", hash[:12])
+	for _, c := range []struct {
+		name         string
+		id, prov     string
+		was, now     string
+		hadApproval  bool
+		want         string
+		noProvenance bool
+	}{
+		{name: "the first approval", prov: old + good, now: approval(row)},
+		{name: "one more approval", prov: old + good, was: approval(first), hadApproval: true, now: approval(first, row)},
+		{name: "in place of a bad file", prov: old + good, was: "rubbish", hadApproval: true, now: approval(row)},
+		{name: "no provenance before", prov: head + good, now: approval(row), noProvenance: true},
+		{name: "a raft", id: "R0001", prov: old + good, now: approval(row), want: "only an issue is approved"},
+		{name: "two rows", prov: old + good + good, now: approval(row), want: "exactly one approved row"},
+		{name: "no row", prov: old, now: approval(row), want: "a"},
+		{name: "no new approval", prov: old + good, was: approval(row), hadApproval: true, now: approval(row), want: "must append exactly one row"},
+		{name: "two approvals at once", prov: old + good, now: approval(first, row), want: "must hold exactly one row"},
+		{name: "an earlier approval rewritten", prov: old + good, was: approval(first), hadApproval: true, now: approval(moved, row), want: "row 1 differs"},
+		{name: "another person", prov: old + line("human:Bob", hash[:12]), now: approval(row), want: "actor (human:Bob)"},
+		{name: "another design", prov: old + line("human:Ann", "cdcdcdcdcdcd"), now: approval(row), want: "detail"},
+		{name: "an approval that does not parse", prov: old + good, now: "rubbish", want: "does not parse"},
+	} {
+		id, before := c.id, old
+		if id == "" {
+			id = "c0001"
+		}
+		if c.noProvenance {
+			before = ""
+		}
+		err := ApprovedPublishProblem(before, !c.noProvenance, c.prov, id, c.was, c.hadApproval, c.now)
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
+		}
+	}
+}
+
+// site is a repository with an origin and one main checkout.
+type site struct {
+	t    *testing.T
+	root string
+	live string
+	env  []string
+}
+
+func (s *site) git(dir string, args ...string) string {
+	s.t.Helper()
+	return gittest.Run(s.t, dir, s.env, args...)
+}
+
+func (s *site) write(rel, text string) {
+	s.t.Helper()
+	path := filepath.Join(s.root, rel)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		s.t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o755); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+func (s *site) push() {
+	s.t.Helper()
+	s.git(s.root, "add", "-A")
+	s.git(s.root, "commit", "-qm", "seed")
+	s.git(s.root, "push", "-q", "-u", "origin", "main")
+}
+
+func issueDir(id string) string { return ".trackers/z-nile/issues/" + id }
+
+func (s *site) issue(id, slug, solution string) {
+	s.write(issueDir(id)+"/"+id+".md", "---\nid: "+id+"\ntype: chore\ntitle: Title "+id+"\nslug: "+slug+
+		"\nraft: \ndepends_on: []\nrisk: normal\ndesign: ready\nstatus: prepared\n---\n\n# "+id+"\n\n## Problem\nP.\n\n## Solution\n"+solution+
+		"\n\n## Acceptance criteria\n- AC1: ok\n\n## Open to the human\nnone\n")
+	s.write(issueDir(id)+"/check.sh", "#!/usr/bin/env bash\ntrue\n")
+	s.write(issueDir(id)+"/acceptance/ok.spec.luau", "return {}\n")
+	s.write(issueDir(id)+"/provenance.md", "# Provenance: "+id+"\n\n| when | event | actor | detail |\n|---|---|---|---|\n| 2026-12-01 00:00 | confirmed | human:"+gittest.Name+" | - |\n")
+}
+
+func newSite(t *testing.T) *site {
+	t.Helper()
+	base, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &site{t: t, root: filepath.Join(base, "main"), live: filepath.Join(base, "live")}
+	vars := []string{"ZN_CLI=", "ZN_DISPATCH=", "ZN_PUBLISH_BROKER=", "PICKMAN_PUBLISH=", "ZN_APPROVE_IN=", "ZN_APPROVE_RUN=", "ZN_APPROVE_SESSION=", "ZN_LIVE=", "ZN_LIVE_DIR=" + s.live}
+	for _, marker := range stateutil.AgentMarkers {
+		vars = append(vars, marker+"=") // the fixture's person has a terminal of their own, whoever runs the tests
+	}
+	s.env = gittest.Env(t, vars...)
+	s.git(base, "init", "-q", "--bare", "-b", "main", "origin.git")
+	s.git(base, "init", "-q", "-b", "main", "main")
+	s.git(s.root, "config", "user.name", gittest.Name)
+	s.git(s.root, "config", "user.email", gittest.Email)
+	s.git(s.root, "remote", "add", "origin", filepath.Join(base, "origin.git"))
+	s.write("z-nile/projects.toml", "[[project]]\nname = \"z-nile\"\nroot = \".trackers/z-nile\"\n")
+	s.write("z-nile/lib/fence.sh", "pickman_guarded() { echo unguarded; }\n")
+	s.write(".gitignore", ".cache/\n.worktree/\n")
+	return s
+}
+
+// run is `zn approve args` at a terminal that answers answer.
+func (s *site) run(dir, answer string, reworks *[]string, args ...string) (code int, out string) {
+	s.t.Helper()
+	var said bytes.Buffer
+	env := guardutil.Env{RepoRoot: dir, Environ: s.env, Stdout: &said, Stderr: &said}
+	code = RunWithOptions(context.Background(), env, args, Options{
+		StdinIsTTY: func() bool { return true }, ReadTerminal: func() string { return answer },
+		RunRework: func(_ context.Context, _ guardutil.Env, args []string) int {
+			*reworks = append(*reworks, strings.Join(args, " "))
+			return 0
+		},
+	})
+	return code, said.String()
+}
+
+func (s *site) want(code, wantCode int, out string, texts ...string) {
+	s.t.Helper()
+	if code != wantCode {
+		s.t.Fatalf("exit %d, want %d:\n%s", code, wantCode, out)
+	}
+	for _, text := range texts {
+		if !strings.Contains(out, text) {
+			s.t.Fatalf("no %q in:\n%s", text, out)
+		}
+	}
+}
+
+func TestApproveOnMain(t *testing.T) {
+	s := newSite(t)
+	s.issue("c0001", "one", "A.")
+	doc := issueDir("c0001") + "/c0001.md"
+	raw, err := os.ReadFile(filepath.Join(s.root, doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.write(doc, strings.Replace(string(raw), "## Open to the human\nnone", "## Open to the human\n- F1: too wide. Answer: no. Decision: which", 1))
+	s.push()
+	code, out := s.run(s.root, "", nil, "c0001")
+	s.want(code, 1, out, "c0001 has an unruled open-list bullet (F1)")
+	s.write(doc, string(raw))
+	s.push()
+	code, out = s.run(s.root, "", nil, "c0001")
+	s.want(code, 0, out, "c0001: approving in origin/main", "in a worktree of origin/main", "published c0001 to origin/main: it counts now")
+	if _, err := os.Stat(filepath.Join(s.root, ".worktree/.approve-c0001")); !os.IsNotExist(err) {
+		t.Errorf("the command's worktree is still there: %v", err)
+	}
+	prov := s.git(s.root, "show", "origin/main:"+issueDir("c0001")+"/provenance.md")
+	if !strings.Contains(prov, "| confirmed |") || !strings.Contains(prov, "| approved | human:"+gittest.Name+" | design=") {
+		t.Errorf("provenance on main:\n%s", prov)
+	}
+	if head, main := s.git(s.root, "rev-parse", "HEAD"), s.git(s.root, "rev-parse", "origin/main~1"); head != main {
+		t.Error("the main checkout was moved, or more than one commit was published")
+	}
+	code, out = s.run(s.root, "", nil, "c0001")
+	s.want(code, 0, out, "c0001 is already approved on origin/main")
+
+	// the design changes on main: the approval is asked for again, and the first one is kept
+	s.git(s.root, "pull", "-q", "--ff-only")
+	s.issueSolution("c0001", "B.")
+	s.push()
+	code, out = s.run(s.root, "", nil, "c0001", "--check")
+	s.want(code, 1, out, "c0001's contract changed since approval: design")
+	code, out = s.run(s.root, "", nil, "c0001")
+	s.want(code, 0, out, "published c0001")
+	rows, err := query.ParseApproval(s.git(s.root, "show", "origin/main:"+issueDir("c0001")+"/approval.md") + "\n")
+	if err != nil || len(rows) != 2 {
+		t.Errorf("approval.md on main: %v %v", rows, err)
+	}
+}
+
+// issueSolution changes the solution of an issue and nothing else.
+func (s *site) issueSolution(id, text string) {
+	s.t.Helper()
+	path := filepath.Join(s.root, issueDir(id), id+".md")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	s.write(issueDir(id)+"/"+id+".md", regexp.MustCompile(`## Solution\n.*`).ReplaceAllString(string(raw), "## Solution\n"+text))
+}
+
+func TestApproveOnPrepBranch(t *testing.T) {
+	s := newSite(t)
+	s.issue("c0001", "one", "A.")
+	s.push()
+	tree := filepath.Join(s.root, ".worktree", "one")
+	s.git(s.root, "worktree", "add", "-q", "-b", "prep-one", tree)
+	main := s.root
+	s.root = tree
+	s.issueSolution("c0001", "Its own.")
+	s.root = main
+	code, out := s.run(main, "", nil, "c0001")
+	s.want(code, 1, out, "c0001: commit the contract first")
+	s.git(tree, "commit", "-qam", "design")
+	code, out = s.run(main, "", nil, "c0001")
+	s.want(code, 0, out, "c0001: approving in .worktree/one", "pushed prep-one: the approval counts when its pull request merges")
+	if s.git(tree, "rev-parse", "HEAD") != s.git(tree, "rev-parse", "origin/prep-one") {
+		t.Error("the approval was not pushed")
+	}
+	code, out = s.run(main, "", nil, "c0001")
+	s.want(code, 0, out, "c0001 is approved in .worktree/one: it counts when its pull request merges; origin/main's older design stays unapproved")
+}
+
+func TestWalkAndApply(t *testing.T) {
+	s := newSite(t)
+	s.issue("c0001", "one", "A.")
+	s.issue("c0002", "two", "A.")
+	s.push()
+	queue := func() string {
+		t.Helper()
+		code, out := s.run(s.root, "", nil, "--queue")
+		s.want(code, 0, out, "2 waiting for the owner, 0 still being worked", "1. c0001 Title c0001: no approval (0 guesses)")
+		return regexp.MustCompile(`approval run (\S+):`).FindStringSubmatch(out)[1]
+	}
+	run := queue()
+	if _, err := os.Stat(filepath.Join(s.live, livefacts.FactsFile)); err != nil {
+		t.Errorf("the app's facts: %v", err)
+	}
+	var reworks []string
+	for _, args := range [][]string{
+		{"c0001", "approve"}, {"c0002", "change", "--stage", "design", "--guess", "none", "--note", "his words"},
+		{"c0002", "change", "--stage", "code", "--guess", "G1", "--note", "more"},
+	} {
+		code, out := s.run(s.root, "", &reworks, append([]string{"--ruling", run}, args...)...)
+		s.want(code, 0, out, "Nothing is recorded until the person runs")
+		if named := strings.Contains(out, ": change G1. "); named != slices.Contains(args, "G1") {
+			t.Errorf("%v names a guess: %v\n%s", args, named, out)
+		}
+	}
+
+	code, out := s.run(s.root, "n", &reworks, "--apply", run)
+	s.want(code, 0, out, "Approve c0001 (Title c0001)? [y/N]", "0 approved, 0 already approved, 0 reworked, 3 left waiting, 0 refused")
+	if len(reworks) > 0 {
+		t.Errorf("a no reworked %v", reworks)
+	}
+
+	code, out = s.run(s.root, "y", &reworks, "--apply", run)
+	s.want(code, 0, out, "published c0001", "1 approved, 0 already approved, 2 reworked, 0 left waiting, 0 refused")
+	if want := []string{"c0002 --stage code --guess G1 --note more", "c0002 --stage design --guess none --note his words"}; !slices.Equal(reworks, want) {
+		t.Errorf("reworks = %q, want %q", reworks, want)
+	}
+	if text := s.git(s.root, "show", "origin/main:"+issueDir("c0001")+"/approval.md"); !strings.Contains(text, gittest.Name+" (walkthrough "+run+")") {
+		t.Errorf("the approval does not name its walkthrough:\n%s", text)
+	}
+	code, out = s.run(s.root, "y", &reworks, "--apply", run)
+	s.want(code, 0, out, "no rulings waiting to be applied")
+
+	// a design that changed after the walk is never approved by its ruling
+	s.git(s.root, "pull", "-q", "--ff-only")
+	code, out = s.run(s.root, "", nil, "--walk", "c0002", "--queue")
+	s.want(code, 0, out, "1 waiting")
+	run = regexp.MustCompile(`approval run (\S+):`).FindStringSubmatch(out)[1]
+	code, out = s.run(s.root, "", nil, "--ruling", run, "c0002", "approve")
+	s.want(code, 0, out)
+	s.issueSolution("c0002", "Changed.")
+	s.push()
+	code, out = s.run(s.root, "y", nil, "--apply", run)
+	s.want(code, 1, out, "c0002: not recorded: its contract changed since the walkthrough "+run+" (design)", "1 refused")
+}
+
+func TestRefreshAll(t *testing.T) {
+	s := newSite(t)
+	s.issue("c0001", "one", "A.")
+	s.push()
+	env := guardutil.Env{Environ: s.env, Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}}
+	refresh := func(want bool) {
+		t.Helper()
+		if wrote, err := RefreshAll(context.Background(), env, s.root); err != nil || wrote != want {
+			t.Fatalf("RefreshAll = %v %v, want %v", wrote, err, want)
+		}
+	}
+	refresh(true)
+	refresh(false) // the same tickets with the same contracts
+	s.issueSolution("c0001", "B.")
+	s.push()
+	refresh(true)
+	env.Environ = append([]string{"ZN_LIVE=off"}, s.env...)
+	refresh(false)
+}
+
+// Every line the walkthrough forms refuse, and the launch of the owner's CLI with each way it can end.
+func TestWalkForms(t *testing.T) {
+	s := newSite(t)
+	s.issue("c0001", "one", "A.")
+	s.push()
+	for line, want := range map[string]string{
+		"--ruling a-1 --apply a-1":              usageForms,
+		"--ruling a-1 --queue":                  usageForms,
+		"--apply a-1 --check":                   usageForms,
+		"--apply":                               "usage: approve --apply <run>",
+		"a-1 b --apply":                         "usage: approve --apply <run>",
+		"--apply --note x a-1":                  "usage: approve --apply <run> (unknown option --note)",
+		"R0001 --check":                         "a scope takes --queue, or no option",
+		"--publish":                             "a scope takes --queue, or no option",
+		"--bogus x":                             usageScope + " (unknown option --bogus)",
+		"R0001 --walk c0001":                    "usage: approve --walk <issue-id> [--queue]",
+		"--walk R0001":                          "usage: approve --walk <issue-id> [--queue]",
+		"c0001 --queue":                         "c0001 is a ticket: use ./zn approve --walk c0001 [--queue]",
+		"nope --queue":                          "approve: nope is not a raft or a ticket",
+		"R0001 R0002 --queue":                   "approve: R0001 is not a raft or a ticket",
+		"--ruling a-1 c0001 change --x y":       usageRuling + " (unknown option --x)",
+		"--ruling a-1 c0001":                    usageRuling,
+		"--ruling a-1 c0001 maybe":              usageRuling,
+		"--ruling a-1 c0001 approve":            "approve --ruling: ",
+		"--ruling a-1 c0001 approve --note x":   "c0001: an approval takes no --note, --lesson, --ask or --into",
+		"--ruling a-1 c0001 approve --ask x":    "c0001: an approval takes no --note, --lesson, --ask or --into",
+		"--ruling a-1 c0001 approve --into x":   "c0001: an approval takes no --note, --lesson, --ask or --into",
+		"--ruling a-1 c0001 approve --lesson x": "c0001: an approval takes no --note, --lesson, --ask or --into",
+	} {
+		code, out := s.run(s.root, "", nil, strings.Fields(line)...)
+		if code == 0 || !strings.Contains(out, want) {
+			t.Errorf("approve %s: exit %d, want %q:\n%s", line, code, want, out)
+		}
+	}
+	mine := s.env
+	s.env = stateutil.WithEnvOverride(mine, "ZN_DISPATCH", "1")
+	code, out := s.run(s.root, "", nil, "--ruling", "a-1", "c0001", "approve")
+	s.want(code, 1, out, "a-1: --ruling is refused while ZN_DISPATCH is set")
+	code, out = s.run(s.root, "", nil)
+	s.want(code, 1, out, "approve is refused while ZN_DISPATCH is set. Run ./zn approve yourself")
+	s.env = mine
+
+	launched := func(answer, models string, exit int, rule bool) (int, string) {
+		t.Helper()
+		s.write(".models.toml", models)
+		var said bytes.Buffer
+		code := RunWithOptions(context.Background(), guardutil.Env{RepoRoot: s.root, Environ: s.env, Stdout: &said, Stderr: &said}, []string{"--walk", "c0001"}, Options{
+			StdinIsTTY: func() bool { return true }, ReadTerminal: func() string { return answer },
+			LaunchCLI: func(_ context.Context, root, model, opening, run string) int {
+				if root != s.root || model != "claude-x" || !strings.Contains(opening, "Use the z-approve skill for approval run "+run) {
+					t.Errorf("launched %q %q %q", root, model, opening)
+				}
+				if refused := ""; rule {
+					if refused = AddRuling(root, run, Ruling{Ticket: "c0001", Guess: "-", Action: "approve", Stage: "-", Note: "-", Lesson: "-", Ask: "-", Into: "-"}); refused != "" {
+						t.Error(refused)
+					}
+				}
+				return exit
+			},
+		})
+		return code, said.String()
+	}
+	bin := filepath.Join(filepath.Dir(s.root), "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const claude, grok = "[roles.approve]\nmodel = \"claude-x\"\ncli = \"claude\"\nruntime = \"claude-cli\"\nrank = 1\nmax_tokens = 1000\n", "[roles.approve]\nmodel = \"grok-x\"\ncli = \"grok\"\nruntime = \"grok-cli\"\nrank = 1\nmax_tokens = 1000\n"
+	code, out = launched("", "[roles.other]\nmodel = \"claude-x\"\ncli = \"claude\"\nruntime = \"claude-cli\"\nrank = 1\nmax_tokens = 1000\n", 0, false)
+	s.want(code, 1, out, ".models.toml names no usable [roles.approve]", "The run is written: ./zn approve --walk c0001 --queue prints it")
+	code, out = launched("", grok, 0, false)
+	s.want(code, 1, out, "started interactively only on claude, and [roles.approve] names grok")
+	byActivity := "[clis.claude]\nlight = { model = \"claude-x\", effort = \"low\" }\n"
+	for _, name := range []string{"idea", "idea-challenge", "design", "design-review", "raft", "raft-review", "code", "final-review", "approve"} {
+		byActivity += "[activities." + name + "]\nmax_tokens = 1000\nall = \"light\"\n"
+	}
+	code, out = launched("", byActivity, 0, false)
+	s.want(code, 1, out, "names no usable [activities.approve] (approve: which CLI runs approve?")
+	s.env = stateutil.WithEnvOverride(mine, "ZN_CLI", "claude")
+	code, out = launched("", grok, 0, false)
+	s.want(code, 1, out, "names no usable [roles.approve] (claude cannot deliver approve/normal (grok-x)")
+	s.env = stateutil.WithEnvOverride(mine, "PATH", "/usr/bin:/bin")
+	code, out = launched("", claude, 0, false)
+	s.want(code, 1, out, "approve: claude is not on PATH")
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\nexit 9\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s.env = stateutil.WithEnvOverride(mine, "PATH", bin+":"+os.Getenv("PATH"))
+	code, out = launched("n", claude, 0, true)
+	s.want(code, 0, out, "starting claude (claude-x) on run", "1 left waiting")
+	code, out = launched("y", claude, 3, false)
+	s.want(code, 0, out, "claude exited with code 3", "the session wrote no rulings; nothing to apply")
+	code, out = launched("n", claude, 3, true)
+	s.want(code, 0, out, "apply the 1 rulings it wrote? [y/N]", "not applied: ./zn approve --apply")
+	code, out = launched("Y", claude, 3, true)
+	s.want(code, 0, out, "published c0001", "1 approved")
+
+	code, out = s.run(s.root, "", nil, "--walk", "c0001", "--queue")
+	s.want(code, 0, out, "nothing waits for approval in c0001 (0 still being worked)")
+	s.env = stateutil.WithEnvOverride(stateutil.WithEnvOverride(s.env, "ZN_LIVE", "off"), "ZN_LIVE_DIR", "")
+	code, out = s.run(s.root, "", nil, "--queue")
+	s.want(code, 0, out, "nothing waits for approval in the folder's project")
+	if _, err := os.Stat(filepath.Join(s.root, ".cache", "live", livefacts.FactsFile)); err == nil {
+		t.Error("with the live layer off, its facts were written")
+	}
+}
+
+func TestRefreshAllWritesProjectNameAndRewritesRootKey(t *testing.T) {
+	s := newSite(t)
+	s.write(".trackers/z-nile/tributaries.toml", "[[tributary]]\nname = \"alpha\"\npurpose = \"Alpha.\"\n")
+	s.issue("c0001", "wait", "S.")
+	s.write(issueDir("c0001")+"/c0001.md", strings.Replace(
+		func() string {
+			b, err := os.ReadFile(filepath.Join(s.root, issueDir("c0001")+"/c0001.md"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(b)
+		}(),
+		"depends_on: []", "depends_on: []\ntributary: alpha", 1,
+	))
+	s.git(s.root, "add", "-A")
+	s.git(s.root, "commit", "-qm", "seed")
+	s.git(s.root, "push", "-q", "-u", "origin", "main")
+	env := guardutil.Env{RepoRoot: s.root, Environ: s.env}
+
+	wrote, err := RefreshAll(context.Background(), env, s.root)
+	if err != nil || !wrote {
+		t.Fatalf("first RefreshAll = %v, %v", wrote, err)
+	}
+	approvalsPath := filepath.Join(s.live, livefacts.FactsFile)
+	readProjects := func() string {
+		t.Helper()
+		raw, err := os.ReadFile(approvalsPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc struct {
+			Themes []struct {
+				Project string `json:"project"`
+				ID      string `json:"id"`
+			} `json:"themes"`
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, th := range doc.Themes {
+			out = append(out, th.Project+"/"+th.ID)
+		}
+		slices.Sort(out)
+		return strings.Join(out, " ")
+	}
+	if got := readProjects(); got != "z-nile/alpha" {
+		t.Fatalf("projects = %q, want z-nile/alpha", got)
+	}
+	// Second run with unchanged registry name writes nothing.
+	if wrote, err := RefreshAll(context.Background(), env, s.root); err != nil || wrote {
+		t.Fatalf("second RefreshAll = %v, %v, want false", wrote, err)
+	}
+	// Simulate pre-f0588 approvals.json holding tracker root ".trackers/z-nile"; RefreshAll must rewrite it.
+	raw, err := os.ReadFile(approvalsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := strings.ReplaceAll(string(raw), `"project":"z-nile"`, `"project":".trackers/z-nile"`)
+	if err := os.WriteFile(approvalsPath, []byte(stale), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := readProjects(); got != ".trackers/z-nile/alpha" {
+		t.Fatalf("stale projects = %q", got)
+	}
+	if wrote, err := RefreshAll(context.Background(), env, s.root); err != nil || !wrote {
+		t.Fatalf("rewrite RefreshAll = %v, %v, want true", wrote, err)
+	}
+	if got := readProjects(); got != "z-nile/alpha" {
+		t.Fatalf("after rewrite projects = %q, want z-nile/alpha", got)
+	}
+}

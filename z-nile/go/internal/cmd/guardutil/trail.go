@@ -489,6 +489,16 @@ func projectsAtRev(ctx context.Context, dir string, env []string, rev string) (p
 	return reg, true
 }
 
+// LogArgs builds the git log arguments whose output ParseLog reads: the changes under specs on head.
+func LogArgs(head string, specs []string, firstParent bool) []string {
+	argv := []string{"log", head}
+	if firstParent {
+		argv = append(argv, "--first-parent")
+	}
+	argv = append(argv, "--no-renames", TrailFormat, "--name-status", "--")
+	return append(argv, specs...)
+}
+
 // ReadTrailEnv reads an item's current life on git revision head using explicit env across all current and retired roots.
 func ReadTrailEnv(ctx context.Context, dir string, env []string, kind, id string, want func(name string) bool, head string, roots []string, firstParent bool) ([]Commit, []Cut, bool) {
 	return ReadTrail(ctx, dir, env, kind, id, want, head, roots, firstParent)
@@ -526,13 +536,7 @@ func ReadTrail(ctx context.Context, dir string, env []string, kind, id string, w
 		return Resets(entry.names, entry.ok, id)
 	}
 	dirs := Dirs(kind, id, within)
-	argv := []string{"log", head}
-	if firstParent {
-		argv = append(argv, "--first-parent")
-	}
-	argv = append(argv, "--no-renames", TrailFormat, "--name-status", "--")
-	argv = append(argv, dirs...)
-	logOut, _, _, _ := cli.GitRun(ctx, dir, env, argv...)
+	logOut, _, _, _ := cli.GitRun(ctx, dir, env, LogArgs(head, dirs, firstParent)...)
 	keep := func(name string) bool {
 		return IsDoc(name) || want(name)
 	}

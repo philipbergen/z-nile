@@ -18,7 +18,7 @@ local PINS = {
 	},
 	{
 		path = "z-nile/tests/acceptance/c0369/approve-main.spec.luau",
-		digest = "e00306093379b55ba15fd5b4ee24766fc7c012ab277e727c50ec0d1a6d4e6751",
+		digest = "240af33518585afb5f2065c4470d2f6fbd218cfd0e2bf7aa6f0cc1d9216f0a13",
 		comment = "-- it says where before it records, and records before it publishes",
 		assertion = "t.expect(before(out, `{ID}: approving in origin/main`, `approved {ID} `)).toBe(true)",
 	},

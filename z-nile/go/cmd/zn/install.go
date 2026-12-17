@@ -11,6 +11,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"znile/internal/gitx"
 )
 
 const defaultSystemBinPath = "/usr/local/bin/zn"
@@ -274,16 +276,34 @@ func runInstall(d deps, args []string) int {
 func hasOriginZnbuild(top string, env []string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", top, "cat-file", "-e", "origin/main:z-nile/lib/znbuild.sh")
-	cmd.Env = cleanGitEnv(env)
+	cleanEnv := cleanGitEnv(env)
+	lookupEnv := cleanEnv
+	if lookupEnv == nil {
+		lookupEnv = os.Environ()
+	}
+	gitPath, err := gitx.LookGitInEnv(top, lookupEnv)
+	if err != nil {
+		return false
+	}
+	cmd := exec.CommandContext(ctx, gitPath, "-C", top, "cat-file", "-e", "origin/main:z-nile/lib/znbuild.sh")
+	cmd.Env = cleanEnv
 	return cmd.Run() == nil
 }
 
 func osOriginZnileCommit(top string, env []string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", "-C", top, "log", "-1", "--format=%H", "origin/main", "--", "z-nile")
-	cmd.Env = cleanGitEnv(env)
+	cleanEnv := cleanGitEnv(env)
+	lookupEnv := cleanEnv
+	if lookupEnv == nil {
+		lookupEnv = os.Environ()
+	}
+	gitPath, err := gitx.LookGitInEnv(top, lookupEnv)
+	if err != nil {
+		return ""
+	}
+	cmd := exec.CommandContext(ctx, gitPath, "-C", top, "log", "-1", "--format=%H", "origin/main", "--", "z-nile")
+	cmd.Env = cleanEnv
 	out, err := cmd.Output()
 	if err != nil {
 		return ""

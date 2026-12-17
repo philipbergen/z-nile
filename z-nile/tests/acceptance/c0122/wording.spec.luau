@@ -63,7 +63,8 @@ return t.spec("c0122 the ref guard's fetch rule is stated the same everywhere", 
 	end)
 
 	it("AC3: the gate scan's allowance for the two end-to-end specs is in place", function()
-		local text = fs.readFile(`{root}/z-nile/tests/tooling/repo-fence.spec.luau`)
+		-- the allow list lives in the fence's rules module since R0310 (final-review-002 F1), which repo-fence.spec reads
+		local text = fs.readFile(`{root}/z-nile/tests/lib/fencerules.luau`)
 		-- built by concatenation: this file must not name the fence variables itself
 		local name = "PICKMAN" .. "_FENCE_"
 		t.expect(missing(text, {

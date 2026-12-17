@@ -2,7 +2,6 @@ package salvage
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -21,18 +20,10 @@ import (
 	"znile/internal/store"
 )
 
-type notStartedErr struct{}
-
-// Error implements the error interface.
-func (notStartedErr) Error() string { return "not started" }
-
-// Run executes `./zn salvage <R-id> --from <stopped-R-id>` and returns its exit code (0, 1, or 75).
+// Run executes `./zn salvage <R-id> --from <stopped-R-id>` and returns its exit code (0 or 1).
 func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	e := env.Normalized()
 	if err := runSalvage(ctx, e, args); err != nil {
-		if errors.Is(err, notStartedErr{}) {
-			return deliveryutil.ExitGateNotStarted(e.Stderr)
-		}
 		return stateutil.WriteErr(e.Stderr, "salvage", err)
 	}
 	return 0
@@ -284,7 +275,7 @@ func runSalvage(ctx context.Context, e guardutil.Env, args []string) error {
 			}
 			return stateutil.CLIFail(drift)
 		}
-		okCheck, checkCode, checkErr := deliveryutil.RunCheck(ctx, e, *issue, nil)
+		okCheck, checkErr := deliveryutil.RunCheck(ctx, e, *issue, nil)
 		if checkErr != nil {
 			if rerr := rollbackLayer(); rerr != nil {
 				return rerr
@@ -294,9 +285,6 @@ func runSalvage(ctx context.Context, e guardutil.Env, args []string) error {
 		if !okCheck {
 			if rerr := rollbackLayer(); rerr != nil {
 				return rerr
-			}
-			if checkCode == deliveryutil.ExitNotStarted {
-				return notStartedErr{}
 			}
 			return stateutil.CLIFailf("%s check.sh failed; rolled back %s", issue.ID, step.Branch)
 		}
@@ -322,7 +310,7 @@ func runSalvage(ctx context.Context, e guardutil.Env, args []string) error {
 			return err
 		}
 
-		specOK, specCode, specErr, specFail := runAffectedSpecs(ctx, e, tracker, *issue, paths)
+		specOK, specErr, specFail := runAffectedSpecs(ctx, e, tracker, *issue, paths)
 		if specFail != nil {
 			if rerr := rollbackLayer(); rerr != nil {
 				return rerr
@@ -332,9 +320,6 @@ func runSalvage(ctx context.Context, e guardutil.Env, args []string) error {
 		if !specOK {
 			if rerr := rollbackLayer(); rerr != nil {
 				return rerr
-			}
-			if specCode == deliveryutil.ExitNotStarted {
-				return notStartedErr{}
 			}
 			return stateutil.CLIFail(specErr)
 		}
@@ -743,32 +728,32 @@ func stripExcludedPaths(ctx context.Context, e guardutil.Env, fromID, issueID st
 	return nil
 }
 
-func runAffectedSpecs(ctx context.Context, e guardutil.Env, tracker *store.Tracker, issue store.Item, paths []string) (bool, int, string, error) {
+func runAffectedSpecs(ctx context.Context, e guardutil.Env, tracker *store.Tracker, issue store.Item, paths []string) (bool, string, error) {
 	resultsRel := issue.Dir + "/results.txt"
 	resultsAbs := filepath.Join(e.RepoRoot, filepath.FromSlash(resultsRel))
 	if err := fsx.ReplaceFile(resultsAbs, nil, 0o644); err != nil {
-		return false, 1, "", stateutil.EngineErr(err)
+		return false, "", stateutil.EngineErr(err)
 	}
 	if deliveryutil.DoneGate(e.Environ) == "promoted" {
 		fmt.Fprintf(e.Stdout, "salvage: inside a spec run, so affected specs are skipped for %s\n", issue.ID)
-		return true, 0, "", nil
+		return true, "", nil
 	}
 	for _, project := range tracker.Registry.Projects {
 		argv := append([]string{"run", "z-nile/affected", "--", "--project", project.Name, "--own-acceptance"}, paths...)
 		out, errOut, code, err := deliveryutil.CaptureCommand(ctx, e.RepoRoot, e.Environ, "lune", argv...)
 		if err != nil || code != 0 {
 			_ = os.Remove(resultsAbs)
-			return false, 1, fmt.Sprintf("affected failed: %s", errOut), nil
+			return false, fmt.Sprintf("affected failed: %s", errOut), nil
 		}
 		specs := splitNonEmpty(out)
 		if len(specs) > 0 {
 			runArgs := append([]string{"run", "z-nile/specs", "--", "run", "--project", project.Name, "--out", resultsRel, "--"}, specs...)
-			ok, sCode := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", runArgs...)
+			ok, _ := deliveryutil.StreamCommand(ctx, e.RepoRoot, e.Environ, e.Stdout, e.Stderr, "lune", runArgs...)
 			if !ok {
 				_ = os.Remove(resultsAbs)
-				return false, sCode, fmt.Sprintf("%s: a spec the watch map selects is red", issue.ID), nil
+				return false, fmt.Sprintf("%s: a spec the watch map selects is red", issue.ID), nil
 			}
 		}
 	}
-	return true, 0, "", nil
+	return true, "", nil
 }

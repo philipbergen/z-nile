@@ -13,6 +13,7 @@ z-nile/engine/approverun.luau
 z-nile/engine/approvewalk.luau
 z-nile/engine/audit.luau
 z-nile/engine/autospend.luau
+z-nile/engine/bindvet.luau
 z-nile/engine/board.luau
 z-nile/engine/boardprov.luau
 z-nile/engine/boardrefresh.luau
@@ -118,6 +119,16 @@ z-nile/go/cmd/zn/front_round6_test.go
 z-nile/go/cmd/zn/front_test.go
 z-nile/go/cmd/zn/init.go
 z-nile/go/cmd/zn/init_test.go
+z-nile/go/internal/cmd/deliveryutil/readycheck.go
+z-nile/go/internal/cmd/dispatch/gitguard.go
+z-nile/go/internal/cmd/dispatch/guard_test.go
+z-nile/go/internal/cmd/dispatch/run_test.go
+z-nile/go/internal/cmd/dispatch/spend.go
+z-nile/go/internal/cmd/dispatch/step.go
+z-nile/go/internal/cmd/guardutil/guardutil_test.go
+z-nile/go/internal/cmd/guardutil/models.go
+z-nile/go/internal/cmd/idea/cmd.go
+z-nile/go/internal/cmd/idea/idea_test.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_review_test.go
 z-nile/go/internal/host/front_round3_test.go
@@ -131,6 +142,9 @@ z-nile/go/internal/host/init_review_test.go
 z-nile/go/internal/host/init_test.go
 z-nile/go/internal/host/unusual.go
 z-nile/go/internal/host/unusual_test.go
+z-nile/go/internal/trackerstate/bindvet.go
+z-nile/go/internal/trackerstate/bindvet_test.go
+z-nile/go/internal/trackerstate/trackerstate.go
 z-nile/go/internal/web/approvals_test.go
 z-nile/lib/ac.sh
 z-nile/lib/cpulimit.luau
@@ -161,6 +175,7 @@ z-nile/tests/lib/engine.luau
 z-nile/tests/lib/fakecli.luau
 z-nile/tests/lib/fixture.luau
 z-nile/tests/lib/fxclone.luau
+z-nile/tests/lib/graph.luau
 z-nile/tests/lib/home.luau
 z-nile/tests/lib/legacyroot.luau
 z-nile/tests/lib/modelspin.luau
@@ -168,7 +183,9 @@ z-nile/tests/lib/netfix.luau
 z-nile/tests/lib/renamed.luau
 z-nile/tests/lib/restackfix.luau
 z-nile/tests/lib/scanners.luau
+z-nile/tests/lib/sealcore.luau
 z-nile/tests/lib/t.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/trackerfix.luau
 z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau

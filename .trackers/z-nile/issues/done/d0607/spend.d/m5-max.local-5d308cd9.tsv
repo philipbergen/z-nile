@@ -1,0 +1,59 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-15 18:27	1 spec	0	0	test			37.378	51.640		37.378	tokens,ai
+2026-12-15 18:27	1 spec	0	0	test			12.025	19.810		12.025	tokens,ai
+2026-12-15 18:26	1 run	0	0	other			67.844	243.810			tokens,ai
+2026-12-15 18:27	d0607: controls use controlEnv	131	5	build							tokens,wall,cpu,ai
+2026-12-15 18:31	2 runs	0	0	other			241.480	102.020			tokens,ai
+2026-12-15 18:31	d0607: pin XDG and all case, mutants, log	25	0	build							tokens,wall,cpu,ai
+2026-12-15 18:32	1 spec	0	0	test			13.569	24.250		13.569	tokens,ai
+2026-12-15 18:32	1 spec	0	0	test			4.470	16.820		4.470	tokens,ai
+2026-12-15 18:34	static	0	0	test			101.207	131.350		101.207	tokens,ai
+2026-12-15 18:46	1 spec	0	0	test			16.184	23.790		16.184	tokens,ai
+2026-12-15 18:47	1 spec	0	0	test			8.545	16.440		8.545	tokens,ai
+2026-12-15 18:51	static	0	0	test			278.627	934.970		278.627	tokens,ai
+2026-12-15 18:51	1 spec	0	0	test			0.410	0.430		0.410	tokens,ai
+2026-12-15 18:51	1 spec	0	0	test			0.615	0.450		0.615	tokens,ai
+2026-12-15 18:53	static	0	0	test			106.365	861.150		106.365	tokens,ai
+2026-12-15 18:53	1 spec	0	0	test			1.830	1.300		1.830	tokens,ai
+2026-12-15 18:53	1 spec	0	0	test			2.244	1.680		2.244	tokens,ai
+2026-12-15 18:53	1 spec	0	0	test			1.834	1.330		1.834	tokens,ai
+2026-12-15 18:53	1 spec	0	0	test			4.068	3.120		4.068	tokens,ai
+2026-12-15 18:54	3 specs	0	0	test			18.055	0.670		18.055	tokens,ai
+2026-12-15 19:00	1 spec	0	0	test			0.806	0.680		0.806	tokens,ai
+2026-12-15 19:01	1 spec	0	0	test			0.807	0.710		0.807	tokens,ai
+2026-12-15 19:01	static	0	0	test			28.622	90.640		28.622	tokens,ai
+2026-12-16 17:41	1 spec	0	0	test			0.409	0.420		0.409	tokens,ai
+2026-12-16 17:41	1 spec	0	0	test			0.407	0.410		0.407	tokens,ai
+2026-12-16 17:41	static	0	0	test			18.180	100.650		18.180	tokens,ai
+2026-12-16 17:41	1 spec	0	0	test			0.812	0.630		0.812	tokens,ai
+2026-12-16 17:41	1 spec	0	0	test			0.808	0.610		0.808	tokens,ai
+2026-12-16 17:44	static	0	0	test			128.102	835.990		128.102	tokens,ai
+2026-12-16 17:44	1 spec	0	0	test			0.815	0.490		0.815	tokens,ai
+2026-12-16 17:44	1 spec	0	0	test			0.818	0.500		0.818	tokens,ai
+2026-12-16 17:44	1 spec	0	0	test			0.813	0.530		0.813	tokens,ai
+2026-12-16 17:44	1 spec	0	0	test			1.019	0.550		1.019	tokens,ai
+2026-12-16 17:48	75 specs	0	0	test			268.707	966.890		268.707	tokens,ai
+2026-12-16 17:48	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai
+2026-12-16 18:02	affected	0	0	test			367.201	2041.080		367.201	tokens,ai
+2026-12-16 18:02	1 spec	0	0	test			10.686	19.030		10.686	tokens,ai
+2026-12-16 18:02	1 spec	0	0	test			4.104	15.370		4.104	tokens,ai
+2026-12-16 18:02	2 specs	0	0	test			2.254	2.180		2.254	tokens,ai
+2026-12-16 18:02	2 specs	0	0	test			0.617	0.560		0.617	tokens,ai
+2026-12-16 18:05	2 specs	0	0	test			0.619	0.610		0.619	tokens,ai
+2026-12-16 18:08	1 spec	0	0	test			13.095	21.410		13.095	tokens,ai
+2026-12-16 18:08	1 spec	0	0	test			4.529	15.550		4.529	tokens,ai
+2026-12-16 18:13	affected	0	0	test			273.026	1798.470		273.026	tokens,ai
+2026-12-16 18:15	2 specs	0	0	test			2.481	2.040		2.481	tokens,ai
+2026-12-16 18:10	4 runs	0	0	other			116.927	284.230			tokens,ai
+2026-12-16 18:20	R0300: final-review-001	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-12-16 18:25	affected	0	0	test			268.760	1799.880		268.760	tokens,ai
+2026-12-16 18:25	1 spec	0	0	test			10.088	17.950		10.088	tokens,ai
+2026-12-16 18:25	1 spec	0	0	test			3.887	14.950		3.887	tokens,ai
+2026-12-16 18:25	2 specs	0	0	test			2.055	2.010		2.055	tokens,ai
+2026-12-16 18:27	affected	0	0	test			91.617	858.720		91.617	tokens,ai
+2026-12-16 18:27	1 spec	0	0	test			0.631	0.550		0.631	tokens,ai
+2026-12-16 18:27	1 spec	0	0	test			0.627	0.570		0.627	tokens,ai
+2026-12-16 18:27	2 specs	0	0	test			0.625	0.580		0.625	tokens,ai
+2026-12-16 18:27	R0300: pin trace to finish commit	0	0	code-review		claude-opus-5-5					tokens,wall,cpu,ai
+2026-12-16 23:46	affected	0	0	test			490.505	39.840		490.505	tokens,ai
+2026-12-16 23:46	R0300: bind d0607	156	5	deliver							tokens,wall,cpu,ai

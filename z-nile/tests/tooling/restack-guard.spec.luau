@@ -66,7 +66,7 @@ return t.spec("d0434: restack --abort and a plain restack keep what the worker h
 			t.expect(rf.localSha(L1)).toBe(mine)
 			t.expect(rf.remoteSha(L1)).toBe(pushedOne)
 			t.expect(has(rf.holders(mine), `refs/heads/{L1}`)).toBe(true)
-			-- the same when the second run stops because layer 1's check did not start (exit 75)
+			-- a check that exits 75 is red like any other (c0545)
 			rf.reset(L1)
 			rf.mainMoves({ ["pickman/src/poison2.luau"] = "p\n" }, "main adds poison2")
 			t.expect(zn({ "restack", "R0010" }).code).toBe(1)
@@ -77,7 +77,11 @@ return t.spec("d0434: restack --abort and a plain restack keep what the worker h
 				"b\n",
 				"R0010: the worker's commit on layer 1"
 			)
-			t.expect(zn({ "restack", "R0010" }).code).toBe(75)
+			local before = rf.remoteSha(L1)
+			local red = zn({ "restack", "R0010" })
+			t.expect(red.code).toBe(1)
+			t.expect(has(red.stdout .. red.stderr, "check.sh failed")).toBe(true)
+			t.expect(rf.remoteSha(L1)).toBe(before)
 			t.expect(zn({ "restack", "R0010", "--abort" }).code).toBe(0)
 			t.expect(rf.localSha(L1)).toBe(mine)
 		end

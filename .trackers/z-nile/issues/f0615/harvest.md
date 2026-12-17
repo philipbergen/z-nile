@@ -1,0 +1,20 @@
+- design-review-001 F1 (erred z-design): one-off: the gate spec's body was written to a hand-copied package list and never run against a prototype; z-design's experiments step already asks for the prototype run, which E12 now records
+- design-review-001 F2 (erred z-design): z-design/run-a-rule-over-the-whole-input
+- design-review-001 F3 (erred z-design): one-off: a fallback sentence told the executor to edit a sequestered list; zz-test already forbids it, and the guard is now module-wide in a package test with no list
+- design-review-001 F4 (erred z-design): one-off: the central unknown (which processes start) was stated, not counted; E11 counted them and the owner split the ticket (answer D)
+- design-review-001 F5 (erred z-design): one-off: G6 narrowed "stays under 12s" to a structural proxy; the owner's split moved the outcome to f0643, whose capture names it
+- design-review-001 F6 (erred z-design): one-off: the new template helper did not reuse the folder pattern, sweep and freeze of host's existing templates (c0179)
+- design-review-001 F7 (erred zz-test, upstream z-design): zz-test/specs-never-burn-real-resources
+- design-review-001 F8 (erred zz-test, upstream z-design): one-off: the draft pinned today's real import graph where zz-test's Spec layout (the graduated rule "pin the rule, not today's set") asks for a fixture the spec owns
+- design-review-001 F9 (erred z-design): one-off: two experiment records left out their bounded commands and one timed a sibling command; both re-run and recorded
+- design-review-001 F10 (erred z-design): one-off: three small gaps between what was timed or promised and what the gate does; fixed in AC5, AC6 and section 6
+- design-review-002 F1 (erred z-design): one-off: the injected test's -run pattern and the stand-in TB's limits were never run against any Template; E17 now runs them on a prototype
+- design-review-002 F2 (erred zz-review): zz-review/run-the-evidence-you-cite
+- design-review-002 F3 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-002 F4 (erred z-design, upstream zz-review): one-off: the completeness rule and its survey keyed on ".." spellings and missed helpers that walk up from the working folder; the rule now covers walk-up starts
+- design-review-002 F5 (erred z-design): one-off: a module-wide parallel pass had no race run; step 6 now runs one
+- design-review-002 F6 (erred z-design): one-off: a check.sh wrote through a fixed name at the top of .cache; it now removes the name and creates it exclusively
+- design-review-002 F7 (erred z-design): one-off: the fallback swallowed the selector's error; the gate now names it on stderr
+- design-review-003 F1 (erred z-design, upstream zz-review): z-design/late-pins-run-on-the-merged-deps-tree
+- design-review-003 F2 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-003 F3 (erred z-design): one-off: the guard was written without running the one build the plan names through it; the rewrite list and the message now follow newRig's real files

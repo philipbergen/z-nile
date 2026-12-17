@@ -115,19 +115,16 @@ func TestDoneUnknownIDHasTheEnginePrefix(t *testing.T) {
 	}
 }
 
-// F1: a gate that did not start (exit 75) says so, as sh.exitIfNotStarted does, and changes nothing.
-func TestDoneSaysTheGateDidNotStart(t *testing.T) {
+// c0545: a raft check that exits 75 is red like any other, and changes nothing.
+func TestDoneReadsExit75AsARedCheck(t *testing.T) {
 	r := layered(t, deliverytest.Options{RaftSh: "#!/usr/bin/env bash\nexit 75\n"}, "approve")
 	before := r.Snapshot()
 	code, _, errOut := doneOn(t, r, nil, "R0001")
-	if code != 75 || !strings.HasSuffix(errOut, "the gate did not start: another gate held the machine; run it again (./zn gate-queue shows who runs)\n") {
+	if code != 1 || !strings.Contains(errOut, "R0001 check.sh failed; not done") {
 		t.Fatalf("code=%d stderr=%q", code, errOut)
 	}
-	if strings.Count(errOut, "the gate did not start") != 1 {
-		t.Fatalf("the not-started line must print once: %q", errOut)
-	}
 	if r.Snapshot() != before {
-		t.Fatal("a gate that did not start changed the repository")
+		t.Fatal("a red check changed the repository")
 	}
 }
 

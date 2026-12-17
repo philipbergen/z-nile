@@ -4,4 +4,7 @@ z-nile/specs.luau
 z-nile/tests/lib/fence.luau
 z-nile/tests/lib/scanners.luau
 z-nile/tests/lib/speccache.luau
+z-nile/tests/lib/testprojects.luau
+z-nile/tests/lib/testselect.luau
+z-nile/tests/lib/testwatch.luau
 z-nile/tests/run.luau

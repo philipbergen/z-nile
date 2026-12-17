@@ -44,7 +44,6 @@ z-nile/engine/cmd/find.luau
 z-nile/engine/cmd/finish.luau
 z-nile/engine/cmd/focus.luau
 z-nile/engine/cmd/fold.luau
-z-nile/engine/cmd/gate-queue.luau
 z-nile/engine/cmd/go-status.luau
 z-nile/engine/cmd/guess.luau
 z-nile/engine/cmd/guesses.luau
@@ -244,8 +243,6 @@ z-nile/go/internal/cmd/focus/focus.go
 z-nile/go/internal/cmd/focus/focus_test.go
 z-nile/go/internal/cmd/fold/fold.go
 z-nile/go/internal/cmd/fold/fold_test.go
-z-nile/go/internal/cmd/gatequeue/gatequeue.go
-z-nile/go/internal/cmd/gatequeue/gatequeue_test.go
 z-nile/go/internal/cmd/guardutil/batch.go
 z-nile/go/internal/cmd/guardutil/env.go
 z-nile/go/internal/cmd/guardutil/guardutil_test.go
@@ -418,6 +415,7 @@ z-nile/tests/acceptance/f0579/views.test.mjs
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/loops.luau
 z-nile/tests/lib/suspend.luau
+z-nile/tests/lib/testprojects.luau
 z-nile/tests/run.luau
 z-nile/tests/tooling/app-live.node.js
 z-nile/tests/tooling/app-page-harness.js

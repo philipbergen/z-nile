@@ -1,0 +1,12 @@
+{
+  "files.watcherExclude": {
+    "**/.worktree/**": true,
+    "**/.cache/**": true,
+    "**/sourcemap.json": true
+  },
+  "search.exclude": {
+    "**/.worktree/**": true,
+    "**/.cache/**": true,
+    "**/sourcemap.json": true
+  }
+}

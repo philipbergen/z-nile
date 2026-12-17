@@ -1,0 +1,31 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/c0116/docs.spec.luau
+	z-design designs one issue, claims it alone, keeps its reviews on it, and makes no raft
+	z-raft holds the policy, the lock, the commands, the raft's design and the coherence review
+	zz-rules states the lock, the commands in every list, and who sets design:
+	zz-review, zz-stats, z-ready, the README, AGENTS.md and the usage move with it
+z-nile/tests/acceptance/c0278/close-cli.spec.luau
+	sets up new, prepared, preparing, rafted, depended-on, done and active issues, a raft and a worktree
+	close publishes one tracker-only commit that changes only the document's status and adds wont_do
+	the closed issue keeps its folder: find, capture, status, spend.md and its review files are where they were
+	the commit's subject and Reason line carry the id and the reason
+	a prepared raftless issue is closed too
+	close refuses without a reason, with a blank or multi-line reason, a raft id, an unknown id, a done, an active, a closed, a preparing, a rafted and a depended-on issue, each naming its way out, and publishes nothing
+	close --carry refuses in the main checkout; a published close there refuses or publishes without a worktree; without --carry, without an origin, it refuses
+	close --carry edits only this tree's document, the same bytes but the stamp, and publishes nothing
+	close --carry refuses as the published close does, judged on this tree
+	close counts only live item documents as dependents: an active dependent holds it; a closed dependent and a review file's depends_on line do not
+	land refuses a capture that edits a closed issue's document or adds it to a depends_on, and lands one that adds a live id
+	cleans up
+z-nile/tests/acceptance/c0283/overrides.spec.luau
+	matches the exact normalised digest of both narrowed c0369 specs and kills deleted or comment-joined edits
+z-nile/tests/acceptance/c0369/docs.spec.luau
+	zz-rules' approve row states the placement, the publish and the retry
+	z-design, z-ready and zz-execute send the person to one command, from anywhere
+	no refusal or hint the tooling prints names a worktree to run in or a second command to run
+	the approve tooling specs approve with one command and answer the explainer page

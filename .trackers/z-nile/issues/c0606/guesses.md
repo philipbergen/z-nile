@@ -1,2 +1,0 @@
-# guesses
-- G1 (design, 2026-12-15): c0606 reached z-design with idea: unchallenged, so the claim refused Chose: ran ./zn idea c0606 --text (the only writer of the idea) in the prep worktree and opened its pull request, instead of stopping for a z-ticket step or editing idea: by hand Why: the idea stage is the only way past the claim refusal and changes no scope; ./zn land refuses idea files, so they go by pull request (lesson z-idea/land-a-challenged-idea)

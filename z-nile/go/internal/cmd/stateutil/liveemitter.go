@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"testing"
 	"time"
 
 	"znile/internal/cmd/cli"
@@ -194,7 +195,8 @@ func BuildEmitArgs(kind string, fields map[string]any) (args []string, ignored [
 	return args, ignored
 }
 
-func liveCallBudget(env []string) time.Duration {
+// LiveCallBudget is the time one call of the live layer may take: ZN_LIVE_CALL_BUDGET seconds, or the default.
+func LiveCallBudget(env []string) time.Duration {
 	if v := cli.EnvLookup(env, "ZN_LIVE_CALL_BUDGET"); v != "" {
 		if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 {
 			return time.Duration(f * float64(time.Second))
@@ -203,11 +205,38 @@ func liveCallBudget(env []string) time.Duration {
 	return liveOneShot
 }
 
-func runLiveBin(ctx context.Context, env guardutil.Env, bin, op string, args []string) (int, live.Reply) {
+func isTestBinary(path string) bool {
+	if path == "" {
+		return false
+	}
+	if strings.HasSuffix(filepath.Base(filepath.Clean(path)), ".test") {
+		return true
+	}
+	if realPath, err := filepath.EvalSymlinks(path); err == nil {
+		if strings.HasSuffix(filepath.Base(filepath.Clean(realPath)), ".test") {
+			return true
+		}
+	}
+	return false
+}
+
+func checkAutostartExecutable(self string, inTest bool) error {
+	if inTest || isTestBinary(self) {
+		return fmt.Errorf("refusing live daemon autostart from test binary %q without ZN_LIVE_BIN", self)
+	}
+	return nil
+}
+
+// RunLiveBin runs one op of the live binary bin under the call budget and returns its exit code and its first line of JSON; any failure is
+// LiveUnavailable.
+func RunLiveBin(ctx context.Context, env guardutil.Env, bin, op string, args []string) (int, live.Reply) {
+	if isTestBinary(bin) {
+		return LiveUnavailable, nil
+	}
 	if !guardutil.IsFile(bin) {
 		return LiveUnavailable, nil
 	}
-	budget := liveCallBudget(env.Environ)
+	budget := LiveCallBudget(env.Environ)
 	runCtx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
 	childEnv := WithEnvOverride(env.Environ, "ZN_LIVE_CALL_BUDGET", fmt.Sprintf("%g", budget.Seconds()))
@@ -320,6 +349,9 @@ func autostartLiveDaemon(realDir string, named bool, env []string, budget time.D
 	if err != nil {
 		return nil, err
 	}
+	if err := checkAutostartExecutable(self, testing.Testing()); err != nil {
+		return nil, err
+	}
 	sockDir, err := where.SocketDir(named, cli.EnvLookup(env, "ZN_LIVE_SOCKDIR"))
 	if err != nil {
 		return nil, err
@@ -386,7 +418,7 @@ func runLiveInProcess(ctx context.Context, env guardutil.Env, req live.Request, 
 	if err != nil {
 		return LiveUnavailable, nil
 	}
-	budget := liveCallBudget(env.Environ)
+	budget := LiveCallBudget(env.Environ)
 	lock := filepath.Join(realDir, "lock")
 	conn, err := wire.Dial(where.ClientSocket(realDir), lock)
 	if err != nil && canStart && !errors.Is(err, wire.ErrForeign) {
@@ -410,6 +442,18 @@ func runLiveInProcess(ctx context.Context, env guardutil.Env, req live.Request, 
 	return 0, res.Reply
 }
 
+// ask makes one call to the live layer, whatever an earlier one came to; env is normalized.
+func ask(ctx context.Context, env guardutil.Env, op string, binArgs []string, req live.Request, mayAutoStart bool) (int, live.Reply) {
+	if cli.EnvLookup(env.Environ, "ZN_LIVE") == "off" {
+		return LiveUnavailable, nil
+	}
+	if bin := cli.EnvLookup(env.Environ, "ZN_LIVE_BIN"); bin != "" {
+		return RunLiveBin(ctx, env, bin, op, binArgs)
+	}
+	return runLiveInProcess(ctx, env, req, mayAutoStart)
+}
+
+// call is ask with the emitter's memory: after a failed call it does not try again for a while.
 func (e *Emitter) call(ctx context.Context, env guardutil.Env, op string, binArgs []string, req live.Request, mayAutoStart bool) (int, live.Reply) {
 	norm := env.Normalized()
 	if cli.EnvLookup(norm.Environ, "ZN_LIVE") == "off" {
@@ -428,13 +472,7 @@ func (e *Emitter) call(ctx context.Context, env guardutil.Env, op string, binArg
 	e.mu.Unlock()
 
 	started := time.Now()
-	var code int
-	var reply live.Reply
-	if bin := cli.EnvLookup(norm.Environ, "ZN_LIVE_BIN"); bin != "" {
-		code, reply = runLiveBin(ctx, norm, bin, op, binArgs)
-	} else {
-		code, reply = runLiveInProcess(ctx, norm, req, mayAutoStart)
-	}
+	code, reply := ask(ctx, norm, op, binArgs, req, mayAutoStart)
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -442,7 +480,7 @@ func (e *Emitter) call(ctx context.Context, env guardutil.Env, op string, binArg
 		if op == "poke" {
 			e.quietAt = e.nowTime()
 			e.hasQ = true
-			if time.Since(started) > liveCallBudget(norm.Environ)/2 {
+			if time.Since(started) > LiveCallBudget(norm.Environ)/2 {
 				e.goneAt = e.quietAt
 				e.hasGone = true
 			}

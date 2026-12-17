@@ -134,3 +134,5 @@ z-nile/tests/fixtures/models/root-5e8f5eaa4.models.toml
 z-nile/tests/lib/cachepaths.luau
 z-nile/tests/lib/fakecli.luau
 z-nile/tests/lib/fence.luau
+z-nile/tests/lib/sealcore.luau
+z-nile/tests/lib/testprojects.luau

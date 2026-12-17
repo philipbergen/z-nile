@@ -3,7 +3,7 @@
 -- affected-spec selector see adapter -> Logic edges.
 local fs = require("@lune/fs")
 -- c0120 override: this spec runs from pickman/; the graph fixture is z-nile's, z-nile/tests/fixtures/graph, so ../z-nile/ in front.
-local graph = require("@znile/lib/graph")
+local graph = require("@znile/tests/lib/graph")
 local t = require("@tests/lib/t")
 
 local DIR = ".cache/c0390-graph"

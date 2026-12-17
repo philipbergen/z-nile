@@ -9,7 +9,6 @@ local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
-local task = require("@lune/task")
 local trackerfix = require("@tests/lib/trackerfix")
 
 local TOP = (string.gsub(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout, "%s+$", ""))
@@ -73,57 +72,15 @@ return t.spec("c0441 tests/run --trace-out and watch-trace rewriter", function(i
 				"end)",
 			}, "\n") .. "\n")
 
-			-- F3: hold a throwaway gatequeue lock so if gatequeue.pl ran before --trace-out validation,
-			-- tests/run would exit 75 instead of 2.
-			local qdir = `{f.main}/.cache/c0441-wtrace-gq`
-			fs.writeDir(qdir)
-			local upFile = `{qdir}/up`
-			local relFile = `{qdir}/rel`
-			local holderDone = false
-			task.spawn(function()
-				process.exec("perl", {
-					`{TOP}/z-nile/lib/gatequeue.pl`,
-					"--dir",
-					qdir,
-					"--mode",
-					"hold",
-					"--checkout",
-					"/fixture/hold",
-					"--",
-					"perl",
-					"-e",
-					'open(my $fh, ">", $ARGV[0]); close($fh); my $n=0; while (!-e $ARGV[1] && $n < 400) { select(undef,undef,undef,0.05); $n++; }',
-					upFile,
-					relFile,
-				}, { env = { ZN_GATE_QUEUE = "", ZN_GATE_WAIT = "5", ZN_MEASURED = "" } })
-				holderDone = true
-			end)
-			local waited = 0
-			while not fs.isFile(upFile) and waited < 5 do
-				task.wait(0.05)
-				waited += 0.05
-			end
-			t.expect(fs.isFile(upFile)).toBe(true)
-
+			-- c0545 override: gatequeue.pl removed; keep unmeasured bad --trace-out refusal before wrapper
 			local bad = process.exec(
 				"lune",
 				{ "run", "tests/run", "--", "--trace-out", "/tmp/outside-trace.tsv", specA },
 				{
 					cwd = `{f.main}/z-nile`,
-					env = {
-						ZN_MEASURED = "",
-						ZN_GATE_QUEUE = "",
-						ZN_GATE_QUEUE_DIR = qdir,
-						ZN_GATE_WAIT = "0",
-					},
+					env = { ZN_MEASURED = "" },
 				}
 			)
-			fs.writeFile(relFile, "")
-			local drain = 0
-			while not holderDone and drain < 5 do
-				task.wait(0.05)
-				drain += 0.05
-			end
 			t.expect(bad.code).toBe(2)
 
 			-- Relative .cache/... path records exact commands per spec
