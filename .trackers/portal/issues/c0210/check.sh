@@ -13,13 +13,13 @@ check "AC1: portal/experience.json lists arcade's two places once each, Games re
 	lune run tests/run -- "$A/manifest.spec.luau"
 check "AC2: the plan: not configured is no plan; a place whose variable is unset or empty is skipped by name and told 0; the game place first, the start place last; every published place told both place ids, GamesHosted (the game table's games its place's project mounts), paid play's test mode with every product id 0 and its build's extra ids; the game place's id from either of its two variables; bad ids, disagreeing variables and two places with one id refused, naming the variables and never the key" \
 	lune run tests/run -- "$A/plan.spec.luau"
-check "AC3: deploy-beta over a fixture experience: every place whose variable is set built, then published game place first and start place last, each built place carrying its attributes, GamesHosted included; an unset place not built; a build failure or a bad id stops every publish; a refused publish names what went out and writes no version; a missing or broken manifest fails; not configured skips green" \
+check "AC3: deploy-beta over a fixture experience: every place whose variable is set built, then published game place first and start place last, each built place carrying its attributes, GamesHosted included; an unset place not built; a build failure or a bad id stops every publish; a refused publish names what went out and writes no version; no run leaves its scratch folder; a missing or broken manifest fails; not configured skips green" \
 	lune run tests/run -- "$A/deploy.spec.luau"
 check "AC4: with the checked-in manifest and the real projects, the shared game place goes first to its id from portal/games.project.json, told both place ids, GamesHosted and no GamePlaceId, its version as version, and --place Games (and runtime-test without --place) runs its runtime scripts there" \
 	lune run tests/run -- "$A/games.spec.luau"
 check "AC5: runtime-test --place <name>: usage and unknown names (the old Pickman and --lobby included) exit 2; not configured, an unpublished place and a place with no runtime folder skip green; given files run at that place's id; with none, its build's runtime folder in order; the game place without --place; a failing script, a bad id or a missing manifest fail" \
 	lune run tests/run -- "$A/runtime.spec.luau"
-check "AC6: deploy.yml runs lune run scripts/deploy-beta from portal/ with exactly the key, the universe and every variable of the manifest, and still comments the game place's version" \
+check "AC6: deploy.yml runs lune run scripts/deploy-beta from portal/ with exactly the key, the universe and every variable of the manifest, and still comments the game place's version; deploy-live.yml runs the moved live scripts from pickman/" \
 	lune run tests/run -- "$A/workflow.spec.luau"
 check "AC7: the deploy is in portal/scripts and pickman/scripts keeps no Luau; every require there resolves; @portal_scripts and @pickman_scripts reach it from portal and pickman; zz-rules, SETUP.md, pickman-test, portal-test and the architecture say portal/, the two places and --place" \
 	lune run tests/run -- "$A/layout.spec.luau"

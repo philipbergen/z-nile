@@ -7,10 +7,17 @@ local Beta = require("@portal_scripts/lib/beta")
 local Experience = require("@portal_scripts/lib/experience")
 local GameTable = require("@arcade/GameTable")
 local Places = require("@arcade/Places")
+local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 
 local KEY = "KEY-NOT-IN-OUTPUT"
+
+-- arcade's Catalog (f0201), a frozen table that requires nothing, read from portal/ where the specs run (design review
+-- 002 F5: the product attributes are every entry's, never today's titles)
+local Catalog: { { play: string, revive: string } } = (assert(
+	loadstring(fs.readFile("../arcade/src/server/Catalog.luau"))
+) :: any)()
 
 local MANIFEST = [[
 {
@@ -173,21 +180,14 @@ return t.spec("c0210 the Beta publish's plan", function(it)
 		"every published place is in paid play's test mode with no product: PaidPlay test, each catalog id 0",
 		function()
 			local p = plan({ ROBLOX_BETA_GAMES_PLACE_ID = "333" })
+			t.expect(#Catalog > 0).toBe(true)
 			for _, target in p.targets do
 				t.expect(target.attributes.PaidPlay).toBe("test")
-				for _, attribute in
-					{
-						"PlayProductId",
-						"ContinueProductId",
-						"SnakePlayProductId",
-						"SnakeReviveProductId",
-						"InvadersPlayProductId",
-						"InvadersReviveProductId",
-						"AsteroidsPlayProductId",
-						"AsteroidsReviveProductId",
-					}
-				do
-					t.expect(target.attributes[attribute]).toBe(0)
+				for _, entry in Catalog do
+					t.expect(`{target.name} {entry.play}: {target.attributes[entry.play]}`)
+						.toBe(`{target.name} {entry.play}: 0`)
+					t.expect(`{target.name} {entry.revive}: {target.attributes[entry.revive]}`)
+						.toBe(`{target.name} {entry.revive}: 0`)
 				end
 			end
 		end
@@ -205,7 +205,7 @@ return t.spec("c0210 the Beta publish's plan", function(it)
 			local reserved = table.clone(Experience.reserved())
 			table.sort(reserved)
 			t.expect(told).toEqual(reserved)
-			t.expect(#told).toBe(2 + 1 + 1 + 8)
+			t.expect(#told).toBe(#Places.NAMES + 1 + 1 + 2 * #Catalog)
 		end
 	)
 
@@ -223,7 +223,7 @@ return t.spec("c0210 the Beta publish's plan", function(it)
 			end
 			local every = plan({ ROBLOX_BETA_GAMES_PLACE_ID = "333" }, { Games = all })
 			t.expect((Beta.target(every, "Portal") :: Beta.Target).attributes.GamesHosted)
-				.toBe("pickman,snake,invaders,asteroids")
+				.toBe(table.concat(all, ","))
 		end
 	)
 

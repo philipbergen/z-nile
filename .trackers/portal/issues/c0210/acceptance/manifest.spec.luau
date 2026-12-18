@@ -4,6 +4,7 @@
 -- variables the design names, a build that is a project file, and a version name; the reader refuses anything
 -- ambiguous, naming the rule. Runs from portal/.
 local Experience = require("@portal_scripts/lib/experience")
+local GameTable = require("@arcade/GameTable")
 local Places = require("@arcade/Places")
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -431,8 +432,10 @@ return t.spec("c0210 the experience's manifest", function(it)
 	it("no build publishes a game's own home project: every game is played in the shared place", function()
 		local m = Experience.parse(real) :: Experience.Manifest
 		for key, build in m.builds do
-			for _, home in { "pickman", "snake", "invaders", "asteroids" } do
-				t.expect(`{key}: {build.project == `../{home}/default.project.json`}`).toBe(`{key}: false`)
+			t.expect(#GameTable.LIST > 0).toBe(true)
+			for _, entry in GameTable.LIST do
+				t.expect(`{key}: {build.project == `../{entry.name}/default.project.json`}`)
+					.toBe(`{key}: false`)
 			end
 		end
 	end)

@@ -273,6 +273,33 @@ return t.spec("c0210 scripts/deploy-beta over the experience's manifest", functi
 		t.expect(fs.readFile(out)).toBe("")
 	end)
 
+	-- c0210 design review 002 F1: the folder the places are built in is c0194's, kept through the move and the rewrite;
+	-- whatever makes it, it honours a TMPDIR that is a .cache/.tmp (c0194's tmp.place, and mktemp -d alike), and it is
+	-- gone when the command ends, after a success, a build failure or a refused publish
+	it(
+		"leaves no scratch folder: a success, a build failure and a refused publish each remove what they built in",
+		function()
+			local cases: { { name: string, dir: string, refuse: string?, ok: boolean } } = {
+				{ name = "success", dir = good, ok = true },
+				{ name = "build-failure", dir = broken, ok = false },
+				{ name = "refused", dir = good, refuse = "222", ok = false },
+			}
+			for _, c in cases do
+				local scratch = `{work}/scratch-{c.name}/.cache/.tmp`
+				if fs.isDir(`{work}/scratch-{c.name}`) then
+					fs.removeDir(`{work}/scratch-{c.name}`) -- fresh: an earlier run's leftovers are not this run's
+				end
+				fs.writeDir(scratch)
+				local port, _, stop = serve(c.refuse)
+				local r = run(c.dir, port, { ROBLOX_BETA_GAMES_PLACE_ID = "333", TMPDIR = scratch })
+				stop()
+				t.expect(`{c.name}: {r.ok}`).toBe(`{c.name}: {c.ok}`)
+				t.expect(`{c.name}: {table.concat(listing(scratch), ",")}`).toBe(`{c.name}: `)
+				t.expect(`{c.name}: {fs.isDir(`{c.dir}/.cache`)}`).toBe(`{c.name}: false`)
+			end
+		end
+	)
+
 	it("bad ids stop it before anything is built or sent, naming the variable, never the key", function()
 		local bad: { { [string]: string } } = {
 			{ ROBLOX_BETA_GAMES_PLACE_ID = "12a" },

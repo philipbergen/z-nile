@@ -7,6 +7,13 @@
 set -euo pipefail
 export GIT_NO_REPLACE_OBJECTS=1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+# promoted (`./zn done` judged the branch with the sequestered copy, then moved this folder to portal/tests/acceptance/c0210):
+# the merge it judged is on main, so there is no delta left to judge, and a later item's run of c0210's check.sh is not red
+# for it (design review 002 F4). check.sh runs this copy only when the sequestered folder is gone.
+if [[ $HERE == */tests/acceptance/c0210 ]]; then
+	echo "AC12: c0210 is done; its overrides were judged at its merge"
+	exit 0
+fi
 TOP="$(git -C "$HERE" rev-parse --show-toplevel)"
 TIP="${1:-$(git -C "$TOP" ls-remote origin refs/heads/main | cut -f1)}"
 [[ -n $TIP ]] || { echo "AC12: the tip of origin's main is unreadable" >&2; exit 1; }
@@ -41,6 +48,7 @@ FILES=(
 	z-nile/tests/inputs.tsv
 	z-nile/tests/lib/loops.luau
 	pickman/tests/acceptance/f0169/live.spec.luau
+	pickman/tests/acceptance/f0169/workflow.spec.luau
 	z-nile/tests/acceptance/c0194/callers.spec.luau
 )
 # f0169's sequestered live.spec requires `@scripts/lib/...`; its promoted copy may name `@pickman_scripts/lib/...` (c0557's

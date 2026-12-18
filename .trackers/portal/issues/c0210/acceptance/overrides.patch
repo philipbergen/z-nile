@@ -951,7 +951,7 @@ index 5dbf8e8aa..75dae822b 100644
  			local z = json("z-nile/.luaurc")
  			t.expect(z.aliases.tests).toBe("./tests")
 diff --git a/z-nile/tests/acceptance/c0172/cicd.spec.luau b/z-nile/tests/acceptance/c0172/cicd.spec.luau
-index 0de8fb546..f17587d7a 100644
+index 0de8fb546..8e88b4d14 100644
 --- a/z-nile/tests/acceptance/c0172/cicd.spec.luau
 +++ b/z-nile/tests/acceptance/c0172/cicd.spec.luau
 @@ -1,6 +1,7 @@
@@ -990,24 +990,44 @@ index 0de8fb546..f17587d7a 100644
  end
  
  local function output(result: any): string
-@@ -261,9 +262,10 @@ local function joined(calls: { string }): string
+@@ -261,9 +262,11 @@ local function joined(calls: { string }): string
  	return table.concat(calls, "\n")
  end
  
-+-- c0210 override: the runtime scripts are pickman's (the places' builds name them), counted from the checkout top
- local function countLuau(rel: string): number
+-local function countLuau(rel: string): number
++-- c0210 override: each place's runtime scripts are its build's `runtime` folder in portal/experience.json (relative
++-- to portal/), so the count follows the manifest, not today's folders; a build with no runtime folder runs none
++local function countLuau(dir: string): number
  	local n = 0
 -	for _, name in fs.readDir(`{PICKMAN}/{rel}`) do
-+	for _, name in fs.readDir(`{TOP}/{rel}`) do
++	for _, name in fs.readDir(dir) do
  		if string.sub(name, -5) == ".luau" then
  			n += 1
  		end
-@@ -520,7 +522,7 @@ return t.spec("c0172 scripts/cicd", function(it)
+@@ -271,6 +274,17 @@ local function countLuau(rel: string): number
+ 	return n
+ end
+ 
++local function placeScripts(place: string): number
++	local manifest = serde.decode("json", fs.readFile(`{PORTAL}/experience.json`))
++	for _, entry in manifest.places do
++		if entry.name == place then
++			local runtime = manifest.builds[entry.build].runtime
++			return if runtime == nil then 0 else countLuau(`{PORTAL}/{runtime}`)
++		end
++	end
++	error(`experience.json has no place {place}`)
++end
++
+ local function taskCount(calls: { string }, place: string, version: number): number
+ 	local n = 0
+ 	local needle = `/places/{place}/versions/{version}/luau-execution-session-tasks`
+@@ -520,7 +534,7 @@ return t.spec("c0172 scripts/cicd", function(it)
  		stop()
  		local text = output(result)
  		local log = joined(first)
 -		local files = countLuau("tests/runtime") + countLuau("tests/runtime/lobby")
-+		local files = countLuau("pickman/tests/runtime") + countLuau("pickman/tests/runtime/lobby")
++		local files = placeScripts("Games") + placeScripts("Portal")
  		t.expect(result.ok).toBe(true)
  		t.expect(again.ok).toBe(true)
  		t.expect(has(output(again), "HTTP 204")).toBe(false)
@@ -1227,6 +1247,29 @@ index 1d0ebfd47..39acf1c04 100644
  		end
  	end)
  end)
+diff --git a/pickman/tests/acceptance/f0169/workflow.spec.luau b/pickman/tests/acceptance/f0169/workflow.spec.luau
+index 683b7b200..004706c03 100644
+--- a/pickman/tests/acceptance/f0169/workflow.spec.luau
++++ b/pickman/tests/acceptance/f0169/workflow.spec.luau
+@@ -1,6 +1,7 @@
+ --!strict
+ -- f0169 AC4: .github/workflows/deploy-live.yml is manual-only (workflow_dispatch), uses ROBLOX_LIVE_* variables,
+ -- runs scripts/deploy-live and scripts/runtime-test-live, and .github/workflows/deploy.yml stays Beta-only.
++-- c0210 override: the live scripts moved to portal/scripts and still run from pickman/ (their reads are pickman's).
+ local fs = require("@lune/fs")
+ local t = require("@tests/lib/t")
+ 
+@@ -14,8 +15,8 @@ return t.spec("f0169 live deploy workflow", function(it)
+ 			t.expect(string.find(yml, "workflow_dispatch:", 1, true) ~= nil).toBe(true)
+ 			t.expect((string.find(yml, "pull_request:", 1, true))).toBe(nil)
+ 			t.expect((string.find(yml, "\n  push:", 1, true))).toBe(nil)
+-			t.expect(string.find(yml, "lune run scripts/deploy-live", 1, true) ~= nil).toBe(true)
+-			t.expect(string.find(yml, "lune run scripts/runtime-test-live", 1, true) ~= nil).toBe(true)
++			t.expect(string.find(yml, "lune run ../portal/scripts/deploy-live", 1, true) ~= nil).toBe(true)
++			t.expect(string.find(yml, "lune run ../portal/scripts/runtime-test-live", 1, true) ~= nil).toBe(true)
+ 			for _, var in
+ 				{
+ 					"ROBLOX_LIVE_API_KEY",
 diff --git a/z-nile/tests/acceptance/c0194/callers.spec.luau b/z-nile/tests/acceptance/c0194/callers.spec.luau
 index bed25b25f..7a8cca843 100644
 --- a/z-nile/tests/acceptance/c0194/callers.spec.luau
