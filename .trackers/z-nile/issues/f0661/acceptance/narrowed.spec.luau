@@ -422,30 +422,44 @@ t.expect(cfg.activities.code.normal).toBe("light")]=],
 	},
 }
 
-return t.spec("f0661 narrowed promoted specs pinned", function(it)
-	for _, n in NARROWED do
-		it(`{n.path} differs from its base only by f0661's narrowing`, function()
-			t.expect(fs.isFile(`{TOP}/{n.path}`)).toBe(true)
-			local text = fs.readFile(`{TOP}/{n.path}`)
-			local norm = pin.normalise(text)
-			for i, e in n.edits do
-				t.assert(
-					string.find(norm, pin.normalise(e.new), 1, true) ~= nil,
-					`{n.path}: narrowing {i} is not in the file`
-				)
-			end
-			if IS_SEQUESTERED then
-				local show = process.exec("git", { "show", `{mergeBase()}:{n.path}` }, { cwd = TOP })
-				t.assert(show.ok, `git show {n.path} at the merge base failed: {show.stderr}`)
-				local want = show.stdout
-				for i, e in n.edits do
-					want = replaceExactOnce(want, e.old, e.new, `{n.path} narrowing {i}`)
-				end
-				local wantDigest = pin.digest(want)
-				t.expect(pin.digest(text)).toBe(wantDigest)
-				t.expect(pin.digest(pin.joined(text, n.comment)) == wantDigest).toBe(false)
-				t.expect(pin.digest(pin.without(text, n.kept)) == wantDigest).toBe(false)
-			end
-		end)
+local function pinned(n: Narrowing)
+	t.expect(fs.isFile(`{TOP}/{n.path}`)).toBe(true)
+	local text = fs.readFile(`{TOP}/{n.path}`)
+	local norm = pin.normalise(text)
+	for i, e in n.edits do
+		t.assert(
+			string.find(norm, pin.normalise(e.new), 1, true) ~= nil,
+			`{n.path}: narrowing {i} is not in the file`
+		)
 	end
+	if IS_SEQUESTERED then
+		local show = process.exec("git", { "show", `{mergeBase()}:{n.path}` }, { cwd = TOP })
+		t.assert(show.ok, `git show {n.path} at the merge base failed: {show.stderr}`)
+		local want = show.stdout
+		for i, e in n.edits do
+			want = replaceExactOnce(want, e.old, e.new, `{n.path} narrowing {i}`)
+		end
+		local wantDigest = pin.digest(want)
+		t.expect(pin.digest(text)).toBe(wantDigest)
+		t.expect(pin.digest(pin.joined(text, n.comment)) == wantDigest).toBe(false)
+		t.expect(pin.digest(pin.without(text, n.kept)) == wantDigest).toBe(false)
+	end
+end
+
+return t.spec("f0661 narrowed promoted specs pinned", function(it)
+	it("c0494/lineup-invariants.spec.luau differs from its base only by the narrowing", function()
+		pinned(NARROWED[1])
+	end)
+	it("c0500/lineup.luau differs from its base only by the narrowing", function()
+		pinned(NARROWED[2])
+	end)
+	it("c0500/promoted-specs.spec.luau differs from its base only by the narrowing", function()
+		pinned(NARROWED[3])
+	end)
+	it("f0459/delegation-docs.spec.luau differs from its base only by the narrowing", function()
+		pinned(NARROWED[4])
+	end)
+	it("f0612/model-defaults.spec.luau differs from its base only by the narrowing", function()
+		pinned(NARROWED[5])
+	end)
 end)
