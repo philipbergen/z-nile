@@ -5,16 +5,16 @@
 -- place.spec). The camera's part, the arrows and the aim, comes in through Controls.keys. The touch side keeps what
 -- R0012 builds on: Controls.start(onSnap) and Camera.snap stay, and Main still starts Controls with Camera.snap
 -- first. Camera looks with View.steer and aims with View.aim.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function client(name: string): any
-	local node: any = game
-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(part)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node
 end
@@ -25,10 +25,7 @@ local function source(name: string): string
 end
 
 local function logic(name: string): any
-	local node: any = game
-	for _, part in { "ReplicatedStorage", "Shared", "Logic", name } do
-		node = node and node:FindFirstChild(part)
-	end
+	local node: any = moved.find(game, { "ReplicatedStorage", "Shared", "Logic", name })
 	return node
 end
 

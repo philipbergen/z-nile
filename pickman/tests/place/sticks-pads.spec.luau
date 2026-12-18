@@ -4,17 +4,17 @@
 -- same way still turns; a read of nothing (a dropout) keeps it, so the same pad returning still pushed sends no second
 -- turn (review 002 F1); a reconnect at rest sends nothing. Pads counts a pad's button press (InputBegan) as a full press, but a non-stick InputChanged (a trigger's
 -- travel) as nothing, so it never takes over.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function source(name: string): string
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	assert(node, `no Client.{name} in the game place`)
 	return node.Source
 end
@@ -95,13 +95,11 @@ local function world(): World
 	}
 	local services: { [string]: any } = {
 		ReplicatedStorage = {
-			WaitForChild = function(_: any, _name: string): any
-				return {
-					WaitForChild = function(_: any, _n: string): any
-						return intent
-					end,
-				}
-			end,
+			WaitForChild = moved.waitForRemotes({
+				WaitForChild = function(_: any, _n: string): any
+					return intent
+				end,
+			}),
 		},
 		RunService = { Heartbeat = heartbeat },
 		UserInputService = {
@@ -127,7 +125,7 @@ local function world(): World
 		},
 		Enum = enum,
 		require = function(spec: string): any
-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
 	}

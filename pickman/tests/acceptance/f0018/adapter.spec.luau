@@ -1,6 +1,9 @@
 --!strict
 -- f0170 AC6: the server adapter plays the real game and replicates frames. It stays thin: the choices
 -- are named constants from Session, not decisions of its own.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -8,10 +11,7 @@ local game = place.load()
 
 -- the adapter's source without comments, so a mention in a comment proves nothing
 local function source(): string
-	local node: any = game
-	for _, name in { "ServerScriptService", "Server", "Sessions" } do
-		node = node and node:FindFirstChild(name)
-	end
+	local node: any = moved.find(game, { "ServerScriptService", "Server", "Sessions" })
 	local src = string.gsub(node.Source, "%-%-[^\n]*", "")
 	return src
 end

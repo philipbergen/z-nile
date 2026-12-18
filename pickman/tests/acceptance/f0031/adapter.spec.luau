@@ -2,17 +2,16 @@
 -- f0300 AC2: the server stays thin. Any call the Sessions adapter makes to Session.playAgain is for the
 -- sending player's own session, and it leaves the decision (only at game over) to Logic.
 -- Narrowed by c0063: the PlayAgain remote and its handler are no longer required (f0065 replaces them).
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function find(path: { string }): any
-	local node = game
-	for _, name in path do
-		node = node and node:FindFirstChild(name)
-	end
-	return node
+	return moved.find(game, path)
 end
 
 -- the adapter's source without comments, so a mention in a comment proves nothing

@@ -17,10 +17,13 @@
 -- spec swaps that ModuleScript's Source and puts it back after each run. It reads the files as text, so any later
 -- change to one of them must update its digest here (only `--full` runs a text read; the requires keep this spec
 -- selected for DangerHud and Awareness changes).
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local d0105 = require("@tests/acceptance/d0105/adapter.spec")
 local f0033 = require("@tests/acceptance/f0033/adapters.spec")
 local f0102 = require("@tests/acceptance/f0102/place.spec")
 local fs = require("@lune/fs")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
@@ -42,11 +45,12 @@ local PINNED = {
 	{ dir = "tests/acceptance/c0106", file = "narrow-adapter.spec.luau" },
 }
 
+-- c0649 (2026-12-17) re-pinned all four to the files as it narrowed them (Pickman paths through @tests/lib/moved)
 local SHA: { [string]: string } = {
-	["adapter.spec.luau"] = "1edeac3fea7d9110dc1c2df1f505962911acbfad5cbac381763156f70a15ddfb",
-	["adapters.spec.luau"] = "e924857f23e329df401fff4be20a53fb9fb640fa55c90423b53dfbc0ae7755ba",
-	["narrow-adapter.spec.luau"] = "1564e4533699751d2117b08c9306a6dbeb35b8ab4c7865a233dabb2463ae43ba",
-	["place.spec.luau"] = "51d4688d3a5b9765366106b31e7de8f2276b426111deec46dbcb0c3b35992d9a",
+	["adapter.spec.luau"] = "7b607bd1478ee4fa09199c51fd1ae7239cbc3566fcf66051f1544bbc3fe97bb1",
+	["adapters.spec.luau"] = "933d9b72014070d71e650632bec38282cfe01da9088cbbd1bd3837c0cea4ef15",
+	["narrow-adapter.spec.luau"] = "6baafe867aec9b3ab2b6dfe72a73138c610f57013079052e7277d6422717bef0",
+	["place.spec.luau"] = "09d36bbbc1aeb83e3e6f449086368dbab810e875856aa809a13e6128fd869dc9",
 }
 
 -- the file's text with item ids masked and CRLF made LF; nothing else changes
@@ -287,10 +291,7 @@ end
 local game = place.load() -- the same DataModel the three specs read (place.load builds once per process)
 
 local function dangerHud(): any
-	local node: any = game
-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", "DangerHud" } do
-		node = node and node:FindFirstChild(part)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "DangerHud" })
 	t.expect(node ~= nil and node.ClassName).toBe("ModuleScript")
 	return node
 end

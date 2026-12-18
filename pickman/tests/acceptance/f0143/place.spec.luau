@@ -7,17 +7,16 @@
 -- on one press, and the colours of the HUD chevron (OC1). game-design.md states the boost; architecture.md declares
 -- Session -> Boost and its row.
 local fs = require("@lune/fs")
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function node(path: { string }): any
-	local n: any = game
-	for _, part in path do
-		n = n and n:FindFirstChild(part)
-	end
-	return n
+	return moved.find(game, path)
 end
 
 local function client(name: string): any

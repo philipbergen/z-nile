@@ -11,16 +11,16 @@
 -- on a screen of its own under the radar, the Flow overlay and the HUD (its DisplayOrder rules), and colours
 -- nothing by position. As before, the screen case reads orders, not which screen draws what: dots drawn on the
 -- radar's screen, or one screen for both at -1, pass it; f0158's place.spec checks the drawn screens.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function client(name: string): any
-	local node: any = game
-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(part)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node
 end

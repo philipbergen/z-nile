@@ -4,6 +4,9 @@
 -- string); its narrowed case is run against witnesses it must accept and mutants it must reject.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+-- c0649 (2026-12-17): d0105's adapter.spec finds DangerHud through @tests/lib/moved (today's path, or f0568's), so
+-- its loader serves that module too, and its fingerprint below is of the narrowed file
+local moved = require("@tests/lib/moved")
 local renamed = require("@tests/lib/renamed")
 local t = require("@tests/lib/t")
 
@@ -117,9 +120,14 @@ end
 local function adapterPasses(source: string): boolean
 	local node = { ClassName = "ModuleScript", Source = source }
 	local fake: any = {}
+	-- c0649: DangerHud is only where today's layout keeps it (no Games folder), since @tests/lib/moved refuses a place
+	-- that holds a path in both layouts
 	fake.FindFirstChild = function(_: any, name: string): any
 		if name == "DangerHud" then
 			return node
+		end
+		if name == "Games" then
+			return nil
 		end
 		return fake
 	end
@@ -129,13 +137,15 @@ local function adapterPasses(source: string): boolean
 				return fake
 			end,
 		},
+		["@tests/lib/moved"] = moved,
 		["@tests/lib/t"] = t,
 	})
 	return passes(caseNamed(spec, ADAPTER_CASE))
 end
 
 -- The fingerprint below is of adapter.spec as c0159 narrowed it (2026-10-31: its last case no longer requires
--- Awareness.edgePoint, for f0158's danger ring); before that it was 732226448:2134.
+-- Awareness.edgePoint, for f0158's danger ring), then as c0649 narrowed it (2026-12-17: DangerHud is found through
+-- @tests/lib/moved); before c0649 it was 1671723699:2275, and before c0159 732226448:2134.
 local REGION_FROM = "\t\t\t-- the radarBox call may take"
 local REGION_TO = "\t\t\tlocal function count("
 
@@ -200,6 +210,7 @@ return t.spec("c0106 the narrowed d0105 adapter spec", function(it)
 					return {}
 				end,
 			},
+			["@tests/lib/moved"] = moved,
 			["@tests/lib/t"] = t,
 		})
 		t.expect(hasExactly(spec, {
@@ -212,7 +223,7 @@ return t.spec("c0106 the narrowed d0105 adapter spec", function(it)
 
 	it("adapter.spec is exactly today's file outside the narrowed radarBox assertion", function()
 		local sum, len = fingerprint(fs.readFile(DIR .. "adapter.spec.luau"), REGION_FROM, REGION_TO)
-		t.expect(sum .. ":" .. len).toBe("1671723699:2275")
+		t.expect(sum .. ":" .. len).toBe("791220628:2407")
 	end)
 
 	it("the adapter fingerprint ignores tracker ids, so a compaction does not move it", function()
@@ -220,6 +231,6 @@ return t.spec("c0106 the narrowed d0105 adapter spec", function(it)
 		local renumbered = string.gsub(text, "d0105", "d0123")
 		t.expect(renumbered ~= text).toBe(true)
 		local sum, len = fingerprint(renumbered, REGION_FROM, REGION_TO)
-		t.expect(sum .. ":" .. len).toBe("1671723699:2275")
+		t.expect(sum .. ":" .. len).toBe("791220628:2407")
 	end)
 end)
