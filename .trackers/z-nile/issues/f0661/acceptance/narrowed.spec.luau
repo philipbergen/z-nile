@@ -3,11 +3,11 @@
 -- (zz-test, Pin narrowed promoted specs whole). While sequestered each file's base blob at the merge base, with exactly
 -- these replacements, must give the file's text under @tests/lib/pin, and a joined comment or a dropped assertion
 -- must not; after promotion every replacement's new text stays in the file. Generated from the narrowing diff.
+-- The paths are today's ids, not renamed.id's: compaction.txt maps older items that had c0500's id to others.
 -- Requires only @lune/* and @tests/lib/* (c0460).
 local fs = require("@lune/fs")
 local pin = require("@tests/lib/pin")
 local process = require("@lune/process")
-local renamed = require("@tests/lib/renamed")
 local t = require("@tests/lib/t")
 
 local function trim(s: string): string
@@ -36,7 +36,7 @@ type Narrowing = { path: string, edits: { { old: string, new: string } }, commen
 
 local NARROWED: { Narrowing } = {
 	{
-		path = `{ACC}/{renamed.id("c0494")}/lineup-invariants.spec.luau`,
+		path = `{ACC}/c0494/lineup-invariants.spec.luau`,
 		edits = {
 			{
 				old = [=[
@@ -70,7 +70,7 @@ local NARROWED: { Narrowing } = {
 func expect(ok bool, format string, a ...any) {]=],
 	},
 	{
-		path = `{ACC}/{renamed.id("c0500")}/lineup.luau`,
+		path = `{ACC}/c0500/lineup.luau`,
 		edits = {
 			{
 				old = [=[
@@ -180,7 +180,7 @@ func expectedLine(act, lvl, cli, alias string, whole g.Setting) string {
 func expect(ok bool, format string, a ...any) {]=],
 	},
 	{
-		path = `{ACC}/{renamed.id("c0500")}/promoted-specs.spec.luau`,
+		path = `{ACC}/c0500/promoted-specs.spec.luau`,
 		edits = {
 			{
 				old = [=[
@@ -219,7 +219,7 @@ func expect(ok bool, format string, a ...any) {]=],
 t.expect(`invalid-toml:{entry.file}:{r.ok}`).toBe(`invalid-toml:{entry.file}:false`)]=],
 	},
 	{
-		path = `{ACC}/{renamed.id("f0459")}/delegation-docs.spec.luau`,
+		path = `{ACC}/f0459/delegation-docs.spec.luau`,
 		edits = {
 			{
 				old = [=[
@@ -245,7 +245,7 @@ t.expect(`invalid-toml:{entry.file}:{r.ok}`).toBe(`invalid-toml:{entry.file}:fal
 -- f0459 AC7 (design-review-001 F8, F11): the documents say, in the Design's own sentences, what an interactive agy session]=],
 	},
 	{
-		path = `{ACC}/{renamed.id("f0612")}/model-defaults.spec.luau`,
+		path = `{ACC}/f0612/model-defaults.spec.luau`,
 		edits = {
 			{
 				old = [=[
