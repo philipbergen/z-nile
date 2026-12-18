@@ -111,6 +111,38 @@ local function family(id: string): string
 	return (string.gsub(string.lower(id), "%-%a+$", ""))
 end
 
+-- f0661 override: a [clis.*] level may be a list that rotates. An activity with no ticket (turn 0) resolves the entry at
+-- its ordinal mod the list's length (idea 0 ... approve 8), a bare alias the first; an entry is a model id or a table.
+local ORDINAL: { [string]: number } = {
+	idea = 0,
+	["idea-challenge"] = 1,
+	design = 2,
+	["design-review"] = 3,
+	raft = 4,
+	["raft-review"] = 5,
+	code = 6,
+	["final-review"] = 7,
+	approve = 8,
+}
+
+local function entriesOf(v: any): { any }
+	if type(v) == "table" and v[1] ~= nil then
+		local out = {}
+		for _, e in v do
+			table.insert(out, if type(e) == "string" then { model = e } else e)
+		end
+		return out
+	end
+	return { v }
+end
+
+-- the model id an activity resolves on level v with no ticket ("" for the bare alias, which takes the first entry)
+local function pick(v: any, act: string): string
+	local all = entriesOf(v)
+	local i = if act == "" then 0 else ORDINAL[act] % #all
+	return all[i + 1].model
+end
+
 return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and docs", function(it)
 	it("root .models.toml preserves activity tiers, non-empty aliases, and zero xhigh", function()
 		local raw = fs.readFile(`{TOP}/.models.toml`)
@@ -120,21 +152,25 @@ return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and
 		t.expect(cfg.activities.code.risky).toBe("heavy")
 		t.expect(cfg.activities.design.risky).toBe("heavy")
 		-- agy light must not fall back to the same family as xlight (must be a stronger tier family or effort)
-		t.expect(cfg.clis.agy.light.model ~= "").toBe(true)
-		t.expect(cfg.clis.agy.heavy.model ~= "").toBe(true)
-		t.expect(family(cfg.clis.agy.light.model) == family(cfg.clis.agy.xlight.model)).toBe(false)
-		t.expect(cfg.clis.agent.light.model ~= "").toBe(true)
-		t.expect(cfg.clis.agent.light.model == cfg.clis.agent.xlight.model).toBe(false)
+		t.expect(pick(cfg.clis.agy.light, "") ~= "").toBe(true)
+		t.expect(pick(cfg.clis.agy.heavy, "") ~= "").toBe(true)
+		t.expect(family(pick(cfg.clis.agy.light, "")) == family(pick(cfg.clis.agy.xlight, ""))).toBe(false)
+		t.expect(pick(cfg.clis.agent.light, "") ~= "").toBe(true)
+		t.expect(pick(cfg.clis.agent.light, "") == pick(cfg.clis.agent.xlight, "")).toBe(false)
 		for _, cli in { "claude", "grok", "agent", "kimi", "agy" } do
 			local def = cfg.clis[cli]
 			for k, v in def do
 				if type(v) == "table" and k ~= "review" then
-					t.expect(v.effort == "xhigh").toBe(false)
-					t.expect(hasXhigh(tostring(v.model or ""))).toBe(false)
+					for _, e in entriesOf(v) do
+						t.expect(e.effort == "xhigh").toBe(false)
+						t.expect(hasXhigh(tostring(e.model or ""))).toBe(false)
+					end
 				elseif k == "review" and type(v) == "table" then
 					for _, rv in v do
-						t.expect(rv.effort == "xhigh").toBe(false)
-						t.expect(hasXhigh(tostring(rv.model or ""))).toBe(false)
+						for _, e in entriesOf(rv) do
+							t.expect(e.effort == "xhigh").toBe(false)
+							t.expect(hasXhigh(tostring(e.model or ""))).toBe(false)
+						end
 					end
 				end
 			end
@@ -149,9 +185,9 @@ return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and
 			local agy = cfg.clis.agy
 
 			local ok1, out1, err1 =
-				znModel({ "code", "--risk", "normal", "--cli", "agy" }, agyEnv(agy.light.model))
+				znModel({ "code", "--risk", "normal", "--cli", "agy" }, agyEnv(pick(agy.light, "code")))
 			t.assert(ok1, `zn model code normal agy failed: {err1}`)
-			t.expect(has(out1, `model={agy.light.model}`)).toBe(true)
+			t.expect(has(out1, `model={pick(agy.light, "code")}`)).toBe(true)
 
 			local ok2, out2, err2 = znModel({ "code", "--risk", "normal", "--cli", "claude" })
 			t.assert(ok2, `zn model code normal claude failed: {err2}`)
@@ -159,15 +195,15 @@ return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and
 
 			local ok3, out3, err3 = znModel(
 				{ "code", "--risk", "normal", "--cli", "agent" },
-				agentEnv(cfg.clis.agent.light.model)
+				agentEnv(pick(cfg.clis.agent.light, "code"))
 			)
 			t.assert(ok3, `zn model code normal agent failed: {err3}`)
-			t.expect(has(out3, `model={cfg.clis.agent.light.model}`)).toBe(true)
+			t.expect(has(out3, `model={pick(cfg.clis.agent.light, "code")}`)).toBe(true)
 
 			local ok4, out4, err4 =
-				znModel({ "design", "--risk", "normal", "--cli", "agy" }, agyEnv(agy.heavy.model))
+				znModel({ "design", "--risk", "normal", "--cli", "agy" }, agyEnv(pick(agy.heavy, "design")))
 			t.assert(ok4, `zn model design normal agy failed: {err4}`)
-			t.expect(has(out4, `model={agy.heavy.model}`)).toBe(true)
+			t.expect(has(out4, `model={pick(agy.heavy, "design")}`)).toBe(true)
 
 			local ok5, out5, err5 = znModel({ "design", "--risk", "normal", "--cli", "claude" })
 			t.assert(ok5, `zn model design normal claude failed: {err5}`)
@@ -177,9 +213,12 @@ return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and
 			for _, cli in { "claude", "grok", "agent", "kimi", "agy" } do
 				local extra: { [string]: string }? = nil
 				if cli == "agy" then
-					extra = agyEnv(agy.light.model)
+					extra = agyEnv(pick(agy.light, ""))
 				elseif cli == "agent" then
-					extra = agentEnv(cfg.clis.agent.light.model)
+					extra = agentEnv(pick(cfg.clis.agent.light, ""))
+				elseif cli == "grok" then
+					-- f0661 override: grok holds several models now, so its session names one (the same agent-host file)
+					extra = agentEnv(pick(cfg.clis.grok.xlight, ""))
 				end
 				local okc, _, errc = znModel({ "--can", "--cli", cli }, extra)
 				t.assert(okc, `zn model --can --cli {cli} failed: {errc}`)
@@ -190,9 +229,9 @@ return t.spec("f0612 AC4: fast-completion .models.toml structural invariants and
 				local a = cfg.activities[act]
 				local alias = a[lvl] or a.all
 				if isRev and agy.review and agy.review[alias] then
-					return agy.review[alias].model
+					return pick(agy.review[alias], act)
 				end
-				return agy[alias].model
+				return pick(agy[alias], act)
 			end
 			for _, pair in
 				{
