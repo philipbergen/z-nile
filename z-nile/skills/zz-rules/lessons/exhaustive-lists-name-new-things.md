@@ -2,7 +2,7 @@
 title: Exhaustive lists name the new thing
 when: both
 tags: [docs, commands]
-check: When this adds a command, file kind or rule, does every exhaustive list in the skills and code (commands allowed in the main checkout, read-only sets, usage text) name it?
+check: When this adds a command, file kind, rule or source file, does every exhaustive list in the skills, code and tests (commands allowed in the main checkout, read-only sets, usage text, a watch list a test requires to name every Go source, such as `z-nile/tests/tooling/live-cli.watch.txt`) name it?
 ---
 Some lists claim to be complete: the commands that may run in the main checkout, `READ_ONLY`, the usage text, the command table. A new command missing from one of them is forbidden by the docs or untested by the code.
 
