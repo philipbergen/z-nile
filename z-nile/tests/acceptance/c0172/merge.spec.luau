@@ -45,10 +45,11 @@ return t.spec("c0172 local merge", function(it)
 	it("the architecture table does not list a CI dispatch", function()
 		local text = read("z-nile/skills/zz-arch/SKILL.md")
 		t.expect(has(text, "ci-verify")).toBe(false)
+		-- c0524 override: the selector and the registry's reader are the Go zn's (affected.luau and roots.luau are deleted)
 		t.expect(
 			has(
 				text,
-				"`z-nile/check.sh`, `affected.luau`, `roots.luau`, `setup.sh` | the gate, the affected-spec selector, the registry's shell reader and the bootstrap"
+				"`z-nile/check.sh`, `./zn affected`, `./zn roots`, `setup.sh` | the gate, the affected-spec selector, the registry's shell reader and the bootstrap"
 			)
 		).toBe(true)
 	end)

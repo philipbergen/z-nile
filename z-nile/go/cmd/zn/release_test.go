@@ -8,12 +8,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
-
-	"znile/internal/payload"
 )
 
 func TestClassifyReleaseArgs(t *testing.T) {
@@ -134,9 +131,11 @@ func TestReleaseStandaloneIgnoresInheritedZNTop(t *testing.T) {
 	}
 }
 
+// TestReleaseWrapperScript runs ./zn release through the launcher shim of a fixture checkout, which builds zn with its
+// gobuild.sh; the dry run builds origin/main's standalone zn with znbuild.sh into the caller's --out-dir.
 func TestReleaseWrapperScript(t *testing.T) {
 	t.Parallel()
-	root := engineRoot(t)
+	root := checkoutRoot(t)
 	base := resolved(t)
 	origin := filepath.Join(base, "origin.git")
 	gitOut(t, base, "init", "--bare", "-q", "-b", "main", origin)
@@ -170,7 +169,7 @@ func TestReleaseWrapperScript(t *testing.T) {
 				return err
 			}
 			if d.IsDir() {
-				if rel == "internal/payload/embedded" || d.Name() == ".git" {
+				if rel == "internal/assets/embedded" || d.Name() == ".git" {
 					return filepath.SkipDir
 				}
 				return os.MkdirAll(filepath.Join(dstRoot, rel), 0o755)
@@ -188,11 +187,10 @@ func TestReleaseWrapperScript(t *testing.T) {
 	}
 
 	copyFile(filepath.Join(root, "zn"), filepath.Join(repo, "zn"), 0o755)
-	for _, rel := range []string{"z-nile/lib/goenv.sh", "z-nile/lib/znbuild.sh", "z-nile/lib/cpu.sh"} {
+	for _, rel := range []string{"z-nile/lib/goenv.sh", "z-nile/lib/gobuild.sh", "z-nile/lib/znbuild.sh"} {
 		copyFile(filepath.Join(root, rel), filepath.Join(repo, rel), 0o755)
 	}
 	copyTree(filepath.Join(root, "z-nile", "go"), filepath.Join(repo, "z-nile", "go"))
-	stubEngine := "local process = require(\"@lune/process\")\nprint(\"engine:\" .. table.concat(process.args, \" \"))\n"
 	writeStub := func(rel, body string) {
 		p := filepath.Join(repo, rel)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -202,31 +200,19 @@ func TestReleaseWrapperScript(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	writeStub("z-nile/engine/main.luau", stubEngine)
-	writeStub("z-nile/vendor/v.js", "")
+	writeStub("z-nile/vendor/marked.umd.js", "")
 	writeStub("z-nile/templates/t.md", "")
-	writeStub("z-nile/roots.luau", "return {}\n")
-	writeStub("z-nile/affected.luau", "return {}\n")
 	writeStub("z-nile/app/index.html", "<h1>app</h1>\n")
 	writeStub("z-nile/app/live.js", "")
+	writeStub(".gitignore", ".cache/\n")
 
 	gitOut(t, repo, "add", "-A")
 	gitOut(t, repo, "commit", "-q", "-m", "seed tooling")
 	gitOut(t, repo, "push", "-q", "origin", "main")
 
 	fakeHome := filepath.Join(base, "home")
-	if err := os.MkdirAll(filepath.Join(fakeHome, ".rokit", "bin"), 0o755); err != nil {
+	if err := os.MkdirAll(fakeHome, 0o755); err != nil {
 		t.Fatal(err)
-	}
-	luneBin, hasLune := findLune()
-	if hasLune {
-		copyFile(luneBin, filepath.Join(fakeHome, ".rokit", "bin", "lune"), 0o755)
-		copyFile(luneBin, filepath.Join(fakeHome, ".rokit", "tool-storage", "lune-org", "lune", "0.10.5", "lune"), 0o755)
-	} else {
-		stubLune := "#!/bin/sh\necho \"engine:$*\"\n"
-		if err := os.WriteFile(filepath.Join(fakeHome, ".rokit", "bin", "lune"), []byte(stubLune), 0o755); err != nil {
-			t.Fatal(err)
-		}
 	}
 
 	var filteredPath []string
@@ -236,7 +222,7 @@ func TestReleaseWrapperScript(t *testing.T) {
 		}
 		filteredPath = append(filteredPath, dir)
 	}
-	childPath := filepath.Join(fakeHome, ".rokit", "bin") + string(os.PathListSeparator) + strings.Join(filteredPath, string(os.PathListSeparator))
+	childPath := strings.Join(filteredPath, string(os.PathListSeparator))
 
 	var childEnv []string
 	for _, e := range os.Environ() {
@@ -268,14 +254,6 @@ func TestReleaseWrapperScript(t *testing.T) {
 
 	if out, err := runZn(repo, "release", "--help"); err != nil || !strings.Contains(out, "usage: zn release") {
 		t.Fatalf("./zn release --help failed (%v): %s", err, out)
-	}
-
-	if out, err := runZn(repo, "release", "R0010"); err != nil || !strings.Contains(out, "engine:") || !strings.Contains(out, "release R0010") {
-		t.Fatalf("./zn release R0010 failed (%v): %s", err, out)
-	}
-
-	if !hasLune {
-		t.Skip("pinned lune not found; skipping ./zn release --dry-run build subcase")
 	}
 
 	subDir := filepath.Join(repo, "sub")
@@ -350,36 +328,5 @@ func TestUpgradeCommandSucceedsWithMockServer(t *testing.T) {
 	}
 	if !strings.Contains(strings.ToLower(f.errOut.String()), "no release") {
 		t.Fatalf("expected no release message, got %q", f.errOut.String())
-	}
-}
-
-func TestResolveBuildLunePrefersEmbeddedOverPath(t *testing.T) {
-	t.Parallel()
-	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
-		t.Skip("darwin/arm64 only")
-	}
-	home := t.TempDir()
-	pathDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(pathDir, "lune"), []byte("unpinned"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	wantLune := []byte("pinned-lune-bytes")
-	d := deps{
-		env: []string{"HOME=" + home, "PATH=" + pathDir},
-		embedded: func() (payload.Payload, bool) {
-			return payload.Payload{Lune: wantLune}, true
-		},
-	}
-	cleanup, lunePath := resolveBuildLune(d)
-	defer cleanup()
-	if lunePath == "" {
-		t.Fatal("expected extracted embedded lune path even when PATH has lune")
-	}
-	got, err := os.ReadFile(lunePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != string(wantLune) {
-		t.Fatalf("extracted lune = %q, want %q", got, wantLune)
 	}
 }

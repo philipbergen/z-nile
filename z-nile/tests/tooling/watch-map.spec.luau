@@ -538,8 +538,8 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 		t.expect(has(watch, "pickman/src/shared/Logic/Maze/init.luau")).toBe(true)
 		local selected = fixture.exec(
 			f.main,
-			"lune",
-			{ "run", "z-nile/affected", "--", "pickman/src/shared/Logic/Maze/init.luau" }
+			`{f.main}/zn`,
+			{ "affected", "--", "pickman/src/shared/Logic/Maze/init.luau" }
 		)
 		if not selected.ok then
 			error(`affected failed ({selected.code}): {selected.stderr}{selected.stdout}`, 0)
@@ -550,11 +550,11 @@ return t.spec("the watch map is captured, rewritten and repaired", function(it)
 	it("watch-check names a spec with no watch file and an empty one", function()
 		local f = trackerfix.new("watchmap-check", { [".trackers/next"] = NEXT })
 		write(f.main, "pickman/tests/unit/bare.spec.luau", SPEC)
-		local missing = fixture.exec(f.main, "lune", { "run", "z-nile/watch-check" })
+		local missing = fixture.exec(f.main, `{f.main}/zn`, { "watch-check" })
 		t.expect(missing.ok).toBe(false)
 		t.expect(has(missing.stderr, "pickman/tests/unit/bare.spec.luau has no watch file")).toBe(true)
 		write(f.main, "pickman/tests/unit/bare.watch.txt", "")
-		local empty = fixture.exec(f.main, "lune", { "run", "z-nile/watch-check" })
+		local empty = fixture.exec(f.main, `{f.main}/zn`, { "watch-check" })
 		t.expect(empty.ok).toBe(false)
 		t.expect(has(empty.stderr, "pickman/tests/unit/bare.watch.txt is empty")).toBe(true)
 	end)

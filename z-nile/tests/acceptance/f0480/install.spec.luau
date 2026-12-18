@@ -17,7 +17,7 @@ return t.spec("f0480 AC2 zn install places zn and checks PATH order", function(i
 		local base = zn.fresh("f0480-install")
 		local home = `{base}/home`
 		fs.writeDir(home)
-		local built = zn.build("install", zn.hostLuneArgs(), nil, home)
+		local built = zn.build("install", {}, nil, home)
 		if not built.ok then
 			error(`znbuild.sh failed ({built.code}): {built.stderr}`, 2)
 		end

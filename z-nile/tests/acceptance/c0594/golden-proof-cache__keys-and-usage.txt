@@ -1,0 +1,244 @@
+$ zn proof-cache
+exit 2
+--- stdout
+--- stderr
+proof-cache: missing subcommand
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache nope
+exit 2
+--- stdout
+--- stderr
+proof-cache: unknown subcommand nope
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache check-gate
+exit 2
+--- stdout
+--- stderr
+proof-cache: check-gate requires --projects <csv>
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache check-gate --projects  , ,
+exit 2
+--- stdout
+--- stderr
+proof-cache: check-gate --projects is empty
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache check-gate --projects z-nile --go-checks 2
+exit 2
+--- stdout
+--- stderr
+proof-cache: --go-checks must be 0 or 1
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache check-gate --projects z-nile --app-page
+exit 2
+--- stdout
+--- stderr
+proof-cache: missing value for --app-page
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache record-gate
+exit 2
+--- stdout
+--- stderr
+proof-cache: record-gate requires --key <hex64> --head <sha40> --blast-sha <hex64>
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache record-gate --key abc --head def --blast-sha 123
+exit 2
+--- stdout
+--- stderr
+proof-cache: record-gate requires --key <hex64> --head <sha40> --blast-sha <hex64>
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache record-item --nope
+exit 2
+--- stdout
+--- stderr
+proof-cache: unknown flag --nope
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache check-item
+exit 2
+--- stdout
+--- stderr
+proof-cache: check-item requires --script <repo-rel-check.sh>
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache check-item --script 
+exit 2
+--- stdout
+--- stderr
+proof-cache: check-item requires --script <repo-rel-check.sh>
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache validate-done
+exit 2
+--- stdout
+--- stderr
+proof-cache: validate-done requires existing --json <path>
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache validate-done --json no-such.json
+exit 2
+--- stdout
+--- stderr
+proof-cache: validate-done requires existing --json <path>
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache parity-key
+exit 2
+--- stdout
+--- stderr
+proof-cache: parity-key requires existing --json <path>
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache parity-key --json no-such.json
+exit 2
+--- stdout
+--- stderr
+proof-cache: parity-key requires existing --json <path>
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache parity-key --json <FX>/pk/bad.json
+exit 2
+--- stdout
+--- stderr
+proof-cache: parity-key --json is not valid JSON object
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache parity-key --json <FX>/pk/unknown.json
+exit 2
+--- stdout
+--- stderr
+proof-cache: parity-key: unknown kind nope
+usage:
+  zn proof-cache check-gate --projects <csv> [--base <ref>] [--defs <path>] [--go-checks <0|1>] [--app-page <0|1>]
+  zn proof-cache record-gate --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache check-item --script <repo-rel-check.sh>
+  zn proof-cache record-item --key <hex64> --head <sha40> --blast-sha <hex64>
+  zn proof-cache validate-done --json <path>
+  zn proof-cache parity-key --json <path>
+$ zn proof-cache parity-key --json <FX>/pk/gate.json
+exit 0
+--- stdout
+<SHA>
+--- stderr
+$ zn proof-cache check-gate --projects z-nile
+exit 0
+--- stdout
+SKIP
+--- stderr
+$ zn proof-cache check-item --script .trackers/z-nile/issues/c0010/check.sh
+exit 0
+--- stdout
+SKIP
+--- stderr
+$ zn proof-cache record-gate --key <SHA> --head <SHA> --blast-sha <SHA>
+exit 0
+--- stdout
+--- stderr
+--- dir <FX>/proofs: absent
+$ zn proof-cache record-gate --key <SHA> --head <SHA> --blast-sha <SHA>
+exit 0
+--- stdout
+--- stderr
+--- dir <FX>/proofs
+<SHA>.json
+$ zn proof-cache check-item --script .trackers/z-nile/issues/c0010/check.sh
+exit 0
+--- stdout
+MISS <SHA> <SHA> <SHA>
+--- stderr
+$ zn proof-cache record-item --key <SHA> --head <SHA> --blast-sha <SHA>
+exit 0
+--- stdout
+--- stderr
+$ zn proof-cache check-item --script .trackers/z-nile/issues/c0010/check.sh
+exit 0
+--- stdout
+HIT <SHA> <SHA> <SHA>
+--- stderr

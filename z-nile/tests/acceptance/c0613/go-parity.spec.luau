@@ -3,6 +3,8 @@
 -- 4 receipt kinds (gate-affected, item-check, finish, promote-check), passes unit tests for atomic
 -- receipt I/O, dirty rejection, and done validation, and all 8 touched Go packages pass gofmt,
 -- go vet, sigguard, and pickman_signal_jail go test -v -count=1 with non-vacuous PASS assertions.
+-- c0524: `lune run z-nile/proof-cache` is gone; LUAU_KEYS are the keys its parity-key printed for these four vectors at
+-- the merge base (6cf6759c3), and the Go `./zn proof-cache parity-key` must print the same.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -20,6 +22,14 @@ local TOP = trim(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout)
 local HERE = trim(process.exec("pwd", { "-P" }).stdout)
 local BASE = `{HERE}/.cache/c0613-go-parity`
 local GO_DIR = `{TOP}/z-nile/go`
+
+-- The Luau `lune run z-nile/proof-cache -- parity-key --json` output for each vector below, at the merge base.
+local LUAU_KEYS: { [string]: string } = {
+	["gate-affected"] = "1d3fd29dfee047166f9f698dbfe74f383d65b12c918c55fa5d3aea32ea4704d1",
+	["item-check"] = "6f17bd7182e2fb2cbfddfe9e835eafc846854a7ca8e209ca9dcd1ea0609dbdbe",
+	finish = "99421c8b3a14386c1bbe3ec777b14184697d23093b38a28a8db47ba51a37470f",
+	["promote-check"] = "5a7a481d8cb260d488120f427cf82021abba1f2aca03856c05d59a94d9c4d287",
+}
 
 local TOUCHED_PKGS = {
 	"./internal/proofcache",
@@ -83,7 +93,10 @@ return t.spec("c0613 AC4: Go proofcache parity and hygiene", function(it)
 					fs.isFile(`{GO_DIR}/internal/proofcache/donevalidate.go`),
 					"missing z-nile/go/internal/proofcache/donevalidate.go"
 				)
-				t.assert(fs.isFile(`{TOP}/z-nile/proof-cache.luau`), "missing z-nile/proof-cache.luau")
+				t.assert(
+					fs.isFile(`{GO_DIR}/internal/cmd/proofcache/cmd.go`),
+					"missing z-nile/go/internal/cmd/proofcache/cmd.go"
+				)
 
 				fs.writeDir(BASE)
 				local toolPins = {
@@ -113,7 +126,8 @@ return t.spec("c0613 AC4: Go proofcache parity and hygiene", function(it)
 					},
 				}
 
-				-- 1. Compute canonical Luau SHA-256 keys for ALL 4 receipt kinds
+				-- 1. Compute canonical SHA-256 keys for ALL 4 receipt kinds with `./zn proof-cache parity-key`; each is
+				-- the key the Luau proof cache gave (LUAU_KEYS)
 				local vectors: { { name: string, body: { [string]: any } } } = {
 					{
 						name = "gate-affected",
@@ -183,17 +197,18 @@ return t.spec("c0613 AC4: Go proofcache parity and hygiene", function(it)
 				for _, v in vectors do
 					local samplePath = `{BASE}/parity-{v.name}.json`
 					fs.writeFile(samplePath, serde.encode("json" :: "json", v.body))
-					local luauRes = process.exec(
-						"lune",
-						{ "run", "z-nile/proof-cache", "--", "parity-key", "--json", samplePath },
+					local goRes = process.exec(
+						`{TOP}/zn`,
+						{ "proof-cache", "parity-key", "--json", samplePath },
 						{ cwd = TOP }
 					)
 					t.assert(
-						luauRes.ok,
-						`luau parity-key ({v.name}) failed: {luauRes.stdout}{luauRes.stderr}`
+						goRes.ok,
+						`zn proof-cache parity-key ({v.name}) failed: {goRes.stdout}{goRes.stderr}`
 					)
-					local k = trim(luauRes.stdout)
+					local k = trim(goRes.stdout)
 					t.expect(#k).toBe(64)
+					t.expect({ kind = v.name, key = k }).toEqual({ kind = v.name, key = LUAU_KEYS[v.name] })
 					luauKeys[v.name] = k
 				end
 

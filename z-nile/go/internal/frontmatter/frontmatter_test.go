@@ -153,3 +153,47 @@ func TestParseRejections(t *testing.T) {
 		}
 	}
 }
+
+func TestParseIDList(t *testing.T) {
+	t.Parallel()
+	good := []struct {
+		in   string
+		want []string
+	}{
+		{"[]", []string{}},
+		{"[ ]", []string{}},
+		{"[c0090]", []string{"c0090"}},
+		{"[c0090, f0010, d0020, R0001]", []string{"c0090", "f0010", "d0020", "R0001"}},
+	}
+	for _, tc := range good {
+		got, err := frontmatter.ParseIDList(tc.in)
+		if err != nil {
+			t.Errorf("ParseIDList(%q) error: %v", tc.in, err)
+			continue
+		}
+		if len(got) != len(tc.want) {
+			t.Errorf("ParseIDList(%q) = %v, want %v", tc.in, got, tc.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != tc.want[i] {
+				t.Errorf("ParseIDList(%q)[%d] = %q, want %q", tc.in, i, got[i], tc.want[i])
+			}
+		}
+	}
+	bad := []string{
+		"",
+		"c0090",
+		"garbage c0090",
+		"[c0090, bogus]",
+		"[c00901]",
+		"[c0090,]",
+		"[c0090 c0091]",
+		"[c0090, c0090]",
+	}
+	for _, in := range bad {
+		if got, err := frontmatter.ParseIDList(in); err == nil {
+			t.Errorf("ParseIDList(%q) = %v, want error", in, got)
+		}
+	}
+}

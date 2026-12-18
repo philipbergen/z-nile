@@ -3,6 +3,9 @@
 -- z-nile/engine, z-nile/lib and scripts/, the count of specs reaching engine Luau per spec tree (split into
 -- naming and through-helper), and the helpers that still name it.
 -- Requires only @lune/* and @tests/lib/* (c0460). Fixtures live under .cache/c0447-status.
+-- c0524 override: after the cutover the real repository's inventory is 100% Go: every command Go, no Luau line left in
+-- z-nile/engine, z-nile/lib or scripts/, no live spec reaching engine Luau and no helper naming it. The fixture brings
+-- an engine module of its own, so its counts still follow its files.
 local engine = require("@tests/lib/engine")
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
@@ -45,19 +48,23 @@ return t.spec("c0447 go-status command", function(it)
 			local out = r.stdout
 
 			-- 1. Every engine command marked Luau or Go
+			-- c0524 override: every command is Go
 			t.expect(has(out, "Commands")).toBe(true)
+			t.expect(string.match(out, "Commands %(%d+ Go, 0 Luau%)") ~= nil).toBe(true)
 			t.expect(string.match(out, "\nversion%s+Go") ~= nil).toBe(true)
 			t.expect(string.match(out, "\ninit%s+Go") ~= nil).toBe(true)
 			t.expect(string.match(out, "\nlive%s+Go") ~= nil).toBe(true)
-			t.expect(string.match(out, "\naudit%s+Luau") ~= nil).toBe(true)
-			t.expect(string.match(out, "\nlist%s+Luau") ~= nil).toBe(true)
-			t.expect(string.match(out, "\ngo%-status%s+Luau") ~= nil).toBe(true)
+			t.expect(string.match(out, "\naudit%s+Go") ~= nil).toBe(true)
+			t.expect(string.match(out, "\nlist%s+Go") ~= nil).toBe(true)
+			t.expect(string.match(out, "\ngo%-status%s+Go") ~= nil).toBe(true)
+			t.expect(string.match(out, "\n[%w%-]+  Luau") == nil).toBe(true)
 
 			-- 2. Luau lines left in each of z-nile/engine, z-nile/lib, and scripts/
+			-- c0524 override: none
 			t.expect(has(out, "Engine Luau lines")).toBe(true)
-			t.expect(string.match(out, "z%-nile/engine%s+%d+") ~= nil).toBe(true)
-			t.expect(string.match(out, "z%-nile/lib%s+%d+") ~= nil).toBe(true)
-			t.expect(string.match(out, "scripts%s+%d+") ~= nil).toBe(true)
+			t.expect(string.match(out, "z%-nile/engine%s+0 lines") ~= nil).toBe(true)
+			t.expect(string.match(out, "z%-nile/lib%s+0 lines") ~= nil).toBe(true)
+			t.expect(string.match(out, "scripts%s+0 lines") ~= nil).toBe(true)
 
 			-- 3. Per-tree spec counts split into naming and through-helper
 			t.expect(has(out, "Specs reaching engine Luau")).toBe(true)
@@ -74,10 +81,26 @@ return t.spec("c0447 go-status command", function(it)
 				}
 			do
 				t.expect(has(out, tree)).toBe(true)
+				-- c0524 override: no live spec reaches engine Luau (a tracker root's done/ records stay as they were)
+				if string.sub(tree, 1, 1) ~= "." then
+					local row = string.match(out, "\n" .. string.gsub(tree, "%-", "%%-") .. "%s[^\n]*") or ""
+					t.expect(`{tree}: {has(row, "reaching=0 ")}`).toBe(`{tree}: true`)
+				end
 			end
 
 			-- 4. Helpers that still name engine Luau
-			t.expect(has(out, "Helpers naming engine Luau")).toBe(true)
+			-- c0524 override: none outside a tracker root (an item's acceptance helper or experiment there is its record)
+			local section = string.match(out, "Helpers naming engine Luau %(%d+%):\n(.-)\n\n")
+				or string.match(out, "Helpers naming engine Luau %(%d+%):\n(.*)$")
+			t.assert(section ~= nil, `missing the helpers section in:\n{out}`)
+			local live: { string } = {}
+			for line in string.gmatch(section :: string, "[^\n]+") do
+				local file = string.match(line, "^(%S+):")
+				if file and string.sub(file, 1, 1) ~= "." then
+					table.insert(live, line)
+				end
+			end
+			t.expect(table.concat(live, "\n")).toBe("")
 			for _, helper in
 				{
 					"z-nile/tests/lib/scanners.luau",
@@ -85,7 +108,7 @@ return t.spec("c0447 go-status command", function(it)
 					"z-nile/tests/lib/cachepaths.luau",
 				}
 			do
-				t.expect(has(out, helper)).toBe(true)
+				t.expect(has(out, helper)).toBe(false)
 			end
 		end
 	)
@@ -115,6 +138,12 @@ return t.spec("c0447 go-status command", function(it)
 				'{\n  "languageMode": "strict",\n  "aliases": { "tests": "./tests", "scripts": "./scripts", "znile": "../z-nile" }\n}\n'
 			)
 			write(BASE, "z-nile/tests/lib/t.luau", "--!strict\nreturn {}\n")
+			-- c0524 override: the engine is deleted from the checkout; the fixture brings the module its specs reach,
+			-- alone in its folder (a copy of a checkout that still has the old engine drops it first)
+			if fs.isDir(`{BASE}/z-nile/engine`) then
+				fs.removeDir(`{BASE}/z-nile/engine`)
+			end
+			write(BASE, "z-nile/engine/paths.luau", "--!strict\nreturn {}\n")
 			write(
 				BASE,
 				"z-nile/tests/lib/h1.luau",
@@ -146,6 +175,8 @@ return t.spec("c0447 go-status command", function(it)
 			t.assert(pickRow ~= nil, `missing pickman/tests row in:\n{out}`)
 			t.expect(has(pickRow :: string, "naming=1")).toBe(true)
 			t.expect(has(out, "z-nile/tests/lib/h1.luau")).toBe(true)
+			-- c0524 override: the fixture's one engine module is counted
+			t.expect(string.match(out, "z%-nile/engine%s+2 lines %(1 files%)") ~= nil).toBe(true)
 
 			fs.removeDir(BASE)
 			t.expect(fs.isDir(BASE)).toBe(false)

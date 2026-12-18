@@ -47,9 +47,14 @@ local ROOT = string.match(normalize(debug.info(1, "s")), "^(.*)/[^/]+/[^/]+/[^/]
 -- Every project's home (a folder name, or "." for an optional root catch-all project, f0490), from fence.sh's
 -- pickman_fence_homes: the registry's homes, or in a copy with no engine or registry the top folders holding a
 -- .tracker/ or .trackers/<name>. Nil when it names none (a copy with neither).
+-- The registry is read by Go `./zn roots` (c0524), which records itself in ZN_SPEC_TRACE: the harness's own read is no
+-- spec's, so it runs with the variable empty.
 function fence.homes(): { string }?
-	local r =
-		process.exec("bash", { "-c", '. "$1/z-nile/lib/fence.sh" && pickman_fence_homes "$1"', "_", ROOT })
+	local r = process.exec(
+		"bash",
+		{ "-c", '. "$1/z-nile/lib/fence.sh" && pickman_fence_homes "$1"', "_", ROOT },
+		{ env = { ZN_SPEC_TRACE = "" } }
+	)
 	if not r.ok then
 		stdio.ewrite(`tests/run: cannot read {ROOT}'s homes: {r.stderr}refusing. Stop and report this.\n`)
 		process.exit(1)
@@ -983,7 +988,7 @@ local function runPreflightGuards(root: string, here: string, cache: string): (n
 		'. "$1/z-nile/lib/fence.sh" && pickman_fence_all "$1" strict && pickman_fence_dirs "$1"',
 		"_",
 		root,
-	})
+	}, { env = { ZN_SPEC_TRACE = "" } }) -- the harness's own registry read is no spec's (see fence.homes)
 	if not all.ok then
 		stdio.ewrite(`tests/run: cannot fence {root}'s homes: {all.stderr}refusing. Stop and report this.\n`)
 		process.exit(1)
@@ -1114,6 +1119,17 @@ function fence.preflightJail(here: string, cache: string): string
 	return jailed
 end
 
+-- c0524 (G2): names the prebuilt Go zn (ZN_PREBUILT_ZN, <root>/.cache/bin/zn, built by tests/run before the jail) in
+-- `env`, the environment of the jailed child, when this run has one; a fixture checkout's ./zn runs it in the jail,
+-- where nothing can be built. Returns `env`.
+function fence.passPrebuiltZn(env: { [string]: string }): { [string]: string }
+	local prebuilt = process.env.ZN_PREBUILT_ZN or ""
+	if prebuilt ~= "" then
+		env.ZN_PREBUILT_ZN = prebuilt
+	end
+	return env
+end
+
 function fence.enter()
 	local here = shell("pwd -P")
 	if guarded(here) then
@@ -1167,6 +1183,7 @@ function fence.enter()
 			local luneVer = if luneVerRes.ok then trim(luneVerRes.stdout) else ""
 			local pin = testpool.toolPin(ROOT, bin, luneVer, process.env.ZN_SCRATCH_DIR or "")
 			local poolEnv = currentEnvTable()
+			fence.passPrebuiltZn(poolEnv)
 			poolEnv.PICKMAN_WORKER_LANES = lanes
 			poolEnv.PATH = fence.stepPath(process.env.PATH or "")
 			local mode, code = testpool.exec({
@@ -1288,12 +1305,15 @@ function fence.enter()
 		table.insert(launched, a)
 	end
 	-- the launcher's own settings (PICKMAN_REAP_*) reach it alone: the bash line above unsets them for the specs
+	local launchEnv: { [string]: string } = {
+		PICKMAN_REAP_CACHE = cache,
+		PICKMAN_REAP_SWEPT = if prefix[1] == "sandbox-exec" then "1" else "",
+	}
+	-- c0524 (G2): the Go zn the runner built before the jail, which a fixture's ./zn inside the jail runs
+	fence.passPrebuiltZn(launchEnv)
 	local r = process.exec("perl", launched, {
 		stdio = "forward",
-		env = {
-			PICKMAN_REAP_CACHE = cache,
-			PICKMAN_REAP_SWEPT = if prefix[1] == "sandbox-exec" then "1" else "",
-		},
+		env = launchEnv,
 	})
 	-- with the specs stopped, unlink any symlink one swapped in at the top of .cache (review 006 F1); the launcher
 	-- did so already, this is belt and braces

@@ -65,14 +65,10 @@ func dispatchWaveB2(args []string, d deps) (int, bool) {
 	}
 	lowerEngineCPU(d)
 	env := appendRokitBin(d.env, d.env)
-	getwd := d.cwd
-	if getwd == nil {
-		getwd = os.Getwd
-	}
 	var dir, rel string
-	if cwd, err := getwd(); err == nil {
+	if cwd := callerCwd(d); cwd != "" {
 		dir = cwd
-		if top, r, ok := gitRepoTop(cwd, env); ok {
+		if top, r, ok := d.repoTop(cwd, env); ok {
 			dir = top
 			rel = r
 			env = withEnv(env, map[string]string{"ZN_TOP": top, "ZN_CWD": rel})

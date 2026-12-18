@@ -438,8 +438,25 @@ local function partitionRun()
 end
 partitionRun()
 
+-- The Go zn that bounds and measures the outer run (c0524): ZN_GO_BIN when set, else the checkout's own ./zn, else
+-- the prebuilt binary an outer runner handed down (ZN_PREBUILT_ZN), for a fixture checkout that has no ./zn of its own.
+local function znBin(): string?
+	local goBin = process.env.ZN_GO_BIN or ""
+	if goBin ~= "" then
+		return goBin
+	end
+	if fs.isFile(`{ROOT}/zn`) then
+		return `{ROOT}/zn`
+	end
+	local prebuilt = process.env.ZN_PREBUILT_ZN or ""
+	if prebuilt ~= "" then
+		return prebuilt
+	end
+	return nil
+end
+
 -- One measurement for a spec run the gate did not already wrap. The child sees ZN_MEASURED and runs the suite.
--- The line is appended by bounded.pl; this process does not start another one, and it writes no tracked path.
+-- The line is appended by `zn run`; this process does not start another one, and it writes no tracked path.
 if process.env.ZN_MEASURED ~= "1" then
 	local n = 0
 	for _, a in process.args do
@@ -455,10 +472,17 @@ if process.env.ZN_MEASURED ~= "1" then
 		name = ""
 	end
 	local sha = if head.ok then string.match(head.stdout, "%S+") or "" else ""
+	local zn = znBin()
+	if zn == nil then
+		stdio.ewrite(
+			"tests/run: no zn to bound the run: ZN_GO_BIN, ./zn and ZN_PREBUILT_ZN are all missing (SETUP.md)\n"
+		)
+		process.exit(2)
+	end
 	local args: { string } = {}
 	for _, a in
 		{
-			`{ROOT}/z-nile/lib/bounded.pl`,
+			"run",
 			"--time",
 			"3600",
 			"--",
@@ -477,7 +501,7 @@ if process.env.ZN_MEASURED ~= "1" then
 	for _, a in process.args do
 		table.insert(args, a)
 	end
-	local ran = process.exec("perl", args, {
+	local ran = process.exec(zn :: string, args, {
 		-- the suite prints as it runs: without this the wrapper swallows every result line
 		stdio = "inherit",
 		env = {
@@ -487,6 +511,8 @@ if process.env.ZN_MEASURED ~= "1" then
 			-- R0310 final-review-001 F1: the net's cache switches are the outer gate's, never a spec's (see the worker env)
 			ZN_PROOF_CACHE = "on",
 			ZN_STATIC_CACHE = "on",
+			-- c0524: the one row the bounded run writes for the suite (./zn run resets the ZN_MEASURE_* labels it is given)
+			ZN_RUN_ROW = `test\ttest\t{subject}`,
 			ZN_MEASURE_BUFFER = "1",
 			ZN_MEASURE_KIND = "test",
 			ZN_MEASURE_PHASE = "test",
@@ -497,6 +523,34 @@ if process.env.ZN_MEASURED ~= "1" then
 	})
 	process.exit(ran.code)
 end
+
+-- c0524 (G2): the Go zn a jailed spec's fixture ./zn runs. The top process (outside the jail, in any project's home)
+-- builds <root>/.cache/bin/zn once, by the gobuild.sh the gate uses, before any jailed child starts, and hands it down
+-- as ZN_PREBUILT_ZN: a fixture checkout under .cache has no binary of its own, and the jail cannot build one. A run
+-- that already has one (ZN_GO_BIN or ZN_PREBUILT_ZN set), a child of the orchestrator and a guarded process (a worker,
+-- a nested run) build nothing. Where Go is absent or too old (gobuild.sh exits 3) nothing is built and nothing fails.
+local function ensurePrebuiltZn(root: string)
+	if parsed.cacheChild or fenceLib.guardedRun() then
+		return
+	end
+	if (process.env.ZN_GO_BIN or "") ~= "" or (process.env.ZN_PREBUILT_ZN or "") ~= "" then
+		return
+	end
+	if not fs.isFile(`{root}/z-nile/go/go.mod`) or not fs.isFile(`{root}/z-nile/lib/gobuild.sh`) then
+		return
+	end
+	local bin = `{root}/.cache/bin/zn`
+	local r = process.exec("bash", { `{root}/z-nile/lib/gobuild.sh`, root, bin, "--cmd", "zn" })
+	if not r.ok and r.code ~= 3 then
+		stdio.ewrite(`tests/run: building zn failed:\n{r.stderr}\n`)
+	end
+	if fs.isFile(bin) and process.exec("test", { "-x", bin }).ok then
+		process.env.ZN_PREBUILT_ZN = bin
+	end
+end
+
+-- The environment a child of this runner gets, with the prebuilt zn named in it when there is one (ensurePrebuiltZn).
+local withPrebuiltZn = fenceLib.passPrebuiltZn
 
 -- the recorded durations of this home's spec files (c0154); an unreadable record is no record (path order)
 local DURATIONS = ".cache/spec-durations.tsv"
@@ -753,6 +807,7 @@ local function runCacheOrchestrator()
 	if livebuild.wanted(HOME :: string, fs.isFile(`{ROOT}/z-nile/go/go.mod`), false) then
 		livebuild.ensure(ROOT)
 	end
+	ensurePrebuiltZn(ROOT)
 
 	fs.writeDir(homeCache)
 	local stageFile = `{homeCache}/spec-cache-stage-{fenceLib.myPid()}-{math.random(1, 1e9)}{string.format(
@@ -775,13 +830,13 @@ local function runCacheOrchestrator()
 	end
 	local child = process.exec("lune", childArgs, {
 		stdio = "forward",
-		env = {
+		env = withPrebuiltZn({
 			ZN_MEASURED = "1",
 			PICKMAN_JOBS = "",
 			ZN_LUAU_SPECS = "run",
 			ZN_PROOF_CACHE = "on",
 			ZN_STATIC_CACHE = "on",
-		},
+		}),
 	})
 
 	local rawStage = speccache.readStageFile(stageFile)
@@ -939,6 +994,8 @@ if not parsed.cacheChild then
 		livebuild.ensure(ROOT)
 	end
 end
+-- the Go zn every home's jailed specs run their fixtures' ./zn with (c0524 G2), built here before the jail starts
+ensurePrebuiltZn(ROOT)
 
 -- Guard the repository this runs in (the fence module, fence.luau in tests' lib folder): lock, fence and ref guard,
 -- tripwire. This call stays alone on its line: c0660's check removes exactly that line to run specs unguarded.
@@ -975,13 +1032,13 @@ if guard == nil or guard == "" or not fs.isFile(`{guard}/open`) then
 	end
 	local ok, r = pcall(function()
 		return process.exec("lune", args, {
-			env = {
+			env = withPrebuiltZn({
 				PATH = `{dir}:{process.env.PATH or ""}`,
 				PICKMAN_OPEN_GUARD = dir,
 				ZN_LUAU_SPECS = "run",
 				ZN_PROOF_CACHE = "on",
 				ZN_STATIC_CACHE = "on",
-			},
+			}),
 			stdio = { stdout = "forward", stderr = "forward" },
 		})
 	end)
@@ -1119,6 +1176,7 @@ local function runWorker(
 		ZN_PROOF_CACHE = "on",
 		ZN_STATIC_CACHE = "on",
 	}
+	withPrebuiltZn(env)
 	if part then
 		env.PICKMAN_RESULTS = part
 	end

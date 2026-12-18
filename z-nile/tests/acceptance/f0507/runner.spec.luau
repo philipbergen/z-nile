@@ -196,12 +196,9 @@ local function buildEnv(tag: string): { tmp: string, repo: string, fakeHome: str
 			"z-nile/tests/run.luau",
 			"z-nile/tests/lib",
 			"z-nile/tests/vacuous-exempt.txt",
+			"zn",
 			"z-nile/lib",
-			"z-nile/engine/projects.luau",
-			"z-nile/engine/trace.luau",
 			"z-nile/projects.toml",
-			"z-nile/roots.luau",
-			"z-nile/specs.luau",
 			"z-nile/.luaurc",
 			"pickman/tests/run.luau",
 			"pickman/tests/lib/t.luau",
@@ -216,6 +213,8 @@ local function buildEnv(tag: string): { tmp: string, repo: string, fakeHome: str
 	do
 		copyTree(TOP, repo, rel)
 	end
+	-- c0524: the fixture's ./zn (the shim, which runs the outer runner's prebuilt Go zn) replaces the Luau engine files
+	t.assert(process.exec("chmod", { "+x", `{repo}/zn` }).ok, "chmod the fixture's ./zn")
 	if fs.isDir(`{repo}/z-nile/lib/git-hooks`) then
 		process.exec("chmod", { "-R", "+x", `{repo}/z-nile/lib/git-hooks` })
 	end
@@ -473,7 +472,7 @@ return t.spec("f0507 spec pass cache end-to-end", function(it)
 				t.expect(has(rBadIn1.stdout .. rBadIn2.stdout, "spec-cache:")).toBe(false)
 				writeAt(e.repo, "z-nile/tests/inputs.tsv", "tests/tooling/star.spec.luau\t*\n")
 
-				-- Partial runner copy without z-nile/engine/projects.luau or z-nile/lib/watch.luau loads and runs cleanly
+				-- Partial runner copy without ./zn, z-nile/projects.toml or the rest of z-nile/lib loads and runs cleanly
 				local partialRoot = `{e.tmp}/partial`
 				fs.writeDir(partialRoot)
 				for _, rel in
@@ -626,12 +625,11 @@ return t.spec("f0507 spec pass cache end-to-end", function(it)
 				t.assert(warmDur ~= nil, "warm spec-durations.tsv must parse")
 				t.expect(warmDur["tests/a.spec.luau"]).toBe(origA)
 
-				-- z-nile/specs -- run --out works cleanly on cache hit
+				-- z-nile/specs -- run --out works cleanly on cache hit (c0524: through the fixture's ./zn specs, the Go
+				-- command that replaced z-nile/specs.luau)
 				local outTxt = `{e.tmp}/results.txt`
-				local sp = process.exec("lune", {
-					"run",
-					"z-nile/specs",
-					"--",
+				local sp = process.exec(`{e.repo}/zn`, {
+					"specs",
 					"run",
 					"--project",
 					"z-nile",
@@ -942,10 +940,9 @@ return t.spec("f0507 spec pass cache end-to-end", function(it)
 						"z-nile/tests/run.luau",
 						"z-nile/tests/lib",
 						"z-nile/tests/vacuous-exempt.txt",
+						"zn",
 						"z-nile/lib",
-						"z-nile/engine/projects.luau",
 						"z-nile/projects.toml",
-						"z-nile/roots.luau",
 						"z-nile/.luaurc",
 						".luaurc",
 						"rokit.toml",
@@ -954,6 +951,7 @@ return t.spec("f0507 spec pass cache end-to-end", function(it)
 				do
 					copyTree(TOP, nestedRepo, rel)
 				end
+				t.assert(process.exec("chmod", { "+x", `{nestedRepo}/zn` }).ok, "chmod the nested ./zn")
 				writeAt(nestedRepo, ".trackers/z-nile/.gitkeep", "")
 				writeAt(nestedRepo, "z-nile/tests/n.spec.luau", countingSpec("nested", cNested))
 				t.assert(process.exec("git", { "init", "-q", "-b", "main", nestedRepo }).ok, "init nested")
@@ -1056,7 +1054,8 @@ return t.spec("f0507 spec pass cache end-to-end", function(it)
 			t.expect(has(checkSh, "CI")).toBe(false)
 			t.expect(has(checkSh, "a stored pass never skips the gate")).toBe(false)
 
-			local specsText = fs.readFile(`{TOP}/z-nile/specs.luau`)
+			-- c0524: z-nile/specs.luau is the Go `zn specs` (internal/cmd/specs); light.luau is deliveryutil/readycheck.go
+			local specsText = fs.readFile(`{TOP}/z-nile/go/internal/cmd/specs/specs.go`)
 			t.expect(has(specsText, "Nothing is reused")).toBe(false)
 
 			local skill = fs.readFile(`{TOP}/z-nile/skills/zz-test/SKILL.md`)
@@ -1064,7 +1063,7 @@ return t.spec("f0507 spec pass cache end-to-end", function(it)
 			t.expect(has(skill, "ZN_SPEC_CACHE=off")).toBe(true)
 			t.expect(has(skill, "trace.md")).toBe(true)
 
-			local lightText = fs.readFile(`{TOP}/z-nile/engine/light.luau`)
+			local lightText = fs.readFile(`{TOP}/z-nile/go/internal/cmd/deliveryutil/readycheck.go`)
 			t.expect(has(lightText, '"z-nile/tests/lib/speccache.luau"')).toBe(true)
 
 			local scannersText = fs.readFile(`{TOP}/z-nile/tests/lib/scanners.luau`)

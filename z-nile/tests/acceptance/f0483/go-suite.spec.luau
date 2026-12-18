@@ -73,7 +73,7 @@ return t.spec("f0483 AC8 Go formatting, vet, Go package suite, and app-live.node
 		end
 
 		-- z-nile/check.sh runs full `go test -count=1 ./...` unjailed in its Go test stage; inside the spec jail
-		-- we run the packages that do not depend on unjailed daemon sockets or rokit Lune.
+		-- we run the packages that do not depend on unjailed daemon sockets (c0524: the Lune packer cmd/znpack is gone).
 		local testRes = process.exec("perl", {
 			"-e",
 			'$SIG{HUP} = "DEFAULT"; exec @ARGV',
@@ -86,7 +86,6 @@ return t.spec("f0483 AC8 Go formatting, vet, Go package suite, and app-live.node
 			"./internal/livecmd",
 			"./internal/web",
 			"./internal/wire",
-			"./cmd/znpack",
 		}, { cwd = godir, env = env })
 		if not testRes.ok then
 			error(`go test packages failed ({testRes.code}):\n{testRes.stdout}\n{testRes.stderr}`, 0)

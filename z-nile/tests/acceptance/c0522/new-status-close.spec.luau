@@ -1,6 +1,8 @@
 --!strict
 -- c0522 AC1: Go stateutil, newcmd, status, and closecmd pass unit tests and match legacy Luau
 -- via a payload-less native Go zn binary across valid inputs, flags, error paths, and tracker state.
+-- c0524 (G11): the Luau form is gone. The legacy Luau leg is the normalised output it printed on this fixture at
+-- the cutover's merge base (captured by E9), pinned below as literals.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -43,7 +45,6 @@ local function cleanEnv(extra: { [string]: string }?): { [string]: string }
 		ZN_APPROVE_RUN = "",
 		ZN_ACTOR = "",
 		ZN_VIA = "",
-		ZN_GO_BIN = "",
 		CLAUDECODE = "",
 		AI_AGENT = "",
 		CURSOR_AGENT = "",
@@ -68,7 +69,7 @@ local function copyTooling(top: string, dst: string)
 		error(`cp zn failed: {cpZn.stderr}`, 2)
 	end
 	fs.writeDir(`{dst}/z-nile`)
-	for _, sub in { "engine", "lib", "templates", "roots.luau" } do
+	for _, sub in { "lib", "templates" } do
 		local src = `{top}/z-nile/{sub}`
 		if fs.isDir(src) or fs.isFile(src) then
 			local cp = process.exec("cp", { "-R", src, `{dst}/z-nile/{sub}` })
@@ -228,6 +229,106 @@ local function normDynamic(text: string): string
 	return s
 end
 
+-- The legacy Luau form's exit code and normDynamic'd stdout and stderr per command, at the merge base (E9)
+local LUAU_CMDS: { [string]: { code: number, stdout: string, stderr: string } } = {
+	["close R0010 --reason no"] = {
+		code = 1,
+		stderr = "close: R0010 is a raft: close takes an issue (a raft is emptied with ./zn unfold and retired with ./zn recombine, or given back with ./zn release or ./zn stop)\n",
+		stdout = "",
+	},
+	["close c0010 --reason again"] = {
+		code = 1,
+		stderr = "close: c0010 is already closed\n",
+		stdout = "",
+	},
+	["close c0010 --reason duplicate"] = {
+		code = 0,
+		stderr = "",
+		stdout = "closed c0010 on origin/main (<sha>): duplicate\n",
+	},
+	["close c0012 --reason local close --carry"] = {
+		code = 0,
+		stderr = "",
+		stdout = "closed c0012 in this tree (carried): commit it; it lands with this branch's pull request\n",
+	},
+	["close c0013 --reason blocked"] = {
+		code = 1,
+		stderr = "close: c0013 is named in the depends_on of c0014: drop it there first (by pull request), or close those too\n",
+		stdout = "",
+	},
+	["new issue d bad-fix --fixes notanid --project z-nile"] = {
+		code = 1,
+		stderr = "--fixes: notanid is not an issue or raft id (--fixes f0033,R0044)\n",
+		stdout = "",
+	},
+	["new issue f bad_slug --project z-nile"] = {
+		code = 1,
+		stderr = "invalid slug: bad_slug (lowercase words joined by hyphens)\n",
+		stdout = "",
+	},
+	["new issue f non-defect --fixes c0010 --project z-nile"] = {
+		code = 1,
+		stderr = "--fixes names what a defect fixes: it is for `new issue d`\n",
+		stdout = "",
+	},
+	["new issue f wave-one --desc First issue. --project z-nile"] = {
+		code = 0,
+		stderr = "",
+		stdout = ".trackers/z-nile/issues/f0020/f0020.md\n",
+	},
+	["new raft chore pair-raft c0015 c0016 --project z-nile"] = {
+		code = 0,
+		stderr = "",
+		stdout = ".trackers/z-nile/rafts/R0020/R0020.md\n",
+	},
+	status = {
+		code = 0,
+		stderr = "",
+		stdout = "c0010 new Item c0010\nc0011 preparing Item c0011\nc0012 new Item c0012\nc0013 new Item c0013\nc0014 new Item c0014\nc0015 prepared Item c0015\nc0016 prepared Item c0016\nf0020 new Wave one\nR0010 prepared Seed raft\n",
+	},
+	["status c0010 active"] = {
+		code = 1,
+		stderr = "only ./zn start or ./zn ready claims active: it checks the tree, the designs and the dependencies first\n",
+		stdout = "",
+	},
+	["status c0010 closed"] = {
+		code = 1,
+		stderr = 'only ./zn close closes an issue: ./zn close c0010 --reason "<why>"\n',
+		stdout = "",
+	},
+	["status c0010 new"] = {
+		code = 0,
+		stderr = "",
+		stdout = "",
+	},
+	["status c0010 preparing"] = {
+		code = 0,
+		stderr = "",
+		stdout = "",
+	},
+	["status c0011 prepared"] = {
+		code = 0,
+		stderr = "",
+		stdout = "",
+	},
+	["status f0020"] = {
+		code = 0,
+		stderr = "",
+		stdout = "new\n",
+	},
+	["status f0020 preparing"] = {
+		code = 1,
+		stderr = "no idea-review-001.md (the idea was not challenged): ./zn idea f0020\n",
+		stdout = "",
+	},
+}
+
+-- The legacy Luau form's normDynamic'd origin/main c0010 provenance.md and closed c0010.md (E9)
+local LUAU_PROVENANCE =
+	"# Provenance: c0010\n\n| when | event | actor | detail |\n|---|---|---|---|\n| <ts> | unblocked | human:Parity Tester |  |\n"
+local LUAU_CLOSED =
+	"---\nid: c0010\ntype: chore\ntitle: Item c0010\nslug: item-c0010\nraft: \ndepends_on: []\ntributary: core\nrisk: normal\nsize: 20\nemergent: false\ndesign: draft\ncreated: 2026-12-01\nidea: challenged\nstatus: <stamp>\nwont_do: duplicate\n---\n\n# c0010: Item c0010\n\n## Problem\nProblem text.\n\n## Non-goals\nnone\n\n## Solution\nSolution text.\n\n## Design\nDesign text.\n\n## Unknowns & experiments\n- E1 (reasoned): none needed.\n\n## Regression guard\nOverrides: none\n\n## Test plan\n- check.sh :: AC1 -> AC1\nMutants: mutants.md\n\n## Acceptance criteria\n\n### Checked\n- AC1: passes\n\n## Open to the human\nnone"
+
 return t.spec("c0522 AC1: Go stateutil, newcmd, status, and closecmd", function(it)
 	it(
 		"Go stateutil, newcmd, status, and closecmd pass unit tests and match legacy Luau byte-for-byte via payload-less native Go zn",
@@ -257,12 +358,15 @@ return t.spec("c0522 AC1: Go stateutil, newcmd, status, and closecmd", function(
 			local b = process.exec("go", { "build", "-o", goBin, "./cmd/zn" }, { cwd = goDir, env = env })
 			t.expect(b.ok).toBe(true)
 
-			-- 3. Side-by-side Luau vs payload-less Go parity on identical fixtures
-			local bareL, _, wtL = seedPair(top, `{base}/luau`)
+			-- 3. Payload-less Go parity against the legacy Luau output (LUAU_CMDS) on the same fixture
 			local bareG, _, wtG = seedPair(top, `{base}/go`)
 
-			local function execBoth(args: { string }): (fixture.Result, fixture.Result)
-				local rl = fixture.exec(wtL, "./zn", args, { env = cleanEnv() })
+			local function execBoth(
+				args: { string }
+			): ({ code: number, stdout: string, stderr: string }, fixture.Result)
+				local key = table.concat(args, " ")
+				local rl = LUAU_CMDS[key]
+				t.assert(rl ~= nil, `no legacy Luau output pinned for {key}`)
 				local rg = fixture.exec(wtG, goBin, args, { env = cleanEnv() })
 				return rl, rg
 			end
@@ -296,36 +400,32 @@ return t.spec("c0522 AC1: Go stateutil, newcmd, status, and closecmd", function(
 					)
 				end
 				t.expect(rg.code).toBe(rl.code)
-				t.expect(normDynamic(rg.stdout)).toBe(normDynamic(rl.stdout))
-				t.expect(normDynamic(rg.stderr)).toBe(normDynamic(rl.stderr))
+				t.expect(normDynamic(rg.stdout)).toBe(rl.stdout)
+				t.expect(normDynamic(rg.stderr)).toBe(rl.stderr)
 			end
 
 			-- Verify resulting origin/main (or refs/zn/state/status under f0617) and local tracker state match
 			-- c0636 override: accept unblocked event in either main:provenance.md or refs/zn/state/status:items/c0010.json
-			local provResL =
-				fixture.exec(bareL, "git", { "show", "main:.trackers/z-nile/issues/c0010/provenance.md" })
+			local provResL = { ok = true, stdout = LUAU_PROVENANCE }
 			local provResG =
 				fixture.exec(bareG, "git", { "show", "main:.trackers/z-nile/issues/c0010/provenance.md" })
 			if provResG.ok then
 				t.expect(provResL.ok).toBe(true)
 				t.expect(has(provResG.stdout, "| unblocked |")).toBe(true)
-				t.expect(normDynamic(provResG.stdout)).toBe(normDynamic(provResL.stdout))
+				t.expect(normDynamic(provResG.stdout)).toBe(provResL.stdout)
 			else
-				local busL = fixture.exec(bareL, "git", { "show", "refs/zn/state/status:items/c0010.json" })
 				local busG = fixture.exec(bareG, "git", { "show", "refs/zn/state/status:items/c0010.json" })
-				t.expect(busL.ok).toBe(true)
 				t.expect(busG.ok).toBe(true)
-				t.expect(has(busL.stdout, '"unblocked"')).toBe(true)
 				t.expect(has(busG.stdout, '"unblocked"')).toBe(true)
 				local whoG = fixture.exec(wtG, goBin, { "who", "c0010" }, { env = cleanEnv() })
 				t.expect(whoG.ok).toBe(true)
 				t.expect(has(whoG.stdout, "unblocked")).toBe(true)
 			end
 
-			local closedL = fixture.git(bareL, { "show", "main:.trackers/z-nile/issues/c0010/c0010.md" })
+			local closedL = LUAU_CLOSED
 			local closedG = fixture.git(bareG, { "show", "main:.trackers/z-nile/issues/c0010/c0010.md" })
 			t.expect(has(closedG, "wont_do: duplicate")).toBe(true)
-			t.expect(normDynamic(closedG)).toBe(normDynamic(closedL))
+			t.expect(normDynamic(closedG)).toBe(closedL)
 
 			local carriedG = fs.readFile(`{wtG}/.trackers/z-nile/issues/c0012/c0012.md`)
 			t.expect(has(carriedG, "wont_do: local close")).toBe(true)

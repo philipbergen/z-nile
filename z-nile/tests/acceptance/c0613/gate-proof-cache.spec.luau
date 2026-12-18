@@ -201,7 +201,11 @@ return t.spec("c0613 AC1: gate-affected content-addressed proof receipts", funct
 	it(
 		"check.sh --affected writes atomic proof receipt on clean committed tree, hits warm cache in fresh worktrees without pre-existing globalTypes.d.luau, and reuses receipts across tracker-only commits and --project review checks without invoking compilers or specs",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/proof-cache.luau`), "missing z-nile/proof-cache.luau")
+			-- c0524: the proof cache is Go (z-nile/go/internal/cmd/proofcache); z-nile/proof-cache.luau is gone
+			t.assert(
+				fs.isFile(`{TOP}/z-nile/go/internal/cmd/proofcache/cmd.go`),
+				"missing the Go proof cache"
+			)
 			local repo, _, env, log, proofDir, dir = makeRepo("reuse")
 
 			-- Committed code edit on clean tree -> cold run executes compilers & specs and writes 1 receipt
@@ -268,7 +272,11 @@ return t.spec("c0613 AC1: gate-affected content-addressed proof receipts", funct
 	it(
 		"check.sh --affected never caches dirty working trees or failures, --static never reads or writes gate receipts, --base receipts do not poison default --affected, and receipts invalidate on blast-radius edit, sequestered luau edit, tool version change, origin/main settings.toml change, selected spec change, corrupt, oversized, or symlinked receipt/dir, --full, and ZN_PROOF_CACHE=off",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/proof-cache.luau`), "missing z-nile/proof-cache.luau")
+			-- c0524: the proof cache is Go (z-nile/go/internal/cmd/proofcache); z-nile/proof-cache.luau is gone
+			t.assert(
+				fs.isFile(`{TOP}/z-nile/go/internal/cmd/proofcache/cmd.go`),
+				"missing the Go proof cache"
+			)
 			local repo, origin, env, log, proofDir, dir = makeRepo("invalidate")
 
 			-- 1. Dirty working tree (uncommitted edit): runs uncached and writes ZERO receipts

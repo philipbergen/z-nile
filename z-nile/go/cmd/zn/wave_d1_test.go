@@ -8,14 +8,12 @@ import (
 	"testing"
 
 	"znile/internal/livecmd"
-	"znile/internal/payload"
 )
 
 // Calls that end before their command's real job, so no test starts a gate, a model or a browser.
 var (
 	waveD1Guarded = [][]string{{"idea"}, {"work", "--nope", "x"}, {"watch-bootstrap"}, {"watch-kick"}, {"watch-net"}}
 	waveD1Free    = [][]string{{"affected"}, {"roots"}, {"guard-bash"}, {"preflight", "--nope"}, {"specs", "nope"}, {"reach-check", "nope"}, {"watch-check"}, {"vacuous-exempt", "--nope"}}
-	waveD1Lune    = []string{"preflight", "specs", "watch-net"}
 )
 
 func TestWaveD1(t *testing.T) {
@@ -49,11 +47,7 @@ func TestWaveD1HostRefusal(t *testing.T) {
 
 func TestWaveD1PureGoNoPayloadExtract(t *testing.T) {
 	t.Parallel()
-	starts := func(call []string) bool { return slices.Contains(waveD1Lune, call[0]) }
-	calls := slices.Concat(waveD1Guarded, waveD1Free)
-	repo := setupWaveCRepo(t)
-	checkExtracts(t, repo, slices.DeleteFunc(slices.Clone(calls), starts), false)
-	checkExtracts(t, repo, slices.DeleteFunc(slices.Clone(calls), func(c []string) bool { return !starts(c) }), true)
+	checkExtracts(t, setupWaveCRepo(t), slices.Concat(waveD1Guarded, waveD1Free))
 }
 
 // A repository with nothing of z-nile in it still gets the skill, and the app this binary carries.
@@ -63,15 +57,14 @@ func TestWaveD1WorkUIEmptyRepo(t *testing.T) {
 	gitOut(t, repo, "init", "-q", "-b", "main")
 	f, starts := portedFake(t, repo)
 	f.d.env = slices.DeleteFunc(f.d.env, func(kv string) bool { return kv == "ZN_LIVE=off" })
-	p := packWaveCPayload(t, "#!/bin/sh\nexit 97\n")
-	f.d.embedded = func() (payload.Payload, bool) { return p, true }
+	f.d.hasAssets = func() bool { return true }
 	root := ""
 	f.d.runApp = func(_ []string, opts livecmd.Options) int { root = opts.AppRoot; return 0 }
 	if code := run([]string{"work", "--ui"}, f.d); code != 0 || *starts != 0 || !strings.Contains(f.out.String(), "# Work") {
 		t.Fatalf("exit %d, %d engines, stderr %q, stdout %.80q", code, *starts, f.errOut.String(), f.out.String())
 	}
-	if filepath.Base(root) != "app" {
-		t.Errorf("the app's root is %q, want the one this binary carries", root)
+	if filepath.Base(root) != "test" || filepath.Base(filepath.Dir(root)) != "zn" {
+		t.Errorf("the app's root is %q, want the one this binary carries (newFake's stand-in)", root)
 	}
 }
 

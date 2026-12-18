@@ -30,8 +30,10 @@ var SessionCLIs = map[string]bool{
 	"agy":    true,
 }
 
-// Targets names core tooling executables eligible for the marked-deadline rule.
+// Targets names core tooling executables eligible for the marked-deadline rule (zn is the Go engine that replaced
+// the Lune and Perl one, c0524).
 var Targets = map[string]bool{
+	"zn":            true,
 	"lune":          true,
 	"git":           true,
 	"sh":            true,

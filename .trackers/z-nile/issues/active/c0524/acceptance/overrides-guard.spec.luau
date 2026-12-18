@@ -89,6 +89,13 @@ local ALLOWED_OVERRIDES: { [string]: boolean } = {
 	[ov("c0594", "golden-dispatch__files-a-review.txt")] = true,
 	[ov("c0594", "golden-dispatch__new.txt")] = true,
 	[ov("c0594", "golden-dispatch__new-in-a-project.txt")] = true,
+	-- The goldens the design (Goldens, E9) puts in both porttest copies, and the run list that wires them: the three W2
+	-- commands' captures, go-status's with run in Go, and cacheCases in port_cases_test.go
+	[ov("c0594", "golden-go-status__lists.txt")] = true,
+	[ov("c0594", "golden-proof-cache__keys-and-usage.txt")] = true,
+	[ov("c0594", "golden-settings__gate-keys.txt")] = true,
+	[ov("c0594", "golden-static-cache__targets-and-usage.txt")] = true,
+	[ov("c0594", "port_cases_test.go")] = true,
 	[ov("d0297", "cli.spec.luau")] = true,
 	[ov("d0603", "proc-guard.spec.luau")] = true,
 	[ov("d0605", "watch-extend.spec.luau")] = true,
@@ -148,6 +155,37 @@ local ALLOWED_OVERRIDES: { [string]: boolean } = {
 	[ov("d0634", "shell-gitpath.spec.luau")] = true,
 	[ov("f0612", "bind-vet.spec.luau")] = true,
 	[ov("f0616", "docs-and-guards.spec.luau")] = true,
+	-- Owner ruling 2026-12-16 (R0319 Q1 A): the promoted specs that reached the deleted engine, narrowed onto Go
+	[ov("c0193", "finishes.spec.luau")] = true,
+	[ov("c0283", "publish.spec.luau")] = true,
+	[ov("c0302", "maintip.spec.luau")] = true,
+	[ov("c0322", "wiring.spec.luau")] = true,
+	[ov("c0463", "check-cli.spec.luau")] = true,
+	-- by its folder's name: renamed.id maps c0500 through the compaction map to another item
+	[`{ACC_PREFIX}c0500/promoted-specs.spec.luau`] = true,
+	[ov("c0546", "go-hygiene.spec.luau")] = true,
+	[ov("c0610", "cleanup-and-scratch.spec.luau")] = true,
+	[ov("c0610", "stamping.spec.luau")] = true,
+	-- Owner ruling 2026-12-16 (R0319 Q2 A): the rename table's forbidden literal is split
+	[ov("c0114", "rewrites.luau")] = true,
+	-- The same split for the deleted engine main a fixture names as data, so ./zn go-status counts no spec reaching it
+	[ov("c0114", "finished.spec.luau")] = true,
+	[ov("c0463", "promote-cli.spec.luau")] = true,
+	-- R0319 final-review-001 F1 (the Q1 A ruling's class, applied to the specs it did not list): each read a file the
+	-- cutover deleted, so it is narrowed onto what holds the same rule now, keeping every case
+	[ov("c0172", "narrowed.spec.luau")] = true,
+	[ov("c0447", "overrides.spec.luau")] = true,
+	-- by its folder's name: renamed.id maps c0060 through the compaction map to another item
+	[`{ACC_PREFIX}c0060/retrofit.spec.luau`] = true,
+	[ov("c0302", "fixtures.spec.luau")] = true,
+	[ov("c0322", "expectation.spec.luau")] = true,
+	[ov("c0474", "review-table-checks.spec.luau")] = true,
+	[`{ACC_PREFIX}c0500/isolated-pins.spec.luau`] = true,
+	[`{ACC_PREFIX}c0500/tooling-specs.spec.luau`] = true,
+	[`{ACC_PREFIX}c0500/lineup.luau`] = true,
+	[ov("c0613", "gate-proof-cache.spec.luau")] = true,
+	[ov("c0614", "home-static-cache.spec.luau")] = true,
+	[ov("c0614", "luau-incremental.spec.luau")] = true,
 }
 
 -- Non-white-box files allowed to retire whole files or individual cases per ### Spec replacements in c0524.md.
@@ -167,6 +205,15 @@ local RETIREMENT_FILES: { [string]: boolean } = {
 	[ov("c0466", "wiring.spec.luau")] = true,
 	[ov("c0488", "treehash.spec.luau")] = true,
 	[ov("d0603", "proc-guard.spec.luau")] = true,
+	-- Owner ruling 2026-12-16 (R0319 Q2 A): requires ./checkpaths, the re-export of the deleted engine module
+	[ov("c0120", "check-paths.spec.luau")] = true,
+	-- R0319 final-review-001 F1: whole-file or structural pins whose only subject is a file the cutover retired
+	-- (c0114/classified, c0369/approve-branch and approve-main, c0120/check-paths, c0117/models with c0474/pin-scope
+	-- and tooling/models-pin); the rules those files held, where they live on, are Go tests and the c0500 driver
+	[ov("c0266", "pinned.spec.luau")] = true,
+	[ov("c0283", "overrides.spec.luau")] = true,
+	[ov("c0371", "uses-module.spec.luau")] = true,
+	[ov("c0572", "overrides-pinned.spec.luau")] = true,
 }
 
 -- W2 (2026-12-16): the white-box retirement covers z-nile/tests/tooling/ too (go-migration.md, Owner Ruling #3).
@@ -191,17 +238,34 @@ for _, name in
 		"runner-children-env",
 		"runner-suspended-edges",
 		"settings",
+		-- R0319 final-review-001 F1: its counts follow slow.tsv, which lost the deleted specs' rows
+		"slow-tier",
 		"speccache-regressions",
 		"stack-fix",
 		"stack-land",
 		"trace-out-cache",
 		"tracker-guarded",
+		-- Owner ruling 2026-12-16 (R0319 Q1 A): its next-number case runs the Go store
+		"tracker-review-guards",
 		"watch-map",
 		"watchcmd-multi",
 	}
 do
 	SURVIVING_TOOLING[`{TOOLING_PREFIX}{name}.spec.luau`] = true
 end
+
+-- Cases a surviving tooling spec renamed to what they now check (owner ruling 2026-12-16, R0319 Q2 A): the gate runs
+-- no engine-locals stage (G7), so the old names claimed what is no longer true
+local RENAMED_CASES: { [string]: { [string]: string } } = {
+	[`{TOOLING_PREFIX}gate-engine-guards.spec.luau`] = {
+		["fails the gate when the local-limit count is red"] = "a red local-limit count cannot fail the gate: the gate never asks for one",
+		["runs lune run z-nile/local-limit when z-nile is in the run, and not when only another project is"] = "runs no engine-locals stage (c0524 G7), whether z-nile is in the run or only another project is",
+	},
+	-- R0319 final-review-001 F1: slow.tsv keeps 65 rows once the deleted specs' rows went with them
+	[`{TOOLING_PREFIX}slow-tier.spec.luau`] = {
+		["names 104 existing z-nile specs with their recorded seconds"] = "names 65 existing z-nile specs with their recorded seconds",
+	},
+}
 
 -- The shared test helpers c0524 may change, and how (W2): loops and scanners only lose entries for deleted files and
 -- modules, modelspin goes, testsettings arrives (moved from z-nile/lib/settings.luau).
@@ -489,8 +553,8 @@ return t.spec("c0524 AC8 narrowed and Q3C-retired promoted acceptance spec guard
 							string.find(target, "modelspin", 1, true)
 							or string.find(target, "ondisk", 1, true)
 							or string.find(target, "c0120/checkpaths", 1, true)
-							or string.sub(target, 1, #"@znile/engine/") == "@znile/engine/"
-							or string.sub(target, 1, #"@znile/lib/") == "@znile/lib/"
+							or string.sub(target, 1, #("@" .. "znile/engine/")) == "@" .. "znile/engine/"
+							or string.sub(target, 1, #("@" .. "znile/lib/")) == "@" .. "znile/lib/"
 							or (
 								resolved ~= nil
 								and (
@@ -564,8 +628,17 @@ return t.spec("c0524 AC8 narrowed and Q3C-retired promoted acceptance spec guard
 							for _, name in extractCases(fs.readFile(`{TOP}/{rel}`)) do
 								headCases[name] = true
 							end
+							-- both names as extractCases gives them (normalised: an item id reads ID)
+							local renames: { [string]: string } = {}
+							local rawRenames = RENAMED_CASES[rel]
+							if rawRenames then
+								for was, now in rawRenames do
+									renames[pin.normalise(was)] = pin.normalise(now)
+								end
+							end
 							for _, name in extractCases(show.stdout) do
-								if not headCases[name] then
+								local renamedTo = renames[name]
+								if not headCases[name] and not (renamedTo and headCases[renamedTo]) then
 									table.insert(dropped, `{rel}: dropped case "{name}"`)
 								end
 							end

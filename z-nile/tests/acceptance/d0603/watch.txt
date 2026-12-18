@@ -2,8 +2,6 @@ z-nile/check.sh
 z-nile/go/cmd/sigguard/main.go
 z-nile/go/cmd/zn/front_review_test.go
 z-nile/go/cmd/zn/front_round4_test.go
-z-nile/go/cmd/zn/front_round5_test.go
-z-nile/go/cmd/zn/front_round6_test.go
 z-nile/go/cmd/zn/main.go
 z-nile/go/cmd/znlive/app_test.go
 z-nile/go/cmd/znlive/autostart_test.go
@@ -14,8 +12,6 @@ z-nile/go/internal/cmd/reap/cmd.go
 z-nile/go/internal/host/front.go
 z-nile/go/internal/host/front_round4_test.go
 z-nile/go/internal/host/front_round5_test.go
-z-nile/go/internal/lunepin/lunepin.go
-z-nile/go/internal/lunepin/lunepin_test.go
 z-nile/go/internal/proc/bounded.go
 z-nile/go/internal/proc/proc_test.go
 z-nile/go/internal/proc/procinfo.go

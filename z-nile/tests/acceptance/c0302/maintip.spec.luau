@@ -2,19 +2,78 @@
 -- c0302 AC4 (Non-goal 1): the tooling keeps its refusal. c0302 fixes seven fixtures, not `layergit.mainTip`: in a
 -- repository with no origin/main, no main and only a stack layer branch, mainTip still fails with 'no main branch'
 -- (so `./zn start` still refuses there), and with a main it answers main's commit. A fixture under this home's
--- .cache: a `git init` repository (never a clone of the checkout) and a probe script beside it that requires the
--- engine's layergit by a path relative to the probe, run with the fixture as its folder.
+-- .cache: a `git init` repository (never a clone of the checkout) and a probe beside it, run with the fixture as its
+-- folder. c0524 override: the Luau engine is deleted, so the probe is the rule's Go form: a driver calling
+-- `guardutil.MainTip`, built from z-nile/go with an -overlay (nothing is written into the module).
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local serde = require("@lune/serde")
 local t = require("@tests/lib/t")
 
 local base = ""
 local repo = ""
 
+local PROBE_GO = [==[
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"znile/internal/cmd/guardutil"
+)
+
+func main() {
+	tip, err := guardutil.MainTip(context.Background(), ".", os.Environ())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err.Error())
+		os.Exit(1)
+	}
+	fmt.Println("TIP " + tip)
+}
+]==]
+
+-- builds the probe from z-nile/go with the source overlaid at cmd/c0302probe (the module is only read)
+local function buildProbe(home: string)
+	-- raw: the checkout that holds this home is only read, for its z-nile/go module
+	local top = (
+		string.gsub(
+			process.exec("git", { "rev-parse", "--show-toplevel" }, { cwd = home }).stdout,
+			"%s+$",
+			""
+		)
+	)
+	local godir = `{top}/z-nile/go`
+	fs.writeFile(`{base}/probe.go`, PROBE_GO)
+	fs.writeFile(
+		`{base}/overlay.json`,
+		serde.encode("json", { Replace = { [`{godir}/cmd/c0302probe/main.go`] = `{base}/probe.go` } })
+	)
+	fs.writeDir(`{base}/gotmp`)
+	if not fs.isDir(`{home}/.cache/go-build`) then
+		fs.writeDir(`{home}/.cache/go-build`)
+	end
+	local env = (table.clone(process.env) :: any) :: { [string]: string }
+	env.GOCACHE = `{home}/.cache/go-build`
+	env.GOTMPDIR = `{base}/gotmp`
+	env.GOFLAGS = "-buildvcs=false"
+	env.GOTELEMETRY = "off"
+	env.CGO_ENABLED = "0"
+	local r = process.exec(
+		"go",
+		{ "build", "-overlay", `{base}/overlay.json`, "-o", `{base}/probe`, "./cmd/c0302probe" },
+		{ cwd = godir, env = env }
+	)
+	if not r.ok then
+		error(`go build of the c0302 probe failed ({r.code}): {r.stderr}{r.stdout}`, 2)
+	end
+end
+
 -- mainTip in the fixture: what it printed, what it said on stderr, and whether it succeeded
 local function tip(): (string, string, boolean)
-	local r = fixture.exec(repo, "lune", { "run", "../probe.luau" })
+	local r = fixture.exec(repo, `{base}/probe`, {})
 	return (string.gsub(r.stdout, "%s+$", "")), r.stderr, r.ok
 end
 
@@ -33,12 +92,8 @@ return t.spec("c0302 mainTip still refuses a lone layer branch", function(it)
 		fs.writeFile(`{repo}/seed.txt`, "seed\n")
 		fixture.git(repo, { "add", "-A" })
 		fixture.git(repo, { "commit", "-q", "-m", "seed" })
-		-- .cache/c0302-maintip/probe.luau is two folders below the home, whatever the home is called
-		fs.writeFile(
-			`{base}/probe.luau`,
-			-- the word is split so the require scans (tests/meta/architecture) read this as the text it is, not a require
-			"local layergit = req" .. 'uire("../../engine/layergit")\nprint("TIP " .. layergit.mainTip())\n'
-		)
+		buildProbe(home)
+		t.expect(fs.isFile(`{base}/probe`)).toBe(true)
 		t.expect(fixture.git(repo, { "branch", "--show-current" })).toBe("R0010/1/f0010")
 		t.expect(fixture.git(repo, { "for-each-ref", "--format=%(refname:short)", "refs/heads" }))
 			.toBe("R0010/1/f0010")

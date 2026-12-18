@@ -1,11 +1,12 @@
 --!strict
--- The reviewed list of .cache paths in scripts/, z-nile/ and every project home's scripts/ (c0077, c0114, c0120, c0184).
--- Unjailed writers under .cache must never
+-- The reviewed list of .cache paths in the root's ./zn, scripts/, z-nile/ (its Go included, c0524) and every project
+-- home's scripts/ (c0077, c0114, c0120, c0184). Unjailed writers under .cache must never
 -- write through a symlink a spec swapped in there (the jail can't refuse a swap, c0077 E1), so every line in those
--- folders that names a .cache path is listed here with how it stays safe: through z-nile/lib/replace-file.pl (a
--- rename, never a write through a link), a `mkdir -p` of a plain folder the fence checks, a read, or a message. A new
--- line needs a reviewer to add it here. The list covers scripts/ and z-nile/ (its .tracker/ documents aside) only: a
--- write through a listed variable, or a write from the runner (tests/lib), is review's to catch (zz-test skill).
+-- folders that names a .cache path is listed here with how it stays safe: through `./zn replace-file` or Go's
+-- fsx.ReplaceFile* (a rename, never a write through a link), a `mkdir -p` of a plain folder the fence checks, a read,
+-- or a message. A new line needs a reviewer to add it here. The list covers ./zn, scripts/ and z-nile/ (its .tracker/
+-- documents aside) only: a write through a listed variable, or a write from the runner (tests/lib), is review's to
+-- catch (zz-test skill).
 local fs = require("@lune/fs")
 local projects = require("./testprojects")
 
@@ -14,8 +15,9 @@ local cachepaths = {}
 -- The checkout that holds this harness: three folders above z-nile/tests/lib/cachepaths.luau. Specs run from a
 -- project's home (c0120), so the scan reads the checkout from here, with root-relative paths.
 cachepaths.TOP = string.match(debug.info(1, "s"), "^(.*)/[^/]+/[^/]+/[^/]+/[^/]+$") or "."
--- The folders whose .luau and .sh files the list covers, and the ones inside them it skips: tracker documents, and
--- z-nile's own specs and harness (z-nile/tests, c0120), which are specs, not writers. Every .cache is skipped too.
+-- The folders whose .luau and .sh files (and z-nile/go's non-test .go files, c0524) the list covers, and the ones inside
+-- them it skips: tracker documents, and z-nile's own specs and harness (z-nile/tests, c0120), which are specs, not
+-- writers, and the Go assets build's generated copy (z-nile/go/internal/assets/embedded). Every .cache is skipped too.
 -- The folders are the root's scripts/, z-nile/ and the scripts/ of every other project's home, from the registry
 -- (c0184): a new project's writers join the scan without an edit here. Pure over a parsed registry.
 function cachepaths.rootsOf(reg: projects.Registry): { string }
@@ -30,12 +32,27 @@ end
 local registry = projects.load(cachepaths.TOP)
 cachepaths.ROOTS = cachepaths.rootsOf(registry)
 -- every project root of the registry (design review 001 F5): a new root is skipped without an edit here
-cachepaths.SKIP = { ["z-nile/tests"] = true } :: { [string]: boolean }
+cachepaths.SKIP = {
+	["z-nile/tests"] = true,
+	["z-nile/go/internal/assets/embedded"] = true,
+} :: { [string]: boolean }
 for _, r in projects.roots(registry) do
 	cachepaths.SKIP[r] = true
 end
 
--- The text of every .luau and .sh file the list covers, keyed by its root-relative path.
+-- Whether a file `name` at root-relative `path` is one the list covers: a .luau or .sh file, or a non-test Go file
+-- (`%.go$`, not `_test.go`, not under a testdata folder) under z-nile/go (c0524). Pure.
+function cachepaths.covers(path: string, name: string): boolean
+	if string.match(name, "%.luau$") or string.match(name, "%.sh$") then
+		return true
+	end
+	return string.match(name, "%.go$") ~= nil
+		and string.match(name, "_test%.go$") == nil
+		and string.sub(path, 1, 10) == "z-nile/go/"
+		and string.find(path, "/testdata/", 1, true) == nil
+end
+
+-- The text of every file the list covers (cachepaths.covers, and the root's ./zn), keyed by its root-relative path.
 function cachepaths.files(): { [string]: string }
 	local out: { [string]: string } = {}
 	local function walk(dir: string)
@@ -48,7 +65,7 @@ function cachepaths.files(): { [string]: string }
 				continue
 			elseif fs.isDir(`{cachepaths.TOP}/{path}`) then
 				walk(path)
-			elseif string.match(name, "%.luau$") or string.match(name, "%.sh$") then
+			elseif cachepaths.covers(path, name) then
 				out[path] = fs.readFile(`{cachepaths.TOP}/{path}`)
 			end
 		end
@@ -56,12 +73,18 @@ function cachepaths.files(): { [string]: string }
 	for _, dir in cachepaths.ROOTS do
 		walk(dir)
 	end
+	-- the root's ./zn launcher (c0524): it builds and runs <top>/.cache/bin/zn
+	if fs.isFile(`{cachepaths.TOP}/zn`) then
+		out["zn"] = fs.readFile(`{cachepaths.TOP}/zn`)
+	end
 	return out
 end
 
--- A comment line in Luau (`--`) or shell (`#`): skipped by the scan.
+-- A comment line in Luau (`--`), shell (`#`) or Go (`//`): skipped by the scan.
 local function comment(line: string): boolean
-	return string.match(line, "^%s*%-%-") ~= nil or string.match(line, "^%s*#") ~= nil
+	return string.match(line, "^%s*%-%-") ~= nil
+		or string.match(line, "^%s*#") ~= nil
+		or string.match(line, "^%s*//") ~= nil
 end
 
 local function trim(s: string): string
@@ -99,14 +122,10 @@ function cachepaths.scan(files: { [string]: string }, allowed: { [string]: { [st
 	return out
 end
 
-local RENAMED = "written through replace-file.pl (a rename onto the path, never through a link)"
+local RENAMED =
+	"written through ./zn replace-file or Go's fsx.ReplaceFile* (a rename onto the path, never through a link)"
 
 local ALLOWED: { [string]: { [string]: string } } = {
-	-- c0165: the orchestrator runs unjailed and names the files a run leaves in a home's .cache
-	["z-nile/specs.luau"] = {
-		["local resultsFile = `{ROOT}/{prefix}.cache/spec-results-{fence.myPid()}.json`"] = "the run's results file, named for the orchestrator's pid; the runner (inside the jail) writes it, this reads and removes it, and the runner writes only a path below its own .cache (c0165)",
-		["pcall(fs.writeDir, `{ROOT}/{prefix}.cache`)"] = "the folder itself (fs.writeDir of an existing folder writes nothing)",
-	},
 	-- c0179: the file-event meter builds its Swift helper under the checkout's .cache/bin, where ./zn builds znlive
 	["z-nile/scripts/fsevents-meter.sh"] = {
 		['bin="${FSEVENTS_METER_CACHE:-$checkout/.cache}/bin"'] = "the folder the Swift helper is built into on first use: the .cache/bin of the checkout the meter runs in (the current worktree's own ignored folder; ./zn builds znlive into the main checkout's, the meter does not), one executable and a module cache written by swiftc. FSEVENTS_METER_CACHE (a spec's seam to a fixture folder) is refused unless it lies inside that checkout, so the helper is never built outside it (c0179)",
@@ -129,30 +148,12 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['[[ $stem == default ]] || out="$(prefix "$h").cache/check-$stem.rbxl"'] = `a project's other places, built like the game place, then {RENAMED}`,
 		['go_in() { (cd z-nile/go && GOCACHE=$(go_shared_cache "$root_dir/.cache/go-build") "$@"); }'] = "Go's build cache fallback for jailed specs (f0424, c0609): go_shared_cache returns the fallback without following links when jailed or shared cache is symlinked",
 		['par_start "go build (znlive)" bash z-nile/lib/gobuild.sh "$root_dir" "$root_dir/.cache/bin/znlive"'] = `the live layer's binary (f0424), built beside its name and renamed onto it by gobuild.sh (rename(2), never through a link)`,
+		['par_start "go build (zn)" bash z-nile/lib/gobuild.sh "$root_dir" "$root_dir/.cache/bin/zn" --cmd zn'] = "the Go zn (c0524), built beside its name and renamed onto it by gobuild.sh (rename(2), never through a link)",
+		['for f in "$1/.cache/bin/zn" "${ZN_GO_BIN:-}" "${ZN_PREBUILT_ZN:-}"; do'] = "a read: whether a built ./zn binary is there (c0524); writes nothing",
+		['echo "check.sh: ./zn needs Go 1.24 or newer to build (SETUP.md), or a built .cache/bin/zn" >&2'] = "a message",
 	},
 	["z-nile/lib/goenv.sh"] = {
 		["local base=${XDG_CACHE_HOME:-$HOME/.cache}"] = "user cache root under HOME/.cache/zn/go-build for shared GOCACHE (c0609); checked for symlinks and probed before use, else falls back",
-	},
-	["z-nile/lib/staticcache.luau"] = {
-		['return path == ".cache"'] = "c0614: exclusion predicate matching .cache; writes nothing",
-		['or string.sub(path, 1, 7) == ".cache/"'] = "c0614: exclusion predicate matching .cache/ prefix; writes nothing",
-		['or string.sub(path, -7) == "/.cache"'] = "c0614: exclusion predicate matching /.cache suffix; writes nothing",
-		['or string.find(path, "/.cache/", 1, true) ~= nil'] = "c0614: exclusion predicate matching /.cache/ component; writes nothing",
-		["return `{clean}/.cache/zn/static-pass`"] = "c0614: user cache dir under HOME/.cache/zn/static-pass; verified symlink-safe via dirSafe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
-		["function staticcache.cacheDir(env: { [string]: string }): string?"] = "c0614: function name cacheDir after staticcache. contains substring .cache; returns user cache path",
-		['local resolvedDefs = defsPath or ".cache/globalTypes.d.luau"'] = "c0614: read-only SHA-256 hash of downloaded globalTypes definitions via O_RDONLY|O_NOFOLLOW; writes nothing",
-	},
-	["z-nile/static-cache.luau"] = {
-		["local dir = staticcache.cacheDir(envMap)"] = "c0614: reads user cache dir via staticcache.cacheDir (contains substring .cache); writes only atomic receipts via staticcache.writePass",
-	},
-	["z-nile/lib/proofcache.luau"] = {
-		["return `{clean}/.cache/zn/proofs`"] = "c0613: user proof cache dir under HOME/.cache/zn/proofs; verified symlink-safe via dirSafe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
-		['local resolvedDefs = defsPath or ".cache/globalTypes.d.luau"'] = "c0613: read-only SHA-256 hash of downloaded globalTypes definitions via O_RDONLY|O_NOFOLLOW; writes nothing",
-		['if defsPath == nil or defsPath == ".cache/globalTypes.d.luau" then'] = "c0613: default globalTypes path check before linked-worktree main fallback; writes nothing",
-		["local fallback = `{mainRoot}/.cache/globalTypes.d.luau`"] = "c0613: read-only linked-worktree fallback SHA-256 hash of main checkout globalTypes definitions via O_RDONLY|O_NOFOLLOW; writes nothing",
-	},
-	["z-nile/lib/watch.luau"] = {
-		["return `{main}/.cache/watch-net`"] = "d0383: the net's files folder in the main checkout (a path the kick and the net write under; the fence guards it)",
 	},
 	["z-nile/lib/fence.sh"] = {
 		['*":$1/.cache:"*) ;;'] = "a match on an environment variable; writes nothing (c0120: the ceiling step)",
@@ -175,93 +176,200 @@ local ALLOWED: { [string]: { [string]: string } } = {
 		['local bin="$main/.cache/bin/znlive"'] = "f0616: read-only path to the live layer binary in the main checkout for pickman_signal_jail; gobuild.sh builds it atomically",
 		["elif [[ -z ${ZN_LIVE_DIR:-} ]] && [[ ${PICKMAN_FENCE_SPECS:-} == 1 || -n ${PICKMAN_TEST_FENCE:-} || $checkout_root == */.cache/* || $checkout_root == */.cache ]]; then"] = "f0616: skips the shared pool under spec fence or .cache unless ZN_LIVE_DIR is explicitly set; writes nothing",
 	},
-	["z-nile/engine/main.luau"] = {
+	-- c0524: the Go zn (non-test z-nile/go/**/*.go) and the root's ./zn launcher, reviewed line by line
+	["zn"] = {
+		['bin="$top/.cache/bin/zn"'] = "the checkout's Go zn (c0524), built by gobuild.sh beside its name and renamed onto it (rename(2), never through a link); the launcher only runs it",
+	},
+	["z-nile/go/cmd/zn/init.go"] = {
+		['liveDir = filepath.Join(cwd, ".cache", "live")'] = "the live layer's state folder of the checkout init runs in, passed to the live layer; init writes nothing there itself",
+		["to the address you typed (the one thing it sends anywhere). It keeps .trackers, .worktree and .cache out of the host"] = "usage text naming the folders zn keeps out of the host; writes nothing",
+	},
+	["z-nile/go/cmd/zn/install.go"] = {
+		['cachePrefix := filepath.Join(rFence, ".cache") + string(filepath.Separator)'] = "a prefix compared with the install target's real path, to refuse installing under a spec fence's .cache; writes nothing",
+	},
+	["z-nile/go/cmd/zn/live_launcher.go"] = {
+		['liveBin := filepath.Join(liveRoot, ".cache", "bin", "znlive")'] = "the live layer's binary in the main checkout, only run; gobuild.sh builds it beside its name and renames it in",
+		['set["ZN_LIVE_DIR"] = filepath.Join(liveRoot, ".cache", "live")'] = "the live layer's state folder, a path in the daemon's environment; the launcher writes nothing there",
+	},
+	["z-nile/go/cmd/zn/main.go"] = {
 		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",
 		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
 	},
-	["z-nile/engine/recording.luau"] = {
-		['recording.FOCUS_FILE = ".cache/tracker-focus"'] = `sh.writeReplacing: {RENAMED}`,
+	["z-nile/go/cmd/zn/workui.go"] = {
+		['if dir := filepath.Dir(bin); filepath.Base(dir) == "bin" && filepath.Base(filepath.Dir(dir)) == ".cache" {'] = "a comparison of path names (is the binary <checkout>/.cache/bin/zn); writes nothing",
 	},
-	["z-nile/engine/spectrace.luau"] = {
-		['local MARKER = "/.cache/spec-trace/"'] = "c0441: prefix marker validated against each ZN_SPEC_TRACE entry's physical path (never writes outside .cache/spec-trace/<leaf>; writes via sh.writeReplacing)",
-		["`zn: ZN_SPEC_TRACE entry {entry} is not a .cache/spec-trace/<name> directory by its physical path`"] = "c0441: refusal message naming the required .cache/spec-trace/<name> physical path",
+	["z-nile/go/internal/assets/extract.go"] = {
+		['return filepath.Join(h, ".cache"), nil'] = "the user's cache root ($HOME/.cache) a standalone zn extracts its app into, under private 0700 folders it checks for links and owners (G1)",
 	},
-	["z-nile/watch-trace.luau"] = {
-		['local TRACE_REL = ".cache/spec-trace-out.tsv"'] = "c0441: trace output written by tests/run --trace-out via speccache.writeFileAtomic (symlink-safe O_CREAT|O_EXCL|O_NOFOLLOW rename), read and removed by watch-trace",
+	["z-nile/go/internal/cmd/approve/run.go"] = {
+		['func BaseDir(root string) string { return filepath.Join(root, ".cache", "approve") }'] = `f0423: the folder of the approval runs in the main checkout (ignored): a run folder under it is named only for a run id of the one shape, its files are {RENAMED}`,
 	},
-	["z-nile/engine/stamps.luau"] = {
-		["return `.cache/tracker-claim-{raftId}`"] = `the claim file, written with sh.writeReplacing: {RENAMED}`,
+	["z-nile/go/internal/cmd/board/board.go"] = {
+		['cache := filepath.Join(mainRoot, ".cache")'] = "the main checkout's folder itself, made with os.MkdirAll before the page is renamed in",
+		['pagePath = ".cache/board.html"'] = `the board page in the main checkout, {RENAMED}`,
 	},
-	["z-nile/engine/cmd/board.luau"] = {
-		['local out = given or ".cache/board.html"'] = `the board page, written with sh.writeReplacing: {RENAMED}`,
+	["z-nile/go/internal/cmd/board/facts.go"] = {
+		['home := filepath.Join(dir, ".cache", "dispatch")'] = "c0118: the board reads the dispatcher's run state (state.json, questions.md) to show it on a card; nothing is written",
 	},
-	["z-nile/engine/cmd/doctor.luau"] = {
-		['local at = string.find(cwd, "/.cache/", 1, true)'] = "a prefix compared with a CLI's real path (only a fake under .cache starts inside a check); nothing is written",
-		['return if at then string.sub(cwd, 1, at + 7) else cwd .. ".cache/"'] = "the same prefix; nothing is written",
-		["return `refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`"] = "a message",
+	["z-nile/go/internal/cmd/cli/env.go"] = {
+		['badErr := fmt.Errorf("zn: ZN_SPEC_TRACE entry %s is not a .cache/spec-trace/<name> directory by its physical path", entry)'] = "c0441: refusal message naming the required .cache/spec-trace/<name> physical path",
+		['specTraceMarker   = "/.cache/spec-trace/"'] = "c0441: prefix marker validated against each ZN_SPEC_TRACE entry's physical path (a trace is written only under .cache/spec-trace/<leaf>)",
 	},
-	["z-nile/engine/cmd/focus.luau"] = {
-		['fs.writeDir(".cache")'] = "the folder itself (fs.writeDir of an existing folder writes nothing)",
+	["z-nile/go/internal/cmd/deliveryutil/donetree.go"] = {
+		["var cacheDirRe = regexp.MustCompile(`\\.cache/([A-Za-z0-9_-]+)`)"] = "c0613/R0319 F6: regex matching .cache/<dir> in spec texts to detect fixture-folder collisions; writes nothing",
 	},
-	["z-nile/engine/cmd/idea.luau"] = {
-		['local at = string.find(cwd, "/.cache/", 1, true)'] = "a prefix compared with a CLI's real path (only a fake under .cache starts inside a check); nothing is written",
-		['return if at then string.sub(cwd, 1, at + 7) else cwd .. ".cache/"'] = "the same prefix; nothing is written",
-		["return `refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`"] = "a message",
-		["local primaryDir = `.cache/idea-run/{id}/{phase}`"] = "the idea stage's supervisor state for the primary attempt (pid, stdin, stop, measure); gitignored under this checkout's .cache, written by the runner the same way a dispatch step's state dir is",
-		["local fbDir = `.cache/idea-run/{id}/{phase}-{fb.cli}`"] = "f0612: isolated supervisor state for a quota-fallback idea attempt under this checkout's .cache",
+	["z-nile/go/internal/cmd/deliveryutil/recording.go"] = {
+		['bufPath := filepath.Join(top, ".cache", "measure.tsv")'] = "the checkout's measure buffer, read and folded into a ticket's spend; appended with O_APPEND|O_NOFOLLOW (spendutil)",
+		['const FocusFile = ".cache/tracker-focus"'] = `the focus file, {RENAMED}`,
 	},
-	["z-nile/engine/cmd/start.luau"] = {
-		['fs.writeDir(".cache")'] = "the folder itself (fs.writeDir of an existing folder writes nothing)",
+	["z-nile/go/internal/cmd/doctor/doctor.go"] = {
+		['if idx := strings.Index(cwd, "/.cache/"); idx >= 0 {'] = "a prefix compared with a CLI's real path (only a fake under .cache starts inside a check); nothing is written",
+		['return cwd + ".cache/"'] = "the same prefix; nothing is written",
+		['return cwd[:idx+len("/.cache/")]'] = "the same prefix; nothing is written",
+		['return fmt.Sprintf("refusing to start %s: inside a check run only a CLI under this checkout\'s .cache may start (found %s)", name, bin)'] = "a message",
 	},
-	["z-nile/engine/cmd/sync.luau"] = {
-		["fs.writeDir(`{mainRoot}/.cache`)"] = "the main checkout's folder itself before acquiring sync-board.lock (fs.writeDir of an existing folder writes nothing)",
-		["local lockPath = `{mainRoot}/.cache/sync-board.lock`"] = "c0609: opened O_RDWR|O_CREAT|O_NOFOLLOW with non-blocking flock so concurrent --board-only refreshes coalesce safely without following symlinks",
-		["fs.writeDir(`{root}/.cache`)"] = "the main checkout's folder itself (c0070's board refresh; fs.writeDir of an existing folder writes nothing)",
-		["sh.writeReplacing(`{root}/.cache/board.html`, page)"] = `the main checkout's board page (c0070's board refresh): {RENAMED}`,
+	["z-nile/go/internal/cmd/focus/focus.go"] = {
+		['cacheDir := filepath.Join(e.RepoRoot, ".cache")'] = `the folder itself (os.MkdirAll of an existing folder writes nothing); the focus file in it is {RENAMED}`,
 	},
-	["z-nile/engine/watchcmd.luau"] = {
-		["fs.writeDir(`{main}/.cache`)"] = "the main checkout's folder itself (fs.writeDir of an existing folder writes nothing); the kick's files go in its watch-net/ folder, which the fence guards",
+	["z-nile/go/internal/cmd/gostatus/load.go"] = {
+		['if name == ".cache" || name == ".git" || name == ".worktree" {'] = "skips .cache when walking the tree; writes nothing",
 	},
-	["z-nile/engine/board.luau"] = {
-		["local home = `{dir}/.cache/dispatch`"] = "c0118: the board reads the dispatcher's run state (state.json, questions.md) to show it on a card; nothing is written",
+	["z-nile/go/internal/cmd/idea/cmd.go"] = {
+		['driven, err := driveAndRecord(spec, filepath.Join(s.env.RepoRoot, ".cache", "idea-run", s.id, phase))'] = "the idea stage's supervisor state for the primary attempt (pid, stdin, stop, measure); gitignored under this checkout's .cache, written by the runner the same way a dispatch step's state dir is",
+		['fbDriven, derr := driveAndRecord(fb, filepath.Join(s.env.RepoRoot, ".cache", "idea-run", s.id, phase+"-"+fb.CLI))'] = "f0612: isolated supervisor state for a quota-fallback idea attempt under this checkout's .cache",
 	},
-	["z-nile/engine/dispatcher.luau"] = {
-		["checking: () -> boolean, -- inside a guarded run (a spec or a check.sh): only a CLI under .cache may start"] = "a comment in a type",
-		['local HOME = ".cache/dispatch"'] = `the dispatcher's run state (c0117) in the main checkout: state.json and the markers through sh.writeReplacing ({RENAMED}); the runner's pid file is a nested file the launcher creates`,
-		['local at = string.find(here, "/.cache/", 1, true)'] = "a prefix compared with a CLI's real path (c0117: only a fake under .cache starts inside a check); nothing is written",
-		['return if at then string.sub(here, 1, at + 7) else here .. ".cache/"'] = "the same prefix; nothing is written",
-		["`refusing to start {argv[1]}: inside a check run only a CLI under this checkout's .cache may start (found {bin})`"] = "a message",
+	["z-nile/go/internal/cmd/idutil/apply.go"] = {
+		['if _, _, code, err := cli.GitRun(ctx, root, env, "check-ignore", "--quiet", "--", ".cache"); err == nil && code == 0 {'] = "asks git whether .cache is ignored; writes nothing",
+		['var ownWork = []string{"--", ".", ":(exclude).cache"}'] = "a git pathspec leaving .cache out; writes nothing",
 	},
-	-- f0423: the approval runs, written only through approverun (a run id of the one shape names the folder)
-	["z-nile/engine/livecall.luau"] = {
-		["local bin = `{root}/.cache/bin/znlive`"] = "the live layer's binary (f0424), only read and run by livecall, never written: gobuild.sh builds it",
+	["z-nile/go/internal/cmd/livefacts/jsoncompat.go"] = {
+		['return filepath.Join(root, ".cache", "live")'] = "the live layer's state folder, read for its facts; nothing is written",
 	},
-	["z-nile/engine/approvewalk.luau"] = {
-		["return `{root}/.cache/live`"] = "f0437: the live layer's state folder in the main checkout (ignored), where approve --queue writes approvals.json for the app's Approvals view, through a temporary file and a rename; never written when the live layer is off (livecall.off) unless an absolute ZN_LIVE_DIR names another folder",
+	["z-nile/go/internal/cmd/metrics/metrics.go"] = {
+		["m.cachedRows[issue.ID] = rows"] = "a field name (cachedRows), not a path",
+		["rows, ok := m.cachedRows[issue.ID]"] = "a field name (cachedRows), not a path",
 	},
-	["z-nile/engine/approverun.luau"] = {
-		["return `{root}/.cache/approve`"] = `f0423: the folder of the approval runs in the main checkout (ignored): a run folder under it is named only for a run id of the one shape, its files are written with sh.writeReplacing ({RENAMED}), and old runs with no unapplied ruling are removed`,
+	["z-nile/go/internal/cmd/model/autospend.go"] = {
+		['logPath := filepath.Join(mainDir, ".cache", "dispatch", id, "filed.log")'] = `a dispatched step's filed log in the main checkout's dispatcher state, {RENAMED}`,
 	},
-	["z-nile/engine/workread.luau"] = {
-		["return `{mainCheckout}/.cache/work/carriers.tsv`"] = "f0399: who last asked work next for each item, in the main checkout; gitignored, one small file rewritten whole by work next",
-		["fs.writeDir(`{mainCheckout}/.cache/work`)"] = "the folder of that file",
-		["local file = `{dir}/.cache/tracker-claim-{raftId}`"] = "f0420: a read of the claim file `new raft`, `fold` and `recombine` leave in a worktree; nothing is written",
+	["z-nile/go/internal/cmd/model/model.go"] = {
+		['memo := wtDir + "/.cache/tracker-claim-" + targetID'] = "f0459: a read of the claim file a dispatched z-design or z-raft step's worktree holds; nothing is written",
 	},
-	["z-nile/engine/modelcmd.luau"] = {
-		["local memo = `{dir}/.cache/tracker-claim-{targetId}`"] = "f0459: a read of the claim file a dispatched z-design or z-raft step's worktree holds (`status <issue> preparing`, `new raft`, `fold`, `recombine` leave it), so the hand-off names a give-back only for a claim that worktree remembers; nothing is written",
+	["z-nile/go/internal/cmd/model/modelguard.go"] = {
+		['bufPath := filepath.Join(env.RepoRoot, ".cache", "measure.tsv")'] = "the checkout's measure buffer, only read",
 	},
-	["z-nile/engine/costrow.luau"] = {
-		["local path = `{root}/.cache/measure.tsv`"] = "the checkout's measure buffer; gitignored, appended by a gate, a spec run or ./zn run, and folded into a ticket only by commit, spend, done or land",
+	["z-nile/go/internal/cmd/run/measure.go"] = {
+		['cacheDir := filepath.Join(root, ".cache")'] = "the folder itself, made with os.Mkdir (never through a link) before the buffer line is appended with O_APPEND|O_NOFOLLOW",
+		['data, err := os.ReadFile(filepath.Join(root, ".cache", "tracker-focus"))'] = "a read of the focus file; nothing is written",
 	},
-	["z-nile/engine/history.luau"] = {
-		["local path = `{dir}/.cache/tracker-history.json`"] = `parsed git history for the current HEAD, read back on the next build and {RENAMED}`,
-		["local path = if fs.isDir(`{dir}/.cache`) then `{dir}/.cache/tracker-doneday.json` else nil"] = `the day each item reached origin/main (f0453, read by ./zn metrics only), read back while origin/main is unmoved and {RENAMED}`,
+	["z-nile/go/internal/cmd/specs/specs.go"] = {
+		['results := filepath.Join(home, ".cache", fmt.Sprintf("spec-results-%d.json", os.Getpid()))'] = "the run's results file, named for the orchestrator's pid; the runner (inside the jail) writes it, this reads and removes it (c0165)",
 	},
-	["z-nile/engine/goreach.luau"] = {
-		['if name == ".cache" or name == ".git" or name == ".worktree" then'] = "c0447: skips .cache when walking .luau files; writes nothing",
+	["z-nile/go/internal/cmd/spend/spend.go"] = {
+		['fmt.Fprintf(e.Stderr, "spend: the row is committed, but .cache/measure.tsv was not updated: %v\\n", berr)'] = "a message",
 	},
-	["z-nile/go-parity.luau"] = {
-		['[".cache"] = true,'] = "c0447: exclusion key when staging z-nile/ into a temp folder outside the checkout; writes nothing under .cache",
+	["z-nile/go/internal/cmd/spendutil/costrow.go"] = {
+		['cacheDir := filepath.Join(root, ".cache")'] = "the folder itself, made with os.MkdirAll before the buffer is appended with O_APPEND|O_NOFOLLOW",
+		['return filepath.Join(root, ".cache", "measure.tsv")'] = "the checkout's measure buffer; gitignored, appended with O_APPEND|O_NOFOLLOW by a gate, a spec run or ./zn run, and folded into a ticket only by commit, spend, done or land",
+	},
+	["z-nile/go/internal/cmd/spendutil/dispatchpending.go"] = {
+		['return filepath.Join(mainRoot, ".cache", "dispatch")'] = "the dispatcher's run state in the main checkout (c0117), read for the pending spend; nothing is written",
+	},
+	["z-nile/go/internal/cmd/spendutil/history.go"] = {
+		['cachePath = filepath.Join(dir, ".cache", "tracker-doneday.json")'] = `the day each item reached origin/main (f0453), read back while origin/main is unmoved and {RENAMED}`,
+		['cachePath = filepath.Join(dir, ".cache", "tracker-history.json")'] = `parsed git history for the current HEAD, read back on the next build and {RENAMED}`,
+		['if guardutil.IsDir(filepath.Join(dir, ".cache")) {'] = "a read: whether the folder exists; nothing is made",
+	},
+	["z-nile/go/internal/cmd/start/start.go"] = {
+		['cacheDir := filepath.Join(e.RepoRoot, ".cache")'] = `the folder itself (os.MkdirAll of an existing folder writes nothing); the claim file in it is {RENAMED}`,
+	},
+	["z-nile/go/internal/cmd/stateutil/claims.go"] = {
+		['return ".cache/tracker-claim-" + id'] = `the claim file, {RENAMED}`,
+	},
+	["z-nile/go/internal/cmd/stateutil/render.go"] = {
+		["board [--out PATH] [-O]                       write the tracker as one HTML page (default .cache/board.html)"] = "usage text",
+		["watch-kick [--wait S] [--start S] [--limit S]    start watch-net after a landing; returns once it has its worktree, or says why not (log: .cache/watch-net/)"] = "usage text: the net's log folder",
+	},
+	["z-nile/go/internal/cmd/staticcache/staticcache.go"] = {
+		['resolved = ".cache/globalTypes.d.luau"'] = "c0614: read-only SHA-256 hash of the downloaded globalTypes definitions; writes nothing",
+	},
+	["z-nile/go/internal/cmd/sync/sync.go"] = {
+		['cacheDir := filepath.Join(mainRoot, ".cache")'] = "c0609: the main checkout's folder itself before sync-board.lock is opened O_RDWR|O_CREAT|O_NOFOLLOW with a non-blocking flock",
+	},
+	["z-nile/go/internal/cmd/watchtrace/watchtrace.go"] = {
+		['traceRel = ".cache/spec-trace-out.tsv" // from z-nile/'] = "c0441: trace output written by tests/run --trace-out via speccache.writeFileAtomic (symlink-safe rename), read and removed by watch-trace",
+	},
+	["z-nile/go/internal/cmd/work/carriers.go"] = {
+		['return filepath.Join(mainRoot, ".cache", "work", "carriers.tsv")'] = `f0399: who last asked work next for each item, in the main checkout; gitignored, {RENAMED}`,
+	},
+	["z-nile/go/internal/cmd/work/livecall.go"] = {
+		['bin = filepath.Join(root, ".cache", "bin", "znlive")'] = "the live layer's binary (f0424), only run, never written: gobuild.sh builds it",
+	},
+	["z-nile/go/internal/host/front.go"] = {
+		['func (t *Tracker) HooksDir() string { return filepath.Join(t.Dir, ".cache", "nohooks") }'] = "f0428: an empty folder the host's git calls use for hooks, made by plainFolders after a link check",
+		['if err := plainFolders(t.Dir, ReasonWorktree, "Remove the link (zn makes the folder itself), then run the command again.", ".worktree", ".worktree/"+standingName, ".cache", ".cache/nohooks"); err != nil {'] = "f0428: plainFolders refuses a link or a file at each folder, then makes the plain folder",
+		['if err := plainFolders(t.Work, ReasonWorktree, "Remove the link (the engine makes the folder itself), then run the command again.", ".cache"); err != nil {'] = "f0428: plainFolders refuses a link or a file at .cache, then makes the plain folder",
+		['var ownedNames = []string{"zn", ".luaurc", ".config.luau", ".lune", "lune", ".models.toml", "scripts", ".cache", ".worktree"}'] = "names zn owns in a host checkout; writes nothing",
+		['var znFoldersOnDisk = map[string]bool{".cache": true, ".worktree": true}'] = "names zn keeps on disk in a host checkout; writes nothing",
+		['w, err := Open(tr.root, abs, filepath.Join(tr.root, ".cache", "nohooks"))'] = "f0428: the host's empty hooks folder, passed to Open, which refuses one outside the host's .cache",
+		['w, err := Open(tr.root, t.Work, filepath.Join(tr.root, ".cache", "nohooks"))'] = "f0428: the host's empty hooks folder, passed to Open, which refuses one outside the host's .cache",
+	},
+	["z-nile/go/internal/host/host.go"] = {
+		['cache, err := resolve(filepath.Join(r.root, ".cache"))'] = "f0428: resolves the host's .cache to check the hooks folder lies inside it; writes nothing",
+		['return nil, fmt.Errorf("host: hooks folder %q is not inside %q (the host\'s ignored .cache folder)", hooksDir, filepath.Join(r.root, ".cache"))'] = "a message",
+	},
+	["z-nile/go/internal/host/init.go"] = {
+		["Gitignore bool      // hide .tracker, .worktree and .cache in the host's tracked .gitignore instead of its info/exclude"] = "a field's comment",
+		['hostRepo, err := Open(root, root, filepath.Join(root, ".cache", "nohooks"))'] = "f0428: the host's empty hooks folder, passed to Open, which refuses one outside the host's .cache",
+		['return Open(dir, dir, filepath.Join(dir, ".cache", "nohooks"))'] = "f0428: the host's empty hooks folder, passed to Open, which refuses one outside the host's .cache",
+		['var znFolders = []string{".trackers/", ".worktree/", ".cache/"}'] = "ignore lines zn writes for a host; names, not paths it writes under",
+		['{".gitignore", "# machine-local state zn keeps in this checkout\\n.cache/\\nprompt.md\\n.worktree/\\n"},'] = "the text of a new host's .gitignore; names, not a path written under .cache",
+	},
+	["z-nile/go/internal/host/unusual.go"] = {
+		['ReasonTracked     Reason = "tracked-zn-folder" // the host already tracks a path under .tracker, .worktree or .cache'] = "a constant's comment",
+		['for _, zn := range []string{".trackers", ".worktree", ".cache"} {'] = "names zn checks a base does not track; writes nothing",
+		['out, err = r.git("ls-files", "-z", "--", spec+".trackers", spec+".worktree", spec+".cache")'] = "a git ls-files pathspec; writes nothing",
+		['return unusual(ReasonTracked, "the base %q tracks %q: zn keeps .trackers, .worktree and .cache out of the host, so no branch can start from it", rev, name)'] = "a message",
+		['return unusual(ReasonTracked, "the host already tracks %q: zn keeps .trackers, .worktree and .cache out of the host, so it cannot work here", p)'] = "a message",
+	},
+	["z-nile/go/internal/livecmd/serve.go"] = {
+		["root = filepath.Dir(filepath.Dir(real)) // the default state folder is <root>/.cache/live"] = "a comment after code; the line computes a root from a real path and writes nothing",
+	},
+	["z-nile/go/internal/proofcache/proofcache.go"] = {
+		['fb := filepath.Join(mainRoot, ".cache", "globalTypes.d.luau")'] = "c0613: read-only linked-worktree fallback SHA-256 hash of the main checkout's globalTypes definitions; writes nothing",
+		['if defsPath == "" || defsPath == ".cache/globalTypes.d.luau" {'] = "c0613: default globalTypes path check before the linked-worktree main fallback; writes nothing",
+		['if f == ".cache" || strings.HasPrefix(f, ".cache/") || strings.Contains(f, "/.cache/") ||'] = "c0613: exclusion predicate matching .cache paths; writes nothing",
+		['resolved = ".cache/globalTypes.d.luau"'] = "c0613: read-only SHA-256 hash of the downloaded globalTypes definitions; writes nothing",
+		['return home + "/.cache/zn/proofs"'] = "c0613: user proof cache dir under HOME/.cache/zn/proofs; verified symlink-safe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
+	},
+	["z-nile/go/internal/setup/setup.go"] = {
+		['p := filepath.Join(root, ".cache", "zn", "seen-models.json")'] = "the models a setup has seen, in the checkout's .cache/zn; written to a temporary file beside it and renamed in",
+		['r, err := host.Open(root, root, filepath.Join(root, ".cache", "nohooks"))'] = "f0428: the host's empty hooks folder, passed to Open, which refuses one outside the host's .cache",
+		['r, err := host.Open(trDir, trDir, filepath.Join(trDir, ".cache", "nohooks"))'] = "f0428: the tracker checkout's empty hooks folder, passed to Open, which refuses one outside its .cache",
+		['var inRepoIgnoreLines = []string{".worktree/", ".cache/", "/.trackers/*/rafts/active/*/prompt.md"}'] = "ignore lines setup writes; names, not paths it writes under",
+	},
+	["z-nile/go/internal/staticcache/staticcache.go"] = {
+		['return clean + "/.cache/zn/static-pass"'] = "c0614: user cache dir under HOME/.cache/zn/static-pass; verified symlink-safe and written atomically via O_CREAT|O_EXCL|O_NOFOLLOW + rename(2)",
+		['return path == ".cache" || strings.HasPrefix(path, ".cache/") || strings.HasSuffix(path, "/.cache") ||'] = "c0614: exclusion predicate matching .cache paths; writes nothing",
+		['strings.Contains(path, "/.cache/") || path == ".worktree" || strings.HasPrefix(path, ".worktree/")'] = "c0614: exclusion predicate matching a /.cache/ component; writes nothing",
+	},
+	["z-nile/go/internal/testpool/pool.go"] = {
+		['cacheDir := filepath.Join(cwd, ".cache")'] = "f0616: the jailed pool worker's own .cache, whose top-level links it unlinks and whose gh-none folder it makes; nothing is written through a link",
+	},
+	["z-nile/go/internal/testpool/types.go"] = {
+		['"GH_CONFIG_DIR="+filepath.Join(here, ".cache", "gh-none"),'] = "f0616: a path in the jailed worker's environment (fence.sh's empty gh configuration); writes nothing",
+		['ceilingCaches = append(ceilingCaches, stripTrailingSlash(d)+"/.cache")'] = "f0616: a path in GIT_CEILING_DIRECTORIES; writes nothing",
+		['ceilingCaches = append(ceilingCaches, stripTrailingSlash(opts.Here)+"/.cache")'] = "f0616: a path in GIT_CEILING_DIRECTORIES; writes nothing",
+	},
+	["z-nile/go/internal/watchmap/vacuous.go"] = {
+		['if seg == ".cache" {'] = "skips .cache when walking specs; writes nothing",
+	},
+	["z-nile/go/internal/watchmap/watch.go"] = {
+		['func FilesDir(main string) string { return main + "/.cache/watch-net" }'] = "d0383: the net's files folder in the main checkout (a path the kick and the net write under; the fence guards it)",
+	},
+	["z-nile/go/internal/where/where.go"] = {
+		['b, err2 := RealPath(filepath.Join(root, ".cache", "live"))'] = "the live layer's state folder, resolved to compare; nothing is written",
+		['return filepath.Join(main, ".cache", "live"), nil'] = "the live layer's state folder in the main checkout; the live daemon writes its files there",
 	},
 }
 
@@ -269,9 +377,9 @@ cachepaths.ALLOWED = ALLOWED
 
 export type ExternalDir = { file: string, why: string }
 
--- File-anchored .cache/<dir> runtime/harness folders outside cachepaths.ALLOWED (tests/ is in cachepaths.SKIP,
--- and cachepaths.files() scans only .luau and .sh, not .go). Acceptance specs verify each backing file exists and
--- still contains its folder token.
+-- File-anchored .cache/<dir> runtime/harness folders outside cachepaths.ALLOWED (tests/ is in cachepaths.SKIP, and a
+-- folder a Go file names only through a variable has no reviewed line of its own). Acceptance specs verify each
+-- backing file exists and still contains its folder token.
 cachepaths.EXTERNAL_DIRS = {
 	sim = {
 		file = "pickman/tests/lib/sim.luau",
@@ -282,8 +390,8 @@ cachepaths.EXTERNAL_DIRS = {
 		why = "the spec runner's per-home lock (.cache/tests-run.lock, outside cachepaths.ALLOWED because z-nile/tests is skipped)",
 	},
 	zn = {
-		file = "z-nile/go/internal/payload/safe.go",
-		why = "the Go zn payload cache ($HOME/.cache/zn, outside cachepaths.ALLOWED because cachepaths.files() scans only .luau and .sh)",
+		file = "z-nile/go/internal/assets/extract.go",
+		why = "the standalone Go zn's per-user asset cache ($HOME/.cache/zn/<asset-id>, joined from a variable in extract.go, so no reviewed line names it)",
 	},
 } :: { [string]: ExternalDir }
 
@@ -291,13 +399,18 @@ cachepaths.EXTERNAL_DIRS = {
 cachepaths.TOP_FILES = { ["tracker-focus"] = true } :: { [string]: boolean }
 
 local CACHE_DIR_PAT = "%." .. "cache/([%w_%-]+)()"
+-- Go's form of the same path (c0524): filepath.Join(..., ".cache", "<dir>"), the folder as its own quoted argument
+local GO_CACHE_DIR_PAT = '"%.' .. 'cache",%s*"([%w_%-]+)"()'
+-- what may follow a Go folder argument: the next argument or the call's end
+local GO_DELIM: { [string]: boolean } = { [","] = true, [")"] = true }
 local DIR_DELIM: { [string]: boolean } =
 	{ [""] = true, ["/"] = true, ['"'] = true, ["'"] = true, ["`"] = true, [" "] = true, [")"] = true }
 
 -- Derives the set of exempt .cache/<dir> runtime folders from an `allowed` table (pure over `allowed`) plus
 -- cachepaths.EXTERNAL_DIRS. Scans only the reviewed source lines (keys of allowed[path], never reason strings) and
 -- accepts a token only when followed by `/` or a closing delimiter (rejecting `.`, `{`, `$`, `%`, etc.), not ending
--- with `-` or `_`, and not listed in cachepaths.TOP_FILES.
+-- with `-` or `_`, and not listed in cachepaths.TOP_FILES. A Go line's `filepath.Join(..., ".cache", "<dir>")`
+-- (GO_CACHE_DIR_PAT) names <dir> as a whole argument: it counts when the next argument or the call's end follows.
 function cachepaths.sharedDirs(allowed: { [string]: { [string]: string } }): { [string]: boolean }
 	local out: { [string]: boolean } = {}
 	for dir in cachepaths.EXTERNAL_DIRS do
@@ -310,6 +423,14 @@ function cachepaths.sharedDirs(allowed: { [string]: { [string]: string } }): { [
 				local after = string.sub(line, idx, idx)
 				local tail = string.sub(dir, -1)
 				if DIR_DELIM[after] and tail ~= "-" and tail ~= "_" and not cachepaths.TOP_FILES[dir] then
+					out[dir] = true
+				end
+			end
+			for dir, stop in string.gmatch(line, GO_CACHE_DIR_PAT) do
+				local idx = tonumber(stop) :: number
+				local after = string.match(string.sub(line, idx), "^%s*(.)") or ""
+				local tail = string.sub(dir, -1)
+				if GO_DELIM[after] and tail ~= "-" and tail ~= "_" and not cachepaths.TOP_FILES[dir] then
 					out[dir] = true
 				end
 			end

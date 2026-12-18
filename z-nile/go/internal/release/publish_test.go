@@ -151,7 +151,7 @@ func TestPublishDryRunAndFullRelease(t *testing.T) {
 			return []byte("built\n"), nil
 		},
 		VersionRunner: func(_ context.Context, _ string) (string, error) {
-			return "zn " + commit[:12] + " darwin/arm64 payload p lune s (bin pin) z-nile " + commit + "\n", nil
+			return "zn " + commit[:12] + " darwin/arm64 native z-nile " + commit + "\n", nil
 		},
 	})
 	if err != nil {
@@ -217,7 +217,7 @@ func TestPublishDryRunAndFullRelease(t *testing.T) {
 			return nil, nil
 		},
 		VersionRunner: func(_ context.Context, _ string) (string, error) {
-			return "zn " + commit[:12] + " darwin/arm64 payload p lune s (bin pin) z-nile " + commit + "\n", nil
+			return "zn " + commit[:12] + " darwin/arm64 native z-nile " + commit + "\n", nil
 		},
 	})
 	if err != nil {
@@ -284,7 +284,7 @@ func TestPublishResolvesRelativeOutDir(t *testing.T) {
 			},
 			VersionRunner: func(_ context.Context, binPath string) (string, error) {
 				gotVerBin = binPath
-				return "zn " + commit[:12] + " darwin/arm64 payload p lune s (bin pin) z-nile " + commit + "\n", nil
+				return "zn " + commit[:12] + " darwin/arm64 native z-nile " + commit + "\n", nil
 			},
 		})
 		if err != nil {

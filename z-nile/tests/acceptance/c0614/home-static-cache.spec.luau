@@ -146,7 +146,11 @@ return t.spec("c0614 AC2: per-home tree-SHA rojo and luau-lsp static cache", fun
 	it(
 		"check.sh --static and --affected cache passing rojo sourcemap, rojo build, and luau-lsp analyze per home and never cache failures",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/static-cache.luau`), "missing z-nile/static-cache.luau")
+			-- c0524: the static cache is Go (z-nile/go/internal/cmd/staticcache); z-nile/static-cache.luau is gone
+			t.assert(
+				fs.isFile(`{TOP}/z-nile/go/internal/cmd/staticcache/staticcache.go`),
+				"missing the Go static cache"
+			)
 			local repo, env, log, cacheDir = makeRepo("reuse")
 
 			-- 1. Cold run for pickman and snake: runs rojo sourcemap, rojo build, and luau-lsp analyze
@@ -205,7 +209,11 @@ return t.spec("c0614 AC2: per-home tree-SHA rojo and luau-lsp static cache", fun
 	it(
 		"home cache invalidates on home edit, shared arcade change, .luaurc change, tool version pin change, corrupt or symlinked receipt, --full, and ZN_STATIC_CACHE=off",
 		function()
-			t.assert(fs.isFile(`{TOP}/z-nile/static-cache.luau`), "missing z-nile/static-cache.luau")
+			-- c0524: the static cache is Go (z-nile/go/internal/cmd/staticcache); z-nile/static-cache.luau is gone
+			t.assert(
+				fs.isFile(`{TOP}/z-nile/go/internal/cmd/staticcache/staticcache.go`),
+				"missing the Go static cache"
+			)
 			local repo, env, log, cacheDir = makeRepo("invalidate")
 
 			-- Populate cache for pickman and snake

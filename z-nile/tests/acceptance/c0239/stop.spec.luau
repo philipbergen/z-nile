@@ -1,5 +1,5 @@
 --!strict
--- c0239 AC6. `z-nile/specs scope` takes no paths: it reads the change set the affected gate itself selects
+-- c0239 AC6. `z-nile/specs scope` (c0524: `./zn specs scope`, the Go zn's) takes no paths: it reads the change set the affected gate itself selects
 -- from (the branch against its base, plus uncommitted and untracked files) and prints one project name only when the
 -- selector's answer for that whole set is a non-empty selection inside that project, every changed path lies under
 -- that project's home or tracker root, and nothing forces a full run; otherwise ALL.
@@ -63,16 +63,13 @@ local function touch(dir: string, rel: string)
 	end
 end
 
--- touches the files, runs `lune run z-nile/specs -- scope` in the fixture, resets; its success and stdout
+-- touches the files, runs `./zn specs scope` in the fixture, resets; its success and stdout
+-- c0524 override: the scope command is the Go zn's (z-nile/specs.luau is deleted), run through the fixture's ./zn
 local function scope(dir: string, changed: { string }): (boolean, string)
 	for _, p in changed do
 		touch(dir, p)
 	end
-	local r = process.exec(
-		"lune",
-		{ "run", "z-nile/specs", "--", "scope" },
-		{ cwd = dir, env = gatefix.env(dir) }
-	)
+	local r = process.exec(`{dir}/zn`, { "specs", "scope" }, { cwd = dir, env = gatefix.env(dir) })
 	reset(dir)
 	return r.ok, gatefix.trim(r.stdout)
 end
@@ -94,11 +91,12 @@ return t.spec("c0239 the scope command", function(it)
 		end
 		expectScope({ "pickman/src/A.luau" }, "pickman")
 		expectScope({ "pickman/src/A.luau", "pickman/tests/unit/a.spec.luau" }, "ALL")
-		expectScope({ "z-nile/lib/changed.luau" }, "ALL") -- a forcing path
+		-- c0524 override: z-nile/lib/changed.luau is deleted; any tooling file outside its specs and docs forces
+		expectScope({ "z-nile/lib/cpu.sh" }, "ALL") -- a forcing path
 		expectScope({ "scripts/other.sh" }, "ALL") -- outside every home: the change set the hook never passed on
 		expectScope({ "zn" }, "ALL")
 		expectScope({ "pickman/default.project.json" }, "ALL")
-		expectScope({ "pickman/src/A.luau", "z-nile/lib/changed.luau" }, "ALL") -- one path forces, the rest do not narrow
+		expectScope({ "pickman/src/A.luau", "z-nile/lib/cpu.sh" }, "ALL") -- one path forces, the rest do not narrow
 		expectScope({ "pickman/src/A.luau", "scripts/other.sh" }, "ALL")
 		expectScope({ "pickman/src/NoSpecReadsThis.luau" }, "ALL") -- an empty selection is not a project
 		-- a committed change on the branch counts like an uncommitted one
@@ -112,7 +110,8 @@ return t.spec("c0239 the scope command", function(it)
 			-- a z-nile spec declares a pickman file as an input: a game change still selects no tooling spec
 			gatefix.write(`{d}/z-nile/tests/inputs.tsv`, "tests/unit/zdecl.spec.luau\tpickman/src/A.luau\n")
 			gatefix.write(`{d}/z-nile/tests/unit/zdecl.spec.luau`, "--!strict\nreturn {}\n")
-			gatefix.write(`{d}/z-nile/tests/unit/zdecl.watch.txt`, "z-nile/lib/select.luau\n")
+			-- c0524 override: the watched tooling file is one that survives (z-nile/lib/select.luau is deleted)
+			gatefix.write(`{d}/z-nile/tests/unit/zdecl.watch.txt`, "z-nile/lib/fence.sh\n")
 		end)
 		local ok, out = scope(dir, { "pickman/src/A.luau" })
 		t.expect(ok).toBe(true)
@@ -138,7 +137,7 @@ return t.spec("c0239 the scope command", function(it)
 		local dir = fixture("star", function(d: string)
 			gatefix.write(`{d}/z-nile/tests/inputs.tsv`, "tests/unit/zstar.spec.luau\t*\n")
 			gatefix.write(`{d}/z-nile/tests/unit/zstar.spec.luau`, "--!strict\nreturn {}\n")
-			gatefix.write(`{d}/z-nile/tests/unit/zstar.watch.txt`, "z-nile/lib/select.luau\n")
+			gatefix.write(`{d}/z-nile/tests/unit/zstar.watch.txt`, "z-nile/lib/fence.sh\n")
 		end)
 		local ok, out = scope(dir, { "pickman/src/A.luau" })
 		t.expect(ok).toBe(true)

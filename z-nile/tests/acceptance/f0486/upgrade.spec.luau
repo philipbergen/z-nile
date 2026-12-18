@@ -27,14 +27,15 @@ local function buildPair(base: string, home: string): (string, string, string, s
 	zn.copyTooling(repo)
 	engine.empty(repo)
 	local cOld = zn.commit(repo, "old z-nile")
-	local bOld = zn.build("upgrade-old", zn.hostLuneArgs(), repo, home)
+	local bOld = zn.build("upgrade-old", {}, repo, home)
 	if not bOld.ok then
 		error(`old build failed: {bOld.stderr}`, 2)
 	end
 
-	fs.writeFile(`{repo}/z-nile/roots.luau`, fs.readFile(`{repo}/z-nile/roots.luau`) .. "\n-- new release\n")
+	-- c0524: a z-nile/ edit that survives the cutover (z-nile/roots.luau is gone)
+	fs.writeFile(`{repo}/z-nile/README.md`, fs.readFile(`{repo}/z-nile/README.md`) .. "\nnew release\n")
 	local cNew = zn.commit(repo, "new z-nile")
-	local bNew = zn.build("upgrade-new", zn.hostLuneArgs(), repo, home)
+	local bNew = zn.build("upgrade-new", {}, repo, home)
 	if not bNew.ok then
 		error(`new build failed: {bNew.stderr}`, 2)
 	end

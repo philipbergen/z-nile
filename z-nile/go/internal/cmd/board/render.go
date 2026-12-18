@@ -3,7 +3,6 @@ package board
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,10 +17,8 @@ const (
 	MarkedPath = "z-nile/vendor/marked.umd.js"
 	// MarkedSHA256 pins that renderer.
 	MarkedSHA256 = "21568877a938d2c4e7d74e27f18e60da96bb73a68809610ca39216e1efebae62"
-	// TemplatePath is the page's template.
-	TemplatePath = "z-nile/engine/board.html"
-	// CutoverTemplatePath is where the template lives once the Luau engine is gone.
-	CutoverTemplatePath = "z-nile/templates/board.html"
+	// TemplatePath is the page's template (z-nile/engine/board.html until the engine became Go, c0524).
+	TemplatePath = "z-nile/templates/board.html"
 )
 
 var (
@@ -44,12 +41,9 @@ func InlineMarked(js string) string {
 	return sourceMapRe.ReplaceAllLiteralString(js, "\n")
 }
 
-// readTemplate reads the template from the checkout: from its place after the cutover only when the first one is not there at all.
+// readTemplate reads the template from the checkout.
 func readTemplate(root string) (string, error) {
 	raw, err := os.ReadFile(filepath.Join(root, TemplatePath))
-	if errors.Is(err, fs.ErrNotExist) {
-		raw, err = os.ReadFile(filepath.Join(root, CutoverTemplatePath))
-	}
 	return string(raw), err
 }
 

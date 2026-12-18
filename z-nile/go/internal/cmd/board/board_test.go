@@ -260,13 +260,14 @@ func TestBodyOf(t *testing.T) {
 func checkout(t *testing.T) (string, guardutil.Env, *bytes.Buffer) {
 	t.Helper()
 	root := t.TempDir()
-	copied := map[string]string{MarkedPath: MarkedPath, TemplatePath: TemplatePath}
-	for rel, from := range copied {
-		raw, err := os.ReadFile(filepath.Join("../../../../..", from))
+	for _, from := range []string{MarkedPath, TemplatePath} {
+		// read from the z-nile home above the module, never the checkout above it: AC7 of c0524 runs a copy of go/ with
+		// its home's files beside it
+		raw, err := os.ReadFile(filepath.Join("../../../..", strings.TrimPrefix(from, "z-nile/")))
 		if err != nil {
 			t.Fatal(err)
 		}
-		put(t, root, rel, string(raw))
+		put(t, root, from, string(raw))
 	}
 	doc := func(id, front, body string) string {
 		return "---\nid: " + id + "\n" + front + "\n---\n\n" + body + "\n"
@@ -341,22 +342,27 @@ func TestBuildHTML(t *testing.T) {
 	}
 }
 
-func TestTemplateFallback(t *testing.T) {
+// The template has one place, z-nile/templates/board.html: the engine's old place is never read (R0319
+// final-review-001 F9), and a template that cannot be read is an error.
+func TestTemplateHasOnePlace(t *testing.T) {
 	root, env, _ := checkout(t)
-	if err := os.MkdirAll(filepath.Join(root, "z-nile/templates"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Rename(filepath.Join(root, TemplatePath), filepath.Join(root, CutoverTemplatePath)); err != nil {
-		t.Fatal(err)
-	}
 	if _, _, _, err := BuildHTML(context.Background(), env, root, Deps{}); err != nil {
-		t.Errorf("the template's place after the cutover: %v", err)
+		t.Errorf("the template's place: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "z-nile/engine"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(root, TemplatePath), filepath.Join(root, "z-nile/engine/board.html")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := BuildHTML(context.Background(), env, root, Deps{}); err == nil {
+		t.Error("a template at the retired engine's place was read")
 	}
 	if err := os.Mkdir(filepath.Join(root, TemplatePath), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, _, err := BuildHTML(context.Background(), env, root, Deps{}); err == nil {
-		t.Error("a template that is there and cannot be read fell back to the other")
+		t.Error("a template that is there and cannot be read was taken")
 	}
 	put(t, root, MarkedPath, "evil()")
 	if _, _, _, err := BuildHTML(context.Background(), env, root, Deps{}); err == nil || !strings.Contains(err.Error(), "pinned") {

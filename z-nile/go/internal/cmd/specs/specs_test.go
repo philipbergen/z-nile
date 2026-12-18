@@ -58,6 +58,30 @@ func TestRunRecordsGreenCases(t *testing.T) {
 	}
 }
 
+// A suspended spec's record (tests/lib/suspend.luau's skipRecord) has no cases, which Lune encodes as {}: it is a result,
+// as the Luau original's type(rec.cases) == "table" took it (c0524: finish runs the Go form). A case list that is an
+// object with keys is still out of shape.
+func TestRunTakesASkipRecord(t *testing.T) {
+	skip := `{"files":[{"file":"tests/fast.spec.luau","loaded":true,"cases":{},"detail":"SKIP tests/fast.spec.luau: suspended","seconds":0}]}`
+	env, out, errOut := fixture(t, skip, "0")
+	if code := Run(context.Background(), env, []string{"run", "--project", "z-nile", "--out", "out.txt", "--", "tests/fast.spec.luau"}); code != 0 {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	got, err := os.ReadFile(filepath.Join(env.RepoRoot, "out.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "z-nile/tests/fast.spec.luau\n"; string(got) != want {
+		t.Errorf("the results file is %q, want %q", got, want)
+	}
+	keyed := `{"files":[{"file":"tests/fast.spec.luau","loaded":true,"cases":{"a":{"name":"a","ok":true}}}]}`
+	env, out, _ = fixture(t, keyed, "0")
+	if code := Run(context.Background(), env, []string{"run", "--project", "z-nile", "--out", "out.txt", "--", "tests/fast.spec.luau"}); code != 1 ||
+		out.String() != "FAIL tests/fast.spec.luau: no result for it\n" {
+		t.Errorf("a keyed case table: exit %d, stdout %q", code, out)
+	}
+}
+
 func TestRunPicksTheTier(t *testing.T) {
 	slowDoc := `{"files":[{"file":"tests/d/slow.spec.luau","loaded":true,"cases":[]}]}`
 	for name, c := range map[string]struct {
@@ -91,7 +115,7 @@ func TestRunFailsClosed(t *testing.T) {
 		"results that do not parse": {"{", "0", "results file missing\n", 1},
 		"another file's record":     {`{"files":[{"file":"tests/x.spec.luau","loaded":true,"cases":[]}]}`, "0", "FAIL tests/fast.spec.luau: no result for it\n", 1},
 		"a record out of shape":     {`{"files":[{"file":"tests/fast.spec.luau","loaded":true,"cases":[{"name":1,"ok":true}]}]}`, "0", "FAIL tests/fast.spec.luau: no result for it\n", 1},
-		"the runner's lock held":    {"", "75", "", 75},
+		"a runner that exits 75":    {"", "75", "results file missing\n", 1}, // c0545: no lock code
 	} {
 		t.Run(name, func(t *testing.T) {
 			env, out, errOut := fixture(t, c.doc, c.runner)

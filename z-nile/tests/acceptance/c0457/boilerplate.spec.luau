@@ -16,10 +16,11 @@ local DISPATCH_STEPS = { "z-idea", "z-design", "z-raft", "z-code" }
 local ALIASES: { [string]: boolean } = { ["z-run"] = true, ["z-ticket"] = true }
 
 -- every registered project's skills folder, from z-nile/roots (the registry reader)
+-- c0524 override: the registry reader is the Go zn's `./zn roots` (z-nile/roots.luau is deleted)
 local function skillFolders(): { string }
-	local r = process.exec("lune", { "run", `{TOP}/z-nile/roots`, "--", "--projects" }, { cwd = TOP })
+	local r = process.exec(`{TOP}/zn`, { "roots", "--projects" }, { cwd = TOP })
 	if not r.ok then
-		error(`z-nile/roots failed: {r.stderr}`, 2)
+		error(`zn roots failed: {r.stderr}`, 2)
 	end
 	local out: { string } = {}
 	for line in string.gmatch(r.stdout .. "\n", "([^\n]*)\n") do

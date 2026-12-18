@@ -277,7 +277,8 @@ func TestNoSharedDaemonStartedUnderACPULimit(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(fakeMain, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	c := exec.Command("/bin/sh", "-c", `ulimit -t 600 && exec "$0" -test.run='^TestAutostartUnderCPULimitHelper$'`, os.Args[0])
+	// any hard limit will do: a lower one inherited (AC7 of c0524 runs the suite under 360 s) is kept
+	c := exec.Command("/bin/sh", "-c", `{ ulimit -t 600 || ulimit -t "$(ulimit -Ht)"; } 2>/dev/null && exec "$0" -test.run='^TestAutostartUnderCPULimitHelper$'`, os.Args[0])
 	c.Dir = fakeMain
 	var env []string
 	for _, kv := range os.Environ() {

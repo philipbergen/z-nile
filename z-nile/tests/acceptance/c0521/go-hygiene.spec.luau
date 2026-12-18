@@ -211,6 +211,8 @@ return t.spec("c0521 AC6 Go hygiene, cmd/zn routing tests, and reach-check", fun
 				.toBe(true)
 
 			-- 4. cmd/zn routing tests (wave_a_test.go incl. TestWaveAHostRefusal for payload & payload-less host refusal + TestNativeGoCommands + TestABuildWithoutAPayload)
+			-- c0524 (R5): reap passes no front door, so TestWaveAHostRefusal became TestWaveAReapRunsInAHost (a standalone and
+			-- a checkout's zn), and TestABuildWithoutAPayload went with the payload
 			local cmdRes = process.exec("perl", {
 				"-e",
 				'$SIG{HUP} = "DEFAULT"; exec @ARGV',
@@ -226,16 +228,15 @@ return t.spec("c0521 AC6 Go hygiene, cmd/zn routing tests, and reach-check", fun
 				error(`go test ./cmd/zn failed:\n{cmdRes.stdout}\n{cmdRes.stderr}`, 2)
 			end
 			t.expect(string.find(cmdRes.stdout, "--- PASS: TestWaveA", 1, true) ~= nil).toBe(true)
-			t.expect(string.find(cmdRes.stdout, "--- PASS: TestWaveAHostRefusal", 1, true) ~= nil).toBe(true)
+			t.expect(string.find(cmdRes.stdout, "--- PASS: TestWaveAReapRunsInAHost", 1, true) ~= nil)
+				.toBe(true)
 
-			-- 5. reach-check passes once c0447 has landed
-			if fs.isFile(`{top}/z-nile/reach-check.luau`) then
-				local rc = process.exec("lune", { "run", "z-nile/reach-check" }, { cwd = top })
-				if not rc.ok then
-					error(`reach-check failed:\n{rc.stdout}\n{rc.stderr}`, 2)
-				end
-				t.expect(rc.ok).toBe(true)
+			-- 5. reach-check passes (c0524: the Go ./zn reach-check replaced z-nile/reach-check.luau)
+			local rc = process.exec(`{top}/zn`, { "reach-check" }, { cwd = top })
+			if not rc.ok then
+				error(`reach-check failed:\n{rc.stdout}\n{rc.stderr}`, 2)
 			end
+			t.expect(rc.ok).toBe(true)
 		end
 	)
 end)

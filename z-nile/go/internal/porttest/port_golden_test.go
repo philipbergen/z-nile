@@ -28,7 +28,30 @@ import (
 	"znile/internal/gitx"
 )
 
-// portTop is the checkout this file lies in.
+// portHome is the z-nile home this module lies in: the folder whose go/ it is. Fixtures, the binary and the files a
+// fixture copies come from there and nowhere above it, so a copy of the home (AC7 of c0524: go/ with the home's files
+// beside it, under the checkout's .cache) runs whole inside the copy.
+func portHome(t testing.TB) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir, err = filepath.EvalSymlinks(dir); err != nil {
+		t.Fatal(err)
+	}
+	for d := dir; d != "/" && d != "."; d = filepath.Dir(d) {
+		if _, err := os.Stat(filepath.Join(d, "go", "go.mod")); err == nil {
+			if _, err := os.Stat(filepath.Join(d, "go", "cmd", "zn")); err == nil {
+				return d
+			}
+		}
+	}
+	t.Fatalf("no z-nile home above %s", dir)
+	return ""
+}
+
+// portTop is the checkout this file lies in (TestPortBothForms alone: it runs both forms on the checkout itself).
 func portTop(t testing.TB) string {
 	t.Helper()
 	dir, err := os.Getwd()
@@ -55,16 +78,16 @@ var (
 	portBuildErr error
 )
 
-// portBin is the zn binary under test.
-func portBin(t testing.TB, top string) string {
+// portBin is the zn binary under test, built from the home's go/ into its .cache.
+func portBin(t testing.TB, home string) string {
 	t.Helper()
 	if b := os.Getenv("ZN_PORT_BIN"); b != "" {
 		return b
 	}
 	portBuild.Do(func() {
-		out := filepath.Join(top, ".cache", "port", fmt.Sprintf("zn-%d", os.Getpid()))
+		out := filepath.Join(home, ".cache", "port", fmt.Sprintf("zn-%d", os.Getpid()))
 		cmd := exec.Command("go", "build", "-buildvcs=false", "-o", out, "./cmd/zn")
-		cmd.Dir = filepath.Join(top, "z-nile", "go")
+		cmd.Dir = filepath.Join(home, "go")
 		msg, err := cmd.CombinedOutput()
 		portBuilt = out
 		if err != nil {
@@ -86,10 +109,10 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// fx is one fixture: a bare origin, a main checkout and a second clone, all under <checkout>/.cache/port/<case>.
+// fx is one fixture: a bare origin, a main checkout and a second clone, all under <z-nile home>/.cache/port/<case>.
 type fx struct {
 	t      *testing.T
-	top    string // the real checkout
+	top    string // the real z-nile home (portHome), or the checkout for TestPortBothForms
 	base   string // the fixture's folder
 	main   string // the fixture's main checkout
 	origin string
@@ -102,13 +125,11 @@ type fx struct {
 }
 
 const portStub = `#!/bin/sh
-# the fixture's zn: the Luau engine of ZN_PORT_LUAU, or the Go binary ZN_PORT_GO
+# the fixture's zn: the Go binary ZN_PORT_GO (c0524: the Luau engine is gone)
 top=$(cd "$(dirname "$0")" && pwd -P)
 here=$(pwd -P)
 case "$here/" in "$top"/*) rel=${here#"$top"}; rel=${rel#/} ;; *) rel= ;; esac
 export ZN_TOP="$top" ZN_CWD="$rel"
-if [ -n "${ZN_PORT_LUAU:-}" ] && [ "${1:-}" = run ]; then shift; exec perl "$top/z-nile/lib/bounded.pl" "$@"; fi
-if [ -n "${ZN_PORT_LUAU:-}" ]; then cd "$top" && exec "$ZN_PORT_LUNE" run "$ZN_PORT_LUAU/z-nile/engine/main" -- "$@"; fi
 exec "$ZN_PORT_GO" "$@"
 `
 
@@ -474,7 +495,8 @@ type step struct {
 
 // scripts are the commands zn never had in Luau: each ran as its own Lune script.
 var scripts = map[string]bool{"affected": true, "roots": true, "local-limit": true, "reach-check": true, "watch-check": true,
-	"watch-trace": true, "vacuous-exempt": true, "guard-bash": true, "specs": true}
+	"watch-trace": true, "vacuous-exempt": true, "guard-bash": true, "specs": true,
+	"settings": true, "proof-cache": true, "static-cache": true}
 
 // zn runs one command and adds its command line, exit code and output to the record.
 func (f *fx) zn(s step) int {
@@ -513,7 +535,8 @@ func (f *fx) zn(s step) int {
 		name, args = "sh", []string{"-c", "(n=0; while [ $n -lt 100 ]; do sleep 1; printf 'y\\n' || exit 0; n=$((n+1)); done) | " + form}
 	}
 	if s.cpu > 0 {
-		name, args = "sh", append([]string{"-c", fmt.Sprintf("ulimit -t %d && exec \"$@\"", s.cpu), "sh", name}, args...)
+		// a lower hard limit inherited (AC7 of c0524 runs the suite under 360 s) is kept: the step's limit cannot rise above it
+		name, args = "sh", append([]string{"-c", fmt.Sprintf("{ ulimit -t %d || ulimit -t \"$(ulimit -Ht)\"; } 2>/dev/null && exec \"$@\"", s.cpu), "sh", name}, args...)
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir, cmd.Env = dir, f.env(s.env)
@@ -642,7 +665,7 @@ type portCase struct {
 
 func newFx(t *testing.T, c portCase, luau string) *fx {
 	t.Helper()
-	top := portTop(t)
+	top := portHome(t)
 	form := "go"
 	if luau != "" {
 		form = "luau"
@@ -686,9 +709,9 @@ func newFx(t *testing.T, c portCase, luau string) *fx {
 	}
 	// the repository's own shell helpers and static files that commands read from the checkout they run in
 	for _, rel := range []string{"z-nile/lib", "z-nile/bin", "z-nile/vendor"} {
-		f.copyFiles(rel, func(name string) bool { return !strings.HasSuffix(name, ".luau") })
+		f.copyFiles(rel, func(name string) bool { return !strings.HasSuffix(name, ".luau") && !strings.HasSuffix(name, ".pl") })
 	}
-	f.copyFiles("z-nile/engine", func(name string) bool { return name == "board.html" })
+	f.copyFiles("z-nile/templates", func(name string) bool { return name == "board.html" })
 	for _, tool := range []string{"git", "gh"} { // the wrappers' own rules are not this port's: z-nile/engine/wrap.luau
 		f.write(f.main+"/z-nile/bin/"+tool, "#!/bin/sh\nexec \"$ZN_REAL_"+strings.ToUpper(tool)+"\" \"$@\"\n")
 	}
@@ -713,10 +736,11 @@ func (f *fx) openers() {
 	}
 }
 
-// copyFiles copies the real checkout's files under rel that keep names, into the same place in the fixture.
+// copyFiles copies the real home's files under rel (a checkout path, z-nile/...) that keep names, into the same place
+// in the fixture's checkout.
 func (f *fx) copyFiles(rel string, keep func(string) bool) {
 	f.t.Helper()
-	src := filepath.Join(f.top, rel)
+	src := filepath.Join(f.top, strings.TrimPrefix(strings.TrimPrefix(rel, "z-nile"), "/"))
 	err := filepath.WalkDir(src, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) { // a later cutover may have removed it
@@ -735,7 +759,7 @@ func (f *fx) copyFiles(rel string, keep func(string) bool) {
 		if err != nil {
 			return err
 		}
-		f.write(filepath.Join(f.main, sub), string(text))
+		f.write(filepath.Join(f.main, "z-nile", sub), string(text))
 		return nil
 	})
 	if err != nil {
@@ -768,6 +792,9 @@ func TestPortGolden(t *testing.T) {
 			}
 			if luau == "" && err != nil {
 				t.Fatalf("no golden: %v", err)
+			}
+			if luau != "" && !scripts[strings.SplitN(c.name, "/", 2)[0]] {
+				t.Skip("the engine's commands have no Luau form to capture since c0524: only the scripts' do")
 			}
 			f := newFx(t, c, luau)
 			c.run(f)
@@ -854,7 +881,7 @@ func TestPortBothForms(t *testing.T) {
 	if os.Getenv("PICKMAN_FENCE_REAL_GIT") == "" {
 		t.Fatal("both forms run on this checkout itself: run them inside the repository's fence (a check.sh, which sources z-nile/lib/ac.sh)")
 	}
-	f := &fx{t: t, top: top, base: dir, main: top, fake: dir, bin: portBin(t, top), lune: true}
+	f := &fx{t: t, top: top, base: dir, main: top, fake: dir, bin: portBin(t, filepath.Join(top, "z-nile")), lune: true}
 	f.openers()
 	real := func() string { // what a read-only command must leave as it was: this checkout's files, commit and branch
 		text := ""
@@ -990,6 +1017,8 @@ var portWords = map[string]string{
 	"affected": "--base --project --static --touches --own-acceptance --graph-only", "roots": "--projects --luau-dirs",
 	"local-limit": "--dir --max", "reach-check": "--root --base", "watch-trace": "--dry-run --watch",
 	"vacuous-exempt": "--write --check --gate-needed", "specs": "run scope --project --out --all --slow",
+	"settings": "--gate", "proof-cache": "check-gate record-gate check-item record-item validate-done parity-key --projects --go-checks --app-page --key --head --blast-sha --script --json",
+	"static-cache": "luau-targets check record --mode --base --dirs --kind --home --key",
 }
 
 // portCommands are the commands c0594 ports: each needs a case.

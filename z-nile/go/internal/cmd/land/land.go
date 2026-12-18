@@ -2,7 +2,6 @@ package land
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -25,7 +24,6 @@ const (
 	branchPrefix   = "capture-"
 	staticGate     = "z-nile/check.sh --static"
 	defaultSubject = "tracker: capture"
-	gateNotStarted = 75 // another gate held the machine: neither a pass nor a failure
 	pushTries      = 3
 )
 
@@ -97,9 +95,6 @@ func Run(ctx context.Context, env guardutil.Env, args []string) int {
 	return RunWithOptions(ctx, env, args, Options{})
 }
 
-// errNotStarted is a gate that did not run: what the caller may run again, with nothing to blame.
-var errNotStarted = errors.New("the gate did not start: another gate held the machine; run it again (./zn gate-queue shows who runs)")
-
 // RunWithOptions is Run with parts of its world replaced.
 func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, opts Options) int {
 	env = env.Normalized()
@@ -126,10 +121,6 @@ func RunWithOptions(ctx context.Context, env guardutil.Env, args []string, opts 
 		l.message = flags["-m"][0]
 	}
 	err := l.run()
-	if errors.Is(err, errNotStarted) {
-		fmt.Fprintln(env.Stderr, err)
-		return gateNotStarted
-	}
 	if err != nil {
 		return stateutil.WriteErr(env.Stderr, "land", err)
 	}
@@ -341,12 +332,8 @@ func (l *lander) gate() (overridden bool, err error) {
 	if _, err := fmt.Fprintf(l.env.Stdout, "gate: %s%s\n", gate, note); err != nil {
 		return overridden, err
 	}
-	ok, code := l.opts.GateRunner(l.ctx, l.env, gate)
-	switch {
-	case ok:
+	if ok, _ := l.opts.GateRunner(l.ctx, l.env, gate); ok {
 		return overridden, nil
-	case code == gateNotStarted:
-		return overridden, errNotStarted
 	}
 	return overridden, stateutil.CLIFail("the gate failed: nothing was pushed")
 }

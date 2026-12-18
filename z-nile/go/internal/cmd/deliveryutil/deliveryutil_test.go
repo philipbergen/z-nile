@@ -153,3 +153,25 @@ func TestPreflightStepsOmitsGatequeue(t *testing.T) {
 		}
 	}
 }
+
+// TestLightProtectsTheSuspensionSwitch pins that the light path treats the gate's suspension switch and its reader as
+// protected files, as light.luau's PROTECTED.files did before c0524 retired it.
+func TestLightProtectsTheSuspensionSwitch(t *testing.T) {
+	for _, path := range []string{"z-nile/settings.toml", "z-nile/tests/lib/suspend.luau", "z-nile/check.sh"} {
+		if !lightProtectedFile(path, nil) {
+			t.Errorf("lightProtectedFile(%q) = false, want true", path)
+		}
+	}
+	if lightProtectedFile("z-nile/README.md", nil) {
+		t.Error("lightProtectedFile(z-nile/README.md) = true, want false")
+	}
+}
+
+// The scripts that build the engine every ./zn call runs are protected too (R0319 final-review-001 F7).
+func TestLightProtectsTheEngineBuild(t *testing.T) {
+	for _, path := range []string{"z-nile/lib/gobuild.sh", "z-nile/lib/znbuild.sh", "z-nile/lib/goenv.sh"} {
+		if !lightProtectedFile(path, nil) {
+			t.Errorf("lightProtectedFile(%q) = false, want true", path)
+		}
+	}
+}

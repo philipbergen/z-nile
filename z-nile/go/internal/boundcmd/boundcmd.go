@@ -27,10 +27,12 @@ type Verdict struct {
 	Rule, Program, Command, Say string
 }
 
+// runMaxTime is the longest --time ./zn run accepts (c0585), quoted in every refusal that advises it.
+const runMaxTime = 129600
+
 // ToolingTargets are the `lune run <target>` targets of the gate's own tooling: jailed, swept and CPU-limited by the runner.
 var ToolingTargets = setOf(
-	"tests/run", "z-nile/tests/run", "pickman/tests/run", "z-nile/affected", "z-nile/local-limit", "z-nile/watch-check",
-	"z-nile/reach-check", "z-nile/go-parity", "z-nile/record", "z-nile/roots", "z-nile/settings", "z-nile/static-cache", "z-nile/proof-cache", "z-nile/vacuous-exempt", "scripts/affected",
+	"tests/run", "z-nile/tests/run", "pickman/tests/run", "z-nile/tests/validate-done",
 )
 
 var (
@@ -355,8 +357,8 @@ func (j *judge) command(words []string, depth int, raw string, hasRaw bool) Verd
 	if loop != "" && !j.Monitor && !(loop == "while" && ok && basename(program) == "read") {
 		// (`while read` ends at the end of its input)
 		return refuse("loop", loop, cut100(strings.Join(words, " ")),
-			"a `%s` loop has no end of its own, and a foreground call past its timeout moves to the background and runs on. Run it as `%s run --time <seconds> -- bash <script>` (up to 3600; put the loop in a script file when it has quotes in it), or use the Monitor tool, which stops it at its timeout.",
-			loop, j.ZN)
+			"a `%s` loop has no end of its own, and a foreground call past its timeout moves to the background and runs on. Run it as `%s run --time <seconds> -- bash <script>` (up to %d; put the loop in a script file when it has quotes in it), or use the Monitor tool, which stops it at its timeout.",
+			loop, j.ZN, runMaxTime)
 	}
 	if !ok {
 		return verdictOK
@@ -391,8 +393,8 @@ func (j *judge) command(words []string, depth int, raw string, hasRaw bool) Verd
 		return verdictOK
 	case !j.Monitor && follows(name, args):
 		return refuse("follow", name, line,
-			"`%s` here follows or watches for ever, and a foreground call past its timeout moves to the background and runs on. Run it as `%s run --time <seconds> -- %s` (up to 3600), or use the Monitor tool.",
-			name, j.ZN, line)
+			"`%s` here follows or watches for ever, and a foreground call past its timeout moves to the background and runs on. Run it as `%s run --time <seconds> -- %s` (up to %d), or use the Monitor tool.",
+			name, j.ZN, line, runMaxTime)
 	case detaches(name, args):
 		return refuse("detach", name, line,
 			"`%s` would leave a process behind that nothing owns. Run it through `%s run --time <seconds> -- <command>`, which stops it when it ends, when you do, and at its limit.",
@@ -658,8 +660,8 @@ func Check(command string, ctx *Context) Verdict {
 	bare := doubleQRe.ReplaceAllLiteralString(singleQRe.ReplaceAllLiteralString(text, "''"), `""`)
 	if !j.Monitor && cStyleFor.MatchString(bare) {
 		return refuse("loop", "for", cut100(command),
-			"a `for ((;;))` loop has no end of its own. Run it as `%s run --time <seconds> -- bash <script>` (up to 3600), or use the Monitor tool.",
-			j.ZN)
+			"a `for ((;;))` loop has no end of its own. Run it as `%s run --time <seconds> -- bash <script>` (up to %d), or use the Monitor tool.",
+			j.ZN, runMaxTime)
 	}
 	if v := j.text(text, 0); !v.OK {
 		return v
@@ -691,8 +693,8 @@ func Check(command string, ctx *Context) Verdict {
 		// every command of a background call must be bounded by its own means or end by itself
 		if loose, ok := j.loose(p); ok {
 			return refuse("background", loose, cut100(command),
-				"a background call has no one waiting for it, and nothing stops it when you end, and every command in it must be bounded (`%s` is not). Start it as `%s run --time <seconds> -- <command>` (up to 3600), or run only the gate, `%s` commands and check.sh files.",
-				loose, j.ZN, j.ZN)
+				"a background call has no one waiting for it, and nothing stops it when you end, and every command in it must be bounded (`%s` is not). Start it as `%s run --time <seconds> -- <command>` (up to %d), or run only the gate, `%s` commands and check.sh files.",
+				loose, j.ZN, runMaxTime, j.ZN)
 		}
 	}
 	// a job started with a single `&`: the call's shell ends (or a Monitor's expires) and the job's parent is gone, and the
@@ -703,8 +705,8 @@ func Check(command string, ctx *Context) Verdict {
 	})
 	if !waits && slices.Contains(p.ends, "&") {
 		return refuse("background", "&", cut100(command),
-			"a job started with `&` has no one waiting for it when the call returns. Start it with the Bash tool's run_in_background: true, wrapped as `%s run --time <seconds> -- <command>` (up to 3600); or add a `wait` to the call.",
-			j.ZN)
+			"a job started with `&` has no one waiting for it when the call returns. Start it with the Bash tool's run_in_background: true, wrapped as `%s run --time <seconds> -- <command>` (up to %d); or add a `wait` to the call.",
+			j.ZN, runMaxTime)
 	}
 	return verdictOK
 }

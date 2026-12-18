@@ -151,10 +151,9 @@ local function build(tag: string): World
 			"z-nile/tests/run.luau",
 			"z-nile/tests/lib",
 			"z-nile/tests/vacuous-exempt.txt",
+			"zn",
 			"z-nile/lib",
-			"z-nile/engine/projects.luau",
 			"z-nile/projects.toml",
-			"z-nile/roots.luau",
 			"z-nile/.luaurc",
 			"pickman/tests/run.luau",
 			"pickman/tests/lib/t.luau",
@@ -169,6 +168,8 @@ local function build(tag: string): World
 	do
 		copyTree(TOP, repo, rel)
 	end
+	-- c0524: the fixture's ./zn (the shim, which runs the outer runner's prebuilt Go zn) replaces the Luau engine files
+	t.assert(process.exec("chmod", { "+x", `{repo}/zn` }).ok, "chmod the fixture's ./zn")
 	if fs.isDir(`{repo}/z-nile/lib/git-hooks`) then
 		process.exec("chmod", { "-R", "+x", `{repo}/z-nile/lib/git-hooks` })
 	end
@@ -340,7 +341,8 @@ return t.spec("c0581: the runner under the suspension", function(it)
 		t.expect(#doc.files[1].cases).toBe(0)
 	end)
 
-	-- c0545 override: the gate queue is gone, so the measured wrapper is observed by the row bounded.pl appends
+	-- c0545 override: the gate queue is gone, so the measured wrapper is observed by the row `zn run` appends
+	-- (c0524: the Go zn, which the fixture's ./zn shim runs from the outer runner's ZN_PREBUILT_ZN)
 	it("AC2: a run that skips every file ends before the measured wrapper", function()
 		local outer = { ZN_MEASURED = "" }
 		local rowFile = "measure.tsv"

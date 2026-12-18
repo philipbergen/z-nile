@@ -139,11 +139,8 @@ local function buildEnv(): { tmp: string, repo: string, fakeHome: string, counte
 			"z-nile/tests/lib",
 			"z-nile/tests/vacuous-exempt.txt",
 			"z-nile/lib",
-			"z-nile/engine/projects.luau",
-			"z-nile/engine/trace.luau",
+			"zn",
 			"z-nile/projects.toml",
-			"z-nile/roots.luau",
-			"z-nile/specs.luau",
 			"z-nile/.luaurc",
 			"pickman/tests/run.luau",
 			"pickman/tests/lib/t.luau",
@@ -158,6 +155,8 @@ local function buildEnv(): { tmp: string, repo: string, fakeHome: string, counte
 	do
 		copyTree(TOP, repo, rel)
 	end
+	-- the registry's reader (Go ./zn roots, c0524): the fence refuses a registry whose ./zn does not run
+	t.assert(process.exec("chmod", { "+x", `{repo}/zn` }).ok, "chmod +x zn")
 	if fs.isDir(`{repo}/z-nile/lib/git-hooks`) then
 		process.exec("chmod", { "-R", "+x", `{repo}/z-nile/lib/git-hooks` })
 	end

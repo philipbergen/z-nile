@@ -215,7 +215,8 @@ return t.spec("c0116 the docs split rafting out of design", function(it)
 		at(readme, "3. **z-raft**", "the README")
 		-- c0476 override: 17-row skill table removed from AGENTS.md; z-raft stays named
 		at(read("AGENTS.md"), "`z-raft`", "AGENTS.md")
-		local main = read("z-nile/engine/main.luau")
+		-- c0524 override: the usage is the Go zn's (z-nile/engine/main.luau is deleted)
+		local main = read("z-nile/go/cmd/zn/main.go")
 		for _, line in
 			{
 				"  fold <R-id> <issue>...",

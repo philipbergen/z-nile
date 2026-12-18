@@ -222,6 +222,28 @@ type Options struct {
 	Signals      <-chan os.Signal
 }
 
+// measurement is the labels of the one row a run buffers.
+type measurement struct{ kind, phase, subject string }
+
+// OwnRowVar names the one row a caller asks of this zn run alone, "<kind>\t<phase>\t<subject>", or "-" for none. The
+// gate and the spec runner set it on the zn run they start, as they once passed their labels to bounded.pl. Unlike
+// ZN_MEASURE_*, which a run resets whatever its caller left (c0521), it is never inherited: a run takes it out of its
+// command's environment.
+const OwnRowVar = "ZN_RUN_ROW"
+
+// ownRow is the row OwnRowVar asks for over the defaults m, and whether it asks for one at all. A malformed value is
+// ignored.
+func ownRow(env []string, m measurement) (measurement, bool) {
+	v := envLookup(env, OwnRowVar)
+	if v == "-" {
+		return m, false
+	}
+	if parts := strings.Split(v, "\t"); len(parts) == 3 && parts[0] != "" && parts[1] != "" && parts[2] != "" {
+		return measurement{kind: parts[0], phase: parts[1], subject: parts[2]}, true
+	}
+	return m, true
+}
+
 func envLookup(env []string, key string) string {
 	prefix := key + "="
 	for _, entry := range env {
@@ -454,14 +476,16 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		gitTopFn = defaultGitTop
 	}
 	top, branch, head, gitOK := gitTopFn(dir, env)
-	shouldBuffer := measured == "" && gitOK && top != ""
+	m, wantRow := ownRow(env, measurement{kind: "run", phase: "other", subject: "run"})
+	childEnv = removeEnv(childEnv, OwnRowVar)
+	shouldBuffer := measured == "" && gitOK && top != "" && wantRow
 	if shouldBuffer {
 		childEnv = setEnv(childEnv, map[string]string{
 			"ZN_TOP":             top,
 			"ZN_MEASURE_BUFFER":  "1",
-			"ZN_MEASURE_KIND":    "run",
-			"ZN_MEASURE_PHASE":   "other",
-			"ZN_MEASURE_SUBJECT": "run",
+			"ZN_MEASURE_KIND":    m.kind,
+			"ZN_MEASURE_PHASE":   m.phase,
+			"ZN_MEASURE_SUBJECT": m.subject,
 			"ZN_MEASURE_BRANCH":  branch,
 			"ZN_MEASURE_HEAD":    head,
 		})
@@ -558,9 +582,9 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		}
 		_ = AppendBuffer(top, BufferRow{
 			MS:      time.Now().UnixMilli(),
-			Kind:    "run",
-			Phase:   "other",
-			Subject: "run",
+			Kind:    m.kind,
+			Phase:   m.phase,
+			Subject: m.subject,
 			WallSec: res.Timing.Wall.Seconds(),
 			CPUSec:  res.Timing.CPU.Seconds(),
 			ID:      id,

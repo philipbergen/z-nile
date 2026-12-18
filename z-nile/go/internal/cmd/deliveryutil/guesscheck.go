@@ -563,19 +563,8 @@ func PreflightGate(env []string) string {
 	return "affected"
 }
 
-// PreflightSteps returns the ordered preflight steps run by ./zn finish; internal/cmd/preflight owns them,
-// filtering out gatequeue after c0545 deleted z-nile/tests/tooling/gatequeue.spec.luau.
-func PreflightSteps() []PreflightStep {
-	all := preflight.Steps()
-	out := make([]PreflightStep, 0, len(all))
-	for _, step := range all {
-		if step.Name == "gatequeue" {
-			continue
-		}
-		out = append(out, step)
-	}
-	return out
-}
+// PreflightSteps returns the ordered preflight steps run by ./zn finish; internal/cmd/preflight owns them.
+func PreflightSteps() []PreflightStep { return preflight.Steps() }
 
 // PreflightSplit delegates to preflight.Split: specs without the guard specs already green in preflight, and those.
 func PreflightSplit(specs, green []string, prefix string) (remaining, satisfied []string) {

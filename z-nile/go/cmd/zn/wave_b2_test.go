@@ -1,23 +1,20 @@
 package main
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"znile/internal/payload"
 )
 
 func setupWaveB2Repo(t *testing.T) string {
 	t.Helper()
 	repo := resolved(t)
 	gitOut(t, repo, "init", "-q", "-b", "main")
-	if err := os.MkdirAll(filepath.Join(repo, "z-nile", "engine"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(repo, "z-nile", "go", "cmd", "zn"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(repo, "z-nile", "engine", "main.luau"), []byte("--!strict\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repo, "z-nile", "go", "cmd", "zn", "main.go"), []byte("package main\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(
@@ -68,11 +65,6 @@ func TestWaveB2(t *testing.T) {
 			f := newFake(t, false)
 			f.d.cwd = func() (string, error) { return repo, nil }
 			f.d.env = append(f.d.env, "ZN_SPEC_TRACE="+traceDir, "ZN_LIVE=off")
-			childCalled := false
-			f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) {
-				childCalled = true
-				return 0, nil
-			}
 			var lowered []uint64
 			f.d.lowerCPU = func(lim uint64) { lowered = append(lowered, lim) }
 
@@ -86,8 +78,8 @@ func TestWaveB2(t *testing.T) {
 			if tc.wantErr != "" && !strings.Contains(f.errOut.String(), tc.wantErr) {
 				t.Errorf("%v: stderr=%q missing %q", tc.args, f.errOut.String(), tc.wantErr)
 			}
-			if childCalled || len(f.execs) != 0 {
-				t.Errorf("%v: expected native Go dispatch (child=%v execs=%d)", tc.args, childCalled, len(f.execs))
+			if len(f.execs) != 0 {
+				t.Errorf("%v: expected native Go dispatch (execs=%d)", tc.args, len(f.execs))
 			}
 			if len(lowered) != 1 {
 				t.Errorf("%v: lowerCPU calls=%d, want 1", tc.args, len(lowered))
@@ -188,14 +180,9 @@ func TestWaveB2GuardRepoRoot(t *testing.T) {
 
 func TestWaveB2HostRefusal(t *testing.T) {
 	t.Parallel()
-	for _, withPayload := range []bool{true, false} {
+	for _, standalone := range []bool{true, false} {
 		f, _, _ := initedHost(t)
-		if !withPayload {
-			f.d.embedded = func() (payload.Payload, bool) { return payload.Payload{}, false }
-		}
-		starts := 0
-		f.d.exec = func(string, []string, []string) error { starts++; return nil }
-		f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { starts++; return 0, nil }
+		f.d.hasAssets = func() bool { return standalone }
 		for _, args := range [][]string{
 			{"provenance", "record", "f0001", "confirmed"},
 			{"who", "f0001"},
@@ -206,11 +193,11 @@ func TestWaveB2HostRefusal(t *testing.T) {
 			f.out.Reset()
 			f.errOut.Reset()
 			if code := run(args, f.d); code != exitRefused {
-				t.Errorf("withPayload=%v host %v: exit=%d, want %d (stderr=%q)", withPayload, args, code, exitRefused, f.errOut.String())
+				t.Errorf("standalone=%v host %v: exit=%d, want %d (stderr=%q)", standalone, args, code, exitRefused, f.errOut.String())
 			}
 		}
-		if starts != 0 {
-			t.Fatalf("withPayload=%v host refusals started child engine %d times", withPayload, starts)
+		if len(f.execs) != 0 {
+			t.Fatalf("standalone=%v host refusals started %v", standalone, f.execs)
 		}
 	}
 }

@@ -14,7 +14,7 @@ z-nile/setup.sh
 | GitHub CLI | `brew install gh` | see cli.github.com |
 | GitHub auth | `gh auth login` (the tracker opens draft PRs with `gh`) | same |
 | curl, unzip | preinstalled | distro packages |
-| Go 1.24 or newer (`go`) | `brew install go` | distro packages, or go.dev/dl. It builds and tests the live layer (`z-nile/go/`, `./zn live build`). Without it the gate skips its Go stages (one line says so), and `./zn live` exits 3: install Go before working on `z-nile/go/` |
+| Go 1.24 or newer (`go`) | `brew install go` | distro packages, or go.dev/dl. Required: `./zn` is a short shell script that builds the `zn` program from `z-nile/go/` into `.cache/bin/zn` on first use and again whenever its Go sources change, then runs it. Go also builds and tests the live layer (`./zn live build`). Without Go and without a built `.cache/bin/zn`, `./zn` cannot run and the gate fails with one line naming this file |
 | Node.js (`node`) | `brew install node` | distro packages; preinstalled on GitHub runners. z-nile's gate needs it: whenever the gate picks z-nile its `app page (node)` stage runs the app page's checks in node (f0578), and the raft board's page script is tested under node (`z-nile/tests/acceptance/c0042/smoke.spec.luau`) |
 
 ## What `z-nile/setup.sh` does
@@ -22,6 +22,7 @@ z-nile/setup.sh
    - This installs to `~/.rokit/bin` and adds `. "$HOME/.rokit/env"` to your shell profile.
    - Compiling it with `cargo install rokit` fails at the moment because of a yanked dependency, so the script uses the prebuilt binary.
 2. **Pinned tools**: `rokit install` installs what's listed in `rokit.toml`: rojo, selene, stylua, luau-lsp and lune.
+   - Lune runs the spec runner and its test harness (`lune run tests/run` in each home). `zn` is Go and carries no Lune of its own.
    - To upgrade a tool: `rokit add --force <owner/tool>`, then commit `rokit.toml` as a chore issue.
 3. **Lune type definitions**: `lune setup` writes them to `~/.lune/.typedefs/<version>/`.
    - `.luaurc` refers to them through the `lune` alias (`~/.lune/.typedefs/<version>/`). The version in that alias must match `rokit.toml`.
@@ -84,7 +85,7 @@ Verification is local. A game pull request's merge runs `z-nile/check.sh --full`
 
 ## Adding z-nile to another repository
 For zero-copy CLI onboarding in an existing repository, build and install `zn` once from a `z-nile` checkout (`./zn install`) and run `zn init` in the target repo. To vendor `z-nile/` directly in-repo with its own projects and git history:
-1. **Prerequisites**: install `git`, `gh` (`gh auth login`), `curl`, `unzip`, and optionally `go` 1.24+ (for `znlive`) and `node` (for board tests).
+1. **Prerequisites**: install `git`, `gh` (`gh auth login`), `curl`, `unzip`, `go` 1.24+ (it builds `zn` and `znlive`), and optionally `node` (for board tests).
 2. **Copy the tooling**: add `z-nile/` (keeping only the shared test harness under `z-nile/tests/`—`z-nile/tests/run.luau` and `z-nile/tests/lib/`—omitting `z-nile`'s own `z-nile/tests/{acceptance,tooling,meta}/` and `z-nile/tests/slow.tsv`, and clearing this repo's lesson history—`z-nile/skills/*/lessons/*.md`, `z-nile/skills/legacy-lessons.txt`, and `z-nile/skills/graduated.tsv`), `zn`, `scripts/hooks/`, `rokit.toml`, `stylua.toml`, `selene.toml`, `.luaurc`, and `.gitignore` entries (`.cache/`, `.worktree/`, `/.trackers/*/rafts/active/*/prompt.md`).
 3. **Register projects in `z-nile/projects.toml`**: include `z-nile` (`root = ".trackers/z-nile"`) plus either named project homes (`[[project]]` with `name = "<app>"` and `root = ".trackers/<app>"`) or one optional root catch-all project (`root = ".trackers/__root__"`, derived `home = "."`, `f0490`).
 4. **Initialize tracker state and model config**: create `.trackers/next` (`issue 1 seed` and `raft 1 seed`), `<root>/tributaries.toml` for each registered project, and `.models.toml` at the repository root configuring your installed CLIs (`claude`, `agy`, `grok`, `agent`, `kimi`).
@@ -92,7 +93,7 @@ For zero-copy CLI onboarding in an existing repository, build and install `zn` o
 6. **Bootstrap and verify**: once parity files and the repo's suites are in place, run `z-nile/setup.sh` (or verify directly with `./zn doctor`, `./zn doctor --models`, `./zn audit`, and `z-nile/check.sh --affected`).
 
 ## Per-project 3D model override (`<game>/.models.toml`)
-`.models.toml` files stack like `.gitignore` (`z-nile/engine/models.luau`): a closer file overrides only the keys it sets while inheriting all other aliases, review tables, and activity budgets from the root `.models.toml`. For a 3D game project whose spatial geometry, camera, or rendering tasks need Claude Opus on `agy`:
+`.models.toml` files stack like `.gitignore` (`z-nile/go/internal/cmd/guardutil/models.go`): a closer file overrides only the keys it sets while inheriting all other aliases, review tables, and activity budgets from the root `.models.toml`. For a 3D game project whose spatial geometry, camera, or rendering tasks need Claude Opus on `agy`:
 
 ```toml
 # <game>/.models.toml (and .trackers/<game>/.models.toml in unified-tracker repos)
@@ -101,5 +102,5 @@ heavy = { model = "claude-opus-5-5-high" }
 ultra = { model = "claude-opus-5-5-high" }
 ```
 
-- **Where the walk reads**: `models.walkAt` walks folder ancestors of the target directory on `origin/main`. `<game>/.models.toml` applies to home-scoped steps (`z-idea` in `<game>/`, or repositories whose tracker lives under `<game>/`). In a unified-tracker layout (`.trackers/<game>/`, `c0489`), place the same override in `.trackers/<game>/.models.toml` so item and raft steps (`z-design`, `z-raft`, `z-code`, `zz-review`, `./zn model --for <id>`) inherit it as well.
+- **Where the walk reads**: `WalkAt` (in `models.go`) walks folder ancestors of the target directory on `origin/main`. `<game>/.models.toml` applies to home-scoped steps (`z-idea` in `<game>/`, or repositories whose tracker lives under `<game>/`). In a unified-tracker layout (`.trackers/<game>/`, `c0489`), place the same override in `.trackers/<game>/.models.toml` so item and raft steps (`z-design`, `z-raft`, `z-code`, `zz-review`, `./zn model --for <id>`) inherit it as well.
 - **Governance and verification**: `.models.toml` is read from `origin/main` (land changes through a reviewed PR; never edited by automated steps). Use `./zn doctor --models` to check root `.models.toml` CLI catalog availability (and `agy models` for `claude-opus-5-5-high`), and once the override lands on `origin/main`, verify per-project resolution from any terminal with `./zn dispatch z-design <id> --cli agy --dry-run` (or inside an `agy` session with `./zn model design --for <id>` and `./zn model final-review --for <R-id>`).

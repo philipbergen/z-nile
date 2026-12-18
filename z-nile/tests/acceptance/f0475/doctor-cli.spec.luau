@@ -138,13 +138,20 @@ return t.spec("f0475 zn doctor CLI", function(it)
 	it(
 		"zn doctor is READ_ONLY, offline, read-only, matches skills --check, and finishes under one second",
 		function()
-			local main = fs.readFile(`{TOP}/z-nile/engine/main.luau`)
-			local roBlock = string.match(main, "\nlocal READ_ONLY: { %[string%]: boolean } = {\n(.-)\n}\n")
-				or ""
-			t.expect(has(roBlock, "doctor = true")).toBe(true)
-			t.expect(has(main, "  doctor")).toBe(true)
-			-- --parity is registered as a boolean flag in flags() (F6; workerlive.beat() skip is proven behaviorally below)
-			t.expect(has(main, 'or a == "--parity"')).toBe(true)
+			-- c0524: main.luau is gone. The Go zn runs doctor in wave A3 outside waveA3NeedsRepoRootGuard (its READ_ONLY),
+			-- lists it in stateutil.UsageText, and doctor.go takes --parity as a boolean flag
+			local waveA3 = fs.readFile(`{TOP}/z-nile/go/cmd/zn/wave_a3.go`)
+			local roBlock = string.match(
+				waveA3,
+				"func waveA3NeedsRepoRootGuard%(name string%) bool {\n(.-)\n}\n"
+			) or ""
+			t.expect(roBlock ~= "" and not has(roBlock, '"doctor"')).toBe(true)
+			t.expect(has(waveA3, 'case "doctor":')).toBe(true)
+			t.expect(has(fs.readFile(`{TOP}/z-nile/go/internal/cmd/stateutil/render.go`), "  doctor"))
+				.toBe(true)
+			-- --parity is registered as a boolean flag (F6; the worker heartbeat skip is proven behaviorally below)
+			t.expect(has(fs.readFile(`{TOP}/z-nile/go/internal/cmd/doctor/doctor.go`), 'k != "--parity"'))
+				.toBe(true)
 
 			local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
 			t.expect(has(rules, "`doctor`")).toBe(true)
@@ -192,26 +199,59 @@ return t.spec("f0475 zn doctor CLI", function(it)
 			t.expect(elapsed < 1.0).toBe(true)
 			t.expect(fixture.git(wt, { "status", "--porcelain" })).toBe("")
 
-			-- behavioral check: doctor and doctor --parity skip workerlive.beat(), while a control command (`list`) runs it (R2 F1)
+			-- behavioral check: doctor and doctor --parity skip workerlive.beat(), while a control command runs it (R2 F1;
+			-- c0524: `rework --help`, as the Go `list` is a query that never beats)
+			-- c0524: the Go zn beats the live daemon over its socket (guardutil.BeatWorkerLive), not by running
+			-- ZN_LIVE_BIN as the Luau engine did, so a bounded listener on the socket ZN_LIVE_DIR names stands in for
+			-- the daemon and records what each command sent (the socket in the run's own temp folder, where a spec's
+			-- daemons keep theirs)
+			local liveDir = `{f.base}/live`
+			fs.writeDir(liveDir)
+			local sockDir = (string.gsub(process.exec("mktemp", { "-d" }).stdout, "%s+$", ""))
+			t.assert(sockDir ~= "", "mktemp -d")
+			local sock = `{sockDir}/live.sock`
+			fs.writeFile(`{liveDir}/socket`, sock)
+			local beatLog = `{f.base}/beats.log`
 			local liveEnv = {
 				PATH = bin,
 				HOME = fakeHome,
 				ZN_LIVE = "",
 				ZN_WORKER = "w-f0475",
 				ZN_LIVE_BIN = `{f.base}/trap`,
-				ZN_LIVE_DIR = `{f.base}/live`,
+				ZN_LIVE_DIR = liveDir,
 			}
-			t.expect(process.exec("bash", { `{wt}/zn`, "doctor" }, { cwd = wt, env = liveEnv }).code).toBe(0)
+			local listen = table.concat({
+				"sock=$1; log=$2; shift 2",
+				'rm -f "$sock"',
+				'"$ZNW" run --time 10 -- nc -lU "$sock" > "$log" 2>/dev/null &',
+				'i=0; while [ ! -S "$sock" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i + 1)); done',
+				'"$@"; code=$?',
+				"kill $! 2>/dev/null; wait",
+				"exit $code",
+			}, "\n")
+			local function underListener(args: { string }): process.ExecResult
+				local argv = { "-c", listen, "_", sock, beatLog, "bash", `{wt}/zn` }
+				for _, a in args do
+					table.insert(argv, a)
+				end
+				local env = table.clone(liveEnv)
+				env.ZNW = `{TOP}/zn`
+				env.PATH = `{bin}:/usr/bin:/bin`
+				return process.exec("bash", argv, { cwd = wt, env = env })
+			end
+			local function beats(): string
+				return if fs.isFile(beatLog) then fs.readFile(beatLog) else ""
+			end
+			t.expect(underListener({ "doctor" }).code).toBe(0)
+			t.expect(has(beats(), '"beat"')).toBe(false)
 			t.expect(fs.isFile(trapLog)).toBe(false)
-			t.expect(
-				process.exec("bash", { `{wt}/zn`, "doctor", "--parity" }, { cwd = wt, env = liveEnv }).code
-			)
-				.toBe(0)
+			t.expect(underListener({ "doctor", "--parity" }).code).toBe(0)
+			t.expect(has(beats(), '"beat"')).toBe(false)
 			t.expect(fs.isFile(trapLog)).toBe(false)
-			process.exec("bash", { `{wt}/zn`, "list" }, { cwd = wt, env = liveEnv })
-			t.expect(fs.isFile(trapLog)).toBe(true)
-			t.expect(has(fs.readFile(trapLog), "beat --worker w-f0475")).toBe(true)
-			fs.removeFile(trapLog)
+			underListener({ "rework", "--help" })
+			t.expect(has(beats(), '"beat"')).toBe(true)
+			t.expect(has(beats(), "w-f0475")).toBe(true)
+			t.expect(fs.isFile(trapLog)).toBe(false)
 
 			-- CLI usage refusals: extra positional arg, unknown flag, and extra arg after --parity (F6)
 			for _, badArgs in

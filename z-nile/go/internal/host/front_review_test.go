@@ -1,7 +1,6 @@
 package host
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -63,7 +62,7 @@ func TestTheTrackerHoldsNoCode(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t) // one fixture: each path is pushed, refused, and taken out again
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	// every path of the first round's list is in TestEachTreeEntryIsDataOrRefused; these prove Prepare applies the rule
@@ -74,34 +73,17 @@ func TestTheTrackerHoldsNoCode(t *testing.T) {
 	}
 }
 
-// B3, I: a tracked ignore file that un-hides a zn path refuses, naming it; removing the line works.
-func TestATrackedNegationIsRefused(t *testing.T) {
-	t.Parallel()
-	f := newFrontFixture(t)
-	tr := f.located(t)
-	f.pushFrom(t, map[string]*string{".gitignore": str(".cache/\nprompt.md\n.worktree/\n!/z-nile/engine\n")}, nil)
-	_, err := tr.Prepare(f.payload)
-	refusal(t, err, ReasonNotIgnored, "z-nile/engine")
-	f.pushFrom(t, map[string]*string{".gitignore": str(".cache/\nprompt.md\n.worktree/\n")}, nil)
-	if _, err := tr.Prepare(f.payload); err != nil {
-		t.Errorf("after removing the negation: %v", err)
-	}
-	if st := run(t, f.standing(), "status", "--porcelain"); st != "" {
-		t.Errorf("status %q", st)
-	}
-}
-
 // C: a tracker whose z-nile is a link out of the tracker writes nothing into the host, in the two ways it can arrive.
 func TestAZNileLinkCannotLeadTheLinksIntoTheHost(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	before := hostTree(t, f.host)
 	f.pushFrom(t, map[string]*string{"z-nile": nil}, map[string]string{"z-nile": "../../.."})
-	if _, err := tr.Prepare(f.payload); err == nil {
+	if _, err := tr.Prepare(); err == nil {
 		t.Error("a z-nile link was accepted")
 	}
 	sameTree(t, "the host", before, hostTree(t, f.host))
@@ -113,7 +95,7 @@ func TestAZNileLinkCannotLeadTheLinksIntoTheHost(t *testing.T) {
 	os.Symlink(f2.host, filepath.Join(own, "z-nile"))
 	tr2, err := Locate(own)
 	if err == nil && tr2 != nil {
-		_, err = tr2.Prepare(f2.payload)
+		_, err = tr2.Prepare()
 	}
 	if err == nil || tr2 == nil && err == nil {
 		t.Error("a swapped z-nile link was accepted")
@@ -137,7 +119,7 @@ func TestStandingNeverDropsCommitsOrUntrackedFiles(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(f.standing(), "mine.md"), []byte("x"), 0o644)
@@ -145,7 +127,7 @@ func TestStandingNeverDropsCommitsOrUntrackedFiles(t *testing.T) {
 	run(t, f.standing(), "commit", "-q", "-m", "my ticket")
 	mine := run(t, f.standing(), "rev-parse", "HEAD")
 	f.pushFrom(t, map[string]*string{"second.txt": str("2")}, nil)
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonWorktree, mine[:7])
 	if !strings.Contains(err.Error(), "push") {
 		t.Errorf("no way out in %q", err)
@@ -160,14 +142,14 @@ func TestStandingRefusesAnUntrackedFile(t *testing.T) {
 	t.Parallel()
 	f := newFrontFixture(t)
 	tr := f.located(t)
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(f.standing(), "stray.txt"), []byte("x"), 0o644)
-	_, err := tr.Prepare(f.payload)
+	_, err := tr.Prepare()
 	refusal(t, err, ReasonWorktree, "stray.txt")
 	os.Remove(filepath.Join(f.standing(), "stray.txt")) // the way out
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Error(err)
 	}
 }
@@ -179,7 +161,7 @@ func TestAKilledWorktreeAddIsRepaired(t *testing.T) {
 	tr := f.located(t)
 	run(t, f.tracker_(), "worktree", "add", "-q", "--detach", f.standing(), "refs/remotes/origin/main")
 	os.RemoveAll(f.standing())
-	if _, err := tr.Prepare(f.payload); err != nil {
+	if _, err := tr.Prepare(); err != nil {
 		t.Fatalf("a registration without a folder: %v", err)
 	}
 	if run(t, f.standing(), "rev-parse", "HEAD") == "" {
@@ -223,7 +205,7 @@ func TestARewrittenPushAddressIsRefused(t *testing.T) {
 			}
 			tr, err := Locate(f.host)
 			if err == nil {
-				_, err = tr.Prepare(f.payload)
+				_, err = tr.Prepare()
 			}
 			refusal(t, err, ReasonAddress, "origin")
 			if strings.Contains(err.Error(), "elsewhere-secret") {
@@ -271,7 +253,7 @@ func TestConcurrentCommandsTakeTurns(t *testing.T) {
 			defer l.Release()
 			tr, err := Locate(f.host)
 			if err == nil {
-				_, err = tr.Prepare(f.payload)
+				_, err = tr.Prepare()
 			}
 			errs <- err
 		}()
@@ -283,23 +265,6 @@ func TestConcurrentCommandsTakeTurns(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	// the link temp names never collide even without the lock
-	var wg2 sync.WaitGroup
-	target := filepath.Join(f.payload, "z-nile", "engine")
-	path := filepath.Join(f.base, "lnk")
-	for i := 0; i < 16; i++ {
-		wg2.Add(1)
-		go func() {
-			defer wg2.Done()
-			if _, err := ensureLink(path, target); err != nil && !errors.Is(err, os.ErrExist) {
-				t.Error(err)
-			}
-		}()
-	}
-	wg2.Wait()
-	if got, _ := os.Readlink(path); got != target {
-		t.Errorf("link %q", got)
-	}
 }
 
 // C: even when nothing else stops it, the links are never written through a z-nile that is a link.
@@ -310,8 +275,7 @@ func TestLinksAreNeverWrittenThroughAZNileLink(t *testing.T) {
 	run(t, f.tracker_(), "worktree", "add", "-q", "--detach", own, "refs/remotes/origin/main")
 	os.RemoveAll(filepath.Join(own, "z-nile"))
 	os.Symlink(f.host, filepath.Join(own, "z-nile"))
-	tr := &Tracker{Host: f.host, Dir: f.tracker_(), Work: own}
 	before := hostTree(t, f.host)
-	refusal(t, tr.checkZNileFolder(), ReasonCodeInTracker, "z-nile")
+	refusal(t, checkFiles(own), ReasonCodeInTracker, "z-nile")
 	sameTree(t, "the host", before, hostTree(t, f.host))
 }

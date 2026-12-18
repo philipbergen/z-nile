@@ -143,7 +143,8 @@ return t.spec("c0545 AC2 concurrent spec runs and preserved kzone guard", functi
 			local checkText = fs.readFile(`{TOP}/z-nile/check.sh`)
 			local outer = string.find(checkText, 'if [[ -z "${ZN_MEASURED:-}" ]]; then', 1, true)
 			local guard = string.find(checkText, "kzone_guard || exit 1", 1, true)
-			local bounded = string.find(checkText, 'bounded.pl" --time 3600', 1, true)
+			-- c0524: the bounded run is the Go ./zn run, where it was z-nile/lib's bounded.pl
+			local bounded = string.find(checkText, 'zn" run --time 3600', 1, true)
 			t.expect(outer ~= nil and guard ~= nil and bounded ~= nil).toBe(true)
 			t.expect((outer :: number) < (guard :: number) and (guard :: number) < (bounded :: number))
 				.toBe(true)
@@ -162,12 +163,11 @@ return t.spec("c0545 AC2 concurrent spec runs and preserved kzone guard", functi
 					'  exit "$code"',
 				}, "\n")
 			end
-			local pinned =
-				'perl "$root/z-nile/lib/bounded.pl" --time 3600 -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"'
+			local pinned = '"$root/zn" run --time 3600 -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"'
 			local ownAfter =
-				'perl "$root/z-nile/lib/bounded.pl" --time 3600 --own-status -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"'
+				'"$root/zn" run --time 3600 --own-status -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"'
 			local ownBefore =
-				'perl "$root/z-nile/lib/bounded.pl" --own-status --time 3600 -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"'
+				'"$root/zn" run --own-status --time 3600 -- env -u ZN_VACUOUS_PARENT ZN_MEASURED=1 "$0" "$@"'
 			local accepted = false
 			for _, variant in { pinned, ownAfter, ownBefore } do
 				if has(checkText, outerBlock(variant)) then

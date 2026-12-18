@@ -5,7 +5,7 @@
 -- branch added or changed; every other path (a ticket's .trackers/**/acceptance/ and experiments/ specs) runs. Only the
 -- owner removes the line. ZN_LUAU_SPECS (any non-empty value) runs everything it is given. The runner reads git; this
 -- module reads nothing.
-local settings = require("../../lib/settings")
+local settings = require("./testsettings")
 
 local suspend = {}
 

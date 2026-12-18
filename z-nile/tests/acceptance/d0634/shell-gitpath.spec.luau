@@ -160,9 +160,14 @@ return t.spec(
 				t.expect(rewrite(`/usr/bin:{cand1Dir}:/bin`, "darwin25", fakeShim, cand1, cand2))
 					.toBe(`{cand1Dir}:/usr/bin:/bin`)
 
-				-- 12. Light-path protection lists z-nile/lib/gitpath.sh in both Luau and Go (F4).
-				t.expect(has(fs.readFile(`{TOP}/z-nile/engine/light.luau`), '"z-nile/lib/gitpath.sh"'))
-					.toBe(true)
+				-- 12. Light-path protection lists z-nile/lib/gitpath.sh in both Luau and Go (F4). c0524: the Luau light-path
+				-- list is gone with the engine; Go's readycheck.go holds the same rule.
+				t.expect(
+					has(
+						fs.readFile(`{TOP}/z-nile/go/internal/cmd/deliveryutil/readycheck.go`),
+						'"z-nile/lib/gitpath.sh"'
+					)
+				).toBe(true)
 				t.expect(
 					has(
 						fs.readFile(`{TOP}/z-nile/go/internal/cmd/deliveryutil/readycheck.go`),
@@ -262,15 +267,24 @@ return t.spec(
 				t.expect(rGuarded.ok).toBe(true)
 				t.expect(trim(rGuarded.stdout)).toBe(devGit)
 
-				-- 5. z-nile/check.sh --plan (with recording fake lune ahead of /usr/bin) exports real Mach-O git ahead of /usr/bin.
+				-- 5. z-nile/check.sh --plan (with a recording probe for ./zn) exports real Mach-O git ahead of /usr/bin.
+				-- c0524: check.sh calls the Go ./zn where it ran lune, so the probe stands in for zn (ZN_GO_BIN): it records
+				-- the git check.sh's PATH resolves and hands the command to the real Go zn.
 				local probeBin = `{base}/probe-bin`
 				local probeLog = `{base}/check-git.log`
-				makeExec(`{probeBin}/lune`, table.concat({
+				fs.writeDir(probeBin)
+				-- c0524: check.sh refuses without go when the branch changes z-nile/go (the cutover's own branch does),
+				-- so the probe folder carries the real go alone, beside no git
+				local realGo = trim(process.exec("sh", { "-c", "command -v go" }).stdout)
+				if realGo ~= "" then
+					t.assert(process.exec("ln", { "-s", realGo, `{probeBin}/go` }).ok, "link go")
+				end
+				local realZn = process.env.ZN_PREBUILT_ZN or `{TOP}/.cache/bin/zn`
+				local probeZn = `{base}/probe-zn`
+				makeExec(probeZn, table.concat({
 					"#!/bin/sh",
 					`command -v git > '{probeLog}'`,
-					'if [ "$2" = "z-nile/roots" ]; then printf "z-nile\\tz-nile\\t.trackers/z-nile\\n"; exit 0; fi',
-					'if [ "$2" = "z-nile/affected" ]; then printf "\\n"; exit 0; fi',
-					"exit 0",
+					`exec '{realZn}' "$@"`,
 				}, "\n") .. "\n")
 				local rCheck = process.exec("bash", { `{TOP}/z-nile/check.sh`, "--plan" }, {
 					cwd = TOP,
@@ -278,6 +292,7 @@ return t.spec(
 						HOME = fxHome,
 						PATH = minimalPath(probeBin),
 						ZN_MEASURED = "1",
+						ZN_GO_BIN = probeZn,
 					},
 				})
 				t.expect(rCheck.ok).toBe(true)
@@ -289,11 +304,14 @@ return t.spec(
 				fs.writeDir(`{partial}/z-nile/lib`)
 				fs.writeFile(`{partial}/z-nile/lib/fence.sh`, fs.readFile(`{TOP}/z-nile/lib/fence.sh`))
 				fs.writeFile(`{partial}/z-nile/lib/par.sh`, fs.readFile(`{TOP}/z-nile/lib/par.sh`))
-				fs.writeFile(`{partial}/z-nile/lib/bounded.pl`, fs.readFile(`{TOP}/z-nile/lib/bounded.pl`))
 				fs.writeFile(`{partial}/z-nile/lib/cpu.sh`, fs.readFile(`{TOP}/z-nile/lib/cpu.sh`))
-				fs.writeFile(`{partial}/z-nile/lib/measure.pl`, fs.readFile(`{TOP}/z-nile/lib/measure.pl`))
 				fs.writeFile(`{partial}/z-nile/check.sh`, fs.readFile(`{TOP}/z-nile/check.sh`))
 				fs.writeFile(`{partial}/zn`, fs.readFile(`{TOP}/zn`))
+				-- c0524: check.sh's plan asks the Go ./zn affected, which refuses to guess the roots without a registry
+				fs.writeFile(
+					`{partial}/z-nile/projects.toml`,
+					'retired = []\n\n[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n'
+				)
 				process.exec("chmod", { "+x", `{partial}/zn`, `{partial}/z-nile/check.sh` })
 				local cpHooks = process.exec(
 					"cp",

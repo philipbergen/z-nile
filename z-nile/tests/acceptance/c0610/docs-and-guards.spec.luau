@@ -1,5 +1,6 @@
 --!strict
 -- c0610 AC8: restated CLI usage, skills (zz-rules, zz-test), and no sudo/tmutil in tooling files.
+-- c0524: the Luau engine is gone, so the usage and the tooling files checked are the Go zn's.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -16,9 +17,7 @@ local TOP = trim(process.exec("git", { "rev-parse", "--show-toplevel" }).stdout)
 
 return t.spec("c0610 docs, usage, and no-sudo/tmutil guard", function(it)
 	it("AC8: usage text and skills document --all-merged, stamping, cleanup, and ZN_SCRATCH_DIR", function()
-		local mainLuau = fs.readFile(`{TOP}/z-nile/engine/main.luau`)
 		local renderGo = fs.readFile(`{TOP}/z-nile/go/internal/cmd/stateutil/render.go`)
-		t.assert(has(mainLuau, "worktree-prune [--all-merged]"), "main.luau missing --all-merged usage")
 		t.assert(has(renderGo, "worktree-prune [--all-merged]"), "render.go missing --all-merged usage")
 
 		local rules = fs.readFile(`{TOP}/z-nile/skills/zz-rules/SKILL.md`)
@@ -42,10 +41,6 @@ return t.spec("c0610 docs, usage, and no-sudo/tmutil guard", function(it)
 			"z-nile/tests/lib/scratch.luau",
 			"z-nile/tests/lib/fence.luau",
 			"z-nile/tests/run.luau",
-			"z-nile/engine/scratch.luau",
-			"z-nile/engine/worktreeprune.luau",
-			"z-nile/engine/cmd/worktree.luau",
-			"z-nile/engine/cmd/worktree-prune.luau",
 			"z-nile/go/internal/scratch/scratch.go",
 			"z-nile/go/internal/cmd/worktree/worktree.go",
 			"z-nile/go/internal/cmd/worktree/prune.go",

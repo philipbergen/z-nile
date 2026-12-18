@@ -3,7 +3,6 @@ z-nile/go/cmd/zn/front.go
 z-nile/go/cmd/zn/front_review_test.go
 z-nile/go/cmd/zn/front_round3_test.go
 z-nile/go/cmd/zn/front_round4_test.go
-z-nile/go/cmd/zn/front_round5_test.go
 z-nile/go/cmd/zn/front_test.go
 z-nile/go/cmd/zn/main.go
 z-nile/go/cmd/zn/main_test.go

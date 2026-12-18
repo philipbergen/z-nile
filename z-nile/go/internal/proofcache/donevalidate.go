@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"regexp"
@@ -29,7 +30,8 @@ type DoneMemberInfo struct {
 	PromotedDir string `json:"promotedDir"`
 }
 
-// DoneValidateInput supplies the merged done-tree paths to ValidateDoneInTree (the JSON of validate-done --json).
+// DoneValidateInput supplies the merged done-tree paths to deliveryutil.ValidateDoneTree (the JSON of
+// `zn proof-cache validate-done --json`).
 type DoneValidateInput struct {
 	Root         string           `json:"root"`
 	Project      string           `json:"project"`
@@ -350,7 +352,7 @@ func VerifyStagedDoneTree(ctx context.Context, root string, environ []string, la
 }
 
 // LuneRunner runs `lune` with args in dir and environ, and returns its stdout, stderr and exit code (err only when it
-// could not start). ValidateDoneInTree takes one so a test can stand in for Lune.
+// could not start). DoneRulesInTree takes one so a test can stand in for Lune.
 type LuneRunner func(ctx context.Context, dir string, environ []string, args ...string) (stdout, stderr string, code int, err error)
 
 // RunLune is the LuneRunner that runs the real `lune` found on environ's PATH.
@@ -374,36 +376,113 @@ func RunLune(ctx context.Context, dir string, environ []string, args ...string) 
 	return out.String(), errBuf.String(), 0, nil
 }
 
-// ValidateDoneInTree runs the done tree's static check, `lune run z-nile/proof-cache -- validate-done --json <file>`,
-// from root, so the rules it applies are the tree's own, evaluated from their owners (the fence's
-// z-nile/tests/lib/fencerules.luau, cachepaths' shared folders, graph's requires): one reader, in Luau, until the
-// cutover ports the guards themselves (R0310 final-review-001 F3, F5). It reports whether the check passed and what
-// it said; a check that cannot run fails closed. run nil means RunLune.
-func ValidateDoneInTree(ctx context.Context, root string, environ []string, input DoneValidateInput, run LuneRunner) (bool, string) {
+// DoneRuleFile is one text the done tree's check hands the test harness's rule owners: the fence's banned names and
+// identities (Fence) and, for a Luau file, graph's requires (Requires). Path is root-relative; the harness never opens
+// it, Go read it.
+type DoneRuleFile struct {
+	Path     string `json:"path"`
+	Text     string `json:"text"`
+	Fence    bool   `json:"fence"`
+	Requires bool   `json:"requires"`
+}
+
+// DoneRuleInput is the JSON of `lune run z-nile/tests/validate-done --json <file>`: the tree's root (relative to the
+// folder the harness runs in), the registry's tracker roots (the fence's exempt files follow them) and the texts.
+type DoneRuleInput struct {
+	Root  string         `json:"root"`
+	Roots []string       `json:"roots"`
+	Files []DoneRuleFile `json:"files"`
+}
+
+// luauList is a JSON list of strings that Lune may write as {} when it is empty.
+type luauList []string
+
+// UnmarshalJSON reads a list of strings, or an empty object as the empty list.
+func (l *luauList) UnmarshalJSON(raw []byte) error {
+	if strings.TrimSpace(string(raw)) == "{}" {
+		*l = nil
+		return nil
+	}
+	var out []string
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return err
+	}
+	*l = out
+	return nil
+}
+
+// DoneRuleVerdict is what the rule owners say of one DoneRuleFile: the fence's problem lines, the requires that resolve
+// to no file, and whether a require is not a string literal.
+type DoneRuleVerdict struct {
+	Fence      luauList `json:"fence"`
+	Unresolved luauList `json:"unresolved"`
+	Dynamic    bool     `json:"dynamic"`
+}
+
+// verdictList is a JSON list of verdicts that Lune may write as {} when it is empty.
+type verdictList []DoneRuleVerdict
+
+// UnmarshalJSON reads a list of verdicts, or an empty object as the empty list.
+func (l *verdictList) UnmarshalJSON(raw []byte) error {
+	if strings.TrimSpace(string(raw)) == "{}" {
+		*l = nil
+		return nil
+	}
+	var out []DoneRuleVerdict
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return err
+	}
+	*l = out
+	return nil
+}
+
+// DoneRuleFacts is validate-done's answer: one verdict per file, in the order asked, and the .cache folders specs
+// may share (cachepaths.SHARED_BY_DESIGN).
+type DoneRuleFacts struct {
+	Files           verdictList `json:"files"`
+	SharedCacheDirs luauList    `json:"sharedCacheDirs"`
+}
+
+// DoneRulesInTree asks the rules of the done tree's check whose owners are the test harness's Luau modules (the
+// fence's z-nile/tests/lib/fencerules.luau, cachepaths' shared folders, graph's requires) about the texts in input, by
+// running `lune run z-nile/tests/validate-done --json <file>` in dir, so each rule is evaluated from its owner in the
+// tree being checked (R0310 final-review-001 F3, F5). Everything else the check does is Go's
+// (deliveryutil.ValidateDoneTree; owner ruling on R0319 final-review-001 F6, c0524 G22). Any failure is an error: the
+// caller fails closed. run nil means RunLune.
+func DoneRulesInTree(ctx context.Context, dir string, environ []string, input DoneRuleInput, run LuneRunner) (DoneRuleFacts, error) {
 	if run == nil {
 		run = RunLune
 	}
 	body, err := json.Marshal(input)
 	if err != nil {
-		return false, "validate-done: " + err.Error()
+		return DoneRuleFacts{}, errors.New("validate-done: " + err.Error())
 	}
 	f, err := os.CreateTemp("", "zn-validate-done.*.json")
 	if err != nil {
-		return false, "validate-done: " + err.Error()
+		return DoneRuleFacts{}, errors.New("validate-done: " + err.Error())
 	}
 	path := f.Name()
 	defer os.Remove(path)
 	if _, werr := f.Write(body); werr != nil {
 		f.Close()
-		return false, "validate-done: " + werr.Error()
+		return DoneRuleFacts{}, errors.New("validate-done: " + werr.Error())
 	}
 	if cerr := f.Close(); cerr != nil {
-		return false, "validate-done: " + cerr.Error()
+		return DoneRuleFacts{}, errors.New("validate-done: " + cerr.Error())
 	}
-	stdout, stderr, code, err := run(ctx, root, environ, "run", "z-nile/proof-cache", "--", "validate-done", "--json", path)
-	said := strings.TrimSpace(stdout + "\n" + stderr)
+	stdout, stderr, code, err := run(ctx, dir, environ, "run", "z-nile/tests/validate-done", "--json", path)
 	if err != nil {
-		return false, strings.TrimSpace("validate-done could not run: " + err.Error() + "\n" + said)
+		return DoneRuleFacts{}, errors.New(strings.TrimSpace("validate-done could not run: " + err.Error() + "\n" + stderr))
 	}
-	return code == 0, said
+	if code != 0 {
+		return DoneRuleFacts{}, fmt.Errorf("validate-done exited %d: %s", code, strings.TrimSpace(stdout+"\n"+stderr))
+	}
+	var facts DoneRuleFacts
+	if err := json.Unmarshal([]byte(stdout), &facts); err != nil {
+		return DoneRuleFacts{}, fmt.Errorf("validate-done answered no verdicts (%v): %s", err, strings.TrimSpace(stdout))
+	}
+	if len(facts.Files) != len(input.Files) {
+		return DoneRuleFacts{}, fmt.Errorf("validate-done answered %d verdicts for %d files", len(facts.Files), len(input.Files))
+	}
+	return facts, nil
 }

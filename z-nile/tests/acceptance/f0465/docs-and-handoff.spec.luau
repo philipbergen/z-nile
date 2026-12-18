@@ -2,6 +2,8 @@
 -- f0465 AC9: sendback.luau exists, f0453's z-nile/engine/rework.luau is untouched (NG5), f0423.md hands off
 -- Design section 6, AC10-AC12, AC16 and build steps 3-5 to f0465 and rewrites its Non-goal (S5, S6), and ./zn
 -- usage and skills document pre-code approval and ./zn rework.
+-- c0524: the Luau engine is gone; its sendback.luau is the Go stateutil/sendback.go and f0453's rework.luau metric
+-- module is the Go spendutil/rework.go.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local renamed = require("@tests/lib/renamed")
@@ -30,8 +32,8 @@ end
 
 return t.spec("f0465 module layout, f0423 handoff, and docs", function(it)
 	it("AC9: sendback.luau exists and f0453 rework.luau stays the defect rework metric module", function()
-		t.expect(fs.isFile(`{TOP}/z-nile/engine/sendback.luau`)).toBe(true)
-		local metric = read("z-nile/engine/rework.luau")
+		t.expect(fs.isFile(`{TOP}/z-nile/go/internal/cmd/stateutil/sendback.go`)).toBe(true)
+		local metric = read("z-nile/go/internal/cmd/spendutil/rework.go")
 		t.expect(has(metric, "f0453")).toBe(true)
 		t.expect(has(metric, "sendback")).toBe(false)
 	end)

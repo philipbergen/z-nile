@@ -3,6 +3,8 @@
 -- (`z-nile/go/cmd/zn/commands.go`), migration plan (`z-nile/go-migration.md`), and restated skill rules
 -- (`zz-arch`, `zz-test`, `zz-rules`).
 -- Requires only @lune/* and @tests/lib/* (c0460). Read-only against the checkout.
+-- c0524 override: after the cutover the reach check is the Go zn's permanent `./zn reach-check`, the hook's list of the
+-- gate's Lune tooling is `ToolingTargets` in z-nile/go/internal/boundcmd/boundcmd.go, and the parity runner is gone.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local t = require("@tests/lib/t")
@@ -28,10 +30,13 @@ return t.spec("c0447 gate wiring, migration plan and skills", function(it)
 		"z-nile/check.sh runs z-nile/reach-check and boundcmd.luau lists reach-check and go-parity as tooling",
 		function()
 			local gate = read("z-nile/check.sh")
-			t.expect(has(gate, "lune run z-nile/reach-check")).toBe(true)
-			local bound = read("z-nile/engine/boundcmd.luau")
-			t.expect(has(bound, '["z-nile/reach-check"] = true')).toBe(true)
-			t.expect(has(bound, '["z-nile/go-parity"] = true')).toBe(true)
+			-- c0524 override: the gate runs the Go reach check; neither retired script is a Lune target the hook lets
+			-- through any more (both are gone), and the hook's list holds the gate's runners
+			t.expect(has(gate, "./zn reach-check")).toBe(true)
+			local bound = read("z-nile/go/internal/boundcmd/boundcmd.go")
+			t.expect(has(bound, "var ToolingTargets = setOf(")).toBe(true)
+			t.expect(has(bound, '"z-nile/reach-check"')).toBe(false)
+			t.expect(has(bound, '"z-nile/go-parity"')).toBe(false)
 			local cmds = read("z-nile/go/cmd/zn/commands.go")
 			t.expect(has(cmds, "nativeGoCommands")).toBe(true)
 			t.expect(has(cmds, '"version"')).toBe(true)
@@ -79,7 +84,7 @@ return t.spec("c0447 gate wiring, migration plan and skills", function(it)
 			t.expect(has(arch, "reach-check")).toBe(true)
 
 			local testSkill = read("z-nile/skills/zz-test/SKILL.md")
-			t.expect(has(testSkill, "z-nile/reach-check")).toBe(true)
+			t.expect(has(testSkill, "./zn reach-check")).toBe(true)
 			t.expect(has(testSkill, "z-nile/go-parity")).toBe(true)
 			t.expect(has(testSkill, "ZN_GO_BIN")).toBe(true)
 

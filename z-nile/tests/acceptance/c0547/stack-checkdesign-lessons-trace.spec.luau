@@ -1,6 +1,9 @@
 --!strict
 -- c0547 AC3: Go stack, check-design, lessons, and trace pass unit tests and match legacy Luau
 -- byte-for-byte via a payload-less native Go zn binary.
+-- c0524 (G11): the Luau form is gone. The legacy Luau leg is the output it printed on this fixture at the cutover's
+-- merge base (captured by E9), pinned below as literals in the order the runs happen. maskRun masks the fixture's
+-- root as <REPO> and commit hashes (12+ hex) as <sha>, on the literal and the Go output alike.
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -40,7 +43,7 @@ local function copyTooling(top: string, dst: string)
 		error(`cp zn failed: {cpZn.stderr}`, 2)
 	end
 	fs.writeDir(`{dst}/z-nile`)
-	for _, sub in { "engine", "lib", "templates", "roots.luau" } do
+	for _, sub in { "lib", "templates" } do
 		local src = `{top}/z-nile/{sub}`
 		if fs.isDir(src) or fs.isFile(src) then
 			local cp = process.exec("cp", { "-R", src, `{dst}/z-nile/{sub}` })
@@ -54,12 +57,150 @@ local function copyTooling(top: string, dst: string)
 	end
 end
 
+-- the fixture's root as <REPO>, and commit hashes (12 or more hex digits) as <sha>
+local function maskRun(s: string, dir: string): string
+	local escaped = string.gsub(dir, "([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
+	local out = string.gsub(s, escaped, "<REPO>")
+	out = string.gsub(out, string.rep("[0-9a-f]", 12) .. "[0-9a-f]*", "<sha>")
+	return out
+end
+
+-- The legacy Luau form's exit code and masked stdout and stderr per compareBoth run, in order (E9)
+local LUAU_RUNS: { { args: string, code: number, stdout: string, stderr: string } } = {
+	{
+		args = "stack R0001",
+		code = 0,
+		stderr = "",
+		stdout = "R0001\n1 R0001/1/c0010 c0010 missing -\n",
+	},
+	{
+		args = "stack c0010",
+		code = 1,
+		stderr = "c0010 is not a raft\n",
+		stdout = "",
+	},
+	{
+		args = "stack R0001",
+		code = 0,
+		stderr = "",
+		stdout = "R0001\n1 R0001/1/c0010 c0010 finished <sha>\n",
+	},
+	{
+		args = "check-design c0010",
+		code = 0,
+		stderr = "",
+		stdout = "",
+	},
+	{
+		args = "check-design R0001",
+		code = 0,
+		stderr = "",
+		stdout = "",
+	},
+	{
+		args = "check-design c0011",
+		code = 1,
+		stderr = "",
+		stdout = '(a) AC1 is under ### Checked but check.sh has no check "AC1: ..." line\n(c) Regression guard: has no Regression guard section\n',
+	},
+	{
+		args = "check-design",
+		code = 1,
+		stderr = "usage: ./zn check-design <id|R-id>\n",
+		stdout = "",
+	},
+	{
+		args = "lessons --check",
+		code = 0,
+		stderr = "",
+		stdout = "lessons: 1 lessons, 1 harvest entries, ok\n",
+	},
+	{
+		args = "lessons --tags",
+		code = 0,
+		stderr = "",
+		stdout = "guard 1\nparity 1\n",
+	},
+	{
+		args = "lessons --graduate",
+		code = 0,
+		stderr = "",
+		stdout = "(none)\n",
+	},
+	{
+		args = "lessons --uncovered c0010",
+		code = 0,
+		stderr = "",
+		stdout = "harvest: every finding is covered\n",
+	},
+	{
+		args = "lessons --unattributed c0010",
+		code = 0,
+		stderr = "",
+		stdout = "harvest: every entry names its step\n",
+	},
+	{
+		args = "lessons --check-review .trackers/z-nile/issues/active/c0010/design-review-001.md",
+		code = 0,
+		stderr = "",
+		stdout = ".trackers/z-nile/issues/active/c0010/design-review-001.md: step lines ok\n",
+	},
+	{
+		args = "lessons --skill z-design --when design parity",
+		code = 0,
+		stderr = "",
+		stdout = "- z-design/sample-rule (design, 1 source): Does the sample rule hold?\n",
+	},
+	{
+		args = "lessons --check --tags",
+		code = 2,
+		stderr = "--tags, --check, --graduate, --check-review, --uncovered and --unattributed take no other option\nusage: ./zn lessons [--skill <s>]... [--when design|build] [--tag <t>]... [--full] [<word>...]\n       ./zn lessons --tags | --check | --graduate | --check-review <review.md> | --uncovered [<id>...] | --unattributed [<id>...]\n",
+		stdout = "",
+	},
+	{
+		args = "lessons --check",
+		code = 1,
+		stderr = "",
+		stdout = "z-design/bad-rule: check must be one line ending in ?\n",
+	},
+	{
+		args = "trace R0001",
+		code = 0,
+		stderr = "",
+		stdout = "# Trace: R0001\n\nCommit: <sha>\n\n## Claims\n\n| claim | design | test | code |\n|---|---|---|---|\n| c0010:P1: Something must work. |  |  |  |\n| c0010:S1: Make it work. |  |  |  |\n| c0010:AC1: works as expected |  |  |  |\n\n## Source files\n\n| file | claims |\n|---|---|\n| z-nile/demo.txt |  |\n",
+	},
+	{
+		args = "trace R0001 --check",
+		code = 1,
+		stderr = "no .trackers/z-nile/rafts/active/R0001/trace.md: run ./zn trace R0001 and fill the table\n",
+		stdout = "",
+	},
+	{
+		args = "trace R0001 --check",
+		code = 0,
+		stderr = "",
+		stdout = "ok: R0001\n",
+	},
+	{
+		args = "trace c0010",
+		code = 1,
+		stderr = "c0010 is not a raft\n",
+		stdout = "",
+	},
+}
+local luauRuns = 0
+
 local function compareBoth(dir: string, goBin: string, args: { string })
-	local luauRes = fixture.exec(dir, "./zn", args, { env = { ZN_LIVE = "off", ZN_GO_BIN = "" } })
+	luauRuns += 1
+	local luauRes = LUAU_RUNS[luauRuns]
+	t.assert(
+		luauRes ~= nil and luauRes.args == table.concat(args, " "),
+		`no legacy Luau output pinned for run {luauRuns}: {table.concat(args, " ")}`
+	)
 	local goRes = fixture.exec(dir, goBin, args, { env = { ZN_LIVE = "off" } })
 	t.expect(goRes.code).toBe(luauRes.code)
-	t.expect(goRes.stdout).toBe(luauRes.stdout)
-	t.expect(goRes.stderr).toBe(luauRes.stderr)
+	t.expect(maskRun(goRes.stdout, dir)).toBe(luauRes.stdout)
+	t.expect(maskRun(goRes.stderr, dir)).toBe(luauRes.stderr)
 	return goRes
 end
 

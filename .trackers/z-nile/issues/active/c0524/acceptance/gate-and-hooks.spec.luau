@@ -126,8 +126,8 @@ return t.spec("c0524 AC6 gate, runner, libs, bin wrappers, and hooks wired to Go
 			t.expect(has(loopsText, "z-nile/engine/")).toBe(false)
 			t.expect(has(loopsText, "z-nile/lib/graph.luau")).toBe(false)
 			local scannersText = activeText("z-nile/tests/lib/scanners.luau")
-			t.expect(has(scannersText, "@znile/engine/")).toBe(false)
-			t.expect(has(scannersText, "@znile/lib/")).toBe(false)
+			t.expect(has(scannersText, "@" .. "znile/engine/")).toBe(false)
+			t.expect(has(scannersText, "@" .. "znile/lib/")).toBe(false)
 
 			-- repo-fence.spec.luau reads projects.toml via zn roots (not z-nile/engine/projects.luau);
 			-- own-acceptance-callers.spec.luau scans z-nile/go

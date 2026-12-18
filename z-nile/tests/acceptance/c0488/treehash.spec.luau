@@ -4,7 +4,6 @@
 -- Fixture: .cache/c0488-treehash-github.com (its own origin and clones).
 local fixture = require("@tests/lib/fixture")
 local fs = require("@lune/fs")
-local loops = require("@tests/lib/loops")
 local process = require("@lune/process")
 local seal = require("@tests/lib/seal")
 local t = require("@tests/lib/t")
@@ -323,11 +322,6 @@ return t.spec("c0488 treehash behavioral blast-radius scoping", function(it)
 		t.expect(gateRuns()).toBe(2)
 	end)
 
-	it("AC2: zero while/repeat loops in treehash.luau (Rule 9)", function()
-		local text = fs.readFile(`{TOP}/z-nile/engine/treehash.luau`)
-		local stripped = string.gsub(text, "%-%-[^\n]*", "")
-		t.expect(string.find(stripped, "%f[%w_]while%f[^%w_]") == nil).toBe(true)
-		t.expect(string.find(stripped, "%f[%w_]repeat%f[^%w_]") == nil).toBe(true)
-		t.expect(table.concat(loops.problems("z-nile/engine/treehash.luau", text, nil, {}), "\n")).toBe("")
-	end)
+	-- c0524 retirement: "AC2: zero while/repeat loops in treehash.luau (Rule 9)" read the deleted
+	-- z-nile/engine/treehash.luau; the tree hash is Go now, tested in z-nile/go (rule 9 holds Luau loops only)
 end)

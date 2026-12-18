@@ -21,7 +21,8 @@ local function has(text: string, needle: string): boolean
 	return string.find(text, needle, 1, true) ~= nil
 end
 local function affected(path: string): string
-	local r = process.exec("lune", { "run", "z-nile/affected", "--", "--graph-only", path }, { cwd = root }) -- c0120 override: at the top
+	-- c0524 override: the selector is the Go zn's `affected` (z-nile/affected.luau is deleted), run at the top (c0120)
+	local r = process.exec(`{root}/zn`, { "affected", "--graph-only", path }, { cwd = root })
 	if not r.ok then
 		error(r.stderr)
 	end
@@ -38,14 +39,13 @@ local function write(path: string, text: string)
 	fs.writeDir(string.match(path, "^(.*)/[^/]+$") :: string)
 	fs.writeFile(path, text)
 end
--- the gate's format and lint folders, as z-nile/check.sh takes them (`lune run z-nile/roots -- --luau-dirs`), in `cwd`
+-- the gate's format and lint folders, as z-nile/check.sh takes them (`./zn roots --luau-dirs`), in `cwd`
 local function luauDirs(cwd: string?): { string }
 	-- c0120 override: the real tree's from its top
-	local r = process.exec(
-		"lune",
-		{ "run", `{root}/z-nile/roots`, "--", "--luau-dirs" },
-		{ cwd = cwd or root }
-	)
+	-- c0524 override: the registry's reader is the Go zn's `roots` (z-nile/roots.luau is deleted), run by the ./zn of
+	-- the tree it reads (the launcher reads its own checkout's registry): a fixture holds a copy of the launcher, which
+	-- runs the Go zn the outer runner hands down (ZN_PREBUILT_ZN)
+	local r = process.exec(`{cwd or root}/zn`, { "roots", "--luau-dirs" }, { cwd = cwd or root })
 	if not r.ok then
 		error(r.stderr)
 	end
@@ -56,7 +56,7 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 	it("a tracker document selects no spec, and a tooling path is never every spec", function()
 		for _, p in
 			{
-				"z-nile/engine/main.luau",
+				"z-nile/go/cmd/zn/main.go", -- c0524 override: the engine's entry is the Go zn's (z-nile/engine is deleted)
 				"z-nile/lib/fence.sh",
 				"z-nile/check.sh",
 				"z-nile/projects.toml",
@@ -95,7 +95,8 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 			local fx = `{base}/format`
 			copy(fx, { "stylua.toml" })
 			write(`{fx}/.trackers/z-nile/issues/c0001/acceptance/x.spec.luau`, "local   x=1\nreturn x\n")
-			write(`{fx}/z-nile/engine/y.luau`, "local   y=1\nreturn y\n")
+			-- c0524 override: a tooling file at a z-nile/ path that still exists (z-nile/engine is deleted): z-nile/scripts
+			write(`{fx}/z-nile/scripts/y.luau`, "local   y=1\nreturn y\n")
 			local args = { "--check" }
 			for _, d in dirs do
 				if fs.isDir(`{fx}/{d}`) then
@@ -106,7 +107,7 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 			t.expect(r.ok).toBe(false)
 			t.expect(has(r.stdout .. r.stderr, ".trackers/z-nile/issues/c0001/acceptance/x.spec.luau"))
 				.toBe(true)
-			t.expect(has(r.stdout .. r.stderr, "z-nile/engine/y.luau")).toBe(true)
+			t.expect(has(r.stdout .. r.stderr, "z-nile/scripts/y.luau")).toBe(true)
 		end
 	)
 
@@ -151,7 +152,8 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 			})
 			t.expect(process.exec("git", { "init", "-q", "-b", "main", scan }).ok).toBe(true)
 			local hooks = "hooks" .. "Path" -- spelled in two parts: once promoted, the scan reads this spec too
-			write(`{scan}/z-nile/engine/planted.luau`, `-- git -c core.{hooks}=/dev/null push\n`)
+			-- c0524 override: planted at a z-nile/ path that still exists (z-nile/engine is deleted): z-nile/scripts
+			write(`{scan}/z-nile/scripts/planted.luau`, `-- git -c core.{hooks}=/dev/null push\n`)
 			write(`{scan}/zn`, `#!/usr/bin/env bash\ngit -c core.{hooks}=/dev/null push\n`)
 			write(`{scan}/.trackers/z-nile/issues/c0001/check.sh`, "git push --no-" .. "verify origin HEAD\n")
 			write(
@@ -168,33 +170,44 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 			t.expect(has(out, ":: no spec, check.sh or script switches a guard off or points git elsewhere"))
 				.toBe(true)
 			t.expect(has(out, `\n  zn names {hooks}`)).toBe(true)
-			t.expect(has(out, `z-nile/engine/planted.luau names {hooks}`)).toBe(true)
+			t.expect(has(out, `z-nile/scripts/planted.luau names {hooks}`)).toBe(true)
 			t.expect(has(out, ".trackers/z-nile/issues/c0001/check.sh names --no-" .. "verify")).toBe(true)
 			t.expect(has(out, "acceptance/x.spec.luau")).toBe(false)
 			-- a registry reader that is there but fails to load is an error, never a fallback to fewer roots
 			write(`{scan}/z-nile/projects.toml`, '[[project]]\nname = "z-nile"\nroot = ".trackers/z-nile"\n')
 			-- the registry's reader is a stand-in naming z-nile's home, so the runner's fence reaches repo-fence
-			write(`{scan}/z-nile/roots.luau`, 'print("z-nile\\tz-nile\\t.trackers/z-nile")\n')
-			write(`{scan}/z-nile/tests/lib/testprojects.luau`, "--!strict\nreturn (\n")
+			-- c0524 override: the one reader is now ./zn (`./zn roots --projects`: z-nile/roots.luau and the Luau registry
+			-- module are deleted, and repo-fence and the runner's fence both run it), so the stand-in ./zn names z-nile's
+			-- home, which the fence takes, and then prints a line that is no project, which repo-fence refuses
+			write(
+				`{scan}/zn`,
+				'#!/usr/bin/env bash\nprintf "z-nile\\tz-nile\\t.trackers/z-nile\\nbroken\\n"\n'
+			)
+			t.expect(process.exec("chmod", { "+x", `{scan}/zn` }).ok).toBe(true)
 			local broken = process.exec(
 				"lune",
 				{ "run", "tests/run", "--", "tests/tooling/repo-fence.spec.luau" },
 				{ cwd = `{scan}/z-nile`, env = { PICKMAN_TEST_FENCE = "" } } -- c0120 override: from z-nile/
 			)
 			t.expect(broken.ok).toBe(false)
-			t.expect(has(broken.stdout .. broken.stderr, "z-nile/tests/lib/testprojects.luau does not load"))
-				.toBe(true)
+			t.expect(
+				has(
+					broken.stdout .. broken.stderr,
+					"repo-fence: ./zn roots --projects printed a line that is not name, home and root: broken"
+				)
+			).toBe(true)
 		end
 	)
 
 	it("the reviewed .cache list covers z-nile/, and an unlisted .cache write there is reported", function()
 		t.expect(table.find(cachepaths.ROOTS, "z-nile") ~= nil).toBe(true)
 		t.expect(cachepaths.SKIP[".trackers/z-nile"]).toBe(true)
+		-- c0524 override: a writer at a z-nile/ path the list covers that still exists (z-nile/engine is deleted)
 		local found = cachepaths.scan(
-			{ ["z-nile/engine/new.luau"] = 'fs.writeFile(".cache/new", text)\n' },
+			{ ["z-nile/scripts/new.luau"] = 'fs.writeFile(".cache/new", text)\n' },
 			cachepaths.ALLOWED
 		)
-		t.expect(table.find(found, 'z-nile/engine/new.luau: fs.writeFile(".cache/new", text)') ~= nil)
+		t.expect(table.find(found, 'z-nile/scripts/new.luau: fs.writeFile(".cache/new", text)') ~= nil)
 			.toBe(true)
 		for path in cachepaths.ALLOWED do
 			t.expect(fs.isFile(`{root}/{path}`)).toBe(true) -- c0120 override: from the top
@@ -209,7 +222,8 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 		function()
 			-- the sites that read the registry follow a new root by themselves
 			local fx = `{base}/registry`
-			copy(fx, { "z-nile/projects.toml" })
+			-- c0524 override: with the ./zn launcher, which reads the registry of the checkout it is in (see luauDirs)
+			copy(fx, { "z-nile/projects.toml", "zn" })
 			fs.writeFile(
 				`{fx}/z-nile/projects.toml`,
 				fs.readFile(`{fx}/z-nile/projects.toml`)
@@ -217,9 +231,18 @@ return t.spec("c0114 the gate covers z-nile/", function(it)
 			)
 			t.expect(table.find(luauDirs(fx), "probe/.tracker") ~= nil).toBe(true)
 			-- and in the real tree every current root is at every site, the ones that can't read the registry included
-			local projects = require("@znile/engine/projects")
 			-- c0120 override: the real tree is read from its top
-			local roots = projects.roots(projects.load(root))
+			-- c0524 override: the roots come from the registry's reader for the shell, `./zn roots --projects` (name, home
+			-- and root per line), not the deleted Luau registry module
+			local reg = process.exec(`{root}/zn`, { "roots", "--projects" }, { cwd = root })
+			t.expect(reg.ok).toBe(true)
+			local roots: { string } = {}
+			for line in string.gmatch(reg.stdout, "[^\n]+") do
+				local r = string.match(line, "^[^\t]+\t[^\t]+\t([^\t]+)$")
+				t.expect(r ~= nil).toBe(true)
+				table.insert(roots, r :: string)
+			end
+			t.expect(#roots > 0).toBe(true)
 			local dirs = luauDirs()
 			local wf = serde.decode("yaml", fs.readFile(`{root}/.github/workflows/deploy.yml`)) :: any
 			local ignored: { string } = wf["on"].push["paths-ignore"]

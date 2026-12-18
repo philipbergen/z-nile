@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -15,17 +14,20 @@ import (
 
 	"znile/internal/cmd/guardutil"
 	"znile/internal/live"
-	"znile/internal/payload"
 )
 
-// portedFake runs a ported command in dir. starts counts the engines started, which is none for a Go command.
+// portedFake runs a ported command in dir. starts counts the programs zn replaced itself with, which is none for a Go
+// command.
 func portedFake(t *testing.T, dir string, env ...string) (f *fake, starts *int) {
 	t.Helper()
 	f, starts = newFake(t, false), new(int)
 	f.d.cwd = func() (string, error) { return dir, nil }
 	f.d.env = append(f.d.env, append([]string{"ZN_LIVE=off"}, env...)...)
-	f.d.exec = func(string, []string, []string) error { *starts++; return nil }
-	f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { *starts++; return 0, nil }
+	f.d.replaceWith = func(path string, argv, env []string) error {
+		*starts++
+		f.execs = append(f.execs, execCall{path, argv, env})
+		return nil
+	}
 	return f, starts
 }
 
@@ -62,7 +64,7 @@ func checkNative(t *testing.T, repo string, calls []portedCall) {
 func TestPortedCPULimit(t *testing.T) {
 	t.Parallel()
 	repo, seen := setupWaveCRepo(t), 0
-	for _, wave := range []map[string]waveCommand{waveB3, waveB4, waveD1, waveD2} {
+	for _, wave := range []map[string]waveCommand{waveB3, waveB4, waveD1, waveD2, waveD4} {
 		for name, c := range wave {
 			for limit, env := range map[uint64][]string{1800: nil, 420: {"ZN_ENGINE_CPU=420"}} {
 				f, _ := portedFake(t, repo, env...)
@@ -141,7 +143,7 @@ func TestPortedWorkerLiveBeat(t *testing.T) {
 		"idea": true, "watch-bootstrap": true, "watch-kick": true, "watch-net": true,
 		"dispatch": true,
 	}
-	for _, wave := range []map[string]waveCommand{waveB3, waveB4, waveD1, waveD2} {
+	for _, wave := range []map[string]waveCommand{waveB3, waveB4, waveD1, waveD2, waveD4} {
 		for name, c := range wave {
 			mu.Lock()
 			got = nil
@@ -149,7 +151,6 @@ func TestPortedWorkerLiveBeat(t *testing.T) {
 			f := newFake(t, false)
 			f.d.cwd = func() (string, error) { return repo, nil }
 			f.d.env = append(f.d.env, "ZN_LIVE=", "ZN_LIVE_DIR="+liveDir, "ZN_WORKER=w1")
-			c.lune = false
 			c.run = func(context.Context, guardutil.Env, []string) int { return 0 }
 			runWave(name, nil, c, f.d)
 			mu.Lock()
@@ -189,8 +190,8 @@ func checkRepoGuard(t *testing.T, calls [][]string, free bool) {
 
 func first(f *fake, _ *int) *fake { return f }
 
-// checkHostRefusal runs each command in a repository z-nile was installed into, and in one that has nothing of it: none works there, with or
-// without an engine.
+// checkHostRefusal runs each command in a repository z-nile was installed into, and in one that has nothing of it: none works there, in a
+// standalone zn or a checkout's.
 func checkHostRefusal(t *testing.T, names []string) {
 	t.Helper()
 	plain := resolved(t)
@@ -201,18 +202,14 @@ func checkHostRefusal(t *testing.T, names []string) {
 		if inPlain {
 			f.d.cwd = func() (string, error) { return plain, nil }
 		}
-		if embedded {
-			p := packWaveCPayload(t, "#!/bin/sh\nexit 97\n")
-			f.d.embedded = func() (payload.Payload, bool) { return p, true }
-		}
-		starts := 0
-		f.d.exec = func(string, []string, []string) error { starts++; return nil }
-		f.d.child = func(string, []string, []string, io.Writer, io.Writer) (int, error) { starts++; return 0, nil }
+		standalone := embedded
+		f.d.hasAssets = func() bool { return standalone }
+		starts := len(f.execs)
 		for _, name := range names {
 			f.out.Reset()
 			f.errOut.Reset()
-			if code := run([]string{name}, f.d); code != exitRefused || starts != 0 || !strings.Contains(f.errOut.String(), "not yet available in a host repository") {
-				t.Errorf("%s, embedded %v, plain %v: exit %d, %d engines, stderr %q", name, embedded, inPlain, code, starts, f.errOut.String())
+			if code := run([]string{name}, f.d); code != exitRefused || len(f.execs) != starts || !strings.Contains(f.errOut.String(), "not yet available in a host repository") {
+				t.Errorf("%s, standalone %v, plain %v: exit %d, execs %v, stderr %q", name, embedded, inPlain, code, f.execs, f.errOut.String())
 			}
 			if inPlain { // a wrong spec trace is told first, wherever the command runs
 				d := f.d
@@ -225,18 +222,17 @@ func checkHostRefusal(t *testing.T, names []string) {
 	}
 }
 
-// checkExtracts runs each call with an embedded Lune and reports whether it was unpacked: only for a command whose job starts Lune.
-func checkExtracts(t *testing.T, repo string, calls [][]string, want bool) {
+// checkExtracts runs each call in a standalone zn and fails it when it unpacked anything: no command's job needs Lune
+// any more (c0524), and only app and live unpack the app's two files.
+func checkExtracts(t *testing.T, repo string, calls [][]string) {
 	t.Helper()
-	pay := packWaveCPayload(t, "#!/bin/sh\nexit 97\n")
 	for _, args := range calls {
 		cache := filepath.Join(resolved(t), "cache")
 		f, starts := portedFake(t, repo, "ZN_CACHE="+cache)
-		f.d.embedded = func() (payload.Payload, bool) { return pay, true }
+		f.d.hasAssets = func() bool { return true }
 		run(args, f.d)
-		_, err := os.Stat(filepath.Join(cache, "zn"))
-		if (err == nil) != want || *starts != 0 {
-			t.Errorf("%v: unpacked %v, want %v; %d engines (%s)", args, err == nil, want, *starts, f.errOut.String())
+		if _, err := os.Stat(filepath.Join(cache, "zn")); err == nil || *starts != 0 {
+			t.Errorf("%v: unpacked %v; %d programs started (%s)", args, err == nil, *starts, f.errOut.String())
 		}
 	}
 }

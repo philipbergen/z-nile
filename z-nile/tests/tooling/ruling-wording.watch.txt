@@ -2,18 +2,6 @@
 AGENTS.md
 z-nile/README.md
 z-nile/check.sh
-z-nile/engine/adapters.luau
-z-nile/engine/boundcmd.luau
-z-nile/engine/dispatcher.luau
-z-nile/engine/lessons.luau
-z-nile/engine/modelcmd.luau
-z-nile/engine/modelguard.luau
-z-nile/engine/models.luau
-z-nile/engine/sessionread.luau
-z-nile/engine/sessions.luau
-z-nile/engine/skills.luau
-z-nile/engine/store.luau
-z-nile/engine/workerlive.luau
 z-nile/go/internal/live/live_test.go
 z-nile/go/internal/live/ops.go
 z-nile/skills/zz-review/SKILL.md
@@ -32,4 +20,3 @@ z-nile/tests/lib/testprojects.luau
 z-nile/tests/lib/vacuous.luau
 z-nile/tests/run.luau
 z-nile/tests/vacuous-exempt.txt
-z-nile/vacuous-exempt.luau

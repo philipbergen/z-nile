@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -121,47 +120,32 @@ func runRelease(args []string, d deps) int {
 		}
 	}
 
-	hasPayload := false
-	if d.embedded != nil {
-		_, hasPayload = d.embedded()
-	}
-	var cwd string
-	if d.cwd != nil {
-		if c, err := d.cwd(); err == nil {
-			cwd = c
-		}
-	} else if c, err := os.Getwd(); err == nil {
-		cwd = c
-	}
-
-	var topDir, callerCwd string
-	if hasPayload {
-		// Standalone compiled zn binary never trusts inherited ZN_TOP or ZN_CALLER_CWD.
-		topDir = cwd
-		callerCwd = cwd
+	cwd := callerCwd(d)
+	var topDir, callerDir string
+	if d.hasAssets() {
+		// a standalone zn never trusts an inherited ZN_TOP or ZN_CALLER_CWD (f0480)
+		topDir, callerDir = cwd, cwd
 	} else {
-		topDir = envLookup(d.env, "ZN_TOP")
+		topDir = d.shimTop
+		if topDir == "" {
+			topDir = envLookup(d.env, "ZN_TOP")
+		}
 		if topDir == "" {
 			topDir = cwd
 		}
-		callerCwd = envLookup(d.env, "ZN_CALLER_CWD")
-		if callerCwd == "" {
-			callerCwd = cwd
+		callerDir = envLookup(d.env, "ZN_CALLER_CWD")
+		if callerDir == "" {
+			callerDir = cwd
 		}
 	}
-	if opts.OutDir != "" && !filepath.IsAbs(opts.OutDir) && callerCwd != "" {
-		opts.OutDir = filepath.Join(callerCwd, opts.OutDir)
+	if opts.OutDir != "" && !filepath.IsAbs(opts.OutDir) && callerDir != "" {
+		opts.OutDir = filepath.Join(callerDir, opts.OutDir)
 	}
 	opts.TopDir = topDir
 	opts.ReleaseRemote = envLookup(d.env, "ZN_RELEASE_GIT_REMOTE")
 	opts.Env = d.env
 	opts.Stdout = d.stdout
 	opts.Stderr = d.stderr
-
-	if cleanupLune, lunePath := resolveBuildLune(d); lunePath != "" {
-		defer cleanupLune()
-		opts.LunePath = lunePath
-	}
 
 	err := release.Publish(context.Background(), opts)
 	if err == nil {
@@ -174,35 +158,6 @@ func runRelease(args []string, d deps) int {
 	}
 	fmt.Fprintf(d.stderr, "zn release: %v\n", err)
 	return 1
-}
-
-func resolveBuildLune(d deps) (func(), string) {
-	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
-		return func() {}, ""
-	}
-	if home := envLookup(d.env, "HOME"); home != "" {
-		rokitLune := filepath.Join(home, ".rokit", "tool-storage", "lune-org", "lune", "0.10.5", "lune")
-		if fi, err := os.Stat(rokitLune); err == nil && fi.Mode().IsRegular() {
-			return func() {}, ""
-		}
-	}
-	if d.embedded == nil {
-		return func() {}, ""
-	}
-	p, ok := d.embedded()
-	if !ok || len(p.Lune) == 0 {
-		return func() {}, ""
-	}
-	tmpDir, err := os.MkdirTemp("", "zn-build-lune-*")
-	if err != nil {
-		return func() {}, ""
-	}
-	luneFile := filepath.Join(tmpDir, "lune")
-	if err := os.WriteFile(luneFile, p.Lune, 0o700); err != nil {
-		_ = os.RemoveAll(tmpDir)
-		return func() {}, ""
-	}
-	return func() { _ = os.RemoveAll(tmpDir) }, luneFile
 }
 
 func runUpgrade(args []string, d deps) int {
