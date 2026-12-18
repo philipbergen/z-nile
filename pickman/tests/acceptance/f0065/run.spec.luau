@@ -4,11 +4,13 @@
 -- client's overlay is Flow.overlay of each frame with the last LobbyStatus the server sent. A request in play does
 -- nothing; at game over the results and the prompt show, a tap goes, a failure says try again, and after the
 -- cool-down a second tap goes.
+-- c0650: Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
 local Maze = require("@logic/Maze")
 local Session = require("@logic/Session")
 local fake = require("@tests/lib/fakeengine")
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -25,7 +27,7 @@ local RULES: Session.Config = {
 
 local function returnsSource(): string
 	local node: any = gamePlace
-	for _, name in { "ServerScriptService", "Server", "Returns" } do
+	for _, name in layout.under(layout.get().server, "Returns") do
 		node = node and node:FindFirstChild(name)
 	end
 	assert(node, "no Returns in the game place")

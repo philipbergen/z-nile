@@ -3,11 +3,16 @@
 -- and LobbyStatus (server to client) instead of PlayAgain; the lobby's id is the LobbyPlaceId attribute; the
 -- server's Main starts Returns with Sessions.isOver, which asks Logic; the client asks Flow with the server's
 -- report and sends the request through FlowView only.
+-- c0650: the remotes, the adapters and each side's entry (Main, or f0568's init module, whose start runs what Main
+-- ran) are found where Pickman's layout keeps them (tests/lib/layout.luau); f0568's server entry starts Returns with
+-- Sessions.isOver and the host's admission (f0568 R6), before and after f0568.
 local fs = require("@lune/fs")
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
+local PICKMAN = layout.get()
 
 local function find(path: { string }): any
 	local node = game
@@ -18,11 +23,11 @@ local function find(path: { string }): any
 end
 
 local function server(name: string): any
-	return find({ "ServerScriptService", "Server", name })
+	return find(if name == "Main" then PICKMAN.serverMain else layout.under(PICKMAN.server, name))
 end
 
 local function client(name: string): any
-	return find({ "StarterPlayer", "StarterPlayerScripts", "Client", name })
+	return find(if name == "Main" then PICKMAN.clientMain else layout.under(PICKMAN.client, name))
 end
 
 -- a script's source without comments, so a mention in a comment proves nothing
@@ -54,7 +59,7 @@ end
 return t.spec("f0065 the game place's way back", function(it)
 	it("the remotes are Ready, Intent, Snapshot, ToLobby and LobbyStatus, and PlayAgain is gone", function()
 		local names: { string } = {}
-		for _, r in find({ "ReplicatedStorage", "Remotes" }):GetChildren() do
+		for _, r in find(PICKMAN.remotes):GetChildren() do
 			t.expect(r.ClassName).toBe("RemoteEvent")
 			table.insert(names, r.Name)
 		end
@@ -74,7 +79,10 @@ return t.spec("f0065 the game place's way back", function(it)
 		local main = server("Main")
 		t.expect(includes(resolved(main), returns)).toBe(true)
 		t.expect(includes(resolved(main), server("Sessions"))).toBe(true)
-		t.expect(string.find(source(main), "%.start%(%s*Sessions%.isOver%s*%)") ~= nil).toBe(true)
+		local call = if PICKMAN.namespaced
+			then "%.start%(%s*Sessions%.isOver%s*,%s*context%.admitted%s*,%s*context%.onAdmit%s*%)"
+			else "%.start%(%s*Sessions%.isOver%s*%)"
+		t.expect(string.find(source(main), call) ~= nil).toBe(true)
 	end)
 
 	it("Returns uses Travel, and Sessions.isOver asks Logic", function()

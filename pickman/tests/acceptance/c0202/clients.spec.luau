@@ -6,15 +6,20 @@
 -- screen, keeps its keys (Return, KeypadEnter, ButtonA ask; Backspace, ButtonB decline; passed on outside the offer)
 -- and does nothing on a tap of its buttons while the library's screen is open over them. PayView draws the line from
 -- the library's status and Prices, as rich text, and boots the library's screen.
+-- c0650: OfferView is found in the client folder of Pickman's layout (tests/lib/layout.luau), and the stub client, which
+-- runs the lobby's PayView too, serves Logic under the layout's prefix and the remotes where the layout keeps them
+-- besides the lobby's, before and after f0568.
 local Flow = require("@logic/Flow")
 local Lobby = require("@logic/Lobby")
 local PaidPlay = require("@arcade/Logic/PaidPlay")
 local Prices = require("@arcade/Prices")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
+local PICKMAN = layout.get()
 local lobbyPlace = place.load("lobby.project.json")
 
 local NOW = 1792108800
@@ -140,12 +145,12 @@ local function client(root: any, path: { string }): any
 			},
 		},
 		ReplicatedStorage = {
-			WaitForChild = function(_: any, _n: string): any
-				return {
+			WaitForChild = function(_: any, n: string): any
+				return layout.nest(PICKMAN, n, {
 					WaitForChild = function(_: any, name: string): any
 						return assert(remotes[name], name)
 					end,
-				}
+				})
 			end,
 		},
 	}
@@ -197,6 +202,7 @@ local function client(root: any, path: { string }): any
 			return Prices
 		end
 		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+			or string.match(spec, `^{PICKMAN.logic}([%w_]+)$`)
 		return (require :: any)("@logic/" .. assert(name, `stub: no module for {spec}`))
 	end
 	local view = luau.load(sourceAt(root, path), { environment = env, debugName = path[#path] })() :: any
@@ -206,7 +212,7 @@ local function client(root: any, path: { string }): any
 end
 
 local function offerView(): any
-	return client(gamePlace, { "StarterPlayer", "StarterPlayerScripts", "Client", "OfferView" })
+	return client(gamePlace, layout.under(PICKMAN.client, "OfferView"))
 end
 
 local function continues(w: any): { any }

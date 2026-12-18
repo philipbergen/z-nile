@@ -2,7 +2,9 @@
 -- f0065 AC3: the game place's Returns adapter sends a player back to the lobby only once the run is over, with
 -- f0061's Travel rules. Its real source runs against the fake engine (@tests/lib/fakeengine) over the BUILT game
 -- place, with the real Travel; whether a run is over comes from the `isOver` it is started with.
+-- c0650: Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
 local fake = require("@tests/lib/fakeengine")
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -17,7 +19,7 @@ local function sourceOf(path: { string }): string
 	return node.Source
 end
 
-local SERVER = { "ServerScriptService", "Server", "Returns" }
+local SERVER = layout.under(layout.get().server, "Returns")
 
 local P1 = fake.player(1)
 local P2 = fake.player(2)

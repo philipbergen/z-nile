@@ -1,11 +1,15 @@
 --!strict
 -- f0670: the lobby place built from lobby.project.json: what it holds, what it does not, and that the game
 -- place is untouched.
+-- c0650: the game place's remotes and server entry are found where Pickman's layout keeps them (tests/lib/layout.luau):
+-- Main, a Script, or after f0568 the server's init module, a ModuleScript the host starts.
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local lobby = place.load("lobby.project.json")
 local game = place.load()
+local PICKMAN = layout.get()
 
 local function find(root: any, path: { string }): any
 	local node = root
@@ -112,8 +116,9 @@ return t.spec("f0670 lobby place", function(it)
 	it("the game place is untouched: no lobby scripts, remotes or attribute", function()
 		t.expect(find(game, { "ServerScriptService", "Lobby" })).toBe(nil)
 		t.expect(find(game, { "StarterPlayer", "StarterPlayerScripts", "Lobby" })).toBe(nil)
-		t.expect(find(game, { "ReplicatedStorage", "Remotes", "StartGame" })).toBe(nil)
+		t.expect(find(game, layout.under(PICKMAN.remotes, "StartGame"))).toBe(nil)
 		t.expect(game:GetService("ServerScriptService"):GetAttribute("GamePlaceId")).toBe(nil)
-		t.expect(find(game, { "ServerScriptService", "Server", "Main" }).ClassName).toBe("Script")
+		t.expect(find(game, PICKMAN.serverMain).ClassName)
+			.toBe(if PICKMAN.namespaced then "ModuleScript" else "Script")
 	end)
 end)

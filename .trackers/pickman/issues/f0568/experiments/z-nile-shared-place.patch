@@ -73,52 +73,6 @@ index 061995e34..a057f44b7 100755
  }
  lune_version=$(lune --version | awk '{print $2}')
  [[ -d "$HOME/.lune/.typedefs/$lune_version" ]] || lune setup >/dev/null
-diff --git a/z-nile/lib/graph.luau b/z-nile/lib/graph.luau
-index 374a5ae24..91ff891f8 100644
---- a/z-nile/lib/graph.luau
-+++ b/z-nile/lib/graph.luau
-@@ -472,7 +472,40 @@ function graph.resolve(from: string, spec: string, game: { GameRoot }?): string?
- 	if string.sub(spec, 1, 6) == "@lune/" then
- 		return nil
- 	elseif string.sub(spec, 1, 6) == "@game/" then
--		return graph.resolveGame(spec, game or gameRootsAt(placeDirOf(from)))
-+		if game ~= nil then
-+			return graph.resolveGame(spec, game)
-+		end
-+		local dir = placeDirOf(from)
-+		-- When a non-default *.project.json in `dir` owns `from` (e.g. portal/games.project.json or pickman/lobby.project.json),
-+		-- resolve @game against that project's roots instead of default.project.json alone.
-+		local relFrom = if dir == "." then from else string.sub(from, #dir + 2)
-+		local defaultRoots = gameRootsAt(dir)
-+		local function owns(roots: { GameRoot }, f: string): boolean
-+			for _, r in roots do
-+				if f == r.path or string.sub(f, 1, #r.path + 1) == r.path .. "/" then
-+					return true
-+				end
-+			end
-+			return false
-+		end
-+		if not owns(defaultRoots, from) then
-+			for _, entry in projectsIn(dir) do
-+				if entry.name ~= "default.project.json" then
-+					local pRoots = graph.gameRoots(entry.project)
-+					if owns(pRoots, relFrom) then
-+						local adjusted: { GameRoot } = {}
-+						for _, r in pRoots do
-+							table.insert(adjusted, {
-+								instance = r.instance,
-+								path = if dir == "." then r.path else normalize(`{dir}/{r.path}`),
-+							})
-+						end
-+						return graph.resolveGame(spec, adjusted)
-+					end
-+				end
-+			end
-+		end
-+		return graph.resolveGame(spec, defaultRoots)
- 	elseif string.sub(spec, 1, 6) == "@self/" or spec == "@self" then
- 		local selfDir = if isInit(from) then dirname(from) else string.gsub(from, "%.luau$", "")
- 		base = selfDir .. string.sub(spec, 6)
 diff --git a/z-nile/tests/lib/graph.luau b/z-nile/tests/lib/graph.luau
 index 374a5ae24..91ff891f8 100644
 --- a/z-nile/tests/lib/graph.luau

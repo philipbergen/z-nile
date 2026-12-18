@@ -1,3 +1,5 @@
 pickman/src/client/DangerHud.luau
 pickman/src/shared/Logic/Awareness/init.luau
 pickman/src/shared/Logic/View/init.luau
+pickman/tests/lib/fakeengine.luau
+pickman/tests/lib/layout.luau

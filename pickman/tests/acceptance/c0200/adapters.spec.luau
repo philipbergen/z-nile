@@ -2,8 +2,11 @@
 -- c0200 AC3: fakeengine serves @game/ReplicatedStorage/Arcade/Logic/Travel as @arcade/Logic/Travel,
 -- rejects the deleted @game/ReplicatedStorage/Shared/Logic/Travel path, and runs the real Starts, LobbyView,
 -- and Returns sources from the built places on arcade's Travel.
+-- c0650: the game place's Returns is found in the server folder of Pickman's layout (tests/lib/layout.luau), before
+-- and after f0568.
 local Travel = require("@arcade/Logic/Travel")
 local fake = require("@tests/lib/fakeengine")
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -62,7 +65,7 @@ return t.spec("c0200 adapters on arcade Travel", function(it)
 		local g = fake.server(gamePlace, { LobbyPlaceId = 4242 })
 		local p2 = fake.player(43)
 		g.here(p2)
-		g.boot(sourceOf(gamePlace, { "ServerScriptService", "Server", "Returns" }), function(): boolean
+		g.boot(sourceOf(gamePlace, layout.under(layout.get().server, "Returns")), function(): boolean
 			return true
 		end)
 		g.fire("ToLobby", p2)

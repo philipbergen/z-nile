@@ -37,6 +37,8 @@ The assertions are `toBe`, `toEqual` (deep), `toBeNear`, `toBeTruthy` and `toThr
 
 **Running an adapter's real source**: `@tests/lib/fakeengine` loads an adapter from a built place (`luau.load` with a fake environment) and runs it against a fake engine: instances whose remotes and attributes come from that place, signals whose handlers run in coroutines, `task.*` on a fake clock, and the real Logic. It covers what the lobby adapters use (f0061's design lists the surface). A spec that needs more extends the fake, without making it accept less, or more, than it does now.
 
+**Pickman's two layouts** (c0650): until f0568 puts Pickman in the shared place, a spec that looks into the game place finds its parts through `@tests/lib/layout`, never by a literal path: `layout.get()` reads `default.project.json` once and gives the Logic root and require prefix, the remotes folder, the server and client folders and each side's entry (the legacy `Main` scripts, or f0568's `init` modules, which `layout.start` starts as their place does). A half-moved tree (both roots, neither, or entry files that do not match) is an error, never a fallback. The fake engine follows the built place it is given in the same way, and the lobby place keeps its own names.
+
 ## Simulations (`@tests/lib/sim`)
 `tests/lib/sim.luau` runs any **model** (`new(seed)`, `step(state, intents, tick)`, `observe(state)`, plus `name` and `tickRate`) for N ticks from a script of timed intents and expectations, and returns a trace. The game's Logic provides a model; `tests/fixtures/sim/walker.luau` is a small one.
 

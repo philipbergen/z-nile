@@ -1,0 +1,4 @@
+# Refute 001: R0328 (answers to final-review-001)
+
+- F1: fixed a7ed51110: `pickman/tests/lib/layout.luau` added, in sorted place, to the 87 pickman watch files that name `fakeengine.luau` or belong to a spec requiring the helper; consequences: more specs now run when the helper changes (261 selected, none of the fake engine's 224 or the direct requirers missing); no spec or sequestered file changed, `./zn check c0650` 4/4 and the affected gate passed. A future spec requiring `fakeengine` must list `layout.luau` too.
+- F2: fixed a7ed51110: `layout.get` keeps the layout it read per `process.cwd`, so it reads once per home and never hands one home another's layout, and the module header says so; consequences: `layout.luau` is no longer the prototype's bytes, which c0649 allows if its AC3 and AC4 pass: its spec list with its narrowing applied passed 274/274 on both layouts. A spec that rewrote a home's project file mid-run would see the first read (none does).

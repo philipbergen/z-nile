@@ -5,3 +5,4 @@ pickman/src/server/Returns.luau
 pickman/src/shared/Logic/Flow/init.luau
 pickman/src/shared/Logic/Lobby/init.luau
 pickman/tests/lib/fakeengine.luau
+pickman/tests/lib/layout.luau

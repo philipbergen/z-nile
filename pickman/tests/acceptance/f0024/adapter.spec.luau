@@ -4,14 +4,16 @@
 -- stub `game` (its own small stub, not tests/lib/fakeengine): a DataStoreService whose UpdateAsync stores
 -- whatever the transform returns, an immediate task.spawn, and a fixed os.time. Both files are absent until
 -- the raft builds them, so this fails on the missing file.
+-- c0650: the adapter requires Hiscores by the prefix of Pickman's layout (tests/lib/layout.luau), before and after f0568.
 local Hiscores = require("@logic/Hiscores")
 local fs = require("@lune/fs")
+local layout = require("@tests/lib/layout")
 local luau = require("@lune/luau")
 local t = require("@tests/lib/t")
 
 local LOGIC = "src/shared/Logic/Hiscores/init.luau"
 local ADAPTER = "src/server/HiscoreStore.luau"
-local HISCORES = "@game/ReplicatedStorage/Shared/Logic/Hiscores"
+local HISCORES = layout.get().logic .. "Hiscores"
 
 local FRI = 1792108800
 

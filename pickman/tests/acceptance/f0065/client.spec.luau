@@ -2,10 +2,12 @@
 -- f0065 AC4: the real FlowView, run on the fake engine's client over the BUILT game place with the real Flow. It
 -- keeps the server's latest LobbyStatus for Flow.overlay, shows the full-screen tap target only while a tap asks,
 -- and sends ToLobby with no arguments, once per tap, click or continue key, only then.
+-- c0650: FlowView is found in the client folder of Pickman's layout (tests/lib/layout.luau), before and after f0568.
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
 local Session = require("@logic/Session")
 local fake = require("@tests/lib/fakeengine")
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -13,7 +15,7 @@ local gamePlace = place.load()
 
 local function source(): string
 	local node: any = gamePlace
-	for _, name in { "StarterPlayer", "StarterPlayerScripts", "Client", "FlowView" } do
+	for _, name in layout.under(layout.get().client, "FlowView") do
 		node = node and node:FindFirstChild(name)
 	end
 	assert(node, "no Client.FlowView in the game place")

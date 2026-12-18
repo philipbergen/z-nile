@@ -10,13 +10,29 @@
 -- affected selector picks this spec whenever src/ changes, with comments and string literals removed, so a call
 -- inside `--[[ ]]` or a `[[ ]]` string is not counted. Blocks are read by indentation (one tab per block, as stylua
 -- writes it); a refactor that moves the calls into a helper called every frame updates this case.
+-- c0650: the client entry is found where Pickman's layout keeps it (tests/lib/layout.luau). In f0568's init module the
+-- frame handler sits one block deeper, directly in `function Client.start()` and nowhere else, so the rule reads the
+-- blocks from the handler's own indent and the variants are indented to match, before and after f0568.
 local graph = require("@znile/tests/lib/graph")
+local layout = require("@tests/lib/layout")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
+local PICKMAN = layout.get()
 
 local HANDLER = "snapshots.OnClientEvent:Connect(function(frame: Session.Frame)"
+-- where the handler sits: at the top level of Main, or one block in, directly in the init module's start
+local BASE = if PICKMAN.namespaced then 1 else 0
+local START = "function Client.start()"
+local I = string.rep("\t", BASE)
+
+-- each line of a piece of Main's text, indented as deep as the handler sits
+local function ind(s: string): string
+	return (string.gsub(s, "[^\n]+", function(line: string): string
+		return I .. line
+	end))
+end
 
 -- the code with comments and string literals removed (each literal becomes "" and keeps its line breaks)
 local function code(src: string): string
@@ -69,15 +85,16 @@ local function trim(line: string): string
 	return string.match(line, "^%s*(.-)%s*$") :: string
 end
 
--- the openers (trimmed) of the blocks around line `at`, innermost first, and the top-level line that opens them
-local function enclosing(src: { string }, at: number): ({ string }, string?, number?)
+-- the openers (trimmed) of the blocks around line `at`, innermost first, and the line at indent `base` (the top level
+-- unless given) that opens them
+local function enclosing(src: { string }, at: number, base: number?): ({ string }, string?, number?)
 	local out: { string } = {}
 	local level = indent(src[at])
 	for i = at - 1, 1, -1 do
 		local line = src[i]
 		if string.match(line, "%S") and indent(line) < level then
 			level = indent(line)
-			if level == 0 then
+			if level == (base or 0) then
 				return out, trim(line), i
 			end
 			table.insert(out, trim(line))
@@ -114,9 +131,15 @@ local function broken(source: string): string?
 	if #edible ~= 1 then
 		return `{#edible} MazeView.edible calls`
 	end
-	local blocks, handler, from = enclosing(src, edible[1])
+	local blocks, handler, from = enclosing(src, edible[1], BASE)
 	if handler ~= HANDLER or #blocks ~= 1 or blocks[1] ~= "if model then" then
 		return `MazeView.edible runs inside {table.concat(blocks, " / ")} of {handler}`
+	end
+	if BASE > 0 then
+		local around, top = enclosing(src, from :: number)
+		if top ~= START or #around ~= 0 then
+			return `the handler runs inside {table.concat(around, " / ")} of {top}`
+		end
 	end
 	if not noReturnBefore(src, from :: number, edible[1]) then
 		return "a return before MazeView.edible"
@@ -125,7 +148,7 @@ local function broken(source: string): string?
 	if #radar ~= 1 then
 		return `{#radar} DangerHud.wallState calls`
 	end
-	local around, top, start = enclosing(src, radar[1])
+	local around, top, start = enclosing(src, radar[1], BASE)
 	if top ~= HANDLER or #around ~= 0 then
 		return `DangerHud.wallState runs inside {table.concat(around, " / ")} of {top}`
 	end
@@ -136,10 +159,7 @@ local function broken(source: string): string?
 end
 
 local function main(): string
-	local node = game
-	for _, n in { "StarterPlayer", "StarterPlayerScripts", "Client", "Main" } do
-		node = node and node:FindFirstChild(n)
-	end
+	local node = layout.find(game, PICKMAN.clientMain)
 	t.expect(node ~= nil).toBe(true)
 	return node.Source
 end
@@ -162,33 +182,40 @@ return t.spec("R0056 Main hands the walls' state over on every frame", function(
 		"the rule names each hole: a call folded into the flash block, guarded, hidden, doubled or returned past",
 		function()
 			local src = main()
-			local block = "\tif model then\n\t\tMazeView.edible(model, View.edible(frame.play))\n\tend\n"
-			local radar = "\tDangerHud.wallState(overlay.flash, View.edible(frame.play))\n"
+			local block = ind("\tif model then\n\t\tMazeView.edible(model, View.edible(frame.play))\n\tend\n")
+			local radar = ind("\tDangerHud.wallState(overlay.flash, View.edible(frame.play))\n")
 			local h = HANDLER
 			local variants: { { src: string, says: string } } = {
 				{
 					src = swap(
 						src,
-						"\tif model then\n\t\tMazeView.edible(",
-						"\tif model and false then\n\t\tMazeView.edible("
+						ind("\tif model then\n\t\tMazeView.edible("),
+						ind("\tif model and false then\n\t\tMazeView.edible(")
 					),
 					says = `MazeView.edible runs inside if model and false then of {h}`,
 				},
-				{ src = swap(src, block, "\t--[[\n" .. block .. "\t]]\n"), says = "0 MazeView.edible calls" },
 				{
-					src = swap(src, radar, "\tlocal _ = [[\n" .. radar .. "\t]]\n"),
+					src = swap(src, block, ind("\t--[[\n") .. block .. ind("\t]]\n")),
+					says = "0 MazeView.edible calls",
+				},
+				{
+					src = swap(src, radar, ind("\tlocal _ = [[\n") .. radar .. ind("\t]]\n")),
 					says = "0 DangerHud.wallState calls",
 				},
 				{
-					src = swap(src, block, "\tif not model then\n\t\treturn\n\tend\n" .. block),
+					src = swap(src, block, ind("\tif not model then\n\t\treturn\n\tend\n") .. block),
 					says = "a return before MazeView.edible",
 				},
 				{
-					src = swap(src, block, block .. "\tMazeView.edible(model, false)\n"),
+					src = swap(src, block, block .. ind("\tMazeView.edible(model, false)\n")),
 					says = "2 MazeView.edible calls",
 				},
 				{
-					src = swap(src, radar, "\tif overlay.flash then\n\t" .. radar .. "\tend\n"),
+					src = swap(
+						src,
+						radar,
+						ind("\tif overlay.flash then\n") .. "\t" .. radar .. ind("\tend\n")
+					),
 					says = `DangerHud.wallState runs inside if overlay.flash then of {h}`,
 				},
 				{ src = swap(src, radar, radar .. radar), says = "2 DangerHud.wallState calls" },
@@ -198,10 +225,10 @@ return t.spec("R0056 Main hands the walls' state over on every frame", function(
 			end
 			-- and a call mentioned in a line comment or a quoted string is not a call: the rule still holds
 			local mentioned: { string } = {
-				swap(src, radar, radar .. "\t-- " .. string.sub(radar, 2)),
-				swap(src, radar, radar .. '\tlocal _ = "' .. string.sub(radar, 2, -2) .. '"\n'),
-				swap(src, block, block .. "\t-- MazeView.edible(model, false)\n"),
-				swap(src, block, block .. "\tlocal _ = 'MazeView.edible(model, false)'\n"),
+				swap(src, radar, radar .. ind("\t-- ") .. string.sub(radar, #I + 2)),
+				swap(src, radar, radar .. ind('\tlocal _ = "') .. string.sub(radar, #I + 2, -2) .. '"\n'),
+				swap(src, block, block .. ind("\t-- MazeView.edible(model, false)\n")),
+				swap(src, block, block .. ind("\tlocal _ = 'MazeView.edible(model, false)'\n")),
 			}
 			for _, variant in mentioned do
 				t.expect(broken(variant)).toBe(nil)
