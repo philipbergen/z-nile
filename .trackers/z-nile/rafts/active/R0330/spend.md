@@ -2,13 +2,13 @@
 
 | issue | type | emergent | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|---|---|
-| d0651 | defect |  | 1317 | 12 | 0.0 | 592609 |
+| d0651 | defect |  | 1317 | 12 | 0.0 | 6954779 |
 
-**Total:** +1317 / -12 lines, 0.0 agent-minutes, 592609 tokens over 28 records
-<!-- totals: added=1317 removed=12 minutes=0.0 records=28 tokens=592609 -->
+**Total:** +1317 / -12 lines, 0.0 agent-minutes, 6954779 tokens over 39 records
+<!-- totals: added=1317 removed=12 minutes=0.0 records=39 tokens=6954779 -->
 
 | phase | +lines | -lines | minutes | tokens |
 |---|---|---|---|---|
 | prep | 674 | 6 | 0.0 | 134743 |
 | design-review | 0 | 0 | 0.0 | 457866 |
-| build | 643 | 6 | 0.0 | 0 |
+| build | 643 | 6 | 0.0 | 6362170 |
