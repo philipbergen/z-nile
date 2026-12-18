@@ -3,16 +3,16 @@
 -- length, rebuilds the walls (holes open, marked walls gold) when View.wallsKey changes, gives the radar the frame's
 -- maze and the HUD the pick and the boon; the shot's beam ends in the frame's maze; the walls flash with the marked
 -- ones; nothing new sends anything to the server but Controls.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function client(name: string): any
-	local node: any = game
-	for _, part in { "StarterPlayer", "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(part)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node
 end
@@ -123,10 +123,7 @@ return t.spec("f0126 adapters", function(it)
 	it(
 		"Session never moves the player or aims a shot in the session's shared maze, only in the member's",
 		function()
-			local node: any = game
-			for _, part in { "ReplicatedStorage", "Shared", "Logic", "Session" } do
-				node = node and node:FindFirstChild(part)
-			end
+			local node: any = moved.find(game, { "ReplicatedStorage", "Shared", "Logic", "Session" })
 			t.expect(node ~= nil).toBe(true)
 			local src = string.gsub(node.Source, "%-%-[^\n]*", "")
 			-- `s.maze` is the session's own, documented field: each member plays in its copy with the holes open

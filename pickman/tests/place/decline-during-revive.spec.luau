@@ -3,22 +3,22 @@
 -- when that write finds no revive held or cannot tell: the run ends at the next step, and no purchase screen opens
 -- (no Roblox prompt live, no test screen in test mode) and nothing holds the countdown. The game place's real
 -- Continues source, from the built place, on c0202's stub engine (copied from its offer.spec).
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Maze = require("@logic/Maze")
 local PaidPlay = require("@arcade/Logic/PaidPlay")
 local Prices = require("@arcade/Prices")
 local Session = require("@logic/Session")
 local Travel = require("@arcade/Logic/Travel")
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 
 local function sourceAt(root: any, path: { string }): string
-	local node = root
-	for _, part in path do
-		node = node and node:FindFirstChild(part)
-	end
+	local node: any = moved.find(root, path)
 	assert(node, `no {table.concat(path, ".")}`)
 	return node.Source
 end
@@ -161,7 +161,17 @@ local function world(mode: any?, shared: any?): any
 	local replicated = node("ReplicatedStorage")
 	local remotes = node("Folder")
 	remotes.Name = "Remotes"
-	remotes.Parent = replicated
+	-- c0649: the remotes folder sits where the built game place has it, in ReplicatedStorage or in f0568's
+	-- ReplicatedStorage.Pickman
+	local _, remotesAt = moved.resolve(gamePlace, { "ReplicatedStorage", "Remotes" })
+	if remotesAt ~= nil and remotesAt[2] == "Pickman" then
+		local pickman = node("Folder")
+		pickman.Name = "Pickman"
+		pickman.Parent = replicated
+		remotes.Parent = pickman
+	else
+		remotes.Parent = replicated
+	end
 	for _, name in { "StartGame", "Status", "Ready", "Intent", "Snapshot", "ToLobby", "LobbyStatus" } do
 		local r = node("RemoteEvent")
 		r.Name = name
@@ -301,7 +311,7 @@ local function world(mode: any?, shared: any?): any
 		elseif spec == "@game/ReplicatedStorage/Arcade/Logic/Travel" then
 			return Travel
 		end
-		local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+		local name = moved.logic(spec)
 		if name then
 			return (require :: any)("@logic/" .. name)
 		end

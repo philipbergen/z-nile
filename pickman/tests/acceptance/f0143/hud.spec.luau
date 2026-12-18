@@ -4,20 +4,20 @@
 -- it: at the lives block's corner plus Hud.boostIcon(l, lives shown, shots held) in the safe area, re-laid when the
 -- lives, the shots or the screen change; yellow when ready, white while boosting, grey (90) while cooling; hidden
 -- before the first status.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Hud = require("@logic/Hud")
 local Session = require("@logic/Session")
 local Touch = require("@logic/Touch")
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function script(name: string): any
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node
 end
@@ -144,7 +144,7 @@ local function start(): World
 			end,
 		},
 		require = function(spec: string): any
-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
 		os = {

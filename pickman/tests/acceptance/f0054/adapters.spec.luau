@@ -2,6 +2,9 @@
 -- f0520 AC2: both adapters use the step rate, so the slowdown is real and smooth. The server's clock
 -- steps at Session.STEP_RATE, and the client interpolates between snapshots over 1/STEP_RATE seconds. If
 -- either kept the tick rate, the game would still run at full speed, or the camera would jump.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
@@ -9,10 +12,7 @@ local game = place.load()
 
 -- an adapter's source without comments, so a mention in a comment proves nothing
 local function source(path: { string }): string
-	local node: any = game
-	for _, name in path do
-		node = node and node:FindFirstChild(name)
-	end
+	local node: any = moved.find(game, path)
 	local src = string.gsub(node.Source, "%-%-[^\n]*", "")
 	return src
 end

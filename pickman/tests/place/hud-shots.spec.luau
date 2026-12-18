@@ -3,21 +3,21 @@
 -- Touch, so the arguments it gives Hud.shotIcons (the lives shown and the shots held) are pinned by where the
 -- bars end up on the screen (the Shots frame's own place plus each bar's), and so is the re-lay when either count
 -- or the screen changes.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Boost = require("@logic/Boost")
 local Hud = require("@logic/Hud")
 local Session = require("@logic/Session")
 local Touch = require("@logic/Touch")
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function script(name: string): any
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	t.expect(node ~= nil).toBe(true)
 	return node
 end
@@ -100,12 +100,12 @@ local function start(): World
 		},
 		UserInputService = { TouchEnabled = false },
 	}
-	local modules: { [string]: any } = {
-		["@game/ReplicatedStorage/Shared/Logic/Boost"] = Boost,
-		["@game/ReplicatedStorage/Shared/Logic/Hud"] = Hud,
-		["@game/ReplicatedStorage/Shared/Logic/Session"] = Session,
-		["@game/ReplicatedStorage/Shared/Logic/Touch"] = Touch,
-	}
+	local modules: { [string]: any } = moved.modules({
+		Boost = Boost,
+		Hud = Hud,
+		Session = Session,
+		Touch = Touch,
+	})
 	local env = {
 		game = {
 			GetService = function(_: any, name: string): any

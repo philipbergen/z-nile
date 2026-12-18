@@ -4,21 +4,21 @@
 -- results line stays the score and the level. The game client's RevivesView draws the line, under FlowView's lines,
 -- from each frame's play: it runs from its real source on a stub engine here, and the client's Main boots it and
 -- shows it every frame.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Flow = require("@logic/Flow")
 local Game = require("@logic/Game")
 local Lobby = require("@logic/Lobby")
 local Session = require("@logic/Session")
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local gamePlace = place.load()
 
 local function sourceAt(path: { string }): string
-	local node: any = gamePlace
-	for _, part in path do
-		node = node and node:FindFirstChild(part)
-	end
+	local node: any = moved.find(gamePlace, path)
 	assert(node, `no {table.concat(path, ".")}`)
 	return node.Source
 end
@@ -89,7 +89,7 @@ local function revivesView(): (any, any)
 			end,
 		},
 		require = function(spec: string): any
-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
 	}

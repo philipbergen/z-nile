@@ -4,20 +4,20 @@
 -- View.look), the look stays where it is left when the stick is released, a read of nothing or inside the dead zone
 -- changes nothing, it applies in play (the mouse locked) as well as with the cursor free, and R2 then fires where the
 -- player looks (Camera.aim). Expected values come from the same Logic calls, so the spec does not restate the rates.
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Maze = require("@logic/Maze")
 local Pad = require("@logic/Pad")
 local Session = require("@logic/Session")
 local View = require("@logic/View")
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 local SOURCE = (function(): string
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", "Camera" } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", "Camera" })
 	assert(node, "no Client.Camera in the game place")
 	return node.Source
 end)()
@@ -89,7 +89,7 @@ local function rig(): Rig
 		Enum = enumProxy(),
 		CFrame = cframe,
 		require = function(spec: string): any
-			local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+			local name = moved.logic(spec)
 			return (require :: any)("@logic/" .. assert(name, spec))
 		end,
 		os = {

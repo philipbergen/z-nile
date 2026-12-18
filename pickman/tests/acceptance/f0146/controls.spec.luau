@@ -8,19 +8,19 @@
 -- folds the driving controller's Thumbstick1 through Pad.steer (stick up is Forward, never inverted) and sends what
 -- it emits on the Intent remote. The stub require falls back to the real Logic
 -- modules (pickman-test lesson stub-loaders-fall-back).
+-- Narrowed by c0649 (2026-12-17): each Pickman path is today's or f0568's namespaced one, through @tests/lib/moved;
+-- every check is unchanged.
 local Blaster = require("@logic/Blaster")
 local Hop = require("@logic/Hop")
 local luau = require("@lune/luau")
+local moved = require("@tests/lib/moved")
 local place = require("@tests/lib/place")
 local t = require("@tests/lib/t")
 
 local game = place.load()
 
 local function source(name: string): string
-	local node = game:FindFirstChild("StarterPlayer")
-	for _, child in { "StarterPlayerScripts", "Client", name } do
-		node = node and node:FindFirstChild(child)
-	end
+	local node: any = moved.find(game, { "StarterPlayer", "StarterPlayerScripts", "Client", name })
 	assert(node, `no Client.{name} in the game place`)
 	return node.Source
 end
@@ -67,7 +67,7 @@ local function anything(): any
 end
 
 local function requirer(spec: string): any
-	local name = string.match(spec, "^@game/ReplicatedStorage/Shared/Logic/([%w_]+)$")
+	local name = moved.logic(spec)
 	if name then
 		return (require :: any)("@logic/" .. name)
 	end
@@ -176,9 +176,7 @@ local function world(): World
 			end,
 		},
 		ReplicatedStorage = {
-			WaitForChild = function(_: any, _name: string): any
-				return remotes
-			end,
+			WaitForChild = moved.waitForRemotes(remotes),
 		},
 		RunService = { Heartbeat = w.heartbeat },
 		UserInputService = {
