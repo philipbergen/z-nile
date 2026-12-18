@@ -110,6 +110,7 @@ var f0643Revs = []string{
 	"main^{commit}", "v1^{commit}", "v1", "main:a.txt", "main:d/e/b.txt", "main:d", "main:nope.txt",
 	"refs/zn/missing:a.txt", "HEAD~5", "origin/main", "main^{tree}", "main:x y.txt",
 	"1111111111111111111111111111111111111111", "refs/zn/empty",
+	"1111111111111111111111111111111111111111111111111111111111111111", // the wrong width for a SHA-1 repository
 }
 
 // f0643Check compares every answer of r with the per-call commands in dir.
@@ -238,6 +239,11 @@ func TestF0643ReaderRefusesANewline(t *testing.T) {
 			t.Errorf("Resolve(%q) error = %v; want it refused", rev, err)
 		}
 	}
+	for _, rev := range []string{":a.txt", ":0:a.txt", ":/one"} {
+		if _, _, err := r.Resolve(rev); err == nil || !strings.Contains(err.Error(), "reads the index") {
+			t.Errorf("Resolve(%q) error = %v; an index revision is refused", rev, err)
+		}
+	}
 	for _, rev := range []string{"-q", "--all"} {
 		if _, ok, err := r.Resolve(rev); ok || err != nil {
 			t.Errorf("Resolve(%q) = %v, %v; a revision starting with - names nothing", rev, ok, err)
@@ -248,6 +254,36 @@ func TestF0643ReaderRefusesANewline(t *testing.T) {
 	}
 	if r.Starts() != 0 {
 		t.Errorf("a refused revision, or one starting with -, started %d processes", r.Starts())
+	}
+}
+
+// TestF0643ReaderOutsideARepositoryAndNoisyPeels: a full hex name in a folder that is not a repository is an error, as
+// rev-parse exits 128 there; and many failed peels, each of which git reports on stderr, never block the process.
+func TestF0643ReaderOutsideARepositoryAndNoisyPeels(t *testing.T) {
+	t.Parallel()
+	plain, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := append(os.Environ(), f0643Env...)
+	env = append(env, "GIT_CEILING_DIRECTORIES="+filepath.Dir(plain))
+	out := gitx.NewReader(context.Background(), gitx.ReaderOptions{Dir: plain, Env: env})
+	defer out.Close()
+	if _, _, err := out.Resolve("1111111111111111111111111111111111111111"); err == nil {
+		t.Error("Resolve of a full hex name outside a repository gave no error; rev-parse exits 128 there")
+	}
+	dir := f0643Repo(t)
+	blob := f0643Must(t, dir, "rev-parse", "main:a.txt")
+	f0643Must(t, dir, "update-ref", "refs/zn/blob", blob)
+	r := gitx.NewReader(context.Background(), gitx.ReaderOptions{Dir: dir, Env: append(os.Environ(), f0643Env...), Timeout: 20 * time.Second})
+	defer r.Close()
+	for i := 0; i < 2000; i++ {
+		if _, ok, err := r.Resolve("refs/zn/blob^{commit}"); ok || err != nil {
+			t.Fatalf("peel %d of a blob to a commit = %v, %v; want not ok and no error", i, ok, err)
+		}
+	}
+	if r.Starts() != 1 {
+		t.Errorf("2000 failed peels took %d processes; want one", r.Starts())
 	}
 }
 
@@ -485,6 +521,17 @@ func TestF0643SessionSharesAndClosesReaders(t *testing.T) {
 	if gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: dir, Env: append(append([]string{}, env...), "F0643_OTHER=1")}) == a {
 		t.Error("another environment shared a reader")
 	}
+	call, cancelCall := context.WithTimeout(ctx, time.Minute) // a site's per-call bound
+	if gitx.SessionReader(call, gitx.ReaderOptions{Dir: dir, Env: env}) != a {
+		t.Fatal("a call's own context did not reach the session's reader")
+	}
+	cancelCall()
+	if _, ok, err := a.Resolve("HEAD"); !ok || err != nil {
+		t.Fatalf("the end of one call's context ended the shared reader: %v, %v", ok, err)
+	}
+	if gitx.SessionReader(call, gitx.ReaderOptions{Dir: dir, Env: env}) != nil {
+		t.Error("SessionReader with a context already done gave a reader")
+	}
 	nested, endNested := gitx.StartSession(ctx)
 	if nested != ctx {
 		t.Error("StartSession on a context that has a session made another")
@@ -517,4 +564,60 @@ func TestF0643SessionSharesAndClosesReaders(t *testing.T) {
 		t.Error("SessionReader after the session's end gave a reader")
 	}
 	end()
+}
+
+// TestF0643RecallAnswersAtOnceAndCatchesARacyWrite: on a fixture written a moment before, with no sleep, a repeat of each
+// query starts nothing (R15's digest of a racy file), an in-place rewrite of an include at the same size within the
+// same moment still gives git's fresh answer, an empty GIT_CONFIG_GLOBAL needs no `git var`, and a -c include in any
+// case is never remembered (design-review-002 F1).
+func TestF0643RecallAnswersAtOnceAndCatchesARacyWrite(t *testing.T) {
+	t.Parallel()
+	dir := f0643Repo(t)
+	inc := filepath.Join(dir, ".git", "inc")
+	if err := os.WriteFile(inc, []byte("[f0643]\n\tkey = one\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f0643Must(t, dir, "config", "include.path", inc)
+	f0643Must(t, dir, "remote", "add", "origin", "https://example.invalid/a.git")
+	env := append(os.Environ(), f0643Env...)
+	env = append(env, "GIT_CONFIG_GLOBAL=")
+	counted, starts := f0643Counted(t, env)
+	ctx := context.Background()
+	fresh := func(q []string) string {
+		cmd := exec.Command(f0643Git(t), q...)
+		cmd.Dir, cmd.Env = dir, env
+		out, _ := cmd.Output()
+		return string(out)
+	}
+	queries := [][]string{
+		{"rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"},
+		{"remote", "get-url", "--all", "origin"}, {"ls-remote", "--get-url", "origin"}, {"config", "--get", "f0643.key"},
+	}
+	for _, q := range queries {
+		for i := 0; i < 2; i++ {
+			if got, _, err := gitx.RunEnv(ctx, dir, counted, nil, q...); err != nil || got != fresh(q) {
+				t.Fatalf("git %v through the memo = %q, %v; a fresh git says %q", q, got, err, fresh(q))
+			}
+		}
+		if n := starts(strings.Join(q, " ")); n != 1 {
+			t.Errorf("git %v asked twice at once on a fresh fixture started %d times; want once", q, n)
+		}
+	}
+	if err := os.WriteFile(inc, []byte("[f0643]\n\tkey = two\n"), 0o644); err != nil { // same size, in place
+		t.Fatal(err)
+	}
+	q := []string{"config", "--get", "f0643.key"}
+	if got, _, err := gitx.RunEnv(ctx, dir, counted, nil, q...); err != nil || got != "two\n" {
+		t.Errorf("after an in-place rewrite of the include the memo said %q, %v; git says %q", got, err, fresh(q))
+	}
+	if n := starts("var GIT_CONFIG_GLOBAL"); n != 0 {
+		t.Errorf("an empty GIT_CONFIG_GLOBAL still asked git var %d times", n)
+	}
+	cq := []string{"-c", "Include.Path=" + inc, "config", "--get", "f0643.key"}
+	for i := 0; i < 2; i++ {
+		gitx.RunEnv(ctx, dir, counted, nil, cq...)
+	}
+	if n := starts(strings.Join(cq, " ")); n != 2 {
+		t.Errorf("a -c Include.Path query asked twice started %d times; it is never remembered", n)
+	}
 }
