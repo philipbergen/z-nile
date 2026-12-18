@@ -1,0 +1,1129 @@
+diff --git a/pickman/architecture.md b/pickman/architecture.md
+index dc6bdacf5d..bc72979bc5 100644
+--- a/pickman/architecture.md
++++ b/pickman/architecture.md
+@@ -35,6 +35,9 @@ Travel is the arcade library's (`arcade/architecture.md`, Travel and Places, f01
+ 
+ Hiscores has no row in the deps block. It takes the store as a parameter. Session, Lobby and Flow do not require it; the server and lobby adapters call it (R0011).
+ 
++
++Shared game place (f0568): Pickman mounts its shared code and remotes at `ReplicatedStorage.Pickman` and `ReplicatedStorage.Pickman.Remotes`, its server entry module (`start(context)`) at `ServerStorage.Games.pickman`, and its client entry module (`start()`) at `ReplicatedStorage.Games.pickman`, in both `pickman/default.project.json` (with standalone `src/bootstrap/{server,client}` scripts) and `portal/games.project.json` (cross-project exception, Decided with the user, 2026-12-17: `f0568` updates `portal/games.project.json`, `portal/src/games/server/Main.server.luau`, and `portal/src/games/client/Main.client.luau`).
++
+ ## Allowed dependencies
+ 
+ One `Consumer -> Provider` per line.
+diff --git a/pickman/default.project.json b/pickman/default.project.json
+index b4d2a41c97..bc23749de0 100644
+--- a/pickman/default.project.json
++++ b/pickman/default.project.json
+@@ -3,30 +3,66 @@
+   "tree": {
+     "$className": "DataModel",
+     "Players": {
+-      "$properties": { "CharacterAutoLoads": false }
++      "$properties": {
++        "CharacterAutoLoads": false
++      }
+     },
+     "ReplicatedStorage": {
+-      "Shared": { "$path": "src/shared" },
+-      "Arcade": { "$path": "../arcade/src/shared" },
+-      "Remotes": {
++      "Pickman": {
++        "$path": "src/shared",
++        "Remotes": {
++          "$className": "Folder",
++          "Ready": {
++            "$className": "RemoteEvent"
++          },
++          "Intent": {
++            "$className": "RemoteEvent"
++          },
++          "Snapshot": {
++            "$className": "RemoteEvent"
++          },
++          "ToLobby": {
++            "$className": "RemoteEvent"
++          },
++          "LobbyStatus": {
++            "$className": "RemoteEvent"
++          }
++        }
++      },
++      "Arcade": {
++        "$path": "../arcade/src/shared"
++      },
++      "Games": {
+         "$className": "Folder",
+-        "Ready": { "$className": "RemoteEvent" },
+-        "Intent": { "$className": "RemoteEvent" },
+-        "Snapshot": { "$className": "RemoteEvent" },
+-        "ToLobby": { "$className": "RemoteEvent" },
+-        "LobbyStatus": { "$className": "RemoteEvent" }
++        "pickman": {
++          "$path": "src/client"
++        }
+       }
+     },
+     "ServerStorage": {
+-      "Arcade": { "$path": "../arcade/src/server" }
++      "Arcade": {
++        "$path": "../arcade/src/server"
++      },
++      "Games": {
++        "$className": "Folder",
++        "pickman": {
++          "$path": "src/server"
++        }
++      }
+     },
+     "ServerScriptService": {
+-      "$attributes": { "LobbyPlaceId": 0 },
+-      "Server": { "$path": "src/server" }
++      "$attributes": {
++        "LobbyPlaceId": 0
++      },
++      "Bootstrap": {
++        "$path": "src/bootstrap/server"
++      }
+     },
+     "StarterPlayer": {
+       "StarterPlayerScripts": {
+-        "Client": { "$path": "src/client" }
++        "Bootstrap": {
++          "$path": "src/bootstrap/client"
++        }
+       }
+     }
+   }
+diff --git a/pickman/skills/pickman-arch/SKILL.md b/pickman/skills/pickman-arch/SKILL.md
+index 560746067f..8b65398115 100644
+--- a/pickman/skills/pickman-arch/SKILL.md
++++ b/pickman/skills/pickman-arch/SKILL.md
+@@ -9,14 +9,16 @@ description: Code structure rules for pickman's game (strict Luau, pure Logic fe
+ The game is pickman's, in its home `pickman/` (c0120): every path in this skill is relative to `pickman/`, where its specs and `check.sh` files run (`pickman/src/shared/Logic/...` in the repository). Its product decisions are `pickman/game-design.md` and binding; its map of features and their dependencies is `pickman/architecture.md`. The arcade's projects extend this skill (`extends: pickman-arch`, c0184): a rule changed here changes theirs, so a change names its effect on them.
+ | path | Roblox location | contains |
+ |---|---|---|
+-| `src/shared/Logic/<Feature>/` | ReplicatedStorage.Shared.Logic | **pure game logic**: no engine access, fully unit-tested in Lune |
+-| `src/shared/` (outside Logic) | ReplicatedStorage.Shared | shared adapters: types, remotes, config tables. ModuleScripts only: `tests/place` enforces no Script or LocalScript under ReplicatedStorage |
+-| `src/server/` | ServerScriptService.Server | server adapters. `Main.server.luau` boots them |
+-| `src/client/` | StarterPlayerScripts.Client | client adapters: camera, input, rendering, HUD. `Main.client.luau` boots them |
++| `src/shared/Logic/<Feature>/` | ReplicatedStorage.Pickman.Logic | **pure game logic**: no engine access, fully unit-tested in Lune |
++| `src/shared/` (outside Logic) | ReplicatedStorage.Pickman (with `ReplicatedStorage.Pickman.Remotes`) | shared adapters: types, remotes, config tables. ModuleScripts only: `tests/place` enforces no Script or LocalScript under ReplicatedStorage |
++| `src/server/` | ServerStorage.Games.pickman | server adapters. `init.luau` exports `start(context)` and runs nothing at load |
++| `src/client/` | ReplicatedStorage.Games.pickman | client adapters: camera, input, rendering, HUD. `init.luau` exports `start()` and runs nothing at load |
++| `src/bootstrap/server/` | ServerScriptService.Bootstrap | standalone server bootstrap (`Main.server.luau`) for `default.project.json` only |
++| `src/bootstrap/client/` | StarterPlayerScripts.Bootstrap | standalone client bootstrap (`Main.client.luau`) for `default.project.json` only |
+ | `src/lobby/server/` | ServerScriptService.Lobby (lobby place) | the lobby's server adapters: the start request and the teleport. `Main.server.luau` boots them |
+ | `src/lobby/client/` | StarterPlayerScripts.Lobby (lobby place) | the lobby's screen. `Main.client.luau` boots it |
+ 
+-Both places share `src/shared` as `ReplicatedStorage.Shared`. A further place is a further `<name>.project.json` and `src/<name>/`; the place harness (`z-nile/tests/lib/place.luau`, which every home's `tests/lib/place.luau` re-exports) reads its script roots from the project file, and the selector (`graph.placeInputs`) from every `$path` in the home's project files, so neither needs to learn it (c0185). A place maps the arcade library with `ReplicatedStorage.Arcade` = `../arcade/src/shared` and `ServerStorage.Arcade` = `../arcade/src/server`; those folders are the one place a `$path` leaves the home.
++The standalone game place mounts `src/shared` at `ReplicatedStorage.Pickman` (with `ReplicatedStorage.Pickman.Remotes`) and `src/server` / `src/client` under `ServerStorage.Games.pickman` / `ReplicatedStorage.Games.pickman`, matching `portal/games.project.json`; the lobby place keeps `ReplicatedStorage.Shared` until c0188 retires it. Sibling arcade projects (`portal`, `snake`, `invaders`, `asteroids`, `artillery`) keep their own `Shared`/`Server`/`Client` layouts until their hosting tickets move them. A further place is a further `<name>.project.json` and `src/<name>/`; the place harness (`z-nile/tests/lib/place.luau`, which every home's `tests/lib/place.luau` re-exports) reads its script roots from the project file, and the selector (`graph.placeInputs`) from every `$path` in the home's project files, so neither needs to learn it (c0185). A place maps the arcade library with `ReplicatedStorage.Arcade` = `../arcade/src/shared` and `ServerStorage.Arcade` = `../arcade/src/server`; in addition, `portal/games.project.json` mounts each hosted game's `../<game>/src/{shared,server,client}` at `ReplicatedStorage.<Game>`, `ServerStorage.Games.<game>`, and `ReplicatedStorage.Games.<game>` (c0648).
+ 
+ ## Rules (most are enforced by `tests/meta/architecture.spec.luau`)
+ 1. **`--!strict` is the first line of every Luau file.**
+@@ -33,9 +35,9 @@ Both places share `src/shared` as `ReplicatedStorage.Shared`. A further place is
+ 5. **Requires are string literals, with relative paths, `@self` or `@game/ReplicatedStorage/`.**
+    - Roblox and Lune resolve relative paths and `@self` the same way (not `@game`, which Lune can't resolve; that's why adapters are never required from `tests/`). Inside `init.luau`, `./X` means a *sibling of the feature directory*.
+    - `.luaurc` aliases (`@logic`, `@shared`, `@arcade`, `@tests`, `@scripts`, `@znile`) are only for `tests/`, `scripts/` and `z-nile/`, because Roblox doesn't read `.luaurc`. `@znile` names `z-nile/` (an alias can't hold a hyphen). `@arcade` is the library's `src/shared` (`../arcade/src/shared`): a spec reaches an arcade feature as `@arcade/Logic/<Feature>`, the Roblox path `ReplicatedStorage.Arcade.Logic.<Feature>` without its service (c0185).
+-   - `src` reaches another Rojo root only through Roblox's built-in alias, across Rojo roots: e.g. an adapter's `require("@game/ReplicatedStorage/Shared/Logic/Session")`. Within one root, use relative paths or `@self`.
++   - `src` reaches another Rojo root only through Roblox's built-in alias, across Rojo roots: e.g. a Pickman adapter's `require("@game/ReplicatedStorage/Pickman/Logic/Session")` (unhosted sibling games keep `Shared` until their hosting tickets move them). Within one root, use relative paths or `@self`.
+    - `@game` requires in `src` go only into ReplicatedStorage, and from a server file (one that every place of the home that maps it, each `*.project.json`, puts under a `ServerScriptService` or `ServerStorage` node, and at least one place maps) also into `ServerStorage` (`@game/ServerStorage/Arcade/...`, c0185). `ServerStorage` and `ServerScriptService` never replicate to clients, so a client or shared file requiring there fails at runtime; running client scripts are clones under `Players.<p>.PlayerScripts`, so a require into `StarterPlayer` loads a second, separate module instance. The resolvers can't tell these apart, so `tests/meta` enforces the rule through `graph.srcAliasAllowed`.
+-   - Logic never uses `@game`: the engine-word rule in `tests/meta` already rejects the word `game` in Logic files. `tests/place` and `tests/meta` both resolve `@game` through `default.project.json`. Logic never requires outside its home either: a relative path into another home resolves on disk (Lune, the graph) but not in Roblox's instance tree, and the instance-tree spelling resolves in Roblox but not on disk, so an arcade feature reaches Logic as a parameter an adapter passes in, and `tests/meta` fails any Logic require that resolves outside the home (c0185).
++   - Logic never uses `@game`: the engine-word rule in `tests/meta` already rejects the word `game` in Logic files. `tests/place` and `tests/meta` resolve `@game` through each file's owning `*.project.json` (c0648; `default.project.json` for the game place, `lobby.project.json` for `src/lobby/`, `games.project.json` for shared-place scripts). Logic never requires outside its home either: a relative path into another home resolves on disk (Lune, the graph) but not in Roblox's instance tree, and the instance-tree spelling resolves in Roblox but not on disk, so an arcade feature reaches Logic as a parameter an adapter passes in, and `tests/meta` fails any Logic require that resolves outside the home (c0185).
+    - No dynamic requires in `src/`.
+ 6. **Dependencies between features must be declared** in the ```` ```deps ```` block of `pickman/architecture.md` (`architecture.md` from pickman's home; `Consumer -> Provider`), and the graph must stay acyclic.
+    - Adding an edge is a design decision, made in z-design and not during execution.
+diff --git a/pickman/src/bootstrap/client/Main.client.luau b/pickman/src/bootstrap/client/Main.client.luau
+new file mode 100644
+index 0000000000..eb34ed0c92
+--- /dev/null
++++ b/pickman/src/bootstrap/client/Main.client.luau
+@@ -0,0 +1,3 @@
++--!strict
++-- Standalone client bootstrap for pickman/default.project.json (f0568).
++require("@game/ReplicatedStorage/Games/pickman").start()
+diff --git a/pickman/src/bootstrap/server/Main.server.luau b/pickman/src/bootstrap/server/Main.server.luau
+new file mode 100644
+index 0000000000..1824520b77
+--- /dev/null
++++ b/pickman/src/bootstrap/server/Main.server.luau
+@@ -0,0 +1,50 @@
++--!strict
++-- Standalone server bootstrap for pickman/default.project.json (f0568): admits every player in this standalone place.
++local Players = game:GetService("Players")
++
++local GameTable = require("@game/ReplicatedStorage/Arcade/GameTable")
++local Pickman = require("@game/ServerStorage/Games/pickman")
++
++local present: { [Player]: boolean } = {}
++local order: { Player } = {}
++local listeners: { (player: Player) -> () } = {}
++
++local function admit(player: Player)
++	if present[player] then
++		return
++	end
++	present[player] = true
++	table.insert(order, player)
++	for _, fn in table.clone(listeners) do
++		task.spawn(fn, player)
++	end
++end
++
++Players.PlayerAdded:Connect(admit)
++Players.PlayerRemoving:Connect(function(player: Player)
++	present[player] = nil
++	local idx = table.find(order, player)
++	if idx then
++		table.remove(order, idx)
++	end
++end)
++for _, player in Players:GetPlayers() do
++	admit(player)
++end
++
++Pickman.start({
++	game = "pickman",
++	mode = "solo",
++	cap = GameTable.cap("pickman", "solo") or 8,
++	admitted = function(player: Player): boolean
++		return present[player] == true
++	end,
++	onAdmit = function(fn: (player: Player) -> ())
++		table.insert(listeners, fn)
++		for _, player in table.clone(order) do
++			if present[player] then
++				task.spawn(fn, player)
++			end
++		end
++	end,
++})
+diff --git a/pickman/src/client/BlastView.luau b/pickman/src/client/BlastView.luau
+index ad242a596a..ba2bc59de6 100644
+--- a/pickman/src/client/BlastView.luau
++++ b/pickman/src/client/BlastView.luau
+@@ -5,9 +5,9 @@
+ -- nothing. A ghost the shot hit turns into eyes in the same frames.
+ local Debris = game:GetService("Debris")
+ 
+-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
+-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
+-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
++local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
++local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
++local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
+ 
+ local BEAM_SECONDS = 0.15 -- real time
+ local BEAM_STUDS = 0.4 -- thickness
+diff --git a/pickman/src/client/Camera.luau b/pickman/src/client/Camera.luau
+index 1a55695669..10a62b3425 100644
+--- a/pickman/src/client/Camera.luau
++++ b/pickman/src/client/Camera.luau
+@@ -3,13 +3,13 @@
+ local RunService = game:GetService("RunService")
+ local UserInputService = game:GetService("UserInputService")
+ 
+-local Awareness = require("@game/ReplicatedStorage/Shared/Logic/Awareness")
+-local Boost = require("@game/ReplicatedStorage/Shared/Logic/Boost")
+-local Hop = require("@game/ReplicatedStorage/Shared/Logic/Hop")
+-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
+-local Pad = require("@game/ReplicatedStorage/Shared/Logic/Pad")
+-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
+-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
++local Awareness = require("@game/ReplicatedStorage/Pickman/Logic/Awareness")
++local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
++local Hop = require("@game/ReplicatedStorage/Pickman/Logic/Hop")
++local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
++local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
++local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
++local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
+ 
+ local Camera = {}
+ 
+diff --git a/pickman/src/client/Controls.luau b/pickman/src/client/Controls.luau
+index 3e15ccbd23..e9094b58fe 100644
+--- a/pickman/src/client/Controls.luau
++++ b/pickman/src/client/Controls.luau
+@@ -8,14 +8,14 @@ local GuiService = game:GetService("GuiService") :: any -- the type library lack
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ local UserInputService = game:GetService("UserInputService")
+ 
+-local Blaster = require("@game/ReplicatedStorage/Shared/Logic/Blaster")
+-local Boost = require("@game/ReplicatedStorage/Shared/Logic/Boost")
+-local Hop = require("@game/ReplicatedStorage/Shared/Logic/Hop")
+-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
+-local Movement = require("@game/ReplicatedStorage/Shared/Logic/Movement")
+-local Pad = require("@game/ReplicatedStorage/Shared/Logic/Pad")
+-local Touch = require("@game/ReplicatedStorage/Shared/Logic/Touch")
+-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
++local Blaster = require("@game/ReplicatedStorage/Pickman/Logic/Blaster")
++local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
++local Hop = require("@game/ReplicatedStorage/Pickman/Logic/Hop")
++local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
++local Movement = require("@game/ReplicatedStorage/Pickman/Logic/Movement")
++local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
++local Touch = require("@game/ReplicatedStorage/Pickman/Logic/Touch")
++local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
+ 
+ -- What the keys drive besides the intents: the camera's arrow look, and the way a shot would go now (nil before the
+ -- first snapshot).
+@@ -40,7 +40,8 @@ function Controls.start(
+ 	onTouch: ((held: boolean) -> ())?,
+ 	buttons: (() -> Touch.Buttons?)?
+ )
+-	local intent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Intent") :: RemoteEvent
++	local intent =
++		ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes"):WaitForChild("Intent") :: RemoteEvent
+ 
+ 	-- the shot goes the way Camera.aim says now; nothing before the first snapshot or without Controls.keys
+ 	local function fire()
+diff --git a/pickman/src/client/DangerHud.luau b/pickman/src/client/DangerHud.luau
+index a5aa5cad8a..f0af1d6177 100644
+--- a/pickman/src/client/DangerHud.luau
++++ b/pickman/src/client/DangerHud.luau
+@@ -10,11 +10,11 @@ local Players = game:GetService("Players")
+ local RunService = game:GetService("RunService")
+ local UserInputService = game:GetService("UserInputService")
+ 
+-local Awareness = require("@game/ReplicatedStorage/Shared/Logic/Awareness")
+-local Hud = require("@game/ReplicatedStorage/Shared/Logic/Hud")
+-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
+-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
+-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
++local Awareness = require("@game/ReplicatedStorage/Pickman/Logic/Awareness")
++local Hud = require("@game/ReplicatedStorage/Pickman/Logic/Hud")
++local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
++local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
++local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
+ 
+ local CELL = 8 -- pixels per tile on the radar
+ local LOOK_COLORS: { [string]: Color3 } = {
+diff --git a/pickman/src/client/FlowView.luau b/pickman/src/client/FlowView.luau
+index df15091784..55b6b64205 100644
+--- a/pickman/src/client/FlowView.luau
++++ b/pickman/src/client/FlowView.luau
+@@ -6,8 +6,8 @@ local ContextActionService = game:GetService("ContextActionService")
+ local Players = game:GetService("Players")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+-local Flow = require("@game/ReplicatedStorage/Shared/Logic/Flow")
+-local Pad = require("@game/ReplicatedStorage/Shared/Logic/Pad")
++local Flow = require("@game/ReplicatedStorage/Pickman/Logic/Flow")
++local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
+ 
+ local YELLOW = Color3.fromRGB(255, 255, 0)
+ local BLACK = Color3.fromRGB(0, 0, 0)
+@@ -48,7 +48,7 @@ local function drawRank()
+ end
+ 
+ function FlowView.start()
+-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
++	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
+ 	local toLobby = remotes:WaitForChild("ToLobby") :: RemoteEvent
+ 	local status = remotes:WaitForChild("LobbyStatus") :: RemoteEvent
+ 	local gui = Instance.new("ScreenGui")
+diff --git a/pickman/src/client/GhostView.luau b/pickman/src/client/GhostView.luau
+index 23c8268b6e..60c6efc144 100644
+--- a/pickman/src/client/GhostView.luau
++++ b/pickman/src/client/GhostView.luau
+@@ -3,8 +3,8 @@
+ -- It draws what the snapshots say; every decision about a ghost was made on the server.
+ local RunService = game:GetService("RunService")
+ 
+-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
+-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
++local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
++local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
+ 
+ local EYE = Color3.fromRGB(255, 255, 255)
+ local PUPIL = Color3.fromRGB(33, 33, 255)
+diff --git a/pickman/src/client/HudView.luau b/pickman/src/client/HudView.luau
+index 3792edc37f..bcc22873d1 100644
+--- a/pickman/src/client/HudView.luau
++++ b/pickman/src/client/HudView.luau
+@@ -10,10 +10,10 @@ local Players = game:GetService("Players")
+ local RunService = game:GetService("RunService")
+ local UserInputService = game:GetService("UserInputService")
+ 
+-local Boost = require("@game/ReplicatedStorage/Shared/Logic/Boost")
+-local Hud = require("@game/ReplicatedStorage/Shared/Logic/Hud")
+-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
+-local Touch = require("@game/ReplicatedStorage/Shared/Logic/Touch")
++local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
++local Hud = require("@game/ReplicatedStorage/Pickman/Logic/Hud")
++local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
++local Touch = require("@game/ReplicatedStorage/Pickman/Logic/Touch")
+ 
+ local WHITE = Color3.fromRGB(255, 255, 255)
+ local YELLOW = Color3.fromRGB(255, 255, 0)
+diff --git a/pickman/src/client/Main.client.luau b/pickman/src/client/Main.client.luau
+deleted file mode 100644
+index f86bd0d190..0000000000
+--- a/pickman/src/client/Main.client.luau
++++ /dev/null
+@@ -1,101 +0,0 @@
+---!strict
+--- Client entry point. Boots client-side adapters; holds no game logic itself.
+-local ReplicatedStorage = game:GetService("ReplicatedStorage")
+-
+-local BlastView = require("./BlastView")
+-local Boost = require("@game/ReplicatedStorage/Shared/Logic/Boost")
+-local Camera = require("./Camera")
+-local Controls = require("./Controls")
+-local DangerHud = require("./DangerHud")
+-local Flow = require("@game/ReplicatedStorage/Shared/Logic/Flow")
+-local FlowView = require("./FlowView")
+-local GhostView = require("./GhostView")
+-local HudView = require("./HudView")
+-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
+-local MazeView = require("./MazeView")
+-local OfferView = require("./OfferView")
+-local Pads = require("./Pads")
+-local PelletView = require("./PelletView")
+-local RevivesView = require("./RevivesView")
+-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
+-local Sticks = require("./Sticks")
+-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
+-
+-local remotes = ReplicatedStorage:WaitForChild("Remotes")
+-local snapshots = remotes:WaitForChild("Snapshot") :: RemoteEvent
+-local ready = remotes:WaitForChild("Ready") :: RemoteEvent
+-
+--- the rules the server plays by, so the overlay times its fade to the same dying pause
+-local RULES = assert(Session.GAME_CONFIG.play, "Session.GAME_CONFIG has no play rules")
+-
+-local built: string? = nil
+-local model: Model? = nil
+-local pellets: PelletView.Handle? = nil
+-local lit = false -- the walls are drawn lit
+-local wallsKey: string? = nil -- the holes and marks the walls were built with (f0126)
+-snapshots.OnClientEvent:Connect(function(frame: Session.Frame)
+-	if built ~= frame.maze then
+-		built = frame.maze
+-		if model then
+-			model:Destroy() -- its pellets with it
+-		end
+-		local m = Maze.layout(frame.maze)
+-		local walls = MazeView.build(m)
+-		model = walls
+-		pellets = PelletView.build(m, walls)
+-		lit = false -- new walls are built unlit
+-		wallsKey = nil
+-	end
+-	local key = View.wallsKey(frame)
+-	if model and key ~= wallsKey then
+-		wallsKey = key
+-		MazeView.rewall(model, View.frameMaze(frame), if frame.walls then frame.walls.marked else {})
+-	end
+-	Camera.push(frame)
+-	Camera.hopped(frame.hopped)
+-	Camera.hopTicks(frame.hopTicks)
+-	Camera.boosted(frame.boosted)
+-	local snap: Session.Snapshot = frame -- a frame carries everything a snapshot does
+-	GhostView.push(snap)
+-	DangerHud.push(snap, View.frameMaze(frame))
+-	HudView.show(frame.play)
+-	HudView.shots(frame.shots)
+-	HudView.boost(Boost.status(frame.boosted, frame.tick))
+-	HudView.pick(frame.pick, frame.boon, frame.tick)
+-	BlastView.push(frame)
+-	local overlay = Flow.overlay(frame.play, RULES, FlowView.trip())
+-	FlowView.show(overlay)
+-	OfferView.show(overlay) -- f0145: the continue offer's buttons and keys
+-	RevivesView.show(frame.play) -- f0186: the revives the run used, at the game over
+-	if model and overlay.flash ~= lit then
+-		lit = overlay.flash
+-		MazeView.flash(model, overlay.flash)
+-	end
+-	if model then
+-		MazeView.edible(model, View.edible(frame.play))
+-	end
+-	DangerHud.wallState(overlay.flash, View.edible(frame.play))
+-	Camera.setCursor(overlay.cursor)
+-	-- last: a code that fails to decode can't stop the rest of the frame
+-	if pellets then
+-		PelletView.show(pellets, frame.pellets)
+-	end
+-end)
+-
+-Pads.start()
+-Camera.pad(Pads.stick)
+-Camera.start()
+-GhostView.start()
+-DangerHud.start(Camera.pose)
+-Controls.keys({ arrows = Camera.arrows, aim = Camera.aim })
+-Controls.start(Camera.snap, Camera.lookBy, HudView.snapRect, Camera.holdMouse, HudView.buttons)
+-PelletView.start()
+-Sticks.start(Pads.stick)
+-HudView.start()
+-FlowView.start()
+-OfferView.start() -- after FlowView, so its keys are asked first (f0145)
+-RevivesView.start()
+-
+--- listening now: tell the server, so its first snapshot reaches a client that can show it
+-ready:FireServer()
+-print("[pickman] client started")
+diff --git a/pickman/src/client/MazeView.luau b/pickman/src/client/MazeView.luau
+index d4a1bae26c..59d510ef62 100644
+--- a/pickman/src/client/MazeView.luau
++++ b/pickman/src/client/MazeView.luau
+@@ -1,8 +1,8 @@
+ --!strict
+ -- Client adapter: builds the maze as anchored, non-colliding parts from View's geometry. Every wall colour is View's
+ -- (View.wallColor, f0109): the level-clear flash, the edible green, and the gold of a wall that can be picked (f0126).
+-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
+-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
++local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
++local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
+ 
+ local DOOR = Color3.fromRGB(255, 184, 255)
+ local FLOOR = Color3.fromRGB(0, 0, 0)
+diff --git a/pickman/src/client/OfferView.luau b/pickman/src/client/OfferView.luau
+index e40466cdd2..ddee2b6e25 100644
+--- a/pickman/src/client/OfferView.luau
++++ b/pickman/src/client/OfferView.luau
+@@ -10,7 +10,7 @@ local ContextActionService = game:GetService("ContextActionService")
+ local Players = game:GetService("Players")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+-local Flow = require("@game/ReplicatedStorage/Shared/Logic/Flow")
++local Flow = require("@game/ReplicatedStorage/Pickman/Logic/Flow")
+ local TestPurchase = require("@game/ReplicatedStorage/Arcade/TestPurchase")
+ 
+ local OfferView = {}
+@@ -97,7 +97,7 @@ function OfferView.start()
+ 
+ 	-- the remotes are made by the server at run time: wait for them without holding the client's boot
+ 	task.spawn(function()
+-		local remotes = ReplicatedStorage:WaitForChild("Remotes")
++		local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
+ 		ask = remotes:WaitForChild("Continue") :: RemoteEvent
+ 		local status = remotes:WaitForChild("PayStatus") :: RemoteEvent
+ 		status.OnClientEvent:Connect(function(mode: any, said: any)
+diff --git a/pickman/src/client/Pads.luau b/pickman/src/client/Pads.luau
+index 873264115d..f6c9b774cc 100644
+--- a/pickman/src/client/Pads.luau
++++ b/pickman/src/client/Pads.luau
+@@ -5,7 +5,7 @@
+ -- (design review 002 F3: LastInputType is not relied on). Buttons need no tracking: any controller's act.
+ local UserInputService = game:GetService("UserInputService")
+ 
+-local Pad = require("@game/ReplicatedStorage/Shared/Logic/Pad")
++local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
+ 
+ local Pads = {}
+ 
+diff --git a/pickman/src/client/PelletView.luau b/pickman/src/client/PelletView.luau
+index e465ddae7f..0a61757eee 100644
+--- a/pickman/src/client/PelletView.luau
++++ b/pickman/src/client/PelletView.luau
+@@ -3,9 +3,9 @@
+ -- power pellets pulsing. Where and how big is View's; what is eaten is the server's.
+ local RunService = game:GetService("RunService")
+ 
+-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
+-local Pellets = require("@game/ReplicatedStorage/Shared/Logic/Pellets")
+-local View = require("@game/ReplicatedStorage/Shared/Logic/View")
++local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
++local Pellets = require("@game/ReplicatedStorage/Pickman/Logic/Pellets")
++local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
+ 
+ local COLOR = Color3.fromRGB(255, 184, 174)
+ 
+diff --git a/pickman/src/client/RevivesView.luau b/pickman/src/client/RevivesView.luau
+index 362b057153..c118bef9f6 100644
+--- a/pickman/src/client/RevivesView.luau
++++ b/pickman/src/client/RevivesView.luau
+@@ -3,8 +3,8 @@
+ -- decides the text (`Flow.revivesLine`, nil outside the game over); this only draws it.
+ local Players = game:GetService("Players")
+ 
+-local Flow = require("@game/ReplicatedStorage/Shared/Logic/Flow")
+-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
++local Flow = require("@game/ReplicatedStorage/Pickman/Logic/Flow")
++local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
+ 
+ local YELLOW = Color3.fromRGB(255, 255, 0)
+ 
+diff --git a/pickman/src/client/Sticks.luau b/pickman/src/client/Sticks.luau
+index 82c3825504..8d79066ca8 100644
+--- a/pickman/src/client/Sticks.luau
++++ b/pickman/src/client/Sticks.luau
+@@ -6,14 +6,15 @@
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ local RunService = game:GetService("RunService")
+ 
+-local Boost = require("@game/ReplicatedStorage/Shared/Logic/Boost")
+-local Movement = require("@game/ReplicatedStorage/Shared/Logic/Movement")
+-local Pad = require("@game/ReplicatedStorage/Shared/Logic/Pad")
++local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
++local Movement = require("@game/ReplicatedStorage/Pickman/Logic/Movement")
++local Pad = require("@game/ReplicatedStorage/Pickman/Logic/Pad")
+ 
+ local Sticks = {}
+ 
+ function Sticks.start(stick: (name: string) -> (number?, number?, string?))
+-	local intent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Intent") :: RemoteEvent
++	local intent =
++		ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes"):WaitForChild("Intent") :: RemoteEvent
+ 	local steer = Pad.steerStart()
+ 	local taps = Boost.taps() -- the stick's own double-push fold; it shares nothing with Controls' keys
+ 	local source: string? = nil -- the controller the fold's state came from
+diff --git a/pickman/src/client/init.luau b/pickman/src/client/init.luau
+new file mode 100644
+index 0000000000..3d035a0095
+--- /dev/null
++++ b/pickman/src/client/init.luau
+@@ -0,0 +1,113 @@
++--!strict
++-- Pickman client entry module (f0568): runs nothing at load; start() boots adapters once.
++local Client = {}
++local started = false
++
++function Client.start()
++	if started then
++		return
++	end
++	started = true
++
++	local ReplicatedStorage = game:GetService("ReplicatedStorage")
++
++	local BlastView = require("@self/BlastView")
++	local Boost = require("@game/ReplicatedStorage/Pickman/Logic/Boost")
++	local Camera = require("@self/Camera")
++	local Controls = require("@self/Controls")
++	local DangerHud = require("@self/DangerHud")
++	local Flow = require("@game/ReplicatedStorage/Pickman/Logic/Flow")
++	local FlowView = require("@self/FlowView")
++	local GhostView = require("@self/GhostView")
++	local HudView = require("@self/HudView")
++	local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
++	local MazeView = require("@self/MazeView")
++	local OfferView = require("@self/OfferView")
++	local Pads = require("@self/Pads")
++	local PelletView = require("@self/PelletView")
++	local RevivesView = require("@self/RevivesView")
++	local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
++	local Sticks = require("@self/Sticks")
++	local View = require("@game/ReplicatedStorage/Pickman/Logic/View")
++
++	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
++	local snapshots = remotes:WaitForChild("Snapshot") :: RemoteEvent
++	local ready = remotes:WaitForChild("Ready") :: RemoteEvent
++
++	-- the rules the server plays by, so the overlay times its fade to the same dying pause
++	local RULES = assert(Session.GAME_CONFIG.play, "Session.GAME_CONFIG has no play rules")
++
++	local built: string? = nil
++	local model: Model? = nil
++	local pellets: PelletView.Handle? = nil
++	local lit = false -- the walls are drawn lit
++	local wallsKey: string? = nil -- the holes and marks the walls were built with (f0126)
++	snapshots.OnClientEvent:Connect(function(frame: Session.Frame)
++		if built ~= frame.maze then
++			built = frame.maze
++			if model then
++				model:Destroy() -- its pellets with it
++			end
++			local m = Maze.layout(frame.maze)
++			local walls = MazeView.build(m)
++			model = walls
++			pellets = PelletView.build(m, walls)
++			lit = false -- new walls are built unlit
++			wallsKey = nil
++		end
++		local key = View.wallsKey(frame)
++		if model and key ~= wallsKey then
++			wallsKey = key
++			MazeView.rewall(model, View.frameMaze(frame), if frame.walls then frame.walls.marked else {})
++		end
++		Camera.push(frame)
++		Camera.hopped(frame.hopped)
++		Camera.hopTicks(frame.hopTicks)
++		Camera.boosted(frame.boosted)
++		local snap: Session.Snapshot = frame -- a frame carries everything a snapshot does
++		GhostView.push(snap)
++		DangerHud.push(snap, View.frameMaze(frame))
++		HudView.show(frame.play)
++		HudView.shots(frame.shots)
++		HudView.boost(Boost.status(frame.boosted, frame.tick))
++		HudView.pick(frame.pick, frame.boon, frame.tick)
++		BlastView.push(frame)
++		local overlay = Flow.overlay(frame.play, RULES, FlowView.trip())
++		FlowView.show(overlay)
++		OfferView.show(overlay) -- f0145: the continue offer's buttons and keys
++		RevivesView.show(frame.play) -- f0186: the revives the run used, at the game over
++		if model and overlay.flash ~= lit then
++			lit = overlay.flash
++			MazeView.flash(model, overlay.flash)
++		end
++		if model then
++			MazeView.edible(model, View.edible(frame.play))
++		end
++		DangerHud.wallState(overlay.flash, View.edible(frame.play))
++		Camera.setCursor(overlay.cursor)
++		-- last: a code that fails to decode can't stop the rest of the frame
++		if pellets then
++			PelletView.show(pellets, frame.pellets)
++		end
++	end)
++
++	Pads.start()
++	Camera.pad(Pads.stick)
++	Camera.start()
++	GhostView.start()
++	DangerHud.start(Camera.pose)
++	Controls.keys({ arrows = Camera.arrows, aim = Camera.aim })
++	Controls.start(Camera.snap, Camera.lookBy, HudView.snapRect, Camera.holdMouse, HudView.buttons)
++	PelletView.start()
++	Sticks.start(Pads.stick)
++	HudView.start()
++	FlowView.start()
++	OfferView.start() -- after FlowView, so its keys are asked first (f0145)
++	RevivesView.start()
++
++	-- listening now: tell the server, so its first snapshot reaches a client that can show it
++	ready:FireServer()
++	print("[pickman] client started")
++end
++
++return Client
+diff --git a/pickman/src/server/Bests.luau b/pickman/src/server/Bests.luau
+index ffdffc2f1e..52099b1529 100644
+--- a/pickman/src/server/Bests.luau
++++ b/pickman/src/server/Bests.luau
+@@ -5,7 +5,7 @@
+ local DataStoreService = game:GetService("DataStoreService")
+ local Players = game:GetService("Players")
+ 
+-local Best = require("@game/ReplicatedStorage/Shared/Logic/Best")
++local Best = require("@game/ReplicatedStorage/Pickman/Logic/Best")
+ 
+ local Bests = {}
+ Bests.WAIT = 10 -- seconds a Ready waits for the claim before the run starts on level 1
+@@ -24,7 +24,7 @@ local function open(): DataStore?
+ 	return store
+ end
+ 
+-function Bests.start()
++function Bests.start(onAdmit: ((fn: (Player) -> ()) -> ())?)
+ 	local function claim(player: Player)
+ 		local s = open()
+ 		local start = 1
+@@ -40,9 +40,15 @@ function Bests.start()
+ 			starts[player] = if ok then start else 1
+ 		end
+ 	end
+-	Players.PlayerAdded:Connect(claim)
+-	for _, player in Players:GetPlayers() do
+-		task.spawn(claim, player)
++	if onAdmit ~= nil then
++		onAdmit(function(player: Player)
++			task.spawn(claim, player)
++		end)
++	else
++		Players.PlayerAdded:Connect(claim)
++		for _, player in Players:GetPlayers() do
++			task.spawn(claim, player)
++		end
+ 	end
+ 	Players.PlayerRemoving:Connect(function(player: Player)
+ 		starts[player] = nil
+diff --git a/pickman/src/server/Continues.luau b/pickman/src/server/Continues.luau
+index 2810ddbfd7..3a2c888ab2 100644
+--- a/pickman/src/server/Continues.luau
++++ b/pickman/src/server/Continues.luau
+@@ -22,7 +22,7 @@ local TeleportService = game:GetService("TeleportService")
+ 
+ local PaidPlay = require("@game/ReplicatedStorage/Arcade/Logic/PaidPlay")
+ local Receipts = require("@game/ServerStorage/Arcade/Receipts")
+-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
++local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
+ local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
+ local Wallet = require("@game/ServerStorage/Arcade/Wallet")
+ 
+@@ -35,7 +35,7 @@ type Flight = { held: boolean, declined: boolean }
+ 
+ -- the remote of that name under ReplicatedStorage.Remotes, made at run time (the place file's list stays)
+ local function remote(name: string): RemoteEvent
+-	local folder = ReplicatedStorage:WaitForChild("Remotes")
++	local folder = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
+ 	local found = folder:FindFirstChild(name)
+ 	if found then
+ 		return found :: RemoteEvent
+@@ -57,7 +57,10 @@ local function inStudio(): boolean
+ 	return ok and studio == true
+ end
+ 
+-function Continues.start(session: (Player) -> Session.Session?): (Player, Session.Session) -> ()
++function Continues.start(
++	session: (Player) -> Session.Session?,
++	admitted: ((Player) -> boolean)?
++): (Player, Session.Session) -> ()
+ 	local continueRemote = remote("Continue")
+ 	local status = remote("PayStatus")
+ 
+@@ -196,6 +199,9 @@ function Continues.start(session: (Player) -> Session.Session?): (Player, Sessio
+ 	end
+ 
+ 	continueRemote.OnServerEvent:Connect(function(player: Player, answer: any)
++		if admitted ~= nil and not admitted(player) then
++			return
++		end
+ 		local s = session(player)
+ 		local id = tostring(player.UserId)
+ 		if s == nil or not Session.offering(s, id) then
+@@ -242,6 +248,9 @@ function Continues.start(session: (Player) -> Session.Session?): (Player, Sessio
+ 
+ 	Receipts.start({
+ 		granted = function(player: Player, name: string, kind: PaidPlay.Kind)
++			if admitted ~= nil and not admitted(player) then
++				return
++			end
+ 			if name == Continues.TITLE and kind == "revive" then
+ 				heard(player)
+ 			end
+@@ -250,6 +259,9 @@ function Continues.start(session: (Player) -> Session.Session?): (Player, Sessio
+ 		-- whose grant was not written: R0118 code review 001 F3) the countdown runs again; bought, it waits for the
+ 		-- receipt (Roblox does not order the close and the receipt; a test confirm's grant follows at once)
+ 		closed = function(player: Player, name: string, kind: PaidPlay.Kind, bought: boolean)
++			if admitted ~= nil and not admitted(player) then
++				return
++			end
+ 			if name ~= Continues.TITLE or kind ~= "revive" then
+ 				return
+ 			end
+@@ -274,7 +286,7 @@ function Continues.start(session: (Player) -> Session.Session?): (Player, Sessio
+ 	end)
+ 
+ 	return function(player: Player, s: Session.Session)
+-		if charged[player] then
++		if (admitted ~= nil and not admitted(player)) or charged[player] then
+ 			return
+ 		end
+ 		charged[player] = true
+diff --git a/pickman/src/server/HiscoreStore.luau b/pickman/src/server/HiscoreStore.luau
+index dcde423c9d..b08692dd9d 100644
+--- a/pickman/src/server/HiscoreStore.luau
++++ b/pickman/src/server/HiscoreStore.luau
+@@ -8,7 +8,7 @@
+ -- (Hiscores.driveTop); the rank a player hears is the run's place on that list, or that it missed it.
+ local DataStoreService = game:GetService("DataStoreService")
+ 
+-local Hiscores = require("@game/ReplicatedStorage/Shared/Logic/Hiscores")
++local Hiscores = require("@game/ReplicatedStorage/Pickman/Logic/Hiscores")
+ 
+ local HiscoreStore = {}
+ 
+diff --git a/pickman/src/server/Main.server.luau b/pickman/src/server/Main.server.luau
+deleted file mode 100644
+index 1daf617ac6..0000000000
+--- a/pickman/src/server/Main.server.luau
++++ /dev/null
+@@ -1,12 +0,0 @@
+---!strict
+--- Server entry point. Boots server-side adapters; holds no game logic itself.
+-require("./Ranks").start()
+-local Bests = require("./Bests")
+-local Sessions = require("./Sessions")
+-Bests.start()
+-Sessions.starts(Bests.startOf)
+-Sessions.listen(Bests.reached)
+-Sessions.made(require("./Continues").start(Sessions.session)) -- f0145: paid play on arrival, the continue offer
+-Sessions.start(require("./Submits"))
+-require("./Returns").start(Sessions.isOver)
+-print("[pickman] server started")
+diff --git a/pickman/src/server/Ranks.luau b/pickman/src/server/Ranks.luau
+index 879d0d4ae7..bcbcfefba8 100644
+--- a/pickman/src/server/Ranks.luau
++++ b/pickman/src/server/Ranks.luau
+@@ -9,7 +9,7 @@ local HiscoreStore = require("./HiscoreStore")
+ local Ranks = {}
+ 
+ function Ranks.start()
+-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
++	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
+ 	local remote = Instance.new("RemoteEvent")
+ 	remote.Name = "Rank"
+ 	remote.Parent = remotes
+diff --git a/pickman/src/server/Returns.luau b/pickman/src/server/Returns.luau
+index 36bdf5aeef..bf07ff731d 100644
+--- a/pickman/src/server/Returns.luau
++++ b/pickman/src/server/Returns.luau
+@@ -13,8 +13,12 @@ local Travel = require("@game/ReplicatedStorage/Arcade/Logic/Travel")
+ 
+ local Returns = {}
+ 
+-function Returns.start(isOver: (Player) -> boolean)
+-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
++function Returns.start(
++	isOver: (Player) -> boolean,
++	admitted: ((Player) -> boolean)?,
++	onAdmit: ((fn: (Player) -> ()) -> ())?
++)
++	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
+ 	local toLobby = remotes:WaitForChild("ToLobby") :: RemoteEvent
+ 	local status = remotes:WaitForChild("LobbyStatus") :: RemoteEvent
+ 
+@@ -40,7 +44,7 @@ function Returns.start(isOver: (Player) -> boolean)
+ 
+ 	-- only the sender, only once its run is over; anything the client sends is ignored
+ 	toLobby.OnServerEvent:Connect(function(player: Player)
+-		if not isOver(player) then
++		if (admitted ~= nil and not admitted(player)) or not isOver(player) then
+ 			return
+ 		end
+ 		local id = tostring(player.UserId)
+@@ -62,13 +66,22 @@ function Returns.start(isOver: (Player) -> boolean)
+ 	end)
+ 
+ 	TeleportService.TeleportInitFailed:Connect(function(player: Player)
++		if admitted ~= nil and not admitted(player) then
++			return
++		end
+ 		Travel.failed(travel, tostring(player.UserId), os.clock())
+ 		sync(player)
+ 	end)
+ 
+-	Players.PlayerAdded:Connect(function(player: Player)
+-		push(player, "idle")
+-	end)
++	if onAdmit ~= nil then
++		onAdmit(function(player: Player)
++			push(player, "idle")
++		end)
++	else
++		Players.PlayerAdded:Connect(function(player: Player)
++			push(player, "idle")
++		end)
++	end
+ 	Players.PlayerRemoving:Connect(function(player: Player)
+ 		Travel.left(travel, tostring(player.UserId))
+ 		shown[player] = nil
+@@ -81,7 +94,9 @@ function Returns.start(isOver: (Player) -> boolean)
+ 		if now - last >= 1 then
+ 			last = now
+ 			for _, player in Players:GetPlayers() do
+-				push(player, Travel.status(travel, tostring(player.UserId), now))
++				if admitted == nil or admitted(player) then
++					push(player, Travel.status(travel, tostring(player.UserId), now))
++				end
+ 			end
+ 		end
+ 	end)
+diff --git a/pickman/src/server/Sessions.luau b/pickman/src/server/Sessions.luau
+index 6c39a019f4..ee3d58614b 100644
+--- a/pickman/src/server/Sessions.luau
++++ b/pickman/src/server/Sessions.luau
+@@ -7,8 +7,8 @@ local Players = game:GetService("Players")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ local RunService = game:GetService("RunService")
+ 
+-local Maze = require("@game/ReplicatedStorage/Shared/Logic/Maze")
+-local Session = require("@game/ReplicatedStorage/Shared/Logic/Session")
++local Maze = require("@game/ReplicatedStorage/Pickman/Logic/Maze")
++local Session = require("@game/ReplicatedStorage/Pickman/Logic/Session")
+ 
+ export type Runs = {
+ 	ready: (s: Session.Session, player: Player) -> (), -- a session was made on Ready
+@@ -50,8 +50,8 @@ function Sessions.isOver(player: Player): boolean
+ 	return s ~= nil and Session.isOver(s, tostring(player.UserId))
+ end
+ 
+-function Sessions.start(runs: Runs?)
+-	local remotes = ReplicatedStorage:WaitForChild("Remotes")
++function Sessions.start(runs: Runs?, admitted: ((Player) -> boolean)?)
++	local remotes = ReplicatedStorage:WaitForChild("Pickman"):WaitForChild("Remotes")
+ 	local ready = remotes:WaitForChild("Ready") :: RemoteEvent
+ 	local intent = remotes:WaitForChild("Intent") :: RemoteEvent
+ 	local snapshot = remotes:WaitForChild("Snapshot") :: RemoteEvent
+@@ -61,9 +61,16 @@ function Sessions.start(runs: Runs?)
+ 
+ 	-- the client is listening for snapshots once it signals Ready; a repeat signal is ignored
+ 	ready.OnServerEvent:Connect(function(player: Player)
++		if admitted ~= nil and not admitted(player) then
++			return
++		end
+ 		if sessions[player] == nil then
+ 			local start = if startOf then startOf(player) else nil
+-			if sessions[player] ~= nil or player.Parent == nil then
++			if
++				sessions[player] ~= nil
++				or player.Parent == nil
++				or (admitted ~= nil and not admitted(player))
++			then
+ 				return -- a repeat Ready made it while this one waited, or the player left
+ 			end
+ 			local s = Session.new(Maze.layout(Maze.DEFAULT), player.UserId, Session.GAME_CONFIG)
+@@ -79,6 +86,9 @@ function Sessions.start(runs: Runs?)
+ 	end)
+ 
+ 	intent.OnServerEvent:Connect(function(player: Player, raw: any)
++		if admitted ~= nil and not admitted(player) then
++			return
++		end
+ 		local s = sessions[player]
+ 		if s then
+ 			Session.submit(s, tostring(player.UserId), raw)
+diff --git a/pickman/src/server/Submits.luau b/pickman/src/server/Submits.luau
+index c851943a2e..8e1e983c6e 100644
+--- a/pickman/src/server/Submits.luau
++++ b/pickman/src/server/Submits.luau
+@@ -3,7 +3,7 @@
+ -- Hiscores.onStep decides what counts, and HiscoreStore.submit (which returns at once) writes it. The only dedupe
+ -- is each session's own run state. A closing server is held until the runs and writes in flight are done.
+ local HiscoreStore = require("./HiscoreStore")
+-local Hiscores = require("@game/ReplicatedStorage/Shared/Logic/Hiscores")
++local Hiscores = require("@game/ReplicatedStorage/Pickman/Logic/Hiscores")
+ 
+ type Held = { state: Hiscores.RunState, userId: string, name: string }
+ 
+diff --git a/pickman/src/server/init.luau b/pickman/src/server/init.luau
+new file mode 100644
+index 0000000000..d75ba8f581
+--- /dev/null
++++ b/pickman/src/server/init.luau
+@@ -0,0 +1,31 @@
++--!strict
++-- Pickman server entry module (f0568): runs nothing at load; start(context) boots adapters once.
++export type Context = {
++	game: string,
++	mode: string,
++	cap: number,
++	admitted: (player: Player) -> boolean,
++	onAdmit: (fn: (player: Player) -> ()) -> (),
++}
++
++local Server = {}
++local started = false
++
++function Server.start(context: Context)
++	if started then
++		return
++	end
++	started = true
++	require("@self/Ranks").start()
++	local Bests = require("@self/Bests")
++	local Sessions = require("@self/Sessions")
++	Bests.start(context.onAdmit)
++	Sessions.starts(Bests.startOf)
++	Sessions.listen(Bests.reached)
++	Sessions.made(require("@self/Continues").start(Sessions.session, context.admitted))
++	Sessions.start(require("@self/Submits"), context.admitted)
++	require("@self/Returns").start(Sessions.isOver, context.admitted, context.onAdmit)
++	print("[pickman] server started")
++end
++
++return Server
+diff --git a/portal/games.project.json b/portal/games.project.json
+index 6afea12c06..132a7fceea 100644
+--- a/portal/games.project.json
++++ b/portal/games.project.json
+@@ -3,26 +3,67 @@
+   "tree": {
+     "$className": "DataModel",
+     "Players": {
+-      "$properties": { "CharacterAutoLoads": false }
++      "$properties": {
++        "CharacterAutoLoads": false
++      }
+     },
+     "ReplicatedStorage": {
+-      "Arcade": { "$path": "../arcade/src/shared" },
+-      "Games": { "$className": "Folder" }
++      "Arcade": {
++        "$path": "../arcade/src/shared"
++      },
++      "Games": {
++        "$className": "Folder",
++        "pickman": {
++          "$path": "../pickman/src/client"
++        }
++      },
++      "Pickman": {
++        "$path": "../pickman/src/shared",
++        "Remotes": {
++          "$className": "Folder",
++          "Ready": {
++            "$className": "RemoteEvent"
++          },
++          "Intent": {
++            "$className": "RemoteEvent"
++          },
++          "Snapshot": {
++            "$className": "RemoteEvent"
++          },
++          "ToLobby": {
++            "$className": "RemoteEvent"
++          },
++          "LobbyStatus": {
++            "$className": "RemoteEvent"
++          }
++        }
++      }
+     },
+     "ServerStorage": {
+-      "Arcade": { "$path": "../arcade/src/server" },
+-      "Games": { "$className": "Folder" }
++      "Arcade": {
++        "$path": "../arcade/src/server"
++      },
++      "Games": {
++        "$className": "Folder",
++        "pickman": {
++          "$path": "../pickman/src/server"
++        }
++      }
+     },
+     "ServerScriptService": {
+       "$attributes": {
+         "PortalPlaceId": 0,
+         "GamesPlaceId": 0
+       },
+-      "Host": { "$path": "src/games/server" }
++      "Host": {
++        "$path": "src/games/server"
++      }
+     },
+     "StarterPlayer": {
+       "StarterPlayerScripts": {
+-        "Dispatch": { "$path": "src/games/client" }
++        "Dispatch": {
++          "$path": "src/games/client"
++        }
+       }
+     }
+   }
+diff --git a/portal/src/games/client/Main.client.luau b/portal/src/games/client/Main.client.luau
+index d1fe46f9cc..88ecfd73a9 100644
+--- a/portal/src/games/client/Main.client.luau
++++ b/portal/src/games/client/Main.client.luau
+@@ -1,5 +1,7 @@
+ --!strict
+--- Shared game place client boot (f0550): starts the client dispatcher with the games mounted in ReplicatedStorage.Games.
+--- To host a game, mount its client entry at ReplicatedStorage.Games.<name> in games.project.json and add a loader
+--- `<name> = function() ... end` returning that entry here.
+-require("./Dispatch").start({})
++-- Shared game place client entry: asks Dispatch to start the hosted game once admitted (f0550, f0568).
++require("./Dispatch").start({
++	pickman = function()
++		return require("@game/ReplicatedStorage/Games/pickman")
++	end,
++})
+diff --git a/portal/src/games/server/Main.server.luau b/portal/src/games/server/Main.server.luau
+index 370725a4f7..acf111e96d 100644
+--- a/portal/src/games/server/Main.server.luau
++++ b/portal/src/games/server/Main.server.luau
+@@ -1,5 +1,7 @@
+ --!strict
+--- Shared game place server boot (f0550): starts the arcade Host with the games mounted in ServerStorage.Games.
+--- To host a game, mount its server entry at ServerStorage.Games.<name> in games.project.json and add a loader
+--- `<name> = function() ... end` returning that entry here.
+-require("@game/ServerStorage/Arcade/Host").start({})
++-- Shared game place server entry: asks arcade Host to start whichever hosted game this server was opened for (f0550, f0568).
++require("@game/ServerStorage/Arcade/Host").start({
++	pickman = function()
++		return require("@game/ServerStorage/Games/pickman")
++	end,
++})

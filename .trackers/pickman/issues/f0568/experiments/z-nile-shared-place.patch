@@ -1,0 +1,284 @@
+diff --git a/z-nile/check.sh b/z-nile/check.sh
+index 061995e34..a057f44b7 100755
+--- a/z-nile/check.sh
++++ b/z-nile/check.sh
+@@ -549,14 +549,66 @@ fi
+ for h in ${run_srcs[@]+"${run_srcs[@]}"}; do
+   (cd "$h" && rojo sourcemap default.project.json -o sourcemap.json)
+ done
+-roblox_types() { # roblox_types <home>: src with the Roblox definitions, from the home
++roblox_types() { # roblox_types <home>: src with the Roblox definitions, from the home (per *.project.json when a home has several places)
+   local h=$1 up
+   up=$(cd "$h" && pwd -P)
+   up=${up#"$(pwd -P)"}
+   up=${up//[^\/]/}
+-  up=${up//\//../}
+-  (cd "$h" && luau-lsp analyze --definitions="${up}$defs" --sourcemap=sourcemap.json --base-luaurc="${up}.luaurc" \
+-    --ignore='**/_Index/**' src)
++  up=${up//\//..\/}
++  (
++    cd "$h"
++    local extras=() f
++    for f in *.project.json; do
++      [[ -f $f && $f != default.project.json ]] && extras+=("$f")
++    done
++    if [[ ${#extras[@]} -eq 0 ]]; then
++      luau-lsp analyze --definitions="${up}$defs" --sourcemap=sourcemap.json --base-luaurc="${up}.luaurc" \
++        --ignore='**/_Index/**' src
++      return $?
++    fi
++    local rc=0 d sm_dir extra_ignores=()
++    sm_dir=$(mktemp -d "${TMPDIR:-/tmp}/zn-sourcemap.XXXXXX") || return 1
++    for f in "${extras[@]}"; do
++      local dirs=()
++      while IFS= read -r d; do
++        [[ -n $d ]] && dirs+=("$d")
++      done < <(python3 -c '
++import json, os, sys
++def collect(path):
++    out = set()
++    def walk(n):
++        if isinstance(n, dict):
++            v = n.get("$path")
++            if isinstance(v, dict):
++                v = v.get("optional")
++            if isinstance(v, str) and v.startswith("src/") and os.path.isdir(v):
++                out.add(v.rstrip("/"))
++            for k, c in n.items():
++                if not k.startswith("$"):
++                    walk(c)
++    walk(json.load(open(path)).get("tree", {}))
++    return out
++dflt = collect("default.project.json") if os.path.isfile("default.project.json") else set()
++for p in sorted(collect(sys.argv[1]) - dflt):
++    if not any(p == q or p.startswith(q + "/") for q in dflt):
++        print(p)
++' "$f")
++      if [[ ${#dirs[@]} -gt 0 ]]; then
++        local stem=${f%.project.json}
++        local sm="$sm_dir/sourcemap-$stem.json"
++        rojo sourcemap "$f" -o "$sm" || { rm -rf "$sm_dir"; return 1; }
++        luau-lsp analyze --definitions="${up}$defs" --sourcemap="$sm" --base-luaurc="${up}.luaurc" \
++          --ignore='**/_Index/**' "${dirs[@]}" || rc=1
++        for d in "${dirs[@]}"; do
++          extra_ignores+=("--ignore=$d/**")
++        done
++      fi
++    done
++    luau-lsp analyze --definitions="${up}$defs" --sourcemap=sourcemap.json --base-luaurc="${up}.luaurc" \
++      --ignore='**/_Index/**' ${extra_ignores[@]+"${extra_ignores[@]}"} src || rc=1
++    rm -rf "$sm_dir"
++    return $rc
++  )
+ }
+ lune_version=$(lune --version | awk '{print $2}')
+ [[ -d "$HOME/.lune/.typedefs/$lune_version" ]] || lune setup >/dev/null
+diff --git a/z-nile/lib/graph.luau b/z-nile/lib/graph.luau
+index 374a5ae24..91ff891f8 100644
+--- a/z-nile/lib/graph.luau
++++ b/z-nile/lib/graph.luau
+@@ -472,7 +472,40 @@ function graph.resolve(from: string, spec: string, game: { GameRoot }?): string?
+ 	if string.sub(spec, 1, 6) == "@lune/" then
+ 		return nil
+ 	elseif string.sub(spec, 1, 6) == "@game/" then
+-		return graph.resolveGame(spec, game or gameRootsAt(placeDirOf(from)))
++		if game ~= nil then
++			return graph.resolveGame(spec, game)
++		end
++		local dir = placeDirOf(from)
++		-- When a non-default *.project.json in `dir` owns `from` (e.g. portal/games.project.json or pickman/lobby.project.json),
++		-- resolve @game against that project's roots instead of default.project.json alone.
++		local relFrom = if dir == "." then from else string.sub(from, #dir + 2)
++		local defaultRoots = gameRootsAt(dir)
++		local function owns(roots: { GameRoot }, f: string): boolean
++			for _, r in roots do
++				if f == r.path or string.sub(f, 1, #r.path + 1) == r.path .. "/" then
++					return true
++				end
++			end
++			return false
++		end
++		if not owns(defaultRoots, from) then
++			for _, entry in projectsIn(dir) do
++				if entry.name ~= "default.project.json" then
++					local pRoots = graph.gameRoots(entry.project)
++					if owns(pRoots, relFrom) then
++						local adjusted: { GameRoot } = {}
++						for _, r in pRoots do
++							table.insert(adjusted, {
++								instance = r.instance,
++								path = if dir == "." then r.path else normalize(`{dir}/{r.path}`),
++							})
++						end
++						return graph.resolveGame(spec, adjusted)
++					end
++				end
++			end
++		end
++		return graph.resolveGame(spec, defaultRoots)
+ 	elseif string.sub(spec, 1, 6) == "@self/" or spec == "@self" then
+ 		local selfDir = if isInit(from) then dirname(from) else string.gsub(from, "%.luau$", "")
+ 		base = selfDir .. string.sub(spec, 6)
+diff --git a/z-nile/tests/lib/graph.luau b/z-nile/tests/lib/graph.luau
+index 374a5ae24..91ff891f8 100644
+--- a/z-nile/tests/lib/graph.luau
++++ b/z-nile/tests/lib/graph.luau
+@@ -472,7 +472,40 @@ function graph.resolve(from: string, spec: string, game: { GameRoot }?): string?
+ 	if string.sub(spec, 1, 6) == "@lune/" then
+ 		return nil
+ 	elseif string.sub(spec, 1, 6) == "@game/" then
+-		return graph.resolveGame(spec, game or gameRootsAt(placeDirOf(from)))
++		if game ~= nil then
++			return graph.resolveGame(spec, game)
++		end
++		local dir = placeDirOf(from)
++		-- When a non-default *.project.json in `dir` owns `from` (e.g. portal/games.project.json or pickman/lobby.project.json),
++		-- resolve @game against that project's roots instead of default.project.json alone.
++		local relFrom = if dir == "." then from else string.sub(from, #dir + 2)
++		local defaultRoots = gameRootsAt(dir)
++		local function owns(roots: { GameRoot }, f: string): boolean
++			for _, r in roots do
++				if f == r.path or string.sub(f, 1, #r.path + 1) == r.path .. "/" then
++					return true
++				end
++			end
++			return false
++		end
++		if not owns(defaultRoots, from) then
++			for _, entry in projectsIn(dir) do
++				if entry.name ~= "default.project.json" then
++					local pRoots = graph.gameRoots(entry.project)
++					if owns(pRoots, relFrom) then
++						local adjusted: { GameRoot } = {}
++						for _, r in pRoots do
++							table.insert(adjusted, {
++								instance = r.instance,
++								path = if dir == "." then r.path else normalize(`{dir}/{r.path}`),
++							})
++						end
++						return graph.resolveGame(spec, adjusted)
++					end
++				end
++			end
++		end
++		return graph.resolveGame(spec, defaultRoots)
+ 	elseif string.sub(spec, 1, 6) == "@self/" or spec == "@self" then
+ 		local selfDir = if isInit(from) then dirname(from) else string.gsub(from, "%.luau$", "")
+ 		base = selfDir .. string.sub(spec, 6)
+diff --git a/z-nile/tests/lib/home.luau b/z-nile/tests/lib/home.luau
+index ced6a2beb..f8a3cb1c3 100644
+--- a/z-nile/tests/lib/home.luau
++++ b/z-nile/tests/lib/home.luau
+@@ -263,6 +263,21 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string },
+ 		-- the library's two folders, and the one node each may sit at
+ 		local libraryNode =
+ 			{ [LIBRARY_SHARED] = "ReplicatedStorage/Arcade", [LIBRARY_SERVER] = "ServerStorage/Arcade" }
++		-- portal/games.project.json may also mount registered game homes' shared, server and client folders
++		local sharedPlaceNodes: { [string]: { node: string, home: string } } = {}
++		if p.name == "portal" then
++			for _, q in reg.projects do
++				if q.name ~= "z-nile" and q.name ~= LIBRARY_HOME and q.name ~= "portal" and q.home ~= "." then
++					local title = string.upper(string.sub(q.name, 1, 1)) .. string.sub(q.name, 2)
++					sharedPlaceNodes[`{q.home}/src/shared`] =
++						{ node = `ReplicatedStorage/{title}`, home = q.home }
++					sharedPlaceNodes[`{q.home}/src/server`] =
++						{ node = `ServerStorage/Games/{q.name}`, home = q.home }
++					sharedPlaceNodes[`{q.home}/src/client`] =
++						{ node = `ReplicatedStorage/Games/{q.name}`, home = q.home }
++				end
++			end
++		end
+ 		local mapped: { [string]: { graph.GameRoot } } = {} -- project file -> its mappings
+ 		local saidNoRojo = false
+ 		for _, name in files do
+@@ -299,6 +314,22 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string },
+ 					elseif not physicallyInside(`{top}/{LIBRARY_HOME}`, `{top}/{h}/{path}`) then
+ 						bad(h, `{name} maps $path {path}, which is a link out of the library`)
+ 					end
++				elseif
++					not graph.insideFolder(path)
++					and name == "games.project.json"
++					and sharedPlaceNodes[target]
++				then
++					local allowed = sharedPlaceNodes[target]
++					if m.instance ~= allowed.node then
++						bad(
++							h,
++							`{name} maps {target} at {m.instance}, which is not its shared-place node ({allowed.node})`
++						)
++					elseif not fs.isDir(`{top}/{h}/{path}`) then
++						bad(h, `{name} maps $path {path}, which is no folder of {allowed.home}`)
++					elseif not physicallyInside(`{top}/{allowed.home}`, `{top}/{h}/{path}`) then
++						bad(h, `{name} maps $path {path}, which is a link out of {allowed.home}`)
++					end
+ 				elseif not graph.insideFolder(path) then
+ 					bad(h, `{name} maps $path {path}, which is outside the home`)
+ 				elseif not fs.isDir(`{top}/{h}/{path}`) then
+@@ -339,33 +370,59 @@ function home.problems(top: string, reg: Registry, only: string?): ({ string },
+ 				if not real or not base then
+ 					bad(h, `{name}: the files Rojo reads cannot be resolved`)
+ 				else
+-					-- the library's two folders (by real path, when present) and the one node each may sit at
+-					local libs: { { root: string, node: string } } = {}
++					-- the library's two folders (and, for portal/games.project.json, registered game homes' folders)
++					local libs: { { root: string, node: string, parts: { string } } } = {}
+ 					for lib, node in libraryNode do
+ 						local at = realPaths({ `{top}/{lib}` })
+ 						if at then
+-							table.insert(libs, { root = at[1] .. "/", node = node })
++							table.insert(
++								libs,
++								{ root = at[1] .. "/", node = node, parts = string.split(node, "/") }
++							)
++						end
++					end
++					if name == "games.project.json" then
++						for folder, allowed in sharedPlaceNodes do
++							local at = realPaths({ `{top}/{folder}` })
++							if at then
++								table.insert(
++									libs,
++									{
++										root = at[1] .. "/",
++										node = allowed.node,
++										parts = string.split(allowed.node, "/"),
++									}
++								)
++							end
+ 						end
+ 					end
+ 					local outside, misplaced = 0, 0
+ 					for i, r in reads do
+-						local lib: { root: string, node: string }? = nil
++						local lib: { root: string, node: string, parts: { string } }? = nil
+ 						for _, l in libs do
+ 							if string.sub(real[i], 1, #l.root) == l.root then
+ 								lib = l
+ 							end
+ 						end
+ 						if lib then
+-							-- a library file is judged by where Rojo puts it, not only where it comes from: the server folder
++							-- an external file is judged by where Rojo puts it, not only where it comes from: a server folder
+ 							-- must never reach a client, however a link or a syncRules project got it into the place
+ 							local at = lib.node
+-							local service, leaf = string.match(at, "^([^/]+)/(.+)$")
++							local parts = lib.parts
++							local service = parts[1]
+ 							local sg = r.segs
+ 							local fine = r.rootClass == "DataModel"
+-								and #sg >= 2
++								and #sg >= #parts
+ 								and sg[1].name == service
+ 								and sg[1].class == service
+-								and sg[2].name == leaf
++							if fine then
++								for idx = 2, #parts do
++									if sg[idx].name ~= parts[idx] then
++										fine = false
++										break
++									end
++								end
++							end
+ 							if not fine then
+ 								misplaced += 1
+ 								if misplaced == 1 then

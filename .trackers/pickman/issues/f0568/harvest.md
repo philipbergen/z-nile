@@ -1,0 +1,13 @@
+# harvest
+- design-review-001 F1 (erred z-design): one-off: missed z-nile/tests/acceptance/c0120/graph-homes.spec.luau watching pickman/default.project.json during the pickman override scan
+- design-review-001 F2 (erred z-design, upstream zz-test): one-off: cross-home c0648 contract omitted cachepaths, staticcache, select.staticProjects, speccache/treehash blast radii, and shared-place ReplicatedStorage.Pickman require resolution
+- design-review-001 F3 (erred z-design, upstream zz-test): zz-test/source-pins-name-what-the-design-names
+- note design-review-001 F3 closed stub loaders in f0568 acceptance specs (erred pickman-test): pickman-test/stub-loaders-fall-back
+- design-review-001 F4 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-001 F5 (erred z-design): one-off: Continues.start left Receipts.start granted and closed callbacks unguarded by context.admitted
+- design-review-001 F6 (erred z-design): one-off: pickman-arch/SKILL.md update left contradictory cross-home and Rule 5 text and docs.spec.luau checked 3 of 5 sibling projects
+- design-review-002 F1 (erred pickman-test, upstream z-design): pickman-test/stub-loaders-fall-back
+- design-review-002 F2 (erred z-design, upstream zz-test): one-off: roblox_types prototype skipped luau-lsp analyze on empty project trees (breaking c0120/gate-homes) and unmapped src files
+- design-review-002 F3 (erred zz-test, upstream z-design): zz-test/sentences-in-checks-are-grep-patterns
+- design-review-002 F4 (erred z-design, upstream zz-test): zz-test/no-vacuous-pass
+- design-review-003 F1 (erred z-design, upstream zz-review): one-off: docs.spec.luau carried a literal require string that only failed promote-check on the prototype tree, where the Shared root is gone
