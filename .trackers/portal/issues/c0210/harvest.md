@@ -13,3 +13,5 @@
 - design-review-002 F3 (erred zz-test, upstream z-design): one-off: zz-test's "Pin rules, not today's set" already says it; the two-place rewrite kept the first design's hard-coded runtime folders in the cicd hunk
 - design-review-002 F4 (erred z-design): z-design/pins-name-who-reprep-goes-first
 - design-review-002 F5 (erred zz-test, upstream z-design): one-off: zz-test's "Pin rules, not today's set" already says it; today's four titles were written as literals in three cases
+- design-review-003 F1 (erred z-design): z-design/run-the-other-rafts-specs
+- design-review-003 F2 (erred zz-test, upstream z-design): one-off: the overridden texts live only in a .patch, which the tracker folder's stylua run skips; the files the patch writes were not formatted before it was cut

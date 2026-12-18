@@ -2344,7 +2344,7 @@ index 634c785e8..39acf1c04 100644
  	end)
  end)
 diff --git a/pickman/tests/acceptance/f0169/workflow.spec.luau b/pickman/tests/acceptance/f0169/workflow.spec.luau
-index 683b7b200..004706c03 100644
+index 683b7b200..320683492 100644
 --- a/pickman/tests/acceptance/f0169/workflow.spec.luau
 +++ b/pickman/tests/acceptance/f0169/workflow.spec.luau
 @@ -1,6 +1,7 @@
@@ -2355,14 +2355,15 @@ index 683b7b200..004706c03 100644
  local fs = require("@lune/fs")
  local t = require("@tests/lib/t")
  
-@@ -14,8 +15,8 @@ return t.spec("f0169 live deploy workflow", function(it)
+@@ -14,8 +15,9 @@ return t.spec("f0169 live deploy workflow", function(it)
  			t.expect(string.find(yml, "workflow_dispatch:", 1, true) ~= nil).toBe(true)
  			t.expect((string.find(yml, "pull_request:", 1, true))).toBe(nil)
  			t.expect((string.find(yml, "\n  push:", 1, true))).toBe(nil)
 -			t.expect(string.find(yml, "lune run scripts/deploy-live", 1, true) ~= nil).toBe(true)
 -			t.expect(string.find(yml, "lune run scripts/runtime-test-live", 1, true) ~= nil).toBe(true)
 +			t.expect(string.find(yml, "lune run ../portal/scripts/deploy-live", 1, true) ~= nil).toBe(true)
-+			t.expect(string.find(yml, "lune run ../portal/scripts/runtime-test-live", 1, true) ~= nil).toBe(true)
++			t.expect(string.find(yml, "lune run ../portal/scripts/runtime-test-live", 1, true) ~= nil)
++				.toBe(true)
  			for _, var in
  				{
  					"ROBLOX_LIVE_API_KEY",
@@ -4387,10 +4388,26 @@ index 4b9eda994..f42d7622c 100644
  }
  
 diff --git a/z-nile/tests/acceptance/c0194/callers.spec.luau b/z-nile/tests/acceptance/c0194/callers.spec.luau
-index bed25b25f..7a8cca843 100644
+index bed25b25f..490a54b56 100644
 --- a/z-nile/tests/acceptance/c0194/callers.spec.luau
 +++ b/z-nile/tests/acceptance/c0194/callers.spec.luau
-@@ -133,7 +133,8 @@ local function scan(): { string }
+@@ -83,6 +83,15 @@ local ALLOWED: { [string]: { [string]: string } } = {
+ 	["z-nile/lib/tmp.sh"] = {
+ 		['mktemp -d "$root/$kind.XXXXXX"'] = "the gate's maker: a fresh name inside the checked folder",
+ 	},
++	-- c0210 override: f0169's live publish, moved to portal/scripts, names its injected scratch-folder maker `mktemp`
++	-- (f0169's live.spec passes it by that key); the maker itself is c0194's `./zn tmp new`, called by deploy-live
++	["portal/scripts/lib/live.luau"] = {
++		["mktemp: () -> string"] = "the field's type in f0169's DeployDeps: no tree is made here",
++		["deps.mktemp()"] = "the call of the injected maker, which deploy-live wires to ./zn tmp new",
++	},
++	["portal/scripts/deploy-live.luau"] = {
++		["mktemp = function"] = "the injected maker's key, whose body calls ./zn tmp new (c0210)",
++	},
+ }
+ 
+ local function allowedLine(path: string, code: string): boolean
+@@ -133,7 +142,8 @@ local function scan(): { string }
  			end
  		end
  	end
