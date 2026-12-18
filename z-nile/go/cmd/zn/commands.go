@@ -25,6 +25,7 @@ var nativeGoCommands = []string{
 	"guard-bash",
 	"guess",
 	"guesses",
+	"hook",
 	"idea",
 	"init",
 	"install",

@@ -1,0 +1,28 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-18 03:06	12 specs	0	0	test			39.805	4.463		39.805	tokens,ai
+2026-12-18 03:06	1 spec	0	0	test			8.046	3.401		8.046	tokens,ai
+2026-12-18 03:06	1 spec	0	0	test			4.745	2.673		4.745	tokens,ai
+2026-12-18 03:06	1 spec	0	0	test			3.685	2.329		3.685	tokens,ai
+2026-12-18 03:06	1 spec	0	0	test			3.055	2.389		3.055	tokens,ai
+2026-12-18 03:06	3 runs	0	0	other			4.403	4.891			tokens,ai
+2026-12-18 03:15	4 runs	0	0	other			85.219	157.450			tokens,ai
+2026-12-18 03:15	c0611: local host.LocalGitPlaces, git index reader, and git-free front door	1962	40	build							tokens,wall,cpu,ai
+2026-12-18 07:52	1 spec	0	0	test			11.582	2.994		11.582	tokens,ai
+2026-12-18 07:53	1 spec	0	0	test			13.067	3.260		13.067	tokens,ai
+2026-12-18 07:53	1 spec	0	0	test			20.148	3.532		20.148	tokens,ai
+2026-12-18 07:53	1 spec	0	0	test			3.973	2.195		3.973	tokens,ai
+2026-12-18 07:58	1 spec	0	0	test			11.521	4.471		11.521	tokens,ai
+2026-12-18 07:58	1 spec	0	0	test			10.342	3.613		10.342	tokens,ai
+2026-12-18 07:58	1 spec	0	0	test			9.095	2.249		9.095	tokens,ai
+2026-12-18 07:59	1 spec	0	0	test			10.623	2.100		10.623	tokens,ai
+2026-12-18 07:59	2 specs	0	0	test			5.194	2.268		5.194	tokens,ai
+2026-12-18 08:00	1 spec	0	0	test			7.044	2.825		7.044	tokens,ai
+2026-12-18 08:01	10 specs	0	0	test			60.126	2.622		60.126	tokens,ai
+2026-12-18 08:01	1 spec	0	0	test			4.988	3.921		4.988	tokens,ai
+2026-12-18 08:03	1 spec	0	0	test			16.565	4.502		16.565	tokens,ai
+2026-12-18 08:03	1 spec	0	0	test			11.055	3.594		11.055	tokens,ai
+2026-12-18 08:03	1 spec	0	0	test			12.174	3.234		12.174	tokens,ai
+2026-12-18 08:04	1 spec	0	0	test			40.799	3.462		40.799	tokens,ai
+2026-12-18 08:04	2 specs	0	0	test			13.127	4.031		13.127	tokens,ai
+2026-12-18 08:04	18 runs	0	0	other			168.571	1356.098			tokens,ai
+2026-12-18 08:04	c0611: native Go zn hook subcommands, cached zn list, docs, and overrides	3131	443	build							tokens,wall,cpu,ai

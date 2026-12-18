@@ -1,14 +1,21 @@
 package query
 
 import (
+	"bufio"
 	"context"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
 
 	"znile/internal/cmd/cli"
 	"znile/internal/projects"
@@ -29,6 +36,27 @@ type ItemProblem struct {
 	Path    string
 	Message string
 }
+
+type scannedDoc struct {
+	item      ScannedItem
+	relDoc    string
+	exists    bool
+	key       docStatKey
+	fields    [8]string
+	legacy    string
+	fromCache bool
+	readErr   error
+}
+
+type listDeps struct {
+	now  func() time.Time
+	read func(path string) (map[string]string, error)
+}
+
+const (
+	frontPrefixBytes = 2048
+	maxListWorkers   = 8
+)
 
 var (
 	listStates    = []string{"backlog", "active", "done", "closed", "retired"}
@@ -57,33 +85,107 @@ func stateOfPath(path string) string {
 	return "backlog"
 }
 
+func workerCount(total int) int {
+	w := runtime.GOMAXPROCS(0)
+	if w > maxListWorkers {
+		w = maxListWorkers
+	}
+	if w < 1 {
+		w = 1
+	}
+	if total < w {
+		w = total
+	}
+	return w
+}
+
 // ScanItems scans every registered project root for issue and raft folders, sorted by repo-relative Path.
 func ScanItems(dir string, reg projects.Registry) []ScannedItem {
-	out := make([]ScannedItem, 0)
-	for _, root := range reg.Roots() {
+	type slot struct {
+		rel   string
+		abs   string
+		space string
+	}
+	roots := reg.Roots()
+	slots := make([]slot, 0, len(roots)*len(scanKinds)*len(scanStateDirs))
+	for _, root := range roots {
 		for _, kind := range scanKinds {
 			for _, st := range scanStateDirs {
 				rel := root + "/" + kind.dir + "/" + st
-				abs := filepath.Join(dir, filepath.FromSlash(rel))
-				if !isDir(abs) {
-					continue
-				}
-				entries, err := os.ReadDir(abs)
-				if err != nil {
-					continue
-				}
-				for _, e := range entries {
-					name := e.Name()
-					if spaceOfID(name) != "" && isDir(filepath.Join(abs, name)) {
-						out = append(out, ScannedItem{
-							ID:   name,
-							Path: rel + name,
-							Kind: kind.space,
-						})
-					}
-				}
+				slots = append(slots, slot{
+					rel:   rel,
+					abs:   filepath.Join(dir, filepath.FromSlash(rel)),
+					space: kind.space,
+				})
 			}
 		}
+	}
+	if len(slots) == 0 {
+		return make([]ScannedItem, 0)
+	}
+
+	perSlot := make([][]ScannedItem, len(slots))
+	scanOne := func(idx int) {
+		s := slots[idx]
+		entries, err := os.ReadDir(s.abs)
+		if err != nil {
+			return
+		}
+		var found []ScannedItem
+		for _, e := range entries {
+			name := e.Name()
+			if spaceOfID(name) == "" {
+				continue
+			}
+			ft := e.Type()
+			dirOK := false
+			if ft.IsDir() {
+				dirOK = true
+			} else if ft == fs.ModeSymlink || ft == 0 {
+				dirOK = isDir(filepath.Join(s.abs, name))
+			}
+			if dirOK {
+				found = append(found, ScannedItem{
+					ID:   name,
+					Path: s.rel + name,
+					Kind: s.space,
+				})
+			}
+		}
+		perSlot[idx] = found
+	}
+
+	nw := workerCount(len(slots))
+	if nw <= 1 {
+		for i := range slots {
+			scanOne(i)
+		}
+	} else {
+		ch := make(chan int, len(slots))
+		for i := range slots {
+			ch <- i
+		}
+		close(ch)
+		var wg sync.WaitGroup
+		wg.Add(nw)
+		for w := 0; w < nw; w++ {
+			go func() {
+				defer wg.Done()
+				for idx := range ch {
+					scanOne(idx)
+				}
+			}()
+		}
+		wg.Wait()
+	}
+
+	total := 0
+	for _, s := range perSlot {
+		total += len(s)
+	}
+	out := make([]ScannedItem, 0, total)
+	for _, s := range perSlot {
+		out = append(out, s...)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		return out[i].Path < out[j].Path
@@ -91,28 +193,146 @@ func ScanItems(dir string, reg projects.Registry) []ScannedItem {
 	return out
 }
 
-// CheckItemCodes checks scanned items for audit.ITEM_CODES errors (no-slug, legacy-name, no-document, duplicate).
-func CheckItemCodes(dir string, found []ScannedItem) []ItemProblem {
-	problems := make([]ItemProblem, 0)
-	byID := make(map[string][]string)
-	byIDOrder := make([]string, 0)
+func readDocFront(path string) (map[string]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	var buf [frontPrefixBytes]byte
+	n, rerr := io.ReadFull(f, buf[:])
+	if rerr != nil && rerr != io.EOF && rerr != io.ErrUnexpectedEOF {
+		_ = f.Close()
+		return nil, rerr
+	}
+	prefix := string(buf[:n])
+	isWhole := rerr == io.EOF || rerr == io.ErrUnexpectedEOF
+	if isWhole {
+		_ = f.Close()
+		return cli.LenientFront(prefix), nil
+	}
+	if _, closeEnd, found := cli.FrontBlock(prefix); found && closeEnd < n && prefix[closeEnd] == '\n' {
+		_ = f.Close()
+		return cli.LenientFront(prefix), nil
+	}
+	rest, err := io.ReadAll(f)
+	_ = f.Close()
+	if err != nil {
+		return nil, err
+	}
+	full := make([]byte, n+len(rest))
+	copy(full, buf[:n])
+	copy(full[n:], rest)
+	return cli.LenientFront(string(full)), nil
+}
 
-	for _, f := range found {
+func loadScannedDocs(dir string, items []ScannedItem, cache *frontCache, readFn func(string) (map[string]string, error)) ([]scannedDoc, bool) {
+	if readFn == nil {
+		readFn = readDocFront
+	}
+	docs := make([]scannedDoc, len(items))
+	loadOne := func(i int) {
+		it := items[i]
+		relDoc := it.Path + "/" + it.ID + ".md"
+		absDir := filepath.Join(dir, filepath.FromSlash(it.Path))
+		absDoc := filepath.Join(absDir, it.ID+".md")
+		d := scannedDoc{
+			item:   it,
+			relDoc: relDoc,
+		}
+		st, err := os.Stat(absDoc)
+		if err == nil && !st.IsDir() {
+			d.exists = true
+			ino, size, mtimeNs, ctimeNs, ok := fileKey(st)
+			d.key = docStatKey{ino: ino, size: size, mtimeNs: mtimeNs, ctimeNs: ctimeNs, ok: ok}
+			if cache != nil && cache.valid && ok {
+				if ce, hit := cache.entries[relDoc]; hit && ce.key == d.key {
+					d.fields = ce.fields
+					d.fromCache = true
+					docs[i] = d
+					return
+				}
+			}
+			fm, rerr := readFn(absDoc)
+			if rerr != nil {
+				d.readErr = rerr
+			} else {
+				d.fields = fieldsFromMap(fm)
+			}
+			docs[i] = d
+			return
+		}
+		if entries, rerr := os.ReadDir(absDir); rerr == nil {
+			prefix := it.ID + "-"
+			for _, e := range entries {
+				name := e.Name()
+				if strings.HasPrefix(name, prefix) && strings.HasSuffix(name, ".md") && len(name) > len(prefix)+len(".md") {
+					d.legacy = name
+				}
+			}
+		}
+		docs[i] = d
+	}
+
+	if len(items) <= 16 {
+		for i := range items {
+			loadOne(i)
+		}
+	} else {
+		nw := workerCount(len(items))
+		ch := make(chan int, len(items))
+		for i := range items {
+			ch <- i
+		}
+		close(ch)
+		var wg sync.WaitGroup
+		wg.Add(nw)
+		for w := 0; w < nw; w++ {
+			go func() {
+				defer wg.Done()
+				for i := range ch {
+					loadOne(i)
+				}
+			}()
+		}
+		wg.Wait()
+	}
+
+	dirty := cache == nil || !cache.valid
+	if !dirty {
+		liveCount := 0
+		for i := range docs {
+			if !docs[i].exists {
+				continue
+			}
+			liveCount++
+			if !docs[i].fromCache {
+				dirty = true
+				break
+			}
+		}
+		if !dirty && len(cache.entries) != liveCount {
+			dirty = true
+		}
+	}
+	return docs, dirty
+}
+
+func checkItemCodesFromDocs(docs []scannedDoc) []ItemProblem {
+	problems := make([]ItemProblem, 0)
+	byID := make(map[string][]string, len(docs))
+	byIDOrder := make([]string, 0, len(docs))
+
+	for i := range docs {
+		d := &docs[i]
+		f := d.item
 		key := f.Kind + ":" + f.ID
 		if _, exists := byID[key]; !exists {
 			byIDOrder = append(byIDOrder, key)
 		}
 		byID[key] = append(byID[key], f.Path)
 
-		abs := filepath.Join(dir, filepath.FromSlash(f.Path))
-		doc := filepath.Join(abs, f.ID+".md")
-		if isFile(doc) {
-			raw, err := os.ReadFile(doc)
-			var fm map[string]string
-			if err == nil {
-				fm = cli.LenientFront(string(raw))
-			}
-			if fm["slug"] == "" {
+		if d.exists {
+			if d.fields[0] == "" { // slug
 				problems = append(problems, ItemProblem{
 					Level:   "error",
 					Code:    "no-slug",
@@ -120,32 +340,20 @@ func CheckItemCodes(dir string, found []ScannedItem) []ItemProblem {
 					Message: fmt.Sprintf("%s.md has no slug:", f.ID),
 				})
 			}
+		} else if d.legacy != "" {
+			problems = append(problems, ItemProblem{
+				Level:   "error",
+				Code:    "legacy-name",
+				Path:    f.Path,
+				Message: fmt.Sprintf("%s uses the legacy name; run tracker.sh migrate", d.legacy),
+			})
 		} else {
-			legacy := ""
-			if entries, err := os.ReadDir(abs); err == nil {
-				prefix := f.ID + "-"
-				for _, e := range entries {
-					name := e.Name()
-					if strings.HasPrefix(name, prefix) && strings.HasSuffix(name, ".md") && len(name) > len(prefix)+len(".md") {
-						legacy = name
-					}
-				}
-			}
-			if legacy != "" {
-				problems = append(problems, ItemProblem{
-					Level:   "error",
-					Code:    "legacy-name",
-					Path:    f.Path,
-					Message: fmt.Sprintf("%s uses the legacy name; run tracker.sh migrate", legacy),
-				})
-			} else {
-				problems = append(problems, ItemProblem{
-					Level:   "error",
-					Code:    "no-document",
-					Path:    f.Path,
-					Message: fmt.Sprintf("no %s.md", f.ID),
-				})
-			}
+			problems = append(problems, ItemProblem{
+				Level:   "error",
+				Code:    "no-document",
+				Path:    f.Path,
+				Message: fmt.Sprintf("no %s.md", f.ID),
+			})
 		}
 	}
 
@@ -178,9 +386,29 @@ func CheckItemCodes(dir string, found []ScannedItem) []ItemProblem {
 	return problems
 }
 
+// CheckItemCodes checks scanned items for audit.ITEM_CODES errors (no-slug, legacy-name, no-document, duplicate).
+func CheckItemCodes(dir string, found []ScannedItem) []ItemProblem {
+	docs, _ := loadScannedDocs(dir, found, nil, readDocFront)
+	return checkItemCodesFromDocs(docs)
+}
+
 // RunList lists tracker rafts and issues with optional state, tributary, and project filters and audits item codes.
-func RunList(_ context.Context, pos []string, flagOpts map[string][]string, opts Options) error {
+func RunList(ctx context.Context, pos []string, flagOpts map[string][]string, opts Options) error {
+	return runListWith(ctx, pos, flagOpts, opts, listDeps{
+		now:  time.Now,
+		read: readDocFront,
+	})
+}
+
+func runListWith(_ context.Context, pos []string, flagOpts map[string][]string, opts Options, deps listDeps) error {
 	opts = opts.normalized()
+	if deps.now == nil {
+		deps.now = time.Now
+	}
+	if deps.read == nil {
+		deps.read = readDocFront
+	}
+
 	reg, err := projects.Load(opts.Dir)
 	if err != nil {
 		return engineErr(err)
@@ -214,62 +442,85 @@ func RunList(_ context.Context, pos []string, flagOpts map[string][]string, opts
 		}
 	}
 
+	start := deps.now()
+	cache := readFrontCache(opts.Dir)
+	docs, dirty := loadScannedDocs(opts.Dir, fullFound, cache, deps.read)
+	if dirty {
+		writeFrontCache(opts.Dir, docs, start)
+	}
+
 	raftIDs := make(map[string]bool)
-	for _, f := range fullFound {
+	for i := range fullFound {
+		f := fullFound[i]
 		if f.Kind == "raft" && !strings.Contains(f.Path+"/", "/rafts/retired/") {
 			raftIDs[f.ID] = true
 		}
 	}
 
-	found := make([]ScannedItem, 0, len(fullFound))
+	order := make([]int, 0, len(docs))
 	if hasOnly {
 		prefix := only + "/"
-		for _, f := range fullFound {
-			if strings.HasPrefix(f.Path, prefix) {
-				found = append(found, f)
+		for i := range docs {
+			if strings.HasPrefix(docs[i].item.Path, prefix) {
+				order = append(order, i)
 			}
 		}
 	} else {
-		found = append(found, fullFound...)
+		for i := range docs {
+			order = append(order, i)
+		}
 	}
 
-	sort.Slice(found, func(i, j int) bool {
-		if found[i].ID == found[j].ID {
-			return found[i].Path < found[j].Path
+	sort.Slice(order, func(i, j int) bool {
+		a, b := docs[order[i]].item, docs[order[j]].item
+		if a.ID == b.ID {
+			return a.Path < b.Path
 		}
-		return found[i].ID < found[j].ID
+		return a.ID < b.ID
 	})
 
-	lineOf := make(map[string]string)
-	for _, f := range found {
-		if f.Kind != "issue" {
-			continue
-		}
-		doc := filepath.Join(opts.Dir, filepath.FromSlash(f.Path), f.ID+".md")
-		if isFile(doc) {
-			if raw, rerr := os.ReadFile(doc); rerr == nil {
-				lineOf[f.ID] = cli.LenientFront(string(raw))["tributary"]
+	var lineOf map[string]string
+	if tributary != "" {
+		lineOf = make(map[string]string)
+		for _, idx := range order {
+			d := &docs[idx]
+			if d.item.Kind != "issue" || !d.exists || d.readErr != nil {
+				continue
 			}
+			lineOf[d.item.ID] = d.fields[4] // tributary
 		}
 	}
 
+	bw := bufio.NewWriter(opts.Stdout)
 	for _, kind := range []string{"raft", "issue"} {
-		for _, f := range found {
-			doc := filepath.Join(opts.Dir, filepath.FromSlash(f.Path), f.ID+".md")
-			if f.Kind != kind || spaceOfID(f.ID) != kind || !isFile(doc) {
+		for _, idx := range order {
+			d := &docs[idx]
+			f := d.item
+			if f.Kind != kind || spaceOfID(f.ID) != kind || !d.exists {
 				continue
+			}
+			if d.readErr != nil {
+				_ = bw.Flush()
+				return engineErr(d.readErr)
 			}
 			state := stateOfPath(f.Path + "/")
 			if strings.Contains(f.Path+"/", "/rafts/retired/") {
 				state = "retired"
 			}
-			raw, rerr := os.ReadFile(doc)
-			if rerr != nil {
-				return engineErr(rerr)
-			}
-			fm := cli.LenientFront(string(raw))
-			if kind == "issue" && state == "backlog" && cli.IsClosed(fm) {
-				state = "closed"
+			// listKeys order: 0=slug, 1=title, 2=type, 3=raft, 4=tributary, 5=status, 6=wont_do, 7=issues
+			slugVal := d.fields[0]
+			titleVal := d.fields[1]
+			typeVal := d.fields[2]
+			raftVal := d.fields[3]
+			tribVal := d.fields[4]
+			statusVal := d.fields[5]
+			wontDoVal := d.fields[6]
+			issuesVal := d.fields[7]
+
+			if kind == "issue" && state == "backlog" {
+				if base, ok := cli.ParseStatus(statusVal); ok && base == "closed" {
+					state = "closed"
+				}
 			}
 			show := state != "closed"
 			if stateWord != "" {
@@ -280,12 +531,12 @@ func RunList(_ context.Context, pos []string, flagOpts map[string][]string, opts
 				if kind == "raft" {
 					unit = state != "retired"
 				} else {
-					unit = state != "closed" && !raftIDs[fm["raft"]]
+					unit = state != "closed" && !raftIDs[raftVal]
 				}
-				own := TributaryNameOf(fm["tributary"], state == "done")
+				own := TributaryNameOf(tribVal, state == "done")
 				names := []string{own}
 				if kind == "raft" {
-					members := issueTokenRe.FindAllString(fm["issues"], -1)
+					members := issueTokenRe.FindAllString(issuesVal, -1)
 					lines := make([]string, 0, len(members))
 					for _, m := range members {
 						lines = append(lines, lineOf[m])
@@ -300,23 +551,38 @@ func RunList(_ context.Context, pos []string, flagOpts map[string][]string, opts
 					if t, ok := store.TypeForPrefix(f.ID[:1]); ok {
 						ftype = t
 					}
-				} else if fm["type"] != "" {
-					ftype = fm["type"]
+				} else if typeVal != "" {
+					ftype = typeVal
 				}
-				label := fm["title"]
+				label := titleVal
 				if label == "" {
-					label = fm["slug"]
+					label = slugVal
 				}
 				suffix := ""
 				if state == "closed" {
-					suffix = fmt.Sprintf("  (won't do: %s)", cli.CloseReason(fm))
+					suffix = fmt.Sprintf("  (won't do: %s)", strings.TrimSpace(wontDoVal))
 				}
-				fmt.Fprintf(opts.Stdout, "%-6s %-8s %-8s %-7s %s%s\n", f.ID, state, ftype, fm["raft"], label, suffix)
+				writePadded(bw, f.ID, 6)
+				_ = bw.WriteByte(' ')
+				writePadded(bw, state, 8)
+				_ = bw.WriteByte(' ')
+				writePadded(bw, ftype, 8)
+				_ = bw.WriteByte(' ')
+				writePadded(bw, raftVal, 7)
+				_ = bw.WriteByte(' ')
+				_, _ = bw.WriteString(label)
+				if suffix != "" {
+					_, _ = bw.WriteString(suffix)
+				}
+				_ = bw.WriteByte('\n')
 			}
 		}
 	}
+	if err := bw.Flush(); err != nil {
+		return engineErr(err)
+	}
 
-	probs := CheckItemCodes(opts.Dir, fullFound)
+	probs := checkItemCodesFromDocs(docs)
 	if len(probs) > 0 {
 		absPaths := cli.EnvLookup(opts.Env, "ZN_ABSOLUTE_PATHS") == "1"
 		for _, p := range probs {
@@ -329,21 +595,19 @@ func RunList(_ context.Context, pos []string, flagOpts map[string][]string, opts
 		return silentFailError{}
 	}
 
-	// Shared 4-digit issue number warnings computed directly from fullFound (lenient frontmatter).
 	seenIssue := make(map[string]bool)
 	issueIDs := make([]string, 0)
-	for _, f := range fullFound {
+	for i := range docs {
+		d := &docs[i]
+		f := d.item
 		if f.Kind != "issue" || !store.IsIssueID(f.ID) || strings.Contains(f.Path+"/", "/retired/") {
 			continue
 		}
-		if seenIssue[f.ID] {
+		if seenIssue[f.ID] || !d.exists {
 			continue
 		}
-		doc := filepath.Join(opts.Dir, filepath.FromSlash(f.Path), f.ID+".md")
-		if isFile(doc) {
-			seenIssue[f.ID] = true
-			issueIDs = append(issueIDs, f.ID)
-		}
+		seenIssue[f.ID] = true
+		issueIDs = append(issueIDs, f.ID)
 	}
 	sort.Strings(issueIDs)
 	byNumber := make(map[string][]string)
@@ -362,4 +626,13 @@ func RunList(_ context.Context, pos []string, flagOpts map[string][]string, opts
 		fmt.Fprintf(opts.Stderr, "warning: number %s is used by %s\n", num, strings.Join(byNumber[num], ", "))
 	}
 	return nil
+}
+
+func writePadded(bw *bufio.Writer, s string, width int) {
+	_, _ = bw.WriteString(s)
+	n := utf8.RuneCountInString(s)
+	if n < width {
+		const pad = "        "
+		_, _ = bw.WriteString(pad[:width-n])
+	}
 }

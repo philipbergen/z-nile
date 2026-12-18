@@ -101,7 +101,8 @@ return t.spec("c0524 AC6 gate, runner, libs, bin wrappers, and hooks wired to Go
 			local fenceSh = activeText("z-nile/lib/fence.sh")
 			t.expect(has(fenceSh, "roots --projects")).toBe(true)
 			t.expect(has(fenceSh, "pickman_signal_jail()")).toBe(true)
-			t.expect(has(activeText("scripts/hooks/pre-bash.sh"), "guard-bash")).toBe(true)
+			-- c0611 override: pre-bash.sh runs the Go zn's `hook pre-bash`, which gives guard-bash's verdicts
+			t.expect(has(activeText("scripts/hooks/pre-bash.sh"), "hook pre-bash")).toBe(true)
 			t.expect(has(activeText("z-nile/tests/run.luau"), "ZN_PREBUILT_ZN")).toBe(true)
 			t.expect(has(activeText("z-nile/tests/lib/homespec.luau"), "roots")).toBe(true)
 
@@ -139,8 +140,13 @@ return t.spec("c0524 AC6 gate, runner, libs, bin wrappers, and hooks wired to Go
 
 			-- User Ruling Q4A: standalone inline perl in fence.sh and post-edit/session-end hooks stays intact
 			t.expect(has(fenceSh, "perl")).toBe(true)
-			t.expect(has(activeText("scripts/hooks/post-edit.sh"), "perl")).toBe(true)
-			t.expect(has(activeText("scripts/hooks/session-end.sh"), "perl")).toBe(true)
+			-- c0611 override: post-edit.sh and session-end.sh run the Go zn's hooks with no perl (c0611's capture)
+			local postEdit = activeText("scripts/hooks/post-edit.sh")
+			local sessionEnd = activeText("scripts/hooks/session-end.sh")
+			t.expect(has(postEdit, "perl")).toBe(false)
+			t.expect(has(sessionEnd, "perl")).toBe(false)
+			t.expect(has(postEdit, "hook post-edit")).toBe(true)
+			t.expect(has(sessionEnd, "hook session-end")).toBe(true)
 		end
 	)
 
