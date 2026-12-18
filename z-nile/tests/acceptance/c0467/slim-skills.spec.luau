@@ -80,12 +80,14 @@ return t.spec("c0467 slim skills to judgment rules", function(it)
 				)
 			).toBe(false)
 			-- Replacement naming command, moment, and unprinted publish effect
+			-- c0637 override: the claim publishes on `origin/main` or on `refs/zn/state/status` (f0617)
+			local claimLine = string.match(s1, "%- %*%*Claim it%*%*:[^\n]+") or ""
+			t.expect(has(claimLine, "- **Claim it**: `./zn status <id> preparing`")).toBe(true)
 			t.expect(
-				has(
-					s1,
-					"- **Claim it**: `./zn status <id> preparing` publishes the claim on `origin/main` at once; run it before drafting."
-				)
+				has(claimLine, "publishes the claim on `origin/main` at once")
+					or has(claimLine, "`refs/zn/state/status`")
 			).toBe(true)
+			t.expect(has(claimLine, "run it before drafting.")).toBe(true)
 			-- Kept unprinted conditions, recovery, and workflow rules
 			t.expect(
 				has(
