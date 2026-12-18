@@ -12,7 +12,7 @@ import (
 )
 
 // TestF0643AC5_TheModuleIsCleanAndDocumented: gofmt, vet, sigguard and a go.mod with no require; every exported name of
-// the reader and the session has a doc comment; zz-arch and zz-test say what section 7 asks.
+// the reader, the memo and the session has a doc comment; zz-arch and zz-test say what section 8 asks.
 func TestF0643AC5_TheModuleIsCleanAndDocumented(t *testing.T) {
 	g := goDir(t)
 	if out := must(t, g, nil, "gofmt", "-l", "."); strings.TrimSpace(out) != "" {
@@ -31,7 +31,7 @@ func TestF0643AC5_TheModuleIsCleanAndDocumented(t *testing.T) {
 	if !bytes.Contains(mod, []byte("module znile")) || bytes.Contains(mod, []byte("\nrequire")) {
 		t.Errorf("go.mod must be module znile with no require:\n%s", mod)
 	}
-	for _, rel := range []string{"internal/gitx/reader.go", "internal/gitx/session.go"} {
+	for _, rel := range []string{"internal/gitx/reader.go", "internal/gitx/memo.go", "internal/gitx/session.go"} {
 		path := filepath.Join(g, filepath.FromSlash(rel))
 		fset := token.NewFileSet()
 		file, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
@@ -65,7 +65,7 @@ func TestF0643AC5_TheModuleIsCleanAndDocumented(t *testing.T) {
 		}
 	}
 	docs := map[string][]string{
-		"z-nile/skills/zz-arch/SKILL.md": {"gitx.Reader", "cat-file --batch-command", "WithSession"},
+		"z-nile/skills/zz-arch/SKILL.md": {"gitx.Reader", "cat-file --batch-command", "gitx.Recall", "StartSession"},
 		"z-nile/skills/zz-test/SKILL.md": {"go-suite-over-budget", "--min-cpus"},
 	}
 	for rel, wants := range docs {

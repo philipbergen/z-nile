@@ -1,5 +1,6 @@
-// Injected by f0643's AC1 into internal/gitx of a copy of the module (never into the checkout): gitx.Reader and the
-// per-command session against the per-call git commands on fixture repositories (design sections 1 and 2).
+// Injected by f0643's AC1 into internal/gitx of a copy of the module (never into the checkout): gitx.Reader, the memo
+// gitx.Recall and the per-command session against fresh per-call git commands on fixture repositories (design
+// sections 1 to 3).
 package gitx_test
 
 import (
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -81,6 +83,7 @@ func f0643Repo(t *testing.T) string {
 	f0643Must(t, dir, "tag", "-a", "-m", "t", "v1")
 	f0643Must(t, dir, "update-ref", "refs/zn/state/status", "HEAD")
 	f0643Must(t, dir, "symbolic-ref", "refs/heads/alias", "refs/heads/main")
+	f0643Must(t, dir, "update-ref", "refs/zn/empty", f0643Must(t, dir, "mktree")) // the empty tree
 	return dir
 }
 
@@ -106,6 +109,7 @@ var f0643Revs = []string{
 	"HEAD", "main", "refs/heads/main", "refs/heads/alias", "refs/zn/state/status", "refs/zn/missing",
 	"main^{commit}", "v1^{commit}", "v1", "main:a.txt", "main:d/e/b.txt", "main:d", "main:nope.txt",
 	"refs/zn/missing:a.txt", "HEAD~5", "origin/main", "main^{tree}", "main:x y.txt",
+	"1111111111111111111111111111111111111111", "refs/zn/empty",
 }
 
 // f0643Check compares every answer of r with the per-call commands in dir.
@@ -120,31 +124,43 @@ func f0643Check(t *testing.T, r *gitx.Reader, dir string) {
 		if ok != wantOK || (ok && got != strings.TrimSpace(want)) {
 			t.Errorf("Resolve(%q) = %q, %v; rev-parse --verify --quiet says %q, %v", rev, got, ok, strings.TrimSpace(want), wantOK)
 		}
-		obj, ok, err := r.Read(rev)
+		_, exists := f0643Run(t, dir, "cat-file", "-e", rev)
+		oid, typ, size, ok, err := r.Info(rev)
+		if err != nil {
+			t.Fatalf("Info(%q): %v", rev, err)
+		}
+		if ok != exists {
+			t.Errorf("Info(%q) ok = %v; cat-file -e says %v", rev, ok, exists)
+		}
+		obj, readOK, err := r.Read(rev)
 		if err != nil {
 			t.Fatalf("Read(%q): %v", rev, err)
 		}
-		if ok != wantOK {
-			t.Errorf("Read(%q) ok = %v, want %v", rev, ok, wantOK)
+		if readOK != exists {
+			t.Errorf("Read(%q) ok = %v; cat-file -e says %v", rev, readOK, exists)
 			continue
 		}
-		if !ok {
+		if !exists {
 			continue
 		}
-		typ := f0643Must(t, dir, "cat-file", "-t", rev)
-		data, _ := f0643Run(t, dir, "cat-file", typ, rev)
-		if obj.Type != typ || obj.OID != strings.TrimSpace(want) || !bytes.Equal(obj.Data, []byte(data)) {
-			t.Errorf("Read(%q) = %s %s (%d bytes); git says %s %s (%d bytes)", rev, obj.Type, obj.OID, len(obj.Data), typ, strings.TrimSpace(want), len(data))
+		wantTyp := f0643Must(t, dir, "cat-file", "-t", rev)
+		wantSize := f0643Must(t, dir, "cat-file", "-s", rev)
+		data, _ := f0643Run(t, dir, "cat-file", wantTyp, rev)
+		if typ != wantTyp || oid != strings.TrimSpace(want) || strconv.FormatInt(size, 10) != wantSize {
+			t.Errorf("Info(%q) = %s %s %d; git says %s %s %s", rev, oid, typ, size, strings.TrimSpace(want), wantTyp, wantSize)
+		}
+		if obj.Type != wantTyp || obj.OID != strings.TrimSpace(want) || !bytes.Equal(obj.Data, []byte(data)) {
+			t.Errorf("Read(%q) = %s %s (%d bytes); git says %s %s (%d bytes)", rev, obj.Type, obj.OID, len(obj.Data), wantTyp, strings.TrimSpace(want), len(data))
 		}
 	}
-	for _, treeish := range []string{"main", "main:d", "v1", "main^{tree}"} {
+	for _, treeish := range []string{"main", "main:d", "v1", "main^{tree}", "refs/zn/empty"} {
 		out, _ := f0643Run(t, dir, "ls-tree", "-z", treeish)
 		got, ok, err := r.Tree(treeish)
 		if err != nil || !ok {
 			t.Fatalf("Tree(%q) = %v, %v", treeish, ok, err)
 		}
 		if want := f0643Entries(t, out); !reflect.DeepEqual(got, want) {
-			t.Errorf("Tree(%q) =\n%v\nls-tree -z says\n%v", treeish, got, want)
+			t.Errorf("Tree(%q) =\n%#v\nls-tree -z says\n%#v", treeish, got, want)
 		}
 		out, _ = f0643Run(t, dir, "ls-tree", "-r", "-z", treeish)
 		got, ok, err = r.Walk(treeish)
@@ -152,10 +168,10 @@ func f0643Check(t *testing.T, r *gitx.Reader, dir string) {
 			t.Fatalf("Walk(%q) = %v, %v", treeish, ok, err)
 		}
 		if want := f0643Entries(t, out); !reflect.DeepEqual(got, want) {
-			t.Errorf("Walk(%q) =\n%v\nls-tree -r -z says\n%v", treeish, got, want)
+			t.Errorf("Walk(%q) =\n%#v\nls-tree -r -z says\n%#v", treeish, got, want)
 		}
 	}
-	for _, missing := range []string{"refs/zn/missing", "main:nope"} {
+	for _, missing := range []string{"refs/zn/missing", "main:nope", "main:a.txt"} {
 		if _, ok, err := r.Tree(missing); ok || err != nil {
 			t.Errorf("Tree(%q) = %v, %v; want not ok and no error", missing, ok, err)
 		}
@@ -217,13 +233,21 @@ func TestF0643ReaderRefusesANewline(t *testing.T) {
 	dir := f0643Repo(t)
 	r := gitx.NewReader(context.Background(), gitx.ReaderOptions{Dir: dir, Env: append(os.Environ(), f0643Env...)})
 	defer r.Close()
-	for _, rev := range []string{"main\ninfo HEAD", "main\x00"} {
+	for _, rev := range []string{"main\ninfo HEAD", "main\x00", "HEAD\r"} {
 		if _, _, err := r.Resolve(rev); err == nil || !strings.Contains(err.Error(), "holds a newline or NUL") {
 			t.Errorf("Resolve(%q) error = %v; want it refused", rev, err)
 		}
 	}
+	for _, rev := range []string{"-q", "--all"} {
+		if _, ok, err := r.Resolve(rev); ok || err != nil {
+			t.Errorf("Resolve(%q) = %v, %v; a revision starting with - names nothing", rev, ok, err)
+		}
+		if _, ok, err := r.Tree(rev); ok || err != nil {
+			t.Errorf("Tree(%q) = %v, %v; a revision starting with - names nothing", rev, ok, err)
+		}
+	}
 	if r.Starts() != 0 {
-		t.Errorf("a refused revision started %d processes", r.Starts())
+		t.Errorf("a refused revision, or one starting with -, started %d processes", r.Starts())
 	}
 }
 
@@ -272,90 +296,10 @@ func TestF0643ReaderIdleAndClose(t *testing.T) {
 	}
 }
 
-func TestF0643SessionRemembersOnlyLocationQueries(t *testing.T) {
-	t.Parallel()
-	dir := f0643Repo(t)
-	env := append(os.Environ(), f0643Env...)
-	ctx := gitx.WithSession(context.Background())
-	if gitx.WithSession(ctx) != ctx {
-		t.Error("WithSession on a context that has a session made another")
-	}
-	calls := 0
-	runner := func() (string, string, int, error) { calls++; return dir + "\n", "", 0, nil }
-	for _, args := range [][]string{
-		{"remote", "get-url", "origin"}, {"rev-parse", "--show-toplevel"}, {"rev-parse", "--absolute-git-dir"},
-		{"rev-parse", "--path-format=absolute", "--git-common-dir"}, {"worktree", "list", "--porcelain"},
-	} {
-		calls = 0
-		for i := 0; i < 3; i++ {
-			out, _, code, err := gitx.Remember(ctx, dir, env, args, runner)
-			if out != dir+"\n" || code != 0 || err != nil {
-				t.Fatalf("Remember(%v) = %q, %d, %v", args, out, code, err)
-			}
-		}
-		if calls != 1 {
-			t.Errorf("%v ran %d times in one session; want once", args, calls)
-		}
-	}
-	calls = 0
-	gitx.Remember(ctx, dir, env, []string{"rev-parse", "--show-toplevel"}, runner)
-	if calls != 0 {
-		t.Error("a remembered query ran again")
-	}
-	gitx.Remember(ctx, dir, env, []string{"status", "--porcelain"}, func() (string, string, int, error) { return "", "", 0, nil })
-	gitx.Remember(ctx, dir, env, []string{"rev-parse", "--show-toplevel"}, runner)
-	if calls != 1 {
-		t.Errorf("after another git command the query ran %d times; it must be forgotten and run once", calls)
-	}
-	gitx.Forget(ctx)
-	gitx.Remember(ctx, dir, env, []string{"rev-parse", "--show-toplevel"}, runner)
-	if calls != 2 {
-		t.Errorf("after Forget the query ran %d times in all; want 2", calls)
-	}
-	calls = 0
-	other := append(append([]string{}, env...), "F0643_OTHER=1")
-	gitx.Remember(ctx, dir, other, []string{"rev-parse", "--show-toplevel"}, runner)
-	gitx.Remember(ctx, dir+"/d", env, []string{"rev-parse", "--show-toplevel"}, runner)
-	if calls != 2 {
-		t.Errorf("another environment or folder shared an answer (%d runs; want 2)", calls)
-	}
-	bare := context.Background()
-	calls = 0
-	gitx.Remember(bare, dir, env, []string{"rev-parse", "--show-toplevel"}, runner)
-	gitx.Remember(bare, dir, env, []string{"rev-parse", "--show-toplevel"}, runner)
-	if calls != 2 {
-		t.Errorf("without a session a query ran %d times for two asks; want 2", calls)
-	}
-	failing := 0
-	fail := func() (string, string, int, error) { failing++; return "", "fatal: no remote\n", 2, nil }
-	ctx2 := gitx.WithSession(context.Background())
-	for i := 0; i < 2; i++ {
-		_, said, code, _ := gitx.Remember(ctx2, dir, env, []string{"remote", "get-url", "origin"}, fail)
-		if code != 2 || said != "fatal: no remote\n" {
-			t.Errorf("a remembered failure came back as %d %q", code, said)
-		}
-	}
-	if failing != 1 {
-		t.Errorf("a failed query ran %d times; its answer is remembered as given", failing)
-	}
-}
-
-func TestF0643SessionSharesReadersAndRunEnvRemembers(t *testing.T) {
-	t.Parallel()
-	dir := f0643Repo(t)
-	env := append(os.Environ(), f0643Env...)
-	if gitx.SessionReader(context.Background(), dir, env) != nil {
-		t.Error("SessionReader without a session gave a reader")
-	}
-	ctx := gitx.WithSession(context.Background())
-	a := gitx.SessionReader(ctx, dir, env)
-	if a == nil || gitx.SessionReader(ctx, dir, env) != a {
-		t.Fatal("SessionReader did not give the same reader twice for one folder and environment")
-	}
-	if gitx.SessionReader(ctx, dir, append(append([]string{}, env...), "F0643_OTHER=1")) == a {
-		t.Error("another environment shared a reader")
-	}
-	// gitx.RunEnv passes through the session: a counting stand-in git shows one start for two identical location queries.
+// f0643Counted is env with a stand-in git first on PATH that logs each start's arguments and runs the real git, and a
+// function that counts the logged starts holding want.
+func f0643Counted(t *testing.T, env []string) ([]string, func(want string) int) {
+	t.Helper()
 	bin := t.TempDir()
 	log := filepath.Join(t.TempDir(), "starts")
 	stub := "#!/bin/sh\necho \"$*\" >>'" + log + "'\nexec '" + f0643Git(t) + "' \"$@\"\n"
@@ -363,13 +307,214 @@ func TestF0643SessionSharesReadersAndRunEnvRemembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	counted := append(append([]string{}, env...), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	for i := 0; i < 2; i++ {
-		if out, _, err := gitx.RunEnv(ctx, dir, counted, nil, "rev-parse", "--show-toplevel"); err != nil || strings.TrimSpace(out) != dir {
-			t.Fatalf("RunEnv rev-parse --show-toplevel = %q, %v", out, err)
+	return counted, func(want string) int {
+		text, _ := os.ReadFile(log)
+		n := 0
+		for _, line := range strings.Split(string(text), "\n") {
+			if line == want {
+				n++
+			}
+		}
+		return n
+	}
+}
+
+// f0643Settle waits past the memo's 50 ms rule, so the files just written count as settled.
+func f0643Settle() { time.Sleep(120 * time.Millisecond) }
+
+// TestF0643RecallRemembersUntilAFileChanges asks the memo's queries through gitx.RunEnv (which passes through
+// gitx.Recall) before and after each change design E8 names: every answer equals a fresh git's, and an unchanged repeat
+// starts nothing.
+func TestF0643RecallRemembersUntilAFileChanges(t *testing.T) {
+	t.Parallel()
+	dir := f0643Repo(t)
+	sub := filepath.Join(dir, "d")
+	global := filepath.Join(t.TempDir(), "global")
+	if err := os.WriteFile(global, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	env := append(os.Environ(), f0643Env...)
+	env = append(env, "GIT_CONFIG_GLOBAL="+global)
+	f0643Must(t, dir, "remote", "add", "origin", "https://example.invalid/a.git")
+	counted, starts := f0643Counted(t, env)
+	queries := [][]string{
+		{"rev-parse", "--show-toplevel"}, {"rev-parse", "--absolute-git-dir"}, {"remote", "get-url", "origin"},
+		{"config", "--get", "f0643.key"}, {"config", "--list"},
+	}
+	ctx := context.Background()
+	compare := func(when string) {
+		t.Helper()
+		for _, q := range queries {
+			got, _, gotErr := gitx.RunEnv(ctx, sub, counted, nil, q...)
+			cmd := exec.Command(f0643Git(t), q...)
+			cmd.Dir, cmd.Env = sub, env
+			want, wantErr := cmd.Output()
+			if got != string(want) || (gotErr == nil) != (wantErr == nil) {
+				t.Errorf("%s: git %v through the memo = %q (%v); a fresh git says %q (%v)", when, q, got, gotErr, want, wantErr)
+			}
 		}
 	}
-	text, _ := os.ReadFile(log)
-	if n := strings.Count(string(text), "rev-parse --show-toplevel"); n != 1 {
-		t.Errorf("two RunEnv location queries in one session started git %d times; want 1", n)
+	f0643Settle()
+	compare("first ask")
+	compare("unchanged repeat")
+	for _, q := range queries {
+		if n := starts(strings.Join(q, " ")); n != 1 {
+			t.Errorf("git %v asked twice with nothing changed started %d times; want once", q, n)
+		}
 	}
+	inc := filepath.Join(t.TempDir(), "inc")
+	onbranch := filepath.Join(t.TempDir(), "onbranch")
+	write := func(p, text string) {
+		t.Helper()
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(inc, "[f0643]\n\tkey = one\n")
+	write(onbranch, "[f0643]\n\tkey = three\n")
+	for _, change := range []struct {
+		name string
+		do   func()
+	}{
+		{"git config set", func() { f0643Must(t, dir, "config", "remote.origin.url", "https://example.invalid/b.git") }},
+		{"an include added", func() { f0643Must(t, dir, "config", "include.path", inc) }},
+		{"the include rewritten in place, same size", func() { write(inc, "[f0643]\n\tkey = two\n") }},
+		{"a global insteadOf", func() { write(global, "[url \"https://mirror.invalid/\"]\n\tinsteadOf = https://example.invalid/\n") }},
+		{"an includeIf onbranch added", func() { f0643Must(t, dir, "config", "includeIf.onbranch:other.path", onbranch) }},
+		{"checkout of the branch it names", func() { f0643Must(t, dir, "checkout", "-q", "-b", "other") }},
+		{"a nested git init", func() { f0643Must(t, sub, "init", "-q") }},
+		{"the nested repository removed", func() {
+			if err := os.RemoveAll(filepath.Join(sub, ".git")); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"a .git file pointing elsewhere", func() {
+			other := t.TempDir()
+			f0643Must(t, other, "init", "-q", "--bare", "elsewhere.git")
+			write(filepath.Join(sub, ".git"), "gitdir: "+filepath.Join(other, "elsewhere.git")+"\n")
+		}},
+		{"git config unset", func() {
+			if err := os.Remove(filepath.Join(sub, ".git")); err != nil {
+				t.Fatal(err)
+			}
+			f0643Must(t, dir, "config", "--unset", "include.path")
+		}},
+		{"remote set-url", func() { f0643Must(t, dir, "remote", "set-url", "origin", "https://example.invalid/z.git") }},
+	} {
+		f0643Settle()
+		compare("before " + change.name)
+		change.do()
+		compare("after " + change.name)
+	}
+	// outside the table: always run
+	for _, q := range [][]string{{"status", "--porcelain"}, {"-C", dir, "rev-parse", "--show-toplevel"}} {
+		before := starts(strings.Join(q, " "))
+		for i := 0; i < 2; i++ {
+			if _, _, err := gitx.RunEnv(ctx, sub, counted, nil, q...); err != nil {
+				t.Fatalf("git %v: %v", q, err)
+			}
+		}
+		if n := starts(strings.Join(q, " ")) - before; n != 2 {
+			t.Errorf("git %v, outside the memo's table, asked twice started %d times; want 2", q, n)
+		}
+	}
+	// another environment or another folder never shares an answer
+	f0643Settle()
+	q := []string{"rev-parse", "--show-toplevel"}
+	before := starts(strings.Join(q, " "))
+	gitx.RunEnv(ctx, sub, counted, nil, q...)
+	gitx.RunEnv(ctx, sub, append(append([]string{}, counted...), "F0643_OTHER=1"), nil, q...)
+	gitx.RunEnv(ctx, dir, counted, nil, q...)
+	if n := starts(strings.Join(q, " ")) - before; n != 2 {
+		t.Errorf("one remembered ask, another environment and another folder started git %d times; want 2", n)
+	}
+}
+
+// TestF0643RecallKeepsFailuresButNotErrors calls gitx.Recall directly: an exit code is remembered with its stderr, a run
+// error never is, and a query outside the table always runs.
+func TestF0643RecallKeepsFailuresButNotErrors(t *testing.T) {
+	t.Parallel()
+	dir := f0643Repo(t)
+	env := append(os.Environ(), f0643Env...)
+	f0643Settle()
+	calls := 0
+	fail := func() (string, string, int, error) { calls++; return "", "error: No such remote 'origin'\n", 2, nil }
+	for i := 0; i < 2; i++ {
+		_, said, code, err := gitx.Recall(dir, env, []string{"remote", "get-url", "origin"}, fail)
+		if code != 2 || said != "error: No such remote 'origin'\n" || err != nil {
+			t.Errorf("a remembered failure came back as %d %q %v", code, said, err)
+		}
+	}
+	if calls != 1 {
+		t.Errorf("a failed query asked twice ran %d times; its answer is remembered as given", calls)
+	}
+	calls = 0
+	broken := func() (string, string, int, error) { calls++; return "", "", -1, context.DeadlineExceeded }
+	for i := 0; i < 2; i++ {
+		gitx.Recall(dir, env, []string{"rev-parse", "--absolute-git-dir"}, broken)
+	}
+	if calls != 2 {
+		t.Errorf("a run error was remembered (%d runs for two asks; want 2)", calls)
+	}
+	calls = 0
+	ok := func() (string, string, int, error) { calls++; return "", "", 0, nil }
+	for i := 0; i < 2; i++ {
+		gitx.Recall(dir, env, []string{"worktree", "list", "--porcelain"}, ok)
+		gitx.Recall(dir, env, []string{"-c", "include.path=/x", "config", "--list"}, ok)
+	}
+	if calls != 4 {
+		t.Errorf("queries outside the table ran %d times for four asks; want 4", calls)
+	}
+}
+
+// TestF0643SessionSharesAndClosesReaders: one Reader per canonical folder and environment, a nested session is the
+// same one, a worktree reads its own HEAD, and the end closes every Reader at once.
+func TestF0643SessionSharesAndClosesReaders(t *testing.T) {
+	t.Parallel()
+	dir := f0643Repo(t)
+	env := append(os.Environ(), f0643Env...)
+	if gitx.SessionReader(context.Background(), gitx.ReaderOptions{Dir: dir, Env: env}) != nil {
+		t.Error("SessionReader without a session gave a reader")
+	}
+	ctx, end := gitx.StartSession(context.Background())
+	defer end()
+	a := gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: dir, Env: env})
+	if a == nil || gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: dir + "/d/..", Env: env}) != a {
+		t.Fatal("SessionReader did not give the same reader twice for one folder (named two ways) and environment")
+	}
+	if gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: dir, Env: append(append([]string{}, env...), "F0643_OTHER=1")}) == a {
+		t.Error("another environment shared a reader")
+	}
+	nested, endNested := gitx.StartSession(ctx)
+	if nested != ctx {
+		t.Error("StartSession on a context that has a session made another")
+	}
+	endNested()
+	if _, ok, err := a.Resolve("HEAD"); !ok || err != nil {
+		t.Fatalf("after a nested session's end the outer reader failed: %v, %v", ok, err)
+	}
+	wt := filepath.Join(t.TempDir(), "wt")
+	f0643Must(t, dir, "worktree", "add", "-q", "-b", "wt", wt)
+	f0643Must(t, wt, "commit", "-q", "--allow-empty", "-m", "in the worktree")
+	w := gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: wt, Env: env})
+	if w == a {
+		t.Fatal("a worktree of the same repository shared the main folder's reader")
+	}
+	if got, _, _ := w.Resolve("HEAD"); got != f0643Must(t, wt, "rev-parse", "HEAD") {
+		t.Errorf("the worktree's reader resolved HEAD to %q; the worktree's HEAD is %s", got, f0643Must(t, wt, "rev-parse", "HEAD"))
+	}
+	if got, _, _ := a.Resolve("HEAD"); got != f0643Must(t, dir, "rev-parse", "HEAD") {
+		t.Errorf("the main folder's reader resolved HEAD to %q after the worktree moved", got)
+	}
+	end()
+	if _, _, err := a.Resolve("HEAD"); err == nil {
+		t.Error("a session reader answered after the session's end")
+	}
+	if _, _, err := w.Resolve("HEAD"); err == nil {
+		t.Error("the worktree's session reader answered after the session's end")
+	}
+	if gitx.SessionReader(ctx, gitx.ReaderOptions{Dir: dir, Env: env}) != nil {
+		t.Error("SessionReader after the session's end gave a reader")
+	}
+	end()
 }

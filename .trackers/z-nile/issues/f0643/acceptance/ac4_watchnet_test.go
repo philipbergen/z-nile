@@ -10,7 +10,7 @@ import (
 )
 
 // TestF0643AC4_TheNetJudgesTheBudget runs inject_watchcmd_budget.go.txt inside internal/cmd/watchcmd of a copy of the
-// module (design section 6, R21).
+// module (design section 7, R26).
 func TestF0643AC4_TheNetJudgesTheBudget(t *testing.T) {
 	module := copyModule(t)
 	inject(t, module, "inject_watchcmd_budget.go.txt", "internal/cmd/watchcmd/zz_f0643_budget_test.go")
@@ -19,7 +19,7 @@ func TestF0643AC4_TheNetJudgesTheBudget(t *testing.T) {
 
 // TestF0643AC4_GobudgetMinCPUs builds cmd/gobudget from a copy of the module and runs it with a stand-in go first on
 // PATH: above the machine's CPU count it says why, exits 3 and starts no go; at or below it, it goes on and runs go
-// (R20).
+// (R25).
 func TestF0643AC4_GobudgetMinCPUs(t *testing.T) {
 	module := copyModule(t)
 	bin := filepath.Join(t.TempDir(), "gobudget")

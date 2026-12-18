@@ -83,12 +83,12 @@ verdict() {
 
 ac1() { blackbox 1 ac1_reader_test.go && suites ./internal/gitx; }
 ac4() { blackbox 4 ac4_watchnet_test.go && suites ./internal/cmd/watchcmd ./cmd/gobudget; }
-ac5() { blackbox 5 ac5_hygiene_test.go && suites ./internal/host ./internal/modtest; }
+ac5() { blackbox 5 ac5_hygiene_test.go && suites ./internal/host ./internal/cmd/dispatch ./internal/modtest; }
 
-check "AC1: gitx.Reader answers as rev-parse, cat-file and ls-tree do through one cat-file --batch-command, sees later writes, falls back per read, ends when idle and on Close; the session remembers only location queries and shares Readers" ac1
+check "AC1: gitx.Reader answers as rev-parse, cat-file and ls-tree do through one cat-file --batch-command, sees later writes, falls back per read, ends when idle and on Close; gitx.Recall answers again only while the files an answer depends on are unchanged; the session shares Readers per folder and closes them at its end" ac1
 check "AC2: one profiled go test -count=1 ./... is all green and starts at most 15,000 git processes" starts
 check "AC3: gobudget judges the uncached suite all green within 12 s and its report is kept" verdict
-check "AC4: the watch net judges the Go budget after a passing round (within, one over-budget defect, not judged) without changing the round, and gobudget --min-cpus exits 3 without starting go" ac4
-check "AC5: z-nile/go is gofmt-, vet- and sigguard-clean and stdlib-only, the reader and session are documented, zz-arch and zz-test say it, and porttest and its promoted copies are untouched" ac5
+check "AC4: the watch net judges the Go budget after a passing round and its slow tier (within, one over-budget defect on the newest main, not judged near its limit or without its files) without changing the round, and gobudget --min-cpus exits 3 without starting go" ac4
+check "AC5: z-nile/go is gofmt-, vet- and sigguard-clean and stdlib-only, the reader, memo and session are documented, zz-arch and zz-test say it, and porttest and its promoted copies are untouched" ac5
 
 finish

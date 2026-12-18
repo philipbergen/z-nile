@@ -1,5 +1,5 @@
 // Injected by f0643's AC4 into internal/cmd/watchcmd of a copy of the module (never into the checkout): the watch net
-// judges the Go budget after a passing round and its slow tier (design section 6). It uses the package's own fixture
+// judges the Go budget after a passing round and its slow tier (design section 7). It uses the package's own fixture
 // (newFixture, f.net, f.gate, f.land, f.write, f.git, f.has): a fake gate, a fake fence.sh whose pickman_signal_jail runs
 // its command, and a stand-in go first on PATH that answers from the file "budget" beside the checkout (an exit code,
 // then what it prints) and records its arguments.
@@ -149,5 +149,70 @@ func TestF0643NetSkipsTheBudgetWhenTheSuiteFailsOrNothingLanded(t *testing.T) {
 	f.net(0)
 	if strings.Count(f.calls(), "gobudget") != before {
 		t.Error("a round whose suite failed ran gobudget")
+	}
+}
+
+// TestF0643NetJudgesAfterARedSlowTier: the Go suite's time does not depend on the Luau slow tier (G8), so a round whose
+// slow tier failed still runs the budget once, after the slow tier's own defect.
+func TestF0643NetJudgesAfterARedSlowTier(t *testing.T) {
+	t.Parallel()
+	f := f0643NewFixture(t)
+	f.gate("slow", 1, "FAIL tests/slow.spec.luau :: it\n")
+	f.budget(0, "gobudget: attempt 1: 9.5s wall, 120 CPU-s, load 1.0, 18 CPUs, 116 packages: within the 12s budget\n")
+	f.has(f.net(0), "the slow tier failed; pushed a defect", "watch-net: the Go suite is within its 12 s budget")
+	if n := strings.Count(f.calls(), "gobudget"); n != 1 {
+		t.Errorf("a round with a red slow tier ran gobudget %d times; want once", n)
+	}
+}
+
+// TestF0643NetBudgetDefectLandsOnAMovedMain: main moves (the tracker's next-ID file included) while gobudget runs; the
+// defect still lands, once, on the newest main, and what moved main stays.
+func TestF0643NetBudgetDefectLandsOnAMovedMain(t *testing.T) {
+	t.Parallel()
+	f := f0643NewFixture(t)
+	f.budget(1, f0643Over)
+	other := filepath.Join(f.base, "other")
+	f.git(f.base, "clone", "-q", "origin.git", other)
+	advance := "#!/bin/bash\nset -e\ncd '" + other + "'\ngit pull -q --rebase origin main\nprintf 'issue 9 a-b-c\\nraft 3 a-b-c\\n' > .trackers/next\n" +
+		"echo moved > moved.txt\ngit add -A\ngit -c user.name=f0643 -c user.email=f0643@example.invalid commit -q -m 'moved main'\ngit push -q origin HEAD:main\n"
+	stub := "#!/bin/bash\necho \"$PWD|$*\" >>\"" + f.base + "/go-calls\"\nbash '" + f.base + "/advance' >/dev/null 2>&1 || exit 7\ntail -n +2 \"" + f.base + "/budget\"\nexit \"$(head -n 1 \"" + f.base + "/budget\")\"\n"
+	if err := os.WriteFile(filepath.Join(f.base, "advance"), []byte(advance), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.base, "bin", "go"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.has(f.net(0), "watch-net: the Go suite is over its 12 s budget; pushed a defect")
+	if d := f.defects(); len(d) != 1 {
+		t.Fatalf("over budget on a moved main left %d defects (%v); want exactly one", len(d), d)
+	}
+	if got := f.onMain("moved.txt"); got != "moved" {
+		t.Errorf("the commit that moved main is gone from main: moved.txt = %q", got)
+	}
+	if next := f.onMain(".trackers/next"); strings.Contains(next, "issue 9 a-b-c") || !strings.Contains(next, "issue ") {
+		t.Errorf("the defect did not take its ID from the moved main's next-ID file:\n%s", next)
+	}
+}
+
+// TestF0643NetSkipsTheBudgetNearItsLimitOrWithoutItsFiles: with less than 3 minutes of the net's limit left, or without
+// fence.sh in the worktree, the budget is not judged and no go starts.
+func TestF0643NetSkipsTheBudgetNearItsLimitOrWithoutItsFiles(t *testing.T) {
+	t.Parallel()
+	f := f0643NewFixture(t)
+	f.budget(1, f0643Over)
+	f.has(f.net(0, "--limit", "100"), "pushed main", "watch-net: the Go budget is not judged: ", "s left of the net's limit")
+	if got := f.calls(); got != "" {
+		t.Errorf("a net with 100 s left ran go:\n%s", got)
+	}
+	if err := os.Remove(filepath.Join(f.main, "z-nile/lib/fence.sh")); err != nil {
+		t.Fatal(err)
+	}
+	f.land("no fence")
+	f.has(f.net(0), "pushed main", "watch-net: the Go budget is not judged: z-nile/lib/fence.sh is missing")
+	if got := f.calls(); got != "" {
+		t.Errorf("a worktree without fence.sh ran go:\n%s", got)
+	}
+	if d := f.defects(); len(d) != 0 {
+		t.Errorf("a budget not judged opened a defect: %v", d)
 	}
 }
