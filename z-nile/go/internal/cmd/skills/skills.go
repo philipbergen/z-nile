@@ -30,8 +30,7 @@ const (
 // MovedSkills maps c0436 alias skill names to their canonical stage skill names.
 var MovedSkills = dispatch.MovedSkills()
 
-// RenamedSkills is the c0115 rename block of z-nile/engine/skills.luau, loaded by renamed.go.
-// That block is the one place the old names stay; this map is empty when the file cannot be read.
+// RenamedSkills holds the 11 c0115 old-to-new skill renames loaded by renamed.go.
 var RenamedSkills = map[string]string{}
 
 // Folder describes one project's skills folder path.
