@@ -117,3 +117,4 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 23:28	1 run	0	0	other			4400.734	65.781			tokens,ai
 2026-12-18 23:45	R0338: trace names the restacked top layer and gitx/mergetree.go	0	0	deliver							tokens,wall,cpu,ai
 2026-12-18 23:50	R0338: lesson note on the restack's duplicate merge-tree reader	1	0	deliver							tokens,wall,cpu,ai
+2026-12-18 23:51	R0338: trace names the refinished top layer	0	0	deliver							tokens,wall,cpu,ai
