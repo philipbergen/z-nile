@@ -1,8 +1,10 @@
 --!strict
 -- c0210 AC1: the experience's manifest, portal/experience.json, and its one reader (scripts/lib/experience): every
--- place of arcade's Places once, each with the variable the architecture names, a build that is a project file of a
--- home, and a version name; the reader refuses anything ambiguous, naming the rule. Runs from portal/.
-local Experience = require("@scripts/lib/experience")
+-- place of arcade's Places once (f0550: the start place, Portal, and the shared game place, Games), each with the
+-- variables the design names, a build that is a project file, and a version name; the reader refuses anything
+-- ambiguous, naming the rule. Runs from portal/.
+local Experience = require("@portal_scripts/lib/experience")
+local GameTable = require("@arcade/GameTable")
 local Places = require("@arcade/Places")
 local fs = require("@lune/fs")
 local serde = require("@lune/serde")
@@ -10,29 +12,22 @@ local t = require("@tests/lib/t")
 
 local GOOD = {
 	places = {
-		{ name = "Pickman", env = { "ROBLOX_BETA_PICKMAN_PLACE_ID" }, build = "pickman", output = "version" },
-		{ name = "Snake", env = { "ROBLOX_BETA_SNAKE_PLACE_ID" }, build = "snake", output = "snake_version" },
 		{
-			name = "Invaders",
-			env = { "ROBLOX_BETA_INVADERS_PLACE_ID" },
-			build = "invaders",
-			output = "invaders_version",
-		},
-		{
-			name = "Asteroids",
-			env = { "ROBLOX_BETA_ASTEROIDS_PLACE_ID" },
-			build = "asteroids",
-			output = "asteroids_version",
+			name = "Games",
+			env = { "ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID" },
+			build = "games",
+			output = "version",
 		},
 		{ name = "Portal", env = { "ROBLOX_BETA_PLACE_ID" }, build = "start", output = "lobby_version" },
 	},
 	builds = {
-		pickman = { project = "p/default.project.json", runtime = "p/tests/runtime" },
-		snake = { project = "s/default.project.json" },
-		invaders = { project = "i/default.project.json" },
-		asteroids = { project = "a/default.project.json" },
-		start = { project = "default.project.json", attributes = { GamePlaceId = "Pickman" } },
-		spare = { project = "x/default.project.json" },
+		games = {
+			project = "games.project.json",
+			runtime = "tests/runtime/games",
+			attributes = { LobbyPlaceId = "Portal" },
+		},
+		start = { project = "l/lobby.project.json", attributes = { GamePlaceId = "Games" } },
+		spare = { project = "default.project.json" },
 	},
 }
 
@@ -69,14 +64,16 @@ return t.spec("c0210 the experience's manifest", function(it)
 		local m, err = Experience.parse(variant())
 		t.expect(err).toBe(nil)
 		local manifest = m :: Experience.Manifest
-		t.expect(#manifest.places).toBe(5)
-		t.expect(manifest.places[1].name).toBe("Pickman")
-		t.expect(manifest.places[5].env).toEqual({ "ROBLOX_BETA_PLACE_ID" })
-		t.expect(manifest.builds.start.attributes).toEqual({ GamePlaceId = "Pickman" })
-		t.expect(manifest.builds.pickman.runtime).toBe("p/tests/runtime")
-		t.expect(manifest.builds.snake.runtime).toBe(nil)
-		t.expect(manifest.builds.snake.attributes).toEqual({})
-		t.expect(manifest.builds.spare.project).toBe("x/default.project.json")
+		t.expect(#manifest.places).toBe(2)
+		t.expect(manifest.places[1].name).toBe("Games")
+		t.expect(manifest.places[1].env)
+			.toEqual({ "ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID" })
+		t.expect(manifest.places[2].env).toEqual({ "ROBLOX_BETA_PLACE_ID" })
+		t.expect(manifest.builds.start.attributes).toEqual({ GamePlaceId = "Games" })
+		t.expect(manifest.builds.games.runtime).toBe("tests/runtime/games")
+		t.expect(manifest.builds.start.runtime).toBe(nil)
+		t.expect(manifest.builds.spare.attributes).toEqual({})
+		t.expect(manifest.builds.spare.project).toBe("default.project.json")
 	end)
 
 	it("refuses what is not a manifest", function()
@@ -105,13 +102,13 @@ return t.spec("c0210 the experience's manifest", function(it)
 	it("every place of Places.NAMES once, and nothing else", function()
 		refuses(
 			variant(function(d)
-				table.remove(d.places, 2)
+				table.remove(d.places, 1)
 			end),
-			"place Snake is missing"
+			"place Games is missing"
 		)
 		refuses(
 			variant(function(d)
-				place(d, "Snake").name = "Pong"
+				place(d, "Games").name = "Pickman"
 			end),
 			"name must be one of Places.NAMES"
 		)
@@ -119,14 +116,14 @@ return t.spec("c0210 the experience's manifest", function(it)
 			variant(function(d)
 				table.insert(
 					d.places,
-					{ name = "Snake", env = { "ROBLOX_BETA_X_PLACE_ID" }, build = "spare", output = "x" }
+					{ name = "Games", env = { "ROBLOX_BETA_X_PLACE_ID" }, build = "spare", output = "x" }
 				)
 			end),
-			"place Snake is listed twice"
+			"place Games is listed twice"
 		)
 		refuses(
 			variant(function(d)
-				place(d, "Snake").colour = "green"
+				place(d, "Games").colour = "green"
 			end),
 			"unknown key colour"
 		)
@@ -135,30 +132,30 @@ return t.spec("c0210 the experience's manifest", function(it)
 	it("a place's variables are Beta place-id variables, each a place's alone", function()
 		refuses(
 			variant(function(d)
-				place(d, "Snake").env = {}
+				place(d, "Games").env = {}
 			end),
 			"env must be a list"
 		)
 		for _, var in
 			{
-				"ROBLOX_LIVE_SNAKE_PLACE_ID",
-				"ROBLOX_BETA_SNAKE",
-				"SNAKE_PLACE_ID",
-				"roblox_beta_snake_place_id",
+				"ROBLOX_LIVE_GAMES_PLACE_ID",
+				"ROBLOX_BETA_GAMES",
+				"GAMES_PLACE_ID",
+				"roblox_beta_games_place_id",
 			}
 		do
 			refuses(
 				variant(function(d)
-					place(d, "Snake").env = { var }
+					place(d, "Games").env = { var }
 				end),
 				`env {var} is not`
 			)
 		end
 		refuses(
 			variant(function(d)
-				place(d, "Invaders").env = { "ROBLOX_BETA_SNAKE_PLACE_ID" }
+				place(d, "Portal").env = { "ROBLOX_BETA_GAME_PLACE_ID" }
 			end),
-			"env ROBLOX_BETA_SNAKE_PLACE_ID is also place Snake's"
+			"env ROBLOX_BETA_GAME_PLACE_ID is also place Games's"
 		)
 	end)
 
@@ -177,28 +174,28 @@ return t.spec("c0210 the experience's manifest", function(it)
 		)
 	end)
 
-	it("a place's build is a build no other place publishes; its output a name of its own", function()
+	it("a place's build is a build no other place publishes, and its output a name of its own", function()
 		refuses(
 			variant(function(d)
-				place(d, "Snake").build = "nope"
+				place(d, "Portal").build = "nope"
 			end),
 			"build must name a build"
 		)
 		refuses(
 			variant(function(d)
-				place(d, "Snake").build = "pickman"
+				place(d, "Portal").build = "games"
 			end),
-			"build pickman is also place Pickman's"
+			"build games is also place Games's"
 		)
 		refuses(
 			variant(function(d)
-				place(d, "Snake").output = "Snake-Version"
+				place(d, "Portal").output = "Lobby-Version"
 			end),
 			"output must be lowercase"
 		)
 		refuses(
 			variant(function(d)
-				place(d, "Snake").output = "version"
+				place(d, "Portal").output = "version"
 			end),
 			"output version is another place's"
 		)
@@ -209,37 +206,43 @@ return t.spec("c0210 the experience's manifest", function(it)
 		function()
 			refuses(
 				variant(function(d)
-					d.builds.snake.project = "s/default.json"
+					d.builds.spare.project = "x/default.json"
 				end),
 				"project must be a relative path"
 			)
 			refuses(
 				variant(function(d)
-					d.builds.snake.project = "/abs/default.project.json"
+					d.builds.spare.project = "/abs/default.project.json"
 				end),
 				"project must be a relative path"
 			)
 			refuses(
 				variant(function(d)
-					d.builds.snake.runtime = "/abs"
+					d.builds.spare.runtime = "/abs"
 				end),
 				"runtime must be a relative folder"
 			)
 			refuses(
 				variant(function(d)
-					d.builds.snake.extra = true
+					d.builds.spare.runtime = ""
 				end),
-				"build snake: unknown key extra"
+				"runtime must be a relative folder"
 			)
 			refuses(
 				variant(function(d)
-					d.builds.snake.attributes = { lower = "Pickman" }
+					d.builds.spare.extra = true
+				end),
+				"build spare: unknown key extra"
+			)
+			refuses(
+				variant(function(d)
+					d.builds.spare.attributes = { lower = "Games" }
 				end),
 				"attribute lower must be a capitalized name"
 			)
 			refuses(
 				variant(function(d)
-					d.builds.snake.attributes = { BackPlaceId = "Lobby" }
+					d.builds.spare.attributes = { BackPlaceId = "Lobby" }
 				end),
 				"attribute BackPlaceId must name a place"
 			)
@@ -260,11 +263,19 @@ return t.spec("c0210 the experience's manifest", function(it)
 
 	it("an extra attribute never overrides one the publish writes itself", function()
 		for _, attribute in
-			{ "PortalPlaceId", "SnakePlaceId", "PaidPlay", "PlayProductId", "AsteroidsReviveProductId" }
+			{
+				"PortalPlaceId",
+				"GamesPlaceId",
+				"GamesHosted",
+				"PaidPlay",
+				"PlayProductId",
+				"ContinueProductId",
+				"AsteroidsReviveProductId",
+			}
 		do
 			refuses(
 				variant(function(d)
-					d.builds.snake.attributes = { [attribute] = "Pickman" }
+					d.builds.spare.attributes = { [attribute] = "Games" }
 				end),
 				`attribute {attribute} is one the publish writes itself`
 			)
@@ -273,21 +284,20 @@ return t.spec("c0210 the experience's manifest", function(it)
 
 	it("a repeated key is refused, not read as its last value", function()
 		local text = variant()
-		local twice = string.gsub(text, '"build":"snake"', '"build":"snake","build":"spare"', 1)
+		local twice = string.gsub(text, '"build":"start"', '"build":"start","build":"spare"', 1)
+		t.expect(twice ~= text).toBe(true)
 		refuses(twice, "a key build is repeated")
-		local env = string.gsub(
-			text,
-			'"output":"snake_version"',
-			'"output":"snake_version","env":["ROBLOX_BETA_X_PLACE_ID"]',
-			1
-		)
+		local env =
+			string.gsub(text, '"output":"version"', '"output":"version","env":["ROBLOX_BETA_X_PLACE_ID"]', 1)
+		t.expect(env ~= text).toBe(true)
 		refuses(env, "a key env is repeated")
 		local project = string.gsub(
 			text,
-			'"project":"s/default.project.json"',
-			'"project":"s/default.project.json","project":"x/a.project.json"',
+			'"project":"default.project.json"',
+			'"project":"default.project.json","project":"x/a.project.json"',
 			1
 		)
+		t.expect(project ~= text).toBe(true)
 		refuses(project, "a key project is repeated")
 	end)
 
@@ -295,12 +305,13 @@ return t.spec("c0210 the experience's manifest", function(it)
 	it("a repeated attribute name or build name is refused too", function()
 		local text = variant()
 		local attribute =
-			string.gsub(text, '"GamePlaceId":"Pickman"', '"GamePlaceId":"Pickman","GamePlaceId":"Snake"', 1)
+			string.gsub(text, '"GamePlaceId":"Games"', '"GamePlaceId":"Games","GamePlaceId":"Portal"', 1)
+		t.expect(attribute ~= text).toBe(true)
 		refuses(attribute, "a key GamePlaceId is repeated")
 		local build = string.gsub(
 			text,
-			'"spare":{"project":"x/default.project.json"}',
-			'"spare":{"project":"x/default.project.json"},"spare":{"project":"y/default.project.json"}',
+			'"spare":{"project":"default.project.json"}',
+			'"spare":{"project":"default.project.json"},"spare":{"project":"y/default.project.json"}',
 			1
 		)
 		t.expect(build ~= text).toBe(true)
@@ -312,32 +323,34 @@ return t.spec("c0210 the experience's manifest", function(it)
 		local text = variant()
 		local escaped = string.gsub(
 			text,
-			'"project":"s/default.project.json"',
-			'"project":"s/default.project.json","proj\\u0065ct":"p/default.project.json"',
+			'"project":"default.project.json"',
+			'"project":"default.project.json","proj\\u0065ct":"p/default.project.json"',
 			1
 		)
 		t.expect(escaped ~= text).toBe(true)
 		refuses(escaped, "a backslash escape is not allowed")
-		refuses(string.gsub(text, "s/default", "s\\/default", 1), "a backslash escape is not allowed")
+		local slashed = string.gsub(text, "l/lobby", "l\\/lobby", 1)
+		t.expect(slashed ~= text).toBe(true)
+		refuses(slashed, "a backslash escape is not allowed")
 	end)
 
 	it("one project file under two builds is refused, however it is spelled", function()
 		refuses(
 			variant(function(d)
-				d.builds.spare.project = "s/default.project.json"
+				d.builds.spare.project = "games.project.json"
 			end),
-			"project s/default.project.json is also build"
+			"project games.project.json is also build"
 		)
 		refuses(
 			variant(function(d)
-				d.builds.spare.project = "./i/../s/default.project.json"
+				d.builds.spare.project = "./x/../games.project.json"
 			end),
 			"is also build"
 		)
 		-- against the manifest's folder, `../portal/x` is `x` when the folder is portal/
 		local m, err = Experience.parse(
 			variant(function(d)
-				d.builds.spare.project = "../portal/default.project.json"
+				d.builds.other = { project = "../portal/default.project.json" }
 			end),
 			"/checkout/portal"
 		)
@@ -345,14 +358,14 @@ return t.spec("c0210 the experience's manifest", function(it)
 		t.expect(
 			string.find(
 				tostring(err),
-				"build start: project default.project.json is also build spare's",
+				"build spare: project default.project.json is also build other's",
 				1,
 				true
 			) ~= nil
 		).toBe(true)
 		local elsewhere, why = Experience.parse(
 			variant(function(d)
-				d.builds.spare.project = "../other/default.project.json"
+				d.builds.other = { project = "../other/default.project.json" }
 			end),
 			"/checkout/portal"
 		)
@@ -366,7 +379,7 @@ return t.spec("c0210 the experience's manifest", function(it)
 		t.expect(m ~= nil).toBe(true)
 	end)
 
-	it("it lists arcade's Places.NAMES, each once (f0199)", function()
+	it("it lists arcade's Places.NAMES, each once (f0199, f0550)", function()
 		local m = Experience.parse(real) :: Experience.Manifest
 		local listed: { string } = {}
 		for _, p in m.places do
@@ -382,7 +395,7 @@ return t.spec("c0210 the experience's manifest", function(it)
 	end)
 
 	it(
-		"each place reads the variable the architecture names; Pickman the new one first, then the old",
+		"each place reads the variables the design names: Games the one Beta has first, then ROBLOX_BETA_GAMES_PLACE_ID",
 		function()
 			local m = Experience.parse(real) :: Experience.Manifest
 			local env: { [string]: { string } } = {}
@@ -391,25 +404,23 @@ return t.spec("c0210 the experience's manifest", function(it)
 			end
 			t.expect(env).toEqual({
 				Portal = { "ROBLOX_BETA_PLACE_ID" },
-				Pickman = { "ROBLOX_BETA_PICKMAN_PLACE_ID", "ROBLOX_BETA_GAME_PLACE_ID" },
-				Snake = { "ROBLOX_BETA_SNAKE_PLACE_ID" },
-				Invaders = { "ROBLOX_BETA_INVADERS_PLACE_ID" },
-				Asteroids = { "ROBLOX_BETA_ASTEROIDS_PLACE_ID" },
+				Games = { "ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID" },
 			})
 		end
 	)
 
 	it(
-		"each game publishes its own home's default project, and the portal's own project is a build",
+		"the shared game place publishes games.project.json, and the portal's own project is a build",
 		function()
 			local m = Experience.parse(real) :: Experience.Manifest
+			local games = nil
 			for _, p in m.places do
-				if p.name ~= "Portal" then
-					local home = string.lower(p.name)
-					t.expect(`{p.name}: {m.builds[p.build].project}`)
-						.toBe(`{p.name}: ../{home}/default.project.json`)
+				if p.name == "Games" then
+					games = m.builds[p.build]
 				end
 			end
+			t.expect(games ~= nil).toBe(true)
+			t.expect((games :: Experience.Build).project).toBe("games.project.json")
 			local portal = false
 			for _, build in m.builds do
 				portal = portal or build.project == "default.project.json"
@@ -417,6 +428,17 @@ return t.spec("c0210 the experience's manifest", function(it)
 			t.expect(portal).toBe(true)
 		end
 	)
+
+	it("no build publishes a game's own home project: every game is played in the shared place", function()
+		local m = Experience.parse(real) :: Experience.Manifest
+		for key, build in m.builds do
+			t.expect(#GameTable.LIST > 0).toBe(true)
+			for _, entry in GameTable.LIST do
+				t.expect(`{key}: {build.project == `../{entry.name}/default.project.json`}`)
+					.toBe(`{key}: false`)
+			end
+		end
+	end)
 
 	it("every build's project file exists, and every runtime folder", function()
 		local m = Experience.parse(real) :: Experience.Manifest
@@ -429,15 +451,14 @@ return t.spec("c0210 the experience's manifest", function(it)
 	end)
 
 	it(
-		"Pickman's outputs keep their names: version for Pickman, lobby_version for the start place",
+		"the outputs keep their names: version for the game place, lobby_version for the start place",
 		function()
 			local m = Experience.parse(real) :: Experience.Manifest
 			local out: { [string]: string } = {}
 			for _, p in m.places do
 				out[p.name] = p.output
 			end
-			t.expect(out.Pickman).toBe("version")
-			t.expect(out.Portal).toBe("lobby_version")
+			t.expect(out).toEqual({ Games = "version", Portal = "lobby_version" })
 		end
 	)
 end)

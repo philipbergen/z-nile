@@ -1,9 +1,9 @@
 --!strict
 -- c0210 AC11: until f0209, the start place publishes pickman's lobby as before c0210, with the checked-in manifest and
--- the real projects: after the game, the lobby goes to the start place told GamePlaceId, the output is exactly
+-- the real projects: after the shared game place, the lobby goes to the start place told GamePlaceId, the output is exactly
 -- version and lobby_version, the checked-in lobby project is unchanged, and --place Portal runs the lobby's runtime
 -- scripts at the start place. f0209 makes the start place publish the portal; its chore removes this file.
-local Experience = require("@scripts/lib/experience")
+local Experience = require("@portal_scripts/lib/experience")
 local fs = require("@lune/fs")
 local net = require("@lune/net")
 local process = require("@lune/process")
@@ -116,9 +116,9 @@ end
 return t.spec("c0210 pickman's lobby at the start place, until f0209", function(it)
 	fs.writeDir(work)
 
-	for _, var in { "ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_PICKMAN_PLACE_ID" } do
+	for _, var in { "ROBLOX_BETA_GAME_PLACE_ID", "ROBLOX_BETA_GAMES_PLACE_ID" } do
 		it(
-			`with {var}: the game then the lobby, told the game's id, to the start place, as before c0210`,
+			`with {var}: the game place then the lobby, told the game place's id, to the start place`,
 			function()
 				local lobbyProject = fs.readFile("../pickman/lobby.project.json")
 				local r, seen = deploy(var)
@@ -132,7 +132,8 @@ return t.spec("c0210 pickman's lobby at the start place, until f0209", function(
 				t.expect(lobby:GetAttribute("GamePlaceId")).toBe(333)
 				t.expect(lobby:GetAttribute("LobbyPlaceId")).toBe(nil)
 				t.expect(lobby:GetAttribute("PortalPlaceId")).toBe(222)
-				t.expect(lobby:GetAttribute("PickmanPlaceId")).toBe(333)
+				t.expect(lobby:GetAttribute("GamesPlaceId")).toBe(333)
+				t.expect(type(lobby:GetAttribute("GamesHosted"))).toBe("string")
 				t.expect(fs.readFile(`{work}/github-output`)).toBe("version=1333\nlobby_version=1222\n")
 				t.expect(fs.readFile("../pickman/lobby.project.json")).toBe(lobbyProject)
 			end
