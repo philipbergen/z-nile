@@ -1,0 +1,13 @@
+# Spend: R0324 Narrow remaining status spend specs
+
+| issue | type | emergent | +lines | -lines | minutes | tokens |
+|---|---|---|---|---|---|---|
+| c0637 | chore |  | 693 | 12 | 0.0 | 0 |
+
+**Total:** +693 / -12 lines, 0.0 agent-minutes, 0 tokens over 14 records
+<!-- totals: added=693 removed=12 minutes=0.0 records=14 tokens=0 -->
+
+| phase | +lines | -lines | minutes | tokens |
+|---|---|---|---|---|
+| prep | 645 | 1 | 0.0 | 0 |
+| build | 48 | 11 | 0.0 | 0 |

@@ -231,7 +231,12 @@ return t.spec("c0117 docs", function(it)
 		at(rules, "   - `./zn dispatch` (Dispatch, below)", "zz-rules main-checkout list")
 		at(rules, "- `./zn dispatch <id>`, `./zn dispatch new", "zz-rules Other commands")
 		at(rules, "and a tenth, model, once any row of the file records the model", "zz-rules Spend")
-		at(rules, "| the dispatcher's own spend rows | `zn-dispatch` |", "zz-rules worktree table")
+		-- c0637 override: the dispatcher's spend rows go to the `zn-dispatch` worktree or to refs/zn/state/spend (f0617)
+		if not string.find(rules, "| the dispatcher's own spend rows | `zn-dispatch` |", 1, true) then
+			local spendBullet = string.match(d, "\n%- %*%*Spend%.%*%*[^\n]+") or ""
+			at(spendBullet, "`refs/zn/state/spend`", "zz-rules Dispatch Spend")
+			absent(spendBullet, "on the `zn-dispatch` branch", "zz-rules Dispatch Spend")
+		end
 	end)
 
 	it("zz-test lists a model CLI started by a check as caught only by review", function()

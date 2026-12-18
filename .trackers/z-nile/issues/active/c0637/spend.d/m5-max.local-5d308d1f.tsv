@@ -1,0 +1,20 @@
+when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
+2026-12-17 22:05	1 spec	0	0	test			5.312	3.900		5.312	tokens,ai
+2026-12-17 22:07	3 specs	0	0	test			83.136	2.373		83.136	tokens,ai
+2026-12-18 03:03	1 spec	0	0	test			3.682	3.337		3.682	tokens,ai
+2026-12-18 03:04	1 spec	0	0	test			2.901	2.180		2.901	tokens,ai
+2026-12-17 22:08	1 run	0	0	other			0.037	0.023			tokens,ai
+2026-12-18 03:05	2 specs	0	0	test			4.666	2.784		4.666	tokens,ai
+2026-12-18 03:06	1 spec	0	0	test			4.102	3.118		4.102	tokens,ai
+2026-12-18 03:07	5 specs	0	0	test			52.649	3.057		52.649	tokens,ai
+2026-12-18 03:07	affected	0	0	test			9.780	12.388		9.780	tokens,ai
+2026-12-18 03:07	c0637: narrow remaining status spend specs	48	11	build							tokens,wall,cpu,ai
+2026-12-18 03:08	1 spec	0	0	test			11.441	3.739		11.441	tokens,ai
+2026-12-18 03:09	5 specs	0	0	test			66.168	3.507		66.168	tokens,ai
+2026-12-18 03:09	static	0	0	test			2.702	4.073		2.702	tokens,ai
+2026-12-18 03:09	1 spec	0	0	test			2.808	2.276		2.808	tokens,ai
+2026-12-18 03:09	1 spec	0	0	test			2.945	2.228		2.945	tokens,ai
+2026-12-18 03:09	1 spec	0	0	test			2.865	2.209		2.865	tokens,ai
+2026-12-18 03:09	1 spec	0	0	test			5.337	2.206		5.337	tokens,ai
+2026-12-18 03:10	6 specs	0	0	test			47.493	2.280		47.493	tokens,ai
+2026-12-18 03:10	finish claude unmeasured; grok unmeasured; agent unmeasured; kimi unmeasured	0	0	build							tokens,wall,cpu,ai

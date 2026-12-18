@@ -1,0 +1,31 @@
+z-nile/tests/acceptance/c0049/spec-isolation.spec.luau
+	the scanner reports a directory used by two files
+	the scanner ignores a directory named twice in one file, and the sim replay directory
+	ignores the runner's lock, which specs only read
+	treats board and board-unit as different directories
+	no two spec files in the repo share a fixture directory
+z-nile/tests/acceptance/c0117/docs.spec.luau
+	every model step's skill carries the same headless section, before its lessons
+	who reviews is the model ./zn model names, wherever a skill says so
+	z-idea lands without asking, and a layer is not reviewed on its own (c0458)
+	z-code ends at Ready to merge under the dispatcher
+	zz-rules has the Dispatch section and names the dispatcher in its lists
+	zz-test lists a model CLI started by a check as caught only by review
+	the README draws the dispatcher and .models.toml as built
+	AGENTS.md and the usage name the dispatcher
+	the raft's prompt template names skills and the architecture path and pastes neither
+z-nile/tests/acceptance/c0467/slim-skills.spec.luau
+	AC1: zz-execute Phase 5 step 5 drops the ./zn done refusal list and keeps the command, commit record, and recovery
+	AC2: z-design Claim it drops the ./zn status preparing refusal sentences and keeps unprinted state, legacy, unfold, and rework rules
+	AC3: z-design step 5.5 drops the ./zn status prepared refusal clause and keeps carried and offline recovery
+	AC4: z-ready drops ./zn ready mechanical checks and step 3 check/write recap while keeping unprinted rules and unchecked acceptance specs
+	AC5: zz-review drops the ./zn lessons --check-review refusal sentence while keeping the run instruction and send-back rule
+	AC6: Guess mode, Headless, Lessons pointers, and protected sections of all nine files remain intact
+z-nile/tests/acceptance/c0522/cmd-dispatch.spec.luau
+	cmd/zn dispatches all 9 Wave B commands natively without Lune or Perl, preserves host allowlist and native host new/status, and keeps legacy Luau and commands.go clean
+z-nile/tests/acceptance/c0522/parity-cmds.spec.luau
+	new, status, and close match expected outputs, exit codes, and tracker state under both forms
+	fold, unfold, recombine, and release match expected outputs, exit codes, and tracker state under both forms
+	guess and rework match expected outputs, exit codes, and tracker state under both forms
+z-nile/tests/acceptance/c0552/parity-cmds.spec.luau
+	./zn provenance, who, record, spend, and metrics match identically across Luau and Go via c0447 go-parity
