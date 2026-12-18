@@ -1,0 +1,153 @@
+// Injected by f0643's AC4 into internal/cmd/watchcmd of a copy of the module (never into the checkout): the watch net
+// judges the Go budget after a passing round and its slow tier (design section 6). It uses the package's own fixture
+// (newFixture, f.net, f.gate, f.land, f.write, f.git, f.has): a fake gate, a fake fence.sh whose pickman_signal_jail runs
+// its command, and a stand-in go first on PATH that answers from the file "budget" beside the checkout (an exit code,
+// then what it prints) and records its arguments.
+package watchcmd
+
+import (
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+type f0643Fixture struct {
+	*fixture
+	base string
+}
+
+func f0643NewFixture(t *testing.T) *f0643Fixture {
+	t.Helper()
+	f := newFixture(t)
+	base := filepath.Dir(f.main)
+	bin := filepath.Join(base, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stub := "#!/bin/bash\necho \"$PWD|$*\" >>\"" + base + "/go-calls\"\ntail -n +2 \"" + base + "/budget\"\nexit \"$(head -n 1 \"" + base + "/budget\")\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	replaced := false
+	for i, kv := range f.env.Environ {
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			f.env.Environ[i] = "PATH=" + bin + string(os.PathListSeparator) + v
+			replaced = true
+		}
+	}
+	if !replaced {
+		f.env.Environ = append(f.env.Environ, "PATH="+bin+string(os.PathListSeparator)+"/usr/bin:/bin")
+	}
+	f.write("z-nile/lib/fence.sh", "pickman_signal_jail() { [ \"$1\" = -- ] && shift; \"$@\"; }\n")
+	f.write("z-nile/go/go.mod", "module znile\n")
+	f.land("budget fixtures")
+	return &f0643Fixture{fixture: f, base: base}
+}
+
+func (f *f0643Fixture) budget(code int, says string) {
+	f.t.Helper()
+	if err := os.WriteFile(filepath.Join(f.base, "budget"), []byte(strconv.Itoa(code)+"\n"+says), 0o644); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *f0643Fixture) calls() string {
+	text, _ := os.ReadFile(filepath.Join(f.base, "go-calls"))
+	return string(text)
+}
+
+// defects lists the tracker documents on origin/main that name the budget defect's slug.
+func (f *f0643Fixture) defects() []string {
+	f.t.Helper()
+	var found []string
+	for _, p := range strings.Split(f.git(f.main, "ls-tree", "-r", "--name-only", "origin/main", "--", ".trackers"), "\n") {
+		if strings.HasSuffix(p, ".md") && strings.Contains(f.onMain(p), "go-suite-over-budget") {
+			found = append(found, p)
+		}
+	}
+	return found
+}
+
+func (f *f0643Fixture) another(n int) {
+	f.t.Helper()
+	f.write("z-nile/lib/old.luau", "-- change "+strconv.Itoa(n))
+	f.land("another source " + strconv.Itoa(n))
+}
+
+const f0643Over = "gobudget: attempt 1: 31.2s wall, 300 CPU-s, load 2.1, 18 CPUs, 116 packages: over the 12s budget\n" +
+	"gobudget: slowest by elapsed: 20.1s znile/cmd/zn; 15s znile/internal/host\n"
+
+func TestF0643NetWithinBudget(t *testing.T) {
+	t.Parallel()
+	f := f0643NewFixture(t)
+	f.budget(0, "gobudget: attempt 1: 9.5s wall, 120 CPU-s, load 1.0, 18 CPUs, 116 packages: within the 12s budget\n")
+	f.has(f.net(0), "pushed main", "slow tier passed", "watch-net: the Go suite is within its 12 s budget")
+	if got := f.calls(); !strings.Contains(got, "run ./cmd/gobudget --min-cpus 18") || !strings.Contains(got, "/z-nile/go|") {
+		t.Errorf("the net did not run gobudget --min-cpus 18 in its worktree's z-nile/go; go was called as:\n%s", got)
+	}
+	if d := f.defects(); len(d) != 0 {
+		t.Errorf("a budget within 12 s opened a defect: %v", d)
+	}
+}
+
+func TestF0643NetOverBudgetOpensOneDefect(t *testing.T) {
+	t.Parallel()
+	f := f0643NewFixture(t)
+	f.budget(1, f0643Over)
+	f.has(f.net(0), "pushed main", "slow tier passed", "watch-net: the Go suite is over its 12 s budget; pushed a defect")
+	d := f.defects()
+	if len(d) != 1 {
+		t.Fatalf("over budget opened %d defects (%v); want exactly one", len(d), d)
+	}
+	doc := f.onMain(d[0])
+	for _, want := range []string{"Go suite over its 12 s budget", "over the 12s budget", "slowest by elapsed: 20.1s znile/cmd/zn", "pickman_signal_jail -- go run ./cmd/gobudget"} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("the defect does not say %q:\n%s", want, doc)
+		}
+	}
+	f.another(1)
+	f.has(f.net(0), "watch-net: the Go suite is over its 12 s budget; defect go-suite-over-budget is already open")
+	if d := f.defects(); len(d) != 1 {
+		t.Errorf("a second over-budget round left %d defects; want still one", len(d))
+	}
+}
+
+func TestF0643NetDoesNotJudgeAMachineOrARedRun(t *testing.T) {
+	t.Parallel()
+	f := f0643NewFixture(t)
+	f.budget(3, "gobudget: not judged: this machine has 8 CPUs, the budget is measured on 18\n")
+	f.has(f.net(0), "pushed main", "watch-net: the Go budget is not judged here: gobudget: not judged: this machine has 8 CPUs, the budget is measured on 18")
+	f.another(1)
+	f.budget(1, "gobudget: attempt 1: 31s wall, 300 CPU-s, load 2, 18 CPUs, 116 packages: FAILED\nFAIL znile/internal/x\n")
+	f.has(f.net(0), "pushed main", "watch-net: the Go budget is not judged: ")
+	f.another(2)
+	f.budget(2, "gobudget: flag provided but not defined: -min-cpus\n")
+	f.has(f.net(0), "pushed main", "watch-net: the Go budget is not judged: ")
+	if d := f.defects(); len(d) != 0 {
+		t.Errorf("a machine not judged or a red run opened a budget defect: %v", d)
+	}
+}
+
+func TestF0643NetSkipsTheBudgetWhenTheSuiteFailsOrNothingLanded(t *testing.T) {
+	t.Parallel()
+	f := f0643NewFixture(t)
+	f.budget(1, f0643Over)
+	f.has(f.net(0), "pushed main")
+	before := strings.Count(f.calls(), "gobudget")
+	if before != 1 {
+		t.Fatalf("the passing round ran gobudget %d times; want once", before)
+	}
+	said := f.net(0) // nothing landed since the pass
+	f.has(said, "watch-net: nothing to do")
+	if strings.Count(f.calls(), "gobudget") != before {
+		t.Error("a round with nothing to do ran gobudget")
+	}
+	f.another(1)
+	f.gate("full", 1, "FAIL tests/a.spec.luau :: it\n")
+	f.net(0)
+	if strings.Count(f.calls(), "gobudget") != before {
+		t.Error("a round whose suite failed ran gobudget")
+	}
+}
