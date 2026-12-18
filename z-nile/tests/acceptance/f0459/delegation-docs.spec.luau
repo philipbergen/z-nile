@@ -98,9 +98,10 @@ return t.spec("f0459 delegation docs", function(it)
 		"AC7: the root .models.toml's comment states the lineup and the transcript, and no xhigh id is left",
 		function()
 			local text = read(".models.toml")
+			-- f0661 override: agy rotates both families by ticket, so its lineup sentence names the rotation
 			has(
 				text,
-				"# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium), light on Gemini 4 Hydrogen (high), heavy on Gemini 4 Neon (high), and",
+				"# agy (Antigravity) runs xlight on Gemini 4 Hydrogen (medium) two tickets in three and Claude Sonnet 5.5 (low) the third,",
 				".models.toml"
 			)
 			has(
