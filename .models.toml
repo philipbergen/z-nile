@@ -88,9 +88,9 @@ effort = "high"
 fallbacks = ["kimi", "grok", "agent"]
 
 [roles.final-review]
-model = "claude-fable-5-2"
-cli = "claude"
-runtime = "claude-cli"
+model = "gemini-4-carbon-medium"
+cli = "agy"
+runtime = "agy-cli"
 rank = 4
 max_tokens = 2000000
 effort = "high"

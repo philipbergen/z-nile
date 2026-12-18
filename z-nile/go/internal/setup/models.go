@@ -496,9 +496,9 @@ func PresetBindings(preset string) []ActivityBinding {
 			{Activity: "raft", Level: "risky", CLI: "agy", Model: "gemini-4-hydrogen-high"},
 			{Activity: "raft-review", Level: "risky", CLI: "agy", Model: "gemini-4-carbon-high"},
 			{Activity: "code", Level: "easy", CLI: "agy", Model: "gemini-3.8-flash-high"},
-			{Activity: "final-review", Level: "easy", CLI: "agy", Model: "gemini-4-neon-high"},
+			{Activity: "final-review", Level: "easy", CLI: "agy", Model: "gemini-4-carbon-medium"},
 			{Activity: "code", Level: "normal", CLI: "agy", Model: "gemini-4-hydrogen-high"},
-			{Activity: "final-review", Level: "normal", CLI: "agy", Model: "gemini-4-argon-high"},
+			{Activity: "final-review", Level: "normal", CLI: "agy", Model: "gemini-4-carbon-medium"},
 			{Activity: "code", Level: "risky", CLI: "agy", Model: "gemini-4-hydrogen-high"},
 			{Activity: "final-review", Level: "risky", CLI: "agy", Model: "gemini-4-carbon-high"},
 		}
@@ -519,11 +519,11 @@ func PresetBindings(preset string) []ActivityBinding {
 		{Activity: "raft", Level: "risky", CLI: "claude", Model: "claude-opus-5-5", Effort: "high"},
 		{Activity: "raft-review", Level: "risky", CLI: "claude", Model: "claude-fable-5-2", Effort: "high"},
 		{Activity: "code", Level: "easy", CLI: "claude", Model: "claude-haiku-5-5", Effort: "low"},
-		{Activity: "final-review", Level: "easy", CLI: "claude", Model: "claude-opus-5-5", Effort: "high"},
+		{Activity: "final-review", Level: "easy", CLI: "agy", Model: "gemini-4-carbon-medium"},
 		{Activity: "code", Level: "normal", CLI: "claude", Model: "claude-sonnet-5-5", Effort: "medium"},
-		{Activity: "final-review", Level: "normal", CLI: "claude", Model: "claude-fable-5-2", Effort: "high"},
+		{Activity: "final-review", Level: "normal", CLI: "agy", Model: "gemini-4-carbon-medium"},
 		{Activity: "code", Level: "risky", CLI: "claude", Model: "claude-opus-5-5", Effort: "high"},
-		{Activity: "final-review", Level: "risky", CLI: "claude", Model: "claude-fable-5-2", Effort: "high"},
+		{Activity: "final-review", Level: "risky", CLI: "agy", Model: "gemini-4-carbon-high"},
 	}
 }
 
