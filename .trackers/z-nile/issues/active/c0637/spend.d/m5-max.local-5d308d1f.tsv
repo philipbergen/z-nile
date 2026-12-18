@@ -25,3 +25,11 @@ when	subject	added	removed	phase	tokens	model	wall	cpu	ai	test	unmeasured
 2026-12-18 07:56	R0324: dispatch zz-review	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
 2026-12-18 07:56	1 spec	0	0	test			2.919	2.674		2.919	tokens,ai
 2026-12-18 07:57	5 specs	0	0	test			43.612	1.709		43.612	tokens,ai
+2026-12-18 07:59	affected	0	0	test			64.633	13.468		64.633	tokens,ai
+2026-12-18 08:01	1 spec	0	0	test			3.664	2.579		3.664	tokens,ai
+2026-12-18 08:01	5 specs	0	0	test			0.615	0.592		0.615	tokens,ai
+2026-12-18 08:01	affected	0	0	test			8.807	10.497		8.807	tokens,ai
+2026-12-18 08:03	6 specs	0	0	test			88.579	2.239		88.579	tokens,ai
+2026-12-18 08:03	2 specs	0	0	test			8.846	3.011		8.846	tokens,ai
+2026-12-18 08:02	1 run	0	0	other			8.161	2.947			tokens,ai
+2026-12-18 08:06	R0324: final-review-001	0	0	code-review		gemini-4-carbon-medium					tokens,wall,cpu,ai
